@@ -23,8 +23,9 @@ pub enum SheetMatch {
 /// What is known of the ROM to find its sheet.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct RomNames<'a> {
-    /// Its No-Intro name, empty when the database does not know it.
-    pub no_intro_name: &'a str,
+    /// Its No-Intro names (an image may go by several: the name of an older No-Intro and the
+    /// current one), none when the database does not know it.
+    pub no_intro_names: &'a [&'a str],
     /// Its file name without the extension (inside an archive: the entry's).
     pub file_stem: &'a str,
 }
@@ -78,17 +79,24 @@ pub fn choose<'s>(sheets: &[&'s str], rom: RomNames<'_>) -> Option<(&'s str, She
             .flatten()
             .copied()
     };
-    if let Some(sheet) = find(rom.no_intro_name) {
+    if let Some(sheet) = rom.no_intro_names.iter().find_map(|name| find(name)) {
         return Some((sheet, SheetMatch::Exact));
     }
     if let Some(sheet) = find(rom.file_stem) {
         return Some((sheet, SheetMatch::FileName));
     }
-    let name = if rom.no_intro_name.is_empty() {
-        rom.file_stem
-    } else {
-        rom.no_intro_name
-    };
+    if rom.no_intro_names.is_empty() {
+        return by_title(sheets, rom.file_stem);
+    }
+    // The surest sheet of the same title any of its names finds, the first name's on a tie.
+    rom.no_intro_names
+        .iter()
+        .filter_map(|name| by_title(sheets, name))
+        .min_by_key(|(_, matched)| *matched)
+}
+
+/// The sheet of the same title as `name`, of a region in common first.
+fn by_title<'s>(sheets: &[&'s str], name: &str) -> Option<(&'s str, SheetMatch)> {
     let wanted_title = title(name);
     if wanted_title.is_empty() {
         return None;
@@ -122,13 +130,40 @@ mod tests {
     ];
 
     fn pick(no_intro_name: &str, file_stem: &str) -> Option<(&'static str, SheetMatch)> {
+        let names = [no_intro_name];
         choose(
             SHEETS,
             RomNames {
-                no_intro_name,
+                no_intro_names: if no_intro_name.is_empty() {
+                    &[]
+                } else {
+                    &names
+                },
                 file_stem,
             },
         )
+    }
+
+    /// Lot BEZELS: an image going by several names finds its sheet by any of them, the surest
+    /// pick first.
+    #[test]
+    fn every_name_of_an_image_counts() {
+        let names = ["MegaMan 3 (USA)", "Mega Man 3 (USA)"];
+        let pick = |names: &[&str]| {
+            choose(
+                SHEETS,
+                RomNames {
+                    no_intro_names: names,
+                    file_stem: "",
+                },
+            )
+        };
+        assert_eq!(pick(&names), Some(("Mega Man 3 (USA)", SheetMatch::Exact)));
+        // By title: the second name's region in common beats the first's other region.
+        assert_eq!(
+            pick(&["Pinball (Europe)", "Pinball (USA) (Rev 1)"]),
+            Some(("Pinball (Japan, USA)", SheetMatch::SameRegion))
+        );
     }
 
     #[test]

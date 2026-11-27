@@ -168,8 +168,8 @@ fn gamedb() -> std::io::Result<()> {
     let mut by_no_intro = Vec::new();
     let mut by_file = Vec::new();
     for (index, row) in roms.iter().enumerate() {
-        let [crc, game, name, region, md5, files, threedsen] = row.as_slice() else {
-            return Err(bad(format!("gamedb_roms.csv: 7 fields expected: {row:?}")));
+        let [crc, game, name, region, md5, files, threedsen, others, bezel] = row.as_slice() else {
+            return Err(bad(format!("gamedb_roms.csv: 9 fields expected: {row:?}")));
         };
         let crc = u32::from_str_radix(crc, 16).map_err(|_| bad(format!("bad CRC {crc}")))?;
         if last_crc.is_some_and(|last| crc <= last) {
@@ -196,14 +196,18 @@ fn gamedb() -> std::io::Result<()> {
             by_file.push((file, index));
         }
         by_game.push((normalise(game), index));
-        if !name.is_empty() {
+        // Lot BEZELS: the image's No-Intro names, the one its bezel is named after first.
+        let (names, has_bezel) = rom_names(name, others, bezel)
+            .ok_or_else(|| bad(format!("gamedb_roms.csv: {crc:08X}: bad bezel {bezel}")))?;
+        for name in &names {
             by_no_intro.push((normalise(name), index));
         }
+        let names = names_list(&names.join("|"));
         let _ = writeln!(
             code,
-            "    Rom {{ data_crc: 0x{:04X}_{:04X}, game: {game:?}, no_intro_name: {name:?}, \
-             region: {region:?}, data_md5: {md5:?}, file_crc32s: &[{}], threedsen_profiles: \
-             &[{}] }},",
+            "    Rom {{ data_crc: 0x{:04X}_{:04X}, game: {game:?}, no_intro_names: &[{names}], \
+             has_bezel: {has_bezel}, region: {region:?}, data_md5: {md5:?}, file_crc32s: &[{}], \
+             threedsen_profiles: &[{}] }},",
             crc >> 16,
             crc & 0xFFFF,
             file_crcs.join(", "),
@@ -233,6 +237,23 @@ fn gamedb() -> std::io::Result<()> {
     }
     code.push_str("];\n");
     std::fs::write(environment("OUT_DIR")?.join("gamedb-tables.rs"), code)
+}
+
+/// The No-Intro names of an image: the Hackset's `name`, then the `|`-separated `others`, the
+/// one at index `bezel` (counting `name` even when empty) first; and whether it has a bezel.
+/// `None` for a bezel index past the names.
+fn rom_names<'a>(name: &'a str, others: &'a str, bezel: &str) -> Option<(Vec<&'a str>, bool)> {
+    let mut names: Vec<&str> = std::iter::once(name)
+        .chain(others.split('|').filter(|other| !other.is_empty()))
+        .collect();
+    let has_bezel = !bezel.is_empty();
+    if has_bezel {
+        let at: usize = bezel.parse().ok().filter(|at| *at < names.len())?;
+        let first = names.remove(at);
+        names.insert(0, first);
+    }
+    names.retain(|kept| !kept.is_empty());
+    Some((names, has_bezel))
 }
 
 /// The `|`-separated names of `field` as the items of a Rust `&[&str]`.

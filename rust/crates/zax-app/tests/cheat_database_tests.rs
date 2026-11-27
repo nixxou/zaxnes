@@ -1,6 +1,7 @@
 //! Lot CHEATS: a ROM finds its sheet in a database through the game database's No-Intro name.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+use std::fmt::Write as _;
 use std::io::Write;
 
 use zax_app::cheat_database::CheatDatabase;
@@ -103,8 +104,60 @@ fn coverage_of_a_real_database() {
 fn the_built_in_database_finds_a_game_by_its_crc() {
     let database = zax_app::cheat_database::CheatDatabase::builtin().unwrap();
     assert!(database.len() > 1900, "{} sheets", database.len());
-    let sheet = database.sheet_for(Some(0x603A_AA57), "mm3").unwrap().unwrap();
+    let sheet = database
+        .sheet_for(Some(0x603A_AA57), "mm3")
+        .unwrap()
+        .unwrap();
     assert_eq!(sheet.name, "Mega Man 3 (USA)");
     assert_eq!(sheet.matched, zax_cheats::sheet::SheetMatch::Exact);
-    assert!(sheet.imported.cheats.len() > 1, "{} cheats", sheet.imported.cheats.len());
+    assert!(
+        sheet.imported.cheats.len() > 1,
+        "{} cheats",
+        sheet.imported.cheats.len()
+    );
+}
+
+/// The sheet of the built-in database each ROM of the game database gets, one line per ROM.
+fn sheets_of_every_rom() -> String {
+    let database = CheatDatabase::builtin().unwrap();
+    let mut text = String::from(
+        "# The built-in cheat sheet each ROM of the game database gets (lot BEZELS, owner\n\
+         # request 2026-11-27: the ROMs' other No-Intro names must lose none). Regenerate with\n\
+         # the ignored test `write_the_cheat_sheet_golden`.\n",
+    );
+    for rom in zax_app::gamedb::roms() {
+        let sheet = database.sheet_name_for(Some(rom.data_crc), "").map_or_else(
+            || "-".to_owned(),
+            |(name, matched)| format!("{name} ({matched:?})"),
+        );
+        writeln!(text, "{:08X} {sheet}", rom.data_crc).unwrap();
+    }
+    text
+}
+
+fn cheat_sheet_golden() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../goldens/cheat-sheets.txt")
+}
+
+/// Every ROM of the game database keeps the sheet the golden gives it.
+#[test]
+fn every_rom_keeps_its_cheat_sheet() {
+    let golden = std::fs::read_to_string(cheat_sheet_golden())
+        .unwrap()
+        .replace("\r\n", "\n");
+    let now = sheets_of_every_rom();
+    let changed: Vec<(&str, &str)> = golden
+        .lines()
+        .zip(now.lines())
+        .filter(|(was, is)| was != is)
+        .collect();
+    assert!(changed.is_empty(), "sheets that changed: {changed:#?}");
+    assert_eq!(golden.lines().count(), now.lines().count());
+}
+
+/// `cargo test -p zax-app --test cheat_database_tests -- --ignored write_the_cheat_sheet_golden`
+#[test]
+#[ignore = "regenerates goldens/cheat-sheets.txt"]
+fn write_the_cheat_sheet_golden() {
+    std::fs::write(cheat_sheet_golden(), sheets_of_every_rom()).unwrap();
 }

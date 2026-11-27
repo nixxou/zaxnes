@@ -18,8 +18,15 @@ pub struct Rom {
     pub data_crc: u32,
     /// The game it is an image of.
     pub game: &'static str,
-    /// Its No-Intro name, empty for an image No-Intro does not list (a homebrew).
-    pub no_intro_name: &'static str,
+    /// Its No-Intro names, none for an image No-Intro does not list (a homebrew). Lot BEZELS
+    /// (owner request, 2026-11-27): the Hackset's, which follows an older No-Intro as Mesen's
+    /// cheat sheets do, and the current No-Intro DAT's when it differs; when the image has a
+    /// bezel, the one The Bezel Project names it after comes first.
+    pub no_intro_names: &'static [&'static str],
+    /// Whether The Bezel Project has a bezel for the image, named after its first No-Intro name,
+    /// in its Famicom folder when the image's regions hold `Japan`, else in its NES folder
+    /// ([`Rom::bezel`]).
+    pub has_bezel: bool,
     /// The No-Intro regions of the name, space-separated (`USA Europe`), empty when unknown.
     pub region: &'static str,
     /// MD5 of the same bytes as `data_crc`, lowercase hexadecimal; empty when unknown. It is the
@@ -30,6 +37,30 @@ pub struct Rom {
     /// The names of the 3dSen profiles made for this image only (a hack, one version of a game
     /// whose versions differ), before the game's (`profiles/3dsen_names.csv`). Usually empty.
     pub threedsen_profiles: &'static [&'static str],
+}
+
+impl Rom {
+    /// Its first No-Intro name, empty when it has none.
+    #[must_use]
+    pub fn no_intro_name(&self) -> &'static str {
+        self.no_intro_names.first().copied().unwrap_or_default()
+    }
+
+    /// Its bezel of The Bezel Project, if it has one: its folder (`NES` or `Famicom`) and its
+    /// file name without `.png`.
+    #[must_use]
+    pub fn bezel(&self) -> Option<(&'static str, &'static str)> {
+        let console = if self
+            .region
+            .split_whitespace()
+            .any(|region| region == "Japan")
+        {
+            "Famicom"
+        } else {
+            "NES"
+        };
+        self.has_bezel.then(|| (console, self.no_intro_name()))
+    }
 }
 
 /// One game.
@@ -152,8 +183,8 @@ pub fn roms_of_game(name: &str) -> impl Iterator<Item = &'static Rom> {
         .filter_map(|(_, rom)| tables::ROMS.get(*rom as usize))
 }
 
-/// The ROM images whose No-Intro name is `name`, compared [`normalise`]d (a file named after
-/// No-Intro, `Blaster Master (USA).nes` without its extension, finds its image).
+/// The ROM images one of whose No-Intro names is `name`, compared [`normalise`]d (a file named
+/// after No-Intro, `Blaster Master (USA).nes` without its extension, finds its image).
 pub fn roms_named(name: &str) -> impl Iterator<Item = &'static Rom> {
     let key = normalise(name);
     let start = tables::BY_NO_INTRO_NAME.partition_point(|(entry, _)| *entry < key.as_str());
@@ -207,7 +238,7 @@ mod tests {
                 "USA",
                 "12b0dbc4f2b22a50d0bb53c4929217f0"
             ),
-            (rom.game, rom.no_intro_name, rom.region, rom.data_md5)
+            (rom.game, rom.no_intro_name(), rom.region, rom.data_md5)
         );
         assert_eq!(&[0x52BC_F64A], rom.file_crc32s);
         assert_eq!(None, super::rom(0xFFFF_FFF1));
@@ -318,8 +349,16 @@ mod tests {
             assert_eq!(*key, normalise(roms()[*index as usize].game));
         }
         for (key, index) in tables::BY_NO_INTRO_NAME {
-            assert_eq!(*key, normalise(roms()[*index as usize].no_intro_name));
+            let names = roms()[*index as usize].no_intro_names;
+            assert!(names.iter().any(|name| *key == normalise(name)), "{key}");
         }
+        assert_eq!(
+            roms()
+                .iter()
+                .map(|rom| rom.no_intro_names.len())
+                .sum::<usize>(),
+            tables::BY_NO_INTRO_NAME.len()
+        );
         assert!(roms().iter().all(|rom| game(rom.game).is_some()));
     }
 }

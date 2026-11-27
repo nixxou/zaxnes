@@ -1,0 +1,3147 @@
+# The built-in cheat sheet each ROM of the game database gets (lot BEZELS, owner
+# request 2026-11-27: the ROMs' other No-Intro names must lose none). Regenerate with
+# the ignored test `write_the_cheat_sheet_golden`.
+001388B3 Mega Man 3 (Europe) (SameRegion)
+0021ED29 -
+005C7569 Mega Man 5 (USA) (SameRegion)
+00837960 -
+00890F1E Final Fantasy III (Japan) (SameRegion)
+008E2D30 Blodia Land - Puzzle Quest (Japan) (Exact)
+009AF6BE Wheel of Fortune - Family Edition (USA) (Exact)
+00A53242 -
+00AD1189 -
+00E95D86 Jimmy Connors Tennis (USA) (Exact)
+00EBEB79 Ninja Ryuuken Den (Japan) (SameRegion)
+0115EAF0 Tetris (Bulletproof) (Japan) (Exact)
+0123BFFE -
+0143EEB4 Airball (USA) (Proto 1) (Exact)
+0150E2EF Mega Man 2 (Europe) (SameRegion)
+015D4555 Sunman (Europe) (Proto) (Exact)
+01609F57 -
+016C93D8 -
+018A8699 Roger Clemens' MVP Baseball (USA) (Exact)
+01934171 Terminator 2 - Judgment Day (USA) (Beta) (Exact)
+01B4CA89 King's Knight (USA) (Exact)
+01F63D1A Hitler no Fukkatsu - Top Secret (Japan) (SameRegion)
+021CC811 -
+021E07EB -
+022032B3 -
+022589B9 Tecmo Super Bowl (USA) (OtherRegion)
+023A5A32 -
+02589598 -
+026C1E1A Cosmos Cop (Asia) (En) (Mega Soft) (Unl) (Exact)
+026C5FCA Saint Seiya - Ougon Densetsu (Japan) (Exact)
+026E41C5 Mad Max (USA) (Exact)
+028374F2 -
+02863604 Sukeban Deka III (Japan) (Exact)
+02B9E7C2 Monster Party (USA) (Exact)
+02C41438 -
+02CC3973 Ninja Kid (USA) (Exact)
+02D7976B Penguin-kun Wars (Japan) (Exact)
+02E0ADA4 Totally Rad (USA) (OtherRegion)
+02EB5B4A Elevator Action (USA) (SameRegion)
+02EE3706 Strider (USA) (Exact)
+02F215CB -
+03272E9B Krion Conquest, The (USA) (Exact)
+0354868A -
+035DC2E9 Pinball (Japan, USA) (SameRegion)
+037006F7 -
+037CB1B4 Super Mario Bros. 2 (Europe) (SameRegion)
+039B4A9C Chou-Wakusei Senki - MetaFight (Japan) (Exact)
+03B8DEFA Monopoly (USA) (OtherRegion)
+03BDC96F Mighty Bomb Jack (Japan) (SameRegion)
+03D56CF7 -
+03E2898F -
+03EC46AF Batman - Return of the Joker (USA) (Exact)
+03F899CD Hunt for Red October, The (USA) (Exact)
+03FB57B6 Zombie Nation (USA) (Exact)
+04109355 Gekitotsu Yonku Battle (Japan) (Exact)
+04142764 Joe & Mac - Caveman Ninja (Europe) (Exact)
+041553C3 -
+0430DB08 Zen - Intergalactic Ninja (USA) (OtherRegion)
+045E8CD8 Jigoku Gokuraku Maru (Japan) (Exact)
+04766130 Ghost Lion (USA) (Exact)
+049325D9 Huang Di (Asia) (Ja) (Unl) (Exact)
+04C2DC72 Castlevania III - Dracula's Curse (Europe) (SameRegion)
+0504B007 Donkey Kong Jr. Math (USA, Europe) (Exact)
+05104517 Ivan 'Ironman' Stewart's Super Off Road (USA) (OtherRegion)
+051CD5F2 -
+0537322A NARC (USA) (Exact)
+05378607 MetalMech - Man & Machine (USA) (Exact)
+053ACE3B Galaga (Europe) (SameRegion)
+0546BD12 Fushigi no Umi no Nadia (J) [T+Eng1.3_J2e] (OtherRegion)
+054CB4EB Astyanax (USA) (Exact)
+0554394F -
+056F3063 Super Mario Bros. 2 (USA) (SameRegion)
+058F23A2 Image Fight (USA) (Exact)
+059E0CDF Eliminator Boat Duel (USA) (Exact)
+05A688C8 Casino Kid (USA) (Exact)
+05C4AF33 Shanghai (Japan) (SameRegion)
+05CE560C Legends of the Diamond - The Baseball Championship Game (USA) (Exact)
+05F04EAC SD Keiji - Blader (Japan) (Exact)
+06144B4A -
+06384200 Balloon Fight (Europe) (SameRegion)
+063E5653 Addams Family, The - Pugsley's Scavenger Hunt (USA) (Exact)
+06406EB9 -
+06689AA4 Wrath of the Black Manta (USA) (OtherRegion)
+06961BE4 Skate or Die 2 - The Search for Double Trouble (USA) (Exact)
+06D72C83 Fist of the North Star (USA) (Exact)
+06F15215 Thexder (Japan) (Exact)
+06F9C714 Ninja Jajamaru - Ginga Daisakusen (Japan) (Exact)
+0719260C Cadillac (Japan) (Exact)
+071D4C2D WWF King of the Ring (USA) (OtherRegion)
+073A0EBE P.O.W. - Prisoners of War (USA) (OtherRegion)
+074CB327 -
+074EC424 Arabian Dream Scheherazade (Japan) (Exact)
+0775DC68 -
+078CED30 -
+07910BF9 -
+0794F2A5 -
+07977186 Hiryuu no Ken Special - Fighting Wars (Japan) (Exact)
+07D92C31 -
+07E8D0CF Metroid (Europe) (SameRegion)
+0808BAA6 Mappy (Japan) (SameRegion)
+08270EB8 -
+083E4FC1 Parodius (Europe) (Exact)
+08439D55 -
+084F61CD Galaxian (Japan) (Exact)
+08529D4A -
+085DE7C9 Die Hard (USA) (Exact)
+0897021B -
+089B6CCE Ganbare Goemon Gaiden - Kieta Ougon Kiseru (Japan) (SameRegion)
+0902C8F0 Sanada Juu Yuushi (Japan) (Exact)
+091ED5A9 Kyuukyoku Tiger (Japan) (Exact)
+092EC15C -
+0939852F M.U.L.E. (USA) (Exact)
+093E845F Artelius (Japan) (Exact)
+0955B54C -
+096D8364 DuckTales 2 (USA) (OtherRegion)
+0973F714 -
+09874777 Marble Madness (USA) (Exact)
+098C672A -
+099B8CAA -
+09C083B7 Track & Field II (USA) (Exact)
+09C1FC7D Mizushima Shinji no Daikoushien (Japan) (Exact)
+09C31CD4 Galactic Crusader (USA) (Unl) (Exact)
+09FFDF45 -
+0A0926BD Motor City Patrol (USA) (Exact)
+0A3FC393 Lode Runner (Japan) (Exact)
+0A42D84F -
+0A73A792 -
+0A7E62D4 F-117A Stealth Fighter (USA) (Exact)
+0AB26DB6 Exodus - Journey to the Promised Land (USA) (v4.0) (Unl) (Exact)
+0ABDD5CA Spot (Japan) (Exact)
+0AC1AA8F Castlevania (USA) (Exact)
+0ACFC3CD -
+0AE3CC5E -
+0AE6C9E2 Castelian (USA) (Exact)
+0AEA38F7 -
+0AFB395E -
+0B0E128F Nintendo World Championships 1990 (USA) (Competition Cart) (Exact)
+0B13658B -
+0B3513A0 Balloon Monster (Europe, Asia) (En) (Mega Soft) (Unl) (Exact)
+0B404915 Captain Planet and the Planeteers (USA) (Exact)
+0B58880C Ice Climber (Japan) (SameRegion)
+0B6443D4 Star Wars - The Empire Strikes Back (USA) (OtherRegion)
+0B8E8649 -
+0B8F8128 Smash T.V. (USA) (OtherRegion)
+0BB5B3A0 -
+0BBF80CB Kyuukyoku Harikiri Stadium - Heisei Gannen Ban (Japan) (Exact)
+0BCAA4D7 F-15 Strike Eagle (USA) (Exact)
+0BDD8DD9 Jeopardy! 25th Anniversary Edition (USA) (Exact)
+0BE0A328 Datach - SD Gundam - Gundam Wars (Japan) (Exact)
+0BF2B8B1 Ufouria - The Saga (Europe) (SameRegion)
+0BFCE1A9 -
+0C1792DA Famista '90 (Japan) (Exact)
+0C1FE23D -
+0C222495 Action 52 (USA) (Unl) (Exact)
+0C2E7863 Dirty Harry (USA) (Exact)
+0C401790 Bomberman II (USA) (OtherRegion)
+0C462638 Dengeki - Big Bang! (Japan) (SameRegion)
+0C47946D -
+0C5A6297 Fantasy Zone II - Opa-Opa no Namida (Japan) (Exact)
+0C5F3973 -
+0C783F0C Devil World (Europe) (Exact)
+0C918A65 Kekkyoku Nankyoku Daibouken (Japan) (SameRegion)
+0CA0E589 Atlantis no Nazo (Japan) (SameRegion)
+0CC9FFEC Ganbare Goemon 2 (Japan) (Exact)
+0CD79B71 -
+0CE9CA00 -
+0CF42E69 Magical Taruruuto-kun - Fantastic World!! (Japan) (Exact)
+0D14285A DuckTales 2 (USA) (OtherRegion)
+0D15687D -
+0D203DE5 -
+0D27648F Dig Dug (Japan) (SameRegion)
+0D3482D7 -
+0D65E7C7 Gimmick! (Japan) (Exact)
+0D9F5BD1 Maniac Mansion (USA) (Exact)
+0DA00298 -
+0DA0E723 Ski or Die (USA) (OtherRegion)
+0DA28A50 -
+0DA5E32E Urusei Yatsura - Lum no Wedding Bell (Japan) (Exact)
+0DB4B382 Plasma Ball (Japan) (Exact)
+0DC53188 -
+0E0060C8 -
+0E1683C5 Mirai Shinwa Jarvas (J) [hM04] (OtherRegion)
+0E76E4C1 -
+0E945FA1 -
+0E997CF6 -
+0EAA7515 Yousei Monogatari - Rod Land (Japan) (Exact)
+0EC6C023 Gemfire (USA) (Exact)
+0ED96F42 Gremlins 2 - The New Batch (USA) (Exact)
+0EF730E7 Twin Cobra (USA) (Exact)
+0F05FF0A Seicross (Japan) (SameRegion)
+0F141525 Arkanoid II (Japan) (SameRegion)
+0F1BABE7 Jajamaru Gekimaden - Maboroshi no Kinmajou (Japan) (Exact)
+0F1CC048 Double Dragon (USA) (Exact)
+0F3B89E3 -
+0F5F1F86 -
+0F86FEB4 Times of Lore (USA) (Exact)
+0FAA8F73 Mega Man 4 (USA) (SameRegion)
+0FAFC70B Duck (Asia) (En) (Rev 1) (Unl) (SameRegion)
+0FC21FE5 Digital Devil Story - Megami Tensei (Japan) (SameRegion)
+0FC8E9B7 -
+0FCFC04D Mega Man 2 (USA) (Exact)
+0FD6BFC8 Western Kids (Japan) (Exact)
+0FEC90D2 Section-Z (USA) (Exact)
+0FF6A3B5 Dynamite Batman (Japan) (Exact)
+0FFDE258 Fantasy Zone (USA) (Tengen) (Unl) (Exact)
+10066391 Alwa's Awakening (USA) (SameRegion)
+1011394F Zhen Ben Xi You Ji (Asia) (Ja) (Unl) (Exact)
+10119E6B Fantasy Zone (Japan) (Sunsoft) (Exact)
+10124E09 Robodemons (USA) (Unl) (Exact)
+10180072 Flying Warriors (USA) (Exact)
+101A76A0 Bubble Bobble (USA) (OtherRegion)
+1027C432 -
+103E7E7F Willow (USA) (Exact)
+1066B66D -
+10B0F8B0 Taito Grand Prix - Eikou e no License (Japan) (Exact)
+10BAEEF3 Son Son (Japan) (Exact)
+10C06E27 Chuck Yeager's Fighter Combat (OtherRegion)
+10C8F2FA Dokuganryuu Masamune (Japan) (Exact)
+10C9A789 Digital Devil Story - Megami Tensei II (Japan) (SameRegion)
+10D17B9B Toobin' (1989)(Tengen)(US)[a] (OtherRegion)
+10D62149 -
+10E4AF0C -
+111B2B1D -
+11732CD9 Getsu Fuuma Den (Japan) (SameRegion)
+11C87C02 -
+11C9AC37 Princess Tomato in the Salad Kingdom (USA) (SameRegion)
+11D08CC6 Metal Fighter (USA) (Unl) (Exact)
+12078AFD Mendel Palace (USA) (Exact)
+1208E754 -
+1223757C -
+12481CC0 Mega Man 3 (USA) (SameRegion)
+1248326D -
+126EBF66 Bugs Bunny Birthday Blowout, The (USA) (Exact)
+12748678 Days of Thunder (USA) (Exact)
+127D76F4 Kirby's Adventure (Europe) (OtherRegion)
+12906664 Castlequest (USA) (Exact)
+12B2C361 Who Framed Roger Rabbit (USA) (Exact)
+12C6D5C7 1943 - The Battle of Midway (USA) (Exact)
+12E6CB79 Door Door (Japan) (Exact)
+12F048DF Jajamaru Ninpou Chou (Japan) (Exact)
+1335CB05 Crystalis (USA) (Exact)
+1352F1B9 Greg Norman's Golf Power (USA) (Exact)
+1353A134 Mission - Impossible (USA) (OtherRegion)
+136CA449 Dragon Ball Z Gaiden - Saiya Jin Zetsumetsu Keikaku (Japan) (Exact)
+138862C5 WWF Wrestlemania Challenge (USA) (OtherRegion)
+1394B713 Blades of Steel (USA) (SameRegion)
+1394F57E Tetris (USA) (Exact)
+139B15BA Golf '92, The (Japan) (Exact)
+139EB5B5 Indiana Jones and the Temple of Doom (USA) (Unl) (Exact)
+13C6617E Batman - The Video Game (USA) (Exact)
+13C774DD Double Dragon II - The Revenge (USA) (Exact)
+13D5B1A4 Time Lord (USA) (Exact)
+13DA2122 Quinty (Japan) (Exact)
+13E01649 Shadowgate (USA) (OtherRegion)
+13E09D7A Dragon Wars (USA) (Proto) (Exact)
+13F8C418 Rampart (Japan) (Konami) (SameRegion)
+14105C13 Spiritual Warfare (USA) (v6.1) (Unl) (Exact)
+1411005B Sugoro Quest - Dice no Senshitachi (Japan) (Exact)
+14255C57 -
+1425D7F4 Arkista's Ring (USA) (Exact)
+14374128 Hiryuu no Ken Special - Fighting Wars (Japan) (SameRegion)
+143DF524 Strike Wolf (Asia) (Unl) (Exact)
+145A9A6C Devil World (Japan) (Rev 1) (Exact)
+145FEE2E Valkyrie no Bouken - Toki no Kagi Densetsu (Japan) (SameRegion)
+1488E95F Silent Assault (USA) (Unl) (OtherRegion)
+149C0EC3 -
+14A81635 Moon Ranger (USA) (Unl) (Exact)
+14CD576E -
+14F477C3 -
+1500E835 Jetsons, The - Cogswell's Caper (USA) (OtherRegion)
+15141401 Asmik-kun Land (Japan) (Exact)
+153BA1BC Robin Hood - Prince of Thieves (USA) (SameRegion)
+15454CB2 Magical Mathematics (Asia) (Ja) (NTSC) (Unl) (Exact)
+1545BD13 -
+1570A0C8 -
+1590CF62 Capcom's Gold Medal Challenge '92 (USA) (OtherRegion)
+1595B7D5 Splatterhouse - Wanpaku Graffiti (Japan) (SameRegion)
+15A1CBB0 Shatterhand (USA) (SameRegion)
+15DBF7C8 Alfonzo's Arctic Adventure (World) (Aftermarket) (SameRegion)
+15F0D3F1 Wayne Gretzky Hockey (USA) (Exact)
+15FE6D0F Bandit Kings of Ancient China (USA) (Exact)
+16188B09 -
+161D717B Bad Dudes (USA) (Exact)
+162B85B6 Wagyan Land 2 (Japan) (SameRegion)
+162CCBD0 Toukyou Pachi-Slot Adventure (Japan) (Rev 1) (Exact)
+162F1311 Journey to the West (Asia) (Ja) (Unl) (Exact)
+162F328E -
+163ECCAE Kekkyoku Nankyoku Daibouken (Japan) (Exact)
+1675A6C1 War on Wheels (OtherRegion)
+1677D21D -
+16A0A3A3 Hitler no Fukkatsu - Top Secret (Japan) (Exact)
+16B06537 Mega Man 3 (USA) (SameRegion)
+16E93F39 Tashiro Masashi no Princess ga Ippai (Japan) (Exact)
+16EBA50A Star Trek - 25th Anniversary (USA) (Exact)
+171251E3 1942 (Japan, USA) (SameRegion)
+17389E3D RoadBlasters (USA) (OtherRegion)
+174F860A Indora no Hikari (Japan) (Exact)
+175C4A3C -
+175EDA0B Great Boxing - Rush Up (Japan) (Exact)
+1771EA8F Athletic World (USA) (Exact)
+1773F76D Flipull - An Exciting Cube Game (Japan) (En) (Exact)
+178DBA78 -
+179A0D57 Tecmo Super Bowl (USA) (Exact)
+18027A1F -
+1829616A Gorby no Pipeline Daisakusen (Japan) (Exact)
+183859D2 -
+184C2124 -
+18A04825 Terminator 2 - Judgment Day (USA) (OtherRegion)
+18A2E74F Mega Man 4 (USA) (SameRegion)
+18A885B0 -
+18A9F0D9 Baseball Stars II (USA) (Exact)
+18B249E5 Barbie (USA) (Rev 1) (Exact)
+18D44BBA -
+18E4BCFD -
+19074D1D Little Medusa (USA) (SameRegion)
+190E52FF Bio Force Ape (Japan) (En) (Proto) (Exact)
+192D546F RoboCop (USA) (Exact)
+1948810E Spiritual Warfare (USA) (v5.1) (Unl) (Exact)
+1973AEA8 American Gladiators (USA) (Exact)
+198C2F41 Dr. Mario (Japan, USA) (SameRegion)
+198F1C37 Super Pang II (Asia) (Ja) (Unl) (Exact)
+1992D163 Adventures of Lolo 2 (USA) (Exact)
+19CE7F12 Magical Mathematics (Asia) (Ja) (NTSC) (Unl) (SameRegion)
+19E81461 Datach - Dragon Ball Z - Gekitou Tenkaichi Budoukai (Japan) (Exact)
+19F4CA6B Chessmaster, The (USA) (SameRegion)
+1A018A26 Huge Insect (Asia) (Ja) (Unl) (Exact)
+1A2A7EF7 -
+1A2EA6B9 Super Pinball (Japan) (Exact)
+1A77388B Super Xevious - Gump no Nazo (Japan) (OtherRegion)
+1A7E97ED -
+1A9BCA87 -
+1AC701B5 -
+1AE7B933 Bad Street Brawler (USA) (Exact)
+1B421E9C Star Soldier (USA) (OtherRegion)
+1B45A73E Field Combat (Japan) (Exact)
+1B71CCDB Gauntlet II (USA) (Exact)
+1B7BD879 -
+1B932BEA Mega Man 4 (USA) (OtherRegion)
+1BC3F53B -
+1BC686A8 Firehawk (USA) (Unl) (Exact)
+1BFE42AB Mad City (Japan) (SameRegion)
+1C212E9D High Speed (USA) (OtherRegion)
+1C2A58FF -
+1C31DD60 Exploding Fist (USA) (Proto) (Earlier) (SameRegion)
+1C47D202 Mega Man (Europe) (SameRegion)
+1C66BAF6 Super Pitfall (Japan) (Exact)
+1C9EA55C Three Stooges, The (USA) (SameRegion)
+1C9FB8F7 -
+1CA40FAF Renegade (USA) (SameRegion)
+1CAE8DEF -
+1CB9A019 Hit the Ice (USA) (Proto) (SameRegion)
+1CED086F -
+1CEE0C21 Digger - The Legend of the Lost City (USA) (Exact)
+1CF48EF1 -
+1D09FF55 -
+1D0F4D6B Black Bass, The (USA) (Exact)
+1D20A5C6 Galaxy 5000 - Racing in the 51st Century (USA) (Exact)
+1D2D93FF G.I. Joe - A Real American Hero (USA) (Exact)
+1D41CC8C Gyruss (USA) (Exact)
+1D5B03A5 Jackal (USA) (Exact)
+1D6DECCC Rocketeer, The (USA) (Exact)
+1D89610E Great Battle Cyber (Japan) (Exact)
+1D8BF724 Venus Senki - Back the City (Japan) (Exact)
+1DAC6208 Snow Brothers (USA) (Exact)
+1DB07C0D Galaga - Demons of Death (USA) (Exact)
+1DBD1D2B Geimos (Japan) (Exact)
+1DC0F740 Wagyan Land 2 (Japan) (Exact)
+1E407387 Baltron (Japan) (SameRegion)
+1E472E7A Advanced Dungeons & Dragons - Heroes of the Lance (USA) (OtherRegion)
+1E4D3831 -
+1EB4A920 Double Strike - Aerial Attack Force (USA) (v1.0) (Unl) (SameRegion)
+1EBB5B42 Bomberman II (USA) (Exact)
+1ED3CAA3 Akumajou Densetsu (Japan) (SameRegion)
+1ED48C5C -
+1ED5C801 Super Mario Bros. 3 (Europe) (Exact)
+1ED7D6BE -
+1EEEB556 Ufouria - The Saga (Europe) (SameRegion)
+1EFE38EB Captain Skyhawk (USA) (OtherRegion)
+1F2D9DB7 Baltron (Japan) (Exact)
+1F53E946 Final Fantasy (USA) (SameRegion)
+1F6660E6 Barker Bill's Trick Shooting (USA) (OtherRegion)
+1F6EA423 Baseball Simulator 1.000 (USA) (Exact)
+1F74EA6C -
+1FA8C4A4 Superman (USA) (Kemco) (Exact)
+1FB5C75D Baseball (Japan) (SameRegion)
+1FF251AE Teenage Mutant Ninja Turtles (USA) (SameRegion)
+20353E63 Fox's Peter Pan & the Pirates - The Revenge of Captain Hook (USA) (Exact)
+203583D5 TwinBee 3 - Poko Poko Daimaou (Japan) (SameRegion)
+2055971A Mario is Missing! (USA) (Exact)
+2061772A -
+207DD1C4 -
+209B4BED Esper Dream 2 - Aratanaru Tatakai (Japan) (Exact)
+209F3587 Untouchables, The (USA) (Exact)
+20A5219B Conquest of the Crystal Palace (USA) (Exact)
+20AF7E1A Chiki Chiki Machine Mou Race (Japan) (Exact)
+20C5D187 Utsurun Desu - Kawauso Hawaii e Iku (Japan) (Exact)
+20C795EB Untouchables, The (USA) (SameRegion)
+20CC079D Mother (Japan) (Exact)
+20E7A49E -
+20F98977 City Connection (Japan) (Exact)
+213CB3FB -
+21763B95 -
+219DFABF Ninja-kun - Ashura no Shou (Japan) (Exact)
+21DD2174 Haja no Fuuin (Japan) (Exact)
+21E28F50 -
+21F2A1A6 -
+21F85681 -
+21F8C4AB -
+2220E14A Space Shuttle Project (USA) (Exact)
+2225C20F Genghis Khan (USA) (Exact)
+22276213 Menace Beach (USA) (Unl) (Exact)
+222B13A0 -
+226D2EA9 -
+227CF577 Adventures of Rocky and Bullwinkle and Friends, The (USA) (Exact)
+22AB9694 Rodland (Europe) (Exact)
+22D1427A -
+22D6D5BD Jikuu Yuuden - Debias (Japan) (Exact)
+22D7C95E Meikyuu Kumikyoku - Milon no Daibouken (Japan) (SameRegion)
+22F8E680 -
+231BC76E Chiller (USA) (Unl) (OtherRegion)
+2328046E IronSword - Wizards & Warriors II (USA) (Exact)
+2337F45E Hokuto no Ken (Japan) (SameRegion)
+235B71ED Metro-Cross (Japan) (SameRegion)
+2370C0A9 Rollerblade Racer (USA) (Exact)
+2394AE1C Happy Pairs (Asia) (Ja) (PAL) (Unl) (Exact)
+239971D1 Zhuang Qiu Chuan Shuo Hua Zhuang II - Ball Story (Asia) (Unl) (Exact)
+23BEFF5E Parasol Stars - The Story of Bubble Bobble III (Europe) (Beta) (Exact)
+23BF0507 Dengeki - Big Bang! (Japan) (Exact)
+23C3FB2D Dungeon Magic - Sword of the Elements (USA) (Exact)
+23D17F5E Lone Ranger, The (USA) (Exact)
+23D7D48F Battletoads-Double Dragon (USA) (OtherRegion)
+23D91BC6 -
+23E03DC1 -
+23E9C736 Shin Satomi Hakken-Den - Hikari to Yami no Tatakai (Japan) (Exact)
+23F33D22 NES Play Action Football (USA) (SameRegion)
+23F38647 Zunou Senkan Galg (Japan) (En) (SameRegion)
+23F4B48F Wily & Right no Rockboard - That's Paradise (Japan) (Exact)
+24042FC8 -
+240863B9 Airball (USA) (Proto 1) (SameRegion)
+240C6DE8 Elysion (Japan) (Exact)
+240DE736 Star Wars - The Empire Strikes Back (USA) (Exact)
+243A8735 -
+2447E03B Top Striker (Japan) (Exact)
+2457A912 Valkyrie no Bouken - Toki no Kagi Densetsu (Japan) (SameRegion)
+24598791 Duck Hunt (World) (Exact)
+2470402B -
+2472C3EB Pyramid (USA) (Rev 1) (Unl) (Exact)
+24746B0E Millipede (USA) (OtherRegion)
+247CC73D -
+248566A7 Total Recall (USA) (Exact)
+24BA12DD Micro Machines (USA) (Aladdin Compact Cartridge) (Unl) (Exact)
+24BA90CA Cobra Command (USA) (OtherRegion)
+24C5EF30 Chip 'n Dale - Rescue Rangers (Europe) (SameRegion)
+24EECC15 Sesame Street - ABC & 123 (USA) (Exact)
+250DC104 -
+250F7913 -
+2526C943 Takahashi Meijin no Bugutte Honey (Japan) (Exact)
+252FFD12 Sweet Home (Japan) (Exact)
+2538D860 Pinball Quest (USA) (Exact)
+2545214C Dragon Warrior (USA) (Rev 1) (Exact)
+25468546 Gegege no Kitarou - Youkai Daimakyou (Japan) (Exact)
+25519E6E -
+25551F3F Mike Tyson's Punch-Out!! (Japan, USA) (OtherRegion)
+256392F1 Formula 1 Sensation (Europe) (Exact)
+257D09C5 -
+25952141 Advanced Dungeons & Dragons - Pool of Radiance (USA) (Exact)
+25EDAF5C Okkotoshi Puzzle - Tonjan! (Japan) (Exact)
+26049798 -
+2628E6D4 Sugoro Quest - Dice no Senshitachi (Japan) (SameRegion)
+262B5A1D Star Soldier (USA) (Exact)
+262F31AC Zelda II - The Adventure of Link (USA) (SameRegion)
+263AC8A0 Rampage (USA) (Exact)
+264F26B1 -
+2651F227 Tecmo NBA Basketball (USA) (NES-BK) (Exact)
+26535EF5 Wizards & Warriors (USA) (SameRegion)
+26796758 Rampart (USA) (Jaleco) (Exact)
+267DE4CC Fisher-Price - I Can Remember (USA) (Exact)
+267E592F Karnov (Japan) (Exact)
+268E39D0 -
+26BB1C8C Hello Kitty no Ohanabatake (Japan) (Exact)
+26BD6EC6 Star Luster (Japan) (Exact)
+26BFED27 Super Chinese 2 - Dragon Kid (Japan) (Exact)
+26CB086B Sky Kid (USA) (SameRegion)
+26CEC726 -
+26D3082C Joe & Mac (USA) (Exact)
+26E39935 Moon Crystal (Japan) (Exact)
+26E82008 Bucky O'Hare (USA) (OtherRegion)
+2705EAEB Maxi 15 (USA) (Unl) (Exact)
+270EAED5 Onyanko Town (Japan) (Exact)
+2735FB3F Dreamworld Pogie (Unknown) (Proto 1) (1993-10-19) (Unl) (SameRegion)
+2746B39E -
+276237B3 Karnov (Japan) (SameRegion)
+276AC722 SD Gundam Gaiden - Knight Gundam Monogatari (Japan) (SameRegion)
+27738241 -
+27777635 Volleyball (USA, Europe) (Exact)
+2790ED68 S.C.A.T. - Special Cybernetic Attack Team (USA) (SameRegion)
+279710DC Battletoads (USA) (Exact)
+27AA3933 Seicross (USA) (Exact)
+27C16011 -
+27CA0679 Danny Sullivan's Indy Heat (USA) (OtherRegion)
+27D14A54 Jaws (USA) (Exact)
+27D34A57 -
+27DDF227 Athena (USA) (Exact)
+27F8D0D2 Punisher, The (USA) (Exact)
+280AD3C5 Knight Rider (USA) (OtherRegion)
+282745C5 Q Boy (Asia) (Ja) (Unl) (Exact)
+283AD224 -
+28492586 Burai Fighter (USA) (OtherRegion)
+2856111F Overlord (USA) (Exact)
+2858933B -
+286FCD20 Ganbare Goemon Gaiden 2 - Tenka no Zaihou (Japan) (Exact)
+28C1D3D5 Kamen no Ninja - Akakage (Japan) (Exact)
+28C2DFCE Die Hard (USA) (OtherRegion)
+28F9B41F Bases Loaded 4 (USA) (Exact)
+28FB71AE Defender of the Crown (USA) (Exact)
+2915FAF0 Incantation (Asia) (Ja) (Unl) (SameRegion)
+291BCD7D -
+2969A5C1 Pyramid (USA) (Unl) (Exact)
+297198B9 Adventures of Lolo (Japan) (Exact)
+29A12BEA Shadow of the Ninja (USA) (SameRegion)
+29DD37F4 Batman - Return of the Joker (USA) (SameRegion)
+29DE87AF -
+29E173FF Gyrodine (Japan) (Exact)
+29EC0FD1 -
+2A01F9D1 Wagyan Land (Japan) (Exact)
+2A1919FE Kamen Rider SD - Granshocker no Yabou (Japan) (Exact)
+2A3CA509 Downtown - Nekketsu Monogatari (Japan) (Exact)
+2A46B57F Terra Cresta (USA) (Exact)
+2A4F30CA Mappy-Land (USA) (SameRegion)
+2A5BCA85 -
+2A6559A1 Operation Wolf (USA) (OtherRegion)
+2A662AC7 Jeopardy! (USA) (Rev 1) (Exact)
+2A7D3ADF Dragon Ninja (Japan) (Exact)
+2AAF0804 Spiritual Warfare (USA) (v5.1) (Unl) (SameRegion)
+2AC5233C Hino Tori - Houou Hen - Gaou no Bouken (Japan) (Exact)
+2AC87283 Elevator Action (USA) (Exact)
+2AE535CA Dragon Ninja (Japan) (SameRegion)
+2AE77B9B Adventures of Lolo (USA) (SameRegion)
+2AE97660 Ghostbusters II (USA) (Exact)
+2B11E0B0 -
+2B1497DC Shadowgate (USA) (OtherRegion)
+2B160BF0 Mighty Final Fight (Japan) (Exact)
+2B20B022 Gremlins 2 - The New Batch (Europe) (Exact)
+2B20ED9B -
+2B378D11 Double Dare (USA) (Exact)
+2B462010 Balloon Fight (Japan) (SameRegion)
+2B4D80AE Battle Formula (Japan) (Exact)
+2B750BF9 Urusei Yatsura - Lum no Wedding Bell (Japan) (SameRegion)
+2BA86F76 Gran Aventura Submarina, La (Spain) (Gluk Video) (Unl) (SameRegion)
+2BB3DABE Kyuukyoku Harikiri Stadium III (Japan) (Exact)
+2BB6A0F8 -
+2BC25D5A Ghoul School (USA) (Exact)
+2BC67AA8 Mega Man 4 (USA) (Exact)
+2BCF2132 Heavy Barrel (USA) (OtherRegion)
+2BD49E68 Lei Dian II - Thunderbolt Fighting Plane (Asia) (En) (Unl) (Exact)
+2BE254E9 Dig Dug II (Japan) (Exact)
+2BF0F9C5 Mario Bros. (Europe) (PAL-MA-0) (Exact)
+2BF61C53 Jetsons, The - Cogswell's Caper (USA) (Exact)
+2BFB1186 Be-Bop-Highschool - Koukousei Gokuraku Densetsu (Japan) (Exact)
+2C043781 Paperboy (Japan) (Exact)
+2C088DC5 Kirby's Adventure (Europe) (Exact)
+2C26736B DuckTales (USA) (SameRegion)
+2C2DDFB4 Battle Chess (USA) (Exact)
+2C33161D Advanced Dungeons & Dragons - Hillsfar (USA) (OtherRegion)
+2C4421B2 Akuma-kun - Makai no Wana (Japan) (Exact)
+2C4C9356 -
+2C5908A7 Advanced Dungeons & Dragons - DragonStrike (USA) (Exact)
+2C5FAC1C -
+2C624B5F Xybots (USA) (Proto) (Unl) (Exact)
+2C72FCB0 Final Fantasy II (Japan) (SameRegion)
+2C7440EF Wonderland Dizzy (USA) (OtherRegion)
+2C7D68F3 Pac-Man (Japan) (En) (Rev B) (Exact)
+2C818014 Mike Tyson's Punch-Out!! (Japan, USA) (SameRegion)
+2CAAE01C Felix the Cat (USA) (Exact)
+2CDC974C -
+2CECD630 -
+2CF5DB05 -
+2D020965 NES Open Tournament Golf (USA) (OtherRegion)
+2D1FEE70 Magician (USA) (SameRegion)
+2D273AA4 Ikari Warriors (USA) (SameRegion)
+2D2F91B8 Mahou no Princess Minky Momo - Remember Dream (Japan) (Exact)
+2D41EF92 Uncanny X-Men, The (USA) (Exact)
+2D664D99 -
+2D75C7A9 Cobra Command (USA) (Exact)
+2D8730E2 -
+2DB7C31E Hook (USA) (OtherRegion)
+2DBB054D -
+2DC05A6F Astro Robo Sasa (Japan) (Exact)
+2DC331A2 -
+2DD71ACB -
+2DDC2DC3 Thunderbirds (USA) (Exact)
+2DFF7FDC Great Waldo Search, The (USA) (Exact)
+2E0741B6 Home Alone 2 - Lost in New York (USA) (Exact)
+2E1E7FD8 -
+2E2ACAE9 -
+2E326A1D R.B.I. Baseball (USA) (Unl) (Exact)
+2E4CCF46 Game Genie (USA) (Unl) (Exact)
+2E563C66 Mappy-Land (Japan) (Exact)
+2E6301ED Super Mario Bros. 3 (USA) (Rev 1) (Exact)
+2E68ACFC Tiger-Heli (USA) (OtherRegion)
+2E6EE98D Harlem Globetrotters (USA) (Exact)
+2E6F1A75 -
+2EA8CC16 Indiana Jones and the Last Crusade (USA) (UBI Soft) (Exact)
+2EAFD5A9 Mystery World Dizzy (USA) (SameRegion)
+2EFE622F Destroyer (OtherRegion)
+2F128512 -
+2F1686E5 -
+2F2D1FA9 Castle of Dragon (USA) (Exact)
+2F2E30F7 Ninja Ryuuken Den III - Yomi no Hakobune (Japan) (Exact)
+2F4FBBB3 -
+2F52BBE0 Shisen Mahjong - Seifuku Hen (Japan) (Unl) (Exact)
+2F55BE88 Lunar Ball (Japan) (Exact)
+2F66E302 California Games (USA) (Exact)
+2F698C4D Monster Truck Rally (USA) (Exact)
+2FBEA66D F-15 City War (USA) (v1.0) (Unl) (OtherRegion)
+2FC1ABAE Hudson Hawk (USA) (OtherRegion)
+2FD2E632 Defender of the Crown (USA) (OtherRegion)
+2FD91D7E Gomoku Narabe (Japan) (SameRegion)
+2FE20D79 Flintstones, The - The Rescue of Dino & Hoppy (USA) (Exact)
+2FE4B645 Shadow Warriors - Ninja Gaiden (Europe) (SameRegion)
+2FFDE228 Times of Lore (USA) (OtherRegion)
+301D4AB8 -
+303D4371 Jordan vs Bird - One on One (USA) (Exact)
+303D483D -
+304FA926 Tennis (Japan, USA) (OtherRegion)
+3057B904 -
+305B4E62 Super C (USA) (Exact)
+308DA987 R.C. Pro-Am II (USA) (OtherRegion)
+3095A71C Castlevania III - Dracula's Curse (Europe) (SameRegion)
+30A225A8 Columbus - Ougon no Yoake (Japan) (Exact)
+30BBB255 Puzzle (USA) (Unl) (SameRegion)
+30BF2DBA -
+30C5E6CF DuckTales 2 (USA) (OtherRegion)
+31957AE4 Palamedes II - Star Twinkle, Hoshi no Mabataki (Japan) (Exact)
+31B44C65 Captain Tsubasa II - Super Striker (Japan) (Exact)
+31C7AD13 -
+32086826 Paperboy (USA) (Exact)
+322C9F6A Destructor, El (Spain) (Gluk Video) (Unl) (SameRegion)
+3256114C -
+326AB3B6 8 Eyes (USA) (Exact)
+3275FD7E -
+3293AFEA -
+32CF4307 Conflict (USA) (Exact)
+32E02CB8 -
+32FA246F Tag Team Pro-Wrestling (Japan) (Exact)
+32FB0583 Arkanoid (USA) (Exact)
+33007B67 -
+330DE468 Obake no Q Tarou - Wanwan Panic (Japan) (Exact)
+331BCC87 Chase (World) (Aftermarket) (Homebrew) (SameRegion)
+3322105A Sky Kid (USA) (Exact)
+332C47E0 Radia Senki - Reimei Hen (Japan) (Exact)
+333C48A0 Werewolf - The Last Warrior (USA) (Exact)
+336093EF Doraemon (Ch) (OtherRegion)
+3368F7FB Wheel of Fortune (USA) (SameRegion)
+33751782 Zoda's Revenge - StarTropics II (USA) (SameRegion)
+339437F6 Sesame Street - 123 (USA) (Exact)
+33B899C9 Dragon Ball - Daimaou Fukkatsu (Japan) (Exact)
+340713DD Crystalis (USA) (SameRegion)
+3413E33B Seicross (Japan) (SameRegion)
+3417EC46 Swords and Serpents (USA) (Exact)
+342727B1 -
+343C7BB0 Tetris (USA) (Tengen) (Unl) (Exact)
+34540318 Legend of Zelda, The (USA) (SameRegion)
+345D3A1A Castle of Deceit (USA) (Unl) (Exact)
+34629104 -
+348D3FF1 Shatterhand (USA) (OtherRegion)
+34BB757B -
+34C1E893 Bigfoot (USA) (OtherRegion)
+34DDF806 -
+34DEBDFD -
+34EAB034 Heavy Barrel (USA) (Exact)
+350D835E Gradius (USA) (Exact)
+35476E87 Wolverine (USA) (Exact)
+3552BE7B Final Fantasy (USA) (SameRegion)
+358E29DD -
+35B6FEBF NFL (USA) (Exact)
+35C41CD4 Air Fortress (USA) (Exact)
+35C6F574 Young Indiana Jones Chronicles, The (USA) (Exact)
+35D8C961 Mappy Kids (Japan) (Exact)
+35E2518A King of Kings (Japan) (SameRegion)
+35EFFD0E Rambo (USA) (OtherRegion)
+360AA8B4 Datsugoku (Japan) (Exact)
+36584C96 Robocco Wars (Japan) (Exact)
+367566CE -
+3691C120 -
+369DA42D King of Kings (Japan) (Exact)
+36B35988 Double Strike - Aerial Attack Force (USA) (v1.0) (Unl) (Exact)
+36C3B13A -
+36CA3102 Rocman X (Asia) (Ja) (Unl) (Exact)
+36D22AD5 Ganbare Goemon Gaiden - Kieta Ougon Kiseru (Japan) (SameRegion)
+37088EFF Kirby's Adventure (Europe) (OtherRegion)
+370CEB65 Family Trainer 5 - Meiro Daisakusen (Japan) (Exact)
+37138039 WWF Wrestlemania (USA) (Exact)
+3719A26D -
+37397194 Adventures of Lolo 3 (USA) (OtherRegion)
+3747CD0B -
+37A0C0E5 Hebereke (Japan) (SameRegion)
+37A5EB52 -
+37B62D04 Ys III - Wanderers from Ys (Japan) (Exact)
+37BA3261 Back to the Future Part II & III (USA) (Exact)
+37C474D5 Rygar (USA) (SameRegion)
+37CB1801 Top Gun (USA) (OtherRegion)
+37E24797 Nekketsu Kakutou Densetsu (Japan) (Exact)
+37F59450 Aigina no Yogen - Balubalouk no Densetsu Yori (Japan) (Exact)
+3824F7A5 Snake Rattle n Roll (Europe) (Exact)
+3836EEAC -
+383CABBF High Speed (USA) (Exact)
+3869E598 Hollywood Squares (USA) (Exact)
+38810A91 Mach Rider (Japan, USA) (SameRegion)
+38946C43 Fisher-Price - Firehouse Rescue (USA) (Exact)
+38B590E4 Dusty Diamond's All-Star Softball (USA) (Exact)
+38BFC03C -
+38DE7053 Pro Wrestling (USA) (OtherRegion)
+38EF66B5 Choplifter (Japan) (En) (SameRegion)
+38FBCC85 Fantastic Adventures of Dizzy, The (USA) (Unl) (Exact)
+391AA1B8 Bloody Warriors - Shan-Go no Gyakushuu (Japan) (Exact)
+394D6E2F Roger Clemens' MVP Baseball (USA) (SameRegion)
+396F0D59 -
+398B8182 Darkman (USA) (Exact)
+39A18397 Downtown - Nekketsu Monogatari (Japan) (SameRegion)
+39AB0FC7 -
+39B68AA3 -
+39BB6616 Monopoly (USA) (OtherRegion)
+39D43261 Deja Vu (USA) (OtherRegion)
+39D74458 -
+39F2CE4B -
+3A0965B1 Paperboy 2 (USA) (Exact)
+3A4D4D10 Mike Tyson's Punch-Out!! (Japan, USA) (OtherRegion)
+3A8723B9 Wrath of the Black Manta (USA) (Rev 1) (Exact)
+3A8F81B0 Madoola no Tsubasa (Japan) (Exact)
+3A96F1B1 -
+3A990EE0 Stunt Kids (USA) (Unl) (Exact)
+3AC0830A Action in New York (Europe) (Exact)
+3ACA1E86 -
+3B044F6E -
+3B0F4DB2 Adventures of Dr. Franken, The (USA) (Proto) (Exact)
+3B1A7EEF -
+3B3F88F0 Dragon Warrior (USA) (Exact)
+3B7F5B3B Jurassic Park (USA) (Exact)
+3B833CCA Excitebike (Europe) (SameRegion)
+3B90D11E Universe Soldiers, The (Asia) (En) (Unl) (Exact)
+3BB31E38 Little Ninja Brothers (USA) (OtherRegion)
+3BBFF3A6 -
+3BC0ADE6 Excitebike (Europe) (SameRegion)
+3BE244EF Little Mermaid, The (USA) (Exact)
+3BE91A23 -
+3BF55966 -
+3C5C81D4 R.B.I. Baseball (USA) (Exact)
+3C7E38F5 Master Chu and the Drunkard Hu (USA) (Unl) (Exact)
+3CBCFC54 -
+3CCB5D57 Klax (Japan) (Exact)
+3CD4B420 -
+3CD6BB0E Lost Word of Jenny - Ushinawareta Message (Japan) (Exact)
+3CEEFAD6 Street Gangs (Europe) (SameRegion)
+3CF67AEC Twin Eagle (Asia) (Ja) (PAL) (Unl) (OtherRegion)
+3CF749DE Adventures in the Magic Kingdom (USA) (SameRegion)
+3D0996B2 Pirates! (USA) (Exact)
+3D16979B Castlevania II - Simon's Quest (Europe) (SameRegion)
+3D1C3137 Uchuusen Cosmo Carrier (Japan) (Exact)
+3D1C4894 Ninja Crusaders (USA) (Exact)
+3D3FF543 -
+3D4B64F1 J.League Winning Goal (Japan) (Exact)
+3D564757 10-Yard Fight (USA, Europe) (Exact)
+3D95D866 -
+3DA2085E Maniac Mansion (USA) (OtherRegion)
+3DBD6DAF Hoops (USA) (OtherRegion)
+3DCA964A Mega Man 5 (USA) (OtherRegion)
+3DCADA42 Hoshi o Miru Hito (Japan) (Exact)
+3E00A373 Meikyuu Kumikyoku - Milon no Daibouken (Japan) (Exact)
+3E1271D5 Tiles of Fate (USA) (Unl) (Exact)
+3E170708 Final Combat (Asia) (Ja) (NTSC) (Unl) (Exact)
+3E470FE0 Downtown - Nekketsu Koushinkyoku - Soreyuke Daiundoukai (Japan) (Exact)
+3E58A87E Freedom Force (USA) (Exact)
+3E59E951 -
+3E785DC3 Air Fortress (Japan) (Exact)
+3E95BA25 Pac-Man (Japan) (En) (Exact)
+3ECA3DDA Bases Loaded 3 (USA) (Exact)
+3ECDB1F7 Rampart (Japan) (Konami) (Exact)
+3EDCF7E8 Mega Man 5 (USA) (Exact)
+3EEA372E Thunder Warrior (Asia) (Ja) (Unl) (Exact)
+3EFF62E4 Dark Lord (Japan) (Exact)
+3F0C8136 Golf Grand Slam (USA) (OtherRegion)
+3F0FD764 Blaster Master (USA) (Exact)
+3F15D20D Famicom Jump II - Saikyou no 7 Nin (Japan) (Exact)
+3F2450EA Galactic Crusader (Asia) (Ja) (Unl) (Exact)
+3F2BDA65 Maniac Mansion (USA) (OtherRegion)
+3F56A392 Captain ED (Japan) (Exact)
+3F57E040 -
+3F78037C Mighty Final Fight (USA) (Exact)
+3F7AD415 -
+3F8D6889 -
+3FA96277 Super Star Force (Japan) (Exact)
+3FC1DC19 De-Block (Japan) (Exact)
+3FDC2FBE -
+3FE272FB Legend of Zelda, The (USA) (Exact)
+3FEA656A Quarter Back Scramble (Japan) (Exact)
+3FF10E3D 1943 - The Battle of Midway (USA) (OtherRegion)
+3FF44F87 Tetris 2 + Bombliss (Japan) (Exact)
+3FFA5762 American Dream (Japan) (Exact)
+401349A8 Balloon Fight (USA) (Exact)
+401521F7 Wacky Races (USA) (Exact)
+401B6AD0 NES Open Tournament Golf (USA) (OtherRegion)
+4022C94E Smurfs, The (Europe) (En,Fr,De,Es) (Exact)
+404B2E8B Rad Racer II (USA) (Exact)
+4057C51B Ghostbusters (USA) (OtherRegion)
+4061D767 Life Force (USA) (SameRegion)
+40684E95 Solomon's Key (USA) (Exact)
+407D6FFD -
+4093A120 Honey Peach (Asia) (Ja) (Unl) (Exact)
+4095BB67 Tatakae! Chou Robot Seimeitai Transformers - Convoy no Nazo (Japan) (SameRegion)
+40A5E676 Bible Adventures (USA) (Unl) (Exact)
+40AA120B Zelda II - The Adventure of Link (Europe) (SameRegion)
+40BFA660 Tiger-Heli (USA) (OtherRegion)
+40C0AD47 Flintstones, The - The Rescue of Dino & Hoppy (USA) (OtherRegion)
+40D159B6 Baseball Stars (USA) (Exact)
+40DAFCBA Bad News Baseball (USA) (Exact)
+40DB45E0 -
+40DBF7A2 Olympic IQ (Asia) (Ja) (PAL) (Unl) (Exact)
+40ED2A9D Taboo - The Sixth Sense (USA) (Exact)
+41462D21 -
+4156A3CD Keroppi to Keroriinu no Splash Bomb! (Japan) (Exact)
+415E5109 Meikyuu no Tatsujin - Daimeiro (Japan) (Exact)
+41632CB6 Zombie Hunter (Japan) (Exact)
+4178497A Booby Kids (Japan) (Exact)
+4185ADA1 Super Pang (Asia) (Ja) (PAL) (Unl) (Exact)
+419461D0 Super Cars (USA) (Exact)
+41CC30A7 -
+41CF5B6A -
+41D32FD7 Aladdin (Europe) (Exact)
+41F5D38D Kero Kero Keroppi no Daibouken 2 - Donuts Ike wa Oosawagi! (Japan) (Exact)
+41F9E0AA Pro Sport Hockey (USA) (Exact)
+42110147 -
+4220C170 Wheel of Fortune Featuring Vanna White (USA) (Exact)
+4232C609 Drac's Night Out (USA) (Proto) (Exact)
+4233B70E -
+423ADA8E Skate or Die (USA) (Exact)
+42441B08 -
+42749A95 P'Radikus Conflict (USA) (Unl) (Exact)
+429103C9 Famista '94 (Japan) (Exact)
+4318A2F8 Barker Bill's Trick Shooting (USA) (Exact)
+4339865C Pyokotan no Daimeiro (Japan) (Exact)
+43539A3C Space Harrier (Japan) (Exact)
+435AEEC6 Panic Restaurant (USA) (Exact)
+437E7B69 Double Dribble (USA) (Exact)
+43B0944B Shin Jinrui - The New Type (Japan) (Exact)
+43D01C10 Deja Vu (USA) (Exact)
+43D30C2F Ms. Pac-Man (USA) (Tengen) (Unl) (Exact)
+43F7CFD5 Pac-Man (Europe) (SameRegion)
+441AEAE6 -
+441DE6D8 Pirates! (USA) (OtherRegion)
+443FC6CD Darkwing Duck (Germany) (Exact)
+44B060DA -
+44D21F83 10-Yard Fight (USA, Europe) (OtherRegion)
+44F34172 Sqoon (USA) (Exact)
+44F92026 Pachinko Daisakusen 2 (Japan) (Exact)
+4536FE1C Majou Densetsu II - Daimashikyou Galious (Japan) (Exact)
+455CA7DE -
+4582F22E Otaku no Seiza - An Adventure in the Otaku Galaxy (Japan) (Exact)
+45878D7F Cat Ninden Teyandee (Japan) (Exact)
+459D0C2A -
+45A41784 Jackie Chan's Action Kung Fu (USA) (Exact)
+45A9DB6F Section-Z (USA) (OtherRegion)
+45C33A1B DuckTales (USA) (SameRegion)
+45F03D2E Faria - A World of Mystery & Danger! (USA) (Exact)
+46135141 Swords and Serpents (USA) (OtherRegion)
+4640EBE0 President no Sentaku (Japan) (Exact)
+4642DDA6 Nobunaga's Ambition (USA) (Exact)
+46480432 Godzilla - Monster of Monsters! (USA) (OtherRegion)
+464A67AB Kung Fu (Europe) (Exact)
+465E5483 Sword Master (USA) (Exact)
+466EFDC2 Final Fantasy (Japan) (Exact)
+4676CED3 Chou-Wakusei Senki - MetaFight (Japan) (SameRegion)
+4681691A Demon Sword (USA) (Exact)
+4686C5DD Caltron - 6 in 1 (USA) (Unl) (Exact)
+46931EA0 R.C. Pro-Am (USA) (OtherRegion)
+46B5751B Decathlon (Asia) (Ja) (Unl) (Exact)
+46E0D37D Legend of Zelda, The (USA) (SameRegion)
+46F30F2D -
+46FD7843 Splatterhouse - Wanpaku Graffiti (Japan) (Exact)
+471173E7 -
+47232739 Top Rider (Japan) (Exact)
+4751A751 Nigel Mansell's World Championship Racing (USA) (Exact)
+475CDBFE Pinball Quest (USA) (OtherRegion)
+476E022B Rock 'n' Ball (USA) (Exact)
+47918D84 Auto-Upturn (Asia) (Ja) (PAL) (Unl) (Exact)
+47A633B4 BattleCity (Japan) (SameRegion)
+47B6A39F Zelda II - The Adventure of Link (Europe) (SameRegion)
+47C2020B -
+47EA8047 Hell Fighter (Asia) (Ja) (PAL) (Unl) (Exact)
+47F7F860 Superman (USA) (Kemco) (SameRegion)
+47FD88CF Zelda II - The Adventure of Link (Europe) (Exact)
+481519B1 -
+48239B42 -
+4823EEFE Ultima - Warriors of Destiny (USA) (Exact)
+482C79AF Taboo - The Sixth Sense (USA) (SameRegion)
+48349B0B -
+484A60DB Ballblazer (Japan) (Exact)
+48591193 Spelunker (Japan) (SameRegion)
+485AC098 Sanrio Carnival (Japan) (Exact)
+4864C304 Donkey Kong Jr. (World) (Rev 1) (Exact)
+489D19AB Kame no Ongaeshi - Urashima Densetsu (Japan) (Exact)
+489EF6A2 Airwolf (USA) (Acclaim) (Exact)
+48B8EE58 -
+48BB5A71 -
+48CA0EE1 -
+48E904D0 Snake's Revenge (USA) (Exact)
+48F68D40 Clu Clu Land (World) (Exact)
+490E8A4C -
+49123146 Getsu Fuuma Den (Japan) (Exact)
+491CD95E Jurassic Boy (Asia) (Ja) (Unl) (Exact)
+491D8CDB Family Pinball (Japan) (Exact)
+493BD2FF Star Gate (Japan) (Exact)
+4942BDA8 Magic Candle, The (Japan) (Exact)
+498187B6 Wizardry - Proving Grounds of the Mad Overlord (USA) (OtherRegion)
+49AEB3A6 Excitebike (Japan, USA) (SameRegion)
+49DA2F76 Pizza Pop! (Japan) (Exact)
+49F745E0 720 Degrees (USA) (Exact)
+4A20A465 -
+4A601A2C Teenage Mutant Ninja Turtles (Japan) (Exact)
+4A99B47E Gomoku Narabe (Japan) (Exact)
+4AC46E46 -
+4AE58F5D -
+4AEA40F7 Tom & Jerry (Japan) (Exact)
+4AF742FA Sky Shark (USA) (SameRegion)
+4B041B6B Ivan 'Ironman' Stewart's Super Off Road (USA) (Exact)
+4B0DACCE Dragon Fighter (Japan) (Exact)
+4B1ED62E Prince of Persia (Germany) (OtherRegion)
+4B5177E9 Kunio-kun no Nekketsu Soccer League (Japan) (Exact)
+4B6EF399 -
+4B750880 -
+4B9ECFB2 Wai Wai World 2 - SOS!! Paseri Jou (Japan) (SameRegion)
+4BAE96C2 Nekketsu Kouha Kunio-kun (Japan) (SameRegion)
+4BB6B430 -
+4BB9B840 Isolated Warrior (USA) (OtherRegion)
+4BC75F16 King Neptune's Adventure (USA) (Unl) (SameRegion)
+4BF80AF8 -
+4C049CFE Honoo no Toukyuuji - Dodge Danpei (Japan) (Exact)
+4C0E8BBB Satomi Hakkenden (Japan) (Exact)
+4C1BFF78 -
+4C5836BD Namco Classic (Japan) (Exact)
+4CA11295 -
+4D1AC58C David Crane's A Boy and His Blob - Trouble on Blobolonia (USA) (Exact)
+4D1DF589 -
+4D345422 Airwolf (Japan) (Kyugo) (OtherRegion)
+4D3FBA78 Dr. Jekyll and Mr. Hyde (USA) (Exact)
+4D527D4A Tagin' Dragon (USA) (Unl) (Exact)
+4D68CFB1 Crime Busters (Brazil) (Unl) (SameRegion)
+4D7859A9 -
+4D7D896C -
+4D998633 Milon's Secret Castle (USA) (SameRegion)
+4DCD15EE World Boxing (Japan) (Exact)
+4DFD949E Sqoon (Japan) (Rev A) (SameRegion)
+4E22368D Top Gun (USA) (Exact)
+4E42F13A 1943 - The Battle of Valhalla (Japan) (Exact)
+4E44FF44 Bonk's Adventure (USA) (Exact)
+4E5257D7 -
+4E6B9078 Micro Mages (USA) (SameRegion)
+4E77733A Hunt for Red October, The (USA) (SameRegion)
+4E8B051B -
+4E959173 Gotcha! - The Sport! (USA) (Exact)
+4E99CEA4 -
+4EC0FECC Ufouria - The Saga (Europe) (Exact)
+4ECD4624 Mission - Impossible (USA) (OtherRegion)
+4ED3C6F1 Predator (J) (OtherRegion)
+4ED5AA56 -
+4F032933 Ike Ike! Nekketsu Hockey-bu - Subette Koronde Dairantou (Japan) (Exact)
+4F089E8A Galaxy 5000 - Racing in the 51st Century (USA) (OtherRegion)
+4F16C504 -
+4F2F1846 Famista '89 - Kaimaku Ban!! (Japan) (Exact)
+4F3B2E57 Dragon Ball - Le Secret du Dragon (France) (Exact)
+4F467410 Ikari Warriors II - Victory Road (USA) (Exact)
+4F48B240 Trojan (USA) (OtherRegion)
+4F6FBA72 Joy Mech Fight (Japan) (SameRegion)
+4F74E236 Wonderland Dizzy (USA) (SameRegion)
+4F9DBBE5 Rambo (USA) (Rev 1) (Exact)
+4FBBE319 Adventures in the Magic Kingdom (USA) (SameRegion)
+4FC2F673 Ganbare Goemon! - Karakuri Douchuu (Japan) (Exact)
+4FCD04C6 Super Mario Bros. 2 (Europe) (OtherRegion)
+4FE78041 Lizard (World) (SameRegion)
+505F9715 Wizards & Warriors (USA) (Exact)
+5062A34B Atlantis no Nazo (Japan) (SameRegion)
+506E259D Dragon Warrior IV (USA) (Exact)
+50893B58 Gekitou Pro Wrestling!! - Toukon Densetsu (Japan) (Exact)
+509E6032 Paperboy 2 (USA) (OtherRegion)
+50A1B3FE Donkey Kong Jr. + Jr. Lesson (Japan) (Exact)
+50CCC8ED Battleship (USA) (Exact)
+50CCDA33 -
+50D141FC Yo! Noid (USA) (Exact)
+50D296B3 -
+50DA4867 Shadow Brain (Japan) (Exact)
+50F3E338 -
+50FD0CC6 Double Dragon III - The Sacred Stones (USA) (Exact)
+5104833E KickMaster (USA) (Exact)
+5112DC21 Wild Gunman (Japan, USA) (SameRegion)
+516B2412 Kyouryuu Sentai Zyuranger (Japan) (Exact)
+517611FE -
+51BD8336 Hikari no Senshi Foton - The Ultimate Game on Planet Earth (Japan) (Exact)
+51BEE3EA Family Feud (USA) (Exact)
+51BF28AF Marble Madness (USA) (OtherRegion)
+51C0B27E Action 52 (USA) (Rev A) (Unl) (Exact)
+51C51C35 Gradius (Europe) (Exact)
+51C70247 Joshua & the Battle of Jericho (USA) (v6.0) (Unl) (SameRegion)
+51D4B441 Metal Slader Glory (Japan) (SameRegion)
+52196024 Elevator Action (USA) (OtherRegion)
+5229FCDD Kyoro-chan Land (Japan) (Exact)
+52387646 Super Mario Bros. 2 (USA) (Beta) (Exact)
+5248CAF3 Simpsons, The - Bart vs. the Space Mutants (USA) (Rev 1) (Exact)
+524A5A32 Battletoads (Europe) (Exact)
+52880295 Winter Games (USA) (Exact)
+529B621F Super Mario Bros. + Duck Hunt + World Class Track Meet (USA) (Exact)
+52AB2D17 Toukyou Pachi-Slot Adventure (Japan) (Rev 1) (SameRegion)
+52B58732 Yoshi's Cookie (USA) (Exact)
+52E2B5E0 Super Mario Bros. 3 (Japan) (Rev 1) (Exact)
+530BCCB4 -
+5318CDB9 Kouryuu Densetsu Villgust Gaiden (Japan) (Exact)
+532A27E6 Might & Magic - Secret of the Inner Sanctum (USA) (Exact)
+53328FC4 Chester Field - Ankoku Shin e no Chousen (Japan) (SameRegion)
+5337F73C Niji no Silk Road (Japan) (Exact)
+534F11AE Castlevania (Europe) (SameRegion)
+535C5446 -
+536E5200 -
+538218B2 Ikari Warriors (USA) (OtherRegion)
+538CD2EA Three Stooges, The (USA) (Exact)
+538FFC02 -
+5393D949 Digital Devil Story - Megami Tensei (Japan) (Exact)
+5397E80B -
+53A9B53A Ferrari Grand Prix Challenge (USA) (OtherRegion)
+53A9E2BA EarthBound Beginnings (USA) (Virtual Console) (SameRegion)
+5440811C -
+548A2C3C Karnov (USA) (Exact)
+54BCF00C -
+54E43C57 Star Wars - The Empire Strikes Back (USA) (OtherRegion)
+5519A326 -
+5529431F Operation Wolf (USA) (OtherRegion)
+55397DB3 Wizardry II - Llylgamyn no Isan (Japan) (Exact)
+55463622 -
+555042B3 Minna no Taabou no Nakayoshi Daisakusen (Japan) (Exact)
+55568F0D -
+55761931 Ninja Hattori-kun - Ninja wa Syugyou de Gozaru no Maki (Japan) (Exact)
+55773880 Adventures of Gilligan's Island, The (USA) (Exact)
+5581E835 Popeye (Japan) (Exact)
+55B4052B Makai Island (USA) (Proto) (Exact)
+55DB7E2A Mario's Time Machine (USA) (Exact)
+560BF5A6 King of Kings, The - The Early Years (USA) (v1.2) (Unl) (Exact)
+563C2CC0 Kiwi Kraze - A Bird-Brained Adventure! (USA) (Exact)
+563E394A -
+565A4681 Hissatsu Doujou Yaburi (Japan) (Exact)
+565B1BDB Golf (Europe) (Exact)
+56756615 Princess Tomato in the Salad Kingdom (USA) (Exact)
+567E1620 Ikari III - The Rescue (USA) (Exact)
+56B9F640 -
+56F05853 Ufouria - The Saga (Europe) (SameRegion)
+57085979 DuckTales 2 (USA) (SameRegion)
+5723D797 Bubble Bobble (USA) (SameRegion)
+5734EB9E -
+5746A461 Final Lap (Japan) (Exact)
+574E5F8B Pirates! (USA) (OtherRegion)
+576A0DE8 Fun House (USA) (Exact)
+57AC67AF Super Mario Bros. 2 (USA) (Exact)
+57C2AE4E Cliffhanger (USA) (Exact)
+57D162F1 Mickey Mouse III - Yume Fuusen (Japan) (Exact)
+57DD23D1 Faxanadu (USA) (Exact)
+57E220D0 Final Fantasy III (Japan) (Exact)
+57E9B21C Vegas Connection - Casino kara Ai o Komete (Japan) (Exact)
+5800BE2D Toobin' (USA) (Unl) (Exact)
+58288940 -
+58507BC9 -
+585BA83D Krusty's Fun House (USA) (OtherRegion)
+586A3277 Milon's Secret Castle (USA) (Exact)
+588A31FE Untouchables, The (USA) (SameRegion)
+588E7492 Tecmo Bowl (USA) (OtherRegion)
+58C7DDAF Captain America and the Avengers (USA) (Exact)
+58D1F46A Final Combat (Asia) (Ja) (PAL) (Unl) (Exact)
+58E63E82 -
+59280BEC -
+592854A1 Magical Kid's Doropie (Japan) (SameRegion)
+5931BE01 New Ghostbusters II (Japan) (Exact)
+59449E3B -
+5991B9D0 Simpsons, The - Bartman Meets Radioactive Man (USA) (Exact)
+599629D5 Mega Man 3 (Europe) (SameRegion)
+59977A46 Mach Rider (Japan, USA) (SameRegion)
+599B6378 Ganbare Goemon 2 (Japan) (SameRegion)
+5A0454F3 Ys II - Ancient Ys Vanished - The Final Chapter (Japan) (Exact)
+5A18F611 Tsuri Kichi Sanpei - Blue Marlin Hen (Japan) (Exact)
+5A4F156D Hudson Hawk (USA) (Exact)
+5A5A0CD9 Daisenryaku (Japan) (Exact)
+5A62F17F Captain America and the Avengers (USA) (OtherRegion)
+5A6860F1 -
+5A8B4DA8 Formula One - Built to Win (USA) (Exact)
+5AB54795 Chuugoku Janshi Story - Tonfuu (Japan) (Exact)
+5ABBF861 New Ghostbusters II (USA) (Proto) (Exact)
+5ADBF660 Gradius II (Japan) (Exact)
+5AECC042 Magic Bubble (OtherRegion)
+5AEFBC94 Jovial Race (Asia) (En) (Unl) (Exact)
+5B16A3C8 Sunday Funday - The Ride (USA) (Unl) (Exact)
+5B1E2065 Galaxian (J) [!] (SameRegion)
+5B1EB1F7 Lode Runner (Japan) (SameRegion)
+5B457641 -
+5B4B6056 Little Nemo - The Dream Master (USA) (Exact)
+5B4C6146 Family Boxing (Japan) (Exact)
+5B5AB1F8 Little Samson (USA) (OtherRegion)
+5B6CA654 Barbie (USA) (Exact)
+5B7AC91F Goal!! (Japan) (Exact)
+5B837E8D Alien Syndrome (Japan) (Exact)
+5BB62688 Ring King (USA) (Exact)
+5BC9D7A1 Al Unser Jr. Turbo Racing (USA) (Exact)
+5C123EF7 -
+5C5A1AB8 Tetris (Bulletproof) (Japan) (Rev 2) (Exact)
+5C9063E0 Golf (Japan) (SameRegion)
+5CAA3E61 Death Race (USA) (Unl) (Exact)
+5CD5FDA4 -
+5CDB2823 Pac-Man (Japan) (En) (Rev A) (Exact)
+5CDD800F Star Luster (Japan) (SameRegion)
+5CE55F5B Star Force (Europe) (Exact)
+5CF536F4 Power Blade (USA) (Exact)
+5CF6A82E Sesame Street - Countdown (USA) (Exact)
+5D0D3047 Werewolf - The Last Warrior (USA) (OtherRegion)
+5D105C10 -
+5D1301C5 Mappy (Japan) (Exact)
+5D2444D7 -
+5D2B1962 Tetris 2 (USA) (OtherRegion)
+5D40C08A -
+5D99053D -
+5DA9CEC8 Mission Cobra (USA) (Unl) (Exact)
+5DBD6099 Adventures in the Magic Kingdom (USA) (Exact)
+5DC9BC41 Solstice - The Quest for the Staff of Demnos (USA) (SameRegion)
+5DCE2EEA Darkwing Duck (USA) (Exact)
+5DE61639 Advanced Dungeons & Dragons - Hillsfar (USA) (Exact)
+5DEC84F8 Chiisana Obake - Acchi Socchi Kocchi (Japan) (Exact)
+5E24EEDA Fuzzical Fighter (Japan) (Exact)
+5E345B6D Magmax (Japan) (Exact)
+5E36D3BE -
+5E66EAEA Videomation (USA) (Exact)
+5E6D9975 Wizards & Warriors (Europe) (Exact)
+5E767671 Silent Service (USA) (Exact)
+5E900522 Bubble Bobble (USA) (Exact)
+5EA7D410 WCW World Championship Wrestling (USA) (Exact)
+5EB8E707 Magic Darts (USA) (Exact)
+5ED6F221 Kirby's Adventure (USA) (Rev 1) (Exact)
+5EDEC8CD -
+5EE6008E Mechanized Attack (USA) (Exact)
+5F0BCE2A Break Time - The National Pool Tour (USA) (Exact)
+5F14DC48 FC Genjin - Freakthoropus Computerus (Japan) (Exact)
+5F2C3195 Super Sprint (USA) (Unl) (Exact)
+5F5BFA54 Exodus - Journey to the Promised Land (USA) (v4.0) (Unl) (SameRegion)
+5F6E8A07 Paris-Dakar Rally Special (Japan) (Exact)
+5FAB6BCE Devil World (Japan) (Rev 1) (SameRegion)
+5FD2AAB1 Bo Jackson Baseball (USA) (Exact)
+6025C660 Wally Bear and the No! Gang (USA) (Beta) (Unl) (Exact)
+603AAA57 Mega Man 3 (USA) (Exact)
+6058C65D Spartan X (Japan) (Exact)
+60795F4D -
+607BD020 Die Hard (USA) (OtherRegion)
+607FD2AE -
+60925D08 -
+60A3B803 Hokuto no Ken (Japan) (Exact)
+60A59624 -
+60AA9AE0 Prince of Persia (Germany) (Exact)
+60AD090A -
+60E563F1 Tatakai no Banka (Japan) (Rev 1) (Exact)
+60E63537 Super Mario Bros. + Duck Hunt + World Class Track Meet (USA) (Rev 1) (Exact)
+60EA98A0 Maniac Mansion (USA) (OtherRegion)
+61061352 Master Shooter (Asia) (Ja) (Unl) (Exact)
+61179BFA Jungle Book, The (USA) (Exact)
+61253D1C Raid 2020 (USA) (Unl) (Exact)
+61337537 -
+614B8850 -
+6150517C Rockman 2 - Dr. Wily no Nazo (Japan) (Exact)
+616B55D1 -
+619BEA12 Gun-Dec (Japan) (Exact)
+61A852EA Battle Stadium - Senbatsu Pro Yakyuu (Japan) (Exact)
+61B4295A Jajamaru no Daibouken (Japan) (Exact)
+61D86167 Street Cop (USA) (Exact)
+62217BA7 Madoola no Tsubasa (Japan) (SameRegion)
+622E054A Guerrilla War (USA) (OtherRegion)
+622F059D Chack'n Pop (Japan) (Exact)
+623020FB -
+6272C549 Terminator, The (USA, Europe) (Exact)
+62C67984 -
+62E2E7FC Stanley - The Search for Dr. Livingston (USA) (Exact)
+6313EBC7 Final Fantasy III (Japan) (SameRegion)
+6328B44D Parodius (Europe) (SameRegion)
+63338C3C Formation Z (Japan) (Exact)
+63469396 Hokuto no Ken 4 - Shichisei Haken Den - Hokuto Shinken no Kanata e (Japan) (Exact)
+636923BB Spelunker (Japan) (Exact)
+637134E8 Fighting Hero (Asia) (Ja) (Unl) (Exact)
+6377CB75 A Ressha de Ikou (Japan) (Exact)
+637A7ACB -
+637BA508 -
+637FE65C Krazy Kreatures (USA) (Rev A) (Unl) (Exact)
+638DBC52 -
+6396B988 Empereur, L' (USA) (OtherRegion)
+63AEA200 -
+63C4E122 Guevara (Japan) (Exact)
+63D38B86 Dreamworld Pogie (Unknown) (Proto 1) (1993-10-19) (Unl) (SameRegion)
+63D3AFF4 Rockin' Kats (USA) (SameRegion)
+63E992AC Alfred Chicken (USA) (Exact)
+63FCC0DD Rescue - The Embassy Mission (USA) (Exact)
+6435C095 Short Order + Eggsplode! (USA) (Exact)
+6439F53A -
+644E312B -
+6479E76A Terao no Dosukoi Oozumou (Japan) (Exact)
+64A02715 -
+64B710D2 Pro Wrestling (USA) (SameRegion)
+64B8CDE2 Klax (USA) (Unl) (SameRegion)
+64BBCB77 Warpman (Japan) (Exact)
+64BD6CDB -
+64C0FA3B -
+64C96F53 Raid on Bungeling Bay (Japan) (En) (Rev 1) (SameRegion)
+64FD3BA6 Nekketsu Koukou Dodgeball-bu - Soccer Hen (Japan) (Exact)
+64FDE029 Yoshi's Cookie (USA) (SameRegion)
+652F3324 -
+654EC7C0 Kid Icarus (USA, Europe) (SameRegion)
+654F4E90 Rad Racer (USA) (OtherRegion)
+65518EAE Addams Family, The (USA) (Exact)
+655EFEED Ikari Warriors (USA) (Exact)
+656D4265 Urban Champion (World) (Exact)
+656FA3B5 Argus (Japan) (Exact)
+657F7875 Soccer (Japan, USA) (SameRegion)
+659266E8 Mega Man 4 (USA) (SameRegion)
+65AB46CD -
+65B6AF68 -
+65C9AA8D Ki no Bouken - The Quest of Ki (Japan) (SameRegion)
+65D1AB64 Jetsons, The - Cogswell's Caper (USA) (OtherRegion)
+66066326 Sword Master (USA) (OtherRegion)
+662B8C9C Excitebike (Japan, USA) (SameRegion)
+663476B9 -
+666BE5EC -
+668D1715 Wario's Woods (USA) (OtherRegion)
+66A3AA4D Mega Man 4 (USA) (OtherRegion)
+66DD04E1 -
+66EBDB64 Skate or Die (USA) (OtherRegion)
+66ED9C00 Bananan Ouji no Daibouken (Japan) (Exact)
+66F4D9F5 Knight Rider (USA) (OtherRegion)
+66F6A39E Darkwing Duck (Germany) (OtherRegion)
+671F23A8 Castlevania III - Dracula's Curse (Europe) (Exact)
+6720ABAC Bucky O'Hare (USA) (OtherRegion)
+67555417 -
+675BD9CB -
+6772CA86 Juuouki (Japan) (Exact)
+67751094 Adventures of Bayou Billy, The (USA) (Exact)
+6776A977 Tokoro-san no Mamoru mo Semeru mo (Japan) (Exact)
+67811DA6 Dash Galaxy in the Alien Asylum (USA) (Exact)
+67861A27 Baseball (USA, Europe) (SameRegion)
+6790630B Star Luster (Japan) (SameRegion)
+67A3C362 -
+67CBC0A0 Hammerin' Harry (Europe) (Exact)
+67D5C3F9 Hello Kitty World (Japan) (Exact)
+67F77118 Rocket Ranger (USA) (Exact)
+67FC2E40 Mr. Gimmick (Europe) (OtherRegion)
+6800C5B3 Tom Sawyer no Bouken (Japan) (Exact)
+680D2EDA Chess Academy (Asia) (Ja) (NTSC) (Unl) (Exact)
+680DA78D Bible Adventures (USA) (v1.4) (Unl) (Exact)
+681798A8 City Connection (Japan) (OtherRegion)
+68379FDB Pipe V (Asia) (Ja) (Unl) (SameRegion)
+68383607 Wheel of Fortune - Junior Edition (USA) (Exact)
+684AFCCD Space Hunter (Japan) (Exact)
+684B292F Namco Classic II (Japan) (Exact)
+68546B2F Lizard (World) (SameRegion)
+6866A989 -
+689971F9 Super Dodge Ball (USA) (Exact)
+68AFEF5F Bubble Bath Babes (USA) (Unl) (Exact)
+68B85928 Mega Man 5 (USA) (SameRegion)
+68C62E50 Home Alone 2 - Lost in New York (USA) (OtherRegion)
+68CF9B78 Fester's Quest (USA) (OtherRegion)
+68EC97CB Desert Commander (USA) (Exact)
+68F9B5F5 Defender of the Crown (USA) (OtherRegion)
+690AFE9F Ultimate Air Combat (USA) (OtherRegion)
+692F2096 Secret Scout in the Temple of Demise (USA) (Unl) (SameRegion)
+6944A01A Isolated Warrior (USA) (Exact)
+694C801F IronSword - Wizards & Warriors II (USA) (OtherRegion)
+695515A2 Platoon (USA) (Rev 1) (Exact)
+69565F13 TM Network - Live in Power Bowl (Japan) (Exact)
+69603DB7 Super C (USA) (SameRegion)
+69635A6E Rollerball (USA) (Exact)
+696D7839 Tecmo Cup - Soccer Game (USA) (Exact)
+6997F5E1 Last Starfighter, The (USA) (Exact)
+699FA085 Othello (USA) (Exact)
+69BCDB8B Navy Blue (Japan) (Exact)
+69D07DDB Saiyuuki World (Japan) (Exact)
+69FEECB2 Flipull - An Exciting Cube Game (Japan) (En) (SameRegion)
+6A154B68 Ghostbusters (USA) (Exact)
+6A1F628A Shadowgate (USA) (Exact)
+6A457A43 Takahashi Meijin no Bouken-jima (Japan) (Exact)
+6A483073 Pesterminator - The Western Exterminator (USA) (Unl) (Exact)
+6A6B7239 Hana no Star Kaidou (Japan) (Exact)
+6A6FC14C Yo! Noid (USA) (SameRegion)
+6A74FF62 Legend of Zelda, The (Europe) (SameRegion)
+6A7BF037 -
+6A88579F Jeopardy! Junior Edition (USA) (Exact)
+6AA4574C -
+6ABAD366 Bases Loaded (USA) (Rev 2) (Exact)
+6AE69227 Sou Setsu Ryuu III - The Rosetta Stone (Japan) (Exact)
+6AE762AE -
+6B53006A Battle of Olympus, The (USA) (Exact)
+6B761858 Adventures in the Magic Kingdom (USA) (OtherRegion)
+6BB6A0CE Palamedes (USA) (Exact)
+6BC33D2F Wizardry - Knight of Diamonds - The Second Scenario (USA) (Exact)
+6BC65D7E Youkai Club (Japan) (Exact)
+6BD7047A -
+6C039D11 -
+6C1AB645 Jurassic Park (USA) (OtherRegion)
+6C4A9735 WWF Wrestlemania (USA) (OtherRegion)
+6C61B622 -
+6C70A17B Chester Field - Ankoku Shin e no Chousen (Japan) (Exact)
+6C93377C Bee 52 (USA) (Unl) (Exact)
+6C940A59 -
+6CA0B45C Super C (USA) (SameRegion)
+6CCA1C1F -
+6CD46979 Bandai Golf - Challenge Pebble Beach (USA) (Exact)
+6CD9CC23 -
+6CDC0CD9 -
+6D65CAC6 Terra Cresta (Japan) (Exact)
+6DACA23A Rolling Thunder (Japan) (SameRegion)
+6DB09CC7 City Connection (Japan) (OtherRegion)
+6DC28B5A Bio Miracle Bokutte Upa (Japan) (Exact)
+6DCBAAFD RoboCop (USA) (OtherRegion)
+6DCE4B23 Double Dragon (USA) (OtherRegion)
+6DECD886 Guerrilla War (USA) (Exact)
+6E0EB43E Puss 'n Boots - Pero's Great Adventure (USA) (Exact)
+6E4DCFD2 Roundball - 2-on-2 Challenge (USA) (Exact)
+6E68E31A Dragon Ball 3 - Gokuu Den (Japan) (Exact)
+6E85D8DD Adventures of Tom Sawyer (USA) (Exact)
+6EB336F9 Days of Thunder (USA) (SameRegion)
+6EC51DE5 Famista '92 (Japan) (Exact)
+6ED31CCD Chip's Challenge (USA) (v0.924B) (Proto) (Exact)
+6EE4BB0A Mega Man (USA) (Exact)
+6EE94D32 Smash T.V. (USA) (Exact)
+6EEA1B10 Ninja Gaiden (USA) (SameRegion)
+6F10097D Simpsons, The - Bart vs. the Space Mutants (USA) (Exact)
+6F27300B Teenage Mutant Ninja Turtles (Japan) (OtherRegion)
+6F41C26D Adventures of Lolo 2 (USA) (OtherRegion)
+6F4E4312 -
+6F5D9B2A -
+6F6686B0 Spartan X 2 (Japan) (Exact)
+6F7649BD Double Dragon (USA) (OtherRegion)
+6F790F9B -
+6F8AF3E8 Top Gun - The Second Mission (USA) (Exact)
+6F97C721 Donkey Kong (World) (Rev 1) (Exact)
+6FB349E2 Mickey's Adventure in Numberland (USA) (Exact)
+6FD5A271 Whomp 'Em (USA) (Exact)
+6FD69F34 Dr. Mario (Japan, USA) (SameRegion)
+7002FE8D -
+70080810 Metroid (USA) (Exact)
+701B1ADF Takahashi Meijin no Bouken-jima II (Japan) (Exact)
+702A12DF -
+705BD7C3 Superstar Pro Wrestling (Japan) (Exact)
+7077B075 Lethal Weapon (USA) (Exact)
+7080D1F8 Power Soccer (Japan) (Exact)
+70860FCA Popeye (World) (Rev 1) (Exact)
+708EA2BE Joy Mech Fight (Japan) (Exact)
+709B54B2 Castlevania II - Simon's Quest (Europe) (SameRegion)
+709C9399 Shadow Warriors - Ninja Gaiden (Europe) (Exact)
+70A192C5 Volleyball (USA, Europe) (SameRegion)
+70CCA102 Pac-Land (Japan) (SameRegion)
+70CE3771 Prince of Persia (USA) (Exact)
+70F31D2C -
+70F67AB7 Musashi no Bouken (Japan) (Exact)
+711896B8 Xenophobe (USA) (Exact)
+711C2B0E Super Chinese (Japan) (Exact)
+7156CB4D Muppet Adventure - Chaos at the Carnival (USA) (Exact)
+716DAEA5 Juvei Quest (Japan) (SameRegion)
+7172F3D4 Kabushiki Doujou (Japan) (Exact)
+718EB40A Jackal (USA) (SameRegion)
+719571B3 Road Fighter (Europe) (Exact)
+71BF075F Adventures of Lolo (USA) (Exact)
+71C01B19 Little Red Hood (Australia) (Unl) (Exact)
+71C9ED1E -
+71CAF097 3D Block (Asia) (Ja) (RCM Group) (Unl) (Exact)
+71D8C6E9 -
+71DE7CCA Kaijuu Monogatari (Japan) (SameRegion)
+71E30B74 -
+721B5217 Daiva - Imperial of Nirsartia (Japan) (Exact)
+722F4E38 -
+728BFA8D Route-16 Turbo (Japan) (Exact)
+72928698 Hebereke (Japan) (Exact)
+72E66392 Crystal Mines (USA) (Unl) (Exact)
+72EEED23 Moero TwinBee - Cinnamon Hakase o Sukue! (Japan) (SameRegion)
+72FA78C3 -
+73140EEF Bible Adventures (USA) (v1.3) (Unl) (Exact)
+7329118D Casino Kid II (USA) (Exact)
+73298C87 -
+73418721 Challenger (Japan) (Exact)
+73620901 Dr. Chaos (USA) (Exact)
+736FEBC4 -
+739A1027 Nuts & Milk (Japan) (Exact)
+73C246D4 Bible Adventures (USA) (v1.1) (Unl) (Exact)
+73C7FCF4 DuckTales 2 (USA) (Exact)
+73D5F7D3 Sqoon (Japan) (Rev A) (Exact)
+73E41AC7 -
+73F7E5D8 Deep Dungeon III - Yuushi e no Tabi (Japan) (Exact)
+73FB55AC Lightgun Game 2 in 1 - Cosmocop + Cyber Monster (Asia) (Ja) (Unl) (Exact)
+7416903F Simpsons, The - Bart vs. the World (USA) (Exact)
+74189E12 S.C.A.T. - Special Cybernetic Attack Team (USA) (Exact)
+743387FF Lagrange Point (Japan) (Exact)
+74386F15 Godzilla - Monster of Monsters! (USA) (Exact)
+74663267 Hiryuu no Ken II - Dragon no Tsubasa (Japan) (Exact)
+7474AC92 Kabuki - Quantum Fighter (USA) (Exact)
+74920C13 -
+74B823A1 Battle Kid 2 - Mountain of Torment (OtherRegion)
+74BEA652 3 in 1 Supergun (Asia) (Ja) (Unl) (SameRegion)
+74EE0FFC -
+74F0A89F B-Wings (Japan) (Exact)
+74F19C76 -
+75255F88 P.O.W. - Prisoners of War (USA) (Exact)
+752743EC Willow (USA) (OtherRegion)
+753768A6 Vice - Project Doom (USA) (Exact)
+755B7D59 Contra (Japan) (SameRegion)
+757EFB63 -
+75901B18 Titan (Japan) (Exact)
+759418D2 Alfred Chicken (USA) (OtherRegion)
+75A7E399 Lot Lot (Japan) (Exact)
+75B3EB37 Saiyuuki World 2 - Tenjoukai no Majin (Japan) (Exact)
+75C3E7D4 Solomon's Key (Europe) (Exact)
+75CE6EE2 Ninja Gaiden II - The Dark Sword of Chaos (USA) (SameRegion)
+7653103A Mighty Final Fight (Japan) (OtherRegion)
+7678F1D5 Fudou Myouou Den (Japan) (Exact)
+767F468C Ultimate Stuntman, The (USA) (Unl) (OtherRegion)
+768A1B6A -
+76A6A813 Galaxian (Japan) (SameRegion)
+76C161E3 Faxanadu (USA) (OtherRegion)
+7708B286 Contra (Japan) (SameRegion)
+771C8855 Adventure Island II (USA) (Exact)
+771CE357 -
+7739672E Metal Fighter (Asia) (Ja) (Sachen) (Unl) (Exact)
+77512388 Millipede - Kyodai Konchuu no Gyakushuu (Japan) (Exact)
+7751588D Metroid (Europe) (Exact)
+775D14CC -
+77833016 Chubby Cherub (USA) (Exact)
+77BF8B23 Hydlide (USA) (Exact)
+77D59400 -
+77DA06CF -
+77DCBBA3 -
+77EAD911 Dig Dug II - Trouble in Paradise (USA) (SameRegion)
+77F0F71D Simpsons, The - Bartman Meets Radioactive Man (USA) (SameRegion)
+781901F4 -
+78211EBF Daiku no Gen-san (Japan) (Exact)
+7840B18D Chitei Senkuu Vazolder (Japan) (Exact)
+784272F2 Hector '87 (Japan) (Exact)
+78A40BD5 -
+78A48B23 Baseball (Japan) (SameRegion)
+78A81C0B -
+78B657AC Armadillo (Japan) (Exact)
+78C4460D Cocoron (Japan) (Exact)
+78C72C75 S.C.A.T. - Special Cybernetic Attack Team (USA) (SameRegion)
+78C8E949 -
+78CC796B Batman Returns (USA) (OtherRegion)
+790B295B To the Earth (USA) (OtherRegion)
+792070A9 Quattro Arcade (USA) (Unl) (Exact)
+794CAAB6 Tetsuwan Atom (Japan) (Exact)
+795BC424 -
+79698B98 -
+7980C4F7 Ultraman Club 2 - Kaettekita Ultraman Club (Japan) (Exact)
+7984AE6D Puzzle (USA) (Unl) (OtherRegion)
+798EEB98 TaleSpin (USA) (Exact)
+79D48F34 Batman Returns (USA) (OtherRegion)
+79E98604 -
+79F688BC Gauntlet II (USA) (OtherRegion)
+7A11D2C9 -
+7A3A49ED Elevator Action (USA) (OtherRegion)
+7A497AE3 Don Doko Don (Japan) (Exact)
+7AA02377 Outlanders (Japan) (Exact)
+7ABB81FD Firehawk (USA) (Unl) (OtherRegion)
+7AC3E8A1 RoboCop (USA) (SameRegion)
+7AE0BF3C -
+7AE5C002 Jackie Chan's Action Kung Fu (USA) (OtherRegion)
+7B0A41B9 Esper Bouken Tai (Japan) (Exact)
+7B40535C -
+7B44FB2A Ide Yousuke Meijin no Jissen Mahjong II (Japan) (Exact)
+7B4ED0BB WWF King of the Ring (USA) (Exact)
+7B5206AF -
+7B55D481 Ghostbusters II (USA) (OtherRegion)
+7B6DC772 Dragon Buster (Japan) (Exact)
+7B72FBA4 Thunderbirds (USA) (OtherRegion)
+7BA3F8AE -
+7BB5664F Super Xevious - Gump no Nazo (Japan) (Exact)
+7BCCAFBB Teenage Mutant Ninja Turtles II - The Arcade Game (USA) (OtherRegion)
+7BD8F902 Takahashi Meijin no Bouken-jima IV (Japan) (Exact)
+7BF8A890 Ninja Ryuuken Den II - Ankoku no Jashin Ken (Japan) (Exact)
+7C108923 Saint Seiya - Ougon Densetsu Kanketsu Hen (Japan) (SameRegion)
+7C16F819 Nintendo World Cup (USA) (OtherRegion)
+7C27AB86 Aces - Iron Eagle III (Japan) (Exact)
+7C38CF24 -
+7C3D2EA3 SWAT - Special Weapons and Tactics (Japan) (Exact)
+7C42CB7B Banana (J) (OtherRegion)
+7C4A72D8 Ninja Gaiden (USA) (Exact)
+7C596E45 -
+7C6A3D51 Mickey Mousecapade (USA) (Exact)
+7C6F615F Attack of the Killer Tomatoes (USA) (Exact)
+7C7A0A73 Bashi Bazook - Morphoid Masher (USA) (Proto) (1989-05-29) (Exact)
+7CB0D70D Solstice - The Quest for the Staff of Demnos (USA) (OtherRegion)
+7CE2B173 Othello (Japan) (SameRegion)
+7CF6B30A Locksmith (Asia) (Ja) (PAL) (Unl) (Exact)
+7D39449C -
+7D3A2AEF -
+7D55CF29 Attack Animal Gakuen (Japan) (Exact)
+7D563942 Castlevania (Europe) (SameRegion)
+7D5F149B -
+7D6C2065 -
+7DA77F11 Jungle Book, The (USA) (OtherRegion)
+7DCB4C18 Mutant Virus, The - Crisis in a Computer World (USA) (Exact)
+7DD0AFC8 Challenge of the Dragon (Asia) (Ja) (Sachen) (Unl) (Exact)
+7E053E64 BattleCity (Japan) (Exact)
+7E146C3E Magician (USA) (SameRegion)
+7E4BA78F -
+7E549E49 -
+7E57FBEC Town & Country Surf Designs - Thrilla's Surfari (USA) (Exact)
+7E9BCA05 Crackout (USA) (Proto) (Exact)
+7EABDA5C King of Kings, The - The Early Years (USA) (v5.0) (Unl) (Exact)
+7EAE9A13 Maxi 15 (USA) (Rev 1) (Unl) (Exact)
+7EC6F75B Magical Kid's Doropie (Japan) (Exact)
+7EE02CA2 Bard's Tale, The (USA) (OtherRegion)
+7EE625EB Road Fighter (Japan) (Exact)
+7F08D0D9 Nintendo World Cup (USA) (OtherRegion)
+7F24EFC0 Bible Adventures (USA) (v1.2) (Unl) (Exact)
+7F3018F2 -
+7F45CFF5 -
+7F495283 Pooyan (Japan) (Exact)
+7F4CB1B4 Double Dribble (USA) (OtherRegion)
+7F6D08A8 Flying Warriors (USA) (SameRegion)
+7F801368 -
+7F9C1DEC -
+7FA191E7 Track & Field II (USA) (SameRegion)
+7FA2CC55 Castle Excellent (Japan) (Exact)
+7FA65186 Wagyan Land (Japan) (SameRegion)
+7FB74A43 Toki (USA) (Exact)
+7FBFD559 Ninja Ryuuken Den (Japan) (SameRegion)
+7FEAE646 Metal Max (Japan) (SameRegion)
+7FF76219 Tecmo World Wrestling (USA) (Exact)
+80107F84 -
+80250D64 Monster in My Pocket (Europe) (Exact)
+803B9979 J.League Fighting Soccer - The King of Ace Strikers (Japan) (Exact)
+804F898A -
+805F81BC Metal Gear (USA) (OtherRegion)
+806DE21E Wizards & Warriors III - Kuros...Visions of Power (USA) (OtherRegion)
+808606F0 Famista '91 (Japan) (Exact)
+80D63472 Sidewinder (Sachen) [U][!] (OtherRegion)
+80F39D59 -
+80FB7E6B -
+8106E694 Blaster Master (Europe) (Exact)
+810B7AB9 Robo Warrior (USA) (Exact)
+811029EE Blades of Steel (USA) (OtherRegion)
+8111BA08 Solar Jetman - Hunt for the Golden Warpship (USA) (Exact)
+811F06D9 Dragon Power (USA) (Exact)
+81210F63 Pac-Man (Europe) (Exact)
+81241DEC -
+81389607 Magmax (USA) (Exact)
+814F7E11 Golf (Japan) (SameRegion)
+816AD178 Batman - The Video Game (USA) (SameRegion)
+817431EC Metal Gear (USA) (Exact)
+8192D2E7 Kid Niki - Radical Ninja (USA) (Exact)
+81A5EB65 Tiny Toon Adventures 2 - Trouble in Wackyland (USA) (Exact)
+81AF4AF9 Crackout (Europe) (Exact)
+81B2A3CD Noah's Ark (Europe) (Exact)
+81B76AE6 -
+81B7F1A8 Heisei Tensai Bakabon (Japan) (Exact)
+81C88C71 -
+81ECDA0D Wally Bear and the No! Gang (USA) (Unl) (Exact)
+821F2F9F -
+821FEB7A Ikki (Japan) (Exact)
+822F17EB -
+8281C50F Akumajou Special - Boku Dracula-kun (Japan) (SameRegion)
+828F8F1F -
+8293803A Prince of Persia (Germany) (OtherRegion)
+82AFA828 Clash at Demonhead (USA) (Exact)
+82BE4724 Commando (USA) (Exact)
+83000991 Side Pocket (Japan) (OtherRegion)
+8308FED7 -
+831F9C1A Ultimate League Soccer (USA) (Unl) (Exact)
+8324A464 Kakefu-kun no Jump Tengoku - Speed Jigoku (Japan) (Exact)
+836685C4 -
+8366CF72 Titan Warriors (USA) (Proto) (Exact)
+836C4FA7 10-Yard Fight (USA, Europe) (OtherRegion)
+836FE2C2 Jack Nicklaus' Greatest 18 Holes of Major Championship Golf (USA) (OtherRegion)
+8373021E Adventures of Bayou Billy, The (USA) (SameRegion)
+837A3D8A Mega Man 3 (Europe) (Exact)
+83CB743F Koushien (Japan) (Exact)
+83EA7B04 Battle Baseball (Japan) (Exact)
+83EAF3B1 -
+83FC38F8 Mappy-Land (USA) (Exact)
+84148F73 Goal! (USA) (Exact)
+8416A0D7 Adventures of Lolo (Europe) (SameRegion)
+841B69B6 Hatris (USA) (Exact)
+842A3FD9 Mighty Bomb Jack (Japan) (OtherRegion)
+8434B263 Super Dyna'mix Badminton (Japan) (Exact)
+84382231 Punch-Out!! (Japan) (Gold Edition) (Exact)
+8457CD0C Warpman (Japan) (SameRegion)
+846C9304 -
+847D672D Bill Elliott's NASCAR Challenge (USA) (Exact)
+84BE00E9 -
+84C4A12E Metal Gear (USA) (OtherRegion)
+84F7FC31 Chip 'n Dale - Rescue Rangers (Europe) (Exact)
+850090BC -
+850F25B3 -
+851EB9BE Shooting Range (USA) (Exact)
+8531C166 -
+85323FD6 Krazy Kreatures (USA) (Rev A) (Unl) (SameRegion)
+85359519 Final Fantasy (Japan) (SameRegion)
+853FEEA4 Adventures of Lolo 2 (USA) (OtherRegion)
+856E7600 Superman (USA) (Kemco) (OtherRegion)
+8575A0CB -
+8593E5AD World Champ (USA) (Exact)
+859C65E1 Little League Baseball - Championship Series (USA) (Exact)
+85A6C0D5 Tecmo Bowl (USA) (SameRegion)
+85BC0777 -
+85BFFFEF -
+85C5953F -
+85D02CD4 -
+85E0090B Choujinrou Senki - Warwolf (Japan) (Exact)
+85F12D37 -
+86083FBC Corre Benny (Spain) (Gluk Video) (Unl) (SameRegion)
+8650BE49 McDonaldland (Europe) (OtherRegion)
+86670C93 Slalom (USA) (Exact)
+86759C0F Monopoly (USA) (OtherRegion)
+86867830 Adventure Island Classic (Europe) (Exact)
+869501CA -
+86964EDD Teenage Mutant Ninja Turtles - Tournament Fighters (USA) (Exact)
+86974CCC King of Kings, The - The Early Years (USA) (v1.3) (Unl) (Exact)
+86ACB36B Banana (J) (OtherRegion)
+86B0D1CF Robin Hood - Prince of Thieves (USA) (Exact)
+86B206B1 -
+86BE4746 -
+86C495C6 Gargoyle's Quest II (USA) (OtherRegion)
+86CEFC12 Yie Ar Kung-Fu (Japan) (Rev 1.4) (Exact)
+86E02D65 Tecmo World Cup Soccer (Europe) (Exact)
+872DE7A2 F-15 Strike Eagle (USA) (OtherRegion)
+8752DCCB Puzznic (Europe) (OtherRegion)
+87CE3F34 Dragon Wars (USA) (Proto) (OtherRegion)
+87CF8EF6 Akumajou Dracula (Japan) (SameRegion)
+87D7CAF0 Othello (Japan) (Exact)
+87DA4BD0 -
+87E00045 Youkai Douchuuki (Japan) (SameRegion)
+87E8CA9C Stinger (USA) (SameRegion)
+88053D25 -
+88062D9A Nekketsu! Street Basket - Ganbare Dunk Heroes (Japan) (Exact)
+882E1901 Venice Beach Volleyball (USA) (Unl) (Exact)
+88338ED5 Cyberball (USA) (Exact)
+883454EA Choplifter (Japan) (En) (Exact)
+8889C564 Immortal, The (USA) (Exact)
+889129CB StarTropics (USA) (Exact)
+8897A8F1 Goonies II, The (USA) (OtherRegion)
+88A6B192 F-15 City War (USA) (v1.0) (Unl) (Exact)
+88C30FDA Super Turrican (Europe) (Exact)
+88C94739 -
+88E1A5F4 Lee Trevino's Fighting Golf (USA) (Exact)
+8904149E Solar Jetman - Hunt for the Golden Warpship (USA) (OtherRegion)
+891C14BC Mega Man 2 (USA) (SameRegion)
+892434DD Ultimate Stuntman, The (USA) (Unl) (Exact)
+8927FD4C Rockin' Kats (USA) (Exact)
+892CBBC2 -
+894EFDBC Crayon Shin-chan - Ora to Poi Poi (Japan) (SameRegion)
+895037BC -
+89550500 -
+89567668 Boulder Dash (USA) (OtherRegion)
+89821E2B RoboCop 2 (USA) (OtherRegion)
+898E4232 Cobra Triangle (USA) (OtherRegion)
+899213DC -
+89984244 Lion King, The (Europe) (Exact)
+89A45446 Bram Stoker's Dracula (USA) (OtherRegion)
+89D42098 Pac-Land (Japan) (Exact)
+89E085FE Zoids 2 - Zenebas no Gyakushuu (Japan) (Exact)
+89E6C1F1 Adam & Eve (Asia) (En) (Unl) (SameRegion)
+89EC53C8 DuckTales 2 (USA) (OtherRegion)
+8A043CD6 Mafat Conspiracy, The (USA) (Exact)
+8A0C7337 Excitebike (Europe) (Exact)
+8A12A7D9 Family Trainer 8 - Totsugeki! Fuuun Takeshi-jou (Japan) (Exact)
+8A368744 Ginga no Sannin (Japan) (Exact)
+8A36D2B7 -
+8A5BC0D3 Tecmo World Cup Soccer (E) [U][!] (OtherRegion)
+8A640AEF Double Dragon II - The Revenge (USA) (Rev 1) (Exact)
+8A65E57C Banana Prince (Germany) (Exact)
+8A7D0ABE -
+8A88AE79 Mega Man 3 (Europe) (SameRegion)
+8A96E00D Konami Wai Wai World (Japan) (Exact)
+8AB52A24 Blades of Steel (USA) (Exact)
+8ADA3497 RoadBlasters (USA) (Exact)
+8AF25130 Babel no Tou (Japan) (Exact)
+8B03F74D Wai Wai World 2 - SOS!! Paseri Jou (Japan) (Exact)
+8B2694BD Fester's Quest (USA) (OtherRegion)
+8B4A2866 -
+8B4D2443 Rescue - The Embassy Mission (USA) (OtherRegion)
+8B62807B King's Knight (USA) (SameRegion)
+8B7D3C75 Anticipation (USA) (OtherRegion)
+8B9D3E9C Rad Racer (USA) (Exact)
+8BA75848 Karateka (Japan) (Exact)
+8BAA5FF2 Yie Ar Kung-Fu (Japan) (Rev 1.2) (Exact)
+8BCA5146 Indiana Jones and the Last Crusade (USA) (Taito) (Exact)
+8BCB0993 -
+8BCDE59A Athena (Japan) (Exact)
+8BD7FDF3 -
+8BDD3D93 Gremlins 2 - The New Batch (Europe) (SameRegion)
+8BF29CB6 Chip 'n Dale - Rescue Rangers (USA) (Exact)
+8C1E60A7 -
+8C252AC4 Bad Dudes vs. Dragon Ninja (Europe) (Exact)
+8C3022E4 Princess Tomato in the Salad Kingdom (USA) (SameRegion)
+8C36176E Ice Hockey (USA) (OtherRegion)
+8C4D59D6 -
+8C5A784E Dragon Warrior II (USA) (Exact)
+8C88536F George Foreman's KO Boxing (USA) (OtherRegion)
+8C8DEDB6 G.I. Joe - The Atlantis Factor (USA) (Exact)
+8C95A69F -
+8CA72D80 Kyuukyoku Harikiri Koushien (Japan) (Exact)
+8CACCA85 Adventure Island II (USA) (SameRegion)
+8CE478DB Nobunaga's Ambition II (USA) (Exact)
+8D26FDEA -
+8D3C33B3 -
+8D5B77C0 -
+8D77E5E6 -
+8D901FAD Captain Planet and the Planeteers (USA) (OtherRegion)
+8D97155C California Raisins - The Grape Escape (USA) (Proto 1) (Exact)
+8D9AD3BF Indiana Jones and the Last Crusade (USA) (Taito) (OtherRegion)
+8DA4E539 -
+8DA651D4 Street Fighter 2010 - The Final Fight (USA) (Exact)
+8DA6667D Nintendo World Cup (USA) (OtherRegion)
+8DB31730 Mario Bros. (Europe) (PAL-MA-0) (SameRegion)
+8DB43824 Darkwing Duck (USA) (SameRegion)
+8DCC1194 Contra (Japan) (SameRegion)
+8DCD9486 -
+8DD92725 Adventures of Lolo 3 (USA) (Exact)
+8E011A8B Bible Adventures (USA) (Unl) (SameRegion)
+8E066CCB -
+8E0D9179 Chuuka Taisen (Japan) (Exact)
+8E373118 -
+8E62D229 -
+8E7ABDFC Magnum Kikiippatsu - Empire City - 1931 (Japan) (Exact)
+8EAB381C Deathbots (USA) (Rev 1) (Unl) (Exact)
+8ECBC577 David Crane's A Boy and His Blob - Trouble on Blobolonia (USA) (OtherRegion)
+8EE25F78 Minelvaton Saga - Ragon no Fukkatsu (Japan) (Exact)
+8EE7C43E Kid Klown in Night Mayor World (USA) (Exact)
+8EEF8B76 Last Armageddon (Japan) (Exact)
+8F011713 -
+8F154A0D -
+8F197B0A Rygar (USA) (OtherRegion)
+8F4497EE Peepar Time (Japan) (Exact)
+8F628D51 Hiryuu no Ken III - 5 Nin no Dragon (Japan) (Exact)
+8FA6E92C -
+8FF31896 M.U.S.C.L.E. - Tag Team Match (USA) (Exact)
+900E3A23 Silva Saga (Japan) (Exact)
+90150FAC -
+90226E40 Power Punch II (USA) (Exact)
+902E3168 Ninja Gaiden III - The Ancient Ship of Doom (USA) (Exact)
+9044550E Family Trainer 10 - Rairai Kyonsees (Japan) (Exact)
+905B93F6 Monstruo de los Globos, El (Spain) (Gluk Video) (Unl) (SameRegion)
+90600B85 Seicross (Japan) (Exact)
+908505EE Super Arabian (Japan) (Exact)
+90B1B309 -
+90C773C1 Goal! Two (USA) (Exact)
+90D68A43 Garry Kitchen's Battletank (USA) (Exact)
+90ECDADE Tsuppari Oozumou (Japan) (Exact)
+90F3F161 -
+90F6FA33 Ganbare Pennant Race! (Japan) (Exact)
+912989DC -
+91328C1D Tiny Toon Adventures (U) [T+Ger1.00_alemanic] (OtherRegion)
+915A53A7 -
+917770D8 Where in Time Is Carmen Sandiego (USA) (Exact)
+917D9262 Shufflepuck Cafe (Japan) (Exact)
+9198279E Time Lord (USA) (OtherRegion)
+91AC514E Namcot Mahjong III - Mahjong Tengoku (Japan) (Exact)
+91B4B1D7 Super Mario Bros. + Duck Hunt (USA) (OtherRegion)
+91D52E9A -
+91E2E863 Magician (USA) (Exact)
+9202A8AF Final Fantasy II (Japan) (SameRegion)
+92197173 Magic of Scheherazade, The (USA) (Exact)
+9235B57B Micro Machines (USA) (Unl) (Exact)
+9237B447 Over Horizon (Europe) (Exact)
+923F915B Ultraman Club 3 - Matamata Shutsugeki!! Ultra Kyoudai (Japan) (Exact)
+9247C38D Pin Bot (USA) (OtherRegion)
+924CDE0B Eliminator Boat Duel (USA) (OtherRegion)
+92547F1C Ys (Japan) (Exact)
+925C63C3 Legend of Kage, The (USA) (SameRegion)
+9273F18E -
+927C7A3A Joust (Japan) (Exact)
+92924548 Ice Hockey (USA) (OtherRegion)
+92A2185C Mike Tyson's Punch-Out!! (Japan, USA) (SameRegion)
+92A3D007 Impossible Mission II (USA) (Unl) (Exact)
+92C138E4 -
+92DD67EA Flying Warriors (USA) (SameRegion)
+92F04530 -
+93216279 -
+93468390 Baseball Simulator 1.000 (USA) (SameRegion)
+93484CC9 -
+934DB14A All-Pro Basketball (USA) (Exact)
+9369A2F8 Ghost'n Goblins (Europe) (Exact)
+93991433 Low G Man - The Low Gravity Man (USA) (Exact)
+93A2EEFB Final Fantasy II (Japan) (OtherRegion)
+93A7D26C -
+93B2CEC4 Daiku no Gen-san 2 - Akage no Dan no Gyakushuu (Japan) (Exact)
+93B49582 Target - Renegade (USA) (Exact)
+93F3A490 Klax (USA) (Unl) (Exact)
+9429B2F6 Fantastic Adventures of Dizzy, The (USA) (Aladdin Compact Cartridge) (Unl) (OtherRegion)
+942B1210 Michael Andretti's World GP (USA) (Exact)
+94476A70 Mega Man (Europe) (Exact)
+948E0BD6 Taiyou no Yuusha - Fighbird (Japan) (Exact)
+94DF7AA3 Alfonzo's Arctic Adventure (World) (Aftermarket) (SameRegion)
+9509F703 Metal Max (Japan) (Exact)
+952A9E77 Choujin Sentai Jetman (Japan) (Exact)
+9552E8DF Dragon Ball - Shen Long no Nazo (Japan) (Exact)
+9561798D Saint Seiya - Ougon Densetsu Kanketsu Hen (Japan) (Exact)
+9568EB74 -
+956E3D90 Daikaijuu Deburas (Japan) (Exact)
+958E4BAE Orb-3D (USA) (Exact)
+95CE3B58 Simpsons, The - Bartman Meets Radioactive Man (USA) (OtherRegion)
+95D3BFFF Tiger-Heli (USA) (OtherRegion)
+95DFC71C -
+95E4E594 QIX (USA) (Exact)
+96087988 RoboCop 3 (USA) (Exact)
+961ADCA7 -
+9630A7E5 Lee Trevino's Fighting Golf (USA) (OtherRegion)
+9632C470 Addams Family, The - Pugsley's Scavenger Hunt (USA) (OtherRegion)
+965834BD Ninja Jajamaru - Ginga Daisakusen (Japan) (SameRegion)
+967011AD Mario is Missing! (USA) (OtherRegion)
+96773F32 Digital Devil Story - Megami Tensei II (Japan) (Exact)
+969EF9E4 Winter Games (USA) (SameRegion)
+96BA90B0 -
+96CFB4D8 Digger T. Rock - The Legend of the Lost City (Europe) (Exact)
+96DFC776 R.B.I. Baseball 2 (USA) (Unl) (Exact)
+96E6C1CE Major League Baseball (USA) (Rev 1) (Exact)
+972D08C5 Tsuppari Wars (Japan) (Exact)
+972D2784 Soccer (Europe) (Exact)
+9735D267 Dr. Mario (Europe) (Exact)
+973BBF75 Secret Scout in the Temple of Demise (USA) (Unl) (Exact)
+9747AC09 Monopoly (USA) (Exact)
+974B0552 -
+974D0745 Fighting Road (Japan) (Exact)
+974E8840 -
+976893D2 Alpha Mission (Europe) (Exact)
+978002FD -
+978E19FC Predator (J) (OtherRegion)
+979C5314 Super Pitfall (USA) (Exact)
+97BC4585 -
+97CAD370 Fire Emblem - Ankoku Ryuu to Hikari no Tsurugi (Japan) (Exact)
+97D52C06 Zelda II - The Adventure of Link (Europe) (SameRegion)
+9806CB84 Battletoads (Europe) (OtherRegion)
+980BE936 -
+982DFB38 Mickey's Safari in Letterland (USA) (Exact)
+983948A5 Karate Kid, The (USA) (Exact)
+983D8175 Datach - Battle Rush - Build Up Robot Tournament (Japan) (Exact)
+98430F49 -
+985B1D05 TwinBee (Japan) (Exact)
+988798A8 Mega Man 6 (USA) (Exact)
+988B446D Lunar Pool (USA) (Exact)
+988C290E Bard's Tale, The (USA) (OtherRegion)
+98977591 Yami no Shigotonin Kage (Japan) (Exact)
+989C1019 F-15 Strike Eagle (USA) (OtherRegion)
+98A97A59 -
+98C1CD4B -
+98C7B4DA -
+98CCC9AB Maharaja (Japan) (Exact)
+99083B3A Joshua & the Battle of Jericho (USA) (v6.0) (Unl) (Exact)
+990985C0 RoboCop 2 (USA) (Rev 1) (Exact)
+99240573 Dragon Ball Z II - Gekishin Freeza!! (Japan) (Rev 1) (SameRegion)
+99276583 -
+992AF039 -
+9953D34A NES Open Tournament Golf (USA) (SameRegion)
+99686DAD Chip to Dale no Daisakusen 2 (Japan) (Exact)
+998422FC StarTropics (Europe) (Exact)
+9992F445 Championship Bowling (USA) (OtherRegion)
+999577B6 Goonies II, The (USA) (Exact)
+999584A8 Galaga (Europe) (Exact)
+99A28276 Robo Warrior (USA) (OtherRegion)
+99A62E47 -
+99A9F57E Anticipation (USA) (Exact)
+99C3142E Mach Rider (Japan, USA) (SameRegion)
+99C395F9 Captain Saver (Japan) (Exact)
+99C88648 International Cricket (Australia) (SameRegion)
+99CF4DE0 -
+99D15A91 Spelunker (USA) (Exact)
+99D38676 Taito Chase H.Q. (Japan) (Exact)
+99DDDB04 Tiny Toon Adventures (USA) (Exact)
+9A23A458 -
+9A2DB086 Super Mario Bros. (Europe) (Exact)
+9A808C3B Quarth (Japan) (Exact)
+9AACD75D -
+9AB274AE Cheetahmen II (USA) (Unl) (Exact)
+9ACE456E Silver Eagle (Asia) (Ja) (PAL) (Unl) (Exact)
+9ADFC8F0 Ultraman Club - Kaijuu Daikessen!! (Japan) (Exact)
+9B05B278 World Champ (USA) (OtherRegion)
+9B080B6E Pac-Man (USA) (Namco) (SameRegion)
+9B208AB1 -
+9B3C5124 Pachio-kun 5 (Japan) (Exact)
+9B506A48 Wrecking Crew (World) (Exact)
+9B53F848 Shikinjou (Japan) (Exact)
+9B547E05 Famicom Wars (Japan) (Exact)
+9B568CC4 Lemmings (USA) (OtherRegion)
+9B821A83 Bard's Tale, The (USA) (Exact)
+9BAC73EF Uninvited (USA) (Exact)
+9BD3F3C2 -
+9BDCD892 -
+9BDE3267 Adventures of Dino Riki (USA) (Exact)
+9C04C8D5 Sakigake!! Otoko Juku - Shippuu Ichi Gou Sei (Japan) (Exact)
+9C053F24 -
+9C18762B Empereur, L' (USA) (Exact)
+9C304DEC Hunt for Red October, The (USA) (OtherRegion)
+9C3A26CB -
+9C3E8FC0 -
+9C4589E3 Othello (Japan) (OtherRegion)
+9C4B07D9 -
+9C521240 Mighty Bomb Jack (Japan) (Exact)
+9C537919 Tetris 2 (USA) (Exact)
+9C58F4A6 -
+9C924719 Rockin' Kats (USA) (OtherRegion)
+9C9F3571 Track & Field (USA) (Exact)
+9CBADC25 Just Breed (Japan) (Exact)
+9CBB0291 Super Sprint (USA) (Unl) (OtherRegion)
+9CBC8253 -
+9CFA55E7 -
+9D048EA4 -
+9D20AB45 Balloon Fight (Japan) (SameRegion)
+9D21FE96 Lupin Sansei - Pandora no Isan (Japan) (Exact)
+9D34EDC5 Musashi no Ken - Tadaima Shugyou Chuu (Japan) (Exact)
+9D38F8F9 Pac-Man (USA) (Tengen) (Unl) (Exact)
+9D45D8EC -
+9D779B08 Donkey Kong (Japan) (SameRegion)
+9D976153 -
+9D9A4A26 Karakuri Kengou Den Musashi Lord - Karakuribito Hashiru (Japan) (Exact)
+9DC96EC7 -
+9DDF9017 -
+9DF58E80 -
+9E356267 -
+9E36080E -
+9E379698 Linus Spacehead's Cosmic Crusade (USA) (En,Fr,De,Es) (Unl) (Exact)
+9E382EBF Dance Aerobics (USA) (Exact)
+9E4701CB Mickey Mouse - Fushigi no Kuni no Daibouken (Japan) (Exact)
+9E4E9CC2 Pac-Man (USA) (Namco) (Exact)
+9E6092A4 -
+9E66A66B Dynamite Bowl (Japan) (SameRegion)
+9E777EA5 Ninja Cop Saizou (Japan) (Exact)
+9E898385 Kaiketsu Yancha Maru 3 - Taiketsu! Zouringen (Japan) (Exact)
+9E8A45B7 Chip 'n Dale - Rescue Rangers (Europe) (SameRegion)
+9EA1DC76 Rainbow Islands (USA) (Exact)
+9EBDC94E -
+9ECB9DCD -
+9EDBE2E2 Rolling Thunder (Japan) (Exact)
+9EDD2159 R.C. Pro-Am II (USA) (Exact)
+9EE83916 Moero!! Juudou Warriors (Japan) (Exact)
+9EEFB4B4 Pachi-Slot Adventure 2 - Sorotta-kun no Pachi-Slot Tanteidan (Japan) (Exact)
+9EF351DC -
+9EFF96D2 Raf World (Japan) (Exact)
+9F01687D Shadowgate (USA) (OtherRegion)
+9F03B11F Moero TwinBee - Cinnamon Hakase o Sukue! (Japan) (Exact)
+9F119033 Pinball Quest (USA) (OtherRegion)
+9F2712DF Cosmic Wars (Japan) (Exact)
+9F2EEF20 Blues Brothers, The (USA) (Exact)
+9F432594 Starship Hector (USA) (Exact)
+9F5138CB -
+9F6C119C Remote Control (USA) (Exact)
+9F6CE171 Ultimate Basketball (USA) (Exact)
+9F8336DB Miracle Ropit's - 2100 Nen no Daibouken (Japan) (Exact)
+9FAE4D46 -
+9FB32923 Godzilla 2 - War of the Monsters (USA) (Exact)
+9FD35802 Buggy Popper (Japan) (Exact)
+9FD718FD Gorilla Man, The (Japan) (Exact)
+9FFE2F55 Sky Shark (USA) (Exact)
+A0006B26 -
+A0230D75 WWF Wrestlemania Challenge (USA) (Exact)
+A038AFF2 Tiny Toon Adventures (U) [T+Ger1.00_alemanic] (OtherRegion)
+A03A422B Major League Baseball (USA) (Exact)
+A045FE1D -
+A04AD3BB -
+A0568E1D Renegade (USA) (Exact)
+A058219D -
+A07C1F81 Kinnikuman - Muscle Tag Match (Japan) (SameRegion)
+A08B4701 Kinnikuman - Muscle Tag Match (Japan) (Exact)
+A0A095C4 Bump 'n' Jump (USA) (Exact)
+A0A5A0B9 James Bond Jr (USA) (OtherRegion)
+A0B0B742 Super Mario Bros. 3 (USA) (Exact)
+A0C31A57 Indiana Jones and the Temple of Doom (USA) (Exact)
+A0DF4B8F Krusty's Fun House (USA) (Exact)
+A0F99BB8 Akumajou Dracula (Japan) (Exact)
+A16128B8 -
+A1617DFA -
+A166548F Dragon Fighter (USA) (Exact)
+A189843D Magic Jewelry (Asia) (Ja) (Unl) (Exact)
+A1A0C13F Double Dragon (USA) (OtherRegion)
+A1A33B85 -
+A1C0DA00 Mario Bros. (Europe) (PAL-MC-0, Classic Series) (Exact)
+A1DC16C0 Street Heroes (Asia) (Ja) (Unl) (Exact)
+A1F90826 Air Fortress (Japan) (OtherRegion)
+A1FF4E1D Swamp Thing (USA) (Exact)
+A20B4983 Popo Team (Asia) (Ja) (Unl) (Exact)
+A2194CAD Legendary Wings (USA) (Exact)
+A21BA648 Dragon Spirit - The New Legend (USA) (SameRegion)
+A21E675C -
+A222F5A0 Ninja-kun - Majou no Bouken (Japan) (Exact)
+A22657FA Nintendo World Cup (USA) (Exact)
+A23CB659 -
+A23F0A27 Exerion (Japan) (En) (SameRegion)
+A2469526 Xevious (Japan) (En) (Rev 1) (Exact)
+A25A750F Ultima - Quest of the Avatar (USA) (Exact)
+A2623BC1 -
+A262A81F Rokudenashi Blues (Japan) (Exact)
+A2AF25D0 Defender II (USA) (Exact)
+A2D074F5 -
+A2F713C0 -
+A31142FF Adventures of Rad Gravity, The (Europe) (Exact)
+A342A5FD Rambo (USA) (Exact)
+A34ABEBC -
+A3759CB3 Tecmo Bowl (USA) (SameRegion)
+A38857EB -
+A3BF2ADA HeroQuest (USA) (Proto) (Exact)
+A3C0D49F Classic Concentration (USA) (Exact)
+A4062017 Ultima - Exodus (USA) (Exact)
+A46D7F02 Astyanax (USA) (SameRegion)
+A485ABED -
+A48D26C1 Caesars Palace (USA) (SameRegion)
+A49253C6 -
+A49B48B8 -
+A4BDCC1D Elite (Europe) (En,Fr,De) (Exact)
+A4DCDF28 Kujaku Ou II (Japan) (Exact)
+A4DCF72E Mega Man 5 (USA) (OtherRegion)
+A4E935DF Honoo no Toukyuuji - Dodge Danpei 2 (Japan) (Exact)
+A5275B36 -
+A547A6EC Raid on Bungeling Bay (Japan) (En) (Rev 1) (Exact)
+A55701DD King of Kings, The - The Early Years (USA) (v1.1) (Unl) (Exact)
+A558FB52 Destiny of an Emperor (USA) (Exact)
+A55FA397 Back to the Future (USA) (Exact)
+A56208A0 -
+A58A8DA1 -
+A5E6BAF9 -
+A5E89675 Captain Comic - The Adventure (USA) (Unl) (Exact)
+A5E8D2CD BreakThru (USA) (Exact)
+A60CA3D6 Nightshade (USA) (Exact)
+A60FBA51 Double Moon Densetsu (Japan) (Exact)
+A6153536 Attack of the Killer Tomatoes (USA) (OtherRegion)
+A63C6793 -
+A6638CBA Mega Man 2 (Europe) (Exact)
+A6648353 Conflict (USA) (OtherRegion)
+A66596D9 Double Dragon II - The Revenge (USA) (OtherRegion)
+A66D5150 International Cricket (Australia) (Exact)
+A69A1F2A Donkey Kong Jr. (Japan) (SameRegion)
+A69F29FA Lemmings (USA) (Exact)
+A6A725B8 Best of the Best - Championship Karate (USA) (Exact)
+A713DD30 Mr. Gimmick (Europe) (Exact)
+A725B2D3 Defenders of Dynatron City (USA) (Exact)
+A72FDE03 Densetsu no Kishi - Elrond (Japan) (Exact)
+A7682169 -
+A781FFAA Free Fall (USA) (Proto) (Exact)
+A7A82B60 -
+A7B0536C Don Doko Don 2 (Japan) (Exact)
+A7D3635E Nekketsu Kouha Kunio-kun (Japan) (Exact)
+A7DE65E4 Predator (USA) (Exact)
+A7E784ED -
+A7EF8F80 Gaiapolis (Asia) (Ja) (Unl) (Exact)
+A80290A6 -
+A80A0F01 Incredible Crash Dummies, The (USA) (Exact)
+A80FA181 Faxanadu (USA) (OtherRegion)
+A851CAE9 -
+A86A5318 Dragon Warrior III (USA) (Exact)
+A8784932 Gun.Smoke (USA) (Exact)
+A8923256 Snoopy's Silly Sports Spectacular! (USA) (Exact)
+A8A9B982 Bird Week (Japan) (Exact)
+A8B0DA56 Alex DeMeo's Race America (USA) (Exact)
+A8B1D1D1 -
+A8D93537 RoboCop 3 (USA) (OtherRegion)
+A8E6A7C2 -
+A8F4D99E Boulder Dash (USA) (Exact)
+A8F5C2AB Vindicators (USA) (Unl) (Exact)
+A9068D17 -
+A91460B8 -
+A9154BBD -
+A9217EA2 Teenage Mutant Ninja Turtles II - The Arcade Game (USA) (Exact)
+A923E441 Jovial Race (Asia) (En) (Unl) (Exact)
+A93527E2 Castlevania (Europe) (Exact)
+A9415562 Kid Niki - Radical Ninja (USA) (Rev 1) (Exact)
+A94591B0 Contra Force (USA) (Exact)
+A9541452 Dragon Ball Z II - Gekishin Freeza!! (Japan) (Rev 1) (Exact)
+A95A915A Tasac (Asia) (Ja) (Unl) (Exact)
+A9630578 Dreamworld Pogie (Unknown) (Proto 1) (1993-10-19) (Unl) (SameRegion)
+A9660690 Snow Brothers (USA) (OtherRegion)
+A97567A4 Battle of Olympus, The (Europe) (Exact)
+A97ECE5B TaleSpin (USA) (SameRegion)
+A98046B8 Fire Emblem Gaiden (Japan) (Exact)
+A9842027 -
+A99016C6 Rollerball (USA) (OtherRegion)
+A9BBF44F Pac-Man (USA) (Tengen) (Exact)
+AA20F73D Shatterhand (USA) (Exact)
+AA4318AE I Love Softball (Japan) (Exact)
+AA4997C1 Rollergames (USA) (Exact)
+AA6BB985 Kid Kool and the Quest for the Seven Wonder Herbs (USA) (Exact)
+AA74A4D8 Kung-Fu Heroes (USA) (Exact)
+AA9F9765 Mad City (Japan) (SameRegion)
+AAA985D7 Swamp Thing (USA) (OtherRegion)
+AAC10C16 Donkey Kong 3 (World) (SameRegion)
+AAC2E75E Mighty Bomb Jack (USA) (Exact)
+AADA620C Ufouria - The Saga (Europe) (OtherRegion)
+AAE9E72F -
+AAED295C R.C. Pro-Am (USA) (Rev 1) (Exact)
+AAEF2264 -
+AAF49344 -
+AB2006B4 Donkey Kong Classics (USA, Europe) (Exact)
+AB2AC325 David Crane's A Boy and His Blob - Trouble on Blobolonia (USA) (OtherRegion)
+AB41445E Super Spy Hunter (USA) (Exact)
+AB47A50E Ikari (Japan) (Exact)
+AB671224 Journey to Silius (USA) (OtherRegion)
+ABAA6F78 -
+ABBF7217 -
+AC136F2D King's Knight (USA) (OtherRegion)
+AC3E5677 Hudson Hawk (USA) (OtherRegion)
+AC4BF9DC Exciting Boxing (Japan) (Exact)
+AC609320 Flintstones, The - The Rescue of Dino & Hoppy (USA) (OtherRegion)
+AC652B47 Salamander (Japan) (Exact)
+AC8DCDEA Cybernoid - The Fighting Machine (USA) (Exact)
+AC92E9E0 Brush Roller (Asia) (Ja) (Unl) (Exact)
+AC97AA09 -
+AC9895CC Dragon Scroll - Yomigaerishi Maryuu (Japan) (Exact)
+ACA145D8 Karate Champ (USA) (Exact)
+ACA15643 Uncharted Waters (USA) (Exact)
+ACAEEE0A Final Fantasy III (Japan) (SameRegion)
+ACB8FE86 -
+ACE56F39 -
+ACEC652E Castlevania (Europe) (SameRegion)
+AD0394F0 Roundball - 2-on-2 Challenge (USA) (OtherRegion)
+AD12A34F Tecmo Baseball (USA) (Exact)
+AD2F017D Dragon Buster (Japan) (SameRegion)
+AD56C447 Puzzle (USA) (Unl) (OtherRegion)
+AD9C63E2 Space Shadow (Japan) (Exact)
+ADA1B12F Hot Slots (Asia) (Ja) (Unl) (Exact)
+ADA40FB2 -
+ADB5D0B3 Championship Lode Runner (Japan) (Exact)
+ADB810F8 Woody Poko (Japan) (Exact)
+ADF606F6 -
+ADFAD6B6 -
+ADFFD64F Famista '93 (Japan) (Exact)
+AE128FAC Law of the West (Japan) (Exact)
+AE280E20 -
+AE321339 -
+AE4DD2E9 -
+AE52DECE Millipede (USA) (Exact)
+AE5B4B2D -
+AE5C3D94 -
+AE64CA77 Ice Hockey (USA) (Exact)
+AE7DF77F M.C. Kids (USA) (Beta) (Exact)
+AE8666B4 City Connection (USA) (Exact)
+AE90380E King's Knight (USA) (OtherRegion)
+AE97627C Bugs Bunny Fun House (USA) (Beta) (Exact)
+AE9F33D0 North and South (USA) (Exact)
+AEB2D754 Double Dragon II - The Revenge (USA) (OtherRegion)
+AEB7FCE9 Power Blazer (Japan) (Exact)
+AEBD6549 -
+AEC8D250 Cadillac (Japan) (SameRegion)
+AED38D5A -
+AEF464CE -
+AEF5B452 Mega Man (USA) (SameRegion)
+AF05F37E George Foreman's KO Boxing (USA) (Exact)
+AF4010EA -
+AF5676DE Lode Runner (USA) (Exact)
+AF65AA84 Low G Man - The Low Gravity Man (USA) (OtherRegion)
+AF6B5B85 Sweet Home (Japan) (SameRegion)
+AFB46DD6 Thundercade (USA) (Exact)
+AFC32114 -
+AFDCBD24 Baseball (USA, Europe) (Exact)
+AFE03802 -
+B0480AE9 Laser Invasion (USA) (Exact)
+B049A8C4 SD Gundam Gaiden - Knight Gundam Monogatari 2 - Hikari no Knight (Japan) (Exact)
+B04BA659 Black Bass, The (Japan) (Exact)
+B06C0674 King Kong 2 - Ikari no Megaton Punch (Japan) (Exact)
+B0719977 Nebs 'n Debs (USA) (SameRegion)
+B0874760 -
+B08D0374 Mach Rider (Europe) (SameRegion)
+B0BC46D1 Dragon Ball - Le Secret du Dragon (France) (Rev 1) (Exact)
+B0CD000F Wayne's World (USA) (Exact)
+B0EBF3DB M.C. Kids (USA) (Exact)
+B1250D0C Super Contra (Japan) (Exact)
+B133CFA7 Baby Boomer (USA) (Unl) (OtherRegion)
+B134D713 Abadox - The Deadly Inner War (USA) (Exact)
+B13F00D4 Probotector (Europe) (Exact)
+B14EA4D2 Iron Tank - The Invasion of Normandy (USA) (Exact)
+B15653BD Heracles no Eikou - Toujin Makyou Den (Japan) (Exact)
+B1612FE6 Xexyz (USA) (Exact)
+B1723338 Star Voyager (USA) (Exact)
+B174B680 Dig Dug (Japan) (Exact)
+B17574F3 Advanced Dungeons & Dragons - Heroes of the Lance (USA) (Exact)
+B19A55DD Road Runner (USA) (Unl) (Exact)
+B1A94B82 Pocket Zaurus - Juu Ouken no Nazo (Japan) (Exact)
+B1B16B8A Wit's (Japan) (Exact)
+B1C937C8 Parasol Stars - Rainbow Islands II (Europe) (Exact)
+B20C1030 Shanghai (Japan) (Exact)
+B2530AFC -
+B2781C19 Tom & Jerry - The Ultimate Game of Cat and Mouse! (Europe) (Exact)
+B27B8CF4 Contra (Japan) (Exact)
+B297B5E7 -
+B2EF7F4B Kirby's Adventure (Europe) (OtherRegion)
+B30599A1 Star Wars (USA) (SameRegion)
+B3736AE3 Mother (Japan) (SameRegion)
+B3769A51 Platoon (USA) (Rev 1) (SameRegion)
+B3783F2A Rygar (USA) (Exact)
+B3974D6C -
+B39A3F5B JJ (Japan) (Exact)
+B3C30BEA Xevious (Japan) (En) (Exact)
+B3D74C0D Donkey Kong 3 (World) (Exact)
+B400172A California Games (USA) (OtherRegion)
+B4113F3C Hatris (USA) (OtherRegion)
+B422A67A Skull & Crossbones (USA) (Unl) (Exact)
+B4241FCC Bases Loaded (USA) (Exact)
+B459EDC4 U-Force Power Games (USA) (Proto 1) (Exact)
+B462718E -
+B4735FAC Metal Slader Glory (Japan) (Exact)
+B47569E2 -
+B4801882 Secret Ties (USA) (Proto) (Exact)
+B4BADF56 -
+B4C81ADB Indiana Jones and the Temple of Doom (USA) (SameRegion)
+B4CDF95F RoboCop 2 (USA) (Exact)
+B4E4879E Ghosts'n Goblins (USA) (Exact)
+B4FF91E7 Garfield no Isshukan (Japan) (SameRegion)
+B54BAEBE Tecmo NBA Basketball (USA) (NES-BK) (SameRegion)
+B5576820 Momotarou Densetsu (Japan) (Exact)
+B5D10D5C Jeopardy! (USA) (Exact)
+B5D28D3F -
+B5D28EA2 Mystery Quest (USA) (Exact)
+B5E24324 -
+B5E392E2 Little Samson (USA) (Exact)
+B5E83C9A -
+B5F7E661 -
+B5FF71AB Battle Fleet (Japan) (Exact)
+B629D555 Totally Rad (USA) (Exact)
+B64078F3 Shadowgate (USA) (OtherRegion)
+B6661BDA Wall Street Kid (USA) (Exact)
+B668C7FC Castlevania (USA) (Rev 1) (Exact)
+B67D16F6 Robin Hood - Prince of Thieves (Germany) (OtherRegion)
+B683A856 Blaster Master (USA) (Beta) (1988-05-20) (Exact)
+B68F9814 Astyanax (USA) (OtherRegion)
+B69F7C0F Fire Dragon (Unl) (OtherRegion)
+B6A2B981 -
+B6A727FA -
+B6B5C372 Trog! (USA) (OtherRegion)
+B6BF5137 Fester's Quest (USA) (Exact)
+B6D2D300 Ms. Pac-Man (USA) (Namco) (Exact)
+B6F4E666 Famicom Wars (Japan) (SameRegion)
+B70129F4 Tokkyuu Shirei Solbrain (Japan) (Exact)
+B76DEEBD Fire Emblem Gaiden (Japan) (SameRegion)
+B7773A07 -
+B780521C Ninja Gaiden II - The Dark Sword of Chaos (USA) (Exact)
+B786AB95 Dynamite Bowl (Japan) (Exact)
+B786C2AC Spiritual Warfare (USA) (v6.0) (Unl) (Exact)
+B790864C -
+B79C320D Gun.Smoke (Europe) (Exact)
+B79F2651 Chiller (USA) (Unl) (Exact)
+B7BDA5FA Punch-Out!! (Japan) (Gold Edition) (SameRegion)
+B7CB1734 Excitebike (Japan, USA) (SameRegion)
+B7D69A6D Magician (USA) (SameRegion)
+B7F28915 Magical Taruruuto-kun 2 - Mahou Daibouken (Japan) (Exact)
+B7F39933 Prince of Persia (Germany) (OtherRegion)
+B80192B7 Jimmy Connors Tennis (USA) (OtherRegion)
+B811C054 -
+B834EB30 City Adventure Touch - Mystery of Triangle (Japan) (Exact)
+B843EB84 Silent Service (USA) (SameRegion)
+B84A73CC Tenchi o Kurau II - Shokatsu Koumei Den (Japan) (SameRegion)
+B8535CA3 -
+B8747ABF -
+B87AB35A Circus Charlie (Japan) (Exact)
+B89888C9 Quattro Adventure (USA) (Unl) (Exact)
+B8B9ACA3 Wild Gunman (Japan, USA) (SameRegion)
+B8D931FE 3D Block (Asia) (Ja) (RCM Group) (Unl) (SameRegion)
+B8DAD5D2 -
+B918580C Treasure Master (USA) (Exact)
+B9582F60 Kidou Senshi Z Gundam - Hot Scramble (Japan) (SameRegion)
+B95E9E7F Punch-Out!! (USA) (Exact)
+B96F8321 -
+B976219A Jumpin' Kid - Jack to Mame no Ki Monogatari (Japan) (Exact)
+B9762DA8 Fisher-Price - Perfect Fit (USA) (Exact)
+B979CAD5 Kaiketsu Yancha Maru 2 - Karakuri Land (Japan) (Exact)
+B97BFDD7 Exploding Fist (USA) (Proto) (Earlier) (Exact)
+B9AB06AA -
+B9B4D9E0 NES Play Action Football (USA) (Exact)
+B9CF171F Bases Loaded II - Second Season (USA) (Exact)
+B9DC755E -
+BA322865 Zelda II - The Adventure of Link (USA) (Exact)
+BA327FD9 Batman - Return of the Joker (USA) (OtherRegion)
+BA43568A -
+BA51AC6F Holy Diver (Japan) (Exact)
+BA58ED29 -
+BA766EC6 Heracles no Eikou II - Titan no Metsubou (Japan) (Exact)
+BAACF521 Bloque Magico, El (Spain) (Gluk Video) (Unl) (SameRegion)
+BACA10A9 -
+BAD36C17 Star Wars (Japan) (Namco) (SameRegion)
+BAEBA201 Mario Open Golf (Japan) (Exact)
+BB0F2D56 -
+BB435255 Shinsenden (Japan) (Exact)
+BB6D7949 Teenage Mutant Ninja Turtles III - The Manhattan Project (USA) (Exact)
+BB7F829A Uchuu Keibitai SDF (Japan) (Exact)
+BB98CD38 -
+BBA58BE5 -
+BBB710D9 F-15 Strike Eagle (USA) (OtherRegion)
+BBE393DB Crystalis (USA) (SameRegion)
+BBE40DC4 Baby Boomer (USA) (Unl) (Exact)
+BBED6E6E Legend of Kage, The (USA) (Exact)
+BBF464EB Pyramid II (Asia) (Ja) (PAL) (Unl) (Exact)
+BBFE23F4 Panic Restaurant (USA) (OtherRegion)
+BC06543C -
+BC11E61A Kaijuu Monogatari (Japan) (Exact)
+BC25A18B -
+BC3EAD71 Clu Clu Land (World) (SameRegion)
+BC7364BB Wait and See! (Russia) (Unl) (OtherRegion)
+BC7485B5 Elite (Europe) (En,Fr,De) (SameRegion)
+BC7B1D0F Bakushou!! Jinsei Gekijou 2 (Japan) (Exact)
+BC7FEDB9 Little Ninja Brothers (USA) (Exact)
+BC80FB52 -
+BC9BFFCB Adventures of Bayou Billy, The (USA) (OtherRegion)
+BCACBBF4 Metal Storm (USA) (Exact)
+BCCFEF1C Kabuki - Quantum Fighter (USA) (OtherRegion)
+BCE77871 Pipe Dream (USA) (Exact)
+BCF68611 -
+BD018F0F -
+BD139BE7 -
+BD154C3E Big Nose the Caveman (USA) (Unl) (Exact)
+BD2694F8 -
+BD29178A -
+BD339E75 Best of the Best - Championship Karate (USA) (OtherRegion)
+BD4C827A Venice Beach Volleyball (Asia) (Ja) (Super Mega) (Unl) (SameRegion)
+BD50F230 Doki! Doki! Yuuenchi - Crazy Land Daisakusen (Japan) (Exact)
+BD523011 Namco Prism Zone - Dream Master (Japan) (Exact)
+BD5932EC Castlevania (USA) (SameRegion)
+BD75ED79 -
+BD9D0E85 Bomber King (Japan) (Exact)
+BDA183BB Teenage Mutant Ninja Turtles II - The Arcade Game (USA) (SameRegion)
+BDA7925E -
+BDA8F8E4 Gegege no Kitarou 2 - Youkai Gundan no Chousen (Japan) (Exact)
+BDC124E5 -
+BDE3AE9B Doraemon (Ch) (OtherRegion)
+BDE7A7B5 -
+BDE93999 Dynowarz - The Destruction of Spondylus (USA) (Exact)
+BDF046EF Cabal (USA) (Exact)
+BE06853F -
+BE0E93C3 Rainbow Islands - Bubble Bobble 2 (Europe) (Exact)
+BE17E27B -
+BE250388 Capcom's Gold Medal Challenge '92 (USA) (Exact)
+BE387AF0 Joust (USA) (Exact)
+BE3BF3B3 Shingen the Ruler (USA) (Exact)
+BE95B219 Tatakai no Banka (Japan) (Rev 1) (SameRegion)
+BEB15855 Friday the 13th (USA) (Exact)
+BEB30478 Exerion (Japan) (En) (Exact)
+BEB8AB01 Gumshoe (USA, Europe) (Exact)
+BEBB4E01 Super Dodge Ball (USA) (SameRegion)
+BED47813 Rollergames (USA) (OtherRegion)
+BEE1C0D9 Silver Surfer (USA) (Exact)
+BEE30C5F CrossFire (Japan) (OtherRegion)
+BEE54426 Deathbots (USA) (Unl) (Exact)
+BEFB4FA8 Ninja Gaiden III - The Ancient Ship of Doom (USA) (SameRegion)
+BEFE5480 -
+BF0C485D -
+BF250AF2 Tag Team Wrestling (USA) (Exact)
+BF3635CF Makaimura (Japan) (Exact)
+BF4F4BA6 Castle Quest (Japan) (Exact)
+BF700470 Addams Family, The (USA) (OtherRegion)
+BF7F54B4 Baseball Fighter (Japan) (Exact)
+BF888B75 Hook (USA) (OtherRegion)
+BF93112A -
+BFBFD25D Adventure Island 3 (USA) (Exact)
+BFC7A2E9 Dragon Ball 3 - Gokuu Den (Japan) (Exact)
+BFDE180C -
+C0103592 Goal! (USA) (OtherRegion)
+C05A365B Chou Fuyuu Yousai Exed Exes (Japan) (Exact)
+C05A63B2 Super Spike V'Ball (USA) (OtherRegion)
+C060ED0A Grand Master (Japan) (Exact)
+C06FACFC -
+C076D66F Championship Rally (Europe) (Exact)
+C09227A0 RoboCop (USA) (OtherRegion)
+C0B23520 Q-bert (USA) (Exact)
+C0E5B3A8 -
+C0EDEDD0 Blades of Steel (USA) (OtherRegion)
+C0F251EA Ultimate Air Combat (USA) (OtherRegion)
+C115A022 Rampart (Japan) (Konami) (OtherRegion)
+C12E5842 -
+C1719664 Tatakae!! Rahmen Man - Sakuretsu Choujin 102 Gei (Japan) (Exact)
+C1B43207 Danny Sullivan's Indy Heat (USA) (Exact)
+C1B79B14 Twin Eagle (Asia) (Ja) (PAL) (Unl) (OtherRegion)
+C1BA8BB9 -
+C1C3636B Star Wars (USA) (Exact)
+C1D3082B -
+C1D7AB1D Choujikuu Yousai - Macross (Japan) (Exact)
+C1E91D3F Spy vs Spy (Europe) (Exact)
+C1FBF659 Akumajou Special - Boku Dracula-kun (Japan) (Exact)
+C226157D Venice Beach Volleyball (USA) (Unl) (SameRegion)
+C22BC87B -
+C22C23AB Pachinko Daisakusen (Japan) (Exact)
+C22F3E9F Advanced Dungeons & Dragons - Heroes of the Lance (USA) (SameRegion)
+C22FF1D8 RoboCop 2 (USA) (OtherRegion)
+C247A23D Batman Returns (USA) (Exact)
+C247CC80 -
+C2730C30 Deadly Towers (USA) (Exact)
+C2840372 SD Gundam Gaiden - Knight Gundam Monogatari 3 - Densetsu no Kishi Dan (Japan) (Exact)
+C2A4612E -
+C2EF3422 -
+C30848D3 Slalom (Europe) (Exact)
+C30C9EC9 -
+C313EF54 Jack Nicklaus' Greatest 18 Holes of Major Championship Golf (USA) (Exact)
+C32E9672 Tiny Toon Adventures 2 - Trouble in Wackyland (USA) (OtherRegion)
+C3463A3D Where's Waldo (USA) (Exact)
+C372399B Genpei Touma Den - Computer Boardgame (Japan) (Exact)
+C37F225C Spelunker II - Yuusha e no Chousen (Japan) (Exact)
+C3A0A3E0 Lunar Pool (USA) (OtherRegion)
+C3A8B1ED Hiryuu no Ken II - Dragon no Tsubasa (Japan) (SameRegion)
+C3AACD94 Magic Carpet 1001 (USA) (Unl) (Exact)
+C3C0811D -
+C3C7A568 Tiger-Heli (USA) (Exact)
+C3CCC493 Robin Hood - Prince of Thieves (USA) (Rev 1) (Exact)
+C3DE7C69 -
+C42D6424 Final Fantasy (Japan) (SameRegion)
+C42E648A Bigfoot (USA) (Exact)
+C46969DF Super Mario Bros. 3 (Europe) (SameRegion)
+C471E42D Castlevania II - Simon's Quest (USA) (Exact)
+C47EFC0E Trolls on Treasure Island (USA) (Unl) (Exact)
+C48363B4 Dai-2-ji Super Robot Taisen (Japan) (Exact)
+C48DDB52 Dragon's Lair (USA) (OtherRegion)
+C49FCAB4 Dr. Mario (Japan, USA) (SameRegion)
+C4A02712 Spy vs Spy (USA) (Exact)
+C4B6ED3C Bill & Ted's Excellent Video Game Adventure (USA) (Exact)
+C4B94BD5 -
+C4BC85A2 Life Force (USA) (Exact)
+C4C3949A Mario Bros. (World) (Exact)
+C4E1886F -
+C4E81924 Beauty and the Beast (Europe) (Exact)
+C527C297 Alien 3 (USA) (Exact)
+C528ED56 Super Spy Hunter (USA) (OtherRegion)
+C52D10AB -
+C53CF1D0 Track & Field II (USA) (OtherRegion)
+C56084D7 Chip 'n Dale - Rescue Rangers 2 (USA) (SameRegion)
+C5657C12 -
+C594E134 -
+C596AD7B -
+C5B0B1AB Stinger (USA) (Exact)
+C5C22A1D Dragon Buster (Japan) (SameRegion)
+C5CFE54E -
+C6000085 Conan (USA) (Exact)
+C6182024 Romance of the Three Kingdoms (USA) (Exact)
+C6224026 Bikkuriman World - Gekitou Sei Senshi (Japan) (Exact)
+C6515C2E Wrecking Crew (World) (SameRegion)
+C6557E02 Family Mahjong (Japan) (Rev A) (SameRegion)
+C67865A2 Star Force (Japan) (Exact)
+C68363F6 Crazy Climber (Japan) (Exact)
+C6ADD8C5 Valkyrie no Bouken - Toki no Kagi Densetsu (Japan) (Exact)
+C6B1A4C4 Nekketsu Koukou Dodgeball-bu - Soccer Hen (Japan) (SameRegion)
+C6B5D7E0 Palamedes (Japan) (Exact)
+C6C2EDB5 Magic Johnson's Fast Break (USA) (Exact)
+C6DD7E69 Stealth ATF (USA) (Exact)
+C7197FB1 Spy Hunter (USA) (Exact)
+C72DD5B4 Dragon Buster II - Yami no Fuuin (Japan) (OtherRegion)
+C739E88E -
+C73B82FC Shockwave (USA) (Unl) (Exact)
+C740EB46 Arch Rivals - A Basketbrawl! (USA) (Exact)
+C7642467 -
+C769BB34 Parasol Henbee (Japan) (Exact)
+C76AADF4 Mugen Senshi Valis (Japan) (Exact)
+C7BCC981 Super Mogura Tataki!! - Pokkun Mogurar (Japan) [b] (SameRegion)
+C7ED0348 -
+C7F0C457 Crash 'n' the Boys - Street Challenge (USA) (Exact)
+C7F56088 Super Chinese 2 - Dragon Kid (Japan) (SameRegion)
+C811DC7A Youkai Douchuuki (Japan) (Exact)
+C8228B54 Incredible Crash Dummies, The (USA) (OtherRegion)
+C829007E -
+C8AD4F32 Cobra Triangle (USA) (Exact)
+C8BD1908 Ghostbusters (USA) (OtherRegion)
+C8D69902 -
+C8DF8CBE Druaga no Tou (Japan) (SameRegion)
+C8EBD977 -
+C8EDC97E Mitsume ga Tooru (Japan) (Exact)
+C8F203F9 Addams Family, The - Pugsley's Scavenger Hunt (USA) (OtherRegion)
+C9187B43 Kagerou Densetsu (Japan) (Exact)
+C919F31D Nightshade (USA) (SameRegion)
+C92B814B Blue Shadow (Europe) (Exact)
+C9484BB3 Pro Yakyuu Satsujin Jiken! (Japan) (Exact)
+C9556B36 Final Fantasy I, II (Japan) (Exact)
+C973699D Vegas Dream (USA) (Exact)
+C99B690A Bubble Bobble (USA) (OtherRegion)
+C9EDF585 -
+CA033B3A Dragon's Lair (USA) (Exact)
+CA094848 Perman Part 2 - Himitsu Kessha Madoodan o Taose! (Japan) (Exact)
+CA0A869E Silent Assault (USA) (Unl) (Exact)
+CA24A1A2 Mito Koumon - Sekai Manyuu Ki (Japan) (Exact)
+CA503F32 Itadaki Street - Watashi no Omise ni Yottette (Japan) (Exact)
+CA594ACE Super Mario Bros. 2 (USA) (Rev 1) (Exact)
+CA5EDBFC Home Alone (USA) (Exact)
+CA69751B Star Wars (Japan) (Namco) (Exact)
+CA6A7BF1 Sky Kid (USA) (OtherRegion)
+CA730971 Advanced Dungeons & Dragons - Pool of Radiance (USA) (OtherRegion)
+CA96AD0E -
+CAA76927 Yoshi's Cookie (USA) (OtherRegion)
+CAB40A6C -
+CB04726D -
+CB0A3AF4 Captain Silver (Japan) (Exact)
+CB0A76B1 Square no Tom Sawyer (Japan) (Exact)
+CB17D41E -
+CB32E243 Tenchi o Kurau II - Shokatsu Koumei Den (Japan) (Exact)
+CB35FA90 Contra (Japan) (SameRegion)
+CB53C523 King Neptune's Adventure (USA) (Unl) (Exact)
+CB5ACB49 -
+CB88D71D Namco Classic II (Japan) (SameRegion)
+CB8F9AB7 Batman - The Video Game (USA) (SameRegion)
+CBD7D955 Takeshi no Chousenjou (Japan) (SameRegion)
+CBF4366F Alien Syndrome (USA) (Unl) (Exact)
+CBFB6DE5 Yume Penguin Monogatari (Japan) (Exact)
+CC3544B0 -
+CC37094C Phantom Fighter (USA) (Exact)
+CC553FC4 Star Trek - 25th Anniversary (USA) (OtherRegion)
+CC6CA4DC Chip 'n Dale - Rescue Rangers 2 (USA) (SameRegion)
+CC7A4DCA Abarenbou Tengu (Japan) (Exact)
+CCAF543A -
+CCC03440 Buzz & Waldog (USA) (Proto) (Unl) (Exact)
+CCCAF368 Quattro Sports (USA) (Unl) (Exact)
+CCDCBFC6 Big Nose Freaks Out (USA) (Unl) (Exact)
+CCF35C02 -
+CD10DCE2 Kickle Cubicle (USA) (Exact)
+CD4E7430 Castlevania III - Dracula's Curse (Europe) (SameRegion)
+CD50A092 Gauntlet (USA) (Unl) (Exact)
+CD6549EA -
+CD7A2FD7 -
+CD883CDC -
+CDC641FC Championship Pool (USA) (Exact)
+CDEE5934 -
+CE00022D Tecmo Bowl (USA) (Exact)
+CE06F2D4 Over Horizon (Japan) (Exact)
+CE07194F Kidou Senshi Z Gundam - Hot Scramble (Japan) (Exact)
+CE0B667A Ganbare Goemon! - Karakuri Douchuu (Japan) (SameRegion)
+CE102393 -
+CE228874 Burai Fighter (USA) (Exact)
+CE2450C0 Gegege no Kitarou - Youkai Daimakyou (Japan) (SameRegion)
+CE67507A BurgerTime (Japan) (Exact)
+CE77B4BE Ferrari Grand Prix Challenge (USA) (Exact)
+CEA35D5A Kyuukyoku Harikiri Stadium (Japan) (Exact)
+CEB4D8FF -
+CEB65B06 Battletoads-Double Dragon (USA) (Exact)
+CEBD2A31 Final Fantasy (USA) (Exact)
+CEC28502 -
+CEE5857B Ninjara Hoi! (Japan) (Exact)
+CF0C9D97 Spy vs Spy (Europe) (OtherRegion)
+CF23290F Juvei Quest (Japan) (Exact)
+CF26A149 Twin Eagle (USA) (Exact)
+CF322BB3 John Elway's Quarterback (USA) (Exact)
+CF40B1C5 Shadowgate (USA) (OtherRegion)
+CF4483AF Banana (J) (OtherRegion)
+CF4487A2 Super Jeopardy! (USA) (Exact)
+CF4DBDBE Front Line (Japan) (Exact)
+CF5DE2BC Mega Man 2 (Europe) (SameRegion)
+CF5F8AF0 Golf Grand Slam (USA) (Exact)
+CF6D0D7A Top Gun (USA) (SameRegion)
+CF701DA4 Flappy (Japan) (Exact)
+CF78BA06 -
+CF7CA9BD Castelian (Europe) (Exact)
+CF849F72 Tecmo World Wrestling (USA) (OtherRegion)
+CF992E34 -
+CF9CF7A2 -
+CFAE9DFA Spot - The Video Game (USA) (Exact)
+CFB4A313 Tsuppari Oozumou (Japan) (SameRegion)
+CFD29C93 Star Wars - The Empire Strikes Back (USA) (SameRegion)
+CFD4A281 Money Game, The (Japan) (Exact)
+CFD5AC62 -
+CFE02ADA Darkman (USA) (OtherRegion)
+D029F841 DuckTales (USA) (OtherRegion)
+D054FFB0 Zoda's Revenge - StarTropics II (USA) (Exact)
+D074653D Tetris (Bulletproof) (Japan) (Rev 1) (Exact)
+D09B74DC Great Tank (Japan) (Exact)
+D0A9F4E1 -
+D0CC5EC8 Mashin Eiyuuden Wataru Gaiden (Japan) (Exact)
+D0DF525E Power Blade (USA) (OtherRegion)
+D0DF726E Zoids - Chuuou Tairiku no Tatakai (Japan) (Exact)
+D0E53454 -
+D0E96F6B Double Dribble (USA) (SameRegion)
+D0EB749F -
+D0F70E36 Batman - The Video Game (Europe) (Exact)
+D114F544 -
+D1397940 Kaiketsu Yancha Maru (Japan) (Exact)
+D1464464 Janggun-ui Adeul (OtherRegion)
+D152FB02 Circus Caper (USA) (Exact)
+D153CAF6 Swords and Serpents (USA) (OtherRegion)
+D161888B -
+D1691028 Devil Man (Japan) (Exact)
+D175B0CB -
+D17B76DA Donald Land (Japan) (Exact)
+D188963D Challenge of the Dragon (USA) (Color Dreams) (Unl) (Exact)
+D18E6BE3 Cowboy Kid (USA) (Exact)
+D19ADDEB Pin Bot (USA) (Exact)
+D19DCB2B Gun Nac (USA) (Exact)
+D1DF88C6 -
+D1E50064 -
+D1E6EAB9 Ninja Gaiden III - The Ancient Ship of Doom (USA) (SameRegion)
+D1EA84C3 Caveman Games (USA) (Exact)
+D1F7DF3A Hokuto no Ken 2 (Japan) (Exact)
+D1FE2138 Minna no Taabou no Nakayoshi Daisakusen (Japan) (SameRegion)
+D201EDCE -
+D2038FC5 Image Fight (Japan) (Exact)
+D20775DA City Connection (Japan) (SameRegion)
+D20BB617 -
+D229FD5C Punch-Out!! (Japan) (Gold Edition) (OtherRegion)
+D2562072 Wizards & Warriors III - Kuros...Visions of Power (USA) (Exact)
+D2574720 Bionic Commando (USA) (Exact)
+D25FC226 Zelda II - The Adventure of Link (USA) (SameRegion)
+D2674B0A -
+D2699893 -
+D26EFD78 Super Mario Bros. + Duck Hunt (USA) (Exact)
+D273B409 Power Blade 2 (USA) (Exact)
+D27B9D50 -
+D29DB3C7 Final Fantasy II (Japan) (Exact)
+D2BC86F3 Ikari II - Dogosoken (Japan) (Exact)
+D308D52C Raid on Bungeling Bay (USA) (Exact)
+D31DC910 -
+D31EB7BB Star Trek V - The Final Frontier (USA) (Proto) (Exact)
+D323B806 Wagyan Land 3 (Japan) (Exact)
+D343C66A Famicom Jump - Eiyuu Retsuden (Japan) (Exact)
+D353D351 F-15 Strike Eagle (USA) (OtherRegion)
+D360D5F9 -
+D364F816 Barbie (USA) (OtherRegion)
+D3BFF72E Town & Country Surf Designs - Wood & Water Rage (USA) (Exact)
+D3EC98AA Columbus - Ougon no Yoake (Japan) (SameRegion)
+D40FA953 Mighty Bomb Jack (Japan) (SameRegion)
+D445F698 Super Mario Bros. (World) (Exact)
+D44B412E Legend of Zelda, The (Europe) (SameRegion)
+D44FBB05 Saiyuuki World (Japan) (SameRegion)
+D4611B79 -
+D467C0CC Parodius Da! (Japan) (Exact)
+D4924CBA -
+D49DCA84 Robin Hood - Prince of Thieves (Germany) (Exact)
+D4CEA9E3 Golf (Europe) (SameRegion)
+D4D9E21A Tennis (Japan, USA) (SameRegion)
+D532E98F -
+D534C98E Fire 'n Ice (USA) (Exact)
+D568563F Wanpaku Kokkun no Gourmet World (Japan) (Exact)
+D5941AA9 Final Mission (Japan) (Exact)
+D59ADB3F Metroid (USA) (SameRegion)
+D5C588DF -
+D5C64257 Kung Fu (Japan, USA) (SameRegion)
+D6190C63 -
+D630EE8F Aussie Rules Footy (Australia) (Exact)
+D63B30F5 Tom & Jerry - The Ultimate Game of Cat and Mouse! (USA) (Exact)
+D679627A Spider-Man - Return of the Sinister Six (USA) (Exact)
+D67FD6A6 Kid Icarus (USA, Europe) (Rev 1) (Exact)
+D68A6F33 -
+D6AD4E9D Pinball (Europe) (Exact)
+D6BBD8BA Tennis (Japan, USA) (SameRegion)
+D6EFAB8D Solomon's Key 2 (Europe) (OtherRegion)
+D6F7383E Castlevania II - Simon's Quest (Europe) (Exact)
+D6FE9826 -
+D7077D96 -
+D7215873 Doraemon - Giga Zombie no Gyakushuu (Japan) (Exact)
+D72560E1 Racket Attack (USA) (OtherRegion)
+D738C059 Dick Tracy (USA) (Exact)
+D73AA04C Cool World (USA) (Exact)
+D745D7CB Xevious (Europe) (Exact)
+D74B2719 Super Team Games (USA) (Exact)
+D754F500 -
+D7794AFC Kirby's Adventure (USA) (Exact)
+D78BFB28 Top Gun (USA) (OtherRegion)
+D7AA0B6D Dragon Buster II - Yami no Fuuin (Japan) (Exact)
+D7B35F7D Konami Hyper Soccer (Europe) (Exact)
+D7CB398F Ninja Ryuuken Den (Japan) (Exact)
+D7E29C03 Dragon Spirit - The New Legend (USA) (Exact)
+D7EDE073 Xevious (Europe) (SameRegion)
+D7F6320C Chessmaster, The (USA) (Exact)
+D7FABAC1 TwinBee 3 - Poko Poko Daimaou (Japan) (Exact)
+D80B44BC Thunder & Lightning (USA) (Exact)
+D821A1C6 Solomon no Kagi (Japan) (Exact)
+D8230D0E Hook (USA) (Exact)
+D8578BFD Zen - Intergalactic Ninja (USA) (Exact)
+D8748E0A -
+D898A900 -
+D89E5A67 Arkanoid (Japan) (SameRegion)
+D8D42F2F -
+D8EE7669 Adventures of Rad Gravity, The (USA) (Exact)
+D8EFF0DF Gradius (Japan) (Exact)
+D8F651E2 -
+D9084936 Gun Nac (USA) (OtherRegion)
+D91104F1 -
+D91CF3DC HeroQuest (USA) (Proto) (OtherRegion)
+D920F9DF -
+D923EB5B Chip to Dale no Daisakusen (Japan) (Exact)
+D9323EE6 Willow (USA) (OtherRegion)
+D96F61A9 Venice Beach Volleyball (Asia) (Ja) (Super Mega) (Unl) (SameRegion)
+D97595A3 Ninja Jajamaru-kun (Japan) (Exact)
+D97C31B0 Lasalle Ishii no Child's Quest (Japan) (Exact)
+D996AB4E U-Force Power Games (USA) (Proto 1) (SameRegion)
+D99A8804 Super Pitfall II (USA) (Proto) (Exact)
+D9BB572C Wizardry - Proving Grounds of the Mad Overlord (USA) (Exact)
+D9C093B1 Space Invaders (Japan) (Exact)
+D9F0749F Kid Icarus (USA, Europe) (Exact)
+D9F1E47C -
+D9F45BE9 -
+DA02B1ED -
+DA2CB59A Nightmare on Elm Street, A (USA) (Exact)
+DA430FB3 -
+DA690D17 -
+DA8E4AF4 Tecmo NBA Basketball (USA) (NES-BK) (SameRegion)
+DA8F65AE Untouchables, The (USA) (OtherRegion)
+DAB84A9C Flintstones, The - The Surprise at Dinosaur Peak! (USA) (Exact)
+DAD34EE6 -
+DAD88CC5 -
+DAEE19F2 Bases Loaded (USA) (Rev 1) (Exact)
+DAF9D7E3 BurgerTime (USA) (Exact)
+DB05106E Crayon Shin-chan - Ora to Poi Poi (Japan) (Exact)
+DB0F299A Hit the Ice (USA) (Proto) (SameRegion)
+DB196068 Takeshi no Chousenjou (Japan) (Exact)
+DB1D03E5 Caesars Palace (USA) (Exact)
+DB1FD64E Micro Machines (USA) (Aladdin Compact Cartridge) (Unl) (OtherRegion)
+DB2D4F9D Tecmo Super Bowl (USA) (SameRegion)
+DB479677 Kiteretsu Daihyakka (Japan) (Exact)
+DB564628 Mario Open Golf (Japan) (Rev 1) (Exact)
+DB7F07BE Toki (USA) (SameRegion)
+DB99D0CB Dizzy the Adventurer (USA) (Aladdin Compact Cartridge) (Unl) (Exact)
+DB9C072D Arch Rivals - A Basketbrawl! (USA) (OtherRegion)
+DB9DCF89 Bomberman (USA) (Exact)
+DBB06A25 Dig Dug II - Trouble in Paradise (USA) (Exact)
+DBC5ECD9 -
+DBECE74F SD Hero Soukessen - Taose! Aku no Gundan (Japan) (Exact)
+DBF90772 Alpha Mission (USA) (Exact)
+DC02F095 Pictionary - The Game of Video Quick Draw (USA) (Exact)
+DC1E07D2 -
+DC320617 -
+DC45A886 Downtown Special - Kunio-kun no Jidaigeki Da yo Zenin Shuugou! (Japan) (Exact)
+DC4DA5D4 Side Pocket (USA) (Exact)
+DC4DB09A Teenage Mutant Ninja Turtles (USA) (SameRegion)
+DC529482 Maniac Mansion (USA) (OtherRegion)
+DC52BF0C Dragon Ball Z III - Ressen Jinzou Ningen (Japan) (Exact)
+DC75732F Cosmic Epsilon (Japan) (Exact)
+DC8E49BF Colorful Dragon (Asia) (PAL) (Unl) (SameRegion)
+DCB7C0A1 -
+DCB972CE Magical Taruruuto-kun - Fantastic World!! (Japan) (SameRegion)
+DCC74EF2 Mega Man 6 (USA) (SameRegion)
+DCCAC6D9 Punch-Out!! (Japan) (Gold Edition) (OtherRegion)
+DCD8D6F4 -
+DCDF06DE -
+DCEC4A59 Gremlins 2 - The New Batch (USA) (SameRegion)
+DD062F9C R.C. Pro-Am (USA) (Exact)
+DD29FD59 Family Mahjong II - Shanghai e no Michi (Japan) (Exact)
+DD8ED0F7 Kamen Rider Club (Japan) (Exact)
+DDA190F9 Twin Eagle (Asia) (Ja) (PAL) (Unl) (Exact)
+DDC40A48 -
+DDC6D9C9 Alien 3 (USA) (OtherRegion)
+DDCBDA16 Lightgun Game 2 in 1 - Tough Cop + Super Tough Cop (Asia) (Ja) (Unl) (Exact)
+DDD90C39 Shadow of the Ninja (USA) (Exact)
+DDDC56B8 -
+DE01497A Pinball (Japan, USA) (SameRegion)
+DE0C29A9 Maniac Mansion (USA) (SameRegion)
+DE25B90F Rush'n Attack (USA) (Exact)
+DE395EFD Gradius (Japan) (SameRegion)
+DE581355 Dr. Mario (Japan, USA) (SameRegion)
+DE7E4629 Simpsons, The - Bart vs. the Space Mutants (USA) (OtherRegion)
+DE84354A Superman (USA) (Kemco) (OtherRegion)
+DE8FD935 To the Earth (USA) (Exact)
+DE9C9C64 -
+DF1A5080 -
+DF31B364 Cobra Mission (Asia) (Ja) (Unl) (Exact)
+DF3776C6 Sword Master (USA) (OtherRegion)
+DF3E45D2 Mad City (Japan) (Exact)
+DF43E073 RoboCop versus The Terminator (USA) (Proto) (Exact)
+DF4EDC13 Adventures of Lolo (Europe) (Exact)
+DF64963B Infiltrator (USA) (Exact)
+DF67DAA1 -
+DF6D0CE8 Iron Tank - The Invasion of Normandy (USA) (OtherRegion)
+DFA111F1 Bram Stoker's Dracula (USA) (Exact)
+DFAD3F66 -
+DFC0CE21 -
+DFD70E27 Xevious - The Avenger (USA) (Exact)
+DFEFE8CD Clu Clu Land (World) (SameRegion)
+E02133AC Magic Darts (USA) (OtherRegion)
+E043C6A5 Lethal Weapon (Europe) (Exact)
+E0604F76 F1 Race (Japan) (Exact)
+E08C8A60 -
+E095C3F2 Bubble Bobble Part 2 (USA) (Exact)
+E0AC6242 Rush'n Attack (USA) (OtherRegion)
+E0B6B7BB Zoids - Chuuou Tairiku no Tatakai (Japan) (SameRegion)
+E0CBC2BA Chaos World (Japan) (Exact)
+E0FFECCD -
+E0FFFBD2 Little Nemo - The Dream Master (USA) (OtherRegion)
+E1383DEB Mouryou Senki Madara (Japan) (Exact)
+E145B441 Day Dreamin' Davey (USA) (Exact)
+E149E0B2 -
+E14F0A3F Super Pinball (Japan) (SameRegion)
+E1526228 Ki no Bouken - The Quest of Ki (Japan) (Exact)
+E15C973D -
+E170404C SD Gundam Gaiden - Knight Gundam Monogatari (Japan) (Exact)
+E19293A2 -
+E19EE99C Bucky O'Hare (USA) (Exact)
+E1B260DA Argos no Senshi - Hachamecha Daishingeki (Japan) (Exact)
+E1C03EB6 Egypt (Japan) (Exact)
+E1C41D7C Rally Bike (USA) (Exact)
+E1C59D94 Top Gun - The Second Mission (USA) (OtherRegion)
+E1D7B9A1 Formation Z (Japan) (SameRegion)
+E211B93A Donkey Kong Jr. (Japan) (Exact)
+E2265BF4 Rockball (Sachen) [U][!] (OtherRegion)
+E2281986 -
+E2287991 Mega Man 2 (USA) (SameRegion)
+E2313813 Code Name - Viper (USA) (Exact)
+E24483B1 Obocchama-kun (Japan) (Exact)
+E24DF353 -
+E292AA10 Zanac (USA) (Exact)
+E2A79A57 Rollerball (USA) (OtherRegion)
+E2B43A68 Amagon (USA) (Exact)
+E2C4EDCE Journey to Silius (USA) (Exact)
+E2F77868 Mappy-Land (USA) (SameRegion)
+E3027EBE Chessmaster, The (USA) (OtherRegion)
+E305202E Time Zone (Japan) (Exact)
+E30B2BCF -
+E326E0F5 ASO - Armored Scrum Object (Japan) (En) (SameRegion)
+E333FFA1 -
+E349AF38 Akumajou Densetsu (Japan) (Exact)
+E353969F Last Ninja, The (USA) (Exact)
+E37A39AB Yoshi's Cookie (USA) (OtherRegion)
+E387C77F Ultimate Air Combat (USA) (Exact)
+E3C5BB3D Mission - Impossible (USA) (Exact)
+E3E2C3BF ASO - Armored Scrum Object (Japan) (En) (Exact)
+E402B134 Dropzone (Europe) (Exact)
+E40B4973 Metro-Cross (Japan) (Exact)
+E421E2B3 Legacy of the Wizard (USA) (SameRegion)
+E429F0D3 Cycle Race - Road Man (Japan) (Exact)
+E4362167 -
+E44001D8 -
+E46AEE21 -
+E46B1C5D -
+E4776A2B Blues Brothers, The (USA) (OtherRegion)
+E47E9FA7 Sky Destroyer (Japan) (Exact)
+E492D45A Zippy Race (Japan) (Exact)
+E4A6E151 Family Trainer 10 - Rairai Kyonsees (Japan) (SameRegion)
+E4A7D436 -
+E4E7C62D Time Diver - Eon Man (USA) (Proto) (Exact)
+E50A9130 Bugs Bunny Crazy Castle, The (USA) (Exact)
+E50CC16A Legend of Zelda, The (USA) (SameRegion)
+E53F7A55 Cosmo Police Galivan (Japan) (Exact)
+E54138A9 Balloon Fight (Europe) (Exact)
+E542E3CF Monster in My Pocket (USA) (Exact)
+E56AA5E8 -
+E575687C Star Trek - The Next Generation (USA) (Exact)
+E57E5384 Mach Rider (Europe) (Exact)
+E5901A99 Kickle Cubicle (USA) (OtherRegion)
+E592F53A Athletic World (USA) (OtherRegion)
+E59C4A99 Blaster Master (Europe) (SameRegion)
+E5A8401B Stealth ATF (USA) (OtherRegion)
+E5A972BE R.C. Pro-Am (USA) (OtherRegion)
+E5EA0EBE Tecmo Bowl (USA) (SameRegion)
+E5FCC4C1 Boulder Dash (USA) (OtherRegion)
+E616FF0A Advanced Dungeons & Dragons - Dragons of Flame (Japan) (Exact)
+E62E3382 MiG 29 - Soviet Fighter (USA) (Unl) (Exact)
+E63D9193 -
+E64B8975 Sangokushi - Chuugen no Hasha (Japan) (Exact)
+E661918C Gimmick! (Japan) (SameRegion)
+E66AD6B8 -
+E66BDDCF -
+E681B300 Trolls in Crazyland, The (Europe) (Exact)
+E6857563 -
+E6A477B2 3-D WorldRunner (USA) (Exact)
+E6B30BB3 Kamen no Ninja - Hanamaru (Japan) (Exact)
+E6C9029E Motocross Champion (Japan) (Exact)
+E6C94541 Getsu Fuuma Den (Japan) (SameRegion)
+E6DF6616 Goonies (Japan) (Exact)
+E6F08E93 Pro Wrestling (USA) (Exact)
+E7015A29 Castlevania III - Dracula's Curse (Europe) (SameRegion)
+E71D034E Snake's Revenge (USA) (OtherRegion)
+E71DB268 Faxanadu (USA) (SameRegion)
+E73E7260 Pac-Mania (USA) (Unl) (Exact)
+E74A91BB Silk Worm (USA) (Exact)
+E74AA15A Kaettekita! Gunjin Shougi - Nanya Sore! (Japan) (Exact)
+E78A394C SD Battle Oozumou - Heisei Hero Basho (Japan) (Exact)
+E7B34C02 StarTropics (USA) (SameRegion)
+E7C981A2 Widget (USA) (Exact)
+E7D2C49D Golf (USA) (Exact)
+E7DA8A04 Last Action Hero (USA) (Exact)
+E7DDFEE3 Super Mario Bros. 3 (Japan) (Rev 0) (SameRegion)
+E7EAD93B Yoshi (USA) (Exact)
+E8000BF7 Pinball (Japan, USA) (SameRegion)
+E81C71E9 Star Force (USA) (SameRegion)
+E840FD21 Super Spike V'Ball (USA) (Exact)
+E85B4D3D Hit Marmot (Asia) (Ja) (Unl) (Exact)
+E87092B9 Mendel Palace (USA) (SameRegion)
+E8A11BD7 Porter (Asia) (En) (Unl) (Exact)
+E8AF6FF5 Nagagutsu o Haita Neko - Sekai Isshuu 80 Nichi Daibouken (Japan) (Exact)
+E8BAA782 -
+E8F57BCF -
+E9023072 Formation Z (Japan) (Rev A) (Exact)
+E911BCC4 Galaga (Japan) (Exact)
+E9176129 Burai Fighter (USA) (OtherRegion)
+E943EC4D Frankenstein - The Monster Returns (USA) (Exact)
+E949EF8A Astro Fang - Super Machine (Japan) (Exact)
+E94D5181 Future Wars - Mirai Senshi Lios (Japan) (Exact)
+E94E883D Super Mario Bros. 2 (Europe) (Exact)
+E95454FC CrossFire (Japan) (Exact)
+E95E51E0 Hyaku no Sekai no Monogatari - The Tales on a Watery Wilderness (Japan) (Exact)
+E98AB943 Ren & Stimpy Show, The - Buckeroo$! (USA) (Exact)
+E9990228 Babel no Tou (Japan) (SameRegion)
+E9A6C211 Ski or Die (USA) (Exact)
+E9AD2163 Cosmos Cop (Asia) (En) (Mega Soft) (Unl) (OtherRegion)
+E9C387EC River City Ransom (USA) (Exact)
+E9D352EB Double Dragon III - The Sacred Stones (USA) (OtherRegion)
+E9EDBA24 Karateka (Japan) (SameRegion)
+E9F16673 Peek-A-Boo Poker (USA) (Unl) (Exact)
+E9F8EF15 Simpsons, The - Bart vs. the World (USA) (OtherRegion)
+EA113128 Operation Secret Storm (USA) (Unl) (Exact)
+EA19080A Puzzle (USA) (Unl) (Exact)
+EA27B477 Terminator 2 - Judgment Day (USA) (Exact)
+EA31CCD3 Layla (Japan) (Exact)
+EA3E78DD Toukon Club (Japan) (Exact)
+EA4EB69E Touchdown Fever (USA) (Exact)
+EA89963F Tatakae! Chou Robot Seimeitai Transformers - Convoy no Nazo (Japan) (Exact)
+EA90F3E2 -
+EAB002AE -
+EAB93CFB -
+EAC38105 Championship Bowling (USA) (Exact)
+EAF7ED72 Legend of Zelda, The (USA) (Rev 1) (Exact)
+EB0BDA7E Shinobi (USA) (Unl) (Exact)
+EB15169E Heavy Shreddin' (USA) (Exact)
+EB190367 Youkai Douchuuki (Japan) (SameRegion)
+EB465156 Kero Kero Keroppi no Daibouken (J) [T+Eng1.00_Gaijin] (OtherRegion)
+EB4CCA31 Master Chu and the Drunkard Hu (Asia) (Ja) (PAL) (Unl) (Exact)
+EB4D468B Raid 2020 (USA) (Unl) (SameRegion)
+EB61133B Puzznic (USA) (Exact)
+EB764567 Druaga no Tou (Japan) (Exact)
+EB803610 Wurm - Journey to the Center of the Earth! (USA) (Exact)
+EB84C54C Beetlejuice (USA) (Exact)
+EB92B32A Ganbare Goemon Gaiden - Kieta Ougon Kiseru (Japan) (Exact)
+EB9960EE Destination Earthstar (USA) (Exact)
+EBB5E666 -
+EBB84D81 -
+EBCF8419 Samsara Naga (Japan) (Exact)
+EBCFE7C5 Knight Rider (USA) (Exact)
+EC0517C4 Zunou Senkan Galg (Japan) (En) (Exact)
+EC0FC2DE Sesame Street - ABC (USA) (Exact)
+EC3B7B47 Skull & Crossbones (USA) (Unl) (OtherRegion)
+EC40E71B Bio Senshi Dan - Increaser Tono Tatakai (Japan) (Exact)
+EC6D910E Metal Force (Korea) (Unl) (SameRegion)
+EC8A884F Moai-kun (Japan) (Exact)
+EC968C51 Gauntlet (USA) (Exact)
+EC9C9E93 Eskimo Bob Starring Alfonzo - Deluxe Edition (World) (Aftermarket) (Unl) (Exact)
+ECBF33CE F1 Circus (Japan) (Exact)
+ECCD4089 Racket Attack (USA) (Exact)
+ED2465BE Castlevania III - Dracula's Curse (USA) (Exact)
+ED3FA60E Spider-Man - Return of the Sinister Six (USA) (OtherRegion)
+ED4D696F Magic Block (Asia) (En) (Mega Soft) (Unl) (Exact)
+ED749E50 Mario Open Golf (Japan) (SameRegion)
+ED77B453 Asterix (Europe) (En,Fr,De,Es,It) (Exact)
+ED7F5555 Legend of Zelda, The (Europe) (Exact)
+EDC3662B Operation Wolf (USA) (Exact)
+EDC7E8C6 Darkwing Duck (Germany) (SameRegion)
+EDCF1B71 Solstice - The Quest for the Staff of Demnos (USA) (Exact)
+EDDCC468 DuckTales 2 (USA) (OtherRegion)
+EDF60D23 Ninja Jajamaru-kun (Japan) (SameRegion)
+EE219A49 Paperboy (Japan) (OtherRegion)
+EE6892EB Trog! (USA) (Exact)
+EE7E61DE -
+EE810D55 -
+EE8E6553 -
+EE921D8E Teenage Mutant Ninja Turtles (USA) (Exact)
+EEE111C2 Soap Panic (Japan) (Unl) (Exact)
+EEE6314E -
+EEE9A682 -
+EF57FD09 F-15 City War (USA) (v1.0) (Unl) (OtherRegion)
+EF7996BF Erika to Satoru no Yume Bouken (Japan) (Exact)
+EFB09075 DuckTales (USA) (Exact)
+EFB2B7E8 Arctic Adventure - Penguin & Seal (Australia) (Unl) (Exact)
+EFCF375D Super Glove Ball (USA) (Exact)
+EFD26E37 Captain Skyhawk (USA) (SameRegion)
+F00584B6 Cyber Stadium Series - Base Wars (USA) (Exact)
+F009DDD2 Toxic Crusaders (USA) (Exact)
+F011E490 Romance of the Three Kingdoms II (USA) (Exact)
+F03E6D72 Squashed (USA) (Proto) (Exact)
+F053AC5F -
+F05870D5 Mermaids of Atlantis - The Riddle of the Magic Bubble (USA) (Unl) (Exact)
+F0666B3C -
+F08E8EF0 -
+F0C198FF New Ghostbusters II (Europe) (Exact)
+F0E9971B Gargoyle's Quest II (USA) (Exact)
+F0F14C4C Star Soldier (USA) (OtherRegion)
+F110BE46 Garfield no Isshukan (Japan) (SameRegion)
+F12997EA Super Mario Bros. 3 (Japan) (Rev 0) (SameRegion)
+F161A5D8 -
+F163D69B -
+F17486DF -
+F181C021 Legacy of the Wizard (USA) (Exact)
+F184EB2D Solomon's Key 2 (Europe) (Exact)
+F19A11AF Sted - Iseki Wakusei no Yabou (Japan) (Exact)
+F1C76AED -
+F1E6B576 -
+F1FED9B8 Flying Dragon - The Secret Scroll (USA) (Exact)
+F2096D9C California Raisins - The Grape Escape (USA) (Proto 1) (Exact)
+F24D4F03 -
+F2594374 Matendouji (Japan) (Exact)
+F27D2FB5 Super Bat Puncher (SameRegion)
+F27D873B Akumajou Densetsu (Japan) (SameRegion)
+F2CE3641 After Burner (Japan) (Exact)
+F2FC8212 Bomberman (J) [h1] (OtherRegion)
+F304F1B9 Archon (USA) (Exact)
+F31D36A3 Home Alone (USA) (SameRegion)
+F31DCC15 Summer Carnival '92 - Recca (Japan) (SameRegion)
+F32748A1 -
+F3623561 -
+F37BEFD5 Blue Marlin, The (USA) (Exact)
+F3808245 WWF Wrestlemania Challenge (USA) (OtherRegion)
+F3841DCD F-15 City War (USA) (v1.1) (Unl) (Exact)
+F3ECFDAA Adventures of Lolo 2 (USA) (SameRegion)
+F3F1269D Captain Tsubasa (Japan) (Exact)
+F41ADD60 -
+F42B0DBD Karate Champ (USA) (SameRegion)
+F450DB3A -
+F4615036 Hoops (USA) (Exact)
+F46EF39A -
+F471827D Addams Family, The - Uncle Fester's Quest (USA) (Beta) (Exact)
+F49EBCFE Sky Kid (USA) (OtherRegion)
+F4B70BFE Maniac Mansion (USA) (OtherRegion)
+F4DD5BA5 Puzslot (Japan) (Exact)
+F4DFA033 Super Mario Bros. 3 (USA) (SameRegion)
+F4DFDB14 KlashBall (USA) (Exact)
+F4E5DF0E Kawa no Nushi Tsuri (Japan) (Exact)
+F518DD58 Captain Skyhawk (USA) (Exact)
+F51A7F46 Datach - Yu Yu Hakusho - Bakutou Ankoku Bujutsukai (Japan) (Exact)
+F532F09A Golgo 13 - Top Secret Episode (USA) (Exact)
+F5350410 Sidewinder (Sachen) [U][!] (OtherRegion)
+F540677B -
+F54B34BD Kings of the Beach - Professional Beach Volleyball (USA) (Exact)
+F56135C0 -
+F568A7A4 -
+F597E3B4 -
+F59CFC3D Maniac Mansion (USA) (OtherRegion)
+F5A1B8FB Street Gangs (Europe) (Exact)
+F5B2AFCA Maniac Mansion (USA) (OtherRegion)
+F5CEEF8F Family Mahjong (Japan) (Rev A) (Exact)
+F5F435B1 Binary Land (Japan) (Exact)
+F6035030 Contra (USA) (Exact)
+F6036ED8 Crisis Force (Japan) (SameRegion)
+F6139EE9 Labyrinth (Japan) (Exact)
+F613A8F9 World Games (USA) (Exact)
+F61F3B0A -
+F6271A51 -
+F62B0327 Big Nose and the Witchdoctor (USA) (Beta) (Unl) (Exact)
+F635C594 Kanshakudama Nage Kantarou no Toukaidou Gojuusan Tsugi (Japan) (Exact)
+F64CB545 Chuugoku Senseijutsu (Japan) (Exact)
+F651398D Wrath of the Black Manta (USA) (Exact)
+F66EC512 Yoshi no Cookie (Japan) (Exact)
+F6751D3D Flying Hero (Japan) (Exact)
+F6898A59 James Bond Jr (USA) (Exact)
+F699EE7E After Burner (USA) (Unl) (Exact)
+F6A64735 StarTropics (Europe) (SameRegion)
+F6A9CB75 -
+F6AB12A2 Rescue - The Embassy Mission (USA) (SameRegion)
+F6B67BE1 -
+F6B9799C NES Open Tournament Golf (USA) (Exact)
+F714FAE3 -
+F71E7EDD Final Fantasy (Japan) (SameRegion)
+F732C8FD Fantastic Adventures of Dizzy, The (USA) (Aladdin Compact Cartridge) (Unl) (Exact)
+F7466450 Dig Dug II (Japan) (OtherRegion)
+F74DFC91 Win, Lose or Draw (USA) (Exact)
+F7606810 -
+F760F1CB Dough Boy (Japan) (Exact)
+F7762A20 Side Pocket (Japan) (Exact)
+F7893859 -
+F79A75D7 Wario's Woods (USA) (Exact)
+F7A9822E -
+F7B852E4 Sanrio Cup - Pon Pon Volley (Japan) (Exact)
+F7D20181 Ikari III (Japan) (Exact)
+F7DB8B5C -
+F7E07B83 Moulin Rouge Senki - Melville no Honoo (Japan) (Exact)
+F808AF60 Atlantis no Nazo (Japan) (Exact)
+F80BDC50 Insector X (Japan) (Exact)
+F83E0D2D Chip 'n Dale - Rescue Rangers 2 (USA) (OtherRegion)
+F85E264D Tetrastar - The Fighter (Japan) (Exact)
+F863D5BB Donkey Kong (Japan) (Exact)
+F885D931 -
+F89300FB Mottomo Abunai Deka (Japan) (Exact)
+F8A713BE Adventure Island (USA) (Exact)
+F8C1A690 Famicom Doubutsu Seitai Zukan! - Katte ni Shirokuma - Mori o Sukue no Maki! (Japan) (Exact)
+F8C358D7 Millionaire (Asia) (Ja) (PAL) (Unl) (Exact)
+F8D53171 8 Eyes (USA) (OtherRegion)
+F8D564F9 Mach Rider (Japan, USA) (SameRegion)
+F919795D Dragon's Lair (USA) (OtherRegion)
+F927FA43 Blue Marlin, The (USA) (OtherRegion)
+F92BE3EC Rolling Thunder (USA) (Unl) (Exact)
+F92BE7F2 Flight of the Intruder (USA) (Exact)
+F956FCEA -
+F96D07C8 Moeru! Oniisan (Japan) (Exact)
+F989296C Batsu & Terry - Makyou no Tetsujin Race (Japan) (Exact)
+F99E37EB Chris Evert & Ivan Lendl in Top Players' Tennis (USA) (Exact)
+F9B4240F -
+F9BC6AED -
+F9FC0700 HeroQuest (USA) (Proto) (OtherRegion)
+FA014BA1 Silent Service (USA) (OtherRegion)
+FA12003D Ninja Hattori-kun - Ninja wa Syugyou de Gozaru no Maki (Japan) (SameRegion)
+FA2A8A8B -
+FA43146B Guardian Legend, The (USA) (Exact)
+FA434E09 -
+FA5D5A4D -
+FA6D4281 Seikima II - Akuma no Gyakushuu! (Japan) (Exact)
+FA704C86 -
+FA73D3A2 Days of Thunder (USA) (OtherRegion)
+FA74F656 F-15 Strike Eagle (USA) (OtherRegion)
+FA7E02FA -
+FA7EE642 Bionic Commando (USA) (OtherRegion)
+FABA94E6 Spelunker (USA) (SameRegion)
+FB1C0551 -
+FB2B6B10 -
+FB2F949F -
+FB3439FC -
+FB5F3C36 Nova The Squirrel (USA) (SameRegion)
+FB69743A -
+FB77099E Garfield no Isshukan (Japan) (SameRegion)
+FB8A9B80 Airwolf (Japan) (Kyugo) (Exact)
+FB98D46E Ice Climber (USA, Europe, Korea) (SameRegion)
+FBCF0690 Rockman 2 - Dr. Wily no Nazo (Japan) (SameRegion)
+FBD48274 Felix the Cat (USA) (OtherRegion)
+FBDD0F1B -
+FBF8A785 Wheel of Fortune (USA) (Exact)
+FC00A282 Ninja-kun - Majou no Bouken (Japan) (Rev 1) (Exact)
+FC2DA286 Puzznic (Europe) (Exact)
+FC2F9B2D McDonaldland (Europe) (Exact)
+FC3236D1 Total Recall (USA) (OtherRegion)
+FC3E5C86 Trojan (USA) (Exact)
+FC5026EE Battleship (USA) (OtherRegion)
+FC5783A7 Chip 'n Dale - Rescue Rangers 2 (USA) (Exact)
+FC778215 -
+FC8DEBEF Arkanoid II (Japan) (SameRegion)
+FC8EB63A Meikyuu Kumikyoku - Milon no Daibouken (Japan) (SameRegion)
+FCB13110 -
+FCB5CB1E Puyo Puyo (Japan) (Exact)
+FCBF28B1 Crisis Force (Japan) (Exact)
+FCD772EB Star Wars (Japan) (Namco) (OtherRegion)
+FCDACA80 Elevator Action (USA) (OtherRegion)
+FCE408A4 Star Force (USA) (Exact)
+FCE71311 -
+FCEBCC5F -
+FD21F54D Robin Hood - Prince of Thieves (Germany) (OtherRegion)
+FD45E9C1 Tetris 2 + Bombliss (Japan) (SameRegion)
+FD55DD33 Fighting Hero III (Asia) (Ja) (Unl) (Exact)
+FD63E7AC R.B.I. Baseball 3 (USA) (Unl) (Exact)
+FD7E9A7E Legend of Prince Valiant, The (Europe) (Exact)
+FD8D6C75 Loopz (USA) (Exact)
+FDB8AA9A Juuryoku Soukou Metal Storm (Japan) (Exact)
+FDC7C50B SimCity (USA) (Proto) (Exact)
+FDDF2135 -
+FDE14CCE Volguard II (Japan) (Exact)
+FDE1C7ED Sesame Street - Big Bird's Hide & Speak (USA) (Exact)
+FDF4569B Snake Rattle n Roll (USA) (Exact)
+FDFF80D5 Tetris (Europe) (Exact)
+FE08D602 TaleSpin (USA) (OtherRegion)
+FE18E6B6 Bokosuka Wars (Japan) (Exact)
+FE3488D1 -
+FE364BE5 Deep Dungeon IV - Kuro no Youjutsushi (Japan) (Exact)
+FE387FE5 Perman (Japan) (Exact)
+FE4ED42B -
+FE7704BA Lode Runner (USA) (SameRegion)
+FE84FCAC Monster in My Pocket (USA) (SameRegion)
+FE907015 Guardian Legend, The (USA) (OtherRegion)
+FE99BBED -
+FE9FE4DA Nagagutsu o Haita Neko - Sekai Isshuu 80 Nichi Daibouken (Japan) (SameRegion)
+FF1CEFAA Duck Maze (Australia) (Unl) (Exact)
+FF24D794 Hogan's Alley (World) (Exact)
+FF53D73E DuckTales (USA) (SameRegion)
+FF5FB7D2 -
+FF8203D5 Nintendo World Cup (USA) (SameRegion)
+FFD9DB04 -
+FFE8507E Nakayoshi to Issho (Japan) (Exact)
+FFFDC310 Ultimate League Soccer (USA) (Unl) (OtherRegion)

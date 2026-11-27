@@ -149,21 +149,21 @@ impl CheatDatabase {
     }
 
     /// The name of the sheet for a ROM and how sure the match is, from its data CRC (the game
-    /// database's No-Intro name) and its file name without the extension.
+    /// database's No-Intro names) and its file name without the extension.
     #[must_use]
     pub fn sheet_name_for(
         &self,
         data_crc: Option<u32>,
         file_stem: &str,
     ) -> Option<(String, SheetMatch)> {
-        let no_intro_name = data_crc
+        let no_intro_names = data_crc
             .and_then(crate::gamedb::rom)
-            .map_or("", |rom| rom.no_intro_name);
+            .map_or(&[][..], |rom| rom.no_intro_names);
         let names: Vec<&str> = self.sheets.keys().map(String::as_str).collect();
         sheet::choose(
             &names,
             RomNames {
-                no_intro_name,
+                no_intro_names,
                 file_stem,
             },
         )
