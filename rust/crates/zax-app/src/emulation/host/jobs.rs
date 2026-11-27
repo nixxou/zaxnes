@@ -165,6 +165,12 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             .two_dimensional_mode_id()
             .filter(|id| id == game_id)
             .and(self.games.default_three_dimensional_id());
+        // The ROM the retired entry was given (the command line names "2D Mode") goes with it.
+        if let Some(entry) = retired.as_deref() {
+            if let Some(path) = self.games.rom_path(game_id).filter(|path| !path.is_empty()) {
+                self.games.set_rom_path(entry, &path);
+            }
+        }
         let game_id = retired.as_deref().unwrap_or(game_id);
         let Some(game) = self.games.resolve(game_id) else {
             self.notifications.show_error(GAME_MISSING_MESSAGE);
