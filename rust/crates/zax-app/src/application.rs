@@ -1243,6 +1243,25 @@ impl Running {
             && none(scene.margin)
             && none(scene.margin_y);
         let picture_aspect = scene.picture_aspect();
+        // Lot SCALING: an integer scaling of the head-on picture (a slang preset places it
+        // itself): its rows, and where it goes without a bezel.
+        let scaling = crate::picture_scaling::Scaling::from_setting(
+            settings.get(SettingId::VideoScaling).as_int(),
+        );
+        #[allow(clippy::cast_possible_truncation)] // At most 240 rows.
+        let integer_rows = (scaling.is_integer()
+            && scene.two_dimensional_mode
+            && scene.picture_head_on
+            && !shader_places_picture)
+            .then(|| scene.picture_size().1.round() as i32)
+            .filter(|rows| *rows > 0);
+        let integer_frame = integer_rows.map(|rows| {
+            let view = self.state.view_size;
+            let height = crate::picture_scaling::multiple(view.1, rows) * rows;
+            #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)] // Screen sizes.
+            let width = (height as f32 * picture_aspect).round() as i32;
+            crate::picture_scaling::frame(view, width, height)
+        });
         let bezel = if on && at_rest && !shader_places_picture {
             self.rom_bezel()
         } else {
@@ -1250,6 +1269,7 @@ impl Running {
         };
         self.host.report_bezel_download();
         if bezel.is_none() && self.state.bezels.is_none() {
+            self.host.scene_mut().picture_frame = integer_frame;
             return;
         }
         let show = self.state.bezels.get_or_insert_with(BezelShow::default);
@@ -1258,10 +1278,11 @@ impl Running {
             rim,
             view: self.state.view_size,
             picture_aspect,
+            integer_rows,
         });
         let shown = show.update(wanted, self.host.bezel_downloader());
         let updates = show.take_picture_updates();
-        self.host.scene_mut().picture_frame = shown.map(|(frame, _)| frame);
+        self.host.scene_mut().picture_frame = shown.map(|(frame, _)| frame).or(integer_frame);
         self.ui
             .set_bezel(shown.map(|(_, shown)| (shown, self.state.view_size)), updates);
     }
@@ -3149,7 +3170,10 @@ const WIDESCREEN_EXTRA_PERCENT: [u16; 14] =
 ///
 /// Returns the margins on each side and above and below: the picture keeps the chosen ratio,
 /// so `extra` makes it as much taller as wider (only a margin decoder fills the height).
-fn widescreen_margin(choice: i32, extra: i32, size: (i32, i32)) -> (i32, i32) {
+///
+/// The ratio is the one shown: with pixels `pixel_aspect` times wider than high (lot SCALING,
+/// `video.pixel_aspect`), fewer columns fill it, 8:7 ones about 12 % fewer than square ones.
+fn widescreen_margin(choice: i32, extra: i32, size: (i32, i32), pixel_aspect: f32) -> (i32, i32) {
     #[allow(clippy::cast_precision_loss)] // Window sizes.
     let ratio = match choice {
         1 if size.1 > 0 => size.0 as f32 / size.1 as f32,
@@ -3157,6 +3181,11 @@ fn widescreen_margin(choice: i32, extra: i32, size: (i32, i32)) -> (i32, i32) {
         3 => 16.0 / 10.0,
         4 => 16.0 / 9.0,
         _ => return (0, 0),
+    };
+    let ratio = if pixel_aspect.is_finite() && pixel_aspect > 0.0 {
+        ratio / pixel_aspect
+    } else {
+        ratio
     };
     let percent = usize::try_from(extra)
         .ok()
@@ -3397,12 +3426,35 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
     } else {
         host.settings().get(SettingId::VideoWidescreen).as_int()
     };
+    // Lot SCALING: the shape of a console pixel, which the widescreen margin depends on.
+    let ntsc = host
+        .session()
+        .is_some_and(|session| session.nominal_frame_rate() > 55);
+    let mut overscan = crate::overscan::Overscan::default();
+    if host.session().is_some() {
+        overscan = crate::overscan::Overscan::from_settings(host.settings(), ntsc);
+    }
+    let aspect_choice = crate::pixel_aspect::Choice::from_setting(
+        host.settings().get(SettingId::VideoPixelAspect).as_int(),
+    );
+    // `video.scaling` and `video.scaling_fill_height`, read before the scene is borrowed.
+    let host_scaling = (
+        host.settings().get(SettingId::VideoScaling).as_int(),
+        host.settings().get(SettingId::VideoScalingFillHeight).as_bool(),
+    );
+    #[allow(clippy::cast_precision_loss)] // 0..=240.
+    let rows = if overscan.resize {
+        (240 - overscan.top - overscan.bottom).max(1) as f32
+    } else {
+        240.0
+    };
     let (widescreen, widescreen_y) = widescreen_margin(
         widescreen_choice,
         host.settings()
             .get(SettingId::VideoWidescreenExtra)
             .as_int(),
         state.view_size,
+        aspect_choice.for_widescreen(ntsc, rows),
     );
     let strict_edges = host
         .settings()
@@ -3446,13 +3498,6 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
         1 => SpriteLimit::Removed,
         _ => SpriteLimit::Smart,
     };
-    let mut overscan = crate::overscan::Overscan::default();
-    let ntsc = host
-        .session()
-        .is_some_and(|session| session.nominal_frame_rate() > 55);
-    if host.session().is_some() {
-        overscan = crate::overscan::Overscan::from_settings(host.settings(), ntsc);
-    }
     if let Some(session) = host.session_mut() {
         session.set_overscan(overscan);
         session.core_mut().set_hack_options(hack_options);
@@ -3469,6 +3514,7 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
     let Some(session) = session else {
         scene.two_dimensional_mode = false;
         scene.followed_shape = None;
+        scene.pixel_aspect = 1.0;
         return;
     };
     scene.nes_background_color = session.nes_background_color();
@@ -3598,6 +3644,53 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
             }
             _ => None,
         };
+    }
+    // Lot SCALING: how the 2D picture is scaled. In the integer scalings with
+    // `video.scaling_fill_height`, a few more rows are cut so that the next multiple fills the
+    // view's height (the overscan's own values stay as they are).
+    let scaling = crate::picture_scaling::Scaling::from_setting(
+        host_scaling.0,
+    );
+    scene.picture_filter = if two_dimensional {
+        scaling.filter()
+    } else {
+        zax_render::scene::PICTURE_NEAREST
+    };
+    if two_dimensional && scaling.is_integer() && host_scaling.1 {
+        #[allow(clippy::cast_possible_truncation)] // At most 240 rows.
+        let rows = scene.picture_size().1.round() as i32;
+        let cut = crate::picture_scaling::fill_rows(state.view_size.1, rows);
+        if cut > 0 {
+            #[allow(clippy::cast_precision_loss)] // At most 12.
+            let cut = cut as f32;
+            // The bottom side counts from the frame's row 239 at y = 8 (`Overscan::crop`); the
+            // top one from 8 under the picture's top.
+            scene.picture_crop.y = scene.picture_crop.y.max(8.0) + cut;
+            scene.picture_crop.w += cut;
+        }
+    }
+    // Lot SCALING: the shape of a console pixel, from what the view frames now: the head-on
+    // picture in 2D, the profile's visible rectangle in 3D.
+    let picture = if two_dimensional {
+        scene.picture_size()
+    } else {
+        let rect = scene.visible_rectangle();
+        (rect.width().max(1.0), rect.height().max(1.0))
+    };
+    #[allow(clippy::cast_precision_loss)] // Window sizes.
+    let view = (state.view_size.0 as f32, state.view_size.1 as f32);
+    scene.pixel_aspect = aspect_choice.in_force(
+        ntsc,
+        picture,
+        (picture.0 - 2.0 * scene.margin.max(0.0)).max(1.0),
+        view,
+    );
+    // Integer strict: whole screen columns per console pixel too, the nearest ratio.
+    if two_dimensional && scaling == crate::picture_scaling::Scaling::IntegerStrict {
+        #[allow(clippy::cast_possible_truncation)] // At most 240 rows.
+        let multiple =
+            crate::picture_scaling::multiple(state.view_size.1, picture.1.round() as i32);
+        scene.pixel_aspect = crate::picture_scaling::strict_aspect(scene.pixel_aspect, multiple);
     }
     // REQ-SCN-022: the renderer needs the followed shape to find the occluders.
     scene.followed_shape = session.followed_shape();

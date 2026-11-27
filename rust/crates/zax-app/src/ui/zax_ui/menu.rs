@@ -251,6 +251,28 @@ fn draw_game_page(
 /// or 0 to 32 pixels, and one for the mode, "Use Global" first. Returns whether a value changed.
 fn draw_game_overscan(ui: &Ui, model: &mut GameOptionsModel, global: &GameOptionsModel) -> bool {
     let mut changed = false;
+    // Lot SCALING (owner request, 2026-11-27): a preset that sets the four sides at once.
+    {
+        use crate::overscan_preset::{Preset, GAME_PRESETS, GAME_SIDES};
+        let values = GAME_SIDES.map(|id| model.edited().get(id).as_int());
+        let current = Preset::of(values, &GAME_PRESETS);
+        let label = format!(
+            "{}: {}",
+            strings::get("overscan.preset"),
+            strings::get(current.key())
+        );
+        if let Some(_submenu) = ui.begin_menu(&label) {
+            for (preset, sides) in GAME_PRESETS {
+                let name = strings::get(preset.key());
+                if ui.menu_item_config(&name).selected(preset == current).build() {
+                    for (id, value) in GAME_SIDES.into_iter().zip(sides) {
+                        model.set_setting(id, value);
+                    }
+                    changed = true;
+                }
+            }
+        }
+    }
     for (index, id) in overscan::GAME_ROWS.iter().enumerate() {
         let _id = ui.push_id_usize(index);
         let own = model.edited().has_game_value(*id);
@@ -402,6 +424,25 @@ fn draw_items(ui: &Ui, items: &[MenuItem], host: &AppHost) -> Option<Chosen> {
     chosen
 }
 
+/// A submenu of the choices of the setting `id`, which writes it as the options window does.
+fn choice_submenu(ui: &Ui, host: &mut AppHost, id: SettingId) {
+    use zax_settings::catalogue;
+    use zax_settings::values::SettingValue;
+
+    let descriptor = catalogue::descriptor(id);
+    let current = host.settings().get(id).as_int();
+    if let Some(_submenu) = ui.begin_menu(crate::ui::text::label_of(descriptor)) {
+        for option in descriptor.domain().options().unwrap_or_default() {
+            #[allow(clippy::cast_possible_truncation)] // A few choices.
+            let value = option.value as i32;
+            let label = crate::ui::text::label_of_option(&option.label);
+            if ui.menu_item_config(&label).selected(value == current).build() {
+                host.update_settings(|model| model.set(id, SettingValue::Enum(value)));
+            }
+        }
+    }
+}
+
 /// Lot SBS (owner request): the two side by side outputs at the bottom of the Video menu, a
 /// submenu of their values each, the 3D one with its strength. They write the settings as the
 /// options window does.
@@ -434,6 +475,10 @@ fn draw_side_by_side(ui: &Ui, host: &mut AppHost) {
             }
         }
     }
+    // Lot SCALING (owner request, 2026-11-27): the shape of a console pixel.
+    ui.separator();
+    choice_submenu(ui, host, SettingId::VideoPixelAspect);
+    choice_submenu(ui, host, SettingId::VideoScaling);
     // Lot HD-PACK (owner request, 2026-11-26): the game's Mesen HD pack.
     ui.separator();
     // Lot BEZELS (owner request, 2026-11-27): the game's bezel, and its rim's submenu.
@@ -444,19 +489,7 @@ fn draw_side_by_side(ui: &Ui, host: &mut AppHost) {
             host.update_settings(|model| model.set(id, SettingValue::Bool(!on)));
         }
     }
-    let id = SettingId::VideoBezelRim;
-    let descriptor = catalogue::descriptor(id);
-    let current = host.settings().get(id).as_int();
-    if let Some(_submenu) = ui.begin_menu(crate::ui::text::label_of(descriptor)) {
-        for option in descriptor.domain().options().unwrap_or_default() {
-            #[allow(clippy::cast_possible_truncation)] // 0 to 2.
-            let value = option.value as i32;
-            let label = crate::ui::text::label_of_option(&option.label);
-            if ui.menu_item_config(&label).selected(value == current).build() {
-                host.update_settings(|model| model.set(id, SettingValue::Enum(value)));
-            }
-        }
-    }
+    choice_submenu(ui, host, SettingId::VideoBezelRim);
     let label = if host.bezels_downloading() {
         crate::ui::keys::BEZELS_DOWNLOAD_STOP
     } else {

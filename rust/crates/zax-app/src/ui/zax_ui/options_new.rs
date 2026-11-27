@@ -112,6 +112,10 @@ const PAGES: [Page; 8] = [
             // Lot HD-PACK (owner request, 2026-11-26): the game's Mesen HD pack.
             Simple::Row(SettingId::VideoHdPack2d),
             // Lot BEZELS (owner request, 2026-11-27): the game's bezel.
+            // Lot SCALING (owner request, 2026-11-27): the shape of a console pixel.
+            Simple::Row(SettingId::VideoPixelAspect),
+            Simple::Row(SettingId::VideoScaling),
+            Simple::Row(SettingId::VideoScalingFillHeight),
             Simple::Row(SettingId::VideoBezel),
             Simple::Row(SettingId::VideoBezelRim),
         ],

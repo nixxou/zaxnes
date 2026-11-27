@@ -33,6 +33,9 @@ pub struct Wanted {
     pub view: (i32, i32),
     /// The head-on picture's aspect (what the overscan leaves of it).
     pub picture_aspect: f32,
+    /// Lot SCALING: the picture's rows when it is scaled by a whole multiple of them, which is
+    /// then the largest the bezel lets it be in the view; `None` fills the hole.
+    pub integer_rows: Option<i32>,
 }
 
 /// What the interface draws this frame: the bezel's layout in the view, and whether its picture
@@ -98,7 +101,7 @@ impl BezelShow {
             wanted.view.0,
             wanted.view.1,
             wanted.rim,
-            Picture::filling(wanted.picture_aspect),
+            picture_of(&source.geometry, &wanted),
         );
         let Some(layout) = layout else {
             self.forget_texture();
@@ -210,6 +213,21 @@ impl BezelShow {
                 picture: None,
             });
         }
+    }
+}
+
+/// Lot SCALING: the picture `wanted` asks for in `geometry`'s bezel: filling the hole, or a
+/// whole multiple of its rows, the largest the bezel lets it be.
+fn picture_of(geometry: &Geometry, wanted: &Wanted) -> Picture {
+    match wanted.integer_rows.filter(|rows| *rows > 0) {
+        Some(rows) => {
+            let room = layout::largest_picture_height(geometry, wanted.view.1, wanted.rim);
+            Picture {
+                aspect: wanted.picture_aspect,
+                height: Some(crate::picture_scaling::multiple(room, rows) * rows),
+            }
+        }
+        None => Picture::filling(wanted.picture_aspect),
     }
 }
 
@@ -518,6 +536,7 @@ mod tests {
             rim: Rim::Around,
             view: (32, 18),
             picture_aspect: 10.0 / 7.0,
+            integer_rows: None,
         };
         let mut shown = None;
         for _ in 0..500 {

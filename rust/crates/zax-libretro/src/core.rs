@@ -79,6 +79,9 @@ pub struct Options {
     /// The sides a television did not show, left out: top, bottom, left, right, in pixels. The
     /// left and right ones only without a widescreen margin.
     pub overscan: [u8; 4],
+    /// Lot SCALING (`zaxnes_pixel_aspect`): the shape of a console pixel, 0 the console's for
+    /// the region (as the application's Auto), 1 8:7, 2 square.
+    pub pixel_aspect: u8,
     /// The widescreen hack of another version of the game forced on a ROM it is not made for
     /// (at the next load).
     pub force_patch: bool,
@@ -114,6 +117,7 @@ impl Default for Options {
             extra_percent: 0,
             strict_edges: false,
             overscan: [0; 4],
+            pixel_aspect: 0,
             force_patch: false,
             smooth_120: false,
             smooth_ahead: true,
@@ -462,7 +466,8 @@ impl Core {
         if !self.options.widescreen || !self.widens() {
             return (0, 0);
         }
-        let ratio = self.options.ratio.clamp(4.0 / 3.0, 32.0 / 9.0);
+        // The ratio shown: wider pixels fill it with fewer columns (lot SCALING).
+        let ratio = self.options.ratio.clamp(4.0 / 3.0, 32.0 / 9.0) / self.pixel_aspect();
         // As the application's `widescreen_margin`: whole tiles, the bonus on both axes.
         let bonus = 1.0 + f32::from(self.options.extra_percent) / 100.0;
         let whole_tiles = |pixels: f32, max: i32| {
@@ -895,7 +900,23 @@ impl Core {
         };
         #[allow(clippy::cast_precision_loss)] // Small sizes.
         let ratio = width as f32 / height as f32;
-        ratio
+        ratio * self.pixel_aspect()
+    }
+
+    /// The width of a console pixel over its height (lot SCALING, `zaxnes_pixel_aspect`): the
+    /// application's `pixel_aspect`, 8:7 in NTSC and BeesNES's PAL ratio (9440000 / 6384411 for
+    /// the 256 x 240 picture) in PAL and on a Dendy by default.
+    #[must_use]
+    pub fn pixel_aspect(&self) -> f32 {
+        const NTSC: f32 = 8.0 / 7.0;
+        #[allow(clippy::cast_possible_truncation)] // A constant, rounded once.
+        const PAL: f32 = (9_440_000.0_f64 * 240.0 / (6_384_411.0 * 256.0)) as f32;
+        match self.options.pixel_aspect {
+            1 => NTSC,
+            2 => 1.0,
+            _ if self.is_pal() => PAL,
+            _ => NTSC,
+        }
     }
 
     /// The last frame's sound, 16-bit stereo interleaved.

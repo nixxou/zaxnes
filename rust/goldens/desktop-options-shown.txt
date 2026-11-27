@@ -131,6 +131,9 @@ video.tv_hue
 video.tv_saturation
 video.tv_contrast
 video.tv_brightness
+video.pixel_aspect
+video.scaling
+video.scaling_fill_height
 video.overscan_mode
 video.overscan_ntsc_bottom
 video.overscan_ntsc_left

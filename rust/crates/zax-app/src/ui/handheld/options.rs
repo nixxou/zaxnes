@@ -287,7 +287,7 @@ pub const SIMPLE_TOUCH_ROWS: [OptionRow; 17] = [
 ];
 
 /// *Display* in the simple mode.
-pub const SIMPLE_DISPLAY_ROWS: [OptionRow; 13] = [
+pub const SIMPLE_DISPLAY_ROWS: [OptionRow; 16] = [
     OptionRow::ShowFps,
     OptionRow::Setting(SettingId::VideoVSync),
     OptionRow::Setting(SettingId::VideoAntiAlias),
@@ -300,6 +300,10 @@ pub const SIMPLE_DISPLAY_ROWS: [OptionRow; 13] = [
     // Lot HD-PACK (owner request, 2026-11-26): the game's Mesen HD pack.
     OptionRow::Setting(SettingId::VideoHdPack2d),
     // Lot BEZELS (owner request, 2026-11-27): the game's bezel, in the console too.
+    // Lot SCALING (owner request, 2026-11-27): the shape of a console pixel.
+    OptionRow::Setting(SettingId::VideoPixelAspect),
+    OptionRow::Setting(SettingId::VideoScaling),
+    OptionRow::Setting(SettingId::VideoScalingFillHeight),
     OptionRow::Setting(SettingId::VideoBezel),
     OptionRow::Setting(SettingId::VideoBezelRim),
     OptionRow::DownloadBezels,
@@ -502,7 +506,7 @@ pub const ADVANCED_HUB: [OptionRow; 7] = [
 
 /// *Advanced options › Display*. The render scale is here **and** on the main page: the one
 /// setting the mockup gives two entry points on purpose.
-pub const DISPLAY_ROWS: [OptionRow; 19] = [
+pub const DISPLAY_ROWS: [OptionRow; 22] = [
     OptionRow::ShowFps,
     OptionRow::Setting(SettingId::VideoVSync),
     OptionRow::Setting(SettingId::VideoFrameRate),
@@ -519,6 +523,10 @@ pub const DISPLAY_ROWS: [OptionRow; 19] = [
     // Lot HD-PACK: the game's Mesen HD pack in 2D.
     OptionRow::Setting(SettingId::VideoHdPack2d),
     // Lot BEZELS: the game's bezel.
+    // Lot SCALING (owner request, 2026-11-27): the shape of a console pixel.
+    OptionRow::Setting(SettingId::VideoPixelAspect),
+    OptionRow::Setting(SettingId::VideoScaling),
+    OptionRow::Setting(SettingId::VideoScalingFillHeight),
     OptionRow::Setting(SettingId::VideoBezel),
     OptionRow::Setting(SettingId::VideoBezelRim),
     OptionRow::DownloadBezels,

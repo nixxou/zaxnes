@@ -1201,11 +1201,33 @@ impl HandheldUi {
             format!("{title} : {}", options.name())
         });
         painter.title(&title, "");
-        let ids = self.overscan.rows();
+        let entries = self.overscan.rows();
         let selected = self.overscan.selected_index();
-        let mut specs = Vec::with_capacity(ids.len());
-        for (index, id) in ids.iter().enumerate() {
+        let mut specs = Vec::with_capacity(entries.len());
+        for (index, entry) in entries.iter().enumerate() {
             let focused = index == selected;
+            // Lot SCALING: a preset row, read back from the four sides it sets.
+            let id = match entry {
+                overscan::Entry::Setting(id) => id,
+                overscan::Entry::Preset(sides) => {
+                    let values = sides.map(|side| match game {
+                        Some(options) => options.edited().get(side).as_int(),
+                        None => frame.host.settings().get(side).as_int(),
+                    });
+                    let colour = if game.is_some() && focused {
+                        GAME_OWN_ON_FOCUS
+                    } else {
+                        DIM
+                    };
+                    specs.push(RowSpec::Row {
+                        left: overscan::preset_label(*sides),
+                        badges: Vec::new(),
+                        right: format!("< {} >", overscan::preset_text(*sides, values)),
+                        colour,
+                    });
+                    continue;
+                }
+            };
             let (shown, colour) = match game {
                 Some(options) => {
                     let own = options.edited().has_game_value(*id);

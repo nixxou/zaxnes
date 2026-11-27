@@ -1946,7 +1946,9 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         };
         let view = {
             let scene = &self.scene;
-            scene.camera.build_view(scene.view_clipping(), aspect)
+            scene
+                .camera
+                .build_view(scene.view_clipping(), scene.projection_aspect(aspect))
         };
         let offset = self
             .session

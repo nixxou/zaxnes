@@ -253,6 +253,11 @@ setting_ids! {
     // picture, and where its rim goes: around the picture, over its edges, or nowhere.
     VideoBezel => "video.bezel",
     VideoBezelRim => "video.bezel_rim",
+    // Lot SCALING (owner request, 2026-11-27): the shape of a console pixel, in 2D and in 3D.
+    VideoPixelAspect => "video.pixel_aspect",
+    // and how the head-on 2D picture is scaled to the view.
+    VideoScaling => "video.scaling",
+    VideoScalingFillHeight => "video.scaling_fill_height",
     VideoSignalKind => "video.signal_kind",
     VideoTvModel => "video.tv_model",
     VideoDecoderSharpness => "video.decoder_sharpness",

@@ -686,7 +686,7 @@ impl SceneRenderer {
         self.textures.begin_frame();
 
         #[allow(clippy::cast_precision_loss)] // Target sizes are far below 2^24.
-        let aspect = target.width as f32 / target.height as f32;
+        let aspect = scene.projection_aspect(target.width as f32 / target.height as f32);
         let view = if scene.two_dimensional_mode && scene.picture_head_on {
             scene.camera.picture_view(
                 scene.picture_clipping(),
@@ -1983,6 +1983,8 @@ impl Passes {
         let snapping = self.scene.pixel_shadow;
         let program = self.scene.current();
         program.set_i32("uColorMode", item.color_mode);
+        // Lot SCALING: how the 2D picture's texture is read (0 for every other item).
+        program.set_i32("uPictureFilter", item.picture_filter);
         program.set_i32("uPaletteTable", item.palette_table);
         program.set_vec2("uTextureSize", item.texture_size);
         program.set_vec2("uTexOffset", item.tex_offset);

@@ -298,9 +298,43 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
 }
 //#else
 
+// Lot SCALING: a texel of the direct texture, clamped to its edges.
+fn zax_picture_texel(draw: Draw, at: vec2<f32>) -> vec4<f32> {
+    let last = vec2<i32>(draw.texture.xy) - vec2<i32>(1);
+    return zax_color_texel(draw, clamp(vec2<i32>(at), vec2<i32>(0), last));
+}
+
+// The direct texture at `uv` (texels) blended between its four nearest texels: by their distance
+// in bilinear (`modes2.w` = 2), only across the screen pixel that straddles two of them in
+// sharp-bilinear (1), `footprint` being the texels one screen pixel spans. A left-out texel
+// (interop::HIDDEN_PIXEL) among the four keeps the nearest one, which the caller discards. As
+// `zaxFilteredPicture` in scene.frag.
+fn zax_filtered_picture(draw: Draw, uv: vec2<f32>, footprint: vec2<f32>, nearest: vec2<i32>) -> vec4<f32> {
+    let p = uv - vec2<f32>(0.5);
+    let base = floor(p);
+    var f = p - base;
+    if (draw.modes2.w == 1) {
+        f = clamp((f - vec2<f32>(0.5)) / max(footprint, vec2<f32>(1e-5)) + vec2<f32>(0.5),
+                  vec2<f32>(0.0), vec2<f32>(1.0));
+    }
+    let a = zax_picture_texel(draw, base);
+    let b = zax_picture_texel(draw, base + vec2<f32>(1.0, 0.0));
+    let c = zax_picture_texel(draw, base + vec2<f32>(0.0, 1.0));
+    let d = zax_picture_texel(draw, base + vec2<f32>(1.0, 1.0));
+    if (min(min(a.a, b.a), min(c.a, d.a)) == 0.0) {
+        return zax_color_texel(draw, nearest);
+    }
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let draw = draws[in.run];
+    // Lot SCALING: the texels one screen pixel spans, taken in uniform control flow, before any
+    // discard (a derivative).
+    let picture_footprint = fwidth(vec2<f32>(
+        in.uv.x * draw.tilting.x + draw.texture.z * draw.texture.x,
+        in.uv.y * draw.tilting.y + draw.texture.w * draw.texture.y));
     // REQ-SCN-036: a fragment whose scene (x, y) leaves R is dropped, whatever its depth.
     let rect = frame.clip_rect;
     if (draw.modes.z != 0 && (in.scene.x < rect.x || in.scene.x > rect.z
@@ -327,7 +361,12 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
             let entry = clamp(draw.modes.y, 0, 15) * 4 + i32(value & 3u);
             albedo = textureLoad(palette, vec2<i32>(entry, 0), 0).rgb;
         } else {
-            let direct = zax_color_texel(draw, texel);
+            var direct: vec4<f32>;
+            if (draw.modes2.w == 0) {
+                direct = zax_color_texel(draw, texel);
+            } else {
+                direct = zax_filtered_picture(draw, uv, picture_footprint, texel);
+            }
             // A pixel of the 2D picture left out (interop::HIDDEN_PIXEL) is not drawn.
             if (direct.a == 0.0) {
                 discard;

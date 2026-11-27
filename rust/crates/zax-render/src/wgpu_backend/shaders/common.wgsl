@@ -18,7 +18,7 @@ struct Draw {
     modes: vec4<i32>,
     // x: the deformation of the run in `deforms`, or -1; y: the texture of the batched draws;
     // z: the voxel z offset of AMD-055 REQ-SCN-082, an `f32` carried as its bits (`bitcast`);
-    // w: spare.
+    // w: how a direct texture is read (lot SCALING): 0 nearest, 1 sharp-bilinear, 2 bilinear.
     modes2: vec4<i32>,
 }
 

@@ -125,6 +125,9 @@ pub struct DrawItem<M, T> {
     pub alpha: f32,
     pub receive_shadow: bool,
     pub clip: bool,
+    /// How a direct texture is read (lot SCALING): `scene::PICTURE_NEAREST` for every item but
+    /// the 2D picture's, which takes `SceneState::picture_filter`.
+    pub picture_filter: i32,
     pub deform: Option<DeformParameters>,
     /// The shape instance the tile belongs to (SPEC-04B REQ-E3D-641), the object the depth pass
     /// and the sort of AMD-012 work on. `None` for the backdrop and the 2D-mode quad, which are
@@ -151,6 +154,7 @@ impl<M, T> DrawItem<M, T> {
             alpha: 1.0,
             receive_shadow: false,
             clip: false,
+            picture_filter: crate::scene::PICTURE_NEAREST,
             deform: None,
             instance: None,
             bounds_min: bounds.0,
@@ -341,6 +345,7 @@ impl<M: Copy + Eq + Hash + Debug, T: Copy + Eq + Hash + Debug> FramePlan<M, T> {
                 frame.nes_picture_height,
                 scene.picture_shift.map(|(shift, _, _)| shift),
                 &scene.picture_overlay,
+                scene.picture_filter,
             )?
         {
             return Ok(());
@@ -395,6 +400,7 @@ impl<M: Copy + Eq + Hash + Debug, T: Copy + Eq + Hash + Debug> FramePlan<M, T> {
         height: usize,
         shift: Option<f32>,
         overlay: &[u8],
+        filter: i32,
     ) -> Result<bool, R::Error> {
         let Some((width, height)) = crate::interop::picture_size(picture.len(), height) else {
             return Ok(false);
@@ -425,6 +431,7 @@ impl<M: Copy + Eq + Hash + Debug, T: Copy + Eq + Hash + Debug> FramePlan<M, T> {
                     tex_tilting,
                     receive_shadow: false,
                     clip: true,
+                    picture_filter: filter,
                     ..DrawItem::plain(mesh, model, (band.bounds_min(), band.bounds_max()))
                 });
             }
@@ -460,6 +467,7 @@ impl<M: Copy + Eq + Hash + Debug, T: Copy + Eq + Hash + Debug> FramePlan<M, T> {
                         tex_tilting: Vector2::new(overlay_tilting, overlay_tilting),
                         receive_shadow: false,
                         clip: true,
+                        picture_filter: filter,
                         ..DrawItem::plain(mesh, model, (quad.bounds_min(), quad.bounds_max()))
                     });
                 }
@@ -490,6 +498,7 @@ impl<M: Copy + Eq + Hash + Debug, T: Copy + Eq + Hash + Debug> FramePlan<M, T> {
             // Nothing else is in the scene in 2D mode, so the quad neither casts nor receives.
             receive_shadow: false,
             clip: true,
+            picture_filter: filter,
             ..DrawItem::plain(mesh, Mat4::IDENTITY, (quad.bounds_min(), quad.bounds_max()))
         });
         Ok(true)
@@ -594,6 +603,7 @@ impl<M: Copy + Eq + Hash + Debug, T: Copy + Eq + Hash + Debug> FramePlan<M, T> {
             // not discard any of its fragments: the scene shader then has a variant that never
             // discards, which a tiled GPU draws faster.
             clip: !hud && (tile.deform.is_some() || !inside_clip(clip_rect, mesh, &model)),
+            picture_filter: crate::scene::PICTURE_NEAREST,
             deform: tile.deform,
             instance: Some(tile.instance),
             bounds_min: mesh.bounds_min(),

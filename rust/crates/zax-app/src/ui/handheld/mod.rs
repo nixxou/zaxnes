@@ -1872,10 +1872,23 @@ impl HandheldUi {
                 self.screen = Screen::Home;
                 return;
             };
-            overscan.handle(button, |id, step| options.step_setting(id, step))
+            overscan.handle(button, |entry, step| match entry {
+                overscan::Entry::Setting(id) => options.step_setting(id, step),
+                overscan::Entry::Preset(sides) => {
+                    let values = sides.map(|id| options.edited().get(id).as_int());
+                    if let Some(wanted) = overscan::stepped_preset(sides, values, step) {
+                        for (id, value) in sides.into_iter().zip(wanted) {
+                            options.set_setting(id, value);
+                        }
+                    }
+                }
+            })
         } else {
             host.update_settings(|settings| {
-                overscan.handle(button, |id, step| overscan::step(id, settings, step))
+                overscan.handle(button, |entry, step| match entry {
+                    overscan::Entry::Setting(id) => overscan::step(id, settings, step),
+                    overscan::Entry::Preset(sides) => overscan::step_preset(sides, settings, step),
+                })
             })
         };
         match command {

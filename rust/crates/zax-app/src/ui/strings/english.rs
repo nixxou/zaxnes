@@ -776,6 +776,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("setting.video.sbs_famicom_3d", "Side by side Famicom 3D System"),
     ("setting.video.sbs_3d_strength", "Side by side 3D strength"),
     ("hint.needs_sbs_3d", "(no effect: the side by side 3D is off)"),
+    ("hint.needs_integer_scaling", "(no effect: the scaling is not an integer one)"),
     ("setting.video.dynamic_resolution", "Automatic resolution"),
     ("setting.video.shader_resolution", "Shader resolution"),
     (
@@ -831,6 +832,27 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("option.Around the picture", "Around the picture"),
     ("option.Over the picture", "Over the picture"),
     ("option.Hidden", "Hidden"),
+    ("setting.video.pixel_aspect", "Pixel aspect"),
+    ("overscan.preset", "Preset"),
+    ("overscan.preset.global", "Global (its region's)"),
+    ("overscan.preset.none", "None (240 lines)"),
+    ("overscan.preset.television", "NTSC television (224 lines)"),
+    ("overscan.preset.safe", "Careful television (8 on each side)"),
+    ("overscan.preset.custom", "Custom"),
+    ("option.Auto (console)", "Auto (console)"),
+    ("option.8:7 (NTSC)", "8:7 (NTSC)"),
+    ("option.Square pixels", "Square pixels"),
+    ("option.4:3", "4:3"),
+    ("option.Stretch to the window", "Stretch to the window"),
+    ("setting.video.scaling", "Scaling of the 2D picture"),
+    ("option.Integer (rows)", "Integer (rows)"),
+    ("option.Integer (rows and columns)", "Integer (rows and columns)"),
+    ("option.Nearest", "Nearest"),
+    ("option.Bilinear", "Bilinear"),
+    (
+        "setting.video.scaling_fill_height",
+        "Integer scaling: cut rows to fill the height",
+    ),
     ("setting.emu.builtin_patches", "Built-in ROM patches (at the next ROM load)"),
     ("setting.audio.volume", "Master volume"),
     ("setting.audio.bg_music", "Menu music"),
@@ -994,6 +1016,36 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
          off.",
     ),
     (
+        "detail.video.pixel_aspect",
+        "The shape of a console pixel, in 2D and in 3D. Auto (console): the shape the console's \
+         signal gave it on a television, from the game's region: 8:7 (a pixel 14 % wider than \
+         high) for NTSC, about 1.386 for PAL and Dendy. 8:7 (NTSC): 8:7 whatever the region. \
+         Square pixels: the picture as the console draws it in memory, as 3dSen shows it, which \
+         is how some games were drawn. 4:3: the visible picture (what the overscan leaves, \
+         without the widescreen margins) made 4:3. Stretch to the window: the picture fills the \
+         view. A widescreen game fills the same width with fewer columns when its pixels are \
+         wider. Can be set for one game. Default: Auto.",
+    ),
+    (
+        "detail.video.scaling",
+        "How the 2D picture seen head on is scaled to the screen. Sharp: it fills the height, \
+         and only the screen pixels that straddle two console pixels blend them, so it stays \
+         sharp without black bands (sharp-bilinear). Integer (rows): each console row is the \
+         same whole number of screen rows, the largest that fits; the width follows the pixel \
+         aspect, so some columns are a screen pixel wider than others. Integer (rows and \
+         columns): whole numbers across too, every pixel the same, the pixel aspect rounded to \
+         the nearest ratio of two whole numbers (5:4 for 8:7 on a 1080p screen). Nearest: it \
+         fills the height, unblended. Bilinear: it fills the height, blended. The 3D scene is \
+         not concerned. Can be set for one game. Default: Sharp.",
+    ),
+    (
+        "detail.video.scaling_fill_height",
+        "With an integer scaling, cuts a few more rows at the top and at the bottom (at most 12 \
+         each) when the next whole multiple then fills the height better: 216 rows at 5 times \
+         on a 1080p screen instead of 224 at 4 times. The overscan's own values stay as they \
+         are. Can be set for one game. Default: off.",
+    ),
+    (
         "detail.video.bezel_rim",
         "Where the rim of the bezel, the edge of its screen, goes. Around the picture: the \
          picture is fitted inside the rim where it is thinnest, so that it hides nothing of it \
@@ -1132,7 +1184,8 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
         "detail.video.overscan_mode",
         "What becomes of the space the overscan margins free. Fit leaves the picture the size it \
          was and simply does not draw the cut edges, so the scene's background shows through there. \
-         Resize enlarges what is left until it fills the view again, in 2D. Default: Resize.",
+         Resize enlarges what is left until it fills the view again, in 2D. In 3D, the tiles of \
+         the cut edges are not drawn and the view does not change. Default: Resize.",
     ),
     (
         "detail.video.overscan_ntsc_top",

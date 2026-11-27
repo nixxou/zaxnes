@@ -31,6 +31,42 @@ pub const GAME_ROWS: [SettingId; 5] = [
     SettingId::VideoOverscanMode,
 ];
 
+/// One row of the screen (lot SCALING: a preset above each group of four sides).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Entry {
+    /// The preset of four sides, which sets them at once.
+    Preset([SettingId; 4]),
+    /// One setting.
+    Setting(SettingId),
+}
+
+use crate::overscan_preset::{GAME_SIDES, NTSC_SIDES, PAL_SIDES};
+
+/// The entries from the options: each region's preset above its four sides, then the mode.
+pub const GLOBAL_ENTRIES: [Entry; 11] = [
+    Entry::Preset(NTSC_SIDES),
+    Entry::Setting(GLOBAL_ROWS[0]),
+    Entry::Setting(GLOBAL_ROWS[1]),
+    Entry::Setting(GLOBAL_ROWS[2]),
+    Entry::Setting(GLOBAL_ROWS[3]),
+    Entry::Preset(PAL_SIDES),
+    Entry::Setting(GLOBAL_ROWS[4]),
+    Entry::Setting(GLOBAL_ROWS[5]),
+    Entry::Setting(GLOBAL_ROWS[6]),
+    Entry::Setting(GLOBAL_ROWS[7]),
+    Entry::Setting(GLOBAL_ROWS[8]),
+];
+
+/// The entries from a game's options: the preset above the four sides, then the mode.
+pub const GAME_ENTRIES: [Entry; 6] = [
+    Entry::Preset(GAME_SIDES),
+    Entry::Setting(GAME_ROWS[0]),
+    Entry::Setting(GAME_ROWS[1]),
+    Entry::Setting(GAME_ROWS[2]),
+    Entry::Setting(GAME_ROWS[3]),
+    Entry::Setting(GAME_ROWS[4]),
+];
+
 /// What the screen asks of the application.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OverscanCommand {
@@ -63,11 +99,11 @@ impl OverscanModel {
 
     /// The rows.
     #[must_use]
-    pub const fn rows(&self) -> &'static [SettingId] {
+    pub const fn rows(&self) -> &'static [Entry] {
         if self.game {
-            &GAME_ROWS
+            &GAME_ENTRIES
         } else {
-            &GLOBAL_ROWS
+            &GLOBAL_ENTRIES
         }
     }
 
@@ -77,11 +113,11 @@ impl OverscanModel {
         self.selected
     }
 
-    /// One press of a button; `step` steps a setting by its value.
+    /// One press of a button; `step` steps an entry by one value (a preset, by one preset).
     pub fn handle(
         &mut self,
         button: PadButton,
-        mut step: impl FnMut(SettingId, i32),
+        mut step: impl FnMut(Entry, i32),
     ) -> Option<OverscanCommand> {
         let count = self.rows().len();
         let id = self.rows()[self.selected];
@@ -135,6 +171,55 @@ pub fn step(id: SettingId, settings: &mut SettingsModel, step: i32) {
     if let Some(value) = values.get(next) {
         settings.set(id, SettingValue::Enum(*value));
     }
+}
+
+/// The four values a step of `by` from the sides `values` gives on the preset list of their
+/// group: the next (or previous) preset, stopping at the ends; from Custom, the first or last.
+#[must_use]
+pub fn stepped_preset(sides: [SettingId; 4], values: [i32; 4], by: i32) -> Option<[i32; 4]> {
+    use crate::overscan_preset::{group_of, Preset};
+    let (presets, _) = group_of(sides[0])?;
+    let current = Preset::of(values, presets);
+    let last = presets.len().checked_sub(1)?;
+    let index = presets.iter().position(|(preset, _)| *preset == current);
+    let next = match (index, by < 0) {
+        (Some(index), true) => index.saturating_sub(1),
+        (Some(index), false) => (index + 1).min(last),
+        (None, true) => last,
+        (None, false) => 0,
+    };
+    presets.get(next).map(|(_, wanted)| *wanted)
+}
+
+/// Steps the preset of `sides` by `by` in `settings`.
+pub fn step_preset(sides: [SettingId; 4], settings: &mut SettingsModel, by: i32) {
+    let values = sides.map(|id| settings.get(id).as_int());
+    if let Some(wanted) = stepped_preset(sides, values, by) {
+        for (id, value) in sides.into_iter().zip(wanted) {
+            settings.set(id, SettingValue::Enum(value));
+        }
+    }
+}
+
+/// The label of a preset entry: the group's region beside it on the options' screen.
+#[must_use]
+pub fn preset_label(sides: [SettingId; 4]) -> String {
+    let preset = crate::ui::strings::get("overscan.preset");
+    if sides == NTSC_SIDES {
+        format!("{preset} NTSC")
+    } else if sides == PAL_SIDES {
+        format!("{preset} PAL")
+    } else {
+        preset
+    }
+}
+
+/// The preset `values` of `sides` show, as the screen writes it.
+#[must_use]
+pub fn preset_text(sides: [SettingId; 4], values: [i32; 4]) -> String {
+    use crate::overscan_preset::{group_of, Preset};
+    let preset = group_of(sides[0]).map_or(Preset::Custom, |(presets, _)| Preset::of(values, presets));
+    crate::ui::strings::get(preset.key())
 }
 
 /// The values of `id` with their text, in order (a menu lists them).
@@ -225,15 +310,37 @@ mod tests {
         let mut model = OverscanModel::new(false);
         model.handle(PadButton::Up, |_, _| {});
         assert_eq!(
-            SettingId::VideoOverscanMode,
-            GLOBAL_ROWS[model.selected_index()]
+            Entry::Setting(SettingId::VideoOverscanMode),
+            GLOBAL_ENTRIES[model.selected_index()]
         );
-        model.handle(PadButton::Left, |id, by| step(id, &mut settings, by));
+        model.handle(PadButton::Left, |entry, by| match entry {
+            Entry::Setting(id) => step(id, &mut settings, by),
+            Entry::Preset(sides) => step_preset(sides, &mut settings, by),
+        });
         assert_eq!("Fit", value_text(SettingId::VideoOverscanMode, &settings));
         assert_eq!(
             Some(OverscanCommand::Close),
             model.handle(PadButton::B, |_, _| {})
         );
+    }
+
+    #[test]
+    fn a_preset_row_sets_the_four_sides() {
+        let mut settings = SettingsModel::new();
+        // NTSC 8/8/0/0 is the television preset: one step on is the careful one.
+        step_preset(NTSC_SIDES, &mut settings, 1);
+        assert_eq!("NTSC 8/8/8/8 · PAL 0/0/0/0 · Resize", summary(&settings));
+        step_preset(NTSC_SIDES, &mut settings, -1);
+        step_preset(NTSC_SIDES, &mut settings, -1);
+        assert_eq!("NTSC 0/0/0/0 · PAL 0/0/0/0 · Resize", summary(&settings));
+        // A side set by hand: Custom, from which a step goes to the first preset.
+        step(SettingId::VideoOverscanNtscTop, &mut settings, 1);
+        assert_eq!(
+            Some([0, 0, 0, 0]),
+            stepped_preset(NTSC_SIDES, [1, 0, 0, 0], 1)
+        );
+        // A game's: its region's first.
+        assert_eq!(Some([0, 0, 0, 0]), stepped_preset(GAME_SIDES, [-1; 4], 1));
     }
 
     #[test]

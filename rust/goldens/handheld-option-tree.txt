@@ -81,6 +81,9 @@ options
         video.sbs_3d_strength
         video.sbs_famicom_3d
         video.hd_pack_2d
+        video.pixel_aspect
+        video.scaling
+        video.scaling_fill_height
         video.bezel
         video.bezel_rim
         row.download_bezels
@@ -220,6 +223,9 @@ simple options
     video.sbs_3d_strength
     video.sbs_famicom_3d
     video.hd_pack_2d
+    video.pixel_aspect
+    video.scaling
+    video.scaling_fill_height
     video.bezel
     video.bezel_rim
     row.download_bezels
@@ -298,6 +304,9 @@ game options
       video.anti_alias
       video.max_queued_frames
       video.hd_pack_2d
+      video.pixel_aspect
+      video.scaling
+      video.scaling_fill_height
       video.bezel
       video.bezel_rim
     page.rendering_3d

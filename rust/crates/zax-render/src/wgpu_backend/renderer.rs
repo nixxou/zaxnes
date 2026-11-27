@@ -1160,7 +1160,7 @@ impl WgpuSceneRenderer {
         self.textures.begin_frame();
 
         #[allow(clippy::cast_precision_loss)] // Target sizes are far below 2^24.
-        let aspect = target.width as f32 / target.height as f32;
+        let aspect = scene.projection_aspect(target.width as f32 / target.height as f32);
         let view = if scene.two_dimensional_mode && scene.picture_head_on {
             scene.camera.picture_view(
                 scene.picture_clipping(),
@@ -3571,7 +3571,8 @@ fn push_draw(data: &mut Vec<u8>, deforms: &mut Vec<u8>, item: &WgpuDrawItem, loo
         // back with `bitcast`, which keeps the exact value `style::voxel_z_offset` returns without
         // growing the per-run block — the block every draw of every variant uploads.
         i32::from_ne_bytes(crate::style::voxel_z_offset(item.mesh.build_depth).to_ne_bytes()),
-        0,
+        // Lot SCALING: how the 2D picture's texture is read (`modes2.w`, 0 for every other item).
+        item.picture_filter,
     ];
     let mut block = [0_u8; DRAW_BLOCK];
     for (slot, value) in block.chunks_exact_mut(4).zip(floats) {

@@ -2987,6 +2987,7 @@ fn video_nes_palette(out: &mut Vec<SettingDescriptor>) {
     );
     video_hd_pack(out);
     video_bezel(out);
+    video_pixel_aspect(out);
     video_signal(out);
 }
 
@@ -3044,6 +3045,64 @@ fn video_bezel(out: &mut Vec<SettingDescriptor>) {
             opt(2, "Hidden"),
         ]))
         .with_label("Bezel rim"),
+    );
+}
+
+/// Lot SCALING (owner request, 2026-11-27): the width of a console pixel over its height, the
+/// 2D picture and the 3D scene alike. Auto, the default, is the console's own for the game's
+/// region (8:7 for NTSC, about 1.386 for PAL and Dendy); 4:3 makes the visible picture 4:3 and
+/// Stretch fills the view. Not exposed to Lua.
+fn video_pixel_aspect(out: &mut Vec<SettingDescriptor>) {
+    out.push(
+        SettingDescriptor::new(
+            SettingId::VideoPixelAspect,
+            SettingKind::Enum,
+            SettingValue::Enum(0),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Video,
+        )
+        .with_domain(Domain::choice(vec![
+            opt(0, "Auto (console)"),
+            opt(1, "8:7 (NTSC)"),
+            opt(2, "Square pixels"),
+            opt(3, "4:3"),
+            opt(4, "Stretch to the window"),
+        ]))
+        .with_label("Pixel aspect"),
+    );
+    // How the head-on 2D picture is scaled: sharp-bilinear to the height by default, whole
+    // multiples (of the rows, or of the rows and the columns), nearest or bilinear to the height;
+    // and, in the whole multiples, a few rows more cut to fill the height.
+    out.push(
+        SettingDescriptor::new(
+            SettingId::VideoScaling,
+            SettingKind::Enum,
+            SettingValue::Enum(0),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Video,
+        )
+        .with_domain(Domain::choice(vec![
+            opt(0, "Sharp"),
+            opt(1, "Integer (rows)"),
+            opt(2, "Integer (rows and columns)"),
+            opt(3, "Nearest"),
+            opt(4, "Bilinear"),
+        ]))
+        .with_label("Scaling"),
+    );
+    out.push(
+        SettingDescriptor::new(
+            SettingId::VideoScalingFillHeight,
+            SettingKind::Bool,
+            SettingValue::Bool(false),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Video,
+        )
+        .with_domain(Domain::switch())
+        .with_label("Integer scaling: cut rows to fill the height"),
     );
 }
 

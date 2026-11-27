@@ -57,8 +57,48 @@ uniform float uShadowBias;
 uniform float uNormalOffset;
 uniform float uShadowStrength;
 
+// Lot SCALING: how a direct texture is read, 0 nearest (every item but the 2D picture), 1
+// sharp-bilinear, 2 bilinear (scene::PICTURE_*).
+uniform int uPictureFilter;
+
+// A texel of the direct texture, clamped to its edges.
+vec4 zaxPictureTexel(vec2 at)
+{
+    ivec2 last = ivec2(uTextureSize) - ivec2(1);
+    return texelFetch(uColorTexture, clamp(ivec2(at), ivec2(0), last), 0);
+}
+
+// The direct texture at `uv` (texels) blended between its four nearest texels: by their
+// distance in bilinear, only across the screen pixel that straddles two of them in
+// sharp-bilinear, `footprint` being the texels one screen pixel spans. A left-out texel
+// (interop::HIDDEN_PIXEL) among the four keeps the nearest one, which the caller discards.
+vec4 zaxFilteredPicture(vec2 uv, vec2 footprint, ivec2 nearestTexel)
+{
+    vec2 p = uv - 0.5;
+    vec2 base = floor(p);
+    vec2 f = p - base;
+    if (uPictureFilter == 1)
+    {
+        f = clamp((f - 0.5) / max(footprint, vec2(1e-5)) + 0.5, 0.0, 1.0);
+    }
+    vec4 a = zaxPictureTexel(base);
+    vec4 b = zaxPictureTexel(base + vec2(1.0, 0.0));
+    vec4 c = zaxPictureTexel(base + vec2(0.0, 1.0));
+    vec4 d = zaxPictureTexel(base + vec2(1.0, 1.0));
+    if (min(min(a.a, b.a), min(c.a, d.a)) == 0.0)
+    {
+        return texelFetch(uColorTexture, nearestTexel, 0);
+    }
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
 void main()
 {
+    // Lot SCALING: the texels one screen pixel spans, taken before any discard (a derivative).
+    vec2 pictureFootprint = fwidth(vec2(
+        vUv.x * uTexTilting.x + uTexOffset.x * uTextureSize.x,
+        vUv.y * uTexTilting.y + uTexOffset.y * uTextureSize.y));
+
     // REQ-SCN-036: a fragment whose scene (x, y) leaves R is dropped, whatever its depth.
     // ZAX_SOLID: the variant for the opaque draws that neither clip nor read a colour texture,
     // the two cases that discard. A shader that may discard keeps a tiled GPU (Mali) from
@@ -99,7 +139,9 @@ void main()
         }
         else
         {
-            vec4 direct = texelFetch(uColorTexture, texel, 0);
+            vec4 direct = uPictureFilter == 0
+                ? texelFetch(uColorTexture, texel, 0)
+                : zaxFilteredPicture(uv, pictureFootprint, texel);
             // A pixel of the 2D picture left out (interop::HIDDEN_PIXEL) is not drawn.
 #ifndef ZAX_SOLID
             if (direct.a == 0.0)

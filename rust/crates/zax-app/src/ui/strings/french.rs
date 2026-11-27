@@ -503,6 +503,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("setting.video.sbs_famicom_3d", "Famicom 3D System côte à côte (SBS)"),
     ("setting.video.sbs_3d_strength", "Intensité de la 3D côte à côte"),
     ("hint.needs_sbs_3d", "(sans effet : la 3D côte à côte est désactivée)"),
+    ("hint.needs_integer_scaling", "(sans effet : la mise à l'échelle n'est pas entière)"),
     ("setting.video.dynamic_resolution", "Résolution automatique"),
     ("setting.video.shader_resolution", "Résolution du shader"),
     (
@@ -560,6 +561,27 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("option.Around the picture", "Autour de l'image"),
     ("option.Over the picture", "Sur l'image"),
     ("option.Hidden", "Masqué"),
+    ("setting.video.pixel_aspect", "Proportions des pixels"),
+    ("overscan.preset", "Préréglage"),
+    ("overscan.preset.global", "Global (celui de sa région)"),
+    ("overscan.preset.none", "Aucun (240 lignes)"),
+    ("overscan.preset.television", "Téléviseur NTSC (224 lignes)"),
+    ("overscan.preset.safe", "Téléviseur prudent (8 de chaque côté)"),
+    ("overscan.preset.custom", "Personnalisé"),
+    ("option.Auto (console)", "Auto (console)"),
+    ("option.8:7 (NTSC)", "8:7 (NTSC)"),
+    ("option.Square pixels", "Pixels carrés"),
+    ("option.4:3", "4:3"),
+    ("option.Stretch to the window", "Étirer à la fenêtre"),
+    ("setting.video.scaling", "Mise à l'échelle de l'image 2D"),
+    ("option.Integer (rows)", "Entier (lignes)"),
+    ("option.Integer (rows and columns)", "Entier (lignes et colonnes)"),
+    ("option.Nearest", "Plus proche"),
+    ("option.Bilinear", "Bilinéaire"),
+    (
+        "setting.video.scaling_fill_height",
+        "Échelle entière : couper des lignes pour remplir la hauteur",
+    ),
     ("setting.video.hd_pack_3d", "Pack HD en 3D"),
     ("setting.emu.builtin_patches", "Patchs de ROM intégrés (au prochain chargement)"),
     ("setting.emu.tv_mode", "Région vidéo"),
@@ -938,6 +960,39 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
          pour un seul jeu. Par défaut : désactivé.",
     ),
     (
+        "detail.video.pixel_aspect",
+        "La forme d'un pixel de la console, en 2D et en 3D. Auto (console) : la forme que le \
+         signal de la console lui donnait sur un téléviseur, selon la région du jeu : 8:7 (un \
+         pixel 14 % plus large que haut) en NTSC, environ 1,386 en PAL et sur Dendy. 8:7 \
+         (NTSC) : 8:7 quelle que soit la région. Pixels carrés : l'image telle que la console \
+         la dessine en mémoire, comme 3dSen la montre, et comme certains jeux ont été dessinés. \
+         4:3 : l'image visible (ce que laisse l'overscan, sans les marges du widescreen) mise \
+         en 4:3. Étirer à la fenêtre : l'image remplit la vue. Un jeu en widescreen remplit la \
+         même largeur avec moins de colonnes quand ses pixels sont plus larges. Réglable pour \
+         un seul jeu. Par défaut : Auto.",
+    ),
+    (
+        "detail.video.scaling",
+        "Comment l'image 2D vue de face est mise à l'échelle de l'écran. Nette : elle remplit \
+         la hauteur, et seuls les pixels de l'écran à cheval sur deux pixels de la console les \
+         mélangent, si bien qu'elle reste nette sans bandes noires (sharp-bilinear). Entier \
+         (lignes) : chaque ligne de la console fait le même nombre entier de lignes de l'écran, \
+         le plus grand qui tient ; la largeur suit les proportions des pixels, donc certaines \
+         colonnes ont un pixel d'écran de plus que d'autres. Entier (lignes et colonnes) : \
+         entier en largeur aussi, tous les pixels identiques, les proportions arrondies au \
+         rapport de deux entiers le plus proche (5:4 pour du 8:7 sur un écran 1080p). Plus \
+         proche : elle remplit la hauteur, sans mélange. Bilinéaire : elle remplit la hauteur, \
+         lissée. La scène 3D n'est pas concernée. Réglable pour un seul jeu. Par défaut : \
+         Nette.",
+    ),
+    (
+        "detail.video.scaling_fill_height",
+        "Avec une échelle entière, coupe quelques lignes de plus en haut et en bas (12 au plus \
+         de chaque côté) quand le multiple entier suivant remplit alors mieux la hauteur : 216 \
+         lignes à 5 fois sur un écran 1080p au lieu de 224 à 4 fois. Les valeurs de l'overscan \
+         restent telles quelles. Réglable pour un seul jeu. Par défaut : désactivé.",
+    ),
+    (
         "detail.video.bezel_rim",
         "Où va le rebord du bezel, le bord de son écran. Autour de l'image : l'image est \
          calée dans le rebord là où il est le plus fin, pour qu'il n'en cache rien à ces \
@@ -1087,7 +1142,8 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
         "Ce que devient la place libérée par les marges d'overscan. Fit laisse à l'image la taille \
          qu'elle avait et ne dessine simplement pas les bords coupés, si bien que le fond de la \
          scène apparaît là. Resize agrandit ce qui reste jusqu'à remplir de nouveau la vue, en 2D. \
-         Par défaut : Resize.",
+         En 3D, les tuiles des bords coupés ne sont pas dessinées et la vue ne change pas. Par \
+         défaut : Resize.",
     ),
     (
         "detail.video.overscan_ntsc_top",

@@ -244,6 +244,10 @@ const NES_PICTURE: &[LayoutEntry] = &[
     LayoutEntry::Row(SettingId::VideoTvContrast),
     LayoutEntry::Row(SettingId::VideoTvBrightness),
     LayoutEntry::Row(SettingId::VideoRemoveSpriteLimit),
+    // Lot SCALING (owner request, 2026-11-27): the shape of a console pixel, by the overscan.
+    LayoutEntry::Row(SettingId::VideoPixelAspect),
+    LayoutEntry::Row(SettingId::VideoScaling),
+    LayoutEntry::Row(SettingId::VideoScalingFillHeight),
     LayoutEntry::Group(OptionsGroup::Overscan),
     LayoutEntry::Row(SettingId::VideoOverscanMode),
     LayoutEntry::Compact(CompactRow::OverscanNtsc),
@@ -666,6 +670,15 @@ pub fn inert_reason(id: SettingId, model: &SettingsModel) -> Option<&'static str
         // Lot SBS: `application.rs` reads the strength only while the 3D is drawn side by side.
         SettingId::VideoSbs3dStrength if model.get(SettingId::VideoSbs3d).as_int() == 0 => {
             "hint.needs_sbs_3d"
+        }
+        // Lot SCALING: `picture_scaling::fill_rows` is only asked for in the integer scalings.
+        SettingId::VideoScalingFillHeight
+            if !crate::picture_scaling::Scaling::from_setting(
+                model.get(SettingId::VideoScaling).as_int(),
+            )
+            .is_integer() =>
+        {
+            "hint.needs_integer_scaling"
         }
         // AMD-055 REQ-SCN-079: `ao.thickness` is greyed while the MSVO mode is rendered as Depth
         // (REQ-SCN-083's declared fallback **(D)**, `zax_render::style::MSVO_PORTED`).

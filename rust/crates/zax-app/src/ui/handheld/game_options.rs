@@ -73,7 +73,7 @@ pub const GAME_ADVANCED_HUB: [OptionRow; 4] = [
 
 /// *Advanced options › Display* of a game: the two rows that left the main screen, and the two
 /// of RO-2 that belong to the picture as it reaches the screen.
-pub const GAME_DISPLAY_ROWS: [OptionRow; 7] = [
+pub const GAME_DISPLAY_ROWS: [OptionRow; 10] = [
     OptionRow::ShowFps,
     OptionRow::Profiler,
     OptionRow::Setting(SettingId::VideoAntiAlias),
@@ -82,6 +82,10 @@ pub const GAME_DISPLAY_ROWS: [OptionRow; 7] = [
     // drawn).
     OptionRow::Setting(SettingId::VideoHdPack2d),
     // Lot BEZELS (owner request, 2026-11-27): the game's bezel, set for the game.
+    // Lot SCALING (owner request, 2026-11-27): the shape of a console pixel, set for the game.
+    OptionRow::Setting(SettingId::VideoPixelAspect),
+    OptionRow::Setting(SettingId::VideoScaling),
+    OptionRow::Setting(SettingId::VideoScalingFillHeight),
     OptionRow::Setting(SettingId::VideoBezel),
     OptionRow::Setting(SettingId::VideoBezelRim),
 ];
@@ -248,6 +252,9 @@ const fn one_setting(id: SettingId) -> &'static [SettingId] {
         SettingId::VideoAntiAlias => &[SettingId::VideoAntiAlias],
         SettingId::VideoHdPack2d => &[SettingId::VideoHdPack2d],
         SettingId::VideoHdPack3d => &[SettingId::VideoHdPack3d],
+        SettingId::VideoPixelAspect => &[SettingId::VideoPixelAspect],
+        SettingId::VideoScaling => &[SettingId::VideoScaling],
+        SettingId::VideoScalingFillHeight => &[SettingId::VideoScalingFillHeight],
         SettingId::VideoBezel => &[SettingId::VideoBezel],
         SettingId::VideoBezelRim => &[SettingId::VideoBezelRim],
         SettingId::VideoMaxQueuedFrames => &[SettingId::VideoMaxQueuedFrames],
@@ -930,7 +937,8 @@ mod tests {
     /// Each of the thirty-four rows a game can have stores a value of its own, "Use Global" takes
     /// it back, and "Put everything back to global" clears the lot. Thirty until KIRBY-MERGE
     /// added the smooth scrolling from the run-ahead; thirty-one stepped since the engine row,
-    /// thirty-two with the HD pack in 2D, thirty-four with the bezel and its rim.
+    /// thirty-two with the HD pack in 2D, thirty-four with the bezel and its rim, thirty-seven with
+    /// the pixel aspect and the scaling.
     #[test]
     fn ro_3_every_row_stores_its_own_value_and_goes_back_to_global() {
         let steppable: Vec<OptionRow> = all_game_rows()
@@ -938,7 +946,7 @@ mod tests {
             // own test above.
             .filter(|row| *row != OptionRow::Overscan)
             .collect();
-        assert_eq!(34, steppable.len(), "{steppable:?}");
+        assert_eq!(37, steppable.len(), "{steppable:?}");
         let mut model = model(GameOptions::new());
         for row in &steppable {
             let row = *row;

@@ -26,6 +26,10 @@ const RATIO: &str = "zaxnes_widescreen_ratio";
 const ADVANCED: &str = "zaxnes_widescreen_advanced";
 const REGION: &str = "zaxnes_region";
 const SPRITE_LIMIT: &str = "zaxnes_sprite_limit";
+/// Lot SCALING: the shape of a console pixel, as the application's `video.pixel_aspect`.
+const PIXEL_ASPECT: &str = "zaxnes_pixel_aspect";
+/// Its choices, the default first.
+const PIXEL_ASPECTS: [(&str, u8); 3] = [("Auto (console)", 0), ("8:7 (NTSC)", 1), ("Square pixels", 2)];
 const PALETTE: &str = "zaxnes_palette";
 const RENDERER: &str = "zaxnes_renderer";
 const RESOLUTION: &str = "zaxnes_3d_resolution";
@@ -523,6 +527,14 @@ pub fn declarations(hacks: &[HackOption]) -> Vec<Declaration> {
              it only where the game does not rely on it.",
         )
         .values(["8 per line", "Removed", "Smart"]),
+        Declaration::new(
+            PIXEL_ASPECT,
+            "Pixel aspect",
+            "Pixel aspect",
+            "image",
+            "The shape of a console pixel in 2D: Auto is the one the console's signal gave it on \n             a television for the game's region (8:7 in NTSC, about 1.386 in PAL); Square pixels \n             is the picture as the console draws it. A widescreen game fills the same width \n             with fewer columns when its pixels are wider.",
+        )
+        .values(PIXEL_ASPECTS.map(|(name, _)| name)),
     ];
     for (key, name) in OVERSCAN.iter().zip(OVERSCAN_NAMES) {
         list.push(
@@ -1084,6 +1096,9 @@ fn read_explicit(value: &dyn Fn(&str) -> Option<String>, hacks: &[HackOption]) -
         smooth_ahead: enabled(SMOOTH_AHEAD, defaults.smooth_ahead),
         smooth_3d: enabled(SMOOTH_3D, defaults.smooth_3d),
         force_patch: enabled(FORCE, defaults.force_patch),
+        pixel_aspect: value(PIXEL_ASPECT)
+            .and_then(|text| PIXEL_ASPECTS.iter().find(|(name, _)| *name == text))
+            .map_or(defaults.pixel_aspect, |(_, aspect)| *aspect),
         overscan: OVERSCAN.map(|key| {
             value(key)
                 .and_then(|text| text.trim_end_matches(" px").parse().ok())

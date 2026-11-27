@@ -314,9 +314,10 @@ fn the_options_change_the_settings_of_the_host() {
         // render scale, shadows, palette, overscan
         tap(&mut harness, &mut handheld, PadButton::Down);
     }
-    // The overscan's own screen: the NTSC top first.
+    // The overscan's own screen: the NTSC preset first (lot SCALING), then the NTSC top.
     tap(&mut harness, &mut handheld, PadButton::A);
     assert_eq!(Screen::Overscan, handheld.screen());
+    tap(&mut harness, &mut handheld, PadButton::Down);
     tap(&mut harness, &mut handheld, PadButton::Right);
     assert_eq!(
         9,

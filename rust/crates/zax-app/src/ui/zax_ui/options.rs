@@ -251,6 +251,7 @@ pub(super) fn draw_compact_row(
 ) {
     let _id = ui.push_id(compact.title());
     ui.text(compact.title());
+    draw_overscan_preset(ui, host, compact.settings());
     for (cell, caption) in cells.iter().zip(options::COMPACT_CAPTIONS) {
         let id = cell.descriptor.id();
         let _cell = ui.push_id(cell.descriptor.key());
@@ -268,6 +269,43 @@ pub(super) fn draw_compact_row(
         if hovered {
             draw_tooltip(ui, id);
         }
+    }
+}
+
+/// Lot SCALING (owner request, 2026-11-27): the preset of four overscan sides, before them: it
+/// writes the four at once, and reads back as Custom once one of them is set by hand.
+fn draw_overscan_preset(ui: &Ui, host: &mut AppHost, sides: [SettingId; 4]) {
+    use crate::overscan_preset::{group_of, Preset};
+    let Some((presets, _)) = group_of(sides[0]) else {
+        return;
+    };
+    let values = sides.map(|id| host.settings().get(id).as_int());
+    let current = Preset::of(values, presets);
+    let mut labels: Vec<String> = presets
+        .iter()
+        .map(|(preset, _)| strings::get(preset.key()))
+        .collect();
+    labels.push(strings::get(Preset::Custom.key()));
+    let mut index = presets
+        .iter()
+        .position(|(preset, _)| *preset == current)
+        .unwrap_or(presets.len());
+    ui.same_line();
+    let width = ui.push_item_width(COMPACT_CELL_WIDTH * 3.0);
+    let changed = ui.combo(
+        strings::get("overscan.preset"),
+        &mut index,
+        &labels,
+        |label| label.as_str().into(),
+    );
+    drop(width);
+    if let (true, Some((_, wanted))) = (changed, presets.get(index)) {
+        host.update_settings(|model| {
+            for (id, value) in sides.into_iter().zip(*wanted) {
+                model.set(id, SettingValue::Enum(value));
+            }
+        });
+        play(host, UiSound::Confirm);
     }
 }
 

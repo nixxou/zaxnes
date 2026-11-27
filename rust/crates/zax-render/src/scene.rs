@@ -277,6 +277,15 @@ impl ThreeDShift {
 /// The state of the scene the host keeps from frame to frame: the settings, the camera, the
 /// clip margins, the light and the backdrop.
 ///
+/// The 2D picture read nearest: each screen pixel takes the console pixel it falls in (lot
+/// SCALING, [`SceneState::picture_filter`]).
+pub const PICTURE_NEAREST: i32 = 0;
+/// The 2D picture read sharp-bilinear: two console pixels blended only in the screen pixels that
+/// straddle them.
+pub const PICTURE_SHARP: i32 = 1;
+/// The 2D picture read bilinear.
+pub const PICTURE_BILINEAR: i32 = 2;
+
 /// The host owns this value and mutates it between frames; the renderer only reads it, holds no
 /// process-wide state and never assumes it owns the window (REQ-SCN-057, REQ-ARCH-003). What
 /// belongs to one displayed frame only — the tile list and the pixel picture, which the 3D
@@ -341,6 +350,13 @@ pub struct SceneState {
     /// through the whole camera: the scene a slang preset reads, a TV holding the game alone
     /// (Rust-only, owner request).
     pub picture_framed: bool,
+    /// The width of a console pixel over its height (Rust-only, lot SCALING: `video.pixel_aspect`,
+    /// 8:7 for an NTSC game by default): the scene is drawn that much wider, in 2D and in 3D, the
+    /// projection taking [`Self::projection_aspect`]. 1 draws square pixels, 3dSen's.
+    pub pixel_aspect: f32,
+    /// How the 2D picture's texture is read (lot SCALING, `video.scaling`): [`PICTURE_NEAREST`]
+    /// (the console's pixels as they are, 3dSen's), [`PICTURE_SHARP`] or [`PICTURE_BILINEAR`].
+    pub picture_filter: i32,
     /// The experimental smooth scrolling of the 2D picture: the fraction of a pixel to move the
     /// playfield left by and the screen line it ends at (the status bar under it stays), or
     /// `None` (Rust-only, owner request).
@@ -388,6 +404,8 @@ impl Default for SceneState {
             picture_frame: None,
             picture_crop: Self::NO_PICTURE_CROP,
             picture_framed: false,
+            pixel_aspect: 1.0,
+            picture_filter: PICTURE_NEAREST,
             picture_shift: None,
             picture_overlay: Vec::new(),
             three_d_shift: None,
@@ -485,7 +503,25 @@ impl SceneState {
     #[must_use]
     pub fn picture_aspect(&self) -> f32 {
         let (width, height) = self.picture_size();
-        width / height
+        width * self.pixel_scale() / height
+    }
+
+    /// [`Self::pixel_aspect`], 1 when it is not a usable stretch.
+    #[must_use]
+    pub fn pixel_scale(&self) -> f32 {
+        if self.pixel_aspect.is_finite() && self.pixel_aspect > 0.0 {
+            self.pixel_aspect
+        } else {
+            1.0
+        }
+    }
+
+    /// The aspect the projection is built with for a target `target_aspect` wide: the target's
+    /// over the pixel aspect, which draws the scene [`Self::pixel_aspect`] times wider than
+    /// square pixels (lot SCALING).
+    #[must_use]
+    pub fn projection_aspect(&self, target_aspect: f32) -> f32 {
+        target_aspect / self.pixel_scale()
     }
 
     /// The corners of the game's picture in the scene, in the `z = 0` plane the voxels stand on:
