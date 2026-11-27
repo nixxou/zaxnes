@@ -8,6 +8,12 @@
 //! the aspect it is given (its pixel aspect and what the overscan leaves), centred where it
 //! goes.
 //!
+//! The bezel's 4:3 area is narrowed to the picture (owner request, 2026-11-27): a picture
+//! narrower than 4:3 (square pixels, overscan) would leave black inside the screen, so the area
+//! is squeezed across until the picture fills the hole (or the area), down to [`MIN_SQUEEZE`]
+//! times its width, the picture centred in black beyond. A picture wider than 4:3 keeps the area
+//! as it is.
+//!
 //! The bezel's two sides fill what is left of the width: at their own width on a view as wide as
 //! the bezel (16:9 for the project's), stretched on a wider view up to [`MAX_STRETCH`] times,
 //! with black bars beyond; narrowed on a narrower one down to [`MIN_SHRINK`] times their width,
@@ -17,8 +23,12 @@
 
 use super::geometry::Geometry;
 
-/// How much wider than their own width the sides may be stretched.
-pub const MAX_STRETCH: f32 = 2.0;
+/// How much wider than their own width the sides may be stretched (owner, 2026-11-27: little
+/// more than a 16:9 view needs once the area is squeezed to a square-pixel picture, about 1.4).
+pub const MAX_STRETCH: f32 = 1.55;
+
+/// How much narrower than its own width the 4:3 area may be squeezed to the picture.
+pub const MIN_SQUEEZE: f32 = 0.75;
 
 /// How much narrower than their own width the sides may be.
 pub const MIN_SHRINK: f32 = 0.5;
@@ -191,7 +201,15 @@ pub fn lay_out(
     let at = |pixels: usize| (pixels as f32 * scale).round() as i32;
     let bezel_height = at(geometry.height);
     let top = (height - bezel_height) / 2;
-    let area_width = at(geometry.picture.width);
+    let picture_height = picture.height.unwrap_or_else(|| at(target_height));
+    let picture_width = (picture_height as f32 * picture.aspect).round() as i32;
+    let squeeze = if target_width == 0 {
+        1.0
+    } else {
+        (picture_width as f32 / (target_width as f32 * scale)).clamp(MIN_SQUEEZE, 1.0)
+    };
+    let across = |pixels: usize| (pixels as f32 * scale * squeeze).round() as i32;
+    let area_width = across(geometry.picture.width);
     if area_width > width {
         return None;
     }
@@ -209,9 +227,9 @@ pub fn lay_out(
     let side_bar = room - side;
     let area_x = side_bar + side;
     let in_bezel = |x: usize, y: usize, w: usize, h: usize| Place {
-        x: area_x + at(x) - at(geometry.picture.x),
+        x: area_x + across(x) - across(geometry.picture.x),
         y: top + at(y),
-        width: at(w),
+        width: across(w),
         height: at(h),
     };
     let area = Place {
@@ -227,8 +245,6 @@ pub fn lay_out(
         geometry.hole.height,
     );
     let goes = in_bezel(target_x, target_y, target_width, target_height);
-    let picture_height = picture.height.unwrap_or(goes.height);
-    let picture_width = (picture_height as f32 * picture.aspect).round() as i32;
     let picture = Place {
         x: goes.x + (goes.width - picture_width) / 2,
         y: goes.y + (goes.height - picture_height) / 2,
@@ -287,6 +303,9 @@ mod tests {
     /// The 2D picture today: 256 x 240 square pixels.
     const SQUARE: Picture = Picture::filling(256.0 / 240.0);
 
+    /// A 4:3 picture: the bezel's area as it is.
+    const FOUR_THREE: Picture = Picture::filling(4.0 / 3.0);
+
     fn place(x: i32, y: i32, width: i32, height: i32) -> Place {
         Place {
             x,
@@ -298,15 +317,39 @@ mod tests {
 
     #[test]
     fn a_16_9_view_takes_the_bezel_as_it_is() {
-        let layout = lay_out(&full_hd(), 1280, 720, Rim::Over, SQUARE).unwrap();
+        let layout = lay_out(&full_hd(), 1280, 720, Rim::Over, FOUR_THREE).unwrap();
         assert_eq!(place(160, 0, 960, 720), layout.area);
         assert_eq!(place(0, 0, 160, 720), layout.left);
         assert_eq!(place(1120, 0, 160, 720), layout.right);
         assert_eq!(0, layout.side_bar);
         assert_eq!(place(0, 0, 1280, 720), layout.bezel());
         assert_eq!(place(181, 12, 918, 695), layout.hole);
-        // Square pixels, the 4:3 area's height: 768 wide, centred.
+        assert_eq!(place(160, 0, 960, 720), layout.picture);
+    }
+
+    /// Square pixels (narrower than 4:3): the area is squeezed to the picture, which fills it,
+    /// and the sides widen; past their stretch, black bars.
+    #[test]
+    fn the_area_is_squeezed_to_the_picture() {
+        let layout = lay_out(&full_hd(), 1280, 720, Rim::Over, SQUARE).unwrap();
         assert_eq!(place(256, 0, 768, 720), layout.picture);
+        assert_eq!(layout.picture, layout.area);
+        assert_eq!((248, 8), (layout.left.width, layout.side_bar));
+        // Around the picture with the overscan's 224 lines: the hole fits the picture, the
+        // sides stretched within their limit.
+        let overscan = Picture::filling(256.0 / 224.0);
+        let layout = lay_out(&full_hd(), 1280, 720, Rim::Around, overscan).unwrap();
+        assert_eq!(layout.hole.height, layout.picture.height);
+        assert!(
+            (layout.hole.width - layout.picture.width).abs() <= 1,
+            "{layout:?}"
+        );
+        assert_eq!(0, layout.side_bar);
+        // Far narrower than the squeeze allows: the area at 3/4, the picture centred in it.
+        let narrow = lay_out(&full_hd(), 1280, 720, Rim::Over, Picture::filling(0.5)).unwrap();
+        assert_eq!(720, narrow.area.width);
+        assert_eq!(360, narrow.picture.width);
+        assert_eq!(narrow.area.x + 180, narrow.picture.x);
     }
 
     /// Around the picture: the picture fills the hole's height, so the rim hides nothing of it
@@ -314,7 +357,7 @@ mod tests {
     #[test]
     fn around_the_picture_it_fits_the_hole() {
         let layout = lay_out(&full_hd(), 1920, 1080, Rim::Around, SQUARE).unwrap();
-        assert_eq!(place(272, 18, 1377, 1042), layout.hole);
+        assert_eq!(place(404, 18, 1111, 1042), layout.hole);
         assert_eq!((18, 1042), (layout.picture.y, layout.picture.height));
         assert_eq!(1111, layout.picture.width);
         assert!(layout.picture.x >= layout.hole.x && layout.picture.right() <= layout.hole.right());
@@ -333,32 +376,32 @@ mod tests {
         );
     }
 
-    /// A phone of 19.5:9 (2340 x 1080): the sides stretched to the edges.
+    /// 2160 x 1080: the sides stretched to the edges.
     #[test]
     fn a_wider_view_stretches_the_sides() {
-        let layout = lay_out(&full_hd(), 2340, 1080, Rim::Over, SQUARE).unwrap();
-        assert_eq!(place(450, 0, 1440, 1080), layout.area);
-        assert_eq!(place(0, 0, 450, 1080), layout.left);
+        let layout = lay_out(&full_hd(), 2160, 1080, Rim::Over, FOUR_THREE).unwrap();
+        assert_eq!(place(360, 0, 1440, 1080), layout.area);
+        assert_eq!(place(0, 0, 360, 1080), layout.left);
         assert_eq!(0, layout.side_bar);
     }
 
-    /// 32:9: the sides stretched twice, black bars beyond.
+    /// 32:9: the sides stretched as far as they go, black bars beyond.
     #[test]
     fn a_very_wide_view_has_bars() {
-        let layout = lay_out(&full_hd(), 3840, 1080, Rim::Over, SQUARE).unwrap();
-        assert_eq!((480, 480), (layout.left.width, layout.right.width));
-        assert_eq!(720, layout.side_bar);
-        assert_eq!((720, 1200), (layout.left.x, layout.area.x));
-        assert_eq!(3120, layout.right.right());
+        let layout = lay_out(&full_hd(), 3840, 1080, Rim::Over, FOUR_THREE).unwrap();
+        assert_eq!((372, 372), (layout.left.width, layout.right.width));
+        assert_eq!(828, layout.side_bar);
+        assert_eq!((828, 1200), (layout.left.x, layout.area.x));
+        assert_eq!(3012, layout.right.right());
     }
 
     /// 16:10 keeps a bezel with narrower sides; 4:3 and portrait have none.
     #[test]
     fn a_narrower_view_shrinks_the_sides_then_drops_the_bezel() {
-        let layout = lay_out(&full_hd(), 1680, 1050, Rim::Over, SQUARE).unwrap();
+        let layout = lay_out(&full_hd(), 1680, 1050, Rim::Over, FOUR_THREE).unwrap();
         assert_eq!(1400, layout.area.width);
         assert_eq!(140, layout.left.width);
-        assert_eq!(None, lay_out(&full_hd(), 1440, 1080, Rim::Over, SQUARE));
+        assert_eq!(None, lay_out(&full_hd(), 1440, 1080, Rim::Over, FOUR_THREE));
         assert_eq!(None, lay_out(&full_hd(), 1080, 2340, Rim::Over, SQUARE));
         assert_eq!(None, lay_out(&full_hd(), 0, 0, Rim::Over, SQUARE));
     }
@@ -366,7 +409,7 @@ mod tests {
     /// An eye of Full SBS on a 1920 x 1080 window is 960 x 1080: no room for the sides.
     #[test]
     fn an_eye_of_full_sbs_is_laid_out_on_its_own() {
-        assert_eq!(None, lay_out(&full_hd(), 960, 1080, Rim::Over, SQUARE));
+        assert_eq!(None, lay_out(&full_hd(), 960, 1080, Rim::Over, FOUR_THREE));
         // An eye of Half SBS is laid out at the window's size, then squeezed with its picture.
         assert!(lay_out(&full_hd(), 1920, 1080, Rim::Over, SQUARE).is_some());
     }
@@ -388,14 +431,19 @@ mod tests {
         assert_eq!(layout.hole.height, 960);
         assert_eq!(995, layout.area.height);
         assert_eq!(42, layout.area.y);
-        // Five times: the bezel goes past the top and the bottom of the view. On 16:9 its sides
-        // no longer fit (they would shrink below half), so there is none; a phone has room.
+        // Five times: the bezel goes past the top and the bottom of the view. A 4:3 picture
+        // leaves no room for the sides on 16:9 (they would shrink below half); a squeezed one
+        // does.
+        let five_4_3 = Picture {
+            aspect: 4.0 / 3.0,
+            height: Some(1200),
+        };
+        assert_eq!(None, lay_out(&geometry, 1920, 1080, Rim::Around, five_4_3));
         let five = Picture {
             aspect: 256.0 / 240.0,
             height: Some(1200),
         };
-        assert_eq!(None, lay_out(&geometry, 1920, 1080, Rim::Around, five));
-        let layout = lay_out(&geometry, 2340, 1080, Rim::Around, five).unwrap();
+        let layout = lay_out(&geometry, 1920, 1080, Rim::Around, five).unwrap();
         assert_eq!(1200, layout.picture.height);
         assert!(
             layout.area.y < 0 && layout.area.bottom() > 1080,

@@ -459,22 +459,26 @@ mod tests {
             },
             geometry.hole
         );
-        // Twice the size, the sides stretched twice more.
-        let layout = layout::lay_out(&geometry, 40, 18, Rim::Over, Picture::filling(1.0)).unwrap();
-        assert_eq!((8, 0), (layout.left.width, layout.side_bar));
+        // Twice the size: the sides stretched as far as they go, black bars beyond.
+        let layout =
+            layout::lay_out(&geometry, 40, 18, Rim::Over, Picture::filling(4.0 / 3.0)).unwrap();
+        assert_eq!((6, 2), (layout.left.width, layout.side_bar));
         let picture = compose(&image, &geometry, &layout).unwrap();
-        assert_eq!((40, 18), (picture.width, picture.height));
+        assert_eq!((36, 18), (picture.width, picture.height));
         assert!(picture.is_whole());
         let at = |x: u32, y: u32| {
             let index = ((y * picture.width + x) * 4) as usize;
             &picture.rgba[index..index + 4]
         };
         assert_eq!(&[255, 0, 0, 255], at(0, 9));
-        assert_eq!(&[255, 0, 0, 255], at(39, 9));
+        assert_eq!(&[255, 0, 0, 255], at(35, 9));
         // The middle of the hole stays transparent, its colour not bled from the sides.
-        assert_eq!(0, at(20, 9)[3]);
+        assert_eq!(0, at(18, 9)[3]);
         // The rim is opaque at the area's edge.
-        assert_eq!(255, at(u32::try_from(layout.area.x).unwrap(), 0)[3]);
+        assert_eq!(
+            255,
+            at(u32::try_from(layout.area.x - layout.side_bar).unwrap(), 0)[3]
+        );
     }
 
     #[test]
@@ -513,7 +517,7 @@ mod tests {
             bezel: smb,
             rim: Rim::Around,
             view: (32, 18),
-            picture_aspect: 1.0,
+            picture_aspect: 10.0 / 7.0,
         };
         let mut shown = None;
         for _ in 0..500 {
