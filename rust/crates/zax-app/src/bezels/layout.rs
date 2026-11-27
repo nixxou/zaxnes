@@ -19,8 +19,12 @@ pub const MIN_SHRINK: f32 = 0.5;
 /// A bezel laid out in a view, in pixels of the view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Layout {
-    /// Where the bezel's 4:3 area, and so the picture, goes.
+    /// Where the bezel's 4:3 area goes: the picture when the rim passes over it.
     pub picture: Rect,
+    /// Where its hole goes, the 4:3 area less the rim where it is thinnest on each side: the
+    /// picture when it goes inside the rim, which then hides nothing of it there (owner
+    /// request).
+    pub hole: Rect,
     /// Where its left side goes.
     pub left: Rect,
     /// Where its right side goes.
@@ -73,7 +77,15 @@ pub fn lay_out(geometry: &Geometry, width: usize, height: usize) -> Option<Layou
     .min(room);
     let bar = room - side;
     let x = bar + side;
+    let at = |offset: usize| (offset as f32 * scale).round() as usize;
+    let hole = Rect {
+        x: x + at(geometry.hole.x - geometry.picture.x),
+        y: at(geometry.hole.y),
+        width: at(geometry.hole.width).min(picture_width),
+        height: at(geometry.hole.height).min(height),
+    };
     Some(Layout {
+        hole,
         picture: Rect {
             x,
             y: 0,
@@ -131,6 +143,16 @@ mod tests {
         assert_eq!((1120, 160), (layout.right.x, layout.right.width));
         assert_eq!(0, layout.bar);
         assert_eq!(1280, layout.bezel().width);
+        // The hole x 272 to 1648, y 18 to 1059 of the bezel, at two thirds.
+        assert_eq!(
+            Rect {
+                x: 181,
+                y: 12,
+                width: 918,
+                height: 695
+            },
+            layout.hole
+        );
     }
 
     /// A phone of 19.5:9 (2340 x 1080): the sides stretched to the edges.

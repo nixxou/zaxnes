@@ -250,7 +250,7 @@ setting_ids! {
     VideoHdPack2d => "video.hd_pack_2d",
     VideoHdPack3d => "video.hd_pack_3d",
     // Lot BEZELS (owner request, 2026-11-27): the game's bezel of The Bezel Project around the
-    // picture, and whether its rim passes over the edges of the picture.
+    // picture, and where its rim goes: around the picture, over its edges, or nowhere.
     VideoBezel => "video.bezel",
     VideoBezelRim => "video.bezel_rim",
     VideoSignalKind => "video.signal_kind",

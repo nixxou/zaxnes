@@ -436,16 +436,25 @@ fn draw_side_by_side(ui: &Ui, host: &mut AppHost) {
     }
     // Lot HD-PACK (owner request, 2026-11-26): the game's Mesen HD pack.
     ui.separator();
-    // Lot BEZELS (owner request, 2026-11-27): the game's bezel and its rim.
-    for id in [
-        SettingId::VideoHdPack2d,
-        SettingId::VideoBezel,
-        SettingId::VideoBezelRim,
-    ] {
+    // Lot BEZELS (owner request, 2026-11-27): the game's bezel, and its rim's submenu.
+    for id in [SettingId::VideoHdPack2d, SettingId::VideoBezel] {
         let on = host.settings().get(id).as_bool();
         let label = crate::ui::text::label_of(catalogue::descriptor(id));
         if ui.menu_item_config(&label).selected(on).build() {
             host.update_settings(|model| model.set(id, SettingValue::Bool(!on)));
+        }
+    }
+    let id = SettingId::VideoBezelRim;
+    let descriptor = catalogue::descriptor(id);
+    let current = host.settings().get(id).as_int();
+    if let Some(_submenu) = ui.begin_menu(crate::ui::text::label_of(descriptor)) {
+        for option in descriptor.domain().options().unwrap_or_default() {
+            #[allow(clippy::cast_possible_truncation)] // 0 to 2.
+            let value = option.value as i32;
+            let label = crate::ui::text::label_of_option(&option.label);
+            if ui.menu_item_config(&label).selected(value == current).build() {
+                host.update_settings(|model| model.set(id, SettingValue::Enum(value)));
+            }
         }
     }
 }

@@ -549,7 +549,10 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("setting.video.emphasis_3d", "Accentuation des couleurs en 3D"),
     ("setting.video.hd_pack_2d", "Pack HD en 2D"),
     ("setting.video.bezel", "Bezel"),
-    ("setting.video.bezel_rim", "Rebord du bezel sur l'image"),
+    ("setting.video.bezel_rim", "Rebord du bezel"),
+    ("option.Around the picture", "Autour de l'image"),
+    ("option.Over the picture", "Sur l'image"),
+    ("option.Hidden", "Masqué"),
     ("setting.video.hd_pack_3d", "Pack HD en 3D"),
     ("setting.emu.builtin_patches", "Patchs de ROM intégrés (au prochain chargement)"),
     ("setting.emu.tv_mode", "Région vidéo"),
@@ -929,9 +932,12 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ),
     (
         "detail.video.bezel_rim",
-        "Le rebord du bezel passe sur les bords de l'image, comme sur un téléviseur. \
-         Désactivé, l'image se voit en entier, encadrée par le reste du bezel. Réglable pour \
-         un seul jeu. Par défaut : activé.",
+        "Où va le rebord du bezel, le bord de son écran. Autour de l'image : l'image est \
+         calée dans le rebord là où il est le plus fin, pour qu'il n'en cache rien à ces \
+         endroits (ce que l'overscan laisse se voit en entier). Sur l'image : l'image remplit \
+         l'écran 4:3 du bezel et le rebord passe sur ses bords, comme sur un téléviseur et \
+         dans RetroArch. Masqué : le rebord est retiré et l'image remplit l'écran 4:3. \
+         Réglable pour un seul jeu. Par défaut : autour de l'image.",
     ),
     (
         "detail.video.hd_pack_2d",

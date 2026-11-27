@@ -820,7 +820,10 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("setting.video.hd_pack_2d", "HD pack in 2D"),
     ("setting.video.hd_pack_3d", "HD pack in 3D"),
     ("setting.video.bezel", "Bezel"),
-    ("setting.video.bezel_rim", "Bezel rim over the picture"),
+    ("setting.video.bezel_rim", "Bezel rim"),
+    ("option.Around the picture", "Around the picture"),
+    ("option.Over the picture", "Over the picture"),
+    ("option.Hidden", "Hidden"),
     ("setting.emu.builtin_patches", "Built-in ROM patches (at the next ROM load)"),
     ("setting.audio.volume", "Master volume"),
     ("setting.audio.bg_music", "Menu music"),
@@ -985,9 +988,12 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ),
     (
         "detail.video.bezel_rim",
-        "The rim of the bezel passes over the edges of the picture, as on a television. Off, \
-         the whole picture shows, framed by the rest of the bezel. Can be set for one game. \
-         Default: on.",
+        "Where the rim of the bezel, the edge of its screen, goes. Around the picture: the \
+         picture is fitted inside the rim where it is thinnest, so that it hides nothing of it \
+         there (what the overscan leaves shows whole). Over the picture: the picture fills the \
+         bezel's 4:3 screen and the rim passes over its edges, as on a television and in \
+         RetroArch. Hidden: the rim is taken off and the picture fills the 4:3 screen. Can be \
+         set for one game. Default: around the picture.",
     ),
     (
         "detail.video.hd_pack_2d",

@@ -3013,26 +3013,38 @@ fn video_hd_pack(out: &mut Vec<SettingDescriptor>) {
 }
 
 /// Lot BEZELS (owner request, 2026-11-27): the game's bezel of The Bezel Project around the
-/// picture, off by default; its rim over the edges of the picture, on as the bezels are drawn.
-/// Not exposed to Lua.
+/// picture, off by default; and its rim: the picture fitted inside it where it is thinnest, so
+/// that it hides nothing there (the default, owner request: overscan set or not), over the
+/// picture's edges as RetroArch draws it, or taken off. Not exposed to Lua.
 fn video_bezel(out: &mut Vec<SettingDescriptor>) {
-    for (id, default, label) in [
-        (SettingId::VideoBezel, false, "Bezel"),
-        (SettingId::VideoBezelRim, true, "Bezel rim over the picture"),
-    ] {
-        out.push(
-            SettingDescriptor::new(
-                id,
-                SettingKind::Bool,
-                SettingValue::Bool(default),
-                SettingScope::User,
-                SettingEffect::Immediate,
-                SettingTheme::Video,
-            )
-            .with_domain(Domain::switch())
-            .with_label(label),
-        );
-    }
+    out.push(
+        SettingDescriptor::new(
+            SettingId::VideoBezel,
+            SettingKind::Bool,
+            SettingValue::Bool(false),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Video,
+        )
+        .with_domain(Domain::switch())
+        .with_label("Bezel"),
+    );
+    out.push(
+        SettingDescriptor::new(
+            SettingId::VideoBezelRim,
+            SettingKind::Enum,
+            SettingValue::Enum(0),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Video,
+        )
+        .with_domain(Domain::choice(vec![
+            opt(0, "Around the picture"),
+            opt(1, "Over the picture"),
+            opt(2, "Hidden"),
+        ]))
+        .with_label("Bezel rim"),
+    );
 }
 
 fn video_signal(out: &mut Vec<SettingDescriptor>) {
