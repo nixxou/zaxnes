@@ -50,6 +50,25 @@ Cible de compilation : `G:/3DSen/tgt-scaling` (TMP/TEMP dedans, `-j 4`). Plan d'
 - SBS : le multiple entier se calcule sur `view_size` (la vue entière), pas sur l'œil.
 - 3D libretro : pas de PAR.
 
+## Vérification automatique
+
+ROM de test maison (idée du propriétaire, 2026-11-27) : `tools/scaling_test/make_roms.py <dossier>`
+écrit « Scaling Test (USA|Europe|Russia).nes » (NROM, en-tête NES 2.0 NTSC/PAL/Dendy, tuiles
+unies toutes différentes de leurs voisines, aucun pixel de fond). `tools/scaling_test/check.py
+<zaxnes.exe> <dossier des ROM> <dossier de travail> [cas...]` lance un smoke test par cas (données
+neuves, `--smoke-shot`) et mesure la capture : taille de l'image, taille d'une tuile, lignes
+affichées, PAR, échelle entière, part de pixels mélangés. 19 cas, OpenGL + Vulkan + DX12 (binaire
+compilé avec `--features bundled,shaders`) : tous verts le 2026-11-27. Python avec PIL (sans `-I`).
+
+## Constats en passant
+
+- Lancement en ligne de commande cassé dans `dev` (b37ccfce, « 2D Mode » retiré) : corrigé ici
+  (2b87520e), à reporter.
+- Couture des deux triangles du quad de l'image 2D : une dizaine de pixels isolés sur la
+  diagonale, dans tous les modes (déjà avant ce lot).
+- Cible de compilation : 44 Go à force de builds (tests, clippy, features) → G: plein ; compiler
+  avec `CARGO_INCREMENTAL=0`.
+
 ## État courant
 
-- Étapes 1 à 4 codées, tests en cours (`G:/3DSen/tgt-scaling/test4.log`).
+- Étapes 1 à 4 codées, testées (cargo + vérification visuelle automatique), committées.
