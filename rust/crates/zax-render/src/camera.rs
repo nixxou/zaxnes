@@ -85,6 +85,17 @@ pub struct CameraStateData {
 
 /// Everything a frame needs from the camera: the eye, the scene-frame basis, the aimed point,
 /// the view-projection matrix and the HUD plane (SPEC-06 §3.2, §3.3, §3.12).
+/// Where the head-on 2D picture goes in its view, when it does not fill the height centred
+/// (Rust-only, lot BEZELS: the hole of a bezel drawn around it).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PictureFrame {
+    /// The height of the picture's visible rows, a fraction of the view's height.
+    pub height: f32,
+    /// How far the picture's centre is from the view's, a fraction of the view's height:
+    /// rightwards, then downwards.
+    pub offset: [f32; 2],
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct CameraView {
     /// The eye `E` in scene coordinates.
@@ -417,9 +428,17 @@ impl SceneCamera {
     /// (REQ-SCN-036) filling the height of a view of `aspect`. `clipping` is the game's, without
     /// the widescreen margins, which stay out of sight above and below. It ignores the setpoints,
     /// which a script may move, and leaves them alone for the return to 3D. `tilt` (degrees, as
-    /// the angles) turns it about the picture's centre: the pull of the head-on picture.
+    /// the angles) turns it about the picture's centre: the pull of the head-on picture. `frame`,
+    /// when given, puts the rows at that height and place instead of filling the height, centred
+    /// (lot BEZELS).
     #[must_use]
-    pub fn picture_view(&self, clipping: Vec4F, aspect: f32, tilt: Vector3) -> CameraView {
+    pub fn picture_view(
+        &self,
+        clipping: Vec4F,
+        aspect: f32,
+        tilt: Vector3,
+        frame: Option<PictureFrame>,
+    ) -> CameraView {
         let mut flat = self.clone();
         // The subjective view looks exactly along its axis, with no aimed point (REQ-SCN-010).
         flat.mode = CameraMode::Fpv;
@@ -432,6 +451,16 @@ impl SceneCamera {
         let half_angle = self.fov * std::f32::consts::PI / 180.0 / 2.0;
         let width_fit = (rect.max_x - rect.min_x).max(1.0) / 2.0 / (half_angle.tan() * aspect);
         flat.distance = flat.distance.max(width_fit);
+        if let Some(frame) = frame.filter(|frame| frame.height > 0.0) {
+            // The rows a fraction of the height: the camera that much further. The view's
+            // height then spans the rows' height over the fraction, in scene units; the picture
+            // moves by the offset when the camera moves the other way.
+            let rows = self.picture_framing(clipping).1 * 2.0 * half_angle.tan();
+            flat.distance /= frame.height;
+            let view_height = rows / frame.height;
+            flat.target.x -= frame.offset[0] * view_height;
+            flat.target.y += frame.offset[1] * view_height;
+        }
         flat.build_view(Vec4F::new(0.0, 0.0, 0.0, 0.0), aspect)
     }
 

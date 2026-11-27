@@ -692,6 +692,7 @@ impl SceneRenderer {
                 scene.picture_clipping(),
                 aspect,
                 crate::numerics::Vector3::new(scene.picture_tilt[0], scene.picture_tilt[1], 0.0),
+                scene.picture_frame,
             )
         } else {
             scene.framed_view(scene.camera.build_view(scene.view_clipping(), aspect))

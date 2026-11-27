@@ -1163,6 +1163,16 @@ impl Running {
             scene.picture_framed =
                 scene_aspect.is_some() && !(scene.two_dimensional_mode && scene.picture_head_on);
         }
+        // Lot BEZELS: a slang preset that places the 2D picture itself (and may draw a bezel of
+        // its own) leaves no room for the game's bezel.
+        #[cfg(feature = "shaders")]
+        let shader_places_picture = self
+            .window
+            .wgpu()
+            .and_then(zax_platform::wgpu_display::WgpuDisplay::shader_lines)
+            .is_some();
+        #[cfg(not(feature = "shaders"))]
+        let shader_places_picture = false;
         #[cfg(feature = "shaders")]
         let (scene_width, scene_height) = match self
             .window
@@ -1206,12 +1216,73 @@ impl Running {
             emulated,
             self.state.last_render_size == (scene_width, scene_height),
         ) && !self.state.picture_between;
+        self.update_bezel(shader_places_picture);
         Ok(ViewPlan {
             view_height,
             view_bottom,
             size: (scene_width, scene_height),
             skip,
         })
+    }
+
+    /// Lot BEZELS (owner request, 2026-11-27): the game's bezel this frame, when the option is
+    /// on, the game has one, its 2D picture is seen head on and at rest (a camera moved off it
+    /// takes the bezel away) and not in widescreen, and no slang preset places the picture
+    /// itself. Puts the picture in its hole and hands the interface what it draws.
+    fn update_bezel(&mut self, shader_places_picture: bool) {
+        use crate::bezels::layout::Rim;
+        use crate::bezels::show::{BezelShow, Wanted};
+        let settings = self.host.settings();
+        let on = settings.get(SettingId::VideoBezel).as_bool();
+        let rim = Rim::from_setting(settings.get(SettingId::VideoBezelRim).as_int());
+        let scene = self.host.scene();
+        let none = |value: f32| value.abs() < f32::EPSILON;
+        let at_rest = scene.two_dimensional_mode
+            && scene.picture_head_on
+            && scene.picture_tilt.iter().all(|tilt| none(*tilt))
+            && none(scene.margin)
+            && none(scene.margin_y);
+        let picture_aspect = scene.picture_aspect();
+        let bezel = if on && at_rest && !shader_places_picture {
+            self.rom_bezel()
+        } else {
+            None
+        };
+        if bezel.is_none() && self.state.bezels.is_none() {
+            return;
+        }
+        let root = self.host.paths().root.clone();
+        let show = self.state.bezels.get_or_insert_with(|| BezelShow::new(root));
+        let wanted = bezel.map(|bezel| Wanted {
+            bezel,
+            rim,
+            view: self.state.view_size,
+            picture_aspect,
+        });
+        let shown = show.update(wanted);
+        let updates = show.take_picture_updates();
+        self.host.scene_mut().picture_frame = shown.map(|(frame, _)| frame);
+        self.ui
+            .set_bezel(shown.map(|(_, shown)| (shown, self.state.view_size)), updates);
+    }
+
+    /// Lot BEZELS: the bezel of the ROM in play, looked up when the ROM changes.
+    fn rom_bezel(&mut self) -> Option<crate::bezels::Bezel> {
+        let path = self.host.current_rom_path()?.to_owned();
+        if let Some((known, bezel)) = &self.state.bezel_of_rom {
+            if *known == path {
+                return *bezel;
+            }
+        }
+        let bezel = self
+            .host
+            .current_rom_data_crc()
+            .and_then(crate::bezels::Bezel::of_rom);
+        // Not cached before the ROM's CRC is known (a launch fills it).
+        if self.host.current_rom_data_crc().is_some() {
+            self.state.bezel_of_rom = Some((path, bezel));
+        }
+        bezel
     }
 
     /// Runs `operation` on the interface with the frame it is drawn for.
@@ -2530,6 +2601,10 @@ struct RunState {
     eyes: [Option<EyePicture>; 2],
     /// Lot SBS: the picture of the right eye, made the first time one is drawn.
     right_view: Option<SceneView>,
+    /// Lot BEZELS: the game's bezel, made the first time one is wanted.
+    bezels: Option<crate::bezels::show::BezelShow>,
+    /// Lot BEZELS: the bezel of the ROM of this path, looked up once per ROM.
+    bezel_of_rom: Option<(String, Option<crate::bezels::Bezel>)>,
     /// Whether `right_view` holds this frame's right eye.
     right_rendered: bool,
 }
@@ -2591,6 +2666,8 @@ impl RunState {
             last_render: Duration::ZERO,
             eyes: [None, None],
             right_view: None,
+            bezels: None,
+            bezel_of_rom: None,
             right_rendered: false,
         }
     }

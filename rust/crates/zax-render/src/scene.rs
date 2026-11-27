@@ -330,6 +330,9 @@ pub struct SceneState {
     /// The tilt of the head-on picture, `(rx, ry)` in degrees: the pull of a camera rotation
     /// before the picture gives way to the camera (Rust-only, owner request).
     pub picture_tilt: [f32; 2],
+    /// Where the head-on picture goes in the view, when not filling its height centred
+    /// (Rust-only, lot BEZELS: the hole of the game's bezel).
+    pub picture_frame: Option<crate::camera::PictureFrame>,
     /// The sides of the 2D picture the head-on view leaves out besides the profile's clipping,
     /// `(left, bottom, right, top)` in scene units: the overscan in Resize (Rust-only, owner
     /// request), the rest enlarged to fill the view.
@@ -382,6 +385,7 @@ impl Default for SceneState {
             two_dimensional_mode: false,
             picture_head_on: false,
             picture_tilt: [0.0; 2],
+            picture_frame: None,
             picture_crop: Self::NO_PICTURE_CROP,
             picture_framed: false,
             picture_shift: None,

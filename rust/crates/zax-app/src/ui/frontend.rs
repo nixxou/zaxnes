@@ -91,6 +91,9 @@ pub struct ImguiFrontend {
     pictures: Vec<PictureUpdate>,
     /// Lot SBS: how the interface is shown (0 one picture, 1 Half SBS, 2 Full SBS).
     stereo: u8,
+    /// Lot BEZELS: the game's bezel to draw under the interface, and the size of the view it is
+    /// laid out in.
+    bezel: Option<(crate::bezels::show::Shown, (i32, i32))>,
     /// The drawable's width of the last frame built, the window the GL renderer splits.
     window_width: i32,
     /// The ROM folder of the command line (`--roms`), which wins over the options.
@@ -238,6 +241,7 @@ impl ImguiFrontend {
             keyboard_pad: KeyboardPad::new(),
             pictures: Vec::new(),
             stereo: 0,
+            bezel: None,
             window_width: 0,
             roms_option,
             roms_setting: roms_setting(host),
@@ -581,7 +585,11 @@ impl ImguiFrontend {
         let shown = self.console_shown();
         let device = self.device;
         let desktop_modal = self.ui.state.is_modal();
+        let bezel = self.bezel_shown();
         let ui = self.context.new_frame();
+        if let Some((shown, view, top)) = bezel {
+            draw_bezel(ui, &shown, view, top);
+        }
         let mut open_console = false;
         let mut leave_console = false;
         if let Some(handheld) = &mut self.handheld {
@@ -763,6 +771,25 @@ impl ImguiFrontend {
         self.platform.set_stereo(stereo);
     }
 
+    /// Lot BEZELS: the game's bezel the next frames draw (none for no bezel), laid out in a view
+    /// of `view`'s size, and the changes of its picture.
+    pub fn set_bezel(
+        &mut self,
+        bezel: Option<(crate::bezels::show::Shown, (i32, i32))>,
+        updates: Vec<PictureUpdate>,
+    ) {
+        self.bezel = bezel;
+        self.pictures.extend(updates);
+    }
+
+    /// Lot BEZELS: the bezel drawn this frame, with its view's size and how far down the window
+    /// it starts: none while the game is not on screen.
+    fn bezel_shown(&self) -> Option<(crate::bezels::show::Shown, (i32, i32), f32)> {
+        self.bezel
+            .filter(|_| self.game_on_screen())
+            .map(|(shown, view)| (shown, view, self.chrome_height()))
+    }
+
     /// The changes of the interface's pictures since the last call, for a renderer that is not
     /// the front end's own (wgpu).
     pub fn take_picture_updates(&mut self) -> Vec<PictureUpdate> {
@@ -902,6 +929,39 @@ fn roms_directory(host: &AppHost, option: Option<&str>) -> PathBuf {
     std::path::absolute(&directory).unwrap_or(directory)
 }
 
+/// Lot BEZELS: the game's bezel under the interface: black where the view shows no picture (the
+/// sides, the bars, above and below the bezel), then the bezel itself, `shown` laid out in a view
+/// of `view`'s size whose top is `top` points down the window (under the menu bar). The
+/// interface's width is the view's (an eye's in side-by-side, which it is drawn in).
+#[allow(clippy::cast_precision_loss)] // Pixel counts of a screen, far below 2^24.
+fn draw_bezel(ui: &imgui::Ui, shown: &crate::bezels::show::Shown, view: (i32, i32), top: f32) {
+    let layout = &shown.layout;
+    let size = ui.io().display_size;
+    let scale = size[0] / view.0.max(1) as f32;
+    let point = |x: i32, y: i32| [x as f32 * scale, top + y as f32 * scale];
+    let list = ui.get_background_draw_list();
+    let black = [0.0, 0.0, 0.0, 1.0];
+    let (width, height) = view;
+    let area = layout.area;
+    for (from, to) in [
+        (point(0, 0), point(area.x, height)),
+        (point(area.right(), 0), point(width, height)),
+        (point(area.x, 0), point(area.right(), area.y)),
+        (point(area.x, area.bottom()), point(area.right(), height)),
+    ] {
+        if to[0] > from[0] && to[1] > from[1] {
+            list.add_rect(from, to, black).filled(true).build();
+        }
+    }
+    let bezel = layout.bezel();
+    list.add_image(
+        imgui::TextureId::new(crate::bezels::show::BEZEL_PICTURE_ID),
+        point(bezel.x, bezel.y),
+        point(bezel.right(), bezel.bottom()),
+    )
+    .build();
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -947,3 +1007,4 @@ mod tests {
         );
     }
 }
+

@@ -69,7 +69,7 @@ fn the_picture_seen_head_on_fills_the_height_of_the_view() {
         camera.current_mut().angles = Vector3::new(20.0, -35.0, 5.0);
         camera.snap_to_setpoints();
         let before = camera.clone();
-        let view = camera.picture_view(clipping, aspect, zax_render::numerics::Vector3::ZERO);
+        let view = camera.picture_view(clipping, aspect, zax_render::numerics::Vector3::ZERO, None);
         assert_eq!(before, camera);
         // The first visible row at the top edge, the last at the bottom one, centred.
         let (_, top) = projected(&view, centre, top_y);
@@ -1021,4 +1021,30 @@ fn the_reset_frames_the_picture_like_the_2d_view_when_asked() {
     // A script's reset keeps 3dSen's framing.
     camera.reset_view_as_three_d_sen();
     assert!((camera.current().distance() - three_d_sen).abs() < 1e-2);
+}
+
+/// Lot BEZELS: a frame puts the picture's rows at a fraction of the view's height and moves
+/// their centre (rightwards and downwards, in fractions of the height).
+#[test]
+fn a_frame_puts_the_head_on_picture_where_it_says() {
+    let aspect = 16.0 / 9.0;
+    let clipping = Vec4F::new(0.0, 0.0, 0.0, 0.0);
+    let camera = SceneCamera::new();
+    let frame = camera::PictureFrame {
+        height: 0.5,
+        offset: [0.1, 0.05],
+    };
+    let view = camera.picture_view(clipping, aspect, Vector3::ZERO, Some(frame));
+    let (_, top) = projected(&view, 128.0, 240.0);
+    let (_, bottom) = projected(&view, 128.0, 8.0);
+    let (centre_x, centre_y) = projected(&view, 128.0, 124.0);
+    // Half the height (one unit of NDC), its centre 0.05 of the height down (0.1 of NDC).
+    close(0.4, top, 0.0001);
+    close(-0.6, bottom, 0.0001);
+    close(-0.1, centre_y, 0.0001);
+    // 0.1 of the height rightwards: 0.2 of NDC over the aspect.
+    close(0.2 / aspect, centre_x, 0.0001);
+    // No frame: the height filled, centred, as before.
+    let filled = camera.picture_view(clipping, aspect, Vector3::ZERO, None);
+    close(1.0, projected(&filled, 128.0, 240.0).1, 0.0001);
 }
