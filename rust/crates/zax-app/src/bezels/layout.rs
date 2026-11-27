@@ -1,14 +1,21 @@
-//! Where a bezel goes in a view (lot BEZELS, owner rules of 2026-11-27).
+//! Where a bezel and the picture go in a view (lot BEZELS, owner rules of 2026-11-27).
 //!
-//! The bezel is scaled to the height of the view; its 4:3 area holds the picture, at the bezel's
-//! own scale. Its two sides fill what is left of the width: at their own width on a view as wide
-//! as the bezel (16:9 for the project's), stretched on a wider view up to [`MAX_STRETCH`] times,
+//! The picture goes in the bezel's hole (the rim around it, where it is thinnest: it hides
+//! nothing of the picture there) or in its 4:3 area (the rim over it, or hidden). By default the
+//! bezel is scaled to the height of the view; a picture of a height of its own (the integer
+//! scaling to come, `docs/SCALING-PLAN.md`) scales the bezel to it instead, which can leave black
+//! bands above and below, or put the bezel's top and bottom out of the view. The picture keeps
+//! the aspect it is given (its pixel aspect and what the overscan leaves), centred where it
+//! goes.
+//!
+//! The bezel's two sides fill what is left of the width: at their own width on a view as wide as
+//! the bezel (16:9 for the project's), stretched on a wider view up to [`MAX_STRETCH`] times,
 //! with black bars beyond; narrowed on a narrower one down to [`MIN_SHRINK`] times their width,
 //! with no bezel at all beyond (4:3, portrait). Each view is laid out on its own: an eye of the
 //! side-by-side output has its own (an eye of Half SBS is laid out at the window's size and
 //! squeezed with its picture).
 
-use super::geometry::{Geometry, Rect};
+use super::geometry::Geometry;
 
 /// How much wider than their own width the sides may be stretched.
 pub const MAX_STRETCH: f32 = 2.0;
@@ -16,55 +23,180 @@ pub const MAX_STRETCH: f32 = 2.0;
 /// How much narrower than their own width the sides may be.
 pub const MIN_SHRINK: f32 = 0.5;
 
-/// A bezel laid out in a view, in pixels of the view.
+/// Where the rim goes (`video.bezel_rim`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Rim {
+    /// Around the picture: the picture fills the hole.
+    Around,
+    /// Over the picture's edges: the picture fills the 4:3 area.
+    Over,
+    /// Taken off: the picture fills the 4:3 area.
+    Hidden,
+}
+
+impl Rim {
+    /// The rim `video.bezel_rim` asks for.
+    #[must_use]
+    pub const fn from_setting(value: i32) -> Self {
+        match value {
+            1 => Self::Over,
+            2 => Self::Hidden,
+            _ => Self::Around,
+        }
+    }
+}
+
+/// What the picture to show is.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Picture {
+    /// Its width over its height, as shown (its pixel aspect, what the overscan leaves).
+    pub aspect: f32,
+    /// Its height in pixels of the view when it has one of its own (an integer scaling), else
+    /// `None`: as high as the bezel lets it in the view.
+    pub height: Option<i32>,
+}
+
+impl Picture {
+    /// A picture of `aspect`, as high as the view lets it.
+    #[must_use]
+    pub const fn filling(aspect: f32) -> Self {
+        Self {
+            aspect,
+            height: None,
+        }
+    }
+}
+
+/// A rectangle of the view, in pixels; it may start above or left of the view, or end past it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Place {
+    /// Its left column.
+    pub x: i32,
+    /// Its top row.
+    pub y: i32,
+    /// Its width.
+    pub width: i32,
+    /// Its height.
+    pub height: i32,
+}
+
+impl Place {
+    /// The column just right of it.
+    #[must_use]
+    pub const fn right(&self) -> i32 {
+        self.x + self.width
+    }
+
+    /// The row just under it.
+    #[must_use]
+    pub const fn bottom(&self) -> i32 {
+        self.y + self.height
+    }
+}
+
+/// A bezel and its picture laid out in a view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Layout {
-    /// Where the bezel's 4:3 area goes: the picture when the rim passes over it.
-    pub picture: Rect,
-    /// Where its hole goes, the 4:3 area less the rim where it is thinnest on each side: the
-    /// picture when it goes inside the rim, which then hides nothing of it there (owner
-    /// request).
-    pub hole: Rect,
-    /// Where its left side goes.
-    pub left: Rect,
+    /// Where the bezel's 4:3 area goes.
+    pub area: Place,
+    /// Where its hole goes, the 4:3 area less the rim where it is thinnest on each side.
+    pub hole: Place,
+    /// Where the picture goes.
+    pub picture: Place,
+    /// Where the bezel's left side goes.
+    pub left: Place,
     /// Where its right side goes.
-    pub right: Rect,
-    /// The black bars left and right of the sides, each this wide (0 when none).
-    pub bar: usize,
+    pub right: Place,
+    /// The black bars left of the left side and right of the right one, each this wide (0 when
+    /// none).
+    pub side_bar: i32,
 }
 
 impl Layout {
     /// The whole bezel, sides included: what its scaled picture covers.
     #[must_use]
-    pub const fn bezel(&self) -> Rect {
-        Rect {
+    pub const fn bezel(&self) -> Place {
+        Place {
             x: self.left.x,
-            y: self.picture.y,
+            y: self.area.y,
             width: self.right.right() - self.left.x,
-            height: self.picture.height,
+            height: self.area.height,
         }
     }
 }
 
-/// Where `geometry`'s bezel goes in a view of `width` x `height`; `None` when the view is too
-/// narrow for it (its sides would shrink below [`MIN_SHRINK`]) or empty.
+/// Where the picture fits in `geometry`'s bezel: its rows and its height, in the bezel's pixels.
+fn target(geometry: &Geometry, rim: Rim) -> (usize, usize, usize, usize) {
+    match rim {
+        Rim::Around => (
+            geometry.hole.x,
+            geometry.hole.y,
+            geometry.hole.width,
+            geometry.hole.height,
+        ),
+        Rim::Over | Rim::Hidden => (
+            geometry.picture.x,
+            geometry.picture.y,
+            geometry.picture.width,
+            geometry.picture.height,
+        ),
+    }
+}
+
+/// The highest the picture can be with `geometry`'s bezel in a view `view_height` high, the
+/// whole bezel in the view: what an integer scaling picks its multiple under.
 #[must_use]
 #[allow(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
-    clippy::cast_sign_loss
+    clippy::cast_possible_wrap
 )] // Pixel counts of a screen, far below 2^24.
-pub fn lay_out(geometry: &Geometry, width: usize, height: usize) -> Option<Layout> {
-    if width == 0 || height == 0 || geometry.height == 0 {
+pub fn largest_picture_height(geometry: &Geometry, view_height: i32, rim: Rim) -> i32 {
+    if geometry.height == 0 {
+        return 0;
+    }
+    let (_, _, _, height) = target(geometry, rim);
+    (view_height as f32 * height as f32 / geometry.height as f32).floor() as i32
+}
+
+/// Where `geometry`'s bezel and `picture` go in a view of `width` x `height`; `None` when the
+/// view is too narrow for the bezel (its sides would shrink below [`MIN_SHRINK`]) or empty.
+#[must_use]
+#[allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap
+)] // Pixel counts of a screen, far below 2^24.
+pub fn lay_out(
+    geometry: &Geometry,
+    width: i32,
+    height: i32,
+    rim: Rim,
+    picture: Picture,
+) -> Option<Layout> {
+    if width <= 0
+        || height <= 0
+        || geometry.height == 0
+        || picture.aspect.is_nan()
+        || picture.aspect <= 0.0
+    {
         return None;
     }
-    let scale = height as f32 / geometry.height as f32;
-    let picture_width = (geometry.picture.width as f32 * scale).round() as usize;
-    if picture_width > width {
+    let (target_x, target_y, target_width, target_height) = target(geometry, rim);
+    let scale = match picture.height {
+        Some(wanted) if wanted > 0 && target_height > 0 => wanted as f32 / target_height as f32,
+        Some(_) => return None,
+        None => height as f32 / geometry.height as f32,
+    };
+    let at = |pixels: usize| (pixels as f32 * scale).round() as i32;
+    let bezel_height = at(geometry.height);
+    let top = (height - bezel_height) / 2;
+    let area_width = at(geometry.picture.width);
+    if area_width > width {
         return None;
     }
     let own_side = geometry.picture.x as f32 * scale;
-    let room = (width - picture_width) / 2;
+    let room = (width - area_width) / 2;
     let side = if own_side <= 0.0 {
         0
     } else {
@@ -72,47 +204,64 @@ pub fn lay_out(geometry: &Geometry, width: usize, height: usize) -> Option<Layou
         if ratio < MIN_SHRINK {
             return None;
         }
-        (own_side * ratio.min(MAX_STRETCH)).round() as usize
-    }
-    .min(room);
-    let bar = room - side;
-    let x = bar + side;
-    let at = |offset: usize| (offset as f32 * scale).round() as usize;
-    let hole = Rect {
-        x: x + at(geometry.hole.x - geometry.picture.x),
-        y: at(geometry.hole.y),
-        width: at(geometry.hole.width).min(picture_width),
-        height: at(geometry.hole.height).min(height),
+        ((own_side * ratio.min(MAX_STRETCH)).round() as i32).min(room)
+    };
+    let side_bar = room - side;
+    let area_x = side_bar + side;
+    let in_bezel = |x: usize, y: usize, w: usize, h: usize| Place {
+        x: area_x + at(x) - at(geometry.picture.x),
+        y: top + at(y),
+        width: at(w),
+        height: at(h),
+    };
+    let area = Place {
+        x: area_x,
+        y: top,
+        width: area_width,
+        height: bezel_height,
+    };
+    let hole = in_bezel(
+        geometry.hole.x,
+        geometry.hole.y,
+        geometry.hole.width,
+        geometry.hole.height,
+    );
+    let goes = in_bezel(target_x, target_y, target_width, target_height);
+    let picture_height = picture.height.unwrap_or(goes.height);
+    let picture_width = (picture_height as f32 * picture.aspect).round() as i32;
+    let picture = Place {
+        x: goes.x + (goes.width - picture_width) / 2,
+        y: goes.y + (goes.height - picture_height) / 2,
+        width: picture_width,
+        height: picture_height,
     };
     Some(Layout {
+        area,
         hole,
-        picture: Rect {
-            x,
-            y: 0,
-            width: picture_width,
-            height,
-        },
-        left: Rect {
-            x: bar,
-            y: 0,
+        picture,
+        left: Place {
+            x: side_bar,
+            y: top,
             width: side,
-            height,
+            height: bezel_height,
         },
-        right: Rect {
-            x: x + picture_width,
-            y: 0,
+        right: Place {
+            x: area_x + area_width,
+            y: top,
             width: side,
-            height,
+            height: bezel_height,
         },
-        bar,
+        side_bar,
     })
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::geometry::Rect;
     use super::*;
 
-    /// The project's 1920 x 1080 bezel: its 4:3 area x 240 to 1679.
+    /// The project's 1920 x 1080 bezel: its 4:3 area x 240 to 1679, its hole x 272 to 1648 and
+    /// y 18 to 1059.
     fn full_hd() -> Geometry {
         Geometry {
             width: 1920,
@@ -135,61 +284,123 @@ mod tests {
         }
     }
 
+    /// The 2D picture today: 256 x 240 square pixels.
+    const SQUARE: Picture = Picture::filling(256.0 / 240.0);
+
+    fn place(x: i32, y: i32, width: i32, height: i32) -> Place {
+        Place {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+
     #[test]
     fn a_16_9_view_takes_the_bezel_as_it_is() {
-        let layout = lay_out(&full_hd(), 1280, 720).unwrap();
-        assert_eq!((160, 960), (layout.picture.x, layout.picture.width));
-        assert_eq!((0, 160), (layout.left.x, layout.left.width));
-        assert_eq!((1120, 160), (layout.right.x, layout.right.width));
-        assert_eq!(0, layout.bar);
-        assert_eq!(1280, layout.bezel().width);
-        // The hole x 272 to 1648, y 18 to 1059 of the bezel, at two thirds.
-        assert_eq!(
-            Rect {
-                x: 181,
-                y: 12,
-                width: 918,
-                height: 695
-            },
-            layout.hole
+        let layout = lay_out(&full_hd(), 1280, 720, Rim::Over, SQUARE).unwrap();
+        assert_eq!(place(160, 0, 960, 720), layout.area);
+        assert_eq!(place(0, 0, 160, 720), layout.left);
+        assert_eq!(place(1120, 0, 160, 720), layout.right);
+        assert_eq!(0, layout.side_bar);
+        assert_eq!(place(0, 0, 1280, 720), layout.bezel());
+        assert_eq!(place(181, 12, 918, 695), layout.hole);
+        // Square pixels, the 4:3 area's height: 768 wide, centred.
+        assert_eq!(place(256, 0, 768, 720), layout.picture);
+    }
+
+    /// Around the picture: the picture fills the hole's height, so the rim hides nothing of it
+    /// where it is thinnest.
+    #[test]
+    fn around_the_picture_it_fits_the_hole() {
+        let layout = lay_out(&full_hd(), 1920, 1080, Rim::Around, SQUARE).unwrap();
+        assert_eq!(place(272, 18, 1377, 1042), layout.hole);
+        assert_eq!((18, 1042), (layout.picture.y, layout.picture.height));
+        assert_eq!(1111, layout.picture.width);
+        assert!(layout.picture.x >= layout.hole.x && layout.picture.right() <= layout.hole.right());
+        // A 4:3 picture is as wide as the hole, within a pixel.
+        let wide = lay_out(
+            &full_hd(),
+            1920,
+            1080,
+            Rim::Around,
+            Picture::filling(4.0 / 3.0),
+        )
+        .unwrap();
+        assert!(
+            (wide.picture.width - wide.hole.width).abs() <= 13,
+            "{wide:?}"
         );
     }
 
     /// A phone of 19.5:9 (2340 x 1080): the sides stretched to the edges.
     #[test]
     fn a_wider_view_stretches_the_sides() {
-        let layout = lay_out(&full_hd(), 2340, 1080).unwrap();
-        assert_eq!((450, 1440), (layout.picture.x, layout.picture.width));
-        assert_eq!((0, 450), (layout.left.x, layout.left.width));
-        assert_eq!(0, layout.bar);
+        let layout = lay_out(&full_hd(), 2340, 1080, Rim::Over, SQUARE).unwrap();
+        assert_eq!(place(450, 0, 1440, 1080), layout.area);
+        assert_eq!(place(0, 0, 450, 1080), layout.left);
+        assert_eq!(0, layout.side_bar);
     }
 
     /// 32:9: the sides stretched twice, black bars beyond.
     #[test]
     fn a_very_wide_view_has_bars() {
-        let layout = lay_out(&full_hd(), 3840, 1080).unwrap();
+        let layout = lay_out(&full_hd(), 3840, 1080, Rim::Over, SQUARE).unwrap();
         assert_eq!((480, 480), (layout.left.width, layout.right.width));
-        assert_eq!(720, layout.bar);
-        assert_eq!((720, 1200), (layout.left.x, layout.picture.x));
+        assert_eq!(720, layout.side_bar);
+        assert_eq!((720, 1200), (layout.left.x, layout.area.x));
         assert_eq!(3120, layout.right.right());
     }
 
     /// 16:10 keeps a bezel with narrower sides; 4:3 and portrait have none.
     #[test]
     fn a_narrower_view_shrinks_the_sides_then_drops_the_bezel() {
-        let layout = lay_out(&full_hd(), 1680, 1050).unwrap();
-        assert_eq!(1400, layout.picture.width);
+        let layout = lay_out(&full_hd(), 1680, 1050, Rim::Over, SQUARE).unwrap();
+        assert_eq!(1400, layout.area.width);
         assert_eq!(140, layout.left.width);
-        assert_eq!(None, lay_out(&full_hd(), 1440, 1080));
-        assert_eq!(None, lay_out(&full_hd(), 1080, 2340));
-        assert_eq!(None, lay_out(&full_hd(), 0, 0));
+        assert_eq!(None, lay_out(&full_hd(), 1440, 1080, Rim::Over, SQUARE));
+        assert_eq!(None, lay_out(&full_hd(), 1080, 2340, Rim::Over, SQUARE));
+        assert_eq!(None, lay_out(&full_hd(), 0, 0, Rim::Over, SQUARE));
     }
 
     /// An eye of Full SBS on a 1920 x 1080 window is 960 x 1080: no room for the sides.
     #[test]
     fn an_eye_of_full_sbs_is_laid_out_on_its_own() {
-        assert_eq!(None, lay_out(&full_hd(), 960, 1080));
+        assert_eq!(None, lay_out(&full_hd(), 960, 1080, Rim::Over, SQUARE));
         // An eye of Half SBS is laid out at the window's size, then squeezed with its picture.
-        assert!(lay_out(&full_hd(), 1920, 1080).is_some());
+        assert!(lay_out(&full_hd(), 1920, 1080, Rim::Over, SQUARE).is_some());
+    }
+
+    /// The integer scaling to come: a picture of its own height scales the bezel to it, which
+    /// leaves black bands above and below, or puts the bezel's top and bottom out of the view.
+    #[test]
+    fn a_picture_of_its_own_height_scales_the_bezel() {
+        let geometry = full_hd();
+        // The hole is 1042 high: four times 240 lines is the largest multiple that fits.
+        assert_eq!(1042, largest_picture_height(&geometry, 1080, Rim::Around));
+        assert_eq!(1080, largest_picture_height(&geometry, 1080, Rim::Over));
+        let four = Picture {
+            aspect: 256.0 / 240.0,
+            height: Some(960),
+        };
+        let layout = lay_out(&geometry, 1920, 1080, Rim::Around, four).unwrap();
+        assert_eq!(960, layout.picture.height);
+        assert_eq!(layout.hole.height, 960);
+        assert_eq!(995, layout.area.height);
+        assert_eq!(42, layout.area.y);
+        // Five times: the bezel goes past the top and the bottom of the view. On 16:9 its sides
+        // no longer fit (they would shrink below half), so there is none; a phone has room.
+        let five = Picture {
+            aspect: 256.0 / 240.0,
+            height: Some(1200),
+        };
+        assert_eq!(None, lay_out(&geometry, 1920, 1080, Rim::Around, five));
+        let layout = lay_out(&geometry, 2340, 1080, Rim::Around, five).unwrap();
+        assert_eq!(1200, layout.picture.height);
+        assert!(
+            layout.area.y < 0 && layout.area.bottom() > 1080,
+            "{layout:?}"
+        );
+        assert_eq!(Rim::Hidden, Rim::from_setting(2));
     }
 }
