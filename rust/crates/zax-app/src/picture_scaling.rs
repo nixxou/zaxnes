@@ -1,7 +1,10 @@
 //! How the head-on 2D picture is scaled to the view (Rust-only, lot SCALING, owner request of
 //! 2026-11-27): `video.scaling` and `video.scaling_fill_height`.
 //!
-//! - **Sharp** (the default): the picture fills the view's height; inside a screen pixel that
+//! - **Default** (owner's choice of 2026-11-28): the picture fills the height, the rows enlarged
+//!   nearest by a whole factor (at most 3) then blended, the columns blended: sharp lines, soft
+//!   columns.
+//! - **Sharp**: the picture fills the view's height; inside a screen pixel that
 //!   straddles two console pixels the two are blended, nowhere else (sharp-bilinear, in the scene
 //!   shader).
 //! - **Integer vertical**: each console row is a whole number of screen rows; the width follows
@@ -22,6 +25,8 @@ pub const MAX_FILL_ROWS: i32 = 12;
 /// What `video.scaling` asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scaling {
+    /// Fill the height, sharp rows and soft columns (the default).
+    SoftColumns,
     /// Fill the height, sharp-bilinear.
     Sharp,
     /// Whole screen rows per console row.
@@ -35,15 +40,16 @@ pub enum Scaling {
 }
 
 impl Scaling {
-    /// The mode `video.scaling` holds (Sharp for an unknown value).
+    /// The mode `video.scaling` holds (the default for an unknown value).
     #[must_use]
     pub const fn from_setting(value: i32) -> Self {
         match value {
-            1 => Self::IntegerVertical,
-            2 => Self::IntegerStrict,
-            3 => Self::Nearest,
-            4 => Self::Bilinear,
-            _ => Self::Sharp,
+            1 => Self::Sharp,
+            2 => Self::IntegerVertical,
+            3 => Self::IntegerStrict,
+            4 => Self::Nearest,
+            5 => Self::Bilinear,
+            _ => Self::SoftColumns,
         }
     }
 
@@ -58,6 +64,7 @@ impl Scaling {
     #[must_use]
     pub const fn filter(self) -> i32 {
         match self {
+            Self::SoftColumns => zax_render::scene::PICTURE_SOFT_COLUMNS,
             Self::Sharp => zax_render::scene::PICTURE_SHARP,
             Self::Bilinear => zax_render::scene::PICTURE_BILINEAR,
             Self::IntegerVertical | Self::IntegerStrict | Self::Nearest => {
@@ -173,10 +180,15 @@ mod tests {
     fn the_filters_follow_the_mode() {
         assert_eq!(zax_render::scene::PICTURE_SHARP, Scaling::Sharp.filter());
         assert_eq!(
+            zax_render::scene::PICTURE_SOFT_COLUMNS,
+            Scaling::from_setting(0).filter()
+        );
+        assert_eq!(
             zax_render::scene::PICTURE_NEAREST,
             Scaling::IntegerVertical.filter()
         );
         assert!(Scaling::from_setting(2).is_integer());
+        assert!(Scaling::from_setting(3).is_integer());
         assert!(!Scaling::from_setting(7).is_integer());
     }
 }

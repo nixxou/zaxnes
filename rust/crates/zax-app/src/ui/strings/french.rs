@@ -574,6 +574,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("option.4:3", "4:3"),
     ("option.Stretch to the window", "Étirer à la fenêtre"),
     ("setting.video.scaling", "Mise à l'échelle de l'image 2D"),
+    ("option.Default (sharp rows)", "Défaut (lignes nettes, colonnes douces)"),
     ("option.Integer (rows)", "Entier (lignes)"),
     ("option.Integer (rows and columns)", "Entier (lignes et colonnes)"),
     ("option.Nearest", "Plus proche"),
@@ -973,7 +974,10 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ),
     (
         "detail.video.scaling",
-        "Comment l'image 2D vue de face est mise à l'échelle de l'écran. Nette : elle remplit \
+        "Comment l'image 2D vue de face est mise à l'échelle de l'écran. Défaut : elle remplit \
+         la hauteur avec des lignes nettes et des colonnes douces, proche d'un téléviseur : les \
+         lignes agrandies au plus proche jusqu'à 3 fois puis lissées, les colonnes lissées. \
+         Nette : elle remplit \
          la hauteur, et seuls les pixels de l'écran à cheval sur deux pixels de la console les \
          mélangent, si bien qu'elle reste nette sans bandes noires (sharp-bilinear). Entier \
          (lignes) : chaque ligne de la console fait le même nombre entier de lignes de l'écran, \
@@ -982,8 +986,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
          entier en largeur aussi, tous les pixels identiques, les proportions arrondies au \
          rapport de deux entiers le plus proche (5:4 pour du 8:7 sur un écran 1080p). Plus \
          proche : elle remplit la hauteur, sans mélange. Bilinéaire : elle remplit la hauteur, \
-         lissée. La scène 3D n'est pas concernée. Réglable pour un seul jeu. Par défaut : \
-         Nette.",
+         lissée. La scène 3D n'est pas concernée. Réglable pour un seul jeu.",
     ),
     (
         "detail.video.scaling_fill_height",

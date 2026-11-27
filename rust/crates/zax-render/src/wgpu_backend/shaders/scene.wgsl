@@ -316,6 +316,10 @@ fn zax_filtered_picture(draw: Draw, uv: vec2<f32>, footprint: vec2<f32>, nearest
     if (draw.modes2.w == 1) {
         f = clamp((f - vec2<f32>(0.5)) / max(footprint, vec2<f32>(1e-5)) + vec2<f32>(0.5),
                   vec2<f32>(0.0), vec2<f32>(1.0));
+    } else if (draw.modes2.w == 3) {
+        // Sharp rows, soft columns (scene.frag): rows enlarged nearest up to 3 times, blended.
+        let factor = clamp(ceil(1.0 / max(footprint.y, 1e-5)), 1.0, 3.0);
+        f.y = clamp((f.y - 0.5) * factor + 0.5, 0.0, 1.0);
     }
     let a = zax_picture_texel(draw, base);
     let b = zax_picture_texel(draw, base + vec2<f32>(1.0, 0.0));

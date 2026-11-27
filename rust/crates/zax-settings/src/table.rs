@@ -3071,9 +3071,10 @@ fn video_pixel_aspect(out: &mut Vec<SettingDescriptor>) {
         ]))
         .with_label("Pixel aspect"),
     );
-    // How the head-on 2D picture is scaled: sharp-bilinear to the height by default, whole
-    // multiples (of the rows, or of the rows and the columns), nearest or bilinear to the height;
-    // and, in the whole multiples, a few rows more cut to fill the height.
+    // How the head-on 2D picture is scaled: to the height with sharp rows and soft columns by
+    // default (owner's choice, 2026-11-28), sharp-bilinear, whole multiples (of the rows, or
+    // of the rows and the columns), nearest or bilinear to the height; and, in the whole
+    // multiples, a few rows more cut to fill the height.
     out.push(
         SettingDescriptor::new(
             SettingId::VideoScaling,
@@ -3084,11 +3085,12 @@ fn video_pixel_aspect(out: &mut Vec<SettingDescriptor>) {
             SettingTheme::Video,
         )
         .with_domain(Domain::choice(vec![
-            opt(0, "Sharp"),
-            opt(1, "Integer (rows)"),
-            opt(2, "Integer (rows and columns)"),
-            opt(3, "Nearest"),
-            opt(4, "Bilinear"),
+            opt(0, "Default (sharp rows)"),
+            opt(1, "Sharp"),
+            opt(2, "Integer (rows)"),
+            opt(3, "Integer (rows and columns)"),
+            opt(4, "Nearest"),
+            opt(5, "Bilinear"),
         ]))
         .with_label("Scaling"),
     );

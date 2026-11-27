@@ -36,25 +36,27 @@ CASES = [
     ("ntsc-stretch", "USA", {"video.pixel_aspect": 4}, dict(rows=224, fill_h=True, fill_w=True)),
     ("ntsc-no-overscan", "USA", {"video.overscan_ntsc_top": 0, "video.overscan_ntsc_bottom": 0},
      dict(rows=240, aspect=NTSC)),
-    ("ntsc-int-rows", "USA", {"video.scaling": 1}, dict(rows=224, aspect=NTSC, int_rows=True)),
-    ("ntsc-int-strict", "USA", {"video.scaling": 2},
+    ("ntsc-int-rows", "USA", {"video.scaling": 2}, dict(rows=224, aspect=NTSC, int_rows=True)),
+    ("ntsc-int-strict", "USA", {"video.scaling": 3},
      dict(rows=224, int_rows=True, int_cols=True, aspect=5 / 4)),
     # 900 rows: x5 would need 180 rows, 22 more a side, beyond the 12 the fill allows: x4 stays.
-    ("ntsc-int-fill", "USA", {"video.scaling": 1, "video.scaling_fill_height": True},
+    ("ntsc-int-fill", "USA", {"video.scaling": 2, "video.scaling_fill_height": True},
      dict(rows=224, aspect=NTSC, int_rows=True)),
-    ("pal-int-rows", "Europe", {"video.scaling": 1}, dict(rows=240, aspect=PAL, int_rows=True)),
+    ("pal-int-rows", "Europe", {"video.scaling": 2}, dict(rows=240, aspect=PAL, int_rows=True)),
     # 1080 rows: x4 leaves 184 rows of black; the fill cuts 4 more a side, 216 rows at x5.
-    ("ntsc-int-fill-1080", "USA", {"video.scaling": 1, "video.scaling_fill_height": True},
+    ("ntsc-int-fill-1080", "USA", {"video.scaling": 2, "video.scaling_fill_height": True},
      dict(rows=216, aspect=NTSC, int_rows=True, fill_h=True, view=(1920, 1080))),
     # Nearest: no colour but the twelve of the picture; sharp: some blended pixels.
-    ("ntsc-nearest", "USA", {"video.scaling": 3}, dict(rows=224, aspect=NTSC, pure=True)),
-    ("ntsc-sharp", "USA", {}, dict(rows=224, aspect=NTSC, blended=True)),
+    ("ntsc-nearest", "USA", {"video.scaling": 4}, dict(rows=224, aspect=NTSC, pure=True)),
+    ("ntsc-sharp", "USA", {"video.scaling": 1}, dict(rows=224, aspect=NTSC, blended=True)),
+    # The default: sharp rows, soft columns (more blended pixels than sharp-bilinear).
+    ("ntsc-default", "USA", {}, dict(rows=224, aspect=NTSC, blended=True)),
     # The same through wgpu (scene.wgsl rather than scene.frag).
-    ("vulkan-sharp", "USA", {}, dict(rows=224, aspect=NTSC, blended=True, args=["--backend", "vulkan"])),
-    ("vulkan-int-strict", "USA", {"video.scaling": 2},
+    ("vulkan-default", "USA", {}, dict(rows=224, aspect=NTSC, blended=True, args=["--backend", "vulkan"])),
+    ("vulkan-int-strict", "USA", {"video.scaling": 3},
      dict(rows=224, int_rows=True, int_cols=True, aspect=5 / 4, pure=True, args=["--backend", "vulkan"])),
-    ("dx12-sharp", "USA", {}, dict(rows=224, aspect=NTSC, blended=True, args=["--backend", "dx12"])),
-    ("dx12-pal-int-rows", "Europe", {"video.scaling": 1},
+    ("dx12-default", "USA", {}, dict(rows=224, aspect=NTSC, blended=True, args=["--backend", "dx12"])),
+    ("dx12-pal-int-rows", "Europe", {"video.scaling": 2},
      dict(rows=240, aspect=PAL, int_rows=True, pure=True, args=["--backend", "dx12"])),
 ]
 
@@ -139,7 +141,10 @@ def evaluate(m, expect):
     rows_seen = m["height"] / tile_h * 8 if tile_h else 0
     if abs(rows_seen - expect["rows"]) > 4:
         problems.append(f"rows {rows_seen:.1f} != {expect['rows']}")
-    aspect = tile_w / tile_h if tile_h else 0
+    # The pixel aspect from the picture's size, which a blend does not blur: its width over the
+    # console columns (all 256 shown: the overscan cases cut none at the sides), over its height
+    # per console row. The tiles' own sizes only check the rows and the whole multiples.
+    aspect = (m["width"] / 256) / (m["height"] / expect["rows"]) if m["height"] else 0
     if expect.get("aspect") and abs(aspect - expect["aspect"]) > 0.03:
         problems.append(f"pixel aspect {aspect:.3f} != {expect['aspect']:.3f}")
     if expect.get("picture_ratio"):

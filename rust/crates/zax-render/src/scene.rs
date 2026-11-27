@@ -285,6 +285,9 @@ pub const PICTURE_NEAREST: i32 = 0;
 pub const PICTURE_SHARP: i32 = 1;
 /// The 2D picture read bilinear.
 pub const PICTURE_BILINEAR: i32 = 2;
+/// The 2D picture read with sharp rows and soft columns: the rows enlarged nearest by a whole
+/// factor (at most 3) then blended, the columns blended (`video.scaling`'s default).
+pub const PICTURE_SOFT_COLUMNS: i32 = 3;
 
 /// The host owns this value and mutates it between frames; the renderer only reads it, holds no
 /// process-wide state and never assumes it owns the window (REQ-SCN-057, REQ-ARCH-003). What

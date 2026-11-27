@@ -845,6 +845,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("option.4:3", "4:3"),
     ("option.Stretch to the window", "Stretch to the window"),
     ("setting.video.scaling", "Scaling of the 2D picture"),
+    ("option.Default (sharp rows)", "Default (sharp rows, soft columns)"),
     ("option.Integer (rows)", "Integer (rows)"),
     ("option.Integer (rows and columns)", "Integer (rows and columns)"),
     ("option.Nearest", "Nearest"),
@@ -1028,7 +1029,9 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ),
     (
         "detail.video.scaling",
-        "How the 2D picture seen head on is scaled to the screen. Sharp: it fills the height, \
+        "How the 2D picture seen head on is scaled to the screen. Default: it fills the height \
+         with sharp lines and soft columns, near a television: the rows enlarged nearest up to 3 \
+         times then blended, the columns blended. Sharp: it fills the height, \
          and only the screen pixels that straddle two console pixels blend them, so it stays \
          sharp without black bands (sharp-bilinear). Integer (rows): each console row is the \
          same whole number of screen rows, the largest that fits; the width follows the pixel \
@@ -1036,7 +1039,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
          columns): whole numbers across too, every pixel the same, the pixel aspect rounded to \
          the nearest ratio of two whole numbers (5:4 for 8:7 on a 1080p screen). Nearest: it \
          fills the height, unblended. Bilinear: it fills the height, blended. The 3D scene is \
-         not concerned. Can be set for one game. Default: Sharp.",
+         not concerned. Can be set for one game.",
     ),
     (
         "detail.video.scaling_fill_height",

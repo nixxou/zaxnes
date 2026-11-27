@@ -81,6 +81,14 @@ vec4 zaxFilteredPicture(vec2 uv, vec2 footprint, ivec2 nearestTexel)
     {
         f = clamp((f - 0.5) / max(footprint, vec2(1e-5)) + 0.5, 0.0, 1.0);
     }
+    else if (uPictureFilter == 3)
+    {
+        // Sharp rows, soft columns: the rows enlarged nearest by a whole factor (as many times
+        // as the screen enlarges them, at most 3), then everything blended bilinearly: a row
+        // edge blends over 1 / factor of a row, a column over the whole column.
+        float factor = clamp(ceil(1.0 / max(footprint.y, 1e-5)), 1.0, 3.0);
+        f.y = clamp((f.y - 0.5) * factor + 0.5, 0.0, 1.0);
+    }
     vec4 a = zaxPictureTexel(base);
     vec4 b = zaxPictureTexel(base + vec2(1.0, 0.0));
     vec4 c = zaxPictureTexel(base + vec2(0.0, 1.0));
