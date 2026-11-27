@@ -16,6 +16,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use zax_achievements::{HttpRequest, Transport};
 
+pub mod geometry;
+pub mod layout;
+
 /// The folder of the bezels in the user data.
 pub const FOLDER: &str = "bezels";
 
