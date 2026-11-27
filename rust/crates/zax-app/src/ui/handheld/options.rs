@@ -285,7 +285,7 @@ pub const SIMPLE_TOUCH_ROWS: [OptionRow; 17] = [
 ];
 
 /// *Display* in the simple mode.
-pub const SIMPLE_DISPLAY_ROWS: [OptionRow; 10] = [
+pub const SIMPLE_DISPLAY_ROWS: [OptionRow; 12] = [
     OptionRow::ShowFps,
     OptionRow::Setting(SettingId::VideoVSync),
     OptionRow::Setting(SettingId::VideoAntiAlias),
@@ -297,6 +297,9 @@ pub const SIMPLE_DISPLAY_ROWS: [OptionRow; 10] = [
     OptionRow::Setting(SettingId::VideoSbsFamicom3d),
     // Lot HD-PACK (owner request, 2026-11-26): the game's Mesen HD pack.
     OptionRow::Setting(SettingId::VideoHdPack2d),
+    // Lot BEZELS (owner request, 2026-11-27): the game's bezel, in the console too.
+    OptionRow::Setting(SettingId::VideoBezel),
+    OptionRow::Setting(SettingId::VideoBezelRim),
     OptionRow::Reset,
 ];
 
@@ -496,7 +499,7 @@ pub const ADVANCED_HUB: [OptionRow; 7] = [
 
 /// *Advanced options › Display*. The render scale is here **and** on the main page: the one
 /// setting the mockup gives two entry points on purpose.
-pub const DISPLAY_ROWS: [OptionRow; 16] = [
+pub const DISPLAY_ROWS: [OptionRow; 18] = [
     OptionRow::ShowFps,
     OptionRow::Setting(SettingId::VideoVSync),
     OptionRow::Setting(SettingId::VideoFrameRate),
@@ -512,6 +515,9 @@ pub const DISPLAY_ROWS: [OptionRow; 16] = [
     OptionRow::Setting(SettingId::VideoSbsFamicom3d),
     // Lot HD-PACK: the game's Mesen HD pack in 2D.
     OptionRow::Setting(SettingId::VideoHdPack2d),
+    // Lot BEZELS: the game's bezel.
+    OptionRow::Setting(SettingId::VideoBezel),
+    OptionRow::Setting(SettingId::VideoBezelRim),
     OptionRow::Group(keys::GROUP_ADVANCED),
     OptionRow::Setting(SettingId::VideoMaxQueuedFrames),
     OptionRow::Reset,

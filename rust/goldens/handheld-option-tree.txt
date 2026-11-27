@@ -81,6 +81,8 @@ options
         video.sbs_3d_strength
         video.sbs_famicom_3d
         video.hd_pack_2d
+        video.bezel
+        video.bezel_rim
       [group.advanced]
         video.max_queued_frames
         row.reset
@@ -217,6 +219,8 @@ simple options
     video.sbs_3d_strength
     video.sbs_famicom_3d
     video.hd_pack_2d
+    video.bezel
+    video.bezel_rim
     row.reset
   page.simple_nes_picture
     row.signal
@@ -292,6 +296,8 @@ game options
       video.anti_alias
       video.max_queued_frames
       video.hd_pack_2d
+      video.bezel
+      video.bezel_rim
     page.rendering_3d
       render.visual_style
       page.enhanced_effects

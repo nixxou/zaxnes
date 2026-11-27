@@ -819,6 +819,8 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("setting.video.emphasis_3d", "Colour emphasis in 3D"),
     ("setting.video.hd_pack_2d", "HD pack in 2D"),
     ("setting.video.hd_pack_3d", "HD pack in 3D"),
+    ("setting.video.bezel", "Bezel"),
+    ("setting.video.bezel_rim", "Bezel rim over the picture"),
     ("setting.emu.builtin_patches", "Built-in ROM patches (at the next ROM load)"),
     ("setting.audio.volume", "Master volume"),
     ("setting.audio.bg_music", "Menu music"),
@@ -973,6 +975,19 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     (
         "detail.video.sbs_famicom_3d",
         "For the Famicom 3D System games (JJ, Cosmic Epsilon, Attack Animal Gakuen…) played in 2D          with their 3D mode on: each eye's own picture, as the game drew it for its shutter          glasses, side by side (Half SBS or Full SBS as for the 3D). Off, the left eye's picture          alone is shown. Default: Half SBS (it only acts once the game's own 3D mode is on).",
+    ),
+    (
+        "detail.video.bezel",
+        "Draws the game's bezel of The Bezel Project around the 2D picture, when the game has \
+         one and its picture is 4:3 (not in widescreen). A bezel not in the bezels folder of the \
+         user data is downloaded the first time it is shown. Can be set for one game. Default: \
+         off.",
+    ),
+    (
+        "detail.video.bezel_rim",
+        "The rim of the bezel passes over the edges of the picture, as on a television. Off, \
+         the whole picture shows, framed by the rest of the bezel. Can be set for one game. \
+         Default: on.",
     ),
     (
         "detail.video.hd_pack_2d",

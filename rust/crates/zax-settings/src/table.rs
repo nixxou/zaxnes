@@ -2986,6 +2986,7 @@ fn video_nes_palette(out: &mut Vec<SettingDescriptor>) {
         .with_label("Colour emphasis in 3D"),
     );
     video_hd_pack(out);
+    video_bezel(out);
     video_signal(out);
 }
 
@@ -2995,6 +2996,29 @@ fn video_hd_pack(out: &mut Vec<SettingDescriptor>) {
     for (id, default, label) in [
         (SettingId::VideoHdPack2d, false, "HD pack in 2D"),
         (SettingId::VideoHdPack3d, false, "HD pack in 3D"),
+    ] {
+        out.push(
+            SettingDescriptor::new(
+                id,
+                SettingKind::Bool,
+                SettingValue::Bool(default),
+                SettingScope::User,
+                SettingEffect::Immediate,
+                SettingTheme::Video,
+            )
+            .with_domain(Domain::switch())
+            .with_label(label),
+        );
+    }
+}
+
+/// Lot BEZELS (owner request, 2026-11-27): the game's bezel of The Bezel Project around the
+/// picture, off by default; its rim over the edges of the picture, on as the bezels are drawn.
+/// Not exposed to Lua.
+fn video_bezel(out: &mut Vec<SettingDescriptor>) {
+    for (id, default, label) in [
+        (SettingId::VideoBezel, false, "Bezel"),
+        (SettingId::VideoBezelRim, true, "Bezel rim over the picture"),
     ] {
         out.push(
             SettingDescriptor::new(

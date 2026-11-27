@@ -111,6 +111,9 @@ const PAGES: [Page; 8] = [
             Simple::Row(SettingId::VideoSbsFamicom3d),
             // Lot HD-PACK (owner request, 2026-11-26): the game's Mesen HD pack.
             Simple::Row(SettingId::VideoHdPack2d),
+            // Lot BEZELS (owner request, 2026-11-27): the game's bezel.
+            Simple::Row(SettingId::VideoBezel),
+            Simple::Row(SettingId::VideoBezelRim),
         ],
         advanced: Advanced::Tabs(&[OptionsTab::Display]),
     },

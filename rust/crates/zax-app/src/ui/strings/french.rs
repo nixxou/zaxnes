@@ -548,6 +548,8 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("setting.video.composite_signal", "Signal composite"),
     ("setting.video.emphasis_3d", "Accentuation des couleurs en 3D"),
     ("setting.video.hd_pack_2d", "Pack HD en 2D"),
+    ("setting.video.bezel", "Bezel"),
+    ("setting.video.bezel_rim", "Rebord du bezel sur l'image"),
     ("setting.video.hd_pack_3d", "Pack HD en 3D"),
     ("setting.emu.builtin_patches", "Patchs de ROM intégrés (au prochain chargement)"),
     ("setting.emu.tv_mode", "Région vidéo"),
@@ -917,6 +919,19 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     (
         "detail.video.sbs_famicom_3d",
         "Pour les jeux Famicom 3D System (JJ, Cosmic Epsilon, Attack Animal Gakuen…) joués en 2D          avec leur mode 3D activé : l'image propre à chaque œil, telle que le jeu la dessinait          pour ses lunettes, côte à côte (Half SBS ou Full SBS comme pour la 3D). Désactivé, seule          l'image de l'œil gauche est montrée. Par défaut : Half SBS (il n'agit qu'une fois le mode 3D du jeu activé).",
+    ),
+    (
+        "detail.video.bezel",
+        "Dessine le bezel du jeu de The Bezel Project autour de l'image 2D, quand le jeu en a \
+         un et que son image est en 4:3 (pas en widescreen). Un bezel absent du dossier bezels \
+         des données utilisateur est téléchargé la première fois qu'il est montré. Réglable \
+         pour un seul jeu. Par défaut : désactivé.",
+    ),
+    (
+        "detail.video.bezel_rim",
+        "Le rebord du bezel passe sur les bords de l'image, comme sur un téléviseur. \
+         Désactivé, l'image se voit en entier, encadrée par le reste du bezel. Réglable pour \
+         un seul jeu. Par défaut : activé.",
     ),
     (
         "detail.video.hd_pack_2d",

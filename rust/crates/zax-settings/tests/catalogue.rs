@@ -194,6 +194,8 @@ fn the_enumeration_covers_the_tables_and_names_its_additions() {
             "ui.roms_folder",
             "ui.show_fps",
             "video.backend",
+            "video.bezel",
+            "video.bezel_rim",
             "video.comb_filter",
             "video.composite_signal",
             "video.decoder_sharpness",

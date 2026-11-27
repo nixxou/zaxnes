@@ -436,10 +436,16 @@ fn draw_side_by_side(ui: &Ui, host: &mut AppHost) {
     }
     // Lot HD-PACK (owner request, 2026-11-26): the game's Mesen HD pack.
     ui.separator();
-    let id = SettingId::VideoHdPack2d;
-    let on = host.settings().get(id).as_bool();
-    let label = crate::ui::text::label_of(catalogue::descriptor(id));
-    if ui.menu_item_config(&label).selected(on).build() {
-        host.update_settings(|model| model.set(id, SettingValue::Bool(!on)));
+    // Lot BEZELS (owner request, 2026-11-27): the game's bezel and its rim.
+    for id in [
+        SettingId::VideoHdPack2d,
+        SettingId::VideoBezel,
+        SettingId::VideoBezelRim,
+    ] {
+        let on = host.settings().get(id).as_bool();
+        let label = crate::ui::text::label_of(catalogue::descriptor(id));
+        if ui.menu_item_config(&label).selected(on).build() {
+            host.update_settings(|model| model.set(id, SettingValue::Bool(!on)));
+        }
     }
 }

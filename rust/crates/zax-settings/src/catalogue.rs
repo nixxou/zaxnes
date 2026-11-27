@@ -249,6 +249,10 @@ setting_ids! {
     // and/or in 3D; both are options of a game too.
     VideoHdPack2d => "video.hd_pack_2d",
     VideoHdPack3d => "video.hd_pack_3d",
+    // Lot BEZELS (owner request, 2026-11-27): the game's bezel of The Bezel Project around the
+    // picture, and whether its rim passes over the edges of the picture.
+    VideoBezel => "video.bezel",
+    VideoBezelRim => "video.bezel_rim",
     VideoSignalKind => "video.signal_kind",
     VideoTvModel => "video.tv_model",
     VideoDecoderSharpness => "video.decoder_sharpness",
