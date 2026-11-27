@@ -1683,6 +1683,7 @@ impl HandheldUi {
                 self.overscan = OverscanModel::new(false);
                 self.screen = Screen::Overscan;
             }
+            OptionsCommand::DownloadBezels => frame.host.download_all_bezels(),
             OptionsCommand::OpenAchievements => {
                 if self.achievements.username.is_empty() {
                     frame

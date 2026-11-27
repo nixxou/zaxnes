@@ -6,6 +6,7 @@
 //! interface drives the host through [`Command`]s and reads it through [`HostEvent`]s.
 
 mod achievements;
+mod bezels;
 mod bk2_movies;
 pub mod cheats;
 mod commands;
@@ -216,6 +217,10 @@ struct SlotCaches {
 #[allow(clippy::struct_excessive_bools)] // independent flags of the loop, as the C# class
 pub struct EmulationHost<C: GameCatalog, V: GameView = NoView> {
     paths: UserDataPaths,
+    /// Lot BEZELS: the bezel downloader, made the first time it is wanted.
+    bezel_downloader: Option<crate::bezels::Downloader>,
+    /// Lot BEZELS: what the notifications of the download of every bezel said last.
+    bezel_report: bezels::BezelReport,
     scene: SceneState,
     games: C,
     mixer: Option<AudioMixer>,
@@ -459,6 +464,8 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             ),
             display_rate: 60.0,
             paths,
+            bezel_downloader: None,
+            bezel_report: bezels::BezelReport::default(),
             scene,
             games,
             mixer,

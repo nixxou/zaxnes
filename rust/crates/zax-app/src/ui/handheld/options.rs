@@ -63,6 +63,8 @@ pub enum OptionRow {
     Controls,
     /// RetroAchievements (Rust-only): opens its own screen.
     Achievements,
+    /// Lot BEZELS: downloads every bezel, or stops the download in progress.
+    DownloadBezels,
     /// The touch pad (Rust-only, a touch screen only): no, yes or automatic.
     TouchPad,
     /// A setting stepped through the choices of its domain, its label and its choices those of
@@ -285,7 +287,7 @@ pub const SIMPLE_TOUCH_ROWS: [OptionRow; 17] = [
 ];
 
 /// *Display* in the simple mode.
-pub const SIMPLE_DISPLAY_ROWS: [OptionRow; 12] = [
+pub const SIMPLE_DISPLAY_ROWS: [OptionRow; 13] = [
     OptionRow::ShowFps,
     OptionRow::Setting(SettingId::VideoVSync),
     OptionRow::Setting(SettingId::VideoAntiAlias),
@@ -300,6 +302,7 @@ pub const SIMPLE_DISPLAY_ROWS: [OptionRow; 12] = [
     // Lot BEZELS (owner request, 2026-11-27): the game's bezel, in the console too.
     OptionRow::Setting(SettingId::VideoBezel),
     OptionRow::Setting(SettingId::VideoBezelRim),
+    OptionRow::DownloadBezels,
     OptionRow::Reset,
 ];
 
@@ -499,7 +502,7 @@ pub const ADVANCED_HUB: [OptionRow; 7] = [
 
 /// *Advanced options › Display*. The render scale is here **and** on the main page: the one
 /// setting the mockup gives two entry points on purpose.
-pub const DISPLAY_ROWS: [OptionRow; 18] = [
+pub const DISPLAY_ROWS: [OptionRow; 19] = [
     OptionRow::ShowFps,
     OptionRow::Setting(SettingId::VideoVSync),
     OptionRow::Setting(SettingId::VideoFrameRate),
@@ -518,6 +521,7 @@ pub const DISPLAY_ROWS: [OptionRow; 18] = [
     // Lot BEZELS: the game's bezel.
     OptionRow::Setting(SettingId::VideoBezel),
     OptionRow::Setting(SettingId::VideoBezelRim),
+    OptionRow::DownloadBezels,
     OptionRow::Group(keys::GROUP_ADVANCED),
     OptionRow::Setting(SettingId::VideoMaxQueuedFrames),
     OptionRow::Reset,
@@ -742,6 +746,8 @@ pub enum OptionsCommand {
     OpenOverscan,
     /// Show the RetroAchievements screen.
     OpenAchievements,
+    /// Lot BEZELS: download every bezel, or stop the download in progress.
+    DownloadBezels,
     /// Step the camera preset.
     StepCamera(i32),
 }
@@ -961,6 +967,8 @@ impl HandheldOptionsModel {
                 return match self.selected() {
                     OptionRow::Controls => Some(OptionsCommand::OpenControls),
                     OptionRow::Achievements => Some(OptionsCommand::OpenAchievements),
+                    // Lot BEZELS: an action of A alone, not of the arrows.
+                    OptionRow::DownloadBezels => Some(OptionsCommand::DownloadBezels),
                     _ => self.step(settings, 1),
                 };
             }
@@ -1142,7 +1150,11 @@ pub fn step_row(row: OptionRow, settings: &mut SettingsModel, step: i32) -> Opti
                 settings.set(id, SettingValue::Enum(next));
             }
         }
-        OptionRow::Controls | OptionRow::Page(_) | OptionRow::Group(_) | OptionRow::Reset => {}
+        OptionRow::Controls
+        | OptionRow::Page(_)
+        | OptionRow::Group(_)
+        | OptionRow::Reset
+        | OptionRow::DownloadBezels => {}
         OptionRow::Mode
         | OptionRow::Preset
         | OptionRow::WidescreenOn
@@ -1277,6 +1289,7 @@ pub fn label(row: OptionRow) -> String {
         OptionRow::Setting(id) => super::advanced::label(id),
         OptionRow::Controls => strings::get(keys::HANDHELD_OPTION_CONTROLS),
         OptionRow::Achievements => strings::get(keys::TAB_ACHIEVEMENTS),
+        OptionRow::DownloadBezels => strings::get(keys::BEZELS_DOWNLOAD_ALL),
         OptionRow::Page(page) => strings::get(page.title_key()),
         OptionRow::Group(key) => strings::get(key),
         OptionRow::Shader(slot) => shader_panel::slot_label(slot),
@@ -1433,6 +1446,7 @@ pub fn value_text(row: OptionRow, settings: &SettingsModel, camera: CameraPreset
         )),
         OptionRow::Setting(id) => super::advanced::value_text(id, settings),
         OptionRow::Achievements => switch(settings.get(SettingId::AchievementsEnabled).as_bool()),
+        OptionRow::DownloadBezels => String::new(),
         OptionRow::Shader(slot) => {
             shader_panel::pick_label(slot, &shader_panel::slot_pick(settings, slot))
         }

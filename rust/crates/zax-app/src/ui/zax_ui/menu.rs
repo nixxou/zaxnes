@@ -457,4 +457,12 @@ fn draw_side_by_side(ui: &Ui, host: &mut AppHost) {
             }
         }
     }
+    let label = if host.bezels_downloading() {
+        crate::ui::keys::BEZELS_DOWNLOAD_STOP
+    } else {
+        crate::ui::keys::BEZELS_DOWNLOAD_ALL
+    };
+    if ui.menu_item(crate::ui::strings::get(label)) {
+        host.download_all_bezels();
+    }
 }

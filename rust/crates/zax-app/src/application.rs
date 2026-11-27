@@ -1248,18 +1248,18 @@ impl Running {
         } else {
             None
         };
+        self.host.report_bezel_download();
         if bezel.is_none() && self.state.bezels.is_none() {
             return;
         }
-        let root = self.host.paths().root.clone();
-        let show = self.state.bezels.get_or_insert_with(|| BezelShow::new(root));
+        let show = self.state.bezels.get_or_insert_with(BezelShow::default);
         let wanted = bezel.map(|bezel| Wanted {
             bezel,
             rim,
             view: self.state.view_size,
             picture_aspect,
         });
-        let shown = show.update(wanted);
+        let shown = show.update(wanted, self.host.bezel_downloader());
         let updates = show.take_picture_updates();
         self.host.scene_mut().picture_frame = shown.map(|(frame, _)| frame);
         self.ui

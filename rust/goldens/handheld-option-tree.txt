@@ -83,6 +83,7 @@ options
         video.hd_pack_2d
         video.bezel
         video.bezel_rim
+        row.download_bezels
       [group.advanced]
         video.max_queued_frames
         row.reset
@@ -221,6 +222,7 @@ simple options
     video.hd_pack_2d
     video.bezel
     video.bezel_rim
+    row.download_bezels
     row.reset
   page.simple_nes_picture
     row.signal

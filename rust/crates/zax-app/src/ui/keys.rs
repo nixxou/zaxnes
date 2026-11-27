@@ -442,6 +442,14 @@ pub const STATE_SLOT_LOADED: &str = "state.slot_loaded";
 pub const STATE_SLOT_EMPTY: &str = "state.slot_empty";
 pub const ESCAPE_AGAIN_TO_QUIT: &str = "ui.escape_again_to_quit";
 pub const HACKS_TITLE: &str = "hacks.title";
+/// Lot BEZELS: the download of every bezel.
+pub const BEZELS_DOWNLOAD_ALL: &str = "bezels.download_all";
+pub const BEZELS_DOWNLOAD_STOP: &str = "bezels.download_stop";
+pub const BEZELS_DOWNLOAD_STARTED: &str = "bezels.download_started";
+pub const BEZELS_DOWNLOADING: &str = "bezels.downloading";
+pub const BEZELS_DOWNLOADED: &str = "bezels.downloaded";
+pub const BEZELS_DOWNLOAD_FAILED: &str = "bezels.download_failed";
+pub const BEZELS_DOWNLOAD_STOPPED: &str = "bezels.download_stopped";
 pub const HACKS_NONE: &str = "hacks.none";
 pub const HACKS_PATCH_NOTE: &str = "hacks.patch_note";
 pub const HACKS_PATCH_LIVE_NOTE: &str = "hacks.patch_live_note";
@@ -1003,6 +1011,13 @@ pub const PUBLISHED: &[&str] = &[
     STATE_SLOT_EMPTY,
     ESCAPE_AGAIN_TO_QUIT,
     HACKS_TITLE,
+    BEZELS_DOWNLOAD_ALL,
+    BEZELS_DOWNLOAD_STOP,
+    BEZELS_DOWNLOAD_STARTED,
+    BEZELS_DOWNLOADING,
+    BEZELS_DOWNLOADED,
+    BEZELS_DOWNLOAD_FAILED,
+    BEZELS_DOWNLOAD_STOPPED,
     HACKS_NONE,
     HACKS_PATCH_NOTE,
     HACKS_PATCH_LIVE_NOTE,

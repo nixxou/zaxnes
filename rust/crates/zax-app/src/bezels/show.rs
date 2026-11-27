@@ -8,7 +8,6 @@
 //! while the new one is made. It gives back where the picture goes, for the head-on view, and
 //! what the interface draws.
 
-use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::Arc;
 
@@ -61,9 +60,8 @@ struct Key {
 }
 
 /// The bezel of the game in play.
+#[derive(Default)]
 pub struct BezelShow {
-    downloader: Option<Downloader>,
-    root: PathBuf,
     source: Option<Source>,
     loading: Option<(Bezel, Receiver<Option<Source>>)>,
     /// The bezel the interface has a picture of, and the layout it was made for.
@@ -73,41 +71,24 @@ pub struct BezelShow {
 }
 
 impl BezelShow {
-    /// The bezels of the user data folder `root`, downloaded when missing.
-    #[must_use]
-    pub fn new(root: PathBuf) -> Self {
-        Self {
-            downloader: None,
-            root,
-            source: None,
-            loading: None,
-            texture: None,
-            building: None,
-            updates: Vec::new(),
-        }
-    }
-
-    /// The downloader, made the first time a bezel is wanted (no network before).
-    pub fn downloader(&mut self) -> &mut Downloader {
-        let root = self.root.clone();
-        self.downloader.get_or_insert_with(|| {
-            Downloader::new(Arc::new(zax_achievements::UreqTransport::new()), root)
-        })
-    }
-
     /// The changes of the interface's pictures since the last call.
     pub fn take_picture_updates(&mut self) -> Vec<PictureUpdate> {
         std::mem::take(&mut self.updates)
     }
 
-    /// This frame: the bezel `wanted` (none when no bezel is to be shown). Gives where the
-    /// head-on picture goes and what the interface draws, once the bezel's picture is there.
-    pub fn update(&mut self, wanted: Option<Wanted>) -> Option<(PictureFrame, Shown)> {
+    /// This frame: the bezel `wanted` (none when no bezel is to be shown), its file asked of
+    /// `downloader`. Gives where the head-on picture goes and what the interface draws, once the
+    /// bezel's picture is there.
+    pub fn update(
+        &mut self,
+        wanted: Option<Wanted>,
+        downloader: &mut Downloader,
+    ) -> Option<(PictureFrame, Shown)> {
         let Some(wanted) = wanted else {
             self.forget_texture();
             return None;
         };
-        self.load(wanted.bezel);
+        self.load(wanted.bezel, downloader);
         let source = self
             .source
             .as_ref()
@@ -137,7 +118,7 @@ impl BezelShow {
     }
 
     /// Asks for `bezel`'s file and decodes it once it is there.
-    fn load(&mut self, bezel: Bezel) {
+    fn load(&mut self, bezel: Bezel, downloader: &Downloader) {
         if self
             .source
             .as_ref()
@@ -155,7 +136,7 @@ impl BezelShow {
                 return;
             }
         }
-        let BezelState::Ready(path) = self.downloader().request(bezel) else {
+        let BezelState::Ready(path) = downloader.request(bezel) else {
             return;
         };
         let (sender, receiver) = mpsc::channel();
@@ -523,7 +504,11 @@ mod tests {
         let png = zax_render::assets::png_image::encode_rgba(16, 9, &image.pixels).unwrap();
         std::fs::create_dir_all(smb.file(&root).parent().unwrap()).unwrap();
         std::fs::write(smb.file(&root), png).unwrap();
-        let mut show = BezelShow::new(root.clone());
+        let mut show = BezelShow::default();
+        let mut downloader = Downloader::new(
+            Arc::new(zax_achievements::UreqTransport::new()),
+            root.clone(),
+        );
         let wanted = Wanted {
             bezel: smb,
             rim: Rim::Around,
@@ -532,7 +517,7 @@ mod tests {
         };
         let mut shown = None;
         for _ in 0..500 {
-            shown = show.update(Some(wanted));
+            shown = show.update(Some(wanted), &mut downloader);
             if shown.is_some() {
                 break;
             }
@@ -547,9 +532,9 @@ mod tests {
             updates[0].picture.as_ref().map(|p| (p.width, p.height))
         );
         // The same layout: nothing made again.
-        assert!(show.update(Some(wanted)).is_some());
+        assert!(show.update(Some(wanted), &mut downloader).is_some());
         assert_eq!(Vec::<PictureUpdate>::new(), show.take_picture_updates());
-        assert_eq!(None, show.update(None));
+        assert_eq!(None, show.update(None, &mut downloader));
         assert_eq!(
             vec![PictureUpdate {
                 id: BEZEL_PICTURE_ID,
