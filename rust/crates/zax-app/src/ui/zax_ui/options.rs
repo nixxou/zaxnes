@@ -471,6 +471,11 @@ fn draw_enum_labelled(
     else {
         return draw_int(ui, host, row);
     };
+    let options: Vec<_> = options
+        .iter()
+        .filter(|option| crate::ui::options::choice_offered(descriptor.id(), option.value))
+        .cloned()
+        .collect();
     let current = host.settings().get(descriptor.id()).as_double();
     let mut index = options
         .iter()

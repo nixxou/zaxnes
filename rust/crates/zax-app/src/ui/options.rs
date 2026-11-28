@@ -1069,6 +1069,13 @@ impl OptionsModel {
     }
 }
 
+/// Whether the choice `value` of the setting `id` exists on this platform (owner request,
+/// 2026-11-29): DirectX 12 is Windows' alone.
+#[must_use]
+pub fn choice_offered(id: SettingId, value: f64) -> bool {
+    !(id == SettingId::VideoBackend && (value - 2.0).abs() < 1e-9 && !cfg!(windows))
+}
+
 /// Whether the window shows `descriptor`: a user setting a widget can edit, and the few profile
 /// settings REQ-UI-061 keeps.
 #[must_use]

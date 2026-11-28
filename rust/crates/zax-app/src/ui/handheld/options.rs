@@ -903,6 +903,8 @@ impl HandheldOptionsModel {
             .copied()
             .filter(|row| shown || !hidden.contains(row))
             .filter(|row| rendering.is_none_or(|shader| !hidden_by_rendering(*row, shader)))
+            // Owner request, 2026-11-29: the graphics API only where there is a choice.
+            .filter(|row| *row != OptionRow::ShaderBackend || cfg!(feature = "wgpu"))
             .collect();
         self.selected = selected
             .and_then(|row| self.visible.iter().position(|own| *own == row))
