@@ -73,7 +73,7 @@ pub const GAME_ADVANCED_HUB: [OptionRow; 4] = [
 
 /// *Advanced options › Display* of a game: the two rows that left the main screen, and the two
 /// of RO-2 that belong to the picture as it reaches the screen.
-pub const GAME_DISPLAY_ROWS: [OptionRow; 10] = [
+pub const GAME_DISPLAY_ROWS: [OptionRow; 11] = [
     OptionRow::ShowFps,
     OptionRow::Profiler,
     OptionRow::Setting(SettingId::VideoAntiAlias),
@@ -87,6 +87,7 @@ pub const GAME_DISPLAY_ROWS: [OptionRow; 10] = [
     OptionRow::Setting(SettingId::VideoScaling),
     OptionRow::Setting(SettingId::VideoScalingFillHeight),
     OptionRow::Setting(SettingId::VideoBezel),
+    OptionRow::Setting(SettingId::VideoBezel3d),
     OptionRow::Setting(SettingId::VideoBezelRim),
 ];
 
@@ -257,6 +258,7 @@ const fn one_setting(id: SettingId) -> &'static [SettingId] {
         SettingId::VideoScalingFillHeight => &[SettingId::VideoScalingFillHeight],
         SettingId::VideoBezel => &[SettingId::VideoBezel],
         SettingId::VideoBezelRim => &[SettingId::VideoBezelRim],
+        SettingId::VideoBezel3d => &[SettingId::VideoBezel3d],
         SettingId::VideoMaxQueuedFrames => &[SettingId::VideoMaxQueuedFrames],
         SettingId::RenderVisualStyle => &[SettingId::RenderVisualStyle],
         SettingId::RenderStyleVoxelGrid => &[SettingId::RenderStyleVoxelGrid],
@@ -938,7 +940,7 @@ mod tests {
     /// it back, and "Put everything back to global" clears the lot. Thirty until KIRBY-MERGE
     /// added the smooth scrolling from the run-ahead; thirty-one stepped since the engine row,
     /// thirty-two with the HD pack in 2D, thirty-four with the bezel and its rim, thirty-seven with
-    /// the pixel aspect and the scaling.
+    /// the pixel aspect and the scaling, thirty-eight with the bezel in 3D.
     #[test]
     fn ro_3_every_row_stores_its_own_value_and_goes_back_to_global() {
         let steppable: Vec<OptionRow> = all_game_rows()
@@ -946,7 +948,7 @@ mod tests {
             // own test above.
             .filter(|row| *row != OptionRow::Overscan)
             .collect();
-        assert_eq!(37, steppable.len(), "{steppable:?}");
+        assert_eq!(38, steppable.len(), "{steppable:?}");
         let mut model = model(GameOptions::new());
         for row in &steppable {
             let row = *row;

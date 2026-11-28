@@ -820,7 +820,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("setting.video.emphasis_3d", "Colour emphasis in 3D"),
     ("setting.video.hd_pack_2d", "HD pack in 2D"),
     ("setting.video.hd_pack_3d", "HD pack in 3D"),
-    ("setting.video.bezel", "Bezel"),
+    ("setting.video.bezel", "Bezel in 2D"),
     ("bezels.download_all", "Download all the bezels"),
     ("bezels.download_stop", "Stop downloading the bezels"),
     ("bezels.download_started", "Bezels: downloading those not there yet"),
@@ -829,6 +829,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("bezels.download_failed", "Bezels: {0} of {1} could not be downloaded"),
     ("bezels.download_stopped", "Bezels: download stopped"),
     ("setting.video.bezel_rim", "Bezel rim"),
+    ("setting.video.bezel_3d", "Bezel in 3D"),
     ("option.Around the picture", "Around the picture"),
     ("option.Over the picture", "Over the picture"),
     ("option.Hidden", "Hidden"),
@@ -845,7 +846,8 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("option.4:3", "4:3"),
     ("option.Stretch to the window", "Stretch to the window"),
     ("setting.video.scaling", "Scaling of the 2D picture"),
-    ("option.Default (sharp rows)", "Default (sharp rows, soft columns)"),
+    ("option.Sharp rows, soft columns", "Sharp rows, soft columns"),
+    ("option.Robidoux Soft", "Robidoux Soft"),
     ("option.Integer (rows)", "Integer (rows)"),
     ("option.Integer (rows and columns)", "Integer (rows and columns)"),
     ("option.Nearest", "Nearest"),
@@ -1012,9 +1014,14 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     (
         "detail.video.bezel",
         "Draws the game's bezel of The Bezel Project around the 2D picture, when the game has \
-         one and its picture is 4:3 (not in widescreen). A bezel not in the bezels folder of the \
-         user data is downloaded the first time it is shown. Can be set for one game. Default: \
-         off.",
+         one and is not in widescreen. The picture keeps its place and its size: the bezel is \
+         the view's height and its screen is fitted to the picture's width, its rim over the \
+         picture's top and bottom rows when the picture fills the height. When the camera \
+         moves, the bezel moves, turns and zooms with the picture. A bezel not in the bezels \
+         folder of the user data is downloaded the first time it is shown. With a Mega Bezel \
+         shader preset, which draws its own television, the bezel's sides fill the room left \
+         and right of it instead (the preset is compiled again when the game changes). Can be \
+         set for one game. Default: off.",
     ),
     (
         "detail.video.pixel_aspect",
@@ -1025,13 +1032,15 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
          is how some games were drawn. 4:3: the visible picture (what the overscan leaves, \
          without the widescreen margins) made 4:3. Stretch to the window: the picture fills the \
          view. A widescreen game fills the same width with fewer columns when its pixels are \
-         wider. Can be set for one game. Default: Auto.",
+         wider. Can be set for one game. Default: square pixels.",
     ),
     (
         "detail.video.scaling",
-        "How the 2D picture seen head on is scaled to the screen. Default: it fills the height \
+        "How the 2D picture seen head on is scaled to the screen. Sharp rows, soft columns: it fills the height \
          with sharp lines and soft columns, near a television: the rows enlarged nearest up to 3 \
-         times then blended, the columns blended. Sharp: it fills the height, \
+         times then blended, the columns blended. Robidoux Soft: it fills the height, each \
+         screen pixel weighed from the 4 x 4 console pixels around by a soft cubic, the \
+         smoothest look, dithering turned into even colours. Sharp: it fills the height, \
          and only the screen pixels that straddle two console pixels blend them, so it stays \
          sharp without black bands (sharp-bilinear). Integer (rows): each console row is the \
          same whole number of screen rows, the largest that fits; the width follows the pixel \
@@ -1039,7 +1048,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
          columns): whole numbers across too, every pixel the same, the pixel aspect rounded to \
          the nearest ratio of two whole numbers (5:4 for 8:7 on a 1080p screen). Nearest: it \
          fills the height, unblended. Bilinear: it fills the height, blended. The 3D scene is \
-         not concerned. Can be set for one game.",
+         not concerned. Can be set for one game. Default: sharp.",
     ),
     (
         "detail.video.scaling_fill_height",
@@ -1049,10 +1058,18 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
          are. Can be set for one game. Default: off.",
     ),
     (
+        "detail.video.bezel_3d",
+        "Draws the game's bezel around the 3D scene, as the bezel in 2D does around the picture: \
+         the view's height, its screen fitted to the width of the game's plane as the camera \
+         at rest shows it. It stays fixed on the screen whatever the camera does. With a Mega \
+         Bezel shader preset, its sides fill the room left and right of the preset's \
+         television. Can be set for one game. Default: off.",
+    ),
+    (
         "detail.video.bezel_rim",
         "Where the rim of the bezel, the edge of its screen, goes. Around the picture: the \
-         picture is fitted inside the rim where it is thinnest, so that it hides nothing of it \
-         there (what the overscan leaves shows whole). Over the picture: the picture fills the \
+         bezel's screen is fitted to the picture up to where the rim turns opaque, its fading \
+         edge over the picture, so that no gap shows between them. Over the picture: the picture fills the \
          bezel's 4:3 screen and the rim passes over its edges, as on a television and in \
          RetroArch. Hidden: the rim is taken off and the picture fills the 4:3 screen. Can be \
          set for one game. Default: around the picture.",

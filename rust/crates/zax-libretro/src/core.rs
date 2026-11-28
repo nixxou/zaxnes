@@ -117,7 +117,7 @@ impl Default for Options {
             extra_percent: 0,
             strict_edges: false,
             overscan: [0; 4],
-            pixel_aspect: 0,
+            pixel_aspect: 2,
             force_patch: false,
             smooth_120: false,
             smooth_ahead: true,

@@ -3028,7 +3028,7 @@ fn video_bezel(out: &mut Vec<SettingDescriptor>) {
             SettingTheme::Video,
         )
         .with_domain(Domain::switch())
-        .with_label("Bezel"),
+        .with_label("Bezel in 2D"),
     );
     out.push(
         SettingDescriptor::new(
@@ -3046,6 +3046,19 @@ fn video_bezel(out: &mut Vec<SettingDescriptor>) {
         ]))
         .with_label("Bezel rim"),
     );
+    // Owner request, 2026-11-28: the bezel in 3D, set apart from the 2D one (`video.bezel`).
+    out.push(
+        SettingDescriptor::new(
+            SettingId::VideoBezel3d,
+            SettingKind::Bool,
+            SettingValue::Bool(false),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Video,
+        )
+        .with_domain(Domain::switch())
+        .with_label("Bezel in 3D"),
+    );
 }
 
 /// Lot SCALING (owner request, 2026-11-27): the width of a console pixel over its height, the
@@ -3053,19 +3066,22 @@ fn video_bezel(out: &mut Vec<SettingDescriptor>) {
 /// region (8:7 for NTSC, about 1.386 for PAL and Dendy); 4:3 makes the visible picture 4:3 and
 /// Stretch fills the view. Not exposed to Lua.
 fn video_pixel_aspect(out: &mut Vec<SettingDescriptor>) {
+    // Square pixels by default, as before the lot (owner, 2026-11-28): nothing changes for an
+    // existing install, in 2D or in 3D; the console's shape is one choice away.
     out.push(
         SettingDescriptor::new(
             SettingId::VideoPixelAspect,
             SettingKind::Enum,
-            SettingValue::Enum(0),
+            SettingValue::Enum(2),
             SettingScope::User,
             SettingEffect::Immediate,
             SettingTheme::Video,
         )
         .with_domain(Domain::choice(vec![
+            // The default first (owner, 2026-11-28); the values stay as they were stored.
+            opt(2, "Square pixels"),
             opt(0, "Auto (console)"),
             opt(1, "8:7 (NTSC)"),
-            opt(2, "Square pixels"),
             opt(3, "4:3"),
             opt(4, "Stretch to the window"),
         ]))
@@ -3079,14 +3095,16 @@ fn video_pixel_aspect(out: &mut Vec<SettingDescriptor>) {
         SettingDescriptor::new(
             SettingId::VideoScaling,
             SettingKind::Enum,
-            SettingValue::Enum(0),
+            SettingValue::Enum(1),
             SettingScope::User,
             SettingEffect::Immediate,
             SettingTheme::Video,
         )
         .with_domain(Domain::choice(vec![
-            opt(0, "Default (sharp rows)"),
+            // The default first (owner, 2026-11-28); the values stay as they were stored.
             opt(1, "Sharp"),
+            opt(0, "Sharp rows, soft columns"),
+            opt(6, "Robidoux Soft"),
             opt(2, "Integer (rows)"),
             opt(3, "Integer (rows and columns)"),
             opt(4, "Nearest"),

@@ -29,7 +29,7 @@ const SPRITE_LIMIT: &str = "zaxnes_sprite_limit";
 /// Lot SCALING: the shape of a console pixel, as the application's `video.pixel_aspect`.
 const PIXEL_ASPECT: &str = "zaxnes_pixel_aspect";
 /// Its choices, the default first.
-const PIXEL_ASPECTS: [(&str, u8); 3] = [("Auto (console)", 0), ("8:7 (NTSC)", 1), ("Square pixels", 2)];
+const PIXEL_ASPECTS: [(&str, u8); 3] = [("Square pixels", 2), ("Auto (console)", 0), ("8:7 (NTSC)", 1)];
 const PALETTE: &str = "zaxnes_palette";
 const RENDERER: &str = "zaxnes_renderer";
 const RESOLUTION: &str = "zaxnes_3d_resolution";

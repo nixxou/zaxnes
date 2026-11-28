@@ -10,6 +10,10 @@
 
 use zax_render::assets::ImageData;
 
+/// The alpha from which a pixel of the rim counts as opaque (the project's bezels hold 254s in
+/// their opaque parts).
+pub const OPAQUE: u8 = 250;
+
 /// A rectangle of pixels: `x` to `x + width - 1`, `y` to `y + height - 1`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rect {
@@ -49,6 +53,11 @@ pub struct Geometry {
     /// The fully transparent part of it: the smallest rectangle holding every transparent pixel
     /// of the area. The rim lies between it and the area's edges.
     pub hole: Rect,
+    /// Where the rim stops being opaque: the smallest rectangle holding every pixel of the area
+    /// less than [`OPAQUE`]. The rim's inner edge is curved and its last pixels a gradient: the
+    /// picture fills this rectangle (owner, 2026-11-28), under the gradient, so that no gap shows
+    /// between the rim and the picture where the rim is thinnest.
+    pub opening: Rect,
     /// The pixels of the area the bezel draws on (not fully transparent), the rim.
     pub rim_pixels: usize,
     /// The pixels of the hole's rectangle that are not fully transparent: its rounded corners.
@@ -65,6 +74,7 @@ impl Geometry {
         let picture = picture_area(width, height);
         let alpha = |x: usize, y: usize| image.pixels[(y * width + x) * 4 + 3];
         let (mut left, mut top, mut right, mut bottom) = (usize::MAX, usize::MAX, 0, 0);
+        let mut open = (usize::MAX, usize::MAX, 0, 0);
         let mut rim_pixels = 0;
         let mut clear_outside = 0;
         for y in 0..height {
@@ -72,7 +82,12 @@ impl Geometry {
                 let value = alpha(x, y);
                 if x < picture.x || x >= picture.right() {
                     clear_outside += usize::from(value < 255);
-                } else if value == 0 {
+                    continue;
+                }
+                if value < OPAQUE {
+                    open = (open.0.min(x), open.1.min(y), open.2.max(x), open.3.max(y));
+                }
+                if value == 0 {
                     left = left.min(x);
                     right = right.max(x);
                     top = top.min(y);
@@ -91,6 +106,12 @@ impl Geometry {
             width: right - left + 1,
             height: bottom - top + 1,
         };
+        let opening = Rect {
+            x: open.0,
+            y: open.1,
+            width: open.2 - open.0 + 1,
+            height: open.3 - open.1 + 1,
+        };
         let mut rim_in_hole = 0;
         for y in hole.y..hole.bottom() {
             for x in hole.x..hole.right() {
@@ -102,6 +123,7 @@ impl Geometry {
             height,
             picture,
             hole,
+            opening,
             rim_pixels,
             rim_in_hole,
             clear_outside,

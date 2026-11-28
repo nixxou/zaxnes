@@ -72,3 +72,28 @@ compilé avec `--features bundled,shaders`) : tous verts le 2026-11-27. Python a
 ## État courant
 
 - Étapes 1 à 4 codées, testées (cargo + vérification visuelle automatique), committées.
+
+## Séance du 2026-11-28 (retours du propriétaire)
+
+- Défauts : pixels carrés et Nette (premiers de leur liste ; les valeurs stockées ne bougent pas).
+  « Défaut (lignes nettes, colonnes douces) » devient « Lignes nettes, colonnes douces ».
+- Mélanges des filtres de l'image 2D en lumière linéaire (gamma-aware), sans option.
+- Nouveau mode « Robidoux Soft » (`video.scaling` 6, après les colonnes douces) : cubique
+  Mitchell-Netravali B 0,6796 C 0,1602 sur 4×4 texels, en linéaire.
+- Bezels : l'image n'est plus jamais déplacée ni redimensionnée ; le bezel prend la hauteur de
+  la vue (rebord toujours visible, sur les lignes du haut et du bas) et son écran est calé en
+  largeur sur le bord opaque du rebord (`Geometry::opening`) ; une image plus petite est
+  entourée. Options séparées `video.bezel` (2D) et `video.bezel_3d` (3D, nouveau). En 2D le
+  bezel suit la caméra (projection en grille 48×27), en 3D il reste fixe, calé sur le plan de
+  jeu vu par la caméra au repos. Bezel personnel : `bezels/Custom/<nom du fichier ROM>.png`.
+  Avec un preset slang, le bezel reste sauf pour les presets qui ont le leur (« bezel » dans le
+  chemin) ; un preset désactive la mise à l'échelle entière.
+- Mega Bezel : avec le bezel actif pour le mode, un preset qui référence celui choisi remplace
+  son `BackgroundImage` par les côtés du bezel (zone 4:3 en noir), mode SPLIT, côtés étirés
+  jusqu'au cadre (0,645 × hauteur depuis le centre) pour l'aspect de la fenêtre arrondi au 0,01.
+- Shaders : Light CRT proposé avant le Mega Bezel, modèle NES Mini par défaut ; correctif de
+  `crt-nes-mini.slang` (seuil des scanlines pris au centre du pixel, la diagonale claire/sombre
+  disparaît) via le nouveau dossier `crates/zax-app/shaders/patches/` qui remplace les fichiers
+  de la collection dans le pack. Hors vue de face en 2D, le preset dessine sur toute la fenêtre
+  (bug du 2026-11-10 : scène écrasée dans le rectangle de l'image).
+- Tests : 134 binaires cargo verts, check.py 20/20 (GL, Vulkan, DX12) avec le build release.

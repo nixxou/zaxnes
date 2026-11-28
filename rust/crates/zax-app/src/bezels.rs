@@ -8,6 +8,10 @@
 //! first time it is wanted ([`Downloader::request`]); the options can download them all at once
 //! ([`Downloader::download_all`]). Nothing is asked of the network for an image the database
 //! gives no bezel.
+//!
+//! A bezel of one's own (owner request, 2026-11-28) goes in [`CUSTOM`], named after the ROM file
+//! (`bezels/Custom/<file name without extension>.png`): it is taken before the database's, for
+//! any ROM, a homebrew or a test ROM the database does not know. Never downloaded.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -18,10 +22,14 @@ use zax_achievements::{HttpRequest, Transport};
 
 pub mod geometry;
 pub mod layout;
+pub mod mega_bezel;
 pub mod show;
 
 /// The folder of the bezels in the user data.
 pub const FOLDER: &str = "bezels";
+
+/// The folder of the bezels of one's own, under [`FOLDER`].
+pub const CUSTOM: &str = "Custom";
 
 /// Where the project's repositories are read from: `<BASE><folder>/master/...`.
 const BASE_URL: &str = "https://raw.githubusercontent.com/thebezelproject/bezelproject-";
@@ -52,6 +60,18 @@ impl Bezel {
         Some(Self { folder, name })
     }
 
+    /// The bezel of one's own of the ROM file `rom` in the user data folder `root`, if there is
+    /// one (`bezels/Custom/<file name without extension>.png`).
+    #[must_use]
+    pub fn own(root: &Path, rom: &Path) -> Option<Self> {
+        let stem = rom.file_stem()?.to_str()?;
+        let bezel = Self {
+            folder: CUSTOM,
+            name: intern(stem),
+        };
+        bezel.file(root).is_file().then_some(bezel)
+    }
+
     /// Every bezel the database gives an image, each once, sorted.
     #[must_use]
     pub fn all() -> Vec<Self> {
@@ -80,6 +100,19 @@ impl Bezel {
             .join(self.folder)
             .join(format!("{}.png", self.name))
     }
+}
+
+/// `name` kept for the rest of the run, once whatever the times it is asked (the names of the
+/// bezels of one's own: one per ROM file played).
+fn intern(name: &str) -> &'static str {
+    static NAMES: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
+    let mut names = NAMES.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(known) = names.get(name) {
+        return known;
+    }
+    let kept: &'static str = Box::leak(name.to_owned().into_boxed_str());
+    names.insert(kept);
+    kept
 }
 
 /// `name` as a part of a URL path: every byte but the unreserved ones (RFC 3986) as `%XX`.
@@ -208,6 +241,12 @@ impl Downloader {
         }
     }
 
+    /// The user data folder the bezels are kept in.
+    #[must_use]
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
     fn shared(&self) -> std::sync::MutexGuard<'_, Shared> {
         self.shared.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -322,6 +361,22 @@ impl Downloader {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A bezel of one's own, named after the ROM file, is taken; none without its file.
+    #[test]
+    fn a_bezel_of_ones_own_goes_by_the_rom_file() {
+        let root = std::env::temp_dir().join(format!("zaxnes-bezel-own-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let rom = Path::new("roms/Scaling Test (USA).nes");
+        assert_eq!(None, Bezel::own(&root, rom));
+        let file = root.join(FOLDER).join(CUSTOM).join("Scaling Test (USA).png");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, b"png").unwrap();
+        let bezel = Bezel::own(&root, rom).unwrap();
+        assert_eq!((CUSTOM, "Scaling Test (USA)"), (bezel.folder, bezel.name));
+        assert_eq!(file, bezel.file(&root));
+        let _ = std::fs::remove_dir_all(&root);
+    }
     use zax_achievements::HttpResponse;
 
     /// Answers a PNG for every address, except those holding `missing`; counts the requests.

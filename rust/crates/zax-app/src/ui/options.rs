@@ -211,6 +211,7 @@ const DISPLAY: &[LayoutEntry] = &[
     LayoutEntry::Row(SettingId::VideoHdPack2d),
     // Lot BEZELS (owner request, 2026-11-27): the game's bezel around the picture.
     LayoutEntry::Row(SettingId::VideoBezel),
+    LayoutEntry::Row(SettingId::VideoBezel3d),
     LayoutEntry::Row(SettingId::VideoBezelRim),
     LayoutEntry::Group(OptionsGroup::Performance),
     LayoutEntry::Row(SettingId::VideoSkipFrame),

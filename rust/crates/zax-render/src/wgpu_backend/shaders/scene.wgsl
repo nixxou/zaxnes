@@ -304,6 +304,23 @@ fn zax_picture_texel(draw: Draw, at: vec2<f32>) -> vec4<f32> {
     return zax_color_texel(draw, clamp(vec2<i32>(at), vec2<i32>(0), last));
 }
 
+// The Robidoux Soft cubic (a Mitchell-Netravali filter, B = 0.6796, C = 0.1602) at the distance
+// `x` in texels, as `zaxRobidouxSoft` in scene.frag.
+fn zax_robidoux_soft(distance: f32) -> f32 {
+    let b = 0.67962275898295921;
+    let c = 0.1601886205085204;
+    let x = abs(distance);
+    if (x < 1.0) {
+        return ((12.0 - 9.0 * b - 6.0 * c) * x * x * x + (-18.0 + 12.0 * b + 6.0 * c) * x * x
+            + (6.0 - 2.0 * b)) / 6.0;
+    }
+    if (x < 2.0) {
+        return ((-b - 6.0 * c) * x * x * x + (6.0 * b + 30.0 * c) * x * x
+            + (-12.0 * b - 48.0 * c) * x + (8.0 * b + 24.0 * c)) / 6.0;
+    }
+    return 0.0;
+}
+
 // The direct texture at `uv` (texels) blended between its four nearest texels: by their distance
 // in bilinear (`modes2.w` = 2), only across the screen pixel that straddles two of them in
 // sharp-bilinear (1), `footprint` being the texels one screen pixel spans. A left-out texel
@@ -313,6 +330,26 @@ fn zax_filtered_picture(draw: Draw, uv: vec2<f32>, footprint: vec2<f32>, nearest
     let p = uv - vec2<f32>(0.5);
     let base = floor(p);
     var f = p - base;
+    // Every blend in linear light (gamma-aware), given back in sRGB, as scene.frag.
+    if (draw.modes2.w == 4) {
+        var sum = vec3<f32>(0.0);
+        var total = 0.0;
+        for (var j = -1; j <= 2; j++) {
+            let wy = zax_robidoux_soft(f32(j) - f.y);
+            for (var i = -1; i <= 2; i++) {
+                let t = zax_picture_texel(draw, base + vec2<f32>(f32(i), f32(j)));
+                if (t.a == 0.0) {
+                    return zax_color_texel(draw, nearest);
+                }
+                let w = wy * zax_robidoux_soft(f32(i) - f.x);
+                sum += zax_to_linear3(t.rgb) * w;
+                total += w;
+            }
+        }
+        let own = zax_color_texel(draw, nearest);
+        return vec4<f32>(zax_to_srgb3(clamp(sum / max(total, 1e-5), vec3<f32>(0.0), vec3<f32>(1.0))),
+                         own.a);
+    }
     if (draw.modes2.w == 1) {
         f = clamp((f - vec2<f32>(0.5)) / max(footprint, vec2<f32>(1e-5)) + vec2<f32>(0.5),
                   vec2<f32>(0.0), vec2<f32>(1.0));
@@ -328,7 +365,9 @@ fn zax_filtered_picture(draw: Draw, uv: vec2<f32>, footprint: vec2<f32>, nearest
     if (min(min(a.a, b.a), min(c.a, d.a)) == 0.0) {
         return zax_color_texel(draw, nearest);
     }
-    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    let blended = mix(mix(zax_to_linear3(a.rgb), zax_to_linear3(b.rgb), f.x),
+                      mix(zax_to_linear3(c.rgb), zax_to_linear3(d.rgb), f.x), f.y);
+    return vec4<f32>(zax_to_srgb3(blended), mix(mix(a.a, b.a, f.x), mix(c.a, d.a, f.x), f.y));
 }
 
 @fragment

@@ -58,7 +58,7 @@ uniform float uNormalOffset;
 uniform float uShadowStrength;
 
 // Lot SCALING: how a direct texture is read, 0 nearest (every item but the 2D picture), 1
-// sharp-bilinear, 2 bilinear (scene::PICTURE_*).
+// sharp-bilinear, 2 bilinear, 3 sharp rows and soft columns, 4 Robidoux Soft (scene::PICTURE_*).
 uniform int uPictureFilter;
 
 // A texel of the direct texture, clamped to its edges.
@@ -66,6 +66,26 @@ vec4 zaxPictureTexel(vec2 at)
 {
     ivec2 last = ivec2(uTextureSize) - ivec2(1);
     return texelFetch(uColorTexture, clamp(ivec2(at), ivec2(0), last), 0);
+}
+
+// The Robidoux Soft cubic (a Mitchell-Netravali filter, B = 0.6796, C = 0.1602) at the distance
+// `x` in texels: its weight, over two texels each side.
+float zaxRobidouxSoft(float x)
+{
+    const float B = 0.67962275898295921;
+    const float C = 0.1601886205085204;
+    x = abs(x);
+    if (x < 1.0)
+    {
+        return ((12.0 - 9.0 * B - 6.0 * C) * x * x * x + (-18.0 + 12.0 * B + 6.0 * C) * x * x
+            + (6.0 - 2.0 * B)) / 6.0;
+    }
+    if (x < 2.0)
+    {
+        return ((-B - 6.0 * C) * x * x * x + (6.0 * B + 30.0 * C) * x * x
+            + (-12.0 * B - 48.0 * C) * x + (8.0 * B + 24.0 * C)) / 6.0;
+    }
+    return 0.0;
 }
 
 // The direct texture at `uv` (texels) blended between its four nearest texels: by their
@@ -77,6 +97,31 @@ vec4 zaxFilteredPicture(vec2 uv, vec2 footprint, ivec2 nearestTexel)
     vec2 p = uv - 0.5;
     vec2 base = floor(p);
     vec2 f = p - base;
+    // Every blend is made in linear light (gamma-aware), then given back in sRGB: blended in
+    // sRGB, a mix of two colours comes out too dark (black and white: 21 % of the light).
+    if (uPictureFilter == 4)
+    {
+        // Robidoux Soft: the 4 x 4 texels around, weighted by the cubic each way.
+        vec3 sum = vec3(0.0);
+        float total = 0.0;
+        for (int j = -1; j <= 2; j++)
+        {
+            float wy = zaxRobidouxSoft(float(j) - f.y);
+            for (int i = -1; i <= 2; i++)
+            {
+                vec4 t = zaxPictureTexel(base + vec2(float(i), float(j)));
+                if (t.a == 0.0)
+                {
+                    return texelFetch(uColorTexture, nearestTexel, 0);
+                }
+                float w = wy * zaxRobidouxSoft(float(i) - f.x);
+                sum += zaxToLinear3(t.rgb) * w;
+                total += w;
+            }
+        }
+        vec4 own = texelFetch(uColorTexture, nearestTexel, 0);
+        return vec4(zaxToSrgb3(clamp(sum / max(total, 1e-5), 0.0, 1.0)), own.a);
+    }
     if (uPictureFilter == 1)
     {
         f = clamp((f - 0.5) / max(footprint, vec2(1e-5)) + 0.5, 0.0, 1.0);
@@ -97,7 +142,9 @@ vec4 zaxFilteredPicture(vec2 uv, vec2 footprint, ivec2 nearestTexel)
     {
         return texelFetch(uColorTexture, nearestTexel, 0);
     }
-    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    vec3 blended = mix(mix(zaxToLinear3(a.rgb), zaxToLinear3(b.rgb), f.x),
+                       mix(zaxToLinear3(c.rgb), zaxToLinear3(d.rgb), f.x), f.y);
+    return vec4(zaxToSrgb3(blended), mix(mix(a.a, b.a, f.x), mix(c.a, d.a, f.x), f.y));
 }
 
 void main()

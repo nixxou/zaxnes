@@ -25,9 +25,11 @@ pub const MAX_FILL_ROWS: i32 = 12;
 /// What `video.scaling` asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scaling {
-    /// Fill the height, sharp rows and soft columns (the default).
+    /// Fill the height, sharp rows and soft columns.
     SoftColumns,
-    /// Fill the height, sharp-bilinear.
+    /// Fill the height, the Robidoux Soft cubic (owner request, 2026-11-28).
+    Robidoux,
+    /// Fill the height, sharp-bilinear (the default).
     Sharp,
     /// Whole screen rows per console row.
     IntegerVertical,
@@ -49,7 +51,9 @@ impl Scaling {
             3 => Self::IntegerStrict,
             4 => Self::Nearest,
             5 => Self::Bilinear,
-            _ => Self::SoftColumns,
+            0 => Self::SoftColumns,
+            6 => Self::Robidoux,
+            _ => Self::Sharp,
         }
     }
 
@@ -65,6 +69,7 @@ impl Scaling {
     pub const fn filter(self) -> i32 {
         match self {
             Self::SoftColumns => zax_render::scene::PICTURE_SOFT_COLUMNS,
+            Self::Robidoux => zax_render::scene::PICTURE_ROBIDOUX,
             Self::Sharp => zax_render::scene::PICTURE_SHARP,
             Self::Bilinear => zax_render::scene::PICTURE_BILINEAR,
             Self::IntegerVertical | Self::IntegerStrict | Self::Nearest => {

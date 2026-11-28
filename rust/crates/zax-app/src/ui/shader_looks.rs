@@ -315,73 +315,6 @@ pub const LOOKS: [Look; 8] = [
             },
         ],
     },
-    // Mega Bezel: a TV round the picture, or its screen alone.
-    Look {
-        key: "mega_bezel",
-        featured: Featured::Always,
-        picks: &[
-            Pick {
-                label: "frame",
-                choices: &["yes", "no"],
-            },
-            Pick {
-                label: "quality",
-                choices: &["light", "standard", "advanced"],
-            },
-            Pick {
-                label: "signal",
-                choices: &["rgb", "composite"],
-            },
-        ],
-        variants: &[
-            tv(&[0, 1, 0], MB_STD, Cost::Heavy),
-            tv(&[0, 0, 0], MB_POTATO, Cost::Medium),
-            tv(&[0, 2, 0], MB_ADV, Cost::Heavy),
-            tv(&[0, 0, 1], MB_POTATO_NTSC, Cost::Medium),
-            tv(&[0, 1, 1], MB_STD_NTSC, Cost::Heavy),
-            tv(&[0, 2, 1], MB_ADV_NTSC, Cost::Heavy),
-            screen(&[1, 0, 0], MB_S_POTATO, Cost::Light),
-            screen(&[1, 1, 0], MB_S_STD, Cost::Medium),
-            screen(&[1, 2, 0], MB_S_ADV, Cost::Heavy),
-            screen(&[1, 0, 1], MB_S_POTATO_NTSC, Cost::Light),
-            screen(&[1, 1, 1], MB_S_STD_NTSC, Cost::Medium),
-            screen(&[1, 2, 1], MB_S_ADV_NTSC, Cost::Heavy),
-        ],
-        knobs: &[
-            Knob {
-                label: "curvature",
-                steps: NONE_LIGHT_NORMAL_STRONG,
-                maps: &[KnobMap {
-                    paths: MB_ALL,
-                    steps: &[
-                        &[("HSM_CURVATURE_MODE", 0.0)],
-                        &[
-                            ("HSM_CURVATURE_2D_SCALE_LONG_AXIS", 50.0),
-                            ("HSM_CURVATURE_2D_SCALE_SHORT_AXIS", 50.0),
-                        ],
-                        &[],
-                        &[
-                            ("HSM_CURVATURE_2D_SCALE_LONG_AXIS", 200.0),
-                            ("HSM_CURVATURE_2D_SCALE_SHORT_AXIS", 200.0),
-                        ],
-                    ],
-                }],
-            },
-            // The reflections of the frame on the TV: Standard and Advanced with the frame.
-            Knob {
-                label: "reflections",
-                steps: NONE_NORMAL_STRONG,
-                maps: &[KnobMap {
-                    paths: &[MB_STD, MB_ADV, MB_STD_NTSC, MB_ADV_NTSC],
-                    steps: &[
-                        &[("HSM_REFLECT_GLOBAL_AMOUNT", 0.0)],
-                        &[],
-                        &[("HSM_REFLECT_GLOBAL_AMOUNT", 80.0)],
-                    ],
-                }],
-            },
-        ],
-    },
     // The light tubes, for a weak card or a handheld.
     Look {
         key: "crt_light",
@@ -397,11 +330,12 @@ pub const LOOKS: [Look; 8] = [
             },
         ],
         variants: &[
+            // The first is what choosing the family gives (owner, 2026-11-28: NES Mini).
+            plain(&[3, 0], NES_MINI, Cost::Light),
             plain(&[0, 0], ZFAST, Cost::Light),
             plain(&[0, 1], ZFAST_COMPOSITE, Cost::Light),
             plain(&[1, 0], CRT_PI, Cost::Light),
             plain(&[2, 0], EASYMODE, Cost::Light),
-            plain(&[3, 0], NES_MINI, Cost::Light),
             plain(&[4, 0], FAKELOTTES, Cost::Light),
             plain(&[4, 1], FAKELOTTES_NTSC, Cost::Light),
         ],
@@ -524,6 +458,73 @@ pub const LOOKS: [Look; 8] = [
                         steps: &[&[("BRIGHTBOOST", 0.0)], &[], &[("BRIGHTBOOST", 0.3)]],
                     },
                 ],
+            },
+        ],
+    },
+    // Mega Bezel: a TV round the picture, or its screen alone.
+    Look {
+        key: "mega_bezel",
+        featured: Featured::Always,
+        picks: &[
+            Pick {
+                label: "frame",
+                choices: &["yes", "no"],
+            },
+            Pick {
+                label: "quality",
+                choices: &["light", "standard", "advanced"],
+            },
+            Pick {
+                label: "signal",
+                choices: &["rgb", "composite"],
+            },
+        ],
+        variants: &[
+            tv(&[0, 1, 0], MB_STD, Cost::Heavy),
+            tv(&[0, 0, 0], MB_POTATO, Cost::Medium),
+            tv(&[0, 2, 0], MB_ADV, Cost::Heavy),
+            tv(&[0, 0, 1], MB_POTATO_NTSC, Cost::Medium),
+            tv(&[0, 1, 1], MB_STD_NTSC, Cost::Heavy),
+            tv(&[0, 2, 1], MB_ADV_NTSC, Cost::Heavy),
+            screen(&[1, 0, 0], MB_S_POTATO, Cost::Light),
+            screen(&[1, 1, 0], MB_S_STD, Cost::Medium),
+            screen(&[1, 2, 0], MB_S_ADV, Cost::Heavy),
+            screen(&[1, 0, 1], MB_S_POTATO_NTSC, Cost::Light),
+            screen(&[1, 1, 1], MB_S_STD_NTSC, Cost::Medium),
+            screen(&[1, 2, 1], MB_S_ADV_NTSC, Cost::Heavy),
+        ],
+        knobs: &[
+            Knob {
+                label: "curvature",
+                steps: NONE_LIGHT_NORMAL_STRONG,
+                maps: &[KnobMap {
+                    paths: MB_ALL,
+                    steps: &[
+                        &[("HSM_CURVATURE_MODE", 0.0)],
+                        &[
+                            ("HSM_CURVATURE_2D_SCALE_LONG_AXIS", 50.0),
+                            ("HSM_CURVATURE_2D_SCALE_SHORT_AXIS", 50.0),
+                        ],
+                        &[],
+                        &[
+                            ("HSM_CURVATURE_2D_SCALE_LONG_AXIS", 200.0),
+                            ("HSM_CURVATURE_2D_SCALE_SHORT_AXIS", 200.0),
+                        ],
+                    ],
+                }],
+            },
+            // The reflections of the frame on the TV: Standard and Advanced with the frame.
+            Knob {
+                label: "reflections",
+                steps: NONE_NORMAL_STRONG,
+                maps: &[KnobMap {
+                    paths: &[MB_STD, MB_ADV, MB_STD_NTSC, MB_ADV_NTSC],
+                    steps: &[
+                        &[("HSM_REFLECT_GLOBAL_AMOUNT", 0.0)],
+                        &[],
+                        &[("HSM_REFLECT_GLOBAL_AMOUNT", 80.0)],
+                    ],
+                }],
             },
         ],
     },

@@ -5,18 +5,18 @@
 //! bezel at the exact size of its layout (each side and the 4:3 area resampled to their own
 //! widths), on threads of their own: nothing is done again while the layout stays the same
 //! (owner request: not redrawn for nothing), and the bezel of the previous size stays shown
-//! while the new one is made. It gives back where the picture goes, for the head-on view, and
-//! what the interface draws.
+//! while the new one is made. It gives back what the interface draws: the bezel laid around the
+//! picture where it already is, which it never moves (owner, 2026-11-28).
 
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::Arc;
 
 use zax_platform::ui_image::{PictureUpdate, UiPicture, FIRST_PICTURE_ID};
 use zax_render::assets::ImageData;
-use zax_render::camera::PictureFrame;
+use zax_render::numerics::{Matrix4x4, Vector3};
 
 use super::geometry::{self, Geometry};
-use super::layout::{self, Layout, Picture, Rim};
+use super::layout::{self, Layout, Picture, Place, Rim};
 use super::{Bezel, BezelState, Downloader};
 
 /// The texture id of the bezel in the interface (the save state thumbnail is the first one).
@@ -33,17 +33,107 @@ pub struct Wanted {
     pub view: (i32, i32),
     /// The head-on picture's aspect (what the overscan leaves of it).
     pub picture_aspect: f32,
-    /// Lot SCALING: the picture's rows when it is scaled by a whole multiple of them, which is
-    /// then the largest the bezel lets it be in the view; `None` fills the hole.
-    pub integer_rows: Option<i32>,
+    /// Where the head-on picture is in the view without a bezel (owner, 2026-11-28: the bezel
+    /// never moves nor resizes the picture; it is laid around it, in 2D as in 3D, whatever the
+    /// camera does).
+    pub picture: Place,
+    /// Owner request, 2026-11-28 (in 2D, not in 3D): the bezel drawn in the picture's plane,
+    /// moved with the camera; `None` keeps it fixed on the screen.
+    pub follow: Option<Follow>,
+}
+
+/// The camera a bezel that follows it is drawn through: the frame's view-projection and the
+/// picture's corners in the scene (left-bottom, right-bottom, left-top, right-top), which the
+/// layout's picture stands for.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Follow {
+    /// The frame's view-projection matrix (row vectors, OpenGL clip space).
+    pub view_projection: Matrix4x4,
+    /// The picture's corners in the scene.
+    pub corners: [Vector3; 4],
 }
 
 /// What the interface draws this frame: the bezel's layout in the view, and whether its picture
 /// is there to be drawn (it is not until the first one is made).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Shown {
-    /// Where everything goes, in pixels of the view.
+    /// Where everything goes, in pixels of the view, the bezel fixed on the screen.
     pub layout: Layout,
+    /// The camera it follows, if it does.
+    pub follow: Option<Follow>,
+    /// Where the picture is without a bezel, which the picture's corners in the scene stand for
+    /// (the layout may have been moved a pixel off it to keep the view covered).
+    pub picture: Place,
+}
+
+impl Shown {
+    /// Where the point `(x, y)` of the fixed layout (pixels of a view of `view`) is drawn: the
+    /// same point with a fixed bezel; with one that follows the camera, the point of the
+    /// picture's plane it stands for, seen through the camera. `None` behind the camera.
+    #[must_use]
+    #[allow(clippy::cast_precision_loss)] // Pixel counts of a screen, far below 2^24.
+    pub fn point(&self, x: f32, y: f32, view: (i32, i32)) -> Option<[f32; 2]> {
+        let Some(follow) = self.follow else {
+            return Some([x, y]);
+        };
+        let picture = self.picture;
+        let u = (x - picture.x as f32) / picture.width.max(1) as f32;
+        let v = (y - picture.y as f32) / picture.height.max(1) as f32;
+        let [left_bottom, right_bottom, left_top, _] = follow.corners;
+        let at = left_bottom
+            + (right_bottom - left_bottom) * u
+            + (left_top - left_bottom) * (1.0 - v);
+        project(&follow.view_projection, at, view)
+    }
+}
+
+/// Where the scene point `at` is seen through `view_projection` in a view of `view`, in its
+/// pixels; `None` behind the camera.
+#[must_use]
+#[allow(clippy::cast_precision_loss)] // Pixel counts of a screen, far below 2^24.
+pub fn project(view_projection: &Matrix4x4, at: Vector3, view: (i32, i32)) -> Option<[f32; 2]> {
+    let m = view_projection;
+    let clip_x = at.x * m.m11 + at.y * m.m21 + at.z * m.m31 + m.m41;
+    let clip_y = at.x * m.m12 + at.y * m.m22 + at.z * m.m32 + m.m42;
+    let clip_w = at.x * m.m14 + at.y * m.m24 + at.z * m.m34 + m.m44;
+    if clip_w <= 1e-4 {
+        return None;
+    }
+    let (width, height) = (view.0 as f32, view.1 as f32);
+    Some([
+        (clip_x / clip_w + 1.0) * 0.5 * width,
+        (1.0 - clip_y / clip_w) * 0.5 * height,
+    ])
+}
+
+/// The smallest rectangle of a view of `view` holding the scene points `corners` seen through
+/// `view_projection`; `None` when one is behind the camera.
+#[must_use]
+#[allow(clippy::cast_possible_truncation)] // Pixel counts of a screen.
+pub fn projected_place(
+    view_projection: &Matrix4x4,
+    corners: &[Vector3],
+    view: (i32, i32),
+) -> Option<Place> {
+    let points: Option<Vec<[f32; 2]>> = corners
+        .iter()
+        .map(|corner| project(view_projection, *corner, view))
+        .collect();
+    let points = points?;
+    let (mut left, mut top, mut right, mut bottom) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    for [x, y] in points {
+        left = left.min(x);
+        right = right.max(x);
+        top = top.min(y);
+        bottom = bottom.max(y);
+    }
+    let place = Place {
+        x: left.round() as i32,
+        y: top.round() as i32,
+        width: (right - left).round() as i32,
+        height: (bottom - top).round() as i32,
+    };
+    (place.width > 0 && place.height > 0).then_some(place)
 }
 
 /// A decoded bezel.
@@ -80,13 +170,8 @@ impl BezelShow {
     }
 
     /// This frame: the bezel `wanted` (none when no bezel is to be shown), its file asked of
-    /// `downloader`. Gives where the head-on picture goes and what the interface draws, once the
-    /// bezel's picture is there.
-    pub fn update(
-        &mut self,
-        wanted: Option<Wanted>,
-        downloader: &mut Downloader,
-    ) -> Option<(PictureFrame, Shown)> {
+    /// `downloader`. Gives what the interface draws, once the bezel's picture is there.
+    pub fn update(&mut self, wanted: Option<Wanted>, downloader: &mut Downloader) -> Option<Shown> {
         let Some(wanted) = wanted else {
             self.forget_texture();
             return None;
@@ -101,8 +186,12 @@ impl BezelShow {
             wanted.view.0,
             wanted.view.1,
             wanted.rim,
-            picture_of(&source.geometry, &wanted),
-        );
+            Picture {
+                aspect: wanted.picture_aspect,
+                height: Some(wanted.picture.height),
+            },
+        )
+        .map(|layout| layout.centred_on(wanted.picture, wanted.view.1));
         let Some(layout) = layout else {
             self.forget_texture();
             return None;
@@ -117,7 +206,11 @@ impl BezelShow {
         // the new one is made.
         self.texture
             .filter(|texture| texture.bezel == key.bezel && texture.hidden_rim == key.hidden_rim)?;
-        Some((picture_frame(&layout, wanted.view), Shown { layout }))
+        Some(Shown {
+            layout,
+            follow: wanted.follow,
+            picture: wanted.picture,
+        })
     }
 
     /// Asks for `bezel`'s file and decodes it once it is there.
@@ -213,37 +306,6 @@ impl BezelShow {
                 picture: None,
             });
         }
-    }
-}
-
-/// Lot SCALING: the picture `wanted` asks for in `geometry`'s bezel: filling the hole, or a
-/// whole multiple of its rows, the largest the bezel lets it be.
-fn picture_of(geometry: &Geometry, wanted: &Wanted) -> Picture {
-    match wanted.integer_rows.filter(|rows| *rows > 0) {
-        Some(rows) => {
-            let room = layout::largest_picture_height(geometry, wanted.view.1, wanted.rim);
-            Picture {
-                aspect: wanted.picture_aspect,
-                height: Some(crate::picture_scaling::multiple(room, rows) * rows),
-            }
-        }
-        None => Picture::filling(wanted.picture_aspect),
-    }
-}
-
-/// Where the head-on picture goes for `layout` in a view of `view`.
-#[allow(clippy::cast_precision_loss)] // Pixel counts of a screen, far below 2^24.
-fn picture_frame(layout: &Layout, (width, height): (i32, i32)) -> PictureFrame {
-    let height = height.max(1) as f32;
-    let picture = layout.picture;
-    let centre_x = picture.x as f32 + picture.width as f32 / 2.0;
-    let centre_y = picture.y as f32 + picture.height as f32 / 2.0;
-    PictureFrame {
-        height: picture.height as f32 / height,
-        offset: [
-            (centre_x - width as f32 / 2.0) / height,
-            (centre_y - height / 2.0) / height,
-        ],
     }
 }
 
@@ -480,35 +542,22 @@ mod tests {
         // Twice the size: the sides stretched as far as they go, black bars beyond.
         let layout =
             layout::lay_out(&geometry, 40, 18, Rim::Over, Picture::filling(4.0 / 3.0)).unwrap();
-        assert_eq!((6, 2), (layout.left.width, layout.side_bar));
+        assert_eq!((7, 1), (layout.left.width, layout.side_bar));
         let picture = compose(&image, &geometry, &layout).unwrap();
-        assert_eq!((36, 18), (picture.width, picture.height));
+        assert_eq!((38, 18), (picture.width, picture.height));
         assert!(picture.is_whole());
         let at = |x: u32, y: u32| {
             let index = ((y * picture.width + x) * 4) as usize;
             &picture.rgba[index..index + 4]
         };
         assert_eq!(&[255, 0, 0, 255], at(0, 9));
-        assert_eq!(&[255, 0, 0, 255], at(35, 9));
+        assert_eq!(&[255, 0, 0, 255], at(37, 9));
         // The middle of the hole stays transparent, its colour not bled from the sides.
-        assert_eq!(0, at(18, 9)[3]);
+        assert_eq!(0, at(19, 9)[3]);
         // The rim is opaque at the area's edge.
         assert_eq!(
             255,
             at(u32::try_from(layout.area.x - layout.side_bar).unwrap(), 0)[3]
-        );
-    }
-
-    #[test]
-    fn the_frame_says_where_the_picture_goes() {
-        let (_, geometry) = bezel();
-        let layout =
-            layout::lay_out(&geometry, 32, 18, Rim::Around, Picture::filling(1.0)).unwrap();
-        let frame = picture_frame(&layout, (32, 18));
-        assert!((frame.height - 14.0 / 18.0).abs() < 0.001, "{frame:?}");
-        assert!(
-            frame.offset[0].abs() < 0.05 && frame.offset[1].abs() < 0.05,
-            "{frame:?}"
         );
     }
 
@@ -536,7 +585,13 @@ mod tests {
             rim: Rim::Around,
             view: (32, 18),
             picture_aspect: 10.0 / 7.0,
-            integer_rows: None,
+            picture: Place {
+                x: 6,
+                y: 2,
+                width: 20,
+                height: 14,
+            },
+            follow: None,
         };
         let mut shown = None;
         for _ in 0..500 {

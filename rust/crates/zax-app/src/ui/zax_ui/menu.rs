@@ -482,7 +482,11 @@ fn draw_side_by_side(ui: &Ui, host: &mut AppHost) {
     // Lot HD-PACK (owner request, 2026-11-26): the game's Mesen HD pack.
     ui.separator();
     // Lot BEZELS (owner request, 2026-11-27): the game's bezel, and its rim's submenu.
-    for id in [SettingId::VideoHdPack2d, SettingId::VideoBezel] {
+    for id in [
+        SettingId::VideoHdPack2d,
+        SettingId::VideoBezel,
+        SettingId::VideoBezel3d,
+    ] {
         let on = host.settings().get(id).as_bool();
         let label = crate::ui::text::label_of(catalogue::descriptor(id));
         if ui.menu_item_config(&label).selected(on).build() {

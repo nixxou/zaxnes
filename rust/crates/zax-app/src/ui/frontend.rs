@@ -940,6 +940,45 @@ fn draw_bezel(ui: &imgui::Ui, shown: &crate::bezels::show::Shown, view: (i32, i3
     let scale = size[0] / view.0.max(1) as f32;
     let point = |x: i32, y: i32| [x as f32 * scale, top + y as f32 * scale];
     let list = ui.get_background_draw_list();
+    let texture = imgui::TextureId::new(crate::bezels::show::BEZEL_PICTURE_ID);
+    if shown.follow.is_some() {
+        // Owner request, 2026-11-28: the bezel in the picture's plane, through the camera: a grid
+        // of small quads, each projected at its corners, keeps the perspective near enough.
+        const COLUMNS: i32 = 48;
+        const ROWS: i32 = 27;
+        let bezel = layout.bezel();
+        let corner = |column: i32, row: i32| {
+            let x = bezel.x as f32 + bezel.width as f32 * column as f32 / COLUMNS as f32;
+            let y = bezel.y as f32 + bezel.height as f32 * row as f32 / ROWS as f32;
+            shown
+                .point(x, y, view)
+                .map(|[x, y]| [x * scale, top + y * scale])
+        };
+        let uv = |column: i32, row: i32| {
+            [column as f32 / COLUMNS as f32, row as f32 / ROWS as f32]
+        };
+        for row in 0..ROWS {
+            for column in 0..COLUMNS {
+                let (Some(a), Some(b), Some(c), Some(d)) = (
+                    corner(column, row),
+                    corner(column + 1, row),
+                    corner(column + 1, row + 1),
+                    corner(column, row + 1),
+                ) else {
+                    continue;
+                };
+                list.add_image_quad(texture, a, b, c, d)
+                    .uv(
+                        uv(column, row),
+                        uv(column + 1, row),
+                        uv(column + 1, row + 1),
+                        uv(column, row + 1),
+                    )
+                    .build();
+            }
+        }
+        return;
+    }
     let black = [0.0, 0.0, 0.0, 1.0];
     let (width, height) = view;
     let area = layout.area;
@@ -955,7 +994,7 @@ fn draw_bezel(ui: &imgui::Ui, shown: &crate::bezels::show::Shown, view: (i32, i3
     }
     let bezel = layout.bezel();
     list.add_image(
-        imgui::TextureId::new(crate::bezels::show::BEZEL_PICTURE_ID),
+        texture,
         point(bezel.x, bezel.y),
         point(bezel.right(), bezel.bottom()),
     )

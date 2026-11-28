@@ -286,8 +286,10 @@ pub const PICTURE_SHARP: i32 = 1;
 /// The 2D picture read bilinear.
 pub const PICTURE_BILINEAR: i32 = 2;
 /// The 2D picture read with sharp rows and soft columns: the rows enlarged nearest by a whole
-/// factor (at most 3) then blended, the columns blended (`video.scaling`'s default).
+/// factor (at most 3) then blended, the columns blended.
 pub const PICTURE_SOFT_COLUMNS: i32 = 3;
+/// Lot SCALING (owner request, 2026-11-28): the Robidoux Soft cubic, 4 x 4 texels in linear light.
+pub const PICTURE_ROBIDOUX: i32 = 4;
 
 /// The host owns this value and mutates it between frames; the renderer only reads it, holds no
 /// process-wide state and never assumes it owns the window (REQ-SCN-057, REQ-ARCH-003). What
@@ -546,6 +548,23 @@ impl SceneState {
             Vector3::new(left, top, 0.0),
             Vector3::new(right, top, 0.0),
         ]
+    }
+
+    /// The camera view a frame is drawn with, for a projection of `aspect`
+    /// ([`Self::projection_aspect`] of the target's): the head-on 2D picture's, else the 3D
+    /// camera's framed as [`Self::framed_view`] says. The stereo eye is the caller's.
+    #[must_use]
+    pub fn frame_view(&self, aspect: f32) -> crate::camera::CameraView {
+        if self.two_dimensional_mode && self.picture_head_on {
+            self.camera.picture_view(
+                self.picture_clipping(),
+                aspect,
+                crate::numerics::Vector3::new(self.picture_tilt[0], self.picture_tilt[1], 0.0),
+                self.picture_frame,
+            )
+        } else {
+            self.framed_view(self.camera.build_view(self.view_clipping(), aspect))
+        }
     }
 
     /// The view of the frame for a target of `aspect`: the 3D camera's, framed on the game's

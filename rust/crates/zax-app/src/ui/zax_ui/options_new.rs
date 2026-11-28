@@ -117,6 +117,7 @@ const PAGES: [Page; 8] = [
             Simple::Row(SettingId::VideoScaling),
             Simple::Row(SettingId::VideoScalingFillHeight),
             Simple::Row(SettingId::VideoBezel),
+            Simple::Row(SettingId::VideoBezel3d),
             Simple::Row(SettingId::VideoBezelRim),
         ],
         advanced: Advanced::Tabs(&[OptionsTab::Display]),

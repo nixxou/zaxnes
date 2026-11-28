@@ -1009,8 +1009,13 @@ impl Running {
     fn request_shader(&mut self) {
         use crate::ui::shader_panel::{ShaderReport, ShaderState};
         use zax_platform::slang_chain::{preset_from_environment, ShaderRequest, ShaderStatus};
+        let mega_background = self.mega_bezel_background();
         let scene = self.host.scene();
         let three_d = !scene.two_dimensional_mode;
+        // The 2D picture seen head on is drawn alone, in a rectangle of its own aspect; once the
+        // camera leaves it, the scene is drawn at the window's aspect, and the preset over the
+        // whole window (owner remark, 2026-11-28: it was squeezed into the picture's rectangle).
+        let head_on = scene.two_dimensional_mode && scene.picture_head_on;
         let wide = scene.margin > 0.0 || scene.margin_y > 0.0;
         // No tab is the one on screen without a game.
         let mode_slot = self
@@ -1036,7 +1041,7 @@ impl Running {
                     preset,
                     lines: zax_settings::shader_slots::CONSOLE_LINES.unsigned_abs(),
                     parameters: Vec::new(),
-                    picture_aspect: (!three_d && !fills).then(|| scene.picture_aspect()),
+                    picture_aspect: (head_on && !fills).then(|| scene.picture_aspect()),
                     scene_aspect: None,
                     resolution,
                 })
@@ -1060,14 +1065,37 @@ impl Running {
                     {
                         parameters.push(("HSM_ASPECT_RATIO_MODE".to_owned(), 2.0));
                     }
+                    let mut preset =
+                        crate::shader_pack::resolve(&self.host.paths().root, &choice.preset);
+                    // The game's bezel as the Mega Bezel's background (owner request,
+                    // 2026-11-28): a preset of our own referencing the one chosen.
+                    if let Some(background) = mega_background.as_ref().filter(|_| {
+                        preset
+                            .to_string_lossy()
+                            .to_ascii_lowercase()
+                            .contains("mega_bezel")
+                    }) {
+                        let folder = self.host.paths().root.join("shaders").join("zaxnes");
+                        match crate::bezels::mega_bezel::write_preset(&folder, &preset, background)
+                        {
+                            Ok(own) => {
+                                preset = own;
+                                for (name, value) in crate::bezels::mega_bezel::PARAMETERS {
+                                    if !parameters.iter().any(|(set, _)| set == name) {
+                                        parameters.push(((*name).to_owned(), *value));
+                                    }
+                                }
+                            }
+                            Err(error) => crate::app_log::line(&format!(
+                                "Mega Bezel with the game's bezel: {error}"
+                            )),
+                        }
+                    }
                     ShaderRequest {
-                        preset: crate::shader_pack::resolve(
-                            &self.host.paths().root,
-                            &choice.preset,
-                        ),
+                        preset,
                         lines: choice.lines,
                         parameters,
-                        picture_aspect: ((!three_d || framed) && !choice.fills_window)
+                        picture_aspect: ((head_on || framed) && !choice.fills_window)
                             .then(|| scene.picture_aspect()),
                         scene_aspect: framed.then(|| scene.picture_aspect()),
                         resolution,
@@ -1163,16 +1191,21 @@ impl Running {
             scene.picture_framed =
                 scene_aspect.is_some() && !(scene.two_dimensional_mode && scene.picture_head_on);
         }
-        // Lot BEZELS: a slang preset that places the 2D picture itself (and may draw a bezel of
-        // its own) leaves no room for the game's bezel.
+        // Lot BEZELS: a slang preset that draws a bezel of its own (the Mega Bezel, the presets
+        // of the bezel folder) leaves no room for the game's. Any other draws the picture where
+        // it is without one, and the game's bezel goes around it (owner remark, 2026-11-28).
         #[cfg(feature = "shaders")]
-        let shader_places_picture = self
-            .window
-            .wgpu()
-            .and_then(zax_platform::wgpu_display::WgpuDisplay::shader_lines)
-            .is_some();
+        let shader = self.window.wgpu().and_then(|display| {
+            display.shader_lines().map(|_| match display.shaders().status() {
+                zax_platform::slang_chain::ShaderStatus::Active(preset) => preset
+                    .to_string_lossy()
+                    .to_ascii_lowercase()
+                    .contains("bezel"),
+                _ => false,
+            })
+        });
         #[cfg(not(feature = "shaders"))]
-        let shader_places_picture = false;
+        let shader: Option<bool> = None;
         #[cfg(feature = "shaders")]
         let (scene_width, scene_height) = match self
             .window
@@ -1216,7 +1249,7 @@ impl Running {
             emulated,
             self.state.last_render_size == (scene_width, scene_height),
         ) && !self.state.picture_between;
-        self.update_bezel(shader_places_picture);
+        self.update_bezel(shader);
         Ok(ViewPlan {
             view_height,
             view_bottom,
@@ -1229,22 +1262,37 @@ impl Running {
     /// on, the game has one, its 2D picture is seen head on and at rest (a camera moved off it
     /// takes the bezel away) and not in widescreen, and no slang preset places the picture
     /// itself. Puts the picture in its hole and hands the interface what it draws.
-    fn update_bezel(&mut self, shader_places_picture: bool) {
+    /// `shader`: a slang preset draws the picture (it then fills the height, no integer scaling),
+    /// `true` when it draws a bezel of its own (no room for the game's).
+    fn update_bezel(&mut self, shader: Option<bool>) {
+        let shader_draws_picture = shader.is_some();
+        let shader_has_bezel = shader == Some(true);
         use crate::bezels::layout::Rim;
         use crate::bezels::show::{BezelShow, Wanted};
         let settings = self.host.settings();
-        let on = settings.get(SettingId::VideoBezel).as_bool();
-        let rim = Rim::from_setting(settings.get(SettingId::VideoBezelRim).as_int());
         let scene = self.host.scene();
+        // Owner, 2026-11-28: the bezel is switched on apart in 2D (`video.bezel`) and in 3D
+        // (`video.bezel_3d`); in 2D it follows the camera, in 3D it stays fixed on the screen.
+        let in_2d = scene.two_dimensional_mode;
+        let on = settings
+            .get(if in_2d {
+                SettingId::VideoBezel
+            } else {
+                SettingId::VideoBezel3d
+            })
+            .as_bool();
+        let rim = Rim::from_setting(settings.get(SettingId::VideoBezelRim).as_int());
+        let follows = in_2d;
         let none = |value: f32| value.abs() < f32::EPSILON;
-        let at_rest = scene.two_dimensional_mode
-            && scene.picture_head_on
-            && scene.picture_tilt.iter().all(|tilt| none(*tilt))
-            && none(scene.margin)
-            && none(scene.margin_y);
+        // Owner, 2026-11-28: the bezel stays in 3D and whatever the camera does, and never moves
+        // nor resizes the picture: it is laid around where the head-on picture is without it.
+        // Only a widescreen margin (the bezel would hide what it shows) or a slang preset (which
+        // places the picture itself) leave it out.
+        let shown_with_bezel = none(scene.margin) && none(scene.margin_y);
         let picture_aspect = scene.picture_aspect();
+        let view = self.state.view_size;
         // Lot SCALING: an integer scaling of the head-on picture (a slang preset places it
-        // itself): its rows, and where it goes without a bezel.
+        // itself): its rows, and where it goes.
         let scaling = crate::picture_scaling::Scaling::from_setting(
             settings.get(SettingId::VideoScaling).as_int(),
         );
@@ -1252,39 +1300,141 @@ impl Running {
         let integer_rows = (scaling.is_integer()
             && scene.two_dimensional_mode
             && scene.picture_head_on
-            && !shader_places_picture)
+            && !shader_draws_picture)
             .then(|| scene.picture_size().1.round() as i32)
             .filter(|rows| *rows > 0);
         let integer_frame = integer_rows.map(|rows| {
-            let view = self.state.view_size;
             let height = crate::picture_scaling::multiple(view.1, rows) * rows;
             #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)] // Screen sizes.
             let width = (height as f32 * picture_aspect).round() as i32;
             crate::picture_scaling::frame(view, width, height)
         });
-        let bezel = if on && at_rest && !shader_places_picture {
+        let bezel = if on && shown_with_bezel && !shader_has_bezel {
             self.rom_bezel()
         } else {
             None
         };
         self.host.report_bezel_download();
+        self.host.scene_mut().picture_frame = integer_frame;
         if bezel.is_none() && self.state.bezels.is_none() {
-            self.host.scene_mut().picture_frame = integer_frame;
             return;
         }
+        let scene = self.host.scene();
+        #[allow(clippy::cast_precision_loss)] // Screen sizes.
+        let aspect = scene.projection_aspect(view.0.max(1) as f32 / view.1.max(1) as f32);
+        // Where the picture is at rest, the bezel laid around it (owner, 2026-11-28): the
+        // head-on picture in 2D, the game's plane as the camera's reset view shows it in 3D. A
+        // fixed bezel stays there whatever the camera does (resized with a zoom, it looked
+        // wrong); one that follows the camera gets the camera's motion applied to it.
+        let corners = scene.picture_corners();
+        let seen = if scene.two_dimensional_mode {
+            None
+        } else {
+            let mut camera = scene.camera.clone();
+            camera.reset_view();
+            camera.snap_to_setpoints();
+            let rest = scene.framed_view(camera.build_view(scene.view_clipping(), aspect));
+            // The 3D scene fills the view: the bezel keeps the view's height (its rim over the
+            // scene), only its screen's width taken from the game's plane (owner remark,
+            // 2026-11-28: wrapping the plane's own height left black bands over the scene).
+            // A bezel that follows the camera keeps the plane's own place, which its motion is
+            // mapped from.
+            crate::bezels::show::projected_place(&rest.view_projection(), &corners, view).map(
+                |place| {
+                    if follows {
+                        place
+                    } else {
+                        crate::bezels::layout::Place {
+                            y: 0,
+                            height: view.1,
+                            ..place
+                        }
+                    }
+                },
+            )
+        };
+        let picture = seen.unwrap_or_else(|| picture_place(view, picture_aspect, integer_frame));
+        #[allow(clippy::cast_precision_loss)] // Screen sizes.
+        let picture_aspect = if seen.is_some() {
+            picture.width as f32 / picture.height as f32
+        } else {
+            picture_aspect
+        };
+        let follow = follows.then(|| {
+            crate::bezels::show::Follow {
+                view_projection: scene.frame_view(aspect).view_projection(),
+                corners: scene.picture_corners(),
+            }
+        });
         let show = self.state.bezels.get_or_insert_with(BezelShow::default);
         let wanted = bezel.map(|bezel| Wanted {
             bezel,
             rim,
-            view: self.state.view_size,
+            view,
             picture_aspect,
-            integer_rows,
+            picture,
+            follow,
         });
         let shown = show.update(wanted, self.host.bezel_downloader());
         let updates = show.take_picture_updates();
-        self.host.scene_mut().picture_frame = shown.map(|(frame, _)| frame).or(integer_frame);
-        self.ui
-            .set_bezel(shown.map(|(_, shown)| (shown, self.state.view_size)), updates);
+        self.ui.set_bezel(shown.map(|shown| (shown, view)), updates);
+    }
+
+    /// The background made from the game's bezel for the Mega Bezel, when the bezel is on for the
+    /// mode (`video.bezel` in 2D, `video.bezel_3d` in 3D: owner decision, 2026-11-28, the game's
+    /// bezel shown whatever draws it), once the bezel is on disk; made the first time, then read
+    /// from the bezels' folder.
+    #[cfg(feature = "shaders")]
+    fn mega_bezel_background(&mut self) -> Option<PathBuf> {
+        if !self
+            .host
+            .settings()
+            .get(if self.host.scene().two_dimensional_mode {
+                SettingId::VideoBezel
+            } else {
+                SettingId::VideoBezel3d
+            })
+            .as_bool()
+        {
+            return None;
+        }
+        let bezel = self.rom_bezel()?;
+        let crate::bezels::BezelState::Ready(file) = self.host.bezel_downloader().request(bezel)
+        else {
+            return None;
+        };
+        // Made for the window's aspect (its sides reach the television's frame), rounded.
+        let (width, height) = self.state.view_size;
+        #[allow(clippy::cast_precision_loss)] // Window sizes.
+        let aspect = width.max(1) as f32 / height.max(1) as f32;
+        let bucket = crate::bezels::mega_bezel::aspect_bucket(aspect);
+        let out = self
+            .host
+            .paths()
+            .root
+            .join(crate::bezels::FOLDER)
+            .join(crate::bezels::mega_bezel::FOLDER)
+            .join(bezel.folder)
+            .join(format!("{} ({bucket}).png", bezel.name));
+        if out.is_file() {
+            return Some(out);
+        }
+        if self.state.mega_bezel_failed.as_ref() == Some(&out) {
+            return None;
+        }
+        #[allow(clippy::cast_precision_loss)] // A hundredth's count.
+        let rounded = bucket as f32 / 100.0;
+        match crate::bezels::mega_bezel::write_background(&file, &out, rounded) {
+            Ok(()) => Some(out),
+            Err(error) => {
+                crate::app_log::line(&format!(
+                    "Mega Bezel background from {}: {error}",
+                    file.display()
+                ));
+                self.state.mega_bezel_failed = Some(out);
+                None
+            }
+        }
     }
 
     /// Lot BEZELS: the bezel of the ROM in play, looked up when the ROM changes.
@@ -1295,10 +1445,12 @@ impl Running {
                 return *bezel;
             }
         }
-        let bezel = self
-            .host
-            .current_rom_data_crc()
-            .and_then(crate::bezels::Bezel::of_rom);
+        let own = crate::bezels::Bezel::own(self.host.bezel_downloader().root(), Path::new(&path));
+        let bezel = own.or_else(|| {
+            self.host
+                .current_rom_data_crc()
+                .and_then(crate::bezels::Bezel::of_rom)
+        });
         // Not cached before the ROM's CRC is known (a launch fills it).
         if self.host.current_rom_data_crc().is_some() {
             self.state.bezel_of_rom = Some((path, bezel));
@@ -2626,6 +2778,9 @@ struct RunState {
     bezels: Option<crate::bezels::show::BezelShow>,
     /// Lot BEZELS: the bezel of the ROM of this path, looked up once per ROM.
     bezel_of_rom: Option<(String, Option<crate::bezels::Bezel>)>,
+    /// The Mega Bezel background that could not be made from the game's bezel, not tried again.
+    #[cfg_attr(not(feature = "shaders"), allow(dead_code))]
+    mega_bezel_failed: Option<PathBuf>,
     /// Whether `right_view` holds this frame's right eye.
     right_rendered: bool,
 }
@@ -2689,6 +2844,7 @@ impl RunState {
             right_view: None,
             bezels: None,
             bezel_of_rom: None,
+            mega_bezel_failed: None,
             right_rendered: false,
         }
     }
@@ -3160,6 +3316,37 @@ fn update_cursor(
 /// The percentages of the `video.widescreen_extra` choices, by index.
 const WIDESCREEN_EXTRA_PERCENT: [u16; 14] =
     [0, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 300];
+
+/// Lot BEZELS: where the head-on picture of `aspect` is in a view of `view` without a bezel:
+/// the place an integer scaling gives it (`frame`), else as high as the view lets it, centred.
+#[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)] // Screen sizes.
+fn picture_place(
+    view: (i32, i32),
+    aspect: f32,
+    frame: Option<zax_render::camera::PictureFrame>,
+) -> crate::bezels::layout::Place {
+    let (width, height) = (view.0.max(1) as f32, view.1.max(1) as f32);
+    let aspect = if aspect.is_finite() && aspect > 0.0 { aspect } else { 4.0 / 3.0 };
+    let (picture_height, centre) = frame.map_or_else(
+        || ((width / aspect).min(height), [width / 2.0, height / 2.0]),
+        |frame| {
+            (
+                frame.height * height,
+                [
+                    width / 2.0 + frame.offset[0] * height,
+                    height / 2.0 + frame.offset[1] * height,
+                ],
+            )
+        },
+    );
+    let picture_width = picture_height * aspect;
+    crate::bezels::layout::Place {
+        x: (centre[0] - picture_width / 2.0).round() as i32,
+        y: (centre[1] - picture_height / 2.0).round() as i32,
+        width: picture_width.round() as i32,
+        height: picture_height.round() as i32,
+    }
+}
 
 /// The widescreen margin, in NES pixels on each side, that the `video.widescreen` choice offers
 /// a ROM made for the extension: none, enough to fill the view's `size` (width, height, before

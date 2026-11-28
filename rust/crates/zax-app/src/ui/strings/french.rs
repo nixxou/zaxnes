@@ -549,7 +549,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("setting.video.composite_signal", "Signal composite"),
     ("setting.video.emphasis_3d", "Accentuation des couleurs en 3D"),
     ("setting.video.hd_pack_2d", "Pack HD en 2D"),
-    ("setting.video.bezel", "Bezel"),
+    ("setting.video.bezel", "Bezel en 2D"),
     ("bezels.download_all", "Télécharger tous les bezels"),
     ("bezels.download_stop", "Arrêter le téléchargement des bezels"),
     ("bezels.download_started", "Bezels : téléchargement de ceux qui manquent"),
@@ -558,6 +558,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("bezels.download_failed", "Bezels : {0} sur {1} n'ont pas pu être téléchargés"),
     ("bezels.download_stopped", "Bezels : téléchargement arrêté"),
     ("setting.video.bezel_rim", "Rebord du bezel"),
+    ("setting.video.bezel_3d", "Bezel en 3D"),
     ("option.Around the picture", "Autour de l'image"),
     ("option.Over the picture", "Sur l'image"),
     ("option.Hidden", "Masqué"),
@@ -574,7 +575,8 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("option.4:3", "4:3"),
     ("option.Stretch to the window", "Étirer à la fenêtre"),
     ("setting.video.scaling", "Mise à l'échelle de l'image 2D"),
-    ("option.Default (sharp rows)", "Défaut (lignes nettes, colonnes douces)"),
+    ("option.Sharp rows, soft columns", "Lignes nettes, colonnes douces"),
+    ("option.Robidoux Soft", "Robidoux Soft"),
     ("option.Integer (rows)", "Entier (lignes)"),
     ("option.Integer (rows and columns)", "Entier (lignes et colonnes)"),
     ("option.Nearest", "Plus proche"),
@@ -956,9 +958,15 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     (
         "detail.video.bezel",
         "Dessine le bezel du jeu de The Bezel Project autour de l'image 2D, quand le jeu en a \
-         un et que son image est en 4:3 (pas en widescreen). Un bezel absent du dossier bezels \
-         des données utilisateur est téléchargé la première fois qu'il est montré. Réglable \
-         pour un seul jeu. Par défaut : désactivé.",
+         un et n'est pas en widescreen. L'image garde sa place et sa taille : le bezel prend \
+         la hauteur de la vue et son écran est ajusté à la largeur de l'image, son rebord \
+         passant sur les lignes du haut et du bas quand l'image remplit la hauteur. Quand la \
+         caméra bouge, le bezel bouge, tourne et zoome avec l'image. Un bezel absent du \
+         dossier bezels des données utilisateur est téléchargé la première fois qu'il est \
+         montré. Avec un preset de shader Mega Bezel, qui dessine sa propre télévision, les \
+         côtés du bezel remplissent à la place l'espace à gauche et à droite de celle-ci (le \
+         preset est recompilé quand le jeu change). Réglable pour un seul jeu. Par défaut : \
+         désactivé.",
     ),
     (
         "detail.video.pixel_aspect",
@@ -970,14 +978,16 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
          4:3 : l'image visible (ce que laisse l'overscan, sans les marges du widescreen) mise \
          en 4:3. Étirer à la fenêtre : l'image remplit la vue. Un jeu en widescreen remplit la \
          même largeur avec moins de colonnes quand ses pixels sont plus larges. Réglable pour \
-         un seul jeu. Par défaut : Auto.",
+         un seul jeu. Par défaut : pixels carrés.",
     ),
     (
         "detail.video.scaling",
-        "Comment l'image 2D vue de face est mise à l'échelle de l'écran. Défaut : elle remplit \
+        "Comment l'image 2D vue de face est mise à l'échelle de l'écran. Lignes nettes, colonnes douces : elle remplit \
          la hauteur avec des lignes nettes et des colonnes douces, proche d'un téléviseur : les \
          lignes agrandies au plus proche jusqu'à 3 fois puis lissées, les colonnes lissées. \
-         Nette : elle remplit \
+         Robidoux Soft : elle remplit la hauteur, chaque pixel de l'écran pesé sur les 4 x 4 \
+         pixels de la console autour par une cubique douce, le rendu le plus doux, les tramages \
+         devenant des couleurs unies. Nette : elle remplit \
          la hauteur, et seuls les pixels de l'écran à cheval sur deux pixels de la console les \
          mélangent, si bien qu'elle reste nette sans bandes noires (sharp-bilinear). Entier \
          (lignes) : chaque ligne de la console fait le même nombre entier de lignes de l'écran, \
@@ -986,7 +996,8 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
          entier en largeur aussi, tous les pixels identiques, les proportions arrondies au \
          rapport de deux entiers le plus proche (5:4 pour du 8:7 sur un écran 1080p). Plus \
          proche : elle remplit la hauteur, sans mélange. Bilinéaire : elle remplit la hauteur, \
-         lissée. La scène 3D n'est pas concernée. Réglable pour un seul jeu.",
+         lissée. La scène 3D n'est pas concernée. Réglable pour un seul jeu. Par défaut : \
+         nette.",
     ),
     (
         "detail.video.scaling_fill_height",
@@ -996,10 +1007,18 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
          restent telles quelles. Réglable pour un seul jeu. Par défaut : désactivé.",
     ),
     (
+        "detail.video.bezel_3d",
+        "Dessine le bezel du jeu autour de la scène 3D, comme le bezel en 2D autour de \
+         l'image : la hauteur de la vue, son écran ajusté à la largeur du plan de jeu tel que \
+         la caméra au repos le montre. Il reste fixe à l'écran quoi que fasse la caméra. Avec \
+         un preset de shader Mega Bezel, ses côtés remplissent l'espace à gauche et à droite \
+         de la télévision du preset. Réglable pour un seul jeu. Par défaut : désactivé.",
+    ),
+    (
         "detail.video.bezel_rim",
-        "Où va le rebord du bezel, le bord de son écran. Autour de l'image : l'image est \
-         calée dans le rebord là où il est le plus fin, pour qu'il n'en cache rien à ces \
-         endroits (ce que l'overscan laisse se voit en entier). Sur l'image : l'image remplit \
+        "Où va le rebord du bezel, le bord de son écran. Autour de l'image : l'écran du \
+         bezel est ajusté à l'image jusqu'à l'endroit où le rebord devient opaque, son bord \
+         dégradé passant sur l'image, pour qu'aucun creux n'apparaisse entre les deux. Sur l'image : l'image remplit \
          l'écran 4:3 du bezel et le rebord passe sur ses bords, comme sur un téléviseur et \
          dans RetroArch. Masqué : le rebord est retiré et l'image remplit l'écran 4:3. \
          Réglable pour un seul jeu. Par défaut : autour de l'image.",

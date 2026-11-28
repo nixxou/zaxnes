@@ -1161,17 +1161,7 @@ impl WgpuSceneRenderer {
 
         #[allow(clippy::cast_precision_loss)] // Target sizes are far below 2^24.
         let aspect = scene.projection_aspect(target.width as f32 / target.height as f32);
-        let view = if scene.two_dimensional_mode && scene.picture_head_on {
-            scene.camera.picture_view(
-                scene.picture_clipping(),
-                aspect,
-                crate::numerics::Vector3::new(scene.picture_tilt[0], scene.picture_tilt[1], 0.0),
-                scene.picture_frame,
-            )
-        } else {
-            scene.framed_view(scene.camera.build_view(scene.view_clipping(), aspect))
-        }
-        .stereo_eye(scene.stereo_eye);
+        let view = scene.frame_view(aspect).stereo_eye(scene.stereo_eye);
         // Lot SBS: the Zapper aims through the left eye (or the single view), not the right one.
         if scene.stereo_eye <= 0.0 {
             self.last_view = view;

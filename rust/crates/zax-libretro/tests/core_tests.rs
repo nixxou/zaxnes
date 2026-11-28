@@ -49,8 +49,8 @@ fn play(core: &mut Core, frames: u32) {
     }
 }
 
-/// The tests below count pixels in square pixels (lot SCALING: `zaxnes_pixel_aspect` Square);
-/// [`the_console_pixel_aspect_narrows_the_widescreen_margin`] checks the default, Auto.
+/// The tests below count pixels in square pixels (lot SCALING: `zaxnes_pixel_aspect` Square, the
+/// default); [`the_console_pixel_aspect_narrows_the_widescreen_margin`] checks Auto.
 fn widescreen(on: bool) -> Options {
     Options {
         widescreen: on,
@@ -59,7 +59,7 @@ fn widescreen(on: bool) -> Options {
     }
 }
 
-/// Lot SCALING: by default an NTSC game's pixels are 8:7, so the 2D picture is shown that much
+/// Lot SCALING: with the console's aspect (Auto) an NTSC game's pixels are 8:7, so the 2D picture is shown that much
 /// wider and 16:9 needs fewer columns: 384 rather than 416 (the demo's hack draws 80 at most a
 /// side; 8:7 asks 64).
 #[test]
@@ -70,6 +70,7 @@ fn the_console_pixel_aspect_narrows_the_widescreen_margin() {
     };
     let options = Options {
         widescreen: true,
+        pixel_aspect: 0,
         ..Options::default()
     };
     let mut core = Core::load(&rom, "FlappyZaxNes.nes", options).expect("the demo loads");

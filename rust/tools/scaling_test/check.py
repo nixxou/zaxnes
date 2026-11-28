@@ -27,11 +27,12 @@ NTSC, PAL = 8 / 7, 9_440_000 * 240 / (6_384_411 * 256)
 # name, ROM region, settings, expected: rows shown, pixel aspect (None: not checked),
 # integer rows, integer columns, fills the height, fills the width.
 CASES = [
-    ("ntsc-auto", "USA", {}, dict(rows=224, aspect=NTSC, fill_h=True)),
-    ("pal-auto", "Europe", {}, dict(rows=240, aspect=PAL, fill_h=True)),
-    ("dendy-auto", "Russia", {}, dict(rows=240, aspect=PAL, fill_h=True)),
+    ("ntsc-auto", "USA", {"video.pixel_aspect": 0}, dict(rows=224, aspect=NTSC, fill_h=True)),
+    ("pal-auto", "Europe", {"video.pixel_aspect": 0}, dict(rows=240, aspect=PAL, fill_h=True)),
+    ("dendy-auto", "Russia", {"video.pixel_aspect": 0}, dict(rows=240, aspect=PAL, fill_h=True)),
     ("ntsc-87-on-pal", "Europe", {"video.pixel_aspect": 1}, dict(rows=240, aspect=NTSC)),
-    ("ntsc-square", "USA", {"video.pixel_aspect": 2}, dict(rows=224, aspect=1.0)),
+    # The default pixel aspect: square (the other cases pin Auto unless they say otherwise).
+    ("ntsc-square", "USA", {}, dict(rows=224, aspect=1.0, defaults=True)),
     ("ntsc-43", "USA", {"video.pixel_aspect": 3}, dict(rows=224, picture_ratio=4 / 3)),
     ("ntsc-stretch", "USA", {"video.pixel_aspect": 4}, dict(rows=224, fill_h=True, fill_w=True)),
     ("ntsc-no-overscan", "USA", {"video.overscan_ntsc_top": 0, "video.overscan_ntsc_bottom": 0},
@@ -181,7 +182,8 @@ def main():
             for item in sorted(folder.rglob("*"), reverse=True):
                 item.unlink() if item.is_file() else item.rmdir()
         (folder / "ud").mkdir(parents=True, exist_ok=True)
-        values = {"ui.key_layout_applied": "RetroArch", **settings}
+        base = {} if expect.get("defaults") else {"video.pixel_aspect": 0}
+        values = {"ui.key_layout_applied": "RetroArch", **base, **settings}
         (folder / "ud" / "settings.json").write_text(
             json.dumps({"schemaVersion": 1, "values": values}, indent=2), encoding="utf-8")
         shot = folder / "shot.png"

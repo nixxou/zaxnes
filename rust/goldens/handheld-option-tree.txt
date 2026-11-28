@@ -85,6 +85,7 @@ options
         video.scaling
         video.scaling_fill_height
         video.bezel
+        video.bezel_3d
         video.bezel_rim
         row.download_bezels
       [group.advanced]
@@ -227,6 +228,7 @@ simple options
     video.scaling
     video.scaling_fill_height
     video.bezel
+    video.bezel_3d
     video.bezel_rim
     row.download_bezels
     row.reset
@@ -308,6 +310,7 @@ game options
       video.scaling
       video.scaling_fill_height
       video.bezel
+      video.bezel_3d
       video.bezel_rim
     page.rendering_3d
       render.visual_style

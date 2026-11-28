@@ -340,8 +340,17 @@ fn shader_pack() -> std::io::Result<()> {
     };
     let mut written = 0usize;
     if let Some(source) = shader_source(&manifest) {
+        // Zaxnes's fixes of some collection files (`shaders/patches`, same relative paths)
+        // replace them in the pack.
+        let patches = manifest.join("shaders").join("patches");
         for name in &names {
-            let path = source.join(name);
+            let patched = patches.join(name);
+            println!("cargo:rerun-if-changed={}", patched.display());
+            let path = if patched.is_file() {
+                patched
+            } else {
+                source.join(name)
+            };
             println!("cargo:rerun-if-changed={}", path.display());
             let Ok(bytes) = std::fs::read(&path) else {
                 println!("cargo:warning=shader pack: {name} is missing from the collection");
