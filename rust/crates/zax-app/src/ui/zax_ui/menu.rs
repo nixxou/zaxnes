@@ -479,6 +479,8 @@ fn draw_side_by_side(ui: &Ui, host: &mut AppHost) {
     ui.separator();
     choice_submenu(ui, host, SettingId::VideoPixelAspect);
     choice_submenu(ui, host, SettingId::VideoScaling);
+    choice_submenu(ui, host, SettingId::VideoScanlines);
+    choice_submenu(ui, host, SettingId::VideoScanlineStrength);
     // Lot HD-PACK (owner request, 2026-11-26): the game's Mesen HD pack.
     ui.separator();
     // Lot BEZELS (owner request, 2026-11-27): the game's bezel, and its rim's submenu.

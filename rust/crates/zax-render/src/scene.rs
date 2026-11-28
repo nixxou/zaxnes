@@ -291,6 +291,14 @@ pub const PICTURE_SOFT_COLUMNS: i32 = 3;
 /// Lot SCALING (owner request, 2026-11-28): the Robidoux Soft cubic, 4 x 4 texels in linear light.
 pub const PICTURE_ROBIDOUX: i32 = 4;
 
+/// The code the scene shaders read for the 2D picture (`uPictureFilter`, `modes2.w`): the filter
+/// (`PICTURE_*`) in its 3 low bits, the scanlines (0 none, 1 light, 2 TV; owner request,
+/// 2026-11-28) in bits 3-4 and their strength (0 light, 1 medium, 2 strong) in bits 5-6.
+#[must_use]
+pub const fn picture_code(filter: i32, scanlines: i32, strength: i32) -> i32 {
+    (filter & 7) | ((scanlines & 3) << 3) | ((strength & 3) << 5)
+}
+
 /// The host owns this value and mutates it between frames; the renderer only reads it, holds no
 /// process-wide state and never assumes it owns the window (REQ-SCN-057, REQ-ARCH-003). What
 /// belongs to one displayed frame only — the tile list and the pixel picture, which the 3D
@@ -655,6 +663,7 @@ impl SceneFrame<'_> {
             rgb: self.nes_picture_rgb,
             hd: self.nes_picture_hd,
             overlay_hd: self.nes_overlay_hd,
+            opaque: false,
         }
     }
 }
@@ -671,6 +680,11 @@ pub struct PictureColours<'a> {
     pub hd: Option<HdPicture<'a>>,
     /// Lot HD-PACK: the HD picture of the sprites the smooth scrolling draws apart.
     pub overlay_hd: Option<HdPicture<'a>>,
+    /// Lot SCALING (owner remark, 2026-11-28): the universal backdrop's pixels drawn opaque, not
+    /// left out (REQ-SCN-076), because the picture is filtered or has scanlines: the filters
+    /// blend a pixel with its neighbours and the scanlines darken the backdrop too, which a
+    /// left-out pixel lets through untouched. The wgpu picture is always opaque.
+    pub opaque: bool,
 }
 
 impl PictureColours<'_> {

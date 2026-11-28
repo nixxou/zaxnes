@@ -58,8 +58,47 @@ uniform float uNormalOffset;
 uniform float uShadowStrength;
 
 // Lot SCALING: how a direct texture is read, 0 nearest (every item but the 2D picture), 1
-// sharp-bilinear, 2 bilinear, 3 sharp rows and soft columns, 4 Robidoux Soft (scene::PICTURE_*).
+// sharp-bilinear, 2 bilinear, 3 sharp rows and soft columns, 4 Robidoux Soft (scene::PICTURE_*),
+// in its 3 low bits; bits 3-4 the scanlines (0 none, 1 light, 2 TV), bits 5-6 their strength
+// (0 light, 1 medium, 2 strong): scene::picture_code.
 uniform int uPictureFilter;
+
+// The share of the console rows' lower halves in the screen pixel spanning rows `a` to `b`
+// (texels): the exact coverage of the light scanlines, so that they keep an even pattern at any
+// scale and the same value on both triangles of the picture.
+float zaxLowerHalves(float a, float b)
+{
+    float upTo = floor(b) * 0.5 + max(fract(b) - 0.5, 0.0);
+    float from = floor(a) * 0.5 + max(fract(a) - 0.5, 0.0);
+    return (upTo - from) / max(b - a, 1e-5);
+}
+
+// Lot SCALING (owner request, 2026-11-28): the scanlines over the linear colour `c` of the 2D
+// picture at row `y` (texels), a screen pixel spanning `footprint` rows. Light: the lower half of
+// each console row darkened, the upper one a little brighter (as the NES Mini preset). TV: each
+// row a beam, bell-shaped, wider on a bright colour, dark between the beams.
+vec3 zaxScanlines(vec3 c, float y, float footprint)
+{
+    int kind = (uPictureFilter >> 3) & 3;
+    float level = float((uPictureFilter >> 5) & 3);
+    if (kind == 1)
+    {
+        float intensity = 0.15 + 0.15 * level;
+        float dark = zaxLowerHalves(y - 0.5 * footprint, y + 0.5 * footprint);
+        float low = pow(1.0 - intensity, 2.2);
+        return min(c * mix(1.0 + 0.5 * intensity, low, dark), vec3(1.0));
+    }
+    if (kind == 2)
+    {
+        float strength = 0.5 + 0.25 * level;
+        float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        float width = mix(0.22, 0.5, sqrt(clamp(lum, 0.0, 1.0)));
+        float d = (fract(y) - 0.5) / width;
+        float beam = exp(-2.0 * d * d) / min(1.0, width * 1.2533);
+        return min(c * mix(1.0, beam, strength), vec3(1.0));
+    }
+    return c;
+}
 
 // A texel of the direct texture, clamped to its edges.
 vec4 zaxPictureTexel(vec2 at)
@@ -99,7 +138,7 @@ vec4 zaxFilteredPicture(vec2 uv, vec2 footprint, ivec2 nearestTexel)
     vec2 f = p - base;
     // Every blend is made in linear light (gamma-aware), then given back in sRGB: blended in
     // sRGB, a mix of two colours comes out too dark (black and white: 21 % of the light).
-    if (uPictureFilter == 4)
+    if ((uPictureFilter & 7) == 4)
     {
         // Robidoux Soft: the 4 x 4 texels around, weighted by the cubic each way.
         vec3 sum = vec3(0.0);
@@ -122,11 +161,11 @@ vec4 zaxFilteredPicture(vec2 uv, vec2 footprint, ivec2 nearestTexel)
         vec4 own = texelFetch(uColorTexture, nearestTexel, 0);
         return vec4(zaxToSrgb3(clamp(sum / max(total, 1e-5), 0.0, 1.0)), own.a);
     }
-    if (uPictureFilter == 1)
+    if ((uPictureFilter & 7) == 1)
     {
         f = clamp((f - 0.5) / max(footprint, vec2(1e-5)) + 0.5, 0.0, 1.0);
     }
-    else if (uPictureFilter == 3)
+    else if ((uPictureFilter & 7) == 3)
     {
         // Sharp rows, soft columns: the rows enlarged nearest by a whole factor (as many times
         // as the screen enlarges them, at most 3), then everything blended bilinearly: a row
@@ -194,7 +233,7 @@ void main()
         }
         else
         {
-            vec4 direct = uPictureFilter == 0
+            vec4 direct = (uPictureFilter & 7) == 0
                 ? texelFetch(uColorTexture, texel, 0)
                 : zaxFilteredPicture(uv, pictureFootprint, texel);
             // A pixel of the 2D picture left out (interop::HIDDEN_PIXEL) is not drawn.
@@ -204,7 +243,7 @@ void main()
                 discard;
             }
 #endif
-            albedoLinear = zaxToLinear3(direct.rgb);
+            albedoLinear = zaxScanlines(zaxToLinear3(direct.rgb), uv.y, pictureFootprint.y);
             texelAlpha = direct.a;
         }
     }

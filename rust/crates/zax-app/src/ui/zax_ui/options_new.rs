@@ -116,6 +116,8 @@ const PAGES: [Page; 8] = [
             Simple::Row(SettingId::VideoPixelAspect),
             Simple::Row(SettingId::VideoScaling),
             Simple::Row(SettingId::VideoScalingFillHeight),
+            Simple::Row(SettingId::VideoScanlines),
+            Simple::Row(SettingId::VideoScanlineStrength),
             Simple::Row(SettingId::VideoBezel),
             Simple::Row(SettingId::VideoBezel3d),
             Simple::Row(SettingId::VideoBezelRim),

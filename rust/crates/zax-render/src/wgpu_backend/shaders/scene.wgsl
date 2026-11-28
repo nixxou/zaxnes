@@ -304,6 +304,36 @@ fn zax_picture_texel(draw: Draw, at: vec2<f32>) -> vec4<f32> {
     return zax_color_texel(draw, clamp(vec2<i32>(at), vec2<i32>(0), last));
 }
 
+// The share of the console rows' lower halves in the screen pixel spanning rows `a` to `b`, as
+// `zaxLowerHalves` in scene.frag.
+fn zax_lower_halves(a: f32, b: f32) -> f32 {
+    let up_to = floor(b) * 0.5 + max(fract(b) - 0.5, 0.0);
+    let below = floor(a) * 0.5 + max(fract(a) - 0.5, 0.0);
+    return (up_to - below) / max(b - a, 1e-5);
+}
+
+// The scanlines over the linear colour `c` of the 2D picture (`modes2.w` bits 3-4 the kind, 5-6
+// the strength), as `zaxScanlines` in scene.frag.
+fn zax_scanlines(draw: Draw, c: vec3<f32>, y: f32, footprint: f32) -> vec3<f32> {
+    let kind = (draw.modes2.w >> 3u) & 3;
+    let level = f32((draw.modes2.w >> 5u) & 3);
+    if (kind == 1) {
+        let intensity = 0.15 + 0.15 * level;
+        let dark = zax_lower_halves(y - 0.5 * footprint, y + 0.5 * footprint);
+        let low = pow(1.0 - intensity, 2.2);
+        return min(c * mix(1.0 + 0.5 * intensity, low, dark), vec3<f32>(1.0));
+    }
+    if (kind == 2) {
+        let strength = 0.5 + 0.25 * level;
+        let lum = dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
+        let width = mix(0.22, 0.5, sqrt(clamp(lum, 0.0, 1.0)));
+        let d = (fract(y) - 0.5) / width;
+        let beam = exp(-2.0 * d * d) / min(1.0, width * 1.2533);
+        return min(c * mix(1.0, beam, strength), vec3<f32>(1.0));
+    }
+    return c;
+}
+
 // The Robidoux Soft cubic (a Mitchell-Netravali filter, B = 0.6796, C = 0.1602) at the distance
 // `x` in texels, as `zaxRobidouxSoft` in scene.frag.
 fn zax_robidoux_soft(distance: f32) -> f32 {
@@ -331,7 +361,7 @@ fn zax_filtered_picture(draw: Draw, uv: vec2<f32>, footprint: vec2<f32>, nearest
     let base = floor(p);
     var f = p - base;
     // Every blend in linear light (gamma-aware), given back in sRGB, as scene.frag.
-    if (draw.modes2.w == 4) {
+    if ((draw.modes2.w & 7) == 4) {
         var sum = vec3<f32>(0.0);
         var total = 0.0;
         for (var j = -1; j <= 2; j++) {
@@ -350,10 +380,10 @@ fn zax_filtered_picture(draw: Draw, uv: vec2<f32>, footprint: vec2<f32>, nearest
         return vec4<f32>(zax_to_srgb3(clamp(sum / max(total, 1e-5), vec3<f32>(0.0), vec3<f32>(1.0))),
                          own.a);
     }
-    if (draw.modes2.w == 1) {
+    if ((draw.modes2.w & 7) == 1) {
         f = clamp((f - vec2<f32>(0.5)) / max(footprint, vec2<f32>(1e-5)) + vec2<f32>(0.5),
                   vec2<f32>(0.0), vec2<f32>(1.0));
-    } else if (draw.modes2.w == 3) {
+    } else if ((draw.modes2.w & 7) == 3) {
         // Sharp rows, soft columns (scene.frag): rows enlarged nearest up to 3 times, blended.
         let factor = clamp(ceil(1.0 / max(footprint.y, 1e-5)), 1.0, 3.0);
         f.y = clamp((f.y - 0.5) * factor + 0.5, 0.0, 1.0);
@@ -405,7 +435,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
             albedo = textureLoad(palette, vec2<i32>(entry, 0), 0).rgb;
         } else {
             var direct: vec4<f32>;
-            if (draw.modes2.w == 0) {
+            if ((draw.modes2.w & 7) == 0) {
                 direct = zax_color_texel(draw, texel);
             } else {
                 direct = zax_filtered_picture(draw, uv, picture_footprint, texel);
@@ -415,6 +445,10 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
                 discard;
             }
             albedo = direct.rgb;
+            if (((draw.modes2.w >> 3u) & 3) != 0) {
+                albedo = zax_to_srgb3(zax_scanlines(draw, zax_to_linear3(direct.rgb), uv.y,
+                                                    picture_footprint.y));
+            }
             texel_alpha = direct.a;
         }
     }

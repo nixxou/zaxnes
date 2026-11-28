@@ -341,7 +341,10 @@ impl<M: Copy + Eq + Hash + Debug, T: Copy + Eq + Hash + Debug> FramePlan<M, T> {
                 residency,
                 fixed,
                 frame.nes_picture,
-                frame.picture_colours(),
+                crate::scene::PictureColours {
+                    opaque: scene.picture_filter != crate::scene::PICTURE_NEAREST,
+                    ..frame.picture_colours()
+                },
                 frame.nes_picture_height,
                 scene.picture_shift.map(|(shift, _, _)| shift),
                 &scene.picture_overlay,

@@ -97,3 +97,10 @@ compilé avec `--features bundled,shaders`) : tous verts le 2026-11-27. Python a
   de la collection dans le pack. Hors vue de face en 2D, le preset dessine sur toute la fenêtre
   (bug du 2026-11-10 : scène écrasée dans le rectangle de l'image).
 - Tests : 134 binaires cargo verts, check.py 20/20 (GL, Vulkan, DX12) avec le build release.
+- Scanlines sans preset slang (`video.scanlines` Désactivées / Légères / Télé, `video.scanline_strength`
+  Faible / Moyenne / Forte), codées avec le filtre dans `uPictureFilter` / `modes2.w`
+  (`scene::picture_code`) : légères = moitié basse de chaque ligne console assombrie, couverture
+  exacte du pixel d'écran ; télé = faisceau gaussien par ligne, plus large sur le clair, en
+  linéaire. OpenGL : l'image 2D est opaque (fond universel compris) dès qu'un filtre ou des
+  scanlines sont actifs (`PictureColours::opaque`), sinon le fond restait sans scanlines et les
+  filtres ne mélangeaient pas les bords des sprites contre le fond (wgpu : toujours opaque).

@@ -100,7 +100,7 @@ impl NesPictureTexture {
                 continue;
             }
             let color = nes_color(usize::from(byte & crate::interop::PIXEL_COLOR));
-            let alpha = if byte & crate::interop::OPAQUE_PIXEL == 0 {
+            let alpha = if byte & crate::interop::OPAQUE_PIXEL == 0 && !colours.opaque {
                 0
             } else {
                 255

@@ -135,6 +135,8 @@ video.tv_brightness
 video.pixel_aspect
 video.scaling
 video.scaling_fill_height
+video.scanlines
+video.scanline_strength
 video.overscan_mode
 video.overscan_ntsc_bottom
 video.overscan_ntsc_left

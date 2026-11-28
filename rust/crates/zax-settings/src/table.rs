@@ -3124,6 +3124,40 @@ fn video_pixel_aspect(out: &mut Vec<SettingDescriptor>) {
         .with_domain(Domain::switch())
         .with_label("Integer scaling: cut rows to fill the height"),
     );
+    // Owner request, 2026-11-28: scanlines over the 2D picture without a slang preset, light
+    // (as the NES Mini preset) or TV (a beam per row, as the CRT Guest the Mega Bezel uses).
+    out.push(
+        SettingDescriptor::new(
+            SettingId::VideoScanlines,
+            SettingKind::Enum,
+            SettingValue::Enum(0),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Video,
+        )
+        .with_domain(Domain::choice(vec![
+            opt(0, "Off"),
+            opt(1, "Light"),
+            opt(2, "TV"),
+        ]))
+        .with_label("Scanlines"),
+    );
+    out.push(
+        SettingDescriptor::new(
+            SettingId::VideoScanlineStrength,
+            SettingKind::Enum,
+            SettingValue::Enum(1),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Video,
+        )
+        .with_domain(Domain::choice(vec![
+            opt(1, "Medium"),
+            opt(0, "Weak"),
+            opt(2, "Strong"),
+        ]))
+        .with_label("Scanline strength"),
+    );
 }
 
 fn video_signal(out: &mut Vec<SettingDescriptor>) {

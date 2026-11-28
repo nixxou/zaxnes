@@ -84,6 +84,8 @@ options
         video.pixel_aspect
         video.scaling
         video.scaling_fill_height
+        video.scanlines
+        video.scanline_strength
         video.bezel
         video.bezel_3d
         video.bezel_rim
@@ -227,6 +229,8 @@ simple options
     video.pixel_aspect
     video.scaling
     video.scaling_fill_height
+    video.scanlines
+    video.scanline_strength
     video.bezel
     video.bezel_3d
     video.bezel_rim
@@ -309,6 +313,8 @@ game options
       video.pixel_aspect
       video.scaling
       video.scaling_fill_height
+      video.scanlines
+      video.scanline_strength
       video.bezel
       video.bezel_3d
       video.bezel_rim
