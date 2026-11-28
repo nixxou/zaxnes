@@ -464,6 +464,13 @@ fn draw_apart(ui: &Ui, submenu: Submenu, host: &mut AppHost) -> Option<Chosen> {
 
 /// Whether a slang preset draws the 2D picture: the 2D slot's mode on a preset, which the
 /// built-in scaling, scanlines and bezel give way to.
+/// Whether the renderer draws the RetroArch shaders: Vulkan or DirectX 12 (OpenGL draws none).
+pub fn shaders_available(host: &AppHost) -> bool {
+    use crate::ui::shader_panel::ShaderState;
+    !matches!(host.shader_report.state, ShaderState::NoWgpu)
+        && crate::ui::handheld::options::shaders_available(host.settings())
+}
+
 pub fn shader_draws_2d(host: &AppHost) -> bool {
     use crate::ui::shader_panel::ShaderState;
     use zax_settings::shader_slots::{ShaderSlot, PRESET};
@@ -511,9 +518,11 @@ fn draw_picture_2d(ui: &Ui, host: &mut AppHost) -> Option<Chosen> {
     {
         host.update_settings(|model| model.set(ids.mode, SettingValue::Enum(OFF)));
     }
+    let available = shaders_available(host);
     if ui
         .menu_item_config(strings::get("menu.video.render_shader"))
         .selected(shader)
+        .enabled(available)
         .build()
         && !shader
     {

@@ -892,11 +892,16 @@ impl HandheldOptionsModel {
         let selected = self.visible.get(self.selected).copied();
         let shown = self.page_advanced(settings);
         let hidden = advanced_rows(self.page());
+        // Owner request, 2026-11-29: the 2D picture's page shows the settings of its rendering
+        // alone, built in or a RetroArch shader.
+        let rendering = (self.page() == Some(OptionsPage::Picture2d))
+            .then(|| shader_renders_2d(settings));
         self.visible = self
             .all_rows()
             .iter()
             .copied()
             .filter(|row| shown || !hidden.contains(row))
+            .filter(|row| rendering.is_none_or(|shader| !hidden_by_rendering(*row, shader)))
             .collect();
         self.selected = selected
             .and_then(|row| self.visible.iter().position(|own| *own == row))
@@ -1039,6 +1044,8 @@ impl HandheldOptionsModel {
                 let ids = ShaderSlot::TwoD.ids();
                 if shader_renders_2d(settings) {
                     settings.set(ids.mode, SettingValue::Enum(OFF));
+                } else if !shaders_available(settings) {
+                    // OpenGL draws no RetroArch shader: the choice stays built in.
                 } else if settings.get(ids.preset).as_text().is_empty() {
                     self.open(OptionsPage::Shaders, settings);
                 } else {
@@ -1512,6 +1519,11 @@ pub fn value_text(row: OptionRow, settings: &SettingsModel, camera: CameraPreset
         }
         // The page's own mode is the model's to tell (`HandheldOptionsModel::page_advanced`).
         OptionRow::PageAdvanced => String::new(),
+        OptionRow::Render2d if !shaders_available(settings) => format!(
+            "{} {}",
+            strings::get("menu.video.render_builtin"),
+            strings::get("menu.video.shader_needs_wgpu")
+        ),
         OptionRow::Render2d => strings::get(if shader_renders_2d(settings) {
             "menu.video.render_shader"
         } else {
@@ -2098,5 +2110,32 @@ mod tests {
 pub fn shader_renders_2d(settings: &SettingsModel) -> bool {
     use zax_settings::shader_slots::{ShaderSlot, PRESET};
     let ids = ShaderSlot::TwoD.ids();
-    settings.get(ids.mode).as_int() == PRESET && !settings.get(ids.preset).as_text().is_empty()
+    shaders_available(settings)
+        && settings.get(ids.mode).as_int() == PRESET
+        && !settings.get(ids.preset).as_text().is_empty()
+}
+
+/// Whether the graphics API chosen draws the RetroArch shaders: Vulkan or DirectX 12, in a
+/// build with them (OpenGL draws none).
+#[must_use]
+pub fn shaders_available(settings: &SettingsModel) -> bool {
+    cfg!(feature = "wgpu") && settings.get(SettingId::VideoBackend).as_int() != 0
+}
+
+/// Whether the 2D picture's page leaves `row` out for the rendering chosen (`shader`): the
+/// built-in settings under a RetroArch shader, the shader's heading without one (its page stays,
+/// for the 3D slots).
+#[must_use]
+pub fn hidden_by_rendering(row: OptionRow, shader: bool) -> bool {
+    match row {
+        OptionRow::Group("menu.video.render_builtin")
+        | OptionRow::Setting(
+            SettingId::VideoScaling
+            | SettingId::VideoScalingFillHeight
+            | SettingId::VideoScanlines
+            | SettingId::VideoBezelRim,
+        ) => shader,
+        OptionRow::Group("menu.video.render_shader") => !shader,
+        _ => false,
+    }
 }

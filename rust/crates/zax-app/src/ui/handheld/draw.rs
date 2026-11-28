@@ -1184,19 +1184,6 @@ impl HandheldUi {
                 Some(note) => format!("{shown} {note}"),
                 None => shown,
             };
-            // Owner request, 2026-11-28: a built-in setting of the 2D picture while a RetroArch
-            // shader draws it.
-            let shown = match row {
-                options::OptionRow::Setting(
-                    SettingId::VideoScaling
-                    | SettingId::VideoScalingFillHeight
-                    | SettingId::VideoScanlines
-                    | SettingId::VideoBezelRim,
-                ) if options::shader_renders_2d(frame.host.settings()) => {
-                    format!("{shown} {}", strings::get("menu.video.replaced_by_shader"))
-                }
-                _ => shown,
-            };
             // An option of the advanced mode, where it stands among the others.
             let label = options::row_label(*row, frame.host.settings());
             let left = if self.options.is_advanced_row(*row) {
@@ -1208,7 +1195,14 @@ impl HandheldUi {
                 left,
                 badges: Vec::new(),
                 right: shown,
-                colour: DIM,
+                // Owner request, 2026-11-29: in red while OpenGL draws no RetroArch shader.
+                colour: if *row == options::OptionRow::Render2d
+                    && !options::shaders_available(frame.host.settings())
+                {
+                    [1.0, 0.35, 0.3, 1.0]
+                } else {
+                    DIM
+                },
             });
         }
         painter.spec_list(&specs, selected, painter.list_room());

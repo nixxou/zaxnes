@@ -847,6 +847,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("menu.video.render_builtin", "Built in"),
     ("menu.video.render_shader", "RetroArch shader (slang)"),
     ("menu.video.replaced_by_shader", "(replaced by the shader)"),
+    ("menu.video.shader_needs_wgpu", "(shaders need Vulkan or DirectX 12)"),
     ("menu.video.choose_shader", "Choose a shader..."),
     ("menu.video.for_both", "Both"),
     (

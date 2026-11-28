@@ -602,6 +602,14 @@ impl ZaxUi {
             if entry.advanced && !advanced {
                 continue;
             }
+            // Owner request, 2026-11-29: the settings of the rendering chosen alone.
+            match entry.item {
+                Simple::Builtin(_) | Simple::Heading("menu.video.render_builtin") if shader => {
+                    continue;
+                }
+                Simple::Heading("menu.video.render_shader") if !shader => continue,
+                _ => {}
+            }
             let _id = ui.push_id_usize(index);
             let marked = entry.advanced
                 && !matches!(
@@ -741,7 +749,15 @@ impl ZaxUi {
             play(host, UiSound::Confirm);
         }
         ui.same_line();
-        if ui.radio_button_bool(strings::get("menu.video.render_shader"), shader) && !shader {
+        let available = super::menu::shaders_available(host);
+        let disabled = ui.begin_disabled(!available);
+        let chosen = ui.radio_button_bool(strings::get("menu.video.render_shader"), shader);
+        drop(disabled);
+        if !available {
+            ui.same_line();
+            ui.text_colored([1.0, 0.35, 0.3, 1.0], strings::get("menu.video.shader_needs_wgpu"));
+        }
+        if chosen && !shader && available {
             if host.settings().get(ids.preset).as_text().is_empty() {
                 self.state.shaders = true;
             } else {
