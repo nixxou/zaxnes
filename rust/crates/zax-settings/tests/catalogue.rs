@@ -138,7 +138,6 @@ fn the_enumeration_covers_the_tables_and_names_its_additions() {
             "emu.realtime_input",
             "emu.smooth_scroll_3d",
             "emu.smooth_scroll_ahead",
-            "emu.smooth_scroll_fill_edge",
             "emu.smooth_scroll_fixed_edge",
             "emu.smooth_scroll_view",
             "emu.vs_dip_1",

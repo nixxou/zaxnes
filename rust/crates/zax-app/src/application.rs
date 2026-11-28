@@ -2756,8 +2756,9 @@ struct RunState {
     /// The emulated frames of this display frame, and the scrolling debug log
     /// (`ZAXNES_SCROLL_LOG`, a file path): one line per display frame.
     emulated_now: u32,
-    /// `emu.smooth_scroll_fill_edge`: the 2D pictures (256 wide, colour indices, before the
-    /// overscan) of the frame before the one shown and of the one shown.
+    /// The smooth scrolling's edge filled from the frame before: the 2D pictures (256 wide,
+    /// colour indices, before the overscan) of the frame before the one shown and of the one
+    /// shown.
     edge_frames: [Vec<u8>; 2],
     /// When this display frame began, on the frame pacer's clock.
     frame_time: f64,
@@ -2854,11 +2855,8 @@ impl RunState {
     }
 }
 
-/// The view of the smooth scrolling (`emu.smooth_scroll_view`): the band it slides of `picture`
-/// (NES colour indexes, `height` rows, its vertical margin centred) in reds, its brightness kept,
-/// the sprites it keeps still (`overlay`) in greens; the blacks stay black.
-/// The columns the 2D picture is widened by on each side while `emu.smooth_scroll_fill_edge` is
-/// on: the most a frame's scroll leaves bare.
+/// The columns the 2D picture is widened by on each side while the smooth scrolling is on: the
+/// most a frame's scroll leaves bare.
 const EDGE_STRIP: usize = 8;
 
 /// Widens `buffer`, `rows` rows of `from` values, to rows of `to`, centred, `fill` in the new
@@ -2875,9 +2873,9 @@ fn widen_rows(buffer: &mut Vec<u8>, rows: usize, from: usize, to: usize, fill: u
     *buffer = wide;
 }
 
-/// `emu.smooth_scroll_fill_edge` (owner request, 2026-11-28): the 2D picture, 256 wide, widened
-/// by [`EDGE_STRIP`] columns each side, left out, and the strip the smooth scrolling uncovers on
-/// the side the camera leaves filled from the frame before. The picture is shown shifted back
+/// The smooth scrolling's edge (owner request, 2026-11-28, always on with it): the 2D picture,
+/// 256 wide, widened by [`EDGE_STRIP`] columns each side, left out, and the strip the smooth
+/// scrolling uncovers on the side the camera leaves filled from the frame before. The picture is shown shifted back
 /// toward the frame before's camera, `motion` pixels behind, so the columns that frame showed at
 /// that edge are the ones at the same place in the world. Filled only on the rows that scroll,
 /// on a side the overscan does not cut (`open`), and when the two frames match next to the
@@ -2968,6 +2966,9 @@ fn frames_match(
     total > 0 && same * 10 >= total * 9
 }
 
+/// The view of the smooth scrolling (`emu.smooth_scroll_view`): the band it slides of `picture`
+/// (NES colour indexes, `height` rows, its vertical margin centred) in reds, its brightness kept,
+/// the sprites it keeps still (`overlay`) in greens; the blacks stay black.
 fn tint_smooth_band(
     picture: &mut [u8],
     height: usize,
@@ -3805,11 +3806,9 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
             .settings()
             .get(SettingId::EmuSmoothScrollFixedEdge)
             .as_bool();
-    let fill_edge = smooth_ahead
-        && host
-            .settings()
-            .get(SettingId::EmuSmoothScrollFillEdge)
-            .as_bool();
+    // Owner, 2026-11-28: the bare edge filled from the frame before whenever the smoothing is
+    // on, not an option.
+    let fill_edge = smooth_ahead;
     let sprite_limit = match host
         .settings()
         .get(SettingId::VideoRemoveSpriteLimit)
@@ -3937,7 +3936,8 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
             scene.picture_edge_cut = [0.0; 2];
             in_force
         };
-        // `emu.smooth_scroll_fill_edge`: the frames kept, the picture as the core made it.
+        // The smooth scrolling's edge filled from the frame before: the frames kept, the picture
+        // as the core made it.
         let fill = fill_edge && width == 256 && !(hd_2d && state.hd.pack().is_some());
         if fill {
             if state.emulated_now > 0 || state.edge_frames[1].len() != state.picture.len() {

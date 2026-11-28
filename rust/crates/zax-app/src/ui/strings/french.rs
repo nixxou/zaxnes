@@ -524,10 +524,6 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
         "Défilement lissé (interpolé par run-ahead)",
     ),
     ("setting.emu.smooth_scroll_fixed_edge", "Défilement lissé : bords fixes"),
-    (
-        "setting.emu.smooth_scroll_fill_edge",
-        "Défilement lissé : bord pris dans l'image précédente",
-    ),
     ("setting.emu.smooth_scroll_3d", "Défilement lissé aussi en 3D"),
     (
         "setting.emu.smooth_scroll_view",
@@ -1519,14 +1515,6 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
          place fixe de l'écran, d'au moins 8 pixels chacun, ceux de l'overscan s'ils sont plus \
          larges ; les côtés gauche et droit de l'overscan sont alors coupés après le décalage \
          plutôt qu'avec l'image. Désactivé : l'overscan comme avant. Par défaut : désactivé.",
-    ),
-    (
-        "detail.emu.smooth_scroll_fill_edge",
-        "Avec le défilement lissé ci-dessus, en 2D : la bande vide au bord que la caméra quitte \
-         est remplie avec les colonnes que l'image précédente montrait là, au même endroit du \
-         monde. Elle reste vide sur une image où les deux images ne concordent pas à côté (un \
-         flash, un changement de salle), et sur un côté que l'overscan coupe, sauf avec les bords \
-         fixes. Pas avec un pack HD ni en widescreen. Par défaut : désactivé.",
     ),
     (
         "detail.emu.smooth_scroll_3d",

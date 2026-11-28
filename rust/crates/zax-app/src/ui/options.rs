@@ -322,7 +322,6 @@ const EMULATION: &[LayoutEntry] = &[
     // one of its frames is what the smoothing spends and neither does anything without it.
     LayoutEntry::Row(SettingId::EmuSmoothScrollAhead),
     LayoutEntry::Row(SettingId::EmuSmoothScrollFixedEdge),
-    LayoutEntry::Row(SettingId::EmuSmoothScrollFillEdge),
     LayoutEntry::Row(SettingId::EmuSmoothScroll3d),
     LayoutEntry::Row(SettingId::EmuSmoothScrollView),
     LayoutEntry::Group(OptionsGroup::Region),
@@ -802,7 +801,6 @@ pub fn engine_reason(id: SettingId, model: &SettingsModel) -> Option<&'static st
         SettingId::EmuRunAhead
         | SettingId::EmuSmoothScrollAhead
         | SettingId::EmuSmoothScrollFixedEdge
-        | SettingId::EmuSmoothScrollFillEdge
         | SettingId::EmuSmoothScrollView => keys::HINT_FCEUX_NO_RUN_AHEAD,
         _ => return None,
     })
