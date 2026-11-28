@@ -342,7 +342,8 @@ impl<M: Copy + Eq + Hash + Debug, T: Copy + Eq + Hash + Debug> FramePlan<M, T> {
                 fixed,
                 frame.nes_picture,
                 crate::scene::PictureColours {
-                    opaque: scene.picture_filter != crate::scene::PICTURE_NEAREST,
+                    opaque: scene.picture_filter & !crate::scene::PICTURE_UNLIT
+                        != crate::scene::PICTURE_NEAREST,
                     ..frame.picture_colours()
                 },
                 frame.nes_picture_height,

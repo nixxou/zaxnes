@@ -59,7 +59,7 @@ uniform float uShadowStrength;
 
 // Lot SCALING: how a direct texture is read, 0 nearest (every item but the 2D picture), 1
 // sharp-bilinear, 2 bilinear, 3 sharp rows and soft columns, 4 Robidoux Soft (scene::PICTURE_*),
-// in its 3 low bits; bit 3 the scanlines: scene::picture_code.
+// in its 3 low bits; bit 3 the scanlines, bit 4 unlit: scene::picture_code.
 uniform int uPictureFilter;
 
 // The share of the console rows' lower halves in the screen pixel spanning rows `a` to `b`
@@ -292,5 +292,11 @@ void main()
     // REQ-SCN-028: albedo_lin * (ambient_lin + max(0, N.L) * light_lin * S).
     // R2-009: written linear, so that the blending of REQ-SCN-040 is linear too.
     vec3 lit = albedoLinear * (vec3(uAmbient) + ndl * uLightLinear * shadow);
+    // Lot SCALING (owner remark, 2026-11-28): the 2D picture keeps the palette's colours, unlit
+    // (lit, it came out about 11 % darker than the backdrop around it).
+    if ((uPictureFilter & 16) != 0)
+    {
+        lit = albedoLinear;
+    }
     oColor = vec4(min(lit, vec3(1.0)), uAlpha * texelAlpha);
 }

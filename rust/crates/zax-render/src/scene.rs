@@ -292,11 +292,16 @@ pub const PICTURE_SOFT_COLUMNS: i32 = 3;
 pub const PICTURE_ROBIDOUX: i32 = 4;
 
 /// The code the scene shaders read for the 2D picture (`uPictureFilter`, `modes2.w`): the filter
-/// (`PICTURE_*`) in its 3 low bits, bit 3 the scanlines (owner request, 2026-11-28).
+/// (`PICTURE_*`) in its 3 low bits, bit 3 the scanlines (owner request, 2026-11-28), bit 4 set:
+/// the picture drawn unlit, in the palette's colours (owner remark, 2026-11-28: lit by the
+/// scene's light it came out about 11 % darker than the backdrop around it).
 #[must_use]
 pub const fn picture_code(filter: i32, scanlines: bool) -> i32 {
-    (filter & 7) | if scanlines { 8 } else { 0 }
+    (filter & 7) | if scanlines { 8 } else { 0 } | PICTURE_UNLIT
 }
+
+/// The bit of [`picture_code`] that draws the 2D picture unlit.
+pub const PICTURE_UNLIT: i32 = 16;
 
 /// The host owns this value and mutates it between frames; the renderer only reads it, holds no
 /// process-wide state and never assumes it owns the window (REQ-SCN-057, REQ-ARCH-003). What

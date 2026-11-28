@@ -104,3 +104,9 @@ compilé avec `--features bundled,shaders`) : tous verts le 2026-11-27. Python a
   CRT Guest mesuré pour plus tard : faisceau large et clair, creux étroit (6 px/ligne en 1440p). OpenGL : l'image 2D est opaque (fond universel compris) dès qu'un filtre ou des
   scanlines sont actifs (`PictureColours::opaque`), sinon le fond restait sans scanlines et les
   filtres ne mélangeaient pas les bords des sprites contre le fond (wgpu : toujours opaque).
+- Image 2D non éclairée (bit 4 du code de l'image, `scene::PICTURE_UNLIT`) : elle recevait la
+  lumière de la scène (ambiante + directionnelle), environ 11 % plus sombre que la palette ; en
+  OpenGL sans filtre, ses pixels de fond transparents laissaient voir le fond non éclairé, ce qui
+  le cachait, mais une image opaque (wgpu toujours, OpenGL filtré) montrait un rectangle plus
+  sombre que le fond autour (remarque du propriétaire, 2026-11-28). Vérifié : fond de l'image =
+  fond autour, au pixel près, GL et Vulkan, nearest et Nette. La 3D garde son éclairage.

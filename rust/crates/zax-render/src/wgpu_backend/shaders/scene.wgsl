@@ -508,7 +508,11 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     }
 
     // REQ-SCN-028: albedo_lin * (ambient_lin + max(0, N.L) * light_lin * S).
-    let lit = albedo_linear * (vec3<f32>(frame.light_ambient.w) + ndl * frame.light_ambient.xyz * shadow);
+    var lit = albedo_linear * (vec3<f32>(frame.light_ambient.w) + ndl * frame.light_ambient.xyz * shadow);
+    // The 2D picture keeps the palette's colours, unlit (`modes2.w` bit 4), as scene.frag.
+    if ((draw.modes2.w & 16) != 0) {
+        lit = albedo_linear;
+    }
     return vec4<f32>(min(lit, vec3<f32>(1.0)), draw.flat_alpha.w * texel_alpha);
 }
 //#endif
