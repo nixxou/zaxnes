@@ -40,5 +40,5 @@ Branch `feat/scaling`, worktree `G:/3DSen/wt-scaling`.
   rows; `+ ` marks them; the shaders' page comes up from the 2D picture's only. The simple pages
   (`Simple*`) and their arrays are gone; the *Advanced options* hub stays for the game tree only.
 - [x] Goldens: `goldens/handheld-option-tree.txt` regenerated; `TWO_PLACES` without res_scale.
-- [ ] Full test suite run
+- [x] Full test suite run (zax-app + zax-settings, 92 binaries green)
 - [ ] Game options (console): untouched, still the RO-3 tree with its hub
