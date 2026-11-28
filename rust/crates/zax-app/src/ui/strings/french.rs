@@ -523,6 +523,11 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
         "setting.emu.smooth_scroll_ahead",
         "Défilement lissé (interpolé par run-ahead)",
     ),
+    ("setting.emu.smooth_scroll_fixed_edge", "Défilement lissé : bords fixes"),
+    (
+        "setting.emu.smooth_scroll_fill_edge",
+        "Défilement lissé : bord pris dans l'image précédente",
+    ),
     ("setting.emu.smooth_scroll_3d", "Défilement lissé aussi en 3D"),
     (
         "setting.emu.smooth_scroll_view",
@@ -1505,6 +1510,23 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
          images par seconde ou moins, rien ne se passe. Un jeu dont le pack de hacks rapporte sa \
          propre caméra utilise celle-ci à la place. La scène 3D ne suit qu'avec le réglage \
          suivant. Par défaut : activé, quel que soit le préréglage.",
+    ),
+    (
+        "detail.emu.smooth_scroll_fixed_edge",
+        "Avec le défilement lissé ci-dessus, en 2D : l'image glisse d'au plus le défilement de \
+         la dernière image (8 pixels au maximum), ce qui laisse une bande vide au bord que la \
+         caméra quitte, et cette bande vibre. Ce réglage coupe les bords gauche et droit à une \
+         place fixe de l'écran, d'au moins 8 pixels chacun, ceux de l'overscan s'ils sont plus \
+         larges ; les côtés gauche et droit de l'overscan sont alors coupés après le décalage \
+         plutôt qu'avec l'image. Désactivé : l'overscan comme avant. Par défaut : désactivé.",
+    ),
+    (
+        "detail.emu.smooth_scroll_fill_edge",
+        "Avec le défilement lissé ci-dessus, en 2D : la bande vide au bord que la caméra quitte \
+         est remplie avec les colonnes que l'image précédente montrait là, au même endroit du \
+         monde. Elle reste vide sur une image où les deux images ne concordent pas à côté (un \
+         flash, un changement de salle), et sur un côté que l'overscan coupe, sauf avec les bords \
+         fixes. Pas avec un pack HD ni en widescreen. Par défaut : désactivé.",
     ),
     (
         "detail.emu.smooth_scroll_3d",

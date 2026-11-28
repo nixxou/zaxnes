@@ -226,6 +226,8 @@ setting_ids! {
     VideoWidescreenStrictEdges => "video.widescreen_strict_edges",
     VideoWidescreenAdvanced => "video.widescreen_advanced",
     EmuSmoothScrollAhead => "emu.smooth_scroll_ahead",
+    EmuSmoothScrollFixedEdge => "emu.smooth_scroll_fixed_edge",
+    EmuSmoothScrollFillEdge => "emu.smooth_scroll_fill_edge",
     EmuSmoothScroll3d => "emu.smooth_scroll_3d",
     EmuSmoothScrollView => "emu.smooth_scroll_view",
     VideoRemoveSpriteLimit => "video.remove_sprite_limit",

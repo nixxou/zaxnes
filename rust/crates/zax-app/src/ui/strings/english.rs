@@ -797,6 +797,11 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
         "setting.emu.smooth_scroll_ahead",
         "Smooth scrolling (interpolated from run-ahead)",
     ),
+    ("setting.emu.smooth_scroll_fixed_edge", "Smooth scrolling: fixed edges"),
+    (
+        "setting.emu.smooth_scroll_fill_edge",
+        "Smooth scrolling: edge from the previous frame",
+    ),
     ("setting.emu.smooth_scroll_3d", "Smooth scrolling in 3D too"),
     (
         "setting.emu.smooth_scroll_view",
@@ -1527,6 +1532,23 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
          60 frames a second or less. A game whose hack pack reports its own camera uses that \
          instead. The 3D scene follows only with the setting below. Default: on, whatever the \
          preset.",
+    ),
+    (
+        "detail.emu.smooth_scroll_fixed_edge",
+        "With the smooth scrolling above, in 2D: the picture slides by up to the last frame's \
+         scroll (8 pixels at most), which leaves a bare strip at the edge the camera leaves, and \
+         that strip shakes. This cuts the left and right edges at a fixed place on the screen, at \
+         least 8 pixels each, the overscan's sides when they are wider; the overscan's left and \
+         right sides are then cut after the shift instead of with the picture. Off: the overscan \
+         as before. Default: off.",
+    ),
+    (
+        "detail.emu.smooth_scroll_fill_edge",
+        "With the smooth scrolling above, in 2D: the bare strip at the edge the camera leaves is \
+         filled with the columns the previous frame showed there, at the same place in the world. \
+         It is left bare on a frame where the two frames do not match next to it (a flash, a \
+         room changed), and on a side the overscan cuts unless the fixed edges are on. Not with \
+         an HD pack or the widescreen. Default: off.",
     ),
     (
         "detail.emu.smooth_scroll_3d",

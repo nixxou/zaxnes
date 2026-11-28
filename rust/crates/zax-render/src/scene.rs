@@ -378,6 +378,10 @@ pub struct SceneState {
     /// playfield left by and the screen line it ends at (the status bar under it stays), or
     /// `None` (Rust-only, owner request).
     pub picture_shift: Option<(f32, i32, i32)>,
+    /// The left and right sides of the 2D picture left out at a fixed place on the screen, in
+    /// pixels, whatever the picture's shift (Rust-only, owner request 2026-11-28:
+    /// `emu.smooth_scroll_fixed_edge`); the view is framed as without them.
+    pub picture_edge_cut: [f32; 2],
     /// With `picture_shift`, the sprites that move with the camera, drawn apart and not shifted:
     /// a picture of the 2D picture's size, transparent (`interop::HIDDEN_PIXEL`) elsewhere, or
     /// empty.
@@ -424,6 +428,7 @@ impl Default for SceneState {
             pixel_aspect: 1.0,
             picture_filter: PICTURE_NEAREST,
             picture_shift: None,
+            picture_edge_cut: [0.0; 2],
             picture_overlay: Vec::new(),
             three_d_shift: None,
             followed_shape: None,
@@ -470,9 +475,9 @@ impl SceneState {
         if self.two_dimensional_mode {
             let crop = self.picture_clipping();
             return VisibleRect::from_clipping(Vec4F::new(
-                crop.x - self.margin,
+                crop.x.max(self.picture_edge_cut[0]) - self.margin,
                 crop.y - self.margin_y,
-                crop.z - self.margin,
+                crop.z.max(self.picture_edge_cut[1]) - self.margin,
                 crop.w - self.margin_y,
             ));
         }

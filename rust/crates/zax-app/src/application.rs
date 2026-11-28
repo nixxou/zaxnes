@@ -2756,6 +2756,9 @@ struct RunState {
     /// The emulated frames of this display frame, and the scrolling debug log
     /// (`ZAXNES_SCROLL_LOG`, a file path): one line per display frame.
     emulated_now: u32,
+    /// `emu.smooth_scroll_fill_edge`: the 2D pictures (256 wide, colour indices, before the
+    /// overscan) of the frame before the one shown and of the one shown.
+    edge_frames: [Vec<u8>; 2],
     /// When this display frame began, on the frame pacer's clock.
     frame_time: f64,
     scroll_log: Option<std::fs::File>,
@@ -2833,6 +2836,7 @@ impl RunState {
             composite: zax_nes::composite::RowDecoder::default(),
             picture_between: false,
             emulated_now: 0,
+            edge_frames: [Vec::new(), Vec::new()],
             frame_time: 0.0,
             scroll_log: std::env::var_os("ZAXNES_SCROLL_LOG")
                 .and_then(|path| std::fs::File::create(path).ok()),
@@ -2853,6 +2857,117 @@ impl RunState {
 /// The view of the smooth scrolling (`emu.smooth_scroll_view`): the band it slides of `picture`
 /// (NES colour indexes, `height` rows, its vertical margin centred) in reds, its brightness kept,
 /// the sprites it keeps still (`overlay`) in greens; the blacks stay black.
+/// The columns the 2D picture is widened by on each side while `emu.smooth_scroll_fill_edge` is
+/// on: the most a frame's scroll leaves bare.
+const EDGE_STRIP: usize = 8;
+
+/// Widens `buffer`, `rows` rows of `from` values, to rows of `to`, centred, `fill` in the new
+/// columns.
+fn widen_rows(buffer: &mut Vec<u8>, rows: usize, from: usize, to: usize, fill: u8) {
+    if from == 0 || to <= from || buffer.len() != rows * from {
+        return;
+    }
+    let side = (to - from) / 2;
+    let mut wide = vec![fill; rows * to];
+    for (row, source) in wide.chunks_mut(to).zip(buffer.chunks(from)) {
+        row[side..side + from].copy_from_slice(source);
+    }
+    *buffer = wide;
+}
+
+/// `emu.smooth_scroll_fill_edge` (owner request, 2026-11-28): the 2D picture, 256 wide, widened
+/// by [`EDGE_STRIP`] columns each side, left out, and the strip the smooth scrolling uncovers on
+/// the side the camera leaves filled from the frame before. The picture is shown shifted back
+/// toward the frame before's camera, `motion` pixels behind, so the columns that frame showed at
+/// that edge are the ones at the same place in the world. Filled only on the rows that scroll,
+/// on a side the overscan does not cut (`open`), and when the two frames match next to the
+/// strip (not on a flash or a room changed); left out otherwise, as without the option.
+fn fill_bare_edge(
+    state: &mut RunState,
+    overlay: &mut Vec<u8>,
+    smooth: Option<((f32, i32, i32), f32)>,
+    open: (bool, bool),
+) {
+    const HIDDEN: u8 = zax_render::interop::HIDDEN_PIXEL;
+    const WIDE: usize = 256 + 2 * EDGE_STRIP;
+    let rows = state.picture_height;
+    if rows < 240 || state.picture.len() != rows * 256 {
+        return;
+    }
+    let previous = &state.edge_frames[0];
+    let current = &state.edge_frames[1];
+    let mut strip: Option<(bool, usize, usize, usize)> = None;
+    if let Some(((_, start, end), motion)) = smooth {
+        #[allow(clippy::cast_possible_truncation)] // -8..=8.
+        let motion = motion.round() as i32;
+        let top = (rows - 240) / 2;
+        let start = top + usize::try_from(start.clamp(0, 240)).unwrap_or(0);
+        let end = top + usize::try_from(end.clamp(0, 240)).unwrap_or(0);
+        let width = usize::try_from(motion.unsigned_abs())
+            .unwrap_or(0)
+            .min(EDGE_STRIP);
+        let left = motion > 0;
+        let matching = previous.len() == current.len()
+            && current.len() == state.picture.len()
+            && width > 0
+            && start < end
+            && if left { open.0 } else { open.1 }
+            && frames_match(previous, current, (start, end), width, left);
+        if matching {
+            strip = Some((left, width, start, end));
+        }
+    }
+    let mut wide = vec![HIDDEN; rows * WIDE];
+    for (row, source) in wide.chunks_mut(WIDE).zip(state.picture.chunks(256)) {
+        row[EDGE_STRIP..EDGE_STRIP + 256].copy_from_slice(source);
+    }
+    if let Some((left, width, start, end)) = strip {
+        for row in start..end {
+            let from = &previous[row * 256..(row + 1) * 256];
+            let into = &mut wide[row * WIDE..(row + 1) * WIDE];
+            if left {
+                into[EDGE_STRIP - width..EDGE_STRIP].copy_from_slice(&from[..width]);
+            } else {
+                into[EDGE_STRIP + 256..EDGE_STRIP + 256 + width]
+                    .copy_from_slice(&from[256 - width..]);
+            }
+        }
+    }
+    state.picture = wide;
+    if !overlay.is_empty() {
+        widen_rows(overlay, rows, 256, WIDE, HIDDEN);
+    }
+}
+
+/// Whether the frame before, `width` pixels behind on the side `left` (the camera moved right),
+/// shows what the frame shown does next to that edge: nine pixels in ten the same over the 16
+/// columns there, on the rows that scroll.
+fn frames_match(
+    previous: &[u8],
+    current: &[u8],
+    (start, end): (usize, usize),
+    width: usize,
+    left: bool,
+) -> bool {
+    const COLUMNS: usize = 16;
+    let (mut same, mut total) = (0usize, 0usize);
+    for row in start..end {
+        let base = row * 256;
+        for column in 0..COLUMNS {
+            // Column `i` of the frame shown is column `i + width` of the frame before when the
+            // camera moved right, `i - width` when it moved left.
+            let (shown, before) = if left {
+                (column, column + width)
+            } else {
+                (255 - column, 255 - column - width)
+            };
+            total += 1;
+            same += usize::from(current[base + shown] == previous[base + before]);
+        }
+    }
+    total > 0 && same * 10 >= total * 9
+}
+
 fn tint_smooth_band(
     picture: &mut [u8],
     height: usize,
@@ -3474,6 +3589,11 @@ fn colour_picture(
     composite: Option<(zax_nes::composite::DecoderOptions, bool)>,
 ) {
     session.copy_nes_emphasis(&mut state.picture_emphasis);
+    // A picture widened by `fill_bare_edge`: its emphasis too, none on the strips.
+    let rows = state.picture_height.max(1);
+    if width > 256 && state.picture_emphasis.len() == 256 * rows {
+        widen_rows(&mut state.picture_emphasis, rows, 256, width, 0);
+    }
     let video_phase = composite.map(|(options, frozen)| {
         if state.composite.options() != &options {
             state.composite.set_options(options);
@@ -3678,6 +3798,18 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
         .as_bool()
         && host.settings().get(SettingId::EmuRunAhead).as_int() >= 1
         && host.display_rate > 61.0;
+    // Owner request, 2026-11-28: the edges the smooth scrolling leaves bare, cut at a fixed place
+    // on the screen or filled from the frame before.
+    let fixed_edge = smooth_ahead
+        && host
+            .settings()
+            .get(SettingId::EmuSmoothScrollFixedEdge)
+            .as_bool();
+    let fill_edge = smooth_ahead
+        && host
+            .settings()
+            .get(SettingId::EmuSmoothScrollFillEdge)
+            .as_bool();
     let sprite_limit = match host
         .settings()
         .get(SettingId::VideoRemoveSpriteLimit)
@@ -3774,7 +3906,7 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
         // The cut sides left out, the scene's background showing there; in Resize the head-on
         // view frames the rest. The picture's own size tells its margins: one 256 wide has none,
         // whatever margin the 3D conversion was asked for.
-        let width = state.picture.len() / state.picture_height.max(1);
+        let mut width = state.picture.len() / state.picture_height.max(1);
         // The picture's margins, not the conversion's: with `emu.pause_3d_in_2d` no frame is
         // converted in 2D, and the margin of the last one (none, in a game started in 2D) cut
         // the sides off, grey bands where the widescreen picture is.
@@ -3783,18 +3915,56 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
             scene.margin = (width.saturating_sub(256) / 2) as f32;
             scene.margin_y = (state.picture_height.saturating_sub(240) / 2) as f32;
         }
-        let in_force = overscan.in_force(i32::try_from(width).map_or(0, |width| (width - 256) / 2));
+        let mut in_force =
+            overscan.in_force(i32::try_from(width).map_or(0, |width| (width - 256) / 2));
+        // `emu.smooth_scroll_fixed_edge`: the left and right sides cut where the screen's edges
+        // are rather than with the picture, 8 pixels at least (the most a frame's scroll leaves
+        // bare); the view framed on them as on the overscan's.
+        let framed = if fixed_edge && width == 256 {
+            let (left, right) = (in_force.left.max(8), in_force.right.max(8));
+            #[allow(clippy::cast_precision_loss)] // 8..=128.
+            {
+                scene.picture_edge_cut = [left as f32, right as f32];
+            }
+            in_force.left = 0;
+            in_force.right = 0;
+            crate::overscan::Overscan {
+                left,
+                right,
+                ..in_force
+            }
+        } else {
+            scene.picture_edge_cut = [0.0; 2];
+            in_force
+        };
+        // `emu.smooth_scroll_fill_edge`: the frames kept, the picture as the core made it.
+        let fill = fill_edge && width == 256 && !(hd_2d && state.hd.pack().is_some());
+        if fill {
+            if state.emulated_now > 0 || state.edge_frames[1].len() != state.picture.len() {
+                state.edge_frames.swap(0, 1);
+                state.edge_frames[1].clone_from(&state.picture);
+            }
+        } else {
+            state.edge_frames[0].clear();
+            state.edge_frames[1].clear();
+        }
         in_force.leave_out(&mut state.picture, state.picture_height);
+        if fill {
+            let motion = session.nes_picture_motion();
+            fill_bare_edge(
+                state,
+                &mut scene.picture_overlay,
+                scene.picture_shift.zip(motion),
+                (in_force.left == 0, in_force.right == 0),
+            );
+            width = state.picture.len() / state.picture_height.max(1);
+        }
         colour_picture(state, session, width, composite);
         if hd_2d {
             draw_hd_picture(state, session, width);
         }
-        scene.picture_crop = zax_profiles::values::Vec4F::new(
-            in_force.crop()[0],
-            in_force.crop()[1],
-            in_force.crop()[2],
-            in_force.crop()[3],
-        );
+        let crop = framed.crop();
+        scene.picture_crop = zax_profiles::values::Vec4F::new(crop[0], crop[1], crop[2], crop[3]);
         // Lot SBS: a Famicom 3D System game's picture is kept for its eye: the faithful
         // picture of each eye, as the glasses showed them.
         match session.stereo_eye() {

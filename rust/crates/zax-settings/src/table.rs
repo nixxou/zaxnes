@@ -2780,6 +2780,35 @@ fn video_smooth_scroll(out: &mut Vec<SettingDescriptor>) {
         )
         .with_label("Smooth scrolling (interpolated from run-ahead)"),
     );
+    // Owner request, 2026-11-28: the edge the smooth scrolling leaves bare on the side the
+    // camera leaves (as wide as the last frame's scroll, up to 8 pixels) cut at a fixed place on
+    // the screen, at least 8 pixels each side: the overscan's left and right sides are then cut
+    // after the shift rather than with the picture. Off: the overscan as before. Not exposed to
+    // Lua.
+    out.push(
+        SettingDescriptor::new(
+            SettingId::EmuSmoothScrollFixedEdge,
+            SettingKind::Bool,
+            SettingValue::Bool(false),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Emulation,
+        )
+        .with_label("Smooth scrolling: fixed edges"),
+    );
+    // Owner request, 2026-11-28: that bare edge filled with the columns the frame before showed
+    // there, when the two frames match next to it. Not exposed to Lua.
+    out.push(
+        SettingDescriptor::new(
+            SettingId::EmuSmoothScrollFillEdge,
+            SettingKind::Bool,
+            SettingValue::Bool(false),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Emulation,
+        )
+        .with_label("Smooth scrolling: edge from the previous frame"),
+    );
     // Owner request, 2026-11-20: the smooth scrolling, from the run-ahead or a hack's camera,
     // slides the 3D scene's playfield too. Off by default, whatever the preset; it draws the 3D
     // at the display's rate. Not exposed to Lua.
