@@ -110,12 +110,3 @@ compilé avec `--features bundled,shaders`) : tous verts le 2026-11-27. Python a
   le cachait, mais une image opaque (wgpu toujours, OpenGL filtré) montrait un rectangle plus
   sombre que le fond autour (remarque du propriétaire, 2026-11-28). Vérifié : fond de l'image =
   fond autour, au pixel près, GL et Vulkan, nearest et Nette. La 3D garde son éclairage.
-
-### Bords qui vibrent avec le défilement lissé (2026-11-28)
-
-Le défilement lissé décale toute la bande de jeu d'une fraction de pixel ; les colonnes de bord
-(les 8 colonnes de gauche que le jeu masque, comme SMB3, et la dernière colonne) glissaient avec
-elle et vibraient. Désormais `frame_plan::collect_picture_quad` redessine par-dessus, sans décalage,
-la bande des 8 colonnes de gauche quand chacun de leurs pixels est le fond ou caché, et la dernière
-colonne à droite. L'image est opaque quand elle est décalée (GL), pour que ces bandes couvrent la
-bande qui glisse. Le glissement lui-même n'est pas changé.

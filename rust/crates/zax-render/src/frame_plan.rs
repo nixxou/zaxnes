@@ -342,11 +342,8 @@ impl<M: Copy + Eq + Hash + Debug, T: Copy + Eq + Hash + Debug> FramePlan<M, T> {
                 fixed,
                 frame.nes_picture,
                 crate::scene::PictureColours {
-                    // Filtered, with scanlines, or with the smooth scrolling (its unmoved edges
-                    // must hide the slid playfield under them).
                     opaque: scene.picture_filter & !crate::scene::PICTURE_UNLIT
-                        != crate::scene::PICTURE_NEAREST
-                        || scene.picture_shift.is_some(),
+                        != crate::scene::PICTURE_NEAREST,
                     ..frame.picture_colours()
                 },
                 frame.nes_picture_height,
@@ -441,44 +438,6 @@ impl<M: Copy + Eq + Hash + Debug, T: Copy + Eq + Hash + Debug> FramePlan<M, T> {
                     picture_filter: filter,
                     ..DrawItem::plain(mesh, model, (band.bounds_min(), band.bounds_max()))
                 });
-            }
-            // Owner remark, 2026-11-28: the playfield slides, its edges do not. The columns a
-            // game leaves out at the left (PPUMASK's left 8 pixels, the universal backdrop in
-            // every row there) and the last column at the right (or the slide leaves a gap
-            // there that comes and goes) are drawn again unmoved, just in front of the slid
-            // playfield: the playfield's band squeezed to their width, its texture read there.
-            #[allow(clippy::cast_precision_loss)] // 256.
-            {
-                let left_masked = (width, height) == (256, 240)
-                    && picture.chunks_exact(width).all(|row| {
-                        row[..8].iter().all(|&byte| {
-                            byte == crate::interop::HIDDEN_PIXEL
-                                || byte & crate::interop::OPAQUE_PIXEL == 0
-                        })
-                    });
-                let (low, high) = (playfield.bounds_min(), playfield.bounds_max());
-                let span = (high.x - low.x).max(1.0);
-                let edges = [(left_masked, 8.0, low.x, 0.0), (true, 1.0, high.x, span - 1.0)];
-                for (wanted, columns, anchor, first) in edges {
-                    let Some(mesh) = residency.mesh(playfield)?.filter(|_| wanted) else {
-                        continue;
-                    };
-                    let k = columns / span;
-                    let model = Mat4::translation(Vec3::new(anchor, 0.0, -0.5 * OVERLAY_NUDGE))
-                        * Mat4::scale_matrix(Vec3::new(k, 1.0, 1.0))
-                        * Mat4::translation(Vec3::new(-anchor, 0.0, 0.0));
-                    self.lists.opaque.push(DrawItem {
-                        color_mode: 1,
-                        texture: Some(texture),
-                        texture_size,
-                        tex_tilting: Vector2::new(hd * k, hd),
-                        tex_offset: Vector2::new(first / span, 0.0),
-                        receive_shadow: false,
-                        clip: true,
-                        picture_filter: filter,
-                        ..DrawItem::plain(mesh, model, (low, high))
-                    });
-                }
             }
             // The sprites that move with the camera, where they are, a little in front.
             let whole = if (width, height) == (256, 240) {
