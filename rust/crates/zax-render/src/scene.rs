@@ -292,11 +292,10 @@ pub const PICTURE_SOFT_COLUMNS: i32 = 3;
 pub const PICTURE_ROBIDOUX: i32 = 4;
 
 /// The code the scene shaders read for the 2D picture (`uPictureFilter`, `modes2.w`): the filter
-/// (`PICTURE_*`) in its 3 low bits, the scanlines (0 none, 1 light, 2 TV; owner request,
-/// 2026-11-28) in bits 3-4 and their strength (0 light, 1 medium, 2 strong) in bits 5-6.
+/// (`PICTURE_*`) in its 3 low bits, bit 3 the scanlines (owner request, 2026-11-28).
 #[must_use]
-pub const fn picture_code(filter: i32, scanlines: i32, strength: i32) -> i32 {
-    (filter & 7) | ((scanlines & 3) << 3) | ((strength & 3) << 5)
+pub const fn picture_code(filter: i32, scanlines: bool) -> i32 {
+    (filter & 7) | if scanlines { 8 } else { 0 }
 }
 
 /// The host owns this value and mutates it between frames; the renderer only reads it, holds no

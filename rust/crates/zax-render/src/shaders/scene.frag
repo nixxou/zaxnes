@@ -59,8 +59,7 @@ uniform float uShadowStrength;
 
 // Lot SCALING: how a direct texture is read, 0 nearest (every item but the 2D picture), 1
 // sharp-bilinear, 2 bilinear, 3 sharp rows and soft columns, 4 Robidoux Soft (scene::PICTURE_*),
-// in its 3 low bits; bits 3-4 the scanlines (0 none, 1 light, 2 TV), bits 5-6 their strength
-// (0 light, 1 medium, 2 strong): scene::picture_code.
+// in its 3 low bits; bit 3 the scanlines: scene::picture_code.
 uniform int uPictureFilter;
 
 // The share of the console rows' lower halves in the screen pixel spanning rows `a` to `b`
@@ -74,30 +73,20 @@ float zaxLowerHalves(float a, float b)
 }
 
 // Lot SCALING (owner request, 2026-11-28): the scanlines over the linear colour `c` of the 2D
-// picture at row `y` (texels), a screen pixel spanning `footprint` rows. Light: the lower half of
-// each console row darkened, the upper one a little brighter (as the NES Mini preset). TV: each
-// row a beam, bell-shaped, wider on a bright colour, dark between the beams.
+// picture at row `y` (texels), a screen pixel spanning `footprint` rows, as the NES Mini preset
+// draws them (its formula on the sRGB colour, intensity 0.15): the lower half of each console
+// row darkened and the upper one brightened, both less on a bright colour.
 vec3 zaxScanlines(vec3 c, float y, float footprint)
 {
-    int kind = (uPictureFilter >> 3) & 3;
-    float level = float((uPictureFilter >> 5) & 3);
-    if (kind == 1)
+    if ((uPictureFilter & 8) == 0)
     {
-        float intensity = 0.15 + 0.15 * level;
-        float dark = zaxLowerHalves(y - 0.5 * footprint, y + 0.5 * footprint);
-        float low = pow(1.0 - intensity, 2.2);
-        return min(c * mix(1.0 + 0.5 * intensity, low, dark), vec3(1.0));
+        return c;
     }
-    if (kind == 2)
-    {
-        float strength = 0.5 + 0.25 * level;
-        float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-        float width = mix(0.22, 0.5, sqrt(clamp(lum, 0.0, 1.0)));
-        float d = (fract(y) - 0.5) / width;
-        float beam = exp(-2.0 * d * d) / min(1.0, width * 1.2533);
-        return min(c * mix(1.0, beam, strength), vec3(1.0));
-    }
-    return c;
+    float dark = zaxLowerHalves(y - 0.5 * footprint, y + 0.5 * footprint);
+    vec3 t = zaxToSrgb3(c);
+    vec3 high = (1.15 - 0.2 * t) * t;
+    vec3 low = (0.85 + 0.1 * t) * t;
+    return zaxToLinear3(clamp(mix(high, low, dark), 0.0, 1.0));
 }
 
 // A texel of the direct texture, clamped to its edges.

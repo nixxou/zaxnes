@@ -32,7 +32,7 @@ use crate::ui::text;
 ///
 /// Adding a setting to the desktop window therefore does not add a console row: a console row is
 /// an owner decision, written down here and placed by a page table.
-pub const ROW_SETTINGS: [SettingId; 120] = [
+pub const ROW_SETTINGS: [SettingId; 119] = [
     SettingId::VideoVSync,
     // Lot SBS (owner request).
     SettingId::VideoSbs3d,
@@ -99,7 +99,6 @@ pub const ROW_SETTINGS: [SettingId; 120] = [
     SettingId::VideoScaling,
     SettingId::VideoScalingFillHeight,
     SettingId::VideoScanlines,
-    SettingId::VideoScanlineStrength,
     SettingId::VideoBezel,
     SettingId::VideoBezel3d,
     SettingId::VideoBezelRim,

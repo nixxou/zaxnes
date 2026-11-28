@@ -479,8 +479,14 @@ fn draw_side_by_side(ui: &Ui, host: &mut AppHost) {
     ui.separator();
     choice_submenu(ui, host, SettingId::VideoPixelAspect);
     choice_submenu(ui, host, SettingId::VideoScaling);
-    choice_submenu(ui, host, SettingId::VideoScanlines);
-    choice_submenu(ui, host, SettingId::VideoScanlineStrength);
+    {
+        let id = SettingId::VideoScanlines;
+        let on = host.settings().get(id).as_bool();
+        let label = crate::ui::text::label_of(catalogue::descriptor(id));
+        if ui.menu_item_config(&label).selected(on).build() {
+            host.update_settings(|model| model.set(id, SettingValue::Bool(!on)));
+        }
+    }
     // Lot HD-PACK (owner request, 2026-11-26): the game's Mesen HD pack.
     ui.separator();
     // Lot BEZELS (owner request, 2026-11-27): the game's bezel, and its rim's submenu.

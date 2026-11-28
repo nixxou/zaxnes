@@ -857,9 +857,6 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
         "Integer scaling: cut rows to fill the height",
     ),
     ("setting.video.scanlines", "Scanlines"),
-    ("setting.video.scanline_strength", "Scanline strength"),
-    ("option.Weak", "Weak"),
-    ("option.TV", "TV"),
     ("setting.emu.builtin_patches", "Built-in ROM patches (at the next ROM load)"),
     ("setting.audio.volume", "Master volume"),
     ("setting.audio.bg_music", "Menu music"),
@@ -1057,17 +1054,11 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     (
         "detail.video.scanlines",
         "Scanlines over the 2D picture seen head on, drawn with it (no slang preset needed, so \
-         on OpenGL and on Android too, with every scaling, pixel aspect and bezel). Light: the \
-         lower half of each console row darkened and the upper one a little brighter, as the \
-         NES Mini shader. TV: each row a beam, wider on a bright colour and thinner on a dark \
-         one, dark between the beams, as the CRT Guest shader of the Mega Bezel (without its \
-         phosphor mask). Best with 3 screen rows or more per console row, an integer scaling \
-         at best. Not in 3D. Can be set for one game. Default: off.",
-    ),
-    (
-        "detail.video.scanline_strength",
-        "How dark the scanlines are: weak, medium or strong. Can be set for one game. Default: \
-         medium.",
+         on OpenGL and on Android too, with every scaling, pixel aspect and bezel), as the NES \
+         Mini shader draws them: the lower half of each console row darkened and the upper one \
+         a little brighter, both less on a bright colour. Best with 3 screen rows or more per \
+         console row, an integer scaling at best. Not in 3D. Can be set for one game. Default: \
+         off.",
     ),
     (
         "detail.video.scaling_fill_height",

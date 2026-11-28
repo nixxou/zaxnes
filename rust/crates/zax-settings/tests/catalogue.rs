@@ -229,7 +229,6 @@ fn the_enumeration_covers_the_tables_and_names_its_additions() {
             "video.sbs_famicom_3d",
             "video.scaling",
             "video.scaling_fill_height",
-            "video.scanline_strength",
             "video.scanlines",
             "video.shader_resolution",
             "video.signal_kind",

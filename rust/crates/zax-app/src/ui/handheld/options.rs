@@ -287,7 +287,7 @@ pub const SIMPLE_TOUCH_ROWS: [OptionRow; 17] = [
 ];
 
 /// *Display* in the simple mode.
-pub const SIMPLE_DISPLAY_ROWS: [OptionRow; 19] = [
+pub const SIMPLE_DISPLAY_ROWS: [OptionRow; 18] = [
     OptionRow::ShowFps,
     OptionRow::Setting(SettingId::VideoVSync),
     OptionRow::Setting(SettingId::VideoAntiAlias),
@@ -305,7 +305,6 @@ pub const SIMPLE_DISPLAY_ROWS: [OptionRow; 19] = [
     OptionRow::Setting(SettingId::VideoScaling),
     OptionRow::Setting(SettingId::VideoScalingFillHeight),
     OptionRow::Setting(SettingId::VideoScanlines),
-    OptionRow::Setting(SettingId::VideoScanlineStrength),
     OptionRow::Setting(SettingId::VideoBezel),
     OptionRow::Setting(SettingId::VideoBezel3d),
     OptionRow::Setting(SettingId::VideoBezelRim),
@@ -509,7 +508,7 @@ pub const ADVANCED_HUB: [OptionRow; 7] = [
 
 /// *Advanced options › Display*. The render scale is here **and** on the main page: the one
 /// setting the mockup gives two entry points on purpose.
-pub const DISPLAY_ROWS: [OptionRow; 25] = [
+pub const DISPLAY_ROWS: [OptionRow; 24] = [
     OptionRow::ShowFps,
     OptionRow::Setting(SettingId::VideoVSync),
     OptionRow::Setting(SettingId::VideoFrameRate),
@@ -531,7 +530,6 @@ pub const DISPLAY_ROWS: [OptionRow; 25] = [
     OptionRow::Setting(SettingId::VideoScaling),
     OptionRow::Setting(SettingId::VideoScalingFillHeight),
     OptionRow::Setting(SettingId::VideoScanlines),
-    OptionRow::Setting(SettingId::VideoScanlineStrength),
     OptionRow::Setting(SettingId::VideoBezel),
     OptionRow::Setting(SettingId::VideoBezel3d),
     OptionRow::Setting(SettingId::VideoBezelRim),

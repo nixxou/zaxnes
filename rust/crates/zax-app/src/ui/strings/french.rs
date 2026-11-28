@@ -586,9 +586,6 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
         "Échelle entière : couper des lignes pour remplir la hauteur",
     ),
     ("setting.video.scanlines", "Scanlines"),
-    ("setting.video.scanline_strength", "Intensité des scanlines"),
-    ("option.Weak", "Faible"),
-    ("option.TV", "Télé"),
     ("setting.video.hd_pack_3d", "Pack HD en 3D"),
     ("setting.emu.builtin_patches", "Patchs de ROM intégrés (au prochain chargement)"),
     ("setting.emu.tv_mode", "Région vidéo"),
@@ -1007,18 +1004,10 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
         "detail.video.scanlines",
         "Des scanlines sur l'image 2D vue de face, dessinées avec elle (sans preset slang, donc \
          aussi en OpenGL et sur Android, avec toutes les mises à l'échelle, proportions et \
-         bezels). Légères : la moitié basse de chaque ligne de la console assombrie et la \
-         moitié haute un peu éclaircie, comme le shader NES Mini. Télé : chaque ligne est un \
-         faisceau, plus large sur une couleur claire et plus fin sur une sombre, avec du noir \
-         entre les faisceaux, comme le shader CRT Guest du Mega Bezel (sans son masque de \
-         phosphore). Meilleures avec au moins 3 lignes d'écran par ligne de la console, au \
-         mieux en échelle entière. Pas en 3D. Réglable pour un seul jeu. Par défaut : \
-         désactivées.",
-    ),
-    (
-        "detail.video.scanline_strength",
-        "L'intensité des scanlines : faible, moyenne ou forte. Réglable pour un seul jeu. Par \
-         défaut : moyenne.",
+         bezels), comme les dessine le shader NES Mini : la moitié basse de chaque ligne de la \
+         console assombrie et la moitié haute un peu éclaircie, moins sur une couleur claire. \
+         Meilleures avec au moins 3 lignes d'écran par ligne de la console, au mieux en \
+         échelle entière. Pas en 3D. Réglable pour un seul jeu. Par défaut : désactivées.",
     ),
     (
         "detail.video.scaling_fill_height",

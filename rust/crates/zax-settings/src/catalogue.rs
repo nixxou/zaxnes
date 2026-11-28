@@ -262,7 +262,6 @@ setting_ids! {
     VideoScalingFillHeight => "video.scaling_fill_height",
     // (owner request, 2026-11-28) and scanlines over it, without a slang preset.
     VideoScanlines => "video.scanlines",
-    VideoScanlineStrength => "video.scanline_strength",
     VideoSignalKind => "video.signal_kind",
     VideoTvModel => "video.tv_model",
     VideoDecoderSharpness => "video.decoder_sharpness",

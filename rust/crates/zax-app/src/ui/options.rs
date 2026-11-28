@@ -250,7 +250,6 @@ const NES_PICTURE: &[LayoutEntry] = &[
     LayoutEntry::Row(SettingId::VideoScaling),
     LayoutEntry::Row(SettingId::VideoScalingFillHeight),
     LayoutEntry::Row(SettingId::VideoScanlines),
-    LayoutEntry::Row(SettingId::VideoScanlineStrength),
     LayoutEntry::Group(OptionsGroup::Overscan),
     LayoutEntry::Row(SettingId::VideoOverscanMode),
     LayoutEntry::Compact(CompactRow::OverscanNtsc),

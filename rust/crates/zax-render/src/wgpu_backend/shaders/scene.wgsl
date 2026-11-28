@@ -312,26 +312,14 @@ fn zax_lower_halves(a: f32, b: f32) -> f32 {
     return (up_to - below) / max(b - a, 1e-5);
 }
 
-// The scanlines over the linear colour `c` of the 2D picture (`modes2.w` bits 3-4 the kind, 5-6
-// the strength), as `zaxScanlines` in scene.frag.
-fn zax_scanlines(draw: Draw, c: vec3<f32>, y: f32, footprint: f32) -> vec3<f32> {
-    let kind = (draw.modes2.w >> 3u) & 3;
-    let level = f32((draw.modes2.w >> 5u) & 3);
-    if (kind == 1) {
-        let intensity = 0.15 + 0.15 * level;
-        let dark = zax_lower_halves(y - 0.5 * footprint, y + 0.5 * footprint);
-        let low = pow(1.0 - intensity, 2.2);
-        return min(c * mix(1.0 + 0.5 * intensity, low, dark), vec3<f32>(1.0));
-    }
-    if (kind == 2) {
-        let strength = 0.5 + 0.25 * level;
-        let lum = dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
-        let width = mix(0.22, 0.5, sqrt(clamp(lum, 0.0, 1.0)));
-        let d = (fract(y) - 0.5) / width;
-        let beam = exp(-2.0 * d * d) / min(1.0, width * 1.2533);
-        return min(c * mix(1.0, beam, strength), vec3<f32>(1.0));
-    }
-    return c;
+// The scanlines over the linear colour `c` of the 2D picture (`modes2.w` bit 3), as the NES Mini
+// preset draws them; as `zaxScanlines` in scene.frag.
+fn zax_scanlines(c: vec3<f32>, y: f32, footprint: f32) -> vec3<f32> {
+    let dark = zax_lower_halves(y - 0.5 * footprint, y + 0.5 * footprint);
+    let t = zax_to_srgb3(c);
+    let high = (1.15 - 0.2 * t) * t;
+    let low = (0.85 + 0.1 * t) * t;
+    return zax_to_linear3(clamp(mix(high, low, vec3<f32>(dark)), vec3<f32>(0.0), vec3<f32>(1.0)));
 }
 
 // The Robidoux Soft cubic (a Mitchell-Netravali filter, B = 0.6796, C = 0.1602) at the distance
@@ -445,8 +433,8 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
                 discard;
             }
             albedo = direct.rgb;
-            if (((draw.modes2.w >> 3u) & 3) != 0) {
-                albedo = zax_to_srgb3(zax_scanlines(draw, zax_to_linear3(direct.rgb), uv.y,
+            if ((draw.modes2.w & 8) != 0) {
+                albedo = zax_to_srgb3(zax_scanlines(zax_to_linear3(direct.rgb), uv.y,
                                                     picture_footprint.y));
             }
             texel_alpha = direct.a;

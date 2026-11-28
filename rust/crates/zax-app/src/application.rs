@@ -3629,11 +3629,8 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
         host.settings().get(SettingId::VideoScaling).as_int(),
         host.settings().get(SettingId::VideoScalingFillHeight).as_bool(),
     );
-    // `video.scanlines` and their strength (owner request, 2026-11-28).
-    let host_scanlines = (
-        host.settings().get(SettingId::VideoScanlines).as_int(),
-        host.settings().get(SettingId::VideoScanlineStrength).as_int(),
-    );
+    // `video.scanlines` (owner request, 2026-11-28).
+    let host_scanlines = host.settings().get(SettingId::VideoScanlines).as_bool();
     #[allow(clippy::cast_precision_loss)] // 0..=240.
     let rows = if overscan.resize {
         (240 - overscan.top - overscan.bottom).max(1) as f32
@@ -3844,7 +3841,7 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
         host_scaling.0,
     );
     scene.picture_filter = if two_dimensional {
-        zax_render::scene::picture_code(scaling.filter(), host_scanlines.0, host_scanlines.1)
+        zax_render::scene::picture_code(scaling.filter(), host_scanlines)
     } else {
         zax_render::scene::PICTURE_NEAREST
     };
