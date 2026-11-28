@@ -797,7 +797,6 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
         "setting.emu.smooth_scroll_ahead",
         "Smooth scrolling (interpolated from run-ahead)",
     ),
-    ("setting.emu.smooth_scroll_fixed_edge", "Smooth scrolling: fixed edges"),
     ("setting.emu.smooth_scroll_3d", "Smooth scrolling in 3D too"),
     (
         "setting.emu.smooth_scroll_view",
@@ -1526,17 +1525,11 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
          of the run-ahead's frames of latency on smoother motion. Status bars and the sprites \
          that move with the camera stay where they are. Nothing happens without run-ahead or at \
          60 frames a second or less. A game whose hack pack reports its own camera uses that \
-         instead. The 3D scene follows only with the setting below. Default: on, whatever the \
-         preset.",
-    ),
-    (
-        "detail.emu.smooth_scroll_fixed_edge",
-        "With the smooth scrolling above, in 2D: the picture slides by up to the last frame's \
-         scroll (8 pixels at most), which leaves a bare strip at the edge the camera leaves, and \
-         that strip shakes. This cuts the left and right edges at a fixed place on the screen, at \
-         least 8 pixels each, the overscan's sides when they are wider; the overscan's left and \
-         right sides are then cut after the shift instead of with the picture. Off: the overscan \
-         as before. Default: off.",
+         instead. The 3D scene follows only with the setting below. While it slides the picture, \
+         the overscan's left and right sides are cut at a fixed place on the screen rather than \
+         with the picture, and the strip the slide uncovers on the side the camera leaves is \
+         filled from the frame before; a slight left and right overscan (a few pixels) may be \
+         needed for a clean edge. Default: on, whatever the preset.",
     ),
     (
         "detail.emu.smooth_scroll_3d",

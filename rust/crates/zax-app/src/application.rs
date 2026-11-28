@@ -2895,7 +2895,10 @@ fn fill_bare_edge(
     let previous = &state.edge_frames[0];
     let current = &state.edge_frames[1];
     let mut strip: Option<(bool, usize, usize, usize)> = None;
-    if let Some(((_, start, end), motion)) = smooth {
+    // Only a picture shifted back toward the frame before (the run-ahead's smoothing): a hack's
+    // camera slides it ahead, toward the next frame, which is not there yet.
+    let behind = smooth.filter(|((shift, _, _), motion)| shift * motion < 0.0);
+    if let Some(((_, start, end), motion)) = behind {
         #[allow(clippy::cast_possible_truncation)] // -8..=8.
         let motion = motion.round() as i32;
         let top = (rows - 240) / 2;
@@ -3799,13 +3802,6 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
         .as_bool()
         && host.settings().get(SettingId::EmuRunAhead).as_int() >= 1
         && host.display_rate > 61.0;
-    // Owner request, 2026-11-28: the edges the smooth scrolling leaves bare, cut at a fixed place
-    // on the screen or filled from the frame before.
-    let fixed_edge = smooth_ahead
-        && host
-            .settings()
-            .get(SettingId::EmuSmoothScrollFixedEdge)
-            .as_bool();
     // Owner, 2026-11-28: the bare edge filled from the frame before whenever the smoothing is
     // on, not an option.
     let fill_edge = smooth_ahead;
@@ -3916,26 +3912,21 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
         }
         let mut in_force =
             overscan.in_force(i32::try_from(width).map_or(0, |width| (width - 256) / 2));
-        // `emu.smooth_scroll_fixed_edge`: the left and right sides cut where the screen's edges
-        // are rather than with the picture, 8 pixels at least (the most a frame's scroll leaves
-        // bare); the view framed on them as on the overscan's.
-        let framed = if fixed_edge && width == 256 {
-            let (left, right) = (in_force.left.max(8), in_force.right.max(8));
-            #[allow(clippy::cast_precision_loss)] // 8..=128.
+        // Owner rule, 2026-11-28: while the smooth scrolling slides the picture, the overscan's
+        // left and right sides are cut where the screen's edges are rather than with the picture
+        // (the same picture without a shift); the view framed on them as before. Without the
+        // smooth scrolling (from the run-ahead or a hack's camera), the order as it always was.
+        let framed = in_force;
+        if scene.picture_shift.is_some() && width == 256 {
+            #[allow(clippy::cast_precision_loss)] // 0..=128.
             {
-                scene.picture_edge_cut = [left as f32, right as f32];
+                scene.picture_edge_cut = [in_force.left as f32, in_force.right as f32];
             }
             in_force.left = 0;
             in_force.right = 0;
-            crate::overscan::Overscan {
-                left,
-                right,
-                ..in_force
-            }
         } else {
             scene.picture_edge_cut = [0.0; 2];
-            in_force
-        };
+        }
         // The smooth scrolling's edge filled from the frame before: the frames kept, the picture
         // as the core made it.
         let fill = fill_edge && width == 256 && !(hd_2d && state.hd.pack().is_some());
