@@ -1155,7 +1155,16 @@ impl HandheldUi {
                 specs.push(RowSpec::Group(options::label(*row)));
                 continue;
             }
-            let value = options::value_text(*row, frame.host.settings(), self.overlay.camera());
+            let value = match row {
+                options::OptionRow::PageAdvanced => text::label_of_option(
+                    if self.options.page_advanced(frame.host.settings()) {
+                        "enabled"
+                    } else {
+                        "disabled"
+                    },
+                ),
+                _ => options::value_text(*row, frame.host.settings(), self.overlay.camera()),
+            };
             let shown = match row {
                 options::OptionRow::Controls => String::new(),
                 options::OptionRow::Page(_) => ">".to_owned(),
@@ -1175,8 +1184,28 @@ impl HandheldUi {
                 Some(note) => format!("{shown} {note}"),
                 None => shown,
             };
+            // Owner request, 2026-11-28: a built-in setting of the 2D picture while a RetroArch
+            // shader draws it.
+            let shown = match row {
+                options::OptionRow::Setting(
+                    SettingId::VideoScaling
+                    | SettingId::VideoScalingFillHeight
+                    | SettingId::VideoScanlines
+                    | SettingId::VideoBezelRim,
+                ) if options::shader_renders_2d(frame.host.settings()) => {
+                    format!("{shown} {}", strings::get("menu.video.replaced_by_shader"))
+                }
+                _ => shown,
+            };
+            // An option of the advanced mode, where it stands among the others.
+            let label = options::row_label(*row, frame.host.settings());
+            let left = if self.options.is_advanced_row(*row) {
+                format!("+ {label}")
+            } else {
+                label
+            };
             specs.push(RowSpec::Row {
-                left: options::row_label(*row, frame.host.settings()),
+                left,
                 badges: Vec::new(),
                 right: shown,
                 colour: DIM,

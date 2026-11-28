@@ -16,20 +16,82 @@ options
     row.reset
   row.language
   row.volume
-  row.render_scale
-  row.shadows
-  row.palette
-  page.overscan
-    video.overscan_ntsc_top
-    video.overscan_ntsc_bottom
-    video.overscan_ntsc_left
-    video.overscan_ntsc_right
-    video.overscan_pal_top
-    video.overscan_pal_bottom
-    video.overscan_pal_left
-    video.overscan_pal_right
-    video.overscan_mode
+  row.widescreen_on
   row.region
+  page.display
+    row.page_advanced
+    row.show_fps
+    video.vsync
+    video.frame_rate
+    video.anti_alias
+    video.skip_frame
+    [group.resolution]
+      row.render_scale
+      video.dynamic_resolution
+      video.render_method
+    [options.group.relief]
+      video.sbs_3d
+      video.sbs_3d_strength
+      video.sbs_famicom_3d
+    [group.advanced]
+      video.max_queued_frames
+      row.reset
+  page.picture_2d
+    row.page_advanced
+    row.render_2d
+    [menu.video.render_builtin]
+      video.scaling
+      video.scaling_fill_height
+      video.scanlines
+    [menu.video.render_shader]
+      page.shaders
+      video.backend
+      video.shader_resolution
+      row.shader.shader.2d.mode
+      row.shader_pre_filter.shader.2d.preset
+      row.shader.shader.2d_ws.mode
+      row.shader_pre_filter.shader.2d_ws.preset
+      row.shader.shader.3d.mode
+      row.shader_pre_filter.shader.3d.preset
+      row.shader.shader.3d_ws.mode
+      row.shader_pre_filter.shader.3d_ws.preset
+      row.reset
+    [menu.video.for_both]
+      video.pixel_aspect
+      video.hd_pack_2d
+      page.overscan
+      video.overscan_ntsc_top
+      video.overscan_ntsc_bottom
+      video.overscan_ntsc_left
+      video.overscan_ntsc_right
+      video.overscan_pal_top
+      video.overscan_pal_bottom
+      video.overscan_pal_left
+      video.overscan_pal_right
+      video.overscan_mode
+    [menu.video.bezels]
+      video.bezel
+      video.bezel_rim
+      video.bezel_3d
+      row.download_bezels
+      row.reset
+  page.nes_picture
+    row.page_advanced
+    row.signal
+    video.tv_model
+    row.palette
+    video.emphasis_3d
+    video.decoder_sharpness
+    video.comb_filter
+    video.frozen_dot_crawl
+    video.rf_noise
+    video.rf_ghost
+    video.tv_hue
+    video.tv_saturation
+    video.tv_contrast
+    video.tv_brightness
+    video.remove_sprite_limit
+    row.reset
   page.widescreen
     video.widescreen
     video.widescreen_extra
@@ -43,78 +105,28 @@ options
     video.widescreen_strict_edges
     emu.builtin_patches
     row.reset
-  page.shaders
-    video.backend
-    video.shader_resolution
-    row.shader.shader.2d.mode
-    row.shader_pre_filter.shader.2d.preset
-    row.shader.shader.2d_ws.mode
-    row.shader_pre_filter.shader.2d_ws.preset
-    row.shader.shader.3d.mode
-    row.shader_pre_filter.shader.3d.preset
-    row.shader.shader.3d_ws.mode
-    row.shader_pre_filter.shader.3d_ws.preset
-    row.reset
-  page.optimizations
-    row.frame_cap
-    row.half_rate_3d
-    row.catch_up
-    row.catch_up_last_3d
-    row.pause_3d_in_2d
-    row.pipeline
-    row.lua_optimized
-    row.lua_experimental
-    emu.lua_smooth_gc
-    row.reset
-  page.advanced
-    page.display
-      row.show_fps
-      video.vsync
-      video.frame_rate
-      video.skip_frame
-      [group.resolution]
-        video.res_scale
-        video.dynamic_resolution
-        video.render_method
-        video.anti_alias
-        video.sbs_3d
-        video.sbs_3d_strength
-        video.sbs_famicom_3d
-        video.hd_pack_2d
-        video.pixel_aspect
-        video.scaling
-        video.scaling_fill_height
-        video.scanlines
-        video.bezel
-        video.bezel_3d
-        video.bezel_rim
-        row.download_bezels
-      [group.advanced]
-        video.max_queued_frames
+  page.rendering_3d
+    row.page_advanced
+    render.visual_style
+    render.style.reflections
+    page.enhanced_effects
+      render.style.voxel_grid
+      [group.reflections]
+        render.style.ssr_shine
+        render.style.ssr_clarity
+        render.style.ssr_length
+        render.style.ssr_quality
         row.reset
-    page.rendering_3d
-      render.visual_style
-      page.enhanced_effects
-        render.style.voxel_grid
-        [group.reflections]
-          render.style.reflections
-          render.style.ssr_shine
-          render.style.ssr_clarity
-          render.style.ssr_length
-          render.style.ssr_quality
-          row.reset
-      page.geometry
-        scene.bend_lr
-        scene.bend_tb
-        scene.arc_h
-        scene.arc_center
-        scene.bend_2d_mode
-        row.reset
-      scene.skybox
-      render.mesh_algo
+    page.geometry
+      scene.bend_lr
+      scene.bend_tb
+      scene.arc_h
+      scene.arc_center
+      scene.bend_2d_mode
       row.reset
+    light.intensity
+    row.shadows
     page.light_shadows
-      light.intensity
       render.backdrop_lighting
       render.style.pixel_shadow
       [group.ambient_occlusion]
@@ -124,27 +136,33 @@ options
         render.style.ao_thickness
         render.style.ao_quality
         row.reset
-    page.nes_picture
-      video.remove_sprite_limit
-      row.signal
-      video.tv_model
-      video.emphasis_3d
-      video.decoder_sharpness
-      video.comb_filter
-      video.frozen_dot_crawl
-      video.rf_noise
-      video.rf_ghost
-      video.tv_hue
-      video.tv_saturation
-      video.tv_contrast
-      video.tv_brightness
-      row.reset
+    camera.fov
     page.camera
       row.camera
-      camera.fov
       camera.frame_picture
       row.reset
-    page.emulation
+    scene.skybox
+    render.mesh_algo
+    row.reset
+  page.audio
+    row.page_advanced
+    audio.console_profile
+    audio.classic_output
+    row.reset
+  page.emulation
+    row.page_advanced
+    emu.game_speed
+    emu.run_ahead
+    emu.smooth_scroll_ahead
+    emu.smooth_scroll_3d
+    emu.rainbow_network
+    emu.exact_rate
+    emu.realtime_input
+    emu.late_present
+    emu.auto_tv_mode
+    emu.tv_mode
+    [group.advanced]
+      input.emulated_menu_button
       emu.engine
       emu.cartridge_db
       emu.power_on_ram
@@ -157,7 +175,6 @@ options
       emu.ppu_bus_conflicts
       emu.oamaddr_bug
       emu.oam_decay
-      emu.rainbow_network
       emu.vs_dip_1
       emu.vs_dip_2
       emu.vs_dip_3
@@ -176,107 +193,21 @@ options
       emu.cpu_apu_parity
       emu.fidelity_plus
       emu.fast_core
-      emu.exact_rate
-      emu.realtime_input
-      emu.late_present
-      emu.run_ahead
-      emu.smooth_scroll_ahead
-      emu.smooth_scroll_3d
-      emu.game_speed
-      emu.auto_tv_mode
-      emu.tv_mode
-      input.emulated_menu_button
       row.reset
-    page.audio
-      audio.classic_output
-      audio.console_profile
-      row.reset
+  page.optimizations
+    row.frame_cap
+    row.half_rate_3d
+    row.catch_up
+    row.catch_up_last_3d
+    row.pause_3d_in_2d
+    row.pipeline
+    row.lua_optimized
+    row.lua_experimental
+    emu.lua_smooth_gc
+    row.reset
   page.controls
   page.achievements
   row.profiler
-  row.reset
-simple options
-  row.mode
-  row.preset
-  page.preset_options
-    row.reset
-  row.language
-  row.volume
-  row.widescreen_on
-  row.region
-  page.simple_display
-    row.show_fps
-    video.vsync
-    video.anti_alias
-    video.skip_frame
-    page.shaders
-      video.backend
-      video.shader_resolution
-      row.shader.shader.2d.mode
-      row.shader_pre_filter.shader.2d.preset
-      row.shader.shader.2d_ws.mode
-      row.shader_pre_filter.shader.2d_ws.preset
-      row.shader.shader.3d.mode
-      row.shader_pre_filter.shader.3d.preset
-      row.shader.shader.3d_ws.mode
-      row.shader_pre_filter.shader.3d_ws.preset
-      row.reset
-    video.sbs_3d
-    video.sbs_3d_strength
-    video.sbs_famicom_3d
-    video.hd_pack_2d
-    video.pixel_aspect
-    video.scaling
-    video.scaling_fill_height
-    video.scanlines
-    video.bezel
-    video.bezel_3d
-    video.bezel_rim
-    row.download_bezels
-    row.reset
-  page.simple_nes_picture
-    row.signal
-    video.tv_model
-    row.palette
-    page.overscan
-      video.overscan_ntsc_top
-      video.overscan_ntsc_bottom
-      video.overscan_ntsc_left
-      video.overscan_ntsc_right
-      video.overscan_pal_top
-      video.overscan_pal_bottom
-      video.overscan_pal_left
-      video.overscan_pal_right
-      video.overscan_mode
-    row.reset
-  page.simple_rendering_3d
-    render.visual_style
-    render.style.reflections
-    page.geometry
-      scene.bend_lr
-      scene.bend_tb
-      scene.arc_h
-      scene.arc_center
-      scene.bend_2d_mode
-      row.reset
-    light.intensity
-    row.shadows
-    camera.fov
-    row.reset
-  page.simple_audio
-    row.volume
-    audio.console_profile
-    row.reset
-  page.simple_emulation
-    emu.run_ahead
-    emu.smooth_scroll_ahead
-    emu.smooth_scroll_3d
-    emu.rainbow_network
-    emu.exact_rate
-    emu.realtime_input
-    row.reset
-  page.controls
-  page.achievements
   row.reset
 game options
   row.reset_all

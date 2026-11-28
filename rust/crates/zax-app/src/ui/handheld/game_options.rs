@@ -159,11 +159,7 @@ pub const fn page_rows(page: OptionsPage) -> &'static [OptionRow] {
         | OptionsPage::Touch
         | OptionsPage::PresetOptions
         | OptionsPage::Widescreen
-        | OptionsPage::SimpleDisplay
-        | OptionsPage::SimpleNesPicture
-        | OptionsPage::SimpleRendering3d
-        | OptionsPage::SimpleAudio
-        | OptionsPage::SimpleEmulation => &[],
+        | OptionsPage::Picture2d => &[],
     }
 }
 
@@ -232,6 +228,8 @@ pub const fn row_settings(row: OptionRow) -> &'static [SettingId] {
         | OptionRow::Group(_)
         // Lot REWRITE-UI: the global options' own rows.
         | OptionRow::Mode
+        | OptionRow::PageAdvanced
+        | OptionRow::Render2d
         | OptionRow::Preset
         | OptionRow::WidescreenOn
         | OptionRow::Signal

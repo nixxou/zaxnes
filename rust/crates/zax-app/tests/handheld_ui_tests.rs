@@ -311,7 +311,13 @@ fn the_options_change_the_settings_of_the_host() {
     tap(&mut harness, &mut handheld, PadButton::Left);
     assert!((harness.host.settings().volume() - 0.9).abs() < 1.0e-6);
     for _ in 0..4 {
-        // render scale, shadows, palette, overscan
+        // widescreen, region, display, 2D picture (owner request, 2026-11-28)
+        tap(&mut harness, &mut handheld, PadButton::Down);
+    }
+    tap(&mut harness, &mut handheld, PadButton::A);
+    for _ in 0..8 {
+        // its own advanced mode, the rendering, the scaling, the fill, the scanlines, the
+        // shaders, the pixel aspect, the HD pack, then the overscan
         tap(&mut harness, &mut handheld, PadButton::Down);
     }
     // The overscan's own screen: the NTSC preset first (lot SCALING), then the NTSC top.
@@ -329,10 +335,10 @@ fn the_options_change_the_settings_of_the_host() {
     );
     tap(&mut harness, &mut handheld, PadButton::B);
     assert_eq!(Screen::Options, handheld.screen());
-    // RO-3: Show FPS and the camera view left the main page for the *Advanced options* hub, so
-    // the region, the shaders (come up from the hub) and the optimisations are the next rows;
-    // lot REWRITE-UI put the widescreen page between the region and the shaders.
-    for _ in 0..4 {
+    // Back to the main page, on the 2D picture's row: the signal, the widescreen, the 3D
+    // rendering, the audio and the emulation come before the optimisations.
+    tap(&mut harness, &mut handheld, PadButton::B);
+    for _ in 0..6 {
         tap(&mut harness, &mut handheld, PadButton::Down);
     }
     // The optimizations page, on its frame cap row.

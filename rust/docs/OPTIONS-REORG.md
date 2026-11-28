@@ -32,6 +32,13 @@ Branch `feat/scaling`, worktree `G:/3DSen/wt-scaling`.
 
 ## Progress
 
-- [ ] PC new window (`ui/zax_ui/options_new.rs`)
-- [ ] Console (`ui/handheld/options.rs`)
-- [ ] Tests, goldens
+- [x] PC new window (`ui/zax_ui/options_new.rs`), 3ce09514; test `every_classic_option_has_one_place`
+- [x] Console (`ui/handheld/options.rs`): one main page for both modes (`ROWS`/`TOUCH_ROWS`),
+  pages Display, 2D picture (new, `PICTURE_2D_ROWS`), Signal & colours (`NesPicture`), Widescreen,
+  3D rendering (merged simple + advanced), Audio, Emulation, Optimisations; `advanced_rows(page)`
+  lists the rows the simple mode hides; `OptionRow::PageAdvanced` heads each page with advanced
+  rows; `+ ` marks them; the shaders' page comes up from the 2D picture's only. The simple pages
+  (`Simple*`) and their arrays are gone; the *Advanced options* hub stays for the game tree only.
+- [x] Goldens: `goldens/handheld-option-tree.txt` regenerated; `TWO_PLACES` without res_scale.
+- [ ] Full test suite run
+- [ ] Game options (console): untouched, still the RO-3 tree with its hub

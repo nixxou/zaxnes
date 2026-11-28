@@ -13,9 +13,12 @@ use zax_settings::shader_slots::{resolve, ShaderSlot, FOLLOW, OFF, PRESET};
 
 #[test]
 fn the_page_is_on_the_main_options_with_the_four_slots() {
-    // Owner request: on the main page (with and without the touch pad), no longer in the hub.
-    assert!(ROWS.contains(&OptionRow::Page(OptionsPage::Shaders)));
-    assert!(TOUCH_ROWS.contains(&OptionRow::Page(OptionsPage::Shaders)));
+    // Owner request, 2026-11-28: come up from the 2D picture's page, as on the desktop.
+    assert!(OptionsPage::Picture2d
+        .rows()
+        .contains(&OptionRow::Page(OptionsPage::Shaders)));
+    assert!(!ROWS.contains(&OptionRow::Page(OptionsPage::Shaders)));
+    assert!(!TOUCH_ROWS.contains(&OptionRow::Page(OptionsPage::Shaders)));
     assert!(!ADVANCED_HUB.contains(&OptionRow::Page(OptionsPage::Shaders)));
     assert_eq!(
         OptionsPage::Shaders.rows(),

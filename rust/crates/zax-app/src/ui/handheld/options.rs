@@ -92,6 +92,10 @@ pub enum OptionRow {
     Group(&'static str),
     /// The mode of the options: simple or advanced (`ui.options_advanced`, lot REWRITE-UI).
     Mode,
+    /// The advanced rows of the page shown, whatever the mode (owner request, 2026-11-28).
+    PageAdvanced,
+    /// The 2D picture's rendering: built in or a RetroArch shader (owner request, 2026-11-28).
+    Render2d,
     /// The performance / fidelity preset (`ui.options_preset`): stepping it writes the preset.
     Preset,
     /// The widescreen of every game by default, on or off (`video.widescreen`).
@@ -154,17 +158,14 @@ pub enum OptionsPage {
     PresetOptions,
     /// The widescreen and the hacks: the defaults of every game with a widescreen patch.
     Widescreen,
-    /// The simple mode's pages: a few rows of the advanced ones (the window's simple tabs).
-    SimpleDisplay,
-    SimpleNesPicture,
-    SimpleRendering3d,
-    SimpleAudio,
-    SimpleEmulation,
+    /// The 2D picture (owner request, 2026-11-28): its rendering, built in or a RetroArch
+    /// shader, what serves both, and the bezels.
+    Picture2d,
 }
 
 impl OptionsPage {
     /// Every page, for the tests that walk them all.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 16] = [
         Self::Optimizations,
         Self::Advanced,
         Self::Display,
@@ -180,11 +181,7 @@ impl OptionsPage {
         Self::Touch,
         Self::PresetOptions,
         Self::Widescreen,
-        Self::SimpleDisplay,
-        Self::SimpleNesPicture,
-        Self::SimpleRendering3d,
-        Self::SimpleAudio,
-        Self::SimpleEmulation,
+        Self::Picture2d,
     ];
 
     /// The key of the page's title.
@@ -193,19 +190,36 @@ impl OptionsPage {
         match self {
             Self::Optimizations => keys::HANDHELD_OPTION_OPTIMIZATIONS,
             Self::Advanced => keys::HANDHELD_OPTION_ADVANCED,
-            Self::Display | Self::SimpleDisplay => keys::TAB_DISPLAY,
-            Self::Rendering3d | Self::SimpleRendering3d => keys::TAB_RENDER_3D,
+            Self::Display => keys::TAB_DISPLAY,
+            Self::Rendering3d => keys::TAB_RENDER_3D,
             Self::EnhancedEffects => keys::PAGE_ENHANCED_EFFECTS,
             Self::Geometry => keys::PAGE_GEOMETRY,
             Self::LightShadows => keys::TAB_LIGHT,
-            Self::NesPicture | Self::SimpleNesPicture => keys::TAB_NES_PICTURE,
+            Self::NesPicture => "options.new.tab.signal",
             Self::Camera => keys::TAB_CAMERA,
-            Self::Emulation | Self::SimpleEmulation => keys::TAB_EMULATION,
-            Self::Audio | Self::SimpleAudio => keys::TAB_AUDIO,
-            Self::Shaders => "shaders.title",
+            Self::Emulation => keys::TAB_EMULATION,
+            Self::Audio => keys::TAB_AUDIO,
+            Self::Shaders => "cmd.ui.show_shaders",
             Self::Touch => keys::HANDHELD_OPTION_TOUCH_SCREEN,
             Self::PresetOptions => "options.new.preset_options",
             Self::Widescreen => "options.new.tab.widescreen",
+            Self::Picture2d => "options.new.tab.picture_2d",
+        }
+    }
+
+    /// The page's key for its own advanced mode (`ui.options_advanced_pages`), the same as the
+    /// desktop window's page.
+    #[must_use]
+    pub const fn advanced_key(self) -> &'static str {
+        match self {
+            Self::Display => "display",
+            Self::Picture2d => "picture_2d",
+            Self::NesPicture => "signal",
+            Self::Rendering3d => "render_3d",
+            Self::Emulation => "emulation",
+            Self::Audio => "audio",
+            Self::Widescreen => "widescreen",
+            _ => "",
         }
     }
 
@@ -229,11 +243,7 @@ impl OptionsPage {
             // The model gives the chosen preset's rows.
             Self::PresetOptions => &[OptionRow::Reset],
             Self::Widescreen => &WIDESCREEN_ROWS,
-            Self::SimpleDisplay => &SIMPLE_DISPLAY_ROWS,
-            Self::SimpleNesPicture => &SIMPLE_NES_PICTURE_ROWS,
-            Self::SimpleRendering3d => &SIMPLE_RENDERING_3D_ROWS,
-            Self::SimpleAudio => &SIMPLE_AUDIO_ROWS,
-            Self::SimpleEmulation => &SIMPLE_EMULATION_ROWS,
+            Self::Picture2d => &PICTURE_2D_ROWS,
         }
     }
 
@@ -244,111 +254,12 @@ impl OptionsPage {
     }
 }
 
-/// The rows of the main page in the **simple** mode (lot REWRITE-UI): the mode, the preset and
-/// what it proposes, then the window's simple tabs as pages.
-pub const SIMPLE_ROWS: [OptionRow; 15] = [
-    OptionRow::Mode,
-    OptionRow::Preset,
-    OptionRow::Page(OptionsPage::PresetOptions),
-    OptionRow::Language,
-    OptionRow::Volume,
-    OptionRow::WidescreenOn,
-    OptionRow::Region,
-    OptionRow::Page(OptionsPage::SimpleDisplay),
-    OptionRow::Page(OptionsPage::SimpleNesPicture),
-    OptionRow::Page(OptionsPage::SimpleRendering3d),
-    OptionRow::Page(OptionsPage::SimpleAudio),
-    OptionRow::Page(OptionsPage::SimpleEmulation),
-    OptionRow::Controls,
-    OptionRow::Achievements,
-    OptionRow::Reset,
-];
 
-/// [`SIMPLE_ROWS`] where a touch screen is offered (Android): the orientation and the touch
-/// screen's page, as in [`TOUCH_ROWS`].
-pub const SIMPLE_TOUCH_ROWS: [OptionRow; 17] = [
-    OptionRow::Mode,
-    OptionRow::Preset,
-    OptionRow::Page(OptionsPage::PresetOptions),
-    OptionRow::Language,
-    OptionRow::Volume,
-    OptionRow::WidescreenOn,
-    OptionRow::Region,
-    OptionRow::Choice(SettingId::UiOrientation),
-    OptionRow::Page(OptionsPage::SimpleDisplay),
-    OptionRow::Page(OptionsPage::SimpleNesPicture),
-    OptionRow::Page(OptionsPage::SimpleRendering3d),
-    OptionRow::Page(OptionsPage::SimpleAudio),
-    OptionRow::Page(OptionsPage::SimpleEmulation),
-    OptionRow::Controls,
-    OptionRow::Page(OptionsPage::Touch),
-    OptionRow::Achievements,
-    OptionRow::Reset,
-];
 
-/// *Display* in the simple mode.
-pub const SIMPLE_DISPLAY_ROWS: [OptionRow; 18] = [
-    OptionRow::ShowFps,
-    OptionRow::Setting(SettingId::VideoVSync),
-    OptionRow::Setting(SettingId::VideoAntiAlias),
-    OptionRow::Setting(SettingId::VideoSkipFrame),
-    OptionRow::Page(OptionsPage::Shaders),
-    // Lot SBS (owner request): the side by side outputs, in the console too.
-    OptionRow::Setting(SettingId::VideoSbs3d),
-    OptionRow::Setting(SettingId::VideoSbs3dStrength),
-    OptionRow::Setting(SettingId::VideoSbsFamicom3d),
-    // Lot HD-PACK (owner request, 2026-11-26): the game's Mesen HD pack.
-    OptionRow::Setting(SettingId::VideoHdPack2d),
-    // Lot BEZELS (owner request, 2026-11-27): the game's bezel, in the console too.
-    // Lot SCALING (owner request, 2026-11-27): the shape of a console pixel.
-    OptionRow::Setting(SettingId::VideoPixelAspect),
-    OptionRow::Setting(SettingId::VideoScaling),
-    OptionRow::Setting(SettingId::VideoScalingFillHeight),
-    OptionRow::Setting(SettingId::VideoScanlines),
-    OptionRow::Setting(SettingId::VideoBezel),
-    OptionRow::Setting(SettingId::VideoBezel3d),
-    OptionRow::Setting(SettingId::VideoBezelRim),
-    OptionRow::DownloadBezels,
-    OptionRow::Reset,
-];
 
-/// *NES picture* in the simple mode.
-pub const SIMPLE_NES_PICTURE_ROWS: [OptionRow; 5] = [
-    OptionRow::Signal,
-    OptionRow::Setting(SettingId::VideoTvModel),
-    OptionRow::Palette,
-    OptionRow::Overscan,
-    OptionRow::Reset,
-];
 
-/// *3D rendering* in the simple mode.
-pub const SIMPLE_RENDERING_3D_ROWS: [OptionRow; 7] = [
-    OptionRow::Setting(SettingId::RenderVisualStyle),
-    OptionRow::Setting(SettingId::RenderStyleReflections),
-    OptionRow::Page(OptionsPage::Geometry),
-    OptionRow::Setting(SettingId::LightIntensity),
-    OptionRow::Shadows,
-    OptionRow::Setting(SettingId::CameraFov),
-    OptionRow::Reset,
-];
 
-/// *Audio* in the simple mode.
-pub const SIMPLE_AUDIO_ROWS: [OptionRow; 3] = [
-    OptionRow::Volume,
-    OptionRow::Setting(SettingId::AudioConsoleProfile),
-    OptionRow::Reset,
-];
 
-/// *Emulation* in the simple mode.
-pub const SIMPLE_EMULATION_ROWS: [OptionRow; 7] = [
-    OptionRow::Setting(SettingId::EmuRunAhead),
-    OptionRow::Setting(SettingId::EmuSmoothScrollAhead),
-    OptionRow::Setting(SettingId::EmuSmoothScroll3d),
-    OptionRow::Setting(SettingId::EmuRainbowNetwork),
-    OptionRow::Setting(SettingId::EmuExactRate),
-    OptionRow::Setting(SettingId::EmuRealtimeInput),
-    OptionRow::Reset,
-];
 
 /// *Widescreen & Hacks*, the advanced mode's page: the defaults of every game with a widescreen
 /// patch (a game's own choices, in its hacks screen, come first).
@@ -371,21 +282,22 @@ pub const WIDESCREEN_ROWS: [OptionRow; 12] = [
 /// "Camera view" and "Show FPS" left it for the *Advanced options* hub; the shaders came up from
 /// it (owner request). Lot REWRITE-UI put the mode, the preset, the widescreen page and the
 /// reset row round it.
-pub const ROWS: [OptionRow; 18] = [
+pub const ROWS: [OptionRow; 19] = [
     OptionRow::Mode,
     OptionRow::Preset,
     OptionRow::Page(OptionsPage::PresetOptions),
     OptionRow::Language,
     OptionRow::Volume,
-    OptionRow::RenderScale,
-    OptionRow::Shadows,
-    OptionRow::Palette,
-    OptionRow::Overscan,
+    OptionRow::WidescreenOn,
     OptionRow::Region,
+    OptionRow::Page(OptionsPage::Display),
+    OptionRow::Page(OptionsPage::Picture2d),
+    OptionRow::Page(OptionsPage::NesPicture),
     OptionRow::Page(OptionsPage::Widescreen),
-    OptionRow::Page(OptionsPage::Shaders),
+    OptionRow::Page(OptionsPage::Rendering3d),
+    OptionRow::Page(OptionsPage::Audio),
+    OptionRow::Page(OptionsPage::Emulation),
     OptionRow::Page(OptionsPage::Optimizations),
-    OptionRow::Page(OptionsPage::Advanced),
     OptionRow::Controls,
     OptionRow::Achievements,
     OptionRow::Profiler,
@@ -394,23 +306,23 @@ pub const ROWS: [OptionRow; 18] = [
 
 /// The rows of the main page where the touch pad is offered (Android): its row after the
 /// controls, which is where it was before RO-3.
-pub const TOUCH_ROWS: [OptionRow; 20] = [
+pub const TOUCH_ROWS: [OptionRow; 21] = [
     OptionRow::Mode,
     OptionRow::Preset,
     OptionRow::Page(OptionsPage::PresetOptions),
     OptionRow::Language,
     OptionRow::Volume,
-    OptionRow::RenderScale,
-    OptionRow::Shadows,
-    OptionRow::Palette,
-    OptionRow::Overscan,
+    OptionRow::WidescreenOn,
     OptionRow::Region,
-    // Owner request: the orientation of the screen.
     OptionRow::Choice(SettingId::UiOrientation),
+    OptionRow::Page(OptionsPage::Display),
+    OptionRow::Page(OptionsPage::Picture2d),
+    OptionRow::Page(OptionsPage::NesPicture),
     OptionRow::Page(OptionsPage::Widescreen),
-    OptionRow::Page(OptionsPage::Shaders),
+    OptionRow::Page(OptionsPage::Rendering3d),
+    OptionRow::Page(OptionsPage::Audio),
+    OptionRow::Page(OptionsPage::Emulation),
     OptionRow::Page(OptionsPage::Optimizations),
-    OptionRow::Page(OptionsPage::Advanced),
     OptionRow::Controls,
     OptionRow::Page(OptionsPage::Touch),
     OptionRow::Achievements,
@@ -508,42 +420,38 @@ pub const ADVANCED_HUB: [OptionRow; 7] = [
 
 /// *Advanced options › Display*. The render scale is here **and** on the main page: the one
 /// setting the mockup gives two entry points on purpose.
-pub const DISPLAY_ROWS: [OptionRow; 24] = [
+pub const DISPLAY_ROWS: [OptionRow; 17] = [
+    OptionRow::PageAdvanced,
     OptionRow::ShowFps,
     OptionRow::Setting(SettingId::VideoVSync),
     OptionRow::Setting(SettingId::VideoFrameRate),
+    OptionRow::Setting(SettingId::VideoAntiAlias),
     OptionRow::Setting(SettingId::VideoSkipFrame),
     OptionRow::Group(keys::GROUP_RESOLUTION),
-    OptionRow::Setting(SettingId::VideoResScale),
+    OptionRow::RenderScale,
     OptionRow::Setting(SettingId::VideoDynamicResolution),
     OptionRow::Setting(SettingId::VideoRenderMethod),
-    OptionRow::Setting(SettingId::VideoAntiAlias),
-    // Lot SBS (owner request): the side by side outputs, in the console too.
+    OptionRow::Group("options.group.relief"),
     OptionRow::Setting(SettingId::VideoSbs3d),
     OptionRow::Setting(SettingId::VideoSbs3dStrength),
     OptionRow::Setting(SettingId::VideoSbsFamicom3d),
-    // Lot HD-PACK: the game's Mesen HD pack in 2D.
-    OptionRow::Setting(SettingId::VideoHdPack2d),
-    // Lot BEZELS: the game's bezel.
-    // Lot SCALING (owner request, 2026-11-27): the shape of a console pixel.
-    OptionRow::Setting(SettingId::VideoPixelAspect),
-    OptionRow::Setting(SettingId::VideoScaling),
-    OptionRow::Setting(SettingId::VideoScalingFillHeight),
-    OptionRow::Setting(SettingId::VideoScanlines),
-    OptionRow::Setting(SettingId::VideoBezel),
-    OptionRow::Setting(SettingId::VideoBezel3d),
-    OptionRow::Setting(SettingId::VideoBezelRim),
-    OptionRow::DownloadBezels,
     OptionRow::Group(keys::GROUP_ADVANCED),
     OptionRow::Setting(SettingId::VideoMaxQueuedFrames),
     OptionRow::Reset,
 ];
 
 /// *Advanced options › 3D rendering*.
-pub const RENDERING_3D_ROWS: [OptionRow; 6] = [
+pub const RENDERING_3D_ROWS: [OptionRow; 13] = [
+    OptionRow::PageAdvanced,
     OptionRow::Setting(SettingId::RenderVisualStyle),
+    OptionRow::Setting(SettingId::RenderStyleReflections),
     OptionRow::Page(OptionsPage::EnhancedEffects),
     OptionRow::Page(OptionsPage::Geometry),
+    OptionRow::Setting(SettingId::LightIntensity),
+    OptionRow::Shadows,
+    OptionRow::Page(OptionsPage::LightShadows),
+    OptionRow::Setting(SettingId::CameraFov),
+    OptionRow::Page(OptionsPage::Camera),
     OptionRow::Setting(SettingId::SceneSkybox),
     OptionRow::Setting(SettingId::RenderMeshAlgo),
     OptionRow::Reset,
@@ -551,10 +459,9 @@ pub const RENDERING_3D_ROWS: [OptionRow; 6] = [
 
 /// *3D rendering › Enhanced effects* (AMD-055 REQ-SCN-079), the reflections and their four
 /// gradations under a title of their own.
-pub const ENHANCED_EFFECTS_ROWS: [OptionRow; 8] = [
+pub const ENHANCED_EFFECTS_ROWS: [OptionRow; 7] = [
     OptionRow::Setting(SettingId::RenderStyleVoxelGrid),
     OptionRow::Group(keys::GROUP_REFLECTIONS),
-    OptionRow::Setting(SettingId::RenderStyleReflections),
     OptionRow::Setting(SettingId::RenderStyleSsrShine),
     OptionRow::Setting(SettingId::RenderStyleSsrClarity),
     OptionRow::Setting(SettingId::RenderStyleSsrLength),
@@ -573,8 +480,7 @@ pub const GEOMETRY_ROWS: [OptionRow; 6] = [
 ];
 
 /// *Advanced options › Light and shadows*. The shadow switch itself is the main page's row.
-pub const LIGHT_SHADOWS_ROWS: [OptionRow; 10] = [
-    OptionRow::Setting(SettingId::LightIntensity),
+pub const LIGHT_SHADOWS_ROWS: [OptionRow; 9] = [
     OptionRow::Setting(SettingId::RenderBackdropLighting),
     OptionRow::Setting(SettingId::RenderStylePixelShadow),
     OptionRow::Group(keys::GROUP_AMBIENT_OCCLUSION),
@@ -588,12 +494,11 @@ pub const LIGHT_SHADOWS_ROWS: [OptionRow; 10] = [
 
 /// *Advanced options › NES picture*. The palette is the main page's row and the overscan its own
 /// screen, so what is left is what the console puts out beyond them.
-pub const NES_PICTURE_ROWS: [OptionRow; 14] = [
-    OptionRow::Setting(SettingId::VideoRemoveSpriteLimit),
-    // Lot FIDPLUS-D2b: the signal (Fidélité+) and the emphasis in 3D; lot REWRITE-UI: the
-    // signal's kind, its decoder and the television.
+pub const NES_PICTURE_ROWS: [OptionRow; 16] = [
+    OptionRow::PageAdvanced,
     OptionRow::Signal,
     OptionRow::Setting(SettingId::VideoTvModel),
+    OptionRow::Palette,
     OptionRow::Setting(SettingId::VideoEmphasis3d),
     OptionRow::Setting(SettingId::VideoDecoderSharpness),
     OptionRow::Setting(SettingId::VideoCombFilter),
@@ -604,13 +509,36 @@ pub const NES_PICTURE_ROWS: [OptionRow; 14] = [
     OptionRow::Setting(SettingId::VideoTvSaturation),
     OptionRow::Setting(SettingId::VideoTvContrast),
     OptionRow::Setting(SettingId::VideoTvBrightness),
+    OptionRow::Setting(SettingId::VideoRemoveSpriteLimit),
+    OptionRow::Reset,
+];
+
+/// The 2D picture (owner request, 2026-11-28): its rendering, built in or a RetroArch shader,
+/// then what serves both, and the bezels.
+pub const PICTURE_2D_ROWS: [OptionRow; 18] = [
+    OptionRow::PageAdvanced,
+    OptionRow::Render2d,
+    OptionRow::Group("menu.video.render_builtin"),
+    OptionRow::Setting(SettingId::VideoScaling),
+    OptionRow::Setting(SettingId::VideoScalingFillHeight),
+    OptionRow::Setting(SettingId::VideoScanlines),
+    OptionRow::Group("menu.video.render_shader"),
+    OptionRow::Page(OptionsPage::Shaders),
+    OptionRow::Group("menu.video.for_both"),
+    OptionRow::Setting(SettingId::VideoPixelAspect),
+    OptionRow::Setting(SettingId::VideoHdPack2d),
+    OptionRow::Overscan,
+    OptionRow::Group("menu.video.bezels"),
+    OptionRow::Setting(SettingId::VideoBezel),
+    OptionRow::Setting(SettingId::VideoBezelRim),
+    OptionRow::Setting(SettingId::VideoBezel3d),
+    OptionRow::DownloadBezels,
     OptionRow::Reset,
 ];
 
 /// *Advanced options › Camera*: the preset row that left the main page, and the field of view.
-pub const CAMERA_ROWS: [OptionRow; 4] = [
+pub const CAMERA_ROWS: [OptionRow; 3] = [
     OptionRow::Camera,
-    OptionRow::Setting(SettingId::CameraFov),
     OptionRow::Setting(SettingId::CameraFramePicture),
     OptionRow::Reset,
 ];
@@ -622,9 +550,21 @@ pub const CAMERA_ROWS: [OptionRow; 4] = [
 /// run-ahead's frames and does nothing without it. The debugging view that goes with it
 /// (`emu.smooth_scroll_view`) is **not** here: like `audio.latency_ms` it stays a desktop row,
 /// this screen being a short curated list.
-pub const EMULATION_ROWS: [OptionRow; 42] = [
+pub const EMULATION_ROWS: [OptionRow; 44] = [
+    OptionRow::PageAdvanced,
+    OptionRow::Setting(SettingId::EmuGameSpeed),
+    OptionRow::Setting(SettingId::EmuRunAhead),
+    OptionRow::Setting(SettingId::EmuSmoothScrollAhead),
+    OptionRow::Setting(SettingId::EmuSmoothScroll3d),
+    OptionRow::Setting(SettingId::EmuRainbowNetwork),
+    OptionRow::Setting(SettingId::EmuExactRate),
+    OptionRow::Setting(SettingId::EmuRealtimeInput),
+    OptionRow::Setting(SettingId::EmuLatePresent),
+    OptionRow::Setting(SettingId::EmuAutoTvMode),
+    OptionRow::Setting(SettingId::EmuTvMode),
+    OptionRow::Group(keys::GROUP_ADVANCED),
+    OptionRow::Setting(SettingId::InputEmulatedMenuButton),
     OptionRow::Setting(SettingId::EmuEngine),
-    // Lot CARTDB: the cartridge database and the power-on RAM, as in the window.
     OptionRow::Setting(SettingId::EmuCartridgeDb),
     OptionRow::Setting(SettingId::EmuPowerOnRam),
     OptionRow::Setting(SettingId::EmuPowerOnPpuRam),
@@ -636,7 +576,6 @@ pub const EMULATION_ROWS: [OptionRow; 42] = [
     OptionRow::Setting(SettingId::EmuPpuBusConflicts),
     OptionRow::Setting(SettingId::EmuOamaddrBug),
     OptionRow::Setting(SettingId::EmuOamDecay),
-    OptionRow::Setting(SettingId::EmuRainbowNetwork),
     OptionRow::Setting(SettingId::EmuVsDip1),
     OptionRow::Setting(SettingId::EmuVsDip2),
     OptionRow::Setting(SettingId::EmuVsDip3),
@@ -655,27 +594,106 @@ pub const EMULATION_ROWS: [OptionRow; 42] = [
     OptionRow::Setting(SettingId::EmuCpuApuParity),
     OptionRow::Setting(SettingId::EmuFidelityPlus),
     OptionRow::Setting(SettingId::EmuFastCore),
-    OptionRow::Setting(SettingId::EmuExactRate),
-    OptionRow::Setting(SettingId::EmuRealtimeInput),
-    OptionRow::Setting(SettingId::EmuLatePresent),
-    OptionRow::Setting(SettingId::EmuRunAhead),
-    OptionRow::Setting(SettingId::EmuSmoothScrollAhead),
-    OptionRow::Setting(SettingId::EmuSmoothScroll3d),
-    OptionRow::Setting(SettingId::EmuGameSpeed),
-    OptionRow::Setting(SettingId::EmuAutoTvMode),
-    OptionRow::Setting(SettingId::EmuTvMode),
-    OptionRow::Setting(SettingId::InputEmulatedMenuButton),
     OptionRow::Reset,
 ];
 
 /// *Advanced options › Audio* (AUDIO-2): the choice of output. The volume stays on the main page,
 /// and `audio.latency_ms` is deliberately not here — AUDIO-1 left it out of the console screen
 /// (owner request: that screen is a short curated list), and nothing of this lot changes that.
-pub const AUDIO_ROWS: [OptionRow; 3] = [
-    OptionRow::Setting(SettingId::AudioClassicOutput),
+pub const AUDIO_ROWS: [OptionRow; 4] = [
+    OptionRow::PageAdvanced,
     OptionRow::Setting(SettingId::AudioConsoleProfile),
+    OptionRow::Setting(SettingId::AudioClassicOutput),
     OptionRow::Reset,
 ];
+
+/// The rows of `page` (`None`: the main page) shown in the advanced mode only, in place among
+/// the others (owner request, 2026-11-28).
+#[must_use]
+pub fn advanced_rows(page: Option<OptionsPage>) -> &'static [OptionRow] {
+    match page {
+        None => &[OptionRow::Page(OptionsPage::Widescreen), OptionRow::Page(OptionsPage::Optimizations), OptionRow::Profiler],
+        Some(OptionsPage::Display) => &[
+            OptionRow::Setting(SettingId::VideoFrameRate),
+            OptionRow::Group(keys::GROUP_RESOLUTION),
+            OptionRow::RenderScale,
+            OptionRow::Setting(SettingId::VideoDynamicResolution),
+            OptionRow::Setting(SettingId::VideoRenderMethod),
+            OptionRow::Setting(SettingId::VideoSbs3dStrength),
+            OptionRow::Setting(SettingId::VideoSbsFamicom3d),
+            OptionRow::Group(keys::GROUP_ADVANCED),
+            OptionRow::Setting(SettingId::VideoMaxQueuedFrames),
+        ],
+        Some(OptionsPage::Picture2d) => &[
+            OptionRow::Setting(SettingId::VideoScalingFillHeight),
+            OptionRow::Setting(SettingId::VideoBezelRim),
+            OptionRow::Setting(SettingId::VideoBezel3d),
+        ],
+        Some(OptionsPage::NesPicture) => &[
+            OptionRow::Setting(SettingId::VideoEmphasis3d),
+            OptionRow::Setting(SettingId::VideoDecoderSharpness),
+            OptionRow::Setting(SettingId::VideoCombFilter),
+            OptionRow::Setting(SettingId::VideoFrozenDotCrawl),
+            OptionRow::Setting(SettingId::VideoRfNoise),
+            OptionRow::Setting(SettingId::VideoRfGhost),
+            OptionRow::Setting(SettingId::VideoTvHue),
+            OptionRow::Setting(SettingId::VideoTvSaturation),
+            OptionRow::Setting(SettingId::VideoTvContrast),
+            OptionRow::Setting(SettingId::VideoTvBrightness),
+            OptionRow::Setting(SettingId::VideoRemoveSpriteLimit),
+        ],
+        Some(OptionsPage::Rendering3d) => &[
+            OptionRow::Page(OptionsPage::EnhancedEffects),
+            OptionRow::Page(OptionsPage::LightShadows),
+            OptionRow::Page(OptionsPage::Camera),
+            OptionRow::Setting(SettingId::SceneSkybox),
+            OptionRow::Setting(SettingId::RenderMeshAlgo),
+        ],
+        Some(OptionsPage::Emulation) => &[
+            OptionRow::Setting(SettingId::EmuGameSpeed),
+            OptionRow::Setting(SettingId::EmuSmoothScroll3d),
+            OptionRow::Setting(SettingId::EmuLatePresent),
+            OptionRow::Setting(SettingId::EmuAutoTvMode),
+            OptionRow::Setting(SettingId::EmuTvMode),
+            OptionRow::Group(keys::GROUP_ADVANCED),
+            OptionRow::Setting(SettingId::InputEmulatedMenuButton),
+            OptionRow::Setting(SettingId::EmuEngine),
+            OptionRow::Setting(SettingId::EmuCartridgeDb),
+            OptionRow::Setting(SettingId::EmuPowerOnRam),
+            OptionRow::Setting(SettingId::EmuPowerOnPpuRam),
+            OptionRow::Setting(SettingId::EmuPpuRevision),
+            OptionRow::Setting(SettingId::EmuMmc3Revision),
+            OptionRow::Setting(SettingId::EmuCpuRevision),
+            OptionRow::Setting(SettingId::EmuOamaddrWriteCorruption),
+            OptionRow::Setting(SettingId::EmuOamCorruption),
+            OptionRow::Setting(SettingId::EmuPpuBusConflicts),
+            OptionRow::Setting(SettingId::EmuOamaddrBug),
+            OptionRow::Setting(SettingId::EmuOamDecay),
+            OptionRow::Setting(SettingId::EmuVsDip1),
+            OptionRow::Setting(SettingId::EmuVsDip2),
+            OptionRow::Setting(SettingId::EmuVsDip3),
+            OptionRow::Setting(SettingId::EmuVsDip4),
+            OptionRow::Setting(SettingId::EmuVsDip5),
+            OptionRow::Setting(SettingId::EmuVsDip6),
+            OptionRow::Setting(SettingId::EmuVsDip7),
+            OptionRow::Setting(SettingId::EmuVsDip8),
+            OptionRow::Setting(SettingId::EmuPowerOnTop),
+            OptionRow::Setting(SettingId::EmuPpu2006Delay),
+            OptionRow::Setting(SettingId::EmuPpu2006Glitch),
+            OptionRow::Setting(SettingId::EmuPpu2000Glitch),
+            OptionRow::Setting(SettingId::EmuPaletteCorruption),
+            OptionRow::Setting(SettingId::EmuPpuResetLine),
+            OptionRow::Setting(SettingId::EmuCpuPpuAlignment),
+            OptionRow::Setting(SettingId::EmuCpuApuParity),
+            OptionRow::Setting(SettingId::EmuFidelityPlus),
+            OptionRow::Setting(SettingId::EmuFastCore),
+        ],
+        Some(OptionsPage::Audio) => &[
+            OptionRow::Setting(SettingId::AudioClassicOutput),
+        ],
+        _ => &[],
+    }
+}
 
 /// The values of the palette row (`video.nes_palette`): the setting's choices.
 fn palettes() -> Vec<i32> {
@@ -817,6 +835,8 @@ pub struct HandheldOptionsModel {
     /// The rows of the shaders page as the settings last held them: each slot's sub-options
     /// follow the family it holds.
     shader_rows: Vec<OptionRow>,
+    /// The rows of the page shown in the mode in force ([`Self::refresh`]).
+    visible: Vec<OptionRow>,
 }
 
 impl Default for HandheldOptionsModel {
@@ -836,6 +856,7 @@ impl HandheldOptionsModel {
             advanced: false,
             preset: 2,
             shader_rows: Vec::new(),
+            visible: Vec::new(),
         }
     }
 
@@ -845,10 +866,43 @@ impl HandheldOptionsModel {
         let advanced = crate::ui::presets::advanced(settings);
         self.preset = crate::ui::presets::chosen(settings);
         self.shader_rows = shader_rows(settings);
-        if advanced != self.advanced {
-            self.advanced = advanced;
-            self.depth = 0;
-            self.selected = 0;
+        self.advanced = advanced;
+        self.refresh(settings);
+    }
+
+    /// Whether the page shown (the main page: the global mode) shows its advanced rows.
+    #[must_use]
+    pub fn page_advanced(&self, settings: &SettingsModel) -> bool {
+        match self.page() {
+            Some(page) if !page.advanced_key().is_empty() => {
+                crate::ui::presets::page_advanced(settings, page.advanced_key())
+            }
+            _ => crate::ui::presets::advanced(settings),
+        }
+    }
+
+    /// Whether `row` is one of the advanced mode on the page shown.
+    #[must_use]
+    pub fn is_advanced_row(&self, row: OptionRow) -> bool {
+        !matches!(row, OptionRow::Group(_)) && advanced_rows(self.page()).contains(&row)
+    }
+
+    /// The rows of the page shown in the mode in force, the selection kept on its row.
+    fn refresh(&mut self, settings: &SettingsModel) {
+        let selected = self.visible.get(self.selected).copied();
+        let shown = self.page_advanced(settings);
+        let hidden = advanced_rows(self.page());
+        self.visible = self
+            .all_rows()
+            .iter()
+            .copied()
+            .filter(|row| shown || !hidden.contains(row))
+            .collect();
+        self.selected = selected
+            .and_then(|row| self.visible.iter().position(|own| *own == row))
+            .unwrap_or_else(|| self.selected.min(self.visible.len().saturating_sub(1)));
+        if matches!(self.visible.get(self.selected), Some(OptionRow::Group(_))) {
+            self.selected = first_selectable(&self.visible);
         }
     }
 
@@ -869,28 +923,22 @@ impl HandheldOptionsModel {
         }
     }
 
-    /// The rows of the main page of the simple mode.
-    #[must_use]
-    pub fn simple_main_rows() -> &'static [OptionRow] {
-        if zax_platform::input::touch::offered() {
-            &SIMPLE_TOUCH_ROWS
-        } else {
-            &SIMPLE_ROWS
-        }
-    }
-
-    /// The rows of the page shown.
-    #[must_use]
-    pub fn rows(&self) -> &[OptionRow] {
+    /// The rows of the page shown, its advanced ones included.
+    fn all_rows(&self) -> &[OptionRow] {
         match self.depth.checked_sub(1) {
             Some(last) => match self.trail[last].0 {
                 OptionsPage::PresetOptions => preset_rows(self.preset),
                 OptionsPage::Shaders => &self.shader_rows,
                 page => page.rows(),
             },
-            None if self.advanced => Self::main_rows(),
-            None => Self::simple_main_rows(),
+            None => Self::main_rows(),
         }
+    }
+
+    /// The rows of the page shown, in the mode in force.
+    #[must_use]
+    pub fn rows(&self) -> &[OptionRow] {
+        &self.visible
     }
 
     /// Whether the "Optimizations" page is shown.
@@ -930,12 +978,15 @@ impl HandheldOptionsModel {
     }
 
     /// Climbs to `page`, remembering the row to come back to. Does nothing at [`MAX_DEPTH`].
-    fn open(&mut self, page: OptionsPage) {
+    fn open(&mut self, page: OptionsPage, settings: &SettingsModel) {
         if self.depth >= MAX_DEPTH {
             return;
         }
         self.trail[self.depth] = (page, self.selected);
         self.depth += 1;
+        self.visible.clear();
+        self.selected = 0;
+        self.refresh(settings);
         self.selected = first_selectable(self.rows());
     }
 
@@ -967,7 +1018,31 @@ impl HandheldOptionsModel {
                 if matches!(self.selected(), OptionRow::Page(_)) =>
             {
                 if let OptionRow::Page(page) = self.selected() {
-                    self.open(page);
+                    self.open(page, settings);
+                }
+            }
+            // The page's own advanced mode.
+            PadButton::Left | PadButton::Right | PadButton::A
+                if self.selected() == OptionRow::PageAdvanced =>
+            {
+                if let Some(page) = self.page() {
+                    let on = self.page_advanced(settings);
+                    crate::ui::presets::set_page_advanced(settings, page.advanced_key(), !on);
+                    self.refresh(settings);
+                }
+            }
+            // The 2D picture's rendering: a RetroArch shader needs one chosen first.
+            PadButton::Left | PadButton::Right | PadButton::A
+                if self.selected() == OptionRow::Render2d =>
+            {
+                use zax_settings::shader_slots::{ShaderSlot, OFF, PRESET};
+                let ids = ShaderSlot::TwoD.ids();
+                if shader_renders_2d(settings) {
+                    settings.set(ids.mode, SettingValue::Enum(OFF));
+                } else if settings.get(ids.preset).as_text().is_empty() {
+                    self.open(OptionsPage::Shaders, settings);
+                } else {
+                    settings.set(ids.mode, SettingValue::Enum(PRESET));
                 }
             }
             // A control only Zaxnes's own engine has does not step while another is chosen.
@@ -988,7 +1063,10 @@ impl HandheldOptionsModel {
             PadButton::B => match self.depth.checked_sub(1) {
                 Some(last) => {
                     self.depth = last;
+                    self.visible.clear();
                     self.selected = self.trail[last].1;
+                    self.refresh(settings);
+                    self.selected = self.trail[last].1.min(self.visible.len().saturating_sub(1));
                 }
                 None => return Some(OptionsCommand::Close),
             },
@@ -1008,7 +1086,7 @@ fn step_options_row(row: OptionRow, settings: &mut SettingsModel, step: i32) {
     match row {
         OptionRow::Mode => {
             let advanced = crate::ui::presets::advanced(settings);
-            settings.set(SettingId::UiOptionsAdvanced, SettingValue::Bool(!advanced));
+            crate::ui::presets::set_advanced(settings, !advanced);
         }
         OptionRow::Preset => {
             let count = crate::ui::presets::PRESETS.len();
@@ -1166,6 +1244,8 @@ pub fn step_row(row: OptionRow, settings: &mut SettingsModel, step: i32) -> Opti
         | OptionRow::Page(_)
         | OptionRow::Group(_)
         | OptionRow::Reset
+        | OptionRow::PageAdvanced
+        | OptionRow::Render2d
         | OptionRow::DownloadBezels => {}
         OptionRow::Mode
         | OptionRow::Preset
@@ -1237,6 +1317,8 @@ fn reset_ids(row: OptionRow) -> Vec<SettingId> {
         OptionRow::Setting(id) | OptionRow::Switch(id) | OptionRow::Choice(id) => vec![id],
         OptionRow::ShaderBackend => vec![SettingId::VideoBackend],
         OptionRow::Mode
+        | OptionRow::PageAdvanced
+        | OptionRow::Render2d
         | OptionRow::Preset
         | OptionRow::HackDefault(_)
         | OptionRow::Reset
@@ -1310,6 +1392,8 @@ pub fn label(row: OptionRow) -> String {
         // Its text depends on the family the slot holds: `row_label`.
         OptionRow::ShaderOption(..) => String::new(),
         OptionRow::Mode => strings::get("options.new.mode"),
+        OptionRow::PageAdvanced => strings::get("options.new.page_advanced"),
+        OptionRow::Render2d => strings::get("menu.video.render_2d"),
         OptionRow::Preset => strings::get("options.new.preset_title"),
         OptionRow::WidescreenOn => strings::get("options.new.widescreen_default"),
         OptionRow::Signal => strings::get("options.new.signal"),
@@ -1426,6 +1510,13 @@ pub fn value_text(row: OptionRow, settings: &SettingsModel, camera: CameraPreset
         OptionRow::Controls | OptionRow::Page(_) | OptionRow::Group(_) | OptionRow::Reset => {
             String::new()
         }
+        // The page's own mode is the model's to tell (`HandheldOptionsModel::page_advanced`).
+        OptionRow::PageAdvanced => String::new(),
+        OptionRow::Render2d => strings::get(if shader_renders_2d(settings) {
+            "menu.video.render_shader"
+        } else {
+            "menu.video.render_builtin"
+        }),
         OptionRow::Mode => strings::get(if crate::ui::presets::advanced(settings) {
             "options.new.mode.advanced"
         } else {
@@ -1648,7 +1739,12 @@ mod tests {
         let mut settings = SettingsModel::new();
         let mut model = HandheldOptionsModel::new();
         model.sync(&settings);
-        assert_eq!(HandheldOptionsModel::simple_main_rows(), model.rows());
+        let simple: Vec<OptionRow> = HandheldOptionsModel::main_rows()
+            .iter()
+            .copied()
+            .filter(|row| !advanced_rows(None).contains(row))
+            .collect();
+        assert_eq!(simple.as_slice(), model.rows());
         assert_eq!(OptionRow::Mode, model.selected());
         model.handle(PadButton::A, &mut settings);
         assert!(crate::ui::presets::advanced(&settings));
@@ -1670,7 +1766,7 @@ mod tests {
         // A setting the preset manages, changed, then the reset row of its page.
         settings.set(SettingId::EmuRunAhead, SettingValue::Int(3));
         settings.set(SettingId::EmuRainbowNetwork, SettingValue::Bool(true));
-        let rows = SIMPLE_EMULATION_ROWS;
+        let rows = EMULATION_ROWS;
         reset_page(&rows, &mut settings, chosen, false);
         assert_eq!(
             1,
@@ -1761,46 +1857,28 @@ mod tests {
         );
     }
 
-    /// RO-3: the three levels of the mockup — main › *Advanced options* › *3D rendering* ›
-    /// *Enhanced effects* — open one at a time, and B climbs back to the row that opened each.
+    /// The pages open one at a time — main › *3D rendering* › *Enhanced effects* — and B climbs
+    /// back to the row that opened each.
     #[test]
     fn ro_3_the_three_levels_open_and_b_climbs_back_one_at_a_time() {
         let mut settings = advanced_settings();
         let mut model = HandheldOptionsModel::new();
         model.sync(&settings);
-        for page in [
-            OptionsPage::Advanced,
-            OptionsPage::Rendering3d,
-            OptionsPage::EnhancedEffects,
-        ] {
+        for page in [OptionsPage::Rendering3d, OptionsPage::EnhancedEffects] {
             down_to(&mut model, OptionRow::Page(page), &mut settings);
             assert_eq!(None, model.handle(PadButton::A, &mut settings));
             assert_eq!(Some(page), model.page());
         }
         assert_eq!(
-            vec![
-                OptionsPage::Advanced,
-                OptionsPage::Rendering3d,
-                OptionsPage::EnhancedEffects
-            ],
+            vec![OptionsPage::Rendering3d, OptionsPage::EnhancedEffects],
             model.path()
         );
-        assert_eq!(MAX_DEPTH, model.path().len(), "the tree is three deep");
-        // A fourth level does not exist, and asking for one changes nothing.
-        let before = model.clone();
-        model.handle(PadButton::A, &mut settings);
-        assert_eq!(Some(OptionsPage::EnhancedEffects), model.page());
-
-        model = before;
-        for page in [OptionsPage::Rendering3d, OptionsPage::Advanced] {
-            assert_eq!(None, model.handle(PadButton::B, &mut settings));
-            assert_eq!(Some(page), model.page());
-            // The selection comes back to the row that opened the page below.
-            assert!(matches!(model.selected(), OptionRow::Page(_)));
-        }
+        assert_eq!(None, model.handle(PadButton::B, &mut settings));
+        assert_eq!(Some(OptionsPage::Rendering3d), model.page());
+        assert_eq!(OptionRow::Page(OptionsPage::EnhancedEffects), model.selected());
         assert_eq!(None, model.handle(PadButton::B, &mut settings));
         assert_eq!(None, model.page());
-        assert_eq!(OptionRow::Page(OptionsPage::Advanced), model.selected());
+        assert_eq!(OptionRow::Page(OptionsPage::Rendering3d), model.selected());
         assert_eq!(
             Some(OptionsCommand::Close),
             model.handle(PadButton::B, &mut settings)
@@ -1861,25 +1939,27 @@ mod tests {
         assert_eq!(!before, settings.get(SettingId::EmuLuaSmoothGc).as_bool());
     }
 
-    /// RO-3: the two rows the mockup takes off the main page are reachable where it puts them,
-    /// and the render scale is the one row the main page keeps a second copy of.
+    /// Owner request, 2026-11-28: the main page climbs to the same pages as the desktop window;
+    /// the camera, the frame counter and the render scale are on theirs.
     #[test]
     fn ro_3_the_main_page_is_the_mockups() {
         assert!(!ROWS.contains(&OptionRow::Camera));
         assert!(!ROWS.contains(&OptionRow::ShowFps));
         assert_eq!(
-            Some(vec![OptionsPage::Advanced, OptionsPage::Camera]),
+            Some(vec![OptionsPage::Rendering3d, OptionsPage::Camera]),
             path_to(OptionRow::Camera)
         );
         assert_eq!(
-            Some(vec![OptionsPage::Advanced, OptionsPage::Display]),
+            Some(vec![OptionsPage::Display]),
             path_to(OptionRow::ShowFps)
         );
-        assert_eq!(Some(Vec::new()), path_to(OptionRow::RenderScale));
         assert_eq!(
-            Some(vec![OptionsPage::Advanced, OptionsPage::Display]),
-            path_to(OptionRow::Setting(SettingId::VideoResScale)),
-            "the one setting with two entry points"
+            Some(vec![OptionsPage::Display]),
+            path_to(OptionRow::RenderScale)
+        );
+        assert_eq!(
+            Some(vec![OptionsPage::Picture2d, OptionsPage::Shaders]),
+            path_to(OptionRow::Shader(ShaderSlot::TwoD))
         );
     }
 
@@ -2010,4 +2090,13 @@ mod tests {
             model.handle(PadButton::B, &mut settings)
         );
     }
+}
+
+/// Whether a RetroArch shader draws the 2D picture: the 2D slot on a preset (the console's
+/// settings alone).
+#[must_use]
+pub fn shader_renders_2d(settings: &SettingsModel) -> bool {
+    use zax_settings::shader_slots::{ShaderSlot, PRESET};
+    let ids = ShaderSlot::TwoD.ids();
+    settings.get(ids.mode).as_int() == PRESET && !settings.get(ids.preset).as_text().is_empty()
 }

@@ -10,7 +10,7 @@
 use std::collections::BTreeMap;
 
 use zax_app::ui::handheld::game_options::{self, GameRow};
-use zax_app::ui::handheld::options::{OptionRow, OptionsPage, ROWS, SIMPLE_ROWS, TOUCH_ROWS};
+use zax_app::ui::handheld::options::{OptionRow, OptionsPage, ROWS, TOUCH_ROWS};
 use zax_app::ui::handheld::{advanced, overscan};
 use zax_settings::catalogue::SettingId;
 
@@ -54,6 +54,8 @@ fn row_key(row: OptionRow) -> String {
             format!("row.shader_option.{}.{index}", slot.ids().preset.key())
         }
         OptionRow::Mode => "row.mode".to_owned(),
+        OptionRow::PageAdvanced => "row.page_advanced".to_owned(),
+        OptionRow::Render2d => "row.render_2d".to_owned(),
         OptionRow::Preset => "row.preset".to_owned(),
         OptionRow::WidescreenOn => "row.widescreen_on".to_owned(),
         OptionRow::Signal => "row.signal".to_owned(),
@@ -79,11 +81,7 @@ fn page_name(page: OptionsPage) -> &'static str {
         OptionsPage::Touch => "touch",
         OptionsPage::PresetOptions => "preset_options",
         OptionsPage::Widescreen => "widescreen",
-        OptionsPage::SimpleDisplay => "simple_display",
-        OptionsPage::SimpleNesPicture => "simple_nes_picture",
-        OptionsPage::SimpleRendering3d => "simple_rendering_3d",
-        OptionsPage::SimpleAudio => "simple_audio",
-        OptionsPage::SimpleEmulation => "simple_emulation",
+        OptionsPage::Picture2d => "picture_2d",
     }
 }
 
@@ -185,8 +183,7 @@ fn settings_of(row: OptionRow) -> Vec<SettingId> {
 /// The brief's own *Display* and *Emulation* pages create the second and the third of these, so
 /// the one-sentence rule cannot be read literally; this is the set it means. Recorded for R1 in
 /// Q-107 §6.
-const TWO_PLACES: [SettingId; 6] = [
-    SettingId::VideoResScale,
+const TWO_PLACES: [SettingId; 5] = [
     SettingId::VideoDynamicResolution,
     SettingId::VideoRenderMethod,
     SettingId::EmuAutoTvMode,
@@ -284,7 +281,11 @@ fn ro_3_no_row_is_reachable_from_two_places() {
     for (path, row) in walk(Tree::Global) {
         // A group title is a label, not a row: the same title may head a group on two pages.
         // The reset row of lot REWRITE-UI ends every page.
-        if matches!(row, OptionRow::Group(_) | OptionRow::Reset) {
+        // So does the page's own advanced mode (owner request, 2026-11-28).
+        if matches!(
+            row,
+            OptionRow::Group(_) | OptionRow::Reset | OptionRow::PageAdvanced
+        ) {
             continue;
         }
         places
@@ -485,8 +486,6 @@ fn ro_3_write_the_option_tree_golden() {
 fn tree_text() -> String {
     let mut out = String::from("options\n");
     emit(Tree::Global, &ROWS, 1, &mut out);
-    out.push_str("simple options\n");
-    emit(Tree::Global, &SIMPLE_ROWS, 1, &mut out);
     out.push_str("game options\n");
     for row in game_options::GAME_MAIN {
         match row {
