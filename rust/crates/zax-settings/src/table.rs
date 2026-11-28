@@ -2238,6 +2238,19 @@ fn options_mode(out: &mut Vec<SettingDescriptor>) {
         ]))
         .with_label("Preset"),
     );
+    // Owner request, 2026-11-28: the options pages whose advanced rows show the other way from
+    // `ui.options_advanced`, their keys separated by `;` (cleared when that switch changes).
+    out.push(
+        SettingDescriptor::new(
+            SettingId::UiOptionsAdvancedPages,
+            SettingKind::Text,
+            SettingValue::from(""),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Interface,
+        )
+        .with_label("Pages with their own advanced mode"),
+    );
 }
 
 /// The keyboard settings of lot KEYS.

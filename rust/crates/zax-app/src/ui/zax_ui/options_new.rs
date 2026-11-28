@@ -24,6 +24,9 @@ const WINDOW_SIZE: [f32; 2] = [820.0, 640.0];
 /// The accent of the interface (the console mode's yellow).
 const ACCENT: [f32; 4] = [1.0, 0.835, 0.18, 1.0];
 
+/// The mark of a row of the advanced mode.
+const ADVANCED_MARK: [f32; 4] = [0.55, 0.75, 1.0, 1.0];
+
 /// The amber of a "takes effect later" note.
 const LATER: [f32; 4] = [1.0, 0.82, 0.48, 1.0];
 
@@ -42,9 +45,16 @@ enum Simple {
     Folder(SettingId),
     /// The buttons that open the widescreen and the hacks of the game in play.
     GameHacks,
-    /// The widescreen of every game by default: a check box, and the ratio beside it when the
-    /// field holds.
-    WidescreenDefault(bool),
+    /// The widescreen of every game by default: a check box, and the ratio beside it in the
+    /// advanced mode.
+    WidescreenDefault,
+    /// The 2D picture's rendering: built in or a RetroArch shader (owner request, 2026-11-28).
+    Render2d,
+    /// A setting of the built-in rendering of the 2D picture, greyed while a RetroArch shader
+    /// draws it.
+    Builtin(SettingId),
+    /// The button that downloads every bezel (or stops it).
+    DownloadBezels,
     /// The common default of a hack pack option (`hack_options::COMMON_OPTIONS`).
     HackDefault(&'static str),
     /// The video signal: off (the palette), composite, S-Video or RF, one list over
@@ -64,24 +74,41 @@ const TV_KNOBS: [SettingId; 4] = [
     SettingId::VideoTvBrightness,
 ];
 
-/// What the advanced mode shows of a page.
+/// One entry of a page: an item, shown in the simple mode or only in the advanced one, in place
+/// among the others (owner request, 2026-11-28: an option never moves when the advanced rows
+/// show).
 #[derive(Clone, Copy)]
-enum Advanced {
-    /// Classic tabs, one under the other.
-    Tabs(&'static [OptionsTab]),
-    /// A list of its own, for a page no classic tab matches.
-    Items(&'static [Simple]),
+struct Entry {
+    advanced: bool,
+    item: Simple,
 }
 
-/// One tab of the new window: what its advanced mode draws, and what its simple mode shows
-/// (nothing: the tab is hidden in that mode).
+/// An entry of the simple mode.
+const fn s(item: Simple) -> Entry {
+    Entry {
+        advanced: false,
+        item,
+    }
+}
+
+/// An entry of the advanced mode only.
+const fn a(item: Simple) -> Entry {
+    Entry {
+        advanced: true,
+        item,
+    }
+}
+
+/// One tab of the new window, the same pages as the console's (owner request, 2026-11-28).
 struct Page {
-    /// The classic tab whose title it takes and whose groups the simple mode reads.
+    /// The page's key, for its own advanced mode (`ui.options_advanced_pages`).
+    key: &'static str,
+    /// The classic tab whose groups its [`Simple::Group`] entries read, and whose title it takes
+    /// without one of its own.
     tab: OptionsTab,
     /// A title of its own (a string key) instead of the classic tab's.
     title: Option<&'static str>,
-    simple: &'static [Simple],
-    advanced: Advanced,
+    entries: &'static [Entry],
 }
 
 impl Page {
@@ -91,142 +118,223 @@ impl Page {
     }
 }
 
-/// The tabs between Essentials and Controllers (owner's selection, 2026-11-17). The 3D render
-/// takes the light and the camera, which are the 3D scene's alone; the widescreen and the hacks
-/// have a tab of their own (owner, 2026-11-18).
-const PAGES: [Page; 8] = [
+use Simple::{Group, Heading, Row};
+
+/// The pages between Essentials and Controllers (owner request, 2026-11-28; see
+/// `docs/OPTIONS-REORG.md`).
+const PAGES: [Page; 9] = [
     Page {
+        key: "display",
         tab: OptionsTab::Display,
         title: None,
-        simple: &[
-            Simple::Row(SettingId::UiFullscreen),
-            Simple::Row(SettingId::VideoVSync),
-            Simple::Row(SettingId::VideoAntiAlias),
-            Simple::Row(SettingId::VideoSkipFrame),
-            Simple::Row(SettingId::VideoBackend),
-            Simple::Shaders,
-            // Lot SBS (owner request): the side by side outputs, without the advanced mode.
-            Simple::Row(SettingId::VideoSbs3d),
-            Simple::Row(SettingId::VideoSbs3dStrength),
-            Simple::Row(SettingId::VideoSbsFamicom3d),
-            // Lot HD-PACK (owner request, 2026-11-26): the game's Mesen HD pack.
-            Simple::Row(SettingId::VideoHdPack2d),
-            // Lot BEZELS (owner request, 2026-11-27): the game's bezel.
-            // Lot SCALING (owner request, 2026-11-27): the shape of a console pixel.
-            Simple::Row(SettingId::VideoPixelAspect),
-            Simple::Row(SettingId::VideoScaling),
-            Simple::Row(SettingId::VideoScalingFillHeight),
-            Simple::Row(SettingId::VideoScanlines),
-            Simple::Row(SettingId::VideoBezel),
-            Simple::Row(SettingId::VideoBezel3d),
-            Simple::Row(SettingId::VideoBezelRim),
+        entries: &[
+            s(Row(SettingId::UiFullscreen)),
+            s(Row(SettingId::VideoVSync)),
+            a(Row(SettingId::VideoFrameRate)),
+            s(Row(SettingId::VideoAntiAlias)),
+            s(Row(SettingId::VideoSkipFrame)),
+            s(Row(SettingId::VideoBackend)),
+            a(Heading("group.resolution")),
+            a(Row(SettingId::VideoRenderMethod)),
+            a(Row(SettingId::VideoResScale)),
+            a(Row(SettingId::VideoDynamicResolution)),
+            s(Heading("options.group.relief")),
+            s(Row(SettingId::VideoSbs3d)),
+            a(Row(SettingId::VideoSbs3dStrength)),
+            a(Row(SettingId::VideoSbsFamicom3d)),
+            a(Heading("group.performance")),
+            a(Row(SettingId::EmuCatchUp)),
+            a(Row(SettingId::EmuCatchUpLast3d)),
+            a(Row(SettingId::EmuPause3dIn2d)),
+            a(Row(SettingId::EmuLuaSmoothGc)),
+            a(Row(SettingId::EmuLuaOptimized)),
+            a(Row(SettingId::EmuPipeline)),
+            a(Row(SettingId::EmuLuaExperimental)),
+            a(Row(SettingId::VideoMaxQueuedFrames)),
         ],
-        advanced: Advanced::Tabs(&[OptionsTab::Display]),
     },
     Page {
+        key: "picture_2d",
         tab: OptionsTab::NesPicture,
-        title: None,
-        // The signal, the television and the palette (owner, 2026-11-18).
-        simple: &[
-            Simple::Signal,
-            Simple::Row(SettingId::VideoTvModel),
-            Simple::Row(SettingId::VideoNesPalette),
-            Simple::Group(OptionsGroup::Overscan),
+        title: Some("options.new.tab.picture_2d"),
+        entries: &[
+            s(Simple::Render2d),
+            s(Heading("menu.video.render_builtin")),
+            s(Simple::Builtin(SettingId::VideoScaling)),
+            a(Simple::Builtin(SettingId::VideoScalingFillHeight)),
+            s(Simple::Builtin(SettingId::VideoScanlines)),
+            s(Heading("menu.video.render_shader")),
+            s(Simple::Shaders),
+            a(Row(SettingId::VideoShaderResolution)),
+            s(Heading("menu.video.for_both")),
+            s(Row(SettingId::VideoPixelAspect)),
+            s(Row(SettingId::VideoHdPack2d)),
+            s(Group(OptionsGroup::Overscan)),
+            s(Heading("menu.video.bezels")),
+            s(Row(SettingId::VideoBezel)),
+            a(Simple::Builtin(SettingId::VideoBezelRim)),
+            a(Row(SettingId::VideoBezel3d)),
+            s(Simple::DownloadBezels),
         ],
-        // The classic tab without its widescreen group, which went to Widescreen & Hacks.
-        advanced: Advanced::Items(&[
-            Simple::Signal,
-            Simple::Row(SettingId::VideoTvModel),
-            Simple::Row(SettingId::VideoNesPalette),
-            Simple::Row(SettingId::VideoEmphasis3d),
-            Simple::Heading("options.new.signal.decoder"),
-            Simple::Row(SettingId::VideoDecoderSharpness),
-            Simple::Row(SettingId::VideoCombFilter),
-            Simple::Row(SettingId::VideoFrozenDotCrawl),
-            Simple::Row(SettingId::VideoRfNoise),
-            Simple::Row(SettingId::VideoRfGhost),
-            Simple::Heading("options.new.signal.knobs"),
-            Simple::TvNeutral,
-            Simple::Row(SettingId::VideoTvHue),
-            Simple::Row(SettingId::VideoTvSaturation),
-            Simple::Row(SettingId::VideoTvContrast),
-            Simple::Row(SettingId::VideoTvBrightness),
-            Simple::Row(SettingId::VideoRemoveSpriteLimit),
-            Simple::Group(OptionsGroup::Overscan),
-        ]),
     },
     Page {
+        key: "signal",
+        tab: OptionsTab::NesPicture,
+        title: Some("options.new.tab.signal"),
+        entries: &[
+            s(Simple::Signal),
+            s(Row(SettingId::VideoTvModel)),
+            s(Row(SettingId::VideoNesPalette)),
+            a(Row(SettingId::VideoEmphasis3d)),
+            a(Heading("options.new.signal.decoder")),
+            a(Row(SettingId::VideoDecoderSharpness)),
+            a(Row(SettingId::VideoCombFilter)),
+            a(Row(SettingId::VideoFrozenDotCrawl)),
+            a(Row(SettingId::VideoRfNoise)),
+            a(Row(SettingId::VideoRfGhost)),
+            a(Heading("options.new.signal.knobs")),
+            a(Simple::TvNeutral),
+            a(Row(SettingId::VideoTvHue)),
+            a(Row(SettingId::VideoTvSaturation)),
+            a(Row(SettingId::VideoTvContrast)),
+            a(Row(SettingId::VideoTvBrightness)),
+            a(Row(SettingId::VideoRemoveSpriteLimit)),
+        ],
+    },
+    // The defaults of every game whose ROM has a widescreen patch; a game's own choices, in its
+    // hacks window, come first (owner, 2026-11-18).
+    Page {
+        key: "widescreen",
         tab: OptionsTab::NesPicture,
         title: Some("options.new.tab.widescreen"),
-        // The defaults of every game whose ROM has a widescreen patch; a game's own choices, in
-        // its hacks window, come first (owner, 2026-11-18).
-        // The simple mode: the widescreen on or off, nothing more (owner, 2026-11-18).
-        simple: &[Simple::WidescreenDefault(false), Simple::GameHacks],
-        advanced: Advanced::Items(&[
-            Simple::WidescreenDefault(true),
-            Simple::Row(SettingId::VideoWidescreenExtra),
-            Simple::Row(SettingId::VideoWidescreenAdvanced),
-            Simple::HackDefault("no_slowdown"),
-            Simple::HackDefault("invincible"),
-            Simple::HackDefault("level_select"),
-            Simple::HackDefault("margin_enemies"),
-            Simple::HackDefault("margin_freeze"),
-            Simple::HackDefault("margin_freeze_tint"),
-            Simple::Row(SettingId::VideoWidescreenStrictEdges),
-            Simple::Row(SettingId::EmuBuiltinPatches),
-            Simple::GameHacks,
-        ]),
+        entries: &[
+            s(Simple::WidescreenDefault),
+            a(Row(SettingId::VideoWidescreenExtra)),
+            a(Row(SettingId::VideoWidescreenAdvanced)),
+            a(Simple::HackDefault("no_slowdown")),
+            a(Simple::HackDefault("invincible")),
+            a(Simple::HackDefault("level_select")),
+            a(Simple::HackDefault("margin_enemies")),
+            a(Simple::HackDefault("margin_freeze")),
+            a(Simple::HackDefault("margin_freeze_tint")),
+            a(Row(SettingId::VideoWidescreenStrictEdges)),
+            a(Row(SettingId::EmuBuiltinPatches)),
+            s(Simple::GameHacks),
+        ],
     },
+    // The 3D render takes the light and the camera, which are the 3D scene's alone.
     Page {
+        key: "render_3d",
         tab: OptionsTab::Render3d,
         title: None,
-        simple: &[
-            Simple::Row(SettingId::RenderVisualStyle),
-            Simple::Row(SettingId::RenderStyleReflections),
-            Simple::Group(OptionsGroup::Geometry),
-            Simple::Row(SettingId::LightIntensity),
-            Simple::Row(SettingId::RenderShadow),
-            Simple::Row(SettingId::CameraFov),
+        entries: &[
+            a(Row(SettingId::SceneSkybox)),
+            a(Row(SettingId::SceneCustomBgColor)),
+            s(Row(SettingId::RenderVisualStyle)),
+            a(Row(SettingId::RenderStyleVoxelGrid)),
+            s(Row(SettingId::RenderStyleReflections)),
+            a(Row(SettingId::RenderStyleSsrShine)),
+            a(Row(SettingId::RenderStyleSsrClarity)),
+            a(Row(SettingId::RenderStyleSsrLength)),
+            a(Row(SettingId::RenderStyleSsrQuality)),
+            s(Group(OptionsGroup::Geometry)),
+            a(Row(SettingId::RenderMeshAlgo)),
+            s(Heading("options.tab.light")),
+            s(Row(SettingId::LightIntensity)),
+            s(Row(SettingId::RenderShadow)),
+            a(Row(SettingId::RenderBackdropLighting)),
+            a(Row(SettingId::RenderStylePixelShadow)),
+            a(Row(SettingId::RenderStyleAo)),
+            a(Row(SettingId::RenderStyleAoStrength)),
+            a(Row(SettingId::RenderStyleAoRadius)),
+            a(Row(SettingId::RenderStyleAoThickness)),
+            a(Row(SettingId::RenderStyleAoQuality)),
+            s(Heading("options.tab.camera")),
+            s(Row(SettingId::CameraFov)),
+            a(Row(SettingId::CameraFramePicture)),
         ],
-        advanced: Advanced::Tabs(&[OptionsTab::Render3d, OptionsTab::Light, OptionsTab::Camera]),
     },
     Page {
-        tab: OptionsTab::Audio,
-        title: None,
-        simple: &[
-            Simple::Row(SettingId::AudioVolume),
-            Simple::Row(SettingId::AudioConsoleProfile),
-        ],
-        advanced: Advanced::Tabs(&[OptionsTab::Audio]),
-    },
-    Page {
+        key: "emulation",
         tab: OptionsTab::Emulation,
         title: None,
-        simple: &[
-            Simple::Row(SettingId::EmuRunAhead),
-            Simple::Row(SettingId::EmuSmoothScrollAhead),
-            Simple::Row(SettingId::EmuSmoothScroll3d),
-            Simple::Row(SettingId::EmuRainbowNetwork),
-            Simple::Row(SettingId::EmuExactRate),
-            Simple::Row(SettingId::EmuRealtimeInput),
+        entries: &[
+            a(Row(SettingId::EmuGameSpeed)),
+            s(Row(SettingId::EmuRunAhead)),
+            s(Row(SettingId::EmuSmoothScrollAhead)),
+            a(Row(SettingId::EmuSmoothScroll3d)),
+            a(Row(SettingId::EmuSmoothScrollView)),
+            s(Row(SettingId::EmuRainbowNetwork)),
+            s(Row(SettingId::EmuExactRate)),
+            s(Row(SettingId::EmuRealtimeInput)),
+            a(Row(SettingId::EmuLatePresent)),
+            a(Group(OptionsGroup::Region)),
+            a(Heading("group.advanced")),
+            a(Row(SettingId::InputEmulatedMenuButton)),
+            a(Row(SettingId::EmuCore)),
+            a(Row(SettingId::EmuEngine)),
+            a(Row(SettingId::EmuCartridgeDb)),
+            a(Row(SettingId::EmuPowerOnRam)),
+            a(Row(SettingId::EmuPowerOnPpuRam)),
+            a(Row(SettingId::EmuPpuRevision)),
+            a(Row(SettingId::EmuMmc3Revision)),
+            a(Row(SettingId::EmuCpuRevision)),
+            a(Row(SettingId::EmuOamaddrWriteCorruption)),
+            a(Row(SettingId::EmuOamCorruption)),
+            a(Row(SettingId::EmuPpuBusConflicts)),
+            a(Row(SettingId::EmuOamaddrBug)),
+            a(Row(SettingId::EmuOamDecay)),
+            a(Row(SettingId::EmuVsDip1)),
+            a(Row(SettingId::EmuVsDip2)),
+            a(Row(SettingId::EmuVsDip3)),
+            a(Row(SettingId::EmuVsDip4)),
+            a(Row(SettingId::EmuVsDip5)),
+            a(Row(SettingId::EmuVsDip6)),
+            a(Row(SettingId::EmuVsDip7)),
+            a(Row(SettingId::EmuVsDip8)),
+            a(Row(SettingId::EmuPowerOnTop)),
+            a(Row(SettingId::EmuPpu2006Delay)),
+            a(Row(SettingId::EmuPpu2006Glitch)),
+            a(Row(SettingId::EmuPpu2000Glitch)),
+            a(Row(SettingId::EmuPaletteCorruption)),
+            a(Row(SettingId::EmuPpuResetLine)),
+            a(Row(SettingId::EmuCpuPpuAlignment)),
+            a(Row(SettingId::EmuCpuApuParity)),
+            a(Row(SettingId::EmuFidelityPlus)),
+            a(Row(SettingId::EmuFastCore)),
         ],
-        advanced: Advanced::Tabs(&[OptionsTab::Emulation]),
     },
     Page {
+        key: "audio",
+        tab: OptionsTab::Audio,
+        title: None,
+        entries: &[
+            s(Row(SettingId::AudioVolume)),
+            s(Row(SettingId::AudioConsoleProfile)),
+            a(Row(SettingId::AudioLatencyMs)),
+            a(Row(SettingId::AudioClassicOutput)),
+        ],
+    },
+    Page {
+        key: "interface",
         tab: OptionsTab::Interface,
         title: None,
-        simple: &[
-            Simple::Row(SettingId::UiLanguage),
-            Simple::Folder(SettingId::UiRomsFolder),
-            Simple::Row(SettingId::UiShowFps),
+        entries: &[
+            s(Row(SettingId::UiLanguage)),
+            s(Simple::Folder(SettingId::UiRomsFolder)),
+            a(Row(SettingId::UiSortOption)),
+            a(Row(SettingId::UiKeyLayout)),
+            a(Row(SettingId::UiEscapeQuits)),
+            s(Row(SettingId::UiShowFps)),
+            a(Row(SettingId::UiProfiler)),
+            a(Row(SettingId::UiEditorMode)),
         ],
-        advanced: Advanced::Tabs(&[OptionsTab::Interface]),
     },
     Page {
+        key: "achievements",
         tab: OptionsTab::Achievements,
         title: None,
-        simple: &[Simple::All],
-        advanced: Advanced::Tabs(&[OptionsTab::Achievements]),
+        entries: &[s(Simple::All)],
     },
 ];
 
@@ -264,9 +372,7 @@ impl ZaxUi {
                 &mut self.options_advanced,
             ) {
                 let advanced = self.options_advanced;
-                host.update_settings(|model| {
-                    model.set(SettingId::UiOptionsAdvanced, SettingValue::Bool(advanced));
-                });
+                host.update_settings(|model| presets::set_advanced(model, advanced));
             }
             ui.same_line();
             ui.text_disabled(if self.options_advanced {
@@ -290,29 +396,13 @@ impl ZaxUi {
                     self.draw_essentials(ui, host);
                 }
                 for page in &PAGES {
-                    if !self.options_advanced && page.simple.is_empty() {
-                        continue;
-                    }
                     let Some(_tab) = TabItem::new(page.title()).begin(ui) else {
                         continue;
                     };
-                    self.draw_page_reset(ui, host, page);
-                    match page.advanced {
-                        Advanced::Tabs(tabs) if self.options_advanced => {
-                            for (index, &tab) in tabs.iter().enumerate() {
-                                if index > 0 {
-                                    ui.spacing();
-                                    ui.separator();
-                                    ui.text_colored(ACCENT, options::title_of(tab));
-                                }
-                                let _id = ui.push_id_usize(index);
-                                self.draw_tab_entries(ui, host, tab);
-                            }
-                        }
-                        Advanced::Items(items) if self.options_advanced => {
-                            self.draw_items(ui, host, page.tab, items);
-                        }
-                        _ => self.draw_items(ui, host, page.tab, page.simple),
+                    let advanced = presets::page_advanced(host.settings(), page.key);
+                    self.draw_page_reset(ui, host, page, advanced);
+                    if let Some(_child) = ui.child_window("##page").begin() {
+                        self.draw_entries(ui, host, page, advanced);
                     }
                 }
                 if let Some(_tab) =
@@ -331,25 +421,20 @@ impl ZaxUi {
     }
 
     /// The settings a page shows in the mode in force, the ones its Default button resets.
-    fn page_ids(&self, page: &Page) -> Vec<SettingId> {
-        let items = match page.advanced {
-            Advanced::Tabs(tabs) if self.options_advanced => {
-                return tabs
-                    .iter()
-                    .flat_map(|&tab| self.options.rows(tab))
-                    .map(|row| row.descriptor.id())
-                    .collect();
-            }
-            Advanced::Items(items) if self.options_advanced => items,
-            _ => page.simple,
-        };
+    fn page_ids(&self, page: &Page, advanced: bool) -> Vec<SettingId> {
         let mut ids = Vec::new();
-        for item in items {
-            match *item {
-                Simple::Row(id) | Simple::Folder(id) => ids.push(id),
-                Simple::WidescreenDefault(_) => ids.push(SettingId::VideoWidescreen),
+        for entry in page.entries {
+            if entry.advanced && !advanced {
+                continue;
+            }
+            match entry.item {
+                Simple::Row(id) | Simple::Folder(id) | Simple::Builtin(id) => ids.push(id),
+                Simple::WidescreenDefault => ids.push(SettingId::VideoWidescreen),
                 Simple::Signal => {
                     ids.extend([SettingId::VideoCompositeSignal, SettingId::VideoSignalKind]);
+                }
+                Simple::Render2d => {
+                    ids.push(zax_settings::shader_slots::ShaderSlot::TwoD.ids().mode);
                 }
                 Simple::All => ids.extend(
                     self.options
@@ -376,18 +461,20 @@ impl ZaxUi {
                 | Simple::GameHacks
                 | Simple::HackDefault(_)
                 | Simple::TvNeutral
+                | Simple::DownloadBezels
                 | Simple::Heading(_) => {}
             }
         }
         ids
     }
 
-    /// A page's Default button: what the page shows goes back to the chosen preset's values,
-    /// and to the settings' own defaults where the preset has none. The preset stays chosen.
-    fn draw_page_reset(&mut self, ui: &Ui, host: &mut AppHost, page: &Page) {
+    /// A page's Default button, and its own advanced mode beside it: what the page shows goes
+    /// back to the chosen preset's values, and to the settings' own defaults where the preset has
+    /// none. The preset stays chosen.
+    fn draw_page_reset(&mut self, ui: &Ui, host: &mut AppHost, page: &Page, advanced: bool) {
         if ui.button(text::reset_defaults()) {
-            let ids = self.page_ids(page);
-            let common = self.shows_hack_defaults(page);
+            let ids = self.page_ids(page, advanced);
+            let common = Self::shows_hack_defaults(page, advanced);
             let preset = &PRESETS[self.options_preset.min(PRESETS.len() - 1)];
             host.update_settings(|model| {
                 reset_with(model, preset, &ids);
@@ -399,19 +486,22 @@ impl ZaxUi {
             });
             play(host, UiSound::Confirm);
         }
+        if page.entries.iter().any(|entry| entry.advanced) {
+            ui.same_line();
+            let mut on = advanced;
+            if ui.checkbox(strings::get("options.new.page_advanced"), &mut on) {
+                host.update_settings(|model| presets::set_page_advanced(model, page.key, on));
+                play(host, UiSound::Confirm);
+            }
+        }
         ui.separator();
     }
 
     /// Whether the page shows common hack defaults in the mode in force.
-    fn shows_hack_defaults(&self, page: &Page) -> bool {
-        let items = match page.advanced {
-            Advanced::Items(items) if self.options_advanced => items,
-            Advanced::Tabs(_) if self.options_advanced => return false,
-            _ => page.simple,
-        };
-        items
-            .iter()
-            .any(|item| matches!(item, Simple::HackDefault(_)))
+    fn shows_hack_defaults(page: &Page, advanced: bool) -> bool {
+        page.entries.iter().any(|entry| {
+            (advanced || !entry.advanced) && matches!(entry.item, Simple::HackDefault(_))
+        })
     }
 
     /// The widescreen of every game by default: on or off, and its ratio when on.
@@ -505,25 +595,86 @@ impl ZaxUi {
         }
     }
 
-    /// The items of a page: the rows the owner chose, a group of the classic tab, or all of
-    /// it.
-    fn draw_items(&mut self, ui: &Ui, host: &mut AppHost, tab: OptionsTab, items: &[Simple]) {
+    /// The entries of a page in the mode in force, the advanced ones marked where they stand.
+    fn draw_entries(&mut self, ui: &Ui, host: &mut AppHost, page: &Page, advanced: bool) {
+        let shader = super::menu::shader_draws_2d(host);
+        for (index, entry) in page.entries.iter().enumerate() {
+            if entry.advanced && !advanced {
+                continue;
+            }
+            let _id = ui.push_id_usize(index);
+            let marked = entry.advanced
+                && !matches!(
+                    entry.item,
+                    Simple::Heading(_) | Simple::Group(_) | Simple::All
+                );
+            if marked {
+                ui.text_colored(ADVANCED_MARK, "+");
+                if ui.is_item_hovered() {
+                    ui.tooltip_text(strings::get("options.new.advanced_row"));
+                }
+                ui.same_line();
+            }
+            self.draw_item(ui, host, page.tab, entry.item, advanced, shader);
+        }
+    }
+
+    /// One item of a page: a row, a group of the classic tab, all of it, or one of the page's
+    /// own widgets.
+    fn draw_item(
+        &mut self,
+        ui: &Ui,
+        host: &mut AppHost,
+        tab: OptionsTab,
+        item: Simple,
+        advanced: bool,
+        shader: bool,
+    ) {
         let run_ahead_forced = host
             .session()
             .is_some_and(crate::game_session::GameSession::forces_run_ahead_to_zero);
         let fceux_validation = host.fceux_validation();
-        for item in items {
-            match *item {
+        {
+            match item {
                 Simple::All => self.draw_tab_entries(ui, host, tab),
                 Simple::GameHacks => self.draw_game_hacks(ui, host),
-                Simple::WidescreenDefault(with_ratio) => {
-                    Self::draw_widescreen_default(ui, host, with_ratio);
+                Simple::WidescreenDefault => {
+                    Self::draw_widescreen_default(ui, host, advanced);
+                }
+                Simple::Render2d => self.draw_render_2d(ui, host, shader),
+                Simple::Builtin(id) => {
+                    {
+                        let _disabled = ui.begin_disabled(shader);
+                        let row = options::row_of(id);
+                        super::options::draw_row(
+                            ui,
+                            host,
+                            &row,
+                            run_ahead_forced,
+                            fceux_validation,
+                        );
+                    }
+                    if shader {
+                        ui.same_line();
+                        ui.text_disabled(strings::get("menu.video.replaced_by_shader"));
+                    }
+                }
+                Simple::DownloadBezels => {
+                    let label = if host.bezels_downloading() {
+                        crate::ui::keys::BEZELS_DOWNLOAD_STOP
+                    } else {
+                        crate::ui::keys::BEZELS_DOWNLOAD_ALL
+                    };
+                    if ui.button(strings::get(label)) {
+                        host.download_all_bezels();
+                        play(host, UiSound::Confirm);
+                    }
                 }
                 Simple::HackDefault(key) => Self::draw_hack_default(ui, host, key),
                 Simple::Signal => Self::draw_signal(ui, host),
                 Simple::Heading(key) => {
                     ui.spacing();
-                    ui.text_disabled(strings::get(key));
+                    ui.text_colored(ACCENT, strings::get(key));
                 }
                 Simple::TvNeutral => {
                     if ui.small_button(strings::get("options.new.signal.neutral")) {
@@ -556,7 +707,7 @@ impl ZaxUi {
                 }
                 Simple::Group(group) => {
                     ui.spacing();
-                    ui.text_disabled(group.title());
+                    ui.text_colored(ACCENT, group.title());
                     let mut inside = false;
                     for entry in self.options.entries(tab).to_vec() {
                         match entry {
@@ -576,6 +727,27 @@ impl ZaxUi {
                     }
                 }
             }
+        }
+    }
+
+    /// The 2D picture's rendering (owner request, 2026-11-28): built in, or a RetroArch shader
+    /// (the 2D slot's preset, the last one chosen; the shaders' window when there is none yet).
+    fn draw_render_2d(&mut self, ui: &Ui, host: &mut AppHost, shader: bool) {
+        use zax_settings::shader_slots::{ShaderSlot, OFF, PRESET};
+        let ids = ShaderSlot::TwoD.ids();
+        ui.text(strings::get("menu.video.render_2d"));
+        if ui.radio_button_bool(strings::get("menu.video.render_builtin"), !shader) && shader {
+            host.update_settings(|model| model.set(ids.mode, SettingValue::Enum(OFF)));
+            play(host, UiSound::Confirm);
+        }
+        ui.same_line();
+        if ui.radio_button_bool(strings::get("menu.video.render_shader"), shader) && !shader {
+            if host.settings().get(ids.preset).as_text().is_empty() {
+                self.state.shaders = true;
+            } else {
+                host.update_settings(|model| model.set(ids.mode, SettingValue::Enum(PRESET)));
+            }
+            play(host, UiSound::Confirm);
         }
     }
 
@@ -707,5 +879,65 @@ impl ZaxUi {
                 ui.text_colored(LATER, note);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::options::{LayoutEntry, LAYOUT};
+    use std::collections::HashSet;
+
+    /// The settings of a group of a classic tab.
+    fn group_ids(tab: OptionsTab, group: OptionsGroup) -> Vec<SettingId> {
+        let entries = LAYOUT
+            .iter()
+            .find(|(own, _)| *own == tab)
+            .map_or(&[][..], |(_, entries)| *entries);
+        let mut inside = false;
+        let mut ids = Vec::new();
+        for entry in entries {
+            match *entry {
+                LayoutEntry::Group(heading) => inside = heading == group,
+                other if inside => ids.extend(other.settings()),
+                _ => {}
+            }
+        }
+        ids
+    }
+
+    /// The reorganisation of 2026-11-28 loses no option of the classic window, and places none
+    /// twice.
+    #[test]
+    fn every_classic_option_has_one_place() {
+        let mut placed = Vec::new();
+        for page in &PAGES {
+            for entry in page.entries {
+                match entry.item {
+                    Simple::Row(id) | Simple::Builtin(id) | Simple::Folder(id) => placed.push(id),
+                    Simple::Signal => placed
+                        .extend([SettingId::VideoCompositeSignal, SettingId::VideoSignalKind]),
+                    Simple::Group(group) => placed.extend(group_ids(page.tab, group)),
+                    Simple::All => placed.extend(
+                        LAYOUT
+                            .iter()
+                            .filter(|(tab, _)| *tab == page.tab)
+                            .flat_map(|(_, entries)| entries.iter())
+                            .flat_map(|entry| entry.settings()),
+                    ),
+                    _ => {}
+                }
+            }
+        }
+        let unique: HashSet<SettingId> = placed.iter().copied().collect();
+        assert_eq!(unique.len(), placed.len(), "an option placed twice");
+        let missing: Vec<SettingId> = LAYOUT
+            .iter()
+            .flat_map(|(_, entries)| entries.iter())
+            .flat_map(|entry| entry.settings())
+            .filter(|id| !unique.contains(id))
+            // The widescreen group's row is on the widescreen page; the others are listed.
+            .collect();
+        assert!(missing.is_empty(), "options without a page: {missing:?}");
     }
 }

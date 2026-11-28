@@ -328,6 +328,7 @@ setting_ids! {
     // the performance / fidelity slider, shared by the window and the console screens.
     UiOptionsAdvanced => "ui.options_advanced",
     UiOptionsPreset => "ui.options_preset",
+    UiOptionsAdvancedPages => "ui.options_advanced_pages",
     UiLanguage => "ui.language",
     UiRomsFolder => "ui.roms_folder",
     // The twelve parameters of the Enhanced style (AMD-055 REQ-SCN-079, keys of its §4). They

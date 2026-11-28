@@ -188,6 +188,7 @@ fn the_enumeration_covers_the_tables_and_names_its_additions() {
             "ui.language",
             // Lot REWRITE-UI: the options' mode and the slider's preset.
             "ui.options_advanced",
+            "ui.options_advanced_pages",
             "ui.options_preset",
             "ui.orientation",
             "ui.profiler",

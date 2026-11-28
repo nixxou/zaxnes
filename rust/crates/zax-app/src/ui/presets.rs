@@ -57,6 +57,44 @@ pub fn advanced(model: &SettingsModel) -> bool {
     model.get(SettingId::UiOptionsAdvanced).as_bool()
 }
 
+/// Whether the options page `page` (its key) shows its advanced rows: the global mode, the other
+/// way for a page switched on its own (owner request, 2026-11-28).
+#[must_use]
+pub fn page_advanced(model: &SettingsModel, page: &str) -> bool {
+    advanced(model) != own_page(model, page)
+}
+
+fn own_page(model: &SettingsModel, page: &str) -> bool {
+    model
+        .get(SettingId::UiOptionsAdvancedPages)
+        .as_text()
+        .split(';')
+        .any(|key| key == page)
+}
+
+/// Shows (or hides) the advanced rows of the page `page` alone.
+pub fn set_page_advanced(model: &mut SettingsModel, page: &str, on: bool) {
+    use zax_settings::values::SettingValue;
+    let mut keys: Vec<String> = model
+        .get(SettingId::UiOptionsAdvancedPages)
+        .as_text()
+        .split(';')
+        .filter(|key| !key.is_empty() && *key != page)
+        .map(str::to_owned)
+        .collect();
+    if on != advanced(model) {
+        keys.push(page.to_owned());
+    }
+    model.set(SettingId::UiOptionsAdvancedPages, SettingValue::Text(keys.join(";")));
+}
+
+/// Sets the global advanced mode; every page follows it again.
+pub fn set_advanced(model: &mut SettingsModel, on: bool) {
+    use zax_settings::values::SettingValue;
+    model.set(SettingId::UiOptionsAdvanced, SettingValue::Bool(on));
+    model.set(SettingId::UiOptionsAdvancedPages, SettingValue::Text(String::new()));
+}
+
 /// The name of preset `index`, in the language in force.
 #[must_use]
 pub fn name(index: usize) -> String {
