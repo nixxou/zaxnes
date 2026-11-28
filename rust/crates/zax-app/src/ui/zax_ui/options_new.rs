@@ -128,12 +128,13 @@ const PAGES: [Page; 9] = [
         tab: OptionsTab::Display,
         title: None,
         entries: &[
+            // Owner request, 2026-11-29: the graphics API first.
+            s(Row(SettingId::VideoBackend)),
             s(Row(SettingId::UiFullscreen)),
             s(Row(SettingId::VideoVSync)),
             a(Row(SettingId::VideoFrameRate)),
             s(Row(SettingId::VideoAntiAlias)),
             s(Row(SettingId::VideoSkipFrame)),
-            s(Row(SettingId::VideoBackend)),
             a(Heading("group.resolution")),
             a(Row(SettingId::VideoRenderMethod)),
             a(Row(SettingId::VideoResScale)),

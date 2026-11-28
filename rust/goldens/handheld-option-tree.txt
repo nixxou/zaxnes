@@ -20,6 +20,7 @@ options
   row.region
   page.display
     row.page_advanced
+    video.backend
     row.show_fps
     video.vsync
     video.frame_rate
@@ -45,7 +46,6 @@ options
       video.scanlines
     [menu.video.render_shader]
       page.shaders
-      video.backend
       video.shader_resolution
       row.shader.shader.2d.mode
       row.shader_pre_filter.shader.2d.preset

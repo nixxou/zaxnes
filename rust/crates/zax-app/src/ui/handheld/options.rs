@@ -391,8 +391,7 @@ pub const OPTIMIZATION_ROWS: [OptionRow; 10] = [
 /// The rows of the *Shaders* page: the four slots, as the desktop's window has them (owner
 /// request). They are the same in a build without the shaders, which keeps the settings the
 /// desktop shares; such a build simply draws none.
-pub const SHADER_ROWS: [OptionRow; 11] = [
-    OptionRow::ShaderBackend,
+pub const SHADER_ROWS: [OptionRow; 10] = [
     OptionRow::Setting(SettingId::VideoShaderResolution),
     OptionRow::Shader(ShaderSlot::TwoD),
     OptionRow::ShaderPreFilter(ShaderSlot::TwoD),
@@ -420,8 +419,10 @@ pub const ADVANCED_HUB: [OptionRow; 7] = [
 
 /// *Advanced options › Display*. The render scale is here **and** on the main page: the one
 /// setting the mockup gives two entry points on purpose.
-pub const DISPLAY_ROWS: [OptionRow; 17] = [
+pub const DISPLAY_ROWS: [OptionRow; 18] = [
     OptionRow::PageAdvanced,
+    // Owner request, 2026-11-29: the graphics API first, in the simple mode too.
+    OptionRow::ShaderBackend,
     OptionRow::ShowFps,
     OptionRow::Setting(SettingId::VideoVSync),
     OptionRow::Setting(SettingId::VideoFrameRate),
@@ -1436,10 +1437,8 @@ fn shader_option(
 /// row (lot REWRITE-UI).
 #[must_use]
 pub fn shader_rows(settings: &SettingsModel) -> Vec<OptionRow> {
-    let mut rows = vec![
-        OptionRow::ShaderBackend,
-        OptionRow::Setting(SettingId::VideoShaderResolution),
-    ];
+    // The graphics API is the display page's (owner request, 2026-11-29).
+    let mut rows = vec![OptionRow::Setting(SettingId::VideoShaderResolution)];
     for slot in [
         ShaderSlot::TwoD,
         ShaderSlot::TwoDWide,
