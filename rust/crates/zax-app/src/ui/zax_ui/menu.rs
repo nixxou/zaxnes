@@ -13,7 +13,7 @@ use crate::ui::handheld::game_options::{self, GameOptionsModel, GameRow};
 use crate::ui::handheld::hacks::{HackRow, HacksModel, HacksView};
 use crate::ui::handheld::options::{OptionRow, OptionsPage};
 use crate::ui::handheld::{options, overscan};
-use crate::ui::menu_bar::{Menu, MenuBarModel, MenuItem, MenuItemKind, MenuWarning};
+use crate::ui::menu_bar::{Menu, MenuBarModel, MenuItem, MenuItemKind, MenuWarning, Submenu};
 use crate::ui::{keys, strings};
 
 /// The title of the game options menu when the game has some (owner request).
@@ -35,14 +35,10 @@ impl ZaxUi {
             ui.open_popup(forced);
         }
         let mut chosen = None;
-        let video = crate::ui::text::menu_video();
         for Menu { title, items } in self.menu_bar.menus() {
             if let Some(_menu) = ui.begin_menu(title) {
                 engaged = true;
                 chosen = chosen.or(draw_items(ui, items, host));
-                if *title == video {
-                    draw_side_by_side(ui, host);
-                }
             }
         }
         let (open, hacks) = self.draw_game_options(ui, host);
@@ -372,7 +368,7 @@ enum Chosen {
 }
 
 /// Draws the entries of a menu and returns the command the user chose, if any.
-fn draw_items(ui: &Ui, items: &[MenuItem], host: &AppHost) -> Option<Chosen> {
+fn draw_items(ui: &Ui, items: &[MenuItem], host: &mut AppHost) -> Option<Chosen> {
     let mut chosen = None;
     for (index, item) in items.iter().enumerate() {
         if item.kind == MenuItemKind::Separator {
@@ -389,8 +385,12 @@ fn draw_items(ui: &Ui, items: &[MenuItem], host: &AppHost) -> Option<Chosen> {
                 }
             }
             if let Some(_menu) = menu {
-                let children = MenuBarModel::children(submenu, host);
-                chosen = chosen.or(draw_items(ui, &children, host));
+                if submenu.is_drawn_apart() {
+                    chosen = chosen.or(draw_apart(ui, submenu, host));
+                } else {
+                    let children = MenuBarModel::children(submenu, host);
+                    chosen = chosen.or(draw_items(ui, &children, host));
+                }
             }
             continue;
         }
@@ -426,12 +426,19 @@ fn draw_items(ui: &Ui, items: &[MenuItem], host: &AppHost) -> Option<Chosen> {
 
 /// A submenu of the choices of the setting `id`, which writes it as the options window does.
 fn choice_submenu(ui: &Ui, host: &mut AppHost, id: SettingId) {
+    choice_submenu_enabled(ui, host, id, true);
+}
+
+/// [`choice_submenu`], greyed unless `enabled`.
+fn choice_submenu_enabled(ui: &Ui, host: &mut AppHost, id: SettingId, enabled: bool) {
     use zax_settings::catalogue;
     use zax_settings::values::SettingValue;
 
     let descriptor = catalogue::descriptor(id);
     let current = host.settings().get(id).as_int();
-    if let Some(_submenu) = ui.begin_menu(crate::ui::text::label_of(descriptor)) {
+    if let Some(_submenu) =
+        ui.begin_menu_with_enabled(crate::ui::text::label_of(descriptor), enabled)
+    {
         for option in descriptor.domain().options().unwrap_or_default() {
             #[allow(clippy::cast_possible_truncation)] // A few choices.
             let value = option.value as i32;
@@ -443,14 +450,171 @@ fn choice_submenu(ui: &Ui, host: &mut AppHost, id: SettingId) {
     }
 }
 
-/// Lot SBS (owner request): the two side by side outputs at the bottom of the Video menu, a
-/// submenu of their values each, the 3D one with its strength. They write the settings as the
-/// options window does.
+/// The submenus of the Video menu drawn here (owner request, 2026-11-28: one submenu a subject):
+/// they write the settings as the options window does.
+fn draw_apart(ui: &Ui, submenu: Submenu, host: &mut AppHost) -> Option<Chosen> {
+    match submenu {
+        Submenu::Picture2d => return draw_picture_2d(ui, host),
+        Submenu::Bezels => draw_bezels(ui, host),
+        Submenu::Relief => draw_side_by_side(ui, host),
+        _ => {}
+    }
+    None
+}
+
+/// Whether a slang preset draws the 2D picture: the 2D slot's mode on a preset, which the
+/// built-in scaling, scanlines and bezel give way to.
+pub fn shader_draws_2d(host: &AppHost) -> bool {
+    use crate::ui::shader_panel::ShaderState;
+    use zax_settings::shader_slots::{ShaderSlot, PRESET};
+    let ids = ShaderSlot::TwoD.ids();
+    host.settings().get(ids.mode).as_int() == PRESET
+        && !host.settings().get(ids.preset).as_text().is_empty()
+        && !matches!(host.shader_report.state, ShaderState::NoWgpu)
+}
+
+/// A greyed heading of a submenu.
+fn heading(ui: &Ui, text: &str) {
+    ui.text_disabled(text);
+}
+
+/// A switch of the setting `id`, greyed unless `enabled`.
+fn toggle(ui: &Ui, host: &mut AppHost, id: SettingId, enabled: bool) {
+    use zax_settings::values::SettingValue;
+    let on = host.settings().get(id).as_bool();
+    let label = crate::ui::text::label_of(zax_settings::catalogue::descriptor(id));
+    if ui
+        .menu_item_config(&label)
+        .selected(on)
+        .enabled(enabled)
+        .build()
+    {
+        host.update_settings(|model| model.set(id, SettingValue::Bool(!on)));
+    }
+}
+
+/// The 2D picture (owner request, 2026-11-28): first how it is rendered, built in or by a
+/// RetroArch slang preset, each with its own settings (the other's greyed), then what serves
+/// both.
+fn draw_picture_2d(ui: &Ui, host: &mut AppHost) -> Option<Chosen> {
+    use zax_settings::shader_slots::{ShaderSlot, OFF, PRESET};
+    use zax_settings::values::SettingValue;
+    let mut chosen = None;
+    let shader = shader_draws_2d(host);
+    let ids = ShaderSlot::TwoD.ids();
+    heading(ui, &strings::get("menu.video.render_2d"));
+    if ui
+        .menu_item_config(strings::get("menu.video.render_builtin"))
+        .selected(!shader)
+        .build()
+        && shader
+    {
+        host.update_settings(|model| model.set(ids.mode, SettingValue::Enum(OFF)));
+    }
+    if ui
+        .menu_item_config(strings::get("menu.video.render_shader"))
+        .selected(shader)
+        .build()
+        && !shader
+    {
+        // The preset last chosen, or the shaders' window to choose one.
+        if host.settings().get(ids.preset).as_text().is_empty() {
+            chosen = Some(Chosen::Ui(UiCommand::ShowShaders));
+        } else {
+            host.update_settings(|model| model.set(ids.mode, SettingValue::Enum(PRESET)));
+        }
+    }
+    let shader = shader_draws_2d(host);
+    ui.separator();
+    let builtin = strings::get("menu.video.render_builtin");
+    if shader {
+        heading(
+            ui,
+            &format!("{builtin} {}", strings::get("menu.video.replaced_by_shader")),
+        );
+    } else {
+        heading(ui, &builtin);
+    }
+    choice_submenu_enabled(ui, host, SettingId::VideoScaling, !shader);
+    toggle(ui, host, SettingId::VideoScanlines, !shader);
+    ui.separator();
+    heading(ui, &strings::get("menu.video.render_shader"));
+    if ui.menu_item(strings::get("menu.video.choose_shader")) {
+        chosen = Some(Chosen::Ui(UiCommand::ShowShaders));
+    }
+    for command in [Command::NextShader, Command::PreviousShader] {
+        let item = MenuItem::of(command, None, CommandArgs::default());
+        if ui
+            .menu_item_config(&item.label)
+            .shortcut(&item.shortcut)
+            .build()
+        {
+            chosen = Some(Chosen::Host(command, CommandArgs::default()));
+        }
+    }
+    ui.separator();
+    heading(ui, &strings::get("menu.video.for_both"));
+    choice_submenu(ui, host, SettingId::VideoPixelAspect);
+    draw_region_overscan(ui, host);
+    toggle(ui, host, SettingId::VideoHdPack2d, true);
+    chosen
+}
+
+/// The overscan presets of each region, as the options window sets them.
+fn draw_region_overscan(ui: &Ui, host: &mut AppHost) {
+    use crate::overscan_preset::{Preset, NTSC_SIDES, PAL_SIDES, REGION_PRESETS};
+    use zax_settings::values::SettingValue;
+    for sides in [NTSC_SIDES, PAL_SIDES] {
+        let values = sides.map(|id| host.settings().get(id).as_int());
+        let current = Preset::of(values, &REGION_PRESETS);
+        let label = format!(
+            "Overscan {}: {}",
+            if sides == NTSC_SIDES { "NTSC" } else { "PAL" },
+            strings::get(current.key())
+        );
+        let Some(_submenu) = ui.begin_menu(&label) else {
+            continue;
+        };
+        for (preset, wanted) in REGION_PRESETS {
+            let name = strings::get(preset.key());
+            if ui.menu_item_config(&name).selected(preset == current).build() {
+                host.update_settings(|model| {
+                    for (id, value) in sides.into_iter().zip(wanted) {
+                        model.set(id, SettingValue::Enum(value));
+                    }
+                });
+            }
+        }
+    }
+}
+
+/// The game's bezel: in 2D (built in, or the Mega Bezel's background with a slang preset), in
+/// 3D, its rim (built in only) and the download of them all.
+fn draw_bezels(ui: &Ui, host: &mut AppHost) {
+    let shader = shader_draws_2d(host);
+    toggle(ui, host, SettingId::VideoBezel, true);
+    if shader {
+        heading(ui, &strings::get("menu.video.bezel_with_shader"));
+    }
+    toggle(ui, host, SettingId::VideoBezel3d, true);
+    choice_submenu_enabled(ui, host, SettingId::VideoBezelRim, !shader);
+    ui.separator();
+    let label = if host.bezels_downloading() {
+        crate::ui::keys::BEZELS_DOWNLOAD_STOP
+    } else {
+        crate::ui::keys::BEZELS_DOWNLOAD_ALL
+    };
+    if ui.menu_item(crate::ui::strings::get(label)) {
+        host.download_all_bezels();
+    }
+}
+
+/// Lot SBS (owner request): the two side by side outputs, a submenu of their values each, the
+/// 3D one with its strength. They write the settings as the options window does.
 fn draw_side_by_side(ui: &Ui, host: &mut AppHost) {
     use zax_settings::catalogue;
     use zax_settings::values::SettingValue;
 
-    ui.separator();
     for id in [SettingId::VideoSbs3d, SettingId::VideoSbsFamicom3d] {
         let descriptor = catalogue::descriptor(id);
         let current = host.settings().get(id).as_int();
@@ -474,40 +638,5 @@ fn draw_side_by_side(ui: &Ui, host: &mut AppHost) {
                 host.update_settings(|model| model.set(strength, SettingValue::Float(value)));
             }
         }
-    }
-    // Lot SCALING (owner request, 2026-11-27): the shape of a console pixel.
-    ui.separator();
-    choice_submenu(ui, host, SettingId::VideoPixelAspect);
-    choice_submenu(ui, host, SettingId::VideoScaling);
-    {
-        let id = SettingId::VideoScanlines;
-        let on = host.settings().get(id).as_bool();
-        let label = crate::ui::text::label_of(catalogue::descriptor(id));
-        if ui.menu_item_config(&label).selected(on).build() {
-            host.update_settings(|model| model.set(id, SettingValue::Bool(!on)));
-        }
-    }
-    // Lot HD-PACK (owner request, 2026-11-26): the game's Mesen HD pack.
-    ui.separator();
-    // Lot BEZELS (owner request, 2026-11-27): the game's bezel, and its rim's submenu.
-    for id in [
-        SettingId::VideoHdPack2d,
-        SettingId::VideoBezel,
-        SettingId::VideoBezel3d,
-    ] {
-        let on = host.settings().get(id).as_bool();
-        let label = crate::ui::text::label_of(catalogue::descriptor(id));
-        if ui.menu_item_config(&label).selected(on).build() {
-            host.update_settings(|model| model.set(id, SettingValue::Bool(!on)));
-        }
-    }
-    choice_submenu(ui, host, SettingId::VideoBezelRim);
-    let label = if host.bezels_downloading() {
-        crate::ui::keys::BEZELS_DOWNLOAD_STOP
-    } else {
-        crate::ui::keys::BEZELS_DOWNLOAD_ALL
-    };
-    if ui.menu_item(crate::ui::strings::get(label)) {
-        host.download_all_bezels();
     }
 }

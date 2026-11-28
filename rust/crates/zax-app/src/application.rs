@@ -3754,7 +3754,9 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
         host.settings().get(SettingId::VideoScalingFillHeight).as_bool(),
     );
     // `video.scanlines` (owner request, 2026-11-28).
-    let host_scanlines = host.settings().get(SettingId::VideoScanlines).as_bool();
+    // Owner, 2026-11-28: a slang preset drawing the 2D picture replaces them.
+    let host_scanlines = host.settings().get(SettingId::VideoScanlines).as_bool()
+        && !crate::ui::zax_ui::shader_draws_2d(host);
     #[allow(clippy::cast_precision_loss)] // 0..=240.
     let rows = if overscan.resize {
         (240 - overscan.top - overscan.bottom).max(1) as f32

@@ -12,6 +12,7 @@ mod dialogs;
 mod hacks;
 mod key_config;
 mod menu;
+pub use menu::shader_draws_2d;
 mod movie_bar;
 mod options;
 mod options_new;

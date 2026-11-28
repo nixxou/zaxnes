@@ -71,6 +71,24 @@ pub enum Submenu {
     Movies,
     /// The ways of importing 3dSen's profiles.
     ImportThreeDSen,
+    /// The 2D picture: how it is rendered (built in or a slang preset) and what serves both
+    /// (owner request, 2026-11-28); drawn by the menu bar itself.
+    Picture2d,
+    /// The game's bezel; drawn by the menu bar itself.
+    Bezels,
+    /// The 3D scene: background, shadows, reflections, shaders.
+    Scene3d,
+    /// The side by side outputs; drawn by the menu bar itself.
+    Relief,
+}
+
+impl Submenu {
+    /// Whether the menu bar draws the submenu's entries itself (settings it writes directly)
+    /// rather than from [`MenuBarModel::children`].
+    #[must_use]
+    pub const fn is_drawn_apart(self) -> bool {
+        matches!(self, Self::Picture2d | Self::Bezels | Self::Relief)
+    }
 }
 
 /// What makes a [`MenuItemKind::Choice`] the selected one.
@@ -314,6 +332,8 @@ impl MenuBarModel {
             Submenu::Skybox => skybox_items(),
             Submenu::Volume => volume_items(),
             Submenu::Movies => movie_items(host),
+            Submenu::Scene3d => scene_3d_items(),
+            Submenu::Picture2d | Submenu::Bezels | Submenu::Relief => Vec::new(),
         }
     }
 }
@@ -429,13 +449,11 @@ fn build_menus() -> Vec<Menu> {
             MenuItem::sub(text::camera_mode(), Submenu::CameraMode),
             item(Command::ResetView),
             MenuItem::rule(),
-            MenuItem::sub(
-                text::label_of(catalogue::descriptor(SettingId::SceneSkybox)),
-                Submenu::Skybox,
-            ),
-            item(Command::ToggleShadows),
-            item(Command::ToggleReflections),
-            MenuItem::of_ui(UiCommand::ShowShaders, ""),
+            // Owner request, 2026-11-28: one submenu a subject.
+            MenuItem::sub(strings::get("menu.video.picture_2d"), Submenu::Picture2d),
+            MenuItem::sub(strings::get("menu.video.bezels"), Submenu::Bezels),
+            MenuItem::sub(strings::get("menu.video.scene_3d"), Submenu::Scene3d),
+            MenuItem::sub(strings::get("menu.video.relief"), Submenu::Relief),
             MenuItem::rule(),
             item(Command::ToggleFullscreen),
             item(Command::ToggleFpsCounter),
@@ -752,6 +770,21 @@ fn port_device_items(port: usize) -> Vec<MenuItem> {
 }
 
 // Q-038
+/// The 3D scene's entries of the Video menu.
+fn scene_3d_items() -> Vec<MenuItem> {
+    let item = |command| MenuItem::of(command, None, CommandArgs::default());
+    vec![
+        MenuItem::sub(
+            text::label_of(catalogue::descriptor(SettingId::SceneSkybox)),
+            Submenu::Skybox,
+        ),
+        item(Command::ToggleShadows),
+        item(Command::ToggleReflections),
+        MenuItem::rule(),
+        MenuItem::of_ui(UiCommand::ShowShaders, ""),
+    ]
+}
+
 fn camera_items() -> Vec<MenuItem> {
     vec![
         MenuItem::choice(
