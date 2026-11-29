@@ -99,9 +99,10 @@ impl ZaxUi {
         let mut model = GameOptionsModel::new(PathBuf::from(&rom), name, host.settings(), options);
         let mut changed = false;
         let mut hacks = false;
-        // RO-3 §3: the first level is the console main page, row for row and in its order — the
-        // widescreen between the overscan and the region, the hacks last, and the two submenus
-        // where the console climbs to a page.
+        // The first level is the console's main page, row for row and in its order: the game's
+        // own entries, its region and volume, then the global options' pages (owner request,
+        // 2026-11-29).
+        let mut pages = false;
         for (index, row) in game_options::GAME_MAIN.iter().enumerate() {
             let _id = ui.push_id_usize(index);
             match row {
@@ -123,13 +124,16 @@ impl ZaxUi {
                         .is_some_and(|model| draw_widescreen(ui, host, model));
                 }
                 GameRow::Hacks => {
-                    ui.separator();
                     if let Some(aids) = self.menu_hacks.as_mut() {
                         draw_aids(ui, host, aids);
                     }
+                    ui.separator();
                 }
                 GameRow::Option(OptionRow::Page(page)) => {
-                    ui.separator();
+                    if !pages {
+                        ui.separator();
+                        pages = true;
+                    }
                     changed |= draw_game_page(ui, host, &mut model, *page);
                 }
                 GameRow::Option(row) => {

@@ -364,10 +364,12 @@ fn the_options_of_a_game_hold_only_what_changes_and_play_with_it() {
     let shadows = harness.host.settings().shadow();
     tap(&mut harness, &mut handheld, PadButton::Select);
     assert_eq!(Screen::GameOptions, handheld.screen());
-    // Reset row, volume, render scale, shadows.
-    for _ in 0..3 {
+    // The 3D rendering page (owner request, 2026-11-29), whose second row is the shadows.
+    for _ in 0..8 {
         tap(&mut harness, &mut handheld, PadButton::Down);
     }
+    tap(&mut harness, &mut handheld, PadButton::A);
+    tap(&mut harness, &mut handheld, PadButton::Down);
     tap(&mut harness, &mut handheld, PadButton::A);
     assert_eq!(
         harness.host.game_options(&rom),
@@ -378,6 +380,7 @@ fn the_options_of_a_game_hold_only_what_changes_and_play_with_it() {
         harness.host.settings().shadow(),
         "the global value stays"
     );
+    tap(&mut harness, &mut handheld, PadButton::B);
     tap(&mut harness, &mut handheld, PadButton::B);
     assert_eq!(Screen::Home, handheld.screen());
 
@@ -542,7 +545,9 @@ fn the_hacks_open_from_the_list_the_game_options_and_the_menu() {
     assert_eq!(Screen::Home, handheld.screen());
 
     tap(&mut harness, &mut handheld, PadButton::Select);
-    tap(&mut harness, &mut handheld, PadButton::Up);
+    // The hacks are the third row (owner request, 2026-11-29).
+    tap(&mut harness, &mut handheld, PadButton::Down);
+    tap(&mut harness, &mut handheld, PadButton::Down);
     tap(&mut harness, &mut handheld, PadButton::A);
     assert_eq!(Screen::Hacks, handheld.screen());
     tap(&mut harness, &mut handheld, PadButton::B);
@@ -621,7 +626,7 @@ fn the_game_options_keep_the_hacks_of_the_game() {
 /// out of `games.json`. The row that opened each page says how many own values are under it.
 #[test]
 fn ro_3_the_advanced_options_of_a_game_are_a_hub_of_pages() {
-    use zax_app::ui::handheld::game_options::{GameOptionsModel, GAME_ADVANCED_HUB};
+    use zax_app::ui::handheld::game_options::{GameOptionsModel, GAME_DISPLAY_ROWS};
     use zax_app::ui::handheld::options::{OptionRow, OptionsPage};
 
     let (mut harness, mut handheld) = start(&[], &["Game.nes"]);
@@ -638,29 +643,20 @@ fn ro_3_the_advanced_options_of_a_game_are_a_hub_of_pages() {
     assert!(!options.in_advanced());
     assert_eq!(GameOptionsModel::ADVANCED_ROW, options.selected_index());
     assert!(
-        options.own_count_text(OptionsPage::Advanced).is_empty(),
+        options.own_count_text(OptionsPage::Display).is_empty(),
         "nothing of its own yet, so the row says nothing"
     );
 
-    // The row opens the hub of four pages, whose first row opens *Display*.
+    // The row opens *Display* (owner request, 2026-11-29: the game's pages are the global ones,
+    // no hub).
     tap(&mut harness, &mut handheld, PadButton::A);
     let options = handheld.game_options().expect("the game's options");
     assert!(options.in_advanced());
-    assert_eq!(GAME_ADVANCED_HUB.len(), options.row_count());
-    assert_eq!(
-        Some(OptionRow::Page(OptionsPage::Display)),
-        options.selected_row()
-    );
-    tap(&mut harness, &mut handheld, PadButton::A);
-    let options = handheld.game_options().expect("the game's options");
-    assert_eq!(
-        vec![OptionsPage::Advanced, OptionsPage::Display],
-        options.path()
-    );
+    assert_eq!(GAME_DISPLAY_ROWS.len(), options.row_count());
+    assert_eq!(vec![OptionsPage::Display], options.path());
 
-    // The anti-aliasing is the third row of *Display*; stepping it keeps the game's own value and
-    // leaves the preference alone.
-    tap(&mut harness, &mut handheld, PadButton::Down);
+    // The anti-aliasing is the second row of *Display*; stepping it keeps the game's own value
+    // and leaves the preference alone.
     tap(&mut harness, &mut handheld, PadButton::Down);
     let options = handheld.game_options().expect("the game's options");
     assert_eq!(
@@ -680,22 +676,19 @@ fn ro_3_the_advanced_options_of_a_game_are_a_hub_of_pages() {
 
     // RO-3 §2 rule 2: the pages of the path now count the one own value.
     let options = handheld.game_options().expect("the game's options");
-    assert_eq!(1, options.own_count(OptionsPage::Advanced));
     assert_eq!(1, options.own_count(OptionsPage::Display));
     assert_eq!(0, options.own_count(OptionsPage::Rendering3d));
 
-    // B climbs back one page at a time, then leaves the screen.
-    tap(&mut harness, &mut handheld, PadButton::B);
-    let options = handheld.game_options().expect("the game's options");
-    assert_eq!(
-        Some(OptionRow::Page(OptionsPage::Display)),
-        options.selected_row()
-    );
+    // B climbs back to the row that opened the page, then leaves the screen.
     tap(&mut harness, &mut handheld, PadButton::B);
     let options = handheld.game_options().expect("the game's options");
     assert!(!options.in_advanced());
     assert_eq!(GameOptionsModel::ADVANCED_ROW, options.selected_index());
-    assert_ne!("", options.own_count_text(OptionsPage::Advanced));
+    assert_eq!(
+        Some(OptionRow::Page(OptionsPage::Display)),
+        options.selected_row()
+    );
+    assert_ne!("", options.own_count_text(OptionsPage::Display));
     tap(&mut harness, &mut handheld, PadButton::B);
     assert_eq!(Screen::Home, handheld.screen());
 

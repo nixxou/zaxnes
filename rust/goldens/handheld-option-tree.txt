@@ -211,18 +211,57 @@ options
   row.reset
 game options
   row.reset_all
-  row.volume
-  row.render_scale
-  row.shadows
-  row.palette
-  page.overscan
-    video.overscan_top
-    video.overscan_bottom
-    video.overscan_left
-    video.overscan_right
-    video.overscan_mode
   row.widescreen
+  page.hacks
   row.region
+  row.volume
+  page.display
+    row.render_scale
+    video.anti_alias
+    row.show_fps
+    row.profiler
+    video.max_queued_frames
+  page.picture_2d
+    video.scaling
+    video.scaling_fill_height
+    video.scanlines
+    video.pixel_aspect
+    video.hd_pack_2d
+    page.overscan
+      video.overscan_top
+      video.overscan_bottom
+      video.overscan_left
+      video.overscan_right
+      video.overscan_mode
+    video.bezel
+    video.bezel_rim
+    video.bezel_3d
+  page.nes_picture
+    row.signal
+    video.tv_model
+    row.palette
+  page.rendering_3d
+    render.visual_style
+    row.shadows
+    page.enhanced_effects
+      render.style.voxel_grid
+      render.style.pixel_shadow
+      render.style.ao
+      render.style.reflections
+    page.geometry
+      scene.bend_lr
+      scene.bend_tb
+      scene.arc_h
+      scene.arc_center
+      scene.bend_2d_mode
+    render.backdrop_lighting
+  page.audio
+    audio.console_profile
+  page.emulation
+    emu.engine
+    emu.run_ahead
+    emu.smooth_scroll_ahead
+    emu.smooth_scroll_3d
   page.optimizations
     row.frame_cap
     row.half_rate_3d
@@ -232,37 +271,3 @@ game options
     row.pipeline
     row.lua_optimized
     row.lua_experimental
-  page.advanced
-    page.display
-      row.show_fps
-      row.profiler
-      video.anti_alias
-      video.max_queued_frames
-      video.hd_pack_2d
-      video.pixel_aspect
-      video.scaling
-      video.scaling_fill_height
-      video.scanlines
-      video.bezel
-      video.bezel_3d
-      video.bezel_rim
-    page.rendering_3d
-      render.visual_style
-      page.enhanced_effects
-        render.style.voxel_grid
-        render.style.pixel_shadow
-        render.style.ao
-        render.style.reflections
-      page.geometry
-        scene.bend_lr
-        scene.bend_tb
-        scene.arc_h
-        scene.arc_center
-        scene.bend_2d_mode
-    page.light_shadows
-      render.backdrop_lighting
-    page.emulation
-      emu.engine
-      emu.run_ahead
-      emu.smooth_scroll_ahead
-  page.hacks

@@ -673,8 +673,9 @@ fn ro_3_every_setting_a_game_can_set_has_a_global_value_to_point_at() {
     // KIRBY-MERGE added the smooth scrolling from the run-ahead beside the game's run-ahead, and
     // thirty-two since the engine row, thirty-three with the HD pack in 2D, thirty-five with the bezel and its rim,
     // thirty-six with the pixel aspect, thirty-eight with the scaling, thirty-nine with the
-    // bezel in 3D, forty with the scanlines.
-    assert_eq!(40, game_options::all_game_rows().count());
+    // bezel in 3D, forty with the scanlines, forty-four with the signal, the television, the 3D
+    // smooth scrolling and the console's sound (owner request, 2026-11-29).
+    assert_eq!(44, game_options::all_game_rows().count());
 }
 
 /// RO-3 §3: the desktop *Game options* menu follows the console tree, and does so by **walking

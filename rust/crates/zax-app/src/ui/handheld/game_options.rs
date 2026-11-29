@@ -31,21 +31,22 @@ pub enum GameRow {
     Hacks,
 }
 
-/// The rows of the main screen of a game's options, in the order of the owner's mockup (RO-3).
-/// The widescreen moved from next to last to between the overscan and the region; the hacks stay
-/// last.
-pub const GAME_MAIN: [GameRow; 11] = [
+/// The rows of the main screen of a game's options (owner request, 2026-11-29): what is the
+/// game's alone first (everything back to global, its widescreen, its hacks), then its region and
+/// volume, then the same pages as the global options, under the same names.
+pub const GAME_MAIN: [GameRow; 12] = [
     GameRow::ResetAll,
-    GameRow::Option(OptionRow::Volume),
-    GameRow::Option(OptionRow::RenderScale),
-    GameRow::Option(OptionRow::Shadows),
-    GameRow::Option(OptionRow::Palette),
-    GameRow::Option(OptionRow::Overscan),
     GameRow::Widescreen,
-    GameRow::Option(OptionRow::Region),
-    GameRow::Option(OptionRow::Page(OptionsPage::Optimizations)),
-    GameRow::Option(OptionRow::Page(OptionsPage::Advanced)),
     GameRow::Hacks,
+    GameRow::Option(OptionRow::Region),
+    GameRow::Option(OptionRow::Volume),
+    GameRow::Option(OptionRow::Page(OptionsPage::Display)),
+    GameRow::Option(OptionRow::Page(OptionsPage::Picture2d)),
+    GameRow::Option(OptionRow::Page(OptionsPage::NesPicture)),
+    GameRow::Option(OptionRow::Page(OptionsPage::Rendering3d)),
+    GameRow::Option(OptionRow::Page(OptionsPage::Audio)),
+    GameRow::Option(OptionRow::Page(OptionsPage::Emulation)),
+    GameRow::Option(OptionRow::Page(OptionsPage::Optimizations)),
 ];
 
 /// *Optimisations* of a game: the eight performance rows of the global page. The smooth Lua
@@ -61,42 +62,45 @@ pub const GAME_OPTIMIZATION_ROWS: [OptionRow; 8] = [
     OptionRow::LuaExperimental,
 ];
 
-/// *Advanced options* of a game: four pages where the global hub has six. A game has nothing to
-/// set on the *NES picture* page (its palette and its overscan are main-screen rows) nor on the
-/// *Camera* page (the view belongs to the player).
-pub const GAME_ADVANCED_HUB: [OptionRow; 4] = [
-    OptionRow::Page(OptionsPage::Display),
-    OptionRow::Page(OptionsPage::Rendering3d),
-    OptionRow::Page(OptionsPage::LightShadows),
-    OptionRow::Page(OptionsPage::Emulation),
-];
-
-/// *Advanced options › Display* of a game: the two rows that left the main screen, and the two
-/// of RO-2 that belong to the picture as it reaches the screen.
-pub const GAME_DISPLAY_ROWS: [OptionRow; 12] = [
+/// *Display* of a game: what the picture costs to reach the screen.
+pub const GAME_DISPLAY_ROWS: [OptionRow; 5] = [
+    OptionRow::RenderScale,
+    OptionRow::Setting(SettingId::VideoAntiAlias),
     OptionRow::ShowFps,
     OptionRow::Profiler,
-    OptionRow::Setting(SettingId::VideoAntiAlias),
     OptionRow::Setting(SettingId::VideoMaxQueuedFrames),
-    // Lot HD-PACK (owner request): the game's Mesen HD pack in 2D (the 3D's comes when it is
-    // drawn).
-    OptionRow::Setting(SettingId::VideoHdPack2d),
-    // Lot BEZELS (owner request, 2026-11-27): the game's bezel, set for the game.
-    // Lot SCALING (owner request, 2026-11-27): the shape of a console pixel, set for the game.
-    OptionRow::Setting(SettingId::VideoPixelAspect),
+];
+
+/// *2D picture* of a game (owner request, 2026-11-29): the global page's rows a game may have,
+/// in its order.
+pub const GAME_PICTURE_2D_ROWS: [OptionRow; 9] = [
     OptionRow::Setting(SettingId::VideoScaling),
     OptionRow::Setting(SettingId::VideoScalingFillHeight),
     OptionRow::Setting(SettingId::VideoScanlines),
+    OptionRow::Setting(SettingId::VideoPixelAspect),
+    OptionRow::Setting(SettingId::VideoHdPack2d),
+    OptionRow::Overscan,
     OptionRow::Setting(SettingId::VideoBezel),
-    OptionRow::Setting(SettingId::VideoBezel3d),
     OptionRow::Setting(SettingId::VideoBezelRim),
+    OptionRow::Setting(SettingId::VideoBezel3d),
 ];
 
-/// *Advanced options › 3D rendering* of a game: the visual style, then its two pages.
-pub const GAME_3D_ROWS: [OptionRow; 3] = [
+/// *Signal & colours* of a game: the signal and the television (owner request, 2026-11-29: a
+/// game may want its own), then the palette.
+pub const GAME_SIGNAL_ROWS: [OptionRow; 3] = [
+    OptionRow::Signal,
+    OptionRow::Setting(SettingId::VideoTvModel),
+    OptionRow::Palette,
+];
+
+/// *3D rendering* of a game: the visual style and the shadows, the effects and the curvature,
+/// the backdrop lighting.
+pub const GAME_3D_ROWS: [OptionRow; 5] = [
     OptionRow::Setting(SettingId::RenderVisualStyle),
+    OptionRow::Shadows,
     OptionRow::Page(OptionsPage::EnhancedEffects),
     OptionRow::Page(OptionsPage::Geometry),
+    OptionRow::Setting(SettingId::RenderBackdropLighting),
 ];
 
 /// *3D rendering › Enhanced effects* of a game: the four switches of AMD-055 REQ-SCN-079.
@@ -119,22 +123,19 @@ pub const GAME_CURVATURE_ROWS: [OptionRow; 5] = [
     OptionRow::Setting(SettingId::SceneBend2dMode),
 ];
 
-/// *Advanced options › Light and shadows* of a game: the backdrop lighting of AMD-049
-/// REQ-SCN-075. The shadow switch is a main-screen row and the pixel shadows an Enhanced effect.
-pub const GAME_LIGHT_ROWS: [OptionRow; 1] = [OptionRow::Setting(SettingId::RenderBackdropLighting)];
+/// *Audio* of a game: the console's sound (owner request, 2026-11-29). The output device stays
+/// the device's.
+pub const GAME_AUDIO_ROWS: [OptionRow; 1] = [OptionRow::Setting(SettingId::AudioConsoleProfile)];
 
-/// *Advanced options › Emulation* of a game: the run-ahead, whose right value depends on each
-/// game's own lag. Q-103 still holds it at 0 for a profile whose scripts change the core.
-///
-/// KIRBY-MERGE added the second row, the smooth scrolling from the run-ahead: it spends one of
-/// the game's run-ahead frames, so it belongs where the run-ahead is and not on a page of its
-/// own. The branch had written both into a flat `GAME_ROWS` that RO-3 has since replaced; the
-/// run-ahead was already here.
-pub const GAME_EMULATION_ROWS: [OptionRow; 3] = [
+/// *Emulation* of a game: the engine, then the run-ahead, whose right value depends on each
+/// game's own lag (Q-103 still holds it at 0 for a profile whose scripts change the core), and
+/// the smooth scrolling that spends one of its frames, in 2D and in 3D.
+pub const GAME_EMULATION_ROWS: [OptionRow; 4] = [
     // The engine the game plays on (owner request, 2026-11-12), taken at the next load.
     OptionRow::Setting(SettingId::EmuEngine),
     OptionRow::Setting(SettingId::EmuRunAhead),
     OptionRow::Setting(SettingId::EmuSmoothScrollAhead),
+    OptionRow::Setting(SettingId::EmuSmoothScroll3d),
 ];
 
 /// The rows of `page` in the options of one **game**; empty for a page a game has not got.
@@ -143,23 +144,22 @@ pub const GAME_EMULATION_ROWS: [OptionRow; 3] = [
 pub const fn page_rows(page: OptionsPage) -> &'static [OptionRow] {
     match page {
         OptionsPage::Optimizations => &GAME_OPTIMIZATION_ROWS,
-        OptionsPage::Advanced => &GAME_ADVANCED_HUB,
         OptionsPage::Display => &GAME_DISPLAY_ROWS,
+        OptionsPage::Picture2d => &GAME_PICTURE_2D_ROWS,
+        OptionsPage::NesPicture => &GAME_SIGNAL_ROWS,
         OptionsPage::Rendering3d => &GAME_3D_ROWS,
         OptionsPage::EnhancedEffects => &GAME_EFFECTS_ROWS,
         OptionsPage::Geometry => &GAME_CURVATURE_ROWS,
-        OptionsPage::LightShadows => &GAME_LIGHT_ROWS,
+        OptionsPage::Audio => &GAME_AUDIO_ROWS,
         OptionsPage::Emulation => &GAME_EMULATION_ROWS,
-        // AUDIO-2: the choice of audio output belongs to the device, not to a game, so the Audio
-        // page is not on a game's hub at all.
-        OptionsPage::NesPicture
+        // Owner request, 2026-11-29: no hub any more, the game's pages are the global ones.
+        OptionsPage::Advanced
+        | OptionsPage::LightShadows
         | OptionsPage::Camera
-        | OptionsPage::Audio
         | OptionsPage::Shaders
         | OptionsPage::Touch
         | OptionsPage::PresetOptions
-        | OptionsPage::Widescreen
-        | OptionsPage::Picture2d => &[],
+        | OptionsPage::Widescreen => &[],
     }
 }
 
@@ -207,6 +207,8 @@ pub const fn row_settings(row: OptionRow) -> &'static [SettingId] {
         OptionRow::CatchUpLast3d => &[SettingId::EmuCatchUpLast3d],
         OptionRow::HalfRate3d => &[SettingId::VideoHalfRate3d],
         OptionRow::Region => &[SettingId::EmuAutoTvMode, SettingId::EmuTvMode],
+        // Owner request, 2026-11-29: the signal of a game.
+        OptionRow::Signal => &[SettingId::VideoCompositeSignal, SettingId::VideoSignalKind],
         OptionRow::TouchPad => &[SettingId::InputTouchPad],
         // The fourteen of RO-2 and the fifteenth of KIRBY-MERGE, each its own one setting. A
         // `Setting` row that is **not** one of them — the fifty-six of the console's global
@@ -232,7 +234,6 @@ pub const fn row_settings(row: OptionRow) -> &'static [SettingId] {
         | OptionRow::Render2d
         | OptionRow::Preset
         | OptionRow::WidescreenOn
-        | OptionRow::Signal
         | OptionRow::Switch(_)
         | OptionRow::HackDefault(_)
         | OptionRow::Reset => &[],
@@ -249,6 +250,10 @@ const fn one_setting(id: SettingId) -> &'static [SettingId] {
         // an option of the game beside it (owner request: a game whose own lag is two frames
         // takes run-ahead 2, smooth with the latency of 1).
         SettingId::EmuSmoothScrollAhead => &[SettingId::EmuSmoothScrollAhead],
+        // Owner request, 2026-11-29: the options a game was missing.
+        SettingId::EmuSmoothScroll3d => &[SettingId::EmuSmoothScroll3d],
+        SettingId::VideoTvModel => &[SettingId::VideoTvModel],
+        SettingId::AudioConsoleProfile => &[SettingId::AudioConsoleProfile],
         SettingId::VideoAntiAlias => &[SettingId::VideoAntiAlias],
         SettingId::VideoHdPack2d => &[SettingId::VideoHdPack2d],
         SettingId::VideoHdPack3d => &[SettingId::VideoHdPack3d],
@@ -359,16 +364,16 @@ impl GameOptionsModel {
     /// How many rows the main screen has ([`GAME_MAIN`]).
     pub const ROW_COUNT: usize = GAME_MAIN.len();
 
-    /// The row that opens the advanced options of the game. The three index constants are the
-    /// places of the three rows of [`GAME_MAIN`] other code has to reach by name; a unit test
-    /// holds each one to the row it stands for.
-    pub const ADVANCED_ROW: usize = 9;
+    /// The row that opens the first page of the game's options, *Display*. The three index
+    /// constants are the places of the three rows of [`GAME_MAIN`] other code has to reach by
+    /// name; a unit test holds each one to the row it stands for.
+    pub const ADVANCED_ROW: usize = 5;
 
     /// The row of the widescreen of the game.
-    pub const WIDESCREEN_ROW: usize = 6;
+    pub const WIDESCREEN_ROW: usize = 1;
 
-    /// The row that opens the hacks of the game, the last one.
-    pub const HACKS_ROW: usize = 10;
+    /// The row that opens the hacks of the game.
+    pub const HACKS_ROW: usize = 2;
 
     /// The index of the selected row: on the main screen 0 is "reset everything", on a page 0 is
     /// its first row.
@@ -940,7 +945,8 @@ mod tests {
     /// it back, and "Put everything back to global" clears the lot. Thirty until KIRBY-MERGE
     /// added the smooth scrolling from the run-ahead; thirty-one stepped since the engine row,
     /// thirty-two with the HD pack in 2D, thirty-four with the bezel and its rim, thirty-seven with
-    /// the pixel aspect and the scaling, thirty-eight with the bezel in 3D, thirty-nine with the scanlines.
+    /// the pixel aspect and the scaling, thirty-eight with the bezel in 3D, thirty-nine with the scanlines,
+    /// forty-three with the signal, the television, the 3D smooth scrolling and the sound (2026-11-29).
     #[test]
     fn ro_3_every_row_stores_its_own_value_and_goes_back_to_global() {
         let steppable: Vec<OptionRow> = all_game_rows()
@@ -948,7 +954,7 @@ mod tests {
             // own test above.
             .filter(|row| *row != OptionRow::Overscan)
             .collect();
-        assert_eq!(39, steppable.len(), "{steppable:?}");
+        assert_eq!(43, steppable.len(), "{steppable:?}");
         let mut model = model(GameOptions::new());
         for row in &steppable {
             let row = *row;
@@ -1001,29 +1007,23 @@ mod tests {
         model.select(GameOptionsModel::ADVANCED_ROW);
         assert!(!model.in_advanced());
         assert_eq!(
-            Some(OptionRow::Page(OptionsPage::Advanced)),
+            Some(OptionRow::Page(OptionsPage::Display)),
             model.selected_row()
         );
-        assert_eq!(None, model.handle(PadButton::A));
-        assert!(model.in_advanced());
-        assert_eq!(0, model.selected_index());
-        assert_eq!(GAME_ADVANCED_HUB.len(), model.row_count());
-
-        // Down the hub to *3D rendering*, then into *Enhanced effects*: three levels.
+        // Down the main screen to *3D rendering*, then into *Enhanced effects*: two levels.
         while model.selected_row() != Some(OptionRow::Page(OptionsPage::Rendering3d)) {
             model.handle(PadButton::Down);
         }
+        let opened = model.selected_index();
         model.handle(PadButton::A);
+        assert!(model.in_advanced());
+        assert_eq!(GAME_3D_ROWS.len(), model.row_count());
         while model.selected_row() != Some(OptionRow::Page(OptionsPage::EnhancedEffects)) {
             model.handle(PadButton::Down);
         }
         model.handle(PadButton::A);
         assert_eq!(
-            vec![
-                OptionsPage::Advanced,
-                OptionsPage::Rendering3d,
-                OptionsPage::EnhancedEffects
-            ],
+            vec![OptionsPage::Rendering3d, OptionsPage::EnhancedEffects],
             model.path()
         );
 
@@ -1054,9 +1054,8 @@ mod tests {
             Some(OptionRow::Page(OptionsPage::Rendering3d)),
             model.selected_row()
         );
-        assert_eq!(None, model.handle(PadButton::B));
         assert!(!model.in_advanced());
-        assert_eq!(GameOptionsModel::ADVANCED_ROW, model.selected_index());
+        assert_eq!(opened, model.selected_index());
         assert_eq!(GameOptionsModel::ROW_COUNT, model.row_count());
         // And B again leaves the screen, as it always did.
         assert_eq!(Some(GameOptionsCommand::Close), model.handle(PadButton::B));
@@ -1075,30 +1074,14 @@ mod tests {
         }
     }
 
-    /// RO-3 §2: the main screen is the owner's mockup, row for row — the widescreen between the
-    /// overscan and the region, the hacks last — and the three index constants name the three
-    /// rows they stand for.
+    /// Owner request, 2026-11-29: the main screen is the game's own entries, its region and
+    /// volume, then the global options' pages; the three index constants name the rows they
+    /// stand for.
     #[test]
     fn ro_3_the_main_screen_is_the_mockups() {
+        assert_eq!(12, GameOptionsModel::ROW_COUNT);
         assert_eq!(
-            [
-                GameRow::ResetAll,
-                GameRow::Option(OptionRow::Volume),
-                GameRow::Option(OptionRow::RenderScale),
-                GameRow::Option(OptionRow::Shadows),
-                GameRow::Option(OptionRow::Palette),
-                GameRow::Option(OptionRow::Overscan),
-                GameRow::Widescreen,
-                GameRow::Option(OptionRow::Region),
-                GameRow::Option(OptionRow::Page(OptionsPage::Optimizations)),
-                GameRow::Option(OptionRow::Page(OptionsPage::Advanced)),
-                GameRow::Hacks,
-            ],
-            GAME_MAIN
-        );
-        assert_eq!(11, GameOptionsModel::ROW_COUNT);
-        assert_eq!(
-            GameRow::Option(OptionRow::Page(OptionsPage::Advanced)),
+            GameRow::Option(OptionRow::Page(OptionsPage::Display)),
             GAME_MAIN[GameOptionsModel::ADVANCED_ROW]
         );
         assert_eq!(
@@ -1124,17 +1107,15 @@ mod tests {
         go_to(&mut model, GAME_CURVATURE_ROWS[0]);
         assert_eq!(Some(GameOptionsCommand::Save), model.handle(PadButton::A));
         assert!(model.is_own(GAME_CURVATURE_ROWS[0]));
-        assert_eq!(1, model.own_count(OptionsPage::Advanced));
         assert_eq!(1, model.own_count(OptionsPage::Rendering3d));
         assert_eq!(1, model.own_count(OptionsPage::Geometry));
         assert_eq!(0, model.own_count(OptionsPage::Display));
         assert_eq!(0, model.own_count(OptionsPage::Optimizations));
-        assert!(model.own_count_text(OptionsPage::Advanced).contains('1'));
+        assert!(model.own_count_text(OptionsPage::Rendering3d).contains('1'));
 
-        // A second, on another page of the hub: the hub counts two, each page its own one.
+        // A second, on another page: each page counts its own one.
         go_to(&mut model, OptionRow::ShowFps);
         assert_eq!(Some(GameOptionsCommand::Save), model.handle(PadButton::A));
-        assert_eq!(2, model.own_count(OptionsPage::Advanced));
         assert_eq!(1, model.own_count(OptionsPage::Display));
         assert_eq!(1, model.own_count(OptionsPage::Rendering3d));
 
@@ -1158,7 +1139,7 @@ mod tests {
                 page.game_rows().len()
             );
         }
-        assert_eq!(OptionsPage::NesPicture.game_rows(), []);
+        assert_eq!(OptionsPage::Advanced.game_rows(), []);
         assert_eq!(OptionsPage::Camera.game_rows(), []);
     }
 }
