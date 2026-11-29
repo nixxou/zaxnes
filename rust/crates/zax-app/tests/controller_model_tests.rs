@@ -3,6 +3,7 @@
 //! nobody), the keyboard beside player one's pad, the events of an unplugged pad, and
 //! `input.json` schema 2 with its reading of schema 1.
 #![allow(clippy::expect_used, clippy::unwrap_used)] // test code
+#![allow(clippy::too_many_lines, clippy::assert_is_empty)] // one scenario per test
 
 mod common;
 
@@ -94,7 +95,10 @@ fn a_new_pad_gets_the_bindings_of_its_type() {
         button(pad_map::NORTH)
     );
     assert!(!xbox.get_action(InputAction::QUICK_SAVE).is_bound());
-    assert_eq!(bindings.pad_type_of("dualsense"), Some(PadType::PlayStation));
+    assert_eq!(
+        bindings.pad_type_of("dualsense"),
+        Some(PadType::PlayStation)
+    );
     assert!(!bindings.has_exceptions("DualSense"));
     assert!(!bindings.has_exceptions("Xbox Pad"));
 }
@@ -185,7 +189,9 @@ fn a_pad_keeps_its_exceptions_on_top_of_its_type() {
     assert_eq!(bindings.exceptions("First").len(), 2);
     // A pad of another type is not concerned.
     assert_eq!(
-        bindings.type_set(PadType::Generic).get_action(InputAction::START),
+        bindings
+            .type_set(PadType::Generic)
+            .get_action(InputAction::START),
         button(pad_map::START)
     );
 
@@ -237,7 +243,10 @@ fn the_face_layout_of_a_type_places_a_and_b() {
     assert!(bindings.type_changes(PadType::Xbox).is_empty());
     assert!(!bindings.has_exceptions("Pad"));
     assert_eq!(
-        bindings.find_gamepad("Pad").unwrap().get_action(InputAction::A),
+        bindings
+            .find_gamepad("Pad")
+            .unwrap()
+            .get_action(InputAction::A),
         button(pad_map::SOUTH)
     );
     assert_eq!(a_and_b(&bindings, PadType::PlayStation), east_south);
@@ -671,9 +680,8 @@ fn a_schema_1_file_becomes_types_and_exceptions() {
     let mut mystery = console.clone();
     mystery.set_action(InputAction::SELECT, button(pad_map::LEFT_STICK));
     mystery.set_action(InputAction::ZOOM_IN, PhysicalControl::NONE);
-    let mut raw = zax_app::input::BindingSet::new(
-        zax_app::input::binding_target::BindingDeviceKind::Gamepad,
-    );
+    let mut raw =
+        zax_app::input::BindingSet::new(zax_app::input::binding_target::BindingDeviceKind::Gamepad);
     raw.set_action(InputAction::A, button(9));
     let file = serde_json::json!({
         "schemaVersion": 1,

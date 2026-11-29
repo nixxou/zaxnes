@@ -187,8 +187,8 @@ fn read_former_gamepads(root: &Map<String, Value>, bindings: &mut InputBindings)
         // The set is read whole: a remembered set is authoritative and must not be mixed with
         // the §4.3 defaults (REQ-INP-025). The file does not say whether the pad had a mapping:
         // only a name that gives a type away settles it now, the pad itself does otherwise.
-        let named = Some(pad_type::classify(identity, "", true))
-            .filter(|kind| *kind != PadType::Generic);
+        let named =
+            Some(pad_type::classify(identity, "", true)).filter(|kind| *kind != PadType::Generic);
         bindings.insert_loaded_gamepad(identity, None, read_set(entries));
         if let Some(kind) = named {
             bindings.gamepad_of_type_mut(identity, kind);

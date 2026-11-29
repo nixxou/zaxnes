@@ -58,14 +58,22 @@ pub struct InputBindings {
     keyboard_plays_player_one: bool,
     pause_on_unplug: bool,
     structure_revision: u64,
-    /// Whether the pads get the handheld defaults (`default_bindings::handheld_gamepad_set`).
-    handheld: bool,
-    /// Whether those defaults go by the positions of a handheld's buttons rather than by their
-    /// labels (the desktop, `default_bindings::create_desktop_console_gamepad`).
-    positional: bool,
-    /// Whether the handheld defaults also hold the rollback (the Android package,
-    /// `default_bindings::create_android_gamepad`).
-    android: bool,
+    device: DeviceDefaults,
+}
+
+/// The device whose defaults the pads get.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DeviceDefaults {
+    /// None chosen yet: the table of SPEC-08 §4.3 (`default_bindings::create_gamepad`).
+    Standard,
+    /// A handheld console (`default_bindings::handheld_gamepad_set`).
+    Handheld,
+    /// The Android package: the handheld's and the rollback
+    /// (`default_bindings::create_android_gamepad`).
+    Android,
+    /// The desktop, which plays as its console mode: the handheld's by the positions of its
+    /// buttons rather than by their labels (`default_bindings::create_desktop_console_gamepad`).
+    DesktopConsole,
 }
 
 impl Default for InputBindings {
@@ -118,9 +126,7 @@ impl InputBindings {
             keyboard_plays_player_one: true,
             pause_on_unplug: true,
             structure_revision: 0,
-            handheld: false,
-            positional: false,
-            android: false,
+            device: DeviceDefaults::Standard,
         }
     }
 
@@ -129,7 +135,7 @@ impl InputBindings {
     /// player changed is kept.
     pub fn use_handheld_defaults(&mut self) {
         let former = [default_bindings::create_gamepad(true)];
-        self.switch_defaults(&former, |bindings| bindings.handheld = true);
+        self.switch_defaults(&former, DeviceDefaults::Handheld);
     }
 
     /// Gives the pads the defaults of the Android package from now on: the handheld's and the
@@ -141,10 +147,7 @@ impl InputBindings {
             default_bindings::create_gamepad(true),
             default_bindings::create_handheld_gamepad(true),
         ];
-        self.switch_defaults(&former, |bindings| {
-            bindings.handheld = true;
-            bindings.android = true;
-        });
+        self.switch_defaults(&former, DeviceDefaults::Android);
     }
 
     /// Gives the pads the defaults of the desktop's console mode from now on: those of a
@@ -164,16 +167,13 @@ impl InputBindings {
             default_bindings::create_former_desktop_console_gamepad(true),
             by_labels,
         ];
-        self.switch_defaults(&former, |bindings| {
-            bindings.handheld = true;
-            bindings.positional = true;
-        });
+        self.switch_defaults(&former, DeviceDefaults::DesktopConsole);
     }
 
-    /// Changes the defaults of the device through `enter`. A pad type still at its defaults, or
+    /// Changes the defaults of the device to those of `device`. A pad type still at its defaults, or
     /// at one of the `former` ones, takes the new defaults; a pad without exceptions, or still at
     /// a `former` default, follows its type; everything the player changed is kept.
-    fn switch_defaults(&mut self, former: &[BindingSet], enter: impl FnOnce(&mut Self)) {
+    fn switch_defaults(&mut self, former: &[BindingSet], device: DeviceDefaults) {
         let is_former = |set: &BindingSet| former.iter().any(|default| same_bindings(set, default));
         let type_follows = PAD_TYPES.map(|pad_type| {
             let set = &self.types[type_index(pad_type)].set;
@@ -190,7 +190,7 @@ impl InputBindings {
                     })
             })
             .collect();
-        enter(self);
+        self.device = device;
         for (pad_type, follows) in PAD_TYPES.into_iter().zip(type_follows) {
             if follows {
                 let defaults = self.default_type_set(pad_type);
@@ -215,14 +215,13 @@ impl InputBindings {
 
     /// The default set of a `standard` pad (or an empty one) on this device.
     fn default_gamepad(&self, standard: bool) -> BindingSet {
-        if self.positional {
-            default_bindings::create_desktop_console_gamepad(standard)
-        } else if self.android {
-            default_bindings::create_android_gamepad(standard)
-        } else if self.handheld {
-            default_bindings::create_handheld_gamepad(standard)
-        } else {
-            default_bindings::create_gamepad(standard)
+        match self.device {
+            DeviceDefaults::DesktopConsole => {
+                default_bindings::create_desktop_console_gamepad(standard)
+            }
+            DeviceDefaults::Android => default_bindings::create_android_gamepad(standard),
+            DeviceDefaults::Handheld => default_bindings::create_handheld_gamepad(standard),
+            DeviceDefaults::Standard => default_bindings::create_gamepad(standard),
         }
     }
 
@@ -236,7 +235,7 @@ impl InputBindings {
         }
         let layout = self.types[type_index(pad_type)]
             .layout
-            .or(self.positional.then_some(FaceLayout::ByPosition));
+            .or((self.device == DeviceDefaults::DesktopConsole).then_some(FaceLayout::ByPosition));
         if let Some(layout) = layout {
             let (a, b) = face_controls(pad_type, layout);
             set.set_action(InputAction::A, a);
@@ -334,13 +333,13 @@ impl InputBindings {
     /// what the device's defaults do.
     #[must_use]
     pub fn face_layout(&self, pad_type: PadType) -> FaceLayout {
-        self.types[type_index(pad_type)]
-            .layout
-            .unwrap_or(if self.positional {
+        self.types[type_index(pad_type)].layout.unwrap_or(
+            if self.device == DeviceDefaults::DesktopConsole {
                 FaceLayout::ByPosition
             } else {
                 FaceLayout::ByLabel
-            })
+            },
+        )
     }
 
     /// Whether the player chose the face layout of `pad_type`, rather than the device.
@@ -394,7 +393,12 @@ impl InputBindings {
             .into_iter()
             .map(|(axis, direction, action)| (PhysicalControl::axis(axis, direction), action))
             .filter(move |(half, _)| {
-                pad.is_some_and(|pad| pad.set.bindings().iter().all(|(_, control)| control != half))
+                pad.is_some_and(|pad| {
+                    pad.set
+                        .bindings()
+                        .iter()
+                        .all(|(_, control)| control != half)
+                })
             })
     }
 
@@ -619,7 +623,7 @@ impl InputBindings {
     pub fn auto_priority(&self) -> &[PadType] {
         match &self.auto_priority {
             Some(priority) => priority,
-            None if self.handheld => &DEFAULT_AUTO_PRIORITY,
+            None if self.device != DeviceDefaults::Standard => &DEFAULT_AUTO_PRIORITY,
             None => &[],
         }
     }

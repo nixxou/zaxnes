@@ -143,7 +143,9 @@ pub fn overlay(
 ) -> Vec<(BindingTarget, PhysicalControl)> {
     let mut bindings: Vec<(BindingTarget, PhysicalControl)> = base.bindings().to_vec();
     for (target, control) in changes {
-        let position = bindings.iter().position(|(candidate, _)| candidate == target);
+        let position = bindings
+            .iter()
+            .position(|(candidate, _)| candidate == target);
         match (position, control.is_bound()) {
             (Some(position), true) => bindings[position].1 = *control,
             (Some(position), false) => {
