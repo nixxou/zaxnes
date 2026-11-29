@@ -11,6 +11,8 @@ pub mod compose;
 pub mod files;
 pub mod image;
 pub mod pack;
+#[cfg(all(not(target_arch = "wasm32"), not(feature = "rayon")))]
+mod scoped;
 
 pub use compose::{compose, FrameInput};
 pub use files::{FolderFiles, MemoryFiles, PackFiles};

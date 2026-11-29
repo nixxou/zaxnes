@@ -23,6 +23,10 @@ frontends.
   button are the keyboard's **5**, **6** and **9** (MAME's keys, and the application's), and
   pad 1's L3 / R3 for the coins.
 - The frontend's cheats (Game Genie, Pro Action Replay, RAM writes).
+- **HD packs** (Mesen's `hires.txt` packs) in 2D, with the option *HD pack* (2D picture page):
+  the pack is a folder in `<RetroArch system folder>/Zaxnes/hdpacks`, named like the ROM (its
+  tags may be left out; the No-Intro names the game database knows for the ROM count too). The
+  picture grows by the pack's scale (up to 4). Not during the 120 Hz smooth scrolling.
 - The **120 Hz smooth scrolling** of the application, for a display at 120 Hz (below).
 
 ## 3D

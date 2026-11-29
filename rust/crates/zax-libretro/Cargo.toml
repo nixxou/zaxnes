@@ -19,6 +19,8 @@ zax-nes = { path = "../zax-nes" }
 zax-engine3d = { path = "../zax-engine3d" }
 zax-profiles = { path = "../zax-profiles" }
 zax-gamedb = { path = "../zax-gamedb" }
+# Without rayon: the frontend unloads the core, which rayon's threads would outlive.
+zax-hdpacks = { path = "../zax-hdpacks", default-features = false }
 zax-render = { path = "../zax-render" }
 zax-scripting = { path = "../zax-scripting" }
 zax-settings = { path = "../zax-settings" }

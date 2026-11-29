@@ -956,7 +956,13 @@ fn hack_list(core: &Core) -> Vec<zax_nes::builtin_patches::HackOption> {
 
 fn av_info(core: Option<&Core>) -> SystemAvInfo {
     let (width, height, max, aspect, fps) = core.map_or(
-        (256, 240, (MAX_WIDTH, MAX_HEIGHT), 4.0 / 3.0, 60.098_8),
+        (
+            256,
+            240,
+            (MAX_WIDTH, MAX_HEIGHT * crate::hd_pack::MAX_SCALE),
+            4.0 / 3.0,
+            60.098_8,
+        ),
         |core| {
             if core.is_three_d() {
                 let (width, height) = core.three_d_size();
@@ -967,7 +973,8 @@ fn av_info(core: Option<&Core>) -> SystemAvInfo {
                 (
                     width,
                     height,
-                    (MAX_WIDTH, MAX_HEIGHT),
+                    // An HD pack's picture grows by its scale (lot LIBRETRO-MORE).
+                    (MAX_WIDTH, MAX_HEIGHT * crate::hd_pack::MAX_SCALE),
                     core.aspect_ratio(),
                     core.frames_per_second(),
                 )
@@ -1126,6 +1133,21 @@ fn input_word(frontend: &Frontend) -> u16 {
     word
 }
 
+/// Lot LIBRETRO-MORE: looks for the game's HD pack once it is asked for, and logs its reading.
+fn follow_hd_pack(core: &mut Core) {
+    if core.hd_pack_wanted() {
+        let found = system_directory().and_then(|system| core.start_hd_pack(&system));
+        if let Some(text) = found {
+            log(LOG_ERROR, &text);
+        }
+    }
+    match core.poll_hd_pack() {
+        Some(Ok(text)) => log(LOG_INFO, &text),
+        Some(Err(text)) => log(LOG_ERROR, &text),
+        None => {}
+    }
+}
+
 /// The VS. System cabinet's coins and service button, as levels: the keyboard's 5, 6 and 9 or
 /// pad 1's L3 and R3 (lot LIBRETRO-MORE, owner request 2026-11-29). Nothing for a NES game.
 fn feed_cabinet(frontend: &Frontend, core: &mut Core) {
@@ -1278,6 +1300,7 @@ pub extern "C" fn retro_run() {
         let mut word = input_word(&frontend);
         aim_zappers(&frontend, core, &mut word);
         feed_cabinet(&frontend, core);
+        follow_hd_pack(core);
         core.run(word);
         #[allow(clippy::cast_possible_truncation)] // A frame's length.
         let seconds = (1.0 / core.frames_per_second()) as f32;

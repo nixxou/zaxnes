@@ -66,6 +66,8 @@ pub struct Options {
     pub sbs_strength: f32,
     /// A Famicom 3D System game's two pictures in 2D, 0 the left one alone, 1 Half, 2 Full.
     pub sbs_famicom: u8,
+    /// The game's Mesen HD pack, in 2D (lot LIBRETRO-MORE).
+    pub hd_pack: bool,
     /// The render settings of the 3D (at once).
     pub render: crate::three_d::RenderOptions,
     /// The console's settings: core variant and hardware (most at the next load).
@@ -118,6 +120,7 @@ impl Default for Options {
             sbs_3d: 0,
             sbs_strength: 1.0,
             sbs_famicom: 1,
+            hd_pack: false,
             render: crate::three_d::RenderOptions::default(),
             machine: crate::machine::Machine::default(),
             picture: crate::picture::Picture::default(),
@@ -194,6 +197,12 @@ pub struct Core {
     eye_sizes: [(u32, u32); 2],
     /// Both eyes side by side, twice as wide.
     sbs_frame: Vec<u32>,
+    /// The game's HD pack, and what it is looked for by: the ROM's name, data CRC, CHR ROM.
+    hd: crate::hd_pack::HdPacks,
+    rom_name: String,
+    data_crc: u32,
+    chr_rom: Vec<u8>,
+    hd_looked: bool,
     /// The colour indexes (still sprites left out) of the frame before and of the frame just
     /// run, 256 wide, for the smooth scrolling's edge (owner rule, 2026-11-28, as the app).
     edge_frames: [Vec<u8>; 2],
@@ -269,6 +278,11 @@ impl Core {
             eyes: [Vec::new(), Vec::new()],
             eye_sizes: [(0, 0); 2],
             sbs_frame: Vec::new(),
+            hd: crate::hd_pack::HdPacks::default(),
+            rom_name: name.to_owned(),
+            data_crc: zax_nes::builtin_patches::data_crc(image),
+            chr_rom: crate::hd_pack::chr_rom(image).to_vec(),
+            hd_looked: false,
             edge_frames: [Vec::new(), Vec::new()],
             rows: 240,
             composite: zax_nes::composite::RowDecoder::default(),
@@ -570,6 +584,25 @@ impl Core {
     /// Takes the disk out of the drive.
     pub fn eject_disk(&mut self) {
         self.nes.eject_disk();
+    }
+
+    /// Whether the HD pack is asked for and was not looked for yet.
+    #[must_use]
+    pub fn hd_pack_wanted(&self) -> bool {
+        self.options.hd_pack && !self.hd_looked
+    }
+
+    /// Looks for the game's HD pack in `system`'s pack folder and starts reading it; what
+    /// happened, for the log.
+    pub fn start_hd_pack(&mut self, system: &std::path::Path) -> Option<String> {
+        self.hd_looked = true;
+        let chr = std::mem::take(&mut self.chr_rom);
+        self.hd.start(system, &self.rom_name, self.data_crc, chr)
+    }
+
+    /// Takes the HD pack once it is read; what happened, for the log.
+    pub fn poll_hd_pack(&mut self) -> Option<Result<String, String>> {
+        self.hd.poll()
     }
 
     /// Whether the game is a VS. System's: it then has coin slots and a service button.
@@ -940,6 +973,19 @@ impl Core {
         self.shown_area = (x, y, width, height, full_width, rows);
         self.frame.clear();
         let (x, width, full_width) = (x as usize, width as usize, full_width as usize);
+        if self.options.hd_pack && !self.smooth() {
+            let mut rgb = [[0u8; 3]; 64];
+            for (index, colour) in rgb.iter_mut().enumerate() {
+                let nes = zax_engine3d::palette::nes_color(index);
+                *colour = [nes.r, nes.g, nes.b];
+            }
+            let size = (full_width, rows as usize);
+            if let Some(scale) = self.hd.compose(&self.nes, &self.indices, size, &rgb) {
+                let area = (x, y as usize, width, height as usize);
+                self.frame_from_hd(scale as usize, area, full_width);
+                return;
+            }
+        }
         if let Some((_, frozen)) = self.options.picture.composite() {
             let phase = self.nes.video_phase();
             // Frozen: every frame at the same phase (the 2C07's does not crawl anyway).
@@ -987,6 +1033,24 @@ impl Core {
             );
         }
         self.draw_crosshairs();
+    }
+
+    /// The frame from the HD picture just drawn, the shown `area` (left, top, width, height in
+    /// NES pixels of the `full_width` picture) at `scale`; no crosshair (the aim is read in NES
+    /// pixels, a Zapper game rarely has a pack).
+    fn frame_from_hd(&mut self, scale: usize, (x, y, width, height): Areas, full_width: usize) {
+        let row_pixels = full_width * scale;
+        for row in (y * scale..).take(height * scale) {
+            let start = (row * row_pixels + x * scale) * 4;
+            let end = start + width * scale * 4;
+            if let Some(pixels) = self.hd.rgba.get(start..end) {
+                self.frame.extend(pixels.chunks_exact(4).map(|rgba| {
+                    (u32::from(rgba[0]) << 16) | (u32::from(rgba[1]) << 8) | u32::from(rgba[2])
+                }));
+            }
+        }
+        self.width = u32::try_from(width * scale).unwrap_or(self.width);
+        self.height = u32::try_from(height * scale).unwrap_or(self.height);
     }
 
     fn make_sound(&mut self) {
@@ -1489,6 +1553,9 @@ fn palette_colours() -> [u32; 64] {
     }
     colours
 }
+
+/// A part of a picture: left, top, width, height.
+type Areas = (usize, usize, usize, usize);
 
 /// Lot SBS: a point of the whole side by side picture (0 to 1 across and down) as the point of
 /// the eye it falls in.

@@ -133,16 +133,21 @@ pub fn palette_of(record: &TileRecord, palette: &PaletteSnapshot) -> [u8; 4] {
 #[derive(Debug, Clone, Copy)]
 struct Margins(i32, i32);
 
-/// Runs `draw` on each `chunk`-long piece of `out` with its number, over the cores (rayon), in
-/// order on a target without threads.
+/// Runs `draw` on each `chunk`-long piece of `out` with its number, over the cores (rayon, or
+/// without it threads joined before returning), in order on a target without threads.
 fn for_each_chunk<T: Send>(out: &mut [T], chunk: usize, draw: &(dyn Fn(usize, &mut [T]) + Sync)) {
     let chunk = chunk.max(1);
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "rayon"))]
     {
         use rayon::prelude::*;
         out.par_chunks_mut(chunk)
             .enumerate()
             .for_each(|(at, piece)| draw(at, piece));
+    }
+    #[cfg(all(not(target_arch = "wasm32"), not(feature = "rayon")))]
+    {
+        let pieces: Vec<(usize, &mut [T])> = out.chunks_mut(chunk).enumerate().collect();
+        crate::scoped::for_each_part(pieces, |(at, piece)| draw(at, piece));
     }
     #[cfg(target_arch = "wasm32")]
     for (at, piece) in out.chunks_mut(chunk).enumerate() {

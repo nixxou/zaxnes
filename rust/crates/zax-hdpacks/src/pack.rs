@@ -279,8 +279,11 @@ impl HdPack {
     /// decoded the first time it is drawn, a pause in the game. The pictures only backgrounds use
     /// (the large ones) are left to be decoded when drawn.
     pub fn decode_tile_pictures(&self) {
-        let backgrounds: std::collections::HashSet<usize> =
-            self.backgrounds.iter().map(|background| background.image).collect();
+        let backgrounds: std::collections::HashSet<usize> = self
+            .backgrounds
+            .iter()
+            .map(|background| background.image)
+            .collect();
         let mut tiles: Vec<usize> = self
             .rules
             .values()
@@ -296,11 +299,13 @@ impl HdPack {
                 let _ = picture.get();
             }
         };
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(all(not(target_arch = "wasm32"), feature = "rayon"))]
         {
             use rayon::prelude::*;
             tiles.par_iter().for_each(decode);
         }
+        #[cfg(all(not(target_arch = "wasm32"), not(feature = "rayon")))]
+        crate::scoped::for_each_part(tiles.iter().collect(), decode);
         #[cfg(target_arch = "wasm32")]
         tiles.iter().for_each(decode);
     }

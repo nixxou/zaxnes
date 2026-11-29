@@ -56,3 +56,14 @@ template profile, known to the database with no game on purpose.
   side by side (or the left alone); not during the 120 Hz smoothing. Tests
   `a_famicom_3d_system_game_shows_its_two_eyes_side_by_side` (synthetic game flipping OUT1) and
   `side_by_side_gives_the_frontend_both_eyes`; RetroArch: SMB1 Full SBS 2560x720, two eyes.
+- Step 3: HD packs in 2D (`src/hd_pack.rs`): option `zaxnes_hd_pack` (off), a folder with a
+  `hires.txt` in `<system>/Zaxnes/hdpacks` named like the ROM (exact, then tags cut, then a
+  single prefix; No-Intro names from the game database too), read on its own thread, composed
+  by `zax_hdpacks` each 2D frame (not with the 120 Hz smoothing), the shown area cut from the HD
+  picture; max height x4. A panic in the drawing turns the pack off and logs instead of
+  aborting the frontend. **rayon left out of the core** (`zax-hdpacks` feature `rayon`, default
+  on for the app): with it RetroArch crashed (C0000409 / segfaults, 3 of 3 runs, then 2 of 10),
+  the global pool's threads outliving the library the frontend unloads; the core now shares a
+  frame among threads joined before it returns (`zax_hdpacks::scoped`): 0 of 10. Tests
+  `the_pack_named_like_the_rom_is_found`, `an_hd_pack_draws_the_picture_at_its_scale`
+  (ZAXNES_HD_PACK = the PoC Castlevania pack); RetroArch: Castlevania 1024x960.

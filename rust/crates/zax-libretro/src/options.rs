@@ -91,6 +91,8 @@ const ASPECT: &str = "zaxnes_3d_aspect";
 /// Lot SBS in the core (LIBRETRO-MORE): the 3D seen by two eyes, side by side.
 const SBS_3D: &str = "zaxnes_sbs_3d";
 const SBS_STRENGTH: &str = "zaxnes_sbs_3d_strength";
+/// Lot LIBRETRO-MORE: the Mesen HD pack of the game, in 2D.
+const HD_PACK: &str = "zaxnes_hd_pack";
 /// The two pictures a Famicom 3D System game draws for its glasses, side by side (2D).
 const SBS_FAMICOM: &str = "zaxnes_sbs_famicom_3d";
 /// Off, Half SBS (each eye squeezed into half the width), Full SBS (each eye at full size).
@@ -589,6 +591,16 @@ pub fn declarations(hacks: &[HackOption]) -> Vec<Declaration> {
             "The shape of a console pixel in 2D: Auto is the one the console's signal gave it on \n             a television for the game's region (8:7 in NTSC, about 1.386 in PAL); Square pixels \n             is the picture as the console draws it. A widescreen game fills the same width \n             with fewer columns when its pixels are wider.",
         )
         .values(PIXEL_ASPECTS.map(|(name, _)| name)),
+        Declaration::new(
+            HD_PACK,
+            "HD pack",
+            "HD pack",
+            "image",
+            "The game's Mesen HD pack in 2D: a folder holding its hires.txt in the system \
+             folder's Zaxnes/hdpacks, named like the ROM. The picture grows by the pack's scale. \
+             Not during the 120 Hz smooth scrolling.",
+        )
+        .switch(false),
         {
             let mut famicom = Declaration::new(
                 SBS_FAMICOM,
@@ -1168,6 +1180,7 @@ fn read_explicit(value: &dyn Fn(&str) -> Option<String>, hacks: &[HackOption]) -
         sbs_3d: layout(value(SBS_3D), defaults.sbs_3d),
         sbs_strength: strength(value(SBS_STRENGTH), defaults.sbs_strength),
         sbs_famicom: layout(value(SBS_FAMICOM), defaults.sbs_famicom),
+        hd_pack: enabled(HD_PACK, defaults.hd_pack),
         three_d_aspect: match value(ASPECT).as_deref() {
             Some("4:3") => ThreeDAspect::FourThree,
             Some("Widescreen ratio") => ThreeDAspect::Widescreen,

@@ -2940,6 +2940,7 @@ dependencies = [
  "zax-core-api",
  "zax-engine3d",
  "zax-gamedb",
+ "zax-hdpacks",
  "zax-nes",
  "zax-profiles",
  "zax-render",
