@@ -791,7 +791,8 @@ impl HandheldUi {
 
     /// One frame of input: the exit combination, the menu button and the presses of the screen.
     pub fn update(&mut self, pad: &PadState, seconds: f32, frame: &mut UiFrame<'_>) {
-        self.confirming = frame.host.pending_confirmation().is_some();
+        self.confirming =
+            frame.host.pending_confirmation().is_some() || frame.host.bezel_window().is_some();
         self.take_launch_request(seconds, frame.host);
         self.follow_the_game(frame.host);
         self.update_combo(pad, seconds, frame.host);
@@ -1278,6 +1279,18 @@ impl HandheldUi {
         }
     }
 
+    /// Lot BEZELS: while the download of every bezel shows its window, B (or A) cancels it, then
+    /// closes the window; returns whether the window took the press.
+    fn press_bezel_window(button: PadButton, host: &mut AppHost) -> bool {
+        if host.bezel_window().is_none() {
+            return false;
+        }
+        if matches!(button, PadButton::A | PadButton::B | PadButton::Menu) {
+            host.bezel_window_button();
+        }
+        true
+    }
+
     /// One press of a button of the pad on the screen shown.
     fn press_button(&mut self, button: PadButton, frame: &mut UiFrame<'_>) {
         // A question of the host (a save state made with the built-in patches set the other
@@ -1299,6 +1312,9 @@ impl HandheldUi {
                 PadButton::B | PadButton::Menu => frame.host.cancel_pending(),
                 _ => {}
             }
+            return;
+        }
+        if Self::press_bezel_window(button, frame.host) {
             return;
         }
         // The press that ends a capture bound the button: it is not a press of the screen.

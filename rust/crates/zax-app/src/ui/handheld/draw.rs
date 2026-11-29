@@ -755,6 +755,8 @@ impl HandheldUi {
         }
         if let Some(question) = ZaxUi::confirmation(frame.host) {
             self.draw_confirmation(ui, question);
+        } else if let Some(window) = frame.host.bezel_window() {
+            self.draw_bezel_window(ui, window);
         }
         self.draw_exit_hold(ui);
         let margin = self.metrics.hint_band() + self.metrics.padding;
@@ -1797,6 +1799,106 @@ impl HandheldUi {
             ]);
         } else {
             painter.hint_texts(&[("A", question.confirm_label()), ("B", cancel)]);
+        }
+    }
+
+    /// Lot BEZELS: the download of every bezel over the screen, its bar and counts; B cancels it,
+    /// then closes the window once it is over.
+    fn draw_bezel_window(&self, ui: &Ui, window: crate::emulation::host::BezelWindow) {
+        let size = ui.io().display_size;
+        let metrics = &self.metrics;
+        let Some(_window) = full_screen_over(ui, "##bezels", [0.0, 0.0, 0.0, 0.75]) else {
+            return;
+        };
+        self.zones.borrow_mut().clear();
+        let painter = self.painter(ui);
+        let width = (size[0] - 4.0 * metrics.padding).min(metrics.font * 26.0);
+        let left = (size[0] - width) * 0.5;
+        let top = size[1] * 0.2;
+        let bottom = size[1] - metrics.hint_band() - 2.0 * metrics.padding;
+        painter
+            .list
+            .add_rect([left, top], [left + width, bottom], PANEL)
+            .filled(true)
+            .rounding(metrics.padding)
+            .build();
+        {
+            let _heading = painter.heading.map(|font| ui.push_font(font));
+            painter.text(
+                left + metrics.padding,
+                top + metrics.padding,
+                FOCUS,
+                &strings::get(keys::BEZELS_WINDOW_TITLE),
+            );
+        }
+        // The bar, its count in the middle.
+        let bar_top = top + metrics.title_band();
+        let (bar_left, bar_right) = (left + metrics.padding, left + width - metrics.padding);
+        #[allow(clippy::cast_precision_loss)] // a few thousand
+        let fraction = if window.total == 0 {
+            1.0
+        } else {
+            window.done as f32 / window.total as f32
+        };
+        painter
+            .list
+            .add_rect([bar_left, bar_top], [bar_right, bar_top + metrics.row], DIM)
+            .build();
+        painter
+            .list
+            .add_rect(
+                [bar_left, bar_top],
+                [
+                    bar_left + (bar_right - bar_left) * fraction,
+                    bar_top + metrics.row,
+                ],
+                FOCUS,
+            )
+            .filled(true)
+            .build();
+        let count = strings::format(
+            &strings::get(keys::BEZELS_WINDOW_PROGRESS),
+            &[&window.done.to_string(), &window.total.to_string()],
+        );
+        let x = (bar_left + bar_right - ui.calc_text_size(&count)[0]) * 0.5;
+        painter.text(
+            x,
+            bar_top + (metrics.row - metrics.font) * 0.5,
+            TEXT,
+            &count,
+        );
+        ui.set_cursor_pos([bar_left, bar_top + metrics.row + metrics.padding]);
+        let _wrap = ui.push_text_wrap_pos_with_pos(bar_right);
+        let _colour = ui.push_style_color(StyleColor::Text, TEXT);
+        if window.failed > 0 {
+            ui.text_wrapped(strings::format(
+                &strings::get(keys::BEZELS_WINDOW_FAILED),
+                &[&window.failed.to_string()],
+            ));
+        }
+        if window.stopping {
+            ui.text_wrapped(strings::get(keys::BEZELS_WINDOW_STOPPING));
+        } else if window.over {
+            let (failed, total) = (window.failed.to_string(), window.total.to_string());
+            let text = if window.done < window.total {
+                strings::get(keys::BEZELS_DOWNLOAD_STOPPED)
+            } else if window.failed == 0 {
+                strings::format(&strings::get(keys::BEZELS_DOWNLOADED), &[&total])
+            } else {
+                strings::format(
+                    &strings::get(keys::BEZELS_DOWNLOAD_FAILED),
+                    &[&failed, &total],
+                )
+            };
+            ui.text_wrapped(text);
+            if window.done < window.total {
+                ui.text_wrapped(strings::get(keys::BEZELS_WINDOW_RESUME));
+            }
+        }
+        if window.over {
+            painter.hint_texts(&[("B", strings::get(keys::BUTTON_CLOSE))]);
+        } else if !window.stopping {
+            painter.hint_texts(&[("B", strings::get(keys::BUTTON_CANCEL))]);
         }
     }
 

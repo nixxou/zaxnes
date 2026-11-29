@@ -833,6 +833,22 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("bezels.downloaded", "Bezels: all {0} there"),
     ("bezels.download_failed", "Bezels: {0} of {1} could not be downloaded"),
     ("bezels.download_stopped", "Bezels: download stopped"),
+    ("bezels.confirm_title", "Download all the bezels"),
+    (
+        "bezels.confirm_message",
+        "This downloads every NES and Famicom bezel of The Bezel Project: {0} images, about {1} MB, \
+         not only those of the games you have. It can take a long while, depending on your \
+         connection. Those already downloaded are skipped, and it can be stopped at any time.",
+    ),
+    ("bezels.confirm_download", "Download"),
+    ("bezels.window_title", "Downloading the bezels"),
+    ("bezels.window_progress", "{0} of {1}"),
+    ("bezels.window_failed", "{0} could not be downloaded (tried again next time)."),
+    ("bezels.window_stopping", "Stopping after the bezels being downloaded..."),
+    (
+        "bezels.window_resume",
+        "Downloading again picks up where it stopped: the bezels already there are skipped.",
+    ),
     ("setting.video.bezel_rim", "Bezel rim"),
     ("setting.video.bezel_3d", "Bezel in 3D"),
     ("option.Around the picture", "Around the picture"),

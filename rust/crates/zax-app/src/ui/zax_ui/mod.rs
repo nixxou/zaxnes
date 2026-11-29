@@ -383,6 +383,7 @@ impl ZaxUi {
         if self.state.ram_search {
             self.draw_ram_search(ui, frame.host);
         }
+        Self::draw_bezel_window(ui, frame.host);
         // REQ-UI-110: the confirmation box is drawn last, so it sits over everything else. The
         // import dialogue of AMD-056 REQ-UI-214 belongs to the interface, not to the host, and
         // shares the same flag.

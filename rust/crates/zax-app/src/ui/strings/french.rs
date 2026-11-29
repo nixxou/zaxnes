@@ -557,6 +557,22 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("bezels.downloaded", "Bezels : les {0} sont là"),
     ("bezels.download_failed", "Bezels : {0} sur {1} n'ont pas pu être téléchargés"),
     ("bezels.download_stopped", "Bezels : téléchargement arrêté"),
+    ("bezels.confirm_title", "Télécharger tous les bezels"),
+    (
+        "bezels.confirm_message",
+        "Cela télécharge tous les bezels NES et Famicom du Bezel Project : {0} images, environ \
+         {1} Mo, pas seulement ceux des jeux que vous avez. Cela peut être long selon votre \
+         connexion. Ceux déjà téléchargés sont sautés, et vous pouvez arrêter à tout moment.",
+    ),
+    ("bezels.confirm_download", "Télécharger"),
+    ("bezels.window_title", "Téléchargement des bezels"),
+    ("bezels.window_progress", "{0} sur {1}"),
+    ("bezels.window_failed", "{0} n'ont pas pu être téléchargés (réessayés la prochaine fois)."),
+    ("bezels.window_stopping", "Arrêt après les bezels en cours de téléchargement..."),
+    (
+        "bezels.window_resume",
+        "Relancer le téléchargement reprend là où il s'est arrêté : les bezels déjà là sont sautés.",
+    ),
     ("setting.video.bezel_rim", "Rebord du bezel"),
     ("setting.video.bezel_3d", "Bezel en 3D"),
     ("option.Around the picture", "Autour de l'image"),

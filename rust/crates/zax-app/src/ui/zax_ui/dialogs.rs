@@ -344,6 +344,80 @@ impl ZaxUi {
         self.sync_confirmation(host);
     }
 
+    /// Lot BEZELS: the download of every bezel, how far it is, Cancel while it runs, Close once
+    /// it is over.
+    pub(super) fn draw_bezel_window(ui: &Ui, host: &mut AppHost) {
+        use crate::ui::keys;
+        let Some(window) = host.bezel_window() else {
+            return;
+        };
+        let flags = WindowFlags::NO_COLLAPSE
+            | WindowFlags::NO_RESIZE
+            | WindowFlags::NO_SAVED_SETTINGS
+            | WindowFlags::ALWAYS_AUTO_RESIZE;
+        let shown = ui
+            .window(format!(
+                "{}##bezel_download",
+                strings::get(keys::BEZELS_WINDOW_TITLE)
+            ))
+            .position(centre(ui, 420.0, 0.0), Condition::Appearing)
+            .size([420.0, 0.0], Condition::Always)
+            .flags(flags)
+            .begin();
+        if shown.is_none() {
+            return;
+        }
+        #[allow(clippy::cast_precision_loss)] // a few thousand
+        let fraction = if window.total == 0 {
+            1.0
+        } else {
+            window.done as f32 / window.total as f32
+        };
+        let progress = strings::format(
+            &strings::get(keys::BEZELS_WINDOW_PROGRESS),
+            &[&window.done.to_string(), &window.total.to_string()],
+        );
+        imgui::ProgressBar::new(fraction)
+            .size([-1.0, 0.0])
+            .overlay_text(&progress)
+            .build(ui);
+        if window.failed > 0 {
+            ui.text_wrapped(strings::format(
+                &strings::get(keys::BEZELS_WINDOW_FAILED),
+                &[&window.failed.to_string()],
+            ));
+        }
+        if window.stopping {
+            ui.text_wrapped(strings::get(keys::BEZELS_WINDOW_STOPPING));
+        } else if window.over {
+            let (failed, total) = (window.failed.to_string(), window.total.to_string());
+            let text = if window.done < window.total {
+                strings::get(keys::BEZELS_DOWNLOAD_STOPPED)
+            } else if window.failed == 0 {
+                strings::format(&strings::get(keys::BEZELS_DOWNLOADED), &[&total])
+            } else {
+                strings::format(
+                    &strings::get(keys::BEZELS_DOWNLOAD_FAILED),
+                    &[&failed, &total],
+                )
+            };
+            ui.text_wrapped(text);
+            if window.done < window.total {
+                ui.text_wrapped(strings::get(keys::BEZELS_WINDOW_RESUME));
+            }
+        }
+        ui.separator();
+        let label = if window.over {
+            strings::get(keys::BUTTON_CLOSE)
+        } else {
+            strings::get(keys::BUTTON_CANCEL)
+        };
+        let _disabled = ui.begin_disabled(window.stopping);
+        if ui.button_with_size(&label, [110.0, 0.0]) {
+            host.bezel_window_button();
+        }
+    }
+
     /// The note for the frame on screen of the movie: written with the button or Ctrl+Enter.
     pub(super) fn draw_movie_note(&mut self, ui: &Ui, host: &mut AppHost) {
         let mut open = self.state.movie_note;

@@ -450,6 +450,14 @@ pub const BEZELS_DOWNLOADING: &str = "bezels.downloading";
 pub const BEZELS_DOWNLOADED: &str = "bezels.downloaded";
 pub const BEZELS_DOWNLOAD_FAILED: &str = "bezels.download_failed";
 pub const BEZELS_DOWNLOAD_STOPPED: &str = "bezels.download_stopped";
+pub const BEZELS_CONFIRM_TITLE: &str = "bezels.confirm_title";
+pub const BEZELS_CONFIRM_MESSAGE: &str = "bezels.confirm_message";
+pub const BEZELS_CONFIRM_DOWNLOAD: &str = "bezels.confirm_download";
+pub const BEZELS_WINDOW_TITLE: &str = "bezels.window_title";
+pub const BEZELS_WINDOW_PROGRESS: &str = "bezels.window_progress";
+pub const BEZELS_WINDOW_FAILED: &str = "bezels.window_failed";
+pub const BEZELS_WINDOW_STOPPING: &str = "bezels.window_stopping";
+pub const BEZELS_WINDOW_RESUME: &str = "bezels.window_resume";
 pub const HACKS_NONE: &str = "hacks.none";
 pub const HACKS_PATCH_NOTE: &str = "hacks.patch_note";
 pub const HACKS_PATCH_LIVE_NOTE: &str = "hacks.patch_live_note";
@@ -1018,6 +1026,14 @@ pub const PUBLISHED: &[&str] = &[
     BEZELS_DOWNLOADED,
     BEZELS_DOWNLOAD_FAILED,
     BEZELS_DOWNLOAD_STOPPED,
+    BEZELS_CONFIRM_TITLE,
+    BEZELS_CONFIRM_MESSAGE,
+    BEZELS_CONFIRM_DOWNLOAD,
+    BEZELS_WINDOW_TITLE,
+    BEZELS_WINDOW_PROGRESS,
+    BEZELS_WINDOW_FAILED,
+    BEZELS_WINDOW_STOPPING,
+    BEZELS_WINDOW_RESUME,
     HACKS_NONE,
     HACKS_PATCH_NOTE,
     HACKS_PATCH_LIVE_NOTE,

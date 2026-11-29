@@ -30,6 +30,8 @@ pub enum ConfirmedAction {
     LoadSlotAligned(String),
     /// Nothing: a message the user only acknowledges (no cancelling button).
     Acknowledge,
+    /// Download every bezel of the project, its window shown (lot BEZELS).
+    DownloadAllBezels,
     /// Force the built-in patch called `patch` on the ROM in `rom` (Rust-only).
     ForcePatch {
         /// The ROM file.
@@ -122,6 +124,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             ConfirmedAction::LoadSlotAsSet(slot_id) => self.load_slot_checked(&slot_id, false),
             ConfirmedAction::LoadSlotAligned(slot_id) => self.load_slot_aligned(&slot_id),
             ConfirmedAction::Acknowledge => {}
+            ConfirmedAction::DownloadAllBezels => self.start_all_bezels(),
             ConfirmedAction::ForcePatch { rom, patch } => self.force_patch(&rom, &patch),
         }
     }

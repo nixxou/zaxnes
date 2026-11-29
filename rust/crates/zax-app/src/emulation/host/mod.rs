@@ -7,6 +7,7 @@
 
 mod achievements;
 mod bezels;
+pub use bezels::BezelWindow;
 mod bk2_movies;
 pub mod cheats;
 mod commands;
@@ -221,6 +222,8 @@ pub struct EmulationHost<C: GameCatalog, V: GameView = NoView> {
     bezel_downloader: Option<crate::bezels::Downloader>,
     /// Lot BEZELS: what the notifications of the download of every bezel said last.
     bezel_report: bezels::BezelReport,
+    /// Lot BEZELS: whether the window of the download of every bezel is shown.
+    bezel_window: bool,
     scene: SceneState,
     games: C,
     mixer: Option<AudioMixer>,
@@ -466,6 +469,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             paths,
             bezel_downloader: None,
             bezel_report: bezels::BezelReport::default(),
+            bezel_window: false,
             scene,
             games,
             mixer,
