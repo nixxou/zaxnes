@@ -31,6 +31,26 @@ pub fn preset_from_environment() -> Option<PathBuf> {
         .clone()
 }
 
+/// An RGBA image handed to a preset from memory (owner request, 2026-11-29: no file written for
+/// it). Two are the same when they are the same allocation: the application keeps the one it
+/// made while it is wanted, and comparing a megabyte of pixels every frame would be wasted.
+#[derive(Debug, Clone)]
+pub struct SharedImage(pub std::sync::Arc<SlangImage>);
+
+/// The pixels of a [`SharedImage`], 4 bytes each, row after row.
+#[derive(Debug)]
+pub struct SlangImage {
+    pub width: u32,
+    pub height: u32,
+    pub pixels: Vec<u8>,
+}
+
+impl PartialEq for SharedImage {
+    fn eq(&self, other: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
 /// The shader the application wants on the picture.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ShaderRequest {
@@ -48,12 +68,17 @@ pub struct ShaderRequest {
     pub scene_aspect: Option<f32>,
     /// The share of the window the preset draws at (0.5 to 1), stretched over it afterwards.
     pub resolution: f32,
+    /// The preset's textures replaced by images from memory, by their name in the preset
+    /// (`BackgroundImage` for the Mega Bezel's background).
+    pub textures: Vec<(String, SharedImage)>,
 }
 
 /// A compiled preset.
 struct Active {
     chain: FilterChain,
     preset: PathBuf,
+    /// The textures it was given from memory.
+    textures: Vec<(String, SharedImage)>,
     /// The values the preset gives its parameters, to go back to when the player resets one.
     defaults: HashMap<String, f32>,
     /// The parameters last applied.
@@ -61,7 +86,7 @@ struct Active {
 }
 
 impl Active {
-    fn new(chain: FilterChain, preset: PathBuf) -> Self {
+    fn new(chain: FilterChain, preset: PathBuf, textures: Vec<(String, SharedImage)>) -> Self {
         let defaults = chain
             .parameters()
             .parameters()
@@ -71,6 +96,7 @@ impl Active {
         Self {
             chain,
             preset,
+            textures,
             defaults,
             applied: Vec::new(),
         }
@@ -102,10 +128,40 @@ impl Active {
 /// A preset compiling on its thread.
 struct Loading {
     preset: PathBuf,
+    textures: Vec<(String, SharedImage)>,
     started: Instant,
     result: Receiver<Result<FilterChain, String>>,
     /// The thread, joined when it ends without an answer to tell why.
     thread: Option<std::thread::JoinHandle<()>>,
+}
+
+/// The preset's files read into memory, its textures named in `textures` replaced by the images
+/// given (none is written to disk). A name the preset has not got is left out.
+fn with_textures(
+    preset: librashader::presets::ShaderPreset,
+    textures: &[(String, SharedImage)],
+) -> Result<librashader::presets::ShaderPresetPack, String> {
+    let mut pack = librashader::presets::ShaderPresetPack::load_from_preset::<
+        librashader::runtime::wgpu::error::FilterChainError,
+    >(preset)
+    .map_err(|error| error.to_string())?;
+    for (name, image) in textures {
+        let Some(texture) = pack
+            .textures
+            .iter_mut()
+            .find(|texture| texture.meta.name.as_str() == name)
+        else {
+            continue;
+        };
+        let rgba = image::RgbaImage::from_raw(
+            image.0.width,
+            image.0.height,
+            image.0.pixels.clone(),
+        )
+        .ok_or_else(|| format!("{name}: the image's size does not match its pixels"))?;
+        texture.data = rgba.into();
+    }
+    Ok(pack)
 }
 
 /// Runs `work` with the validation errors of `device` caught instead of panicking, and returns
@@ -172,7 +228,11 @@ impl SlangShaders {
             self.loading = None;
             return;
         };
-        if let Some(active) = self.active.as_mut().filter(|a| a.preset == request.preset) {
+        if let Some(active) = self
+            .active
+            .as_mut()
+            .filter(|a| a.preset == request.preset && a.textures == request.textures)
+        {
             active.apply(&request.parameters);
             self.loading = None;
             return;
@@ -180,7 +240,9 @@ impl SlangShaders {
         if self
             .loading
             .as_ref()
-            .is_some_and(|loading| loading.preset == request.preset)
+            .is_some_and(|loading| {
+                loading.preset == request.preset && loading.textures == request.textures
+            })
         {
             return;
         }
@@ -193,11 +255,11 @@ impl SlangShaders {
             return;
         }
         self.refused = None;
-        self.loading = Some(self.start(request.preset.clone()));
+        self.loading = Some(self.start(request.preset.clone(), request.textures.clone()));
     }
 
     /// Compiles `preset` on a thread of its own.
-    fn start(&self, preset: PathBuf) -> Loading {
+    fn start(&self, preset: PathBuf, textures: Vec<(String, SharedImage)>) -> Loading {
         let (sender, result) = mpsc::channel();
         let device = self.device.clone();
         let queue = self.queue.clone();
@@ -208,13 +270,15 @@ impl SlangShaders {
             adapter_info: Some(self.adapter_info.clone()),
         };
         let path = preset.clone();
+        let given = textures.clone();
         // Without a thread the receiver reads a disconnection, reported as a stopped compilation.
         let thread = std::thread::Builder::new()
             .name("zax slang".to_owned())
             .spawn(move || {
                 let (chain, error) = validated(&device, || {
                     let preset = parse_combination(&path)?;
-                    FilterChain::load_from_preset(preset, &device, &queue, Some(&options))
+                    let pack = with_textures(preset, &given)?;
+                    FilterChain::load_from_pack(pack, &device, &queue, Some(&options))
                         .map_err(|error| error.to_string())
                 });
                 let chain = match (chain, error) {
@@ -228,6 +292,7 @@ impl SlangShaders {
             .ok();
         Loading {
             preset,
+            textures,
             started: Instant::now(),
             result,
             thread,
@@ -249,6 +314,7 @@ impl SlangShaders {
             }
         };
         let preset = loading.preset.clone();
+        let textures = loading.textures.clone();
         let elapsed = loading.started.elapsed();
         self.loading = None;
         match result {
@@ -258,7 +324,7 @@ impl SlangShaders {
                     preset.display(),
                     elapsed.as_millis()
                 );
-                let mut active = Active::new(chain, preset);
+                let mut active = Active::new(chain, preset, textures);
                 if let Some(wanted) = &self.wanted {
                     active.apply(&wanted.parameters);
                 }

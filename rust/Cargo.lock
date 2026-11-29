@@ -2963,6 +2963,7 @@ name = "zax-platform"
 version = "0.6.1"
 dependencies = [
  "glow",
+ "image",
  "imgui",
  "librashader",
  "png 0.17.16",

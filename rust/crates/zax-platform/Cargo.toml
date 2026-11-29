@@ -21,11 +21,13 @@ android = ["sdl2/bundled"]
 # package never turns it on.
 wgpu = ["dep:wgpu", "dep:pollster", "sdl2/raw-window-handle"]
 # RetroArch slang shaders on the game picture (librashader), on the wgpu window only.
-shaders = ["wgpu", "dep:librashader"]
+shaders = ["wgpu", "dep:librashader", "dep:image"]
 
 [dependencies]
 glow = "0.16"
 imgui = "0.12"
+# The images a preset is given from memory (the Mega Bezel's background), as librashader takes them.
+image = { version = "0.25", default-features = false, optional = true }
 librashader = { version = "0.12", default-features = false, features = ["runtime-wgpu", "presets", "preprocess", "stable"], optional = true }
 png = "0.17"
 pollster = { version = "0.4", optional = true }

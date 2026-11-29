@@ -2,19 +2,16 @@
 //! mode (`video.bezel`, `video.bezel_3d`), a Mega Bezel preset gets the sides of the game's bezel
 //! as its background, left and right of its own television.
 //!
-//! The Mega Bezel reads its background from the texture `BackgroundImage`, which a preset that
-//! references another one (`#reference`) may replace; its fill mode `SPLIT`
+//! The Mega Bezel reads its background from the texture `BackgroundImage`, which the chain is
+//! given from memory (owner request, 2026-11-29: no file written for it); its fill mode `SPLIT`
 //! (`HSM_BG_FILL_MODE` 1) keeps the aspect of the image's left and right halves and puts them
 //! against the window's edges, where a bezel's sides go. The image given is the bezel with its
 //! 4:3 area (the rim and the hole) made opaque black: the television covers the middle, and the
 //! game's own rim has no place around it.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use super::geometry;
-
-/// The folder of the backgrounds made from the bezels, under the bezels' folder.
-pub const FOLDER: &str = "MegaBezel";
 
 /// How far from the window's centre the Mega Bezel's television frame reaches, over the
 /// window's height (measured on its standard presets: it sizes its television to the height).
@@ -35,21 +32,22 @@ pub fn aspect_bucket(aspect: f32) -> i32 {
 /// split in two halves, each against its edge at its own aspect.
 pub const PARAMETERS: &[(&str, f32)] = &[("HSM_BG_FILL_MODE", 1.0)];
 
-/// Writes at `out` the background made from the bezel file `bezel` for a window of `aspect`
-/// (width over height): its sides against the edges, opaque, each stretched across (never
-/// narrowed) to end at the Mega Bezel's television frame ([`FRAME_HALF_WIDTH`]), and black
-/// between them (owner remark, 2026-11-28: on a window wider than 16:9 the sides stopped short
-/// of the frame). The image keeps the bezel's size; the split fill mode puts each half against
-/// its edge at the window's height.
+/// The background made from the bezel file `bezel` for a window of `aspect` (width over
+/// height), as RGBA pixels kept in memory (owner request, 2026-11-29: no file written): its sides
+/// against the edges, opaque, each stretched across (never narrowed) to end at the Mega Bezel's
+/// television frame ([`FRAME_HALF_WIDTH`]), and black between them (owner remark, 2026-11-28: on
+/// a window wider than 16:9 the sides stopped short of the frame). The image keeps the bezel's
+/// size; the split fill mode puts each half against its edge at the window's height. Gives its
+/// width, height and pixels.
 ///
 /// # Errors
-/// The bezel unreadable or not a PNG, or the file not written.
+/// The bezel unreadable or not a PNG.
 #[allow(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss
 )] // Pixel counts of an image, far below 2^24.
-pub fn write_background(bezel: &Path, out: &Path, aspect: f32) -> Result<(), String> {
+pub fn background(bezel: &Path, aspect: f32) -> Result<(u32, u32, Vec<u8>), String> {
     let bytes = std::fs::read(bezel).map_err(|error| error.to_string())?;
     let source =
         zax_render::assets::png_image::decode(&bytes).map_err(|error| format!("{error:?}"))?;
@@ -84,54 +82,13 @@ pub fn write_background(bezel: &Path, out: &Path, aspect: f32) -> Result<(), Str
             }
         }
     }
-    let image = zax_render::assets::ImageData {
-        pixels,
-        ..source
-    };
-    let width = u32::try_from(image.width).map_err(|error| error.to_string())?;
-    let height = u32::try_from(image.height).map_err(|error| error.to_string())?;
-    let png = zax_render::assets::png_image::encode_rgba(width, height, &image.pixels)
-        .map_err(|error| format!("{error:?}"))?;
-    if let Some(parent) = out.parent() {
-        std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
-    }
-    let partial = out.with_extension("png.part");
-    std::fs::write(&partial, png).map_err(|error| error.to_string())?;
-    std::fs::rename(&partial, out).map_err(|error| error.to_string())
+    let width = u32::try_from(width).map_err(|error| error.to_string())?;
+    let height = u32::try_from(height).map_err(|error| error.to_string())?;
+    Ok((width, height, pixels))
 }
 
-/// The text of a preset drawing `base` (a Mega Bezel preset) with `background` as its
-/// background image.
-#[must_use]
-pub fn preset_text(base: &Path, background: &Path) -> String {
-    let slashes = |path: &Path| path.to_string_lossy().replace('\\', "/");
-    format!(
-        "#reference \"{}\"\nBackgroundImage = \"{}\"\n",
-        slashes(base),
-        slashes(background)
-    )
-}
-
-/// Writes in `folder` the preset drawing `base` with `background` (see [`preset_text`]), named
-/// after its text so that another base or background is another file (the shaders compile a
-/// preset again only when its path changes); gives its path.
-///
-/// # Errors
-/// The folder or the file not written.
-pub fn write_preset(folder: &Path, base: &Path, background: &Path) -> std::io::Result<PathBuf> {
-    let text = preset_text(base, background);
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in text.bytes() {
-        hash ^= u64::from(byte);
-        hash = hash.wrapping_mul(0x0100_0000_01b3);
-    }
-    let path = folder.join(format!("mega_bezel-game-bezel-{hash:016x}.slangp"));
-    if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
-        std::fs::create_dir_all(folder)?;
-        std::fs::write(&path, text)?;
-    }
-    Ok(path)
-}
+/// The name of the Mega Bezel's background texture in its presets.
+pub const TEXTURE: &str = "BackgroundImage";
 
 #[cfg(test)]
 mod tests {
@@ -160,23 +117,12 @@ mod tests {
             zax_render::assets::png_image::encode_rgba(16, 9, &pixels).unwrap(),
         )
         .unwrap();
-        let out = root.join("out").join("background.png");
-        write_background(&bezel, &out, 16.0 / 9.0).unwrap();
-        let image =
-            zax_render::assets::png_image::decode(&std::fs::read(&out).unwrap()).unwrap();
-        let at = |x: usize, y: usize| &image.pixels[(y * 16 + x) * 4..(y * 16 + x) * 4 + 4];
+        let (width, height, image) = background(&bezel, 16.0 / 9.0).unwrap();
+        assert_eq!((16, 9), (width, height));
+        let at = |x: usize, y: usize| &image[(y * 16 + x) * 4..(y * 16 + x) * 4 + 4];
         assert_eq!(&[255, 0, 0, 255], at(0, 4));
         assert_eq!(&[0, 0, 0, 255], at(8, 4));
         assert_eq!(&[255, 0, 0, 255], at(15, 4));
-        // The preset: named after its text, written once.
-        let base = Path::new("C:/pack/bezel/Mega_Bezel/Presets/MBZ__3__STD.slangp");
-        let first = write_preset(&root, base, &out).unwrap();
-        assert_eq!(first, write_preset(&root, base, &out).unwrap());
-        let text = std::fs::read_to_string(&first).unwrap();
-        assert!(text.starts_with("#reference \"C:/pack/bezel/Mega_Bezel/Presets/MBZ__3__STD.slangp\""));
-        assert!(text.contains("BackgroundImage = "));
-        let other = write_preset(&root, Path::new("C:/pack/other.slangp"), &out).unwrap();
-        assert_ne!(first, other);
         let _ = std::fs::remove_dir_all(&root);
     }
 }

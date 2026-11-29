@@ -1044,6 +1044,7 @@ impl Running {
                     picture_aspect: (head_on && !fills).then(|| scene.picture_aspect()),
                     scene_aspect: None,
                     resolution,
+                    textures: Vec::new(),
                 })
             }
             None => zax_settings::shader_slots::resolve(self.host.settings(), three_d, wide).map(
@@ -1065,30 +1066,25 @@ impl Running {
                     {
                         parameters.push(("HSM_ASPECT_RATIO_MODE".to_owned(), 2.0));
                     }
-                    let mut preset =
+                    let preset =
                         crate::shader_pack::resolve(&self.host.paths().root, &choice.preset);
                     // The game's bezel as the Mega Bezel's background (owner request,
-                    // 2026-11-28): a preset of our own referencing the one chosen.
+                    // 2026-11-28), given to the chain from memory (2026-11-29).
+                    let mut textures = Vec::new();
                     if let Some(background) = mega_background.as_ref().filter(|_| {
                         preset
                             .to_string_lossy()
                             .to_ascii_lowercase()
                             .contains("mega_bezel")
                     }) {
-                        let folder = self.host.paths().root.join("shaders").join("zaxnes");
-                        match crate::bezels::mega_bezel::write_preset(&folder, &preset, background)
-                        {
-                            Ok(own) => {
-                                preset = own;
-                                for (name, value) in crate::bezels::mega_bezel::PARAMETERS {
-                                    if !parameters.iter().any(|(set, _)| set == name) {
-                                        parameters.push(((*name).to_owned(), *value));
-                                    }
-                                }
+                        textures.push((
+                            crate::bezels::mega_bezel::TEXTURE.to_owned(),
+                            background.clone(),
+                        ));
+                        for (name, value) in crate::bezels::mega_bezel::PARAMETERS {
+                            if !parameters.iter().any(|(set, _)| set == name) {
+                                parameters.push(((*name).to_owned(), *value));
                             }
-                            Err(error) => crate::app_log::line(&format!(
-                                "Mega Bezel with the game's bezel: {error}"
-                            )),
                         }
                     }
                     ShaderRequest {
@@ -1099,6 +1095,7 @@ impl Running {
                             .then(|| scene.picture_aspect()),
                         scene_aspect: framed.then(|| scene.picture_aspect()),
                         resolution,
+                        textures,
                     }
                 },
             ),
@@ -1382,10 +1379,54 @@ impl Running {
 
     /// The background made from the game's bezel for the Mega Bezel, when the bezel is on for the
     /// mode (`video.bezel` in 2D, `video.bezel_3d` in 3D: owner decision, 2026-11-28, the game's
-    /// bezel shown whatever draws it), once the bezel is on disk; made the first time, then read
-    /// from the bezels' folder.
+    /// bezel shown whatever draws it), once the bezel is on disk. Kept in memory while it is
+    /// wanted, made again for another bezel or window aspect, let go otherwise (owner request,
+    /// 2026-11-29: no file written for it).
     #[cfg(feature = "shaders")]
-    fn mega_bezel_background(&mut self) -> Option<PathBuf> {
+    fn mega_bezel_background(&mut self) -> Option<zax_platform::slang_chain::SharedImage> {
+        let kept = self.mega_bezel_wanted();
+        if kept.is_none() {
+            self.state.mega_bezel_image = None;
+        }
+        let (file, bucket) = kept?;
+        if let Some((kept_file, kept_bucket, image)) = &self.state.mega_bezel_image {
+            if *kept_file == file && *kept_bucket == bucket {
+                return Some(image.clone());
+            }
+        }
+        if self.state.mega_bezel_failed.as_ref() == Some(&file) {
+            return None;
+        }
+        #[allow(clippy::cast_precision_loss)] // A hundredth's count.
+        let rounded = bucket as f32 / 100.0;
+        match crate::bezels::mega_bezel::background(&file, rounded) {
+            Ok((width, height, pixels)) => {
+                let image = zax_platform::slang_chain::SharedImage(std::sync::Arc::new(
+                    zax_platform::slang_chain::SlangImage {
+                        width,
+                        height,
+                        pixels,
+                    },
+                ));
+                self.state.mega_bezel_image = Some((file, bucket, image.clone()));
+                Some(image)
+            }
+            Err(error) => {
+                crate::app_log::line(&format!(
+                    "Mega Bezel background from {}: {error}",
+                    file.display()
+                ));
+                self.state.mega_bezel_image = None;
+                self.state.mega_bezel_failed = Some(file);
+                None
+            }
+        }
+    }
+
+    /// The bezel file the Mega Bezel's background is made from and the window's aspect bucket,
+    /// when one is wanted.
+    #[cfg(feature = "shaders")]
+    fn mega_bezel_wanted(&mut self) -> Option<(PathBuf, i32)> {
         if !self
             .host
             .settings()
@@ -1398,6 +1439,13 @@ impl Running {
         {
             return None;
         }
+        // Only for a Mega Bezel preset in force.
+        let three_d = !self.host.scene().two_dimensional_mode;
+        let wide = self.host.scene().margin > 0.0 || self.host.scene().margin_y > 0.0;
+        let preset = zax_settings::shader_slots::resolve(self.host.settings(), three_d, wide)?;
+        if !preset.preset.to_ascii_lowercase().contains("mega_bezel") {
+            return None;
+        }
         let bezel = self.rom_bezel()?;
         let crate::bezels::BezelState::Ready(file) = self.host.bezel_downloader().request(bezel)
         else {
@@ -1407,34 +1455,7 @@ impl Running {
         let (width, height) = self.state.view_size;
         #[allow(clippy::cast_precision_loss)] // Window sizes.
         let aspect = width.max(1) as f32 / height.max(1) as f32;
-        let bucket = crate::bezels::mega_bezel::aspect_bucket(aspect);
-        let out = self
-            .host
-            .paths()
-            .root
-            .join(crate::bezels::FOLDER)
-            .join(crate::bezels::mega_bezel::FOLDER)
-            .join(bezel.folder)
-            .join(format!("{} ({bucket}).png", bezel.name));
-        if out.is_file() {
-            return Some(out);
-        }
-        if self.state.mega_bezel_failed.as_ref() == Some(&out) {
-            return None;
-        }
-        #[allow(clippy::cast_precision_loss)] // A hundredth's count.
-        let rounded = bucket as f32 / 100.0;
-        match crate::bezels::mega_bezel::write_background(&file, &out, rounded) {
-            Ok(()) => Some(out),
-            Err(error) => {
-                crate::app_log::line(&format!(
-                    "Mega Bezel background from {}: {error}",
-                    file.display()
-                ));
-                self.state.mega_bezel_failed = Some(out);
-                None
-            }
-        }
+        Some((file, crate::bezels::mega_bezel::aspect_bucket(aspect)))
     }
 
     /// Lot BEZELS: the bezel of the ROM in play, looked up when the ROM changes.
@@ -2785,6 +2806,10 @@ struct RunState {
     /// The Mega Bezel background that could not be made from the game's bezel, not tried again.
     #[cfg_attr(not(feature = "shaders"), allow(dead_code))]
     mega_bezel_failed: Option<PathBuf>,
+    /// The Mega Bezel's background while it is wanted: the bezel file and window aspect bucket
+    /// it was made for, and its pixels.
+    #[cfg(feature = "shaders")]
+    mega_bezel_image: Option<(PathBuf, i32, zax_platform::slang_chain::SharedImage)>,
     /// Whether `right_view` holds this frame's right eye.
     right_rendered: bool,
 }
@@ -2850,6 +2875,8 @@ impl RunState {
             bezels: None,
             bezel_of_rom: None,
             mega_bezel_failed: None,
+            #[cfg(feature = "shaders")]
+            mega_bezel_image: None,
             right_rendered: false,
         }
     }
