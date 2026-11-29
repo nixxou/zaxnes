@@ -1,0 +1,18 @@
+[package]
+name = "zax-gamedb"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The catalogue's game database (lot GAMEHASH): what is known of a ROM image from its data CRC,
+# tables built from the CSV files of `data` by build.rs. Shared by the application and the
+# libretro core (lot LIBRETRO-MORE), with no dependency.
+[dependencies]
+
+[dev-dependencies]
+zax-nes = { path = "../zax-nes" }
+
+[lints]
+workspace = true

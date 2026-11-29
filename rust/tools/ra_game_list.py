@@ -1,4 +1,4 @@
-"""Builds `crates/zax-app/data/ra_games.csv`: the NES and Famicom Disk System games RetroAchievements
+"""Builds `crates/zax-gamedb/data/ra_games.csv`: the NES and Famicom Disk System games RetroAchievements
 has achievements for, with every ROM hash it accepts for each.
 
 The catalogue reads it to show a game as supporting achievements before the real check (rcheevos
@@ -70,7 +70,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--key-file", help="file holding the Web API key")
     parser.add_argument(
-        "--out", default=os.path.join(here, "..", "crates", "zax-app", "data", "ra_games.csv")
+        "--out", default=os.path.join(here, "..", "crates", "zax-gamedb", "data", "ra_games.csv")
     )
     args = parser.parse_args()
     key = read_key(args.key_file)

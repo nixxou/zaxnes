@@ -2839,6 +2839,7 @@ dependencies = [
  "zax-core-api",
  "zax-engine3d",
  "zax-fceux",
+ "zax-gamedb",
  "zax-hdpacks",
  "zax-nes",
  "zax-neshawk",
@@ -2881,6 +2882,13 @@ name = "zax-fceux"
 version = "0.6.1"
 dependencies = [
  "zax-core-api",
+]
+
+[[package]]
+name = "zax-gamedb"
+version = "0.6.1"
+dependencies = [
+ "zax-nes",
 ]
 
 [[package]]

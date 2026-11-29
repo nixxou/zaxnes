@@ -18,7 +18,10 @@ mod flags;
 pub mod frame_profiler;
 pub mod frame_rate_counter;
 pub mod game_session;
-pub mod gamedb;
+/// The game database, shared with the libretro core (crate `zax-gamedb`).
+pub use zax_gamedb as gamedb;
+#[cfg(test)]
+mod gamedb_checks;
 pub mod graphics;
 pub mod handheld_mode;
 pub mod hd_pack;

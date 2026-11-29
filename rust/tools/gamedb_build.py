@@ -1,5 +1,5 @@
-"""Builds the catalogue's game database: `crates/zax-app/data/gamedb_roms.csv` (one line per ROM
-image, by data CRC) and `crates/zax-app/data/gamedb_games.csv` (one line per game).
+"""Builds the catalogue's game database: `crates/zax-gamedb/data/gamedb_roms.csv` (one line per ROM
+image, by data CRC) and `crates/zax-gamedb/data/gamedb_games.csv` (one line per game).
 
 Sources:
 - the Hackset metadata folder (one JSON per game, named after it: `Blaster Master.json` is the game
@@ -52,7 +52,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
-OUT = os.path.join(ROOT, "crates", "zax-app", "data")
+OUT = os.path.join(ROOT, "crates", "zax-gamedb", "data")
 # No-Intro region names as they appear between parentheses in a No-Intro name.
 REGION = re.compile(r"\(([^()]*)\)")
 KNOWN_REGIONS = {

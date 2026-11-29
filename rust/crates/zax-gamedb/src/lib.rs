@@ -271,16 +271,6 @@ mod tests {
         assert_eq!(Some("Faxanadu.3dn"), profile_of(faxanadu.data_crc));
         assert_eq!(None, profile_of(BLASTER_MASTER_USA));
         assert_eq!(vec!["Faxanadu"], profile_names(faxanadu.data_crc));
-        for game in games().iter().filter(|game| !game.profile.is_empty()) {
-            assert!(
-                crate::bundled_profiles::PROFILES
-                    .iter()
-                    .any(|(name, _)| *name == game.profile)
-                    || game.profile == crate::demo_game::PROFILE_NAME,
-                "{} is not built in",
-                game.profile
-            );
-        }
     }
 
     #[test]
@@ -315,14 +305,6 @@ mod tests {
                 "{} {:08X}",
                 patch.name,
                 patch.source_crc
-            );
-        }
-        for validated in crate::emulation::fceux_validated::all() {
-            assert!(
-                rom(validated.crc).is_some(),
-                "{} {:08X}",
-                validated.game,
-                validated.crc
             );
         }
     }
