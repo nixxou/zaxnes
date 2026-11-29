@@ -317,12 +317,18 @@ pub struct Category {
     pub info: &'static str,
 }
 
-/// The submenus, in the order the frontend lists them.
-pub const CATEGORIES: [Category; 5] = [
+/// The submenus, in the order the frontend lists them: the application's pages (owner request,
+/// 2026-11-29). The options keep their keys whatever submenu they are in.
+pub const CATEGORIES: [Category; 6] = [
     Category {
         key: "image",
-        label: "Image",
-        info: "The picture of the console: palette, sprites, overscan.",
+        label: "2D picture",
+        info: "The shape of the console's pixels and the overscan.",
+    },
+    Category {
+        key: "signal",
+        label: "Signal and colours",
+        info: "The palette, the television, the console's video signal, the sprites per line.",
     },
     Category {
         key: "three_d",
@@ -331,20 +337,42 @@ pub const CATEGORIES: [Category; 5] = [
     },
     Category {
         key: "widescreen",
-        label: "Widescreen and scrolling",
-        info: "The widescreen of the games with a widescreen hack, and the 120 Hz scrolling.",
-    },
-    Category {
-        key: "hacks",
-        label: "Hack aids",
-        info: "The options of the game's hack (aids, testing aids).",
+        label: "Widescreen and hacks",
+        info: "The widescreen of the games with a widescreen hack, and the options of their hacks.",
     },
     Category {
         key: "emulation",
         label: "Emulation",
-        info: "The console itself.",
+        info: "The console itself, and the 120 Hz scrolling.",
+    },
+    Category {
+        key: "audio",
+        label: "Audio",
+        info: "The console's sound.",
     },
 ];
+
+/// The submenu of the option `key` (owner request, 2026-11-29: the application's pages), and its
+/// place in it: the region, the core variant, the Zapper and the smooth scrolling first in
+/// Emulation, the console's hardware after them.
+fn placed(key: &str, category: &'static str) -> (&'static str, u8) {
+    match key {
+        PALETTE | SPRITE_LIMIT => ("signal", 0),
+        "zaxnes_video_emphasis_3d" => ("three_d", 0),
+        _ if key.starts_with("zaxnes_video_") => ("signal", 0),
+        REGION => ("emulation", 0),
+        CORE_VARIANT => ("emulation", 1),
+        CROSSHAIR => ("emulation", 2),
+        SMOOTH => ("emulation", 3),
+        SMOOTH_AHEAD => ("emulation", 4),
+        SMOOTH_3D => ("emulation", 5),
+        "zaxnes_audio_console_profile" => ("audio", 0),
+        _ if key.starts_with(AID) || key.starts_with(HACK) => ("widescreen", 1),
+        _ if category == "emulation" => ("emulation", 9),
+        _ => (category, 0),
+    }
+}
+
 
 /// One core option: its key (never renamed, the frontend keeps its value under it), its name in
 /// the flat list and in its submenu, its line of explanation, its submenu, and its values, each
@@ -814,6 +842,18 @@ pub fn declarations(hacks: &[HackOption]) -> Vec<Declaration> {
             declaration.switch(option.default)
         });
     }
+    // Each option in its submenu, the submenus in their order, the options' own order kept.
+    for declaration in &mut list {
+        declaration.category = placed(&declaration.key, declaration.category).0;
+    }
+    let rank = |declaration: &Declaration| {
+        let category = CATEGORIES
+            .iter()
+            .position(|category| category.key == declaration.category)
+            .map_or(0, |index| index + 1);
+        (category, placed(&declaration.key, declaration.category).1)
+    };
+    list.sort_by_key(rank);
     list
 }
 
@@ -1149,7 +1189,7 @@ mod tests {
             .iter()
             .any(|option| option.key == "zaxnes_hack_invincible"
                 && option.legacy() == "Hack: Invincible; common setting|enabled|disabled"
-                && option.category == "hacks"));
+                && option.category == "widescreen"));
         let none = read_explicit(&|_| None, &[OPTION]);
         assert_eq!(none.render.catalogue.len(), CATALOGUE.len());
         assert_eq!(
@@ -1322,7 +1362,7 @@ mod tests {
             .iter()
             .find(|option| option.key == "zaxnes_video_tv_saturation")
             .expect("the saturation is declared");
-        assert_eq!(saturation.category, "image");
+        assert_eq!(saturation.category, "signal");
         assert_eq!(saturation.default, "100");
         assert!(saturation.values.iter().any(|(value, _)| value == "150"));
         let emphasis = list
