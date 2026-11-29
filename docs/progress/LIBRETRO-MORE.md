@@ -67,3 +67,13 @@ template profile, known to the database with no game on purpose.
   frame among threads joined before it returns (`zax_hdpacks::scoped`): 0 of 10. Tests
   `the_pack_named_like_the_rom_is_found`, `an_hd_pack_draws_the_picture_at_its_scale`
   (ZAXNES_HD_PACK = the PoC Castlevania pack); RetroArch: Castlevania 1024x960.
+- Issue #2, no regression (2026-11-29, RetroArch scratch config, glcore): 3D at 4:3 and 240p
+  (SMB1, 320x240, aspect 1.333, picture upright); 2D upright (Castlevania); profiles found by
+  file name first (test); Zapper tests pass (port device, crosshair, aim in 3D). The issue's
+  open profiles (Adventure Island, Lolo, Arkanoid) are found by CRC now.
+
+## Left
+
+Merge into `dev` (owner); the release's `.info` (display_version) and zips as usual. Not
+checked by hand: a real FDS game (no `disksys.rom` here), a VS. System game's coin in RetroArch,
+RetroAchievements signed in, Half SBS on a 3D television.
