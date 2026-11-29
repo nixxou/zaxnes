@@ -1,16 +1,23 @@
-//! Which gamepad plays which player (SPEC-08 §2.4, REQ-INP-023 to REQ-INP-025): the pad that
-//! was used last is reconnected after a short delay, and the first pad to show activity takes
-//! the first free player.
+//! Which gamepad plays which player (SPEC-08 §2.4, REQ-INP-023 to REQ-INP-025, lot CONTROLLER).
+//!
+//! A player pinned to a pad has that pad and no other; a player set to nobody has none. An Auto
+//! player takes, in that order: the pad it used last, reconnected after a short delay at
+//! start-up; the first connected pad of the highest type of the priority list; the first pad to
+//! show activity.
 
 use zax_platform::input::{GamepadDevice, GamepadHub, PhysicalControl};
 
 use super::binding_set::BindingSet;
 use super::input_action::PLAYER_COUNT;
 use super::input_bindings::InputBindings;
+use super::pad_model::{PadEvent, PlayerSource};
 
 /// How long the program waits at start-up before it reconnects the pads it remembers, in real
 /// seconds, so that the SDL hot-plug events have arrived.
 pub const STARTUP_DELAY_SECONDS: f32 = 0.5;
+
+/// How many events wait to be taken at most; the oldest go first.
+const MAX_EVENTS: usize = 16;
 
 fn same_identity(left: &str, right: &str) -> bool {
     left.to_lowercase() == right.to_lowercase()
@@ -20,6 +27,9 @@ fn same_identity(left: &str, right: &str) -> bool {
 #[derive(Debug, Clone, Default)]
 pub struct GamepadAssignment {
     assigned: [Option<String>; PLAYER_COUNT],
+    /// The pad each player really had, connected, at the end of the last update.
+    playing: [Option<String>; PLAYER_COUNT],
+    events: Vec<PadEvent>,
     since_start: f32,
     startup_done: bool,
 }
@@ -53,8 +63,17 @@ impl GamepadAssignment {
         find(hub, self.assigned_identity(player)?)
     }
 
-    /// The binding set of the pad assigned to `player`: the set of its identity, created from
-    /// the §4.3 defaults and remembered at once the first time the pad is seen (REQ-INP-025).
+    /// The player the connected pad `identity` plays, if any.
+    #[must_use]
+    pub fn player_of(&self, hub: &dyn GamepadHub, identity: &str) -> Option<usize> {
+        (0..PLAYER_COUNT).find(|player| {
+            self.device(hub, *player)
+                .is_some_and(|device| same_identity(device.identity(), identity))
+        })
+    }
+
+    /// The binding set of the pad assigned to `player`: what its identity plays with, its type's
+    /// set the first time the pad is seen, remembered at once (REQ-INP-025).
     pub fn gamepad_bindings<'b>(
         &self,
         hub: &dyn GamepadHub,
@@ -62,10 +81,11 @@ impl GamepadAssignment {
         player: usize,
     ) -> Option<&'b mut BindingSet> {
         let device = self.device(hub, player)?;
-        Some(bindings.gamepad_mut(device.identity(), device.is_standard()))
+        Some(bindings.gamepad_of_type_mut(device.identity(), device.pad_type()))
     }
 
-    /// Advances the start-up delay and assigns pads that show activity.
+    /// Advances the start-up delay, then gives each player its pad: the pinned ones, the
+    /// connected ones by type priority, the ones that show activity.
     pub fn update(
         &mut self,
         hub: &dyn GamepadHub,
@@ -77,14 +97,26 @@ impl GamepadAssignment {
             if self.since_start < STARTUP_DELAY_SECONDS {
                 return;
             }
+            self.apply_sources(hub, bindings);
             self.reconnect_remembered(hub, bindings);
             self.startup_done = true;
         }
+        self.apply_sources(hub, bindings);
+        self.assign_by_priority(hub, bindings);
         self.assign_active_devices(hub, bindings);
+        self.follow_changes(hub);
+    }
+
+    /// The pads plugged in and unplugged under the players since the last call (for the pause
+    /// on unplug and the notices).
+    pub fn take_events(&mut self) -> Vec<PadEvent> {
+        std::mem::take(&mut self.events)
     }
 
     /// Assigns `device` to `player`, taking it from the other player if it had it, or frees the
-    /// player when `device` is `None`.
+    /// player when `device` is `None`. This is the player's own choice, so it moves the player's
+    /// source when Auto would undo it: a player pinned or set to nobody is pinned to `device`,
+    /// and a player freed while pads are given by type priority is set to nobody.
     pub fn assign(
         &mut self,
         bindings: &mut InputBindings,
@@ -95,8 +127,29 @@ impl GamepadAssignment {
         let Some(device) = device else {
             self.assigned[player] = None;
             bindings.set_last_gamepad(player, None);
+            if !bindings.auto_priority().is_empty()
+                || matches!(bindings.player_source(player), PlayerSource::Pad(_))
+            {
+                bindings.set_player_source(player, PlayerSource::Nobody);
+            }
             return;
         };
+        if *bindings.player_source(player) != PlayerSource::Auto {
+            bindings.set_player_source(player, PlayerSource::Pad(device.identity().to_owned()));
+        } else if bindings
+            .pinned_player(device.identity())
+            .is_some_and(|pinned| pinned != player)
+        {
+            // The pad was the other player's own: that player goes back to Auto.
+            if let Some(pinned) = bindings.pinned_player(device.identity()) {
+                bindings.set_player_source(pinned, PlayerSource::Auto);
+            }
+        }
+        self.give(bindings, player, device);
+    }
+
+    /// Gives `device` to `player` and remembers it, taking it from the other player.
+    fn give(&mut self, bindings: &mut InputBindings, player: usize, device: &dyn GamepadDevice) {
         for other in (0..PLAYER_COUNT).filter(|other| *other != player) {
             if self.assigned[other]
                 .as_deref()
@@ -109,7 +162,7 @@ impl GamepadAssignment {
         self.assigned[player] = Some(device.identity().to_owned());
         // REQ-INP-025: whatever the means, the set of this identity is loaded, and created from
         // the defaults the first time, as soon as the pad is assigned.
-        bindings.gamepad_mut(device.identity(), device.is_standard());
+        bindings.gamepad_of_type_mut(device.identity(), device.pad_type());
         bindings.set_last_gamepad(player, Some(device.identity()));
     }
 
@@ -118,33 +171,91 @@ impl GamepadAssignment {
         if self.startup_done {
             return;
         }
+        self.apply_sources(hub, bindings);
         self.reconnect_remembered(hub, bindings);
         self.startup_done = true;
+        self.follow_changes(hub);
+    }
+
+    /// The pinned players take their pad, connected or not, from whoever had it; the players
+    /// set to nobody lose theirs.
+    fn apply_sources(&mut self, hub: &dyn GamepadHub, bindings: &mut InputBindings) {
+        for player in 0..PLAYER_COUNT {
+            match bindings.player_source(player).clone() {
+                PlayerSource::Auto => {}
+                PlayerSource::Nobody => self.assigned[player] = None,
+                PlayerSource::Pad(identity) => {
+                    for other in (0..PLAYER_COUNT).filter(|other| *other != player) {
+                        if self.assigned[other]
+                            .as_deref()
+                            .is_some_and(|assigned| same_identity(assigned, &identity))
+                        {
+                            self.assigned[other] = None;
+                        }
+                    }
+                    if let Some(device) = find(hub, &identity) {
+                        bindings.gamepad_of_type_mut(device.identity(), device.pad_type());
+                    }
+                    self.assigned[player] = Some(identity);
+                }
+            }
+        }
     }
 
     fn reconnect_remembered(&mut self, hub: &dyn GamepadHub, bindings: &mut InputBindings) {
         for player in 0..PLAYER_COUNT {
+            if *bindings.player_source(player) != PlayerSource::Auto {
+                continue;
+            }
             let Some(identity) = bindings.last_gamepad(player).map(str::to_owned) else {
                 continue;
             };
-            if self.is_taken(&identity, Some(player)) {
+            if self.is_taken(&identity, Some(player)) || bindings.pinned_player(&identity).is_some()
+            {
                 continue;
             }
             let Some(device) = find(hub, &identity) else {
                 continue;
             };
             self.assigned[player] = Some(device.identity().to_owned());
-            bindings.gamepad_mut(device.identity(), device.is_standard());
+            bindings.gamepad_of_type_mut(device.identity(), device.pad_type());
+        }
+    }
+
+    /// Each Auto player without a connected pad takes the free connected pad of the highest
+    /// type of the priority list, the first plugged in among equals.
+    fn assign_by_priority(&mut self, hub: &dyn GamepadHub, bindings: &mut InputBindings) {
+        while let Some(player) = self.first_auto_player_without_pad(hub, bindings) {
+            let priority = bindings.auto_priority();
+            let best = hub
+                .devices()
+                .iter()
+                .map(Box::as_ref)
+                .filter(|device| !self.is_taken(device.identity(), None))
+                .filter(|device| bindings.pinned_player(device.identity()).is_none())
+                .filter_map(|device| {
+                    let rank = priority
+                        .iter()
+                        .position(|pad_type| *pad_type == device.pad_type())?;
+                    Some((rank, device))
+                })
+                .min_by_key(|(rank, _)| *rank);
+            let Some((_, device)) = best else {
+                return;
+            };
+            self.give(bindings, player, device);
         }
     }
 
     fn assign_active_devices(&mut self, hub: &dyn GamepadHub, bindings: &mut InputBindings) {
-        let Some(mut free) = self.first_player_without_pad(hub) else {
+        let Some(mut free) = self.first_auto_player_without_pad(hub, bindings) else {
             return;
         };
         let mut active: Vec<PhysicalControl> = Vec::new();
         for device in hub.devices() {
-            if self.is_taken(device.identity(), None) {
+            if self.is_taken(device.identity(), None)
+                || bindings.pinned_player(device.identity()).is_some()
+            {
                 continue;
             }
             active.clear();
@@ -152,16 +263,23 @@ impl GamepadAssignment {
             if active.is_empty() {
                 continue;
             }
-            self.assign(bindings, free, Some(device.as_ref()));
-            match self.first_player_without_pad(hub) {
+            self.give(bindings, free, device.as_ref());
+            match self.first_auto_player_without_pad(hub, bindings) {
                 Some(next) => free = next,
                 None => return,
             }
         }
     }
 
-    fn first_player_without_pad(&self, hub: &dyn GamepadHub) -> Option<usize> {
-        (0..PLAYER_COUNT).find(|player| self.device(hub, *player).is_none())
+    fn first_auto_player_without_pad(
+        &self,
+        hub: &dyn GamepadHub,
+        bindings: &InputBindings,
+    ) -> Option<usize> {
+        (0..PLAYER_COUNT).find(|player| {
+            *bindings.player_source(*player) == PlayerSource::Auto
+                && self.device(hub, *player).is_none()
+        })
     }
 
     /// Whether another player than `player` (any player when `None`) holds `identity`.
@@ -173,6 +291,37 @@ impl GamepadAssignment {
                     .as_deref()
                     .is_some_and(|assigned| same_identity(assigned, identity))
             })
+    }
+
+    /// Notes the pads that came under a player and the ones unplugged under one.
+    fn follow_changes(&mut self, hub: &dyn GamepadHub) {
+        for player in 0..PLAYER_COUNT {
+            let device = self.device(hub, player);
+            let now = device.map(|device| device.identity().to_owned());
+            let before = self.playing[player].take();
+            let same = match (&before, &now) {
+                (Some(before), Some(now)) => same_identity(before, now),
+                (None, None) => true,
+                _ => false,
+            };
+            if !same {
+                if let Some(identity) = before.filter(|identity| find(hub, identity).is_none()) {
+                    self.events.push(PadEvent::Unplugged { player, identity });
+                }
+                if let Some(device) = device {
+                    self.events.push(PadEvent::Assigned {
+                        player,
+                        identity: device.identity().to_owned(),
+                        name: device.display_name().to_owned(),
+                    });
+                }
+            }
+            self.playing[player] = now;
+        }
+        if self.events.len() > MAX_EVENTS {
+            let excess = self.events.len() - MAX_EVENTS;
+            self.events.drain(..excess);
+        }
     }
 }
 

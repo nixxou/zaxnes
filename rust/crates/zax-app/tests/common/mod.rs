@@ -649,6 +649,7 @@ struct PadState {
 pub struct FakeGamepad {
     identity: String,
     standard: bool,
+    pad_type: Option<zax_platform::input::PadType>,
     state: Rc<RefCell<PadState>>,
 }
 
@@ -663,7 +664,16 @@ impl FakeGamepad {
         Self {
             identity: identity.to_owned(),
             standard,
+            pad_type: None,
             state: Rc::default(),
+        }
+    }
+
+    /// Creates a pad of the given type (lot CONTROLLER).
+    pub fn with_type(identity: &str, pad_type: zax_platform::input::PadType) -> Self {
+        Self {
+            pad_type: Some(pad_type),
+            ..Self::with_layout(identity, pad_type.is_standard())
         }
     }
 
@@ -721,6 +731,15 @@ impl zax_platform::input::GamepadDevice for FakeGamepad {
 
     fn is_standard(&self) -> bool {
         self.standard
+    }
+
+    fn pad_type(&self) -> zax_platform::input::PadType {
+        use zax_platform::input::PadType;
+        self.pad_type.unwrap_or(if self.standard {
+            PadType::Generic
+        } else {
+            PadType::Unmapped
+        })
     }
 
     fn value(&self, control: PhysicalControl) -> f32 {

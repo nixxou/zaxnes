@@ -10,6 +10,7 @@ use super::gamepad_assignment::GamepadAssignment;
 use super::input_action::{InputAction, PLAYER_COUNT};
 use super::input_bindings::InputBindings;
 use super::input_snapshot::InputSnapshot;
+use super::pad_model::PadEvent;
 use super::rebinding_session::{PadAccess, RebindingSession};
 use crate::persistence::input_binding_store::{InputBindingStore, NullInputBindingStore};
 
@@ -96,6 +97,12 @@ impl DesktopInputSource {
     #[must_use]
     pub fn assigned_pad(&self, player: usize) -> Option<&str> {
         self.pads.assigned_identity(player)
+    }
+
+    /// The pads plugged in and unplugged under the players since the last call (lot CONTROLLER):
+    /// what the pause on unplug and the notices read.
+    pub fn take_pad_events(&mut self) -> Vec<PadEvent> {
+        self.pads.take_events()
     }
 
     /// The commands whose binding went down on the last sample, on their rising edge.
@@ -237,6 +244,7 @@ impl DesktopInputSource {
         hub: &dyn GamepadHub,
     ) -> InputAction {
         let mut mask = InputAction::NONE;
+        let pad = self.pads.device(hub, player);
         if let Some(keyboard) = keyboard.filter(|_| !self.keyboard_captured_by_ui) {
             // Right Control held turns the arrows into the camera's: the game sees none of them.
             let camera_arrows = player == 0 && keyboard.is_down(Key::ControlRight.code());
@@ -245,13 +253,27 @@ impl DesktopInputSource {
                     && (!camera_arrows || !is_arrow(control))
                     && keyboard_pressed(keyboard, control)
             });
+            // Lot CONTROLLER: a keyboard that does not play player one beside the pad keeps its
+            // camera keys and shortcuts, and its NES buttons while no pad plays that player.
+            if player == 0 && pad.is_some() && !self.bindings.keyboard_plays_player_one() {
+                mask = InputAction::from_bits(
+                    mask.bits() & !InputAction::CONTROLLER_BYTE.bits(),
+                );
+            }
             if player == 0 {
                 mask |= self.fixed_keys(keyboard, camera_arrows);
             }
         }
-        if let Some(pad) = self.pads.device(hub, player) {
+        if let Some(pad) = pad {
             if let Some(set) = self.pads.gamepad_bindings(hub, &mut self.bindings, player) {
                 mask |= set.sample(|control| gamepad_pressed(pad, control));
+            }
+            // Lot CONTROLLER: the left stick also plays the d-pad, by the halves the pad's set
+            // binds to nothing, when the pad's type says so.
+            for (half, direction) in self.bindings.left_stick_directions(pad.identity()) {
+                if gamepad_pressed(pad, half) {
+                    mask |= direction;
+                }
             }
         }
         mask

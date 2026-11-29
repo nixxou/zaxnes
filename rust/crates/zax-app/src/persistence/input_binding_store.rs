@@ -1,16 +1,25 @@
 //! The bindings file `input.json` (SPEC-09 REQ-PERS-065 to REQ-PERS-075).
+//!
+//! Schema 2 (lot CONTROLLER) keeps, beside the keyboards: what each pad type changes over the
+//! defaults of the device (`padTypes`), each pad's type and its exceptions over that type
+//! (`gamepads`), and the players (`players`, `autoPriority`, `keyboardPlaysPlayerOne`,
+//! `pauseOnUnplug`). Schema 1 kept one whole set per pad: such a set is read whole, takes the
+//! type its name gives away, or the one the pad shows the first time it is seen, and from then on
+//! only what differs from that type stays, as the pad's exceptions.
 
 use serde_json::{Map, Value};
 use time::OffsetDateTime;
+use zax_platform::input::pad_type::{self, PadType};
 use zax_platform::input::PhysicalControl;
 
 use crate::input::binding_target::BindingTarget;
 use crate::input::input_action::PLAYER_COUNT;
-use crate::input::{BindingSet, InputBindings};
+use crate::input::pad_model::overlay;
+use crate::input::{BindingSet, FaceLayout, InputBindings, PlayerSource};
 use crate::user_data_paths::{set_aside_corrupt_file, write_atomic, UserDataPaths};
 
 /// Schema version of the file.
-pub const SCHEMA_VERSION: i64 = 1;
+pub const SCHEMA_VERSION: i64 = 2;
 /// Notification text of an unreadable file.
 pub const UNREADABLE_MESSAGE: &str = "Input bindings were unreadable and have been reset.";
 /// Notification text of a file written by a newer version.
@@ -96,7 +105,13 @@ impl InputBindingStore for FileInputBindingStore {
         }
         bindings.reset_all();
         read_keyboards(&root, bindings);
-        read_gamepads(&root, bindings);
+        if try_int(root.get("schemaVersion")).is_some_and(|version| version >= 2) {
+            read_pad_types(&root, bindings);
+            read_gamepads(&root, bindings);
+            read_players(&root, bindings);
+        } else {
+            read_former_gamepads(&root, bindings);
+        }
         read_last_gamepads(&root, bindings);
     }
 
@@ -108,11 +123,13 @@ impl InputBindingStore for FileInputBindingStore {
         for player in 0..PLAYER_COUNT {
             keyboards.insert(player.to_string(), write_set(bindings.keyboard(player)));
         }
+        let mut pad_types = Map::new();
+        for kind in pad_type::ALL {
+            pad_types.insert(kind.key().to_owned(), write_pad_type(bindings, kind));
+        }
         let mut gamepads = Map::new();
         for identity in bindings.gamepad_identities() {
-            if let Some(set) = bindings.find_gamepad(identity) {
-                gamepads.insert(identity.to_owned(), write_set(set));
-            }
+            gamepads.insert(identity.to_owned(), write_gamepad(bindings, identity));
         }
         let mut last = Map::new();
         for player in 0..PLAYER_COUNT {
@@ -124,8 +141,10 @@ impl InputBindingStore for FileInputBindingStore {
         let mut root = Map::new();
         root.insert("schemaVersion".to_owned(), Value::from(SCHEMA_VERSION));
         root.insert("keyboard".to_owned(), Value::Object(keyboards));
+        root.insert("padTypes".to_owned(), Value::Object(pad_types));
         root.insert("gamepads".to_owned(), Value::Object(gamepads));
         root.insert("lastGamepad".to_owned(), Value::Object(last));
+        write_players(&mut root, bindings);
         let text = format!("{:#}", Value::Object(root));
         if let Err(error) = write_atomic(&self.paths.input_file, text.as_bytes()) {
             self.message = Some(
@@ -153,7 +172,8 @@ fn read_keyboards(root: &Map<String, Value>, bindings: &mut InputBindings) {
     }
 }
 
-fn read_gamepads(root: &Map<String, Value>, bindings: &mut InputBindings) {
+/// The pads of a schema 1 file: one whole set each.
+fn read_former_gamepads(root: &Map<String, Value>, bindings: &mut InputBindings) {
     let Some(Value::Object(gamepads)) = root.get("gamepads") else {
         return;
     };
@@ -164,11 +184,105 @@ fn read_gamepads(root: &Map<String, Value>, bindings: &mut InputBindings) {
         if identity.trim().is_empty() {
             continue;
         }
-        // The set is created empty and then filled: a remembered set is authoritative and must
-        // not be mixed with the §4.3 defaults (REQ-INP-025).
-        bindings
-            .gamepad_mut(identity, false)
-            .replace(read_set(entries));
+        // The set is read whole: a remembered set is authoritative and must not be mixed with
+        // the §4.3 defaults (REQ-INP-025). The file does not say whether the pad had a mapping:
+        // only a name that gives a type away settles it now, the pad itself does otherwise.
+        let named = Some(pad_type::classify(identity, "", true))
+            .filter(|kind| *kind != PadType::Generic);
+        bindings.insert_loaded_gamepad(identity, None, read_set(entries));
+        if let Some(kind) = named {
+            bindings.gamepad_of_type_mut(identity, kind);
+        }
+    }
+}
+
+fn read_pad_types(root: &Map<String, Value>, bindings: &mut InputBindings) {
+    let Some(Value::Object(types)) = root.get("padTypes") else {
+        return;
+    };
+    for (key, node) in types {
+        let (Some(kind), Value::Object(entry)) = (PadType::parse(key), node) else {
+            continue;
+        };
+        let layout = match entry.get("faceLayout") {
+            Some(Value::String(text)) => FaceLayout::parse(text),
+            _ => None,
+        };
+        let left_stick = !matches!(entry.get("leftStickDpad"), Some(Value::Bool(false)));
+        let changes = match entry.get("changes") {
+            Some(Value::Object(changes)) => read_changes(changes),
+            _ => Vec::new(),
+        };
+        bindings.load_type(kind, layout, left_stick, &changes);
+    }
+}
+
+/// The pads of a schema 2 file: a type and the exceptions over it, or a whole set for a pad
+/// whose type is not known yet.
+fn read_gamepads(root: &Map<String, Value>, bindings: &mut InputBindings) {
+    let Some(Value::Object(gamepads)) = root.get("gamepads") else {
+        return;
+    };
+    for (identity, node) in gamepads {
+        let Value::Object(entry) = node else {
+            continue;
+        };
+        if identity.trim().is_empty() {
+            continue;
+        }
+        let kind = match entry.get("type") {
+            Some(Value::String(text)) => PadType::parse(text),
+            _ => None,
+        };
+        let set = match (kind, entry.get("exceptions"), entry.get("bindings")) {
+            (Some(kind), Some(Value::Object(exceptions)), _) => {
+                overlay(bindings.type_set(kind), &read_changes(exceptions))
+            }
+            (Some(kind), None, None) => bindings.type_set(kind).bindings().to_vec(),
+            (_, _, Some(Value::Object(entries))) => read_set(entries),
+            _ => continue,
+        };
+        // A whole set stands for a pad without a type, even when the file names one.
+        let kind = kind.filter(|_| !matches!(entry.get("bindings"), Some(Value::Object(_))));
+        bindings.insert_loaded_gamepad(identity, kind, set);
+    }
+}
+
+fn read_players(root: &Map<String, Value>, bindings: &mut InputBindings) {
+    if let Some(Value::Object(players)) = root.get("players") {
+        for player in 0..PLAYER_COUNT {
+            let Some(Value::Object(entry)) = players.get(&player.to_string()) else {
+                continue;
+            };
+            let source = match (entry.get("source"), entry.get("pad")) {
+                (Some(Value::String(source)), Some(Value::String(pad)))
+                    if source.eq_ignore_ascii_case("pad") && !pad.trim().is_empty() =>
+                {
+                    PlayerSource::Pad(pad.clone())
+                }
+                (Some(Value::String(source)), _) if source.eq_ignore_ascii_case("nobody") => {
+                    PlayerSource::Nobody
+                }
+                _ => PlayerSource::Auto,
+            };
+            bindings.set_player_source(player, source);
+        }
+    }
+    if let Some(Value::Array(priority)) = root.get("autoPriority") {
+        let priority: Vec<PadType> = priority
+            .iter()
+            .filter_map(|node| match node {
+                Value::String(text) => PadType::parse(text),
+                _ => None,
+            })
+            .collect();
+        bindings.set_auto_priority(Some(&priority));
+    }
+    if let Some(Value::Bool(enabled)) = root.get("keyboardPlaysPlayerOne") {
+        bindings.set_keyboard_plays_player_one(*enabled);
+    }
+    if let Some(Value::Bool(enabled)) = root.get("pauseOnUnplug") {
+        bindings.set_pause_on_unplug(*enabled);
     }
 }
 
@@ -183,6 +297,99 @@ fn read_last_gamepads(root: &Map<String, Value>, bindings: &mut InputBindings) {
         };
         bindings.set_last_gamepad(player, identity);
     }
+}
+
+fn write_pad_type(bindings: &InputBindings, kind: PadType) -> Value {
+    let mut entry = Map::new();
+    if bindings.has_chosen_face_layout(kind) {
+        entry.insert(
+            "faceLayout".to_owned(),
+            Value::String(bindings.face_layout(kind).key().to_owned()),
+        );
+    }
+    entry.insert(
+        "leftStickDpad".to_owned(),
+        Value::Bool(bindings.left_stick_dpad(kind)),
+    );
+    entry.insert(
+        "changes".to_owned(),
+        write_changes(&bindings.type_changes(kind)),
+    );
+    Value::Object(entry)
+}
+
+fn write_gamepad(bindings: &InputBindings, identity: &str) -> Value {
+    let mut entry = Map::new();
+    if let Some(kind) = bindings.pad_type_of(identity) {
+        entry.insert("type".to_owned(), Value::String(kind.key().to_owned()));
+        entry.insert(
+            "exceptions".to_owned(),
+            write_changes(&bindings.exceptions(identity)),
+        );
+    } else if let Some(set) = bindings.find_gamepad(identity) {
+        // A pad an earlier version saved and that has not been seen since: its set whole.
+        entry.insert("type".to_owned(), Value::Null);
+        entry.insert("bindings".to_owned(), write_set(set));
+    }
+    Value::Object(entry)
+}
+
+fn write_players(root: &mut Map<String, Value>, bindings: &InputBindings) {
+    let mut players = Map::new();
+    for player in 0..PLAYER_COUNT {
+        let mut entry = Map::new();
+        let (source, pad) = match bindings.player_source(player) {
+            PlayerSource::Auto => ("auto", None),
+            PlayerSource::Pad(identity) => ("pad", Some(identity.clone())),
+            PlayerSource::Nobody => ("nobody", None),
+        };
+        entry.insert("source".to_owned(), Value::String(source.to_owned()));
+        if let Some(pad) = pad {
+            entry.insert("pad".to_owned(), Value::String(pad));
+        }
+        players.insert(player.to_string(), Value::Object(entry));
+    }
+    root.insert("players".to_owned(), Value::Object(players));
+    // The list is only written when the player chose it: the default follows the device.
+    if bindings.has_chosen_auto_priority() {
+        let priority = bindings
+            .auto_priority()
+            .iter()
+            .map(|kind| Value::String(kind.key().to_owned()))
+            .collect();
+        root.insert("autoPriority".to_owned(), Value::Array(priority));
+    }
+    root.insert(
+        "keyboardPlaysPlayerOne".to_owned(),
+        Value::Bool(bindings.keyboard_plays_player_one()),
+    );
+    root.insert(
+        "pauseOnUnplug".to_owned(),
+        Value::Bool(bindings.pause_on_unplug()),
+    );
+}
+
+/// Changes over a base set: a target emptied is written as an empty text.
+fn write_changes(changes: &[(BindingTarget, PhysicalControl)]) -> Value {
+    let mut entries = Map::new();
+    for (target, control) in changes {
+        entries.insert(target.key(), Value::String(control.to_string()));
+    }
+    Value::Object(entries)
+}
+
+/// Reads changes over a base set: an empty or unreadable control empties its target.
+fn read_changes(entries: &Map<String, Value>) -> Vec<(BindingTarget, PhysicalControl)> {
+    entries
+        .iter()
+        .filter_map(|(key, node)| {
+            let target = BindingTarget::parse(key);
+            let Value::String(text) = node else {
+                return None;
+            };
+            (!target.is_empty()).then(|| (target, PhysicalControl::parse(text)))
+        })
+        .collect()
 }
 
 fn write_set(set: &BindingSet) -> Value {

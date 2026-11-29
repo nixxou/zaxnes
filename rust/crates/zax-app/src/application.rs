@@ -924,6 +924,14 @@ impl Running {
                 hub: &mut self.input.gamepads,
             },
         );
+        // Lot CONTROLLER: the game pauses when the pad of a player is unplugged, if asked.
+        for event in self.source.take_pad_events() {
+            if matches!(event, crate::input::PadEvent::Unplugged { .. })
+                && self.source.bindings().pause_on_unplug()
+            {
+                self.host.enqueue(Command::Pause, CommandArgs::default());
+            }
+        }
         // The touch pad's rewind and fast forward are the first player's hotkeys (owner
         // request), so that the double and triple press work on them too.
         let (rewind, forward) = self.input.touch.hotkeys_held();
@@ -2673,16 +2681,23 @@ const GROUP_DRAWS_VARIABLE: &str = "ZAXNES_GROUP_DRAWS";
 /// pads play as in its console mode (owner request), the menu button, X, Y and L2 being the
 /// console interface's, its face buttons where a handheld has them.
 fn load_bindings(store: &mut FileInputBindingStore, device: bool) -> crate::input::InputBindings {
+    let device_defaults = |bindings: &mut crate::input::InputBindings| {
+        if cfg!(target_os = "android") {
+            bindings.use_android_defaults();
+        } else if device {
+            bindings.use_handheld_defaults();
+        } else {
+            bindings.use_desktop_console_defaults();
+        }
+    };
     let mut bindings = crate::input::InputBindings::new();
+    // Lot CONTROLLER: the file says what each pad type and each pad change over the defaults of
+    // the device, so those are chosen before it is read; and once more after it, for the pads an
+    // earlier version saved whole with its own defaults.
+    device_defaults(&mut bindings);
     store.load(&mut bindings);
     let loaded = bindings.revision();
-    if cfg!(target_os = "android") {
-        bindings.use_android_defaults();
-    } else if device {
-        bindings.use_handheld_defaults();
-    } else {
-        bindings.use_desktop_console_defaults();
-    }
+    device_defaults(&mut bindings);
     // A pad moved to the new defaults is written, so that the file says what it plays with.
     if bindings.revision() != loaded {
         store.save(&bindings);

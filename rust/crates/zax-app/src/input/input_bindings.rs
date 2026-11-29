@@ -1,17 +1,62 @@
-//! Every binding set of the program: one keyboard per player and one set per gamepad
-//! identity (SPEC-08 §2, REQ-INP-025).
+//! Every binding set of the program: one keyboard per player, one set per pad type and, for a
+//! pad that has them, its exceptions on top of its type (SPEC-08 §2, REQ-INP-025, lot
+//! CONTROLLER); and who plays with what.
 
 use super::binding_set::BindingSet;
+use super::binding_target::BindingTarget;
 use super::default_bindings;
 use super::input_action::{InputAction, PLAYER_COUNT};
-use zax_platform::input::{standard_gamepad, PhysicalControl};
+use super::pad_model::{
+    difference, face_controls, overlay, same_bindings, FaceLayout, PlayerSource,
+    DEFAULT_AUTO_PRIORITY,
+};
+use zax_platform::input::pad_type::ALL as PAD_TYPES;
+use zax_platform::input::{standard_gamepad, PadType, PhysicalControl};
 
-/// The keyboards, the remembered gamepads and the pad each player used last.
+/// The four halves of the left stick and the direction each plays when the stick also plays
+/// the d-pad. The vertical axis counts upwards (SPEC-08 §4.3).
+pub const LEFT_STICK_DIRECTIONS: [(i32, i32, InputAction); 4] = [
+    (standard_gamepad::LEFT_STICK_X, -1, InputAction::LEFT),
+    (standard_gamepad::LEFT_STICK_X, 1, InputAction::RIGHT),
+    (standard_gamepad::LEFT_STICK_Y, 1, InputAction::UP),
+    (standard_gamepad::LEFT_STICK_Y, -1, InputAction::DOWN),
+];
+
+/// What a pad type is set to.
+#[derive(Debug, Clone)]
+struct TypeEntry {
+    /// The bindings every pad of the type plays with.
+    set: BindingSet,
+    /// The face layout the player chose; `None` leaves the defaults of the device as they are.
+    layout: Option<FaceLayout>,
+    /// Whether the left stick also plays the d-pad.
+    left_stick_dpad: bool,
+}
+
+/// A pad the program remembers.
+#[derive(Debug, Clone)]
+struct PadEntry {
+    identity: String,
+    /// The type of the pad; `None` for a pad an earlier version saved and that has not been
+    /// seen since, whose set stands whole until then.
+    pad_type: Option<PadType>,
+    /// What the pad plays with: its type's set with its exceptions on top.
+    set: BindingSet,
+}
+
+/// The keyboards, the pad types, the remembered gamepads and the players.
 #[derive(Debug, Clone)]
 pub struct InputBindings {
     keyboards: [BindingSet; PLAYER_COUNT],
-    gamepads: Vec<(String, BindingSet)>,
+    types: [TypeEntry; PAD_TYPES.len()],
+    gamepads: Vec<PadEntry>,
     last_gamepads: [Option<String>; PLAYER_COUNT],
+    sources: [PlayerSource; PLAYER_COUNT],
+    /// The pad types an Auto player takes its pad from, strongest first; `None` is the default
+    /// of the device.
+    auto_priority: Option<Vec<PadType>>,
+    keyboard_plays_player_one: bool,
+    pause_on_unplug: bool,
     structure_revision: u64,
     /// Whether the pads get the handheld defaults (`default_bindings::handheld_gamepad_set`).
     handheld: bool,
@@ -29,17 +74,27 @@ impl Default for InputBindings {
     }
 }
 
-/// Whether two sets hold the same bindings, in whatever order.
-fn same_bindings(left: &BindingSet, right: &BindingSet) -> bool {
-    left.bindings().len() == right.bindings().len()
-        && left
-            .bindings()
-            .iter()
-            .all(|binding| right.bindings().contains(binding))
-}
-
 fn same_identity(left: &str, right: &str) -> bool {
     left.to_lowercase() == right.to_lowercase()
+}
+
+fn type_index(pad_type: PadType) -> usize {
+    PAD_TYPES
+        .iter()
+        .position(|candidate| *candidate == pad_type)
+        .unwrap_or(0)
+}
+
+/// Gives `set` the `bindings` when it does not hold them already, so that a set that does not
+/// change is not written again.
+fn replace_if_different(set: &mut BindingSet, bindings: &[(BindingTarget, PhysicalControl)]) {
+    let same = set.bindings().len() == bindings.len()
+        && bindings
+            .iter()
+            .all(|binding| set.bindings().contains(binding));
+    if !same {
+        set.replace(bindings.iter().cloned());
+    }
 }
 
 impl InputBindings {
@@ -51,8 +106,17 @@ impl InputBindings {
                 default_bindings::create_keyboard(0),
                 default_bindings::create_keyboard(1),
             ],
+            types: PAD_TYPES.map(|pad_type| TypeEntry {
+                set: default_bindings::create_gamepad(pad_type.is_standard()),
+                layout: None,
+                left_stick_dpad: true,
+            }),
             gamepads: Vec::new(),
             last_gamepads: [None, None],
+            sources: [PlayerSource::Auto, PlayerSource::Auto],
+            auto_priority: None,
+            keyboard_plays_player_one: true,
+            pause_on_unplug: true,
             structure_revision: 0,
             handheld: false,
             positional: false,
@@ -64,14 +128,8 @@ impl InputBindings {
     /// desktop default, which an earlier version gave every pad, gets them at once; a set the
     /// player changed is kept.
     pub fn use_handheld_defaults(&mut self) {
-        self.handheld = true;
-        let desktop = default_bindings::create_gamepad(true);
-        let handheld = default_bindings::create_handheld_gamepad(true);
-        for (_, set) in &mut self.gamepads {
-            if same_bindings(set, &desktop) {
-                set.replace(handheld.bindings().iter().cloned());
-            }
-        }
+        let former = [default_bindings::create_gamepad(true)];
+        self.switch_defaults(&former, |bindings| bindings.handheld = true);
     }
 
     /// Gives the pads the defaults of the Android package from now on: the handheld's and the
@@ -79,18 +137,14 @@ impl InputBindings {
     /// A pad whose saved set is still the desktop's or the handheld's default gets them at once; a
     /// set the player changed is kept.
     pub fn use_android_defaults(&mut self) {
-        self.handheld = true;
-        self.android = true;
         let former = [
             default_bindings::create_gamepad(true),
             default_bindings::create_handheld_gamepad(true),
         ];
-        let android = default_bindings::create_android_gamepad(true);
-        for (_, set) in &mut self.gamepads {
-            if former.iter().any(|default| same_bindings(set, default)) {
-                set.replace(android.bindings().iter().cloned());
-            }
-        }
+        self.switch_defaults(&former, |bindings| {
+            bindings.handheld = true;
+            bindings.android = true;
+        });
     }
 
     /// Gives the pads the defaults of the desktop's console mode from now on: those of a
@@ -99,8 +153,6 @@ impl InputBindings {
     /// desktop's, the handheld's, the console's without the rollback, or the one that had NES A
     /// and B on the pad's A and B) gets them at once; a set the player changed is kept.
     pub fn use_desktop_console_defaults(&mut self) {
-        self.handheld = true;
-        self.positional = true;
         let mut by_labels = default_bindings::create_handheld_gamepad(true);
         by_labels.set_action(
             InputAction::ROLL_BACK,
@@ -112,11 +164,52 @@ impl InputBindings {
             default_bindings::create_former_desktop_console_gamepad(true),
             by_labels,
         ];
-        let console = default_bindings::create_desktop_console_gamepad(true);
-        for (_, set) in &mut self.gamepads {
-            if former.iter().any(|default| same_bindings(set, default)) {
-                set.replace(console.bindings().iter().cloned());
+        self.switch_defaults(&former, |bindings| {
+            bindings.handheld = true;
+            bindings.positional = true;
+        });
+    }
+
+    /// Changes the defaults of the device through `enter`. A pad type still at its defaults, or
+    /// at one of the `former` ones, takes the new defaults; a pad without exceptions, or still at
+    /// a `former` default, follows its type; everything the player changed is kept.
+    fn switch_defaults(&mut self, former: &[BindingSet], enter: impl FnOnce(&mut Self)) {
+        let is_former = |set: &BindingSet| former.iter().any(|default| same_bindings(set, default));
+        let type_follows = PAD_TYPES.map(|pad_type| {
+            let set = &self.types[type_index(pad_type)].set;
+            same_bindings(set, &self.default_type_set(pad_type))
+                || (pad_type.is_standard() && is_former(set))
+        });
+        let pad_follows: Vec<bool> = self
+            .gamepads
+            .iter()
+            .map(|pad| {
+                is_former(&pad.set)
+                    || pad.pad_type.is_some_and(|pad_type| {
+                        same_bindings(&pad.set, &self.types[type_index(pad_type)].set)
+                    })
+            })
+            .collect();
+        enter(self);
+        for (pad_type, follows) in PAD_TYPES.into_iter().zip(type_follows) {
+            if follows {
+                let defaults = self.default_type_set(pad_type);
+                replace_if_different(
+                    &mut self.types[type_index(pad_type)].set,
+                    defaults.bindings(),
+                );
             }
+        }
+        let untyped = self.default_gamepad(true);
+        for (position, follows) in pad_follows.into_iter().enumerate() {
+            if !follows {
+                continue;
+            }
+            let bindings = match self.gamepads[position].pad_type {
+                Some(pad_type) => self.types[type_index(pad_type)].set.bindings().to_vec(),
+                None => untyped.bindings().to_vec(),
+            };
+            replace_if_different(&mut self.gamepads[position].set, &bindings);
         }
     }
 
@@ -133,22 +226,47 @@ impl InputBindings {
         }
     }
 
+    /// The default set of `pad_type` on this device: the device's defaults, NES A and B placed
+    /// by the face layout of the type when the device or the player gives one.
+    #[must_use]
+    pub fn default_type_set(&self, pad_type: PadType) -> BindingSet {
+        let mut set = self.default_gamepad(pad_type.is_standard());
+        if !pad_type.is_standard() {
+            return set;
+        }
+        let layout = self.types[type_index(pad_type)]
+            .layout
+            .or(self.positional.then_some(FaceLayout::ByPosition));
+        if let Some(layout) = layout {
+            let (a, b) = face_controls(pad_type, layout);
+            set.set_action(InputAction::A, a);
+            set.set_action(InputAction::B, b);
+        }
+        set
+    }
+
     /// How many changes the bindings went through: the sets' own changes plus the gamepads
-    /// added or forgotten and the last-used pads. The persistence layer writes when it moved.
+    /// added or forgotten, the last-used pads and the players' settings. The persistence layer
+    /// writes when it moved.
     #[must_use]
     pub fn revision(&self) -> u64 {
         self.structure_revision
             + self.keyboards.iter().map(BindingSet::revision).sum::<u64>()
             + self
+                .types
+                .iter()
+                .map(|entry| entry.set.revision())
+                .sum::<u64>()
+            + self
                 .gamepads
                 .iter()
-                .map(|(_, set)| set.revision())
+                .map(|pad| pad.set.revision())
                 .sum::<u64>()
     }
 
     /// The identities of the gamepads that have a set, in the order they were added.
     pub fn gamepad_identities(&self) -> impl Iterator<Item = &str> {
-        self.gamepads.iter().map(|(identity, _)| identity.as_str())
+        self.gamepads.iter().map(|pad| pad.identity.as_str())
     }
 
     /// The keyboard set of `player` (0 or 1; a larger number reads as player two).
@@ -162,37 +280,274 @@ impl InputBindings {
         &mut self.keyboards[player.min(PLAYER_COUNT - 1)]
     }
 
+    // ---- Pad types ----
+
+    /// The set every pad of `pad_type` plays with.
+    #[must_use]
+    pub fn type_set(&self, pad_type: PadType) -> &BindingSet {
+        &self.types[type_index(pad_type)].set
+    }
+
+    /// Edits the set of `pad_type` ("every pad of this type"). The pads of the type follow, each
+    /// keeping its own exceptions.
+    pub fn edit_type_set<R>(
+        &mut self,
+        pad_type: PadType,
+        edit: impl FnOnce(&mut BindingSet) -> R,
+    ) -> R {
+        let index = type_index(pad_type);
+        let exceptions: Vec<(usize, Vec<(BindingTarget, PhysicalControl)>)> = self
+            .gamepads
+            .iter()
+            .enumerate()
+            .filter(|(_, pad)| pad.pad_type == Some(pad_type))
+            .map(|(position, pad)| (position, difference(&pad.set, &self.types[index].set)))
+            .collect();
+        let result = edit(&mut self.types[index].set);
+        for (position, changes) in exceptions {
+            let bindings = overlay(&self.types[index].set, &changes);
+            replace_if_different(&mut self.gamepads[position].set, &bindings);
+        }
+        result
+    }
+
+    /// What the player changed in the set of `pad_type` over its defaults.
+    #[must_use]
+    pub fn type_changes(&self, pad_type: PadType) -> Vec<(BindingTarget, PhysicalControl)> {
+        difference(self.type_set(pad_type), &self.default_type_set(pad_type))
+    }
+
+    /// Puts `pad_type` back to its defaults: bindings, face layout, left stick. The pads of the
+    /// type keep their exceptions.
+    pub fn reset_type(&mut self, pad_type: PadType) {
+        let entry = &mut self.types[type_index(pad_type)];
+        entry.layout = None;
+        entry.left_stick_dpad = true;
+        self.structure_revision += 1;
+        let defaults = self.default_type_set(pad_type);
+        self.edit_type_set(pad_type, |set| {
+            replace_if_different(set, defaults.bindings());
+        });
+    }
+
+    /// How NES A and B sit on the face buttons of `pad_type`: what the player chose, otherwise
+    /// what the device's defaults do.
+    #[must_use]
+    pub fn face_layout(&self, pad_type: PadType) -> FaceLayout {
+        self.types[type_index(pad_type)]
+            .layout
+            .unwrap_or(if self.positional {
+                FaceLayout::ByPosition
+            } else {
+                FaceLayout::ByLabel
+            })
+    }
+
+    /// Whether the player chose the face layout of `pad_type`, rather than the device.
+    #[must_use]
+    pub fn has_chosen_face_layout(&self, pad_type: PadType) -> bool {
+        self.types[type_index(pad_type)].layout.is_some()
+    }
+
+    /// Lays NES A and B out on the face buttons of `pad_type`. Nothing for a pad without a
+    /// mapping, whose buttons have no known place.
+    pub fn set_face_layout(&mut self, pad_type: PadType, layout: FaceLayout) {
+        if !pad_type.is_standard() || self.types[type_index(pad_type)].layout == Some(layout) {
+            return;
+        }
+        self.types[type_index(pad_type)].layout = Some(layout);
+        self.structure_revision += 1;
+        let (a, b) = face_controls(pad_type, layout);
+        self.edit_type_set(pad_type, |set| {
+            set.set_action(InputAction::A, a);
+            set.set_action(InputAction::B, b);
+        });
+    }
+
+    /// Whether the left stick of a pad of `pad_type` also plays the d-pad.
+    #[must_use]
+    pub fn left_stick_dpad(&self, pad_type: PadType) -> bool {
+        self.types[type_index(pad_type)].left_stick_dpad
+    }
+
+    /// Makes the left stick of the pads of `pad_type` play the d-pad as well, or not.
+    pub fn set_left_stick_dpad(&mut self, pad_type: PadType, enabled: bool) {
+        let entry = &mut self.types[type_index(pad_type)];
+        if entry.left_stick_dpad != enabled {
+            entry.left_stick_dpad = enabled;
+            self.structure_revision += 1;
+        }
+    }
+
+    /// The directions the left stick of the pad `identity` plays beside its bindings: those of
+    /// the halves its set binds to nothing, when its type has the left stick play the d-pad. A
+    /// pad without a mapping has no known left stick.
+    pub fn left_stick_directions(
+        &self,
+        identity: &str,
+    ) -> impl Iterator<Item = (PhysicalControl, InputAction)> + '_ {
+        let pad = self.find_entry(identity).filter(|pad| {
+            pad.pad_type
+                .is_some_and(|pad_type| pad_type.is_standard() && self.left_stick_dpad(pad_type))
+        });
+        LEFT_STICK_DIRECTIONS
+            .into_iter()
+            .map(|(axis, direction, action)| (PhysicalControl::axis(axis, direction), action))
+            .filter(move |(half, _)| {
+                pad.is_some_and(|pad| pad.set.bindings().iter().all(|(_, control)| control != half))
+            })
+    }
+
+    // ---- Pads ----
+
+    fn find_entry(&self, identity: &str) -> Option<&PadEntry> {
+        self.gamepads
+            .iter()
+            .find(|pad| same_identity(&pad.identity, identity))
+    }
+
     /// Whether `identity` has a set.
     #[must_use]
     pub fn has_gamepad(&self, identity: &str) -> bool {
-        self.find_gamepad(identity).is_some()
+        self.find_entry(identity).is_some()
     }
 
-    /// The set of `identity`, if it has one.
+    /// What the pad `identity` plays with, if the program knows it: its type's set with its
+    /// exceptions on top.
     #[must_use]
     pub fn find_gamepad(&self, identity: &str) -> Option<&BindingSet> {
-        self.gamepads
+        self.find_entry(identity).map(|pad| &pad.set)
+    }
+
+    /// The type of the pad `identity`; `None` for an unknown pad, or one an earlier version
+    /// saved and that has not been seen since.
+    #[must_use]
+    pub fn pad_type_of(&self, identity: &str) -> Option<PadType> {
+        self.find_entry(identity).and_then(|pad| pad.pad_type)
+    }
+
+    /// The exceptions of the pad `identity`: what it changes over its type's set, an emptied
+    /// target as [`PhysicalControl::NONE`]. A pad whose type is not known yet has its whole set
+    /// for exceptions.
+    #[must_use]
+    pub fn exceptions(&self, identity: &str) -> Vec<(BindingTarget, PhysicalControl)> {
+        self.find_entry(identity)
+            .map_or_else(Vec::new, |pad| match pad.pad_type {
+                Some(pad_type) => difference(&pad.set, self.type_set(pad_type)),
+                None => pad.set.bindings().to_vec(),
+            })
+    }
+
+    /// Whether the pad `identity` changes anything over its type's set.
+    #[must_use]
+    pub fn has_exceptions(&self, identity: &str) -> bool {
+        !self.exceptions(identity).is_empty()
+    }
+
+    /// Drops the exceptions of the pad `identity`: it plays with its type's set again.
+    pub fn clear_exceptions(&mut self, identity: &str) {
+        let Some(position) = self
+            .gamepads
             .iter()
-            .find(|(candidate, _)| same_identity(candidate, identity))
-            .map(|(_, set)| set)
+            .position(|pad| same_identity(&pad.identity, identity))
+        else {
+            return;
+        };
+        let bindings = match self.gamepads[position].pad_type {
+            Some(pad_type) => self.type_set(pad_type).bindings().to_vec(),
+            None => self.default_gamepad(true).bindings().to_vec(),
+        };
+        replace_if_different(&mut self.gamepads[position].set, &bindings);
     }
 
     /// The set of `identity`, created with the defaults of a `standard` pad (or empty) when the
-    /// pad is new.
+    /// pad is new: [`Self::gamepad_of_type_mut`] for a generic pad or one without a mapping.
     pub fn gamepad_mut(&mut self, identity: &str, standard: bool) -> &mut BindingSet {
+        let pad_type = if standard {
+            PadType::Generic
+        } else {
+            PadType::Unmapped
+        };
+        self.gamepad_of_type_mut(identity, pad_type)
+    }
+
+    /// What the pad `identity` plays with, for editing "this pad only": a change made there is
+    /// an exception of the pad. A new pad starts on the set of `pad_type`. A pad an earlier
+    /// version saved takes `pad_type` the first time it is seen: still at the defaults, it
+    /// follows its type; otherwise only what differs from its type stays, as its exceptions.
+    pub fn gamepad_of_type_mut(&mut self, identity: &str, pad_type: PadType) -> &mut BindingSet {
         let existing = self
             .gamepads
             .iter()
-            .position(|(candidate, _)| same_identity(candidate, identity));
+            .position(|pad| same_identity(&pad.identity, identity));
         let position = if let Some(position) = existing {
+            if self.gamepads[position].pad_type.is_none() {
+                self.resolve_type(position, pad_type);
+            }
             position
         } else {
-            let defaults = self.default_gamepad(standard);
-            self.gamepads.push((identity.to_owned(), defaults));
+            let mut set = BindingSet::new(super::binding_target::BindingDeviceKind::Gamepad);
+            set.replace(self.type_set(pad_type).bindings().iter().cloned());
+            self.gamepads.push(PadEntry {
+                identity: identity.to_owned(),
+                pad_type: Some(pad_type),
+                set,
+            });
             self.structure_revision += 1;
             self.gamepads.len() - 1
         };
-        &mut self.gamepads[position].1
+        &mut self.gamepads[position].set
+    }
+
+    /// Gives the pad at `position`, saved without a type, its type.
+    fn resolve_type(&mut self, position: usize, pad_type: PadType) {
+        self.gamepads[position].pad_type = Some(pad_type);
+        self.structure_revision += 1;
+        // A set an earlier version left at the defaults of every pad is no exception.
+        let untouched = same_bindings(
+            &self.gamepads[position].set,
+            &self.default_gamepad(pad_type.is_standard()),
+        );
+        if untouched {
+            let bindings = self.type_set(pad_type).bindings().to_vec();
+            replace_if_different(&mut self.gamepads[position].set, &bindings);
+        }
+    }
+
+    /// Remembers a pad read from the file: its type when the file knows it, and its bindings.
+    pub(crate) fn insert_loaded_gamepad(
+        &mut self,
+        identity: &str,
+        pad_type: Option<PadType>,
+        bindings: Vec<(BindingTarget, PhysicalControl)>,
+    ) {
+        let mut set = BindingSet::new(super::binding_target::BindingDeviceKind::Gamepad);
+        set.replace(bindings);
+        self.gamepads
+            .retain(|pad| !same_identity(&pad.identity, identity));
+        self.gamepads.push(PadEntry {
+            identity: identity.to_owned(),
+            pad_type,
+            set,
+        });
+        self.structure_revision += 1;
+    }
+
+    /// Sets what the file says of `pad_type`: its face layout, its left stick, and the changes
+    /// of its set over the defaults.
+    pub(crate) fn load_type(
+        &mut self,
+        pad_type: PadType,
+        layout: Option<FaceLayout>,
+        left_stick_dpad: bool,
+        changes: &[(BindingTarget, PhysicalControl)],
+    ) {
+        let entry = &mut self.types[type_index(pad_type)];
+        entry.layout = layout.filter(|_| pad_type.is_standard());
+        entry.left_stick_dpad = left_stick_dpad;
+        self.structure_revision += 1;
+        let bindings = overlay(&self.default_type_set(pad_type), changes);
+        replace_if_different(&mut self.types[type_index(pad_type)].set, &bindings);
     }
 
     /// The pad `player` used last.
@@ -216,6 +571,115 @@ impl InputBindings {
         self.structure_revision += 1;
     }
 
+    // ---- Players ----
+
+    /// Where the pad of `player` comes from.
+    #[must_use]
+    pub fn player_source(&self, player: usize) -> &PlayerSource {
+        &self.sources[player.min(PLAYER_COUNT - 1)]
+    }
+
+    /// Sets where the pad of `player` comes from. A pad pinned to a player is unpinned from the
+    /// other one, who goes back to Auto.
+    pub fn set_player_source(&mut self, player: usize, source: PlayerSource) {
+        let player = player.min(PLAYER_COUNT - 1);
+        let source = match source {
+            PlayerSource::Pad(identity) if identity.trim().is_empty() => PlayerSource::Auto,
+            other => other,
+        };
+        if self.sources[player] == source {
+            return;
+        }
+        if let PlayerSource::Pad(identity) = &source {
+            for other in (0..PLAYER_COUNT).filter(|other| *other != player) {
+                let same = matches!(&self.sources[other], PlayerSource::Pad(pinned)
+                    if same_identity(pinned, identity));
+                if same {
+                    self.sources[other] = PlayerSource::Auto;
+                }
+            }
+        }
+        self.sources[player] = source;
+        self.structure_revision += 1;
+    }
+
+    /// The player the pad `identity` is pinned to.
+    #[must_use]
+    pub fn pinned_player(&self, identity: &str) -> Option<usize> {
+        self.sources.iter().position(
+            |source| matches!(source, PlayerSource::Pad(pinned) if same_identity(pinned, identity)),
+        )
+    }
+
+    /// The pad types an Auto player takes its pad from, strongest first: the first connected pad
+    /// of the highest type takes player one, the next one player two. A type that is not in the
+    /// list, and every type when the list is empty, only takes a player when it is used
+    /// (REQ-INP-023). Empty until a device's defaults are chosen (`use_..._defaults`).
+    #[must_use]
+    pub fn auto_priority(&self) -> &[PadType] {
+        match &self.auto_priority {
+            Some(priority) => priority,
+            None if self.handheld => &DEFAULT_AUTO_PRIORITY,
+            None => &[],
+        }
+    }
+
+    /// Whether the player chose the priority list, rather than the device.
+    #[must_use]
+    pub const fn has_chosen_auto_priority(&self) -> bool {
+        self.auto_priority.is_some()
+    }
+
+    /// Sets the pad types an Auto player takes its pad from; a type named twice counts once.
+    /// `None` goes back to the default of the device.
+    pub fn set_auto_priority(&mut self, priority: Option<&[PadType]>) {
+        let priority = priority.map(|priority| {
+            let mut unique: Vec<PadType> = Vec::new();
+            for pad_type in priority {
+                if !unique.contains(pad_type) {
+                    unique.push(*pad_type);
+                }
+            }
+            unique
+        });
+        if self.auto_priority != priority {
+            self.auto_priority = priority;
+            self.structure_revision += 1;
+        }
+    }
+
+    /// Whether the keyboard plays player one beside that player's pad. When it does not, the
+    /// keyboard's NES buttons are player one's only while no pad plays that player; its camera
+    /// keys and shortcuts always work.
+    #[must_use]
+    pub const fn keyboard_plays_player_one(&self) -> bool {
+        self.keyboard_plays_player_one
+    }
+
+    /// Makes the keyboard play player one beside that player's pad, or not.
+    pub fn set_keyboard_plays_player_one(&mut self, enabled: bool) {
+        if self.keyboard_plays_player_one != enabled {
+            self.keyboard_plays_player_one = enabled;
+            self.structure_revision += 1;
+        }
+    }
+
+    /// Whether the game pauses when the pad of a player is unplugged.
+    #[must_use]
+    pub const fn pause_on_unplug(&self) -> bool {
+        self.pause_on_unplug
+    }
+
+    /// Makes the game pause when the pad of a player is unplugged, or not.
+    pub fn set_pause_on_unplug(&mut self, enabled: bool) {
+        if self.pause_on_unplug != enabled {
+            self.pause_on_unplug = enabled;
+            self.structure_revision += 1;
+        }
+    }
+
+    // ---- Resets ----
+
     /// Puts `player`'s keyboard back to its defaults.
     pub fn reset_keyboard(&mut self, player: usize) {
         let defaults = default_bindings::create_keyboard(player);
@@ -223,20 +687,47 @@ impl InputBindings {
             .replace(defaults.bindings().iter().cloned());
     }
 
-    /// Puts the pad `identity` back to the defaults of a `standard` pad.
+    /// Puts the pad `identity` back to what its type plays with (the defaults of a `standard`
+    /// pad for a new one): its exceptions go.
     pub fn reset_gamepad(&mut self, identity: &str, standard: bool) {
-        let defaults = self.default_gamepad(standard);
-        self.gamepad_mut(identity, standard)
-            .replace(defaults.bindings().iter().cloned());
+        self.gamepad_mut(identity, standard);
+        let Some(pad_type) = self.pad_type_of(identity) else {
+            return;
+        };
+        let bindings = self.type_set(pad_type).bindings().to_vec();
+        self.gamepad_of_type_mut(identity, pad_type)
+            .replace(bindings);
     }
 
-    /// Puts everything back to a first launch: default keyboards, no pad remembered.
+    /// Puts everything back to a first launch: default keyboards, pad types at the defaults of
+    /// the device, no pad remembered, both players on Auto.
     pub fn reset_all(&mut self) {
         for player in 0..PLAYER_COUNT {
             self.reset_keyboard(player);
             self.last_gamepads[player] = None;
+            self.sources[player] = PlayerSource::Auto;
         }
+        // The revisions of the sets that go must not make the total fall back on a value the
+        // persistence layer has already seen.
+        self.structure_revision += self
+            .gamepads
+            .iter()
+            .map(|pad| pad.set.revision())
+            .sum::<u64>();
         self.gamepads.clear();
+        for pad_type in PAD_TYPES {
+            let entry = &mut self.types[type_index(pad_type)];
+            entry.layout = None;
+            entry.left_stick_dpad = true;
+            let defaults = self.default_type_set(pad_type);
+            replace_if_different(
+                &mut self.types[type_index(pad_type)].set,
+                defaults.bindings(),
+            );
+        }
+        self.auto_priority = None;
+        self.keyboard_plays_player_one = true;
+        self.pause_on_unplug = true;
         self.structure_revision += 1;
     }
 }
