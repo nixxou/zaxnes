@@ -504,8 +504,7 @@ fn toggle(ui: &Ui, host: &mut AppHost, id: SettingId, enabled: bool) {
 /// RetroArch slang preset, each with its own settings (the other's greyed), then what serves
 /// both.
 fn draw_picture_2d(ui: &Ui, host: &mut AppHost) -> Option<Chosen> {
-    use zax_settings::shader_slots::{ShaderSlot, OFF, PRESET};
-    use zax_settings::values::SettingValue;
+    use zax_settings::shader_slots::ShaderSlot;
     let mut chosen = None;
     // Owner request, 2026-11-29: no RetroArch shader in a build without Vulkan.
     if !cfg!(feature = "wgpu") {
@@ -526,7 +525,7 @@ fn draw_picture_2d(ui: &Ui, host: &mut AppHost) -> Option<Chosen> {
         .build()
         && shader
     {
-        host.update_settings(|model| model.set(ids.mode, SettingValue::Enum(OFF)));
+        host.update_settings(|model| crate::ui::handheld::options::set_2d_rendering(model, false));
     }
     let available = shaders_available(host);
     if ui
@@ -540,7 +539,7 @@ fn draw_picture_2d(ui: &Ui, host: &mut AppHost) -> Option<Chosen> {
         if host.settings().get(ids.preset).as_text().is_empty() {
             chosen = Some(Chosen::Ui(UiCommand::ShowShaders));
         } else {
-            host.update_settings(|model| model.set(ids.mode, SettingValue::Enum(PRESET)));
+            host.update_settings(|model| crate::ui::handheld::options::set_2d_rendering(model, true));
         }
     }
     let shader = shader_draws_2d(host);

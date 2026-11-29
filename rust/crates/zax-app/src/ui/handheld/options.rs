@@ -1043,16 +1043,16 @@ impl HandheldOptionsModel {
             PadButton::Left | PadButton::Right | PadButton::A
                 if self.selected() == OptionRow::Render2d =>
             {
-                use zax_settings::shader_slots::{ShaderSlot, OFF, PRESET};
+                use zax_settings::shader_slots::ShaderSlot;
                 let ids = ShaderSlot::TwoD.ids();
                 if shader_renders_2d(settings) {
-                    settings.set(ids.mode, SettingValue::Enum(OFF));
+                    set_2d_rendering(settings, false);
                 } else if !shaders_available(settings) {
                     // OpenGL draws no RetroArch shader: the choice stays built in.
                 } else if settings.get(ids.preset).as_text().is_empty() {
                     self.open(OptionsPage::Shaders, settings);
                 } else {
-                    settings.set(ids.mode, SettingValue::Enum(PRESET));
+                    set_2d_rendering(settings, true);
                 }
             }
             // A control only Zaxnes's own engine has does not step while another is chosen.
@@ -1976,6 +1976,30 @@ mod tests {
         );
     }
 
+    /// Owner request, 2026-11-28: the 2D picture's rendering row switches the 2D slot between
+    /// its preset and off.
+    #[test]
+    #[cfg(feature = "wgpu")]
+    fn the_rendering_row_switches_the_2d_shader() {
+        use zax_settings::shader_slots::{OFF, PRESET};
+        let mut settings = advanced_settings();
+        settings.set(SettingId::VideoBackend, SettingValue::Enum(1));
+        settings.set(SettingId::Shader2dMode, SettingValue::Enum(PRESET));
+        settings.set(SettingId::Shader2dPreset, SettingValue::Text("crt/a.slangp".to_owned()));
+        let mut model = HandheldOptionsModel::new();
+        go_to(&mut model, OptionRow::Render2d, &mut settings);
+        // The widescreen slot with a preset of its own goes with it.
+        settings.set(SettingId::Shader2dWsMode, SettingValue::Enum(PRESET));
+        settings.set(SettingId::Shader2dWsPreset, SettingValue::Text("crt/b.slangp".to_owned()));
+        model.handle(PadButton::A, &mut settings);
+        assert_eq!(OFF, settings.get(SettingId::Shader2dMode).as_int());
+        assert_eq!(OFF, settings.get(SettingId::Shader2dWsMode).as_int());
+        assert_eq!(OptionRow::Render2d, model.selected());
+        model.handle(PadButton::Right, &mut settings);
+        assert_eq!(PRESET, settings.get(SettingId::Shader2dMode).as_int());
+        assert_eq!(PRESET, settings.get(SettingId::Shader2dWsMode).as_int());
+    }
+
     #[test]
     fn the_region_row_cycles_auto_ntsc_and_pal() {
         let mut settings = advanced_settings();
@@ -2114,6 +2138,31 @@ pub fn shader_renders_2d(settings: &SettingsModel) -> bool {
     shaders_available(settings)
         && settings.get(ids.mode).as_int() == PRESET
         && !settings.get(ids.preset).as_text().is_empty()
+}
+
+/// The 2D picture's rendering (owner request, 2026-11-29): built in, or a RetroArch shader, for
+/// the 2D slot and the 2D widescreen one together (a widescreen game kept its own preset
+/// otherwise, and the switch did nothing there). Built in turns both off, their presets kept; a
+/// shader turns the 2D one on and the widescreen one with its own preset, or following the 2D.
+pub fn set_2d_rendering(settings: &mut SettingsModel, shader: bool) {
+    use zax_settings::shader_slots::{FOLLOW, OFF, PRESET};
+    let two_d = ShaderSlot::TwoD.ids();
+    let wide = ShaderSlot::TwoDWide.ids();
+    if shader {
+        settings.set(two_d.mode, SettingValue::Enum(PRESET));
+        if settings.get(wide.mode).as_int() == OFF {
+            let own = !settings.get(wide.preset).as_text().trim().is_empty();
+            settings.set(
+                wide.mode,
+                SettingValue::Enum(if own { PRESET } else { FOLLOW }),
+            );
+        }
+    } else {
+        settings.set(two_d.mode, SettingValue::Enum(OFF));
+        if settings.get(wide.mode).as_int() == PRESET {
+            settings.set(wide.mode, SettingValue::Enum(OFF));
+        }
+    }
 }
 
 /// Whether the graphics API chosen draws the RetroArch shaders: Vulkan or DirectX 12, in a

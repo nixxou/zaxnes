@@ -754,11 +754,11 @@ impl ZaxUi {
     /// The 2D picture's rendering (owner request, 2026-11-28): built in, or a RetroArch shader
     /// (the 2D slot's preset, the last one chosen; the shaders' window when there is none yet).
     fn draw_render_2d(&mut self, ui: &Ui, host: &mut AppHost, shader: bool) {
-        use zax_settings::shader_slots::{ShaderSlot, OFF, PRESET};
+        use zax_settings::shader_slots::ShaderSlot;
         let ids = ShaderSlot::TwoD.ids();
         ui.text(strings::get("menu.video.render_2d"));
         if ui.radio_button_bool(strings::get("menu.video.render_builtin"), !shader) && shader {
-            host.update_settings(|model| model.set(ids.mode, SettingValue::Enum(OFF)));
+            host.update_settings(|model| crate::ui::handheld::options::set_2d_rendering(model, false));
             play(host, UiSound::Confirm);
         }
         ui.same_line();
@@ -774,7 +774,7 @@ impl ZaxUi {
             if host.settings().get(ids.preset).as_text().is_empty() {
                 self.state.shaders = true;
             } else {
-                host.update_settings(|model| model.set(ids.mode, SettingValue::Enum(PRESET)));
+                host.update_settings(|model| crate::ui::handheld::options::set_2d_rendering(model, true));
             }
             play(host, UiSound::Confirm);
         }
