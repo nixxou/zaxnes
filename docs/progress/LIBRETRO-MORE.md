@@ -42,3 +42,8 @@ template profile, known to the database with no game on purpose.
 - The scratch RetroArch config now turns the history off and keeps its playlists in the
   scratchpad: before, test runs were written into the owner's `content_history.lpl` (this
   session's two entries removed, older test entries left).
+- Step 6: SET_MEMORY_MAPS (system RAM at $0000, the cartridge's whole work RAM at $6000, 8 KiB or
+  the Disk System's 32 KiB, flagged save RAM when battery-backed) once the game is in its box,
+  and SET_SUPPORT_ACHIEVEMENTS; `.info` memory_descriptors. `Cartridge::work_ram_mut` in zax-nes
+  (a state is read into the same buffer, so the pointers stay good). RetroArch takes both
+  (SMB1 log). A banked work RAM (MMC5) shows its first 8 KiB, as `FCEUmm` does.

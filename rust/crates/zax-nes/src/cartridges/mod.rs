@@ -1527,6 +1527,12 @@ impl Cartridge {
         }
     }
 
+    /// The whole PRG-RAM (`$6000-$7FFF` and the banks behind it, the Disk System's 32 KiB),
+    /// battery-backed or not, mutably: what RetroAchievements reads (the libretro core).
+    pub fn work_ram_mut(&mut self) -> &mut [u8] {
+        &mut self.memory.prg_ram
+    }
+
     /// Battery-backed PRG-RAM, mutably; empty without a battery.
     pub fn battery_ram_mut(&mut self) -> &mut [u8] {
         if self.memory.rom.header().has_battery {

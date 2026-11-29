@@ -11,7 +11,9 @@ frontends.
   at once for the games whose hack pack carries its states both ways; for the others it applies
   at the next load.
 - States, so the frontend's save states, rewind and run-ahead (in 3D too).
-- The battery RAM (`.srm`) and the console's work RAM, which RetroAchievements reads.
+- The battery RAM (`.srm`), and **RetroAchievements**: the core declares its memory map (the
+  console's 2 KiB at `$0000`, the cartridge's work RAM at `$6000`, battery or not, the Disk
+  System's 32 KiB up to `$DFFF`) and that it supports achievements.
 - Sound at 48 kHz, two NES pads, the Zapper.
 - **Famicom Disk System** images (`.fds`, `.qd`), with the BIOS `disksys.rom` (8 KiB, which you
   supply) in the RetroArch system folder. The frontend's disk menu (Quick Menu > Disc Control)

@@ -1255,6 +1255,15 @@ impl Core {
         self.nes.bus_mut().ram_mut()
     }
 
+    /// The cartridge's work RAM at `$6000` (8 KiB unless the board or the header asks for more;
+    /// the Disk System's 32 KiB at `$6000-$DFFF`), battery-backed or not.
+    pub fn work_ram(&mut self) -> &mut [u8] {
+        match self.nes.cartridge_mut() {
+            Some(cartridge) => cartridge.work_ram_mut(),
+            None => &mut [],
+        }
+    }
+
     /// The cartridge's battery-backed RAM (none for most games).
     pub fn save_ram(&mut self) -> &mut [u8] {
         match self.nes.cartridge_mut() {

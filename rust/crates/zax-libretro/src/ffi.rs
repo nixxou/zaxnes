@@ -50,6 +50,11 @@ const DEVICE_JOYPAD: c_uint = 1;
 /// `RETRO_DEVICE_LIGHTGUN`, the device type of the Zapper.
 const DEVICE_LIGHTGUN: c_uint = 4;
 const ENVIRONMENT_SET_CONTROLLER_INFO: c_uint = 35;
+const ENVIRONMENT_SET_MEMORY_MAPS: c_uint = 0x24 | 0x1_0000;
+const ENVIRONMENT_SET_SUPPORT_ACHIEVEMENTS: c_uint = 0x2A | 0x1_0000;
+/// `RETRO_MEMDESC_SYSTEM_RAM` and `RETRO_MEMDESC_SAVE_RAM`.
+const MEMDESC_SYSTEM_RAM: u64 = 1 << 2;
+const MEMDESC_SAVE_RAM: u64 = 1 << 3;
 const LIGHTGUN_TRIGGER: c_uint = 2;
 const LIGHTGUN_SCREEN_X: c_uint = 13;
 const LIGHTGUN_SCREEN_Y: c_uint = 14;
@@ -379,6 +384,81 @@ static PORT_DEVICES: Mutex<[c_uint; 2]> = Mutex::new([DEVICE_JOYPAD; 2]);
 /// The Famicom Disk System's drive as the frontend's disk menu sees it (lot LIBRETRO-MORE): the
 /// tray open, and the side chosen while it is (each side of a disk is one "image").
 static TRAY: Mutex<(bool, usize)> = Mutex::new((false, 0));
+
+/// `retro_memory_descriptor`.
+#[repr(C)]
+struct MemoryDescriptor {
+    flags: u64,
+    ptr: *mut c_void,
+    offset: usize,
+    start: usize,
+    select: usize,
+    disconnect: usize,
+    len: usize,
+    addrspace: *const c_char,
+}
+
+/// `retro_memory_map`.
+#[repr(C)]
+struct MemoryMap {
+    descriptors: *const MemoryDescriptor,
+    num_descriptors: c_uint,
+}
+
+thread_local! {
+    /// The descriptors the frontend was given, kept while the game is loaded (the frontend reads
+    /// them through the pointer it was given).
+    static MEMORY_MAP: RefCell<Vec<MemoryDescriptor>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The game's memory as RetroAchievements reads it (lot LIBRETRO-MORE, as `FCEUmm` and Mesen
+/// declare it): the console's 2 KiB at `$0000` and the cartridge's work RAM at `$6000` (the
+/// Disk System's 32 KiB up to `$DFFF`). Called once the game is in its box: the memory must not
+/// move afterwards, and does not (a state is read into it).
+fn declare_memory_map() {
+    let descriptors = with_game(|core| {
+        let disk = core.disk_sides() > 0;
+        let battery = !core.save_ram().is_empty();
+        let ram = core.system_ram();
+        let mut descriptors = vec![MemoryDescriptor {
+            flags: MEMDESC_SYSTEM_RAM,
+            ptr: ram.as_mut_ptr().cast(),
+            offset: 0,
+            start: 0x0000,
+            select: 0,
+            disconnect: 0,
+            len: ram.len(),
+            addrspace: std::ptr::null(),
+        }];
+        let work = core.work_ram();
+        let len = work.len().min(if disk { 0x8000 } else { 0x2000 });
+        if len > 0 {
+            descriptors.push(MemoryDescriptor {
+                flags: if battery { MEMDESC_SAVE_RAM } else { 0 },
+                ptr: work.as_mut_ptr().cast(),
+                offset: 0,
+                start: 0x6000,
+                select: 0,
+                disconnect: 0,
+                len,
+                addrspace: std::ptr::null(),
+            });
+        }
+        descriptors
+    })
+    .unwrap_or_default();
+    MEMORY_MAP.with(|map| {
+        let mut map = map.borrow_mut();
+        *map = descriptors;
+        let mut memory = MemoryMap {
+            descriptors: map.as_ptr(),
+            num_descriptors: c_uint::try_from(map.len()).unwrap_or(0),
+        };
+        environment(ENVIRONMENT_SET_MEMORY_MAPS, &mut memory);
+    });
+    let mut supported = true;
+    environment(ENVIRONMENT_SET_SUPPORT_ACHIEVEMENTS, &mut supported);
+}
 
 /// The BIOS a disk image runs with, in the frontend's system folder (as Mesen and `FCEUmm`).
 const FDS_BIOS: &str = "disksys.rom";
@@ -1484,6 +1564,7 @@ pub unsafe extern "C" fn retro_load_game(info: *const GameInfo) -> bool {
     );
     start_three_d(&mut core, &name, image);
     GAME.with(|game| *game.borrow_mut() = Some(Box::new(core)));
+    declare_memory_map();
     true
 }
 
@@ -1537,6 +1618,7 @@ pub extern "C" fn retro_load_game_special(
 #[no_mangle]
 pub extern "C" fn retro_unload_game() {
     GAME.with(|game| *game.borrow_mut() = None);
+    MEMORY_MAP.with(|map| map.borrow_mut().clear());
 }
 
 #[no_mangle]
@@ -1607,6 +1689,15 @@ mod tests {
             unreachable!("the disk image loads: {:?}", core.err());
         };
         GAME.with(|game| *game.borrow_mut() = Some(Box::new(core)));
+        // The memory RetroAchievements reads: the console's 2 KiB, the drive's 32 KiB at $6000.
+        declare_memory_map();
+        let map: Vec<(usize, usize)> = MEMORY_MAP.with(|map| {
+            map.borrow()
+                .iter()
+                .map(|descriptor| (descriptor.start, descriptor.len))
+                .collect()
+        });
+        assert_eq!(vec![(0x0000, 0x800), (0x6000, 0x8000)], map);
         *tray() = (false, 0);
         // SAFETY: the functions as the frontend calls them, on the thread holding the game.
         unsafe {
