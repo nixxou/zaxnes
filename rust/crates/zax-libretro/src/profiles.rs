@@ -105,6 +105,11 @@ pub fn find(rom_name: &str, image: &[u8], system: Option<&Path>) -> Option<Profi
 }
 
 /// [`find`], with the title the profile goes by (its own, or its file name when it has none).
+///
+/// The ROM's file name first (issue #2); when no profile suits it, the profiles the game
+/// database names for the ROM's data CRC (lot LIBRETRO-MORE, owner request 2026-11-29), found
+/// by their file name as the application does: *Adventure Island (USA)* takes `Hudson s Adventure
+/// Island (U)`, whatever the ROM's file is called.
 #[must_use]
 pub fn find_titled(
     rom_name: &str,
@@ -115,17 +120,31 @@ pub fn find_titled(
         .file_stem()
         .map_or_else(String::new, |stem| stem.to_string_lossy().into_owned());
     let rom_name = stem.as_str();
+    let wanted: Vec<String> = zax_gamedb::profile_names(zax_nes::builtin_patches::data_crc(image))
+        .into_iter()
+        .map(zax_gamedb::normalise)
+        .collect();
     let mut best: Option<(u8, String, ProfileDocument)> = None;
+    let mut by_crc: Option<(usize, String, ProfileDocument)> = None;
     let mut consider = |bytes: &[u8], source: &str| {
         let Ok(document) = format::load(bytes, None, Some(source)) else {
             return;
         };
         let title = profile_title(document.profile.title.as_deref(), Path::new(source));
-        let Some(rank) = rank(&title, rom_name) else {
+        if let Some(rank) = rank(&title, rom_name) {
+            if best.as_ref().is_none_or(|(kept, _, _)| rank < *kept) {
+                best = Some((rank, title, document));
+            }
+            return;
+        }
+        let file = Path::new(source)
+            .file_stem()
+            .map(|stem| zax_gamedb::normalise(&stem.to_string_lossy()));
+        let Some(place) = file.and_then(|file| wanted.iter().position(|name| *name == file)) else {
             return;
         };
-        if best.as_ref().is_none_or(|(kept, _, _)| rank < *kept) {
-            best = Some((rank, title, document));
+        if by_crc.as_ref().is_none_or(|(kept, _, _)| place < *kept) {
+            by_crc = Some((place, title, document));
         }
     };
     for (name, bytes) in BUNDLED {
@@ -149,7 +168,9 @@ pub fn find_titled(
             }
         }
     }
-    let (_, title, mut document) = best?;
+    let (title, mut document) = best
+        .map(|(_, title, document)| (title, document))
+        .or_else(|| by_crc.map(|(_, title, document)| (title, document)))?;
     if document.is_hash_profile() {
         document.resolve_from_rom(image);
     }

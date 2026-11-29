@@ -24,3 +24,6 @@ template profile, known to the database with no game on purpose.
 - The game database moved from zax-app into the crate `zax-gamedb` (data CSVs, build.rs,
   the checks needing the application kept in `zax-app/src/gamedb_checks.rs`); zax-app re-exports
   it as `crate::gamedb`.
+- Step 4: the core's profile search (`profiles::find_titled`) takes the file name first, then
+  the game database's profile names for the data CRC, compared with the profile file names (as
+  the application). Test `tests/profile_tests.rs` with *Adventure Island (USA)* (issue #2).

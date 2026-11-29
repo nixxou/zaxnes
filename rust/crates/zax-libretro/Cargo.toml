@@ -18,6 +18,7 @@ workspace = true
 zax-nes = { path = "../zax-nes" }
 zax-engine3d = { path = "../zax-engine3d" }
 zax-profiles = { path = "../zax-profiles" }
+zax-gamedb = { path = "../zax-gamedb" }
 zax-render = { path = "../zax-render" }
 zax-scripting = { path = "../zax-scripting" }
 zax-settings = { path = "../zax-settings" }
