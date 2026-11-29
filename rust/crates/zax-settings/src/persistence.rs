@@ -82,6 +82,8 @@ pub struct SettingsFile<S> {
     storage: S,
     migrations: Vec<Box<dyn SettingsMigration>>,
     unknown: Map<String, Value>,
+    /// What the file held under the retired keys, for whoever takes their values over.
+    retired: Map<String, Value>,
     read_only: bool,
 }
 
@@ -102,6 +104,7 @@ impl<S: SettingsStorage> SettingsFile<S> {
             storage,
             migrations: Vec::new(),
             unknown: Map::new(),
+            retired: Map::new(),
             read_only: false,
         }
     }
@@ -118,6 +121,13 @@ impl<S: SettingsStorage> SettingsFile<S> {
         self
     }
 
+    /// What the file last read held under the retired keys (AMD-031 §3): a setting that moved
+    /// elsewhere is read from here once, by the one that took it over. Never written back.
+    #[must_use]
+    pub const fn retired_values(&self) -> &Map<String, Value> {
+        &self.retired
+    }
+
     /// The blob store this file reads and writes.
     #[must_use]
     pub fn storage(&self) -> &S {
@@ -130,6 +140,7 @@ impl<S: SettingsStorage> SettingsFile<S> {
     /// U settings of the file (REQ-PERS-015).
     pub fn load(&mut self, model: &mut SettingsModel, now: OffsetDateTime) -> SettingsLoadResult {
         self.unknown.clear();
+        self.retired.clear();
         self.read_only = false;
         let name = Self::DEFAULT_NAME;
         if !self.storage.exists(name) {
@@ -225,6 +236,8 @@ impl<S: SettingsStorage> SettingsFile<S> {
             if catalogue::is_retired_key(key) {
                 // AMD-031 §3: a value stored for a retired key is ignored without error and is not kept,
                 // so the next save no longer writes it. It is the one exception to REQ-PERS-023.
+                // It is set aside for the one that took the setting over.
+                self.retired.insert(key.clone(), node.clone());
                 continue;
             }
             let Some(id) = SettingId::from_key(key) else {

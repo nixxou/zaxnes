@@ -916,6 +916,10 @@ impl Running {
         }
         let consumed = self.ui.consumed_keys(&self.input.keyboard);
         self.source.consume_keys(consumed);
+        // Lot CONTROLLER: the left stick of the pad that aims a Zapper of this game leaves the
+        // d-pad alone.
+        let zapper_ports = self.host.zapper_ports();
+        self.source.zapper_ports = zapper_ports;
         let mut snapshot = self.source.sample(
             real,
             DeviceRefs {
@@ -975,18 +979,37 @@ impl Running {
                 self.host.enqueue(command, CommandArgs::default());
             }
         }
-        // Lot LIGHTGUN: the Zapper's aim from its own source, when the settings give one.
-        let aim_settings = crate::input::zapper_aim::AimSettings::of(self.host.settings());
-        if aim_settings.mode != crate::input::zapper_aim::AimMode::System {
-            let window = Some(self.window.client_rect());
-            let player_pad = self.source.assigned_pad(0).map(str::to_owned);
-            snapshot.zapper_aim = self.host.zapper_aimer.sample(
-                &aim_settings,
-                snapshot.pointer_size,
-                window,
-                (&self.input.gamepads, player_pad.as_deref()),
-                real,
-            );
+        // Lot CONTROLLER: the aim of each port's Zapper, as that Zapper is set (the pointer, a
+        // RawInput device, a stick), with its triggers.
+        if zapper_ports != [false, false] {
+            use crate::input::zapper_aim::AimFrame;
+            use crate::input::zapper_config::{MOUSE_LEFT, MOUSE_RIGHT};
+            let pads = [0, 1].map(|player| self.source.assigned_pad(player).map(str::to_owned));
+            let keyboard: Option<&dyn zax_platform::input::KeyboardDevice> =
+                (!self.source.keyboard_captured_by_ui).then_some(&self.input.keyboard);
+            let frame = AimFrame {
+                size: snapshot.pointer_size,
+                window: Some(self.window.client_rect()),
+                hub: &self.input.gamepads,
+                player_pads: [pads[0].as_deref(), pads[1].as_deref()],
+                keyboard,
+                pointer: snapshot.pointer,
+                mouse_buttons: (u8::from(snapshot.left_button) << MOUSE_LEFT)
+                    | (u8::from(snapshot.right_button) << MOUSE_RIGHT),
+                cut: self.host.overscan_cut(),
+                seconds: real,
+            };
+            self.host.zapper_aimer.begin_frame();
+            let bindings = self.source.bindings();
+            for port in 0..2 {
+                if !zapper_ports[port] {
+                    continue;
+                }
+                let config = bindings.zapper_of_port(port, zapper_ports);
+                let calibration = bindings.gun_calibration(&config.raw_device);
+                snapshot.zapper_aims[port] =
+                    Some(self.host.zapper_aimer.sample(port, config, calibration, &frame));
+            }
         }
         // RetroArch's slow motion (lot KEYS): E held, in game, keys of the game's own.
         let slow = crate::input::key_layout::layout()

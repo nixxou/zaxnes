@@ -288,17 +288,6 @@ setting_ids! {
     AudioConsoleProfile => "audio.console_profile",
     InputZapperEnable => "input.zapper_enable",
     InputEmulatedMenuButton => "input.emulated_menu_button",
-    InputZapperAim => "input.zapper_aim",
-    InputZapperDevice => "input.zapper_device",
-    InputZapperPad => "input.zapper_pad",
-    InputZapperAxisX => "input.zapper_axis_x",
-    InputZapperAxisY => "input.zapper_axis_y",
-    InputZapperInvertX => "input.zapper_invert_x",
-    InputZapperInvertY => "input.zapper_invert_y",
-    InputZapperDeadzone => "input.zapper_deadzone",
-    InputZapperSpeed => "input.zapper_speed",
-    InputZapperTrigger => "input.zapper_trigger",
-    InputZapperOffscreen => "input.zapper_offscreen",
     InputTouchPad => "input.touch_pad",
     InputTouchScale => "input.touch_scale",
     InputTouchHapticDpad => "input.touch_haptic_dpad",
@@ -383,7 +372,23 @@ pub fn is_valid_key(key: &str) -> bool {
 
 /// Keys a former version persisted and this one no longer knows (AMD-031 §3). They are read
 /// without error and dropped on the next write, rather than kept as unknown keys.
-const RETIRED_KEYS: [&str; 2] = ["scene.tv_box", "video.hide_overscan"];
+const RETIRED_KEYS: [&str; 13] = [
+    "scene.tv_box",
+    "video.hide_overscan",
+    // Lot CONTROLLER: the single Zapper's aim of lot LIGHTGUN, which moved to the Zapper of
+    // port 2 in `input.json`. Their values are handed over once (`SettingsFile::retired_values`).
+    "input.zapper_aim",
+    "input.zapper_device",
+    "input.zapper_pad",
+    "input.zapper_axis_x",
+    "input.zapper_axis_y",
+    "input.zapper_invert_x",
+    "input.zapper_invert_y",
+    "input.zapper_deadzone",
+    "input.zapper_speed",
+    "input.zapper_trigger",
+    "input.zapper_offscreen",
+];
 
 /// The catalogue, built once: the table in its order, with the lookups by key and Lua path.
 struct Catalogue {

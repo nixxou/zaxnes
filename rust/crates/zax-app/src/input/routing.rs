@@ -15,13 +15,32 @@ pub fn core_word(
     port_two: ControllerPortType,
     zapper_byte: u8,
 ) -> u16 {
+    core_word_of(
+        player_one,
+        player_two,
+        port_one,
+        port_two,
+        [zapper_byte, zapper_byte],
+    )
+}
+
+/// [`core_word`] with a Zapper byte per port (lot CONTROLLER): two Zappers each pull their own
+/// trigger.
+#[must_use]
+pub fn core_word_of(
+    player_one: InputAction,
+    player_two: InputAction,
+    port_one: ControllerPortType,
+    port_two: ControllerPortType,
+    zapper_bytes: [u8; 2],
+) -> u16 {
     let low = if port_one == ControllerPortType::Zapper {
-        zapper_byte
+        zapper_bytes[0]
     } else {
         controller_byte(player_one)
     };
     let high = if port_two == ControllerPortType::Zapper {
-        zapper_byte
+        zapper_bytes[1]
     } else {
         controller_byte(player_two)
     };

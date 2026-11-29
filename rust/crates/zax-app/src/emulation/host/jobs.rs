@@ -578,7 +578,9 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         }
         if let Some(session) = &mut self.session {
             session.reset_port_types();
-            self.zapper.reset();
+            for zapper in &mut self.zappers {
+                zapper.reset();
+            }
         }
     }
 

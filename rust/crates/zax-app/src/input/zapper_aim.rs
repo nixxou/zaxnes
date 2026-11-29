@@ -1,124 +1,131 @@
-//! Lot LIGHTGUN (owner request, 2026-11-29): what aims the Zapper, besides the system pointer.
+//! What a Zapper aims at each displayed frame (lot LIGHTGUN, then lot CONTROLLER P2), read from
+//! what its [`ZapperConfig`] says:
 //!
-//! Each displayed frame, the aim is a point of the render target (pixels, origin top left), the
-//! trigger and the shot off the screen, read from the source the settings choose:
-//!
-//! - **System pointer**: nothing here, the host keeps the mouse (or the finger) as before;
-//! - **RawInput device**: one mouse or gun of the system on its own ([`RawMice`]). A gun in
-//!   absolute mode gives a point of the screen, turned into a point of the window; a device that
-//!   moves by steps moves a sight. Its left button is the trigger, its right button the shot off
-//!   the screen (the reload of most guns);
-//! - **Stick (absolute)**: the stick's position *is* the aim, the centre of the window at rest
+//! - **System pointer**: the mouse (or the finger), a point of the window;
+//! - **RawInput device**: one mouse or gun of the system on its own ([`RawMice`]). A gun that
+//!   reports a point of the screen aims at that point, through its calibration, turned into a
+//!   point of the window; a device that moves by steps moves a sight;
+//! - **Stick (absolute)**: the stick's position *is* the aim, the centre of the zone at rest
 //!   and its edge with the stick held all the way;
 //! - **Stick (relative)**: the stick moves a sight, which stays where it is when the stick comes
 //!   back to rest.
 //!
-//! In the stick modes the trigger and the shot off the screen are pad buttons of their own.
-//! What this gives goes through the same aiming as the pointer (the ray through the camera onto
-//! the picture, curvature included): only the point changes.
+//! A sight (a stick, a mouse that moves by steps) travels in the **zone** of the Zapper: the
+//! game picture, its visible part or the whole of it, in which case the aim is an NES pixel
+//! straight away, whatever the camera shows; or the window, in which case it is a point of the
+//! window, aimed through the camera as the pointer is. The pointer and a gun that reports a
+//! point of the screen always aim through the window.
+//!
+//! The trigger and the shot off the screen are read from the triggers of the Zapper, each a
+//! control of a device of its own.
 
 // RawInput is a name of the system here, not code.
 #![allow(clippy::doc_markdown)]
 
-use zax_platform::input::raw_mouse::{RawMice, BUTTON_LEFT, BUTTON_RIGHT};
-use zax_platform::input::{standard_gamepad as pad, GamepadDevice, GamepadHub, PhysicalControl};
-use zax_settings::catalogue::SettingId;
-use zax_settings::model::SettingsModel;
+use zax_nes::ZapperPosition;
+use zax_platform::input::raw_mouse::{RawMice, RawMouseState};
+use zax_platform::input::{GamepadDevice, GamepadHub, KeyboardDevice};
 
-/// What aims the Zapper (`input.zapper_aim`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum AimMode {
-    /// The system pointer, as before.
-    #[default]
-    System,
-    /// One RawInput device.
-    Raw,
-    /// A stick whose position is the aim.
-    StickAbsolute,
-    /// A stick that moves a sight.
-    StickRelative,
+use super::zapper_config::{
+    axis_value, AimMode, AimZone, GunCalibration, PadRef, TriggerBinding, TriggerControl,
+    TriggerDevice, ZapperConfig,
+};
+
+/// The NES picture, in pixels.
+const PICTURE: [f32; 2] = [256.0, 240.0];
+
+/// What a Zapper aims at.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum AimTarget {
+    /// A point of the render target, in pixels (origin top left), aimed through the camera.
+    Pointer([f32; 2]),
+    /// An NES pixel, straight away.
+    Pixel(ZapperPosition),
 }
 
-impl AimMode {
-    /// The mode of the setting's value.
-    #[must_use]
-    pub const fn from_value(value: i32) -> Self {
-        match value {
-            1 => Self::Raw,
-            2 => Self::StickAbsolute,
-            3 => Self::StickRelative,
-            _ => Self::System,
-        }
-    }
-}
-
-/// The settings of the aim, read from the model once a frame.
-#[derive(Debug, Clone, PartialEq)]
-pub struct AimSettings {
-    pub mode: AimMode,
-    /// The RawInput device path; empty: every mouse and gun together.
-    pub device: String,
-    /// The pad identity; empty: player 1's pad.
-    pub pad: String,
-    /// The stick axes (0 left X, 1 left Y, 2 right X, 3 right Y) and their inversion.
-    pub axes: [i32; 2],
-    pub invert: [bool; 2],
-    pub deadzone: f32,
-    /// Screen heights a second the sight crosses with the stick held all the way.
-    pub speed: f32,
-    /// The pad buttons of the trigger and of the shot off the screen (`ZAPPER_BUTTONS` of the
-    /// settings table; -1 none).
-    pub trigger: i32,
-    pub offscreen: i32,
-}
-
-impl AimSettings {
-    /// The aim's settings of `model`.
-    #[must_use]
-    #[allow(clippy::cast_possible_truncation)] // small settings
-    pub fn of(model: &SettingsModel) -> Self {
-        let int = |id| model.get(id).as_int();
-        let float = |id| model.get(id).as_float();
-        let text = |id| model.get(id).as_text().to_owned();
-        Self {
-            mode: AimMode::from_value(int(SettingId::InputZapperAim)),
-            device: text(SettingId::InputZapperDevice),
-            pad: text(SettingId::InputZapperPad),
-            axes: [int(SettingId::InputZapperAxisX), int(SettingId::InputZapperAxisY)],
-            invert: [
-                model.get(SettingId::InputZapperInvertX).as_bool(),
-                model.get(SettingId::InputZapperInvertY).as_bool(),
-            ],
-            deadzone: float(SettingId::InputZapperDeadzone),
-            speed: float(SettingId::InputZapperSpeed),
-            trigger: int(SettingId::InputZapperTrigger),
-            offscreen: int(SettingId::InputZapperOffscreen),
-        }
-    }
-}
-
-/// The aim of one frame.
+/// The aim of one Zapper for one frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ZapperAim {
-    /// The point aimed at, in render-target pixels (origin top left).
-    pub pointer: [f32; 2],
+    /// What it aims at.
+    pub target: AimTarget,
     /// Whether the trigger is held.
     pub trigger: bool,
     /// Whether the gun is fired off the screen (the reload of the shooting games).
     pub offscreen: bool,
+    /// Whether a sight is drawn where it aims.
+    pub sight: bool,
 }
 
 /// Where the window's client area is on the screen, in screen pixels: left, top, width,
 /// height. A gun in absolute mode reports a point of the screen.
 pub type WindowRect = [f32; 4];
 
+/// What the aim reads of a frame, besides the RawInput devices.
+#[derive(Clone, Copy)]
+pub struct AimFrame<'a> {
+    /// The size of the render target, in pixels.
+    pub size: [f32; 2],
+    /// Where the window is on the screen, when known.
+    pub window: Option<WindowRect>,
+    /// The pads.
+    pub hub: &'a dyn GamepadHub,
+    /// The identity of the pad playing each player.
+    pub player_pads: [Option<&'a str>; 2],
+    /// The keyboard, if there is one.
+    pub keyboard: Option<&'a dyn KeyboardDevice>,
+    /// The system pointer, in render-target pixels.
+    pub pointer: [f32; 2],
+    /// The buttons of the system mouse held, a bit each (`1 << MOUSE_LEFT` and so on).
+    pub mouse_buttons: u8,
+    /// The sides of the game picture the overscan cuts, in NES pixels: left, top, right,
+    /// bottom.
+    pub cut: [i32; 4],
+    /// The time since the last frame.
+    pub seconds: f32,
+}
+
+/// The RawInput devices as the aim reads them: the state of one device since the last frame
+/// (its steps, its point of the screen, its buttons), every device together for an empty id.
+pub trait RawDevices {
+    fn state(&mut self, id: &str) -> RawMouseState;
+}
+
+/// No RawInput device at all.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct NoRawDevices;
+
+impl RawDevices for NoRawDevices {
+    fn state(&mut self, _id: &str) -> RawMouseState {
+        RawMouseState::default()
+    }
+}
+
+/// The system's devices, each read once a frame however many Zappers and triggers ask.
+struct LiveRawDevices<'a> {
+    mice: &'a RawMice,
+    frame: &'a mut Vec<(String, RawMouseState)>,
+}
+
+impl RawDevices for LiveRawDevices<'_> {
+    fn state(&mut self, id: &str) -> RawMouseState {
+        if let Some((_, state)) = self.frame.iter().find(|(known, _)| known == id) {
+            return *state;
+        }
+        let state = self.mice.take(id).unwrap_or_default();
+        self.frame.push((id.to_owned(), state));
+        state
+    }
+}
+
 /// The aim's state from frame to frame: the RawInput reader, started the first time it is
-/// wanted, and the sight of the relative modes.
+/// wanted, and the sight of each port's Zapper.
 #[derive(Debug, Default)]
 pub struct ZapperAimer {
     raw: Option<RawMice>,
-    /// The sight, as a share of the render target (0 to 1 each way); none until first placed.
-    sight: Option<[f32; 2]>,
+    /// What the devices reported this frame.
+    raw_frame: Vec<(String, RawMouseState)>,
+    /// The sight of each port, as a share of its zone (0 to 1 each way); none until placed.
+    sights: [Option<[f32; 2]>; 2],
 }
 
 impl ZapperAimer {
@@ -127,108 +134,258 @@ impl ZapperAimer {
         self.raw.get_or_insert_with(RawMice::start)
     }
 
-    /// The aim of this frame, `None` in the system pointer's mode. `size` is the render
-    /// target's, `window` where its client area is on the screen, `hub` the pads, `player_pad`
-    /// the identity of player 1's pad and `seconds` the time since the last frame.
+    /// Starts a displayed frame: the devices are read anew.
+    pub fn begin_frame(&mut self) {
+        self.raw_frame.clear();
+    }
+
+    /// Forgets the sight of `port`: the next aim starts from the middle.
+    pub fn reset_sight(&mut self, port: usize) {
+        if let Some(sight) = self.sights.get_mut(port) {
+            *sight = None;
+        }
+    }
+
+    /// The aim of the Zapper of `port` this frame, set as `config` says. The system's RawInput
+    /// devices are only read (and their reading started) for a Zapper that uses one.
     pub fn sample(
         &mut self,
-        settings: &AimSettings,
-        size: [f32; 2],
-        window: Option<WindowRect>,
-        (hub, player_pad): (&dyn GamepadHub, Option<&str>),
-        seconds: f32,
-    ) -> Option<ZapperAim> {
-        match settings.mode {
+        port: usize,
+        config: &ZapperConfig,
+        calibration: Option<&GunCalibration>,
+        frame: &AimFrame<'_>,
+    ) -> ZapperAim {
+        if !uses_raw_devices(config) {
+            return self.sample_with(port, config, calibration, frame, &mut NoRawDevices);
+        }
+        let mice = self.raw_mice().clone();
+        let mut cache = std::mem::take(&mut self.raw_frame);
+        let aim = self.sample_with(
+            port,
+            config,
+            calibration,
+            frame,
+            &mut LiveRawDevices {
+                mice: &mice,
+                frame: &mut cache,
+            },
+        );
+        self.raw_frame = cache;
+        aim
+    }
+
+    /// [`Self::sample`] over the RawInput devices `raw` gives.
+    pub fn sample_with(
+        &mut self,
+        port: usize,
+        config: &ZapperConfig,
+        calibration: Option<&GunCalibration>,
+        frame: &AimFrame<'_>,
+        raw: &mut dyn RawDevices,
+    ) -> ZapperAim {
+        let port = port.min(1);
+        let target = match config.mode {
             AimMode::System => {
-                self.sight = None;
-                None
+                self.sights[port] = None;
+                AimTarget::Pointer(frame.pointer)
             }
-            AimMode::Raw => Some(self.sample_raw(settings, size, window)),
-            AimMode::StickAbsolute | AimMode::StickRelative => {
-                let identity = if settings.pad.is_empty() {
-                    player_pad
-                } else {
-                    Some(settings.pad.as_str())
-                };
-                let device = identity.and_then(|identity| {
-                    hub.devices()
-                        .iter()
-                        .find(|device| device.identity().eq_ignore_ascii_case(identity))
-                        .map(AsRef::as_ref)
-                });
-                Some(self.sample_stick(settings, size, device, seconds))
-            }
-        }
-    }
-
-    fn sample_raw(
-        &mut self,
-        settings: &AimSettings,
-        size: [f32; 2],
-        window: Option<WindowRect>,
-    ) -> ZapperAim {
-        let state = self.raw_mice().take(&settings.device).unwrap_or_default();
-        let sight = self.sight.get_or_insert([0.5, 0.5]);
-        if let (Some([x, y]), Some([left, top, width, height])) = (state.absolute, window) {
-            if width > 0.0 && height > 0.0 {
-                *sight = [(x - left) / width, (y - top) / height];
-            }
-        } else {
-            // Steps: one count a pixel of the window, as the system pointer moves.
-            let width = window.map_or(size[0], |rect| rect[2]).max(1.0);
-            let height = window.map_or(size[1], |rect| rect[3]).max(1.0);
-            sight[0] = (sight[0] + state.moved[0] / width).clamp(0.0, 1.0);
-            sight[1] = (sight[1] + state.moved[1] / height).clamp(0.0, 1.0);
-        }
-        let sight = *sight;
+            AimMode::Raw => self.aim_raw(port, config, calibration, frame, raw),
+            AimMode::StickAbsolute | AimMode::StickRelative => self.aim_stick(port, config, frame),
+        };
+        let actions = config.actions();
+        let mut any = |triggers: &[TriggerBinding]| {
+            triggers
+                .iter()
+                .any(|trigger| trigger_held(trigger, config, frame, raw))
+        };
         ZapperAim {
-            pointer: [sight[0] * size[0], sight[1] * size[1]],
-            trigger: state.buttons & BUTTON_LEFT != 0,
-            offscreen: state.buttons & BUTTON_RIGHT != 0,
+            target,
+            trigger: any(&actions.trigger),
+            offscreen: any(&actions.offscreen),
+            sight: config.sight && config.mode != AimMode::System,
         }
     }
 
-    fn sample_stick(
+    fn aim_raw(
         &mut self,
-        settings: &AimSettings,
-        size: [f32; 2],
-        device: Option<&dyn GamepadDevice>,
-        seconds: f32,
-    ) -> ZapperAim {
+        port: usize,
+        config: &ZapperConfig,
+        calibration: Option<&GunCalibration>,
+        frame: &AimFrame<'_>,
+        raw: &mut dyn RawDevices,
+    ) -> AimTarget {
+        let state = raw.state(&config.raw_device);
+        let size = frame.size;
+        if let (Some(point), Some([left, top, width, height])) = (state.absolute, frame.window) {
+            if width > 0.0 && height > 0.0 {
+                // A gun that reports a point of the screen: the screen is its zone.
+                let [x, y] = calibration.map_or(point, |calibration| calibration.apply(point));
+                let share = [(x - left) / width, (y - top) / height];
+                self.sights[port] = Some(share);
+                return AimTarget::Pointer([share[0] * size[0], share[1] * size[1]]);
+            }
+        }
+        // Steps: a count is a pixel of the window, as the system pointer moves; in a zone of
+        // the game picture, that picture is taken as tall as the window.
+        let width = frame.window.map_or(size[0], |rect| rect[2]).max(1.0);
+        let height = frame.window.map_or(size[1], |rect| rect[3]).max(1.0);
+        let across = match zone_rect(config.zone, frame.cut) {
+            Some([_, _, zone_width, zone_height]) => height * zone_width / zone_height,
+            None => width,
+        };
+        let sight = self.sights[port].get_or_insert([0.5, 0.5]);
+        sight[0] = (sight[0] + state.moved[0] / across).clamp(0.0, 1.0);
+        sight[1] = (sight[1] + state.moved[1] / height).clamp(0.0, 1.0);
+        target_of(*sight, config.zone, frame)
+    }
+
+    fn aim_stick(&mut self, port: usize, config: &ZapperConfig, frame: &AimFrame<'_>) -> AimTarget {
+        let device = aiming_pad(config, frame);
         let axis = |which: usize| -> f32 {
-            let Some(device) = device else {
-                return 0.0;
-            };
-            let index = settings.axes[which].clamp(0, pad::AXIS_COUNT - 1);
-            let value = device.value(PhysicalControl::axis(index, 1))
-                - device.value(PhysicalControl::axis(index, -1));
-            // The pads count up upwards, the screen downwards.
-            let value = if index % 2 == 1 { -value } else { value };
-            if settings.invert[which] {
+            let value = device.map_or(0.0, |device| axis_value(device, config.axes[which].index));
+            if config.axes[which].invert {
                 -value
             } else {
                 value
             }
         };
-        let stick = dead_zone([axis(0), axis(1)], settings.deadzone);
-        let sight = if settings.mode == AimMode::StickRelative {
-            let sight = self.sight.get_or_insert([0.5, 0.5]);
-            // `speed` screen heights a second, the same distance both ways on screen.
-            let step = settings.speed * seconds.clamp(0.0, 0.1);
-            let aspect = (size[1] / size[0].max(1.0)).max(0.01);
+        let stick = dead_zone([axis(0), axis(1)], config.dead_zone);
+        let sight = if config.mode == AimMode::StickRelative {
+            // `speed` zone heights a second, the same distance both ways on screen.
+            let step = config.speed * frame.seconds.clamp(0.0, 0.1);
+            let aspect = match zone_rect(config.zone, frame.cut) {
+                Some([_, _, width, height]) => height / width,
+                None => frame.size[1] / frame.size[0].max(1.0),
+            }
+            .max(0.01);
+            let sight = self.sights[port].get_or_insert([0.5, 0.5]);
             sight[0] = (sight[0] + stick[0] * step * aspect).clamp(0.0, 1.0);
             sight[1] = (sight[1] + stick[1] * step).clamp(0.0, 1.0);
             *sight
         } else {
-            self.sight = None;
-            [0.5 + stick[0] * 0.5, 0.5 + stick[1] * 0.5]
+            let [x, y] = square_travel(stick);
+            let sight = [0.5 + x * 0.5, 0.5 + y * 0.5];
+            self.sights[port] = Some(sight);
+            sight
         };
-        let held = |button: i32| device.is_some_and(|device| button_held(device, button));
-        ZapperAim {
-            pointer: [sight[0] * size[0], sight[1] * size[1]],
-            trigger: held(settings.trigger),
-            offscreen: held(settings.offscreen),
+        target_of(sight, config.zone, frame)
+    }
+}
+
+/// Whether `config` reads a RawInput device, to aim or for one of its triggers.
+#[must_use]
+pub fn uses_raw_devices(config: &ZapperConfig) -> bool {
+    let actions = config.actions();
+    config.mode == AimMode::Raw
+        || actions
+            .trigger
+            .iter()
+            .chain(&actions.offscreen)
+            .any(|trigger| matches!(trigger.device, TriggerDevice::Raw(_)))
+}
+
+/// The pad whose stick aims.
+fn aiming_pad<'a>(config: &ZapperConfig, frame: &AimFrame<'a>) -> Option<&'a dyn GamepadDevice> {
+    match &config.pad {
+        PadRef::Player(player) => frame
+            .player_pads
+            .get(*player)
+            .copied()
+            .flatten()
+            .and_then(|identity| find_pad(frame.hub, identity)),
+        PadRef::Pad(identity) => find_pad(frame.hub, identity),
+    }
+}
+
+fn find_pad<'a>(hub: &'a dyn GamepadHub, identity: &str) -> Option<&'a dyn GamepadDevice> {
+    hub.devices()
+        .iter()
+        .find(|device| device.identity().eq_ignore_ascii_case(identity))
+        .map(AsRef::as_ref)
+}
+
+/// Whether the control of `trigger` is held on its device.
+fn trigger_held(
+    trigger: &TriggerBinding,
+    config: &ZapperConfig,
+    frame: &AimFrame<'_>,
+    raw: &mut dyn RawDevices,
+) -> bool {
+    let on_pad = |device: Option<&dyn GamepadDevice>| match trigger.control {
+        TriggerControl::Physical(control) if control.is_gamepad() => {
+            device.is_some_and(|device| device.value(control) > 0.5)
         }
+        _ => false,
+    };
+    let bit = |buttons: u8| match trigger.control {
+        TriggerControl::Mouse(button) => buttons.checked_shr(u32::from(button)).unwrap_or(0) & 1 != 0,
+        TriggerControl::Physical(_) => false,
+    };
+    match &trigger.device {
+        TriggerDevice::AimDevice => match config.mode {
+            AimMode::System => bit(frame.mouse_buttons),
+            AimMode::Raw => bit(raw.state(&config.raw_device).buttons),
+            AimMode::StickAbsolute | AimMode::StickRelative => on_pad(aiming_pad(config, frame)),
+        },
+        TriggerDevice::PlayerPad(player) => on_pad(
+            frame
+                .player_pads
+                .get(*player)
+                .copied()
+                .flatten()
+                .and_then(|identity| find_pad(frame.hub, identity)),
+        ),
+        TriggerDevice::Pad(identity) => on_pad(find_pad(frame.hub, identity)),
+        TriggerDevice::Keyboard => match trigger.control {
+            TriggerControl::Physical(control) if control.is_keyboard() => frame
+                .keyboard
+                .is_some_and(|keyboard| keyboard.is_down(control.code)),
+            _ => false,
+        },
+        TriggerDevice::Raw(id) => bit(raw.state(id).buttons),
+        TriggerDevice::SystemMouse => bit(frame.mouse_buttons),
+    }
+}
+
+/// The part of the game picture `zone` is, in NES pixels (left, top, width, height) with the
+/// sides `cut` (left, top, right, bottom) left out of the visible one; none for the window.
+#[must_use]
+pub fn zone_rect(zone: AimZone, cut: [i32; 4]) -> Option<[f32; 4]> {
+    #[allow(clippy::cast_precision_loss)] // 0 to 255
+    let side = |value: i32, most: i32| value.clamp(0, most) as f32;
+    match zone {
+        AimZone::Window => None,
+        AimZone::Picture => Some([0.0, 0.0, PICTURE[0], PICTURE[1]]),
+        AimZone::Visible => {
+            let (left, right) = (side(cut[0], 127), side(cut[2], 127));
+            let (top, bottom) = (side(cut[1], 119), side(cut[3], 119));
+            Some([
+                left,
+                top,
+                PICTURE[0] - left - right,
+                PICTURE[1] - top - bottom,
+            ])
+        }
+    }
+}
+
+/// The NES pixel at the share `sight` (0 to 1 each way) of the zone `rect`: the first pixel at
+/// 0, the last one at 1.
+#[must_use]
+#[allow(clippy::cast_possible_truncation)] // within the picture
+pub fn zone_pixel(sight: [f32; 2], rect: [f32; 4]) -> ZapperPosition {
+    let along = |share: f32, start: f32, length: f32| {
+        let last = (length - 1.0).max(0.0);
+        (start + (share.clamp(0.0, 1.0) * length).floor().min(last)) as i32
+    };
+    ZapperPosition::new(along(sight[0], rect[0], rect[2]), along(sight[1], rect[1], rect[3]))
+}
+
+/// What the sight at the share `sight` of `zone` aims at.
+fn target_of(sight: [f32; 2], zone: AimZone, frame: &AimFrame<'_>) -> AimTarget {
+    match zone_rect(zone, frame.cut) {
+        Some(rect) => AimTarget::Pixel(zone_pixel(sight, rect)),
+        None => AimTarget::Pointer([sight[0] * frame.size[0], sight[1] * frame.size[1]]),
     }
 }
 
@@ -245,21 +402,21 @@ pub fn dead_zone(stick: [f32; 2], zone: f32) -> [f32; 2] {
     [stick[0] / length * scaled, stick[1] / length * scaled]
 }
 
-/// Whether the pad button of the settings' list (`ZAPPER_BUTTONS`: A, B, X, Y, L1, R1, L2, R2)
-/// is held on `device`.
-fn button_held(device: &dyn GamepadDevice, button: i32) -> bool {
-    let control = match button {
-        0 => PhysicalControl::button(pad::SOUTH),
-        1 => PhysicalControl::button(pad::EAST),
-        2 => PhysicalControl::button(pad::WEST),
-        3 => PhysicalControl::button(pad::NORTH),
-        4 => PhysicalControl::button(pad::LEFT_BUMPER),
-        5 => PhysicalControl::button(pad::RIGHT_BUMPER),
-        6 => PhysicalControl::trigger(pad::LEFT_TRIGGER),
-        7 => PhysicalControl::trigger(pad::RIGHT_TRIGGER),
-        _ => return false,
-    };
-    device.value(control) > 0.5
+/// The travel of a stick, which is round, stretched onto the square of the zone: held all the
+/// way in a diagonal it reaches the corner, where its two axes only read 0.7 each. A stick
+/// whose travel is already square stays within the zone.
+#[must_use]
+pub fn square_travel(stick: [f32; 2]) -> [f32; 2] {
+    let length = stick[0].hypot(stick[1]);
+    let longest = stick[0].abs().max(stick[1].abs());
+    if length <= f32::EPSILON || longest <= f32::EPSILON {
+        return [0.0, 0.0];
+    }
+    let stretch = length / longest;
+    [
+        (stick[0] * stretch).clamp(-1.0, 1.0),
+        (stick[1] * stretch).clamp(-1.0, 1.0),
+    ]
 }
 
 #[cfg(test)]
@@ -276,42 +433,27 @@ mod tests {
     }
 
     #[test]
-    fn the_system_mode_leaves_the_pointer_alone() {
-        struct NoPads;
-        impl GamepadHub for NoPads {
-            fn devices(&self) -> &[Box<dyn GamepadDevice>] {
-                &[]
-            }
-            fn poll(&mut self) {}
-        }
-        let mut aimer = ZapperAimer::default();
-        let settings = AimSettings {
-            mode: AimMode::System,
-            device: String::new(),
-            pad: String::new(),
-            axes: [0, 1],
-            invert: [false, false],
-            deadzone: 0.15,
-            speed: 1.0,
-            trigger: 7,
-            offscreen: 6,
-        };
+    fn a_round_travel_reaches_the_corners() {
+        let diagonal = std::f32::consts::FRAC_1_SQRT_2;
+        let [x, y] = square_travel([diagonal, -diagonal]);
+        assert!((x - 1.0).abs() < 1e-5 && (y + 1.0).abs() < 1e-5, "{x} {y}");
+        assert_eq!([1.0, 0.0], square_travel([1.0, 0.0]));
+        assert_eq!([0.0, -0.5], square_travel([0.0, -0.5]));
+        // A square gate goes no further than the edge.
+        assert_eq!([1.0, 1.0], square_travel([1.0, 1.0]));
+    }
+
+    #[test]
+    fn the_zones_of_the_game_picture() {
+        assert_eq!(None, zone_rect(AimZone::Window, [0, 8, 0, 8]));
         assert_eq!(
-            None,
-            aimer.sample(&settings, [640.0, 480.0], None, (&NoPads, None), 0.016)
+            Some([0.0, 0.0, 256.0, 240.0]),
+            zone_rect(AimZone::Picture, [0, 8, 0, 8])
         );
-        // A stick mode with no pad aims at the centre, nothing held.
-        let stick = AimSettings {
-            mode: AimMode::StickAbsolute,
-            ..settings
-        };
-        assert_eq!(
-            Some(ZapperAim {
-                pointer: [320.0, 240.0],
-                trigger: false,
-                offscreen: false
-            }),
-            aimer.sample(&stick, [640.0, 480.0], None, (&NoPads, None), 0.016)
-        );
+        let visible = zone_rect(AimZone::Visible, [4, 8, 12, 16]).unwrap();
+        assert_eq!([4.0, 8.0, 240.0, 216.0], visible);
+        assert_eq!(ZapperPosition::new(4, 8), zone_pixel([0.0, 0.0], visible));
+        assert_eq!(ZapperPosition::new(243, 223), zone_pixel([1.0, 1.0], visible));
+        assert_eq!(ZapperPosition::new(124, 116), zone_pixel([0.5, 0.5], visible));
     }
 }

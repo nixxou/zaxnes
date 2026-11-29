@@ -79,6 +79,49 @@ pub fn try_aim(
     try_intersect(view, pointer, size, offset).map(|point| to_nes_pixel(point, offset, scene_scale))
 }
 
+/// Where the NES pixel `pixel` (fractions allowed: add a half for its centre) is shown in the
+/// render target of `size`: the point of the picture plane that pixel is at, bent as the scene
+/// is, seen through `view`. The opposite way of [`try_aim_bent`], for the sight of a Zapper
+/// aimed straight at an NES pixel (lot CONTROLLER). None when the point is behind the camera.
+#[must_use]
+pub fn pointer_of_pixel(
+    view: &CameraView,
+    size: [f32; 2],
+    pixel: [f32; 2],
+    offset: Vector3,
+    scene_scale: f32,
+    bend: SpaceBend,
+) -> Option<[f32; 2]> {
+    let scale = if scene_scale > 0.0 && scene_scale <= f32::MAX {
+        scene_scale
+    } else {
+        1.0
+    };
+    let flat = Vec3::new(
+        pixel[0] * scale + offset.x,
+        (SCENE_HEIGHT - pixel[1]) * scale + offset.y,
+        offset.z,
+    );
+    let shown = if bend.is_identity() {
+        flat
+    } else {
+        bend.apply(flat)
+    };
+    let from_eye = Vector3::new(shown.x, shown.y, shown.z) - view.eye;
+    let depth = Vector3::dot(from_eye, view.forward);
+    let tan_half_fov = (view.fov * std::f32::consts::PI / 360.0).tan();
+    if depth <= 1e-4 || tan_half_fov <= 0.0 || view.aspect <= 0.0 {
+        return None;
+    }
+    let ndc_x = Vector3::dot(from_eye, view.right) / (depth * tan_half_fov * view.aspect);
+    let ndc_y = Vector3::dot(from_eye, view.up) / (depth * tan_half_fov);
+    let point = [
+        (ndc_x + 1.0) * 0.5 * size[0].max(1.0),
+        (1.0 - ndc_y) * 0.5 * size[1].max(1.0),
+    ];
+    (point[0].is_finite() && point[1].is_finite()).then_some(point)
+}
+
 /// Half-width of the aiming window of REQ-INP-124, 144 scene units: the NES image of
 /// REQ-SCN-001 widened by 16 units on each of its four edges.
 pub const WINDOW_HALF_WIDTH: f32 = 144.0;
@@ -414,6 +457,24 @@ impl ZapperState {
             aim.bend,
         ) {
             self.position = aimed;
+            self.has_position = true;
+        }
+    }
+
+    /// Aims the Zapper straight at the NES pixel `position`, with no pointer and no camera (lot
+    /// CONTROLLER: a stick whose travel covers the game picture). The shot off the screen pulls
+    /// the trigger with nothing in the sight. Does nothing when not `active`.
+    pub fn aim_at(&mut self, active: bool, position: ZapperPosition, trigger: bool, offscreen: bool) {
+        if !active {
+            return;
+        }
+        self.trigger_held = trigger || offscreen;
+        self.last_curved_aim = None;
+        if offscreen {
+            self.position = ZapperPosition::OFF_SCREEN;
+            self.has_position = false;
+        } else {
+            self.position = position;
             self.has_position = true;
         }
     }

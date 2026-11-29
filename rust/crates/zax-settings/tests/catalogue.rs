@@ -82,7 +82,7 @@ fn the_enumeration_covers_the_tables_and_names_its_additions() {
     // emu.engine: the per-game engine choice of lot FCEUX-23 step 5 (`docs/review/FCEUX-ENGINE.md`
     // §4), which only a build with the `fceux-core` feature offers but every build carries the key
     // of, so a `games.json` crosses between them. emu.cartridge_db and emu.power_on_ram: lot CARTDB.
-    // emu.fast_core: lot FAST-1. input.zapper_*: lot LIGHTGUN (the Zapper's aim). ui.key_layout, ui.key_layout_applied, ui.escape_quits: lot KEYS.
+    // emu.fast_core: lot FAST-1. ui.key_layout, ui.key_layout_applied, ui.escape_quits: lot KEYS.
     assert_eq!(
         additions,
         [
@@ -152,17 +152,6 @@ fn the_enumeration_covers_the_tables_and_names_its_additions() {
             "input.touch_haptic_dpad",
             "input.touch_pad",
             "input.touch_scale",
-            "input.zapper_aim",
-            "input.zapper_axis_x",
-            "input.zapper_axis_y",
-            "input.zapper_deadzone",
-            "input.zapper_device",
-            "input.zapper_invert_x",
-            "input.zapper_invert_y",
-            "input.zapper_offscreen",
-            "input.zapper_pad",
-            "input.zapper_speed",
-            "input.zapper_trigger",
             // AMD-049 REQ-SCN-075: a setting of Zaxnes's own (divergence D) — the original
             // always lights the backdrop with the almost-matt model, so it has no such key.
             "render.backdrop_lighting",

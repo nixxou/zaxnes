@@ -3,7 +3,7 @@
 //! Schema 2 (lot CONTROLLER) keeps, beside the keyboards: what each pad type changes over the
 //! defaults of the device (`padTypes`), each pad's type and its exceptions over that type
 //! (`gamepads`), and the players (`players`, `autoPriority`, `keyboardPlaysPlayerOne`,
-//! `pauseOnUnplug`). Schema 1 kept one whole set per pad: such a set is read whole, takes the
+//! `pauseOnUnplug`), and the Zappers (`zappers`, `gunCalibrations`). Schema 1 kept one whole set per pad: such a set is read whole, takes the
 //! type its name gives away, or the one the pad shows the first time it is seen, and from then on
 //! only what differs from that type stays, as the pad's exceptions.
 
@@ -15,6 +15,7 @@ use zax_platform::input::PhysicalControl;
 use crate::input::binding_target::BindingTarget;
 use crate::input::input_action::PLAYER_COUNT;
 use crate::input::pad_model::overlay;
+use crate::input::zapper_config::{GunCalibration, ZapperConfig, ZapperSlot};
 use crate::input::{BindingSet, FaceLayout, InputBindings, PlayerSource};
 use crate::user_data_paths::{set_aside_corrupt_file, write_atomic, UserDataPaths};
 
@@ -113,6 +114,7 @@ impl InputBindingStore for FileInputBindingStore {
             read_former_gamepads(&root, bindings);
         }
         read_last_gamepads(&root, bindings);
+        read_zappers(&root, bindings);
     }
 
     fn save(&mut self, bindings: &InputBindings) {
@@ -145,6 +147,7 @@ impl InputBindingStore for FileInputBindingStore {
         root.insert("gamepads".to_owned(), Value::Object(gamepads));
         root.insert("lastGamepad".to_owned(), Value::Object(last));
         write_players(&mut root, bindings);
+        write_zappers(&mut root, bindings);
         let text = format!("{:#}", Value::Object(root));
         if let Err(error) = write_atomic(&self.paths.input_file, text.as_bytes()) {
             self.message = Some(
@@ -367,6 +370,35 @@ fn write_players(root: &mut Map<String, Value>, bindings: &InputBindings) {
         "pauseOnUnplug".to_owned(),
         Value::Bool(bindings.pause_on_unplug()),
     );
+}
+
+/// The Zappers (lot CONTROLLER, P2): `zappers.main` and `zappers.second`, and the calibration
+/// of each gun by its device path (`gunCalibrations`).
+fn read_zappers(root: &Map<String, Value>, bindings: &mut InputBindings) {
+    if let Some(Value::Object(zappers)) = root.get("zappers") {
+        for slot in ZapperSlot::ALL {
+            let node = zappers.get(slot.key()).unwrap_or(&Value::Null);
+            bindings.load_zapper(slot, ZapperConfig::read(node));
+        }
+    }
+    if let Some(Value::Object(calibrations)) = root.get("gunCalibrations") {
+        for (device, node) in calibrations {
+            bindings.set_gun_calibration(device, GunCalibration::read(node));
+        }
+    }
+}
+
+fn write_zappers(root: &mut Map<String, Value>, bindings: &InputBindings) {
+    let mut zappers = Map::new();
+    for slot in ZapperSlot::ALL {
+        zappers.insert(slot.key().to_owned(), bindings.zapper(slot).write());
+    }
+    root.insert("zappers".to_owned(), Value::Object(zappers));
+    let mut calibrations = Map::new();
+    for (device, calibration) in bindings.gun_calibrations() {
+        calibrations.insert(device.to_owned(), calibration.write());
+    }
+    root.insert("gunCalibrations".to_owned(), Value::Object(calibrations));
 }
 
 /// Changes over a base set: a target emptied is written as an empty text.

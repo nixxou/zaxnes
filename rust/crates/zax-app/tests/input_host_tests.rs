@@ -142,10 +142,10 @@ fn req_inp_120_injected_snapshots_move_the_zapper() {
     };
     let handed = |harness: &LoopHarness| harness.host.session().unwrap().core().zapper_position(1);
     harness.tick_snapshot(1.0 / 60.0, &aim([10.0, 10.0]));
-    let top_left = harness.host.zapper.position();
+    let top_left = harness.host.zappers[1].position();
     assert_eq!(top_left, handed(&harness));
     harness.tick_snapshot(1.0 / 60.0, &aim([246.0, 230.0]));
-    let bottom_right = harness.host.zapper.position();
+    let bottom_right = harness.host.zappers[1].position();
     assert!(
         bottom_right.x > top_left.x,
         "pointing right must raise the aimed column"

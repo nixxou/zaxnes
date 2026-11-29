@@ -50,6 +50,7 @@ use crate::frame_profiler::{Stage, StageClock, StageTimes};
 use crate::game_session::{GameSession, SessionEvent, SessionFrame};
 use crate::input::routing;
 use crate::input::zapper::{ZapperInput, ZapperState};
+use crate::input::zapper_aim::{AimTarget, ZapperAim};
 use crate::input::InputSnapshot;
 use crate::persistence::app_settings::AppSettings;
 use crate::persistence::battery_ram_store::BatteryRamStore;
@@ -366,10 +367,15 @@ pub struct EmulationHost<C: GameCatalog, V: GameView = NoView> {
     /// The content of an archive read as it was opened (its profile imported then), kept for the
     /// launch that follows so that it is not decompressed twice: its full path and what it held.
     packed_content: Option<(std::path::PathBuf, crate::emulation::rom_file::GameContent)>,
-    /// The Zapper.
-    pub zapper: ZapperState,
-    /// Lot LIGHTGUN: the Zapper's aim from RawInput or a stick (the options list its devices).
+    /// The Zapper of each port (lot CONTROLLER: two games take two).
+    pub zappers: [ZapperState; 2],
+    /// Lot LIGHTGUN: the Zappers' aim from RawInput or a stick (the interface lists its
+    /// devices).
     pub zapper_aimer: crate::input::zapper_aim::ZapperAimer,
+    /// Where the sight of each port's Zapper is drawn this frame, in render-target pixels; none
+    /// for a Zapper without a sight (the pointer has its cursor) or that aims nowhere.
+    zapper_sights: [Option<[f32; 2]>; 2],
+    zapper_sight_size: [f32; 2],
     /// RetroAchievements (Rust-only, owner request), softcore.
     pub achievements: AchievementSystem,
     /// How far the frame clock catches up when the command line or the environment says so;
@@ -542,8 +548,10 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             rom_crcs_unsaved_since: std::cell::Cell::new(None),
             hack_compat: std::cell::RefCell::new(hack_compat),
             packed_content: None,
-            zapper: ZapperState::new(),
+            zappers: [ZapperState::new(); 2],
             zapper_aimer: crate::input::zapper_aim::ZapperAimer::default(),
+            zapper_sights: [None, None],
+            zapper_sight_size: [1.0, 1.0],
             achievements: AchievementSystem::new(&format!("Zaxnes/{}", env!("CARGO_PKG_VERSION")))
                 .with_cache(achievement_cache),
             catch_up: None,
@@ -943,6 +951,42 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             .map_or(zax_core_api::ControllerPortType::Controller, |session| {
                 session.port_type(port)
             })
+    }
+
+    /// Which ports of the game being played hold a Zapper.
+    #[must_use]
+    pub fn zapper_ports(&self) -> [bool; 2] {
+        [0, 1].map(|port| self.port_type(port) == zax_core_api::ControllerPortType::Zapper)
+    }
+
+    /// Where the sight of each port's Zapper is drawn, in pixels of the render target the aim
+    /// was read in (`size`); none for a port without a sight. Empty outside a running game.
+    #[must_use]
+    pub fn zapper_sights(&self) -> ([Option<[f32; 2]>; 2], [f32; 2]) {
+        (self.zapper_sights, self.zapper_sight_size)
+    }
+
+    /// The sides of the game picture the overscan cuts for the game being played, in NES
+    /// pixels: left, top, right, bottom (the left and right ones only without a widescreen
+    /// margin, as the picture shows them). What a Zapper's "visible picture" zone leaves out.
+    #[must_use]
+    pub fn overscan_cut(&self) -> [i32; 4] {
+        let Some(session) = self.session.as_ref() else {
+            return [0; 4];
+        };
+        let ntsc = session.nominal_frame_rate() > 55;
+        #[allow(clippy::cast_possible_truncation)] // a margin of 0..=128
+        let margin = self.scene.margin.max(0.0) as i32;
+        let cut = crate::overscan::Overscan::from_settings(&self.settings, ntsc).in_force(margin);
+        [cut.left, cut.top, cut.right, cut.bottom]
+    }
+
+    fn zapper_bytes(&self) -> [u8; 2] {
+        [self.zappers[0].port_byte(), self.zappers[1].port_byte()]
+    }
+
+    fn zapper_positions(&self) -> [zax_nes::ZapperPosition; 2] {
+        [self.zappers[0].position(), self.zappers[1].position()]
     }
 
     /// Whether the pointer drives a Zapper (REQ-INP-061).
@@ -1404,8 +1448,8 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             let frame = SessionFrame {
                 player_one,
                 player_two,
-                zapper_byte: self.zapper.port_byte(),
-                zapper_position: self.zapper.position(),
+                zapper_bytes: self.zapper_bytes(),
+                zapper_positions: self.zapper_positions(),
             };
             let Some(session) = self.session.as_mut() else {
                 break;
@@ -1479,14 +1523,14 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         player_two: crate::input::InputAction,
         convert: bool,
     ) {
-        let port_byte = self.zapper.port_byte();
-        let position = self.zapper.position();
+        let port_bytes = self.zapper_bytes();
+        let positions = self.zapper_positions();
         if let Some(session) = self.session.as_mut() {
             let frame = SessionFrame {
                 player_one,
                 player_two,
-                zapper_byte: port_byte,
-                zapper_position: position,
+                zapper_bytes: port_bytes,
+                zapper_positions: positions,
             };
             session.launch_ahead(
                 &mut self.settings,
@@ -1508,14 +1552,14 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         player_two: crate::input::InputAction,
     ) {
         self.complete_frame_in_flight();
-        let port_byte = self.zapper.port_byte();
-        let position = self.zapper.position();
+        let port_bytes = self.zapper_bytes();
+        let positions = self.zapper_positions();
         if let Some(session) = self.session.as_mut() {
             let frame = SessionFrame {
                 player_one,
                 player_two,
-                zapper_byte: port_byte,
-                zapper_position: position,
+                zapper_bytes: port_bytes,
+                zapper_positions: positions,
             };
             session.run_frame_timed(
                 &mut self.settings,
@@ -1533,14 +1577,14 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         player_one: crate::input::InputAction,
         player_two: crate::input::InputAction,
     ) {
-        let port_byte = self.zapper.port_byte();
-        let position = self.zapper.position();
+        let port_bytes = self.zapper_bytes();
+        let positions = self.zapper_positions();
         if let Some(session) = self.session.as_mut() {
             let frame = SessionFrame {
                 player_one,
                 player_two,
-                zapper_byte: port_byte,
-                zapper_position: position,
+                zapper_bytes: port_bytes,
+                zapper_positions: positions,
             };
             session.prepare_frame_timed(
                 &mut self.settings,
@@ -1941,13 +1985,15 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
     // ------------------------------------------------------------------ Zapper and hotkeys
 
     fn update_zapper(&mut self, snapshot: &InputSnapshot) {
+        self.zapper_sights = [None, None];
         if !self.zapper_active() {
             // In pause, or with no Zapper port, moving the mouse changes nothing of what the
             // core sees (REQ-INP-061).
             return;
         }
-        let aspect = if snapshot.pointer_size[1] > 0.0 {
-            snapshot.pointer_size[0] / snapshot.pointer_size[1]
+        let size = snapshot.pointer_size;
+        let aspect = if size[1] > 0.0 {
+            size[0] / size[1]
         } else {
             1.0
         };
@@ -1963,26 +2009,61 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             .map_or(zax_render::numerics::Vector3::ZERO, |session| {
                 session.zapper_offset().into()
             });
-        // Lot LIGHTGUN: a source of its own (RawInput, a stick) aims instead of the pointer.
-        let (pointer, trigger, offscreen) = snapshot.zapper_aim.map_or(
-            (snapshot.pointer, snapshot.right_button, false),
-            |aim| (aim.pointer, aim.trigger, aim.offscreen),
-        );
-        self.zapper.update(
-            true,
-            &ZapperInput {
-                view: &view,
-                pointer,
-                size: snapshot.pointer_size,
-                right_button: trigger,
-                offscreen,
-                offset,
-                scene_scale: self.scene_scale,
-                // AMD-043 REQ-INP-124, with the exception AMD-046 REQ-SCN-074 adds: a flat 2D
-                // mode aims as at curvature 0. One read of a field the renderer already keeps.
-                bend: self.scene.effective_bend(),
-            },
-        );
+        let scene_scale = self.scene_scale;
+        // AMD-043 REQ-INP-124, with the exception AMD-046 REQ-SCN-074 adds: a flat 2D mode aims
+        // as at curvature 0. One read of a field the renderer already keeps.
+        let bend = self.scene.effective_bend();
+        self.zapper_sight_size = size;
+        for (port, plugged) in self.zapper_ports().into_iter().enumerate() {
+            if !plugged {
+                continue;
+            }
+            // Lot CONTROLLER: each port's Zapper aims as it is set; a port whose aim was not
+            // read is the pointer's, its right button the trigger, as before.
+            let aim = snapshot.zapper_aims[port].unwrap_or(ZapperAim {
+                target: AimTarget::Pointer(snapshot.pointer),
+                trigger: snapshot.right_button,
+                offscreen: false,
+                sight: false,
+            });
+            match aim.target {
+                AimTarget::Pointer(pointer) => {
+                    self.zappers[port].update(
+                        true,
+                        &ZapperInput {
+                            view: &view,
+                            pointer,
+                            size,
+                            right_button: aim.trigger,
+                            offscreen: aim.offscreen,
+                            offset,
+                            scene_scale,
+                            bend,
+                        },
+                    );
+                    if aim.sight {
+                        self.zapper_sights[port] = Some(pointer);
+                    }
+                }
+                AimTarget::Pixel(position) => {
+                    // Straight to the NES pixel, no camera; the sight goes where that pixel is
+                    // shown (its centre), through the camera and the curvature.
+                    self.zappers[port].aim_at(true, position, aim.trigger, aim.offscreen);
+                    if aim.sight {
+                        #[allow(clippy::cast_precision_loss)] // 0 to 255
+                        let centre = [position.x as f32 + 0.5, position.y as f32 + 0.5];
+                        self.zapper_sights[port] = crate::input::zapper::pointer_of_pixel(
+                            &view,
+                            size,
+                            centre,
+                            offset,
+                            scene_scale,
+                            bend,
+                        );
+                    }
+                }
+            }
+        }
     }
 
     #[allow(clippy::cast_possible_truncation)] // the C# `(float)realSeconds`

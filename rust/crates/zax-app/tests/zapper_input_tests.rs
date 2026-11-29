@@ -322,8 +322,8 @@ fn req_inp_004_a_zapper_port_shows_the_trigger_and_no_button_to_the_core() {
     harness.tick_snapshot(1.0 / 60.0, &held);
     let port_byte = |harness: &LoopHarness| harness.host.session().unwrap().core().port_byte(1);
     assert_eq!(0x00, port_byte(&harness));
-    assert!(harness.host.zapper.trigger_held());
-    let position = harness.host.zapper.position();
+    assert!(harness.host.zappers[1].trigger_held());
+    let position = harness.host.zappers[1].position();
     assert!((127..=129).contains(&position.x), "{position:?}");
     assert!((119..=121).contains(&position.y), "{position:?}");
     // Releasing the button gives 0x10, and J2's A still never reaches the port.

@@ -45,6 +45,9 @@ pub struct DesktopInputSource {
     pub pointer_over_ui: bool,
     /// Size of the render target, which the Zapper aims in.
     pub render_target_size: [f32; 2],
+    /// Which ports of the running game hold a Zapper (lot CONTROLLER): the left stick of the
+    /// pad that aims one leaves the d-pad alone.
+    pub zapper_ports: [bool; 2],
 }
 
 impl DesktopInputSource {
@@ -66,6 +69,7 @@ impl DesktopInputSource {
             keyboard_captured_by_ui: false,
             pointer_over_ui: false,
             render_target_size: [1.0, 1.0],
+            zapper_ports: [false, false],
         }
     }
 
@@ -208,7 +212,7 @@ impl DesktopInputSource {
             wheel,
             pointer_over_ui: self.pointer_over_ui,
             pointer_moved: moved,
-            zapper_aim: None,
+            zapper_aims: [None, None],
         }
     }
 
@@ -269,10 +273,17 @@ impl DesktopInputSource {
                 mask |= set.sample(|control| gamepad_pressed(pad, control));
             }
             // Lot CONTROLLER: the left stick also plays the d-pad, by the halves the pad's set
-            // binds to nothing, when the pad's type says so.
-            for (half, direction) in self.bindings.left_stick_directions(pad.identity()) {
-                if gamepad_pressed(pad, half) {
-                    mask |= direction;
+            // binds to nothing, when the pad's type says so; not while it aims a Zapper.
+            let aims = self.bindings.left_stick_aims_zapper(
+                pad.identity(),
+                Some(player),
+                self.zapper_ports,
+            );
+            if !aims {
+                for (half, direction) in self.bindings.left_stick_directions(pad.identity()) {
+                    if gamepad_pressed(pad, half) {
+                        mask |= direction;
+                    }
                 }
             }
         }

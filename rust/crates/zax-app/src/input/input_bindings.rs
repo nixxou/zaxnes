@@ -10,6 +10,7 @@ use super::pad_model::{
     difference, face_controls, overlay, same_bindings, FaceLayout, PlayerSource,
     DEFAULT_AUTO_PRIORITY,
 };
+use super::zapper_config::{GunCalibration, ZapperConfig, ZapperSlot};
 use zax_platform::input::pad_type::ALL as PAD_TYPES;
 use zax_platform::input::{standard_gamepad, PadType, PhysicalControl};
 
@@ -57,6 +58,12 @@ pub struct InputBindings {
     auto_priority: Option<Vec<PadType>>,
     keyboard_plays_player_one: bool,
     pause_on_unplug: bool,
+    /// The Zapper and the second Zapper ([`ZapperSlot::index`]).
+    zappers: [ZapperConfig; 2],
+    /// Whether the Zappers were read from the file (else the former settings give the first).
+    zappers_saved: bool,
+    /// The calibration of each gun that reports a point of the screen, by its device path.
+    gun_calibrations: Vec<(String, GunCalibration)>,
     structure_revision: u64,
     device: DeviceDefaults,
 }
@@ -125,6 +132,9 @@ impl InputBindings {
             auto_priority: None,
             keyboard_plays_player_one: true,
             pause_on_unplug: true,
+            zappers: [ZapperConfig::default(), ZapperConfig::default()],
+            zappers_saved: false,
+            gun_calibrations: Vec::new(),
             structure_revision: 0,
             device: DeviceDefaults::Standard,
         }
@@ -682,6 +692,97 @@ impl InputBindings {
         }
     }
 
+    // ---- Zappers ----
+
+    /// What the Zapper `slot` is set to.
+    #[must_use]
+    pub const fn zapper(&self, slot: ZapperSlot) -> &ZapperConfig {
+        &self.zappers[slot.index()]
+    }
+
+    /// The Zapper the gun of `port` is, given which ports hold one, and what it is set to.
+    #[must_use]
+    pub const fn zapper_of_port(&self, port: usize, plugged: [bool; 2]) -> &ZapperConfig {
+        self.zapper(ZapperSlot::of_port(port, plugged))
+    }
+
+    /// Sets the Zapper `slot` (its values brought within their bounds).
+    pub fn set_zapper(&mut self, slot: ZapperSlot, mut config: ZapperConfig) {
+        config.clamp();
+        if self.zappers[slot.index()] != config {
+            self.zappers[slot.index()] = config;
+            self.structure_revision += 1;
+        }
+    }
+
+    /// Changes the Zapper `slot`.
+    pub fn edit_zapper<R>(
+        &mut self,
+        slot: ZapperSlot,
+        edit: impl FnOnce(&mut ZapperConfig) -> R,
+    ) -> R {
+        let mut config = self.zappers[slot.index()].clone();
+        let result = edit(&mut config);
+        self.set_zapper(slot, config);
+        result
+    }
+
+    /// Whether the Zappers come from the file, rather than being a first launch's.
+    #[must_use]
+    pub const fn zappers_saved(&self) -> bool {
+        self.zappers_saved
+    }
+
+    /// The Zapper `slot` as the file holds it (the persistence layer).
+    pub fn load_zapper(&mut self, slot: ZapperSlot, config: ZapperConfig) {
+        self.set_zapper(slot, config);
+        self.zappers_saved = true;
+    }
+
+    /// The calibration of the gun `device` (its `RawInput` path), if it has one.
+    #[must_use]
+    pub fn gun_calibration(&self, device: &str) -> Option<&GunCalibration> {
+        self.gun_calibrations
+            .iter()
+            .find(|(id, _)| id == device)
+            .map(|(_, calibration)| calibration)
+    }
+
+    /// The guns that have a calibration, with it.
+    pub fn gun_calibrations(&self) -> impl Iterator<Item = (&str, &GunCalibration)> {
+        self.gun_calibrations
+            .iter()
+            .map(|(id, calibration)| (id.as_str(), calibration))
+    }
+
+    /// Gives the gun `device` its calibration, or takes it away.
+    pub fn set_gun_calibration(&mut self, device: &str, calibration: Option<GunCalibration>) {
+        if self.gun_calibration(device) == calibration.as_ref() {
+            return;
+        }
+        self.gun_calibrations.retain(|(id, _)| id != device);
+        if let Some(calibration) = calibration {
+            self.gun_calibrations.push((device.to_owned(), calibration));
+        }
+        self.structure_revision += 1;
+    }
+
+    /// Whether the left stick of the pad `identity`, which plays `player` (if it plays one),
+    /// aims a Zapper of the running game: `plugged` says which ports hold one. Its left stick
+    /// then leaves the d-pad alone.
+    #[must_use]
+    pub fn left_stick_aims_zapper(
+        &self,
+        identity: &str,
+        player: Option<usize>,
+        plugged: [bool; 2],
+    ) -> bool {
+        (0..2).filter(|port| plugged[*port]).any(|port| {
+            let zapper = self.zapper_of_port(port, plugged);
+            zapper.aims_with_left_stick() && zapper.aims_with_pad(identity, player)
+        })
+    }
+
     // ---- Resets ----
 
     /// Puts `player`'s keyboard back to its defaults.
@@ -704,7 +805,7 @@ impl InputBindings {
     }
 
     /// Puts everything back to a first launch: default keyboards, pad types at the defaults of
-    /// the device, no pad remembered, both players on Auto.
+    /// the device, no pad remembered, both players on Auto, the Zappers on the pointer.
     pub fn reset_all(&mut self) {
         for player in 0..PLAYER_COUNT {
             self.reset_keyboard(player);
@@ -732,6 +833,9 @@ impl InputBindings {
         self.auto_priority = None;
         self.keyboard_plays_player_one = true;
         self.pause_on_unplug = true;
+        self.zappers = [ZapperConfig::default(), ZapperConfig::default()];
+        self.zappers_saved = false;
+        self.gun_calibrations.clear();
         self.structure_revision += 1;
     }
 }

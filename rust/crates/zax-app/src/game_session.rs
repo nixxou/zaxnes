@@ -244,10 +244,10 @@ pub struct SessionFrame {
     pub player_one: InputAction,
     /// The second player's actions.
     pub player_two: InputAction,
-    /// The Zapper byte of its port.
-    pub zapper_byte: u8,
-    /// Where the Zapper aims.
-    pub zapper_position: ZapperPosition,
+    /// The Zapper byte of each port (read only on a port that holds a Zapper).
+    pub zapper_bytes: [u8; 2],
+    /// Where the Zapper of each port aims.
+    pub zapper_positions: [ZapperPosition; 2],
 }
 
 /// What [`GameSession::capture_batch`] keeps of a frame's batch besides its records: palettes
@@ -302,7 +302,7 @@ pub struct GameSession {
     smooth_captured: SmoothFrame,
     smooth_published: SmoothFrame,
     started: bool,
-    aimed: Option<ZapperPosition>,
+    aimed: Option<[ZapperPosition; 2]>,
     batch_records: Vec<TileRecord>,
     /// The PPU palette of the frame whose records are in `batch_records` (lot HD-PACK).
     batch_palette: [u8; 32],
@@ -1386,11 +1386,12 @@ impl GameSession {
         zapper_byte: u8,
         zapper_position: ZapperPosition,
     ) {
+        // One Zapper for both ports: a caller with two gives a `SessionFrame`.
         let frame = SessionFrame {
             player_one,
             player_two,
-            zapper_byte,
-            zapper_position,
+            zapper_bytes: [zapper_byte; 2],
+            zapper_positions: [zapper_position; 2],
         };
         self.run_frame_timed(model, scene, frame, &mut StageClock::default());
     }
@@ -1567,8 +1568,8 @@ impl GameSession {
         let SessionFrame {
             player_one,
             player_two,
-            zapper_byte,
-            zapper_position,
+            zapper_bytes,
+            zapper_positions,
         } = frame;
         let (pad, pad_index) = self.slice_script_pad;
         let (first, second) = routing::merge_script_pad(player_one, player_two, pad, pad_index);
@@ -1576,18 +1577,20 @@ impl GameSession {
             i32::try_from(first.bits()).unwrap_or(0),
             i32::try_from(second.bits()).unwrap_or(0),
         ];
-        if self.aimed != Some(zapper_position) {
-            self.aimed = Some(zapper_position);
+        if self.aimed != Some(zapper_positions) {
+            self.aimed = Some(zapper_positions);
             self.core
-                .set_zapper_position_source(Some(Box::new(move |_| zapper_position)));
+                .set_zapper_position_source(Some(Box::new(move |port| {
+                    zapper_positions[port.min(1)]
+                })));
         }
         // REQ-INP-004: a Zapper port carries the Zapper byte and no controller button at all.
-        routing::core_word(
+        routing::core_word_of(
             first,
             second,
             self.core.port_type(0).unwrap_or_default(),
             self.core.port_type(1).unwrap_or_default(),
-            zapper_byte,
+            zapper_bytes,
         )
     }
 
