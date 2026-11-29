@@ -27,3 +27,8 @@ template profile, known to the database with no game on purpose.
 - Step 4: the core's profile search (`profiles::find_titled`) takes the file name first, then
   the game database's profile names for the data CRC, compared with the profile file names (as
   the application). Test `tests/profile_tests.rs` with *Adventure Island (USA)* (issue #2).
+- Step 7: `cheats = "true"` in `zaxnes_libretro.info` (the core already took RetroArch's cheat
+  menu: Game Genie, PAR, raw RAM writes through zax-cheats).
+- Step 2: VS. System coins and service as levels read each frame (run-ahead and netplay replay
+  frames): keyboard 5, 6, 9 (MAME's and the application's keys), pad 1 L3 / R3 for the coins;
+  `NesCore::vs_set_coin` / `vs_set_service`, test `the_cabinet_lines_follow_the_host`.

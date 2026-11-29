@@ -856,6 +856,26 @@ impl NesCore {
         }
     }
 
+    /// Holds or releases coin slot `slot`'s line (1 or 2) of the VS. System loaded, for a host
+    /// whose input is a level read each frame (the libretro core: run-ahead and netplay replay
+    /// frames, so a coin must follow the key, not a press seen once); nothing on a NES image.
+    #[allow(unused_variables)]
+    pub fn vs_set_coin(&mut self, slot: usize, held: bool) {
+        #[cfg(feature = "board-vs-system")]
+        if let Some(vs) = self.vs_system_mut() {
+            vs.set_coin(slot, held);
+        }
+    }
+
+    /// Holds or releases the VS. System's service button, as [`NesCore::vs_set_coin`].
+    #[allow(unused_variables)]
+    pub fn vs_set_service(&mut self, held: bool) {
+        #[cfg(feature = "board-vs-system")]
+        if let Some(vs) = self.vs_system_mut() {
+            vs.set_service_button(held);
+        }
+    }
+
     /// Presses the VS. System's service button for a few frames (a free credit).
     pub fn vs_press_service(&mut self) {
         #[cfg(feature = "board-vs-system")]

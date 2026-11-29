@@ -525,6 +525,20 @@ impl Core {
             .fold(0, |bits, (option, _)| bits | (1 << (option.bit & 15)))
     }
 
+    /// Whether the game is a VS. System's: it then has coin slots and a service button.
+    #[must_use]
+    pub fn is_vs_system(&self) -> bool {
+        self.nes.is_vs_system()
+    }
+
+    /// The VS. System cabinet's coin lines 1 and 2 and its service button, held or not this
+    /// frame (lot LIBRETRO-MORE: the keyboard's 5, 6 and 9, as MAME and the application).
+    pub fn set_cabinet(&mut self, coins: [bool; 2], service: bool) {
+        self.nes.vs_set_coin(1, coins[0]);
+        self.nes.vs_set_coin(2, coins[1]);
+        self.nes.vs_set_service(service);
+    }
+
     /// The name of the built-in patch whose options apply to the game: the one running, or the
     /// one whose hack pack gives the game its aids.
     #[must_use]

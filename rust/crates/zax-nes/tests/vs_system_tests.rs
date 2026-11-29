@@ -508,6 +508,31 @@ fn the_core_keeps_the_vs_system_and_reports_it() {
     assert!(core.vs_system().is_none());
 }
 
+/// The cabinet's lines held as levels (the libretro core, lot LIBRETRO-MORE): a coin line and
+/// the service button follow what the host says each frame; on a NES image nothing happens.
+#[test]
+fn the_cabinet_lines_follow_the_host() {
+    let mut core = zax_nes::NesCore::new();
+    let load = core.load_rom(&image(0, 0x01, 0, 0), "SyntheticVs.nes");
+    assert!(load.success, "{:?}", load.error);
+    core.vs_set_coin(2, true);
+    core.vs_set_service(true);
+    let vs = core.vs_system().expect("a VS. System");
+    assert_eq!(
+        (false, true, true),
+        (vs.coin(1), vs.coin(2), vs.service_button())
+    );
+    core.vs_set_coin(2, false);
+    core.vs_set_service(false);
+    let vs = core.vs_system().expect("a VS. System");
+    assert_eq!((false, false), (vs.coin(2), vs.service_button()));
+
+    let load = core.load_rom(&image(0, 0x00, 0, 0), "SyntheticNes.nes");
+    assert!(load.success, "{:?}", load.error);
+    core.vs_set_coin(1, true);
+    assert!(core.vs_system().is_none());
+}
+
 // ------------------------------------------------------------------ the master palettes
 
 /// nesdev, "PPU palettes": "All four 2C04 PPUs contain the same master palette, but in different
@@ -1777,7 +1802,11 @@ fn the_rc2c05_identifier_reaches_the_game_on_every_frame_loop() {
     let mut rom = image(0, 0x09, byte13_of(VsPpuModel::Rc2c05_01), 0);
     rom[16..16 + program.len()].copy_from_slice(&program);
     let mut seen = Vec::new();
-    for frame_loop in [FrameLoop::Standard, FrameLoop::FidelityPlus, FrameLoop::Slices] {
+    for frame_loop in [
+        FrameLoop::Standard,
+        FrameLoop::FidelityPlus,
+        FrameLoop::Slices,
+    ] {
         let mut core = NesCore::new();
         let load = core.load_rom(&rom, "SyntheticVs.nes");
         assert!(load.success, "{:?}", load.error);

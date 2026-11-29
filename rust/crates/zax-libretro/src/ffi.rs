@@ -63,6 +63,15 @@ const JOYPAD_X: c_uint = 9;
 const JOYPAD_L: c_uint = 10;
 const JOYPAD_R: c_uint = 11;
 const JOYPAD_L2: c_uint = 12;
+const JOYPAD_L3: c_uint = 14;
+const JOYPAD_R3: c_uint = 15;
+/// `RETRO_DEVICE_KEYBOARD`, read for the VS. System cabinet.
+const DEVICE_KEYBOARD: c_uint = 3;
+/// `RETROK_5`, `RETROK_6` and `RETROK_9`: coin 1, coin 2 and service, MAME's keys (and the
+/// application's, `default_bindings.rs`).
+const KEY_COIN_1: c_uint = 53;
+const KEY_COIN_2: c_uint = 54;
+const KEY_SERVICE: c_uint = 57;
 const MEMORY_SAVE_RAM: c_uint = 0;
 const MEMORY_SYSTEM_RAM: c_uint = 2;
 const REGION_NTSC: c_uint = 0;
@@ -101,6 +110,12 @@ const CAMERA: [(c_uint, c_uint, c_uint, &CStr); 7] = [
         c"Camera: put back (hold: keep)",
     ),
     (DEVICE_JOYPAD, 0, JOYPAD_X, c"Default view"),
+];
+
+/// The VS. System cabinet on pad 1 (the keyboard's 5, 6 and 9 work too).
+const CABINET: [(c_uint, c_uint, c_uint, &CStr); 2] = [
+    (DEVICE_JOYPAD, 0, JOYPAD_L3, c"VS. System: coin 1 (key 5)"),
+    (DEVICE_JOYPAD, 0, JOYPAD_R3, c"VS. System: coin 2 (key 6)"),
 ];
 
 type EnvironmentFn = unsafe extern "C" fn(cmd: c_uint, data: *mut c_void) -> bool;
@@ -852,6 +867,23 @@ fn input_word(frontend: &Frontend) -> u16 {
     word
 }
 
+/// The VS. System cabinet's coins and service button, as levels: the keyboard's 5, 6 and 9 or
+/// pad 1's L3 and R3 (lot LIBRETRO-MORE, owner request 2026-11-29). Nothing for a NES game.
+fn feed_cabinet(frontend: &Frontend, core: &mut Core) {
+    if !core.is_vs_system() {
+        return;
+    }
+    let key = |id| pressed(frontend, 0, DEVICE_KEYBOARD, 0, id) != 0;
+    let pad = |id| pressed(frontend, 0, DEVICE_JOYPAD, 0, id) != 0;
+    core.set_cabinet(
+        [
+            key(KEY_COIN_1) || pad(JOYPAD_L3),
+            key(KEY_COIN_2) || pad(JOYPAD_R3),
+        ],
+        key(KEY_SERVICE),
+    );
+}
+
 /// The camera controls of pad 1, applied to the 3D for one frame of `seconds`.
 fn steer(frontend: &Frontend, core: &mut Core, seconds: f32) {
     let axis = |id| f32::from(pressed(frontend, 0, DEVICE_ANALOG, ANALOG_RIGHT, id)) / 32768.0;
@@ -964,6 +996,7 @@ pub extern "C" fn retro_run() {
         }
         let mut word = input_word(&frontend);
         aim_zappers(&frontend, core, &mut word);
+        feed_cabinet(&frontend, core);
         core.run(word);
         #[allow(clippy::cast_possible_truncation)] // A frame's length.
         let seconds = (1.0 / core.frames_per_second()) as f32;
@@ -1270,6 +1303,7 @@ fn describe_input() {
     descriptors.extend(
         CAMERA
             .iter()
+            .chain(CABINET.iter())
             .map(|(device, index, id, name)| InputDescriptor {
                 port: 0,
                 device: *device,
