@@ -130,3 +130,90 @@ the window leave the options pages (update the options goldens and `EXCLUDED`).
 ## Progress
 
 (Each phase appends its commits and open points here.)
+
+### P1 model and persistence (2026-11-30)
+
+Commits: `93972130` (pad types in zax-platform), `82bb2904` (model, players, schema 2, tests),
+then the clean-up and this entry. Tests: the plan's test command, 1686 passed, 0 failed
+(14 new in `zax-app/tests/controller_model_tests.rs`, 4 in `zax-platform` `input/pad_type.rs`);
+clippy has no warning in the files touched.
+
+What exists now, for the later phases:
+
+- **Pad type** `zax_platform::input::PadType` (`Xbox`, `PlayStation`, `Nintendo`, `Generic`,
+  `Unmapped`, `Handheld`; `pad_type::ALL`, `key()`/`parse()`, `is_standard()`).
+  `GamepadDevice::pad_type()` (default: generic when standard, unmapped otherwise); SDL pads are
+  told by `pad_type::classify(name, guid, mapped)`: name markers first, then the USB vendor of
+  the SDL GUID (Microsoft, Sony, Nintendo, 8BitDo, Valve), `xinput` GUID = Xbox. The keyboard is
+  not a pad type: it keeps its two per-player sets (`InputBindings::keyboard`).
+- **Bindings** `zax_app::input::InputBindings`:
+  - per type: `type_set(t)`, `edit_type_set(t, |set| ..)` ("every pad of this type"; the pads of
+    the type follow and keep their exceptions), `type_changes(t)`, `default_type_set(t)`,
+    `reset_type(t)`;
+  - per pad: `gamepad_of_type_mut(identity, t)` ("this pad only": what is changed there is an
+    exception; `gamepad_mut(identity, standard)` still works), `find_gamepad(identity)` (the
+    effective set), `pad_type_of`, `exceptions(identity)` (an emptied target is
+    `PhysicalControl::NONE`), `has_exceptions`, `clear_exceptions`, `reset_gamepad`;
+  - face layout: `face_layout(t)`, `set_face_layout(t, FaceLayout::ByPosition | ByLabel)`,
+    `has_chosen_face_layout(t)`; `pad_model::face_controls(t, layout)`;
+  - left stick: `left_stick_dpad(t)`, `set_left_stick_dpad(t, bool)`,
+    `left_stick_directions(identity)` (what the sampling reads: only the halves the pad's set
+    binds to nothing, never for an unmapped pad). P2 must skip it for the pad whose left stick
+    aims a Zapper.
+  - players: `player_source(p)` / `set_player_source(p, PlayerSource::Auto | Pad(identity) |
+    Nobody)`, `pinned_player(identity)`, `auto_priority()` / `set_auto_priority(Some(&[..]) |
+    None)`, `has_chosen_auto_priority()`, `keyboard_plays_player_one()` + setter,
+    `pause_on_unplug()` + setter.
+  Everything goes through `DesktopInputSource::edit(|bindings, pads, session| ..)`, which writes
+  `input.json` when the revision moved.
+- **Assignment** `GamepadAssignment`: pins first (a pinned player waits for its pad, no other
+  takes its place), then for the Auto players: the pad used last (start-up), the free connected
+  pads by `auto_priority` (no button press needed; a pad that holds a player is not taken from it
+  by a stronger one plugged in later), then the first pad used (REQ-INP-023, the only rule for a
+  type that is not in the list). `player_of(hub, identity)` gives a device's role for the
+  detected-devices list. `assign()` (the former pad combo) still works: "none" sets the player
+  to nobody, a pad chosen for a player that was not on Auto pins it.
+- **Events** `DesktopInputSource::take_pad_events()` -> `PadEvent::Assigned { player, identity,
+  name }` / `PadEvent::Unplugged { player, identity }`. `application.rs` drains them every frame
+  and enqueues `Command::Pause` on an unplug when `pause_on_unplug()`. P3's toasts ("Manette ..
+  branchee - joue J2") must read the events at that same place (they are taken there).
+- **Defaults**: every mapped type starts on today's default of the device (desktop console set,
+  handheld set, Android set); unmapped starts empty. Default priority
+  `pad_model::DEFAULT_AUTO_PRIORITY` = handheld, Xbox, PlayStation, Nintendo, generic. The
+  program now chooses the device's defaults before reading the file and once more after it
+  (`load_bindings`), because the file holds differences over those defaults.
+- **`input.json` schema 2**: `padTypes.<type>` = `faceLayout` (only when chosen),
+  `leftStickDpad`, `changes` (over the type's defaults); `gamepads.<identity>` = `type` +
+  `exceptions` (over the type's set; `""` empties a target), or `type: null` + `bindings` (whole
+  set) for a pad whose type is not known yet; `players`, `autoPriority` (only when chosen),
+  `keyboardPlaysPlayerOne`, `pauseOnUnplug`. Schema 1 is read: a whole per-pad set takes the type
+  its name gives away at once, or the type the pad shows the first time it is plugged in; a set
+  still at a default (current or former) follows its type with no exception, the others keep
+  only what differs. An older Zaxnes opening a schema 2 file treats it as "newer version": read
+  only, pads on defaults, never overwritten.
+
+Choices made here, to confirm or change:
+
+1. **Nintendo pads on the desktop**: SDL numbers a Nintendo pad's face buttons by their labels
+   (its A is the right button). The Nintendo type therefore puts NES A on SDL's A, so that A is
+   the right button as on the other pads. Before, a Switch Pro pad had NES A on its bottom
+   button. Not checked on a real Switch Pro or 8BitDo pad: to verify.
+2. **Left stick as d-pad is on by default**, which SPEC-08 REQ-INP-032 did not have (the left
+   stick did nothing in game). The owner's model asks for it.
+3. **Pads are given without a button press** on a device that chose its defaults (the app):
+   before, a new pad waited for its first press. `InputBindings::new()` alone keeps the former
+   rule (empty priority list), which is what the SPEC-08 tests exercise.
+4. **Unmapped pads are not in the default priority list**: a pedal or a joystick-like device
+   would otherwise take player one before a real pad.
+5. **Keyboard also plays J1, switched off**: the keyboard's NES buttons stop only while a pad
+   plays player one (with no pad the keyboard still plays); camera keys and shortcuts stay.
+6. **Handheld type** is told by name (Steam Deck, Retroid, Odin, Anbernic, AYANEO, ROG Ally,
+   Legion Go, MSI Claw) or Valve's USB vendor. A handheld whose own pad shows as a plain XInput
+   pad is typed Xbox; it changes nothing by default (every type has the same defaults on a
+   handheld) but the P5/P6 type list will show it under Xbox.
+7. Two identical pads still share one identity (the SDL name), so one set of exceptions and one
+   pin for both, as before.
+
+Not done in P1: no UI (the former key-configuration window still edits the assigned pad's set,
+which is now that pad's exceptions); no notice on screen for the events; the touch pad and the
+web build's virtual pad are not pad types (they do not go through the hub's bindings).
