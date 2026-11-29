@@ -5,6 +5,7 @@ pub mod control;
 pub mod devices;
 pub mod keys;
 pub mod labels;
+pub mod raw_mouse;
 pub mod sdl;
 pub mod text;
 pub mod touch;
