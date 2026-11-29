@@ -74,6 +74,8 @@ pub enum Submenu {
     /// The 2D picture: how it is rendered (built in or a slang preset) and what serves both
     /// (owner request, 2026-11-28); drawn by the menu bar itself.
     Picture2d,
+    /// The video signal, the television and the palette; drawn by the menu bar itself.
+    Signal,
     /// The game's bezel; drawn by the menu bar itself.
     Bezels,
     /// The 3D scene: background, shadows, reflections, shaders.
@@ -87,7 +89,10 @@ impl Submenu {
     /// rather than from [`MenuBarModel::children`].
     #[must_use]
     pub const fn is_drawn_apart(self) -> bool {
-        matches!(self, Self::Picture2d | Self::Bezels | Self::Relief)
+        matches!(
+            self,
+            Self::Picture2d | Self::Signal | Self::Bezels | Self::Relief
+        )
     }
 }
 
@@ -333,7 +338,9 @@ impl MenuBarModel {
             Submenu::Volume => volume_items(),
             Submenu::Movies => movie_items(host),
             Submenu::Scene3d => scene_3d_items(),
-            Submenu::Picture2d | Submenu::Bezels | Submenu::Relief => Vec::new(),
+            Submenu::Picture2d | Submenu::Signal | Submenu::Bezels | Submenu::Relief => {
+                Vec::new()
+            }
         }
     }
 }
@@ -451,6 +458,7 @@ fn build_menus() -> Vec<Menu> {
             MenuItem::rule(),
             // Owner request, 2026-11-28: one submenu a subject.
             MenuItem::sub(strings::get("menu.video.picture_2d"), Submenu::Picture2d),
+            MenuItem::sub(strings::get("options.new.tab.signal"), Submenu::Signal),
             MenuItem::sub(strings::get("menu.video.bezels"), Submenu::Bezels),
             MenuItem::sub(strings::get("menu.video.scene_3d"), Submenu::Scene3d),
             MenuItem::sub(strings::get("menu.video.relief"), Submenu::Relief),

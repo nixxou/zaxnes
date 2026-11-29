@@ -456,6 +456,7 @@ fn draw_apart(ui: &Ui, submenu: Submenu, host: &mut AppHost) -> Option<Chosen> {
     match submenu {
         Submenu::Picture2d => return draw_picture_2d(ui, host),
         Submenu::Bezels => draw_bezels(ui, host),
+        Submenu::Signal => draw_signal(ui, host),
         Submenu::Relief => draw_side_by_side(ui, host),
         _ => {}
     }
@@ -604,6 +605,40 @@ fn draw_region_overscan(ui: &Ui, host: &mut AppHost) {
             }
         }
     }
+}
+
+/// The video signal, the television and the palette (owner request, 2026-11-29), as the options'
+/// page sets them. They serve the built-in rendering and a RetroArch shader alike: the signal is
+/// the 2D picture's, the palette the 3D scene's too.
+fn draw_signal(ui: &Ui, host: &mut AppHost) {
+    let on = host
+        .settings()
+        .get(SettingId::VideoCompositeSignal)
+        .as_bool();
+    let kind = host.settings().get(SettingId::VideoSignalKind).as_int();
+    let current = if on {
+        usize::try_from(kind.clamp(0, 2) + 1).unwrap_or(1)
+    } else {
+        0
+    };
+    let names = [
+        strings::get("options.new.signal.off"),
+        crate::ui::text::label_of_option("Composite"),
+        crate::ui::text::label_of_option("S-Video"),
+        crate::ui::text::label_of_option("RF"),
+    ];
+    let label = format!("{}: {}", strings::get("options.new.signal"), names[current]);
+    if let Some(_submenu) = ui.begin_menu(&label) {
+        for (index, name) in names.iter().enumerate() {
+            if ui.menu_item_config(name).selected(index == current).build() && index != current {
+                host.update_settings(|model| {
+                    crate::ui::handheld::options::signal_choose(model, index);
+                });
+            }
+        }
+    }
+    choice_submenu(ui, host, SettingId::VideoTvModel);
+    choice_submenu(ui, host, SettingId::VideoNesPalette);
 }
 
 /// The game's bezel: in 2D (built in, or the Mega Bezel's background with a slang preset), in
