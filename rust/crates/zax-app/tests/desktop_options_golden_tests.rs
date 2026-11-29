@@ -102,6 +102,9 @@ fn ro_1_the_excluded_list_is_unchanged() {
     assert_eq!(
         [
             SettingId::UiLastBrowseDir,
+            // Lot LIGHTGUN: chosen from the devices found, not typed.
+            SettingId::InputZapperDevice,
+            SettingId::InputZapperPad,
             // Lot HD-PACK: the HD pack in 3D, out until it is drawn.
             SettingId::VideoHdPack3d,
             SettingId::UiWindowRect,

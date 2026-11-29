@@ -66,6 +66,9 @@ enum Simple {
     Heading(&'static str),
     /// The button that puts the four knobs of the television back at rest.
     TvNeutral,
+    /// Lot LIGHTGUN: what aims the Zapper, with only the settings of the mode chosen, and the
+    /// `RawInput` device picked from those found.
+    LightGun,
 }
 
 /// The television's knobs (`video.tv_*`).
@@ -331,6 +334,8 @@ const PAGES: [Page; 9] = [
             s(Row(SettingId::UiShowFps)),
             a(Row(SettingId::UiProfiler)),
             a(Row(SettingId::UiEditorMode)),
+            s(Simple::Heading("group.light_gun")),
+            s(Simple::LightGun),
         ],
     },
     Page {
@@ -339,6 +344,21 @@ const PAGES: [Page; 9] = [
         title: None,
         entries: &[s(Simple::All)],
     },
+];
+
+/// Lot LIGHTGUN: the settings of the light gun section, for its page's Default button.
+const LIGHT_GUN_IDS: [SettingId; 11] = [
+    SettingId::InputZapperAim,
+    SettingId::InputZapperDevice,
+    SettingId::InputZapperPad,
+    SettingId::InputZapperAxisX,
+    SettingId::InputZapperAxisY,
+    SettingId::InputZapperInvertX,
+    SettingId::InputZapperInvertY,
+    SettingId::InputZapperDeadzone,
+    SettingId::InputZapperSpeed,
+    SettingId::InputZapperTrigger,
+    SettingId::InputZapperOffscreen,
 ];
 
 /// The note of a setting that takes effect later; none for one that acts at once.
@@ -433,6 +453,7 @@ impl ZaxUi {
             match entry.item {
                 Simple::Row(id) | Simple::Folder(id) | Simple::Builtin(id) => ids.push(id),
                 Simple::WidescreenDefault => ids.push(SettingId::VideoWidescreen),
+                Simple::LightGun => ids.extend(LIGHT_GUN_IDS),
                 Simple::Signal => {
                     ids.extend([SettingId::VideoCompositeSignal, SettingId::VideoSignalKind]);
                 }
@@ -645,6 +666,7 @@ impl ZaxUi {
 
     /// One item of a page: a row, a group of the classic tab, all of it, or one of the page's
     /// own widgets.
+    #[allow(clippy::too_many_lines)] // one arm a kind of item
     fn draw_item(
         &mut self,
         ui: &Ui,
@@ -682,6 +704,9 @@ impl ZaxUi {
                         ui.same_line();
                         ui.text_disabled(strings::get("menu.video.replaced_by_shader"));
                     }
+                }
+                Simple::LightGun => {
+                    Self::draw_light_gun(ui, host, run_ahead_forced, fceux_validation);
                 }
                 Simple::Shortcuts => {
                     if ui.button(strings::get("shortcuts.open")) {
@@ -786,6 +811,86 @@ impl ZaxUi {
                 host.update_settings(|model| crate::ui::handheld::options::set_2d_rendering(model, true));
             }
             play(host, UiSound::Confirm);
+        }
+    }
+
+    /// Lot LIGHTGUN: the aim's mode, then only what that mode uses: the `RawInput` device picked
+    /// from those found, or the stick's axes, dead zone, speed and buttons.
+    fn draw_light_gun(
+        ui: &Ui,
+        host: &mut AppHost,
+        run_ahead_forced: bool,
+        fceux: crate::emulation::fceux_validated::Status,
+    ) {
+        use crate::input::zapper_aim::AimMode;
+        let row = |ui: &Ui, host: &mut AppHost, id| {
+            super::options::draw_row(ui, host, &options::row_of(id), run_ahead_forced, fceux);
+        };
+        row(ui, host, SettingId::InputZapperAim);
+        let mode = AimMode::from_value(host.settings().get(SettingId::InputZapperAim).as_int());
+        match mode {
+            AimMode::System => {}
+            AimMode::Raw => {
+                let devices = host.zapper_aimer.raw_mice().devices();
+                let current = host
+                    .settings()
+                    .get(SettingId::InputZapperDevice)
+                    .as_text()
+                    .to_owned();
+                let all = strings::get("zapper.device_all");
+                let shown = if current.is_empty() {
+                    all.clone()
+                } else {
+                    devices
+                        .iter()
+                        .find(|device| device.id == current)
+                        .map_or_else(|| current.clone(), |device| device.name.clone())
+                };
+                let label = text::label_of(zax_settings::catalogue::descriptor(
+                    SettingId::InputZapperDevice,
+                ));
+                if let Some(_combo) = ui.begin_combo(format!("{label}##zapper_device"), &shown) {
+                    let mut chosen = None;
+                    if ui.selectable_config(&all).selected(current.is_empty()).build() {
+                        chosen = Some(String::new());
+                    }
+                    for (index, device) in devices.iter().enumerate() {
+                        let name = format!("{}##zapper_device_{index}", device.name);
+                        if ui.selectable_config(&name).selected(device.id == current).build() {
+                            chosen = Some(device.id.clone());
+                        }
+                        if ui.is_item_hovered() {
+                            ui.tooltip_text(&device.id);
+                        }
+                    }
+                    if let Some(chosen) = chosen {
+                        host.update_settings(|model| {
+                            model.set(SettingId::InputZapperDevice, SettingValue::from(chosen.as_str()));
+                        });
+                        play(host, UiSound::Confirm);
+                    }
+                }
+                if devices.is_empty() {
+                    ui.text_disabled(strings::get("zapper.device_none"));
+                }
+            }
+            AimMode::StickAbsolute | AimMode::StickRelative => {
+                ui.text_disabled(strings::get("zapper.pad_player"));
+                for id in [
+                    SettingId::InputZapperAxisX,
+                    SettingId::InputZapperAxisY,
+                    SettingId::InputZapperInvertX,
+                    SettingId::InputZapperInvertY,
+                    SettingId::InputZapperDeadzone,
+                ] {
+                    row(ui, host, id);
+                }
+                if mode == AimMode::StickRelative {
+                    row(ui, host, SettingId::InputZapperSpeed);
+                }
+                row(ui, host, SettingId::InputZapperTrigger);
+                row(ui, host, SettingId::InputZapperOffscreen);
+            }
         }
     }
 
@@ -956,6 +1061,7 @@ mod tests {
                     Simple::Signal => placed
                         .extend([SettingId::VideoCompositeSignal, SettingId::VideoSignalKind]),
                     Simple::Group(group) => placed.extend(group_ids(page.tab, group)),
+                    Simple::LightGun => placed.extend(LIGHT_GUN_IDS),
                     Simple::All => placed.extend(
                         LAYOUT
                             .iter()

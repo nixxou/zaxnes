@@ -92,6 +92,12 @@ impl DesktopInputSource {
         &self.rebinding
     }
 
+    /// Lot LIGHTGUN: the identity of the pad playing `player`, if one is assigned.
+    #[must_use]
+    pub fn assigned_pad(&self, player: usize) -> Option<&str> {
+        self.pads.assigned_identity(player)
+    }
+
     /// The commands whose binding went down on the last sample, on their rising edge.
     #[must_use]
     pub fn triggered_commands(&self) -> &[String] {
@@ -195,6 +201,7 @@ impl DesktopInputSource {
             wheel,
             pointer_over_ui: self.pointer_over_ui,
             pointer_moved: moved,
+            zapper_aim: None,
         }
     }
 

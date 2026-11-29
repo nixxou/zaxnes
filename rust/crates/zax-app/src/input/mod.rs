@@ -16,6 +16,7 @@ pub mod press_tracker;
 pub mod rebinding_session;
 pub mod routing;
 pub mod zapper;
+pub mod zapper_aim;
 
 pub use binding_set::BindingSet;
 pub use binding_target::{BindingDeviceKind, BindingTarget};

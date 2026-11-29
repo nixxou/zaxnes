@@ -121,6 +121,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     (keys::GROUP_OVERSCAN, "Overscan"),
     (keys::GROUP_WIDESCREEN, "Widescreen"),
     (keys::GROUP_REGION, "Video region"),
+    (keys::GROUP_LIGHT_GUN, "Light gun (Zapper)"),
     (keys::GROUP_ADVANCED, "Advanced"),
     // ---------------------- RO-3: the pages and the group titles of the console option tree
     (keys::PAGE_ENHANCED_EFFECTS, "Enhanced effects"),
@@ -926,6 +927,29 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
         "Use if the new audio output misbehaves on this device; it has the old, shorter buffer \
          and can crackle.",
     ),
+    ("setting.input.zapper_aim", "Zapper aim"),
+    ("setting.input.zapper_device", "Aiming device"),
+    ("setting.input.zapper_pad", "Aiming pad"),
+    ("setting.input.zapper_axis_x", "Horizontal axis"),
+    ("setting.input.zapper_axis_y", "Vertical axis"),
+    ("setting.input.zapper_invert_x", "Invert the horizontal axis"),
+    ("setting.input.zapper_invert_y", "Invert the vertical axis"),
+    ("setting.input.zapper_deadzone", "Stick dead zone"),
+    ("setting.input.zapper_speed", "Sight speed"),
+    ("setting.input.zapper_trigger", "Trigger (pad)"),
+    ("setting.input.zapper_offscreen", "Shot off the screen (pad)"),
+    ("option.System pointer", "System pointer"),
+    ("option.RawInput device", "RawInput device (light gun)"),
+    ("option.Stick (absolute)", "Stick: its position is the aim"),
+    ("option.Stick (relative)", "Stick: moves a sight"),
+    ("option.Left stick X", "Left stick X"),
+    ("option.Left stick Y", "Left stick Y"),
+    ("option.Right stick X", "Right stick X"),
+    ("option.Right stick Y", "Right stick Y"),
+    ("zapper.device_all", "Every mouse and gun"),
+    ("zapper.device_none", "No RawInput device found (Windows only)"),
+    ("zapper.pad_player", "Player 1's pad"),
+    ("zapper.title", "Light gun"),
     ("setting.input.emulated_menu_button", "Menu = Select + Start"),
     ("setting.input.touch_pad", "Touch pad"),
     ("setting.input.touch_scale", "Touch pad size"),
@@ -1596,6 +1620,42 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
          the Soviet-era clone, which runs at 50 with a timing of its own. It also chooses which of \
          the two sets of overscan margins applies. It is a profile setting, so loading a profile \
          overwrites it, and so does the automatic detection above while that is on.",
+    ),
+    (
+        "detail.input.zapper_aim",
+        "What aims the Zapper. The system pointer is the mouse (or the finger) as before. A RawInput device reads one mouse or light gun of its own through Windows RawInput, so a gun keeps its aim even when another mouse moves. Stick (absolute) makes the stick's position the aim: the centre at rest, the edge with the stick held all the way. Stick (relative) moves a sight that stays where it was left when the stick comes back to rest.",
+    ),
+    (
+        "detail.input.zapper_axis_x",
+        "The stick axis that moves the aim left and right, in the stick modes: the X or Y of the left or right stick. Default: left stick X.",
+    ),
+    (
+        "detail.input.zapper_axis_y",
+        "The stick axis that moves the aim up and down, in the stick modes: the X or Y of the left or right stick. Default: left stick Y.",
+    ),
+    (
+        "detail.input.zapper_invert_x",
+        "Turns the horizontal axis the other way round, in the stick modes, for a stick or a gun adapter that reports it reversed. Default: off.",
+    ),
+    (
+        "detail.input.zapper_invert_y",
+        "Turns the vertical axis the other way round, in the stick modes, for a stick or a gun adapter that reports it reversed. Default: off.",
+    ),
+    (
+        "detail.input.zapper_deadzone",
+        "How far the stick moves before it counts, in the stick modes, so a stick at rest that drifts a little does not move the aim. Past the dead zone the rest of the travel is stretched back to the full range. Default: 0.15.",
+    ),
+    (
+        "detail.input.zapper_speed",
+        "How fast the sight moves with the stick held all the way, in the relative stick mode, in screen heights a second. Default: 1.",
+    ),
+    (
+        "detail.input.zapper_trigger",
+        "The pad button that pulls the Zapper's trigger in the stick modes, among the face buttons, bumpers and triggers. Default: R2.",
+    ),
+    (
+        "detail.input.zapper_offscreen",
+        "The pad button that fires the Zapper off the screen in the stick modes, which is how most shooting games reload. None leaves it out. Default: L2.",
     ),
     (
         "detail.input.emulated_menu_button",

@@ -121,6 +121,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     (keys::GROUP_OVERSCAN, "Overscan"),
     (keys::GROUP_WIDESCREEN, "Écran large"),
     (keys::GROUP_REGION, "Région vidéo"),
+    (keys::GROUP_LIGHT_GUN, "Pistolet (Zapper)"),
     (keys::GROUP_ADVANCED, "Avancé"),
     // ---------------- RO-3 : les pages et les titres de groupe de l'arbre d'options console
     (keys::PAGE_ENHANCED_EFFECTS, "Effets améliorés"),
@@ -868,6 +869,29 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("option.PAL NES NESE-001 (AUS) PM313006", "PAL NES NESE-001 (AUS) PM313006"),
     ("option.PAL NES NESE-001 (GBR) PM608755", "PAL NES NESE-001 (GBR) PM608755"),
     ("help.audio.classic_output", "À utiliser si la nouvelle sortie audio se comporte mal sur cet appareil ; elle a l'ancienne réserve, plus courte, et peut craquer."),
+    ("setting.input.zapper_aim", "Visée du Zapper"),
+    ("setting.input.zapper_device", "Appareil de visée"),
+    ("setting.input.zapper_pad", "Manette de visée"),
+    ("setting.input.zapper_axis_x", "Axe horizontal"),
+    ("setting.input.zapper_axis_y", "Axe vertical"),
+    ("setting.input.zapper_invert_x", "Inverser l'axe horizontal"),
+    ("setting.input.zapper_invert_y", "Inverser l'axe vertical"),
+    ("setting.input.zapper_deadzone", "Zone morte du stick"),
+    ("setting.input.zapper_speed", "Vitesse du viseur"),
+    ("setting.input.zapper_trigger", "Gâchette (manette)"),
+    ("setting.input.zapper_offscreen", "Tir hors écran (manette)"),
+    ("option.System pointer", "Pointeur système"),
+    ("option.RawInput device", "Appareil RawInput (pistolet)"),
+    ("option.Stick (absolute)", "Stick : sa position est la visée"),
+    ("option.Stick (relative)", "Stick : déplace un viseur"),
+    ("option.Left stick X", "Stick gauche X"),
+    ("option.Left stick Y", "Stick gauche Y"),
+    ("option.Right stick X", "Stick droit X"),
+    ("option.Right stick Y", "Stick droit Y"),
+    ("zapper.device_all", "Toutes les souris et pistolets"),
+    ("zapper.device_none", "Aucun appareil RawInput trouvé (Windows seulement)"),
+    ("zapper.pad_player", "Manette du joueur 1"),
+    ("zapper.title", "Pistolet"),
     ("setting.input.emulated_menu_button", "Menu = Select + Start"),
     ("setting.input.touch_pad", "Pad tactile"),
     ("setting.input.touch_scale", "Taille du pad tactile"),
@@ -1577,6 +1601,42 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
          laquelle des deux séries de marges d'overscan s'applique. C'est un réglage de profil : \
          charger un profil l'écrase, et la détection automatique ci-dessus aussi tant qu'elle est \
          active.",
+    ),
+    (
+        "detail.input.zapper_aim",
+        "Ce qui vise avec le Zapper. Le pointeur système est la souris (ou le doigt) comme avant. Un appareil RawInput lit une souris ou un pistolet à part, par le RawInput de Windows, si bien qu'un pistolet garde sa visée même quand une autre souris bouge. Stick (absolu) fait de la position du stick la visée : le centre au repos, le bord avec le stick poussé à fond. Stick (relatif) déplace un viseur qui reste où on l'a laissé quand le stick revient au repos.",
+    ),
+    (
+        "detail.input.zapper_axis_x",
+        "L'axe du stick qui déplace la visée à gauche et à droite, dans les modes stick : le X ou le Y du stick gauche ou droit. Par défaut : stick gauche X.",
+    ),
+    (
+        "detail.input.zapper_axis_y",
+        "L'axe du stick qui déplace la visée en haut et en bas, dans les modes stick : le X ou le Y du stick gauche ou droit. Par défaut : stick gauche Y.",
+    ),
+    (
+        "detail.input.zapper_invert_x",
+        "Inverse le sens de l'axe horizontal, dans les modes stick, pour un stick ou un adaptateur de pistolet qui le donne à l'envers. Par défaut : désactivé.",
+    ),
+    (
+        "detail.input.zapper_invert_y",
+        "Inverse le sens de l'axe vertical, dans les modes stick, pour un stick ou un adaptateur de pistolet qui le donne à l'envers. Par défaut : désactivé.",
+    ),
+    (
+        "detail.input.zapper_deadzone",
+        "De combien le stick doit bouger avant de compter, dans les modes stick, pour qu'un stick au repos qui dérive un peu ne déplace pas la visée. Au-delà de la zone morte, le reste de la course est étiré sur toute la plage. Par défaut : 0,15.",
+    ),
+    (
+        "detail.input.zapper_speed",
+        "La vitesse du viseur avec le stick poussé à fond, dans le mode stick relatif, en hauteurs d'écran par seconde. Par défaut : 1.",
+    ),
+    (
+        "detail.input.zapper_trigger",
+        "Le bouton de la manette qui presse la gâchette du Zapper dans les modes stick, parmi les boutons de face, les boutons de tranche et les gâchettes. Par défaut : R2.",
+    ),
+    (
+        "detail.input.zapper_offscreen",
+        "Le bouton de la manette qui tire avec le Zapper hors de l'écran dans les modes stick, ce qui recharge dans la plupart des jeux de tir. Aucun le retire. Par défaut : L2.",
     ),
     (
         "detail.input.emulated_menu_button",

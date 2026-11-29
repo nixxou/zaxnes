@@ -368,6 +368,8 @@ pub struct EmulationHost<C: GameCatalog, V: GameView = NoView> {
     packed_content: Option<(std::path::PathBuf, crate::emulation::rom_file::GameContent)>,
     /// The Zapper.
     pub zapper: ZapperState,
+    /// Lot LIGHTGUN: the Zapper's aim from RawInput or a stick (the options list its devices).
+    pub zapper_aimer: crate::input::zapper_aim::ZapperAimer,
     /// RetroAchievements (Rust-only, owner request), softcore.
     pub achievements: AchievementSystem,
     /// How far the frame clock catches up when the command line or the environment says so;
@@ -541,6 +543,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             hack_compat: std::cell::RefCell::new(hack_compat),
             packed_content: None,
             zapper: ZapperState::new(),
+            zapper_aimer: crate::input::zapper_aim::ZapperAimer::default(),
             achievements: AchievementSystem::new(&format!("Zaxnes/{}", env!("CARGO_PKG_VERSION")))
                 .with_cache(achievement_cache),
             catch_up: None,
@@ -1960,13 +1963,19 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             .map_or(zax_render::numerics::Vector3::ZERO, |session| {
                 session.zapper_offset().into()
             });
+        // Lot LIGHTGUN: a source of its own (RawInput, a stick) aims instead of the pointer.
+        let (pointer, trigger, offscreen) = snapshot.zapper_aim.map_or(
+            (snapshot.pointer, snapshot.right_button, false),
+            |aim| (aim.pointer, aim.trigger, aim.offscreen),
+        );
         self.zapper.update(
             true,
             &ZapperInput {
                 view: &view,
-                pointer: snapshot.pointer,
+                pointer,
                 size: snapshot.pointer_size,
-                right_button: snapshot.right_button,
+                right_button: trigger,
+                offscreen,
                 offset,
                 scene_scale: self.scene_scale,
                 // AMD-043 REQ-INP-124, with the exception AMD-046 REQ-SCN-074 adds: a flat 2D

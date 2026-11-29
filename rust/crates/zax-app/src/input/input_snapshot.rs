@@ -24,6 +24,9 @@ pub struct InputSnapshot {
     pub pointer_over_ui: bool,
     /// Whether the pointer moved since the previous frame.
     pub pointer_moved: bool,
+    /// Lot LIGHTGUN: the Zapper's aim from a source of its own (RawInput, a stick), none when
+    /// the system pointer aims.
+    pub zapper_aim: Option<super::zapper_aim::ZapperAim>,
 }
 
 impl InputSnapshot {
@@ -38,6 +41,7 @@ impl InputSnapshot {
         wheel: 0.0,
         pointer_over_ui: false,
         pointer_moved: false,
+        zapper_aim: None,
     };
 
     /// The actions of player `index`: player one for 0, player two otherwise.

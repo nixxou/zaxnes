@@ -80,6 +80,8 @@ pub enum OptionsGroup {
     Region,
     /// What a player should not need: used on more than one tab.
     Advanced,
+    /// Lot LIGHTGUN: what aims the Zapper.
+    LightGun,
 }
 
 impl OptionsGroup {
@@ -100,6 +102,7 @@ impl OptionsGroup {
             Self::Style => keys::GROUP_STYLE,
             Self::Geometry => keys::GROUP_GEOMETRY,
             Self::Region => keys::GROUP_REGION,
+            Self::LightGun => keys::GROUP_LIGHT_GUN,
             Self::Advanced => keys::GROUP_ADVANCED,
         }
     }
@@ -382,6 +385,18 @@ const INTERFACE: &[LayoutEntry] = &[
     LayoutEntry::Row(SettingId::UiShowFps),
     LayoutEntry::Row(SettingId::UiProfiler),
     LayoutEntry::Row(SettingId::UiEditorMode),
+    // Lot LIGHTGUN: what aims the Zapper. The RawInput device and the pad are chosen from the
+    // devices found, in the options' own widget (`options_new.rs`), not as text.
+    LayoutEntry::Group(OptionsGroup::LightGun),
+    LayoutEntry::Row(SettingId::InputZapperAim),
+    LayoutEntry::Row(SettingId::InputZapperAxisX),
+    LayoutEntry::Row(SettingId::InputZapperAxisY),
+    LayoutEntry::Row(SettingId::InputZapperInvertX),
+    LayoutEntry::Row(SettingId::InputZapperInvertY),
+    LayoutEntry::Row(SettingId::InputZapperDeadzone),
+    LayoutEntry::Row(SettingId::InputZapperSpeed),
+    LayoutEntry::Row(SettingId::InputZapperTrigger),
+    LayoutEntry::Row(SettingId::InputZapperOffscreen),
 ];
 
 /// The rows of the **Audio** tab: the volume, then the output itself (AUDIO-1, AUDIO-2).
@@ -471,8 +486,11 @@ pub enum TabEntry {
 /// The settings the window leaves out although they are user settings: the last browsed folder
 /// and the window rectangle are state, and the menu music no longer exists (AMD-024
 /// REQ-PUB-005).
-pub const EXCLUDED: [SettingId; 31] = [
+pub const EXCLUDED: [SettingId; 33] = [
     SettingId::UiLastBrowseDir,
+    // Lot LIGHTGUN: chosen from the devices found (`options_new.rs`), not typed.
+    SettingId::InputZapperDevice,
+    SettingId::InputZapperPad,
     // Lot HD-PACK: the HD pack in 3D is not drawn yet; its row comes with it.
     SettingId::VideoHdPack3d,
     SettingId::UiWindowRect,

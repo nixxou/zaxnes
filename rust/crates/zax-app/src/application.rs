@@ -967,6 +967,19 @@ impl Running {
                 self.host.enqueue(command, CommandArgs::default());
             }
         }
+        // Lot LIGHTGUN: the Zapper's aim from its own source, when the settings give one.
+        let aim_settings = crate::input::zapper_aim::AimSettings::of(self.host.settings());
+        if aim_settings.mode != crate::input::zapper_aim::AimMode::System {
+            let window = Some(self.window.client_rect());
+            let player_pad = self.source.assigned_pad(0).map(str::to_owned);
+            snapshot.zapper_aim = self.host.zapper_aimer.sample(
+                &aim_settings,
+                snapshot.pointer_size,
+                window,
+                (&self.input.gamepads, player_pad.as_deref()),
+                real,
+            );
+        }
         // RetroArch's slow motion (lot KEYS): E held, in game, keys of the game's own.
         let slow = crate::input::key_layout::layout()
             == crate::input::key_layout::KeyLayout::RetroArch

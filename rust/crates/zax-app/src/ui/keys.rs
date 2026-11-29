@@ -158,6 +158,8 @@ pub const GROUP_OVERSCAN: &str = "group.overscan";
 pub const GROUP_WIDESCREEN: &str = "group.widescreen";
 /// The video region.
 pub const GROUP_REGION: &str = "group.region";
+/// Lot LIGHTGUN: the Zapper's aim.
+pub const GROUP_LIGHT_GUN: &str = "group.light_gun";
 /// What a player should not need; used on more than one tab.
 pub const GROUP_ADVANCED: &str = "group.advanced";
 
@@ -818,6 +820,7 @@ pub const PUBLISHED: &[&str] = &[
     GROUP_OVERSCAN,
     GROUP_WIDESCREEN,
     GROUP_REGION,
+    GROUP_LIGHT_GUN,
     GROUP_ADVANCED,
     GROUP_GEOMETRY,
     // RO-3: the pages and the group titles the console tree adds.

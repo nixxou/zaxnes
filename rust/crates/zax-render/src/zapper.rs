@@ -272,6 +272,9 @@ pub struct ZapperInput<'a> {
     pub size: [f32; 2],
     /// Whether the right button, the trigger, is held.
     pub right_button: bool,
+    /// Lot LIGHTGUN: the gun fired off the screen (the reload of the shooting games): the
+    /// trigger held and nothing lit in the sight, whatever the pointer.
+    pub offscreen: bool,
     /// Offset of the picture plane (the script's aim offset).
     pub offset: Vector3,
     /// Scene scale, 1 on the desktop.
@@ -368,7 +371,13 @@ impl ZapperState {
         if !active {
             return;
         }
-        self.trigger_held = aim.right_button;
+        self.trigger_held = aim.right_button || aim.offscreen;
+        if aim.offscreen {
+            self.position = ZapperPosition::OFF_SCREEN;
+            self.has_position = false;
+            self.last_curved_aim = None;
+            return;
+        }
 
         if aim.bend.is_identity() {
             // REQ-INP-063, exactly as before AMD-043: one ray-plane intersection, no memo.

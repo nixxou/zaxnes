@@ -325,6 +325,16 @@ impl HostWindow {
         &self.window
     }
 
+    /// Lot LIGHTGUN: where the window's client area is on the screen, in screen pixels: left,
+    /// top, width, height (a light gun in absolute mode reports a point of the screen).
+    #[must_use]
+    #[allow(clippy::cast_precision_loss)] // screen coordinates are far below 2^24
+    pub fn client_rect(&self) -> [f32; 4] {
+        let (x, y) = self.window.position();
+        let (width, height) = self.window.size();
+        [x as f32, y as f32, width as f32, height as f32]
+    }
+
     /// Lets the screen turn to `orientation` (Android; nothing elsewhere). SDL hands its own hint
     /// to the activity only when a window is made or its resizable flag changes, which it
     /// refuses for a full-screen window, and an Android window always is one: the choice goes to
