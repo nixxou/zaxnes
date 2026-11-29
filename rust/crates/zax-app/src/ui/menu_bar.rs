@@ -773,16 +773,20 @@ fn port_device_items(port: usize) -> Vec<MenuItem> {
 /// The 3D scene's entries of the Video menu.
 fn scene_3d_items() -> Vec<MenuItem> {
     let item = |command| MenuItem::of(command, None, CommandArgs::default());
-    vec![
+    let mut items = vec![
         MenuItem::sub(
             text::label_of(catalogue::descriptor(SettingId::SceneSkybox)),
             Submenu::Skybox,
         ),
         item(Command::ToggleShadows),
         item(Command::ToggleReflections),
-        MenuItem::rule(),
-        MenuItem::of_ui(UiCommand::ShowShaders, ""),
-    ]
+    ];
+    // Owner request, 2026-11-29: the RetroArch shaders only in a build with Vulkan.
+    if cfg!(feature = "wgpu") {
+        items.push(MenuItem::rule());
+        items.push(MenuItem::of_ui(UiCommand::ShowShaders, ""));
+    }
+    items
 }
 
 fn camera_items() -> Vec<MenuItem> {

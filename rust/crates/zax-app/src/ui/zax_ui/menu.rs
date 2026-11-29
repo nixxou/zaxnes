@@ -507,6 +507,16 @@ fn draw_picture_2d(ui: &Ui, host: &mut AppHost) -> Option<Chosen> {
     use zax_settings::shader_slots::{ShaderSlot, OFF, PRESET};
     use zax_settings::values::SettingValue;
     let mut chosen = None;
+    // Owner request, 2026-11-29: no RetroArch shader in a build without Vulkan.
+    if !cfg!(feature = "wgpu") {
+        choice_submenu(ui, host, SettingId::VideoScaling);
+        toggle(ui, host, SettingId::VideoScanlines, true);
+        ui.separator();
+        choice_submenu(ui, host, SettingId::VideoPixelAspect);
+        draw_region_overscan(ui, host);
+        toggle(ui, host, SettingId::VideoHdPack2d, true);
+        return chosen;
+    }
     let shader = shader_draws_2d(host);
     let ids = ShaderSlot::TwoD.ids();
     heading(ui, &strings::get("menu.video.render_2d"));

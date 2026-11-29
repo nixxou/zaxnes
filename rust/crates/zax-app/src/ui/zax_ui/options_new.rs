@@ -603,7 +603,19 @@ impl ZaxUi {
             if entry.advanced && !advanced {
                 continue;
             }
-            // Owner request, 2026-11-29: the settings of the rendering chosen alone.
+            // Owner request, 2026-11-29: the settings of the rendering chosen alone, and no
+            // RetroArch shader at all in a build without Vulkan.
+            if !cfg!(feature = "wgpu")
+                && matches!(
+                    entry.item,
+                    Simple::Render2d
+                        | Simple::Shaders
+                        | Simple::Heading("menu.video.render_builtin" | "menu.video.render_shader")
+                        | Simple::Row(SettingId::VideoShaderResolution)
+                )
+            {
+                continue;
+            }
             match entry.item {
                 Simple::Builtin(_) | Simple::Heading("menu.video.render_builtin") if shader => {
                     continue;

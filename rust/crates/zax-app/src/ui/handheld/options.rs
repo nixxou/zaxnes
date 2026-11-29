@@ -904,7 +904,7 @@ impl HandheldOptionsModel {
             .filter(|row| shown || !hidden.contains(row))
             .filter(|row| rendering.is_none_or(|shader| !hidden_by_rendering(*row, shader)))
             // Owner request, 2026-11-29: the graphics API only where there is a choice.
-            .filter(|row| *row != OptionRow::ShaderBackend || cfg!(feature = "wgpu"))
+            .filter(|row| cfg!(feature = "wgpu") || !needs_wgpu(*row))
             .collect();
         self.selected = selected
             .and_then(|row| self.visible.iter().position(|own| *own == row))
@@ -2121,6 +2121,20 @@ pub fn shader_renders_2d(settings: &SettingsModel) -> bool {
 #[must_use]
 pub fn shaders_available(settings: &SettingsModel) -> bool {
     cfg!(feature = "wgpu") && settings.get(SettingId::VideoBackend).as_int() != 0
+}
+
+/// Whether `row` exists only in a build with Vulkan (owner request, 2026-11-29): the graphics API
+/// and the RetroArch shaders, which a build without it never draws.
+#[must_use]
+pub fn needs_wgpu(row: OptionRow) -> bool {
+    matches!(
+        row,
+        OptionRow::ShaderBackend
+            | OptionRow::Render2d
+            | OptionRow::Page(OptionsPage::Shaders)
+            | OptionRow::Group("menu.video.render_shader")
+            | OptionRow::Group("menu.video.render_builtin")
+    )
 }
 
 /// Whether the 2D picture's page leaves `row` out for the rendering chosen (`shader`): the
