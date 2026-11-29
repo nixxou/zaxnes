@@ -313,3 +313,31 @@ fn a_zapper_aims_through_the_camera_in_3d() {
     assert!(left.x < middle.x, "{left:?} {middle:?}");
     assert!(lower.y > middle.y, "{lower:?} {middle:?}");
 }
+
+/// Lot SBS in the core (LIBRETRO-MORE): side by side, the frontend gets both eyes next to each
+/// other, each at the size of the 3D without it; Half SBS keeps one eye's shape, Full SBS is
+/// twice as wide.
+#[test]
+fn side_by_side_gives_the_frontend_both_eyes() {
+    let Some(plain) = three_d("FlappyZaxNes.nes") else {
+        return;
+    };
+    let one = plain.three_d_size();
+    let shape = plain.three_d_aspect();
+    for (layout, aspect) in [(1, shape), (2, shape * 2.0)] {
+        let options = Options {
+            sbs_3d: layout,
+            ..Options::default()
+        };
+        let Some(core) = three_d_with("FlappyZaxNes.nes", options) else {
+            return;
+        };
+        assert_eq!(one, core.three_d_eye_size());
+        assert_eq!((one.0 * 2, one.1), core.three_d_size());
+        assert!(
+            (core.three_d_aspect() - aspect).abs() < 1e-3,
+            "layout {layout}"
+        );
+        assert_eq!(0.035, core.eye_fraction());
+    }
+}

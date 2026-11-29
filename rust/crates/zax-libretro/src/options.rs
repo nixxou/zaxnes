@@ -88,6 +88,16 @@ const RESOLUTIONS: [(u32, u32); 8] = [
 const DEFAULT_RESOLUTION: (u32, u32) = (1280, 720);
 /// The shape of the 3D picture.
 const ASPECT: &str = "zaxnes_3d_aspect";
+/// Lot SBS in the core (LIBRETRO-MORE): the 3D seen by two eyes, side by side.
+const SBS_3D: &str = "zaxnes_sbs_3d";
+const SBS_STRENGTH: &str = "zaxnes_sbs_3d_strength";
+/// The two pictures a Famicom 3D System game draws for its glasses, side by side (2D).
+const SBS_FAMICOM: &str = "zaxnes_sbs_famicom_3d";
+/// Off, Half SBS (each eye squeezed into half the width), Full SBS (each eye at full size).
+const SBS_LAYOUTS: [&str; 3] = ["Off", "Half SBS", "Full SBS"];
+const SBS_STRENGTHS: [&str; 8] = [
+    "0.25", "0.50", "0.75", "1.00", "1.50", "2.00", "2.50", "3.00",
+];
 const ASPECTS: [&str; 3] = ["16:9", "4:3", "Widescreen ratio"];
 /// The prefix of the options of the game's hack: the option's own key follows.
 const HACK: &str = "zaxnes_hack_";
@@ -356,6 +366,19 @@ pub const CATEGORIES: [Category; 6] = [
     },
 ];
 
+/// The eyes' distance `text` gives, `default` for none.
+fn strength(text: Option<String>, default: f32) -> f32 {
+    text.and_then(|text| text.parse::<f32>().ok())
+        .unwrap_or(default)
+}
+
+/// The side by side layout `text` names (0 off, 1 Half SBS, 2 Full SBS), `default` for none.
+fn layout(text: Option<String>, default: u8) -> u8 {
+    text.and_then(|text| SBS_LAYOUTS.iter().position(|name| *name == text))
+        .and_then(|index| u8::try_from(index).ok())
+        .unwrap_or(default)
+}
+
 /// The submenu of the option `key` (owner request, 2026-11-29: the application's pages), and its
 /// place in it: the region, the core variant, the Zapper and the smooth scrolling first in
 /// Emulation, the console's hardware after them.
@@ -566,6 +589,20 @@ pub fn declarations(hacks: &[HackOption]) -> Vec<Declaration> {
             "The shape of a console pixel in 2D: Auto is the one the console's signal gave it on \n             a television for the game's region (8:7 in NTSC, about 1.386 in PAL); Square pixels \n             is the picture as the console draws it. A widescreen game fills the same width \n             with fewer columns when its pixels are wider.",
         )
         .values(PIXEL_ASPECTS.map(|(name, _)| name)),
+        {
+            let mut famicom = Declaration::new(
+                SBS_FAMICOM,
+                "Side by side Famicom 3D System",
+                "Side by side Famicom 3D System",
+                "image",
+                "The two pictures a Famicom 3D System game draws for its shutter glasses (once \
+                 the game's own 3D mode is on), side by side as the glasses showed them; off, \
+                 the left one alone, without the flicker between the eyes.",
+            )
+            .values(SBS_LAYOUTS);
+            "Half SBS".clone_into(&mut famicom.default);
+            famicom
+        },
     ];
     for (key, name) in OVERSCAN.iter().zip(OVERSCAN_NAMES) {
         list.push(
@@ -619,6 +656,28 @@ pub fn declarations(hacks: &[HackOption]) -> Vec<Declaration> {
              widescreen ratio for a widened game, 4:3 for the others.",
         )
         .values(ASPECTS),
+        Declaration::new(
+            SBS_3D,
+            "Side by side 3D",
+            "Side by side 3D",
+            "three_d",
+            "The 3D seen by two eyes, side by side, for a 3D television (Half SBS, each eye \
+             squeezed into half the width) or video glasses and headsets (Full SBS, each eye at \
+             full size, the picture twice as wide). As the application's.",
+        )
+        .values(SBS_LAYOUTS),
+        {
+            let mut strength = Declaration::new(
+                SBS_STRENGTH,
+                "Side by side 3D strength",
+                "Side by side strength",
+                "three_d",
+                "How far apart the two eyes are: 1 is about 2 degrees each side of the camera.",
+            )
+            .values(SBS_STRENGTHS);
+            "1.00".clone_into(&mut strength.default);
+            strength
+        },
         Declaration::new(
             ANTI_ALIAS,
             "3D anti-aliasing",
@@ -1106,6 +1165,9 @@ fn read_explicit(value: &dyn Fn(&str) -> Option<String>, hacks: &[HackOption]) -
                     .copied()
             })
             .unwrap_or(defaults.resolution),
+        sbs_3d: layout(value(SBS_3D), defaults.sbs_3d),
+        sbs_strength: strength(value(SBS_STRENGTH), defaults.sbs_strength),
+        sbs_famicom: layout(value(SBS_FAMICOM), defaults.sbs_famicom),
         three_d_aspect: match value(ASPECT).as_deref() {
             Some("4:3") => ThreeDAspect::FourThree,
             Some("Widescreen ratio") => ThreeDAspect::Widescreen,

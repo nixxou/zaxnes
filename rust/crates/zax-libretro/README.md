@@ -63,6 +63,16 @@ the field of view, the sky...) reach the picture at the next frame.
 
 What the scripts raise through `NotiCenter` shows on the frontend's screen.
 
+**Side by side** (as the application's): the option *Side by side 3D* draws the 3D for two
+eyes next to each other, for a 3D television (Half SBS: the picture keeps one eye's shape and the
+television squeezes each eye into half the screen) or video glasses and headsets (Full SBS: twice
+as wide, each eye at full size). *Side by side 3D strength* sets how far apart the eyes are (1 is
+about 2 degrees each side). The Zapper aims through the eye it points at, its crosshair in both.
+
+*Side by side Famicom 3D System* (2D picture page, Half SBS by default): once a Famicom 3D System
+game's own 3D mode is on, it draws one picture for each eye in turn; the core shows the two side
+by side, as the shutter glasses did, or the left one alone (Off), without the flicker.
+
 In 3D a state carries the machine and the scripts' 64 `PData` values, as the application's
 rollback does. The editor mode is the application's only.
 

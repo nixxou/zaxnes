@@ -47,3 +47,12 @@ template profile, known to the database with no game on purpose.
   and SET_SUPPORT_ACHIEVEMENTS; `.info` memory_descriptors. `Cartridge::work_ram_mut` in zax-nes
   (a state is read into the same buffer, so the pointers stay good). RetroArch takes both
   (SMB1 log). A banked work RAM (MMC5) shows its first 8 KiB, as `FCEUmm` does.
+- Step 5: options *Side by side 3D* (Off / Half / Full, three_d), its strength (0.25 to 3), and
+  *Side by side Famicom 3D System* (Half by default, image page). 3D: each eye drawn into the
+  core's target (`stereo_eye` = -/+ 0.035 x strength, the left first so its shadow map serves
+  the right) and blitted into its half; the output twice as wide, Half SBS reports one eye's
+  aspect, Full twice it; an eye at most 1920 wide. Zapper aimed through the eye it points at,
+  crosshair in both. 2D: `StereoTracker` on OUT1 of `$4016`, each eye's picture kept, both
+  side by side (or the left alone); not during the 120 Hz smoothing. Tests
+  `a_famicom_3d_system_game_shows_its_two_eyes_side_by_side` (synthetic game flipping OUT1) and
+  `side_by_side_gives_the_frontend_both_eyes`; RetroArch: SMB1 Full SBS 2560x720, two eyes.

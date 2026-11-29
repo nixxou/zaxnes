@@ -960,8 +960,7 @@ fn av_info(core: Option<&Core>) -> SystemAvInfo {
         |core| {
             if core.is_three_d() {
                 let (width, height) = core.three_d_size();
-                #[allow(clippy::cast_precision_loss)] // Screen sizes.
-                let aspect = width as f32 / height as f32;
+                let aspect = core.three_d_aspect();
                 (width, height, MAX_3D, aspect, core.frames_per_second())
             } else {
                 let (width, height) = core.picture_size();
@@ -1171,6 +1170,9 @@ fn steer(frontend: &Frontend, core: &mut Core, seconds: f32) {
 /// renderer yet (the frontend has not reset the context).
 fn draw_three_d(frontend: &Frontend, core: &mut Core) -> bool {
     let (width, height) = core.three_d_size();
+    let eye_size = core.three_d_eye_size();
+    let side_by_side = core.sbs_3d() != 0;
+    let fraction = core.eye_fraction();
     let Some(framebuffer) = frontend.framebuffer else {
         return false;
     };
@@ -1183,29 +1185,44 @@ fn draw_three_d(frontend: &Frontend, core: &mut Core) -> bool {
         return false;
     };
     let drawn = GL.with(|gl| {
+        use glow::HasContext as _;
         let mut gl = gl.borrow_mut();
         let gl = gl.as_mut()?;
         if gl
             .target
             .as_ref()
-            .is_none_or(|target| target.size != (width, height))
+            .is_none_or(|target| target.size != eye_size)
         {
             if let Some(old) = gl.target.take() {
                 old.delete(&gl.context);
             }
-            gl.target = OwnTarget::new(&gl.context, (width, height));
+            gl.target = OwnTarget::new(&gl.context, eye_size);
         }
         let own = gl.target.as_ref()?.framebuffer;
         let target = RenderTarget {
             framebuffer: Some(own.0),
-            width: i32::try_from(width).unwrap_or(1),
-            height: i32::try_from(height).unwrap_or(1),
+            width: i32::try_from(eye_size.0).unwrap_or(1),
+            height: i32::try_from(eye_size.1).unwrap_or(1),
         };
         let (scene, frame) = three_d.scene_and_frame();
-        let result = gl.renderer.render(&target, scene, &frame);
         let (w, h) = (target.width, target.height);
-        {
-            use glow::HasContext as _;
+        // Lot SBS: the left eye, then the right one beside it (the application's `draw_eyes`:
+        // the shadow map made for the left is kept for the right); one picture without.
+        let eyes: &[f32] = if side_by_side {
+            &[-fraction, fraction]
+        } else {
+            &[0.0]
+        };
+        let mut eye_scene = scene.clone();
+        let mut result = Ok(());
+        for (index, eye) in eyes.iter().enumerate() {
+            eye_scene.stereo_eye = *eye;
+            let drawn = gl.renderer.render(&target, &eye_scene, &frame);
+            if drawn.is_err() {
+                result = drawn;
+                break;
+            }
+            let x = w * i32::try_from(index).unwrap_or(0);
             // SAFETY: OpenGL calls on the frontend's current context: the core's framebuffer
             // copied upside down into the frontend's, which stays bound for it.
             unsafe {
@@ -1218,9 +1235,9 @@ fn draw_three_d(frontend: &Frontend, core: &mut Core) -> bool {
                     0,
                     w,
                     h,
-                    0,
+                    x,
                     h,
-                    w,
+                    x + w,
                     0,
                     glow::COLOR_BUFFER_BIT,
                     glow::NEAREST,
@@ -1228,8 +1245,12 @@ fn draw_three_d(frontend: &Frontend, core: &mut Core) -> bool {
                 gl.context
                     .bind_framebuffer(glow::FRAMEBUFFER, frontend_framebuffer);
             }
-            draw_crosshairs(&gl.context, &crosshairs, (w, h));
         }
+        let full = (
+            i32::try_from(width).unwrap_or(w),
+            i32::try_from(height).unwrap_or(h),
+        );
+        draw_crosshairs(&gl.context, &crosshairs, full);
         Some(result)
     });
     match drawn {

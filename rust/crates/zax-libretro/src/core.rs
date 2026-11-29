@@ -60,6 +60,12 @@ pub struct Options {
     pub resolution: (u32, u32),
     /// The shape of the 3D picture (its width follows from the resolution's height).
     pub three_d_aspect: ThreeDAspect,
+    /// Lot SBS (LIBRETRO-MORE): the 3D seen by two eyes, 0 off, 1 Half SBS, 2 Full SBS.
+    pub sbs_3d: u8,
+    /// How far apart the eyes are, 1 about 2 degrees each side of the camera.
+    pub sbs_strength: f32,
+    /// A Famicom 3D System game's two pictures in 2D, 0 the left one alone, 1 Half, 2 Full.
+    pub sbs_famicom: u8,
     /// The render settings of the 3D (at once).
     pub render: crate::three_d::RenderOptions,
     /// The console's settings: core variant and hardware (most at the next load).
@@ -109,6 +115,9 @@ impl Default for Options {
             three_d: true,
             resolution: (1280, 720),
             three_d_aspect: ThreeDAspect::Wide,
+            sbs_3d: 0,
+            sbs_strength: 1.0,
+            sbs_famicom: 1,
             render: crate::three_d::RenderOptions::default(),
             machine: crate::machine::Machine::default(),
             picture: crate::picture::Picture::default(),
@@ -178,6 +187,13 @@ pub struct Core {
     second_sound: Vec<i16>,
     /// The smooth scrolling's camera motion of the frame just run, in pixels.
     smooth_motion: f32,
+    /// Lot SBS: which eye a Famicom 3D System game's frames are for.
+    stereo: zax_engine3d::stereo::StereoTracker,
+    /// The picture of each eye (0RGB) and its size, kept while such a game alternates them.
+    eyes: [Vec<u32>; 2],
+    eye_sizes: [(u32, u32); 2],
+    /// Both eyes side by side, twice as wide.
+    sbs_frame: Vec<u32>,
     /// The colour indexes (still sprites left out) of the frame before and of the frame just
     /// run, 256 wide, for the smooth scrolling's edge (owner rule, 2026-11-28, as the app).
     edge_frames: [Vec<u8>; 2],
@@ -249,6 +265,10 @@ impl Core {
             half: None,
             second_sound: Vec::new(),
             smooth_motion: 0.0,
+            stereo: zax_engine3d::stereo::StereoTracker::default(),
+            eyes: [Vec::new(), Vec::new()],
+            eye_sizes: [(0, 0); 2],
+            sbs_frame: Vec::new(),
             edge_frames: [Vec::new(), Vec::new()],
             rows: 240,
             composite: zax_nes::composite::RowDecoder::default(),
@@ -335,6 +355,10 @@ impl Core {
             changed.timing = true;
             changed.geometry = true;
             self.half = None;
+        }
+        if self.three_d.is_some() && options.sbs_3d != self.options.sbs_3d {
+            changed.timing = true;
+            changed.geometry = true;
         }
         self.nes
             .set_smooth_scroll_ahead(options.smooth_120 && options.smooth_ahead);
@@ -642,6 +666,10 @@ impl Core {
                 self.nes.write_memory(write.address, write.value);
             }
         }
+        if self.doubled() {
+            // The eyes of a Famicom 3D System game are kept at one frame a call only.
+            self.forget_eyes();
+        }
         if self.smooth() {
             self.run_smooth(input);
             return;
@@ -661,10 +689,54 @@ impl Core {
             zax_engine3d::palette::set_scene_emphasis(emphasis);
             three_d.convert(&mut self.nes);
             three_d.set_smooth_band(None);
+            self.forget_eyes();
         } else {
             self.make_picture();
+            self.keep_eye();
         }
         self.make_sound();
+    }
+
+    /// Lot SBS: notes which eye the frame just run is for, and keeps a Famicom 3D System game's
+    /// picture for it; with both, the side by side picture of the option.
+    fn keep_eye(&mut self) {
+        self.stereo.note_eye(Some(self.nes.expansion_output()));
+        let Some(right) = self.stereo.newest_eye() else {
+            self.forget_eyes();
+            return;
+        };
+        let eye = usize::from(right);
+        self.eyes[eye].clone_from(&self.frame);
+        self.eye_sizes[eye] = (self.width, self.height);
+        if self.eyes_shown() && self.options.sbs_famicom != 0 {
+            let width = self.width as usize;
+            self.sbs_frame.clear();
+            for (left, right) in self.eyes[0]
+                .chunks_exact(width)
+                .zip(self.eyes[1].chunks_exact(width))
+            {
+                self.sbs_frame.extend_from_slice(left);
+                self.sbs_frame.extend_from_slice(right);
+            }
+        }
+    }
+
+    fn forget_eyes(&mut self) {
+        if !self.eyes[0].is_empty() || !self.eyes[1].is_empty() {
+            self.stereo.clear();
+            self.eyes = [Vec::new(), Vec::new()];
+            self.sbs_frame.clear();
+        }
+    }
+
+    /// Whether a Famicom 3D System game shows its two pictures: both kept, of the frame's size.
+    fn eyes_shown(&self) -> bool {
+        self.stereo.active()
+            && self
+                .eye_sizes
+                .iter()
+                .zip(&self.eyes)
+                .all(|(size, eye)| !eye.is_empty() && *size == (self.width, self.height))
     }
 
     /// Whether the 120 Hz scrolling is in force in 2D: asked for, and the game in 2D.
@@ -933,13 +1005,31 @@ impl Core {
     /// The last frame's picture, 0RGB a pixel, row after row, and its width and height.
     #[must_use]
     pub fn picture(&self) -> (&[u32], u32, u32) {
+        if self.eyes_shown() {
+            if self.options.sbs_famicom == 0 {
+                return (&self.eyes[0], self.width, self.height);
+            }
+            if self.sbs_frame.len() == self.frame.len() * 2 {
+                return (&self.sbs_frame, self.width * 2, self.height);
+            }
+        }
         (&self.frame, self.width, self.height)
+    }
+
+    /// Whether the picture is a Famicom 3D System game's two eyes side by side.
+    fn famicom_side_by_side(&self) -> bool {
+        self.eyes_shown()
+            && self.options.sbs_famicom != 0
+            && self.sbs_frame.len() == self.frame.len() * 2
     }
 
     /// The width and height of the picture: the last frame's, or before a frame has run with
     /// the options in force, the one they ask for.
     #[must_use]
     pub fn picture_size(&self) -> (u32, u32) {
+        if self.famicom_side_by_side() {
+            return (self.width * 2, self.height);
+        }
         if self.framed {
             return (self.width, self.height);
         }
@@ -961,9 +1051,58 @@ impl Core {
         new
     }
 
-    /// The size the 3D is drawn at: the resolution's height, the width its shape gives.
+    /// Lot SBS: the side by side layout of the 3D (0 off, 1 Half SBS, 2 Full SBS).
+    #[must_use]
+    pub fn sbs_3d(&self) -> u8 {
+        if self.three_d.is_some() {
+            self.options.sbs_3d.min(2)
+        } else {
+            0
+        }
+    }
+
+    /// Lot SBS: how far each eye is from the camera, a fraction of its distance to the point it
+    /// looks at (the application's `sbs_strength`).
+    #[must_use]
+    pub fn eye_fraction(&self) -> f32 {
+        0.035 * self.options.sbs_strength.clamp(0.0, 4.0)
+    }
+
+    /// The size the frontend gets: one eye's, or with side by side both eyes' next to each
+    /// other.
     #[must_use]
     pub fn three_d_size(&self) -> (u32, u32) {
+        let (width, height) = self.three_d_eye_size();
+        if self.sbs_3d() == 0 {
+            (width, height)
+        } else {
+            (width * 2, height)
+        }
+    }
+
+    /// The width over the height the frontend shows the 3D at: one eye's shape, twice as wide
+    /// in Full SBS (Half SBS lets the television squeeze each eye).
+    #[must_use]
+    pub fn three_d_aspect(&self) -> f32 {
+        let (width, height) = self.three_d_eye_size();
+        #[allow(clippy::cast_precision_loss)] // Screen sizes.
+        let ratio = width as f32 / height as f32;
+        if self.sbs_3d() == 2 {
+            ratio * 2.0
+        } else {
+            ratio
+        }
+    }
+
+    /// The size one eye of the 3D is drawn at (the whole 3D without side by side): the
+    /// resolution's height, the width its shape gives.
+    #[must_use]
+    pub fn three_d_eye_size(&self) -> (u32, u32) {
+        let widest = if self.sbs_3d() == 0 {
+            MAX_3D_WIDTH
+        } else {
+            MAX_3D_WIDTH / 2
+        };
         let height = self.options.resolution.1.max(1);
         let ratio = match self.options.three_d_aspect {
             ThreeDAspect::Wide => 16.0 / 9.0,
@@ -980,15 +1119,16 @@ impl Core {
             clippy::cast_precision_loss
         )] // Screen sizes.
         let width = ((height as f32 * ratio / 2.0).round() as u32 * 2).max(2);
-        // Within the widest the frontend was told (3840): a wider shape loses height.
-        if width > MAX_3D_WIDTH {
+        // Within the widest the frontend was told (3840, both eyes with side by side): a wider
+        // shape loses height.
+        if width > widest {
             #[allow(
                 clippy::cast_possible_truncation,
                 clippy::cast_sign_loss,
                 clippy::cast_precision_loss
             )] // Screen sizes.
-            let height = ((MAX_3D_WIDTH as f32 / ratio / 2.0).round() as u32 * 2).max(2);
-            return (MAX_3D_WIDTH, height);
+            let height = ((widest as f32 / ratio / 2.0).round() as u32 * 2).max(2);
+            return (widest, height);
         }
         (width, height)
     }
@@ -1001,6 +1141,13 @@ impl Core {
         let (width, height) = self.picture_size();
         let width = if self.smooth() {
             width / SMOOTH_SCALE
+        } else {
+            width
+        };
+        // Half SBS keeps one eye's shape (the television squeezes each eye), Full SBS is twice
+        // as wide.
+        let width = if self.famicom_side_by_side() && self.options.sbs_famicom == 1 {
+            width / 2
         } else {
             width
         };
@@ -1074,11 +1221,12 @@ impl Core {
     /// in the application.
     pub fn aim_zapper(&mut self, port: usize, point: Option<(f32, f32)>) {
         let (left, top, width, height, full_width, rows) = self.shown_area;
-        let size = self.three_d_size();
+        let size = self.three_d_eye_size();
         if let Some(pointer) = self.pointers.get_mut(port) {
             *pointer = point;
         }
-        let position = match point {
+        let sbs = self.sbs_3d() != 0;
+        let position = match point.map(|point| if sbs { in_eye(point) } else { point }) {
             Some(point) if self.three_d.is_some() => self
                 .three_d
                 .as_ref()
@@ -1117,9 +1265,16 @@ impl Core {
         if !self.options.zapper_crosshair || self.three_d.is_none() {
             return Vec::new();
         }
-        (0..2)
+        let points = (0..2)
             .filter(|&port| self.zappers[port])
-            .filter_map(|port| self.pointers[port])
+            .filter_map(|port| self.pointers[port]);
+        if self.sbs_3d() == 0 {
+            return points.collect();
+        }
+        // Side by side: the crosshair in each eye, where the aim falls in it.
+        points
+            .map(in_eye)
+            .flat_map(|(x, y)| [(x / 2.0, y), (0.5 + x / 2.0, y)])
             .collect()
     }
 
@@ -1333,6 +1488,13 @@ fn palette_colours() -> [u32; 64] {
         *colour = pack(zax_engine3d::palette::nes_color(index));
     }
     colours
+}
+
+/// Lot SBS: a point of the whole side by side picture (0 to 1 across and down) as the point of
+/// the eye it falls in.
+fn in_eye((x, y): (f32, f32)) -> (f32, f32) {
+    let across = x.clamp(0.0, 1.0) * 2.0;
+    (if across < 1.0 { across } else { across - 1.0 }, y)
 }
 
 /// Whether the frame before, `width` pixels behind on the side `left` (the camera moved right),
