@@ -39,6 +39,8 @@ pub struct UiState {
     pub ram_search: bool,
     /// The keyboard shortcuts (owner request, 2026-11-29).
     pub shortcuts: bool,
+    /// The Zappers (lot CONTROLLER, until the Controls window).
+    pub light_gun: bool,
 }
 
 impl UiState {
@@ -85,6 +87,7 @@ impl UiState {
             || self.achievements
             || self.shaders
             || self.shortcuts
+            || self.light_gun
     }
 
     /// Closes every window (Escape).
@@ -100,5 +103,6 @@ impl UiState {
         self.achievements = false;
         self.shaders = false;
         self.shortcuts = false;
+        self.light_gun = false;
     }
 }

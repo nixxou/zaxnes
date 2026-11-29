@@ -398,7 +398,13 @@ impl Running {
         )?;
         let input = SdlInput::new(window.sdl()).map_err(|error| error.to_string())?;
         let mut bindings_store = FileInputBindingStore::new(paths.clone(), OffsetDateTime::now_utc);
-        let bindings = load_bindings(&mut bindings_store, options.handheld);
+        let mut bindings = load_bindings(&mut bindings_store, options.handheld);
+        // Lot CONTROLLER: the single Zapper of the former settings becomes the Zapper of port 2,
+        // once (the file then holds its Zappers).
+        if migrate_former_zapper(&mut bindings, store.retired_settings()) {
+            use crate::persistence::input_binding_store::InputBindingStore;
+            bindings_store.save(&bindings);
+        }
         let source = DesktopInputSource::new(bindings, Box::new(bindings_store));
 
         // AUDIO-2: which output opens is read here, once. `attach_audio` is what reads the
@@ -2726,6 +2732,25 @@ fn load_bindings(store: &mut FileInputBindingStore, device: bool) -> crate::inpu
         store.save(&bindings);
     }
     bindings
+}
+
+/// Gives the Zapper of port 2 what the single Zapper of the former settings (`input.zapper_*`,
+/// `retired` being what `settings.json` held of them) was set to, unless `input.json` already
+/// holds its Zappers. Whether anything changed.
+pub fn migrate_former_zapper(
+    bindings: &mut crate::input::InputBindings,
+    retired: &serde_json::Map<String, serde_json::Value>,
+) -> bool {
+    use crate::input::zapper_config::{ZapperConfig, ZapperSlot};
+    if bindings.zappers_saved() {
+        return false;
+    }
+    let Some(config) = ZapperConfig::from_former_settings(retired) else {
+        return false;
+    };
+    let before = bindings.revision();
+    bindings.set_zapper(ZapperSlot::Main, config);
+    bindings.revision() != before
 }
 
 /// The scene renderer, with its linked programs kept in the user folder.

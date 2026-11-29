@@ -121,6 +121,13 @@ impl SettingsStore {
         &self.messages
     }
 
+    /// What the settings file held under the keys this version retired: a setting that moved
+    /// elsewhere is read from here by the one that took it over.
+    #[must_use]
+    pub const fn retired_settings(&self) -> &serde_json::Map<String, serde_json::Value> {
+        self.file.retired_values()
+    }
+
     /// Whether the settings file came from a newer version and is left alone.
     #[must_use]
     pub const fn is_read_only_session(&self) -> bool {

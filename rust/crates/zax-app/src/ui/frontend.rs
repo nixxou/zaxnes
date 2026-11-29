@@ -671,6 +671,9 @@ impl ImguiFrontend {
         if let Some(view) = &self.touch_pad {
             super::touch_pad_view::draw(ui, view);
         }
+        if !shown {
+            draw_zapper_sights(ui, frame.host);
+        }
         self.follow_system_keyboard();
         self.pictures
             .extend(frame.host.achievements.take_picture_updates());
@@ -930,6 +933,31 @@ fn roms_directory(host: &AppHost, option: Option<&str>) -> PathBuf {
         .or_else(|| Some(setting.as_text().trim()).filter(|folder| !folder.is_empty()))
         .map_or_else(|| host.paths().root.join("roms"), PathBuf::from);
     std::path::absolute(&directory).unwrap_or(directory)
+}
+
+/// Lot CONTROLLER: the sight of each Zapper that has one, where it aims: a white cross with a
+/// dark edge, its centre left clear, under the interface's windows.
+fn draw_zapper_sights(ui: &imgui::Ui, host: &AppHost) {
+    const ARM: f32 = 9.0;
+    const GAP: f32 = 3.0;
+    let (sights, size) = host.zapper_sights();
+    let display = ui.io().display_size;
+    let scale = [display[0] / size[0].max(1.0), display[1] / size[1].max(1.0)];
+    let list = ui.get_background_draw_list();
+    for [x, y] in sights.into_iter().flatten() {
+        let (x, y) = (x * scale[0], y * scale[1]);
+        for (thickness, colour) in [(4.0, [0.0, 0.0, 0.0, 0.8]), (2.0, [1.0, 1.0, 1.0, 1.0])] {
+            for (dx, dy) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
+                list.add_line(
+                    [x + dx * GAP, y + dy * GAP],
+                    [x + dx * ARM, y + dy * ARM],
+                    colour,
+                )
+                .thickness(thickness)
+                .build();
+            }
+        }
+    }
 }
 
 /// Lot BEZELS: the game's bezel under the interface: black where the view shows no picture (the
