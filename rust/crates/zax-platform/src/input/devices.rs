@@ -2,6 +2,7 @@
 //! gamepads reduced to the device-neutral controls of [`PhysicalControl`].
 
 use super::control::PhysicalControl;
+use super::pad_type::PadType;
 
 /// The keyboard as the binding layer sees it: physical key positions, nothing else
 /// (DEC-08-5, REQ-INP-012).
@@ -51,6 +52,16 @@ pub trait GamepadDevice {
     /// [`standard_gamepad`](super::standard_gamepad), and therefore gets the defaults of
     /// SPEC-08 §4.3 (REQ-INP-020). A pad without a mapping reports raw indices (REQ-INP-021).
     fn is_standard(&self) -> bool;
+
+    /// The type of the pad, which gives it its bindings (lot CONTROLLER). A device that says
+    /// nothing more is a generic pad when it is standard and an unmapped one otherwise.
+    fn pad_type(&self) -> PadType {
+        if self.is_standard() {
+            PadType::Generic
+        } else {
+            PadType::Unmapped
+        }
+    }
 
     /// The normalised 0-to-1 value of `control`: 0 or 1 for a button, the calibrated travel for
     /// a half-axis or a trigger. A control this pad does not have reads 0.

@@ -18,6 +18,7 @@ use super::devices::{
     is_virtual_reality, GamepadDevice, GamepadHub, KeyboardDevice, PointerDevice,
 };
 use super::keys::Key;
+use super::pad_type::{self, PadType};
 use crate::PlatformError;
 
 /// Highest GLFW key code plus one.
@@ -164,11 +165,13 @@ fn button_of(code: i32) -> Option<Button> {
 pub struct SdlGamepad {
     controller: GameController,
     name: String,
+    pad_type: PadType,
 }
 
 impl SdlGamepad {
-    fn new(controller: GameController) -> Self {
+    fn new(controller: GameController, guid: &str) -> Self {
         let name = controller.name();
+        let pad_type = pad_type::classify(&name, guid, true);
         // The identity is the persistence key of the pad's binding set (REQ-INP-025). SDL
         // exposes the readable name here, so two identical pads share one set, which is what
         // the original does as well ("a model or an instance", SPEC-08 §2).
@@ -177,7 +180,11 @@ impl SdlGamepad {
         } else {
             name
         };
-        Self { controller, name }
+        Self {
+            controller,
+            name,
+            pad_type,
+        }
     }
 
     fn is_button_down(&self, code: i32) -> bool {
@@ -222,6 +229,10 @@ impl GamepadDevice for SdlGamepad {
 
     fn is_standard(&self) -> bool {
         true
+    }
+
+    fn pad_type(&self) -> PadType {
+        self.pad_type
     }
 
     fn value(&self, control: PhysicalControl) -> f32 {
@@ -370,8 +381,13 @@ impl SdlGamepadHub {
                 if is_virtual_reality(&name) {
                     continue;
                 }
+                // The GUID holds the USB vendor, which tells the type of a pad with a plain name.
+                let guid = self.joysticks.device_guid(index).map(|guid| guid.string());
                 let controller = self.controllers.open(index).map_err(|e| e.to_string())?;
-                self.devices.push(Box::new(SdlGamepad::new(controller)));
+                self.devices.push(Box::new(SdlGamepad::new(
+                    controller,
+                    guid.as_deref().unwrap_or_default(),
+                )));
             } else {
                 let name = self
                     .joysticks
