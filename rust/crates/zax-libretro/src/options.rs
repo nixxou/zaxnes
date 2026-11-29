@@ -29,7 +29,11 @@ const SPRITE_LIMIT: &str = "zaxnes_sprite_limit";
 /// Lot SCALING: the shape of a console pixel, as the application's `video.pixel_aspect`.
 const PIXEL_ASPECT: &str = "zaxnes_pixel_aspect";
 /// Its choices, the default first.
-const PIXEL_ASPECTS: [(&str, u8); 3] = [("Square pixels", 2), ("Auto (console)", 0), ("8:7 (NTSC)", 1)];
+const PIXEL_ASPECTS: [(&str, u8); 3] = [
+    ("Square pixels", 2),
+    ("Auto (console)", 0),
+    ("8:7 (NTSC)", 1),
+];
 const PALETTE: &str = "zaxnes_palette";
 const RENDERER: &str = "zaxnes_renderer";
 const RESOLUTION: &str = "zaxnes_3d_resolution";
@@ -372,7 +376,6 @@ fn placed(key: &str, category: &'static str) -> (&'static str, u8) {
         _ => (category, 0),
     }
 }
-
 
 /// One core option: its key (never renamed, the frontend keeps its value under it), its name in
 /// the flat list and in its submenu, its line of explanation, its submenu, and its values, each

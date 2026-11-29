@@ -176,6 +176,11 @@ pub struct Core {
     /// sound the first left for it.
     half: Option<f32>,
     second_sound: Vec<i16>,
+    /// The smooth scrolling's camera motion of the frame just run, in pixels.
+    smooth_motion: f32,
+    /// The colour indexes (still sprites left out) of the frame before and of the frame just
+    /// run, 256 wide, for the smooth scrolling's edge (owner rule, 2026-11-28, as the app).
+    edge_frames: [Vec<u8>; 2],
     /// The rows of the picture of the frame just run (120 Hz).
     rows: u32,
     /// The composite signal's decoder, and the picture it decodes (RGB).
@@ -243,6 +248,8 @@ impl Core {
             overlay: Vec::new(),
             half: None,
             second_sound: Vec::new(),
+            smooth_motion: 0.0,
+            edge_frames: [Vec::new(), Vec::new()],
             rows: 240,
             composite: zax_nes::composite::RowDecoder::default(),
             rgb: Vec::new(),
@@ -550,7 +557,14 @@ impl Core {
         let known = read.is_some();
         if let Some(codes) = read {
             let description = String::new();
-            self.cheats.insert(index, zax_cheats::Cheat { description, codes, enabled });
+            self.cheats.insert(
+                index,
+                zax_cheats::Cheat {
+                    description,
+                    codes,
+                    enabled,
+                },
+            );
         } else {
             self.cheats.remove(&index);
         }
@@ -685,6 +699,14 @@ impl Core {
             .split_steady_sprites(&mut self.indices, &mut self.overlay);
         let shift = self.nes.picture_shift();
         let motion = self.nes.picture_motion().unwrap_or(0.0);
+        self.smooth_motion = motion;
+        if self.indices.len() == self.rows as usize * 256 {
+            self.edge_frames.swap(0, 1);
+            self.edge_frames[1].clone_from(&self.indices);
+        } else {
+            self.edge_frames[0].clear();
+            self.edge_frames[1].clear();
+        }
         self.make_sound();
         self.nes.restore_real_frame();
         let first = shift.map_or(0.0, |(shift, _, _)| shift);
@@ -716,6 +738,11 @@ impl Core {
         let colours = Colours::of(&self.emphasis, self.indices.len());
         let scale = SMOOTH_SCALE as usize;
         let (full_width, x0, width) = (full_width as usize, x0 as usize, width as usize);
+        // The strip the shift uncovers on the side the camera leaves, filled from the frame
+        // before when the two frames match next to it (the app's `fill_bare_edge`): only a
+        // picture shifted back toward the frame before (the run-ahead's smoothing), 256 wide.
+        let edge = self.bare_edge(shift, &band, full_width);
+        let previous = &self.edge_frames[0];
         self.width = u32::try_from(width * scale).unwrap_or(1);
         self.height = height;
         self.framed = true;
@@ -730,9 +757,23 @@ impl Core {
             for out in 0..width * scale {
                 let place = i64::try_from(x0 * scale + out).unwrap_or(0);
                 let source = if moved { place + quarters } else { place };
-                let column = usize::try_from(source.max(0) / i64::from(SMOOTH_SCALE))
+                let wanted = source.div_euclid(i64::from(SMOOTH_SCALE));
+                let column = usize::try_from(wanted.max(0))
                     .unwrap_or(0)
                     .min(full_width - 1);
+                let filled = edge
+                    .filter(|_| {
+                        moved
+                            && (wanted < 0
+                                || usize::try_from(wanted).is_ok_and(|at| at >= full_width))
+                    })
+                    .and_then(|(left, strip)| {
+                        let at = if left { wanted + strip } else { wanted - strip };
+                        usize::try_from(at)
+                            .ok()
+                            .filter(|at| *at < full_width)
+                            .and_then(|at| previous.get(start + at).copied())
+                    });
                 let still = overlay
                     .and_then(|overlay| overlay.get(x0 + out / scale))
                     .copied()
@@ -743,10 +784,38 @@ impl Core {
                     } else {
                         column
                     };
-                let index = still.unwrap_or(row[column]);
+                let index = still.or(filled).unwrap_or(row[column]);
                 self.frame.push(colours.get(index, &self.emphasis, pixel));
             }
         }
+    }
+
+    /// The side (`true` for the left) and the width of the strip [`Core::make_shifted_picture`]
+    /// fills from the frame before, when it may: the picture 256 wide, shifted back toward the
+    /// frame before, both frames kept, and they match next to that edge on the rows that move.
+    fn bare_edge(
+        &self,
+        shift: f32,
+        band: &std::ops::Range<u32>,
+        full_width: usize,
+    ) -> Option<(bool, i64)> {
+        const STRIP: i64 = 8;
+        let motion = self.smooth_motion;
+        let [previous, current] = &self.edge_frames;
+        if full_width != 256
+            || shift * motion >= 0.0
+            || band.is_empty()
+            || previous.len() != current.len()
+            || current.len() != self.indices.len()
+        {
+            return None;
+        }
+        #[allow(clippy::cast_possible_truncation)] // -8..=8.
+        let strip = i64::from((motion.round() as i32).unsigned_abs()).min(STRIP);
+        let left = motion > 0.0;
+        let rows = (band.start as usize)..(band.end as usize).min(current.len() / 256);
+        let width = usize::try_from(strip).unwrap_or(0);
+        (strip > 0 && frames_match(previous, current, rows, width, left)).then_some((left, strip))
     }
 
     fn make_picture(&mut self) {
@@ -1218,6 +1287,33 @@ fn palette_colours() -> [u32; 64] {
         *colour = pack(zax_engine3d::palette::nes_color(index));
     }
     colours
+}
+
+/// Whether the frame before, `width` pixels behind on the side `left` (the camera moved right),
+/// shows what the frame just run does next to that edge: nine pixels in ten the same over the
+/// 16 columns there, on `rows` (the app's `frames_match`).
+fn frames_match(
+    previous: &[u8],
+    current: &[u8],
+    rows: std::ops::Range<usize>,
+    width: usize,
+    left: bool,
+) -> bool {
+    const COLUMNS: usize = 16;
+    let (mut same, mut total) = (0usize, 0usize);
+    for row in rows {
+        let base = row * 256;
+        for column in 0..COLUMNS {
+            let (shown, before) = if left {
+                (column, column + width)
+            } else {
+                (255 - column, 255 - column - width)
+            };
+            total += 1;
+            same += usize::from(current[base + shown] == previous[base + before]);
+        }
+    }
+    total > 0 && same * 10 >= total * 9
 }
 
 #[cfg(test)]
