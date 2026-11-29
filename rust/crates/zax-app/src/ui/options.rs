@@ -378,7 +378,6 @@ const INTERFACE: &[LayoutEntry] = &[
     LayoutEntry::Row(SettingId::UiSortOption),
     // Lot KEYS: the keyboard's layout, and Escape twice to quit (no row on the web page or
     // Android, where there is no program to quit).
-    LayoutEntry::Row(SettingId::UiKeyLayout),
     LayoutEntry::Row(SettingId::UiEscapeQuits),
     LayoutEntry::Row(SettingId::UiShowFps),
     LayoutEntry::Row(SettingId::UiProfiler),
@@ -472,7 +471,7 @@ pub enum TabEntry {
 /// The settings the window leaves out although they are user settings: the last browsed folder
 /// and the window rectangle are state, and the menu music no longer exists (AMD-024
 /// REQ-PUB-005).
-pub const EXCLUDED: [SettingId; 29] = [
+pub const EXCLUDED: [SettingId; 31] = [
     SettingId::UiLastBrowseDir,
     // Lot HD-PACK: the HD pack in 3D is not drawn yet; its row comes with it.
     SettingId::VideoHdPack3d,
@@ -512,6 +511,10 @@ pub const EXCLUDED: [SettingId; 29] = [
     SettingId::VideoMsaa20,
     // Lot KEYS: which layout the keys were brought to, the program's own bookkeeping.
     SettingId::UiKeyLayoutApplied,
+    // Owner request, 2026-11-29: the layout is RetroArch's, and the shortcuts have a window of
+    // their own.
+    SettingId::UiKeyLayout,
+    SettingId::UiShortcuts,
 ];
 
 /// The five curvature settings, in the order AMD-043 §6 and AMD-046 §3 give them: the three

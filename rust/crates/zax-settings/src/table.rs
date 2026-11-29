@@ -2297,6 +2297,19 @@ fn keys(out: &mut Vec<SettingDescriptor>) {
         .with_domain(Domain::switch())
         .with_label("Esc twice to quit"),
     );
+    // Owner request, 2026-11-29: the shortcuts the player rebound, `action=chord|chord` entries
+    // separated by `;` (`crate::ui::menu_shortcuts` of the application); empty, the defaults.
+    out.push(
+        SettingDescriptor::new(
+            SettingId::UiShortcuts,
+            SettingKind::Text,
+            SettingValue::from(""),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Interface,
+        )
+        .with_label("Keyboard shortcuts"),
+    );
 }
 
 fn reimplementation_extras(out: &mut Vec<SettingDescriptor>) {

@@ -297,6 +297,7 @@ setting_ids! {
     UiSortOption => "ui.sort_option",
     UiKeyLayout => "ui.key_layout",
     UiKeyLayoutApplied => "ui.key_layout_applied",
+    UiShortcuts => "ui.shortcuts",
     UiEscapeQuits => "ui.escape_quits",
     UiLastBrowseDir => "ui.last_browse_dir",
     UiWindowRect => "ui.window_rect",

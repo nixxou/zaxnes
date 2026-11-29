@@ -99,7 +99,6 @@ scene.skybox
 ui.editor_mode
 ui.escape_quits
 ui.fullscreen
-ui.key_layout
 ui.language
 ui.profiler
 ui.roms_folder

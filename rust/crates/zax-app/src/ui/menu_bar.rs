@@ -82,6 +82,8 @@ pub enum Submenu {
     Scene3d,
     /// The side by side outputs; drawn by the menu bar itself.
     Relief,
+    /// The console's sound profile; drawn by the menu bar itself.
+    AudioProfile,
 }
 
 impl Submenu {
@@ -91,7 +93,7 @@ impl Submenu {
     pub const fn is_drawn_apart(self) -> bool {
         matches!(
             self,
-            Self::Picture2d | Self::Signal | Self::Bezels | Self::Relief
+            Self::Picture2d | Self::Signal | Self::Bezels | Self::Relief | Self::AudioProfile
         )
     }
 }
@@ -338,7 +340,11 @@ impl MenuBarModel {
             Submenu::Volume => volume_items(),
             Submenu::Movies => movie_items(host),
             Submenu::Scene3d => scene_3d_items(),
-            Submenu::Picture2d | Submenu::Signal | Submenu::Bezels | Submenu::Relief => {
+            Submenu::Picture2d
+            | Submenu::Signal
+            | Submenu::Bezels
+            | Submenu::Relief
+            | Submenu::AudioProfile => {
                 Vec::new()
             }
         }
@@ -475,6 +481,10 @@ fn build_menus() -> Vec<Menu> {
         items: vec![
             MenuItem::sub(text::volume(), Submenu::Volume),
             item(Command::ToggleMute),
+            MenuItem::sub(
+                text::label_of(catalogue::descriptor(SettingId::AudioConsoleProfile)),
+                Submenu::AudioProfile,
+            ),
         ],
     };
     let tools = Menu {
@@ -482,6 +492,7 @@ fn build_menus() -> Vec<Menu> {
         items: vec![
             item(Command::ShowOptions),
             item(Command::ShowKeyConfig),
+            MenuItem::of_ui(UiCommand::ShowShortcuts, ""),
             MenuItem::of_ui(UiCommand::ToggleConsole, "F1"),
             MenuItem::rule(),
             item(Command::ShowDataFolder),

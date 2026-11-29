@@ -193,6 +193,7 @@ fn the_enumeration_covers_the_tables_and_names_its_additions() {
             "ui.orientation",
             "ui.profiler",
             "ui.roms_folder",
+            "ui.shortcuts",
             "ui.show_fps",
             "video.backend",
             "video.bezel",

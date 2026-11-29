@@ -880,7 +880,9 @@ impl Running {
     fn follow_key_layout(&mut self) {
         use crate::input::key_layout::{self, KeyLayout};
         let settings = self.host.settings();
-        let layout = KeyLayout::from_value(settings.get(SettingId::UiKeyLayout).as_int());
+        // Owner, 2026-11-29: the layout is RetroArch's; the player rebinds the shortcuts instead.
+        let layout = KeyLayout::RetroArch;
+        crate::ui::menu_shortcuts::set_overrides(settings.get(SettingId::UiShortcuts).as_text());
         let applied = KeyLayout::from_value(settings.get(SettingId::UiKeyLayoutApplied).as_int());
         key_layout::set_layout(layout);
         if applied == layout {

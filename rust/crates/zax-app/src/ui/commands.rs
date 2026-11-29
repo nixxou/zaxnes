@@ -23,6 +23,8 @@ pub const ACHIEVEMENTS_ACCOUNT: &str = "ui.achievements_account";
 
 /// Opens the shaders window (Rust-only, owner request): the slang preset of each display mode.
 pub const SHOW_SHADERS: &str = "ui.show_shaders";
+/// The keyboard shortcuts' window.
+pub const SHOW_SHORTCUTS: &str = "ui.show_shortcuts";
 
 /// Escape in game (lot KEYS, `RetroArch` layout): the first press warns, a second one close behind
 /// quits, when `ui.escape_quits` is on.
@@ -47,11 +49,13 @@ pub enum UiCommand {
     ShowShaders,
     /// Escape twice to quit.
     EscapeQuit,
+    /// The keyboard shortcuts' window (owner request, 2026-11-29).
+    ShowShortcuts,
 }
 
 impl UiCommand {
     /// Every command of the interface.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::ToggleDebugOverlay,
         Self::CloseWindows,
         Self::ToggleConsole,
@@ -60,6 +64,7 @@ impl UiCommand {
         Self::AchievementsAccount,
         Self::ShowShaders,
         Self::EscapeQuit,
+        Self::ShowShortcuts,
     ];
 
     /// The stable name of the command.
@@ -74,6 +79,7 @@ impl UiCommand {
             Self::AchievementsAccount => ACHIEVEMENTS_ACCOUNT,
             Self::ShowShaders => SHOW_SHADERS,
             Self::EscapeQuit => ESCAPE_QUIT,
+            Self::ShowShortcuts => SHOW_SHORTCUTS,
         }
     }
 

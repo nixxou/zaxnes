@@ -37,6 +37,8 @@ pub struct UiState {
     pub cheats: bool,
     /// The RAM search (lot CHEATS).
     pub ram_search: bool,
+    /// The keyboard shortcuts (owner request, 2026-11-29).
+    pub shortcuts: bool,
 }
 
 impl UiState {
@@ -82,6 +84,7 @@ impl UiState {
             || self.hacks
             || self.achievements
             || self.shaders
+            || self.shortcuts
     }
 
     /// Closes every window (Escape).
@@ -96,5 +99,6 @@ impl UiState {
         self.hacks = false;
         self.achievements = false;
         self.shaders = false;
+        self.shortcuts = false;
     }
 }

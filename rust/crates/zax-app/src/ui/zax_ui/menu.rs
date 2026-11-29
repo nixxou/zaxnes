@@ -429,6 +429,22 @@ fn choice_submenu(ui: &Ui, host: &mut AppHost, id: SettingId) {
     choice_submenu_enabled(ui, host, id, true);
 }
 
+/// The choices of the setting `id`, in the submenu open.
+fn choice_items(ui: &Ui, host: &mut AppHost, id: SettingId) {
+    use zax_settings::catalogue;
+    use zax_settings::values::SettingValue;
+    let descriptor = catalogue::descriptor(id);
+    let current = host.settings().get(id).as_int();
+    for option in descriptor.domain().options().unwrap_or_default() {
+        #[allow(clippy::cast_possible_truncation)] // A few choices.
+        let value = option.value as i32;
+        let label = crate::ui::text::label_of_option(&option.label);
+        if ui.menu_item_config(&label).selected(value == current).build() {
+            host.update_settings(|model| model.set(id, SettingValue::Enum(value)));
+        }
+    }
+}
+
 /// [`choice_submenu`], greyed unless `enabled`.
 fn choice_submenu_enabled(ui: &Ui, host: &mut AppHost, id: SettingId, enabled: bool) {
     use zax_settings::catalogue;
@@ -457,6 +473,9 @@ fn draw_apart(ui: &Ui, submenu: Submenu, host: &mut AppHost) -> Option<Chosen> {
         Submenu::Picture2d => return draw_picture_2d(ui, host),
         Submenu::Bezels => draw_bezels(ui, host),
         Submenu::Signal => draw_signal(ui, host),
+        Submenu::AudioProfile => {
+            choice_items(ui, host, SettingId::AudioConsoleProfile);
+        }
         Submenu::Relief => draw_side_by_side(ui, host),
         _ => {}
     }

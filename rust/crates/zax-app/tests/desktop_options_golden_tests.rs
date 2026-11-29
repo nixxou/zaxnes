@@ -133,6 +133,9 @@ fn ro_1_the_excluded_list_is_unchanged() {
             SettingId::VideoMsaa20,
             // Lot KEYS: the layout the keys were brought to, bookkeeping with no row.
             SettingId::UiKeyLayoutApplied,
+            // Owner request, 2026-11-29: RetroArch's layout always, the shortcuts' window.
+            SettingId::UiKeyLayout,
+            SettingId::UiShortcuts,
         ],
         options::EXCLUDED
     );

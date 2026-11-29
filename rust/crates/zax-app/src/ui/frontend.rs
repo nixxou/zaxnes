@@ -455,6 +455,7 @@ impl ImguiFrontend {
             | UiCommand::CloseWindows
             | UiCommand::AchievementsAccount
             | UiCommand::ShowShaders
+            | UiCommand::ShowShortcuts
             | UiCommand::EscapeQuit => {}
         }
     }
@@ -512,7 +513,9 @@ impl ImguiFrontend {
         // shortcuts must not fire either, for the same reason REQ-INP-047 and DEC-08-2 suspend
         // the actions. A text field of the interface (the two search boxes) owns the keyboard
         // while it has the focus, so a shortcut must not fire from what is being typed.
-        if binding_capture_active || self.wants_keyboard() {
+        // A shortcut being bound in its window takes the keys whatever has the focus.
+        let binding_shortcut = super::menu_shortcuts::capturing();
+        if !binding_shortcut && (binding_capture_active || self.wants_keyboard()) {
             self.ui.release_held_keys();
             return;
         }

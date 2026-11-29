@@ -97,14 +97,6 @@ pub const SLOT_KEYS: [Key; EXPOSED_SLOT_COUNT] = [
     Key::F10,
 ];
 
-/// Every fixed shortcut, with the texts of the language in force.
-#[must_use]
-pub fn all() -> Vec<MenuShortcut> {
-    match layout() {
-        KeyLayout::Zaxnes => zaxnes(),
-        KeyLayout::RetroArch => retroarch(),
-    }
-}
 
 /// The shortcuts of both layouts.
 fn common() -> Vec<MenuShortcut> {
@@ -380,9 +372,17 @@ pub fn bare_keys() -> Vec<Key> {
     )
 }
 
-/// The keys the application watches for a rising edge.
+/// The keys the application watches for a rising edge: every key but the modifiers while a
+/// shortcut is being captured.
 #[must_use]
 pub fn watched_keys() -> Vec<Key> {
+    if capturing() {
+        return Key::ALL
+            .iter()
+            .copied()
+            .filter(|key| !is_modifier(*key))
+            .collect();
+    }
     distinct(all().into_iter().map(|shortcut| shortcut.key))
 }
 
@@ -435,4 +435,344 @@ pub fn resolve_keys(pressed: &[Key], modifiers: ShortcutModifiers) -> Vec<Key> {
             .filter(|shortcut| shortcut.modifiers == modifiers && pressed.contains(&shortcut.key))
             .map(|shortcut| shortcut.key),
     )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Owner request, 2026-11-29: the shortcuts rebound by the player (`ui.shortcuts`), key
+// combinations included, and the save and load of each slot offered as well.
+
+/// What a shortcut does: a command and its number (a slot), the unit the player binds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Action {
+    /// The command.
+    pub command: ShortcutCommand,
+    /// Its number argument (a slot), 0 for none.
+    pub number: i32,
+}
+
+/// A key with the modifiers held with it.
+pub type Chord = (Key, ShortcutModifiers);
+
+impl Action {
+    /// The action's name in `ui.shortcuts`: the command's, then `:N` for a number.
+    #[must_use]
+    pub fn key(self) -> String {
+        if self.number == 0 {
+            self.command.name().to_owned()
+        } else {
+            format!("{}:{}", self.command.name(), self.number)
+        }
+    }
+
+    /// The action named `text` (see [`Self::key`]).
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let (name, number) = match text.split_once(':') {
+            Some((name, number)) => (name, number.parse().ok()?),
+            None => (text, 0),
+        };
+        let command = Command::from_name(name)
+            .map(ShortcutCommand::Host)
+            .or_else(|| UiCommand::from_name(name).map(ShortcutCommand::Ui))?;
+        Some(Self { command, number })
+    }
+
+    /// The argument the command runs with.
+    #[must_use]
+    pub const fn args(self) -> CommandArgs {
+        CommandArgs::of_number(self.number)
+    }
+
+    /// What the action does, in the language in force.
+    #[must_use]
+    pub fn label(self) -> String {
+        let base = match self.command {
+            ShortcutCommand::Host(command) => strings::get(&command.label_key()),
+            ShortcutCommand::Ui(command) => strings::get(&keys::command(command.name())),
+        };
+        if self.number == 0 {
+            base
+        } else {
+            format!("{base} {}", self.number)
+        }
+    }
+
+    fn of(shortcut: &MenuShortcut) -> Self {
+        Self {
+            command: shortcut.command,
+            number: shortcut.args.number,
+        }
+    }
+}
+
+thread_local! {
+    /// The text of `ui.shortcuts` in force and what it rebinds.
+    static OVERRIDES: std::cell::RefCell<(String, Vec<(Action, Vec<Chord>)>)> =
+        const { std::cell::RefCell::new((String::new(), Vec::new())) };
+    /// Whether a shortcut is being captured: every key is watched then.
+    static CAPTURING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Puts the rebound shortcuts of `ui.shortcuts` in force (read again only when it changed).
+pub fn set_overrides(text: &str) {
+    OVERRIDES.with(|cell| {
+        let mut cell = cell.borrow_mut();
+        if cell.0 == text {
+            return;
+        }
+        cell.0 = text.to_owned();
+        cell.1 = parse_overrides(text);
+    });
+}
+
+/// The rebound shortcuts of `text`: `action=chord|chord` entries separated by `;`, a chord
+/// `Ctrl+Alt+Shift+Key` (none for an action left unbound).
+#[must_use]
+pub fn parse_overrides(text: &str) -> Vec<(Action, Vec<Chord>)> {
+    text.split(';')
+        .filter_map(|entry| {
+            let (action, chords) = entry.split_once('=')?;
+            let action = Action::parse(action.trim())?;
+            let chords = chords
+                .split('|')
+                .filter(|chord| !chord.trim().is_empty())
+                .filter_map(|chord| parse_chord(chord.trim()))
+                .collect();
+            Some((action, chords))
+        })
+        .collect()
+}
+
+/// `text` with `action` bound to `chords` (none: unbound).
+#[must_use]
+pub fn with_binding(text: &str, action: Action, chords: &[Chord]) -> String {
+    let mut entries: Vec<(Action, Vec<Chord>)> = parse_overrides(text)
+        .into_iter()
+        .filter(|(own, _)| *own != action)
+        .collect();
+    entries.push((action, chords.to_vec()));
+    write_overrides(&entries)
+}
+
+/// `text` with `action` back to its default keys.
+#[must_use]
+pub fn without_binding(text: &str, action: Action) -> String {
+    let entries: Vec<(Action, Vec<Chord>)> = parse_overrides(text)
+        .into_iter()
+        .filter(|(own, _)| *own != action)
+        .collect();
+    write_overrides(&entries)
+}
+
+fn write_overrides(entries: &[(Action, Vec<Chord>)]) -> String {
+    entries
+        .iter()
+        .map(|(action, chords)| {
+            let chords: Vec<String> = chords.iter().map(|chord| chord_key(*chord)).collect();
+            format!("{}={}", action.key(), chords.join("|"))
+        })
+        .collect::<Vec<_>>()
+        .join(";")
+}
+
+/// A chord as `ui.shortcuts` stores it.
+fn chord_key((key, modifiers): Chord) -> String {
+    let mut text = String::new();
+    if modifiers.control {
+        text.push_str("Ctrl+");
+    }
+    if modifiers.alt {
+        text.push_str("Alt+");
+    }
+    if modifiers.shift {
+        text.push_str("Shift+");
+    }
+    text.push_str(key.name());
+    text
+}
+
+fn parse_chord(text: &str) -> Option<Chord> {
+    let mut modifiers = ShortcutModifiers::NONE;
+    let mut parts: Vec<&str> = text.split('+').collect();
+    let key = parts.pop()?;
+    for part in parts {
+        match part {
+            "Ctrl" => modifiers.control = true,
+            "Alt" => modifiers.alt = true,
+            "Shift" => modifiers.shift = true,
+            _ => return None,
+        }
+    }
+    let key = Key::ALL.iter().copied().find(|own| own.name() == key)?;
+    Some((key, modifiers))
+}
+
+/// How the menu spells a chord, in the language in force.
+#[must_use]
+pub fn chord_text((key, modifiers): Chord) -> String {
+    let mut text = String::new();
+    if modifiers.control {
+        text.push_str("Ctrl+");
+    }
+    if modifiers.alt {
+        text.push_str("Alt+");
+    }
+    if modifiers.shift {
+        text.push_str(&strings::get(keys::SHORTCUT_SHIFT_PREFIX));
+        text.push('+');
+    }
+    text.push_str(key.name());
+    text
+}
+
+/// The shortcuts of the layout, before the player's.
+fn defaults() -> Vec<MenuShortcut> {
+    match layout() {
+        KeyLayout::Zaxnes => zaxnes(),
+        KeyLayout::RetroArch => retroarch(),
+    }
+}
+
+/// Every shortcut in force: the layout's, each action the player rebound with its own keys.
+#[must_use]
+pub fn all() -> Vec<MenuShortcut> {
+    let mut list = defaults();
+    OVERRIDES.with(|cell| {
+        let cell = cell.borrow();
+        list.retain(|shortcut| {
+            !cell
+                .1
+                .iter()
+                .any(|(action, _)| *action == Action::of(shortcut))
+        });
+        for (action, chords) in &cell.1 {
+            for chord in chords {
+                list.push(MenuShortcut {
+                    key: chord.0,
+                    modifiers: chord.1,
+                    command: action.command,
+                    args: action.args(),
+                    text: chord_text(*chord),
+                });
+            }
+        }
+    });
+    list
+}
+
+/// Every action the player may bind: the layout's, then the save and the load of each slot.
+#[must_use]
+pub fn actions() -> Vec<Action> {
+    let mut list: Vec<Action> = Vec::new();
+    for shortcut in defaults() {
+        let action = Action::of(&shortcut);
+        if !list.contains(&action) {
+            list.push(action);
+        }
+    }
+    for command in [Command::SaveSlot, Command::LoadSlot] {
+        for slot in 1..=i32::try_from(EXPOSED_SLOT_COUNT).unwrap_or(10) {
+            let action = Action {
+                command: ShortcutCommand::Host(command),
+                number: slot,
+            };
+            if !list.contains(&action) {
+                list.push(action);
+            }
+        }
+    }
+    list
+}
+
+/// The keys of `action` in force.
+#[must_use]
+pub fn chords_of(action: Action) -> Vec<Chord> {
+    all()
+        .into_iter()
+        .filter(|shortcut| Action::of(shortcut) == action)
+        .map(|shortcut| (shortcut.key, shortcut.modifiers))
+        .collect()
+}
+
+/// Whether the player rebound `action`.
+#[must_use]
+pub fn is_rebound(action: Action) -> bool {
+    OVERRIDES.with(|cell| cell.borrow().1.iter().any(|(own, _)| *own == action))
+}
+
+/// Starts or ends the capture of a shortcut: every key is watched meanwhile.
+pub fn set_capturing(on: bool) {
+    CAPTURING.with(|cell| cell.set(on));
+}
+
+/// Whether a shortcut is being captured.
+#[must_use]
+pub fn capturing() -> bool {
+    CAPTURING.with(std::cell::Cell::get)
+}
+
+/// Whether `key` is a modifier, never a shortcut's key by itself.
+#[must_use]
+pub fn is_modifier(key: Key) -> bool {
+    matches!(
+        key,
+        Key::ControlLeft
+            | Key::ControlRight
+            | Key::ShiftLeft
+            | Key::ShiftRight
+            | Key::AltLeft
+            | Key::AltRight
+            | Key::SuperLeft
+            | Key::SuperRight
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Owner request, 2026-11-29: a shortcut rebound to a key combination replaces its default
+    /// keys, a slot's save is bound, and putting the default back undoes it.
+    #[test]
+    fn rebound_shortcuts_replace_the_defaults() {
+        set_layout(KeyLayout::RetroArch);
+        let pause = Action {
+            command: ShortcutCommand::Host(Command::PauseResume),
+            number: 0,
+        };
+        let save_3 = Action {
+            command: ShortcutCommand::Host(Command::SaveSlot),
+            number: 3,
+        };
+        assert_eq!(vec![(Key::P, ShortcutModifiers::NONE)], chords_of(pause));
+        assert!(chords_of(save_3).is_empty());
+        assert!(actions().contains(&save_3));
+        let alt_x = (
+            Key::X,
+            ShortcutModifiers {
+                alt: true,
+                ..ShortcutModifiers::NONE
+            },
+        );
+        let text = with_binding("", pause, &[alt_x]);
+        let text = with_binding(&text, save_3, &[(Key::F5, ShortcutModifiers::SHIFT)]);
+        assert_eq!(Some(pause), Action::parse(&pause.key()));
+        set_overrides(&text);
+        assert_eq!(vec![alt_x], chords_of(pause));
+        assert_eq!(
+            vec![(ShortcutCommand::Host(Command::PauseResume), CommandArgs::of_number(0))],
+            resolve(&[Key::X], alt_x.1)
+        );
+        assert!(resolve(&[Key::P], ShortcutModifiers::NONE).is_empty());
+        assert_eq!(
+            vec![(ShortcutCommand::Host(Command::SaveSlot), CommandArgs::of_number(3))],
+            resolve(&[Key::F5], ShortcutModifiers::SHIFT)
+        );
+        // Unbound, then back to the default.
+        set_overrides(&with_binding(&text, pause, &[]));
+        assert!(chords_of(pause).is_empty());
+        set_overrides(&without_binding(&text, pause));
+        assert_eq!(vec![(Key::P, ShortcutModifiers::NONE)], chords_of(pause));
+        set_overrides("");
+    }
 }
