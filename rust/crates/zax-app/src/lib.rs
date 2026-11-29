@@ -40,6 +40,7 @@ pub mod profile_resolver;
 pub mod program;
 pub mod render_scaling;
 pub mod render_skip;
+pub mod restart;
 pub mod scene_script_bridge;
 pub mod shader_pack;
 pub mod single_instance;

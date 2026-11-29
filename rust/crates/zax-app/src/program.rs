@@ -84,7 +84,12 @@ pub fn run(arguments: &[String]) -> i32 {
         eprintln!("{ALREADY_RUNNING_MESSAGE}");
         return EXIT_SUCCESS;
     }
-    ZaxApplication::new(options).run()
+    let code = ZaxApplication::new(options).run();
+    // A restart asked for (the in-game menu's Exit held): the folder is let go first, so the new
+    // instance owns it.
+    drop(instance);
+    crate::restart::start_again();
+    code
 }
 
 /// `--import-3dsen`: imports without a window, then exits.

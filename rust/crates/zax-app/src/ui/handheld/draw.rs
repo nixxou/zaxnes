@@ -1593,6 +1593,9 @@ impl HandheldUi {
                     strings::get(keys::HANDHELD_HOLD_FOR_SETTINGS)
                 )
             }
+            OverlayItem::ExitToLauncher if crate::restart::offered() => {
+                strings::get("handheld.hold_to_restart")
+            }
             _ => String::new(),
         }
     }

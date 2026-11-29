@@ -251,8 +251,11 @@ fn exit_to_the_launcher_quits_the_application() {
     play(&mut harness, &mut handheld);
     tap(&mut harness, &mut handheld, PadButton::Up); // wraps to the last row
     tap(&mut harness, &mut handheld, PadButton::A);
+    // Released at once, it quits (held, the program restarts: owner request, 2026-11-29).
+    press(&mut harness, &mut handheld, &[]);
     harness.settle();
     assert!(harness.host.quit_requested());
+    assert!(!zax_app::restart::requested());
 }
 
 #[test]

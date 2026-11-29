@@ -138,6 +138,9 @@ pub struct HandheldUi {
     /// The widescreen button held (owner request: released, it turns the widescreen on with
     /// everything or off; held, it shows its settings).
     widescreen_hold: Option<WidescreenHold>,
+    /// The seconds the in-game menu's Exit has been held (owner request, 2026-11-29: released,
+    /// it quits; held, the program restarts).
+    exit_hold: Option<f32>,
     /// Where the hacks go back to: the list, the game's options or the in-game menu.
     hacks_return: Screen,
     controls: ControlsState,
@@ -246,6 +249,8 @@ const LAUNCH_CHECK_SECONDS: f32 = 0.5;
 const CAMERA_KEEP_SECONDS: f32 = 0.6;
 /// How long the widescreen button is held before its settings open.
 const WIDESCREEN_HOLD_SECONDS: f32 = 0.5;
+/// How long the in-game menu's Exit is held to restart the program rather than quit.
+const RESTART_HOLD_SECONDS: f32 = 0.8;
 /// Seconds the list rests on a game before its ROM is studied (owner request).
 const STUDY_AFTER_SECONDS: f32 = 1.0;
 
@@ -278,6 +283,7 @@ impl HandheldUi {
             hacks: None,
             cheats: None,
             widescreen_hold: None,
+            exit_hold: None,
             hacks_return: Screen::Home,
             overscan: OverscanModel::new(false),
             controls: ControlsState::default(),
@@ -798,6 +804,7 @@ impl HandheldUi {
         self.update_camera_memory(pad, seconds, frame.host);
         self.update_flat_view(pad, seconds, frame.host);
         self.update_widescreen_hold(pad, seconds, frame.host);
+        self.update_exit_hold(pad, seconds, frame.host);
         self.update_resting_study(seconds, frame.host);
         self.take_rom_hashes(frame.host);
         if capture_ended {
@@ -848,6 +855,25 @@ impl HandheldUi {
                 options.select(GameOptionsModel::WIDESCREEN_ROW);
             }
         }
+    }
+
+    /// The in-game menu's Exit held: past [`RESTART_HOLD_SECONDS`] the program restarts; let go
+    /// before, it quits.
+    fn update_exit_hold(&mut self, pad: &PadState, seconds: f32, host: &mut AppHost) {
+        let Some(held) = self.exit_hold.take() else {
+            return;
+        };
+        if pad.is_held(PadButton::A) {
+            let held = held + seconds;
+            if held >= RESTART_HOLD_SECONDS {
+                crate::restart::request();
+                host.enqueue(Command::Quit, CommandArgs::default());
+            } else {
+                self.exit_hold = Some(held);
+            }
+            return;
+        }
+        host.enqueue(Command::Quit, CommandArgs::default());
     }
 
     /// Starts a press of the widescreen button `button` for the game in `rom`.
@@ -1962,6 +1988,10 @@ impl HandheldUi {
             }
             // The page's dialogue shows over the menu, which stays: the game waits behind both.
             OverlayCommand::WebDialog(dialog) => crate::web_bridge::request_dialog(dialog),
+            // Held, the program restarts (owner request, 2026-11-29).
+            OverlayCommand::ExitToLauncher if crate::restart::offered() => {
+                self.exit_hold = Some(0.0);
+            }
             OverlayCommand::ExitToLauncher => host.enqueue(Command::Quit, CommandArgs::default()),
         }
     }
