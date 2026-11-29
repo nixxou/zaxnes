@@ -1,7 +1,7 @@
 # Software Information
 display_name = "Nintendo - NES / Famicom (Zaxnes)"
 authors = "nixxou"
-supported_extensions = "nes"
+supported_extensions = "nes|unf|unif|fds|qd"
 corename = "Zaxnes"
 license = "GPLv3"
 permissions = ""
@@ -13,8 +13,15 @@ manufacturer = "Nintendo"
 systemname = "Nintendo Entertainment System"
 systemid = "nes"
 
+# BIOS
+firmware_count = 1
+firmware0_desc = "disksys.rom (Famicom Disk System BIOS)"
+firmware0_path = "disksys.rom"
+firmware0_opt = "true"
+notes = "(!) disksys.rom (md5): ca30b50f880eb660a320674ed365ef7a"
+
 # Libretro Features
-database = "Nintendo - Nintendo Entertainment System"
+database = "Nintendo - Nintendo Entertainment System|Nintendo - Family Computer Disk System"
 supports_no_game = "false"
 savestate = "true"
 savestate_features = "deterministic"
@@ -26,7 +33,7 @@ core_options = "true"
 load_subsystem = "false"
 hw_render = "true"
 needs_fullpath = "false"
-disk_control = "false"
+disk_control = "true"
 is_experimental = "true"
 
-description = "Zaxnes, a NES emulator that plays games in 3D from a 3D profile (OpenGL 3.3), with widescreen hacks for a growing list of games (Super Mario Bros. 3, Zelda II, Mega Man, Kirby's Adventure, Faxanadu...): the level is shown past the edges of the original screen. Over 400 mappers. Profiles go in system/Zaxnes/profiles."
+description = "Zaxnes, a NES emulator that plays games in 3D from a 3D profile (OpenGL 3.3), with widescreen hacks for a growing list of games (Super Mario Bros. 3, Zelda II, Mega Man, Kirby's Adventure, Faxanadu...): the level is shown past the edges of the original screen. Over 400 mappers. Profiles go in system/Zaxnes/profiles; Famicom Disk System images need system/disksys.rom."

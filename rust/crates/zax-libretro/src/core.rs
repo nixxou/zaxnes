@@ -525,6 +525,29 @@ impl Core {
             .fold(0, |bits, (option, _)| bits | (1 << (option.bit & 15)))
     }
 
+    /// The disk sides of a Famicom Disk System image (two a disk), 0 for a cartridge.
+    #[must_use]
+    pub fn disk_sides(&self) -> usize {
+        self.nes.disk_sides()
+    }
+
+    /// The side in the drive, `None` when it is empty.
+    #[must_use]
+    pub fn disk_side(&self) -> Option<usize> {
+        self.nes.disk_side()
+    }
+
+    /// Puts `side` in the drive (the disk in it comes out first, the new one goes in about two
+    /// seconds later, as a player would do it).
+    pub fn insert_disk(&mut self, side: usize) {
+        self.nes.insert_disk(side);
+    }
+
+    /// Takes the disk out of the drive.
+    pub fn eject_disk(&mut self) {
+        self.nes.eject_disk();
+    }
+
     /// Whether the game is a VS. System's: it then has coin slots and a service button.
     #[must_use]
     pub fn is_vs_system(&self) -> bool {

@@ -29,7 +29,10 @@ const ENVIRONMENT_SET_MESSAGE: c_uint = 6;
 const ENVIRONMENT_GET_SYSTEM_DIRECTORY: c_uint = 9;
 const ENVIRONMENT_SET_PIXEL_FORMAT: c_uint = 10;
 const ENVIRONMENT_SET_INPUT_DESCRIPTORS: c_uint = 11;
+const ENVIRONMENT_SET_DISK_CONTROL_INTERFACE: c_uint = 13;
 const ENVIRONMENT_SET_HW_RENDER: c_uint = 14;
+const ENVIRONMENT_GET_DISK_CONTROL_INTERFACE_VERSION: c_uint = 57;
+const ENVIRONMENT_SET_DISK_CONTROL_EXT_INTERFACE: c_uint = 58;
 const ENVIRONMENT_GET_VARIABLE: c_uint = 15;
 const ENVIRONMENT_SET_VARIABLES: c_uint = 16;
 const ENVIRONMENT_GET_VARIABLE_UPDATE: c_uint = 17;
@@ -372,6 +375,183 @@ thread_local! {
 
 /// The device the frontend plugged into each port, kept for a game loaded after.
 static PORT_DEVICES: Mutex<[c_uint; 2]> = Mutex::new([DEVICE_JOYPAD; 2]);
+
+/// The Famicom Disk System's drive as the frontend's disk menu sees it (lot LIBRETRO-MORE): the
+/// tray open, and the side chosen while it is (each side of a disk is one "image").
+static TRAY: Mutex<(bool, usize)> = Mutex::new((false, 0));
+
+/// The BIOS a disk image runs with, in the frontend's system folder (as Mesen and `FCEUmm`).
+const FDS_BIOS: &str = "disksys.rom";
+
+/// `retro_disk_control_ext_callback`; its first seven functions are
+/// `retro_disk_control_callback`, the interface of version 0.
+#[repr(C)]
+struct DiskControl {
+    set_eject_state: unsafe extern "C" fn(bool) -> bool,
+    get_eject_state: unsafe extern "C" fn() -> bool,
+    get_image_index: unsafe extern "C" fn() -> c_uint,
+    set_image_index: unsafe extern "C" fn(c_uint) -> bool,
+    get_num_images: unsafe extern "C" fn() -> c_uint,
+    replace_image_index: unsafe extern "C" fn(c_uint, *const GameInfo) -> bool,
+    add_image_index: unsafe extern "C" fn() -> bool,
+    set_initial_image: unsafe extern "C" fn(c_uint, *const c_char) -> bool,
+    get_image_path: unsafe extern "C" fn(c_uint, *mut c_char, usize) -> bool,
+    get_image_label: unsafe extern "C" fn(c_uint, *mut c_char, usize) -> bool,
+}
+
+static DISK_CONTROL: DiskControl = DiskControl {
+    set_eject_state: disk_set_eject_state,
+    get_eject_state: disk_get_eject_state,
+    get_image_index: disk_get_image_index,
+    set_image_index: disk_set_image_index,
+    get_num_images: disk_get_num_images,
+    replace_image_index: disk_replace_image_index,
+    add_image_index: disk_add_image_index,
+    set_initial_image: disk_set_initial_image,
+    get_image_path: disk_get_image_path,
+    get_image_label: disk_get_image_label,
+};
+
+fn tray() -> std::sync::MutexGuard<'static, (bool, usize)> {
+    TRAY.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Opens the tray (the disk comes out) or closes it on the side chosen.
+unsafe extern "C" fn disk_set_eject_state(ejected: bool) -> bool {
+    let side = {
+        let mut tray = tray();
+        tray.0 = ejected;
+        tray.1
+    };
+    with_game(|core| {
+        if ejected {
+            core.eject_disk();
+        } else {
+            core.insert_disk(side);
+        }
+    })
+    .is_some()
+}
+
+unsafe extern "C" fn disk_get_eject_state() -> bool {
+    tray().0
+}
+
+/// The side chosen while the tray is open or the disk is going in, else the one in the drive
+/// (the BIOS and the drive's automatic changes turn sides on their own).
+unsafe extern "C" fn disk_get_image_index() -> c_uint {
+    let (ejected, chosen) = *tray();
+    let side = if ejected {
+        chosen
+    } else {
+        with_game(|core| core.disk_side())
+            .flatten()
+            .unwrap_or(chosen)
+    };
+    c_uint::try_from(side).unwrap_or(0)
+}
+
+/// Chooses the side to put in; with the tray shut (a frontend that does not open it first), the
+/// side goes in at once.
+unsafe extern "C" fn disk_set_image_index(index: c_uint) -> bool {
+    let Ok(side) = usize::try_from(index) else {
+        return false;
+    };
+    let sides = with_game(|core| core.disk_sides()).unwrap_or(0);
+    if side >= sides {
+        return false;
+    }
+    let ejected = {
+        let mut tray = tray();
+        tray.1 = side;
+        tray.0
+    };
+    if !ejected {
+        with_game(|core| core.insert_disk(side));
+    }
+    true
+}
+
+unsafe extern "C" fn disk_get_num_images() -> c_uint {
+    with_game(|core| core.disk_sides())
+        .and_then(|sides| c_uint::try_from(sides).ok())
+        .unwrap_or(0)
+}
+
+/// The sides come from the one image loaded: none is added or replaced.
+unsafe extern "C" fn disk_replace_image_index(_index: c_uint, _info: *const GameInfo) -> bool {
+    false
+}
+
+unsafe extern "C" fn disk_add_image_index() -> bool {
+    false
+}
+
+unsafe extern "C" fn disk_set_initial_image(_index: c_uint, _path: *const c_char) -> bool {
+    false
+}
+
+unsafe extern "C" fn disk_get_image_path(_index: c_uint, _path: *mut c_char, _len: usize) -> bool {
+    false
+}
+
+/// "Disk 1 side A", "Disk 1 side B", "Disk 2 side A" ...
+unsafe extern "C" fn disk_get_image_label(index: c_uint, label: *mut c_char, len: usize) -> bool {
+    if label.is_null() || len == 0 {
+        return false;
+    }
+    let text = format!(
+        "Disk {} side {}",
+        index / 2 + 1,
+        if index % 2 == 0 { 'A' } else { 'B' }
+    );
+    let bytes = text.as_bytes();
+    let count = bytes.len().min(len - 1);
+    // SAFETY: the frontend gives `len` writable bytes at `label`; `count + 1 <= len`.
+    unsafe {
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), label.cast::<u8>(), count);
+        *label.add(count) = 0;
+    }
+    true
+}
+
+/// Gives the frontend the disk menu, for a disk image: the extended interface when it has it.
+fn declare_disk_control() {
+    *tray() = (false, 0);
+    let mut version: c_uint = 0;
+    let extended =
+        environment(ENVIRONMENT_GET_DISK_CONTROL_INTERFACE_VERSION, &mut version) && version >= 1;
+    let mut control = std::ptr::from_ref(&DISK_CONTROL);
+    let command = if extended {
+        ENVIRONMENT_SET_DISK_CONTROL_EXT_INTERFACE
+    } else {
+        ENVIRONMENT_SET_DISK_CONTROL_INTERFACE
+    };
+    // The frontend reads the structure through the pointer `control` holds; both interfaces
+    // begin the same way, so the first API reads the first seven functions only.
+    let _ = environment_pointer(command, &mut control);
+}
+
+/// [`environment`] for a command whose data is the address of a structure the core keeps.
+fn environment_pointer<T>(cmd: c_uint, data: &mut *const T) -> bool {
+    let Some(callback) = frontend().environment else {
+        return false;
+    };
+    // SAFETY: `*data` points to the `'static` structure `libretro.h` gives for `cmd`.
+    unsafe { callback(cmd, (*data).cast_mut().cast()) }
+}
+
+/// The disk image `image` (`.fds`, or `.qd` when `qd`) packaged with the BIOS of the system
+/// folder, as the core runs it; a message for the player when the BIOS is missing.
+fn package_disk(image: &[u8], qd: bool) -> Result<Vec<u8>, String> {
+    let bios = system_directory()
+        .and_then(|folder| std::fs::read(folder.join(FDS_BIOS)).ok())
+        .ok_or_else(|| {
+            format!("{FDS_BIOS} (8 KiB, the Disk System's BIOS) is needed in the system folder")
+        })?;
+    zax_nes::rom::package_fds(image, &bios, qd)
+}
 
 /// The device types a port offers. The frontend keeps a pointer to them: static.
 struct PortTypes([ControllerDescription; 2]);
@@ -788,7 +968,7 @@ pub unsafe extern "C" fn retro_get_system_info(info: *mut SystemInfo) {
         *info = SystemInfo {
             library_name: c"Zaxnes".as_ptr(),
             library_version: concat!(env!("CARGO_PKG_VERSION"), "\0").as_ptr().cast(),
-            valid_extensions: c"nes".as_ptr(),
+            valid_extensions: c"nes|unf|unif|fds|qd".as_ptr(),
             need_fullpath: false,
             block_extract: false,
         };
@@ -1261,6 +1441,23 @@ pub unsafe extern "C" fn retro_load_game(info: *const GameInfo) -> bool {
         return false;
     }
     describe_input();
+    let kind = std::path::Path::new(&name)
+        .extension()
+        .map(|extension| extension.to_string_lossy().to_lowercase());
+    let packaged;
+    let image = match kind.as_deref() {
+        Some(kind @ ("fds" | "qd")) => match package_disk(image, kind == "qd") {
+            Ok(disk) => {
+                packaged = disk;
+                packaged.as_slice()
+            }
+            Err(message) => {
+                log(LOG_ERROR, &format!("{name}: {message}"));
+                return false;
+            }
+        },
+        _ => image,
+    };
     let mut core = match Core::load(image, &name, read_options(&[])) {
         Ok(core) => core,
         Err(message) => {
@@ -1270,6 +1467,9 @@ pub unsafe extern "C" fn retro_load_game(info: *const GameInfo) -> bool {
     };
     declare_controllers();
     plug_devices(&mut core);
+    if core.disk_sides() > 0 {
+        declare_disk_control();
+    }
     let hacks = hack_list(&core);
     declare_options(&hacks);
     core.set_options(read_options(&hacks));
@@ -1373,4 +1573,59 @@ pub extern "C" fn retro_get_memory_size(id: c_uint) -> usize {
         _ => 0,
     })
     .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A disk image of two disks (four sides) with an 8 KiB BIOS that loops at `$E000`.
+    fn two_disks() -> Vec<u8> {
+        let mut bios = vec![0xA5; 0x2000];
+        bios[..3].copy_from_slice(&[0x4C, 0x00, 0xE0]);
+        for vector in [0x1FFA, 0x1FFC, 0x1FFE] {
+            bios[vector..vector + 2].copy_from_slice(&[0x00, 0xE0]);
+        }
+        let mut image = b"FDS\x1A\x04".to_vec();
+        image.resize(16, 0);
+        for _ in 0..4 {
+            let mut side = vec![0u8; 65_500];
+            side[0] = 0x01;
+            side[1..15].copy_from_slice(b"*NINTENDO-HVC*");
+            side[57] = 0x02;
+            image.extend_from_slice(&side);
+        }
+        zax_nes::rom::package_fds(&image, &bios, false).unwrap_or_default()
+    }
+
+    /// The frontend's disk menu (lot LIBRETRO-MORE): four sides, labelled, the tray opened, a
+    /// side chosen and the tray closed on it.
+    #[test]
+    fn the_disk_menu_turns_the_sides() {
+        let core = Core::load(&two_disks(), "game.fds", Options::default());
+        let Ok(core) = core else {
+            unreachable!("the disk image loads: {:?}", core.err());
+        };
+        GAME.with(|game| *game.borrow_mut() = Some(Box::new(core)));
+        *tray() = (false, 0);
+        // SAFETY: the functions as the frontend calls them, on the thread holding the game.
+        unsafe {
+            assert_eq!(4, disk_get_num_images());
+            let mut label = [0 as c_char; 32];
+            assert!(disk_get_image_label(3, label.as_mut_ptr(), label.len()));
+            let text = CStr::from_ptr(label.as_ptr())
+                .to_string_lossy()
+                .into_owned();
+            assert_eq!("Disk 2 side B", text);
+            assert!(disk_set_eject_state(true));
+            assert!(disk_get_eject_state());
+            assert!(disk_set_image_index(2));
+            assert!(!disk_set_image_index(4), "no fifth side");
+            assert_eq!(2, disk_get_image_index());
+            assert!(disk_set_eject_state(false));
+            assert!(!disk_get_eject_state());
+            assert_eq!(2, disk_get_image_index(), "the side going in");
+        }
+        GAME.with(|game| *game.borrow_mut() = None);
+    }
 }

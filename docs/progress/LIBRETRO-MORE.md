@@ -32,3 +32,13 @@ template profile, known to the database with no game on purpose.
 - Step 2: VS. System coins and service as levels read each frame (run-ahead and netplay replay
   frames): keyboard 5, 6, 9 (MAME's and the application's keys), pad 1 L3 / R3 for the coins;
   `NesCore::vs_set_coin` / `vs_set_service`, test `the_cabinet_lines_follow_the_host`.
+- Step 1: `.fds` / `.qd` (and `.unf` / `.unif`) accepted; a disk image packaged with
+  `<system>/disksys.rom` (missing: an error in the log, the load refused); the frontend's disk
+  menu through the extended disk control interface (the first one for an older frontend): one
+  "image" a side, labels "Disk N side A/B", tray open / closed, the side going in reported while
+  it does. `.info`: extensions, FDS database, firmware entry, disk_control. Test
+  `the_disk_menu_turns_the_sides`; RetroArch loads a synthetic two-disk image (ext interface
+  taken). Not checked with a real game: no `disksys.rom` on this machine.
+- The scratch RetroArch config now turns the history off and keeps its playlists in the
+  scratchpad: before, test runs were written into the owner's `content_history.lpl` (this
+  session's two entries removed, older test entries left).

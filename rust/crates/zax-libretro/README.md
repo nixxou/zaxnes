@@ -12,7 +12,15 @@ frontends.
   at the next load.
 - States, so the frontend's save states, rewind and run-ahead (in 3D too).
 - The battery RAM (`.srm`) and the console's work RAM, which RetroAchievements reads.
-- Sound at 48 kHz, two NES pads.
+- Sound at 48 kHz, two NES pads, the Zapper.
+- **Famicom Disk System** images (`.fds`, `.qd`), with the BIOS `disksys.rom` (8 KiB, which you
+  supply) in the RetroArch system folder. The frontend's disk menu (Quick Menu > Disc Control)
+  opens the drive and turns the disk over: each side of a disk is one "disc", labelled
+  "Disk 1 side A" and so on; the drive also changes sides by itself when a game asks for one.
+- **VS. System** games: the cabinet's DIP switches are core options; the coins and the service
+  button are the keyboard's **5**, **6** and **9** (MAME's keys, and the application's), and
+  pad 1's L3 / R3 for the coins.
+- The frontend's cheats (Game Genie, Pro Action Replay, RAM writes).
 - The **120 Hz smooth scrolling** of the application, for a display at 120 Hz (below).
 
 ## 3D
@@ -33,7 +41,10 @@ there 3dSen's `defaultprofiles_assets_all_*.bundle`, a `.zip` or `.7z` holding i
 gets a `.done` beside it so that it is imported once (its `README.txt` says the same).
 
 A profile suits a ROM whose file name is its title, or starts with it, as in the application's
-ROM list. A game without one plays in 2D, as does every game with the renderer option on "2D
+ROM list. When none does, the core asks the application's game database: from the ROM's data
+(its CRC, whatever the file is called) it knows which 3dSen profiles go with the game, and takes
+the one of those names in the profile folder (*Adventure Island (USA)* finds
+`Hudson s Adventure Island (U).3dn`). A profile that suits the file name always wins. A game without one plays in 2D, as does every game with the renderer option on "2D
 only".
 
 | RetroPad (pad 1) | 3D, at the places of the application |
