@@ -120,6 +120,13 @@ struct ListScroll {
     dragging: bool,
 }
 
+/// Guide in game: the tracker of its presses, and whether the menu opens on this frame.
+#[derive(Debug, Clone, Copy, Default)]
+struct GuideFollow {
+    menu: crate::input::hotkey::GuideMenu,
+    opens: bool,
+}
+
 /// The handheld interface.
 pub struct HandheldUi {
     screen: Screen,
@@ -171,9 +178,7 @@ pub struct HandheldUi {
     effects: Vec<UiEffect>,
     camera_memory: CameraMemory,
     /// Guide in game (lot CONTROLLER P4): when the console menu opens on it.
-    guide: crate::input::hotkey::GuideMenu,
-    /// Whether the console menu opens on this frame's Guide.
-    guide_opens: bool,
+    guide: GuideFollow,
     /// How long Y has been held in game, while it is, and whether the hold already acted.
     flat_view: Option<(f32, bool)>,
     /// The game the list rests on and for how long, until it is studied (owner request).
@@ -305,8 +310,7 @@ impl HandheldUi {
             heading_font: None,
             effects: Vec::new(),
             camera_memory: CameraMemory::default(),
-            guide: crate::input::hotkey::GuideMenu::new(),
-            guide_opens: false,
+            guide: GuideFollow::default(),
             resting_on: None,
             flat_view: None,
             head_on: HeadOn::Off,
@@ -839,11 +843,27 @@ impl HandheldUi {
             self.press(button, frame);
         }
         // A Guide that opens the menu on its release has no press on this frame.
-        if std::mem::take(&mut self.guide_opens)
-            && self.screen == Screen::InGame
-            && !self.confirming
-        {
-            self.toggle_overlay(frame.host);
+        if !self.confirming {
+            self.open_on_guide(frame.host);
+        }
+        self.guide.opens = false;
+    }
+
+    /// Opens the console menu if Guide asked for it on this frame, once.
+    fn open_on_guide(&mut self, host: &mut AppHost) {
+        if std::mem::take(&mut self.guide.opens) && self.screen == Screen::InGame {
+            self.toggle_overlay(host);
+        }
+    }
+
+    /// One press of a button in game. X: the default view (owner request); Guide, Y and L2
+    /// are followed by `follow_guide`, `update_flat_view` and `update_camera_memory`.
+    fn press_in_game(button: PadButton, frame: &mut UiFrame<'_>) {
+        let view = button == PadButton::X;
+        if frame.input.console_button(ConsoleShortcut::DefaultView, view) {
+            frame
+                .host
+                .enqueue(Command::ResetView, CommandArgs::default());
         }
     }
 
@@ -853,14 +873,17 @@ impl HandheldUi {
     fn follow_guide(&mut self, pad: &PadState, seconds: f32, frame: &UiFrame<'_>) {
         let guide = pad.is_held(PadButton::Menu) || pad.was_pressed(PadButton::Menu);
         if self.screen != Screen::InGame {
-            self.guide.idle(guide);
-            self.guide_opens = false;
+            self.guide.menu.idle(guide);
+            self.guide.opens = false;
             return;
         }
         let status = frame.input.hotkey_status();
         let guide_is_hotkey = frame.input.bindings().hotkey_button() == HotkeyButton::Guide;
         let rule = MenuRule::of(guide_is_hotkey, status);
-        self.guide_opens = self.guide.update(guide, status.combined, seconds, rule);
+        self.guide.opens = self
+            .guide
+            .menu
+            .update(guide, status.combined, seconds, rule);
     }
 
     /// The widescreen button held: past [`WIDESCREEN_HOLD_SECONDS`] its settings open; let go
@@ -1366,9 +1389,7 @@ impl HandheldUi {
         }
         // Guide in game: `follow_guide` said whether this press opens the menu.
         if button == PadButton::Menu && self.screen == Screen::InGame {
-            if std::mem::take(&mut self.guide_opens) {
-                self.toggle_overlay(frame.host);
-            }
+            self.open_on_guide(frame.host);
             return;
         }
         match self.screen {
@@ -1436,18 +1457,7 @@ impl HandheldUi {
                     self.carry_out_states(command, frame.host);
                 }
             }
-            // X: the default view (owner request); Y and L2 are held buttons, followed by
-            // `update_flat_view` and `update_camera_memory`.
-            Screen::InGame => {
-                if frame
-                    .input
-                    .console_button(ConsoleShortcut::DefaultView, button == PadButton::X)
-                {
-                    frame
-                        .host
-                        .enqueue(Command::ResetView, CommandArgs::default());
-                }
-            }
+            Screen::InGame => Self::press_in_game(button, frame),
         }
     }
 

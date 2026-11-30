@@ -4,6 +4,7 @@
 //! `input.json` keeps of it all.
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)] // test code
 #![allow(clippy::too_many_lines)] // one scenario per test
+#![allow(clippy::assert_is_empty, clippy::similar_names)] // the lists checked are named in the assertions
 
 mod common;
 mod ui_harness;

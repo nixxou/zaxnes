@@ -26,6 +26,7 @@ pub struct DeviceRefs<'a> {
 }
 
 /// The input layer as the loop sees it.
+#[allow(clippy::struct_excessive_bools)] // independent facts the loop tells the layer
 pub struct DesktopInputSource {
     bindings: InputBindings,
     pads: GamepadAssignment,

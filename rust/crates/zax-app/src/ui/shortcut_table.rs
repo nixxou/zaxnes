@@ -355,126 +355,178 @@ pub fn input_name(action: InputAction) -> String {
     ))
 }
 
+/// What the pad column is read from.
+struct PadSide<'a> {
+    /// The set shown, none without a pad column.
+    set: Option<&'a crate::input::BindingSet>,
+    /// The Hotkey layer of the pad: which shortcuts the Zappers of the game move.
+    layer: PadLayer,
+    /// Whether the pad has a mapping, and with it the console's fixed buttons.
+    standard: bool,
+    /// Whether the console's face buttons go by their places.
+    by_position: bool,
+}
+
+impl<'a> PadSide<'a> {
+    fn new(bindings: &'a InputBindings, pad: Option<&PadColumn<'_>>) -> Self {
+        let set = pad.map(|pad| {
+            pad.identity
+                .and_then(|identity| bindings.find_gamepad(identity))
+                .unwrap_or_else(|| bindings.type_set(pad.pad_type))
+        });
+        let standard = pad.is_none_or(|pad| pad.pad_type.is_standard());
+        let by_position = bindings.console_buttons_by_position();
+        let console: Vec<PhysicalControl> = ConsoleShortcut::ALL
+            .into_iter()
+            .filter(|shortcut| standard && *shortcut != ConsoleShortcut::Menu)
+            .map(|shortcut| shortcut.control(by_position))
+            .collect();
+        let taken = pad.map_or_else(Vec::new, |pad| {
+            bindings.zapper_pad_controls(pad.identity.unwrap_or(""), pad.player, pad.zapper_ports)
+        });
+        Self {
+            set,
+            layer: PadLayer::new(set, &console, false, taken),
+            standard,
+            by_position,
+        }
+    }
+
+    /// The pad binding of the console's fixed button `shortcut`.
+    fn console_binding(&self, shortcut: ConsoleShortcut) -> PadBinding {
+        let control = shortcut.control(self.by_position);
+        PadBinding {
+            control,
+            moved: shortcut != ConsoleShortcut::Menu && self.layer.is_taken(control),
+            fixed: true,
+        }
+    }
+}
+
+/// The rows of the menu shortcuts, with the console's fixed button that does the same.
+fn menu_rows(side: &PadSide<'_>) -> Vec<ShortcutRow> {
+    menu_shortcuts::actions()
+        .into_iter()
+        .map(|action| {
+            let console = console_of(action.command).filter(|_| side.standard);
+            ShortcutRow {
+                id: action.key(),
+                group: group_of(action.command),
+                name: action.label(),
+                menu: Some(action),
+                input: None,
+                console,
+                keyboard: menu_shortcuts::chords_of(action)
+                    .into_iter()
+                    .map(|chord| KeyboardBinding {
+                        text: menu_shortcuts::chord_text(chord),
+                        chord: Some(chord),
+                        control: None,
+                        fixed: false,
+                    })
+                    .collect(),
+                pad: console
+                    .map(|shortcut| side.console_binding(shortcut))
+                    .into_iter()
+                    .collect(),
+                activation: Activation::Press,
+                keyboard_editable: true,
+                pad_editable: false,
+            }
+        })
+        .collect()
+}
+
+/// The keys of the action `action` of the bindings: player one's, then the fixed ones.
+fn input_keys(bindings: &InputBindings, action: InputAction) -> Vec<KeyboardBinding> {
+    let mut keyboard: Vec<KeyboardBinding> = Vec::new();
+    let key = bindings.keyboard(0).get_action(action);
+    if key.is_bound() {
+        keyboard.push(KeyboardBinding {
+            text: labels::of(key),
+            chord: None,
+            control: Some(key),
+            fixed: false,
+        });
+    }
+    for (fixed, right_control, _) in FIXED_KEYS.into_iter().filter(|(_, _, own)| *own == action) {
+        let control = PhysicalControl::key(fixed.code());
+        let label = labels::of(control);
+        let held = labels::of(PhysicalControl::key(Key::ControlRight.code()));
+        keyboard.push(KeyboardBinding {
+            text: if right_control {
+                format!("{held}+{label}")
+            } else {
+                label
+            },
+            chord: None,
+            control: Some(control),
+            fixed: true,
+        });
+    }
+    keyboard
+}
+
+/// The rows of the actions of the bindings.
+fn input_rows(bindings: &InputBindings, side: &PadSide<'_>) -> Vec<ShortcutRow> {
+    INPUT_SHORTCUTS
+        .into_iter()
+        .map(|(action, group, activation)| {
+            let target = BindingTarget::of(action);
+            let control = side
+                .set
+                .map_or(PhysicalControl::NONE, |set| set.get(&target));
+            let pad = control.is_bound().then(|| PadBinding {
+                control,
+                moved: side.layer.is_moved(&target, control),
+                fixed: false,
+            });
+            ShortcutRow {
+                id: format!("input:{}", input_action::name_of(action)),
+                group,
+                name: input_name(action),
+                menu: None,
+                input: Some(action),
+                console: None,
+                keyboard: input_keys(bindings, action),
+                pad: pad.into_iter().collect(),
+                activation,
+                keyboard_editable: true,
+                pad_editable: side.set.is_some(),
+            }
+        })
+        .collect()
+}
+
+/// The rows of the console's fixed buttons no menu command stands for.
+fn console_rows(side: &PadSide<'_>) -> Vec<ShortcutRow> {
+    [ConsoleShortcut::HeadOn, ConsoleShortcut::CameraMemory]
+        .into_iter()
+        .filter(|_| side.standard)
+        .map(|shortcut| ShortcutRow {
+            id: shortcut.key().to_owned(),
+            group: ShortcutGroup::Camera,
+            name: strings::get(&format!("shortcuts.name.{}", shortcut.key())),
+            menu: None,
+            input: None,
+            console: Some(shortcut),
+            keyboard: Vec::new(),
+            pad: vec![side.console_binding(shortcut)],
+            activation: Activation::Hold,
+            keyboard_editable: false,
+            pad_editable: false,
+        })
+        .collect()
+}
+
 /// The table of every shortcut: the keys in force, and the pad column of `pad` (none: no pad
 /// column but the console's fixed buttons of the desktop).
 #[must_use]
 pub fn table(bindings: &InputBindings, pad: Option<&PadColumn<'_>>) -> ShortcutTable {
-    let set = pad.map(|pad| {
-        pad.identity
-            .and_then(|identity| bindings.find_gamepad(identity))
-            .unwrap_or_else(|| bindings.type_set(pad.pad_type))
-    });
-    let standard = pad.is_none_or(|pad| pad.pad_type.is_standard());
-    let by_position = bindings.console_buttons_by_position();
-    let console_controls: Vec<PhysicalControl> = ConsoleShortcut::ALL
-        .into_iter()
-        .filter(|shortcut| standard && *shortcut != ConsoleShortcut::Menu)
-        .map(|shortcut| shortcut.control(by_position))
-        .collect();
-    let taken = pad.map_or_else(Vec::new, |pad| {
-        bindings.zapper_pad_controls(pad.identity.unwrap_or(""), pad.player, pad.zapper_ports)
-    });
-    let layer = PadLayer::new(set, &console_controls, false, taken);
-    let console_binding = |shortcut: ConsoleShortcut| {
-        let control = shortcut.control(by_position);
-        PadBinding {
-            control,
-            moved: shortcut != ConsoleShortcut::Menu && layer.is_taken(control),
-            fixed: true,
-        }
-    };
-
-    let mut rows: Vec<ShortcutRow> = Vec::new();
-    for action in menu_shortcuts::actions() {
-        let console = console_of(action.command).filter(|_| standard);
-        rows.push(ShortcutRow {
-            id: action.key(),
-            group: group_of(action.command),
-            name: action.label(),
-            menu: Some(action),
-            input: None,
-            console,
-            keyboard: menu_shortcuts::chords_of(action)
-                .into_iter()
-                .map(|chord| KeyboardBinding {
-                    text: menu_shortcuts::chord_text(chord),
-                    chord: Some(chord),
-                    control: None,
-                    fixed: false,
-                })
-                .collect(),
-            pad: console.map(console_binding).into_iter().collect(),
-            activation: Activation::Press,
-            keyboard_editable: true,
-            pad_editable: false,
-        });
-    }
-    for (action, group, activation) in INPUT_SHORTCUTS {
-        let target = BindingTarget::of(action);
-        let key = bindings.keyboard(0).get_action(action);
-        let mut keyboard: Vec<KeyboardBinding> = Vec::new();
-        if key.is_bound() {
-            keyboard.push(KeyboardBinding {
-                text: labels::of(key),
-                chord: None,
-                control: Some(key),
-                fixed: false,
-            });
-        }
-        for (fixed, right_control, _) in FIXED_KEYS
-            .into_iter()
-            .filter(|(_, _, own)| *own == action)
-        {
-            let control = PhysicalControl::key(fixed.code());
-            let label = labels::of(control);
-            keyboard.push(KeyboardBinding {
-                text: if right_control {
-                    format!("{}+{label}", labels::of(PhysicalControl::key(Key::ControlRight.code())))
-                } else {
-                    label
-                },
-                chord: None,
-                control: Some(control),
-                fixed: true,
-            });
-        }
-        let control = set.map_or(PhysicalControl::NONE, |set| set.get(&target));
-        let pad_binding = control.is_bound().then(|| PadBinding {
-            control,
-            moved: layer.is_moved(&target, control),
-            fixed: false,
-        });
-        rows.push(ShortcutRow {
-            id: format!("input:{}", input_action::name_of(action)),
-            group,
-            name: input_name(action),
-            menu: None,
-            input: Some(action),
-            console: None,
-            keyboard,
-            pad: pad_binding.into_iter().collect(),
-            activation,
-            keyboard_editable: true,
-            pad_editable: pad.is_some(),
-        });
-    }
-    if standard {
-        for shortcut in [ConsoleShortcut::HeadOn, ConsoleShortcut::CameraMemory] {
-            rows.push(ShortcutRow {
-                id: shortcut.key().to_owned(),
-                group: ShortcutGroup::Camera,
-                name: strings::get(&format!("shortcuts.name.{}", shortcut.key())),
-                menu: None,
-                input: None,
-                console: Some(shortcut),
-                keyboard: Vec::new(),
-                pad: vec![console_binding(shortcut)],
-                activation: Activation::Hold,
-                keyboard_editable: false,
-                pad_editable: false,
-            });
-        }
-    }
+    let side = PadSide::new(bindings, pad);
+    let mut rows = menu_rows(&side);
+    rows.extend(input_rows(bindings, &side));
+    rows.extend(console_rows(&side));
     // Group after group, each in the order above.
     let mut ordered: Vec<ShortcutRow> = Vec::with_capacity(rows.len());
     for group in ShortcutGroup::ALL {
@@ -484,13 +536,13 @@ pub fn table(bindings: &InputBindings, pad: Option<&PadColumn<'_>>) -> ShortcutT
     let status = HotkeyStatus {
         held: false,
         combined: false,
-        combos: layer.has_combos(),
-        moved: layer.has_moves(),
+        combos: side.layer.has_combos(),
+        moved: side.layer.has_moves(),
     };
     ShortcutTable {
         rows: ordered,
         hotkey,
-        moved: layer.has_moves(),
+        moved: side.layer.has_moves(),
         menu_rule: MenuRule::of(hotkey == HotkeyButton::Guide, status),
     }
 }

@@ -251,6 +251,7 @@ impl PadLayer {
 
 /// What the input layer says of the Hotkey on the last sample, both players' pads together.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[allow(clippy::struct_excessive_bools)] // four independent facts of one sample
 pub struct HotkeyStatus {
     /// Whether the Hotkey button of a player's pad is held.
     pub held: bool,
@@ -412,7 +413,7 @@ mod tests {
         let alone = [(true, false), (true, false), (false, false)];
         assert_eq!(vec![2], run(&mut menu, MenuRule::OnRelease, &alone));
         let combo = [(true, false), (true, true), (true, false), (false, false)];
-        assert!(run(&mut menu, MenuRule::OnRelease, &combo).is_empty());
+        assert_eq!(Vec::<usize>::new(), run(&mut menu, MenuRule::OnRelease, &combo));
     }
 
     #[test]
@@ -420,8 +421,8 @@ mod tests {
         let mut menu = GuideMenu::new();
         menu.idle(true);
         let frames = [(true, false), (false, false), (false, false)];
-        assert!(run(&mut menu, MenuRule::OnRelease, &frames).is_empty());
-        assert!(run(&mut menu, MenuRule::DoublePress, &frames).is_empty());
+        assert_eq!(Vec::<usize>::new(), run(&mut menu, MenuRule::OnRelease, &frames));
+        assert_eq!(Vec::<usize>::new(), run(&mut menu, MenuRule::DoublePress, &frames));
     }
 
     #[test]
