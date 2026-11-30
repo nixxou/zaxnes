@@ -66,10 +66,7 @@ fn req_ui_203_the_window_lists_the_actions_of_both_players_and_the_commands() {
             input_action::name_of(action)
         );
     }
-    assert_eq!(
-        8,
-        keys.all_rows().filter(|row| row.player == 1).count()
-    );
+    assert_eq!(8, keys.all_rows().filter(|row| row.player == 1).count());
 
     // Every argument-less command of the model is bindable (REQ-UI-203).
     for command in Command::ALL {

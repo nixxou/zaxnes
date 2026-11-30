@@ -270,7 +270,11 @@ pub fn set_pad(
 
 /// The pad control the shortcut `row` has by default on the pads of `pad_type`.
 #[must_use]
-pub fn default_pad(row: &ShortcutRow, bindings: &InputBindings, pad_type: PadType) -> PhysicalControl {
+pub fn default_pad(
+    row: &ShortcutRow,
+    bindings: &InputBindings,
+    pad_type: PadType,
+) -> PhysicalControl {
     row.input.map_or(PhysicalControl::NONE, |action| {
         bindings.default_type_set(pad_type).get_action(action)
     })

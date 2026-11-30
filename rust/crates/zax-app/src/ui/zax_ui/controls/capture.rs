@@ -100,11 +100,8 @@ pub(super) fn follow(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>
     let slot = model.zapper();
     if model.detection(slot).is_some() {
         let step = frame.input.edit(|bindings, pads, _| {
-            let device = crate::ui::controls::accessories::aiming_pad(
-                bindings.zapper(slot),
-                pads,
-                hub,
-            );
+            let device =
+                crate::ui::controls::accessories::aiming_pad(bindings.zapper(slot), pads, hub);
             model.update_detection(bindings, device)
         });
         if step == Some(crate::input::zapper_config::DetectionStep::Done) {
@@ -196,7 +193,10 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
                 } else if hotkey_pressed {
                     ui.text_colored(
                         ACCENT,
-                        strings::format(&strings::get("controls.capture.hotkey_refused"), &[&hotkey]),
+                        strings::format(
+                            &strings::get("controls.capture.hotkey_refused"),
+                            &[&hotkey],
+                        ),
                     );
                 }
             }
@@ -207,7 +207,8 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
                 draw_tag(ui, &tag);
                 ui.same_line();
                 ui.text(&control);
-                let others: Vec<&str> = found.iter().map(|conflict| conflict.who.as_str()).collect();
+                let others: Vec<&str> =
+                    found.iter().map(|conflict| conflict.who.as_str()).collect();
                 ui.text_wrapped(strings::format(
                     &strings::get("controls.capture.used"),
                     &[&others.join(", ")],

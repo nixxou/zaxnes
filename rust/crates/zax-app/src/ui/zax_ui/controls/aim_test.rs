@@ -10,7 +10,7 @@
 //!
 //! Escape, or View and Menu held together on a pad, leaves either.
 
-use imgui::Ui;
+use imgui::{Condition, Ui, WindowFlags};
 use zax_platform::input::raw_mouse::{RawMice, RawMouseState, BUTTON_LEFT};
 
 use super::capture::mouse_bits;
@@ -30,6 +30,8 @@ const STRIP: f32 = 64.0;
 const WHITE: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
 const GREEN: [f32; 4] = [0.25, 0.95, 0.35, 1.0];
 const HATCH: [f32; 4] = [1.0, 0.45, 0.3, 0.75];
+/// Length of the arms of a corner of the calibration screen.
+const CORNER_ARM: f32 = 48.0;
 
 /// The system's `RawInput` devices for the test screen, each read once a frame.
 struct TestRaw {
@@ -141,6 +143,20 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
         model.leave_fullscreen();
         return;
     }
+    // An empty window over the whole display takes the pointer: a click of the test (the mouse
+    // is a trigger) reaches neither the menu bar nor the game under the screen.
+    let _blocker = ui
+        .window("##controls_fullscreen")
+        .position([0.0, 0.0], Condition::Always)
+        .size(ui.io().display_size, Condition::Always)
+        .flags(
+            WindowFlags::NO_DECORATION
+                | WindowFlags::NO_BACKGROUND
+                | WindowFlags::NO_MOVE
+                | WindowFlags::NO_SAVED_SETTINGS
+                | WindowFlags::NO_NAV,
+        )
+        .begin();
     if model.calibration.is_some() {
         draw_calibration(ui, model, frame);
     } else if model.aim_test.is_some() {
@@ -229,7 +245,11 @@ fn draw_aim_test(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     #[allow(clippy::cast_precision_loss)] // 0 to 255
     let [left, top, right, bottom] = cut.map(|side| side.max(0) as f32);
     hatch(&list, &picture, [0.0, 0.0, PICTURE[0], top]);
-    hatch(&list, &picture, [0.0, PICTURE[1] - bottom, PICTURE[0], PICTURE[1]]);
+    hatch(
+        &list,
+        &picture,
+        [0.0, PICTURE[1] - bottom, PICTURE[0], PICTURE[1]],
+    );
     hatch(&list, &picture, [0.0, top, left, PICTURE[1] - bottom]);
     hatch(
         &list,
@@ -338,12 +358,11 @@ fn draw_calibration(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>)
     list.add_rect([0.0, 0.0], display, [0.03, 0.03, 0.05, 0.92])
         .filled(true)
         .build();
-    const ARM: f32 = 48.0;
     let corners = [
-        ([0.0, 0.0], [ARM, ARM]),
-        ([display[0], 0.0], [-ARM, ARM]),
-        (display, [-ARM, -ARM]),
-        ([0.0, display[1]], [ARM, -ARM]),
+        ([0.0, 0.0], [CORNER_ARM, CORNER_ARM]),
+        ([display[0], 0.0], [-CORNER_ARM, CORNER_ARM]),
+        (display, [-CORNER_ARM, -CORNER_ARM]),
+        ([0.0, display[1]], [CORNER_ARM, -CORNER_ARM]),
     ];
     for (index, (at, inwards)) in corners.into_iter().enumerate() {
         let (colour, width) = if index == corner {
@@ -360,10 +379,7 @@ fn draw_calibration(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>)
             ACCENT,
             strings::format(
                 &strings::get("controls.zapper.calibration.aim"),
-                &[
-                    &accessories::corner_name(corner),
-                    &(corner + 1).to_string(),
-                ],
+                &[&accessories::corner_name(corner), &(corner + 1).to_string()],
             ),
         ),
         (
@@ -394,9 +410,9 @@ fn draw_calibration(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>)
         .window_rect
         .unwrap_or([0.0, 0.0, display[0], display[1]]);
     let pulled = state.buttons & BUTTON_LEFT != 0;
-    let done = frame.input.edit(|bindings, _, _| {
-        model.update_calibration(bindings, state.absolute, pulled, target)
-    });
+    let done = frame
+        .input
+        .edit(|bindings, _, _| model.update_calibration(bindings, state.absolute, pulled, target));
     if done {
         crate::ui::zax_ui::play(frame.host, crate::audio::UiSound::Confirm);
     }

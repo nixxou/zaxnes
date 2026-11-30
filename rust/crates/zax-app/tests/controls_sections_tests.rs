@@ -4,6 +4,7 @@
 //! gone and their ways in routed to the window, and the frames it draws.
 #![allow(clippy::expect_used, clippy::unwrap_used)] // test code
 #![allow(clippy::too_many_lines, clippy::float_cmp)] // one scenario per test, exact values
+#![allow(clippy::assert_is_empty, clippy::items_after_statements)] // as the other suites
 
 mod common;
 mod ui_harness;
@@ -28,9 +29,7 @@ use zax_app::input::{DesktopInputSource, InputBindings};
 use zax_app::persistence::input_binding_store::NullInputBindingStore;
 use zax_app::ui::commands::UiCommand;
 use zax_app::ui::controls::accessories::{self, AimTest, CalibrationFlow, TagContext};
-use zax_app::ui::controls::capture::{
-    self, CaptureTarget, DialogEvent, DialogState,
-};
+use zax_app::ui::controls::capture::{self, CaptureTarget, DialogEvent, DialogState};
 use zax_app::ui::controls::shortcuts::{self, Column};
 use zax_app::ui::controls::{ControlsModel, ControlsSection, PadScope, PadTab};
 use zax_app::ui::menu_bar::MenuBarModel;
@@ -104,7 +103,10 @@ fn a_capture_listens_to_every_device_of_its_sources_and_names_the_one_it_receive
 
     // A pad: its identity, its name and its control.
     let mut capture = DeviceCapture::new(everything.clone());
-    assert_eq!(DeviceStep::Listening, capture.update(0.1, &inputs(&keyboard, &hub)));
+    assert_eq!(
+        DeviceStep::Listening,
+        capture.update(0.1, &inputs(&keyboard, &hub))
+    );
     sony.press(pad_map::NORTH);
     assert_eq!(
         DeviceStep::Captured(Captured::Pad {
@@ -138,7 +140,11 @@ fn a_capture_listens_to_every_device_of_its_sources_and_names_the_one_it_receive
     };
     let mut capture = DeviceCapture::new(everything.clone());
     let (none, pulled) = (gun(0), gun(0b10));
-    fn with_raw<'a>(hub: &'a FakeGamepadHub, raw: &'a [RawButtons], mouse: u8) -> CaptureInputs<'a> {
+    fn with_raw<'a>(
+        hub: &'a FakeGamepadHub,
+        raw: &'a [RawButtons],
+        mouse: u8,
+    ) -> CaptureInputs<'a> {
         CaptureInputs {
             keyboard: None,
             hub,
@@ -177,7 +183,10 @@ fn a_capture_listens_to_every_device_of_its_sources_and_names_the_one_it_receive
         capture.update(0.1, &with(&pulled, 1)),
         "another type's pad, a gun, the mouse"
     );
-    assert_eq!(DeviceStep::Listening, capture.update(0.1, &inputs(&keyboard, &hub)));
+    assert_eq!(
+        DeviceStep::Listening,
+        capture.update(0.1, &inputs(&keyboard, &hub))
+    );
     xbox.press(pad_map::WEST);
     assert!(matches!(
         capture.update(0.1, &inputs(&keyboard, &hub)),
@@ -228,7 +237,10 @@ fn the_hotkey_button_is_never_the_control_and_makes_a_combination_where_asked() 
     });
     capture.update(0.1, &inputs(&keyboard, &hub));
     xbox.press(pad_map::GUIDE);
-    assert_eq!(DeviceStep::Listening, capture.update(0.1, &inputs(&keyboard, &hub)));
+    assert_eq!(
+        DeviceStep::Listening,
+        capture.update(0.1, &inputs(&keyboard, &hub))
+    );
     assert!(capture.hotkey_pressed());
     xbox.press(pad_map::EAST);
     assert!(matches!(
@@ -290,7 +302,10 @@ fn a_menu_shortcut_is_a_key_with_its_modifiers_and_escape_or_five_idle_seconds_g
     let mut capture = DeviceCapture::new(chords.clone());
     capture.update(0.1, &inputs(&keyboard, &hub));
     keyboard.press(Key::Escape.code());
-    assert_eq!(DeviceStep::Cancelled, capture.update(0.1, &inputs(&keyboard, &hub)));
+    assert_eq!(
+        DeviceStep::Cancelled,
+        capture.update(0.1, &inputs(&keyboard, &hub))
+    );
     keyboard.release_all();
     let mut capture = DeviceCapture::new(chords);
     capture.update(0.1, &inputs(&keyboard, &hub));
@@ -298,7 +313,10 @@ fn a_menu_shortcut_is_a_key_with_its_modifiers_and_escape_or_five_idle_seconds_g
         DeviceStep::Listening,
         capture.update(CAPTURE_SECONDS - 0.5, &inputs(&keyboard, &hub))
     );
-    assert_eq!(DeviceStep::Cancelled, capture.update(1.0, &inputs(&keyboard, &hub)));
+    assert_eq!(
+        DeviceStep::Cancelled,
+        capture.update(1.0, &inputs(&keyboard, &hub))
+    );
 }
 
 // ------------------------------------------------------------------ conflicts
@@ -319,11 +337,23 @@ fn a_control_already_used_asks_and_keep_and_move_takes_it_from_the_other() {
 
     // NES A on the button NES B has: the dialog asks, nothing is bound yet.
     assert!(model.begin_capture(InputAction::A, &bindings, &hub));
-    step(&mut model, &mut bindings, &mut shortcuts, &pads, &inputs(&keyboard, &hub));
+    step(
+        &mut model,
+        &mut bindings,
+        &mut shortcuts,
+        &pads,
+        &inputs(&keyboard, &hub),
+    );
     xbox.press(nes_b.code);
     assert_eq!(
         Some(DialogEvent::Asked),
-        step(&mut model, &mut bindings, &mut shortcuts, &pads, &inputs(&keyboard, &hub))
+        step(
+            &mut model,
+            &mut bindings,
+            &mut shortcuts,
+            &pads,
+            &inputs(&keyboard, &hub)
+        )
     );
     let before = bindings.type_set(PadType::Xbox).get_action(InputAction::A);
     assert_ne!(nes_b, before);
@@ -357,11 +387,26 @@ fn a_control_already_used_asks_and_keep_and_move_takes_it_from_the_other() {
 
     // "Try again" listens anew; a free button is bound at once.
     model.retry_capture();
-    assert_eq!(Some(&DialogState::Listening), model.capture().map(|d| d.state()));
-    step(&mut model, &mut bindings, &mut shortcuts, &pads, &inputs(&keyboard, &hub));
+    assert_eq!(
+        Some(&DialogState::Listening),
+        model.capture().map(capture::CaptureDialog::state)
+    );
+    step(
+        &mut model,
+        &mut bindings,
+        &mut shortcuts,
+        &pads,
+        &inputs(&keyboard, &hub),
+    );
     xbox.press(pad_map::LEFT_STICK);
     assert!(matches!(
-        step(&mut model, &mut bindings, &mut shortcuts, &pads, &inputs(&keyboard, &hub)),
+        step(
+            &mut model,
+            &mut bindings,
+            &mut shortcuts,
+            &pads,
+            &inputs(&keyboard, &hub)
+        ),
         Some(DialogEvent::Bound(_))
     ));
     assert_eq!(
@@ -372,9 +417,21 @@ fn a_control_already_used_asks_and_keep_and_move_takes_it_from_the_other() {
 
     // "Keep and move": NES A takes the button, NES B has none left.
     assert!(model.begin_capture(InputAction::A, &bindings, &hub));
-    step(&mut model, &mut bindings, &mut shortcuts, &pads, &inputs(&keyboard, &hub));
+    step(
+        &mut model,
+        &mut bindings,
+        &mut shortcuts,
+        &pads,
+        &inputs(&keyboard, &hub),
+    );
     xbox.press(nes_b.code);
-    step(&mut model, &mut bindings, &mut shortcuts, &pads, &inputs(&keyboard, &hub));
+    step(
+        &mut model,
+        &mut bindings,
+        &mut shortcuts,
+        &pads,
+        &inputs(&keyboard, &hub),
+    );
     assert!(model.keep_and_move(&mut bindings, &mut shortcuts, &pads));
     assert!(model.capture().is_none());
     let set = bindings.type_set(PadType::Xbox);
@@ -388,21 +445,44 @@ fn a_control_already_used_asks_and_keep_and_move_takes_it_from_the_other() {
         .get_action(InputAction::FAST_FORWARD);
     assert_eq!(PhysicalControl::trigger(pad_map::RIGHT_TRIGGER), fast);
     assert!(model.begin_capture(InputAction::B, &bindings, &hub));
-    step(&mut model, &mut bindings, &mut shortcuts, &pads, &inputs(&keyboard, &hub));
+    step(
+        &mut model,
+        &mut bindings,
+        &mut shortcuts,
+        &pads,
+        &inputs(&keyboard, &hub),
+    );
     xbox.trigger(pad_map::RIGHT_TRIGGER, 1.0);
     assert_eq!(
         Some(DialogEvent::Asked),
-        step(&mut model, &mut bindings, &mut shortcuts, &pads, &inputs(&keyboard, &hub))
+        step(
+            &mut model,
+            &mut bindings,
+            &mut shortcuts,
+            &pads,
+            &inputs(&keyboard, &hub)
+        )
     );
     let Some(DialogState::Conflict { found, .. }) = model.capture().map(|d| d.state().clone())
     else {
         panic!("the dialog asks");
     };
-    assert_eq!(vec!["Fast forward".to_owned()], found.iter().map(|c| c.who.clone()).collect::<Vec<_>>());
+    assert_eq!(
+        vec!["Fast forward".to_owned()],
+        found.iter().map(|c| c.who.clone()).collect::<Vec<_>>()
+    );
     model.cancel_capture();
     assert!(!model.keep_and_move(&mut bindings, &mut shortcuts, &pads));
-    assert_eq!(fast, bindings.type_set(PadType::Xbox).get_action(InputAction::FAST_FORWARD));
-    assert!(!bindings.type_set(PadType::Xbox).get_action(InputAction::B).is_bound());
+    assert_eq!(
+        fast,
+        bindings
+            .type_set(PadType::Xbox)
+            .get_action(InputAction::FAST_FORWARD)
+    );
+    assert!(!bindings
+        .type_set(PadType::Xbox)
+        .get_action(InputAction::B)
+        .is_bound());
     assert!(shortcuts.is_empty());
 }
 
@@ -432,7 +512,13 @@ fn a_shortcut_key_conflicts_with_the_menu_shortcuts_and_the_keyboard_sets() {
     let free = chord(Key::F9, control);
     assert!(capture::conflicts(&target, &free, &bindings, &pads).is_empty());
     let mut shortcuts = String::new();
-    assert!(capture::apply(&target, &free, &mut bindings, &mut shortcuts, &pads));
+    assert!(capture::apply(
+        &target,
+        &free,
+        &mut bindings,
+        &mut shortcuts,
+        &pads
+    ));
     menu_shortcuts::set_overrides(&shortcuts);
     assert_eq!(
         vec![(
@@ -449,16 +535,31 @@ fn a_shortcut_key_conflicts_with_the_menu_shortcuts_and_the_keyboard_sets() {
     // The same chord for another action: the first one is named, and loses it when moved.
     let other = CaptureTarget::ShortcutChord { action: reset };
     let found = capture::conflicts(&other, &free, &bindings, &pads);
-    assert_eq!(vec![pause.label()], found.iter().map(|c| c.who.clone()).collect::<Vec<_>>());
+    assert_eq!(
+        vec![pause.label()],
+        found.iter().map(|c| c.who.clone()).collect::<Vec<_>>()
+    );
     let mut model = ControlsModel::new();
     let mut keyboard = FakeKeyboard::default();
     assert!(model.begin(other, &bindings, &hub));
-    step(&mut model, &mut bindings, &mut shortcuts, &pads, &inputs(&keyboard, &hub));
+    step(
+        &mut model,
+        &mut bindings,
+        &mut shortcuts,
+        &pads,
+        &inputs(&keyboard, &hub),
+    );
     keyboard.press(Key::ControlLeft.code());
     keyboard.press(Key::F9.code());
     assert_eq!(
         Some(DialogEvent::Asked),
-        step(&mut model, &mut bindings, &mut shortcuts, &pads, &inputs(&keyboard, &hub))
+        step(
+            &mut model,
+            &mut bindings,
+            &mut shortcuts,
+            &pads,
+            &inputs(&keyboard, &hub)
+        )
     );
     assert!(model.keep_and_move(&mut bindings, &mut shortcuts, &pads));
     menu_shortcuts::set_overrides(&shortcuts);
@@ -533,13 +634,33 @@ fn a_pad_shortcut_is_bound_alone_or_with_the_hotkey_for_a_type_or_one_pad() {
         &bindings,
         &hub
     ));
-    assert!(model.capture().is_some_and(|dialog| dialog.takes_combinations()));
-    step(&mut model, &mut bindings, &mut shortcuts, &pads, &inputs(&keyboard, &hub));
+    assert!(model
+        .capture()
+        .is_some_and(capture::CaptureDialog::takes_combinations));
+    step(
+        &mut model,
+        &mut bindings,
+        &mut shortcuts,
+        &pads,
+        &inputs(&keyboard, &hub),
+    );
     xbox.press(pad_map::GUIDE);
-    step(&mut model, &mut bindings, &mut shortcuts, &pads, &inputs(&keyboard, &hub));
+    step(
+        &mut model,
+        &mut bindings,
+        &mut shortcuts,
+        &pads,
+        &inputs(&keyboard, &hub),
+    );
     xbox.press(pad_map::LEFT_STICK);
     assert!(matches!(
-        step(&mut model, &mut bindings, &mut shortcuts, &pads, &inputs(&keyboard, &hub)),
+        step(
+            &mut model,
+            &mut bindings,
+            &mut shortcuts,
+            &pads,
+            &inputs(&keyboard, &hub)
+        ),
         Some(DialogEvent::Bound(_))
     ));
     assert_eq!(
@@ -628,7 +749,11 @@ fn a_trigger_is_a_device_and_a_control_and_follows_the_device_that_aims() {
     assert_eq!(Some("Xbox Controller"), pads.assigned_identity(0));
     assert_eq!(
         Some(TriggerBinding::aim_pad(button(pad_map::SOUTH))),
-        capture::trigger_of(&config, &pad("Xbox Controller", button(pad_map::SOUTH)), &pads)
+        capture::trigger_of(
+            &config,
+            &pad("Xbox Controller", button(pad_map::SOUTH)),
+            &pads
+        )
     );
     // Another pad, a key, a gun, the mouse: that precise device.
     assert_eq!(
@@ -674,7 +799,11 @@ fn a_trigger_is_a_device_and_a_control_and_follows_the_device_that_aims() {
     );
     assert_eq!(
         Some(TriggerBinding::aim_mouse(MOUSE_RIGHT)),
-        capture::trigger_of(&ZapperConfig::default(), &Captured::Mouse(MOUSE_RIGHT), &pads)
+        capture::trigger_of(
+            &ZapperConfig::default(),
+            &Captured::Mouse(MOUSE_RIGHT),
+            &pads
+        )
     );
 
     // The table: device tag and control, two triggers at most.
@@ -702,7 +831,13 @@ fn a_trigger_is_a_device_and_a_control_and_follows_the_device_that_aims() {
         action: ZapperAction::Trigger,
         index: 1,
     };
-    assert!(capture::apply(&second, &gun, &mut bindings, &mut shortcuts, &pads));
+    assert!(capture::apply(
+        &second,
+        &gun,
+        &mut bindings,
+        &mut shortcuts,
+        &pads
+    ));
     let third = CaptureTarget::Trigger {
         slot: ZapperSlot::Main,
         action: ZapperAction::Trigger,
@@ -776,7 +911,10 @@ fn the_pad_and_axis_choices_name_what_they_are() {
             "Xbox Controller",
             "Flight Stick"
         ],
-        choices.iter().map(|choice| choice.label.as_str()).collect::<Vec<_>>()
+        choices
+            .iter()
+            .map(|choice| choice.label.as_str())
+            .collect::<Vec<_>>()
     );
     assert_eq!(PadRef::Player(0), choices[0].pad);
     // A precise pad that is unplugged stays in the list, marked.
@@ -788,7 +926,10 @@ fn the_pad_and_axis_choices_name_what_they_are() {
     // The axes of a pad with a mapping have names, triggers included.
     config.pad = PadRef::Player(0);
     let device = accessories::aiming_pad(&config, &pads, &hub);
-    assert_eq!(Some("Xbox Controller"), device.map(|device| device.identity()));
+    assert_eq!(
+        Some("Xbox Controller"),
+        device.map(zax_platform::input::GamepadDevice::identity)
+    );
     let axes = accessories::axis_choices(device);
     assert_eq!(
         vec![
@@ -799,7 +940,9 @@ fn the_pad_and_axis_choices_name_what_they_are() {
             "Axis 4 \u{b7} left trigger (L2)",
             "Axis 5 \u{b7} right trigger (R2)"
         ],
-        axes.iter().map(|(_, name)| name.as_str()).collect::<Vec<_>>()
+        axes.iter()
+            .map(|(_, name)| name.as_str())
+            .collect::<Vec<_>>()
     );
     // Those of a pad without one are numbers.
     config.pad = PadRef::Pad("Flight Stick".to_owned());
@@ -816,7 +959,10 @@ fn the_pad_and_axis_choices_name_what_they_are() {
     let (selected, choices) = accessories::raw_choices(&config, &devices);
     assert_eq!(
         vec!["Every gun and mouse", "Gun", "old-gun (unplugged)"],
-        choices.iter().map(|(_, name)| name.as_str()).collect::<Vec<_>>()
+        choices
+            .iter()
+            .map(|(_, name)| name.as_str())
+            .collect::<Vec<_>>()
     );
     assert_eq!(2, selected);
     assert!(accessories::has_zone(AimMode::StickRelative));
@@ -839,7 +985,10 @@ fn the_stick_view_and_the_detection_follow_the_aiming_pad() {
     // At rest: the middle. Inside the dead zone: seen, but not aimed with.
     let device = accessories::aiming_pad(&config, &pads, &hub);
     let rest = accessories::stick_view(&config, device);
-    assert_eq!(([0.0, 0.0], [0.0, 0.0], 0.3), (rest.position, rest.aim, rest.dead_zone));
+    assert_eq!(
+        ([0.0, 0.0], [0.0, 0.0], 0.3),
+        (rest.position, rest.aim, rest.dead_zone)
+    );
     xbox.axis(pad_map::LEFT_STICK_X, 1.0);
     let right = accessories::stick_view(&config, device);
     assert!(right.position[0] > 0.9 && right.aim[0] > 0.9, "{right:?}");
@@ -855,7 +1004,10 @@ fn the_stick_view_and_the_detection_follow_the_aiming_pad() {
     let mut model = ControlsModel::new();
     model.go_to(ControlsSection::Accessories);
     model.begin_detection(ZapperSlot::Main, device.expect("the pad"));
-    assert_eq!(Some(DetectionStep::PushRight), model.detection(ZapperSlot::Main));
+    assert_eq!(
+        Some(DetectionStep::PushRight),
+        model.detection(ZapperSlot::Main)
+    );
     assert_eq!(None, model.detection(ZapperSlot::Second));
     assert!(model.holds_devices(&inputs(&FakeKeyboard::default(), &hub)));
     assert_eq!(
@@ -903,18 +1055,29 @@ fn a_gun_is_calibrated_on_the_four_corners_of_the_window() {
     let mut model = ControlsModel::new();
     model.begin_calibration(ZapperSlot::Main, "gun-path");
     assert!(model.fullscreen());
-    let reported = [[110.0, 70.0], [1300.0, 60.0], [1350.0, 700.0], [90.0, 740.0]];
+    let reported = [
+        [110.0, 70.0],
+        [1300.0, 60.0],
+        [1350.0, 700.0],
+        [90.0, 740.0],
+    ];
 
     // The click that started it is not a shot; a device that reports no point is not one.
     assert!(!model.update_calibration(&mut bindings, Some(reported[0]), true, window));
     assert!(!model.update_calibration(&mut bindings, Some(reported[0]), false, window));
     assert!(!model.update_calibration(&mut bindings, None, true, window));
     assert!(!model.update_calibration(&mut bindings, None, false, window));
-    assert_eq!(Some(0), model.calibration.as_ref().map(CalibrationFlow::corner));
+    assert_eq!(
+        Some(0),
+        model.calibration.as_ref().map(CalibrationFlow::corner)
+    );
     assert_eq!("top left", accessories::corner_name(0));
 
     for (index, point) in reported.into_iter().enumerate() {
-        assert_eq!(Some(index), model.calibration.as_ref().map(CalibrationFlow::corner));
+        assert_eq!(
+            Some(index),
+            model.calibration.as_ref().map(CalibrationFlow::corner)
+        );
         let done = model.update_calibration(&mut bindings, Some(point), true, window);
         assert_eq!(index == 3, done);
         // Held: one shot only.
@@ -922,10 +1085,15 @@ fn a_gun_is_calibrated_on_the_four_corners_of_the_window() {
         model.update_calibration(&mut bindings, Some(point), false, window);
     }
     assert!(model.calibration.is_none());
-    let calibration = bindings.gun_calibration("gun-path").expect("kept for the gun");
+    let calibration = bindings
+        .gun_calibration("gun-path")
+        .expect("kept for the gun");
     assert_eq!(window, calibration.target);
     let [x, y] = calibration.apply(reported[2]);
-    assert!((x - 1380.0).abs() < 0.5 && (y - 770.0).abs() < 0.5, "{x} {y}");
+    assert!(
+        (x - 1380.0).abs() < 0.5 && (y - 770.0).abs() < 0.5,
+        "{x} {y}"
+    );
 
     // Four shots at the same place enclose nothing: the flow starts again and says so.
     let mut flow = CalibrationFlow::new(ZapperSlot::Second, "other".to_owned());
@@ -1018,13 +1186,19 @@ fn the_aim_test_aims_as_the_zapper_is_set_and_marks_each_shot() {
     assert!(picture[1] + picture[3] <= 720.0 - 64.0);
     let point = accessories::point_of_pixel(picture, [128.0, 120.0]);
     assert!((point[0] - 640.0).abs() < 0.01);
-    assert_eq!(Some([128, 120]), accessories::pixel_of_point(picture, point));
+    assert_eq!(
+        Some([128, 120]),
+        accessories::pixel_of_point(picture, point)
+    );
     assert_eq!(None, accessories::pixel_of_point(picture, [0.0, 0.0]));
     assert_eq!(
         Some([255, 239]),
         accessories::pixel_of_point(
             picture,
-            [picture[0] + picture[2] - 0.01, picture[1] + picture[3] - 0.01]
+            [
+                picture[0] + picture[2] - 0.01,
+                picture[1] + picture[3] - 0.01
+            ]
         )
     );
 
@@ -1078,7 +1252,10 @@ fn the_shortcuts_page_groups_searches_and_marks_what_a_zapper_moves() {
     let (now, with_zapper) = shortcuts::tables(&bindings, &column, Some(0), [false, false]);
     let page = shortcuts::lines(&now, &with_zapper, "");
     assert_eq!(6, page.len(), "every group has shortcuts");
-    assert!(page.iter().flat_map(|(_, lines)| lines).all(|line| line.badge.is_none()));
+    assert!(page
+        .iter()
+        .flat_map(|(_, lines)| lines)
+        .all(|line| line.badge.is_none()));
     assert_eq!(MenuRule::OnRelease, now.menu_rule);
     assert_eq!(
         "Now: the console menu opens when Guide, pressed alone, is let go (Guide + control is a combination).",
@@ -1111,7 +1288,10 @@ fn the_shortcuts_page_groups_searches_and_marks_what_a_zapper_moves() {
         .find(|line| line.row.input == Some(InputAction::FAST_FORWARD))
         .expect("the fast forward");
     assert!(fast.row.moved());
-    assert!(fast.badge.as_deref().is_some_and(|badge| badge.ends_with("in this game")));
+    assert!(fast
+        .badge
+        .as_deref()
+        .is_some_and(|badge| badge.ends_with("in this game")));
     assert_eq!(MenuRule::DoublePress, now.menu_rule);
 
     // The search leaves out the groups it finds nothing in; a search that finds nothing, all.
@@ -1130,7 +1310,8 @@ fn the_buttons_of_a_shortcut_clear_it_put_its_default_back_and_reset_the_layout(
         pad_type: PadType::Xbox,
         identity: None,
     };
-    let table = |bindings: &InputBindings| shortcuts::tables(bindings, &column, None, [false, false]).0;
+    let table =
+        |bindings: &InputBindings| shortcuts::tables(bindings, &column, None, [false, false]).0;
     let mut text = String::new();
 
     // A shortcut of the bindings: its key and its pad control.
@@ -1141,15 +1322,30 @@ fn the_buttons_of_a_shortcut_clear_it_put_its_default_back_and_reset_the_layout(
     let default_key = bindings.keyboard(0).get_action(InputAction::FAST_FORWARD);
     assert!(!shortcuts::keyboard_changed(&row, &bindings));
     shortcuts::clear_keyboard(&row, &mut bindings, &mut text);
-    assert!(!bindings.keyboard(0).get_action(InputAction::FAST_FORWARD).is_bound());
-    assert!(shortcuts::keyboard_changed(&row, &bindings) == default_key.is_bound());
+    assert!(!bindings
+        .keyboard(0)
+        .get_action(InputAction::FAST_FORWARD)
+        .is_bound());
+    assert_eq!(
+        default_key.is_bound(),
+        shortcuts::keyboard_changed(&row, &bindings)
+    );
     shortcuts::default_keyboard(&row, &mut bindings, &mut text);
-    assert_eq!(default_key, bindings.keyboard(0).get_action(InputAction::FAST_FORWARD));
+    assert_eq!(
+        default_key,
+        bindings.keyboard(0).get_action(InputAction::FAST_FORWARD)
+    );
 
     let default_pad = shortcuts::default_pad(&row, &bindings, PadType::Xbox);
-    assert_eq!(PhysicalControl::trigger(pad_map::RIGHT_TRIGGER), default_pad);
+    assert_eq!(
+        PhysicalControl::trigger(pad_map::RIGHT_TRIGGER),
+        default_pad
+    );
     shortcuts::set_pad(&row, &mut bindings, &column, PhysicalControl::NONE);
-    assert!(!bindings.type_set(PadType::Xbox).get_action(InputAction::FAST_FORWARD).is_bound());
+    assert!(!bindings
+        .type_set(PadType::Xbox)
+        .get_action(InputAction::FAST_FORWARD)
+        .is_bound());
     shortcuts::set_pad(
         &row,
         &mut bindings,
@@ -1158,7 +1354,9 @@ fn the_buttons_of_a_shortcut_clear_it_put_its_default_back_and_reset_the_layout(
     );
     assert_eq!(
         button(pad_map::LEFT_STICK).with_hotkey(true),
-        bindings.type_set(PadType::Xbox).get_action(InputAction::FAST_FORWARD)
+        bindings
+            .type_set(PadType::Xbox)
+            .get_action(InputAction::FAST_FORWARD)
     );
 
     // A menu shortcut: left without a key, then back on its default.
@@ -1186,7 +1384,10 @@ fn the_buttons_of_a_shortcut_clear_it_put_its_default_back_and_reset_the_layout(
     });
     shortcuts::reset_layout(&mut bindings, &mut text, PadType::Xbox);
     assert!(text.is_empty());
-    assert_eq!(default_key, bindings.keyboard(0).get_action(InputAction::FAST_FORWARD));
+    assert_eq!(
+        default_key,
+        bindings.keyboard(0).get_action(InputAction::FAST_FORWARD)
+    );
     let set = bindings.type_set(PadType::Xbox);
     assert_eq!(default_pad, set.get_action(InputAction::FAST_FORWARD));
     assert_eq!(button(pad_map::LEFT_STICK), set.get_action(InputAction::A));
@@ -1226,7 +1427,11 @@ fn every_text_of_the_new_sections_is_in_both_languages() {
                 .map(capture::zapper_action_name),
         );
         texts.extend((0..4).map(capture::mouse_button_name));
-        for rule in [MenuRule::OnPress, MenuRule::OnRelease, MenuRule::DoublePress] {
+        for rule in [
+            MenuRule::OnPress,
+            MenuRule::OnRelease,
+            MenuRule::DoublePress,
+        ] {
             texts.push(shortcuts::menu_rule_text(rule));
         }
         for key in [
@@ -1322,11 +1527,23 @@ fn every_text_of_the_new_sections_is_in_both_languages() {
         }
     }
     let _scope = UiLanguageScope::new(UiLanguage::French);
-    assert_eq!("Gâchette", capture::zapper_action_name(ZapperAction::Trigger));
-    assert_eq!("Tir hors écran", capture::zapper_action_name(ZapperAction::Offscreen));
-    assert_eq!("Joystick absolu", accessories::mode_name(AimMode::StickAbsolute));
+    assert_eq!(
+        "Gâchette",
+        capture::zapper_action_name(ZapperAction::Trigger)
+    );
+    assert_eq!(
+        "Tir hors écran",
+        capture::zapper_action_name(ZapperAction::Offscreen)
+    );
+    assert_eq!(
+        "Joystick absolu",
+        accessories::mode_name(AimMode::StickAbsolute)
+    );
     assert_eq!("Garder et déplacer", strings::get("controls.capture.keep"));
-    assert_eq!("Axe 0 \u{b7} stick gauche X", accessories::axis_name(0, true));
+    assert_eq!(
+        "Axe 0 \u{b7} stick gauche X",
+        accessories::axis_name(0, true)
+    );
     assert_eq!(
         "Disposition RetroArch par défaut",
         strings::get("controls.shortcuts.reset_layout")
@@ -1344,7 +1561,10 @@ fn the_former_windows_are_gone_and_their_ways_in_open_the_controls_window() {
     harness.draw();
     assert!(harness.ui.state.controls);
     assert_eq!(ControlsSection::Pads, harness.ui.controls.section);
-    assert_eq!(Some(UiCommand::ShowControls), harness.ui.take_console_request());
+    assert_eq!(
+        Some(UiCommand::ShowControls),
+        harness.ui.take_console_request()
+    );
     harness.ui.run_ui_command(UiCommand::CloseWindows);
     assert!(!harness.ui.state.any_window_open());
 
@@ -1353,7 +1573,10 @@ fn the_former_windows_are_gone_and_their_ways_in_open_the_controls_window() {
     harness.draw();
     assert!(harness.ui.state.controls);
     assert_eq!(ControlsSection::Shortcuts, harness.ui.controls.section);
-    assert_eq!(Some(UiCommand::ShowControls), harness.ui.take_console_request());
+    assert_eq!(
+        Some(UiCommand::ShowControls),
+        harness.ui.take_console_request()
+    );
 
     // The menu bar has one entry for everything that is a control, and none that sets a port.
     harness.ui.menu_bar = MenuBarModel::new();
@@ -1362,7 +1585,12 @@ fn the_former_windows_are_gone_and_their_ways_in_open_the_controls_window() {
         for item in &menu.items {
             assert_ne!(Some(Command::ShowKeyConfig), item.command, "{}", item.label);
             assert_ne!(Some(Command::SetPortType), item.command, "{}", item.label);
-            assert_ne!(Some(UiCommand::ShowShortcuts), item.ui_command, "{}", item.label);
+            assert_ne!(
+                Some(UiCommand::ShowShortcuts),
+                item.ui_command,
+                "{}",
+                item.label
+            );
             if item.ui_command == Some(UiCommand::ShowControls) {
                 controls += 1;
             }
@@ -1429,7 +1657,12 @@ fn the_new_sections_the_dialog_and_the_fullscreen_screens_draw_in_both_languages
             harness.draw_frames(3);
             assert_eq!(
                 Some(1),
-                harness.ui.controls.aim_test.as_ref().map(|test| test.shots.len())
+                harness
+                    .ui
+                    .controls
+                    .aim_test
+                    .as_ref()
+                    .map(|test| test.shots.len())
             );
             assert!(harness.input.capture_in_progress());
             xbox.release_all();
@@ -1441,7 +1674,10 @@ fn the_new_sections_the_dialog_and_the_fullscreen_screens_draw_in_both_languages
             assert!(harness.ui.state.controls);
 
             // The calibration screen, left with Escape.
-            harness.ui.controls.begin_calibration(ZapperSlot::Main, "gun-path");
+            harness
+                .ui
+                .controls
+                .begin_calibration(ZapperSlot::Main, "gun-path");
             harness.draw_frames(2);
             assert!(harness.ui.controls.fullscreen());
             harness.keyboard.press(Key::Escape.code());
@@ -1484,7 +1720,11 @@ fn the_new_sections_the_dialog_and_the_fullscreen_screens_draw_in_both_languages
         xbox.press(nes_b.code);
         harness.draw_frames(2);
         assert!(matches!(
-            harness.ui.controls.capture().map(|dialog| dialog.state()),
+            harness
+                .ui
+                .controls
+                .capture()
+                .map(capture::CaptureDialog::state),
             Some(DialogState::Conflict { .. })
         ));
         xbox.release_all();
@@ -1512,7 +1752,12 @@ fn the_new_sections_the_dialog_and_the_fullscreen_screens_draw_in_both_languages
                 TriggerDevice::Keyboard,
                 TriggerControl::Physical(PhysicalControl::key(Key::Space.code()))
             )],
-            harness.input.bindings().zapper(ZapperSlot::Main).actions().trigger
+            harness
+                .input
+                .bindings()
+                .zapper(ZapperSlot::Main)
+                .actions()
+                .trigger
         );
         harness.keyboard.release_all();
         harness.draw_frames(2);

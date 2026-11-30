@@ -13,9 +13,7 @@ use zax_platform::input::{
 
 use super::capture::{aiming_identity, mouse_button_name, zapper_action_name};
 use crate::input::gamepad_assignment::GamepadAssignment;
-use crate::input::zapper_aim::{
-    self, AimFrame, AimTarget, RawDevices, ZapperAim, ZapperAimer,
-};
+use crate::input::zapper_aim::{self, AimFrame, AimTarget, RawDevices, ZapperAim, ZapperAimer};
 use crate::input::zapper_config::{
     axis_count, axis_value, AimMode, AimZone, DetectionStep, GunCalibration, ModeFamily, PadRef,
     TriggerBinding, TriggerControl, TriggerDevice, ZapperAction, ZapperConfig, ZapperSlot, CORNERS,
@@ -133,7 +131,10 @@ pub fn pad_choices(
         }
     }
     if let PadRef::Pad(identity) = &config.pad {
-        if !choices.iter().any(|choice| same_pad(&choice.pad, &config.pad)) {
+        if !choices
+            .iter()
+            .any(|choice| same_pad(&choice.pad, &config.pad))
+        {
             choices.push(PadChoice {
                 pad: config.pad.clone(),
                 label: text_with("controls.player.unplugged", &[identity]),
@@ -243,15 +244,17 @@ pub fn detection_text(step: DetectionStep) -> String {
 /// every mouse and gun together, each device found, and the device chosen when it is not there.
 /// Each as its path (empty for all of them) and its name.
 #[must_use]
-pub fn raw_choices(config: &ZapperConfig, devices: &[RawMouseInfo]) -> (usize, Vec<(String, String)>) {
+pub fn raw_choices(
+    config: &ZapperConfig,
+    devices: &[RawMouseInfo],
+) -> (usize, Vec<(String, String)>) {
     let mut choices = vec![(String::new(), text("controls.zapper.raw.all"))];
     choices.extend(
         devices
             .iter()
             .map(|device| (device.id.clone(), device.name.clone())),
     );
-    if !config.raw_device.is_empty()
-        && !devices.iter().any(|device| device.id == config.raw_device)
+    if !config.raw_device.is_empty() && !devices.iter().any(|device| device.id == config.raw_device)
     {
         choices.push((
             config.raw_device.clone(),
@@ -282,7 +285,10 @@ fn pad_tag(identity: &str, hub: &dyn GamepadHub) -> String {
     hub.devices()
         .iter()
         .find(|device| device.identity().eq_ignore_ascii_case(identity))
-        .map_or_else(|| identity.to_owned(), |device| device.display_name().to_owned())
+        .map_or_else(
+            || identity.to_owned(),
+            |device| device.display_name().to_owned(),
+        )
 }
 
 fn raw_tag(path: &str, raw: &[RawMouseInfo]) -> String {
@@ -300,7 +306,11 @@ fn player_tag(player: usize) -> String {
 
 /// The device of `trigger` of the Zapper `config`, as its tag names it.
 #[must_use]
-pub fn device_tag(trigger: &TriggerBinding, config: &ZapperConfig, context: &TagContext<'_>) -> String {
+pub fn device_tag(
+    trigger: &TriggerBinding,
+    config: &ZapperConfig,
+    context: &TagContext<'_>,
+) -> String {
     match &trigger.device {
         TriggerDevice::AimDevice => match config.mode {
             AimMode::System => text("controls.tag.mouse"),

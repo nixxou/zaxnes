@@ -8,14 +8,14 @@
 
 use zax_platform::input::GamepadHub;
 
-use crate::ui::commands::UiCommand;
-use crate::ui::keys;
-use crate::ui::strings;
 use crate::emulation::commands::Command;
 use crate::input::gamepad_assignment::GamepadAssignment;
 use crate::input::input_action::{self, InputAction};
 use crate::input::rebinding_session::{PadAccess, RebindingSession};
 use crate::input::{BindingDeviceKind, BindingSet, BindingTarget, InputBindings};
+use crate::ui::commands::UiCommand;
+use crate::ui::keys;
+use crate::ui::strings;
 
 /// One line of the window: the thing to bind and whose bindings it edits.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -143,10 +143,7 @@ impl KeyConfigModel {
             .filter(|command| !COMMANDS_NEEDING_ARGUMENTS.contains(command))
             .map(|command| command_row(command.name(), strings::get(&command.label_key())))
             .chain(UiCommand::ALL.iter().map(|command| {
-                command_row(
-                    command.name(),
-                    strings::get(&keys::command(command.name())),
-                )
+                command_row(command.name(), strings::get(&keys::command(command.name())))
             }))
             .collect();
         self.sections = vec![

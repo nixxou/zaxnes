@@ -23,6 +23,7 @@ const STICK_VIEW: f32 = 110.0;
 
 /// What a Zapper's page asks for beyond its settings, carried out once it is drawn.
 #[derive(Default)]
+#[allow(clippy::struct_excessive_bools)] // one flag per button of the page
 struct Asked {
     detect: bool,
     cancel_detection: bool,
@@ -225,7 +226,8 @@ fn draw_raw(
         {
             ui.text_colored(ACCENT, strings::get("controls.zapper.calibrated"));
             ui.same_line();
-            asked.forget_calibration = ui.small_button(strings::get("controls.zapper.calibration.forget"));
+            asked.forget_calibration =
+                ui.small_button(strings::get("controls.zapper.calibration.forget"));
         } else {
             ui.text_disabled(strings::get("controls.zapper.not_calibrated"));
         }
@@ -268,9 +270,12 @@ fn draw_stick(
     let axes = accessories::axis_choices(device);
     let standard = device.is_none_or(zax_platform::input::GamepadDevice::is_standard);
     ui.group(|| {
-        for (which, label) in ["controls.zapper.axis.horizontal", "controls.zapper.axis.vertical"]
-            .into_iter()
-            .enumerate()
+        for (which, label) in [
+            "controls.zapper.axis.horizontal",
+            "controls.zapper.axis.vertical",
+        ]
+        .into_iter()
+        .enumerate()
         {
             let _id = ui.push_id_usize(which);
             let current = config.axes[which].index;
@@ -295,17 +300,14 @@ fn draw_stick(
                 &mut config.axes[which].invert,
             );
         }
-        match model.detection(slot) {
-            Some(step) => {
-                ui.text_colored(ACCENT, accessories::detection_text(step));
-                ui.same_line();
-                asked.cancel_detection = ui.small_button(strings::get("controls.capture.cancel"));
-            }
-            None => {
-                let disabled = ui.begin_disabled(device.is_none());
-                asked.detect = ui.button(strings::get("controls.zapper.detect"));
-                drop(disabled);
-            }
+        if let Some(step) = model.detection(slot) {
+            ui.text_colored(ACCENT, accessories::detection_text(step));
+            ui.same_line();
+            asked.cancel_detection = ui.small_button(strings::get("controls.capture.cancel"));
+        } else {
+            let disabled = ui.begin_disabled(device.is_none());
+            asked.detect = ui.button(strings::get("controls.zapper.detect"));
+            drop(disabled);
         }
         ui.set_next_item_width(COMBO_WIDTH - 60.0);
         ui.slider(

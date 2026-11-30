@@ -12,8 +12,7 @@ use zax_platform::input::{labels, GamepadHub, Key, PadType, PhysicalControl};
 
 use super::{nes_button_name, PadScope, PadTab, NES_BUTTONS};
 use crate::input::control_capture::{
-    CaptureInputs, CaptureSources, Captured, DeviceCapture, DeviceStep, KeyboardCapture,
-    PadCapture,
+    CaptureInputs, CaptureSources, Captured, DeviceCapture, DeviceStep, KeyboardCapture, PadCapture,
 };
 use crate::input::gamepad_assignment::GamepadAssignment;
 use crate::input::input_action::{InputAction, PLAYER_COUNT};
@@ -89,7 +88,11 @@ impl CaptureTarget {
                 text_with("controls.capture.nes", &[&nes_button_name(*action)])
             }
             Self::Trigger { slot, action, .. } => {
-                format!("{} \u{b7} {}", zapper_name(*slot), zapper_action_name(*action))
+                format!(
+                    "{} \u{b7} {}",
+                    zapper_name(*slot),
+                    zapper_action_name(*action)
+                )
             }
             Self::ShortcutChord { action } => action.label(),
             Self::ShortcutKey { action } | Self::ShortcutPad { action, .. } => {
@@ -117,9 +120,13 @@ impl CaptureTarget {
             Self::ShortcutKey { .. } => Some(SetRef::Keyboard(0)),
             Self::ShortcutPad {
                 pad_type, identity, ..
-            } => Some(identity.as_ref().map_or(SetRef::Type(*pad_type), |identity| {
-                SetRef::Pad(identity.clone(), *pad_type)
-            })),
+            } => Some(
+                identity
+                    .as_ref()
+                    .map_or(SetRef::Type(*pad_type), |identity| {
+                        SetRef::Pad(identity.clone(), *pad_type)
+                    }),
+            ),
             Self::Trigger { .. } | Self::ShortcutChord { .. } => None,
         }
     }
@@ -173,10 +180,9 @@ impl SetRef {
     /// The set as a few words, when it is not the one being edited.
     fn name(&self) -> String {
         match self {
-            Self::Keyboard(player) => text_with(
-                "controls.capture.keyboard_of",
-                &[&(player + 1).to_string()],
-            ),
+            Self::Keyboard(player) => {
+                text_with("controls.capture.keyboard_of", &[&(player + 1).to_string()])
+            }
             Self::Type(pad_type) => super::pad_type_name(*pad_type),
             Self::Pad(identity, _) => identity.clone(),
         }
@@ -254,7 +260,10 @@ pub fn captured_text(bindings: &InputBindings, captured: &Captured) -> (String, 
 
 /// The identity of the pad that aims `config` now.
 #[must_use]
-pub fn aiming_identity<'a>(config: &'a ZapperConfig, pads: &'a GamepadAssignment) -> Option<&'a str> {
+pub fn aiming_identity<'a>(
+    config: &'a ZapperConfig,
+    pads: &'a GamepadAssignment,
+) -> Option<&'a str> {
     match &config.pad {
         PadRef::Player(player) => pads.assigned_identity(*player),
         PadRef::Pad(identity) => Some(identity),
@@ -436,7 +445,14 @@ pub fn conflicts(
 ) -> Vec<Conflict> {
     let own = target.binding_target();
     match (target, captured) {
-        (CaptureTarget::Trigger { slot, action, index }, _) => {
+        (
+            CaptureTarget::Trigger {
+                slot,
+                action,
+                index,
+            },
+            _,
+        ) => {
             let Some(binding) = trigger_of(bindings.zapper(*slot), captured, pads) else {
                 return Vec::new();
             };
@@ -561,7 +577,14 @@ pub fn apply(
     pads: &GamepadAssignment,
 ) -> bool {
     match (target, captured) {
-        (CaptureTarget::Trigger { slot, action, index }, _) => {
+        (
+            CaptureTarget::Trigger {
+                slot,
+                action,
+                index,
+            },
+            _,
+        ) => {
             let Some(binding) = trigger_of(bindings.zapper(*slot), captured, pads) else {
                 return false;
             };
@@ -699,7 +722,6 @@ impl CaptureDialog {
     pub(super) fn ask(&mut self, captured: Captured, found: Vec<Conflict>) {
         self.state = DialogState::Conflict { captured, found };
     }
-
 }
 
 /// "Keep and move": the answer to a conflict that binds the control here and takes it from the

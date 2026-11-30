@@ -48,6 +48,12 @@ impl ZaxUi {
             return;
         }
         let mut open = self.state.controls;
+        // Under the capture dialog the window stays behind it, even clicked.
+        let flags = if self.controls.capture().is_some() {
+            WindowFlags::NO_COLLAPSE | WindowFlags::NO_BRING_TO_FRONT_ON_FOCUS
+        } else {
+            WindowFlags::NO_COLLAPSE
+        };
         let window = ui
             .window(strings::get("controls.title"))
             .size(WINDOW_SIZE, Condition::FirstUseEver)
@@ -55,7 +61,7 @@ impl ZaxUi {
                 centre(ui, WINDOW_SIZE[0], WINDOW_SIZE[1]),
                 Condition::FirstUseEver,
             )
-            .flags(WindowFlags::NO_COLLAPSE)
+            .flags(flags)
             .opened(&mut open)
             .begin();
         if let Some(_window) = window {

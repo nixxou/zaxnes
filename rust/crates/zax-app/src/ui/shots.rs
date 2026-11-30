@@ -56,7 +56,10 @@ const DESKTOP_PLAN: [(&str, Screen); 25] = [
     ("options-retroachievements", Screen::OptionsAchievements),
     ("controles", Screen::Controls(ControlsSection::Overview)),
     ("controles-ce-jeu", Screen::Controls(ControlsSection::Game)),
-    ("controles-joueurs", Screen::Controls(ControlsSection::Players)),
+    (
+        "controles-joueurs",
+        Screen::Controls(ControlsSection::Players),
+    ),
     ("controles-touches", Screen::Controls(ControlsSection::Pads)),
     (
         "controles-accessoires",

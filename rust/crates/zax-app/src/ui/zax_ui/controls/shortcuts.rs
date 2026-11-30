@@ -2,7 +2,7 @@
 //! Hotkey button, the fixed rule, the search, then the groups with a keyboard column and a pad
 //! column. [`crate::ui::controls::shortcuts`] holds what it shows.
 
-use imgui::{ItemHoveredFlags, TableFlags, TreeNodeFlags, Ui};
+use imgui::{ItemHoveredFlags, TableColumnFlags, TableColumnSetup, TableFlags, TreeNodeFlags, Ui};
 use zax_platform::input::PhysicalControl;
 use zax_settings::catalogue::SettingId;
 use zax_settings::values::SettingValue;
@@ -15,7 +15,7 @@ use crate::input::key_layout::KeyLayout;
 use crate::ui::controls::capture::CaptureTarget;
 use crate::ui::controls::shortcuts::{self, Column, ShortcutLine};
 use crate::ui::controls::ControlsModel;
-use crate::ui::shortcut_table::{self, Activation, ShortcutTable};
+use crate::ui::shortcut_table::{self, Activation, ShortcutRow, ShortcutTable};
 use crate::ui::strings;
 use crate::ui::zax_ui::{play, UiFrame};
 
@@ -86,9 +86,18 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
             let Some(_table) = ui.begin_table_with_flags("##shortcuts", 3, flags) else {
                 continue;
             };
-            ui.table_setup_column(strings::get("controls.shortcuts.shortcut"));
-            ui.table_setup_column(strings::get("controls.shortcuts.keyboard"));
-            ui.table_setup_column(strings::get("controls.shortcuts.pad"));
+            // The same widths in every group, whatever its rows hold.
+            for (name, weight) in [
+                ("controls.shortcuts.shortcut", 2.0),
+                ("controls.shortcuts.keyboard", 2.0),
+                ("controls.shortcuts.pad", 2.4),
+            ] {
+                ui.table_setup_column_with(TableColumnSetup {
+                    flags: TableColumnFlags::WIDTH_STRETCH,
+                    init_width_or_weight: weight,
+                    ..TableColumnSetup::new(strings::get(name))
+                });
+            }
             ui.table_headers_row();
             for (index, line) in found.iter().enumerate() {
                 let _id = ui.push_id_usize(index);
@@ -104,45 +113,63 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
                     asked = Some(request);
                 }
                 ui.table_next_column();
-                if let Some(request) =
-                    draw_pad_cell(ui, frame, line, &now, &column, can_capture_pad, (group_index, index))
-                {
+                if let Some(request) = draw_pad_cell(
+                    ui,
+                    frame,
+                    line,
+                    &now,
+                    &column,
+                    can_capture_pad,
+                    (group_index, index),
+                ) {
                     asked = Some(request);
                 }
             }
         }
     });
 
-    let line_of = |group: usize, index: usize| {
-        groups
-            .get(group)
-            .and_then(|(_, found)| found.get(index))
-            .map(|line| line.row.clone())
-    };
+    if let Some(asked) = asked {
+        let row = |group: usize, index: usize| {
+            groups
+                .get(group)
+                .and_then(|(_, found)| found.get(index))
+                .map(|line| line.row.clone())
+        };
+        carry_out(model, frame, &column, asked, row);
+    }
+}
+
+/// Carries out what a row of the page asked for.
+fn carry_out(
+    model: &mut ControlsModel,
+    frame: &mut UiFrame<'_>,
+    column: &Column,
+    asked: Asked,
+    row: impl Fn(usize, usize) -> Option<ShortcutRow>,
+) {
     match asked {
-        None => {}
-        Some(Asked::Capture(target)) => {
+        Asked::Capture(target) => {
             model.begin(target, frame.input.bindings(), frame.hub);
         }
-        Some(Asked::ClearKeyboard(group, index)) => {
-            if let Some(row) = line_of(group, index) {
+        Asked::ClearKeyboard(group, index) => {
+            if let Some(row) = row(group, index) {
                 edit_with_shortcuts(frame, |bindings, text, _| {
                     shortcuts::clear_keyboard(&row, bindings, text);
                 });
             }
         }
-        Some(Asked::DefaultKeyboard(group, index)) => {
-            if let Some(row) = line_of(group, index) {
+        Asked::DefaultKeyboard(group, index) => {
+            if let Some(row) = row(group, index) {
                 edit_with_shortcuts(frame, |bindings, text, _| {
                     shortcuts::default_keyboard(&row, bindings, text);
                 });
             }
         }
-        Some(Asked::SetPad(group, index, control)) => {
-            if let Some(row) = line_of(group, index) {
+        Asked::SetPad(group, index, control) => {
+            if let Some(row) = row(group, index) {
                 frame
                     .input
-                    .edit(|bindings, _, _| shortcuts::set_pad(&row, bindings, &column, control));
+                    .edit(|bindings, _, _| shortcuts::set_pad(&row, bindings, column, control));
             }
         }
     }

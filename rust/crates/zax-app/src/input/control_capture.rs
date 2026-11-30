@@ -213,7 +213,11 @@ pub enum Captured {
         control: PhysicalControl,
     },
     /// A button (0 left, 1 right, 2 middle...) of a `RawInput` device.
-    Raw { id: String, name: String, button: u8 },
+    Raw {
+        id: String,
+        name: String,
+        button: u8,
+    },
     /// A button of the system mouse (0 left, 1 right, 2 middle).
     Mouse(u8),
 }
@@ -408,9 +412,9 @@ impl DeviceCapture {
             return DeviceStep::Cancelled;
         }
         let hotkey_held = |identity: &str| {
-            signals.iter().any(|signal| {
-                matches!(signal, Signal::Pad(own, _, true) if own == identity)
-            })
+            signals
+                .iter()
+                .any(|signal| matches!(signal, Signal::Pad(own, _, true) if own == identity))
         };
         let fresh = signals
             .iter()

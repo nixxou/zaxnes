@@ -1090,9 +1090,7 @@ impl ControlsModel {
     pub fn holds_devices(&mut self, inputs: &CaptureInputs<'_>) -> bool {
         if let Some((sources, captured)) = &self.tail {
             let held = match captured {
-                Some(captured) => {
-                    DeviceCapture::new(sources.clone()).still_held(captured, inputs)
-                }
+                Some(captured) => DeviceCapture::new(sources.clone()).still_held(captured, inputs),
                 None => inputs
                     .keyboard
                     .is_some_and(|keyboard| keyboard.is_down(Key::Escape.code())),
