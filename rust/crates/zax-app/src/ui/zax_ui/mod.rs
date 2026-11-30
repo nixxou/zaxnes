@@ -13,7 +13,6 @@ mod dialogs;
 mod hacks;
 mod key_config;
 mod menu;
-mod light_gun;
 mod shortcuts;
 pub use menu::shader_draws_2d;
 mod movie_bar;
@@ -375,9 +374,6 @@ impl ZaxUi {
         }
         if self.state.key_config {
             self.draw_key_config(ui, frame);
-        }
-        if self.state.light_gun {
-            self.draw_light_gun(ui, frame);
         }
         if std::mem::take(&mut self.controls_requested) {
             self.open_controls(frame.host.current_game_id().is_some());

@@ -66,9 +66,6 @@ enum Simple {
     Heading(&'static str),
     /// The button that puts the four knobs of the television back at rest.
     TvNeutral,
-    /// The button that opens the Zappers' window (lot CONTROLLER: the Zappers are no longer
-    /// settings; the Controls window takes this over).
-    LightGun,
 }
 
 /// The television's knobs (`video.tv_*`).
@@ -334,8 +331,6 @@ const PAGES: [Page; 9] = [
             s(Row(SettingId::UiShowFps)),
             a(Row(SettingId::UiProfiler)),
             a(Row(SettingId::UiEditorMode)),
-            s(Simple::Heading("group.light_gun")),
-            s(Simple::LightGun),
         ],
     },
     Page {
@@ -438,7 +433,6 @@ impl ZaxUi {
             match entry.item {
                 Simple::Row(id) | Simple::Folder(id) | Simple::Builtin(id) => ids.push(id),
                 Simple::WidescreenDefault => ids.push(SettingId::VideoWidescreen),
-                Simple::LightGun => {}
                 Simple::Signal => {
                     ids.extend([SettingId::VideoCompositeSignal, SettingId::VideoSignalKind]);
                 }
@@ -688,12 +682,6 @@ impl ZaxUi {
                     if shader {
                         ui.same_line();
                         ui.text_disabled(strings::get("menu.video.replaced_by_shader"));
-                    }
-                }
-                Simple::LightGun => {
-                    if ui.button(strings::get("zapper.open")) {
-                        self.state.light_gun = true;
-                        play(host, UiSound::Confirm);
                     }
                 }
                 Simple::Shortcuts => {
@@ -975,7 +963,6 @@ mod tests {
                     Simple::Signal => placed
                         .extend([SettingId::VideoCompositeSignal, SettingId::VideoSignalKind]),
                     Simple::Group(group) => placed.extend(group_ids(page.tab, group)),
-                    Simple::LightGun => {}
                     Simple::All => placed.extend(
                         LAYOUT
                             .iter()

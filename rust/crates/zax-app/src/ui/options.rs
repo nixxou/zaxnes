@@ -80,8 +80,6 @@ pub enum OptionsGroup {
     Region,
     /// What a player should not need: used on more than one tab.
     Advanced,
-    /// Lot LIGHTGUN: what aims the Zapper.
-    LightGun,
 }
 
 impl OptionsGroup {
@@ -102,7 +100,6 @@ impl OptionsGroup {
             Self::Style => keys::GROUP_STYLE,
             Self::Geometry => keys::GROUP_GEOMETRY,
             Self::Region => keys::GROUP_REGION,
-            Self::LightGun => keys::GROUP_LIGHT_GUN,
             Self::Advanced => keys::GROUP_ADVANCED,
         }
     }
