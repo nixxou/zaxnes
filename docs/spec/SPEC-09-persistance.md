@@ -86,6 +86,7 @@ Hors périmètre : la VR (les réglages VR sont listés, lus, conservés mais sa
 
 **REQ-PERS-012** (P2) — Réinitialisations automatiques : à chaque **fin de partie** (arrêt du jeu, changement de jeu, sortie), `emu.game_speed` DOIT revenir à 0 et `camera.smooth_time` à 0,4. À chaque **démarrage du programme** et à chaque chargement d'un jeu **différent** du précédent (avant le hook de démarrage), les types des ports d'entrée valent `Manette`/`Manette` (SPEC-08 REQ-INP-060, DEC-09-Q6, D).
 - Critère d'acceptation : vitesse réglée à +4 pendant une partie, revenir au menu → le curseur de vitesse affiche 0 ; un script met `Setting.SmoothTime = 0.7`, changer de jeu → 0,4.
+- **Lot CONTROLLER (P3, P4), Rust seulement** : les types des ports sont **recalculés à chaque lancement** d'un jeu (SPEC-08 REQ-INP-060 : choix du joueur pour ce jeu, borne VS., base de jeux, script du profil, défaut de la console) ; ils valent `Manette`/`Manette` pour un jeu dont aucune source ne parle. Seul le choix du joueur est persisté, par jeu, dans `games.json` (`gamePorts`).
 - Notes : par conséquent la vitesse persistée est en pratique toujours 0 au lancement suivant.
 
 **REQ-PERS-013** (P2) — Réglages dérivés : les membres de portée D DOIVENT être calculés ainsi :
