@@ -207,7 +207,11 @@ fn the_table_groups_every_shortcut_with_its_keys_and_its_pad_control() {
     assert!(order.windows(2).all(|pair| pair[0] <= pair[1]));
     // Every row has an identity of its own and a name.
     for (index, row) in table.rows.iter().enumerate() {
-        assert!(!row.name.is_empty() && !row.name.starts_with("shortcuts."), "{}", row.id);
+        assert!(
+            !row.name.is_empty() && !row.name.starts_with("shortcuts."),
+            "{}",
+            row.id
+        );
         assert!(
             table.rows[..index].iter().all(|other| other.id != row.id),
             "{}",
@@ -253,16 +257,25 @@ fn the_table_groups_every_shortcut_with_its_keys_and_its_pad_control() {
     let slot = table.row("state.save_current_slot").unwrap();
     assert_eq!(ShortcutGroup::States, slot.group);
     assert_eq!("F2", slot.keyboard[0].text);
-    assert_eq!(Some((Key::F2, menu_shortcuts::ShortcutModifiers::NONE)), slot.keyboard[0].chord);
+    assert_eq!(
+        Some((Key::F2, menu_shortcuts::ShortcutModifiers::NONE)),
+        slot.keyboard[0].chord
+    );
     assert!(slot.keyboard_editable && !slot.pad_editable && slot.pad.is_empty());
-    assert!(table.row("state.save_slot:3").is_some(), "each slot can be bound");
+    assert!(
+        table.row("state.save_slot:3").is_some(),
+        "each slot can be bound"
+    );
 
     // 3D camera: zoom on the shoulders and the fixed Page Up, the orbit on the right stick and
     // right Control with the arrows; the console's fixed buttons.
     let zoom = table.input_row(InputAction::ZOOM_IN).unwrap();
     assert_eq!(ShortcutGroup::Camera, zoom.group);
     assert_eq!(button(pad_map::RIGHT_BUMPER), zoom.pad[0].control);
-    assert!(zoom.keyboard.iter().any(|key| key.fixed && key.text == "Page Up"));
+    assert!(zoom
+        .keyboard
+        .iter()
+        .any(|key| key.fixed && key.text == "Page Up"));
     let turn = table.input_row(InputAction::ROT_LEFT).unwrap();
     assert_eq!(
         PhysicalControl::axis_negative(pad_map::RIGHT_STICK_X),
@@ -307,9 +320,15 @@ fn the_table_groups_every_shortcut_with_its_keys_and_its_pad_control() {
     assert_eq!("F1", console.keyboard[0].text);
     assert_eq!(button(pad_map::GUIDE), console.pad[0].control);
     assert!(!console.pad[0].needs_hotkey());
-    assert_eq!(ShortcutGroup::Game, table.row("emulation.pause_resume").unwrap().group);
+    assert_eq!(
+        ShortcutGroup::Game,
+        table.row("emulation.pause_resume").unwrap().group
+    );
     // Window and app, VS cabinet.
-    assert_eq!(ShortcutGroup::Window, table.row("video.toggle_fullscreen").unwrap().group);
+    assert_eq!(
+        ShortcutGroup::Window,
+        table.row("video.toggle_fullscreen").unwrap().group
+    );
     assert_eq!(ShortcutGroup::Window, table.row("app.quit").unwrap().group);
     let coin = table.input_row(InputAction::COIN_1).unwrap();
     assert_eq!(ShortcutGroup::VsCabinet, coin.group);
@@ -319,7 +338,11 @@ fn the_table_groups_every_shortcut_with_its_keys_and_its_pad_control() {
 
     // The search box: a name, a key, a pad control.
     let found = |query: &str| -> Vec<&str> {
-        table.search(query).into_iter().map(|row| row.id.as_str()).collect()
+        table
+            .search(query)
+            .into_iter()
+            .map(|row| row.id.as_str())
+            .collect()
     };
     assert_eq!(table.rows.len(), found("").len());
     assert_eq!(vec!["input:QuickSave", "input:QuickLoad"], found("guide +"));
@@ -335,11 +358,32 @@ fn the_table_groups_every_shortcut_with_its_keys_and_its_pad_control() {
         &[(Key::F5, menu_shortcuts::ShortcutModifiers::SHIFT)],
     ));
     let table = shortcut_table::table(&bindings, None);
-    assert_eq!(Some(Key::F5), table.row("emulation.pause_resume").unwrap().keyboard[0].chord.map(|chord| chord.0));
+    assert_eq!(
+        Some(Key::F5),
+        table.row("emulation.pause_resume").unwrap().keyboard[0]
+            .chord
+            .map(|chord| chord.0)
+    );
     // Without a pad column: the keys, and the console's fixed buttons alone.
-    assert!(table.input_row(InputAction::FAST_FORWARD).unwrap().pad.is_empty());
-    assert!(!table.input_row(InputAction::FAST_FORWARD).unwrap().pad_editable);
-    assert_eq!(1, table.console_row(ConsoleShortcut::CameraMemory).unwrap().pad.len());
+    assert!(table
+        .input_row(InputAction::FAST_FORWARD)
+        .unwrap()
+        .pad
+        .is_empty());
+    assert!(
+        !table
+            .input_row(InputAction::FAST_FORWARD)
+            .unwrap()
+            .pad_editable
+    );
+    assert_eq!(
+        1,
+        table
+            .console_row(ConsoleShortcut::CameraMemory)
+            .unwrap()
+            .pad
+            .len()
+    );
     menu_shortcuts::set_overrides("");
 }
 
@@ -368,7 +412,11 @@ fn the_pad_column_is_that_of_a_type_or_of_one_pad() {
     let raw = shortcut_table::table(&bindings, Some(&PadColumn::of_type(PadType::Unmapped)));
     assert!(raw.console_row(ConsoleShortcut::CameraMemory).is_none());
     assert!(raw.console_row(ConsoleShortcut::Menu).is_none());
-    assert!(raw.input_row(InputAction::FAST_FORWARD).unwrap().pad.is_empty());
+    assert!(raw
+        .input_row(InputAction::FAST_FORWARD)
+        .unwrap()
+        .pad
+        .is_empty());
     assert_eq!(MenuRule::OnPress, raw.menu_rule);
 
     let mut handheld = InputBindings::new();
@@ -413,7 +461,9 @@ fn a_hotkey_combination_runs_with_the_hotkey_held_only() {
         &[pad_map::GUIDE, pad_map::LEFT_BUMPER],
         &[],
     );
-    assert!(combo_l1.contains(InputAction::QUICK_LOAD) && !combo_l1.contains(InputAction::ZOOM_OUT));
+    assert!(
+        combo_l1.contains(InputAction::QUICK_LOAD) && !combo_l1.contains(InputAction::ZOOM_OUT)
+    );
 
     // Guide alone triggers nothing; a control no combination uses still acts beside it (the
     // d-pad of a player who runs, the fast forward), and is not "the combination".
@@ -454,7 +504,10 @@ fn the_hotkey_button_is_chosen_among_four() {
     assert_eq!(None, HotkeyButton::parse("r3"));
     assert_eq!(Some(button(pad_map::GUIDE)), HotkeyButton::Guide.control());
     assert_eq!(Some(button(pad_map::BACK)), HotkeyButton::View.control());
-    assert_eq!(Some(button(pad_map::LEFT_STICK)), HotkeyButton::LeftStick.control());
+    assert_eq!(
+        Some(button(pad_map::LEFT_STICK)),
+        HotkeyButton::LeftStick.control()
+    );
     assert_eq!(None, HotkeyButton::None.control());
 
     let mut source = source_of(desktop());
@@ -476,18 +529,24 @@ fn the_hotkey_button_is_chosen_among_four() {
         assert!(!saves(&mut source, &mut hub, hotkey));
     }
     // R1 alone is still the zoom.
-    assert!(held(&mut source, &pad, &mut hub, &[pad_map::RIGHT_BUMPER], &[])
-        .contains(InputAction::ZOOM_IN));
+    assert!(
+        held(&mut source, &pad, &mut hub, &[pad_map::RIGHT_BUMPER], &[])
+            .contains(InputAction::ZOOM_IN)
+    );
 
     // The menu button of the console interface (Guide of any pad, Android's Back) is the
     // Hotkey while that is Guide, and only then.
     source.edit(|bindings, _, _| bindings.set_hotkey_button(HotkeyButton::Guide));
     source.menu_button_held = true;
-    assert!(held(&mut source, &pad, &mut hub, &[pad_map::RIGHT_BUMPER], &[])
-        .contains(InputAction::QUICK_SAVE));
+    assert!(
+        held(&mut source, &pad, &mut hub, &[pad_map::RIGHT_BUMPER], &[])
+            .contains(InputAction::QUICK_SAVE)
+    );
     source.edit(|bindings, _, _| bindings.set_hotkey_button(HotkeyButton::View));
-    assert!(!held(&mut source, &pad, &mut hub, &[pad_map::RIGHT_BUMPER], &[])
-        .contains(InputAction::QUICK_SAVE));
+    assert!(
+        !held(&mut source, &pad, &mut hub, &[pad_map::RIGHT_BUMPER], &[])
+            .contains(InputAction::QUICK_SAVE)
+    );
 }
 
 /// A shortcut is bound to Hotkey + control like to a control alone: per type, with a pad's
@@ -509,19 +568,33 @@ fn any_pad_shortcut_can_be_a_hotkey_combination() {
     let start = held(&mut source, &pad, &mut hub, &[pad_map::START], &[]);
     assert!(start.contains(InputAction::START) && !start.contains(InputAction::SOFT_RESET));
     // Hotkey + Start: the soft reset, and Start is the combination's alone.
-    let reset = held(&mut source, &pad, &mut hub, &[pad_map::GUIDE, pad_map::START], &[]);
+    let reset = held(
+        &mut source,
+        &pad,
+        &mut hub,
+        &[pad_map::GUIDE, pad_map::START],
+        &[],
+    );
     assert!(reset.contains(InputAction::SOFT_RESET) && !reset.contains(InputAction::START));
 
     held(&mut source, &pad, &mut hub, &[pad_map::SOUTH], &[]);
     assert!(source.triggered_commands().is_empty());
-    held(&mut source, &pad, &mut hub, &[pad_map::GUIDE, pad_map::SOUTH], &[]);
+    held(
+        &mut source,
+        &pad,
+        &mut hub,
+        &[pad_map::GUIDE, pad_map::SOUTH],
+        &[],
+    );
     assert_eq!(["emulation.pause_resume"], source.triggered_commands());
 
     // A key is never a Hotkey combination.
     let mut bindings = desktop();
     let key = PhysicalControl::key(Key::F5.code());
     assert_eq!(key, key.with_hotkey(true));
-    assert!(bindings.keyboard_mut(0).set_action(InputAction::QUICK_SAVE, key));
+    assert!(bindings
+        .keyboard_mut(0)
+        .set_action(InputAction::QUICK_SAVE, key));
 }
 
 // ------------------------------------------------------------------ the move rule
@@ -538,7 +611,12 @@ fn a_zapper_moves_the_shortcuts_of_its_controls_to_the_hotkey_in_its_game_only()
     let l2 = &[pad_map::LEFT_TRIGGER][..];
 
     // A game without a Zapper.
-    launch(&mut harness, "plain", &SyntheticRom::counter(), "Plain Game");
+    launch(
+        &mut harness,
+        "plain",
+        &SyntheticRom::counter(),
+        "Plain Game",
+    );
     assert_eq!([false, false], harness.host.zapper_ports());
     source.zapper_ports = harness.host.zapper_ports();
     assert!(held(&mut source, &pad, &mut hub, &[], r2).contains(InputAction::FAST_FORWARD));
@@ -552,7 +630,10 @@ fn a_zapper_moves_the_shortcuts_of_its_controls_to_the_hotkey_in_its_game_only()
     assert_eq!([false, true], harness.host.zapper_ports());
     source.zapper_ports = harness.host.zapper_ports();
     let alone = held(&mut source, &pad, &mut hub, &[], r2);
-    assert!(!alone.contains(InputAction::FAST_FORWARD), "R2 alone is the Zapper's");
+    assert!(
+        !alone.contains(InputAction::FAST_FORWARD),
+        "R2 alone is the Zapper's"
+    );
     assert!(source.hotkey_status().moved);
     let with_guide = held(&mut source, &pad, &mut hub, &[pad_map::GUIDE], r2);
     assert!(with_guide.contains(InputAction::FAST_FORWARD));
@@ -565,10 +646,14 @@ fn a_zapper_moves_the_shortcuts_of_its_controls_to_the_hotkey_in_its_game_only()
     assert!(source.console_button(ConsoleShortcut::CameraMemory, true));
     assert!(source.hotkey_status().combined);
     // What the Zapper does not take stays as it was: the zoom, the default view, the rewind.
-    assert!(held(&mut source, &pad, &mut hub, &[pad_map::RIGHT_BUMPER], &[])
-        .contains(InputAction::ZOOM_IN));
-    assert!(held(&mut source, &pad, &mut hub, &[pad_map::RIGHT_STICK], &[])
-        .contains(InputAction::ROLL_BACK));
+    assert!(
+        held(&mut source, &pad, &mut hub, &[pad_map::RIGHT_BUMPER], &[])
+            .contains(InputAction::ZOOM_IN)
+    );
+    assert!(
+        held(&mut source, &pad, &mut hub, &[pad_map::RIGHT_STICK], &[])
+            .contains(InputAction::ROLL_BACK)
+    );
     assert!(source.console_button(ConsoleShortcut::DefaultView, true));
     assert!(!source.console_button_moved(ConsoleShortcut::DefaultView));
 
@@ -614,7 +699,10 @@ fn a_zapper_moves_the_shortcuts_of_its_controls_to_the_hotkey_in_its_game_only()
     assert_eq!(MenuRule::DoublePress, table.menu_rule);
     let fast = table.input_row(InputAction::FAST_FORWARD).unwrap();
     assert!(fast.moved() && fast.pad[0].needs_hotkey());
-    assert!(!fast.pad[0].control.hotkey, "the binding itself is not changed");
+    assert!(
+        !fast.pad[0].control.hotkey,
+        "the binding itself is not changed"
+    );
     assert_eq!("Guide + Right trigger", fast.pad[0].text(table.hotkey));
     let memory = table.console_row(ConsoleShortcut::CameraMemory).unwrap();
     assert!(memory.moved());
@@ -638,7 +726,12 @@ fn a_zapper_moves_the_shortcuts_of_its_controls_to_the_hotkey_in_its_game_only()
     assert_eq!(MenuRule::OnRelease, second.menu_rule);
 
     // Back to the game without a Zapper: R2 is the fast forward again. Nothing was written.
-    launch(&mut harness, "plain", &SyntheticRom::counter(), "Plain Game");
+    launch(
+        &mut harness,
+        "plain",
+        &SyntheticRom::counter(),
+        "Plain Game",
+    );
     source.zapper_ports = harness.host.zapper_ports();
     assert!(held(&mut source, &pad, &mut hub, &[], r2).contains(InputAction::FAST_FORWARD));
     assert!(!source.hotkey_status().moved);
@@ -658,7 +751,9 @@ fn a_zapper_moves_the_shortcuts_of_its_controls_to_the_hotkey_in_its_game_only()
 fn only_the_controls_the_zapper_takes_move() {
     let plugged = [false, true];
     let pointer = desktop();
-    assert!(pointer.zapper_pad_controls(PAD, Some(0), plugged).is_empty());
+    assert!(pointer
+        .zapper_pad_controls(PAD, Some(0), plugged)
+        .is_empty());
 
     let stick = desktop_with_a_stick_zapper();
     let taken = stick.zapper_pad_controls(PAD, Some(0), plugged);
@@ -666,7 +761,9 @@ fn only_the_controls_the_zapper_takes_move() {
     assert!(taken.contains(&PhysicalControl::trigger(pad_map::LEFT_TRIGGER)));
     assert!(taken.contains(&PhysicalControl::axis_negative(pad_map::LEFT_STICK_X)));
     assert!(stick.zapper_pad_controls(PAD, Some(1), plugged).is_empty());
-    assert!(stick.zapper_pad_controls(PAD, Some(0), [false, false]).is_empty());
+    assert!(stick
+        .zapper_pad_controls(PAD, Some(0), [false, false])
+        .is_empty());
 
     // The Zapper aimed with the right stick: the orbit of the camera is Hotkey + right stick.
     let mut right = stick.clone();
@@ -688,12 +785,17 @@ fn only_the_controls_the_zapper_takes_move() {
     // The eight NES buttons are not shortcuts: they never move.
     source.edit(|bindings, _, _| {
         bindings.edit_type_set(PadType::Xbox, |set| {
-            set.set_action(InputAction::A, PhysicalControl::trigger(pad_map::RIGHT_TRIGGER));
+            set.set_action(
+                InputAction::A,
+                PhysicalControl::trigger(pad_map::RIGHT_TRIGGER),
+            );
         });
     });
     pad.release_all();
     pad.trigger(pad_map::RIGHT_TRIGGER, 1.0);
-    assert!(sample(&mut source, &mut hub).player_one.contains(InputAction::A));
+    assert!(sample(&mut source, &mut hub)
+        .player_one
+        .contains(InputAction::A));
 }
 
 // ------------------------------------------------------------------ Guide and the menu
@@ -783,7 +885,10 @@ fn the_double_press_of_guide_has_a_window() {
     assert_eq!(MenuRule::OnPress, MenuRule::of(false, status(true, true)));
     assert_eq!(MenuRule::OnPress, MenuRule::of(true, status(false, false)));
     assert_eq!(MenuRule::OnRelease, MenuRule::of(true, status(true, false)));
-    assert_eq!(MenuRule::DoublePress, MenuRule::of(true, status(true, true)));
+    assert_eq!(
+        MenuRule::DoublePress,
+        MenuRule::of(true, status(true, true))
+    );
 }
 
 /// A console harness with one game in its folder.
@@ -913,7 +1018,11 @@ fn guide_opens_the_console_menu_alone_and_never_with_a_combination() {
     step(&mut harness, &mut handheld, &mut pad, FRAME);
     guide(&mut pad, &device, false);
     wait(&mut harness, &mut handheld, &mut pad, 0.2);
-    assert_eq!(Screen::InGame, handheld.screen(), "the combination is not the menu");
+    assert_eq!(
+        Screen::InGame,
+        handheld.screen(),
+        "the combination is not the menu"
+    );
 
     // The game's port 2 gets a Zapper aimed with the stick: the fast forward moves to
     // Guide + R2, and the menu to a double press of Guide.
@@ -931,7 +1040,12 @@ fn guide_opens_the_console_menu_alone_and_never_with_a_combination() {
     guide(&mut pad, &device, true);
     wait(&mut harness, &mut handheld, &mut pad, 0.1);
     guide(&mut pad, &device, false);
-    wait(&mut harness, &mut handheld, &mut pad, DOUBLE_PRESS_SECONDS + 0.2);
+    wait(
+        &mut harness,
+        &mut handheld,
+        &mut pad,
+        DOUBLE_PRESS_SECONDS + 0.2,
+    );
     assert_eq!(Screen::InGame, handheld.screen(), "a single press");
     // Guide + R2: the fast forward, no menu; the press that follows is a first press.
     guide(&mut pad, &device, true);
@@ -947,13 +1061,27 @@ fn guide_opens_the_console_menu_alone_and_never_with_a_combination() {
     guide(&mut pad, &device, true);
     wait(&mut harness, &mut handheld, &mut pad, 0.1);
     guide(&mut pad, &device, false);
-    wait(&mut harness, &mut handheld, &mut pad, DOUBLE_PRESS_SECONDS + 0.2);
-    assert_eq!(Screen::InGame, handheld.screen(), "a combination, then one press");
+    wait(
+        &mut harness,
+        &mut handheld,
+        &mut pad,
+        DOUBLE_PRESS_SECONDS + 0.2,
+    );
+    assert_eq!(
+        Screen::InGame,
+        handheld.screen(),
+        "a combination, then one press"
+    );
     // Two presses too far apart: no menu.
     guide(&mut pad, &device, true);
     wait(&mut harness, &mut handheld, &mut pad, 0.05);
     guide(&mut pad, &device, false);
-    wait(&mut harness, &mut handheld, &mut pad, DOUBLE_PRESS_SECONDS + 0.1);
+    wait(
+        &mut harness,
+        &mut handheld,
+        &mut pad,
+        DOUBLE_PRESS_SECONDS + 0.1,
+    );
     guide(&mut pad, &device, true);
     wait(&mut harness, &mut handheld, &mut pad, 0.05);
     assert_eq!(Screen::InGame, handheld.screen(), "too late");
@@ -1017,7 +1145,9 @@ fn the_hotkey_button_and_the_combinations_survive_a_round_trip() {
     assert_eq!(HotkeyButton::Guide, loaded.hotkey_button());
     assert_eq!(
         combo(pad_map::RIGHT_BUMPER),
-        loaded.type_set(PadType::Xbox).get_action(InputAction::QUICK_SAVE)
+        loaded
+            .type_set(PadType::Xbox)
+            .get_action(InputAction::QUICK_SAVE)
     );
 
     bindings.set_hotkey_button(HotkeyButton::LeftStick);
@@ -1045,12 +1175,27 @@ fn the_hotkey_button_and_the_combinations_survive_a_round_trip() {
     let loaded = load_desktop(&paths);
     assert_eq!(HotkeyButton::LeftStick, loaded.hotkey_button());
     let set = loaded.find_gamepad(PAD).unwrap();
-    assert_eq!(combo(pad_map::NORTH), set.get_action(InputAction::QUICK_SAVE));
-    assert_eq!(button(pad_map::LEFT_STICK), set.get_action(InputAction::QUICK_LOAD));
-    assert_eq!(combo(pad_map::RIGHT_STICK), set.get_action(InputAction::ROLL_BACK));
-    assert_eq!(combo(pad_map::START), set.get_action(InputAction::SOFT_RESET));
     assert_eq!(
-        vec![(BindingTarget::of(InputAction::SOFT_RESET), combo(pad_map::START))],
+        combo(pad_map::NORTH),
+        set.get_action(InputAction::QUICK_SAVE)
+    );
+    assert_eq!(
+        button(pad_map::LEFT_STICK),
+        set.get_action(InputAction::QUICK_LOAD)
+    );
+    assert_eq!(
+        combo(pad_map::RIGHT_STICK),
+        set.get_action(InputAction::ROLL_BACK)
+    );
+    assert_eq!(
+        combo(pad_map::START),
+        set.get_action(InputAction::SOFT_RESET)
+    );
+    assert_eq!(
+        vec![(
+            BindingTarget::of(InputAction::SOFT_RESET),
+            combo(pad_map::START)
+        )],
         loaded.exceptions(PAD)
     );
 
@@ -1086,12 +1231,27 @@ fn files_from_before_the_hotkey_button_get_its_shortcuts() {
     let bindings = load_desktop(&paths);
     assert_eq!(HotkeyButton::Guide, bindings.hotkey_button());
     let set = bindings.find_gamepad(PAD).unwrap();
-    assert_eq!(button(pad_map::NORTH), set.get_action(InputAction::ROLL_BACK));
-    assert_eq!(button(pad_map::EAST), set.get_action(InputAction::FAST_FORWARD));
-    assert_eq!(combo(pad_map::RIGHT_BUMPER), set.get_action(InputAction::QUICK_SAVE));
-    assert_eq!(combo(pad_map::LEFT_BUMPER), set.get_action(InputAction::QUICK_LOAD));
     assert_eq!(
-        vec![(BindingTarget::of(InputAction::FAST_FORWARD), button(pad_map::EAST))],
+        button(pad_map::NORTH),
+        set.get_action(InputAction::ROLL_BACK)
+    );
+    assert_eq!(
+        button(pad_map::EAST),
+        set.get_action(InputAction::FAST_FORWARD)
+    );
+    assert_eq!(
+        combo(pad_map::RIGHT_BUMPER),
+        set.get_action(InputAction::QUICK_SAVE)
+    );
+    assert_eq!(
+        combo(pad_map::LEFT_BUMPER),
+        set.get_action(InputAction::QUICK_LOAD)
+    );
+    assert_eq!(
+        vec![(
+            BindingTarget::of(InputAction::FAST_FORWARD),
+            button(pad_map::EAST)
+        )],
         bindings.exceptions(PAD)
     );
 
@@ -1129,12 +1289,24 @@ fn files_from_before_the_hotkey_button_get_its_shortcuts() {
         bindings.exceptions("Xbox Wireless Controller")
     );
     let xbox = bindings.find_gamepad("Xbox Wireless Controller").unwrap();
-    assert_eq!(combo(pad_map::RIGHT_BUMPER), xbox.get_action(InputAction::QUICK_SAVE));
-    assert_eq!(combo(pad_map::LEFT_BUMPER), xbox.get_action(InputAction::QUICK_LOAD));
+    assert_eq!(
+        combo(pad_map::RIGHT_BUMPER),
+        xbox.get_action(InputAction::QUICK_SAVE)
+    );
+    assert_eq!(
+        combo(pad_map::LEFT_BUMPER),
+        xbox.get_action(InputAction::QUICK_LOAD)
+    );
     // A quick save the player had bound stays theirs; the quick load is the new one.
     let sony = bindings.find_gamepad("PS4 Controller").unwrap();
-    assert_eq!(button(pad_map::LEFT_STICK), sony.get_action(InputAction::QUICK_SAVE));
-    assert_eq!(combo(pad_map::LEFT_BUMPER), sony.get_action(InputAction::QUICK_LOAD));
+    assert_eq!(
+        button(pad_map::LEFT_STICK),
+        sony.get_action(InputAction::QUICK_SAVE)
+    );
+    assert_eq!(
+        combo(pad_map::LEFT_BUMPER),
+        sony.get_action(InputAction::QUICK_LOAD)
+    );
     // A pad whose type is not known keeps its whole set, through a write too, until it is
     // seen: then it has the shortcuts and its own change alone.
     assert!(bindings.is_pre_hotkey("Mystery Pad"));
@@ -1152,7 +1324,10 @@ fn files_from_before_the_hotkey_button_get_its_shortcuts() {
     bindings.gamepad_of_type_mut("Mystery Pad", PadType::Generic);
     assert!(!bindings.is_pre_hotkey("Mystery Pad"));
     assert_eq!(
-        vec![(BindingTarget::of(InputAction::SELECT), button(pad_map::LEFT_STICK))],
+        vec![(
+            BindingTarget::of(InputAction::SELECT),
+            button(pad_map::LEFT_STICK)
+        )],
         bindings.exceptions("Mystery Pad")
     );
     assert_eq!(

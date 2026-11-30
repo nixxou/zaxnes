@@ -413,7 +413,10 @@ mod tests {
         let alone = [(true, false), (true, false), (false, false)];
         assert_eq!(vec![2], run(&mut menu, MenuRule::OnRelease, &alone));
         let combo = [(true, false), (true, true), (true, false), (false, false)];
-        assert_eq!(Vec::<usize>::new(), run(&mut menu, MenuRule::OnRelease, &combo));
+        assert_eq!(
+            Vec::<usize>::new(),
+            run(&mut menu, MenuRule::OnRelease, &combo)
+        );
     }
 
     #[test]
@@ -421,8 +424,14 @@ mod tests {
         let mut menu = GuideMenu::new();
         menu.idle(true);
         let frames = [(true, false), (false, false), (false, false)];
-        assert_eq!(Vec::<usize>::new(), run(&mut menu, MenuRule::OnRelease, &frames));
-        assert_eq!(Vec::<usize>::new(), run(&mut menu, MenuRule::DoublePress, &frames));
+        assert_eq!(
+            Vec::<usize>::new(),
+            run(&mut menu, MenuRule::OnRelease, &frames)
+        );
+        assert_eq!(
+            Vec::<usize>::new(),
+            run(&mut menu, MenuRule::DoublePress, &frames)
+        );
     }
 
     #[test]
@@ -436,6 +445,9 @@ mod tests {
         assert_eq!(MenuRule::OnPress, MenuRule::of(false, status(true, true)));
         assert_eq!(MenuRule::OnPress, MenuRule::of(true, status(false, false)));
         assert_eq!(MenuRule::OnRelease, MenuRule::of(true, status(true, false)));
-        assert_eq!(MenuRule::DoublePress, MenuRule::of(true, status(true, true)));
+        assert_eq!(
+            MenuRule::DoublePress,
+            MenuRule::of(true, status(true, true))
+        );
     }
 }

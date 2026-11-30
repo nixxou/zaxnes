@@ -265,20 +265,72 @@ impl ShortcutTable {
 /// and how they are used.
 pub const INPUT_SHORTCUTS: [(InputAction, ShortcutGroup, Activation); 15] = [
     (InputAction::MENU, ShortcutGroup::Game, Activation::Press),
-    (InputAction::SOFT_RESET, ShortcutGroup::Game, Activation::Press),
-    (InputAction::FAST_FORWARD, ShortcutGroup::Speed, Activation::Hold),
-    (InputAction::ROLL_BACK, ShortcutGroup::Speed, Activation::Press),
-    (InputAction::ROT_LEFT, ShortcutGroup::Camera, Activation::Hold),
-    (InputAction::ROT_RIGHT, ShortcutGroup::Camera, Activation::Hold),
+    (
+        InputAction::SOFT_RESET,
+        ShortcutGroup::Game,
+        Activation::Press,
+    ),
+    (
+        InputAction::FAST_FORWARD,
+        ShortcutGroup::Speed,
+        Activation::Hold,
+    ),
+    (
+        InputAction::ROLL_BACK,
+        ShortcutGroup::Speed,
+        Activation::Press,
+    ),
+    (
+        InputAction::ROT_LEFT,
+        ShortcutGroup::Camera,
+        Activation::Hold,
+    ),
+    (
+        InputAction::ROT_RIGHT,
+        ShortcutGroup::Camera,
+        Activation::Hold,
+    ),
     (InputAction::ROT_UP, ShortcutGroup::Camera, Activation::Hold),
-    (InputAction::ROT_DOWN, ShortcutGroup::Camera, Activation::Hold),
-    (InputAction::ZOOM_IN, ShortcutGroup::Camera, Activation::Hold),
-    (InputAction::ZOOM_OUT, ShortcutGroup::Camera, Activation::Hold),
-    (InputAction::QUICK_SAVE, ShortcutGroup::States, Activation::Press),
-    (InputAction::QUICK_LOAD, ShortcutGroup::States, Activation::Press),
-    (InputAction::COIN_1, ShortcutGroup::VsCabinet, Activation::Press),
-    (InputAction::COIN_2, ShortcutGroup::VsCabinet, Activation::Press),
-    (InputAction::SERVICE, ShortcutGroup::VsCabinet, Activation::Press),
+    (
+        InputAction::ROT_DOWN,
+        ShortcutGroup::Camera,
+        Activation::Hold,
+    ),
+    (
+        InputAction::ZOOM_IN,
+        ShortcutGroup::Camera,
+        Activation::Hold,
+    ),
+    (
+        InputAction::ZOOM_OUT,
+        ShortcutGroup::Camera,
+        Activation::Hold,
+    ),
+    (
+        InputAction::QUICK_SAVE,
+        ShortcutGroup::States,
+        Activation::Press,
+    ),
+    (
+        InputAction::QUICK_LOAD,
+        ShortcutGroup::States,
+        Activation::Press,
+    ),
+    (
+        InputAction::COIN_1,
+        ShortcutGroup::VsCabinet,
+        Activation::Press,
+    ),
+    (
+        InputAction::COIN_2,
+        ShortcutGroup::VsCabinet,
+        Activation::Press,
+    ),
+    (
+        InputAction::SERVICE,
+        ShortcutGroup::VsCabinet,
+        Activation::Press,
+    ),
 ];
 
 /// The keys the input layer always reads for player one beside the bindings
@@ -349,10 +401,7 @@ pub const fn console_of(command: ShortcutCommand) -> Option<ConsoleShortcut> {
 /// The name of the action `action` of the bindings, in the language in force.
 #[must_use]
 pub fn input_name(action: InputAction) -> String {
-    strings::get(&format!(
-        "shortcuts.name.{}",
-        input_action::name_of(action)
-    ))
+    strings::get(&format!("shortcuts.name.{}", input_action::name_of(action)))
 }
 
 /// What the pad column is read from.

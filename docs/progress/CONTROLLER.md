@@ -454,3 +454,143 @@ Open points:
 - No interface beyond the menu's two items: the console choice, "Nothing", "Rétablir l'auto"
   and "Pourquoi ce choix" are API only until P5. libretro applies nothing of this yet (P7:
   `zax_gamedb::expansion` is in the crate the core already depends on).
+
+### P4 Shortcuts and the pad's Hotkey (2026-11-30)
+
+Commits: `21023128` (VS. Zapper cabinet), `4c640431` (Hotkey button, combinations, the move
+rule, Guide, the table), `b83ad0a9` (tests), `f890a94f` (SPEC-08 / SPEC-09 wording), `48ab50c8`
+(clippy clean-up), then this entry. Tests: the plan's test command plus `-p zax-gamedb
+-p zax-scripting`, 1941 passed, 0 failed (11 new in `zax-app/tests/shortcut_model_tests.rs`, 4 in
+`input/hotkey.rs`; `game_ports_tests`, `controller_model_tests` and the platform's control
+round trip updated); clippy has no new warning in the files touched.
+
+The three rules, all fixed (the only choice is the Hotkey button):
+
+1. **Hotkey + control.** A pad shortcut is bound to a control alone or to Hotkey + control.
+   While the Hotkey button is held, a control a combination uses runs that combination only
+   (Guide + R1 saves and does not zoom); every other control acts as usual (the d-pad of a
+   player who runs, the fast forward).
+2. **The move.** When a Zapper of the game in play takes a control of a pad that a shortcut of
+   that pad uses, the shortcut is Hotkey + control in that game only and the Zapper has the
+   control alone. "Takes": a trigger of its actions that is on this pad, or an axis its stick
+   aims with. With the P2 defaults and a stick aiming: R2 (trigger) moves the fast forward to
+   Guide + R2, L2 (off the screen) moves the camera memory to Guide + L2. Nothing is written:
+   the move is worked out from the Zappers plugged and their settings at every sample. The
+   eight NES buttons are not shortcuts and never move. While the Hotkey is held, the pad's
+   controls pull no Zapper trigger (they are the combinations').
+3. **Guide and the console menu** (`MenuRule`), in game:
+   - `OnPress`, at once, as before: Guide is not the Hotkey button, or no pad in play has a
+     combination (no pad, a touch screen, a pad without a mapping);
+   - `OnRelease`: the pads have combinations (the default now: Guide + R1, Guide + L1). The menu
+     opens when a Guide pressed **alone** is let go, with no wait; a press a combination's
+     control joined is the combination and opens nothing;
+   - `DoublePress`: a shortcut is moved in the game in play. A single press, short or long,
+     never opens the menu; a second press of Guide alone going down within
+     **`DOUBLE_PRESS_SECONDS` = 0.4 s** of the first one's release opens it, on that press. A
+     combination's control pressed during the first press or between the two breaks the pair.
+   Outside the game (the console's menus) the menu button acts on its press as before, and a
+   Guide still held when the game is back opens nothing when let go.
+
+What exists now, for P5's "Raccourcis" section:
+
+- **The table** `zax_app::ui::shortcut_table::table(&InputBindings, Option<&PadColumn>) ->
+  ShortcutTable { rows, hotkey, moved, menu_rule }`. `PadColumn { pad_type, identity, player,
+  zapper_ports }` chooses the pad column: a type's set ("every pad of this type",
+  `PadColumn::of_type`) or one pad's with its exceptions (`identity`), and `player` +
+  `zapper_ports` (`AppHost::zapper_ports()`) give the moved state for the running game; `None`
+  shows the keys and the console's fixed buttons only. `table.group(g)`, `row(id)`,
+  `input_row(action)`, `console_row(shortcut)`, `search(query)` (name, key or pad text,
+  whatever the case).
+- **A row** `ShortcutRow { id, group, name, menu, input, console, keyboard, pad, activation,
+  keyboard_editable, pad_editable }`, `row.moved()`:
+  - `group`: `ShortcutGroup::{Game, Speed, Camera, States, Window, VsCabinet}` (`ALL` in the
+    page's order, `title()` in both languages);
+  - what backs it (more than one for some): `menu: Option<menu_shortcuts::Action>` (keys in
+    `ui.shortcuts`), `input: Option<InputAction>` (the hotkeys and camera movements of the
+    binding sets, `INPUT_SHORTCUTS`), `console: Option<ConsoleShortcut>` (the console's fixed
+    pad buttons: `Menu`, `DefaultView`, `TwoDimensional`, `HeadOn`, `CameraMemory`). Default
+    view, 2D/3D and the console menu are one row each (menu command + fixed button);
+  - `keyboard: Vec<KeyboardBinding { text, chord, control, fixed }>`: a menu chord, a key of
+    player one's keyboard set, or a key the input layer always reads (`FIXED_KEYS`: Tab, Page
+    Up/Down, right Control + arrows; `fixed`);
+  - `pad: Vec<PadBinding { control, moved, fixed }>`: `control.hotkey` says "bound with the
+    Hotkey", `moved` "moved in this game", `needs_hotkey()` either, `text(hotkey_button)`
+    spells it ("Guide + Right trigger"); `shortcut_table::hotkey_label(button)`;
+  - `activation`: `Activation::{Press, Hold}`.
+- **Editing** (existing APIs, nothing new to persist): a menu row's keys through
+  `menu_shortcuts::with_binding` / `without_binding` on `ui.shortcuts`; an input row's key
+  through `bindings.keyboard_mut(0).set_action(action, key)`; its pad control through
+  `edit_type_set(type, |set| set.set_action(action, control))` or
+  `gamepad_of_type_mut(identity, type)`, the control being `PhysicalControl::button(..)
+  .with_hotkey(true)` for a combination (`plain()` gives the control alone). A capture that
+  sees the Hotkey button held with another control should bind that other control
+  `with_hotkey(true)`: the capture dialog of P5 (the present `RebindingSession` binds a control
+  alone).
+- **Hotkey button** `InputBindings::hotkey_button()` / `set_hotkey_button(HotkeyButton::{Guide,
+  View, LeftStick, None})` (`ALL`, `key()`, `parse()`, `control()`).
+- **Runtime** `zax_app::input::hotkey`: `PadLayer` (per pad and sample: `fires`, `is_moved`,
+  `is_taken`, `has_moves`, `has_combos`), `DesktopInputSource::hotkey_status() -> HotkeyStatus
+  { held, combined, combos, moved }`, `pad_layer_of(player)`, `console_button(shortcut,
+  pressed)` / `console_button_moved(shortcut)` (what `ui/handheld` asks for X, Y and L2),
+  `menu_button_held` (set by the application from the console interface's pad),
+  `InputBindings::zapper_pad_controls(identity, player, plugged)`; `MenuRule::of`, `GuideMenu`
+  (`update`, `idle`), `DOUBLE_PRESS_SECONDS`.
+- **`input.json`** (still schema 2, every addition optional): `hotkeyButton` (`guide`, `view`,
+  `l3`, `none`; only written when it is not Guide); a combination is the control's text with
+  `hotkey+` in front (`"QuickSave": "hotkey+button:5"`) wherever a control is written
+  (`changes`, `exceptions`, `bindings`); `gamepads.<identity>.preHotkey: true` on a whole set
+  that comes from a schema 1 file and whose pad has not been seen yet. Migration: the files of
+  P1 to P3 hold changes over the defaults, so they get the new shortcuts by themselves; a
+  schema 1 set gets Hotkey + R1 / Hotkey + L1 where it bound nothing to the quick save / quick
+  load (a quick save the player had bound stays theirs), when its pad's type is known; a set
+  still at a former default follows its type as before. `ui.shortcuts` is unchanged.
+- **VS. Zapper cabinets** (P3's open point): the cabinet's line is two controllers whatever its
+  wiring, with `SourceLine::note` / `PortPlan::note(PortSource::VsCabinet) ==
+  Some(PortNote::VsZapperNotEmulated)` for "Pourquoi ce choix"; the player can still plug a
+  Zapper by hand. To revert when the core emulates the VS. Zapper (`game_ports::resolve`, one
+  arm). SPEC-08 REQ-INP-060 and SPEC-09 REQ-PERS-012 carry a "Lot CONTROLLER" paragraph (the
+  ports are worked out again at every launch from the five sources).
+
+Choices made here, to confirm or change:
+
+1. **Guide + R1 / Guide + L1 collide with "Guide opens the menu at once"**: today Guide opens
+   the console menu on its press, so a combination could never be typed. Hence `OnRelease`
+   above: with a pad that has combinations, the menu opens when Guide is let go instead of when
+   it goes down (no added wait, any length of press, as long as no combination ran). R1 and L1
+   alone stay the zoom. The older Select + right stick down / up (REQ-INP-104) still saves and
+   loads the quick slot too.
+2. **The new defaults are on the desktop console, handheld and Android sets** (every device
+   that chose its defaults), not in the table of SPEC-08 §4.3 (`InputBindings::new()` alone,
+   which the SPEC-08 tests exercise).
+3. **A combination is part of the control** (`PhysicalControl::hotkey`, zax-platform), so the
+   per-type sets, the per-pad exceptions, the differences and the file carry it with no
+   parallel table. A keyboard set refuses it.
+4. **The console interface's menu button counts as the Hotkey** while that is Guide
+   (`menu_button_held`): Guide of any pad, Android's Back, so a handheld whose pad does not
+   report a Guide button has the combinations.
+5. **The aim axes move shortcuts too**: a Zapper aimed with the right stick makes the camera's
+   orbit Hotkey + right stick in that game.
+6. **Hotkey = View**: View is also NES Select by default; holding it for a combination presses
+   Select in the game (as RetroArch does). Hotkey = none: the combinations and the moved
+   shortcuts cannot be reached from the pad.
+7. **The console's fixed buttons (Guide, X, Y, L2) are not editable** in this phase
+   (`pad_editable: false`): they are still read by `ui/handheld` from its own pad state. They
+   go through the same layer (moved to Hotkey + button, silent while a combination has their
+   control).
+8. `labels::of` spells a combination "Hotkey + <control>" (the old key-configuration window and
+   the handheld's controls list show it that way); the table spells the real button.
+
+Open points:
+
+- The capture of a combination (Hotkey held + control) is P5's dialog; until then a
+  combination can only be set through the API (or by hand in `input.json`).
+- The console interface's pad state merges every pad (SDL events), the layers are per player:
+  with two pads, a fixed button moved on one pad needs the Hotkey whichever pad presses it.
+- The Select + right stick combinations (REQ-INP-104) are not rows of the table.
+- A double press of Guide is only read in game; the first press being a hold of any length is
+  accepted (only what is pressed with it or between the two presses breaks the pair).
+- Not built or run here: Android, the web build, libretro's frontend path (the core has no
+  hotkey layer, as planned). Not checked on real hardware or in the running app: a real pad's
+  Guide button through SDL (Steam and Windows' Game Bar may take it first), the feel of the
+  menu on release and of the 0.4 s window. Only the automated tests ran.
+- The settings model's `input.port_type[n]` and the other P3 open points are unchanged.
