@@ -1600,6 +1600,7 @@ impl Running {
             input: &mut self.source,
             hub: &self.input.gamepads,
             keyboard: Some(&self.input.keyboard),
+            window_rect: Some(self.window.client_rect()),
             real_seconds: real,
             #[allow(clippy::cast_possible_truncation)] // the C# `(float)FramesPerSecond`
             frames_per_second: debug.frames_per_second as f32,

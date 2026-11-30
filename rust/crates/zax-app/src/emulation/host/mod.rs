@@ -1989,6 +1989,32 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
 
     // ------------------------------------------------------------------ Zapper and hotkeys
 
+    /// Where the NES pixel `pixel` (fractions allowed) of the game in play is shown in a view
+    /// of `size`, through the camera and the curvature, as the sight of a Zapper is placed:
+    /// what frames the game picture on the aim test screen (lot CONTROLLER). None outside a
+    /// game, or for a point behind the camera.
+    #[must_use]
+    pub fn picture_point(&self, size: [f32; 2], pixel: [f32; 2]) -> Option<[f32; 2]> {
+        let session = self.session.as_ref()?;
+        let aspect = if size[1] > 0.0 {
+            size[0] / size[1]
+        } else {
+            1.0
+        };
+        let scene = &self.scene;
+        let view = scene
+            .camera
+            .build_view(scene.view_clipping(), scene.projection_aspect(aspect));
+        crate::input::zapper::pointer_of_pixel(
+            &view,
+            size,
+            pixel,
+            session.zapper_offset().into(),
+            self.scene_scale,
+            self.scene.effective_bend(),
+        )
+    }
+
     fn update_zapper(&mut self, snapshot: &InputSnapshot) {
         self.zapper_sights = [None, None];
         if !self.zapper_active() {

@@ -1,0 +1,433 @@
+//! The "Accessories" section of the Controls window, drawn (lot CONTROLLER, P5b): a tab per
+//! Zapper, each with only what its aim mode uses. [`crate::ui::controls::accessories`] holds
+//! what it shows.
+
+use imgui::{ItemHoveredFlags, TableFlags, Ui};
+use zax_platform::input::raw_mouse::RawMouseInfo;
+
+use super::capture::draw_tag;
+use super::{ACCENT, COMBO_WIDTH};
+use crate::audio::UiSound;
+use crate::input::zapper_aim::uses_raw_devices;
+use crate::input::zapper_config::{
+    AimMode, AimZone, ZapperConfig, ZapperSlot, MAX_DEAD_ZONE, SPEED_RANGE,
+};
+use crate::ui::controls::accessories::{self, StickView, TagContext};
+use crate::ui::controls::capture::{zapper_name, CaptureTarget};
+use crate::ui::controls::ControlsModel;
+use crate::ui::strings;
+use crate::ui::zax_ui::{play, UiFrame};
+
+/// Side of the live stick view, in pixels.
+const STICK_VIEW: f32 = 110.0;
+
+/// What a Zapper's page asks for beyond its settings, carried out once it is drawn.
+#[derive(Default)]
+struct Asked {
+    detect: bool,
+    cancel_detection: bool,
+    calibrate: bool,
+    forget_calibration: bool,
+    test: bool,
+    capture: Option<CaptureTarget>,
+    remove: Option<(crate::input::zapper_config::ZapperAction, usize)>,
+    reset_actions: bool,
+}
+
+pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
+    ui.text_wrapped(strings::get("controls.zapper.intro"));
+    if let Some(_bar) = ui.tab_bar("##zappers") {
+        for slot in ZapperSlot::ALL {
+            if let Some(_item) = ui.tab_item(zapper_name(slot)) {
+                model.select_zapper(slot);
+                draw_zapper(ui, model, frame, slot);
+            }
+        }
+    }
+    ui.spacing();
+    ui.text_disabled(strings::get("controls.accessories.later"));
+}
+
+fn draw_zapper(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>, slot: ZapperSlot) {
+    let before = frame.input.bindings().zapper(slot).clone();
+    let mut config = before.clone();
+    let raw: Vec<RawMouseInfo> = if uses_raw_devices(&config) {
+        frame.host.zapper_aimer.raw_mice().devices()
+    } else {
+        Vec::new()
+    };
+    let mut asked = Asked::default();
+
+    ui.set_next_item_width(COMBO_WIDTH);
+    if let Some(_combo) = ui.begin_combo(
+        strings::get("controls.zapper.mode"),
+        accessories::mode_name(config.mode),
+    ) {
+        for mode in AimMode::ALL {
+            if ui
+                .selectable_config(accessories::mode_name(mode))
+                .selected(mode == config.mode)
+                .build()
+            {
+                config.mode = mode;
+            }
+        }
+    }
+    ui.text_disabled(accessories::mode_help(config.mode));
+
+    match config.mode {
+        AimMode::System => {}
+        AimMode::Raw => draw_raw(ui, &mut config, frame, &raw, &mut asked),
+        AimMode::StickAbsolute | AimMode::StickRelative => {
+            draw_stick(ui, model, &mut config, frame, slot, &mut asked);
+        }
+    }
+
+    if accessories::has_zone(config.mode) {
+        ui.set_next_item_width(COMBO_WIDTH);
+        if let Some(_combo) = ui.begin_combo(
+            strings::get("controls.zapper.zone"),
+            accessories::zone_name(config.zone),
+        ) {
+            for zone in AimZone::ALL {
+                if ui
+                    .selectable_config(accessories::zone_name(zone))
+                    .selected(zone == config.zone)
+                    .build()
+                {
+                    config.zone = zone;
+                }
+            }
+        }
+        ui.text_disabled(accessories::zone_help(config.zone));
+        if config.mode == AimMode::Raw {
+            ui.text_disabled(strings::get("controls.zapper.zone.gun"));
+        }
+        ui.checkbox(strings::get("controls.zapper.sight"), &mut config.sight);
+    }
+
+    ui.separator();
+    draw_actions(ui, &config, frame, slot, &raw, &mut asked);
+    ui.separator();
+    asked.test = ui.button(strings::get("controls.zapper.test"));
+    ui.same_line();
+    ui.text_disabled(strings::get("controls.zapper.test.help"));
+
+    // Step 2, not in this lot: shown, greyed.
+    ui.separator();
+    {
+        let _disabled = ui.begin_disabled(true);
+        ui.text(strings::get("controls.zapper.feedback"));
+        let mut off = false;
+        ui.checkbox(strings::get("controls.zapper.feedback.recoil"), &mut off);
+        ui.checkbox(strings::get("controls.zapper.feedback.hotr"), &mut off);
+    }
+
+    if config != before {
+        frame
+            .input
+            .edit(|bindings, _, _| bindings.set_zapper(slot, config.clone()));
+    }
+    carry_out(model, frame, slot, &config, asked);
+}
+
+fn carry_out(
+    model: &mut ControlsModel,
+    frame: &mut UiFrame<'_>,
+    slot: ZapperSlot,
+    config: &ZapperConfig,
+    asked: Asked,
+) {
+    if asked.cancel_detection {
+        model.cancel_detection();
+    }
+    if asked.detect {
+        let device = accessories::aiming_pad(config, frame.input.pads(), frame.hub);
+        if let Some(device) = device {
+            model.begin_detection(slot, device);
+        }
+    }
+    if asked.calibrate {
+        model.begin_calibration(slot, &config.raw_device);
+    }
+    if asked.forget_calibration {
+        let device = config.raw_device.clone();
+        frame
+            .input
+            .edit(|bindings, _, _| bindings.set_gun_calibration(&device, None));
+    }
+    if asked.test {
+        model.begin_aim_test(slot);
+    }
+    if let Some((action, index)) = asked.remove {
+        frame.input.edit(|bindings, _, _| {
+            bindings.edit_zapper(slot, |config| {
+                accessories::remove_trigger(config, action, index);
+            });
+        });
+    }
+    if asked.reset_actions {
+        frame.input.edit(|bindings, _, _| {
+            bindings.edit_zapper(slot, |config| config.reset_actions(config.mode.family()));
+        });
+        play(frame.host, UiSound::Confirm);
+    }
+    if let Some(target) = asked.capture {
+        model.begin(target, frame.input.bindings(), frame.hub);
+    }
+}
+
+/// A gun or a mouse of its own: its device, and the calibration of a gun that reports a point
+/// of the screen.
+fn draw_raw(
+    ui: &Ui,
+    config: &mut ZapperConfig,
+    frame: &UiFrame<'_>,
+    raw: &[RawMouseInfo],
+    asked: &mut Asked,
+) {
+    let (selected, choices) = accessories::raw_choices(config, raw);
+    let shown = choices
+        .get(selected)
+        .map_or_else(String::new, |(_, name)| name.clone());
+    ui.set_next_item_width(COMBO_WIDTH);
+    if let Some(_combo) = ui.begin_combo(strings::get("controls.zapper.raw.device"), &shown) {
+        for (index, (id, name)) in choices.iter().enumerate() {
+            if ui
+                .selectable_config(format!("{name}##raw_{index}"))
+                .selected(index == selected)
+                .build()
+            {
+                config.raw_device.clone_from(id);
+            }
+            if !id.is_empty() && ui.is_item_hovered() {
+                ui.tooltip_text(id);
+            }
+        }
+    }
+    if raw.is_empty() {
+        ui.text_disabled(strings::get("controls.zapper.raw.none"));
+    }
+    let precise = !config.raw_device.is_empty();
+    let disabled = ui.begin_disabled(!precise);
+    asked.calibrate = ui.button(strings::get("controls.zapper.calibrate"));
+    drop(disabled);
+    if !precise && ui.is_item_hovered_with_flags(ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip_text(strings::get("controls.zapper.calibrate.choose"));
+    }
+    if precise {
+        ui.same_line();
+        if frame
+            .input
+            .bindings()
+            .gun_calibration(&config.raw_device)
+            .is_some()
+        {
+            ui.text_colored(ACCENT, strings::get("controls.zapper.calibrated"));
+            ui.same_line();
+            asked.forget_calibration = ui.small_button(strings::get("controls.zapper.calibration.forget"));
+        } else {
+            ui.text_disabled(strings::get("controls.zapper.not_calibrated"));
+        }
+    }
+    ui.text_disabled(strings::get("controls.zapper.gun_note"));
+}
+
+/// A stick: its pad, its two axes by number, the live view, the detection, the dead zone and
+/// the speed.
+fn draw_stick(
+    ui: &Ui,
+    model: &ControlsModel,
+    config: &mut ZapperConfig,
+    frame: &UiFrame<'_>,
+    slot: ZapperSlot,
+    asked: &mut Asked,
+) {
+    let (selected, choices) = accessories::pad_choices(config, frame.input.pads(), frame.hub);
+    let shown = choices
+        .get(selected)
+        .map_or_else(String::new, |choice| choice.label.clone());
+    ui.set_next_item_width(COMBO_WIDTH);
+    if let Some(_combo) = ui.begin_combo(strings::get("controls.zapper.pad"), &shown) {
+        for (index, choice) in choices.iter().enumerate() {
+            if ui
+                .selectable_config(format!("{}##pad_{index}", choice.label))
+                .selected(index == selected)
+                .build()
+            {
+                config.pad = choice.pad.clone();
+            }
+        }
+    }
+    let device = accessories::aiming_pad(config, frame.input.pads(), frame.hub);
+    if device.is_none() {
+        ui.same_line();
+        ui.text_disabled(strings::get("controls.zapper.pad.missing"));
+    }
+
+    let axes = accessories::axis_choices(device);
+    let standard = device.is_none_or(zax_platform::input::GamepadDevice::is_standard);
+    ui.group(|| {
+        for (which, label) in ["controls.zapper.axis.horizontal", "controls.zapper.axis.vertical"]
+            .into_iter()
+            .enumerate()
+        {
+            let _id = ui.push_id_usize(which);
+            let current = config.axes[which].index;
+            ui.set_next_item_width(COMBO_WIDTH - 60.0);
+            if let Some(_combo) = ui.begin_combo(
+                strings::get(label),
+                accessories::axis_name(current, standard),
+            ) {
+                for (index, name) in &axes {
+                    if ui
+                        .selectable_config(name)
+                        .selected(*index == current)
+                        .build()
+                    {
+                        config.axes[which].index = *index;
+                    }
+                }
+            }
+            ui.same_line();
+            ui.checkbox(
+                strings::get("controls.zapper.axis.invert"),
+                &mut config.axes[which].invert,
+            );
+        }
+        match model.detection(slot) {
+            Some(step) => {
+                ui.text_colored(ACCENT, accessories::detection_text(step));
+                ui.same_line();
+                asked.cancel_detection = ui.small_button(strings::get("controls.capture.cancel"));
+            }
+            None => {
+                let disabled = ui.begin_disabled(device.is_none());
+                asked.detect = ui.button(strings::get("controls.zapper.detect"));
+                drop(disabled);
+            }
+        }
+        ui.set_next_item_width(COMBO_WIDTH - 60.0);
+        ui.slider(
+            strings::get("controls.zapper.dead_zone"),
+            0.0,
+            MAX_DEAD_ZONE,
+            &mut config.dead_zone,
+        );
+        if config.mode == AimMode::StickRelative {
+            ui.set_next_item_width(COMBO_WIDTH - 60.0);
+            ui.slider(
+                strings::get("controls.zapper.speed"),
+                SPEED_RANGE.0,
+                SPEED_RANGE.1,
+                &mut config.speed,
+            );
+        }
+    });
+    ui.same_line();
+    draw_stick_view(ui, accessories::stick_view(config, device));
+}
+
+/// The live stick view: a square, the circle of the dead zone, and the point where the stick
+/// is (bright once it is out of the dead zone).
+fn draw_stick_view(ui: &Ui, view: StickView) {
+    let origin = ui.cursor_screen_pos();
+    ui.dummy([STICK_VIEW, STICK_VIEW]);
+    let list = ui.get_window_draw_list();
+    let centre = [origin[0] + STICK_VIEW * 0.5, origin[1] + STICK_VIEW * 0.5];
+    let half = STICK_VIEW * 0.5 - 4.0;
+    list.add_rect(
+        origin,
+        [origin[0] + STICK_VIEW, origin[1] + STICK_VIEW],
+        [0.5, 0.5, 0.5, 1.0],
+    )
+    .build();
+    list.add_line(
+        [centre[0] - half, centre[1]],
+        [centre[0] + half, centre[1]],
+        [0.3, 0.3, 0.3, 1.0],
+    )
+    .build();
+    list.add_line(
+        [centre[0], centre[1] - half],
+        [centre[0], centre[1] + half],
+        [0.3, 0.3, 0.3, 1.0],
+    )
+    .build();
+    if view.dead_zone > 0.0 {
+        list.add_circle(centre, half * view.dead_zone, [0.8, 0.4, 0.3, 1.0])
+            .num_segments(32)
+            .build();
+    }
+    let out = view.aim != [0.0, 0.0];
+    let point = [
+        centre[0] + view.position[0] * half,
+        centre[1] + view.position[1] * half,
+    ];
+    list.add_circle(point, 4.0, if out { ACCENT } else { [0.7, 0.7, 0.7, 1.0] })
+        .filled(true)
+        .build();
+}
+
+/// The actions: the trigger and the shot off the screen, each with up to two triggers, each a
+/// device tag and a control.
+fn draw_actions(
+    ui: &Ui,
+    config: &ZapperConfig,
+    frame: &UiFrame<'_>,
+    slot: ZapperSlot,
+    raw: &[RawMouseInfo],
+    asked: &mut Asked,
+) {
+    ui.text(strings::get("controls.zapper.actions"));
+    let context = TagContext {
+        pads: frame.input.pads(),
+        hub: frame.hub,
+        raw,
+    };
+    let rows = accessories::action_rows(config, &context);
+    let flags = TableFlags::ROW_BG | TableFlags::BORDERS_INNER_H | TableFlags::SIZING_STRETCH_PROP;
+    if let Some(_table) = ui.begin_table_with_flags("##zapper_actions", 2, flags) {
+        ui.table_setup_column(strings::get("controls.zapper.action"));
+        ui.table_setup_column(strings::get("controls.zapper.triggers"));
+        ui.table_headers_row();
+        for (place, row) in rows.iter().enumerate() {
+            let _id = ui.push_id_usize(place);
+            ui.table_next_row();
+            ui.table_next_column();
+            ui.text(&row.name);
+            ui.table_next_column();
+            for (index, cell) in row.cells.iter().enumerate() {
+                let _id = ui.push_id_usize(index);
+                draw_tag(ui, &cell.tag);
+                ui.same_line();
+                ui.text(&cell.control);
+                ui.same_line();
+                if ui.small_button(strings::get("controls.change")) {
+                    asked.capture = Some(CaptureTarget::Trigger {
+                        slot,
+                        action: row.action,
+                        index,
+                    });
+                }
+                ui.same_line();
+                if ui.small_button(strings::get("controls.remove")) {
+                    asked.remove = Some((row.action, index));
+                }
+            }
+            if row.cells.is_empty() {
+                ui.text_disabled(strings::get("controls.zapper.no_trigger"));
+            }
+            if row.can_add && ui.small_button(strings::get("controls.zapper.add_trigger")) {
+                asked.capture = Some(CaptureTarget::Trigger {
+                    slot,
+                    action: row.action,
+                    index: row.cells.len(),
+                });
+            }
+        }
+    }
+    if config.has_chosen_actions(accessories::family(config)) {
+        asked.reset_actions = ui.small_button(strings::get("controls.zapper.actions.reset"));
+    }
+}

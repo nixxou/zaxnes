@@ -72,6 +72,10 @@ pub struct UiFrame<'a> {
     /// The keyboard, for the captures and the device test of the Controls window; none where
     /// there is no keyboard to read.
     pub keyboard: Option<&'a dyn KeyboardDevice>,
+    /// Where the window's client area is on the screen, in screen pixels (left, top, width,
+    /// height), when known: what a gun that reports a point of the screen is calibrated and
+    /// tested against.
+    pub window_rect: Option<[f32; 4]>,
     /// Real seconds since the previous frame.
     pub real_seconds: f32,
     /// The frame rate the counter shows.

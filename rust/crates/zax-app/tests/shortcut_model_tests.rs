@@ -924,6 +924,7 @@ fn step(
             input,
             hub: pads,
             keyboard: None,
+            window_rect: None,
             real_seconds: seconds,
             frames_per_second: 60.0,
             profile_line: "",

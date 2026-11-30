@@ -1,9 +1,14 @@
 //! The Controls window (lot CONTROLLER, P5): one window for everything that is a control, a
 //! navigation on the left and the section on the right. What each section shows and the edits
-//! its buttons make are in [`crate::ui::controls`]; this file only draws.
+//! its buttons make are in [`crate::ui::controls`]; this file and its modules only draw.
 //!
-//! P5a: the overview, "This game", "Players and controllers" and "Controller buttons". The
-//! accessories and the shortcuts still open their former windows from here until P5b.
+//! The accessories, the shortcuts, the capture dialog and the fullscreen screens (the aim test,
+//! the calibration of a gun) each have their module.
+
+mod accessories;
+mod aim_test;
+mod capture;
+mod shortcuts;
 
 use imgui::{Condition, Direction, TableFlags, TreeNodeFlags, Ui, WindowFlags};
 use zax_platform::input::PadType;
@@ -11,7 +16,6 @@ use zax_platform::input::PadType;
 use super::{centre, play, UiFrame, ZaxUi};
 use crate::audio::UiSound;
 use crate::emulation::game_ports::PortDevice;
-use crate::input::control_capture::CaptureStep;
 use crate::input::pad_model::FaceLayout;
 use crate::input::port_notices;
 use crate::ui::controls::{
@@ -29,22 +33,21 @@ const NAVIGATION_WIDTH: f32 = 210.0;
 /// the controls pressed in a test.
 const ACCENT: [f32; 4] = [1.0, 0.835, 0.18, 1.0];
 
+/// The colour of a device tag.
+const TAG: [f32; 4] = [0.55, 0.8, 1.0, 1.0];
+
 /// Width of a combo of the window.
 const COMBO_WIDTH: f32 = 300.0;
 
-/// The former windows a section still opens until P5b.
-#[derive(Default)]
-struct Asked {
-    light_gun: bool,
-    shortcuts: bool,
-    key_config: bool,
-}
-
 impl ZaxUi {
     pub(super) fn draw_controls(&mut self, ui: &Ui, frame: &mut UiFrame<'_>) {
-        self.follow_controls_capture(frame);
+        capture::follow(ui, &mut self.controls, frame);
+        // The aim test and the calibration of a gun take the whole display.
+        if self.controls.fullscreen() {
+            aim_test::draw(ui, &mut self.controls, frame);
+            return;
+        }
         let mut open = self.state.controls;
-        let mut asked = Asked::default();
         let window = ui
             .window(strings::get("controls.title"))
             .size(WINDOW_SIZE, Condition::FirstUseEver)
@@ -57,6 +60,8 @@ impl ZaxUi {
             .begin();
         if let Some(_window) = window {
             let model = &mut self.controls;
+            // The capture dialog is over the window: nothing else answers meanwhile.
+            let _disabled = ui.begin_disabled(model.capture().is_some());
             ui.child_window("##navigation")
                 .size([NAVIGATION_WIDTH, 0.0])
                 .border(true)
@@ -74,44 +79,16 @@ impl ZaxUi {
                     ControlsSection::Game => draw_game(ui, model, frame),
                     ControlsSection::Players => draw_players(ui, model, frame),
                     ControlsSection::Pads => draw_pads(ui, model, frame),
-                    ControlsSection::Accessories => {
-                        ui.text_wrapped(strings::get("controls.accessories.soon"));
-                        asked.light_gun = ui.button(strings::get("zapper.open"));
-                    }
-                    ControlsSection::Shortcuts => {
-                        ui.text_wrapped(strings::get("controls.shortcuts.soon"));
-                        asked.shortcuts = ui.button(strings::get("shortcuts.open"));
-                        asked.key_config = ui.button(strings::get("cmd.tools.key_config"));
-                    }
+                    ControlsSection::Accessories => accessories::draw(ui, model, frame),
+                    ControlsSection::Shortcuts => shortcuts::draw(ui, model, frame),
                 }
             });
         }
-        self.state.light_gun |= asked.light_gun;
-        self.state.shortcuts |= asked.shortcuts;
-        self.state.key_config |= asked.key_config;
+        capture::draw(ui, &mut self.controls, frame);
         if !open {
             self.controls.close();
         }
         self.state.controls = open;
-    }
-
-    /// The capture of the window, once per frame: the devices are the capture's while it
-    /// listens and until the control that ended it is released, and the control pressed is
-    /// bound.
-    fn follow_controls_capture(&mut self, frame: &mut UiFrame<'_>) {
-        let (keyboard, hub, seconds) = (frame.keyboard, frame.hub, frame.real_seconds);
-        let model = &mut self.controls;
-        if model.capture().is_some() {
-            let step = frame
-                .input
-                .edit(|bindings, _, _| model.update_capture(bindings, seconds, keyboard, hub));
-            if matches!(step, Some(CaptureStep::Captured(_))) {
-                play(frame.host, UiSound::Confirm);
-            }
-        }
-        if model.holds_devices(keyboard, hub) {
-            frame.input.hold_for_capture();
-        }
     }
 }
 
@@ -609,9 +586,6 @@ fn draw_nes_table(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
         model.keyboard_player,
     );
     let can_capture = model.capture_device(frame.hub).is_some();
-    let capturing = model
-        .capture()
-        .map(|capture| (capture.action, capture.seconds_left()));
     let flags = TableFlags::ROW_BG | TableFlags::BORDERS_INNER_H | TableFlags::SIZING_STRETCH_PROP;
     let Some(_table) = ui.begin_table_with_flags("##nes_buttons", 3, flags) else {
         return;
@@ -626,27 +600,16 @@ fn draw_nes_table(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
         ui.table_next_column();
         ui.text(&row.name);
         ui.table_next_column();
-        match capturing {
-            Some((action, seconds)) if action == row.action => ui.text_colored(
-                ACCENT,
-                strings::format(
-                    &strings::get("controls.capture.press"),
-                    &[&seconds.to_string()],
-                ),
-            ),
-            _ => {
-                ui.text(&row.label);
-                if row.exception {
-                    ui.same_line();
-                    ui.text_colored(ACCENT, strings::get("controls.pads.exception"));
-                }
-            }
+        ui.text(&row.label);
+        if row.exception {
+            ui.same_line();
+            ui.text_colored(ACCENT, strings::get("controls.pads.exception"));
         }
         ui.table_next_column();
-        // One capture at a time; a pad type no connected pad has cannot be pressed.
-        let disabled = ui.begin_disabled(!can_capture || capturing.is_some());
+        // A pad type no connected pad has cannot be pressed.
+        let disabled = ui.begin_disabled(!can_capture);
         if ui.small_button(strings::get("controls.change")) {
-            model.begin_capture(row.action, frame.hub);
+            model.begin_capture(row.action, frame.input.bindings(), frame.hub);
         }
         drop(disabled);
         if !can_capture
@@ -659,12 +622,6 @@ fn draw_nes_table(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
 
 fn draw_pad_buttons(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     let tab = model.tab();
-    if model.capture().is_some() {
-        if ui.button(strings::get("controls.capture.cancel")) {
-            model.cancel_capture();
-        }
-        return;
-    }
     // Copy from another type: the types that number their controls the same way.
     if let (PadTab::Type(pad_type), PadScope::EveryPad) = (tab, &model.scope) {
         let sources = controls::copy_sources(pad_type);

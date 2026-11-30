@@ -5,19 +5,31 @@
 //! One window holds everything that is a control (owner, 2026-11-30): this game's ports, the
 //! players and their pads, the keys of each pad type, the accessories and the shortcuts.
 
+pub mod accessories;
+pub mod capture;
+pub mod shortcuts;
+
 use zax_platform::input::raw_mouse::{RawMouseInfo, BUTTON_LEFT, BUTTON_MIDDLE, BUTTON_RIGHT};
-use zax_platform::input::{labels, GamepadDevice, GamepadHub, PadType, PhysicalControl};
+use zax_platform::input::{labels, GamepadDevice, GamepadHub, Key, PadType, PhysicalControl};
+
+use self::accessories::{AimTest, CalibrationFlow};
+use self::capture::{CaptureDialog, CaptureTarget, DialogEvent, DialogState};
+use self::shortcuts::Column;
 
 use super::strings;
 use crate::emulation::game_ports::{
     ConsoleKind, GamePorts, PortDevice, PortNote, PortPlan, PortSource,
 };
-use crate::input::control_capture::{self, CaptureDevice, CaptureStep, ControlCapture};
+use crate::input::control_capture::{
+    CaptureDevice, CaptureInputs, CaptureSources, Captured, DeviceCapture, DeviceStep,
+};
 use crate::input::gamepad_assignment::GamepadAssignment;
 use crate::input::input_action::{InputAction, PLAYER_COUNT};
 use crate::input::pad_model::{FaceLayout, PlayerSource};
 use crate::input::zapper_aim::AimDevice;
-use crate::input::zapper_config::{AimMode, PadRef, TriggerDevice, ZapperConfig};
+use crate::input::zapper_config::{
+    AimMode, AxisDetection, DetectionStep, PadRef, TriggerDevice, ZapperConfig, ZapperSlot,
+};
 use crate::input::InputBindings;
 
 fn text(key: &str) -> String {
@@ -823,32 +835,8 @@ pub fn raw_button_names(buttons: u8) -> Vec<String> {
 
 // ------------------------------------------------------------------ the model
 
-/// The capture of a NES button's control in progress.
-#[derive(Debug, Clone, PartialEq)]
-pub struct NesCapture {
-    /// The NES button being bound.
-    pub action: InputAction,
-    /// The tab, the scope and the keyboard player it is bound in.
-    pub tab: PadTab,
-    /// See `tab`.
-    pub scope: PadScope,
-    /// See `tab`.
-    pub player: usize,
-    capture: ControlCapture,
-}
-
-impl NesCapture {
-    /// The whole seconds left before the capture gives up, rounded up.
-    #[must_use]
-    pub fn seconds_left(&self) -> u32 {
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // 0 to 5 seconds
-        let seconds = self.capture.seconds_left().max(0.0).ceil() as u32;
-        seconds
-    }
-}
-
 /// What the window remembers from one frame to the next.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Default)]
 pub struct ControlsModel {
     /// The section shown.
     pub section: ControlsSection,
@@ -860,10 +848,28 @@ pub struct ControlsModel {
     pub keyboard_player: usize,
     /// The device under test in the device table: its kind and what tells it apart.
     pub tested: Option<(DeviceKind, String)>,
-    capture: Option<NesCapture>,
-    /// The control that ended the last capture, while it is still held: it must not act as a
-    /// shortcut or in the game before it is released.
-    tail: Option<(CaptureDevice, PhysicalControl)>,
+    /// The Zapper whose tab the accessories show; none: the main one.
+    pub zapper_tab: Option<ZapperSlot>,
+    /// The detection of the aim's axes in progress, and the Zapper it is for.
+    detection: Option<(ZapperSlot, AxisDetection)>,
+    /// The calibration of a gun in progress.
+    pub calibration: Option<CalibrationFlow>,
+    /// The fullscreen aim test in progress.
+    pub aim_test: Option<AimTest>,
+    /// What the search box of the shortcuts holds.
+    pub search: String,
+    /// The pad whose column the shortcuts show; none: the pad of player one.
+    pub shortcut_column: Option<Column>,
+    dialog: Option<CaptureDialog>,
+    /// What ended the last capture (none: Escape), with what the capture listened to, while it
+    /// is still held: it must not act as a shortcut or in the game before it is released.
+    tail: Option<(CaptureSources, Option<Captured>)>,
+    /// A fullscreen screen (the aim test, a calibration) was left with Escape or a pad's View
+    /// and Menu, still held.
+    leaving: bool,
+    /// Whether the pointer is on a button of the capture dialog: its click is the button's,
+    /// not the control captured.
+    pub pointer_on_buttons: bool,
 }
 
 impl ControlsModel {
@@ -882,20 +888,27 @@ impl ControlsModel {
         });
     }
 
-    /// Shows `section`. A capture or a device test of the section left stops.
+    /// Shows `section`. A capture, a detection or a device test of the section left stops.
     pub fn go_to(&mut self, section: ControlsSection) {
         if self.section != section {
-            self.capture = None;
-            self.tested = None;
+            self.stop_listening();
         }
         self.section = section;
     }
 
+    fn stop_listening(&mut self) {
+        self.dialog = None;
+        self.tested = None;
+        self.detection = None;
+        self.calibration = None;
+        self.aim_test = None;
+    }
+
     /// The window closed: nothing listens any more.
     pub fn close(&mut self) {
-        self.capture = None;
-        self.tested = None;
+        self.stop_listening();
         self.tail = None;
+        self.leaving = false;
     }
 
     /// The tab of the "pad keys" section: the one chosen, the first one before any choice.
@@ -908,7 +921,7 @@ impl ControlsModel {
     pub fn select_tab(&mut self, tab: PadTab) {
         if self.tab() != tab {
             self.scope = PadScope::EveryPad;
-            self.capture = None;
+            self.dialog = None;
         }
         self.pad_tab = Some(tab);
     }
@@ -916,7 +929,7 @@ impl ControlsModel {
     /// The settings of the tab apply to `scope`.
     pub fn select_scope(&mut self, scope: PadScope) {
         if self.scope != scope {
-            self.capture = None;
+            self.dialog = None;
         }
         self.scope = scope;
     }
@@ -952,84 +965,161 @@ impl ControlsModel {
         }
     }
 
-    /// "Change" on the NES button `action`: the next control of the tab's device is its new
-    /// one. Returns whether a capture started.
-    pub fn begin_capture(&mut self, action: InputAction, hub: &dyn GamepadHub) -> bool {
-        let Some(device) = self.capture_device(hub) else {
+    /// Opens the capture dialog for `target`. Returns whether it opened: not for a pad type no
+    /// connected pad has.
+    pub fn begin(
+        &mut self,
+        target: CaptureTarget,
+        bindings: &InputBindings,
+        hub: &dyn GamepadHub,
+    ) -> bool {
+        let Some(sources) = capture::sources_of(&target, bindings, hub) else {
             return false;
         };
-        self.capture = Some(NesCapture {
-            action,
-            tab: self.tab(),
-            scope: self.scope.clone(),
-            player: self.keyboard_player,
-            capture: ControlCapture::new(device),
-        });
+        self.detection = None;
+        self.dialog = Some(CaptureDialog::new(target, sources));
         true
     }
 
-    /// The capture in progress.
+    /// "Change" on the NES button `action` of the tab shown: the dialog opens for it.
+    pub fn begin_capture(
+        &mut self,
+        action: InputAction,
+        bindings: &InputBindings,
+        hub: &dyn GamepadHub,
+    ) -> bool {
+        let target = CaptureTarget::Nes {
+            tab: self.tab(),
+            scope: self.scope.clone(),
+            player: self.keyboard_player,
+            action,
+        };
+        self.begin(target, bindings, hub)
+    }
+
+    /// The capture dialog while it is up.
     #[must_use]
-    pub const fn capture(&self) -> Option<&NesCapture> {
-        self.capture.as_ref()
+    pub const fn capture(&self) -> Option<&CaptureDialog> {
+        self.dialog.as_ref()
     }
 
-    /// Gives up the capture in progress.
+    /// Gives up the capture in progress: nothing changes.
     pub fn cancel_capture(&mut self) {
-        self.capture = None;
+        self.dialog = None;
     }
 
-    /// One frame of the capture in progress, `seconds` after the previous one: the control
-    /// pressed is bound where the capture started, Escape or the end of the wait changes
-    /// nothing. Returns the step, [`CaptureStep::Cancelled`] included, or none without a
-    /// capture.
+    /// One frame of the dialog, `seconds` after the previous one. While it listens: the first
+    /// control pressed is bound to its target, unless someone else has it, in which case the
+    /// dialog asks ([`Self::keep_and_move`], [`Self::retry_capture`],
+    /// [`Self::cancel_capture`]). Escape or the end of the wait changes nothing. `shortcuts`
+    /// is the text of `ui.shortcuts`. None without a dialog.
     pub fn update_capture(
         &mut self,
         bindings: &mut InputBindings,
+        shortcuts: &mut String,
+        pads: &GamepadAssignment,
         seconds: f32,
-        keyboard: Option<&dyn zax_platform::input::KeyboardDevice>,
-        hub: &dyn GamepadHub,
-    ) -> Option<CaptureStep> {
-        let pending = self.capture.as_mut()?;
-        let step = pending.capture.update(seconds, keyboard, hub);
-        match step {
-            CaptureStep::Listening => {}
-            CaptureStep::Cancelled => {
-                self.capture = None;
-                // Escape gave up: it closes nothing else while it is held.
-                let escape = PhysicalControl::key(zax_platform::input::Key::Escape.code());
-                self.tail = Some((CaptureDevice::Keyboard, escape));
+        inputs: &CaptureInputs<'_>,
+    ) -> Option<DialogEvent> {
+        let dialog = self.dialog.as_mut()?;
+        if matches!(dialog.state(), DialogState::Conflict { .. }) {
+            let escape = inputs
+                .keyboard
+                .is_some_and(|keyboard| keyboard.is_down(Key::Escape.code()));
+            if escape {
+                self.tail = Some((dialog.sources().clone(), None));
+                self.dialog = None;
+                return Some(DialogEvent::Cancelled);
             }
-            CaptureStep::Captured(control) => {
-                let done = self.capture.take()?;
-                self.tail = Some((done.capture.device().clone(), control));
-                bind_nes_button(
-                    bindings,
-                    done.tab,
-                    &done.scope,
-                    done.player,
-                    done.action,
-                    control,
-                );
+            return Some(DialogEvent::Open);
+        }
+        match dialog.step(seconds, inputs) {
+            DeviceStep::Listening => Some(DialogEvent::Open),
+            DeviceStep::Cancelled => {
+                // Escape gave up: it closes nothing else while it is held.
+                self.tail = Some((dialog.sources().clone(), None));
+                self.dialog = None;
+                Some(DialogEvent::Cancelled)
+            }
+            DeviceStep::Captured(captured) => {
+                self.tail = Some((dialog.sources().clone(), Some(captured.clone())));
+                let found = capture::conflicts(&dialog.target, &captured, bindings, pads);
+                if found.is_empty() {
+                    let target = dialog.target.clone();
+                    self.dialog = None;
+                    capture::apply(&target, &captured, bindings, shortcuts, pads);
+                    Some(DialogEvent::Bound(captured))
+                } else {
+                    dialog.ask(captured, found);
+                    Some(DialogEvent::Asked)
+                }
             }
         }
-        Some(step)
     }
 
-    /// Whether the window has the devices this frame: a capture listens, or the control that
-    /// ended one is still held. The input layer keeps the game and the shortcuts silent
-    /// meanwhile ([`crate::input::DesktopInputSource::hold_for_capture`]).
-    pub fn holds_devices(
+    /// "Keep and move": the control the dialog received is bound to its target and taken from
+    /// the others that had it. Returns whether a dialog was asking.
+    pub fn keep_and_move(
         &mut self,
-        keyboard: Option<&dyn zax_platform::input::KeyboardDevice>,
-        hub: &dyn GamepadHub,
+        bindings: &mut InputBindings,
+        shortcuts: &mut String,
+        pads: &GamepadAssignment,
     ) -> bool {
-        if let Some((device, control)) = &self.tail {
-            if !control_capture::held_controls(device, keyboard, hub).contains(control) {
+        let Some(dialog) = self.dialog.take() else {
+            return false;
+        };
+        let DialogState::Conflict { captured, found } = dialog.state() else {
+            self.dialog = Some(dialog);
+            return false;
+        };
+        capture::keep_and_move(&dialog.target, captured, found, bindings, shortcuts, pads);
+        true
+    }
+
+    /// "Try again": the dialog listens anew, nothing changed.
+    pub fn retry_capture(&mut self) {
+        if let Some(dialog) = self.dialog.as_mut() {
+            dialog.listen_again();
+        }
+    }
+
+    /// Whether the window has the devices this frame: the dialog is up, a detection or a
+    /// fullscreen screen runs, or the control that ended one of them is still held. The input
+    /// layer keeps the game and the shortcuts silent meanwhile
+    /// ([`crate::input::DesktopInputSource::hold_for_capture`]).
+    pub fn holds_devices(&mut self, inputs: &CaptureInputs<'_>) -> bool {
+        if let Some((sources, captured)) = &self.tail {
+            let held = match captured {
+                Some(captured) => {
+                    DeviceCapture::new(sources.clone()).still_held(captured, inputs)
+                }
+                None => inputs
+                    .keyboard
+                    .is_some_and(|keyboard| keyboard.is_down(Key::Escape.code())),
+            };
+            if !held {
                 self.tail = None;
             }
         }
-        self.capture.is_some() || self.tail.is_some()
+        if self.leaving && !accessories::leave_asked(inputs.keyboard, inputs.hub) {
+            self.leaving = false;
+        }
+        self.dialog.is_some()
+            || self.tail.is_some()
+            || self.leaving
+            || self.detection.is_some()
+            || self.calibration.is_some()
+            || self.aim_test.is_some()
+    }
+
+    /// Whether the dialog, or what waits for the control it received to be released, reads the
+    /// `RawInput` devices.
+    #[must_use]
+    pub fn listens_to_raw(&self) -> bool {
+        self.dialog
+            .as_ref()
+            .is_some_and(|dialog| dialog.sources().raw)
+            || matches!(self.tail, Some((_, Some(Captured::Raw { .. }))))
     }
 
     /// The Test button of the device (`kind`, `id`): starts its test, or stops it when it is
@@ -1045,6 +1135,115 @@ impl ControlsModel {
         self.tested
             .as_ref()
             .is_some_and(|(tested, tested_id)| *tested == kind && tested_id == id)
+    }
+
+    // -------------------------------------------------------------- accessories
+
+    /// The Zapper whose tab is shown.
+    #[must_use]
+    pub fn zapper(&self) -> ZapperSlot {
+        self.zapper_tab.unwrap_or(ZapperSlot::Main)
+    }
+
+    /// Shows the tab of the Zapper `slot`: a detection for the other one stops.
+    pub fn select_zapper(&mut self, slot: ZapperSlot) {
+        if self.zapper() != slot {
+            self.detection = None;
+            self.dialog = None;
+        }
+        self.zapper_tab = Some(slot);
+    }
+
+    /// "Detect": the axes of the Zapper `slot` are found from what the player does on `device`,
+    /// the aiming pad.
+    pub fn begin_detection(&mut self, slot: ZapperSlot, device: &dyn GamepadDevice) {
+        self.dialog = None;
+        self.detection = Some((slot, AxisDetection::start(device)));
+    }
+
+    /// Where the detection for the Zapper `slot` is, none when none runs for it.
+    #[must_use]
+    pub fn detection(&self, slot: ZapperSlot) -> Option<DetectionStep> {
+        self.detection
+            .as_ref()
+            .filter(|(own, _)| *own == slot)
+            .map(|(_, detection)| detection.step())
+    }
+
+    /// Gives the detection up.
+    pub fn cancel_detection(&mut self) {
+        self.detection = None;
+    }
+
+    /// One frame of the detection on `device` (the aiming pad, none when it is gone, which
+    /// gives the detection up): once both axes are known they are the Zapper's.
+    pub fn update_detection(
+        &mut self,
+        bindings: &mut InputBindings,
+        device: Option<&dyn GamepadDevice>,
+    ) -> Option<DetectionStep> {
+        let (slot, detection) = self.detection.as_mut()?;
+        let Some(device) = device else {
+            self.detection = None;
+            return None;
+        };
+        let step = detection.update(device);
+        if let (DetectionStep::Done, Some(axes)) = (step, detection.axes()) {
+            let slot = *slot;
+            bindings.edit_zapper(slot, |config| config.axes = axes);
+            self.detection = None;
+        }
+        Some(step)
+    }
+
+    /// "Calibrate": the gun `device` of the Zapper `slot` is aimed at the four corners.
+    pub fn begin_calibration(&mut self, slot: ZapperSlot, device: &str) {
+        self.dialog = None;
+        self.detection = None;
+        self.calibration = Some(CalibrationFlow::new(slot, device.to_owned()));
+    }
+
+    /// One frame of the calibration: what the gun reports (`point`), whether its trigger is
+    /// held (`pulled`), and the rectangle of the screen whose corners are aimed at. The
+    /// calibration found is kept for the gun and the flow ends. Returns whether it ended.
+    pub fn update_calibration(
+        &mut self,
+        bindings: &mut InputBindings,
+        point: Option<[f32; 2]>,
+        pulled: bool,
+        target: [f32; 4],
+    ) -> bool {
+        let Some(flow) = self.calibration.as_mut() else {
+            return false;
+        };
+        let Some(calibration) = flow.update(point, pulled, target) else {
+            return false;
+        };
+        let device = flow.device.clone();
+        bindings.set_gun_calibration(&device, Some(calibration));
+        self.calibration = None;
+        true
+    }
+
+    /// "Test in full screen" for the Zapper `slot`.
+    pub fn begin_aim_test(&mut self, slot: ZapperSlot) {
+        self.dialog = None;
+        self.detection = None;
+        self.aim_test = Some(AimTest::new(slot));
+    }
+
+    /// Leaves the fullscreen screen in progress (the aim test, a calibration): what asked for
+    /// it (Escape, View and Menu) does nothing else until released.
+    pub fn leave_fullscreen(&mut self) {
+        self.aim_test = None;
+        self.calibration = None;
+        self.leaving = true;
+    }
+
+    /// Whether a fullscreen screen is up instead of the window.
+    #[must_use]
+    pub const fn fullscreen(&self) -> bool {
+        self.aim_test.is_some() || self.calibration.is_some()
     }
 }
 

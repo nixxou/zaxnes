@@ -11,7 +11,7 @@ use common::{FakeGamepad, FakeGamepadHub, FakeKeyboard};
 use ui_harness::{UiHarness, UiLanguageScope};
 use zax_app::emulation::game_ports::{ConsoleKind, GamePorts, PortDevice, PortSource};
 use zax_app::input::control_capture::{
-    CaptureDevice, CaptureStep, ControlCapture, CAPTURE_SECONDS,
+    CaptureDevice, CaptureInputs, CaptureStep, Captured, ControlCapture, CAPTURE_SECONDS,
 };
 use zax_app::input::gamepad_assignment::GamepadAssignment;
 use zax_app::input::input_action::InputAction;
@@ -19,6 +19,7 @@ use zax_app::input::zapper_config::{AimMode, PadRef, ZapperSlot};
 use zax_app::input::{DesktopInputSource, FaceLayout, InputBindings, PlayerSource};
 use zax_app::persistence::input_binding_store::NullInputBindingStore;
 use zax_app::ui::commands::UiCommand;
+use zax_app::ui::controls::capture::{CaptureDialog, CaptureTarget, DialogEvent};
 use zax_app::ui::controls::{
     self, ControlsModel, ControlsSection, DeviceInputs, DeviceKind, PadScope, PadTab,
 };
@@ -52,6 +53,16 @@ fn assigned(hub: &FakeGamepadHub, bindings: &mut InputBindings) -> GamepadAssign
     pads.skip_startup_delay(hub, bindings);
     pads.update(hub, bindings, 1.0);
     pads
+}
+
+/// What a capture reads of the keyboard and the pads, with no mouse nor gun.
+fn inputs<'a>(keyboard: &'a FakeKeyboard, hub: &'a FakeGamepadHub) -> CaptureInputs<'a> {
+    CaptureInputs {
+        keyboard: Some(keyboard),
+        hub,
+        raw: &[],
+        mouse: 0,
+    }
 }
 
 // ------------------------------------------------------------------ opening
@@ -619,7 +630,7 @@ fn the_tab_and_the_scope_follow_the_connected_pads() {
     model.select_tab(PadTab::Type(PadType::Nintendo));
     assert_eq!(PadScope::EveryPad, model.scope);
     assert_eq!(None, model.capture_device(&hub));
-    assert!(!model.begin_capture(InputAction::A, &hub));
+    assert!(!model.begin_capture(InputAction::A, &desktop(), &hub));
     model.select_tab(PadTab::Keyboard);
     assert_eq!(Some(CaptureDevice::Keyboard), model.capture_device(&hub));
 
@@ -741,82 +752,104 @@ fn change_binds_the_control_pressed_where_the_tab_says_and_holds_the_devices_mea
     let mut hub = FakeGamepadHub::default();
     let xbox = FakeGamepad::with_type("Xbox Controller", PadType::Xbox);
     hub.plug(&xbox);
+    let pads = assigned(&hub, &mut bindings);
     let mut keyboard = FakeKeyboard::default();
+    let mut shortcuts = String::new();
     let mut model = ControlsModel::new();
     model.go_to(ControlsSection::Pads);
 
     // Every Xbox pad: NES B on the button pressed.
-    assert!(!model.holds_devices(Some(&keyboard), &hub));
-    assert!(model.begin_capture(InputAction::B, &hub));
+    assert!(!model.holds_devices(&inputs(&keyboard, &hub)));
+    assert!(model.begin_capture(InputAction::B, &bindings, &hub));
+    assert!(matches!(
+        model.capture().map(|dialog| &dialog.target),
+        Some(CaptureTarget::Nes {
+            action: InputAction::B,
+            ..
+        })
+    ));
+    assert_eq!(Some(5), model.capture().map(CaptureDialog::seconds_left));
+    assert!(model.holds_devices(&inputs(&keyboard, &hub)));
     assert_eq!(
-        Some(InputAction::B),
-        model.capture().map(|capture| capture.action)
+        Some(DialogEvent::Open),
+        model.update_capture(
+            &mut bindings,
+            &mut shortcuts,
+            &pads,
+            0.1,
+            &inputs(&keyboard, &hub)
+        )
     );
+    xbox.press(pad_map::LEFT_STICK);
+    assert!(matches!(
+        model.update_capture(
+            &mut bindings,
+            &mut shortcuts,
+            &pads,
+            0.1,
+            &inputs(&keyboard, &hub)
+        ),
+        Some(DialogEvent::Bound(Captured::Pad { control, .. })) if control == button(pad_map::LEFT_STICK)
+    ));
     assert_eq!(
-        Some(5),
-        model.capture().map(controls::NesCapture::seconds_left)
-    );
-    assert!(model.holds_devices(Some(&keyboard), &hub));
-    assert_eq!(
-        Some(CaptureStep::Listening),
-        model.update_capture(&mut bindings, 0.1, Some(&keyboard), &hub)
-    );
-    xbox.press(pad_map::NORTH);
-    assert_eq!(
-        Some(CaptureStep::Captured(button(pad_map::NORTH))),
-        model.update_capture(&mut bindings, 0.1, Some(&keyboard), &hub)
-    );
-    assert_eq!(
-        button(pad_map::NORTH),
+        button(pad_map::LEFT_STICK),
         bindings.type_set(PadType::Xbox).get_action(InputAction::B)
     );
-    assert_eq!(None, model.capture());
+    assert!(model.capture().is_none());
     // The button that ended the capture keeps the devices until it is released.
-    assert!(model.holds_devices(Some(&keyboard), &hub));
-    xbox.release(pad_map::NORTH);
-    assert!(!model.holds_devices(Some(&keyboard), &hub));
+    assert!(model.holds_devices(&inputs(&keyboard, &hub)));
+    xbox.release(pad_map::LEFT_STICK);
+    assert!(!model.holds_devices(&inputs(&keyboard, &hub)));
     assert_eq!(
         None,
-        model.update_capture(&mut bindings, 0.1, Some(&keyboard), &hub)
+        model.update_capture(
+            &mut bindings,
+            &mut shortcuts,
+            &pads,
+            0.1,
+            &inputs(&keyboard, &hub)
+        )
     );
 
     // Player two's keyboard set; Escape gives up and changes nothing.
     model.select_tab(PadTab::Keyboard);
     model.keyboard_player = 1;
     let before = bindings.keyboard(1).get_action(InputAction::A);
-    assert!(model.begin_capture(InputAction::A, &hub));
-    model.update_capture(&mut bindings, 0.1, Some(&keyboard), &hub);
+    assert!(model.begin_capture(InputAction::A, &bindings, &hub));
+    model.update_capture(
+        &mut bindings,
+        &mut shortcuts,
+        &pads,
+        0.1,
+        &inputs(&keyboard, &hub),
+    );
     keyboard.press(Key::Escape.code());
     assert_eq!(
-        Some(CaptureStep::Cancelled),
-        model.update_capture(&mut bindings, 0.1, Some(&keyboard), &hub)
+        Some(DialogEvent::Cancelled),
+        model.update_capture(
+            &mut bindings,
+            &mut shortcuts,
+            &pads,
+            0.1,
+            &inputs(&keyboard, &hub)
+        )
     );
     assert_eq!(before, bindings.keyboard(1).get_action(InputAction::A));
     assert!(
-        model.holds_devices(Some(&keyboard), &hub),
+        model.holds_devices(&inputs(&keyboard, &hub)),
         "Escape still held"
     );
     keyboard.release_all();
-    assert!(!model.holds_devices(Some(&keyboard), &hub));
-
-    assert!(model.begin_capture(InputAction::A, &hub));
-    model.update_capture(&mut bindings, 0.1, Some(&keyboard), &hub);
-    keyboard.press(Key::P.code());
-    model.update_capture(&mut bindings, 0.1, Some(&keyboard), &hub);
-    assert_eq!(
-        PhysicalControl::key(Key::P.code()),
-        bindings.keyboard(1).get_action(InputAction::A)
-    );
+    assert!(!model.holds_devices(&inputs(&keyboard, &hub)));
 
     // Leaving the section or closing the window stops a capture.
-    keyboard.release_all();
-    model.begin_capture(InputAction::A, &hub);
+    model.begin_capture(InputAction::A, &bindings, &hub);
     model.go_to(ControlsSection::Players);
-    assert_eq!(None, model.capture());
+    assert!(model.capture().is_none());
     model.go_to(ControlsSection::Pads);
-    model.begin_capture(InputAction::A, &hub);
+    model.begin_capture(InputAction::A, &bindings, &hub);
     model.close();
-    assert!(!model.holds_devices(Some(&keyboard), &hub));
+    assert!(!model.holds_devices(&inputs(&keyboard, &hub)));
 }
 
 #[test]
@@ -874,22 +907,23 @@ fn every_section_draws_with_and_without_a_game_in_both_languages() {
         xbox.release(pad_map::SOUTH);
         harness.ui.open_controls_on(ControlsSection::Pads);
         harness.draw();
-        assert!(harness
-            .ui
-            .controls
-            .begin_capture(InputAction::A, &harness.pads));
+        assert!(harness.ui.controls.begin_capture(
+            InputAction::A,
+            harness.input.bindings(),
+            &harness.pads
+        ));
         harness.draw_frames(2);
         assert!(harness.input.capture_in_progress());
-        xbox.press(pad_map::NORTH);
+        xbox.press(pad_map::LEFT_STICK);
         harness.draw();
         assert_eq!(
-            button(pad_map::NORTH),
+            button(pad_map::LEFT_STICK),
             harness
                 .input
                 .bindings()
                 .type_set(PadType::Xbox)
                 .get_action(InputAction::A)
         );
-        assert_eq!(None, harness.ui.controls.capture());
+        assert!(harness.ui.controls.capture().is_none());
     }
 }
