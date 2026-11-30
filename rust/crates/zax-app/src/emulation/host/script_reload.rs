@@ -122,6 +122,8 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             ));
         }
         self.apply_profile_scene();
+        // Lot CONTROLLER: the new session holds the ports of the game as the old one did.
+        self.hold_game_ports();
         if let Some(session) = self.session.as_mut() {
             session.start(&mut self.settings, &mut self.scene);
         }

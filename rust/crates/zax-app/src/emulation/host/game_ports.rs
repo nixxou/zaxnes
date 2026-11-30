@@ -1,0 +1,173 @@
+//! Lot CONTROLLER, phase P3: the ports of the game in play. The host fills what the five
+//! sources know ([`crate::emulation::game_ports`]), holds the devices the stronger ones chose
+//! in the session, keeps the player's choice in `games.json` by the data CRC of the ROM image,
+//! and tells the application when the devices of a game are to be announced.
+
+use zax_gamedb::Expansion;
+
+use super::{EmulationHost, GameView};
+use crate::emulation::game_catalog::GameCatalog;
+use crate::emulation::game_ports::{
+    self, ConsoleKind, GamePorts, PortDevice, PortInputs, PortPlan,
+};
+
+/// What the host keeps of the ports of the game in play.
+#[derive(Debug, Clone, Default)]
+pub(super) struct GamePortsState {
+    /// The data CRC of the ROM image the choice below is kept by; none for a ROM whose hash
+    /// is not known (its choice then lasts as long as the game).
+    crc: Option<u32>,
+    /// What the player chose for this game.
+    choice: GamePorts,
+    /// The devices of the game are to be announced ([`EmulationHost::take_ports_notice`]).
+    notice: bool,
+}
+
+/// The devices of a game, to be announced on screen: asked for once after the game started or
+/// after its devices changed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PortsNotice {
+    /// The title of the game.
+    pub title: String,
+    /// The ports as they are now.
+    pub plan: PortPlan,
+}
+
+impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
+    /// The ports of the game in play: the console, each port's device with its source, and
+    /// what each of the five sources says. `None` outside a game.
+    #[must_use]
+    pub fn game_port_plan(&self) -> Option<PortPlan> {
+        self.session.as_ref()?;
+        Some(game_ports::resolve(&self.game_port_inputs()))
+    }
+
+    /// What the player chose for the ports of the game in play (everything automatic outside
+    /// a game).
+    #[must_use]
+    pub const fn game_ports_choice(&self) -> GamePorts {
+        self.game_ports.choice
+    }
+
+    /// The player plugs `device` into `port` (0 or 1) for the game in play, or leaves the port
+    /// to the automatic choice (`None`). Kept for the game, in force at once.
+    pub fn set_game_port(&mut self, port: usize, device: Option<PortDevice>) {
+        let mut choice = self.game_ports.choice;
+        let Some(slot) = choice.ports.get_mut(port) else {
+            return;
+        };
+        *slot = device;
+        self.set_game_ports_choice(choice);
+    }
+
+    /// The player chooses the console of the game in play, or leaves it automatic (`None`).
+    pub fn set_game_console(&mut self, console: Option<ConsoleKind>) {
+        let mut choice = self.game_ports.choice;
+        choice.console = console;
+        self.set_game_ports_choice(choice);
+    }
+
+    /// "Back to automatic for this game": the player's choice of console and ports is
+    /// forgotten.
+    pub fn reset_game_ports(&mut self) {
+        self.set_game_ports_choice(GamePorts::default());
+    }
+
+    /// The player's choice for the game in play becomes `choice`: written down by the data CRC
+    /// of its ROM image, and in force at once. Nothing happens outside a game.
+    pub fn set_game_ports_choice(&mut self, choice: GamePorts) {
+        if self.session.is_none() || self.game_ports.choice == choice {
+            return;
+        }
+        let before = self.game_port_plan().map(|plan| plan.devices());
+        self.game_ports.choice = choice;
+        if let (Some(crc), Some(store)) = (self.game_ports.crc, &mut self.settings_store) {
+            store.games_mut().set_ports_for(crc, choice);
+            store.schedule_write(self.elapsed);
+        }
+        self.hold_game_ports();
+        let after = self.game_port_plan().map(|plan| plan.devices());
+        if before != after {
+            for zapper in &mut self.zappers {
+                zapper.reset();
+            }
+            self.game_ports.notice = true;
+        }
+    }
+
+    /// The menu's "Port 1 / Port 2" items (until the Controls window replaces them): the
+    /// player plugs `device` into `port`. A device the automatic choice would give anyway
+    /// leaves the port automatic, so that the menu is also the way back to it.
+    pub(super) fn choose_port_from_menu(&mut self, port: usize, device: PortDevice) {
+        if port > 1 || self.session.is_none() {
+            return;
+        }
+        let mut inputs = self.game_port_inputs();
+        inputs.player.ports[port] = None;
+        let automatic = game_ports::resolve(&inputs).ports[port].value;
+        self.set_game_port(port, (device != automatic).then_some(device));
+    }
+
+    /// The devices of the game in play, to be announced: given once after a game started or
+    /// after its devices changed.
+    pub fn take_ports_notice(&mut self) -> Option<PortsNotice> {
+        if !std::mem::take(&mut self.game_ports.notice) {
+            return None;
+        }
+        Some(PortsNotice {
+            title: self.current_game_title()?.to_owned(),
+            plan: self.game_port_plan()?,
+        })
+    }
+
+    /// A game starts: the player's choice for it is read (a different game forgets the
+    /// previous one's), the devices the stronger sources chose are held in the session before
+    /// the profile's Start hook, and the devices are to be announced.
+    pub(super) fn begin_game_ports(&mut self, different_game: bool) {
+        let crc = self.current_rom_data_crc();
+        if different_game || crc != self.game_ports.crc {
+            let choice = match (crc, &self.settings_store) {
+                (Some(crc), Some(store)) => store.games().ports_for(crc),
+                _ => GamePorts::default(),
+            };
+            self.game_ports.crc = crc;
+            self.game_ports.choice = choice;
+        }
+        if different_game {
+            for zapper in &mut self.zappers {
+                zapper.reset();
+            }
+        }
+        self.hold_game_ports();
+        self.game_ports.notice = true;
+    }
+
+    /// Holds in the session the devices the sources stronger than the profile chose: the
+    /// profile's scripts keep the ports left to them.
+    pub(super) fn hold_game_ports(&mut self) {
+        let locks = game_ports::resolve(&self.game_port_inputs()).locks();
+        if let Some(session) = &mut self.session {
+            session.set_port_locks(locks);
+        }
+    }
+
+    /// What the five sources know of the game in play.
+    fn game_port_inputs(&self) -> PortInputs {
+        let crc = self.game_ports.crc;
+        let session = self.session.as_ref();
+        PortInputs {
+            player: self.game_ports.choice,
+            vs: session
+                .and_then(|session| session.core().zaxnes())
+                .and_then(zax_nes::NesCore::vs_system)
+                .map(zax_nes::vs::VsSystem::wiring),
+            expansion: crc.map_or(Expansion::Controllers, zax_gamedb::expansion),
+            profile: session
+                .and_then(crate::game_session::GameSession::script_ports)
+                .map(|ports| ports.map(game_ports::device_of)),
+            japanese: crc
+                .and_then(zax_gamedb::rom)
+                .is_some_and(|rom| game_ports::is_japanese(rom.region)),
+        }
+    }
+}

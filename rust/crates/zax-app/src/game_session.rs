@@ -82,6 +82,29 @@ fn notify(sender: &Sender<SessionEvent>, event: SessionEvent) {
 struct ScriptInputState {
     players: [i32; 2],
     zapper_offset: Vec3,
+    /// Lot CONTROLLER: the device each port holds whatever the scripts ask, when something
+    /// stronger than the profile chose it (the player, the cabinet, the game database).
+    port_locks: [Option<ControllerPortType>; 2],
+    /// Lot CONTROLLER: what the profile's scripts last asked of the two ports
+    /// (`Setting:SetInputType`), none while they asked nothing.
+    script_ports: Option<[ControllerPortType; 2]>,
+}
+
+impl ScriptInputState {
+    /// The device each port holds: its lock, else what the scripts asked, else a controller.
+    fn ports(&self) -> [ControllerPortType; 2] {
+        let asked = self.script_ports.unwrap_or_default();
+        [0, 1].map(|port| self.port_locks[port].unwrap_or(asked[port]))
+    }
+}
+
+/// The device a script names by `kind` in `Setting:SetInputType`: 1 a Zapper, else a controller.
+fn script_port_type(kind: i32) -> ControllerPortType {
+    if kind.clamp(0, 1) == 1 {
+        ControllerPortType::Zapper
+    } else {
+        ControllerPortType::Controller
+    }
 }
 
 /// The machine as scripts see it, borrowed for one call into the engine: the players' action
@@ -149,13 +172,12 @@ impl ScriptInput for CoreMachine<'_> {
         self.core.port_type(port).map_or(0, |kind| kind as i32)
     }
 
+    /// `Setting:SetInputType`: the profile asks for its devices. Lot CONTROLLER: a port
+    /// something stronger chose (the player, the cabinet, the game database) keeps its device;
+    /// what the profile asked is remembered either way.
     fn set_port_types(&mut self, first: i32, second: i32) {
-        for (port, kind) in [first, second].into_iter().enumerate() {
-            let kind = if kind.clamp(0, 1) == 1 {
-                ControllerPortType::Zapper
-            } else {
-                ControllerPortType::Controller
-            };
+        self.input.script_ports = Some([first, second].map(script_port_type));
+        for (port, kind) in self.input.ports().into_iter().enumerate() {
             if self.core.set_port_type(port, kind).is_err() {
                 // Both ports exist, so this cannot happen; the type is simply not changed.
             }
@@ -594,13 +616,13 @@ impl GameSession {
                     model.get(SettingId::InputPortType(Port::ALL[1])).as_int(),
                 ]
             });
-        if let Some([first, second]) = ports {
-            CoreMachine {
-                core: &mut self.core,
-                input: &mut self.input,
-                snapshot: None,
-            }
-            .set_port_types(first, second);
+        if let Some(ports) = ports {
+            // Lot CONTROLLER: the model remembers what the scripts asked of the ports of the
+            // game (nothing left of it for a different game); the host's choice for the game
+            // comes on top (`set_port_locks`).
+            self.input.script_ports = (!different_game && ports != [0, 0])
+                .then(|| ports.map(script_port_type));
+            self.apply_ports();
         }
         // Step 3: the patterns with their BuildPattern hooks. The settings were applied above,
         // through the model, so the engine must not copy them a second time.
@@ -1076,7 +1098,19 @@ impl GameSession {
     ///
     /// # Errors
     /// The text of the refusal.
+    ///
+    /// Lot CONTROLLER: the block carries the devices of the ports as they were when it was
+    /// made; the ones chosen for the game stay in force (outside a movie, whose own they are).
     pub fn restore_core(&mut self, block: &[u8]) -> Result<(), String> {
+        self.restore_core_as_saved(block)?;
+        if self.movie.is_none() {
+            self.apply_ports();
+        }
+        Ok(())
+    }
+
+    /// [`Self::restore_core`] with the devices of the ports the block carries.
+    fn restore_core_as_saved(&mut self, block: &[u8]) -> Result<(), String> {
         let restored = self
             .core
             .try_load_state(block, 0)
@@ -1107,7 +1141,7 @@ impl GameSession {
     /// # Errors
     /// The start state does not load.
     pub fn start_movie_playback(&mut self, movie: Movie) -> Result<(), String> {
-        self.restore_core(&movie.start_state)?;
+        self.restore_core_as_saved(&movie.start_state)?;
         self.movie_commands.clear();
         self.movie = Some(MovieRun::play(self.core.frame_count(), movie));
         self.hold_run_ahead_for_the_movie();
@@ -1119,6 +1153,8 @@ impl GameSession {
         self.movie_commands.clear();
         let movie = self.movie.take().map(MovieRun::into_movie);
         self.hold_run_ahead_for_the_movie();
+        // Lot CONTROLLER: the ports go back to the devices chosen for the game.
+        self.apply_ports();
         movie
     }
 
@@ -1790,17 +1826,40 @@ impl GameSession {
         self.core.port_type(port).unwrap_or_default()
     }
 
-    /// Plugs `kind` into `port`.
+    /// Plugs `kind` into `port`, whatever the scripts ask from here on (a lock of that port,
+    /// until [`Self::set_port_locks`] says otherwise).
     pub fn set_port_type(&mut self, port: usize, kind: ControllerPortType) {
+        if let Some(lock) = self.input.port_locks.get_mut(port) {
+            *lock = Some(kind);
+        }
         if self.core.set_port_type(port, kind).is_err() {
             // Only ports 0 and 1 exist; the command model has already checked the number.
         }
     }
 
-    /// Both ports back to a standard pad.
-    pub fn reset_port_types(&mut self) {
-        for port in 0..2 {
-            self.set_port_type(port, ControllerPortType::Controller);
+    /// Lot CONTROLLER: the device each port holds whatever the profile's scripts ask (`None`
+    /// leaves the port to them, a controller while they ask nothing), in force at once
+    /// (when a movie ends, for one being recorded or played: its ports are its own).
+    pub fn set_port_locks(&mut self, locks: [Option<ControllerPortType>; 2]) {
+        self.input.port_locks = locks;
+        if self.movie.is_none() {
+            self.apply_ports();
+        }
+    }
+
+    /// What the profile's scripts last asked of the two ports (`Setting:SetInputType`), none
+    /// while they asked nothing.
+    #[must_use]
+    pub const fn script_ports(&self) -> Option<[ControllerPortType; 2]> {
+        self.input.script_ports
+    }
+
+    /// Plugs into the core the device each port is to hold.
+    fn apply_ports(&mut self) {
+        for (port, kind) in self.input.ports().into_iter().enumerate() {
+            if self.core.set_port_type(port, kind).is_err() {
+                // Both ports exist.
+            }
         }
     }
 

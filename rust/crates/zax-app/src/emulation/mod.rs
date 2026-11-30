@@ -9,6 +9,7 @@ pub mod fceux_validated;
 pub mod frame_pacer;
 pub mod frame_steps;
 pub mod game_catalog;
+pub mod game_ports;
 pub mod host;
 pub mod hotkey_tracker;
 pub mod movie_explorer;

@@ -572,18 +572,6 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         job.still_seconds >= LOADING_TIMEOUT_SECONDS
     }
 
-    fn reset_port_types_on_game_change(&mut self, job: &LoadJob) {
-        if !job.different_game {
-            return;
-        }
-        if let Some(session) = &mut self.session {
-            session.reset_port_types();
-            for zapper in &mut self.zappers {
-                zapper.reset();
-            }
-        }
-    }
-
     /// Makes the session of the job's game, unless the previous one is kept.
     pub(super) fn ensure_session(
         &mut self,
@@ -846,7 +834,10 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                 if job.reload_profile {
                     self.apply_profile_scene();
                 }
-                self.reset_port_types_on_game_change(job);
+                // Lot CONTROLLER: the ports of the game (the player's choice for it, the
+                // cabinet, the game database) are held before the Start hook, where the
+                // profile asks for its own.
+                self.begin_game_ports(job.different_game);
                 if let Some(session) = self.session.as_mut() {
                     session.start(&mut self.settings, &mut self.scene);
                 }
@@ -964,9 +955,9 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         };
         self.scene.camera.restore(&camera);
         // REQ-INP-060: the core block carries the port types, but they are not part of what is
-        // persisted across a game change; they go back to Controller before the Start hook that
-        // the script restore runs.
-        self.reset_port_types_on_game_change(job);
+        // persisted across a game change. Lot CONTROLLER: the ports are the ones chosen for the
+        // game, held before the Start hook that the script restore runs.
+        self.begin_game_ports(job.different_game);
         if let Some(session) = self.session.as_mut() {
             if let Err(error) =
                 session.complete_script_restore(&mut self.settings, &mut self.scene, &state.lua)

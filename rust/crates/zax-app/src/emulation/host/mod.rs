@@ -12,6 +12,7 @@ mod bk2_movies;
 pub mod cheats;
 mod commands;
 mod game_options;
+mod game_ports;
 mod games;
 pub mod hack_options;
 mod hack_switch;
@@ -67,6 +68,7 @@ pub use games::{
     delete_slot_question, ConfirmationRequest, ConfirmedAction, DELETE_GAME_QUESTION, NO_LABEL,
     YES_LABEL,
 };
+pub use game_ports::PortsNotice;
 pub use jobs::{LoadKind, SlotPatchStatus, LOADING_TIMED_OUT_MESSAGE, LOADING_TIMEOUT_SECONDS};
 
 /// Width of the save state and cover thumbnails.
@@ -367,6 +369,8 @@ pub struct EmulationHost<C: GameCatalog, V: GameView = NoView> {
     /// The content of an archive read as it was opened (its profile imported then), kept for the
     /// launch that follows so that it is not decompressed twice: its full path and what it held.
     packed_content: Option<(std::path::PathBuf, crate::emulation::rom_file::GameContent)>,
+    /// Lot CONTROLLER: the ports of the game in play (the player's choice, the notice).
+    game_ports: game_ports::GamePortsState,
     /// The Zapper of each port (lot CONTROLLER: two games take two).
     pub zappers: [ZapperState; 2],
     /// Lot LIGHTGUN: the Zappers' aim from `RawInput` or a stick (the interface lists its
@@ -548,6 +552,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             rom_crcs_unsaved_since: std::cell::Cell::new(None),
             hack_compat: std::cell::RefCell::new(hack_compat),
             packed_content: None,
+            game_ports: game_ports::GamePortsState::default(),
             zappers: [ZapperState::new(); 2],
             zapper_aimer: crate::input::zapper_aim::ZapperAimer::default(),
             zapper_sights: [None, None],

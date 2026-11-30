@@ -1,7 +1,7 @@
 //! The command model over the host: whether a command can run, its toggle state, and what
 //! running it does (SPEC-10 REQ-UI-205).
 
-use zax_core_api::ControllerPortType;
+use crate::emulation::game_ports::PortDevice;
 use zax_render::camera::CameraMode;
 
 use super::{EmulationHost, GameView, HostEvent};
@@ -351,15 +351,15 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                 }
             }
             Command::SetPortType => {
-                if let (Some(session), Ok(port)) =
-                    (self.session.as_mut(), usize::try_from(args.number))
-                {
-                    let kind = if args.number2 == 1 {
-                        ControllerPortType::Zapper
-                    } else {
-                        ControllerPortType::Controller
+                // Lot CONTROLLER: the device is the player's choice for this game (kept by
+                // its ROM), not a plug that lasts until the next game.
+                if let Ok(port) = usize::try_from(args.number) {
+                    let device = match args.number2 {
+                        1 => PortDevice::Zapper,
+                        2 => PortDevice::Nothing,
+                        _ => PortDevice::Controller,
                     };
-                    session.set_port_type(port, kind);
+                    self.choose_port_from_menu(port, device);
                 }
             }
             _ => {}
