@@ -724,3 +724,168 @@ Open points:
   buttons.
 - A pad of the scope that shares its identity with another pad (two identical pads) shows once.
 - The test line of a RawInput device shows its buttons only (no movement).
+
+### P5b The Controls window, second half (2026-11-30)
+
+Commits: `caea54ab` (the capture dialog, the Accessories and Shortcuts sections, the fullscreen
+screens, the texts), `19ccd5f3` (the Zappers' stop-gap window and the options' Light gun group
+gone), `b4999065` (the keyboard shortcuts' window gone), `7e4e811c` (the key configuration
+window gone, the menu's port items gone, `--ui-shots`, the tests), `cfcb2075` (clippy clean-up,
+formatting, the pointer blocker), then the last clean-up and this entry. Tests: the plan's test
+command plus `-p zax-gamedb -p zax-scripting`, 1974 passed, 0 failed (17 new in
+`zax-app/tests/controls_sections_tests.rs`; `controls_window_tests` moved to the dialog;
+`key_config_window_tests` became `handheld_control_rows_tests` without its window-drawing
+test); clippy has no warning in the files of the window (the ones it still names nearby,
+`zax_ui/mod.rs`, `menu_shortcuts.rs`, `handheld/options.rs`, `application.rs`, were there
+before).
+
+Where things are: the models in `ui/controls.rs` (`ControlsModel`) and its modules
+`ui/controls/{capture,accessories,shortcuts}.rs`; the drawing in `ui/zax_ui/controls.rs` and
+`ui/zax_ui/controls/{capture,accessories,shortcuts,aim_test}.rs`; the listening in
+`input/control_capture.rs` (`DeviceCapture`).
+
+What is done:
+
+- **The capture dialog** ("Appuie sur une touche"), one for the whole window:
+  `ControlsModel::begin(CaptureTarget, bindings, hub)` with `CaptureTarget::{Nes, Trigger,
+  ShortcutChord, ShortcutKey, ShortcutPad}`. `DeviceCapture` listens to every device of its
+  `CaptureSources` at once (keyboard as keys or as a key with Control/Alt/Shift, one pad, the
+  pads of a type or every pad, the buttons of each RawInput device, the system mouse) and says
+  which device the control came from (`Captured`). What is held when it opens is ignored until
+  released; Escape or 5 s without a control gives up (a held Hotkey or modifier is not
+  idleness). The pad's **Hotkey button is never the control**: for a pad shortcut, Hotkey held
+  + control is bound `with_hotkey(true)`; for a NES button or a trigger the dialog says the
+  Hotkey cannot be bound and a control pressed with it is taken alone. A pad without a mapping
+  has no Hotkey button (its button 8 is a button).
+  When the control is **already used**, nothing is bound and the dialog shows the device tag,
+  the control and who has it, with "Garder et déplacer" (bind here, the others lose it),
+  "Réessayer", "Annuler". Conflicts looked for: the other targets of the same binding set (NES
+  buttons, shortcuts, bound commands; a combination and the control alone are different), both
+  players' keyboard sets and the menu shortcuts on the same bare key, the menu shortcuts on the
+  same chord, the other triggers of both Zappers. While the dialog is up, and until the control
+  that ended it is released, the game and the shortcuts are silent (`hold_for_capture`), the
+  window under it is greyed and stays behind.
+- **Accessoires** (`accessories::draw`): tabs "Zapper (port 2)" and "Second Zapper (port 1)",
+  one greyed line for the accessories that come later. Per Zapper, only what its mode uses: the
+  mode combo with a line of explanation; for a stick: the pad combo ("Le pad du joueur N" with
+  the pad it is now, each connected pad, a precise pad marked when unplugged), the two axis
+  combos by number with names ("Axe 0 · stick gauche X" ... "Axe 5 · gâchette droite (R2)",
+  plain numbers for a pad without a mapping), invert per axis, the live stick view (square,
+  dead-zone circle, the point, bright once out of the dead zone), "Détecter : pousse vers la
+  droite, puis vers le bas" (P2's `AxisDetection`, cancellable, stops when the pad goes), the
+  dead-zone slider, the speed (relative only); for RawInput: the device combo (all, each device
+  with its path as a tooltip, the chosen one marked when absent), "Calibrer (viser les 4
+  coins)" for a precise device with "calibré / non calibré" and "Oublier", the note that an
+  absolute gun always aims at the screen; the zone combo with its line (every mode but the
+  system pointer); the sight; the actions table (Gâchette, Tir hors écran): up to two triggers
+  each, shown as `[device tag] control` with "Changer" (the dialog), "Aucun", "Ajouter", and
+  "Déclencheurs par défaut de ce mode" once the player chose some; "Tester en plein écran"; the
+  greyed "Retours vers le pistolet (étape 2)" block (recoil, Hook Of The Reaper).
+- **Fullscreen aim test** (`aim_test.rs`, `accessories::AimTest`): over the whole display, in
+  place of the window. With a game: the game picture where its camera shows it
+  (`AppHost::picture_point`, the projection the Zapper's sight uses), the rest dimmed; without:
+  a neutral 4:3 frame. The frame, the sides the overscan cuts hatched, the four corners of the
+  Zapper's zone, the sight, a green dot per shot (64 kept), and a strip: the Zapper, its mode
+  and zone, trigger and off-screen states, the stick, the NES pixel aimed at, the shot count.
+  The test aims with a sight of its own (`ZapperAimer::sample_with` on a separate aimer): the
+  game's sight is not moved. Escape, or View + Menu held on a pad, leaves.
+- **Calibration** (`accessories::CalibrationFlow`): a fullscreen screen with the four corners
+  of the window, one bright at a time; the gun's left button on each records what it reports;
+  `GunCalibration::new(corners, window rectangle)` is kept for the device
+  (`set_gun_calibration`); four corners that enclose nothing start again with a line saying
+  so; a device that reports no point of the screen is told. Escape or View + Menu gives up.
+- **Raccourcis** (`shortcuts::draw` over `shortcut_table::table`): the Hotkey button combo
+  (Guide, View, L3, none); the fixed-rule block and one line saying how the console menu opens
+  as things stand (`MenuRule`); the pad column combo (each type, each connected pad; default:
+  the type of player one's pad); the search box (name, key or button); "Disposition RetroArch
+  par défaut"; the six groups, each a table Raccourci / Clavier / Manette, "(maintenu)" on the
+  held ones, the fixed keys and the console's fixed buttons shown "(fixe)" with no button, a
+  badge on the shortcuts an accessory moves: "Guide + R2 dans ce jeu" in the game in play,
+  "Guide + R2 dans les jeux à Zapper" otherwise (worked out from a table with a Zapper on port
+  2). Per cell: "Changer" (the dialog: a chord for a menu shortcut, a key for a shortcut of the
+  bindings, a pad control alone or Hotkey + control), "Aucun", "Défaut" when it is not the
+  default.
+- **Removed**: `zax_ui/light_gun.rs`, `zax_ui/shortcuts.rs`, `zax_ui/key_config.rs`,
+  `UiState::{light_gun, shortcuts, key_config}`, `ZaxUi::keys`, the options' Light gun group
+  (`Simple::LightGun`, `OptionsGroup::LightGun`, `group.light_gun`) and shortcuts button, the
+  menu's "Key configuration" and "Keyboard shortcuts" entries and its Port 1 / Port 2 submenus,
+  the texts `zapper.*`, `setting.input.zapper_*`, `shortcuts.{open,title,help,...}`,
+  `menu_shortcuts::{set_capturing, capturing}`. The options keep one way in: the "Controllers"
+  tab, a sentence and the "Controls..." button. `EXCLUDED` and the options golden did not move
+  (none of those were settings rows).
+- **Routed**: `tools.key_config` (`Command::ShowKeyConfig`) opens the window on "Touches des
+  manettes", `ui.show_shortcuts` on "Raccourcis" (both give way from the console mode like
+  `ui.show_controls`); `emulation.set_port_type` stays a command (scripts, bindings, tests),
+  with no menu entry: the port of a game is chosen in "Ce jeu".
+- **`--ui-shots`**: the desktop plan photographs the six sections (`controles.png`,
+  `controles-ce-jeu`, `-joueurs`, `-touches`, `-accessoires`, `-raccourcis`) in place of the
+  key configuration window. A run of this build is in `G:/3DSen/tgt-controller/ui-shots-p5b/`
+  (English, no game, no pad; made with `--userdata` on a scratch folder).
+- `UiFrame::window_rect` (the window on the screen, for the calibration and the test of a gun
+  that reports a point of the screen).
+
+Choices made here, to confirm or change:
+
+1. **The rows model of the old window moved, not deleted**: `ui/key_config.rs` is now
+   `ui/handheld/control_rows.rs` (same types), because the console interface's Controls screen
+   still lists its rows from it until P6. No desktop code uses it.
+2. **`tools.key_config` and `ui.show_shortcuts` stay as commands** (a binding or a script that
+   names them still works); only their menu entries and windows went.
+3. **The bound commands have no editor any more**: the old window let any menu command be
+   bound to a key or a pad button ("Menu commands" section). The Shortcuts page lists the menu
+   shortcuts (keyboard only), the hotkeys and camera movements of the bindings (keyboard and
+   pad) and the console's fixed buttons, as the mockup does. Command bindings already in
+   `input.json` keep working and show as conflicts in the dialog, but cannot be created from
+   the desktop window any more.
+4. **"Garder et déplacer" empties the other binding** (the other button or shortcut is left
+   with nothing); it does not swap the two.
+5. **A trigger captured on the device that aims is bound to "the device that aims"**
+   (`TriggerDevice::AimDevice`), so it follows a change of aiming pad or gun; on any other
+   device, to that precise device (pad identity, RawInput path, "any keyboard", the system
+   mouse). "The pad of player N" as a trigger device is only reached through the aiming pad.
+6. **Trigger capture and the mouse**: with RawInput read (every mode but the system pointer),
+   a click is taken from the RawInput device that made it (a precise mouse or gun); the system
+   mouse is only what is captured where RawInput gives nothing (pointer mode, or not Windows).
+   Only the left and right buttons of the system mouse are offered (the input layer reads no
+   third one, P2's open point).
+7. **The zone combo shows for the RawInput mode too**, with a line saying it only counts for a
+   mouse that moves a sight; the sight checkbox is hidden for the system pointer (it has its
+   cursor).
+8. **Calibration needs one precise device** ("Tous les pistolets et souris" greys the button),
+   uses the gun's left button as the shot, and its rectangle is the window's client area on the
+   screen: calibrate in the window state (fullscreen or not) the gun is used in.
+9. **The test screen does not pause the game** and does not switch the window to fullscreen: it
+   covers the window. The game's own Zapper keeps being sampled under it (a relative RawInput
+   mouse shared with the test moves both unevenly).
+10. **"Disposition RetroArch par défaut"** sets `ui.key_layout` to RetroArch, empties
+    `ui.shortcuts`, puts the shortcut keys of player one's keyboard set and the shortcut
+    controls of the pad type shown back on their defaults. The NES buttons, the other pad
+    types and the Zappers stay.
+11. **The pad column of a type shows the moved state of the player whose pad is of that type**
+    (player one's by default); the "dans les jeux à Zapper" badge assumes the main Zapper on
+    port 2 and, without a pad, player one.
+12. **The NES buttons table no longer shows an inline "press a control"** in its cell: every
+    capture of the window is the dialog.
+
+Open points:
+
+- **Not run with real devices**: no pad, gun or RawInput mouse was used; the dialog, the
+  detection, the calibration and the aim test were exercised through the headless Dear ImGui
+  harness and fake devices only. The window was looked at through `--ui-shots` (English, empty
+  state): the Accessories page in a stick or RawInput mode, the dialog, the test and the
+  calibration screens have not been seen on screen. Sizes and wrapping are unverified by eye.
+- A NES button or a pad shortcut bound on one of the **console's fixed buttons** (X default
+  view, Y 2D, L2 camera memory, Guide) raises no conflict: those are not in the binding sets
+  and cannot be moved.
+- The aim test in a game frames the picture through the camera; for the system pointer, an
+  absolute gun or the "whole window" zone it then shows "à travers la caméra" instead of the NES
+  pixel (the camera ray of the game is not asked from the interface). The sight's place ignores
+  the menu bar's height, as in game. In side-by-side 3D the framing is one eye's.
+- The dialog shows the device tag and the control it received only when it has to ask; a
+  control bound at once just closes it (the table shows the result).
+- The shortcuts page has no per-pad "this pad only" marker on a cell that is an exception, and
+  the Select + right stick combinations (REQ-INP-104) are still not rows.
+- `text.rs` / `keys.rs` keep the texts of the old key configuration window (the console
+  interface's Controls screen uses some): to prune in P6.
+- SPEC-10 (REQ-UI-203, the key configuration window; the menu's port entries) is not updated.
+- P6 (handheld / Android Controls screen) and P7 (libretro) are untouched.

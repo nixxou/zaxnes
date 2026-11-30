@@ -44,29 +44,7 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
     );
     draw_rule(ui, &now);
     ui.separator();
-    draw_column_choice(ui, model, frame, &column);
-    ui.same_line();
-    ui.set_next_item_width(220.0);
-    ui.input_text("##search", &mut model.search)
-        .hint(strings::get("controls.shortcuts.search"))
-        .build();
-    ui.same_line();
-    if ui.button(strings::get("controls.shortcuts.reset_layout")) {
-        let pad_type = column.pad_type;
-        edit_with_shortcuts(frame, |bindings, text, _| {
-            shortcuts::reset_layout(bindings, text, pad_type);
-        });
-        frame.host.update_settings(|settings| {
-            settings.set(
-                SettingId::UiKeyLayout,
-                SettingValue::Enum(KeyLayout::RetroArch.value()),
-            );
-        });
-        play(frame.host, UiSound::Confirm);
-    }
-    if ui.is_item_hovered() {
-        ui.tooltip_text(strings::get("controls.shortcuts.reset_layout.help"));
-    }
+    draw_bar(ui, model, frame, &column);
 
     let groups = shortcuts::lines(&now, &with_zapper, &model.search);
     let can_capture_pad = column.identity.is_some()
@@ -172,6 +150,34 @@ fn carry_out(
                     .edit(|bindings, _, _| shortcuts::set_pad(&row, bindings, column, control));
             }
         }
+    }
+}
+
+/// The line above the table: the pad whose column is shown, the search, and the reset of the
+/// layout.
+fn draw_bar(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>, column: &Column) {
+    draw_column_choice(ui, model, frame, column);
+    ui.same_line();
+    ui.set_next_item_width(220.0);
+    ui.input_text("##search", &mut model.search)
+        .hint(strings::get("controls.shortcuts.search"))
+        .build();
+    ui.same_line();
+    if ui.button(strings::get("controls.shortcuts.reset_layout")) {
+        let pad_type = column.pad_type;
+        edit_with_shortcuts(frame, |bindings, text, _| {
+            shortcuts::reset_layout(bindings, text, pad_type);
+        });
+        frame.host.update_settings(|settings| {
+            settings.set(
+                SettingId::UiKeyLayout,
+                SettingValue::Enum(KeyLayout::RetroArch.value()),
+            );
+        });
+        play(frame.host, UiSound::Confirm);
+    }
+    if ui.is_item_hovered() {
+        ui.tooltip_text(strings::get("controls.shortcuts.reset_layout.help"));
     }
 }
 
