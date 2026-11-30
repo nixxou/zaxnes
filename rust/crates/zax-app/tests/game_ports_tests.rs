@@ -58,7 +58,8 @@ fn force_crc32(data: &mut [u8], at: usize, wanted: u32) {
     let mut register = wanted ^ 0xFFFF_FFFF;
     for &byte in data[at + 4..].iter().rev() {
         let index = index_of(register);
-        register = ((register ^ table[index]) << 8) | u32::from(u8::try_from(index).unwrap() ^ byte);
+        register =
+            ((register ^ table[index]) << 8) | u32::from(u8::try_from(index).unwrap() ^ byte);
     }
     let mut indices = [0usize; 4];
     for slot in (0..4).rev() {
@@ -152,10 +153,7 @@ fn each_port_takes_the_strongest_source_that_speaks() {
         [Some(CONTROLLER), Some(ZAPPER)],
         plan.line(PortSource::Profile)
     );
-    assert_eq!(
-        [Some(CONTROLLER); 2],
-        plan.line(PortSource::ConsoleDefault)
-    );
+    assert_eq!([Some(CONTROLLER); 2], plan.line(PortSource::ConsoleDefault));
 
     // Without the cabinet the database is next, then the profile, then the default.
     let no_cabinet = PortInputs {
@@ -473,7 +471,10 @@ fn the_database_wins_over_what_a_profile_asks() {
     assert_eq!([Some(CONTROLLER); 2], plan.line(PortSource::Profile));
     assert_eq!([ControllerPortType::Zapper; 2], core_ports(&harness));
     assert!(
-        harness.script_lines().iter().any(|line| line == "port 2: zapper"),
+        harness
+            .script_lines()
+            .iter()
+            .any(|line| line == "port 2: zapper"),
         "{:?}",
         harness.script_lines()
     );
@@ -519,7 +520,10 @@ fn the_devices_of_a_game_are_announced_once() {
     assert_eq!(None, harness.host.take_ports_notice());
 
     harness.host.set_game_port(0, Some(ZAPPER));
-    let notice = harness.host.take_ports_notice().expect("the devices changed");
+    let notice = harness
+        .host
+        .take_ports_notice()
+        .expect("the devices changed");
     assert_eq!([true, true], notice.plan.zappers());
     // Choosing what is already there changes nothing and announces nothing.
     harness.host.set_game_port(1, Some(ZAPPER));

@@ -325,3 +325,132 @@ Open points:
 - Not checked on real hardware or in the running app: a light gun (absolute RawInput,
   calibration), the sight on screen, the stop-gap window. Only the automated tests ran.
 - libretro reads its own light gun (P7); nothing of this phase is in the core.
+
+### P3 This game: port assignment (2026-11-30)
+
+Commits: `5378fc8e` (game database: the Zapper games), `45e0103a` (`games.json`: the player's
+choice by data CRC), `bd8aaeb3` (the five sources, the session's locks, the host, the menu's
+items), `c322b787` (notices, mouse fallback), `95bc0c28` (state loads, REQ-INP-060 test), then
+this entry. Tests: the plan's test command plus `-p zax-gamedb -p zax-scripting`, 1926 passed, 0 failed
+(12 new in `zax-app/tests/game_ports_tests.rs`, 6 in `tests/port_notice_tests.rs`, 2 in
+`emulation/game_ports.rs`, 2 in `zax-settings/tests/game_config.rs`, 1 in `zax-gamedb`); clippy
+has no new warning in the files touched.
+
+What exists now, for P5's "Ce jeu" section (and P7):
+
+- **Game database** `zax_gamedb::expansion(data_crc) -> Expansion::{Controllers, ZapperPort2,
+  TwoZappers}` (`Expansion::zappers()`), a sibling table of the catalogue:
+  `crates/zax-gamedb/data/gamedb_expansion.csv` (data CRC, device, the database's title), made
+  by `tools/gamedb_expansion.py <nes20db.xml>` from the Default Expansion Device of the public
+  NES 2.0 header database (`$08` Zapper on `$4017`, `$09` two Zappers), the source of
+  `zax-nes/src/vs/roms.rs`, keyed by the same `<rom crc32>` (the data without the header).
+  119 images, 5 of them with two Zappers. An image the table does not hold has two controllers.
+  The VS devices (`$04`, `$05`, `$07`) stay in `vs/roms.rs`. Mesen's database is not used.
+- **Model** `zax_app::emulation::game_ports` (pure, no core, no file):
+  `PortDevice::{Controller, Zapper, Nothing}`, `ConsoleKind::{Nes, Famicom, Vs}`,
+  `GamePorts { console: Option<ConsoleKind>, ports: [Option<PortDevice>; 2] }` (the player's
+  choice, `None` = automatic; these three live in `zax_settings::games`),
+  `PortSource::{Player, VsCabinet, Database, Profile, ConsoleDefault}` (`ALL`, strongest
+  first), `PortInputs` (what the sources know), `resolve(&PortInputs) -> PortPlan`:
+  `plan.console` and `plan.ports[n]` are `Sourced { value, source }` (each slot's value and
+  where it comes from), `plan.sources` is the five `SourceLine { source, ports: [Option<
+  PortDevice>; 2] }` of "Pourquoi ce choix" (`None` where a source says nothing),
+  `plan.line(source)`, `plan.devices()`, `plan.zappers()`, `plan.locks()`.
+- **Host** (`emulation/host/game_ports.rs`): `game_port_plan() -> Option<PortPlan>` (none
+  outside a game), `game_ports_choice()`, `set_game_port(port, Some(device) | None)`,
+  `set_game_console(Some(console) | None)`, `reset_game_ports()` ("Rétablir l'auto pour ce
+  jeu"), `set_game_ports_choice(GamePorts)`; in force at once, written to `games.json`
+  (`gamePorts.<CRC in 8 hex digits> = { console, port1, port2 }`, only what was chosen; a game
+  back on automatic leaves the file). `take_ports_notice() -> Option<PortsNotice { title, plan }>`
+  once after a game started or its devices changed.
+- **Session** (`game_session.rs`): the devices of the sources stronger than the profile are
+  *locks* (`GameSession::set_port_locks`); `Setting:SetInputType` still records what the
+  profile asks (`script_ports()`, the Profile line) and plugs the ports left to it, and
+  `Setting:GetInputType` reads the device really plugged. A core state carries the port types
+  of when it was made: `restore_core` puts the game's devices back (slot loads, rollback,
+  script reload, hack switch), except while a movie is recorded or played, whose ports are its
+  own; `stop_movie` puts them back.
+- **Notices** (`input/port_notices.rs`, strings `notice.*` in both languages):
+  `zapper_aims(zappers, bindings, aimer, hub, player_pads) -> [Option<AimDevice>; 2]`,
+  `ports_notice(title, &aims)`, `pad_notice(name, player)`. `application.rs` shows them:
+  `announce_game_devices` after the host's tick, and the pad notice where the pad events are
+  drained. `zapper_aim::AimDevice::{Pointer, Raw(name), Stick(name), Missing}`,
+  `aim_device(config, hub, player_pads, RawPresence)` and `ZapperAimer::aim_device` say which
+  device aims a Zapper now: P5's device list can show the same.
+
+Behaviour that changed:
+
+- The ports no longer go back to two controllers at each game change to be set again by hand:
+  each launch works them out from the five sources. Duck Hunt, Hogan's Alley, Wild Gunman...
+  start with their Zapper without a profile; Chiller with two.
+- The menu's Port 1 / Port 2 items (`Command::SetPortType`, `number2` 0 controller, 1 Zapper,
+  2 nothing) are the player's choice for the game, kept for it. Choosing what the automatic
+  choice gives anyway forgets the choice: until P5 the menu is also the way back to automatic.
+- A Zapper whose aiming device is not there (its pad unplugged or given to nobody, its gun
+  absent, RawInput not read on this system) is aimed with the system pointer and the
+  pointer's triggers until the device is back, which is what the notice says.
+- A device plugged straight into the session (`GameSession::set_port_type`, tests only) lasts
+  until the next launch: the REQ-INP-060 test now plugs its Zapper from a profile script.
+
+Choices made here, to confirm or change:
+
+1. **The database build is the one found on the disk**: `nes20db.xml` dated **2021-12-25**
+   (10 399 games; the copies of `ext-tools/puNES-0.111` and `ext-tools/bees-src`), not the
+   2026-09-26 build of the VS table (21 339 games), which was downloaded then and is no longer
+   on the disk; a download needs the owner. `python tools/gamedb_expansion.py <nes20db.xml>` on
+   the newer file refreshes the table (the header of the CSV names the build).
+2. **The database only speaks for Zapper games**: an image it gives the standard controllers
+   to, or does not know, says nothing, so that a profile's `SetInputType` still plugs its
+   Zapper for a game the database does not name (homebrews, hacks, the Super Mario Bros. + Duck
+   Hunt multicarts, which the database gives controllers).
+3. **A Zapper game of the database gets its Zapper even where the pad also plays** (The
+   Adventures of Bayou Billy, Operation Wolf, Gotcha!...): port 2 holds a Zapper, player two's
+   pad is gone until the player chooses "Controller" for port 2 of that game.
+4. **VS cabinet**: a VS. Zapper cabinet (`VsWiring::Zapper`) puts its gun on **port 1** (the
+   cabinet reads it where player one's stick is), the other cabinets two controllers, whatever
+   the database says of the same image. See the open point: the core does not emulate the VS.
+   Zapper's protocol yet.
+5. **Console**: Auto is VS for a VS image, Famicom for an image whose catalogue regions hold
+   Japan and no Western one, NES otherwise; the player's choice is kept per game. In this lot
+   the console changes one thing: a VS image the player puts on a NES or a Famicom is no longer
+   wired as a cabinet (the other sources decide). Nothing else reads it yet (the Famicom's
+   expansion port and its accessories come later).
+6. **The profile is read per call, both ports at once** (`SetInputType(first, second)`): its
+   line shows two values or none. A stronger source wins per port.
+7. **Notices**: one notification at a time (the existing area). With a Zapper plugged, the
+   notice is "<game> · Zapper branché sur le port N · visée : <device>" when a gun or a stick
+   aims, and "Ce jeu attend un pistolet : la visée passe par la souris" when the mouse aims
+   (the Zapper left on the system pointer, or its device missing): not both. With two Zappers:
+   "<game> · Zappers branchés sur les ports 1 et 2 · visée : a / b".
+8. **Pads already plugged in when the program starts are not announced** (the first 120
+   displayed frames); a pad plugged in later, or given another player, is.
+9. **A state load of the game in play does not announce the devices again**; a launch does,
+   the same game relaunched included.
+10. `ControllerPortType::Empty` (until now a movie's only) is what "Nothing" plugs.
+
+Open points:
+
+- **The VS. Zapper is not emulated by the core** (`vs/mod.rs`: "the VS. Zapper is not
+  emulated", its serial protocol on `$4016`). The resolution plugs the NES Zapper on port 1 of
+  such a cabinet as the plan says, which takes player one's stick away and does not make the
+  gun work; until the core has the VS. Zapper, the player can put port 1 back on "Controller"
+  for these four games (Vs. Duck Hunt, Vs. Hogan's Alley, Vs. Gumshoe, Vs. Freedom Force). To
+  decide: leave it, or hold the cabinet line to two controllers until the core is done.
+- SPEC-08 REQ-INP-060 / REQ-PERS-012 ("both ports go back to Gamepad at every load of a
+  different game") is now "the ports are worked out again at every launch"; the specification
+  text is not updated.
+- The settings model's `input.port_type[n]` (session layer, what `Setting.ZapperEnable` is
+  derived from) still records what the *script asked*, not the device in force: a profile that
+  reads `Setting.ZapperEnable` after the player chose "Controller" sees its own request.
+- The player's choice is keyed by the data CRC the ROM cache knows at launch
+  (`current_rom_data_crc`); a game launched with no ROM path (tests, a bare profile) keeps its
+  choice only while it is in play.
+- "The mouse aims" is also said on a touch screen, where the finger aims.
+- The RawInput device list is filled by its reading thread: a notice asked in the very first
+  milliseconds of that reading takes a precise gun to be there.
+- Not checked in the running app or on real hardware: the notices on screen, a real Zapper
+  game from the catalogue (the tests use synthetic images given the CRC of Duck Hunt and
+  Chiller), a real VS image. Only the automated tests ran.
+- No interface beyond the menu's two items: the console choice, "Nothing", "Rétablir l'auto"
+  and "Pourquoi ce choix" are API only until P5. libretro applies nothing of this yet (P7:
+  `zax_gamedb::expansion` is in the crate the core already depends on).

@@ -12,9 +12,7 @@ use zax_app::input::port_notices::{pad_notice, ports_notice, zapper_aims};
 use zax_app::input::zapper_aim::{
     aim_device, AimDevice, AimFrame, AimTarget, RawPresence, ZapperAimer,
 };
-use zax_app::input::zapper_config::{
-    AimMode, PadRef, ZapperConfig, ZapperSlot, MOUSE_RIGHT,
-};
+use zax_app::input::zapper_config::{AimMode, PadRef, ZapperConfig, ZapperSlot, MOUSE_RIGHT};
 use zax_app::input::InputBindings;
 use zax_app::ui::strings::{self, UiLanguage};
 use zax_platform::input::raw_mouse::RawMouseInfo;
@@ -119,7 +117,10 @@ fn the_aiming_device_is_found_or_missing() {
         devices: &devices,
     };
     let mut raw = of_mode(AimMode::Raw);
-    assert_eq!(AimDevice::Raw(None), aim_device(&raw, &hub, [None, None], read));
+    assert_eq!(
+        AimDevice::Raw(None),
+        aim_device(&raw, &hub, [None, None], read)
+    );
     assert_eq!(
         AimDevice::Missing,
         aim_device(&raw, &hub, [None, None], none),
@@ -131,7 +132,10 @@ fn the_aiming_device_is_found_or_missing() {
         aim_device(&raw, &hub, [None, None], read)
     );
     raw.raw_device = "path-9".to_owned();
-    assert_eq!(AimDevice::Missing, aim_device(&raw, &hub, [None, None], read));
+    assert_eq!(
+        AimDevice::Missing,
+        aim_device(&raw, &hub, [None, None], read)
+    );
     assert!(AimDevice::Missing.is_the_pointer());
     assert!(AimDevice::Pointer.is_the_pointer());
     assert!(!AimDevice::Raw(None).is_the_pointer());
@@ -176,7 +180,10 @@ fn the_notice_of_an_accessory_names_the_game_the_port_and_the_aim() {
         Some("Vs. Duck Hunt \u{b7} Zapper plugged into port 1 \u{b7} aim: gun Sinden Lightgun"),
         ports_notice(
             "Vs. Duck Hunt",
-            &[Some(AimDevice::Raw(Some("Sinden Lightgun".to_owned()))), None]
+            &[
+                Some(AimDevice::Raw(Some("Sinden Lightgun".to_owned()))),
+                None
+            ]
         )
         .as_deref()
     );
@@ -190,7 +197,9 @@ fn the_notice_of_an_accessory_names_the_game_the_port_and_the_aim() {
 
     strings::set_language(UiLanguage::French);
     assert_eq!(
-        Some("Duck Hunt \u{b7} Zapper branché sur le port 2 \u{b7} visée : stick de Xbox Controller"),
+        Some(
+            "Duck Hunt \u{b7} Zapper branché sur le port 2 \u{b7} visée : stick de Xbox Controller"
+        ),
         ports_notice("Duck Hunt", &[None, stick.clone()]).as_deref()
     );
     assert_eq!(
@@ -274,7 +283,10 @@ fn a_game_with_a_zapper_is_announced_when_it_starts() {
 
     // The player plugs a Zapper: the Zapper is still on the pointer.
     harness.host.set_game_port(1, Some(PortDevice::Zapper));
-    let plugged = harness.host.take_ports_notice().expect("a Zapper is plugged");
+    let plugged = harness
+        .host
+        .take_ports_notice()
+        .expect("a Zapper is plugged");
     let aims = zapper_aims(plugged.plan.zappers(), &bindings, &mut aimer, &hub, pads);
     assert_eq!([None, Some(AimDevice::Pointer)], aims);
     assert_eq!(
