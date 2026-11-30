@@ -41,6 +41,8 @@ pub struct UiState {
     pub shortcuts: bool,
     /// The Zappers (lot CONTROLLER, until the Controls window).
     pub light_gun: bool,
+    /// The Controls window (lot CONTROLLER).
+    pub controls: bool,
 }
 
 impl UiState {
@@ -88,6 +90,7 @@ impl UiState {
             || self.shaders
             || self.shortcuts
             || self.light_gun
+            || self.controls
     }
 
     /// Closes every window (Escape).
@@ -104,5 +107,6 @@ impl UiState {
         self.shaders = false;
         self.shortcuts = false;
         self.light_gun = false;
+        self.controls = false;
     }
 }

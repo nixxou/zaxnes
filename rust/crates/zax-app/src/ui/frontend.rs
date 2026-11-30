@@ -425,8 +425,22 @@ impl ImguiFrontend {
         }
     }
 
+    /// Lot CONTROLLER: the Controls row of the console mode of the desktop opens the desktop's
+    /// Controls window, which the console mode gives way to.
+    fn follow_desktop_request(&mut self, host: &mut AppHost) {
+        let request = self
+            .handheld
+            .as_mut()
+            .and_then(HandheldUi::take_desktop_request);
+        if request == Some(super::handheld::DesktopRequest::Controls) && !self.device {
+            self.switch_console(host, false, false);
+            self.ui.open_controls(host.current_game_id().is_some());
+        }
+    }
+
     /// Carries out what a shortcut, a binding or a menu entry asked of the console mode.
     fn follow_console_request(&mut self, host: &mut AppHost) {
+        self.follow_desktop_request(host);
         let Some(request) = self.ui.take_console_request() else {
             return;
         };
@@ -457,6 +471,12 @@ impl ImguiFrontend {
             | UiCommand::ShowShaders
             | UiCommand::ShowShortcuts
             | UiCommand::EscapeQuit => {}
+            // The window is the desktop's: the console mode gives way to it.
+            UiCommand::ShowControls => {
+                if self.console.active {
+                    self.switch_console(host, false, false);
+                }
+            }
         }
     }
 

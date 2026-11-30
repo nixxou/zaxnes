@@ -99,6 +99,17 @@ impl RawMice {
         self.shared().devices.clone()
     }
 
+    /// The buttons the device `id` holds now (bit 0 left, 1 right, 2 middle), nothing taken
+    /// from its steps: what a test of the device shows. None while it has not reported anything.
+    #[must_use]
+    pub fn buttons(&self, id: &str) -> Option<u8> {
+        self.shared()
+            .states
+            .values()
+            .find(|(path, _)| path == id)
+            .map(|(_, state)| state.buttons)
+    }
+
     /// The state of the device `id` (all of them together when `id` is empty), its steps
     /// emptied: none while it has not reported anything.
     #[must_use]

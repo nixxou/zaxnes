@@ -8,6 +8,7 @@
 
 mod achievements;
 mod cheats;
+mod controls;
 mod dialogs;
 mod hacks;
 mod key_config;
@@ -24,11 +25,12 @@ mod shaders;
 
 use std::path::{Path, PathBuf};
 
-use zax_platform::input::{GamepadHub, Key};
+use zax_platform::input::{GamepadHub, Key, KeyboardDevice};
 use zax_profiles::catalogue::{ProfileImportOutcome, ProfileImportPlan};
 
 use super::commands::UiCommand;
 use super::confirm_dialog::ConfirmationView;
+use super::controls::{ControlsModel, ControlsSection};
 use super::file_browser::{self, FileBrowserModel};
 use super::file_picker::{FilePicker, PickPoll, PickRequest};
 use super::key_config::KeyConfigModel;
@@ -67,6 +69,9 @@ pub struct UiFrame<'a> {
     pub input: &'a mut DesktopInputSource,
     /// The connected gamepads.
     pub hub: &'a dyn GamepadHub,
+    /// The keyboard, for the captures and the device test of the Controls window; none where
+    /// there is no keyboard to read.
+    pub keyboard: Option<&'a dyn KeyboardDevice>,
     /// Real seconds since the previous frame.
     pub real_seconds: f32,
     /// The frame rate the counter shows.
@@ -193,6 +198,11 @@ pub struct ZaxUi {
     shader_window: shaders::ShaderWindow,
     /// The fields of the cheats and RAM search windows (lot CHEATS).
     cheats: cheats::CheatsWindow,
+    /// The Controls window (lot CONTROLLER): its section, its tab, its capture.
+    pub controls: ControlsModel,
+    /// The Controls window was asked for: it opens at the next frame, on "This game" when a
+    /// game runs.
+    controls_requested: bool,
 }
 
 /// The band at the top of the window that reveals the hidden menu bar before it was ever drawn.
@@ -248,6 +258,8 @@ impl ZaxUi {
             movie_bar: movie_bar::MovieBar::default(),
             shader_window: shaders::ShaderWindow::default(),
             cheats: cheats::CheatsWindow::default(),
+            controls: ControlsModel::new(),
+            controls_requested: false,
         }
     }
 
@@ -362,6 +374,14 @@ impl ZaxUi {
         }
         if self.state.light_gun {
             self.draw_light_gun(ui, frame);
+        }
+        if std::mem::take(&mut self.controls_requested) {
+            self.open_controls(frame.host.current_game_id().is_some());
+        }
+        if self.state.controls {
+            self.draw_controls(ui, frame);
+        } else {
+            self.controls.close();
         }
         if self.state.about {
             self.draw_about(ui);
@@ -523,11 +543,29 @@ impl ZaxUi {
             // game, is an entry of the Tools menu now. It opens the window where it always was.
             UiCommand::ShowShaders => self.state.shaders = true,
             UiCommand::ShowShortcuts => self.state.shortcuts = true,
+            UiCommand::ShowControls => {
+                self.controls_requested = true;
+                // The front end takes the request too: the console mode gives way.
+                self.console_request = Some(command);
+            }
             UiCommand::AchievementsAccount => {
                 self.state.options = true;
                 self.force_options_tab = Some(crate::ui::options::OptionsTab::Achievements);
             }
         }
+    }
+
+    /// Opens the Controls window: on "This game" from a game (`in_game`), on its overview
+    /// otherwise (lot CONTROLLER).
+    pub fn open_controls(&mut self, in_game: bool) {
+        self.controls.open(in_game);
+        self.state.controls = true;
+    }
+
+    /// Opens the Controls window on `section`.
+    pub fn open_controls_on(&mut self, section: ControlsSection) {
+        self.controls.go_to(section);
+        self.state.controls = true;
     }
 
     /// What was asked of the console mode since the last call: switching to it or back, or one

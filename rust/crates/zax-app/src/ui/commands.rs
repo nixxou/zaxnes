@@ -26,6 +26,10 @@ pub const SHOW_SHADERS: &str = "ui.show_shaders";
 /// The keyboard shortcuts' window.
 pub const SHOW_SHORTCUTS: &str = "ui.show_shortcuts";
 
+/// The Controls window (lot CONTROLLER): this game's ports, the players, the keys of the pads,
+/// the accessories and the shortcuts, in one place.
+pub const SHOW_CONTROLS: &str = "ui.show_controls";
+
 /// Escape in game (lot KEYS, `RetroArch` layout): the first press warns, a second one close behind
 /// quits, when `ui.escape_quits` is on.
 pub const ESCAPE_QUIT: &str = "ui.escape_quit";
@@ -51,11 +55,13 @@ pub enum UiCommand {
     EscapeQuit,
     /// The keyboard shortcuts' window (owner request, 2026-11-29).
     ShowShortcuts,
+    /// The Controls window (lot CONTROLLER).
+    ShowControls,
 }
 
 impl UiCommand {
     /// Every command of the interface.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::ToggleDebugOverlay,
         Self::CloseWindows,
         Self::ToggleConsole,
@@ -65,6 +71,7 @@ impl UiCommand {
         Self::ShowShaders,
         Self::EscapeQuit,
         Self::ShowShortcuts,
+        Self::ShowControls,
     ];
 
     /// The stable name of the command.
@@ -80,6 +87,7 @@ impl UiCommand {
             Self::ShowShaders => SHOW_SHADERS,
             Self::EscapeQuit => ESCAPE_QUIT,
             Self::ShowShortcuts => SHOW_SHORTCUTS,
+            Self::ShowControls => SHOW_CONTROLS,
         }
     }
 

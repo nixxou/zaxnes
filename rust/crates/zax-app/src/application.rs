@@ -1072,7 +1072,7 @@ impl Running {
                 zax_platform::input::Key::E as i32,
             );
         self.host.set_slow_motion(slow);
-        let capturing = self.source.rebinding().suppresses_actions();
+        let capturing = self.source.capture_in_progress();
         self.ui.handle_shortcuts(
             &mut self.host,
             &self.input.keyboard,
@@ -1599,6 +1599,7 @@ impl Running {
             host: &mut self.host,
             input: &mut self.source,
             hub: &self.input.gamepads,
+            keyboard: Some(&self.input.keyboard),
             real_seconds: real,
             #[allow(clippy::cast_possible_truncation)] // the C# `(float)FramesPerSecond`
             frames_per_second: debug.frames_per_second as f32,

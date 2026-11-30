@@ -102,6 +102,14 @@ pub enum Screen {
     InGame,
 }
 
+/// What the console mode of the desktop asks of the desktop, which then takes over.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DesktopRequest {
+    /// The Controls window (lot CONTROLLER): the Controls row of the options. A handheld
+    /// keeps its own screen.
+    Controls,
+}
+
 /// The list of the bindings and the capture in progress.
 #[derive(Debug, Clone, Copy, Default)]
 struct ControlsState {
@@ -200,6 +208,9 @@ pub struct HandheldUi {
     states_return: Screen,
     /// Whether this is a handheld, rather than the console mode of the desktop (F1).
     device: bool,
+    /// What the console mode of the desktop asks of the desktop
+    /// ([`Self::take_desktop_request`]).
+    desktop_request: Option<DesktopRequest>,
     /// The sizes the desktop pins, its fonts being baked once whatever the window becomes.
     fixed_metrics: Option<Metrics>,
     /// The body face of the desktop's console mode; a handheld's is the atlas default.
@@ -318,6 +329,7 @@ impl HandheldUi {
             states: StatesModel::new(StatesMode::Save, 1),
             states_return: Screen::Overlay,
             device: true,
+            desktop_request: None,
             fixed_metrics: None,
             body_font: None,
             shown_picture: None,
@@ -421,6 +433,11 @@ impl HandheldUi {
     /// What the interface asked of the application since the last call.
     pub fn take_effects(&mut self) -> Vec<UiEffect> {
         std::mem::take(&mut self.effects)
+    }
+
+    /// What the console mode asked of the desktop since the last call (lot CONTROLLER).
+    pub const fn take_desktop_request(&mut self) -> Option<DesktopRequest> {
+        self.desktop_request.take()
     }
 
     /// Reads the ROM folder again and finds the profile of each game.
@@ -1772,6 +1789,11 @@ impl HandheldUi {
     fn carry_out_options(&mut self, command: OptionsCommand, frame: &mut UiFrame<'_>) {
         match command {
             OptionsCommand::Close => self.screen = self.return_to,
+            // Lot CONTROLLER: on the desktop the controls have one window, which the console
+            // mode gives way to; a handheld keeps its own screen (P6).
+            OptionsCommand::OpenControls if !self.device => {
+                self.desktop_request = Some(DesktopRequest::Controls);
+            }
             OptionsCommand::OpenControls => {
                 self.controls = ControlsState::default();
                 self.screen = Screen::Controls;

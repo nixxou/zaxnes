@@ -2,6 +2,7 @@
 
 pub mod binding_set;
 pub mod binding_target;
+pub mod control_capture;
 pub mod cursor_auto_hide;
 pub mod default_bindings;
 pub mod desktop_input_source;

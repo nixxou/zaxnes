@@ -57,6 +57,9 @@ pub struct DesktopInputSource {
     /// The Hotkey layer of each player's pad on the last sample.
     layers: [Option<PadLayer>; PLAYER_COUNT],
     hotkey_status: HotkeyStatus,
+    /// The samples left during which a capture of the Controls window holds the devices
+    /// ([`Self::hold_for_capture`]).
+    capture_hold: u8,
 }
 
 impl DesktopInputSource {
@@ -82,6 +85,7 @@ impl DesktopInputSource {
             menu_button_held: false,
             layers: [None, None],
             hotkey_status: HotkeyStatus::default(),
+            capture_hold: 0,
         }
     }
 
@@ -107,6 +111,20 @@ impl DesktopInputSource {
     #[must_use]
     pub const fn rebinding(&self) -> &RebindingSession {
         &self.rebinding
+    }
+
+    /// A capture of the Controls window listens (lot CONTROLLER P5): said at every frame it
+    /// does, it keeps the actions and the commands of the devices silent for the next sample
+    /// and the one after, so that the control that ends the capture does nothing else.
+    pub const fn hold_for_capture(&mut self) {
+        self.capture_hold = 2;
+    }
+
+    /// Whether a capture has the devices: the rebinding session's, or the Controls window's.
+    /// Neither the actions nor the shortcuts of the keyboard run meanwhile (REQ-INP-047).
+    #[must_use]
+    pub const fn capture_in_progress(&self) -> bool {
+        self.rebinding.suppresses_actions() || self.capture_hold > 0
     }
 
     /// Lot LIGHTGUN: the identity of the pad playing `player`, if one is assigned.
@@ -288,7 +306,8 @@ impl DesktopInputSource {
         };
         self.rebinding
             .capture(&mut self.bindings, Some(access), keyboard);
-        let suppressed = self.rebinding.suppresses_actions();
+        let suppressed = self.capture_in_progress();
+        self.capture_hold = self.capture_hold.saturating_sub(1);
         self.follow_hotkey(hub);
         let (player_one, player_two) = if suppressed {
             (InputAction::NONE, InputAction::NONE)
@@ -337,7 +356,7 @@ impl DesktopInputSource {
         hub: &mut dyn GamepadHub,
     ) -> (InputAction, InputAction) {
         hub.poll();
-        if self.rebinding.suppresses_actions() {
+        if self.capture_in_progress() {
             return (InputAction::NONE, InputAction::NONE);
         }
         let hub: &dyn GamepadHub = hub;

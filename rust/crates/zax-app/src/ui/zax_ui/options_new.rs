@@ -697,6 +697,12 @@ impl ZaxUi {
                     }
                 }
                 Simple::Shortcuts => {
+                    // Lot CONTROLLER: the one window of everything that is a control.
+                    if ui.button(strings::get("controls.open")) {
+                        self.open_controls(host.current_game_id().is_some());
+                        play(host, UiSound::Confirm);
+                    }
+                    ui.same_line();
                     if ui.button(strings::get("shortcuts.open")) {
                         self.state.shortcuts = true;
                         play(host, UiSound::Confirm);
