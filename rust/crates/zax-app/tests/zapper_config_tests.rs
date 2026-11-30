@@ -2,7 +2,7 @@
 //! device, a stick whose position is the aim or that moves a sight), its zone (the game
 //! picture, straight to an NES pixel, or the window), its triggers, the calibration of a gun,
 //! the former settings taken over, two Zappers at once and the left stick that aims.
-#![allow(clippy::expect_used, clippy::unwrap_used)] // test code
+#![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)] // test code
 #![allow(clippy::too_many_lines, clippy::float_cmp)] // one scenario per test, exact shares
 
 mod common;
@@ -41,7 +41,7 @@ use zax_settings::model::SettingsModel;
 
 const SIZE: [f32; 2] = [1280.0, 720.0];
 
-/// The RawInput devices of a test: a state per device path.
+/// The `RawInput` devices of a test: a state per device path.
 #[derive(Default)]
 struct FakeRaw(Vec<(String, RawMouseState)>);
 
@@ -140,8 +140,8 @@ fn an_absolute_stick_covers_the_whole_picture() {
         .axis(pad_map::LEFT_STICK_Y, -1.0);
     assert_eq!(ZapperPosition::new(128, 239), sample(&mut aimer));
     // A round stick held in a diagonal reads 0.7 on each axis and still reaches the corner.
-    pad.axis(pad_map::LEFT_STICK_X, 0.7071)
-        .axis(pad_map::LEFT_STICK_Y, 0.7071);
+    pad.axis(pad_map::LEFT_STICK_X, std::f32::consts::FRAC_1_SQRT_2)
+        .axis(pad_map::LEFT_STICK_Y, std::f32::consts::FRAC_1_SQRT_2);
     assert_eq!(ZapperPosition::new(255, 0), sample(&mut aimer));
     // The stick let go: back to the middle.
     pad.release_all();
@@ -378,7 +378,7 @@ fn the_stick_modes_start_on_r2_and_l2_of_the_aiming_pad() {
 }
 
 /// An action takes up to two triggers, each a control of a device of its own: a player's pad,
-/// a precise pad, the keyboard, a RawInput device, the system mouse.
+/// a precise pad, the keyboard, a `RawInput` device, the system mouse.
 #[test]
 fn a_trigger_is_a_control_of_a_device() {
     let other = FakeGamepad::new("Pedal");
@@ -787,7 +787,7 @@ fn the_former_settings_become_the_zapper_of_port_two() {
         ))],
         actions.trigger
     );
-    assert!(actions.offscreen.is_empty());
+    assert_eq!(Vec::<TriggerBinding>::new(), actions.offscreen);
     // The second Zapper is untouched.
     assert_eq!(&ZapperConfig::default(), bindings.zapper(ZapperSlot::Second));
     // The RawInput device, with the default buttons: nothing chosen for the triggers.

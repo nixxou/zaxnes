@@ -72,15 +72,6 @@ emu.smooth_scroll_ahead
 emu.smooth_scroll_view
 emu.tv_mode
 input.emulated_menu_button
-input.zapper_aim
-input.zapper_axis_x
-input.zapper_axis_y
-input.zapper_deadzone
-input.zapper_invert_x
-input.zapper_invert_y
-input.zapper_offscreen
-input.zapper_speed
-input.zapper_trigger
 light.intensity
 render.backdrop_lighting
 render.mesh_algo

@@ -912,6 +912,42 @@ impl Running {
         });
     }
 
+    /// Lot CONTROLLER: the aim of each port's Zapper, as that Zapper is set (the pointer, a
+    /// `RawInput` device, a stick), with its triggers.
+    fn sample_zappers(&mut self, snapshot: &mut InputSnapshot, zapper_ports: [bool; 2], real: f32) {
+        use crate::input::zapper_aim::AimFrame;
+        use crate::input::zapper_config::{MOUSE_LEFT, MOUSE_RIGHT};
+        if zapper_ports == [false, false] {
+            return;
+        }
+        let pads = [0, 1].map(|player| self.source.assigned_pad(player).map(str::to_owned));
+        let keyboard: Option<&dyn zax_platform::input::KeyboardDevice> =
+            (!self.source.keyboard_captured_by_ui).then_some(&self.input.keyboard);
+        let frame = AimFrame {
+            size: snapshot.pointer_size,
+            window: Some(self.window.client_rect()),
+            hub: &self.input.gamepads,
+            player_pads: [pads[0].as_deref(), pads[1].as_deref()],
+            keyboard,
+            pointer: snapshot.pointer,
+            mouse_buttons: (u8::from(snapshot.left_button) << MOUSE_LEFT)
+                | (u8::from(snapshot.right_button) << MOUSE_RIGHT),
+            cut: self.host.overscan_cut(),
+            seconds: real,
+        };
+        self.host.zapper_aimer.begin_frame();
+        let bindings = self.source.bindings();
+        for port in 0..2 {
+            if !zapper_ports[port] {
+                continue;
+            }
+            let config = bindings.zapper_of_port(port, zapper_ports);
+            let calibration = bindings.gun_calibration(&config.raw_device);
+            snapshot.zapper_aims[port] =
+                Some(self.host.zapper_aimer.sample(port, config, calibration, &frame));
+        }
+    }
+
     fn sample_input(&mut self, real: f32, width: i32, height: i32) -> InputSnapshot {
         self.follow_key_layout();
         self.source.keyboard_captured_by_ui = self.ui.wants_keyboard();
@@ -985,38 +1021,7 @@ impl Running {
                 self.host.enqueue(command, CommandArgs::default());
             }
         }
-        // Lot CONTROLLER: the aim of each port's Zapper, as that Zapper is set (the pointer, a
-        // RawInput device, a stick), with its triggers.
-        if zapper_ports != [false, false] {
-            use crate::input::zapper_aim::AimFrame;
-            use crate::input::zapper_config::{MOUSE_LEFT, MOUSE_RIGHT};
-            let pads = [0, 1].map(|player| self.source.assigned_pad(player).map(str::to_owned));
-            let keyboard: Option<&dyn zax_platform::input::KeyboardDevice> =
-                (!self.source.keyboard_captured_by_ui).then_some(&self.input.keyboard);
-            let frame = AimFrame {
-                size: snapshot.pointer_size,
-                window: Some(self.window.client_rect()),
-                hub: &self.input.gamepads,
-                player_pads: [pads[0].as_deref(), pads[1].as_deref()],
-                keyboard,
-                pointer: snapshot.pointer,
-                mouse_buttons: (u8::from(snapshot.left_button) << MOUSE_LEFT)
-                    | (u8::from(snapshot.right_button) << MOUSE_RIGHT),
-                cut: self.host.overscan_cut(),
-                seconds: real,
-            };
-            self.host.zapper_aimer.begin_frame();
-            let bindings = self.source.bindings();
-            for port in 0..2 {
-                if !zapper_ports[port] {
-                    continue;
-                }
-                let config = bindings.zapper_of_port(port, zapper_ports);
-                let calibration = bindings.gun_calibration(&config.raw_device);
-                snapshot.zapper_aims[port] =
-                    Some(self.host.zapper_aimer.sample(port, config, calibration, &frame));
-            }
-        }
+        self.sample_zappers(&mut snapshot, zapper_ports, real);
         // RetroArch's slow motion (lot KEYS): E held, in game, keys of the game's own.
         let slow = crate::input::key_layout::layout()
             == crate::input::key_layout::KeyLayout::RetroArch

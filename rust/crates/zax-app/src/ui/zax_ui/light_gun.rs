@@ -126,45 +126,7 @@ impl ZaxUi {
                     ui.text_disabled(strings::get("zapper.device_none"));
                 }
             }
-            AimMode::StickAbsolute | AimMode::StickRelative => {
-                ui.text_disabled(strings::get("zapper.pad_player"));
-                for (which, (axis_key, invert_key)) in [
-                    ("setting.input.zapper_axis_x", "setting.input.zapper_invert_x"),
-                    ("setting.input.zapper_axis_y", "setting.input.zapper_invert_y"),
-                ]
-                .into_iter()
-                .enumerate()
-                {
-                    let mut index = config.axes[which].index;
-                    ui.set_next_item_width(120.0);
-                    if ui
-                        .input_int(strings::get(axis_key), &mut index)
-                        .step(1)
-                        .build()
-                    {
-                        config.axes[which].index = index.clamp(0, STANDARD_AXES - 1);
-                    }
-                    ui.same_line();
-                    ui.checkbox(
-                        format!("{}##invert{which}", strings::get(invert_key)),
-                        &mut config.axes[which].invert,
-                    );
-                }
-                ui.slider(
-                    strings::get("setting.input.zapper_deadzone"),
-                    0.0,
-                    MAX_DEAD_ZONE,
-                    &mut config.dead_zone,
-                );
-                if config.mode == AimMode::StickRelative {
-                    ui.slider(
-                        strings::get("setting.input.zapper_speed"),
-                        SPEED_RANGE.0,
-                        SPEED_RANGE.1,
-                        &mut config.speed,
-                    );
-                }
-            }
+            AimMode::StickAbsolute | AimMode::StickRelative => Self::draw_zapper_stick(ui, config),
         }
         let label = strings::get("zapper.zone");
         if let Some(_combo) = ui.begin_combo(&label, zone_name(config.zone)) {
@@ -179,5 +141,46 @@ impl ZaxUi {
             }
         }
         ui.checkbox(strings::get("zapper.sight"), &mut config.sight);
+    }
+
+    /// What a stick mode uses: its axes by number, their sense, the dead zone and the speed.
+    fn draw_zapper_stick(ui: &Ui, config: &mut ZapperConfig) {
+        ui.text_disabled(strings::get("zapper.pad_player"));
+        for (which, (axis_key, invert_key)) in [
+            ("setting.input.zapper_axis_x", "setting.input.zapper_invert_x"),
+            ("setting.input.zapper_axis_y", "setting.input.zapper_invert_y"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let mut index = config.axes[which].index;
+            ui.set_next_item_width(120.0);
+            if ui
+                .input_int(strings::get(axis_key), &mut index)
+                .step(1)
+                .build()
+            {
+                config.axes[which].index = index.clamp(0, STANDARD_AXES - 1);
+            }
+            ui.same_line();
+            ui.checkbox(
+                format!("{}##invert{which}", strings::get(invert_key)),
+                &mut config.axes[which].invert,
+            );
+        }
+        ui.slider(
+            strings::get("setting.input.zapper_deadzone"),
+            0.0,
+            MAX_DEAD_ZONE,
+            &mut config.dead_zone,
+        );
+        if config.mode == AimMode::StickRelative {
+            ui.slider(
+                strings::get("setting.input.zapper_speed"),
+                SPEED_RANGE.0,
+                SPEED_RANGE.1,
+                &mut config.speed,
+            );
+        }
     }
 }

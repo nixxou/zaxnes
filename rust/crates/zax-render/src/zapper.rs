@@ -116,7 +116,7 @@ pub fn pointer_of_pixel(
     let ndc_x = Vector3::dot(from_eye, view.right) / (depth * tan_half_fov * view.aspect);
     let ndc_y = Vector3::dot(from_eye, view.up) / (depth * tan_half_fov);
     let point = [
-        (ndc_x + 1.0) * 0.5 * size[0].max(1.0),
+        f32::midpoint(ndc_x, 1.0) * size[0].max(1.0),
         (1.0 - ndc_y) * 0.5 * size[1].max(1.0),
     ];
     (point[0].is_finite() && point[1].is_finite()).then_some(point)

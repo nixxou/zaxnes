@@ -649,12 +649,14 @@ impl ZapperConfig {
         let flag = |name: &str| get(name).and_then(Value::as_bool);
         let float = |name: &str| get(name).and_then(Value::as_f64);
         let text = |name: &str| get(name).and_then(Value::as_str);
-        let mut config = Self::default();
-        config.mode = match int("aim") {
-            Some(1) => AimMode::Raw,
-            Some(2) => AimMode::StickAbsolute,
-            Some(3) => AimMode::StickRelative,
-            _ => AimMode::System,
+        let mut config = Self {
+            mode: match int("aim") {
+                Some(1) => AimMode::Raw,
+                Some(2) => AimMode::StickAbsolute,
+                Some(3) => AimMode::StickRelative,
+                _ => AimMode::System,
+            },
+            ..Self::default()
         };
         if let Some(device) = text("device") {
             device.clone_into(&mut config.raw_device);
@@ -840,6 +842,7 @@ impl GunCalibration {
 
 /// Where `point` is in the four-sided shape of `corners` (top left, top right, bottom right,
 /// bottom left): 0 to 1 across and down inside it, beyond outside.
+#[allow(clippy::many_single_char_names)] // the usual names of the inverse of a bilinear patch
 fn inverse_bilinear(point: [f32; 2], corners: [[f32; 2]; CORNERS]) -> [f32; 2] {
     let sub = |a: [f32; 2], b: [f32; 2]| [a[0] - b[0], a[1] - b[1]];
     let cross = |a: [f32; 2], b: [f32; 2]| a[0] * b[1] - a[1] * b[0];

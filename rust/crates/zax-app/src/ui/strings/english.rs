@@ -1634,42 +1634,6 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
          overwrites it, and so does the automatic detection above while that is on.",
     ),
     (
-        "detail.input.zapper_aim",
-        "What aims the Zapper. The system pointer is the mouse (or the finger) as before. A RawInput device reads one mouse or light gun of its own through Windows RawInput, so a gun keeps its aim even when another mouse moves. Stick (absolute) makes the stick's position the aim: the centre at rest, the edge with the stick held all the way. Stick (relative) moves a sight that stays where it was left when the stick comes back to rest.",
-    ),
-    (
-        "detail.input.zapper_axis_x",
-        "The stick axis that moves the aim left and right, in the stick modes: the X or Y of the left or right stick. Default: left stick X.",
-    ),
-    (
-        "detail.input.zapper_axis_y",
-        "The stick axis that moves the aim up and down, in the stick modes: the X or Y of the left or right stick. Default: left stick Y.",
-    ),
-    (
-        "detail.input.zapper_invert_x",
-        "Turns the horizontal axis the other way round, in the stick modes, for a stick or a gun adapter that reports it reversed. Default: off.",
-    ),
-    (
-        "detail.input.zapper_invert_y",
-        "Turns the vertical axis the other way round, in the stick modes, for a stick or a gun adapter that reports it reversed. Default: off.",
-    ),
-    (
-        "detail.input.zapper_deadzone",
-        "How far the stick moves before it counts, in the stick modes, so a stick at rest that drifts a little does not move the aim. Past the dead zone the rest of the travel is stretched back to the full range. Default: 0.15.",
-    ),
-    (
-        "detail.input.zapper_speed",
-        "How fast the sight moves with the stick held all the way, in the relative stick mode, in screen heights a second. Default: 1.",
-    ),
-    (
-        "detail.input.zapper_trigger",
-        "The pad button that pulls the Zapper's trigger in the stick modes, among the face buttons, bumpers and triggers. Default: R2.",
-    ),
-    (
-        "detail.input.zapper_offscreen",
-        "The pad button that fires the Zapper off the screen in the stick modes, which is how most shooting games reload. None leaves it out. Default: L2.",
-    ),
-    (
         "detail.input.emulated_menu_button",
         "A 3dSen setting Zaxnes keeps so that a settings file and a script written for 3dSen read \
          back exactly what they wrote. Nothing in Zaxnes acts on it: the console interface reaches \

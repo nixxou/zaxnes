@@ -369,7 +369,7 @@ pub struct EmulationHost<C: GameCatalog, V: GameView = NoView> {
     packed_content: Option<(std::path::PathBuf, crate::emulation::rom_file::GameContent)>,
     /// The Zapper of each port (lot CONTROLLER: two games take two).
     pub zappers: [ZapperState; 2],
-    /// Lot LIGHTGUN: the Zappers' aim from RawInput or a stick (the interface lists its
+    /// Lot LIGHTGUN: the Zappers' aim from `RawInput` or a stick (the interface lists its
     /// devices).
     pub zapper_aimer: crate::input::zapper_aim::ZapperAimer,
     /// Where the sight of each port's Zapper is drawn this frame, in render-target pixels; none

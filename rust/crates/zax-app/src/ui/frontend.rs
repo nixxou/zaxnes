@@ -590,9 +590,8 @@ impl ImguiFrontend {
         let desktop_modal = self.ui.state.is_modal();
         let bezel = self.bezel_shown();
         let ui = self.context.new_frame();
-        if let Some((shown, view, top)) = bezel {
-            draw_bezel(ui, &shown, view, top);
-        }
+        // Under the windows: the bezel, then the Zappers' sights (lot CONTROLLER).
+        draw_under_windows(ui, bezel, frame.host, shown);
         let mut open_console = false;
         let mut leave_console = false;
         if let Some(handheld) = &mut self.handheld {
@@ -670,9 +669,6 @@ impl ImguiFrontend {
         super::achievements_view::draw_overlay(ui, &frame.host.achievements, top, challenges);
         if let Some(view) = &self.touch_pad {
             super::touch_pad_view::draw(ui, view);
-        }
-        if !shown {
-            draw_zapper_sights(ui, frame.host);
         }
         self.follow_system_keyboard();
         self.pictures
@@ -935,11 +931,28 @@ fn roms_directory(host: &AppHost, option: Option<&str>) -> PathBuf {
     std::path::absolute(&directory).unwrap_or(directory)
 }
 
+/// What is drawn under the interface's windows: the game's bezel, then the Zappers' sights.
+fn draw_under_windows(
+    ui: &imgui::Ui,
+    bezel: Option<(crate::bezels::show::Shown, (i32, i32), f32)>,
+    host: &AppHost,
+    console: bool,
+) {
+    if let Some((shown, view, top)) = bezel {
+        draw_bezel(ui, &shown, view, top);
+    }
+    draw_zapper_sights(ui, host, console);
+}
+
 /// Lot CONTROLLER: the sight of each Zapper that has one, where it aims: a white cross with a
-/// dark edge, its centre left clear, under the interface's windows.
-fn draw_zapper_sights(ui: &imgui::Ui, host: &AppHost) {
+/// dark edge, its centre left clear, under the interface's windows; none under the console
+/// interface (`console`).
+fn draw_zapper_sights(ui: &imgui::Ui, host: &AppHost, console: bool) {
     const ARM: f32 = 9.0;
     const GAP: f32 = 3.0;
+    if console {
+        return;
+    }
     let (sights, size) = host.zapper_sights();
     let display = ui.io().display_size;
     let scale = [display[0] / size[0].max(1.0), display[1] / size[1].max(1.0)];

@@ -217,3 +217,111 @@ Choices made here, to confirm or change:
 Not done in P1: no UI (the former key-configuration window still edits the assigned pad's set,
 which is now that pad's exceptions); no notice on screen for the events; the touch pad and the
 web build's virtual pad are not pad types (they do not go through the hub's bindings).
+
+### P2 Zapper accessory (2026-11-30)
+
+Commits: `1e179ec4` (work saved after a crash of the session: settings, model, aim, host),
+`84526c12` (migration, sight, the options' section, tests), then the clean-up and this entry.
+Tests: the plan's test command, 1709 passed, 0 failed (18 new in `zax-app/tests/zapper_config_tests.rs`, 4 in
+`input/zapper_config.rs`, 3 in `input/zapper_aim.rs`); clippy has no warning in the files touched.
+The options golden (`goldens/desktop-options-shown.txt`) and the `detail.input.zapper_*` texts
+lost the nine rows that left the options.
+
+Where the Zappers are kept: **`input.json`**, with the bindings (`zappers.main`,
+`zappers.second`, `gunCalibrations.<device path>`; still schema 2, the section is optional).
+Not the settings: a Zapper names pads and RawInput devices, holds lists (its triggers) and a
+calibration per gun, which the flat settings table (one value per key, shown in the options'
+goldens, reachable from Lua) does not hold; and it is read and edited with the pads it names,
+through the same `DesktopInputSource::edit`.
+
+What exists now, for P5's interface:
+
+- **Model** `zax_app::input::zapper_config`:
+  - `ZapperSlot::{Main, Second}` (`ALL`, `key()`, `of_port(port, plugged)`);
+    `InputBindings::zapper(slot)`, `set_zapper(slot, config)`, `edit_zapper(slot, |config| ..)`,
+    `zapper_of_port(port, plugged)`, `zappers_saved()`.
+  - `ZapperConfig`: `mode` (`AimMode::{System, Raw, StickAbsolute, StickRelative}`, `ALL` in the
+    mockup's order), `raw_device` (RawInput path, empty = every mouse and gun), `pad`
+    (`PadRef::Player(n)` or `PadRef::Pad(identity)`), `axes: [AimAxis { index, invert }; 2]`,
+    `dead_zone` (0 to `MAX_DEAD_ZONE`), `speed` (`SPEED_RANGE`, zone heights a second), `zone`
+    (`AimZone::{Visible, Picture, Window}`, default Visible), `sight` (bool, default on).
+    The triggers are private: `actions()` (those in force), `actions_of(family)`,
+    `has_chosen_actions(family)`, `set_triggers(ZapperAction::{Trigger, Offscreen}, &[..])` (at
+    most `MAX_TRIGGERS` = 2), `reset_actions(family)`. A struct literal cannot build one:
+    start from `ZapperConfig::default()` and set the fields.
+  - A trigger: `TriggerBinding { device, control }`, `TriggerDevice::{AimDevice, PlayerPad(n),
+    Pad(identity), Keyboard, Raw(path), SystemMouse}`, `TriggerControl::{Physical(PhysicalControl),
+    Mouse(MOUSE_LEFT | MOUSE_RIGHT | MOUSE_MIDDLE)}`.
+  - Axes: `axis_count(device)`, `axis_value(device, index)` (-1 to 1, to the right and
+    downwards; 0 to 3 the sticks and 4, 5 the triggers of a pad with a mapping, raw axes of
+    another): what the live stick view reads. `AxisDetection::start(device)`, `update(device)`
+    every frame -> `DetectionStep::{PushRight, Release, PushDown, Done}`, `horizontal()`,
+    `axes()`.
+  - Calibration: `GunCalibration::new(corners, target)` (what the gun reported at the top left,
+    top right, bottom right, bottom left corners of the screen rectangle `target`; `None` when
+    they enclose nothing), `apply(point)`; `InputBindings::gun_calibration(path)`,
+    `set_gun_calibration(path, Some(..) | None)`, `gun_calibrations()`.
+- **Aim** `zax_app::input::zapper_aim`: `ZapperAimer::sample(port, config, calibration, &AimFrame)`
+  -> `ZapperAim { target: AimTarget::{Pointer(point) | Pixel(nes pixel)}, trigger, offscreen,
+  sight }` (`sample_with` takes the RawInput devices as a trait, for tests and for a test
+  screen); `begin_frame()`, `reset_sight(port)`, `raw_mice().devices()` for the device list;
+  `zone_rect(zone, cut)`, `zone_pixel(share, rect)`, `dead_zone`, `square_travel`.
+  `EmulationHost::overscan_cut()` gives the cut sides (left, top, right, bottom) the visible
+  zone leaves out: `Overscan::from_settings(settings, ntsc).in_force(scene.margin)`, the same
+  sides the picture shows cut (the left and right ones only without a widescreen margin).
+- **Host**: `EmulationHost::zappers: [ZapperState; 2]` (by port), `zapper_ports()`,
+  `zapper_sights()` (render-target points, drawn by `ui/frontend.rs::draw_zapper_sights` on the
+  background list, in 2D and 3D alike: an NES pixel is projected through the camera and the
+  curvature by `zax_render::zapper::pointer_of_pixel`, the opposite way of `try_aim_bent`).
+  `InputSnapshot::zapper_aims: [Option<ZapperAim>; 2]`; a port left at `None` is the pointer's
+  with the right button, as before. `SessionFrame` carries `zapper_bytes` and
+  `zapper_positions` per port, `routing::core_word_of` a byte per port (`core_word` and
+  `GameSession::run_frame` keep their one-Zapper form), the core's position source answers by
+  port.
+- **Settings**: the eleven `input.zapper_*` settings are gone from the catalogue (the derived
+  `input.zapper_enable` stays). Their keys are retired keys whose values the settings file now
+  sets aside (`SettingsFile::retired_values`, `SettingsStore::retired_settings`);
+  `application::migrate_former_zapper` gives them to the main Zapper once, when `input.json`
+  holds no Zappers yet, and the settings file drops them at its next write.
+- **Interface, stop-gap**: the options' "Light gun" section is one button that opens a small
+  window (`ui/zax_ui/light_gun.rs`, `UiState::light_gun`): mode, device, axes by number, invert,
+  dead zone, speed, zone and sight of both Zappers. No interface yet for the pad choice, the
+  triggers, the detection, the calibration and the test screen: P5. The classic options layout
+  lost its Light gun group; `EXCLUDED` went from 33 to 31.
+
+Choices made here, to confirm or change:
+
+1. **A Zapper alone on port 1 is the main Zapper** (`ZapperSlot::of_port`): the player's gun
+   works whatever port the game reads it on (VS games). The second Zapper only serves port 1
+   while port 2 holds one too.
+2. **Triggers per family of modes** (pointer, RawInput, stick): each family keeps its own, so
+   that going from a stick to the mouse does not leave the trigger on a pad button. A family
+   the player never touched follows its defaults (right mouse button; gun left button and right
+   button off the screen; R2 and L2 of the aiming pad).
+3. **`TriggerDevice::AimDevice`**, a sixth device reference beside the five of the plan: "the
+   device that aims", which is what the defaults use, so they follow a change of aiming pad or
+   gun.
+4. **Absolute stick, round travel stretched to the square** (`square_travel`): a stick held in
+   a diagonal reads 0.7 on each axis and would never reach the corners of the picture.
+5. **Migrated zone**: the former settings had no zone (the window, through the camera); a
+   migrated Zapper takes the new default, the visible game picture.
+6. **Sight**: drawn for every mode but the system pointer (which has its cursor), on by
+   default, a gun included; `sight` switches it off per Zapper. Before this phase the stick
+   modes drew nothing.
+7. **A mouse that moves by steps in a game-picture zone**: one count is 1/window-height of the
+   zone's height (the picture taken as tall as the window), the same distance across.
+8. **System pointer and absolute gun ignore the zone** (they aim through the window, as the
+   plan says); the pad's own dead zone (0.2, `calibration`) still applies under the Zapper's.
+
+Open points:
+
+- R2/L2 are also the pad's fast forward and camera memory: with a stick aiming they do both
+  until P4 moves those shortcuts to Hotkey + control.
+- The system mouse has two buttons in the input layer (`PointerDevice`): a middle button is
+  only read on a RawInput device.
+- A Zapper on "every RawInput device" and another on one precise device, in the same frame,
+  share that device's steps unevenly (buttons are right); only matters for two relative mice.
+- The sight's position ignores the menu bar's height, as the pointer's aim always did.
+- Not checked on real hardware or in the running app: a light gun (absolute RawInput,
+  calibration), the sight on screen, the stop-gap window. Only the automated tests ran.
+- libretro reads its own light gun (P7); nothing of this phase is in the core.

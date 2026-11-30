@@ -1615,42 +1615,6 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
          active.",
     ),
     (
-        "detail.input.zapper_aim",
-        "Ce qui vise avec le Zapper. Le pointeur système est la souris (ou le doigt) comme avant. Un appareil RawInput lit une souris ou un pistolet à part, par le RawInput de Windows, si bien qu'un pistolet garde sa visée même quand une autre souris bouge. Stick (absolu) fait de la position du stick la visée : le centre au repos, le bord avec le stick poussé à fond. Stick (relatif) déplace un viseur qui reste où on l'a laissé quand le stick revient au repos.",
-    ),
-    (
-        "detail.input.zapper_axis_x",
-        "L'axe du stick qui déplace la visée à gauche et à droite, dans les modes stick : le X ou le Y du stick gauche ou droit. Par défaut : stick gauche X.",
-    ),
-    (
-        "detail.input.zapper_axis_y",
-        "L'axe du stick qui déplace la visée en haut et en bas, dans les modes stick : le X ou le Y du stick gauche ou droit. Par défaut : stick gauche Y.",
-    ),
-    (
-        "detail.input.zapper_invert_x",
-        "Inverse le sens de l'axe horizontal, dans les modes stick, pour un stick ou un adaptateur de pistolet qui le donne à l'envers. Par défaut : désactivé.",
-    ),
-    (
-        "detail.input.zapper_invert_y",
-        "Inverse le sens de l'axe vertical, dans les modes stick, pour un stick ou un adaptateur de pistolet qui le donne à l'envers. Par défaut : désactivé.",
-    ),
-    (
-        "detail.input.zapper_deadzone",
-        "De combien le stick doit bouger avant de compter, dans les modes stick, pour qu'un stick au repos qui dérive un peu ne déplace pas la visée. Au-delà de la zone morte, le reste de la course est étiré sur toute la plage. Par défaut : 0,15.",
-    ),
-    (
-        "detail.input.zapper_speed",
-        "La vitesse du viseur avec le stick poussé à fond, dans le mode stick relatif, en hauteurs d'écran par seconde. Par défaut : 1.",
-    ),
-    (
-        "detail.input.zapper_trigger",
-        "Le bouton de la manette qui presse la gâchette du Zapper dans les modes stick, parmi les boutons de face, les boutons de tranche et les gâchettes. Par défaut : R2.",
-    ),
-    (
-        "detail.input.zapper_offscreen",
-        "Le bouton de la manette qui tire avec le Zapper hors de l'écran dans les modes stick, ce qui recharge dans la plupart des jeux de tir. Aucun le retire. Par défaut : L2.",
-    ),
-    (
         "detail.input.emulated_menu_button",
         "Un réglage de 3dSen que Zaxnes conserve afin qu'un fichier de réglages et un script écrits \
          pour 3dSen relisent exactement ce qu'ils ont écrit. Rien dans Zaxnes n'en tient compte : \
