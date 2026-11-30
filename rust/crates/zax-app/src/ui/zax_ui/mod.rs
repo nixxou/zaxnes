@@ -11,7 +11,6 @@ mod cheats;
 mod controls;
 mod dialogs;
 mod hacks;
-mod key_config;
 mod menu;
 pub use menu::shader_draws_2d;
 mod movie_bar;
@@ -31,7 +30,6 @@ use super::confirm_dialog::ConfirmationView;
 use super::controls::{ControlsModel, ControlsSection};
 use super::file_browser::{self, FileBrowserModel};
 use super::file_picker::{FilePicker, PickPoll, PickRequest};
-use super::key_config::KeyConfigModel;
 use super::keys;
 use super::menu_bar::MenuBarModel;
 use super::menu_shortcuts::{self, ShortcutCommand, ShortcutModifiers};
@@ -139,8 +137,6 @@ pub struct ZaxUi {
     pub options_advanced: bool,
     /// Lot REWRITE-UI: the preset last chosen on the slider (0 fastest to 4 most faithful).
     pub options_preset: usize,
-    /// The key configuration window.
-    pub keys: KeyConfigModel,
     /// The profile chooser.
     pub chooser: ProfileChooserModel,
     /// The file browser.
@@ -226,7 +222,6 @@ impl ZaxUi {
             options_classic: false,
             options_advanced: false,
             options_preset: 2,
-            keys: KeyConfigModel::new(),
             chooser: ProfileChooserModel::new(host.games().library()),
             browser: FileBrowserModel::new(),
             chrome_height: 0.0,
@@ -365,9 +360,6 @@ impl ZaxUi {
         if self.state.shaders {
             self.draw_shaders(ui, frame.host);
         }
-        if self.state.key_config {
-            self.draw_key_config(ui, frame);
-        }
         if std::mem::take(&mut self.controls_requested) {
             self.open_controls(frame.host.current_game_id().is_some());
         }
@@ -505,7 +497,12 @@ impl ZaxUi {
             Command::OpenMovie => self.open_browser(host, BrowserPurpose::Movie),
             Command::CancelModal => self.cancel_topmost_modal(),
             Command::ShowOptions => self.state.options = true,
-            Command::ShowKeyConfig => self.state.key_config = true,
+            // The keys are a section of the Controls window (lot CONTROLLER); the console
+            // mode gives way to it, as for its own entry.
+            Command::ShowKeyConfig => {
+                self.open_controls_on(ControlsSection::Pads);
+                self.console_request = Some(UiCommand::ShowControls);
+            }
             Command::ShowAbout => self.state.about = true,
             Command::ShowDataFolder => self.show_data_folder(host),
             // The host already flipped the setting; the window itself is the caller's job.

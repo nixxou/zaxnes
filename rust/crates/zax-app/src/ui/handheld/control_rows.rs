@@ -1,11 +1,16 @@
-//! The key configuration window as data: the sections and rows, and the glue between a row and
-//! the rebinding session (AMD-010 REQ-UI-203, SPEC-08 REQ-INP-040 to REQ-INP-049).
+//! The rows of the console interface's Controls screen: the sections and rows, and the glue
+//! between a row and the rebinding session (AMD-010 REQ-UI-203, SPEC-08 REQ-INP-040 to
+//! REQ-INP-049).
+//!
+//! This was the model of the desktop's key configuration window, which the Controls window
+//! replaced (lot CONTROLLER, P5b); the console interface's own Controls screen still lists its
+//! rows from here until it is redone on the same model as the window (P6).
 
 use zax_platform::input::GamepadHub;
 
-use super::commands::UiCommand;
-use super::keys;
-use super::strings;
+use crate::ui::commands::UiCommand;
+use crate::ui::keys;
+use crate::ui::strings;
 use crate::emulation::commands::Command;
 use crate::input::gamepad_assignment::GamepadAssignment;
 use crate::input::input_action::{self, InputAction};
@@ -140,7 +145,7 @@ impl KeyConfigModel {
             .chain(UiCommand::ALL.iter().map(|command| {
                 command_row(
                     command.name(),
-                    strings::get(&super::keys::command(command.name())),
+                    strings::get(&keys::command(command.name())),
                 )
             }))
             .collect();

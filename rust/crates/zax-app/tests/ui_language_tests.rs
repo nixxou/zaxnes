@@ -143,8 +143,8 @@ fn amd_035_a_fresh_user_folder_is_english() {
     assert_eq!("Display", options::title_of(OptionsTab::Display));
     assert_eq!("Open a ROM…", strings::get(&Command::OpenRom.label_key()));
     assert_eq!(
-        "Player 1 — NES buttons",
-        harness.ui.keys.sections()[0].title
+        "Controller buttons",
+        zax_app::ui::controls::ControlsSection::Pads.title()
     );
 }
 
@@ -168,8 +168,8 @@ fn amd_035_switching_to_french_changes_the_texts_at_once() {
         strings::get(&Command::OpenRom.label_key())
     );
     assert_eq!(
-        "Joueur 1 — boutons NES",
-        harness.ui.keys.sections()[0].title
+        "Touches des manettes",
+        zax_app::ui::controls::ControlsSection::Pads.title()
     );
     assert_eq!("Valeurs par défaut", text::reset_defaults());
     assert_eq!("Poste de travail", file_browser::computer_label());

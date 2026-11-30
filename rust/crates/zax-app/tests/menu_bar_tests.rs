@@ -149,7 +149,6 @@ fn req_ui_200_every_entry_of_the_table_exists_and_names_a_command() {
         (text::menu_emulation(), Command::SetSpeed),
         (text::menu_emulation(), Command::SetRegion),
         (text::menu_emulation(), Command::ToggleAutoRegion),
-        (text::menu_emulation(), Command::SetPortType),
         (text::menu_video(), Command::ToggleTwoDimensional),
         (text::menu_video(), Command::SetCameraMode),
         (text::menu_video(), Command::ResetView),
@@ -163,7 +162,6 @@ fn req_ui_200_every_entry_of_the_table_exists_and_names_a_command() {
         // AMD-024 REQ-PUB-005 (revised 2026-10-21): "Musique de menu" is gone from the Audio
         // menu with the menu music itself.
         (text::menu_tools(), Command::ShowOptions),
-        (text::menu_tools(), Command::ShowKeyConfig),
         (text::menu_tools(), Command::ShowDataFolder),
         (text::menu_tools(), Command::ShowAbout),
     ];

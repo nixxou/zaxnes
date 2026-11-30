@@ -11,8 +11,6 @@ pub struct UiState {
     pub has_current_game: bool,
     /// The options window (REQ-UI-202).
     pub options: bool,
-    /// The key configuration window (REQ-UI-203).
-    pub key_config: bool,
     /// The about window (DEC-10-Q3).
     pub about: bool,
     /// The profile chooser (REQ-UI-201).
@@ -75,7 +73,6 @@ impl UiState {
     #[must_use]
     pub const fn any_window_open(&self) -> bool {
         self.options
-            || self.key_config
             || self.about
             || self.profile_chooser
             || self.file_browser
@@ -90,7 +87,6 @@ impl UiState {
     /// Closes every window (Escape).
     pub const fn close_all(&mut self) {
         self.options = false;
-        self.key_config = false;
         self.about = false;
         self.profile_chooser = false;
         self.file_browser = false;

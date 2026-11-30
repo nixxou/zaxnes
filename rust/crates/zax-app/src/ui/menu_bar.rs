@@ -6,7 +6,6 @@
 //! ([`Submenu`]) and a choice names what makes it selected ([`Selection`]); the model reads the
 //! host it is given at the moment it builds the children or answers.
 
-use zax_core_api::ControllerPortType;
 use zax_render::camera::CameraMode;
 use zax_settings::catalogue::{self, SettingId};
 
@@ -57,10 +56,6 @@ pub enum Submenu {
     Region,
     /// The console models (lot FIDPLUS-1, G1).
     ConsoleModel,
-    /// The two controller ports.
-    Ports,
-    /// The device of one port.
-    Port(usize),
     /// The camera mode.
     CameraMode,
     /// The skyboxes.
@@ -107,8 +102,6 @@ pub enum Selection {
     Region(TvRegionSetting),
     /// Every value this console model sets is in force.
     ConsoleModel(ConsoleModel),
-    /// This port holds this device.
-    Port(usize, ControllerPortType),
     /// The camera is in this mode.
     Camera(CameraMode),
     /// The skybox is this one.
@@ -333,8 +326,6 @@ impl MenuBarModel {
             Submenu::Speed => speed_items(),
             Submenu::Region => region_items(),
             Submenu::ConsoleModel => console_model_items(),
-            Submenu::Ports => port_items(),
-            Submenu::Port(port) => port_device_items(port),
             Submenu::CameraMode => camera_items(),
             Submenu::Skybox => skybox_items(),
             Submenu::Volume => volume_items(),
@@ -371,7 +362,6 @@ fn is_selected(selection: Selection, host: &AppHost) -> bool {
         Selection::Speed(value) => settings.game_speed() == value,
         Selection::Region(region) => !settings.auto_tv_mode() && settings.tv_mode() == region,
         Selection::ConsoleModel(console) => console.is_selected(settings),
-        Selection::Port(port, device) => host.port_type(port) == device,
         Selection::Camera(mode) => host.scene().camera.mode() == mode,
         Selection::Skybox(value) => settings.skybox() == value,
         Selection::Volume(percent) => {
@@ -407,7 +397,6 @@ fn emulation_menu() -> Menu {
             MenuItem::sub(text::speed(), Submenu::Speed),
             MenuItem::sub(text::region(), Submenu::Region),
             MenuItem::sub(text::console_model(), Submenu::ConsoleModel),
-            MenuItem::sub(text::ports(), Submenu::Ports),
         ],
     }
 }
@@ -492,7 +481,6 @@ fn build_menus() -> Vec<Menu> {
         items: vec![
             item(Command::ShowOptions),
             MenuItem::of_ui(UiCommand::ShowControls, ""),
-            item(Command::ShowKeyConfig),
             MenuItem::of_ui(UiCommand::ToggleConsole, "F1"),
             MenuItem::rule(),
             item(Command::ShowDataFolder),
@@ -753,39 +741,6 @@ fn console_model_items() -> Vec<MenuItem> {
             )
         })
         .collect()
-}
-
-fn port_items() -> Vec<MenuItem> {
-    (0..2)
-        .map(|port| {
-            MenuItem::sub(
-                format!("{} {}", text::port(), port + 1),
-                Submenu::Port(port),
-            )
-        })
-        .collect()
-}
-
-fn port_device_items(port: usize) -> Vec<MenuItem> {
-    let number = i32::try_from(port).unwrap_or(0);
-    [
-        (text::port_controller(), ControllerPortType::Controller),
-        (text::port_zapper(), ControllerPortType::Zapper),
-    ]
-    .into_iter()
-    .map(|(label, device)| {
-        MenuItem::choice(
-            Command::SetPortType,
-            label,
-            CommandArgs {
-                number,
-                text: None,
-                number2: device as i32,
-            },
-            Selection::Port(port, device),
-        )
-    })
-    .collect()
 }
 
 // Q-038

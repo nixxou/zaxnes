@@ -10,7 +10,7 @@ use zax_app::emulation::emulation_state::EmulationState;
 use zax_app::input::binding_target::BindingTarget;
 use zax_app::input::default_bindings;
 use zax_app::input::input_action::{self, InputAction};
-use zax_app::ui::key_config::KeyConfigModel;
+use zax_app::ui::handheld::control_rows::KeyConfigModel;
 use zax_app::ui::strings::{self, UiLanguage};
 use zax_engine3d::image::TileImageKey;
 

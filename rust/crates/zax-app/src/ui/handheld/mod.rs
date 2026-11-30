@@ -10,6 +10,7 @@ pub mod achievements;
 pub mod advanced;
 pub mod cheats;
 pub mod compat;
+pub mod control_rows;
 pub mod defaults;
 mod draw;
 pub mod exit_combo;
@@ -51,7 +52,7 @@ use self::pointer::{PointerInput, Zone};
 use self::profile_list::{ProfileListCommand, ProfileListModel};
 use self::rom_list::{ProfileMatch, RomEntry, RomListCommand, RomListModel};
 use self::states::{SlotState, StatesCommand, StatesMode, StatesModel};
-use super::key_config::{self, KeyConfigModel, KeyConfigRow};
+use self::control_rows::{KeyConfigModel, KeyConfigRow};
 use super::profile_chooser::{ProfileChoice, ProfileChooserModel};
 use super::zax_ui::{UiEffect, UiFrame};
 use crate::application::AppHost;
@@ -2134,7 +2135,7 @@ impl HandheldUi {
                 };
                 let hub = frame.hub;
                 let listening = frame.input.edit(|bindings, pads, session| {
-                    key_config::begin(
+                    control_rows::begin(
                         session,
                         bindings,
                         pads,

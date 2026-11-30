@@ -27,7 +27,8 @@ use crate::persistence::save_slots::numbered_slot_id;
 use crate::ui::confirm_dialog::ConfirmationView;
 use crate::ui::menu_bar;
 use crate::ui::zax_ui::{UiFrame, ZaxUi};
-use crate::ui::{key_config, keys, strings, text};
+use super::control_rows;
+use crate::ui::{keys, strings, text};
 
 /// The track of a list's scrollbar.
 const SCROLL_TRACK: [f32; 4] = [1.0, 1.0, 1.0, 0.10];
@@ -1323,7 +1324,7 @@ impl HandheldUi {
         let painter = self.painter(ui);
         painter.title(&strings::get(keys::HANDHELD_CONTROLS_PLAYER), "");
         let session = frame.input.rebinding();
-        let set = key_config::set_of(
+        let set = control_rows::set_of(
             frame.input.bindings(),
             frame.input.pads(),
             0,
@@ -1344,7 +1345,7 @@ impl HandheldUi {
             .take(visible)
             .enumerate()
         {
-            let listening = key_config::is_listening_for(session, row, BindingDeviceKind::Gamepad);
+            let listening = control_rows::is_listening_for(session, row, BindingDeviceKind::Gamepad);
             let binding = if listening {
                 text::press_a_control()
             } else {

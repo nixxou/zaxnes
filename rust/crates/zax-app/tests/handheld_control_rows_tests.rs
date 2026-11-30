@@ -1,5 +1,6 @@
-//! The key configuration window: its rows, the capture through the rebinding session and the
-//! frame it draws (`KeyConfigWindowTests.cs`).
+//! The rows of the console interface's Controls screen and the capture through the rebinding
+//! session (`KeyConfigWindowTests.cs`). The desktop's key configuration window these rows were
+//! first drawn in is gone: the Controls window replaced it (lot CONTROLLER, P5b).
 
 #![allow(clippy::expect_used, clippy::unwrap_used)] // test code
 
@@ -12,13 +13,13 @@ use zax_app::emulation::commands::Command;
 use zax_app::input::input_action::{self, InputAction};
 use zax_app::input::{BindingDeviceKind, BindingTarget};
 use zax_app::ui::commands::UiCommand;
-use zax_app::ui::key_config::{self, KeyConfigRow, COMMANDS_NEEDING_ARGUMENTS};
+use zax_app::ui::handheld::control_rows::{
+    self as key_config, KeyConfigModel, KeyConfigRow, COMMANDS_NEEDING_ARGUMENTS,
+};
 use zax_platform::input::{standard_gamepad, GamepadHub as _, Key};
 
-fn row_of(harness: &mut UiHarness, target: &BindingTarget, player: usize) -> KeyConfigRow {
-    harness
-        .ui
-        .keys
+fn row_of(_harness: &mut UiHarness, target: &BindingTarget, player: usize) -> KeyConfigRow {
+    KeyConfigModel::new()
         .all_rows()
         .find(|row| row.player == player && row.target == *target)
         .expect("the row exists")
@@ -35,11 +36,10 @@ fn begin(harness: &mut UiHarness, row: &KeyConfigRow, kind: BindingDeviceKind) -
 
 #[test]
 fn req_ui_203_the_window_lists_the_actions_of_both_players_and_the_commands() {
-    let mut harness = UiHarness::new(&["Arkanoid"]);
+    let _harness = UiHarness::new(&["Arkanoid"]);
+    let mut keys = KeyConfigModel::new();
 
-    let titles: Vec<String> = harness
-        .ui
-        .keys
+    let titles: Vec<String> = keys
         .sections()
         .iter()
         .map(|section| section.title.clone())
@@ -60,10 +60,7 @@ fn req_ui_203_the_window_lists_the_actions_of_both_players_and_the_commands() {
     for action in input_action::ALL {
         let target = BindingTarget::of(action);
         assert!(
-            harness
-                .ui
-                .keys
-                .all_rows()
+            keys.all_rows()
                 .any(|row| row.player == 0 && row.target == target),
             "{}",
             input_action::name_of(action)
@@ -71,12 +68,7 @@ fn req_ui_203_the_window_lists_the_actions_of_both_players_and_the_commands() {
     }
     assert_eq!(
         8,
-        harness
-            .ui
-            .keys
-            .all_rows()
-            .filter(|row| row.player == 1)
-            .count()
+        keys.all_rows().filter(|row| row.player == 1).count()
     );
 
     // Every argument-less command of the model is bindable (REQ-UI-203).
@@ -85,7 +77,7 @@ fn req_ui_203_the_window_lists_the_actions_of_both_players_and_the_commands() {
         let target = BindingTarget::of_command(command.name());
         assert_eq!(
             bindable,
-            harness.ui.keys.all_rows().any(|row| row.target == target),
+            keys.all_rows().any(|row| row.target == target),
             "{}",
             command.name()
         );
@@ -93,7 +85,7 @@ fn req_ui_203_the_window_lists_the_actions_of_both_players_and_the_commands() {
     // The commands the interface owns join the same list.
     for command in UiCommand::ALL {
         let target = BindingTarget::of_command(command.name());
-        assert!(harness.ui.keys.all_rows().any(|row| row.target == target));
+        assert!(keys.all_rows().any(|row| row.target == target));
     }
 }
 
@@ -259,29 +251,4 @@ fn req_inp_049_the_reset_restores_the_default_bindings() {
         .keyboard(0)
         .get_action(InputAction::A)
         .is_bound());
-}
-
-#[test]
-fn req_ui_203_the_window_draws() {
-    let mut harness = UiHarness::new(&["Arkanoid"]);
-
-    harness.ui.state.key_config = true;
-    harness.draw_frames(3);
-
-    let pad = FakeGamepad::new("pad-1");
-    harness.pads.plug(&pad);
-    {
-        let hub = &harness.pads;
-        harness.input.edit(|bindings, pads, _| {
-            pads.skip_startup_delay(hub, bindings);
-            pads.assign(bindings, 0, hub.devices().first().map(|device| &**device));
-        });
-    }
-
-    // A capture in progress greys the other cells out (REQ-UI-071); the frame must still lay out.
-    let row = row_of(&mut harness, &BindingTarget::of(InputAction::START), 0);
-    begin(&mut harness, &row, BindingDeviceKind::Keyboard);
-
-    harness.draw_frames(2);
-    assert!(harness.ui.state.key_config);
 }

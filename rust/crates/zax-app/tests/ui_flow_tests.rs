@@ -469,7 +469,8 @@ fn req_ui_209_a_window_opened_by_shortcut_survives_full_screen() {
     // The state follows the setting at the next drawn frame (REQ-PERS-067).
     harness.draw();
 
-    assert!(harness.ui.state.key_config);
+    // Lot CONTROLLER: the keys are a section of the Controls window.
+    assert!(harness.ui.state.controls);
     assert!(harness.ui.state.any_window_open());
     assert!(!harness.ui.state.menu_bar_visible());
     assert!(!harness.ui.state.debug_overlay_visible());

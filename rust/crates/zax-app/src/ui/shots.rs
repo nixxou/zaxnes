@@ -4,6 +4,7 @@
 
 use std::path::PathBuf;
 
+use super::controls::ControlsSection;
 use super::handheld::{HandheldUi, Screen as HandheldScreen};
 use super::options::OptionsTab;
 use super::text;
@@ -21,7 +22,8 @@ enum Screen {
     OptionsInterface,
     /// The RetroAchievements tab (Rust-only).
     OptionsAchievements,
-    Keys,
+    /// A section of the Controls window (lot CONTROLLER).
+    Controls(ControlsSection),
     ProfileChooser,
     About,
     /// The window of the game's achievements (Rust-only).
@@ -36,7 +38,7 @@ enum Screen {
     Handheld(HandheldScreen),
 }
 
-const DESKTOP_PLAN: [(&str, Screen); 20] = [
+const DESKTOP_PLAN: [(&str, Screen); 25] = [
     ("options-image-nes", Screen::Tab(OptionsTab::NesPicture)),
     ("options-rendu-3d", Screen::Tab(OptionsTab::Render3d)),
     ("options-lumiere", Screen::Tab(OptionsTab::Light)),
@@ -52,7 +54,18 @@ const DESKTOP_PLAN: [(&str, Screen); 20] = [
     ("options", Screen::Options),
     ("options-interface", Screen::OptionsInterface),
     ("options-retroachievements", Screen::OptionsAchievements),
-    ("touches", Screen::Keys),
+    ("controles", Screen::Controls(ControlsSection::Overview)),
+    ("controles-ce-jeu", Screen::Controls(ControlsSection::Game)),
+    ("controles-joueurs", Screen::Controls(ControlsSection::Players)),
+    ("controles-touches", Screen::Controls(ControlsSection::Pads)),
+    (
+        "controles-accessoires",
+        Screen::Controls(ControlsSection::Accessories),
+    ),
+    (
+        "controles-raccourcis",
+        Screen::Controls(ControlsSection::Shortcuts),
+    ),
     ("profil", Screen::ProfileChooser),
     ("a-propos", Screen::About),
     ("succes", Screen::AchievementList),
@@ -191,7 +204,7 @@ fn arrange(ui: &mut ZaxUi, screen: Screen) {
             ui.state.options = true;
             ui.force_options_tab = Some(OptionsTab::Achievements);
         }
-        Screen::Keys => ui.state.key_config = true,
+        Screen::Controls(section) => ui.open_controls_on(section),
         Screen::ProfileChooser => ui.open_profile_chooser_for_capture(),
         Screen::About => ui.state.about = true,
         Screen::AchievementList => ui.state.achievements = true,
