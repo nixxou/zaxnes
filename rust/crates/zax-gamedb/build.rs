@@ -1,5 +1,6 @@
 //! Writes the game database's tables (`gamedb-tables.rs`) from `data/gamedb_roms.csv`,
-//! `data/gamedb_games.csv` and `data/ra_games.csv`: nothing is parsed at run time.
+//! `data/gamedb_games.csv`, `data/ra_games.csv` and `data/gamedb_expansion.csv`: nothing is
+//! parsed at run time.
 
 use std::path::{Path, PathBuf};
 
@@ -143,6 +144,7 @@ fn gamedb() -> std::io::Result<()> {
         code.push_str("];\n");
     }
     ra_games(&data.join("ra_games.csv"), &mut code)?;
+    expansions(&data.join("gamedb_expansion.csv"), &mut code)?;
     code.push_str("\npub static BY_FILE_CRC32: &[(u32, u32)] = &[\n");
     for (crc, rom) in &by_file {
         let _ = writeln!(
@@ -212,6 +214,46 @@ fn ra_games(source: &Path, code: &mut String) -> std::io::Result<()> {
             number(id)?,
             number(achievements)?,
             number(points)?
+        );
+    }
+    code.push_str("];\n");
+    Ok(())
+}
+
+/// Appends `EXPANSIONS` to `code`: the images whose expansion device is a Zapper, by data CRC,
+/// from `source` (`tools/gamedb_expansion.py`), which must be sorted by it (lot CONTROLLER).
+fn expansions(source: &Path, code: &mut String) -> std::io::Result<()> {
+    use std::fmt::Write as _;
+    let bad = |what: String| std::io::Error::other(what);
+    code.push_str("\npub static EXPANSIONS: &[(u32, Expansion)] = &[\n");
+    let mut last_crc: Option<u32> = None;
+    for row in csv_rows(source)? {
+        let [crc, device, _title] = row.as_slice() else {
+            return Err(bad(format!(
+                "gamedb_expansion.csv: 3 fields expected: {row:?}"
+            )));
+        };
+        let crc = u32::from_str_radix(crc, 16).map_err(|_| bad(format!("bad CRC {crc}")))?;
+        if last_crc.is_some_and(|last| crc <= last) {
+            return Err(bad(format!(
+                "gamedb_expansion.csv: not sorted, or repeated: {crc:08X}"
+            )));
+        }
+        last_crc = Some(crc);
+        let device = match device.as_str() {
+            "zapper" => "ZapperPort2",
+            "zappers" => "TwoZappers",
+            other => {
+                return Err(bad(format!(
+                    "gamedb_expansion.csv: {crc:08X}: unknown device {other}"
+                )))
+            }
+        };
+        let _ = writeln!(
+            code,
+            "    (0x{:04X}_{:04X}, Expansion::{device}),",
+            crc >> 16,
+            crc & 0xFFFF
         );
     }
     code.push_str("];\n");

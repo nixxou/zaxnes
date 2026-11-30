@@ -94,8 +94,37 @@ pub struct RaGame {
     pub title: &'static str,
 }
 
+/// The devices a ROM image expects on the two ports (lot CONTROLLER), as the public NES 2.0 ROM
+/// header database (`nes20db.xml`, `NewRisingSun`, the source of the VS. System table of
+/// `zax-nes`) records them in its Default Expansion Device (`data/gamedb_expansion.csv`,
+/// `tools/gamedb_expansion.py`). The VS. System devices are not here: they are the cabinet's
+/// wiring, in `zax_nes::vs`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Expansion {
+    /// Two standard controllers: what the database says of most images, and what an image it
+    /// names no Zapper for is taken to have.
+    #[default]
+    Controllers,
+    /// A Zapper on port 2 (`$08`, "Zapper ($4017)"), a controller on port 1.
+    ZapperPort2,
+    /// A Zapper on each port (`$09`, "Two Zappers").
+    TwoZappers,
+}
+
+impl Expansion {
+    /// Whether each port (port 1 first) holds a Zapper.
+    #[must_use]
+    pub const fn zappers(self) -> [bool; 2] {
+        match self {
+            Self::Controllers => [false, false],
+            Self::ZapperPort2 => [false, true],
+            Self::TwoZappers => [true, true],
+        }
+    }
+}
+
 mod tables {
-    use super::{Game, RaGame, Rom};
+    use super::{Expansion, Game, RaGame, Rom};
     include!(concat!(env!("OUT_DIR"), "/gamedb-tables.rs"));
 }
 
@@ -107,6 +136,17 @@ pub fn normalise(name: &str) -> String {
         .filter(|character| character.is_alphanumeric())
         .flat_map(char::to_lowercase)
         .collect()
+}
+
+/// The devices the image of data CRC `data_crc` expects on the ports: a Zapper where the header
+/// database names one, the two controllers otherwise (an image it does not know included).
+#[must_use]
+pub fn expansion(data_crc: u32) -> Expansion {
+    tables::EXPANSIONS
+        .binary_search_by_key(&data_crc, |(crc, _)| *crc)
+        .ok()
+        .and_then(|at| tables::EXPANSIONS.get(at))
+        .map_or(Expansion::Controllers, |(_, expansion)| *expansion)
 }
 
 /// The ROM image of data CRC `data_crc`.
@@ -307,6 +347,32 @@ mod tests {
                 patch.source_crc
             );
         }
+    }
+
+    /// Lot CONTROLLER: the Zapper games of the header database, by the same data CRC as the
+    /// images.
+    #[test]
+    fn the_expansion_device_of_an_image_is_found_by_its_data_crc() {
+        // Duck Hunt (World): a Zapper on port 2.
+        let duck_hunt = roms_named("Duck Hunt (World)").next().unwrap();
+        assert_eq!(0x2459_8791, duck_hunt.data_crc);
+        assert_eq!(Expansion::ZapperPort2, expansion(duck_hunt.data_crc));
+        assert_eq!([false, true], expansion(duck_hunt.data_crc).zappers());
+        // Chiller (USA) (Unl) and its Australian image: two Zappers.
+        for name in ["Chiller (USA) (Unl)", "Chiller (Australia) (Unl)"] {
+            let chiller = roms_named(name).next().unwrap();
+            assert_eq!(Expansion::TwoZappers, expansion(chiller.data_crc), "{name}");
+        }
+        assert_eq!([true, true], Expansion::TwoZappers.zappers());
+        // An image with two controllers, and one nothing knows.
+        assert_eq!(Expansion::Controllers, expansion(BLASTER_MASTER_USA));
+        assert_eq!(Expansion::Controllers, expansion(0xFFFF_FFF1));
+        assert!(tables::EXPANSIONS
+            .windows(2)
+            .all(|pair| pair[0].0 < pair[1].0));
+        assert!(tables::EXPANSIONS
+            .iter()
+            .all(|(_, expansion)| *expansion != Expansion::Controllers));
     }
 
     #[test]
