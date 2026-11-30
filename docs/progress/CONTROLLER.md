@@ -594,3 +594,133 @@ Open points:
   Guide button through SDL (Steam and Windows' Game Bar may take it first), the feel of the
   menu on release and of the 0.4 s window. Only the automated tests ran.
 - The settings model's `input.port_type[n]` and the other P3 open points are unchanged.
+
+### P5a The Controls window, first half (2026-11-30)
+
+Commits: `779ff2b6` (the window, its model, the capture, the texts, the tests), then this entry.
+Tests: the plan's test command plus `-p zax-gamedb -p zax-scripting`, 1958 passed, 0 failed
+(17 new in `zax-app/tests/controls_window_tests.rs`); clippy has no new warning in the files
+touched (the ones it still names there, `handheld/mod.rs` struct bools, `options_new.rs`
+`LightGun` arms, `application.rs`, `zax_ui/mod.rs:501`, were there before).
+
+What is done:
+
+- **One window "Contrôles"** (`ui/zax_ui/controls.rs` draws, `ui/controls.rs` is its model, no
+  GPU needed): a navigation on the left (Vue d'ensemble, Ce jeu, Joueurs et manettes, Touches
+  des manettes, Accessoires, Raccourcis), the section on the right with its title and what its
+  settings apply to. `UiState::controls`, `ZaxUi::controls` (`ControlsModel`),
+  `ZaxUi::open_controls(in_game)` (on "Ce jeu" from a game, on the overview otherwise),
+  `open_controls_on(section)`.
+- **Ways in**: `UiCommand::ShowControls` (`ui.show_controls`, first entry of the Tools menu,
+  bindable like every interface command), a "Contrôles..." button in the options (Interface
+  page, beside the shortcuts' one), and the Controls row of the console mode's options **on the
+  desktop** (`HandheldUi::take_desktop_request` -> `DesktopRequest::Controls`: the console mode
+  gives way and the window opens; a handheld keeps its own screen until P6).
+- **Vue d'ensemble**: the five sections, one line and one scope each (a button goes to the
+  section), and the three rules (`controls::RULES`).
+- **Ce jeu** (`controls::game_view`, `port_driver`): the game's title, the console combo (Auto
+  with what it gives / NES / Famicom / VS), a card per port (device combo Manette / Zapper /
+  Rien, AUTO badge when the player did not choose, the source line, "Piloté par" with a button
+  to the section that sets it: Joueurs for a controller, Accessoires for a Zapper), the Four
+  Score row disabled with its reason, "Pourquoi ce choix" (the five sources, what each says of
+  each port, the retained one marked, the VS. Zapper note), "Rétablir l'auto pour ce jeu".
+  Without a game: one sentence, nothing editable.
+- **Joueurs et manettes** (`player_choices`, `set_player`, `priority`, `move_priority`,
+  `outside_priority`, `device_rows`): J1 and J2 combos (Auto with the pad it gives now, each
+  connected pad, the pinned pad marked when unplugged, personne), the two checkboxes, the
+  priority list with up/down arrows and "Priorité par défaut", the devices found (keyboard,
+  pads, RawInput mice and guns) with type, role now (player, aims / fires the Zapper of port N
+  of the game in play, shortcuts) and a Test button that shows the controls pressed on that
+  device.
+- **Touches des manettes** (`PadTab`, `PadScope`, `nes_rows`, `bind_nes_button`, `reset_tab`,
+  `copy_type`): a tab per pad type in the mockup's order and the keyboard; "Réglages pour" (every
+  pad of the type / one connected pad of it, whose changes are its exceptions, marked in the
+  table); face layout; left stick as d-pad; the eight NES buttons with "Changer"; "Copier depuis
+  un autre type"; "Rétablir les défauts Zaxnes" (for one pad: "Retirer les exceptions de ce
+  pad"); the note that the other controls are shortcuts. The keyboard tab edits player 1's or
+  player 2's set.
+- **The simple capture** (`input/control_capture.rs`): `ControlCapture::new(CaptureDevice::
+  {Keyboard, Pad(identity), PadType(type)})`, `update(seconds, keyboard, hub) ->
+  CaptureStep::{Listening, Captured(control), Cancelled}`; what is held at the start is ignored
+  until released, Escape or `CAPTURE_SECONDS` (5 s) without a control gives up and changes
+  nothing (unlike the former window, which erased the binding as soon as its cell was clicked).
+  `held_controls(device, keyboard, hub)`. While the window listens, and until the control that
+  ended the capture is released, `DesktopInputSource::hold_for_capture()` keeps the game's
+  actions, the bound commands and the keyboard shortcuts silent
+  (`capture_in_progress()`, which the application now asks instead of the rebinding session
+  alone).
+- **Plumbing**: `UiFrame::keyboard` (the keyboard, for the captures and the device test);
+  `RawMice::buttons(id)` (the buttons a device holds, nothing taken from its steps).
+- Texts: 122 keys `controls.*` + `cmd.ui.show_controls`, English and French (the French ones
+  written from Python with escapes, UTF-8).
+
+Nothing was removed: the key-configuration window, the shortcuts' window, the Zappers' window,
+the menu's port items and the options' Light gun button are all still there. The Accessoires
+and Raccourcis sections only hold a sentence and the buttons that open those former windows.
+
+What P5b must do:
+
+1. **Accessoires**: the Zapper pages on the P2 model (mode, pad choice, axes by number with
+   Detect and the live stick view, dead zone, speed, zone, triggers per action with the
+   device-qualified capture, calibration of an absolute gun, the fullscreen test screen, the
+   greyed step-2 block); then remove `zax_ui/light_gun.rs`, `UiState::light_gun`, the options'
+   `Simple::LightGun` and `group.light_gun`.
+2. **Raccourcis**: the page over `shortcut_table::table` (keyboard and pad columns, groups,
+   search, Hotkey button combo, the moved state in the game in play), editing through the APIs
+   listed in P4; then remove `zax_ui/shortcuts.rs` (`UiState::shortcuts`,
+   `UiCommand::ShowShortcuts`, `Simple::Shortcuts`).
+3. **The capture dialog** of the plan (any device, device tag, "already used: Garder et
+   déplacer / Réessayer / Annuler", Hotkey held + control -> `with_hotkey(true)`), replacing the
+   in-table capture of this half; `ControlCapture` is the base (it has no conflict check: a
+   control bound to a NES button stays on the other button that had it, as in the former
+   window).
+4. **Redirect the old entry points**: `Command::ShowKeyConfig` (`tools.key_config`) opens the
+   Controls window on "Touches des manettes" and `ui/key_config.rs` + `zax_ui/key_config.rs`
+   go (the handheld's Controls screen still uses `key_config::set_of/begin`: P6); the menu's
+   Port 1 / Port 2 items (`Command::SetPortType`, `choose_port_from_menu`) go or open "Ce jeu";
+   update the options goldens and `EXCLUDED` if rows move.
+5. The `--ui-shots` plan (`ui/shots.rs`, `Screen::Keys`) has no screen for the new window yet.
+
+Choices made here, to confirm or change:
+
+1. **The port combo has three entries and no "Auto" entry** (the mockup's): choosing a device is
+   the player's choice even when it is what Auto gives (the badge goes); "Rétablir l'auto pour
+   ce jeu" is the way back, for both ports and the console together.
+2. **Four Score reason**: "Indisponible tant qu'un Zapper est branché" with a Zapper,
+   "Indisponible dans cette version" otherwise (J3/J4 are out of the lot).
+3. **Pinning a pad to a player takes it from the other player's pin**, who goes back to Auto
+   (two pins on one pad would fight at every frame).
+4. **"Tous les pads de ce type" can only be captured while a pad of that type is connected**
+   (any of them is listened to); with none, "Changer" is greyed with a tooltip. Copy and the
+   defaults work without a pad.
+5. **"Copier depuis un autre type" copies the eight NES buttons and the left-stick option**,
+   not the shortcuts nor the face-layout choice, and only between types with a mapping (a pad
+   without a mapping has raw indices).
+6. **Face layout and left stick belong to the type**: greyed while the settings are one pad's.
+7. **The keyboard's role** in the device table: "Joueur N" for each player whose keyboard set
+   binds a NES button (player one's only while the keyboard plays beside the pad or no pad
+   plays), then "Raccourcis". Player two's default keyboard set binds none, so it shows
+   "Joueur 1 · Raccourcis".
+8. **The system mouse is not a row** of the device table (pads, keyboard, RawInput devices, as
+   the mockup lists them); a Zapper on the system pointer shows on its port's card ("Piloté par :
+   la souris").
+9. **Showing "Joueurs et manettes" starts the RawInput reader** (`ZapperAimer::raw_mice`), which
+   then runs until the program ends, as when a Zapper is set to a RawInput device.
+10. **The open order**: from a game the window always lands on "Ce jeu", even when it was left
+    on another section; without a game, on the overview.
+11. `ui.show_controls` sits first in the Tools menu, before the key configuration and the
+    shortcuts entries it will replace.
+
+Open points:
+
+- Not run in the real application nor with real devices: the window was only drawn through the
+  headless Dear ImGui harness (every section, with and without a game, both languages, a device
+  under test, a capture). Layout, wrapping and sizes (900 x 620, navigation 210) are untested by
+  eye; no `--ui-shots` capture was made.
+- The console mode's redirect on the desktop (`follow_desktop_request`) has no automated test
+  (the front end needs a window); the handheld's own Controls screen is unchanged.
+- The pad's Hotkey button can be captured as a NES button here (no special case yet): the P5b
+  dialog should treat Hotkey held + control as a combination and never for the eight NES
+  buttons.
+- A pad of the scope that shares its identity with another pad (two identical pads) shows once.
+- The test line of a RawInput device shows its buttons only (no movement).
