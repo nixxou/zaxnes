@@ -13,7 +13,6 @@ mod dialogs;
 mod hacks;
 mod key_config;
 mod menu;
-mod shortcuts;
 pub use menu::shader_draws_2d;
 mod movie_bar;
 mod options;
@@ -167,8 +166,6 @@ pub struct ZaxUi {
     /// When Escape was last pressed in game with nothing to close (lot KEYS): a second press
     /// within [`ESCAPE_QUIT_WINDOW`] quits.
     escape_armed: Option<std::time::Instant>,
-    /// The shortcut being bound in the shortcuts' window, waiting for its key.
-    shortcut_capture: Option<crate::ui::menu_shortcuts::Action>,
     /// The capture aid of `--ui-shots`: the options tab to select on the next frame.
     pub force_options_tab: Option<OptionsTab>,
     heading_font: Option<imgui::FontId>,
@@ -242,7 +239,6 @@ impl ZaxUi {
             force_options_tab: None,
             console_request: None,
             escape_armed: None,
-            shortcut_capture: None,
             heading_font: None,
             purpose: BrowserPurpose::Rom,
             picker: None,
@@ -368,9 +364,6 @@ impl ZaxUi {
         }
         if self.state.shaders {
             self.draw_shaders(ui, frame.host);
-        }
-        if self.state.shortcuts {
-            self.draw_shortcuts(ui, frame.host);
         }
         if self.state.key_config {
             self.draw_key_config(ui, frame);
@@ -542,7 +535,12 @@ impl ZaxUi {
             // RO-2 part 1: the RetroAchievements account, which must stay reachable without a
             // game, is an entry of the Tools menu now. It opens the window where it always was.
             UiCommand::ShowShaders => self.state.shaders = true,
-            UiCommand::ShowShortcuts => self.state.shortcuts = true,
+            // The shortcuts are a section of the Controls window (lot CONTROLLER).
+            UiCommand::ShowShortcuts => {
+                self.open_controls_on(ControlsSection::Shortcuts);
+                // The front end takes the request too: the console mode gives way.
+                self.console_request = Some(UiCommand::ShowControls);
+            }
             UiCommand::ShowControls => {
                 self.controls_requested = true;
                 // The front end takes the request too: the console mode gives way.
@@ -589,16 +587,6 @@ impl ZaxUi {
         pressed: &[Key],
         modifiers: ShortcutModifiers,
     ) {
-        // A shortcut being captured takes the first key pressed (owner request, 2026-11-29).
-        if self.shortcut_capture.is_some() && !self.state.shortcuts {
-            // The window closed some other way (Escape closes every window).
-            self.shortcut_capture = None;
-            menu_shortcuts::set_capturing(false);
-        }
-        if self.shortcut_capture.is_some() {
-            self.capture_shortcut(host, pressed, modifiers);
-            return;
-        }
         for (command, args) in menu_shortcuts::resolve(pressed, modifiers) {
             match command {
                 // The shortcut of a window toggles it.

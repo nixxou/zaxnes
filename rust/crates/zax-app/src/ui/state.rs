@@ -37,8 +37,6 @@ pub struct UiState {
     pub cheats: bool,
     /// The RAM search (lot CHEATS).
     pub ram_search: bool,
-    /// The keyboard shortcuts (owner request, 2026-11-29).
-    pub shortcuts: bool,
     /// The Controls window (lot CONTROLLER).
     pub controls: bool,
 }
@@ -86,7 +84,6 @@ impl UiState {
             || self.hacks
             || self.achievements
             || self.shaders
-            || self.shortcuts
             || self.controls
     }
 
@@ -102,7 +99,6 @@ impl UiState {
         self.hacks = false;
         self.achievements = false;
         self.shaders = false;
-        self.shortcuts = false;
         self.controls = false;
     }
 }

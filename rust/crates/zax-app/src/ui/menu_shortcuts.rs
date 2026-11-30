@@ -372,17 +372,9 @@ pub fn bare_keys() -> Vec<Key> {
     )
 }
 
-/// The keys the application watches for a rising edge: every key but the modifiers while a
-/// shortcut is being captured.
+/// The keys the application watches for a rising edge: those of the shortcuts in force.
 #[must_use]
 pub fn watched_keys() -> Vec<Key> {
-    if capturing() {
-        return Key::ALL
-            .iter()
-            .copied()
-            .filter(|key| !is_modifier(*key))
-            .collect();
-    }
     distinct(all().into_iter().map(|shortcut| shortcut.key))
 }
 
@@ -509,8 +501,6 @@ thread_local! {
     /// The text of `ui.shortcuts` in force and what it rebinds.
     static OVERRIDES: std::cell::RefCell<(String, Vec<(Action, Vec<Chord>)>)> =
         const { std::cell::RefCell::new((String::new(), Vec::new())) };
-    /// Whether a shortcut is being captured: every key is watched then.
-    static CAPTURING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Puts the rebound shortcuts of `ui.shortcuts` in force (read again only when it changed).
@@ -698,17 +688,6 @@ pub fn chords_of(action: Action) -> Vec<Chord> {
 #[must_use]
 pub fn is_rebound(action: Action) -> bool {
     OVERRIDES.with(|cell| cell.borrow().1.iter().any(|(own, _)| *own == action))
-}
-
-/// Starts or ends the capture of a shortcut: every key is watched meanwhile.
-pub fn set_capturing(on: bool) {
-    CAPTURING.with(|cell| cell.set(on));
-}
-
-/// Whether a shortcut is being captured.
-#[must_use]
-pub fn capturing() -> bool {
-    CAPTURING.with(std::cell::Cell::get)
 }
 
 /// Whether `key` is a modifier, never a shortcut's key by itself.

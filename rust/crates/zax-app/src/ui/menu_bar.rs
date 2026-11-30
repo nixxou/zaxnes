@@ -493,7 +493,6 @@ fn build_menus() -> Vec<Menu> {
             item(Command::ShowOptions),
             MenuItem::of_ui(UiCommand::ShowControls, ""),
             item(Command::ShowKeyConfig),
-            MenuItem::of_ui(UiCommand::ShowShortcuts, ""),
             MenuItem::of_ui(UiCommand::ToggleConsole, "F1"),
             MenuItem::rule(),
             item(Command::ShowDataFolder),

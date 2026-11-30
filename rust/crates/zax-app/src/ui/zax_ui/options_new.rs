@@ -55,8 +55,9 @@ enum Simple {
     Builtin(SettingId),
     /// The button that downloads every bezel (or stops it).
     DownloadBezels,
-    /// The button that opens the keyboard shortcuts' window.
-    Shortcuts,
+    /// The button that opens the Controls window (lot CONTROLLER: the keys, the pads, the
+    /// accessories and the shortcuts are all set there, none of them in the options).
+    Controls,
     /// The common default of a hack pack option (`hack_options::COMMON_OPTIONS`).
     HackDefault(&'static str),
     /// The video signal: off (the palette), composite, S-Video or RF, one list over
@@ -326,7 +327,7 @@ const PAGES: [Page; 9] = [
             s(Row(SettingId::UiLanguage)),
             s(Simple::Folder(SettingId::UiRomsFolder)),
             a(Row(SettingId::UiSortOption)),
-            s(Simple::Shortcuts),
+            s(Simple::Controls),
             a(Row(SettingId::UiEscapeQuits)),
             s(Row(SettingId::UiShowFps)),
             a(Row(SettingId::UiProfiler)),
@@ -465,7 +466,7 @@ impl ZaxUi {
                 | Simple::HackDefault(_)
                 | Simple::TvNeutral
                 | Simple::DownloadBezels
-                | Simple::Shortcuts
+                | Simple::Controls
                 | Simple::Heading(_) => {}
             }
         }
@@ -684,15 +685,10 @@ impl ZaxUi {
                         ui.text_disabled(strings::get("menu.video.replaced_by_shader"));
                     }
                 }
-                Simple::Shortcuts => {
+                Simple::Controls => {
                     // Lot CONTROLLER: the one window of everything that is a control.
                     if ui.button(strings::get("controls.open")) {
                         self.open_controls(host.current_game_id().is_some());
-                        play(host, UiSound::Confirm);
-                    }
-                    ui.same_line();
-                    if ui.button(strings::get("shortcuts.open")) {
-                        self.state.shortcuts = true;
                         play(host, UiSound::Confirm);
                     }
                 }
