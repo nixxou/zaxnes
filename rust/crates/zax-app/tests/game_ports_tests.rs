@@ -9,7 +9,7 @@ mod common;
 use common::{LoopHarness, SyntheticRom};
 use zax_app::emulation::commands::{Command, CommandArgs};
 use zax_app::emulation::game_ports::{
-    resolve, ConsoleKind, GamePorts, PortDevice, PortInputs, PortPlan, PortSource,
+    resolve, ConsoleKind, GamePorts, PortDevice, PortInputs, PortNote, PortPlan, PortSource,
 };
 use zax_app::persistence::settings_store::SettingsStore;
 use zax_core_api::ControllerPortType;
@@ -139,15 +139,21 @@ fn each_port_takes_the_strongest_source_that_speaks() {
         japanese: false,
     };
     let plan = resolve(&everything);
-    // Port 1: the player left it automatic, the cabinet's gun is next. Port 2: the player.
-    assert_eq!([ZAPPER, NOTHING], plan.devices());
+    // Port 1: the player left it automatic, the cabinet is next (a gun cabinet keeps its two
+    // controllers while the core has no VS. Zapper). Port 2: the player.
+    assert_eq!([CONTROLLER, NOTHING], plan.devices());
     assert_eq!([PortSource::VsCabinet, PortSource::Player], sources(&plan));
     assert_eq!(PortSource::ALL, plan.sources.map(|line| line.source));
     assert_eq!([None, Some(NOTHING)], plan.line(PortSource::Player));
     assert_eq!(
-        [Some(ZAPPER), Some(CONTROLLER)],
+        [Some(CONTROLLER), Some(CONTROLLER)],
         plan.line(PortSource::VsCabinet)
     );
+    assert_eq!(
+        Some(PortNote::VsZapperNotEmulated),
+        plan.note(PortSource::VsCabinet)
+    );
+    assert_eq!(None, plan.note(PortSource::Database));
     assert_eq!([Some(ZAPPER); 2], plan.line(PortSource::Database));
     assert_eq!(
         [Some(CONTROLLER), Some(ZAPPER)],
@@ -228,7 +234,7 @@ fn the_console_follows_the_image_unless_the_player_chose_it() {
         ..PortInputs::default()
     };
     assert_eq!((ConsoleKind::Vs, PortSource::VsCabinet), console(&cabinet));
-    assert_eq!([ZAPPER, CONTROLLER], resolve(&cabinet).devices());
+    assert_eq!([CONTROLLER, CONTROLLER], resolve(&cabinet).devices());
     let on_a_nes = PortInputs {
         player: GamePorts {
             console: Some(ConsoleKind::Nes),
@@ -482,8 +488,10 @@ fn the_database_wins_over_what_a_profile_asks() {
 
 // ------------------------------------------------------------------ the VS. System
 
-/// A VS. Zapper cabinet has its gun on the first port; a cabinet with sticks has two
-/// controllers; the player may still choose otherwise.
+/// A VS. Zapper cabinet keeps two controllers while the core does not emulate the VS. Zapper
+/// (P4: a NES Zapper on its first port took player one's stick away and did not make the gun
+/// work), and its line says why; a cabinet with sticks has two controllers; the player may
+/// still choose otherwise.
 #[test]
 fn a_vs_cabinet_is_wired_as_its_header_says() {
     let mut harness = LoopHarness::create();
@@ -491,19 +499,25 @@ fn a_vs_cabinet_is_wired_as_its_header_says() {
     let gun = plan(&harness);
     assert_eq!(ConsoleKind::Vs, gun.console.value);
     assert_eq!(PortSource::VsCabinet, gun.console.source);
-    assert_eq!([ZAPPER, CONTROLLER], gun.devices());
+    assert_eq!([CONTROLLER, CONTROLLER], gun.devices());
     assert_eq!([PortSource::VsCabinet; 2], sources(&gun));
+    assert_eq!(
+        Some(PortNote::VsZapperNotEmulated),
+        gun.note(PortSource::VsCabinet)
+    );
+    assert_eq!([ControllerPortType::Controller; 2], core_ports(&harness));
+    assert_eq!([false, false], harness.host.zapper_ports());
+    harness.host.set_game_port(0, Some(ZAPPER));
     assert_eq!(
         [ControllerPortType::Zapper, ControllerPortType::Controller],
         core_ports(&harness)
     );
-    harness.host.set_game_port(0, Some(CONTROLLER));
-    assert_eq!([ControllerPortType::Controller; 2], core_ports(&harness));
 
     launch(&mut harness, "vs-sticks", &vs_rom(0x04), "Vs. Sticks");
     let sticks = plan(&harness);
     assert_eq!([CONTROLLER, CONTROLLER], sticks.devices());
     assert_eq!([PortSource::VsCabinet; 2], sources(&sticks));
+    assert_eq!(None, sticks.note(PortSource::VsCabinet));
 }
 
 // ------------------------------------------------------------------ the notice

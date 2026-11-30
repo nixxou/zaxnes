@@ -5,7 +5,9 @@
 //!
 //! 1. the **player's choice** for this game, kept in `games.json` by the data CRC of the ROM
 //!    image ([`zax_settings::games::GamePorts`]);
-//! 2. the **VS. System cabinet**'s wiring (`zax_nes::vs::VsWiring`): its two sticks, or its gun;
+//! 2. the **VS. System cabinet**'s wiring (`zax_nes::vs::VsWiring`): its two sticks. A cabinet
+//!    with a gun keeps two controllers too, and says why ([`PortNote::VsZapperNotEmulated`]),
+//!    until the core emulates the VS. Zapper;
 //! 3. the **game database** ([`zax_gamedb::expansion`]): a Zapper on port 2, or two Zappers;
 //! 4. the **3dSen profile**, whose scripts ask through `Setting:SetInputType` (read only: the
 //!    profile is never changed, a stronger source simply wins);
@@ -63,6 +65,16 @@ pub struct Sourced<T> {
     pub source: PortSource,
 }
 
+/// Why a source does not say what one would expect of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PortNote {
+    /// The cabinet is wired for the VS. Zapper, whose serial protocol on `$4016` the core does
+    /// not emulate (`zax_nes::vs`): a NES Zapper plugged in its place would take player one's
+    /// stick away without making the gun work, so the cabinet keeps its two controllers until
+    /// the core has the VS. Zapper.
+    VsZapperNotEmulated,
+}
+
 /// What one source says of the two ports (port 1 first): `None` where it says nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SourceLine {
@@ -70,6 +82,8 @@ pub struct SourceLine {
     pub source: PortSource,
     /// What it says of each port.
     pub ports: [Option<PortDevice>; 2],
+    /// Why it says so, when that is not what the source alone would give.
+    pub note: Option<PortNote>,
 }
 
 /// What the sources know of the game in play.
@@ -131,6 +145,15 @@ impl PortPlan {
             .find(|line| line.source == source)
             .map_or([None, None], |line| line.ports)
     }
+
+    /// The reason `source` gives for what it says, when it has one to give.
+    #[must_use]
+    pub fn note(&self, source: PortSource) -> Option<PortNote> {
+        self.sources
+            .iter()
+            .find(|line| line.source == source)
+            .and_then(|line| line.note)
+    }
 }
 
 /// The core's port type of `device`.
@@ -176,8 +199,9 @@ pub fn resolve(inputs: &PortInputs) -> PortPlan {
     let says = |source| match source {
         PortSource::Player => inputs.player.ports,
         PortSource::VsCabinet => match cabinet {
-            // The cabinet's gun is read on its first port, where player one's stick is.
-            Some(VsWiring::Zapper) => [Some(PortDevice::Zapper), Some(PortDevice::Controller)],
+            // A cabinet with a gun included: the core does not emulate the VS. Zapper yet
+            // (`PortNote::VsZapperNotEmulated`), and a NES Zapper on port 1 would only take
+            // player one's stick away.
             Some(_) => [Some(PortDevice::Controller); 2],
             None => [None, None],
         },
@@ -195,6 +219,8 @@ pub fn resolve(inputs: &PortInputs) -> PortPlan {
     let sources = PortSource::ALL.map(|source| SourceLine {
         source,
         ports: says(source),
+        note: (source == PortSource::VsCabinet && cabinet == Some(VsWiring::Zapper))
+            .then_some(PortNote::VsZapperNotEmulated),
     });
     let ports = [0, 1].map(|port| {
         sources
