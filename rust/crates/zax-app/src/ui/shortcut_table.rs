@@ -252,10 +252,12 @@ impl ShortcutTable {
     }
 
     /// The rows the search `query` finds.
-    pub fn search<'a>(&'a self, query: &'a str) -> impl Iterator<Item = &'a ShortcutRow> {
+    #[must_use]
+    pub fn search(&self, query: &str) -> Vec<&ShortcutRow> {
         self.rows
             .iter()
-            .filter(move |row| row.matches(query, self.hotkey))
+            .filter(|row| row.matches(query, self.hotkey))
+            .collect()
     }
 }
 

@@ -12,6 +12,11 @@ use super::keys::Key;
 /// The label of `control`, or "—" when it is unbound.
 #[must_use]
 pub fn of(control: PhysicalControl) -> String {
+    // Lot CONTROLLER: a pad command held with the pad's Hotkey button. A screen that knows
+    // which button the Hotkey is spells it itself from `PhysicalControl::plain`.
+    if control.hotkey && control.is_gamepad() {
+        return format!("Hotkey + {}", of(control.plain()));
+    }
     match control.kind {
         PhysicalControlKind::Key => key_label(control.code),
         PhysicalControlKind::Button => button_label(control.code),

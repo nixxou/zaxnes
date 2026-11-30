@@ -159,14 +159,19 @@ impl DesktopInputSource {
             .any(|layer| layer.is_taken(control))
     }
 
-    /// The Hotkey layer of `pad`, which plays `player`, as the devices stand now.
-    fn pad_layer(&self, player: usize, pad: &dyn GamepadDevice) -> PadLayer {
+    /// Whether the Hotkey button of `pad` is held now.
+    fn hotkey_held_on(&self, pad: &dyn GamepadDevice) -> bool {
         let button = self.bindings.hotkey_button();
-        let standard = pad.is_standard();
-        let held = (button == HotkeyButton::Guide && self.menu_button_held)
+        (button == HotkeyButton::Guide && self.menu_button_held)
             || button
                 .control()
-                .is_some_and(|control| standard && gamepad_pressed(pad, control));
+                .is_some_and(|control| pad.is_standard() && gamepad_pressed(pad, control))
+    }
+
+    /// The Hotkey layer of `pad`, which plays `player`, as the devices stand now.
+    fn pad_layer(&self, player: usize, pad: &dyn GamepadDevice) -> PadLayer {
+        let standard = pad.is_standard();
+        let held = self.hotkey_held_on(pad);
         let taken = self
             .bindings
             .zapper_pad_controls(pad.identity(), Some(player), self.zapper_ports);
@@ -374,14 +379,21 @@ impl DesktopInputSource {
             }
         }
         if let Some(pad) = pad {
-            // P4: the Hotkey button of the pad decides which of its bindings run.
+            // P4: the Hotkey button of the pad decides which of its bindings run. The layer is
+            // the displayed frame's (`follow_hotkey`), its Hotkey button read again: the
+            // real-time reads between two frames come here too.
             let _ = self.pads.gamepad_bindings(hub, &mut self.bindings, player);
-            let layer = self.pad_layer(player, pad);
+            let mut layer = match self.layers[player].take() {
+                Some(layer) => layer,
+                None => self.pad_layer(player, pad),
+            };
+            layer.hotkey_held = self.hotkey_held_on(pad);
             if let Some(set) = self.bindings.find_gamepad(pad.identity()) {
                 mask |= set.sample_bindings(|target, control| {
                     layer.fires(target, control, gamepad_pressed(pad, control.plain()))
                 });
             }
+            self.layers[player] = Some(layer);
             // Lot CONTROLLER: the left stick also plays the d-pad, by the halves the pad's set
             // binds to nothing, when the pad's type says so; not while it aims a Zapper.
             let aims = self.bindings.left_stick_aims_zapper(
@@ -449,8 +461,10 @@ impl DesktopInputSource {
                 );
             }
             if let Some(pad) = self.pads.device(hub, player) {
-                let _ = self.pads.gamepad_bindings(hub, &mut self.bindings, player);
-                let layer = self.pad_layer(player, pad);
+                let layer = match self.layers[player].take() {
+                    Some(layer) => layer,
+                    None => self.pad_layer(player, pad),
+                };
                 if let Some(set) = self.bindings.find_gamepad(pad.identity()) {
                     set.sample_command_bindings(
                         |target, control| {
@@ -459,6 +473,7 @@ impl DesktopInputSource {
                         &mut pressed,
                     );
                 }
+                self.layers[player] = Some(layer);
             }
         }
         for command in &pressed {
