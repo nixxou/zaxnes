@@ -55,11 +55,11 @@ pub enum ControllerPortType {
     /// An **empty socket**: nothing is plugged in, so nothing drives the port's data line and
     /// there is no shift register for a read to clock.
     ///
-    /// A port is only ever this because a movie says so — `BizHawk`'s `UnpluggedNES`, which a
-    /// `.bk2`'s `SyncSettings.json` names per port — and that is the whole of it: a machine
-    /// powers on with two pads, and the application never offers it. The difference an emulator
-    /// can see is the **ninth** read after a strobe, where a pad answers 1 and an empty socket
-    /// goes on answering 0 (lot NESHAWK-PROFILE-13 step 1).
+    /// A port is this because a movie says so — `BizHawk`'s `UnpluggedNES`, which a `.bk2`'s
+    /// `SyncSettings.json` names per port — or because the player chose "Nothing" for a port
+    /// of a game (lot CONTROLLER, phase P3); a machine powers on with two pads. The difference
+    /// an emulator can see is the **ninth** read after a strobe, where a pad answers 1 and an
+    /// empty socket goes on answering 0 (lot NESHAWK-PROFILE-13 step 1).
     Empty = 2,
 }
 

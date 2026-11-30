@@ -266,19 +266,12 @@ fn req_inp_060_a_different_game_puts_both_ports_back_on_controllers() {
     let rom = harness.write_rom(&SyntheticRom::counter(), "game.nes");
     harness
         .catalog()
-        .add_with("duck", Some(&rom), None, false, Some("Duck Hunt"));
-    harness
-        .catalog()
         .add_with("other", Some(&rom), None, false, Some("Other Game"));
-    harness.run_with(Command::LaunchGame, CommandArgs::of_text("duck"));
+    // A Zapper profile plugs its Zapper from its Start hook (SPEC-05 REQ-LUA-032). Lot
+    // CONTROLLER P3: a device plugged straight into the session no longer outlives a launch,
+    // the ports of a game being worked out again each time (`game_ports_tests`).
+    harness.launch_with_script("duck", "function Start() Setting:SetInputType(0, 1) end\n");
     assert_eq!(ControllerPortType::Controller, harness.host.port_type(0));
-    assert_eq!(ControllerPortType::Controller, harness.host.port_type(1));
-    // A Zapper profile would do this from its Start hook (SPEC-05 REQ-LUA-032).
-    harness
-        .host
-        .session_mut()
-        .unwrap()
-        .set_port_type(1, ControllerPortType::Zapper);
     assert_eq!(ControllerPortType::Zapper, harness.host.port_type(1));
     assert!(harness.host.zapper_active());
     // Relaunching the same game is not a different game: the types are left alone.

@@ -120,10 +120,11 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         })
     }
 
-    /// A game starts: the player's choice for it is read (a different game forgets the
-    /// previous one's), the devices the stronger sources chose are held in the session before
-    /// the profile's Start hook, and the devices are to be announced.
-    pub(super) fn begin_game_ports(&mut self, different_game: bool) {
+    /// A game starts, or one of its states is loaded: the player's choice for it is read (a
+    /// different game forgets the previous one's) and the devices the stronger sources chose
+    /// are held in the session before the profile's Start hook. `announce`: the devices are
+    /// to be announced (a game that starts, not a state of the game in play).
+    pub(super) fn begin_game_ports(&mut self, different_game: bool, announce: bool) {
         let crc = self.current_rom_data_crc();
         if different_game || crc != self.game_ports.crc {
             let choice = match (crc, &self.settings_store) {
@@ -139,7 +140,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             }
         }
         self.hold_game_ports();
-        self.game_ports.notice = true;
+        self.game_ports.notice |= announce;
     }
 
     /// Holds in the session the devices the sources stronger than the profile chose: the
