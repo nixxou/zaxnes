@@ -18,12 +18,16 @@
 //!
 //! The trigger and the shot off the screen are read from the triggers of the Zapper, each a
 //! control of a device of its own.
+//!
+//! Lot CONTROLLER P3: a Zapper whose aiming device is **not there** (the pad unplugged, the
+//! gun absent) is aimed with the system pointer until it comes back ([`AimDevice`]), which is
+//! what the notice of the game's devices says.
 
 // RawInput is a name of the system here, not code.
 #![allow(clippy::doc_markdown)]
 
 use zax_nes::ZapperPosition;
-use zax_platform::input::raw_mouse::{RawMice, RawMouseState};
+use zax_platform::input::raw_mouse::{RawMice, RawMouseInfo, RawMouseState};
 use zax_platform::input::{GamepadDevice, GamepadHub, KeyboardDevice};
 
 use super::zapper_config::{
@@ -82,6 +86,74 @@ pub struct AimFrame<'a> {
     pub cut: [i32; 4],
     /// The time since the last frame.
     pub seconds: f32,
+}
+
+/// The device that aims a Zapper, as it is found now (lot CONTROLLER P3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AimDevice {
+    /// The system pointer: the mouse, or the finger.
+    Pointer,
+    /// A `RawInput` gun or mouse, by its name; none for every mouse and gun together.
+    Raw(Option<String>),
+    /// The stick of a pad, by its name.
+    Stick(String),
+    /// The device the Zapper is set to is not there: the system pointer aims meanwhile.
+    Missing,
+}
+
+impl AimDevice {
+    /// Whether the system pointer aims: the Zapper is set to it, or its device is not there.
+    #[must_use]
+    pub const fn is_the_pointer(&self) -> bool {
+        matches!(self, Self::Pointer | Self::Missing)
+    }
+}
+
+/// What is known of the system's `RawInput` devices: whether they are read at all, and the
+/// ones connected (an empty list while the reading has not listed them yet).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct RawPresence<'a> {
+    /// Whether the devices are being read.
+    pub running: bool,
+    /// The devices connected.
+    pub devices: &'a [RawMouseInfo],
+}
+
+/// The device that aims the Zapper `config`, among the pads of `hub` (the pad of each player
+/// in `player_pads`) and the `RawInput` devices `raw`.
+#[must_use]
+pub fn aim_device(
+    config: &ZapperConfig,
+    hub: &dyn GamepadHub,
+    player_pads: [Option<&str>; 2],
+    raw: RawPresence<'_>,
+) -> AimDevice {
+    match config.mode {
+        AimMode::System => AimDevice::Pointer,
+        AimMode::Raw if !raw.running => AimDevice::Missing,
+        AimMode::Raw if config.raw_device.is_empty() => AimDevice::Raw(None),
+        AimMode::Raw => match raw
+            .devices
+            .iter()
+            .find(|device| device.id == config.raw_device)
+        {
+            Some(device) => AimDevice::Raw(Some(device.name.clone())),
+            // The list is not known yet: the device is taken to be there.
+            None if raw.devices.is_empty() => AimDevice::Raw(Some(String::new())),
+            None => AimDevice::Missing,
+        },
+        AimMode::StickAbsolute | AimMode::StickRelative => {
+            let identity = match &config.pad {
+                PadRef::Player(player) => player_pads.get(*player).copied().flatten(),
+                PadRef::Pad(identity) => Some(identity.as_str()),
+            };
+            identity
+                .and_then(|identity| find_pad(hub, identity))
+                .map_or(AimDevice::Missing, |pad| {
+                    AimDevice::Stick(pad.display_name().to_owned())
+                })
+        }
+    }
 }
 
 /// The RawInput devices as the aim reads them: the state of one device since the last frame
@@ -146,8 +218,35 @@ impl ZapperAimer {
         }
     }
 
+    /// The device that aims the Zapper `config` now (lot CONTROLLER P3). The system's RawInput
+    /// devices are only looked at (and their reading started) for a Zapper a RawInput device
+    /// aims.
+    pub fn aim_device(
+        &mut self,
+        config: &ZapperConfig,
+        hub: &dyn GamepadHub,
+        player_pads: [Option<&str>; 2],
+    ) -> AimDevice {
+        if config.mode != AimMode::Raw {
+            return aim_device(config, hub, player_pads, RawPresence::default());
+        }
+        let mice = self.raw_mice();
+        let devices = if config.raw_device.is_empty() {
+            Vec::new()
+        } else {
+            mice.devices()
+        };
+        let presence = RawPresence {
+            running: mice.running(),
+            devices: &devices,
+        };
+        aim_device(config, hub, player_pads, presence)
+    }
+
     /// The aim of the Zapper of `port` this frame, set as `config` says. The system's RawInput
-    /// devices are only read (and their reading started) for a Zapper that uses one.
+    /// devices are only read (and their reading started) for a Zapper that uses one. Lot
+    /// CONTROLLER P3: a Zapper whose aiming device is not there is aimed with the system
+    /// pointer, with the pointer's triggers.
     pub fn sample(
         &mut self,
         port: usize,
@@ -155,6 +254,16 @@ impl ZapperAimer {
         calibration: Option<&GunCalibration>,
         frame: &AimFrame<'_>,
     ) -> ZapperAim {
+        let on_the_pointer;
+        let config = if self.aim_device(config, frame.hub, frame.player_pads) == AimDevice::Missing
+        {
+            let mut fallback = config.clone();
+            fallback.mode = AimMode::System;
+            on_the_pointer = fallback;
+            &on_the_pointer
+        } else {
+            config
+        };
         if !uses_raw_devices(config) {
             return self.sample_with(port, config, calibration, frame, &mut NoRawDevices);
         }

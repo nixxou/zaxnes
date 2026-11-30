@@ -962,6 +962,23 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("zapper.zone.picture", "Whole game picture"),
     ("zapper.zone.window", "Whole window"),
     ("zapper.sight", "Show the sight"),
+    // Lot CONTROLLER P3: the notices of a game's devices and of a pad plugged in.
+    (
+        "notice.ports.zapper",
+        "{0} \u{b7} Zapper plugged into port {1} \u{b7} aim: {2}",
+    ),
+    (
+        "notice.ports.zappers",
+        "{0} \u{b7} Zappers plugged into ports 1 and 2 \u{b7} aim: {1}",
+    ),
+    (
+        "notice.ports.gun_missing",
+        "This game expects a light gun: the mouse aims",
+    ),
+    ("notice.aim.raw_any", "RawInput gun or mouse"),
+    ("notice.aim.raw", "gun {0}"),
+    ("notice.aim.stick", "stick of {0}"),
+    ("notice.pad.plugged", "Controller {0} plugged in \u{b7} plays P{1}"),
     ("setting.input.emulated_menu_button", "Menu = Select + Start"),
     ("setting.input.touch_pad", "Touch pad"),
     ("setting.input.touch_scale", "Touch pad size"),

@@ -83,6 +83,10 @@ const SHADER_CACHE_FOLDER: &str = "shader-cache";
 /// missed (lot FIDPLUS-B step 5).
 const REALTIME_MARGIN: Duration = Duration::from_micros(2500);
 
+/// Lot CONTROLLER P3: the pads found during the first displayed frames of the program are the
+/// ones already plugged in when it started; they are given their players without a notice.
+const PADS_AT_START_FRAMES: u64 = 120;
+
 /// The window of AMD-051 REQ-E3D-646, as the diagnostic line states it: a late object has not
 /// been drawable for this many emulated frames.
 #[allow(clippy::cast_sign_loss)] // A positive constant of the specification.
@@ -619,6 +623,7 @@ impl Running {
         if self.host.take_screenshot_request() {
             self.save_screenshot(width, height);
         }
+        self.announce_game_devices();
         self.log_rates(emulated);
         self.state.emulated_now = emulated;
         self.source.end_sample();
@@ -912,6 +917,25 @@ impl Running {
         });
     }
 
+    /// Lot CONTROLLER P3: the devices of the game are announced when it starts and when they
+    /// change: its Zapper and what aims it, or that the game expects a gun and the mouse aims.
+    fn announce_game_devices(&mut self) {
+        let Some(notice) = self.host.take_ports_notice() else {
+            return;
+        };
+        let pads = [0, 1].map(|player| self.source.assigned_pad(player).map(str::to_owned));
+        let aims = crate::input::port_notices::zapper_aims(
+            notice.plan.zappers(),
+            self.source.bindings(),
+            &mut self.host.zapper_aimer,
+            &self.input.gamepads,
+            [pads[0].as_deref(), pads[1].as_deref()],
+        );
+        if let Some(text) = crate::input::port_notices::ports_notice(&notice.title, &aims) {
+            self.host.show_notification(&text, false);
+        }
+    }
+
     /// Lot CONTROLLER: the aim of each port's Zapper, as that Zapper is set (the pointer, a
     /// `RawInput` device, a stick), with its triggers.
     fn sample_zappers(&mut self, snapshot: &mut InputSnapshot, zapper_ports: [bool; 2], real: f32) {
@@ -972,10 +996,20 @@ impl Running {
         );
         // Lot CONTROLLER: the game pauses when the pad of a player is unplugged, if asked.
         for event in self.source.take_pad_events() {
-            if matches!(event, crate::input::PadEvent::Unplugged { .. })
-                && self.source.bindings().pause_on_unplug()
-            {
-                self.host.enqueue(Command::Pause, CommandArgs::default());
+            match event {
+                crate::input::PadEvent::Unplugged { .. } => {
+                    if self.source.bindings().pause_on_unplug() {
+                        self.host.enqueue(Command::Pause, CommandArgs::default());
+                    }
+                }
+                // P3: a pad that starts playing a player is announced; not the ones already
+                // there when the program starts.
+                crate::input::PadEvent::Assigned { player, name, .. } => {
+                    if self.state.rendered_frames > PADS_AT_START_FRAMES {
+                        let text = crate::input::port_notices::pad_notice(&name, player);
+                        self.host.show_notification(&text, false);
+                    }
+                }
             }
         }
         // The touch pad's rewind and fast forward are the first player's hotkeys (owner

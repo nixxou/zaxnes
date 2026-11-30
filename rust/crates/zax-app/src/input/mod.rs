@@ -13,6 +13,7 @@ pub mod key_layout;
 pub mod libretro_input_map;
 pub mod menu_navigation;
 pub mod pad_model;
+pub mod port_notices;
 pub mod press_tracker;
 pub mod rebinding_session;
 pub mod routing;

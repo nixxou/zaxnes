@@ -904,6 +904,23 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("zapper.zone.picture", "Image du jeu entière"),
     ("zapper.zone.window", "Fenêtre entière"),
     ("zapper.sight", "Afficher le viseur"),
+    // Lot CONTROLLER P3 : les notices des accessoires d'un jeu et d'une manette branchée.
+    (
+        "notice.ports.zapper",
+        "{0} \u{b7} Zapper branché sur le port {1} \u{b7} visée : {2}",
+    ),
+    (
+        "notice.ports.zappers",
+        "{0} \u{b7} Zappers branchés sur les ports 1 et 2 \u{b7} visée : {1}",
+    ),
+    (
+        "notice.ports.gun_missing",
+        "Ce jeu attend un pistolet : la visée passe par la souris",
+    ),
+    ("notice.aim.raw_any", "pistolet ou souris RawInput"),
+    ("notice.aim.raw", "pistolet {0}"),
+    ("notice.aim.stick", "stick de {0}"),
+    ("notice.pad.plugged", "Manette {0} branchée \u{b7} joue J{1}"),
     ("setting.input.emulated_menu_button", "Menu = Select + Start"),
     ("setting.input.touch_pad", "Pad tactile"),
     ("setting.input.touch_scale", "Taille du pad tactile"),
