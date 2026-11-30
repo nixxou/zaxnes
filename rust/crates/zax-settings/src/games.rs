@@ -3,6 +3,10 @@
 //! (Rust-only, owner request: the few settings the user set for that ROM, only those that differ
 //! from the preferences; REQ-PERS-031 knew none). Its key is a path, not a profile identifier, so
 //! it lives beside `library.json` (Q-036).
+//!
+//! Lot CONTROLLER (owner request, 2026-11-29): what the player plugged into the ports of a game
+//! (`gamePorts`). Its key is the **data CRC** of the ROM image and not a path, so that the
+//! choice follows the game wherever its file is.
 
 use serde_json::{Map, Value};
 use time::OffsetDateTime;
@@ -16,6 +20,90 @@ use crate::values::SettingValue;
 /// The options of one game: the settings it holds a value of its own for.
 pub type GameOptions = Vec<(SettingId, SettingValue)>;
 
+/// What a port of the console holds (lot CONTROLLER).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum PortDevice {
+    /// A standard controller.
+    #[default]
+    Controller,
+    /// A Zapper.
+    Zapper,
+    /// Nothing plugged in.
+    Nothing,
+}
+
+impl PortDevice {
+    /// Every device, in the order a list shows them.
+    pub const ALL: [Self; 3] = [Self::Controller, Self::Zapper, Self::Nothing];
+
+    /// The name the file knows it by.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Controller => "controller",
+            Self::Zapper => "zapper",
+            Self::Nothing => "nothing",
+        }
+    }
+
+    /// The device of the name `key`.
+    #[must_use]
+    pub fn parse(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|device| device.key() == key)
+    }
+}
+
+/// The console a game is played on (lot CONTROLLER).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum ConsoleKind {
+    /// A NES: two controller ports.
+    #[default]
+    Nes,
+    /// A Famicom: two hardwired controllers and the expansion port.
+    Famicom,
+    /// A VS. System cabinet.
+    Vs,
+}
+
+impl ConsoleKind {
+    /// Every console, in the order a list shows them.
+    pub const ALL: [Self; 3] = [Self::Nes, Self::Famicom, Self::Vs];
+
+    /// The name the file knows it by.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Nes => "nes",
+            Self::Famicom => "famicom",
+            Self::Vs => "vs",
+        }
+    }
+
+    /// The console of the name `key`.
+    #[must_use]
+    pub fn parse(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|console| console.key() == key)
+    }
+}
+
+/// What the player chose for the ports of one game (lot CONTROLLER): each part is `None` while
+/// it is left to the automatic choice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct GamePorts {
+    /// The console, `None` for the automatic one.
+    pub console: Option<ConsoleKind>,
+    /// The device of port 1 and of port 2, `None` for the automatic one.
+    pub ports: [Option<PortDevice>; 2],
+}
+
+impl GamePorts {
+    /// Whether everything is left to the automatic choice.
+    #[must_use]
+    pub fn is_auto(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 /// The per-ROM choices of the user root, over a blob store.
 pub struct GameConfigFile<S> {
     storage: S,
@@ -26,6 +114,8 @@ pub struct GameConfigFile<S> {
     /// choice of a file written before has none (0).
     rom_profile_times: Vec<(String, i64)>,
     rom_options: Vec<(String, GameOptions)>,
+    /// Lot CONTROLLER: the ports the player chose, by the data CRC of the ROM image.
+    game_ports: Vec<(u32, GamePorts)>,
     read_only: bool,
     dirty: bool,
 }
@@ -51,6 +141,7 @@ impl<S: SettingsStorage> GameConfigFile<S> {
             rom_profiles: Vec::new(),
             rom_profile_times: Vec::new(),
             rom_options: Vec::new(),
+            game_ports: Vec::new(),
             read_only: false,
             dirty: false,
         }
@@ -184,12 +275,37 @@ impl<S: SettingsStorage> GameConfigFile<S> {
         self.dirty = true;
     }
 
+    /// The ports the player chose for the game of data CRC `data_crc` (lot CONTROLLER):
+    /// everything automatic when none.
+    #[must_use]
+    pub fn ports_for(&self, data_crc: u32) -> GamePorts {
+        self.game_ports
+            .iter()
+            .find(|(crc, _)| *crc == data_crc)
+            .map(|(_, ports)| *ports)
+            .unwrap_or_default()
+    }
+
+    /// Remembers the ports the player chose for the game of data CRC `data_crc`; a choice that
+    /// leaves everything automatic forgets them.
+    pub fn set_ports_for(&mut self, data_crc: u32, ports: GamePorts) {
+        if self.ports_for(data_crc) == ports {
+            return;
+        }
+        self.game_ports.retain(|(crc, _)| *crc != data_crc);
+        if !ports.is_auto() {
+            self.game_ports.push((data_crc, ports));
+        }
+        self.dirty = true;
+    }
+
     /// Reads the file; an absent file leaves empty lists (REQ-PERS-075).
     pub fn load(&mut self, now: OffsetDateTime) -> SettingsLoadResult {
         self.recent.clear();
         self.rom_profiles.clear();
         self.rom_profile_times.clear();
         self.rom_options.clear();
+        self.game_ports.clear();
         self.read_only = false;
         self.dirty = false;
         let name = Self::DEFAULT_NAME;
@@ -221,6 +337,7 @@ impl<S: SettingsStorage> GameConfigFile<S> {
         self.read_recent(&root);
         self.read_profiles(&root);
         self.read_options(&root);
+        self.read_ports(&root);
         if version > Self::CURRENT_SCHEMA_VERSION {
             self.read_only = true;
             return SettingsLoadResult {
@@ -300,6 +417,9 @@ impl<S: SettingsStorage> GameConfigFile<S> {
         if !times.is_empty() {
             root["romProfileTimes"] = Value::Object(times);
         }
+        if !self.game_ports.is_empty() {
+            root["gamePorts"] = Value::Object(self.ports_node());
+        }
         let bytes = persistence::encode(&root)?;
         self.storage.write(Self::DEFAULT_NAME, &bytes)?;
         self.dirty = false;
@@ -352,6 +472,50 @@ impl<S: SettingsStorage> GameConfigFile<S> {
 }
 
 impl<S> GameConfigFile<S> {
+    /// `gamePorts`: an object per game, named after its data CRC in eight hexadecimal digits,
+    /// holding only what the player chose (`console`, `port1`, `port2`).
+    fn ports_node(&self) -> Map<String, Value> {
+        let mut games: Vec<&(u32, GamePorts)> = self.game_ports.iter().collect();
+        games.sort_by_key(|(crc, _)| *crc);
+        games
+            .into_iter()
+            .map(|(crc, ports)| {
+                let mut node = Map::new();
+                if let Some(console) = ports.console {
+                    node.insert("console".to_owned(), Value::from(console.key()));
+                }
+                for (name, device) in PORT_KEYS.into_iter().zip(ports.ports) {
+                    if let Some(device) = device {
+                        node.insert(name.to_owned(), Value::from(device.key()));
+                    }
+                }
+                (format!("{crc:08X}"), Value::Object(node))
+            })
+            .collect()
+    }
+
+    /// Reads `gamePorts`: a game whose name is not a CRC is skipped, and so is a value that
+    /// names nothing known, alone (REQ-PERS-022).
+    fn read_ports(&mut self, root: &Map<String, Value>) {
+        let Some(games) = root.get("gamePorts").and_then(Value::as_object) else {
+            return;
+        };
+        for (key, node) in games {
+            let (Ok(crc), Some(node)) = (u32::from_str_radix(key, 16), node.as_object()) else {
+                continue;
+            };
+            let text = |name: &str| node.get(name).and_then(Value::as_str);
+            let ports = GamePorts {
+                console: text("console").and_then(ConsoleKind::parse),
+                ports: PORT_KEYS.map(|name| text(name).and_then(PortDevice::parse)),
+            };
+            self.game_ports.retain(|(known, _)| *known != crc);
+            if !ports.is_auto() {
+                self.game_ports.push((crc, ports));
+            }
+        }
+    }
+
     /// Reads `romOptions`: an unknown key or a value of the wrong type is skipped, alone
     /// (REQ-PERS-022).
     fn read_options(&mut self, root: &Map<String, Value>) {
@@ -377,6 +541,9 @@ impl<S> GameConfigFile<S> {
         }
     }
 }
+
+/// The names of the two ports in `gamePorts`.
+const PORT_KEYS: [&str; 2] = ["port1", "port2"];
 
 /// Whether two ROM paths are the same file as the C# `OrdinalIgnoreCase` compares them.
 fn same_path(a: &str, b: &str) -> bool {

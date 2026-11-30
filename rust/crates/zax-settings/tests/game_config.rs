@@ -266,3 +266,78 @@ fn ro_5_an_intermediate_arc_centre_of_a_game_survives_a_restart() {
         );
     }
 }
+
+/// Lot CONTROLLER: the ports the player chose for a game are kept by its data CRC, each part
+/// on its own, and a choice left wholly automatic is forgotten.
+#[test]
+fn the_ports_chosen_for_a_game_are_remembered_by_its_data_crc() {
+    use zax_settings::games::{ConsoleKind, GamePorts, PortDevice};
+    const DUCK_HUNT: u32 = 0x2459_8791;
+    let mut first = GameConfigFile::new(MemoryStorage::new());
+    assert!(first.ports_for(DUCK_HUNT).is_auto());
+    let chosen = GamePorts {
+        console: Some(ConsoleKind::Famicom),
+        ports: [None, Some(PortDevice::Nothing)],
+    };
+    first.set_ports_for(DUCK_HUNT, chosen);
+    first.set_ports_for(
+        0x0000_00AB,
+        GamePorts {
+            console: None,
+            ports: [Some(PortDevice::Zapper), Some(PortDevice::Controller)],
+        },
+    );
+    assert!(first.is_dirty());
+    first.save().expect("the store accepts the write");
+    let text = first
+        .storage()
+        .text(GameConfigFile::<MemoryStorage>::DEFAULT_NAME)
+        .expect("the file was written");
+    assert!(text.contains("\"24598791\""), "{text}");
+    assert!(text.contains("\"000000AB\""), "{text}");
+
+    let mut second = GameConfigFile::new(first.storage().clone());
+    assert_eq!(second.load(now()).status, SettingsLoadStatus::Loaded);
+    assert_eq!(second.ports_for(DUCK_HUNT), chosen);
+    assert_eq!(
+        second.ports_for(0xAB).ports,
+        [Some(PortDevice::Zapper), Some(PortDevice::Controller)]
+    );
+    assert!(second.ports_for(0xFFFF_FFF1).is_auto());
+    assert!(!second.is_dirty());
+
+    // Back to the automatic choice: the game leaves the file, and the section with the last.
+    second.set_ports_for(DUCK_HUNT, GamePorts::default());
+    second.set_ports_for(0xAB, GamePorts::default());
+    assert!(second.is_dirty());
+    second.save().expect("the store accepts the write");
+    let text = second
+        .storage()
+        .text(GameConfigFile::<MemoryStorage>::DEFAULT_NAME)
+        .expect("the file was written");
+    assert!(!text.contains("gamePorts"), "{text}");
+}
+
+/// Lot CONTROLLER, REQ-PERS-022: a game that is not named after a CRC, or a value that names
+/// nothing known, is skipped alone.
+#[test]
+fn an_unknown_port_value_is_skipped_alone() {
+    use zax_settings::games::{ConsoleKind, PortDevice};
+    let mut storage = MemoryStorage::new();
+    storage.put(
+        GameConfigFile::<MemoryStorage>::DEFAULT_NAME,
+        r#"{ "schemaVersion": 1, "gamePorts": {
+            "24598791": { "console": "pc-engine", "port1": "power pad", "port2": "zapper" },
+            "not a crc": { "port1": "zapper" },
+            "B79F2651": { "console": "vs", "port1": 3 },
+            "00000001": { "port1": "arkanoid" } } }"#,
+    );
+    let mut file = GameConfigFile::new(storage);
+    assert_eq!(file.load(now()).status, SettingsLoadStatus::Loaded);
+    let duck_hunt = file.ports_for(0x2459_8791);
+    assert_eq!(duck_hunt.console, None);
+    assert_eq!(duck_hunt.ports, [None, Some(PortDevice::Zapper)]);
+    assert_eq!(file.ports_for(0xB79F_2651).console, Some(ConsoleKind::Vs));
+    assert_eq!(file.ports_for(0xB79F_2651).ports, [None, None]);
+    assert!(file.ports_for(1).is_auto());
+}
