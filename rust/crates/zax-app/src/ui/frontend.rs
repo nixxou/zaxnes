@@ -709,6 +709,16 @@ impl ImguiFrontend {
         self.touch_point = point;
     }
 
+    /// Whether the console interface's menu button is held: Guide of a pad, Android's Back,
+    /// the touch pad's menu button (lot CONTROLLER P4: the pads' Hotkey button while that is
+    /// Guide).
+    #[must_use]
+    pub const fn menu_button_held(&self) -> bool {
+        self.platform
+            .pad()
+            .is_held(super::handheld::pad::PadButton::Menu)
+    }
+
     /// The touch pad's menu button, held or not, for the console interface's own pad (the web
     /// build, whose touch pad has no virtual controller to press it).
     pub fn set_touch_menu(&mut self, held: bool) {

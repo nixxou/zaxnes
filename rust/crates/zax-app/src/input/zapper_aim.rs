@@ -86,6 +86,12 @@ pub struct AimFrame<'a> {
     pub cut: [i32; 4],
     /// The time since the last frame.
     pub seconds: f32,
+    /// The Hotkey button of the pads (P4), none for no button: while it is held on a pad, the
+    /// controls of that pad pull no trigger (they are the Hotkey combinations').
+    pub hotkey: Option<zax_platform::input::PhysicalControl>,
+    /// Whether the Hotkey is held from elsewhere than a pad's own button (the console
+    /// interface's menu button).
+    pub hotkey_held: bool,
 }
 
 /// The device that aims a Zapper, as it is found now (lot CONTROLLER P3).
@@ -421,9 +427,13 @@ fn trigger_held(
     raw: &mut dyn RawDevices,
 ) -> bool {
     let on_pad = |device: Option<&dyn GamepadDevice>| match trigger.control {
-        TriggerControl::Physical(control) if control.is_gamepad() => {
-            device.is_some_and(|device| device.value(control) > 0.5)
-        }
+        TriggerControl::Physical(control) if control.is_gamepad() => device.is_some_and(|device| {
+            let hotkey = frame.hotkey_held
+                || frame
+                    .hotkey
+                    .is_some_and(|hotkey| device.is_standard() && device.value(hotkey) > 0.5);
+            !hotkey && device.value(control.plain()) > 0.5
+        }),
         _ => false,
     };
     let bit = |buttons: u8| match trigger.control {

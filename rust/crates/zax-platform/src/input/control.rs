@@ -35,6 +35,10 @@ pub struct PhysicalControl {
     /// Which half of an axis: +1 for the positive half, −1 for the negative half. Zero for the
     /// other kinds.
     pub direction: i32,
+    /// Lot CONTROLLER: whether the command only counts while the pad's Hotkey button is held
+    /// with it ("Hotkey + control"). Only a gamepad command carries it; which button the Hotkey
+    /// is belongs to the bindings, not to the descriptor.
+    pub hotkey: bool,
 }
 
 impl PhysicalControl {
@@ -43,7 +47,30 @@ impl PhysicalControl {
         kind: PhysicalControlKind::None,
         code: 0,
         direction: 0,
+        hotkey: false,
     };
+
+    /// The text that marks a "Hotkey + control" in the persisted form.
+    pub const HOTKEY_PREFIX: &'static str = "hotkey+";
+
+    /// The same command, held with the pad's Hotkey button (`hotkey`) or alone. A key and the
+    /// unbound command never carry the Hotkey.
+    #[must_use]
+    pub fn with_hotkey(self, hotkey: bool) -> Self {
+        Self {
+            hotkey: hotkey && self.is_gamepad(),
+            ..self
+        }
+    }
+
+    /// The command alone, without the Hotkey button.
+    #[must_use]
+    pub const fn plain(self) -> Self {
+        Self {
+            hotkey: false,
+            ..self
+        }
+    }
 
     /// Whether the descriptor points at a real command.
     #[must_use]
@@ -73,6 +100,7 @@ impl PhysicalControl {
             kind: PhysicalControlKind::Key,
             code,
             direction: 0,
+            hotkey: false,
         }
     }
 
@@ -83,6 +111,7 @@ impl PhysicalControl {
             kind: PhysicalControlKind::Button,
             code,
             direction: 0,
+            hotkey: false,
         }
     }
 
@@ -105,6 +134,7 @@ impl PhysicalControl {
             kind: PhysicalControlKind::Axis,
             code: index,
             direction: if direction >= 0 { 1 } else { -1 },
+            hotkey: false,
         }
     }
 
@@ -115,6 +145,7 @@ impl PhysicalControl {
             kind: PhysicalControlKind::Trigger,
             code: index,
             direction: 0,
+            hotkey: false,
         }
     }
 
@@ -124,6 +155,13 @@ impl PhysicalControl {
     #[must_use]
     pub fn parse(text: &str) -> Self {
         let text = text.trim();
+        // Lot CONTROLLER: `hotkey+button:5` is the button held with the pad's Hotkey button.
+        let combo = text
+            .get(..Self::HOTKEY_PREFIX.len())
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case(Self::HOTKEY_PREFIX));
+        if combo {
+            return Self::parse(&text[Self::HOTKEY_PREFIX.len()..]).with_hotkey(true);
+        }
         let Some((kind, value)) = text.split_once(':') else {
             return Self::NONE;
         };
@@ -168,6 +206,9 @@ impl fmt::Display for PhysicalControl {
     /// The persisted form: `key:256`, `button:0`, `axis:2+`, `trigger:1`, or the empty string
     /// when unbound (SPEC-09 REQ-PERS-065).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.hotkey && self.is_gamepad() {
+            f.write_str(Self::HOTKEY_PREFIX)?;
+        }
         match self.kind {
             PhysicalControlKind::Key => write!(f, "key:{}", self.code),
             PhysicalControlKind::Button => write!(f, "button:{}", self.code),
@@ -257,7 +298,22 @@ mod tests {
             let control = PhysicalControl::parse(text);
             assert!(control.is_bound(), "{text}");
             assert_eq!(control.to_string(), text);
+            assert!(!control.hotkey, "{text}");
         }
+        // Lot CONTROLLER: a pad command held with the Hotkey button; a key never is.
+        for text in ["hotkey+button:5", "hotkey+trigger:1", "hotkey+axis:3-"] {
+            let control = PhysicalControl::parse(text);
+            assert!(control.is_bound() && control.hotkey, "{text}");
+            assert_eq!(control.to_string(), text);
+            assert_eq!(control.plain().to_string(), &text["hotkey+".len()..]);
+            assert_ne!(control, control.plain());
+        }
+        assert_eq!(
+            PhysicalControl::key(88),
+            PhysicalControl::parse("Hotkey+key:88")
+        );
+        assert!(!PhysicalControl::parse("hotkey+").is_bound());
+        assert!(!PhysicalControl::NONE.with_hotkey(true).hotkey);
     }
 
     /// A malformed entry degrades to "unbound".

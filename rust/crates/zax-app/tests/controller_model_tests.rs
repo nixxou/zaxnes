@@ -94,7 +94,11 @@ fn a_new_pad_gets_the_bindings_of_its_type() {
         sony.get_action(InputAction::QUICK_SAVE),
         button(pad_map::NORTH)
     );
-    assert!(!xbox.get_action(InputAction::QUICK_SAVE).is_bound());
+    // The other type keeps its default (P4: the quick save on Hotkey + R1).
+    assert_eq!(
+        xbox.get_action(InputAction::QUICK_SAVE),
+        button(pad_map::RIGHT_BUMPER).with_hotkey(true)
+    );
     assert_eq!(
         bindings.pad_type_of("dualsense"),
         Some(PadType::PlayStation)
@@ -103,11 +107,12 @@ fn a_new_pad_gets_the_bindings_of_its_type() {
     assert!(!bindings.has_exceptions("Xbox Pad"));
 }
 
-/// The defaults of every mapped type are today's defaults of the device, and a pad without a
-/// mapping has none.
+/// The defaults of every mapped type are today's defaults of the device (P4: with the Hotkey
+/// shortcuts, the quick save and the quick load), and a pad without a mapping has none.
 #[test]
 fn the_defaults_of_a_type_are_those_of_the_device() {
-    let console = default_bindings::create_desktop_console_gamepad(true);
+    let with_hotkey = |set| default_bindings::with_hotkey_shortcuts(set, true);
+    let console = with_hotkey(default_bindings::create_desktop_console_gamepad(true));
     let bindings = desktop();
     for pad_type in [PadType::Xbox, PadType::PlayStation, PadType::Generic] {
         assert_eq!(
@@ -121,7 +126,7 @@ fn the_defaults_of_a_type_are_those_of_the_device() {
 
     let mut handheld = InputBindings::new();
     handheld.use_handheld_defaults();
-    let expected = default_bindings::create_handheld_gamepad(true);
+    let expected = with_hotkey(default_bindings::create_handheld_gamepad(true));
     for pad_type in [PadType::Handheld, PadType::Xbox, PadType::Nintendo] {
         assert_eq!(
             handheld.type_set(pad_type).bindings(),
@@ -134,8 +139,13 @@ fn the_defaults_of_a_type_are_those_of_the_device() {
     android.use_android_defaults();
     assert_eq!(
         android.type_set(PadType::Handheld).bindings(),
-        default_bindings::create_android_gamepad(true).bindings()
+        with_hotkey(default_bindings::create_android_gamepad(true)).bindings()
     );
+    // The table of SPEC-08 §4.3 alone has no Hotkey shortcut.
+    assert!(!InputBindings::new()
+        .type_set(PadType::Xbox)
+        .get_action(InputAction::QUICK_SAVE)
+        .is_bound());
 }
 
 /// A change made on a pad is an exception of that pad alone; a change made on its type reaches

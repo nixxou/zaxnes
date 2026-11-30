@@ -5,12 +5,16 @@
 use super::binding_set::BindingSet;
 use super::binding_target::BindingTarget;
 use super::default_bindings;
+use super::hotkey::HotkeyButton;
 use super::input_action::{InputAction, PLAYER_COUNT};
 use super::pad_model::{
     difference, face_controls, overlay, same_bindings, FaceLayout, PlayerSource,
     DEFAULT_AUTO_PRIORITY,
 };
-use super::zapper_config::{GunCalibration, ZapperConfig, ZapperSlot};
+use super::zapper_config::{
+    GunCalibration, TriggerControl, TriggerDevice, ZapperAction, ZapperConfig, ZapperSlot,
+    STANDARD_AXES,
+};
 use zax_platform::input::pad_type::ALL as PAD_TYPES;
 use zax_platform::input::{standard_gamepad, PadType, PhysicalControl};
 
@@ -43,6 +47,10 @@ struct PadEntry {
     pad_type: Option<PadType>,
     /// What the pad plays with: its type's set with its exceptions on top.
     set: BindingSet,
+    /// Whether the set was saved whole before the pads had a Hotkey button (a schema 1 file)
+    /// and the pad has not been seen since: it gets the Hotkey shortcuts of the device's
+    /// defaults when its type is known, where it binds nothing of its own to them.
+    pre_hotkey: bool,
 }
 
 /// The keyboards, the pad types, the remembered gamepads and the players.
@@ -58,6 +66,8 @@ pub struct InputBindings {
     auto_priority: Option<Vec<PadType>>,
     keyboard_plays_player_one: bool,
     pause_on_unplug: bool,
+    /// The button of the pad that makes the "Hotkey + control" shortcuts (P4).
+    hotkey_button: HotkeyButton,
     /// The Zapper and the second Zapper ([`ZapperSlot::index`]).
     zappers: [ZapperConfig; 2],
     /// Whether the Zappers were read from the file (else the former settings give the first).
@@ -132,6 +142,7 @@ impl InputBindings {
             auto_priority: None,
             keyboard_plays_player_one: true,
             pause_on_unplug: true,
+            hotkey_button: HotkeyButton::default(),
             zappers: [ZapperConfig::default(), ZapperConfig::default()],
             zappers_saved: false,
             gun_calibrations: Vec::new(),
@@ -144,7 +155,11 @@ impl InputBindings {
     /// desktop default, which an earlier version gave every pad, gets them at once; a set the
     /// player changed is kept.
     pub fn use_handheld_defaults(&mut self) {
-        let former = [default_bindings::create_gamepad(true)];
+        let former = [
+            default_bindings::create_gamepad(true),
+            // P4: the handheld's default before the Hotkey shortcuts.
+            default_bindings::create_handheld_gamepad(true),
+        ];
         self.switch_defaults(&former, DeviceDefaults::Handheld);
     }
 
@@ -156,6 +171,12 @@ impl InputBindings {
         let former = [
             default_bindings::create_gamepad(true),
             default_bindings::create_handheld_gamepad(true),
+            // P4: Android's default before the Hotkey shortcuts, and the handheld's with them.
+            default_bindings::create_android_gamepad(true),
+            default_bindings::with_hotkey_shortcuts(
+                default_bindings::create_handheld_gamepad(true),
+                true,
+            ),
         ];
         self.switch_defaults(&former, DeviceDefaults::Android);
     }
@@ -176,6 +197,13 @@ impl InputBindings {
             default_bindings::create_handheld_gamepad(true),
             default_bindings::create_former_desktop_console_gamepad(true),
             by_labels,
+            // P4: the console's default before the Hotkey shortcuts, and the handheld's with
+            // them.
+            default_bindings::create_desktop_console_gamepad(true),
+            default_bindings::with_hotkey_shortcuts(
+                default_bindings::create_handheld_gamepad(true),
+                true,
+            ),
         ];
         self.switch_defaults(&former, DeviceDefaults::DesktopConsole);
     }
@@ -184,7 +212,17 @@ impl InputBindings {
     /// at one of the `former` ones, takes the new defaults; a pad without exceptions, or still at
     /// a `former` default, follows its type; everything the player changed is kept.
     fn switch_defaults(&mut self, former: &[BindingSet], device: DeviceDefaults) {
-        let is_former = |set: &BindingSet| former.iter().any(|default| same_bindings(set, default));
+        // A former default, alone or with the Hotkey shortcuts a set from before the Hotkey
+        // button was given when its pad's type was found (`resolve_type`).
+        let is_former = |set: &BindingSet| {
+            former.iter().any(|default| {
+                same_bindings(set, default)
+                    || same_bindings(
+                        set,
+                        &default_bindings::with_hotkey_shortcuts(default.clone(), true),
+                    )
+            })
+        };
         let type_follows = PAD_TYPES.map(|pad_type| {
             let set = &self.types[type_index(pad_type)].set;
             same_bindings(set, &self.default_type_set(pad_type))
@@ -223,16 +261,26 @@ impl InputBindings {
         }
     }
 
-    /// The default set of a `standard` pad (or an empty one) on this device.
+    /// The default set of a `standard` pad (or an empty one) on this device. A device that
+    /// chose its defaults has the Hotkey shortcuts too (P4: quick save and quick load on
+    /// Hotkey + R1 and Hotkey + L1); the table of SPEC-08 §4.3 alone has none.
     fn default_gamepad(&self, standard: bool) -> BindingSet {
-        match self.device {
+        let set = match self.device {
             DeviceDefaults::DesktopConsole => {
                 default_bindings::create_desktop_console_gamepad(standard)
             }
             DeviceDefaults::Android => default_bindings::create_android_gamepad(standard),
             DeviceDefaults::Handheld => default_bindings::create_handheld_gamepad(standard),
-            DeviceDefaults::Standard => default_bindings::create_gamepad(standard),
-        }
+            DeviceDefaults::Standard => return default_bindings::create_gamepad(standard),
+        };
+        default_bindings::with_hotkey_shortcuts(set, standard)
+    }
+
+    /// Whether the console's fixed face buttons stand where a handheld has them rather than
+    /// by their labels ([`super::hotkey::ConsoleShortcut::control`]): the desktop.
+    #[must_use]
+    pub fn console_buttons_by_position(&self) -> bool {
+        self.device == DeviceDefaults::DesktopConsole
     }
 
     /// The default set of `pad_type` on this device: the device's defaults, NES A and B placed
@@ -506,6 +554,7 @@ impl InputBindings {
                 identity: identity.to_owned(),
                 pad_type: Some(pad_type),
                 set,
+                pre_hotkey: false,
             });
             self.structure_revision += 1;
             self.gamepads.len() - 1
@@ -517,6 +566,17 @@ impl InputBindings {
     fn resolve_type(&mut self, position: usize, pad_type: PadType) {
         self.gamepads[position].pad_type = Some(pad_type);
         self.structure_revision += 1;
+        // P4: a set from before the Hotkey button never chose to leave the Hotkey shortcuts
+        // empty; it gets those of the device's defaults.
+        let pre_hotkey = std::mem::take(&mut self.gamepads[position].pre_hotkey);
+        if pre_hotkey && pad_type.is_standard() && self.device != DeviceDefaults::Standard {
+            let set = &mut self.gamepads[position].set;
+            for (action, control) in default_bindings::hotkey_gamepad_set() {
+                if !set.get_action(action).is_bound() {
+                    set.set_action(action, control);
+                }
+            }
+        }
         // A set an earlier version left at the defaults of every pad is no exception.
         let untouched = same_bindings(
             &self.gamepads[position].set,
@@ -528,12 +588,22 @@ impl InputBindings {
         }
     }
 
+    /// Whether the pad `identity` holds a whole set from before the Hotkey button, its type
+    /// not known yet (the persistence layer keeps the fact).
+    #[must_use]
+    pub fn is_pre_hotkey(&self, identity: &str) -> bool {
+        self.find_entry(identity)
+            .is_some_and(|pad| pad.pad_type.is_none() && pad.pre_hotkey)
+    }
+
     /// Remembers a pad read from the file: its type when the file knows it, and its bindings.
+    /// `pre_hotkey`: the set was saved whole before the pads had a Hotkey button.
     pub(crate) fn insert_loaded_gamepad(
         &mut self,
         identity: &str,
         pad_type: Option<PadType>,
         bindings: Vec<(BindingTarget, PhysicalControl)>,
+        pre_hotkey: bool,
     ) {
         let mut set = BindingSet::new(super::binding_target::BindingDeviceKind::Gamepad);
         set.replace(bindings);
@@ -543,6 +613,7 @@ impl InputBindings {
             identity: identity.to_owned(),
             pad_type,
             set,
+            pre_hotkey: pre_hotkey && pad_type.is_none(),
         });
         self.structure_revision += 1;
     }
@@ -692,6 +763,77 @@ impl InputBindings {
         }
     }
 
+    // ---- Hotkey ----
+
+    /// The button of the pad that makes the "Hotkey + control" shortcuts.
+    #[must_use]
+    pub const fn hotkey_button(&self) -> HotkeyButton {
+        self.hotkey_button
+    }
+
+    /// Chooses the Hotkey button of the pads.
+    pub fn set_hotkey_button(&mut self, button: HotkeyButton) {
+        if self.hotkey_button != button {
+            self.hotkey_button = button;
+            self.structure_revision += 1;
+        }
+    }
+
+    /// The controls (alone) the Zappers of the game in play take on the pad `identity`, which
+    /// plays `player` (if it plays one): the triggers of their actions that are on this pad,
+    /// and the axes its stick aims with. `plugged` says which ports hold a Zapper. A shortcut
+    /// of the pad on one of them is moved to Hotkey + control meanwhile
+    /// ([`super::hotkey::PadLayer`]).
+    #[must_use]
+    pub fn zapper_pad_controls(
+        &self,
+        identity: &str,
+        player: Option<usize>,
+        plugged: [bool; 2],
+    ) -> Vec<PhysicalControl> {
+        let mut controls: Vec<PhysicalControl> = Vec::new();
+        let mut add = |control: PhysicalControl| {
+            if !controls.contains(&control) {
+                controls.push(control);
+            }
+        };
+        for port in (0..2).filter(|port| plugged[*port]) {
+            let zapper = self.zapper_of_port(port, plugged);
+            let aims = zapper.aims_with_pad(identity, player);
+            let actions = zapper.actions();
+            for action in [ZapperAction::Trigger, ZapperAction::Offscreen] {
+                for trigger in actions.of(action) {
+                    let on_pad = match &trigger.device {
+                        TriggerDevice::AimDevice => aims,
+                        TriggerDevice::PlayerPad(owner) => player == Some(*owner),
+                        TriggerDevice::Pad(owner) => owner.eq_ignore_ascii_case(identity),
+                        TriggerDevice::Keyboard
+                        | TriggerDevice::Raw(_)
+                        | TriggerDevice::SystemMouse => false,
+                    };
+                    if let (true, TriggerControl::Physical(control)) = (on_pad, trigger.control) {
+                        if control.is_gamepad() {
+                            add(control.plain());
+                        }
+                    }
+                }
+            }
+            if aims {
+                for axis in zapper.axes {
+                    if axis.index < standard_gamepad::AXIS_COUNT {
+                        add(PhysicalControl::axis_negative(axis.index));
+                        add(PhysicalControl::axis_positive(axis.index));
+                    } else if axis.index < STANDARD_AXES {
+                        add(PhysicalControl::trigger(
+                            axis.index - standard_gamepad::AXIS_COUNT,
+                        ));
+                    }
+                }
+            }
+        }
+        controls
+    }
+
     // ---- Zappers ----
 
     /// What the Zapper `slot` is set to.
@@ -833,6 +975,7 @@ impl InputBindings {
         self.auto_priority = None;
         self.keyboard_plays_player_one = true;
         self.pause_on_unplug = true;
+        self.hotkey_button = HotkeyButton::default();
         self.zappers = [ZapperConfig::default(), ZapperConfig::default()];
         self.zappers_saved = false;
         self.gun_calibrations.clear();

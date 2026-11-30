@@ -192,7 +192,7 @@ fn read_former_gamepads(root: &Map<String, Value>, bindings: &mut InputBindings)
         // only a name that gives a type away settles it now, the pad itself does otherwise.
         let named =
             Some(pad_type::classify(identity, "", true)).filter(|kind| *kind != PadType::Generic);
-        bindings.insert_loaded_gamepad(identity, None, read_set(entries));
+        bindings.insert_loaded_gamepad(identity, None, read_set(entries), true);
         if let Some(kind) = named {
             bindings.gamepad_of_type_mut(identity, kind);
         }
@@ -247,7 +247,8 @@ fn read_gamepads(root: &Map<String, Value>, bindings: &mut InputBindings) {
         };
         // A whole set stands for a pad without a type, even when the file names one.
         let kind = kind.filter(|_| !matches!(entry.get("bindings"), Some(Value::Object(_))));
-        bindings.insert_loaded_gamepad(identity, kind, set);
+        let pre_hotkey = matches!(entry.get("preHotkey"), Some(Value::Bool(true)));
+        bindings.insert_loaded_gamepad(identity, kind, set, pre_hotkey);
     }
 }
 
@@ -283,6 +284,11 @@ fn read_players(root: &Map<String, Value>, bindings: &mut InputBindings) {
     }
     if let Some(Value::Bool(enabled)) = root.get("keyboardPlaysPlayerOne") {
         bindings.set_keyboard_plays_player_one(*enabled);
+    }
+    if let Some(Value::String(button)) = root.get("hotkeyButton") {
+        if let Some(button) = crate::input::HotkeyButton::parse(button) {
+            bindings.set_hotkey_button(button);
+        }
     }
     if let Some(Value::Bool(enabled)) = root.get("pauseOnUnplug") {
         bindings.set_pause_on_unplug(*enabled);
@@ -333,6 +339,10 @@ fn write_gamepad(bindings: &InputBindings, identity: &str) -> Value {
         // A pad an earlier version saved and that has not been seen since: its set whole.
         entry.insert("type".to_owned(), Value::Null);
         entry.insert("bindings".to_owned(), write_set(set));
+        // P4: a set from a schema 1 file, from before the Hotkey button.
+        if bindings.is_pre_hotkey(identity) {
+            entry.insert("preHotkey".to_owned(), Value::Bool(true));
+        }
     }
     Value::Object(entry)
 }
@@ -361,6 +371,13 @@ fn write_players(root: &mut Map<String, Value>, bindings: &InputBindings) {
             .map(|kind| Value::String(kind.key().to_owned()))
             .collect();
         root.insert("autoPriority".to_owned(), Value::Array(priority));
+    }
+    // P4: the Hotkey button, written once chosen (Guide is the default).
+    if bindings.hotkey_button() != crate::input::HotkeyButton::default() {
+        root.insert(
+            "hotkeyButton".to_owned(),
+            Value::String(bindings.hotkey_button().key().to_owned()),
+        );
     }
     root.insert(
         "keyboardPlaysPlayerOne".to_owned(),

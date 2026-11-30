@@ -7,6 +7,7 @@ use zax_platform::input::{
 };
 
 use super::gamepad_assignment::GamepadAssignment;
+use super::hotkey::{ConsoleShortcut, HotkeyButton, HotkeyStatus, PadLayer};
 use super::input_action::{InputAction, PLAYER_COUNT};
 use super::input_bindings::InputBindings;
 use super::input_snapshot::InputSnapshot;
@@ -48,6 +49,13 @@ pub struct DesktopInputSource {
     /// Which ports of the running game hold a Zapper (lot CONTROLLER): the left stick of the
     /// pad that aims one leaves the d-pad alone.
     pub zapper_ports: [bool; 2],
+    /// Whether the console interface's menu button is held (P4): Guide of any pad, Android's
+    /// Back. It counts as the Hotkey button of the players' pads while that button is Guide,
+    /// so that a system whose pad does not report its Guide button has the combinations too.
+    pub menu_button_held: bool,
+    /// The Hotkey layer of each player's pad on the last sample.
+    layers: [Option<PadLayer>; PLAYER_COUNT],
+    hotkey_status: HotkeyStatus,
 }
 
 impl DesktopInputSource {
@@ -70,6 +78,9 @@ impl DesktopInputSource {
             pointer_over_ui: false,
             render_target_size: [1.0, 1.0],
             zapper_ports: [false, false],
+            menu_button_held: false,
+            layers: [None, None],
+            hotkey_status: HotkeyStatus::default(),
         }
     }
 
@@ -107,6 +118,99 @@ impl DesktopInputSource {
     /// what the pause on unplug and the notices read.
     pub fn take_pad_events(&mut self) -> Vec<PadEvent> {
         self.pads.take_events()
+    }
+
+    /// What the Hotkey button of the players' pads did on the last sample (P4): whether it is
+    /// held, whether a combination ran with it, whether the pads have combinations, and
+    /// whether a shortcut is moved to Hotkey + control in the game in play.
+    #[must_use]
+    pub const fn hotkey_status(&self) -> HotkeyStatus {
+        self.hotkey_status
+    }
+
+    /// The Hotkey layer of the pad of `player` on the last sample, none without a pad.
+    #[must_use]
+    pub fn pad_layer_of(&self, player: usize) -> Option<&PadLayer> {
+        self.layers.get(player).and_then(Option::as_ref)
+    }
+
+    /// Whether the console's fixed button `shortcut` runs, its button being `pressed` on the
+    /// console interface's pad: not while a Zapper of the game has its control without the
+    /// Hotkey held, nor while the Hotkey makes that control a combination's.
+    #[must_use]
+    pub fn console_button(&self, shortcut: ConsoleShortcut, pressed: bool) -> bool {
+        let control = shortcut.control(self.bindings.console_buttons_by_position());
+        pressed
+            && self
+                .layers
+                .iter()
+                .flatten()
+                .all(|layer| layer.console_fires(control, true))
+    }
+
+    /// Whether the console's fixed button `shortcut` is moved to Hotkey + control in the game
+    /// in play.
+    #[must_use]
+    pub fn console_button_moved(&self, shortcut: ConsoleShortcut) -> bool {
+        let control = shortcut.control(self.bindings.console_buttons_by_position());
+        self.layers
+            .iter()
+            .flatten()
+            .any(|layer| layer.is_taken(control))
+    }
+
+    /// The Hotkey layer of `pad`, which plays `player`, as the devices stand now.
+    fn pad_layer(&self, player: usize, pad: &dyn GamepadDevice) -> PadLayer {
+        let button = self.bindings.hotkey_button();
+        let standard = pad.is_standard();
+        let held = (button == HotkeyButton::Guide && self.menu_button_held)
+            || button
+                .control()
+                .is_some_and(|control| standard && gamepad_pressed(pad, control));
+        let taken = self
+            .bindings
+            .zapper_pad_controls(pad.identity(), Some(player), self.zapper_ports);
+        let by_position = self.bindings.console_buttons_by_position();
+        let console: Vec<PhysicalControl> = ConsoleShortcut::ALL
+            .into_iter()
+            .filter(|shortcut| standard && *shortcut != ConsoleShortcut::Menu)
+            .map(|shortcut| shortcut.control(by_position))
+            .collect();
+        PadLayer::new(
+            self.bindings.find_gamepad(pad.identity()),
+            &console,
+            held,
+            taken,
+        )
+    }
+
+    /// Reads the Hotkey layers of the players' pads, and what the Hotkey does on this sample.
+    fn follow_hotkey(&mut self, hub: &dyn GamepadHub) {
+        let button = self.bindings.hotkey_button();
+        let mut status = HotkeyStatus {
+            held: button == HotkeyButton::Guide && self.menu_button_held,
+            ..HotkeyStatus::default()
+        };
+        let mut pressed: Vec<PhysicalControl> = Vec::new();
+        for player in 0..PLAYER_COUNT {
+            let Some(pad) = self.pads.device(hub, player) else {
+                self.layers[player] = None;
+                continue;
+            };
+            // A pad seen for the first time gets its set here.
+            let _ = self.pads.gamepad_bindings(hub, &mut self.bindings, player);
+            let layer = self.pad_layer(player, pad);
+            status.held |= layer.hotkey_held;
+            status.combos |= layer.has_combos();
+            status.moved |= layer.has_moves();
+            if layer.hotkey_held {
+                pressed.clear();
+                pad.collect_active_controls(&mut pressed);
+                status.combined |= pressed.iter().any(|control| layer.uses_in_a_combo(*control));
+            }
+            self.layers[player] = Some(layer);
+        }
+        self.hotkey_status = status;
     }
 
     /// The commands whose binding went down on the last sample, on their rising edge.
@@ -179,6 +283,7 @@ impl DesktopInputSource {
         self.rebinding
             .capture(&mut self.bindings, Some(access), keyboard);
         let suppressed = self.rebinding.suppresses_actions();
+        self.follow_hotkey(hub);
         let (player_one, player_two) = if suppressed {
             (InputAction::NONE, InputAction::NONE)
         } else {
@@ -269,8 +374,13 @@ impl DesktopInputSource {
             }
         }
         if let Some(pad) = pad {
-            if let Some(set) = self.pads.gamepad_bindings(hub, &mut self.bindings, player) {
-                mask |= set.sample(|control| gamepad_pressed(pad, control));
+            // P4: the Hotkey button of the pad decides which of its bindings run.
+            let _ = self.pads.gamepad_bindings(hub, &mut self.bindings, player);
+            let layer = self.pad_layer(player, pad);
+            if let Some(set) = self.bindings.find_gamepad(pad.identity()) {
+                mask |= set.sample_bindings(|target, control| {
+                    layer.fires(target, control, gamepad_pressed(pad, control.plain()))
+                });
             }
             // Lot CONTROLLER: the left stick also plays the d-pad, by the halves the pad's set
             // binds to nothing, when the pad's type says so; not while it aims a Zapper.
@@ -339,8 +449,15 @@ impl DesktopInputSource {
                 );
             }
             if let Some(pad) = self.pads.device(hub, player) {
-                if let Some(set) = self.pads.gamepad_bindings(hub, &mut self.bindings, player) {
-                    set.sample_commands(|control| gamepad_pressed(pad, control), &mut pressed);
+                let _ = self.pads.gamepad_bindings(hub, &mut self.bindings, player);
+                let layer = self.pad_layer(player, pad);
+                if let Some(set) = self.bindings.find_gamepad(pad.identity()) {
+                    set.sample_command_bindings(
+                        |target, control| {
+                            layer.fires(target, control, gamepad_pressed(pad, control.plain()))
+                        },
+                        &mut pressed,
+                    );
                 }
             }
         }

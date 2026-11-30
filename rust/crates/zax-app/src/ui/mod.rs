@@ -25,6 +25,7 @@ pub mod profile_chooser;
 pub mod profile_import;
 pub mod shader_looks;
 pub mod shader_panel;
+pub mod shortcut_table;
 pub mod shots;
 pub mod state;
 pub mod strings;

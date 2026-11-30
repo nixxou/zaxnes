@@ -53,7 +53,7 @@ impl BindingSet {
 
     fn eligible(&self, control: PhysicalControl) -> bool {
         match self.kind {
-            BindingDeviceKind::Keyboard => control.is_keyboard(),
+            BindingDeviceKind::Keyboard => control.is_keyboard() && !control.hotkey,
             BindingDeviceKind::Gamepad => control.is_gamepad(),
         }
     }
@@ -150,6 +150,37 @@ impl BindingSet {
             }
         }
         mask
+    }
+
+    /// The actions whose binding `runs`: as [`Self::sample`], the target given too (lot
+    /// CONTROLLER P4, the Hotkey layer of a pad).
+    pub fn sample_bindings(
+        &self,
+        mut runs: impl FnMut(&BindingTarget, PhysicalControl) -> bool,
+    ) -> InputAction {
+        let mut mask = InputAction::NONE;
+        for (target, control) in &self.bindings {
+            if target.is_action() && runs(target, *control) {
+                mask |= target.action();
+            }
+        }
+        mask
+    }
+
+    /// Appends to `commands` the commands whose binding `runs`: as
+    /// [`Self::sample_commands`], the target given too.
+    pub fn sample_command_bindings(
+        &self,
+        mut runs: impl FnMut(&BindingTarget, PhysicalControl) -> bool,
+        commands: &mut Vec<String>,
+    ) {
+        for (target, control) in &self.bindings {
+            if let Some(command) = target.command() {
+                if runs(target, *control) {
+                    commands.push(command.to_owned());
+                }
+            }
+        }
     }
 
     /// Appends to `commands` the commands whose control `is_pressed`.

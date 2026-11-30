@@ -65,6 +65,8 @@ fn frame<'a>(hub: &'a FakeGamepadHub, pads: [Option<&'a str>; 2]) -> AimFrame<'a
         mouse_buttons: 0,
         cut: [0; 4],
         seconds: 1.0 / 60.0,
+        hotkey: None,
+        hotkey_held: false,
     }
 }
 

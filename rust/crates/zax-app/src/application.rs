@@ -958,6 +958,9 @@ impl Running {
                 | (u8::from(snapshot.right_button) << MOUSE_RIGHT),
             cut: self.host.overscan_cut(),
             seconds: real,
+            hotkey: self.source.bindings().hotkey_button().control(),
+            hotkey_held: self.source.menu_button_held
+                && self.source.bindings().hotkey_button() == crate::input::HotkeyButton::Guide,
         };
         self.host.zapper_aimer.begin_frame();
         let bindings = self.source.bindings();
@@ -986,6 +989,9 @@ impl Running {
         // d-pad alone.
         let zapper_ports = self.host.zapper_ports();
         self.source.zapper_ports = zapper_ports;
+        // P4: the console interface's menu button (Guide, Android's Back) is the pads' Hotkey
+        // button while that is Guide.
+        self.source.menu_button_held = self.ui.menu_button_held();
         let mut snapshot = self.source.sample(
             real,
             DeviceRefs {

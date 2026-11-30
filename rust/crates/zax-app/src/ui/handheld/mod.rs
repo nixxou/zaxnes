@@ -46,6 +46,7 @@ use self::options::{HandheldOptionsModel, OptionsCommand};
 use self::overlay::{CameraPreset, OverlayCommand, OverlayModel};
 use self::overscan::{OverscanCommand, OverscanModel};
 use self::pad::{PadButton, PadState};
+use crate::input::hotkey::{ConsoleShortcut, HotkeyButton, MenuRule};
 use self::pointer::{PointerInput, Zone};
 use self::profile_list::{ProfileListCommand, ProfileListModel};
 use self::rom_list::{ProfileMatch, RomEntry, RomListCommand, RomListModel};
@@ -169,6 +170,10 @@ pub struct HandheldUi {
     heading_font: Option<imgui::FontId>,
     effects: Vec<UiEffect>,
     camera_memory: CameraMemory,
+    /// Guide in game (lot CONTROLLER P4): when the console menu opens on it.
+    guide: crate::input::hotkey::GuideMenu,
+    /// Whether the console menu opens on this frame's Guide.
+    guide_opens: bool,
     /// How long Y has been held in game, while it is, and whether the hold already acted.
     flat_view: Option<(f32, bool)>,
     /// The game the list rests on and for how long, until it is studied (owner request).
@@ -300,6 +305,8 @@ impl HandheldUi {
             heading_font: None,
             effects: Vec::new(),
             camera_memory: CameraMemory::default(),
+            guide: crate::input::hotkey::GuideMenu::new(),
+            guide_opens: false,
             resting_on: None,
             flat_view: None,
             head_on: HeadOn::Off,
@@ -802,8 +809,17 @@ impl HandheldUi {
         let capturing = self.screen == Screen::Controls && self.controls.capture_left.is_some();
         self.update_capture(seconds, frame);
         let capture_ended = capturing && self.controls.capture_left.is_none();
-        self.update_camera_memory(pad, seconds, frame.host);
-        self.update_flat_view(pad, seconds, frame.host);
+        // P4: the console's fixed buttons go through the Hotkey layer of the pads: a button a
+        // Zapper of the game has is Hotkey + button meanwhile.
+        let memory = frame
+            .input
+            .console_button(ConsoleShortcut::CameraMemory, pad.is_held(PadButton::L2));
+        let flat = frame
+            .input
+            .console_button(ConsoleShortcut::HeadOn, pad.is_held(PadButton::Y));
+        self.update_camera_memory(memory, seconds, frame.host);
+        self.update_flat_view(flat, seconds, frame.host);
+        self.follow_guide(pad, seconds, frame);
         self.update_widescreen_hold(pad, seconds, frame.host);
         self.update_exit_hold(pad, seconds, frame.host);
         self.update_resting_study(seconds, frame.host);
@@ -822,6 +838,29 @@ impl HandheldUi {
             }
             self.press(button, frame);
         }
+        // A Guide that opens the menu on its release has no press on this frame.
+        if std::mem::take(&mut self.guide_opens)
+            && self.screen == Screen::InGame
+            && !self.confirming
+        {
+            self.toggle_overlay(frame.host);
+        }
+    }
+
+    /// Guide in game (lot CONTROLLER P4): the console menu opens on its press, on the release
+    /// of a press alone when the pads have Hotkey combinations, or on a double press while a
+    /// shortcut is moved to Hotkey + control (`crate::input::hotkey::MenuRule`).
+    fn follow_guide(&mut self, pad: &PadState, seconds: f32, frame: &UiFrame<'_>) {
+        let guide = pad.is_held(PadButton::Menu) || pad.was_pressed(PadButton::Menu);
+        if self.screen != Screen::InGame {
+            self.guide.idle(guide);
+            self.guide_opens = false;
+            return;
+        }
+        let status = frame.input.hotkey_status();
+        let guide_is_hotkey = frame.input.bindings().hotkey_button() == HotkeyButton::Guide;
+        let rule = MenuRule::of(guide_is_hotkey, status);
+        self.guide_opens = self.guide.update(guide, status.combined, seconds, rule);
     }
 
     /// The widescreen button held: past [`WIDESCREEN_HOLD_SECONDS`] its settings open; let go
@@ -1025,13 +1064,13 @@ impl HandheldUi {
     /// Y in game (owner request): a short press switches between 2D and 3D; a hold shows the game
     /// in 2D seen head on, its picture filling the height of the view, as on a television. The
     /// camera is left alone: back in 3D, it has the angle and the zoom it had.
-    fn update_flat_view(&mut self, pad: &PadState, seconds: f32, host: &mut AppHost) {
+    fn update_flat_view(&mut self, held: bool, seconds: f32, host: &mut AppHost) {
         self.follow_head_on(host);
         if self.screen != Screen::InGame {
             self.flat_view = None;
             return;
         }
-        if pad.is_held(PadButton::Y) {
+        if held {
             let (held, acted) = self.flat_view.get_or_insert((0.0, false));
             *held += seconds;
             if *held >= CAMERA_KEEP_SECONDS && !*acted {
@@ -1067,14 +1106,14 @@ impl HandheldUi {
     }
 
     /// L2 in game: a hold keeps the camera, a short press puts it back.
-    fn update_camera_memory(&mut self, pad: &PadState, seconds: f32, host: &mut AppHost) {
+    fn update_camera_memory(&mut self, held: bool, seconds: f32, host: &mut AppHost) {
         let memory = &mut self.camera_memory;
         if self.screen != Screen::InGame {
             memory.held = None;
             memory.kept = false;
             return;
         }
-        if pad.is_held(PadButton::L2) {
+        if held {
             let held = memory.held.get_or_insert(0.0);
             *held += seconds;
             if *held >= CAMERA_KEEP_SECONDS && !memory.kept {
@@ -1325,8 +1364,11 @@ impl HandheldUi {
             }
             return;
         }
+        // Guide in game: `follow_guide` said whether this press opens the menu.
         if button == PadButton::Menu && self.screen == Screen::InGame {
-            self.toggle_overlay(frame.host);
+            if std::mem::take(&mut self.guide_opens) {
+                self.toggle_overlay(frame.host);
+            }
             return;
         }
         match self.screen {
@@ -1397,7 +1439,10 @@ impl HandheldUi {
             // X: the default view (owner request); Y and L2 are held buttons, followed by
             // `update_flat_view` and `update_camera_memory`.
             Screen::InGame => {
-                if button == PadButton::X {
+                if frame
+                    .input
+                    .console_button(ConsoleShortcut::DefaultView, button == PadButton::X)
+                {
                     frame
                         .host
                         .enqueue(Command::ResetView, CommandArgs::default());

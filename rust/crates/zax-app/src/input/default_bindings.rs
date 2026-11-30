@@ -272,6 +272,35 @@ pub fn handheld_gamepad_set() -> [(InputAction, PhysicalControl); 15] {
     ]
 }
 
+/// The pad shortcuts held with the Hotkey button a device's defaults have (lot CONTROLLER P4):
+/// the quick save on Hotkey + R1 and the quick load on Hotkey + L1. R1 and L1 alone stay the
+/// zoom: while the Hotkey is held they are the combination's alone.
+#[must_use]
+pub fn hotkey_gamepad_set() -> [(InputAction, PhysicalControl); 2] {
+    [
+        (
+            InputAction::QUICK_SAVE,
+            PhysicalControl::button(standard_gamepad::RIGHT_BUMPER).with_hotkey(true),
+        ),
+        (
+            InputAction::QUICK_LOAD,
+            PhysicalControl::button(standard_gamepad::LEFT_BUMPER).with_hotkey(true),
+        ),
+    ]
+}
+
+/// `set`, a default set of a device from before the Hotkey button, with the Hotkey shortcuts
+/// of [`hotkey_gamepad_set`] when the pad is a `standard` one.
+#[must_use]
+pub fn with_hotkey_shortcuts(mut set: BindingSet, standard: bool) -> BindingSet {
+    if standard {
+        for (action, control) in hotkey_gamepad_set() {
+            set.set_action(action, control);
+        }
+    }
+    set
+}
+
 /// A gamepad set: the standard defaults when `standard`, otherwise empty (a pad without a
 /// mapping reports raw indices, REQ-INP-021).
 #[must_use]
