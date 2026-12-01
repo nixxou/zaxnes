@@ -889,3 +889,144 @@ Open points:
   interface's Controls screen uses some): to prune in P6.
 - SPEC-10 (REQ-UI-203, the key configuration window; the menu's port entries) is not updated.
 - P6 (handheld / Android Controls screen) and P7 (libretro) are untouched.
+
+### P6 The console interface's Controls screen (2026-12-01)
+
+Commits: `769f200c` (the screen, its model, the old rows model and its texts gone, the tests),
+`3d9a6123` ("Auto: pad", the glyph test), `20b401bc` (names of the RawInput devices),
+`e766e351` (the devices table of the window), then this entry. Tests: the plan's test command
+plus `-p zax-gamedb -p zax-scripting`, 1978 passed, 0 failed (9 new in
+`zax-app/tests/handheld_controls_tests.rs`, 1 in `ui/fonts.rs`, 1 in `input/raw_names.rs`;
+`handheld_control_rows_tests.rs` is gone with the model it tested, `handheld_ui_tests` lost its
+capture test, redone on the new screen, `soft_reset_loop_tests` reads the shortcuts table);
+clippy has no warning in the files of the screen (those it still names in
+`handheld/mod.rs`, `handheld/options.rs` and `handheld/draw.rs` were there before).
+
+Where things are: the model in `ui/handheld/controls.rs` (`ControlsScreen`, no GPU needed), the
+drawing in `ui/handheld/draw.rs::draw_controls`. It owns a `ControlsModel` (`ui/controls.rs`),
+the same the desktop's window has, and only calls the P1 to P5 functions: nothing of the model
+was written twice.
+
+What is done:
+
+- **One screen**, behind the Controls row of the console interface's options (from the list of
+  games or from the in-game menu): a first list names the five sections (the game in play
+  beside "This game"); A opens a section, B comes back on its row, B again goes back to the
+  options. A section is a list of rows: Up/Down select, Left/Right step a value ("< value >",
+  which the pointer and a finger step by its halves), A changes, opens or captures, X empties,
+  Y puts the default back. The explanation of the selected row (the window's help lines and
+  tooltips) is shown under the list, and the hints at the bottom say what each button does on
+  that row.
+- **This game** (`Page::Game`): the console (Auto with what it gives, NES, Famicom, VS), each
+  port's device with the AUTO mark and its source under the list, "Port N driven by" (A opens
+  the section that sets it), the Four Score with its reason, "Why this choice" as a list of its
+  own (`Page::Why`: the five sources as titles, both ports under each, the retained one
+  marked, the VS. Zapper note), "Back to automatic for this game" (dimmed while nothing was
+  chosen). Without a game: one line saying so.
+- **Players and controllers**: player 1 and 2 (Auto with the pad it gives, each connected pad,
+  nobody), "The keyboard also plays player 1" only where a keyboard is read, the pause on an
+  unplugged pad, the priority of the pad types (Left or A raises a type, Right lowers it, the
+  selection follows; "Default priority" once it was changed), the devices found with their
+  role.
+- **Controller buttons**: the pad type (first shown: the type of the pad that plays; the
+  keyboard tab only where a keyboard is read), "Settings for" (every pad of the type / one
+  connected pad, whose changes are its exceptions, marked), the face layout and the left stick
+  (dimmed when the settings are one pad's or the type has no mapping), the eight NES buttons
+  (A captures), "Copy from another type" (Left/Right choose, A copies), the defaults of the
+  type or the exceptions of the pad removed.
+- **Accessories**: Zapper (port 2) / Second Zapper (port 1), then only what the aim mode uses:
+  the mode; for a stick the pad, both axes by number with their names, an inversion row for
+  each, "Detect the axes" whose value is the stick as it reads now (the live view, as
+  numbers) and the step of the detection while it runs, the dead zone (2 % a press), the speed
+  (relative only); for RawInput the device, the calibration and "Forget the calibration"; the
+  zone, the sight; the triggers of each action (A captures, X removes, "add" while there are
+  fewer than two), the default triggers of the mode, "Test in full screen" (the window's own
+  screen, which the menu button also leaves), and the step-2 line greyed.
+  **RawInput is only offered on Windows** (`aim_modes`: or when the Zapper is already on it);
+  on Android the system pointer mode is the finger, which is what its help line says.
+- **Shortcuts**: the Hotkey button (with the fixed rule and how the console menu opens now
+  under the list), the pad column (a type, a connected pad), then the six groups: each
+  shortcut with its pad controls, "(held)", "(fixed)" for the console's own buttons (dimmed),
+  "(moved)" on those an accessory moves, the full badge ("Guide + R2 in this game" / "in Zapper
+  games") and, where a keyboard is read, its keys under the list. A captures the pad control
+  (Hotkey held + control is a combination), X empties it, Y puts the default back.
+- **The capture** is the window's (`ControlsModel::begin`, `DeviceCapture`): its message takes
+  the place of the list (what is bound, the seconds left, what is listened to, the Hotkey
+  line); a control someone else has shows who, and A is "Keep and move", X "Try again", B
+  "Cancel". While it listens no button of the screen acts; the menu button gives it up, except
+  when Guide is the Hotkey of a combination being captured (then only the 5 s wait, or Escape).
+  The press that ends a capture is not a press of the screen, and the game and the shortcuts
+  are silent until it is released (`hold_for_capture`), as for the window.
+- **Gone**: `ui/handheld/control_rows.rs` (the rows model of the old key configuration window)
+  and its tests; the texts nothing uses any more (`keys.section.*`, `window.key_config`,
+  `column.{action,keyboard,gamepad}`, `button.{stop_binding,reset_bindings}`,
+  `hint.{press_a_control,click_a_cell}`, `value.no_gamepad`, `handheld.controls.player`,
+  `menu.port*`) with their `keys.rs` constants and `text.rs` functions; the hints of the old
+  screen in `handheld/layout.rs`. `RebindingSession` stays in the input layer (its SPEC-08 tests
+  are in `input_binding_tests`), with no interface using it any more.
+- 26 texts `controls.handheld.*` in both languages; the rest are the window's.
+
+The three fixes asked during the phase (owner's screenshot of the window):
+
+1. "Auto ? Xbox 360 Controller": the arrow of `controls.player.auto` is not in the font atlas
+   (`fonts.rs::GLYPH_RANGES`); it is "Auto: pad" / "Auto : pad" now. It was the only such
+   character of the controls' texts; a test (`fonts.rs`) checks every `controls.*` and
+   `notice.*` text against the ranges baked.
+2. A RawInput device without a product name was shown by its path. `input/raw_names.rs`:
+   "Mouse or touchpad (PS/2)" for the ACPI `PNP0F..` devices, "RawInput mouse n" for the others
+   (n: the rank among the nameless ones), "RawInput mouse" for one that is unplugged; used by
+   the devices found, the device combo of a Zapper, the device tags of the triggers and of the
+   capture dialog, and the notices. The path is the tooltip of the name in the devices table
+   (it already was in the combo).
+3. The devices table: type, role and Test columns as wide as what they hold, the name takes the
+   rest of the width and wraps.
+
+Choices made here, to confirm or change:
+
+1. **The console mode of the desktop shows this screen** instead of leaving for the window (the
+   P5a behaviour). The console mode is the pad's interface (a television, a pad in hand): being
+   thrown to a mouse-and-keyboard window by one row was the only place where it gave way.
+   The window is still one press away: the sections' list has a sixth row there, "Controls
+   window of the desktop...", which does what the Controls row did (`DesktopRequest::Controls`).
+   `tools.key_config`, `ui.show_controls` and `ui.show_shortcuts` still open the window.
+2. **The keyboard is read-only on this screen**: the keys of a shortcut are shown, the
+   keyboard tab of the buttons captures a key (it is there where a keyboard is read), but the
+   shortcuts' keys are changed in the window. "Where a keyboard is read" is
+   `UiFrame::keyboard.is_some()`, which the application always gives today: see the open points.
+3. **No device test and no search** on this screen: the pad that would be tested is the one
+   that goes through the list, and a search needs a keyboard.
+4. **The pointer never is the captured control here** (a click or a tap selects rows and
+   hints), so a mouse button cannot be given to a trigger from this screen; a RawInput device's
+   button can (it is read apart from the pointer).
+5. **AUTO, "(exception)" and "(moved)" are written after the value** ("< Zapper > AUTO"): the
+   list's badges are fixed texts, and the value has to start with "<" for the pointer.
+6. **Destructive rows act on one press** (defaults of a type, exceptions removed, back to
+   automatic, default priority, default triggers), as the Reset row of the options does.
+7. **A row that cannot be changed stays selectable, dimmed, and says why** under the list (no
+   pad of the type connected, belongs to the type, nothing chosen, fixed button).
+8. `HandheldUi::draw` takes the frame mutably now (the aim test samples the Zapper).
+9. A nameless RawInput device that is unplugged loses its rank ("RawInput mouse"), the list
+   that ranks them no longer holding it.
+
+Open points:
+
+- **Not built or run on Android, nor on a handheld, nor in the running application**: only the
+  automated tests ran (the models, and every list, the capture and the aim test drawn through
+  the headless Dear ImGui harness at 640x480, 720x480 and 720x720 in both languages). Layout
+  by eye, the wrapping of long values on a 640 px screen, the note's room under long lists and
+  the feel of the capture with a real pad are unverified. No `--ui-shots` run: the handheld
+  plan still photographs the screen once (its sections' list), not each section.
+- **Android**: nothing Android-specific was written. A touch-only device (no pad in the hub)
+  can set everything but cannot capture a NES button or a pad shortcut (the virtual pad is not
+  a pad type, P1's open point): those rows are dimmed with "No pad of this type is connected".
+  Whether the application gives a keyboard on Android (and so shows the keyboard rows there)
+  was not checked on a device.
+- The aim test and the calibration are the window's screens: their strip still says "Escape,
+  or View + Menu on a pad"; on this screen the menu button leaves too. View + Menu held one
+  second is also the exit combination of a handheld: a short press leaves the test first.
+- The device rows of "Players and controllers" do not show the path of a RawInput device (the
+  note under the list holds its type).
+- The U+2212 minus sign of a few older texts (`cmd.audio.volume_down`, the bend and speed
+  details) is not in the font atlas either: outside this lot, not touched.
+- SPEC-10 (the handheld Controls screen, REQ-UI-203) is not updated.
+- P7 (libretro) is untouched.
