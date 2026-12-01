@@ -1140,3 +1140,141 @@ Open points:
   and name no light-gun control.
 - `zaxnes_libretro.info` is untouched (`display_version` is bumped at release time only).
 - The Android, web and Linux builds of the core were not built here (Windows only).
+
+### Signatures: pad signatures in the priority list (2026-12-02)
+
+Commits: `83c89a81` (what the system says of each pad, the SDL device tied to its XInput slot),
+`288ae65a` (the list of entries, the criteria, "never reached", `input.json`), `4dc27781` (the
+window's list and Advanced area, the console screen, the texts, `pad_probe`, the tests), then
+this entry. Tests: the plan's test command plus `-p zax-gamedb -p zax-scripting -p zax-ports`,
+2024 passed, 0 failed (18 new in `zax-app/tests/pad_signature_tests.rs`, 10 in `zax-platform`
+`input/pad_facts.rs`, 1 in `pad_type.rs`; one assertion of `handheld_controls_tests` follows the
+new read-only row). Clippy has no warning in the files touched.
+
+The owner's rule is the model: **the priority list is read top to bottom and the first entry
+that matches a pad takes it**. An entry is a pad type or a signature.
+
+What exists now:
+
+- **Facts** `zax_platform::input::PadFacts` (`input/pad_facts.rs`): name, SDL vendor / product /
+  revision, GUID, path, mapped, pad type, SDL player index, and `xinput: Option<XInputFacts>`
+  (slot, sub-type, real ids, `probably_virtual`). What the system did not give is `None` (an
+  empty GUID), never a zero: SDL ids both zero are unknown ids. `GamepadDevice::facts()` gives
+  them (default: name, mapping and type only, so every other device and every fake pad of the
+  older tests is unchanged); the SDL pads fill them when the hub reopens its devices. Tests
+  inject them: `FakeGamepad::with_facts(&facts)` in `tests/common`, the facts built with
+  `PadFacts::from_sdl` and `pad_facts::link_xinput(&mut pads, &[XInputSlot { .. }])`.
+- **SDL device -> XInput slot** (`pad_facts::link_xinput`, documented at the top of the file;
+  checked against the SDL 2.26.4 sources the build bundles):
+  1. SDL's own XInput backend: byte 14 of the GUID is `'x'` (byte 15 the sub-type), the path is
+     `XInput#<slot>`, and `SDL_JoystickGetDevicePlayerIndex` is the XInput user index
+     (`WINDOWS_JoystickGetDevicePlayerIndex`). The slot is exact (the path first, the player
+     index otherwise).
+  2. Any other SDL driver (RAWINPUT, which is what SDL 2.26 uses for Xbox pads by default, and
+     HIDAPI: their player index says nothing of XInput, `RAWINPUT_JoystickGetDevicePlayerIndex`
+     returns -1 or SDL's own numbering): by the USB ids, when as many mapped SDL pads as XInput
+     slots report the same real vendor and product and those slots have one sub-type. One pad:
+     the slot number is known. Several identical pads: sub-type and ids known, slot number
+     unknown (`slot: None`).
+  Anything else stays unknown (`xinput: None`): a slot whose real ids the hidden call did not
+  give and that SDL reads through RAWINPUT cannot be tied.
+  `probably_virtual` is `Some` only when the slot's ids are known: the Xbox 360 ids
+  (`045E:028E`) while another SDL pad with known ids that is not one is plugged in.
+- **Signature** `zax_app::input::pad_signature`: `PadSignature { name, criteria }`,
+  `SignatureCriteria` (SDL vendor, product, revision; SDL name contains, ignoring case; GUID
+  equals or contains; XInput real vendor, real product, sub-type; probably virtual yes / no).
+  All the criteria set must match, each against a known fact; a signature without a criterion
+  matches no pad. `PriorityEntry::{Type, Signature}`, `rank_of(entries, device)` (the first
+  entry that matches), `normalised`, `never_reached`.
+- **Bindings**: `InputBindings::auto_entries()` (the mixed list), `set_auto_entries`,
+  `default_auto_entries()`; `auto_priority()` still gives the pad types alone (now a `Vec`) and
+  `set_auto_priority(types)` still sets a list of types (it drops the signatures: only the
+  former tests and "no list" use it). `GamepadAssignment::assign_by_priority` ranks each free
+  pad by `rank_of`.
+- **`input.json`** (schema 2, nothing else changed): an entry of `autoPriority` is a string (a
+  pad type, as before) or an object: `signature` (its name) and the criteria set, all optional:
+  `sdlVendor`, `sdlProduct`, `sdlRevision`, `xinputVendor`, `xinputProduct` (four hexadecimal
+  digits, `0x` accepted on reading), `nameContains`, `guidEquals` or `guidContains`,
+  `xinputSubType` (its XInput name, a number for a sub-type without one), `probablyVirtual`.
+  A file without objects reads as before; a criterion that cannot be read is not set; a
+  signature left without any is dropped.
+- **Window**, "Joueurs et manettes" (`ui/controls/signatures.rs` the model,
+  `ui/zax_ui/controls/signatures.rs` the drawing): the priority list shows every entry with its
+  arrows; a signature shows "Signature : name", its criteria in one line, "Modifier" and
+  "Supprimer"; an entry never reached shows "jamais atteinte : <entree> au-dessus l'attrape"
+  in orange. Under it the area "Avance : signatures de pad" (open from the start once a
+  signature exists): what a signature is, the combo of the detected pads (two identical pads
+  are two lines), every fact of the one chosen ("inconnu" for what is not known), "Creer une
+  signature". The draft: the facts of the pad, the name, a tick and a value per criterion
+  (prefilled from the pad), "Correspond maintenant a : ..." (the connected pads the ticked
+  criteria match, live) or why it cannot be kept (no name, nothing ticked, an id that is not
+  hexadecimal), "Inserer en haut de la liste" / "Enregistrer" (an edited signature stays at its
+  rank), "Annuler". "Priorite par defaut" puts the types back in the device's order and keeps
+  the signatures, on top.
+- **Console screen**: the priority rows show the signatures ("6. Signature: name"), Left /
+  Right move them, X deletes a signature (a hint says so; a pad type is not deleted), a row
+  never reached has the badge "JAMAIS ATTEINTE" and its note says who catches it and what the
+  signature asks. A read-only row "Signatures de pad: n dans la liste" says they are created in
+  the Controls window of the desktop version.
+- **`pad_probe`** prints, after the SDL joysticks and the XInput slots, which SDL device goes
+  with which slot as the program ties them. Run here with one pad: "Xbox 360 Controller"
+  (`045E:028E`, SDL RAWINPUT driver, GUID byte 14 `r`, player index 0) tied to slot 1 by its
+  ids, type Xbox, not virtual.
+- Texts: 59 keys (`controls.signature.*`, `controls.criterion.*`, `controls.fact.*`,
+  `controls.priority.{signature,never,never.badge}`), English and French; `controls.priority`
+  now reads "Priority of the pads" and its help says the list is read from the top.
+
+Choices made here, to confirm or change:
+
+1. **A signature only ranks.** The pad plays with the bindings of its pad type and its own
+   exceptions; a signature has no binding set (a set per signature would need a third layer
+   between the type and the pad in the bindings, the schema and the "Touches des manettes"
+   tabs). Its only effect is who is player one and two under Auto.
+2. **A mapped pad XInput serves is typed "Xbox / XInput"**, whatever its name (an 8BitDo pad in
+   its XInput mode read through RAWINPUT was Nintendo by its name; it is Xbox now, which is
+   what the type's label says and what its buttons are numbered like). This is also what makes
+   the "never reached" rule sound for XInput criteria. A pad `input.json` already remembers
+   under another type keeps the bindings of that type (the bindings never re-type a known
+   pad): only its rank in the list and its type in the devices table follow. To check on a
+   real 8BitDo pad.
+3. **"Never reached" is only said when certain** (`never_reached`): a signature is flagged
+   when a signature above asks nothing it does not ask at least as strictly, or when every pad
+   type its pads may have is an entry above. An XInput criterion leaves one type (Xbox), so
+   such a signature under "Xbox / XInput" is flagged, with that entry named. A signature
+   without an XInput criterion may match a raw joystick (no criterion tells a mapped pad) or a
+   pad XInput serves, so it is flagged only when the unmapped type and Xbox are above too: a
+   signature by SDL ids placed under "PlayStation" is in practice useless and is **not**
+   flagged. Adding a "mapped: yes / no" criterion would let the rule say it; not done (not in
+   the list of criteria asked).
+4. **One list, not two**: the mixed list is the priority list of the section, not a second
+   copy inside "Avance"; "Avance" holds the creation. The draft is drawn under the area even
+   when it is folded, so that "Modifier" always shows something.
+5. **A signature lives in the list**: deleting its entry deletes it; there is no separate
+   store of signatures out of the list. Names need not be unique.
+6. **Prefill**: the values of every criterion are the pad's; ticked by default are SDL's vendor
+   and product when SDL reports them, else the slot's real vendor and product, else the
+   sub-type, else the name.
+7. **Moving or deleting an entry gives up the draft** being edited (its rank would be stale).
+8. **Creation is desktop-only**; the console screen moves, deletes and warns.
+
+Open points:
+
+- **Real hardware**: only one pad was at hand (the probe's line above). Not checked: SDL's
+  XInput backend path (it is only used when SDL's RAWINPUT driver is off or fails), a DS4 with
+  DS4Windows / Steam Input and its virtual pad ("probably virtual" yes), a hidden physical pad
+  (HidHide: no other pad is seen, so the virtual pad is not flagged), two identical pads, an
+  arcade stick or a wheel sub-type, an 8BitDo pad in XInput mode (choice 2), Linux and Android
+  (no XInput: the XInput criteria never match there, the SDL ones do). `pad_probe` shows what
+  the program would tie.
+- The window was drawn through the headless Dear ImGui harness only (both languages, the list,
+  the area, a draft from each kind of pad, an edited one, a draft that cannot be kept); sizes
+  and wrapping are unverified by eye, no `--ui-shots` capture was made.
+- Two identical pads still share one identity for the assignment (P1, choice 7): a signature
+  that matches one of them and not the other ranks that one, but the player holds "the
+  identity", so which of the two plays is still the first found.
+- A pad that holds a player is not taken from it by a pad of a higher entry plugged in later
+  (P1's rule, unchanged), and the pad a player used last comes back first at start-up: a new
+  signature shows its effect when the pads are given again (next start, or the pad replugged).
+- The facts are read when a pad is plugged or unplugged; "probably virtual" is therefore as of
+  the last change of the pad list.
+- SPEC-08 / SPEC-09 are not updated for the entries of `autoPriority`.
