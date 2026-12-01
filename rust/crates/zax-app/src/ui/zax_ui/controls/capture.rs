@@ -30,12 +30,14 @@ pub(super) fn mouse_bits(ui: &Ui) -> u8 {
 /// The `RawInput` devices with the buttons each holds.
 pub(crate) fn raw_buttons(frame: &mut UiFrame<'_>) -> Vec<RawButtons> {
     let mice = frame.host.zapper_aimer.raw_mice();
-    mice.devices()
-        .into_iter()
+    let devices = mice.devices();
+    devices
+        .iter()
         .map(|device| RawButtons {
             buttons: mice.buttons(&device.id).unwrap_or(0),
-            id: device.id,
-            name: device.name,
+            id: device.id.clone(),
+            // The name the dialog shows as the device tag: never the path.
+            name: crate::input::raw_names::of(&device.id, &devices),
         })
         .collect()
 }

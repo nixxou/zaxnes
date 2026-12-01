@@ -2507,4 +2507,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("controls.handheld.driver.help", "A opens {0}, where this is set."),
     ("controls.handheld.why.help", "What each of the five sources says of each port, strongest first."),
     ("controls.handheld.reset.nothing", "Nothing was chosen for this game: everything is automatic."),
+    ("controls.raw.ps2", "Mouse or touchpad (PS/2)"),
+    ("controls.raw.numbered", "RawInput mouse {0}"),
+    ("controls.raw.unnamed", "RawInput mouse"),
 ];

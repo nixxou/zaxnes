@@ -958,7 +958,7 @@ fn the_pad_and_axis_choices_name_what_they_are() {
     config.raw_device = "old-gun".to_owned();
     let (selected, choices) = accessories::raw_choices(&config, &devices);
     assert_eq!(
-        vec!["Every gun and mouse", "Gun", "old-gun (unplugged)"],
+        vec!["Every gun and mouse", "Gun", "RawInput mouse (unplugged)"],
         choices
             .iter()
             .map(|(_, name)| name.as_str())

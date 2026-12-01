@@ -2496,4 +2496,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("controls.handheld.driver.help", "A ouvre {0}, où cela se règle."),
     ("controls.handheld.why.help", "Ce que dit chacune des cinq sources pour chaque port, la plus forte d'abord."),
     ("controls.handheld.reset.nothing", "Rien n'a été choisi pour ce jeu : tout est automatique."),
+    ("controls.raw.ps2", "Souris ou pavé tactile (PS/2)"),
+    ("controls.raw.numbered", "Souris RawInput {0}"),
+    ("controls.raw.unnamed", "Souris RawInput"),
 ];

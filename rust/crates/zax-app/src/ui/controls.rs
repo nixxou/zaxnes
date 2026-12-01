@@ -752,7 +752,8 @@ pub fn device_rows(bindings: &InputBindings, inputs: &DeviceInputs<'_>) -> Vec<D
         rows.push(DeviceRow {
             kind: DeviceKind::RawMouse,
             id: device.id.clone(),
-            name: device.name.clone(),
+            // Never its path: a device without a name of its own is shown as what it is.
+            name: crate::input::raw_names::of(&device.id, raw),
             type_name: text("controls.type.mouse"),
             roles: Vec::new(),
         });

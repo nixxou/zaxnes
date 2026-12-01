@@ -12,6 +12,7 @@ use zax_platform::input::{
 };
 
 use super::capture::{aiming_identity, mouse_button_name, zapper_action_name};
+use crate::input::raw_names;
 use crate::input::gamepad_assignment::GamepadAssignment;
 use crate::input::zapper_aim::{self, AimFrame, AimTarget, RawDevices, ZapperAim, ZapperAimer};
 use crate::input::zapper_config::{
@@ -242,7 +243,8 @@ pub fn detection_text(step: DetectionStep) -> String {
 
 /// The choices of the RawInput device combo of `config`, and the rank of the one in force:
 /// every mouse and gun together, each device found, and the device chosen when it is not there.
-/// Each as its path (empty for all of them) and its name.
+/// Each as its path (empty for all of them) and its name, which is never the path
+/// ([`crate::input::raw_names`]): the path is for a tooltip.
 #[must_use]
 pub fn raw_choices(
     config: &ZapperConfig,
@@ -252,13 +254,16 @@ pub fn raw_choices(
     choices.extend(
         devices
             .iter()
-            .map(|device| (device.id.clone(), device.name.clone())),
+            .map(|device| (device.id.clone(), raw_names::of(&device.id, devices))),
     );
     if !config.raw_device.is_empty() && !devices.iter().any(|device| device.id == config.raw_device)
     {
         choices.push((
             config.raw_device.clone(),
-            text_with("controls.player.unplugged", &[&config.raw_device]),
+            text_with(
+                "controls.player.unplugged",
+                &[&raw_names::of(&config.raw_device, devices)],
+            ),
         ));
     }
     let selected = choices
@@ -295,9 +300,7 @@ fn raw_tag(path: &str, raw: &[RawMouseInfo]) -> String {
     if path.is_empty() {
         return text("controls.zapper.raw.all");
     }
-    raw.iter()
-        .find(|device| device.id == path)
-        .map_or_else(|| path.to_owned(), |device| device.name.clone())
+    raw_names::of(path, raw)
 }
 
 fn player_tag(player: usize) -> String {

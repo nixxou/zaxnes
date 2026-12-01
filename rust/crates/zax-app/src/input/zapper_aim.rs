@@ -143,7 +143,7 @@ pub fn aim_device(
             .iter()
             .find(|device| device.id == config.raw_device)
         {
-            Some(device) => AimDevice::Raw(Some(device.name.clone())),
+            Some(device) => AimDevice::Raw(Some(super::raw_names::of(&device.id, raw.devices))),
             // The list is not known yet: the device is taken to be there.
             None if raw.devices.is_empty() => AimDevice::Raw(Some(String::new())),
             None => AimDevice::Missing,
