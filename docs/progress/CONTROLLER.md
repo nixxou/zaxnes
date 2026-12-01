@@ -1030,3 +1030,113 @@ Open points:
   details) is not in the font atlas either: outside this lot, not touched.
 - SPEC-10 (the handheld Controls screen, REQ-UI-203) is not updated.
 - P7 (libretro) is untouched.
+
+### P7 libretro (2026-12-01)
+
+Commits: `5babb925` (the ports' resolver in its own crate), `cb048a18` (the core's ports, the
+light gun, the tests), then the README and this entry. Tests: the plan's test command plus
+`-p zax-gamedb -p zax-scripting -p zax-ports`, 1994 passed, 0 failed (15 new in
+`zax-libretro/tests/port_tests.rs`, 1 in `zax-libretro/src/ffi.rs`; the two of
+`game_ports.rs` moved with it to `zax-ports`); clippy on `zax-libretro` and `zax-ports` has no
+new warning (the one it names, `profiles.rs:208`, was there before).
+
+What was already there before this phase (lots LIBRETRO / LIBRETRO-MORE): two device types per
+port (NES pad, Zapper as the plain `RETRO_DEVICE_LIGHTGUN`), `retro_set_controller_port_device`,
+the light gun read per port (`SCREEN_X/Y`, `IS_OFFSCREEN`, `TRIGGER`, `RELOAD`), its place
+mapped to the NES pixel through the part of the picture shown (the overscan cut) in 2D and
+through the camera in 3D (`ThreeD::aim`, `zax_render::zapper::try_aim_bent`, each eye in side
+by side), the crosshair option (`zaxnes_zapper_crosshair`). No pointer path
+(`RETRO_DEVICE_POINTER`) ever existed, so there is none to keep. P7 adds Auto, Nothing, the
+automatic choice, the profile's request, and the tests.
+
+What is done:
+
+- **`zax-ports`**, a new crate: the P3 resolver moved as it was (`PortSource`, `PortInputs`,
+  `PortPlan`, `resolve`, `core_type`, `device_of`, `is_japanese`, the VS. Zapper note of P4).
+  It depends on `zax-core-api`, `zax-gamedb`, `zax-nes` and `zax-settings`, which the libretro
+  core already had; `zax_app::emulation::game_ports` is now `pub use zax_ports::*`, so nothing
+  of the application changed. Neither `zax-gamedb` nor `zax-core-api` could hold it (it needs
+  `zax_nes::vs::VsWiring` and `zax_settings::games::GamePorts`).
+- **Devices per port** (`zax-libretro/src/ports.rs`, `PORT_DEVICES`, declared by
+  `ffi::declare_controllers`): **Auto** = `RETRO_DEVICE_JOYPAD` (what a frontend plugs into a
+  port nobody chose a device for, hence the default), **NES pad** =
+  `RETRO_DEVICE_SUBCLASS(JOYPAD, 0)` (`0x101`), **Zapper** = `RETRO_DEVICE_SUBCLASS(LIGHTGUN, 0)`
+  (`0x104`), **Nothing** = `RETRO_DEVICE_NONE` (the core's `ControllerPortType::Empty`).
+  `ports::choice_of(device)` turns the frontend's device into the *player's choice* of the
+  resolver (`None` for Auto); a plain light gun (`4`, what the core declared before, which a
+  frontend's saved setting may still hold) is still the Zapper; a device the core never
+  declared leaves the port on Auto.
+- **`retro_set_controller_port_device`** -> `Core::set_port_device(port, Option<PortDevice>)`,
+  in force at once, during play too (the frontend's choice is also kept for the next game
+  loaded, as before). `Core::port_plan()` is the application's plan (`zax_ports::resolve`):
+  the frontend's device > the VS. System cabinet (two controllers, a gun cabinet included, with
+  P4's note) > `zax_gamedb::expansion(data_crc)` (Zapper on port 2, two Zappers) > the 3dSen
+  profile's `Setting:SetInputType` > two controllers. `Core::port_types()`, `zappers()` (now
+  read from the console's ports), `chosen_devices()`. The frontend's log says it at each load
+  ("port 1: NES pad (the game database), port 2: Zapper (the game database)").
+- **The profile** (the core runs the 3D profiles' scripts): `Setting:SetInputType` used to plug
+  the console's ports straight away. It is now recorded (`ThreeD::ports_asked`) and only plugs
+  the ports no stronger source holds (`ThreeD::set_port_locks`, the plan's `locks()`), as the
+  application's session does; `Setting:GetInputType` reads the device really plugged.
+- **A state** carries the port types of when it was made (rewind, run-ahead, a slot): after
+  `Core::load_state` the ports are put back as the plan gives them now.
+- **The light gun**: `ports::Gun { x, y, offscreen, trigger, reload }` (`point()`, `pulls()`),
+  read per port by `ffi::aim_zappers` with the base class `RETRO_DEVICE_LIGHTGUN`. `SCREEN_X/Y`
+  (-0x7fff to 0x7fff of the game's viewport) is 0 to 1 across the picture the core shows, which
+  in 2D is the console's picture less the sides the overscan options cut
+  (`Core::shown_area`): the NES pixel is `left + floor(x * width shown)`, so the viewport's
+  corners are the first and last pixels shown. One fix: the far edge (0x7fff) gave the pixel
+  past the last one (256, 240), it is now the last pixel shown. `IS_OFFSCREEN` or `RELOAD`: no
+  light; `RELOAD` also pulls the trigger (a shot off the screen); the AUX buttons, Start,
+  Select and the gun's d-pad are not read. In 3D nothing changed: the same 0 to 1 point goes
+  through the camera (and through the eye it falls in, side by side), and the crosshair is
+  drawn at that point. `Core::zapper_aim(port)` gives the NES pixel aimed at (tests).
+- **No core option added, no hotkey**: the crosshair option already existed; the aim zone of
+  the application (visible picture / whole picture / window) has no meaning here, the
+  frontend's viewport being the visible picture.
+- README of the core: the four devices and what Auto follows.
+
+Choices made here, to confirm or change:
+
+1. **Auto is the plain RetroPad's identifier** (`RETRO_DEVICE_JOYPAD`), not a subclass: a port
+   the player never touched is then on Auto with no setting to change. The side effect: a
+   frontend setting saved as "RetroPad" by an older build of the core now means Auto (Duck Hunt
+   gets its Zapper on port 2 where it had a pad). FCEUmm does the same, from memory (not
+   checked against its source here).
+2. **The frontend's device is the resolver's "player" source**: it wins over the cabinet, the
+   database and the profile, port by port. There is no per-game memory in the core: the
+   frontend keeps its device per core, per content folder or per game (its own overrides).
+3. **A VS. Zapper cabinet keeps two controllers on Auto** (P4's rule, same function); "Zapper"
+   chosen in the frontend still plugs the NES Zapper, which such a game does not read.
+4. **The console of the plan is not used** by the core (`japanese: false`, no console choice):
+   it changes nothing in this lot beyond the VS wiring, which the image decides.
+5. **A Zapper game of the database loses player two's pad on Auto** (P3's choice 3: Bayou
+   Billy, Operation Wolf...): "NES pad" on port 2 in the frontend gives it back.
+6. `zax-ports` rather than a module of `zax-gamedb`: the database crate stays free of
+   dependencies.
+
+Open points:
+
+- **Not run in RetroArch or any frontend** (none can be driven from here): the Device Type
+  list as the frontend shows it, the subclass identifiers accepted and saved, whether the
+  frontend serves the light gun of a port left on "Auto" (the RetroPad) without the player
+  choosing "Zapper" for it (not verified in RetroArch's source or documentation; if it does
+  not, the player has to choose "Zapper" for the port, which works either way; the mouse or
+  gun of port 2 is the frontend's setting), a real gun (Sinden, GUN4IR), the touch screen as a light gun, the crosshair on
+  screen. Only the automated tests ran: the core's functions, and the C entry points
+  (`declare_controllers`, `retro_set_controller_port_device`, the light gun through an
+  `input_state` callback) with a test's own frontend callbacks.
+- The frontend is not told what Auto chose other than by the log: its Controls menu still
+  shows "Auto" (libretro has no way to push a device back to the frontend). A notification on
+  screen ("Duck Hunt: Zapper on port 2") could be added with `SET_MESSAGE`; not done.
+- No `RETRO_DEVICE_POINTER` or mouse fallback: a frontend that maps no light gun for a port
+  gives a Zapper that never sees light. RetroArch maps the mouse and the touch screen to its
+  light gun itself.
+- A Famicom 3D System game shown as its two eyes side by side (2D, `zaxnes_sbs_famicom`) takes
+  the gun's place across the doubled picture: no such game uses a Zapper.
+- With an HD pack the aim is still read in NES pixels (as before); the crosshair is not drawn
+  on the pack's picture (as before).
+- The input descriptors still name the eight pad buttons of both ports whatever the device,
+  and name no light-gun control.
+- `zaxnes_libretro.info` is untouched (`display_version` is bumped at release time only).
+- The Android, web and Linux builds of the core were not built here (Windows only).

@@ -14,7 +14,14 @@ frontends.
 - The battery RAM (`.srm`), and **RetroAchievements**: the core declares its memory map (the
   console's 2 KiB at `$0000`, the cartridge's work RAM at `$6000`, battery or not, the Disk
   System's 32 KiB up to `$DFFF`) and that it supports achievements.
-- Sound at 48 kHz, two NES pads, the Zapper.
+- Sound at 48 kHz, two NES pads, the Zapper. Each port's device is chosen in the frontend
+  (RetroArch: Quick Menu > Controls > Port N Controls > Device Type): **Auto** (the default),
+  **NES pad**, **Zapper**, **Nothing**. Auto follows the game: a VS. System cabinet's two
+  sticks, then the game database (Duck Hunt and the other Zapper games get their Zapper on
+  port 2, Chiller two), then what a 3dSen profile asks, then two pads. The Zapper is the
+  frontend's light gun of that port (its mouse, a gun, a touch screen, as the frontend maps
+  them): where it points on the picture, its trigger, and its reload button as a shot off the
+  screen. Key mapping and hotkeys are the frontend's.
 - **Famicom Disk System** images (`.fds`, `.qd`), with the BIOS `disksys.rom` (8 KiB, which you
   supply) in the RetroArch system folder. The frontend's disk menu (Quick Menu > Disc Control)
   opens the drive and turns the disk over: each side of a disk is one "disc", labelled
