@@ -46,9 +46,9 @@ const OPTION_VALUES_MAX: usize = 128;
 
 const PIXEL_FORMAT_XRGB8888: c_uint = 1;
 const HW_CONTEXT_OPENGL_CORE: c_uint = 3;
-const DEVICE_JOYPAD: c_uint = 1;
-/// `RETRO_DEVICE_LIGHTGUN`, the device type of the Zapper.
-const DEVICE_LIGHTGUN: c_uint = 4;
+const DEVICE_JOYPAD: c_uint = crate::ports::DEVICE_JOYPAD;
+/// `RETRO_DEVICE_LIGHTGUN`, the device class the Zapper is read from.
+const DEVICE_LIGHTGUN: c_uint = crate::ports::DEVICE_LIGHTGUN;
 const ENVIRONMENT_SET_CONTROLLER_INFO: c_uint = 35;
 const ENVIRONMENT_SET_MEMORY_MAPS: c_uint = 0x24 | 0x1_0000;
 const ENVIRONMENT_SET_SUPPORT_ACHIEVEMENTS: c_uint = 0x2A | 0x1_0000;
@@ -224,6 +224,7 @@ struct OptionsV2 {
 
 /// `struct retro_controller_description`.
 #[repr(C)]
+#[derive(Clone, Copy)]
 struct ControllerDescription {
     desc: *const c_char,
     id: c_uint,
@@ -633,26 +634,34 @@ fn package_disk(image: &[u8], qd: bool) -> Result<Vec<u8>, String> {
     zax_nes::rom::package_fds(image, &bios, qd)
 }
 
-/// The device types a port offers. The frontend keeps a pointer to them: static.
-struct PortTypes([ControllerDescription; 2]);
+/// The device types a port offers (`ports::PORT_DEVICES`). The frontend keeps a pointer to
+/// them: static.
+struct PortTypes([ControllerDescription; crate::ports::PORT_DEVICES.len()]);
 // SAFETY: read-only data, pointers to static C strings.
 unsafe impl Sync for PortTypes {}
-static PORT_TYPES: PortTypes = PortTypes([
-    ControllerDescription {
-        desc: c"NES pad".as_ptr(),
-        id: DEVICE_JOYPAD,
-    },
-    ControllerDescription {
-        desc: c"Zapper".as_ptr(),
-        id: DEVICE_LIGHTGUN,
-    },
-]);
+static PORT_TYPES: PortTypes = PortTypes({
+    let mut types = [ControllerDescription {
+        desc: std::ptr::null(),
+        id: 0,
+    }; crate::ports::PORT_DEVICES.len()];
+    let mut at = 0;
+    while at < types.len() {
+        let (name, id) = crate::ports::PORT_DEVICES[at];
+        types[at] = ControllerDescription {
+            desc: name.as_ptr(),
+            id,
+        };
+        at += 1;
+    }
+    types
+});
 
-/// Declares the two ports' devices: a pad, or the Zapper.
+/// Declares the two ports' devices: Auto (the game decides), a pad, the Zapper, nothing.
 fn declare_controllers() {
+    #[allow(clippy::cast_possible_truncation)] // Four devices.
     let port = || ControllerInfo {
         types: PORT_TYPES.0.as_ptr(),
-        num_types: 2,
+        num_types: PORT_TYPES.0.len() as c_uint,
     };
     let mut ports = [
         port(),
@@ -669,32 +678,62 @@ fn declare_controllers() {
     }
 }
 
-/// Plugs into `core` the devices the frontend chose.
+/// Plugs into `core` the devices the frontend chose; its "Auto" leaves a port to the game.
 fn plug_devices(core: &mut Core) {
     let devices = *PORT_DEVICES.lock().unwrap_or_else(PoisonError::into_inner);
     for (port, device) in devices.iter().enumerate() {
-        core.set_zapper(port, *device == DEVICE_LIGHTGUN);
+        core.set_port_device(port, crate::ports::choice_of(*device));
     }
 }
 
+/// Says in the frontend's log what each port holds and where that comes from.
+fn log_ports(core: &Core) {
+    use zax_ports::{PortDevice, PortSource};
+    let plan = core.port_plan();
+    let line = plan
+        .ports
+        .iter()
+        .enumerate()
+        .map(|(port, sourced)| {
+            let device = match sourced.value {
+                PortDevice::Controller => "NES pad",
+                PortDevice::Zapper => "Zapper",
+                PortDevice::Nothing => "nothing",
+            };
+            let source = match sourced.source {
+                PortSource::Player => "the frontend's device",
+                PortSource::VsCabinet => "the VS. System cabinet",
+                PortSource::Database => "the game database",
+                PortSource::Profile => "the 3dSen profile",
+                PortSource::ConsoleDefault => "the default",
+            };
+            format!("port {}: {device} ({source})", port + 1)
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    log(LOG_INFO, &line);
+}
+
 /// Reads the light guns of the Zapper ports and aims them; their trigger goes in the input
-/// word, as the console reads it.
+/// word, as the console reads it. Each Zapper reads the gun of its own port: its place on the
+/// game's viewport, which is the picture the core shows (the sides the overscan options cut
+/// already left out, the 3D picture in 3D).
 fn aim_zappers(frontend: &Frontend, core: &mut Core, word: &mut u16) {
     for (port, plugged) in core.zappers().into_iter().enumerate() {
         if !plugged {
             continue;
         }
         let index = c_uint::try_from(port).unwrap_or(0);
-        let gun = |id| pressed(frontend, index, DEVICE_LIGHTGUN, 0, id);
-        let reload = gun(LIGHTGUN_RELOAD) != 0;
-        let point = if reload || gun(LIGHTGUN_IS_OFFSCREEN) != 0 {
-            None
-        } else {
-            let along = |value: i16| (f32::from(value) + 32767.0) / 65534.0;
-            Some((along(gun(LIGHTGUN_SCREEN_X)), along(gun(LIGHTGUN_SCREEN_Y))))
+        let read = |id| pressed(frontend, index, DEVICE_LIGHTGUN, 0, id);
+        let gun = crate::ports::Gun {
+            x: read(LIGHTGUN_SCREEN_X),
+            y: read(LIGHTGUN_SCREEN_Y),
+            offscreen: read(LIGHTGUN_IS_OFFSCREEN) != 0,
+            trigger: read(LIGHTGUN_TRIGGER) != 0,
+            reload: read(LIGHTGUN_RELOAD) != 0,
         };
-        core.aim_zapper(port, point);
-        let byte = if reload || gun(LIGHTGUN_TRIGGER) != 0 {
+        core.aim_zapper(port, gun.point());
+        let byte = if gun.pulls() {
             ZAPPER_PRESSED
         } else {
             ZAPPER_RELEASED
@@ -1607,6 +1646,7 @@ pub unsafe extern "C" fn retro_load_game(info: *const GameInfo) -> bool {
         ),
     );
     start_three_d(&mut core, &name, image);
+    log_ports(&core);
     GAME.with(|game| *game.borrow_mut() = Some(Box::new(core)));
     declare_memory_map();
     true
@@ -1762,5 +1802,183 @@ mod tests {
             assert_eq!(2, disk_get_image_index(), "the side going in");
         }
         GAME.with(|game| *game.borrow_mut() = None);
+    }
+
+    /// What the frontend was told of the ports: for each port, its devices' names and types.
+    static DECLARED: Mutex<Vec<Vec<(String, c_uint)>>> = Mutex::new(Vec::new());
+    /// The light gun of each port, as the test's frontend reports it.
+    static GUNS: Mutex<[crate::ports::Gun; 2]> = Mutex::new(
+        [crate::ports::Gun {
+            x: 0,
+            y: 0,
+            offscreen: false,
+            trigger: false,
+            reload: false,
+        }; 2],
+    );
+
+    /// A frontend that keeps the controller information it is given.
+    unsafe extern "C" fn keep_controllers(cmd: c_uint, data: *mut c_void) -> bool {
+        if cmd != ENVIRONMENT_SET_CONTROLLER_INFO {
+            return false;
+        }
+        let mut ports = Vec::new();
+        let mut info = data.cast::<ControllerInfo>().cast_const();
+        // SAFETY: the array `declare_controllers` passes, ended by an entry without types.
+        unsafe {
+            while !(*info).types.is_null() {
+                let types = std::slice::from_raw_parts((*info).types, (*info).num_types as usize);
+                ports.push(
+                    types
+                        .iter()
+                        .map(|kind| {
+                            let name = CStr::from_ptr(kind.desc).to_string_lossy().into_owned();
+                            (name, kind.id)
+                        })
+                        .collect(),
+                );
+                info = info.add(1);
+            }
+        }
+        *DECLARED.lock().unwrap_or_else(PoisonError::into_inner) = ports;
+        true
+    }
+
+    /// A frontend whose only devices are the light guns of [`GUNS`].
+    unsafe extern "C" fn guns_only(
+        port: c_uint,
+        device: c_uint,
+        _index: c_uint,
+        id: c_uint,
+    ) -> i16 {
+        let guns = *GUNS.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(gun) = guns.get(port as usize) else {
+            return 0;
+        };
+        if device != DEVICE_LIGHTGUN {
+            return 0;
+        }
+        match id {
+            LIGHTGUN_SCREEN_X => gun.x,
+            LIGHTGUN_SCREEN_Y => gun.y,
+            LIGHTGUN_IS_OFFSCREEN => i16::from(gun.offscreen),
+            LIGHTGUN_TRIGGER => i16::from(gun.trigger),
+            LIGHTGUN_RELOAD => i16::from(gun.reload),
+            _ => 0,
+        }
+    }
+
+    /// A mapper 0 image that loops at its reset vector.
+    fn looping_rom() -> Vec<u8> {
+        let mut prg = vec![0xEA_u8; 0x4000];
+        prg[..3].copy_from_slice(&[0x4C, 0x00, 0xC0]);
+        prg[0x3FFA..].copy_from_slice(&[0x00, 0xC0, 0x00, 0xC0, 0x00, 0xC0]);
+        let mut image = vec![b'N', b'E', b'S', 0x1A, 1, 1, 0, 0];
+        image.resize(16, 0);
+        image.extend_from_slice(&prg);
+        image.extend_from_slice(&[0_u8; 0x2000]);
+        image
+    }
+
+    /// Lot CONTROLLER, phase P7: the two ports are declared with their four devices, the
+    /// frontend's device of a port is plugged at once (during play too), and the Zapper of a
+    /// port reads the light gun of that port.
+    #[test]
+    fn the_frontend_plugs_the_ports_and_its_gun_is_the_zapper() {
+        use zax_nes::ControllerPortType::{Controller, Empty, Zapper};
+        set_frontend(|frontend| {
+            frontend.environment = Some(keep_controllers);
+            frontend.input_state = Some(guns_only);
+        });
+        declare_controllers();
+        let declared = DECLARED
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        let port: Vec<(String, c_uint)> = [
+            ("Auto", 1),
+            ("NES pad", 0x101),
+            ("Zapper", 0x104),
+            ("Nothing", 0),
+        ]
+        .into_iter()
+        .map(|(name, id)| (name.to_owned(), id))
+        .collect();
+        assert_eq!(
+            vec![port.clone(), port],
+            declared,
+            "two ports, then the end"
+        );
+
+        let core = Core::load(&looping_rom(), "ports.nes", Options::default());
+        let Ok(mut core) = core else {
+            unreachable!("the test image loads: {:?}", core.err());
+        };
+        plug_devices(&mut core);
+        GAME.with(|game| *game.borrow_mut() = Some(Box::new(core)));
+        let ports = || with_game(|core| core.port_types());
+        assert_eq!(
+            Some([Controller, Controller]),
+            ports(),
+            "Auto, unknown game"
+        );
+
+        retro_set_controller_port_device(1, crate::ports::DEVICE_ZAPPER);
+        assert_eq!(Some([Controller, Zapper]), ports());
+        retro_set_controller_port_device(7, crate::ports::DEVICE_ZAPPER);
+        assert_eq!(Some([Controller, Zapper]), ports(), "no eighth port");
+
+        let frontend = frontend();
+        let read = |gun: crate::ports::Gun| {
+            GUNS.lock().unwrap_or_else(PoisonError::into_inner)[1] = gun;
+            let mut word = 0x00FF_u16;
+            let aim = with_game(|core| {
+                aim_zappers(&frontend, core, &mut word);
+                core.zapper_aim(1)
+            });
+            (word, aim.flatten())
+        };
+        let gun = crate::ports::Gun {
+            x: 0x7fff,
+            y: -0x7fff,
+            ..crate::ports::Gun::default()
+        };
+        // Port 1's pad bits stay; port 2's byte is the Zapper's trigger.
+        assert_eq!((0x10FF, Some((255, 0))), read(gun));
+        assert_eq!(
+            (0x00FF, Some((255, 0))),
+            read(crate::ports::Gun {
+                trigger: true,
+                ..gun
+            })
+        );
+        assert_eq!(
+            (0x00FF, None),
+            read(crate::ports::Gun {
+                reload: true,
+                ..gun
+            }),
+            "a shot off the screen"
+        );
+        assert_eq!(
+            (0x10FF, None),
+            read(crate::ports::Gun {
+                offscreen: true,
+                ..gun
+            })
+        );
+
+        retro_set_controller_port_device(0, crate::ports::DEVICE_NONE);
+        assert_eq!(Some([Empty, Zapper]), ports());
+        retro_set_controller_port_device(0, crate::ports::DEVICE_NES_PAD);
+        retro_set_controller_port_device(1, crate::ports::DEVICE_AUTO);
+        assert_eq!(Some([Controller, Controller]), ports());
+
+        retro_set_controller_port_device(0, crate::ports::DEVICE_AUTO);
+        GAME.with(|game| *game.borrow_mut() = None);
+        set_frontend(|frontend| {
+            frontend.environment = None;
+            frontend.input_state = None;
+        });
     }
 }

@@ -6,7 +6,7 @@
 //! the frontend's states, rewind and run-ahead, the battery RAM and the work RAM that
 //! RetroAchievements reads. Step 2: the 3D of a game with a profile, with the frontend's OpenGL.
 //!
-//! [`core`], [`options`], [`profiles`] and [`three_d`] are safe Rust; [`ffi`], the C interface, is the crate's only
+//! [`core`], [`options`], [`ports`], [`profiles`] and [`three_d`] are safe Rust; [`ffi`], the C interface, is the crate's only
 //! `unsafe` code.
 
 pub mod core;
@@ -18,6 +18,7 @@ pub mod machine;
 pub mod options;
 pub mod overscan;
 pub mod picture;
+pub mod ports;
 pub mod profiles;
 pub mod scene_settings;
 pub mod three_d;

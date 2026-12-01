@@ -1,0 +1,461 @@
+//! Lot CONTROLLER, phase P7: the devices of the two ports in the libretro core. What the core
+//! declares to the frontend, what the frontend's device chooses, the automatic choice (the VS.
+//! System cabinet, the game database, the 3dSen profile, two controllers, in the application's
+//! order) and the frontend's light gun read as a Zapper, with and without the overscan cut.
+//!
+//! No commercial ROM is in a test: a synthetic image is given the data CRC of a row of the game
+//! database (the method of `zax-nes`'s `vs_system_tests` and of `zax-app`'s `game_ports_tests`).
+
+// The fixtures below are helpers of tests: they panic on what cannot happen.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use zax_libretro::core::{Core, Options};
+use zax_libretro::ports::{
+    self, Gun, DEVICE_AUTO, DEVICE_JOYPAD, DEVICE_LIGHTGUN, DEVICE_NES_PAD, DEVICE_NONE,
+    DEVICE_ZAPPER,
+};
+use zax_nes::ControllerPortType;
+use zax_ports::{PortDevice, PortNote, PortSource};
+
+/// Duck Hunt (Japan): a Zapper on port 2 in the game database.
+const DUCK_HUNT: u32 = 0x2459_8791;
+/// Chiller (USA) (Unl): two Zappers.
+const CHILLER: u32 = 0xB79F_2651;
+
+const PAD: ControllerPortType = ControllerPortType::Controller;
+const ZAPPER: ControllerPortType = ControllerPortType::Zapper;
+const EMPTY: ControllerPortType = ControllerPortType::Empty;
+
+// ------------------------------------------------------------------ fixtures
+
+/// A mapper 0 image that shows a white picture and loops.
+fn rom() -> Vec<u8> {
+    #[rustfmt::skip]
+    let code = [
+        0x78, 0xD8, 0xA2, 0xFF, 0x9A,             // SEI CLD LDX #$FF TXS
+        0x2C, 0x02, 0x20, 0x10, 0xFB,             // vblank: BIT $2002 / BPL
+        0x2C, 0x02, 0x20, 0x10, 0xFB,             // a second one
+        0xA9, 0x3F, 0x8D, 0x06, 0x20,             // $2006 = $3F
+        0xA9, 0x00, 0x8D, 0x06, 0x20,             // $2006 = $00
+        0xA9, 0x30, 0x8D, 0x07, 0x20,             // $3F00 = $30 (white)
+        0xA9, 0x00, 0x8D, 0x06, 0x20, 0x8D, 0x06, 0x20, // v = $0000
+        0xA9, 0x00, 0x8D, 0x01, 0x20,             // $2001 = 0
+        0x4C, 0x2B, 0xC0,                         // JMP to itself ($C02B)
+    ];
+    let mut prg = vec![0xEA_u8; 0x4000];
+    prg[..code.len()].copy_from_slice(&code);
+    prg[0x3FFA..].copy_from_slice(&[0x2B, 0xC0, 0x00, 0xC0, 0x2B, 0xC0]);
+    let mut image = vec![b'N', b'E', b'S', 0x1A, 1, 1, 0, 0];
+    image.resize(16, 0);
+    image.extend_from_slice(&prg);
+    image.extend_from_slice(&[0_u8; 0x2000]);
+    image
+}
+
+/// The CRC-32 table of the polynomial `$EDB88320` (`builtin_patches::data_crc`'s).
+fn crc_table() -> [u32; 256] {
+    let mut table = [0u32; 256];
+    for (index, entry) in table.iter_mut().enumerate() {
+        let mut value = u32::try_from(index).unwrap();
+        for _ in 0..8 {
+            value = if value & 1 == 0 {
+                value >> 1
+            } else {
+                (value >> 1) ^ 0xEDB8_8320
+            };
+        }
+        *entry = value;
+    }
+    table
+}
+
+/// Sets the four bytes of `data` at `at` so that the CRC-32 of the whole of `data` is `wanted`.
+fn force_crc32(data: &mut [u8], at: usize, wanted: u32) {
+    let table = crc_table();
+    let index_of = |register: u32| {
+        table
+            .iter()
+            .position(|entry| entry >> 24 == register >> 24)
+            .unwrap()
+    };
+    let mut register = wanted ^ 0xFFFF_FFFF;
+    for &byte in data[at + 4..].iter().rev() {
+        let index = index_of(register);
+        register =
+            ((register ^ table[index]) << 8) | u32::from(u8::try_from(index).unwrap() ^ byte);
+    }
+    let mut indices = [0usize; 4];
+    for slot in (0..4).rev() {
+        indices[slot] = index_of(register);
+        register = (register ^ table[indices[slot]]) << 8;
+    }
+    let mut state = 0xFFFF_FFFFu32;
+    for &byte in &data[..at] {
+        state = (state >> 8) ^ table[usize::from(state.to_le_bytes()[0] ^ byte)];
+    }
+    for slot in 0..4 {
+        let byte = u8::try_from(indices[slot]).unwrap() ^ state.to_le_bytes()[0];
+        data[at + slot] = byte;
+        state = (state >> 8) ^ table[usize::from(state.to_le_bytes()[0] ^ byte)];
+    }
+}
+
+/// The synthetic image, its data hashing to `wanted`: it stands for the image of that CRC in
+/// the game database.
+fn rom_of_crc(wanted: u32) -> Vec<u8> {
+    let mut image = rom();
+    // Four bytes of the PRG the program never reaches, well below the vectors.
+    force_crc32(&mut image[16..], 0x1000, wanted);
+    assert_eq!(wanted, zax_nes::builtin_patches::data_crc(&image));
+    image
+}
+
+/// A NES 2.0 image of a VS. System game whose header names the device `byte15` (`$04` the
+/// sticks, `$07` the VS. Zapper).
+fn vs_rom(byte15: u8) -> Vec<u8> {
+    let mut image = rom();
+    image[7] = 0x09; // VS. System, NES 2.0.
+    image[15] = byte15;
+    image
+}
+
+/// Square pixels and no widescreen margin: the picture is the console's 256 by 240.
+fn plain() -> Options {
+    Options {
+        widescreen: false,
+        pixel_aspect: 2,
+        ..Options::default()
+    }
+}
+
+fn load(image: &[u8]) -> Core {
+    Core::load(image, "ports.nes", plain()).expect("the test image loads")
+}
+
+fn sources(core: &Core) -> [PortSource; 2] {
+    core.port_plan().ports.map(|port| port.source)
+}
+
+// ------------------------------------------------------------------ what the core declares
+
+/// Each port offers Auto, a NES pad, the Zapper and nothing. Auto is the plain pad a frontend
+/// plugs by default; the Zapper is a subclass of the light gun, the NES pad one of the pad.
+#[test]
+fn the_ports_offer_auto_a_pad_the_zapper_and_nothing() {
+    let names: Vec<&str> = ports::PORT_DEVICES
+        .iter()
+        .map(|(name, _)| name.to_str().unwrap())
+        .collect();
+    assert_eq!(vec!["Auto", "NES pad", "Zapper", "Nothing"], names);
+    let ids: Vec<u32> = ports::PORT_DEVICES.iter().map(|(_, id)| *id).collect();
+    assert_eq!(
+        vec![DEVICE_AUTO, DEVICE_NES_PAD, DEVICE_ZAPPER, DEVICE_NONE],
+        ids
+    );
+    assert_eq!(
+        DEVICE_JOYPAD, DEVICE_AUTO,
+        "what a frontend plugs by default"
+    );
+    assert_eq!(DEVICE_JOYPAD, DEVICE_NES_PAD & 0xFF);
+    assert_ne!(DEVICE_JOYPAD, DEVICE_NES_PAD);
+    assert_eq!(DEVICE_LIGHTGUN, DEVICE_ZAPPER & 0xFF);
+    assert_ne!(DEVICE_LIGHTGUN, DEVICE_ZAPPER);
+    // `RETRO_DEVICE_SUBCLASS(base, id)` of `libretro.h`.
+    assert_eq!(0x0101, DEVICE_NES_PAD);
+    assert_eq!(0x0104, DEVICE_ZAPPER);
+    let mut unique = ids.clone();
+    unique.sort_unstable();
+    unique.dedup();
+    assert_eq!(ids.len(), unique.len(), "one identifier per device");
+}
+
+/// What a frontend's device chooses for a port: Auto chooses nothing, the others are the
+/// player's choice; a plain light gun (a setting saved before this phase) is the Zapper.
+#[test]
+fn a_frontend_device_is_a_choice_and_auto_is_none() {
+    assert_eq!(None, ports::choice_of(DEVICE_AUTO));
+    assert_eq!(
+        Some(PortDevice::Controller),
+        ports::choice_of(DEVICE_NES_PAD)
+    );
+    assert_eq!(Some(PortDevice::Zapper), ports::choice_of(DEVICE_ZAPPER));
+    assert_eq!(Some(PortDevice::Zapper), ports::choice_of(DEVICE_LIGHTGUN));
+    assert_eq!(Some(PortDevice::Nothing), ports::choice_of(DEVICE_NONE));
+    // A device the core never declared (a mouse, an analog pad) leaves the port to the game.
+    assert_eq!(None, ports::choice_of(2));
+    assert_eq!(None, ports::choice_of(5));
+}
+
+// ------------------------------------------------------------------ the automatic choice
+
+/// A game nothing is known of has two controllers.
+#[test]
+fn an_unknown_game_has_two_controllers() {
+    let core = load(&rom());
+    assert_eq!([PAD, PAD], core.port_types());
+    assert_eq!([PortSource::ConsoleDefault; 2], sources(&core));
+    assert_eq!([None, None], core.chosen_devices());
+    assert_eq!([false, false], core.zappers());
+}
+
+/// Duck Hunt starts with its Zapper on port 2, Chiller with two, from the game database.
+#[test]
+fn auto_plugs_the_zappers_of_the_game_database() {
+    let core = load(&rom_of_crc(DUCK_HUNT));
+    assert_eq!([PAD, ZAPPER], core.port_types());
+    assert_eq!([PortSource::Database; 2], sources(&core));
+    assert_eq!([false, true], core.zappers());
+
+    let core = load(&rom_of_crc(CHILLER));
+    assert_eq!([ZAPPER, ZAPPER], core.port_types());
+    assert_eq!([PortSource::Database; 2], sources(&core));
+    assert_eq!([true, true], core.zappers());
+}
+
+/// The frontend's device wins over the game database, port by port, and can change during
+/// play; back on Auto the database speaks again.
+#[test]
+fn the_frontends_device_wins_and_changes_during_play() {
+    let mut core = load(&rom_of_crc(DUCK_HUNT));
+    core.run(0);
+    core.set_port_device(1, ports::choice_of(DEVICE_NES_PAD));
+    assert_eq!([PAD, PAD], core.port_types());
+    assert_eq!(
+        [PortSource::Database, PortSource::Player],
+        sources(&core),
+        "port 1 is still the database's"
+    );
+    core.run(0);
+    core.set_port_device(0, ports::choice_of(DEVICE_ZAPPER));
+    assert_eq!([ZAPPER, PAD], core.port_types());
+    core.run(0);
+    core.set_port_device(0, ports::choice_of(DEVICE_NONE));
+    assert_eq!([EMPTY, PAD], core.port_types());
+    assert_eq!([false, false], core.zappers());
+    core.run(0);
+    core.set_port_device(0, ports::choice_of(DEVICE_AUTO));
+    core.set_port_device(1, ports::choice_of(DEVICE_AUTO));
+    assert_eq!([PAD, ZAPPER], core.port_types());
+    assert_eq!([PortSource::Database; 2], sources(&core));
+}
+
+/// A Zapper plugged by the frontend into a game the database does not name.
+#[test]
+fn the_frontend_plugs_a_zapper_into_any_game() {
+    let mut core = load(&rom());
+    core.set_port_device(1, ports::choice_of(DEVICE_ZAPPER));
+    assert_eq!([PAD, ZAPPER], core.port_types());
+    assert_eq!(
+        [PortSource::ConsoleDefault, PortSource::Player],
+        sources(&core)
+    );
+}
+
+/// A VS. System cabinet keeps its two sticks, a cabinet with a gun included: the core does not
+/// emulate the VS. Zapper (the fix of phase P4), and the plan says why.
+#[test]
+fn a_vs_cabinet_keeps_two_controllers() {
+    for byte15 in [0x04, 0x07] {
+        let core = load(&vs_rom(byte15));
+        assert!(core.is_vs_system(), "device {byte15:#04X}");
+        assert_eq!([PAD, PAD], core.port_types(), "device {byte15:#04X}");
+        assert_eq!([PortSource::VsCabinet; 2], sources(&core));
+    }
+    let mut gun = load(&vs_rom(0x07));
+    assert_eq!(
+        Some(PortNote::VsZapperNotEmulated),
+        gun.port_plan().note(PortSource::VsCabinet)
+    );
+    assert_eq!(
+        None,
+        load(&vs_rom(0x04)).port_plan().note(PortSource::VsCabinet)
+    );
+    // The frontend can still plug a Zapper by hand.
+    gun.set_port_device(0, Some(PortDevice::Zapper));
+    assert_eq!([ZAPPER, PAD], gun.port_types());
+}
+
+/// A state carries the devices of when it was made: loading it leaves the ports as the
+/// frontend has them now.
+#[test]
+fn a_state_load_keeps_the_ports_of_now() {
+    let mut core = load(&rom_of_crc(DUCK_HUNT));
+    core.run(0);
+    let mut state = vec![0_u8; core.state_size()];
+    assert!(core.save_state(&mut state));
+    core.set_port_device(1, Some(PortDevice::Controller));
+    assert!(core.load_state(&state));
+    assert_eq!([PAD, PAD], core.port_types());
+    core.set_port_device(1, None);
+    assert_eq!([PAD, ZAPPER], core.port_types());
+}
+
+// ------------------------------------------------------------------ the 3dSen profile
+
+fn profile(source: &str) -> zax_profiles::profile::GameProfile {
+    let mut profile = zax_profiles::profile::GameProfile::create_empty();
+    profile.scripts.push(zax_profiles::script::ProfileScript {
+        name: Some("test".to_owned()),
+        enabled: true,
+        source: Some(source.to_owned()),
+        ..zax_profiles::script::ProfileScript::default()
+    });
+    profile
+}
+
+/// A profile's `Setting:SetInputType` plugs its Zapper where no stronger source speaks; the
+/// frontend's device wins over it, and the profile's request comes back with Auto.
+#[test]
+fn a_profile_plugs_its_zapper_under_the_frontends_device() {
+    let mut core = load(&rom());
+    core.start_three_d(
+        &profile("function Start() Setting:SetInputType(0, 1) end\n"),
+        None,
+        |line| eprintln!("{line}"),
+    )
+    .expect("the profile starts");
+    assert_eq!([PAD, ZAPPER], core.port_types());
+    assert_eq!([PortSource::Profile; 2], sources(&core));
+    core.run(0);
+    core.set_port_device(1, Some(PortDevice::Controller));
+    assert_eq!([PAD, PAD], core.port_types());
+    assert_eq!([PortSource::Profile, PortSource::Player], sources(&core));
+    core.run(0);
+    core.set_port_device(1, None);
+    assert_eq!([PAD, ZAPPER], core.port_types());
+    // Without the profile (the frontend cannot draw the 3D) its request is gone.
+    core.stop_three_d();
+    assert_eq!([PAD, PAD], core.port_types());
+    assert_eq!([PortSource::ConsoleDefault; 2], sources(&core));
+}
+
+/// The game database wins over a profile that asks for two controllers, every frame.
+#[test]
+fn the_database_wins_over_what_a_profile_asks() {
+    let mut core = load(&rom_of_crc(DUCK_HUNT));
+    core.start_three_d(
+        &profile("function Start() Setting:SetInputType(0, 0) end\nfunction Update() Setting:SetInputType(0, 0) end\n"),
+        None,
+        |line| eprintln!("{line}"),
+    )
+    .expect("the profile starts");
+    assert_eq!([PAD, ZAPPER], core.port_types());
+    for _ in 0..3 {
+        core.run(0);
+        assert_eq!([PAD, ZAPPER], core.port_types());
+    }
+    assert_eq!([PortSource::Database; 2], sources(&core));
+}
+
+// ------------------------------------------------------------------ the light gun
+
+/// The gun's place on the viewport, -0x7fff to 0x7fff, is 0 to 1 across and down the picture.
+#[test]
+fn the_guns_place_spans_the_picture() {
+    let at = |x, y| Gun {
+        x,
+        y,
+        ..Gun::default()
+    };
+    assert_eq!(Some((0.5, 0.5)), at(0, 0).point());
+    assert_eq!(Some((0.0, 0.0)), at(-0x7fff, -0x7fff).point());
+    assert_eq!(Some((1.0, 1.0)), at(0x7fff, 0x7fff).point());
+    // -0x8000, which a frontend may report at the very edge, stays on the picture.
+    assert_eq!(Some((0.0, 1.0)), at(i16::MIN, 0x7fff).point());
+    assert!(!at(0, 0).pulls());
+}
+
+/// Away from the screen the Zapper sees no light; the reload button is a shot off the screen:
+/// the trigger pulled and no light, wherever the gun points.
+#[test]
+fn offscreen_and_reload_aim_away_from_the_screen() {
+    let offscreen = Gun {
+        offscreen: true,
+        trigger: true,
+        ..Gun::default()
+    };
+    assert_eq!(None, offscreen.point());
+    assert!(offscreen.pulls());
+    let reload = Gun {
+        reload: true,
+        ..Gun::default()
+    };
+    assert_eq!(None, reload.point());
+    assert!(reload.pulls(), "the reload button fires");
+    let trigger = Gun {
+        trigger: true,
+        ..Gun::default()
+    };
+    assert_eq!(Some((0.5, 0.5)), trigger.point());
+    assert!(trigger.pulls());
+
+    let mut core = load(&rom_of_crc(DUCK_HUNT));
+    core.run(0);
+    core.aim_zapper(1, trigger.point());
+    assert_eq!(Some((128, 120)), core.zapper_aim(1));
+    core.aim_zapper(1, reload.point());
+    assert_eq!(None, core.zapper_aim(1));
+    core.aim_zapper(1, offscreen.point());
+    assert_eq!(None, core.zapper_aim(1));
+}
+
+fn gun_at(x: i16, y: i16) -> Option<(f32, f32)> {
+    Gun {
+        x,
+        y,
+        ..Gun::default()
+    }
+    .point()
+}
+
+/// With the whole picture shown, the viewport is the console's 256 by 240: its corners are the
+/// corner pixels.
+#[test]
+fn the_gun_aims_the_nes_pixel_under_it() {
+    let mut core = load(&rom_of_crc(DUCK_HUNT));
+    core.run(0);
+    assert_eq!((256, 240), core.picture_size());
+    core.aim_zapper(1, gun_at(-0x7fff, -0x7fff));
+    assert_eq!(Some((0, 0)), core.zapper_aim(1));
+    core.aim_zapper(1, gun_at(0x7fff, 0x7fff));
+    assert_eq!(Some((255, 239)), core.zapper_aim(1));
+    core.aim_zapper(1, gun_at(0, 0));
+    assert_eq!(Some((128, 120)), core.zapper_aim(1));
+    core.aim_zapper(1, gun_at(-0x4000, 0x4000));
+    assert_eq!(Some((63, 180)), core.zapper_aim(1));
+}
+
+/// With sides cut by the overscan options, the viewport is what is left: its corners are the
+/// first and last pixels shown, not the picture's.
+#[test]
+fn the_gun_aims_within_the_overscan_cut() {
+    let options = Options {
+        // Top, bottom, left, right.
+        overscan: [8, 16, 4, 12],
+        ..plain()
+    };
+    let mut core =
+        Core::load(&rom_of_crc(DUCK_HUNT), "ports.nes", options).expect("the test image loads");
+    core.run(0);
+    assert_eq!((240, 216), core.picture_size());
+    core.aim_zapper(1, gun_at(-0x7fff, -0x7fff));
+    assert_eq!(Some((4, 8)), core.zapper_aim(1));
+    core.aim_zapper(1, gun_at(0x7fff, 0x7fff));
+    assert_eq!(Some((243, 223)), core.zapper_aim(1));
+    core.aim_zapper(1, gun_at(0, 0));
+    assert_eq!(Some((124, 116)), core.zapper_aim(1));
+}
+
+/// Two Zappers: each port has its own aim.
+#[test]
+fn two_zappers_aim_each_their_own() {
+    let mut core = load(&rom_of_crc(CHILLER));
+    core.run(0);
+    core.aim_zapper(0, gun_at(-0x7fff, 0));
+    core.aim_zapper(1, None);
+    assert_eq!(Some((0, 120)), core.zapper_aim(0));
+    assert_eq!(None, core.zapper_aim(1));
+    core.aim_zapper(1, gun_at(0x7fff, -0x7fff));
+    assert_eq!(Some((0, 120)), core.zapper_aim(0));
+    assert_eq!(Some((255, 0)), core.zapper_aim(1));
+}

@@ -7,6 +7,7 @@ use zax_nes::builtin_patches::HackOption;
 use zax_nes::input::{ControllerPortType, ZapperPosition};
 use zax_nes::ppu::SpriteLimit;
 use zax_nes::{NesCore, NesRegion, RegionTiming};
+use zax_ports::{GamePorts, PortDevice, PortInputs, PortPlan};
 
 /// The sample rate the core makes its sound at.
 pub const SAMPLE_RATE: i32 = 48_000;
@@ -211,8 +212,9 @@ pub struct Core {
     /// The composite signal's decoder, and the picture it decodes (RGB).
     composite: zax_nes::composite::RowDecoder,
     rgb: Vec<u8>,
-    /// Which ports have a Zapper plugged in.
-    zappers: [bool; 2],
+    /// The device the frontend plugged into each port, `None` for its "Auto" (lot CONTROLLER,
+    /// phase P7): the player's choice of `zax_ports::resolve`.
+    chosen: [Option<PortDevice>; 2],
     /// Where each Zapper's pointer is on the 3D picture, 0 to 1 across and down.
     pointers: [Option<(f32, f32)>; 2],
     /// Where each Zapper is aimed, which the console asks once a frame.
@@ -287,7 +289,7 @@ impl Core {
             rows: 240,
             composite: zax_nes::composite::RowDecoder::default(),
             rgb: Vec::new(),
-            zappers: [false; 2],
+            chosen: [None; 2],
             pointers: [None; 2],
             aim: std::sync::Arc::new(std::sync::Mutex::new([ZapperPosition::OFF_SCREEN; 2])),
             shown_area: (0, 0, 256, 240, 256, 240),
@@ -306,6 +308,7 @@ impl Core {
         core.options.advanced = options.advanced;
         core.set_options(options);
         core.announced = core.picture_size();
+        core.apply_ports();
         Ok(core)
     }
 
@@ -329,6 +332,9 @@ impl Core {
             self.options.optimized_lua,
             log,
         )?);
+        // The profile's Start hook may have asked for its devices (`Setting:SetInputType`):
+        // they hold where no stronger source speaks.
+        self.apply_ports();
         self.frame_three_d();
         Ok(())
     }
@@ -336,6 +342,7 @@ impl Core {
     /// Back to 2D (the frontend cannot draw the 3D).
     pub fn stop_three_d(&mut self) {
         self.three_d = None;
+        self.apply_ports();
     }
 
     /// The 3D of the game, while it plays in 3D.
@@ -1262,22 +1269,87 @@ impl Core {
         }
     }
 
-    /// Plugs a Zapper into `port` (0 or 1), or a pad when `on` is false.
-    pub fn set_zapper(&mut self, port: usize, on: bool) {
-        let kind = if on {
-            ControllerPortType::Zapper
-        } else {
-            ControllerPortType::Controller
-        };
-        if port < 2 && self.nes.set_port_type(port, kind).is_ok() {
-            self.zappers[port] = on;
+    /// The frontend plugs `device` into `port` (0 or 1), or leaves the port to the game
+    /// (`None`, its "Auto"). In force at once, during play too.
+    pub fn set_port_device(&mut self, port: usize, device: Option<PortDevice>) {
+        if let Some(slot) = self.chosen.get_mut(port) {
+            *slot = device;
+            self.apply_ports();
         }
+    }
+
+    /// What the frontend plugged into each port, `None` for its "Auto".
+    #[must_use]
+    pub const fn chosen_devices(&self) -> [Option<PortDevice>; 2] {
+        self.chosen
+    }
+
+    /// The ports of the game: each port's device and the source it comes from, in the
+    /// application's order (`zax_ports::resolve`): the frontend's device, the VS. System
+    /// cabinet, the game database, the 3dSen profile, two controllers.
+    #[must_use]
+    pub fn port_plan(&self) -> PortPlan {
+        zax_ports::resolve(&PortInputs {
+            player: GamePorts {
+                console: None,
+                ports: self.chosen,
+            },
+            vs: self.nes.vs_system().map(zax_nes::vs::VsSystem::wiring),
+            expansion: zax_gamedb::expansion(self.data_crc),
+            profile: self
+                .three_d
+                .as_ref()
+                .and_then(crate::three_d::ThreeD::ports_asked),
+            japanese: false,
+        })
+    }
+
+    /// Plugs the devices of [`Core::port_plan`] into the console, and holds against the
+    /// profile's scripts those a stronger source chose.
+    fn apply_ports(&mut self) {
+        let plan = self.port_plan();
+        for (port, device) in plan.devices().into_iter().enumerate() {
+            // Both ports exist: this cannot fail.
+            let _ = self.nes.set_port_type(port, zax_ports::core_type(device));
+        }
+        if let Some(three_d) = self.three_d.as_mut() {
+            three_d.set_port_locks(plan.locks());
+        }
+    }
+
+    /// The device the console has in each port.
+    #[must_use]
+    pub fn port_types(&self) -> [ControllerPortType; 2] {
+        [0, 1].map(|port| {
+            self.nes
+                .port_type(port)
+                .unwrap_or(ControllerPortType::Controller)
+        })
+    }
+
+    /// Plugs a Zapper into `port` (0 or 1), or a pad when `on` is false, as the frontend's
+    /// device of that port.
+    pub fn set_zapper(&mut self, port: usize, on: bool) {
+        let device = if on {
+            PortDevice::Zapper
+        } else {
+            PortDevice::Controller
+        };
+        self.set_port_device(port, Some(device));
     }
 
     /// Which ports have a Zapper plugged in.
     #[must_use]
-    pub const fn zappers(&self) -> [bool; 2] {
-        self.zappers
+    pub fn zappers(&self) -> [bool; 2] {
+        self.port_types()
+            .map(|kind| kind == ControllerPortType::Zapper)
+    }
+
+    /// The NES pixel the Zapper of `port` is aimed at, `None` away from the screen.
+    #[must_use]
+    pub fn zapper_aim(&self, port: usize) -> Option<(i32, i32)> {
+        let aim = self.aim.lock().ok()?.get(port).copied()?;
+        aim.is_on_screen().then_some((aim.x, aim.y))
     }
 
     /// Aims the Zapper of `port` at `point` of the picture shown, 0 to 1 across and down, or
@@ -1305,8 +1377,11 @@ impl Core {
                     clippy::cast_possible_wrap
                 )] // Screen pixels.
                 let to_pixel = |along: f32, size: u32, start: u32, origin: u32| {
-                    (along.clamp(0.0, 1.0) * size as f32).floor() as i32 + start as i32
-                        - origin as i32
+                    // The far edge (1.0) is the last pixel shown, not the one past it.
+                    let within = ((along.clamp(0.0, 1.0) * size as f32).floor() as i32)
+                        .min(size as i32 - 1)
+                        .max(0);
+                    within + start as i32 - origin as i32
                 };
                 ZapperPosition::new(
                     to_pixel(x, width, left, margin),
@@ -1329,8 +1404,9 @@ impl Core {
         if !self.options.zapper_crosshair || self.three_d.is_none() {
             return Vec::new();
         }
+        let zappers = self.zappers();
         let points = (0..2)
-            .filter(|&port| self.zappers[port])
+            .filter(|&port| zappers[port])
             .filter_map(|port| self.pointers[port]);
         if self.sbs_3d() == 0 {
             return points.collect();
@@ -1344,7 +1420,8 @@ impl Core {
 
     /// Draws a crosshair where each Zapper is aimed, on the 2D picture just made.
     fn draw_crosshairs(&mut self) {
-        if !self.options.zapper_crosshair || self.zappers == [false; 2] {
+        let zappers = self.zappers();
+        if !self.options.zapper_crosshair || zappers == [false; 2] {
             return;
         }
         let (left, top, width, height, full_width, rows) = self.shown_area;
@@ -1359,7 +1436,7 @@ impl Core {
             i32::try_from(height).unwrap_or(0),
         );
         for (port, aim) in aims.iter().enumerate() {
-            if !self.zappers[port] || !aim.is_on_screen() {
+            if !zappers[port] || !aim.is_on_screen() {
                 continue;
             }
             let x = aim.x + margin - i32::try_from(left).unwrap_or(0);
@@ -1458,6 +1535,8 @@ impl Core {
         let region = self.nes.region();
         let loaded = self.nes.try_load_state(data, 0).is_ok();
         self.nes.set_region(region);
+        // A state carries the devices of when it was made: the ports stay the game's.
+        self.apply_ports();
         let machine = self.nes.max_state_size();
         if let (true, Some(three_d), Some(block)) = (
             loaded,

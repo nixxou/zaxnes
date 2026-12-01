@@ -24,6 +24,7 @@ zax-hdpacks = { path = "../zax-hdpacks", default-features = false }
 zax-render = { path = "../zax-render" }
 zax-scripting = { path = "../zax-scripting" }
 zax-settings = { path = "../zax-settings" }
+zax-ports = { path = "../zax-ports" }
 zax-cheats = { path = "../zax-cheats" }
 zax-core-api = { path = "../zax-core-api" }
 glow = "0.16"

@@ -9,6 +9,7 @@ use zax_engine3d::engine::ConversionEngine;
 use zax_engine3d::frame::ConversionFrame;
 use zax_engine3d::vectors::Vec3;
 use zax_nes::{ControllerPortType, FrameBatch, NesCore, TileRecord};
+use zax_ports::PortDevice;
 use zax_profiles::hash::tiles::TileResolver;
 use zax_profiles::profile::GameProfile;
 use zax_render::camera::{CameraMode, SceneCamera};
@@ -123,6 +124,8 @@ pub struct ThreeD {
     engine: ConversionEngine,
     scene: SceneState,
     zapper_offset: Vec3,
+    /// What the profile's scripts asked of the two ports, and the ports held against them.
+    ports: ScriptPorts,
     records: Vec<TileRecord>,
     picture: Vec<u8>,
     /// The colour emphasis of every pixel of `picture`, empty without any (lot FIDPLUS-D2b).
@@ -171,6 +174,7 @@ impl ThreeD {
             engine,
             scene: SceneState::default(),
             zapper_offset: Vec3::default(),
+            ports: ScriptPorts::default(),
             records: Vec::new(),
             picture: Vec::new(),
             picture_emphasis: Vec::new(),
@@ -218,9 +222,10 @@ impl ThreeD {
             engine,
             scene,
             zapper_offset,
+            ports,
             ..
         } = &mut three;
-        let runtime = with_context(scene, nes, zapper_offset, |context| {
+        let runtime = with_context(scene, nes, zapper_offset, ports, |context| {
             ProfileScriptRuntime::create_in(profile, environment, engine.state_mut(), Some(context))
         })
         .map_err(|error| error.to_string())?;
@@ -305,9 +310,10 @@ impl ThreeD {
             engine,
             scene,
             zapper_offset,
+            ports,
             ..
         } = self;
-        with_context(scene, nes, zapper_offset, |context| {
+        with_context(scene, nes, zapper_offset, ports, |context| {
             lend_context(
                 engine,
                 |engine| engine,
@@ -405,6 +411,19 @@ impl ThreeD {
             let distance = setpoint.distance();
             setpoint.set_distance(distance * (1.0 + zoom * ZOOM_SPEED * real_seconds));
         }
+    }
+
+    /// What the profile's scripts asked of the two ports (`Setting:SetInputType`), none while
+    /// they asked nothing.
+    #[must_use]
+    pub const fn ports_asked(&self) -> Option<[PortDevice; 2]> {
+        self.ports.asked
+    }
+
+    /// Holds `locks` against the scripts: the device of each port a stronger source chose,
+    /// `None` for a port left to them.
+    pub const fn set_port_locks(&mut self, locks: [Option<ControllerPortType>; 2]) {
+        self.ports.locks = locks;
     }
 
     /// The NES pixel a Zapper aimed at `point` of a picture of `size` points at, through the
@@ -578,9 +597,10 @@ impl ThreeD {
             engine,
             scene,
             zapper_offset,
+            ports,
             ..
         } = self;
-        with_context(scene, nes, zapper_offset, |context| {
+        with_context(scene, nes, zapper_offset, ports, |context| {
             lend_context(engine, |engine| engine, context, operation);
         });
     }
@@ -617,10 +637,21 @@ impl ScriptLog for Log {
     }
 }
 
+/// The two ports as the profile's scripts see them (lot CONTROLLER, phase P7).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct ScriptPorts {
+    /// What `Setting:SetInputType` last asked, none while the scripts asked nothing.
+    asked: Option<[PortDevice; 2]>,
+    /// The device a source stronger than the profile holds in each port, which the scripts do
+    /// not change; `None` for a port left to them.
+    locks: [Option<ControllerPortType>; 2],
+}
+
 /// What the scripts read of the machine and write of the Zapper aim, for one call.
 struct CoreMachine<'a> {
     core: &'a mut NesCore,
     zapper_offset: &'a mut Vec3,
+    ports: &'a mut ScriptPorts,
 }
 
 impl ScriptInput for CoreMachine<'_> {
@@ -645,14 +676,21 @@ impl ScriptInput for CoreMachine<'_> {
     }
 
     fn set_port_types(&mut self, first: i32, second: i32) {
-        for (port, kind) in [first, second].into_iter().enumerate() {
-            let kind = if kind.clamp(0, 1) == 1 {
-                ControllerPortType::Zapper
+        let asked = [first, second].map(|kind| {
+            if kind.clamp(0, 1) == 1 {
+                PortDevice::Zapper
             } else {
-                ControllerPortType::Controller
-            };
-            // Both ports exist: this cannot fail.
-            let _ = self.core.set_port_type(port, kind);
+                PortDevice::Controller
+            }
+        });
+        self.ports.asked = Some(asked);
+        // A port a stronger source holds (the frontend's device, the cabinet, the game
+        // database) stays as it is: the request is only recorded.
+        for (port, device) in asked.into_iter().enumerate() {
+            if self.ports.locks[port].is_none() {
+                // Both ports exist: this cannot fail.
+                let _ = self.core.set_port_type(port, zax_ports::core_type(device));
+            }
         }
     }
 
@@ -679,6 +717,7 @@ fn with_context<R>(
     scene: &mut SceneState,
     core: &mut NesCore,
     zapper_offset: &mut Vec3,
+    ports: &mut ScriptPorts,
     operation: impl FnOnce(&mut ScriptContext<'_>) -> R,
 ) -> R {
     let mut camera = SceneCameraBridge(&mut scene.camera);
@@ -686,6 +725,7 @@ fn with_context<R>(
     let mut machine = CoreMachine {
         core,
         zapper_offset,
+        ports,
     };
     operation(&mut ScriptContext {
         camera: &mut camera,
