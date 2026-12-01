@@ -2844,6 +2844,7 @@ dependencies = [
  "zax-nes",
  "zax-neshawk",
  "zax-platform",
+ "zax-ports",
  "zax-profiles",
  "zax-render",
  "zax-scripting",
@@ -2942,6 +2943,7 @@ dependencies = [
  "zax-gamedb",
  "zax-hdpacks",
  "zax-nes",
+ "zax-ports",
  "zax-profiles",
  "zax-render",
  "zax-scripting",
@@ -2982,6 +2984,16 @@ dependencies = [
  "thiserror 2.0.21",
  "wgpu",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "zax-ports"
+version = "0.6.1"
+dependencies = [
+ "zax-core-api",
+ "zax-gamedb",
+ "zax-nes",
+ "zax-settings",
 ]
 
 [[package]]

@@ -50,6 +50,7 @@ zax-neshawk = { path = "../zax-neshawk" }
 zax-gamedb = { path = "../zax-gamedb" }
 zax-nes = { path = "../zax-nes", features = ["bk2"] }
 zax-settings = { path = "../zax-settings" }
+zax-ports = { path = "../zax-ports" }
 zax-profiles = { path = "../zax-profiles" }
 zax-scripting = { path = "../zax-scripting" }
 zax-engine3d = { path = "../zax-engine3d" }

@@ -1,0 +1,17 @@
+[package]
+name = "zax-ports"
+description = "What the two ports of the console hold for a game, and where each choice comes from"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+zax-core-api = { path = "../zax-core-api" }
+zax-gamedb = { path = "../zax-gamedb" }
+zax-nes = { path = "../zax-nes" }
+zax-settings = { path = "../zax-settings" }
