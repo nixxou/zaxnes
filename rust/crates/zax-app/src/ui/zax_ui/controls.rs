@@ -24,6 +24,14 @@ use crate::ui::controls::{
 };
 use crate::ui::strings;
 
+pub(crate) use self::capture::{edit_with_shortcuts, listened, raw_buttons};
+
+/// The fullscreen screen of the accessories in progress (the aim test, the calibration of a
+/// gun), for the console interface's Controls screen, which shows the same ones.
+pub(crate) fn draw_fullscreen(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
+    aim_test::draw(ui, model, frame);
+}
+
 const WINDOW_SIZE: [f32; 2] = [900.0, 620.0];
 
 /// Width of the navigation on the left.

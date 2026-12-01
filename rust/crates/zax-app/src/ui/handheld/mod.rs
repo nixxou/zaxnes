@@ -10,7 +10,7 @@ pub mod achievements;
 pub mod advanced;
 pub mod cheats;
 pub mod compat;
-pub mod control_rows;
+pub mod controls;
 pub mod defaults;
 mod draw;
 pub mod exit_combo;
@@ -52,18 +52,14 @@ use self::pointer::{PointerInput, Zone};
 use self::profile_list::{ProfileListCommand, ProfileListModel};
 use self::rom_list::{ProfileMatch, RomEntry, RomListCommand, RomListModel};
 use self::states::{SlotState, StatesCommand, StatesMode, StatesModel};
-use self::control_rows::{KeyConfigModel, KeyConfigRow};
+use self::controls::{ControlsCommand, ControlsScreen};
 use super::profile_chooser::{ProfileChoice, ProfileChooserModel};
 use super::zax_ui::{UiEffect, UiFrame};
 use crate::application::AppHost;
 use crate::emulation::commands::{Command, CommandArgs};
 use crate::emulation::game_catalog::GameCatalog as _;
 use crate::emulation::host::{HostEvent, SlotPatchStatus};
-use crate::input::BindingDeviceKind;
 use crate::ui::{keys, strings};
-
-/// Seconds a binding waits for a button before it gives up.
-pub const CAPTURE_SECONDS: f32 = 5.0;
 
 /// The texture id of the thumbnail the save state screen shows.
 pub const STATE_PICTURE_ID: usize = FIRST_PICTURE_ID;
@@ -81,7 +77,7 @@ pub enum Screen {
     GameOptions,
     /// The hacks of one game (Rust-only): from the list, its options or the in-game menu.
     Hacks,
-    /// The gamepad bindings of player one.
+    /// The controls (lot CONTROLLER): the sections of the desktop's Controls window, as lists.
     Controls,
     /// The overscan (Rust-only): from the options, or a game's from its options.
     Overscan,
@@ -106,17 +102,8 @@ pub enum Screen {
 /// What the console mode of the desktop asks of the desktop, which then takes over.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DesktopRequest {
-    /// The Controls window (lot CONTROLLER): the Controls row of the options. A handheld
-    /// keeps its own screen.
+    /// The Controls window (lot CONTROLLER): its row of the console mode's Controls screen.
     Controls,
-}
-
-/// The list of the bindings and the capture in progress.
-#[derive(Debug, Clone, Copy, Default)]
-struct ControlsState {
-    selected: usize,
-    /// Seconds left to the binding being captured, when one is.
-    capture_left: Option<f32>,
 }
 
 /// A list scrolled away from its selection (owner request).
@@ -160,10 +147,10 @@ pub struct HandheldUi {
     exit_hold: Option<f32>,
     /// Where the hacks go back to: the list, the game's options or the in-game menu.
     hacks_return: Screen,
-    controls: ControlsState,
+    /// The Controls screen (lot CONTROLLER, P6).
+    controls: ControlsScreen,
     /// The overscan's screen; a game's goes back to its options, the other to the options.
     overscan: OverscanModel,
-    keys: KeyConfigModel,
     combo: ExitCombo,
     /// Seconds until the next look for a game another application asked for
     /// (`launch_request`).
@@ -308,8 +295,7 @@ impl HandheldUi {
             exit_hold: None,
             hacks_return: Screen::Home,
             overscan: OverscanModel::new(false),
-            controls: ControlsState::default(),
-            keys: KeyConfigModel::new(),
+            controls: ControlsScreen::default(),
             combo: ExitCombo::new(),
             launch_wait: 0.0,
             return_on_quit: None,
@@ -828,9 +814,8 @@ impl HandheldUi {
         // A capture that ends this frame ended on the press that was bound: that press, sampled
         // before this update, is not a press of the screen as well (B would leave the list, A
         // start another capture). The screen's own guard cannot see it, the capture being over.
-        let capturing = self.screen == Screen::Controls && self.controls.capture_left.is_some();
-        self.update_capture(seconds, frame);
-        let capture_ended = capturing && self.controls.capture_left.is_none();
+        let capture_ended =
+            self.screen == Screen::Controls && self.controls.update(seconds, frame);
         // P4: the console's fixed buttons go through the Hotkey layer of the pads: a button a
         // Zapper of the game has is Hotkey + button meanwhile.
         let memory = frame
@@ -1311,19 +1296,6 @@ impl HandheldUi {
         }
     }
 
-    /// A binding that waits too long is given up.
-    fn update_capture(&mut self, seconds: f32, frame: &mut UiFrame<'_>) {
-        let Some(left) = self.controls.capture_left else {
-            return;
-        };
-        let left = left - seconds;
-        let listening = frame.input.rebinding().is_listening();
-        self.controls.capture_left = (listening && left > 0.0).then_some(left);
-        if listening && left <= 0.0 {
-            frame.input.edit(|_, _, session| session.stop());
-        }
-    }
-
     /// A screenful of rows (owner request): that many presses of up or down, stopping at the
     /// list's ends rather than going round.
     fn press_page(&mut self, button: PadButton, frame: &mut UiFrame<'_>) {
@@ -1395,14 +1367,6 @@ impl HandheldUi {
             return;
         }
         if Self::press_bezel_window(button, frame.host) {
-            return;
-        }
-        // The press that ends a capture bound the button: it is not a press of the screen.
-        if self.screen == Screen::Controls && self.controls.capture_left.is_some() {
-            if button == PadButton::Menu {
-                frame.input.edit(|_, _, session| session.stop());
-                self.controls.capture_left = None;
-            }
             return;
         }
         // Guide in game: `follow_guide` said whether this press opens the menu.
@@ -1790,13 +1754,10 @@ impl HandheldUi {
     fn carry_out_options(&mut self, command: OptionsCommand, frame: &mut UiFrame<'_>) {
         match command {
             OptionsCommand::Close => self.screen = self.return_to,
-            // Lot CONTROLLER: on the desktop the controls have one window, which the console
-            // mode gives way to; a handheld keeps its own screen (P6).
-            OptionsCommand::OpenControls if !self.device => {
-                self.desktop_request = Some(DesktopRequest::Controls);
-            }
+            // Lot CONTROLLER: one Controls screen, the same on a handheld and in the console
+            // mode of the desktop, whose list also offers the desktop's window.
             OptionsCommand::OpenControls => {
-                self.controls = ControlsState::default();
+                self.controls = ControlsScreen::new(!self.device);
                 self.screen = Screen::Controls;
             }
             OptionsCommand::OpenOverscan => {
@@ -2111,44 +2072,27 @@ impl HandheldUi {
         self.screen = Screen::InGame;
     }
 
-    /// The rows of the list of bindings: the NES buttons of player one.
-    fn control_rows(&mut self) -> Vec<KeyConfigRow> {
-        self.keys
-            .sections()
-            .first()
-            .map_or_else(Vec::new, |section| section.rows.clone())
+    fn press_controls(&mut self, button: PadButton, frame: &mut UiFrame<'_>) {
+        match self.controls.handle(button, frame) {
+            Some(ControlsCommand::Close) => self.screen = Screen::Options,
+            // The console mode gives way to the desktop, whose window opens.
+            Some(ControlsCommand::DesktopWindow) => {
+                self.screen = Screen::Options;
+                self.desktop_request = Some(DesktopRequest::Controls);
+            }
+            None => {}
+        }
     }
 
-    fn press_controls(&mut self, button: PadButton, frame: &mut UiFrame<'_>) {
-        let rows = self.control_rows();
-        let count = rows.len();
-        match button {
-            PadButton::Up if count > 0 => {
-                self.controls.selected = (self.controls.selected + count - 1) % count;
-            }
-            PadButton::Down if count > 0 => {
-                self.controls.selected = (self.controls.selected + 1) % count;
-            }
-            PadButton::A => {
-                let Some(row) = rows.get(self.controls.selected) else {
-                    return;
-                };
-                let hub = frame.hub;
-                let listening = frame.input.edit(|bindings, pads, session| {
-                    control_rows::begin(
-                        session,
-                        bindings,
-                        pads,
-                        hub,
-                        row,
-                        BindingDeviceKind::Gamepad,
-                    )
-                });
-                self.controls.capture_left = listening.then_some(CAPTURE_SECONDS);
-            }
-            PadButton::B => self.screen = Screen::Options,
-            _ => {}
-        }
+    /// The Controls screen.
+    #[must_use]
+    pub const fn controls(&self) -> &ControlsScreen {
+        &self.controls
+    }
+
+    /// The same, to arrange it (the tests, `--ui-shots`).
+    pub const fn controls_mut(&mut self) -> &mut ControlsScreen {
+        &mut self.controls
     }
 
     /// The list of games.
@@ -2199,7 +2143,7 @@ impl HandheldUi {
                 }
             }
             Screen::Controls => {
-                self.controls = ControlsState::default();
+                self.controls = ControlsScreen::new(!self.device);
                 self.screen = Screen::Controls;
             }
             Screen::Overscan => {

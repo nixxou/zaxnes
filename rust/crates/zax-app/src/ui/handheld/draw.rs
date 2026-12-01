@@ -6,7 +6,6 @@
 use std::cell::{Cell, RefCell};
 
 use imgui::{Condition, DrawListMut, StyleColor, StyleVar, Ui, WindowFlags, WindowToken};
-use zax_platform::input::labels;
 use zax_settings::catalogue::SettingId;
 
 use super::achievements::{AchievementsRow, SpecialKey, SPECIAL_KEYS};
@@ -22,12 +21,11 @@ use super::states::{SlotState, StatesMode};
 use super::{slot_state, HandheldUi, Screen, STATE_PICTURE_ID};
 use crate::achievements::KnownGame;
 use crate::emulation::commands::Command;
-use crate::input::BindingDeviceKind;
 use crate::persistence::save_slots::numbered_slot_id;
 use crate::ui::confirm_dialog::ConfirmationView;
 use crate::ui::menu_bar;
 use crate::ui::zax_ui::{UiFrame, ZaxUi};
-use super::control_rows;
+use super::controls::{Entry, Tone as LineTone};
 use crate::ui::{keys, strings, text};
 
 /// The track of a list's scrollbar.
@@ -726,7 +724,7 @@ fn full_screen_with<'ui>(
 
 impl HandheldUi {
     /// Draws the screen in front, the hold of the exit combination and the notification.
-    pub fn draw(&mut self, ui: &Ui, frame: &UiFrame<'_>) {
+    pub fn draw(&mut self, ui: &Ui, frame: &mut UiFrame<'_>) {
         self.zones.get_mut().clear();
         self.focus_rank.set(None);
         self.list_span.set((0, 0));
@@ -1316,54 +1314,77 @@ impl HandheldUi {
         painter.hints(layout::hints(Screen::Cheats));
     }
 
-    fn draw_controls(&mut self, ui: &Ui, frame: &UiFrame<'_>) {
+    /// The Controls screen (lot CONTROLLER, P6): the list of the section shown, the explanation
+    /// of its selected row above the hints; the capture's message in place of the list while
+    /// it listens; the aim test and the calibration of a gun over the whole display.
+    fn draw_controls(&mut self, ui: &Ui, frame: &mut UiFrame<'_>) {
+        if self.controls.model().fullscreen() {
+            crate::ui::zax_ui::controls::draw_fullscreen(ui, self.controls.model_mut(), frame);
+            return;
+        }
         let Some(_window) = full_screen(ui, "##controls", BACKGROUND) else {
             return;
         };
-        let rows = self.control_rows();
+        let view = self.controls.view(frame);
         let painter = self.painter(ui);
-        painter.title(&strings::get(keys::HANDHELD_CONTROLS_PLAYER), "");
-        let session = frame.input.rebinding();
-        let set = control_rows::set_of(
-            frame.input.bindings(),
-            frame.input.pads(),
-            0,
-            BindingDeviceKind::Gamepad,
-        );
-        if set.is_none() {
-            painter.message(&text::no_gamepad(), WARNING);
-            painter.hints(layout::hints(Screen::Controls));
+        painter.title(&view.title, &view.scope);
+        if let Some(message) = &view.message {
+            let lines: Vec<(String, [f32; 4])> = message
+                .iter()
+                .map(|(text, tone)| {
+                    let colour = match tone {
+                        LineTone::Heading => FOCUS,
+                        LineTone::Plain => TEXT,
+                        LineTone::Dim => DIM,
+                        LineTone::Accent => WARNING,
+                    };
+                    (text.clone(), colour)
+                })
+                .collect();
+            painter.lines(&lines);
+            painter.hint_texts(&view.hints);
             return;
         }
-        // The list scrolls with the selection when it is longer than the screen.
-        let visible = self.metrics.visible_rows(painter.size[1]);
-        let first = painter.window(self.controls.selected, visible, rows.len());
-        for (slot, (index, row)) in rows
+        let specs: Vec<RowSpec> = view
+            .entries
             .iter()
-            .enumerate()
-            .skip(first)
-            .take(visible)
-            .enumerate()
-        {
-            let listening = control_rows::is_listening_for(session, row, BindingDeviceKind::Gamepad);
-            let binding = if listening {
-                text::press_a_control()
-            } else {
-                set.map_or_else(String::new, |set| labels::of(set.get(&row.target)))
-            };
-            painter.row(
-                slot,
-                index == self.controls.selected,
-                &row.label,
-                (&binding, DIM),
-            );
-        }
-        let hints = if self.controls.capture_left.is_some() {
-            layout::CAPTURE_HINTS
+            .map(|entry| match entry {
+                Entry::Group(title) => RowSpec::Group(title.clone()),
+                Entry::Row(row) => RowSpec::Row {
+                    left: row.label.clone(),
+                    badges: Vec::new(),
+                    // "< value >" is what the pointer steps by its halves.
+                    right: match (&row.badge, row.steps && row.enabled) {
+                        (Some(badge), true) => format!("< {} > {badge}", row.value),
+                        (Some(badge), false) => format!("{} {badge}", row.value),
+                        (None, true) => format!("< {} >", row.value),
+                        (None, false) => row.value.clone(),
+                    },
+                    colour: match (row.enabled, row.accent) {
+                        (false, _) => UNSTUDIED,
+                        (true, true) => GAME_OWN,
+                        (true, false) => DIM,
+                    },
+                },
+            })
+            .collect();
+        // The explanation of the selected row keeps its room under the list.
+        let metrics = self.metrics;
+        let width = painter.size[0] - 4.0 * metrics.padding;
+        let note_height = if view.note.is_empty() {
+            0.0
         } else {
-            layout::hints(Screen::Controls)
+            ui.calc_text_size_with_opts(&view.note, false, width)[1] + metrics.padding
         };
-        painter.hints(hints);
+        painter.spec_list(&specs, view.selected, painter.list_room() - note_height);
+        if !view.note.is_empty() {
+            let top = painter.size[1] - metrics.hint_band() - note_height;
+            ui.set_cursor_pos([2.0 * metrics.padding, top]);
+            let _wrap = ui.push_text_wrap_pos_with_pos(2.0 * metrics.padding + width);
+            let _colour = ui.push_style_color(StyleColor::Text, DIM);
+            ui.text_wrapped(&view.note);
+        }
+        painter.hint_texts(&view.hints);
     }
 
     fn draw_overlay(&self, ui: &Ui, frame: &UiFrame<'_>) {

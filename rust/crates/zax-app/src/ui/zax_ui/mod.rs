@@ -8,7 +8,7 @@
 
 mod achievements;
 mod cheats;
-mod controls;
+pub(crate) mod controls;
 mod dialogs;
 mod hacks;
 mod menu;

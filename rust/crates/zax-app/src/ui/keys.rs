@@ -15,14 +15,10 @@ pub const MENU_SPEED: &str = "menu.speed";
 pub const MENU_REGION: &str = "menu.region";
 /// The console model submenu (lot FIDPLUS-1, G1).
 pub const MENU_CONSOLE_MODEL: &str = "menu.console_model";
-pub const MENU_PORTS: &str = "menu.ports";
 pub const MENU_CAMERA_MODE: &str = "menu.camera_mode";
 pub const MENU_VOLUME: &str = "menu.volume";
 pub const MENU_NOTHING_HERE: &str = "menu.nothing_here";
 pub const MENU_REGION_AUTO: &str = "menu.region.auto";
-pub const MENU_PORT: &str = "menu.port";
-pub const MENU_PORT_CONTROLLER: &str = "menu.port.controller";
-pub const MENU_PORT_ZAPPER: &str = "menu.port.zapper";
 pub const MENU_CAMERA_ORBITAL: &str = "menu.camera.orbital";
 pub const MENU_CAMERA_FIRST_PERSON: &str = "menu.camera.first_person";
 pub const SLOT_EMPTY: &str = "slot.empty";
@@ -51,7 +47,6 @@ pub const SLOT_PREFIX: &str = "slot.prefix";
 
 // -------------------------------------------------------- window titles
 pub const WINDOW_OPTIONS: &str = "window.options";
-pub const WINDOW_KEY_CONFIG: &str = "window.key_config";
 pub const WINDOW_ABOUT: &str = "window.about";
 pub const WINDOW_PROFILE_CHOOSER: &str = "window.profile_chooser";
 pub const WINDOW_OPEN_ROM: &str = "window.open_rom";
@@ -71,8 +66,6 @@ pub const BUTTON_OPEN: &str = "button.open";
 pub const BUTTON_LAUNCH: &str = "button.launch";
 pub const BUTTON_PARENT_FOLDER: &str = "button.parent_folder";
 pub const BUTTON_RESET_DEFAULTS: &str = "button.reset_defaults";
-pub const BUTTON_RESET_BINDINGS: &str = "button.reset_bindings";
-pub const BUTTON_STOP_BINDING: &str = "button.stop_binding";
 pub const BUTTON_YES: &str = "button.yes";
 pub const BUTTON_NO: &str = "button.no";
 /// The lone button of the two one-button dialogues of AMD-056 REQ-UI-214.
@@ -141,8 +134,6 @@ pub const HINT_IMPORT_THREE_DSEN: &str = "hint.import_3dsen";
 pub const HINT_RES_SCALE_DIRECT: &str = "hint.res_scale_direct";
 /// Q-103: why Run-ahead is held at 0 while this game is playing.
 pub const HINT_RUN_AHEAD_FORCED: &str = "hint.run_ahead_forced";
-pub const HINT_PRESS_ACONTROL: &str = "hint.press_a_control";
-pub const HINT_CLICK_ACELL: &str = "hint.click_a_cell";
 pub const HINT_AT_NEXT_START: &str = "hint.at_next_start";
 pub const HINT_AT_NEXT_LOAD: &str = "hint.at_next_load";
 pub const HINT_PROFILE_SETTING: &str = "hint.profile_setting";
@@ -270,10 +261,6 @@ pub const HINT_THICKNESS_NO_EFFECT: &str = "hint.style.thickness_no_effect";
 
 // ------------------------------------------------------- fields, columns
 pub const FIELD_SEARCH: &str = "field.search";
-pub const COLUMN_ACTION: &str = "column.action";
-pub const COLUMN_KEYBOARD: &str = "column.keyboard";
-pub const COLUMN_GAMEPAD: &str = "column.gamepad";
-pub const VALUE_NO_GAMEPAD: &str = "value.no_gamepad";
 
 // ------------------------------------------------------- welcome screen
 pub const WELCOME_HINT: &str = "welcome.hint";
@@ -300,11 +287,6 @@ pub const TAB_EMULATION: &str = "options.tab.emulation";
 pub const TAB_INTERFACE: &str = "options.tab.interface";
 
 // ------------------------------------------------- key configuration sections
-pub const KEYS_PLAYER_ONE: &str = "keys.section.player_one";
-pub const KEYS_PLAYER_TWO: &str = "keys.section.player_two";
-pub const KEYS_CAMERA: &str = "keys.section.camera";
-pub const KEYS_HOTKEYS: &str = "keys.section.hotkeys";
-pub const KEYS_COMMANDS: &str = "keys.section.commands";
 
 // --------------------------------------------------------- file browser
 pub const BROWSER_COMPUTER: &str = "browser.computer";
@@ -401,7 +383,6 @@ pub const HANDHELD_TOUCH_PAD_OFF: &str = "handheld.touch_pad.off";
 pub const HANDHELD_CAMERA_RESET: &str = "handheld.camera.reset";
 pub const HANDHELD_CAMERA_KEPT: &str = "handheld.camera.kept";
 pub const HANDHELD_CAMERA_RESTORED: &str = "handheld.camera.restored";
-pub const HANDHELD_CONTROLS_PLAYER: &str = "handheld.controls.player";
 pub const HANDHELD_STATES_SAVE_TITLE: &str = "handheld.states.save_title";
 pub const HANDHELD_STATES_LOAD_TITLE: &str = "handheld.states.load_title";
 pub const HANDHELD_STATES_NO_PICTURE: &str = "handheld.states.no_picture";
@@ -720,14 +701,10 @@ pub const PUBLISHED: &[&str] = &[
     MENU_SPEED,
     MENU_REGION,
     MENU_CONSOLE_MODEL,
-    MENU_PORTS,
     MENU_CAMERA_MODE,
     MENU_VOLUME,
     MENU_NOTHING_HERE,
     MENU_REGION_AUTO,
-    MENU_PORT,
-    MENU_PORT_CONTROLLER,
-    MENU_PORT_ZAPPER,
     MENU_CAMERA_ORBITAL,
     MENU_CAMERA_FIRST_PERSON,
     SLOT_EMPTY,
@@ -745,7 +722,6 @@ pub const PUBLISHED: &[&str] = &[
     SLOT_AUTO,
     SLOT_PREFIX,
     WINDOW_OPTIONS,
-    WINDOW_KEY_CONFIG,
     WINDOW_ABOUT,
     WINDOW_PROFILE_CHOOSER,
     WINDOW_OPEN_ROM,
@@ -763,8 +739,6 @@ pub const PUBLISHED: &[&str] = &[
     BUTTON_LAUNCH,
     BUTTON_PARENT_FOLDER,
     BUTTON_RESET_DEFAULTS,
-    BUTTON_RESET_BINDINGS,
-    BUTTON_STOP_BINDING,
     BUTTON_YES,
     BUTTON_NO,
     BUTTON_OK,
@@ -807,8 +781,6 @@ pub const PUBLISHED: &[&str] = &[
     HINT_IMPORT_THREE_DSEN,
     HINT_RES_SCALE_DIRECT,
     HINT_RUN_AHEAD_FORCED,
-    HINT_PRESS_ACONTROL,
-    HINT_CLICK_ACELL,
     HINT_AT_NEXT_START,
     HINT_AT_NEXT_LOAD,
     HINT_PROFILE_SETTING,
@@ -877,10 +849,6 @@ pub const PUBLISHED: &[&str] = &[
     HELP_STYLE_SSR_QUALITY,
     HINT_THICKNESS_NO_EFFECT,
     FIELD_SEARCH,
-    COLUMN_ACTION,
-    COLUMN_KEYBOARD,
-    COLUMN_GAMEPAD,
-    VALUE_NO_GAMEPAD,
     WELCOME_HINT,
     WELCOME_RECENT,
     WELCOME_NO_RECENT,
@@ -897,11 +865,6 @@ pub const PUBLISHED: &[&str] = &[
     TAB_AUDIO,
     TAB_EMULATION,
     TAB_INTERFACE,
-    KEYS_PLAYER_ONE,
-    KEYS_PLAYER_TWO,
-    KEYS_CAMERA,
-    KEYS_HOTKEYS,
-    KEYS_COMMANDS,
     BROWSER_COMPUTER,
     BROWSER_FILTER_NES_ROMS,
     BROWSER_FILTER_NES_FILES,
@@ -984,7 +947,6 @@ pub const PUBLISHED: &[&str] = &[
     HANDHELD_CAMERA_RESET,
     HANDHELD_CAMERA_KEPT,
     HANDHELD_CAMERA_RESTORED,
-    HANDHELD_CONTROLS_PLAYER,
     HANDHELD_STATES_SAVE_TITLE,
     HANDHELD_STATES_LOAD_TITLE,
     HANDHELD_STATES_NO_PICTURE,

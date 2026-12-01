@@ -157,10 +157,6 @@ const GAME_OPTIONS_HINTS: &[Hint] = &[
     hint("X", keys::HANDHELD_HINT_RESET_ALL),
     hint("B", keys::HANDHELD_HINT_BACK),
 ];
-const CONTROLS_HINTS: &[Hint] = &[
-    hint("A", keys::HANDHELD_HINT_REBIND),
-    hint("B", keys::HANDHELD_HINT_BACK),
-];
 const STATES_SAVE_HINTS: &[Hint] = &[
     hint("A", keys::HANDHELD_HINT_SAVE_HERE),
     hint("</>", keys::HANDHELD_HINT_PAGE),
@@ -209,7 +205,6 @@ pub const fn hints(screen: Screen) -> &'static [Hint] {
         Screen::Options | Screen::Overscan => OPTIONS_HINTS,
         Screen::GameOptions => GAME_OPTIONS_HINTS,
         Screen::Hacks => HACKS_HINTS,
-        Screen::Controls => CONTROLS_HINTS,
         Screen::Overlay => OVERLAY_HINTS,
         Screen::States => STATES_SAVE_HINTS,
         Screen::Achievements => ACHIEVEMENTS_HINTS,
@@ -217,7 +212,8 @@ pub const fn hints(screen: Screen) -> &'static [Hint] {
         Screen::AchievementList => ACHIEVEMENT_LIST_HINTS,
         Screen::AchievementGrid => ACHIEVEMENT_GRID_HINTS,
         Screen::Cheats => CHEATS_HINTS,
-        Screen::InGame => &[],
+        // The Controls screen says its own hints, row by row (`controls::View::hints`).
+        Screen::Controls | Screen::InGame => &[],
     }
 }
 
@@ -229,9 +225,6 @@ pub const fn states_hints(mode: super::states::StatesMode) -> &'static [Hint] {
         super::states::StatesMode::Load => STATES_LOAD_HINTS,
     }
 }
-
-/// The hints while a binding waits for a button: only the way out.
-pub const CAPTURE_HINTS: &[Hint] = &[hint("Menu", keys::HANDHELD_HINT_CANCEL)];
 
 #[cfg(test)]
 mod tests {
@@ -297,7 +290,6 @@ mod tests {
             Screen::Home,
             Screen::Profiles,
             Screen::Options,
-            Screen::Controls,
             Screen::Overlay,
             Screen::States,
         ] {
@@ -309,7 +301,6 @@ mod tests {
             hints(Screen::Options),
             STATES_SAVE_HINTS,
             STATES_LOAD_HINTS,
-            CAPTURE_HINTS,
         ]
         .concat()
         {

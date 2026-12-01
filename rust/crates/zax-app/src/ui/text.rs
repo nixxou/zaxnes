@@ -93,12 +93,6 @@ pub fn console_model() -> String {
     strings::get(keys::MENU_CONSOLE_MODEL)
 }
 
-/// Label of the port submenu.
-#[must_use]
-pub fn ports() -> String {
-    strings::get(keys::MENU_PORTS)
-}
-
 /// Label of the camera mode submenu.
 #[must_use]
 pub fn camera_mode() -> String {
@@ -121,24 +115,6 @@ pub fn nothing_here() -> String {
 #[must_use]
 pub fn region_auto() -> String {
     strings::get(keys::MENU_REGION_AUTO)
-}
-
-/// The word a port submenu is titled with (REQ-INP-060).
-#[must_use]
-pub fn port() -> String {
-    strings::get(keys::MENU_PORT)
-}
-
-/// The Controller entry of a port submenu.
-#[must_use]
-pub fn port_controller() -> String {
-    strings::get(keys::MENU_PORT_CONTROLLER)
-}
-
-/// The Zapper entry of a port submenu.
-#[must_use]
-pub fn port_zapper() -> String {
-    strings::get(keys::MENU_PORT_ZAPPER)
 }
 
 /// The orbital camera entry of the camera submenu (SPEC-06 REQ-SCN-006).
@@ -241,12 +217,6 @@ pub fn slot_prefix() -> String {
 #[must_use]
 pub fn options_title() -> String {
     strings::get(keys::WINDOW_OPTIONS)
-}
-
-/// Title of the key configuration window (REQ-UI-203).
-#[must_use]
-pub fn key_config_title() -> String {
-    strings::get(keys::WINDOW_KEY_CONFIG)
 }
 
 /// Title of the about window (DEC-10-Q3).
@@ -360,54 +330,6 @@ pub fn parent_folder() -> String {
 #[must_use]
 pub fn search() -> String {
     strings::get(keys::FIELD_SEARCH)
-}
-
-/// Column header of the bound action.
-#[must_use]
-pub fn action_column() -> String {
-    strings::get(keys::COLUMN_ACTION)
-}
-
-/// Column header of the keyboard bindings.
-#[must_use]
-pub fn keyboard_column() -> String {
-    strings::get(keys::COLUMN_KEYBOARD)
-}
-
-/// Column header of the gamepad bindings.
-#[must_use]
-pub fn gamepad_column() -> String {
-    strings::get(keys::COLUMN_GAMEPAD)
-}
-
-/// Button that interrupts a binding capture (REQ-UI-072).
-#[must_use]
-pub fn stop_binding() -> String {
-    strings::get(keys::BUTTON_STOP_BINDING)
-}
-
-/// Button that puts every binding back to its default (REQ-INP-049).
-#[must_use]
-pub fn reset_bindings() -> String {
-    strings::get(keys::BUTTON_RESET_BINDINGS)
-}
-
-/// Hint shown while a capture is listening.
-#[must_use]
-pub fn press_a_control() -> String {
-    strings::get(keys::HINT_PRESS_ACONTROL)
-}
-
-/// Hint shown when no capture is running (REQ-INP-042).
-#[must_use]
-pub fn click_a_cell() -> String {
-    strings::get(keys::HINT_CLICK_ACELL)
-}
-
-/// The "no gamepad" entry of the pad chooser (REQ-UI-070).
-#[must_use]
-pub fn no_gamepad() -> String {
-    strings::get(keys::VALUE_NO_GAMEPAD)
 }
 
 /// The 2D Mode entry of the profile chooser (SPEC-10 §2).

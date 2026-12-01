@@ -28,7 +28,7 @@ pub(super) fn mouse_bits(ui: &Ui) -> u8 {
 }
 
 /// The `RawInput` devices with the buttons each holds.
-pub(super) fn raw_buttons(frame: &mut UiFrame<'_>) -> Vec<RawButtons> {
+pub(crate) fn raw_buttons(frame: &mut UiFrame<'_>) -> Vec<RawButtons> {
     let mice = frame.host.zapper_aimer.raw_mice();
     mice.devices()
         .into_iter()
@@ -42,7 +42,7 @@ pub(super) fn raw_buttons(frame: &mut UiFrame<'_>) -> Vec<RawButtons> {
 
 /// An edit of the bindings that may also change the menu shortcuts (`ui.shortcuts`): the
 /// setting is written, and in force at once, when its text moved.
-pub(super) fn edit_with_shortcuts<R>(
+pub(crate) fn edit_with_shortcuts<R>(
     frame: &mut UiFrame<'_>,
     edit: impl FnOnce(&mut InputBindings, &mut String, &GamepadAssignment) -> R,
 ) -> R {
@@ -114,7 +114,7 @@ pub(super) fn follow(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>
 }
 
 /// What the dialog listens to, in a few words.
-fn listened(sources: &CaptureSources) -> String {
+pub(crate) fn listened(sources: &CaptureSources) -> String {
     let mut devices: Vec<String> = Vec::new();
     if sources.keyboard != KeyboardCapture::Off {
         devices.push(strings::get("controls.capture.device.keyboard"));

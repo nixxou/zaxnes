@@ -10,7 +10,8 @@ use zax_app::emulation::emulation_state::EmulationState;
 use zax_app::input::binding_target::BindingTarget;
 use zax_app::input::default_bindings;
 use zax_app::input::input_action::{self, InputAction};
-use zax_app::ui::handheld::control_rows::KeyConfigModel;
+use zax_app::input::InputBindings;
+use zax_app::ui::shortcut_table;
 use zax_app::ui::strings::{self, UiLanguage};
 use zax_engine3d::image::TileImageKey;
 
@@ -200,11 +201,9 @@ fn req_inp_125_the_soft_reset_action_has_the_next_free_code_and_no_default_bindi
 /// bound, triggers the command of REQ-LOOP-072.
 #[test]
 fn req_inp_125_the_bound_action_triggers_the_soft_reset() {
-    // The controls screen of REQ-UI-203 offers the action among the system hotkeys.
-    let mut keys = KeyConfigModel::new();
-    assert!(keys
-        .all_rows()
-        .any(|row| row.target.action() == InputAction::SOFT_RESET));
+    // The Shortcuts section of the controls (REQ-UI-203, lot CONTROLLER) offers the action.
+    let table = shortcut_table::table(&InputBindings::new(), None);
+    assert!(table.input_row(InputAction::SOFT_RESET).is_some());
 
     let mut harness = launch_scripted();
     harness.run_frames(300);
