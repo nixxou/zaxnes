@@ -51,6 +51,8 @@ windows-sys = { version = "0.61", features = [
     "Win32_Devices_HumanInterfaceDevice",
     "Win32_Storage_FileSystem",
     "Win32_Security",
+    # The real ids of the XInput pads (input/xinput_ids.rs).
+    "Win32_System_LibraryLoader",
 ] }
 
 [lints]

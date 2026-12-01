@@ -10,6 +10,7 @@ pub mod raw_mouse;
 pub mod sdl;
 pub mod text;
 pub mod touch;
+pub mod xinput_ids;
 
 pub use control::{standard_gamepad, PhysicalControl, PhysicalControlKind};
 pub use devices::{GamepadDevice, GamepadHub, KeyboardDevice, PointerDevice};
