@@ -145,9 +145,53 @@ pub fn classify(name: &str, guid: &str, mapped: bool) -> PadType {
     }
 }
 
+/// Every type [`classify`] may give a **mapped** pad whose name contains `fragment` (any name
+/// when `None`), whatever its GUID: the type of the first marker the fragment holds and of
+/// every stronger marker, which the rest of the name may hold; every mapped type when the
+/// fragment holds none. What tells whether a pad signature can be reached under type entries.
+#[must_use]
+pub fn possible_mapped_types(fragment: Option<&str>) -> Vec<PadType> {
+    let lower = fragment.unwrap_or_default().to_lowercase();
+    let forced = NAME_MARKERS
+        .iter()
+        .position(|(marker, _)| lower.contains(marker));
+    let mut types: Vec<PadType> = match forced {
+        Some(last) => NAME_MARKERS
+            .iter()
+            .take(last + 1)
+            .map(|(_, kind)| *kind)
+            .collect(),
+        None => ALL
+            .into_iter()
+            .filter(|kind| kind.is_standard())
+            .collect(),
+    };
+    types.sort_unstable();
+    types.dedup();
+    types
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_types_a_name_fragment_leaves_possible() {
+        assert_eq!(possible_mapped_types(Some("Steam Deck")), [PadType::Handheld]);
+        // A stronger marker may sit elsewhere in the name.
+        assert_eq!(
+            possible_mapped_types(Some("DualSense")),
+            [PadType::PlayStation, PadType::Handheld]
+        );
+        let any = possible_mapped_types(Some("pad"));
+        assert_eq!(any, possible_mapped_types(None));
+        assert_eq!(any.len(), 5);
+        assert!(!any.contains(&PadType::Unmapped));
+        // Whatever the fragment leaves possible, the classification stays inside it.
+        for name in ["Sony DualSense", "Steam Deck DualSense", "DualSense Xbox"] {
+            assert!(possible_mapped_types(Some("dualsense")).contains(&classify(name, "", true)));
+        }
+    }
 
     #[test]
     fn a_raw_joystick_is_unmapped_whatever_its_name() {

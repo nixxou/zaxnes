@@ -138,8 +138,10 @@ impl PadFacts {
 }
 
 /// Ties each pad of `pads` (every connected one) to its XInput slot of `slots` where that can
-/// be told (see the module's documentation), and types a mapped pad XInput serves
-/// [`PadType::Xbox`]: "Xbox / XInput" is any pad seen through XInput.
+/// be told (see the module's documentation), and types a pad XInput serves [`PadType::Xbox`]:
+/// "Xbox / XInput" is any pad seen through XInput. Only a mapped pad is ever tied, so a pad
+/// with XInput facts is always of that type (the priority list's "never reached" rule relies on
+/// it).
 pub fn link_xinput(pads: &mut [PadFacts], slots: &[XInputSlot]) {
     let other_physical = pads.iter().any(PadFacts::other_physical_pad);
     let facts_of = |slot: &XInputSlot, number: Option<u32>| XInputFacts {
@@ -151,7 +153,9 @@ pub fn link_xinput(pads: &mut [PadFacts], slots: &[XInputSlot]) {
     let mut free: Vec<&XInputSlot> = slots.iter().collect();
     // SDL's XInput backend: the slot is exact.
     for pad in pads.iter_mut() {
-        let Some(number) = pad.backend_slot() else {
+        // SDL maps every pad of its XInput backend; one it would not map is left alone, so that
+        // a pad with XInput facts is always a mapped one.
+        let Some(number) = pad.backend_slot().filter(|_| pad.mapped) else {
             continue;
         };
         if let Some(at) = free.iter().position(|slot| slot.slot == number) {

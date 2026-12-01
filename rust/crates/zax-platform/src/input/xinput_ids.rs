@@ -14,22 +14,36 @@
 // XInput is a name of the system here, not code.
 #![allow(clippy::doc_markdown)]
 
-/// XInput's `XINPUT_DEVSUBTYPE_*` values.
+/// XInput's `XINPUT_DEVSUBTYPE_*` values and their names.
+pub const SUB_TYPES: [(u8, &str); 10] = [
+    (0x01, "Gamepad"),
+    (0x02, "Wheel"),
+    (0x03, "ArcadeStick"),
+    (0x04, "FlightStick"),
+    (0x05, "DancePad"),
+    (0x06, "Guitar"),
+    (0x07, "GuitarAlternate"),
+    (0x08, "DrumKit"),
+    (0x0B, "GuitarBass"),
+    (0x13, "ArcadePad"),
+];
+
+/// The name of an `XINPUT_DEVSUBTYPE_*` value.
 #[must_use]
-pub const fn sub_type_name(sub_type: u8) -> &'static str {
-    match sub_type {
-        0x01 => "Gamepad",
-        0x02 => "Wheel",
-        0x03 => "ArcadeStick",
-        0x04 => "FlightStick",
-        0x05 => "DancePad",
-        0x06 => "Guitar",
-        0x07 => "GuitarAlternate",
-        0x08 => "DrumKit",
-        0x0B => "GuitarBass",
-        0x13 => "ArcadePad",
-        _ => "Unknown",
-    }
+pub fn sub_type_name(sub_type: u8) -> &'static str {
+    SUB_TYPES
+        .iter()
+        .find(|(value, _)| *value == sub_type)
+        .map_or("Unknown", |(_, name)| name)
+}
+
+/// The `XINPUT_DEVSUBTYPE_*` value of a name of [`SUB_TYPES`], ignoring case.
+#[must_use]
+pub fn sub_type_from_name(name: &str) -> Option<u8> {
+    SUB_TYPES
+        .iter()
+        .find(|(_, known)| known.eq_ignore_ascii_case(name.trim()))
+        .map(|(value, _)| *value)
 }
 
 /// The vendor and product of the virtual Xbox 360 pad emulation layers present.
@@ -211,5 +225,8 @@ mod tests {
         };
         assert!(!unknown.probably_virtual(true));
         assert_eq!("ArcadeStick", sub_type_name(3));
+        assert_eq!("Unknown", sub_type_name(0x7f));
+        assert_eq!(Some(0x13), sub_type_from_name("arcadepad"));
+        assert_eq!(None, sub_type_from_name("Unknown"));
     }
 }

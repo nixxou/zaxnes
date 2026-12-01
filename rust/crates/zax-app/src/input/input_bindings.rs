@@ -9,8 +9,9 @@ use super::hotkey::HotkeyButton;
 use super::input_action::{InputAction, PLAYER_COUNT};
 use super::pad_model::{
     difference, face_controls, overlay, same_bindings, FaceLayout, PlayerSource,
-    DEFAULT_AUTO_PRIORITY,
+    DEFAULT_AUTO_ENTRIES,
 };
+use super::pad_signature::{self, PriorityEntry};
 use super::zapper_config::{
     GunCalibration, TriggerControl, TriggerDevice, ZapperAction, ZapperConfig, ZapperSlot,
     STANDARD_AXES,
@@ -61,9 +62,9 @@ pub struct InputBindings {
     gamepads: Vec<PadEntry>,
     last_gamepads: [Option<String>; PLAYER_COUNT],
     sources: [PlayerSource; PLAYER_COUNT],
-    /// The pad types an Auto player takes its pad from, strongest first; `None` is the default
-    /// of the device.
-    auto_priority: Option<Vec<PadType>>,
+    /// The entries (pad types and signatures) an Auto player takes its pad from, strongest
+    /// first; `None` is the default of the device.
+    auto_priority: Option<Vec<PriorityEntry>>,
     keyboard_plays_player_one: bool,
     pause_on_unplug: bool,
     /// The button of the pad that makes the "Hotkey + control" shortcuts (P4).
@@ -696,17 +697,31 @@ impl InputBindings {
         )
     }
 
-    /// The pad types an Auto player takes its pad from, strongest first: the first connected pad
-    /// of the highest type takes player one, the next one player two. A type that is not in the
-    /// list, and every type when the list is empty, only takes a player when it is used
-    /// (REQ-INP-023). Empty until a device's defaults are chosen (`use_..._defaults`).
+    /// The priority list an Auto player takes its pad from, read top to bottom: the first entry
+    /// that matches a pad takes it, and the first connected pad of the highest entry takes
+    /// player one, the next one player two. An entry is a pad type or a pad signature
+    /// ([`pad_signature`]). A pad no entry matches, and every pad when the list is empty, only
+    /// takes a player when it is used (REQ-INP-023). Empty until a device's defaults are chosen
+    /// (`use_..._defaults`).
     #[must_use]
-    pub fn auto_priority(&self) -> &[PadType] {
+    pub fn auto_entries(&self) -> &[PriorityEntry] {
         match &self.auto_priority {
             Some(priority) => priority,
-            None if self.device != DeviceDefaults::Standard => &DEFAULT_AUTO_PRIORITY,
+            None if self.device != DeviceDefaults::Standard => &DEFAULT_AUTO_ENTRIES,
             None => &[],
         }
+    }
+
+    /// The pad types of the priority list, strongest first, without its signatures.
+    #[must_use]
+    pub fn auto_priority(&self) -> Vec<PadType> {
+        self.auto_entries()
+            .iter()
+            .filter_map(|entry| match entry {
+                PriorityEntry::Type(pad_type) => Some(*pad_type),
+                PriorityEntry::Signature(_) => None,
+            })
+            .collect()
     }
 
     /// Whether the player chose the priority list, rather than the device.
@@ -715,22 +730,22 @@ impl InputBindings {
         self.auto_priority.is_some()
     }
 
-    /// Sets the pad types an Auto player takes its pad from; a type named twice counts once.
-    /// `None` goes back to the default of the device.
-    pub fn set_auto_priority(&mut self, priority: Option<&[PadType]>) {
-        let priority = priority.map(|priority| {
-            let mut unique: Vec<PadType> = Vec::new();
-            for pad_type in priority {
-                if !unique.contains(pad_type) {
-                    unique.push(*pad_type);
-                }
-            }
-            unique
-        });
-        if self.auto_priority != priority {
-            self.auto_priority = priority;
+    /// Sets the priority list; a type named twice counts once and a signature without a
+    /// criterion goes. `None` goes back to the default of the device.
+    pub fn set_auto_entries(&mut self, entries: Option<Vec<PriorityEntry>>) {
+        let entries = entries.map(pad_signature::normalised);
+        if self.auto_priority != entries {
+            self.auto_priority = entries;
             self.structure_revision += 1;
         }
+    }
+
+    /// Sets the priority list to pad types alone (its signatures go); a type named twice counts
+    /// once. `None` goes back to the default of the device.
+    pub fn set_auto_priority(&mut self, priority: Option<&[PadType]>) {
+        self.set_auto_entries(
+            priority.map(|priority| priority.iter().copied().map(PriorityEntry::Type).collect()),
+        );
     }
 
     /// Whether the keyboard plays player one beside that player's pad. When it does not, the

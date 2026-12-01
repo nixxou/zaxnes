@@ -3,7 +3,8 @@
 //! Schema 2 (lot CONTROLLER) keeps, beside the keyboards: what each pad type changes over the
 //! defaults of the device (`padTypes`), each pad's type and its exceptions over that type
 //! (`gamepads`), and the players (`players`, `autoPriority`, `keyboardPlaysPlayerOne`,
-//! `pauseOnUnplug`), and the Zappers (`zappers`, `gunCalibrations`). Schema 1 kept one whole set per pad: such a set is read whole, takes the
+//! `pauseOnUnplug`; an entry of `autoPriority` is the name of a pad type or an object, a pad
+//! signature: its `signature` name and the criteria it sets, all optional), and the Zappers (`zappers`, `gunCalibrations`). Schema 1 kept one whole set per pad: such a set is read whole, takes the
 //! type its name gives away, or the one the pad shows the first time it is seen, and from then on
 //! only what differs from that type stays, as the pad's exceptions.
 
@@ -15,6 +16,9 @@ use zax_platform::input::PhysicalControl;
 use crate::input::binding_target::BindingTarget;
 use crate::input::input_action::PLAYER_COUNT;
 use crate::input::pad_model::overlay;
+use crate::input::pad_signature::{
+    GuidMatch, PadSignature, PriorityEntry, SignatureCriteria,
+};
 use crate::input::zapper_config::{GunCalibration, ZapperConfig, ZapperSlot};
 use crate::input::{BindingSet, FaceLayout, InputBindings, PlayerSource};
 use crate::user_data_paths::{set_aside_corrupt_file, write_atomic, UserDataPaths};
@@ -273,14 +277,17 @@ fn read_players(root: &Map<String, Value>, bindings: &mut InputBindings) {
         }
     }
     if let Some(Value::Array(priority)) = root.get("autoPriority") {
-        let priority: Vec<PadType> = priority
+        let priority: Vec<PriorityEntry> = priority
             .iter()
             .filter_map(|node| match node {
-                Value::String(text) => PadType::parse(text),
+                Value::String(text) => PadType::parse(text).map(PriorityEntry::Type),
+                Value::Object(signature) => {
+                    Some(PriorityEntry::Signature(read_signature(signature)))
+                }
                 _ => None,
             })
             .collect();
-        bindings.set_auto_priority(Some(&priority));
+        bindings.set_auto_entries(Some(priority));
     }
     if let Some(Value::Bool(enabled)) = root.get("keyboardPlaysPlayerOne") {
         bindings.set_keyboard_plays_player_one(*enabled);
@@ -293,6 +300,98 @@ fn read_players(root: &Map<String, Value>, bindings: &mut InputBindings) {
     if let Some(Value::Bool(enabled)) = root.get("pauseOnUnplug") {
         bindings.set_pause_on_unplug(*enabled);
     }
+}
+
+/// A USB id as the file holds it: four hexadecimal digits, `0x` allowed before them.
+fn read_id(node: Option<&Value>) -> Option<u16> {
+    let text = node?.as_str()?.trim();
+    let digits = text
+        .strip_prefix("0x")
+        .or_else(|| text.strip_prefix("0X"))
+        .unwrap_or(text);
+    u16::from_str_radix(digits, 16).ok()
+}
+
+fn write_id(id: u16) -> Value {
+    Value::String(format!("{id:04X}"))
+}
+
+/// A signature of the priority list. A criterion the file does not hold, or holds in a way
+/// that cannot be read, is not set; a signature left without any is dropped by the bindings.
+fn read_signature(node: &Map<String, Value>) -> PadSignature {
+    let text = |key: &str| {
+        node.get(key)
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .filter(|text| !text.trim().is_empty())
+    };
+    let sub_type = node.get("xinputSubType").and_then(|value| match value {
+        Value::String(name) => zax_platform::input::xinput_ids::sub_type_from_name(name)
+            .or_else(|| read_id(Some(value)).and_then(|id| u8::try_from(id).ok())),
+        Value::Number(number) => number.as_u64().and_then(|id| u8::try_from(id).ok()),
+        _ => None,
+    });
+    PadSignature {
+        name: text("signature").unwrap_or_default(),
+        criteria: SignatureCriteria {
+            sdl_vendor: read_id(node.get("sdlVendor")),
+            sdl_product: read_id(node.get("sdlProduct")),
+            sdl_revision: read_id(node.get("sdlRevision")),
+            name_contains: text("nameContains"),
+            guid: text("guidEquals")
+                .map(|guid| (GuidMatch::Equals, guid))
+                .or_else(|| text("guidContains").map(|guid| (GuidMatch::Contains, guid))),
+            xinput_vendor: read_id(node.get("xinputVendor")),
+            xinput_product: read_id(node.get("xinputProduct")),
+            xinput_sub_type: sub_type,
+            probably_virtual: node.get("probablyVirtual").and_then(Value::as_bool),
+        },
+    }
+}
+
+fn write_signature(signature: &PadSignature) -> Value {
+    let criteria = &signature.criteria;
+    let mut node = Map::new();
+    node.insert(
+        "signature".to_owned(),
+        Value::String(signature.name.clone()),
+    );
+    for (key, id) in [
+        ("sdlVendor", criteria.sdl_vendor),
+        ("sdlProduct", criteria.sdl_product),
+        ("sdlRevision", criteria.sdl_revision),
+        ("xinputVendor", criteria.xinput_vendor),
+        ("xinputProduct", criteria.xinput_product),
+    ] {
+        if let Some(id) = id {
+            node.insert(key.to_owned(), write_id(id));
+        }
+    }
+    if let Some(fragment) = &criteria.name_contains {
+        node.insert("nameContains".to_owned(), Value::String(fragment.clone()));
+    }
+    if let Some((mode, guid)) = &criteria.guid {
+        let key = match mode {
+            GuidMatch::Equals => "guidEquals",
+            GuidMatch::Contains => "guidContains",
+        };
+        node.insert(key.to_owned(), Value::String(guid.clone()));
+    }
+    if let Some(sub_type) = criteria.xinput_sub_type {
+        // By its name where XInput has one, so that the file reads; by its number otherwise.
+        let name = zax_platform::input::xinput_ids::sub_type_name(sub_type);
+        let value = if zax_platform::input::xinput_ids::sub_type_from_name(name) == Some(sub_type)
+        {
+            Value::String(name.to_owned())
+        } else {
+            Value::Number(sub_type.into())
+        };
+        node.insert("xinputSubType".to_owned(), value);
+    }
+    if let Some(is_virtual) = criteria.probably_virtual {
+        node.insert("probablyVirtual".to_owned(), Value::Bool(is_virtual));
+    }
+    Value::Object(node)
 }
 
 fn read_last_gamepads(root: &Map<String, Value>, bindings: &mut InputBindings) {
@@ -366,9 +465,12 @@ fn write_players(root: &mut Map<String, Value>, bindings: &InputBindings) {
     // The list is only written when the player chose it: the default follows the device.
     if bindings.has_chosen_auto_priority() {
         let priority = bindings
-            .auto_priority()
+            .auto_entries()
             .iter()
-            .map(|kind| Value::String(kind.key().to_owned()))
+            .map(|entry| match entry {
+                PriorityEntry::Type(kind) => Value::String(kind.key().to_owned()),
+                PriorityEntry::Signature(signature) => write_signature(signature),
+            })
             .collect();
         root.insert("autoPriority".to_owned(), Value::Array(priority));
     }

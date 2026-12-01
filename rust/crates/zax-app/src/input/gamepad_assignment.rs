@@ -11,6 +11,7 @@ use super::binding_set::BindingSet;
 use super::input_action::PLAYER_COUNT;
 use super::input_bindings::InputBindings;
 use super::pad_model::{PadEvent, PlayerSource};
+use super::pad_signature;
 
 /// How long the program waits at start-up before it reconnects the pads it remembers, in real
 /// seconds, so that the SDL hot-plug events have arrived.
@@ -127,7 +128,7 @@ impl GamepadAssignment {
         let Some(device) = device else {
             self.assigned[player] = None;
             bindings.set_last_gamepad(player, None);
-            if !bindings.auto_priority().is_empty()
+            if !bindings.auto_entries().is_empty()
                 || matches!(bindings.player_source(player), PlayerSource::Pad(_))
             {
                 bindings.set_player_source(player, PlayerSource::Nobody);
@@ -223,22 +224,18 @@ impl GamepadAssignment {
     }
 
     /// Each Auto player without a connected pad takes the free connected pad of the highest
-    /// type of the priority list, the first plugged in among equals.
+    /// entry (pad type or signature) of the priority list, the first plugged in among equals.
     fn assign_by_priority(&mut self, hub: &dyn GamepadHub, bindings: &mut InputBindings) {
         while let Some(player) = self.first_auto_player_without_pad(hub, bindings) {
-            let priority = bindings.auto_priority();
+            let priority = bindings.auto_entries();
             let best = hub
                 .devices()
                 .iter()
                 .map(Box::as_ref)
                 .filter(|device| !self.is_taken(device.identity(), None))
                 .filter(|device| bindings.pinned_player(device.identity()).is_none())
-                .filter_map(|device| {
-                    let rank = priority
-                        .iter()
-                        .position(|pad_type| *pad_type == device.pad_type())?;
-                    Some((rank, device))
-                })
+                // The first entry that matches a pad takes it: that entry's rank is the pad's.
+                .filter_map(|device| Some((pad_signature::rank_of(priority, device)?, device)))
                 .min_by_key(|(rank, _)| *rank);
             let Some((_, device)) = best else {
                 return;

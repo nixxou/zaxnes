@@ -15,6 +15,7 @@ pub mod key_layout;
 pub mod libretro_input_map;
 pub mod menu_navigation;
 pub mod pad_model;
+pub mod pad_signature;
 pub mod port_notices;
 pub mod raw_names;
 pub mod press_tracker;
