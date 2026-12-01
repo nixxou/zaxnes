@@ -9,10 +9,10 @@ mod accessories;
 mod aim_test;
 mod capture;
 mod shortcuts;
+mod signatures;
 
 use imgui::{
-    Condition, Direction, TableColumnFlags, TableColumnSetup, TableFlags, TreeNodeFlags, Ui,
-    WindowFlags,
+    Condition, TableColumnFlags, TableColumnSetup, TableFlags, TreeNodeFlags, Ui, WindowFlags,
 };
 use zax_platform::input::PadType;
 
@@ -359,53 +359,9 @@ fn draw_players(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     }
 
     ui.separator();
-    draw_priority(ui, frame);
+    signatures::draw_priority(ui, model, frame);
     ui.separator();
     draw_devices(ui, model, frame);
-}
-
-fn draw_priority(ui: &Ui, frame: &mut UiFrame<'_>) {
-    ui.text(strings::get("controls.priority"));
-    ui.text_disabled(strings::get("controls.priority.help"));
-    let list = controls::priority(frame.input.bindings());
-    for (index, pad_type) in list.iter().enumerate() {
-        let _id = ui.push_id_usize(index);
-        let top = ui.begin_disabled(index == 0);
-        let up = ui.arrow_button("##up", Direction::Up);
-        drop(top);
-        ui.same_line();
-        let bottom = ui.begin_disabled(index + 1 == list.len());
-        let down = ui.arrow_button("##down", Direction::Down);
-        drop(bottom);
-        ui.same_line();
-        ui.text(format!(
-            "{}. {}",
-            index + 1,
-            controls::pad_type_name(*pad_type)
-        ));
-        if up || down {
-            frame
-                .input
-                .edit(|bindings, _, _| controls::move_priority(bindings, index, up));
-        }
-    }
-    let outside: Vec<String> = controls::outside_priority(frame.input.bindings())
-        .into_iter()
-        .map(controls::pad_type_name)
-        .collect();
-    if !outside.is_empty() {
-        ui.text_disabled(strings::format(
-            &strings::get("controls.priority.outside"),
-            &[&outside.join(", ")],
-        ));
-    }
-    if frame.input.bindings().has_chosen_auto_priority()
-        && ui.small_button(strings::get("controls.priority.reset"))
-    {
-        frame
-            .input
-            .edit(|bindings, _, _| bindings.set_auto_priority(None));
-    }
 }
 
 fn draw_devices(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {

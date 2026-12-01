@@ -1,10 +1,12 @@
 //! Lists what the system says of the pads: every SDL joystick (name, vendor, product, GUID,
-//! SDL controller type, path) and every XInput slot with its real ids (`input::xinput_ids`).
+//! SDL controller type, path), every XInput slot with its real ids (`input::xinput_ids`), and
+//! which SDL device goes with which XInput slot as the program ties them (`input::pad_facts`).
 //! `cargo run -p zax-platform --features bundled --example pad_probe`
 
 // A diagnostic tool: it may stop on an SDL failure, and XInput is a name of the system.
 #![allow(clippy::expect_used, clippy::doc_markdown, clippy::cast_lossless)]
 
+use zax_platform::input::pad_facts::{link_xinput, PadFacts};
 use zax_platform::input::xinput_ids::{self, sub_type_name, VIRTUAL_XBOX_360};
 
 fn text(pointer: *const std::os::raw::c_char) -> String {
@@ -31,6 +33,7 @@ fn main() {
     let count = unsafe { sdl2::sys::SDL_NumJoysticks() };
     println!("SDL {count} joystick(s):");
     let mut physical_non_x360 = false;
+    let mut facts: Vec<PadFacts> = Vec::new();
     for index in 0..count {
         // SAFETY: as above.
         unsafe {
@@ -49,11 +52,23 @@ fn main() {
                 "  #{index} {:?} VID=0x{vendor:04X} PID=0x{product:04X} REV=0x{version:04X} mapped={mapped} sdl_type={kind}",
                 text(sdl2::sys::SDL_JoystickNameForIndex(index)),
             );
+            let path = sdl2::sys::SDL_JoystickPathForIndex(index);
+            let player = sdl2::sys::SDL_JoystickGetDevicePlayerIndex(index);
             println!(
-                "      guid={} path={}",
+                "      guid={} path={} player_index={player}",
                 text(guid_text.as_ptr()),
-                text(sdl2::sys::SDL_JoystickPathForIndex(index)),
+                text(path),
             );
+            facts.push(PadFacts {
+                path: (!path.is_null()).then(|| text(path)),
+                player_index: u32::try_from(player).ok(),
+                ..PadFacts::from_sdl(
+                    &text(sdl2::sys::SDL_JoystickNameForIndex(index)),
+                    &text(guid_text.as_ptr()),
+                    mapped,
+                    (vendor, product, version),
+                )
+            });
         }
     }
 
@@ -84,5 +99,26 @@ fn main() {
             slot.sub_type,
             slot.flags,
         );
+    }
+
+    link_xinput(&mut facts, &slots);
+    println!("SDL device -> XInput slot, as the program ties them:");
+    for (index, pad) in facts.iter().enumerate() {
+        let link = pad.xinput.map_or_else(
+            || "not known to be an XInput device".to_owned(),
+            |xinput| {
+                format!(
+                    "slot {} {} virtual={}",
+                    xinput
+                        .slot
+                        .map_or_else(|| "?".to_owned(), |slot| (slot + 1).to_string()),
+                    sub_type_name(xinput.sub_type),
+                    xinput
+                        .probably_virtual
+                        .map_or_else(|| "?".to_owned(), |is_virtual| is_virtual.to_string()),
+                )
+            },
+        );
+        println!("  #{index} {:?} type={:?}: {link}", pad.name, pad.pad_type);
     }
 }

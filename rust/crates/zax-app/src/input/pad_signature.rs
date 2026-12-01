@@ -12,6 +12,9 @@
 //! An entry under another that always catches what it would catch is never reached
 //! ([`never_reached`]).
 
+// XInput is a name of the system here, not code.
+#![allow(clippy::doc_markdown)]
+
 use zax_platform::input::pad_type::{self, PadType};
 use zax_platform::input::{GamepadDevice, PadFacts};
 
@@ -162,8 +165,14 @@ impl SignatureCriteria {
             && kept(above.sdl_revision.as_ref(), self.sdl_revision.as_ref())
             && kept(above.xinput_vendor.as_ref(), self.xinput_vendor.as_ref())
             && kept(above.xinput_product.as_ref(), self.xinput_product.as_ref())
-            && kept(above.xinput_sub_type.as_ref(), self.xinput_sub_type.as_ref())
-            && kept(above.probably_virtual.as_ref(), self.probably_virtual.as_ref())
+            && kept(
+                above.xinput_sub_type.as_ref(),
+                self.xinput_sub_type.as_ref(),
+            )
+            && kept(
+                above.probably_virtual.as_ref(),
+                self.probably_virtual.as_ref(),
+            )
     }
 
     /// Every pad type a pad these criteria match may have.

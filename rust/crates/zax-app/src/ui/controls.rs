@@ -8,6 +8,7 @@
 pub mod accessories;
 pub mod capture;
 pub mod shortcuts;
+pub mod signatures;
 
 use zax_platform::input::raw_mouse::{RawMouseInfo, BUTTON_LEFT, BUTTON_MIDDLE, BUTTON_RIGHT};
 use zax_platform::input::{labels, GamepadDevice, GamepadHub, Key, PadType, PhysicalControl};
@@ -624,11 +625,11 @@ pub fn set_player(bindings: &mut InputBindings, player: usize, source: PlayerSou
     bindings.set_player_source(player, source);
 }
 
-/// The priority list as the window shows it: the types an Auto player takes its pad from,
-/// strongest first.
+/// The pad types of the priority list, strongest first; the whole list, with its signatures,
+/// is [`signatures::priority_rows`].
 #[must_use]
 pub fn priority(bindings: &InputBindings) -> Vec<PadType> {
-    bindings.auto_priority().to_vec()
+    bindings.auto_priority()
 }
 
 /// The types that are not in the priority list: a pad of one of them only takes an Auto player
@@ -642,20 +643,10 @@ pub fn outside_priority(bindings: &InputBindings) -> Vec<PadType> {
         .collect()
 }
 
-/// Moves the type at `index` of the priority list one place up (`up`) or down. Nothing at the
-/// ends of the list.
+/// Moves the entry (pad type or signature) at `index` of the priority list one place up (`up`)
+/// or down. Nothing at the ends of the list.
 pub fn move_priority(bindings: &mut InputBindings, index: usize, up: bool) {
-    let mut list = priority(bindings);
-    let other = if up {
-        index.checked_sub(1)
-    } else {
-        index.checked_add(1)
-    };
-    let Some(other) = other.filter(|other| *other < list.len() && index < list.len()) else {
-        return;
-    };
-    list.swap(index, other);
-    bindings.set_auto_priority(Some(&list));
+    signatures::move_entry(bindings, index, up);
 }
 
 /// The kind of a device of the table.
@@ -861,6 +852,10 @@ pub struct ControlsModel {
     pub search: String,
     /// The pad whose column the shortcuts show; none: the pad of player one.
     pub shortcut_column: Option<Column>,
+    /// The pad signature being created or edited in the "Advanced" area.
+    pub signature: Option<signatures::SignatureDraft>,
+    /// The detected pad a signature would be made from, by its rank among the connected pads.
+    pub signature_pad: usize,
     dialog: Option<CaptureDialog>,
     /// What ended the last capture (none: Escape), with what the capture listened to, while it
     /// is still held: it must not act as a shortcut or in the game before it is released.
@@ -903,6 +898,7 @@ impl ControlsModel {
         self.detection = None;
         self.calibration = None;
         self.aim_test = None;
+        self.signature = None;
     }
 
     /// The window closed: nothing listens any more.

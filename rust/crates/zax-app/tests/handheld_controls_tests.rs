@@ -305,13 +305,15 @@ fn players_are_put_on_a_pad_or_nobody_and_the_priority_follows_the_selection() {
     tap(&mut harness, &mut handheld, PadButton::A);
     assert_eq!(before, harness.input.bindings().auto_priority().to_vec());
 
-    // The devices found: the pad with its role, no keyboard.
+    // What is only read: the line about the pad signatures (made in the desktop window), then
+    // the devices found: the pad with its role, no keyboard.
     let devices: Vec<Row> = rows(&mut harness, &mut handheld)
         .into_iter()
         .filter(|row| row.id == RowId::Info)
         .collect();
-    assert_eq!(1, devices.len());
-    assert_eq!("Pad", devices[0].label);
+    assert_eq!(2, devices.len());
+    assert!(!devices[0].note.is_empty());
+    assert_eq!("Pad", devices[1].label);
 }
 
 #[test]

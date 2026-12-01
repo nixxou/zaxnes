@@ -707,8 +707,18 @@ impl InputBindings {
     pub fn auto_entries(&self) -> &[PriorityEntry] {
         match &self.auto_priority {
             Some(priority) => priority,
-            None if self.device != DeviceDefaults::Standard => &DEFAULT_AUTO_ENTRIES,
-            None => &[],
+            None => self.default_auto_entries(),
+        }
+    }
+
+    /// The priority list of the device, which stands until the player chooses one: its pad
+    /// types, no signature.
+    #[must_use]
+    pub fn default_auto_entries(&self) -> &'static [PriorityEntry] {
+        if self.device == DeviceDefaults::Standard {
+            &[]
+        } else {
+            &DEFAULT_AUTO_ENTRIES
         }
     }
 

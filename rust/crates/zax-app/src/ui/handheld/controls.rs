@@ -151,7 +151,7 @@ pub enum RowId {
     KeyboardPlays,
     /// The pause when a player's pad is unplugged.
     PauseOnUnplug,
-    /// A pad type of the priority list, by its rank.
+    /// An entry of the priority list (a pad type or a pad signature), by its rank.
     Priority(usize),
     /// "Default priority".
     PriorityReset,
@@ -599,7 +599,7 @@ impl ControlsScreen {
             RowId::PriorityReset => {
                 frame
                     .input
-                    .edit(|bindings, _, _| bindings.set_auto_priority(None));
+                    .edit(|bindings, _, _| controls::signatures::reset_priority(bindings));
             }
             RowId::Priority(_) => self.step(&row.id, false, frame),
             RowId::Nes(action) => {
@@ -750,6 +750,13 @@ impl ControlsScreen {
                 });
             }
             RowId::Shortcut(id) => self.set_shortcut(id, false, frame),
+            // A signature of the priority list is deleted; a pad type stays.
+            RowId::Priority(index) => {
+                let index = *index;
+                frame.input.edit(|bindings, _, _| {
+                    controls::signatures::delete_signature(bindings, index);
+                });
+            }
             _ => {}
         }
     }
@@ -821,8 +828,8 @@ impl ControlsScreen {
                 });
             }
             RowId::Priority(index) => {
-                // Left (and A) raises the type, Right lowers it; the selection follows it.
-                let count = controls::priority(frame.input.bindings()).len();
+                // Left (and A) raises the entry, Right lowers it; the selection follows it.
+                let count = frame.input.bindings().auto_entries().len();
                 let (index, up) = (*index, !forward);
                 let moves = if up { index > 0 } else { index + 1 < count };
                 if moves {
@@ -1139,7 +1146,19 @@ impl ControlsScreen {
             RowId::Nes(_) | RowId::AddTrigger(_) => vec![rebind],
             RowId::Trigger(..) => vec![rebind, none],
             RowId::Shortcut(_) => vec![rebind, none, ("Y", text("controls.default"))],
-            RowId::Priority(_) => vec![("</>", text("controls.handheld.hint.order"))],
+            RowId::Priority(index) => {
+                let mut hints = vec![("</>", text("controls.handheld.hint.order"))];
+                let signature = frame
+                    .input
+                    .bindings()
+                    .auto_entries()
+                    .get(*index)
+                    .is_some_and(|entry| entry.signature().is_some());
+                if signature {
+                    hints.push(("X", text("controls.signature.delete")));
+                }
+                hints
+            }
             RowId::CopyFrom => vec![("A", text("controls.handheld.hint.copy")), change],
             _ if row.steps => vec![change],
             _ => vec![choose],
@@ -1766,16 +1785,42 @@ fn player_entries(frame: &mut UiFrame<'_>) -> Vec<Entry> {
             text_with("controls.priority.outside", &[&outside.join(", ")])
         );
     }
-    for (index, pad_type) in controls::priority(bindings).into_iter().enumerate() {
+    let rows = controls::signatures::priority_rows(bindings);
+    let signatures = rows.iter().filter(|row| row.signature).count();
+    for (index, row) in rows.into_iter().enumerate() {
+        // A signature says what it asks, and an entry never reached says who catches it.
+        let mut note = help.clone();
+        if row.signature {
+            note = format!("{}. {note}", row.detail);
+        }
+        if let Some(warning) = &row.warning {
+            note = format!("{warning}. {note}");
+        }
         entries.push(Entry::Row(
             Row::new(
                 RowId::Priority(index),
-                format!("{}. {}", index + 1, controls::pad_type_name(pad_type)),
+                format!("{}. {}", index + 1, row.label),
             )
-            .note(help.clone()),
+            .badge(
+                row.warning
+                    .is_some()
+                    .then(|| text("controls.priority.never.badge")),
+            )
+            .note(note),
         ));
     }
-    if bindings.has_chosen_auto_priority() {
+    // Signatures are made in the desktop window: the screen says so.
+    entries.push(Entry::Row(
+        Row::info(
+            text("controls.signature.handheld.label"),
+            text_with(
+                "controls.signature.handheld.count",
+                &[&signatures.to_string()],
+            ),
+        )
+        .note(text("controls.signature.handheld")),
+    ));
+    if controls::signatures::can_reset_priority(bindings) {
         entries.push(Entry::Row(Row::new(
             RowId::PriorityReset,
             text("controls.priority.reset"),

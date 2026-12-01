@@ -16,9 +16,7 @@ use zax_platform::input::PhysicalControl;
 use crate::input::binding_target::BindingTarget;
 use crate::input::input_action::PLAYER_COUNT;
 use crate::input::pad_model::overlay;
-use crate::input::pad_signature::{
-    GuidMatch, PadSignature, PriorityEntry, SignatureCriteria,
-};
+use crate::input::pad_signature::{GuidMatch, PadSignature, PriorityEntry, SignatureCriteria};
 use crate::input::zapper_config::{GunCalibration, ZapperConfig, ZapperSlot};
 use crate::input::{BindingSet, FaceLayout, InputBindings, PlayerSource};
 use crate::user_data_paths::{set_aside_corrupt_file, write_atomic, UserDataPaths};
@@ -380,8 +378,7 @@ fn write_signature(signature: &PadSignature) -> Value {
     if let Some(sub_type) = criteria.xinput_sub_type {
         // By its name where XInput has one, so that the file reads; by its number otherwise.
         let name = zax_platform::input::xinput_ids::sub_type_name(sub_type);
-        let value = if zax_platform::input::xinput_ids::sub_type_from_name(name) == Some(sub_type)
-        {
+        let value = if zax_platform::input::xinput_ids::sub_type_from_name(name) == Some(sub_type) {
             Value::String(name.to_owned())
         } else {
             Value::Number(sub_type.into())

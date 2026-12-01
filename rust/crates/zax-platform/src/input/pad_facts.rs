@@ -114,7 +114,12 @@ impl PadFacts {
     }
 
     fn backend_slot_from_path(&self) -> Option<u32> {
-        let slot: u32 = self.path.as_deref()?.strip_prefix("XInput#")?.parse().ok()?;
+        let slot: u32 = self
+            .path
+            .as_deref()?
+            .strip_prefix("XInput#")?
+            .parse()
+            .ok()?;
         (slot < 4).then_some(slot)
     }
 
@@ -160,7 +165,9 @@ pub fn link_xinput(pads: &mut [PadFacts], slots: &[XInputSlot]) {
         };
         if let Some(at) = free.iter().position(|slot| slot.slot == number) {
             pad.xinput = Some(facts_of(free.remove(at), Some(number)));
-        } else if let Some(sub_type) = pad.guid_byte(15).filter(|_| pad.guid_byte(14) == Some(b'x'))
+        } else if let Some(sub_type) = pad
+            .guid_byte(15)
+            .filter(|_| pad.guid_byte(14) == Some(b'x'))
         {
             // The slot answered SDL and not us (unplugged in between): what the GUID holds.
             pad.xinput = Some(XInputFacts {
@@ -271,7 +278,10 @@ mod tests {
     #[test]
     fn sdl_ids_both_zero_are_unknown() {
         let facts = PadFacts::from_sdl("Pad", "", true, (0, 0, 0));
-        assert_eq!((facts.vendor, facts.product, facts.revision), (None, None, None));
+        assert_eq!(
+            (facts.vendor, facts.product, facts.revision),
+            (None, None, None)
+        );
         let facts = PadFacts::from_sdl("Pad", "", true, (0x054c, 0x09cc, 0));
         assert_eq!(facts.revision, Some(0));
     }
@@ -283,7 +293,10 @@ mod tests {
         pads[0].player_index = Some(3);
         link_xinput(
             &mut pads,
-            &[slot(0, 1, Some((0x045e, 0x02ea))), slot(1, 3, Some((0x0f0d, 0x0063)))],
+            &[
+                slot(0, 1, Some((0x045e, 0x02ea))),
+                slot(1, 3, Some((0x0f0d, 0x0063))),
+            ],
         );
         let xinput = pads[0].xinput.expect("linked");
         assert_eq!(xinput.slot, Some(1));
@@ -309,7 +322,10 @@ mod tests {
         let mut pads = vec![backend_pad(0, 3)];
         link_xinput(&mut pads, &[]);
         let xinput = pads[0].xinput.expect("from the GUID");
-        assert_eq!((xinput.slot, xinput.sub_type, xinput.ids), (Some(0), 3, None));
+        assert_eq!(
+            (xinput.slot, xinput.sub_type, xinput.ids),
+            (Some(0), 3, None)
+        );
     }
 
     #[test]
@@ -352,7 +368,10 @@ mod tests {
         ];
         link_xinput(
             &mut pads,
-            &[slot(0, 1, Some((0x045e, 0x02ea))), slot(1, 1, Some((0x045e, 0x02ea)))],
+            &[
+                slot(0, 1, Some((0x045e, 0x02ea))),
+                slot(1, 1, Some((0x045e, 0x02ea))),
+            ],
         );
         for pad in &pads {
             let xinput = pad.xinput.expect("linked");

@@ -650,6 +650,7 @@ pub struct FakeGamepad {
     identity: String,
     standard: bool,
     pad_type: Option<zax_platform::input::PadType>,
+    facts: Option<zax_platform::input::PadFacts>,
     state: Rc<RefCell<PadState>>,
 }
 
@@ -665,7 +666,18 @@ impl FakeGamepad {
             identity: identity.to_owned(),
             standard,
             pad_type: None,
+            facts: None,
             state: Rc::default(),
+        }
+    }
+
+    /// Creates a pad of which the system says `facts` (pad signatures): its name, its mapping
+    /// and its type are theirs.
+    pub fn with_facts(facts: &zax_platform::input::PadFacts) -> Self {
+        Self {
+            pad_type: Some(facts.pad_type),
+            facts: Some(facts.clone()),
+            ..Self::with_layout(&facts.name, facts.mapped)
         }
     }
 
@@ -740,6 +752,17 @@ impl zax_platform::input::GamepadDevice for FakeGamepad {
         } else {
             PadType::Unmapped
         })
+    }
+
+    fn facts(&self) -> std::borrow::Cow<'_, zax_platform::input::PadFacts> {
+        match &self.facts {
+            Some(facts) => std::borrow::Cow::Borrowed(facts),
+            None => std::borrow::Cow::Owned(zax_platform::input::PadFacts::basic(
+                &self.identity,
+                self.standard,
+                zax_platform::input::GamepadDevice::pad_type(self),
+            )),
+        }
     }
 
     fn value(&self, control: PhysicalControl) -> f32 {
