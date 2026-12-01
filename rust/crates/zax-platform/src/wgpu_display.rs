@@ -615,10 +615,12 @@ impl WgpuDisplay {
             / layer.texture.height().max(1) as f32)
             .round() as u32)
             .max(1);
-        let fits = self.eye_targets[index].as_ref().is_some_and(|(texture, _)| {
-            (texture.width(), texture.height()) == (width, height)
-                && texture.format() == self.config.format
-        });
+        let fits = self.eye_targets[index]
+            .as_ref()
+            .is_some_and(|(texture, _)| {
+                (texture.width(), texture.height()) == (width, height)
+                    && texture.format() == self.config.format
+            });
         if !fits {
             let texture = self.device.create_texture(&wgpu::TextureDescriptor {
                 label: Some("zax slang eye"),
@@ -631,7 +633,8 @@ impl WgpuDisplay {
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
                 format: self.config.format,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                    | wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
             });
             let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
@@ -662,7 +665,11 @@ impl WgpuDisplay {
 
     #[cfg(not(feature = "shaders"))]
     #[allow(clippy::unused_self)]
-    const fn filter_eye(&self, _index: usize, _layer: SceneLayer<'_>) -> Option<wgpu::CommandBuffer> {
+    const fn filter_eye(
+        &self,
+        _index: usize,
+        _layer: SceneLayer<'_>,
+    ) -> Option<wgpu::CommandBuffer> {
         None
     }
 
@@ -1355,8 +1362,8 @@ impl InterfaceRenderer {
                     pass.set_bind_group(0, texture_group, &[]);
                     bound = id;
                 }
-                let left =
-                    ((clip_rect[0] - clip_offset[0]) * scale_x * squeeze + left_edge).max(left_edge);
+                let left = ((clip_rect[0] - clip_offset[0]) * scale_x * squeeze + left_edge)
+                    .max(left_edge);
                 let top = ((clip_rect[1] - clip_offset[1]) * scale_y).max(0.0);
                 let right = ((clip_rect[2] - clip_offset[0]) * scale_x * squeeze + left_edge)
                     .min(right_edge);

@@ -2,6 +2,9 @@
 //! SDL controller type, path) and every XInput slot with its real ids (`input::xinput_ids`).
 //! `cargo run -p zax-platform --features bundled --example pad_probe`
 
+// A diagnostic tool: it may stop on an SDL failure, and XInput is a name of the system.
+#![allow(clippy::expect_used, clippy::doc_markdown, clippy::cast_lossless)]
+
 use zax_platform::input::xinput_ids::{self, sub_type_name, VIRTUAL_XBOX_360};
 
 fn text(pointer: *const std::os::raw::c_char) -> String {

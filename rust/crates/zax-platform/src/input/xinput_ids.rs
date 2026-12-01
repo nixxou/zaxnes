@@ -11,6 +11,9 @@
 //! pad, usually `045E:028E` (an Xbox 360 pad): [`XInputSlot::probably_virtual`] flags it when the
 //! caller knows of another physical pad.
 
+// XInput is a name of the system here, not code.
+#![allow(clippy::doc_markdown)]
+
 /// XInput's `XINPUT_DEVSUBTYPE_*` values.
 #[must_use]
 pub const fn sub_type_name(sub_type: u8) -> &'static str {
@@ -130,7 +133,8 @@ mod imp {
             return (Vec::new(), ExSupport::Missing);
         }
         // SAFETY: a valid module and a NUL-terminated ANSI name.
-        let Some(get_caps) = (unsafe { GetProcAddress(module, c"XInputGetCapabilities".as_ptr().cast()) })
+        let Some(get_caps) =
+            (unsafe { GetProcAddress(module, c"XInputGetCapabilities".as_ptr().cast()) })
         else {
             return (Vec::new(), ExSupport::Missing);
         };
@@ -192,12 +196,19 @@ mod tests {
             slot: 0,
             sub_type: 1,
             flags: 0,
-            ids: Some(UsbIds { vendor, product, revision: 0 }),
+            ids: Some(UsbIds {
+                vendor,
+                product,
+                revision: 0,
+            }),
         };
         assert!(slot(0x045E, 0x028E).probably_virtual(true));
         assert!(!slot(0x045E, 0x028E).probably_virtual(false));
         assert!(!slot(0x045E, 0x02FF).probably_virtual(true));
-        let unknown = XInputSlot { ids: None, ..slot(0, 0) };
+        let unknown = XInputSlot {
+            ids: None,
+            ..slot(0, 0)
+        };
         assert!(!unknown.probably_virtual(true));
         assert_eq!("ArcadeStick", sub_type_name(3));
     }

@@ -153,12 +153,9 @@ fn with_textures(
         else {
             continue;
         };
-        let rgba = image::RgbaImage::from_raw(
-            image.0.width,
-            image.0.height,
-            image.0.pixels.clone(),
-        )
-        .ok_or_else(|| format!("{name}: the image's size does not match its pixels"))?;
+        let rgba =
+            image::RgbaImage::from_raw(image.0.width, image.0.height, image.0.pixels.clone())
+                .ok_or_else(|| format!("{name}: the image's size does not match its pixels"))?;
         texture.data = rgba.into();
     }
     Ok(pack)
@@ -237,13 +234,9 @@ impl SlangShaders {
             self.loading = None;
             return;
         }
-        if self
-            .loading
-            .as_ref()
-            .is_some_and(|loading| {
-                loading.preset == request.preset && loading.textures == request.textures
-            })
-        {
+        if self.loading.as_ref().is_some_and(|loading| {
+            loading.preset == request.preset && loading.textures == request.textures
+        }) {
             return;
         }
         if self
