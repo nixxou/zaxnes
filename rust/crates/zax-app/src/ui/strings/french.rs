@@ -2289,7 +2289,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("controls.why.nothing", "ne dit rien"),
     ("controls.note.vs_zapper", "Le Zapper VS. n'est pas encore émulé : la borne garde deux manettes."),
     ("controls.player", "Joueur {0}"),
-    ("controls.player.auto", "Auto \u{2192} {0}"),
+    ("controls.player.auto", "Auto : {0}"),
     ("controls.player.auto_none", "Auto (aucun pad pour l'instant)"),
     ("controls.player.auto_plain", "Auto"),
     ("controls.player.nobody", "Personne"),

@@ -281,7 +281,7 @@ fn a_players_combo_offers_auto_each_pad_and_nobody() {
     let labels: Vec<&str> = choices.iter().map(|choice| choice.label.as_str()).collect();
     assert_eq!(
         vec![
-            "Auto \u{2192} Xbox Controller",
+            "Auto: Xbox Controller",
             "DualSense",
             "Xbox Controller",
             "Nobody"

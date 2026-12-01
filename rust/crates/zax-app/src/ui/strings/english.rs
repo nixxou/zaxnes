@@ -2300,7 +2300,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("controls.why.nothing", "says nothing"),
     ("controls.note.vs_zapper", "The VS. Zapper is not emulated yet: the cabinet keeps two controllers."),
     ("controls.player", "Player {0}"),
-    ("controls.player.auto", "Auto \u{2192} {0}"),
+    ("controls.player.auto", "Auto: {0}"),
     ("controls.player.auto_none", "Auto (no pad yet)"),
     ("controls.player.auto_plain", "Auto"),
     ("controls.player.nobody", "Nobody"),

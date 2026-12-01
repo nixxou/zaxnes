@@ -186,3 +186,30 @@ impl UiFonts {
         }
     }
 }
+
+#[cfg(test)]
+mod controls_glyph_tests {
+    use super::GLYPH_RANGES;
+    use crate::ui::strings;
+
+    /// Lot CONTROLLER (owner report: "Auto ? Xbox 360 Controller"): a character the atlas does
+    /// not hold is drawn as a question mark. Every text of the controls and of their notices
+    /// only uses characters of the ranges baked.
+    #[test]
+    fn the_texts_of_the_controls_only_use_glyphs_the_atlas_holds() {
+        let drawn = |character: char| {
+            GLYPH_RANGES
+                .chunks_exact(2)
+                .any(|range| (range[0]..=range[1]).contains(&u32::from(character)))
+        };
+        for table in [strings::english_table(), strings::french_table()] {
+            for (key, text) in table {
+                if !key.starts_with("controls.") && !key.starts_with("notice.") {
+                    continue;
+                }
+                let missing: Vec<char> = text.chars().filter(|c| !drawn(*c)).collect();
+                assert!(missing.is_empty(), "{key}: {missing:?} in {text:?}");
+            }
+        }
+    }
+}
