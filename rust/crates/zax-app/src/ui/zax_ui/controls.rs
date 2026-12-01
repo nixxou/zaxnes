@@ -10,7 +10,10 @@ mod aim_test;
 mod capture;
 mod shortcuts;
 
-use imgui::{Condition, Direction, TableFlags, TreeNodeFlags, Ui, WindowFlags};
+use imgui::{
+    Condition, Direction, TableColumnFlags, TableColumnSetup, TableFlags, TreeNodeFlags, Ui,
+    WindowFlags,
+};
 use zax_platform::input::PadType;
 
 use super::{centre, play, UiFrame, ZaxUi};
@@ -417,18 +420,34 @@ fn draw_devices(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
             zapper_ports: frame.host.zapper_ports(),
         },
     );
-    let flags = TableFlags::ROW_BG | TableFlags::BORDERS_INNER_H | TableFlags::SIZING_STRETCH_PROP;
+    // The type, the role and the button are as wide as what they hold, so that none is cut;
+    // the name has the rest of the width and goes on a second line when it is long.
+    let flags = TableFlags::ROW_BG | TableFlags::BORDERS_INNER_H | TableFlags::SIZING_FIXED_FIT;
     if let Some(_table) = ui.begin_table_with_flags("##devices", 4, flags) {
-        ui.table_setup_column(strings::get("controls.devices.device"));
-        ui.table_setup_column(strings::get("controls.devices.type"));
-        ui.table_setup_column(strings::get("controls.devices.role"));
-        ui.table_setup_column("");
+        ui.table_setup_column_with(TableColumnSetup {
+            flags: TableColumnFlags::WIDTH_STRETCH,
+            ..TableColumnSetup::new(strings::get("controls.devices.device"))
+        });
+        for name in ["controls.devices.type", "controls.devices.role"] {
+            ui.table_setup_column_with(TableColumnSetup {
+                flags: TableColumnFlags::WIDTH_FIXED,
+                ..TableColumnSetup::new(strings::get(name))
+            });
+        }
+        ui.table_setup_column_with(TableColumnSetup {
+            flags: TableColumnFlags::WIDTH_FIXED,
+            ..TableColumnSetup::new("")
+        });
         ui.table_headers_row();
         for (index, row) in rows.iter().enumerate() {
             let _id = ui.push_id_usize(index);
             ui.table_next_row();
             ui.table_next_column();
-            ui.text(&row.name);
+            ui.text_wrapped(&row.name);
+            // The path of a RawInput device, which is not a name to read, on demand.
+            if row.kind == DeviceKind::RawMouse && ui.is_item_hovered() {
+                ui.tooltip_text(&row.id);
+            }
             ui.table_next_column();
             ui.text(&row.type_name);
             ui.table_next_column();
