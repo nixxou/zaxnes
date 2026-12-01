@@ -4,6 +4,7 @@
 //! pointer are snapshots of what those events said, and the gamepad hub reopens its devices
 //! when SDL reports a plug or an unplug (REQ-INP-024).
 
+use std::borrow::Cow;
 use std::fmt;
 
 use sdl2::controller::{Axis, Button, GameController};
@@ -18,7 +19,9 @@ use super::devices::{
     is_virtual_reality, GamepadDevice, GamepadHub, KeyboardDevice, PointerDevice,
 };
 use super::keys::Key;
-use super::pad_type::{self, PadType};
+use super::pad_facts::{self, PadFacts};
+use super::pad_type::PadType;
+use super::xinput_ids;
 use crate::PlatformError;
 
 /// Highest GLFW key code plus one.
@@ -165,13 +168,12 @@ fn button_of(code: i32) -> Option<Button> {
 pub struct SdlGamepad {
     controller: GameController,
     name: String,
-    pad_type: PadType,
+    facts: PadFacts,
 }
 
 impl SdlGamepad {
-    fn new(controller: GameController, guid: &str) -> Self {
+    fn new(controller: GameController, facts: PadFacts) -> Self {
         let name = controller.name();
-        let pad_type = pad_type::classify(&name, guid, true);
         // The identity is the persistence key of the pad's binding set (REQ-INP-025). SDL
         // exposes the readable name here, so two identical pads share one set, which is what
         // the original does as well ("a model or an instance", SPEC-08 §2).
@@ -183,7 +185,7 @@ impl SdlGamepad {
         Self {
             controller,
             name,
-            pad_type,
+            facts,
         }
     }
 
@@ -232,7 +234,11 @@ impl GamepadDevice for SdlGamepad {
     }
 
     fn pad_type(&self) -> PadType {
-        self.pad_type
+        self.facts.pad_type
+    }
+
+    fn facts(&self) -> Cow<'_, PadFacts> {
+        Cow::Borrowed(&self.facts)
     }
 
     fn value(&self, control: PhysicalControl) -> f32 {
@@ -275,17 +281,22 @@ impl GamepadDevice for SdlGamepad {
 pub struct SdlJoystick {
     joystick: Joystick,
     name: String,
+    facts: PadFacts,
 }
 
 impl SdlJoystick {
-    fn new(joystick: Joystick) -> Self {
+    fn new(joystick: Joystick, facts: PadFacts) -> Self {
         let name = joystick.name();
         let name = if name.trim().is_empty() {
             "Joystick".to_owned()
         } else {
             name
         };
-        Self { joystick, name }
+        Self {
+            joystick,
+            name,
+            facts,
+        }
     }
 
     fn is_button_down(&self, code: i32) -> bool {
@@ -314,6 +325,10 @@ impl GamepadDevice for SdlJoystick {
 
     fn is_standard(&self) -> bool {
         false
+    }
+
+    fn facts(&self) -> Cow<'_, PadFacts> {
+        Cow::Borrowed(&self.facts)
     }
 
     fn value(&self, control: PhysicalControl) -> f32 {
@@ -370,37 +385,80 @@ impl SdlGamepadHub {
         hub
     }
 
+    /// What SDL says of the joystick at `index`.
+    fn facts_of(&self, index: u32, name: &str, mapped: bool) -> PadFacts {
+        let guid = self
+            .joysticks
+            .device_guid(index)
+            .map(|guid| guid.string())
+            .unwrap_or_default();
+        let (ids, path) = device_ids_and_path(index);
+        PadFacts {
+            path,
+            player_index: self
+                .joysticks
+                .player_index_for_device_id(index)
+                .ok()
+                .flatten(),
+            ..PadFacts::from_sdl(name, &guid, mapped, ids)
+        }
+    }
+
     fn reopen(&mut self) -> Result<(), String> {
         self.devices.clear();
+        // What the system says of each pad first, every pad together: which XInput slot is whose
+        // and which is probably virtual is told from all of them.
+        let mut found: Vec<(u32, PadFacts)> = Vec::new();
         for index in 0..self.joysticks.num_joysticks()? {
-            if self.controllers.is_game_controller(index) {
-                let name = self
-                    .controllers
-                    .name_for_index(index)
-                    .map_err(|e| e.to_string())?;
-                if is_virtual_reality(&name) {
-                    continue;
-                }
-                // The GUID holds the USB vendor, which tells the type of a pad with a plain name.
-                let guid = self.joysticks.device_guid(index).map(|guid| guid.string());
-                let controller = self.controllers.open(index).map_err(|e| e.to_string())?;
-                self.devices.push(Box::new(SdlGamepad::new(
-                    controller,
-                    guid.as_deref().unwrap_or_default(),
-                )));
+            let mapped = self.controllers.is_game_controller(index);
+            let name = if mapped {
+                self.controllers.name_for_index(index)
             } else {
-                let name = self
-                    .joysticks
-                    .name_for_index(index)
-                    .map_err(|e| e.to_string())?;
-                if is_virtual_reality(&name) {
-                    continue;
-                }
+                self.joysticks.name_for_index(index)
+            }
+            .map_err(|e| e.to_string())?;
+            if is_virtual_reality(&name) {
+                continue;
+            }
+            found.push((index, self.facts_of(index, &name, mapped)));
+        }
+        let mut facts: Vec<PadFacts> = found.iter().map(|(_, facts)| facts.clone()).collect();
+        pad_facts::link_xinput(&mut facts, &xinput_ids::slots().0);
+        for ((index, _), facts) in found.into_iter().zip(facts) {
+            if facts.mapped {
+                let controller = self.controllers.open(index).map_err(|e| e.to_string())?;
+                self.devices
+                    .push(Box::new(SdlGamepad::new(controller, facts)));
+            } else {
                 let joystick = self.joysticks.open(index).map_err(|e| e.to_string())?;
-                self.devices.push(Box::new(SdlJoystick::new(joystick)));
+                self.devices
+                    .push(Box::new(SdlJoystick::new(joystick, facts)));
             }
         }
         Ok(())
+    }
+}
+
+/// The USB vendor, product and version SDL reports for the joystick at `index` (zeros when it
+/// knows none) and the path of the device. The safe wrapper has no call for them by index.
+fn device_ids_and_path(index: u32) -> ((u16, u16, u16), Option<String>) {
+    let Ok(index) = i32::try_from(index) else {
+        return ((0, 0, 0), None);
+    };
+    // SAFETY: plain SDL queries by device index on the initialised joystick subsystem (the hub
+    // holds it); an index out of range gives zeros and a null path. The path is a NUL-terminated
+    // string SDL owns, copied before the next SDL call.
+    unsafe {
+        let ids = (
+            sdl2::sys::SDL_JoystickGetDeviceVendor(index),
+            sdl2::sys::SDL_JoystickGetDeviceProduct(index),
+            sdl2::sys::SDL_JoystickGetDeviceProductVersion(index),
+        );
+        let path = sdl2::sys::SDL_JoystickPathForIndex(index);
+        let path = (!path.is_null())
+            .then(|| std::ffi::CStr::from_ptr(path).to_string_lossy().into_owned())
+            .filter(|path| !path.is_empty());
+        (ids, path)
     }
 }
 

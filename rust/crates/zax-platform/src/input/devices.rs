@@ -1,7 +1,10 @@
 //! The input devices as the binding layer sees them: physical key positions, a pointer, and
 //! gamepads reduced to the device-neutral controls of [`PhysicalControl`].
 
+use std::borrow::Cow;
+
 use super::control::PhysicalControl;
+use super::pad_facts::PadFacts;
 use super::pad_type::PadType;
 
 /// The keyboard as the binding layer sees it: physical key positions, nothing else
@@ -61,6 +64,17 @@ pub trait GamepadDevice {
         } else {
             PadType::Unmapped
         }
+    }
+
+    /// What the system says of the pad, for the pad signatures of the priority list (lot
+    /// CONTROLLER). A device that says nothing more only has its name, its mapping and its type:
+    /// every other fact is unknown.
+    fn facts(&self) -> Cow<'_, PadFacts> {
+        Cow::Owned(PadFacts::basic(
+            self.display_name(),
+            self.is_standard(),
+            self.pad_type(),
+        ))
     }
 
     /// The normalised 0-to-1 value of `control`: 0 or 1 for a button, the calibrated travel for
