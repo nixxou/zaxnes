@@ -948,11 +948,12 @@ fn a_file_of_a_later_schema_is_not_overwritten() {
 }
 
 /// With the take-over, an Auto player without a pad takes the pad a later Auto player holds,
-/// the one remembered from the last run included; a player whose pad was unplugged during the
-/// run keeps its place for it.
+/// the one remembered from the last run included. A player whose pad was unplugged during the
+/// run keeps its place for it against a pad of the same rank, not against a lower one.
 #[test]
 fn an_empty_player_takes_the_pad_of_a_later_one() {
     let sony = FakeGamepad::with_type("PS4 Controller", PadType::PlayStation);
+    let sense = FakeGamepad::with_type("DualSense", PadType::PlayStation);
     let generic = FakeGamepad::with_type("Generic Pad", PadType::Generic);
 
     // Player one remembers a pad that is away, player two the pad that is here.
@@ -966,14 +967,27 @@ fn an_empty_player_takes_the_pad_of_a_later_one() {
     assert_eq!(playing(&pads, &hub, 0).as_deref(), Some("PS4 Controller"));
     assert_eq!(playing(&pads, &hub, 1), None);
 
-    // A pad unplugged during the run keeps its player's place: the other pad does not move up.
+    // A pad of the same rank does not move up into the place of a pad unplugged during the run.
+    hub.plug(&sense);
+    pads.update(&hub, &mut bindings, 0.016);
+    assert_eq!(playing(&pads, &hub, 1).as_deref(), Some("DualSense"));
+    hub.unplug("PS4 Controller");
+    pads.update(&hub, &mut bindings, 0.016);
+    assert_eq!(playing(&pads, &hub, 0), None);
+    assert_eq!(playing(&pads, &hub, 1).as_deref(), Some("DualSense"));
+    hub.plug(&sony);
+    pads.update(&hub, &mut bindings, 0.016);
+    assert_eq!(playing(&pads, &hub, 0).as_deref(), Some("PS4 Controller"));
+    assert_eq!(playing(&pads, &hub, 1).as_deref(), Some("DualSense"));
+
+    // A lower one does; the pad back takes its place again.
+    hub.unplug("DualSense");
     hub.plug(&generic);
     pads.update(&hub, &mut bindings, 0.016);
     assert_eq!(playing(&pads, &hub, 1).as_deref(), Some("Generic Pad"));
     hub.unplug("PS4 Controller");
     pads.update(&hub, &mut bindings, 0.016);
-    assert_eq!(playing(&pads, &hub, 0), None);
-    assert_eq!(playing(&pads, &hub, 1).as_deref(), Some("Generic Pad"));
+    assert_eq!(playing(&pads, &hub, 0).as_deref(), Some("Generic Pad"));
     hub.plug(&sony);
     pads.update(&hub, &mut bindings, 0.016);
     assert_eq!(playing(&pads, &hub, 0).as_deref(), Some("PS4 Controller"));
@@ -1019,4 +1033,30 @@ fn the_pads_are_lit_in_their_player_colour() {
     hub.unplug("Xbox Pad");
     step(&mut hub, &mut bindings, 0.016);
     assert_eq!(sense.light(), Some(([255, 255, 255], None)));
+}
+
+/// With the take-over, a pad a stronger one pushed to player two comes back to player one when
+/// the stronger pad is unplugged; that pad, back, takes player one again.
+#[test]
+fn a_pushed_pad_comes_back_when_the_stronger_one_leaves() {
+    let shock = FakeGamepad::with_type("PS4 Controller", PadType::PlayStation);
+    let xbox = FakeGamepad::with_type("Xbox Pad", PadType::Xbox);
+    let mut hub = FakeGamepadHub::default();
+    hub.plug(&shock);
+    let mut bindings = desktop();
+    let mut pads = GamepadAssignment::new();
+    pads.update(&hub, &mut bindings, 1.0);
+    assert_eq!(playing(&pads, &hub, 0).as_deref(), Some("PS4 Controller"));
+    hub.plug(&xbox);
+    pads.update(&hub, &mut bindings, 0.016);
+    assert_eq!(playing(&pads, &hub, 0).as_deref(), Some("Xbox Pad"));
+    assert_eq!(playing(&pads, &hub, 1).as_deref(), Some("PS4 Controller"));
+    hub.unplug("Xbox Pad");
+    pads.update(&hub, &mut bindings, 0.016);
+    assert_eq!(playing(&pads, &hub, 0).as_deref(), Some("PS4 Controller"));
+    assert_eq!(playing(&pads, &hub, 1), None);
+    hub.plug(&xbox);
+    pads.update(&hub, &mut bindings, 0.016);
+    assert_eq!(playing(&pads, &hub, 0).as_deref(), Some("Xbox Pad"));
+    assert_eq!(playing(&pads, &hub, 1).as_deref(), Some("PS4 Controller"));
 }
