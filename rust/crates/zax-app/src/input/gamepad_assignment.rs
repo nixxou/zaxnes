@@ -37,6 +37,8 @@ pub struct GamepadAssignment {
     chosen: [Option<String>; PLAYER_COUNT],
     /// The pad each player really had, connected, at the end of the last update.
     playing: [Option<String>; PLAYER_COUNT],
+    /// The players whose pad was unplugged during this run: their place waits for it.
+    waiting: [bool; PLAYER_COUNT],
     events: Vec<PadEvent>,
     since_start: f32,
     startup_done: bool,
@@ -135,6 +137,7 @@ impl GamepadAssignment {
         let Some(device) = device else {
             self.assigned[player] = None;
             self.chosen[player] = None;
+            self.waiting[player] = false;
             bindings.set_last_gamepad(player, None);
             if !bindings.auto_entries().is_empty()
                 || matches!(bindings.player_source(player), PlayerSource::Pad(_))
@@ -282,6 +285,15 @@ impl GamepadAssignment {
                 continue;
             }
             let Some(current) = self.device(hub, player) else {
+                // An Auto player without a pad takes the best pad of a later Auto player, unless
+                // its own pad was unplugged during this run (or just now): its place waits for it.
+                if self.waiting[player] || self.playing[player].is_some() {
+                    continue;
+                }
+                if let Some(device) = self.best_later_pad(hub, bindings, player) {
+                    self.give(bindings, player, device);
+                    return true;
+                }
                 continue;
             };
             if self.chose(player, current.identity()) {
@@ -316,6 +328,26 @@ impl GamepadAssignment {
             }
         }
         false
+    }
+
+    /// The connected pad of the highest entry held by an Auto player after `player` who did not
+    /// choose it (a pad no entry matches comes last).
+    fn best_later_pad<'h>(
+        &self,
+        hub: &'h dyn GamepadHub,
+        bindings: &InputBindings,
+        player: usize,
+    ) -> Option<&'h dyn GamepadDevice> {
+        let priority = bindings.auto_entries();
+        ((player + 1)..PLAYER_COUNT)
+            .filter(|other| *bindings.player_source(*other) == PlayerSource::Auto)
+            .filter_map(|other| {
+                let device = self.device(hub, other)?;
+                (!self.chose(other, device.identity())).then_some(device)
+            })
+            .min_by_key(|device| {
+                pad_signature::rank_of(priority, *device).unwrap_or(usize::MAX)
+            })
     }
 
     /// Whether `player` chose the pad `identity` itself.
@@ -394,6 +426,7 @@ impl GamepadAssignment {
             if !same {
                 if let Some(identity) = before.filter(|identity| find(hub, identity).is_none()) {
                     self.events.push(PadEvent::Unplugged { player, identity });
+                    self.waiting[player] = true;
                 }
                 if let Some(device) = device {
                     self.events.push(PadEvent::Assigned {
@@ -402,6 +435,9 @@ impl GamepadAssignment {
                         name: device.display_name().to_owned(),
                     });
                 }
+            }
+            if now.is_some() {
+                self.waiting[player] = false;
             }
             self.playing[player] = now;
         }

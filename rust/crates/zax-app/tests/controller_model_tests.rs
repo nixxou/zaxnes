@@ -939,3 +939,36 @@ fn a_file_of_a_later_schema_is_not_overwritten() {
     store.save(&bindings);
     assert_eq!(std::fs::read(&paths.input_file).unwrap(), before);
 }
+
+/// With the take-over, an Auto player without a pad takes the pad a later Auto player holds,
+/// the one remembered from the last run included; a player whose pad was unplugged during the
+/// run keeps its place for it.
+#[test]
+fn an_empty_player_takes_the_pad_of_a_later_one() {
+    let sony = FakeGamepad::with_type("PS4 Controller", PadType::PlayStation);
+    let generic = FakeGamepad::with_type("Generic Pad", PadType::Generic);
+
+    // Player one remembers a pad that is away, player two the pad that is here.
+    let mut hub = FakeGamepadHub::default();
+    hub.plug(&sony);
+    let mut bindings = desktop();
+    bindings.set_last_gamepad(0, Some("Xbox 360 Controller"));
+    bindings.set_last_gamepad(1, Some("PS4 Controller"));
+    let mut pads = GamepadAssignment::new();
+    pads.update(&hub, &mut bindings, 1.0);
+    assert_eq!(playing(&pads, &hub, 0).as_deref(), Some("PS4 Controller"));
+    assert_eq!(playing(&pads, &hub, 1), None);
+
+    // A pad unplugged during the run keeps its player's place: the other pad does not move up.
+    hub.plug(&generic);
+    pads.update(&hub, &mut bindings, 0.016);
+    assert_eq!(playing(&pads, &hub, 1).as_deref(), Some("Generic Pad"));
+    hub.unplug("PS4 Controller");
+    pads.update(&hub, &mut bindings, 0.016);
+    assert_eq!(playing(&pads, &hub, 0), None);
+    assert_eq!(playing(&pads, &hub, 1).as_deref(), Some("Generic Pad"));
+    hub.plug(&sony);
+    pads.update(&hub, &mut bindings, 0.016);
+    assert_eq!(playing(&pads, &hub, 0).as_deref(), Some("PS4 Controller"));
+    assert_eq!(playing(&pads, &hub, 1).as_deref(), Some("Generic Pad"));
+}
