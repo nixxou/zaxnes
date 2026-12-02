@@ -12,7 +12,7 @@ mod shortcuts;
 mod signatures;
 
 use imgui::{
-    Condition, TableColumnFlags, TableColumnSetup, TableFlags, TreeNodeFlags, Ui, WindowFlags,
+    ColorEditFlags, Condition, TableColumnFlags, TableColumnSetup, TableFlags, TreeNodeFlags, Ui, WindowFlags,
 };
 use zax_platform::input::PadType;
 
@@ -312,6 +312,60 @@ fn draw_why(ui: &Ui, view: &GameView) {
 
 // ------------------------------------------------------- players and devices
 
+/// The pad lights: on or off, the colour of each player and of a pad without a player.
+fn draw_lights(ui: &Ui, frame: &mut UiFrame<'_>) {
+    let mut lights = frame.input.bindings().pad_lights();
+    if ui.checkbox(strings::get("controls.lights"), &mut lights) {
+        frame
+            .input
+            .edit(|bindings, _, _| bindings.set_pad_lights(lights));
+    }
+    if ui.is_item_hovered() {
+        ui.tooltip_text(strings::get("controls.lights.help"));
+    }
+    if !lights {
+        return;
+    }
+    ui.indent();
+    for player in 0..crate::input::input_action::PLAYER_COUNT {
+        let label = strings::format(
+            &strings::get("controls.lights.player"),
+            &[&(player + 1).to_string()],
+        );
+        let stored = frame.input.bindings().player_light(player);
+        if let Some(color) = light_picker(ui, &format!("{label}##light{player}"), stored) {
+            frame
+                .input
+                .edit(|bindings, _, _| bindings.set_player_light(player, color));
+        }
+        ui.same_line();
+    }
+    let stored = frame.input.bindings().free_light();
+    let label = format!("{}##light-free", strings::get("controls.lights.free"));
+    if let Some(color) = light_picker(ui, &label, stored) {
+        frame
+            .input
+            .edit(|bindings, _, _| bindings.set_free_light(color));
+    }
+    ui.unindent();
+}
+
+/// A colour button that opens a picker; the new colour when it changed.
+fn light_picker(ui: &Ui, label: &str, stored: [u8; 3]) -> Option<[u8; 3]> {
+    let mut value = stored.map(|channel| f32::from(channel) / 255.0);
+    if !ui
+        .color_edit3_config(label, &mut value)
+        .flags(ColorEditFlags::NO_INPUTS)
+        .build()
+    {
+        return None;
+    }
+    // The channel is clamped to 0..=255 before the cast.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let color = value.map(|channel| (channel.clamp(0.0, 1.0) * 255.0).round() as u8);
+    (color != stored).then_some(color)
+}
+
 fn draw_players(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     for player in 0..crate::input::input_action::PLAYER_COUNT {
         let (selected, choices) = controls::player_choices(
@@ -357,6 +411,7 @@ fn draw_players(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
             .input
             .edit(|bindings, _, _| bindings.set_pause_on_unplug(pause));
     }
+    draw_lights(ui, frame);
 
     ui.separator();
     signatures::draw_priority(ui, model, frame);

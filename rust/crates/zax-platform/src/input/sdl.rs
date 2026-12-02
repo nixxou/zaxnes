@@ -169,6 +169,8 @@ pub struct SdlGamepad {
     controller: GameController,
     name: String,
     facts: PadFacts,
+    /// The light last given to the pad, so that SDL is only called when it changes.
+    light: Option<([u8; 3], Option<u32>)>,
 }
 
 impl SdlGamepad {
@@ -186,6 +188,7 @@ impl SdlGamepad {
             controller,
             name,
             facts,
+            light: None,
         }
     }
 
@@ -235,6 +238,23 @@ impl GamepadDevice for SdlGamepad {
 
     fn pad_type(&self) -> PadType {
         self.facts.pad_type
+    }
+
+    fn has_light(&self) -> bool {
+        self.controller.has_led()
+    }
+
+    fn set_light(&mut self, color: [u8; 3], player: Option<u32>) {
+        if self.light == Some((color, player)) || !self.controller.has_led() {
+            return;
+        }
+        // The player index first: SDL gives the light the player's default colour with it.
+        // A pad that refuses is left as it is; the next change tries again.
+        let indexed = self.controller.set_player_index(player).is_ok();
+        let lit = self.controller.set_led(color[0], color[1], color[2]).is_ok();
+        if indexed && lit {
+            self.light = Some((color, player));
+        }
     }
 
     fn facts(&self) -> Cow<'_, PadFacts> {
@@ -465,6 +485,10 @@ fn device_ids_and_path(index: u32) -> ((u16, u16, u16), Option<String>) {
 impl GamepadHub for SdlGamepadHub {
     fn devices(&self) -> &[Box<dyn GamepadDevice>] {
         &self.devices
+    }
+
+    fn devices_mut(&mut self) -> &mut [Box<dyn GamepadDevice>] {
+        &mut self.devices
     }
 
     fn poll(&mut self) {

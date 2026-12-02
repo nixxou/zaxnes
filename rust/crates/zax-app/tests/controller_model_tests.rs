@@ -679,6 +679,9 @@ fn schema_2_survives_a_round_trip() {
     written.set_keyboard_plays_player_one(false);
     written.set_pause_on_unplug(false);
     written.set_priority_takes_over(false);
+    written.set_pad_lights(false);
+    written.set_player_light(3, [1, 2, 3]);
+    written.set_free_light([4, 5, 6]);
     written.set_last_gamepad(0, Some("DualSense"));
     open_store(&paths).save(&written);
 
@@ -752,6 +755,10 @@ fn schema_2_survives_a_round_trip() {
     assert!(!read.keyboard_plays_player_one());
     assert!(!read.pause_on_unplug());
     assert!(!read.priority_takes_over());
+    assert!(!read.pad_lights());
+    assert_eq!(read.player_light(0), [255, 0, 0]);
+    assert_eq!(read.player_light(3), [1, 2, 3]);
+    assert_eq!(read.free_light(), [4, 5, 6]);
     assert_eq!(read.last_gamepad(0), Some("DualSense"));
 
     // A file that says nothing of the players leaves them at their defaults.
@@ -971,4 +978,45 @@ fn an_empty_player_takes_the_pad_of_a_later_one() {
     pads.update(&hub, &mut bindings, 0.016);
     assert_eq!(playing(&pads, &hub, 0).as_deref(), Some("PS4 Controller"));
     assert_eq!(playing(&pads, &hub, 1).as_deref(), Some("Generic Pad"));
+}
+
+/// The pads with a light take their player's colour, red for player one and blue for player two,
+/// the colour of none when they play nobody, follow their player when they move, and are left
+/// alone when the lights are off.
+#[test]
+fn the_pads_are_lit_in_their_player_colour() {
+    let sense = FakeGamepad::with_type("DualSense", PadType::PlayStation);
+    let shock = FakeGamepad::with_type("PS4 Controller", PadType::PlayStation);
+    let xbox = FakeGamepad::with_type("Xbox Pad", PadType::Xbox);
+    let mut hub = FakeGamepadHub::default();
+    hub.plug(&sense);
+    let mut bindings = desktop();
+    assert!(bindings.pad_lights());
+    let mut pads = GamepadAssignment::new();
+    let mut step = |hub: &mut FakeGamepadHub, bindings: &mut InputBindings, seconds| {
+        pads.update(&*hub, bindings, seconds);
+        pads.apply_lights(hub, bindings);
+    };
+    step(&mut hub, &mut bindings, 1.0);
+    assert_eq!(sense.light(), Some(([255, 0, 0], Some(0))));
+    hub.plug(&shock);
+    step(&mut hub, &mut bindings, 0.016);
+    assert_eq!(shock.light(), Some(([0, 0, 255], Some(1))));
+
+    // A higher ranked pad takes player one: the pad it replaced plays nobody and turns white.
+    hub.plug(&xbox);
+    step(&mut hub, &mut bindings, 0.016);
+    assert_eq!(sense.light(), Some(([255, 255, 255], None)));
+    assert_eq!(shock.light(), Some(([0, 0, 255], Some(1))));
+
+    // A new colour shows at once.
+    bindings.set_player_light(1, [0, 255, 0]);
+    step(&mut hub, &mut bindings, 0.016);
+    assert_eq!(shock.light(), Some(([0, 255, 0], Some(1))));
+
+    // Lights off: a pad that changes player keeps its light.
+    bindings.set_pad_lights(false);
+    hub.unplug("Xbox Pad");
+    step(&mut hub, &mut bindings, 0.016);
+    assert_eq!(sense.light(), Some(([255, 255, 255], None)));
 }

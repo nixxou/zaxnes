@@ -7,6 +7,7 @@ use super::binding_target::BindingTarget;
 use super::default_bindings;
 use super::hotkey::HotkeyButton;
 use super::input_action::{InputAction, PLAYER_COUNT};
+use super::pad_lights::{DEFAULT_FREE_LIGHT, DEFAULT_PLAYER_LIGHTS, LIGHT_PLAYERS};
 use super::pad_model::{
     difference, face_controls, overlay, same_bindings, FaceLayout, PlayerSource,
     DEFAULT_AUTO_ENTRIES,
@@ -72,6 +73,13 @@ pub struct InputBindings {
     /// Whether a connected pad ranked higher in the priority list takes an Auto player's place
     /// from the pad it has (owner request, 2026-12-02).
     priority_takes_over: bool,
+    /// Whether the pads with a light are lit in their player's colour (owner request,
+    /// 2026-12-02).
+    pad_lights: bool,
+    /// The colour of each player's pad, the multitap's players included.
+    player_lights: [[u8; 3]; LIGHT_PLAYERS],
+    /// The colour of a pad that plays nobody.
+    free_light: [u8; 3],
     /// The button of the pad that makes the "Hotkey + control" shortcuts (P4).
     hotkey_button: HotkeyButton,
     /// The Zapper and the second Zapper ([`ZapperSlot::index`]).
@@ -149,6 +157,9 @@ impl InputBindings {
             keyboard_plays_player_one: true,
             pause_on_unplug: true,
             priority_takes_over: true,
+            pad_lights: true,
+            player_lights: DEFAULT_PLAYER_LIGHTS,
+            free_light: DEFAULT_FREE_LIGHT,
             hotkey_button: HotkeyButton::default(),
             zappers: [ZapperConfig::default(), ZapperConfig::default()],
             zappers_saved: false,
@@ -809,6 +820,57 @@ impl InputBindings {
         }
     }
 
+    // ---- Pad lights ----
+
+    /// Whether the pads with a light are lit in their player's colour; when not, the program
+    /// leaves their lights alone.
+    #[must_use]
+    pub const fn pad_lights(&self) -> bool {
+        self.pad_lights
+    }
+
+    /// Lights the pads in their player's colour, or leaves them alone.
+    pub fn set_pad_lights(&mut self, enabled: bool) {
+        if self.pad_lights != enabled {
+            self.pad_lights = enabled;
+            self.structure_revision += 1;
+        }
+    }
+
+    /// The colour of `player`'s pad (zero based); a player beyond the last has the colour of a
+    /// pad that plays nobody.
+    #[must_use]
+    pub fn player_light(&self, player: usize) -> [u8; 3] {
+        self.player_lights
+            .get(player)
+            .copied()
+            .unwrap_or(self.free_light)
+    }
+
+    /// Sets the colour of `player`'s pad.
+    pub fn set_player_light(&mut self, player: usize, color: [u8; 3]) {
+        if let Some(light) = self.player_lights.get_mut(player) {
+            if *light != color {
+                *light = color;
+                self.structure_revision += 1;
+            }
+        }
+    }
+
+    /// The colour of a pad that plays nobody.
+    #[must_use]
+    pub const fn free_light(&self) -> [u8; 3] {
+        self.free_light
+    }
+
+    /// Sets the colour of a pad that plays nobody.
+    pub fn set_free_light(&mut self, color: [u8; 3]) {
+        if self.free_light != color {
+            self.free_light = color;
+            self.structure_revision += 1;
+        }
+    }
+
     // ---- Hotkey ----
 
     /// The button of the pad that makes the "Hotkey + control" shortcuts.
@@ -1022,6 +1084,9 @@ impl InputBindings {
         self.keyboard_plays_player_one = true;
         self.pause_on_unplug = true;
         self.priority_takes_over = true;
+        self.pad_lights = true;
+        self.player_lights = DEFAULT_PLAYER_LIGHTS;
+        self.free_light = DEFAULT_FREE_LIGHT;
         self.hotkey_button = HotkeyButton::default();
         self.zappers = [ZapperConfig::default(), ZapperConfig::default()];
         self.zappers_saved = false;

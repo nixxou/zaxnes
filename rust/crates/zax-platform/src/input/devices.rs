@@ -85,6 +85,15 @@ pub trait GamepadDevice {
     /// and triggers at or above 0.34 — to `controls`. This is what the capture of REQ-INP-042
     /// listens to and what makes a pad "active" for the automatic assignment of REQ-INP-023.
     fn collect_active_controls(&self, controls: &mut Vec<PhysicalControl>);
+
+    /// Whether the pad has a light whose colour can be set (`DualShock` 4, `DualSense`).
+    fn has_light(&self) -> bool {
+        false
+    }
+
+    /// Lights the pad in `color` (red, green, blue) and its player lights for `player`, zero
+    /// based, or none when the pad plays nobody. A pad without a light ignores it.
+    fn set_light(&mut self, _color: [u8; 3], _player: Option<u32>) {}
 }
 
 /// The set of gamepads the host can see, refreshed on demand. Hot-plug is observable through
@@ -92,6 +101,9 @@ pub trait GamepadDevice {
 pub trait GamepadHub {
     /// The connected, non-VR pads, in a stable order (REQ-INP-022 keeps VR devices out).
     fn devices(&self) -> &[Box<dyn GamepadDevice>];
+
+    /// The same pads, to set their lights.
+    fn devices_mut(&mut self) -> &mut [Box<dyn GamepadDevice>];
 
     /// Refreshes the device list and every pad's state. Called once per frame.
     fn poll(&mut self);

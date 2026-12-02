@@ -640,6 +640,8 @@ struct PadState {
     buttons: std::collections::BTreeSet<i32>,
     axes: [f32; 4],
     triggers: [f32; 2],
+    /// The light the program gave the pad (a `PlayStation` pad has one).
+    light: Option<([u8; 3], Option<u32>)>,
 }
 
 /// A simulated gamepad: raw button states, raw stick axes and raw triggers, so the dead zones
@@ -715,8 +717,17 @@ impl FakeGamepad {
 
     /// Releases everything.
     pub fn release_all(&self) -> &Self {
-        *self.state.borrow_mut() = PadState::default();
+        let light = self.state.borrow().light;
+        *self.state.borrow_mut() = PadState {
+            light,
+            ..PadState::default()
+        };
         self
+    }
+
+    /// The light the program gave the pad: its colour and its player.
+    pub fn light(&self) -> Option<([u8; 3], Option<u32>)> {
+        self.state.borrow().light
     }
 
     fn paired(state: &PadState, axis: i32) -> f32 {
@@ -783,6 +794,16 @@ impl zax_platform::input::GamepadDevice for FakeGamepad {
         }
     }
 
+    fn has_light(&self) -> bool {
+        self.pad_type == Some(zax_platform::input::PadType::PlayStation)
+    }
+
+    fn set_light(&mut self, color: [u8; 3], player: Option<u32>) {
+        if zax_platform::input::GamepadDevice::has_light(self) {
+            self.state.borrow_mut().light = Some((color, player));
+        }
+    }
+
     fn collect_active_controls(&self, controls: &mut Vec<PhysicalControl>) {
         use zax_platform::input::{calibration, standard_gamepad as pad};
         for button in 0..pad::BUTTON_COUNT {
@@ -836,6 +857,10 @@ impl FakeGamepadHub {
 impl zax_platform::input::GamepadHub for FakeGamepadHub {
     fn devices(&self) -> &[Box<dyn zax_platform::input::GamepadDevice>] {
         &self.devices
+    }
+
+    fn devices_mut(&mut self) -> &mut [Box<dyn zax_platform::input::GamepadDevice>] {
+        &mut self.devices
     }
 
     fn poll(&mut self) {

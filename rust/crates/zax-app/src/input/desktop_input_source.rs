@@ -296,8 +296,9 @@ impl DesktopInputSource {
         hub.poll();
         self.consumed_keys
             .retain(|key| keyboard.is_some_and(|keyboard| keyboard.is_down(*key)));
+        self.pads.update(&*hub, &mut self.bindings, real_seconds);
+        self.pads.apply_lights(hub, &self.bindings);
         let hub: &dyn GamepadHub = hub;
-        self.pads.update(hub, &mut self.bindings, real_seconds);
         // A capture consumes the sample: no action and no command is produced from the command
         // that is being captured (REQ-INP-047, DEC-08-2).
         let access = PadAccess {

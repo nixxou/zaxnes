@@ -350,6 +350,33 @@ impl GamepadAssignment {
             })
     }
 
+    /// Lights each pad with a light in its player's colour, and a pad that plays nobody in the
+    /// colour of none, when the player wants it; a pad that changes player changes colour.
+    pub fn apply_lights(&self, hub: &mut dyn GamepadHub, bindings: &InputBindings) {
+        if !bindings.pad_lights() {
+            return;
+        }
+        // The pad each player plays, by its place in the hub (two pads of one name are told
+        // apart by it: the first one plays).
+        let held: [Option<usize>; PLAYER_COUNT] = std::array::from_fn(|player| {
+            let identity = self.assigned_identity(player)?;
+            hub.devices()
+                .iter()
+                .position(|device| same_identity(device.identity(), identity))
+        });
+        for (index, device) in hub.devices_mut().iter_mut().enumerate() {
+            if !device.has_light() {
+                continue;
+            }
+            match held.iter().position(|place| *place == Some(index)) {
+                Some(player) => {
+                    device.set_light(bindings.player_light(player), u32::try_from(player).ok());
+                }
+                None => device.set_light(bindings.free_light(), None),
+            }
+        }
+    }
+
     /// Whether `player` chose the pad `identity` itself.
     fn chose(&self, player: usize, identity: &str) -> bool {
         self.chosen[player]

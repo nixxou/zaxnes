@@ -27,6 +27,7 @@ use crate::input::control_capture::{CaptureInputs, RawButtons};
 use crate::input::hotkey::HotkeyButton;
 use crate::input::input_action::{InputAction, PLAYER_COUNT};
 use crate::input::input_bindings::InputBindings;
+use crate::input::pad_lights;
 use crate::input::pad_model::FaceLayout;
 use crate::input::port_notices;
 use crate::input::zapper_aim::uses_raw_devices;
@@ -154,6 +155,12 @@ pub enum RowId {
     PauseOnUnplug,
     /// Whether a higher ranked pad takes the place of a lower one.
     PriorityTakeOver,
+    /// Whether the pads are lit in their player's colour.
+    PadLights,
+    /// The colour of a player's pad.
+    PlayerLight(usize),
+    /// The colour of a pad without a player.
+    FreeLight,
     /// An entry of the priority list (a pad type or a pad signature), by its rank.
     Priority(usize),
     /// "Default priority".
@@ -833,6 +840,23 @@ impl ControlsScreen {
             RowId::PriorityTakeOver => {
                 frame.input.edit(|bindings, _, _| {
                     bindings.set_priority_takes_over(!bindings.priority_takes_over());
+                });
+            }
+            RowId::PadLights => {
+                frame.input.edit(|bindings, _, _| {
+                    bindings.set_pad_lights(!bindings.pad_lights());
+                });
+            }
+            RowId::PlayerLight(player) => {
+                let player = *player;
+                frame.input.edit(|bindings, _, _| {
+                    let next = pad_lights::next_preset(bindings.player_light(player), forward);
+                    bindings.set_player_light(player, next);
+                });
+            }
+            RowId::FreeLight => {
+                frame.input.edit(|bindings, _, _| {
+                    bindings.set_free_light(pad_lights::next_preset(bindings.free_light(), forward));
                 });
             }
             RowId::Priority(index) => {
@@ -1750,6 +1774,32 @@ fn why_entries(frame: &mut UiFrame<'_>) -> Vec<Entry> {
     entries
 }
 
+/// The pad lights: on or off, then the colour of each player and of a pad without a player.
+fn light_entries(bindings: &InputBindings, entries: &mut Vec<Entry>) {
+    entries.push(Entry::Row(
+        Row::new(RowId::PadLights, text("controls.lights"))
+            .choice(on_off(bindings.pad_lights()))
+            .note(text("controls.lights.help")),
+    ));
+    if !bindings.pad_lights() {
+        return;
+    }
+    let name = |color: [u8; 3]| pad_lights::preset_name(color).map_or_else(|| pad_lights::to_hex(color), text);
+    for player in 0..PLAYER_COUNT {
+        entries.push(Entry::Row(
+            Row::new(
+                RowId::PlayerLight(player),
+                text_with("controls.lights.player", &[&(player + 1).to_string()]),
+            )
+            .choice(name(bindings.player_light(player))),
+        ));
+    }
+    entries.push(Entry::Row(
+        Row::new(RowId::FreeLight, text("controls.lights.free"))
+            .choice(name(bindings.free_light())),
+    ));
+}
+
 /// The priority list, its take-over and its reset.
 fn priority_entries(bindings: &InputBindings, entries: &mut Vec<Entry>) {
     entries.push(Entry::Group(text("controls.priority")));
@@ -1843,6 +1893,7 @@ fn player_entries(frame: &mut UiFrame<'_>) -> Vec<Entry> {
         Row::new(RowId::PauseOnUnplug, text("controls.players.pause"))
             .choice(on_off(bindings.pause_on_unplug())),
     ));
+    light_entries(bindings, &mut entries);
     priority_entries(bindings, &mut entries);
     entries.push(Entry::Group(text("controls.devices")));
     let devices = controls::device_rows(

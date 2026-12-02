@@ -8,6 +8,7 @@
 //! type its name gives away, or the one the pad shows the first time it is seen, and from then on
 //! only what differs from that type stays, as the pad's exceptions.
 
+use crate::input::pad_lights;
 use serde_json::{Map, Value};
 use time::OffsetDateTime;
 use zax_platform::input::pad_type::{self, PadType};
@@ -301,6 +302,23 @@ fn read_players(root: &Map<String, Value>, bindings: &mut InputBindings) {
     if let Some(Value::Bool(enabled)) = root.get("priorityTakesOver") {
         bindings.set_priority_takes_over(*enabled);
     }
+    if let Some(Value::Bool(enabled)) = root.get("padLights") {
+        bindings.set_pad_lights(*enabled);
+    }
+    if let Some(Value::Array(colors)) = root.get("playerLights") {
+        for (player, color) in colors.iter().enumerate() {
+            if let Some(color) = color.as_str().and_then(pad_lights::from_hex) {
+                bindings.set_player_light(player, color);
+            }
+        }
+    }
+    if let Some(color) = root
+        .get("freeLight")
+        .and_then(Value::as_str)
+        .and_then(pad_lights::from_hex)
+    {
+        bindings.set_free_light(color);
+    }
 }
 
 /// A USB id as the file holds it: four hexadecimal digits, `0x` allowed before them.
@@ -492,6 +510,19 @@ fn write_players(root: &mut Map<String, Value>, bindings: &InputBindings) {
     root.insert(
         "priorityTakesOver".to_owned(),
         Value::Bool(bindings.priority_takes_over()),
+    );
+    root.insert("padLights".to_owned(), Value::Bool(bindings.pad_lights()));
+    root.insert(
+        "playerLights".to_owned(),
+        Value::Array(
+            (0..pad_lights::LIGHT_PLAYERS)
+                .map(|player| Value::String(pad_lights::to_hex(bindings.player_light(player))))
+                .collect(),
+        ),
+    );
+    root.insert(
+        "freeLight".to_owned(),
+        Value::String(pad_lights::to_hex(bindings.free_light())),
     );
 }
 
