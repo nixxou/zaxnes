@@ -55,6 +55,8 @@ struct PadEntry {
 }
 
 /// The keyboards, the pad types, the remembered gamepads and the players.
+// Its flags are independent settings of the player, not the states of one machine.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone)]
 pub struct InputBindings {
     keyboards: [BindingSet; PLAYER_COUNT],
@@ -67,6 +69,9 @@ pub struct InputBindings {
     auto_priority: Option<Vec<PriorityEntry>>,
     keyboard_plays_player_one: bool,
     pause_on_unplug: bool,
+    /// Whether a connected pad ranked higher in the priority list takes an Auto player's place
+    /// from the pad it has (owner request, 2026-12-02).
+    priority_takes_over: bool,
     /// The button of the pad that makes the "Hotkey + control" shortcuts (P4).
     hotkey_button: HotkeyButton,
     /// The Zapper and the second Zapper ([`ZapperSlot::index`]).
@@ -143,6 +148,7 @@ impl InputBindings {
             auto_priority: None,
             keyboard_plays_player_one: true,
             pause_on_unplug: true,
+            priority_takes_over: true,
             hotkey_button: HotkeyButton::default(),
             zappers: [ZapperConfig::default(), ZapperConfig::default()],
             zappers_saved: false,
@@ -788,6 +794,21 @@ impl InputBindings {
         }
     }
 
+    /// Whether a connected pad ranked higher in the priority list than an Auto player's pad
+    /// takes that player's place; the pad it replaces goes to the next free Auto player.
+    #[must_use]
+    pub const fn priority_takes_over(&self) -> bool {
+        self.priority_takes_over
+    }
+
+    /// Lets a higher ranked pad take an Auto player's place, or not.
+    pub fn set_priority_takes_over(&mut self, enabled: bool) {
+        if self.priority_takes_over != enabled {
+            self.priority_takes_over = enabled;
+            self.structure_revision += 1;
+        }
+    }
+
     // ---- Hotkey ----
 
     /// The button of the pad that makes the "Hotkey + control" shortcuts.
@@ -1000,6 +1021,7 @@ impl InputBindings {
         self.auto_priority = None;
         self.keyboard_plays_player_one = true;
         self.pause_on_unplug = true;
+        self.priority_takes_over = true;
         self.hotkey_button = HotkeyButton::default();
         self.zappers = [ZapperConfig::default(), ZapperConfig::default()];
         self.zappers_saved = false;

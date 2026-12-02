@@ -2299,6 +2299,8 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("controls.priority", "Priorité des pads"),
     ("controls.priority.help", "Un joueur en Auto prend le premier pad branché de l'entrée la plus haute. La liste se lit de haut en bas : la première entrée qui correspond à un pad le prend."),
     ("controls.priority.outside", "Hors de la liste (ne prend un joueur que s'il est utilisé) : {0}"),
+    ("controls.priority.take_over", "Un pad mieux classé prend la place d'un pad moins bien classé"),
+    ("controls.priority.take_over.help", "Quand un pad mieux classé que celui d'un joueur en Auto est branché, il prend ce joueur et l'autre pad passe au joueur libre suivant. Un pad que le joueur a choisi lui-même est gardé."),
     ("controls.priority.reset", "Priorité par défaut"),
     ("controls.priority.signature", "Signature : {0}"),
     ("controls.priority.never", "jamais atteinte : {0} au-dessus l'attrape"),

@@ -2310,6 +2310,8 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("controls.priority", "Priority of the pads"),
     ("controls.priority.help", "An Auto player takes the first connected pad of the highest entry. The list is read from the top: the first entry that matches a pad takes it."),
     ("controls.priority.outside", "Not in the list (takes a player only when used): {0}"),
+    ("controls.priority.take_over", "A pad higher in the list takes the place of a lower one"),
+    ("controls.priority.take_over.help", "When a pad ranked higher than an Auto player's pad is connected, it takes that player and the other pad goes to the next free player. A pad the player chose itself is kept."),
     ("controls.priority.reset", "Default priority"),
     ("controls.priority.signature", "Signature: {0}"),
     ("controls.priority.never", "never reached: {0} above catches it"),

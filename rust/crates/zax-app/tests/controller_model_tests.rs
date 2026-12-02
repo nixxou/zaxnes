@@ -377,8 +377,9 @@ fn auto_players_take_the_connected_pads_by_type_priority() {
     assert!(InputBindings::new().auto_priority().is_empty());
 }
 
-/// The pads the players had come back to them at start-up, whatever the priority; a pad that
-/// holds a player is not taken from it by a stronger one plugged in later.
+/// Without the take-over, the pads the players had come back to them at start-up, whatever the
+/// priority, and a pad that holds a player is not taken from it by a stronger one plugged in
+/// later.
 #[test]
 fn the_remembered_pads_come_before_the_priority() {
     let generic = FakeGamepad::with_type("Generic Pad", PadType::Generic);
@@ -386,6 +387,7 @@ fn the_remembered_pads_come_before_the_priority() {
     let mut hub = FakeGamepadHub::default();
     hub.plug(&xbox).plug(&generic);
     let mut bindings = desktop();
+    bindings.set_priority_takes_over(false);
     bindings.set_last_gamepad(0, Some("Generic Pad"));
     let mut pads = GamepadAssignment::new();
 
@@ -396,10 +398,103 @@ fn the_remembered_pads_come_before_the_priority() {
     let mut hub = FakeGamepadHub::default();
     hub.plug(&generic);
     let mut bindings = desktop();
+    bindings.set_priority_takes_over(false);
     let mut pads = GamepadAssignment::new();
     pads.update(&hub, &mut bindings, 1.0);
     hub.plug(&xbox);
     pads.update(&hub, &mut bindings, 0.016);
+    assert_eq!(playing(&pads, &hub, 0).as_deref(), Some("Generic Pad"));
+    assert_eq!(playing(&pads, &hub, 1).as_deref(), Some("Xbox Pad"));
+}
+
+/// With the take-over (the default), a pad ranked higher takes an Auto player's place: from the
+/// remembered pad at start-up, from a pad already playing, the lower pad going to the next
+/// player or staying free; a pad a player chose itself, or pinned, is kept.
+#[test]
+fn a_higher_ranked_pad_takes_the_place_of_a_lower_one() {
+    let generic = FakeGamepad::with_type("Generic Pad", PadType::Generic);
+    let xbox = FakeGamepad::with_type("Xbox Pad", PadType::Xbox);
+    let sony = FakeGamepad::with_type("DualSense", PadType::PlayStation);
+    let raw = FakeGamepad::with_layout("Raw Stick", false);
+    assert!(desktop().priority_takes_over());
+    let rank = |bindings: &InputBindings, pad_type| {
+        bindings
+            .auto_priority()
+            .iter()
+            .position(|candidate| *candidate == pad_type)
+    };
+
+    // The remembered pad gives way at start-up; it plays player two.
+    let mut hub = FakeGamepadHub::default();
+    hub.plug(&xbox).plug(&generic);
+    let mut bindings = desktop();
+    assert!(rank(&bindings, PadType::Xbox) < rank(&bindings, PadType::Generic));
+    bindings.set_last_gamepad(0, Some("Generic Pad"));
+    let mut pads = GamepadAssignment::new();
+    pads.update(&hub, &mut bindings, 1.0);
+    assert_eq!(playing(&pads, &hub, 0).as_deref(), Some("Xbox Pad"));
+    assert_eq!(playing(&pads, &hub, 1).as_deref(), Some("Generic Pad"));
+
+    // A stronger pad turned on later takes player one; the weaker one moves to player two.
+    let mut hub = FakeGamepadHub::default();
+    hub.plug(&generic);
+    let mut bindings = desktop();
+    let mut pads = GamepadAssignment::new();
+    pads.update(&hub, &mut bindings, 1.0);
+    assert_eq!(playing(&pads, &hub, 0).as_deref(), Some("Generic Pad"));
+    hub.plug(&xbox);
+    pads.update(&hub, &mut bindings, 0.016);
+    assert_eq!(playing(&pads, &hub, 0).as_deref(), Some("Xbox Pad"));
+    assert_eq!(playing(&pads, &hub, 1).as_deref(), Some("Generic Pad"));
+    let events = pads.take_events();
+    assert!(!events
+        .iter()
+        .any(|event| matches!(event, PadEvent::Unplugged { .. })));
+
+    // Both players full: a third, stronger pad takes the weakest place; the weakest pad is free.
+    if rank(&bindings, PadType::PlayStation) < rank(&bindings, PadType::Generic) {
+        hub.plug(&sony);
+        pads.update(&hub, &mut bindings, 0.016);
+        assert_eq!(pads.player_of(&hub, "Generic Pad"), None);
+        assert!(pads.player_of(&hub, "DualSense").is_some());
+        hub.unplug("DualSense");
+        pads.update(&hub, &mut bindings, 0.016);
+    }
+
+    // A pad no entry matches gives way to any pad an entry matches.
+    let mut hub = FakeGamepadHub::default();
+    hub.plug(&raw);
+    let mut bindings = desktop();
+    bindings.set_player_source(1, PlayerSource::Nobody);
+    let mut pads = GamepadAssignment::new();
+    pads.update(&hub, &mut bindings, 1.0);
+    raw.press(2);
+    pads.update(&hub, &mut bindings, 0.016);
+    assert_eq!(playing(&pads, &hub, 0).as_deref(), Some("Raw Stick"));
+    hub.plug(&generic);
+    pads.update(&hub, &mut bindings, 0.016);
+    assert_eq!(playing(&pads, &hub, 0).as_deref(), Some("Generic Pad"));
+
+    // A pad the player chose itself stays, the stronger pad goes to the next player.
+    let mut hub = FakeGamepadHub::default();
+    hub.plug(&generic);
+    let mut bindings = desktop();
+    let mut pads = GamepadAssignment::new();
+    pads.update(&hub, &mut bindings, 1.0);
+    pads.assign(&mut bindings, 0, Some(&generic));
+    assert_eq!(*bindings.player_source(0), PlayerSource::Auto);
+    hub.plug(&xbox);
+    pads.update(&hub, &mut bindings, 0.016);
+    assert_eq!(playing(&pads, &hub, 0).as_deref(), Some("Generic Pad"));
+    assert_eq!(playing(&pads, &hub, 1).as_deref(), Some("Xbox Pad"));
+
+    // A pinned pad is never taken.
+    let mut hub = FakeGamepadHub::default();
+    hub.plug(&generic).plug(&xbox);
+    let mut bindings = desktop();
+    bindings.set_player_source(0, PlayerSource::Pad("Generic Pad".to_owned()));
+    let mut pads = GamepadAssignment::new();
+    pads.update(&hub, &mut bindings, 1.0);
     assert_eq!(playing(&pads, &hub, 0).as_deref(), Some("Generic Pad"));
     assert_eq!(playing(&pads, &hub, 1).as_deref(), Some("Xbox Pad"));
 }
@@ -583,6 +678,7 @@ fn schema_2_survives_a_round_trip() {
     written.set_auto_priority(Some(&[PadType::Nintendo, PadType::Xbox]));
     written.set_keyboard_plays_player_one(false);
     written.set_pause_on_unplug(false);
+    written.set_priority_takes_over(false);
     written.set_last_gamepad(0, Some("DualSense"));
     open_store(&paths).save(&written);
 
@@ -655,6 +751,7 @@ fn schema_2_survives_a_round_trip() {
     assert_eq!(read.auto_priority(), &[PadType::Nintendo, PadType::Xbox]);
     assert!(!read.keyboard_plays_player_one());
     assert!(!read.pause_on_unplug());
+    assert!(!read.priority_takes_over());
     assert_eq!(read.last_gamepad(0), Some("DualSense"));
 
     // A file that says nothing of the players leaves them at their defaults.

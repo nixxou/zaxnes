@@ -298,6 +298,9 @@ fn read_players(root: &Map<String, Value>, bindings: &mut InputBindings) {
     if let Some(Value::Bool(enabled)) = root.get("pauseOnUnplug") {
         bindings.set_pause_on_unplug(*enabled);
     }
+    if let Some(Value::Bool(enabled)) = root.get("priorityTakesOver") {
+        bindings.set_priority_takes_over(*enabled);
+    }
 }
 
 /// A USB id as the file holds it: four hexadecimal digits, `0x` allowed before them.
@@ -485,6 +488,10 @@ fn write_players(root: &mut Map<String, Value>, bindings: &InputBindings) {
     root.insert(
         "pauseOnUnplug".to_owned(),
         Value::Bool(bindings.pause_on_unplug()),
+    );
+    root.insert(
+        "priorityTakesOver".to_owned(),
+        Value::Bool(bindings.priority_takes_over()),
     );
 }
 

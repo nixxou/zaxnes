@@ -99,6 +99,15 @@ pub(super) fn draw_priority(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFr
             &[&outside.join(", ")],
         ));
     }
+    let mut take_over = frame.input.bindings().priority_takes_over();
+    if ui.checkbox(strings::get("controls.priority.take_over"), &mut take_over) {
+        frame
+            .input
+            .edit(|bindings, _, _| bindings.set_priority_takes_over(take_over));
+    }
+    if ui.is_item_hovered() {
+        ui.tooltip_text(strings::get("controls.priority.take_over.help"));
+    }
     if signatures::can_reset_priority(frame.input.bindings())
         && ui.small_button(strings::get("controls.priority.reset"))
     {

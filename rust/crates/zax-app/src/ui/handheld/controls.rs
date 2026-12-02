@@ -26,6 +26,7 @@ use crate::emulation::game_ports::PortDevice;
 use crate::input::control_capture::{CaptureInputs, RawButtons};
 use crate::input::hotkey::HotkeyButton;
 use crate::input::input_action::{InputAction, PLAYER_COUNT};
+use crate::input::input_bindings::InputBindings;
 use crate::input::pad_model::FaceLayout;
 use crate::input::port_notices;
 use crate::input::zapper_aim::uses_raw_devices;
@@ -151,6 +152,8 @@ pub enum RowId {
     KeyboardPlays,
     /// The pause when a player's pad is unplugged.
     PauseOnUnplug,
+    /// Whether a higher ranked pad takes the place of a lower one.
+    PriorityTakeOver,
     /// An entry of the priority list (a pad type or a pad signature), by its rank.
     Priority(usize),
     /// "Default priority".
@@ -825,6 +828,11 @@ impl ControlsScreen {
             RowId::PauseOnUnplug => {
                 frame.input.edit(|bindings, _, _| {
                     bindings.set_pause_on_unplug(!bindings.pause_on_unplug());
+                });
+            }
+            RowId::PriorityTakeOver => {
+                frame.input.edit(|bindings, _, _| {
+                    bindings.set_priority_takes_over(!bindings.priority_takes_over());
                 });
             }
             RowId::Priority(index) => {
@@ -1742,37 +1750,8 @@ fn why_entries(frame: &mut UiFrame<'_>) -> Vec<Entry> {
     entries
 }
 
-fn player_entries(frame: &mut UiFrame<'_>) -> Vec<Entry> {
-    // The RawInput devices are only read where the system has them.
-    let raw: Vec<RawMouseInfo> = if cfg!(windows) {
-        frame.host.zapper_aimer.raw_mice().devices()
-    } else {
-        Vec::new()
-    };
-    let bindings = frame.input.bindings();
-    let mut entries = Vec::new();
-    for player in 0..PLAYER_COUNT {
-        let (selected, choices) =
-            controls::player_choices(bindings, frame.input.pads(), frame.hub, player);
-        let shown = choices
-            .get(selected)
-            .map_or_else(String::new, |choice| choice.label.clone());
-        entries.push(Entry::Row(
-            Row::new(RowId::Player(player), player_name(player))
-                .choice(shown)
-                .note(text("controls.priority.help")),
-        ));
-    }
-    if frame.keyboard.is_some() {
-        entries.push(Entry::Row(
-            Row::new(RowId::KeyboardPlays, text("controls.players.keyboard"))
-                .choice(on_off(bindings.keyboard_plays_player_one())),
-        ));
-    }
-    entries.push(Entry::Row(
-        Row::new(RowId::PauseOnUnplug, text("controls.players.pause"))
-            .choice(on_off(bindings.pause_on_unplug())),
-    ));
+/// The priority list, its take-over and its reset.
+fn priority_entries(bindings: &InputBindings, entries: &mut Vec<Entry>) {
     entries.push(Entry::Group(text("controls.priority")));
     let outside: Vec<String> = controls::outside_priority(bindings)
         .into_iter()
@@ -1820,12 +1799,51 @@ fn player_entries(frame: &mut UiFrame<'_>) -> Vec<Entry> {
         )
         .note(text("controls.signature.handheld")),
     ));
+    entries.push(Entry::Row(
+        Row::new(RowId::PriorityTakeOver, text("controls.priority.take_over"))
+            .choice(on_off(bindings.priority_takes_over()))
+            .note(text("controls.priority.take_over.help")),
+    ));
     if controls::signatures::can_reset_priority(bindings) {
         entries.push(Entry::Row(Row::new(
             RowId::PriorityReset,
             text("controls.priority.reset"),
         )));
     }
+}
+
+fn player_entries(frame: &mut UiFrame<'_>) -> Vec<Entry> {
+    // The RawInput devices are only read where the system has them.
+    let raw: Vec<RawMouseInfo> = if cfg!(windows) {
+        frame.host.zapper_aimer.raw_mice().devices()
+    } else {
+        Vec::new()
+    };
+    let bindings = frame.input.bindings();
+    let mut entries = Vec::new();
+    for player in 0..PLAYER_COUNT {
+        let (selected, choices) =
+            controls::player_choices(bindings, frame.input.pads(), frame.hub, player);
+        let shown = choices
+            .get(selected)
+            .map_or_else(String::new, |choice| choice.label.clone());
+        entries.push(Entry::Row(
+            Row::new(RowId::Player(player), player_name(player))
+                .choice(shown)
+                .note(text("controls.priority.help")),
+        ));
+    }
+    if frame.keyboard.is_some() {
+        entries.push(Entry::Row(
+            Row::new(RowId::KeyboardPlays, text("controls.players.keyboard"))
+                .choice(on_off(bindings.keyboard_plays_player_one())),
+        ));
+    }
+    entries.push(Entry::Row(
+        Row::new(RowId::PauseOnUnplug, text("controls.players.pause"))
+            .choice(on_off(bindings.pause_on_unplug())),
+    ));
+    priority_entries(bindings, &mut entries);
     entries.push(Entry::Group(text("controls.devices")));
     let devices = controls::device_rows(
         bindings,

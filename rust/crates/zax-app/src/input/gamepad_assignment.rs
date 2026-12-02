@@ -3,7 +3,8 @@
 //! A player pinned to a pad has that pad and no other; a player set to nobody has none. An Auto
 //! player takes, in that order: the pad it used last, reconnected after a short delay at
 //! start-up; the first connected pad of the highest type of the priority list; the first pad to
-//! show activity.
+//! show activity. When `InputBindings::priority_takes_over` is on, a free connected pad ranked
+//! higher than an Auto player's pad takes its place, unless the player chose that pad itself.
 
 use zax_platform::input::{GamepadDevice, GamepadHub, PhysicalControl};
 
@@ -20,6 +21,10 @@ pub const STARTUP_DELAY_SECONDS: f32 = 0.5;
 /// How many events wait to be taken at most; the oldest go first.
 const MAX_EVENTS: usize = 16;
 
+/// How many times a higher ranked pad may take a place in one update: each take gives a player
+/// a strictly better pad, so the passes end well before, this only bounds them.
+const MAX_TAKE_OVERS: usize = 16;
+
 fn same_identity(left: &str, right: &str) -> bool {
     left.to_lowercase() == right.to_lowercase()
 }
@@ -28,6 +33,8 @@ fn same_identity(left: &str, right: &str) -> bool {
 #[derive(Debug, Clone, Default)]
 pub struct GamepadAssignment {
     assigned: [Option<String>; PLAYER_COUNT],
+    /// The pad each Auto player chose itself (`assign`): a higher ranked pad does not take it.
+    chosen: [Option<String>; PLAYER_COUNT],
     /// The pad each player really had, connected, at the end of the last update.
     playing: [Option<String>; PLAYER_COUNT],
     events: Vec<PadEvent>,
@@ -127,6 +134,7 @@ impl GamepadAssignment {
         let player = player.min(PLAYER_COUNT - 1);
         let Some(device) = device else {
             self.assigned[player] = None;
+            self.chosen[player] = None;
             bindings.set_last_gamepad(player, None);
             if !bindings.auto_entries().is_empty()
                 || matches!(bindings.player_source(player), PlayerSource::Pad(_))
@@ -146,6 +154,8 @@ impl GamepadAssignment {
                 bindings.set_player_source(pinned, PlayerSource::Auto);
             }
         }
+        self.chosen[player] = (*bindings.player_source(player) == PlayerSource::Auto)
+            .then(|| device.identity().to_owned());
         self.give(bindings, player, device);
     }
 
@@ -226,6 +236,22 @@ impl GamepadAssignment {
     /// Each Auto player without a connected pad takes the free connected pad of the highest
     /// entry (pad type or signature) of the priority list, the first plugged in among equals.
     fn assign_by_priority(&mut self, hub: &dyn GamepadHub, bindings: &mut InputBindings) {
+        self.fill_by_priority(hub, bindings);
+        if !bindings.priority_takes_over() {
+            return;
+        }
+        for _ in 0..MAX_TAKE_OVERS {
+            if !self.take_over_once(hub, bindings) {
+                return;
+            }
+            // The pad that lost its place goes to the next free Auto player, if any.
+            self.fill_by_priority(hub, bindings);
+        }
+    }
+
+    /// Each Auto player without a connected pad takes the free connected pad of the highest
+    /// entry, as [`Self::assign_by_priority`] says.
+    fn fill_by_priority(&mut self, hub: &dyn GamepadHub, bindings: &mut InputBindings) {
         while let Some(player) = self.first_auto_player_without_pad(hub, bindings) {
             let priority = bindings.auto_entries();
             let best = hub
@@ -242,6 +268,70 @@ impl GamepadAssignment {
             };
             self.give(bindings, player, device);
         }
+    }
+
+    /// Gives the first Auto player whose pad another connected pad outranks the best such pad,
+    /// and says whether it did. The other pad is free, or held by a later Auto player, who then
+    /// gets the first player's pad: player one has the best pad of the list. A pad no entry
+    /// matches is outranked by any pad an entry matches; a pad a player chose itself stays with
+    /// that player.
+    fn take_over_once(&mut self, hub: &dyn GamepadHub, bindings: &mut InputBindings) -> bool {
+        let priority = bindings.auto_entries();
+        for player in 0..PLAYER_COUNT {
+            if *bindings.player_source(player) != PlayerSource::Auto {
+                continue;
+            }
+            let Some(current) = self.device(hub, player) else {
+                continue;
+            };
+            if self.chose(player, current.identity()) {
+                continue;
+            }
+            let current_rank = pad_signature::rank_of(priority, current);
+            let better = hub
+                .devices()
+                .iter()
+                .map(Box::as_ref)
+                .filter(|device| bindings.pinned_player(device.identity()).is_none())
+                .filter_map(|device| {
+                    let holder = self.holder(device.identity());
+                    let movable = match holder {
+                        None => true,
+                        Some(other) => {
+                            other > player
+                                && *bindings.player_source(other) == PlayerSource::Auto
+                                && !self.chose(other, device.identity())
+                        }
+                    };
+                    movable.then_some((pad_signature::rank_of(priority, device)?, device, holder))
+                })
+                .filter(|(rank, _, _)| current_rank.is_none_or(|current| *rank < current))
+                .min_by_key(|(rank, _, _)| *rank);
+            if let Some((_, device, holder)) = better {
+                self.give(bindings, player, device);
+                if let Some(other) = holder {
+                    self.give(bindings, other, current);
+                }
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Whether `player` chose the pad `identity` itself.
+    fn chose(&self, player: usize, identity: &str) -> bool {
+        self.chosen[player]
+            .as_deref()
+            .is_some_and(|chosen| same_identity(chosen, identity))
+    }
+
+    /// The player that holds the pad `identity`, connected or not.
+    fn holder(&self, identity: &str) -> Option<usize> {
+        (0..PLAYER_COUNT).find(|player| {
+            self.assigned[*player]
+                .as_deref()
+                .is_some_and(|assigned| same_identity(assigned, identity))
+        })
     }
 
     fn assign_active_devices(&mut self, hub: &dyn GamepadHub, bindings: &mut InputBindings) {
