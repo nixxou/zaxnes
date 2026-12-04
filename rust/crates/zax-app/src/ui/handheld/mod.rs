@@ -827,6 +827,12 @@ impl HandheldUi {
         self.update_camera_memory(memory, seconds, frame.host);
         self.update_flat_view(flat, seconds, frame.host);
         self.follow_guide(pad, seconds, frame);
+        if self.guide.menu.take_armed() {
+            frame
+                .host
+                .notifications
+                .show_normal(&strings::get("controls.guide_again"));
+        }
         self.update_widescreen_hold(pad, seconds, frame.host);
         self.update_exit_hold(pad, seconds, frame.host);
         self.update_resting_study(seconds, frame.host);

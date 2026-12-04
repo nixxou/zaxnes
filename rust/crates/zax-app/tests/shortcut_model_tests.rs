@@ -821,9 +821,9 @@ fn frames(guide: bool, combined: bool, count: usize) -> Vec<(bool, bool)> {
 #[test]
 fn the_double_press_of_guide_has_a_window() {
     let rule = MenuRule::DoublePress;
-    assert!((DOUBLE_PRESS_SECONDS - 0.4).abs() < f32::EPSILON);
-    let within = 12; // 0.2 s at 60 frames a second
-    let too_late = 30; // 0.5 s
+    assert!((DOUBLE_PRESS_SECONDS - 2.0).abs() < f32::EPSILON);
+    let within = 60; // 1 s at 60 frames a second
+    let too_late = 150; // 2.5 s
 
     // One press, however long: nothing.
     let mut menu = GuideMenu::new();

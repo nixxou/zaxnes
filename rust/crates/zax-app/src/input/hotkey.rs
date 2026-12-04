@@ -14,8 +14,9 @@
 //! 3. The console menu opens on Guide ([`MenuRule`]): at once on the press when no combination
 //!    could follow; on the release of a Guide pressed alone when the pad has combinations (a
 //!    press that another control joins is the combination, never the menu); on a **double
-//!    press** of Guide alone, within [`DOUBLE_PRESS_SECONDS`], while a shortcut is moved, so
-//!    that a Guide held to reach a moved shortcut never opens the menu by mistake.
+//!    press** of Guide alone while a shortcut is moved, so that a Guide held to reach a moved
+//!    shortcut never opens the menu by mistake: the first press alone shows a notice, and a
+//!    second press within [`DOUBLE_PRESS_SECONDS`] opens the menu (as Escape does to quit).
 
 use zax_platform::input::{standard_gamepad, PhysicalControl};
 
@@ -263,9 +264,10 @@ pub struct HotkeyStatus {
     pub moved: bool,
 }
 
-/// How long after the release of a first press of Guide alone a second press still makes the
-/// double press that opens the console menu, in real seconds.
-pub const DOUBLE_PRESS_SECONDS: f32 = 0.4;
+/// How long after the first press of Guide alone a second press still opens the console menu,
+/// in real seconds: the time of the notice that says so, as for Escape (owner request,
+/// 2026-12-04; 0.4 s missed quick presses).
+pub const DOUBLE_PRESS_SECONDS: f32 = 2.0;
 
 /// How the console menu opens on Guide.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -298,6 +300,8 @@ impl MenuRule {
 }
 
 /// Follows Guide in game and says when the console menu opens ([`MenuRule`]).
+// Its flags are independent facts of one press of Guide.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, Copy, Default)]
 pub struct GuideMenu {
     down: bool,
@@ -308,6 +312,8 @@ pub struct GuideMenu {
     combined: bool,
     /// Real seconds since a press of Guide alone was released, while a second one may follow.
     released: Option<f32>,
+    /// Whether a first press alone has just armed the double press: the notice is due.
+    armed: bool,
 }
 
 impl GuideMenu {
@@ -319,7 +325,16 @@ impl GuideMenu {
             stale: false,
             combined: false,
             released: None,
+            armed: false,
         }
+    }
+
+    /// Whether a first press of Guide alone armed the double press since the last call: the
+    /// interface says that a second press opens the menu.
+    pub const fn take_armed(&mut self) -> bool {
+        let armed = self.armed;
+        self.armed = false;
+        armed
     }
 
     /// One frame outside the game (a menu is shown): nothing opens, and a Guide still held
@@ -362,6 +377,7 @@ impl GuideMenu {
                 MenuRule::OnRelease if alone => true,
                 MenuRule::DoublePress if alone => {
                     self.released = Some(0.0);
+                    self.armed = true;
                     false
                 }
                 _ => false,
@@ -432,6 +448,41 @@ mod tests {
             Vec::<usize>::new(),
             run(&mut menu, MenuRule::DoublePress, &frames)
         );
+    }
+
+    #[test]
+    fn a_double_press_arms_a_notice_then_opens_within_the_window() {
+        let rule = MenuRule::DoublePress;
+        let mut menu = GuideMenu::new();
+        let tap = |menu: &mut GuideMenu| {
+            menu.update(true, false, FRAME, rule) | menu.update(false, false, FRAME, rule)
+        };
+        let wait = |menu: &mut GuideMenu, seconds: f32| {
+            let mut opened = false;
+            let mut left = seconds;
+            while left > 0.0 {
+                opened |= menu.update(false, false, FRAME, rule);
+                left -= FRAME;
+            }
+            opened
+        };
+        // A first press alone opens nothing and asks for the notice, once.
+        assert!(!tap(&mut menu));
+        assert!(menu.take_armed());
+        assert!(!menu.take_armed());
+        // A second press a second later opens the menu, without a notice.
+        assert!(!wait(&mut menu, 1.0));
+        assert!(tap(&mut menu));
+        assert!(!menu.take_armed());
+        // Past the window, the second press is a first one again.
+        assert!(!tap(&mut menu));
+        assert!(menu.take_armed());
+        assert!(!wait(&mut menu, DOUBLE_PRESS_SECONDS + 0.5));
+        assert!(!tap(&mut menu));
+        assert!(menu.take_armed());
+        // Another control pressed between the two presses breaks the double press.
+        assert!(!menu.update(false, true, FRAME, rule));
+        assert!(!tap(&mut menu));
     }
 
     #[test]
