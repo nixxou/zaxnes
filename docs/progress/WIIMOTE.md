@@ -192,6 +192,12 @@ Three layers, each testable alone:
   reply, SYNC inquiry + create connection + PIN = adapter address, L2CAP 0x11/0x13 both ways,
   HID 0xA1/0xA2), `link_keys.rs` (`Dolphin.ini` `[BluetoothPassthrough] LinkKeys`, rewritten in
   place). Tests are scripted conversations.
+- `8ce28c7f` **Gunmote import**: `input/gunmote_import.rs` reads `settings.json`
+  (`pointer_4IRMode`: none = bar, square, diamond) and `CalibrationData.json` (active profile,
+  first remote's Left/Top/Right/Bottom), taken as the screen's edges in Zaxnes's emitter frame
+  (a guess to check: Gunmote's warped frame may differ); button "Importer depuis Gunmote..."
+  in the desktop remote panel opens the folder dialog (`BrowserPurpose::Gunmote`). Not in the
+  console screen yet.
 - Next, needs the owner: hardware checks of W2/W3; the USB transport of W4 (a USB library to
   download, `rusb` proposed) and the passthrough UI (adapter choice, SYNC, pairings, the
   Dolphin.ini file); a real `Dolphin.ini` to confirm the MAC/key byte order; Gunmote's settings
