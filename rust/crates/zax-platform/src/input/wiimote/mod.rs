@@ -6,6 +6,7 @@ pub mod aim;
 pub mod device;
 pub mod extension;
 pub mod ir;
+pub mod passthrough;
 pub mod report;
 pub mod session;
 pub mod windows_hid;
