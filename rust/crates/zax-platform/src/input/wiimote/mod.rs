@@ -2,6 +2,7 @@
 //! reports, its IR camera, its extensions and one remote's state machine. The transports (the
 //! Windows HID path, the Bluetooth passthrough) only carry the reports.
 
+pub mod aim;
 pub mod extension;
 pub mod ir;
 pub mod report;
