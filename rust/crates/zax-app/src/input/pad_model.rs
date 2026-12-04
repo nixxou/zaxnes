@@ -10,20 +10,22 @@ use super::pad_signature::PriorityEntry;
 /// The pad types an Auto player takes its pad from on a device that plays with pads, strongest
 /// first: the first connected pad of the highest type takes player one, the next one player
 /// two. A pad without a mapping is not in the list: it only takes a player when it is used.
-pub const DEFAULT_AUTO_PRIORITY: [PadType; 5] = [
+pub const DEFAULT_AUTO_PRIORITY: [PadType; 6] = [
     PadType::Handheld,
     PadType::Xbox,
     PadType::PlayStation,
     PadType::Nintendo,
+    PadType::WiiRemote,
     PadType::Generic,
 ];
 
 /// [`DEFAULT_AUTO_PRIORITY`] as the entries of the priority list.
-pub static DEFAULT_AUTO_ENTRIES: [PriorityEntry; 5] = [
+pub static DEFAULT_AUTO_ENTRIES: [PriorityEntry; 6] = [
     PriorityEntry::Type(PadType::Handheld),
     PriorityEntry::Type(PadType::Xbox),
     PriorityEntry::Type(PadType::PlayStation),
     PriorityEntry::Type(PadType::Nintendo),
+    PriorityEntry::Type(PadType::WiiRemote),
     PriorityEntry::Type(PadType::Generic),
 ];
 

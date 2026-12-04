@@ -691,14 +691,15 @@ fn a_signature_is_only_flagged_when_every_type_its_pads_may_have_is_above() {
     list.push(ds4.clone());
     assert_eq!(
         None,
-        never_reached(&list)[5],
+        never_reached(&list)[6],
         "a raw joystick is in no entry"
     );
     // With every type above, nothing is left for it.
     let mut all = default;
     all.push(PriorityEntry::Type(PadType::Unmapped));
     all.push(ds4);
-    assert_eq!(Some(vec![0, 1, 2, 3, 4, 5]), never_reached(&all)[6]);
+    // The Wii Remote's entry is not among them: a signature never names a Wii Remote.
+    assert_eq!(Some(vec![0, 1, 2, 3, 5, 6]), never_reached(&all)[7]);
 
     // A name that gives the type away leaves three: handheld by name, a raw joystick, XInput.
     let deck = signature(
@@ -742,8 +743,8 @@ fn the_rows_of_the_list_name_the_entry_above_that_catches() {
     ));
     bindings.set_auto_entries(Some(list));
     let rows = signatures::priority_rows(&bindings);
-    assert_eq!(6, rows.len());
-    let row = &rows[5];
+    assert_eq!(7, rows.len());
+    let row = &rows[6];
     assert!(row.signature);
     assert_eq!("Signature : Mon stick", row.label);
     assert_eq!(
@@ -754,12 +755,12 @@ fn the_rows_of_the_list_name_the_entry_above_that_catches() {
         Some("jamais atteinte : Xbox / XInput au-dessus l'attrape".to_owned()),
         row.warning
     );
-    assert!(rows[..5]
+    assert!(rows[..6]
         .iter()
         .all(|row| !row.signature && row.warning.is_none() && row.detail.is_empty()));
 
-    // Moved above the Xbox type (four places up), the warning goes.
-    for index in [5, 4, 3, 2] {
+    // Moved above the Xbox type (five places up), the warning goes.
+    for index in [6, 5, 4, 3, 2] {
         signatures::move_entry(&mut bindings, index, true);
     }
     let rows = signatures::priority_rows(&bindings);
@@ -767,7 +768,7 @@ fn the_rows_of_the_list_name_the_entry_above_that_catches() {
     assert!(rows.iter().all(|row| row.warning.is_none()));
     // The ends of the list stop a move.
     signatures::move_entry(&mut bindings, 0, true);
-    signatures::move_entry(&mut bindings, 5, false);
+    signatures::move_entry(&mut bindings, 6, false);
     assert_eq!(rows, signatures::priority_rows(&bindings));
 }
 
@@ -872,7 +873,7 @@ fn a_file_without_signatures_and_a_damaged_signature_still_read() {
     let mut bindings = desktop();
     store(&paths).load(&mut bindings);
     assert!(!bindings.has_chosen_auto_priority());
-    assert_eq!(5, bindings.auto_entries().len());
+    assert_eq!(6, bindings.auto_entries().len());
 
     // Criteria that cannot be read are not set; a signature left with none goes; ids are read
     // with or without 0x, a sub-type by its name or its number.
@@ -963,7 +964,7 @@ fn a_signature_is_made_from_a_detected_pad_and_goes_to_the_top() {
     let mut bindings = desktop();
     draft.save(&mut bindings).unwrap();
     let entries = bindings.auto_entries();
-    assert_eq!(6, entries.len());
+    assert_eq!(7, entries.len());
     let kept = entries[0].signature().unwrap();
     assert_eq!("Virtual pads", kept.name);
     assert_eq!(
@@ -1069,7 +1070,7 @@ fn a_signature_is_edited_in_place_deleted_and_survives_the_default_priority() {
     draft.name = "Renamed".to_owned();
     draft.sdl_product.on = false;
     draft.save(&mut bindings).unwrap();
-    assert_eq!(6, bindings.auto_entries().len());
+    assert_eq!(7, bindings.auto_entries().len());
     let edited = bindings.auto_entries()[2].signature().unwrap();
     assert_eq!("Renamed", edited.name);
     assert_eq!(None, edited.criteria.sdl_product);
@@ -1085,7 +1086,7 @@ fn a_signature_is_edited_in_place_deleted_and_survives_the_default_priority() {
 
     // A pad type is not deleted; the signature is, and the list is the default's again.
     signatures::delete_signature(&mut bindings, 1);
-    assert_eq!(6, bindings.auto_entries().len());
+    assert_eq!(7, bindings.auto_entries().len());
     signatures::delete_signature(&mut bindings, 0);
     assert_eq!(desktop().auto_entries(), bindings.auto_entries());
     assert!(signatures::can_reset_priority(&bindings));
@@ -1178,7 +1179,7 @@ fn the_window_draws_the_mixed_list_and_the_advanced_area_in_both_languages() {
         // Leaving the section gives the draft up.
         harness.ui.open_controls_on(ControlsSection::Overview);
         assert!(harness.ui.controls.signature.is_none());
-        assert_eq!(5, controls::priority(harness.input.bindings()).len());
+        assert_eq!(6, controls::priority(harness.input.bindings()).len());
     }
 }
 
@@ -1258,9 +1259,9 @@ fn the_console_screen_shows_the_signatures_moves_and_deletes_them() {
     let all = rows(&mut harness, &mut handheld);
     let row = all
         .iter()
-        .find(|row| row.id == RowId::Priority(5))
+        .find(|row| row.id == RowId::Priority(6))
         .expect("the signature's row");
-    assert_eq!("6. Signature: Sticks", row.label);
+    assert_eq!("7. Signature: Sticks", row.label);
     assert_eq!(Some("NEVER REACHED".to_owned()), row.badge);
     assert!(
         row.note.starts_with(
@@ -1279,12 +1280,12 @@ fn the_console_screen_shows_the_signatures_moves_and_deletes_them() {
     // A type's row has no badge.
     assert!(all
         .iter()
-        .filter(|row| matches!(row.id, RowId::Priority(index) if index < 5))
+        .filter(|row| matches!(row.id, RowId::Priority(index) if index < 6))
         .all(|row| row.badge.is_none()));
 
     // Left raises the signature; above the Xbox type it is reached.
-    select(&mut harness, &mut handheld, &RowId::Priority(5));
-    for _ in 0..4 {
+    select(&mut harness, &mut handheld, &RowId::Priority(6));
+    for _ in 0..5 {
         press(&mut harness, &mut handheld, &[PadButton::Left]);
         press(&mut harness, &mut handheld, &[]);
     }
@@ -1301,7 +1302,7 @@ fn the_console_screen_shows_the_signatures_moves_and_deletes_them() {
     select(&mut harness, &mut handheld, &RowId::Priority(2));
     press(&mut harness, &mut handheld, &[PadButton::X]);
     press(&mut harness, &mut handheld, &[]);
-    assert_eq!(6, harness.input.bindings().auto_entries().len());
+    assert_eq!(7, harness.input.bindings().auto_entries().len());
     press(&mut harness, &mut handheld, &[PadButton::Up]);
     press(&mut harness, &mut handheld, &[]);
     assert_eq!(

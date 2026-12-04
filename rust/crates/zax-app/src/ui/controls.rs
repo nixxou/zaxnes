@@ -137,9 +137,10 @@ pub enum PadTab {
 
 impl PadTab {
     /// Every tab, in the order of the window.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Type(PadType::Xbox),
         Self::Type(PadType::Nintendo),
+        Self::Type(PadType::WiiRemote),
         Self::Type(PadType::PlayStation),
         Self::Type(PadType::Generic),
         Self::Type(PadType::Unmapped),

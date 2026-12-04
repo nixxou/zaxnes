@@ -94,6 +94,24 @@ pub trait GamepadDevice {
     /// Lights the pad in `color` (red, green, blue) and its player lights for `player`, zero
     /// based, or none when the pad plays nobody. A pad without a light ignores it.
     fn set_light(&mut self, _color: [u8; 3], _player: Option<u32>) {}
+
+    /// Reads what came from the pad since the last frame: once a frame, before any read, for the
+    /// pads the program drives itself (a Wii Remote). Nothing for the others.
+    fn update(&mut self) {}
+
+    /// Whether the pad stopped answering and should be dropped from the list.
+    fn is_lost(&self) -> bool {
+        false
+    }
+
+    /// The Wii Remote's own state (IR camera, accelerometers), when the pad is one.
+    fn wii_remote(&self) -> Option<&super::wiimote::Remote> {
+        None
+    }
+
+    /// Turns the Wii Remote's IR camera on at the sensitivity `level` (0 to 4), or off; nothing
+    /// for another pad.
+    fn set_ir_camera(&mut self, _level: Option<usize>) {}
 }
 
 /// The set of gamepads the host can see, refreshed on demand. Hot-plug is observable through

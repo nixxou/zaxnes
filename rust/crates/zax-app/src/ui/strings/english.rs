@@ -2397,6 +2397,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("controls.type.xbox", "Xbox / XInput"),
     ("controls.type.playstation", "PlayStation"),
     ("controls.type.nintendo", "Nintendo"),
+    ("controls.type.wiiremote", "Wii Remote"),
     ("controls.type.generic", "Generic pad"),
     ("controls.type.unmapped", "Pad without a mapping"),
     ("controls.type.handheld", "Handheld console"),

@@ -10,6 +10,8 @@ pub enum PadType {
     PlayStation,
     /// A Nintendo pad (Switch Pro, Joy-Con) or an 8BitDo pad.
     Nintendo,
+    /// A Wii Remote the program reads itself (lot WIIMOTE), alone or with its extension.
+    WiiRemote,
     /// Any other pad SDL has a mapping for: it answers to the standard numbering.
     Generic,
     /// A pad without a mapping: raw button and axis indices.
@@ -19,10 +21,11 @@ pub enum PadType {
 }
 
 /// Every pad type, in the order the interface lists them.
-pub const ALL: [PadType; 6] = [
+pub const ALL: [PadType; 7] = [
     PadType::Xbox,
     PadType::PlayStation,
     PadType::Nintendo,
+    PadType::WiiRemote,
     PadType::Generic,
     PadType::Unmapped,
     PadType::Handheld,
@@ -73,6 +76,7 @@ impl PadType {
             Self::Xbox => "xbox",
             Self::PlayStation => "playstation",
             Self::Nintendo => "nintendo",
+            Self::WiiRemote => "wiiremote",
             Self::Generic => "generic",
             Self::Unmapped => "unmapped",
             Self::Handheld => "handheld",
@@ -161,9 +165,10 @@ pub fn possible_mapped_types(fragment: Option<&str>) -> Vec<PadType> {
             .take(last + 1)
             .map(|(_, kind)| *kind)
             .collect(),
+        // A Wii Remote is read by the program itself, never through SDL.
         None => ALL
             .into_iter()
-            .filter(|kind| kind.is_standard())
+            .filter(|kind| kind.is_standard() && *kind != PadType::WiiRemote)
             .collect(),
     };
     types.sort_unstable();

@@ -3,11 +3,14 @@
 //! Windows HID path, the Bluetooth passthrough) only carry the reports.
 
 pub mod aim;
+pub mod device;
 pub mod extension;
 pub mod ir;
 pub mod report;
 pub mod session;
+pub mod windows_hid;
 
+pub use device::WiimoteDevice;
 pub use session::{Remote, RemoteState};
 
 /// The USB/Bluetooth vendor of Nintendo.
@@ -22,3 +25,6 @@ pub const PRODUCT_REMOTE_TR: u16 = 0x0330;
 pub const fn is_remote(vendor: u16, product: u16) -> bool {
     vendor == VENDOR_NINTENDO && (product == PRODUCT_REMOTE || product == PRODUCT_REMOTE_TR)
 }
+
+/// How often the program looks for Wii Remotes Windows has connected, in seconds.
+pub const SCAN_SECONDS: f32 = 2.0;

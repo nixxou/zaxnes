@@ -173,6 +173,7 @@ fn every_text_of_the_window_is_in_both_languages() {
         vec![
             "Xbox / XInput",
             "Nintendo",
+            "Wiimote",
             "PlayStation",
             "Pad générique",
             "Pad sans mapping",

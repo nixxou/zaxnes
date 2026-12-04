@@ -4,6 +4,7 @@
 //! pointer are snapshots of what those events said, and the gamepad hub reopens its devices
 //! when SDL reports a plug or an unplug (REQ-INP-024).
 
+use super::wiimote::{self, WiimoteDevice};
 use std::borrow::Cow;
 use std::fmt;
 
@@ -389,7 +390,14 @@ impl GamepadDevice for SdlJoystick {
 pub struct SdlGamepadHub {
     controllers: GameControllerSubsystem,
     joysticks: JoystickSubsystem,
+    /// SDL's pads first, then the Wii Remotes the program drives itself (lot WIIMOTE).
     devices: Vec<Box<dyn GamepadDevice>>,
+    /// How many of [`Self::devices`] are SDL's.
+    sdl_count: usize,
+    /// The device paths of the Wii Remotes open, in the order of the end of [`Self::devices`].
+    remote_paths: Vec<String>,
+    /// When the Wii Remotes were last looked for.
+    remote_scan: Option<std::time::Instant>,
     dirty: bool,
 }
 
@@ -399,6 +407,9 @@ impl SdlGamepadHub {
             controllers,
             joysticks,
             devices: Vec::new(),
+            sdl_count: 0,
+            remote_paths: Vec::new(),
+            remote_scan: None,
             dirty: true,
         };
         hub.poll();
@@ -425,7 +436,48 @@ impl SdlGamepadHub {
     }
 
     fn reopen(&mut self) -> Result<(), String> {
+        // The Wii Remotes stay as they are: only SDL's pads are opened again.
+        let remotes: Vec<Box<dyn GamepadDevice>> = self.devices.drain(self.sdl_count..).collect();
         self.devices.clear();
+        self.sdl_count = 0;
+        let result = self.reopen_sdl();
+        self.sdl_count = self.devices.len();
+        self.devices.extend(remotes);
+        result
+    }
+
+    /// Drops the Wii Remotes that stopped answering and, every [`wiimote::SCAN_SECONDS`], opens
+    /// the ones Windows connected since (lot WIIMOTE).
+    fn follow_remotes(&mut self) {
+        let mut index = self.sdl_count;
+        while index < self.devices.len() {
+            if self.devices[index].is_lost() {
+                self.devices.remove(index);
+                self.remote_paths.remove(index - self.sdl_count);
+            } else {
+                index += 1;
+            }
+        }
+        let now = std::time::Instant::now();
+        if self
+            .remote_scan
+            .is_some_and(|last| now.duration_since(last).as_secs_f32() < wiimote::SCAN_SECONDS)
+        {
+            return;
+        }
+        self.remote_scan = Some(now);
+        for found in wiimote::windows_hid::list() {
+            if self.remote_paths.iter().any(|path| path.eq_ignore_ascii_case(&found.path)) {
+                continue;
+            }
+            if let Some(remote) = WiimoteDevice::open(&found) {
+                self.remote_paths.push(found.path.clone());
+                self.devices.push(Box::new(remote));
+            }
+        }
+    }
+
+    fn reopen_sdl(&mut self) -> Result<(), String> {
         // What the system says of each pad first, every pad together: which XInput slot is whose
         // and which is probably virtual is told from all of them.
         let mut found: Vec<(u32, PadFacts)> = Vec::new();
@@ -492,12 +544,16 @@ impl GamepadHub for SdlGamepadHub {
     }
 
     fn poll(&mut self) {
-        if !self.dirty {
-            return;
+        if self.dirty {
+            // A device that cannot be opened right now (it was unplugged between the event and
+            // this call) is transient: the list stays as far as it got and the next frame
+            // retries.
+            self.dirty = self.reopen().is_err();
         }
-        // A device that cannot be opened right now (it was unplugged between the event and
-        // this call) is transient: the list stays as far as it got and the next frame retries.
-        self.dirty = self.reopen().is_err();
+        self.follow_remotes();
+        for device in &mut self.devices[self.sdl_count..] {
+            device.update();
+        }
     }
 }
 

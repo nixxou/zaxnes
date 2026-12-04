@@ -1244,7 +1244,7 @@ fn the_shortcuts_page_groups_searches_and_marks_what_a_zapper_moves() {
         shortcuts::column_in_force(Some(&gone), &pads, &hub)
     );
     let choices = shortcuts::column_choices(&hub);
-    assert_eq!(7, choices.len(), "six types and the connected pad");
+    assert_eq!(8, choices.len(), "seven types and the connected pad");
     assert_eq!("Xbox / XInput", choices[0].label);
     assert_eq!("Xbox Controller only", choices[1].label);
 
