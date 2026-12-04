@@ -6,9 +6,10 @@ third-party program feeding vJoy, ViGEm or raw input: as a pad, as a Zapper with
 Bluetooth adapter in passthrough so that the remote stays paired when going from Dolphin to
 Zaxnes. SDL 2.26.4's Wii driver is not used (off by default, no IR camera, no aiming).
 
-Branch: a new `feat/wiimote` in its own worktree, from `feat/controller` once merged (the pad
-types, the priority list, the Zapper page and the pad lights are its base). Environment and
-commit rules: as `CONTROLLER.md`.
+Branch `feat/wiimote`, worktree `G:/3DSen/wt-wiimote`, made from `feat/controller` at be6a43c4
+(owner, 2026-12-04): the pad types, the priority list, the Zapper page and the pad lights are its
+base; rebase on `dev` once `feat/controller` is merged. Target dir `G:/3DSen/tgt-wiimote`, TMP
+`G:/3DSen/tmp-build`. Other environment and commit rules: as `CONTROLLER.md`.
 
 ## References read (2026-12-04) and their licences
 
