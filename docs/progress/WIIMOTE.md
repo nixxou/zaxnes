@@ -1,0 +1,123 @@
+# Lot WIIMOTE: native Wii Remote support (owner request, 2026-12-04)
+
+Plan only, nothing built yet. The owner wants the Wii Remote handled by Zaxnes itself, without a
+third-party program feeding vJoy, ViGEm or raw input: as a pad, as a Zapper with real IR aiming
+(the OpenFIRE emitter layouts he uses), later as a Power Glove; and, as in Dolphin, over a
+Bluetooth adapter in passthrough so that the remote stays paired when going from Dolphin to
+Zaxnes. SDL 2.26.4's Wii driver is not used (off by default, no IR camera, no aiming).
+
+Branch: a new `feat/wiimote` in its own worktree, from `feat/controller` once merged (the pad
+types, the priority list, the Zapper page and the pad lights are its base). Environment and
+commit rules: as `CONTROLLER.md`.
+
+## References read (2026-12-04) and their licences
+
+| Source | What it gave | Licence |
+|---|---|---|
+| WiiBrew wiki, `Wiimote`, `Wiimote/Extension_Controllers` | protocol, IR init, extensions, pairing, -TR | CC BY-SA (facts only) |
+| Dolphin `IOS/USB/Bluetooth/BTReal.cpp`, `LibUSBBluetoothAdapter.cpp` | passthrough, link keys | GPL-2.0-or-later |
+| Dolphin `HW/WiimoteReal/IOWin.cpp` | Windows HID path, pairing passkey | GPL-2.0-or-later |
+| libogc `lwbt/` (`bte.c`, `hci.c`, `l2cap.c`, `physbusif.c`) | HCI bring-up and Wiimote accept flow of the real Wii | BSD-style / zlib |
+| OpenFIRE firmware `libraries/OpenFIREPosition/` (`OpenFIRE_Square.cpp`, `OpenFIRE_Perspective.cpp`) | square layout, point ordering, 4-point homography | LGPL-2.1 |
+| Gunmote `Input/WiiProvider/Pointer/ScreenPositionCalculator.cs`, `WiimoteControl.cs` | one bar, diamond, square modes | GPL |
+
+All may be read (clean room only for incompatible licences). Not yet read: OpenFIRE's call site
+of `warp()` and its calibration storage (`OpenFIREprefs.cpp`), `DFRobotIRPositionEx.cpp`
+(sensitivity values), Gunmote's square branch past its start (`Warper.cs` is not in the repo),
+lwBT `hci.c`/`l2cap.c` past 40 k characters, libogc `wpad.c`.
+
+## Architecture
+
+Three layers, each testable alone:
+
+1. **Transport** (zax-platform, `input/wiimote/transport/`): moves raw HID reports.
+   - `windows_hid`: a remote paired in Windows, opened as a HID device. Dolphin `IOWin.cpp`:
+     writes with `WriteFile` minus the leading HID byte, reads prefixed with `0xA1`; a status
+     request (0x15) tells a live remote; the Microsoft stack can fail writes with
+     `ERROR_OPERATION_ABORTED` (Windows 11) and the DolphinBar with `ERROR_GEN_FAILURE`.
+   - `passthrough`: a dedicated Bluetooth USB adapter (WinUSB or libusbK through Zadig, as for
+     Dolphin), driven by our own minimal stack (below). Needs a USB library dependency: owner
+     approval before download.
+2. **Protocol** (zax-platform, `input/wiimote/`): one remote over any transport. Report mode,
+   status, memory reads and writes, LEDs, rumble, IR camera, accelerometer calibration,
+   extensions (Nunchuk, Classic, Classic Pro, MotionPlus later), -TR quirks. Pure state machine
+   fed with bytes: unit-tested with recorded reports, no hardware.
+3. **Uses** (zax-app): the remote as a `GamepadDevice` (pad type Nintendo, held sideways or with
+   an extension), as a Zapper aim source, later as a Power Glove source.
+
+## Protocol facts (WiiBrew)
+
+- HID over L2CAP: control PSM 0x11, data PSM 0x13; authenticate before opening 0x13 (a -TR
+  powers off otherwise). Output reports: 0x10 rumble, 0x11 LEDs (bits 4-7), 0x12 data mode (bit
+  2 continuous), 0x13 IR enable, 0x15 status, 0x16 write (21 bytes), 0x17 read, 0x1A IR enable 2;
+  bit 0 of every output report is rumble. Input: 0x20 status, 0x21 read data, 0x22 ack,
+  0x30-0x3F data.
+- IR camera init: 0x04 to 0x13, 0x04 to 0x1A, 0x08 to 0xB00030, sensitivity block 1 (9 bytes) to
+  0xB00000, block 2 (2 bytes) to 0xB0001A, mode to 0xB00033, 0x08 to 0xB00030; about 50 ms
+  between steps. Modes: basic 1 (10 bytes for 4 points), extended 3 (3 bytes a point, with size),
+  full 5. Extended (report 0x33: buttons, accelerometer, 12 IR bytes) is enough for aiming.
+  Camera 1024x768, 4 points, about 100 Hz.
+- Accelerometer calibration in EEPROM 0x16 (zero g) and 0x1A (one g), mirrored at 0x20/0x24.
+- Extensions: 0x55 to 0xA400F0, 0x00 to 0xA400FB, then 6 id bytes at 0xA400FA. Nunchuk
+  `0000 A420 0000`, Classic `0000 A420 0101`, Classic Pro `0100 A420 0101`, MotionPlus at
+  0xA60000 (`... 0405` active).
+- Pairing PIN: the host address bytes for a SYNC bond, the remote's for 1+2. Dolphin passes the
+  raw address bytes (in "reverse of display order") without reordering: check on hardware.
+  A bonded remote pages its saved host on any button press.
+
+## Passthrough stack (from lwBT and Dolphin)
+
+- USB: HCI commands by control transfer (class, device, request 0 per Dolphin; 0x20 per
+  libogc's IOS path), events on interrupt 0x81, ACL in bulk 0x82, ACL out 0x02.
+- Bring-up (libogc `bte.c`): Reset, Read Buffer Size, Read BD_ADDR, Read Local Version/Features,
+  class of device, local name, PIN type, page timeout, Write Scan Enable (page scan so bonded
+  remotes reconnect; inquiry for SYNC).
+- Accept the remote's connection, request authentication, answer Link Key Request from our
+  store (or PIN Code Request with the address on a SYNC), then L2CAP 0x11 then 0x13 listeners;
+  keep the link key from Link Key Notification.
+- **Pairings shared with Dolphin**: Dolphin keeps the link keys in its own config
+  (`MAIN_BLUETOOTH_PASSTHROUGH_LINK_KEYS`, "MAC=hex,...") and rewrites them into the adapter
+  (Delete then Write Stored Link Key) on every HCI reset, because some adapters forget them.
+  Zaxnes does the same with its own store, and imports Dolphin's keys at first use (read
+  Dolphin's config; the adapter's stored keys as a fallback with Read Stored Link Key). A remote
+  bonded in Dolphin then reconnects to Zaxnes on the same adapter without a new SYNC, and the
+  other way round once Zaxnes writes back what it learnt. One program at a time owns the
+  adapter.
+- Adapters (Dolphin wiki): CSR8510 (0A12:0001) mostly works; Broadcom BCM2070 Foxconn, Realtek
+  RTL8822CE/RTL8852AE fail; the Wii's own module (057E:0305) is the reference; the DolphinBar is
+  not an adapter (it is its own HID device: supported through `windows_hid` only).
+
+## Aiming
+
+- Layouts: one sensor bar (2 points, relative aim: midpoint and roll, exact only where
+  calibrated), **square** (two bars above and below the screen: OpenFIRE's preferred layout, the
+  owner's), diamond (4 points at the middle of the edges).
+- Square, after OpenFIRE: points sorted into quadrants against the median; a hidden point mirrored
+  through the median or rebuilt from the last frame's angles and edge lengths; roll from the edge
+  angles; then a true 4-point homography (`OpenFIRE_Perspective.cpp`, after Johnny Lee's
+  WiiWhiteboard `Warper`) from the 4 emitters to the screen.
+- Calibration: OpenFIRE shoots centre, then top, bottom, left, right edges, then centre. Ours
+  reuses the Zapper calibration page; a test screen shows the 4 camera points live (like
+  OpenFIRE's test mode).
+- Output: an aim position in the picture, fed to the existing Zapper (`input/zapper_aim.rs`) as a
+  new aim mode "Wii Remote (IR)", per Zapper slot, with trigger/actions from the remote's buttons.
+
+## Steps
+
+1. **W1 protocol core**: report parsing and building, IR/extension init sequences, accelerometer
+   calibration; recorded-report tests.
+2. **W2 Windows HID transport**: find paired remotes, open, read/write with the Dolphin rules;
+   remotes appear in "Devices found"; pad use (sideways layout, Nunchuk, Classic); LEDs as player
+   lights; rumble.
+3. **W3 IR aiming**: camera on, 4-point tracking, square/diamond/one-bar layouts, homography,
+   calibration and test screen, Zapper aim mode.
+4. **W4 passthrough**: adapter selection, our HCI/L2CAP subset, link-key store and Dolphin import,
+   SYNC button in the UI; same protocol layer above. Dependency approval first.
+5. **W5 later**: MotionPlus, Power Glove gestures, pairing helper for the Windows stack.
+
+## Open questions for the owner
+
+- Hardware at hand: official remotes or clones, -TR, which sensor bars/LEDs, a passthrough
+  adapter (chip)?
+- USB library for passthrough (e.g. `rusb`, libusb-based): approve the download at W4.
+- Dolphin's config path to import keys from: the default user folder, or one the player picks.
