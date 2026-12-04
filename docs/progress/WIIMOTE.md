@@ -102,22 +102,53 @@ Three layers, each testable alone:
 - Output: an aim position in the picture, fed to the existing Zapper (`input/zapper_aim.rs`) as a
   new aim mode "Wii Remote (IR)", per Zapper slot, with trigger/actions from the remote's buttons.
 
+## Owner additions (2026-12-04)
+
+- **Import from Gunmote**: its configuration and calibration (layout, emitter positions, screen
+  bounds `settings.Left/Top/Right/Bottom`, smoothing, button mapping where it maps), so a player
+  coming from Gunmote keeps his setup. Read Gunmote's settings files and their format first.
+- **Shared pairing file with Dolphin**: in passthrough the player can pick Dolphin's config file
+  (the one holding `[BluetoothPassthrough] LinkKeys`, normally `Dolphin.ini`) and Zaxnes then
+  reads **and writes** its link keys there instead of its own store, so both programs stay on the
+  same pairings whichever made the last SYNC. Without that choice Zaxnes keeps its own store and
+  offers a one-time import. Write only the link-key entry, keep the rest of the file byte for
+  byte, never while Dolphin holds the adapter.
+- **A full interface** in the Controls window (and the console screen): remotes found and their
+  battery, transport (Windows or passthrough adapter), SYNC button and pairings list (forget one,
+  forget all), layout and emitter setup with a drawing, IR sensitivity, calibration, live test
+  screen (the 4 camera points, the aim, the buttons, both accelerometers), button mapping as for
+  other pads (a pad type "Wii Remote" with its own sets: sideways, with Nunchuk, with Classic).
+- **Nunchuk**: stick, C, Z and its own accelerometer (calibration bytes of the extension), usable
+  as bindable controls (tilts and shakes as half-axes and buttons), like the remote's own
+  accelerometer; the base the Power Glove gestures will build on.
+
+## Hardware at hand (owner, 2026-12-04)
+
+- Official Wii Remotes.
+- A Bluetooth adapter built on the Wii's own module (057E:0305): the reference adapter for
+  passthrough (Dolphin skips its vendor-command workarounds for it, `IsWiiBTModule`). Not yet
+  plugged into the dev machine; it needs Zadig (WinUSB or libusbK on that device) before use,
+  which takes it away from Windows' Bluetooth.
+- Emitters: the OpenFIRE square layout (two bars above and below the screen).
+
 ## Steps
 
 1. **W1 protocol core**: report parsing and building, IR/extension init sequences, accelerometer
    calibration; recorded-report tests.
 2. **W2 Windows HID transport**: find paired remotes, open, read/write with the Dolphin rules;
+   Nunchuk and Classic, both accelerometers as bindable controls, pad type "Wii Remote";
    remotes appear in "Devices found"; pad use (sideways layout, Nunchuk, Classic); LEDs as player
    lights; rumble.
 3. **W3 IR aiming**: camera on, 4-point tracking, square/diamond/one-bar layouts, homography,
+   setup/calibration/test interface, import of Gunmote's configuration and calibration,
    calibration and test screen, Zapper aim mode.
-4. **W4 passthrough**: adapter selection, our HCI/L2CAP subset, link-key store and Dolphin import,
+4. **W4 passthrough**: adapter selection, our HCI/L2CAP subset, link-key store, Dolphin's config
+   file as a shared store (read and write) or a one-time import, pairings interface,
    SYNC button in the UI; same protocol layer above. Dependency approval first.
 5. **W5 later**: MotionPlus, Power Glove gestures, pairing helper for the Windows stack.
 
 ## Open questions for the owner
 
-- Hardware at hand: official remotes or clones, -TR, which sensor bars/LEDs, a passthrough
-  adapter (chip)?
 - USB library for passthrough (e.g. `rusb`, libusb-based): approve the download at W4.
-- Dolphin's config path to import keys from: the default user folder, or one the player picks.
+- Where Gunmote keeps its settings on the owner's machine (for the import tests), and a copy of
+  his Dolphin.ini (link keys can stay out of it: only the format matters).
