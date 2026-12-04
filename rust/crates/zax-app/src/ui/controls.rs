@@ -858,6 +858,14 @@ pub struct ControlsModel {
     pub signature: Option<signatures::SignatureDraft>,
     /// The detected pad a signature would be made from, by its rank among the connected pads.
     pub signature_pad: usize,
+    /// "Import from Gunmote" pressed for this Zapper: the window opens the folder dialog once.
+    pub gunmote_ask: Option<ZapperSlot>,
+    /// The Zapper whose Gunmote folder the dialog is choosing.
+    pub gunmote_browse: Option<ZapperSlot>,
+    /// The Gunmote folder chosen, for the Zapper that asked, to import on the next frame.
+    pub gunmote_folder: Option<(ZapperSlot, String)>,
+    /// What the last Gunmote import did, shown under its button.
+    pub gunmote_result: Option<String>,
     dialog: Option<CaptureDialog>,
     /// What ended the last capture (none: Escape), with what the capture listened to, while it
     /// is still held: it must not act as a shortcut or in the game before it is released.

@@ -112,12 +112,14 @@ pub enum BrowserPurpose {
     Movie,
     /// The cheat database (lot CHEATS): a zip, or a sheet of a folder of them.
     CheatDatabase,
+    /// A Gunmote folder to import its setup from (lot WIIMOTE).
+    Gunmote,
 }
 
 impl BrowserPurpose {
     /// Whether the answer is a folder rather than a file.
     const fn wants_folder(self) -> bool {
-        matches!(self, Self::ThreeDSen | Self::RomsFolder)
+        matches!(self, Self::ThreeDSen | Self::RomsFolder | Self::Gunmote)
     }
 }
 
@@ -365,6 +367,10 @@ impl ZaxUi {
         }
         if self.state.controls {
             self.draw_controls(ui, frame);
+            if let Some(slot) = self.controls.gunmote_ask.take() {
+                self.controls.gunmote_browse = Some(slot);
+                self.open_browser(frame.host, BrowserPurpose::Gunmote);
+            }
         } else {
             self.controls.close();
         }
@@ -709,6 +715,7 @@ impl ZaxUi {
             BrowserPurpose::RomsFolder => text::roms_folder_title(),
             BrowserPurpose::Movie => text::open_movie_title(),
             BrowserPurpose::CheatDatabase => strings::get(keys::CHEATS_DATABASE_HEADER),
+            BrowserPurpose::Gunmote => strings::get("controls.zapper.gunmote.title"),
         }
     }
 
@@ -720,7 +727,7 @@ impl ZaxUi {
             }
             BrowserPurpose::ThreeDSenArchive => file_browser::three_d_sen_archive_filters(),
             BrowserPurpose::Profile => file_browser::profile_filters(),
-            BrowserPurpose::RomsFolder => Vec::new(),
+            BrowserPurpose::RomsFolder | BrowserPurpose::Gunmote => Vec::new(),
             BrowserPurpose::Movie => file_browser::movie_filters(),
             BrowserPurpose::CheatDatabase => file_browser::cheat_database_filters(),
         }
@@ -833,6 +840,11 @@ impl ZaxUi {
                 let database = database.to_string_lossy().into_owned();
                 host.set_cheat_database(&database);
                 self.cheats.database_chosen(&database);
+            }
+            BrowserPurpose::Gunmote => {
+                if let Some(slot) = self.controls.gunmote_browse.take() {
+                    self.controls.gunmote_folder = Some((slot, path.to_owned()));
+                }
             }
         }
     }

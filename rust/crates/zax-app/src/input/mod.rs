@@ -7,6 +7,7 @@ pub mod cursor_auto_hide;
 pub mod default_bindings;
 pub mod desktop_input_source;
 pub mod gamepad_assignment;
+pub mod gunmote_import;
 pub mod hotkey;
 pub mod input_action;
 pub mod input_bindings;

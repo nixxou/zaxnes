@@ -34,6 +34,7 @@ struct Asked {
     capture: Option<CaptureTarget>,
     remove: Option<(crate::input::zapper_config::ZapperAction, usize)>,
     reset_actions: bool,
+    gunmote: bool,
 }
 
 pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
@@ -83,7 +84,15 @@ fn draw_zapper(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>, slot
         AimMode::StickAbsolute | AimMode::StickRelative => {
             draw_stick(ui, model, &mut config, frame, slot, &mut asked);
         }
-        AimMode::WiiRemote => draw_remote(ui, &mut config, frame, &mut asked),
+        AimMode::WiiRemote => {
+            draw_remote(ui, &mut config, frame, &mut asked);
+            asked.gunmote = ui.button(strings::get("controls.zapper.gunmote"));
+            ui.same_line();
+            ui.text_disabled(strings::get("controls.zapper.gunmote.help"));
+            if let Some(result) = &model.gunmote_result {
+                ui.text_colored(ACCENT, result);
+            }
+        }
     }
 
     if accessories::has_zone(config.mode) {
@@ -161,6 +170,12 @@ fn carry_out(
     }
     if asked.test {
         model.begin_aim_test(slot);
+    }
+    if asked.gunmote {
+        model.gunmote_ask = Some(slot);
+    }
+    if let Some((for_slot, folder)) = model.gunmote_folder.take() {
+        model.gunmote_result = Some(import_gunmote(frame, for_slot, &folder));
     }
     if let Some((action, index)) = asked.remove {
         frame.input.edit(|bindings, _, _| {
@@ -307,6 +322,33 @@ fn draw_remote(ui: &Ui, config: &mut ZapperConfig, frame: &UiFrame<'_>, asked: &
         ui,
         accessories::ir_spots(config, frame.input.pads(), frame.hub),
     );
+}
+
+/// Imports the Gunmote setup of `folder` into the Zapper `slot`: its layout, and its
+/// calibration for the window as it is now. Says what was taken.
+fn import_gunmote(frame: &mut UiFrame<'_>, slot: ZapperSlot, folder: &str) -> String {
+    let setup = crate::input::gunmote_import::read(std::path::Path::new(folder));
+    if setup.is_empty() {
+        return strings::get("controls.zapper.gunmote.nothing");
+    }
+    let target = frame.window_rect.unwrap_or([0.0, 0.0, 1920.0, 1080.0]);
+    let mut config = frame.input.bindings().zapper(slot).clone();
+    let calibration = setup.apply(&mut config, target);
+    let calibrated = calibration.is_some();
+    frame.input.edit(|bindings, _, _| {
+        bindings.set_zapper(slot, config.clone());
+        if let Some(calibration) = calibration {
+            bindings.set_gun_calibration(config.calibration_key(), Some(calibration));
+        }
+    });
+    strings::format(
+        &strings::get(if calibrated {
+            "controls.zapper.gunmote.done_calibrated"
+        } else {
+            "controls.zapper.gunmote.done"
+        }),
+        &[&accessories::ir_layout_name(config.ir_layout)],
+    )
 }
 
 /// What the Wii Remote's camera sees: its frame, and a dot for each emitter.
