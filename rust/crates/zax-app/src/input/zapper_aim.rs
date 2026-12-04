@@ -28,6 +28,7 @@
 
 use zax_nes::ZapperPosition;
 use zax_platform::input::raw_mouse::{RawMice, RawMouseInfo, RawMouseState};
+use zax_platform::input::wiimote::aim::{self as ir_aim, Tracker};
 use zax_platform::input::{GamepadDevice, GamepadHub, KeyboardDevice};
 
 use super::zapper_config::{
@@ -103,6 +104,8 @@ pub enum AimDevice {
     Raw(Option<String>),
     /// The stick of a pad, by its name.
     Stick(String),
+    /// A Wii Remote's camera, by the remote's name (lot WIIMOTE).
+    Remote(String),
     /// The device the Zapper is set to is not there: the system pointer aims meanwhile.
     Missing,
 }
@@ -148,19 +151,28 @@ pub fn aim_device(
             None if raw.devices.is_empty() => AimDevice::Raw(Some(String::new())),
             None => AimDevice::Missing,
         },
-        AimMode::StickAbsolute | AimMode::StickRelative => {
+        AimMode::StickAbsolute | AimMode::StickRelative | AimMode::WiiRemote => {
             let identity = match &config.pad {
                 PadRef::Player(player) => player_pads.get(*player).copied().flatten(),
                 PadRef::Pad(identity) => Some(identity.as_str()),
             };
-            identity
-                .and_then(|identity| find_pad(hub, identity))
-                .map_or(AimDevice::Missing, |pad| {
+            let pad = identity.and_then(|identity| find_pad(hub, identity));
+            match pad {
+                Some(pad) if config.mode != AimMode::WiiRemote => {
                     AimDevice::Stick(pad.display_name().to_owned())
-                })
+                }
+                Some(pad) if pad.wii_remote().is_some() => {
+                    AimDevice::Remote(pad.display_name().to_owned())
+                }
+                _ => AimDevice::Missing,
+            }
         }
     }
 }
+
+/// How far the Wii Remote's aim, in its emitter frame, is spread for the gun calibration, which
+/// works on points of a screen: 0 to 1 becomes 0 to this.
+pub const REMOTE_POINT_SCALE: f32 = 1000.0;
 
 /// The RawInput devices as the aim reads them: the state of one device since the last frame
 /// (its steps, its point of the screen, its buttons), every device together for an empty id.
@@ -204,6 +216,8 @@ pub struct ZapperAimer {
     raw_frame: Vec<(String, RawMouseState)>,
     /// The sight of each port, as a share of its zone (0 to 1 each way); none until placed.
     sights: [Option<[f32; 2]>; 2],
+    /// The emitters followed by each port's Wii Remote, and by the calibration (the third).
+    trackers: [Option<Tracker>; 3],
 }
 
 impl ZapperAimer {
@@ -306,6 +320,7 @@ impl ZapperAimer {
             }
             AimMode::Raw => self.aim_raw(port, config, calibration, frame, raw),
             AimMode::StickAbsolute | AimMode::StickRelative => self.aim_stick(port, config, frame),
+            AimMode::WiiRemote => self.aim_remote(port, config, calibration, frame),
         };
         let actions = config.actions();
         let mut any = |triggers: &[TriggerBinding]| {
@@ -352,6 +367,78 @@ impl ZapperAimer {
         sight[0] = (sight[0] + state.moved[0] / across).clamp(0.0, 1.0);
         sight[1] = (sight[1] + state.moved[1] / height).clamp(0.0, 1.0);
         target_of(*sight, config.zone, frame)
+    }
+
+    /// Where the Wii Remote of the Zapper `config` points now, as a point for the gun
+    /// calibration ([`REMOTE_POINT_SCALE`]), with whether its trigger is pulled; none when its
+    /// camera does not see enough emitters. For the calibration screen.
+    pub fn remote_point(
+        &mut self,
+        config: &ZapperConfig,
+        hub: &dyn GamepadHub,
+        player_pads: [Option<&str>; 2],
+    ) -> (Option<[f32; 2]>, bool) {
+        let identity = match &config.pad {
+            PadRef::Player(player) => player_pads.get(*player).copied().flatten(),
+            PadRef::Pad(identity) => Some(identity.as_str()),
+        };
+        let Some(device) = identity.and_then(|identity| find_pad(hub, identity)) else {
+            return (None, false);
+        };
+        let pulled = config.actions().trigger.iter().any(|trigger| {
+            matches!(trigger.device, TriggerDevice::AimDevice)
+                && matches!(trigger.control, TriggerControl::Physical(control)
+                    if device.value(control.plain()) > 0.5)
+        });
+        (Self::remote_aim(&mut self.trackers[2], config, device), pulled)
+    }
+
+    /// The emitter-frame aim of `device`'s camera, scaled to [`REMOTE_POINT_SCALE`].
+    fn remote_aim(
+        tracker: &mut Option<Tracker>,
+        config: &ZapperConfig,
+        device: &dyn GamepadDevice,
+    ) -> Option<[f32; 2]> {
+        let remote = device.wii_remote()?;
+        let state = remote.state();
+        if tracker
+            .as_ref()
+            .is_none_or(|tracker| tracker.layout() != config.ir_layout)
+        {
+            *tracker = Some(Tracker::new(config.ir_layout));
+        }
+        let emitters = tracker
+            .as_mut()?
+            .update(&state.ir, ir_aim::roll(state.acceleration))?;
+        let [x, y] = ir_aim::emitter_aim(config.ir_layout, emitters)?;
+        Some([x * REMOTE_POINT_SCALE, y * REMOTE_POINT_SCALE])
+    }
+
+    /// The Wii Remote's camera: the emitter frame is the window, or the gun calibration takes it
+    /// to the screen. A frame where too few emitters are seen keeps the last aim.
+    fn aim_remote(
+        &mut self,
+        port: usize,
+        config: &ZapperConfig,
+        calibration: Option<&GunCalibration>,
+        frame: &AimFrame<'_>,
+    ) -> AimTarget {
+        let point = aiming_pad(config, frame)
+            .and_then(|device| Self::remote_aim(&mut self.trackers[port], config, device));
+        if let Some(point) = point {
+            let share = match (calibration, frame.window) {
+                (Some(calibration), Some([left, top, width, height]))
+                    if width > 0.0 && height > 0.0 =>
+                {
+                    let [x, y] = calibration.apply(point);
+                    [(x - left) / width, (y - top) / height]
+                }
+                _ => [point[0] / REMOTE_POINT_SCALE, point[1] / REMOTE_POINT_SCALE],
+            };
+            self.sights[port] = Some(share);
+        }
+        let share = *self.sights[port].get_or_insert([0.5, 0.5]);
+        AimTarget::Pointer([share[0] * frame.size[0], share[1] * frame.size[1]])
     }
 
     fn aim_stick(&mut self, port: usize, config: &ZapperConfig, frame: &AimFrame<'_>) -> AimTarget {
@@ -444,7 +531,9 @@ fn trigger_held(
         TriggerDevice::AimDevice => match config.mode {
             AimMode::System => bit(frame.mouse_buttons),
             AimMode::Raw => bit(raw.state(&config.raw_device).buttons),
-            AimMode::StickAbsolute | AimMode::StickRelative => on_pad(aiming_pad(config, frame)),
+            AimMode::StickAbsolute | AimMode::StickRelative | AimMode::WiiRemote => {
+                on_pad(aiming_pad(config, frame))
+            }
         },
         TriggerDevice::PlayerPad(player) => on_pad(
             frame

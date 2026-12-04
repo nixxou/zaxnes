@@ -10,6 +10,7 @@ use super::{ACCENT, COMBO_WIDTH};
 use crate::audio::UiSound;
 use crate::input::zapper_aim::uses_raw_devices;
 use crate::input::zapper_config::{
+    IR_LAYOUTS,
     AimMode, AimZone, ZapperConfig, ZapperSlot, MAX_DEAD_ZONE, SPEED_RANGE,
 };
 use crate::ui::controls::accessories::{self, StickView, TagContext};
@@ -82,6 +83,7 @@ fn draw_zapper(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>, slot
         AimMode::StickAbsolute | AimMode::StickRelative => {
             draw_stick(ui, model, &mut config, frame, slot, &mut asked);
         }
+        AimMode::WiiRemote => draw_remote(ui, &mut config, frame, &mut asked),
     }
 
     if accessories::has_zone(config.mode) {
@@ -149,10 +151,10 @@ fn carry_out(
         }
     }
     if asked.calibrate {
-        model.begin_calibration(slot, &config.raw_device);
+        model.begin_calibration(slot, config.calibration_key());
     }
     if asked.forget_calibration {
-        let device = config.raw_device.clone();
+        let device = config.calibration_key().to_owned();
         frame
             .input
             .edit(|bindings, _, _| bindings.set_gun_calibration(&device, None));
@@ -233,6 +235,106 @@ fn draw_raw(
         }
     }
     ui.text_disabled(strings::get("controls.zapper.gun_note"));
+}
+
+/// A Wii Remote: its pad, the emitters around the screen, the camera's sensitivity, the
+/// calibration and the live view of what the camera sees.
+fn draw_remote(ui: &Ui, config: &mut ZapperConfig, frame: &UiFrame<'_>, asked: &mut Asked) {
+    let (selected, choices) = accessories::pad_choices(config, frame.input.pads(), frame.hub);
+    let shown = choices
+        .get(selected)
+        .map_or_else(String::new, |choice| choice.label.clone());
+    ui.set_next_item_width(COMBO_WIDTH);
+    if let Some(_combo) = ui.begin_combo(strings::get("controls.zapper.pad"), &shown) {
+        for (index, choice) in choices.iter().enumerate() {
+            if ui
+                .selectable_config(format!("{}##remote_{index}", choice.label))
+                .selected(index == selected)
+                .build()
+            {
+                config.pad = choice.pad.clone();
+            }
+        }
+    }
+    ui.set_next_item_width(COMBO_WIDTH);
+    if let Some(_combo) = ui.begin_combo(
+        strings::get("controls.zapper.ir.layout"),
+        accessories::ir_layout_name(config.ir_layout),
+    ) {
+        for layout in IR_LAYOUTS {
+            if ui
+                .selectable_config(accessories::ir_layout_name(layout))
+                .selected(layout == config.ir_layout)
+                .build()
+            {
+                config.ir_layout = layout;
+            }
+        }
+    }
+    ui.text_disabled(accessories::ir_layout_help(config.ir_layout));
+    ui.set_next_item_width(COMBO_WIDTH);
+    if let Some(_combo) = ui.begin_combo(
+        strings::get("controls.zapper.ir.sensitivity"),
+        accessories::ir_sensitivity_name(config.ir_sensitivity),
+    ) {
+        for level in 0..zax_platform::input::wiimote::ir::SENSITIVITY.len() {
+            if ui
+                .selectable_config(accessories::ir_sensitivity_name(level))
+                .selected(level == config.ir_sensitivity)
+                .build()
+            {
+                config.ir_sensitivity = level;
+            }
+        }
+    }
+    asked.calibrate = ui.button(strings::get("controls.zapper.calibrate"));
+    ui.same_line();
+    if frame
+        .input
+        .bindings()
+        .gun_calibration(config.calibration_key())
+        .is_some()
+    {
+        ui.text_colored(ACCENT, strings::get("controls.zapper.calibrated"));
+        ui.same_line();
+        asked.forget_calibration =
+            ui.small_button(strings::get("controls.zapper.calibration.forget"));
+    } else {
+        ui.text_disabled(strings::get("controls.zapper.not_calibrated"));
+    }
+    ui.text_disabled(strings::get("controls.zapper.ir.calibrate.note"));
+    draw_ir_view(
+        ui,
+        accessories::ir_spots(config, frame.input.pads(), frame.hub),
+    );
+}
+
+/// What the Wii Remote's camera sees: its frame, and a dot for each emitter.
+fn draw_ir_view(ui: &Ui, spots: Option<[Option<zax_platform::input::wiimote::ir::Point>; 4]>) {
+    use zax_platform::input::wiimote::ir::{CAMERA_HEIGHT, CAMERA_WIDTH};
+    let Some(spots) = spots else {
+        ui.text_disabled(strings::get("controls.zapper.ir.none"));
+        return;
+    };
+    let seen = spots.iter().flatten().count();
+    ui.text(strings::format(
+        &strings::get("controls.zapper.ir.seen"),
+        &[&seen.to_string()],
+    ));
+    let size = [192.0, 144.0];
+    let origin = ui.cursor_screen_pos();
+    let list = ui.get_window_draw_list();
+    list.add_rect(origin, [origin[0] + size[0], origin[1] + size[1]], [0.4, 0.4, 0.4, 1.0])
+        .build();
+    for spot in spots.iter().flatten() {
+        let at = [
+            origin[0] + f32::from(spot.x) / f32::from(CAMERA_WIDTH) * size[0],
+            origin[1] + f32::from(spot.y) / f32::from(CAMERA_HEIGHT) * size[1],
+        ];
+        list.add_circle(at, 4.0, ACCENT).filled(true).build();
+    }
+    drop(list);
+    ui.dummy(size);
 }
 
 /// A stick: its pad, its two axes by number, the live view, the detection, the dead zone and

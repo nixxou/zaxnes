@@ -10,6 +10,7 @@
 //!
 //! Escape, or View and Menu held together on a pad, leaves either.
 
+use crate::input::zapper_config::REMOTE_CALIBRATION;
 use imgui::{Condition, Ui, WindowFlags};
 use zax_platform::input::raw_mouse::{RawMice, RawMouseState, BUTTON_LEFT};
 
@@ -347,12 +348,32 @@ fn draw_calibration(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>)
     let corner = flow.corner();
     let failed = flow.failed;
     let device = flow.device.clone();
-    let state = frame
-        .host
-        .zapper_aimer
-        .raw_mice()
-        .take(&device)
-        .unwrap_or_default();
+    let slot = flow.slot;
+    // A Wii Remote reports the point its camera aims at; a gun, its own point of the screen.
+    let remote = (device == REMOTE_CALIBRATION).then(|| {
+        let config = frame.input.bindings().zapper(slot).clone();
+        let pads = [0, 1].map(|player| frame.input.assigned_pad(player).map(str::to_owned));
+        frame.host.zapper_aimer.remote_point(
+            &config,
+            frame.hub,
+            [pads[0].as_deref(), pads[1].as_deref()],
+        )
+    });
+    let mut state = match remote {
+        Some(_) => RawMouseState::default(),
+        None => frame
+            .host
+            .zapper_aimer
+            .raw_mice()
+            .take(&device)
+            .unwrap_or_default(),
+    };
+    if let Some((point, pulled)) = remote {
+        state.absolute = point;
+        if pulled {
+            state.buttons |= BUTTON_LEFT;
+        }
+    }
 
     let list = ui.get_foreground_draw_list();
     list.add_rect([0.0, 0.0], display, [0.03, 0.03, 0.05, 0.92])

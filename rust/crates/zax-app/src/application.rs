@@ -969,7 +969,7 @@ impl Running {
                 continue;
             }
             let config = bindings.zapper_of_port(port, zapper_ports);
-            let calibration = bindings.gun_calibration(&config.raw_device);
+            let calibration = bindings.gun_calibration(config.calibration_key());
             snapshot.zapper_aims[port] =
                 Some(self.host.zapper_aimer.sample(port, config, calibration, &frame));
         }

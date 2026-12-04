@@ -5,6 +5,7 @@
 // RawInput is a name of the system here, not code.
 #![allow(clippy::doc_markdown)]
 
+use crate::input::zapper_config::IrLayout;
 use zax_platform::input::raw_mouse::RawMouseInfo;
 use zax_platform::input::{
     labels, standard_gamepad as pad, GamepadDevice, GamepadHub, Key, KeyboardDevice,
@@ -38,6 +39,7 @@ pub fn mode_name(mode: AimMode) -> String {
         AimMode::Raw => "controls.zapper.mode.raw",
         AimMode::StickAbsolute => "controls.zapper.mode.stick_absolute",
         AimMode::StickRelative => "controls.zapper.mode.stick_relative",
+        AimMode::WiiRemote => "controls.zapper.mode.wiiremote",
     })
 }
 
@@ -49,6 +51,7 @@ pub fn mode_help(mode: AimMode) -> String {
         AimMode::Raw => "controls.zapper.mode.raw.help",
         AimMode::StickAbsolute => "controls.zapper.mode.stick_absolute.help",
         AimMode::StickRelative => "controls.zapper.mode.stick_relative.help",
+        AimMode::WiiRemote => "controls.zapper.mode.wiiremote.help",
     })
 }
 
@@ -76,7 +79,46 @@ pub fn zone_help(zone: AimZone) -> String {
 /// it; the system pointer aims through the window.
 #[must_use]
 pub const fn has_zone(mode: AimMode) -> bool {
-    !matches!(mode, AimMode::System)
+    // The Wii Remote aims through the window, as a gun that reports a point of the screen.
+    !matches!(mode, AimMode::System | AimMode::WiiRemote)
+}
+
+/// The name of an IR emitter layout.
+#[must_use]
+pub fn ir_layout_name(layout: IrLayout) -> String {
+    text(match layout {
+        IrLayout::Square => "controls.zapper.ir.square",
+        IrLayout::Diamond => "controls.zapper.ir.diamond",
+        IrLayout::Bar => "controls.zapper.ir.bar",
+    })
+}
+
+/// What an IR emitter layout is, in one line.
+#[must_use]
+pub fn ir_layout_help(layout: IrLayout) -> String {
+    text(match layout {
+        IrLayout::Square => "controls.zapper.ir.square.help",
+        IrLayout::Diamond => "controls.zapper.ir.diamond.help",
+        IrLayout::Bar => "controls.zapper.ir.bar.help",
+    })
+}
+
+/// The camera's sensitivity level as shown, 1 to 5.
+#[must_use]
+pub fn ir_sensitivity_name(level: usize) -> String {
+    text_with("controls.zapper.ir.level", &[&(level + 1).to_string()])
+}
+
+/// The IR spots the Wii Remote of the Zapper `config` sees now, in camera units, for the live
+/// view; none when its remote is not there.
+#[must_use]
+pub fn ir_spots(
+    config: &ZapperConfig,
+    pads: &GamepadAssignment,
+    hub: &dyn GamepadHub,
+) -> Option<[Option<zax_platform::input::wiimote::ir::Point>; 4]> {
+    let device = aiming_pad(config, pads, hub)?;
+    Some(device.wii_remote()?.state().ir)
 }
 
 // ------------------------------------------------------------------ the pad
@@ -318,7 +360,7 @@ pub fn device_tag(
         TriggerDevice::AimDevice => match config.mode {
             AimMode::System => text("controls.tag.mouse"),
             AimMode::Raw => raw_tag(&config.raw_device, context.raw),
-            AimMode::StickAbsolute | AimMode::StickRelative => match &config.pad {
+            AimMode::StickAbsolute | AimMode::StickRelative | AimMode::WiiRemote => match &config.pad {
                 PadRef::Player(player) => player_tag(*player),
                 PadRef::Pad(identity) => pad_tag(identity, context.hub),
             },

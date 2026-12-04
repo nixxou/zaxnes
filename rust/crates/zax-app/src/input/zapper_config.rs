@@ -77,14 +77,17 @@ pub enum AimMode {
     StickAbsolute,
     /// A stick that moves a sight.
     StickRelative,
+    /// A Wii Remote's IR camera, aimed at the emitters around the screen (lot WIIMOTE).
+    WiiRemote,
 }
 
 impl AimMode {
     /// Every mode, in the order the interface lists them.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::StickAbsolute,
         Self::StickRelative,
         Self::Raw,
+        Self::WiiRemote,
         Self::System,
     ];
 
@@ -96,6 +99,7 @@ impl AimMode {
             Self::Raw => "raw",
             Self::StickAbsolute => "stickAbsolute",
             Self::StickRelative => "stickRelative",
+            Self::WiiRemote => "wiiRemote",
         }
     }
 
@@ -120,7 +124,18 @@ impl AimMode {
             Self::System => ModeFamily::Pointer,
             Self::Raw => ModeFamily::Raw,
             Self::StickAbsolute | Self::StickRelative => ModeFamily::Stick,
+            Self::WiiRemote => ModeFamily::Remote,
         }
+    }
+
+    /// Whether a pad aims (its stick, or the Wii Remote's camera): the Zapper's `pad` says
+    /// which.
+    #[must_use]
+    pub const fn uses_pad(self) -> bool {
+        matches!(
+            self,
+            Self::StickAbsolute | Self::StickRelative | Self::WiiRemote
+        )
     }
 }
 
@@ -130,10 +145,12 @@ pub enum ModeFamily {
     Pointer,
     Raw,
     Stick,
+    /// The Wii Remote's camera (lot WIIMOTE): its own buttons fire.
+    Remote,
 }
 
 impl ModeFamily {
-    pub const ALL: [Self; 3] = [Self::Pointer, Self::Raw, Self::Stick];
+    pub const ALL: [Self; 4] = [Self::Pointer, Self::Raw, Self::Stick, Self::Remote];
 
     /// The persisted name.
     #[must_use]
@@ -142,6 +159,7 @@ impl ModeFamily {
             Self::Pointer => "pointer",
             Self::Raw => "raw",
             Self::Stick => "stick",
+            Self::Remote => "wiiRemote",
         }
     }
 
@@ -150,6 +168,7 @@ impl ModeFamily {
             Self::Pointer => 0,
             Self::Raw => 1,
             Self::Stick => 2,
+            Self::Remote => 3,
         }
     }
 }
@@ -361,6 +380,11 @@ impl ZapperActions {
                     pad::LEFT_TRIGGER,
                 ))],
             },
+            // The remote's B (its trigger, the left face button held sideways) and A.
+            ModeFamily::Remote => Self {
+                trigger: vec![TriggerBinding::aim_pad(PhysicalControl::button(pad::WEST))],
+                offscreen: vec![TriggerBinding::aim_pad(PhysicalControl::button(pad::NORTH))],
+            },
         }
     }
 
@@ -431,8 +455,39 @@ pub struct ZapperConfig {
     /// Whether a sight is drawn where the Zapper aims (never with the system pointer, which
     /// has its cursor).
     pub sight: bool,
+    /// How the IR emitters sit around the screen, for a Wii Remote (lot WIIMOTE).
+    pub ir_layout: IrLayout,
+    /// The Wii Remote camera's sensitivity level, 0 to 4.
+    pub ir_sensitivity: usize,
     /// The triggers the player chose, per family of modes; none: that family's defaults.
-    actions: [Option<ZapperActions>; 3],
+    actions: [Option<ZapperActions>; 4],
+}
+
+pub use zax_platform::input::wiimote::aim::Layout as IrLayout;
+
+/// The key the Wii Remote's calibration is kept under: the emitters around the screen are the
+/// same whichever remote aims.
+pub const REMOTE_CALIBRATION: &str = "wiiremote";
+
+/// Every IR layout, in the order the interface lists them.
+pub const IR_LAYOUTS: [IrLayout; 3] = [IrLayout::Square, IrLayout::Diamond, IrLayout::Bar];
+
+/// The persisted name of an IR layout.
+#[must_use]
+pub const fn ir_layout_key(layout: IrLayout) -> &'static str {
+    match layout {
+        IrLayout::Square => "square",
+        IrLayout::Diamond => "diamond",
+        IrLayout::Bar => "bar",
+    }
+}
+
+/// Reads a persisted IR layout.
+#[must_use]
+pub fn parse_ir_layout(text: &str) -> Option<IrLayout> {
+    IR_LAYOUTS
+        .into_iter()
+        .find(|layout| ir_layout_key(*layout).eq_ignore_ascii_case(text.trim()))
 }
 
 impl Default for ZapperConfig {
@@ -455,7 +510,9 @@ impl Default for ZapperConfig {
             speed: DEFAULT_SPEED,
             zone: AimZone::default(),
             sight: true,
-            actions: [None, None, None],
+            ir_layout: IrLayout::Square,
+            ir_sensitivity: zax_platform::input::wiimote::ir::DEFAULT_SENSITIVITY,
+            actions: [None, None, None, None],
         }
     }
 }
@@ -512,6 +569,17 @@ impl ZapperConfig {
                 .any(|axis| axis.index == pad::LEFT_STICK_X || axis.index == pad::LEFT_STICK_Y)
     }
 
+    /// The key the gun calibration of this Zapper is kept under: its RawInput device, or the
+    /// Wii Remote's.
+    #[must_use]
+    pub fn calibration_key(&self) -> &str {
+        if self.mode == AimMode::WiiRemote {
+            REMOTE_CALIBRATION
+        } else {
+            &self.raw_device
+        }
+    }
+
     /// Whether the pad `identity`, which plays `player` (if it plays one), is the aiming pad.
     #[must_use]
     pub fn aims_with_pad(&self, identity: &str, player: Option<usize>) -> bool {
@@ -537,6 +605,9 @@ impl ZapperConfig {
         for axis in &mut self.axes {
             axis.index = axis.index.clamp(0, MAX_AXIS_INDEX);
         }
+        self.ir_sensitivity = self
+            .ir_sensitivity
+            .min(zax_platform::input::wiimote::ir::SENSITIVITY.len() - 1);
     }
 
     /// The persisted form.
@@ -567,6 +638,11 @@ impl ZapperConfig {
         entry.insert("speed".to_owned(), Value::from(f64::from(self.speed)));
         entry.insert("zone".to_owned(), Value::String(self.zone.key().to_owned()));
         entry.insert("sight".to_owned(), Value::Bool(self.sight));
+        entry.insert(
+            "irLayout".to_owned(),
+            Value::String(ir_layout_key(self.ir_layout).to_owned()),
+        );
+        entry.insert("irSensitivity".to_owned(), Value::from(self.ir_sensitivity));
         let mut actions = Map::new();
         for family in ModeFamily::ALL {
             if let Some(chosen) = &self.actions[family.index()] {
@@ -622,6 +698,12 @@ impl ZapperConfig {
         }
         if let Some(sight) = node.get("sight").and_then(Value::as_bool) {
             config.sight = sight;
+        }
+        if let Some(layout) = text("irLayout").and_then(parse_ir_layout) {
+            config.ir_layout = layout;
+        }
+        if let Some(level) = node.get("irSensitivity").and_then(Value::as_u64) {
+            config.ir_sensitivity = usize::try_from(level).unwrap_or(usize::MAX);
         }
         if let Some(actions) = node.get("actions") {
             for family in ModeFamily::ALL {

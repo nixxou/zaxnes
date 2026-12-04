@@ -522,6 +522,7 @@ pub fn port_driver(
                 }
                 Some(AimDevice::Raw(_)) => text("notice.aim.raw_any"),
                 Some(AimDevice::Stick(name)) => text_with("notice.aim.stick", &[name]),
+                Some(AimDevice::Remote(name)) => text_with("notice.aim.remote", &[name]),
             };
             (who, ControlsSection::Accessories)
         }
@@ -785,7 +786,7 @@ fn aims(config: &ZapperConfig, row: &DeviceRow, pads: &GamepadAssignment) -> boo
         (AimMode::Raw, DeviceKind::RawMouse) => {
             config.raw_device.is_empty() || config.raw_device == row.id
         }
-        (AimMode::StickAbsolute | AimMode::StickRelative, DeviceKind::Pad) => {
+        (AimMode::StickAbsolute | AimMode::StickRelative | AimMode::WiiRemote, DeviceKind::Pad) => {
             pad_of(&config.pad, pads).is_some_and(|identity| identity.eq_ignore_ascii_case(&row.id))
         }
         _ => false,

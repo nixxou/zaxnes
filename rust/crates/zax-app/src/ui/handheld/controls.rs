@@ -32,6 +32,7 @@ use crate::input::pad_model::FaceLayout;
 use crate::input::port_notices;
 use crate::input::zapper_aim::uses_raw_devices;
 use crate::input::zapper_config::{
+    IR_LAYOUTS,
     AimMode, AimZone, ZapperAction, ZapperConfig, ZapperSlot, MAX_DEAD_ZONE, SPEED_RANGE,
 };
 use crate::ui::controls::accessories::{self, TagContext};
@@ -185,6 +186,10 @@ pub enum RowId {
     Mode,
     /// The pad whose stick aims.
     AimPad,
+    /// How the IR emitters sit around the screen (a Wii Remote aims).
+    IrLayout,
+    /// The Wii Remote camera's sensitivity.
+    IrSensitivity,
     /// The horizontal (0) or vertical (1) axis.
     Axis(usize),
     /// The inversion of an axis.
@@ -638,12 +643,22 @@ impl ControlsScreen {
             }
             RowId::Calibrate => {
                 let slot = self.model.zapper();
-                let device = frame.input.bindings().zapper(slot).raw_device.clone();
+                let device = frame
+                    .input
+                    .bindings()
+                    .zapper(slot)
+                    .calibration_key()
+                    .to_owned();
                 self.model.begin_calibration(slot, &device);
             }
             RowId::ForgetCalibration => {
                 let slot = self.model.zapper();
-                let device = frame.input.bindings().zapper(slot).raw_device.clone();
+                let device = frame
+                    .input
+                    .bindings()
+                    .zapper(slot)
+                    .calibration_key()
+                    .to_owned();
                 frame
                     .input
                     .edit(|bindings, _, _| bindings.set_gun_calibration(&device, None));
@@ -991,6 +1006,20 @@ impl ControlsScreen {
                 if let Some(choice) = choices.get(stepped(selected, choices.len(), forward)) {
                     config.pad = choice.pad.clone();
                 }
+            }
+            RowId::IrLayout => {
+                let index = IR_LAYOUTS
+                    .iter()
+                    .position(|layout| *layout == config.ir_layout)
+                    .unwrap_or(0);
+                config.ir_layout = IR_LAYOUTS[stepped(index, IR_LAYOUTS.len(), forward)];
+            }
+            RowId::IrSensitivity => {
+                config.ir_sensitivity = stepped(
+                    config.ir_sensitivity,
+                    zax_platform::input::wiimote::ir::SENSITIVITY.len(),
+                    forward,
+                );
             }
             RowId::Axis(which) => {
                 let device = accessories::aiming_pad(&config, frame.input.pads(), frame.hub);
@@ -1396,6 +1425,7 @@ impl ControlsScreen {
                     )));
                 }
             }
+            AimMode::WiiRemote => remote_entries(&config, bindings, frame, &mut entries),
             AimMode::StickAbsolute | AimMode::StickRelative => {
                 let (selected, choices) =
                     accessories::pad_choices(&config, frame.input.pads(), frame.hub);
@@ -1623,6 +1653,57 @@ impl ControlsScreen {
 
 /// The aim modes a Zapper can be put on here: the `RawInput` one only where the system reads
 /// such devices (Windows), or when the Zapper is already on it.
+/// The rows of a Wii Remote that aims: its pad, the emitters, the camera, the calibration.
+fn remote_entries(
+    config: &ZapperConfig,
+    bindings: &InputBindings,
+    frame: &UiFrame<'_>,
+    entries: &mut Vec<Entry>,
+) {
+    let (selected, choices) = accessories::pad_choices(config, frame.input.pads(), frame.hub);
+    let shown = choices
+        .get(selected)
+        .map_or_else(String::new, |choice| choice.label.clone());
+    let spots = accessories::ir_spots(config, frame.input.pads(), frame.hub);
+    entries.push(Entry::Row(
+        Row::new(RowId::AimPad, text("controls.zapper.pad"))
+            .choice(shown)
+            .note(spots.map_or_else(
+                || text("controls.zapper.ir.none"),
+                |spots| {
+                    let seen = spots.iter().flatten().count();
+                    text_with("controls.zapper.ir.seen", &[&seen.to_string()])
+                },
+            )),
+    ));
+    entries.push(Entry::Row(
+        Row::new(RowId::IrLayout, text("controls.zapper.ir.layout"))
+            .choice(accessories::ir_layout_name(config.ir_layout))
+            .note(accessories::ir_layout_help(config.ir_layout)),
+    ));
+    entries.push(Entry::Row(
+        Row::new(RowId::IrSensitivity, text("controls.zapper.ir.sensitivity"))
+            .choice(accessories::ir_sensitivity_name(config.ir_sensitivity)),
+    ));
+    let calibrated = bindings.gun_calibration(config.calibration_key()).is_some();
+    entries.push(Entry::Row(
+        Row::new(RowId::Calibrate, text("controls.zapper.calibrate"))
+            .value(text(if calibrated {
+                "controls.zapper.calibrated"
+            } else {
+                "controls.zapper.not_calibrated"
+            }))
+            .accent(calibrated)
+            .note(text("controls.zapper.ir.calibrate.note")),
+    ));
+    if calibrated {
+        entries.push(Entry::Row(Row::new(
+            RowId::ForgetCalibration,
+            text("controls.handheld.calibration.forget"),
+        )));
+    }
+}
+
 fn aim_modes(current: AimMode) -> Vec<AimMode> {
     AimMode::ALL
         .into_iter()

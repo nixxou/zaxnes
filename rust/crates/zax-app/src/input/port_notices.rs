@@ -45,6 +45,10 @@ fn aim_text(device: &AimDevice) -> Option<String> {
             &strings::get("notice.aim.stick"),
             &[name.as_str()],
         )),
+        AimDevice::Remote(name) => Some(strings::format(
+            &strings::get("notice.aim.remote"),
+            &[name.as_str()],
+        )),
     }
 }
 

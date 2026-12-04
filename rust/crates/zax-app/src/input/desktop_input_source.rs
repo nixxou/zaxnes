@@ -1,6 +1,7 @@
 //! Samples the keyboard, the pointer and the gamepads into one [`InputSnapshot`] per displayed
 //! frame (SPEC-08 §3), through the bindings and the pad assignment.
 
+use crate::input::zapper_config::{AimMode, PadRef, ZapperSlot};
 use zax_platform::input::calibration;
 use zax_platform::input::{
     GamepadDevice, GamepadHub, Key, KeyboardDevice, PhysicalControl, PointerDevice,
@@ -286,6 +287,34 @@ impl DesktopInputSource {
         }
     }
 
+    /// Turns on the IR camera of each Wii Remote a Zapper aims with, at that Zapper's
+    /// sensitivity, and off the others' (lot WIIMOTE). A remote keeps the request it was given:
+    /// its own state machine sends nothing when nothing changes.
+    fn follow_ir_cameras(&self, hub: &mut dyn GamepadHub) {
+        let wanted: Vec<(String, usize)> = [ZapperSlot::Main, ZapperSlot::Second]
+            .into_iter()
+            .map(|slot| self.bindings.zapper(slot))
+            .filter(|config| config.mode == AimMode::WiiRemote)
+            .filter_map(|config| {
+                let identity = match &config.pad {
+                    PadRef::Player(player) => self.pads.assigned_identity(*player)?.to_owned(),
+                    PadRef::Pad(identity) => identity.clone(),
+                };
+                Some((identity, config.ir_sensitivity))
+            })
+            .collect();
+        for device in hub.devices_mut() {
+            if device.wii_remote().is_none() {
+                continue;
+            }
+            let level = wanted
+                .iter()
+                .find(|(identity, _)| identity.eq_ignore_ascii_case(device.identity()))
+                .map(|(_, level)| *level);
+            device.set_ir_camera(level);
+        }
+    }
+
     /// Samples every device once for the displayed frame.
     pub fn sample(&mut self, real_seconds: f32, devices: DeviceRefs<'_>) -> InputSnapshot {
         let DeviceRefs {
@@ -298,6 +327,7 @@ impl DesktopInputSource {
             .retain(|key| keyboard.is_some_and(|keyboard| keyboard.is_down(*key)));
         self.pads.update(&*hub, &mut self.bindings, real_seconds);
         self.pads.apply_lights(hub, &self.bindings);
+        self.follow_ir_cameras(hub);
         let hub: &dyn GamepadHub = hub;
         // A capture consumes the sample: no action and no command is produced from the command
         // that is being captured (REQ-INP-047, DEC-08-2).
