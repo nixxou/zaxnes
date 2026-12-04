@@ -178,3 +178,21 @@ Three layers, each testable alone:
 - Open: two remotes share the identity "Wii Remote" (as two identical SDL pads do): the
   assignment tells them apart by place only; the pad lights off leaves the remote's LEDs
   blinking; tilt/shake controls of both accelerometers not bound yet (need new standard codes).
+- `212a175a` **W3 Zapper**: aim mode `WiiRemote` ("Wiimote (caméra IR)"), family `Remote` (B fires,
+  A shoots off the screen), `irLayout`/`irSensitivity` persisted, the camera turned on for the
+  remote a Zapper aims with (`DesktopInputSource::follow_ir_cameras`), the emitter frame as the
+  window or through the existing four-corner gun calibration under the key `wiiremote`
+  (`REMOTE_POINT_SCALE` = 1000), the calibration screen reads the remote's point and B, desktop
+  panel with the live view of the camera's spots, console rows (pad, layout, sensitivity,
+  calibrate/forget), notices "caméra de …".
+- `2eed56fc` end-to-end tests `tests/wiimote_aim_tests.rs` (real state machine fed with 0x37
+  reports, aim through the window, calibration, settings round trip).
+- `d22ae9a7` **W4 without USB** `passthrough/`: `hci.rs` (commands, events), `stack.rs` (bring-up
+  with the stored keys rewritten as Dolphin does, page scan, accept a paging remote, link key
+  reply, SYNC inquiry + create connection + PIN = adapter address, L2CAP 0x11/0x13 both ways,
+  HID 0xA1/0xA2), `link_keys.rs` (`Dolphin.ini` `[BluetoothPassthrough] LinkKeys`, rewritten in
+  place). Tests are scripted conversations.
+- Next, needs the owner: hardware checks of W2/W3; the USB transport of W4 (a USB library to
+  download, `rusb` proposed) and the passthrough UI (adapter choice, SYNC, pairings, the
+  Dolphin.ini file); a real `Dolphin.ini` to confirm the MAC/key byte order; Gunmote's settings
+  files for the import; aim smoothing if the camera jitters on hardware.
