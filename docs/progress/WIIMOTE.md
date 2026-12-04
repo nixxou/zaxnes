@@ -153,3 +153,28 @@ Three layers, each testable alone:
 - USB library for passthrough (e.g. `rusb`, libusb-based): approve the download at W4.
 - Where Gunmote keeps its settings on the owner's machine (for the import tests), and a copy of
   his Dolphin.ini (link keys can stay out of it: only the format matters).
+
+## Progress (autonomous session, 2026-12-04; owner away, no hardware at hand)
+
+- `914e24d8` **W1** `zax-platform/src/input/wiimote/`: `report.rs` (output builders, input
+  parsing, layouts 0x30-0x37), `ir.rs` (start-up writes, the five Wii sensitivity levels, basic and
+  extended points), `extension.rs` (unencrypted start-up, ids, Nunchuk with calibration, Classic),
+  `session.rs` (`Remote`: start-up queue, acks and reads with a 0.5 s timeout, extension plugged
+  or pulled, camera on/off, rumble bit on every report, data mode 0x37 with the camera, 0x35
+  without). Tests on hand-built reports.
+- `738f68a6` **W3 core** `aim.rs`: square/diamond/bar tracking (roll-straightened quadrants, a
+  hidden emitter carried by the affine map of the three seen, two seen: the last shape moved and
+  scaled), 4-point homography (Gauss-Jordan), emitter-frame aim, calibration by centre + edge
+  shots with each half-axis on its own scale (a mirrored camera is absorbed).
+- `c1547a85` **W2** `windows_hid.rs` (remotes found in `RawInput`'s HID list by 057E:0306/0330,
+  one overlapped read kept pending and drained each frame, `WriteFile` then
+  `HidD_SetOutputReport`, lost after 8 failures), `device.rs` (`WiimoteDevice`: sideways NES pad
+  alone, upright with Nunchuk, Classic's own layout; player lights from the pad-lights
+  assignment), pad type `WiiRemote` ("Wiimote", after Nintendo in the default priority, never
+  guessed for an SDL pad), `GamepadDevice::update/is_lost/wii_remote/set_ir_camera`, the SDL hub
+  scans for remotes every 2 s and updates them each frame.
+- Not checked on hardware: everything above. First things to check when the owner is back: the
+  remote shows up, buttons, LEDs, Nunchuk, the camera points (`Remote::state().ir`).
+- Open: two remotes share the identity "Wii Remote" (as two identical SDL pads do): the
+  assignment tells them apart by place only; the pad lights off leaves the remote's LEDs
+  blinking; tilt/shake controls of both accelerometers not bound yet (need new standard codes).
