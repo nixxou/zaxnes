@@ -190,6 +190,8 @@ pub enum RowId {
     IrLayout,
     /// The Wii Remote camera's sensitivity.
     IrSensitivity,
+    /// Whether the Wii Remote's aim is steadied.
+    IrSmoothing,
     /// The horizontal (0) or vertical (1) axis.
     Axis(usize),
     /// The inversion of an axis.
@@ -1061,6 +1063,7 @@ impl ControlsScreen {
                 config.zone = zones[stepped(index, zones.len(), forward)];
             }
             RowId::Sight => config.sight = !config.sight,
+            RowId::IrSmoothing => config.ir_smoothing = !config.ir_smoothing,
             _ => {}
         }
         if config != before {
@@ -1684,6 +1687,10 @@ fn remote_entries(
     entries.push(Entry::Row(
         Row::new(RowId::IrSensitivity, text("controls.zapper.ir.sensitivity"))
             .choice(accessories::ir_sensitivity_name(config.ir_sensitivity)),
+    ));
+    entries.push(Entry::Row(
+        Row::new(RowId::IrSmoothing, text("controls.zapper.ir.smoothing"))
+            .choice(on_off(config.ir_smoothing)),
     ));
     let calibrated = bindings.gun_calibration(config.calibration_key()).is_some();
     entries.push(Entry::Row(

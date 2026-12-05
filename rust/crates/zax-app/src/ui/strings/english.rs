@@ -2481,6 +2481,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("controls.zapper.ir.bar", "One sensor bar"),
     ("controls.zapper.ir.bar.help", "One Wii sensor bar: the aim is only exact where it was calibrated."),
     ("controls.zapper.ir.sensitivity", "Camera sensitivity"),
+    ("controls.zapper.ir.smoothing", "Steady the aim"),
     ("controls.zapper.ir.level", "Level {0}"),
     ("controls.zapper.ir.seen", "Emitters seen: {0} of 4"),
     ("controls.zapper.ir.none", "The remote is not there, or its camera sees nothing yet."),

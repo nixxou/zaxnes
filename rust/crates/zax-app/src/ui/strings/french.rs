@@ -2470,6 +2470,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("controls.zapper.ir.bar", "Une barre de capteur"),
     ("controls.zapper.ir.bar.help", "Une barre Wii : la visée n'est exacte que là où elle a été calibrée."),
     ("controls.zapper.ir.sensitivity", "Sensibilité de la caméra"),
+    ("controls.zapper.ir.smoothing", "Stabiliser la visée"),
     ("controls.zapper.ir.level", "Niveau {0}"),
     ("controls.zapper.ir.seen", "Émetteurs vus : {0} sur 4"),
     ("controls.zapper.ir.none", "La Wiimote n'est pas là, ou sa caméra ne voit encore rien."),

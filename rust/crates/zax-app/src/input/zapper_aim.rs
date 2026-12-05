@@ -28,7 +28,7 @@
 
 use zax_nes::ZapperPosition;
 use zax_platform::input::raw_mouse::{RawMice, RawMouseInfo, RawMouseState};
-use zax_platform::input::wiimote::aim::{self as ir_aim, Tracker};
+use zax_platform::input::wiimote::aim::{self as ir_aim, AimFilter, Tracker};
 use zax_platform::input::{GamepadDevice, GamepadHub, KeyboardDevice};
 
 use super::zapper_config::{
@@ -218,6 +218,8 @@ pub struct ZapperAimer {
     sights: [Option<[f32; 2]>; 2],
     /// The emitters followed by each port's Wii Remote, and by the calibration (the third).
     trackers: [Option<Tracker>; 3],
+    /// What steadies each port's Wii Remote aim.
+    filters: [AimFilter; 2],
 }
 
 impl ZapperAimer {
@@ -409,7 +411,7 @@ impl ZapperAimer {
         }
         let emitters = tracker
             .as_mut()?
-            .update(&state.ir, ir_aim::roll(state.acceleration))?;
+            .follow(&state.ir, state.acceleration)?;
         let [x, y] = ir_aim::emitter_aim(config.ir_layout, emitters)?;
         Some([x * REMOTE_POINT_SCALE, y * REMOTE_POINT_SCALE])
     }
@@ -430,12 +432,23 @@ impl ZapperAimer {
                 (Some(calibration), Some([left, top, width, height]))
                     if width > 0.0 && height > 0.0 =>
                 {
-                    let [x, y] = calibration.apply(point);
+                    let [x, y] = calibration.apply_perspective(point);
                     [(x - left) / width, (y - top) / height]
                 }
                 _ => [point[0] / REMOTE_POINT_SCALE, point[1] / REMOTE_POINT_SCALE],
             };
+            let share = match self.filters.get_mut(port) {
+                Some(filter) if config.ir_smoothing => filter.update(share, frame.seconds),
+                Some(filter) => {
+                    filter.reset();
+                    share
+                }
+                None => share,
+            };
             self.sights[port] = Some(share);
+        } else if let Some(filter) = self.filters.get_mut(port) {
+            // The emitters were lost: the aim that comes back is taken as it is.
+            filter.reset();
         }
         let share = *self.sights[port].get_or_insert([0.5, 0.5]);
         AimTarget::Pointer([share[0] * frame.size[0], share[1] * frame.size[1]])

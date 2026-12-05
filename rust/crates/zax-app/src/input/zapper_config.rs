@@ -459,6 +459,8 @@ pub struct ZapperConfig {
     pub ir_layout: IrLayout,
     /// The Wii Remote camera's sensitivity level, 0 to 4.
     pub ir_sensitivity: usize,
+    /// Whether the Wii Remote's aim is steadied (a still hand smoothed, a flick left as it is).
+    pub ir_smoothing: bool,
     /// The triggers the player chose, per family of modes; none: that family's defaults.
     actions: [Option<ZapperActions>; 4],
 }
@@ -512,6 +514,7 @@ impl Default for ZapperConfig {
             sight: true,
             ir_layout: IrLayout::Square,
             ir_sensitivity: zax_platform::input::wiimote::ir::DEFAULT_SENSITIVITY,
+            ir_smoothing: true,
             actions: [None, None, None, None],
         }
     }
@@ -643,6 +646,7 @@ impl ZapperConfig {
             Value::String(ir_layout_key(self.ir_layout).to_owned()),
         );
         entry.insert("irSensitivity".to_owned(), Value::from(self.ir_sensitivity));
+        entry.insert("irSmoothing".to_owned(), Value::Bool(self.ir_smoothing));
         let mut actions = Map::new();
         for family in ModeFamily::ALL {
             if let Some(chosen) = &self.actions[family.index()] {
@@ -704,6 +708,9 @@ impl ZapperConfig {
         }
         if let Some(level) = node.get("irSensitivity").and_then(Value::as_u64) {
             config.ir_sensitivity = usize::try_from(level).unwrap_or(usize::MAX);
+        }
+        if let Some(smoothing) = node.get("irSmoothing").and_then(Value::as_bool) {
+            config.ir_smoothing = smoothing;
         }
         if let Some(actions) = node.get("actions") {
             for family in ModeFamily::ALL {
@@ -875,6 +882,26 @@ impl GunCalibration {
             self.target[0] + u * self.target[2],
             self.target[1] + v * self.target[3],
         ]
+    }
+
+    /// [`GunCalibration::apply`] for a device whose reported point is a perspective view of the
+    /// screen (the Wii Remote's camera): the four corners solved as one perspective, exact
+    /// wherever the emitters sit in the screen's plane. The bilinear patch when the corners
+    /// allow no perspective.
+    #[must_use]
+    pub fn apply_perspective(&self, point: [f32; 2]) -> [f32; 2] {
+        use zax_platform::input::wiimote::aim::Homography;
+        let [left, top, width, height] = self.target;
+        let screen = [
+            [left, top],
+            [left + width, top],
+            [left + width, top + height],
+            [left, top + height],
+        ];
+        Homography::between(self.corners, screen)
+            .and_then(|view| view.map(point))
+            .filter(|found| found.iter().all(|value| value.is_finite()))
+            .unwrap_or_else(|| self.apply(point))
     }
 
     /// The persisted form.

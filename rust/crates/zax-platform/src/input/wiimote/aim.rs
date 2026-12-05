@@ -127,6 +127,135 @@ pub fn roll(acceleration: [f32; 3]) -> f32 {
     acceleration[0].atan2(acceleration[2])
 }
 
+/// The accelerometer's roll made usable while the remote moves: a reading taken while the remote
+/// is shaken (its acceleration far from 1 g) is not gravity and is left out, the others are
+/// smoothed.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct RollFilter {
+    roll: Option<f32>,
+}
+
+impl RollFilter {
+    /// How far from 1 g a reading may be and still count as gravity.
+    const GRAVITY_MARGIN: f32 = 0.2;
+    /// The share of a new reading taken at each frame.
+    const BLEND: f32 = 0.3;
+
+    /// The roll after this frame's `acceleration` (g); 0 until a steady reading came.
+    pub fn update(&mut self, acceleration: [f32; 3]) -> f32 {
+        let [x, y, z] = acceleration;
+        let strength = (x * x + y * y + z * z).sqrt();
+        if (strength - 1.0).abs() <= Self::GRAVITY_MARGIN {
+            let reading = roll(acceleration);
+            self.roll = Some(match self.roll {
+                Some(held) => held + turn_between(held, reading) * Self::BLEND,
+                None => reading,
+            });
+        }
+        self.roll.unwrap_or(0.0)
+    }
+}
+
+/// Steadies the aim without holding it back: a low-pass whose cut-off rises with the speed of the
+/// aim (the "one euro" filter of Casiez, Roussel and Vogel). A still hand is smoothed, a flick
+/// passes almost untouched.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct AimFilter {
+    /// The filtered aim and its filtered speed (units a second).
+    state: Option<(Vec2, Vec2)>,
+}
+
+impl AimFilter {
+    /// The cut-off of a still aim, hertz.
+    const SLOW_CUTOFF: f32 = 2.0;
+    /// How much the cut-off rises per unit a second of aim speed (the aim in screen widths).
+    const SPEED_GAIN: f32 = 60.0;
+    /// The cut-off of the speed's own smoothing, hertz.
+    const SPEED_CUTOFF: f32 = 1.0;
+
+    /// The aim to use for `aim`, `seconds` after the last one.
+    pub fn update(&mut self, aim: Vec2, seconds: f32) -> Vec2 {
+        let seconds = seconds.clamp(0.001, 0.1);
+        let Some((held, speed)) = self.state else {
+            self.state = Some((aim, [0.0, 0.0]));
+            return aim;
+        };
+        let share = |cutoff: f32| {
+            let time = 1.0 / (std::f32::consts::TAU * cutoff);
+            seconds / (seconds + time)
+        };
+        let mut out = held;
+        let mut pace = speed;
+        for axis in 0..2 {
+            let raw_speed = (aim[axis] - held[axis]) / seconds;
+            pace[axis] += (raw_speed - speed[axis]) * share(Self::SPEED_CUTOFF);
+            let cutoff = Self::SLOW_CUTOFF + Self::SPEED_GAIN * pace[axis].abs();
+            out[axis] += (aim[axis] - held[axis]) * share(cutoff);
+        }
+        self.state = Some((out, pace));
+        out
+    }
+
+    /// Forgets the aim: the next one is taken as it comes.
+    pub fn reset(&mut self) {
+        self.state = None;
+    }
+}
+
+/// The shortest turn from `from` to `to`, radians, between minus and plus half a turn.
+fn turn_between(from: f32, to: f32) -> f32 {
+    let turn = (to - from).rem_euclid(std::f32::consts::TAU);
+    if turn > std::f32::consts::PI {
+        turn - std::f32::consts::TAU
+    } else {
+        turn
+    }
+}
+
+/// The roll read from the four spots themselves: the direction of the shape's level lines (a
+/// square's top and bottom edges, a diamond's left-to-right diagonal). The shape has two such
+/// directions, a quarter turn apart, each known up to half a turn: the one nearest to `hint`
+/// (the accelerometer's roll) is taken, so the hint may be wrong by up to an eighth of a turn.
+/// None when the spots do not make a four-sided shape.
+fn shape_roll(layout: Layout, visible: &[Vec2], hint: f32) -> Option<f32> {
+    let [a, b, c, d] = around(visible)?;
+    // A direction known up to half a turn, as the angle of the sum of two segments read twice.
+    let level = |first: (Vec2, Vec2), second: (Vec2, Vec2)| -> f32 {
+        let doubled = [first, second]
+            .iter()
+            .fold([0.0_f32, 0.0], |sum, (from, to)| {
+                let angle = 2.0 * (to[1] - from[1]).atan2(to[0] - from[0]);
+                let length = distance(*from, *to);
+                [sum[0] + length * angle.cos(), sum[1] + length * angle.sin()]
+            });
+        doubled[1].atan2(doubled[0]) / 2.0
+    };
+    let candidates = match layout {
+        // The two pairs of opposite sides.
+        Layout::Square | Layout::Bar => [level((a, b), (d, c)), level((b, c), (a, d))],
+        // The two diagonals.
+        Layout::Diamond => [level((a, c), (a, c)), level((b, d), (b, d))],
+    };
+    candidates
+        .iter()
+        .flat_map(|angle| [*angle, *angle + std::f32::consts::PI])
+        .map(|angle| hint + turn_between(hint, angle))
+        .min_by(|left, right| (left - hint).abs().total_cmp(&(right - hint).abs()))
+}
+
+/// Four spots in the order they come around their centre; none when two of them are at the
+/// same place.
+fn around(visible: &[Vec2]) -> Option<[Vec2; 4]> {
+    let mut spots: [Vec2; 4] = visible.try_into().ok()?;
+    let centre = centroid(&spots);
+    spots.sort_by(|left, right| {
+        let angle = |point: &Vec2| (point[1] - centre[1]).atan2(point[0] - centre[0]);
+        angle(left).total_cmp(&angle(right))
+    });
+    let apart = (0..4).all(|index| distance(spots[index], spots[(index + 1) % 4]) >= 1.0);
+    apart.then_some(spots)
+}
+
 fn rotate(point: Vec2, centre: Vec2, angle: f32) -> Vec2 {
     let (sin, cos) = angle.sin_cos();
     let (dx, dy) = (point[0] - centre[0], point[1] - centre[1]);
@@ -159,6 +288,8 @@ pub struct Tracker {
     last: Option<[Vec2; 4]>,
     /// How many of them the camera really saw in the last frame.
     seen: usize,
+    /// The accelerometer's roll, steadied ([`Tracker::follow`]).
+    roll: RollFilter,
 }
 
 impl Tracker {
@@ -169,6 +300,7 @@ impl Tracker {
             layout,
             last: None,
             seen: 0,
+            roll: RollFilter { roll: None },
         }
     }
 
@@ -184,9 +316,21 @@ impl Tracker {
         self.seen
     }
 
+    /// [`Tracker::update`] with the roll taken from the remote's `acceleration` (g), steadied by
+    /// a [`RollFilter`].
+    pub fn follow(
+        &mut self,
+        spots: &[Option<Point>; 4],
+        acceleration: [f32; 3],
+    ) -> Option<[Vec2; 4]> {
+        let roll = self.roll.update(acceleration);
+        self.update(spots, roll)
+    }
+
     /// The emitters of this frame, in camera coordinates, in the layout's order (see
     /// [`emitter_frame`]); none when too few are seen. `roll` straightens the spots before they
-    /// are named. A bar gives its two spots, left then right, twice.
+    /// are named; with four spots it only has to be right within an eighth of a turn, the shape
+    /// of the spots gives the rest. A bar gives its two spots, left then right, twice.
     pub fn update(&mut self, spots: &[Option<Point>; 4], roll: f32) -> Option<[Vec2; 4]> {
         let visible: Vec<Vec2> = spots
             .iter()
@@ -222,6 +366,7 @@ impl Tracker {
 
     /// Four spots named by their place around their centre once straightened.
     fn name_four(&self, visible: &[Vec2], roll: f32) -> [Vec2; 4] {
+        let roll = shape_roll(self.layout, visible, roll).unwrap_or(roll);
         let centre = centroid(visible);
         let straight: Vec<Vec2> = visible
             .iter()
@@ -635,5 +780,101 @@ mod tests {
         assert!(!broken.is_valid());
         assert!((roll([0.0, 0.0, 1.0])).abs() < 1e-6);
         assert!((roll([1.0, 0.0, 0.0]) - std::f32::consts::FRAC_PI_2).abs() < 1e-6);
+    }
+
+    /// Spots at whole camera units.
+    fn spots_of(points: [Vec2; 4]) -> [Option<Point>; 4] {
+        points.map(|[x, y]| {
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            Some(Point {
+                x: x.round() as u16,
+                y: y.round() as u16,
+            })
+        })
+    }
+
+    #[test]
+    fn four_spots_are_named_with_a_roll_wrong_by_forty_degrees() {
+        let centre = [512.0, 384.0];
+        // A narrow, tall rectangle (two short bars) and a diamond, each turned by 30 degrees.
+        let square = [
+            [462.0, 234.0],
+            [562.0, 234.0],
+            [462.0, 534.0],
+            [562.0, 534.0],
+        ];
+        let diamond = [
+            [512.0, 184.0],
+            [812.0, 384.0],
+            [512.0, 584.0],
+            [212.0, 384.0],
+        ];
+        for (layout, shape) in [(Layout::Square, square), (Layout::Diamond, diamond)] {
+            for real in [-30.0_f32, 0.0, 30.0, 60.0] {
+                let turned = shape.map(|point| rotate(point, centre, real.to_radians()));
+                // Shuffled as the camera may give them.
+                let shuffled = [turned[2], turned[0], turned[3], turned[1]];
+                for wrong in [-40.0_f32, 0.0, 40.0] {
+                    let mut tracker = Tracker::new(layout);
+                    let named = tracker.update(&spots_of(shuffled), (real + wrong).to_radians());
+                    let named = named.unwrap_or([[0.0; 2]; 4]);
+                    for (found, expected) in named.iter().zip(turned) {
+                        assert!(
+                            close(*found, expected, 1.0),
+                            "{layout:?} at {real} degrees, roll off by {wrong}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_roll_filter_leaves_out_a_shaken_reading_and_smooths_the_others() {
+        let mut filter = RollFilter::default();
+        assert!(filter.update([0.0, 0.0, 1.0]).abs() < 1e-6);
+        // Shaken: three g across is not gravity.
+        assert!(filter.update([3.0, 0.0, 0.5]).abs() < 1e-6);
+        // Turned a quarter: the roll goes there by steps.
+        let first = filter.update([1.0, 0.0, 0.0]);
+        assert!(first > 0.2 && first < 1.0);
+        let mut last = first;
+        for _ in 0..40 {
+            last = filter.update([1.0, 0.0, 0.0]);
+        }
+        assert!((last - std::f32::consts::FRAC_PI_2).abs() < 0.01);
+        // Across the half turn, the short way round.
+        let mut wrap = RollFilter::default();
+        wrap.update([0.1, 0.0, -1.0]);
+        let across = wrap.update([-0.1, 0.0, -1.0]);
+        assert!(across > 3.0);
+    }
+
+    #[test]
+    fn the_aim_filter_steadies_a_still_hand_and_follows_a_flick() {
+        let frame = 1.0 / 60.0;
+        // A still hand that shakes by a thousandth of the screen.
+        let mut filter = AimFilter::default();
+        let mut widest: f32 = 0.0;
+        for step in 0..120_u16 {
+            let shake = if step % 2 == 0 { 0.001 } else { -0.001 };
+            let out = filter.update([0.5 + shake, 0.5], frame);
+            if step > 30 {
+                widest = widest.max((out[0] - 0.5).abs());
+            }
+        }
+        assert!(widest < 0.0005, "the shake is at least halved: {widest}");
+        // A flick across half the screen is there within three frames.
+        let mut out = [0.0, 0.0];
+        for _ in 0..3 {
+            out = filter.update([1.0, 0.5], frame);
+        }
+        assert!(
+            (out[0] - 1.0).abs() < 0.02,
+            "the flick is followed: {}",
+            out[0]
+        );
+        filter.reset();
+        assert!(close(filter.update([0.2, 0.3], frame), [0.2, 0.3], 1e-6));
     }
 }

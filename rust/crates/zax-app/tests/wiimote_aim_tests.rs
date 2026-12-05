@@ -133,6 +133,8 @@ fn remote_zapper() -> ZapperConfig {
     config.mode = AimMode::WiiRemote;
     config.pad = PadRef::Player(0);
     config.ir_layout = IrLayout::Square;
+    // The geometry is checked frame by frame: the aim as it comes.
+    config.ir_smoothing = false;
     config
 }
 
@@ -237,4 +239,45 @@ fn the_remote_settings_are_kept() {
     let read = ZapperConfig::read(&node);
     assert_eq!(IrLayout::Square, read.ir_layout);
     assert_eq!(4, read.ir_sensitivity);
+}
+
+#[test]
+fn the_remote_calibration_is_a_perspective_of_its_four_corners() {
+    use zax_app::input::zapper_config::GunCalibration;
+    use zax_platform::input::wiimote::aim::Homography;
+    // What the remote reports is a perspective view of the screen: uneven corners.
+    let screen = [[0.0, 0.0], [1920.0, 0.0], [1920.0, 1080.0], [0.0, 1080.0]];
+    let reported = [
+        [210.0, 180.0],
+        [830.0, 240.0],
+        [760.0, 700.0],
+        [150.0, 610.0],
+    ];
+    let (Some(view), Some(calibration)) = (
+        Homography::between(screen, reported),
+        GunCalibration::new(reported, [0.0, 0.0, 1920.0, 1080.0]),
+    ) else {
+        unreachable!("four points in general position");
+    };
+    for target in [
+        [960.0, 540.0],
+        [300.0, 200.0],
+        [1700.0, 950.0],
+        [1200.0, 100.0],
+    ] {
+        let Some(point) = view.map(target) else {
+            unreachable!("inside the view");
+        };
+        let found = calibration.apply_perspective(point);
+        assert!(
+            (found[0] - target[0]).hypot(found[1] - target[1]) < 0.5,
+            "{target:?} found at {found:?}"
+        );
+    }
+    // The bilinear patch is off inside such a shape: the reason for the perspective.
+    let Some(middle) = view.map([300.0, 200.0]) else {
+        unreachable!("inside the view");
+    };
+    let patch = calibration.apply(middle);
+    assert!((patch[0] - 300.0).hypot(patch[1] - 200.0) > 5.0);
 }

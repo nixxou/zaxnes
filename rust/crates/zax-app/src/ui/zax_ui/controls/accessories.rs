@@ -302,6 +302,10 @@ fn draw_remote(ui: &Ui, config: &mut ZapperConfig, frame: &UiFrame<'_>, asked: &
             }
         }
     }
+    ui.checkbox(
+        strings::get("controls.zapper.ir.smoothing"),
+        &mut config.ir_smoothing,
+    );
     asked.calibrate = ui.button(strings::get("controls.zapper.calibrate"));
     ui.same_line();
     if frame
