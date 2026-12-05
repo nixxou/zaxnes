@@ -501,7 +501,13 @@ impl SdlGamepadHub {
             if is_virtual_reality(&name) {
                 continue;
             }
-            found.push((index, self.facts_of(index, &name, mapped)));
+            let facts = self.facts_of(index, &name, mapped);
+            if handled_as_remote(&name, facts.vendor, facts.product) {
+                // The program reads the Wii Remote itself: SDL's bare joystick of it would be a
+                // second pad, without a mapping.
+                continue;
+            }
+            found.push((index, facts));
         }
         let mut facts: Vec<PadFacts> = found.iter().map(|(_, facts)| facts.clone()).collect();
         pad_facts::link_xinput(&mut facts, &xinput_ids::slots().0);
@@ -518,6 +524,16 @@ impl SdlGamepadHub {
         }
         Ok(())
     }
+}
+
+/// Whether SDL's joystick is a Wii Remote the program reads itself (on Windows, through the
+/// remote's own HID device): by its ids, or by its name when SDL has no ids for it.
+fn handled_as_remote(name: &str, vendor: Option<u16>, product: Option<u16>) -> bool {
+    cfg!(windows)
+        && (vendor
+            .zip(product)
+            .is_some_and(|(vendor, product)| wiimote::is_remote(vendor, product))
+            || wiimote::windows_pair::is_remote_name(name))
 }
 
 /// The USB vendor, product and version SDL reports for the joystick at `index` (zeros when it
