@@ -180,7 +180,7 @@ fn draw_aim_test(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     let calibration = frame
         .input
         .bindings()
-        .gun_calibration(&config.raw_device)
+        .gun_calibration(config.calibration_key())
         .copied();
     let cut = overscan_cut(frame);
     let pads = [0, 1].map(|player| frame.input.assigned_pad(player).map(str::to_owned));

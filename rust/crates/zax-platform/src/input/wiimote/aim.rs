@@ -357,7 +357,16 @@ impl Tracker {
         acceleration: [f32; 3],
     ) -> Option<[Vec2; 4]> {
         let roll = self.roll.update(acceleration);
-        self.update(spots, roll)
+        // The camera counts its rows from the bottom (seen on hardware, 2026-12-05: the aim came
+        // out upside down): the spots are turned into a picture's rows, from the top.
+        let spots = spots.map(|spot| {
+            spot.map(|point| Point {
+                x: point.x,
+                // Around the camera's centre row (384).
+                y: 768_u16.saturating_sub(point.y),
+            })
+        });
+        self.update(&spots, roll)
     }
 
     /// The emitters of this frame, in camera coordinates, in the layout's order (see
