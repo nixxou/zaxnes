@@ -202,3 +202,25 @@ Three layers, each testable alone:
   download, `rusb` proposed) and the passthrough UI (adapter choice, SYNC, pairings, the
   Dolphin.ini file); a real `Dolphin.ini` to confirm the MAC/key byte order; Gunmote's settings
   files for the import; aim smoothing if the camera jitters on hardware.
+
+## IR study follow-up (2026-12-05, 312b6cce)
+
+The R&D branch `rd/ir-tracking` (worktree `wt-irtrack`, `docs/rd/COMPARATIF-VISEE-IR.md`) compared
+our aiming with OpenFIRE's and Gunmote's on a simulated camera. Applied here:
+
+- `aim::RollFilter`: the accelerometer's roll smoothed, readings far from 1 g left out;
+  `Tracker::follow(spots, acceleration)` uses it.
+- `aim::shape_roll`: with four spots the roll is read from the shape, the accelerometer only
+  picks among the possible orientations (it may be wrong by up to 45 degrees). A wrong sign of
+  the accelerometer's roll is therefore survived up to about 22 degrees of roll only: **the
+  sign is still to check on hardware** (aim with the remote turned 30 degrees).
+- `GunCalibration::apply_perspective`: the remote's four calibration corners solved as one
+  perspective (exact wherever the emitters sit in the screen's plane); other guns keep the
+  bilinear patch.
+- `aim::AimFilter` (one euro) on the remote's aim, option `irSmoothing` ("Steady the aim", on by
+  default), in both interfaces.
+- Measured on the real `Tracker` (bench 1, section 7): two emitters in view 4 to 9 mm RMS,
+  worst 36 mm; three in view 2 to 5 mm RMS.
+
+Not done: a three-point pose solve, lens undistortion (only worth it with an added lens), the
+real camera's field of view and noise (needs hardware).
