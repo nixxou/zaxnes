@@ -37,6 +37,12 @@ pub fn run(arguments: &[String]) -> i32 {
     // Before anything prints: `--help`, `--list-profiles`, import output and usage errors.
     zax_platform::console::attach_to_parent_console();
     let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
+    // Lot WIIMOTE: the program started again as administrator for the adapter's driver.
+    if let [first, rest @ ..] = arguments.as_slice() {
+        if *first == zax_platform::input::wiimote::passthrough::driver::ARGUMENT {
+            return zax_platform::input::wiimote::passthrough::driver::run_argument(rest);
+        }
+    }
     let options = match AppOptions::parse(&arguments) {
         Ok(mut options) => {
             options.system_locale = sys_locale::get_locale();

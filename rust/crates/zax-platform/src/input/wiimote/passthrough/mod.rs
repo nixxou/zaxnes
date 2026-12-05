@@ -6,6 +6,7 @@
 //! state machine and the link keys with Dolphin's file format. `usb` carries them to the adapter
 //! (the `nusb` library, approved by the owner on 2026-12-05); `host` turns its remotes into pads.
 
+pub mod driver;
 pub mod hci;
 pub mod host;
 pub mod link_keys;
