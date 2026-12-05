@@ -290,3 +290,28 @@ system's, left alone); the WinUSB install on a Bluetooth adapter is a transposit
 works on another device class; the byte order of Dolphin's link keys; the page was not seen on
 screen; the non-Windows stubs were not compiled here (the cross toolchains need their C
 environment). Not done: the console interface's page, Linux transports.
+
+## First run on hardware (2026-12-05): the Wii's own module in a Windows VM
+
+Owner's set-up: the Wii's Bluetooth module (057e:0305, BCM2045A) passed from a Linux host to the
+Windows VM, a Wii Remote (Nintendo address), a plain sensor bar for now (no 4-emitter kit at hand).
+
+- Windows could not start the module with its own Bluetooth driver (problem code 31): the USB
+  library did not list it. Fixed (`52c5ed3a`): the adapters come from the system's device list
+  (SetupAPI), whatever their state.
+- **The WinUSB install by the program worked** on it (the transposition from x360wheel-ffb), the
+  adapter came up, SYNC paired the remote, it reconnects on a button press with the stored key.
+- The remote refused every output report (acknowledgement error 3) and kept blinking: the reports
+  were padded to 22 bytes as Windows' HID path wants. Over Bluetooth each report has its own
+  length (`report::output_length`). Fixed: the start-up now completes (calibration read, status,
+  camera registers acknowledged with 0, data mode 0x37 streaming).
+- Seen and not understood: the input reports come with 0x00 as their HID header instead of 0xa1.
+  The stack takes both.
+- `ZAXNES_WIIMOTE_TRACE=<file>` writes every HCI command, event and ACL packet (it holds the link
+  keys): what found the two faults above.
+- Sensor bar mode hardened (`fc24872d`): ends chosen as the two furthest spots, one end out of
+  sight carried by the other, names carried from frame to frame; a hint when two spots are seen
+  with a four-emitter layout.
+
+Still to check on hardware: buttons in a game, the camera's spots and the aim with the bar, the
+roll sign, Dolphin taking the adapter with WinUSB.

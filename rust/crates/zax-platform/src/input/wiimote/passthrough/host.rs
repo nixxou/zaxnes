@@ -42,7 +42,12 @@ impl RemoteLink for UsbLink {
         self.asks
             .send(Ask::Hid {
                 handle: self.handle,
-                report: report.to_vec(),
+                // Over Bluetooth a report has its own length, not the HID path's padding.
+                report: report
+                    .first()
+                    .and_then(|id| report.get(..crate::input::wiimote::report::output_length(*id)))
+                    .unwrap_or(report)
+                    .to_vec(),
             })
             .is_ok()
     }
@@ -241,6 +246,10 @@ mod tests {
         // The pad's start-up reports go to the adapter, for its connection.
         let asks = remotes.take_asks();
         assert_ne!(0, asks.len());
+        // The lights' report as a remote takes it over Bluetooth: two bytes, no padding.
+        assert!(asks.iter().any(
+            |ask| matches!(ask, Ask::Hid { report, .. } if report.as_slice() == [0x11, 0x00])
+        ));
         assert!(asks
             .iter()
             .all(|ask| matches!(ask, Ask::Hid { handle: 7, .. })));

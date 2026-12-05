@@ -53,6 +53,23 @@ impl Space {
     }
 }
 
+/// The length an output report really has, its id counted: what a remote takes over Bluetooth.
+/// Windows' HID path wants every report padded to [`OUTPUT_REPORT_SIZE`]; a remote reached
+/// directly refuses a padded one (acknowledgement error 3, seen on hardware 2026-12-05).
+#[must_use]
+pub const fn output_length(id: u8) -> usize {
+    match id {
+        // The data mode: its flags and the mode.
+        0x12 => 3,
+        // A read: the address space, three bytes of address, two of size.
+        0x17 => 7,
+        // A write, and the speaker's data: the whole report.
+        0x16 | 0x18 => OUTPUT_REPORT_SIZE,
+        // Rumble, lights, the camera's two switches, the status request, the speaker's two.
+        _ => 2,
+    }
+}
+
 /// An output report, padded to [`OUTPUT_REPORT_SIZE`]. Its rumble bit is set when it is sent
 /// ([`with_rumble`]), every output report carrying it.
 #[must_use]

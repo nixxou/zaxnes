@@ -384,13 +384,43 @@ mod imp {
         }
     }
 
+    /// What goes to the adapter and comes from it, written to the file the environment variable
+    /// `ZAXNES_WIIMOTE_TRACE` names, for a bring-up on real hardware. It holds the link keys: a
+    /// file for the player's own eyes.
+    struct Trace {
+        file: Option<std::fs::File>,
+        start: std::time::Instant,
+    }
+
+    impl Trace {
+        fn open() -> Self {
+            Self {
+                file: std::env::var_os("ZAXNES_WIIMOTE_TRACE")
+                    .and_then(|path| std::fs::File::create(path).ok()),
+                start: std::time::Instant::now(),
+            }
+        }
+
+        fn line(&mut self, what: &str, bytes: &[u8]) {
+            use std::io::Write;
+            let Some(file) = &mut self.file else {
+                return;
+            };
+            let hex: Vec<String> = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+            let millis = self.start.elapsed().as_millis();
+            let _ = writeln!(file, "{millis:>8} {what} {}", hex.join(" "));
+        }
+    }
+
     /// Sends what the stack has ready; the error of the first transfer that fails.
     fn send(
         stack: &mut Stack,
+        trace: &mut Trace,
         interface: &Interface,
         acl_out: &mut Endpoint<Bulk, Out>,
     ) -> Result<(), String> {
         for command in stack.take_commands() {
+            trace.line("cmd >", &command);
             interface
                 .control_out(
                     ControlOut {
@@ -407,6 +437,7 @@ mod imp {
                 .map_err(|error| error.to_string())?;
         }
         for packet in stack.take_acl() {
+            trace.line("acl >", &packet);
             acl_out
                 .transfer_blocking(Buffer::from(packet), SEND)
                 .status
@@ -437,8 +468,9 @@ mod imp {
         stop: &AtomicBool,
     ) {
         let mut stack = Stack::new(keys);
+        let mut trace = Trace::open();
         let broken = loop {
-            if let Err(why) = send(&mut stack, interface, &mut acl_out) {
+            if let Err(why) = send(&mut stack, &mut trace, interface, &mut acl_out) {
                 break Some(why);
             }
             let events = stack.take_events();
@@ -450,8 +482,14 @@ mod imp {
                 break None;
             }
             match woken.recv_timeout(LOOK) {
-                Ok(Wake::Event(packet)) => stack.feed_event(&packet),
-                Ok(Wake::Acl(packet)) => stack.feed_acl(&packet),
+                Ok(Wake::Event(packet)) => {
+                    trace.line("evt <", &packet);
+                    stack.feed_event(&packet);
+                }
+                Ok(Wake::Acl(packet)) => {
+                    trace.line("acl <", &packet);
+                    stack.feed_acl(&packet);
+                }
                 Ok(Wake::Ask(Ask::Sync)) => stack.sync(),
                 Ok(Wake::Ask(Ask::Hid { handle, report })) => stack.send_hid(handle, &report),
                 Ok(Wake::Broken(why)) => break Some(why),

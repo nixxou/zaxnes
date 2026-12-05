@@ -320,7 +320,9 @@ impl Stack {
             .find(|link| link.handle == handle)
             .and_then(|link| link.channels.iter().find(|channel| channel.local == cid))
             .is_some_and(|channel| channel.psm == PSM_DATA);
-        if let (true, Some((&HID_INPUT, report))) = (data_channel, payload.split_first()) {
+        // The header of an input report is 0xa1; the remote tried on hardware (2026-12-05, the
+        // Wii's own module) sent 0x00 in its place, for a reason not understood: both are taken.
+        if let (true, Some((&(HID_INPUT | 0x00), report))) = (data_channel, payload.split_first()) {
             self.events.push(StackEvent::HidInput {
                 handle,
                 report: report.to_vec(),
