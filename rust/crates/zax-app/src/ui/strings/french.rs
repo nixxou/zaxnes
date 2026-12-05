@@ -873,6 +873,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("notice.aim.raw_any", "pistolet ou souris RawInput"),
     ("notice.aim.raw", "pistolet {0}"),
     ("notice.aim.stick", "stick de {0}"),
+    ("notice.pad.unplugged", "La manette du joueur {0} est partie : jeu en pause. Reprenez quand elle est revenue."),
     ("notice.pad.plugged", "Manette {0} branchée \u{b7} joue J{1}"),
     ("setting.input.emulated_menu_button", "Menu = Select + Start"),
     ("setting.input.touch_pad", "Pad tactile"),

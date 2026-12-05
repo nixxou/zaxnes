@@ -1003,9 +1003,14 @@ impl Running {
         // Lot CONTROLLER: the game pauses when the pad of a player is unplugged, if asked.
         for event in self.source.take_pad_events() {
             match event {
-                crate::input::PadEvent::Unplugged { .. } => {
+                crate::input::PadEvent::Unplugged { player, .. } => {
                     if self.source.bindings().pause_on_unplug() {
                         self.host.enqueue(Command::Pause, CommandArgs::default());
+                        // A game that stops without a word looks frozen (owner, 2026-12-05).
+                        if self.host.current_game_id().is_some() {
+                            let text = crate::input::port_notices::unplugged_notice(player);
+                            self.host.show_notification(&text, false);
+                        }
                     }
                 }
                 // P3: a pad that starts playing a player is announced; not the ones already

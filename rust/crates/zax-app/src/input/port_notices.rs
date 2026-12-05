@@ -83,6 +83,15 @@ pub fn ports_notice(title: &str, aims: &[Option<AimDevice>; 2]) -> Option<String
     })
 }
 
+/// The notice of the game paused because the pad of `player` (0 or 1) was unplugged.
+#[must_use]
+pub fn unplugged_notice(player: usize) -> String {
+    strings::format(
+        &strings::get("notice.pad.unplugged"),
+        &[&(player + 1).to_string()],
+    )
+}
+
 /// The notice of the pad `name` that starts playing `player` (0 or 1).
 #[must_use]
 pub fn pad_notice(name: &str, player: usize) -> String {

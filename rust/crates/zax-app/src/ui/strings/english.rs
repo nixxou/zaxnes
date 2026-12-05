@@ -931,6 +931,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("notice.aim.raw_any", "RawInput gun or mouse"),
     ("notice.aim.raw", "gun {0}"),
     ("notice.aim.stick", "stick of {0}"),
+    ("notice.pad.unplugged", "The pad of player {0} is gone: game paused. Resume when it is back."),
     ("notice.pad.plugged", "Controller {0} plugged in \u{b7} plays P{1}"),
     ("setting.input.emulated_menu_button", "Menu = Select + Start"),
     ("setting.input.touch_pad", "Touch pad"),
