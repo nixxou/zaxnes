@@ -540,6 +540,9 @@ fn read_zappers(root: &Map<String, Value>, bindings: &mut InputBindings) {
             bindings.set_gun_calibration(device, GunCalibration::read(node));
         }
     }
+    if let Some(node) = root.get("wiimotePassthrough") {
+        bindings.set_passthrough(crate::input::wiimote_passthrough::PassthroughConfig::read(node));
+    }
 }
 
 fn write_zappers(root: &mut Map<String, Value>, bindings: &InputBindings) {
@@ -553,6 +556,10 @@ fn write_zappers(root: &mut Map<String, Value>, bindings: &InputBindings) {
         calibrations.insert(device.to_owned(), calibration.write());
     }
     root.insert("gunCalibrations".to_owned(), Value::Object(calibrations));
+    root.insert(
+        "wiimotePassthrough".to_owned(),
+        bindings.passthrough().write(),
+    );
 }
 
 /// Changes over a base set: a target emptied is written as an empty text.

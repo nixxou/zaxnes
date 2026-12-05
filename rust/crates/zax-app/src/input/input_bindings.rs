@@ -88,6 +88,8 @@ pub struct InputBindings {
     zappers_saved: bool,
     /// The calibration of each gun that reports a point of the screen, by its device path.
     gun_calibrations: Vec<(String, GunCalibration)>,
+    /// The Wii Remotes' Bluetooth passthrough: its settings and its pairings (lot WIIMOTE).
+    passthrough: super::wiimote_passthrough::PassthroughConfig,
     structure_revision: u64,
     device: DeviceDefaults,
 }
@@ -164,6 +166,7 @@ impl InputBindings {
             zappers: [ZapperConfig::default(), ZapperConfig::default()],
             zappers_saved: false,
             gun_calibrations: Vec::new(),
+            passthrough: super::wiimote_passthrough::PassthroughConfig::default(),
             structure_revision: 0,
             device: DeviceDefaults::Standard,
         }
@@ -1003,6 +1006,20 @@ impl InputBindings {
         self.gun_calibrations
             .iter()
             .map(|(id, calibration)| (id.as_str(), calibration))
+    }
+
+    /// The Wii Remotes' Bluetooth passthrough: its settings and its pairings.
+    #[must_use]
+    pub const fn passthrough(&self) -> &super::wiimote_passthrough::PassthroughConfig {
+        &self.passthrough
+    }
+
+    /// Sets the passthrough.
+    pub fn set_passthrough(&mut self, passthrough: super::wiimote_passthrough::PassthroughConfig) {
+        if self.passthrough != passthrough {
+            self.passthrough = passthrough;
+            self.structure_revision += 1;
+        }
     }
 
     /// Gives the gun `device` its calibration, or takes it away.

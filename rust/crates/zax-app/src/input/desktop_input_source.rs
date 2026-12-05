@@ -41,6 +41,8 @@ pub struct DesktopInputSource {
     consumed_keys: Vec<i32>,
     last_pointer: [f32; 2],
     has_pointer: bool,
+    /// What opens the Wii Remotes' Bluetooth adapter and keeps its pairings (lot WIIMOTE).
+    pub passthrough: super::wiimote_passthrough::PassthroughRunner,
     /// Whether the interface has the keyboard (a text field has focus), so that no action is
     /// read from it.
     pub keyboard_captured_by_ui: bool,
@@ -79,6 +81,7 @@ impl DesktopInputSource {
             consumed_keys: Vec::new(),
             last_pointer: [0.0, 0.0],
             has_pointer: false,
+            passthrough: super::wiimote_passthrough::PassthroughRunner::default(),
             keyboard_captured_by_ui: false,
             pointer_over_ui: false,
             render_target_size: [1.0, 1.0],
@@ -328,6 +331,12 @@ impl DesktopInputSource {
         self.pads.update(&*hub, &mut self.bindings, real_seconds);
         self.pads.apply_lights(hub, &self.bindings);
         self.follow_ir_cameras(hub);
+        if let Some(keys) = self.passthrough.follow(self.bindings.passthrough(), hub) {
+            let mut passthrough = self.bindings.passthrough().clone();
+            passthrough.keys = keys;
+            self.bindings.set_passthrough(passthrough);
+            self.flush_changes();
+        }
         let hub: &dyn GamepadHub = hub;
         // A capture consumes the sample: no action and no command is produced from the command
         // that is being captured (REQ-INP-047, DEC-08-2).

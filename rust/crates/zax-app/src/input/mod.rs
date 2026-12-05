@@ -23,6 +23,7 @@ pub mod raw_names;
 pub mod press_tracker;
 pub mod rebinding_session;
 pub mod routing;
+pub mod wiimote_passthrough;
 pub mod zapper;
 pub mod zapper_aim;
 pub mod zapper_config;
