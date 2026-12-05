@@ -256,6 +256,20 @@ fn around(visible: &[Vec2]) -> Option<[Vec2; 4]> {
     apart.then_some(spots)
 }
 
+/// The roll of four named emitters: the direction from the left ones to the right ones.
+fn named_roll(layout: Layout, named: [Vec2; 4]) -> f32 {
+    let across = match layout {
+        // Top left to top right, and bottom left to bottom right.
+        Layout::Square | Layout::Bar => [
+            named[1][0] - named[0][0] + named[3][0] - named[2][0],
+            named[1][1] - named[0][1] + named[3][1] - named[2][1],
+        ],
+        // Left to right.
+        Layout::Diamond => [named[1][0] - named[3][0], named[1][1] - named[3][1]],
+    };
+    across[1].atan2(across[0])
+}
+
 fn rotate(point: Vec2, centre: Vec2, angle: f32) -> Vec2 {
     let (sin, cos) = angle.sin_cos();
     let (dx, dy) = (point[0] - centre[0], point[1] - centre[1]);
@@ -290,6 +304,9 @@ pub struct Tracker {
     seen: usize,
     /// The accelerometer's roll, steadied ([`Tracker::follow`]).
     roll: RollFilter,
+    /// How many frames in a row the roll given was more than three eighths of a turn away from
+    /// the roll of the shape followed.
+    against: u32,
 }
 
 impl Tracker {
@@ -301,6 +318,7 @@ impl Tracker {
             last: None,
             seen: 0,
             roll: RollFilter { roll: None },
+            against: 0,
         }
     }
 
@@ -330,7 +348,8 @@ impl Tracker {
     /// The emitters of this frame, in camera coordinates, in the layout's order (see
     /// [`emitter_frame`]); none when too few are seen. `roll` straightens the spots before they
     /// are named; with four spots it only has to be right within an eighth of a turn, the shape
-    /// of the spots gives the rest. A bar gives its two spots, left then right, twice.
+    /// of the spots gives the rest, and only when the emitters come into view: while they are
+    /// followed, the roll of the last frame's shape is the reference ([`Self::reference_roll`]). A bar gives its two spots, left then right, twice.
     pub fn update(&mut self, spots: &[Option<Point>; 4], roll: f32) -> Option<[Vec2; 4]> {
         let visible: Vec<Vec2> = spots
             .iter()
@@ -364,8 +383,35 @@ impl Tracker {
         Some([left, right, left, right])
     }
 
+    /// The roll the naming starts from. While the emitters are followed it is the roll of the
+    /// last frame's shape: the names carry on from frame to frame whatever the accelerometer
+    /// says, so that a remote turned far over, or an accelerometer read the wrong way round,
+    /// keeps its names. `given` (the accelerometer's) is used when the emitters come into view,
+    /// and again when it has said for half a second that the shape is followed upside down.
+    fn reference_roll(&mut self, given: f32) -> f32 {
+        /// Frames of disagreement before the roll given is believed (the remote reports a
+        /// hundred times a second).
+        const PATIENCE: u32 = 50;
+        let Some(kept) = self.last.map(|last| named_roll(self.layout, last)) else {
+            self.against = 0;
+            return given;
+        };
+        if turn_between(kept, given).abs() > 0.75 * std::f32::consts::PI {
+            self.against += 1;
+        } else {
+            self.against = 0;
+        }
+        if self.against > PATIENCE {
+            self.against = 0;
+            given
+        } else {
+            kept
+        }
+    }
+
     /// Four spots named by their place around their centre once straightened.
-    fn name_four(&self, visible: &[Vec2], roll: f32) -> [Vec2; 4] {
+    fn name_four(&mut self, visible: &[Vec2], roll: f32) -> [Vec2; 4] {
+        let roll = self.reference_roll(roll);
         let roll = shape_roll(self.layout, visible, roll).unwrap_or(roll);
         let centre = centroid(visible);
         let straight: Vec<Vec2> = visible
@@ -827,6 +873,64 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A rectangle of two short bars around the camera's centre, turned by `degrees`.
+    fn turned_bars(degrees: f32) -> [Vec2; 4] {
+        [
+            [462.0, 234.0],
+            [562.0, 234.0],
+            [462.0, 534.0],
+            [562.0, 534.0],
+        ]
+        .map(|point| rotate(point, [512.0, 384.0], degrees.to_radians()))
+    }
+
+    fn named_as(tracker: &mut Tracker, shape: [Vec2; 4], roll: f32) -> bool {
+        let shuffled = [shape[2], shape[0], shape[3], shape[1]];
+        let named = tracker
+            .update(&spots_of(shuffled), roll)
+            .unwrap_or([[0.0; 2]; 4]);
+        named
+            .iter()
+            .zip(shape)
+            .all(|(found, expected)| close(*found, expected, 1.5))
+    }
+
+    #[test]
+    fn the_names_carry_on_whatever_the_accelerometer_says() {
+        // Turned little by little, the roll given staying flat, then read the wrong way round.
+        let mut tracker = Tracker::new(Layout::Square);
+        for step in 0..=60 {
+            let real = 2.0 * f32::from(u8::try_from(step).unwrap_or(0));
+            assert!(
+                named_as(&mut tracker, turned_bars(real), 0.0),
+                "flat, at {real}"
+            );
+        }
+        let mut tracker = Tracker::new(Layout::Square);
+        for step in 0..=30 {
+            let real = 2.0 * f32::from(u8::try_from(step).unwrap_or(0));
+            let given = (-real).to_radians();
+            assert!(
+                named_as(&mut tracker, turned_bars(real), given),
+                "inverted, at {real}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_shape_followed_upside_down_is_put_right() {
+        let mut tracker = Tracker::new(Layout::Square);
+        let shape = turned_bars(10.0);
+        // The emitters come into view with a roll half a turn out: named upside down.
+        assert!(!named_as(&mut tracker, shape, 190.0_f32.to_radians()));
+        // The accelerometer then says so for half a second.
+        let mut right = false;
+        for _ in 0..60 {
+            right = named_as(&mut tracker, shape, 10.0_f32.to_radians());
+        }
+        assert!(right);
     }
 
     #[test]

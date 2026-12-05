@@ -207,6 +207,62 @@ impl RawDevices for LiveRawDevices<'_> {
     }
 }
 
+/// How a Wii Remote's aim left the emitters' sight (lot WIIMOTE): going out of the screen, the
+/// Zapper is away at once (the games' reload gesture); lost on the way, a hand or a reflection
+/// in front of the camera, the last aim is held a moment first.
+#[derive(Debug, Clone, Copy, Default)]
+struct Departure {
+    /// The last aim, as a share of the zone, and its speed in zones a second.
+    last: Option<([f32; 2], [f32; 2])>,
+    /// Seconds since the emitters were lost; none while they are seen.
+    lost_for: Option<f32>,
+    /// Whether the aim was leaving the screen when they were lost.
+    leaving: bool,
+}
+
+impl Departure {
+    /// How long an aim lost on the way is held, seconds.
+    const HOLD: f32 = 0.3;
+    /// How far ahead the aim is carried to tell whether it was leaving, seconds.
+    const AHEAD: f32 = 0.15;
+
+    /// The emitters are seen: the aim is `share`, `seconds` after the last frame.
+    fn seen(&mut self, share: [f32; 2], seconds: f32) {
+        let seconds = seconds.clamp(0.001, 0.1);
+        let speed = match (self.last, self.lost_for) {
+            (Some((before, speed)), None) => [0, 1].map(|axis| {
+                // Half of the new speed: one noisy frame does not decide.
+                speed[axis] + 0.5 * ((share[axis] - before[axis]) / seconds - speed[axis])
+            }),
+            _ => [0.0, 0.0],
+        };
+        self.last = Some((share, speed));
+        self.lost_for = None;
+        self.leaving = false;
+    }
+
+    /// The emitters are not seen this frame, `seconds` after the last one.
+    fn lost(&mut self, seconds: f32) {
+        let Some(lost_for) = self.lost_for else {
+            self.lost_for = Some(0.0);
+            self.leaving = self.last.is_none_or(|(share, speed)| {
+                (0..2).any(|axis| {
+                    let ahead = share[axis] + speed[axis] * Self::AHEAD;
+                    !(0.0..=1.0).contains(&ahead)
+                })
+            });
+            return;
+        };
+        self.lost_for = Some(lost_for + seconds.clamp(0.0, 0.1));
+    }
+
+    /// Whether the Zapper is away from the screen.
+    fn away(&self) -> bool {
+        self.lost_for
+            .is_some_and(|lost_for| self.leaving || lost_for >= Self::HOLD)
+    }
+}
+
 /// The aim's state from frame to frame: the RawInput reader, started the first time it is
 /// wanted, and the sight of each port's Zapper.
 #[derive(Debug, Default)]
@@ -220,6 +276,8 @@ pub struct ZapperAimer {
     trackers: [Option<Tracker>; 3],
     /// What steadies each port's Wii Remote aim.
     filters: [AimFilter; 2],
+    /// Each port's Wii Remote aim as it left the emitters' sight.
+    departures: [Departure; 2],
 }
 
 impl ZapperAimer {
@@ -324,6 +382,8 @@ impl ZapperAimer {
             AimMode::StickAbsolute | AimMode::StickRelative => self.aim_stick(port, config, frame),
             AimMode::WiiRemote => self.aim_remote(port, config, calibration, frame),
         };
+        // A remote whose camera lost the emitters aims away from the screen.
+        let away = config.mode == AimMode::WiiRemote && self.departures[port].away();
         let actions = config.actions();
         let mut any = |triggers: &[TriggerBinding]| {
             triggers
@@ -333,7 +393,7 @@ impl ZapperAimer {
         ZapperAim {
             target,
             trigger: any(&actions.trigger),
-            offscreen: any(&actions.offscreen),
+            offscreen: away || any(&actions.offscreen),
             sight: config.sight && config.mode != AimMode::System,
         }
     }
@@ -417,7 +477,9 @@ impl ZapperAimer {
     }
 
     /// The Wii Remote's camera: the emitter frame is the window, or the gun calibration takes it
-    /// to the screen. A frame where too few emitters are seen keeps the last aim.
+    /// to the screen. A frame where too few emitters are seen keeps the last aim; the Zapper is
+    /// then away from the screen at once when the aim was leaving it, after a short while
+    /// otherwise ([`Departure`]).
     fn aim_remote(
         &mut self,
         port: usize,
@@ -446,9 +508,11 @@ impl ZapperAimer {
                 None => share,
             };
             self.sights[port] = Some(share);
-        } else if let Some(filter) = self.filters.get_mut(port) {
+            self.departures[port].seen(share, frame.seconds);
+        } else {
             // The emitters were lost: the aim that comes back is taken as it is.
-            filter.reset();
+            self.filters[port].reset();
+            self.departures[port].lost(frame.seconds);
         }
         let share = *self.sights[port].get_or_insert([0.5, 0.5]);
         AimTarget::Pointer([share[0] * frame.size[0], share[1] * frame.size[1]])

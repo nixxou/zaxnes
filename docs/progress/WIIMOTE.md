@@ -237,3 +237,26 @@ edge. Our "Square" setting already is that layout; what was missing is the guide
   calibration; button "Where to put the emitters" next to the layout (desktop), a row on the
   console interface.
 - Test `the_placement_guide_marks_where_the_emitters_go`. Not seen on a real screen yet.
+
+## Tracking plan from the IR study (2026-12-05)
+
+Owner-approved plan, lots on `feat/wiimote`:
+
+1. **Naming by continuity** (done): `Tracker::reference_roll`, the roll of the last frame's shape
+   is the reference while the emitters are followed; the accelerometer only decides when they
+   come into view, and again after half a second of saying the shape is upside down (more than
+   three eighths of a turn away). An inverted accelerometer sign then holds to about 67 degrees
+   of roll once followed (22 before). Still wrong: emitters coming into view with the remote
+   rolled 22 to 67 degrees and an inverted sign (a quarter-turn misnaming that nothing corrects)
+   - the hardware check of the sign stays the first test.
+2. **Off screen** (done): `Departure` in `zapper_aim.rs`. Emitters lost while the aim was leaving
+   the screen (carried 0.15 s ahead): the Zapper is `offscreen` at once; lost otherwise: the aim
+   is held 0.3 s, then off screen. Values chosen by judgement.
+3. Extended IR mode (spot sizes) and reflection rejection: to do; real check needs hardware.
+4. Optional centre shot in the calibration: to do; worth to confirm on hardware.
+5. Three-point pose solve: after the real camera's focal length is measured.
+6. Passthrough, complete: USB transport with `nusb` (as the owner's x360wheel-ffb does; download
+   awaits his OK), a built-in "install / restore WinUSB" button by SetupAPI with the inbox
+   `winusb.inf` (same project, `src/winusb.rs`), Zadig as a fallback, pairings UI, Dolphin.ini.
+7. Linux transports (hidraw, passthrough): only if the owner wants it. Android dropped
+   (owner, 2026-12-05: emitters around a handheld's screen are not a realistic use).

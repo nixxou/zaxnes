@@ -307,3 +307,53 @@ fn the_placement_guide_marks_where_the_emitters_go() {
     model.leave_fullscreen();
     assert!(!model.fullscreen());
 }
+
+/// One frame of a remote that sees `spots`, through the aimer.
+fn sampled(
+    aimer: &mut ZapperAimer,
+    config: &ZapperConfig,
+    spots: [(u16, u16); 4],
+) -> zax_app::input::zapper_aim::ZapperAim {
+    let mut remote = TestRemote::ready();
+    remote.show(0, spots);
+    let hub = OneRemote(vec![Box::new(remote)]);
+    aimer.sample_with(0, config, None, &frame(&hub), &mut NoRawDevices)
+}
+
+/// The camera sees nothing: every spot at the protocol's "none".
+const NOTHING: [(u16, u16); 4] = [(1023, 1023); 4];
+
+/// A remote swept out of the screen is away at once (the reload gesture); one whose camera is
+/// hidden while it aims at the middle holds its aim a moment first.
+#[test]
+fn a_remote_that_loses_the_emitters_is_away_from_the_screen() {
+    let config = remote_zapper();
+    let across = |left: u16| {
+        [
+            (left, 234),
+            (left + 400, 234),
+            (left, 534),
+            (left + 400, 534),
+        ]
+    };
+
+    let mut aimer = ZapperAimer::default();
+    for left in [312, 212, 112] {
+        assert!(!sampled(&mut aimer, &config, across(left)).offscreen);
+    }
+    assert!(sampled(&mut aimer, &config, NOTHING).offscreen);
+    // Back in view: on the screen again.
+    assert!(!sampled(&mut aimer, &config, across(312)).offscreen);
+
+    let mut aimer = ZapperAimer::default();
+    for _ in 0..3 {
+        assert!(!sampled(&mut aimer, &config, across(312)).offscreen);
+    }
+    for _ in 0..10 {
+        assert!(!sampled(&mut aimer, &config, NOTHING).offscreen);
+    }
+    for _ in 0..15 {
+        let _ = sampled(&mut aimer, &config, NOTHING);
+    }
+    assert!(sampled(&mut aimer, &config, NOTHING).offscreen);
+}
