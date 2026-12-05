@@ -315,3 +315,9 @@ Windows VM, a Wii Remote (Nintendo address), a plain sensor bar for now (no 4-em
 
 Still to check on hardware: buttons in a game, the camera's spots and the aim with the bar, the
 roll sign, Dolphin taking the adapter with WinUSB.
+
+**2026-12-05, owner on hardware, 7fd92989:** after a new calibration the aim with the sensor bar
+"seems to work well" (passthrough on the Wii's module, test screen). Two faults fixed on the way:
+the aim test read a gun's calibration instead of the remote's, and the camera counts its rows from
+the bottom (`Tracker::follow` turns them over). Not yet checked: a game, the roll at 30 degrees,
+Dolphin with the adapter in WinUSB, the Windows HID path, a four-emitter layout.
