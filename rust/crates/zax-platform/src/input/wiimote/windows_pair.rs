@@ -57,6 +57,13 @@ pub fn is_remote_name(name: &str) -> bool {
     name.starts_with("Nintendo RVL-CNT-01")
 }
 
+/// Whether a device found is a Wii Remote: by its name, or, while the name is not known yet
+/// (the first time a device answers), by its class of device.
+#[must_use]
+pub fn is_remote(name: &str, class: u32) -> bool {
+    is_remote_name(name) || (name.is_empty() && matches!(class, 0x00_2504 | 0x00_0508))
+}
+
 /// The PIN of a SYNC pairing: the adapter's address, lowest byte first.
 #[must_use]
 pub const fn sync_pin(adapter: Address) -> [u8; 6] {
@@ -102,7 +109,7 @@ mod stub {
 
 #[cfg(windows)]
 mod imp {
-    use super::{is_remote_name, sync_pin, Address, How, Known, Round};
+    use super::{is_remote, is_remote_name, sync_pin, Address, How, Known, Round};
     use windows_sys::core::{BOOL, GUID};
     use windows_sys::Win32::Devices::Bluetooth::{
         BluetoothAuthenticateDevice, BluetoothAuthenticateDeviceEx, BluetoothFindDeviceClose,
@@ -127,6 +134,33 @@ mod imp {
 
     /// One inquiry lasts this many times 1.28 s.
     const INQUIRY_LENGTH: u8 = 2;
+
+    /// Writes what the search sees to the file of `ZAXNES_WIIMOTE_TRACE`, when it is set.
+    fn trace(line: &str) {
+        use std::io::Write;
+        let Some(path) = std::env::var_os("ZAXNES_WIIMOTE_TRACE") else {
+            return;
+        };
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+        {
+            let _ = writeln!(file, "pair {line}");
+        }
+    }
+
+    fn trace_device(what: &str, info: &BLUETOOTH_DEVICE_INFO) {
+        trace(&format!(
+            "{what} {} name={:?} class={:06x} connected={} remembered={} authenticated={}",
+            super::display(written(info.Address)),
+            name_of(info),
+            info.ulClassofDevice,
+            info.fConnected,
+            info.fRemembered,
+            info.fAuthenticated
+        ));
+    }
 
     fn size_of_u32<T>() -> u32 {
         u32::try_from(std::mem::size_of::<T>()).unwrap_or(u32::MAX)
@@ -274,7 +308,9 @@ mod imp {
     pub fn round(recent: &[Address]) -> Option<Round> {
         let radio = Radio::first()?;
         let adapter = radio.address()?;
+        trace(&format!("round, adapter {}", super::display(adapter)));
         for info in radio.devices(false) {
+            trace_device("known", &info);
             let address = written(info.Address);
             if is_remote_name(&name_of(&info))
                 && info.fConnected == 0
@@ -289,11 +325,14 @@ mod imp {
         }
         let mut round = Round::default();
         for mut info in radio.devices(true) {
-            if !is_remote_name(&name_of(&info)) {
+            trace_device("found", &info);
+            if !is_remote(&name_of(&info), info.ulClassofDevice) {
                 continue;
             }
             let address = written(info.Address);
-            match link(&radio, &mut info, adapter, address) {
+            let linked = link(&radio, &mut info, adapter, address);
+            trace(&format!("link {linked:?}"));
+            match linked {
                 Ok(how) => round.linked.push((address, how)),
                 Err(code) => round.failed = Some((address, code)),
             }
@@ -348,7 +387,11 @@ mod imp {
     ) -> Result<How, u32> {
         let kept = [adapter, remote]
             .into_iter()
-            .any(|address| authenticate(radio, info, sync_pin(address)) == 0);
+            .any(|address| {
+                let code = authenticate(radio, info, sync_pin(address));
+                trace(&format!("authenticate {code}"));
+                code == 0
+            });
         // SAFETY: `info` is a whole structure and the service id a constant.
         let code = unsafe {
             BluetoothSetServiceState(
@@ -444,5 +487,8 @@ mod tests {
         assert!(is_remote_name("Nintendo RVL-CNT-01-TR"));
         assert!(!is_remote_name("Nintendo RVL-WBC-01"));
         assert!(!is_remote_name("Keyboard"));
+        assert!(is_remote("", 0x00_2504));
+        assert!(!is_remote("Keyboard", 0x00_2504));
+        assert!(!is_remote("", 0x00_2540));
     }
 }
