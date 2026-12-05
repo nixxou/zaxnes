@@ -102,6 +102,30 @@ impl PassthroughConfig {
     }
 }
 
+/// Forgets the remote `address`: it leaves the pairings kept (Dolphin's file too, when it is
+/// shared) and the adapter starts again without it.
+pub fn forget(config: &mut PassthroughConfig, address: Address, runner: &mut PassthroughRunner) {
+    let mut keys = config.starting_keys();
+    keys.retain(|(kept, _)| *kept != address);
+    if let Err(error) = config.write_dolphin(&keys) {
+        runner.error = Some(error);
+    }
+    config.keys = keys;
+    runner.retry();
+}
+
+/// Dolphin's configuration file where it usually is, when it is there.
+#[must_use]
+pub fn find_dolphin_ini() -> Option<String> {
+    let under = |variable: &str, folders: &[&str]| {
+        let mut path = std::path::PathBuf::from(std::env::var_os(variable)?);
+        path.extend(folders);
+        path.extend(["Dolphin Emulator", "Config", "Dolphin.ini"]);
+        path.is_file().then(|| path.to_string_lossy().into_owned())
+    };
+    under("USERPROFILE", &["Documents"]).or_else(|| under("APPDATA", &[]))
+}
+
 /// A driver action in progress, or its report.
 #[derive(Debug)]
 enum DriverJob {
@@ -117,6 +141,8 @@ pub struct PassthroughRunner {
     /// Why the adapter could not be opened, or the pairings not written to Dolphin's file.
     error: Option<String>,
     driver: Option<DriverJob>,
+    /// The SYNC button was pressed: asked of the adapter at the next frame.
+    sync_asked: bool,
 }
 
 impl PassthroughRunner {
@@ -156,6 +182,9 @@ impl PassthroughRunner {
             }
             Some(_) => {}
         }
+        if std::mem::take(&mut self.sync_asked) {
+            hub.sync_passthrough();
+        }
         let keys = hub.take_passthrough_keys()?;
         if let Err(error) = config.write_dolphin(&keys) {
             self.error = Some(error);
@@ -167,6 +196,11 @@ impl PassthroughRunner {
     #[must_use]
     pub fn error(&self) -> Option<&str> {
         self.error.as_deref()
+    }
+
+    /// The SYNC button: the remotes whose own SYNC button is pressed are paired.
+    pub const fn ask_sync(&mut self) {
+        self.sync_asked = true;
     }
 
     /// Tries the adapter again at the next frame (the player plugged it back in, or closed

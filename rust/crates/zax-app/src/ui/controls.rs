@@ -850,6 +850,10 @@ pub struct ControlsModel {
     pub calibration: Option<CalibrationFlow>,
     /// The fullscreen aim test in progress.
     pub aim_test: Option<AimTest>,
+    /// The Bluetooth adapters listed for the passthrough's page; none: to be listed.
+    pub adapters: Option<Vec<zax_platform::input::wiimote::passthrough::AdapterInfo>>,
+    /// A driver action ran since the adapters were listed.
+    pub adapters_stale: bool,
     /// The fullscreen guide that shows where the IR emitters of a layout go.
     pub emitter_guide: Option<crate::input::zapper_config::IrLayout>,
     /// What the search box of the shortcuts holds.
