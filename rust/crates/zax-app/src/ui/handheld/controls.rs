@@ -19,6 +19,7 @@
 //! ends it is not a press of the screen.
 
 use zax_platform::input::raw_mouse::RawMouseInfo;
+use zax_platform::input::wiimote::passthrough::{link_keys, AdapterInfo};
 use zax_platform::input::{GamepadDevice, PhysicalControl};
 
 use super::pad::PadButton;
@@ -194,6 +195,16 @@ pub enum RowId {
     IrSmoothing,
     /// The guide that shows where the IR emitters go.
     EmitterGuide,
+    /// The Bluetooth adapter of the Wii Remotes' passthrough.
+    PassAdapter,
+    /// The adapter's driver: put on, or given back to Windows.
+    PassDriver,
+    /// Whether the adapter is used.
+    PassEnabled,
+    /// The adapter's SYNC button, and what it is doing.
+    PassSync,
+    /// Dolphin's file whose pairings are shared.
+    PassDolphin,
     /// The horizontal (0) or vertical (1) axis.
     Axis(usize),
     /// The inversion of an axis.
@@ -595,6 +606,68 @@ impl ControlsScreen {
         None
     }
 
+    /// The adapters of the passthrough's rows: listed when first shown and after a driver action.
+    fn refresh_adapters(&mut self, frame: &UiFrame<'_>) {
+        if frame.input.passthrough.driver_running() {
+            self.model.adapters_stale = true;
+        } else if std::mem::take(&mut self.model.adapters_stale) {
+            self.model.adapters = None;
+        }
+        if self.page == Page::Players && self.model.adapters.is_none() {
+            self.model.adapters = Some(zax_platform::input::wiimote::passthrough::usb::list());
+        }
+    }
+
+    /// A on a row of the passthrough: the driver put on or taken off, SYNC, Dolphin's file taken
+    /// where it was found or let go.
+    fn pass_row(&mut self, id: &RowId, frame: &mut UiFrame<'_>) {
+        let mut config = frame.input.bindings().passthrough().clone();
+        match id {
+            RowId::PassDriver => {
+                let adapters = self.model.adapters.clone().unwrap_or_default();
+                if let Some(adapter) = adapters.iter().find(|a| a.key() == config.adapter) {
+                    let action = if adapter.ready() { "restore" } else { "install" };
+                    frame.input.passthrough.start_driver(action, &adapter.key());
+                }
+            }
+            RowId::PassSync => frame.input.passthrough.ask_sync(),
+            RowId::PassDolphin => {
+                config.dolphin_ini = if config.dolphin_ini.is_empty() {
+                    crate::input::wiimote_passthrough::find_dolphin_ini().unwrap_or_default()
+                } else {
+                    String::new()
+                };
+            }
+            _ => {}
+        }
+        frame
+            .input
+            .edit(|bindings, _, _| bindings.set_passthrough(config));
+    }
+
+    /// Left and Right on a row of the passthrough: the adapter chosen, whether it is used.
+    fn step_passthrough(&mut self, id: &RowId, forward: bool, frame: &mut UiFrame<'_>) {
+        let mut config = frame.input.bindings().passthrough().clone();
+        match id {
+            RowId::PassAdapter => {
+                let mut keys = vec![String::new()];
+                keys.extend(self.model.adapters.iter().flatten().map(AdapterInfo::key));
+                let index = keys
+                    .iter()
+                    .position(|key| *key == config.adapter)
+                    .unwrap_or(0);
+                config.adapter.clone_from(&keys[stepped(index, keys.len(), forward)]);
+                // Another adapter is not taken before the player says so.
+                config.enabled = false;
+            }
+            RowId::PassEnabled => config.enabled = !config.enabled,
+            _ => {}
+        }
+        frame
+            .input
+            .edit(|bindings, _, _| bindings.set_passthrough(config));
+    }
+
     /// The placement guide of the layout of the Zapper shown.
     fn show_emitter_guide(&mut self, frame: &UiFrame<'_>) {
         let layout = frame.input.bindings().zapper(self.model.zapper()).ir_layout;
@@ -652,6 +725,7 @@ impl ControlsScreen {
                 }
             }
             RowId::EmitterGuide => self.show_emitter_guide(frame),
+            RowId::PassDriver | RowId::PassSync | RowId::PassDolphin => self.pass_row(&row.id, frame),
             RowId::Calibrate => {
                 let slot = self.model.zapper();
                 let device = frame
@@ -969,6 +1043,7 @@ impl ControlsScreen {
                     self.model.shortcut_column = Some(choice.column.clone());
                 }
             }
+            RowId::PassAdapter | RowId::PassEnabled => self.step_passthrough(id, forward, frame),
             _ => self.step_zapper(id, forward, frame),
         }
     }
@@ -1095,6 +1170,7 @@ impl ControlsScreen {
     /// The screen for this frame: the list, its selection, the note and the hints, or the
     /// capture's message.
     pub fn view(&mut self, frame: &mut UiFrame<'_>) -> View {
+        self.refresh_adapters(frame);
         let entries = self.entries(frame);
         let rows = entries
             .iter()
@@ -1246,7 +1322,12 @@ impl ControlsScreen {
             Page::Sections => self.section_entries(frame),
             Page::Game => game_entries(frame),
             Page::Why => why_entries(frame),
-            Page::Players => player_entries(frame),
+            Page::Players => {
+                let mut entries = player_entries(frame);
+                let adapters = self.model.adapters.as_deref().unwrap_or_default();
+                passthrough_entries(frame, adapters, &mut entries);
+                entries
+            }
             Page::Pads => self.pad_entries(frame),
             Page::Accessories => self.zapper_entries(frame),
             Page::Shortcuts => self.shortcut_entries(frame),
@@ -1961,6 +2042,111 @@ fn priority_entries(bindings: &InputBindings, entries: &mut Vec<Entry>) {
             text("controls.priority.reset"),
         )));
     }
+}
+
+/// The Wii Remotes' Bluetooth adapter (lot WIIMOTE, W4): the adapter chosen and its driver,
+/// whether it is used, the SYNC button, the file shared with Dolphin, the remotes paired.
+fn passthrough_entries(frame: &UiFrame<'_>, adapters: &[AdapterInfo], entries: &mut Vec<Entry>) {
+    let config = frame.input.bindings().passthrough();
+    let runner = &frame.input.passthrough;
+    let chosen = adapters
+        .iter()
+        .find(|adapter| adapter.key() == config.adapter);
+    entries.push(Entry::Group(text("controls.passthrough.title")));
+    let shown = chosen.map_or_else(
+        || {
+            if config.adapter.is_empty() {
+                text("controls.passthrough.adapter.none")
+            } else {
+                text_with("controls.passthrough.adapter.absent", &[&config.adapter])
+            }
+        },
+        |adapter| format!("{} ({})", adapter.name, adapter.key()),
+    );
+    entries.push(Entry::Row(
+        Row::new(RowId::PassAdapter, text("controls.passthrough.adapter"))
+            .choice(shown)
+            .note(text("controls.passthrough.intro")),
+    ));
+    if let Some(adapter) = chosen {
+        let (value, note) = if runner.driver_running() {
+            (
+                text("controls.passthrough.driver.running"),
+                String::new(),
+            )
+        } else if adapter.ready() {
+            (
+                text("controls.passthrough.driver.ready"),
+                text("controls.passthrough.driver.restore"),
+            )
+        } else {
+            (
+                text("controls.passthrough.driver.install"),
+                text(if adapter.for_dolphin_only() {
+                    "controls.passthrough.driver.libusbk"
+                } else {
+                    "controls.passthrough.driver.needed"
+                }),
+            )
+        };
+        let note = match runner.driver_report() {
+            Some(Ok(report)) => report.lines().last().unwrap_or_default().to_owned(),
+            Some(Err(report)) => report.clone(),
+            None => note,
+        };
+        entries.push(Entry::Row(
+            Row::new(RowId::PassDriver, text("controls.passthrough.driver"))
+                .value(value)
+                .accent(adapter.ready())
+                .enabled(!runner.driver_running())
+                .note(note),
+        ));
+    }
+    let ready = chosen.is_some_and(AdapterInfo::ready);
+    entries.push(Entry::Row(
+        Row::new(RowId::PassEnabled, text("controls.passthrough.enabled"))
+            .choice(on_off(config.enabled))
+            .enabled(ready || config.enabled)
+            .note(runner.error().map_or_else(String::new, str::to_owned)),
+    ));
+    if let Some(status) = frame.hub.passthrough_status() {
+        let value = match (&status.failed, status.address) {
+            (Some(failed), _) => text_with("controls.passthrough.failed", &[failed]),
+            (None, Some(address)) => text_with(
+                "controls.passthrough.up",
+                &[
+                    &link_keys::display(address),
+                    &status.remotes.len().to_string(),
+                ],
+            ),
+            (None, None) => text("controls.passthrough.starting"),
+        };
+        entries.push(Entry::Row(
+            Row::new(RowId::PassSync, text("controls.passthrough.sync"))
+                .value(value)
+                .note(text("controls.passthrough.sync.help")),
+        ));
+        for (address, _) in &config.keys {
+            let connected = status.remotes.contains(address);
+            entries.push(Entry::Row(Row::info(
+                link_keys::display(*address),
+                if connected {
+                    text("controls.passthrough.connected")
+                } else {
+                    String::new()
+                },
+            )));
+        }
+    }
+    entries.push(Entry::Row(
+        Row::new(RowId::PassDolphin, text("controls.passthrough.dolphin"))
+            .value(if config.dolphin_ini.is_empty() {
+                text("controls.passthrough.adapter.none")
+            } else {
+                config.dolphin_ini.clone()
+            })
+            .note(text("controls.passthrough.dolphin.help")),
+    ));
 }
 
 fn player_entries(frame: &mut UiFrame<'_>) -> Vec<Entry> {

@@ -2484,6 +2484,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("controls.passthrough.driver.restore", "Give it back to Windows"),
     ("controls.passthrough.driver.needed", "This adapter has Windows' Bluetooth driver. Zaxnes can put the WinUSB driver of Windows on it (administrator rights asked); Windows then no longer uses it for Bluetooth until you give it back."),
     ("controls.passthrough.driver.libusbk", "This adapter has the libusbK driver, as Dolphin's guide sets it: Dolphin can use it, Zaxnes cannot yet. Zaxnes can put the WinUSB driver of Windows on it instead (administrator rights asked); whether Dolphin still takes it with WinUSB is not confirmed."),
+    ("controls.passthrough.driver", "Driver"),
     ("controls.passthrough.driver.install", "Install the WinUSB driver"),
     ("controls.passthrough.driver.running", "Waiting for Windows..."),
     ("controls.passthrough.enabled", "Use this adapter for the Wii Remotes"),
