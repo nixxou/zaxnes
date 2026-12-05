@@ -133,7 +133,7 @@ mod imp {
     };
 
     /// One inquiry lasts this many times 1.28 s.
-    const INQUIRY_LENGTH: u8 = 2;
+    const INQUIRY_LENGTH: u8 = 3;
 
     /// Writes what the search sees to the file of `ZAXNES_WIIMOTE_TRACE`, when it is set.
     fn trace(line: &str) {
@@ -199,17 +199,18 @@ mod imp {
             Some(written(info.address))
         }
 
-        /// The devices the adapter knows (`new` false: the ones remembered, without a search) or
-        /// finds now (`new` true: an inquiry, the ones not remembered).
-        fn devices(&self, new: bool) -> Vec<BLUETOOTH_DEVICE_INFO> {
+        /// The devices the adapter knows, and with `inquiry` the ones it finds now as well (a
+        /// search of a few seconds). Every kind is asked for, as the programs that are known to
+        /// find Wii Remotes do: the ones wanted are sorted out afterwards.
+        fn devices(&self, inquiry: bool) -> Vec<BLUETOOTH_DEVICE_INFO> {
             let params = BLUETOOTH_DEVICE_SEARCH_PARAMS {
                 dwSize: size_of_u32::<BLUETOOTH_DEVICE_SEARCH_PARAMS>(),
-                fReturnAuthenticated: BOOL::from(!new),
-                fReturnRemembered: BOOL::from(!new),
-                fReturnUnknown: BOOL::from(new),
-                fReturnConnected: BOOL::from(!new),
-                fIssueInquiry: BOOL::from(new),
-                cTimeoutMultiplier: if new { INQUIRY_LENGTH } else { 0 },
+                fReturnAuthenticated: 1,
+                fReturnRemembered: 1,
+                fReturnUnknown: 1,
+                fReturnConnected: 1,
+                fIssueInquiry: BOOL::from(inquiry),
+                cTimeoutMultiplier: if inquiry { INQUIRY_LENGTH } else { 0 },
                 hRadio: self.0,
             };
             // SAFETY: a plain data structure, valid when zeroed.
@@ -309,27 +310,27 @@ mod imp {
         let radio = Radio::first()?;
         let adapter = radio.address()?;
         trace(&format!("round, adapter {}", super::display(adapter)));
-        for info in radio.devices(false) {
-            trace_device("known", &info);
-            let address = written(info.Address);
-            if is_remote_name(&name_of(&info))
-                && info.fConnected == 0
-                && info.fAuthenticated == 0
-                && !recent.contains(&address)
-            {
-                // SAFETY: the address is a whole structure that outlives the call.
-                unsafe {
-                    BluetoothRemoveDevice(&raw const info.Address);
-                }
-            }
-        }
         let mut round = Round::default();
         for mut info in radio.devices(true) {
-            trace_device("found", &info);
-            if !is_remote(&name_of(&info), info.ulClassofDevice) {
+            trace_device("seen", &info);
+            let address = written(info.Address);
+            if !is_remote(&name_of(&info), info.ulClassofDevice)
+                || info.fConnected != 0
+                || recent.contains(&address)
+            {
                 continue;
             }
-            let address = written(info.Address);
+            if info.fRemembered != 0 {
+                if info.fAuthenticated == 0 {
+                    // Remembered without a pairing and not connected: forgotten, to be found
+                    // anew by the next look.
+                    // SAFETY: the address is a whole structure that outlives the call.
+                    let code = unsafe { BluetoothRemoveDevice(&raw const info.Address) };
+                    trace(&format!("forgotten {code}"));
+                }
+                // Paired for good: it comes back by itself.
+                continue;
+            }
             let linked = link(&radio, &mut info, adapter, address);
             trace(&format!("link {linked:?}"));
             match linked {
