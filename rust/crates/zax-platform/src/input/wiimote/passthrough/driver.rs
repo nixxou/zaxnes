@@ -12,14 +12,38 @@
 //! here with what makes it sound, and nothing else in the module is.
 
 #[cfg(windows)]
-pub use imp::{install, restore, run_elevated};
+pub use imp::{install, present, restore, run_elevated};
 
 #[cfg(not(windows))]
-pub use stub::{install, restore, run_elevated};
+pub use stub::{install, present, restore, run_elevated};
 
 /// The argument that makes the program do a driver action and leave: it is followed by `install`
 /// or `restore`, the adapter's `vvvv:pppp` and the file the report goes to.
 pub const ARGUMENT: &str = "--wiimote-adapter-driver";
+
+/// A Bluetooth adapter the system has, whatever state it is in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Present {
+    /// The USB vendor id.
+    pub vendor: u16,
+    /// The USB product id.
+    pub product: u16,
+    /// What the system calls it.
+    pub name: String,
+    /// The driver the system gave it.
+    pub driver: Option<String>,
+}
+
+/// The ids of a hardware id such as `USB\VID_057E&PID_0305&REV_0100`.
+#[must_use]
+pub fn ids_of_hardware_id(id: &str) -> Option<(u16, u16)> {
+    let id = id.to_ascii_uppercase();
+    let after = |mark: &str| {
+        let at = id.find(mark)? + mark.len();
+        u16::from_str_radix(id.get(at..at + 4)?, 16).ok()
+    };
+    Some((after("VID_")?, after("PID_")?))
+}
 
 /// The ids of `vvvv:pppp`.
 #[must_use]
@@ -56,6 +80,12 @@ pub fn run_argument(arguments: &[&str]) -> i32 {
 #[cfg(not(windows))]
 mod stub {
     const NOT_HERE: &str = "the adapter's driver is only handled on Windows";
+
+    /// No adapter is looked for.
+    #[must_use]
+    pub const fn present() -> Vec<super::Present> {
+        Vec::new()
+    }
 
     /// Nothing to install.
     ///
@@ -98,8 +128,9 @@ mod imp {
         SetupDiSetSelectedDriverW, DICS_FLAG_GLOBAL, DICS_PROPCHANGE, DIF_PROPERTYCHANGE,
         DIGCF_ALLCLASSES, DIGCF_PRESENT, DIIDFLAG_NOFINISHINSTALLUI, DI_ENUMSINGLEINF,
         DI_FLAGSEX_ALLOWEXCLUDEDDRVS, HDEVINFO, SPDIT_CLASSDRIVER, SPDRP_CLASSGUID,
-        SPDRP_HARDWAREID, SP_CLASSINSTALL_HEADER, SP_DEVINFO_DATA, SP_DEVINSTALL_PARAMS_W,
-        SP_DRVINFO_DATA_V2_W, SP_PROPCHANGE_PARAMS,
+        SPDRP_COMPATIBLEIDS, SPDRP_DEVICEDESC, SPDRP_FRIENDLYNAME, SPDRP_HARDWAREID, SPDRP_SERVICE,
+        SP_CLASSINSTALL_HEADER, SP_DEVINFO_DATA, SP_DEVINSTALL_PARAMS_W, SP_DRVINFO_DATA_V2_W,
+        SP_PROPCHANGE_PARAMS,
     };
 
     /// The "USB devices" class of `winusb.inf`.
@@ -160,13 +191,18 @@ mod imp {
     }
 
     fn hardware_ids(set: HDEVINFO, device: &SP_DEVINFO_DATA) -> Vec<String> {
+        texts(set, device, SPDRP_HARDWAREID)
+    }
+
+    /// A text property of the device, each of its strings.
+    fn texts(set: HDEVINFO, device: &SP_DEVINFO_DATA, property: u32) -> Vec<String> {
         let mut text = vec![0u16; 1024];
         // SAFETY: the buffer is `text`, its size given in bytes; the other outputs are not asked.
         let got = unsafe {
             SetupDiGetDeviceRegistryPropertyW(
                 set,
                 device,
-                SPDRP_HARDWAREID,
+                property,
                 std::ptr::null_mut(),
                 text.as_mut_ptr().cast::<u8>(),
                 bytes_u32(&text),
@@ -180,6 +216,57 @@ mod imp {
             .filter(|id| !id.is_empty())
             .map(String::from_utf16_lossy)
             .collect()
+    }
+
+    /// The Bluetooth adapters among the USB devices present, whatever state they are in: one
+    /// Windows' own Bluetooth could not start is listed too, so that it can be given `WinUSB`.
+    #[must_use]
+    pub fn present() -> Vec<super::Present> {
+        let enumerator = wide("USB");
+        // SAFETY: the enumerator is a nul-terminated string that outlives the call.
+        let set = unsafe {
+            SetupDiGetClassDevsW(
+                std::ptr::null(),
+                enumerator.as_ptr(),
+                std::ptr::null_mut(),
+                DIGCF_ALLCLASSES | DIGCF_PRESENT,
+            )
+        };
+        if set == -1 {
+            return Vec::new();
+        }
+        let set = Devices(set);
+        let mut found = Vec::new();
+        let mut device = new_device();
+        let mut index = 0;
+        // SAFETY: `device` is a SP_DEVINFO_DATA with its size set, written by the call.
+        while unsafe { SetupDiEnumDeviceInfo(set.0, index, &raw mut device) } != 0 {
+            index += 1;
+            let ids = hardware_ids(set.0, &device);
+            let Some((vendor, product)) = ids
+                .iter()
+                .filter(|id| !id.to_ascii_uppercase().contains("&MI_"))
+                .find_map(|id| super::ids_of_hardware_id(id))
+            else {
+                continue;
+            };
+            let bluetooth = texts(set.0, &device, SPDRP_COMPATIBLEIDS)
+                .iter()
+                .any(|id| id.eq_ignore_ascii_case("USB\\Class_E0&SubClass_01&Prot_01"));
+            if !bluetooth && (vendor, product) != super::super::WII_MODULE {
+                continue;
+            }
+            let first = |property| texts(set.0, &device, property).into_iter().next();
+            found.push(super::Present {
+                vendor,
+                product,
+                name: first(SPDRP_FRIENDLYNAME)
+                    .or_else(|| first(SPDRP_DEVICEDESC))
+                    .unwrap_or_else(|| format!("{vendor:04x}:{product:04x}")),
+                driver: first(SPDRP_SERVICE),
+            });
+        }
+        found
     }
 
     /// The USB devices present and, among them, the adapter `vendor:product` (the whole device,
@@ -490,6 +577,11 @@ mod tests {
     fn the_ids_are_read_and_a_wrong_argument_is_refused() {
         assert_eq!(Some((0x057e, 0x0305)), parse_ids("057e:0305"));
         assert_eq!(None, parse_ids("057e"));
+        assert_eq!(
+            Some((0x057e, 0x0305)),
+            ids_of_hardware_id("USB\\VID_057E&PID_0305&REV_0100")
+        );
+        assert_eq!(None, ids_of_hardware_id("USB\\ROOT_HUB30"));
         assert_eq!(None, parse_ids("zzzz:0305"));
         assert_eq!(2, run_argument(&["install"]));
         let report = std::env::temp_dir().join("zaxnes-adapter-driver-test.txt");

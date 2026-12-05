@@ -185,9 +185,29 @@ mod imp {
         }
     }
 
-    /// The Bluetooth adapters plugged in, whatever driver they have.
+    /// The Bluetooth adapters plugged in, whatever driver they have: the ones the system's
+    /// device list has (an adapter Windows could not start is there too), then any other the
+    /// USB library sees.
     #[must_use]
     pub fn list() -> Vec<AdapterInfo> {
+        let mut adapters: Vec<AdapterInfo> = super::super::driver::present()
+            .into_iter()
+            .map(|present| AdapterInfo {
+                vendor: present.vendor,
+                product: present.product,
+                name: present.name,
+                driver: present.driver,
+            })
+            .collect();
+        for adapter in seen_by_the_library() {
+            if !adapters.iter().any(|known| known.key() == adapter.key()) {
+                adapters.push(adapter);
+            }
+        }
+        adapters
+    }
+
+    fn seen_by_the_library() -> Vec<AdapterInfo> {
         nusb::list_devices().wait().map_or_else(
             |_| Vec::new(),
             |devices| {
