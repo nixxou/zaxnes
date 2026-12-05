@@ -110,6 +110,8 @@ mod imp {
         data3: 0x49F0,
         data4: [0xBC, 0x3D, 0xA4, 0xFF, 0x13, 0x82, 0x16, 0xD6],
     };
+    /// The device interface declared for the adapter (a GUID of Zaxnes's own).
+    const DEVICE_INTERFACE: &str = "{6E3C1A52-9B7D-4F0E-A1C4-5D2B8F7E3A90}";
     /// `CREATE_NO_WINDOW`: the tools started show no console.
     const NO_WINDOW: u32 = 0x0800_0000;
 
@@ -366,9 +368,33 @@ mod imp {
                 log.join("\n")
             ));
         }
-        // The Bluetooth driver stays loaded until the adapter restarts.
-        if reboot != 0 && restart(set.0, &device) {
+        // A device interface, as Zadig's own driver package declares one: libusb programs
+        // (Dolphin) may look the adapter up by it. WinUSB reads it when the adapter starts.
+        let declared = instance_id(set.0, &device).and_then(|id| {
+            let key = format!("HKLM\\SYSTEM\\CurrentControlSet\\Enum\\{id}\\Device Parameters");
+            run_tool(
+                "reg.exe",
+                &[
+                    "add",
+                    &key,
+                    "/v",
+                    "DeviceInterfaceGUIDs",
+                    "/t",
+                    "REG_MULTI_SZ",
+                    "/d",
+                    DEVICE_INTERFACE,
+                    "/f",
+                ],
+            )
+        });
+        if let Err(error) = declared {
+            log.push(format!("device interface not declared: {error}"));
+        }
+        // The Bluetooth driver stays loaded, and the interface unread, until the adapter restarts.
+        if restart(set.0, &device) {
             reboot = 0;
+        } else {
+            reboot = 1;
         }
         log.push(
             if reboot == 0 {
@@ -381,18 +407,22 @@ mod imp {
         Ok(log.join("\n"))
     }
 
-    fn pnputil(arguments: &[&str]) -> Result<String, String> {
-        let output = Command::new("pnputil.exe")
+    fn run_tool(tool: &str, arguments: &[&str]) -> Result<String, String> {
+        let output = Command::new(tool)
             .args(arguments)
             .creation_flags(NO_WINDOW)
             .output()
-            .map_err(|error| format!("pnputil: {error}"))?;
+            .map_err(|error| format!("{tool}: {error}"))?;
         let text = String::from_utf8_lossy(&output.stdout).trim().to_owned();
         if output.status.success() {
             Ok(text)
         } else {
-            Err(format!("pnputil {}: {text}", arguments.join(" ")))
+            Err(format!("{tool} {}: {text}", arguments.join(" ")))
         }
+    }
+
+    fn pnputil(arguments: &[&str]) -> Result<String, String> {
+        run_tool("pnputil.exe", arguments)
     }
 
     /// Gives the adapter `vendor:product` back to Windows: the device is removed and found
