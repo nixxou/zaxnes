@@ -28,6 +28,15 @@ impl AdapterInfo {
             .is_some_and(|driver| driver.eq_ignore_ascii_case("winusb"))
     }
 
+    /// Whether it has the `libusbK` driver Dolphin's guide puts on it: given to programs, but
+    /// not one this program can open.
+    #[must_use]
+    pub fn for_dolphin_only(&self) -> bool {
+        self.driver
+            .as_deref()
+            .is_some_and(|driver| driver.eq_ignore_ascii_case("libusbk"))
+    }
+
     /// The adapter's ids as the settings keep them, `vvvv:pppp`.
     #[must_use]
     pub fn key(&self) -> String {

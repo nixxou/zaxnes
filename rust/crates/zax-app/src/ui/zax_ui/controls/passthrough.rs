@@ -138,7 +138,11 @@ fn draw_driver(ui: &Ui, frame: &mut UiFrame<'_>, chosen: Option<&AdapterInfo>, r
                     .start_driver("restore", &adapter.key());
             }
         } else {
-            ui.text_wrapped(text("controls.passthrough.driver.needed"));
+            ui.text_wrapped(text(if adapter.for_dolphin_only() {
+                "controls.passthrough.driver.libusbk"
+            } else {
+                "controls.passthrough.driver.needed"
+            }));
             if ui.button(text("controls.passthrough.driver.install")) {
                 frame
                     .input

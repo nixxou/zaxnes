@@ -2472,6 +2472,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("controls.passthrough.driver.ready", "Pilote WinUSB : prêt."),
     ("controls.passthrough.driver.restore", "Le rendre à Windows"),
     ("controls.passthrough.driver.needed", "Cet adaptateur a le pilote Bluetooth de Windows. Zaxnes peut lui mettre le pilote WinUSB de Windows (droits administrateur demandés) ; Windows ne s'en sert alors plus pour le Bluetooth tant que vous ne le lui rendez pas."),
+    ("controls.passthrough.driver.libusbk", "Cet adaptateur a le pilote libusbK, comme le guide de Dolphin le règle : Dolphin peut s'en servir, Zaxnes pas encore. Zaxnes peut lui mettre à la place le pilote WinUSB de Windows (droits administrateur demandés) ; il n'est pas confirmé que Dolphin le prenne encore avec WinUSB."),
     ("controls.passthrough.driver.install", "Installer le pilote WinUSB"),
     ("controls.passthrough.driver.running", "En attente de Windows..."),
     ("controls.passthrough.enabled", "Utiliser cet adaptateur pour les Wiimotes"),
