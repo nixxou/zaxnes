@@ -206,6 +206,19 @@ fn draw_zapper(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>, slot
         ui.checkbox(strings::get("controls.zapper.sight"), &mut config.sight);
         draw_crosshair_choice(ui, &mut config, frame);
     }
+    let mut reach = i32::from(config.light_reach);
+    ui.set_next_item_width(COMBO_WIDTH);
+    if ui.slider(
+        strings::get("controls.zapper.reach"),
+        0,
+        i32::from(crate::input::zapper_config::MOST_REACH),
+        &mut reach,
+    ) {
+        config.light_reach = u8::try_from(reach).unwrap_or(0);
+    }
+    if ui.is_item_hovered() {
+        ui.tooltip_text(strings::get("controls.zapper.reach.help"));
+    }
 
     ui.separator();
     draw_actions(ui, &config, frame, slot, &raw, &mut asked);

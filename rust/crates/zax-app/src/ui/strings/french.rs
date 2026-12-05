@@ -2573,6 +2573,8 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("controls.zapper.crosshair.none", "Aucune image dans le dossier : mettez-y des fichiers PNG, puis cherchez à nouveau."),
     ("controls.zapper.crosshair.refresh", "Chercher à nouveau"),
     ("controls.zapper.crosshair.close", "Fermer"),
+    ("controls.zapper.reach", "Lumière vue autour de la visée (pixels)"),
+    ("controls.zapper.reach.help", "La lentille d'un vrai Zapper voit une zone de l'écran, pas un point : le pistolet voit la lumière à ce nombre de pixels autour de sa visée. 0 est le pixel exact sous le viseur (le plus strict) ; 4 est la valeur par défaut."),
     ("controls.zapper.sight", "Afficher le viseur"),
     ("controls.zapper.raw.device", "Périphérique"),
     ("controls.zapper.raw.all", "Tous les pistolets et souris"),

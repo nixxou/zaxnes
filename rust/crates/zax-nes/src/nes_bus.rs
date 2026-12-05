@@ -92,6 +92,13 @@ pub struct NesBus {
     ppu: Ppu2C02,
     apu: Apu2A03,
     input: InputPorts,
+    /// How far around its aim a Zapper sees light, in pixels (0: the aim's pixel alone); set
+    /// by the host, outside the savestate.
+    zapper_reach: u8,
+    /// The last answer of a Zapper that sees around its aim, by port: the cycle, the scan
+    /// line and the aim it was worked out for. A game polls the port in a loop: the patch is
+    /// looked at once a scan line. Transient, derived, outside the savestate.
+    zapper_seen: [(i64, i32, i32, i32, bool); 2],
     cartridge: Option<Cartridge>,
     /// The 2A03's **internal** data bus: the byte of the last access the CPU or a DMA unit made,
     /// whatever answered it. Every read and every write loads it.
@@ -230,6 +237,8 @@ impl NesBus {
             ppu,
             apu,
             input,
+            zapper_reach: 0,
+            zapper_seen: [(i64::MIN, 0, 0, 0, false); 2],
             cartridge: None,
             data_bus: 0,
             ext_bus: 0,
@@ -377,6 +386,11 @@ impl NesBus {
     #[must_use]
     pub const fn input(&self) -> &InputPorts {
         &self.input
+    }
+
+    /// Sets how far around its aim a Zapper sees light, in pixels (0: the aim's pixel alone).
+    pub const fn set_zapper_reach(&mut self, reach: u8) {
+        self.zapper_reach = reach;
     }
 
     /// The controller ports, mutably.
@@ -1307,8 +1321,23 @@ impl NesBus {
         self.sync_ppu_as::<K>();
         let cycle = self.cycles;
         let ppu = &self.ppu;
-        self.input
-            .read(port, open_bus, cycle, |aim| ppu.sees_light_at(aim.x, aim.y))
+        let reach = i32::from(self.zapper_reach);
+        if reach == 0 {
+            return self
+                .input
+                .read(port, open_bus, cycle, |aim| ppu.sees_light_at(aim.x, aim.y));
+        }
+        // A patch around the aim: worked out once a scan line (a line is under 120 cycles).
+        let seen = &mut self.zapper_seen[port.min(1)];
+        self.input.read(port, open_bus, cycle, |aim| {
+            let (at, line, x, y, light) = *seen;
+            if cycle - at < 120 && cycle >= at && (line, x, y) == (ppu.scanline(), aim.x, aim.y) {
+                return light;
+            }
+            let light = ppu.sees_light_near(aim.x, aim.y, reach);
+            *seen = (cycle, ppu.scanline(), aim.x, aim.y, light);
+            light
+        })
     }
 
     /// The bus read itself, as a body each of the **two** out-of-line callers below gets its own

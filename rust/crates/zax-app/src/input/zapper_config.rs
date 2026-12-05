@@ -434,6 +434,12 @@ impl ZapperActions {
     }
 }
 
+/// How far around its aim a Zapper sees light when the player set nothing, in pixels: what FCEUX
+/// looks at (NesHawk looks about 10 around, the first Zaxnes at the aim's pixel alone).
+pub const DEFAULT_REACH: u8 = 4;
+/// The furthest a Zapper may see around its aim, in pixels.
+pub const MOST_REACH: u8 = 12;
+
 /// What one Zapper is set to.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ZapperConfig {
@@ -464,6 +470,9 @@ pub struct ZapperConfig {
     pub ir_sensitivity: usize,
     /// Whether the Wii Remote's aim is steadied (a still hand smoothed, a flick left as it is).
     pub ir_smoothing: bool,
+    /// How far around its aim the Zapper sees light, in pixels of the picture, 0 to
+    /// [`MOST_REACH`]: a real Zapper's lens takes in a patch of the screen, not a point.
+    pub light_reach: u8,
     /// The triggers the player chose, per family of modes; none: that family's defaults.
     actions: [Option<ZapperActions>; 4],
 }
@@ -519,6 +528,7 @@ impl Default for ZapperConfig {
             ir_layout: IrLayout::Square,
             ir_sensitivity: zax_platform::input::wiimote::ir::DEFAULT_SENSITIVITY,
             ir_smoothing: true,
+            light_reach: DEFAULT_REACH,
             actions: [None, None, None, None],
         }
     }
@@ -655,6 +665,7 @@ impl ZapperConfig {
         );
         entry.insert("irSensitivity".to_owned(), Value::from(self.ir_sensitivity));
         entry.insert("irSmoothing".to_owned(), Value::Bool(self.ir_smoothing));
+        entry.insert("lightReach".to_owned(), Value::from(self.light_reach));
         let mut actions = Map::new();
         for family in ModeFamily::ALL {
             if let Some(chosen) = &self.actions[family.index()] {
@@ -722,6 +733,9 @@ impl ZapperConfig {
         }
         if let Some(smoothing) = node.get("irSmoothing").and_then(Value::as_bool) {
             config.ir_smoothing = smoothing;
+        }
+        if let Some(reach) = node.get("lightReach").and_then(Value::as_u64) {
+            config.light_reach = u8::try_from(reach).unwrap_or(MOST_REACH).min(MOST_REACH);
         }
         if let Some(actions) = node.get("actions") {
             for family in ModeFamily::ALL {

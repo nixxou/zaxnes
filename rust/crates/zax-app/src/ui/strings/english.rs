@@ -2584,6 +2584,8 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("controls.zapper.crosshair.none", "No picture in the folder yet: put PNG files there, then look again."),
     ("controls.zapper.crosshair.refresh", "Look again"),
     ("controls.zapper.crosshair.close", "Close"),
+    ("controls.zapper.reach", "Light seen around the aim (pixels)"),
+    ("controls.zapper.reach.help", "A real Zapper's lens takes in a patch of the screen, not a point: the gun sees light this many pixels around where it aims. 0 is the exact pixel under the sight (the strictest); 4 is the default."),
     ("controls.zapper.sight", "Show the sight"),
     ("controls.zapper.raw.device", "Device"),
     ("controls.zapper.raw.all", "Every gun and mouse"),

@@ -1234,6 +1234,14 @@ impl EngineHandle {
 
     // ------------------------------------------------------------- the Zapper
 
+    /// How far around its aim the Zapper sees light, in pixels; ignored on an engine without
+    /// one.
+    pub fn set_zapper_reach(&mut self, reach: u8) {
+        if let Some(core) = self.zaxnes_mut() {
+            core.set_zapper_reach(reach);
+        }
+    }
+
     /// Where the Zapper is aimed, asked once a frame; ignored on an engine without one, whose
     /// ports only ever hold a pad.
     pub fn set_zapper_position_source(&mut self, source: Option<ZapperPositionSource>) {

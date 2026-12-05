@@ -2163,3 +2163,20 @@ output. Checked with `cartdb-survey` on four Hackset dumps (1942 overdump, Capta
 Abadox and Airwolf `[p1]` with a trainer): 1 known before, 4 after. A dump whose header is
 smaller than the database's sizes is found but still not corrected (`corrected_header` keeps the
 header's sizes); not decided.
+
+## Zapper: the patch of screen the gun sees (2026-12-05)
+
+REQ-CORE-062 tests the single pixel under the aim, and the light stays seen from that pixel's
+scan line to the end of the frame. A real Zapper's lens takes in a patch of the screen and its
+circuit answers for a short time after the beam passes; neither is measured here. Other
+emulators read with the source at hand: FCEUX (`src/input/zapper.cpp`, old PPU) looks 4 pixels
+around the aim on the 9 lines around it; NesHawk (`PPU.cs`, `LightGunCallback`) sums the
+brightness about 10 pixels around and over the last 20 lines. Found by the owner on Duck Hunt
+with a Wii Remote: hits felt far stricter than on the hardware.
+
+Done: `Ppu2C02::sees_light_near` and a reach set by the host (`NesBus::set_zapper_reach`), 0 by
+default in the core (REQ-CORE-062 unchanged, movies and tests as before), 4 by default in the
+application (`ZapperConfig::light_reach`, 0 to 12, Controls > Accessories). Approximations left:
+the patch is a square, not a disc; no hardware figure backs the 4 pixels (it is FCEUX's); the
+time the real circuit holds its answer is not modelled (ours holds to the end of the frame, which
+is looser than the hardware in time); a movie recorded at one reach may not replay at another.

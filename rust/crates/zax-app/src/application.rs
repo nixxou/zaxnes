@@ -973,6 +973,15 @@ impl Running {
             snapshot.zapper_aims[port] =
                 Some(self.host.zapper_aimer.sample(port, config, calibration, &frame));
         }
+        // How far around its aim the game's Zapper sees light: the widest of the ports'.
+        let reach = (0..2)
+            .filter(|port| zapper_ports[*port])
+            .map(|port| bindings.zapper_of_port(port, zapper_ports).light_reach)
+            .max()
+            .unwrap_or(0);
+        if let Some(session) = self.host.session_mut() {
+            session.core_mut().set_zapper_reach(reach);
+        }
     }
 
     fn sample_input(&mut self, real: f32, width: i32, height: i32) -> InputSnapshot {

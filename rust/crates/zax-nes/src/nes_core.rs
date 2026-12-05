@@ -686,6 +686,12 @@ impl NesCore {
         self.video_callback = callback;
     }
 
+    /// Sets how far around its aim a Zapper sees light, in pixels: 0, the default, is the
+    /// aim's pixel alone (REQ-CORE-062).
+    pub const fn set_zapper_reach(&mut self, reach: u8) {
+        self.bus.set_zapper_reach(reach);
+    }
+
     /// Registers the source of the Zapper's aimed position (REQ-CORE-060).
     pub fn set_zapper_position_source(&mut self, source: Option<ZapperPositionSource>) {
         self.zapper_position_source = source;

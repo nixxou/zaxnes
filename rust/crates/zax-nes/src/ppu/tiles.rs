@@ -1434,6 +1434,22 @@ impl Ppu2C02 {
         })
     }
 
+    /// [`Self::sees_light_at`] for a gun that sees more than one pixel: light at the aim or
+    /// within `reach` pixels of it, across or down. A real Zapper's lens takes in a patch of the
+    /// screen, not a point (FCEUX looks 4 pixels around the aim, NesHawk about 10); a reach of 0
+    /// is the single pixel of REQ-CORE-062. An aim outside the image sees nothing.
+    #[must_use]
+    pub fn sees_light_near(&self, x: i32, y: i32, reach: i32) -> bool {
+        if reach <= 0 {
+            return self.sees_light_at(x, y);
+        }
+        if !(0..SCREEN_WIDTH_I32).contains(&x) || !(0..VISIBLE_SCANLINES).contains(&y) {
+            return false;
+        }
+        (y - reach..=y + reach)
+            .any(|near_y| (x - reach..=x + reach).any(|near_x| self.sees_light_at(near_x, near_y)))
+    }
+
     /// Colour displayed at (`x`, `y`), composed from the records already emitted in the
     /// current frame (REQ-CORE-062).
     ///
