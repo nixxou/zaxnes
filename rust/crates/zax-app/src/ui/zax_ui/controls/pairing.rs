@@ -2,9 +2,10 @@
 //! search the program does itself, whether it goes on by itself, the remotes Windows remembers.
 
 use imgui::{TreeNodeFlags, Ui};
+use zax_platform::input::wiimote::device::Hold;
 use zax_platform::input::wiimote::windows_pair::{self, How};
 
-use super::ACCENT;
+use super::{ACCENT, COMBO_WIDTH};
 use crate::input::wiimote_pairing::Note;
 use crate::ui::strings;
 use crate::ui::zax_ui::UiFrame;
@@ -15,7 +16,35 @@ fn text(key: &str) -> String {
     strings::get(key)
 }
 
+/// How a Wii Remote without an extension is held: which way its d-pad's up is.
+fn draw_hold(ui: &Ui, frame: &mut UiFrame<'_>) {
+    let before = frame.input.bindings().passthrough().clone();
+    let mut config = before.clone();
+    let label = |hold: Hold| text(&format!("controls.wiimote.hold.{}", hold.key()));
+    ui.set_next_item_width(COMBO_WIDTH);
+    if let Some(_combo) = ui.begin_combo(text("controls.wiimote.hold"), label(config.hold)) {
+        for hold in Hold::ALL {
+            if ui
+                .selectable_config(label(hold))
+                .selected(hold == config.hold)
+                .build()
+            {
+                config.hold = hold;
+            }
+        }
+    }
+    if ui.is_item_hovered() {
+        ui.tooltip_text(text("controls.wiimote.hold.help"));
+    }
+    if config != before {
+        frame
+            .input
+            .edit(|bindings, _, _| bindings.set_passthrough(config));
+    }
+}
+
 pub(super) fn draw(ui: &Ui, frame: &mut UiFrame<'_>) {
+    draw_hold(ui, frame);
     if !ui.collapsing_header(text("controls.pairing.title"), TreeNodeFlags::empty()) {
         return;
     }

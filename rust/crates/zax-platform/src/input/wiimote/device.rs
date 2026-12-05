@@ -49,9 +49,58 @@ impl Mapped {
     }
 }
 
-/// The remote's state on the standard numbering.
+/// How a remote without an extension is held, which says where its d-pad's up is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Hold {
+    /// Pointing while its camera sees the emitters, sideways otherwise. The accelerometer cannot
+    /// tell the two apart (the buttons face up in both): the camera can.
+    #[default]
+    Auto,
+    /// Sideways, as a NES pad: the d-pad on the left, turned a quarter.
+    Sideways,
+    /// Pointing at the screen: the d-pad as it is printed.
+    Pointing,
+}
+
+impl Hold {
+    /// Every way, in the order they are offered.
+    pub const ALL: [Self; 3] = [Self::Auto, Self::Sideways, Self::Pointing];
+
+    /// The name the settings keep.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Sideways => "sideways",
+            Self::Pointing => "pointing",
+        }
+    }
+
+    /// The way of the name `key`; the automatic one for anything else.
+    #[must_use]
+    pub fn from_key(key: &str) -> Self {
+        Self::ALL
+            .into_iter()
+            .find(|hold| hold.key() == key)
+            .unwrap_or_default()
+    }
+}
+
+/// How long after its camera last saw an emitter a remote is still taken as pointing, in
+/// seconds: a shot off the screen does not turn the d-pad.
+const POINTING_KEPT: f32 = 1.5;
+
+/// The remote's state on the standard numbering, held sideways when it is alone.
 #[must_use]
 pub fn map(state: &RemoteState) -> Mapped {
+    map_held(state, false)
+}
+
+/// The remote's state on the standard numbering; alone, its d-pad is as printed when it is
+/// `pointing` and turned a quarter otherwise. The face buttons keep their numbers either way,
+/// so that what is bound to them stays bound.
+#[must_use]
+pub fn map_held(state: &RemoteState, pointing: bool) -> Mapped {
     let mut mapped = Mapped::default();
     let held = |bit: u16| state.buttons & bit != 0;
     mapped.press(pad::BACK, held(rb::MINUS));
@@ -63,18 +112,25 @@ pub fn map(state: &RemoteState) -> Mapped {
             add_nunchuk(&mut mapped, &calibration, &nunchuk);
         }
         Some(ExtensionState::Classic(_, classic)) => add_classic(&mut mapped, classic),
-        _ => sideways(&mut mapped, state.buttons),
+        _ => sideways(&mut mapped, state.buttons, pointing),
     }
     mapped
 }
 
-fn sideways(mapped: &mut Mapped, buttons: u16) {
+fn sideways(mapped: &mut Mapped, buttons: u16, pointing: bool) {
     let held = |bit: u16| buttons & bit != 0;
-    // The remote's up points to the player's left.
-    mapped.press(pad::D_PAD_LEFT, held(rb::UP));
-    mapped.press(pad::D_PAD_RIGHT, held(rb::DOWN));
-    mapped.press(pad::D_PAD_DOWN, held(rb::LEFT));
-    mapped.press(pad::D_PAD_UP, held(rb::RIGHT));
+    if pointing {
+        mapped.press(pad::D_PAD_UP, held(rb::UP));
+        mapped.press(pad::D_PAD_DOWN, held(rb::DOWN));
+        mapped.press(pad::D_PAD_LEFT, held(rb::LEFT));
+        mapped.press(pad::D_PAD_RIGHT, held(rb::RIGHT));
+    } else {
+        // The remote's up points to the player's left.
+        mapped.press(pad::D_PAD_LEFT, held(rb::UP));
+        mapped.press(pad::D_PAD_RIGHT, held(rb::DOWN));
+        mapped.press(pad::D_PAD_DOWN, held(rb::LEFT));
+        mapped.press(pad::D_PAD_UP, held(rb::RIGHT));
+    }
     mapped.press(pad::SOUTH, held(rb::ONE));
     mapped.press(pad::EAST, held(rb::TWO));
     mapped.press(pad::NORTH, held(rb::A));
@@ -250,6 +306,9 @@ pub struct WiimoteDevice {
     mapped: Mapped,
     last: Instant,
     reports: Vec<Vec<u8>>,
+    hold: Hold,
+    /// How long ago the camera last saw an emitter, in seconds; none: never.
+    unseen: Option<f32>,
 }
 
 impl WiimoteDevice {
@@ -287,6 +346,8 @@ impl WiimoteDevice {
             mapped: Mapped::default(),
             last: Instant::now(),
             reports: Vec::new(),
+            hold: Hold::Auto,
+            unseen: None,
         };
         device.flush();
         device
@@ -362,7 +423,18 @@ impl GamepadDevice for WiimoteDevice {
         }
         self.remote.tick(seconds);
         self.flush();
-        self.mapped = map(self.remote.state());
+        let state = self.remote.state();
+        self.unseen = if state.ir.iter().any(Option::is_some) {
+            Some(0.0)
+        } else {
+            self.unseen.map(|unseen| unseen + seconds)
+        };
+        let pointing = match self.hold {
+            Hold::Auto => self.unseen.is_some_and(|unseen| unseen <= POINTING_KEPT),
+            Hold::Sideways => false,
+            Hold::Pointing => true,
+        };
+        self.mapped = map_held(state, pointing);
     }
 
     fn is_lost(&self) -> bool {
@@ -377,12 +449,35 @@ impl GamepadDevice for WiimoteDevice {
         self.remote.set_camera(level);
         self.flush();
     }
+
+    fn set_wii_hold(&mut self, hold: Hold) {
+        self.hold = hold;
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::input::wiimote::extension::Kind;
+
+    #[test]
+    fn pointing_the_d_pad_is_as_printed_and_the_buttons_keep_their_numbers() {
+        let state = RemoteState {
+            buttons: rb::UP | rb::ONE | rb::B,
+            ..RemoteState::default()
+        };
+        let sideways = map_held(&state, false);
+        let pointing = map_held(&state, true);
+        assert!(sideways.is_down(pad::D_PAD_LEFT));
+        assert!(pointing.is_down(pad::D_PAD_UP));
+        assert!(!pointing.is_down(pad::D_PAD_LEFT));
+        for mapped in [sideways, pointing] {
+            assert!(mapped.is_down(pad::SOUTH));
+            assert!(mapped.is_down(pad::WEST));
+        }
+        assert_eq!(Hold::Pointing, Hold::from_key("pointing"));
+        assert_eq!(Hold::Auto, Hold::from_key("something else"));
+    }
 
     #[test]
     fn alone_the_remote_is_a_sideways_nes_pad() {

@@ -24,6 +24,8 @@ pub struct PassthroughConfig {
     /// Not the adapter's: whether the program keeps looking for Wii Remotes to link with
     /// Windows' own Bluetooth (`wiimote_pairing`), kept here with the other Wii Remote settings.
     pub system_search: bool,
+    /// Not the adapter's either: how a Wii Remote without an extension is held.
+    pub hold: zax_platform::input::wiimote::device::Hold,
 }
 
 impl PassthroughConfig {
@@ -42,6 +44,7 @@ impl PassthroughConfig {
             dolphin_ini: text("dolphinIni"),
             keys: link_keys::parse_entry(&text("linkKeys")),
             system_search: node.get("systemSearch").and_then(Value::as_bool) == Some(true),
+            hold: zax_platform::input::wiimote::device::Hold::from_key(&text("remoteHold")),
         }
     }
 
@@ -52,6 +55,7 @@ impl PassthroughConfig {
         node.insert("enabled".to_owned(), self.enabled.into());
         node.insert("adapter".to_owned(), self.adapter.clone().into());
         node.insert("systemSearch".to_owned(), self.system_search.into());
+        node.insert("remoteHold".to_owned(), self.hold.key().into());
         node.insert("dolphinIni".to_owned(), self.dolphin_ini.clone().into());
         node.insert(
             "linkKeys".to_owned(),
@@ -307,6 +311,7 @@ mod tests {
             dolphin_ini: String::new(),
             keys: vec![([1; 6], [2; 16])],
             system_search: false,
+            hold: zax_platform::input::wiimote::device::Hold::Auto,
         }
     }
 

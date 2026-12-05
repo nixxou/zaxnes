@@ -114,6 +114,9 @@ pub trait GamepadDevice {
     /// Turns the Wii Remote's IR camera on at the sensitivity `level` (0 to 4), or off; nothing
     /// for another pad.
     fn set_ir_camera(&mut self, _level: Option<usize>) {}
+
+    /// Says how a Wii Remote without an extension is held; nothing for another pad.
+    fn set_wii_hold(&mut self, _hold: super::wiimote::device::Hold) {}
 }
 
 /// The set of gamepads the host can see, refreshed on demand. Hot-plug is observable through

@@ -318,6 +318,7 @@ impl DesktopInputSource {
                 .find(|(identity, _)| identity.eq_ignore_ascii_case(device.identity()))
                 .map(|(_, level)| *level);
             device.set_ir_camera(level);
+            device.set_wii_hold(self.bindings.passthrough().hold);
         }
     }
 
