@@ -326,6 +326,10 @@ pub const OTHER_PAD_BUTTONS: [(i32, Button); 13] = [
     (standard_gamepad::GUIDE, Button::Guide),
 ];
 
+/// The bit of the menu (guide) button in what [`other_pads_held`] gives: the last entry of
+/// [`OTHER_PAD_BUTTONS`].
+pub const OTHER_PADS_MENU: u32 = 1 << 12;
+
 /// The buttons held on the hub's pads SDL sends no event for (the Wii Remotes), as
 /// [`SdlPlatform::feed_other_pads`] takes them.
 #[must_use]

@@ -594,10 +594,14 @@ impl ImguiFrontend {
     /// for, the sights' pictures, and the picture of each port's Zapper (texture and size).
     fn before_frame(&mut self, frame: &mut UiFrame<'_>) -> [Option<(usize, [f32; 2])>; 2] {
         // The Wii Remotes the program reads itself drive the interface as the other pads do.
-        self.platform.feed_other_pads(
-            self.context.io_mut(),
-            super::platform::other_pads_held(frame.hub),
-        );
+        // In the game they are the game's: only their menu button reaches the interface (the
+        // console's fixed buttons, 2D/3D and the views, would answer the Zapper's trigger).
+        let mut held = super::platform::other_pads_held(frame.hub);
+        if !self.is_modal() {
+            held &= super::platform::OTHER_PADS_MENU;
+        }
+        self.platform
+            .feed_other_pads(self.context.io_mut(), held);
         // The players' own sights: their pictures, and the one of each port's Zapper.
         let user_data = frame.host.paths().root.clone();
         frame.host.crosshairs.ensure(&user_data);
