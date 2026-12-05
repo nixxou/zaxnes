@@ -260,3 +260,33 @@ Owner-approved plan, lots on `feat/wiimote`:
    `winusb.inf` (same project, `src/winusb.rs`), Zadig as a fallback, pairings UI, Dolphin.ini.
 7. Linux transports (hidraw, passthrough): only if the owner wants it. Android dropped
    (owner, 2026-12-05: emitters around a handheld's screen are not a realistic use).
+
+## Lot 6, passthrough complete in code (2026-12-05, 830fea13)
+
+Owner said "go": `nusb` 0.2.9 downloaded (pure Rust, Windows dependency only for now).
+
+- `7a1c4f61` `passthrough/usb.rs`: adapters listed (class E0/01/01 or the Wii module), an
+  adapter opened on interface 0, HCI commands by class control transfer, events on 0x81, ACL on
+  0x82/0x02; three threads (two readers, one running the `Stack`). `passthrough/host.rs`: the
+  adapter's events turned into pads (`Remotes`, tested without USB), `WiimoteDevice` now over a
+  `RemoteLink` (Windows HID or the adapter). Hub: `open_passthrough`, `close_passthrough`,
+  `passthrough_status`, `sync_passthrough`, `take_passthrough_keys` on `GamepadHub`.
+- `40358d36` `passthrough/driver.rs`: WinUSB put on the adapter with Windows' own `winusb.inf`
+  through SetupAPI (as the owner's x360wheel-ffb `src/winusb.rs`), taken off with
+  `pnputil /remove-device` + `/scan-devices`; the program starts itself elevated with
+  `--wiimote-adapter-driver install|restore vvvv:pppp <report file>` (handled first in
+  `program::run`). Example `wiimote_adapters` lists the adapters and their drivers (read only):
+  on the dev machine it shows the system's own adapter with BTHUSB.
+- `9130c3b7` `zax-app/src/input/wiimote_passthrough.rs`: `PassthroughConfig` (kept in the
+  bindings file as `wiimotePassthrough`: enabled, adapter, dolphinIni, linkKeys) and
+  `PassthroughRunner` in `DesktopInputSource::sample` (opens once per setting, lets go when off
+  or while the driver changes, saves the pairings, writes Dolphin's file when shared).
+- `830fea13` the page: Controls window, Players section, "Wii Remotes: dedicated Bluetooth
+  adapter" (adapter choice, driver install/restore, on/off, status, SYNC, pairings with Forget,
+  Dolphin.ini path with "use the one found").
+
+Not verified: nothing ran against a real adapter (the only one on the dev machine is the
+system's, left alone); the WinUSB install on a Bluetooth adapter is a transposition of code that
+works on another device class; the byte order of Dolphin's link keys; the page was not seen on
+screen; the non-Windows stubs were not compiled here (the cross toolchains need their C
+environment). Not done: the console interface's page, Linux transports.
