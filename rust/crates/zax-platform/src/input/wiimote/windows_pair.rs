@@ -112,15 +112,11 @@ mod imp {
     use super::{is_remote, is_remote_name, sync_pin, Address, How, Known, Round};
     use windows_sys::core::{BOOL, GUID};
     use windows_sys::Win32::Devices::Bluetooth::{
-        BluetoothAuthenticateDevice, BluetoothAuthenticateDeviceEx, BluetoothFindDeviceClose,
-        BluetoothFindFirstDevice, BluetoothFindFirstRadio, BluetoothFindNextDevice,
-        BluetoothFindRadioClose, BluetoothGetRadioInfo, BluetoothRegisterForAuthenticationEx,
-        BluetoothRemoveDevice, BluetoothSendAuthenticationResponseEx, BluetoothSetServiceState,
-        BluetoothUnregisterAuthentication, MITMProtectionNotRequired, BLUETOOTH_ADDRESS,
-        BLUETOOTH_ADDRESS_0, BLUETOOTH_AUTHENTICATE_RESPONSE,
-        BLUETOOTH_AUTHENTICATION_CALLBACK_PARAMS, BLUETOOTH_DEVICE_INFO,
-        BLUETOOTH_DEVICE_SEARCH_PARAMS, BLUETOOTH_FIND_RADIO_PARAMS, BLUETOOTH_RADIO_INFO,
-        BLUETOOTH_SERVICE_ENABLE,
+        BluetoothAuthenticateDevice, BluetoothFindDeviceClose, BluetoothFindFirstDevice,
+        BluetoothFindFirstRadio, BluetoothFindNextDevice, BluetoothFindRadioClose,
+        BluetoothGetRadioInfo, BluetoothRemoveDevice, BluetoothSetServiceState, BLUETOOTH_ADDRESS,
+        BLUETOOTH_ADDRESS_0, BLUETOOTH_DEVICE_INFO, BLUETOOTH_DEVICE_SEARCH_PARAMS,
+        BLUETOOTH_FIND_RADIO_PARAMS, BLUETOOTH_RADIO_INFO, BLUETOOTH_SERVICE_ENABLE,
     };
     use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
 
@@ -255,9 +251,7 @@ mod imp {
     fn written(address: BLUETOOTH_ADDRESS) -> Address {
         // SAFETY: both fields of the union are plain bytes; the six bytes are always there.
         let bytes = unsafe { address.Anonymous.rgBytes };
-        [
-            bytes[5], bytes[4], bytes[3], bytes[2], bytes[1], bytes[0],
-        ]
+        [bytes[5], bytes[4], bytes[3], bytes[2], bytes[1], bytes[0]]
     }
 
     fn name_of(info: &BLUETOOTH_DEVICE_INFO) -> String {
@@ -296,13 +290,17 @@ mod imp {
     /// Makes Windows forget the remote; whether it did.
     #[must_use]
     pub fn forget(address: Address) -> bool {
+        // The whole eight bytes are set: the two above the address must be zero.
+        let whole = address
+            .iter()
+            .fold(0_u64, |whole, byte| (whole << 8) | u64::from(*byte));
         let address = BLUETOOTH_ADDRESS {
-            Anonymous: BLUETOOTH_ADDRESS_0 {
-                rgBytes: super::sync_pin(address),
-            },
+            Anonymous: BLUETOOTH_ADDRESS_0 { ullLong: whole },
         };
         // SAFETY: `address` is a whole structure that outlives the call.
-        unsafe { BluetoothRemoveDevice(&raw const address) == 0 }
+        let code = unsafe { BluetoothRemoveDevice(&raw const address) };
+        trace(&format!("forget {code}"));
+        code == 0
     }
 
     /// Looks once (about 2.5 s) for Wii Remotes that can be found (SYNC pressed, or 1 and 2
@@ -346,42 +344,6 @@ mod imp {
         Some(round)
     }
 
-    /// What the answer to the system's PIN request needs.
-    struct Answer {
-        radio: HANDLE,
-        pin: [u8; 6],
-    }
-
-    /// The system asks for the PIN of the pairing in progress: the one of `context`.
-    unsafe extern "system" fn give_pin(
-        context: *const core::ffi::c_void,
-        params: *const BLUETOOTH_AUTHENTICATION_CALLBACK_PARAMS,
-    ) -> BOOL {
-        // SAFETY: `context` is the `Answer` registered with the callback, alive until it is
-        // unregistered; `params` is the system's, valid for the call. Null is refused.
-        let (Some(answer), Some(params)) =
-            (unsafe { context.cast::<Answer>().as_ref() }, unsafe {
-                params.as_ref()
-            })
-        else {
-            return 0;
-        };
-        // SAFETY: a plain data structure, valid when zeroed.
-        let mut response: BLUETOOTH_AUTHENTICATE_RESPONSE = unsafe { std::mem::zeroed() };
-        response.bthAddressRemote = params.deviceInfo.Address;
-        response.authMethod = params.authenticationMethod;
-        // SAFETY: the union was zeroed whole; its PIN field is plain bytes.
-        unsafe {
-            response.Anonymous.pinInfo.pin[..6].copy_from_slice(&answer.pin);
-            response.Anonymous.pinInfo.pinLength = 6;
-        }
-        // SAFETY: the adapter's handle is open for the whole pairing; `response` is whole.
-        unsafe {
-            BluetoothSendAuthenticationResponseEx(answer.radio, &raw const response);
-        }
-        1
-    }
-
     /// Links the remote `info`: paired with the PIN of the SYNC button (the adapter's address),
     /// else with the PIN of the buttons 1 and 2 (its own address), else not paired at all, then
     /// given its HID service. The system's error when the service cannot be given.
@@ -391,22 +353,20 @@ mod imp {
         adapter: Address,
         remote: Address,
     ) -> Result<How, u32> {
-        let kept = [adapter, remote]
-            .into_iter()
-            .any(|address| {
-                // The adapter may still be busy with the search that found the remote (seen on
-                // the owner's adapter, error 170): the pairing is asked again a few times.
-                let mut code = BUSY;
-                for _ in 0..BUSY_TRIES {
-                    code = authenticate(radio, info, sync_pin(address));
-                    trace(&format!("authenticate {code}"));
-                    if code != BUSY {
-                        break;
-                    }
-                    std::thread::sleep(std::time::Duration::from_millis(400));
+        let kept = [adapter, remote].into_iter().any(|address| {
+            // The adapter may still be busy with the search that found the remote (seen on
+            // the owner's adapter, error 170): the pairing is asked again a few times.
+            let mut code = BUSY;
+            for _ in 0..BUSY_TRIES {
+                code = authenticate(radio, info, sync_pin(address));
+                trace(&format!("authenticate {code}"));
+                if code != BUSY {
+                    break;
                 }
-                code == 0
-            });
+                std::thread::sleep(std::time::Duration::from_millis(400));
+            }
+            code == 0
+        });
         // SAFETY: `info` is a whole structure and the service id a constant.
         let code = unsafe {
             BluetoothSetServiceState(
@@ -423,13 +383,10 @@ mod imp {
         }
     }
 
-    /// Pairs the remote with `pin`; 0, or the system's error.
+    /// Pairs the remote with `pin`; 0, or the system's error. The PIN is given with the call,
+    /// as text of six units (one per byte, zero included: the length is told): the call that
+    /// asks the program for the PIN afterwards was seen never to return on the owner's adapter.
     fn authenticate(radio: &Radio, info: &mut BLUETOOTH_DEVICE_INFO, pin: [u8; 6]) -> u32 {
-        let code = authenticate_with_answer(radio, info, pin);
-        if code == 0 || pin.contains(&0) {
-            return code;
-        }
-        // The older call, which takes the PIN as text: it cannot carry a zero byte.
         let text = pin.map(u16::from);
         // SAFETY: `info` is a whole structure; `text` holds the six units announced.
         unsafe {
@@ -441,47 +398,6 @@ mod imp {
                 6,
             )
         }
-    }
-
-    /// Pairs with the PIN given through the system's request for it.
-    fn authenticate_with_answer(
-        radio: &Radio,
-        info: &mut BLUETOOTH_DEVICE_INFO,
-        pin: [u8; 6],
-    ) -> u32 {
-        let answer = Answer {
-            radio: radio.0,
-            pin,
-        };
-        let mut registration = 0isize;
-        // SAFETY: `info` is whole; `answer` outlives the registration, which is undone below
-        // before it goes; the callback matches the signature the system calls.
-        let registered = unsafe {
-            BluetoothRegisterForAuthenticationEx(
-                std::ptr::from_ref(info),
-                &raw mut registration,
-                Some(give_pin),
-                std::ptr::from_ref(&answer).cast(),
-            )
-        };
-        if registered != 0 {
-            return registered;
-        }
-        // SAFETY: `info` is whole and written by the call; no window, no out-of-band data.
-        let code = unsafe {
-            BluetoothAuthenticateDeviceEx(
-                std::ptr::null_mut(),
-                radio.0,
-                std::ptr::from_mut(info),
-                std::ptr::null(),
-                MITMProtectionNotRequired,
-            )
-        };
-        // SAFETY: the registration handle given above, undone once.
-        unsafe {
-            BluetoothUnregisterAuthentication(registration);
-        }
-        code
     }
 }
 
