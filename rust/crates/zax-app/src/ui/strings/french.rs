@@ -2468,6 +2468,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("controls.wiimote.hold.sideways", "Tenue à l'horizontale (manette NES)"),
     ("controls.wiimote.hold.pointing", "Pointée vers l'écran"),
     ("controls.wiimote.hold.help", "Où est le haut sur la croix d'une Wiimote sans extension. Automatique : comme imprimée tant que sa caméra voit les émetteurs (une télécommande qui sert de Zapper), tournée d'un quart sinon. Les boutons gardent leur rôle."),
+    ("controls.pairing.off", "Éteindre les Wiimotes à la fermeture de Zaxnes"),
     ("controls.pairing.title", "Wiimotes : Bluetooth de Windows"),
     ("controls.pairing.intro", "Zaxnes appaire lui-même les Wiimotes avec le Bluetooth de Windows : pas besoin des paramètres de Windows. Une télécommande appairée avec son bouton SYNC (sous le cache des piles) est gardée : elle revient toute seule d'une pression sur un bouton."),
     ("controls.pairing.noradio", "Windows n'a pas d'adaptateur Bluetooth en état de marche."),

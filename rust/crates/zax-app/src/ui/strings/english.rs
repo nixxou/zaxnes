@@ -2479,6 +2479,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("controls.wiimote.hold.sideways", "Held sideways (NES pad)"),
     ("controls.wiimote.hold.pointing", "Pointing at the screen"),
     ("controls.wiimote.hold.help", "Which way is up on the d-pad of a Wii Remote without an extension. Automatic: as printed while its camera sees the emitters (a remote used as a Zapper), turned a quarter otherwise. The buttons keep their roles."),
+    ("controls.pairing.off", "Turn the Wii Remotes off when Zaxnes closes"),
     ("controls.pairing.title", "Wii Remotes: Windows' Bluetooth"),
     ("controls.pairing.intro", "Zaxnes pairs the Wii Remotes with Windows' Bluetooth itself: no need for Windows' settings. A remote paired with its SYNC button (under the battery cover) is kept: it comes back by itself at the press of any button."),
     ("controls.pairing.noradio", "Windows has no working Bluetooth adapter."),

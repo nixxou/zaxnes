@@ -73,6 +73,10 @@ pub(super) fn draw(ui: &Ui, frame: &mut UiFrame<'_>) {
     let mut config = before.clone();
     ui.checkbox(text("controls.pairing.always"), &mut config.system_search);
     ui.text_disabled(text("controls.pairing.always.help"));
+    let mut off = !config.keep_on_exit;
+    if ui.checkbox(text("controls.pairing.off"), &mut off) {
+        config.keep_on_exit = !off;
+    }
     if config != before {
         frame
             .input

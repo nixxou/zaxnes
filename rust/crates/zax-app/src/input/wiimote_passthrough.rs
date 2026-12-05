@@ -26,6 +26,9 @@ pub struct PassthroughConfig {
     pub system_search: bool,
     /// Not the adapter's either: how a Wii Remote without an extension is held.
     pub hold: zax_platform::input::wiimote::device::Hold,
+    /// Whether the Wii Remotes connected to Windows' Bluetooth are left on when the program
+    /// closes; they are turned off otherwise.
+    pub keep_on_exit: bool,
 }
 
 impl PassthroughConfig {
@@ -45,6 +48,7 @@ impl PassthroughConfig {
             keys: link_keys::parse_entry(&text("linkKeys")),
             system_search: node.get("systemSearch").and_then(Value::as_bool) == Some(true),
             hold: zax_platform::input::wiimote::device::Hold::from_key(&text("remoteHold")),
+            keep_on_exit: node.get("keepOnExit").and_then(Value::as_bool) == Some(true),
         }
     }
 
@@ -56,6 +60,7 @@ impl PassthroughConfig {
         node.insert("adapter".to_owned(), self.adapter.clone().into());
         node.insert("systemSearch".to_owned(), self.system_search.into());
         node.insert("remoteHold".to_owned(), self.hold.key().into());
+        node.insert("keepOnExit".to_owned(), self.keep_on_exit.into());
         node.insert("dolphinIni".to_owned(), self.dolphin_ini.clone().into());
         node.insert(
             "linkKeys".to_owned(),
@@ -312,6 +317,7 @@ mod tests {
             keys: vec![([1; 6], [2; 16])],
             system_search: false,
             hold: zax_platform::input::wiimote::device::Hold::Auto,
+            keep_on_exit: false,
         }
     }
 

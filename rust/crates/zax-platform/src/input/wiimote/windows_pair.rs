@@ -73,10 +73,10 @@ pub const fn sync_pin(adapter: Address) -> [u8; 6] {
 }
 
 #[cfg(windows)]
-pub use imp::{forget, has_radio, remembered, round};
+pub use imp::{forget, has_radio, remembered, round, turn_off};
 
 #[cfg(not(windows))]
-pub use stub::{forget, has_radio, remembered, round};
+pub use stub::{forget, has_radio, remembered, round, turn_off};
 
 #[cfg(not(windows))]
 mod stub {
@@ -100,6 +100,12 @@ mod stub {
         false
     }
 
+    /// No remote to turn off.
+    #[must_use]
+    pub const fn turn_off() -> usize {
+        0
+    }
+
     /// Nothing to look with.
     #[must_use]
     pub const fn round(_recent: &[Address]) -> Option<Round> {
@@ -119,6 +125,7 @@ mod imp {
         BLUETOOTH_FIND_RADIO_PARAMS, BLUETOOTH_RADIO_INFO, BLUETOOTH_SERVICE_ENABLE,
     };
     use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows_sys::Win32::System::IO::DeviceIoControl;
 
     /// The HID service of a Bluetooth device (`00001124-0000-1000-8000-00805F9B34FB`).
     static HID_SERVICE: GUID = GUID {
@@ -285,6 +292,46 @@ mod imp {
             })
             .filter(|known| is_remote_name(&known.name))
             .collect()
+    }
+
+    /// The adapter's request that ends the link with a device (`IOCTL_BTH_DISCONNECT_DEVICE`).
+    const DISCONNECT: u32 = 0x0041_000c;
+
+    /// Turns off the Wii Remotes connected to Windows' Bluetooth: their link is ended, which
+    /// switches a remote off, and their pairing is kept (a button brings them back). How many.
+    #[must_use]
+    pub fn turn_off() -> usize {
+        let Some(radio) = Radio::first() else {
+            return 0;
+        };
+        let mut done = 0;
+        for info in radio.devices(false) {
+            if !is_remote_name(&name_of(&info)) || info.fConnected == 0 {
+                continue;
+            }
+            // The address as the request takes it: eight bytes, the two above it zero.
+            let address = written(info.Address)
+                .iter()
+                .fold(0_u64, |whole, byte| (whole << 8) | u64::from(*byte));
+            let mut returned = 0_u32;
+            // SAFETY: the adapter's handle is open; the input is the eight bytes announced, alive
+            // for the call; no output, no overlapped state.
+            let ok = unsafe {
+                DeviceIoControl(
+                    radio.0,
+                    DISCONNECT,
+                    std::ptr::from_ref(&address).cast(),
+                    8,
+                    std::ptr::null_mut(),
+                    0,
+                    &raw mut returned,
+                    std::ptr::null_mut(),
+                )
+            };
+            trace(&format!("turn off {} {ok}", super::display(written(info.Address))));
+            done += usize::from(ok != 0);
+        }
+        done
     }
 
     /// Makes Windows forget the remote; whether it did.

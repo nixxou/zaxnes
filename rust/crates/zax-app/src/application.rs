@@ -2371,6 +2371,10 @@ impl Running {
         // change.
         self.source.flush_changes();
         self.host.games().save();
+        // The Wii Remotes of Windows' Bluetooth are turned off, unless the player keeps them.
+        if !self.source.bindings().passthrough().keep_on_exit {
+            let _ = zax_platform::input::wiimote::windows_pair::turn_off();
+        }
         finish(&self.options, &self.state, emulated_frames)
     }
 }
