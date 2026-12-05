@@ -376,6 +376,8 @@ pub struct EmulationHost<C: GameCatalog, V: GameView = NoView> {
     /// Lot LIGHTGUN: the Zappers' aim from `RawInput` or a stick (the interface lists its
     /// devices).
     pub zapper_aimer: crate::input::zapper_aim::ZapperAimer,
+    /// The players' own sights, read from the `crosshairs` folder of the user data.
+    pub crosshairs: crate::ui::crosshairs::CrosshairStore,
     /// Where the sight of each port's Zapper is drawn this frame, in render-target pixels; none
     /// for a Zapper without a sight (the pointer has its cursor) or that aims nowhere.
     zapper_sights: [Option<[f32; 2]>; 2],
@@ -555,6 +557,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             game_ports: game_ports::GamePortsState::default(),
             zappers: [ZapperState::new(); 2],
             zapper_aimer: crate::input::zapper_aim::ZapperAimer::default(),
+            crosshairs: crate::ui::crosshairs::CrosshairStore::default(),
             zapper_sights: [None, None],
             zapper_sight_size: [1.0, 1.0],
             achievements: AchievementSystem::new(&format!("Zaxnes/{}", env!("CARGO_PKG_VERSION")))

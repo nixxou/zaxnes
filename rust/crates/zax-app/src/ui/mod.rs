@@ -6,6 +6,7 @@ pub mod achievements_view;
 pub mod commands;
 pub mod confirm_dialog;
 pub mod controls;
+pub mod crosshairs;
 pub mod debug_overlay;
 pub mod file_browser;
 pub mod file_picker;

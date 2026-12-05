@@ -455,6 +455,9 @@ pub struct ZapperConfig {
     /// Whether a sight is drawn where the Zapper aims (never with the system pointer, which
     /// has its cursor).
     pub sight: bool,
+    /// The picture drawn as the sight: a PNG file of the `crosshairs` folder; empty for the
+    /// cross the program draws itself.
+    pub crosshair: String,
     /// How the IR emitters sit around the screen, for a Wii Remote (lot WIIMOTE).
     pub ir_layout: IrLayout,
     /// The Wii Remote camera's sensitivity level, 0 to 4.
@@ -512,6 +515,7 @@ impl Default for ZapperConfig {
             speed: DEFAULT_SPEED,
             zone: AimZone::default(),
             sight: true,
+            crosshair: String::new(),
             ir_layout: IrLayout::Square,
             ir_sensitivity: zax_platform::input::wiimote::ir::DEFAULT_SENSITIVITY,
             ir_smoothing: true,
@@ -642,6 +646,10 @@ impl ZapperConfig {
         entry.insert("zone".to_owned(), Value::String(self.zone.key().to_owned()));
         entry.insert("sight".to_owned(), Value::Bool(self.sight));
         entry.insert(
+            "crosshair".to_owned(),
+            Value::String(self.crosshair.clone()),
+        );
+        entry.insert(
             "irLayout".to_owned(),
             Value::String(ir_layout_key(self.ir_layout).to_owned()),
         );
@@ -702,6 +710,9 @@ impl ZapperConfig {
         }
         if let Some(sight) = node.get("sight").and_then(Value::as_bool) {
             config.sight = sight;
+        }
+        if let Some(crosshair) = text("crosshair") {
+            crosshair.clone_into(&mut config.crosshair);
         }
         if let Some(layout) = text("irLayout").and_then(parse_ir_layout) {
             config.ir_layout = layout;

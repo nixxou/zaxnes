@@ -52,6 +52,93 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
     ui.text_disabled(strings::get("controls.accessories.later"));
 }
 
+/// The side of a sight's picture in the window that chooses one.
+const SIGHT_THUMBNAIL: f32 = 72.0;
+/// How many sights a row of that window shows.
+const SIGHTS_A_ROW: usize = 6;
+
+/// The sight's picture: a button that says which one, and the window it opens, with every
+/// picture of the `crosshairs` folder to click on.
+fn draw_crosshair_choice(ui: &Ui, config: &mut ZapperConfig, frame: &mut UiFrame<'_>) {
+    let title = format!(
+        "{}###crosshairs",
+        strings::get("controls.zapper.crosshair.title")
+    );
+    let shown = if config.crosshair.is_empty() {
+        strings::get("controls.zapper.crosshair.default")
+    } else {
+        config.crosshair.clone()
+    };
+    let user_data = frame.host.paths().root.clone();
+    {
+        let _disabled = ui.begin_disabled(!config.sight);
+        ui.same_line();
+        if ui.button(format!(
+            "{}: {shown}###crosshair",
+            strings::get("controls.zapper.crosshair")
+        )) {
+            // The folder as it is now: the player may just have put a file there.
+            frame.host.crosshairs.scan(&user_data);
+            ui.open_popup(&title);
+        }
+    }
+    ui.modal_popup_config(&title)
+        .always_auto_resize(true)
+        .build(|| {
+            let folder = crate::ui::crosshairs::folder(&user_data);
+            ui.text(strings::format(
+                &strings::get("controls.zapper.crosshair.help"),
+                &[&folder.display().to_string()],
+            ));
+            ui.spacing();
+            if ui
+                .selectable_config(strings::get("controls.zapper.crosshair.default"))
+                .selected(config.crosshair.is_empty())
+                .build()
+            {
+                config.crosshair.clear();
+                ui.close_current_popup();
+            }
+            ui.separator();
+            let sights = frame.host.crosshairs.all().to_vec();
+            if sights.is_empty() {
+                ui.text_disabled(strings::get("controls.zapper.crosshair.none"));
+            }
+            for (index, sight) in sights.iter().enumerate() {
+                if index % SIGHTS_A_ROW != 0 {
+                    ui.same_line();
+                }
+                // The picture within the thumbnail, its shape kept.
+                let fit = SIGHT_THUMBNAIL / sight.size[0].max(sight.size[1]).max(1.0);
+                let size = [sight.size[0] * fit, sight.size[1] * fit];
+                let chosen = sight.name.eq_ignore_ascii_case(&config.crosshair);
+                let _mark = chosen.then(|| ui.push_style_color(imgui::StyleColor::Button, ACCENT));
+                if ui
+                    .image_button_config(
+                        format!("##sight_{index}"),
+                        imgui::TextureId::new(sight.id),
+                        size,
+                    )
+                    .build()
+                {
+                    config.crosshair.clone_from(&sight.name);
+                    ui.close_current_popup();
+                }
+                if ui.is_item_hovered() {
+                    ui.tooltip_text(&sight.name);
+                }
+            }
+            ui.separator();
+            if ui.button(strings::get("controls.zapper.crosshair.refresh")) {
+                frame.host.crosshairs.scan(&user_data);
+            }
+            ui.same_line();
+            if ui.button(strings::get("controls.zapper.crosshair.close")) {
+                ui.close_current_popup();
+            }
+        });
+}
+
 fn draw_zapper(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>, slot: ZapperSlot) {
     let before = frame.input.bindings().zapper(slot).clone();
     let mut config = before.clone();
@@ -117,6 +204,7 @@ fn draw_zapper(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>, slot
             ui.text_disabled(strings::get("controls.zapper.zone.gun"));
         }
         ui.checkbox(strings::get("controls.zapper.sight"), &mut config.sight);
+        draw_crosshair_choice(ui, &mut config, frame);
     }
 
     ui.separator();

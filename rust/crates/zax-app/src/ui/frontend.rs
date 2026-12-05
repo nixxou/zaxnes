@@ -607,9 +607,22 @@ impl ImguiFrontend {
         let device = self.device;
         let desktop_modal = self.ui.state.is_modal();
         let bezel = self.bezel_shown();
+        // The players' own sights: their pictures, and the one of each port's Zapper.
+        let user_data = frame.host.paths().root.clone();
+        frame.host.crosshairs.ensure(&user_data);
+        self.pictures.extend(frame.host.crosshairs.take_updates());
+        let ports = frame.host.zapper_ports();
+        let sights = [0, 1].map(|port| {
+            let name = &frame.input.bindings().zapper_of_port(port, ports).crosshair;
+            frame
+                .host
+                .crosshairs
+                .find(name)
+                .map(|sight| (sight.id, sight.size))
+        });
         let ui = self.context.new_frame();
         // Under the windows: the bezel, then the Zappers' sights (lot CONTROLLER).
-        draw_under_windows(ui, bezel, frame.host, shown);
+        draw_under_windows(ui, bezel, frame.host, shown, sights);
         let mut open_console = false;
         let mut leave_console = false;
         if let Some(handheld) = &mut self.handheld {
@@ -965,17 +978,24 @@ fn draw_under_windows(
     bezel: Option<(crate::bezels::show::Shown, (i32, i32), f32)>,
     host: &AppHost,
     console: bool,
+    pictures: [Option<(usize, [f32; 2])>; 2],
 ) {
     if let Some((shown, view, top)) = bezel {
         draw_bezel(ui, &shown, view, top);
     }
-    draw_zapper_sights(ui, host, console);
+    draw_zapper_sights(ui, host, console, pictures);
 }
 
 /// Lot CONTROLLER: the sight of each Zapper that has one, where it aims: a white cross with a
 /// dark edge, its centre left clear, under the interface's windows; none under the console
-/// interface (`console`).
-fn draw_zapper_sights(ui: &imgui::Ui, host: &AppHost, console: bool) {
+/// interface (`console`). A Zapper that has a picture of its own (`pictures`, by port: the
+/// texture and its size) is drawn with it, centred on the aim.
+fn draw_zapper_sights(
+    ui: &imgui::Ui,
+    host: &AppHost,
+    console: bool,
+    pictures: [Option<(usize, [f32; 2])>; 2],
+) {
     const ARM: f32 = 9.0;
     const GAP: f32 = 3.0;
     if console {
@@ -985,8 +1005,20 @@ fn draw_zapper_sights(ui: &imgui::Ui, host: &AppHost, console: bool) {
     let display = ui.io().display_size;
     let scale = [display[0] / size[0].max(1.0), display[1] / size[1].max(1.0)];
     let list = ui.get_background_draw_list();
-    for [x, y] in sights.into_iter().flatten() {
+    for (sight, picture) in sights.into_iter().zip(pictures) {
+        let Some([x, y]) = sight else {
+            continue;
+        };
         let (x, y) = (x * scale[0], y * scale[1]);
+        if let Some((id, [width, height])) = picture {
+            list.add_image(
+                imgui::TextureId::new(id),
+                [x - width / 2.0, y - height / 2.0],
+                [x + width / 2.0, y + height / 2.0],
+            )
+            .build();
+            continue;
+        }
         for (thickness, colour) in [(4.0, [0.0, 0.0, 0.0, 0.8]), (2.0, [1.0, 1.0, 1.0, 1.0])] {
             for (dx, dy) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
                 list.add_line(
