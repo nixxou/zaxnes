@@ -499,6 +499,11 @@ mod imp {
         };
         if let Some(why) = broken {
             let _ = tell.send(AdapterEvent::Failed(why));
+        } else {
+            // The adapter is let go: its remotes are switched off rather than left to find
+            // out by themselves that nothing answers.
+            stack.turn_off_all();
+            let _ = send(&mut stack, &mut trace, interface, &mut acl_out);
         }
     }
 }

@@ -162,6 +162,18 @@ impl Stack {
         self.pump();
     }
 
+    /// Ends the link of every remote, which switches it off (its pairing is kept): the
+    /// commands are to be sent at once, the adapter being about to be let go; they do not wait
+    /// for their turn.
+    pub fn turn_off_all(&mut self) {
+        for link in &self.links {
+            let [low, high] = link.handle.to_le_bytes();
+            // The reason: the remote user ended the connection.
+            self.out_commands
+                .push(hci::command(hci::DISCONNECT, &[low, high, 0x13]));
+        }
+    }
+
     /// Sends an output report (report id first) to the remote of `handle`.
     pub fn send_hid(&mut self, handle: u16, report: &[u8]) {
         let Some(remote) = self
