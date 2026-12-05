@@ -132,6 +132,11 @@ mod imp {
         data4: [0x80, 0x00, 0x00, 0x80, 0x5f, 0x9b, 0x34, 0xfb],
     };
 
+    /// The system's `ERROR_BUSY`.
+    const BUSY: u32 = 170;
+    /// How many times a pairing the adapter is too busy for is asked.
+    const BUSY_TRIES: u32 = 8;
+
     /// One inquiry lasts this many times 1.28 s.
     const INQUIRY_LENGTH: u8 = 3;
 
@@ -389,8 +394,17 @@ mod imp {
         let kept = [adapter, remote]
             .into_iter()
             .any(|address| {
-                let code = authenticate(radio, info, sync_pin(address));
-                trace(&format!("authenticate {code}"));
+                // The adapter may still be busy with the search that found the remote (seen on
+                // the owner's adapter, error 170): the pairing is asked again a few times.
+                let mut code = BUSY;
+                for _ in 0..BUSY_TRIES {
+                    code = authenticate(radio, info, sync_pin(address));
+                    trace(&format!("authenticate {code}"));
+                    if code != BUSY {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(400));
+                }
                 code == 0
             });
         // SAFETY: `info` is a whole structure and the service id a constant.
