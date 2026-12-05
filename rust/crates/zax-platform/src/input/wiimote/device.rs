@@ -215,10 +215,34 @@ pub fn collect_active(mapped: &Mapped, controls: &mut Vec<PhysicalControl>) {
     }
 }
 
-/// A Wii Remote connected through the Windows HID path.
+/// What carries a remote's reports: the Windows HID path, or the passthrough's adapter.
+pub trait RemoteLink: std::fmt::Debug {
+    /// The input reports that came since the last call, report id first.
+    fn read_reports(&mut self, reports: &mut Vec<Vec<u8>>);
+    /// Sends an output report, report id first; whether it went.
+    fn write(&mut self, report: &[u8]) -> bool;
+    /// Whether the remote is gone.
+    fn is_lost(&self) -> bool;
+}
+
+impl RemoteLink for HidRemote {
+    fn read_reports(&mut self, reports: &mut Vec<Vec<u8>>) {
+        Self::read_reports(self, reports);
+    }
+
+    fn write(&mut self, report: &[u8]) -> bool {
+        Self::write(self, report)
+    }
+
+    fn is_lost(&self) -> bool {
+        Self::is_lost(self)
+    }
+}
+
+/// A Wii Remote the program drives itself, over the Windows HID path or the passthrough.
 #[derive(Debug)]
 pub struct WiimoteDevice {
-    hid: HidRemote,
+    hid: Box<dyn RemoteLink>,
     remote: Remote,
     path: String,
     name: String,
@@ -237,16 +261,27 @@ impl WiimoteDevice {
             "Wii Remote Plus"
         } else {
             "Wii Remote"
-        }
-        .to_owned();
+        };
+        Some(Self::over(
+            Box::new(hid),
+            name,
+            Some(found.product),
+            &found.path,
+        ))
+    }
+
+    /// A remote whose reports `link` carries, named `name` and told apart by `path`.
+    #[must_use]
+    pub fn over(link: Box<dyn RemoteLink>, name: &str, product: Option<u16>, path: &str) -> Self {
+        let name = name.to_owned();
         let mut facts = PadFacts::basic(&name, true, PadType::WiiRemote);
         facts.vendor = Some(super::VENDOR_NINTENDO);
-        facts.product = Some(found.product);
-        facts.path = Some(found.path.clone());
+        facts.product = product;
+        facts.path = Some(path.to_owned());
         let mut device = Self {
-            hid,
+            hid: link,
             remote: Remote::new(),
-            path: found.path.clone(),
+            path: path.to_owned(),
             name,
             facts,
             mapped: Mapped::default(),
@@ -254,7 +289,7 @@ impl WiimoteDevice {
             reports: Vec::new(),
         };
         device.flush();
-        Some(device)
+        device
     }
 
     /// The device path it was opened at.

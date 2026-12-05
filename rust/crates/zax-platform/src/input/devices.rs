@@ -1,6 +1,8 @@
 //! The input devices as the binding layer sees them: physical key positions, a pointer, and
 //! gamepads reduced to the device-neutral controls of [`PhysicalControl`].
 
+use super::wiimote::passthrough::link_keys::{Address, LinkKey};
+use super::wiimote::passthrough::{AdapterInfo, HostStatus};
 use std::borrow::Cow;
 
 use super::control::PhysicalControl;
@@ -125,6 +127,35 @@ pub trait GamepadHub {
 
     /// Refreshes the device list and every pad's state. Called once per frame.
     fn poll(&mut self);
+
+    /// Opens the Wii Remotes' Bluetooth passthrough on `adapter` with the pairings `keys` (lot
+    /// WIIMOTE); one that was open is closed first.
+    ///
+    /// # Errors
+    /// The hub has no passthrough, or the adapter cannot be opened; why.
+    fn open_passthrough(
+        &mut self,
+        _adapter: &AdapterInfo,
+        _keys: Vec<(Address, LinkKey)>,
+    ) -> Result<(), String> {
+        Err("no Bluetooth passthrough here".to_owned())
+    }
+
+    /// Closes the passthrough: its remotes go.
+    fn close_passthrough(&mut self) {}
+
+    /// What the passthrough is doing; none when it is closed.
+    fn passthrough_status(&self) -> Option<HostStatus> {
+        None
+    }
+
+    /// The passthrough's SYNC button: pairs the remotes whose own SYNC button is pressed.
+    fn sync_passthrough(&mut self) {}
+
+    /// The passthrough's pairings, when they changed since the last call: to be saved.
+    fn take_passthrough_keys(&mut self) -> Option<Vec<(Address, LinkKey)>> {
+        None
+    }
 }
 
 /// The identity fragments REQ-INP-022 excludes: a VR controller is never offered and never

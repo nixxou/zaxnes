@@ -398,6 +398,8 @@ pub struct SdlGamepadHub {
     remote_paths: Vec<String>,
     /// When the Wii Remotes were last looked for.
     remote_scan: Option<std::time::Instant>,
+    /// The Bluetooth passthrough, while it is open.
+    passthrough: Option<wiimote::passthrough::Host>,
     dirty: bool,
 }
 
@@ -410,6 +412,7 @@ impl SdlGamepadHub {
             sdl_count: 0,
             remote_paths: Vec::new(),
             remote_scan: None,
+            passthrough: None,
             dirty: true,
         };
         hub.poll();
@@ -456,6 +459,12 @@ impl SdlGamepadHub {
                 self.remote_paths.remove(index - self.sdl_count);
             } else {
                 index += 1;
+            }
+        }
+        if let Some(host) = &mut self.passthrough {
+            for (path, remote) in host.poll() {
+                self.remote_paths.push(path);
+                self.devices.push(Box::new(remote));
             }
         }
         let now = std::time::Instant::now();
@@ -554,6 +563,39 @@ impl GamepadHub for SdlGamepadHub {
         for device in &mut self.devices[self.sdl_count..] {
             device.update();
         }
+    }
+
+    fn open_passthrough(
+        &mut self,
+        adapter: &wiimote::passthrough::AdapterInfo,
+        keys: wiimote::passthrough::Pairings,
+    ) -> Result<(), String> {
+        // The adapter is let go before it is opened again.
+        self.passthrough = None;
+        self.passthrough = Some(wiimote::passthrough::Host::open(adapter, keys)?);
+        Ok(())
+    }
+
+    fn close_passthrough(&mut self) {
+        self.passthrough = None;
+    }
+
+    fn passthrough_status(&self) -> Option<wiimote::passthrough::HostStatus> {
+        self.passthrough
+            .as_ref()
+            .map(wiimote::passthrough::Host::status)
+    }
+
+    fn sync_passthrough(&mut self) {
+        if let Some(host) = &self.passthrough {
+            host.sync();
+        }
+    }
+
+    fn take_passthrough_keys(&mut self) -> Option<wiimote::passthrough::Pairings> {
+        self.passthrough
+            .as_mut()
+            .and_then(wiimote::passthrough::Host::take_keys)
     }
 }
 

@@ -42,6 +42,8 @@ wgpu = { version = "30.0.0", optional = true, default-features = false, features
 ] }
 
 [target.'cfg(windows)'.dependencies]
+# Lot WIIMOTE: the Bluetooth adapter of the passthrough, read over USB (pure Rust, no DLL).
+nusb = "0.2"
 windows-sys = { version = "0.61", features = [
     "Win32_System_Console",
     # Lot LIGHTGUN: the mice and guns read one by one (input/raw_mouse.rs).
