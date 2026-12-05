@@ -1,0 +1,105 @@
+//! The Wii Remotes paired with Windows' own Bluetooth, in the Controls window (lot WIIMOTE): the
+//! search the program does itself, whether it goes on by itself, the remotes Windows remembers.
+
+use imgui::{TreeNodeFlags, Ui};
+use zax_platform::input::wiimote::windows_pair::{self, How};
+
+use super::ACCENT;
+use crate::input::wiimote_pairing::Note;
+use crate::ui::strings;
+use crate::ui::zax_ui::UiFrame;
+
+const WARNING: [f32; 4] = [1.0, 0.45, 0.3, 1.0];
+
+fn text(key: &str) -> String {
+    strings::get(key)
+}
+
+pub(super) fn draw(ui: &Ui, frame: &mut UiFrame<'_>) {
+    if !ui.collapsing_header(text("controls.pairing.title"), TreeNodeFlags::empty()) {
+        return;
+    }
+    ui.text_wrapped(text("controls.pairing.intro"));
+    let (radio, known) = frame.input.pairing.known();
+    let known = known.to_vec();
+    if !radio {
+        ui.text_colored(WARNING, text("controls.pairing.noradio"));
+        return;
+    }
+    let searching = frame.input.pairing.searching();
+    {
+        let _disabled = ui.begin_disabled(searching);
+        if ui.button(text("controls.pairing.search")) {
+            frame.input.pairing.search();
+        }
+    }
+    ui.same_line();
+    if searching {
+        ui.text_colored(ACCENT, text("controls.pairing.searching"));
+    } else {
+        draw_note(ui, frame.input.pairing.note());
+    }
+
+    let before = frame.input.bindings().passthrough().clone();
+    let mut config = before.clone();
+    ui.checkbox(text("controls.pairing.always"), &mut config.system_search);
+    ui.text_disabled(text("controls.pairing.always.help"));
+    if config != before {
+        frame
+            .input
+            .edit(|bindings, _, _| bindings.set_passthrough(config));
+    }
+
+    if known.is_empty() {
+        return;
+    }
+    ui.text(text("controls.pairing.known"));
+    let mut forgotten = None;
+    for (index, remote) in known.iter().enumerate() {
+        ui.bullet_text(format!(
+            "{} ({})",
+            windows_pair::display(remote.address),
+            remote.name
+        ));
+        if remote.connected {
+            ui.same_line();
+            ui.text_colored(ACCENT, text("controls.passthrough.connected"));
+        }
+        ui.same_line();
+        if ui.small_button(format!(
+            "{}##forget_system_{index}",
+            text("controls.passthrough.forget")
+        )) {
+            forgotten = Some(remote.address);
+        }
+    }
+    if let Some(address) = forgotten {
+        frame.input.pairing.forget(address);
+    }
+    ui.text_disabled(text("controls.pairing.known.help"));
+}
+
+fn draw_note(ui: &Ui, note: Option<Note>) {
+    match note {
+        None => ui.text_disabled(text("controls.pairing.search.help")),
+        Some(Note::NoRadio) => ui.text_colored(WARNING, text("controls.pairing.noradio")),
+        Some(Note::Nothing) => ui.text_colored(WARNING, text("controls.pairing.nothing")),
+        Some(Note::Linked(address, how)) => ui.text_colored(
+            ACCENT,
+            strings::format(
+                &text(match how {
+                    How::Kept => "controls.pairing.kept",
+                    How::Passing => "controls.pairing.passing",
+                }),
+                &[&windows_pair::display(address)],
+            ),
+        ),
+        Some(Note::Failed(address, code)) => ui.text_colored(
+            WARNING,
+            strings::format(
+                &text("controls.pairing.failed"),
+                &[&windows_pair::display(address), &code.to_string()],
+            ),
+        ),
+    }
+}

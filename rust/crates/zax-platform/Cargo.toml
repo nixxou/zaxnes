@@ -59,6 +59,8 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_IO",
     # Lot WIIMOTE: WinUSB put on the passthrough's adapter (wiimote/passthrough/driver.rs).
     "Win32_Devices_DeviceAndDriverInstallation",
+    # Lot WIIMOTE: the remotes paired with Windows' Bluetooth (wiimote/windows_pair.rs).
+    "Win32_Devices_Bluetooth",
 ] }
 
 [lints]

@@ -10,6 +10,7 @@ pub mod passthrough;
 pub mod report;
 pub mod session;
 pub mod windows_hid;
+pub mod windows_pair;
 
 pub use device::WiimoteDevice;
 pub use session::{Remote, RemoteState};

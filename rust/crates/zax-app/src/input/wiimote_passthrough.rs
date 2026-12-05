@@ -21,6 +21,9 @@ pub struct PassthroughConfig {
     pub dolphin_ini: String,
     /// The pairings kept by the program.
     pub keys: Pairings,
+    /// Not the adapter's: whether the program keeps looking for Wii Remotes to link with
+    /// Windows' own Bluetooth (`wiimote_pairing`), kept here with the other Wii Remote settings.
+    pub system_search: bool,
 }
 
 impl PassthroughConfig {
@@ -38,6 +41,7 @@ impl PassthroughConfig {
             adapter: text("adapter"),
             dolphin_ini: text("dolphinIni"),
             keys: link_keys::parse_entry(&text("linkKeys")),
+            system_search: node.get("systemSearch").and_then(Value::as_bool) == Some(true),
         }
     }
 
@@ -47,6 +51,7 @@ impl PassthroughConfig {
         let mut node = Map::new();
         node.insert("enabled".to_owned(), self.enabled.into());
         node.insert("adapter".to_owned(), self.adapter.clone().into());
+        node.insert("systemSearch".to_owned(), self.system_search.into());
         node.insert("dolphinIni".to_owned(), self.dolphin_ini.clone().into());
         node.insert(
             "linkKeys".to_owned(),
@@ -301,6 +306,7 @@ mod tests {
             adapter: "057e:0305".to_owned(),
             dolphin_ini: String::new(),
             keys: vec![([1; 6], [2; 16])],
+            system_search: false,
         }
     }
 

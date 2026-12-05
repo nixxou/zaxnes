@@ -8,6 +8,7 @@
 mod accessories;
 mod aim_test;
 mod capture;
+mod pairing;
 mod passthrough;
 mod shortcuts;
 mod signatures;
@@ -419,6 +420,7 @@ fn draw_players(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     ui.separator();
     draw_devices(ui, model, frame);
     ui.separator();
+    pairing::draw(ui, frame);
     passthrough::draw(ui, model, frame);
 }
 
