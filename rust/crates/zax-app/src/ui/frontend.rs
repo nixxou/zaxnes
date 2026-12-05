@@ -590,6 +590,29 @@ impl ImguiFrontend {
         self.shots.is_some()
     }
 
+    /// What a frame needs before it is laid out: the buttons of the pads SDL sends no event
+    /// for, the sights' pictures, and the picture of each port's Zapper (texture and size).
+    fn before_frame(&mut self, frame: &mut UiFrame<'_>) -> [Option<(usize, [f32; 2])>; 2] {
+        // The Wii Remotes the program reads itself drive the interface as the other pads do.
+        self.platform.feed_other_pads(
+            self.context.io_mut(),
+            super::platform::other_pads_held(frame.hub),
+        );
+        // The players' own sights: their pictures, and the one of each port's Zapper.
+        let user_data = frame.host.paths().root.clone();
+        frame.host.crosshairs.ensure(&user_data);
+        self.pictures.extend(frame.host.crosshairs.take_updates());
+        let ports = frame.host.zapper_ports();
+        [0, 1].map(|port| {
+            let name = &frame.input.bindings().zapper_of_port(port, ports).crosshair;
+            frame
+                .host
+                .crosshairs
+                .find(name)
+                .map(|sight| (sight.id, sight.size))
+        })
+    }
+
     /// Builds the interface of the frame, which [`ImguiFrontend::render`] then draws: a
     /// pipelined frame builds it before the host is lent to the conversion thread.
     pub fn build(&mut self, frame: &mut UiFrame<'_>, sizes: Sizes, debug: &DebugInfo<'_>) {
@@ -607,19 +630,7 @@ impl ImguiFrontend {
         let device = self.device;
         let desktop_modal = self.ui.state.is_modal();
         let bezel = self.bezel_shown();
-        // The players' own sights: their pictures, and the one of each port's Zapper.
-        let user_data = frame.host.paths().root.clone();
-        frame.host.crosshairs.ensure(&user_data);
-        self.pictures.extend(frame.host.crosshairs.take_updates());
-        let ports = frame.host.zapper_ports();
-        let sights = [0, 1].map(|port| {
-            let name = &frame.input.bindings().zapper_of_port(port, ports).crosshair;
-            frame
-                .host
-                .crosshairs
-                .find(name)
-                .map(|sight| (sight.id, sight.size))
-        });
+        let sights = self.before_frame(frame);
         let ui = self.context.new_frame();
         // Under the windows: the bezel, then the Zappers' sights (lot CONTROLLER).
         draw_under_windows(ui, bezel, frame.host, shown, sights);

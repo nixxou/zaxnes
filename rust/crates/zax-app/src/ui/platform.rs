@@ -8,6 +8,8 @@ use sdl2::controller::{Axis, Button};
 use sdl2::event::Event;
 use sdl2::keyboard::{Mod, Scancode};
 use sdl2::mouse::MouseButton as SdlButton;
+use zax_platform::input::control::{standard_gamepad, PhysicalControl};
+use zax_platform::input::GamepadHub;
 
 use super::handheld::pad::{PadButton, PadState};
 
@@ -52,6 +54,9 @@ pub struct SdlPlatform {
     stereo: u8,
     /// The drawable's width, in pixels, where the pointer's half is found.
     drawable_width: f32,
+    /// The buttons held on the pads SDL sends no event for (the Wii Remotes the program reads
+    /// itself), one bit per entry of [`OTHER_PAD_BUTTONS`].
+    other_pads: u32,
 }
 
 impl Default for SdlPlatform {
@@ -73,6 +78,7 @@ impl SdlPlatform {
             pad: PadState::new(),
             stereo: 0,
             drawable_width: 0.0,
+            other_pads: 0,
         }
     }
 
@@ -89,6 +95,7 @@ impl SdlPlatform {
             pad: PadState::new(),
             stereo: 0,
             drawable_width: 0.0,
+            other_pads: 0,
         }
     }
 
@@ -104,6 +111,7 @@ impl SdlPlatform {
             pad: PadState::new(),
             stereo: 0,
             drawable_width: 0.0,
+            other_pads: 0,
         }
     }
 
@@ -125,6 +133,23 @@ impl SdlPlatform {
     /// The gamepad, to move its clock and clear its presses.
     pub const fn pad_mut(&mut self) -> &mut PadState {
         &mut self.pad
+    }
+
+    /// The buttons held this frame on the pads SDL sends no event for (`held`: one bit per
+    /// entry of [`OTHER_PAD_BUTTONS`]): the ones that changed are pressed or released as a
+    /// game controller's would be.
+    pub fn feed_other_pads(&mut self, io: &mut Io, held: u32) {
+        let changed = held ^ self.other_pads;
+        self.other_pads = held;
+        if !self.feeds_pad || changed == 0 {
+            return;
+        }
+        for (index, (_, button)) in OTHER_PAD_BUTTONS.iter().enumerate() {
+            let bit = 1_u32 << index;
+            if changed & bit != 0 {
+                self.press(io, *button, held & bit != 0);
+            }
+        }
     }
 
     /// Passes one SDL event on.
@@ -281,6 +306,42 @@ impl SdlPlatform {
             ];
         }
     }
+}
+
+/// The buttons of a pad SDL sends no event for, by the standard numbering, and the
+/// game-controller button each one stands for.
+pub const OTHER_PAD_BUTTONS: [(i32, Button); 13] = [
+    (standard_gamepad::D_PAD_UP, Button::DPadUp),
+    (standard_gamepad::D_PAD_DOWN, Button::DPadDown),
+    (standard_gamepad::D_PAD_LEFT, Button::DPadLeft),
+    (standard_gamepad::D_PAD_RIGHT, Button::DPadRight),
+    (standard_gamepad::SOUTH, Button::A),
+    (standard_gamepad::EAST, Button::B),
+    (standard_gamepad::WEST, Button::X),
+    (standard_gamepad::NORTH, Button::Y),
+    (standard_gamepad::LEFT_BUMPER, Button::LeftShoulder),
+    (standard_gamepad::RIGHT_BUMPER, Button::RightShoulder),
+    (standard_gamepad::BACK, Button::Back),
+    (standard_gamepad::START, Button::Start),
+    (standard_gamepad::GUIDE, Button::Guide),
+];
+
+/// The buttons held on the hub's pads SDL sends no event for (the Wii Remotes), as
+/// [`SdlPlatform::feed_other_pads`] takes them.
+#[must_use]
+pub fn other_pads_held(hub: &dyn GamepadHub) -> u32 {
+    let mut held = 0;
+    for device in hub.devices() {
+        if device.wii_remote().is_none() {
+            continue;
+        }
+        for (index, (code, _)) in OTHER_PAD_BUTTONS.iter().enumerate() {
+            if device.value(PhysicalControl::button(*code)) > 0.5 {
+                held |= 1_u32 << index;
+            }
+        }
+    }
+    held
 }
 
 /// The handheld button and the `ImGui` gamepad key a game-controller button stands for.
