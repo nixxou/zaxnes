@@ -9,6 +9,8 @@ use sdl2::event::Event;
 use sdl2::keyboard::{Mod, Scancode};
 use sdl2::mouse::MouseButton as SdlButton;
 use zax_platform::input::control::{standard_gamepad, PhysicalControl};
+use zax_platform::input::wiimote::report::buttons as remote_buttons;
+use zax_platform::input::wiimote::session::ExtensionState;
 use zax_platform::input::GamepadHub;
 
 use super::handheld::pad::{PadButton, PadState};
@@ -139,6 +141,21 @@ impl SdlPlatform {
     /// entry of [`OTHER_PAD_BUTTONS`]): the ones that changed are pressed or released as a
     /// game controller's would be.
     pub fn feed_other_pads(&mut self, io: &mut Io, held: u32) {
+        // A remote's own A and B are the handheld's A (validate) and B (cancel), wherever this
+        // platform puts those two on a game controller.
+        let (validate, cancel) = if self.positional {
+            (OTHER_PADS_EAST, OTHER_PADS_SOUTH)
+        } else {
+            (OTHER_PADS_SOUTH, OTHER_PADS_EAST)
+        };
+        let mut held = held;
+        if held & OTHER_PADS_VALIDATE != 0 {
+            held |= validate;
+        }
+        if held & OTHER_PADS_CANCEL != 0 {
+            held |= cancel;
+        }
+        held &= !(OTHER_PADS_VALIDATE | OTHER_PADS_CANCEL);
         let changed = held ^ self.other_pads;
         self.other_pads = held;
         if !self.feeds_pad || changed == 0 {
@@ -330,20 +347,46 @@ pub const OTHER_PAD_BUTTONS: [(i32, Button); 13] = [
 /// [`OTHER_PAD_BUTTONS`].
 pub const OTHER_PADS_MENU: u32 = 1 << 12;
 
+const OTHER_PADS_SOUTH: u32 = 1 << 4;
+const OTHER_PADS_EAST: u32 = 1 << 5;
+const OTHER_PADS_WEST: u32 = 1 << 6;
+const OTHER_PADS_NORTH: u32 = 1 << 7;
+/// The bits, above those of [`OTHER_PAD_BUTTONS`], of a Wii Remote's own A (which validates in
+/// the interface) and B, its trigger (which cancels).
+pub const OTHER_PADS_VALIDATE: u32 = 1 << 13;
+pub const OTHER_PADS_CANCEL: u32 = 1 << 14;
+
 /// The buttons held on the hub's pads SDL sends no event for (the Wii Remotes), as
-/// [`SdlPlatform::feed_other_pads`] takes them.
+/// [`SdlPlatform::feed_other_pads`] takes them. A remote's own A and B come as
+/// [`OTHER_PADS_VALIDATE`] and [`OTHER_PADS_CANCEL`], not as the face buttons their numbers
+/// stand for (which change with the extension plugged).
 #[must_use]
 pub fn other_pads_held(hub: &dyn GamepadHub) -> u32 {
     let mut held = 0;
     for device in hub.devices() {
-        if device.wii_remote().is_none() {
+        let Some(remote) = device.wii_remote() else {
             continue;
-        }
+        };
+        let mut own = 0;
         for (index, (code, _)) in OTHER_PAD_BUTTONS.iter().enumerate() {
             if device.value(PhysicalControl::button(*code)) > 0.5 {
-                held |= 1_u32 << index;
+                own |= 1_u32 << index;
             }
         }
+        let state = remote.state();
+        // Where the remote's A and B are on the standard numbering (`device::map_held`).
+        own &= !match state.extension {
+            Some(ExtensionState::Nunchuk(..)) => OTHER_PADS_SOUTH | OTHER_PADS_EAST,
+            Some(ExtensionState::Classic(..)) => 0,
+            _ => OTHER_PADS_NORTH | OTHER_PADS_WEST,
+        };
+        if state.buttons & remote_buttons::A != 0 {
+            own |= OTHER_PADS_VALIDATE;
+        }
+        if state.buttons & remote_buttons::B != 0 {
+            own |= OTHER_PADS_CANCEL;
+        }
+        held |= own;
     }
     held
 }
