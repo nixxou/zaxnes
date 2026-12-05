@@ -281,3 +281,29 @@ fn the_remote_calibration_is_a_perspective_of_its_four_corners() {
     let patch = calibration.apply(middle);
     assert!((patch[0] - 300.0).hypot(patch[1] - 200.0) > 5.0);
 }
+
+/// The placement guide: the square's emitters a third in from each side, above and below; the
+/// diamond's at the middle of each edge; and the guide is a fullscreen screen that Escape leaves.
+#[test]
+fn the_placement_guide_marks_where_the_emitters_go() {
+    use zax_app::ui::controls::accessories::emitter_places;
+    use zax_app::ui::controls::ControlsModel;
+    let square = emitter_places(IrLayout::Square);
+    assert_eq!(4, square.len());
+    for [across, down] in square {
+        assert!((across - 1.0 / 3.0).abs() < 1e-6 || (across - 2.0 / 3.0).abs() < 1e-6);
+        assert!(down.abs() < 1e-6 || (down - 1.0).abs() < 1e-6);
+    }
+    assert_eq!(
+        &[[0.5, 0.0], [1.0, 0.5], [0.5, 1.0], [0.0, 0.5]],
+        emitter_places(IrLayout::Diamond)
+    );
+    assert_eq!(1, emitter_places(IrLayout::Bar).len());
+
+    let mut model = ControlsModel::default();
+    assert!(!model.fullscreen());
+    model.begin_emitter_guide(IrLayout::Diamond);
+    assert!(model.fullscreen());
+    model.leave_fullscreen();
+    assert!(!model.fullscreen());
+}

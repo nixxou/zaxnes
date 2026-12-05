@@ -158,7 +158,9 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
                 | WindowFlags::NO_NAV,
         )
         .begin();
-    if model.calibration.is_some() {
+    if let Some(layout) = model.emitter_guide {
+        draw_emitter_guide(ui, layout);
+    } else if model.calibration.is_some() {
         draw_calibration(ui, model, frame);
     } else if model.aim_test.is_some() {
         draw_aim_test(ui, model, frame);
@@ -338,6 +340,48 @@ fn draw_aim_test(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
         [0.7, 0.7, 0.7, 1.0],
         strings::get("controls.test.leave"),
     );
+}
+
+/// The placement guide: a line across the display through each emitter's place, a thick mark
+/// where it meets the edge the emitter sits on.
+fn draw_emitter_guide(ui: &Ui, layout: crate::input::zapper_config::IrLayout) {
+    const MARK: f32 = 56.0;
+    let display = ui.io().display_size;
+    let list = ui.get_foreground_draw_list();
+    list.add_rect([0.0, 0.0], display, [0.03, 0.03, 0.05, 1.0])
+        .filled(true)
+        .build();
+    for [across, down] in accessories::emitter_places(layout) {
+        let at = [across * display[0], down * display[1]];
+        // On the top or bottom edge the line runs down the display; on a side, across it.
+        let upright = *down <= 0.0 || *down >= 1.0;
+        let (from, to, inwards) = if upright {
+            let sign = if *down <= 0.0 { 1.0 } else { -1.0 };
+            ([at[0], 0.0], [at[0], display[1]], [0.0, sign * MARK])
+        } else {
+            let sign = if *across <= 0.0 { 1.0 } else { -1.0 };
+            ([0.0, at[1]], [display[0], at[1]], [sign * MARK, 0.0])
+        };
+        line(&list, from, to, [0.4, 0.4, 0.4, 1.0], 1.0);
+        let end = [at[0] + inwards[0], at[1] + inwards[1]];
+        line(&list, at, end, ACCENT, 6.0);
+    }
+    let lines = [
+        (ACCENT, accessories::ir_layout_name(layout)),
+        (WHITE, accessories::emitter_guide_text(layout)),
+        (WHITE, strings::get("controls.zapper.ir.guide.note")),
+        (
+            [0.7, 0.7, 0.7, 1.0],
+            strings::get("controls.zapper.calibration.leave"),
+        ),
+    ];
+    // Off the middle, where the diamond's and the bar's lines cross.
+    let mut y = display[1] * 0.62;
+    for (colour, text) in lines {
+        let width = ui.calc_text_size(&text)[0];
+        list.add_text([display[0] * 0.25 - width * 0.5, y], colour, text);
+        y += 22.0;
+    }
 }
 
 fn draw_calibration(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {

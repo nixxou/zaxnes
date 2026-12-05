@@ -93,6 +93,35 @@ pub fn ir_layout_name(layout: IrLayout) -> String {
     })
 }
 
+/// Where the emitters of `layout` go, as shares of the screen's width and height: the marks of
+/// the placement guide. The square's are a third in from each side, above and below (the
+/// alignment page of the `OpenFIRE` and Samco guns); the diamond's, the middle of each edge;
+/// the bar's, the middle of the top edge.
+#[must_use]
+pub fn emitter_places(layout: IrLayout) -> &'static [[f32; 2]] {
+    const THIRD: f32 = 1.0 / 3.0;
+    match layout {
+        IrLayout::Square => &[
+            [THIRD, 0.0],
+            [1.0 - THIRD, 0.0],
+            [THIRD, 1.0],
+            [1.0 - THIRD, 1.0],
+        ],
+        IrLayout::Diamond => &[[0.5, 0.0], [1.0, 0.5], [0.5, 1.0], [0.0, 0.5]],
+        IrLayout::Bar => &[[0.5, 0.0]],
+    }
+}
+
+/// What the placement guide says about `layout`.
+#[must_use]
+pub fn emitter_guide_text(layout: IrLayout) -> String {
+    strings::get(match layout {
+        IrLayout::Square => "controls.zapper.ir.guide.square",
+        IrLayout::Diamond => "controls.zapper.ir.guide.diamond",
+        IrLayout::Bar => "controls.zapper.ir.guide.bar",
+    })
+}
+
 /// What an IR emitter layout is, in one line.
 #[must_use]
 pub fn ir_layout_help(layout: IrLayout) -> String {

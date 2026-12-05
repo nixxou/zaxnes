@@ -224,3 +224,16 @@ our aiming with OpenFIRE's and Gunmote's on a simulated camera. Applied here:
 
 Not done: a three-point pose solve, lens undistortion (only worth it with an added lens), the
 real camera's field of view and noise (needs hardware).
+
+## Emitter placement guide (2026-12-05)
+
+Owner request: offer the OpenFIRE placement, with its on-screen marks. The reference is the
+alignment page of the Samco/OpenFIRE guns (diylightgun.com/align): square = two emitters above
+and two below, a third in from each side (or two bars centred); diamond = the middle of each
+edge. Our "Square" setting already is that layout; what was missing is the guide.
+
+- `accessories::emitter_places(layout)`: the marks as shares of the screen.
+- A fullscreen guide (`ControlsModel::emitter_guide`, drawn in `aim_test.rs`), left like the
+  calibration; button "Where to put the emitters" next to the layout (desktop), a row on the
+  console interface.
+- Test `the_placement_guide_marks_where_the_emitters_go`. Not seen on a real screen yet.

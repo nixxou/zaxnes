@@ -192,6 +192,8 @@ pub enum RowId {
     IrSensitivity,
     /// Whether the Wii Remote's aim is steadied.
     IrSmoothing,
+    /// The guide that shows where the IR emitters go.
+    EmitterGuide,
     /// The horizontal (0) or vertical (1) axis.
     Axis(usize),
     /// The inversion of an axis.
@@ -593,6 +595,12 @@ impl ControlsScreen {
         None
     }
 
+    /// The placement guide of the layout of the Zapper shown.
+    fn show_emitter_guide(&mut self, frame: &UiFrame<'_>) {
+        let layout = frame.input.bindings().zapper(self.model.zapper()).ir_layout;
+        self.model.begin_emitter_guide(layout);
+    }
+
     /// A: opens, captures or does what the row is for; a value that steps goes one step on.
     fn activate(&mut self, row: &Row, frame: &mut UiFrame<'_>) -> Option<ControlsCommand> {
         match &row.id {
@@ -643,6 +651,7 @@ impl ControlsScreen {
                     self.model.begin_detection(slot, device);
                 }
             }
+            RowId::EmitterGuide => self.show_emitter_guide(frame),
             RowId::Calibrate => {
                 let slot = self.model.zapper();
                 let device = frame
@@ -1683,6 +1692,10 @@ fn remote_entries(
         Row::new(RowId::IrLayout, text("controls.zapper.ir.layout"))
             .choice(accessories::ir_layout_name(config.ir_layout))
             .note(accessories::ir_layout_help(config.ir_layout)),
+    ));
+    entries.push(Entry::Row(
+        Row::new(RowId::EmitterGuide, text("controls.zapper.ir.guide"))
+            .note(accessories::emitter_guide_text(config.ir_layout)),
     ));
     entries.push(Entry::Row(
         Row::new(RowId::IrSensitivity, text("controls.zapper.ir.sensitivity"))

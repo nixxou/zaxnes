@@ -850,6 +850,8 @@ pub struct ControlsModel {
     pub calibration: Option<CalibrationFlow>,
     /// The fullscreen aim test in progress.
     pub aim_test: Option<AimTest>,
+    /// The fullscreen guide that shows where the IR emitters of a layout go.
+    pub emitter_guide: Option<crate::input::zapper_config::IrLayout>,
     /// What the search box of the shortcuts holds.
     pub search: String,
     /// The pad whose column the shortcuts show; none: the pad of player one.
@@ -908,6 +910,7 @@ impl ControlsModel {
         self.detection = None;
         self.calibration = None;
         self.aim_test = None;
+        self.emitter_guide = None;
         self.signature = None;
     }
 
@@ -1115,6 +1118,7 @@ impl ControlsModel {
             || self.detection.is_some()
             || self.calibration.is_some()
             || self.aim_test.is_some()
+            || self.emitter_guide.is_some()
     }
 
     /// Whether the dialog, or what waits for the control it received to be released, reads the
@@ -1237,18 +1241,26 @@ impl ControlsModel {
         self.aim_test = Some(AimTest::new(slot));
     }
 
+    /// "Where to put the emitters": the marks of `layout` over the whole display.
+    pub fn begin_emitter_guide(&mut self, layout: crate::input::zapper_config::IrLayout) {
+        self.dialog = None;
+        self.detection = None;
+        self.emitter_guide = Some(layout);
+    }
+
     /// Leaves the fullscreen screen in progress (the aim test, a calibration): what asked for
     /// it (Escape, View and Menu) does nothing else until released.
     pub fn leave_fullscreen(&mut self) {
         self.aim_test = None;
         self.calibration = None;
+        self.emitter_guide = None;
         self.leaving = true;
     }
 
     /// Whether a fullscreen screen is up instead of the window.
     #[must_use]
     pub const fn fullscreen(&self) -> bool {
-        self.aim_test.is_some() || self.calibration.is_some()
+        self.aim_test.is_some() || self.calibration.is_some() || self.emitter_guide.is_some()
     }
 }
 

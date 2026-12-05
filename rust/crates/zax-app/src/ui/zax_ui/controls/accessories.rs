@@ -29,6 +29,7 @@ struct Asked {
     detect: bool,
     cancel_detection: bool,
     calibrate: bool,
+    guide: bool,
     forget_calibration: bool,
     test: bool,
     capture: Option<CaptureTarget>,
@@ -162,6 +163,9 @@ fn carry_out(
     if asked.calibrate {
         model.begin_calibration(slot, config.calibration_key());
     }
+    if asked.guide {
+        model.begin_emitter_guide(config.ir_layout);
+    }
     if asked.forget_calibration {
         let device = config.calibration_key().to_owned();
         frame
@@ -286,6 +290,8 @@ fn draw_remote(ui: &Ui, config: &mut ZapperConfig, frame: &UiFrame<'_>, asked: &
             }
         }
     }
+    ui.same_line();
+    asked.guide = ui.button(strings::get("controls.zapper.ir.guide"));
     ui.text_disabled(accessories::ir_layout_help(config.ir_layout));
     ui.set_next_item_width(COMBO_WIDTH);
     if let Some(_combo) = ui.begin_combo(
