@@ -328,10 +328,13 @@ fn draw_remote(ui: &Ui, config: &mut ZapperConfig, frame: &UiFrame<'_>, asked: &
         ui.text_disabled(strings::get("controls.zapper.not_calibrated"));
     }
     ui.text_disabled(strings::get("controls.zapper.ir.calibrate.note"));
-    draw_ir_view(
-        ui,
-        accessories::ir_spots(config, frame.input.pads(), frame.hub),
-    );
+    let spots = accessories::ir_spots(config, frame.input.pads(), frame.hub);
+    // Two spots with a four-emitter layout: most likely a plain sensor bar.
+    let seen = spots.map_or(0, |spots| spots.iter().flatten().count());
+    if config.ir_layout != crate::input::zapper_config::IrLayout::Bar && (1..=2).contains(&seen) {
+        ui.text_colored(ACCENT, strings::get("controls.zapper.ir.bar.hint"));
+    }
+    draw_ir_view(ui, spots);
 }
 
 /// Imports the Gunmote setup of `folder` into the Zapper `slot`: its layout, and its

@@ -2513,6 +2513,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("controls.zapper.ir.guide.diamond", "One emitter at the middle of each edge of the screen, on the marks."),
     ("controls.zapper.ir.guide.bar", "One sensor bar centred above the screen (or below it)."),
     ("controls.zapper.ir.guide.note", "A few centimetres off is fine: the calibration takes it up."),
+    ("controls.zapper.ir.bar.hint", "Two emitters or fewer are seen: with a plain sensor bar, choose \"One sensor bar\" above."),
     ("controls.zapper.ir.sensitivity", "Camera sensitivity"),
     ("controls.zapper.ir.smoothing", "Steady the aim"),
     ("controls.zapper.ir.level", "Level {0}"),

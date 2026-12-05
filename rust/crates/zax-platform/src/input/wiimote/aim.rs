@@ -256,6 +256,21 @@ fn around(visible: &[Vec2]) -> Option<[Vec2; 4]> {
     apart.then_some(spots)
 }
 
+/// The two spots furthest apart; none when they are at the same place.
+fn furthest_pair(spots: &[Vec2]) -> Option<(Vec2, Vec2)> {
+    let mut best: Option<(f32, Vec2, Vec2)> = None;
+    for (index, first) in spots.iter().enumerate() {
+        for second in &spots[index + 1..] {
+            let apart = distance(*first, *second);
+            if best.is_none_or(|(most, _, _)| apart > most) {
+                best = Some((apart, *first, *second));
+            }
+        }
+    }
+    best.filter(|(apart, _, _)| *apart >= 1.0)
+        .map(|(_, first, second)| (first, second))
+}
+
 /// The roll of four named emitters: the direction from the left ones to the right ones.
 fn named_roll(layout: Layout, named: [Vec2; 4]) -> f32 {
     let across = match layout {
@@ -349,7 +364,8 @@ impl Tracker {
     /// [`emitter_frame`]); none when too few are seen. `roll` straightens the spots before they
     /// are named; with four spots it only has to be right within an eighth of a turn, the shape
     /// of the spots gives the rest, and only when the emitters come into view: while they are
-    /// followed, the roll of the last frame's shape is the reference ([`Self::reference_roll`]). A bar gives its two spots, left then right, twice.
+    /// followed, the roll of the last frame's shape is the reference ([`Self::reference_roll`]).
+    /// A bar gives its two spots, left then right, twice.
     pub fn update(&mut self, spots: &[Option<Point>; 4], roll: f32) -> Option<[Vec2; 4]> {
         let visible: Vec<Vec2> = spots
             .iter()
@@ -358,7 +374,7 @@ impl Tracker {
             .collect();
         self.seen = visible.len();
         let found = match self.layout {
-            Layout::Bar => Self::bar(&visible, roll),
+            Layout::Bar => self.bar(&visible, roll),
             Layout::Square | Layout::Diamond if visible.len() == 4 => {
                 Some(self.name_four(&visible, roll))
             }
@@ -369,9 +385,17 @@ impl Tracker {
         found
     }
 
-    /// The bar's two spots, left then right once straightened, repeated.
-    fn bar(visible: &[Vec2], roll: f32) -> Option<[Vec2; 4]> {
-        let [first, second] = visible.get(..2)?.try_into().ok()?;
+    /// The bar's two spots, left then right once straightened, repeated. A sensor bar's ends are
+    /// clusters of emitters that the camera may see as several spots from close by: the two
+    /// spots furthest apart are its ends. With one end out of the camera's sight, the other
+    /// carries the last frame's bar with it.
+    fn bar(&mut self, visible: &[Vec2], roll: f32) -> Option<[Vec2; 4]> {
+        let (first, second) = match visible {
+            [] => return None,
+            [only] => return self.bar_from_one_end(*only),
+            _ => furthest_pair(visible)?,
+        };
+        let roll = self.reference_roll(roll);
         let centre = centroid(&[first, second]);
         let straight_first = rotate(first, centre, -roll);
         let straight_second = rotate(second, centre, -roll);
@@ -379,6 +403,19 @@ impl Tracker {
             (first, second)
         } else {
             (second, first)
+        };
+        Some([left, right, left, right])
+    }
+
+    /// One end of the bar seen: it is the end of the last frame nearest to it, and the other end
+    /// keeps its place from it (the bar's length and angle of the last frame).
+    fn bar_from_one_end(&self, seen: Vec2) -> Option<[Vec2; 4]> {
+        let [left, right, ..] = self.last?;
+        let across = [right[0] - left[0], right[1] - left[1]];
+        let (left, right) = if distance(seen, left) <= distance(seen, right) {
+            (seen, [seen[0] + across[0], seen[1] + across[1]])
+        } else {
+            ([seen[0] - across[0], seen[1] - across[1]], seen)
         };
         Some([left, right, left, right])
     }
@@ -895,6 +932,67 @@ mod tests {
             .iter()
             .zip(shape)
             .all(|(found, expected)| close(*found, expected, 1.5))
+    }
+
+    fn bar_spots(points: &[Vec2]) -> [Option<Point>; 4] {
+        let mut spots = [None; 4];
+        for (spot, [x, y]) in spots.iter_mut().zip(points) {
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let point = Point {
+                x: x.round() as u16,
+                y: y.round() as u16,
+            };
+            *spot = Some(point);
+        }
+        spots
+    }
+
+    #[test]
+    fn a_bar_seen_as_several_spots_is_its_two_ends() {
+        let mut tracker = Tracker::new(Layout::Bar);
+        // Each end seen as two spots, as from close by; the camera gives them in any order.
+        let spots = bar_spots(&[
+            [420.0, 380.0],
+            [600.0, 384.0],
+            [400.0, 384.0],
+            [620.0, 380.0],
+        ]);
+        let named = tracker.update(&spots, 0.0).unwrap_or([[0.0; 2]; 4]);
+        assert!(close(named[0], [400.0, 384.0], 0.1), "{named:?}");
+        assert!(close(named[1], [620.0, 380.0], 0.1), "{named:?}");
+    }
+
+    #[test]
+    fn a_bar_with_one_end_out_of_sight_is_carried_by_the_other() {
+        let mut tracker = Tracker::new(Layout::Bar);
+        let both = bar_spots(&[[800.0, 300.0], [1000.0, 300.0]]);
+        assert!(tracker.update(&both, 0.0).is_some());
+        // The remote turns left: the bar slides right, its right end leaves the camera.
+        let one = bar_spots(&[[900.0, 310.0]]);
+        let named = tracker.update(&one, 0.0).unwrap_or([[0.0; 2]; 4]);
+        assert!(close(named[0], [900.0, 310.0], 0.1), "{named:?}");
+        assert!(close(named[1], [1100.0, 310.0], 0.1), "{named:?}");
+        // The aim goes on moving with the end still seen.
+        let aim = emitter_aim(Layout::Bar, named);
+        assert!(aim.is_some_and(|[x, _]| x < -2.0), "{aim:?}");
+        // Nothing seen: nothing named, and one spot alone does not start a bar.
+        assert!(tracker.update(&bar_spots(&[]), 0.0).is_none());
+        assert!(tracker.update(&one, 0.0).is_none());
+    }
+
+    #[test]
+    fn a_bar_keeps_its_ends_when_the_remote_turns_over() {
+        let mut tracker = Tracker::new(Layout::Bar);
+        for step in 0..=80 {
+            let real = (2.0 * f32::from(u8::try_from(step).unwrap_or(0))).to_radians();
+            let ends =
+                [[412.0, 384.0], [612.0, 384.0]].map(|end| rotate(end, [512.0, 384.0], real));
+            // The accelerometer says flat all along.
+            let named = tracker
+                .update(&bar_spots(&[ends[1], ends[0]]), 0.0)
+                .unwrap_or([[0.0; 2]; 4]);
+            assert!(close(named[0], ends[0], 1.5), "at step {step}: {named:?}");
+        }
     }
 
     #[test]

@@ -2502,6 +2502,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("controls.zapper.ir.guide.diamond", "Un émetteur au milieu de chaque bord de l'écran, sur les repères."),
     ("controls.zapper.ir.guide.bar", "Une barre de capteur centrée au-dessus de l'écran (ou en dessous)."),
     ("controls.zapper.ir.guide.note", "Quelques centimètres d'écart ne gênent pas : la calibration les rattrape."),
+    ("controls.zapper.ir.bar.hint", "Deux émetteurs ou moins sont vus : avec une simple barre de capteur, choisissez « Une barre de capteur » ci-dessus."),
     ("controls.zapper.ir.sensitivity", "Sensibilité de la caméra"),
     ("controls.zapper.ir.smoothing", "Stabiliser la visée"),
     ("controls.zapper.ir.level", "Niveau {0}"),
