@@ -6,7 +6,8 @@
 //! - **alone**, sideways as a NES pad (the d-pad on the left): the d-pad turned a quarter, 1 the
 //!   bottom face button, 2 the right one, A the top one, B the left one;
 //! - **with a Nunchuk**, upright: the Nunchuk's stick the left stick, C the left bumper, Z the
-//!   left trigger, A the bottom face button, B the right one, 1 the left one, 2 the top one;
+//!   left trigger, the d-pad as printed; the remote's own face buttons keep the numbers they
+//!   have alone, so that what is bound to them stays bound;
 //! - **with a Classic Controller**: its own buttons, sticks and triggers (A right, B bottom, X top,
 //!   Y left, ZL/ZR the bumpers, L/R the triggers).
 //!
@@ -108,7 +109,7 @@ pub fn map_held(state: &RemoteState, pointing: bool) -> Mapped {
     mapped.press(pad::GUIDE, held(rb::HOME));
     match state.extension {
         Some(ExtensionState::Nunchuk(calibration, nunchuk)) => {
-            upright(&mut mapped, state.buttons);
+            sideways(&mut mapped, state.buttons, true);
             add_nunchuk(&mut mapped, &calibration, &nunchuk);
         }
         Some(ExtensionState::Classic(_, classic)) => add_classic(&mut mapped, classic),
@@ -135,18 +136,6 @@ fn sideways(mapped: &mut Mapped, buttons: u16, pointing: bool) {
     mapped.press(pad::EAST, held(rb::TWO));
     mapped.press(pad::NORTH, held(rb::A));
     mapped.press(pad::WEST, held(rb::B));
-}
-
-fn upright(mapped: &mut Mapped, buttons: u16) {
-    let held = |bit: u16| buttons & bit != 0;
-    mapped.press(pad::D_PAD_UP, held(rb::UP));
-    mapped.press(pad::D_PAD_DOWN, held(rb::DOWN));
-    mapped.press(pad::D_PAD_LEFT, held(rb::LEFT));
-    mapped.press(pad::D_PAD_RIGHT, held(rb::RIGHT));
-    mapped.press(pad::SOUTH, held(rb::A));
-    mapped.press(pad::EAST, held(rb::B));
-    mapped.press(pad::WEST, held(rb::ONE));
-    mapped.press(pad::NORTH, held(rb::TWO));
 }
 
 /// `raw` on -1 to 1 between `low`, `centre` and `high`, each side on its own span.
@@ -510,7 +499,7 @@ mod tests {
             ..RemoteState::default()
         };
         let mapped = map(&state);
-        assert!(mapped.is_down(pad::SOUTH) && mapped.is_down(pad::D_PAD_UP));
+        assert!(mapped.is_down(pad::NORTH) && mapped.is_down(pad::D_PAD_UP));
         assert!(mapped.is_down(pad::LEFT_BUMPER));
         assert!((mapped.axes[0] - 1.0).abs() < 1e-6);
         assert!(value(&mapped, PhysicalControl::axis(pad::LEFT_STICK_X, 1)) > 0.9);
