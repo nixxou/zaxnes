@@ -27,12 +27,23 @@ GROOVE = [0.56, 0.56, 0.55, 1.0]
 BLACK = [0.08, 0.08, 0.09, 1.0]
 RIM = [0.30, 0.30, 0.33, 1.0]
 GLASS = [0.10, 0.12, 0.17, 1.0]
+VISOR = [0.11, 0.11, 0.12, 1.0]
 VISOR_EDGE = [0.19, 0.19, 0.21, 1.0]
-HIGHLIGHT = [0.40, 0.40, 0.43, 1.0]
-ARM = [0.47, 0.47, 0.49, 1.0]
-PIN = [0.30, 0.30, 0.32, 1.0]
-HAND = [0.09, 0.09, 0.10, 1.0]
-PAD = [0.14, 0.14, 0.15, 1.0]
+LENS = [0.17, 0.18, 0.21, 1.0]
+LENS_RIM = [0.08, 0.08, 0.09, 1.0]
+GLINT = [0.42, 0.43, 0.47, 1.0]
+RED = [0.62, 0.16, 0.15, 1.0]
+COLUMN = [0.55, 0.55, 0.55, 1.0]
+COLUMN_FIN = [0.62, 0.62, 0.61, 1.0]
+SLIT = [0.20, 0.20, 0.21, 1.0]
+ARM = [0.50, 0.50, 0.52, 1.0]
+ARM_INSET = [0.40, 0.40, 0.42, 1.0]
+ARM_LOWER = [0.32, 0.32, 0.34, 1.0]
+BONE = [0.62, 0.62, 0.62, 1.0]
+HOLE = [0.06, 0.06, 0.06, 1.0]
+HAND = [0.11, 0.11, 0.12, 1.0]
+PAD = [0.15, 0.15, 0.16, 1.0]
+SCREW = [0.30, 0.30, 0.32, 1.0]
 
 
 class Mesh:
@@ -106,6 +117,41 @@ class Mesh:
             self.quad(color, b[k], b[(k + 1) % 4], f[(k + 1) % 4], f[k])
         self.quad(front_color or color, f[0], f[1], f[2], f[3])
 
+    def loft_x(self, color, back, front, x0, x1, front_color=None):
+        """Joins two outlines of (y, z) points, `back` at x0 and `front` at x1, and closes the front
+        (the back sits inside another part)."""
+        count = len(back)
+        for i in range(count):
+            (ya, za), (yb, zb) = back[i], back[(i + 1) % count]
+            (yc, zc), (yd, zd) = front[(i + 1) % count], front[i]
+            self.quad(color, [x0, ya, za], [x0, yb, zb], [x1, yc, zc], [x1, yd, zd])
+        cy = sum(p[0] for p in front) / count
+        cz = sum(p[1] for p in front) / count
+        for i in range(count):
+            (ya, za), (yb, zb) = front[i], front[(i + 1) % count]
+            self.triangle(front_color or color, [x1, cy, cz], [x1, ya, za], [x1, yb, zb])
+
+    def prism_z(self, color, outline, z0, z1):
+        """A prism along z: `outline` is a convex list of (x, y), from z0 to z1."""
+        count = len(outline)
+        cx = sum(p[0] for p in outline) / count
+        cy = sum(p[1] for p in outline) / count
+        for i in range(count):
+            (xa, ya), (xb, yb) = outline[i], outline[(i + 1) % count]
+            self.quad(color, [xa, ya, z0], [xb, yb, z0], [xb, yb, z1], [xa, ya, z1])
+            for z in (z0, z1):
+                self.triangle(color, [cx, cy, z], [xa, ya, z], [xb, yb, z])
+
+    def plate(self, color, centre, tangent, normal, half, depth, y0, y1):
+        """A small box standing on a vertical face: `centre` (x, z) on the face, `tangent` and
+        `normal` its unit directions there, `half` its half width, `depth` = (in, out) along the
+        normal."""
+        (cx, cz), (tx, tz), (nx, nz) = centre, tangent, normal
+        outline = []
+        for along, out in ((-half, depth[0]), (half, depth[0]), (half, depth[1]), (-half, depth[1])):
+            outline.append((cx + tx * along + nx * out, cz + tz * along + nz * out))
+        self.prism(color, outline, y0, y1)
+
     def surfaces_json(self):
         return [
             {'color': list(color), 'texture': None, 'overlay': None, 'vertex_colors': False, 'emission': None,
@@ -150,10 +196,40 @@ def circle(cx, cz, radius, segments=32):
             for k in range(segments)]
 
 
+def chamfered(y0, y1, z0, z1, cut):
+    """An octagon in the (y, z) plane, its corners cut."""
+    return [(y0, z0 + cut), (y0, z1 - cut), (y0 + cut, z1), (y1 - cut, z1), (y1, z1 - cut),
+            (y1, z0 + cut), (y1 - cut, z0), (y0 + cut, z0)]
+
+
+def face_at(outline, angle):
+    """Where the ray from the middle at `angle` (radians, in the xz plane) leaves the convex
+    `outline`: the point, the face's tangent and its outward normal."""
+    dx, dz = math.cos(angle), math.sin(angle)
+    best = None
+    count = len(outline)
+    for i in range(count):
+        (ax, az), (bx, bz) = outline[i], outline[(i + 1) % count]
+        ex, ez = bx - ax, bz - az
+        det = dx * (-ez) - dz * (-ex)
+        if abs(det) < 1e-12:
+            continue
+        t = (ax * (-ez) - az * (-ex)) / det
+        u = (dx * az - dz * ax) / det
+        if t > 0 and -1e-9 <= u <= 1 + 1e-9 and (best is None or t < best[0]):
+            length = math.hypot(ex, ez)
+            tangent = (ex / length, ez / length)
+            normal = (tangent[1], -tangent[0])
+            if normal[0] * dx + normal[1] * dz < 0:
+                normal = (-normal[0], -normal[1])
+            best = (t, (dx * t, dz * t), tangent, normal)
+    return best[1:]
+
+
 def base_and_head():
-    """The fixed part: the octagonal base, the turntable, the head on its neck."""
+    """The fixed part: the octagonal base and its turntable, the head."""
     m = Mesh()
-    # The base: a dark plinth, the light body with a bevelled top, the turntable.
+    # The base: a dark skirt, the light body with a sloped upper edge, the top.
     plinth = cut_rect(-0.098, 0.100, -0.112, 0.112, 0.045)
     m.prism(SKIRT, plinth, 0.0025, 0.012)
     body = inset(plinth, 0.003)
@@ -161,65 +237,82 @@ def base_and_head():
     top = inset(body, 0.012)
     m.frustum(LIGHT, body, top, 0.040, 0.050)
     m.prism(LIGHT, top, 0.050, 0.052, caps=(False, True))
-    # The feet notches of the real base: dark slots around the body, none on its front.
-    for angle in range(45, 315, 45):
-        a = math.radians(angle + 22.5)
-        r = 0.103
-        cx, cz = r * math.cos(a), r * math.sin(a)
-        tx, tz = -math.sin(a) * 0.009, math.cos(a) * 0.009
-        nx, nz = math.cos(a) * 0.002, math.sin(a) * 0.002
-        m.quad(DARK, [cx - tx + nx, 0.018, cz - tz + nz], [cx + tx + nx, 0.018, cz + tz + nz],
-               [cx + tx + nx, 0.034, cz + tz + nz], [cx - tx + nx, 0.034, cz - tz + nz])
-    # The turntable and the collar the spine turns in.
-    m.prism(LIGHT_SHADE, circle(0, 0, 0.050), 0.052, 0.057)
-    m.prism(LIGHT, circle(0, 0, 0.030, 24), 0.057, 0.074)
-    # The neck under the head, and the head.
-    m.box(LIGHT_SHADE, [-0.018, 0.180, -0.018], [0.018, 0.192, 0.018])
-    head = rounded_rect(-0.036, 0.046, -0.050, 0.050, 0.010)
-    m.prism(LIGHT, head, 0.190, 0.234, caps=(True, False))
-    m.frustum(LIGHT, head, inset(head, 0.006), 0.234, 0.2405)
-    m.prism(LIGHT, inset(head, 0.006), 0.2405, 0.2405, caps=(False, True))
-    # The visor: a black hood on the head's front, a little narrower than the head, tapering
-    # forward, with its two round lenses and the grille between them.
-    m.frustum_x(VISOR_EDGE, 0.043, 0.057, (0.196, 0.232, -0.042, 0.042), (0.198, 0.230, -0.040, 0.040),
-                front_color=BLACK)
-    # A gloss highlight along the top of the visor's face.
-    m.box(HIGHLIGHT, [0.0566, 0.2272, -0.037], [0.0574, 0.2284, 0.037])
-    for side in (-1, 1):
-        m.cylinder_x(RIM, (0.214, side * 0.0195), 0.0130, 0.0565, 0.0590, segments=28)
-        m.cylinder_x(GLASS, (0.214, side * 0.0195), 0.0105, 0.0585, 0.0600, segments=28)
+    # The raised tabs of the columns (1 to 4), each with its T-shaped slot.
+    for column in (1, 2, 3, 4):
+        angle = -(column - 2) * math.pi / 3
+        point, tangent, normal = face_at(body, -angle)
+        m.plate(LIGHT_SHADE, point, tangent, normal, 0.008, (-0.001, 0.0012), 0.017, 0.035)
+        slot = (point[0] + normal[0] * 0.0012, point[1] + normal[1] * 0.0012)
+        m.plate(SLIT, (slot[0] + 0, slot[1]), tangent, normal, 0.0055, (-0.0004, 0.0003), 0.029, 0.031)
+        m.plate(SLIT, slot, tangent, normal, 0.0011, (-0.0004, 0.0003), 0.020, 0.029)
+    # The small red label on the front-left face, nearly flush.
+    point, tangent, normal = face_at(body, math.radians(-40))
+    m.plate(RED, point, tangent, normal, 0.011, (-0.0005, 0.0003), 0.025, 0.030)
+    # The vents on the top, rear right.
     for k in range(5):
-        y = 0.2035 + k * 0.0045
-        m.box(RIM, [0.0565, y, -0.0055], [0.0580, y + 0.002, 0.0055])
-    # The grooves on the two sides of the head.
+        offset = (k - 2) * 0.0055
+        centre = (-0.060 + offset * 0.707, 0.060 + offset * 0.707)
+        m.plate(SLIT, centre, (0.707, -0.707), (0.707, 0.707), 0.011, (-0.00125, 0.00125), 0.0515, 0.0524)
+    # The large turntable disc, in a ring a little darker.
+    m.prism(SEAM, circle(0, 0, 0.070, 48), 0.0512, 0.0523)
+    m.prism(LIGHT, circle(0, 0, 0.068, 48), 0.0512, 0.0527)
+    # The head: a long box with well-rounded edges, a small lip under it.
+    head = rounded_rect(-0.060, 0.044, -0.042, 0.042, 0.014, steps=6)
+    m.prism(LIGHT_SHADE, inset(head, -0.0015), 0.1875, 0.1910)
+    m.prism(LIGHT, head, 0.1895, 0.2355, caps=(True, False))
+    m.frustum(LIGHT, head, inset(head, 0.006), 0.2355, 0.242)
+    m.prism(LIGHT, inset(head, 0.006), 0.242, 0.242, caps=(False, True))
+    # The seam across the top, two thirds back.
+    m.box(SEAM, [-0.026, 0.2415, -0.033], [-0.0245, 0.2424, 0.033])
+    # The raised panels toward the back of the sides, with three vertical grooves each.
+    panel = [(-0.052, 0.200), (-0.022, 0.200), (-0.018, 0.204), (-0.018, 0.226), (-0.022, 0.230),
+             (-0.052, 0.230), (-0.056, 0.226), (-0.056, 0.204)]
     for side in (-1, 1):
+        m.prism_z(LIGHT, panel, side * 0.040, side * 0.0440)
         for k in range(3):
-            x = -0.014 + k * 0.009
-            m.box(GROOVE, [x, 0.201, min(side * 0.0496, side * 0.0506)],
-                  [x + 0.0025, 0.226, max(side * 0.0496, side * 0.0506)])
+            x = -0.045 + k * 0.0075
+            m.box(SEAM, [x, 0.205, min(side * 0.0436, side * 0.0444)],
+                  [x + 0.002, 0.225, max(side * 0.0436, side * 0.0444)])
+    # The visor: a smoked black frame wrapping the front, chamfered, its face smooth with two
+    # large round lenses showing through it.
+    m.loft_x(VISOR_EDGE, chamfered(0.1925, 0.2365, -0.0455, 0.0455, 0.009),
+             chamfered(0.1945, 0.2345, -0.0435, 0.0435, 0.010), 0.038, 0.0535, front_color=VISOR)
+    for side in (-1, 1):
+        z = side * 0.0200
+        m.cylinder_x(LENS_RIM, (0.2145, z), 0.0168, 0.0525, 0.0545, segments=32)
+        m.cylinder_x(LENS, (0.2145, z), 0.0150, 0.0540, 0.0550, segments=32)
+        m.cylinder_x(GLINT, (0.2205, z - side * 0.006), 0.0022, 0.0545, 0.0553, segments=10)
     return m
 
 
 def spine():
-    """The column that turns and carries the shoulders: a square post with strong horizontal ribs
-    all along it (rings a little wider than the post, never flush with its ends)."""
+    """The square mid-grey column: a dense comb of fine fins on its sides, fine slits all along
+    its front, from the turntable up into the head."""
     m = Mesh()
-    m.box(LIGHT, [-0.012, -0.080, -0.013], [0.012, 0.080, 0.013])
-    for k in range(26):
-        y = -0.0775 + k * 0.006
-        m.box(LIGHT_SHADE, [-0.0136, y, -0.0146], [0.0136, y + 0.003, 0.0146])
+    m.box(COLUMN, [-0.012, -0.080, -0.012], [0.012, 0.080, 0.012])
+    for k in range(52):
+        y = -0.0775 + k * 0.003
+        for side in (-1, 1):
+            m.box(COLUMN_FIN, [-0.010, y, min(side * 0.0115, side * 0.0140)],
+                  [0.010, y + 0.0012, max(side * 0.0115, side * 0.0140)])
+        m.box(SLIT, [0.0118, y + 0.0004, -0.0065], [0.0123, y + 0.0016, 0.0065])
     return m
 
 
 def shoulders():
-    """The block that slides up and down the spine, rounded at both ends, the arm pivots in it."""
+    """The wide housing that slides up and down the column, big rounded ends, a split line around
+    it, the square sleeve on top and the matte panel on its front."""
     m = Mesh()
-    outline = rounded_rect(-0.042, 0.046, -0.088, 0.088, 0.032)
+    outline = rounded_rect(-0.042, 0.046, -0.090, 0.090, 0.042, steps=8)
     m.prism(LIGHT, outline, -0.016, 0.012, caps=(True, False))
     m.frustum(LIGHT, outline, inset(outline, 0.008), 0.012, 0.020)
     m.prism(LIGHT, inset(outline, 0.008), 0.020, 0.020, caps=(False, True))
-    # The seam around it, just proud of its sides, and the slot of the front.
     m.prism(SEAM, inset(outline, -0.0006), -0.0035, -0.0015, caps=(False, False))
+    # The sleeve the column rises from.
+    m.box(LIGHT, [-0.019, 0.016, -0.019], [0.019, 0.028, 0.019])
+    m.box(LIGHT_SHADE, [-0.0175, 0.0279, -0.0175], [0.0175, 0.0285, 0.0175])
+    # The recessed matte panel on the front, under the sleeve.
+    m.box(COLUMN, [0.0452, -0.011, -0.022], [0.0464, 0.009, 0.022])
     return m
 
 
@@ -264,31 +357,37 @@ PAD_INNER = 0.0042
 def arm(side):
     """One arm, `side` -1 for the left (negative z), seen from the pivot on the spine's axis.
 
-    It leaves the shoulder's front corner, bends in towards the middle and ends in its flat black
-    claw, whose pad closes on the middle line (z = 0) when the arms are shut, at the height of the
-    held object (the arm's y = 0 is 6 mm above the HeldObject node, the top of a held gyro's
-    stem), where the held gyro stands.
+    A flat mid-grey bar with long recessed panels on its top leaves the side of the housing and
+    goes forward with an inward dogleg, a darker bar under it (the parallel linkage); a short
+    light bone-shaped link with two round holes joins it to the smoked black hand, whose pad closes
+    on the middle line (z = 0) when the arms are shut, at the height of the held object (the arm's
+    y = 0 is 6 mm above the HeldObject node, the top of a held gyro's stem).
     """
     m = Mesh()
-    flip = (lambda points: [(x, z) for x, z in points]) if side < 0 else \
-        (lambda points: [(x, -z) for x, z in points])
-    # Two parallel bars, a parallelogram linkage as on the real robot, braced in the middle and
-    # pinned at their ends.
-    centre = [(0.020, -0.074), (0.068, -0.069), (0.098, -0.034), (0.118, -0.020)]
-    rails = path_outline(centre, 0.019)
-    for rail in rails:
-        bar(m, ARM, flip(rail), 0.0075, -0.0065, 0.0065)
-        for x, z in flip(rail)[1:]:
-            m.prism(PIN, circle(x, z, 0.003, 12), -0.0078, 0.0078)
-    bar(m, ARM, flip([rails[0][1], rails[1][1]]), 0.006, -0.0045, 0.0045)
-    # The claw: a flat black plate, and its pad standing against the other claw's.
-    claw = flip([(0.110, -0.027), (0.142, -0.027), (0.155, -0.011), (0.153, -0.0055),
-                 (0.114, -0.0055), (0.107, -0.014)])
-    if side > 0:
-        claw.reverse()
-    m.prism(HAND, claw, -0.004, 0.004)
-    inner, outer = (-PAD_INNER, -0.0078) if side < 0 else (0.0078, PAD_INNER)
-    m.box(PAD, [0.115, -0.0072, min(inner, outer)], [0.151, 0.0058, max(inner, outer)])
+    flip = (lambda points: list(points)) if side < 0 else (lambda points: [(x, -z) for x, z in points])
+    path = [(0.020, -0.074), (0.064, -0.070), (0.090, -0.043)]
+    bar(m, ARM, flip(path), 0.020, -0.005, 0.005)
+    # The recessed panels: a darker inset along each straight part of the top.
+    for (ax, az), (bx, bz), (t0, t1) in ((path[0], path[1], (0.42, 0.90)), (path[1], path[2], (0.18, 0.80))):
+        inset_path = [(ax + (bx - ax) * t, az + (bz - az) * t) for t in (t0, t1)]
+        bar(m, ARM_INSET, flip(inset_path), 0.011, 0.0045, 0.0053)
+    # The lower bar of the linkage, partly hidden under the first.
+    bar(m, ARM_LOWER, flip([(0.030, -0.064), (0.062, -0.061), (0.084, -0.039)]), 0.013, -0.0095, -0.0042)
+    # The bone: a short light link with two round holes, from the bar's end to the hand.
+    bone = [(0.094, -0.039), (0.113, -0.0335)]
+    bar(m, BONE, flip(bone + [(0.124, -0.0303)]), 0.0075, -0.0035, 0.0035)
+    for x, z in flip(bone):
+        m.prism(BONE, circle(x, z, 0.0056, 16), -0.0035, 0.0035)
+        m.prism(HOLE, circle(x, z, 0.0026, 12), 0.0030, 0.0040)
+    # The hand: a smoked black block across the arm, a little taller than the bar, its screw on
+    # top, and its pad standing against the other hand's.
+    outer, inner = -0.036, -0.0070
+    m.box(HAND, [0.118, -0.0068, min(flip([(0, outer)])[0][1], flip([(0, inner)])[0][1])],
+          [0.148, 0.0068, max(flip([(0, outer)])[0][1], flip([(0, inner)])[0][1])])
+    (sx, sz), = flip([(0.137, -0.020)])
+    m.prism(SCREW, circle(sx, sz, 0.0030, 14), 0.0060, 0.0080)
+    pad_inner, pad_outer = (-PAD_INNER, -0.0078) if side < 0 else (0.0078, PAD_INNER)
+    m.box(PAD, [0.115, -0.0072, min(pad_inner, pad_outer)], [0.151, 0.0058, max(pad_inner, pad_outer)])
     return m
 
 
