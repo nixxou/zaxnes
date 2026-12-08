@@ -814,6 +814,17 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         self.session.as_mut()
     }
 
+    /// The Zappers' aimer and the session together, for what reads an accessory with the one
+    /// and gives it to the other's core.
+    pub fn aimer_and_session(
+        &mut self,
+    ) -> (
+        &mut crate::input::zapper_aim::ZapperAimer,
+        Option<&mut GameSession>,
+    ) {
+        (&mut self.zapper_aimer, self.session.as_mut())
+    }
+
     /// The session and the scene together, for what draws the scene from the session.
     pub fn session_and_scene(&mut self) -> (Option<&mut GameSession>, &SceneState) {
         (self.session.as_mut(), &self.scene)

@@ -86,7 +86,7 @@ pub struct InputBindings {
     /// The button of the pad that makes the "Hotkey + control" shortcuts (P4).
     hotkey_button: HotkeyButton,
     /// The Zapper and the second Zapper ([`ZapperSlot::index`]).
-    zappers: [ZapperConfig; 2],
+    zappers: [ZapperConfig; ZapperSlot::ALL.len()],
     /// Whether the Zappers were read from the file (else the former settings give the first).
     zappers_saved: bool,
     /// The calibration of each gun that reports a point of the screen, by its device path.
@@ -164,7 +164,7 @@ impl InputBindings {
             player_lights: DEFAULT_PLAYER_LIGHTS,
             free_light: DEFAULT_FREE_LIGHT,
             hotkey_button: HotkeyButton::default(),
-            zappers: [ZapperConfig::default(), ZapperConfig::default()],
+            zappers: std::array::from_fn(|_| ZapperConfig::default()),
             zappers_saved: false,
             gun_calibrations: Vec::new(),
             passthrough: super::wiimote_passthrough::PassthroughConfig::default(),
@@ -1121,7 +1121,7 @@ impl InputBindings {
         self.player_lights = DEFAULT_PLAYER_LIGHTS;
         self.free_light = DEFAULT_FREE_LIGHT;
         self.hotkey_button = HotkeyButton::default();
-        self.zappers = [ZapperConfig::default(), ZapperConfig::default()];
+        self.zappers = std::array::from_fn(|_| ZapperConfig::default());
         self.zappers_saved = false;
         self.gun_calibrations.clear();
         self.structure_revision += 1;

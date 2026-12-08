@@ -277,6 +277,10 @@ pub struct ZapperAimer {
     trackers: [Option<Tracker>; 3],
     /// What steadies each port's Wii Remote aim.
     filters: [AimFilter; 2],
+    /// Where the system pointer was at the last frame the mouse accessory followed it, and
+    /// what was left of its movement after the whole counts were given.
+    mouse_pointer: Option<[f32; 2]>,
+    mouse_rest: [f32; 2],
     /// Each port's Wii Remote aim as it left the emitters' sight.
     departures: [Departure; 2],
 }
@@ -421,6 +425,73 @@ impl ZapperAimer {
         );
         self.raw_frame = cache;
         held
+    }
+
+    /// The buttons held on the mat `config` holds the triggers of, button 1 in bit 0.
+    pub fn mat_buttons(&mut self, config: &ZapperConfig, frame: &AimFrame<'_>) -> u16 {
+        self.with_raw(config, |raw| {
+            let actions = config.actions();
+            (0..super::zapper_config::MAT_BUTTONS)
+                .filter(|button| {
+                    actions
+                        .of(ZapperAction::Mat(*button))
+                        .iter()
+                        .any(|trigger| trigger_held(trigger, config, frame, raw))
+                })
+                .fold(0, |held, button| held | (1 << button))
+        })
+    }
+
+    /// What the mouse accessory moved since the last frame, in whole counts to the right and
+    /// downwards, and its buttons (bit 0 left, bit 1 right): the `RawInput` device of `config`,
+    /// or the system pointer. `config.speed` scales the movement.
+    #[allow(clippy::cast_possible_truncation)] // a frame's movement, far below 2^31
+    pub fn mouse_motion(&mut self, config: &ZapperConfig, frame: &AimFrame<'_>) -> (i32, i32, u8) {
+        let (moved, buttons) = if config.mode == AimMode::Raw {
+            let state = self.with_raw(config, |raw| raw.state(&config.raw_device));
+            self.mouse_pointer = None;
+            (state.moved, state.buttons)
+        } else {
+            let before = self.mouse_pointer.replace(frame.pointer);
+            let moved = before.map_or([0.0, 0.0], |before| {
+                [frame.pointer[0] - before[0], frame.pointer[1] - before[1]]
+            });
+            (moved, frame.mouse_buttons)
+        };
+        let mut counts = [0_i32; 2];
+        for axis in 0..2 {
+            let wanted = moved[axis] * config.speed + self.mouse_rest[axis];
+            let whole = wanted.trunc();
+            self.mouse_rest[axis] = wanted - whole;
+            counts[axis] = whole.clamp(-1000.0, 1000.0) as i32;
+        }
+        (counts[0], counts[1], buttons & 0x03)
+    }
+
+    /// Forgets where the mouse accessory's pointer was: it is not followed for now.
+    pub fn release_mouse(&mut self) {
+        self.mouse_pointer = None;
+        self.mouse_rest = [0.0, 0.0];
+    }
+
+    /// Runs `read` over the system's `RawInput` devices when `config` uses one, over none
+    /// otherwise (their reading is not started for nothing).
+    fn with_raw<R>(
+        &mut self,
+        config: &ZapperConfig,
+        read: impl FnOnce(&mut dyn RawDevices) -> R,
+    ) -> R {
+        if !uses_raw_devices(config) {
+            return read(&mut NoRawDevices);
+        }
+        let mice = self.raw_mice().clone();
+        let mut cache = std::mem::take(&mut self.raw_frame);
+        let result = read(&mut LiveRawDevices {
+            mice: &mice,
+            frame: &mut cache,
+        });
+        self.raw_frame = cache;
+        result
     }
 
     fn aim_raw(
@@ -586,6 +657,7 @@ pub fn uses_raw_devices(config: &ZapperConfig) -> bool {
             .iter()
             .chain(&actions.offscreen)
             .chain(actions.buttons.iter().flatten())
+            .chain(actions.mat.iter().flatten())
             .any(|trigger| matches!(trigger.device, TriggerDevice::Raw(_)))
 }
 

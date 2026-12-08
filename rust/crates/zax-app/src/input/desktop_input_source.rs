@@ -301,7 +301,7 @@ impl DesktopInputSource {
     /// sensitivity, and off the others' (lot WIIMOTE). A remote keeps the request it was given:
     /// its own state machine sends nothing when nothing changes.
     fn follow_ir_cameras(&self, hub: &mut dyn GamepadHub) {
-        let wanted: Vec<(String, usize)> = [ZapperSlot::Main, ZapperSlot::Second]
+        let wanted: Vec<(String, usize)> = [ZapperSlot::Main, ZapperSlot::Second, ZapperSlot::Paddle]
             .into_iter()
             .map(|slot| self.bindings.zapper(slot))
             .filter(|config| config.mode == AimMode::WiiRemote)

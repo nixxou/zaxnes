@@ -2215,3 +2215,23 @@ the Four Score's 2/4 switch and its turbo buttons are not modelled (always in 4)
 adapter's other protocol (Hori's own, with its 2/4 switch) is not; after its eight bits the
 Famicom adapter's D1 answers ones, which is what a pad does, not measured; the FCEUX and
 NesHawk engines are not told. Not played on a game yet.
+
+## Arkanoid paddle, Super NES mouse, Power Pad and Family Trainer (2026-12-08)
+
+Done in the core (`InputPorts`, `Accessory`), from FCEUX's `src/input` (`arkanoid.cpp`,
+`snesmouse.cpp`, `powerpad.cpp`, `ftrainer.cpp`), read with the source at hand:
+
+- the Arkanoid paddle: a byte between 98 and 242 read inverted from its highest bit, on D4 of
+  `$4017` with the button on D3 (NES), or on D1 of `$4017` with the button on D1 of `$4016`
+  (Famicom); the range is FCEUX's, not measured; the Famicom's second variant (Arkanoid II's,
+  and its two paddles) is played as the first one;
+- the Super NES mouse on D0 of `$4017`: 32 bits latched when the strobe falls, the sensitivity
+  moved on by a read while the strobe is held; how the sensitivity scales the movement is ours
+  (one, one and a half, twice), FCEUX applies its own to one axis only; neither is measured;
+- the Power Pad: eight buttons on D3 and four on D4 of `$4017`, by FCEUX's two tables (side A,
+  side B); the Family Trainer: the row `$4016` selects on D1 to D4 of `$4017`.
+
+Approximations left: all of it is outside the input word, the movies and the savestate, as
+the adapters for four players are; an accessory is only played on port 2 (or the expansion
+port); the game database's type `$2A` (multicarts, 389 images, among them the sets with Duck
+Hunt) names no device and is not handled; the other engines are not told. Not played on a game.

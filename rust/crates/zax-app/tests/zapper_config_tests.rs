@@ -915,3 +915,102 @@ fn the_hyper_shot_goes_through_the_persisted_form() {
     assert_eq!(defaults.buttons, read.actions().buttons);
     assert_eq!(2, defaults.of(ZapperAction::Button(GunButton::Up)).len());
 }
+
+// ---- The paddle, the mouse, the mat ----
+
+/// The eight bits of the paddle's knob as the game reads them, and whether its button is held.
+fn paddle_read(ports: &mut zax_nes::input::InputPorts) -> (u8, bool) {
+    ports.write(1, 10);
+    ports.write(0, 14);
+    let bits: Vec<u8> = (0..8).map(|_| ports.read(1, 0, 1_000, |_| false)).collect();
+    let knob = bits.iter().fold(0_u8, |value, bit| (value << 1) | ((bit >> 4) & 1));
+    (!knob, bits[0] & 0x08 != 0)
+}
+
+/// The Arkanoid paddle is set as a Zapper is: where its aim is from left to right is where
+/// the knob is, its trigger is the button.
+#[test]
+fn the_paddle_follows_its_aim_from_left_to_right() {
+    use zax_app::input::accessory_input::drive;
+    use zax_nes::input::{Accessory, InputPorts};
+    let (pad, hub) = one_pad();
+    let at = frame(&hub, [Some("Pad One"), None]);
+    let mut bindings = InputBindings::new();
+    bindings.edit_zapper(ZapperSlot::Paddle, |config| {
+        config.mode = AimMode::StickAbsolute;
+        config.zone = AimZone::Picture;
+    });
+    let mut aimer = ZapperAimer::default();
+    let mut ports = InputPorts::new();
+
+    pad.axis(pad_map::LEFT_STICK_X, 1.0);
+    drive(Accessory::VausNes, &bindings, &mut aimer, &at, &mut ports);
+    assert_eq!(Accessory::VausNes, ports.accessory());
+    assert_eq!((242, false), paddle_read(&mut ports));
+    pad.axis(pad_map::LEFT_STICK_X, -1.0)
+        .trigger(pad_map::RIGHT_TRIGGER, 1.0);
+    drive(Accessory::VausNes, &bindings, &mut aimer, &at, &mut ports);
+    assert_eq!((98, true), paddle_read(&mut ports));
+
+    // The pointer: across the window.
+    let mut bindings = InputBindings::new();
+    bindings.edit_zapper(ZapperSlot::Paddle, |config| config.mode = AimMode::System);
+    let mut at = frame(&hub, [None, None]);
+    at.pointer = [640.0, 100.0];
+    drive(Accessory::VausNes, &bindings, &mut aimer, &at, &mut ports);
+    assert_eq!((170, false), paddle_read(&mut ports));
+
+    // No accessory: the port is a pad's again.
+    drive(Accessory::None, &bindings, &mut aimer, &at, &mut ports);
+    assert_eq!(Accessory::None, ports.accessory());
+}
+
+/// The mat's buttons are the keys and the pad buttons the player gave them, none at first; the
+/// Super NES mouse follows the system pointer.
+#[test]
+fn the_mat_and_the_mouse_are_read_as_they_are_set() {
+    use zax_app::input::zapper_config::MAT_BUTTONS;
+    let (pad, hub) = one_pad();
+    let mut keyboard = FakeKeyboard::default();
+    let mut config = ZapperConfig::default();
+    assert_eq!(12, MAT_BUTTONS);
+    assert!(config.actions().mat.iter().all(Vec::is_empty));
+    config.set_triggers(
+        ZapperAction::Mat(0),
+        &[TriggerBinding::new(
+            TriggerDevice::Keyboard,
+            TriggerControl::Physical(PhysicalControl::key(Key::A.code())),
+        )],
+    );
+    config.set_triggers(
+        ZapperAction::Mat(11),
+        &[TriggerBinding::new(
+            TriggerDevice::Pad("Pad One".to_owned()),
+            TriggerControl::Physical(PhysicalControl::button(pad_map::SOUTH)),
+        )],
+    );
+    assert_eq!(config, ZapperConfig::read(&config.write()));
+
+    let mut aimer = ZapperAimer::default();
+    keyboard.press(Key::A.code());
+    {
+        let mut at = frame(&hub, [None, None]);
+        at.keyboard = Some(&keyboard);
+        assert_eq!(0b0000_0000_0001, aimer.mat_buttons(&config, &at));
+        pad.press(pad_map::SOUTH);
+        assert_eq!(0b1000_0000_0001, aimer.mat_buttons(&config, &at));
+    }
+
+    // The mouse: nothing on the first frame, then what the pointer moved, scaled.
+    let mut mouse = ZapperConfig::default();
+    mouse.speed = 2.0;
+    let mut at = frame(&hub, [None, None]);
+    at.pointer = [100.0, 100.0];
+    assert_eq!((0, 0, 0), aimer.mouse_motion(&mouse, &at));
+    at.pointer = [103.0, 98.5];
+    at.mouse_buttons = 1 << MOUSE_LEFT;
+    assert_eq!((6, -3, 1), aimer.mouse_motion(&mouse, &at));
+    aimer.release_mouse();
+    at.pointer = [500.0, 500.0];
+    assert_eq!((0, 0, 1), aimer.mouse_motion(&mouse, &at));
+}

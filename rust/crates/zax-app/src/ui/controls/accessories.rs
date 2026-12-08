@@ -455,6 +455,31 @@ pub fn action_rows(config: &ZapperConfig, context: &TagContext<'_>) -> [ActionRo
     })
 }
 
+/// The twelve buttons of the mat `config` holds, with their triggers.
+#[must_use]
+pub fn mat_rows(config: &ZapperConfig, context: &TagContext<'_>) -> Vec<ActionRow> {
+    let actions = config.actions();
+    (0..crate::input::zapper_config::MAT_BUTTONS)
+        .map(|button| {
+            let action = ZapperAction::Mat(button);
+            let cells: Vec<TriggerCell> = actions
+                .of(action)
+                .iter()
+                .map(|trigger| TriggerCell {
+                    tag: device_tag(trigger, config, context),
+                    control: control_name(trigger.control),
+                })
+                .collect();
+            ActionRow {
+                action,
+                name: zapper_action_name(action),
+                can_add: cells.len() < MAX_TRIGGERS,
+                cells,
+            }
+        })
+        .collect()
+}
+
 /// The buttons of the Bandai Hyper Shot `config` is, with their triggers.
 #[must_use]
 pub fn gun_rows(config: &ZapperConfig, context: &TagContext<'_>) -> Vec<ActionRow> {

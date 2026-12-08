@@ -64,6 +64,12 @@ pub enum CaptureTarget {
 /// The name of an action of a Zapper.
 #[must_use]
 pub fn zapper_action_name(action: ZapperAction) -> String {
+    if let ZapperAction::Mat(button) = action {
+        return strings::format(
+            &strings::get("controls.mat.button"),
+            &[&(u32::from(button) + 1).to_string()],
+        );
+    }
     text(match action {
         ZapperAction::Trigger => "controls.zapper.action.trigger",
         ZapperAction::Offscreen => "controls.zapper.action.offscreen",
@@ -76,6 +82,7 @@ pub fn zapper_action_name(action: ZapperAction) -> String {
             GunButton::Left => "controls.zapper.action.left",
             GunButton::Right => "controls.zapper.action.right",
         },
+        ZapperAction::Mat(_) => "controls.mat.button",
     })
 }
 
@@ -85,6 +92,9 @@ pub fn zapper_name(slot: ZapperSlot) -> String {
     text(match slot {
         ZapperSlot::Main => "controls.zapper.main",
         ZapperSlot::Second => "controls.zapper.second",
+        ZapperSlot::Paddle => "controls.zapper.paddle",
+        ZapperSlot::Mouse => "controls.zapper.mouse",
+        ZapperSlot::Mat => "controls.zapper.mat",
     })
 }
 
@@ -467,6 +477,11 @@ pub fn conflicts(
             };
             let mut found = Vec::new();
             for other_slot in ZapperSlot::ALL {
+                // An accessory is not played with a Zapper, nor with another accessory: only
+                // its own controls can clash.
+                if other_slot != *slot && !(other_slot.is_zapper() && slot.is_zapper()) {
+                    continue;
+                }
                 let actions = bindings.zapper(other_slot).actions();
                 for other_action in ZapperAction::ALL {
                     for (place, other) in actions.of(other_action).iter().enumerate() {

@@ -44,7 +44,15 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
         for slot in ZapperSlot::ALL {
             if let Some(_item) = ui.tab_item(zapper_name(slot)) {
                 model.select_zapper(slot);
-                draw_zapper(ui, model, frame, slot);
+                match slot {
+                    ZapperSlot::Main | ZapperSlot::Second => draw_zapper(ui, model, frame, slot),
+                    ZapperSlot::Paddle => {
+                        ui.text_wrapped(strings::get("controls.paddle.intro"));
+                        draw_zapper(ui, model, frame, slot);
+                    }
+                    ZapperSlot::Mouse => draw_mouse(ui, model, frame),
+                    ZapperSlot::Mat => draw_mat(ui, model, frame),
+                }
             }
         }
     }
@@ -137,6 +145,69 @@ fn draw_crosshair_choice(ui: &Ui, config: &mut ZapperConfig, frame: &mut UiFrame
                 ui.close_current_popup();
             }
         });
+}
+
+/// The Super NES mouse: what moves it, and how fast.
+fn draw_mouse(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
+    let slot = ZapperSlot::Mouse;
+    let before = frame.input.bindings().zapper(slot).clone();
+    let mut config = before.clone();
+    // The pointer or a device of its own: nothing else moves a mouse.
+    if !matches!(config.mode, AimMode::System | AimMode::Raw) {
+        config.mode = AimMode::System;
+    }
+    ui.text_wrapped(strings::get("controls.mouse.intro"));
+    let raw: Vec<RawMouseInfo> = if config.mode == AimMode::Raw {
+        frame.host.zapper_aimer.raw_mice().devices()
+    } else {
+        Vec::new()
+    };
+    let mut asked = Asked::default();
+    ui.set_next_item_width(COMBO_WIDTH);
+    if let Some(_combo) = ui.begin_combo(
+        strings::get("controls.mouse.source"),
+        accessories::mode_name(config.mode),
+    ) {
+        for mode in [AimMode::System, AimMode::Raw] {
+            if ui
+                .selectable_config(accessories::mode_name(mode))
+                .selected(mode == config.mode)
+                .build()
+            {
+                config.mode = mode;
+            }
+        }
+    }
+    if config.mode == AimMode::Raw {
+        draw_raw(ui, &mut config, frame, &raw, &mut asked);
+    }
+    ui.set_next_item_width(COMBO_WIDTH);
+    let (slowest, fastest) = crate::input::zapper_config::SPEED_RANGE;
+    ui.slider(
+        strings::get("controls.mouse.speed"),
+        slowest,
+        fastest,
+        &mut config.speed,
+    );
+    if config != before {
+        frame
+            .input
+            .edit(|bindings, _, _| bindings.set_zapper(slot, config.clone()));
+    }
+    // Neither a calibration nor an aim test: a mouse reports how far it moved.
+    asked.calibrate = false;
+    asked.forget_calibration = false;
+    carry_out(model, frame, slot, &config, asked);
+}
+
+/// The mat: its twelve buttons, each on a key or a button of a pad.
+fn draw_mat(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
+    let slot = ZapperSlot::Mat;
+    let config = frame.input.bindings().zapper(slot).clone();
+    ui.text_wrapped(strings::get("controls.mat.intro"));
+    let mut asked = Asked::default();
+    draw_actions(ui, &config, frame, slot, &[], &mut asked);
+    carry_out(model, frame, slot, &config, asked);
 }
 
 /// What the gun itself is: how far around its aim it sees light and, for the main Zapper,
@@ -233,7 +304,9 @@ fn draw_zapper(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>, slot
         ui.checkbox(strings::get("controls.zapper.sight"), &mut config.sight);
         draw_crosshair_choice(ui, &mut config, frame);
     }
-    draw_gun(ui, &mut config, slot);
+    if slot.is_zapper() {
+        draw_gun(ui, &mut config, slot);
+    }
 
     ui.separator();
     draw_actions(ui, &config, frame, slot, &raw, &mut asked);
@@ -661,8 +734,14 @@ fn draw_actions(
         raw,
     };
     let mut rows = accessories::action_rows(config, &context).to_vec();
-    if slot == ZapperSlot::Main && config.hyper_shot {
-        rows.extend(accessories::gun_rows(config, &context));
+    match slot {
+        ZapperSlot::Main if config.hyper_shot => {
+            rows.extend(accessories::gun_rows(config, &context));
+        }
+        ZapperSlot::Main | ZapperSlot::Second | ZapperSlot::Mouse => {}
+        // The paddle has one button.
+        ZapperSlot::Paddle => rows.truncate(1),
+        ZapperSlot::Mat => rows = accessories::mat_rows(config, &context),
     }
     let flags = TableFlags::ROW_BG | TableFlags::BORDERS_INNER_H | TableFlags::SIZING_STRETCH_PROP;
     if let Some(_table) = ui.begin_table_with_flags("##zapper_actions", 2, flags) {

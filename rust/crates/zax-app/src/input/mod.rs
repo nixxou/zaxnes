@@ -26,6 +26,7 @@ pub mod routing;
 pub mod wiimote_pairing;
 pub mod wiimote_passthrough;
 pub mod zapper;
+pub mod accessory_input;
 pub mod zapper_aim;
 pub mod zapper_config;
 

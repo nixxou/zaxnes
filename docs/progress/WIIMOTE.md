@@ -399,3 +399,30 @@ Forced), then the combos of players 3 and 4, which work as those of players 1 an
 Not done: the choice in the console interface (it lists players 3 and 4; the adapter stays on
 what the desktop window set, Auto by default); the libretro core; the movies. Left to check: a
 Four Score game and a Famicom one with three or four pads.
+
+## Arkanoid paddle, Super NES mouse, mats (2026-12-08)
+
+Owner request: the paddle as an accessory (he has a rotary sensor on a Raspberry Pi that shows
+as a one-axis joystick; several ways to read such a device, RawInput among them; look at how
+MAME does), and in passing the Super NES mouse (pointer or RawInput) and the Power Pad / Family
+Trainer (assignment only, nothing pre-filled).
+
+MAME's model (its input system docs): a paddle is an absolute field with a range; an absolute
+device axis gives its position, a relative device (mouse, spinner) adds its movement times a
+sensitivity, two digital controls move it at a set speed. Here the paddle is set as a Zapper is
+(`ZapperSlot::Paddle`): where the aim is from left to right is where the knob is, which gives
+the pointer, a RawInput device that reports steps or a point, a stick whose position is the
+knob's, a stick that moves it, a Wii Remote; the trigger is the button.
+
+- `PortDevice::Paddle`, `Mouse`, `Mat` (port 2), plugged by the game database, chosen by hand
+  in "This game"; `zax_ports::accessory` picks the NES or the Famicom model and the mat's side;
+- `ZapperSlot::Paddle`, `Mouse`, `Mat`: three more sets of the Zapper's settings in
+  `input.json` (`zappers.paddle`, `.mouse`, `.mat`); `ZapperAction::Mat(0..12)`;
+- `input/accessory_input.rs`: read once a displayed frame, given to the core;
+- Controls > Accessories: three more tabs.
+
+Not done: a mode for an axis that wraps round (a spinner seen as a joystick axis that counts
+up and starts again): to be added once the owner's device is seen; two digital controls for
+the paddle; the console interface's pages (its Zapper page lists the new tabs as Zappers);
+conflicts between an accessory's controls and the players' are not looked for. Left to check:
+Arkanoid with the mouse and with the owner's device, a mat game, a mouse homebrew (Thwaite).

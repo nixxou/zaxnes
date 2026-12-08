@@ -949,7 +949,16 @@ impl Running {
         if let Some(session) = self.host.session_mut() {
             session.core_mut().set_hyper_shot(hyper_shot);
         }
-        if zapper_ports == [false, false] {
+        let accessory = self.host.game_accessory();
+        if zapper_ports == [false, false] && accessory == crate::emulation::game_ports::Accessory::None
+        {
+            if let Some(ports) = self
+                .host
+                .session_mut()
+                .and_then(|session| session.core_mut().input_ports_mut())
+            {
+                ports.set_accessory(accessory);
+            }
             return;
         }
         let pads = [0, 1].map(|player| self.source.assigned_pad(player).map(str::to_owned));
@@ -984,6 +993,11 @@ impl Running {
         if hyper_shot {
             let gun = bindings.zapper(ZapperSlot::Main);
             snapshot.player_one |= self.host.zapper_aimer.gun_buttons(gun, &frame);
+        }
+        // The paddle, the mouse or the mat of the game in play.
+        let (aimer, session) = self.host.aimer_and_session();
+        if let Some(ports) = session.and_then(|session| session.core_mut().input_ports_mut()) {
+            crate::input::accessory_input::drive(accessory, bindings, aimer, &frame, ports);
         }
         // How far around its aim the game's Zapper sees light: the widest of the ports'.
         let reach = (0..2)
