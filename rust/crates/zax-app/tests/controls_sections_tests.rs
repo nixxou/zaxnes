@@ -1814,16 +1814,22 @@ fn a_menu_shortcut_captured_in_the_window_is_written_to_the_setting() {
     menu_shortcuts::set_overrides("");
 }
 
-/// A calibration on the 4:3 picture aims at the corners of a 4:3 rectangle in the middle of the
-/// screen, as tall as it; a screen narrower than 4:3 is kept whole.
+/// A calibration with a margin aims at four targets that far inside the screen; without one,
+/// at the screen's corners. The margin is the Zapper's, kept with its settings.
 #[test]
-fn a_calibration_on_the_picture_aims_at_a_4_3_rectangle() {
-    use zax_app::ui::controls::accessories::four_three_within;
-    assert_eq!([240.0, 0.0, 1440.0, 1080.0], four_three_within([0.0, 0.0, 1920.0, 1080.0]));
-    assert_eq!([100.0, 50.0, 800.0, 900.0], four_three_within([100.0, 50.0, 800.0, 900.0]));
+fn a_calibration_with_a_margin_aims_inside_the_screen() {
+    use zax_app::input::zapper_config::{ZapperConfig, DEFAULT_CALIBRATION_MARGIN};
+    use zax_app::ui::controls::accessories::inset;
+    assert_eq!([480.0, 270.0, 960.0, 540.0], inset([0.0, 0.0, 1920.0, 1080.0], 0.25));
+    assert_eq!([100.0, 50.0, 800.0, 900.0], inset([100.0, 50.0, 800.0, 900.0], 0.0));
     let mut model = ControlsModel::new();
     model.begin_calibration(ZapperSlot::Main, "gun-path");
-    assert!(!model.calibration.as_ref().unwrap().four_three);
-    model.begin_calibration_on_picture(ZapperSlot::Main, "gun-path");
-    assert!(model.calibration.as_ref().unwrap().four_three);
+    assert!(model.calibration.as_ref().unwrap().margin.abs() < f32::EPSILON);
+    model.begin_calibration_within(ZapperSlot::Main, "gun-path", 0.25);
+    assert!((model.calibration.as_ref().unwrap().margin - 0.25).abs() < f32::EPSILON);
+
+    let mut config = ZapperConfig::default();
+    assert!((config.calibration_margin - DEFAULT_CALIBRATION_MARGIN).abs() < f32::EPSILON);
+    config.calibration_margin = 0.1;
+    assert_eq!(config, ZapperConfig::read(&config.write()));
 }

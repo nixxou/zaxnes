@@ -440,6 +440,53 @@ fn draw_camera_view(
     );
 }
 
+/// What a calibration aims at: with no `margin`, the corners of `display`, as brackets; with
+/// one, a target at each of the four points that far inside it. The one to aim at now
+/// (`corner`) stands out.
+fn draw_calibration_targets(
+    list: &imgui::DrawListMut<'_>,
+    display: [f32; 2],
+    margin: f32,
+    corner: usize,
+) {
+    let grey = [0.4, 0.4, 0.4, 1.0];
+    let [left, top, width, height] = accessories::inset([0.0, 0.0, display[0], display[1]], margin);
+    let (right, bottom) = (left + width, top + height);
+    let corners = [
+        ([left, top], [CORNER_ARM, CORNER_ARM]),
+        ([right, top], [-CORNER_ARM, CORNER_ARM]),
+        ([right, bottom], [-CORNER_ARM, -CORNER_ARM]),
+        ([left, bottom], [CORNER_ARM, -CORNER_ARM]),
+    ];
+    for (index, (at, inwards)) in corners.into_iter().enumerate() {
+        let (colour, width) = if index == corner {
+            (ACCENT, 6.0)
+        } else {
+            (grey, 2.0)
+        };
+        if margin <= 0.0 {
+            line(list, at, [at[0] + inwards[0], at[1]], colour, width);
+            line(list, at, [at[0], at[1] + inwards[1]], colour, width);
+            continue;
+        }
+        // A target: two rings, a cross through them, its number beside.
+        let thickness = width * 0.5;
+        for radius in [CORNER_ARM * 0.75, CORNER_ARM * 0.35] {
+            list.add_circle(at, radius, colour)
+                .thickness(thickness)
+                .num_segments(48)
+                .build();
+        }
+        line(list, [at[0] - CORNER_ARM, at[1]], [at[0] + CORNER_ARM, at[1]], colour, thickness);
+        line(list, [at[0], at[1] - CORNER_ARM], [at[0], at[1] + CORNER_ARM], colour, thickness);
+        list.add_text(
+            [at[0] + CORNER_ARM * 0.8, at[1] - CORNER_ARM],
+            colour,
+            (index + 1).to_string(),
+        );
+    }
+}
+
 /// The instructions of the calibration screen, in the middle of `display`: the corner to aim at,
 /// whether the device reports a point (`has_point`; a Wii Remote, `is_remote`, says what it
 /// needs otherwise), and how to give up or that the last try `failed`. Returns where they end.
@@ -447,14 +494,18 @@ fn draw_calibration_text(
     list: &imgui::DrawListMut<'_>,
     display: [f32; 2],
     corner: usize,
-    (has_point, is_remote, failed): (bool, bool, bool),
+    (has_point, is_remote, failed, targets): (bool, bool, bool, bool),
 ) -> f32 {
     let centre = [display[0] * 0.5 - 220.0, display[1] * 0.5 - 30.0];
     let lines = [
         (
             ACCENT,
             strings::format(
-                &strings::get("controls.zapper.calibration.aim"),
+                &strings::get(if targets {
+                    "controls.zapper.calibration.aim_target"
+                } else {
+                    "controls.zapper.calibration.aim"
+                }),
                 &[&accessories::corner_name(corner), &(corner + 1).to_string()],
             ),
         ),
@@ -492,7 +543,7 @@ fn draw_calibration(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>)
     let display = ui.io().display_size;
     let corner = flow.corner();
     let failed = flow.failed;
-    let four_three = flow.four_three;
+    let margin = flow.margin;
     let device = flow.device.clone();
     let slot = flow.slot;
     // A Wii Remote reports the point its camera aims at; a gun, its own point of the screen.
@@ -526,34 +577,14 @@ fn draw_calibration(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>)
     list.add_rect([0.0, 0.0], display, [0.03, 0.03, 0.05, 0.92])
         .filled(true)
         .build();
-    // The corners aimed at: the screen's, or those of a 4:3 picture in its middle.
-    let [left, top, width, height] = if four_three {
-        accessories::four_three_within([0.0, 0.0, display[0], display[1]])
-    } else {
-        [0.0, 0.0, display[0], display[1]]
-    };
-    let (right, bottom) = (left + width, top + height);
-    if four_three {
-        list.add_rect([left, top], [right, bottom], [0.4, 0.4, 0.4, 1.0])
-            .build();
-    }
-    let corners = [
-        ([left, top], [CORNER_ARM, CORNER_ARM]),
-        ([right, top], [-CORNER_ARM, CORNER_ARM]),
-        ([right, bottom], [-CORNER_ARM, -CORNER_ARM]),
-        ([left, bottom], [CORNER_ARM, -CORNER_ARM]),
-    ];
-    for (index, (at, inwards)) in corners.into_iter().enumerate() {
-        let (colour, width) = if index == corner {
-            (ACCENT, 6.0)
-        } else {
-            ([0.4, 0.4, 0.4, 1.0], 2.0)
-        };
-        line(&list, at, [at[0] + inwards[0], at[1]], colour, width);
-        line(&list, at, [at[0], at[1] + inwards[1]], colour, width);
-    }
+    draw_calibration_targets(&list, display, margin, corner);
     let has_point = state.absolute.is_some();
-    let y = draw_calibration_text(&list, display, corner, (has_point, is_remote, failed));
+    let y = draw_calibration_text(
+        &list,
+        display,
+        corner,
+        (has_point, is_remote, failed, margin > 0.0),
+    );
     if let Some(view) = &ir_view {
         draw_camera_view(&list, [display[0] * 0.5, y + 16.0], view);
     }
@@ -562,11 +593,7 @@ fn draw_calibration(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>)
     let target = frame
         .window_rect
         .unwrap_or([0.0, 0.0, display[0], display[1]]);
-    let target = if four_three {
-        accessories::four_three_within(target)
-    } else {
-        target
-    };
+    let target = accessories::inset(target, margin);
     let pulled = state.buttons & BUTTON_LEFT != 0;
     let done = frame
         .input

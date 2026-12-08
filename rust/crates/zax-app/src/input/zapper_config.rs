@@ -667,6 +667,10 @@ pub struct ZapperConfig {
     pub ir_sensitivity: usize,
     /// Whether the Wii Remote's aim is steadied (a still hand smoothed, a flick left as it is).
     pub ir_smoothing: bool,
+    /// How far inside the screen the four targets of the Wii Remote's calibration stand, as
+    /// a share of its width and of its height, 0 (the screen's corners) to
+    /// [`MOST_CALIBRATION_MARGIN`]: nearer targets keep more emitters in the camera's sight.
+    pub calibration_margin: f32,
     /// How far around its aim the Zapper sees light, in pixels of the picture, 0 to
     /// [`MOST_REACH`]: a real Zapper's lens takes in a patch of the screen, not a point.
     pub light_reach: u8,
@@ -728,6 +732,7 @@ impl Default for ZapperConfig {
             ir_layout: IrLayout::Square,
             ir_sensitivity: zax_platform::input::wiimote::ir::DEFAULT_SENSITIVITY,
             ir_smoothing: true,
+            calibration_margin: DEFAULT_CALIBRATION_MARGIN,
             light_reach: DEFAULT_REACH,
             hyper_shot: true,
             actions: [None, None, None, None],
@@ -739,6 +744,10 @@ impl Default for ZapperConfig {
 pub const DEFAULT_DEAD_ZONE: f32 = 0.15;
 pub const MAX_DEAD_ZONE: f32 = 0.5;
 pub const DEFAULT_SPEED: f32 = 1.0;
+/// The calibration targets' margin at first: a quarter of the screen in from each edge.
+pub const DEFAULT_CALIBRATION_MARGIN: f32 = 0.25;
+/// The largest margin: the four targets still well apart.
+pub const MOST_CALIBRATION_MARGIN: f32 = 0.4;
 pub const SPEED_RANGE: (f32, f32) = (0.2, 4.0);
 
 impl ZapperConfig {
@@ -866,6 +875,10 @@ impl ZapperConfig {
         );
         entry.insert("irSensitivity".to_owned(), Value::from(self.ir_sensitivity));
         entry.insert("irSmoothing".to_owned(), Value::Bool(self.ir_smoothing));
+        entry.insert(
+            "calibrationMargin".to_owned(),
+            Value::from(f64::from(self.calibration_margin)),
+        );
         entry.insert("lightReach".to_owned(), Value::from(self.light_reach));
         entry.insert("hyperShot".to_owned(), Value::Bool(self.hyper_shot));
         let mut actions = Map::new();
@@ -935,6 +948,9 @@ impl ZapperConfig {
         }
         if let Some(smoothing) = node.get("irSmoothing").and_then(Value::as_bool) {
             config.ir_smoothing = smoothing;
+        }
+        if let Some(margin) = node.get("calibrationMargin").and_then(Value::as_f64) {
+            config.calibration_margin = (margin as f32).clamp(0.0, MOST_CALIBRATION_MARGIN);
         }
         if let Some(reach) = node.get("lightReach").and_then(Value::as_u64) {
             config.light_reach = u8::try_from(reach).unwrap_or(MOST_REACH).min(MOST_REACH);

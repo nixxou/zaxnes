@@ -1248,12 +1248,12 @@ impl ControlsModel {
         self.calibration = Some(CalibrationFlow::new(slot, device.to_owned()));
     }
 
-    /// "Calibrate on the 4:3 picture": as [`Self::begin_calibration`], the four corners being
-    /// those of a 4:3 picture in the middle of the screen.
-    pub fn begin_calibration_on_picture(&mut self, slot: ZapperSlot, device: &str) {
+    /// As [`Self::begin_calibration`], the four points aimed at standing `margin` of the screen
+    /// inside it ([`accessories::inset`]).
+    pub fn begin_calibration_within(&mut self, slot: ZapperSlot, device: &str, margin: f32) {
         self.begin_calibration(slot, device);
         if let Some(flow) = &mut self.calibration {
-            flow.four_three = true;
+            flow.margin = margin;
         }
     }
 

@@ -537,10 +537,10 @@ pub struct CalibrationFlow {
     was_pulled: bool,
     /// Whether the last four corners enclosed nothing: the flow started again.
     pub failed: bool,
-    /// The corners aimed at are those of a 4:3 picture in the middle of the screen, not the
-    /// screen's own: nearer to each other, so that a camera with a narrow view keeps more
-    /// emitters in sight.
-    pub four_three: bool,
+    /// How far inside the screen the four points aimed at stand, as a share of its width and
+    /// of its height: 0 for the screen's own corners; more for targets nearer to each
+    /// other, so that a camera with a narrow view keeps more emitters in sight.
+    pub margin: f32,
 }
 
 impl CalibrationFlow {
@@ -553,7 +553,7 @@ impl CalibrationFlow {
             corners: Vec::new(),
             was_pulled: true,
             failed: false,
-            four_three: false,
+            margin: 0.0,
         }
     }
 
@@ -595,12 +595,18 @@ impl CalibrationFlow {
     }
 }
 
-/// The 4:3 rectangle in the middle of `area` (left, top, width, height), as tall as it: the
-/// corners a calibration on the picture aims at. An area narrower than 4:3 is kept whole.
+/// `area` (left, top, width, height) with `margin` of its width taken off each side and as much
+/// of its height off the top and the bottom: its corners are the four points a calibration
+/// with that margin aims at.
 #[must_use]
-pub fn four_three_within(area: [f32; 4]) -> [f32; 4] {
-    let width = (area[3] * 4.0 / 3.0).min(area[2]);
-    [area[0] + (area[2] - width) * 0.5, area[1], width, area[3]]
+pub fn inset(area: [f32; 4], margin: f32) -> [f32; 4] {
+    let margin = margin.clamp(0.0, 0.45);
+    [
+        area[0] + area[2] * margin,
+        area[1] + area[3] * margin,
+        area[2] * (1.0 - 2.0 * margin),
+        area[3] * (1.0 - 2.0 * margin),
+    ]
 }
 
 /// The name of the corner `corner` of a calibration.
