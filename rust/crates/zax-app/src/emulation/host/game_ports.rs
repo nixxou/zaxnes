@@ -21,6 +21,9 @@ pub(super) struct GamePortsState {
     choice: GamePorts,
     /// The devices of the game are to be announced ([`EmulationHost::take_ports_notice`]).
     notice: bool,
+    /// Lot ROB: the camera's controls move the robot's view, not the game's (asked for
+    /// during the game, forgotten with it).
+    robot_camera: bool,
 }
 
 /// The devices of a game, to be announced on screen: asked for once after the game started or
@@ -112,6 +115,18 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                 .then(|| session.rob_found())
                 .flatten()
         })
+    }
+
+    /// Lot ROB: whether the camera's controls (pad, keys) move the robot's view instead of the
+    /// game's: asked for, and a robot is there.
+    #[must_use]
+    pub fn robot_camera(&self) -> bool {
+        self.game_ports.robot_camera && self.game_rob().is_some()
+    }
+
+    /// Lot ROB: the camera's controls go from the game to the robot, or back.
+    pub(super) fn toggle_robot_camera(&mut self) {
+        self.game_ports.robot_camera = !self.robot_camera();
     }
 
     /// Lot ROB: the robot is put in front of the screen, or taken away, as [`Self::game_rob`]
@@ -228,6 +243,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             self.game_ports.choice = choice;
         }
         if different_game {
+            self.game_ports.robot_camera = false;
             for zapper in &mut self.zappers {
                 zapper.reset();
             }

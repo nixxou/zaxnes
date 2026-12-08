@@ -145,6 +145,8 @@ pub struct RoomOptions {
     pub flash_light: bool,
     /// The blinking dot under a held gyro's stem.
     pub stem_marker: bool,
+    /// Left and right the other way round when the view is turned (drag, camera controls).
+    pub invert_turn: bool,
 }
 
 impl Default for RoomOptions {
@@ -157,6 +159,7 @@ impl Default for RoomOptions {
             tv_light: 1.0,
             flash_light: true,
             stem_marker: true,
+            invert_turn: false,
         }
     }
 }
@@ -497,6 +500,7 @@ impl RobotView {
     /// pixels, 0.1 degree each (REQ-INP-091's rate).
     pub fn orbit(&mut self, right: f32, up: f32) {
         let step = 0.1_f32.to_radians();
+        let right = if self.options.invert_turn { -right } else { right };
         self.yaw -= right * step;
         self.pitch = (self.pitch - up * step).clamp(0.05, 1.45);
     }

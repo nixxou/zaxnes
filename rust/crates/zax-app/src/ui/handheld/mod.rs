@@ -1262,6 +1262,7 @@ impl HandheldUi {
                 self.overlay.reopen();
                 self.overlay
                     .set_achievements(host.achievements.is_enabled());
+                self.overlay.set_robot(host.game_rob().is_some());
                 self.screen = Screen::Overlay;
             }
             Screen::Overlay => self.carry_out_overlay(OverlayCommand::Resume, host),
@@ -2019,6 +2020,10 @@ impl HandheldUi {
                     let title = host.current_game_title().map(str::to_owned);
                     self.hold_widescreen(PadButton::A, rom, title, Screen::Overlay);
                 }
+            }
+            // Lot ROB: the menu stays, its row says whose view it is now.
+            OverlayCommand::RobotCamera => {
+                host.enqueue(Command::ToggleRobotCamera, CommandArgs::default());
             }
             OverlayCommand::Achievements => {
                 self.open_grid(achievement_grid::GridSource::Playing, Screen::Overlay);

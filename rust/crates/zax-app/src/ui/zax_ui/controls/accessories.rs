@@ -67,7 +67,7 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
 }
 
 /// The switches and the strengths of the robot's room, in the order they are shown.
-const ROB_ROOM: [SettingId; 7] = [
+const ROB_ROOM: [SettingId; 8] = [
     SettingId::VideoRobRoom,
     SettingId::VideoRobTv,
     SettingId::VideoRobTvScreen,
@@ -75,6 +75,7 @@ const ROB_ROOM: [SettingId; 7] = [
     SettingId::VideoRobTvLight,
     SettingId::VideoRobFlashLight,
     SettingId::VideoRobStemMarker,
+    SettingId::VideoRobInvertTurn,
 ];
 
 /// Lot ROB: R.O.B.'s page: whether it stands in front of the games made for it, what the game
@@ -91,6 +92,17 @@ fn draw_rob(ui: &Ui, frame: &mut UiFrame<'_>) {
         ));
         ui.same_line();
         ui.text_disabled(strings::get("controls.rob.per_game"));
+    }
+    {
+        // The camera's controls (pad, keys) on the robot's view: a command, also in the Video
+        // menu and among the shortcuts.
+        use crate::emulation::commands::{Command, CommandArgs};
+        let args = CommandArgs::default();
+        let _disabled = ui.begin_disabled(!frame.host.can_execute(Command::ToggleRobotCamera, &args));
+        let mut on = frame.host.is_checked(Command::ToggleRobotCamera);
+        if ui.checkbox(strings::get("cmd.video.robot_camera"), &mut on) {
+            frame.host.enqueue(Command::ToggleRobotCamera, args);
+        }
     }
     ui.separator();
     ui.text(strings::get("controls.rob.room"));

@@ -1578,6 +1578,7 @@ impl HandheldUi {
             OverlayItem::LoadState => keys::HANDHELD_MENU_LOAD_STATE,
             OverlayItem::Speed => keys::HANDHELD_MENU_GAME_SPEED,
             OverlayItem::Camera => keys::HANDHELD_OPTION_CAMERA,
+            OverlayItem::RobotCamera => "handheld.menu.robot_camera",
             OverlayItem::Options => keys::WINDOW_OPTIONS,
             OverlayItem::Widescreen => keys::HACK_WIDESCREEN,
             OverlayItem::Hacks => keys::MENU_AIDS,
@@ -1605,6 +1606,11 @@ impl HandheldUi {
                     f64::from(self.overlay.speed()) / 10.0
                 )
             ),
+            OverlayItem::RobotCamera => strings::get(if frame.host.robot_camera() {
+                "handheld.menu.robot_camera.robot"
+            } else {
+                "handheld.menu.robot_camera.game"
+            }),
             OverlayItem::Widescreen | OverlayItem::Hacks if !playing_with_hacks(frame.host) => {
                 strings::get(keys::HANDHELD_ZAXNES_ONLY)
             }

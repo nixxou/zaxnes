@@ -148,6 +148,9 @@ commands! {
     SetPortType => "emulation.set_port_type", Shortcut::None, false;
     ToggleTwoDimensional => "video.toggle_2d", Shortcut::Fixed("F11"), true;
     ResetView => "video.reset_view", Shortcut::Key("shortcut.long_press_menu"), false;
+    // Lot ROB: the camera's controls (pad, keys) turn and zoom the robot's view instead of
+    // the game's.
+    ToggleRobotCamera => "video.robot_camera", Shortcut::None, true;
     SetSkybox => "video.set_skybox", Shortcut::None, false;
     SetCameraMode => "video.set_camera_mode", Shortcut::None, false;
     ToggleLocalCamera => "video.toggle_local_camera", Shortcut::None, true;

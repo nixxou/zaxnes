@@ -640,3 +640,21 @@ fn the_robot_of_a_game_is_the_hosts_to_put_and_take_away() {
     harness.host.set_game_rob(Some(RobChoice::With(RobSet::Blocks)));
     assert!(there(&harness));
 }
+
+/// The camera's controls are the robot's on request, while a robot is there; a game without
+/// one has nothing to give them to.
+#[test]
+fn the_cameras_controls_go_to_the_robot_on_request() {
+    let args = CommandArgs::default();
+    let mut harness = with_store();
+    launch(&mut harness, "gyro", &rom_of_crc(GYROMITE), "Some robot game");
+    assert!(!harness.host.robot_camera());
+    assert!(harness.host.can_execute(Command::ToggleRobotCamera, &args));
+    harness.run_with(Command::ToggleRobotCamera, args.clone());
+    assert!(harness.host.robot_camera());
+    assert!(harness.host.is_checked(Command::ToggleRobotCamera));
+    // The robot taken away: the controls are the game's again.
+    harness.host.set_game_rob(Some(RobChoice::Off));
+    assert!(!harness.host.robot_camera());
+    assert!(!harness.host.can_execute(Command::ToggleRobotCamera, &args));
+}

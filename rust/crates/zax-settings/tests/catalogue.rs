@@ -228,6 +228,7 @@ fn the_enumeration_covers_the_tables_and_names_its_additions() {
             "video.rf_noise",
             "video.rob",
             "video.rob_flash_light",
+            "video.rob_invert_turn",
             "video.rob_room",
             "video.rob_room_light",
             "video.rob_stem_marker",

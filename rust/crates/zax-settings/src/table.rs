@@ -3131,6 +3131,19 @@ fn video_rob(out: &mut Vec<SettingDescriptor>) {
     strength(out, SettingId::VideoRobTvLight, "R.O.B.: television light");
     switch(out, SettingId::VideoRobFlashLight, "R.O.B.: flashes light the room");
     switch(out, SettingId::VideoRobStemMarker, "R.O.B.: dot under the held gyro");
+    // The one switch of the robot that is off at first.
+    out.push(
+        SettingDescriptor::new(
+            SettingId::VideoRobInvertTurn,
+            SettingKind::Bool,
+            SettingValue::Bool(false),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Video,
+        )
+        .with_domain(Domain::switch())
+        .with_label("R.O.B.: invert left/right of its view"),
+    );
 }
 
 /// Lot SCALING (owner request, 2026-11-27): the width of a console pixel over its height, the

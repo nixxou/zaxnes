@@ -363,7 +363,9 @@ pub const fn group_of(command: ShortcutCommand) -> ShortcutGroup {
             | Command::FrameAdvance
             | Command::FastForward
             | Command::Rollback => ShortcutGroup::Speed,
-            Command::ToggleTwoDimensional | Command::ResetView => ShortcutGroup::Camera,
+            Command::ToggleTwoDimensional | Command::ResetView | Command::ToggleRobotCamera => {
+                ShortcutGroup::Camera
+            }
             Command::SaveSlot
             | Command::LoadSlot
             | Command::QuickSave

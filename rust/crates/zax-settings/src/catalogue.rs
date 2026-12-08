@@ -265,6 +265,7 @@ setting_ids! {
     VideoRobTvLight => "video.rob_tv_light",
     VideoRobFlashLight => "video.rob_flash_light",
     VideoRobStemMarker => "video.rob_stem_marker",
+    VideoRobInvertTurn => "video.rob_invert_turn",
     // Lot SCALING (owner request, 2026-11-27): the shape of a console pixel, in 2D and in 3D.
     VideoPixelAspect => "video.pixel_aspect",
     // and how the head-on 2D picture is scaled to the view.

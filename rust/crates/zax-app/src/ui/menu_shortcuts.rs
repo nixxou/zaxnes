@@ -271,6 +271,13 @@ fn retroarch() -> Vec<MenuShortcut> {
             host(Command::ResetView),
             &strings::get(keys::SHORTCUT_KEYPAD_5),
         ),
+        // Lot ROB: Home is the game's view again, End gives the camera's controls to the robot.
+        shortcut(
+            Key::End,
+            ShortcutModifiers::NONE,
+            host(Command::ToggleRobotCamera),
+            "End",
+        ),
         shortcut(
             Key::F3,
             ShortcutModifiers::NONE,

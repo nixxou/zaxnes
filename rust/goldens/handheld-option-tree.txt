@@ -83,6 +83,7 @@ options
       video.rob_tv_light
       video.rob_flash_light
       video.rob_stem_marker
+      video.rob_invert_turn
       row.reset
   page.nes_picture
     row.page_advanced

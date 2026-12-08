@@ -330,6 +330,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("cmd.video.toggle_local_camera", "Top-down view"),
     ("cmd.video.set_skybox", "Skybox"),
     ("cmd.video.toggle_shadows", "Shadows"),
+    ("cmd.video.robot_camera", "Camera controls on R.O.B.'s view"),
     ("cmd.video.toggle_reflections", "Reflections"),
     ("cmd.video.toggle_hack_option", "Hack option"),
     ("cmd.video.toggle_fullscreen", "Full screen"),
@@ -843,6 +844,10 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("controls.rob.per_game", "Chosen per game in \"This game\"."),
     ("controls.rob.room", "Its room"),
     ("controls.rob.help", "Over the robot: drag to turn around it, wheel to come closer; the glove picks up a fallen gyro or block and puts it back."),
+    ("setting.video.rob_invert_turn", "R.O.B.: invert left/right of its view"),
+    ("handheld.menu.robot_camera", "Camera controls"),
+    ("handheld.menu.robot_camera.game", "< Game >"),
+    ("handheld.menu.robot_camera.robot", "< R.O.B. >"),
     ("setting.video.rob_room", "R.O.B.: room"),
     ("setting.video.rob_tv", "R.O.B.: television"),
     ("setting.video.rob_tv_screen", "R.O.B.: game on the television"),
@@ -1168,6 +1173,10 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     (
         "detail.video.rob_stem_marker",
         "A blinking dot under the stem of a gyro the robot holds, to see where it will be put down.",
+    ),
+    (
+        "detail.video.rob_invert_turn",
+        "Turns the robot's view the other way for the same gesture: a drag or a rotation to the left goes right, and the reverse. Up, down and the zoom do not change.",
     ),
     (
         "detail.video.bezel_rim",

@@ -1114,6 +1114,7 @@ fn draw_robot(
             tv_light: settings.get(SettingId::VideoRobTvLight).as_float(),
             flash_light: on(SettingId::VideoRobFlashLight),
             stem_marker: on(SettingId::VideoRobStemMarker),
+            invert_turn: on(SettingId::VideoRobInvertTurn),
         });
     }
     if let Some((rob, records, palette)) = frame

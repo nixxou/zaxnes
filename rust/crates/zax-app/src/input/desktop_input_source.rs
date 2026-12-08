@@ -64,6 +64,9 @@ pub struct DesktopInputSource {
     pub four_players: bool,
     /// The Hotkey layer of each player's pad on the last sample.
     layers: [Option<PadLayer>; PLAYER_COUNT],
+    /// Lot ROB: the right stick's click of a player's pad, free of any other use: held on
+    /// the last sample, and pressed on this one.
+    free_right_stick: (bool, bool),
     hotkey_status: HotkeyStatus,
     /// The samples left during which a capture of the Controls window holds the devices
     /// ([`Self::hold_for_capture`]).
@@ -94,6 +97,7 @@ impl DesktopInputSource {
             zapper_ports: [false, false],
             menu_button_held: false,
             layers: std::array::from_fn(|_| None),
+            free_right_stick: (false, false),
             four_players: false,
             hotkey_status: HotkeyStatus::default(),
             capture_hold: 0,
@@ -219,8 +223,38 @@ impl DesktopInputSource {
         )
     }
 
+    /// Lot ROB: whether the right stick of a player's pad was clicked on this sample, when
+    /// nothing else uses that click on that pad: no binding of its set, no Zapper of the game.
+    #[must_use]
+    pub const fn free_right_stick_pressed(&self) -> bool {
+        self.free_right_stick.1
+    }
+
+    /// Reads the right stick's click for [`Self::free_right_stick_pressed`].
+    fn follow_right_stick(&mut self, hub: &dyn GamepadHub) {
+        let click = PhysicalControl::button(zax_platform::input::standard_gamepad::RIGHT_STICK);
+        let mut held = false;
+        for player in 0..PLAYER_COUNT {
+            let Some(pad) = self.pads.device(hub, player) else {
+                continue;
+            };
+            let bound = self.bindings.find_gamepad(pad.identity()).is_some_and(|set| {
+                set.bindings()
+                    .iter()
+                    .any(|(_, control)| control.with_hotkey(false) == click)
+            });
+            let taken = self
+                .bindings
+                .zapper_pad_controls(pad.identity(), Some(player), self.zapper_ports)
+                .contains(&click);
+            held |= pad.is_standard() && !bound && !taken && gamepad_pressed(pad, click);
+        }
+        self.free_right_stick = (held, held && !self.free_right_stick.0);
+    }
+
     /// Reads the Hotkey layers of the players' pads, and what the Hotkey does on this sample.
     fn follow_hotkey(&mut self, hub: &dyn GamepadHub) {
+        self.follow_right_stick(hub);
         let button = self.bindings.hotkey_button();
         let mut status = HotkeyStatus {
             held: button == HotkeyButton::Guide && self.menu_button_held,

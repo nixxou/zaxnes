@@ -280,6 +280,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("cmd.video.toggle_local_camera", "Vue de dessus"),
     ("cmd.video.set_skybox", "Skybox"),
     ("cmd.video.toggle_shadows", "Ombres"),
+    ("cmd.video.robot_camera", "Commandes de caméra sur la vue de R.O.B."),
     ("cmd.video.toggle_reflections", "Reflets"),
     ("cmd.video.toggle_hack_option", "Option du hack"),
     ("cmd.video.toggle_fullscreen", "Plein écran"),
@@ -568,6 +569,10 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("controls.rob.per_game", "Se choisit par jeu dans « Ce jeu »."),
     ("controls.rob.room", "Sa pièce"),
     ("controls.rob.help", "Sur le robot : glisser pour tourner autour, molette pour s'approcher ; le gant ramasse une toupie ou un bloc tombé et le repose."),
+    ("setting.video.rob_invert_turn", "R.O.B. : inverser gauche/droite de sa vue"),
+    ("handheld.menu.robot_camera", "Commandes de caméra"),
+    ("handheld.menu.robot_camera.game", "< Jeu >"),
+    ("handheld.menu.robot_camera.robot", "< R.O.B. >"),
     ("setting.video.rob_room", "R.O.B. : pièce"),
     ("setting.video.rob_tv", "R.O.B. : télévision"),
     ("setting.video.rob_tv_screen", "R.O.B. : jeu sur la télévision"),
@@ -1117,6 +1122,10 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     (
         "detail.video.rob_stem_marker",
         "Un point clignotant sous la tige d'une toupie tenue par le robot, pour voir où elle sera posée.",
+    ),
+    (
+        "detail.video.rob_invert_turn",
+        "Fait tourner la vue du robot dans l'autre sens pour le même geste : un glisser ou une rotation vers la gauche va à droite, et inversement. Haut, bas et zoom ne changent pas.",
     ),
     (
         "detail.video.bezel_rim",

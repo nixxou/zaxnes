@@ -19,6 +19,8 @@ pub enum OverlayItem {
     Speed,
     /// The camera preset.
     Camera,
+    /// Lot ROB: whose view the camera's controls move, the game's or the robot's.
+    RobotCamera,
     /// The options.
     Options,
     /// The widescreen of the game (owner request): A turns it on with everything or off, A held
@@ -43,12 +45,13 @@ pub enum OverlayItem {
 }
 
 /// The rows, in order.
-pub const ITEMS: [OverlayItem; 15] = [
+pub const ITEMS: [OverlayItem; 16] = [
     OverlayItem::Resume,
     OverlayItem::SaveState,
     OverlayItem::LoadState,
     OverlayItem::Speed,
     OverlayItem::Camera,
+    OverlayItem::RobotCamera,
     OverlayItem::Options,
     OverlayItem::Widescreen,
     OverlayItem::Hacks,
@@ -101,6 +104,8 @@ pub enum OverlayCommand {
     SetSpeed(i32),
     /// Apply this camera preset.
     SetCamera(CameraPreset),
+    /// Lot ROB: the camera's controls go from the game to the robot, or back.
+    RobotCamera,
     /// Show the options.
     Options,
     /// A went down on the widescreen: released, it turns it on or off; held, it shows its
@@ -130,6 +135,8 @@ pub struct OverlayModel {
     speed: i32,
     /// Whether the achievements' row shows (RetroAchievements on).
     achievements: bool,
+    /// Lot ROB: whether the row of the robot's view shows (a robot stands by the game).
+    robot: bool,
     /// Whether the menu is the web build's: its page's rows, no exit to a launcher.
     web: bool,
 }
@@ -150,6 +157,7 @@ impl OverlayModel {
             camera: CameraPreset::Orbit,
             speed: 10,
             achievements: false,
+            robot: false,
             web: crate::web_bridge::active(),
         }
     }
@@ -164,12 +172,18 @@ impl OverlayModel {
         self.achievements = shown;
     }
 
+    /// Lot ROB: shows the row of the robot's view or not (a robot stands by the game or not).
+    pub const fn set_robot(&mut self, shown: bool) {
+        self.robot = shown;
+    }
+
     /// The rows shown, in order.
     #[must_use]
     pub fn items(&self) -> Vec<OverlayItem> {
         ITEMS
             .into_iter()
             .filter(|item| self.achievements || *item != OverlayItem::Achievements)
+            .filter(|item| self.robot || *item != OverlayItem::RobotCamera)
             .filter(|item| match item {
                 OverlayItem::WebOpenRom
                 | OverlayItem::WebImportProfile
@@ -282,6 +296,7 @@ impl OverlayModel {
             // A goes back to the normal speed.
             OverlayItem::Speed => OverlayCommand::SetSpeed(10),
             OverlayItem::Camera => OverlayCommand::SetCamera(self.camera),
+            OverlayItem::RobotCamera => OverlayCommand::RobotCamera,
             OverlayItem::Options => OverlayCommand::Options,
             OverlayItem::Widescreen => OverlayCommand::Widescreen,
             OverlayItem::Hacks => OverlayCommand::Hacks,

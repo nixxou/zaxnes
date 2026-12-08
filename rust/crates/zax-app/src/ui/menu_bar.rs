@@ -450,6 +450,7 @@ fn build_menus() -> Vec<Menu> {
             item(Command::ToggleTwoDimensional),
             MenuItem::sub(text::camera_mode(), Submenu::CameraMode),
             item(Command::ResetView),
+            item(Command::ToggleRobotCamera),
             MenuItem::rule(),
             // Owner request, 2026-11-28: one submenu a subject.
             MenuItem::sub(strings::get("menu.video.picture_2d"), Submenu::Picture2d),

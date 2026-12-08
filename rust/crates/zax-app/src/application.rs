@@ -610,6 +610,12 @@ impl Running {
         if steer_robot(&mut self.ui, &snapshot, &mut self.state) {
             snapshot.pointer_over_ui = true;
         }
+        // R3, when nothing else uses it, gives the camera's controls to the robot and back.
+        if self.source.free_right_stick_pressed() && self.host.game_rob().is_some() {
+            self.host
+                .enqueue(Command::ToggleRobotCamera, CommandArgs::default());
+        }
+        steer_robot_with_camera_controls(&mut self.ui, &self.host, &mut snapshot, real_f);
         handle_camera_input(&mut self.host, &snapshot, real_f, &mut self.state);
         update_cursor(
             &mut self.cursor,
@@ -3559,6 +3565,55 @@ fn steer_robot(ui: &mut ImguiFrontend, snapshot: &InputSnapshot, state: &mut Run
     }
     ui.steer_robot(drag, if over { snapshot.wheel } else { 0.0 });
     true
+}
+
+/// Lot ROB: while the camera's controls are the robot's (`Command::ToggleRobotCamera`), the
+/// rotations and the zoom the players hold turn and zoom its view, at the game camera's rates,
+/// and are taken out of `snapshot`: the game's camera does not see them.
+fn steer_robot_with_camera_controls(
+    ui: &mut ImguiFrontend,
+    host: &AppHost,
+    snapshot: &mut InputSnapshot,
+    real: f32,
+) {
+    use controls::CameraAction;
+    use crate::input::input_action::InputAction;
+    use zax_render::geometry::{DRAG_DEGREES_PER_PIXEL, ROTATION_DEGREES_PER_SECOND};
+    /// Notches of the wheel a second a held zoom is worth.
+    const ZOOM_NOTCHES_PER_SECOND: f32 = 6.0;
+    if !host.robot_camera() {
+        return;
+    }
+    let held = to_camera_actions(routing::camera_sources(
+        snapshot.player_one,
+        snapshot.player_two,
+        host.port_type(0),
+        host.port_type(1),
+    ));
+    let keep = !InputAction::CAMERA_MASK.bits();
+    snapshot.player_one = InputAction::from_bits(snapshot.player_one.bits() & keep);
+    snapshot.player_two = InputAction::from_bits(snapshot.player_two.bits() & keep);
+    if host.state() != EmulationState::Running {
+        return;
+    }
+    // As a drag would: a rotation to the right is a drag to the right, one up a drag up.
+    let pixels = ROTATION_DEGREES_PER_SECOND * real / DRAG_DEGREES_PER_PIXEL;
+    let axis = |less: CameraAction, more: CameraAction| {
+        if held.contains(less) {
+            -1.0
+        } else if held.contains(more) {
+            1.0
+        } else {
+            0.0
+        }
+    };
+    let turn = axis(CameraAction::ROTATE_LEFT, CameraAction::ROTATE_RIGHT);
+    let tilt = axis(CameraAction::ROTATE_DOWN, CameraAction::ROTATE_UP);
+    let zoom = -axis(CameraAction::ZOOM_IN, CameraAction::ZOOM_OUT);
+    ui.steer_robot(
+        [turn * pixels, tilt * pixels],
+        zoom * ZOOM_NOTCHES_PER_SECOND * real,
+    );
 }
 
 fn handle_camera_input(

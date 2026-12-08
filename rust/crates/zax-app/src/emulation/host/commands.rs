@@ -69,6 +69,8 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             | Command::FrameBack
             | Command::FrameAdvance => !stopped && !loading,
             Command::Pause => self.state == EmulationState::Running && !loading,
+            // Lot ROB: there must be a robot to look at.
+            Command::ToggleRobotCamera => !loading && self.game_rob().is_some(),
             Command::Resume => self.state == EmulationState::Paused && !loading,
             Command::FastForward => self.state == EmulationState::Running,
             Command::SpeedUp => self.settings.game_speed() < speed_setting::MAXIMUM,
@@ -149,6 +151,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             Command::ToggleLocalCamera => self.settings.local_camera(),
             Command::ToggleShadows => self.settings.shadow(),
             Command::ToggleReflections => self.settings.reflections(),
+            Command::ToggleRobotCamera => self.robot_camera(),
             Command::ToggleFullscreen => self.settings.fullscreen(),
             Command::ToggleFpsCounter => self.settings.show_fps(),
             Command::ToggleEditorMode => self.settings.editor_mode(),
@@ -219,6 +222,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             | Command::SetPortType => self.execute_emulation(command, args),
             Command::ToggleTwoDimensional
             | Command::ResetView
+            | Command::ToggleRobotCamera
             | Command::SetSkybox
             | Command::SetCameraMode
             | Command::ToggleLocalCamera
@@ -399,6 +403,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                 let value = !model.shadow();
                 model.set_shadow(value);
             }),
+            Command::ToggleRobotCamera => self.toggle_robot_camera(),
             Command::ToggleReflections => {
                 self.update_settings(|model| model.set_reflections(!model.reflections()));
             }
