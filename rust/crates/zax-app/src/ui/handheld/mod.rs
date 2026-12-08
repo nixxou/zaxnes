@@ -175,6 +175,9 @@ pub struct HandheldUi {
     camera_memory: CameraMemory,
     /// Guide in game (lot CONTROLLER P4): when the console menu opens on it.
     guide: GuideFollow,
+    /// The menu button of the screen (the touch pad's) was pressed in game: the menu opens
+    /// on this frame, whatever the pads' Guide does (`Self::press_touch_menu`).
+    touch_menu: bool,
     /// How long Y has been held in game, while it is, and whether the hold already acted.
     flat_view: Option<(f32, bool)>,
     /// The game the list rests on and for how long, until it is studied (owner request).
@@ -309,6 +312,7 @@ impl HandheldUi {
             effects: Vec::new(),
             camera_memory: CameraMemory::default(),
             guide: GuideFollow::default(),
+            touch_menu: false,
             resting_on: None,
             flat_view: None,
             head_on: HeadOn::Off,
@@ -851,11 +855,26 @@ impl HandheldUi {
             }
             self.press(button, frame);
         }
+        // The screen's own menu button opens it at once: it is no pad's Guide, which may be a
+        // Hotkey held for a combination and so waits for its release.
+        self.guide.opens |= std::mem::take(&mut self.touch_menu);
         // A Guide that opens the menu on its release has no press on this frame.
         if !self.confirming {
             self.open_on_guide(frame.host);
         }
         self.guide.opens = false;
+    }
+
+    /// Whether the game is on the screen, no menu over it.
+    #[must_use]
+    pub fn in_game(&self) -> bool {
+        self.screen == Screen::InGame
+    }
+
+    /// The menu button of the screen (the touch pad's, on the web page) was pressed in game:
+    /// the in-game menu opens at the next update.
+    pub const fn press_touch_menu(&mut self) {
+        self.touch_menu = true;
     }
 
     /// Opens the console menu if Guide asked for it on this frame, once.

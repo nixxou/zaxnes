@@ -648,11 +648,14 @@ fn the_cameras_controls_go_to_the_robot_on_request() {
     let args = CommandArgs::default();
     let mut harness = with_store();
     launch(&mut harness, "gyro", &rom_of_crc(GYROMITE), "Some robot game");
-    assert!(!harness.host.robot_camera());
-    assert!(harness.host.can_execute(Command::ToggleRobotCamera, &args));
-    harness.run_with(Command::ToggleRobotCamera, args.clone());
+    // The robot's from the start; the command gives them to the game and back.
     assert!(harness.host.robot_camera());
     assert!(harness.host.is_checked(Command::ToggleRobotCamera));
+    assert!(harness.host.can_execute(Command::ToggleRobotCamera, &args));
+    harness.run_with(Command::ToggleRobotCamera, args.clone());
+    assert!(!harness.host.robot_camera());
+    harness.run_with(Command::ToggleRobotCamera, args.clone());
+    assert!(harness.host.robot_camera());
     // The robot taken away: the controls are the game's again.
     harness.host.set_game_rob(Some(RobChoice::Off));
     assert!(!harness.host.robot_camera());

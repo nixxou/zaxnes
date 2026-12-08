@@ -695,7 +695,9 @@ impl TouchPad {
             layout: TouchLayout::for_view(0.0, 0.0),
             fingers: Fingers::default(),
             pressed: [false; CONTROLS],
-            camera_locked: true,
+            // The web page is played with a mouse more often than with fingers: its drag is
+            // the camera's from the start there (owner request).
+            camera_locked: !DIRECT,
             camera_finger: None,
             pinch: None,
             zoom: 0.0,
@@ -952,7 +954,14 @@ impl TouchPad {
             Event::MouseButtonUp {
                 mouse_btn: sdl2::mouse::MouseButton::Left,
                 ..
-            } if self.mouse_finger => self.taps.extend(self.fingers.up(MOUSE_FINGER, slop)),
+            } if self.mouse_finger => {
+                let tap = self.fingers.up(MOUSE_FINGER, slop);
+                // The web page's mouse is the interface's own pointer too, which already takes
+                // its clicks: a tap as well would act twice on the row clicked.
+                if !DIRECT {
+                    self.taps.extend(tap);
+                }
+            }
             Event::JoyDeviceAdded { .. } | Event::JoyDeviceRemoved { .. } => {
                 self.physical = physical_gamepad_connected();
                 return;
