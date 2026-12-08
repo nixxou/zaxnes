@@ -75,7 +75,9 @@ fn fidplus_d1e_run_ahead_restore_keeps_the_profile_chain() {
     run(&mut ahead, 30);
 
     let mut state = CoreState::default();
-    ahead.capture_core_state(&mut state).expect("a ROM is loaded");
+    ahead
+        .capture_core_state(&mut state)
+        .expect("a ROM is loaded");
     // Frames in advance whose sound nobody hears (drained and dropped), then back.
     let _ = run(&mut ahead, 3);
     ahead.restore_core_state(&state).expect("restores");

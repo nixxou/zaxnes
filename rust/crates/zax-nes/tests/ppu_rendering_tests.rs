@@ -867,10 +867,22 @@ fn fidplus_oam_decays_bit_by_bit_with_the_rendering_off() {
     let long = oam_after_blank(100, true, false);
     assert_eq!(kept[0..8], long[0..8], "row 0, OAMADDR's, held refreshed");
     assert_ne!(kept[8..16], long[8..16], "100 frames: row 1 decayed");
-    assert_eq!(long, oam_after_blank(100, true, false), "the same bits every run");
-    assert_eq!(long[8..16], oam_after_blank(140, true, false)[8..16], "settled at rest");
+    assert_eq!(
+        long,
+        oam_after_blank(100, true, false),
+        "the same bits every run"
+    );
+    assert_eq!(
+        long[8..16],
+        oam_after_blank(140, true, false)[8..16],
+        "settled at rest"
+    );
     let touched = oam_after_blank(100, true, true);
-    assert_ne!(kept[0..8], touched[0..8], "row 0 left by OAMADDR at frame 0");
+    assert_ne!(
+        kept[0..8],
+        touched[0..8],
+        "row 0 left by OAMADDR at frame 0"
+    );
     assert_eq!(kept[8..16], touched[8..16], "row 1 held by OAMADDR");
 }
 /// Plan step 2: with `set_power_on_top`, a power-on puts the PPU at the top of the picture (nesdev,
@@ -1373,7 +1385,10 @@ fn fidplus_c3c_pal_rendering_switch_takes_four_dots() {
     for phase in [0, 1, 2, 3] {
         assert!(!increments(true, phase), "PAL phase {phase}");
     }
-    assert!(!increments(false, 0), "NTSC: the switch is in force by dot 16");
+    assert!(
+        !increments(false, 0),
+        "NTSC: the switch is in force by dot 16"
+    );
 }
 
 /// Lot FIDPLUS-C C3c (Visual 2C07 netlist, `g2006x`): the second `$2006` write's delayed load
@@ -1474,7 +1489,10 @@ fn fidplus_c3c_pal_vertical_copy_starts_on_dot_278() {
                 return (ppu.vram_v() & 0x7BE0) == (ppu.vram_t() & 0x7BE0);
             }
             guard += 1;
-            assert!(guard < 5_000_000, "never reached dot 279 of the pre-render line");
+            assert!(
+                guard < 5_000_000,
+                "never reached dot 279 of the pre-render line"
+            );
         }
     }
     assert!(copied_by_279(true), "PAL: copied from dot 278");

@@ -35,7 +35,11 @@ fn stored(patches: &[CpuReadPatch], fidelity_plus: bool) -> (u8, u8) {
 }
 
 const fn patch(compare: Option<u8>) -> CpuReadPatch {
-    CpuReadPatch { address: 0xE001, value: 0x22, compare }
+    CpuReadPatch {
+        address: 0xE001,
+        value: 0x22,
+        compare,
+    }
 }
 
 #[test]

@@ -2,7 +2,7 @@
 //! the robot? Prints the background palette and PPUMASK of every frame of a window where they
 //! change, after a scripted input sequence.
 //!
-//! usage: rob_probe <rom.nes> <first frame> <last frame> [<frame>:<hex pad 1 byte>:<frames held>]...
+//! usage: `rob_probe` <rom.nes> <first frame> <last frame> [<frame>:<hex pad 1 byte>:<frames held>]...
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::print_stdout)]
 
@@ -39,7 +39,9 @@ fn main() {
             let palette = core.ppu().snapshot_palette();
             let vram = core.ppu().vram();
             let sum = |range: std::ops::Range<usize>| {
-                vram[range].iter().fold(0u32, |acc, &byte| acc.wrapping_mul(31).wrapping_add(u32::from(byte)))
+                vram[range].iter().fold(0u32, |acc, &byte| {
+                    acc.wrapping_mul(31).wrapping_add(u32::from(byte))
+                })
             };
             let state = format!(
                 "{:02X} bg {:02X?} mask {:02X} ctrl {:02X} nt0 {:08X} nt1 {:08X}",

@@ -1,0 +1,263 @@
+//! R.O.B., the Robotic Operating Buddy (Famicom Robot): the accessory that watches the
+//! television and moves gyros or blocks (lot ROB, `docs/rd/ROB-EVALUATION.md`).
+//!
+//! The console has no wire to the robot. A game talks to it by flashing the whole picture, one
+//! bit per frame, and hears back only through pad 2, whose A and B buttons the Gyromite trays
+//! press when a gyro sits on them. This module is that loop, outside the machine: the host hands
+//! it the frame just drawn ([`Rob::end_frame`]) and ORs [`Rob::pad_two_bits`] into the next
+//! frame's input word. A game played without it pays nothing.
+//!
+//! The simulation ([`robot`]) is a port of Robert (github.com/Aluminite/Robert, GPL-3.0, by
+//! Aluminite), advanced on emulated time instead of the wall clock.
+
+pub mod robot;
+
+use crate::ppu::Ppu2C02;
+
+pub use robot::{Accessory, Action, Block, Gyro, Robot};
+
+/// What a game can ask of the robot: the 4-bit code of a 13-frame message.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Command {
+    /// Code 0, the TEST screen: the LED blinks as long as the message keeps coming.
+    BlinkLed,
+    /// Code 1: arms up, open, turned fully right then back to the centre.
+    Reset,
+    /// Code 2.
+    DownOne,
+    /// Code 4.
+    Left,
+    /// Code 5.
+    UpTwo,
+    /// Code 6.
+    CloseArms,
+    /// Code 8.
+    Right,
+    /// Code 9: the LED is lit whenever the robot is idle.
+    LedOn,
+    /// Code 10.
+    OpenArms,
+    /// Code 12.
+    UpOne,
+    /// Code 13.
+    DownTwo,
+}
+
+impl Command {
+    /// The command a 4-bit code stands for, `None` for the five codes that mean nothing.
+    #[must_use]
+    pub const fn from_code(code: u8) -> Option<Self> {
+        Some(match code {
+            0 => Self::BlinkLed,
+            1 => Self::Reset,
+            2 => Self::DownOne,
+            4 => Self::Left,
+            5 => Self::UpTwo,
+            6 => Self::CloseArms,
+            8 => Self::Right,
+            9 => Self::LedOn,
+            10 => Self::OpenArms,
+            12 => Self::UpOne,
+            13 => Self::DownTwo,
+            _ => return None,
+        })
+    }
+}
+
+/// The 13-frame message, read one frame at a time.
+///
+/// Measured on Gyromite (the probe of `examples/rob_probe.rs`): light is 1, dark is 0, and a
+/// message is `0 0 0 1 0 1 w 1 x 1 y 1 z`, the code being `wxyz`. The TEST screen sends no such
+/// message: it alternates light and dark for ever, which stands for code 0.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Decoder {
+    bits: u16,
+}
+
+impl Default for Decoder {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Decoder {
+    const WINDOW: u16 = 0x1FFF;
+    /// The fixed bits of a message: the six of the header and the 1 before each code bit.
+    const FIXED: u16 = 0b1_1111_1010_1010;
+    const EXPECTED: u16 = 0b0_0010_1010_1010;
+    /// The two phases of the TEST screen's alternation.
+    const BLINK: [u16; 2] = [0b1_0101_0101_0101, 0b0_1010_1010_1010];
+
+    /// A decoder that has seen nothing that could start a message.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self { bits: Self::WINDOW }
+    }
+
+    /// Takes the frame just seen and returns the code of the message it completes, if any.
+    pub fn push(&mut self, light: bool) -> Option<u8> {
+        self.bits = ((self.bits << 1) | u16::from(light)) & Self::WINDOW;
+        let bit = |mask: u16| u8::from(self.bits & mask != 0);
+        let code = if Self::BLINK.contains(&self.bits) {
+            0
+        } else if self.bits & Self::FIXED == Self::EXPECTED {
+            (bit(0x40) << 3) | (bit(0x10) << 2) | (bit(0x04) << 1) | bit(0x01)
+        } else {
+            return None;
+        };
+        // The frames of a message cannot start the next one.
+        self.bits = Self::WINDOW;
+        Some(code)
+    }
+}
+
+/// How bright the composite signal of a NES colour is, from 0 (black) to 1 (white): the mean of
+/// the two voltages its square wave alternates between (the NTSC levels of the 2C02, normalised).
+#[must_use]
+pub fn luma(color_index: u8) -> f64 {
+    const LOW: [f64; 4] = [-0.117, 0.0, 0.308, 0.715];
+    const HIGH: [f64; 4] = [0.397, 0.681, 1.0, 1.0];
+    let level = usize::from((color_index >> 4) & 3);
+    match color_index & 0x0F {
+        0x0 => HIGH[level],
+        0xD => LOW[level].max(0.0),
+        0xE | 0xF => 0.0,
+        _ => f64::midpoint(LOW[level], HIGH[level]).max(0.0),
+    }
+}
+
+/// The points of the picture the sensor averages: a 4 by 4 grid over its middle, as Robert's
+/// Mesen script samples it. The real field of view depends on where the robot stands.
+const SENSOR_COLUMNS: [i32; 4] = [53, 103, 153, 203];
+const SENSOR_ROWS: [i32; 4] = [60, 100, 140, 180];
+
+/// From which mean brightness the sensor reads a frame as light. The command green ($2A) is
+/// 0.65 and the TEST green ($19) 0.34; the darkest chromas ($01 to $0C) are 0.14. The real
+/// threshold is not known.
+pub const LIGHT_THRESHOLD: f64 = 0.25;
+
+/// The mean brightness of the frame `ppu` has just drawn, over the sensor's field of view.
+#[must_use]
+pub fn brightness(ppu: &Ppu2C02) -> f64 {
+    let mut sum = 0.0;
+    for &y in &SENSOR_ROWS {
+        for &x in &SENSOR_COLUMNS {
+            sum += luma(ppu.compose_recorded_color(x, y));
+        }
+    }
+    sum / 16.0
+}
+
+/// The robot in front of the screen: its sensor, its decoder and its body.
+#[derive(Clone, Debug)]
+pub struct Rob {
+    decoder: Decoder,
+    robot: Robot,
+    last_command: Option<Command>,
+}
+
+impl Rob {
+    /// A robot set up with `accessory`, switched on now: it starts with its reset movement.
+    #[must_use]
+    pub fn new(accessory: Accessory) -> Self {
+        Self {
+            decoder: Decoder::new(),
+            robot: Robot::new(accessory),
+            last_command: None,
+        }
+    }
+
+    /// The frame `ppu` has just drawn went by, and `seconds` of time with it.
+    pub fn end_frame(&mut self, ppu: &Ppu2C02, seconds: f64) {
+        self.see(brightness(ppu) >= LIGHT_THRESHOLD, seconds);
+    }
+
+    /// One frame went by, seen as `light` or dark, and `seconds` of time with it.
+    pub fn see(&mut self, light: bool, seconds: f64) {
+        if let Some(command) = self.decoder.push(light).and_then(Command::from_code) {
+            self.last_command = Some(command);
+            self.robot.start(command);
+        }
+        self.robot.tick(seconds);
+    }
+
+    /// What the trays hold down on pad 2, as bits of the input word: A is bit 8, B bit 9.
+    #[must_use]
+    pub fn pad_two_bits(&self) -> u16 {
+        let (a, b) = self.robot.buttons();
+        (u16::from(a) << 8) | (u16::from(b) << 9)
+    }
+
+    /// The body, for whoever draws it.
+    #[must_use]
+    pub const fn robot(&self) -> &Robot {
+        &self.robot
+    }
+
+    /// The body, for the player's hand (putting a fallen gyro or block back).
+    pub const fn robot_mut(&mut self) -> &mut Robot {
+        &mut self.robot
+    }
+
+    /// The last command the robot understood, whether it obeyed it or was busy.
+    #[must_use]
+    pub const fn last_command(&self) -> Option<Command> {
+        self.last_command
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn send(decoder: &mut Decoder, bits: &str) -> Vec<u8> {
+        bits.chars()
+            .filter_map(|bit| decoder.push(bit == '1'))
+            .collect()
+    }
+
+    #[test]
+    fn the_message_measured_on_gyromite_is_up_two() {
+        let mut decoder = Decoder::new();
+        // Frames 302 to 314 of the DIRECT screen with Up held, between two lit game frames.
+        assert_eq!(vec![5], send(&mut decoder, "1110001010111011111"));
+        assert_eq!(Some(Command::UpTwo), Command::from_code(5));
+    }
+
+    #[test]
+    fn a_steady_picture_is_no_message() {
+        let mut decoder = Decoder::new();
+        assert_eq!(0, send(&mut decoder, &"1".repeat(200)).len());
+        assert_eq!(0, send(&mut decoder, &"0".repeat(200)).len());
+    }
+
+    #[test]
+    fn the_test_screen_blinks_once_per_thirteen_frames() {
+        let mut decoder = Decoder::new();
+        let codes = send(&mut decoder, &"10".repeat(65));
+        assert_eq!(vec![0; 10], codes);
+    }
+
+    #[test]
+    fn every_code_is_read_back() {
+        for code in 0u8..16 {
+            let mut message = String::from("000101");
+            for shift in (0..4).rev() {
+                message.push(if code >> shift & 1 == 1 { '1' } else { '0' });
+                if shift > 0 {
+                    message.push('1');
+                }
+            }
+            let mut decoder = Decoder::new();
+            assert_eq!(vec![code], send(&mut decoder, &message), "code {code}");
+        }
+    }
+
+    #[test]
+    fn the_two_greens_are_light_and_black_is_dark() {
+        assert!(luma(0x2A) >= LIGHT_THRESHOLD);
+        assert!(luma(0x19) >= LIGHT_THRESHOLD);
+        assert!(luma(0x0F) < LIGHT_THRESHOLD);
+        assert!(luma(0x0C) < LIGHT_THRESHOLD);
+    }
+}

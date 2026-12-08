@@ -425,7 +425,12 @@ pub fn run_shell_rom_kind(
     press_reset: bool,
     soft_reset: bool,
 ) -> RomRun {
-    run_shell_core(machine_with(image, "shell"), max_frames, press_reset, soft_reset)
+    run_shell_core(
+        machine_with(image, "shell"),
+        max_frames,
+        press_reset,
+        soft_reset,
+    )
 }
 
 /// [`run_shell_rom`] on a core the caller has configured (an option on, say).
