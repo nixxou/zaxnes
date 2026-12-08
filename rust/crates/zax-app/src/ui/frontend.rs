@@ -990,12 +990,13 @@ fn draw_underlay(
     let Some(panel) = rob_panel else {
         return;
     };
-    if let Some(rob) = frame
+    if let Some((rob, records, palette)) = frame
         .host
         .session_mut()
-        .and_then(crate::game_session::GameSession::rob_mut)
+        .and_then(crate::game_session::GameSession::rob_and_frame)
     {
-        pictures.extend(rob_view.draw(ui, rob, panel, frame.real_seconds));
+        let screen = crate::rob::view::Screen { records, palette };
+        pictures.extend(rob_view.draw(ui, rob, screen, panel, frame.real_seconds));
     }
 }
 

@@ -818,6 +818,15 @@ impl GameSession {
         self.rob.as_mut()
     }
 
+    /// Lot ROB: the robot, with the tiles and palette of the last frame the console showed, for
+    /// the television in the robot's room.
+    pub fn rob_and_frame(
+        &mut self,
+    ) -> Option<(&mut zax_nes::rob::Rob, &[TileRecord], &[u8; 32])> {
+        let rob = self.rob.as_mut()?;
+        Some((rob, &self.batch_records, &self.batch_palette))
+    }
+
     /// Whether a ROM is loaded.
     #[must_use]
     pub fn has_rom(&self) -> bool {

@@ -90,11 +90,18 @@ pub struct RobotView {
 
 impl Default for RobotView {
     fn default() -> Self {
+        // For captures: `ZAXNES_ROB_CAMERA=yaw,pitch,distance` (radians, metres) starts the view
+        // elsewhere.
+        let start = std::env::var("ZAXNES_ROB_CAMERA")
+            .ok()
+            .map(|text| text.split(',').filter_map(|v| v.trim().parse::<f32>().ok()).collect::<Vec<_>>())
+            .filter(|values| values.len() == 3);
+        let [yaw, pitch, distance] = start.map_or([2.356, 0.5, 0.92], |v| [v[0], v[1], v[2]]);
         Self {
             // Robert's camera: from the front right of the robot, a third of the way up.
-            yaw: 2.356,
-            pitch: 0.5,
-            distance: 0.92,
+            yaw,
+            pitch,
+            distance,
             gyro_angles: [0.0; 2],
             hand: None,
             pressed_at: None,
@@ -111,9 +118,33 @@ struct Camera {
     forward: [f32; 3],
     focal: f32,
     centre: [f32; 2],
+    /// The mean colour of the television's picture, which lights the room.
+    tv: [f32; 3],
 }
 
+/// How much of the room's own light is left: the room is dim, the television lights it.
+const AMBIENT: f32 = 0.42;
+/// How strongly the television's picture lights what faces it, a metre away: on purpose far
+/// stronger than a real set, so the light shows.
+const TV_STRENGTH: f32 = 4.0;
+/// The glow of the tube even on a black picture: the screen always gives some light.
+const TV_GLOW: [f32; 3] = [0.30, 0.33, 0.40];
+/// How much a flash the robot sees adds to that glow, times the screen's mean colour.
+const FLASH_GAIN: f32 = 1.6;
+
 impl Camera {
+    /// The light the television's screen gives a face at `centre` turned to `normal`, by colour:
+    /// strongest straight in front of the screen, falling off with the distance.
+    fn tv_light(&self, centre: [f32; 3], normal: [f32; 3]) -> [f32; 3] {
+        let to_screen = sub(SCREEN_CENTRE, centre);
+        let distance = dot(to_screen, to_screen).sqrt().max(0.05);
+        let direction = scale(to_screen, 1.0 / distance);
+        // The screen faces -x: it lights what is on that side, most what is in front of it.
+        let facing = dot(normal, direction).max(0.0) * direction[0].max(0.0);
+        let strength = TV_STRENGTH * facing / (1.0 + 0.6 * distance * distance);
+        std::array::from_fn(|k| (TV_GLOW[k] + self.tv[k]) * strength)
+    }
+
     /// Where `point` is on the screen and how far in front of the eye, `None` behind it.
     fn project(&self, point: [f32; 3]) -> Option<([f32; 2], f32)> {
         let d = sub(point, self.eye);
@@ -301,11 +332,22 @@ impl RobotView {
         &mut self,
         ui: &Ui,
         rob: &mut Rob,
+        screen: Screen<'_>,
         panel: Panel,
         seconds: f32,
     ) -> Vec<PictureUpdate> {
         self.turn_gyros(rob, seconds);
         self.clock = (self.clock + seconds) % 3600.0;
+        // The room's light stays steady; only a flash the robot itself sees (the sensor's own
+        // test) lights it with the screen's colour, so the game's flashes show and nothing else
+        // flickers.
+        let flash = zax_nes::rob::brightness_of(screen.records, screen.palette)
+            >= zax_nes::rob::LIGHT_THRESHOLD;
+        let tv = if flash {
+            mean_color(screen).map(|value| value * FLASH_GAIN)
+        } else {
+            [0.0; 3]
+        };
         let mut updates = Vec::with_capacity(2);
         // A model to compare with (`ZAXNES_ROB_COMPARE`) takes the left half, posed alike.
         let panel = if let Some(other) = Model::compared() {
@@ -314,7 +356,7 @@ impl RobotView {
                 min: panel.min,
                 max: [middle, panel.max[1]],
             };
-            updates.push(self.draw_model(ui, rob, other, left, COMPARED_ID).2);
+            updates.push(self.draw_model(ui, rob, (screen, tv), other, left, COMPARED_ID).2);
             Panel {
                 min: [middle, panel.min[1]],
                 max: panel.max,
@@ -322,26 +364,32 @@ impl RobotView {
         } else {
             panel
         };
-        let (camera, targets, update) = self.draw_model(ui, rob, Model::get(), panel, SCENE_ID);
+        let (camera, targets, update) =
+            self.draw_model(ui, rob, (screen, tv), Model::get(), panel, SCENE_ID);
         updates.push(update);
         self.use_hand(ui, rob, panel, &camera, &targets);
         updates
     }
 
-    /// Draws `model` posed as `rob` stands, in `panel`, as the picture `id`; returns the camera,
-    /// what the hand can pick up and the picture.
+    /// Draws `model` posed as `rob` stands, in `panel`, as the picture `id`, the television
+    /// showing `screen` (only when its screen is in view) and lighting the room with `tv`;
+    /// returns the camera, what the hand can pick up and the picture.
     fn draw_model(
         &self,
         ui: &Ui,
         rob: &Rob,
+        (screen, tv): (Screen<'_>, [f32; 3]),
         model: &'static Model,
         panel: Panel,
         id: usize,
     ) -> (Camera, Vec<(Held, [f32; 3])>, PictureUpdate) {
-        let camera = self.camera(panel);
-        let (triangles, targets) = self.scene(rob, model, &camera);
+        let mut camera = self.camera(panel);
+        camera.tv = tv;
+        let shown = screen_in_view(&camera, panel).then(|| screen_image(screen));
+        let (mut triangles, targets) = self.scene(rob, model, &camera);
+        add_screen(&mut triangles, &camera, shown.is_some());
         let scale = ui.io().display_framebuffer_scale[0].max(1.0);
-        let picture = picture(&triangles, &camera, panel, scale);
+        let picture = picture(&triangles, &camera, panel, scale, shown.as_ref());
         ui.get_background_draw_list()
             .add_image(TextureId::new(id), panel.min, panel.max)
             .build();
@@ -381,6 +429,7 @@ impl RobotView {
             ..
         } = scene;
         add_floor(&mut items, camera);
+        add_television(&mut items, camera);
         if let Some(point) = marker {
             add_marker(&mut items, camera, point);
         }
@@ -424,6 +473,7 @@ impl RobotView {
                 f32::midpoint(panel.min[0], panel.max[0]),
                 f32::midpoint(panel.min[1], panel.max[1]),
             ],
+            tv: [0.0; 3],
         }
     }
 
@@ -659,15 +709,17 @@ fn add_surfaces(
                         .map(|l| dot(normal, normalize(*l)).max(0.0))
                         .sum::<f32>()
                 + 0.22 * dot(normal, to_eye).max(0.0);
-            // A little darker near the table, as the light it gets is partly blocked there.
+            // A little darker near the floor, as the light it gets is partly blocked there.
             let light = light * (0.8 + 0.2 * centre[1] / GROUND_SHADOW).clamp(0.8, 1.0);
             let base = std::array::from_fn::<f32, 4, _>(|k| look.color[k] * triangle.tint[k]);
+            let glow = camera.tv_light(centre, normal);
             let mut color = [
-                (base[0] * light).min(1.0),
-                (base[1] * light).min(1.0),
-                (base[2] * light).min(1.0),
+                (base[0] * (light * AMBIENT + glow[0])).min(1.0),
+                (base[1] * (light * AMBIENT + glow[1])).min(1.0),
+                (base[2] * (light * AMBIENT + glow[2])).min(1.0),
                 1.0,
             ];
+            let light = light * AMBIENT + (glow[0] + glow[1] + glow[2]) / 3.0;
             if let (true, Some(emission)) = (lit, look.emission) {
                 color = [
                     emission[0],
@@ -689,26 +741,252 @@ fn add_surfaces(
     }
 }
 
-/// The table the robot stands on.
-fn add_floor(items: &mut Vec<Triangle>, camera: &Camera) {
-    const SEGMENTS: usize = 48;
-    const RADIUS: f32 = 0.37;
-    #[allow(clippy::cast_precision_loss)] // 48 segments.
-    let edge = |k: usize| {
-        let angle = k as f32 / SEGMENTS as f32 * 2.0 * PI;
-        camera.view([RADIUS * angle.cos(), 0.0, RADIUS * angle.sin()])
+/// The room's half width (the robot stands in its middle), its walls' height, in metres.
+const ROOM_HALF: f32 = 1.7;
+const WALL_HEIGHT: f32 = 2.4;
+/// The parquet's boards: width, length, the dark gap between them.
+const BOARD_WIDTH: f32 = 0.09;
+const BOARD_LENGTH: f32 = 0.72;
+const BOARD_GAP: f32 = 0.0012;
+const BASEBOARD: (f32, f32) = (0.08, 0.012); // height, depth
+
+/// How bright the room's own light leaves its walls, floor and furniture (before the
+/// television's).
+const ROOM_LIGHT: f32 = 0.40;
+
+/// One flat quad of `color`, its corners in the world (going round), lit by the room and the
+/// television: cut in cells a quarter metre at most, so that the television's light fades
+/// across it.
+#[allow(clippy::many_single_char_names)] // Corners and cells of a quad.
+fn add_quad(items: &mut Vec<Triangle>, camera: &Camera, corners: [[f32; 3]; 4], color: [f32; 4]) {
+    let [a, b, c, d] = corners;
+    let length = |p: [f32; 3], q: [f32; 3]| {
+        let e = sub(q, p);
+        dot(e, e).sqrt()
     };
-    let centre = camera.view([0.0, 0.0, 0.0]);
-    for k in 0..SEGMENTS {
-        items.push(Triangle {
-            corners: [centre, edge(k), edge(k + 1)],
-            uvs: [[0.0; 2]; 3],
-            paint: Paint {
-                color: [0.27, 0.24, 0.22, 1.0],
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // 1 to 12.
+    let cells = |metres: f32| ((metres / 0.25).ceil() as usize).clamp(1, 12);
+    let (along, across) = (cells(length(a, b).max(length(d, c))), cells(length(a, d).max(length(b, c))));
+    let mut normal = normalize(cross(sub(b, a), sub(d, a)));
+    let middle = scale(add3(add3(a, b), add3(c, d)), 0.25);
+    if dot(normal, sub(camera.eye, middle)) < 0.0 {
+        normal = scale(normal, -1.0);
+    }
+    #[allow(clippy::cast_precision_loss)] // Up to 12 cells.
+    let at = |i: usize, j: usize| {
+        let (u, v) = (i as f32 / along as f32, j as f32 / across as f32);
+        let top = add3(a, scale(sub(b, a), u));
+        let bottom = add3(d, scale(sub(c, d), u));
+        add3(top, scale(sub(bottom, top), v))
+    };
+    for i in 0..along {
+        for j in 0..across {
+            let cell = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
+            let centre = scale(add3(add3(cell[0], cell[1]), add3(cell[2], cell[3])), 0.25);
+            let glow = camera.tv_light(centre, normal);
+            let paint = Paint {
+                color: [
+                    (color[0] * (ROOM_LIGHT + glow[0])).min(1.0),
+                    (color[1] * (ROOM_LIGHT + glow[1])).min(1.0),
+                    (color[2] * (ROOM_LIGHT + glow[2])).min(1.0),
+                    1.0,
+                ],
                 texture: Texture::White,
                 overlay: None,
-            },
-        });
+            };
+            let [p, q, r, t] = cell.map(|corner| camera.view(corner));
+            for corners in [[p, q, r], [p, r, t]] {
+                items.push(Triangle {
+                    corners,
+                    uvs: [[0.0; 2]; 3],
+                    paint,
+                });
+            }
+        }
+    }
+}
+
+/// A number from 0 to 1 that looks random, the same for the same `seed`.
+fn shade_of(seed: u32) -> f32 {
+    let mut x = seed.wrapping_mul(0x9E37_79B9) ^ 0x85EB_CA6B;
+    x ^= x >> 15;
+    x = x.wrapping_mul(0x2C1B_3C6D);
+    x ^= x >> 12;
+    #[allow(clippy::cast_precision_loss)] // 16 bits.
+    let value = (x & 0xFFFF) as f32 / 65535.0;
+    value
+}
+
+/// A box from `lo` to `hi` (world), its faces shaded as lit from above and from the room.
+fn add_box(items: &mut Vec<Triangle>, camera: &Camera, lo: [f32; 3], hi: [f32; 3], color: [f32; 4]) {
+    let tone = |factor: f32| [color[0] * factor, color[1] * factor, color[2] * factor, 1.0];
+    let [x0, y0, z0] = lo;
+    let [x1, y1, z1] = hi;
+    let faces = [
+        ([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], 1.0),  // top
+        ([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], 0.86), // toward -x
+        ([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], 0.62), // toward +x
+        ([[x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0]], 0.74), // toward -z
+        ([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], 0.70), // toward +z
+    ];
+    for (corners, factor) in faces {
+        add_quad(items, camera, corners, tone(factor));
+    }
+}
+
+/// Where the television's screen is: its middle, half width and half height; it faces -x,
+/// toward the robot, which looks along +x at rest.
+const SCREEN_CENTRE: [f32; 3] = [ROOM_HALF - 0.41, 0.46, 0.0];
+const SCREEN_HALF: (f32, f32) = (0.19, 0.1425);
+
+/// The low television cabinet against the wall the robot faces, and a cathode-ray television on
+/// it, its screen toward the robot.
+fn add_television(items: &mut Vec<Triangle>, camera: &Camera) {
+    const WOOD: [f32; 4] = [0.36, 0.23, 0.13, 1.0];
+    const WOOD_DARK: [f32; 4] = [0.22, 0.14, 0.08, 1.0];
+    const PLASTIC: [f32; 4] = [0.22, 0.22, 0.23, 1.0];
+    const BEZEL: [f32; 4] = [0.13, 0.13, 0.14, 1.0];
+    const TOP: f32 = 0.20;
+    let back = ROOM_HALF - 0.02;
+    let front = back - 0.42;
+    // The cabinet, low: a top, two sides, a plinth, two doors with their knobs.
+    add_box(items, camera, [front, TOP - 0.025, -0.45], [back, TOP, 0.45], WOOD);
+    for z in [-0.45, 0.43] {
+        add_box(items, camera, [front, 0.02, z], [back, TOP - 0.025, z + 0.02], WOOD);
+    }
+    add_box(items, camera, [front + 0.02, 0.0, -0.43], [back, 0.025, 0.43], WOOD_DARK);
+    add_box(items, camera, [front + 0.02, 0.025, -0.43], [back, TOP - 0.025, 0.43], WOOD_DARK);
+    for (z0, z1) in [(-0.428, -0.004), (0.004, 0.428)] {
+        add_box(items, camera, [front - 0.006, 0.03, z0], [front + 0.02, TOP - 0.03, z1], WOOD);
+        let knob = if z0 < 0.0 { z1 - 0.03 } else { z0 + 0.03 };
+        add_box(
+            items,
+            camera,
+            [front - 0.018, 0.10, knob - 0.008],
+            [front - 0.006, 0.115, knob + 0.008],
+            WOOD_DARK,
+        );
+    }
+    // The television on it: the front with its bezel, the tube's housing tapering to the back,
+    // the control strip under the screen (the screen itself is `add_screen`'s).
+    let [sx, sy, _] = SCREEN_CENTRE;
+    let (half_w, half_h) = SCREEN_HALF;
+    let face = sx - 0.012;
+    let (bottom, top) = (TOP, sy + half_h + 0.05);
+    add_box(items, camera, [face, bottom, -0.25], [face + 0.012, top, 0.25], BEZEL);
+    add_box(items, camera, [face + 0.012, bottom, -0.25], [face + 0.26, top, 0.25], PLASTIC);
+    add_box(items, camera, [face + 0.26, bottom + 0.05, -0.17], [back - 0.02, top - 0.06, 0.17], PLASTIC);
+    let strip = sy - half_h - 0.02;
+    add_box(items, camera, [face - 0.004, bottom + 0.012, -half_w], [face, strip, half_w], PLASTIC);
+    for k in 0..4_u8 {
+        let z = -0.16 + f32::from(k) * 0.025;
+        add_box(
+            items,
+            camera,
+            [face - 0.010, bottom + 0.02, z],
+            [face - 0.004, bottom + 0.035, z + 0.015],
+            BEZEL,
+        );
+    }
+}
+
+/// The room the robot stands in, on the floor in front of the television (where the player is):
+/// a parquet of staggered oak boards, light walls with a white baseboard.
+fn add_floor(items: &mut Vec<Triangle>, camera: &Camera) {
+    // The gaps: one dark plane just under the boards.
+    add_quad(
+        items,
+        camera,
+        [
+            [-ROOM_HALF, -0.001, -ROOM_HALF],
+            [ROOM_HALF, -0.001, -ROOM_HALF],
+            [ROOM_HALF, -0.001, ROOM_HALF],
+            [-ROOM_HALF, -0.001, ROOM_HALF],
+        ],
+        [0.16, 0.10, 0.06, 1.0],
+    );
+    let mut row = 0_u32;
+    let mut z = -ROOM_HALF;
+    while z < ROOM_HALF {
+        let z1 = (z + BOARD_WIDTH).min(ROOM_HALF);
+        // Each row starts its boards a different way along, as boards are laid.
+        let mut x = -ROOM_HALF - BOARD_LENGTH * shade_of(row * 7 + 3);
+        let mut board = 0_u32;
+        while x < ROOM_HALF {
+            let x0 = x.max(-ROOM_HALF);
+            let x1 = (x + BOARD_LENGTH).min(ROOM_HALF);
+            let tone = shade_of(row * 131 + board);
+            let color = [
+                0.50 + 0.10 * tone,
+                0.33 + 0.07 * tone,
+                0.19 + 0.04 * tone,
+                1.0,
+            ];
+            add_quad(
+                items,
+                camera,
+                [
+                    [x0 + BOARD_GAP, 0.0, z + BOARD_GAP],
+                    [x0 + BOARD_GAP, 0.0, z1 - BOARD_GAP],
+                    [x1 - BOARD_GAP, 0.0, z1 - BOARD_GAP],
+                    [x1 - BOARD_GAP, 0.0, z + BOARD_GAP],
+                ],
+                color,
+            );
+            x += BOARD_LENGTH;
+            board += 1;
+        }
+        z = z1;
+        row += 1;
+    }
+    // The four walls, each a little differently lit, and their baseboards.
+    let (base_high, base_deep) = BASEBOARD;
+    let h = ROOM_HALF;
+    for (side, light) in [(0, 0.92), (1, 0.80), (2, 0.70), (3, 0.84)] {
+        // The wall's corners along it, its inward direction.
+        let (start, end, inward): ([f32; 2], [f32; 2], [f32; 2]) = match side {
+            0 => ([-h, -h], [h, -h], [0.0, 1.0]),
+            1 => ([h, -h], [h, h], [-1.0, 0.0]),
+            2 => ([h, h], [-h, h], [0.0, -1.0]),
+            _ => ([-h, h], [-h, -h], [1.0, 0.0]),
+        };
+        let wall = [0.78 * light, 0.72 * light, 0.62 * light, 1.0];
+        add_quad(
+            items,
+            camera,
+            [
+                [start[0], 0.0, start[1]],
+                [end[0], 0.0, end[1]],
+                [end[0], WALL_HEIGHT, end[1]],
+                [start[0], WALL_HEIGHT, start[1]],
+            ],
+            wall,
+        );
+        let at = |point: [f32; 2], y: f32| {
+            [
+                point[0] + inward[0] * base_deep,
+                y,
+                point[1] + inward[1] * base_deep,
+            ]
+        };
+        let white = 0.93 * light;
+        add_quad(
+            items,
+            camera,
+            [at(start, 0.0), at(end, 0.0), at(end, base_high), at(start, base_high)],
+            [white, white, white * 0.97, 1.0],
+        );
+        add_quad(
+            items,
+            camera,
+            [
+                at(start, base_high),
+                at(end, base_high),
+                [end[0], base_high, end[1]],
+                [start[0], base_high, start[1]],
+            ],
+            [white * 1.05, white * 1.05, white, 1.0],
+        );
     }
 }
 
@@ -750,6 +1028,7 @@ fn picture(
     camera: &Camera,
     panel: Panel,
     scale: f32,
+    screen: Option<&raster::Image>,
 ) -> zax_platform::ui_image::UiPicture {
     let points = [
         (panel.max[0] - panel.min[0]).max(1.0),
@@ -765,7 +1044,116 @@ fn picture(
             (camera.centre[1] - panel.min[1]) * height as f32 / points[1],
         ],
     };
-    raster::render(triangles, lens, width, height)
+    raster::render(triangles, lens, width, height, screen)
+}
+
+/// The last frame the console showed, for the television in the robot's room.
+#[derive(Clone, Copy)]
+pub struct Screen<'a> {
+    pub records: &'a [zax_core_api::TileRecord],
+    pub palette: &'a [u8; 32],
+}
+
+/// The RGB of NES colour `index`, as the 3D scene shows it, 0 to 1.
+fn nes_rgb(index: u8) -> [f32; 3] {
+    let color = zax_engine3d::palette::scene_color(usize::from(index));
+    [color.r, color.g, color.b].map(|value| f32::from(value) / 255.0)
+}
+
+/// The mean colour of the picture on the screen, from 8 x 8 points spread over it: the light
+/// the television gives the room.
+fn mean_color(screen: Screen<'_>) -> [f32; 3] {
+    let mut sum = [0.0_f32; 3];
+    for row in 0..8 {
+        for column in 0..8 {
+            let index = zax_nes::rob::color_at(
+                screen.records,
+                screen.palette,
+                16 + column * 32,
+                15 + row * 30,
+            );
+            for (total, value) in sum.iter_mut().zip(nes_rgb(index)) {
+                *total += value;
+            }
+        }
+    }
+    sum.map(|value| value / 64.0)
+}
+
+/// Whether the television's screen shows on the panel: its front seen, part of it inside.
+fn screen_in_view(camera: &Camera, panel: Panel) -> bool {
+    let [sx, sy, _] = SCREEN_CENTRE;
+    let (half_w, half_h) = SCREEN_HALF;
+    if camera.eye[0] >= sx {
+        return false;
+    }
+    let corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+        .map(|(z, y)| camera.project([sx, sy + y * half_h, z * half_w]));
+    if corners.iter().any(Option::is_none) {
+        // A corner behind the eye: the screen is right in front of it.
+        return corners.iter().any(Option::is_some);
+    }
+    let points: Vec<[f32; 2]> = corners.iter().flatten().map(|(point, _)| *point).collect();
+    let low = |axis: usize| points.iter().map(|p| p[axis]).fold(f32::INFINITY, f32::min);
+    let high = |axis: usize| points.iter().map(|p| p[axis]).fold(f32::NEG_INFINITY, f32::max);
+    low(0) < panel.max[0] && high(0) > panel.min[0] && low(1) < panel.max[1] && high(1) > panel.min[1]
+}
+
+/// The console's picture as the television shows it: every other line a little darker.
+fn screen_image(screen: Screen<'_>) -> raster::Image {
+    let (width, height) = zax_nes::rob::PICTURE_SIZE;
+    let mut indices = Vec::with_capacity(width * height);
+    zax_nes::rob::picture(screen.records, screen.palette, &mut indices);
+    let table: [[u8; 3]; 64] = std::array::from_fn(|index| {
+        let color = zax_engine3d::palette::scene_color(index);
+        [color.r, color.g, color.b]
+    });
+    let mut rgba = Vec::with_capacity(width * height * 4);
+    for (at, &index) in indices.iter().enumerate() {
+        let [r, g, b] = table[usize::from(index & 0x3F)];
+        let dim = |value: u8| if (at / width) % 2 == 1 { value - value / 5 } else { value };
+        rgba.extend_from_slice(&[dim(r), dim(g), dim(b), 255]);
+    }
+    raster::Image::new(width, height, rgba)
+}
+
+/// The television's screen: the console's picture when it is in view, else the glass lit by
+/// the picture's mean colour.
+fn add_screen(items: &mut Vec<Triangle>, camera: &Camera, shown: bool) {
+    let [sx, sy, _] = SCREEN_CENTRE;
+    let (half_w, half_h) = SCREEN_HALF;
+    let x = sx - 0.013;
+    // Seen from the front (from -x, looking along +x), +z is on the right: the picture's left
+    // is at -z.
+    let corners = [
+        [x, sy + half_h, -half_w],
+        [x, sy + half_h, half_w],
+        [x, sy - half_h, half_w],
+        [x, sy - half_h, -half_w],
+    ]
+    .map(|corner| camera.view(corner));
+    let uvs = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+    let paint = if shown {
+        Paint {
+            color: [1.0; 4],
+            texture: Texture::Screen,
+            overlay: None,
+        }
+    } else {
+        let [r, g, b] = camera.tv;
+        Paint {
+            color: [0.06 + r * 0.8, 0.07 + g * 0.8, 0.07 + b * 0.8, 1.0],
+            texture: Texture::White,
+            overlay: None,
+        }
+    };
+    for (a, b, c) in [(0, 1, 2), (0, 2, 3)] {
+        items.push(Triangle {
+            corners: [corners[a], corners[b], corners[c]],
+            uvs: [uvs[a], uvs[b], uvs[c]],
+            paint,
+        });
+    }
 }
 
 /// A pointing white glove, its fingertip at `at`.
@@ -875,7 +1263,7 @@ mod tests {
                 let (triangles, _) = view.scene(&rob, model, &camera);
                 building += begun.elapsed();
                 count = triangles.len();
-                let picture = picture(&triangles, &camera, panel, 1.0);
+                let picture = picture(&triangles, &camera, panel, 1.0, None);
                 assert!(picture.is_whole());
             }
             let ms = start.elapsed().as_secs_f64() * 1000.0 / f64::from(frames);
@@ -953,10 +1341,11 @@ mod tests {
         };
         let camera = view.camera(panel);
         let (triangles, _) = view.scene(&rob, Model::get(), &camera);
-        let picture = picture(&triangles, &camera, panel, 1.0);
+        let picture = picture(&triangles, &camera, panel, 1.0, None);
         assert_eq!((200, 200), (picture.width, picture.height));
         let middle = (100 * 200 + 100) * 4;
         assert_eq!(255, picture.rgba[middle + 3]);
-        assert_eq!(0, picture.rgba[3]);
+        // The room fills the rest: the floor, the walls.
+        assert_eq!(255, picture.rgba[3]);
     }
 }

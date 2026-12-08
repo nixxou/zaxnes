@@ -112,11 +112,13 @@ pub enum Texture {
     Block,
     /// The stripes of the gyros.
     Gyro,
+    /// The television's picture: the console's last frame, given to each drawing.
+    Screen,
 }
 
 impl Texture {
     /// Every texture, in the order of their interface ids.
-    pub const ALL: [Self; 4] = [Self::White, Self::Head, Self::Block, Self::Gyro];
+    pub const ALL: [Self; 5] = [Self::White, Self::Head, Self::Block, Self::Gyro, Self::Screen];
 
     fn named(name: Option<&str>) -> Self {
         match name {
@@ -131,7 +133,7 @@ impl Texture {
     #[must_use]
     pub const fn file(self) -> Option<&'static [u8]> {
         match self {
-            Self::White => None,
+            Self::White | Self::Screen => None,
             Self::Head => Some(include_bytes!("../../assets/rob/head.png")),
             Self::Block => Some(include_bytes!("../../assets/rob/block.png")),
             Self::Gyro => Some(include_bytes!("../../assets/rob/gyro.png")),

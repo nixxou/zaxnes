@@ -208,6 +208,85 @@ fn compose(records: &[TileRecord], palette: &[u8; 32], x: i32, y: i32) -> u8 {
     palette[entry & 0x1F] & 0x3F
 }
 
+/// The NES colour (0 to 63) shown at (`x`, `y`) of the frame `records` and `palette` describe,
+/// by the sensor's rule.
+#[must_use]
+pub fn color_at(records: &[TileRecord], palette: &[u8; 32], x: i32, y: i32) -> u8 {
+    compose(records, palette, x, y)
+}
+
+/// The width and height of the picture [`picture`] composes.
+pub const PICTURE_SIZE: (usize, usize) = (256, 240);
+
+/// The whole picture composed from `records` by the rule of [`compose`] (the same colour at
+/// every pixel), but a tile at a time rather than a pixel at a time: the NES colour (0 to 63) of
+/// each pixel, row by row, into `out`. For the television the robot looks at.
+pub fn picture(records: &[TileRecord], palette: &[u8; 32], out: &mut Vec<u8>) {
+    const UNSET: u8 = 0xFF;
+    let (width, height) = PICTURE_SIZE;
+    let size = width * height;
+    let mut background = vec![UNSET; size];
+    let mut front = vec![(i32::MAX, UNSET); size];
+    let mut behind = vec![(i32::MAX, UNSET); size];
+    for record in records {
+        if record.is_empty() {
+            continue;
+        }
+        for row in 0..8_usize {
+            let Ok(y) = usize::try_from(i32::from(record.y) + i32::try_from(row).unwrap_or(0))
+            else {
+                continue;
+            };
+            if y >= height {
+                continue;
+            }
+            for column in 0..8_usize {
+                let Ok(x) =
+                    usize::try_from(i32::from(record.x) + i32::try_from(column).unwrap_or(0))
+                else {
+                    continue;
+                };
+                if x >= width {
+                    continue;
+                }
+                let Some(pixel) = record
+                    .displayed_pixel(column, row)
+                    .filter(|&pixel| pixel != 0)
+                else {
+                    continue;
+                };
+                let entry = (record.palette & 3) * 4 + pixel;
+                let at = y * width + x;
+                if record.background {
+                    background[at] = entry;
+                } else {
+                    let slot = if record.hidden {
+                        &mut behind[at]
+                    } else {
+                        &mut front[at]
+                    };
+                    if record.index < slot.0 {
+                        *slot = (record.index, 0x10 + entry);
+                    }
+                }
+            }
+        }
+    }
+    out.clear();
+    out.extend((0..size).map(|at| {
+        let entry = [front[at].1, background[at], behind[at].1]
+            .into_iter()
+            .find(|&entry| entry != UNSET)
+            .unwrap_or(0);
+        let entry = if entry >= 0x10 && entry % 4 == 0 {
+            entry - 0x10
+        } else {
+            entry
+        };
+        palette[usize::from(entry & 0x1F)] & 0x3F
+    }));
+}
+
 /// The robot in front of the screen: its sensor, its decoder and its body.
 #[derive(Clone, Debug)]
 pub struct Rob {
@@ -285,6 +364,39 @@ mod tests {
         bits.chars()
             .filter_map(|bit| decoder.push(bit == '1'))
             .collect()
+    }
+
+    #[test]
+    fn the_whole_picture_is_the_sensor_composition_at_every_pixel() {
+        // Overlapping background tiles, sprites in front and behind, flips, the screen's edges.
+        let plane = |seed: u64| seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        let mut records = Vec::new();
+        for k in 0..40_i16 {
+            let seed = u64::try_from(k).unwrap_or(0) + 1;
+            records.push(TileRecord::new(
+                plane(seed),
+                plane(seed * 3),
+                k * 7 - 7,
+                (k * 13) % 245 - 1,
+                i32::from(k % 9),
+                k % 2 == 0,
+                k % 3 == 0,
+                k % 5 == 0,
+                u8::try_from(k % 4).unwrap_or(0),
+                k % 4 != 1,
+            ));
+        }
+        let palette: [u8; 32] = std::array::from_fn(|k| u8::try_from(k * 2 + 1).unwrap_or(0));
+        let mut out = Vec::new();
+        picture(&records, &palette, &mut out);
+        let (width, height) = PICTURE_SIZE;
+        assert_eq!(width * height, out.len());
+        for y in 0..height {
+            for x in 0..width {
+                let (xi, yi) = (i32::try_from(x).unwrap(), i32::try_from(y).unwrap());
+                assert_eq!(compose(&records, &palette, xi, yi), out[y * width + x], "{x},{y}");
+            }
+        }
     }
 
     #[test]

@@ -48,14 +48,24 @@ pub struct Lens {
     pub centre: [f32; 2],
 }
 
-/// A decoded texture.
-struct Image {
+/// A decoded texture, or the television's picture.
+pub struct Image {
     width: usize,
     height: usize,
     rgba: Vec<u8>,
 }
 
 impl Image {
+    /// A picture of `width` x `height` pixels from its RGBA bytes, row by row.
+    #[must_use]
+    pub fn new(width: usize, height: usize, rgba: Vec<u8>) -> Self {
+        Self {
+            width: width.max(1),
+            height: height.max(1),
+            rgba,
+        }
+    }
+
     /// The texel at `uv` (wrapping), as linear factors 0 to 1.
     #[allow(
         clippy::cast_possible_truncation,
@@ -104,7 +114,7 @@ fn image(texture: Texture) -> Option<&'static Image> {
 }
 
 /// A triangle on the picture, ready to fill.
-struct Flat {
+struct Flat<'a> {
     points: [[f32; 2]; 3],
     /// 1 / z at each corner.
     inverse: [f32; 3],
@@ -116,14 +126,20 @@ struct Flat {
     columns: (f32, f32),
     plain: [u8; 4],
     color: [f32; 4],
-    texture: Option<&'static Image>,
-    overlay: Option<(&'static Image, f32)>,
+    texture: Option<&'a Image>,
+    overlay: Option<(&'a Image, f32)>,
 }
 
 /// The scene drawn on a picture of `width` x `height` pixels, nothing (transparent) where no
-/// triangle lands.
+/// triangle lands; `screen` is the picture of [`Texture::Screen`].
 #[must_use]
-pub fn render(triangles: &[Triangle], lens: Lens, width: usize, height: usize) -> UiPicture {
+pub fn render(
+    triangles: &[Triangle],
+    lens: Lens,
+    width: usize,
+    height: usize,
+    screen: Option<&Image>,
+) -> UiPicture {
     let width = width.max(1);
     let height = height.max(1);
     let samples = if width * height * 4 <= MOST_SAMPLES {
@@ -138,7 +154,7 @@ pub fn render(triangles: &[Triangle], lens: Lens, width: usize, height: usize) -
         focal: lens.focal * factor,
         centre: [lens.centre[0] * factor, lens.centre[1] * factor],
     };
-    let flats = prepare(triangles, lens, big_width, big_height);
+    let flats = prepare(triangles, lens, big_width, big_height, screen);
     let mut rgba = vec![0_u8; width * height * 4];
     let threads = std::thread::available_parallelism()
         .map_or(1, std::num::NonZero::get)
@@ -199,7 +215,13 @@ thread_local! {
 }
 
 /// Clips the triangles against the near plane and puts them on the picture.
-fn prepare(triangles: &[Triangle], lens: Lens, width: usize, height: usize) -> Vec<Flat> {
+fn prepare<'a>(
+    triangles: &[Triangle],
+    lens: Lens,
+    width: usize,
+    height: usize,
+    screen: Option<&'a Image>,
+) -> Vec<Flat<'a>> {
     #[allow(clippy::cast_precision_loss)] // Pixel counts of a screen.
     let (right, bottom) = (width as f32, height as f32);
     let mut flats = Vec::with_capacity(triangles.len());
@@ -211,7 +233,7 @@ fn prepare(triangles: &[Triangle], lens: Lens, width: usize, height: usize) -> V
             continue;
         };
         for pair in polygon[1..].windows(2) {
-            let flat = flatten([*first, pair[0], pair[1]], &triangle.paint, lens);
+            let flat = flatten([*first, pair[0], pair[1]], &triangle.paint, lens, screen);
             if let Some(flat) = flat.filter(|flat| {
                 flat.columns.1 >= 0.0
                     && flat.columns.0 < right
@@ -251,7 +273,12 @@ fn clip(corners: &[([f32; 3], [f32; 2]); 3]) -> Vec<([f32; 3], [f32; 2])> {
 }
 
 /// One clipped triangle projected on the picture; `None` when it covers no area.
-fn flatten(corners: [([f32; 3], [f32; 2]); 3], paint: &Paint, lens: Lens) -> Option<Flat> {
+fn flatten<'a>(
+    corners: [([f32; 3], [f32; 2]); 3],
+    paint: &Paint,
+    lens: Lens,
+    screen: Option<&'a Image>,
+) -> Option<Flat<'a>> {
     let mut points = [[0.0_f32; 2]; 3];
     let mut inverse = [0.0_f32; 3];
     let mut uvs = [[0.0_f32; 2]; 3];
@@ -281,7 +308,14 @@ fn flatten(corners: [([f32; 3], [f32; 2]); 3], paint: &Paint, lens: Lens) -> Opt
             .map(|p| p[axis])
             .fold(f32::NEG_INFINITY, f32::max)
     };
-    let texture = image(paint.texture);
+    let lookup = |texture: Texture| {
+        if texture == Texture::Screen {
+            screen
+        } else {
+            image(texture)
+        }
+    };
+    let texture = lookup(paint.texture);
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Clamped to 0..=255.
     let byte = |value: f32| (value.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
     let plain = [
@@ -302,7 +336,7 @@ fn flatten(corners: [([f32; 3], [f32; 2]); 3], paint: &Paint, lens: Lens) -> Opt
         texture,
         overlay: paint
             .overlay
-            .and_then(|(overlay, shade)| image(overlay).map(|image| (image, shade))),
+            .and_then(|(overlay, shade)| lookup(overlay).map(|image| (image, shade))),
     })
 }
 
@@ -498,7 +532,7 @@ mod tests {
         let mut far_first = square(2.0, blue).to_vec();
         far_first.extend(square(1.0, red));
         for scene in [near_first, far_first] {
-            let picture = render(&scene, lens, 32, 32);
+            let picture = render(&scene, lens, 32, 32, None);
             let middle = (16 * 32 + 16) * 4;
             assert_eq!(&[255, 0, 0, 255], &picture.rgba[middle..middle + 4]);
             assert_eq!(&[0, 0, 0, 0], &picture.rgba[0..4]);
@@ -516,7 +550,7 @@ mod tests {
             uvs: [[0.0; 2]; 3],
             paint: plain([0.0, 1.0, 0.0, 1.0]),
         };
-        let picture = render(&[triangle], lens, 32, 32);
+        let picture = render(&[triangle], lens, 32, 32, None);
         assert!(picture.rgba.chunks(4).any(|pixel| pixel[1] == 255));
     }
 }
