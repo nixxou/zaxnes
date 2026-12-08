@@ -94,6 +94,10 @@ pub struct ImguiFrontend {
     /// Lot BEZELS: the game's bezel to draw under the interface, and the size of the view it is
     /// laid out in.
     bezel: Option<(crate::bezels::show::Shown, (i32, i32))>,
+    /// Lot ROB: the window's columns the game keeps, the window's width and the band under
+    /// the view, in pixels, while the robot is drawn on the right; and the robot's view.
+    rob_area: Option<(i32, i32, i32)>,
+    rob_view: crate::rob::view::RobotView,
     /// The drawable's width of the last frame built, the window the GL renderer splits.
     window_width: i32,
     /// The ROM folder of the command line (`--roms`), which wins over the options.
@@ -242,6 +246,8 @@ impl ImguiFrontend {
             pictures: Vec::new(),
             stereo: 0,
             bezel: None,
+            rob_area: None,
+            rob_view: crate::rob::view::RobotView::default(),
             window_width: 0,
             roms_option,
             roms_setting: roms_setting(host),
@@ -634,10 +640,13 @@ impl ImguiFrontend {
         let device = self.device;
         let desktop_modal = self.ui.state.is_modal();
         let bezel = self.bezel_shown();
+        let rob_panel = self.rob_panel();
         let sights = self.before_frame(frame);
         let ui = self.context.new_frame();
-        // Under the windows: the bezel, then the Zappers' sights (lot CONTROLLER).
+        // Under the windows: the bezel, then the Zappers' sights (lot CONTROLLER), then the
+        // robot on the right of the game (lot ROB).
         draw_under_windows(ui, bezel, frame.host, shown, sights);
+        draw_robot(ui, frame, rob_panel, &mut self.rob_view, &mut self.pictures);
         let mut open_console = false;
         let mut leave_console = false;
         if let Some(handheld) = &mut self.handheld {
@@ -838,6 +847,42 @@ impl ImguiFrontend {
     ) {
         self.bezel = bezel;
         self.pictures.extend(updates);
+    }
+
+    /// Lot ROB: the window's columns the game keeps, the window's width and the band under the
+    /// view (pixels), while a game played with the robot is shown; none otherwise.
+    pub const fn set_rob_area(&mut self, area: Option<(i32, i32, i32)>) {
+        self.rob_area = area;
+    }
+
+    /// Lot ROB: whether the robot's hand stands for the mouse pointer (it is over the robot).
+    #[must_use]
+    pub fn robot_hand_shown(&self) -> bool {
+        let mouse = self.context.io().mouse_pos;
+        self.rob_panel().is_some_and(|panel| panel.contains(mouse))
+    }
+
+    /// Lot ROB: a drag of `drag` pixels (right, up) and `wheel` notches over the robot turn and
+    /// zoom its view, as they do the game's camera elsewhere.
+    pub fn steer_robot(&mut self, drag: [f32; 2], wheel: f32) {
+        self.rob_view.orbit(drag[0], drag[1]);
+        if wheel != 0.0 {
+            self.rob_view.zoom(wheel);
+        }
+    }
+
+    /// Lot ROB: where the robot is drawn this frame, in interface points.
+    #[allow(clippy::cast_precision_loss)] // Pixel counts of a screen, far below 2^24.
+    fn rob_panel(&self) -> Option<crate::rob::view::Panel> {
+        let (game, window, bottom) = self
+            .rob_area
+            .filter(|_| self.game_on_screen() && !self.console_shown())?;
+        let size = self.context.io().display_size;
+        let scale = size[0] / window.max(1) as f32;
+        Some(crate::rob::view::Panel {
+            min: [game as f32 * scale, self.chrome_height()],
+            max: [size[0], size[1] - bottom as f32 * scale],
+        })
     }
 
     /// Lot BEZELS: the bezel drawn this frame, with its view's size and how far down the window
@@ -1045,6 +1090,40 @@ fn draw_zapper_sights(
                 .build();
             }
         }
+    }
+}
+
+/// Lot ROB: the robot on the right of the game, whose pictures go to `pictures` the first time.
+fn draw_robot(
+    ui: &imgui::Ui,
+    frame: &mut UiFrame<'_>,
+    rob_panel: Option<crate::rob::view::Panel>,
+    rob_view: &mut crate::rob::view::RobotView,
+    pictures: &mut Vec<PictureUpdate>,
+) {
+    let Some(panel) = rob_panel else {
+        return;
+    };
+    {
+        let settings = frame.host.settings();
+        let on = |id: SettingId| settings.get(id).as_bool();
+        rob_view.set_options(crate::rob::view::RoomOptions {
+            room: on(SettingId::VideoRobRoom),
+            tv: on(SettingId::VideoRobTv),
+            tv_screen: on(SettingId::VideoRobTvScreen),
+            room_light: settings.get(SettingId::VideoRobRoomLight).as_float(),
+            tv_light: settings.get(SettingId::VideoRobTvLight).as_float(),
+            flash_light: on(SettingId::VideoRobFlashLight),
+            stem_marker: on(SettingId::VideoRobStemMarker),
+        });
+    }
+    if let Some((rob, records, palette)) = frame
+        .host
+        .session_mut()
+        .and_then(crate::game_session::GameSession::rob_and_frame)
+    {
+        let screen = crate::rob::view::Screen { records, palette };
+        pictures.extend(rob_view.draw(ui, rob, screen, panel, frame.real_seconds));
     }
 }
 

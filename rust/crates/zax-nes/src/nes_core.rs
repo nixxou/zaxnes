@@ -1829,7 +1829,8 @@ impl NesCore {
                 }
             }
             last_pcs = [pc, last_pcs[0], last_pcs[1]];
-            self.cpu.step(&mut crate::nes_bus::FastBus::<K>::new(&mut self.bus));
+            self.cpu
+                .step(&mut crate::nes_bus::FastBus::<K>::new(&mut self.bus));
             if let Some((first, last)) = idle_loop {
                 if (first..=last).contains(&self.cpu.pc) && self.bus.ppu().wide().stalling() {
                     self.bus.flush_fast_as::<K>();
@@ -1907,7 +1908,11 @@ impl NesCore {
                 let index_y = opcode == 0x88;
                 let value = if index_y { self.cpu.y } else { self.cpu.x };
                 // The turns that branch back: the one that brings the register to 0 falls through.
-                let turns = if value == 0 { 255 } else { i64::from(value) - 1 };
+                let turns = if value == 0 {
+                    255
+                } else {
+                    i64::from(value) - 1
+                };
                 (turns > 0).then_some(IdleLoop::Countdown {
                     period,
                     index_y,

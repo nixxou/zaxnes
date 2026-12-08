@@ -44,6 +44,7 @@ pub mod program;
 pub mod render_scaling;
 pub mod render_skip;
 pub mod restart;
+pub mod rob;
 pub mod scene_script_bridge;
 pub mod shader_pack;
 pub mod single_instance;

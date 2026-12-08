@@ -516,7 +516,7 @@ pub const NES_PICTURE_ROWS: [OptionRow; 16] = [
 
 /// The 2D picture (owner request, 2026-11-28): its rendering, built in or a RetroArch shader,
 /// then what serves both, and the bezels.
-pub const PICTURE_2D_ROWS: [OptionRow; 18] = [
+pub const PICTURE_2D_ROWS: [OptionRow; 26] = [
     OptionRow::PageAdvanced,
     OptionRow::Render2d,
     OptionRow::Group("menu.video.render_builtin"),
@@ -534,6 +534,14 @@ pub const PICTURE_2D_ROWS: [OptionRow; 18] = [
     OptionRow::Setting(SettingId::VideoBezelRim),
     OptionRow::Setting(SettingId::VideoBezel3d),
     OptionRow::DownloadBezels,
+    OptionRow::Group("menu.video.rob"),
+    OptionRow::Setting(SettingId::VideoRobRoom),
+    OptionRow::Setting(SettingId::VideoRobTv),
+    OptionRow::Setting(SettingId::VideoRobTvScreen),
+    OptionRow::Setting(SettingId::VideoRobRoomLight),
+    OptionRow::Setting(SettingId::VideoRobTvLight),
+    OptionRow::Setting(SettingId::VideoRobFlashLight),
+    OptionRow::Setting(SettingId::VideoRobStemMarker),
     OptionRow::Reset,
 ];
 

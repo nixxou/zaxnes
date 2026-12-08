@@ -604,14 +604,19 @@ impl Running {
         self.host.set_modal_window_open(self.ui.is_modal());
         let (width, height) = self.window.drawable_size();
         let (width, height) = (to_i32(width), to_i32(height));
-        let snapshot = self.sample_input(real_f, width, height);
+        let mut snapshot = self.sample_input(real_f, width, height);
+        // Lot ROB: over the robot, the drag, the wheel and the pinch move its view, not the
+        // game's camera.
+        if steer_robot(&mut self.ui, &snapshot, &mut self.state) {
+            snapshot.pointer_over_ui = true;
+        }
         handle_camera_input(&mut self.host, &snapshot, real_f, &mut self.state);
         update_cursor(
             &mut self.cursor,
             &self.host,
             &mut self.input,
             &snapshot,
-            real_f,
+            (real_f, self.ui.robot_hand_shown()),
         );
         self.clock.stop(Stage::Input, mark);
         let pipelined = self.next_frame_pipelined();
@@ -1303,6 +1308,22 @@ impl Running {
         }
     }
 
+    /// Lot ROB: a game played with the robot keeps the left of the window and the robot is drawn
+    /// on its right (one picture only, not side by side): the width the game keeps out of
+    /// `width`.
+    fn leave_room_for_the_robot(&mut self, width: i32, view_height: i32, view_bottom: i32) -> i32 {
+        let robot = self.stereo_layout() == StereoLayout::Off
+            && self
+                .host
+                .session()
+                .is_some_and(|session| session.rob().is_some());
+        let game_width = robot.then(|| crate::rob::game_width(width, view_height));
+        self.state.rob_game_width = game_width;
+        self.ui
+            .set_rob_area(game_width.map(|game| (game, width, view_bottom)));
+        game_width.unwrap_or(width)
+    }
+
     /// Lot SBS: the side-by-side layout of this frame ([`sbs_layout`]).
     fn stereo_layout(&self) -> StereoLayout {
         sbs_layout(&self.host, &self.state)
@@ -1328,6 +1349,7 @@ impl Running {
         } else {
             width
         };
+        let width = self.leave_room_for_the_robot(width, view_height, view_bottom);
         self.state.view_size = (width.max(1), view_height);
         let automatic = self.resolution.active;
         let factor = if automatic {
@@ -2217,6 +2239,7 @@ impl Running {
         });
         self.clock.stop(Stage::Ui, mark);
         let stereo_layout = self.stereo_layout();
+        let rob_game_width = self.state.rob_game_width;
         let strength = self
             .host
             .settings()
@@ -2240,6 +2263,7 @@ impl Running {
                 StereoPicture {
                     layout: StereoLayout::Off,
                     right: None,
+                    game_width: None,
                 },
             );
             return Ok(Duration::ZERO);
@@ -2308,6 +2332,7 @@ impl Running {
                 StereoPicture {
                     layout: stereo_layout,
                     right: right_view.as_ref(),
+                    game_width: rob_game_width,
                 },
             );
             clock.stop(Stage::Ui, mark);
@@ -2371,6 +2396,7 @@ impl Running {
                 .right_view
                 .as_ref()
                 .filter(|_| self.state.right_rendered),
+            game_width: self.state.rob_game_width,
         };
         self.graphics.draw_window(
             &mut self.window,
@@ -2948,11 +2974,15 @@ struct RunState {
     /// picture's, which the widescreen margins follow (the scene's own size moves with the
     /// automatic resolution, and its rounding with it).
     view_size: (i32, i32),
+    /// Lot ROB: the width of the window the game keeps while the robot is drawn on its right.
+    rob_game_width: Option<i32>,
     renderer_name: String,
     #[cfg_attr(target_os = "emscripten", allow(dead_code))] // the browser never ends the loop
     version: String,
     shadow_map_reported: bool,
     drag_origin: Option<[f32; 2]>,
+    /// Lot ROB: where the drag turning the robot's view last was.
+    robot_drag_origin: Option<[f32; 2]>,
     /// The pull on the head-on 2D picture (`crate::head_on_pull`).
     head_on_pull: crate::head_on_pull::HeadOnPull,
     /// Whether the game was in 2D last frame: going into it puts the picture head on.
@@ -3046,10 +3076,12 @@ impl RunState {
             skipped_frames: 0,
             last_render_size: (0, 0),
             view_size: (0, 0),
+            rob_game_width: None,
             renderer_name,
             version,
             shadow_map_reported: false,
             drag_origin: None,
+            robot_drag_origin: None,
             head_on_pull: crate::head_on_pull::HeadOnPull::new(),
             was_two_dimensional: false,
             picture: Vec::new(),
@@ -3501,6 +3533,32 @@ fn start_game_from_command_line(
     host.open_rom_from_command_line(&full);
 }
 
+/// Lot ROB: a drag that starts over the robot turns its view and the wheel (a pinch on a touch
+/// screen) zooms it, until the button is released. Whether the pointer is the robot's.
+fn steer_robot(ui: &mut ImguiFrontend, snapshot: &InputSnapshot, state: &mut RunState) -> bool {
+    let over = ui.robot_hand_shown();
+    let dragging = snapshot.left_button && (state.robot_drag_origin.is_some() || over);
+    if !dragging {
+        state.robot_drag_origin = None;
+    }
+    if !over && !dragging {
+        return false;
+    }
+    let mut drag = [0.0; 2];
+    if dragging {
+        if let Some(origin) = state.robot_drag_origin {
+            // The screen y axis points down.
+            drag = [
+                snapshot.pointer[0] - origin[0],
+                origin[1] - snapshot.pointer[1],
+            ];
+        }
+        state.robot_drag_origin = Some(snapshot.pointer);
+    }
+    ui.steer_robot(drag, if over { snapshot.wheel } else { 0.0 });
+    true
+}
+
 fn handle_camera_input(
     host: &mut AppHost,
     snapshot: &InputSnapshot,
@@ -3645,7 +3703,7 @@ fn update_cursor(
     host: &AppHost,
     input: &mut SdlInput,
     snapshot: &InputSnapshot,
-    real: f32,
+    (real, robot_hand): (f32, bool),
 ) {
     use zax_platform::input::PointerDevice as _;
     let visible = cursor.update(
@@ -3653,6 +3711,8 @@ fn update_cursor(
         snapshot.pointer_moved,
         real,
     ) || cfg!(target_os = "emscripten"); // Web: the page keeps the mouse (it clicks the pad).
+    // Lot ROB: over the robot the hand is the pointer.
+    let visible = visible && !robot_hand;
     if input.pointer.cursor_visible() != visible {
         input.pointer.set_cursor_visible(visible);
     }

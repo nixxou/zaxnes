@@ -331,6 +331,20 @@ puNES.
 
 puNES est distribué sous GNU GPL v2 ou ultérieure, compatible avec la GPL v3 de Zaxnes.
 
+### Robert — (c) Aluminite — GNU GPL v3
+
+Le R.O.B. virtuel (lot ROB) **porte la logique de Robert** (<https://github.com/Aluminite/Robert>,
+fichiers `Robert-Godot/RobotLogic/Robot.cs`, `GyromiteRobot.cs` et `StackUpRobot.cs`) dans
+`rust/crates/zax-nes/src/rob/robot.rs`, le décodage des éclairs de l'écran de son script Mesen
+(`mesen/robert-mesen.lua`) dans `rust/crates/zax-nes/src/rob/mod.rs`, et la pose de ses pièces
+(`Robert-Godot/RobotVisual.cs`) dans `rust/crates/zax-app/src/rob/view.rs`. Ses modèles 3D et ses
+trois textures (`Robert-Godot/RobotScene.tscn`, `ROB_head_texture.png`, `block_texture.png`,
+`gyro-texture.png`) sont convertis par `rust/tools/rob/convert_robert.py` dans
+`rust/crates/zax-app/assets/rob/` et embarqués dans l'exécutable, pour les accessoires (toupies,
+lanceur, plateaux, supports, blocs) et l'arbre des pièces avec leurs pivots ; le corps du robot
+lui-même est remplacé par celui que génère `rust/tools/rob/build_robot.py`. Robert est publié sous la
+GNU GPL v3, la licence de Zaxnes ; son auteur indique que tout le contenu du dépôt est de lui.
+
 ## FCEUX — second moteur d'émulation, en option (non livré par défaut)
 
 ### FCEUX — (c) les auteurs de FCEUX — GNU GPL v2 ou ultérieure
@@ -381,7 +395,8 @@ l'arbre amont, sous les licences de leurs auteurs.
 
 ## Assets
 
-**Aucun asset n'est livré sous forme de fichier.** Le seul qui l'était — le boîtier TV
+**Aucun asset n'est livré sous forme de fichier.** Les modèles et textures du R.O.B. virtuel
+(Robert, GPL v3, ci-dessus) voyagent à l'intérieur de l'exécutable. Le seul qui l'était — le boîtier TV
 décoratif — a été retiré du produit par AMD-031. Tout est **généré par le code du projet**
 (AMD-024 REQ-PUB-002) : décors, matières et sons d'interface ; la police de l'interface est lue
 sur la machine de l'utilisateur au lancement, sans redistribution. Il n'y a **pas de musique de

@@ -8,9 +8,9 @@ pub mod cartridges;
 pub mod composite;
 pub mod cpu;
 mod engine_impl;
-pub mod fidplus;
 #[cfg(feature = "board-532")]
 mod ersan2_overlay;
+pub mod fidplus;
 pub mod hack_pack;
 pub mod input;
 pub mod movie;
@@ -23,6 +23,7 @@ mod power_on_ram;
 pub mod ppu;
 mod region_timing;
 pub use power_on_ram::{Mmc3Revision, PowerOnPpuRam, PowerOnRam, BLARGG_POWER_UP_PALETTE};
+pub mod rob;
 pub mod rom;
 pub mod state;
 pub mod tv;

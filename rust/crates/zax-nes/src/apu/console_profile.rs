@@ -319,7 +319,9 @@ fn least_squares(mut a: Vec<f64>, mut b: Vec<f64>, columns: usize) -> Vec<f64> {
         }
         let pivot = a[column * columns + column];
         let alpha = if pivot > 0.0 { -norm } else { norm };
-        let mut v: Vec<f64> = (column..rows).map(|row| a[row * columns + column]).collect();
+        let mut v: Vec<f64> = (column..rows)
+            .map(|row| a[row * columns + column])
+            .collect();
         v[0] -= alpha;
         let v_norm = v.iter().map(|x| x * x).sum::<f64>();
         if v_norm == 0.0 {
@@ -390,9 +392,12 @@ impl BandFilter {
             let nu = 0.5 * i as f64 / (FIT_POINTS - 1) as f64;
             let weight = kernel + 1e-9;
             let omega = 2.0 * PI * nu;
-            let delay = Complex((omega * BAND_DELAY as f64).cos(), -(omega * BAND_DELAY as f64).sin());
-            let target = model_response(pole_hz, profile.low_pass_zero_hz, nu * sample_rate)
-                .mul(delay);
+            let delay = Complex(
+                (omega * BAND_DELAY as f64).cos(),
+                -(omega * BAND_DELAY as f64).sin(),
+            );
+            let target =
+                model_response(pole_hz, profile.low_pass_zero_hz, nu * sample_rate).mul(delay);
             let back = Complex(omega.cos(), -omega.sin());
             let mut recursion = Complex(1.0, 0.0);
             for pole in poles {
@@ -612,7 +617,10 @@ mod tests {
         let mut ours = ProfileFilter::new(&profile, 48_000);
         // A one-pole low-pass at the profile's corner (bilinear), as the chain had before D1d.
         let inverse_k = 1.0 / (PI * profile.low_pass_hz / 48_000.0).tan();
-        let (b0, a1) = (1.0 / (1.0 + inverse_k), (1.0 - inverse_k) / (1.0 + inverse_k));
+        let (b0, a1) = (
+            1.0 / (1.0 + inverse_k),
+            (1.0 - inverse_k) / (1.0 + inverse_k),
+        );
         let alpha = ours.high_pass[0].expect("HPF0 is on");
         let (mut ours_lp_in, mut ours_lp_out) = (0.0f64, 0.0f64);
         let (mut hp_in, mut hp_out, mut lp_in, mut lp_out) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
@@ -665,7 +673,10 @@ mod tests {
                     let mut sum = Complex(0.0, 0.0);
                     for (tap, c) in band.correction.iter().enumerate() {
                         let angle = omega * tap as f64;
-                        sum = Complex(c.mul_add(angle.cos(), sum.0), c.mul_add(-angle.sin(), sum.1));
+                        sum = Complex(
+                            c.mul_add(angle.cos(), sum.0),
+                            c.mul_add(-angle.sin(), sum.1),
+                        );
                     }
                     for pole in band.poles {
                         sum = sum.div(Complex(1.0 - pole * omega.cos(), pole * omega.sin()));
@@ -674,14 +685,18 @@ mod tests {
                         (omega * BAND_DELAY as f64).cos(),
                         -(omega * BAND_DELAY as f64).sin(),
                     );
-                    let model = model_response(pole_hz, profile.low_pass_zero_hz, nu * f64::from(rate))
-                        .mul(delay);
+                    let model =
+                        model_response(pole_hz, profile.low_pass_zero_hz, nu * f64::from(rate))
+                            .mul(delay);
                     let ratio = sum.div(model);
                     let magnitude = ratio.0.hypot(ratio.1);
                     worst_db = worst_db.max((20.0 * magnitude.log10()).abs());
                     worst_degrees = worst_degrees.max(ratio.1.atan2(ratio.0).to_degrees().abs());
                     if i == 0 {
-                        assert!((sum.0 - 1.0).abs() < 1e-12 && sum.1.abs() < 1e-12, "DC gain");
+                        assert!(
+                            (sum.0 - 1.0).abs() < 1e-12 && sum.1.abs() < 1e-12,
+                            "DC gain"
+                        );
                     }
                 }
             }

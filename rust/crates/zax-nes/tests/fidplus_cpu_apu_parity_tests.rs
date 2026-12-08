@@ -29,8 +29,11 @@ fn dma_cycles(netlist: bool) -> i64 {
     // 8005 4C 05 80  JMP $8005
     let mut core = NesCore::new();
     assert!(
-        core.load_rom(&rom(&[0xA9, 0x02, 0x8D, 0x14, 0x40, 0x4C, 0x05, 0x80]), "g5.nes")
-            .success
+        core.load_rom(
+            &rom(&[0xA9, 0x02, 0x8D, 0x14, 0x40, 0x4C, 0x05, 0x80]),
+            "g5.nes"
+        )
+        .success
     );
     core.set_netlist_get_put(netlist);
     core.reset();

@@ -206,6 +206,10 @@ fn req_core_116_sprite_overflow_tests_pass() {
             core.set_power_on_top(true);
             core.reset();
         });
-        assert!(result.passed, "5.Emulator: code {} after {} frames", result.code, result.frames);
+        assert!(
+            result.passed,
+            "5.Emulator: code {} after {} frames",
+            result.code, result.frames
+        );
     }
 }
