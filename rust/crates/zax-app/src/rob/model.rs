@@ -275,55 +275,9 @@ impl SurfaceData {
                     normal,
                 }
             })
-            .collect::<Vec<_>>();
-        let mut split = Vec::with_capacity(triangles.len());
-        for triangle in triangles {
-            subdivide(triangle, &mut split);
-        }
-        Surface {
-            look,
-            triangles: split,
-        }
+            .collect();
+        Surface { look, triangles }
     }
-}
-
-/// The longest edge a drawn triangle keeps, in metres: longer ones are split, so that sorting
-/// the triangles by their middle's depth draws a large face behind what stands on it.
-const LONGEST_EDGE: f32 = 0.04;
-
-/// Pushes `triangle` into `out`, cut in two across its longest edge until every edge is short.
-fn subdivide(triangle: Triangle, out: &mut Vec<Triangle>) {
-    let length = |a: [f32; 3], b: [f32; 3]| {
-        ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
-    };
-    let corners = triangle.corners;
-    let edges = [
-        length(corners[0], corners[1]),
-        length(corners[1], corners[2]),
-        length(corners[2], corners[0]),
-    ];
-    let (longest, edge) =
-        edges.iter().enumerate().fold(
-            (0, 0.0_f32),
-            |best, (index, &e)| if e > best.1 { (index, e) } else { best },
-        );
-    if edge <= LONGEST_EDGE || out.len() > 200_000 {
-        out.push(triangle);
-        return;
-    }
-    let (i, j, k) = (longest, (longest + 1) % 3, (longest + 2) % 3);
-    let cut: [f32; 3] =
-        std::array::from_fn(|axis| f32::midpoint(corners[i][axis], corners[j][axis]));
-    let uvs = triangle.uvs;
-    let cut_uv: [f32; 2] = std::array::from_fn(|axis| f32::midpoint(uvs[i][axis], uvs[j][axis]));
-    let mut first = triangle;
-    first.corners = [corners[i], cut, corners[k]];
-    first.uvs = [uvs[i], cut_uv, uvs[k]];
-    let mut second = triangle;
-    second.corners = [cut, corners[j], corners[k]];
-    second.uvs = [cut_uv, uvs[j], uvs[k]];
-    subdivide(first, out);
-    subdivide(second, out);
 }
 
 impl Model {
@@ -437,58 +391,6 @@ mod tests {
         assert!(model
             .nodes
             .contains_key("Robot/Rotation/Height/Arms/HeldObject"));
-    }
-
-    /// Every triangle is four vertices of the interface's draw list (eight with an overlay), and
-    /// a draw list holds 65 536 with the GL renderer: each game's scene must stay well under it,
-    /// room left for a bezel.
-    #[test]
-    fn each_scene_fits_in_one_draw_list() {
-        let model = Model::parse(include_str!("../../assets/rob/robot.json")).unwrap();
-        let vertices = |paths: &[&str]| -> usize {
-            paths
-                .iter()
-                .filter_map(|path| model.surfaces(path))
-                .flatten()
-                .map(|surface| {
-                    surface.triangles.len() * if surface.look.overlay.is_some() { 8 } else { 4 }
-                })
-                .sum()
-        };
-        let robot = vertices(&[
-            "Robot/BaseAndHead",
-            "Robot/BaseAndHead/LED",
-            "Robot/Rotation/Spine",
-            "Robot/Rotation/Height/Shoulders",
-            "Robot/Rotation/Height/Arms/LeftArm",
-            "Robot/Rotation/Height/Arms/RightArm",
-        ]);
-        let gyromite = robot
-            + vertices(&[
-                "Robot/GyroHolders/Spinner/Top",
-                "Robot/GyroHolders/Spinner/Cube",
-                "Robot/GyroHolders/AButton",
-                "Robot/GyroHolders/BButton",
-                "Robot/GyroHolders/Right1",
-                "Robot/GyroHolders/Right2",
-                "Robot/Gyros/Gyro1",
-                "Robot/Gyros/Gyro2",
-            ]);
-        let stack_up = robot
-            + vertices(&[
-                "Robot/BlockHolders/Right2",
-                "Robot/BlockHolders/Right1",
-                "Robot/BlockHolders/Center",
-                "Robot/BlockHolders/Left1",
-                "Robot/BlockHolders/Left2",
-                "Robot/Blocks/Red",
-                "Robot/Blocks/White",
-                "Robot/Blocks/Blue",
-                "Robot/Blocks/Yellow",
-                "Robot/Blocks/Green",
-            ]);
-        eprintln!("vertices: robot {robot}, Gyromite {gyromite}, Stack-Up {stack_up}");
-        assert!(gyromite < 45_000 && stack_up < 45_000);
     }
 
     #[test]

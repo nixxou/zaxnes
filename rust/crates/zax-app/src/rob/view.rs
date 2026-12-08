@@ -1,7 +1,7 @@
-//! The robot on the screen (lot ROB): Robert's model posed from the state of `zax_nes::rob`,
-//! projected and drawn as textured triangles in the interface's draw list, far ones first, so
-//! that it shows the same with every renderer and on every platform. And the player's hand,
-//! which puts a fallen gyro or block back.
+//! The robot on the screen (lot ROB): its model posed from the state of `zax_nes::rob`, lit,
+//! drawn by [`super::raster`] into one picture with a depth buffer and shown as one image of the
+//! interface, so that it shows the same with every renderer and on every platform. And the
+//! player's hand, which puts a fallen gyro or block back.
 //!
 //! The poses follow Robert's `RobotVisual.cs`: 60 degrees per column, 1.4 cm per height step,
 //! 10 degrees of arm opening.
@@ -10,18 +10,20 @@ use std::f32::consts::{FRAC_PI_2, FRAC_PI_3, PI};
 
 use imgui::{DrawListMut, MouseButton, TextureId, Ui};
 use zax_nes::rob::{robot, Accessory, Block, Rob};
-use zax_platform::ui_image::{PictureUpdate, UiPicture, FIRST_PICTURE_ID};
+use zax_platform::ui_image::{PictureUpdate, FIRST_PICTURE_ID};
 
 use super::model::{Affine, Model, Surface, Texture};
+use super::raster::{self, Lens, Paint, Triangle};
 
-/// The interface texture ids of the robot's pictures: one per [`Texture`], in order.
-const FIRST_TEXTURE_ID: usize = FIRST_PICTURE_ID + 8;
+/// The interface texture id of the robot's picture, and of the model compared with it.
+const SCENE_ID: usize = FIRST_PICTURE_ID + 8;
+const COMPARED_ID: usize = FIRST_PICTURE_ID + 9;
+/// The largest picture drawn, in pixels: a larger panel shows it stretched.
+const MOST_PIXELS: f32 = 1280.0 * 1000.0;
 
 /// Metres per height step, and the arms' lowest point, as Robert's visual has them.
 const HEIGHT_STEP: f32 = 0.014;
 const LOWEST: f32 = -0.07;
-/// Half the height of the block of the shoulders, which the spine runs through.
-const SHOULDERS_HALF_HEIGHT: f32 = 0.016;
 /// Degrees of arm opening when fully open.
 const ARM_DEGREES: f32 = 10.0;
 /// Where a standing gyro and a standing block sit, before their column's turn.
@@ -64,7 +66,6 @@ pub struct RobotView {
     pitch: f32,
     distance: f32,
     gyro_angles: [f32; 2],
-    textures_sent: bool,
     hand: Option<Held>,
 }
 
@@ -76,7 +77,6 @@ impl Default for RobotView {
             pitch: 0.5,
             distance: 0.78,
             gyro_angles: [0.0; 2],
-            textures_sent: false,
             hand: None,
         }
     }
@@ -103,43 +103,26 @@ impl Camera {
         let y = dot(d, self.up) / z * self.focal;
         Some(([self.centre[0] + x, self.centre[1] - y], z))
     }
-}
 
-/// One triangle ready to draw.
-struct Item {
-    depth: f32,
-    points: [[f32; 2]; 3],
-    uvs: [[f32; 2]; 3],
-    texture: Texture,
-    color: [f32; 4],
-    overlay: Option<(Texture, [f32; 4])>,
+    /// `point` in the camera's space: x right, y up, z forward.
+    fn view(&self, point: [f32; 3]) -> [f32; 3] {
+        let d = sub(point, self.eye);
+        [dot(d, self.right), dot(d, self.up), dot(d, self.forward)]
+    }
 }
 
 /// The triangles of one frame of the scene, and what the hand can pick up in it.
 struct Scene<'a> {
     model: &'static Model,
     camera: &'a Camera,
-    items: Vec<Item>,
+    items: Vec<Triangle>,
     targets: Vec<(Held, [f32; 3])>,
 }
 
 impl Scene<'_> {
     fn add(&mut self, world: &Affine, path: &str, lit: bool) {
-        self.add_outside(world, path, lit, None);
-    }
-
-    /// As [`Scene::add`], leaving out the triangles whose middle is between the two heights of
-    /// `hidden` in the part's own space: what another part encloses, which the far-first order
-    /// would otherwise draw over it.
-    fn add_outside(&mut self, world: &Affine, path: &str, lit: bool, hidden: Option<(f32, f32)>) {
         if let Some(surfaces) = self.model.surfaces(path) {
-            let keep = |triangle: &super::model::Triangle| {
-                hidden.is_none_or(|(low, high)| {
-                    let y = triangle.corners.iter().map(|corner| corner[1]).sum::<f32>() / 3.0;
-                    !(low..high).contains(&y)
-                })
-            };
-            add_surfaces(&mut self.items, self.camera, world, surfaces, lit, &keep);
+            add_surfaces(&mut self.items, self.camera, world, surfaces, lit);
         }
     }
 
@@ -152,17 +135,10 @@ impl Scene<'_> {
         self.add(&led, "Robot/BaseAndHead/LED", robot.led_on());
         let turn = Affine::rotation_y(-narrow(robot.rotation()) * FRAC_PI_3);
         let lift = narrow(robot.height()) * HEIGHT_STEP + LOWEST;
-        // The spine inside the shoulders is not drawn.
-        let spine = model.local("Robot/Rotation/Spine").origin()[1];
-        let shoulders = model.local("Robot/Rotation/Height/Shoulders").origin()[1] + lift - spine;
-        self.add_outside(
+        self.add(
             &turn.then(&model.local("Robot/Rotation/Spine")),
             "Robot/Rotation/Spine",
             false,
-            Some((
-                shoulders - SHOULDERS_HALF_HEIGHT,
-                shoulders + SHOULDERS_HALF_HEIGHT,
-            )),
         );
         let height = turn.then(&Affine::translation(0.0, lift, 0.0));
         self.add(
@@ -267,7 +243,7 @@ impl Scene<'_> {
 
 impl RobotView {
     /// Draws `rob` in `panel`, lets the hand act on it, and returns the pictures the interface
-    /// must be given first (the textures, once). `seconds` of real time went by.
+    /// must be given first (the robot's, drawn anew each frame). `seconds` of real time went by.
     pub fn draw(
         &mut self,
         ui: &Ui,
@@ -275,14 +251,9 @@ impl RobotView {
         panel: Panel,
         seconds: f32,
     ) -> Vec<PictureUpdate> {
-        let updates = if self.textures_sent {
-            Vec::new()
-        } else {
-            self.textures_sent = true;
-            textures()
-        };
         self.steer(ui, panel);
         self.turn_gyros(rob, seconds);
+        let mut updates = Vec::with_capacity(2);
         // A model to compare with (`ZAXNES_ROB_COMPARE`) takes the left half, posed alike.
         let panel = if let Some(other) = Model::compared() {
             let middle = f32::midpoint(panel.min[0], panel.max[0]);
@@ -290,7 +261,7 @@ impl RobotView {
                 min: panel.min,
                 max: [middle, panel.max[1]],
             };
-            self.draw_model(ui, rob, other, left, true);
+            updates.push(self.draw_model(ui, rob, other, left, COMPARED_ID).2);
             Panel {
                 min: [middle, panel.min[1]],
                 max: panel.max,
@@ -298,25 +269,50 @@ impl RobotView {
         } else {
             panel
         };
-        let (camera, targets) = self.draw_model(ui, rob, Model::get(), panel, false);
+        let (camera, targets, update) = self.draw_model(ui, rob, Model::get(), panel, SCENE_ID);
+        updates.push(update);
         self.use_hand(ui, rob, panel, &camera, &targets);
         updates
     }
 
-    /// Draws `model` posed as `rob` stands, in `panel`; returns the camera and what the hand
-    /// can pick up.
+    /// Draws `model` posed as `rob` stands, in `panel`, as the picture `id`; returns the camera,
+    /// what the hand can pick up and the picture.
     fn draw_model(
         &self,
         ui: &Ui,
         rob: &Rob,
         model: &'static Model,
         panel: Panel,
-        compared: bool,
-    ) -> (Camera, Vec<(Held, [f32; 3])>) {
+        id: usize,
+    ) -> (Camera, Vec<(Held, [f32; 3])>, PictureUpdate) {
         let camera = self.camera(panel);
+        let (triangles, targets) = self.scene(rob, model, &camera);
+        let scale = ui.io().display_framebuffer_scale[0].max(1.0);
+        let picture = picture(&triangles, &camera, panel, scale);
+        ui.get_background_draw_list()
+            .add_image(TextureId::new(id), panel.min, panel.max)
+            .build();
+        (
+            camera,
+            targets,
+            PictureUpdate {
+                id,
+                picture: Some(picture),
+            },
+        )
+    }
+
+    /// The triangles of `model` posed as `rob` stands, seen by `camera`, the table included;
+    /// and what the hand can pick up.
+    fn scene(
+        &self,
+        rob: &Rob,
+        model: &'static Model,
+        camera: &Camera,
+    ) -> (Vec<Triangle>, Vec<(Held, [f32; 3])>) {
         let mut scene = Scene {
             model,
-            camera: &camera,
+            camera,
             items: Vec::with_capacity(16_384),
             targets: Vec::new(),
         };
@@ -327,21 +323,8 @@ impl RobotView {
         let Scene {
             mut items, targets, ..
         } = scene;
-        items.sort_by(|a, b| b.depth.total_cmp(&a.depth));
-        // The model compared with goes in a draw list of its own: two scenes would not fit in
-        // one (65 536 vertices with the GL renderer).
-        let list = if compared {
-            ui.get_foreground_draw_list()
-        } else {
-            ui.get_background_draw_list()
-        };
-        list.with_clip_rect(panel.min, panel.max, || {
-            draw_floor(&list, &camera);
-            for item in &items {
-                draw_item(&list, item);
-            }
-        });
-        (camera, targets)
+        add_floor(&mut items, camera);
+        (items, targets)
     }
 
     /// Right drag turns around the robot, the wheel comes closer.
@@ -560,18 +543,17 @@ const fn block_colour(block: Block) -> [f32; 4] {
     }
 }
 
-/// Lights and projects the triangles of `surfaces` placed by `world`.
+/// Lights the triangles of `surfaces` placed by `world` and puts them in the camera's space.
 fn add_surfaces(
-    items: &mut Vec<Item>,
+    items: &mut Vec<Triangle>,
     camera: &Camera,
     world: &Affine,
     surfaces: &[Surface],
     lit: bool,
-    keep: &dyn Fn(&super::model::Triangle) -> bool,
 ) {
     for surface in surfaces {
         let look = surface.look;
-        for triangle in surface.triangles.iter().filter(|triangle| keep(triangle)) {
+        for triangle in &surface.triangles {
             let corners = triangle.corners.map(|corner| world.point(corner));
             let mut normal = normalize(cross(
                 sub(corners[1], corners[0]),
@@ -584,18 +566,11 @@ fn add_surfaces(
             }
             let centre = scale(add3(add3(corners[0], corners[1]), corners[2]), 1.0 / 3.0);
             let to_eye = normalize(sub(camera.eye, centre));
-            // Every face is drawn from both sides: the normals Robert's file stores do not say
-            // reliably which side is the front, and the far-first order hides the back ones.
+            // Every face is drawn from both sides, lit on the side seen: the normals Robert's
+            // file stores do not say reliably which side is the front.
             if dot(normal, to_eye) < 0.0 {
                 normal = scale(normal, -1.0);
             }
-            let (Some((a, za)), Some((b, zb)), Some((c, zc))) = (
-                camera.project(corners[0]),
-                camera.project(corners[1]),
-                camera.project(corners[2]),
-            ) else {
-                continue;
-            };
             let light = 0.36
                 + 0.5
                     * LIGHTS
@@ -618,59 +593,70 @@ fn add_surfaces(
                     1.0,
                 ];
             }
-            let shade = light.min(1.0);
-            items.push(Item {
-                depth: (za + zb + zc) / 3.0,
-                points: [a, b, c],
+            items.push(Triangle {
+                corners: corners.map(|corner| camera.view(corner)),
                 uvs: triangle.uvs,
-                texture: look.texture,
-                color,
-                overlay: look
-                    .overlay
-                    .map(|texture| (texture, [shade, shade, shade, 1.0])),
+                paint: Paint {
+                    color,
+                    texture: look.texture,
+                    overlay: look.overlay.map(|texture| (texture, light.min(1.0))),
+                },
             });
         }
     }
 }
 
-fn texture_id(texture: Texture) -> TextureId {
-    let index = Texture::ALL.iter().position(|t| *t == texture).unwrap_or(0);
-    TextureId::new(FIRST_TEXTURE_ID + index)
-}
-
-fn draw_item(list: &DrawListMut<'_>, item: &Item) {
-    let [a, b, c] = item.points;
-    let [ua, ub, uc] = item.uvs;
-    list.add_image_quad(texture_id(item.texture), a, b, c, c)
-        .uv(ua, ub, uc, uc)
-        .col(item.color)
-        .build();
-    if let Some((texture, color)) = item.overlay {
-        list.add_image_quad(texture_id(texture), a, b, c, c)
-            .uv(ua, ub, uc, uc)
-            .col(color)
-            .build();
-    }
-}
-
 /// The table the robot stands on.
-fn draw_floor(list: &DrawListMut<'_>, camera: &Camera) {
+fn add_floor(items: &mut Vec<Triangle>, camera: &Camera) {
     const SEGMENTS: usize = 48;
     const RADIUS: f32 = 0.27;
-    let white = texture_id(Texture::White);
-    let centre = camera.project([0.0, 0.0, 0.0]);
-    let Some((centre, _)) = centre else { return };
+    #[allow(clippy::cast_precision_loss)] // 48 segments.
+    let edge = |k: usize| {
+        let angle = k as f32 / SEGMENTS as f32 * 2.0 * PI;
+        camera.view([RADIUS * angle.cos(), 0.0, RADIUS * angle.sin()])
+    };
+    let centre = camera.view([0.0, 0.0, 0.0]);
     for k in 0..SEGMENTS {
-        #[allow(clippy::cast_precision_loss)] // 48 segments.
-        let angle = |k: usize| k as f32 / SEGMENTS as f32 * 2.0 * PI;
-        let edge =
-            |k: usize| camera.project([RADIUS * angle(k).cos(), 0.0, RADIUS * angle(k).sin()]);
-        if let (Some((a, _)), Some((b, _))) = (edge(k), edge(k + 1)) {
-            list.add_image_quad(white, centre, a, b, b)
-                .col([0.27, 0.24, 0.22, 1.0])
-                .build();
-        }
+        items.push(Triangle {
+            corners: [centre, edge(k), edge(k + 1)],
+            uvs: [[0.0; 2]; 3],
+            paint: Paint {
+                color: [0.27, 0.24, 0.22, 1.0],
+                texture: Texture::White,
+                overlay: None,
+            },
+        });
     }
+}
+
+/// The scene drawn for `panel`, whose interface points are `scale` pixels, at most
+/// [`MOST_PIXELS`].
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_precision_loss
+)] // Pixel counts of a screen.
+fn picture(
+    triangles: &[Triangle],
+    camera: &Camera,
+    panel: Panel,
+    scale: f32,
+) -> zax_platform::ui_image::UiPicture {
+    let points = [
+        (panel.max[0] - panel.min[0]).max(1.0),
+        (panel.max[1] - panel.min[1]).max(1.0),
+    ];
+    let scale = scale.min((MOST_PIXELS / (points[0] * points[1])).sqrt());
+    let width = (points[0] * scale).round().max(1.0) as usize;
+    let height = (points[1] * scale).round().max(1.0) as usize;
+    let lens = Lens {
+        focal: camera.focal * width as f32 / points[0],
+        centre: [
+            (camera.centre[0] - panel.min[0]) * width as f32 / points[0],
+            (camera.centre[1] - panel.min[1]) * height as f32 / points[1],
+        ],
+    };
+    raster::render(triangles, lens, width, height)
 }
 
 /// A pointing white glove, its fingertip at `at`.
@@ -714,38 +700,6 @@ fn draw_hand(list: &DrawListMut<'_>, at: [f32; 2]) {
         .build();
 }
 
-/// The textures, decoded from the embedded PNG files, plus white.
-fn textures() -> Vec<PictureUpdate> {
-    Texture::ALL
-        .iter()
-        .enumerate()
-        .map(|(index, texture)| {
-            let picture = texture.file().map_or_else(
-                || {
-                    Some(UiPicture {
-                        width: 4,
-                        height: 4,
-                        rgba: vec![255; 64],
-                    })
-                },
-                |file| {
-                    zax_render::assets::png_image::decode(file)
-                        .ok()
-                        .map(|image| UiPicture {
-                            width: u32::try_from(image.width).unwrap_or(0),
-                            height: u32::try_from(image.height).unwrap_or(0),
-                            rgba: image.pixels,
-                        })
-                },
-            );
-            PictureUpdate {
-                id: FIRST_TEXTURE_ID + index,
-                picture,
-            }
-        })
-        .collect()
-}
-
 fn sub(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
@@ -781,4 +735,62 @@ fn normalize(a: [f32; 3]) -> [f32; 3] {
 
 fn distance(a: [f32; 2], b: [f32; 2]) -> f32 {
     ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use zax_nes::rob::Accessory;
+
+    /// The robot's frame at the size of a 1280x720 window (the panel right of the game): the
+    /// whole of its drawing, the scene and the rasterising. Run in release:
+    /// `cargo test --release -p zax-app --features bundled --lib rob::view -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "a timing, meaningful in release only"]
+    fn a_frame_is_drawn_quickly() {
+        let rob = Rob::new(Accessory::gyromite());
+        let view = RobotView::default();
+        let width = 1280.0 - f32::from(u16::try_from(crate::rob::game_width(1280, 700)).unwrap());
+        let panel = Panel {
+            min: [0.0, 0.0],
+            max: [width, 700.0],
+        };
+        for model in [Model::get(), Model::get()] {
+            let start = std::time::Instant::now();
+            let frames = 60;
+            let mut building = std::time::Duration::ZERO;
+            let mut count = 0;
+            for _ in 0..frames {
+                let begun = std::time::Instant::now();
+                let camera = view.camera(panel);
+                let (triangles, _) = view.scene(&rob, model, &camera);
+                building += begun.elapsed();
+                count = triangles.len();
+                let picture = picture(&triangles, &camera, panel, 1.0);
+                assert!(picture.is_whole());
+            }
+            let ms = start.elapsed().as_secs_f64() * 1000.0 / f64::from(frames);
+            let scene = building.as_secs_f64() * 1000.0 / f64::from(frames);
+            eprintln!(
+                "panel {width}x700, {count} triangles: {ms:.2} ms a frame ({scene:.2} ms the scene)"
+            );
+        }
+    }
+
+    #[test]
+    fn the_robot_is_drawn_in_the_middle_of_the_panel() {
+        let rob = Rob::new(Accessory::gyromite());
+        let view = RobotView::default();
+        let panel = Panel {
+            min: [100.0, 50.0],
+            max: [300.0, 250.0],
+        };
+        let camera = view.camera(panel);
+        let (triangles, _) = view.scene(&rob, Model::get(), &camera);
+        let picture = picture(&triangles, &camera, panel, 1.0);
+        assert_eq!((200, 200), (picture.width, picture.height));
+        let middle = (100 * 200 + 100) * 4;
+        assert_eq!(255, picture.rgba[middle + 3]);
+        assert_eq!(0, picture.rgba[3]);
+    }
 }

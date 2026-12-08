@@ -21,9 +21,15 @@ LIGHT = [0.80, 0.79, 0.76, 1.0]
 LIGHT_SHADE = [0.70, 0.69, 0.66, 1.0]
 MID = [0.52, 0.52, 0.54, 1.0]
 DARK = [0.36, 0.36, 0.39, 1.0]
+GROOVE = [0.56, 0.56, 0.55, 1.0]
 BLACK = [0.08, 0.08, 0.09, 1.0]
-GLASS = [0.20, 0.22, 0.27, 1.0]
-LABEL = [0.55, 0.12, 0.14, 1.0]
+RIM = [0.30, 0.30, 0.33, 1.0]
+GLASS = [0.10, 0.12, 0.17, 1.0]
+LABEL = [0.46, 0.15, 0.16, 1.0]
+ARM = [0.62, 0.62, 0.63, 1.0]
+ARM_LINK = [0.50, 0.50, 0.52, 1.0]
+HAND = [0.09, 0.09, 0.10, 1.0]
+PAD = [0.14, 0.14, 0.15, 1.0]
 
 
 class Mesh:
@@ -85,6 +91,17 @@ class Mesh:
             (ya, za), (yb, zb) = ring[k], ring[(k + 1) % segments]
             self.quad(color, [x0, ya, za], [x0, yb, zb], [x1, yb, zb], [x1, ya, za])
             self.triangle(cap_color or color, [x1, y, z], [x1, ya, za], [x1, yb, zb])
+
+    def frustum_x(self, color, x0, x1, back, front, front_color=None):
+        """A box along x whose cross-section (y0, y1, z0, z1) goes from `back` at x0 to `front`
+        at x1; the back is left open (it sits inside another part)."""
+        def corners(x, rect):
+            y0, y1, z0, z1 = rect
+            return [[x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0]]
+        b, f = corners(x0, back), corners(x1, front)
+        for k in range(4):
+            self.quad(color, b[k], b[(k + 1) % 4], f[(k + 1) % 4], f[k])
+        self.quad(front_color or color, f[0], f[1], f[2], f[3])
 
     def surfaces_json(self):
         return [
@@ -150,95 +167,117 @@ def base_and_head():
         nx, nz = math.cos(a) * 0.002, math.sin(a) * 0.002
         m.quad(DARK, [cx - tx + nx, 0.018, cz - tz + nz], [cx + tx + nx, 0.018, cz + tz + nz],
                [cx + tx + nx, 0.034, cz + tz + nz], [cx - tx + nx, 0.034, cz - tz + nz])
-    # The red label on the front.
-    m.box(LABEL, [0.0985, 0.022, -0.035], [0.1005, 0.027, 0.035])
+    # The label on the front, nearly flush with the body's front face.
+    front = max(x for x, _ in body)
+    m.box(LABEL, [front - 0.0006, 0.022, -0.030], [front + 0.0004, 0.027, 0.030])
     # The turntable and the collar the spine turns in.
-    m.prism(LIGHT_SHADE, circle(0, 0, 0.064), 0.052, 0.058)
-    m.prism(LIGHT, circle(0, 0, 0.030, 24), 0.058, 0.074)
+    m.prism(LIGHT_SHADE, circle(0, 0, 0.050), 0.052, 0.057)
+    m.prism(LIGHT, circle(0, 0, 0.030, 24), 0.057, 0.074)
     # The neck under the head, and the head.
     m.box(LIGHT_SHADE, [-0.018, 0.180, -0.018], [0.018, 0.192, 0.018])
     head = rounded_rect(-0.036, 0.046, -0.050, 0.050, 0.010)
     m.prism(LIGHT, head, 0.190, 0.234, caps=(True, False))
     m.frustum(LIGHT, head, inset(head, 0.006), 0.234, 0.2405)
     m.prism(LIGHT, inset(head, 0.006), 0.2405, 0.2405, caps=(False, True))
-    # The visor: a black frame on the front with its two lenses and the grille between them.
-    m.box(BLACK, [0.044, 0.196, -0.047], [0.054, 0.233, 0.047])
-    visor_front = [(0.054, -0.047), (0.054, 0.047)]
-    m.quad(BLACK, [0.054, 0.196, -0.047], [0.058, 0.199, -0.043], [0.058, 0.230, -0.043], [0.054, 0.233, -0.047])
-    m.quad(BLACK, [0.054, 0.233, 0.047], [0.058, 0.230, 0.043], [0.058, 0.199, 0.043], [0.054, 0.196, 0.047])
-    m.quad(BLACK, [0.054, 0.233, -0.047], [0.058, 0.230, -0.043], [0.058, 0.230, 0.043], [0.054, 0.233, 0.047])
-    m.quad(BLACK, [0.054, 0.196, 0.047], [0.058, 0.199, 0.043], [0.058, 0.199, -0.043], [0.054, 0.196, -0.047])
-    m.box(DARK, [0.0575, 0.199, -0.043], [0.058, 0.230, 0.043])
-    del visor_front
+    # The visor: a black hood on the head's front, a little narrower than the head, tapering
+    # forward, with its two round lenses and the grille between them.
+    m.frustum_x(BLACK, 0.043, 0.057, (0.196, 0.232, -0.042, 0.042), (0.198, 0.230, -0.040, 0.040))
     for side in (-1, 1):
-        m.cylinder_x(BLACK, (0.2145, side * 0.0235), 0.0135, 0.057, 0.061, cap_color=GLASS)
+        m.cylinder_x(RIM, (0.214, side * 0.0195), 0.0130, 0.0565, 0.0590, segments=28)
+        m.cylinder_x(GLASS, (0.214, side * 0.0195), 0.0105, 0.0585, 0.0600, segments=28)
     for k in range(5):
-        y = 0.203 + k * 0.0055
-        m.box(BLACK, [0.058, y, -0.0085], [0.0595, y + 0.0025, 0.0085])
-    # The grilles on the two sides of the head.
+        y = 0.2035 + k * 0.0045
+        m.box(RIM, [0.0565, y, -0.0055], [0.0580, y + 0.002, 0.0055])
+    # The grooves on the two sides of the head.
     for side in (-1, 1):
-        z = side * 0.0502
-        for k in range(4):
-            x = -0.022 + k * 0.009
-            m.box(MID, [x, 0.202, min(z, z + side * 0.002)], [x + 0.005, 0.226, max(z, z + side * 0.002)])
+        for k in range(3):
+            x = -0.014 + k * 0.009
+            m.box(GROOVE, [x, 0.201, min(side * 0.0496, side * 0.0506)],
+                  [x + 0.0025, 0.226, max(side * 0.0496, side * 0.0506)])
     return m
 
 
 def spine():
-    """The column that turns and carries the shoulders: a square post with a rack on its front."""
+    """The column that turns and carries the shoulders: a plain square post."""
     m = Mesh()
     m.box(LIGHT, [-0.014, -0.080, -0.015], [0.014, 0.080, 0.015])
-    for k in range(18):
-        y = -0.072 + k * 0.0085
-        m.box(LIGHT_SHADE, [0.014, y, -0.011], [0.0165, y + 0.004, 0.011])
     return m
 
 
 def shoulders():
-    """The block that slides up and down the spine, rounded at both ends, the arm pivots on it."""
+    """The block that slides up and down the spine, rounded at both ends, the arm pivots in it."""
     m = Mesh()
     outline = rounded_rect(-0.042, 0.046, -0.088, 0.088, 0.032)
     m.prism(LIGHT, outline, -0.016, 0.012, caps=(True, False))
     m.frustum(LIGHT, outline, inset(outline, 0.008), 0.012, 0.020)
     m.prism(LIGHT, inset(outline, 0.008), 0.020, 0.020, caps=(False, True))
-    # The seam around it and the slot of the front.
-    m.box(LIGHT_SHADE, [-0.040, -0.003, -0.086], [0.0465, -0.0015, 0.086])
-    m.box(DARK, [0.0455, -0.008, -0.028], [0.0475, 0.004, 0.028])
-    # The pivots of the arms on its front corners.
-    for side in (-1, 1):
-        m.box(DARK, [0.020, -0.012, min(side * 0.070, side * 0.086)], [0.040, 0.009, max(side * 0.070, side * 0.086)])
+    # The seam around it, just proud of its sides, and the slot of the front.
+    m.prism(LIGHT_SHADE, inset(outline, -0.0006), -0.0035, -0.0015, caps=(False, False))
+    m.box(DARK, [0.0455, -0.008, -0.026], [0.0468, 0.004, 0.026])
     return m
 
 
+def path_outline(points, width):
+    """The two sides of a bar `width` wide along `points` (x, z), mitred at the bends."""
+    left, right = [], []
+    count = len(points)
+    for i, (x, z) in enumerate(points):
+        normals = []
+        for a, b in ((i - 1, i), (i, i + 1)):
+            if 0 <= a and b < count:
+                dx, dz = points[b][0] - points[a][0], points[b][1] - points[a][1]
+                length = math.hypot(dx, dz) or 1.0
+                normals.append((-dz / length, dx / length))
+        nx, nz = sum(n[0] for n in normals), sum(n[1] for n in normals)
+        length = math.hypot(nx, nz) or 1.0
+        nx, nz = nx / length, nz / length
+        reach = width / 2 / max(0.5, nx * normals[0][0] + nz * normals[0][1])
+        left.append((x + nx * reach, z + nz * reach))
+        right.append((x - nx * reach, z - nz * reach))
+    return left, right
+
+
 def bar(m, color, points, width, y0, y1):
-    """A flat bar along `points` (x, z), `width` wide, from y0 to y1."""
-    for (ax, az), (bx, bz) in zip(points, points[1:]):
-        dx, dz = bx - ax, bz - az
-        length = math.hypot(dx, dz) or 1.0
-        nx, nz = -dz / length * width / 2, dx / length * width / 2
-        outline = [(ax - nx, az - nz), (bx - nx, bz - nz), (bx + nx, bz + nz), (ax + nx, az + nz)]
-        m.prism(color, outline, y0, y1)
+    """A flat bar along `points` (x, z), `width` wide, from y0 to y1: one solid, no inner faces."""
+    left, right = path_outline(points, width)
+    for i in range(len(points) - 1):
+        quad = [left[i], left[i + 1], right[i + 1], right[i]]
+        m.quad(color, *[[x, y1, z] for x, z in quad])
+        m.quad(color, *[[x, y0, z] for x, z in reversed(quad)])
+        for (ax, az), (bx, bz) in ((left[i], left[i + 1]), (right[i + 1], right[i])):
+            m.quad(color, [ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az])
+    for (ax, az), (bx, bz) in ((right[0], left[0]), (left[-1], right[-1])):
+        m.quad(color, [ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az])
+
+
+# The arm's pad faces the middle line from this far: a little inside the gyro's stem (about
+# 4.5 mm thick there), so that the closed hands clamp it.
+PAD_INNER = 0.0042
 
 
 def arm(side):
     """One arm, `side` -1 for the left (negative z), seen from the pivot on the spine's axis.
 
-    It leaves the shoulder's front corner, bends in towards the middle and ends in its hand, whose
-    pad closes on the middle line (z = 0) when the arms are shut, where the held gyro stands.
+    It leaves the shoulder's front corner, bends in towards the middle and ends in its flat black
+    claw, whose pad closes on the middle line (z = 0) when the arms are shut, at the height of the
+    held object (the arm's y = 0 is 6 mm above the HeldObject node, the top of a held gyro's
+    stem), where the held gyro stands.
     """
     m = Mesh()
-    path = [(0.028, -0.075), (0.072, -0.068), (0.098, -0.036), (0.122, -0.026)]
-    path = [(x, z * -side) if side > 0 else (x, z) for x, z in path]
-    bar(m, DARK, path, 0.012, -0.005, 0.005)
+    flip = (lambda points: [(x, z) for x, z in points]) if side < 0 else \
+        (lambda points: [(x, -z) for x, z in points])
+    bar(m, ARM, flip([(0.020, -0.074), (0.068, -0.069), (0.098, -0.034), (0.118, -0.020)]),
+        0.017, -0.0055, 0.0055)
     # The parallel link under the main bar.
-    link = [(0.040, -0.064), (0.096, -0.044)]
-    link = [(x, z * -side) if side > 0 else (x, z) for x, z in link]
-    bar(m, MID, link, 0.006, -0.009, -0.005)
-    # The hand: a block and its black pad facing the other hand.
-    z_outer, z_inner = (-0.026, -0.006) if side < 0 else (0.006, 0.026)
-    m.box(DARK, [0.116, -0.008, min(z_outer, z_inner)], [0.150, 0.008, max(z_outer, z_inner)])
-    pad = (-0.006, -0.002) if side < 0 else (0.002, 0.006)
-    m.box(BLACK, [0.118, -0.0065, pad[0]], [0.148, 0.0065, pad[1]])
+    bar(m, ARM_LINK, flip([(0.036, -0.063), (0.094, -0.043)]), 0.009, -0.0100, -0.0035)
+    # The claw: a flat black plate, and its pad standing against the other claw's.
+    claw = flip([(0.110, -0.027), (0.142, -0.027), (0.155, -0.011), (0.153, -0.0055),
+                 (0.114, -0.0055), (0.107, -0.014)])
+    if side > 0:
+        claw.reverse()
+    m.prism(HAND, claw, -0.004, 0.004)
+    inner, outer = (-PAD_INNER, -0.0078) if side < 0 else (0.0078, PAD_INNER)
+    m.box(PAD, [0.115, -0.0072, min(inner, outer)], [0.151, 0.0058, max(inner, outer)])
     return m
 
 

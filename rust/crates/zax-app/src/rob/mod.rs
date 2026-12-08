@@ -7,6 +7,7 @@
 //! leave the real one.
 
 pub mod model;
+pub mod raster;
 pub mod view;
 
 use zax_nes::rob::Accessory;
