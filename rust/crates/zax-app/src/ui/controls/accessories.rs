@@ -537,6 +537,10 @@ pub struct CalibrationFlow {
     was_pulled: bool,
     /// Whether the last four corners enclosed nothing: the flow started again.
     pub failed: bool,
+    /// The corners aimed at are those of a 4:3 picture in the middle of the screen, not the
+    /// screen's own: nearer to each other, so that a camera with a narrow view keeps more
+    /// emitters in sight.
+    pub four_three: bool,
 }
 
 impl CalibrationFlow {
@@ -549,6 +553,7 @@ impl CalibrationFlow {
             corners: Vec::new(),
             was_pulled: true,
             failed: false,
+            four_three: false,
         }
     }
 
@@ -588,6 +593,14 @@ impl CalibrationFlow {
         self.failed = calibration.is_none();
         calibration
     }
+}
+
+/// The 4:3 rectangle in the middle of `area` (left, top, width, height), as tall as it: the
+/// corners a calibration on the picture aims at. An area narrower than 4:3 is kept whole.
+#[must_use]
+pub fn four_three_within(area: [f32; 4]) -> [f32; 4] {
+    let width = (area[3] * 4.0 / 3.0).min(area[2]);
+    [area[0] + (area[2] - width) * 0.5, area[1], width, area[3]]
 }
 
 /// The name of the corner `corner` of a calibration.

@@ -1248,6 +1248,15 @@ impl ControlsModel {
         self.calibration = Some(CalibrationFlow::new(slot, device.to_owned()));
     }
 
+    /// "Calibrate on the 4:3 picture": as [`Self::begin_calibration`], the four corners being
+    /// those of a 4:3 picture in the middle of the screen.
+    pub fn begin_calibration_on_picture(&mut self, slot: ZapperSlot, device: &str) {
+        self.begin_calibration(slot, device);
+        if let Some(flow) = &mut self.calibration {
+            flow.four_three = true;
+        }
+    }
+
     /// One frame of the calibration: what the gun reports (`point`), whether its trigger is
     /// held (`pulled`), and the rectangle of the screen whose corners are aimed at. The
     /// calibration found is kept for the gun and the flow ends. Returns whether it ended.

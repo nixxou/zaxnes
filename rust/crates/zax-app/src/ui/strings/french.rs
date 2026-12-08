@@ -2678,6 +2678,8 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("controls.zapper.calibration.pull", "Le pistolet rapporte une position : tire sur le coin."),
     ("controls.zapper.calibration.no_emitters", "La caméra ne suit encore aucun émetteur : vise le milieu de l'écran pour qu'elle voie les quatre une fois. Ensuite, un seul en vue suffit."),
     ("controls.zapper.calibration.ir_legend", "Points : ce que voit la caméra. Cercles : où sont les quatre émetteurs, hors du cadre blanc quand elle ne les voit pas."),
+    ("controls.zapper.calibrate.picture", "Calibrer sur l'image 4:3"),
+    ("controls.zapper.calibrate.picture.help", "Les quatre coins visés sont ceux d'une image 4:3 au milieu de l'écran, au lieu de ceux de l'écran. Ils sont plus proches les uns des autres, donc la caméra garde plus d'émetteurs en vue : pour une manette qui les perd aux coins d'un écran large. La visée couvre toujours tout l'écran."),
     ("controls.zapper.calibration.no_point", "Ce périphérique ne rapporte pas encore de point de l'écran (bouge-le ; une simple souris ne se calibre pas)."),
     ("controls.zapper.calibration.failed", "Ces quatre coins n'entourent rien : recommence. Échap : abandonner."),
     ("controls.zapper.calibration.leave", "Échap, ou View + Menu sur une manette : abandonner."),

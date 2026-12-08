@@ -440,6 +440,51 @@ fn draw_camera_view(
     );
 }
 
+/// The instructions of the calibration screen, in the middle of `display`: the corner to aim at,
+/// whether the device reports a point (`has_point`; a Wii Remote, `is_remote`, says what it
+/// needs otherwise), and how to give up or that the last try `failed`. Returns where they end.
+fn draw_calibration_text(
+    list: &imgui::DrawListMut<'_>,
+    display: [f32; 2],
+    corner: usize,
+    (has_point, is_remote, failed): (bool, bool, bool),
+) -> f32 {
+    let centre = [display[0] * 0.5 - 220.0, display[1] * 0.5 - 30.0];
+    let lines = [
+        (
+            ACCENT,
+            strings::format(
+                &strings::get("controls.zapper.calibration.aim"),
+                &[&accessories::corner_name(corner), &(corner + 1).to_string()],
+            ),
+        ),
+        (
+            WHITE,
+            strings::get(if has_point {
+                "controls.zapper.calibration.pull"
+            } else if is_remote {
+                "controls.zapper.calibration.no_emitters"
+            } else {
+                "controls.zapper.calibration.no_point"
+            }),
+        ),
+        (
+            [0.7, 0.7, 0.7, 1.0],
+            strings::get(if failed {
+                "controls.zapper.calibration.failed"
+            } else {
+                "controls.zapper.calibration.leave"
+            }),
+        ),
+    ];
+    let mut y = centre[1];
+    for (colour, text) in lines {
+        list.add_text([centre[0], y], colour, text);
+        y += 20.0;
+    }
+    y
+}
+
 fn draw_calibration(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     let Some(flow) = model.calibration.as_ref() else {
         return;
@@ -447,6 +492,7 @@ fn draw_calibration(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>)
     let display = ui.io().display_size;
     let corner = flow.corner();
     let failed = flow.failed;
+    let four_three = flow.four_three;
     let device = flow.device.clone();
     let slot = flow.slot;
     // A Wii Remote reports the point its camera aims at; a gun, its own point of the screen.
@@ -480,11 +526,22 @@ fn draw_calibration(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>)
     list.add_rect([0.0, 0.0], display, [0.03, 0.03, 0.05, 0.92])
         .filled(true)
         .build();
+    // The corners aimed at: the screen's, or those of a 4:3 picture in its middle.
+    let [left, top, width, height] = if four_three {
+        accessories::four_three_within([0.0, 0.0, display[0], display[1]])
+    } else {
+        [0.0, 0.0, display[0], display[1]]
+    };
+    let (right, bottom) = (left + width, top + height);
+    if four_three {
+        list.add_rect([left, top], [right, bottom], [0.4, 0.4, 0.4, 1.0])
+            .build();
+    }
     let corners = [
-        ([0.0, 0.0], [CORNER_ARM, CORNER_ARM]),
-        ([display[0], 0.0], [-CORNER_ARM, CORNER_ARM]),
-        (display, [-CORNER_ARM, -CORNER_ARM]),
-        ([0.0, display[1]], [CORNER_ARM, -CORNER_ARM]),
+        ([left, top], [CORNER_ARM, CORNER_ARM]),
+        ([right, top], [-CORNER_ARM, CORNER_ARM]),
+        ([right, bottom], [-CORNER_ARM, -CORNER_ARM]),
+        ([left, bottom], [CORNER_ARM, -CORNER_ARM]),
     ];
     for (index, (at, inwards)) in corners.into_iter().enumerate() {
         let (colour, width) = if index == corner {
@@ -495,39 +552,8 @@ fn draw_calibration(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>)
         line(&list, at, [at[0] + inwards[0], at[1]], colour, width);
         line(&list, at, [at[0], at[1] + inwards[1]], colour, width);
     }
-    let centre = [display[0] * 0.5 - 220.0, display[1] * 0.5 - 30.0];
-    let lines = [
-        (
-            ACCENT,
-            strings::format(
-                &strings::get("controls.zapper.calibration.aim"),
-                &[&accessories::corner_name(corner), &(corner + 1).to_string()],
-            ),
-        ),
-        (
-            WHITE,
-            strings::get(if state.absolute.is_some() {
-                "controls.zapper.calibration.pull"
-            } else if is_remote {
-                "controls.zapper.calibration.no_emitters"
-            } else {
-                "controls.zapper.calibration.no_point"
-            }),
-        ),
-        (
-            [0.7, 0.7, 0.7, 1.0],
-            strings::get(if failed {
-                "controls.zapper.calibration.failed"
-            } else {
-                "controls.zapper.calibration.leave"
-            }),
-        ),
-    ];
-    let mut y = centre[1];
-    for (colour, text) in lines {
-        list.add_text([centre[0], y], colour, text);
-        y += 20.0;
-    }
+    let has_point = state.absolute.is_some();
+    let y = draw_calibration_text(&list, display, corner, (has_point, is_remote, failed));
     if let Some(view) = &ir_view {
         draw_camera_view(&list, [display[0] * 0.5, y + 16.0], view);
     }
@@ -536,6 +562,11 @@ fn draw_calibration(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>)
     let target = frame
         .window_rect
         .unwrap_or([0.0, 0.0, display[0], display[1]]);
+    let target = if four_three {
+        accessories::four_three_within(target)
+    } else {
+        target
+    };
     let pulled = state.buttons & BUTTON_LEFT != 0;
     let done = frame
         .input

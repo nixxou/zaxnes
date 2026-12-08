@@ -31,6 +31,7 @@ struct Asked {
     detect: bool,
     cancel_detection: bool,
     calibrate: bool,
+    calibrate_picture: bool,
     guide: bool,
     forget_calibration: bool,
     test: bool,
@@ -304,6 +305,7 @@ fn draw_mouse(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     }
     // Neither a calibration nor an aim test: a mouse reports how far it moved.
     asked.calibrate = false;
+    asked.calibrate_picture = false;
     asked.forget_calibration = false;
     carry_out(model, frame, slot, &config, asked);
 }
@@ -460,6 +462,9 @@ fn carry_out(
     if asked.calibrate {
         model.begin_calibration(slot, config.calibration_key());
     }
+    if asked.calibrate_picture {
+        model.begin_calibration_on_picture(slot, config.calibration_key());
+    }
     if asked.guide {
         model.begin_emitter_guide(config.ir_layout);
     }
@@ -610,6 +615,13 @@ fn draw_remote(ui: &Ui, config: &mut ZapperConfig, frame: &UiFrame<'_>, asked: &
         &mut config.ir_smoothing,
     );
     asked.calibrate = ui.button(strings::get("controls.zapper.calibrate"));
+    ui.same_line();
+    // The corners of a 4:3 picture: nearer, for a camera that loses the emitters at the
+    // screen's own corners.
+    asked.calibrate_picture = ui.button(strings::get("controls.zapper.calibrate.picture"));
+    if ui.is_item_hovered() {
+        ui.tooltip_text(strings::get("controls.zapper.calibrate.picture.help"));
+    }
     ui.same_line();
     if frame
         .input
