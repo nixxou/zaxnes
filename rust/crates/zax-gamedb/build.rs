@@ -244,6 +244,8 @@ fn expansions(source: &Path, code: &mut String) -> std::io::Result<()> {
             "zapper" => "ZapperPort2",
             "zappers" => "TwoZappers",
             "hypershot" => "HyperShot",
+            "fourscore" => "FourScore",
+            "famicom4" => "FamicomFourPlayers",
             other => {
                 return Err(bad(format!(
                     "gamedb_expansion.csv: {crc:08X}: unknown device {other}"

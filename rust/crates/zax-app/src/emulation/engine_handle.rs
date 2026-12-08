@@ -1250,6 +1250,15 @@ impl EngineHandle {
         }
     }
 
+    /// Plugs the adapter for players three and four and gives their pads (player three in the
+    /// low byte); ignored on an engine without one.
+    pub fn set_extra_players(&mut self, multitap: zax_nes::input::Multitap, word: u16) {
+        if let Some(core) = self.zaxnes_mut() {
+            core.set_multitap(multitap);
+            core.set_extra_pads(word);
+        }
+    }
+
     /// Where the Zapper is aimed, asked once a frame; ignored on an engine without one, whose
     /// ports only ever hold a pad.
     pub fn set_zapper_position_source(&mut self, source: Option<ZapperPositionSource>) {

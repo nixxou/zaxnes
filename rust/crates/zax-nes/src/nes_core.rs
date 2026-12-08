@@ -698,6 +698,18 @@ impl NesCore {
         self.bus.input_mut().set_hyper_shot(plugged);
     }
 
+    /// Plugs the adapter for players three and four, or takes it away
+    /// ([`InputPorts::set_multitap`](crate::InputPorts::set_multitap)).
+    pub fn set_multitap(&mut self, multitap: crate::input::Multitap) {
+        self.bus.input_mut().set_multitap(multitap);
+    }
+
+    /// Gives the pads of players three (low byte) and four (high byte) for the frames to come
+    /// ([`InputPorts::set_extra_pads`](crate::InputPorts::set_extra_pads)).
+    pub fn set_extra_pads(&mut self, word: u16) {
+        self.bus.input_mut().set_extra_pads(word);
+    }
+
     /// Registers the source of the Zapper's aimed position (REQ-CORE-060).
     pub fn set_zapper_position_source(&mut self, source: Option<ZapperPositionSource>) {
         self.zapper_position_source = source;

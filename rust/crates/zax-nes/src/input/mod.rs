@@ -37,6 +37,21 @@ impl ZapperPosition {
     }
 }
 
+/// The adapter that brings players three and four to the two ports.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Multitap {
+    /// None: two players.
+    #[default]
+    None,
+    /// The NES Four Score or Satellite: on D0 of each port, the port's own pad, then the pad
+    /// of player three (`$4016`) or four (`$4017`), then a signature of eight bits (nesdev,
+    /// "Four Score": `$4016` answers 0,0,0,1,0,0,0,0 and `$4017` 0,0,1,0,0,0,0,0), then ones.
+    FourScore,
+    /// The Famicom's four players adapter in its simple protocol: the pads of players three
+    /// and four on D1 of `$4016` and of `$4017`, beside those of players one and two on D0.
+    Famicom,
+}
+
 /// The two controller ports at $4016 and $4017 (REQ-CORE-022).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InputPorts {
@@ -61,6 +76,16 @@ pub struct InputPorts {
     /// player one's buttons, so D1 answers what D0 does. Configuration set by the host, like
     /// [`Self::types`], and outside the savestate.
     hyper_shot: bool,
+    /// The adapter for players three and four. Configuration set by the host, like
+    /// [`Self::types`], and outside the savestate.
+    multitap: Multitap,
+    /// The pads of players three (low byte) and four (high byte), given by the host beside the
+    /// input word, which holds two players. Outside the savestate, as is what the registers
+    /// took of it ([`Self::extra_shift`]): a state loaded between a strobe and its reads
+    /// answers no button of players three and four until the next strobe.
+    extra_word: u16,
+    /// What the strobe latched of [`Self::extra_word`], by port.
+    extra_shift: [u8; Self::PORT_COUNT],
     /// The VS. System of the image loaded, or `None` for a NES image — which is **every** image
     /// as far as the paths above are concerned, this field being read only by the `$4016` and
     /// `$4017` arms of `NesBus::read_io_register`, which are `#[cold]` and out of line.
@@ -96,6 +121,9 @@ impl InputPorts {
             reload_at: 0,
             outputs: 0,
             hyper_shot: false,
+            multitap: Multitap::None,
+            extra_word: 0,
+            extra_shift: [0; Self::PORT_COUNT],
             #[cfg(feature = "board-vs-system")]
             vs: None,
         }
@@ -131,6 +159,28 @@ impl InputPorts {
     #[must_use]
     pub const fn hyper_shot(&self) -> bool {
         self.hyper_shot
+    }
+
+    /// Plugs the adapter for players three and four, or takes it away.
+    pub const fn set_multitap(&mut self, multitap: Multitap) {
+        self.multitap = multitap;
+    }
+
+    /// The adapter for players three and four.
+    #[must_use]
+    pub const fn multitap(&self) -> Multitap {
+        self.multitap
+    }
+
+    /// Gives the pads of players three (low byte) and four (high byte), in a pad's order: the
+    /// registers take them at the next strobe, or at once while the strobe is held.
+    pub fn set_extra_pads(&mut self, word: u16) {
+        if self.extra_word != word {
+            self.extra_word = word;
+            if self.strobe {
+                self.extra_shift = word.to_le_bytes();
+            }
+        }
     }
 
     /// The input word of the current frame: port 0 in the low byte, port 1 in the high byte.
@@ -290,15 +340,45 @@ impl InputPorts {
             return value;
         }
 
+        // The adapters for four players are not a cabinet's.
+        #[cfg(feature = "board-vs-system")]
+        let multitap = if self.vs.is_some() {
+            Multitap::None
+        } else {
+            self.multitap
+        };
+        #[cfg(not(feature = "board-vs-system"))]
+        let multitap = self.multitap;
+
+        let count = self.shift_count[port];
         let bit = if self.strobe {
             // Reads taken while the strobe is high always show button A.
-            self.shift[port] & 0x01
-        } else if self.shift_count[port] >= 8 {
-            // The ninth read and the ones after it return 1 on an official controller
-            // (REQ-CORE-022, notes).
-            1
+            let mut bit = self.shift[port] & 0x01;
+            if multitap == Multitap::Famicom {
+                bit |= (self.extra_shift[port] & 0x01) << 1;
+            }
+            bit
+        } else if count >= 8 {
+            match multitap {
+                // The pad of player three or four, then the signature, then ones.
+                Multitap::FourScore if count < 24 => {
+                    self.shift_count[port] += 1;
+                    if count < 16 {
+                        (self.extra_shift[port] >> (count - 8)) & 0x01
+                    } else {
+                        u8::from(count == if port == 0 { 19 } else { 18 })
+                    }
+                }
+                Multitap::Famicom => 0x03,
+                // The ninth read and the ones after it return 1 on an official controller
+                // (REQ-CORE-022, notes).
+                _ => 1,
+            }
         } else {
-            let bit = self.shift[port] & 0x01;
+            let mut bit = self.shift[port] & 0x01;
+            if multitap == Multitap::Famicom {
+                bit |= ((self.extra_shift[port] >> count) & 0x01) << 1;
+            }
             self.shift[port] >>= 1;
             self.shift_count[port] += 1;
             bit
@@ -314,7 +394,11 @@ impl InputPorts {
         }
 
         // A Bandai Hyper Shot's own buttons are read on D1 of `$4016`, in a pad's order.
-        let gun = if port == 0 && self.hyper_shot { bit << 1 } else { 0 };
+        let gun = if port == 0 && self.hyper_shot {
+            (bit & 0x01) << 1
+        } else {
+            0
+        };
         bit | gun | (open_bus & 0xE0)
     }
 
@@ -392,6 +476,8 @@ impl InputPorts {
         self.strobe = false;
         self.reload_at = 0;
         self.outputs = 0;
+        self.extra_word = 0;
+        self.extra_shift = [0; Self::PORT_COUNT];
         self.shift = [0; Self::PORT_COUNT];
         self.shift_count = [0; Self::PORT_COUNT];
         self.zapper = [ZapperPosition::OFF_SCREEN; Self::PORT_COUNT];
@@ -402,6 +488,7 @@ impl InputPorts {
             self.shift[port] = self.port_byte(port);
             self.shift_count[port] = 0;
         }
+        self.extra_shift = self.extra_word.to_le_bytes();
     }
 }
 

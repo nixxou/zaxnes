@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use common::{loaded_core, machine_with, minimal, minimal_rom};
 use zax_nes::cpu::CpuBus;
-use zax_nes::input::{ControllerPortType, InputPorts};
+use zax_nes::input::{ControllerPortType, InputPorts, Multitap};
 use zax_nes::{nes_colors, NesCore, ZapperPosition};
 
 fn controller_reader_program() -> Vec<u8> {
@@ -304,4 +304,56 @@ fn a_hyper_shot_answers_its_buttons_on_d1_of_4016() {
     // It stays plugged through a reset, as the devices of the ports do.
     ports.reset();
     assert!(ports.hyper_shot());
+}
+
+/// Strobes the ports, then reads `count` times on `port`.
+fn strobed(ports: &mut InputPorts, port: usize, count: usize) -> Vec<u8> {
+    ports.write(1, 10);
+    ports.write(0, 14);
+    (0..count).map(|_| read(ports, port, 0x00, false)).collect()
+}
+
+/// The Four Score: each port answers its own pad, then the pad of player three or four, then
+/// its signature, then ones.
+#[test]
+fn a_four_score_answers_four_pads_and_its_signature() {
+    let mut ports = InputPorts::new();
+    ports.set_multitap(Multitap::FourScore);
+    // Player one: A. Player two: B. Player three: Start. Player four: Right.
+    ports.begin_frame(0x0201);
+    ports.set_extra_pads(0x8008);
+    let mut one = vec![1, 0, 0, 0, 0, 0, 0, 0];
+    one.extend([0, 0, 0, 1, 0, 0, 0, 0]);
+    one.extend([0, 0, 0, 1, 0, 0, 0, 0]);
+    one.extend([1, 1]);
+    assert_eq!(one, strobed(&mut ports, 0, 26));
+    let mut two = vec![0, 1, 0, 0, 0, 0, 0, 0];
+    two.extend([0, 0, 0, 0, 0, 0, 0, 1]);
+    two.extend([0, 0, 1, 0, 0, 0, 0, 0]);
+    two.extend([1, 1]);
+    assert_eq!(two, strobed(&mut ports, 1, 26));
+    // Without the adapter the ninth read is a one, as before.
+    ports.set_multitap(Multitap::None);
+    assert_eq!(vec![1, 0, 0, 0, 0, 0, 0, 0, 1, 1], strobed(&mut ports, 0, 10));
+}
+
+/// The Famicom's adapter: players three and four on D1 of the two ports, beside players one
+/// and two on D0.
+#[test]
+fn the_famicom_adapter_answers_players_three_and_four_on_d1() {
+    let mut ports = InputPorts::new();
+    ports.set_multitap(Multitap::Famicom);
+    assert_eq!(Multitap::Famicom, ports.multitap());
+    ports.begin_frame(0x0201);
+    ports.set_extra_pads(0x8009);
+    // Player one's A with player three's A and Start.
+    assert_eq!(vec![3, 0, 0, 2, 0, 0, 0, 0, 3], strobed(&mut ports, 0, 9));
+    // Player two's B with player four's Right.
+    assert_eq!(vec![0, 1, 0, 0, 0, 0, 0, 2, 3], strobed(&mut ports, 1, 9));
+    // While the strobe is held, both lines show their button A.
+    ports.write(1, 20);
+    assert_eq!(3, read(&mut ports, 0, 0x00, false));
+    // Pads given while it is held are taken at once.
+    ports.set_extra_pads(0x0000);
+    assert_eq!(1, read(&mut ports, 0, 0x00, false));
 }

@@ -112,6 +112,10 @@ pub enum Expansion {
     /// A Bandai Hyper Shot (`$0A`): a Zapper on port 2 with buttons of its own, read on the
     /// Famicom's expansion port.
     HyperShot,
+    /// The NES Four Score or Satellite (`$02`): four controllers.
+    FourScore,
+    /// The Famicom's four players adapter, simple protocol (`$03`): four controllers.
+    FamicomFourPlayers,
 }
 
 impl Expansion {
@@ -119,7 +123,7 @@ impl Expansion {
     #[must_use]
     pub const fn zappers(self) -> [bool; 2] {
         match self {
-            Self::Controllers => [false, false],
+            Self::Controllers | Self::FourScore | Self::FamicomFourPlayers => [false, false],
             Self::ZapperPort2 | Self::HyperShot => [false, true],
             Self::TwoZappers => [true, true],
         }
@@ -379,6 +383,15 @@ mod tests {
         assert!(tables::EXPANSIONS
             .iter()
             .all(|(_, expansion)| *expansion != Expansion::Controllers));
+        // Four players: the NES adapter for a NES image, the Famicom's for a Japanese one.
+        let adapters = |wanted: Expansion| {
+            tables::EXPANSIONS
+                .iter()
+                .filter(|(_, expansion)| *expansion == wanted)
+                .count()
+        };
+        assert!(adapters(Expansion::FourScore) > 10);
+        assert!(adapters(Expansion::FamicomFourPlayers) > 5);
     }
 
     #[test]

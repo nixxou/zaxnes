@@ -207,7 +207,10 @@ pub fn resolve(inputs: &PortInputs) -> PortPlan {
             None => [None, None],
         },
         PortSource::Database => match inputs.expansion {
-            Expansion::Controllers => [None, None],
+            // An adapter for four players leaves the two ports their controllers.
+            Expansion::Controllers | Expansion::FourScore | Expansion::FamicomFourPlayers => {
+                [None, None]
+            }
             // A Bandai Hyper Shot is a Zapper as far as the ports go: the host tells the core
             // which gun it is.
             Expansion::ZapperPort2 | Expansion::HyperShot => {
