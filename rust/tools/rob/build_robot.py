@@ -17,17 +17,20 @@ import math
 import sys
 
 # Colours of the real robot (NES grey version).
-LIGHT = [0.80, 0.79, 0.76, 1.0]
-LIGHT_SHADE = [0.70, 0.69, 0.66, 1.0]
+LIGHT = [0.71, 0.69, 0.63, 1.0]
+LIGHT_SHADE = [0.62, 0.60, 0.55, 1.0]
+SEAM = [0.47, 0.46, 0.43, 1.0]
+SKIRT = [0.40, 0.39, 0.37, 1.0]
 MID = [0.52, 0.52, 0.54, 1.0]
 DARK = [0.36, 0.36, 0.39, 1.0]
 GROOVE = [0.56, 0.56, 0.55, 1.0]
 BLACK = [0.08, 0.08, 0.09, 1.0]
 RIM = [0.30, 0.30, 0.33, 1.0]
 GLASS = [0.10, 0.12, 0.17, 1.0]
-LABEL = [0.46, 0.15, 0.16, 1.0]
-ARM = [0.62, 0.62, 0.63, 1.0]
-ARM_LINK = [0.50, 0.50, 0.52, 1.0]
+VISOR_EDGE = [0.19, 0.19, 0.21, 1.0]
+HIGHLIGHT = [0.40, 0.40, 0.43, 1.0]
+ARM = [0.47, 0.47, 0.49, 1.0]
+PIN = [0.30, 0.30, 0.32, 1.0]
 HAND = [0.09, 0.09, 0.10, 1.0]
 PAD = [0.14, 0.14, 0.15, 1.0]
 
@@ -152,14 +155,14 @@ def base_and_head():
     m = Mesh()
     # The base: a dark plinth, the light body with a bevelled top, the turntable.
     plinth = cut_rect(-0.098, 0.100, -0.112, 0.112, 0.045)
-    m.prism(MID, plinth, 0.0025, 0.012)
+    m.prism(SKIRT, plinth, 0.0025, 0.012)
     body = inset(plinth, 0.003)
     m.prism(LIGHT, body, 0.012, 0.040, caps=(False, False))
     top = inset(body, 0.012)
     m.frustum(LIGHT, body, top, 0.040, 0.050)
     m.prism(LIGHT, top, 0.050, 0.052, caps=(False, True))
-    # The feet notches of the real base: dark slots around the body.
-    for angle in range(0, 360, 45):
+    # The feet notches of the real base: dark slots around the body, none on its front.
+    for angle in range(45, 315, 45):
         a = math.radians(angle + 22.5)
         r = 0.103
         cx, cz = r * math.cos(a), r * math.sin(a)
@@ -167,9 +170,6 @@ def base_and_head():
         nx, nz = math.cos(a) * 0.002, math.sin(a) * 0.002
         m.quad(DARK, [cx - tx + nx, 0.018, cz - tz + nz], [cx + tx + nx, 0.018, cz + tz + nz],
                [cx + tx + nx, 0.034, cz + tz + nz], [cx - tx + nx, 0.034, cz - tz + nz])
-    # The label on the front, nearly flush with the body's front face.
-    front = max(x for x, _ in body)
-    m.box(LABEL, [front - 0.0006, 0.022, -0.030], [front + 0.0004, 0.027, 0.030])
     # The turntable and the collar the spine turns in.
     m.prism(LIGHT_SHADE, circle(0, 0, 0.050), 0.052, 0.057)
     m.prism(LIGHT, circle(0, 0, 0.030, 24), 0.057, 0.074)
@@ -181,7 +181,10 @@ def base_and_head():
     m.prism(LIGHT, inset(head, 0.006), 0.2405, 0.2405, caps=(False, True))
     # The visor: a black hood on the head's front, a little narrower than the head, tapering
     # forward, with its two round lenses and the grille between them.
-    m.frustum_x(BLACK, 0.043, 0.057, (0.196, 0.232, -0.042, 0.042), (0.198, 0.230, -0.040, 0.040))
+    m.frustum_x(VISOR_EDGE, 0.043, 0.057, (0.196, 0.232, -0.042, 0.042), (0.198, 0.230, -0.040, 0.040),
+                front_color=BLACK)
+    # A gloss highlight along the top of the visor's face.
+    m.box(HIGHLIGHT, [0.0566, 0.2272, -0.037], [0.0574, 0.2284, 0.037])
     for side in (-1, 1):
         m.cylinder_x(RIM, (0.214, side * 0.0195), 0.0130, 0.0565, 0.0590, segments=28)
         m.cylinder_x(GLASS, (0.214, side * 0.0195), 0.0105, 0.0585, 0.0600, segments=28)
@@ -198,9 +201,13 @@ def base_and_head():
 
 
 def spine():
-    """The column that turns and carries the shoulders: a plain square post."""
+    """The column that turns and carries the shoulders: a square post with strong horizontal ribs
+    all along it (rings a little wider than the post, never flush with its ends)."""
     m = Mesh()
-    m.box(LIGHT, [-0.014, -0.080, -0.015], [0.014, 0.080, 0.015])
+    m.box(LIGHT, [-0.012, -0.080, -0.013], [0.012, 0.080, 0.013])
+    for k in range(26):
+        y = -0.0775 + k * 0.006
+        m.box(LIGHT_SHADE, [-0.0136, y, -0.0146], [0.0136, y + 0.003, 0.0146])
     return m
 
 
@@ -212,8 +219,7 @@ def shoulders():
     m.frustum(LIGHT, outline, inset(outline, 0.008), 0.012, 0.020)
     m.prism(LIGHT, inset(outline, 0.008), 0.020, 0.020, caps=(False, True))
     # The seam around it, just proud of its sides, and the slot of the front.
-    m.prism(LIGHT_SHADE, inset(outline, -0.0006), -0.0035, -0.0015, caps=(False, False))
-    m.box(DARK, [0.0455, -0.008, -0.026], [0.0468, 0.004, 0.026])
+    m.prism(SEAM, inset(outline, -0.0006), -0.0035, -0.0015, caps=(False, False))
     return m
 
 
@@ -266,10 +272,15 @@ def arm(side):
     m = Mesh()
     flip = (lambda points: [(x, z) for x, z in points]) if side < 0 else \
         (lambda points: [(x, -z) for x, z in points])
-    bar(m, ARM, flip([(0.020, -0.074), (0.068, -0.069), (0.098, -0.034), (0.118, -0.020)]),
-        0.017, -0.0055, 0.0055)
-    # The parallel link under the main bar.
-    bar(m, ARM_LINK, flip([(0.036, -0.063), (0.094, -0.043)]), 0.009, -0.0100, -0.0035)
+    # Two parallel bars, a parallelogram linkage as on the real robot, braced in the middle and
+    # pinned at their ends.
+    centre = [(0.020, -0.074), (0.068, -0.069), (0.098, -0.034), (0.118, -0.020)]
+    rails = path_outline(centre, 0.019)
+    for rail in rails:
+        bar(m, ARM, flip(rail), 0.0075, -0.0065, 0.0065)
+        for x, z in flip(rail)[1:]:
+            m.prism(PIN, circle(x, z, 0.003, 12), -0.0078, 0.0078)
+    bar(m, ARM, flip([rails[0][1], rails[1][1]]), 0.006, -0.0045, 0.0045)
     # The claw: a flat black plate, and its pad standing against the other claw's.
     claw = flip([(0.110, -0.027), (0.142, -0.027), (0.155, -0.011), (0.153, -0.0055),
                  (0.114, -0.0055), (0.107, -0.014)])

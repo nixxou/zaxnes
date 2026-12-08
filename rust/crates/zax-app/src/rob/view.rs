@@ -35,6 +35,8 @@ const SHOWN_SPIN: f32 = 6.0;
 
 /// Where the light comes from: Robert's two lights, and a little from the eye.
 const LIGHTS: [[f32; 3]; 2] = [[0.5, 0.707, 0.5], [-0.5, 0.707, -0.5]];
+/// The height under which a face gets darker towards the table, in metres.
+const GROUND_SHADOW: f32 = 0.05;
 
 /// The rectangle of the window the robot is drawn in, in interface points.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -578,6 +580,8 @@ fn add_surfaces(
                         .map(|l| dot(normal, normalize(*l)).max(0.0))
                         .sum::<f32>()
                 + 0.22 * dot(normal, to_eye).max(0.0);
+            // A little darker near the table, as the light it gets is partly blocked there.
+            let light = light * (0.8 + 0.2 * centre[1] / GROUND_SHADOW).clamp(0.8, 1.0);
             let base = std::array::from_fn::<f32, 4, _>(|k| look.color[k] * triangle.tint[k]);
             let mut color = [
                 (base[0] * light).min(1.0),
