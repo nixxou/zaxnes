@@ -253,6 +253,8 @@ fn expansions(source: &Path, code: &mut String) -> std::io::Result<()> {
             "vaus" => "VausNes",
             "vaus_famicom" => "VausFamicom",
             "snesmouse" => "SnesMouse",
+            "rob_gyro" => "RobGyro",
+            "rob_block" => "RobBlock",
             other => {
                 return Err(bad(format!(
                     "gamedb_expansion.csv: {crc:08X}: unknown device {other}"

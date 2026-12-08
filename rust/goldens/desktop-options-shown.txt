@@ -112,6 +112,14 @@ video.hd_pack_2d
 video.bezel
 video.bezel_3d
 video.bezel_rim
+video.rob
+video.rob_room
+video.rob_tv
+video.rob_tv_screen
+video.rob_room_light
+video.rob_tv_light
+video.rob_flash_light
+video.rob_stem_marker
 video.backend [wgpu]
 video.dynamic_resolution
 video.shader_resolution

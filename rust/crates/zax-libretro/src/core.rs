@@ -1294,6 +1294,7 @@ impl Core {
                 console: None,
                 ports: self.chosen,
                 four_players: None,
+                rob: None,
             },
             vs: self.nes.vs_system().map(zax_nes::vs::VsSystem::wiring),
             expansion: zax_gamedb::expansion(self.data_crc),

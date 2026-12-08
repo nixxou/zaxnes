@@ -426,3 +426,11 @@ up and starts again): to be added once the owner's device is seen; two digital c
 the paddle; the console interface's pages (its Zapper page lists the new tabs as Zappers);
 conflicts between an accessory's controls and the players' are not looked for. Left to check:
 Arkanoid with the mouse and with the owner's device, a mat game, a mouse homebrew (Thwaite).
+
+## R.O.B. as an accessory (2026-12-08)
+
+`rd/rob` merged here (8657971f) and the robot made an accessory: database devices `$1F`/`$2E`,
+general switch `video.rob`, per-game choice (`GamePorts.rob`), its tab in Controls >
+Accessories with the room's options, its line in "This game". Details in
+`docs/rd/ROB-EVALUATION.md`, section 11. Left to check on screen: the tab, the per-game line,
+the robot leaving and coming back during a game.

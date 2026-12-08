@@ -102,6 +102,49 @@ impl ConsoleKind {
     }
 }
 
+/// The set R.O.B. is played with (lot ROB).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum RobSet {
+    /// The gyros, their holders, the spinner and the two trays (Gyromite).
+    Gyro,
+    /// The five blocks and their five trays (Stack-Up).
+    Blocks,
+}
+
+/// What the player chose of R.O.B. for one game: not there, or there with one of its sets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum RobChoice {
+    /// No robot in front of the screen.
+    Off,
+    /// The robot, with this set.
+    With(RobSet),
+}
+
+impl RobChoice {
+    /// Every choice, in the order the interface lists them.
+    pub const ALL: [Self; 3] = [
+        Self::Off,
+        Self::With(RobSet::Gyro),
+        Self::With(RobSet::Blocks),
+    ];
+
+    /// The persisted name.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::With(RobSet::Gyro) => "gyro",
+            Self::With(RobSet::Blocks) => "blocks",
+        }
+    }
+
+    /// The choice of a persisted name.
+    #[must_use]
+    pub fn parse(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|choice| choice.key() == key)
+    }
+}
+
 /// What the player chose for the ports of one game (lot CONTROLLER): each part is `None` while
 /// it is left to the automatic choice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -113,6 +156,9 @@ pub struct GamePorts {
     /// The adapter for players three and four: plugged (`true`) or not (`false`) for this
     /// game whatever the general setting says, `None` to follow it.
     pub four_players: Option<bool>,
+    /// R.O.B. in front of the screen (lot ROB): the player's choice for this game, `None`
+    /// to leave it to the game database and the general setting.
+    pub rob: Option<RobChoice>,
 }
 
 impl GamePorts {
@@ -492,7 +538,7 @@ impl<S: SettingsStorage> GameConfigFile<S> {
 
 impl<S> GameConfigFile<S> {
     /// `gamePorts`: an object per game, named after its data CRC in eight hexadecimal digits,
-    /// holding only what the player chose (`console`, `port1`, `port2`, `fourPlayers`).
+    /// holding only what the player chose (`console`, `port1`, `port2`, `fourPlayers`, `rob`).
     fn ports_node(&self) -> Map<String, Value> {
         let mut games: Vec<&(u32, GamePorts)> = self.game_ports.iter().collect();
         games.sort_by_key(|(crc, _)| *crc);
@@ -511,6 +557,9 @@ impl<S> GameConfigFile<S> {
                 if let Some(plugged) = ports.four_players {
                     let value = if plugged { "on" } else { "off" };
                     node.insert("fourPlayers".to_owned(), Value::from(value));
+                }
+                if let Some(rob) = ports.rob {
+                    node.insert("rob".to_owned(), Value::from(rob.key()));
                 }
                 (format!("{crc:08X}"), Value::Object(node))
             })
@@ -536,6 +585,7 @@ impl<S> GameConfigFile<S> {
                     Some("off") => Some(false),
                     _ => None,
                 },
+                rob: text("rob").and_then(RobChoice::parse),
             };
             self.game_ports.retain(|(known, _)| *known != crc);
             if !ports.is_auto() {

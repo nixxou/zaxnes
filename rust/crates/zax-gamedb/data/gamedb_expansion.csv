@@ -2,10 +2,10 @@
 # (nes20db.xml, NewRisingSun), build 2021-12-25, 10399 games: the images whose
 # Default Expansion Device is a Zapper on port 2 (zapper), two Zappers (zappers)
 # a Bandai Hyper Shot (hypershot) or an adapter for four players (fourscore, famicom4).
-# and the accessories: powerpad_a/b, ftrainer_a/b, vaus, vaus_famicom, snesmouse.
 # data_crc,device,title
 01B87025,zapper,Homebrew\Translations\French\The Adventures of Bayou Billy [GenerationIX].nes
 01BB9F32,snesmouse,Homebrew\NEScape!.nes
+023A5A32,rob_gyro,Licensed Japan\Gyro Set.nes
 023EDD1A,famicom4,Compatibility Hacks\もえろ TwinBee꞉ Cinnamon 博士を救え! (LG25)[m004].nes
 02B60B4B,fourscore,Bootleg Singles\Venus Turbo Game Doctor\(R119) Kings of the Beach꞉ Professional Beach Volleyball.nes
 03281744,famicom4,Multicarts\(YH-414) 4-in-1 Soccer Special 1997.nes
@@ -246,6 +246,7 @@ B133CFA7,zapper,Unlicensed South Korea\Baby Boomer.nes
 B160B666,famicom4,Multicarts\(晶太 JY-072) 1996 Super HiK 4-in-1 - 超級新系列球類風雲組合卡.nes
 B1B16B8A,famicom4,Licensed Japan\Wit's.nes
 B382AEA4,famicom4,Bootleg Singles\Bung Game Doctor\Bomberman II.nes
+B3CC4D26,hypershot,Multicarts\(MGC-002) 2-in-1 Uzi Lightgun.nes
 B4481476,vaus_famicom,Bootleg Singles\Front Fareast Magic Card\(F1122) Arkanoid.nes
 B462718E,fourscore,Unlicensed Elsewhere\Super Sports Challenge (rev1).nes
 B47C4188,famicom4,Bootleg Singles\Front Fareast Magic Card\(F4190) U.S. Championship V'Ball.nes
@@ -304,6 +305,7 @@ DE8FD935,zapper,Licensed North America\To the Earth.nes
 DF180A51,famicom4,Bootleg Singles\Venus Turbo Game Doctor\(R211) Bomberman II.nes
 DF31B364,zapper,Unlicensed Taiwan&Hong Kong\Cobra Mission.nes
 DF3E45D2,zapper,Licensed Japan\Mad City.nes
+DF67DAA1,rob_block,Licensed Japan\Block Set.nes
 E145B441,zapper,Licensed North America\Day Dreamin' Davey.nes
 E18CD9AA,zapper,Bootleg Hacks\Inventor\Shoot Out.nes
 E4A6E151,ftrainer_a,Unreleased\Family Trainer꞉ 来! 来! キョンシーズ - Baby キョンシーのあみだ大冒険.nes

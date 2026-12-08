@@ -557,6 +557,17 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ),
     ("setting.video.bezel_rim", "Rebord du bezel"),
     ("setting.video.bezel_3d", "Bezel en 3D"),
+    ("setting.video.rob", "R.O.B. : avec les jeux faits pour lui"),
+    ("controls.rob", "R.O.B."),
+    ("controls.rob.none", "Absent"),
+    ("controls.rob.gyro", "Kit toupies (Gyromite)"),
+    ("controls.rob.blocks", "Kit blocs (Stack-Up)"),
+    ("controls.rob.intro", "R.O.B. n'est branché sur rien : il est posé devant l'écran, lit les flashs du jeu et appuie sur A et B de la manette 2 avec ses plateaux. Zaxnes le dessine à droite du jeu."),
+    ("controls.rob.enabled", "Poser R.O.B. devant les jeux faits pour lui (Gyromite, Stack-Up)"),
+    ("controls.rob.now", "Ce jeu : {0}."),
+    ("controls.rob.per_game", "Se choisit par jeu dans « Ce jeu »."),
+    ("controls.rob.room", "Sa pièce"),
+    ("controls.rob.help", "Sur le robot : glisser pour tourner autour, molette pour s'approcher ; le gant ramasse une toupie ou un bloc tombé et le repose."),
     ("setting.video.rob_room", "R.O.B. : pièce"),
     ("setting.video.rob_tv", "R.O.B. : télévision"),
     ("setting.video.rob_tv_screen", "R.O.B. : jeu sur la télévision"),
@@ -1074,6 +1085,38 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
          la caméra au repos le montre. Il reste fixe à l'écran quoi que fasse la caméra. Avec \
          un preset de shader Mega Bezel, ses côtés remplissent l'espace à gauche et à droite \
          de la télévision du preset. Réglable pour un seul jeu. Par défaut : désactivé.",
+    ),
+    (
+        "detail.video.rob",
+        "Pose le R.O.B. virtuel devant les jeux faits pour lui (Gyromite, Stack-Up), à droite du jeu. Un jeu peut avoir son propre choix dans Contrôles, Ce jeu.",
+    ),
+    (
+        "detail.video.rob_room",
+        "Le sol et les murs de la pièce où se tient le R.O.B. virtuel. Désactivé : un simple sol sombre, un peu moins coûteux à dessiner.",
+    ),
+    (
+        "detail.video.rob_tv",
+        "Le meuble bas et la télévision que regarde le R.O.B. virtuel, en face de lui dans sa pièce.",
+    ),
+    (
+        "detail.video.rob_tv_screen",
+        "Montre le jeu sur la télévision de la pièce du robot. Il n'est calculé que lorsque cet écran est en vue.",
+    ),
+    (
+        "detail.video.rob_room_light",
+        "La force de la lumière de la pièce du robot : 1 est la force habituelle, 0 ne laisse que la lueur de la télévision.",
+    ),
+    (
+        "detail.video.rob_tv_light",
+        "La force de la lueur de la télévision dans la pièce du robot : 1 est la force habituelle, 0 aucune lueur.",
+    ),
+    (
+        "detail.video.rob_flash_light",
+        "Les flashs que le jeu envoie au robot éclairent sa pièce de la couleur de l'écran. Désactivé : la pièce garde une lumière stable.",
+    ),
+    (
+        "detail.video.rob_stem_marker",
+        "Un point clignotant sous la tige d'une toupie tenue par le robot, pour voir où elle sera posée.",
     ),
     (
         "detail.video.bezel_rim",

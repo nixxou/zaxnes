@@ -364,6 +364,10 @@ pub struct GameSession {
     run_ahead_held_at_zero: bool,
     /// Lot ROB: the robot in front of the screen, for a game that uses it.
     rob: Option<zax_nes::rob::Rob>,
+    /// The set the robot above is played with, and the one the game's image or name asks
+    /// for (`crate::rob::set_for`), which is what stands there until the host says.
+    rob_set: Option<crate::emulation::game_ports::RobSet>,
+    rob_found: Option<crate::emulation::game_ports::RobSet>,
     /// Whether no script names a member that reads or drives the core ([`CORE_MEMBERS`]), so
     /// that the core's frames follow from the inputs alone: a movie's frames may then run without
     /// the scripts (the timeline of a seek). Decided once at profile load.
@@ -565,6 +569,8 @@ impl GameSession {
             run_ahead_forced_to_zero: false,
             run_ahead_held_at_zero: false,
             rob: None,
+            rob_set: None,
+            rob_found: None,
             core_follows_the_inputs: false,
             pipeline: FramePipeline::default(),
             stereo: StereoTracker::default(),
@@ -815,11 +821,14 @@ impl GameSession {
     pub fn load_rom(&mut self, image: &[u8], name: &str) -> RomLoadResult {
         let result = self.core.load_rom(image, name);
         // Lot ROB: switched on with the console, set up for the game.
-        self.rob = if result.success {
-            crate::rob::accessory_for(image, name).map(zax_nes::rob::Rob::new)
+        self.rob_found = if result.success {
+            crate::rob::set_for(image, name)
         } else {
             None
         };
+        self.rob = None;
+        self.rob_set = None;
+        self.set_rob(self.rob_found);
         if let Some(patch) = self.core.builtin_patch() {
             crate::app_log::line(&format!("{name}: built-in patch applied ({patch})."));
         }
@@ -833,6 +842,21 @@ impl GameSession {
     #[must_use]
     pub const fn rob(&self) -> Option<&zax_nes::rob::Rob> {
         self.rob.as_ref()
+    }
+
+    /// Lot ROB: the set the game's image or its name asks the robot for.
+    #[must_use]
+    pub const fn rob_found(&self) -> Option<crate::emulation::game_ports::RobSet> {
+        self.rob_found
+    }
+
+    /// Lot ROB: the robot is put in front of the screen with `set`, or taken away (`None`).
+    /// Nothing happens while that is how things already are: the robot stays as it stands.
+    pub fn set_rob(&mut self, set: Option<crate::emulation::game_ports::RobSet>) {
+        if self.rob_set != set {
+            self.rob_set = set;
+            self.rob = set.map(|set| zax_nes::rob::Rob::new(crate::rob::accessory_of(set)));
+        }
     }
 
     /// Lot ROB: the robot, for the player's hand.

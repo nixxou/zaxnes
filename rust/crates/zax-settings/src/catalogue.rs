@@ -257,6 +257,7 @@ setting_ids! {
     VideoBezel3d => "video.bezel_3d",
     // Lot ROB (owner request, 2026-12-08): the virtual R.O.B.'s room, its television and their
     // light.
+    VideoRobEnabled => "video.rob",
     VideoRobRoom => "video.rob_room",
     VideoRobTv => "video.rob_tv",
     VideoRobTvScreen => "video.rob_tv_screen",

@@ -20,7 +20,7 @@ use zax_platform::input::PadType;
 
 use super::{centre, play, UiFrame, ZaxUi};
 use crate::audio::UiSound;
-use crate::emulation::game_ports::PortDevice;
+use crate::emulation::game_ports::{PortDevice, RobChoice};
 use crate::input::pad_model::FaceLayout;
 use crate::input::port_notices;
 use crate::ui::controls::{
@@ -196,6 +196,7 @@ fn draw_game(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     }
     ui.separator();
     draw_game_four_players(ui, &view, frame);
+    draw_game_rob(ui, frame);
 
     if ui.collapsing_header(strings::get("controls.why"), TreeNodeFlags::empty()) {
         draw_why(ui, &view);
@@ -242,6 +243,38 @@ fn draw_game_four_players(ui: &Ui, view: &GameView, frame: &mut UiFrame<'_>) {
     ui.text(controls::multitap_line(frame.host.game_multitap(general)));
     ui.same_line();
     ui.text_disabled(&view.four_score_reason);
+}
+
+/// R.O.B. for this game (lot ROB): left to Zaxnes, with what that gives, or the player's
+/// choice: not there, or there with one of its two sets.
+fn draw_game_rob(ui: &Ui, frame: &mut UiFrame<'_>) {
+    let chosen = frame.host.game_ports_choice().rob;
+    let auto = strings::format(
+        &strings::get("controls.console.auto"),
+        &[&controls::rob_name(frame.host.game_rob_automatic())],
+    );
+    let name = |choice: Option<RobChoice>| match choice {
+        None => auto.clone(),
+        Some(RobChoice::Off) => controls::rob_name(None),
+        Some(RobChoice::With(set)) => controls::rob_name(Some(set)),
+    };
+    ui.set_next_item_width(COMBO_WIDTH);
+    if let Some(_combo) = ui.begin_combo(strings::get("controls.rob"), name(chosen)) {
+        for choice in std::iter::once(None).chain(RobChoice::ALL.into_iter().map(Some)) {
+            if ui
+                .selectable_config(name(choice))
+                .selected(choice == chosen)
+                .build()
+            {
+                frame.host.set_game_rob(choice);
+                play(frame.host, UiSound::Confirm);
+            }
+        }
+    }
+    if chosen.is_none() {
+        ui.same_line();
+        ui.text_colored(ACCENT, strings::get("controls.auto_badge"));
+    }
 }
 
 /// The console of the game: Auto with what it gives, or the player's choice.

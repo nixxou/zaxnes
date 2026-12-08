@@ -280,6 +280,10 @@ fn the_ports_chosen_for_a_game_are_remembered_by_its_data_crc() {
         ports: [None, Some(PortDevice::Nothing)],
         // The adapter for four players, taken away for this game.
         four_players: Some(false),
+        // R.O.B. with its blocks, for a game the database names no robot for.
+        rob: Some(zax_settings::games::RobChoice::With(
+            zax_settings::games::RobSet::Blocks,
+        )),
     };
     first.set_ports_for(DUCK_HUNT, chosen);
     // The adapter alone is a choice too.
@@ -296,6 +300,7 @@ fn the_ports_chosen_for_a_game_are_remembered_by_its_data_crc() {
             console: None,
             ports: [Some(PortDevice::Zapper), Some(PortDevice::Controller)],
             four_players: None,
+            rob: None,
         },
     );
     assert!(first.is_dirty());

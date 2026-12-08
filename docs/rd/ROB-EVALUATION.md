@@ -215,3 +215,27 @@ abf47c04):
 
 Left (taste only, per the judge): the visor grille is busy, the head reads a little small; the
 arm linkage does not articulate. The accessories are still Robert's.
+
+## 11. An accessory among the others (2026-12-08)
+
+Owner request: `rd/rob` merged into the accessories' branch (`feat/wiimote`), the robot made an
+accessory of its own with its options in its page.
+
+- Game database: the NES 2.0 Default Expansion Device `$1F` (R.O.B. gyro set) and `$2E` (block
+  set) are `zax_gamedb::Expansion::RobGyro` and `RobBlock` (one image each in the 2021-12-25
+  build: Gyromite and Stack-Up). `crate::rob::set_for` (data CRC, then the file's name) is kept
+  for a dump the database does not hold.
+- The robot is in no port: the two controllers stay. `zax_ports::rob(general, inputs)` says
+  whether it stands there and with which set (`RobSet::Gyro`, `Blocks`): the player's choice
+  for the game first (`GamePorts.rob`, `rob` in `games.json`: `off`, `gyro`, `blocks`), else
+  the database while the general setting `video.rob` is on.
+- The host (`game_rob`, `set_game_rob`, `follow_game_rob`) puts the robot in the session or
+  takes it away (`GameSession::set_rob`); a robot whose set does not change stays as it stands.
+- Controls > Accessories > R.O.B.: the general switch, what the game in play has, then the
+  room's options (`video.rob_*`), which left the desktop's video options. Controls > This game:
+  a R.O.B. line (Auto with what it gives, not there, gyro set, block set), part of "back to
+  automatic for this game".
+
+The console interface keeps the robot's options in its 2D picture page, with the new switch;
+it has no per-game line yet. A robot forced on a game not made for it reads that game's
+picture all the same: it moves when the picture happens to hold a valid message.

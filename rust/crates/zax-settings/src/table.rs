@@ -3119,6 +3119,11 @@ fn video_rob(out: &mut Vec<SettingDescriptor>) {
             .with_label(label),
         );
     };
+    switch(
+        out,
+        SettingId::VideoRobEnabled,
+        "R.O.B.: with the games made for it",
+    );
     switch(out, SettingId::VideoRobRoom, "R.O.B.: room");
     switch(out, SettingId::VideoRobTv, "R.O.B.: television");
     switch(out, SettingId::VideoRobTvScreen, "R.O.B.: game on the television");

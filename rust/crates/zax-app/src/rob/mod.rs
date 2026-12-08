@@ -12,25 +12,38 @@ pub mod view;
 
 use zax_nes::rob::Accessory;
 
+use crate::emulation::game_ports::RobSet;
+
 /// The data CRC (`zax_nes::builtin_patches::data_crc`) of Gyromite (World), the ROM also sold
 /// as Robot Gyro.
 const GYROMITE_CRCS: [u32; 1] = [0x023A_5A32];
 /// The data CRC of Stack-Up (World), also sold as Robot Block.
 const STACK_UP_CRCS: [u32; 1] = [0xDF67_DAA1];
 
-/// The robot's set-up for the game of `image` (file `name`), or `None` when the game does not
-/// use the robot. Known dumps by their data CRC; another dump by its file name.
+/// The robot's set for the game of `image` (file `name`), or `None` when the game does not
+/// use the robot. Known dumps by their data CRC; another dump by its file name. The game
+/// database names the known dumps too (`zax_gamedb::Expansion::RobGyro`, `RobBlock`); this is
+/// what is left for a dump it does not hold.
 #[must_use]
-pub fn accessory_for(image: &[u8], name: &str) -> Option<Accessory> {
+pub fn set_for(image: &[u8], name: &str) -> Option<RobSet> {
     let crc = zax_nes::builtin_patches::data_crc(image);
     let name = name.to_ascii_lowercase();
     let named = |words: &[&str]| words.iter().any(|word| name.contains(word));
     if GYROMITE_CRCS.contains(&crc) || named(&["gyromite", "robot gyro"]) {
-        Some(Accessory::gyromite())
+        Some(RobSet::Gyro)
     } else if STACK_UP_CRCS.contains(&crc) || named(&["stack-up", "stack up", "robot block"]) {
-        Some(Accessory::stack_up())
+        Some(RobSet::Blocks)
     } else {
         None
+    }
+}
+
+/// The robot's set-up with `set`.
+#[must_use]
+pub fn accessory_of(set: RobSet) -> Accessory {
+    match set {
+        RobSet::Gyro => Accessory::gyromite(),
+        RobSet::Blocks => Accessory::stack_up(),
     }
 }
 

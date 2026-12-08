@@ -4,6 +4,8 @@
 
 use imgui::{ItemHoveredFlags, TableFlags, Ui};
 use zax_platform::input::raw_mouse::RawMouseInfo;
+use zax_settings::catalogue::SettingId;
+use zax_settings::values::SettingValue;
 
 use super::capture::draw_tag;
 use super::{ACCENT, COMBO_WIDTH};
@@ -55,9 +57,69 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
                 }
             }
         }
+        // Lot ROB: the robot has no control to bind, only its settings.
+        if let Some(_item) = ui.tab_item(strings::get("controls.rob")) {
+            draw_rob(ui, frame);
+        }
     }
     ui.spacing();
     ui.text_disabled(strings::get("controls.accessories.later"));
+}
+
+/// The switches and the strengths of the robot's room, in the order they are shown.
+const ROB_ROOM: [SettingId; 7] = [
+    SettingId::VideoRobRoom,
+    SettingId::VideoRobTv,
+    SettingId::VideoRobTvScreen,
+    SettingId::VideoRobRoomLight,
+    SettingId::VideoRobTvLight,
+    SettingId::VideoRobFlashLight,
+    SettingId::VideoRobStemMarker,
+];
+
+/// Lot ROB: R.O.B.'s page: whether it stands in front of the games made for it, what the game
+/// in play has, then its room and its light (the options `video.rob_*`).
+fn draw_rob(ui: &Ui, frame: &mut UiFrame<'_>) {
+    ui.text_wrapped(strings::get("controls.rob.intro"));
+    ui.spacing();
+    let enabled = strings::get("controls.rob.enabled");
+    draw_rob_setting(ui, frame, SettingId::VideoRobEnabled, &enabled);
+    if frame.host.game_port_plan().is_some() {
+        ui.text(strings::format(
+            &strings::get("controls.rob.now"),
+            &[&crate::ui::controls::rob_name(frame.host.game_rob())],
+        ));
+        ui.same_line();
+        ui.text_disabled(strings::get("controls.rob.per_game"));
+    }
+    ui.separator();
+    ui.text(strings::get("controls.rob.room"));
+    for id in ROB_ROOM {
+        // The options' own names, without the "R.O.B.: " they start with elsewhere.
+        let label = strings::get(&format!("setting.{}", id.key()));
+        let label = label.split_once(": ").map_or(label.as_str(), |(_, rest)| rest);
+        draw_rob_setting(ui, frame, id, label);
+    }
+    ui.spacing();
+    ui.text_disabled(strings::get("controls.rob.help"));
+}
+
+/// One of the robot's settings: a check box, or a strength from 0 to 3.
+fn draw_rob_setting(ui: &Ui, frame: &mut UiFrame<'_>, id: SettingId, label: &str) {
+    let value = frame.host.settings().get(id);
+    let changed = if let SettingValue::Float(mut strength) = value {
+        ui.set_next_item_width(COMBO_WIDTH);
+        ui.slider_config(label, 0.0, 3.0)
+            .display_format("%.1f")
+            .build(&mut strength)
+            .then_some(SettingValue::Float((strength * 10.0).round() / 10.0))
+    } else {
+        let mut on = value.as_bool();
+        ui.checkbox(label, &mut on).then_some(SettingValue::Bool(on))
+    };
+    if let Some(value) = changed {
+        frame.host.update_settings(|model| model.set(id, value));
+    }
 }
 
 /// The side of a sight's picture in the window that chooses one.

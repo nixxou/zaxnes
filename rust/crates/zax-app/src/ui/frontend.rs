@@ -639,8 +639,7 @@ impl ImguiFrontend {
         let shown = self.console_shown();
         let device = self.device;
         let desktop_modal = self.ui.state.is_modal();
-        let bezel = self.bezel_shown();
-        let rob_panel = self.rob_panel();
+        let (bezel, rob_panel) = (self.bezel_shown(), self.rob_panel());
         let sights = self.before_frame(frame);
         let ui = self.context.new_frame();
         // Under the windows: the bezel, then the Zappers' sights (lot CONTROLLER), then the

@@ -214,6 +214,7 @@ const DISPLAY: &[LayoutEntry] = &[
     LayoutEntry::Row(SettingId::VideoBezel3d),
     LayoutEntry::Row(SettingId::VideoBezelRim),
     // Lot ROB (owner request, 2026-12-08): the virtual R.O.B.'s room and its light.
+    LayoutEntry::Row(SettingId::VideoRobEnabled),
     LayoutEntry::Row(SettingId::VideoRobRoom),
     LayoutEntry::Row(SettingId::VideoRobTv),
     LayoutEntry::Row(SettingId::VideoRobTvScreen),

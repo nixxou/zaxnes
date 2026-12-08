@@ -832,6 +832,17 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ),
     ("setting.video.bezel_rim", "Bezel rim"),
     ("setting.video.bezel_3d", "Bezel in 3D"),
+    ("setting.video.rob", "R.O.B.: with the games made for it"),
+    ("controls.rob", "R.O.B."),
+    ("controls.rob.none", "Not there"),
+    ("controls.rob.gyro", "Gyro set (Gyromite)"),
+    ("controls.rob.blocks", "Block set (Stack-Up)"),
+    ("controls.rob.intro", "R.O.B. is plugged into nothing: it stands in front of the screen, reads the game's flashes and presses the second controller's A and B with its trays. Zaxnes draws it on the right of the game."),
+    ("controls.rob.enabled", "Put R.O.B. in front of the games made for it (Gyromite, Stack-Up)"),
+    ("controls.rob.now", "This game: {0}."),
+    ("controls.rob.per_game", "Chosen per game in \"This game\"."),
+    ("controls.rob.room", "Its room"),
+    ("controls.rob.help", "Over the robot: drag to turn around it, wheel to come closer; the glove picks up a fallen gyro or block and puts it back."),
     ("setting.video.rob_room", "R.O.B.: room"),
     ("setting.video.rob_tv", "R.O.B.: television"),
     ("setting.video.rob_tv_screen", "R.O.B.: game on the television"),
@@ -1125,6 +1136,38 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
          at rest shows it. It stays fixed on the screen whatever the camera does. With a Mega \
          Bezel shader preset, its sides fill the room left and right of the preset's \
          television. Can be set for one game. Default: off.",
+    ),
+    (
+        "detail.video.rob",
+        "Puts the virtual R.O.B. in front of the games made for it (Gyromite, Stack-Up), on the right of the game. A game can have its own choice in Controls, This game.",
+    ),
+    (
+        "detail.video.rob_room",
+        "The floor and the walls of the room the virtual R.O.B. stands in. Off: a plain dark floor, which costs a little less to draw.",
+    ),
+    (
+        "detail.video.rob_tv",
+        "The low cabinet and the television the virtual R.O.B. looks at, in front of it in its room.",
+    ),
+    (
+        "detail.video.rob_tv_screen",
+        "Shows the game on the television of the robot's room. It is only computed when that screen is in view.",
+    ),
+    (
+        "detail.video.rob_room_light",
+        "How strong the light of the robot's room is: 1 is the usual strength, 0 leaves the television's glow alone.",
+    ),
+    (
+        "detail.video.rob_tv_light",
+        "How strong the glow of the television is in the robot's room: 1 is the usual strength, 0 none at all.",
+    ),
+    (
+        "detail.video.rob_flash_light",
+        "The flashes the game sends to the robot light its room with the screen's colour. Off: the room keeps a steady light.",
+    ),
+    (
+        "detail.video.rob_stem_marker",
+        "A blinking dot under the stem of a gyro the robot holds, to see where it will be put down.",
     ),
     (
         "detail.video.bezel_rim",

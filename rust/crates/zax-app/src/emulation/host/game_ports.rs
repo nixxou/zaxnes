@@ -8,7 +8,7 @@ use zax_gamedb::Expansion;
 use super::{EmulationHost, GameView};
 use crate::emulation::game_catalog::GameCatalog;
 use crate::emulation::game_ports::{
-    self, ConsoleKind, GamePorts, PortDevice, PortInputs, PortPlan,
+    self, ConsoleKind, GamePorts, PortDevice, PortInputs, PortPlan, RobChoice, RobSet,
 };
 
 /// What the host keeps of the ports of the game in play.
@@ -73,6 +73,54 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         let mut choice = self.game_ports.choice;
         choice.four_players = plugged;
         self.set_game_ports_choice(choice);
+    }
+
+    /// Lot ROB: the player puts R.O.B. in front of the screen for the game in play, with one
+    /// of its sets, takes it away, or leaves it to the game database (`None`).
+    pub fn set_game_rob(&mut self, rob: Option<RobChoice>) {
+        let mut choice = self.game_ports.choice;
+        choice.rob = rob;
+        self.set_game_ports_choice(choice);
+    }
+
+    /// Lot ROB: the set R.O.B. stands with in front of the game in play, none when it is not
+    /// there (or outside a game).
+    #[must_use]
+    pub fn game_rob(&self) -> Option<RobSet> {
+        self.rob_with(self.game_ports.choice.rob)
+    }
+
+    /// Lot ROB: what the game in play has of R.O.B. when the player chooses nothing for it.
+    #[must_use]
+    pub fn game_rob_automatic(&self) -> Option<RobSet> {
+        self.rob_with(None)
+    }
+
+    /// The robot of the game in play were the player's choice for it `player`: that choice,
+    /// else, while the general setting has it, what the game database names, or failing that
+    /// what the game's image or name says.
+    fn rob_with(&self, player: Option<RobChoice>) -> Option<RobSet> {
+        let session = self.session.as_ref()?;
+        let general = self
+            .settings
+            .get(zax_settings::catalogue::SettingId::VideoRobEnabled)
+            .as_bool();
+        let mut inputs = self.game_port_inputs();
+        inputs.player.rob = player;
+        game_ports::rob(general, &inputs).or_else(|| {
+            (general && player.is_none())
+                .then(|| session.rob_found())
+                .flatten()
+        })
+    }
+
+    /// Lot ROB: the robot is put in front of the screen, or taken away, as [`Self::game_rob`]
+    /// has it now. Asked for every frame: the general setting may change during the game.
+    pub fn follow_game_rob(&mut self) {
+        let set = self.game_rob();
+        if let Some(session) = &mut self.session {
+            session.set_rob(set);
+        }
     }
 
     /// "Back to automatic for this game": the player's choice of console and ports is
@@ -195,6 +243,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         if let Some(session) = &mut self.session {
             session.set_port_locks(locks);
         }
+        self.follow_game_rob();
     }
 
     /// What the five sources know of the game in play.

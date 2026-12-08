@@ -23,7 +23,7 @@ use zax_gamedb::Expansion;
 pub use zax_nes::input::{Accessory, Multitap};
 use zax_nes::vs::VsWiring;
 
-pub use zax_settings::games::{ConsoleKind, GamePorts, PortDevice};
+pub use zax_settings::games::{ConsoleKind, GamePorts, PortDevice, RobChoice, RobSet};
 
 /// Where the device of a port, or the console, comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -209,6 +209,23 @@ pub fn accessory(inputs: &PortInputs, plan: &PortPlan) -> Accessory {
     }
 }
 
+/// R.O.B. in front of the screen (lot ROB), and the set it is played with: what the player
+/// chose for this game, else, while `general` (the robot stands with the games made for it),
+/// what the game database names. The robot is in no port: the console's two controllers stay.
+#[must_use]
+pub const fn rob(general: bool, inputs: &PortInputs) -> Option<RobSet> {
+    match inputs.player.rob {
+        Some(RobChoice::Off) => None,
+        Some(RobChoice::With(set)) => Some(set),
+        None if !general => None,
+        None => match inputs.expansion {
+            Expansion::RobGyro => Some(RobSet::Gyro),
+            Expansion::RobBlock => Some(RobSet::Blocks),
+            _ => None,
+        },
+    }
+}
+
 /// What the player wants of the adapter for players three and four.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum FourPlayers {
@@ -297,7 +314,12 @@ pub fn resolve(inputs: &PortInputs) -> PortPlan {
         },
         PortSource::Database => match inputs.expansion {
             // An adapter for four players leaves the two ports their controllers.
-            Expansion::Controllers | Expansion::FourScore | Expansion::FamicomFourPlayers => {
+            // And so does R.O.B., which is in no port.
+            Expansion::Controllers
+            | Expansion::FourScore
+            | Expansion::FamicomFourPlayers
+            | Expansion::RobGyro
+            | Expansion::RobBlock => {
                 [None, None]
             }
             // A Bandai Hyper Shot is a Zapper as far as the ports go: the host tells the core

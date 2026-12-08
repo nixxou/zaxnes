@@ -1019,6 +1019,8 @@ impl Running {
     /// pads while one is plugged, or asked for whatever the game.
     fn follow_four_players(&mut self) -> crate::emulation::game_ports::Multitap {
         use crate::emulation::game_ports::{FourPlayers, Multitap};
+        // Lot ROB: and the robot, there or not as the settings have it now.
+        self.host.follow_game_rob();
         let wish = self.source.bindings().four_players();
         let multitap = self.host.game_multitap(wish);
         // Forced for every game, or for this one.

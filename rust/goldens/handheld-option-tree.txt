@@ -74,6 +74,15 @@ options
       video.bezel_rim
       video.bezel_3d
       row.download_bezels
+    [menu.video.rob]
+      video.rob
+      video.rob_room
+      video.rob_tv
+      video.rob_tv_screen
+      video.rob_room_light
+      video.rob_tv_light
+      video.rob_flash_light
+      video.rob_stem_marker
       row.reset
   page.nes_picture
     row.page_advanced

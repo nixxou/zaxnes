@@ -131,6 +131,11 @@ pub enum Expansion {
     VausFamicom,
     /// The Super NES mouse on port 2 (`$29`).
     SnesMouse,
+    /// R.O.B. in front of the screen with its gyro set (`$1F`, Gyromite): two controllers,
+    /// the robot's trays pressing the second one's buttons.
+    RobGyro,
+    /// R.O.B. with its block set (`$2E`, Stack-Up).
+    RobBlock,
 }
 
 impl Expansion {

@@ -15,6 +15,8 @@ nesdev wiki "NES 2.0"):
     $0F  Arkanoid paddle (NES)     -> vaus
     $10, $11  Arkanoid paddle (Famicom) -> vaus_famicom
     $29  Super NES mouse  -> snesmouse
+    $1F  R.O.B., gyro set -> rob_gyro    the robot in front of the screen (Gyromite)
+    $2E  R.O.B., block set -> rob_block  (Stack-Up)
     $09  Two Zappers      -> zappers     a Zapper on each port
     $0A  Bandai Hyper Shot -> hypershot  a Zapper on port 2 with buttons of its own
 
@@ -44,6 +46,7 @@ DEVICES = {
     2: "fourscore", 3: "famicom4", 8: "zapper", 9: "zappers", 10: "hypershot",
     11: "powerpad_a", 12: "powerpad_b", 13: "ftrainer_a", 14: "ftrainer_b",
     15: "vaus", 16: "vaus_famicom", 17: "vaus_famicom", 41: "snesmouse",
+    31: "rob_gyro", 46: "rob_block",
 }
 
 

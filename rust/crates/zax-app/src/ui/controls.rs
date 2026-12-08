@@ -18,9 +18,7 @@ use self::capture::{CaptureDialog, CaptureTarget, DialogEvent, DialogState};
 use self::shortcuts::Column;
 
 use super::strings;
-use crate::emulation::game_ports::{
-    ConsoleKind, GamePorts, PortDevice, PortNote, PortPlan, PortSource,
-};
+use crate::emulation::game_ports::{ConsoleKind, GamePorts, PortDevice, PortNote, PortPlan, PortSource, RobSet};
 use crate::input::control_capture::{
     CaptureDevice, CaptureInputs, CaptureSources, Captured, DeviceCapture, DeviceStep,
 };
@@ -551,6 +549,16 @@ pub fn four_players_name(wish: FourPlayers) -> String {
         FourPlayers::Auto => "controls.four_players.auto",
         FourPlayers::Off => "controls.four_players.off",
         FourPlayers::On => "controls.four_players.on",
+    })
+}
+
+/// R.O.B. as the interface names it: not there, or the set it stands with.
+#[must_use]
+pub fn rob_name(set: Option<RobSet>) -> String {
+    text(match set {
+        None => "controls.rob.none",
+        Some(RobSet::Gyro) => "controls.rob.gyro",
+        Some(RobSet::Blocks) => "controls.rob.blocks",
     })
 }
 

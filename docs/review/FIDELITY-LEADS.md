@@ -2235,3 +2235,11 @@ Approximations left: all of it is outside the input word, the movies and the sav
 the adapters for four players are; an accessory is only played on port 2 (or the expansion
 port); the game database's type `$2A` (multicarts, 389 images, among them the sets with Duck
 Hunt) names no device and is not handled; the other engines are not told. Not played on a game.
+
+## R.O.B. (2026-12-08)
+
+The virtual robot (`zax_nes::rob`, `docs/rd/ROB-EVALUATION.md`): its durations are Robert's,
+unverified against a real unit (owner decision, no source available); its sensor is a
+brightness threshold on the drawn picture and never misreads, where the real photodiode did;
+collisions are rules on cells and a fall is not simulated; no sound. The robot is outside the
+savestate, the movies and the other engines' own state, as the real one is outside the console.

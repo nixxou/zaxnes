@@ -226,6 +226,7 @@ fn the_enumeration_covers_the_tables_and_names_its_additions() {
             "video.remove_sprite_limit",
             "video.rf_ghost",
             "video.rf_noise",
+            "video.rob",
             "video.rob_flash_light",
             "video.rob_room",
             "video.rob_room_light",

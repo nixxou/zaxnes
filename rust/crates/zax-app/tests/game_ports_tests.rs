@@ -9,7 +9,8 @@ mod common;
 use common::{LoopHarness, SyntheticRom};
 use zax_app::emulation::commands::{Command, CommandArgs};
 use zax_app::emulation::game_ports::{
-    resolve, ConsoleKind, GamePorts, PortDevice, PortInputs, PortNote, PortPlan, PortSource,
+    self, resolve, ConsoleKind, GamePorts, PortDevice, PortInputs, PortNote, PortPlan,
+    PortSource, RobChoice, RobSet,
 };
 use zax_app::persistence::settings_store::SettingsStore;
 use zax_core_api::ControllerPortType;
@@ -133,6 +134,7 @@ fn each_port_takes_the_strongest_source_that_speaks() {
             console: None,
             ports: [None, Some(NOTHING)],
             four_players: None,
+            rob: None,
         },
         vs: Some(VsWiring::Zapper),
         expansion: Expansion::TwoZappers,
@@ -196,6 +198,7 @@ fn a_source_stronger_than_the_profile_locks_its_port() {
             console: None,
             ports: [Some(NOTHING), None],
             four_players: None,
+            rob: None,
         },
         expansion: Expansion::ZapperPort2,
         ..PortInputs::default()
@@ -242,6 +245,7 @@ fn the_console_follows_the_image_unless_the_player_chose_it() {
             console: Some(ConsoleKind::Nes),
             ports: [None, None],
             four_players: None,
+            rob: None,
         },
         ..cabinet
     };
@@ -339,6 +343,7 @@ fn the_players_choice_is_kept_for_the_game_and_can_be_reset() {
             console: Some(ConsoleKind::Famicom),
             ports: [Some(NOTHING), Some(CONTROLLER)],
             four_players: None,
+            rob: None,
         },
         harness.host.game_ports_choice()
     );
@@ -546,4 +551,92 @@ fn the_devices_of_a_game_are_announced_once() {
     // Choosing what is already there changes nothing and announces nothing.
     harness.host.set_game_port(1, Some(ZAPPER));
     assert_eq!(None, harness.host.take_ports_notice());
+}
+
+// ------------------------------------------------------------------ R.O.B.
+
+/// Gyromite (World): R.O.B. with its gyro set in the header database.
+const GYROMITE: u32 = 0x023A_5A32;
+
+/// R.O.B. is in no port: the player's choice for the game first, else the game database while
+/// the general setting has the robot with the games made for it.
+#[test]
+fn rob_follows_the_player_then_the_database() {
+    let named = PortInputs {
+        expansion: Expansion::RobGyro,
+        ..PortInputs::default()
+    };
+    assert_eq!(Some(RobSet::Gyro), game_ports::rob(true, &named));
+    assert_eq!(None, game_ports::rob(false, &named));
+    assert_eq!([CONTROLLER; 2], resolve(&named).devices());
+    let blocks = PortInputs {
+        expansion: Expansion::RobBlock,
+        ..PortInputs::default()
+    };
+    assert_eq!(Some(RobSet::Blocks), game_ports::rob(true, &blocks));
+    assert_eq!(None, game_ports::rob(true, &PortInputs::default()));
+
+    let mut chosen = named;
+    chosen.player.rob = Some(RobChoice::Off);
+    assert_eq!(None, game_ports::rob(true, &chosen));
+    chosen.player.rob = Some(RobChoice::With(RobSet::Blocks));
+    assert_eq!(Some(RobSet::Blocks), game_ports::rob(true, &chosen));
+    // The player's choice holds without the general setting, and for any game.
+    assert_eq!(Some(RobSet::Blocks), game_ports::rob(false, &chosen));
+    for choice in RobChoice::ALL {
+        assert_eq!(Some(choice), RobChoice::parse(choice.key()));
+    }
+}
+
+/// The robot stands in front of a game the database names it for, is taken away or given
+/// another set for that game, and comes back with "back to automatic"; another game has none
+/// until the player puts one there.
+#[test]
+fn the_robot_of_a_game_is_the_hosts_to_put_and_take_away() {
+    let mut harness = with_store();
+    launch(&mut harness, "gyro", &rom_of_crc(GYROMITE), "Some robot game");
+    let there = |harness: &LoopHarness| {
+        harness
+            .host
+            .session()
+            .is_some_and(|session| session.rob().is_some())
+    };
+    assert_eq!(Some(RobSet::Gyro), harness.host.game_rob());
+    assert!(there(&harness));
+    assert!(harness.host.game_ports_choice().is_auto());
+
+    harness.host.set_game_rob(Some(RobChoice::Off));
+    assert_eq!(None, harness.host.game_rob());
+    assert_eq!(Some(RobSet::Gyro), harness.host.game_rob_automatic());
+    assert!(!there(&harness));
+    assert!(!harness.host.game_ports_choice().is_auto());
+
+    harness.host.set_game_rob(Some(RobChoice::With(RobSet::Blocks)));
+    assert_eq!(Some(RobSet::Blocks), harness.host.game_rob());
+    assert!(there(&harness));
+
+    harness.host.reset_game_ports();
+    assert_eq!(Some(RobSet::Gyro), harness.host.game_rob());
+    assert!(there(&harness));
+
+    // The general setting: no robot unless the player chose one for the game.
+    harness.host.update_settings(|model| {
+        model.set(
+            zax_settings::catalogue::SettingId::VideoRobEnabled,
+            zax_settings::values::SettingValue::Bool(false),
+        );
+    });
+    harness.host.follow_game_rob();
+    assert_eq!(None, harness.host.game_rob());
+    assert!(!there(&harness));
+    harness.host.set_game_rob(Some(RobChoice::With(RobSet::Gyro)));
+    assert!(there(&harness));
+
+    // Another game: none, until the player puts one there.
+    let mut harness = with_store();
+    launch(&mut harness, "duck", &rom_of_crc(DUCK_HUNT), "Duck Hunt");
+    assert_eq!(None, harness.host.game_rob());
+    assert!(!there(&harness));
+    harness.host.set_game_rob(Some(RobChoice::With(RobSet::Blocks)));
+    assert!(there(&harness));
 }
