@@ -153,3 +153,27 @@ its transforms. A converter can read them without Blender. The three textures ar
 
 Next (R3): the converter and a baked asset format, the mesh pass in `zax-render`, the picture on
 the left. Then R4 (Contrôles entry, hand pointer) and the savestate side.
+
+## 8. Playable (2026-12-08, R3)
+
+Gyromite and Stack-Up are recognised by their data CRC (or their file name) when they load. The
+game then keeps the left of the window (a 4:3 picture, at most 62 % of the width) and the robot is
+drawn on the right: Robert's model (`assets/rob/`, converted by `rust/tools/rob/convert_robert.py`)
+posed from the simulation, projected on the CPU and drawn as textured triangles in the
+interface's draw list, far ones first. It looks the same with GL and wgpu and on every platform.
+
+- Right drag turns around the robot, the wheel comes closer.
+- Over the robot the mouse pointer is a white glove: a click on a fallen gyro or block picks it
+  up, a click on a stand or a column puts it there, a click elsewhere drops it again.
+- The sensor reads every published frame (tile records and palette, so every engine works); the
+  trays are ORed into pad 2; run-ahead is held at 0 while the robot is there.
+- Savestates, rewind and resets leave the robot where it is, as with the real accessory.
+
+Checked in the app (GAME A, a movie of Start + command presses): each command starts on the frame
+after its message and lasts Robert's durations (210 frames for two heights, 120 per column, 127
+to close on a gyro). The ROM test carries the gyro of column 3 onto the B tray and the game
+reacts to pad 2's B.
+
+Known gaps: Stack-Up on the real ROM is not tested yet; no sound; the look is Robert's (owner:
+to be reworked later); the robot's state is not in savestates; the drawing is a painter's sort,
+so a crossing of two parts can show wrong for a frame.
