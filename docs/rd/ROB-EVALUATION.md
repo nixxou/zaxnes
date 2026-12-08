@@ -1,0 +1,122 @@
+# R.O.B. in Zaxnes — evaluation (rd/rob, 2026-12-08)
+
+Question from the owner: starting from Robert (github.com/Aluminite/Robert) and its Godot
+version, can Zaxnes show a virtual 3D R.O.B. that works like the real one? In "R.O.B. mode" the
+game picture would sit on the left instead of the centre, the robot on the right.
+
+Owner constraint (2026-12-08): timing, signal recognition and the rest must be consistent with
+the real accessory. The goal is not to make the R.O.B. experience nicer than it was.
+
+Verdict: feasible. The signal side is verified on our core (below). The simulation logic exists
+in Robert under a compatible licence. The real work is a mesh pass in the renderer, and
+checking Robert's timings against a real unit, since they are the author's own figures.
+
+## 1. What is verified here
+
+`rust/crates/zax-nes/examples/rob_probe.rs` runs a ROM with scripted pad 1 presses and prints
+the background palette, PPUMASK, PPUCTRL and a digest of both nametables whenever they change.
+Run on `Gyromite ~ Gyro [World][!].nes` (hackset, not in the repo):
+
+| Fact | Evidence |
+|---|---|
+| Menu: Start on the title, then Select moves through TEST / DIRECT / games, Start confirms | probe, frames 120 to 250 |
+| The flash is a palette write: all 15 background entries and the backdrop become one colour for the frame; nametables, PPUCTRL and PPUMASK do not change | DIRECT, frames 302 to 314 |
+| A command is 13 frames, one bit per frame, light = 1: `0 0 0 1 0 1 w 1 x 1 y 1 z` | Up in DIRECT gave `0001010111011`, so wxyz = 0101 = 5 |
+| Command colour is $2A (light green) against $0F (black) | same run |
+| TEST alternates $19 (dark green) and $0F every frame, without end | TEST, frames 224 onwards |
+| One command per press: Up held 200 frames sent one command | DIRECT, frames 300 to 520 |
+| The normal palette is back on the frame after the 13th bit | frame 315 |
+
+The 13-bit pattern and the 4-bit command it carries are exactly what Robert's Mesen script
+decodes (mask `0x1FAA`, pattern `0x2AA`), and code 5 is "up two" in its table. So Robert's
+command table applies to our core as it stands:
+
+| Code | Command | Code | Command |
+|---|---|---|---|
+| 0 | blink LED (TEST) | 8 | right |
+| 1 | reset | 9 | LED on |
+| 2 | down one | 10 | open arms |
+| 4 | left | 12 | up one |
+| 5 | up two | 13 | down two |
+| 6 | close arms | others | invalid |
+
+Not verified: Stack-Up (same protocol expected), whether the sprite palette is also flashed,
+every command code other than 5 and 0, the PAL case.
+
+## 2. What Robert is
+
+- Licence GPL-3.0, like Zaxnes: its code may be ported and its assets shipped, with the notice
+  and the author credited. Its README says everything in the repository is the author's own work.
+- `Robert-Godot/RobotLogic/` (C#, about 900 lines): `Robot.cs` (height 0 to 5, rotation -2 to 2,
+  arms 0 to 1, LED, one action at a time), `GyromiteRobot.cs` (two gyros, spinner, two trays that
+  press A and B of pad 2, toppling), `StackUpRobot.cs` (five blocks on five columns, held stack,
+  toppling). The same logic exists as a console program (`Robert-CLI`).
+- `Robert-Godot/RobotVisual.cs`: turns a state into transforms. 60 degrees per rotation step,
+  1.4 cm per height step, arms 10 degrees each, gyro spin 50 turns per second at full speed.
+- `assets/*.blend` (robot, gyro, gyro holder, block, block holder) and three textures.
+  `RobotScene.tscn` is 230 KB and holds the assembled scene.
+- `mesen/robert-mesen.lua`: samples 16 pixels each frame, luma threshold 80, sends the 4-bit
+  command over TCP, receives A/B presses for pad 2.
+
+## 3. Where Robert departs from a real R.O.B.
+
+Given the owner constraint, each of these needs a decision or a check before it is copied.
+
+1. Time is wall-clock (`Stopwatch`) with a speed setting from 0.2 to 5. In Zaxnes the robot must
+   advance on emulated frames: it then pauses, rewinds, fast-forwards and replays with the game.
+   No speed setting.
+2. Durations are the author's own: 1.75 s per height step, 2.0 s per rotation step, 2.5 s to open
+   or close, gyro spin-up 23 s, gyro spin life 315 s. No source is given. They have to be checked
+   against footage or a real unit before we call the result faithful. This is the main open point.
+3. One stated inaccuracy: in Gyromite mode the arms refuse to go below the gyro's top, "better
+   for the player experience". The real robot would go down and hit it. To be undone, which
+   needs the real outcome defined (topple, or blocked motor).
+4. Collisions are rules on integer cells, applied at the start or end of a move. A toppled gyro
+   or block vanishes and comes back through a menu click. On the real toy the player puts it
+   back by hand, so a "hand" action is legitimate, but the fall itself is not simulated.
+5. Recognition is a brightness threshold on the emulated picture at the end of the frame. The
+   real sensor is a photodiode behind a lens aimed at a CRT; distance, brightness and aim made it
+   miss commands. Robert never misses. Reading the picture (not RAM, not the palette registers)
+   is the honest equivalent; simulating misreads would be invention unless we have data.
+6. A command sent while the robot moves is dropped. Plausible for the real unit, not verified.
+7. No sound. The real robot's motors and spinner are loud; no recordings exist in Robert.
+
+## 4. How it would fit in Zaxnes
+
+- Sensor and decoder in `zax-nes`, as an accessory beside the Zapper. The Zapper already reads
+  light from the frame's tile records (`ppu/tiles.rs`, `sees_light_at`); the sensor would average
+  the same information over its field of view once per frame and shift one bit into a 13-bit
+  register.
+- Simulation: a Rust port of the three logic classes, ticked once per emulated frame, its state
+  inside the savestate so that rewind, run-ahead and movies stay deterministic.
+- Feedback: OR the two tray buttons into bits 8 and 9 of the input word (pad 2 A and B). A real
+  second pad keeps working, as on the console.
+- Layout: `zax-app/src/picture_scaling.rs::frame` centres the picture and already returns an
+  offset; R.O.B. mode shifts it left and gives the freed area to the robot.
+- Rendering: `zax-render` draws tile meshes only and no mesh loader is in the workspace. Needed:
+  a small pass for about ten rigid textured parts with one transform each, a fixed camera with
+  orbit, simple lighting. Assets converted offline from the `.blend` files into a baked format.
+  Blender is not installed on this machine; whether the `.tscn` holds the meshes in a readable
+  form is not checked.
+- Interface: on by game identity (the two ROMs), an entry in the Contrôles window, clicks on the
+  robot view to put a fallen gyro or block back.
+
+## 5. Steps and size
+
+| Step | Content | Size |
+|---|---|---|
+| R1 | sensor, decoder, command table, tests on both ROMs | small |
+| R2 | port of the simulation, per-frame tick, savestate, pad 2 feedback, a headless Gyromite test | medium |
+| R3 | left-aligned picture, mesh pass, converted assets | large, the bulk of the lot |
+| R4 | Contrôles entry, hand action, strings | small |
+| R5 | timing and collision calibration against a real unit or footage | open-ended, depends on sources |
+
+R1 and R2 can be judged without any picture. R3 is where the risk of cost sits. R5 decides
+whether the result may be called faithful; without it the robot is "Robert's timings".
+
+## 6. Open questions for the owner
+
+1. Sources for the real timings: does the owner have a R.O.B., or accept calibration on videos?
+2. Hand action: free placement by click, or only "put back where it started"?
+3. Scope of the first version: desktop only, or libretro, Android and web as well?
+4. Assets: Robert's models (GPL-3, credited) or our own?
