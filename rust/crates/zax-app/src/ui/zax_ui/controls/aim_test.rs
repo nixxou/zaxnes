@@ -440,17 +440,16 @@ fn draw_camera_view(
     );
 }
 
-/// What a calibration aims at: with no `margin`, the corners of `display`, as brackets; with
-/// one, a target at each of the four points that far inside it. The one to aim at now
-/// (`corner`) stands out.
+/// What a calibration aims at, the four corners of `area` (left, top, width, height, in the
+/// window's points): brackets, or `targets`. The one to aim at now (`corner`) stands out.
 fn draw_calibration_targets(
     list: &imgui::DrawListMut<'_>,
-    display: [f32; 2],
-    margin: f32,
+    area: [f32; 4],
+    targets: bool,
     corner: usize,
 ) {
     let grey = [0.4, 0.4, 0.4, 1.0];
-    let [left, top, width, height] = accessories::inset([0.0, 0.0, display[0], display[1]], margin);
+    let [left, top, width, height] = area;
     let (right, bottom) = (left + width, top + height);
     let corners = [
         ([left, top], [CORNER_ARM, CORNER_ARM]),
@@ -464,7 +463,7 @@ fn draw_calibration_targets(
         } else {
             (grey, 2.0)
         };
-        if margin <= 0.0 {
+        if !targets {
             line(list, at, [at[0] + inwards[0], at[1]], colour, width);
             line(list, at, [at[0], at[1] + inwards[1]], colour, width);
             continue;
@@ -577,7 +576,37 @@ fn draw_calibration(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>)
     list.add_rect([0.0, 0.0], display, [0.03, 0.03, 0.05, 0.92])
         .filled(true)
         .build();
-    draw_calibration_targets(&list, display, margin, corner);
+    // What is aimed at, in screen pixels: a gun's, the corners of the window; a Wii Remote's,
+    // targets inside the whole screen (the emitters are around the screen, not the window).
+    let window = frame
+        .window_rect
+        .unwrap_or([0.0, 0.0, display[0], display[1]]);
+    let target = if margin > 0.0 {
+        accessories::inset(frame.screen_rect.unwrap_or(window), margin)
+    } else {
+        window
+    };
+    // The same, in the window's own points.
+    let scale = [display[0] / window[2].max(1.0), display[1] / window[3].max(1.0)];
+    let shown = [
+        (target[0] - window[0]) * scale[0],
+        (target[1] - window[1]) * scale[1],
+        target[2] * scale[0],
+        target[3] * scale[1],
+    ];
+    let hidden = shown[0] < 0.0
+        || shown[1] < 0.0
+        || shown[0] + shown[2] > display[0]
+        || shown[1] + shown[3] > display[1];
+    draw_calibration_targets(&list, shown, margin > 0.0, corner);
+    if hidden {
+        // A window smaller than the screen cannot show targets placed in the screen.
+        list.add_text(
+            [display[0] * 0.5 - 220.0, display[1] * 0.5 - 60.0],
+            [1.0, 0.45, 0.2, 1.0],
+            strings::get("controls.zapper.calibration.full_screen"),
+        );
+    }
     let has_point = state.absolute.is_some();
     let y = draw_calibration_text(
         &list,
@@ -590,10 +619,6 @@ fn draw_calibration(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>)
     }
     drop(list);
 
-    let target = frame
-        .window_rect
-        .unwrap_or([0.0, 0.0, display[0], display[1]]);
-    let target = accessories::inset(target, margin);
     let pulled = state.buttons & BUTTON_LEFT != 0;
     let done = frame
         .input

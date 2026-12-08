@@ -258,6 +258,7 @@ impl UiHarness {
                     hub: pads,
                     keyboard: Some(keyboard),
                     window_rect: None,
+                    screen_rect: None,
                     real_seconds: 1.0 / 60.0,
                     frames_per_second: 60.0,
                     profile_line: "",

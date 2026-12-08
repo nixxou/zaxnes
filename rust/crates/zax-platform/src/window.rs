@@ -347,6 +347,21 @@ impl HostWindow {
         let _ = orientation;
     }
 
+    /// The whole display the window is on, in screen pixels: left, top, width, height; none
+    /// when SDL does not know it.
+    #[must_use]
+    #[allow(clippy::cast_precision_loss)] // screen coordinates are far below 2^24
+    pub fn display_rect(&self) -> Option<[f32; 4]> {
+        let index = self.window.display_index().ok()?;
+        let bounds = self.window.subsystem().display_bounds(index).ok()?;
+        Some([
+            bounds.x() as f32,
+            bounds.y() as f32,
+            bounds.width() as f32,
+            bounds.height() as f32,
+        ])
+    }
+
     /// The refresh rate of the display the window is on, in hertz; none when SDL does not know it.
     #[must_use]
     pub fn refresh_rate(&self) -> Option<f32> {

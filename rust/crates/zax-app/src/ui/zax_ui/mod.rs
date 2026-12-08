@@ -72,6 +72,9 @@ pub struct UiFrame<'a> {
     /// height), when known: what a gun that reports a point of the screen is calibrated and
     /// tested against.
     pub window_rect: Option<[f32; 4]>,
+    /// The whole display the window is on, in the same screen pixels, when known: what the
+    /// targets of a Wii Remote's calibration are placed in.
+    pub screen_rect: Option<[f32; 4]>,
     /// Real seconds since the previous frame.
     pub real_seconds: f32,
     /// The frame rate the counter shows.
