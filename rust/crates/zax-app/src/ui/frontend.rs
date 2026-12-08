@@ -990,6 +990,19 @@ fn draw_underlay(
     let Some(panel) = rob_panel else {
         return;
     };
+    {
+        let settings = frame.host.settings();
+        let on = |id: SettingId| settings.get(id).as_bool();
+        rob_view.set_options(crate::rob::view::RoomOptions {
+            room: on(SettingId::VideoRobRoom),
+            tv: on(SettingId::VideoRobTv),
+            tv_screen: on(SettingId::VideoRobTvScreen),
+            room_light: settings.get(SettingId::VideoRobRoomLight).as_float(),
+            tv_light: settings.get(SettingId::VideoRobTvLight).as_float(),
+            flash_light: on(SettingId::VideoRobFlashLight),
+            stem_marker: on(SettingId::VideoRobStemMarker),
+        });
+    }
     if let Some((rob, records, palette)) = frame
         .host
         .session_mut()

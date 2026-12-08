@@ -84,6 +84,8 @@ pub struct RobotView {
     pressed_at: Option<[f32; 2]>,
     /// Draws a blinking white dot on the table under a held gyro's stem, to aim the drop.
     pub show_stem_marker: bool,
+    /// The room's options (lot ROB, owner request 2026-12-08).
+    options: RoomOptions,
     /// Real time, in seconds, that makes the dot blink.
     clock: f32,
 }
@@ -106,6 +108,7 @@ impl Default for RobotView {
             hand: None,
             pressed_at: None,
             show_stem_marker: true,
+            options: RoomOptions::default(),
             clock: 0.0,
         }
     }
@@ -120,6 +123,42 @@ struct Camera {
     centre: [f32; 2],
     /// The mean colour of the television's picture, which lights the room.
     tv: [f32; 3],
+    /// The room's own light and the television's, as factors of their usual strength.
+    room_light: f32,
+    tv_strength: f32,
+}
+
+/// What the room shows and how it is lit: the options `video.rob_*`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[allow(clippy::struct_excessive_bools)] // One switch per option of the settings.
+pub struct RoomOptions {
+    /// The floor and walls; without them, a plain dark floor.
+    pub room: bool,
+    /// The cabinet and the television.
+    pub tv: bool,
+    /// The game on the television's screen (computed only when the screen is in view).
+    pub tv_screen: bool,
+    /// The room's own light and the television's, as factors of their usual strength.
+    pub room_light: f32,
+    pub tv_light: f32,
+    /// Whether a flash the robot sees lights the room with the screen's colour.
+    pub flash_light: bool,
+    /// The blinking dot under a held gyro's stem.
+    pub stem_marker: bool,
+}
+
+impl Default for RoomOptions {
+    fn default() -> Self {
+        Self {
+            room: true,
+            tv: true,
+            tv_screen: true,
+            room_light: 1.0,
+            tv_light: 1.0,
+            flash_light: true,
+            stem_marker: true,
+        }
+    }
 }
 
 /// How much of the room's own light is left: the room is dim, the television lights it.
@@ -141,7 +180,7 @@ impl Camera {
         let direction = scale(to_screen, 1.0 / distance);
         // The screen faces -x: it lights what is on that side, most what is in front of it.
         let facing = dot(normal, direction).max(0.0) * direction[0].max(0.0);
-        let strength = TV_STRENGTH * facing / (1.0 + 0.6 * distance * distance);
+        let strength = TV_STRENGTH * self.tv_strength * facing / (1.0 + 0.6 * distance * distance);
         std::array::from_fn(|k| (TV_GLOW[k] + self.tv[k]) * strength)
     }
 
@@ -264,7 +303,7 @@ impl Scene<'_> {
             let spin = Affine::rotation_y(view.gyro_angles[index]);
             let world = if *held == Some(index) {
                 let hanging = held_at.then(&Affine::translation(0.0, HELD_GYRO_DROP, 0.0));
-                if view.show_stem_marker && (view.clock * MARKER_BLINKS * 2.0).floor() % 2.0 < 1.0 {
+                if view.show_stem_marker && view.options.stem_marker && (view.clock * MARKER_BLINKS * 2.0).floor() % 2.0 < 1.0 {
                     let stem = hanging.origin();
                     self.marker = Some([stem[0], 0.0005, stem[2]]);
                 }
@@ -343,7 +382,7 @@ impl RobotView {
         // flickers.
         let flash = zax_nes::rob::brightness_of(screen.records, screen.palette)
             >= zax_nes::rob::LIGHT_THRESHOLD;
-        let tv = if flash {
+        let tv = if flash && self.options.flash_light {
             mean_color(screen).map(|value| value * FLASH_GAIN)
         } else {
             [0.0; 3]
@@ -385,9 +424,15 @@ impl RobotView {
     ) -> (Camera, Vec<(Held, [f32; 3])>, PictureUpdate) {
         let mut camera = self.camera(panel);
         camera.tv = tv;
-        let shown = screen_in_view(&camera, panel).then(|| screen_image(screen));
+        camera.room_light = self.options.room_light;
+        camera.tv_strength = self.options.tv_light;
+        let options = self.options;
+        let shown = (options.tv && options.tv_screen && screen_in_view(&camera, panel))
+            .then(|| screen_image(screen));
         let (mut triangles, targets) = self.scene(rob, model, &camera);
-        add_screen(&mut triangles, &camera, shown.is_some());
+        if options.tv {
+            add_screen(&mut triangles, &camera, shown.is_some());
+        }
         let scale = ui.io().display_framebuffer_scale[0].max(1.0);
         let picture = picture(&triangles, &camera, panel, scale, shown.as_ref());
         ui.get_background_draw_list()
@@ -428,12 +473,23 @@ impl RobotView {
             marker,
             ..
         } = scene;
-        add_floor(&mut items, camera);
-        add_television(&mut items, camera);
+        if self.options.room {
+            add_floor(&mut items, camera);
+        } else {
+            add_plain_floor(&mut items, camera);
+        }
+        if self.options.tv {
+            add_television(&mut items, camera);
+        }
         if let Some(point) = marker {
             add_marker(&mut items, camera, point);
         }
         (items, targets)
+    }
+
+    /// The room's options, read from the settings each frame.
+    pub fn set_options(&mut self, options: RoomOptions) {
+        self.options = options;
     }
 
     /// Right drag turns around the robot, the wheel comes closer.
@@ -474,6 +530,8 @@ impl RobotView {
                 f32::midpoint(panel.min[1], panel.max[1]),
             ],
             tv: [0.0; 3],
+            room_light: 1.0,
+            tv_strength: 1.0,
         }
     }
 
@@ -714,12 +772,12 @@ fn add_surfaces(
             let base = std::array::from_fn::<f32, 4, _>(|k| look.color[k] * triangle.tint[k]);
             let glow = camera.tv_light(centre, normal);
             let mut color = [
-                (base[0] * (light * AMBIENT + glow[0])).min(1.0),
-                (base[1] * (light * AMBIENT + glow[1])).min(1.0),
-                (base[2] * (light * AMBIENT + glow[2])).min(1.0),
+                (base[0] * (light * AMBIENT * camera.room_light + glow[0])).min(1.0),
+                (base[1] * (light * AMBIENT * camera.room_light + glow[1])).min(1.0),
+                (base[2] * (light * AMBIENT * camera.room_light + glow[2])).min(1.0),
                 1.0,
             ];
-            let light = light * AMBIENT + (glow[0] + glow[1] + glow[2]) / 3.0;
+            let light = light * AMBIENT * camera.room_light + (glow[0] + glow[1] + glow[2]) / 3.0;
             if let (true, Some(emission)) = (lit, look.emission) {
                 color = [
                     emission[0],
@@ -786,9 +844,9 @@ fn add_quad(items: &mut Vec<Triangle>, camera: &Camera, corners: [[f32; 3]; 4], 
             let glow = camera.tv_light(centre, normal);
             let paint = Paint {
                 color: [
-                    (color[0] * (ROOM_LIGHT + glow[0])).min(1.0),
-                    (color[1] * (ROOM_LIGHT + glow[1])).min(1.0),
-                    (color[2] * (ROOM_LIGHT + glow[2])).min(1.0),
+                    (color[0] * (ROOM_LIGHT * camera.room_light + glow[0])).min(1.0),
+                    (color[1] * (ROOM_LIGHT * camera.room_light + glow[1])).min(1.0),
+                    (color[2] * (ROOM_LIGHT * camera.room_light + glow[2])).min(1.0),
                     1.0,
                 ],
                 texture: Texture::White,
@@ -887,6 +945,29 @@ fn add_television(items: &mut Vec<Triangle>, camera: &Camera) {
             [face - 0.004, bottom + 0.035, z + 0.015],
             BEZEL,
         );
+    }
+}
+
+/// Without the room: a plain dark disc of floor under the robot and its kit.
+fn add_plain_floor(items: &mut Vec<Triangle>, camera: &Camera) {
+    const SEGMENTS: usize = 48;
+    const RADIUS: f32 = 0.37;
+    #[allow(clippy::cast_precision_loss)] // 48 segments.
+    let edge = |k: usize| {
+        let angle = k as f32 / SEGMENTS as f32 * 2.0 * PI;
+        camera.view([RADIUS * angle.cos(), 0.0, RADIUS * angle.sin()])
+    };
+    let centre = camera.view([0.0, 0.0, 0.0]);
+    for k in 0..SEGMENTS {
+        items.push(Triangle {
+            corners: [centre, edge(k), edge(k + 1)],
+            uvs: [[0.0; 2]; 3],
+            paint: Paint {
+                color: [0.27, 0.24, 0.22, 1.0],
+                texture: Texture::White,
+                overlay: None,
+            },
+        });
     }
 }
 

@@ -3013,6 +3013,7 @@ fn video_nes_palette(out: &mut Vec<SettingDescriptor>) {
     );
     video_hd_pack(out);
     video_bezel(out);
+    video_rob(out);
     video_pixel_aspect(out);
     video_signal(out);
 }
@@ -3085,6 +3086,46 @@ fn video_bezel(out: &mut Vec<SettingDescriptor>) {
         .with_domain(Domain::switch())
         .with_label("Bezel in 3D"),
     );
+}
+
+/// Lot ROB (owner request, 2026-12-08): the virtual R.O.B.'s room and its light. The light of
+/// the room and of the television are factors of their usual strength.
+fn video_rob(out: &mut Vec<SettingDescriptor>) {
+    let switch = |out: &mut Vec<SettingDescriptor>, id: SettingId, label: &'static str| {
+        out.push(
+            SettingDescriptor::new(
+                id,
+                SettingKind::Bool,
+                SettingValue::Bool(true),
+                SettingScope::User,
+                SettingEffect::Immediate,
+                SettingTheme::Video,
+            )
+            .with_domain(Domain::switch())
+            .with_label(label),
+        );
+    };
+    let strength = |out: &mut Vec<SettingDescriptor>, id: SettingId, label: &'static str| {
+        out.push(
+            SettingDescriptor::new(
+                id,
+                SettingKind::Float,
+                SettingValue::Float(1.0),
+                SettingScope::User,
+                SettingEffect::Immediate,
+                SettingTheme::Video,
+            )
+            .with_domain(Domain::stepped(0.0, 3.0, 0.1, 1))
+            .with_label(label),
+        );
+    };
+    switch(out, SettingId::VideoRobRoom, "R.O.B.: room");
+    switch(out, SettingId::VideoRobTv, "R.O.B.: television");
+    switch(out, SettingId::VideoRobTvScreen, "R.O.B.: game on the television");
+    strength(out, SettingId::VideoRobRoomLight, "R.O.B.: room light");
+    strength(out, SettingId::VideoRobTvLight, "R.O.B.: television light");
+    switch(out, SettingId::VideoRobFlashLight, "R.O.B.: flashes light the room");
+    switch(out, SettingId::VideoRobStemMarker, "R.O.B.: dot under the held gyro");
 }
 
 /// Lot SCALING (owner request, 2026-11-27): the width of a console pixel over its height, the
