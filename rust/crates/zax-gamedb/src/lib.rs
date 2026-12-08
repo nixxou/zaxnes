@@ -116,6 +116,21 @@ pub enum Expansion {
     FourScore,
     /// The Famicom's four players adapter, simple protocol (`$03`): four controllers.
     FamicomFourPlayers,
+    /// The Power Pad on port 2, side A up (`$0B`).
+    PowerPadA,
+    /// The Power Pad on port 2, side B up (`$0C`).
+    PowerPadB,
+    /// The Family Trainer mat on the expansion port, side A up (`$0D`).
+    FamilyTrainerA,
+    /// The Family Trainer mat on the expansion port, side B up (`$0E`).
+    FamilyTrainerB,
+    /// The Arkanoid paddle of the NES, on port 2 (`$0F`).
+    VausNes,
+    /// The Arkanoid paddle of the Famicom, on the expansion port (`$10`, and `$11`, the two
+    /// paddles of Arkanoid II, of which the first is played).
+    VausFamicom,
+    /// The Super NES mouse on port 2 (`$29`).
+    SnesMouse,
 }
 
 impl Expansion {
@@ -123,9 +138,9 @@ impl Expansion {
     #[must_use]
     pub const fn zappers(self) -> [bool; 2] {
         match self {
-            Self::Controllers | Self::FourScore | Self::FamicomFourPlayers => [false, false],
             Self::ZapperPort2 | Self::HyperShot => [false, true],
             Self::TwoZappers => [true, true],
+            _ => [false, false],
         }
     }
 }

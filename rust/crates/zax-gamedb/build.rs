@@ -246,6 +246,13 @@ fn expansions(source: &Path, code: &mut String) -> std::io::Result<()> {
             "hypershot" => "HyperShot",
             "fourscore" => "FourScore",
             "famicom4" => "FamicomFourPlayers",
+            "powerpad_a" => "PowerPadA",
+            "powerpad_b" => "PowerPadB",
+            "ftrainer_a" => "FamilyTrainerA",
+            "ftrainer_b" => "FamilyTrainerB",
+            "vaus" => "VausNes",
+            "vaus_famicom" => "VausFamicom",
+            "snesmouse" => "SnesMouse",
             other => {
                 return Err(bad(format!(
                     "gamedb_expansion.csv: {crc:08X}: unknown device {other}"

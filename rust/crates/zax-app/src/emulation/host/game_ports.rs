@@ -106,6 +106,16 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         game_ports::multitap(wish, &inputs, &game_ports::resolve(&inputs))
     }
 
+    /// The accessory of the game in play ([`game_ports::accessory`]); none outside a game.
+    #[must_use]
+    pub fn game_accessory(&self) -> game_ports::Accessory {
+        if self.session.is_none() {
+            return game_ports::Accessory::None;
+        }
+        let inputs = self.game_port_inputs();
+        game_ports::accessory(&inputs, &game_ports::resolve(&inputs))
+    }
+
     /// Whether the game in play is one the game database names a Bandai Hyper Shot for.
     #[must_use]
     pub fn expects_hyper_shot(&self) -> bool {

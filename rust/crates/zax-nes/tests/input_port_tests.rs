@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use common::{loaded_core, machine_with, minimal, minimal_rom};
 use zax_nes::cpu::CpuBus;
-use zax_nes::input::{ControllerPortType, InputPorts, Multitap};
+use zax_nes::input::{Accessory, ControllerPortType, InputPorts, Multitap};
 use zax_nes::{nes_colors, NesCore, ZapperPosition};
 
 fn controller_reader_program() -> Vec<u8> {
@@ -356,4 +356,95 @@ fn the_famicom_adapter_answers_players_three_and_four_on_d1() {
     // Pads given while it is held are taken at once.
     ports.set_extra_pads(0x0000);
     assert_eq!(1, read(&mut ports, 0, 0x00, false));
+}
+
+/// The Arkanoid paddle: its knob is a byte between 98 and 242, read inverted from its highest
+/// bit, on D4 of `$4017` for the NES one and on D1 for the Famicom's, whose button is on
+/// `$4016`.
+#[test]
+fn the_arkanoid_paddle_answers_its_knob_and_its_button() {
+    let knob = |bits: &[u8], shift: u8| -> u8 {
+        bits.iter()
+            .take(8)
+            .fold(0, |value, bit| (value << 1) | ((bit >> shift) & 1))
+    };
+    let mut ports = InputPorts::new();
+    ports.set_accessory(Accessory::VausNes);
+    assert_eq!(Accessory::VausNes, ports.accessory());
+    ports.set_paddle(0.0, false);
+    let bits = strobed(&mut ports, 1, 9);
+    assert_eq!(!98_u8, knob(&bits, 4));
+    assert!(bits.iter().all(|bit| bit & 0x08 == 0));
+    // After its eight bits the knob answers ones.
+    assert_eq!(0x10, bits[8] & 0x10);
+    ports.set_paddle(1.0, true);
+    let bits = strobed(&mut ports, 1, 8);
+    assert_eq!(!242_u8, knob(&bits, 4));
+    assert!(bits.iter().all(|bit| bit & 0x08 != 0));
+    // Port 1 keeps its pad.
+    ports.begin_frame(0x0001);
+    assert_eq!(1, strobed(&mut ports, 0, 1)[0]);
+
+    ports.set_accessory(Accessory::VausFamicom);
+    ports.set_paddle(0.5, true);
+    ports.begin_frame(0x0201);
+    let bits = strobed(&mut ports, 1, 8);
+    assert_eq!(!170_u8, knob(&bits, 1));
+    // Pad 2 is still read beside the knob: its B is the second bit.
+    assert_eq!(1, bits[1] & 1);
+    // The button, beside pad 1's A.
+    assert_eq!(3, strobed(&mut ports, 0, 1)[0]);
+}
+
+/// The Super NES mouse: 32 bits from the highest, latched when the strobe falls: a zero byte,
+/// its buttons and its signature, then the vertical and the horizontal movement.
+#[test]
+fn the_snes_mouse_answers_what_it_moved_since_the_last_latch() {
+    let word = |ports: &mut InputPorts| -> u32 {
+        strobed(ports, 1, 32)
+            .iter()
+            .fold(0, |value, bit| (value << 1) | u32::from(bit & 1))
+    };
+    let mut ports = InputPorts::new();
+    ports.set_accessory(Accessory::SnesMouse);
+    ports.move_mouse(5, -3, 0b01);
+    ports.move_mouse(2, 0, 0b01);
+    // Left button, signature 1; 3 upwards; 7 to the right.
+    assert_eq!(0x0041_8307, word(&mut ports));
+    // Nothing moved since: the button alone, held.
+    assert_eq!(0x0041_0000, word(&mut ports));
+    ports.move_mouse(-500, 0, 0b10);
+    assert_eq!(0x0081_00FF, word(&mut ports));
+    assert_eq!(1, read(&mut ports, 1, 0x00, false));
+}
+
+/// The mats: the Power Pad answers eight buttons on D3 and four on D4 of `$4017`, where each
+/// button is depends on the side up; the Family Trainer answers the row `$4016` selects, a
+/// held button a zero.
+#[test]
+fn the_mats_answer_their_twelve_buttons() {
+    let mut ports = InputPorts::new();
+    ports.set_accessory(Accessory::PowerPad { side_b: true });
+    // Side B: button 1 is the second bit of D3, button 3 the second bit of D4.
+    ports.set_mat(0b0101);
+    let bits = strobed(&mut ports, 1, 9);
+    let line = |mask: u8| -> Vec<u8> { bits.iter().map(|bit| u8::from(bit & mask != 0)).collect() };
+    assert_eq!(vec![0, 1, 0, 0, 0, 0, 0, 0, 1], line(0x08));
+    assert_eq!(vec![0, 1, 0, 0, 1, 1, 1, 1, 1], line(0x10));
+    ports.set_accessory(Accessory::PowerPad { side_b: false });
+    ports.set_mat(0b0100);
+    assert_eq!(0x08, strobed(&mut ports, 1, 1)[0] & 0x18);
+
+    ports.set_accessory(Accessory::FamilyTrainer { side_b: false });
+    // Button 2, of the row the third output line selects.
+    ports.set_mat(0b0010);
+    ports.write(0b011, 30);
+    assert_eq!((!0b0010 & 0x0F) << 1, read(&mut ports, 1, 0x00, false) & 0x1E);
+    // Another row: nothing held, four ones.
+    ports.write(0b110, 40);
+    assert_eq!(0x1E, read(&mut ports, 1, 0x00, false) & 0x1E);
+    // Side B turns the row round.
+    ports.set_accessory(Accessory::FamilyTrainer { side_b: true });
+    ports.write(0b011, 50);
+    assert_eq!((!0b0100 & 0x0F) << 1, read(&mut ports, 1, 0x00, false) & 0x1E);
 }

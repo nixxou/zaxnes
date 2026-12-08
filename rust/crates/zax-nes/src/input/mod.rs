@@ -52,6 +52,43 @@ pub enum Multitap {
     Famicom,
 }
 
+/// An accessory that takes the place of the second pad, or sits on the Famicom's expansion
+/// port. What the host reads of the player goes through [`InputPorts::set_paddle`],
+/// [`InputPorts::move_mouse`] and [`InputPorts::set_mat`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Accessory {
+    /// None.
+    #[default]
+    None,
+    /// The Arkanoid paddle of the NES, on port 2: on `$4017`, D3 its button and D4 its knob,
+    /// eight bits from the highest, then ones.
+    VausNes,
+    /// The Arkanoid paddle of the Famicom, on the expansion port: its button on D1 of `$4016`,
+    /// its knob on D1 of `$4017`.
+    VausFamicom,
+    /// The Super NES mouse on port 2: 32 bits on D0 of `$4017`, latched when the strobe falls.
+    SnesMouse,
+    /// The Power Pad on port 2, side A or side B up: twelve buttons, eight on D3 and four on
+    /// D4 of `$4017`.
+    PowerPad {
+        /// Whether side B is up.
+        side_b: bool,
+    },
+    /// The Family Trainer mat on the Famicom's expansion port: the row `$4016` selects, on D1
+    /// to D4 of `$4017`.
+    FamilyTrainer {
+        /// Whether side B is up.
+        side_b: bool,
+    },
+}
+
+/// Where each button of a mat, 1 to 12, is in the Power Pad's two registers, by side (FCEUX,
+/// `src/input/powerpad.cpp`): the eight low bits are read on D3, the next four on D4.
+const POWER_PAD_BITS: [[u8; 12]; 2] = [
+    [8, 9, 0, 1, 11, 7, 4, 2, 10, 6, 5, 3],
+    [1, 0, 9, 8, 2, 4, 7, 11, 3, 5, 6, 10],
+];
+
 /// The two controller ports at $4016 and $4017 (REQ-CORE-022).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InputPorts {
@@ -79,6 +116,21 @@ pub struct InputPorts {
     /// The adapter for players three and four. Configuration set by the host, like
     /// [`Self::types`], and outside the savestate.
     multitap: Multitap,
+    /// The accessory plugged, its state as the host gives it and what the strobe latched of
+    /// it. Configuration and transient state, outside the savestate like the adapters'.
+    accessory: Accessory,
+    /// The paddle's knob (the byte the game reads, 98 at one end and 242 at the other) and its
+    /// button.
+    paddle: (u8, bool),
+    /// The mouse's movement since the last latch, and its buttons (bit 0 left, bit 1 right).
+    mouse: (i32, i32, u8),
+    /// The mouse's sensitivity, 0 to 2: a read while the strobe is held moves it on.
+    mouse_sensitivity: u8,
+    /// The buttons held on the mat, button 1 in bit 0.
+    mat: u16,
+    /// What the strobe latched of the accessory, and how many of its bits were read.
+    accessory_latch: u32,
+    accessory_count: u32,
     /// The pads of players three (low byte) and four (high byte), given by the host beside the
     /// input word, which holds two players. Outside the savestate, as is what the registers
     /// took of it ([`Self::extra_shift`]): a state loaded between a strobe and its reads
@@ -122,6 +174,13 @@ impl InputPorts {
             outputs: 0,
             hyper_shot: false,
             multitap: Multitap::None,
+            accessory: Accessory::None,
+            paddle: (98, false),
+            mouse: (0, 0, 0),
+            mouse_sensitivity: 0,
+            mat: 0,
+            accessory_latch: 0,
+            accessory_count: 0,
             extra_word: 0,
             extra_shift: [0; Self::PORT_COUNT],
             #[cfg(feature = "board-vs-system")]
@@ -159,6 +218,50 @@ impl InputPorts {
     #[must_use]
     pub const fn hyper_shot(&self) -> bool {
         self.hyper_shot
+    }
+
+    /// Plugs an accessory, or takes it away.
+    pub fn set_accessory(&mut self, accessory: Accessory) {
+        if self.accessory != accessory {
+            self.accessory = accessory;
+            self.accessory_latch = 0;
+            self.accessory_count = 0;
+            self.mouse = (0, 0, 0);
+        }
+    }
+
+    /// The accessory plugged.
+    #[must_use]
+    pub const fn accessory(&self) -> Accessory {
+        self.accessory
+    }
+
+    /// Where the paddle's knob is, 0 at one end of its travel and 1 at the other, and whether
+    /// its button is held. The game reads a byte between 98 and 242 (FCEUX, `arkanoid.cpp`).
+    pub fn set_paddle(&mut self, position: f32, button: bool) {
+        let position = if position.is_finite() {
+            position.clamp(0.0, 1.0)
+        } else {
+            0.5
+        };
+        // 0 to 144, within a byte.
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let travel = (position * 144.0).round() as u8;
+        self.paddle = (98 + travel.min(144), button);
+    }
+
+    /// Moves the mouse by `dx` to the right and `dy` downwards, in its own counts, and gives its
+    /// buttons (bit 0 the left one, bit 1 the right one). The movement adds up until the game
+    /// latches it.
+    pub fn move_mouse(&mut self, dx: i32, dy: i32, buttons: u8) {
+        self.mouse.0 = self.mouse.0.saturating_add(dx);
+        self.mouse.1 = self.mouse.1.saturating_add(dy);
+        self.mouse.2 = buttons & 0x03;
+    }
+
+    /// The buttons held on the mat, button 1 in bit 0 to button 12 in bit 11.
+    pub const fn set_mat(&mut self, buttons: u16) {
+        self.mat = buttons & 0x0FFF;
     }
 
     /// Plugs the adapter for players three and four, or takes it away.
@@ -323,6 +426,134 @@ impl InputPorts {
         cycle: i64,
         sees_light: impl FnOnce(ZapperPosition) -> bool,
     ) -> u8 {
+        if self.accessory == Accessory::None || port >= Self::PORT_COUNT {
+            return self.read_plain(port, open_bus, cycle, sees_light);
+        }
+        self.settle_strobe(cycle);
+        let high = open_bus & 0xE0;
+        match (self.accessory, port) {
+            (Accessory::VausNes, 1) => {
+                (self.paddle_bit() << 4) | (u8::from(self.paddle.1) << 3) | high
+            }
+            (Accessory::SnesMouse, 1) => self.mouse_bit() | high,
+            (Accessory::PowerPad { .. }, 1) => {
+                let count = self.accessory_count;
+                self.accessory_count = count.saturating_add(1);
+                let latch = self.accessory_latch;
+                let mut value = 0;
+                // Eight buttons on D3 and four on D4, then ones.
+                if count >= 8 || (latch >> count) & 1 != 0 {
+                    value |= 0x08;
+                }
+                if count >= 4 || (latch >> (count + 8)) & 1 != 0 {
+                    value |= 0x10;
+                }
+                value | high
+            }
+            (Accessory::VausFamicom, 0) => {
+                self.read_plain(port, open_bus, cycle, sees_light) | (u8::from(self.paddle.1) << 1)
+            }
+            (Accessory::VausFamicom, _) => {
+                let knob = self.paddle_bit() << 1;
+                self.read_plain(port, open_bus, cycle, sees_light) | knob
+            }
+            (Accessory::FamilyTrainer { side_b }, 1) => {
+                let row = self.family_trainer_row(side_b) << 1;
+                self.read_plain(port, open_bus, cycle, sees_light) | row
+            }
+            _ => self.read_plain(port, open_bus, cycle, sees_light),
+        }
+    }
+
+    /// The next bit of the paddle's knob: eight from the highest, then ones.
+    fn paddle_bit(&mut self) -> u8 {
+        let count = self.accessory_count;
+        if count >= 8 {
+            return 1;
+        }
+        self.accessory_count = count + 1;
+        u8::from((self.accessory_latch >> (7 - count)) & 1 != 0)
+    }
+
+    /// The next bit of the mouse: 32 from the highest, then ones. A read while the strobe is
+    /// held moves its sensitivity on.
+    fn mouse_bit(&mut self) -> u8 {
+        if self.strobe {
+            self.mouse_sensitivity = (self.mouse_sensitivity + 1) % 3;
+        }
+        let count = self.accessory_count;
+        if count >= 32 {
+            return 1;
+        }
+        self.accessory_count = count + 1;
+        u8::from((self.accessory_latch >> (31 - count)) & 1 != 0)
+    }
+
+    /// The row of the Family Trainer mat the last `$4016` write selects, four bits, a held
+    /// button a zero (FCEUX, `ftrainer.cpp`).
+    fn family_trainer_row(&self, side_b: bool) -> u8 {
+        let mat = u32::from(self.mat);
+        let row = if self.outputs & 0x01 == 0 {
+            mat >> 8
+        } else if self.outputs & 0x02 == 0 {
+            mat >> 4
+        } else if self.outputs & 0x04 == 0 {
+            mat
+        } else {
+            0
+        };
+        let row = (!row & 0x0F).to_le_bytes()[0];
+        if side_b {
+            ((row & 0x08) >> 3) | ((row & 0x04) >> 1) | ((row & 0x02) << 1) | ((row & 0x01) << 3)
+        } else {
+            row
+        }
+    }
+
+    /// What the strobe latches of the accessory.
+    fn latch_accessory(&mut self) {
+        self.accessory_count = 0;
+        match self.accessory {
+            Accessory::VausNes | Accessory::VausFamicom => {
+                self.accessory_latch = u32::from(!self.paddle.0);
+            }
+            Accessory::PowerPad { side_b } => {
+                let places = POWER_PAD_BITS[usize::from(side_b)];
+                self.accessory_latch = (0..12)
+                    .filter(|button| (self.mat >> button) & 1 != 0)
+                    .fold(0, |bits, button| bits | (1_u32 << places[button]));
+            }
+            // The mouse latches when the strobe falls ([`Self::write`]).
+            Accessory::SnesMouse | Accessory::FamilyTrainer { .. } | Accessory::None => {}
+        }
+    }
+
+    /// The mouse's 32 bits, as the strobe's fall latches them: a zero byte, its buttons,
+    /// sensitivity and signature, then the vertical and the horizontal movement as a sign and
+    /// seven bits.
+    fn latch_mouse(&mut self) {
+        let (dx, dy, buttons) = self.mouse;
+        self.mouse = (0, 0, buttons);
+        let sensitivity = u32::from(self.mouse_sensitivity);
+        // The sensitivity is the mouse's own speed: half as fast again, then twice as fast.
+        let part = |moved: i32| -> u32 {
+            let length = moved.unsigned_abs();
+            let length = (length + (length * sensitivity) / 2).min(127);
+            length | if moved < 0 { 0x80 } else { 0 }
+        };
+        let status = 0x01 | (sensitivity << 4) | (u32::from(buttons) << 6);
+        self.accessory_latch = (status << 16) | (part(dy) << 8) | part(dx);
+        self.accessory_count = 0;
+    }
+
+    /// [`Self::read`] without an accessory.
+    fn read_plain(
+        &mut self,
+        port: usize,
+        open_bus: u8,
+        cycle: i64,
+        sees_light: impl FnOnce(ZapperPosition) -> bool,
+    ) -> u8 {
         if port >= Self::PORT_COUNT {
             return open_bus & 0xE0;
         }
@@ -450,6 +681,9 @@ impl InputPorts {
         // The first put cycle this level covers, counted from the cycle after this one, or none
         // while the line is low.
         self.reload_at = if strobe { (cycle + 1) | 1 } else { 0 };
+        if self.strobe && !strobe && self.accessory == Accessory::SnesMouse {
+            self.latch_mouse();
+        }
         self.strobe = strobe;
     }
 
@@ -489,6 +723,9 @@ impl InputPorts {
             self.shift_count[port] = 0;
         }
         self.extra_shift = self.extra_word.to_le_bytes();
+        if self.accessory != Accessory::None {
+            self.latch_accessory();
+        }
     }
 }
 

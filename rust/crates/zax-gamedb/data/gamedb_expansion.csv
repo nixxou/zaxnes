@@ -2,29 +2,40 @@
 # (nes20db.xml, NewRisingSun), build 2021-12-25, 10399 games: the images whose
 # Default Expansion Device is a Zapper on port 2 (zapper), two Zappers (zappers)
 # a Bandai Hyper Shot (hypershot) or an adapter for four players (fourscore, famicom4).
+# and the accessories: powerpad_a/b, ftrainer_a/b, vaus, vaus_famicom, snesmouse.
 # data_crc,device,title
 01B87025,zapper,Homebrew\Translations\French\The Adventures of Bayou Billy [GenerationIX].nes
+01BB9F32,snesmouse,Homebrew\NEScape!.nes
 023EDD1A,famicom4,Compatibility Hacks\もえろ TwinBee꞉ Cinnamon 博士を救え! (LG25)[m004].nes
 02B60B4B,fourscore,Bootleg Singles\Venus Turbo Game Doctor\(R119) Kings of the Beach꞉ Professional Beach Volleyball.nes
 03281744,famicom4,Multicarts\(YH-414) 4-in-1 Soccer Special 1997.nes
+0354868A,ftrainer_a,Licensed Japan\Family Trainer꞉ Athletic World (rev0).nes
 04A6B46D,zapper,Bootleg Singles\Front Fareast Magic Card\(F1008) Duck Hunt.nes
 05104517,fourscore,Licensed PAL\Ivan ''Ironman'' Stewart's Super Off-Road.nes
 051E60C6,zapper,Compatibility Hacks\Strike Wolf [h Zapper detection].nes
 05A8434E,famicom4,Bootleg Hacks\Goal 3.nes
 05C89787,fourscore,Modern\8 Bit Xmas 2015꞉ Twelve Seconds 'til Xmas (8 Bit Xmas 2017 extract).nes
+07CC0E99,vaus_famicom,Homebrew\Hacks\Arkanoid Revised (v1.03)[Nesrocks].nes
 090568DF,zapper,Bootleg Singles\Bung Game Doctor\(B057) Wild Gunman.nes
 0939852F,fourscore,Licensed North America\M.U.L.E..nes
 0ABC7758,fourscore,Modern\8 Bit Xmas 2013꞉ Santa vs. the Aliens (8 Bit Xmas 2017 extract).nes
 0ABDD5CA,famicom4,Licensed Japan\Spot.nes
 0AFB395E,zapper,Licensed Japan\Gun Sight.nes
 0C401790,famicom4,Licensed Japan\Bomberman II.nes
+0DA28A50,powerpad_b,Licensed PAL\Stadium Events.nes
+0E30EAC6,vaus_famicom,Bootleg Singles\Bung Game Doctor\(E012) Arkanoid.nes
 0E9428FB,zapper,Bootleg Singles\Front Fareast Magic Card\(F4097) Freedom Force.nes
 0F08DF85,famicom4,Homebrew\Translations\English\熱血高校 Dodgeball 部 [Generica Online v0.9].nes
+0F141525,vaus_famicom,Licensed Japan\Arkanoid II꞉ Revenge of Doh.nes
 0F263E59,zapper,Bootleg Singles\Bung Game Doctor\(B021) Duck Hunt.nes
+0F92E654,vaus,Homebrew\Hacks\Arkanoid 11 [Bloodstar].nes
 1352F1B9,fourscore,Licensed North America\Greg Norman's Golf Power.nes
 1394DED0,fourscore,Homebrew\Super PakPak.nes
 143DF524,zapper,Unlicensed Taiwan&Hong Kong\Strike Wolf.nes
 15DABEEE,famicom4,"Homebrew\Translations\English\Crash 'n the Boys꞉ Fighting Challenge [oRdErEDchaos, El Duderino v1.1].nes"
+16E31E2A,vaus_famicom,Bootleg Singles\Front Fareast Magic Card\(SM4013) Taito Chase H.Q..nes
+1771EA8F,powerpad_a,Licensed North America\Athletic World.nes
+187CC0EE,vaus_famicom,Multicarts\(VT-821) Super 98 7-in-1.nes
 19B0A9F1,zapper,Multicarts\(MGC-023) 6-in-1.nes
 19EB1773,fourscore,Bad Dumps\8 Bit Xmas 2016 [bad PRG].nes
 1B71CCDB,fourscore,Licensed North America\Gauntlet II.nes
@@ -44,31 +55,38 @@
 2411E90A,famicom4,Bootleg Singles\Bung Game Doctor\(L048) 熱血高校 Dodgeball 部.nes
 24598791,zapper,Licensed Japan\Duck Hunt.nes
 2543CEE8,fourscore,Modern\8 Bit Xmas 2021꞉ Exciteduck (cartridge).nes
+25678547,vaus_famicom,Bootleg Hacks\Rush Hour.nes
 26C08D6A,fourscore,Multicarts\(晶太 JY-021B) 1998 Super HiK 8-in-1.nes
 274FAE3E,fourscore,"Homebrew\Super Homebrew War (BNROM, 2018-11-21).nes"
 27ACE333,zapper,Plug-and-Play\extracts\Anti-Terror Action.nes
 27CA0679,fourscore,Licensed PAL\Danny Sullivan's Indy Heat.nes
 283D7727,zapper,Bootleg Hacks\Cow Boy.nes
 28AE4205,famicom4,Multicarts\(YH-8052) Super Game 4-in-1.nes
+29DE87AF,ftrainer_b,Licensed Japan\Family Trainer꞉ Aerobics Studio.nes
 2A6559A1,zapper,Licensed Japan\Operation Wolf.nes
 2B2ED4EC,famicom4,Modern\くにおくん熱血 Collection\熱血! Street Basket ~がんばれ Dunk Heroes~.nes
 2BD30289,fourscore,Modern\Justice Duel.nes
 2CE31186,zapper,Multicarts\(K-12B) Super 5-in-1.nes
 2E6EE98D,fourscore,Licensed North America\Harlem Globetrotters.nes
 2EAADD18,fourscore,Homebrew\NESert Golfing (alt).nes
+2F128512,ftrainer_a,Licensed Japan\Family Trainer꞉ Jogging Race.nes
 2F698C4D,fourscore,Licensed North America\Monster Truck Rally.nes
 2F72A0BE,zapper,Bootleg Singles\Bung Game Doctor\(L054) Mad City.nes
+304DA68E,ftrainer_a,Homebrew\Translations\English\Family Trainer꞉ Baby Kyonshi's Big Adventure [Pacnsacdave].nes
 308DA987,fourscore,Licensed PAL\R.C. Pro-Am II.nes
 313CFD8A,famicom4,Bootleg Singles\Front Fareast Magic Card\(F4060) 熱血高校 Dodgeball 部.nes
 327DDDEC,zapper,Bootleg Hacks\Gunfignt.nes
 32AEA02F,fourscore,Modern\Quadralords.nes
 32F7CC4E,zapper,Playchoice\Wild Gunman.nes
+32FB0583,vaus,Licensed North America\Arkanoid.nes
 3417EC46,fourscore,Licensed North America\Swords and Serpents.nes
 3446EAE7,fourscore,"Homebrew\Super Homebrew War (BNROM, 2018-11-08).nes"
 3488A174,zapper,Bootleg Singles\Duck Hunt (LA07).nes
 349678D7,famicom4,Bootleg Singles\NBA Live '96 (NT-865).nes
 34BB757B,fourscore,Licensed PAL\Dynablaster.nes
+370CEB65,ftrainer_b,Licensed Japan\Family Trainer꞉ 迷路大作戦.nes
 37E24797,famicom4,Licensed Japan\熱血格闘伝説.nes
+3B51866D,vaus_famicom,Bootleg Singles\Front Fareast Magic Card\(F4016) Arkanoid II꞉ Revenge of Doh.nes
 3B7CC14A,hypershot,Bootleg Singles\Front Fareast Magic Card\(F4145) Space Shadow.nes
 3C04E8EF,zapper,Homebrew\Zombie Zap.nes
 3E470FE0,famicom4,Licensed Japan\Downtown 熱血行進曲 - それゆけ大運動会.nes
@@ -85,6 +103,7 @@
 434460CF,famicom4,Multicarts\Sachen Superpack (version A).nes
 44340DA6,zapper,Bootleg Hacks\Sharp Shooter.nes
 44BEB4B0,zapper,Bootleg Singles\Bung Game Doctor\(L091) Freedom Force.nes
+457CFF46,vaus,Homebrew\Tests\NES Paddle Controller Test (v0.02).nes
 46135141,fourscore,Licensed PAL\Swords and Serpents (French).nes
 476E022B,fourscore,Licensed North America\Rock 'n Ball.nes
 48B8EE58,fourscore,Licensed PAL\Four Players' Tennis.nes
@@ -108,20 +127,27 @@
 5346D1E0,zapper,Unlicensed Elsewhere\Тест Картридж для Проверки TV Приставок (v1.01).nes
 5529431F,zapper,Licensed PAL\Operation Wolf꞉ Take no Prisoners.nes
 55F24A46,famicom4,Bootleg Singles\もえろ TwinBee꞉ Cinnamon 博士を救え! (LG25).nes
+5734EB9E,powerpad_b,Licensed North America\World Class Track Meet (rev0).nes
 5B8D4378,fourscore,Homebrew\Nnnnnn.nes
 5C90B8C5,famicom4,Multicarts\(YH-389) Super 3-in-1.nes
+5CD5FDA4,ftrainer_b,Licensed Japan\Family Trainer꞉ 風雲!! たけし城 2.nes
 5D4574E0,zapper,Bootleg Singles\Hogan's Alley (LA06).nes
 5E8C77DB,zapper,Bootleg Hacks\Fast Gunman.nes
 5EE6008E,zapper,Licensed North America\Mechanized Attack.nes
+60AD090A,ftrainer_a,Licensed Japan\Family Trainer꞉ Athletic World (rev1).nes
 61061352,zapper,Unlicensed Taiwan&Hong Kong\Master Shooter.nes
+61D86167,powerpad_b,Licensed North America\Street Cop.nes
 62AF1BC4,zapper,Bootleg Singles\Front Fareast Magic Card\(SM4001) Operation Wolf꞉ Take no Prisoners.nes
 62C67984,famicom4,Licensed Japan\熱血高校 Dodgeball 部.nes
 63506FB4,zapper,Bootleg Singles\Venus Turbo Game Doctor\(R205) Mechanized Attack.nes
+6435C095,powerpad_b,Licensed North America\Short Order+Eggsplode.nes
 64594DA3,zapper,Modern\Russian Roulette.nes
 6519CB3B,zapper,Bootleg Hacks\Invader.nes
 67751094,zapper,Licensed North America\The Adventures of Bayou Billy.nes
 68370478,fourscore,Homebrew\My NESmaker Game.nes
 69E4F953,fourscore,Homebrew\Translations\English\Burnin' TwinBee꞉ The Rescue of Dr. Cinnamon! [DvD Translations revA].nes
+6BCDA6D2,vaus_famicom,Bootleg Singles\Venus Turbo Game Doctor\(R007) Taito Chase H.Q..nes
+6CCA1C1F,ftrainer_b,Licensed Japan\Family Trainer꞉ 大運動会.nes
 6D0C01DE,fourscore,Modern\Arkade Rush.nes
 6E4DCFD2,fourscore,Licensed North America\Roundball 2-on-2 Challenge.nes
 6E61971F,fourscore,Homebrew\Multicarts\Action 53 Volume 2꞉ Double Action (R.C.#2).nes
@@ -135,11 +161,14 @@
 74BEA652,zapper,Unlicensed Taiwan&Hong Kong\3-in-1 Supergun.nes
 7596AB7C,famicom4,Bootleg Singles\Venus Turbo Game Doctor\(R087) Wit's.nes
 76BC6A72,famicom4,Bootleg Singles\Venus Turbo Game Doctor\(R052) U.S. Championship V'Ball.nes
+77D59400,powerpad_b,Maintenance\Power Pad Test.nes
 78156E3C,fourscore,Homebrew\Quadralords.nes
 790B295B,zapper,Licensed PAL\To the Earth.nes
 79F688BC,fourscore,Licensed PAL\Gauntlet II.nes
 7A018E1F,zapper,Bootleg Hacks\Hunt.nes
+7A3CA5B7,powerpad_b,Homebrew\8-Bit Hero Trainer [Psych].nes
 7BAF8142,zapper,Bootleg Hacks\Anon Gunman.nes
+7BEC1745,vaus_famicom,Bad Dumps\Arkanoid [missing CHR banks][multicart mapper hack].nes
 7C16F819,fourscore,Licensed PAL\Nintendo World Cup (rev1).nes
 7C4EBDAC,zapper,Multicarts\Super 4-in-1 Fantasy Gun.nes
 7C899CFA,zapper,Bootleg Singles\Front Fareast Magic Card\(F1009) Wild Gunman.nes
@@ -153,38 +182,47 @@
 82E8349F,famicom4,Bootleg Singles\Venus Turbo Game Doctor\(R131) Downtown 熱血行進曲 ~それゆけ大運動会~.nes
 831BF4CA,famicom4,Bootleg Singles\Bung Game Doctor\U.S. Championship V'Ball.nes
 8373021E,zapper,Modern\Virtual Console\The Adventures of Bayou Billy.nes
+84FEF8F5,vaus,Homebrew\Demos\Boom!!! [Tokumaru].nes
 851CEA10,fourscore,Modern\8 Bit Xmas 2009꞉ Snowball Fight (download).nes
 851EB9BE,zapper,Licensed North America\Shooting Range.nes
 85554463,famicom4,Compatibility Hacks\(ABAB CB-4014) Super Cool Boy 4-in-1 [m052].nes
 8659EDD3,fourscore,Homebrew\Super Homebrew War (GTROM).nes
 88062D9A,famicom4,Licensed Japan\熱血! Street Basket - がんばれ Dunk Heroes.nes
 88C369B6,famicom4,Modern\くにおくん熱血 Collection\熱血高校 Dodgeball 部.nes
+8A12A7D9,ftrainer_b,Licensed Japan\Family Trainer꞉ 突撃! 風雲たけし城.nes
 8A7D9467,zapper,Samples\Russian Roulette (v0.01)[Damian Yerrick].nes
 8B7DA8B8,zapper,Compatibility Hacks\Vs. Duck Hunt [home console v2.1].nes
 8DA6667D,fourscore,Licensed PAL\Nintendo World Cup (rev0).nes
 8EFB0437,famicom4,"Homebrew\Translations\English\Nekketsu! Street Basket - Go for it, Dunk Heroes! [Farid v1.2].nes"
 8FA6E92C,fourscore,Licensed PAL\Rackets & Rivals.nes
 900CA825,fourscore,Modern\8 Bit Xmas 2014꞉ Squish Everyone! (download).nes
+9044550E,ftrainer_a,Licensed Japan\Family Trainer꞉ 来! 来! キョンシーズ - Baby キョンシーのあみだ大冒険.nes
 90D2E9F0,fourscore,Homebrew\K.Y.F.F..nes
 93216279,zapper,Plug-and-Play\RumbleStation 15-in-1.nes
 9347F682,fourscore,Compatibility Hacks\Exploding Fist (Piko Interactive NES cartridge)[m003 extract].nes
 965D9DAA,fourscore,Modern\8 Bit Xmas 2017.nes
+969865EB,vaus_famicom,Multicarts\(GD-802) 8-in-1.nes
 9747AC09,fourscore,Licensed North America\Monopoly.nes
 989A8F69,famicom4,Compatibility Hacks\(ABAB CB-4002) Super Cool Boy 4-in-1 [m052].nes
 9908C6C9,fourscore,Modern\Exploding Fist (Piko Interactive Evercade cartridge).nes
+99D38676,vaus_famicom,Licensed Japan\Taito Chase H.Q..nes
 9AEA064B,fourscore,Homebrew\Spacey McRacey.nes
 9BB66333,famicom4,Bootleg Hacks\Super Fighters.nes
 9CCA031D,famicom4,Homebrew\Multicarts\112-in-1.nes
 9E09371D,zapper,Playchoice\Duck Hunt.nes
 9E0F20B7,fourscore,Modern\8 Bit Xmas 2010꞉ Jolly Joyriding (8 Bit Xmas 2017 extract).nes
+9E382EBF,powerpad_b,Licensed North America\Dance Aerobics.nes
 9E7590BA,fourscore,"Homebrew\Super Homebrew War (BNROM, 2019-01-04).nes"
 9ED5BE48,fourscore,Modern\8 Bit Xmas 2008꞉ Christmas Songs (8 Bit Xmas 2017 extract).nes
 9EDD2159,fourscore,Licensed North America\R.C. Pro-Am II.nes
 9F03B11F,famicom4,Licensed Japan\もえろ TwinBee꞉ Cinnamon 博士を救え!.nes
+9F91F9D0,vaus_famicom,Homebrew\Hacks\Arkanoid꞉ Enemies Hack [Anton].nes
 A045FE1D,fourscore,Unlicensed Elsewhere\Super Sports Challenge (rev0).nes
 A0DDF884,famicom4,Bootleg Singles\Front Fareast Magic Card\(SM2004) Bomberman II.nes
 A0FBF02E,zapper,Unlicensed Taiwan&Hong Kong\Lethal Weapon.nes
 A1430EEB,zapper,Multicarts\(晶太 SC-130) Super Photo-Gun 13-in-1.nes
+A17D40EB,vaus,Compatibility Hacks\Arkanoid II꞉ Revenge of Doh (NES Vaus)[lidnariq].nes
+A180BD71,vaus_famicom,Homebrew\Translations\English\Taito Chase H.Q. [Pacnsacdave].nes
 A21DD50F,fourscore,Modern\8 Bit Xmas 2011꞉ Fireplace Bash (8 Bit Xmas 2017 extract).nes
 A22657FA,fourscore,Licensed North America\Nintendo World Cup (rev0).nes
 A23DEF56,famicom4,"Homebrew\Translations\English\Kunio-Kun's Nekketsu Soccer League [PentarouZero v1.2, Lipetsk v1.0].nes"
@@ -193,6 +231,7 @@ A4F28F29,famicom4,"Homebrew\Translations\English\Crash 'n the Boys꞉ Technos Cu
 A671DA25,zapper,Bootleg Hacks\Inventor\Space 2050.nes
 A6A1BC2B,famicom4,Multicarts\(晶太 JY-098) 1997 Super HiK 6-in-1.nes
 A6E02975,fourscore,Modern\8 Bit Xmas 2010꞉ Jolly Joyriding (download).nes
+A6EF77E2,vaus_famicom,Homebrew\Translations\Russian\Arkanoid.nes
 A7C6C842,zapper,Bootleg Hacks\Rnpid Gunnery.nes
 A7F8BBC8,zapper,"Homebrew\Bugfixes, Improvements\Mad City [DPCM bit order, DPCM clicking].nes"
 AA65ADBF,zapper,Bootleg Singles\Venus Turbo Game Doctor\(Z016) Operation Wolf.nes
@@ -201,19 +240,23 @@ AD0394F0,fourscore,Licensed PAL\Roundball 2-on-2 Challenge.nes
 AD1DB0DE,fourscore,Homebrew\Wrecking Balls (NESdev 2016)[Rahsennor].nes
 AD9C63E2,hypershot,Licensed Japan\Space Shadow.nes
 AED38D5A,famicom4,Modern\Virtual Console\熱血高校 Dodgeball 部.nes
+AF4010EA,powerpad_b,Licensed North America\World Class Track Meet (rev1).nes
 B0480AE9,zapper,Licensed North America\Laser Invasion.nes
 B133CFA7,zapper,Unlicensed South Korea\Baby Boomer.nes
 B160B666,famicom4,Multicarts\(晶太 JY-072) 1996 Super HiK 4-in-1 - 超級新系列球類風雲組合卡.nes
 B1B16B8A,famicom4,Licensed Japan\Wit's.nes
 B382AEA4,famicom4,Bootleg Singles\Bung Game Doctor\Bomberman II.nes
+B4481476,vaus_famicom,Bootleg Singles\Front Fareast Magic Card\(F1122) Arkanoid.nes
 B462718E,fourscore,Unlicensed Elsewhere\Super Sports Challenge (rev1).nes
 B47C4188,famicom4,Bootleg Singles\Front Fareast Magic Card\(F4190) U.S. Championship V'Ball.nes
+B4F9E402,vaus_famicom,Multicarts\(ABAB CB-4038) Super Cool Boy 4-in-1.nes
 B79F2651,zappers,Unlicensed North America\Chiller.nes
 B8B9ACA3,zapper,Licensed Japan\Wild Gunman (rev0).nes
 B97BFDD7,fourscore,Unreleased\Exploding Fist (Alpha).nes
 B9B4D9E0,fourscore,Licensed North America\NES Play Action Football.nes
 BAD62C7B,fourscore,Modern\8 Bit Xmas 2020꞉ Dr. Covio.nes
 BB7F0D69,famicom4,Multicarts\(晶太 JY-009) 1994 Ball 4-in-1 Series.nes
+BBA58BE5,ftrainer_b,Licensed Japan\Family Trainer꞉ Manhattan Police.nes
 BBE40DC4,zapper,Unlicensed North America\Baby Boomer.nes
 BC9BFFCB,zapper,Licensed PAL\The Adventures of Bayou Billy.nes
 BCFDD7DE,zapper,Homebrew\Falling Tiles (revB).nes
@@ -229,6 +272,7 @@ C1B43207,fourscore,Licensed North America\Danny Sullivan's Indy Heat.nes
 C267D861,zapper,Bootleg Hacks\Bestiarian.nes
 C469EC55,fourscore,Compatibility Hacks\BMX Simulator (B-S2)[multicart check removed].nes
 C49F6407,zapper,Compatibility Hacks\Strike Wolf [m066].nes
+C569BBE1,ftrainer_a,"Homebrew\Translations\English\Family Trainer꞉ Jogging Race [Jink640, MrRichard999 v1.01].nes"
 C616BAD5,zapper,Bootleg Hacks\Inventor\Snowfield Shoot.nes
 C6C2EDB5,fourscore,Licensed North America\Magic Johnson's Fast Break.nes
 CA2C23E2,zapper,Bootleg Singles\Bung Game Doctor\(L126) Operation Wolf.nes
@@ -243,7 +287,9 @@ D15009CC,zappers,Bad Dumps\Chiller [bad PRG].nes
 D153CAF6,fourscore,Licensed PAL\Swords and Serpents (English).nes
 D5BCF1E5,zapper,Compatibility Hacks\Strike Wolf [m066][h Zapper Detection].nes
 D7077D96,famicom4,Samples\US Championship V'Ball.nes
+D74B2719,powerpad_b,Licensed North America\Super Team Games.nes
 D7CD7E8E,zapper,Homebrew\Panesian Power.nes
+D89E5A67,vaus_famicom,Licensed Japan\Arkanoid.nes
 D8AB6288,fourscore,Modern\8 Bit Xmas 2021꞉ Exciteduck (download).nes
 D9516673,famicom4,Bootleg Singles\Front Fareast Magic Card\(SM4027) Downtown 熱血行進曲 ~それゆけ大運動会~.nes
 D9B1A41F,fourscore,Homebrew\Hacks\44 Balloons꞉ The Balloon Fight Collection.nes
@@ -251,6 +297,7 @@ D9FC0FDD,fourscore,Bootleg Singles\Bung Game Doctor\Ivan ''Ironman'' Stewart's S
 DA2CB59A,fourscore,Licensed North America\A Nightmare on Elm Street.nes
 DBDBBEA7,famicom4,Homebrew\Translations\English\Wit's [Suicidal Translations].nes
 DC062DED,famicom4,"Homebrew\Translations\English\Crash 'n the Boys꞉ Ice Challenge [Disconnected Translations v0.99, GAFF Translations, El Duderino v1.0].nes"
+DD6423A9,ftrainer_b,"Homebrew\Translations\English\Family Trainer꞉ Showdown! Takeshi's Castle [AgentOrange, MrRichard999 v1.01].nes"
 DDCBDA16,zapper,Unlicensed Taiwan&Hong Kong\Tough Cop.nes
 DE8C17DC,famicom4,Homebrew\Translations\English\Kunio-Kun's Nekketsu Soccer League [PentarouZero v1.2].nes
 DE8FD935,zapper,Licensed North America\To the Earth.nes
@@ -259,10 +306,14 @@ DF31B364,zapper,Unlicensed Taiwan&Hong Kong\Cobra Mission.nes
 DF3E45D2,zapper,Licensed Japan\Mad City.nes
 E145B441,zapper,Licensed North America\Day Dreamin' Davey.nes
 E18CD9AA,zapper,Bootleg Hacks\Inventor\Shoot Out.nes
+E4A6E151,ftrainer_a,Unreleased\Family Trainer꞉ 来! 来! キョンシーズ - Baby キョンシーのあみだ大冒険.nes
+E4BEB733,vaus_famicom,Multicarts\(KT-8330) Super Game 4-in-1.nes
+E592F53A,powerpad_a,Licensed PAL\Athletic World.nes
 E615C8DF,zapper,Multicarts\Reset-based 4-in-1 (C8904).nes
 E840FD21,fourscore,Licensed North America\Super Spike V'Ball.nes
 E85B4D3D,zappers,Unlicensed Taiwan&Hong Kong\Hit Marmot.nes
 E8D70DDE,famicom4,Multicarts\Sachen Superpack (version C).nes
+EA90F3E2,ftrainer_b,Licensed Japan\Family Trainer꞉ Running Stadium.nes
 ECE951EA,famicom4,Homebrew\Translations\English\Riki Kunio [oRdErEDchaos v0.95].nes
 EDC3662B,zapper,Licensed North America\Operation Wolf꞉ Take no Prisoners.nes
 F0D58EEC,fourscore,Homebrew\Multicarts\Action 53 Volume 2꞉ Double Action (R.C.#4a).nes
@@ -272,11 +323,14 @@ F46EF39A,fourscore,Licensed PAL\NES Super Set (rev1).nes
 F4E7A58C,zapper,Samples\Russian Roulette (v0.02)[Damian Yerrick].nes
 F54B34BD,fourscore,Licensed North America\Kings of the Beach.nes
 F5E62944,zapper,Homebrew\Tests\Zap Ruder (v0.03).nes
+F7D8766D,snesmouse,Homebrew\Thwaite (v0.03).nes
 F8C358D7,famicom4,Unlicensed Taiwan&Hong Kong\Millionaire.nes
 F99E37EB,fourscore,"Licensed North America\Top Players' Tennis, Featuring Chris Evert & Ivan Lendl.nes"
 FA08CCBF,zapper,Bootleg Hacks\Inventor\Pop.nes
 FC217B45,famicom4,Homebrew\Translations\English\Nekketu Cross-Country [Disconnected Translations v0.15].nes
+FC8DEBEF,vaus_famicom,Unreleased\Arkanoid II꞉ Revenge of Doh.nes
 FC8F6A1C,famicom4,Homebrew\Translations\English\Ice Ice! Hockey Challenge [TransBRC v1.1].nes
+FCE71311,powerpad_b,Licensed North America\Stadium Events.nes
 FD9E5DD6,zappers,Bad Dumps\Chiller [bad PRG+CHR].nes
 FEAB08F1,fourscore,Modern\8 Bit Xmas 2012꞉ Santa's Biplane (download).nes
 FF24D794,zapper,Licensed Japan\Hogan's Alley.nes

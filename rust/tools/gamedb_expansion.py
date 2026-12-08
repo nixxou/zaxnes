@@ -10,6 +10,11 @@ nesdev wiki "NES 2.0"):
     $02  Four Score       -> fourscore   the NES adapter for four players
     $03  Famicom 4 players -> famicom4   the Famicom's adapter, simple protocol
     $08  Zapper ($4017)   -> zapper      a Zapper on port 2
+    $0B, $0C  Power Pad   -> powerpad_a, powerpad_b      side A or B up
+    $0D, $0E  Family Trainer -> ftrainer_a, ftrainer_b   side A or B up
+    $0F  Arkanoid paddle (NES)     -> vaus
+    $10, $11  Arkanoid paddle (Famicom) -> vaus_famicom
+    $29  Super NES mouse  -> snesmouse
     $09  Two Zappers      -> zappers     a Zapper on each port
     $0A  Bandai Hyper Shot -> hypershot  a Zapper on port 2 with buttons of its own
 
@@ -35,7 +40,11 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "crates", "zax-gamedb", "data", "gamedb_expansion.csv")
 # NES 2.0 byte 15, Default Expansion Device: the ones the table keeps.
-DEVICES = {2: "fourscore", 3: "famicom4", 8: "zapper", 9: "zappers", 10: "hypershot"}
+DEVICES = {
+    2: "fourscore", 3: "famicom4", 8: "zapper", 9: "zappers", 10: "hypershot",
+    11: "powerpad_a", 12: "powerpad_b", 13: "ftrainer_a", 14: "ftrainer_b",
+    15: "vaus", 16: "vaus_famicom", 17: "vaus_famicom", 41: "snesmouse",
+}
 
 
 def main() -> None:

@@ -698,6 +698,12 @@ impl NesCore {
         self.bus.input_mut().set_hyper_shot(plugged);
     }
 
+    /// The controller ports, to plug an accessory and give what the player does with it
+    /// ([`InputPorts::set_accessory`](crate::InputPorts::set_accessory)).
+    pub fn input_ports_mut(&mut self) -> &mut crate::input::InputPorts {
+        self.bus.input_mut()
+    }
+
     /// Plugs the adapter for players three and four, or takes it away
     /// ([`InputPorts::set_multitap`](crate::InputPorts::set_multitap)).
     pub fn set_multitap(&mut self, multitap: crate::input::Multitap) {

@@ -20,7 +20,7 @@
 
 use zax_core_api::ControllerPortType;
 use zax_gamedb::Expansion;
-pub use zax_nes::input::Multitap;
+pub use zax_nes::input::{Accessory, Multitap};
 use zax_nes::vs::VsWiring;
 
 pub use zax_settings::games::{ConsoleKind, GamePorts, PortDevice};
@@ -162,7 +162,11 @@ impl PortPlan {
 #[must_use]
 pub const fn core_type(device: PortDevice) -> ControllerPortType {
     match device {
-        PortDevice::Controller => ControllerPortType::Controller,
+        // An accessory is the core's own business ([`accessory`]): its port reads as a
+        // controller's, which the Famicom's hard-wired pad still is.
+        PortDevice::Controller | PortDevice::Paddle | PortDevice::Mouse | PortDevice::Mat => {
+            ControllerPortType::Controller
+        }
         PortDevice::Zapper => ControllerPortType::Zapper,
         PortDevice::Nothing => ControllerPortType::Empty,
     }
@@ -175,6 +179,33 @@ pub const fn device_of(kind: ControllerPortType) -> PortDevice {
         ControllerPortType::Controller => PortDevice::Controller,
         ControllerPortType::Zapper => PortDevice::Zapper,
         ControllerPortType::Empty => PortDevice::Nothing,
+    }
+}
+
+/// The accessory of the game `inputs` describe, whose ports are `plan`: what port 2 holds,
+/// in the model the game database names for the image; for an image it names none for, the
+/// Famicom's on a Famicom and the NES's otherwise, a mat with its side B up. An accessory on
+/// port 1 is not played.
+#[must_use]
+pub fn accessory(inputs: &PortInputs, plan: &PortPlan) -> Accessory {
+    let famicom = plan.console.value == ConsoleKind::Famicom;
+    match plan.ports[1].value {
+        PortDevice::Paddle => match inputs.expansion {
+            Expansion::VausNes => Accessory::VausNes,
+            Expansion::VausFamicom => Accessory::VausFamicom,
+            _ if famicom => Accessory::VausFamicom,
+            _ => Accessory::VausNes,
+        },
+        PortDevice::Mouse => Accessory::SnesMouse,
+        PortDevice::Mat => match inputs.expansion {
+            Expansion::PowerPadA => Accessory::PowerPad { side_b: false },
+            Expansion::PowerPadB => Accessory::PowerPad { side_b: true },
+            Expansion::FamilyTrainerA => Accessory::FamilyTrainer { side_b: false },
+            Expansion::FamilyTrainerB => Accessory::FamilyTrainer { side_b: true },
+            _ if famicom => Accessory::FamilyTrainer { side_b: true },
+            _ => Accessory::PowerPad { side_b: true },
+        },
+        PortDevice::Controller | PortDevice::Zapper | PortDevice::Nothing => Accessory::None,
     }
 }
 
@@ -275,6 +306,16 @@ pub fn resolve(inputs: &PortInputs) -> PortPlan {
                 [Some(PortDevice::Controller), Some(PortDevice::Zapper)]
             }
             Expansion::TwoZappers => [Some(PortDevice::Zapper); 2],
+            Expansion::VausNes | Expansion::VausFamicom => {
+                [Some(PortDevice::Controller), Some(PortDevice::Paddle)]
+            }
+            Expansion::SnesMouse => [Some(PortDevice::Controller), Some(PortDevice::Mouse)],
+            Expansion::PowerPadA
+            | Expansion::PowerPadB
+            | Expansion::FamilyTrainerA
+            | Expansion::FamilyTrainerB => {
+                [Some(PortDevice::Controller), Some(PortDevice::Mat)]
+            }
         },
         PortSource::Profile => match inputs.profile {
             Some(ports) => ports.map(Some),

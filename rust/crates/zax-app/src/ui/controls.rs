@@ -351,15 +351,14 @@ pub fn device_name(device: PortDevice) -> String {
         PortDevice::Controller => "controls.device.controller",
         PortDevice::Zapper => "controls.device.zapper",
         PortDevice::Nothing => "controls.device.nothing",
+        PortDevice::Paddle => "controls.device.paddle",
+        PortDevice::Mouse => "controls.device.mouse",
+        PortDevice::Mat => "controls.device.mat",
     })
 }
 
 /// The devices a port can hold, in the order of the combo.
-pub const PORT_DEVICES: [PortDevice; 3] = [
-    PortDevice::Controller,
-    PortDevice::Zapper,
-    PortDevice::Nothing,
-];
+pub const PORT_DEVICES: [PortDevice; 6] = PortDevice::ALL;
 
 /// The consoles of the combo, after "Auto".
 pub const CONSOLES: [ConsoleKind; 3] = [ConsoleKind::Nes, ConsoleKind::Famicom, ConsoleKind::Vs];
@@ -527,6 +526,10 @@ pub fn port_driver(
             };
             (who, ControlsSection::Accessories)
         }
+        PortDevice::Paddle | PortDevice::Mouse | PortDevice::Mat => (
+            text("controls.driver.accessory"),
+            ControlsSection::Accessories,
+        ),
     }
 }
 

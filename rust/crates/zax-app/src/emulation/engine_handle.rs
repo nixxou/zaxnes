@@ -1250,6 +1250,12 @@ impl EngineHandle {
         }
     }
 
+    /// The controller ports of the Zaxnes core, to plug an accessory and drive it; none on
+    /// another engine.
+    pub fn input_ports_mut(&mut self) -> Option<&mut zax_nes::input::InputPorts> {
+        self.zaxnes_mut().map(zax_nes::NesCore::input_ports_mut)
+    }
+
     /// Plugs the adapter for players three and four and gives their pads (player three in the
     /// low byte); ignored on an engine without one.
     pub fn set_extra_players(&mut self, multitap: zax_nes::input::Multitap, word: u16) {

@@ -699,6 +699,9 @@ fn log_ports(core: &Core) {
                 PortDevice::Controller => "NES pad",
                 PortDevice::Zapper => "Zapper",
                 PortDevice::Nothing => "nothing",
+                PortDevice::Paddle => "Arkanoid paddle",
+                PortDevice::Mouse => "SNES mouse",
+                PortDevice::Mat => "mat",
             };
             let source = match sourced.source {
                 PortSource::Player => "the frontend's device",

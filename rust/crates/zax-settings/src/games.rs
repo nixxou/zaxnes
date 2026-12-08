@@ -30,11 +30,24 @@ pub enum PortDevice {
     Zapper,
     /// Nothing plugged in.
     Nothing,
+    /// The Arkanoid paddle.
+    Paddle,
+    /// The Super NES mouse.
+    Mouse,
+    /// A mat: the Power Pad, or the Famicom's Family Trainer.
+    Mat,
 }
 
 impl PortDevice {
     /// Every device, in the order a list shows them.
-    pub const ALL: [Self; 3] = [Self::Controller, Self::Zapper, Self::Nothing];
+    pub const ALL: [Self; 6] = [
+        Self::Controller,
+        Self::Zapper,
+        Self::Paddle,
+        Self::Mouse,
+        Self::Mat,
+        Self::Nothing,
+    ];
 
     /// The name the file knows it by.
     #[must_use]
@@ -43,6 +56,9 @@ impl PortDevice {
             Self::Controller => "controller",
             Self::Zapper => "zapper",
             Self::Nothing => "nothing",
+            Self::Paddle => "paddle",
+            Self::Mouse => "mouse",
+            Self::Mat => "mat",
         }
     }
 
