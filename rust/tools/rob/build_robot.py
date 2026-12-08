@@ -42,7 +42,8 @@ ARM_LOWER = [0.32, 0.32, 0.34, 1.0]
 BONE = [0.62, 0.62, 0.62, 1.0]
 HOLE = [0.06, 0.06, 0.06, 1.0]
 HAND = [0.11, 0.11, 0.12, 1.0]
-PAD = [0.15, 0.15, 0.16, 1.0]
+JAW = [0.58, 0.58, 0.60, 1.0]
+JAW_TOP = [0.66, 0.66, 0.68, 1.0]
 SCREW = [0.30, 0.30, 0.32, 1.0]
 
 
@@ -363,11 +364,6 @@ def bar(m, color, points, width, y0, y1):
         m.quad(color, [ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az])
 
 
-# The arm's pad faces the middle line from this far: a little inside the gyro's stem (about
-# 4.5 mm thick there), so that the closed hands clamp it.
-PAD_INNER = 0.0042
-
-
 def arm(side):
     """One arm, `side` -1 for the left (negative z), seen from the pivot on the spine's axis.
 
@@ -393,16 +389,37 @@ def arm(side):
     for x, z in flip(bone):
         m.prism(BONE, circle(x, z, 0.0056, 16), -0.0035, 0.0035)
         m.prism(HOLE, circle(x, z, 0.0026, 12), 0.0030, 0.0040)
-    # The hand: a smoked black block across the arm, a little taller than the bar, its screw on
-    # top, and its pad standing against the other hand's.
-    outer, inner = -0.032, -0.0070
+    # The hand (after the owner's photo of the real grippers): a small smoked black block at the
+    # end of the arm, its screw on top, is only the junction; from it a light grey jaw, wider front
+    # to back and tapering toward the middle, reaches the middle line. Its inner face has a V
+    # notch, its walls at 45 degrees, so that the two closed jaws hold the stem centred.
+    outer, inner = -0.032, -0.021
     m.box(HAND, [0.128, -0.0068, min(flip([(0, outer)])[0][1], flip([(0, inner)])[0][1])],
           [0.148, 0.0068, max(flip([(0, outer)])[0][1], flip([(0, inner)])[0][1])])
-    (sx, sz), = flip([(0.138, -0.019)])
+    (sx, sz), = flip([(0.138, -0.0265)])
     m.prism(SCREW, circle(sx, sz, 0.0030, 14), 0.0060, 0.0080)
-    pad_inner, pad_outer = (-PAD_INNER, -0.0078) if side < 0 else (0.0078, PAD_INNER)
-    m.box(PAD, [0.125, -0.0072, min(pad_inner, pad_outer)], [0.151, 0.0058, max(pad_inner, pad_outer)])
+    for piece in jaw_pieces():
+        outline = flip(piece)
+        m.prism(JAW, outline if side < 0 else list(reversed(outline)), -0.0072, 0.0058,
+                top_color=JAW_TOP)
     return m
+
+
+# The held stem's radius at the jaws' height (the gyro's upper stem, 3.9 to 5.2 mm).
+STEM_RADIUS = 0.0045
+
+
+def jaw_pieces():
+    """The left jaw's outline (x, z), as convex pieces: the body, then the two prongs on either
+    side of the V notch. The notch's apex is STEM_RADIUS * sqrt(2) from the middle line, so its
+    walls touch the stem when the arms are shut; the prongs' tips stop 2 mm short of it."""
+    centre, apex, tip = 0.138, -STEM_RADIUS * math.sqrt(2), -0.0020
+    reach = tip - apex  # the 45-degree walls
+    return [
+        [(0.121, -0.021), (0.155, -0.021), (0.150, apex), (0.126, apex)],
+        [(centre, apex), (0.150, apex), (0.1495, tip), (centre + reach, tip)],
+        [(0.126, apex), (centre, apex), (centre - reach, tip), (0.1265, tip)],
+    ]
 
 
 # The Gyromite accessories (lot ROB, round K1), drawn after photographs of the real kit, in the
