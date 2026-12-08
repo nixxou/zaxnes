@@ -31,9 +31,10 @@ use zax_platform::input::raw_mouse::{RawMice, RawMouseInfo, RawMouseState};
 use zax_platform::input::wiimote::aim::{self as ir_aim, AimFilter, Tracker};
 use zax_platform::input::{GamepadDevice, GamepadHub, KeyboardDevice};
 
+use super::input_action::InputAction;
 use super::zapper_config::{
-    axis_value, AimMode, AimZone, GunCalibration, PadRef, TriggerBinding, TriggerControl,
-    TriggerDevice, ZapperConfig,
+    axis_value, AimMode, AimZone, GunButton, GunCalibration, PadRef, TriggerBinding,
+    TriggerControl, TriggerDevice, ZapperAction, ZapperConfig,
 };
 
 /// The NES picture, in pixels.
@@ -398,6 +399,30 @@ impl ZapperAimer {
         }
     }
 
+    /// The buttons of the Bandai Hyper Shot the Zapper `config` is, as the pad buttons the game
+    /// reads them as: what its triggers hold this frame. Nothing while its aiming device is not
+    /// there (player one's pad still presses them).
+    pub fn gun_buttons(&mut self, config: &ZapperConfig, frame: &AimFrame<'_>) -> InputAction {
+        if self.aim_device(config, frame.hub, frame.player_pads) == AimDevice::Missing {
+            return InputAction::NONE;
+        }
+        if !uses_raw_devices(config) {
+            return gun_buttons_with(config, frame, &mut NoRawDevices);
+        }
+        let mice = self.raw_mice().clone();
+        let mut cache = std::mem::take(&mut self.raw_frame);
+        let held = gun_buttons_with(
+            config,
+            frame,
+            &mut LiveRawDevices {
+                mice: &mice,
+                frame: &mut cache,
+            },
+        );
+        self.raw_frame = cache;
+        held
+    }
+
     fn aim_raw(
         &mut self,
         port: usize,
@@ -560,7 +585,42 @@ pub fn uses_raw_devices(config: &ZapperConfig) -> bool {
             .trigger
             .iter()
             .chain(&actions.offscreen)
+            .chain(actions.buttons.iter().flatten())
             .any(|trigger| matches!(trigger.device, TriggerDevice::Raw(_)))
+}
+
+/// The pad button the game reads a Hyper Shot's button as.
+#[must_use]
+pub const fn gun_button_action(button: GunButton) -> InputAction {
+    match button {
+        GunButton::Grenade => InputAction::B,
+        GunButton::Select => InputAction::SELECT,
+        GunButton::Start => InputAction::START,
+        GunButton::Up => InputAction::UP,
+        GunButton::Down => InputAction::DOWN,
+        GunButton::Left => InputAction::LEFT,
+        GunButton::Right => InputAction::RIGHT,
+    }
+}
+
+/// [`ZapperAimer::gun_buttons`] over the RawInput devices `raw` gives.
+pub fn gun_buttons_with(
+    config: &ZapperConfig,
+    frame: &AimFrame<'_>,
+    raw: &mut dyn RawDevices,
+) -> InputAction {
+    let actions = config.actions();
+    let mut held = InputAction::NONE;
+    for button in GunButton::ALL {
+        let pressed = actions
+            .of(ZapperAction::Button(button))
+            .iter()
+            .any(|trigger| trigger_held(trigger, config, frame, raw));
+        if pressed {
+            held |= gun_button_action(button);
+        }
+    }
+    held
 }
 
 /// The pad whose stick aims.

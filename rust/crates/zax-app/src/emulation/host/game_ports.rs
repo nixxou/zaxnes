@@ -95,6 +95,16 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         }
     }
 
+    /// Whether the game in play is one the game database names a Bandai Hyper Shot for.
+    #[must_use]
+    pub fn expects_hyper_shot(&self) -> bool {
+        self.session.is_some()
+            && self
+                .game_ports
+                .crc
+                .is_some_and(|crc| zax_gamedb::expansion(crc) == Expansion::HyperShot)
+    }
+
     /// The menu's "Port 1 / Port 2" items (until the Controls window replaces them): the
     /// player plugs `device` into `port`. A device the automatic choice would give anyway
     /// leaves the port automatic, so that the menu is also the way back to it.

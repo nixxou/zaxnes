@@ -354,3 +354,24 @@ Seen working by the owner: pairing from the program, Forget, the easier aim on D
 Not done: the pairing, crosshair, reach and hold settings in the console interface (desktop
 window only); the Nunchuk's stick in the menus; `keepOnExit` for the passthrough; lots 3 to 5 of
 the tracking plan; MotionPlus and the Power Glove (W5); Linux.
+
+## Bandai Hyper Shot (2026-12-08)
+
+Owner request: the Hyper Shot's own buttons as more actions of the main Zapper, a tick box
+"Bandai Hyper Shot in the game that asks for one", and the gun plugged by itself for the game
+that needs it (Space Shadow, by the game database).
+
+- core: `InputPorts::set_hyper_shot` (D1 of `$4016` answers player one's buttons);
+- game database: `Expansion::HyperShot` (`$0A`), a Zapper on port 2 as far as the ports go;
+- bindings: `GunButton` (grenade, Start, Select, four ways), `ZapperAction::Button`, kept per
+  family of modes like the trigger; `ZapperConfig::hyper_shot` (on by default);
+- defaults: nothing with the pointer or a gun (player one's pad and keys press the buttons);
+  with a stick, the aiming pad's d-pad, A for the grenade, Start, Back; with a Wii Remote, the
+  Nunchuk's stick and the remote's d-pad, Z and C for the grenade, Plus and Minus;
+- Controls > Accessories > Zapper: the tick box and seven more rows in the table of actions.
+
+Not done: the console interface's page; the recoil motor; the other engines. Left to check: the
+game itself, with the mouse then with a Wii Remote and its Nunchuk.
+
+The Famicom's Zapper needs nothing: it answers on the same two bits of `$4017` as the NES one,
+and the game database gives its games a Zapper on port 2.

@@ -455,6 +455,32 @@ pub fn action_rows(config: &ZapperConfig, context: &TagContext<'_>) -> [ActionRo
     })
 }
 
+/// The buttons of the Bandai Hyper Shot `config` is, with their triggers.
+#[must_use]
+pub fn gun_rows(config: &ZapperConfig, context: &TagContext<'_>) -> Vec<ActionRow> {
+    let actions = config.actions();
+    crate::input::zapper_config::GunButton::ALL
+        .into_iter()
+        .map(|button| {
+            let action = ZapperAction::Button(button);
+            let cells: Vec<TriggerCell> = actions
+                .of(action)
+                .iter()
+                .map(|trigger| TriggerCell {
+                    tag: device_tag(trigger, config, context),
+                    control: control_name(trigger.control),
+                })
+                .collect();
+            ActionRow {
+                action,
+                name: zapper_action_name(action),
+                can_add: cells.len() < MAX_TRIGGERS,
+                cells,
+            }
+        })
+        .collect()
+}
+
 /// Takes the trigger at `index` out of `action`.
 pub fn remove_trigger(config: &mut ZapperConfig, action: ZapperAction, index: usize) {
     let mut triggers = config.actions().of(action).to_vec();

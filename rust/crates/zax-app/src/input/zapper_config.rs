@@ -341,20 +341,114 @@ impl TriggerBinding {
     }
 }
 
-/// The two actions of a Zapper.
+/// The buttons a Bandai Hyper Shot has besides its trigger: those of a pad but A. Space Shadow
+/// throws its grenades with B.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum GunButton {
+    Grenade,
+    Select,
+    Start,
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+impl GunButton {
+    /// Every button, in the order the interface lists them.
+    pub const ALL: [Self; 7] = [
+        Self::Grenade,
+        Self::Start,
+        Self::Select,
+        Self::Up,
+        Self::Down,
+        Self::Left,
+        Self::Right,
+    ];
+
+    /// The persisted name.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Grenade => "grenade",
+            Self::Select => "select",
+            Self::Start => "start",
+            Self::Up => "up",
+            Self::Down => "down",
+            Self::Left => "left",
+            Self::Right => "right",
+        }
+    }
+
+    const fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// The actions of a Zapper.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ZapperAction {
     /// The trigger.
     Trigger,
     /// The shot off the screen: the reload of most shooting games.
     Offscreen,
+    /// A button of the Bandai Hyper Shot, for the game that takes one.
+    Button(GunButton),
 }
 
-/// What pulls the trigger and what fires off the screen: up to [`MAX_TRIGGERS`] each.
+impl ZapperAction {
+    /// Every action: the Zapper's two, then the Hyper Shot's buttons.
+    pub const ALL: [Self; 9] = [
+        Self::Trigger,
+        Self::Offscreen,
+        Self::Button(GunButton::Grenade),
+        Self::Button(GunButton::Start),
+        Self::Button(GunButton::Select),
+        Self::Button(GunButton::Up),
+        Self::Button(GunButton::Down),
+        Self::Button(GunButton::Left),
+        Self::Button(GunButton::Right),
+    ];
+}
+
+/// What pulls the trigger, what fires off the screen and what presses each button of a Hyper
+/// Shot: up to [`MAX_TRIGGERS`] each.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ZapperActions {
     pub trigger: Vec<TriggerBinding>,
     pub offscreen: Vec<TriggerBinding>,
+    /// The Hyper Shot's buttons, by [`GunButton`].
+    pub buttons: [Vec<TriggerBinding>; 7],
+}
+
+/// The Hyper Shot's buttons on the aiming pad: its d-pad, and with `stick` its left stick too
+/// (a Wii Remote's Nunchuk); the grenade on `grenade`.
+fn pad_gun_buttons(stick: bool, grenade: &[PhysicalControl]) -> [Vec<TriggerBinding>; 7] {
+    let on = |controls: &[PhysicalControl]| -> Vec<TriggerBinding> {
+        controls.iter().copied().map(TriggerBinding::aim_pad).collect()
+    };
+    let way = |half: PhysicalControl, button: i32| {
+        let button = PhysicalControl::button(button);
+        if stick {
+            on(&[half, button])
+        } else {
+            on(&[button])
+        }
+    };
+    let mut buttons: [Vec<TriggerBinding>; 7] = Default::default();
+    buttons[GunButton::Grenade.index()] = on(grenade);
+    buttons[GunButton::Start.index()] = on(&[PhysicalControl::button(pad::START)]);
+    buttons[GunButton::Select.index()] = on(&[PhysicalControl::button(pad::BACK)]);
+    // A pad with a mapping counts its vertical axes upwards.
+    buttons[GunButton::Up.index()] =
+        way(PhysicalControl::axis_positive(pad::LEFT_STICK_Y), pad::D_PAD_UP);
+    buttons[GunButton::Down.index()] =
+        way(PhysicalControl::axis_negative(pad::LEFT_STICK_Y), pad::D_PAD_DOWN);
+    buttons[GunButton::Left.index()] =
+        way(PhysicalControl::axis_negative(pad::LEFT_STICK_X), pad::D_PAD_LEFT);
+    buttons[GunButton::Right.index()] =
+        way(PhysicalControl::axis_positive(pad::LEFT_STICK_X), pad::D_PAD_RIGHT);
+    buttons
 }
 
 impl ZapperActions {
@@ -367,10 +461,13 @@ impl ZapperActions {
             ModeFamily::Pointer => Self {
                 trigger: vec![TriggerBinding::aim_mouse(MOUSE_RIGHT)],
                 offscreen: Vec::new(),
+                // Player one's pad and keys press the gun's buttons too.
+                buttons: Default::default(),
             },
             ModeFamily::Raw => Self {
                 trigger: vec![TriggerBinding::aim_mouse(MOUSE_LEFT)],
                 offscreen: vec![TriggerBinding::aim_mouse(MOUSE_RIGHT)],
+                buttons: Default::default(),
             },
             ModeFamily::Stick => Self {
                 trigger: vec![TriggerBinding::aim_pad(PhysicalControl::trigger(
@@ -379,11 +476,20 @@ impl ZapperActions {
                 offscreen: vec![TriggerBinding::aim_pad(PhysicalControl::trigger(
                     pad::LEFT_TRIGGER,
                 ))],
+                buttons: pad_gun_buttons(false, &[PhysicalControl::button(pad::SOUTH)]),
             },
             // The remote's B (its trigger, the left face button held sideways) and A.
             ModeFamily::Remote => Self {
                 trigger: vec![TriggerBinding::aim_pad(PhysicalControl::button(pad::WEST))],
                 offscreen: vec![TriggerBinding::aim_pad(PhysicalControl::button(pad::NORTH))],
+                // The Nunchuk's stick moves, its Z and C throw the grenade.
+                buttons: pad_gun_buttons(
+                    true,
+                    &[
+                        PhysicalControl::trigger(pad::LEFT_TRIGGER),
+                        PhysicalControl::button(pad::LEFT_BUMPER),
+                    ],
+                ),
             },
         }
     }
@@ -394,6 +500,7 @@ impl ZapperActions {
         match action {
             ZapperAction::Trigger => &self.trigger,
             ZapperAction::Offscreen => &self.offscreen,
+            ZapperAction::Button(button) => &self.buttons[button.index()],
         }
     }
 
@@ -401,6 +508,7 @@ impl ZapperActions {
         match action {
             ZapperAction::Trigger => &mut self.trigger,
             ZapperAction::Offscreen => &mut self.offscreen,
+            ZapperAction::Button(button) => &mut self.buttons[button.index()],
         }
     }
 
@@ -411,11 +519,18 @@ impl ZapperActions {
         let mut entry = Map::new();
         entry.insert("trigger".to_owned(), list(&self.trigger));
         entry.insert("offscreen".to_owned(), list(&self.offscreen));
+        let mut buttons = Map::new();
+        for button in GunButton::ALL {
+            buttons.insert(button.key().to_owned(), list(&self.buttons[button.index()]));
+        }
+        entry.insert("buttons".to_owned(), Value::Object(buttons));
         Value::Object(entry)
     }
 
-    fn read(node: &Value) -> Option<Self> {
-        let list = |key: &str| -> Vec<TriggerBinding> {
+    /// Reads the actions of the modes of `family`; a form from before the Hyper Shot's buttons
+    /// has that family's default ones.
+    fn read(node: &Value, family: ModeFamily) -> Option<Self> {
+        let list_of = |node: &Value, key: &str| -> Vec<TriggerBinding> {
             node.get(key)
                 .and_then(Value::as_array)
                 .map(|entries| {
@@ -427,9 +542,20 @@ impl ZapperActions {
                 })
                 .unwrap_or_default()
         };
+        let buttons = match node.get("buttons") {
+            Some(held) if held.is_object() => {
+                let mut buttons: [Vec<TriggerBinding>; 7] = Default::default();
+                for button in GunButton::ALL {
+                    buttons[button.index()] = list_of(held, button.key());
+                }
+                buttons
+            }
+            _ => Self::defaults(family).buttons,
+        };
         node.is_object().then(|| Self {
-            trigger: list("trigger"),
-            offscreen: list("offscreen"),
+            trigger: list_of(node, "trigger"),
+            offscreen: list_of(node, "offscreen"),
+            buttons,
         })
     }
 }
@@ -473,6 +599,9 @@ pub struct ZapperConfig {
     /// How far around its aim the Zapper sees light, in pixels of the picture, 0 to
     /// [`MOST_REACH`]: a real Zapper's lens takes in a patch of the screen, not a point.
     pub light_reach: u8,
+    /// Whether this gun is a Bandai Hyper Shot in the game that asks for one (the main Zapper
+    /// only): its buttons are then read, on top of the trigger.
+    pub hyper_shot: bool,
     /// The triggers the player chose, per family of modes; none: that family's defaults.
     actions: [Option<ZapperActions>; 4],
 }
@@ -529,6 +658,7 @@ impl Default for ZapperConfig {
             ir_sensitivity: zax_platform::input::wiimote::ir::DEFAULT_SENSITIVITY,
             ir_smoothing: true,
             light_reach: DEFAULT_REACH,
+            hyper_shot: true,
             actions: [None, None, None, None],
         }
     }
@@ -666,6 +796,7 @@ impl ZapperConfig {
         entry.insert("irSensitivity".to_owned(), Value::from(self.ir_sensitivity));
         entry.insert("irSmoothing".to_owned(), Value::Bool(self.ir_smoothing));
         entry.insert("lightReach".to_owned(), Value::from(self.light_reach));
+        entry.insert("hyperShot".to_owned(), Value::Bool(self.hyper_shot));
         let mut actions = Map::new();
         for family in ModeFamily::ALL {
             if let Some(chosen) = &self.actions[family.index()] {
@@ -737,10 +868,14 @@ impl ZapperConfig {
         if let Some(reach) = node.get("lightReach").and_then(Value::as_u64) {
             config.light_reach = u8::try_from(reach).unwrap_or(MOST_REACH).min(MOST_REACH);
         }
+        if let Some(hyper_shot) = node.get("hyperShot").and_then(Value::as_bool) {
+            config.hyper_shot = hyper_shot;
+        }
         if let Some(actions) = node.get("actions") {
             for family in ModeFamily::ALL {
-                config.actions[family.index()] =
-                    actions.get(family.key()).and_then(ZapperActions::read);
+                config.actions[family.index()] = actions
+                    .get(family.key())
+                    .and_then(|node| ZapperActions::read(node, family));
             }
         }
         config.clamp();
@@ -820,6 +955,7 @@ impl ZapperConfig {
             config.actions[ModeFamily::Stick.index()] = Some(ZapperActions {
                 trigger: list(trigger, 7),
                 offscreen: list(offscreen, 6),
+                buttons: ZapperActions::defaults(ModeFamily::Stick).buttons,
             });
         }
         config.clamp();

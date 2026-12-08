@@ -692,6 +692,12 @@ impl NesCore {
         self.bus.set_zapper_reach(reach);
     }
 
+    /// Plugs a Bandai Hyper Shot on the expansion port, or takes it away
+    /// ([`InputPorts::set_hyper_shot`](crate::InputPorts::set_hyper_shot)).
+    pub fn set_hyper_shot(&mut self, plugged: bool) {
+        self.bus.input_mut().set_hyper_shot(plugged);
+    }
+
     /// Registers the source of the Zapper's aimed position (REQ-CORE-060).
     pub fn set_zapper_position_source(&mut self, source: Option<ZapperPositionSource>) {
         self.zapper_position_source = source;

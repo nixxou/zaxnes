@@ -17,7 +17,7 @@ use crate::input::control_capture::{
 use crate::input::gamepad_assignment::GamepadAssignment;
 use crate::input::input_action::{InputAction, PLAYER_COUNT};
 use crate::input::zapper_config::{
-    AimMode, PadRef, TriggerBinding, TriggerControl, TriggerDevice, ZapperAction, ZapperConfig,
+    AimMode, GunButton, PadRef, TriggerBinding, TriggerControl, TriggerDevice, ZapperAction, ZapperConfig,
     ZapperSlot, MAX_TRIGGERS, MOUSE_LEFT, MOUSE_MIDDLE, MOUSE_RIGHT,
 };
 use crate::input::{BindingSet, BindingTarget, InputBindings};
@@ -67,6 +67,15 @@ pub fn zapper_action_name(action: ZapperAction) -> String {
     text(match action {
         ZapperAction::Trigger => "controls.zapper.action.trigger",
         ZapperAction::Offscreen => "controls.zapper.action.offscreen",
+        ZapperAction::Button(button) => match button {
+            GunButton::Grenade => "controls.zapper.action.grenade",
+            GunButton::Select => "controls.zapper.action.select",
+            GunButton::Start => "controls.zapper.action.start",
+            GunButton::Up => "controls.zapper.action.up",
+            GunButton::Down => "controls.zapper.action.down",
+            GunButton::Left => "controls.zapper.action.left",
+            GunButton::Right => "controls.zapper.action.right",
+        },
     })
 }
 
@@ -459,7 +468,7 @@ pub fn conflicts(
             let mut found = Vec::new();
             for other_slot in ZapperSlot::ALL {
                 let actions = bindings.zapper(other_slot).actions();
-                for other_action in [ZapperAction::Trigger, ZapperAction::Offscreen] {
+                for other_action in ZapperAction::ALL {
                     for (place, other) in actions.of(other_action).iter().enumerate() {
                         let same_place =
                             other_slot == *slot && other_action == *action && place == *index;

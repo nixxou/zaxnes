@@ -1242,6 +1242,14 @@ impl EngineHandle {
         }
     }
 
+    /// Plugs a Bandai Hyper Shot in place of the Zapper, or takes it away; ignored on an
+    /// engine without one.
+    pub fn set_hyper_shot(&mut self, plugged: bool) {
+        if let Some(core) = self.zaxnes_mut() {
+            core.set_hyper_shot(plugged);
+        }
+    }
+
     /// Where the Zapper is aimed, asked once a frame; ignored on an engine without one, whose
     /// ports only ever hold a pad.
     pub fn set_zapper_position_source(&mut self, source: Option<ZapperPositionSource>) {

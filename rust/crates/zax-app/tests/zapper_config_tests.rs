@@ -18,10 +18,11 @@ use zax_app::emulation::commands::{Command, CommandArgs};
 use zax_app::input::input_action::InputAction;
 use zax_app::input::zapper::{self, try_aim};
 use zax_app::input::zapper_aim::{
-    AimFrame, AimTarget, NoRawDevices, RawDevices, ZapperAim, ZapperAimer,
+    gun_buttons_with, AimFrame, AimTarget, NoRawDevices, RawDevices, ZapperAim, ZapperAimer,
 };
 use zax_app::input::zapper_config::{
-    AimAxis, AimMode, AimZone, AxisDetection, DetectionStep, GunCalibration, ModeFamily, PadRef,
+    AimAxis, AimMode, AimZone, AxisDetection, DetectionStep, GunButton, GunCalibration,
+    ModeFamily, PadRef,
     TriggerBinding, TriggerControl, TriggerDevice, ZapperAction, ZapperConfig, ZapperSlot,
     MOUSE_LEFT, MOUSE_MIDDLE, MOUSE_RIGHT,
 };
@@ -839,4 +840,78 @@ fn the_settings_file_hands_the_former_zapper_settings_over() {
     let written = std::fs::read_to_string(&paths.settings_file).unwrap();
     assert!(!written.contains("zapper"), "{written}");
     assert!(written.contains("ui.show_fps"), "{written}");
+}
+
+// ---- The Bandai Hyper Shot ----
+
+/// The buttons of a Hyper Shot are read from the aiming pad as the pad buttons the game takes
+/// them as: its d-pad and, for a Wii Remote, the Nunchuk's stick, Z and C for the grenade.
+#[test]
+fn the_buttons_of_a_hyper_shot_are_read_from_the_aiming_pad() {
+    let (pad, hub) = one_pad();
+    let at = frame(&hub, [Some("Pad One"), None]);
+    let held = |config: &ZapperConfig| gun_buttons_with(config, &at, &mut NoRawDevices);
+
+    // The pointer aims: the gun's buttons are player one's pad and keys alone.
+    assert_eq!(InputAction::NONE, held(&ZapperConfig::default()));
+
+    let config = stick(AimMode::StickAbsolute, AimZone::Picture);
+    assert_eq!(InputAction::NONE, held(&config));
+    pad.press(pad_map::SOUTH).press(pad_map::D_PAD_LEFT);
+    assert_eq!(InputAction::B | InputAction::LEFT, held(&config));
+    pad.release_all().press(pad_map::START).press(pad_map::BACK);
+    assert_eq!(InputAction::START | InputAction::SELECT, held(&config));
+    // The stick aims, it does not move.
+    pad.release_all().axis(pad_map::LEFT_STICK_Y, 1.0);
+    assert_eq!(InputAction::NONE, held(&config));
+
+    // A Wii Remote: the Nunchuk's stick moves (a pad counts its vertical axes upwards).
+    let mut remote = stick(AimMode::WiiRemote, AimZone::Window);
+    assert_eq!(InputAction::UP, held(&remote));
+    pad.release_all().axis(pad_map::LEFT_STICK_X, -1.0);
+    assert_eq!(InputAction::LEFT, held(&remote));
+    pad.release_all().trigger(pad_map::LEFT_TRIGGER, 1.0);
+    assert_eq!(InputAction::B, held(&remote));
+    pad.release_all().press(pad_map::LEFT_BUMPER);
+    assert_eq!(InputAction::B, held(&remote));
+
+    // A button the player gave a key of its own.
+    remote.set_triggers(
+        ZapperAction::Button(GunButton::Grenade),
+        &[TriggerBinding::aim_pad(PhysicalControl::button(pad_map::EAST))],
+    );
+    assert_eq!(InputAction::NONE, held(&remote));
+    pad.release_all().press(pad_map::EAST);
+    assert_eq!(InputAction::B, held(&remote));
+}
+
+/// The Hyper Shot's buttons and its tick box go through the persisted form; the triggers a
+/// player chose before the buttons existed keep their family's default buttons.
+#[test]
+fn the_hyper_shot_goes_through_the_persisted_form() {
+    let mut config = stick(AimMode::WiiRemote, AimZone::Window);
+    assert!(config.hyper_shot);
+    config.hyper_shot = false;
+    config.set_triggers(
+        ZapperAction::Button(GunButton::Up),
+        &[TriggerBinding::new(
+            TriggerDevice::Keyboard,
+            TriggerControl::Physical(PhysicalControl::key(Key::W.code())),
+        )],
+    );
+    let read = ZapperConfig::read(&config.write());
+    assert_eq!(config, read);
+    assert!(!read.hyper_shot);
+    assert_eq!(1, read.actions().of(ZapperAction::Button(GunButton::Up)).len());
+
+    // A file from before: the trigger chosen, no button written.
+    let mut former = config.write();
+    let actions = former["actions"]["wiiRemote"].as_object_mut().unwrap();
+    actions.remove("buttons");
+    former.as_object_mut().unwrap().remove("hyperShot");
+    let read = ZapperConfig::read(&former);
+    assert!(read.hyper_shot);
+    let defaults = ZapperConfig::default().actions_of(ModeFamily::Remote);
+    assert_eq!(defaults.buttons, read.actions().buttons);
+    assert_eq!(2, defaults.of(ZapperAction::Button(GunButton::Up)).len());
 }

@@ -940,7 +940,15 @@ impl Running {
     /// `RawInput` device, a stick), with its triggers.
     fn sample_zappers(&mut self, snapshot: &mut InputSnapshot, zapper_ports: [bool; 2], real: f32) {
         use crate::input::zapper_aim::AimFrame;
-        use crate::input::zapper_config::{MOUSE_LEFT, MOUSE_RIGHT};
+        use crate::input::zapper_config::{ZapperSlot, MOUSE_LEFT, MOUSE_RIGHT};
+        // The gun of the game that takes a Bandai Hyper Shot is one, unless the player keeps a
+        // plain Zapper: its buttons are then read with player one's.
+        let hyper_shot = zapper_ports[1]
+            && self.host.expects_hyper_shot()
+            && self.source.bindings().zapper(ZapperSlot::Main).hyper_shot;
+        if let Some(session) = self.host.session_mut() {
+            session.core_mut().set_hyper_shot(hyper_shot);
+        }
         if zapper_ports == [false, false] {
             return;
         }
@@ -972,6 +980,10 @@ impl Running {
             let calibration = bindings.gun_calibration(config.calibration_key());
             snapshot.zapper_aims[port] =
                 Some(self.host.zapper_aimer.sample(port, config, calibration, &frame));
+        }
+        if hyper_shot {
+            let gun = bindings.zapper(ZapperSlot::Main);
+            snapshot.player_one |= self.host.zapper_aimer.gun_buttons(gun, &frame);
         }
         // How far around its aim the game's Zapper sees light: the widest of the ports'.
         let reach = (0..2)

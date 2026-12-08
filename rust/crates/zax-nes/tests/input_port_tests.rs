@@ -280,3 +280,28 @@ fn req_core_060_the_position_is_sampled_once_at_the_start_of_the_frame() {
 
     assert_eq!(5, queries.load(Ordering::Relaxed));
 }
+
+/// A Bandai Hyper Shot (Space Shadow) keeps the Zapper's light and trigger on `$4017` and
+/// answers its own buttons, a pad's without A, on D1 of `$4016`: the host gives them with player
+/// one's, so D1 says what D0 does.
+#[test]
+fn a_hyper_shot_answers_its_buttons_on_d1_of_4016() {
+    let serial = |ports: &mut InputPorts| -> Vec<u8> {
+        ports.write(1, 10);
+        ports.write(0, 14);
+        (0..8).map(|_| read(ports, 0, 0x00, false)).collect()
+    };
+    let mut ports = InputPorts::new();
+    ports.set_port_type(1, ControllerPortType::Zapper).unwrap();
+    // Player one holds B and Start; the trigger is released.
+    ports.begin_frame(0x100A);
+    assert_eq!(vec![0, 1, 0, 1, 0, 0, 0, 0], serial(&mut ports));
+    assert!(!ports.hyper_shot());
+    ports.set_hyper_shot(true);
+    assert_eq!(vec![0, 3, 0, 3, 0, 0, 0, 0], serial(&mut ports));
+    // The gun's side is the Zapper's.
+    assert_eq!(0x18, read(&mut ports, 1, 0xFF, false));
+    // It stays plugged through a reset, as the devices of the ports do.
+    ports.reset();
+    assert!(ports.hyper_shot());
+}

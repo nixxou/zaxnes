@@ -109,6 +109,9 @@ pub enum Expansion {
     ZapperPort2,
     /// A Zapper on each port (`$09`, "Two Zappers").
     TwoZappers,
+    /// A Bandai Hyper Shot (`$0A`): a Zapper on port 2 with buttons of its own, read on the
+    /// Famicom's expansion port.
+    HyperShot,
 }
 
 impl Expansion {
@@ -117,7 +120,7 @@ impl Expansion {
     pub const fn zappers(self) -> [bool; 2] {
         match self {
             Self::Controllers => [false, false],
-            Self::ZapperPort2 => [false, true],
+            Self::ZapperPort2 | Self::HyperShot => [false, true],
             Self::TwoZappers => [true, true],
         }
     }
@@ -364,6 +367,9 @@ mod tests {
             assert_eq!(Expansion::TwoZappers, expansion(chiller.data_crc), "{name}");
         }
         assert_eq!([true, true], Expansion::TwoZappers.zappers());
+        // Space Shadow: the Bandai Hyper Shot, a Zapper on port 2 as far as the ports go.
+        assert_eq!(Expansion::HyperShot, expansion(0xAD9C_63E2));
+        assert_eq!([false, true], Expansion::HyperShot.zappers());
         // An image with two controllers, and one nothing knows.
         assert_eq!(Expansion::Controllers, expansion(BLASTER_MASTER_USA));
         assert_eq!(Expansion::Controllers, expansion(0xFFFF_FFF1));

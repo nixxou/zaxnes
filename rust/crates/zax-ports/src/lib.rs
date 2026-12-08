@@ -208,7 +208,11 @@ pub fn resolve(inputs: &PortInputs) -> PortPlan {
         },
         PortSource::Database => match inputs.expansion {
             Expansion::Controllers => [None, None],
-            Expansion::ZapperPort2 => [Some(PortDevice::Controller), Some(PortDevice::Zapper)],
+            // A Bandai Hyper Shot is a Zapper as far as the ports go: the host tells the core
+            // which gun it is.
+            Expansion::ZapperPort2 | Expansion::HyperShot => {
+                [Some(PortDevice::Controller), Some(PortDevice::Zapper)]
+            }
             Expansion::TwoZappers => [Some(PortDevice::Zapper); 2],
         },
         PortSource::Profile => match inputs.profile {

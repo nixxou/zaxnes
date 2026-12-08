@@ -55,6 +55,12 @@ pub struct InputPorts {
     /// 1 = for the right eye). Transient and outside the savestate, like [`Self::reload_at`]:
     /// a game writes `$4016` every frame, and nothing the console computes depends on it.
     outputs: u8,
+    /// Whether the gun on the Famicom's expansion port is a Bandai Hyper Shot (Space Shadow):
+    /// besides the Zapper's light and trigger on `$4017`, it has buttons of its own (every one
+    /// of a pad but A) on a shift register read on D1 of `$4016`. The host gives them with
+    /// player one's buttons, so D1 answers what D0 does. Configuration set by the host, like
+    /// [`Self::types`], and outside the savestate.
+    hyper_shot: bool,
     /// The VS. System of the image loaded, or `None` for a NES image — which is **every** image
     /// as far as the paths above are concerned, this field being read only by the `$4016` and
     /// `$4017` arms of `NesBus::read_io_register`, which are `#[cold]` and out of line.
@@ -89,6 +95,7 @@ impl InputPorts {
             strobe: false,
             reload_at: 0,
             outputs: 0,
+            hyper_shot: false,
             #[cfg(feature = "board-vs-system")]
             vs: None,
         }
@@ -112,6 +119,18 @@ impl InputPorts {
     #[cfg(feature = "board-vs-system")]
     pub fn vs_mut(&mut self) -> Option<&mut crate::vs::VsSystem> {
         self.vs.as_deref_mut()
+    }
+
+    /// Plugs a Bandai Hyper Shot on the expansion port (or takes it away): see
+    /// [`Self::hyper_shot`].
+    pub const fn set_hyper_shot(&mut self, plugged: bool) {
+        self.hyper_shot = plugged;
+    }
+
+    /// Whether a Bandai Hyper Shot is on the expansion port.
+    #[must_use]
+    pub const fn hyper_shot(&self) -> bool {
+        self.hyper_shot
     }
 
     /// The input word of the current frame: port 0 in the low byte, port 1 in the high byte.
@@ -294,7 +313,9 @@ impl InputPorts {
             return bit | vs.port_bits(port);
         }
 
-        bit | (open_bus & 0xE0)
+        // A Bandai Hyper Shot's own buttons are read on D1 of `$4016`, in a pad's order.
+        let gun = if port == 0 && self.hyper_shot { bit << 1 } else { 0 };
+        bit | gun | (open_bus & 0xE0)
     }
 
     /// Writes $4016 on CPU cycle `cycle`: bit 0 is the strobe (REQ-CORE-022).

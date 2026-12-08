@@ -139,6 +139,33 @@ fn draw_crosshair_choice(ui: &Ui, config: &mut ZapperConfig, frame: &mut UiFrame
         });
 }
 
+/// What the gun itself is: how far around its aim it sees light and, for the main Zapper,
+/// whether it is a Bandai Hyper Shot in the game that asks for one.
+fn draw_gun(ui: &Ui, config: &mut ZapperConfig, slot: ZapperSlot) {
+    let mut reach = i32::from(config.light_reach);
+    ui.set_next_item_width(COMBO_WIDTH);
+    if ui.slider(
+        strings::get("controls.zapper.reach"),
+        0,
+        i32::from(crate::input::zapper_config::MOST_REACH),
+        &mut reach,
+    ) {
+        config.light_reach = u8::try_from(reach).unwrap_or(0);
+    }
+    if ui.is_item_hovered() {
+        ui.tooltip_text(strings::get("controls.zapper.reach.help"));
+    }
+    if slot == ZapperSlot::Main {
+        ui.checkbox(
+            strings::get("controls.zapper.hyper_shot"),
+            &mut config.hyper_shot,
+        );
+        if ui.is_item_hovered() {
+            ui.tooltip_text(strings::get("controls.zapper.hyper_shot.help"));
+        }
+    }
+}
+
 fn draw_zapper(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>, slot: ZapperSlot) {
     let before = frame.input.bindings().zapper(slot).clone();
     let mut config = before.clone();
@@ -206,19 +233,7 @@ fn draw_zapper(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>, slot
         ui.checkbox(strings::get("controls.zapper.sight"), &mut config.sight);
         draw_crosshair_choice(ui, &mut config, frame);
     }
-    let mut reach = i32::from(config.light_reach);
-    ui.set_next_item_width(COMBO_WIDTH);
-    if ui.slider(
-        strings::get("controls.zapper.reach"),
-        0,
-        i32::from(crate::input::zapper_config::MOST_REACH),
-        &mut reach,
-    ) {
-        config.light_reach = u8::try_from(reach).unwrap_or(0);
-    }
-    if ui.is_item_hovered() {
-        ui.tooltip_text(strings::get("controls.zapper.reach.help"));
-    }
+    draw_gun(ui, &mut config, slot);
 
     ui.separator();
     draw_actions(ui, &config, frame, slot, &raw, &mut asked);
@@ -645,7 +660,10 @@ fn draw_actions(
         hub: frame.hub,
         raw,
     };
-    let rows = accessories::action_rows(config, &context);
+    let mut rows = accessories::action_rows(config, &context).to_vec();
+    if slot == ZapperSlot::Main && config.hyper_shot {
+        rows.extend(accessories::gun_rows(config, &context));
+    }
     let flags = TableFlags::ROW_BG | TableFlags::BORDERS_INNER_H | TableFlags::SIZING_STRETCH_PROP;
     if let Some(_table) = ui.begin_table_with_flags("##zapper_actions", 2, flags) {
         ui.table_setup_column(strings::get("controls.zapper.action"));

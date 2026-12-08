@@ -2180,3 +2180,21 @@ application (`ZapperConfig::light_reach`, 0 to 12, Controls > Accessories). Appr
 the patch is a square, not a disc; no hardware figure backs the 4 pixels (it is FCEUX's); the
 time the real circuit holds its answer is not modelled (ours holds to the end of the frame, which
 is looser than the hardware in time); a movie recorded at one reach may not replay at another.
+
+## Bandai Hyper Shot: the gun's buttons given with player one's (2026-12-08)
+
+Space Shadow (NES 2.0 Default Expansion Device `$0A`) is played with the Bandai Hyper Shot, on
+the Famicom's expansion port: the Zapper's light (D3) and trigger (D4) on `$4017`, and a shift
+register of its own, a pad's buttons without A, read on D1 of `$4016`. The game takes its
+buttons from D1 and cannot be played with a plain Zapper.
+
+Done: `InputPorts::set_hyper_shot` makes D1 of `$4016` answer what D0 does, which is what FCEUX
+does (`src/input/shadow.cpp`); the application adds the gun's buttons to player one's
+(`ZapperAimer::gun_buttons`), so nothing new travels in the input word and the movies keep their
+format. Approximations left: on the hardware the gun's register and pad 1's are two registers,
+here they hold the same buttons (a game that told them apart would see pad 1 pressed too); pad
+2's D0 on `$4017` is absent while the gun is plugged, as with our Zapper on port 2, where a
+Famicom keeps its hard-wired pad 2; OUT1 drives the gun's recoil motor and the gun has a speaker
+(MAME, `bus/nes_ctrl/bandaihs.cpp`, says bits 1 and 2 are answered and not emulated): neither
+is modelled; the FCEUX and NesHawk engines are not told (`EngineHandle::set_hyper_shot` only
+reaches the Zaxnes core). Not played on the game yet.
