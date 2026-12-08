@@ -5,7 +5,7 @@
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[allow(clippy::struct_excessive_bools)] // one flag per window, as the C# state holds them
 pub struct UiState {
-    /// Full screen: the menu bar hides (REQ-UI-209).
+    /// Full screen: the menu bar hides until the pointer reaches the top (REQ-UI-209).
     pub fullscreen: bool,
     /// Whether a game is loaded; the welcome screen shows otherwise.
     pub has_current_game: bool,
@@ -40,7 +40,8 @@ pub struct UiState {
 }
 
 impl UiState {
-    /// The menu bar shows unless the window is in full screen.
+    /// The menu bar stays on screen unless the window is in full screen, where it only shows
+    /// while the pointer is at the top of the screen.
     #[must_use]
     pub const fn menu_bar_visible(&self) -> bool {
         !self.fullscreen

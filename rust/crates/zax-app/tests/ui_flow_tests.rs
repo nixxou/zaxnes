@@ -326,8 +326,21 @@ fn req_ui_209_full_screen_hides_the_menu_bar_and_keeps_the_shortcuts() {
 
     assert!(harness.host.settings().fullscreen());
     assert!(!harness.ui.state.menu_bar_visible());
+    // In full screen the bar is there under the pointer alone, over the view (owner request).
+    assert!(harness.ui.menu_bar_drawn);
+    harness.move_pointer([200.0, 300.0]);
+    harness.draw_frames(2);
     assert!(!harness.ui.menu_bar_drawn);
     assert!(harness.ui.chrome_height.abs() < f32::EPSILON);
+    harness.move_pointer([200.0, 2.0]);
+    harness.draw_frames(2);
+    assert!(harness.ui.menu_bar_drawn);
+    assert!(harness.ui.chrome_height.abs() < f32::EPSILON);
+    harness.move_pointer([200.0, 300.0]);
+    harness.draw_frames(2);
+    assert!(!harness.ui.menu_bar_drawn);
+    harness.move_pointer([200.0, 4.0]);
+    harness.draw_frames(2);
 
     // The shortcuts keep working: pause, then the options window over the view.
     harness

@@ -328,13 +328,13 @@ impl ZaxUi {
 
         // During a game the bar hides until the pointer reaches the top of the window, or while
         // one of its menus is open, and then lies over the view (owner request); with no game
-        // it stays, above the welcome screen.
-        let auto_hide = self.state.has_current_game;
-        let shown = self.state.menu_bar_visible()
-            && (!auto_hide
-                || self.menu_engaged
-                || self.force_open_menu.is_some()
-                || pointer_at_top(ui, self.menu_bar_height));
+        // it stays, above the welcome screen. In full screen it hides the same way, game or
+        // not (owner request, 2026-12-08: it used not to show at all).
+        let auto_hide = self.state.has_current_game || !self.state.menu_bar_visible();
+        let shown = !auto_hide
+            || self.menu_engaged
+            || self.force_open_menu.is_some()
+            || pointer_at_top(ui, self.menu_bar_height);
         let bar = if shown {
             let (height, engaged) = self.draw_menu_bar(ui, frame.host);
             self.menu_bar_height = height;
@@ -421,8 +421,7 @@ impl ZaxUi {
     pub fn draw_menu_bar_over_console(&mut self, ui: &imgui::Ui, host: &mut AppHost) -> bool {
         self.state.fullscreen = host.settings().fullscreen();
         self.state.has_current_game = host.current_game_id().is_some();
-        let shown = self.state.menu_bar_visible()
-            && (self.menu_engaged || pointer_at_top(ui, self.menu_bar_height));
+        let shown = self.menu_engaged || pointer_at_top(ui, self.menu_bar_height);
         if shown {
             let (height, engaged) = self.draw_menu_bar(ui, host);
             self.menu_bar_height = height;
