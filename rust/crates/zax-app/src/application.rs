@@ -601,7 +601,7 @@ impl Running {
             &self.host,
             &mut self.input,
             &snapshot,
-            real_f,
+            (real_f, self.ui.robot_hand_shown()),
         );
         self.clock.stop(Stage::Input, mark);
         let pipelined = self.next_frame_pipelined();
@@ -3472,7 +3472,7 @@ fn update_cursor(
     host: &AppHost,
     input: &mut SdlInput,
     snapshot: &InputSnapshot,
-    real: f32,
+    (real, robot_hand): (f32, bool),
 ) {
     use zax_platform::input::PointerDevice as _;
     let visible = cursor.update(
@@ -3480,6 +3480,8 @@ fn update_cursor(
         snapshot.pointer_moved,
         real,
     ) || cfg!(target_os = "emscripten"); // Web: the page keeps the mouse (it clicks the pad).
+    // Lot ROB: over the robot the hand is the pointer.
+    let visible = visible && !robot_hand;
     if input.pointer.cursor_visible() != visible {
         input.pointer.set_cursor_visible(visible);
     }

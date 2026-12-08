@@ -795,6 +795,13 @@ impl ImguiFrontend {
         self.rob_area = area;
     }
 
+    /// Lot ROB: whether the robot's hand stands for the mouse pointer (it is over the robot).
+    #[must_use]
+    pub fn robot_hand_shown(&self) -> bool {
+        let mouse = self.context.io().mouse_pos;
+        self.rob_panel().is_some_and(|panel| panel.contains(mouse))
+    }
+
     /// Lot ROB: where the robot is drawn this frame, in interface points.
     #[allow(clippy::cast_precision_loss)] // Pixel counts of a screen, far below 2^24.
     fn rob_panel(&self) -> Option<crate::rob::view::Panel> {
@@ -956,15 +963,15 @@ fn roms_directory(host: &AppHost, option: Option<&str>) -> PathBuf {
     std::path::absolute(&directory).unwrap_or(directory)
 }
 
+/// Lot BEZELS: the bezel shown, the size of its view and how far down the window it starts.
+type ShownBezel = (crate::bezels::show::Shown, (i32, i32), f32);
+
 /// What is drawn under the interface: the game's bezel (lot BEZELS) and the robot on the right
 /// of the game (lot ROB), whose pictures go to `pictures` the first time.
 fn draw_underlay(
     ui: &imgui::Ui,
     frame: &mut UiFrame<'_>,
-    (bezel, rob_panel): (
-        Option<(crate::bezels::show::Shown, (i32, i32), f32)>,
-        Option<crate::rob::view::Panel>,
-    ),
+    (bezel, rob_panel): (Option<ShownBezel>, Option<crate::rob::view::Panel>),
     rob_view: &mut crate::rob::view::RobotView,
     pictures: &mut Vec<PictureUpdate>,
 ) {

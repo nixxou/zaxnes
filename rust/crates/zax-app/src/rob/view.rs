@@ -40,7 +40,9 @@ pub struct Panel {
 }
 
 impl Panel {
-    fn contains(&self, point: [f32; 2]) -> bool {
+    /// Whether `point` is inside.
+    #[must_use]
+    pub fn contains(&self, point: [f32; 2]) -> bool {
         (self.min[0]..self.max[0]).contains(&point[0])
             && (self.min[1]..self.max[1]).contains(&point[1])
     }
