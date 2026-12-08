@@ -321,3 +321,36 @@ roll sign, Dolphin taking the adapter with WinUSB.
 the aim test read a gun's calibration instead of the remote's, and the camera counts its rows from
 the bottom (`Tracker::follow` turns them over). Not yet checked: a game, the roll at 30 degrees,
 Dolphin with the adapter in WinUSB, the Windows HID path, a four-emitter layout.
+
+## Windows' own Bluetooth, console interface, comfort (2026-12-05 to 2026-12-08, 3c4fdaee)
+
+Done since the first run, on `feat/wiimote`:
+
+- pairing with Windows' own Bluetooth from the program, Forget, "Keep searching"
+  (`windows_pair.rs`);
+- the remotes drive the console interface; in a game only Home reaches it; in the interface the
+  remote's A validates and its trigger cancels (remotes only, not the other guns);
+- the d-pad of a remote alone follows how it is held (Auto, Sideways, Pointing);
+- the Zapper's light reach (default 4 px, validated by the owner on Duck Hunt);
+- the remotes are switched off when the program closes, on both paths (Windows' Bluetooth with
+  the `keepOnExit` option, and the passthrough adapter when it is let go);
+- with a Nunchuk plugged, the remote's own buttons keep the numbers they have alone; only the
+  d-pad is read as printed.
+
+Seen working by the owner: pairing from the program, Forget, the easier aim on Duck Hunt.
+
+**Left to check on hardware (owner away on 2026-12-08, to come back to):**
+
+1. one button press reconnects a paired remote after the program is restarted;
+2. no stray shot on Duck Hunt;
+3. the d-pad hold in Auto (sideways when the camera sees no emitter, as printed when it does);
+4. the console interface driven by the remote, A validating and the trigger cancelling;
+5. the remote switched off at close: Windows' Bluetooth, then the passthrough adapter;
+6. a Nunchuk plugged: A, trigger, 1 and 2 bound as when alone, the Zapper's trigger still on the
+   trigger; bindings made with a Nunchuk under the old numbering are to be made again;
+7. from before: the roll at 30 degrees, a four-emitter layout, a Wii Remote Plus, Dolphin taking
+   the adapter in WinUSB.
+
+Not done: the pairing, crosshair, reach and hold settings in the console interface (desktop
+window only); the Nunchuk's stick in the menus; `keepOnExit` for the passthrough; lots 3 to 5 of
+the tracking plan; MotionPlus and the Power Glove (W5); Linux.
