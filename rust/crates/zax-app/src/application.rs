@@ -1016,7 +1016,9 @@ impl Running {
         use crate::emulation::game_ports::{FourPlayers, Multitap};
         let wish = self.source.bindings().four_players();
         let multitap = self.host.game_multitap(wish);
-        self.source.four_players = multitap != Multitap::None || wish == FourPlayers::On;
+        // Forced for every game, or for this one.
+        let forced = self.host.game_ports_choice().four_players.unwrap_or(wish == FourPlayers::On);
+        self.source.four_players = multitap != Multitap::None || forced;
         multitap
     }
 

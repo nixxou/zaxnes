@@ -278,13 +278,24 @@ fn the_ports_chosen_for_a_game_are_remembered_by_its_data_crc() {
     let chosen = GamePorts {
         console: Some(ConsoleKind::Famicom),
         ports: [None, Some(PortDevice::Nothing)],
+        // The adapter for four players, taken away for this game.
+        four_players: Some(false),
     };
     first.set_ports_for(DUCK_HUNT, chosen);
+    // The adapter alone is a choice too.
+    first.set_ports_for(
+        0x0000_00AC,
+        GamePorts {
+            four_players: Some(true),
+            ..GamePorts::default()
+        },
+    );
     first.set_ports_for(
         0x0000_00AB,
         GamePorts {
             console: None,
             ports: [Some(PortDevice::Zapper), Some(PortDevice::Controller)],
+            four_players: None,
         },
     );
     assert!(first.is_dirty());
@@ -304,7 +315,10 @@ fn the_ports_chosen_for_a_game_are_remembered_by_its_data_crc() {
         [Some(PortDevice::Zapper), Some(PortDevice::Controller)]
     );
     assert!(second.ports_for(0xFFFF_FFF1).is_auto());
+    assert_eq!(Some(true), second.ports_for(0xAC).four_players);
     assert!(!second.is_dirty());
+    second.set_ports_for(0xAC, GamePorts::default());
+    second.save().expect("the store accepts the write");
 
     // Back to the automatic choice: the game leaves the file, and the section with the last.
     second.set_ports_for(DUCK_HUNT, GamePorts::default());

@@ -67,6 +67,14 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         self.set_game_ports_choice(choice);
     }
 
+    /// The player plugs the adapter for players three and four for the game in play
+    /// (`Some(true)`), takes it away (`Some(false)`), or leaves it to the general setting.
+    pub fn set_game_four_players(&mut self, plugged: Option<bool>) {
+        let mut choice = self.game_ports.choice;
+        choice.four_players = plugged;
+        self.set_game_ports_choice(choice);
+    }
+
     /// "Back to automatic for this game": the player's choice of console and ports is
     /// forgotten.
     pub fn reset_game_ports(&mut self) {
@@ -102,6 +110,12 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         if self.session.is_none() {
             return game_ports::Multitap::None;
         }
+        // What the player chose for this game goes before the general setting.
+        let wish = match self.game_ports.choice.four_players {
+            Some(true) => game_ports::FourPlayers::On,
+            Some(false) => game_ports::FourPlayers::Off,
+            None => wish,
+        };
         let inputs = self.game_port_inputs();
         game_ports::multitap(wish, &inputs, &game_ports::resolve(&inputs))
     }

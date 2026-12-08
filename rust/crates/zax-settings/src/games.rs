@@ -110,6 +110,9 @@ pub struct GamePorts {
     pub console: Option<ConsoleKind>,
     /// The device of port 1 and of port 2, `None` for the automatic one.
     pub ports: [Option<PortDevice>; 2],
+    /// The adapter for players three and four: plugged (`true`) or not (`false`) for this
+    /// game whatever the general setting says, `None` to follow it.
+    pub four_players: Option<bool>,
 }
 
 impl GamePorts {
@@ -489,7 +492,7 @@ impl<S: SettingsStorage> GameConfigFile<S> {
 
 impl<S> GameConfigFile<S> {
     /// `gamePorts`: an object per game, named after its data CRC in eight hexadecimal digits,
-    /// holding only what the player chose (`console`, `port1`, `port2`).
+    /// holding only what the player chose (`console`, `port1`, `port2`, `fourPlayers`).
     fn ports_node(&self) -> Map<String, Value> {
         let mut games: Vec<&(u32, GamePorts)> = self.game_ports.iter().collect();
         games.sort_by_key(|(crc, _)| *crc);
@@ -504,6 +507,10 @@ impl<S> GameConfigFile<S> {
                     if let Some(device) = device {
                         node.insert(name.to_owned(), Value::from(device.key()));
                     }
+                }
+                if let Some(plugged) = ports.four_players {
+                    let value = if plugged { "on" } else { "off" };
+                    node.insert("fourPlayers".to_owned(), Value::from(value));
                 }
                 (format!("{crc:08X}"), Value::Object(node))
             })
@@ -524,6 +531,11 @@ impl<S> GameConfigFile<S> {
             let ports = GamePorts {
                 console: text("console").and_then(ConsoleKind::parse),
                 ports: PORT_KEYS.map(|name| text(name).and_then(PortDevice::parse)),
+                four_players: match text("fourPlayers") {
+                    Some("on") => Some(true),
+                    Some("off") => Some(false),
+                    _ => None,
+                },
             };
             self.game_ports.retain(|(known, _)| *known != crc);
             if !ports.is_auto() {

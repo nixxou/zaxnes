@@ -178,19 +178,24 @@ fn draw_game(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
         ui.text(title);
     }
 
+    // What is plugged is left to Zaxnes, or the player's: said first, with the way back.
+    if view.has_choice {
+        ui.text_colored(ACCENT, strings::get("controls.game.manual"));
+        ui.same_line();
+        if ui.small_button(format!("{}##top", strings::get("controls.game.reset"))) {
+            frame.host.reset_game_ports();
+            play(frame.host, UiSound::Confirm);
+        }
+    } else {
+        ui.text_disabled(strings::get("controls.game.all_auto"));
+    }
+
     draw_console(ui, &view, frame);
     for card in &view.cards {
         draw_port_card(ui, card, model, frame);
     }
-
-    // The adapter for four players: what this game has, set with the players.
     ui.separator();
-    let multitap = frame
-        .host
-        .game_multitap(frame.input.bindings().four_players());
-    ui.text(controls::multitap_line(multitap));
-    ui.same_line();
-    ui.text_disabled(&view.four_score_reason);
+    draw_game_four_players(ui, &view, frame);
 
     if ui.collapsing_header(strings::get("controls.why"), TreeNodeFlags::empty()) {
         draw_why(ui, &view);
@@ -201,6 +206,42 @@ fn draw_game(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
         play(frame.host, UiSound::Confirm);
     }
     drop(disabled);
+}
+
+/// The adapter for four players of this game: as the general setting says, or the player's
+/// choice for this game; then what the game has now.
+fn draw_game_four_players(ui: &Ui, view: &GameView, frame: &mut UiFrame<'_>) {
+    let general = frame.input.bindings().four_players();
+    let chosen = frame.host.game_ports_choice().four_players;
+    let follow = strings::format(
+        &strings::get("controls.game.four_players.general"),
+        &[&controls::four_players_name(general)],
+    );
+    let name = |choice: Option<bool>| match choice {
+        None => follow.clone(),
+        Some(true) => strings::get("controls.game.four_players.on"),
+        Some(false) => strings::get("controls.game.four_players.off"),
+    };
+    ui.set_next_item_width(COMBO_WIDTH);
+    if let Some(_combo) = ui.begin_combo(strings::get("controls.four_players"), name(chosen)) {
+        for choice in [None, Some(false), Some(true)] {
+            if ui
+                .selectable_config(name(choice))
+                .selected(choice == chosen)
+                .build()
+            {
+                frame.host.set_game_four_players(choice);
+                play(frame.host, UiSound::Confirm);
+            }
+        }
+    }
+    if chosen.is_none() {
+        ui.same_line();
+        ui.text_colored(ACCENT, strings::get("controls.auto_badge"));
+    }
+    ui.text(controls::multitap_line(frame.host.game_multitap(general)));
+    ui.same_line();
+    ui.text_disabled(&view.four_score_reason);
 }
 
 /// The console of the game: Auto with what it gives, or the player's choice.
@@ -247,11 +288,29 @@ fn draw_port_card(ui: &Ui, card: &PortCard, model: &mut ControlsModel, frame: &m
         ui.text_colored(ACCENT, strings::get("controls.auto_badge"));
     }
     ui.set_next_item_width(COMBO_WIDTH);
-    if let Some(_combo) = ui.begin_combo("##device", controls::device_name(card.device)) {
+    let auto = strings::get("controls.port.auto");
+    let shown = if card.automatic {
+        strings::format(
+            &strings::get("controls.console.auto"),
+            &[&controls::device_name(card.device)],
+        )
+    } else {
+        controls::device_name(card.device)
+    };
+    if let Some(_combo) = ui.begin_combo("##device", &shown) {
+        // Back to what Zaxnes plugs by itself, for this port alone.
+        if ui
+            .selectable_config(&auto)
+            .selected(card.automatic)
+            .build()
+        {
+            frame.host.set_game_port(card.port, None);
+            play(frame.host, UiSound::Confirm);
+        }
         for device in controls::PORT_DEVICES {
             if ui
                 .selectable_config(controls::device_name(device))
-                .selected(device == card.device)
+                .selected(!card.automatic && device == card.device)
                 .build()
             {
                 frame.host.set_game_port(card.port, Some(device));

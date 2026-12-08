@@ -132,6 +132,7 @@ fn each_port_takes_the_strongest_source_that_speaks() {
         player: GamePorts {
             console: None,
             ports: [None, Some(NOTHING)],
+            four_players: None,
         },
         vs: Some(VsWiring::Zapper),
         expansion: Expansion::TwoZappers,
@@ -194,6 +195,7 @@ fn a_source_stronger_than_the_profile_locks_its_port() {
         player: GamePorts {
             console: None,
             ports: [Some(NOTHING), None],
+            four_players: None,
         },
         expansion: Expansion::ZapperPort2,
         ..PortInputs::default()
@@ -239,6 +241,7 @@ fn the_console_follows_the_image_unless_the_player_chose_it() {
         player: GamePorts {
             console: Some(ConsoleKind::Nes),
             ports: [None, None],
+            four_players: None,
         },
         ..cabinet
     };
@@ -335,6 +338,7 @@ fn the_players_choice_is_kept_for_the_game_and_can_be_reset() {
         GamePorts {
             console: Some(ConsoleKind::Famicom),
             ports: [Some(NOTHING), Some(CONTROLLER)],
+            four_players: None,
         },
         harness.host.game_ports_choice()
     );
