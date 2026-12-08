@@ -322,6 +322,8 @@ pub struct Tracker {
     /// How many frames in a row the roll given was more than three eighths of a turn away from
     /// the roll of the shape followed.
     against: u32,
+    /// The roll given with the last frame, to know how far the remote rolled since.
+    last_roll: Option<f32>,
 }
 
 impl Tracker {
@@ -334,7 +336,16 @@ impl Tracker {
             seen: 0,
             roll: RollFilter { roll: None },
             against: 0,
+            last_roll: None,
         }
+    }
+
+    /// The four emitters of the last frame, in camera coordinates (rows counted from the
+    /// top), the hidden ones where the tracker puts them (they may be outside the camera's
+    /// frame); none while the emitters are not followed.
+    #[must_use]
+    pub const fn emitters(&self) -> Option<[Vec2; 4]> {
+        self.last
     }
 
     /// The layout followed.
@@ -382,12 +393,19 @@ impl Tracker {
             .map(|point| [f32::from(point.x), f32::from(point.y)])
             .collect();
         self.seen = visible.len();
+        // How far the remote rolled since the last frame, for a shape carried by one spot.
+        let rolled = self
+            .last_roll
+            .map_or(0.0, |before| turn_between(before, roll));
+        self.last_roll = Some(roll);
         let found = match self.layout {
             Layout::Bar => self.bar(&visible, roll),
             Layout::Square | Layout::Diamond if visible.len() == 4 => {
                 Some(self.name_four(&visible, roll))
             }
-            Layout::Square | Layout::Diamond if visible.len() >= 2 => self.rebuild(&visible),
+            Layout::Square | Layout::Diamond if !visible.is_empty() => {
+                self.rebuild(&visible, rolled)
+            }
             Layout::Square | Layout::Diamond => None,
         };
         self.last = found;
@@ -503,8 +521,11 @@ impl Tracker {
     /// Two or three spots: each named after the nearest emitter of the last frame, the others
     /// moved with them (three: the last frame's shape carried by the affine map of the three seen,
     /// or the parallelogram's corner when they are in line; two: the last shape moved, turned and
-    /// scaled with the two seen).
-    fn rebuild(&self, visible: &[Vec2]) -> Option<[Vec2; 4]> {
+    /// scaled with the two seen; one: the last shape moved with it and turned by `rolled`, how
+    /// far the remote rolled since the last frame: a remote that turns without moving slides
+    /// and turns what its camera sees, so the emitters out of sight are still where the shape
+    /// has them, which is what aiming at a corner of the screen needs).
+    fn rebuild(&self, visible: &[Vec2], rolled: f32) -> Option<[Vec2; 4]> {
         let last = self.last?;
         // Each spot to the nearest emitter not yet taken.
         let mut slots: Vec<(usize, Vec2)> = Vec::new();
@@ -541,6 +562,14 @@ impl Tracker {
                 ends[0][0] + ends[1][0] - between[0],
                 ends[0][1] + ends[1][1] - between[1],
             ];
+            return Some(named);
+        }
+        if let [(a, pa)] = slots[..] {
+            let old = last[a];
+            for slot in 0..4 {
+                let moved = rotate(last[slot], old, rolled);
+                named[slot] = [pa[0] + moved[0] - old[0], pa[1] + moved[1] - old[1]];
+            }
             return Some(named);
         }
         let [(a, pa), (b, pb)] = slots[..] else {
@@ -782,7 +811,9 @@ mod tests {
         // Two: the last shape follows them.
         let two = [spots[0], None, None, spots[3]];
         assert!(tracker.update(&two, 0.0).is_some());
-        assert!(tracker.update(&[spots[0], None, None, None], 0.0).is_none());
+        // One: it carries the shape; none: the emitters are lost.
+        assert!(tracker.update(&[spots[0], None, None, None], 0.0).is_some());
+        assert!(tracker.update(&[None; 4], 0.0).is_none());
     }
 
     #[test]
@@ -883,6 +914,60 @@ mod tests {
                 y: y.round() as u16,
             })
         })
+    }
+
+    /// Aiming at a corner of the screen leaves one emitter in the camera's sight: the shape
+    /// seen before goes with it, turned as the remote rolls; nothing seen at all ends it.
+    #[test]
+    fn one_spot_carries_the_shape_it_was_part_of() {
+        let square = [
+            [412.0, 284.0],
+            [612.0, 284.0],
+            [412.0, 484.0],
+            [612.0, 484.0],
+        ];
+        for layout in [Layout::Square, Layout::Diamond] {
+            let shape = if layout == Layout::Square {
+                square
+            } else {
+                [[512.0, 284.0], [612.0, 384.0], [512.0, 484.0], [412.0, 384.0]]
+            };
+            let mut tracker = Tracker::new(layout);
+            assert!(tracker.update(&spots_of(shape), 0.0).is_some());
+            // The remote turns towards the last emitter: it alone stays in sight, 300 to the
+            // left and 200 up of where it was.
+            let one = |x: f32, y: f32| {
+                let mut spots = spots_of([[x, y]; 4]);
+                spots[1] = None;
+                spots[2] = None;
+                spots[3] = None;
+                spots
+            };
+            // A hundred frames a second: the spot slides a little at a time.
+            let mut named = shape;
+            for step in 1_u8..=20 {
+                let slid = f32::from(step);
+                named = tracker
+                    .update(&one(shape[3][0] - 15.0 * slid, shape[3][1] - 10.0 * slid), 0.0)
+                    .expect("carried");
+            }
+            let moved = [shape[3][0] - 300.0, shape[3][1] - 200.0];
+            assert_eq!(1, tracker.seen());
+            for (found, before) in named.iter().zip(shape) {
+                assert!(close(*found, [before[0] - 300.0, before[1] - 200.0], 1.0));
+            }
+            assert_eq!(Some(named), tracker.emitters());
+            // The remote rolls by 20 degrees, that emitter still where it was in the picture.
+            let rolled = tracker
+                .update(&one(moved[0], moved[1]), 20.0_f32.to_radians())
+                .expect("carried");
+            for (found, before) in rolled.iter().zip(named) {
+                assert!(close(*found, rotate(before, moved, 20.0_f32.to_radians()), 1.0));
+            }
+            // Nothing in sight: the emitters are lost, and one spot alone names nothing.
+            assert!(tracker.update(&[None; 4], 0.0).is_none());
+            assert!(tracker.update(&one(500.0, 300.0), 0.0).is_none());
+        }
     }
 
     #[test]

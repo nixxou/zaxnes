@@ -2676,6 +2676,8 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("controls.zapper.gun_note", "Un pistolet absolu vise toujours l'écran : sa calibration dit où sont les quatre coins."),
     ("controls.zapper.calibration.aim", "Vise le coin {0} et tire ({1}/4)."),
     ("controls.zapper.calibration.pull", "Le pistolet rapporte une position : tire sur le coin."),
+    ("controls.zapper.calibration.no_emitters", "La caméra ne suit encore aucun émetteur : vise le milieu de l'écran pour qu'elle voie les quatre une fois. Ensuite, un seul en vue suffit."),
+    ("controls.zapper.calibration.ir_legend", "Points : ce que voit la caméra. Cercles : où sont les quatre émetteurs, hors du cadre blanc quand elle ne les voit pas."),
     ("controls.zapper.calibration.no_point", "Ce périphérique ne rapporte pas encore de point de l'écran (bouge-le ; une simple souris ne se calibre pas)."),
     ("controls.zapper.calibration.failed", "Ces quatre coins n'entourent rien : recommence. Échap : abandonner."),
     ("controls.zapper.calibration.leave", "Échap, ou View + Menu sur une manette : abandonner."),

@@ -2687,6 +2687,8 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("controls.zapper.gun_note", "An absolute gun always aims at the screen: its calibration says where the four corners are."),
     ("controls.zapper.calibration.aim", "Aim at the {0} corner and pull the trigger ({1}/4)."),
     ("controls.zapper.calibration.pull", "The gun reports a position: pull its trigger on the corner."),
+    ("controls.zapper.calibration.no_emitters", "The camera follows no emitter yet: aim at the middle of the screen so that it sees the four of them once. After that, one in sight is enough."),
+    ("controls.zapper.calibration.ir_legend", "Dots: what the camera sees. Rings: where the four emitters are, out of the white frame when out of its sight."),
     ("controls.zapper.calibration.no_point", "This device reports no point of the screen yet (move it; a plain mouse cannot be calibrated)."),
     ("controls.zapper.calibration.failed", "These four corners enclose nothing: start again. Escape: give up."),
     ("controls.zapper.calibration.leave", "Escape, or View + Menu on a pad: give up."),

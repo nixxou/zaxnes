@@ -384,6 +384,62 @@ fn draw_emitter_guide(ui: &Ui, layout: crate::input::zapper_config::IrLayout) {
     }
 }
 
+/// What the Wii Remote's camera sees, under `top` (the middle of its top edge): the camera's
+/// frame inside a wider area, a full dot for each spot seen and a numbered ring where the
+/// tracker puts each emitter, in the area around the frame for one out of the camera's sight.
+fn draw_camera_view(
+    list: &imgui::DrawListMut<'_>,
+    top: [f32; 2],
+    view: &crate::input::zapper_aim::RemoteView,
+) {
+    /// Points of the screen for one unit of the camera.
+    const SCALE: f32 = 0.25;
+    /// The camera's frame, and the area shown around it on each side.
+    const CAMERA: [f32; 2] = [1024.0, 768.0];
+    const AROUND: [f32; 2] = [512.0, 384.0];
+    let size = [
+        (CAMERA[0] + 2.0 * AROUND[0]) * SCALE,
+        (CAMERA[1] + 2.0 * AROUND[1]) * SCALE,
+    ];
+    let seen = view.spots.iter().flatten().count();
+    let title = strings::format(
+        &strings::get("controls.zapper.ir.seen"),
+        &[&seen.to_string()],
+    );
+    list.add_text([top[0] - size[0] * 0.5, top[1]], WHITE, title);
+    let origin = [top[0] - size[0] * 0.5, top[1] + 20.0];
+    let at = |point: [f32; 2]| {
+        [
+            origin[0] + ((point[0] + AROUND[0]) * SCALE).clamp(0.0, size[0]),
+            origin[1] + ((point[1] + AROUND[1]) * SCALE).clamp(0.0, size[1]),
+        ]
+    };
+    let grey = [0.4, 0.4, 0.4, 1.0];
+    list.add_rect(origin, [origin[0] + size[0], origin[1] + size[1]], [0.0, 0.0, 0.0, 0.6])
+        .filled(true)
+        .build();
+    list.add_rect(origin, [origin[0] + size[0], origin[1] + size[1]], grey)
+        .build();
+    // The camera's own frame, and its centre: where the remote points.
+    list.add_rect(at([0.0, 0.0]), at(CAMERA), WHITE).build();
+    let middle = at([CAMERA[0] * 0.5, CAMERA[1] * 0.5]);
+    line(list, [middle[0] - 6.0, middle[1]], [middle[0] + 6.0, middle[1]], grey, 1.0);
+    line(list, [middle[0], middle[1] - 6.0], [middle[0], middle[1] + 6.0], grey, 1.0);
+    for (index, emitter) in view.emitters.iter().flatten().enumerate() {
+        let centre = at(*emitter);
+        list.add_circle(centre, 8.0, WHITE).thickness(2.0).build();
+        list.add_text([centre[0] + 10.0, centre[1] - 8.0], WHITE, (index + 1).to_string());
+    }
+    for spot in view.spots.iter().flatten() {
+        list.add_circle(at(*spot), 4.0, ACCENT).filled(true).build();
+    }
+    list.add_text(
+        [origin[0], origin[1] + size[1] + 6.0],
+        [0.7, 0.7, 0.7, 1.0],
+        strings::get("controls.zapper.calibration.ir_legend"),
+    );
+}
+
 fn draw_calibration(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     let Some(flow) = model.calibration.as_ref() else {
         return;
@@ -394,15 +450,16 @@ fn draw_calibration(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>)
     let device = flow.device.clone();
     let slot = flow.slot;
     // A Wii Remote reports the point its camera aims at; a gun, its own point of the screen.
-    let remote = (device == REMOTE_CALIBRATION).then(|| {
-        let config = frame.input.bindings().zapper(slot).clone();
-        let pads = [0, 1].map(|player| frame.input.assigned_pad(player).map(str::to_owned));
-        frame.host.zapper_aimer.remote_point(
-            &config,
-            frame.hub,
-            [pads[0].as_deref(), pads[1].as_deref()],
-        )
-    });
+    let is_remote = device == REMOTE_CALIBRATION;
+    let config = frame.input.bindings().zapper(slot).clone();
+    let pads = [0, 1].map(|player| frame.input.assigned_pad(player).map(str::to_owned));
+    let pads = [pads[0].as_deref(), pads[1].as_deref()];
+    let remote =
+        is_remote.then(|| frame.host.zapper_aimer.remote_point(&config, frame.hub, pads));
+    // What its camera sees, shown under the instructions.
+    let ir_view = is_remote
+        .then(|| frame.host.zapper_aimer.remote_view(&config, frame.hub, pads))
+        .flatten();
     let mut state = match remote {
         Some(_) => RawMouseState::default(),
         None => frame
@@ -451,6 +508,8 @@ fn draw_calibration(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>)
             WHITE,
             strings::get(if state.absolute.is_some() {
                 "controls.zapper.calibration.pull"
+            } else if is_remote {
+                "controls.zapper.calibration.no_emitters"
             } else {
                 "controls.zapper.calibration.no_point"
             }),
@@ -468,6 +527,9 @@ fn draw_calibration(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>)
     for (colour, text) in lines {
         list.add_text([centre[0], y], colour, text);
         y += 20.0;
+    }
+    if let Some(view) = &ir_view {
+        draw_camera_view(&list, [display[0] * 0.5, y + 16.0], view);
     }
     drop(list);
 

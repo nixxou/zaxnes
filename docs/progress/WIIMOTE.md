@@ -434,3 +434,22 @@ general switch `video.rob`, per-game choice (`GamePorts.rob`), its tab in Contro
 Accessories with the room's options, its line in "This game". Details in
 `docs/rd/ROB-EVALUATION.md`, section 11. Left to check on screen: the tab, the per-game line,
 the robot leaving and coming back during a game.
+
+## Calibration with emitters out of sight (2026-12-08)
+
+Owner report: the four-emitter calibration could not be done when the four were not in sight,
+which is the usual case when aiming at a corner of the screen. Cause: the tracker
+(`wiimote/aim.rs`) rebuilt hidden emitters from three or two spots but gave up with one.
+
+- One spot now carries the last frame's shape: moved with it, turned by how far the remote
+  rolled since (accelerometer). True for a remote that turns without moving; an approximation
+  otherwise, which the calibration shots absorb at the places they are taken.
+- Still needed: the four seen once (to name them), and at least one in sight afterwards. With
+  none in sight the emitters are lost and the four must be seen again.
+- The calibration screen shows what the camera sees (`draw_camera_view`): the camera's frame in
+  a wider area, a dot for each spot, a numbered ring for each emitter where the tracker has it.
+
+Not done: a pose solved from three spots and the layout's known geometry (the rebuild is an
+affine carry of the last shape); the console interface's calibration screen has no view.
+Left to check on hardware: a calibration with one emitter in sight at each corner, and how far
+the aim is off there afterwards.

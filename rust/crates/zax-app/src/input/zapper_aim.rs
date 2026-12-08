@@ -171,6 +171,15 @@ pub fn aim_device(
     }
 }
 
+/// What a Wii Remote's camera sees, in camera coordinates (1024 across, 768 down, rows from the
+/// top): its spots, and where the calibration's tracker puts the four emitters, those out of
+/// the camera's sight too.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RemoteView {
+    pub spots: [Option<[f32; 2]>; 4],
+    pub emitters: Option<[[f32; 2]; 4]>,
+}
+
 /// How far the Wii Remote's aim, in its emitter frame, is spread for the gun calibration, which
 /// works on points of a screen: 0 to 1 becomes 0 to this.
 pub const REMOTE_POINT_SCALE: f32 = 1000.0;
@@ -549,6 +558,29 @@ impl ZapperAimer {
                     if device.value(control.plain()) > 0.5)
         });
         (Self::remote_aim(&mut self.trackers[2], config, device), pulled)
+    }
+
+    /// What the camera of the Wii Remote of the Zapper `config` sees, for the calibration
+    /// screen, after [`Self::remote_point`] on the same frame; none without that remote.
+    #[must_use]
+    pub fn remote_view(
+        &self,
+        config: &ZapperConfig,
+        hub: &dyn GamepadHub,
+        player_pads: [Option<&str>; 2],
+    ) -> Option<RemoteView> {
+        let identity = match &config.pad {
+            PadRef::Player(player) => player_pads.get(*player).copied().flatten(),
+            PadRef::Pad(identity) => Some(identity.as_str()),
+        };
+        let state = find_pad(hub, identity?)?.wii_remote()?.state();
+        Some(RemoteView {
+            // Rows from the top, as the tracker has them.
+            spots: state.ir.map(|spot| {
+                spot.map(|point| [f32::from(point.x), 768.0 - f32::from(point.y)])
+            }),
+            emitters: self.trackers[2].as_ref().and_then(Tracker::emitters),
+        })
     }
 
     /// The emitter-frame aim of `device`'s camera, scaled to [`REMOTE_POINT_SCALE`].
