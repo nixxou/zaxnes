@@ -289,7 +289,7 @@ impl SurfaceData {
 
 /// The longest edge a drawn triangle keeps, in metres: longer ones are split, so that sorting
 /// the triangles by their middle's depth draws a large face behind what stands on it.
-const LONGEST_EDGE: f32 = 0.02;
+const LONGEST_EDGE: f32 = 0.04;
 
 /// Pushes `triangle` into `out`, cut in two across its longest edge until every edge is short.
 fn subdivide(triangle: Triangle, out: &mut Vec<Triangle>) {
@@ -340,6 +340,20 @@ impl Model {
                 meshes: HashMap::new(),
             })
         })
+    }
+
+    /// The model to compare the embedded one with, side by side (lot ROB, a check for whoever
+    /// changes the model): the file `ZAXNES_ROB_COMPARE` names, read once; none without it.
+    #[must_use]
+    pub fn compared() -> Option<&'static Self> {
+        static MODEL: OnceLock<Option<Model>> = OnceLock::new();
+        MODEL
+            .get_or_init(|| {
+                let path = std::env::var_os("ZAXNES_ROB_COMPARE")?;
+                let text = std::fs::read_to_string(path).ok()?;
+                Self::parse(&text).ok()
+            })
+            .as_ref()
     }
 
     /// Reads a model baked by `convert_robert.py`.
@@ -423,6 +437,58 @@ mod tests {
         assert!(model
             .nodes
             .contains_key("Robot/Rotation/Height/Arms/HeldObject"));
+    }
+
+    /// Every triangle is four vertices of the interface's draw list (eight with an overlay), and
+    /// a draw list holds 65 536 with the GL renderer: each game's scene must stay well under it,
+    /// room left for a bezel.
+    #[test]
+    fn each_scene_fits_in_one_draw_list() {
+        let model = Model::parse(include_str!("../../assets/rob/robot.json")).unwrap();
+        let vertices = |paths: &[&str]| -> usize {
+            paths
+                .iter()
+                .filter_map(|path| model.surfaces(path))
+                .flatten()
+                .map(|surface| {
+                    surface.triangles.len() * if surface.look.overlay.is_some() { 8 } else { 4 }
+                })
+                .sum()
+        };
+        let robot = vertices(&[
+            "Robot/BaseAndHead",
+            "Robot/BaseAndHead/LED",
+            "Robot/Rotation/Spine",
+            "Robot/Rotation/Height/Shoulders",
+            "Robot/Rotation/Height/Arms/LeftArm",
+            "Robot/Rotation/Height/Arms/RightArm",
+        ]);
+        let gyromite = robot
+            + vertices(&[
+                "Robot/GyroHolders/Spinner/Top",
+                "Robot/GyroHolders/Spinner/Cube",
+                "Robot/GyroHolders/AButton",
+                "Robot/GyroHolders/BButton",
+                "Robot/GyroHolders/Right1",
+                "Robot/GyroHolders/Right2",
+                "Robot/Gyros/Gyro1",
+                "Robot/Gyros/Gyro2",
+            ]);
+        let stack_up = robot
+            + vertices(&[
+                "Robot/BlockHolders/Right2",
+                "Robot/BlockHolders/Right1",
+                "Robot/BlockHolders/Center",
+                "Robot/BlockHolders/Left1",
+                "Robot/BlockHolders/Left2",
+                "Robot/Blocks/Red",
+                "Robot/Blocks/White",
+                "Robot/Blocks/Blue",
+                "Robot/Blocks/Yellow",
+                "Robot/Blocks/Green",
+            ]);
+        eprintln!("vertices: robot {robot}, Gyromite {gyromite}, Stack-Up {stack_up}");
+        assert!(gyromite < 45_000 && stack_up < 45_000);
     }
 
     #[test]

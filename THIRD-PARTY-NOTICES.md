@@ -340,7 +340,9 @@ fichiers `Robert-Godot/RobotLogic/Robot.cs`, `GyromiteRobot.cs` et `StackUpRobot
 (`Robert-Godot/RobotVisual.cs`) dans `rust/crates/zax-app/src/rob/view.rs`. Ses modèles 3D et ses
 trois textures (`Robert-Godot/RobotScene.tscn`, `ROB_head_texture.png`, `block_texture.png`,
 `gyro-texture.png`) sont convertis par `rust/tools/rob/convert_robert.py` dans
-`rust/crates/zax-app/assets/rob/` et embarqués dans l'exécutable. Robert est publié sous la
+`rust/crates/zax-app/assets/rob/` et embarqués dans l'exécutable, pour les accessoires (toupies,
+lanceur, plateaux, supports, blocs) et l'arbre des pièces avec leurs pivots ; le corps du robot
+lui-même est remplacé par celui que génère `rust/tools/rob/build_robot.py`. Robert est publié sous la
 GNU GPL v3, la licence de Zaxnes ; son auteur indique que tout le contenu du dépôt est de lui.
 
 ## FCEUX — second moteur d'émulation, en option (non livré par défaut)

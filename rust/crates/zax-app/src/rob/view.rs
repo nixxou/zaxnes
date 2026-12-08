@@ -20,6 +20,8 @@ const FIRST_TEXTURE_ID: usize = FIRST_PICTURE_ID + 8;
 /// Metres per height step, and the arms' lowest point, as Robert's visual has them.
 const HEIGHT_STEP: f32 = 0.014;
 const LOWEST: f32 = -0.07;
+/// Half the height of the block of the shoulders, which the spine runs through.
+const SHOULDERS_HALF_HEIGHT: f32 = 0.016;
 /// Degrees of arm opening when fully open.
 const ARM_DEGREES: f32 = 10.0;
 /// Where a standing gyro and a standing block sit, before their column's turn.
@@ -123,8 +125,21 @@ struct Scene<'a> {
 
 impl Scene<'_> {
     fn add(&mut self, world: &Affine, path: &str, lit: bool) {
+        self.add_outside(world, path, lit, None);
+    }
+
+    /// As [`Scene::add`], leaving out the triangles whose middle is between the two heights of
+    /// `hidden` in the part's own space: what another part encloses, which the far-first order
+    /// would otherwise draw over it.
+    fn add_outside(&mut self, world: &Affine, path: &str, lit: bool, hidden: Option<(f32, f32)>) {
         if let Some(surfaces) = self.model.surfaces(path) {
-            add_surfaces(&mut self.items, self.camera, world, surfaces, lit);
+            let keep = |triangle: &super::model::Triangle| {
+                hidden.is_none_or(|(low, high)| {
+                    let y = triangle.corners.iter().map(|corner| corner[1]).sum::<f32>() / 3.0;
+                    !(low..high).contains(&y)
+                })
+            };
+            add_surfaces(&mut self.items, self.camera, world, surfaces, lit, &keep);
         }
     }
 
@@ -136,12 +151,19 @@ impl Scene<'_> {
         let led = base.then(&model.local("Robot/BaseAndHead/LED"));
         self.add(&led, "Robot/BaseAndHead/LED", robot.led_on());
         let turn = Affine::rotation_y(-narrow(robot.rotation()) * FRAC_PI_3);
-        self.add(
+        let lift = narrow(robot.height()) * HEIGHT_STEP + LOWEST;
+        // The spine inside the shoulders is not drawn.
+        let spine = model.local("Robot/Rotation/Spine").origin()[1];
+        let shoulders = model.local("Robot/Rotation/Height/Shoulders").origin()[1] + lift - spine;
+        self.add_outside(
             &turn.then(&model.local("Robot/Rotation/Spine")),
             "Robot/Rotation/Spine",
             false,
+            Some((
+                shoulders - SHOULDERS_HALF_HEIGHT,
+                shoulders + SHOULDERS_HALF_HEIGHT,
+            )),
         );
-        let lift = narrow(robot.height()) * HEIGHT_STEP + LOWEST;
         let height = turn.then(&Affine::translation(0.0, lift, 0.0));
         self.add(
             &height.then(&model.local("Robot/Rotation/Height/Shoulders")),
@@ -260,10 +282,40 @@ impl RobotView {
             textures()
         };
         self.steer(ui, panel);
-        let camera = self.camera(panel);
         self.turn_gyros(rob, seconds);
+        // A model to compare with (`ZAXNES_ROB_COMPARE`) takes the left half, posed alike.
+        let panel = if let Some(other) = Model::compared() {
+            let middle = f32::midpoint(panel.min[0], panel.max[0]);
+            let left = Panel {
+                min: panel.min,
+                max: [middle, panel.max[1]],
+            };
+            self.draw_model(ui, rob, other, left, true);
+            Panel {
+                min: [middle, panel.min[1]],
+                max: panel.max,
+            }
+        } else {
+            panel
+        };
+        let (camera, targets) = self.draw_model(ui, rob, Model::get(), panel, false);
+        self.use_hand(ui, rob, panel, &camera, &targets);
+        updates
+    }
+
+    /// Draws `model` posed as `rob` stands, in `panel`; returns the camera and what the hand
+    /// can pick up.
+    fn draw_model(
+        &self,
+        ui: &Ui,
+        rob: &Rob,
+        model: &'static Model,
+        panel: Panel,
+        compared: bool,
+    ) -> (Camera, Vec<(Held, [f32; 3])>) {
+        let camera = self.camera(panel);
         let mut scene = Scene {
-            model: Model::get(),
+            model,
             camera: &camera,
             items: Vec::with_capacity(16_384),
             targets: Vec::new(),
@@ -276,15 +328,20 @@ impl RobotView {
             mut items, targets, ..
         } = scene;
         items.sort_by(|a, b| b.depth.total_cmp(&a.depth));
-        let list = ui.get_background_draw_list();
+        // The model compared with goes in a draw list of its own: two scenes would not fit in
+        // one (65 536 vertices with the GL renderer).
+        let list = if compared {
+            ui.get_foreground_draw_list()
+        } else {
+            ui.get_background_draw_list()
+        };
         list.with_clip_rect(panel.min, panel.max, || {
             draw_floor(&list, &camera);
             for item in &items {
                 draw_item(&list, item);
             }
         });
-        self.use_hand(ui, rob, panel, &camera, &targets);
-        updates
+        (camera, targets)
     }
 
     /// Right drag turns around the robot, the wheel comes closer.
@@ -510,10 +567,11 @@ fn add_surfaces(
     world: &Affine,
     surfaces: &[Surface],
     lit: bool,
+    keep: &dyn Fn(&super::model::Triangle) -> bool,
 ) {
     for surface in surfaces {
         let look = surface.look;
-        for triangle in &surface.triangles {
+        for triangle in surface.triangles.iter().filter(|triangle| keep(triangle)) {
             let corners = triangle.corners.map(|corner| world.point(corner));
             let mut normal = normalize(cross(
                 sub(corners[1], corners[0]),
