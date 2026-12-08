@@ -45,6 +45,18 @@ fn draw_hold(ui: &Ui, frame: &mut UiFrame<'_>) {
 
 pub(super) fn draw(ui: &Ui, frame: &mut UiFrame<'_>) {
     draw_hold(ui, frame);
+    // Zaxnes pairs the remotes itself on Windows only: elsewhere the system does, and the
+    // section says how.
+    if !cfg!(windows) {
+        if ui.collapsing_header(text("controls.pairing.system.title"), TreeNodeFlags::empty()) {
+            ui.text_wrapped(text(if cfg!(target_os = "linux") {
+                "controls.pairing.system.linux"
+            } else {
+                "controls.pairing.system.none"
+            }));
+        }
+        return;
+    }
     if !ui.collapsing_header(text("controls.pairing.title"), TreeNodeFlags::empty()) {
         return;
     }

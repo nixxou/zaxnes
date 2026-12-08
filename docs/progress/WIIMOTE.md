@@ -453,3 +453,33 @@ Not done: a pose solved from three spots and the layout's known geometry (the re
 affine carry of the last shape); the console interface's calibration screen has no view.
 Left to check on hardware: a calibration with one emitter in sight at each corner, and how far
 the aim is off there afterwards.
+
+## Linux: the Wii Remote over hidraw (2026-12-09)
+
+Owner go: the Wii Remote on Linux, the only other build where the whole of it can be had (the
+IR camera too). Only the transport was Windows': `wiimote/windows_hid.rs` now has a `linux`
+module (safe code only) with the same four calls.
+
+- `list`: the entries of `/sys/class/hidraw` whose `device/uevent` has a `HID_ID` of a Wii
+  Remote (`057E:0306`, `057E:0330`); the device is `/dev/hidrawN`.
+- `open`: read and write, `O_NONBLOCK`. `read_reports` drains what came; `write` sends one
+  output report, its id first.
+- Pairing is the system's (BlueZ: SYNC, or 1 and 2 held); the Controls window says so instead
+  of offering Zaxnes' own pairing, which stays Windows'. The Bluetooth passthrough stays
+  Windows' too.
+- The user must be allowed to open the device. A udev rule, for instance in
+  `/etc/udev/rules.d/70-zaxnes-wiimote.rules`:
+
+      KERNEL=="hidraw*", KERNELS=="*057E:0306*", TAG+="uaccess"
+      KERNEL=="hidraw*", KERNELS=="*057E:0330*", TAG+="uaccess"
+
+  then `sudo udevadm control --reload` and the remote connected again.
+
+Checked: `cargo clippy` of `zax-platform` and `zax-app` for Linux in WSL (no error, no remark on
+these files); the `HID_ID` parsing has a test. **Not checked: any real remote on Linux.** To
+see there: whether the kernel's `hid-wiimote` driver, which drives the remote too (reporting
+mode, LEDs, extensions), gets in the way of ours; whether the udev rule above matches as
+written; the IR camera; a Nunchuk plugged while playing.
+
+Android: no raw HID for a Bluetooth device from an application, and pairing a Wii Remote there
+is known not to work: left aside. Web: WebHID could carry it on desktop Chrome; nothing written.

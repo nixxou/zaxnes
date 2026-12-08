@@ -177,29 +177,38 @@ pub fn render(
                 list.push((index, strip));
             }
         }
-        std::thread::scope(|scope| {
-            for list in work {
-                let flats = &flats;
-                scope.spawn(move || {
-                    for (index, ((colors, depths), out)) in list {
-                        colors.fill([0; 4]);
-                        depths.fill(0.0);
-                        let first = index * rows * samples;
-                        let last = first + colors.len() / big_width;
-                        for flat in flats {
-                            fill(flat, colors, depths, big_width, (first, last));
-                        }
-                        if samples == 1 {
-                            for (pixel, colour) in out.chunks_exact_mut(4).zip(colors.iter()) {
-                                pixel.copy_from_slice(colour);
-                            }
-                        } else {
-                            shrink(colors, out, width);
-                        }
+        let flats = &flats;
+        let draw = move |list: Vec<_>| {
+            for (index, ((colors, depths), out)) in list {
+                let (colors, depths): (&mut [[u8; 4]], &mut [f32]) = (colors, depths);
+                let out: &mut [u8] = out;
+                colors.fill([0; 4]);
+                depths.fill(0.0);
+                let first = index * rows * samples;
+                let last = first + colors.len() / big_width;
+                for flat in flats {
+                    fill(flat, colors, depths, big_width, (first, last));
+                }
+                if samples == 1 {
+                    for (pixel, colour) in out.chunks_exact_mut(4).zip(colors.iter()) {
+                        pixel.copy_from_slice(colour);
                     }
-                });
+                } else {
+                    shrink(colors, out, width);
+                }
             }
-        });
+        };
+        // One thread's worth of work is done here: a build without threads (the web's) can
+        // start none.
+        if let [_] = work[..] {
+            work.into_iter().for_each(draw);
+        } else {
+            std::thread::scope(|scope| {
+                for list in work {
+                    scope.spawn(move || draw(list));
+                }
+            });
+        }
     });
     UiPicture {
         width: u32::try_from(width).unwrap_or(0),

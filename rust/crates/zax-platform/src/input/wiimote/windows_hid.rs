@@ -6,6 +6,11 @@
 //!
 //! The Win32 calls are `unsafe` by nature (an operating system interface): each one is wrapped
 //! here with what makes it sound, and nothing else in the module is.
+//!
+//! On Linux the same path is the kernel's `hidraw` (the `linux` module below, safe code only):
+//! a remote paired by the system (`BlueZ`) is `/dev/hidrawN`, found through
+//! `/sys/class/hidraw`, read without blocking and written report by report. The user needs
+//! the right to open that device (a udev rule, `docs/progress/WIIMOTE.md`).
 
 /// A Wii Remote Windows knows: its HID device path and its product id.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,10 +24,142 @@ pub struct Found {
 #[cfg(windows)]
 pub use imp::{list, HidRemote};
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+pub use linux::{list, HidRemote};
+
+#[cfg(not(any(windows, target_os = "linux")))]
 pub use stub::{list, HidRemote};
 
-#[cfg(not(windows))]
+/// The bus, vendor and product of a HID device, from the `HID_ID=bus:vendor:product` line of
+/// its `uevent` file in sysfs (hexadecimal, the bus on four digits and the two others on eight).
+#[cfg(any(target_os = "linux", test))]
+fn hid_id(uevent: &str) -> Option<(u16, u16, u16)> {
+    let ids = uevent
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("HID_ID="))?;
+    let mut parts = ids.split(':').map(|part| u32::from_str_radix(part, 16).ok());
+    let (bus, vendor, product) = (parts.next()??, parts.next()??, parts.next()??);
+    Some((
+        u16::try_from(bus).ok()?,
+        u16::try_from(vendor).ok()?,
+        u16::try_from(product).ok()?,
+    ))
+}
+
+#[cfg(target_os = "linux")]
+mod linux {
+    use std::fs::File;
+    use std::io::{ErrorKind, Read, Write};
+    use std::os::unix::fs::OpenOptionsExt;
+
+    use super::{hid_id, Found};
+    use crate::input::wiimote::is_remote;
+
+    /// `O_NONBLOCK` on Linux, for every architecture Zaxnes is built for (x86-64, `AArch64`).
+    const NONBLOCK: i32 = 0o4000;
+    /// The size of the read buffer: a remote's input reports are 22 bytes.
+    const READ_SIZE: usize = 64;
+    /// How many failed reads or writes in a row make the remote lost.
+    const MAX_FAILURES: u32 = 8;
+
+    /// The Wii Remotes among the kernel's `hidraw` devices.
+    #[must_use]
+    pub fn list() -> Vec<Found> {
+        let Ok(entries) = std::fs::read_dir("/sys/class/hidraw") else {
+            return Vec::new();
+        };
+        let mut found: Vec<Found> = entries
+            .flatten()
+            .filter_map(|entry| {
+                let uevent = std::fs::read_to_string(entry.path().join("device/uevent")).ok()?;
+                let (_, vendor, product) = hid_id(&uevent)?;
+                is_remote(vendor, product).then(|| Found {
+                    path: format!("/dev/{}", entry.file_name().to_string_lossy()),
+                    product,
+                })
+            })
+            .collect();
+        found.sort_by(|left, right| left.path.cmp(&right.path));
+        found
+    }
+
+    /// A Wii Remote open through `hidraw`.
+    #[derive(Debug)]
+    pub struct HidRemote {
+        file: File,
+        failures: u32,
+    }
+
+    impl HidRemote {
+        /// Opens the device `path` for reading and writing, without blocking; none when the
+        /// user may not (no udev rule) or the remote is gone.
+        #[must_use]
+        pub fn open(path: &str) -> Option<Self> {
+            let file = std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .custom_flags(NONBLOCK)
+                .open(path)
+                .ok()?;
+            Some(Self { file, failures: 0 })
+        }
+
+        /// Adds every input report received since the last call to `reports`.
+        pub fn read_reports(&mut self, reports: &mut Vec<Vec<u8>>) {
+            let mut buffer = [0_u8; READ_SIZE];
+            loop {
+                match self.file.read(&mut buffer) {
+                    Ok(0) => break,
+                    Ok(length) => {
+                        self.failures = 0;
+                        reports.push(buffer[..length].to_vec());
+                    }
+                    Err(error) if error.kind() == ErrorKind::WouldBlock => break,
+                    Err(error) if error.kind() == ErrorKind::Interrupted => {}
+                    Err(_) => {
+                        self.failures += 1;
+                        break;
+                    }
+                }
+            }
+        }
+
+        /// Writes one output report (its id first). Whether the kernel took it whole.
+        pub fn write(&mut self, report: &[u8]) -> bool {
+            let written = matches!(self.file.write(report), Ok(length) if length == report.len());
+            if written {
+                self.failures = 0;
+            } else {
+                self.failures += 1;
+            }
+            written
+        }
+
+        /// Whether the remote stopped answering (switched off, out of range).
+        #[must_use]
+        pub const fn is_lost(&self) -> bool {
+            self.failures >= MAX_FAILURES
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::hid_id;
+
+    /// The ids of a Wii Remote as sysfs gives them, and lines that are not ids.
+    #[test]
+    fn the_hid_id_line_of_sysfs_is_read() {
+        let uevent = "DRIVER=wiimote\nHID_ID=0005:0000057E:00000306\nHID_NAME=Nintendo RVL-CNT-01\n";
+        assert_eq!(Some((5, 0x057E, 0x0306)), hid_id(uevent));
+        assert_eq!(Some((3, 0x046D, 0xC52B)), hid_id("HID_ID=0003:0000046D:0000C52B"));
+        assert_eq!(None, hid_id("HID_NAME=Something"));
+        assert_eq!(None, hid_id("HID_ID=0005:zz:00000306"));
+        assert_eq!(None, hid_id("HID_ID=0005:0000057E"));
+    }
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 mod stub {
     use super::Found;
 
