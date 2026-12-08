@@ -168,7 +168,12 @@
 
 <script>
   // The user data folder of the program (SDL_GetPrefPath under Emscripten), kept in IndexedDB.
-  const DATA = '/home/web_user/.local/share/Zaxnes';
+  // The page of the builds in progress (served from a `dev` folder beside the released one)
+  // keeps its own user data: both pages are one origin, so one IndexedDB.
+  const DEV_PAGE = /\/dev\/(index\.html)?$/.test(location.pathname);
+  const DATA_HOME = DEV_PAGE ? '/home/web_user/.local/share-dev' : '/home/web_user/.local/share';
+  const DATA = DATA_HOME + '/Zaxnes';
+  if (DEV_PAGE) document.title += ' (dev)';
   const ROMS = DATA + '/roms';
   // Where the program imports 3D profiles and 3dSen data from (launch_request.rs, IMPORT_FOLDER).
   const IMPORT = DATA + '/import';
@@ -1265,6 +1270,8 @@
         const at = pair.indexOf('=');
         if (at > 0) ENV[pair.slice(0, at)] = pair.slice(at + 1);
       }
+      // The program finds its user data through XDG_DATA_HOME, HOME otherwise.
+      if (DEV_PAGE) ENV.XDG_DATA_HOME = DATA_HOME;
       // The user data folder from IndexedDB, before the program starts.
       FS.mkdirTree(DATA);
       FS.mount(Module.IDBFS || IDBFS, {}, DATA);
