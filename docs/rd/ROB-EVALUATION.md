@@ -239,3 +239,19 @@ accessory of its own with its options in its page.
 The console interface keeps the robot's options in its 2D picture page, with the new switch;
 it has no per-game line yet. A robot forced on a game not made for it reads that game's
 picture all the same: it moves when the picture happens to hold a valid message.
+
+## 12. The robot in the savestates, and the extensions' section (2026-12-08)
+
+Owner request: a savestate keeps the robot's state, through an extension of the savestate
+format that other extensions can use for data of their own.
+
+- The state file (`persistence/save_state_file.rs`) has an eighth, optional section: a JSON
+  object with one member per extension (`extensions_bytes`, `read_extensions`). A reader
+  ignores the members it does not know; a file without the section loads as before; older
+  builds refuse a file that has it (their reader stops at seven sections).
+- The robot's member is `rob`: `{"version": 1, "set": "gyro" | "blocks", "state": [numbers]}`,
+  the numbers being `zax_nes::rob::Rob::save` (sensor's frames, last command, action, height,
+  rotation, arms, LED, then the gyros or the blocks). Loading puts the robot back when its set
+  is the state's; otherwise it stays as it stands, with a line in the log.
+- Not covered: the rewind, the rollback and the movies' checkpoints keep core snapshots, not
+  state files, so the robot still stays where it is across those.

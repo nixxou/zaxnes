@@ -958,6 +958,19 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         // persisted across a game change. Lot CONTROLLER: the ports are the ones chosen for the
         // game, held before the Start hook that the script restore runs.
         self.begin_game_ports(job.different_game, job.different_game);
+        // The extensions' own states: the robot goes back where the state has it. A state
+        // without one, or with another set's, leaves the robot as it stands.
+        let extensions = save_state_file::read_extensions(&state.extensions);
+        if let (Some(saved), Some(rob)) = (
+            extensions.get(crate::rob::STATE_EXTENSION),
+            self.session
+                .as_mut()
+                .and_then(crate::game_session::GameSession::rob_mut),
+        ) {
+            if !crate::rob::restore_state(rob, saved) {
+                self.log("savestate: the robot's state is another set's or version's, left as it stands.");
+            }
+        }
         if let Some(session) = self.session.as_mut() {
             if let Err(error) =
                 session.complete_script_restore(&mut self.settings, &mut self.scene, &state.lua)

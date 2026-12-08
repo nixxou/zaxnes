@@ -7,6 +7,13 @@
 //! application version and the local date and time. Files without them still read. A seventh,
 //! optional section holds the state of the RetroAchievements under way (hit counts, measured
 //! values); the thumbnail section is then written even when empty.
+//!
+//! An eighth, optional section (owner request, 2026-12-08) holds the **extensions**: a JSON
+//! object with one member per extension that has a state of its own to keep beside the
+//! console's (the first one: `rob`, the virtual R.O.B.). Each member is that extension's to
+//! define; a reader ignores the members it does not know, and a file without the section, or
+//! without a member, leaves that extension as it stands. The two sections before it are then
+//! written even when empty. [`extensions_bytes`] and [`read_extensions`] are the two ends.
 
 use serde::Deserialize;
 use sha1::{Digest, Sha1};
@@ -118,6 +125,8 @@ pub struct SaveStateContent {
     pub thumbnail: Vec<u8>,
     /// The state of the RetroAchievements under way, or empty.
     pub achievements: Vec<u8>,
+    /// The extensions' states, a JSON object ([`extensions_bytes`]), or empty.
+    pub extensions: Vec<u8>,
 }
 
 /// Serialises `content` into a state file.
@@ -136,7 +145,9 @@ pub fn write(content: &SaveStateContent) -> Vec<u8> {
             + 4
             + content.thumbnail.len()
             + 4
-            + content.achievements.len(),
+            + content.achievements.len()
+            + 4
+            + content.extensions.len(),
     );
     file.extend_from_slice(SIGNATURE);
     file.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
@@ -150,15 +161,49 @@ pub fn write(content: &SaveStateContent) -> Vec<u8> {
         file.extend_from_slice(&section_length(section).to_le_bytes());
         file.extend_from_slice(section);
     }
-    if !content.thumbnail.is_empty() || !content.achievements.is_empty() {
-        file.extend_from_slice(&section_length(&content.thumbnail).to_le_bytes());
-        file.extend_from_slice(&content.thumbnail);
-    }
-    if !content.achievements.is_empty() {
-        file.extend_from_slice(&section_length(&content.achievements).to_le_bytes());
-        file.extend_from_slice(&content.achievements);
+    // The optional sections, in order: one is written, even empty, when a later one holds
+    // something.
+    let optional = [
+        &content.thumbnail,
+        &content.achievements,
+        &content.extensions,
+    ];
+    let written = optional
+        .iter()
+        .rposition(|section| !section.is_empty())
+        .map_or(0, |last| last + 1);
+    for section in &optional[..written] {
+        file.extend_from_slice(&section_length(section).to_le_bytes());
+        file.extend_from_slice(section);
     }
     file
+}
+
+/// The extensions' section of a state file: `extensions`, one member per extension, as the JSON
+/// object the file holds; empty, the section not written, when no extension has a state.
+#[must_use]
+pub fn extensions_bytes(extensions: &serde_json::Map<String, serde_json::Value>) -> Vec<u8> {
+    if extensions.is_empty() {
+        return Vec::new();
+    }
+    let bytes = serde_json::Value::Object(extensions.clone())
+        .to_string()
+        .into_bytes();
+    // A section too large for the bound of `max_file_size` is left out rather than cut.
+    if bytes.len() > MAX_EXTENSIONS_BYTES {
+        return Vec::new();
+    }
+    bytes
+}
+
+/// The extensions a state file holds, by name; none for a file without the section or with one
+/// that is not a JSON object.
+#[must_use]
+pub fn read_extensions(section: &[u8]) -> serde_json::Map<String, serde_json::Value> {
+    match serde_json::from_slice(section) {
+        Ok(serde_json::Value::Object(extensions)) => extensions,
+        _ => serde_json::Map::new(),
+    }
 }
 
 fn header_json(header: &SaveStateHeader) -> Vec<u8> {
@@ -246,6 +291,11 @@ pub fn try_read(file: &[u8]) -> Option<SaveStateContent> {
     } else {
         read_section(&mut cursor)?
     };
+    let extensions = if cursor.is_empty() {
+        &[][..]
+    } else {
+        read_section(&mut cursor)?
+    };
     // Trailing bytes mean the file does not match the format it claims.
     if !cursor.is_empty() {
         return None;
@@ -265,6 +315,7 @@ pub fn try_read(file: &[u8]) -> Option<SaveStateContent> {
         conversion: conversion.to_vec(),
         thumbnail: thumbnail.to_vec(),
         achievements: achievements.to_vec(),
+        extensions: extensions.to_vec(),
     })
 }
 
@@ -290,10 +341,15 @@ pub fn max_file_size(core_max_state_size: usize) -> usize {
         + MAX_THUMBNAIL_BYTES
         + 4
         + MAX_ACHIEVEMENTS_BYTES
+        + 4
+        + MAX_EXTENSIONS_BYTES
 }
 
 /// Largest thumbnail section: a 320 x 240 JPEG stays far below it.
 pub const MAX_THUMBNAIL_BYTES: usize = 256 * 1024;
+
+/// Largest extensions section written: the robot's state is a few hundred bytes.
+pub const MAX_EXTENSIONS_BYTES: usize = 64 * 1024;
 
 /// Largest RetroAchievements section written: a NES set's state is a few kilobytes.
 pub const MAX_ACHIEVEMENTS_BYTES: usize = 64 * 1024;

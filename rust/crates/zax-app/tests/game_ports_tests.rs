@@ -658,3 +658,53 @@ fn the_cameras_controls_go_to_the_robot_on_request() {
     assert!(!harness.host.robot_camera());
     assert!(!harness.host.can_execute(Command::ToggleRobotCamera, &args));
 }
+
+/// A savestate keeps the robot (the extensions' section of the file, member `rob`): loading it
+/// puts the robot back where it was. A state of a game without a robot has no such section, and
+/// a file with a member nobody knows still loads.
+#[test]
+fn a_savestate_brings_the_robot_back() {
+    use zax_app::persistence::save_state_file;
+    let robot = |harness: &LoopHarness| {
+        let session = harness.host.session().expect("a game");
+        session.rob().expect("a robot").save()
+    };
+    let mut harness = with_store();
+    launch(&mut harness, "gyro", &rom_of_crc(GYROMITE), "Some robot game");
+    harness.run_frames(40);
+    harness.run_with(Command::SaveSlot, CommandArgs::of_number(1));
+    let saved = robot(&harness);
+
+    let file = std::fs::read(harness.host.slot_state_file("1")).unwrap();
+    let mut content = save_state_file::try_read(&file).expect("a readable state");
+    let extensions = save_state_file::read_extensions(&content.extensions);
+    assert_eq!(Some("gyro"), extensions["rob"]["set"].as_str());
+    assert_eq!(Some(1), extensions["rob"]["version"].as_u64());
+
+    // The robot goes on with its switch-on movement, then the state brings it back.
+    harness.run_frames(90);
+    assert_ne!(saved, robot(&harness));
+    harness.run_with(Command::LoadSlot, CommandArgs::of_number(1));
+    assert_eq!(saved, robot(&harness));
+
+    // A member nobody knows beside the robot's: the file reads, the robot's is still there.
+    let mut more = extensions;
+    more.insert("something_else".to_owned(), serde_json::json!({ "a": 1 }));
+    content.extensions = save_state_file::extensions_bytes(&more);
+    let again = save_state_file::try_read(&save_state_file::write(&content)).expect("readable");
+    assert_eq!(content, again);
+    // No extension: no section, and the file is the seven sections' it always was.
+    content.extensions.clear();
+    let plain = save_state_file::write(&content);
+    assert_eq!(
+        Vec::<u8>::new(),
+        save_state_file::try_read(&plain).unwrap().extensions
+    );
+
+    // A game without a robot writes no extension.
+    let mut harness = with_store();
+    launch(&mut harness, "duck", &rom_of_crc(DUCK_HUNT), "Duck Hunt");
+    harness.run_frames(10);
+    let content = harness.host.capture_save_state("1").unwrap();
+    assert_eq!(Vec::<u8>::new(), content.extensions);
+}

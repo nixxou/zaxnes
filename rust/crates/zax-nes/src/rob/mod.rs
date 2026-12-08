@@ -63,6 +63,24 @@ impl Command {
             _ => return None,
         })
     }
+
+    /// The 4-bit code of the command.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::BlinkLed => 0,
+            Self::Reset => 1,
+            Self::DownOne => 2,
+            Self::Left => 4,
+            Self::UpTwo => 5,
+            Self::CloseArms => 6,
+            Self::Right => 8,
+            Self::LedOn => 9,
+            Self::OpenArms => 10,
+            Self::UpOne => 12,
+            Self::DownTwo => 13,
+        }
+    }
 }
 
 /// The 13-frame message, read one frame at a time.
@@ -304,6 +322,40 @@ impl Rob {
             robot: Robot::new(accessory),
             last_command: None,
         }
+    }
+
+    /// The whole accessory as numbers, for the host's savestates: the frames the sensor has
+    /// seen of a message, the last command, then the body ([`Robot::save`]).
+    #[must_use]
+    pub fn save(&self) -> Vec<f64> {
+        let mut out = vec![
+            f64::from(self.decoder.bits),
+            self.last_command
+                .map_or(-1.0, |command| f64::from(command.code())),
+        ];
+        out.extend(self.robot.save());
+        out
+    }
+
+    /// Puts the accessory as [`Self::save`] wrote it. Refused, everything left as it is, when
+    /// the numbers are not those of a robot with the same set.
+    pub fn load(&mut self, values: &[f64]) -> bool {
+        let [bits, command, body @ ..] = values else {
+            return false;
+        };
+        let Some(bits) = (0..=Decoder::WINDOW).find(|&seen| (f64::from(seen) - bits).abs() < 0.25)
+        else {
+            return false;
+        };
+        let last_command = (0..16_u8)
+            .find(|&code| (f64::from(code) - command).abs() < 0.25)
+            .and_then(Command::from_code);
+        if !self.robot.load(body) {
+            return false;
+        }
+        self.decoder.bits = bits;
+        self.last_command = last_command;
+        true
     }
 
     /// The frame `ppu` has just drawn went by, and `seconds` of time with it.

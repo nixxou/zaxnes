@@ -93,6 +93,15 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             .progress()
             .filter(|progress| progress.len() <= save_state_file::MAX_ACHIEVEMENTS_BYTES)
             .unwrap_or_default();
+        // The extensions that have a state of their own: the robot in front of the screen.
+        let mut extensions = serde_json::Map::new();
+        if let Some(rob) = session.rob() {
+            extensions.insert(
+                crate::rob::STATE_EXTENSION.to_owned(),
+                crate::rob::state_json(rob),
+            );
+        }
+        let extensions = save_state_file::extensions_bytes(&extensions);
         Some(SaveStateContent {
             header: SaveStateHeader {
                 // Lot FCEUX-23 step 5: the engine that wrote the state, so that loading it on
@@ -120,6 +129,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             conversion,
             thumbnail,
             achievements,
+            extensions,
         })
     }
 

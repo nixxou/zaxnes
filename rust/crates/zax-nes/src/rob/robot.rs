@@ -136,6 +136,50 @@ impl Accessory {
     }
 }
 
+/// The orders [`Robot::save`] numbers the actions, the LED's states and the blocks in.
+const ACTIONS: [Action; 8] = [
+    Action::Waiting,
+    Action::Resetting,
+    Action::MovingUp,
+    Action::MovingDown,
+    Action::RotatingLeft,
+    Action::RotatingRight,
+    Action::ClosingArms,
+    Action::OpeningArms,
+];
+const LEDS: [Led; 3] = [Led::Off, Led::Idle, Led::Blinking];
+const BLOCKS: [Block; 5] = [
+    Block::Red,
+    Block::Yellow,
+    Block::Green,
+    Block::Blue,
+    Block::White,
+];
+
+/// A small count as a saved number.
+fn count(value: usize) -> f64 {
+    f64::from(u8::try_from(value).unwrap_or(u8::MAX))
+}
+
+fn flag(value: bool) -> f64 {
+    f64::from(u8::from(value))
+}
+
+/// Where `value` is in `list`, as a saved number.
+fn place_of<T: PartialEq>(list: &[T], value: &T) -> f64 {
+    count(list.iter().position(|item| item == value).unwrap_or(0))
+}
+
+/// The place below `limit` a saved number stands for, none for anything else.
+fn place(value: f64, limit: usize) -> Option<usize> {
+    (0..limit).find(|&place| (count(place) - value).abs() < 0.25)
+}
+
+/// The whole number, of a height or a column's turn, a saved number stands for.
+fn whole(value: f64) -> Option<i32> {
+    (-8..=8).find(|&whole| (f64::from(whole) - value).abs() < 0.25)
+}
+
 /// The robot's body.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Robot {
@@ -314,6 +358,111 @@ impl Robot {
                 self.put_block_back(block, column)
             }
         }
+    }
+
+    /// The robot's state as numbers, for the host's savestates ([`Self::load`] reads them
+    /// back): what it is doing, where its body is, its LED, then what stands around it. The
+    /// motors' speed is the host's option and is not part of it.
+    #[must_use]
+    pub fn save(&self) -> Vec<f64> {
+        let mut out = vec![
+            place_of(&ACTIONS, &self.action),
+            self.height,
+            self.rotation,
+            self.arms,
+            f64::from(self.target),
+            flag(self.reset_reached_right),
+            place_of(&LEDS, &self.led),
+            flag(self.led_on),
+            self.blink_phase,
+            self.since_blink_command,
+        ];
+        match &self.accessory {
+            Accessory::None => {}
+            Accessory::Gyros { gyros, held } => {
+                for gyro in gyros {
+                    out.extend([flag(gyro.toppled), count(gyro.column), gyro.spin]);
+                }
+                out.push(held.map_or(-1.0, count));
+            }
+            Accessory::Blocks {
+                stacks,
+                held,
+                toppled,
+            } => {
+                for list in stacks.iter().chain([held, toppled]) {
+                    out.push(count(list.len()));
+                    out.extend(list.iter().map(|block| place_of(&BLOCKS, block)));
+                }
+            }
+        }
+        out
+    }
+
+    /// Puts the robot as [`Self::save`] wrote it. Refused, the robot left as it is, when the
+    /// numbers are not those of a robot with the same set around it.
+    pub fn load(&mut self, values: &[f64]) -> bool {
+        let mut values = values.iter().copied();
+        let mut next = || values.next().filter(|value| value.is_finite());
+        let Some(robot) = self.loaded(&mut next) else {
+            return false;
+        };
+        if values.next().is_some() {
+            return false;
+        }
+        *self = robot;
+        true
+    }
+
+    /// The robot [`Self::load`] reads, with this one's set and speed.
+    fn loaded(&self, next: &mut impl FnMut() -> Option<f64>) -> Option<Self> {
+        let mut robot = self.clone();
+        robot.action = *ACTIONS.get(place(next()?, ACTIONS.len())?)?;
+        robot.height = next()?.clamp(0.0, f64::from(TOP_HEIGHT));
+        robot.rotation = next()?.clamp(-2.0, 2.0);
+        robot.arms = next()?.clamp(0.0, 1.0);
+        robot.target = whole(next()?)?;
+        robot.reset_reached_right = next()? > 0.5;
+        robot.led = *LEDS.get(place(next()?, LEDS.len())?)?;
+        robot.led_on = next()? > 0.5;
+        robot.blink_phase = next()?;
+        robot.since_blink_command = next()?;
+        match &mut robot.accessory {
+            Accessory::None => {}
+            Accessory::Gyros { gyros, held } => {
+                for gyro in gyros.iter_mut() {
+                    *gyro = Gyro {
+                        toppled: next()? > 0.5,
+                        column: place(next()?, COLUMNS)?,
+                        spin: next()?.clamp(0.0, MAX_SPIN_SECONDS),
+                    };
+                }
+                let holder = next()?;
+                *held = if holder < -0.5 {
+                    None
+                } else {
+                    Some(place(holder, 2)?)
+                };
+            }
+            Accessory::Blocks {
+                stacks,
+                held,
+                toppled,
+            } => {
+                let mut total = 0;
+                for list in stacks.iter_mut().chain([held, toppled]) {
+                    list.clear();
+                    for _ in 0..place(next()?, BLOCKS.len() + 1)? {
+                        list.push(*BLOCKS.get(place(next()?, BLOCKS.len())?)?);
+                    }
+                    total += list.len();
+                }
+                if total != BLOCKS.len() {
+                    return None;
+                }
+            }
+        }
+        Some(robot)
     }
 
     /// Lets `seconds` go by.
@@ -734,6 +883,40 @@ mod tests {
         let mut robot = Robot::new(Accessory::gyromite());
         robot.set_speed(100.0);
         assert!((robot.speed() - 8.0).abs() < f64::EPSILON);
+    }
+
+    /// A robot saved in the middle of a movement comes back exactly, with either set; numbers
+    /// that are not a robot's, or another set's, are refused and leave it as it was.
+    #[test]
+    fn a_saved_robot_comes_back_as_it_was() {
+        for accessory in [Accessory::gyromite(), Accessory::stack_up()] {
+            let mut robot = Robot::new(accessory.clone());
+            robot.tick(1.3);
+            if let Accessory::Gyros { gyros, held } = &mut robot.accessory {
+                gyros[1].toppled = true;
+                gyros[0].spin = 12.5;
+                *held = Some(0);
+            }
+            if let Accessory::Blocks { stacks, toppled, .. } = &mut robot.accessory {
+                let block = stacks[2].pop().expect("a block");
+                toppled.push(block);
+            }
+            let saved = robot.save();
+            let mut other = Robot::new(accessory);
+            assert!(other.load(&saved));
+            assert_eq!(robot, other);
+            assert_eq!(saved, other.save());
+
+            let before = other.clone();
+            assert!(!other.load(&saved[..saved.len() - 1]));
+            assert!(!other.load(&[f64::NAN; 4]));
+            let mut bad = saved.clone();
+            bad[0] = 99.0;
+            assert!(!other.load(&bad));
+            assert_eq!(before, other);
+        }
+        let gyros = Robot::new(Accessory::gyromite()).save();
+        assert!(!Robot::new(Accessory::stack_up()).load(&gyros));
     }
 
     #[test]
