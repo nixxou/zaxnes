@@ -198,3 +198,20 @@ gripped, carried to the B tray; and Stack-Up at rest.
 The scene must fit one draw list of the interface (65 536 vertices with the GL renderer):
 `each_scene_fits_in_one_draw_list` checks it (about 26 000 for Gyromite, 36 000 for Stack-Up).
 The spine is not drawn where the shoulders enclose it (the far-first order would show it through).
+
+## 10. Render loop (2026-12-08)
+
+Owner request: refine the look through a loop between an agent that refines and one that judges
+(conformity to the pose reference and render problems), on the captures of
+`rust/tools/rob/capture_compare.sh`. Three rounds, accepted at round 2 (commits 4bd0c824,
+abf47c04):
+
+- The robot is rasterised in safe Rust with a depth buffer (`src/rob/raster.rs`: clipping,
+  perspective-correct texture coordinates, 2x2 supersampling, up to four threads), then shown as
+  one picture: no part shows through another, no draw list limit. About 3 ms a frame for a
+  1280x720 window.
+- Body: ribbed spine, twin-bar arms with black claws closing on the held gyro, visor with two
+  rimmed lenses inside the head, warm beige body, no label.
+
+Left (taste only, per the judge): the visor grille is busy, the head reads a little small; the
+arm linkage does not articulate. The accessories are still Robert's.
