@@ -114,9 +114,42 @@ Given the owner constraint, each of these needs a decision or a check before it 
 R1 and R2 can be judged without any picture. R3 is where the risk of cost sits. R5 decides
 whether the result may be called faithful; without it the robot is "Robert's timings".
 
-## 6. Open questions for the owner
+## 6. Owner decisions (2026-12-08)
 
-1. Sources for the real timings: does the owner have a R.O.B., or accept calibration on videos?
-2. Hand action: free placement by click, or only "put back where it started"?
-3. Scope of the first version: desktop only, or libretro, Android and web as well?
-4. Assets: Robert's models (GPL-3, credited) or our own?
+1. No real timings are available. Robert's durations stay, marked as unverified, until footage or
+   a unit says otherwise.
+2. The hand: a mouse pointer in the shape of a hand in the robot view, used to put fallen gyros
+   and blocks back.
+3. Desktop first, but nothing in the design may restrict it to the desktop.
+4. Robert's models to begin with. The owner finds them ugly: the look is to be reworked
+   considerably later, so the asset path must make replacing them easy.
+
+## 7. State of the branch
+
+Done (R1, R2), in `rust/crates/zax-nes/src/rob/`:
+
+- `mod.rs`: `luma` and `brightness` (the sensor: mean composite luma of 16 points of the drawn
+  picture, through `Ppu2C02::compose_recorded_color`), `Decoder` (the 13-frame message and the
+  TEST alternation), `Command`, and `Rob`, which the host drives with two calls per frame:
+  `end_frame(ppu, seconds)` after the frame, `pad_two_bits()` ORed into the next input word.
+  The machine itself is untouched, so a game without the robot pays nothing.
+- `robot.rs`: the body, the gyros and the blocks, ported from Robert. Three deliberate
+  differences are listed at the top of the file (emulated time; a toppled gyro no longer freezes
+  the other one's spin; a refused "down two" can no longer move the arms up).
+- 13 unit tests, and `tests/rob_rom_tests.rs` on the real Gyromite (`ZAXNES_ROB_ROMS`): the six
+  buttons of the DIRECT screen reach the robot through the picture.
+
+| DIRECT button | Command |
+|---|---|
+| Up / Down | up two / down two |
+| Left / Right | left / right |
+| A / B | open arms / close arms |
+
+Not done: the robot's state in savestates, rewind and run-ahead; any host wiring; any picture.
+
+Assets: `RobotScene.tscn` holds all the meshes as Godot 4 `ArrayMesh` surfaces (22 surfaces,
+8 to 1024 vertices each, 16-bit indices, some with compressed attributes) and the node tree with
+its transforms. A converter can read them without Blender. The three textures are PNG files.
+
+Next (R3): the converter and a baked asset format, the mesh pass in `zax-render`, the picture on
+the left. Then R4 (Contrôles entry, hand pointer) and the savestate side.
