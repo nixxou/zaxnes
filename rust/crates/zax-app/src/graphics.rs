@@ -103,6 +103,9 @@ impl StereoLayout {
 pub struct StereoPicture<'a> {
     pub layout: StereoLayout,
     pub right: Option<&'a SceneView>,
+    /// Lot ROB: the width the game keeps on the left of the window, the robot being drawn on
+    /// its right (one picture only); `None` for the whole width.
+    pub game_width: Option<i32>,
 }
 
 /// The layer of the wgpu window that shows `view`, `height` pixels high, `bottom` above the
@@ -470,7 +473,9 @@ impl Graphics {
             Self::Gl { gl, .. } => {
                 framebuffer::begin_window_pass(gl, width, height);
                 if let Some(SceneView::Gl(view)) = view {
-                    if stereo.layout == StereoLayout::Off {
+                    if let (StereoLayout::Off, Some(game)) = (stereo.layout, stereo.game_width) {
+                        view.blit_into_window(0, view_bottom, game, view_height);
+                    } else if stereo.layout == StereoLayout::Off {
                         view.blit_to_default_framebuffer(width, view_height, view_bottom);
                     } else {
                         // Lot SBS: the left eye in the left half, the right eye in the right one.
@@ -492,7 +497,10 @@ impl Graphics {
                 let layer = |view, columns| scene_layer(view, layer_height, bottom, columns);
                 // Lot SBS: the left eye in the left half, the right eye in the right one.
                 let (left, right) = if stereo.layout == StereoLayout::Off {
-                    (layer(view, None), None)
+                    (
+                        layer(view, stereo.game_width.map(|game| (0, size(game)))),
+                        None,
+                    )
                 } else {
                     let half = size(width) / 2;
                     (

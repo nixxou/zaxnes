@@ -13,6 +13,7 @@
 pub mod robot;
 
 use crate::ppu::Ppu2C02;
+use zax_core_api::TileRecord;
 
 pub use robot::{Accessory, Action, Block, Gyro, Robot};
 
@@ -139,13 +140,72 @@ pub const LIGHT_THRESHOLD: f64 = 0.25;
 /// The mean brightness of the frame `ppu` has just drawn, over the sensor's field of view.
 #[must_use]
 pub fn brightness(ppu: &Ppu2C02) -> f64 {
+    mean_luma(|x, y| ppu.compose_recorded_color(x, y))
+}
+
+/// The mean brightness of a published frame, from its tile records and its palette (what every
+/// engine hands the host), over the sensor's field of view.
+#[must_use]
+pub fn brightness_of(records: &[TileRecord], palette: &[u8; 32]) -> f64 {
+    mean_luma(|x, y| compose(records, palette, x, y))
+}
+
+fn mean_luma(mut color_at: impl FnMut(i32, i32) -> u8) -> f64 {
     let mut sum = 0.0;
     for &y in &SENSOR_ROWS {
         for &x in &SENSOR_COLUMNS {
-            sum += luma(ppu.compose_recorded_color(x, y));
+            sum += luma(color_at(x, y));
         }
     }
     sum / 16.0
+}
+
+/// The colour shown at (`x`, `y`), composed from `records` in the NES order: a front sprite of
+/// the lowest index, else the background, else a sprite behind it, else the backdrop (the rule
+/// of `Ppu2C02::compose_recorded_color`).
+fn compose(records: &[TileRecord], palette: &[u8; 32], x: i32, y: i32) -> u8 {
+    let mut front: Option<(i32, usize)> = None;
+    let mut behind: Option<(i32, usize)> = None;
+    let mut background: Option<usize> = None;
+    for record in records {
+        let (Ok(column), Ok(row)) = (
+            usize::try_from(x - i32::from(record.x)),
+            usize::try_from(y - i32::from(record.y)),
+        ) else {
+            continue;
+        };
+        let Some(pixel) = record
+            .displayed_pixel(column, row)
+            .filter(|&pixel| pixel != 0)
+        else {
+            continue;
+        };
+        let entry = usize::from(record.palette & 3) * 4 + usize::from(pixel);
+        if record.background {
+            background = Some(entry);
+        } else {
+            let slot = if record.hidden {
+                &mut behind
+            } else {
+                &mut front
+            };
+            if slot.is_none_or(|(index, _)| record.index < index) {
+                *slot = Some((record.index, 0x10 + entry));
+            }
+        }
+    }
+    let entry = front
+        .map(|(_, entry)| entry)
+        .or(background)
+        .or(behind.map(|(_, entry)| entry))
+        .unwrap_or(0);
+    // Entries 0, 4, 8 and 12 of the sprites are those of the background.
+    let entry = if entry >= 0x10 && entry % 4 == 0 {
+        entry - 0x10
+    } else {
+        entry
+    };
+    palette[entry & 0x1F] & 0x3F
 }
 
 /// The robot in front of the screen: its sensor, its decoder and its body.
@@ -170,6 +230,17 @@ impl Rob {
     /// The frame `ppu` has just drawn went by, and `seconds` of time with it.
     pub fn end_frame(&mut self, ppu: &Ppu2C02, seconds: f64) {
         self.see(brightness(ppu) >= LIGHT_THRESHOLD, seconds);
+    }
+
+    /// A frame of `records` and `palette` went by (what the engine published), and `seconds`
+    /// of time with it.
+    pub fn end_published_frame(
+        &mut self,
+        records: &[TileRecord],
+        palette: &[u8; 32],
+        seconds: f64,
+    ) {
+        self.see(brightness_of(records, palette) >= LIGHT_THRESHOLD, seconds);
     }
 
     /// One frame went by, seen as `light` or dark, and `seconds` of time with it.

@@ -1138,6 +1138,22 @@ impl Running {
         }
     }
 
+    /// Lot ROB: a game played with the robot keeps the left of the window and the robot is drawn
+    /// on its right (one picture only, not side by side): the width the game keeps out of
+    /// `width`.
+    fn leave_room_for_the_robot(&mut self, width: i32, view_height: i32, view_bottom: i32) -> i32 {
+        let robot = self.stereo_layout() == StereoLayout::Off
+            && self
+                .host
+                .session()
+                .is_some_and(|session| session.rob().is_some());
+        let game_width = robot.then(|| crate::rob::game_width(width, view_height));
+        self.state.rob_game_width = game_width;
+        self.ui
+            .set_rob_area(game_width.map(|game| (game, width, view_bottom)));
+        game_width.unwrap_or(width)
+    }
+
     /// Lot SBS: the side-by-side layout of this frame ([`sbs_layout`]).
     fn stereo_layout(&self) -> StereoLayout {
         sbs_layout(&self.host, &self.state)
@@ -1163,6 +1179,7 @@ impl Running {
         } else {
             width
         };
+        let width = self.leave_room_for_the_robot(width, view_height, view_bottom);
         self.state.view_size = (width.max(1), view_height);
         let automatic = self.resolution.active;
         let factor = if automatic {
@@ -2050,6 +2067,7 @@ impl Running {
         });
         self.clock.stop(Stage::Ui, mark);
         let stereo_layout = self.stereo_layout();
+        let rob_game_width = self.state.rob_game_width;
         let strength = self
             .host
             .settings()
@@ -2073,6 +2091,7 @@ impl Running {
                 StereoPicture {
                     layout: StereoLayout::Off,
                     right: None,
+                    game_width: None,
                 },
             );
             return Ok(Duration::ZERO);
@@ -2141,6 +2160,7 @@ impl Running {
                 StereoPicture {
                     layout: stereo_layout,
                     right: right_view.as_ref(),
+                    game_width: rob_game_width,
                 },
             );
             clock.stop(Stage::Ui, mark);
@@ -2204,6 +2224,7 @@ impl Running {
                 .right_view
                 .as_ref()
                 .filter(|_| self.state.right_rendered),
+            game_width: self.state.rob_game_width,
         };
         self.graphics.draw_window(
             &mut self.window,
@@ -2751,6 +2772,8 @@ struct RunState {
     /// picture's, which the widescreen margins follow (the scene's own size moves with the
     /// automatic resolution, and its rounding with it).
     view_size: (i32, i32),
+    /// Lot ROB: the width of the window the game keeps while the robot is drawn on its right.
+    rob_game_width: Option<i32>,
     renderer_name: String,
     #[cfg_attr(target_os = "emscripten", allow(dead_code))] // the browser never ends the loop
     version: String,
@@ -2849,6 +2872,7 @@ impl RunState {
             skipped_frames: 0,
             last_render_size: (0, 0),
             view_size: (0, 0),
+            rob_game_width: None,
             renderer_name,
             version,
             shadow_map_reported: false,

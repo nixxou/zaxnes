@@ -340,6 +340,8 @@ pub struct GameSession {
     /// played (its frames are shown as they are, not one ahead computed with the movie's last
     /// word). Recomputed when either changes, so the loop still tests one `bool`.
     run_ahead_held_at_zero: bool,
+    /// Lot ROB: the robot in front of the screen, for a game that uses it.
+    rob: Option<zax_nes::rob::Rob>,
     /// Whether no script names a member that reads or drives the core ([`CORE_MEMBERS`]), so
     /// that the core's frames follow from the inputs alone: a movie's frames may then run without
     /// the scripts (the timeline of a seek). Decided once at profile load.
@@ -540,6 +542,7 @@ impl GameSession {
             run_ahead: 0,
             run_ahead_forced_to_zero: false,
             run_ahead_held_at_zero: false,
+            rob: None,
             core_follows_the_inputs: false,
             pipeline: FramePipeline::default(),
             stereo: StereoTracker::default(),
@@ -789,6 +792,12 @@ impl GameSession {
     /// built-in patch was made for (the file is left alone).
     pub fn load_rom(&mut self, image: &[u8], name: &str) -> RomLoadResult {
         let result = self.core.load_rom(image, name);
+        // Lot ROB: switched on with the console, set up for the game.
+        self.rob = if result.success {
+            crate::rob::accessory_for(image, name).map(zax_nes::rob::Rob::new)
+        } else {
+            None
+        };
         if let Some(patch) = self.core.builtin_patch() {
             crate::app_log::line(&format!("{name}: built-in patch applied ({patch})."));
         }
@@ -796,6 +805,17 @@ impl GameSession {
             self.frame_counter = 0;
         }
         result
+    }
+
+    /// Lot ROB: the robot in front of the screen, when the game uses it.
+    #[must_use]
+    pub const fn rob(&self) -> Option<&zax_nes::rob::Rob> {
+        self.rob.as_ref()
+    }
+
+    /// Lot ROB: the robot, for the player's hand.
+    pub const fn rob_mut(&mut self) -> Option<&mut zax_nes::rob::Rob> {
+        self.rob.as_mut()
     }
 
     /// Whether a ROM is loaded.
@@ -842,7 +862,9 @@ impl GameSession {
     /// nothing anywhere else.
     // Q-103
     pub fn apply_run_ahead_setting(&mut self, frames: i32) {
-        self.set_run_ahead(if self.run_ahead_held_at_zero {
+        // Lot ROB: the robot watches the frames the console really shows; frames run in advance
+        // would make it see flashes the game has not sent yet.
+        self.set_run_ahead(if self.run_ahead_held_at_zero || self.rob.is_some() {
             0
         } else {
             frames
@@ -1582,13 +1604,16 @@ impl GameSession {
                 .set_zapper_position_source(Some(Box::new(move |_| zapper_position)));
         }
         // REQ-INP-004: a Zapper port carries the Zapper byte and no controller button at all.
-        routing::core_word(
+        let word = routing::core_word(
             first,
             second,
             self.core.port_type(0).unwrap_or_default(),
             self.core.port_type(1).unwrap_or_default(),
             zapper_byte,
-        )
+        );
+        // Lot ROB: the trays press pad 2's buttons, as on the console, with the second pad's
+        // own buttons.
+        word | self.rob.as_ref().map_or(0, zax_nes::rob::Rob::pad_two_bits)
     }
 
     /// Lot FIDPLUS-B (B3, `docs/design/REALTIME-PACING.md`): one real-time slice of a frame, up
@@ -1648,6 +1673,14 @@ impl GameSession {
     /// second half of a frame).
     fn finish_frame_lent(&mut self, scene: &mut SceneState, clock: &mut StageClock) {
         let (palette, mask_x, mask_y, margin) = self.capture_batch(clock);
+        // Lot ROB: the robot sees the frame the console has just shown, and the frame's time
+        // goes by for it.
+        if self.rob.is_some() {
+            let seconds = 1.0 / self.frame_rate(true).max(1.0);
+            if let Some(rob) = &mut self.rob {
+                rob.end_published_frame(&self.batch_records, &self.batch_palette, seconds);
+            }
+        }
         self.convert_batch_lent(scene, clock, palette, (mask_x, mask_y), margin);
     }
 

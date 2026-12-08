@@ -94,6 +94,10 @@ pub struct ImguiFrontend {
     /// Lot BEZELS: the game's bezel to draw under the interface, and the size of the view it is
     /// laid out in.
     bezel: Option<(crate::bezels::show::Shown, (i32, i32))>,
+    /// Lot ROB: the window's columns the game keeps, the window's width and the band under
+    /// the view, in pixels, while the robot is drawn on the right; and the robot's view.
+    rob_area: Option<(i32, i32, i32)>,
+    rob_view: crate::rob::view::RobotView,
     /// The drawable's width of the last frame built, the window the GL renderer splits.
     window_width: i32,
     /// The ROM folder of the command line (`--roms`), which wins over the options.
@@ -242,6 +246,8 @@ impl ImguiFrontend {
             pictures: Vec::new(),
             stereo: 0,
             bezel: None,
+            rob_area: None,
+            rob_view: crate::rob::view::RobotView::default(),
             window_width: 0,
             roms_option,
             roms_setting: roms_setting(host),
@@ -588,11 +594,9 @@ impl ImguiFrontend {
         let shown = self.console_shown();
         let device = self.device;
         let desktop_modal = self.ui.state.is_modal();
-        let bezel = self.bezel_shown();
+        let underlay = (self.bezel_shown(), self.rob_panel());
         let ui = self.context.new_frame();
-        if let Some((shown, view, top)) = bezel {
-            draw_bezel(ui, &shown, view, top);
-        }
+        draw_underlay(ui, frame, underlay, &mut self.rob_view, &mut self.pictures);
         let mut open_console = false;
         let mut leave_console = false;
         if let Some(handheld) = &mut self.handheld {
@@ -785,6 +789,26 @@ impl ImguiFrontend {
         self.pictures.extend(updates);
     }
 
+    /// Lot ROB: the window's columns the game keeps, the window's width and the band under the
+    /// view (pixels), while a game played with the robot is shown; none otherwise.
+    pub const fn set_rob_area(&mut self, area: Option<(i32, i32, i32)>) {
+        self.rob_area = area;
+    }
+
+    /// Lot ROB: where the robot is drawn this frame, in interface points.
+    #[allow(clippy::cast_precision_loss)] // Pixel counts of a screen, far below 2^24.
+    fn rob_panel(&self) -> Option<crate::rob::view::Panel> {
+        let (game, window, bottom) = self
+            .rob_area
+            .filter(|_| self.game_on_screen() && !self.console_shown())?;
+        let size = self.context.io().display_size;
+        let scale = size[0] / window.max(1) as f32;
+        Some(crate::rob::view::Panel {
+            min: [game as f32 * scale, self.chrome_height()],
+            max: [size[0], size[1] - bottom as f32 * scale],
+        })
+    }
+
     /// Lot BEZELS: the bezel drawn this frame, with its view's size and how far down the window
     /// it starts: none while the game is not on screen.
     fn bezel_shown(&self) -> Option<(crate::bezels::show::Shown, (i32, i32), f32)> {
@@ -930,6 +954,33 @@ fn roms_directory(host: &AppHost, option: Option<&str>) -> PathBuf {
         .or_else(|| Some(setting.as_text().trim()).filter(|folder| !folder.is_empty()))
         .map_or_else(|| host.paths().root.join("roms"), PathBuf::from);
     std::path::absolute(&directory).unwrap_or(directory)
+}
+
+/// What is drawn under the interface: the game's bezel (lot BEZELS) and the robot on the right
+/// of the game (lot ROB), whose pictures go to `pictures` the first time.
+fn draw_underlay(
+    ui: &imgui::Ui,
+    frame: &mut UiFrame<'_>,
+    (bezel, rob_panel): (
+        Option<(crate::bezels::show::Shown, (i32, i32), f32)>,
+        Option<crate::rob::view::Panel>,
+    ),
+    rob_view: &mut crate::rob::view::RobotView,
+    pictures: &mut Vec<PictureUpdate>,
+) {
+    if let Some((shown, view, top)) = bezel {
+        draw_bezel(ui, &shown, view, top);
+    }
+    let Some(panel) = rob_panel else {
+        return;
+    };
+    if let Some(rob) = frame
+        .host
+        .session_mut()
+        .and_then(crate::game_session::GameSession::rob_mut)
+    {
+        pictures.extend(rob_view.draw(ui, rob, panel, frame.real_seconds));
+    }
 }
 
 /// Lot BEZELS: the game's bezel under the interface: black where the view shows no picture (the
