@@ -23,6 +23,8 @@ const MOST_PIXELS: f32 = 1280.0 * 1000.0;
 
 /// Metres per height step, and the arms' lowest point, as Robert's visual has them.
 const HEIGHT_STEP: f32 = 0.014;
+/// How far, in points, the pointer may move between press and release for a click of the hand.
+const HAND_CLICK_SLOP: f32 = 6.0;
 const LOWEST: f32 = -0.07;
 /// Degrees of arm opening when fully open.
 const ARM_DEGREES: f32 = 10.0;
@@ -69,6 +71,8 @@ pub struct RobotView {
     distance: f32,
     gyro_angles: [f32; 2],
     hand: Option<Held>,
+    /// Where the left button went down, to tell a click of the hand from a drag.
+    pressed_at: Option<[f32; 2]>,
 }
 
 impl Default for RobotView {
@@ -80,6 +84,7 @@ impl Default for RobotView {
             distance: 0.78,
             gyro_angles: [0.0; 2],
             hand: None,
+            pressed_at: None,
         }
     }
 }
@@ -253,7 +258,6 @@ impl RobotView {
         panel: Panel,
         seconds: f32,
     ) -> Vec<PictureUpdate> {
-        self.steer(ui, panel);
         self.turn_gyros(rob, seconds);
         let mut updates = Vec::with_capacity(2);
         // A model to compare with (`ZAXNES_ROB_COMPARE`) takes the left half, posed alike.
@@ -330,18 +334,17 @@ impl RobotView {
     }
 
     /// Right drag turns around the robot, the wheel comes closer.
-    fn steer(&mut self, ui: &Ui, panel: Panel) {
-        let io = ui.io();
-        if !panel.contains(io.mouse_pos) || io.want_capture_mouse {
-            return;
-        }
-        if ui.is_mouse_down(MouseButton::Right) {
-            self.yaw -= io.mouse_delta[0] * 0.01;
-            self.pitch = (self.pitch + io.mouse_delta[1] * 0.01).clamp(0.05, 1.45);
-        }
-        if io.mouse_wheel != 0.0 {
-            self.distance = (self.distance * (1.0 - io.mouse_wheel * 0.1)).clamp(0.25, 1.6);
-        }
+    /// Turns the view around the robot as the game's camera turns for a drag: `right` and `up`
+    /// pixels, 0.1 degree each (REQ-INP-091's rate).
+    pub fn orbit(&mut self, right: f32, up: f32) {
+        let step = 0.1_f32.to_radians();
+        self.yaw -= right * step;
+        self.pitch = (self.pitch - up * step).clamp(0.05, 1.45);
+    }
+
+    /// Comes closer (`notches` > 0) or goes back, as the wheel and a pinch zoom the game.
+    pub fn zoom(&mut self, notches: f32) {
+        self.distance = (self.distance * 0.9_f32.powf(notches)).clamp(0.25, 1.6);
     }
 
     fn camera(&self, panel: Panel) -> Camera {
@@ -400,7 +403,16 @@ impl RobotView {
                 .project(point)
                 .is_some_and(|(screen, _)| distance(screen, mouse) < 26.0)
         };
+        // A click, not the end of a drag (a drag turns the view).
         if ui.is_mouse_clicked(MouseButton::Left) {
+            self.pressed_at = Some(mouse);
+        }
+        let clicked = ui.is_mouse_released(MouseButton::Left)
+            && self
+                .pressed_at
+                .take()
+                .is_some_and(|pressed| distance(pressed, mouse) < HAND_CLICK_SLOP);
+        if clicked {
             match self.hand {
                 None => {
                     self.hand = targets

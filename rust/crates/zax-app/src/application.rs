@@ -594,7 +594,12 @@ impl Running {
         self.host.set_modal_window_open(self.ui.is_modal());
         let (width, height) = self.window.drawable_size();
         let (width, height) = (to_i32(width), to_i32(height));
-        let snapshot = self.sample_input(real_f, width, height);
+        let mut snapshot = self.sample_input(real_f, width, height);
+        // Lot ROB: over the robot, the drag, the wheel and the pinch move its view, not the
+        // game's camera.
+        if steer_robot(&mut self.ui, &snapshot, &mut self.state) {
+            snapshot.pointer_over_ui = true;
+        }
         handle_camera_input(&mut self.host, &snapshot, real_f, &mut self.state);
         update_cursor(
             &mut self.cursor,
@@ -2779,6 +2784,8 @@ struct RunState {
     version: String,
     shadow_map_reported: bool,
     drag_origin: Option<[f32; 2]>,
+    /// Lot ROB: where the drag turning the robot's view last was.
+    robot_drag_origin: Option<[f32; 2]>,
     /// The pull on the head-on 2D picture (`crate::head_on_pull`).
     head_on_pull: crate::head_on_pull::HeadOnPull,
     /// Whether the game was in 2D last frame: going into it puts the picture head on.
@@ -2877,6 +2884,7 @@ impl RunState {
             version,
             shadow_map_reported: false,
             drag_origin: None,
+            robot_drag_origin: None,
             head_on_pull: crate::head_on_pull::HeadOnPull::new(),
             was_two_dimensional: false,
             picture: Vec::new(),
@@ -3326,6 +3334,32 @@ fn start_game_from_command_line(
     }
     // Owner request: a ROM given on the command line plays at once, never through the chooser.
     host.open_rom_from_command_line(&full);
+}
+
+/// Lot ROB: a drag that starts over the robot turns its view and the wheel (a pinch on a touch
+/// screen) zooms it, until the button is released. Whether the pointer is the robot's.
+fn steer_robot(ui: &mut ImguiFrontend, snapshot: &InputSnapshot, state: &mut RunState) -> bool {
+    let over = ui.robot_hand_shown();
+    let dragging = snapshot.left_button && (state.robot_drag_origin.is_some() || over);
+    if !dragging {
+        state.robot_drag_origin = None;
+    }
+    if !over && !dragging {
+        return false;
+    }
+    let mut drag = [0.0; 2];
+    if dragging {
+        if let Some(origin) = state.robot_drag_origin {
+            // The screen y axis points down.
+            drag = [
+                snapshot.pointer[0] - origin[0],
+                origin[1] - snapshot.pointer[1],
+            ];
+        }
+        state.robot_drag_origin = Some(snapshot.pointer);
+    }
+    ui.steer_robot(drag, if over { snapshot.wheel } else { 0.0 });
+    true
 }
 
 fn handle_camera_input(

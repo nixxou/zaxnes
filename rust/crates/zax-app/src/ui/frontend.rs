@@ -802,6 +802,15 @@ impl ImguiFrontend {
         self.rob_panel().is_some_and(|panel| panel.contains(mouse))
     }
 
+    /// Lot ROB: a drag of `drag` pixels (right, up) and `wheel` notches over the robot turn and
+    /// zoom its view, as they do the game's camera elsewhere.
+    pub fn steer_robot(&mut self, drag: [f32; 2], wheel: f32) {
+        self.rob_view.orbit(drag[0], drag[1]);
+        if wheel != 0.0 {
+            self.rob_view.zoom(wheel);
+        }
+    }
+
     /// Lot ROB: where the robot is drawn this frame, in interface points.
     #[allow(clippy::cast_precision_loss)] // Pixel counts of a screen, far below 2^24.
     fn rob_panel(&self) -> Option<crate::rob::view::Panel> {
