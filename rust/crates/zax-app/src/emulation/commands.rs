@@ -151,6 +151,9 @@ commands! {
     // Lot ROB: the camera's controls (pad, keys) turn and zoom the robot's view instead of
     // the game's.
     ToggleRobotCamera => "video.robot_camera", Shortcut::None, true;
+    // Lot ROB: the player's hand without the mouse: a fallen gyro (or block) put back on
+    // a free place.
+    RobPutBack => "emulation.rob_put_back", Shortcut::None, false;
     SetSkybox => "video.set_skybox", Shortcut::None, false;
     SetCameraMode => "video.set_camera_mode", Shortcut::None, false;
     ToggleLocalCamera => "video.toggle_local_camera", Shortcut::None, true;

@@ -70,7 +70,9 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             | Command::FrameAdvance => !stopped && !loading,
             Command::Pause => self.state == EmulationState::Running && !loading,
             // Lot ROB: there must be a robot to look at.
-            Command::ToggleRobotCamera => !loading && self.game_rob().is_some(),
+            Command::ToggleRobotCamera | Command::RobPutBack => {
+                !loading && self.game_rob().is_some()
+            }
             Command::Resume => self.state == EmulationState::Paused && !loading,
             Command::FastForward => self.state == EmulationState::Running,
             Command::SpeedUp => self.settings.game_speed() < speed_setting::MAXIMUM,
@@ -205,6 +207,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             | Command::InsertCoin1
             | Command::InsertCoin2
             | Command::VsService
+            | Command::RobPutBack
             | Command::SwitchDiskSide
             | Command::InsertNextDisk
             | Command::EjectDisk
@@ -321,6 +324,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             Command::InsertCoin1 => self.drive_vs_cabinet(Some(1)),
             Command::InsertCoin2 => self.drive_vs_cabinet(Some(2)),
             Command::VsService => self.drive_vs_cabinet(None),
+            Command::RobPutBack => self.rob_put_back(),
             Command::SwitchDiskSide => self.change_disk(DiskChange::SwitchSide),
             Command::InsertNextDisk => self.change_disk(DiskChange::NextDisk),
             Command::EjectDisk => self.change_disk(DiskChange::Eject),

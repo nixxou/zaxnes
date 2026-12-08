@@ -848,6 +848,12 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("handheld.menu.robot_camera", "Camera controls"),
     ("handheld.menu.robot_camera.game", "< Game >"),
     ("handheld.menu.robot_camera.robot", "< R.O.B. >"),
+    ("setting.video.rob_speed", "R.O.B.: speed of its motors (1 = the real robot)"),
+    ("cmd.emulation.rob_put_back", "R.O.B.: put a fallen gyro back"),
+    ("controls.rob.put_back.help", "Also a shortcut (G by default), to bind in the shortcuts."),
+    ("controls.rob.speed", "Speed of its motors"),
+    ("controls.rob.speed.real", "x1.0: the speed of the real R.O.B."),
+    ("controls.rob.speed.warning", "WARNING: this is NOT the real R.O.B.'s speed. Its movements and the spinner's run-up are faster than any real robot's; the games were timed for x1.0."),
     ("setting.video.rob_room", "R.O.B.: room"),
     ("setting.video.rob_tv", "R.O.B.: television"),
     ("setting.video.rob_tv_screen", "R.O.B.: game on the television"),
@@ -1177,6 +1183,10 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     (
         "detail.video.rob_invert_turn",
         "Turns the robot's view the other way for the same gesture: a drag or a rotation to the left goes right, and the reverse. Up, down and the zoom do not change.",
+    ),
+    (
+        "detail.video.rob_speed",
+        "How fast the robot's motors run. 1 is the real R.O.B. Above 1 its movements and the spinner's run-up are that many times faster: this is NOT the real robot's speed, and the games were timed for 1. A spinning gyro slows down as ever.",
     ),
     (
         "detail.video.bezel_rim",

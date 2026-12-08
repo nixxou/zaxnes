@@ -147,6 +147,8 @@ pub struct Robot {
     reset_reached_right: bool,
     led: Led,
     led_on: bool,
+    /// How fast the motors run, 1 for the real robot's (the host's option; see `set_speed`).
+    speed: f64,
     blink_phase: f64,
     since_blink_command: f64,
     accessory: Accessory,
@@ -170,6 +172,7 @@ impl Robot {
             reset_reached_right: false,
             led: Led::Off,
             led_on: false,
+            speed: 1.0,
             blink_phase: 0.0,
             since_blink_command: 0.0,
             accessory,
@@ -271,11 +274,54 @@ impl Robot {
         true
     }
 
+    /// How fast the motors run: 1 is the robot as it is; more makes its movements and the
+    /// spinner's run-up that many times faster, which no real robot does (a comfort option of
+    /// the host, off by default). A spinning gyro slows down as ever. Kept between 1 and 8.
+    pub fn set_speed(&mut self, speed: f64) {
+        self.speed = if speed.is_finite() {
+            speed.clamp(1.0, 8.0)
+        } else {
+            1.0
+        };
+    }
+
+    /// The motors' speed ([`Self::set_speed`]).
+    #[must_use]
+    pub const fn speed(&self) -> f64 {
+        self.speed
+    }
+
+    /// The player's hand, without choosing: the first fallen gyro goes back on the first of
+    /// the two holders that takes it; the first fallen block on the first empty column.
+    /// Whether something was put back.
+    pub fn put_fallen_back(&mut self) -> bool {
+        match &self.accessory {
+            Accessory::None => false,
+            Accessory::Gyros { gyros, .. } => {
+                let Some(index) = gyros.iter().position(|gyro| gyro.toppled) else {
+                    return false;
+                };
+                (TRAY_A_COLUMN + 1..COLUMNS).any(|column| self.put_gyro_back(index, column))
+            }
+            Accessory::Blocks {
+                stacks, toppled, ..
+            } => {
+                let (Some(&block), Some(column)) =
+                    (toppled.first(), stacks.iter().position(Vec::is_empty))
+                else {
+                    return false;
+                };
+                self.put_block_back(block, column)
+            }
+        }
+    }
+
     /// Lets `seconds` go by.
     pub fn tick(&mut self, seconds: f64) {
-        let vertical = seconds / VERTICAL_SECONDS;
-        let rotation = seconds / ROTATION_SECONDS;
-        let arms = seconds / ARMS_SECONDS;
+        let motors = seconds * self.speed;
+        let vertical = motors / VERTICAL_SECONDS;
+        let rotation = motors / ROTATION_SECONDS;
+        let arms = motors / ARMS_SECONDS;
         match self.action {
             Action::Waiting => {}
             Action::Resetting => self.tick_reset(vertical, rotation, arms),
@@ -581,6 +627,8 @@ impl Robot {
 
     fn tick_gyros(&mut self, seconds: f64) {
         let (column, height) = (self.column(), self.height);
+        // The spinner is a motor too.
+        let run_up = seconds * self.speed;
         let Accessory::Gyros { gyros, held } = &mut self.accessory else {
             return;
         };
@@ -596,7 +644,7 @@ impl Robot {
             // A held gyro touches its stand only once lowered onto it.
             let on_stand = !is_held || height <= f64::from(rest_height(gyro.column));
             if gyro.column == SPINNER_COLUMN && on_stand {
-                gyro.spin = (gyro.spin + MAX_SPIN_SECONDS * seconds / SPIN_UP_SECONDS)
+                gyro.spin = (gyro.spin + MAX_SPIN_SECONDS * run_up / SPIN_UP_SECONDS)
                     .min(MAX_SPIN_SECONDS);
             } else if gyro.column > TRAY_A_COLUMN && on_stand {
                 // The two holders stop a gyro at once.
@@ -654,6 +702,38 @@ mod tests {
         let mut robot = Robot::new(accessory);
         settle(&mut robot);
         robot
+    }
+
+    /// The hand without choosing puts a fallen gyro on a free holder, and nothing when none
+    /// has fallen; faster motors move the body sooner and leave a gyro's spin alone.
+    #[test]
+    fn a_fallen_gyro_goes_back_on_a_free_holder_and_the_motors_can_run_faster() {
+        let mut robot = Robot::new(Accessory::gyromite());
+        assert!(!robot.put_fallen_back());
+        if let Accessory::Gyros { gyros, .. } = &mut robot.accessory {
+            gyros[0].toppled = true;
+        }
+        assert!(robot.put_fallen_back());
+        let Accessory::Gyros { gyros, .. } = robot.accessory() else {
+            panic!("gyros");
+        };
+        assert!(!gyros[0].toppled);
+        assert_ne!(gyros[0].column, gyros[1].column);
+        assert!(gyros[0].column > TRAY_A_COLUMN);
+
+        let moved = |speed: f64| {
+            let mut robot = Robot::new(Accessory::gyromite());
+            robot.set_speed(speed);
+            let before = (robot.height(), robot.rotation(), robot.arms());
+            robot.tick(0.5);
+            let after = (robot.height(), robot.rotation(), robot.arms());
+            (after.0 - before.0).abs() + (after.1 - before.1).abs() + (after.2 - before.2).abs()
+        };
+        assert!(moved(1.0) > 0.0);
+        assert!((moved(2.0) - 2.0 * moved(1.0)).abs() < 1e-9);
+        let mut robot = Robot::new(Accessory::gyromite());
+        robot.set_speed(100.0);
+        assert!((robot.speed() - 8.0).abs() < f64::EPSILON);
     }
 
     #[test]

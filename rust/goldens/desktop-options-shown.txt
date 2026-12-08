@@ -121,6 +121,7 @@ video.rob_tv_light
 video.rob_flash_light
 video.rob_stem_marker
 video.rob_invert_turn
+video.rob_speed
 video.backend [wgpu]
 video.dynamic_resolution
 video.shader_resolution

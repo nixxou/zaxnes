@@ -117,6 +117,18 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         })
     }
 
+    /// Lot ROB: the player's hand without the mouse (`Command::RobPutBack`): a fallen gyro or
+    /// block goes back on a free place.
+    pub(super) fn rob_put_back(&mut self) {
+        if let Some(rob) = self
+            .session
+            .as_mut()
+            .and_then(crate::game_session::GameSession::rob_mut)
+        {
+            rob.robot_mut().put_fallen_back();
+        }
+    }
+
     /// Lot ROB: whether the camera's controls (pad, keys) move the robot's view instead of the
     /// game's: asked for, and a robot is there.
     #[must_use]
@@ -133,8 +145,15 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
     /// has it now. Asked for every frame: the general setting may change during the game.
     pub fn follow_game_rob(&mut self) {
         let set = self.game_rob();
+        let speed = self
+            .settings
+            .get(zax_settings::catalogue::SettingId::VideoRobSpeed)
+            .as_float();
         if let Some(session) = &mut self.session {
             session.set_rob(set);
+            if let Some(rob) = session.rob_mut() {
+                rob.robot_mut().set_speed(f64::from(speed));
+            }
         }
     }
 

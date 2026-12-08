@@ -573,6 +573,12 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("handheld.menu.robot_camera", "Commandes de caméra"),
     ("handheld.menu.robot_camera.game", "< Jeu >"),
     ("handheld.menu.robot_camera.robot", "< R.O.B. >"),
+    ("setting.video.rob_speed", "R.O.B. : vitesse de ses moteurs (1 = le vrai robot)"),
+    ("cmd.emulation.rob_put_back", "R.O.B. : remettre une toupie tombée"),
+    ("controls.rob.put_back.help", "Aussi un raccourci (G par défaut), à assigner dans les raccourcis."),
+    ("controls.rob.speed", "Vitesse de ses moteurs"),
+    ("controls.rob.speed.real", "x1.0 : la vitesse du vrai R.O.B."),
+    ("controls.rob.speed.warning", "ATTENTION : ce n'est PAS la vitesse du vrai R.O.B. Ses mouvements et la mise en rotation des toupies sont plus rapides que sur un vrai robot ; les jeux ont été réglés pour x1.0."),
     ("setting.video.rob_room", "R.O.B. : pièce"),
     ("setting.video.rob_tv", "R.O.B. : télévision"),
     ("setting.video.rob_tv_screen", "R.O.B. : jeu sur la télévision"),
@@ -1126,6 +1132,10 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     (
         "detail.video.rob_invert_turn",
         "Fait tourner la vue du robot dans l'autre sens pour le même geste : un glisser ou une rotation vers la gauche va à droite, et inversement. Haut, bas et zoom ne changent pas.",
+    ),
+    (
+        "detail.video.rob_speed",
+        "La vitesse des moteurs du robot. 1 est le vrai R.O.B. Au-dessus de 1, ses mouvements et la mise en rotation des toupies vont autant de fois plus vite : ce n'est PAS la vitesse du vrai robot, et les jeux ont été réglés pour 1. Une toupie lancée ralentit comme toujours.",
     ),
     (
         "detail.video.bezel_rim",

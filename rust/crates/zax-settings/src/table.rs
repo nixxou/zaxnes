@@ -3144,6 +3144,19 @@ fn video_rob(out: &mut Vec<SettingDescriptor>) {
         .with_domain(Domain::switch())
         .with_label("R.O.B.: invert left/right of its view"),
     );
+    // Not the real robot's any more above 1: the interface says so.
+    out.push(
+        SettingDescriptor::new(
+            SettingId::VideoRobSpeed,
+            SettingKind::Float,
+            SettingValue::Float(1.0),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Video,
+        )
+        .with_domain(Domain::stepped(1.0, 4.0, 0.5, 1))
+        .with_label("R.O.B.: speed of its motors (1 = the real robot)"),
+    );
 }
 
 /// Lot SCALING (owner request, 2026-11-27): the width of a console pixel over its height, the

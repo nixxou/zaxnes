@@ -2243,3 +2243,9 @@ unverified against a real unit (owner decision, no source available); its sensor
 brightness threshold on the drawn picture and never misreads, where the real photodiode did;
 collisions are rules on cells and a fall is not simulated; no sound. The robot is outside the
 savestate, the movies and the other engines' own state, as the real one is outside the console.
+
+R.O.B., owner request of 2026-12-08: `video.rob_speed` (1 to 4, default 1) makes the robot's
+motors (its movements, the spinner's run-up) that many times faster. Anything above 1 is not the
+real robot's speed and the interface says so in plain words; a spinning gyro's slowing down is
+left alone. `Command::RobPutBack` puts a fallen gyro back on the first free holder without the
+mouse: the hand of the player, who would choose the place himself.

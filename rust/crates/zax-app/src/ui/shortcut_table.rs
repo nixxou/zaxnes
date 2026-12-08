@@ -357,6 +357,7 @@ pub const fn group_of(command: ShortcutCommand) -> ShortcutGroup {
             | Command::PreviousCheat
             | Command::NextCheat
             | Command::ToggleCheat
+            | Command::RobPutBack
             | Command::ToggleMovieRecording
             | Command::AnnotateMovie => ShortcutGroup::Game,
             Command::FrameBack

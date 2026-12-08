@@ -223,6 +223,7 @@ const DISPLAY: &[LayoutEntry] = &[
     LayoutEntry::Row(SettingId::VideoRobFlashLight),
     LayoutEntry::Row(SettingId::VideoRobStemMarker),
     LayoutEntry::Row(SettingId::VideoRobInvertTurn),
+    LayoutEntry::Row(SettingId::VideoRobSpeed),
     LayoutEntry::Group(OptionsGroup::Performance),
     LayoutEntry::Row(SettingId::VideoSkipFrame),
     LayoutEntry::Row(SettingId::EmuCatchUp),

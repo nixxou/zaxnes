@@ -104,6 +104,7 @@ fn draw_rob(ui: &Ui, frame: &mut UiFrame<'_>) {
             frame.host.enqueue(Command::ToggleRobotCamera, args);
         }
     }
+    draw_rob_hand_and_speed(ui, frame);
     ui.separator();
     ui.text(strings::get("controls.rob.room"));
     for id in ROB_ROOM {
@@ -114,6 +115,39 @@ fn draw_rob(ui: &Ui, frame: &mut UiFrame<'_>) {
     }
     ui.spacing();
     ui.text_disabled(strings::get("controls.rob.help"));
+}
+
+/// The hand without the mouse (a command, bound among the shortcuts), then the motors' speed,
+/// with the warning that anything but 1 is not the real robot's.
+fn draw_rob_hand_and_speed(ui: &Ui, frame: &mut UiFrame<'_>) {
+    use crate::emulation::commands::{Command, CommandArgs};
+    let args = CommandArgs::default();
+    {
+        let _disabled = ui.begin_disabled(!frame.host.can_execute(Command::RobPutBack, &args));
+        if ui.button(strings::get("cmd.emulation.rob_put_back")) {
+            frame.host.enqueue(Command::RobPutBack, args);
+        }
+    }
+    ui.same_line();
+    ui.text_disabled(strings::get("controls.rob.put_back.help"));
+
+    let mut speed = frame.host.settings().get(SettingId::VideoRobSpeed).as_float();
+    ui.set_next_item_width(COMBO_WIDTH);
+    if ui
+        .slider_config(strings::get("controls.rob.speed"), 1.0, 4.0)
+        .display_format("x%.1f")
+        .build(&mut speed)
+    {
+        let value = SettingValue::Float((speed * 2.0).round() / 2.0);
+        frame
+            .host
+            .update_settings(|model| model.set(SettingId::VideoRobSpeed, value));
+    }
+    if speed > 1.0 {
+        ui.text_colored([1.0, 0.45, 0.2, 1.0], strings::get("controls.rob.speed.warning"));
+    } else {
+        ui.text_disabled(strings::get("controls.rob.speed.real"));
+    }
 }
 
 /// One of the robot's settings: a check box, or a strength from 0 to 3.

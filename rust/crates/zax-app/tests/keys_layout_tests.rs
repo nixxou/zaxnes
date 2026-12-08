@@ -41,6 +41,7 @@ fn the_retroarch_layout_has_retroarch_hotkeys() {
         (Key::Home, none, Host(Command::ResetView)),
         (Key::Keypad5, none, Host(Command::ResetView)),
         (Key::End, none, Host(Command::ToggleRobotCamera)),
+        (Key::G, none, Host(Command::RobPutBack)),
         (Key::F9, none, Host(Command::ToggleMute)),
         (Key::Escape, none, Ui(UiCommand::EscapeQuit)),
         (Key::O, none, Host(Command::ToggleMovieRecording)),

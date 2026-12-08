@@ -278,6 +278,13 @@ fn retroarch() -> Vec<MenuShortcut> {
             host(Command::ToggleRobotCamera),
             "End",
         ),
+        // And G puts a fallen gyro back.
+        shortcut(
+            Key::G,
+            ShortcutModifiers::NONE,
+            host(Command::RobPutBack),
+            "G",
+        ),
         shortcut(
             Key::F3,
             ShortcutModifiers::NONE,
