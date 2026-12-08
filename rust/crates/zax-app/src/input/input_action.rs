@@ -55,7 +55,9 @@ flag_set! {
 /// adds to the extended-action table.
 pub const COUNT: usize = 23;
 /// Number of players.
-pub const PLAYER_COUNT: usize = 2;
+pub const PLAYER_COUNT: usize = 4;
+/// The players of a console without an adapter for four.
+pub const BASE_PLAYERS: usize = 2;
 
 /// Every bindable action, in the order of the key configuration window.
 pub const ALL: [InputAction; COUNT] = [

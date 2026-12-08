@@ -1000,7 +1000,7 @@ fn req_inp_048_bindings_are_global() {
     // There is one keyboard set per player and one per pad identity; no per-game dimension
     // exists in the model, so a remapping made in one game is active in every other.
     assert_eq!(bindings.keyboard(0).get_action(InputAction::A), key(Key::K));
-    assert_eq!(input_action::PLAYER_COUNT, 2);
+    assert_eq!(input_action::PLAYER_COUNT, 4);
 }
 
 /// A handheld console (Rust-only, owner request): NES A and B on the buttons labelled A and B,

@@ -25,6 +25,7 @@ use crate::input::control_capture::{
     CaptureDevice, CaptureInputs, CaptureSources, Captured, DeviceCapture, DeviceStep,
 };
 use crate::input::gamepad_assignment::GamepadAssignment;
+use crate::emulation::game_ports::{FourPlayers, Multitap};
 use crate::input::input_action::{InputAction, PLAYER_COUNT};
 use crate::input::pad_model::{FaceLayout, PlayerSource};
 use crate::input::zapper_aim::AimDevice;
@@ -539,6 +540,26 @@ fn keyboard_plays(bindings: &InputBindings, player: usize, has_pad: bool) -> boo
 }
 
 // ------------------------------------------------------- players and devices
+
+/// The name of a choice of the adapter for players three and four.
+#[must_use]
+pub fn four_players_name(wish: FourPlayers) -> String {
+    text(match wish {
+        FourPlayers::Auto => "controls.four_players.auto",
+        FourPlayers::Off => "controls.four_players.off",
+        FourPlayers::On => "controls.four_players.on",
+    })
+}
+
+/// What the game in play has of an adapter for four players, in one line.
+#[must_use]
+pub fn multitap_line(multitap: Multitap) -> String {
+    text(match multitap {
+        Multitap::None => "controls.four_players.now.none",
+        Multitap::FourScore => "controls.four_players.now.four_score",
+        Multitap::Famicom => "controls.four_players.now.famicom",
+    })
+}
 
 /// One choice of a player's combo.
 #[derive(Debug, Clone, PartialEq, Eq)]

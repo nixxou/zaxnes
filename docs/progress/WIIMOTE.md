@@ -375,3 +375,27 @@ game itself, with the mouse then with a Wii Remote and its Nunchuk.
 
 The Famicom's Zapper needs nothing: it answers on the same two bits of `$4017` as the NES one,
 and the game database gives its games a Zapper on port 2.
+
+## Four players (2026-12-08)
+
+Owner request: under the pad combos of players 1 and 2, one choice for the adapter (Auto, Off,
+Forced), then the combos of players 3 and 4, which work as those of players 1 and 2 do.
+
+- core: `Multitap` (`FourScore`, `Famicom`), the two extra pads given beside the input word;
+- game database: `Expansion::FourScore` and `FamicomFourPlayers`, merged from the NES 2.0
+  header database at hand into the table (`tools/gamedb_expansion.py` knows the two types);
+- `zax_ports::multitap`: the database's adapter in Auto; Forced plugs the console's own for
+  any game (the Famicom's on a Famicom, the Four Score otherwise); none beside a Zapper, none
+  on a VS. cabinet;
+- `PLAYER_COUNT` is 4 (`BASE_PLAYERS` 2): a keyboard set, a source (Auto, a pad, nobody) and
+  a remembered pad per player; players three and four start without a key;
+- `GamepadAssignment::set_four_players`: players three and four only have a pad while an
+  adapter is plugged for the game in play, or with Forced; their pads are free again, without
+  an event, when it goes;
+- `InputBindings::four_players` (`fourPlayers` in `input.json`);
+- Controls > Players and devices: the combo and players 3 and 4; "This game" says which adapter
+  the game has.
+
+Not done: the choice in the console interface (it lists players 3 and 4; the adapter stays on
+what the desktop window set, Auto by default); the libretro core; the movies. Left to check: a
+Four Score game and a Famicom one with three or four pads.

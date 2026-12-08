@@ -20,6 +20,7 @@
 
 use zax_core_api::ControllerPortType;
 use zax_gamedb::Expansion;
+pub use zax_nes::input::Multitap;
 use zax_nes::vs::VsWiring;
 
 pub use zax_settings::games::{ConsoleKind, GamePorts, PortDevice};
@@ -177,6 +178,63 @@ pub const fn device_of(kind: ControllerPortType) -> PortDevice {
     }
 }
 
+/// What the player wants of the adapter for players three and four.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum FourPlayers {
+    /// Plugged for the games the game database names one for.
+    #[default]
+    Auto,
+    /// Never plugged.
+    Off,
+    /// Plugged for every game.
+    On,
+}
+
+impl FourPlayers {
+    /// Every choice, in the order the interface lists them.
+    pub const ALL: [Self; 3] = [Self::Auto, Self::Off, Self::On];
+
+    /// The persisted name.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Off => "off",
+            Self::On => "on",
+        }
+    }
+
+    /// Reads a persisted name.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|choice| choice.key().eq_ignore_ascii_case(text.trim()))
+    }
+}
+
+/// The adapter for players three and four of the game `inputs` describe, whose ports are
+/// `plan`, as the player's `wish` has it: the one the game database names for the image; for
+/// an image it names none for and a player who wants one all the same, the Famicom's on a
+/// Famicom and the Four Score on a NES. None while a port holds anything but a controller (the
+/// adapters take the two ports, or the expansion port a gun is on), nor on a cabinet.
+#[must_use]
+pub fn multitap(wish: FourPlayers, inputs: &PortInputs, plan: &PortPlan) -> Multitap {
+    if wish == FourPlayers::Off
+        || plan.console.value == ConsoleKind::Vs
+        || plan.devices() != [PortDevice::Controller; 2]
+    {
+        return Multitap::None;
+    }
+    match (inputs.expansion, wish) {
+        (Expansion::FourScore, _) => Multitap::FourScore,
+        (Expansion::FamicomFourPlayers, _) => Multitap::Famicom,
+        (_, FourPlayers::On) if plan.console.value == ConsoleKind::Famicom => Multitap::Famicom,
+        (_, FourPlayers::On) => Multitap::FourScore,
+        _ => Multitap::None,
+    }
+}
+
 /// The console of the game: the player's choice, else a VS. System cabinet for a VS image, a
 /// Famicom for a Japanese image, a NES otherwise.
 #[must_use]
@@ -282,5 +340,32 @@ mod tests {
         assert!(!is_japanese("Japan USA"));
         assert!(!is_japanese("World"));
         assert!(!is_japanese(""));
+    }
+
+    #[test]
+    fn the_adapter_for_four_players() {
+        let of = |wish, expansion, japanese| {
+            let inputs = PortInputs {
+                expansion,
+                japanese,
+                ..PortInputs::default()
+            };
+            multitap(wish, &inputs, &resolve(&inputs))
+        };
+        // The game database's, unless the player wants none.
+        assert_eq!(Multitap::FourScore, of(FourPlayers::Auto, Expansion::FourScore, false));
+        assert_eq!(
+            Multitap::Famicom,
+            of(FourPlayers::Auto, Expansion::FamicomFourPlayers, true)
+        );
+        assert_eq!(Multitap::None, of(FourPlayers::Off, Expansion::FourScore, false));
+        assert_eq!(Multitap::None, of(FourPlayers::Auto, Expansion::Controllers, false));
+        // Asked for whatever the game: the console's own.
+        assert_eq!(Multitap::FourScore, of(FourPlayers::On, Expansion::Controllers, false));
+        assert_eq!(Multitap::Famicom, of(FourPlayers::On, Expansion::Controllers, true));
+        // Never beside a gun.
+        assert_eq!(Multitap::None, of(FourPlayers::On, Expansion::ZapperPort2, false));
+        assert_eq!(Some(FourPlayers::On), FourPlayers::parse(" ON "));
+        assert_eq!(None, FourPlayers::parse("force"));
     }
 }

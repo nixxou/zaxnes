@@ -57,7 +57,9 @@ fn req_inp_003_the_action_bits_are_those_of_the_table(
 fn req_inp_001_there_are_twenty_actions_in_the_order_of_the_table() {
     assert_eq!(input_action::COUNT, 23);
     assert_eq!(input_action::ALL.len(), input_action::COUNT);
-    assert_eq!(input_action::PLAYER_COUNT, 2);
+    // Two players, and two more through an adapter for four.
+    assert_eq!(input_action::BASE_PLAYERS, 2);
+    assert_eq!(input_action::PLAYER_COUNT, 4);
     let distinct: std::collections::BTreeSet<u32> = input_action::ALL
         .iter()
         .map(|action| action.bits())

@@ -9,7 +9,7 @@
 use zax_platform::input::{GamepadDevice, GamepadHub, PhysicalControl};
 
 use super::binding_set::BindingSet;
-use super::input_action::PLAYER_COUNT;
+use super::input_action::{BASE_PLAYERS, PLAYER_COUNT};
 use super::input_bindings::InputBindings;
 use super::pad_model::{PadEvent, PlayerSource};
 use super::pad_signature;
@@ -44,6 +44,9 @@ pub struct GamepadAssignment {
     /// waits for it unless a later player's pad ranks lower (the pad back would take it again).
     waiting: [Option<usize>; PLAYER_COUNT],
     events: Vec<PadEvent>,
+    /// Whether players three and four play: an adapter for four is plugged. They have no pad
+    /// otherwise, whatever they are set to.
+    four_players: bool,
     since_start: f32,
     startup_done: bool,
 }
@@ -53,6 +56,38 @@ impl GamepadAssignment {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Players three and four play, or do not: without them their pads are free again.
+    pub fn set_four_players(&mut self, playing: bool) {
+        if self.four_players == playing {
+            return;
+        }
+        self.four_players = playing;
+        if !playing {
+            for player in BASE_PLAYERS..PLAYER_COUNT {
+                self.assigned[player] = None;
+                self.chosen[player] = None;
+                self.waiting[player] = None;
+                // Their pads are not "unplugged": no event, no pause.
+                self.playing[player] = None;
+            }
+        }
+    }
+
+    /// Whether players three and four play.
+    #[must_use]
+    pub const fn four_players(&self) -> bool {
+        self.four_players
+    }
+
+    /// How many players play.
+    const fn players(&self) -> usize {
+        if self.four_players {
+            PLAYER_COUNT
+        } else {
+            BASE_PLAYERS
+        }
     }
 
     /// Whether the start-up reconnection has happened.
@@ -80,7 +115,7 @@ impl GamepadAssignment {
     /// The player the connected pad `identity` plays, if any.
     #[must_use]
     pub fn player_of(&self, hub: &dyn GamepadHub, identity: &str) -> Option<usize> {
-        (0..PLAYER_COUNT).find(|player| {
+        (0..self.players()).find(|player| {
             self.device(hub, *player)
                 .is_some_and(|device| same_identity(device.identity(), identity))
         })
@@ -168,7 +203,7 @@ impl GamepadAssignment {
 
     /// Gives `device` to `player` and remembers it, taking it from the other player.
     fn give(&mut self, bindings: &mut InputBindings, player: usize, device: &dyn GamepadDevice) {
-        for other in (0..PLAYER_COUNT).filter(|other| *other != player) {
+        for other in (0..self.players()).filter(|other| *other != player) {
             if self.assigned[other]
                 .as_deref()
                 .is_some_and(|identity| same_identity(identity, device.identity()))
@@ -198,12 +233,12 @@ impl GamepadAssignment {
     /// The pinned players take their pad, connected or not, from whoever had it; the players
     /// set to nobody lose theirs.
     fn apply_sources(&mut self, hub: &dyn GamepadHub, bindings: &mut InputBindings) {
-        for player in 0..PLAYER_COUNT {
+        for player in 0..self.players() {
             match bindings.player_source(player).clone() {
                 PlayerSource::Auto => {}
                 PlayerSource::Nobody => self.assigned[player] = None,
                 PlayerSource::Pad(identity) => {
-                    for other in (0..PLAYER_COUNT).filter(|other| *other != player) {
+                    for other in (0..self.players()).filter(|other| *other != player) {
                         if self.assigned[other]
                             .as_deref()
                             .is_some_and(|assigned| same_identity(assigned, &identity))
@@ -221,7 +256,7 @@ impl GamepadAssignment {
     }
 
     fn reconnect_remembered(&mut self, hub: &dyn GamepadHub, bindings: &mut InputBindings) {
-        for player in 0..PLAYER_COUNT {
+        for player in 0..self.players() {
             if *bindings.player_source(player) != PlayerSource::Auto {
                 continue;
             }
@@ -284,7 +319,7 @@ impl GamepadAssignment {
     /// that player.
     fn take_over_once(&mut self, hub: &dyn GamepadHub, bindings: &mut InputBindings) -> bool {
         let priority = bindings.auto_entries();
-        for player in 0..PLAYER_COUNT {
+        for player in 0..self.players() {
             if *bindings.player_source(player) != PlayerSource::Auto {
                 continue;
             }
@@ -350,7 +385,7 @@ impl GamepadAssignment {
         player: usize,
     ) -> Option<&'h dyn GamepadDevice> {
         let priority = bindings.auto_entries();
-        ((player + 1)..PLAYER_COUNT)
+        ((player + 1)..self.players())
             .filter(|other| *bindings.player_source(*other) == PlayerSource::Auto)
             .filter_map(|other| {
                 let device = self.device(hub, other)?;
@@ -397,7 +432,7 @@ impl GamepadAssignment {
 
     /// The player that holds the pad `identity`, connected or not.
     fn holder(&self, identity: &str) -> Option<usize> {
-        (0..PLAYER_COUNT).find(|player| {
+        (0..self.players()).find(|player| {
             self.assigned[*player]
                 .as_deref()
                 .is_some_and(|assigned| same_identity(assigned, identity))
@@ -433,7 +468,7 @@ impl GamepadAssignment {
         hub: &dyn GamepadHub,
         bindings: &InputBindings,
     ) -> Option<usize> {
-        (0..PLAYER_COUNT).find(|player| {
+        (0..self.players()).find(|player| {
             *bindings.player_source(*player) == PlayerSource::Auto
                 && self.device(hub, *player).is_none()
         })
@@ -441,7 +476,7 @@ impl GamepadAssignment {
 
     /// Whether another player than `player` (any player when `None`) holds `identity`.
     fn is_taken(&self, identity: &str, player: Option<usize>) -> bool {
-        (0..PLAYER_COUNT)
+        (0..self.players())
             .filter(|other| Some(*other) != player)
             .any(|other| {
                 self.assigned[other]
@@ -453,7 +488,7 @@ impl GamepadAssignment {
     /// Notes the pads that came under a player and the ones unplugged under one.
     fn follow_changes(&mut self, hub: &dyn GamepadHub, bindings: &InputBindings) {
         let priority = bindings.auto_entries();
-        for player in 0..PLAYER_COUNT {
+        for player in 0..self.players() {
             let device = self.device(hub, player);
             let now = device.map(|device| device.identity().to_owned());
             let before = self.playing[player].take();

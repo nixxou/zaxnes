@@ -296,6 +296,13 @@ fn read_players(root: &Map<String, Value>, bindings: &mut InputBindings) {
             bindings.set_hotkey_button(button);
         }
     }
+    if let Some(wish) = root
+        .get("fourPlayers")
+        .and_then(Value::as_str)
+        .and_then(crate::emulation::game_ports::FourPlayers::parse)
+    {
+        bindings.set_four_players(wish);
+    }
     if let Some(Value::Bool(enabled)) = root.get("pauseOnUnplug") {
         bindings.set_pause_on_unplug(*enabled);
     }
@@ -502,6 +509,10 @@ fn write_players(root: &mut Map<String, Value>, bindings: &InputBindings) {
     root.insert(
         "keyboardPlaysPlayerOne".to_owned(),
         Value::Bool(bindings.keyboard_plays_player_one()),
+    );
+    root.insert(
+        "fourPlayers".to_owned(),
+        Value::String(bindings.four_players().key().to_owned()),
     );
     root.insert(
         "pauseOnUnplug".to_owned(),

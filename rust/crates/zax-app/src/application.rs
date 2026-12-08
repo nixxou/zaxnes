@@ -996,6 +996,32 @@ impl Running {
         }
     }
 
+    /// The adapter for four players of the game in play. Players three and four have their
+    /// pads while one is plugged, or asked for whatever the game.
+    fn follow_four_players(&mut self) -> crate::emulation::game_ports::Multitap {
+        use crate::emulation::game_ports::{FourPlayers, Multitap};
+        let wish = self.source.bindings().four_players();
+        let multitap = self.host.game_multitap(wish);
+        self.source.four_players = multitap != Multitap::None || wish == FourPlayers::On;
+        multitap
+    }
+
+    /// The adapter and its two pads go to the core beside the frame's word, which holds two
+    /// players.
+    fn send_extra_players(
+        &mut self,
+        multitap: crate::emulation::game_ports::Multitap,
+        snapshot: &InputSnapshot,
+    ) {
+        use crate::input::input_action::controller_byte;
+        let [three, four] = snapshot.extra_players.map(controller_byte);
+        if let Some(session) = self.host.session_mut() {
+            session
+                .core_mut()
+                .set_extra_players(multitap, u16::from_le_bytes([three, four]));
+        }
+    }
+
     fn sample_input(&mut self, real: f32, width: i32, height: i32) -> InputSnapshot {
         self.follow_key_layout();
         self.source.keyboard_captured_by_ui = self.ui.wants_keyboard();
@@ -1010,6 +1036,7 @@ impl Running {
         // d-pad alone.
         let zapper_ports = self.host.zapper_ports();
         self.source.zapper_ports = zapper_ports;
+        let multitap = self.follow_four_players();
         // P4: the console interface's menu button (Guide, Android's Back) is the pads' Hotkey
         // button while that is Guide.
         self.source.menu_button_held = self.ui.menu_button_held();
@@ -1088,6 +1115,7 @@ impl Running {
             }
         }
         self.sample_zappers(&mut snapshot, zapper_ports, real);
+        self.send_extra_players(multitap, &snapshot);
         // RetroArch's slow motion (lot KEYS): E held, in game, keys of the game's own.
         let slow = crate::input::key_layout::layout()
             == crate::input::key_layout::KeyLayout::RetroArch

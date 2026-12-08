@@ -236,7 +236,7 @@ fn this_game_shows_each_port_with_its_source_and_keeps_the_players_choice() {
     assert_eq!([None, None], before.sources[0].ports);
     let default = before.sources.last().expect("the console's default");
     assert_eq!([true, true], default.retained);
-    assert_eq!("Not available in this version.", before.four_score_reason);
+    assert_eq!("Set in Players and devices.", before.four_score_reason);
 
     // The player plugs a Zapper into port 2: no badge, the source is the player's choice.
     harness.host.set_game_port(1, Some(PortDevice::Zapper));

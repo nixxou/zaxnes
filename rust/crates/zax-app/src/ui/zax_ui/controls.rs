@@ -183,13 +183,12 @@ fn draw_game(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
         draw_port_card(ui, card, model, frame);
     }
 
-    // The Four Score: not in this lot, and never with a Zapper.
+    // The adapter for four players: what this game has, set with the players.
     ui.separator();
-    {
-        let _disabled = ui.begin_disabled(true);
-        let mut plugged = false;
-        ui.checkbox(strings::get("controls.four_score"), &mut plugged);
-    }
+    let multitap = frame
+        .host
+        .game_multitap(frame.input.bindings().four_players());
+    ui.text(controls::multitap_line(multitap));
     ui.same_line();
     ui.text_disabled(&view.four_score_reason);
 
@@ -368,8 +367,47 @@ fn light_picker(ui: &Ui, label: &str, stored: [u8; 3]) -> Option<[u8; 3]> {
     (color != stored).then_some(color)
 }
 
+/// The adapter for players three and four: left to the game, never plugged, or always.
+fn draw_four_players(ui: &Ui, frame: &mut UiFrame<'_>) {
+    let wish = frame.input.bindings().four_players();
+    ui.set_next_item_width(COMBO_WIDTH);
+    if let Some(_combo) = ui.begin_combo(
+        strings::get("controls.four_players"),
+        controls::four_players_name(wish),
+    ) {
+        for choice in crate::emulation::game_ports::FourPlayers::ALL {
+            if ui
+                .selectable_config(controls::four_players_name(choice))
+                .selected(choice == wish)
+                .build()
+            {
+                frame
+                    .input
+                    .edit(|bindings, _, _| bindings.set_four_players(choice));
+                play(frame.host, UiSound::Confirm);
+            }
+        }
+    }
+    if ui.is_item_hovered() {
+        ui.tooltip_text(strings::get("controls.four_players.help"));
+    }
+    if frame.host.current_game_title().is_some() {
+        ui.same_line();
+        ui.text_disabled(controls::multitap_line(frame.host.game_multitap(wish)));
+    }
+}
+
 fn draw_players(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
+    use crate::input::input_action::BASE_PLAYERS;
     for player in 0..crate::input::input_action::PLAYER_COUNT {
+        // Players three and four come after the adapter that brings them.
+        if player == BASE_PLAYERS {
+            draw_four_players(ui, frame);
+        }
+        let without = player >= BASE_PLAYERS
+            && frame.input.bindings().four_players()
+                == crate::emulation::game_ports::FourPlayers::Off;
+        let _disabled = ui.begin_disabled(without);
         let (selected, choices) = controls::player_choices(
             frame.input.bindings(),
             frame.input.pads(),

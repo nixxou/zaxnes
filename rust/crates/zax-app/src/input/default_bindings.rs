@@ -195,10 +195,11 @@ pub const fn create_player_two_keyboard() -> BindingSet {
 /// The keyboard of `player`: 0 for player one, anything else for player two.
 #[must_use]
 pub fn create_keyboard(player: usize) -> BindingSet {
-    if player == 0 {
-        create_player_one_keyboard()
-    } else {
-        create_player_two_keyboard()
+    match player {
+        0 => create_player_one_keyboard(),
+        1 => create_player_two_keyboard(),
+        // Players three and four start without a key: theirs are for the player to choose.
+        _ => BindingSet::new(super::binding_target::BindingDeviceKind::Keyboard),
     }
 }
 

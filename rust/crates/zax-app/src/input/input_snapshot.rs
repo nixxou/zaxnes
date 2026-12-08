@@ -10,6 +10,8 @@ pub struct InputSnapshot {
     pub player_one: InputAction,
     /// Actions of player two.
     pub player_two: InputAction,
+    /// Actions of players three and four, who play through an adapter for four.
+    pub extra_players: [InputAction; 2],
     /// Pointer position in the render target, in pixels, origin top left.
     pub pointer: [f32; 2],
     /// Size of the render target, in pixels.
@@ -34,6 +36,7 @@ impl InputSnapshot {
     pub const EMPTY: Self = Self {
         player_one: InputAction::NONE,
         player_two: InputAction::NONE,
+        extra_players: [InputAction::NONE; 2],
         pointer: [0.0, 0.0],
         pointer_size: [1.0, 1.0],
         left_button: false,

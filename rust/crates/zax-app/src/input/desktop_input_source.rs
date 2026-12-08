@@ -59,6 +59,9 @@ pub struct DesktopInputSource {
     /// Back. It counts as the Hotkey button of the players' pads while that button is Guide,
     /// so that a system whose pad does not report its Guide button has the combinations too.
     pub menu_button_held: bool,
+    /// Whether an adapter for four players is plugged for the game in play (or asked for
+    /// whatever the game): players three and four then have their pads.
+    pub four_players: bool,
     /// The Hotkey layer of each player's pad on the last sample.
     layers: [Option<PadLayer>; PLAYER_COUNT],
     hotkey_status: HotkeyStatus,
@@ -90,7 +93,8 @@ impl DesktopInputSource {
             render_target_size: [1.0, 1.0],
             zapper_ports: [false, false],
             menu_button_held: false,
-            layers: [None, None],
+            layers: std::array::from_fn(|_| None),
+            four_players: false,
             hotkey_status: HotkeyStatus::default(),
             capture_hold: 0,
         }
@@ -332,6 +336,7 @@ impl DesktopInputSource {
         hub.poll();
         self.consumed_keys
             .retain(|key| keyboard.is_some_and(|keyboard| keyboard.is_down(*key)));
+        self.pads.set_four_players(self.four_players);
         self.pads.update(&*hub, &mut self.bindings, real_seconds);
         self.pads.apply_lights(hub, &self.bindings);
         self.follow_ir_cameras(hub);
@@ -363,6 +368,11 @@ impl DesktopInputSource {
                 self.sample_player(1, keyboard, hub),
             )
         };
+        let extra_players = if suppressed || !self.four_players {
+            [InputAction::NONE; 2]
+        } else {
+            [2, 3].map(|player| self.sample_player(player, keyboard, hub))
+        };
         self.collect_commands(suppressed, keyboard, hub);
         let has_pointer = pointer.is_some();
         let (position, left_button, right_button, wheel) = match pointer {
@@ -381,6 +391,7 @@ impl DesktopInputSource {
         InputSnapshot {
             player_one,
             player_two,
+            extra_players,
             pointer: position,
             pointer_size: self.render_target_size,
             left_button,

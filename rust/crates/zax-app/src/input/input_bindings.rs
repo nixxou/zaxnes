@@ -6,6 +6,7 @@ use super::binding_set::BindingSet;
 use super::binding_target::BindingTarget;
 use super::default_bindings;
 use super::hotkey::HotkeyButton;
+use crate::emulation::game_ports::FourPlayers;
 use super::input_action::{InputAction, PLAYER_COUNT};
 use super::pad_lights::{DEFAULT_FREE_LIGHT, DEFAULT_PLAYER_LIGHTS, LIGHT_PLAYERS};
 use super::pad_model::{
@@ -65,6 +66,8 @@ pub struct InputBindings {
     gamepads: Vec<PadEntry>,
     last_gamepads: [Option<String>; PLAYER_COUNT],
     sources: [PlayerSource; PLAYER_COUNT],
+    /// What the player wants of the adapter for players three and four.
+    four_players: FourPlayers,
     /// The entries (pad types and signatures) an Auto player takes its pad from, strongest
     /// first; `None` is the default of the device.
     auto_priority: Option<Vec<PriorityEntry>>,
@@ -143,18 +146,16 @@ impl InputBindings {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            keyboards: [
-                default_bindings::create_keyboard(0),
-                default_bindings::create_keyboard(1),
-            ],
+            keyboards: std::array::from_fn(default_bindings::create_keyboard),
             types: PAD_TYPES.map(|pad_type| TypeEntry {
                 set: default_bindings::create_gamepad(pad_type.is_standard()),
                 layout: None,
                 left_stick_dpad: true,
             }),
             gamepads: Vec::new(),
-            last_gamepads: [None, None],
-            sources: [PlayerSource::Auto, PlayerSource::Auto],
+            last_gamepads: std::array::from_fn(|_| None),
+            sources: std::array::from_fn(|_| PlayerSource::Auto),
+            four_players: FourPlayers::Auto,
             auto_priority: None,
             keyboard_plays_player_one: true,
             pause_on_unplug: true,
@@ -794,6 +795,20 @@ impl InputBindings {
         }
     }
 
+    /// What the player wants of the adapter for players three and four.
+    #[must_use]
+    pub const fn four_players(&self) -> FourPlayers {
+        self.four_players
+    }
+
+    /// Sets what the player wants of the adapter for players three and four.
+    pub fn set_four_players(&mut self, wish: FourPlayers) {
+        if self.four_players != wish {
+            self.four_players = wish;
+            self.structure_revision += 1;
+        }
+    }
+
     /// Whether the game pauses when the pad of a player is unplugged.
     #[must_use]
     pub const fn pause_on_unplug(&self) -> bool {
@@ -1100,6 +1115,7 @@ impl InputBindings {
         self.auto_priority = None;
         self.keyboard_plays_player_one = true;
         self.pause_on_unplug = true;
+        self.four_players = FourPlayers::Auto;
         self.priority_takes_over = true;
         self.pad_lights = true;
         self.player_lights = DEFAULT_PLAYER_LIGHTS;

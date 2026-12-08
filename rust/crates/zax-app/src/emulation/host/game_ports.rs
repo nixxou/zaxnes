@@ -95,6 +95,17 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         }
     }
 
+    /// The adapter for players three and four of the game in play, as the player's `wish` has
+    /// it ([`game_ports::multitap`]); none outside a game.
+    #[must_use]
+    pub fn game_multitap(&self, wish: game_ports::FourPlayers) -> game_ports::Multitap {
+        if self.session.is_none() {
+            return game_ports::Multitap::None;
+        }
+        let inputs = self.game_port_inputs();
+        game_ports::multitap(wish, &inputs, &game_ports::resolve(&inputs))
+    }
+
     /// Whether the game in play is one the game database names a Bandai Hyper Shot for.
     #[must_use]
     pub fn expects_hyper_shot(&self) -> bool {

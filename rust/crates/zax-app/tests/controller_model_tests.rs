@@ -1060,3 +1060,81 @@ fn a_pushed_pad_comes_back_when_the_stronger_one_leaves() {
     assert_eq!(playing(&pads, &hub, 0).as_deref(), Some("Xbox Pad"));
     assert_eq!(playing(&pads, &hub, 1).as_deref(), Some("PS4 Controller"));
 }
+
+// ---- Four players ----
+
+/// Players three and four only have a pad while an adapter for four is plugged: they then take
+/// theirs as players one and two do, their buttons come beside the two players', and their pads
+/// are free again, without a word, once the adapter is gone.
+#[test]
+fn players_three_and_four_play_through_an_adapter() {
+    let mut source = desktop_source();
+    let mut hub = FakeGamepadHub::default();
+    let pads: Vec<FakeGamepad> = (1..=4)
+        .map(|number| FakeGamepad::new(&format!("Pad {number}")))
+        .collect();
+    for pad in &pads {
+        hub.plug(pad);
+    }
+    let _ = sample(&mut source, None, &mut hub);
+    let _ = sample(&mut source, None, &mut hub);
+    assert_eq!(Some("Pad 1".to_owned()), playing(source.pads(), &hub, 0));
+    assert_eq!(Some("Pad 2".to_owned()), playing(source.pads(), &hub, 1));
+    assert_eq!(None, playing(source.pads(), &hub, 2));
+    assert_eq!(None, playing(source.pads(), &hub, 3));
+    pads[2].press(pad_map::D_PAD_UP);
+    let snapshot = sample(&mut source, None, &mut hub);
+    assert_eq!([InputAction::NONE; 2], snapshot.extra_players);
+    let _ = source.take_pad_events();
+
+    source.four_players = true;
+    pads[3].press(pad_map::D_PAD_LEFT);
+    let snapshot = sample(&mut source, None, &mut hub);
+    assert_eq!(Some("Pad 3".to_owned()), playing(source.pads(), &hub, 2));
+    assert_eq!(Some("Pad 4".to_owned()), playing(source.pads(), &hub, 3));
+    assert_eq!([InputAction::UP, InputAction::LEFT], snapshot.extra_players);
+    assert_eq!(InputAction::NONE, snapshot.player_one | snapshot.player_two);
+    let events = source.take_pad_events();
+    assert!(events
+        .iter()
+        .any(|event| matches!(event, PadEvent::Assigned { player: 2, .. })));
+
+    // A player pinned to a pad keeps its choice for the next adapter.
+    source.edit(|bindings, _, _| {
+        bindings.set_player_source(3, PlayerSource::Pad("Pad 3".to_owned()));
+    });
+    let _ = sample(&mut source, None, &mut hub);
+    assert_eq!(Some("Pad 3".to_owned()), playing(source.pads(), &hub, 3));
+    let _ = source.take_pad_events();
+
+    source.four_players = false;
+    let snapshot = sample(&mut source, None, &mut hub);
+    assert_eq!(None, playing(source.pads(), &hub, 2));
+    assert_eq!(None, playing(source.pads(), &hub, 3));
+    assert_eq!([InputAction::NONE; 2], snapshot.extra_players);
+    assert!(source.take_pad_events().is_empty());
+    assert_eq!(
+        PlayerSource::Pad("Pad 3".to_owned()),
+        *source.bindings().player_source(3)
+    );
+}
+
+/// What the player wants of the adapter is kept in the file, and players three and four start
+/// without a key.
+#[test]
+fn the_adapter_choice_goes_through_the_file() {
+    use zax_app::emulation::game_ports::FourPlayers;
+    let root = TemporaryRoot::new("zax-controller");
+    let paths = UserDataPaths::resolve(Some(root.path()), None, None);
+    let mut bindings = desktop();
+    assert_eq!(FourPlayers::Auto, bindings.four_players());
+    assert_eq!(0, bindings.keyboard(2).count());
+    assert_eq!(0, bindings.keyboard(3).count());
+    bindings.set_four_players(FourPlayers::On);
+    bindings.set_player_source(2, PlayerSource::Nobody);
+    open_store(&paths).save(&bindings);
+    let read = load_desktop(&paths);
+    assert_eq!(FourPlayers::On, read.four_players());
+    assert_eq!(PlayerSource::Nobody, *read.player_source(2));
+    assert_eq!(PlayerSource::Auto, *read.player_source(3));
+}

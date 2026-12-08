@@ -2198,3 +2198,20 @@ Famicom keeps its hard-wired pad 2; OUT1 drives the gun's recoil motor and the g
 (MAME, `bus/nes_ctrl/bandaihs.cpp`, says bits 1 and 2 are answered and not emulated): neither
 is modelled; the FCEUX and NesHawk engines are not told (`EngineHandle::set_hyper_shot` only
 reaches the Zaxnes core). Not played on the game yet.
+
+## Four players: the Four Score and the Famicom's adapter (2026-12-08)
+
+Done in the core (`InputPorts`, `Multitap`): the Four Score answers, on D0 of each port, the
+port's own pad, the pad of player three (`$4016`) or four (`$4017`), then its signature
+(nesdev, "Four Score": 0,0,0,1,0,0,0,0 and 0,0,1,0,0,0,0,0), then ones; the Famicom's adapter,
+simple protocol, answers players three and four on D1 of the two ports. The game database names
+the adapter of an image (NES 2.0 Default Expansion Device `$02` and `$03`, 96 and 61 images).
+
+Approximations left: the pads of players three and four travel beside the 16-bit input word
+(`InputPorts::set_extra_pads`), so the movies neither record nor replay them, the real-time
+slices only refresh them once a displayed frame, and they are outside the savestate (a state
+loaded between a strobe and its reads answers none of their buttons until the next strobe);
+the Four Score's 2/4 switch and its turbo buttons are not modelled (always in 4); the Famicom
+adapter's other protocol (Hori's own, with its 2/4 switch) is not; after its eight bits the
+Famicom adapter's D1 answers ones, which is what a pad does, not measured; the FCEUX and
+NesHawk engines are not told. Not played on a game yet.
