@@ -462,10 +462,16 @@
     for (const f of files) mine.appendChild(romButton(f.replace(ROM_FILE, ''), ROMS + '/' + f));
   }
   // A ROM's bytes kept in the ROM folder; its path.
+  // Tells the program that its ROM folder changed (a ROM kept, one removed): it reads the
+  // folder again within a second, so its list shows the change without the page reloaded.
+  function romsChanged() {
+    try { FS.mkdirTree('/zaxnes-web'); FS.writeFile('/zaxnes-web/games-changed', '1'); } catch (e) {}
+  }
   function storeRom(name, bytes) {
     FS.mkdirTree(ROMS);
     const path = ROMS + '/' + safeName(name);
     FS.writeFile(path, bytes);
+    romsChanged();
     save();
     return path;
   }
@@ -1024,6 +1030,7 @@
       try { FS.unlink(path); } catch (e) {}
     });
     if (key === 'profiles' && exists(DEMO_MARKER)) FS.unlink(DEMO_MARKER);
+    if (key === 'roms') romsChanged();
   }
   async function fillStorage() {
     const sizes = measure();
@@ -1123,6 +1130,7 @@
     try { FS.unlink(ROMS + '/' + file); } catch (e) {}
     for (const c of found) { try { FS.unlink(DATA + '/' + c.dir + '/' + c.name); } catch (e) {} }
     message('storage-messages', 'ok', t('removed') + file);
+    romsChanged();
     save();
     fillStorage();
   }
