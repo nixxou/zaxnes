@@ -31,6 +31,15 @@ const ARM_DEGREES: f32 = 10.0;
 /// Where a standing gyro and a standing block sit, before their column's turn.
 const GYRO_BASE: [f32; 3] = [0.13, 0.072, 0.0];
 const BLOCK_BASE: [f32; 3] = [0.13, 0.084, 0.0];
+/// The point the camera looks at and turns around: a little in front of the robot, toward the
+/// trough and the controller on its left, so the whole Gyromite kit is in view.
+const TARGET: [f32; 3] = [0.05, 0.09, -0.06];
+/// How far below the arms' held-object point a held gyro's origin hangs.
+const HELD_GYRO_DROP: f32 = -0.012;
+/// The blinking dot under a held gyro's stem: its radius on the table, in metres, and how many
+/// times a second it comes on.
+const MARKER_RADIUS: f32 = 0.0035;
+const MARKER_BLINKS: f32 = 8.0;
 /// How fast the stripes of a gyro at full speed are drawn turning, in turns a second: far below
 /// the real speed, which would only flicker at the screen's rate.
 const SHOWN_SPIN: f32 = 6.0;
@@ -73,6 +82,10 @@ pub struct RobotView {
     hand: Option<Held>,
     /// Where the left button went down, to tell a click of the hand from a drag.
     pressed_at: Option<[f32; 2]>,
+    /// Draws a blinking white dot on the table under a held gyro's stem, to aim the drop.
+    pub show_stem_marker: bool,
+    /// Real time, in seconds, that makes the dot blink.
+    clock: f32,
 }
 
 impl Default for RobotView {
@@ -81,10 +94,12 @@ impl Default for RobotView {
             // Robert's camera: from the front right of the robot, a third of the way up.
             yaw: 2.356,
             pitch: 0.5,
-            distance: 0.78,
+            distance: 0.92,
             gyro_angles: [0.0; 2],
             hand: None,
             pressed_at: None,
+            show_stem_marker: true,
+            clock: 0.0,
         }
     }
 }
@@ -124,6 +139,8 @@ struct Scene<'a> {
     camera: &'a Camera,
     items: Vec<Triangle>,
     targets: Vec<(Held, [f32; 3])>,
+    /// Where on the table the stem marker is drawn, when it shows.
+    marker: Option<[f32; 3]>,
 }
 
 impl Scene<'_> {
@@ -153,7 +170,7 @@ impl Scene<'_> {
             "Robot/Rotation/Height/Shoulders",
             false,
         );
-        let arms = height.then(&model.local("Robot/Rotation/Height/Arms"));
+        let arms = arms_at(model, robot.rotation(), robot.height());
         let opening = (narrow(robot.arms()) * ARM_DEGREES).to_radians();
         for (name, sign) in [("LeftArm", 1.0), ("RightArm", -1.0)] {
             let path = format!("Robot/Rotation/Height/Arms/{name}");
@@ -161,7 +178,7 @@ impl Scene<'_> {
                 Affine::rotation_y(sign * opening).with_translation(model.local(&path).origin());
             self.add(&arms.then(&local), &path, false);
         }
-        arms.then(&model.local("Robot/Rotation/Height/Arms/HeldObject"))
+        held_at(model, robot.rotation(), robot.height())
     }
 
     /// The spinner, the trays, the holders and the two gyros.
@@ -175,23 +192,52 @@ impl Scene<'_> {
             "Robot/GyroHolders/Spinner/Cube",
             "Robot/GyroHolders/Right1",
             "Robot/GyroHolders/Right2",
+            "Robot/GyroHolders/Struts",
+            "Robot/GyroHolders/TrayFrame",
+            "Robot/GyroHolders/Levers",
+            "Robot/GyroHolders/Pad",
         ] {
             self.add(&chain(model, path), path, false);
         }
+        // A pressed tray: its cap sinks, its lever's end dips and pushes the pad's button in
+        // (the pad stands with its face toward the levers, its buttons pressed along -z).
         let (a, b) = robot.buttons();
-        for (path, pressed) in [
-            ("Robot/GyroHolders/AButton", a),
-            ("Robot/GyroHolders/BButton", b),
+        for (cap, end, button, pressed) in [
+            (
+                "Robot/GyroHolders/AButton",
+                "Robot/GyroHolders/LeverAEnd",
+                "Robot/GyroHolders/PadA",
+                a,
+            ),
+            (
+                "Robot/GyroHolders/BButton",
+                "Robot/GyroHolders/LeverBEnd",
+                "Robot/GyroHolders/PadB",
+                b,
+            ),
         ] {
-            let sink = Affine::translation(0.0, if pressed { -0.004 } else { 0.0 }, 0.0);
-            self.add(&sink.then(&chain(model, path)), path, false);
+            let (sink, dip, push) = if pressed {
+                (
+                    Affine::translation(0.0, -0.004, 0.0),
+                    Affine::translation(0.0, -0.002, -0.0015),
+                    Affine::translation(0.0, 0.0, -0.0015),
+                )
+            } else {
+                (Affine::IDENTITY, Affine::IDENTITY, Affine::IDENTITY)
+            };
+            self.add(&sink.then(&chain(model, cap)), cap, false);
+            self.add(&dip.then(&chain(model, end)), end, false);
+            self.add(&push.then(&chain(model, button)), button, false);
         }
         for (index, gyro) in gyros.iter().enumerate() {
             let spin = Affine::rotation_y(view.gyro_angles[index]);
             let world = if *held == Some(index) {
-                held_at
-                    .then(&Affine::translation(0.0, -0.012, 0.0))
-                    .then(&spin)
+                let hanging = held_at.then(&Affine::translation(0.0, HELD_GYRO_DROP, 0.0));
+                if view.show_stem_marker && (view.clock * MARKER_BLINKS * 2.0).floor() % 2.0 < 1.0 {
+                    let stem = hanging.origin();
+                    self.marker = Some([stem[0], 0.0005, stem[2]]);
+                }
+                hanging.then(&spin)
             } else if gyro.toppled {
                 if view.hand == Some(Held::Gyro(index)) {
                     continue;
@@ -259,6 +305,7 @@ impl RobotView {
         seconds: f32,
     ) -> Vec<PictureUpdate> {
         self.turn_gyros(rob, seconds);
+        self.clock = (self.clock + seconds) % 3600.0;
         let mut updates = Vec::with_capacity(2);
         // A model to compare with (`ZAXNES_ROB_COMPARE`) takes the left half, posed alike.
         let panel = if let Some(other) = Model::compared() {
@@ -321,15 +368,22 @@ impl RobotView {
             camera,
             items: Vec::with_capacity(16_384),
             targets: Vec::new(),
+            marker: None,
         };
         let robot = rob.robot();
         let held_at = scene.add_robot(robot);
         scene.add_gyromite(robot, self, &held_at);
         scene.add_stack_up(robot, self, &held_at);
         let Scene {
-            mut items, targets, ..
+            mut items,
+            targets,
+            marker,
+            ..
         } = scene;
         add_floor(&mut items, camera);
+        if let Some(point) = marker {
+            add_marker(&mut items, camera, point);
+        }
         (items, targets)
     }
 
@@ -348,7 +402,7 @@ impl RobotView {
     }
 
     fn camera(&self, panel: Panel) -> Camera {
-        let target = [0.0, 0.1, 0.0];
+        let target = TARGET;
         let (sy, cy) = self.yaw.sin_cos();
         let (sp, cp) = self.pitch.sin_cos();
         let eye = add3(target, scale([sy * cp, sp, -cy * cp], self.distance));
@@ -451,6 +505,19 @@ impl RobotView {
         }
         draw_hand(&list, mouse);
     }
+}
+
+/// Where the arms are, turned to `rotation` (-2 to 2) and raised to `height` (0 to 5).
+fn arms_at(model: &Model, rotation: f64, height: f64) -> Affine {
+    let turn = Affine::rotation_y(-narrow(rotation) * FRAC_PI_3);
+    let lift = narrow(height) * HEIGHT_STEP + LOWEST;
+    turn.then(&Affine::translation(0.0, lift, 0.0))
+        .then(&model.local("Robot/Rotation/Height/Arms"))
+}
+
+/// Where the arms hold a gyro or a block: the axis of a held gyro's stem goes through it.
+fn held_at(model: &Model, rotation: f64, height: f64) -> Affine {
+    arms_at(model, rotation, height).then(&model.local("Robot/Rotation/Height/Arms/HeldObject"))
 }
 
 /// The world transform of the node at `path`: its ancestors' local transforms, then its own.
@@ -625,7 +692,7 @@ fn add_surfaces(
 /// The table the robot stands on.
 fn add_floor(items: &mut Vec<Triangle>, camera: &Camera) {
     const SEGMENTS: usize = 48;
-    const RADIUS: f32 = 0.27;
+    const RADIUS: f32 = 0.37;
     #[allow(clippy::cast_precision_loss)] // 48 segments.
     let edge = |k: usize| {
         let angle = k as f32 / SEGMENTS as f32 * 2.0 * PI;
@@ -638,6 +705,32 @@ fn add_floor(items: &mut Vec<Triangle>, camera: &Camera) {
             uvs: [[0.0; 2]; 3],
             paint: Paint {
                 color: [0.27, 0.24, 0.22, 1.0],
+                texture: Texture::White,
+                overlay: None,
+            },
+        });
+    }
+}
+
+/// The white dot on the table under a held gyro's stem.
+fn add_marker(items: &mut Vec<Triangle>, camera: &Camera, point: [f32; 3]) {
+    const SEGMENTS: usize = 16;
+    #[allow(clippy::cast_precision_loss)] // 16 segments.
+    let edge = |k: usize| {
+        let angle = k as f32 / SEGMENTS as f32 * 2.0 * PI;
+        camera.view([
+            point[0] + MARKER_RADIUS * angle.cos(),
+            point[1],
+            point[2] + MARKER_RADIUS * angle.sin(),
+        ])
+    };
+    let centre = camera.view(point);
+    for k in 0..SEGMENTS {
+        items.push(Triangle {
+            corners: [centre, edge(k), edge(k + 1)],
+            uvs: [[0.0; 2]; 3],
+            paint: Paint {
+                color: [1.0, 1.0, 1.0, 1.0],
                 texture: Texture::White,
                 overlay: None,
             },
@@ -790,6 +883,63 @@ mod tests {
             eprintln!(
                 "panel {width}x700, {count} triangles: {ms:.2} ms a frame ({scene:.2} ms the scene)"
             );
+        }
+    }
+
+    /// A held gyro lowered over a column lands dead centre on that column's stand (spinner cup,
+    /// B cap, A cap, the two holders), its stem's tip on the stand's top.
+    #[test]
+    fn every_gyro_stand_is_under_the_held_gyro() {
+        let model = Model::get();
+        let stands = [
+            "Robot/GyroHolders/Spinner/Top",
+            "Robot/GyroHolders/BButton",
+            "Robot/GyroHolders/AButton",
+            "Robot/GyroHolders/Right1",
+            "Robot/GyroHolders/Right2",
+        ];
+        let gyro_bottom = model
+            .surfaces("Robot/Gyros/Gyro1")
+            .unwrap()
+            .iter()
+            .flat_map(|s| s.triangles.iter().flat_map(|t| t.corners))
+            .map(|c| c[1])
+            .fold(f32::INFINITY, f32::min);
+        for (column, path) in stands.iter().enumerate() {
+            #[allow(clippy::cast_precision_loss)] // 0 to 4.
+            let rotation = column as f64 - 2.0;
+            let stem = held_at(model, rotation, 3.0)
+                .then(&Affine::translation(0.0, HELD_GYRO_DROP, 0.0))
+                .origin();
+            let world = chain(model, path);
+            let corners: Vec<[f32; 3]> = model
+                .surfaces(path)
+                .unwrap()
+                .iter()
+                .flat_map(|s| s.triangles.iter().flat_map(|t| t.corners))
+                .map(|c| world.point(c))
+                .collect();
+            let (mut low, mut high) = ([f32::INFINITY; 2], [f32::NEG_INFINITY; 2]);
+            for c in &corners {
+                for (k, v) in [c[0], c[2]].into_iter().enumerate() {
+                    low[k] = low[k].min(v);
+                    high[k] = high[k].max(v);
+                }
+            }
+            let centre = [f32::midpoint(low[0], high[0]), f32::midpoint(low[1], high[1])];
+            let off = (centre[0] - stem[0]).hypot(centre[1] - stem[2]);
+            assert!(off < 0.0005, "column {column}: stand {off} m off the held stem");
+            // The stand's top on its axis is where a resting gyro's stem tip is.
+            let top = corners
+                .iter()
+                .filter(|c| (c[0] - centre[0]).hypot(c[2] - centre[1]) < 0.0005)
+                .map(|c| c[1])
+                .fold(f32::NEG_INFINITY, f32::max);
+            let rest = stand_of_gyro(column)[1] + gyro_bottom;
+            assert!((top - rest).abs() < 0.0005, "column {column}: top {top}, gyro tip {rest}");
+            let resting = stand_of_gyro(column);
+            let flat = (resting[0] - stem[0]).hypot(resting[2] - stem[2]);
+            assert!(flat < 0.0005, "column {column}: resting gyro {flat} m off");
         }
     }
 
