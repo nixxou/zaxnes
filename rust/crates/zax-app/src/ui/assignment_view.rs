@@ -1,10 +1,11 @@
-//! The "Visualiser" window as data (owner request, 2026-12-09): for each device, what each of
-//! its controls does, layer by layer, as the game in play computes it (or as the global
-//! bindings stand outside a game). The pad layer is "Hotkey + control", the keyboard's are the
-//! modifiers of the menu shortcuts: the window prints them the way a laptop keyboard prints its
-//! Fn functions. Nothing here draws.
+//! The "Visualiser" window as data (owner request, 2026-12-09): for each real device, what each
+//! of its controls does **now**: as the global bindings stand outside a game, as the game in
+//! play computes them in one (its accessories take controls, its moved shortcuts go to Hotkey
+//! and control). Nothing of another game is shown. The pad layer is "Hotkey + control", the
+//! keyboard's are the modifiers of the menu shortcuts: the window prints them the way a laptop
+//! keyboard prints its Fn functions. Nothing here draws.
 
-use zax_platform::input::{PadType, PhysicalControl};
+use zax_platform::input::PhysicalControl;
 
 use super::controls::capture::zapper_action_name;
 use super::controls::nes_button_name;
@@ -30,12 +31,10 @@ fn text_with(key: &str, args: &[&str]) -> String {
 /// Where a line comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Origin {
-    /// The game in play: an accessory took the control, or moved its shortcut.
+    /// The game in play: an accessory of it took the control, or moved its shortcut.
     Game,
     /// The global bindings.
     Global,
-    /// Only in other games (an accessory this game does not have).
-    Elsewhere,
 }
 
 /// One thing a control does.
@@ -93,6 +92,12 @@ impl DeviceLines {
         self.controls.iter().find(|entry| entry.control == control)
     }
 
+    /// Whether nothing is assigned on the device.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.controls.is_empty()
+    }
+
     /// Puts each control's lines in order: alone before the layers, this game's first.
     fn sort(&mut self) {
         for entry in &mut self.controls {
@@ -103,17 +108,17 @@ impl DeviceLines {
     }
 }
 
-/// What the game in play holds, as far as the controls go.
+/// What the game in play holds, as far as the controls go: nothing outside a game.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[allow(clippy::struct_excessive_bools)] // independent facts of the game
 pub struct GameContext {
-    /// Whether a game is in play: outside one, the lines of every accessory are "elsewhere".
+    /// Whether a game is in play.
     pub in_game: bool,
     /// Which ports hold a Zapper.
     pub zapper_ports: [bool; 2],
     /// Microphone, pachinko, paddle.
     pub accessories: GameAccessories,
-    /// Whether the game takes the Konami Hyper Shot (and the player plugs it).
+    /// Whether the game takes the Konami Hyper Shot.
     pub konami_hyper_shot: bool,
     /// The box of buttons of the game.
     pub button_box: Option<ButtonBox>,
@@ -121,15 +126,33 @@ pub struct GameContext {
     pub mat: bool,
     /// Whether the game has the Super NES mouse.
     pub snes_mouse: bool,
+    /// Whether the game has the Oeka Kids tablet (its pen is the pointer).
+    pub tablet: bool,
+    /// Whether the keyboard's NES buttons reach player one: no pad plays player one, or the
+    /// keyboard plays beside the pad.
+    pub keyboard_plays_player_one: bool,
 }
 
 /// A device a trigger of an accessory belongs to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Owner {
     Keyboard,
-    Mouse,
+    /// The system pointer.
+    SystemMouse,
+    /// One `RawInput` device by its path, every one together for an empty path.
+    Raw(String),
     PlayerPad(usize),
     Pad(String),
+}
+
+/// Where an accessory's button is on its device.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Spot {
+    /// A control of the device.
+    Control(TriggerControl),
+    /// Whatever plays this NES button on the player's pad (a Konami Hyper Shot button left to
+    /// nothing).
+    NesButton(InputAction),
 }
 
 /// The "control" of mouse button `button` (left, right, middle) in a [`DeviceLines`].
@@ -153,6 +176,9 @@ fn active_slots(
     game: &GameContext,
 ) -> Vec<(ZapperSlot, Vec<ZapperAction>)> {
     let mut slots = Vec::new();
+    if !game.in_game {
+        return slots;
+    }
     let gun = vec![ZapperAction::Trigger, ZapperAction::Offscreen];
     for port in 0..2 {
         if game.zapper_ports[port] {
@@ -191,11 +217,13 @@ fn active_slots(
 fn owner_of(trigger: &TriggerBinding, config: &ZapperConfig) -> Owner {
     match &trigger.device {
         TriggerDevice::Keyboard => Owner::Keyboard,
-        TriggerDevice::Raw(_) | TriggerDevice::SystemMouse => Owner::Mouse,
+        TriggerDevice::SystemMouse => Owner::SystemMouse,
+        TriggerDevice::Raw(id) => Owner::Raw(id.clone()),
         TriggerDevice::PlayerPad(player) => Owner::PlayerPad(*player),
         TriggerDevice::Pad(identity) => Owner::Pad(identity.clone()),
         TriggerDevice::AimDevice => match config.mode {
-            AimMode::System | AimMode::Raw => Owner::Mouse,
+            AimMode::System => Owner::SystemMouse,
+            AimMode::Raw => Owner::Raw(config.raw_device.clone()),
             AimMode::StickAbsolute | AimMode::StickRelative | AimMode::WiiRemote => {
                 match &config.pad {
                     PadRef::Player(player) => Owner::PlayerPad(*player),
@@ -209,16 +237,6 @@ fn owner_of(trigger: &TriggerBinding, config: &ZapperConfig) -> Owner {
 /// The name of the accessory of `slot`, for the start of its lines.
 fn slot_name(slot: ZapperSlot) -> String {
     text(&format!("assign.slot.{}", slot.key()))
-}
-
-/// Where an accessory's button is on its device.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Spot {
-    /// A control of the device.
-    Control(TriggerControl),
-    /// Whatever plays this NES button on the player's pad (a Konami Hyper Shot button left to
-    /// nothing).
-    NesButton(InputAction),
 }
 
 /// Every trigger of the accessories of the game in play: its device, its control, its line.
@@ -250,33 +268,30 @@ fn accessory_triggers(bindings: &InputBindings, game: &GameContext) -> Vec<(Owne
     found
 }
 
-/// A line of an accessory: this game's when it has the accessory, else only in the games that
-/// have it.
-const fn origin_now(active: bool) -> Origin {
-    if active {
-        Origin::Game
-    } else {
-        Origin::Elsewhere
-    }
-}
-
 /// The name of an action of the bindings that is not a shortcut: the NES buttons of player
-/// `player` (or of whoever plays the device), the microphone.
-fn nes_text(action: InputAction, player: Option<usize>) -> String {
+/// `player`.
+fn nes_text(action: InputAction, player: usize) -> String {
     let names: Vec<String> = input_action::ALL
         .iter()
         .filter(|single| action.contains(**single))
         .map(|single| nes_button_name(*single))
         .collect();
-    let buttons = names.join(" + ");
-    match player {
-        Some(player) => text_with("assign.nes_player", &[&(player + 1).to_string(), &buttons]),
-        None => text_with("assign.nes", &[&buttons]),
+    text_with(
+        "assign.nes_player",
+        &[&(player + 1).to_string(), &names.join(" + ")],
+    )
+}
+
+fn game_line(text: String) -> Line {
+    Line {
+        layer: None,
+        text,
+        origin: Origin::Game,
     }
 }
 
 /// What the keyboard does: player one's shortcuts and the menu's (with their modifiers), each
-/// player's NES buttons, the accessories' keys.
+/// player's NES buttons as they reach the game, the accessories' keys.
 #[must_use]
 pub fn keyboard(bindings: &InputBindings, game: &GameContext) -> DeviceLines {
     let mut lines = DeviceLines::default();
@@ -310,6 +325,9 @@ pub fn keyboard(bindings: &InputBindings, game: &GameContext) -> DeviceLines {
         }
     }
     for player in 0..PLAYER_COUNT {
+        if player == 0 && !game.keyboard_plays_player_one {
+            continue;
+        }
         for (target, control) in bindings.keyboard(player).bindings() {
             if !control.is_keyboard() || hotkey::is_shortcut(target) {
                 continue;
@@ -318,44 +336,37 @@ pub fn keyboard(bindings: &InputBindings, game: &GameContext) -> DeviceLines {
             if action.is_empty() {
                 continue;
             }
-            let line = if action == InputAction::MICROPHONE {
-                Line {
-                    layer: None,
-                    text: text("assign.microphone"),
-                    origin: origin_now(game.accessories.microphone),
+            if action == InputAction::MICROPHONE {
+                if game.accessories.microphone {
+                    lines.add(*control, game_line(text("assign.microphone")));
                 }
             } else {
-                Line {
-                    layer: None,
-                    text: nes_text(action, Some(player)),
-                    origin: Origin::Global,
-                }
-            };
-            lines.add(*control, line);
+                lines.add(
+                    *control,
+                    Line {
+                        layer: None,
+                        text: nes_text(action, player),
+                        origin: Origin::Global,
+                    },
+                );
+            }
         }
     }
     for (owner, control, name) in accessory_triggers(bindings, game) {
         if let (Owner::Keyboard, Spot::Control(TriggerControl::Physical(control))) =
             (owner, control)
         {
-            lines.add(
-                control,
-                Line {
-                    layer: None,
-                    text: name,
-                    origin: Origin::Game,
-                },
-            );
+            lines.add(control, game_line(name));
         }
     }
     lines.sort();
     lines
 }
 
-/// One pad the window shows: a connected pad, or a pad type with no pad connected.
+/// One connected pad the window shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PadView {
-    /// Its type and, for a connected pad, its identity.
+    /// Its type and its identity.
     pub column: Column,
     /// The player it plays, if any.
     pub player: Option<usize>,
@@ -385,7 +396,8 @@ pub fn hotkey_name(button: HotkeyButton) -> String {
 }
 
 /// What the pad `pad` does: its shortcuts (alone or with the Hotkey, the moves of the game
-/// included), its NES buttons, and what the accessories of the game take on it.
+/// included), the NES buttons of the player it plays, and what the accessories of the game
+/// take on it.
 #[must_use]
 pub fn pad(bindings: &InputBindings, pad: &PadView, game: &GameContext) -> DeviceLines {
     let mut lines = DeviceLines::default();
@@ -432,20 +444,27 @@ pub fn pad(bindings: &InputBindings, pad: &PadView, game: &GameContext) -> Devic
             continue;
         }
         let layer = control.hotkey.then(|| hotkey.clone());
-        let line = if action == InputAction::MICROPHONE {
-            Line {
-                layer,
-                text: text("assign.microphone"),
-                origin: origin_now(game.accessories.microphone),
+        if action == InputAction::MICROPHONE {
+            if game.accessories.microphone {
+                lines.add(
+                    *control,
+                    Line {
+                        layer,
+                        text: text("assign.microphone"),
+                        origin: Origin::Game,
+                    },
+                );
             }
-        } else {
-            Line {
-                layer,
-                text: nes_text(action, pad.player),
-                origin: Origin::Global,
-            }
-        };
-        lines.add(*control, line);
+        } else if let Some(player) = pad.player {
+            lines.add(
+                *control,
+                Line {
+                    layer,
+                    text: nes_text(action, player),
+                    origin: Origin::Global,
+                },
+            );
+        }
     }
     add_pad_accessories(&mut lines, bindings, pad, game, set);
     lines.sort();
@@ -459,51 +478,36 @@ fn add_pad_accessories(
     game: &GameContext,
     set: &crate::input::BindingSet,
 ) {
+    if !game.in_game {
+        return;
+    }
     let identity = pad.column.identity.as_deref().unwrap_or_default();
     // What the Zappers' sticks aim with.
     for control in bindings.zapper_pad_controls(identity, pad.player, game.zapper_ports) {
         if control.kind == zax_platform::input::PhysicalControlKind::Axis {
-            lines.add(
-                control,
-                Line {
-                    layer: None,
-                    text: text("assign.zapper_aim"),
-                    origin: Origin::Game,
-                },
-            );
+            lines.add(control, game_line(text("assign.zapper_aim")));
         }
     }
     // The paddle's knob and the pachinko lever, on player one's triggers.
-    let first = pad.player.or(Some(0));
-    let knob = paddle::taken_controls(bindings.paddle(), first);
-    for (control, key) in knob
-        .iter()
-        .zip(["assign.paddle_left", "assign.paddle_right"])
-    {
-        lines.add(
-            *control,
-            Line {
-                layer: None,
-                text: text(key),
-                origin: origin_now(game.accessories.paddle),
-            },
-        );
+    if game.accessories.paddle {
+        let knob = paddle::taken_controls(bindings.paddle(), pad.player);
+        for (control, key) in knob
+            .iter()
+            .zip(["assign.paddle_left", "assign.paddle_right"])
+        {
+            lines.add(*control, game_line(text(key)));
+        }
     }
-    for control in pachinko::taken_controls(bindings.pachinko(), first) {
-        lines.add(
-            control,
-            Line {
-                layer: None,
-                text: text("assign.pachinko"),
-                origin: origin_now(game.accessories.pachinko),
-            },
-        );
+    if game.accessories.pachinko {
+        for control in pachinko::taken_controls(bindings.pachinko(), pad.player) {
+            lines.add(control, game_line(text("assign.pachinko")));
+        }
     }
     for (owner, control, name) in accessory_triggers(bindings, game) {
         let mine = match &owner {
             Owner::PlayerPad(player) => pad.player == Some(*player),
             Owner::Pad(owner) => owner.eq_ignore_ascii_case(identity),
-            Owner::Keyboard | Owner::Mouse => false,
+            Owner::Keyboard | Owner::SystemMouse | Owner::Raw(_) => false,
         };
         if !mine {
             continue;
@@ -513,66 +517,77 @@ fn add_pad_accessories(
             Spot::Control(TriggerControl::Physical(control)) => control,
             Spot::Control(TriggerControl::Mouse(_)) => continue,
         };
-        lines.add(
-            control,
-            Line {
-                layer: None,
-                text: name,
-                origin: Origin::Game,
-            },
-        );
+        lines.add(control, game_line(name));
     }
 }
 
-/// What the mice do: the accessories' buttons and what their motion moves.
-#[must_use]
-pub fn mouse(bindings: &InputBindings, game: &GameContext) -> DeviceLines {
-    let mut lines = DeviceLines::default();
-    for (owner, control, name) in accessory_triggers(bindings, game) {
-        if let (Owner::Mouse, Spot::Control(TriggerControl::Mouse(button))) = (owner, control) {
-            lines.add(
-                mouse_control(button),
-                Line {
-                    layer: None,
-                    text: name,
-                    origin: Origin::Game,
-                },
-            );
+/// A mouse the window shows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MouseView {
+    /// The system pointer.
+    System,
+    /// One `RawInput` device, by its path.
+    Raw(String),
+}
+
+impl MouseView {
+    fn holds(&self, owner: &Owner) -> bool {
+        match (self, owner) {
+            (Self::System, Owner::SystemMouse) => true,
+            (Self::Raw(id), Owner::Raw(wanted)) => wanted.is_empty() || wanted == id,
+            _ => false,
         }
     }
-    let mut motion = |key: &str, active: bool| {
-        lines.add(
-            mouse_motion(),
-            Line {
-                layer: None,
-                text: text(key),
-                origin: origin_now(active),
-            },
-        );
-    };
+
+    /// Whether a Zapper (or the Super NES mouse) in `mode` aiming with `raw_device` aims with
+    /// this mouse.
+    fn aims(&self, mode: AimMode, raw_device: &str) -> bool {
+        match (self, mode) {
+            (Self::System, AimMode::System) => true,
+            (Self::Raw(id), AimMode::Raw) => raw_device.is_empty() || raw_device == id,
+            _ => false,
+        }
+    }
+}
+
+/// What the mouse `mouse` does in the game in play: the accessories' buttons on it, and what
+/// its motion moves. Nothing outside a game: the mice only serve the accessories.
+#[must_use]
+pub fn mouse(bindings: &InputBindings, game: &GameContext, mouse: &MouseView) -> DeviceLines {
+    let mut lines = DeviceLines::default();
+    if !game.in_game {
+        return lines;
+    }
+    for (owner, control, name) in accessory_triggers(bindings, game) {
+        if let (true, Spot::Control(TriggerControl::Mouse(button))) = (mouse.holds(&owner), control)
+        {
+            lines.add(mouse_control(button), game_line(name));
+        }
+    }
+    let mut motion = |key: &str| lines.add(mouse_motion(), game_line(text(key)));
     for port in 0..2 {
         if game.zapper_ports[port] {
             let config = bindings.zapper_of_port(port, game.zapper_ports);
-            if matches!(config.mode, AimMode::System | AimMode::Raw) {
-                motion("assign.motion.zapper", true);
+            if mouse.aims(config.mode, &config.raw_device) {
+                motion("assign.motion.zapper");
             }
         }
     }
-    if bindings.paddle().source == paddle::KnobSource::Raw {
-        motion("assign.motion.paddle", game.accessories.paddle);
+    if game.accessories.paddle && bindings.paddle().source == paddle::KnobSource::Raw {
+        let device = &bindings.paddle().raw_device;
+        if mouse.aims(AimMode::Raw, device) {
+            motion("assign.motion.paddle");
+        }
     }
-    if game.snes_mouse || !game.in_game {
-        motion("assign.motion.snes_mouse", game.snes_mouse);
+    if game.snes_mouse {
+        let config = bindings.zapper(ZapperSlot::Mouse);
+        if mouse.aims(config.mode, &config.raw_device) {
+            motion("assign.motion.snes_mouse");
+        }
     }
-    if bindings.tablet() {
-        motion("assign.motion.tablet", false);
+    if game.tablet && bindings.tablet() && *mouse == MouseView::System {
+        motion("assign.motion.tablet");
     }
     lines.sort();
     lines
-}
-
-/// The tab title of a pad type with no pad connected.
-#[must_use]
-pub fn pad_type_tab(pad_type: PadType) -> String {
-    super::controls::pad_type_name(pad_type)
 }

@@ -4,7 +4,7 @@
 
 use zax_app::input::input_action::InputAction;
 use zax_app::input::InputBindings;
-use zax_app::ui::assignment_view::{self, GameContext, Origin, PadView};
+use zax_app::ui::assignment_view::{self, GameContext, MouseView, Origin, PadView};
 use zax_app::ui::controls::shortcuts::{Column, GameAccessories};
 use zax_platform::input::{standard_gamepad as pad, PadType, PhysicalControl};
 
@@ -40,7 +40,11 @@ fn the_keyboard_shows_player_ones_nes_buttons() {
     let bindings = desktop();
     let key = bindings.keyboard(0).get_action(InputAction::A);
     assert!(key.is_bound());
-    let lines = assignment_view::keyboard(&bindings, &GameContext::default());
+    let game = GameContext {
+        keyboard_plays_player_one: true,
+        ..GameContext::default()
+    };
+    let lines = assignment_view::keyboard(&bindings, &game);
     let entry = lines.of(key).expect("the key of A has a line");
     assert!(entry
         .lines
@@ -76,7 +80,9 @@ fn in_a_paddle_game_the_triggers_turn_the_knob_and_their_shortcuts_move_to_the_l
     let table = assignment_view::pad_table(&bindings, &view, &game);
     for row in &table.rows {
         for binding in row.pad.iter().filter(|binding| binding.moved) {
-            let entry = lines.of(binding.control).expect("a moved shortcut has a line");
+            let entry = lines
+                .of(binding.control)
+                .expect("a moved shortcut has a line");
             assert!(entry.lines.iter().any(|line| line.layer.is_some()
                 && line.text == row.name
                 && line.origin == Origin::Game));
@@ -85,18 +91,28 @@ fn in_a_paddle_game_the_triggers_turn_the_knob_and_their_shortcuts_move_to_the_l
 }
 
 #[test]
-fn outside_a_paddle_game_the_knob_is_shown_for_the_games_that_have_it() {
+fn outside_a_game_nothing_of_any_accessory_is_shown() {
     let bindings = desktop();
     let lines = assignment_view::pad(&bindings, &xbox_of_player_one(), &GameContext::default());
-    let entry = lines
-        .of(PhysicalControl::trigger(pad::LEFT_TRIGGER))
-        .expect("the trigger has lines");
-    assert!(entry
-        .lines
+    assert!(lines
+        .controls
         .iter()
-        .any(|line| line.origin == Origin::Elsewhere));
-    assert!(entry
-        .lines
-        .iter()
-        .all(|line| line.origin != Origin::Game));
+        .flat_map(|entry| &entry.lines)
+        .all(|line| line.origin == Origin::Global));
+    let mouse = assignment_view::mouse(&bindings, &GameContext::default(), &MouseView::System);
+    assert!(mouse.is_empty());
+}
+
+#[test]
+fn a_pad_that_plays_nobody_shows_no_nes_button() {
+    let bindings = desktop();
+    let view = PadView {
+        player: None,
+        ..xbox_of_player_one()
+    };
+    let lines = assignment_view::pad(&bindings, &view, &GameContext::default());
+    let a = bindings.type_set(PadType::Xbox).get_action(InputAction::A);
+    assert!(lines
+        .of(a)
+        .is_none_or(|entry| entry.lines.iter().all(|line| !line.text.contains("NES"))));
 }

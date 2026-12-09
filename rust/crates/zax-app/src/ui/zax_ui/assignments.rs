@@ -10,8 +10,9 @@ use zax_platform::input::{
 
 use super::{centre, UiFrame, ZaxUi};
 use crate::emulation::game_ports::Accessory;
+use crate::input::raw_names;
 use crate::ui::assignment_view::{
-    self, ControlLines, DeviceLines, GameContext, Line, Origin, PadView, MOUSE_BUTTONS,
+    self, ControlLines, DeviceLines, GameContext, Line, MouseView, Origin, PadView, MOUSE_BUTTONS,
 };
 use crate::ui::controls::shortcuts::{Column, GameAccessories};
 use crate::ui::strings;
@@ -75,7 +76,7 @@ impl ZaxUi {
             let game = game_context(frame);
             match frame.host.current_game_title() {
                 Some(title) if game.in_game => {
-                    ui.text(strings::format(&strings::get("assign.for_game"), &[title]))
+                    ui.text(strings::format(&strings::get("assign.for_game"), &[title]));
                 }
                 _ => ui.text(strings::get("assign.global")),
             }
@@ -100,8 +101,10 @@ impl ZaxUi {
                         draw_pad(ui, frame, &game, &view, self.assignments_layer);
                     }
                 }
-                if let Some(_tab) = ui.tab_item(strings::get("assign.tab.mouse")) {
-                    draw_mouse(ui, frame, &game);
+                for (index, (view, title)) in mouse_views(frame, &game).into_iter().enumerate() {
+                    if let Some(_tab) = ui.tab_item(format!("{title}##mouse{index}")) {
+                        draw_mouse(ui, frame, &game, &view);
+                    }
                 }
             }
         }
@@ -127,10 +130,31 @@ fn game_context(frame: &UiFrame<'_>) -> GameContext {
             Accessory::PowerPad { .. } | Accessory::FamilyTrainer { .. }
         ),
         snes_mouse: matches!(accessory, Accessory::SnesMouse),
+        tablet: host.expects_tablet(),
+        keyboard_plays_player_one: frame.input.bindings().keyboard_plays_player_one()
+            || frame.input.pads().device(frame.hub, 0).is_none(),
     }
 }
 
-/// The pads the window has a tab for: each connected pad, else the type of player one's.
+/// The mice the window has a tab for: each `RawInput` device found, and the system pointer
+/// when an accessory of the game uses it.
+fn mouse_views(frame: &mut UiFrame<'_>, game: &GameContext) -> Vec<(MouseView, String)> {
+    let mut views = Vec::new();
+    let bindings = frame.input.bindings();
+    if !assignment_view::mouse(bindings, game, &MouseView::System).is_empty() {
+        views.push((MouseView::System, strings::get("assign.tab.pointer")));
+    }
+    let devices = frame.host.zapper_aimer.raw_mice().devices();
+    for device in &devices {
+        views.push((
+            MouseView::Raw(device.id.clone()),
+            raw_names::of(&device.id, &devices),
+        ));
+    }
+    views
+}
+
+/// The pads the window has a tab for: each connected pad.
 fn pad_views(frame: &UiFrame<'_>) -> Vec<PadView> {
     let mut views: Vec<PadView> = Vec::new();
     for device in frame.hub.devices() {
@@ -150,24 +174,12 @@ fn pad_views(frame: &UiFrame<'_>) -> Vec<PadView> {
             player: frame.input.pads().player_of(frame.hub, device.identity()),
         });
     }
-    if views.is_empty() {
-        views.push(PadView {
-            column: Column {
-                pad_type: PadType::Xbox,
-                identity: None,
-            },
-            player: Some(0),
-        });
-    }
     views
 }
 
 fn pad_title(frame: &UiFrame<'_>, view: &PadView) -> String {
     let Some(device) = device_of(frame, view) else {
-        return strings::format(
-            &strings::get("assign.tab.type"),
-            &[&assignment_view::pad_type_tab(view.column.pad_type)],
-        );
+        return view.column.identity.clone().unwrap_or_default();
     };
     match view.player {
         Some(player) => strings::format(
@@ -196,10 +208,10 @@ fn fit(ui: &Ui, text: &str, width: f32) -> String {
         return text.to_owned();
     }
     let mut cut: String = text.to_owned();
-    while !cut.is_empty() && ui.calc_text_size(format!("{cut}…"))[0] > width {
+    while !cut.is_empty() && ui.calc_text_size(format!("{cut}..."))[0] > width {
         cut.pop();
     }
-    format!("{cut}…")
+    format!("{cut}...")
 }
 
 /// The colours of a line: its layer's and its text's, the layer held or not (`layer`).
@@ -208,7 +220,6 @@ fn line_colours(line: &Line, layer: bool) -> ([f32; 4], [f32; 4]) {
     let base = match line.origin {
         Origin::Game => GAME,
         Origin::Global => TEXT,
-        Origin::Elsewhere => DIM,
     };
     let text = if lit || line.origin == Origin::Game {
         base
@@ -228,11 +239,7 @@ fn draw_line(ui: &Ui, list: &DrawListMut<'_>, at: [f32; 2], width: f32, line: &L
         list.add_text([x, at[1]], prefix_colour, &prefix);
         x += ui.calc_text_size(&prefix)[0];
     }
-    let mut text = line.text.clone();
-    if line.origin == Origin::Elsewhere {
-        text = format!("{text} {}", strings::get("assign.elsewhere"));
-    }
-    let text = fit(ui, &text, width - (x - at[0]));
+    let text = fit(ui, &line.text, width - (x - at[0]));
     list.add_text([x, at[1]], colour, &text);
 }
 
@@ -260,25 +267,25 @@ fn spot_lines(spot: &Spot, lines: &DeviceLines) -> Vec<Line> {
 /// A short name of a control of a spot that has several.
 fn short_label(control: PhysicalControl) -> String {
     use zax_platform::input::PhysicalControlKind as Kind;
-    let arrow = match control.kind {
+    let key = match control.kind {
         Kind::Button => match control.code {
-            pad::D_PAD_UP => Some("↑"),
-            pad::D_PAD_DOWN => Some("↓"),
-            pad::D_PAD_LEFT => Some("←"),
-            pad::D_PAD_RIGHT => Some("→"),
-            pad::LEFT_STICK | pad::RIGHT_STICK => Some("clic"),
+            pad::D_PAD_UP => Some("assign.dir.up"),
+            pad::D_PAD_DOWN => Some("assign.dir.down"),
+            pad::D_PAD_LEFT => Some("assign.dir.left"),
+            pad::D_PAD_RIGHT => Some("assign.dir.right"),
+            pad::LEFT_STICK | pad::RIGHT_STICK => Some("assign.dir.click"),
             _ => None,
         },
         // The vertical axes (odd) count upwards.
         Kind::Axis => Some(match (control.code % 2 == 1, control.direction > 0) {
-            (true, true) => "↑",
-            (true, false) => "↓",
-            (false, true) => "→",
-            (false, false) => "←",
+            (true, true) => "assign.dir.up",
+            (true, false) => "assign.dir.down",
+            (false, true) => "assign.dir.right",
+            (false, false) => "assign.dir.left",
         }),
         _ => None,
     };
-    arrow.map_or_else(|| labels::of(control), str::to_owned)
+    key.map_or_else(|| labels::of(control), strings::get)
 }
 
 // ------------------------------------------------------------------ pads
@@ -292,6 +299,7 @@ fn face_names(pad_type: PadType) -> [&'static str; 4] {
     }
 }
 
+#[allow(clippy::too_many_lines)] // one spot per button
 fn pad_spots(pad_type: PadType) -> Vec<Spot> {
     let [south, east, west, north] = face_names(pad_type);
     let (lb, rb, lt, rt, back, start) = match pad_type {
@@ -332,14 +340,14 @@ fn pad_spots(pad_type: PadType) -> Vec<Spot> {
             true,
         ),
         spot(
-            "Stick G",
+            &strings::get("assign.pad.left_stick"),
             stick(pad::LEFT_STICK_X, pad::LEFT_STICK_Y, pad::LEFT_STICK),
             [-145.0, -25.0],
             Shape::Circle(28.0),
             true,
         ),
         spot(
-            "Croix",
+            &strings::get("assign.pad.d_pad"),
             vec![
                 PhysicalControl::button(pad::D_PAD_UP),
                 PhysicalControl::button(pad::D_PAD_DOWN),
@@ -414,7 +422,7 @@ fn pad_spots(pad_type: PadType) -> Vec<Spot> {
             false,
         ),
         spot(
-            "Stick D",
+            &strings::get("assign.pad.right_stick"),
             stick(pad::RIGHT_STICK_X, pad::RIGHT_STICK_Y, pad::RIGHT_STICK),
             [75.0, 55.0],
             Shape::Circle(28.0),
@@ -727,9 +735,8 @@ fn draw_shape(list: &DrawListMut<'_>, at: [f32; 2], shape: Shape, fill: [f32; 4]
 
 // ------------------------------------------------------------------ mouse
 
-fn draw_mouse(ui: &Ui, frame: &UiFrame<'_>, game: &GameContext) {
-    ui.text_disabled(strings::get("assign.mouse.note"));
-    let lines = assignment_view::mouse(frame.input.bindings(), game);
+fn draw_mouse(ui: &Ui, frame: &mut UiFrame<'_>, game: &GameContext, view: &MouseView) {
+    let lines = assignment_view::mouse(frame.input.bindings(), game, view);
     let names = [
         "assign.mouse.left",
         "assign.mouse.middle",
@@ -759,8 +766,16 @@ fn draw_mouse(ui: &Ui, frame: &UiFrame<'_>, game: &GameContext) {
         shape: Shape::Cross(16.0),
         left: false,
     });
-    let io = ui.io();
-    let down = [io.mouse_down[0], io.mouse_down[2], io.mouse_down[1]];
+    let down = match view {
+        MouseView::System => {
+            let io = ui.io();
+            [io.mouse_down[0], io.mouse_down[2], io.mouse_down[1]]
+        }
+        MouseView::Raw(id) => {
+            let buttons = frame.host.zapper_aimer.raw_mice().buttons(id).unwrap_or(0);
+            [buttons & 1 != 0, buttons & 4 != 0, buttons & 2 != 0]
+        }
+    };
     let value = |control: PhysicalControl| {
         MOUSE_BUTTONS
             .iter()
@@ -805,6 +820,7 @@ const fn gap(width: f32) -> KeyCap {
     (None, width, 1.0)
 }
 
+#[allow(clippy::too_many_lines)] // one entry per key
 fn keyboard_rows() -> Vec<Vec<KeyCap>> {
     use Key as K;
     vec![
@@ -956,10 +972,10 @@ fn key_name(key: Key) -> String {
         K::SuperLeft | K::SuperRight => "Win",
         K::CapsLock => "Verr. maj",
         K::Space => "Espace",
-        K::Up => "↑",
-        K::Down => "↓",
-        K::Left => "←",
-        K::Right => "→",
+        K::Up => "Haut",
+        K::Down => "Bas",
+        K::Left => "Gche",
+        K::Right => "Dte",
         K::PrintScreen => "Impr",
         K::ScrollLock => "Arrêt",
         K::Pause => "Pause",
@@ -967,10 +983,10 @@ fn key_name(key: Key) -> String {
         K::Delete => "Suppr",
         K::Home => "Début",
         K::End => "Fin",
-        K::PageUp => "Pg ↑",
-        K::PageDown => "Pg ↓",
+        K::PageUp => "Pg prec",
+        K::PageDown => "Pg suiv",
         K::NumLock => "Num",
-        K::GraveAccent => "²",
+        K::GraveAccent => "`",
         K::Minus | K::KeypadSubtract => "-",
         K::Equal => "=",
         K::LeftBracket => "[",
@@ -1117,9 +1133,5 @@ fn draw_text_line(ui: &Ui, line: &Line, layer: bool) {
         ui.text_colored(prefix, format!("{layer} +"));
         ui.same_line();
     }
-    let mut text = line.text.clone();
-    if line.origin == Origin::Elsewhere {
-        text = format!("{text} {}", strings::get("assign.elsewhere"));
-    }
-    ui.text_colored(colour, text);
+    ui.text_colored(colour, &line.text);
 }
