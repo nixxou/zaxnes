@@ -772,6 +772,10 @@ impl Mapper for Board {
     fn set_input_word(&mut self, word: u16) {
         dispatch!(self, b => b.set_input_word(word));
     }
+
+    fn set_microphone(&mut self, heard: bool) {
+        dispatch!(self, b => b.set_microphone(heard));
+    }
 }
 
 /// How the hot path of a frame reaches the cartridge's board (lot CORE-2,

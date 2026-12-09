@@ -57,11 +57,23 @@ const NAMED_GAMES: [&str; 7] = [
 /// is one of the page's, or its file's name starts as one of the others does.
 #[must_use]
 pub fn uses_microphone(image: &[u8], name: &str) -> bool {
+    // Bandai's Karaoke Studio (mapper 188) has a microphone of its own on the cartridge, which
+    // the same sources drive.
+    if karaoke(image) {
+        return true;
+    }
     let crc = zax_nes::builtin_patches::data_crc(image);
     if let Some(rom) = zax_gamedb::rom(crc) {
         return DATABASE_GAMES.contains(&zax_gamedb::normalise(rom.game).as_str());
     }
     named(name)
+}
+
+/// Whether `image` is an iNES image of mapper 188, Bandai's Karaoke Studio.
+fn karaoke(image: &[u8]) -> bool {
+    image.len() >= 16
+        && image.starts_with(b"NES")
+        && ((image[6] >> 4) | (image[7] & 0xF0)) == 188
 }
 
 /// Whether a file named `name` (its folder and its tags left out) is one of [`NAMED_GAMES`].
@@ -195,6 +207,17 @@ mod tests {
         .clamped();
         assert!((config.shake_strength - SHAKE_RANGE.1).abs() < 1e-6);
         assert!((config.voice_level - MicrophoneConfig::default().voice_level).abs() < 1e-6);
+    }
+
+    #[test]
+    fn karaoke_studio_listens_to_the_microphone() {
+        let mut image = vec![0_u8; 16 + 0x4000];
+        image[..4].copy_from_slice(b"NES");
+        image[6] = 0xC0; // 188 = 0xBC: low nibble C
+        image[7] = 0xB0;
+        assert!(karaoke(&image));
+        image[6] = 0x00;
+        assert!(!karaoke(&image));
     }
 
     #[test]

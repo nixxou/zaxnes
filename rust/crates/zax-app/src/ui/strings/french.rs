@@ -561,7 +561,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("setting.video.rob", "R.O.B. : avec les jeux faits pour lui"),
     ("controls.rob", "R.O.B."),
     ("controls.microphone", "Micro Famicom"),
-    ("controls.microphone.intro", "La seconde manette de la Famicom a un micro, que certains jeux japonais écoutent : souffler sur les Pols Voice de Zelda, marchander dans Kid Icarus, chanter dans Takeshi no Chousenjou."),
+    ("controls.microphone.intro", "La seconde manette de la Famicom a un micro, que certains jeux japonais écoutent : souffler sur les Pols Voice de Zelda, marchander dans Kid Icarus, chanter dans Takeshi no Chousenjou. Il sert aussi de micro à la cartouche Karaoke Studio de Bandai."),
     ("controls.microphone.game_uses", "Le jeu en cours écoute le micro."),
     ("controls.microphone.game_ignores", "Le jeu en cours n'est pas connu pour écouter le micro."),
     ("controls.microphone.held", "Maintiens la touche ou le contrôle de manette ci-dessous pour parler dans le micro. Dans les jeux qui l'écoutent, son contrôle de manette est celui du micro, comme une gâchette de Zapper : un raccourci sur le même contrôle passe à Hotkey + contrôle dans ces jeux. Le menu en jeu propose aussi « Souffler dans le micro » pour eux."),

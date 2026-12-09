@@ -519,6 +519,11 @@ impl Mapper for DecodeBoard {
         inner!(self, b => b.set_input_word(word));
     }
 
+    #[cfg(feature = "board-188")]
+    fn set_microphone(&mut self, heard: bool) {
+        inner!(self, b => b.set_microphone(heard));
+    }
+
     /// Forwarded for mapper 246 alone (MF-UNL-12 step 3), the one board here with registers
     /// **inside** `$6000-$7FFF` and a RAM chip behind the same window: `Cartridge::cpu_write`
     /// routes that range to PRG-RAM whenever the cartridge has any, so without this hook the eight

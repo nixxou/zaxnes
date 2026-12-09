@@ -752,6 +752,18 @@ fn mappers_n_188_banks_both_roms_and_reads_the_microphone() {
     assert_eq!(0x03, core.read_memory(0x6000) & 0x07);
     core.run_frame(0x01); // controller 1's A
     assert_eq!(0x02, core.read_memory(0x6000) & 0x07);
+    // The Famicom microphone hears: the level is up one frame in two.
+    core.input_ports_mut().set_microphone(true);
+    let levels: Vec<u8> = (0..3)
+        .map(|_| {
+            core.run_frame(0);
+            core.read_memory(0x6000) & 0x04
+        })
+        .collect();
+    assert_eq!(vec![0x04, 0, 0x04], levels);
+    core.input_ports_mut().set_microphone(false);
+    core.run_frame(0);
+    assert_eq!(0, core.read_memory(0x6000) & 0x04);
 }
 
 /// nesdev "INES Mapper 031": eight 4 KiB pages written at `$5000-$5FFF` (A0-A2), `$5FFF` set to

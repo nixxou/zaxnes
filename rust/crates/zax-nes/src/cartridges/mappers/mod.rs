@@ -811,6 +811,11 @@ pub trait Mapper {
     /// board with an input device of its own: mapper 188's microphone buttons (lot MAPPERS-N).
     fn set_input_word(&mut self, _word: u16) {}
 
+    /// Whether the player's microphone hears something this frame (the Famicom's, given by the
+    /// host), once at the start of each frame, for a board with a microphone of its own:
+    /// mapper 188's.
+    fn set_microphone(&mut self, _heard: bool) {}
+
     /// `M` of REQ-CORE-073: the board's expansion audio in the mixer's integer units
     /// (REQ-CORE-075, AMD-054), or `None` for a board without any — which is every board but
     /// the MMC5, so the bus never looks at the expansion audio for them.

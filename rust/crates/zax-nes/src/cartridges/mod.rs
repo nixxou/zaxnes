@@ -1404,6 +1404,13 @@ impl Cartridge {
         self.board.set_input_word(word);
     }
 
+    /// Tells the board whether the player's microphone hears something this frame (mapper
+    /// 188's microphone), once at the start of the frame.
+    #[cfg(feature = "board-188")]
+    pub fn set_microphone(&mut self, heard: bool) {
+        self.board.set_microphone(heard);
+    }
+
     #[must_use]
     #[allow(clippy::inline_always)] // Measured: MF-5b step 1.
     #[inline(always)]

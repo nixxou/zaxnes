@@ -17,9 +17,11 @@
 //!
 //! The microphone read: bit 0 "0: A button is pressed", bit 1 "0: B button is pressed", bit 2
 //! "1-bit ADC microphone input", bits 7-3 open bus. The two buttons are controller 1's A and B,
-//! as Mesen2's `BandaiMicrophone` reads them from a key binding of their own; the level stays 0,
-//! there being no microphone input here, and the open bus is the high byte of the address, which
-//! an absolute read leaves on the bus (FIDELITY-LEADS J23). puNES answers a constant 3.
+//! as Mesen2's `BandaiMicrophone` reads them from a key binding of their own; the level is the
+//! Famicom microphone's as the host gives it, on one frame in two while it hears (MesenCE's
+//! `BandaiMicrophone`: a 1-bit ADC of a voice goes up and down), and the open bus is the high
+//! byte of the address, which an absolute read leaves on the bus (FIDELITY-LEADS J23). puNES
+//! answers a constant 3.
 use super::{windows_for, Mapper, NO_ROM_WINDOW};
 use crate::cartridges::{BankWindows, CartridgeMemory};
 use crate::state::{InvalidState, StateReader, StateWriter};
@@ -34,6 +36,9 @@ pub struct BandaiKaraoke {
     has_expansion: bool,
     /// Controller 1's A and B this frame, in bits 0 and 1 (pressed = 1).
     buttons: u8,
+    /// The microphone's level this frame, and whether the last frame's was up (it alternates
+    /// while the microphone hears). Live input, outside the state.
+    level: bool,
 }
 
 impl BandaiKaraoke {
@@ -46,6 +51,7 @@ impl BandaiKaraoke {
             reg: 0,
             has_expansion: memory.rom().prg_rom().len() > Self::INTERNAL,
             buttons: 0,
+            level: false,
         };
         board.refresh();
         board
@@ -66,10 +72,11 @@ impl BandaiKaraoke {
         self.banks.map_prg_16k(2, 7);
     }
 
-    /// The microphone: the two buttons active low, the level 0, bits 7-3 from the bus.
+    /// The microphone: the two buttons active low, the level in bit 2, bits 7-3 from the bus.
     const fn microphone(&self, address: u16) -> u8 {
         let high = address.to_be_bytes()[0];
-        (high & 0xF8) | (!self.buttons & 0x03)
+        let level = if self.level { 0x04 } else { 0 };
+        (high & 0xF8) | level | (!self.buttons & 0x03)
     }
 }
 
@@ -98,6 +105,10 @@ impl Mapper for BandaiKaraoke {
 
     fn set_input_word(&mut self, word: u16) {
         self.buttons = (word & 0x03) as u8;
+    }
+
+    fn set_microphone(&mut self, heard: bool) {
+        self.level = heard && !self.level;
     }
 
     fn rom_windows(&self, memory: &CartridgeMemory) -> [usize; 4] {

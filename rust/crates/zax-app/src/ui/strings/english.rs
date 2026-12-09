@@ -836,7 +836,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("setting.video.rob", "R.O.B.: with the games made for it"),
     ("controls.rob", "R.O.B."),
     ("controls.microphone", "Famicom microphone"),
-    ("controls.microphone.intro", "The Famicom's second controller has a microphone, which some Japanese games listen to: blow on Zelda's Pols Voice, haggle in Kid Icarus, sing in Takeshi no Chousenjou."),
+    ("controls.microphone.intro", "The Famicom's second controller has a microphone, which some Japanese games listen to: blow on Zelda's Pols Voice, haggle in Kid Icarus, sing in Takeshi no Chousenjou. It also drives the microphone of Bandai's Karaoke Studio cartridge."),
     ("controls.microphone.game_uses", "The game in play listens to the microphone."),
     ("controls.microphone.game_ignores", "The game in play is not known to listen to the microphone."),
     ("controls.microphone.held", "Hold the key or the pad control below to speak into it. In the games that listen to the microphone, its pad control is the microphone's, as a Zapper's trigger is: a shortcut on the same control moves to Hotkey + control in those games. The in-game menu also has \"Blow into the microphone\" for them."),
