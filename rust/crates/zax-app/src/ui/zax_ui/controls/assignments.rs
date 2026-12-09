@@ -8,7 +8,6 @@ use zax_platform::input::{
     labels, standard_gamepad as pad, GamepadDevice, Key, PadType, PhysicalControl,
 };
 
-use crate::ui::zax_ui::UiFrame;
 use crate::emulation::game_ports::Accessory;
 use crate::input::raw_names;
 use crate::ui::assignment_view::{
@@ -17,6 +16,7 @@ use crate::ui::assignment_view::{
 };
 use crate::ui::controls::shortcuts::{Column, GameAccessories};
 use crate::ui::strings;
+use crate::ui::zax_ui::UiFrame;
 
 const BODY: [f32; 4] = [0.14, 0.16, 0.2, 1.0];
 const BODY_EDGE: [f32; 4] = [0.23, 0.26, 0.32, 1.0];
@@ -88,9 +88,8 @@ pub(crate) fn draw(ui: &Ui, frame: &mut UiFrame<'_>, layer: &mut bool) {
         })
         .filter(|(_, lines)| !lines.is_empty())
         .collect();
-    let palette = Palette::of_devices(
-        std::iter::once(&keyboard).chain(pads.iter().map(|(_, lines)| lines)),
-    );
+    let palette =
+        Palette::of_devices(std::iter::once(&keyboard).chain(pads.iter().map(|(_, lines)| lines)));
     let hotkey = assignment_view::hotkey_name(bindings.hotkey_button());
     draw_legend(ui, &palette, &hotkey);
     let look = Look {

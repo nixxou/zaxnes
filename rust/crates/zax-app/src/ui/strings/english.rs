@@ -541,8 +541,6 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("option.RetroArch", "RetroArch"),
     ("option.2A03 netlist", "2A03 netlist"),
     ("setting.emu.fidelity_plus", "Fidelity+"),
-    ("options.new.to_new", "New options window"),
-    ("options.new.to_classic", "Classic window"),
     ("options.new.advanced", "Advanced mode"),
     ("options.new.simple_line", "Simple mode: the essentials"),
     ("options.new.advanced_line", "Advanced mode: every setting"),

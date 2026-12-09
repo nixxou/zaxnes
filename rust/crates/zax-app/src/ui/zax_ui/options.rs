@@ -1,24 +1,16 @@
 //! The options window (REQ-UI-202): one tab per theme, one widget per setting.
 
-use imgui::{
-    ColorEditFlags, Condition, ItemHoveredFlags, TabBarFlags, TabItem, TabItemFlags, TreeNodeFlags,
-    Ui, WindowFlags,
-};
+use imgui::{ColorEditFlags, ItemHoveredFlags, TreeNodeFlags, Ui};
 use zax_settings::catalogue::SettingId;
 use zax_settings::meta::{SettingEffect, SettingKind};
 use zax_settings::values::{Color, SettingValue};
 
-use super::{centre, play, BrowserPurpose, ZaxUi};
+use super::{play, BrowserPurpose, ZaxUi};
 use crate::application::AppHost;
 use crate::audio::UiSound;
 use crate::emulation::fceux_validated;
 use crate::ui::options::{self, CompactRow, OptionsGroup, OptionsRow, TabEntry};
 use crate::ui::{strings, text};
-
-/// The window's default size. RO-1 widened it: nine tabs and the long French titles need the room,
-/// and the grid of a reorganised tab is no longer 41 rows deep (the old 560 × 520 was sized for a
-/// window the player had to scroll).
-const WINDOW_SIZE: [f32; 2] = [820.0, 600.0];
 
 /// How wide a detailed tooltip is allowed to grow before its text wraps (RO-1 point 3).
 const TOOLTIP_WIDTH: f32 = 420.0;
@@ -28,74 +20,6 @@ const TOOLTIP_WIDTH: f32 = 420.0;
 const COMPACT_CELL_WIDTH: f32 = 70.0;
 
 impl ZaxUi {
-    pub(super) fn draw_options(&mut self, ui: &Ui, host: &mut AppHost) {
-        let mut open = self.state.options;
-        let window = ui
-            .window(text::options_title())
-            .size(WINDOW_SIZE, Condition::FirstUseEver)
-            .position(
-                centre(ui, WINDOW_SIZE[0], WINDOW_SIZE[1]),
-                Condition::FirstUseEver,
-            )
-            .flags(WindowFlags::NO_COLLAPSE)
-            .opened(&mut open)
-            .begin();
-        if let Some(_window) = window {
-            // Lot REWRITE-UI: the way to the new window, while the two are compared.
-            if ui.button(strings::get("options.new.to_new")) {
-                self.options_classic = false;
-            }
-            // RO-1: nine tabs. Scrolling keeps every title readable where the window is too narrow
-            // for all of them; the default policy would shrink them to an ellipsis instead.
-            if let Some(_bar) =
-                ui.tab_bar_with_flags("##options", TabBarFlags::FITTING_POLICY_SCROLL)
-            {
-                // The capture aid of --ui-shots: asking for a tab is the same thing a click on it
-                // would do. It is honoured on one frame only, so the tab the shot photographs has
-                // no stray close button left on it.
-                let forced = self.force_options_tab.take();
-                for tab in options::TABS {
-                    self.draw_options_tab(ui, host, tab, forced);
-                }
-            }
-        }
-        self.state.options = open;
-    }
-
-    /// One tab: its reset button, then its entries in the order [`options::LAYOUT`] gives them.
-    pub(super) fn draw_options_tab(
-        &mut self,
-        ui: &Ui,
-        host: &mut AppHost,
-        tab: options::OptionsTab,
-        forced: Option<options::OptionsTab>,
-    ) {
-        let mut selected = true;
-        let item = TabItem::new(options::title_of(tab));
-        let shown = if forced == Some(tab) {
-            item.flags(TabItemFlags::SET_SELECTED)
-                .opened(&mut selected)
-                .begin(ui)
-        } else {
-            item.begin(ui)
-        };
-        let Some(_item) = shown else {
-            return;
-        };
-        self.draw_tab_body(ui, host, tab);
-    }
-
-    /// The body of a tab, under its title: its reset button, then its entries (lot REWRITE-UI:
-    /// the new window draws several of them in one of its own tabs).
-    pub(super) fn draw_tab_body(&mut self, ui: &Ui, host: &mut AppHost, tab: options::OptionsTab) {
-        if ui.button(text::reset_defaults()) {
-            host.update_settings(|model| self.options.reset_tab(model, tab));
-            play(host, UiSound::Confirm);
-        }
-        ui.separator();
-        self.draw_tab_entries(ui, host, tab);
-    }
-
     /// The entries of a tab, without its reset button (lot REWRITE-UI: the new window has its
     /// own, which takes the chosen preset's values).
     pub(super) fn draw_tab_entries(

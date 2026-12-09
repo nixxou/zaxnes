@@ -15,7 +15,8 @@ mod shortcuts;
 mod signatures;
 
 use imgui::{
-    ColorEditFlags, Condition, TableColumnFlags, TableColumnSetup, TableFlags, TreeNodeFlags, Ui, WindowFlags,
+    ColorEditFlags, Condition, TableColumnFlags, TableColumnSetup, TableFlags, TreeNodeFlags, Ui,
+    WindowFlags,
 };
 use zax_platform::input::PadType;
 
@@ -352,11 +353,7 @@ fn draw_port_card(ui: &Ui, card: &PortCard, model: &mut ControlsModel, frame: &m
     };
     if let Some(_combo) = ui.begin_combo("##device", &shown) {
         // Back to what Zaxnes plugs by itself, for this port alone.
-        if ui
-            .selectable_config(&auto)
-            .selected(card.automatic)
-            .build()
-        {
+        if ui.selectable_config(&auto).selected(card.automatic).build() {
             frame.host.set_game_port(card.port, None);
             play(frame.host, UiSound::Confirm);
         }

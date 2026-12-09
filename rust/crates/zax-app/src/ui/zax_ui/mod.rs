@@ -135,9 +135,6 @@ pub struct ZaxUi {
     pub menu_bar: MenuBarModel,
     /// The options window.
     pub options: OptionsModel,
-    /// Lot REWRITE-UI: the classic options window rather than the new one (a button in each
-    /// goes to the other while the two are compared).
-    pub options_classic: bool,
     /// Lot REWRITE-UI: the new window's advanced mode (every tab) rather than its simple one.
     pub options_advanced: bool,
     /// Lot REWRITE-UI: the preset last chosen on the slider (0 fastest to 4 most faithful).
@@ -224,7 +221,6 @@ impl ZaxUi {
             state: UiState::default(),
             menu_bar: MenuBarModel::new(),
             options: OptionsModel::new(),
-            options_classic: false,
             options_advanced: false,
             options_preset: 2,
             chooser: ProfileChooserModel::new(host.games().library()),
@@ -356,11 +352,7 @@ impl ZaxUi {
             self.draw_movie_bar(ui, frame.host);
         }
         if self.state.options {
-            if self.options_classic {
-                self.draw_options(ui, frame.host);
-            } else {
-                self.draw_options_new(ui, frame.host);
-            }
+            self.draw_options_new(ui, frame.host);
         }
         if self.state.shaders {
             self.draw_shaders(ui, frame.host);
@@ -596,7 +588,18 @@ impl ZaxUi {
         pressed: &[Key],
         modifiers: ShortcutModifiers,
     ) {
-        for (command, args) in menu_shortcuts::resolve(pressed, modifiers) {
+        // Escape alone closes the window in front (owner request, 2026-12-09). The front end
+        // does not get here while a capture listens or a text field has the keyboard, so a
+        // capture keeps its Escape.
+        let mut pressed = pressed.to_vec();
+        if modifiers == ShortcutModifiers::NONE
+            && pressed.contains(&Key::Escape)
+            && self.close_front_window()
+        {
+            self.escape_armed = None;
+            pressed.retain(|key| *key != Key::Escape);
+        }
+        for (command, args) in menu_shortcuts::resolve(&pressed, modifiers) {
             match command {
                 // The shortcut of a window toggles it.
                 ShortcutCommand::Host(Command::ShowOptions) if self.state.options => {
@@ -607,6 +610,36 @@ impl ZaxUi {
                 ShortcutCommand::Ui(command) => self.run_ui_command(command),
             }
         }
+    }
+
+    /// Closes one window of the interface, the small ones first: what Escape does. The
+    /// Controls window stays while its fullscreen aim test or calibration is up, which reads
+    /// Escape itself. Returns whether a window was closed.
+    fn close_front_window(&mut self) -> bool {
+        let state = &mut self.state;
+        for open in [
+            &mut state.about,
+            &mut state.achievements,
+            &mut state.hacks,
+            &mut state.cheats,
+            &mut state.ram_search,
+            &mut state.shaders,
+        ] {
+            if *open {
+                *open = false;
+                return true;
+            }
+        }
+        if self.state.controls && !self.controls.fullscreen() {
+            self.state.controls = false;
+            self.controls.close();
+            return true;
+        }
+        if self.state.options {
+            self.state.options = false;
+            return true;
+        }
+        false
     }
 
     /// Escape in game (lot KEYS, owner request): with `ui.escape_quits` on, the first press
@@ -841,7 +874,9 @@ impl ZaxUi {
                 {
                     chosen.to_path_buf()
                 } else {
-                    chosen.parent().map_or_else(|| chosen.to_path_buf(), Path::to_path_buf)
+                    chosen
+                        .parent()
+                        .map_or_else(|| chosen.to_path_buf(), Path::to_path_buf)
                 };
                 let database = database.to_string_lossy().into_owned();
                 host.set_cheat_database(&database);

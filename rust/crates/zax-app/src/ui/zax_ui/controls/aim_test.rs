@@ -415,20 +415,40 @@ fn draw_camera_view(
         ]
     };
     let grey = [0.4, 0.4, 0.4, 1.0];
-    list.add_rect(origin, [origin[0] + size[0], origin[1] + size[1]], [0.0, 0.0, 0.0, 0.6])
-        .filled(true)
-        .build();
+    list.add_rect(
+        origin,
+        [origin[0] + size[0], origin[1] + size[1]],
+        [0.0, 0.0, 0.0, 0.6],
+    )
+    .filled(true)
+    .build();
     list.add_rect(origin, [origin[0] + size[0], origin[1] + size[1]], grey)
         .build();
     // The camera's own frame, and its centre: where the remote points.
     list.add_rect(at([0.0, 0.0]), at(CAMERA), WHITE).build();
     let middle = at([CAMERA[0] * 0.5, CAMERA[1] * 0.5]);
-    line(list, [middle[0] - 6.0, middle[1]], [middle[0] + 6.0, middle[1]], grey, 1.0);
-    line(list, [middle[0], middle[1] - 6.0], [middle[0], middle[1] + 6.0], grey, 1.0);
+    line(
+        list,
+        [middle[0] - 6.0, middle[1]],
+        [middle[0] + 6.0, middle[1]],
+        grey,
+        1.0,
+    );
+    line(
+        list,
+        [middle[0], middle[1] - 6.0],
+        [middle[0], middle[1] + 6.0],
+        grey,
+        1.0,
+    );
     for (index, emitter) in view.emitters.iter().flatten().enumerate() {
         let centre = at(*emitter);
         list.add_circle(centre, 8.0, WHITE).thickness(2.0).build();
-        list.add_text([centre[0] + 10.0, centre[1] - 8.0], WHITE, (index + 1).to_string());
+        list.add_text(
+            [centre[0] + 10.0, centre[1] - 8.0],
+            WHITE,
+            (index + 1).to_string(),
+        );
     }
     for spot in view.spots.iter().flatten() {
         list.add_circle(at(*spot), 4.0, ACCENT).filled(true).build();
@@ -476,8 +496,20 @@ fn draw_calibration_targets(
                 .num_segments(48)
                 .build();
         }
-        line(list, [at[0] - CORNER_ARM, at[1]], [at[0] + CORNER_ARM, at[1]], colour, thickness);
-        line(list, [at[0], at[1] - CORNER_ARM], [at[0], at[1] + CORNER_ARM], colour, thickness);
+        line(
+            list,
+            [at[0] - CORNER_ARM, at[1]],
+            [at[0] + CORNER_ARM, at[1]],
+            colour,
+            thickness,
+        );
+        line(
+            list,
+            [at[0], at[1] - CORNER_ARM],
+            [at[0], at[1] + CORNER_ARM],
+            colour,
+            thickness,
+        );
         list.add_text(
             [at[0] + CORNER_ARM * 0.8, at[1] - CORNER_ARM],
             colour,
@@ -550,11 +582,20 @@ fn draw_calibration(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>)
     let config = frame.input.bindings().zapper(slot).clone();
     let pads = [0, 1].map(|player| frame.input.assigned_pad(player).map(str::to_owned));
     let pads = [pads[0].as_deref(), pads[1].as_deref()];
-    let remote =
-        is_remote.then(|| frame.host.zapper_aimer.remote_point(&config, frame.hub, pads));
+    let remote = is_remote.then(|| {
+        frame
+            .host
+            .zapper_aimer
+            .remote_point(&config, frame.hub, pads)
+    });
     // What its camera sees, shown under the instructions.
     let ir_view = is_remote
-        .then(|| frame.host.zapper_aimer.remote_view(&config, frame.hub, pads))
+        .then(|| {
+            frame
+                .host
+                .zapper_aimer
+                .remote_view(&config, frame.hub, pads)
+        })
         .flatten();
     let mut state = match remote {
         Some(_) => RawMouseState::default(),
@@ -587,7 +628,10 @@ fn draw_calibration(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>)
         window
     };
     // The same, in the window's own points.
-    let scale = [display[0] / window[2].max(1.0), display[1] / window[3].max(1.0)];
+    let scale = [
+        display[0] / window[2].max(1.0),
+        display[1] / window[3].max(1.0),
+    ];
     let shown = [
         (target[0] - window[0]) * scale[0],
         (target[1] - window[1]) * scale[1],

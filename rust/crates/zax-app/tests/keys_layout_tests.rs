@@ -189,6 +189,32 @@ fn escape_closes_a_modal_window_first() {
     assert!(!harness.host.quit_requested());
 }
 
+/// Owner request (2026-12-09): Escape closes the window in front, whatever the layout, and
+/// does not go on to arm the quit.
+#[test]
+fn escape_closes_the_options_and_the_controls_windows_in_both_layouts() {
+    for layout in [KeyLayout::Zaxnes, KeyLayout::RetroArch] {
+        set_layout(layout);
+        let mut harness = UiHarness::new(&["Arkanoid"]);
+        let none = ShortcutModifiers::NONE;
+        assert!(menu_shortcuts::watched_keys().contains(&Key::Escape));
+        harness.ui.state.options = true;
+        harness.ui.open_controls(false);
+        harness
+            .ui
+            .handle_shortcuts(&mut harness.host, &[Key::Escape], none);
+        assert!(!harness.ui.state.controls, "{layout:?}");
+        assert!(harness.ui.state.options, "one window per press");
+        harness
+            .ui
+            .handle_shortcuts(&mut harness.host, &[Key::Escape], none);
+        assert!(!harness.ui.state.options, "{layout:?}");
+        harness.host.apply_commands();
+        assert!(!harness.host.quit_requested());
+        assert!(harness.host.notifications.current().is_none());
+    }
+}
+
 /// Owner request: M and N go round the shader presets of the display mode, no shader among
 /// them, and say which.
 #[test]

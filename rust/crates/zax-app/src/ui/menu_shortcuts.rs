@@ -97,7 +97,6 @@ pub const SLOT_KEYS: [Key; EXPOSED_SLOT_COUNT] = [
     Key::F10,
 ];
 
-
 /// The shortcuts of both layouts.
 fn common() -> Vec<MenuShortcut> {
     let shortcut = |key, modifiers, command, text: &str| MenuShortcut {
@@ -389,7 +388,13 @@ pub fn bare_keys() -> Vec<Key> {
 /// The keys the application watches for a rising edge: those of the shortcuts in force.
 #[must_use]
 pub fn watched_keys() -> Vec<Key> {
-    distinct(all().into_iter().map(|shortcut| shortcut.key))
+    // Escape closes the window in front whatever the layout (owner request, 2026-12-09).
+    distinct(
+        all()
+            .into_iter()
+            .map(|shortcut| shortcut.key)
+            .chain([Key::Escape]),
+    )
 }
 
 fn distinct(keys: impl Iterator<Item = Key>) -> Vec<Key> {
@@ -753,12 +758,18 @@ mod tests {
         set_overrides(&text);
         assert_eq!(vec![alt_x], chords_of(pause));
         assert_eq!(
-            vec![(ShortcutCommand::Host(Command::PauseResume), CommandArgs::of_number(0))],
+            vec![(
+                ShortcutCommand::Host(Command::PauseResume),
+                CommandArgs::of_number(0)
+            )],
             resolve(&[Key::X], alt_x.1)
         );
         assert!(resolve(&[Key::P], ShortcutModifiers::NONE).is_empty());
         assert_eq!(
-            vec![(ShortcutCommand::Host(Command::SaveSlot), CommandArgs::of_number(3))],
+            vec![(
+                ShortcutCommand::Host(Command::SaveSlot),
+                CommandArgs::of_number(3)
+            )],
             resolve(&[Key::F5], ShortcutModifiers::SHIFT)
         );
         // Unbound, then back to the default.

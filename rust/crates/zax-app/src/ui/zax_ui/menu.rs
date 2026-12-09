@@ -268,7 +268,11 @@ fn draw_game_overscan(ui: &Ui, model: &mut GameOptionsModel, global: &GameOption
         if let Some(_submenu) = ui.begin_menu(&label) {
             for (preset, sides) in GAME_PRESETS {
                 let name = strings::get(preset.key());
-                if ui.menu_item_config(&name).selected(preset == current).build() {
+                if ui
+                    .menu_item_config(&name)
+                    .selected(preset == current)
+                    .build()
+                {
                     for (id, value) in GAME_SIDES.into_iter().zip(sides) {
                         model.set_setting(id, value);
                     }
@@ -447,7 +451,11 @@ fn choice_items(ui: &Ui, host: &mut AppHost, id: SettingId) {
         #[allow(clippy::cast_possible_truncation)] // A few choices.
         let value = option.value as i32;
         let label = crate::ui::text::label_of_option(&option.label);
-        if ui.menu_item_config(&label).selected(value == current).build() {
+        if ui
+            .menu_item_config(&label)
+            .selected(value == current)
+            .build()
+        {
             host.update_settings(|model| model.set(id, SettingValue::Enum(value)));
         }
     }
@@ -467,7 +475,11 @@ fn choice_submenu_enabled(ui: &Ui, host: &mut AppHost, id: SettingId, enabled: b
             #[allow(clippy::cast_possible_truncation)] // A few choices.
             let value = option.value as i32;
             let label = crate::ui::text::label_of_option(&option.label);
-            if ui.menu_item_config(&label).selected(value == current).build() {
+            if ui
+                .menu_item_config(&label)
+                .selected(value == current)
+                .build()
+            {
                 host.update_settings(|model| model.set(id, SettingValue::Enum(value)));
             }
         }
@@ -567,7 +579,9 @@ fn draw_picture_2d(ui: &Ui, host: &mut AppHost) -> Option<Chosen> {
         if host.settings().get(ids.preset).as_text().is_empty() {
             chosen = Some(Chosen::Ui(UiCommand::ShowShaders));
         } else {
-            host.update_settings(|model| crate::ui::handheld::options::set_2d_rendering(model, true));
+            host.update_settings(|model| {
+                crate::ui::handheld::options::set_2d_rendering(model, true)
+            });
         }
     }
     let shader = shader_draws_2d(host);
@@ -576,7 +590,10 @@ fn draw_picture_2d(ui: &Ui, host: &mut AppHost) -> Option<Chosen> {
     if shader {
         heading(
             ui,
-            &format!("{builtin} {}", strings::get("menu.video.replaced_by_shader")),
+            &format!(
+                "{builtin} {}",
+                strings::get("menu.video.replaced_by_shader")
+            ),
         );
     } else {
         heading(ui, &builtin);
@@ -623,7 +640,11 @@ fn draw_region_overscan(ui: &Ui, host: &mut AppHost) {
         };
         for (preset, wanted) in REGION_PRESETS {
             let name = strings::get(preset.key());
-            if ui.menu_item_config(&name).selected(preset == current).build() {
+            if ui
+                .menu_item_config(&name)
+                .selected(preset == current)
+                .build()
+            {
                 host.update_settings(|model| {
                     for (id, value) in sides.into_iter().zip(wanted) {
                         model.set(id, SettingValue::Enum(value));
@@ -705,7 +726,11 @@ fn draw_side_by_side(ui: &Ui, host: &mut AppHost) {
             #[allow(clippy::cast_possible_truncation)] // 0 to 2.
             let value = option.value as i32;
             let label = crate::ui::text::label_of_option(&option.label);
-            if ui.menu_item_config(&label).selected(value == current).build() {
+            if ui
+                .menu_item_config(&label)
+                .selected(value == current)
+                .build()
+            {
                 host.update_settings(|model| model.set(id, SettingValue::Enum(value)));
             }
         }

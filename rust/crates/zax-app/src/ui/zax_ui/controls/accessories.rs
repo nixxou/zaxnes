@@ -508,23 +508,37 @@ fn draw_paddle(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     use crate::input::paddle::{knob_of_axis, KnobSource, RAW_SPEED_RANGE, SPEED_RANGE};
     use crate::input::zapper_config::axis_value;
     let mut paddle = frame.input.bindings().paddle().clone();
-    let name = |source: KnobSource| strings::get(&format!("controls.paddle.source.{}", source.key()));
+    let name =
+        |source: KnobSource| strings::get(&format!("controls.paddle.source.{}", source.key()));
     let mut changed = false;
     ui.set_next_item_width(COMBO_WIDTH);
-    if let Some(_combo) = ui.begin_combo(strings::get("controls.paddle.source"), name(paddle.source)) {
+    if let Some(_combo) =
+        ui.begin_combo(strings::get("controls.paddle.source"), name(paddle.source))
+    {
         for source in KnobSource::ALL {
-            if ui.selectable_config(name(source)).selected(source == paddle.source).build() {
+            if ui
+                .selectable_config(name(source))
+                .selected(source == paddle.source)
+                .build()
+            {
                 paddle.source = source;
                 changed = true;
             }
         }
     }
-    ui.text_disabled(strings::get(&format!("controls.paddle.source.{}.help", paddle.source.key())));
+    ui.text_disabled(strings::get(&format!(
+        "controls.paddle.source.{}.help",
+        paddle.source.key()
+    )));
     match paddle.source {
         KnobSource::Triggers => {
             ui.set_next_item_width(COMBO_WIDTH);
             changed |= ui
-                .slider_config(strings::get("controls.paddle.speed"), SPEED_RANGE.0, SPEED_RANGE.1)
+                .slider_config(
+                    strings::get("controls.paddle.speed"),
+                    SPEED_RANGE.0,
+                    SPEED_RANGE.1,
+                )
                 .display_format("%.1f")
                 .build(&mut paddle.speed);
             if ui.is_item_hovered() {
@@ -544,7 +558,10 @@ fn draw_paddle(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
             );
             let mut choices = vec![(String::new(), first)];
             for device in frame.hub.devices() {
-                choices.push((device.identity().to_owned(), device.display_name().to_owned()));
+                choices.push((
+                    device.identity().to_owned(),
+                    device.display_name().to_owned(),
+                ));
             }
             let shown = choices
                 .iter()
@@ -606,17 +623,19 @@ fn draw_paddle(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
         KnobSource::Raw => {
             let devices = frame.host.zapper_aimer.raw_mice().devices();
             let mut choices = vec![(String::new(), strings::get("controls.zapper.raw.all"))];
-            choices.extend(
-                devices
-                    .iter()
-                    .map(|device| (device.id.clone(), crate::input::raw_names::of(&device.id, &devices))),
-            );
+            choices.extend(devices.iter().map(|device| {
+                (
+                    device.id.clone(),
+                    crate::input::raw_names::of(&device.id, &devices),
+                )
+            }));
             let shown = choices
                 .iter()
                 .find(|(id, _)| *id == paddle.raw_device)
                 .map_or_else(|| paddle.raw_device.clone(), |(_, label)| label.clone());
             ui.set_next_item_width(COMBO_WIDTH);
-            if let Some(_combo) = ui.begin_combo(strings::get("controls.zapper.raw.device"), &shown) {
+            if let Some(_combo) = ui.begin_combo(strings::get("controls.zapper.raw.device"), &shown)
+            {
                 for (index, (id, label)) in choices.iter().enumerate() {
                     if ui
                         .selectable_config(format!("{label}##raw_{index}"))
@@ -646,7 +665,9 @@ fn draw_paddle(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
         }
     }
     if changed {
-        frame.input.edit(|bindings, _, _| bindings.set_paddle(paddle));
+        frame
+            .input
+            .edit(|bindings, _, _| bindings.set_paddle(paddle));
     }
 
     // The button: what the player binds, else A of player one's pad (and the chosen mouse's
@@ -693,20 +714,33 @@ fn draw_pachinko(ui: &Ui, frame: &mut UiFrame<'_>) {
     config.off = !plugged;
     {
         let _disabled = ui.begin_disabled(config.off);
-        let name = |source: LeverSource| strings::get(&format!("controls.pachinko.lever.{}", source.key()));
+        let name = |source: LeverSource| {
+            strings::get(&format!("controls.pachinko.lever.{}", source.key()))
+        };
         ui.set_next_item_width(COMBO_WIDTH);
-        if let Some(_combo) = ui.begin_combo(strings::get("controls.pachinko.lever"), name(config.lever)) {
+        if let Some(_combo) =
+            ui.begin_combo(strings::get("controls.pachinko.lever"), name(config.lever))
+        {
             for source in LeverSource::ALL {
-                if ui.selectable_config(name(source)).selected(source == config.lever).build() {
+                if ui
+                    .selectable_config(name(source))
+                    .selected(source == config.lever)
+                    .build()
+                {
                     config.lever = source;
                     changed = true;
                 }
             }
         }
-        ui.text_disabled(strings::get(&format!("controls.pachinko.lever.{}.help", config.lever.key())));
+        ui.text_disabled(strings::get(&format!(
+            "controls.pachinko.lever.{}.help",
+            config.lever.key()
+        )));
     }
     if changed {
-        frame.input.edit(|bindings, _, _| bindings.set_pachinko(config));
+        frame
+            .input
+            .edit(|bindings, _, _| bindings.set_pachinko(config));
         play(frame.host, UiSound::Confirm);
     }
 }
@@ -722,7 +756,9 @@ fn draw_tablet(ui: &Ui, frame: &mut UiFrame<'_>) {
     }
     let mut plugged = frame.input.bindings().tablet();
     if ui.checkbox(strings::get("controls.tablet.plugged"), &mut plugged) {
-        frame.input.edit(|bindings, _, _| bindings.set_tablet(plugged));
+        frame
+            .input
+            .edit(|bindings, _, _| bindings.set_tablet(plugged));
         play(frame.host, UiSound::Confirm);
     }
 }
@@ -790,7 +826,11 @@ fn draw_runner(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     }
     let _disabled = ui.begin_disabled(!plugged);
     for button in crate::input::zapper_config::RunnerButton::ALL {
-        if config.actions().of(crate::input::zapper_config::ZapperAction::Runner(button)).is_empty() {
+        if config
+            .actions()
+            .of(crate::input::zapper_config::ZapperAction::Runner(button))
+            .is_empty()
+        {
             ui.text_disabled(format!(
                 "{}: {}",
                 crate::ui::controls::capture::zapper_action_name(

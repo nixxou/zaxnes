@@ -393,12 +393,6 @@ impl ZaxUi {
             } else {
                 strings::get("options.new.simple_line")
             });
-            let label = strings::get("options.new.to_classic");
-            let width = ui.calc_text_size(&label)[0] + 16.0;
-            ui.same_line_with_pos(ui.window_content_region_max()[0] - width);
-            if ui.button(&label) {
-                self.options_classic = true;
-            }
             ui.separator();
             if let Some(_bar) =
                 ui.tab_bar_with_flags("##options_new", TabBarFlags::FITTING_POLICY_SCROLL)
@@ -772,7 +766,9 @@ impl ZaxUi {
         let ids = ShaderSlot::TwoD.ids();
         ui.text(strings::get("menu.video.render_2d"));
         if ui.radio_button_bool(strings::get("menu.video.render_builtin"), !shader) && shader {
-            host.update_settings(|model| crate::ui::handheld::options::set_2d_rendering(model, false));
+            host.update_settings(|model| {
+                crate::ui::handheld::options::set_2d_rendering(model, false)
+            });
             play(host, UiSound::Confirm);
         }
         ui.same_line();
@@ -782,13 +778,18 @@ impl ZaxUi {
         drop(disabled);
         if !available {
             ui.same_line();
-            ui.text_colored([1.0, 0.35, 0.3, 1.0], strings::get("menu.video.shader_needs_wgpu"));
+            ui.text_colored(
+                [1.0, 0.35, 0.3, 1.0],
+                strings::get("menu.video.shader_needs_wgpu"),
+            );
         }
         if chosen && !shader && available {
             if host.settings().get(ids.preset).as_text().is_empty() {
                 self.state.shaders = true;
             } else {
-                host.update_settings(|model| crate::ui::handheld::options::set_2d_rendering(model, true));
+                host.update_settings(|model| {
+                    crate::ui::handheld::options::set_2d_rendering(model, true)
+                });
             }
             play(host, UiSound::Confirm);
         }
@@ -958,8 +959,9 @@ mod tests {
             for entry in page.entries {
                 match entry.item {
                     Simple::Row(id) | Simple::Builtin(id) | Simple::Folder(id) => placed.push(id),
-                    Simple::Signal => placed
-                        .extend([SettingId::VideoCompositeSignal, SettingId::VideoSignalKind]),
+                    Simple::Signal => {
+                        placed.extend([SettingId::VideoCompositeSignal, SettingId::VideoSignalKind])
+                    }
                     Simple::Group(group) => placed.extend(group_ids(page.tab, group)),
                     Simple::All => placed.extend(
                         LAYOUT
