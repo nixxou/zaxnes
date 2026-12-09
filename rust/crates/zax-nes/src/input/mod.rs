@@ -118,6 +118,13 @@ pub struct InputPorts {
     /// on Famicom"; the games test it set while the player blows or speaks). Live input given
     /// by the host each frame, like the pads' word, and outside the savestate.
     microphone: bool,
+    /// The Konami Hyper Shot on the Famicom's expansion port (Hyper Olympic, Hyper Sports),
+    /// with the buttons held: bit 0 player 1's Run, bit 1 their Jump, bit 2 player 2's Run,
+    /// bit 3 their Jump. `None` when it is not plugged. nesdev, "Konami Hyper Shot": the four
+    /// buttons are read on D1 to D4 of `$4017` in that order, and `$4016` writes enable each
+    /// player's pair, player 1 with bit 1 at 0 and player 2 with bit 2 at 0. Live input given by
+    /// the host each frame, outside the savestate.
+    konami_hyper_shot: Option<u8>,
     /// The adapter for players three and four. Configuration set by the host, like
     /// [`Self::types`], and outside the savestate.
     multitap: Multitap,
@@ -179,6 +186,7 @@ impl InputPorts {
             outputs: 0,
             hyper_shot: false,
             microphone: false,
+            konami_hyper_shot: None,
             multitap: Multitap::None,
             accessory: Accessory::None,
             paddle: (98, false),
@@ -224,6 +232,37 @@ impl InputPorts {
     #[must_use]
     pub const fn microphone(&self) -> bool {
         self.microphone
+    }
+
+    /// Plugs the Konami Hyper Shot with the buttons held, or takes it away
+    /// ([`Self::konami_hyper_shot`]).
+    pub const fn set_konami_hyper_shot(&mut self, buttons: Option<u8>) {
+        self.konami_hyper_shot = match buttons {
+            Some(buttons) => Some(buttons & 0x0F),
+            None => None,
+        };
+    }
+
+    /// The Konami Hyper Shot's buttons, `None` when it is not plugged.
+    #[must_use]
+    pub const fn konami_hyper_shot(&self) -> Option<u8> {
+        self.konami_hyper_shot
+    }
+
+    /// What the Konami Hyper Shot gives on D1 to D4 of `$4017`: each player's pair while the
+    /// last `$4016` write enables it.
+    const fn konami_bits(&self) -> u8 {
+        let Some(buttons) = self.konami_hyper_shot else {
+            return 0;
+        };
+        let mut enabled = 0;
+        if self.outputs & 0x02 == 0 {
+            enabled |= 0x03;
+        }
+        if self.outputs & 0x04 == 0 {
+            enabled |= 0x0C;
+        }
+        (buttons & enabled) << 1
     }
 
     /// [`Self::hyper_shot`].
@@ -649,7 +688,9 @@ impl InputPorts {
         };
         // The Famicom's microphone, on D2 of `$4016`.
         let microphone = if port == 0 && self.microphone { 0x04 } else { 0 };
-        bit | gun | microphone | (open_bus & 0xE0)
+        // The Konami Hyper Shot, on D1 to D4 of `$4017`.
+        let runner = if port == 1 { self.konami_bits() } else { 0 };
+        bit | gun | microphone | runner | (open_bus & 0xE0)
     }
 
     /// Writes $4016 on CPU cycle `cycle`: bit 0 is the strobe (REQ-CORE-022).

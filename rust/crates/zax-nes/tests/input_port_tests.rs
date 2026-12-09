@@ -464,3 +464,28 @@ fn the_famicom_microphone_answers_on_d2_of_4016() {
     ports.set_microphone(false);
     assert_eq!(0x00, read(&mut ports, 0, 0x00, false) & 0x04);
 }
+
+/// nesdev, "Konami Hyper Shot": Run and Jump of player 1 then player 2 on D1 to D4 of
+/// `$4017`, each pair while bit 1 (player 1) or bit 2 (player 2) of the last `$4016` write
+/// is 0; the pads stay on D0.
+#[test]
+fn the_konami_hyper_shot_answers_on_d1_to_d4_of_4017() {
+    let mut ports = InputPorts::new();
+    assert_eq!(0x00, read(&mut ports, 1, 0x00, false) & 0x1E);
+    // Player 1 runs, player 2 jumps.
+    ports.set_konami_hyper_shot(Some(0b1001));
+    assert_eq!(Some(0b1001), ports.konami_hyper_shot());
+    ports.write(0, 10);
+    assert_eq!(0x12, read(&mut ports, 1, 0x00, false) & 0x1E);
+    assert_eq!(0x00, read(&mut ports, 0, 0x00, false) & 0x1E);
+    // Player 1's pair off, then player 2's.
+    ports.write(0x02, 20);
+    assert_eq!(0x10, read(&mut ports, 1, 0x00, false) & 0x1E);
+    ports.write(0x04, 30);
+    assert_eq!(0x02, read(&mut ports, 1, 0x00, false) & 0x1E);
+    ports.write(0x06, 40);
+    assert_eq!(0x00, read(&mut ports, 1, 0x00, false) & 0x1E);
+    ports.set_konami_hyper_shot(None);
+    ports.write(0, 50);
+    assert_eq!(0x00, read(&mut ports, 1, 0x00, false) & 0x1E);
+}

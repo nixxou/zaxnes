@@ -17,7 +17,7 @@ use crate::input::control_capture::{
 use crate::input::gamepad_assignment::GamepadAssignment;
 use crate::input::input_action::{InputAction, PLAYER_COUNT};
 use crate::input::zapper_config::{
-    AimMode, GunButton, PadRef, TriggerBinding, TriggerControl, TriggerDevice, ZapperAction, ZapperConfig,
+    AimMode, GunButton, PadRef, RunnerButton, TriggerBinding, TriggerControl, TriggerDevice, ZapperAction, ZapperConfig,
     ZapperSlot, MAX_TRIGGERS, MOUSE_LEFT, MOUSE_MIDDLE, MOUSE_RIGHT,
 };
 use crate::input::{BindingSet, BindingTarget, InputBindings};
@@ -83,6 +83,12 @@ pub fn zapper_action_name(action: ZapperAction) -> String {
             GunButton::Right => "controls.zapper.action.right",
         },
         ZapperAction::Mat(_) => "controls.mat.button",
+        ZapperAction::Runner(button) => match button {
+            RunnerButton::Run1 => "controls.runner.run1",
+            RunnerButton::Jump1 => "controls.runner.jump1",
+            RunnerButton::Run2 => "controls.runner.run2",
+            RunnerButton::Jump2 => "controls.runner.jump2",
+        },
     })
 }
 
@@ -95,6 +101,7 @@ pub fn zapper_name(slot: ZapperSlot) -> String {
         ZapperSlot::Paddle => "controls.zapper.paddle",
         ZapperSlot::Mouse => "controls.zapper.mouse",
         ZapperSlot::Mat => "controls.zapper.mat",
+        ZapperSlot::KonamiHyperShot => "controls.zapper.runner",
     })
 }
 

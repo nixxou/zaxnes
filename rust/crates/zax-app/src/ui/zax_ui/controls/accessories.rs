@@ -53,6 +53,7 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
                     }
                     ZapperSlot::Mouse => draw_mouse(ui, model, frame),
                     ZapperSlot::Mat => draw_mat(ui, model, frame),
+                    ZapperSlot::KonamiHyperShot => draw_runner(ui, model, frame),
                 }
             }
         }
@@ -485,6 +486,43 @@ fn draw_mat(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     let slot = ZapperSlot::Mat;
     let config = frame.input.bindings().zapper(slot).clone();
     ui.text_wrapped(strings::get("controls.mat.intro"));
+    let mut asked = Asked::default();
+    draw_actions(ui, &config, frame, slot, &[], &mut asked);
+    carry_out(model, frame, slot, &config, asked);
+}
+
+/// The Konami Hyper Shot (Hyper Olympic, Hyper Sports): whether the games made for it get it,
+/// and its four buttons; one bound to nothing is the B or A of its player's pad.
+fn draw_runner(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
+    let slot = ZapperSlot::KonamiHyperShot;
+    let config = frame.input.bindings().zapper(slot).clone();
+    ui.text_wrapped(strings::get("controls.runner.intro"));
+    if frame.host.game_port_plan().is_some() {
+        ui.text(strings::get(if frame.host.expects_konami_hyper_shot() {
+            "controls.runner.game_uses"
+        } else {
+            "controls.runner.game_ignores"
+        }));
+    }
+    let mut plugged = frame.input.bindings().konami_hyper_shot();
+    if ui.checkbox(strings::get("controls.runner.plugged"), &mut plugged) {
+        frame
+            .input
+            .edit(|bindings, _, _| bindings.set_konami_hyper_shot(plugged));
+        play(frame.host, UiSound::Confirm);
+    }
+    let _disabled = ui.begin_disabled(!plugged);
+    for button in crate::input::zapper_config::RunnerButton::ALL {
+        if config.actions().of(crate::input::zapper_config::ZapperAction::Runner(button)).is_empty() {
+            ui.text_disabled(format!(
+                "{}: {}",
+                crate::ui::controls::capture::zapper_action_name(
+                    crate::input::zapper_config::ZapperAction::Runner(button)
+                ),
+                accessories::runner_default(button)
+            ));
+        }
+    }
     let mut asked = Asked::default();
     draw_actions(ui, &config, frame, slot, &[], &mut asked);
     carry_out(model, frame, slot, &config, asked);
@@ -1046,6 +1084,7 @@ fn draw_actions(
         // The paddle has one button.
         ZapperSlot::Paddle => rows.truncate(1),
         ZapperSlot::Mat => rows = accessories::mat_rows(config, &context),
+        ZapperSlot::KonamiHyperShot => rows = accessories::runner_rows(config, &context),
     }
     let flags = TableFlags::ROW_BG | TableFlags::BORDERS_INNER_H | TableFlags::SIZING_STRETCH_PROP;
     if let Some(_table) = ui.begin_table_with_flags("##zapper_actions", 2, flags) {

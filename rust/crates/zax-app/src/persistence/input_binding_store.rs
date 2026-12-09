@@ -321,6 +321,9 @@ fn read_players(root: &Map<String, Value>, bindings: &mut InputBindings) {
         }
         bindings.set_microphone(config);
     }
+    if let Some(Value::Bool(plugged)) = root.get("konamiHyperShot") {
+        bindings.set_konami_hyper_shot(*plugged);
+    }
     if let Some(Value::Bool(enabled)) = root.get("pauseOnUnplug") {
         bindings.set_pause_on_unplug(*enabled);
     }
@@ -545,6 +548,10 @@ fn write_players(root: &mut Map<String, Value>, bindings: &InputBindings) {
         serde_json::json!(f64::from(microphone.voice_level)),
     );
     root.insert("microphone".to_owned(), Value::Object(entry));
+    root.insert(
+        "konamiHyperShot".to_owned(),
+        Value::Bool(bindings.konami_hyper_shot()),
+    );
     root.insert(
         "pauseOnUnplug".to_owned(),
         Value::Bool(bindings.pause_on_unplug()),

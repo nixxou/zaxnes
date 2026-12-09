@@ -136,6 +136,9 @@ pub enum Expansion {
     RobGyro,
     /// R.O.B. with its block set (`$2E`, Stack-Up).
     RobBlock,
+    /// The Konami Hyper Shot (`$12`, Hyper Olympic, Hyper Sports): a Run and a Jump button for
+    /// each of two players on the expansion port, the two controllers kept.
+    KonamiHyperShot,
 }
 
 impl Expansion {
@@ -394,6 +397,9 @@ mod tests {
         // Space Shadow: the Bandai Hyper Shot, a Zapper on port 2 as far as the ports go.
         assert_eq!(Expansion::HyperShot, expansion(0xAD9C_63E2));
         assert_eq!([false, true], Expansion::HyperShot.zappers());
+        // Hyper Olympic (Japan): the Konami Hyper Shot, no Zapper.
+        assert_eq!(Expansion::KonamiHyperShot, expansion(0x980B_E936));
+        assert_eq!([false, false], Expansion::KonamiHyperShot.zappers());
         // An image with two controllers, and one nothing knows.
         assert_eq!(Expansion::Controllers, expansion(BLASTER_MASTER_USA));
         assert_eq!(Expansion::Controllers, expansion(0xFFFF_FFF1));

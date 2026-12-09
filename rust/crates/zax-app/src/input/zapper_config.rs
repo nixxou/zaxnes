@@ -37,16 +37,19 @@ pub enum ZapperSlot {
     Mouse,
     /// The mat (Power Pad, Family Trainer): its twelve buttons ([`ZapperAction::Mat`]).
     Mat,
+    /// The Konami Hyper Shot: Run and Jump of two players ([`ZapperAction::Runner`]).
+    KonamiHyperShot,
 }
 
 impl ZapperSlot {
     /// Every one, the Zappers first.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Main,
         Self::Second,
         Self::Paddle,
         Self::Mouse,
         Self::Mat,
+        Self::KonamiHyperShot,
     ];
 
     /// Whether it is a Zapper.
@@ -64,6 +67,7 @@ impl ZapperSlot {
             Self::Paddle => "paddle",
             Self::Mouse => "mouse",
             Self::Mat => "mat",
+            Self::KonamiHyperShot => "konami_hyper_shot",
         }
     }
 
@@ -76,6 +80,7 @@ impl ZapperSlot {
             Self::Paddle => 2,
             Self::Mouse => 3,
             Self::Mat => 4,
+            Self::KonamiHyperShot => 5,
         }
     }
 
@@ -423,6 +428,62 @@ pub enum ZapperAction {
     Button(GunButton),
     /// A button of the mat, 0 for button 1 to 11 for button 12.
     Mat(u8),
+    /// A button of the Konami Hyper Shot ([`RunnerButton`]).
+    Runner(RunnerButton),
+}
+
+/// The four buttons of the Konami Hyper Shot, in the order of their bits on `$4017`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum RunnerButton {
+    /// Player 1's Run.
+    Run1,
+    /// Player 1's Jump.
+    Jump1,
+    /// Player 2's Run.
+    Run2,
+    /// Player 2's Jump.
+    Jump2,
+}
+
+impl RunnerButton {
+    /// Every one, in the order of their bits.
+    pub const ALL: [Self; 4] = [Self::Run1, Self::Jump1, Self::Run2, Self::Jump2];
+
+    /// Its place, which is its bit for the core.
+    #[must_use]
+    pub const fn index(self) -> usize {
+        match self {
+            Self::Run1 => 0,
+            Self::Jump1 => 1,
+            Self::Run2 => 2,
+            Self::Jump2 => 3,
+        }
+    }
+
+    /// The persisted name.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Run1 => "run1",
+            Self::Jump1 => "jump1",
+            Self::Run2 => "run2",
+            Self::Jump2 => "jump2",
+        }
+    }
+
+    /// The player (0 or 1) and the NES button whose press is this button's while the player
+    /// bound it to nothing (owner request): B runs and A jumps, as the box has Run on the
+    /// left, nearer its cord, and Jump on the right.
+    #[must_use]
+    pub const fn default_button(self) -> (usize, crate::input::input_action::InputAction) {
+        use crate::input::input_action::InputAction;
+        match self {
+            Self::Run1 => (0, InputAction::B),
+            Self::Jump1 => (0, InputAction::A),
+            Self::Run2 => (1, InputAction::B),
+            Self::Jump2 => (1, InputAction::A),
+        }
+    }
 }
 
 /// The buttons of a mat.
@@ -430,7 +491,7 @@ pub const MAT_BUTTONS: u8 = 12;
 
 impl ZapperAction {
     /// Every action: the Zapper's two, then the Hyper Shot's buttons.
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 25] = [
         Self::Trigger,
         Self::Offscreen,
         Self::Button(GunButton::Grenade),
@@ -452,6 +513,10 @@ impl ZapperAction {
         Self::Mat(9),
         Self::Mat(10),
         Self::Mat(11),
+        Self::Runner(RunnerButton::Run1),
+        Self::Runner(RunnerButton::Jump1),
+        Self::Runner(RunnerButton::Run2),
+        Self::Runner(RunnerButton::Jump2),
     ];
 }
 
@@ -465,6 +530,9 @@ pub struct ZapperActions {
     pub buttons: [Vec<TriggerBinding>; 7],
     /// The mat's buttons: none until the player gives them.
     pub mat: [Vec<TriggerBinding>; 12],
+    /// The Konami Hyper Shot's buttons, by [`RunnerButton`]: none for the default (the
+    /// players' B and A, [`RunnerButton::default_button`]).
+    pub runner: [Vec<TriggerBinding>; 4],
 }
 
 /// The place of a mat's button in its table.
@@ -515,12 +583,14 @@ impl ZapperActions {
                 // Player one's pad and keys press the gun's buttons too.
                 buttons: Default::default(),
                 mat: Default::default(),
+                runner: Default::default(),
             },
             ModeFamily::Raw => Self {
                 trigger: vec![TriggerBinding::aim_mouse(MOUSE_LEFT)],
                 offscreen: vec![TriggerBinding::aim_mouse(MOUSE_RIGHT)],
                 buttons: Default::default(),
                 mat: Default::default(),
+                runner: Default::default(),
             },
             ModeFamily::Stick => Self {
                 trigger: vec![TriggerBinding::aim_pad(PhysicalControl::trigger(
@@ -531,6 +601,7 @@ impl ZapperActions {
                 ))],
                 buttons: pad_gun_buttons(false, &[PhysicalControl::button(pad::SOUTH)]),
                 mat: Default::default(),
+                runner: Default::default(),
             },
             // The remote's B (its trigger, the left face button held sideways) and A.
             ModeFamily::Remote => Self {
@@ -545,6 +616,7 @@ impl ZapperActions {
                     ],
                 ),
                 mat: Default::default(),
+                runner: Default::default(),
             },
         }
     }
@@ -557,6 +629,7 @@ impl ZapperActions {
             ZapperAction::Offscreen => &self.offscreen,
             ZapperAction::Button(button) => &self.buttons[button.index()],
             ZapperAction::Mat(button) => &self.mat[mat_place(button)],
+            ZapperAction::Runner(button) => &self.runner[button.index()],
         }
     }
 
@@ -566,6 +639,7 @@ impl ZapperActions {
             ZapperAction::Offscreen => &mut self.offscreen,
             ZapperAction::Button(button) => &mut self.buttons[button.index()],
             ZapperAction::Mat(button) => &mut self.mat[mat_place(button)],
+            ZapperAction::Runner(button) => &mut self.runner[button.index()],
         }
     }
 
@@ -588,6 +662,14 @@ impl ZapperActions {
             }
         }
         entry.insert("mat".to_owned(), Value::Object(mat));
+        let mut runner = Map::new();
+        for button in RunnerButton::ALL {
+            let triggers = &self.runner[button.index()];
+            if !triggers.is_empty() {
+                runner.insert(button.key().to_owned(), list(triggers));
+            }
+        }
+        entry.insert("runner".to_owned(), Value::Object(runner));
         Value::Object(entry)
     }
 
@@ -622,11 +704,18 @@ impl ZapperActions {
                 *triggers = list_of(held, &(place + 1).to_string());
             }
         }
+        let mut runner: [Vec<TriggerBinding>; 4] = Default::default();
+        if let Some(held) = node.get("runner") {
+            for button in RunnerButton::ALL {
+                runner[button.index()] = list_of(held, button.key());
+            }
+        }
         node.is_object().then(|| Self {
             trigger: list_of(node, "trigger"),
             offscreen: list_of(node, "offscreen"),
             buttons,
             mat,
+            runner,
         })
     }
 }
@@ -1044,6 +1133,7 @@ impl ZapperConfig {
                 offscreen: list(offscreen, 6),
                 buttons: ZapperActions::defaults(ModeFamily::Stick).buttons,
                 mat: Default::default(),
+                runner: Default::default(),
             });
         }
         config.clamp();

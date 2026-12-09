@@ -455,6 +455,44 @@ pub fn action_rows(config: &ZapperConfig, context: &TagContext<'_>) -> [ActionRo
     })
 }
 
+/// The four buttons of the Konami Hyper Shot `config` holds, with their triggers.
+#[must_use]
+pub fn runner_rows(config: &ZapperConfig, context: &TagContext<'_>) -> Vec<ActionRow> {
+    let actions = config.actions();
+    crate::input::zapper_config::RunnerButton::ALL
+        .into_iter()
+        .map(|button| {
+            let action = ZapperAction::Runner(button);
+            let cells: Vec<TriggerCell> = actions
+                .of(action)
+                .iter()
+                .map(|trigger| TriggerCell {
+                    tag: device_tag(trigger, config, context),
+                    control: control_name(trigger.control),
+                })
+                .collect();
+            ActionRow {
+                action,
+                name: zapper_action_name(action),
+                can_add: cells.len() < MAX_TRIGGERS,
+                cells,
+            }
+        })
+        .collect()
+}
+
+/// What a Konami Hyper Shot button bound to nothing is: "B of player 1".
+#[must_use]
+pub fn runner_default(button: crate::input::zapper_config::RunnerButton) -> String {
+    let (player, action) = button.default_button();
+    let key = if action == crate::input::InputAction::A {
+        "controls.runner.default_a"
+    } else {
+        "controls.runner.default_b"
+    };
+    strings::format(&strings::get(key), &[&(player + 1).to_string()])
+}
+
 /// The twelve buttons of the mat `config` holds, with their triggers.
 #[must_use]
 pub fn mat_rows(config: &ZapperConfig, context: &TagContext<'_>) -> Vec<ActionRow> {

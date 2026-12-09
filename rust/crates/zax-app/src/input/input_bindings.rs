@@ -70,6 +70,8 @@ pub struct InputBindings {
     four_players: FourPlayers,
     /// Lot MIC: how the Famicom's microphone is heard besides its action.
     microphone: super::microphone::MicrophoneConfig,
+    /// Whether the games made for the Konami Hyper Shot get one (else the pads play alone).
+    konami_hyper_shot: bool,
     /// The entries (pad types and signatures) an Auto player takes its pad from, strongest
     /// first; `None` is the default of the device.
     auto_priority: Option<Vec<PriorityEntry>>,
@@ -159,6 +161,7 @@ impl InputBindings {
             sources: std::array::from_fn(|_| PlayerSource::Auto),
             four_players: FourPlayers::Auto,
             microphone: super::microphone::MicrophoneConfig::default(),
+            konami_hyper_shot: true,
             auto_priority: None,
             keyboard_plays_player_one: true,
             pause_on_unplug: true,
@@ -827,6 +830,20 @@ impl InputBindings {
         }
     }
 
+    /// Whether the games made for the Konami Hyper Shot get one.
+    #[must_use]
+    pub const fn konami_hyper_shot(&self) -> bool {
+        self.konami_hyper_shot
+    }
+
+    /// Plugs the Konami Hyper Shot in the games made for it, or not.
+    pub fn set_konami_hyper_shot(&mut self, plugged: bool) {
+        if self.konami_hyper_shot != plugged {
+            self.konami_hyper_shot = plugged;
+            self.structure_revision += 1;
+        }
+    }
+
     /// Whether the game pauses when the pad of a player is unplugged.
     #[must_use]
     pub const fn pause_on_unplug(&self) -> bool {
@@ -1135,6 +1152,7 @@ impl InputBindings {
         self.pause_on_unplug = true;
         self.four_players = FourPlayers::Auto;
         self.microphone = super::microphone::MicrophoneConfig::default();
+        self.konami_hyper_shot = true;
         self.priority_takes_over = true;
         self.pad_lights = true;
         self.player_lights = DEFAULT_PLAYER_LIGHTS;

@@ -1029,11 +1029,21 @@ impl Running {
         let hyper_shot = zapper_ports[1]
             && self.host.expects_hyper_shot()
             && self.source.bindings().zapper(ZapperSlot::Main).hyper_shot;
+        // The Konami Hyper Shot of the games made for it, unless the player keeps the pads.
+        let runner =
+            self.host.expects_konami_hyper_shot() && self.source.bindings().konami_hyper_shot();
         if let Some(session) = self.host.session_mut() {
             session.core_mut().set_hyper_shot(hyper_shot);
+            if !runner {
+                if let Some(ports) = session.core_mut().input_ports_mut() {
+                    ports.set_konami_hyper_shot(None);
+                }
+            }
         }
         let accessory = self.host.game_accessory();
-        if zapper_ports == [false, false] && accessory == crate::emulation::game_ports::Accessory::None
+        if zapper_ports == [false, false]
+            && accessory == crate::emulation::game_ports::Accessory::None
+            && !runner
         {
             if let Some(ports) = self
                 .host
@@ -1077,8 +1087,25 @@ impl Running {
             let gun = bindings.zapper(ZapperSlot::Main);
             snapshot.player_one |= self.host.zapper_aimer.gun_buttons(gun, &frame);
         }
+        // The Konami Hyper Shot: a button bound to nothing is the player's B or A, which then
+        // leaves the pad (owner request: no press counted twice).
+        let runner_buttons = runner.then(|| {
+            let held = self
+                .host
+                .zapper_aimer
+                .runner_buttons(bindings.zapper(ZapperSlot::KonamiHyperShot), &frame);
+            crate::input::accessory_input::runner_word(held, snapshot)
+        });
         // The paddle, the mouse or the mat of the game in play.
-        let (aimer, session) = self.host.aimer_and_session();
+        let (aimer, mut session) = self.host.aimer_and_session();
+        if let (Some(buttons), Some(ports)) = (
+            runner_buttons,
+            session
+                .as_deref_mut()
+                .and_then(|session| session.core_mut().input_ports_mut()),
+        ) {
+            ports.set_konami_hyper_shot(Some(buttons));
+        }
         if let Some(ports) = session.and_then(|session| session.core_mut().input_ports_mut()) {
             crate::input::accessory_input::drive(accessory, bindings, aimer, &frame, ports);
         }

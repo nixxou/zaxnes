@@ -319,7 +319,8 @@ pub fn resolve(inputs: &PortInputs) -> PortPlan {
             | Expansion::FourScore
             | Expansion::FamicomFourPlayers
             | Expansion::RobGyro
-            | Expansion::RobBlock => {
+            | Expansion::RobBlock
+            | Expansion::KonamiHyperShot => {
                 [None, None]
             }
             // A Bandai Hyper Shot is a Zapper as far as the ports go: the host tells the core

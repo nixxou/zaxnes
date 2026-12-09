@@ -228,6 +228,16 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         game_ports::accessory(&inputs, &game_ports::resolve(&inputs))
     }
 
+    /// Whether the game in play is one the game database names a Konami Hyper Shot for.
+    #[must_use]
+    pub fn expects_konami_hyper_shot(&self) -> bool {
+        self.session.is_some()
+            && self
+                .game_ports
+                .crc
+                .is_some_and(|crc| zax_gamedb::expansion(crc) == Expansion::KonamiHyperShot)
+    }
+
     /// Whether the game in play is one the game database names a Bandai Hyper Shot for.
     #[must_use]
     pub fn expects_hyper_shot(&self) -> bool {

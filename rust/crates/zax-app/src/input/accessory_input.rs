@@ -43,6 +43,30 @@ pub fn drive(
     }
 }
 
+/// The Konami Hyper Shot's four bits for the core, from what the player bound (`held`, by
+/// [`super::zapper_config::RunnerButton`]): a button bound to nothing is the B or A of its
+/// player in `snapshot`, which is taken off that player's pad so that the game does not see the
+/// press twice.
+pub fn runner_word(held: [Option<bool>; 4], snapshot: &mut super::InputSnapshot) -> u8 {
+    use super::zapper_config::RunnerButton;
+    let words = [snapshot.player_one, snapshot.player_two];
+    let mut taken = [super::InputAction::NONE; 2];
+    let mut buttons = 0;
+    for button in RunnerButton::ALL {
+        let pressed = held[button.index()].unwrap_or_else(|| {
+            let (player, action) = button.default_button();
+            taken[player] |= action;
+            words[player].contains(action)
+        });
+        if pressed {
+            buttons |= 1 << button.index();
+        }
+    }
+    snapshot.player_one = super::InputAction::from_bits(snapshot.player_one.bits() & !taken[0].bits());
+    snapshot.player_two = super::InputAction::from_bits(snapshot.player_two.bits() & !taken[1].bits());
+    buttons
+}
+
 /// Where the paddle's knob is, 0 to 1, for an aim at `target` in a render target of `size`:
 /// how far across the aim is.
 #[must_use]
@@ -51,5 +75,26 @@ pub fn knob(target: AimTarget, size: [f32; 2]) -> f32 {
         AimTarget::Pointer([x, _]) => (x / size[0].max(1.0)).clamp(0.0, 1.0),
         #[allow(clippy::cast_precision_loss)] // 0 to 255
         AimTarget::Pixel(position) => (position.x as f32 / 255.0).clamp(0.0, 1.0),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::input::{InputAction, InputSnapshot};
+
+    #[test]
+    fn the_hyper_shot_buttons_bound_to_nothing_are_the_players_b_and_a_and_leave_the_pad() {
+        let mut snapshot = InputSnapshot::EMPTY;
+        snapshot.player_one = InputAction::B | InputAction::START;
+        snapshot.player_two = InputAction::A;
+        assert_eq!(0b1001, runner_word([None; 4], &mut snapshot));
+        assert_eq!(InputAction::START, snapshot.player_one);
+        assert!(snapshot.player_two.is_empty());
+        // Player 1's Jump bound elsewhere and held: player 1's A stays on the pad.
+        let mut snapshot = InputSnapshot::EMPTY;
+        snapshot.player_one = InputAction::A;
+        assert_eq!(0b0010, runner_word([None, Some(true), None, None], &mut snapshot));
+        assert_eq!(InputAction::A, snapshot.player_one);
     }
 }

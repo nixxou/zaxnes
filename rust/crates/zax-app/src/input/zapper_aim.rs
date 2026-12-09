@@ -451,6 +451,24 @@ impl ZapperAimer {
         })
     }
 
+    /// The Konami Hyper Shot's buttons as the player bound them, by
+    /// [`super::zapper_config::RunnerButton`]: `None` for a button bound to nothing, which is
+    /// then the player's B or A ([`super::zapper_config::RunnerButton::default_button`]).
+    pub fn runner_buttons(&mut self, config: &ZapperConfig, frame: &AimFrame<'_>) -> [Option<bool>; 4] {
+        use super::zapper_config::RunnerButton;
+        self.with_raw(config, |raw| {
+            let actions = config.actions();
+            RunnerButton::ALL.map(|button| {
+                let triggers = actions.of(ZapperAction::Runner(button));
+                (!triggers.is_empty()).then(|| {
+                    triggers
+                        .iter()
+                        .any(|trigger| trigger_held(trigger, config, frame, raw))
+                })
+            })
+        })
+    }
+
     /// What the mouse accessory moved since the last frame, in whole counts to the right and
     /// downwards, and its buttons (bit 0 left, bit 1 right): the `RawInput` device of `config`,
     /// or the system pointer. `config.speed` scales the movement.
