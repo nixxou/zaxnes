@@ -386,13 +386,7 @@ impl Look<'_> {
 
     /// Whether `layer` is the one held now.
     fn is_active(&self, layer: Modifiers) -> bool {
-        if self.active.is_base() {
-            layer.is_base()
-        } else if self.active.hotkey {
-            layer.hotkey
-        } else {
-            layer.accepts(self.active)
-        }
+        layer_active(self.active, layer)
     }
 }
 
@@ -1300,22 +1294,8 @@ fn draw_mouse(
         shape: Shape::Cross(16.0),
         left: false,
     });
-    let down = match view {
-        MouseView::System => {
-            let io = ui.io();
-            [io.mouse_down[0], io.mouse_down[2], io.mouse_down[1]]
-        }
-        MouseView::Raw(id) => {
-            let buttons = frame.host.zapper_aimer.raw_mice().buttons(id).unwrap_or(0);
-            [buttons & 1 != 0, buttons & 4 != 0, buttons & 2 != 0]
-        }
-    };
-    let value = |control: PhysicalControl| {
-        MOUSE_BUTTONS
-            .iter()
-            .position(|button| assignment_view::mouse_control(*button) == control)
-            .map_or(0.0, |index| if down[index] { 1.0 } else { 0.0 })
-    };
+    let down = mouse_down(ui, frame, view);
+    let value = |control: PhysicalControl| mouse_value(down, control);
     let picture = |p: &Pen<'_, '_>| {
         p.fill([-60.0, -110.0], [60.0, 90.0], BODY, 55.0);
         p.edge([-60.0, -110.0], [60.0, 90.0], BODY_EDGE, 55.0, 2.0);
@@ -1894,6 +1874,10 @@ pub(crate) fn draw_console(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
     }
     wrapped_disabled(ui, &strings::get("assign.console.legend"));
     let mice = mouse_views(frame, &game);
+    let mice_down: Vec<[bool; 3]> = mice
+        .iter()
+        .map(|(view, _)| mouse_down(ui, frame, view))
+        .collect();
     let bindings = frame.input.bindings();
     let keyboard = assignment_view::keyboard(bindings, &game);
     let pads: Vec<(PadView, DeviceLines, String, Vec<Spot>)> = pad_views(frame)
@@ -1947,6 +1931,72 @@ pub(crate) fn draw_console(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
     }
     let shown_players = if game.four_players { 4 } else { 2 };
     let view = assignment_view::console_view(&devices, shown_players);
+    // What reaches the console now (owner report, 2026-12-09: pressing a key lit nothing on
+    // this side): each device kept to its controls held, in the layer held, through the same
+    // view.
+    let hotkey_button = bindings.hotkey_button();
+    let live_keyboard = held_lines(&keyboard, keyboard_held(frame), &|control| {
+        control.is_keyboard()
+            && frame
+                .keyboard
+                .is_some_and(|keyboard| keyboard.is_down(control.code))
+    });
+    let live_pads: Vec<DeviceLines> = pads
+        .iter()
+        .map(|(view, lines, _, _)| {
+            let device = device_of(frame, view);
+            let value =
+                |control: PhysicalControl| device.map_or(0.0, |device| device.value(control));
+            // As the device view: the layer button on a pad with a mapping, or Guide on any.
+            let layer = (view.standard
+                || hotkey_button == crate::input::hotkey::HotkeyButton::Guide)
+                && hotkey_button
+                    .control()
+                    .is_some_and(|control| value(control) > 0.5);
+            let active = if layer {
+                Modifiers::HOTKEY
+            } else {
+                Modifiers::default()
+            };
+            held_lines(lines, active, &|control| value(control) > 0.5)
+        })
+        .collect();
+    let live_mice: Vec<DeviceLines> = mice_down
+        .iter()
+        .zip(&mouse_lines)
+        .map(|(down, (lines, _))| {
+            held_lines(lines, Modifiers::default(), &|control| {
+                mouse_value(*down, control) > 0.5
+            })
+        })
+        .collect();
+    let mut live_devices = vec![assignment_view::ConsoleDevice {
+        name: String::new(),
+        lines: &live_keyboard,
+        label: &key_label,
+    }];
+    for (lines, label) in live_pads.iter().zip(&pad_labels) {
+        live_devices.push(assignment_view::ConsoleDevice {
+            name: String::new(),
+            lines,
+            label: label.as_ref(),
+        });
+    }
+    for lines in &live_mice {
+        live_devices.push(assignment_view::ConsoleDevice {
+            name: String::new(),
+            lines,
+            label: &mouse_label,
+        });
+    }
+    let live = assignment_view::console_view(&live_devices, shown_players);
+    let lit = |lines: Option<&DeviceLines>, control: PhysicalControl| {
+        if lines.is_some_and(|lines| lines.of(control).is_some()) {
+            1.0
+        } else {
+            0.0
+        }
+    };
     let all_lines = view
         .players
         .iter()
@@ -1975,12 +2025,17 @@ pub(crate) fn draw_console(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
                 if !game.nes_reaches(*player) {
                     ui.text_disabled(strings::get("assign.console.port_taken"));
                 }
+                let held = live
+                    .players
+                    .iter()
+                    .find(|(own, _)| own == player)
+                    .map(|(_, lines)| lines);
                 clicked = clicked.take().or(draw_device(
                     ui,
                     &nes_spots(),
                     lines,
                     look,
-                    &|_| 0.0,
+                    &|control| lit(held, control),
                     None,
                     &draw_nes_body,
                 ));
@@ -2042,12 +2097,17 @@ pub(crate) fn draw_console(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
                             left: false,
                         });
                     }
+                    let held = live
+                        .pictures
+                        .iter()
+                        .find(|(own, _)| own == group)
+                        .map(|(_, lines)| lines);
                     clicked = clicked.take().or(draw_device(
                         ui,
                         &spots,
                         lines,
                         look,
-                        &|_| 0.0,
+                        &|control| lit(held, control),
                         None,
                         &body,
                     ));
@@ -3026,4 +3086,89 @@ fn draw_battery(ui: &Ui, device: Option<&dyn GamepadDevice>) {
         .rounding(1.5)
         .build();
     }
+}
+
+/// Whether a line of `layer` acts while `active` is held: the layer alone when nothing is, the
+/// Hotkey layer when it is, else the keyboard layer of exactly those modifiers.
+fn layer_active(active: Modifiers, layer: Modifiers) -> bool {
+    if active.is_base() {
+        layer.is_base()
+    } else if active.hotkey {
+        layer.hotkey
+    } else {
+        layer.accepts(active)
+    }
+}
+
+/// The keyboard modifiers held now, each on its side.
+fn keyboard_held(frame: &UiFrame<'_>) -> Modifiers {
+    let down = |key: Key| {
+        frame
+            .keyboard
+            .is_some_and(|keyboard| keyboard.is_down(key as i32))
+    };
+    let side = |left: Key, right: Key| {
+        if down(left) {
+            Some(Side::Left)
+        } else if down(right) {
+            Some(Side::Right)
+        } else {
+            None
+        }
+    };
+    Modifiers {
+        hotkey: false,
+        control: side(Key::ControlLeft, Key::ControlRight),
+        shift: side(Key::ShiftLeft, Key::ShiftRight),
+        alt: side(Key::AltLeft, Key::AltRight),
+    }
+}
+
+/// A device's lines kept to the controls `down` now and to the layer `active`: what it sends
+/// at this moment.
+fn held_lines(
+    lines: &DeviceLines,
+    active: Modifiers,
+    down: &dyn Fn(PhysicalControl) -> bool,
+) -> DeviceLines {
+    DeviceLines {
+        controls: lines
+            .controls
+            .iter()
+            .filter(|entry| down(entry.control))
+            .map(|entry| ControlLines {
+                control: entry.control,
+                lines: entry
+                    .lines
+                    .iter()
+                    .filter(|line| layer_active(active, line.layer))
+                    .cloned()
+                    .collect(),
+            })
+            .filter(|entry| !entry.lines.is_empty())
+            .collect(),
+        notes: Vec::new(),
+    }
+}
+
+/// The left, middle and right buttons of a mouse, held now.
+fn mouse_down(ui: &Ui, frame: &mut UiFrame<'_>, view: &MouseView) -> [bool; 3] {
+    match view {
+        MouseView::System => {
+            let io = ui.io();
+            [io.mouse_down[0], io.mouse_down[2], io.mouse_down[1]]
+        }
+        MouseView::Raw(id) => {
+            let buttons = frame.host.zapper_aimer.raw_mice().buttons(id).unwrap_or(0);
+            [buttons & 1 != 0, buttons & 4 != 0, buttons & 2 != 0]
+        }
+    }
+}
+
+/// The value of a mouse button "control" ([`assignment_view::mouse_control`]), 0 or 1.
+fn mouse_value(down: [bool; 3], control: PhysicalControl) -> f32 {
+    MOUSE_BUTTONS
+        .iter()
+        .position(|button| assignment_view::mouse_control(*button) == control)
+        .map_or(0.0, |index| if down[index] { 1.0 } else { 0.0 })
 }
