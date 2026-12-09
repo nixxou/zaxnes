@@ -2353,7 +2353,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("barcode.camera.opening", "Opening {0}..."),
     ("barcode.camera.live", "Camera: {0} ({1} x {2})"),
     ("barcode.camera.failed", "{0}: {1}"),
-    ("barcode.camera.hint", "Show a card's bars to the camera; the keyboard still works."),
+    ("barcode.camera.hint", "Show a card's bars in the red frame; the keyboard still works."),
     ("barcode.known.show", "Known cards >>"),
     ("barcode.known.hide", "Known cards <<"),
     ("barcode.known.title", "Known cards"),

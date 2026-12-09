@@ -191,6 +191,21 @@ impl BarcodeWindow {
                 size,
             )
             .build(ui);
+            // The reticle: the card in it is the one read first.
+            let (min, max) = (ui.item_rect_min(), ui.item_rect_max());
+            let [share_x, share_y] = crate::barcode_camera::RETICLE;
+            let (margin_x, margin_y) = (
+                (max[0] - min[0]) * (1.0 - share_x) / 2.0,
+                (max[1] - min[1]) * (1.0 - share_y) / 2.0,
+            );
+            ui.get_window_draw_list()
+                .add_rect(
+                    [min[0] + margin_x, min[1] + margin_y],
+                    [max[0] - margin_x, max[1] - margin_y],
+                    [1.0, 0.25, 0.25, 0.9],
+                )
+                .thickness(2.0)
+                .build();
         }
         ui.text_disabled(strings::get("barcode.camera.hint"));
         ui.separator();

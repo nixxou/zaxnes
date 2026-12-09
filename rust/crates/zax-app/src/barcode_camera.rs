@@ -26,6 +26,10 @@ const PREVIEW_WIDTH: u32 = 480;
 /// The time between two pictures sent for the window.
 const PREVIEW_PERIOD: Duration = Duration::from_millis(66);
 
+/// The frame in the middle of the picture where a card is read first, as parts of its width
+/// and height: with several cards in sight, the one in the frame is the one swiped.
+pub const RETICLE: [f32; 2] = [0.6, 0.4];
+
 /// A card read again within this time is the same swipe.
 const SAME_CARD: Duration = Duration::from_millis(2500);
 
@@ -210,7 +214,10 @@ fn run(index: &CameraIndex, stop: &AtomicBool, sender: &Sender<CameraEvent>) {
                 break;
             }
         }
-        let Some(code) = read_code(luma(&rgb), width, height) else {
+        let luma = luma(&rgb);
+        let Some(code) =
+            read_framed(&luma, width, height).or_else(|| read_code(luma, width, height))
+        else {
             continue;
         };
         let again = last_card
@@ -236,6 +243,28 @@ fn luma(rgb: &[u8]) -> Vec<u8> {
             value
         })
         .collect()
+}
+
+/// The code seen in the [`RETICLE`] of a frame.
+fn read_framed(luma: &[u8], width: u32, height: u32) -> Option<String> {
+    // Fractions of the picture's sides, which are under 2^24: exact as f32, and back.
+    #[allow(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss
+    )]
+    let part = |side: u32, share: f32| (side as f32 * share) as u32;
+    let (framed_width, framed_height) = (part(width, RETICLE[0]), part(height, RETICLE[1]));
+    if framed_width == 0 || framed_height == 0 {
+        return None;
+    }
+    let (left, top) = ((width - framed_width) / 2, (height - framed_height) / 2);
+    let mut framed = Vec::with_capacity((framed_width * framed_height) as usize);
+    for y in top..top + framed_height {
+        let at = (y * width + left) as usize;
+        framed.extend_from_slice(luma.get(at..at + framed_width as usize)?);
+    }
+    read_code(framed, framed_width, framed_height)
 }
 
 /// The EAN-13 or EAN-8 seen in a frame, its digits as printed.
@@ -309,5 +338,44 @@ mod tests {
             Some("4901234567894".to_owned()),
             read_code(picture, width, height)
         );
+    }
+}
+
+#[cfg(test)]
+mod picture_probe {
+    /// A picture given in `ZAXNES_BARCODE_PICTURE` (a binary PGM, grey levels): the codes read on the whole of it,
+    /// then on each cell of a 3 x 3 grid. Prints only; for checking a photo by hand.
+    #[test]
+    #[ignore = "needs a picture"]
+    fn read_a_picture() {
+        let Ok(path) = std::env::var("ZAXNES_BARCODE_PICTURE") else {
+            return;
+        };
+        let file = std::fs::read(path).unwrap();
+        // P5, the width, the height and the depth, then the pixels.
+        let mut fields = file.splitn(5, u8::is_ascii_whitespace);
+        let _magic = fields.next();
+        let mut number = || -> u32 {
+            std::str::from_utf8(fields.next().unwrap())
+                .unwrap()
+                .parse()
+                .unwrap()
+        };
+        let (width, height, _depth) = (number(), number(), number());
+        let luma = file[file.len() - (width * height) as usize..].to_vec();
+        println!("framed: {:?}", super::read_framed(&luma, width, height));
+        println!("whole: {:?}", super::read_code(luma.clone(), width, height));
+        for row in 0..3 {
+            for column in 0..3 {
+                let (x0, y0) = (column * width / 3, row * height / 3);
+                let (w, h) = (width / 3, height / 3);
+                let mut cell = Vec::with_capacity((w * h) as usize);
+                for y in y0..y0 + h {
+                    let at = (y * width + x0) as usize;
+                    cell.extend_from_slice(&luma[at..at + w as usize]);
+                }
+                println!("cell {row},{column}: {:?}", super::read_code(cell, w, h));
+            }
+        }
     }
 }

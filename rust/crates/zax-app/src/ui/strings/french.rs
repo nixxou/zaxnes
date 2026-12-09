@@ -2342,7 +2342,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("barcode.camera.opening", "Ouverture de {0}..."),
     ("barcode.camera.live", "Caméra : {0} ({1} x {2})"),
     ("barcode.camera.failed", "{0} : {1}"),
-    ("barcode.camera.hint", "Montrez les barres d'une carte à la caméra ; le clavier marche toujours."),
+    ("barcode.camera.hint", "Montrez les barres d'une carte dans le cadre rouge ; le clavier marche toujours."),
     ("barcode.known.show", "Cartes connues >>"),
     ("barcode.known.hide", "Cartes connues <<"),
     ("barcode.known.title", "Cartes connues"),
