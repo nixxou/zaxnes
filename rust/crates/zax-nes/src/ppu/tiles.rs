@@ -35,6 +35,9 @@ const MARGIN_ENTRIES: u8 = 0x20;
 /// (their own entries, `0x10` up, here `TINT_ENTRIES` up).
 const TINT_ENTRIES: u8 = 0x30;
 
+/// How many lines below a pixel the Zapper still sees it lit, under Fidelite+.
+const ZAPPER_LIGHT_LINES: i32 = 20;
+
 /// The "asleep" tint of NES colour `colour`: its brightness in grey, the blacks kept.
 const fn asleep_tint(colour: u8) -> u8 {
     if colour & 0x0F >= 0x0D {
@@ -1421,6 +1424,13 @@ impl Ppu2C02 {
         }
 
         if self.scanline <= y {
+            return false;
+        }
+
+        // Fidelite+: the photodiode only sees a pixel for a while after the beam lit it: up to
+        // 20 lines below it (MesenCE, `Zapper.h`; nesdev, "Zapper": light for about 19 to 26
+        // lines). Outside Fidelite+ the frame's whole scan keeps it lit (REQ-CORE-062).
+        if self.fid.fidelity_plus && self.scanline - y > ZAPPER_LIGHT_LINES {
             return false;
         }
 

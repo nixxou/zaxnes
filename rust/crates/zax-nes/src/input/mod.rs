@@ -82,6 +82,10 @@ pub enum Accessory {
     },
 }
 
+/// The Super NES mouse's counts at its two higher sensitivities, by count 0 to 7 (MesenCE,
+/// `SnesMouse.h`).
+const MOUSE_SENSITIVITY: [[u8; 8]; 2] = [[0, 1, 2, 3, 8, 10, 12, 21], [0, 1, 4, 9, 12, 20, 24, 28]];
+
 /// Where each button of a mat, 1 to 12, is in the Power Pad's two registers, by side (FCEUX,
 /// `src/input/powerpad.cpp`): the eight low bits are read on D3, the next four on D4.
 const POWER_PAD_BITS: [[u8; 12]; 2] = [
@@ -131,13 +135,16 @@ pub struct InputPorts {
     /// The accessory plugged, its state as the host gives it and what the strobe latched of
     /// it. Configuration and transient state, outside the savestate like the adapters'.
     accessory: Accessory,
-    /// The paddle's knob (the byte the game reads, 98 at one end and 242 at the other) and its
+    /// The paddle's knob (the byte the game reads, 84 at one end and 244 at the other) and its
     /// button.
     paddle: (u8, bool),
     /// The mouse's movement since the last latch, and its buttons (bit 0 left, bit 1 right).
     mouse: (i32, i32, u8),
     /// The mouse's sensitivity, 0 to 2: a read while the strobe is held moves it on.
     mouse_sensitivity: u8,
+    /// The mouse's direction bits, left and up: they keep the last direction moved, as the real
+    /// mouse's do (MesenCE, `SnesMouse.h`).
+    mouse_directions: (bool, bool),
     /// The buttons held on the mat, button 1 in bit 0.
     mat: u16,
     /// What the strobe latched of the accessory, and how many of its bits were read.
@@ -189,9 +196,10 @@ impl InputPorts {
             konami_hyper_shot: None,
             multitap: Multitap::None,
             accessory: Accessory::None,
-            paddle: (98, false),
+            paddle: (164, false),
             mouse: (0, 0, 0),
             mouse_sensitivity: 0,
+            mouse_directions: (false, false),
             mat: 0,
             accessory_latch: 0,
             accessory_count: 0,
@@ -293,17 +301,18 @@ impl InputPorts {
     }
 
     /// Where the paddle's knob is, 0 at one end of its travel and 1 at the other, and whether
-    /// its button is held. The game reads a byte between 98 and 242 (FCEUX, `arkanoid.cpp`).
+    /// its button is held. The game reads a byte between 84 and 244 (MesenCE and NesHawk, `0x54`
+    /// to `0xF4`; FCEUX's 98 to 242 leaves out both ends).
     pub fn set_paddle(&mut self, position: f32, button: bool) {
         let position = if position.is_finite() {
             position.clamp(0.0, 1.0)
         } else {
             0.5
         };
-        // 0 to 144, within a byte.
+        // 0 to 160, within a byte.
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let travel = (position * 144.0).round() as u8;
-        self.paddle = (98 + travel.min(144), button);
+        let travel = (position * 160.0).round() as u8;
+        self.paddle = (84 + travel.min(160), button);
     }
 
     /// Moves the mouse by `dx` to the right and `dy` downwards, in its own counts, and gives its
@@ -549,15 +558,18 @@ impl InputPorts {
     /// button a zero (FCEUX, `ftrainer.cpp`).
     fn family_trainer_row(&self, side_b: bool) -> u8 {
         let mat = u32::from(self.mat);
-        let row = if self.outputs & 0x01 == 0 {
-            mat >> 8
-        } else if self.outputs & 0x02 == 0 {
-            mat >> 4
-        } else if self.outputs & 0x04 == 0 {
-            mat
-        } else {
-            0
-        };
+        // Every row whose line is low is read at once, their buttons together (MesenCE,
+        // `FamilyMatTrainer.h`; FCEUX reads the first one only).
+        let mut row = 0;
+        if self.outputs & 0x01 == 0 {
+            row |= mat >> 8;
+        }
+        if self.outputs & 0x02 == 0 {
+            row |= mat >> 4;
+        }
+        if self.outputs & 0x04 == 0 {
+            row |= mat;
+        }
         let row = (!row & 0x0F).to_le_bytes()[0];
         if side_b {
             ((row & 0x08) >> 3) | ((row & 0x04) >> 1) | ((row & 0x02) << 1) | ((row & 0x01) << 3)
@@ -591,14 +603,29 @@ impl InputPorts {
         let (dx, dy, buttons) = self.mouse;
         self.mouse = (0, 0, buttons);
         let sensitivity = u32::from(self.mouse_sensitivity);
-        // The sensitivity is the mouse's own speed: half as fast again, then twice as fast.
-        let part = |moved: i32| -> u32 {
-            let length = moved.unsigned_abs();
-            let length = (length + (length * sensitivity) / 2).min(127);
-            length | if moved < 0 { 0x80 } else { 0 }
+        // The direction bits keep the last direction moved.
+        if dx != 0 {
+            self.mouse_directions.0 = dx < 0;
+        }
+        if dy != 0 {
+            self.mouse_directions.1 = dy < 0;
+        }
+        // The sensitivity is the mouse's acceleration: the low and medium settings turn a count
+        // into another by MesenCE's tables (`SnesMouse.h`), counts from 7 on as 7.
+        let part = |moved: i32, negative: bool| -> u32 {
+            let length = moved.unsigned_abs().min(127);
+            let length = match sensitivity {
+                0 => length,
+                level => {
+                    let row = MOUSE_SENSITIVITY[(level as usize - 1).min(1)];
+                    u32::from(row[length.min(7) as usize])
+                }
+            };
+            length | if negative { 0x80 } else { 0 }
         };
         let status = 0x01 | (sensitivity << 4) | (u32::from(buttons) << 6);
-        self.accessory_latch = (status << 16) | (part(dy) << 8) | part(dx);
+        let (left, up) = self.mouse_directions;
+        self.accessory_latch = (status << 16) | (part(dy, up) << 8) | part(dx, left);
         self.accessory_count = 0;
     }
 

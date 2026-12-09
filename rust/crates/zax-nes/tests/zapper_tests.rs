@@ -290,3 +290,26 @@ fn req_core_060_the_position_is_sampled_once_at_the_start_of_each_frame() {
         core.bus().input().zapper_position(1)
     );
 }
+
+/// Fidelite+: the photodiode sees a lit pixel only up to 20 lines after the beam drew it
+/// (MesenCE, nesdev "Zapper"); without it the rest of the frame's scan keeps it lit.
+#[test]
+fn under_fidelity_plus_the_light_fades_twenty_lines_below_the_aim() {
+    for fidelity in [false, true] {
+        let mut fixture = white_sprite_on_black();
+        let core = &mut fixture.core;
+        core.set_fidelity_plus(fidelity);
+        core.run_frame(0);
+        let mut seen = Vec::new();
+        for target in [110, 140] {
+            let mut guard = 0;
+            while core.ppu().scanline() != target && guard < 400_000 {
+                let (cpu, bus) = core.cpu_and_bus_mut();
+                cpu.step(bus);
+                guard += 1;
+            }
+            seen.push(core.ppu().sees_light_at(103, 100));
+        }
+        assert_eq!(vec![true, !fidelity], seen, "fidelity {fidelity}");
+    }
+}

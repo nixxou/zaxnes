@@ -358,7 +358,7 @@ fn the_famicom_adapter_answers_players_three_and_four_on_d1() {
     assert_eq!(1, read(&mut ports, 0, 0x00, false));
 }
 
-/// The Arkanoid paddle: its knob is a byte between 98 and 242, read inverted from its highest
+/// The Arkanoid paddle: its knob is a byte between 84 and 244, read inverted from its highest
 /// bit, on D4 of `$4017` for the NES one and on D1 for the Famicom's, whose button is on
 /// `$4016`.
 #[test]
@@ -373,13 +373,13 @@ fn the_arkanoid_paddle_answers_its_knob_and_its_button() {
     assert_eq!(Accessory::VausNes, ports.accessory());
     ports.set_paddle(0.0, false);
     let bits = strobed(&mut ports, 1, 9);
-    assert_eq!(!98_u8, knob(&bits, 4));
+    assert_eq!(!84_u8, knob(&bits, 4));
     assert!(bits.iter().all(|bit| bit & 0x08 == 0));
     // After its eight bits the knob answers ones.
     assert_eq!(0x10, bits[8] & 0x10);
     ports.set_paddle(1.0, true);
     let bits = strobed(&mut ports, 1, 8);
-    assert_eq!(!242_u8, knob(&bits, 4));
+    assert_eq!(!244_u8, knob(&bits, 4));
     assert!(bits.iter().all(|bit| bit & 0x08 != 0));
     // Port 1 keeps its pad.
     ports.begin_frame(0x0001);
@@ -389,7 +389,7 @@ fn the_arkanoid_paddle_answers_its_knob_and_its_button() {
     ports.set_paddle(0.5, true);
     ports.begin_frame(0x0201);
     let bits = strobed(&mut ports, 1, 8);
-    assert_eq!(!170_u8, knob(&bits, 1));
+    assert_eq!(!164_u8, knob(&bits, 1));
     // Pad 2 is still read beside the knob: its B is the second bit.
     assert_eq!(1, bits[1] & 1);
     // The button, beside pad 1's A.
@@ -411,11 +411,26 @@ fn the_snes_mouse_answers_what_it_moved_since_the_last_latch() {
     ports.move_mouse(2, 0, 0b01);
     // Left button, signature 1; 3 upwards; 7 to the right.
     assert_eq!(0x0041_8307, word(&mut ports));
-    // Nothing moved since: the button alone, held.
-    assert_eq!(0x0041_0000, word(&mut ports));
+    // Nothing moved since: the button alone, held, and the up bit kept from the last move.
+    assert_eq!(0x0041_8000, word(&mut ports));
     ports.move_mouse(-500, 0, 0b10);
-    assert_eq!(0x0081_00FF, word(&mut ports));
+    assert_eq!(0x0081_80FF, word(&mut ports));
     assert_eq!(1, read(&mut ports, 1, 0x00, false));
+    // A read while the strobe is held moves the sensitivity on: count 5 is 10 at the medium one.
+    ports.write(1, 100);
+    read(&mut ports, 1, 0x00, false);
+    ports.write(0, 110);
+    ports.move_mouse(5, 0, 0);
+    let latched = (0..32)
+        .map(|_| read(&mut ports, 1, 0x00, false))
+        .fold(0_u32, |value, bit| (value << 1) | u32::from(bit & 1));
+    ports.write(1, 120);
+    ports.write(0, 130);
+    let word2 = (0..32)
+        .map(|_| read(&mut ports, 1, 0x00, false))
+        .fold(0_u32, |value, bit| (value << 1) | u32::from(bit & 1));
+    let _ = latched;
+    assert_eq!(0x0011_000A, word2 & 0x00FF_00FF);
 }
 
 /// The mats: the Power Pad answers eight buttons on D3 and four on D4 of `$4017`, where each
@@ -443,6 +458,11 @@ fn the_mats_answer_their_twelve_buttons() {
     // Another row: nothing held, four ones.
     ports.write(0b110, 40);
     assert_eq!(0x1E, read(&mut ports, 1, 0x00, false) & 0x1E);
+    // Two rows selected at once are read together: button 2 and button 5.
+    ports.set_mat(0b0001_0010);
+    ports.write(0b001, 45);
+    assert_eq!((!0b0011 & 0x0F) << 1, read(&mut ports, 1, 0x00, false) & 0x1E);
+    ports.set_mat(0b0010);
     // Side B turns the row round.
     ports.set_accessory(Accessory::FamilyTrainer { side_b: true });
     ports.write(0b011, 50);
