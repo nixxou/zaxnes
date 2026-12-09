@@ -1,42 +1,42 @@
 # Ultraman Club: Supokon Fight!! (Datach): the cards of the set, read by retrostuff.org (https://retrostuff.org/2019/03/23/bandai-datach-ultraman-club-spokon-fight-barcodes-for-mame/).
 # Some tried by their author, not all.
-# The pages give no card names: each card is named by its sheet and place in the scans.
+# Card names: puNES (dlgDetachBarcode.cpp, GPL-2), translated from Japanese.
 # code<TAB>name<TAB>what it gives
-0315424322677	Card 1.1	
-0344046250372	Card 1.2	
-0310026276212	Card 1.3	
-0304340013455	Card 1.4	
-0340506071631	Card 1.5	
-0354562352030	Card 1.6	
-0370211242217	Card 1.7	
-0301546152452	Card 1.8	
-0354402330518	Card 1.9	
-0344543150519	Card 2.1	
-0341125655455	Card 2.2	
-0313420753129	Card 2.3	
-0311027362416	Card 2.4	
-0351423042543	Card 2.5	
-0300137370060	Card 2.6	
-0352030276123	Card 2.7	
-0302406330614	Card 2.8	
-0351065350365	Card 2.9	
-0353404234466	Card 3.1	
-0340503173222	Card 3.2	
-0362010212737	Card 3.3	
-0360115332657	Card 3.4	
-0354147246266	Card 3.5	
-0315005265225	Card 3.6	
-0443104216678	Card 3.7	
-0313612255073	Card 3.8	
-0360003131751	Card 3.9	
-0452177111759	Card 4.1	
-0416434374356	Card 4.2	
-0407477371723	Card 4.3	
-0403075341410	Card 4.4	
-0452435231007	Card 4.5	
-0453534350279	Card 4.6	
-0406143256272	Card 4.7	
-0452114250619	Card 4.8	
-0436134251061	Card 4.9	
-0406525340223	Card 5.2	
-0456173047067	Card 5.4	
+0315424322677	Zoffy	Character
+0344046250372	Ultraman Jack	Character
+0310026276212	Ultraman	Character
+0304340013455	Ultraman Taro	Character
+0340506071631	Ultraman Ace	Character
+0354562352030	Ultraman Leo	Character
+0370211242217	Bemstar	Character
+0301546152452	Astra	Character
+0354402330518	Ultraseven	Character
+0344543150519	Seabozu	Character
+0341125655455	Kanegon	Character
+0313420753129	Antlar	Character
+0311027362416	Alien Baltan	Character
+0351423042543	Eleking	Character
+0300137370060	Pestar	Character
+0352030276123	Sea Gorath	Character
+0302406330614	Gomora	Character
+0351065350365	Dada	Character
+0353404234466	Gudon	Character
+0340503173222	Red King	Character
+0362010212737	Takkong	Character
+0360115332657	Sea Mons	Character
+0354147246266	Pigmon	Character
+0315005265225	Zetton	Character
+0443104216678	Woo	Character
+0313612255073	Twin Tail	Character
+0360003131751	Alien Metron	Character
+0452177111759	Gavadon	Item
+0416434374356	Father of Ultra	Item
+0407477371723	Pegila	Item
+0403075341410	Neronga	Item
+0452435231007	Gander	Item
+0453534350279	Miclas	Item
+0406143256272	Skydon	Item
+0452114250619	Pandon	Item
+0436134251061	Enmargo	Item
+0406525340223	Alien Pegassa	Item
+0456173047067	Alien Nackle	Item

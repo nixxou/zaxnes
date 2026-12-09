@@ -1,40 +1,41 @@
 # Dragon Ball Z: Gekitou Tenkaichi Budoukai (Datach): the cards of the set, read by retrostuff.org (https://retrostuff.org/?p=573).
 # Unverified by their author; read with a barcode reader program from scans.
-# The pages give no card names: each card is named by its sheet and place in the scans.
+# Card names: puNES (dlgDetachBarcode.cpp, GPL-2), translated from Japanese. Character stats: read in the game
+# itself (the registration screen after the swipe, Zaxnes headless, 2026-12-10).
 # code<TAB>name<TAB>what it gives
-0020242205254	Card 1.1	
-0000210303212	Card 1.4	
-0022248300117	Card 1.5	
-0022738106373	Card 1.6	
-0020850515295	Card 1.7	
-0088640910255	Card 1.8	
-0062982144233	Card 2.2	
-0088302101212	Card 2.3	
-0048734105257	Card 2.4	
-0000636053258	Card 2.5	
-0002852100013	Card 2.6	
-0088658921113	Card 2.7	
-0000616107230	Card 2.8	
-0068400144373	Card 2.9	
-0040416100376	Card 3.2	
-0044444185152	Card 3.3	
-0122815544019	Card 3.4	
-0062446208037	Card 3.5	
-0004732055154	Card 3.6	
-0120215307258	Card 3.7	
-0040600205054	Card 3.8	
-0020502044333	Card 3.9	
-0162747144253	Card 4.1	
-0120637202254	Card 4.2	
-0162347145254	Card 4.3	
-0120631203219	Card 4.4	
-0140643200013	Card 4.5	
-0120675202216	Card 4.6	
-0140601201052	Card 4.7	
-0162453544057	Card 4.8	
-0140645200059	Card 4.9	
-0162413545018	Card 5.1	
-0162415545016	Card 5.2	
-0162741145218	Card 5.3	
-0120671203255	Card 5.4	
-9210340180138	Special card (prize)	Not in the set; given in a comment of the same page.
+0020242205254	Yamcha	Character: HP 39500, BP 22500, DP 22750
+0000210303212	Tien	Character: HP 36500, BP 22750, DP 23250
+0022248300117	Goku	Character: HP 49500, BP 28250, DP 22750
+0022738106373	Super Saiyan Vegeta	Character: HP 63500, BP 33000, DP 33250
+0020850515295	Chiaotzu	Character: HP 28500, BP 22500, DP 12500
+0088640910255	Krillin	Character: HP 25000, BP 24250, DP 22750
+0062982144233	Super Saiyan Trunks	Character: HP 51500, BP 32500, DP 25000
+0088302101212	Piccolo	Character: HP 55500, BP 24250, DP 22750
+0048734105257	Raditz	Character: HP 55500, BP 21500, DP 22250
+0000636053258	Cell	Character: HP 24500, BP 22750, DP 23250
+0002852100013	Gohan	Character: HP 35500, BP 27750, DP 17500
+0088658921113	Captain Ginyu	Character: HP 45000, BP 16000, DP 22750
+0000616107230	Frieza	Character: HP 35500, BP 22500, DP 33250
+0068400144373	Vegeta	Character: HP 41500, BP 21500, DP 27250
+0040416100376	Android 17	Character: HP 45500, BP 22750, DP 27250
+0044444185152	Zarbon	Character: HP 45500, BP 12500, DP 37250
+0122815544019	Recovery capsule	Item
+0062446208037	Android 18	Character: HP 39500, BP 27250, DP 27250
+0004732055154	Saibaman	Character: HP 14500, BP 12500, DP 22750
+0120215307258	Master Roshi	Item
+0040600205054	Android 19	Character: HP 36500, BP 17500, DP 22250
+0020502044333	Android 16	Character: HP 61500, BP 22500, DP 27750
+0162747144253	Chi-Chi	Item
+0120637202254	Dr. Brief	Item
+0162347145254	Battle Suit	Item
+0120631203219	Korin	Item
+0140643200013	Bulma's mother	Item
+0120675202216	Bubbles	Item
+0140601201052	Bulma	Item
+0162453544057	Ox-King	Item
+0140645200059	Oolong	Item
+0162413545018	Porunga	Item
+0162415545016	Mr. Popo	Item
+0162741145218	Dragon Ball	Item
+0120671203255	King Yemma	Item
+9210340180138	Super Saiyan Goku (special card)	Character: HP 65500, BP 37750, DP 42750
