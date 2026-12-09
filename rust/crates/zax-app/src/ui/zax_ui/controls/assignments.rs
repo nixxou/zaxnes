@@ -1378,6 +1378,8 @@ fn draw_keyboard(
             x += width * unit;
         }
     }
+    // The panel under the keyboard draws on the window's draw list too: imgui lends it once.
+    drop(list);
     ui.separator();
     let mut clicked = None;
     // What the key pointed at does, in full; else the key clicked last; else every key.

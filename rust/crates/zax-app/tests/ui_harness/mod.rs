@@ -267,6 +267,16 @@ impl UiHarness {
             });
     }
 
+    /// The size of the display the interface is drawn on.
+    #[allow(dead_code)] // not every test binary needs it
+    pub fn set_display_size(&mut self, size: [f32; 2]) {
+        self.imgui
+            .get_or_insert_with(ImGuiHarness::new)
+            .context_mut()
+            .io_mut()
+            .display_size = size;
+    }
+
     /// Puts the pointer at `position`, in the coordinates of the window.
     pub fn move_pointer(&mut self, position: [f32; 2]) {
         self.imgui

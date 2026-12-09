@@ -994,3 +994,24 @@ fn a_line_of_the_visualisation_goes_to_where_it_is_set() {
     assert!(harness.ui.controls.reveal.is_none());
     assert!(harness.ui.controls.from_assignments, "the way back stays");
 }
+
+/// A crash the owner met (2026-12-09): the pointer over a line of the key listed under the
+/// "Visualiser" keyboard asked imgui for the window's draw list while the keyboard still held
+/// it. The pointer goes over the whole window, a key pinned.
+#[test]
+fn the_pointer_anywhere_on_the_visualisation_draws_without_a_crash() {
+    let mut harness = harness();
+    harness.ui.open_controls_on(ControlsSection::Assignments);
+    let key = harness.input.bindings().keyboard(0).get_action(InputAction::A);
+    harness.ui.controls.assignments_key = Some(key.code);
+    // Room for the whole section, the list under the keyboard included.
+    harness.set_display_size([1920.0, 1200.0]);
+    harness.draw_frames(2);
+    for y in (0..1200).step_by(12) {
+        for x in (0..1920).step_by(60) {
+            #[allow(clippy::cast_precision_loss)] // small coordinates
+            harness.move_pointer([x as f32, y as f32]);
+            harness.draw();
+        }
+    }
+}
