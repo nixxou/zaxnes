@@ -745,6 +745,8 @@ pub fn uses_raw_devices(config: &ZapperConfig) -> bool {
             .chain(&actions.offscreen)
             .chain(actions.buttons.iter().flatten())
             .chain(actions.mat.iter().flatten())
+            .chain(actions.runner.iter().flatten())
+            .chain(actions.boxes.iter().flatten())
             .any(|trigger| matches!(trigger.device, TriggerDevice::Raw(_)))
 }
 

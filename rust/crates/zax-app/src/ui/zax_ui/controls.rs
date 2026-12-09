@@ -803,6 +803,27 @@ fn draw_type_settings(
             .input
             .edit(|bindings, _, _| bindings.set_left_stick_dpad(pad_type, left_stick));
     }
+    // The option a line of the "Visualiser" section was set by, shown a moment.
+    if model
+        .reveal
+        .as_ref()
+        .is_some_and(|reveal| !reveal.tab_pending && reveal.is_left_stick())
+    {
+        let min = ui.item_rect_min();
+        let max = ui.item_rect_max();
+        ui.get_window_draw_list()
+            .add_rect(
+                [min[0] - 3.0, min[1] - 2.0],
+                [max[0] + 3.0, max[1] + 2.0],
+                REVEAL_ROW,
+            )
+            .thickness(2.0)
+            .rounding(3.0)
+            .build();
+        if model.take_reveal_scroll() {
+            ui.set_scroll_here_y_with_ratio(0.5);
+        }
+    }
     drop(disabled);
 }
 

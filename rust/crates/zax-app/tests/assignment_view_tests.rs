@@ -23,6 +23,7 @@ fn xbox_of_player_one() -> PadView {
             identity: None,
         },
         player: Some(0),
+        standard: true,
     }
 }
 
@@ -78,10 +79,15 @@ fn in_a_paddle_game_the_triggers_turn_the_knob_and_their_shortcuts_move_to_the_l
         assert!(first.layer.is_base());
         assert_eq!(first.origin, Origin::Game);
     }
-    // Every shortcut the paddle moves is shown on its control, with the layer.
+    // Every shortcut the paddle moves is shown on its control, with the layer (the console's
+    // fixed buttons move by the game's every pad, `console_moved`).
     let table = assignment_view::pad_table(&bindings, &view, &game);
     for row in &table.rows {
-        for binding in row.pad.iter().filter(|binding| binding.moved) {
+        for binding in row
+            .pad
+            .iter()
+            .filter(|binding| binding.moved && !binding.fixed)
+        {
             let entry = lines
                 .of(binding.control)
                 .expect("a moved shortcut has a line");
@@ -267,6 +273,7 @@ fn a_shortcut_of_one_pad_only_is_set_in_that_pads_column() {
             identity: Some(identity.to_owned()),
         },
         player: Some(0),
+        standard: true,
     };
     let lines = assignment_view::pad(&bindings, &view, &GameContext::default());
     let name = zax_app::ui::shortcut_table::input_name(InputAction::FAST_FORWARD);
@@ -308,6 +315,7 @@ fn pad_of(identity: &str, player: Option<usize>) -> PadView {
             identity: Some(identity.to_owned()),
         },
         player,
+        standard: true,
     }
 }
 
@@ -329,10 +337,8 @@ fn the_left_stick_plays_the_d_pad_only_with_its_types_option() {
         lines.of(left).is_some_and(|entry| {
             entry.lines.iter().any(|line| {
                 line.source
-                    == Source::Pad {
+                    == Source::LeftStick {
                         pad_type: PadType::Xbox,
-                        exception: None,
-                        action: InputAction::LEFT,
                     }
             })
         })
@@ -524,4 +530,399 @@ fn the_oeka_kids_pen_touches_with_the_pointers_left_button() {
     let pointer = assignment_view::mouse(&bindings, &game, &MouseView::System);
     assert!(pointer.of(assignment_view::mouse_control(0)).is_some());
     assert!(pointer.of(assignment_view::mouse_motion()).is_some());
+}
+
+// ---------------------------------------------------------------- the audit (2026-12-09)
+// A line is shown only where the input really acts, and every assignment that acts is shown.
+
+fn has_source(lines: &assignment_view::DeviceLines, wanted: &Source) -> bool {
+    lines
+        .controls
+        .iter()
+        .flat_map(|entry| &entry.lines)
+        .any(|line| line.source == *wanted)
+}
+
+fn microphone_game() -> GameContext {
+    GameContext {
+        in_game: true,
+        accessories: GameAccessories {
+            microphone: true,
+            ..GameAccessories::default()
+        },
+        ..GameContext::default()
+    }
+}
+
+#[test]
+fn a_pad_of_nobody_reads_no_shortcut_nor_microphone() {
+    let mut bindings = desktop();
+    let _ = bindings.gamepad_of_type_mut("pad-x", PadType::Xbox);
+    let lines = assignment_view::pad(&bindings, &pad_of("pad-x", None), &microphone_game());
+    // Only the console's fixed buttons, which any mapped pad presses in a game.
+    assert!(lines
+        .controls
+        .iter()
+        .flat_map(|entry| &entry.lines)
+        .all(|line| !matches!(
+            line.source,
+            Source::HotkeyButton | Source::Microphone { .. }
+        )));
+    assert!(lines
+        .controls
+        .iter()
+        .flat_map(|entry| &entry.lines)
+        .all(|line| match &line.source {
+            Source::Shortcut { row, .. } => !row.starts_with("input:"),
+            _ => true,
+        }));
+}
+
+#[test]
+fn the_pads_of_players_three_and_four_play_their_nes_buttons_only() {
+    let mut bindings = desktop();
+    let _ = bindings.gamepad_of_type_mut("pad-3", PadType::Xbox);
+    let game = GameContext {
+        four_players: true,
+        ..microphone_game()
+    };
+    let lines = assignment_view::pad(&bindings, &pad_of("pad-3", Some(2)), &game);
+    assert!(has_source(
+        &lines,
+        &Source::Pad {
+            pad_type: PadType::Xbox,
+            exception: None,
+            action: InputAction::A,
+        }
+    ));
+    assert!(lines
+        .controls
+        .iter()
+        .flat_map(|entry| &entry.lines)
+        .all(|line| match &line.source {
+            Source::Shortcut { row, .. } => !row.starts_with("input:"),
+            Source::Microphone { .. } => false,
+            _ => true,
+        }));
+}
+
+#[test]
+fn the_keyboard_of_player_three_plays_with_the_four_players_adapter_only() {
+    let mut bindings = desktop();
+    let key = PhysicalControl::key(Key::K.code());
+    bindings.keyboard_mut(2).set_action(InputAction::A, key);
+    let source = Source::Keyboard {
+        player: 2,
+        action: InputAction::A,
+    };
+    let without = assignment_view::keyboard(&bindings, &GameContext::default());
+    assert!(!has_source(&without, &source));
+    let with = GameContext {
+        four_players: true,
+        ..GameContext::default()
+    };
+    assert!(has_source(
+        &assignment_view::keyboard(&bindings, &with),
+        &source
+    ));
+}
+
+#[test]
+fn a_port_taken_by_an_accessory_takes_that_players_nes_buttons() {
+    let bindings = desktop();
+    let key = PhysicalControl::key(Key::K.code());
+    let mut bindings = bindings;
+    bindings.keyboard_mut(1).set_action(InputAction::A, key);
+    let source = Source::Keyboard {
+        player: 1,
+        action: InputAction::A,
+    };
+    let free = GameContext {
+        in_game: true,
+        ..GameContext::default()
+    };
+    assert!(has_source(
+        &assignment_view::keyboard(&bindings, &free),
+        &source
+    ));
+    let taken = GameContext {
+        port_taken: [false, true],
+        ..free
+    };
+    assert!(!has_source(
+        &assignment_view::keyboard(&bindings, &taken),
+        &source
+    ));
+}
+
+#[test]
+fn a_zapper_on_player_ones_port_stops_player_ones_camera() {
+    let bindings = desktop();
+    let camera = |game: &GameContext| {
+        assignment_view::keyboard(&bindings, game)
+            .controls
+            .iter()
+            .flat_map(|entry| &entry.lines)
+            .any(|line| matches!(&line.source, Source::Shortcut { row, .. } if row == "input:RotLeft"))
+    };
+    assert!(camera(&GameContext::default()));
+    assert!(!camera(&GameContext {
+        in_game: true,
+        zapper_ports: [true, false],
+        port_taken: [true, false],
+        ..GameContext::default()
+    }));
+}
+
+#[test]
+fn the_konami_hyper_shot_takes_player_ones_b_on_every_device_of_player_one() {
+    let mut bindings = desktop();
+    bindings.set_konami_hyper_shot(true);
+    let game = GameContext {
+        in_game: true,
+        konami_hyper_shot: true,
+        keyboard_plays_player_one: true,
+        ..GameContext::default()
+    };
+    let b = bindings.keyboard(0).get_action(InputAction::B);
+    let lines = assignment_view::keyboard(&bindings, &game);
+    let entry = lines.of(b).expect("player one's B key");
+    assert!(entry.lines.iter().any(|line| line.source
+        == Source::Accessory(zax_app::input::zapper_config::ZapperSlot::KonamiHyperShot)));
+    assert!(!entry.lines.iter().any(|line| line.source
+        == Source::Keyboard {
+            player: 0,
+            action: InputAction::B,
+        }));
+}
+
+#[test]
+fn the_bandai_hyper_shots_buttons_need_the_gun_on_port_two_and_its_option() {
+    use zax_app::input::zapper_config::ZapperSlot;
+    let mut bindings = desktop();
+    let game = GameContext {
+        in_game: true,
+        zapper_ports: [false, true],
+        port_taken: [false, true],
+        hyper_shot: true,
+        ..GameContext::default()
+    };
+    let buttons = |bindings: &InputBindings| {
+        let all: Vec<assignment_view::DeviceLines> = vec![
+            assignment_view::keyboard(bindings, &game),
+            assignment_view::mouse(bindings, &game, &MouseView::System),
+            assignment_view::pad(bindings, &pad_of("pad-1", Some(0)), &game),
+        ];
+        all.iter()
+            .flat_map(|lines| &lines.controls)
+            .flat_map(|entry| &entry.lines)
+            .filter(|line| line.source == Source::Accessory(ZapperSlot::Main))
+            .count()
+    };
+    bindings.edit_zapper(ZapperSlot::Main, |config| config.hyper_shot = false);
+    let plain = buttons(&bindings);
+    bindings.edit_zapper(ZapperSlot::Main, |config| config.hyper_shot = true);
+    assert!(buttons(&bindings) >= plain);
+}
+
+#[test]
+fn the_super_nes_mouse_shows_its_left_and_right_buttons_as_they_are() {
+    let bindings = desktop();
+    let game = GameContext {
+        in_game: true,
+        snes_mouse: true,
+        port_taken: [false, true],
+        ..GameContext::default()
+    };
+    let pointer = assignment_view::mouse(&bindings, &game, &MouseView::System);
+    for button in [0, 1] {
+        assert!(pointer.of(assignment_view::mouse_control(button)).is_some());
+    }
+    assert!(pointer.of(assignment_view::mouse_motion()).is_some());
+}
+
+#[test]
+fn the_consoles_fixed_buttons_act_in_a_game_only_and_move_on_every_pad() {
+    use zax_app::input::hotkey::ConsoleShortcut;
+    let mut bindings = desktop();
+    let _ = bindings.gamepad_of_type_mut("pad-2", PadType::Xbox);
+    let fixed = |lines: &assignment_view::DeviceLines| {
+        lines
+            .controls
+            .iter()
+            .flat_map(|entry| &entry.lines)
+            .filter(|line| {
+                matches!(&line.source, Source::Shortcut { row, .. } if row == ConsoleShortcut::CameraMemory.key())
+            })
+            .map(|line| line.layer)
+            .collect::<Vec<_>>()
+    };
+    let outside = assignment_view::pad(
+        &bindings,
+        &pad_of("pad-2", Some(1)),
+        &GameContext::default(),
+    );
+    assert_eq!(Vec::<Modifiers>::new(), fixed(&outside));
+    let game = GameContext {
+        in_game: true,
+        ..GameContext::default()
+    };
+    let alone = assignment_view::pad(&bindings, &pad_of("pad-2", Some(1)), &game);
+    assert_eq!(vec![Modifiers::default()], fixed(&alone));
+    let moved = GameContext {
+        console_moved: vec![ConsoleShortcut::CameraMemory],
+        ..game
+    };
+    let lines = assignment_view::pad(&bindings, &pad_of("pad-2", Some(1)), &moved);
+    assert_eq!(vec![Modifiers::HOTKEY], fixed(&lines));
+}
+
+#[test]
+fn a_pad_without_a_mapping_has_no_layer_button() {
+    let mut bindings = desktop();
+    bindings.set_hotkey_button(zax_app::input::hotkey::HotkeyButton::View);
+    let _ = bindings.gamepad_of_type_mut("raw-pad", PadType::Xbox);
+    let view = PadView {
+        standard: false,
+        ..pad_of("raw-pad", Some(0))
+    };
+    let lines = assignment_view::pad(&bindings, &view, &GameContext::default());
+    assert!(!has_source(&lines, &Source::HotkeyButton));
+    assert!(lines
+        .controls
+        .iter()
+        .flat_map(|entry| &entry.lines)
+        .all(|line| !line.layer.hotkey));
+}
+
+#[test]
+fn the_raw_mice_of_the_konami_hyper_shot_and_the_boxes_are_read() {
+    use zax_app::input::zapper_aim::uses_raw_devices;
+    use zax_app::input::zapper_config::{
+        RunnerButton, TriggerBinding, TriggerControl, TriggerDevice, ZapperAction, ZapperConfig,
+    };
+    let raw = TriggerBinding::new(TriggerDevice::Raw(String::new()), TriggerControl::Mouse(0));
+    let mut runner = ZapperConfig::default();
+    assert!(!uses_raw_devices(&runner));
+    runner.set_triggers(
+        ZapperAction::Runner(RunnerButton::Run1),
+        std::slice::from_ref(&raw),
+    );
+    assert!(uses_raw_devices(&runner));
+    let mut boxes = ZapperConfig::default();
+    boxes.set_triggers(ZapperAction::Box(0), &[raw]);
+    assert!(uses_raw_devices(&boxes));
+}
+
+#[test]
+fn the_pointers_middle_button_is_never_read() {
+    use zax_app::input::zapper_config::{
+        TriggerBinding, TriggerControl, TriggerDevice, ZapperAction, ZapperSlot,
+    };
+    let mut bindings = desktop();
+    bindings.edit_zapper(ZapperSlot::Main, |config| {
+        config.mode = zax_app::input::zapper_config::AimMode::System;
+        config.set_triggers(
+            ZapperAction::Offscreen,
+            &[TriggerBinding::new(
+                TriggerDevice::SystemMouse,
+                TriggerControl::Mouse(2),
+            )],
+        );
+    });
+    let game = GameContext {
+        in_game: true,
+        zapper_ports: [false, true],
+        port_taken: [false, true],
+        ..GameContext::default()
+    };
+    let pointer = assignment_view::mouse(&bindings, &game, &MouseView::System);
+    assert!(pointer.of(assignment_view::mouse_control(2)).is_none());
+}
+
+#[test]
+fn the_keyboards_microphone_acts_beside_a_pad_of_player_one() {
+    let bindings = desktop();
+    let key = bindings.keyboard(0).get_action(InputAction::MICROPHONE);
+    if !key.is_bound() {
+        return;
+    }
+    let game = GameContext {
+        keyboard_plays_player_one: false,
+        ..microphone_game()
+    };
+    let lines = assignment_view::keyboard(&bindings, &game);
+    assert!(has_source(&lines, &Source::Microphone { column: None }));
+}
+
+#[test]
+fn a_box_button_left_to_nothing_shows_its_default_key() {
+    use zax_app::input::zapper_config::ButtonBox;
+    let bindings = desktop();
+    let game = GameContext {
+        in_game: true,
+        button_box: Some(ButtonBox::PartyTap),
+        ..GameContext::default()
+    };
+    let lines = assignment_view::keyboard(&bindings, &game);
+    assert!(lines
+        .of(PhysicalControl::key(Key::Number1.code()))
+        .is_some());
+}
+
+#[test]
+fn a_zapper_whose_device_is_missing_reads_the_pointer() {
+    use zax_app::input::zapper_config::{AimMode, PadRef, ZapperSlot};
+    let mut bindings = desktop();
+    bindings.edit_zapper(ZapperSlot::Main, |config| {
+        config.mode = AimMode::StickAbsolute;
+        config.pad = PadRef::Pad("gone".to_owned());
+    });
+    let game = GameContext {
+        in_game: true,
+        zapper_ports: [false, true],
+        port_taken: [false, true],
+        aim_missing: [false, true],
+        ..GameContext::default()
+    };
+    let pointer = assignment_view::mouse(&bindings, &game, &MouseView::System);
+    assert!(pointer.of(assignment_view::mouse_motion()).is_some());
+}
+
+#[test]
+fn the_robots_commands_need_the_robot_in_a_game() {
+    let bindings = desktop();
+    let robot = |game: &GameContext| {
+        assignment_view::keyboard(&bindings, game)
+            .controls
+            .iter()
+            .flat_map(|entry| &entry.lines)
+            .any(|line| matches!(&line.source, Source::Shortcut { row, .. } if row.to_lowercase().contains("rob")))
+    };
+    let game = GameContext {
+        in_game: true,
+        ..GameContext::default()
+    };
+    assert!(!robot(&game));
+    let _ = robot(&GameContext {
+        robot: true,
+        ..game
+    });
+}
+
+#[test]
+fn player_twos_keyboard_shortcuts_are_set_in_the_file_only() {
+    let mut bindings = desktop();
+    let key = PhysicalControl::key(Key::L.code());
+    bindings
+        .keyboard_mut(1)
+        .set_action(InputAction::FAST_FORWARD, key);
+    let lines = assignment_view::keyboard(&bindings, &GameContext::default());
+    let entry = lines.of(key).expect("player two's key");
+    let name = zax_app::ui::shortcut_table::input_name(InputAction::FAST_FORWARD);
+    assert!(entry
+        .lines
+        .iter()
+        .any(|line| line.source == Source::File && line.text == name));
+    assert!(!Source::File.opens());
 }

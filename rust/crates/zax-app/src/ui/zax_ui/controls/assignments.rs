@@ -137,12 +137,36 @@ pub(crate) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
     }
 }
 
-fn game_context(frame: &UiFrame<'_>) -> GameContext {
+fn game_context(frame: &mut UiFrame<'_>) -> GameContext {
+    use crate::emulation::commands::{Command, CommandArgs};
+    use crate::input::zapper_aim::AimDevice;
+    let zapper_ports = frame.host.zapper_ports();
+    // The pads of players 1 and 2 the Zappers aim with (`sample_zappers`).
+    let player_pads: [Option<String>; 2] = [0, 1].map(|player| {
+        frame
+            .input
+            .pads()
+            .device(frame.hub, player)
+            .map(|device| device.identity().to_owned())
+    });
+    let mut aim_missing = [false; 2];
+    for port in (0..2).filter(|port| zapper_ports[*port]) {
+        let config = frame
+            .input
+            .bindings()
+            .zapper_of_port(port, zapper_ports)
+            .clone();
+        aim_missing[port] = frame.host.zapper_aimer.aim_device(
+            &config,
+            frame.hub,
+            [player_pads[0].as_deref(), player_pads[1].as_deref()],
+        ) == AimDevice::Missing;
+    }
     let host = &frame.host;
     let accessory = host.game_accessory();
     GameContext {
         in_game: host.current_rom_path().is_some(),
-        zapper_ports: host.zapper_ports(),
+        zapper_ports,
         accessories: GameAccessories {
             microphone: host.microphone_game(),
             pachinko: host.expects_pachinko(),
@@ -167,6 +191,24 @@ fn game_context(frame: &UiFrame<'_>) -> GameContext {
         tablet: host.expects_tablet(),
         keyboard_plays_player_one: frame.input.bindings().keyboard_plays_player_one()
             || frame.input.pads().device(frame.hub, 0).is_none(),
+        four_players: frame.input.four_players,
+        // A Zapper carries its own byte; these accessories replace port 2 whole
+        // (`InputPorts::read`).
+        port_taken: [
+            zapper_ports[0],
+            zapper_ports[1]
+                || matches!(
+                    accessory,
+                    Accessory::VausNes | Accessory::SnesMouse | Accessory::PowerPad { .. }
+                ),
+        ],
+        aim_missing,
+        console_moved: crate::input::hotkey::ConsoleShortcut::ALL
+            .into_iter()
+            .filter(|shortcut| frame.input.console_button_moved(*shortcut))
+            .collect(),
+        robot: host.can_execute(Command::ToggleRobotCamera, &CommandArgs::default()),
+        editor: host.can_execute(Command::CopyAgentPrompt, &CommandArgs::default()),
     }
 }
 
@@ -208,10 +250,17 @@ fn pad_views(frame: &UiFrame<'_>) -> Vec<PadView> {
         }
         views.push(PadView {
             column: Column {
-                pad_type: device.pad_type(),
+                // The type the bindings keep for the pad, fixed when it was first seen: its
+                // exceptions are measured against that one.
+                pad_type: frame
+                    .input
+                    .bindings()
+                    .pad_type_of(device.identity())
+                    .unwrap_or_else(|| device.pad_type()),
                 identity: Some(device.identity().to_owned()),
             },
             player: frame.input.pads().player_of(frame.hub, device.identity()),
+            standard: device.is_standard(),
         });
     }
     views
@@ -662,10 +711,13 @@ fn draw_pad(
         ..look
     };
     let wii = view.column.pad_type == PadType::WiiRemote;
+    // A pad without a mapping has raw codes, not the standard pad's places: listed only.
     let spots = if wii {
         wii_spots()
-    } else {
+    } else if view.standard {
         pad_spots(view.column.pad_type)
+    } else {
+        Vec::new()
     };
     let picture = |list: &DrawListMut<'_>, centre: [f32; 2]| {
         if wii {
@@ -674,15 +726,42 @@ fn draw_pad(
             draw_pad_body(list, centre);
         }
     };
-    draw_device(
-        ui,
-        &spots,
-        lines,
-        look,
-        &|control| value(control),
-        layer_control,
-        &picture,
-    )
+    let mut clicked = if spots.is_empty() {
+        None
+    } else {
+        draw_device(
+            ui,
+            &spots,
+            lines,
+            look,
+            &|control| value(control),
+            layer_control,
+            &picture,
+        )
+    };
+    // The controls no place of the picture stands for, listed under it.
+    let placed: Vec<PhysicalControl> = spots
+        .iter()
+        .flat_map(|spot| spot.controls.iter().map(|control| control.plain()))
+        .collect();
+    let others: Vec<&ControlLines> = lines
+        .controls
+        .iter()
+        .filter(|entry| !placed.contains(&entry.control))
+        .collect();
+    if !others.is_empty() {
+        ui.separator();
+        ui.text(strings::get("assign.other_controls"));
+        for entry in others {
+            ui.text_colored(TEXT, labels::of(entry.control));
+            ui.indent();
+            for line in &entry.lines {
+                clicked = clicked.take().or(draw_text_line(ui, line, look));
+            }
+            ui.unindent();
+        }
+    }
+    clicked
 }
 
 fn draw_pad_body(list: &DrawListMut<'_>, c: [f32; 2]) {
@@ -832,7 +911,7 @@ fn draw_device(
                     .rounding(3.0)
                     .build();
                 ui.tooltip_text(go_text(&line.source));
-                if ui.is_mouse_clicked(imgui::MouseButton::Left) {
+                if line.source.opens() && ui.is_mouse_clicked(imgui::MouseButton::Left) {
                     clicked = Some(line.source.clone());
                 }
             }
@@ -908,11 +987,22 @@ fn source_text(source: &Source) -> String {
                 place
             }
         }
+        Source::LeftStick { pad_type } => strings::format(
+            &strings::get("assign.from.left_stick"),
+            &[
+                &section(ControlsSection::Pads),
+                &crate::ui::controls::pad_type_name(*pad_type),
+            ],
+        ),
+        Source::File => strings::get("assign.from.file"),
     }
 }
 
 /// The tooltip of a line: where it is set, and that a click goes there.
 fn go_text(source: &Source) -> String {
+    if !source.opens() {
+        return strings::get("assign.file_only");
+    }
     strings::format(&strings::get("assign.go"), &[&source_text(source)])
 }
 
@@ -1465,7 +1555,7 @@ fn draw_text_line(ui: &Ui, line: &Line, look: Look<'_>) -> Option<Source> {
             .rounding(3.0)
             .build();
         ui.tooltip_text(go_text(&line.source));
-        if ui.is_mouse_clicked(imgui::MouseButton::Left) {
+        if line.source.opens() && ui.is_mouse_clicked(imgui::MouseButton::Left) {
             return Some(line.source.clone());
         }
     }

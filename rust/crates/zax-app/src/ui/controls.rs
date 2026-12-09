@@ -906,9 +906,17 @@ impl Reveal {
     pub fn pad_tab(&self) -> Option<PadTab> {
         match &self.source {
             Source::Keyboard { .. } => Some(PadTab::Keyboard),
-            Source::Pad { pad_type, .. } => Some(PadTab::Type(*pad_type)),
+            Source::Pad { pad_type, .. } | Source::LeftStick { pad_type } => {
+                Some(PadTab::Type(*pad_type))
+            }
             _ => None,
         }
+    }
+
+    /// Whether it shows the left stick option of a pad type.
+    #[must_use]
+    pub const fn is_left_stick(&self) -> bool {
+        matches!(self.source, Source::LeftStick { .. })
     }
 
     /// Whether it is on the accessories' tab of `slot`; `None` stands for the microphone's.
@@ -932,7 +940,7 @@ pub struct ControlsModel {
     pub pad_tab: Option<PadTab>,
     /// What the settings of that tab apply to.
     pub scope: PadScope,
-    /// Whose keyboard set the keyboard tab edits, 0 or 1.
+    /// Whose keyboard set the keyboard tab edits, players 1 to 4 (0 to 3).
     pub keyboard_player: usize,
     /// The device under test in the device table: its kind and what tells it apart.
     pub tested: Option<(DeviceKind, String)>,
@@ -1006,8 +1014,12 @@ impl ControlsModel {
     /// row highlighted a moment, and a way back.
     pub fn reveal(&mut self, source: Source) {
         let section = match &source {
+            // Set nowhere in the window: nothing to show.
+            Source::File => return,
             Source::Shortcut { .. } | Source::HotkeyButton => ControlsSection::Shortcuts,
-            Source::Keyboard { .. } | Source::Pad { .. } => ControlsSection::Pads,
+            Source::Keyboard { .. } | Source::Pad { .. } | Source::LeftStick { .. } => {
+                ControlsSection::Pads
+            }
             Source::Accessory(_) | Source::Microphone { .. } => ControlsSection::Accessories,
         };
         self.go_to(section);
@@ -1039,7 +1051,12 @@ impl ControlsModel {
                     self.shortcut_column = Some(column.clone());
                 }
             }
-            Source::HotkeyButton => {}
+            // The option is the type's, for every pad of it.
+            Source::LeftStick { pad_type } => {
+                self.select_tab(PadTab::Type(*pad_type));
+                self.select_scope(PadScope::EveryPad);
+            }
+            Source::HotkeyButton | Source::File => {}
         }
         self.from_assignments = true;
         // Only the pad keys and the accessories have a tab to choose.
