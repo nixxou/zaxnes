@@ -503,6 +503,7 @@ fn draw_mat(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
 /// The paddle's tab (owner request, 2026-12-09): what turns the knob, one of three (player
 /// one's L2 and R2, an axis of a chosen pad or joystick, a chosen `RawInput` mouse) with only
 /// that source's settings, then its button.
+#[allow(clippy::too_many_lines)] // one block per source, each short
 fn draw_paddle(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     use crate::input::paddle::{knob_of_axis, KnobSource, RAW_SPEED_RANGE, SPEED_RANGE};
     use crate::input::zapper_config::axis_value;

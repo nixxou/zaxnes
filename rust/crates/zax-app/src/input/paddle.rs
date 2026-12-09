@@ -134,7 +134,7 @@ pub fn taken_controls(config: &PaddleConfig, player: Option<usize>) -> Vec<Physi
 pub fn knob_of_axis(value: f32, invert: bool) -> f32 {
     let value = if invert { -value } else { value };
     if value.is_finite() {
-        ((value + 1.0) / 2.0).clamp(0.0, 1.0)
+        f32::midpoint(value, 1.0).clamp(0.0, 1.0)
     } else {
         0.5
     }
