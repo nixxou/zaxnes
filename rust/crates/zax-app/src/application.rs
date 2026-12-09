@@ -610,8 +610,8 @@ impl Running {
         if steer_robot(&mut self.ui, &snapshot, &mut self.state) {
             snapshot.pointer_over_ui = true;
         }
-        // R3, when nothing else uses it, gives the camera's controls to the robot and back.
-        if self.source.free_right_stick_pressed() && self.host.game_rob().is_some() {
+        // L3, when nothing else uses it, gives the camera's controls to the robot and back.
+        if self.source.free_left_stick_pressed() && self.host.game_rob().is_some() {
             self.host
                 .enqueue(Command::ToggleRobotCamera, CommandArgs::default());
         }
