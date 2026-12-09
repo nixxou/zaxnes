@@ -2281,4 +2281,8 @@ and BizHawk (`DatachBarcode.cs`, from Nestopia), read and not copied.
   `SUNSOFT`); MesenCE times its bits on the CPU clock instead and may send other bytes; not
   compared, MesenCE's source is not here. An EAN-8 is left-padded with zeros to 13 digits
   (approximation).
-- **BC5** Both readers are transient: a swipe in progress is outside the savestate.
+- **BC5** Both readers are transient: a swipe in progress is outside the savestate. The Datach's
+  place in the card comes from the CPU cycle counter (as Mesen 2), so a restore puts it back; the
+  Barcode Battler's read-driven protocol is saved with the run-ahead's real frame and restored
+  with it (run-ahead is on by default: without this a card was consumed by the frames run ahead
+  and never read, owner report 2026-12-09).

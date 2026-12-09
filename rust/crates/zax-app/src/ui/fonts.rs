@@ -218,6 +218,7 @@ mod controls_glyph_tests {
                 if !key.starts_with("controls.")
                     && !key.starts_with("notice.")
                     && !key.starts_with("assign.")
+                    && !key.starts_with("barcode.")
                 {
                     continue;
                 }

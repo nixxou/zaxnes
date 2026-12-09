@@ -181,55 +181,60 @@ pub fn modules(digits: &[u8]) -> Vec<u8> {
 }
 
 /// The Datach's reader: the modules of the card being swiped, one per
-/// [`DATACH_CYCLES_PER_MODULE`] CPU cycles, answered on bit 3 of `$6000-$7FFF` (a space reads
-/// 1, a bar 0, as FCEUX has it), 0 once the card has passed.
+/// [`DATACH_CYCLES_PER_MODULE`] CPU cycles from the cycle of the swipe, answered on bit 3 of
+/// `$6000-$7FFF` (a space reads 1, a bar 0, as FCEUX has it), 0 once the card has passed.
 ///
-/// **Transient**: a swipe is outside the savestate, like the controller ports' shift registers
-/// (`docs/review/FIDELITY-LEADS.md`, lot BARCODE). A state saved during the nine frames of a
-/// swipe comes back without it.
+/// Where the card is comes from the CPU cycle counter, as Mesen 2 does it, not from a count of
+/// its own: the counter is part of the core state, so a restore (run-ahead, rollback, a
+/// savestate) puts the card back where it was at that cycle. The card itself is **transient**,
+/// outside the savestate (`docs/review/FIDELITY-LEADS.md`, BC5).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DatachReader {
     modules: Vec<u8>,
-    position: usize,
-    cycles: u16,
-    output: u8,
+    /// The CPU cycle of the swipe.
+    start: i64,
 }
 
 impl DatachReader {
-    /// Swipes the card of `digits` (as [`parse`] gives them).
-    pub fn swipe(&mut self, digits: &[u8]) {
+    /// Swipes the card of `digits` (as [`parse`] gives them) on CPU cycle `cycle`.
+    pub fn swipe(&mut self, digits: &[u8], cycle: i64) {
         self.modules = modules(digits);
-        self.position = 0;
-        self.cycles = 0;
-        self.output = 0x08;
+        self.start = cycle;
     }
 
-    /// Whether a card is passing.
-    #[must_use]
-    pub fn is_reading(&self) -> bool {
-        self.position < self.modules.len()
-    }
-
-    /// One CPU cycle.
-    pub fn clock(&mut self) {
-        if !self.is_reading() {
-            return;
+    /// The module under the head on CPU cycle `cycle`: none before the first one, past the
+    /// last, or with no card.
+    fn step(&self, cycle: i64) -> Option<usize> {
+        if self.modules.is_empty() {
+            return None;
         }
-        self.cycles += 1;
-        if self.cycles >= DATACH_CYCLES_PER_MODULE {
-            self.cycles = 0;
-            self.output = (self.modules[self.position] ^ 1) << 3;
-            self.position += 1;
-            if !self.is_reading() {
-                self.output = 0;
-            }
+        let elapsed = cycle - self.start;
+        if elapsed < 0 {
+            // A restore to before the swipe: the card is not there yet.
+            return None;
         }
+        usize::try_from(elapsed / i64::from(DATACH_CYCLES_PER_MODULE)).ok()
     }
 
-    /// Bit 3 of a `$6000-$7FFF` read.
+    /// Whether a card is passing on CPU cycle `cycle`.
     #[must_use]
-    pub const fn output(&self) -> u8 {
-        self.output
+    pub fn is_reading(&self, cycle: i64) -> bool {
+        self.step(cycle)
+            .is_some_and(|step| step <= self.modules.len())
+    }
+
+    /// Bit 3 of a `$6000-$7FFF` read on CPU cycle `cycle`: 1 (a space) from the swipe to the
+    /// first module, then each module's, then 0.
+    #[must_use]
+    pub fn output(&self, cycle: i64) -> u8 {
+        match self.step(cycle) {
+            Some(0) => 0x08,
+            Some(step) => self
+                .modules
+                .get(step - 1)
+                .map_or(0, |module| (module ^ 1) << 3),
+            None => 0,
+        }
     }
 }
 
@@ -360,22 +365,20 @@ mod tests {
     #[test]
     fn the_datach_sends_a_module_every_thousand_cycles() {
         let mut reader = DatachReader::default();
-        assert_eq!(0, reader.output());
-        reader.swipe(&parse("490123456789").unwrap());
-        // The quiet zone reads as spaces.
-        for _ in 0..DATACH_CYCLES_PER_MODULE {
-            reader.clock();
-        }
-        assert_eq!(0x08, reader.output());
-        // The guard's first bar, 33 modules in.
-        for _ in 0..32 * u32::from(DATACH_CYCLES_PER_MODULE) {
-            reader.clock();
-        }
-        assert_eq!(0, reader.output());
-        while reader.is_reading() {
-            reader.clock();
-        }
-        assert_eq!(0, reader.output());
+        assert_eq!(0, reader.output(0));
+        let start = 5_000;
+        reader.swipe(&parse("490123456789").unwrap(), start);
+        let at = |step: i64| start + step * i64::from(DATACH_CYCLES_PER_MODULE);
+        // Before the swipe's cycle (a restore to an earlier frame): nothing.
+        assert_eq!(0, reader.output(start - 1));
+        assert_eq!(0x08, reader.output(start));
+        // The quiet zone reads as spaces, the guard's first bar 33 modules in.
+        assert_eq!(0x08, reader.output(at(1)));
+        assert_eq!(0, reader.output(at(33)));
+        assert_eq!(0x08, reader.output(at(34)));
+        assert!(reader.is_reading(at(159)));
+        assert!(!reader.is_reading(at(160)));
+        assert_eq!(0, reader.output(at(160)));
     }
 
     #[test]

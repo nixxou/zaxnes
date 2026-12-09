@@ -856,8 +856,8 @@ pub trait Mapper {
     }
 
     /// Swipes the card of `digits` (as [`crate::barcode::parse`] gives them) through the board's
-    /// barcode reader; `false` without one.
-    fn swipe_barcode(&mut self, _digits: &[u8]) -> bool {
+    /// barcode reader on CPU cycle `cycle`; `false` without one.
+    fn swipe_barcode(&mut self, _digits: &[u8], _cycle: i64) -> bool {
         false
     }
 

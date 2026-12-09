@@ -443,6 +443,19 @@ impl InputPorts {
         }
     }
 
+    /// The Barcode Battler II's state (its card and where it is), for the run-ahead's restore.
+    #[must_use]
+    pub fn battler_snapshot(&self) -> Option<crate::barcode::BarcodeBattler> {
+        self.barcode_battler.as_deref().cloned()
+    }
+
+    /// Puts back a state [`Self::battler_snapshot`] took, when the Battler is still plugged.
+    pub fn restore_battler(&mut self, state: crate::barcode::BarcodeBattler) {
+        if let Some(battler) = self.barcode_battler.as_deref_mut() {
+            *battler = state;
+        }
+    }
+
     /// Whether the Barcode Battler II is on the expansion port.
     #[must_use]
     pub const fn barcode_battler(&self) -> bool {

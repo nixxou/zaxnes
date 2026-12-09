@@ -428,8 +428,8 @@ impl Mapper for Board {
         dispatch!(self, b => b.reads_barcodes())
     }
 
-    fn swipe_barcode(&mut self, digits: &[u8]) -> bool {
-        dispatch!(self, b => b.swipe_barcode(digits))
+    fn swipe_barcode(&mut self, digits: &[u8], cycle: i64) -> bool {
+        dispatch!(self, b => b.swipe_barcode(digits, cycle))
     }
 
     fn set_disk_auto_insert(&mut self, enabled: bool) {

@@ -1359,7 +1359,7 @@ impl Cartridge {
 
     /// Swipes the card of `digits` through the cartridge's barcode reader; `false` without one.
     pub fn swipe_barcode(&mut self, digits: &[u8]) -> bool {
-        self.board.swipe_barcode(digits)
+        self.board.swipe_barcode(digits, self.memory.cpu_cycle)
     }
 
     /// Turns the drive's automatic disk changes on or off.

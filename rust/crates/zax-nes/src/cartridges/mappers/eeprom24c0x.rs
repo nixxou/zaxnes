@@ -513,16 +513,16 @@ impl EepromPort {
         self.mapper
     }
 
-    /// What the board drives for a read of $6000-$7FFF: bit 4 the EEPROMs' output, bit 3 the
-    /// barcode reader's (lot BARCODE; 0 on mapper 159, which has none).
-    pub(crate) fn read_register(&self) -> u8 {
+    /// What the board drives for a read of $6000-$7FFF on CPU cycle `cycle`: bit 4 the EEPROMs'
+    /// output, bit 3 the barcode reader's (lot BARCODE; 0 on mapper 159, which has none).
+    pub(crate) fn read_register(&self, cycle: i64) -> u8 {
         let output = self.internal.output() != 0
             && self.external.as_ref().is_none_or(|chip| chip.output() != 0);
         (u8::from(output) << 4)
             | self
                 .reader
                 .as_deref()
-                .map_or(0, crate::barcode::DatachReader::output)
+                .map_or(0, |reader| reader.output(cycle))
     }
 
     /// Whether the board has the Datach's barcode reader.
@@ -530,20 +530,13 @@ impl EepromPort {
         self.reader.is_some()
     }
 
-    /// Swipes the card of `digits` through the Datach's reader; `false` without one.
-    pub(crate) fn swipe_barcode(&mut self, digits: &[u8]) -> bool {
+    /// Swipes the card of `digits` through the Datach's reader on CPU cycle `cycle`; `false`
+    /// without one.
+    pub(crate) fn swipe_barcode(&mut self, digits: &[u8], cycle: i64) -> bool {
         self.reader.as_deref_mut().is_some_and(|reader| {
-            reader.swipe(digits);
+            reader.swipe(digits, cycle);
             true
         })
-    }
-
-    /// One CPU cycle of the barcode reader, while a card passes.
-    #[inline]
-    pub(crate) fn clock_reader(&mut self) {
-        if let Some(reader) = self.reader.as_deref_mut() {
-            reader.clock();
-        }
     }
 
     /// $800D: bit 5 the internal chip's SCL, bit 6 the SDA **both** chips see.
