@@ -154,6 +154,8 @@ pub enum Expansion {
     TurboFile,
     /// IGS's Battle Box (`$22`), save storage on the expansion port.
     BattleBox,
+    /// Epoch's Barcode Battler II (`$18`), a barcode reader on the expansion port (lot BARCODE).
+    BarcodeBattler,
 }
 
 impl Expansion {

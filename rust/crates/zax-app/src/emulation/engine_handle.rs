@@ -1013,6 +1013,19 @@ impl EngineHandle {
         }
     }
 
+    /// Lot BARCODE: whether the game has a barcode reader (the Datach's, or a Barcode Battler II
+    /// plugged on the expansion port); Zaxnes only.
+    #[must_use]
+    pub fn reads_barcodes(&self) -> bool {
+        self.zaxnes().is_some_and(NesCore::reads_barcodes)
+    }
+
+    /// Lot BARCODE: swipes the card of `digits` through the game's reader; `false` without one.
+    pub fn swipe_barcode(&mut self, digits: &[u8]) -> bool {
+        self.zaxnes_mut()
+            .is_some_and(|core| core.swipe_barcode(digits))
+    }
+
     /// Lot FDS: the disk sides of the game's Disk System drive, 0 without one; Zaxnes only.
     #[must_use]
     pub fn disk_sides(&self) -> usize {

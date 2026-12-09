@@ -237,6 +237,47 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         )
     }
 
+    /// Whether the game in play is one the game database names Epoch's Barcode Battler II for
+    /// (Barcode World, lot BARCODE).
+    #[must_use]
+    pub fn expects_barcode_battler(&self) -> bool {
+        self.session.is_some()
+            && self
+                .game_ports
+                .crc
+                .is_some_and(|crc| zax_gamedb::expansion(crc) == Expansion::BarcodeBattler)
+    }
+
+    /// Lot BARCODE: whether the game in play reads barcodes: a Datach game (the reader is in its
+    /// base unit) or Barcode World (the Barcode Battler II on the expansion port).
+    #[must_use]
+    pub fn reads_barcodes(&self) -> bool {
+        self.expects_barcode_battler()
+            || self
+                .session
+                .as_ref()
+                .is_some_and(|session| session.core().reads_barcodes())
+    }
+
+    /// Lot BARCODE: swipes the code `text` (8 or 13 digits, 7 or 12 with the check digit
+    /// added, [`zax_nes::barcode::parse`]) through the game's reader. `false` when the text is
+    /// not a code or the game has no reader.
+    pub fn swipe_barcode(&mut self, text: &str) -> bool {
+        let Some(digits) = zax_nes::barcode::parse(text) else {
+            return false;
+        };
+        let battler = self.expects_barcode_battler();
+        let Some(session) = self.session.as_mut() else {
+            return false;
+        };
+        if battler {
+            if let Some(ports) = session.core_mut().input_ports_mut() {
+                ports.set_barcode_battler(true);
+            }
+        }
+        session.core_mut().swipe_barcode(&digits)
+    }
+
     /// Whether the game in play is one the game database names IGS's Battle Box for.
     #[must_use]
     pub fn expects_battle_box(&self) -> bool {
