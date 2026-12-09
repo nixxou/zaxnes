@@ -132,6 +132,8 @@ pub struct ShortcutTables {
     pub with_microphone: ShortcutTable,
     /// In a game made for the pachinko controller.
     pub with_pachinko: ShortcutTable,
+    /// In a game with the Arkanoid paddle.
+    pub with_paddle: ShortcutTable,
 }
 
 /// Which accessories of the game in play take pad controls besides its Zappers.
@@ -141,6 +143,8 @@ pub struct GameAccessories {
     pub microphone: bool,
     /// It is made for the pachinko controller.
     pub pachinko: bool,
+    /// It has the Arkanoid paddle.
+    pub paddle: bool,
 }
 
 /// The tables of the page ([`ShortcutTables`]).
@@ -160,6 +164,7 @@ pub fn tables(
             zapper_ports,
             microphone: accessories.microphone,
             pachinko: accessories.pachinko,
+            paddle: accessories.paddle,
         }
     };
     let none = GameAccessories::default();
@@ -173,6 +178,10 @@ pub fn tables(
         pachinko: true,
         ..none
     };
+    let paddle = GameAccessories {
+        paddle: true,
+        ..none
+    };
     ShortcutTables {
         now: shortcut_table::table(bindings, Some(&pad(player, zapper_ports, accessories))),
         with_zapper: shortcut_table::table(bindings, Some(&pad(first, [false, true], none))),
@@ -181,6 +190,7 @@ pub fn tables(
             Some(&pad(first, [false, false], microphone)),
         ),
         with_pachinko: shortcut_table::table(bindings, Some(&pad(first, [false, false], pachinko))),
+        with_paddle: shortcut_table::table(bindings, Some(&pad(first, [false, false], paddle))),
     }
 }
 
@@ -200,6 +210,7 @@ pub fn microphone_row(
             zapper_ports: [false, false],
             microphone: false,
             pachinko: false,
+            paddle: false,
         }),
     )
 }
@@ -233,6 +244,7 @@ fn badge_of(row: &ShortcutRow, tables: &ShortcutTables) -> Option<String> {
     in_games(&tables.with_zapper, "controls.shortcuts.badge.zapper")
         .or_else(|| in_games(&tables.with_microphone, "controls.shortcuts.badge.microphone"))
         .or_else(|| in_games(&tables.with_pachinko, "controls.shortcuts.badge.pachinko"))
+        .or_else(|| in_games(&tables.with_paddle, "controls.shortcuts.badge.paddle"))
 }
 
 /// The page: the groups in their order, each with the shortcuts the search `query` finds (a

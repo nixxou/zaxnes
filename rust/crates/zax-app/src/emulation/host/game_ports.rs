@@ -228,6 +228,15 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         game_ports::accessory(&inputs, &game_ports::resolve(&inputs))
     }
 
+    /// Whether the game in play has the Arkanoid paddle.
+    #[must_use]
+    pub fn has_paddle(&self) -> bool {
+        matches!(
+            self.game_accessory(),
+            game_ports::Accessory::VausNes | game_ports::Accessory::VausFamicom
+        )
+    }
+
     /// Whether the game in play is one the game database names IGS's Battle Box for.
     #[must_use]
     pub fn expects_battle_box(&self) -> bool {

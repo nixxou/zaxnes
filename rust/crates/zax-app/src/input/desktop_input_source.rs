@@ -61,6 +61,9 @@ pub struct DesktopInputSource {
     /// Whether the running game is made for the pachinko controller: player one's right
     /// trigger is then its lever, a shortcut on it moves to Hotkey + control.
     pub pachinko_game: bool,
+    /// Whether the running game has the Arkanoid paddle: player one's L2 and R2 then turn its
+    /// knob (by default), a shortcut on them moves to Hotkey + control.
+    pub paddle_game: bool,
     /// Whether the console interface's menu button is held (P4): Guide of any pad, Android's
     /// Back. It counts as the Hotkey button of the players' pads while that button is Guide,
     /// so that a system whose pad does not report its Guide button has the combinations too.
@@ -106,6 +109,7 @@ impl DesktopInputSource {
             zapper_ports: [false, false],
             microphone_game: false,
             pachinko_game: false,
+            paddle_game: false,
             menu_button_held: false,
             layers: std::array::from_fn(|_| None),
             free_left_stick: (false, false),
@@ -224,6 +228,13 @@ impl DesktopInputSource {
             .zapper_pad_controls(pad.identity(), Some(player), self.zapper_ports);
         if self.microphone_game {
             for control in super::microphone::taken_controls(set) {
+                if !taken.contains(&control) {
+                    taken.push(control);
+                }
+            }
+        }
+        if self.paddle_game {
+            for control in super::paddle::taken_controls(self.bindings.paddle(), Some(player)) {
                 if !taken.contains(&control) {
                     taken.push(control);
                 }

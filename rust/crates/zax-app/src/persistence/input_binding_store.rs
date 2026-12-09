@@ -336,6 +336,21 @@ fn read_players(root: &Map<String, Value>, bindings: &mut InputBindings) {
         }
         bindings.set_pachinko(config);
     }
+    if let Some(Value::Object(entry)) = root.get("paddle") {
+        let mut config = crate::input::paddle::PaddleConfig::default();
+        if let Some(source) = entry
+            .get("source")
+            .and_then(Value::as_str)
+            .and_then(crate::input::paddle::KnobSource::parse)
+        {
+            config.source = source;
+        }
+        #[allow(clippy::cast_possible_truncation)] // a speed of a few travels a second
+        if let Some(speed) = entry.get("speed").and_then(Value::as_f64) {
+            config.speed = speed as f32;
+        }
+        bindings.set_paddle(config);
+    }
     if let Some(Value::Bool(plugged)) = root.get("oekaKidsTablet") {
         bindings.set_tablet(*plugged);
     }
@@ -572,6 +587,11 @@ fn write_players(root: &mut Map<String, Value>, bindings: &InputBindings) {
         serde_json::json!({ "plugged": !pachinko.off, "lever": pachinko.lever.key() }),
     );
     root.insert("oekaKidsTablet".to_owned(), Value::Bool(bindings.tablet()));
+    let paddle = bindings.paddle();
+    root.insert(
+        "paddle".to_owned(),
+        serde_json::json!({ "source": paddle.source.key(), "speed": f64::from(paddle.speed) }),
+    );
     root.insert(
         "konamiHyperShot".to_owned(),
         Value::Bool(bindings.konami_hyper_shot()),

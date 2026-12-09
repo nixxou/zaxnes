@@ -695,6 +695,7 @@ fn a_zapper_moves_the_shortcuts_of_its_controls_to_the_hotkey_in_its_game_only()
         zapper_ports: harness.host.zapper_ports(),
         microphone: false,
         pachinko: false,
+        paddle: false,
     };
     let table = shortcut_table::table(source.bindings(), Some(&column));
     assert!(table.moved);

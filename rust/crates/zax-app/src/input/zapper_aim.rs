@@ -292,6 +292,9 @@ pub struct ZapperAimer {
     mouse_rest: [f32; 2],
     /// Each port's Wii Remote aim as it left the emitters' sight.
     departures: [Departure; 2],
+    /// Where the paddle's knob is, 0 to 1, while the triggers turn it; none before the first
+    /// frame (it starts in the middle).
+    pub paddle_knob: Option<f32>,
 }
 
 impl ZapperAimer {

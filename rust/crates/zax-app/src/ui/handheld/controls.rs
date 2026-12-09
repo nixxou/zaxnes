@@ -810,6 +810,7 @@ impl ControlsScreen {
             crate::ui::controls::shortcuts::GameAccessories {
                 microphone: frame.host.microphone_game(),
                 pachinko: frame.host.expects_pachinko(),
+                paddle: frame.host.has_paddle(),
             },
         )
         .now;
@@ -1668,6 +1669,7 @@ impl ControlsScreen {
             crate::ui::controls::shortcuts::GameAccessories {
                 microphone: frame.host.microphone_game(),
                 pachinko: frame.host.expects_pachinko(),
+                paddle: frame.host.has_paddle(),
             },
         );
         let now = &tables.now;

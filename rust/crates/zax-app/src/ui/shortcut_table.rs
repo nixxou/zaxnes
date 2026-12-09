@@ -205,6 +205,9 @@ pub struct PadColumn<'a> {
     /// Whether the game in play is made for the pachinko controller, whose lever then takes
     /// player one's right trigger.
     pub pachinko: bool,
+    /// Whether the game in play has the Arkanoid paddle, whose knob then takes player one's
+    /// L2 and R2 (by default).
+    pub paddle: bool,
 }
 
 impl PadColumn<'_> {
@@ -218,6 +221,7 @@ impl PadColumn<'_> {
             zapper_ports: [false, false],
             microphone: false,
             pachinko: false,
+            paddle: false,
         }
     }
 }
@@ -451,6 +455,13 @@ impl<'a> PadSide<'a> {
             );
             if pad.microphone {
                 for control in crate::input::microphone::taken_controls(set) {
+                    if !taken.contains(&control) {
+                        taken.push(control);
+                    }
+                }
+            }
+            if pad.paddle {
+                for control in crate::input::paddle::taken_controls(bindings.paddle(), pad.player) {
                     if !taken.contains(&control) {
                         taken.push(control);
                     }

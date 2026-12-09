@@ -76,6 +76,8 @@ pub struct InputBindings {
     pachinko: super::pachinko::PachinkoConfig,
     /// Whether the games made for the Oeka Kids tablet get it, its pen on the pointer.
     tablet: bool,
+    /// What turns the Arkanoid paddle's knob.
+    paddle: super::paddle::PaddleConfig,
     /// The entries (pad types and signatures) an Auto player takes its pad from, strongest
     /// first; `None` is the default of the device.
     auto_priority: Option<Vec<PriorityEntry>>,
@@ -167,6 +169,10 @@ impl InputBindings {
             microphone: super::microphone::MicrophoneConfig::default(),
             konami_hyper_shot: true,
             tablet: true,
+            paddle: super::paddle::PaddleConfig {
+                source: super::paddle::KnobSource::Triggers,
+                speed: 1.5,
+            },
             pachinko: super::pachinko::PachinkoConfig {
                 off: false,
                 lever: super::pachinko::LeverSource::Trigger,
@@ -853,6 +859,21 @@ impl InputBindings {
         }
     }
 
+    /// What turns the Arkanoid paddle's knob.
+    #[must_use]
+    pub const fn paddle(&self) -> super::paddle::PaddleConfig {
+        self.paddle
+    }
+
+    /// Sets what turns the Arkanoid paddle's knob, its speed within its range.
+    pub fn set_paddle(&mut self, config: super::paddle::PaddleConfig) {
+        let config = config.clamped();
+        if self.paddle != config {
+            self.paddle = config;
+            self.structure_revision += 1;
+        }
+    }
+
     /// Whether the games made for the Oeka Kids tablet get it.
     #[must_use]
     pub const fn tablet(&self) -> bool {
@@ -1192,6 +1213,7 @@ impl InputBindings {
         self.konami_hyper_shot = true;
         self.pachinko = super::pachinko::PachinkoConfig::default();
         self.tablet = true;
+        self.paddle = super::paddle::PaddleConfig::default();
         self.priority_takes_over = true;
         self.pad_lights = true;
         self.player_lights = DEFAULT_PLAYER_LIGHTS;

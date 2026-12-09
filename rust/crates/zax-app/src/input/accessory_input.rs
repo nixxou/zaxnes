@@ -28,10 +28,8 @@ pub fn drive(
     match accessory {
         Accessory::None => {}
         Accessory::VausNes | Accessory::VausFamicom => {
-            let config = bindings.zapper(ZapperSlot::Paddle);
-            let calibration = bindings.gun_calibration(config.calibration_key());
-            let aim = aimer.sample(PADDLE_PORT, config, calibration, frame);
-            ports.set_paddle(knob(aim.target, frame.size), aim.trigger);
+            let (knob, button) = paddle_knob(bindings, aimer, frame);
+            ports.set_paddle(knob, button);
         }
         Accessory::SnesMouse => {
             let (dx, dy, buttons) = aimer.mouse_motion(bindings.zapper(ZapperSlot::Mouse), frame);
@@ -43,35 +41,65 @@ pub fn drive(
     }
 }
 
+/// The paddle's knob (0 to 1) and its button, as `bindings` set them: player one's L2 and R2 turn
+/// the knob (the deeper the faster) and its A or the paddle's own triggers press the button; or
+/// the paddle's aim. A pad whose Hotkey is held turns nothing (its triggers are then a
+/// combination's).
+pub fn paddle_knob(bindings: &InputBindings, aimer: &mut ZapperAimer, frame: &AimFrame<'_>) -> (f32, bool) {
+    use super::paddle::{knob_button, knob_triggers, turned, KnobSource};
+    let config = bindings.zapper(ZapperSlot::Paddle);
+    let calibration = bindings.gun_calibration(config.calibration_key());
+    let aim = aimer.sample(PADDLE_PORT, config, calibration, frame);
+    let paddle = bindings.paddle();
+    match paddle.source {
+        KnobSource::Aim => (knob(aim.target, frame.size), aim.trigger),
+        KnobSource::Triggers => {
+            let pad = player_one_pad(frame).filter(|pad| !hotkey_held(*pad, frame));
+            let [left, right] =
+                knob_triggers().map(|control| pad.map_or(0.0, |pad| pad.value(control)));
+            let before = aimer.paddle_knob.unwrap_or(0.5);
+            let knob = turned(before, left, right, paddle.speed, frame.seconds);
+            aimer.paddle_knob = Some(knob);
+            let button = aim.trigger || pad.is_some_and(|pad| pad.value(knob_button()) > 0.5);
+            (knob, button)
+        }
+    }
+}
+
+/// The pad of player one, if one plays it.
+fn player_one_pad<'a>(frame: &AimFrame<'a>) -> Option<&'a dyn zax_platform::input::GamepadDevice> {
+    frame.player_pads[0].and_then(|identity| {
+        frame
+            .hub
+            .devices()
+            .iter()
+            .find(|pad| pad.identity().eq_ignore_ascii_case(identity))
+            .map(AsRef::as_ref)
+    })
+}
+
+/// Whether the Hotkey is held for `pad`.
+fn hotkey_held(pad: &dyn zax_platform::input::GamepadDevice, frame: &AimFrame<'_>) -> bool {
+    frame.hotkey_held
+        || frame
+            .hotkey
+            .is_some_and(|hotkey| pad.is_standard() && pad.value(hotkey) > 0.5)
+}
+
 /// How far the pachinko controller's lever is pulled, 0 to 1, as `bindings` set it: player one's
 /// right trigger (the paddle's button pulls it all the way), or the paddle's knob. A pad whose
 /// Hotkey is held pulls nothing (its trigger is then a combination's).
 pub fn pachinko_pull(bindings: &InputBindings, aimer: &mut ZapperAimer, frame: &AimFrame<'_>) -> f32 {
     use super::pachinko::{lever_trigger, LeverSource};
-    let config = bindings.zapper(ZapperSlot::Paddle);
-    let calibration = bindings.gun_calibration(config.calibration_key());
-    let aim = aimer.sample(PADDLE_PORT, config, calibration, frame);
     match bindings.pachinko().lever {
-        LeverSource::Knob => knob(aim.target, frame.size),
+        LeverSource::Knob => paddle_knob(bindings, aimer, frame).0,
         LeverSource::Trigger => {
-            let pad = frame.player_pads[0].and_then(|identity| {
-                frame
-                    .hub
-                    .devices()
-                    .iter()
-                    .find(|pad| pad.identity().eq_ignore_ascii_case(identity))
-            });
-            let depth = pad.map_or(0.0, |pad| {
-                let hotkey = frame.hotkey_held
-                    || frame
-                        .hotkey
-                        .is_some_and(|hotkey| pad.is_standard() && pad.value(hotkey) > 0.5);
-                if hotkey {
-                    0.0
-                } else {
-                    pad.value(lever_trigger())
-                }
-            });
+            let config = bindings.zapper(ZapperSlot::Paddle);
+            let calibration = bindings.gun_calibration(config.calibration_key());
+            let aim = aimer.sample(PADDLE_PORT, config, calibration, frame);
+            let depth = player_one_pad(frame)
+                .filter(|pad| !hotkey_held(*pad, frame))
+                .map_or(0.0, |pad| pad.value(lever_trigger()));
             if aim.trigger {
                 1.0
             } else {

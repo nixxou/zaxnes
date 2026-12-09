@@ -1249,8 +1249,9 @@ fn the_shortcuts_page_groups_searches_and_marks_what_a_zapper_moves() {
     assert_eq!("Xbox / XInput", choices[0].label);
     assert_eq!("Xbox Controller only", choices[1].label);
 
-    // Outside a game, with the Zapper on the mouse: nothing moves; the only badge is the fast
-    // forward's on R2, which the pachinko controller's lever takes in its games.
+    // Outside a game, with the Zapper on the mouse: nothing moves; the only badges are those of
+    // the shortcuts on L2 and R2, which the pachinko lever and the paddle's knob take in their
+    // games.
     let tables = shortcuts::tables(
         &bindings,
         &column,
@@ -1262,9 +1263,9 @@ fn the_shortcuts_page_groups_searches_and_marks_what_a_zapper_moves() {
     let page = shortcuts::lines(&tables, "");
     assert_eq!(6, page.len(), "every group has shortcuts");
     assert!(page.iter().flat_map(|(_, lines)| lines).all(|line| {
-        line.badge.is_none()
-            || (line.row.input == Some(InputAction::FAST_FORWARD)
-                && line.badge.as_deref().is_some_and(|badge| badge.ends_with("in pachinko games")))
+        line.badge.as_deref().is_none_or(|badge| {
+            badge.ends_with("in pachinko games") || badge.ends_with("in paddle games")
+        })
     }));
     assert_eq!(MenuRule::OnRelease, now.menu_rule);
     assert_eq!(

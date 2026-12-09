@@ -44,6 +44,7 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
         crate::ui::controls::shortcuts::GameAccessories {
             microphone: frame.host.microphone_game(),
             pachinko: frame.host.expects_pachinko(),
+            paddle: frame.host.has_paddle(),
         },
     );
     let now = &tables.now;

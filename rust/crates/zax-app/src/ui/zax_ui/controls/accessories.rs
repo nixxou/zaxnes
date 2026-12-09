@@ -49,7 +49,9 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
                     ZapperSlot::Main | ZapperSlot::Second => draw_zapper(ui, model, frame, slot),
                     ZapperSlot::Paddle => {
                         ui.text_wrapped(strings::get("controls.paddle.intro"));
-                        draw_zapper(ui, model, frame, slot);
+                        if draw_knob_source(ui, frame) {
+                            draw_zapper(ui, model, frame, slot);
+                        }
                         draw_pachinko(ui, frame);
                     }
                     ZapperSlot::Mouse => {
@@ -95,6 +97,7 @@ fn draw_microphone_binding(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
         crate::ui::controls::shortcuts::GameAccessories {
             microphone: frame.host.microphone_game(),
             pachinko: frame.host.expects_pachinko(),
+            paddle: frame.host.has_paddle(),
         },
     );
     let line = ShortcutLine {
@@ -497,6 +500,39 @@ fn draw_mat(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     let mut asked = Asked::default();
     draw_actions(ui, &config, frame, slot, &[], &mut asked);
     carry_out(model, frame, slot, &config, asked);
+}
+
+/// What turns the paddle's knob: player one's L2 and R2 (the default), with their speed, or the
+/// aim set below. Says whether the aim's settings are to be drawn.
+fn draw_knob_source(ui: &Ui, frame: &mut UiFrame<'_>) -> bool {
+    use crate::input::paddle::{KnobSource, SPEED_RANGE};
+    let mut config = frame.input.bindings().paddle();
+    let name = |source: KnobSource| strings::get(&format!("controls.paddle.source.{}", source.key()));
+    let mut changed = false;
+    ui.set_next_item_width(COMBO_WIDTH);
+    if let Some(_combo) = ui.begin_combo(strings::get("controls.paddle.source"), name(config.source)) {
+        for source in KnobSource::ALL {
+            if ui.selectable_config(name(source)).selected(source == config.source).build() {
+                config.source = source;
+                changed = true;
+            }
+        }
+    }
+    ui.text_disabled(strings::get(&format!("controls.paddle.source.{}.help", config.source.key())));
+    if config.source == KnobSource::Triggers {
+        ui.set_next_item_width(COMBO_WIDTH);
+        changed |= ui
+            .slider_config(strings::get("controls.paddle.speed"), SPEED_RANGE.0, SPEED_RANGE.1)
+            .display_format("%.1f")
+            .build(&mut config.speed);
+        if ui.is_item_hovered() {
+            ui.tooltip_text(strings::get("controls.paddle.speed.help"));
+        }
+    }
+    if changed {
+        frame.input.edit(|bindings, _, _| bindings.set_paddle(config));
+    }
+    config.source == KnobSource::Aim
 }
 
 /// The Coconuts pachinko controller, in the paddle's tab (owner request): whether the games made

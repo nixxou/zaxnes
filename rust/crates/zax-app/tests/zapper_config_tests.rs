@@ -940,6 +940,12 @@ fn the_paddle_follows_its_aim_from_left_to_right() {
         config.mode = AimMode::StickAbsolute;
         config.zone = AimZone::Picture;
     });
+    // The aim turns the knob (the default is the pad's triggers, below).
+    let aim_source = zax_app::input::paddle::PaddleConfig {
+        source: zax_app::input::paddle::KnobSource::Aim,
+        ..zax_app::input::paddle::PaddleConfig::default()
+    };
+    bindings.set_paddle(aim_source);
     let mut aimer = ZapperAimer::default();
     let mut ports = InputPorts::new();
 
@@ -955,6 +961,7 @@ fn the_paddle_follows_its_aim_from_left_to_right() {
     // The pointer: across the window.
     let mut bindings = InputBindings::new();
     bindings.edit_zapper(ZapperSlot::Paddle, |config| config.mode = AimMode::System);
+    bindings.set_paddle(aim_source);
     let mut at = frame(&hub, [None, None]);
     at.pointer = [640.0, 100.0];
     drive(Accessory::VausNes, &bindings, &mut aimer, &at, &mut ports);
@@ -963,6 +970,27 @@ fn the_paddle_follows_its_aim_from_left_to_right() {
     // No accessory: the port is a pad's again.
     drive(Accessory::None, &bindings, &mut aimer, &at, &mut ports);
     assert_eq!(Accessory::None, ports.accessory());
+}
+
+/// By default player one's L2 and R2 turn the paddle's knob, the deeper the faster, and A is its
+/// button (owner request, 2026-12-09).
+#[test]
+fn by_default_the_pads_triggers_turn_the_paddles_knob() {
+    use zax_app::input::accessory_input::drive;
+    use zax_nes::input::{Accessory, InputPorts};
+    let (pad, hub) = one_pad();
+    let mut at = frame(&hub, [Some("Pad One"), None]);
+    at.seconds = 0.1;
+    let bindings = InputBindings::new();
+    let mut aimer = ZapperAimer::default();
+    let mut ports = InputPorts::new();
+    // Nothing pressed: the knob rests in the middle.
+    drive(Accessory::VausNes, &bindings, &mut aimer, &at, &mut ports);
+    assert_eq!((164, false), paddle_read(&mut ports));
+    // R2 all the way for a tenth of a second at 1.5 travels a second: 0.65 across.
+    pad.trigger(pad_map::RIGHT_TRIGGER, 1.0).press(pad_map::SOUTH);
+    drive(Accessory::VausNes, &bindings, &mut aimer, &at, &mut ports);
+    assert_eq!((84 + 104, true), paddle_read(&mut ports));
 }
 
 /// The mat's buttons are the keys and the pad buttons the player gave them, none at first; the

@@ -1226,6 +1226,7 @@ impl Running {
         self.source.zapper_ports = zapper_ports;
         self.source.microphone_game = self.host.microphone_game();
         self.source.pachinko_game = self.host.expects_pachinko();
+        self.source.paddle_game = self.host.has_paddle();
         let multitap = self.follow_four_players();
         // P4: the console interface's menu button (Guide, Android's Back) is the pads' Hotkey
         // button while that is Guide.
