@@ -927,25 +927,21 @@ fn paddle_read(ports: &mut zax_nes::input::InputPorts) -> (u8, bool) {
     (!knob, bits[0] & 0x08 != 0)
 }
 
-/// The Arkanoid paddle is set as a Zapper is: where its aim is from left to right is where
-/// the knob is, its trigger is the button.
+/// The Arkanoid paddle on an axis: where the axis of the chosen device is, is where the knob is;
+/// A of player one's pad is its button while nothing is bound to it.
 #[test]
-fn the_paddle_follows_its_aim_from_left_to_right() {
+fn the_paddle_follows_an_axis_of_the_chosen_device() {
     use zax_app::input::accessory_input::drive;
+    use zax_app::input::paddle::{KnobSource, PaddleConfig};
     use zax_nes::input::{Accessory, InputPorts};
     let (pad, hub) = one_pad();
     let at = frame(&hub, [Some("Pad One"), None]);
     let mut bindings = InputBindings::new();
-    bindings.edit_zapper(ZapperSlot::Paddle, |config| {
-        config.mode = AimMode::StickAbsolute;
-        config.zone = AimZone::Picture;
+    bindings.set_paddle(PaddleConfig {
+        source: KnobSource::Axis,
+        axis: pad_map::LEFT_STICK_X,
+        ..PaddleConfig::default()
     });
-    // The aim turns the knob (the default is the pad's triggers, below).
-    let aim_source = zax_app::input::paddle::PaddleConfig {
-        source: zax_app::input::paddle::KnobSource::Aim,
-        ..zax_app::input::paddle::PaddleConfig::default()
-    };
-    bindings.set_paddle(aim_source);
     let mut aimer = ZapperAimer::default();
     let mut ports = InputPorts::new();
 
@@ -953,19 +949,18 @@ fn the_paddle_follows_its_aim_from_left_to_right() {
     drive(Accessory::VausNes, &bindings, &mut aimer, &at, &mut ports);
     assert_eq!(Accessory::VausNes, ports.accessory());
     assert_eq!((244, false), paddle_read(&mut ports));
-    pad.axis(pad_map::LEFT_STICK_X, -1.0)
-        .trigger(pad_map::RIGHT_TRIGGER, 1.0);
+    pad.axis(pad_map::LEFT_STICK_X, -1.0).press(pad_map::SOUTH);
     drive(Accessory::VausNes, &bindings, &mut aimer, &at, &mut ports);
     assert_eq!((84, true), paddle_read(&mut ports));
-
-    // The pointer: across the window.
-    let mut bindings = InputBindings::new();
-    bindings.edit_zapper(ZapperSlot::Paddle, |config| config.mode = AimMode::System);
-    bindings.set_paddle(aim_source);
-    let mut at = frame(&hub, [None, None]);
-    at.pointer = [640.0, 100.0];
+    // Turned round.
+    bindings.set_paddle(PaddleConfig {
+        source: KnobSource::Axis,
+        axis: pad_map::LEFT_STICK_X,
+        invert: true,
+        ..PaddleConfig::default()
+    });
     drive(Accessory::VausNes, &bindings, &mut aimer, &at, &mut ports);
-    assert_eq!((164, false), paddle_read(&mut ports));
+    assert_eq!((244, true), paddle_read(&mut ports));
 
     // No accessory: the port is a pad's again.
     drive(Accessory::None, &bindings, &mut aimer, &at, &mut ports);

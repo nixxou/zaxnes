@@ -172,6 +172,11 @@ impl InputBindings {
             paddle: super::paddle::PaddleConfig {
                 source: super::paddle::KnobSource::Triggers,
                 speed: 1.5,
+                axis_device: String::new(),
+                axis: 0,
+                invert: false,
+                raw_device: String::new(),
+                raw_speed: 1.0,
             },
             pachinko: super::pachinko::PachinkoConfig {
                 off: false,
@@ -861,8 +866,8 @@ impl InputBindings {
 
     /// What turns the Arkanoid paddle's knob.
     #[must_use]
-    pub const fn paddle(&self) -> super::paddle::PaddleConfig {
-        self.paddle
+    pub const fn paddle(&self) -> &super::paddle::PaddleConfig {
+        &self.paddle
     }
 
     /// Sets what turns the Arkanoid paddle's knob, its speed within its range.

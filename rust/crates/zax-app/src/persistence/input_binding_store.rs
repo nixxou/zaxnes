@@ -349,6 +349,22 @@ fn read_players(root: &Map<String, Value>, bindings: &mut InputBindings) {
         if let Some(speed) = entry.get("speed").and_then(Value::as_f64) {
             config.speed = speed as f32;
         }
+        if let Some(Value::String(device)) = entry.get("axisDevice") {
+            config.axis_device.clone_from(device);
+        }
+        if let Some(axis) = entry.get("axis").and_then(Value::as_i64) {
+            config.axis = i32::try_from(axis).unwrap_or(0);
+        }
+        if let Some(Value::Bool(invert)) = entry.get("invert") {
+            config.invert = *invert;
+        }
+        if let Some(Value::String(device)) = entry.get("rawDevice") {
+            config.raw_device.clone_from(device);
+        }
+        #[allow(clippy::cast_possible_truncation)]
+        if let Some(speed) = entry.get("rawSpeed").and_then(Value::as_f64) {
+            config.raw_speed = speed as f32;
+        }
         bindings.set_paddle(config);
     }
     if let Some(Value::Bool(plugged)) = root.get("oekaKidsTablet") {
@@ -590,7 +606,15 @@ fn write_players(root: &mut Map<String, Value>, bindings: &InputBindings) {
     let paddle = bindings.paddle();
     root.insert(
         "paddle".to_owned(),
-        serde_json::json!({ "source": paddle.source.key(), "speed": f64::from(paddle.speed) }),
+        serde_json::json!({
+            "source": paddle.source.key(),
+            "speed": f64::from(paddle.speed),
+            "axisDevice": paddle.axis_device,
+            "axis": paddle.axis,
+            "invert": paddle.invert,
+            "rawDevice": paddle.raw_device,
+            "rawSpeed": f64::from(paddle.raw_speed),
+        }),
     );
     root.insert(
         "konamiHyperShot".to_owned(),

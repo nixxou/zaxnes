@@ -41,29 +41,57 @@ pub fn drive(
     }
 }
 
-/// The paddle's knob (0 to 1) and its button, as `bindings` set them: player one's L2 and R2 turn
-/// the knob (the deeper the faster) and its A or the paddle's own triggers press the button; or
-/// the paddle's aim. A pad whose Hotkey is held turns nothing (its triggers are then a
-/// combination's).
+/// The paddle's knob (0 to 1) and its button, as `bindings` set them ([`super::paddle`]):
+/// player one's L2 and R2 (the deeper the faster), an axis of a chosen pad or joystick, or a
+/// chosen `RawInput` mouse. The button is what the player bound in the paddle's tab, else A of
+/// player one's pad (and the chosen mouse's left button). A pad whose Hotkey is held turns
+/// nothing (its triggers are then a combination's).
 pub fn paddle_knob(bindings: &InputBindings, aimer: &mut ZapperAimer, frame: &AimFrame<'_>) -> (f32, bool) {
-    use super::paddle::{knob_button, knob_triggers, turned, KnobSource};
-    let config = bindings.zapper(ZapperSlot::Paddle);
-    let calibration = bindings.gun_calibration(config.calibration_key());
-    let aim = aimer.sample(PADDLE_PORT, config, calibration, frame);
+    use super::paddle::{knob_button, knob_of_axis, knob_triggers, moved, turned, KnobSource};
+    use super::zapper_config::{axis_value, AimMode};
     let paddle = bindings.paddle();
-    match paddle.source {
-        KnobSource::Aim => (knob(aim.target, frame.size), aim.trigger),
+    // The button: the bindings of the paddle's tab, read as the pointer's family (the tab has
+    // no aim mode).
+    let mut config = bindings.zapper(ZapperSlot::Paddle).clone();
+    config.mode = AimMode::System;
+    let chosen = config.has_chosen_actions(config.mode.family());
+    let bound = chosen && aimer.sample(PADDLE_PORT, &config, None, frame).trigger;
+    let pad = player_one_pad(frame).filter(|pad| !hotkey_held(*pad, frame));
+    let pad_button = !chosen && pad.is_some_and(|pad| pad.value(knob_button()) > 0.5);
+    let before = aimer.paddle_knob.unwrap_or(0.5);
+    let (knob, mouse_button) = match paddle.source {
         KnobSource::Triggers => {
-            let pad = player_one_pad(frame).filter(|pad| !hotkey_held(*pad, frame));
             let [left, right] =
                 knob_triggers().map(|control| pad.map_or(0.0, |pad| pad.value(control)));
-            let before = aimer.paddle_knob.unwrap_or(0.5);
-            let knob = turned(before, left, right, paddle.speed, frame.seconds);
-            aimer.paddle_knob = Some(knob);
-            let button = aim.trigger || pad.is_some_and(|pad| pad.value(knob_button()) > 0.5);
-            (knob, button)
+            (turned(before, left, right, paddle.speed, frame.seconds), false)
         }
-    }
+        KnobSource::Axis => {
+            let device = if paddle.axis_device.is_empty() {
+                player_one_pad(frame)
+            } else {
+                frame
+                    .hub
+                    .devices()
+                    .iter()
+                    .find(|pad| pad.identity().eq_ignore_ascii_case(&paddle.axis_device))
+                    .map(AsRef::as_ref)
+            };
+            let knob = device.map_or(before, |device| {
+                knob_of_axis(axis_value(device, paddle.axis), paddle.invert)
+            });
+            (knob, false)
+        }
+        KnobSource::Raw => {
+            let mut mouse = super::zapper_config::ZapperConfig::default();
+            mouse.mode = AimMode::Raw;
+            mouse.raw_device.clone_from(&paddle.raw_device);
+            mouse.speed = 1.0;
+            let (dx, _, buttons) = aimer.mouse_motion(&mouse, frame);
+            (moved(before, dx, paddle.raw_speed), !chosen && buttons & 1 != 0)
+        }
+    };
+    aimer.paddle_knob = Some(knob);
+    (knob, bound || pad_button || mouse_button)
 }
 
 /// The pad of player one, if one plays it.

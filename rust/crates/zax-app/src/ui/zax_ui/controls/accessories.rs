@@ -49,9 +49,7 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
                     ZapperSlot::Main | ZapperSlot::Second => draw_zapper(ui, model, frame, slot),
                     ZapperSlot::Paddle => {
                         ui.text_wrapped(strings::get("controls.paddle.intro"));
-                        if draw_knob_source(ui, frame) {
-                            draw_zapper(ui, model, frame, slot);
-                        }
+                        draw_paddle(ui, model, frame);
                         draw_pachinko(ui, frame);
                     }
                     ZapperSlot::Mouse => {
@@ -502,37 +500,180 @@ fn draw_mat(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     carry_out(model, frame, slot, &config, asked);
 }
 
-/// What turns the paddle's knob: player one's L2 and R2 (the default), with their speed, or the
-/// aim set below. Says whether the aim's settings are to be drawn.
-fn draw_knob_source(ui: &Ui, frame: &mut UiFrame<'_>) -> bool {
-    use crate::input::paddle::{KnobSource, SPEED_RANGE};
-    let mut config = frame.input.bindings().paddle();
+/// The paddle's tab (owner request, 2026-12-09): what turns the knob, one of three (player
+/// one's L2 and R2, an axis of a chosen pad or joystick, a chosen `RawInput` mouse) with only
+/// that source's settings, then its button.
+fn draw_paddle(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
+    use crate::input::paddle::{knob_of_axis, KnobSource, RAW_SPEED_RANGE, SPEED_RANGE};
+    use crate::input::zapper_config::axis_value;
+    let mut paddle = frame.input.bindings().paddle().clone();
     let name = |source: KnobSource| strings::get(&format!("controls.paddle.source.{}", source.key()));
     let mut changed = false;
     ui.set_next_item_width(COMBO_WIDTH);
-    if let Some(_combo) = ui.begin_combo(strings::get("controls.paddle.source"), name(config.source)) {
+    if let Some(_combo) = ui.begin_combo(strings::get("controls.paddle.source"), name(paddle.source)) {
         for source in KnobSource::ALL {
-            if ui.selectable_config(name(source)).selected(source == config.source).build() {
-                config.source = source;
+            if ui.selectable_config(name(source)).selected(source == paddle.source).build() {
+                paddle.source = source;
                 changed = true;
             }
         }
     }
-    ui.text_disabled(strings::get(&format!("controls.paddle.source.{}.help", config.source.key())));
-    if config.source == KnobSource::Triggers {
-        ui.set_next_item_width(COMBO_WIDTH);
-        changed |= ui
-            .slider_config(strings::get("controls.paddle.speed"), SPEED_RANGE.0, SPEED_RANGE.1)
-            .display_format("%.1f")
-            .build(&mut config.speed);
-        if ui.is_item_hovered() {
-            ui.tooltip_text(strings::get("controls.paddle.speed.help"));
+    ui.text_disabled(strings::get(&format!("controls.paddle.source.{}.help", paddle.source.key())));
+    match paddle.source {
+        KnobSource::Triggers => {
+            ui.set_next_item_width(COMBO_WIDTH);
+            changed |= ui
+                .slider_config(strings::get("controls.paddle.speed"), SPEED_RANGE.0, SPEED_RANGE.1)
+                .display_format("%.1f")
+                .build(&mut paddle.speed);
+            if ui.is_item_hovered() {
+                ui.tooltip_text(strings::get("controls.paddle.speed.help"));
+            }
+        }
+        KnobSource::Axis => {
+            // The device: player one's pad, or one of the connected pads and joysticks.
+            let player_one = frame
+                .input
+                .pads()
+                .device(frame.hub, 0)
+                .map(|device| device.display_name().to_owned());
+            let first = strings::format(
+                &strings::get("controls.paddle.device.player_one"),
+                &[player_one.as_deref().unwrap_or("-")],
+            );
+            let mut choices = vec![(String::new(), first)];
+            for device in frame.hub.devices() {
+                choices.push((device.identity().to_owned(), device.display_name().to_owned()));
+            }
+            let shown = choices
+                .iter()
+                .find(|(identity, _)| identity.eq_ignore_ascii_case(&paddle.axis_device))
+                .map_or_else(|| paddle.axis_device.clone(), |(_, label)| label.clone());
+            ui.set_next_item_width(COMBO_WIDTH);
+            if let Some(_combo) = ui.begin_combo(strings::get("controls.paddle.device"), &shown) {
+                for (index, (identity, label)) in choices.iter().enumerate() {
+                    if ui
+                        .selectable_config(format!("{label}##device_{index}"))
+                        .selected(identity.eq_ignore_ascii_case(&paddle.axis_device))
+                        .build()
+                    {
+                        paddle.axis_device.clone_from(identity);
+                        changed = true;
+                    }
+                }
+            }
+            let device = if paddle.axis_device.is_empty() {
+                frame.input.pads().device(frame.hub, 0)
+            } else {
+                frame
+                    .hub
+                    .devices()
+                    .iter()
+                    .find(|pad| pad.identity().eq_ignore_ascii_case(&paddle.axis_device))
+                    .map(AsRef::as_ref)
+            };
+            // The axis, each with where it is now, so that the one that moves is seen.
+            let axes = accessories::axis_choices(device);
+            let live = |index: i32| device.map_or(0.0, |device| axis_value(device, index));
+            let current = axes
+                .iter()
+                .find(|(index, _)| *index == paddle.axis)
+                .map_or_else(String::new, |(_, label)| label.clone());
+            ui.set_next_item_width(COMBO_WIDTH);
+            if let Some(_combo) = ui.begin_combo(strings::get("controls.paddle.axis"), &current) {
+                for (index, label) in &axes {
+                    if ui
+                        .selectable_config(format!("{label}  ({:+.2})##axis_{index}", live(*index)))
+                        .selected(*index == paddle.axis)
+                        .build()
+                    {
+                        paddle.axis = *index;
+                        changed = true;
+                    }
+                }
+            }
+            changed |= ui.checkbox(strings::get("controls.paddle.invert"), &mut paddle.invert);
+            let knob = knob_of_axis(live(paddle.axis), paddle.invert);
+            imgui::ProgressBar::new(knob)
+                .overlay_text(strings::get("controls.paddle.knob_now"))
+                .size([COMBO_WIDTH, 0.0])
+                .build(ui);
+            if device.is_none() {
+                ui.text_disabled(strings::get("controls.pads.none_connected"));
+            }
+        }
+        KnobSource::Raw => {
+            let devices = frame.host.zapper_aimer.raw_mice().devices();
+            let mut choices = vec![(String::new(), strings::get("controls.zapper.raw.all"))];
+            choices.extend(
+                devices
+                    .iter()
+                    .map(|device| (device.id.clone(), crate::input::raw_names::of(&device.id, &devices))),
+            );
+            let shown = choices
+                .iter()
+                .find(|(id, _)| *id == paddle.raw_device)
+                .map_or_else(|| paddle.raw_device.clone(), |(_, label)| label.clone());
+            ui.set_next_item_width(COMBO_WIDTH);
+            if let Some(_combo) = ui.begin_combo(strings::get("controls.zapper.raw.device"), &shown) {
+                for (index, (id, label)) in choices.iter().enumerate() {
+                    if ui
+                        .selectable_config(format!("{label}##raw_{index}"))
+                        .selected(*id == paddle.raw_device)
+                        .build()
+                    {
+                        paddle.raw_device.clone_from(id);
+                        changed = true;
+                    }
+                    if !id.is_empty() && ui.is_item_hovered() {
+                        ui.tooltip_text(id);
+                    }
+                }
+            }
+            if devices.is_empty() {
+                ui.text_disabled(strings::get("controls.zapper.raw.none"));
+            }
+            ui.set_next_item_width(COMBO_WIDTH);
+            changed |= ui
+                .slider_config(
+                    strings::get("controls.paddle.raw_speed"),
+                    RAW_SPEED_RANGE.0,
+                    RAW_SPEED_RANGE.1,
+                )
+                .display_format("%.1f")
+                .build(&mut paddle.raw_speed);
         }
     }
     if changed {
-        frame.input.edit(|bindings, _, _| bindings.set_paddle(config));
+        frame.input.edit(|bindings, _, _| bindings.set_paddle(paddle));
     }
-    config.source == KnobSource::Aim
+
+    // The button: what the player binds, else A of player one's pad (and the chosen mouse's
+    // left button).
+    ui.spacing();
+    let slot = ZapperSlot::Paddle;
+    let mut config = frame.input.bindings().zapper(slot).clone();
+    config.mode = AimMode::System;
+    let context = TagContext {
+        pads: frame.input.pads(),
+        hub: frame.hub,
+        raw: &[],
+    };
+    let mut rows = accessories::action_rows(&config, &context).to_vec();
+    rows.truncate(1);
+    let chosen = config.has_chosen_actions(config.mode.family());
+    if let Some(row) = rows.first_mut() {
+        row.name = strings::get("controls.paddle.button");
+        if !chosen {
+            row.cells.clear();
+        }
+    }
+    if !chosen {
+        ui.text_disabled(strings::get("controls.paddle.button.default"));
+    }
+    let mut asked = Asked::default();
+    draw_action_rows(ui, &config, slot, &rows, &mut asked);
+    carry_out(model, frame, slot, &config, asked);
 }
 
 /// The Coconuts pachinko controller, in the paddle's tab (owner request): whether the games made
