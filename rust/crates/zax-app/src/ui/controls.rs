@@ -63,11 +63,13 @@ pub enum ControlsSection {
     Shortcuts,
     /// What each control of each real device does now (owner request, 2026-12-09).
     Assignments,
+    /// The reverse: each device of the console, with the real controls that drive it now.
+    Console,
 }
 
 impl ControlsSection {
     /// Every section, in the order of the navigation.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Overview,
         Self::Game,
         Self::Players,
@@ -75,6 +77,7 @@ impl ControlsSection {
         Self::Accessories,
         Self::Shortcuts,
         Self::Assignments,
+        Self::Console,
     ];
 
     /// The sections the overview describes: all but itself.
@@ -97,6 +100,7 @@ impl ControlsSection {
             Self::Accessories => "accessories",
             Self::Shortcuts => "shortcuts",
             Self::Assignments => "assignments",
+            Self::Console => "console",
         }
     }
 
@@ -1027,6 +1031,8 @@ pub struct ControlsModel {
     pub reveal: Option<Reveal>,
     /// The player came from the "Visualiser" section: the other sections offer the way back.
     pub from_assignments: bool,
+    /// Which Visualiser the player came from: the devices' or the console's.
+    pub back_section: ControlsSection,
     /// The pad whose column the shortcuts show; none: the pad of player one.
     pub shortcut_column: Option<Column>,
     /// The pad signature being created or edited in the "Advanced" area.
@@ -1081,6 +1087,13 @@ impl ControlsModel {
             }
             Source::Accessory(_) | Source::Microphone { .. } => ControlsSection::Accessories,
         };
+        // The way back goes to the Visualiser the line was clicked in.
+        if matches!(
+            self.section,
+            ControlsSection::Assignments | ControlsSection::Console
+        ) {
+            self.back_section = self.section;
+        }
         self.go_to(section);
         match &source {
             // The search would hide the row.

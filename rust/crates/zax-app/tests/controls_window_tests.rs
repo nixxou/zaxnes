@@ -165,7 +165,8 @@ fn every_text_of_the_window_is_in_both_languages() {
             "Touches des manettes",
             "Accessoires",
             "Raccourcis",
-            "Visualiser"
+            "Visualiser",
+            "Visualiser (console)",
         ],
         ControlsSection::ALL.map(ControlsSection::title).to_vec()
     );
@@ -666,7 +667,10 @@ fn a_pad_is_filed_under_the_type_its_bindings_keep() {
     let mut model = ControlsModel::new();
     model.select_tab(PadTab::Type(PadType::Xbox));
     assert_eq!(
-        Some(CaptureDevice::Pads(PadType::Xbox, vec!["Old Pad".to_owned()])),
+        Some(CaptureDevice::Pads(
+            PadType::Xbox,
+            vec!["Old Pad".to_owned()]
+        )),
         model.capture_device(&hub, &bindings)
     );
     model.select_scope(PadScope::Pad("Old Pad".to_owned()));
@@ -1099,4 +1103,31 @@ fn the_pointer_anywhere_on_the_visualisation_draws_without_a_crash() {
             harness.draw();
         }
     }
+}
+
+/// Owner request (2026-12-09): the console's side of the Visualiser draws, the pointer going
+/// over it, and a click there comes back to it.
+#[test]
+fn the_console_side_of_the_visualisation_draws_and_comes_back() {
+    use zax_app::ui::assignment_view::Source;
+    let mut harness = harness();
+    let xbox = FakeGamepad::with_type("Xbox Controller", PadType::Xbox);
+    harness.pads.plug(&xbox);
+    harness.ui.open_controls_on(ControlsSection::Console);
+    harness.set_display_size([1920.0, 1200.0]);
+    harness.draw_frames(2);
+    for y in (0..1200).step_by(20) {
+        for x in (0..1920).step_by(60) {
+            #[allow(clippy::cast_precision_loss)] // small coordinates
+            harness.move_pointer([x as f32, y as f32]);
+            harness.draw();
+        }
+    }
+    assert_eq!(ControlsSection::Console, harness.ui.controls.section);
+    harness.ui.controls.reveal(Source::Keyboard {
+        player: 0,
+        action: InputAction::A,
+    });
+    assert_eq!(ControlsSection::Pads, harness.ui.controls.section);
+    assert_eq!(ControlsSection::Console, harness.ui.controls.back_section);
 }

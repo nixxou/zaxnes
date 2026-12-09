@@ -33,6 +33,9 @@ pub const SHOW_CONTROLS: &str = "ui.show_controls";
 /// The "Visualiser" window: what each control of each device does (owner request, 2026-12-09).
 pub const SHOW_ASSIGNMENTS: &str = "ui.show_assignments";
 
+/// The "Visualiser (console)" section: the console's devices and what drives them.
+pub const SHOW_CONSOLE_ASSIGNMENTS: &str = "ui.show_console_assignments";
+
 /// Escape in game (lot KEYS, `RetroArch` layout): the first press warns, a second one close behind
 /// quits, when `ui.escape_quits` is on.
 pub const ESCAPE_QUIT: &str = "ui.escape_quit";
@@ -62,11 +65,13 @@ pub enum UiCommand {
     ShowControls,
     /// The "Visualiser" window.
     ShowAssignments,
+    /// The "Visualiser (console)" section.
+    ShowConsoleAssignments,
 }
 
 impl UiCommand {
     /// Every command of the interface.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::ToggleDebugOverlay,
         Self::CloseWindows,
         Self::ToggleConsole,
@@ -78,6 +83,7 @@ impl UiCommand {
         Self::ShowShortcuts,
         Self::ShowControls,
         Self::ShowAssignments,
+        Self::ShowConsoleAssignments,
     ];
 
     /// The stable name of the command.
@@ -95,6 +101,7 @@ impl UiCommand {
             Self::ShowShortcuts => SHOW_SHORTCUTS,
             Self::ShowControls => SHOW_CONTROLS,
             Self::ShowAssignments => SHOW_ASSIGNMENTS,
+            Self::ShowConsoleAssignments => SHOW_CONSOLE_ASSIGNMENTS,
         }
     }
 

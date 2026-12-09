@@ -194,6 +194,27 @@ impl Source {
     }
 }
 
+/// What a line acts on, on the console's side: the reverse view
+/// ([`console_view`]) gathers the lines by it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Target {
+    /// NES buttons of a player's pad.
+    Nes {
+        /// The player.
+        player: usize,
+        /// The buttons.
+        buttons: InputAction,
+    },
+    /// An accessory of the game, by its tab.
+    Accessory(ZapperSlot),
+    /// The Famicom's microphone.
+    Microphone,
+    /// R.O.B. and its camera.
+    Robot,
+    /// The emulator itself: shortcuts, menu commands, the camera.
+    Emulator,
+}
+
 /// One thing a control does.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Line {
@@ -205,6 +226,8 @@ pub struct Line {
     pub origin: Origin,
     /// Where it is set.
     pub source: Source,
+    /// What it acts on, on the console's side.
+    pub target: Target,
 }
 
 /// One control of a device and what it does.
@@ -519,7 +542,7 @@ fn slot_name(slot: ZapperSlot) -> String {
 
 /// One trigger of an accessory of the game: its device, its control, its line, and the
 /// accessory.
-type Trigger = (Owner, TriggerControl, String, Source);
+type Trigger = (Owner, TriggerControl, String, Source, ZapperSlot);
 
 /// Whether the trigger of `owner` on `control` is read at all: the system pointer gives its
 /// left and right buttons only, and only players 1 and 2 have their pad read for the
@@ -565,6 +588,7 @@ fn accessory_triggers(bindings: &InputBindings, game: &GameContext) -> Vec<Trigg
                         } else {
                             Source::Accessory(slot)
                         },
+                        slot,
                     ));
                 }
             }
@@ -622,6 +646,7 @@ fn add_nes(
                     text: name.clone(),
                     origin: Origin::Game,
                     source: Source::Accessory(ZapperSlot::KonamiHyperShot),
+                    target: Target::Accessory(ZapperSlot::KonamiHyperShot),
                 },
             );
         }
@@ -634,6 +659,10 @@ fn add_nes(
                 text: nes_text(left, player),
                 origin: Origin::Global,
                 source,
+                target: Target::Nes {
+                    player,
+                    buttons: left,
+                },
             },
         );
     }
@@ -654,11 +683,37 @@ fn nes_text(action: InputAction, player: usize) -> String {
 }
 
 fn game_line(text: String, source: Source) -> Line {
+    let target = match &source {
+        Source::Accessory(slot) => Target::Accessory(*slot),
+        Source::Microphone { .. } => Target::Microphone,
+        _ => Target::Emulator,
+    };
     Line {
         layer: Modifiers::default(),
         text,
         origin: Origin::Game,
         source,
+        target,
+    }
+}
+
+/// The line of an accessory's control, set at `source` (its tab, or nowhere).
+fn accessory_line(text: String, source: Source, slot: ZapperSlot) -> Line {
+    Line {
+        target: Target::Accessory(slot),
+        ..game_line(text, source)
+    }
+}
+
+/// What the shortcut row `row` acts on: R.O.B. for its commands, the emulator otherwise.
+fn row_target(row: &shortcut_table::ShortcutRow) -> Target {
+    use super::menu_shortcuts::ShortcutCommand;
+    use crate::emulation::commands::Command;
+    match row.menu.map(|action| action.command) {
+        Some(ShortcutCommand::Host(Command::ToggleRobotCamera | Command::RobPutBack)) => {
+            Target::Robot
+        }
+        _ => Target::Emulator,
     }
 }
 
@@ -725,6 +780,7 @@ fn command_line(command: &str, layer: Modifiers) -> Line {
         text: command.to_owned(),
         origin: Origin::Global,
         source: Source::File,
+        target: Target::Emulator,
     }
 }
 
@@ -759,6 +815,7 @@ pub fn keyboard(bindings: &InputBindings, game: &GameContext) -> DeviceLines {
                             row: row.id.clone(),
                             column: None,
                         },
+                        target: row_target(row),
                     },
                 );
             } else if let Some(control) = binding.control {
@@ -782,6 +839,7 @@ pub fn keyboard(bindings: &InputBindings, game: &GameContext) -> DeviceLines {
                             row: row.id.clone(),
                             column: None,
                         },
+                        target: row_target(row),
                     },
                 );
             }
@@ -818,6 +876,7 @@ pub fn keyboard(bindings: &InputBindings, game: &GameContext) -> DeviceLines {
                             text: shortcut_table::input_name(action),
                             origin: Origin::Global,
                             source: Source::File,
+                            target: Target::Emulator,
                         },
                     );
                 }
@@ -856,9 +915,9 @@ pub fn keyboard(bindings: &InputBindings, game: &GameContext) -> DeviceLines {
             );
         }
     }
-    for (owner, control, name, source) in accessory_triggers(bindings, game) {
+    for (owner, control, name, source, slot) in accessory_triggers(bindings, game) {
         if let (Owner::Keyboard, TriggerControl::Physical(control)) = (owner, control) {
-            lines.add(control, game_line(name, source));
+            lines.add(control, accessory_line(name, source, slot));
         }
     }
     for (spot, line) in paddle_and_pachinko(bindings, game) {
@@ -973,6 +1032,7 @@ pub fn pad(bindings: &InputBindings, pad: &PadView, game: &GameContext) -> Devic
                 ),
                 origin: Origin::Global,
                 source: Source::HotkeyButton,
+                target: Target::Emulator,
             },
         );
     }
@@ -1031,6 +1091,7 @@ pub fn pad(bindings: &InputBindings, pad: &PadView, game: &GameContext) -> Devic
                         origin: if moved { Origin::Game } else { Origin::Global },
                         // The console's fixed buttons are set nowhere.
                         source: Source::Fixed("assign.fixed.console"),
+                        target: row_target(row),
                     },
                 );
                 continue;
@@ -1057,6 +1118,7 @@ pub fn pad(bindings: &InputBindings, pad: &PadView, game: &GameContext) -> Devic
                         row: row.id.clone(),
                         column: Some(shortcut_column(row.input)),
                     },
+                    target: row_target(row),
                 },
             );
         }
@@ -1114,10 +1176,13 @@ fn add_pad_notes(
         if hotkey != HotkeyButton::LeftStick && !bound && !taken {
             lines.add(
                 click,
-                game_line(
-                    text("assign.robot_camera"),
-                    Source::Fixed("assign.fixed.builtin"),
-                ),
+                Line {
+                    target: Target::Robot,
+                    ..game_line(
+                        text("assign.robot_camera"),
+                        Source::Fixed("assign.fixed.builtin"),
+                    )
+                },
             );
         }
     }
@@ -1215,6 +1280,7 @@ fn add_pad_set(
                                     }),
                             )),
                         },
+                        target: Target::Microphone,
                     },
                 );
             }
@@ -1308,14 +1374,14 @@ fn add_pad_accessories(
         };
         lines.add(control, line);
     }
-    for (owner, control, name, source) in accessory_triggers(bindings, game) {
+    for (owner, control, name, source, slot) in accessory_triggers(bindings, game) {
         let mine = match &owner {
             Owner::PlayerPad(player) => pad.player == Some(*player),
             Owner::Pad(owner) => owner.eq_ignore_ascii_case(identity),
             Owner::Keyboard | Owner::SystemMouse | Owner::Raw(_) => false,
         };
         if let (true, TriggerControl::Physical(control)) = (mine, control) {
-            lines.add(control, game_line(name, source));
+            lines.add(control, accessory_line(name, source, slot));
         }
     }
 }
@@ -1538,9 +1604,9 @@ pub fn mouse(bindings: &InputBindings, game: &GameContext, mouse: &MouseView) ->
     if !game.in_game {
         return lines;
     }
-    for (owner, control, name, source) in accessory_triggers(bindings, game) {
+    for (owner, control, name, source, slot) in accessory_triggers(bindings, game) {
         if let (true, TriggerControl::Mouse(button)) = (mouse.holds(&owner), control) {
-            lines.add(mouse_control(button), game_line(name, source));
+            lines.add(mouse_control(button), accessory_line(name, source, slot));
         }
     }
     let motion = |lines: &mut DeviceLines, key: &str, slot: ZapperSlot| {
@@ -1561,7 +1627,7 @@ pub fn mouse(bindings: &InputBindings, game: &GameContext, mouse: &MouseView) ->
             if mouse.aims(mode, &config.raw_device) {
                 lines.add(
                     mouse_motion(),
-                    game_line(
+                    accessory_line(
                         text("assign.motion.zapper"),
                         // Aiming for a missing device: no setting of the tab makes it so.
                         if game.aim_missing[port] {
@@ -1569,6 +1635,7 @@ pub fn mouse(bindings: &InputBindings, game: &GameContext, mouse: &MouseView) ->
                         } else {
                             Source::Accessory(ZapperSlot::of_port(port, game.zapper_ports))
                         },
+                        ZapperSlot::of_port(port, game.zapper_ports),
                     ),
                 );
             }
@@ -1783,4 +1850,172 @@ pub fn modifier_key_layer(
             layer.count() > 1 && side_of(*layer, key).is_some_and(|own| own.accepts(side))
         })
     })
+}
+
+// ------------------------------------------------------------------ the console's side
+
+/// The NES pad's buttons, in the order the reverse view draws them.
+pub const NES_BUTTONS: [InputAction; 8] = [
+    InputAction::UP,
+    InputAction::DOWN,
+    InputAction::LEFT,
+    InputAction::RIGHT,
+    InputAction::SELECT,
+    InputAction::START,
+    InputAction::B,
+    InputAction::A,
+];
+
+/// The "control" of the NES button `button` in a reverse [`DeviceLines`].
+#[must_use]
+pub fn nes_control(button: InputAction) -> PhysicalControl {
+    let index = NES_BUTTONS
+        .iter()
+        .position(|own| *own == button)
+        .unwrap_or_default();
+    PhysicalControl::button(i32::try_from(index).unwrap_or_default())
+}
+
+/// One real device, as the reverse view reads it: its name, its lines, and how its controls
+/// are named.
+pub struct ConsoleDevice<'a> {
+    /// The device's name ("Keyboard", "Xbox pad (player 1)").
+    pub name: String,
+    /// What it does ([`keyboard`], [`pad`], [`mouse`]).
+    pub lines: &'a DeviceLines,
+    /// The name of one of its controls.
+    pub label: &'a dyn Fn(PhysicalControl) -> String,
+}
+
+/// A part of the console's side besides the NES pads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConsoleGroup {
+    /// An accessory of the game, by its tab.
+    Accessory(ZapperSlot),
+    /// The Famicom's microphone.
+    Microphone,
+    /// R.O.B.
+    Robot,
+    /// The emulator: shortcuts, commands, the camera.
+    Emulator,
+}
+
+/// The reverse view (owner request, 2026-12-09): the console's devices, each with the real
+/// controls that drive it now.
+/// What a part of the console's side does ("Zapper: trigger"), and the real controls that do it.
+pub type ConsolePart = (String, Vec<Line>);
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ConsoleView {
+    /// Each player's NES pad, its buttons as [`nes_control`]s, each line "device: control".
+    pub players: Vec<(usize, DeviceLines)>,
+    /// The other parts, each with what it does ("Zapper: trigger") and the real controls.
+    pub groups: Vec<(ConsoleGroup, Vec<ConsolePart>)>,
+}
+
+/// The reverse view of `devices`: every line of every device, gathered by what it acts on.
+/// `players` are the NES pads always shown (the ports, the four players' adapter's).
+#[must_use]
+pub fn console_view(devices: &[ConsoleDevice<'_>], players: usize) -> ConsoleView {
+    let mut view = ConsoleView {
+        players: (0..players)
+            .map(|player| (player, DeviceLines::default()))
+            .collect(),
+        groups: Vec::new(),
+    };
+    for device in devices {
+        let entries = device
+            .lines
+            .controls
+            .iter()
+            .flat_map(|entry| {
+                entry
+                    .lines
+                    .iter()
+                    .map(move |line| (Some(entry.control), line))
+            })
+            .chain(device.lines.notes.iter().map(|line| (None, line)));
+        for (control, line) in entries {
+            let place = match control {
+                Some(control) => format!("{} : {}", device.name, (device.label)(control)),
+                None => device.name.clone(),
+            };
+            let reverse = Line {
+                text: place,
+                ..line.clone()
+            };
+            match line.target {
+                Target::Nes { player, buttons } => {
+                    if !view.players.iter().any(|(own, _)| *own == player) {
+                        view.players.push((player, DeviceLines::default()));
+                        view.players.sort_by_key(|(own, _)| *own);
+                    }
+                    let Some((_, pad)) = view.players.iter_mut().find(|(own, _)| *own == player)
+                    else {
+                        continue;
+                    };
+                    for button in NES_BUTTONS
+                        .into_iter()
+                        .filter(|button| buttons.contains(*button))
+                    {
+                        // A control that presses several buttons says so.
+                        let reverse = if buttons == button {
+                            reverse.clone()
+                        } else {
+                            Line {
+                                text: format!("{} ({})", reverse.text, line.text),
+                                ..reverse.clone()
+                            }
+                        };
+                        pad.add(nes_control(button), reverse);
+                    }
+                }
+                Target::Accessory(slot) => {
+                    add_to_group(
+                        &mut view,
+                        ConsoleGroup::Accessory(slot),
+                        &line.text,
+                        reverse,
+                    );
+                }
+                Target::Microphone => {
+                    add_to_group(&mut view, ConsoleGroup::Microphone, &line.text, reverse);
+                }
+                Target::Robot => add_to_group(&mut view, ConsoleGroup::Robot, &line.text, reverse),
+                Target::Emulator => {
+                    add_to_group(&mut view, ConsoleGroup::Emulator, &line.text, reverse);
+                }
+            }
+        }
+    }
+    for (_, pad) in &mut view.players {
+        pad.sort();
+    }
+    // The game's devices first, the emulator last.
+    view.groups.sort_by_key(|(group, _)| match group {
+        ConsoleGroup::Accessory(slot) => (0, slot.index()),
+        ConsoleGroup::Microphone => (1, 0),
+        ConsoleGroup::Robot => (2, 0),
+        ConsoleGroup::Emulator => (3, 0),
+    });
+    view
+}
+
+fn add_to_group(view: &mut ConsoleView, group: ConsoleGroup, what: &str, line: Line) {
+    let index = if let Some(index) = view.groups.iter().position(|(own, _)| *own == group) {
+        index
+    } else {
+        view.groups.push((group, Vec::new()));
+        view.groups.len() - 1
+    };
+    let parts = &mut view.groups[index].1;
+    let part = if let Some(part) = parts.iter().position(|(own, _)| own == what) {
+        part
+    } else {
+        parts.push((what.to_owned(), Vec::new()));
+        parts.len() - 1
+    };
+    if !parts[part].1.contains(&line) {
+        parts[part].1.push(line);
+    }
 }

@@ -478,7 +478,9 @@ impl ImguiFrontend {
             | UiCommand::ShowShortcuts
             | UiCommand::EscapeQuit => {}
             // The window is the desktop's: the console mode gives way to it.
-            UiCommand::ShowControls | UiCommand::ShowAssignments => {
+            UiCommand::ShowControls
+            | UiCommand::ShowAssignments
+            | UiCommand::ShowConsoleAssignments => {
                 if self.console.active {
                     self.switch_console(host, false, false);
                 }

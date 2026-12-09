@@ -542,6 +542,10 @@ impl ZaxUi {
                 self.open_controls_on(ControlsSection::Assignments);
                 self.console_request = Some(UiCommand::ShowControls);
             }
+            UiCommand::ShowConsoleAssignments => {
+                self.open_controls_on(ControlsSection::Console);
+                self.console_request = Some(UiCommand::ShowControls);
+            }
             UiCommand::ShowControls => {
                 self.controls_requested = true;
                 // The front end takes the request too: the console mode gives way.

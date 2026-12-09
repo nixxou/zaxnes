@@ -9,6 +9,7 @@ use zax_platform::input::{
 };
 
 use crate::emulation::game_ports::Accessory;
+use crate::input::input_action::InputAction;
 use crate::input::raw_names;
 use crate::ui::assignment_view::Source;
 use crate::ui::assignment_view::{
@@ -1622,4 +1623,238 @@ fn draw_text_line(ui: &Ui, line: &Line, look: Look<'_>) -> Option<Source> {
         }
     }
     None
+}
+
+// ------------------------------------------------------------------ the console's side
+
+/// The name of a control of a pad as the Visualiser draws it: its place on the picture of the
+/// pad as it is detected, else its generic name.
+fn pad_control_name(spots: &[Spot], control: PhysicalControl) -> String {
+    spots
+        .iter()
+        .find(|spot| spot.controls.contains(&control))
+        .map_or_else(
+            || labels::of(control),
+            |spot| {
+                if spot.controls.len() > 1 {
+                    format!("{} {}", spot.name, short_label(control))
+                } else {
+                    spot.name.clone()
+                }
+            },
+        )
+}
+
+/// The name of a mouse "control" ([`assignment_view::mouse_control`] and the others).
+fn mouse_control_name(control: PhysicalControl) -> String {
+    let key = if control == assignment_view::mouse_motion() {
+        "assign.mouse.motion"
+    } else if control == assignment_view::mouse_wheel() {
+        "assign.mouse.wheel"
+    } else if control == assignment_view::mouse_control(MOUSE_BUTTONS[1]) {
+        "assign.mouse.middle"
+    } else if control == assignment_view::mouse_control(MOUSE_BUTTONS[2]) {
+        "assign.mouse.right"
+    } else {
+        "assign.mouse.left"
+    };
+    strings::get(key)
+}
+
+/// The spots of the NES pad of the reverse view, its buttons as
+/// [`assignment_view::nes_control`]s.
+fn nes_spots() -> Vec<Spot> {
+    let spot = |button: InputAction, at: [f32; 2], shape: Shape, left: bool| Spot {
+        name: crate::ui::controls::nes_button_name(button),
+        controls: vec![assignment_view::nes_control(button)],
+        at,
+        shape,
+        left,
+    };
+    vec![
+        spot(
+            InputAction::UP,
+            [-150.0, -26.0],
+            Shape::Rect(22.0, 24.0),
+            true,
+        ),
+        spot(
+            InputAction::LEFT,
+            [-176.0, 0.0],
+            Shape::Rect(24.0, 22.0),
+            true,
+        ),
+        spot(
+            InputAction::DOWN,
+            [-150.0, 26.0],
+            Shape::Rect(22.0, 24.0),
+            true,
+        ),
+        spot(
+            InputAction::RIGHT,
+            [-124.0, 0.0],
+            Shape::Rect(24.0, 22.0),
+            true,
+        ),
+        spot(
+            InputAction::SELECT,
+            [-30.0, 14.0],
+            Shape::Rect(34.0, 12.0),
+            false,
+        ),
+        spot(
+            InputAction::START,
+            [30.0, 14.0],
+            Shape::Rect(34.0, 12.0),
+            false,
+        ),
+        spot(InputAction::B, [118.0, 8.0], Shape::Circle(18.0), false),
+        spot(InputAction::A, [168.0, 8.0], Shape::Circle(18.0), false),
+    ]
+}
+
+fn draw_nes_body(list: &DrawListMut<'_>, c: [f32; 2]) {
+    let a = [c[0] - 220.0, c[1] - 70.0];
+    let b = [c[0] + 220.0, c[1] + 70.0];
+    list.add_rect(a, b, BODY).filled(true).rounding(8.0).build();
+    list.add_rect(a, b, BODY_EDGE)
+        .rounding(8.0)
+        .thickness(2.0)
+        .build();
+}
+
+/// The "Visualiser (console)" section (owner request, 2026-12-09): the reverse view, the
+/// console's devices with the real controls that drive each now. A click on a line goes to
+/// where it is set, as in the other Visualiser.
+#[allow(clippy::too_many_lines)] // the devices gathered, then each device of the console drawn
+pub(crate) fn draw_console(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
+    let game = game_context(frame);
+    match frame.host.current_game_title() {
+        Some(title) if game.in_game => {
+            ui.text(strings::format(&strings::get("assign.for_game"), &[title]));
+        }
+        _ => ui.text(strings::get("assign.global")),
+    }
+    ui.text_disabled(strings::get("assign.console.legend"));
+    let mice = mouse_views(frame, &game);
+    let bindings = frame.input.bindings();
+    let keyboard = assignment_view::keyboard(bindings, &game);
+    let pads: Vec<(PadView, DeviceLines, String, Vec<Spot>)> = pad_views(frame)
+        .into_iter()
+        .map(|view| {
+            let lines = assignment_view::pad(bindings, &view, &game);
+            let title = pad_title(frame, &view);
+            let detected =
+                device_of(frame, &view).map_or(view.column.pad_type, GamepadDevice::pad_type);
+            let spots = if detected == PadType::WiiRemote {
+                wii_spots()
+            } else {
+                pad_spots(detected)
+            };
+            (view, lines, title, spots)
+        })
+        .filter(|(_, lines, _, _)| !lines.is_empty())
+        .collect();
+    let mouse_lines: Vec<(DeviceLines, String)> = mice
+        .iter()
+        .map(|(view, title)| (assignment_view::mouse(bindings, &game, view), title.clone()))
+        .collect();
+    let key_label = |control: PhysicalControl| {
+        Key::from_code(control.code).map_or_else(|| labels::of(control), key_name)
+    };
+    let pad_labels: Vec<Box<dyn Fn(PhysicalControl) -> String + '_>> = pads
+        .iter()
+        .map(|(_, _, _, spots)| {
+            Box::new(move |control: PhysicalControl| pad_control_name(spots, control))
+                as Box<dyn Fn(PhysicalControl) -> String>
+        })
+        .collect();
+    let mouse_label = mouse_control_name;
+    let mut devices = vec![assignment_view::ConsoleDevice {
+        name: strings::get("assign.tab.keyboard"),
+        lines: &keyboard,
+        label: &key_label,
+    }];
+    for ((_, lines, title, _), label) in pads.iter().zip(&pad_labels) {
+        devices.push(assignment_view::ConsoleDevice {
+            name: title.clone(),
+            lines,
+            label: label.as_ref(),
+        });
+    }
+    for (lines, title) in &mouse_lines {
+        devices.push(assignment_view::ConsoleDevice {
+            name: title.clone(),
+            lines,
+            label: &mouse_label,
+        });
+    }
+    let shown_players = if game.four_players { 4 } else { 2 };
+    let view = assignment_view::console_view(&devices, shown_players);
+    let all_lines = view
+        .players
+        .iter()
+        .map(|(_, lines)| lines)
+        .chain(std::iter::once(&keyboard));
+    let palette = Palette::of_devices(all_lines.chain(pads.iter().map(|(_, lines, _, _)| lines)));
+    let hotkey = assignment_view::hotkey_name(bindings.hotkey_button());
+    draw_legend(ui, &palette, &hotkey);
+    let look = Look {
+        palette: &palette,
+        active: Modifiers::default(),
+        hotkey: &hotkey,
+    };
+    let mut clicked: Option<Source> = None;
+    if let Some(_bar) = ui.tab_bar("##console_tabs") {
+        for (player, lines) in &view.players {
+            let mut title = strings::format(
+                &strings::get("assign.console.pad"),
+                &[&(player + 1).to_string()],
+            );
+            // A port that holds an accessory carries no pad.
+            if !game.nes_reaches(*player) {
+                title = strings::format(&strings::get("assign.console.pad_off"), &[&title]);
+            }
+            if let Some(_tab) = ui.tab_item(format!("{title}##nes{player}")) {
+                if !game.nes_reaches(*player) {
+                    ui.text_disabled(strings::get("assign.console.port_taken"));
+                }
+                clicked = clicked.take().or(draw_device(
+                    ui,
+                    &nes_spots(),
+                    lines,
+                    look,
+                    &|_| 0.0,
+                    None,
+                    &draw_nes_body,
+                ));
+            }
+        }
+        for (group, parts) in &view.groups {
+            let title = match group {
+                assignment_view::ConsoleGroup::Accessory(slot) => {
+                    strings::get(&format!("assign.slot.{}", slot.key()))
+                }
+                assignment_view::ConsoleGroup::Microphone => strings::get("assign.microphone"),
+                assignment_view::ConsoleGroup::Robot => strings::get("assign.console.robot"),
+                assignment_view::ConsoleGroup::Emulator => strings::get("assign.console.emulator"),
+            };
+            if let Some(_tab) = ui.tab_item(format!("{title}##group{group:?}")) {
+                ui.child_window("##console_group").build(|| {
+                    for (what, lines) in parts {
+                        ui.text_colored(TEXT, what);
+                        ui.indent();
+                        for line in lines {
+                            clicked = clicked.take().or(draw_text_line(ui, line, look));
+                        }
+                        ui.unindent();
+                        ui.spacing();
+                    }
+                });
+            }
+        }
+    }
+    if let Some(source) = clicked {
+        model.reveal(source);
+    }
 }

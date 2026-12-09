@@ -78,7 +78,10 @@ impl ZaxUi {
             WindowFlags::NO_COLLAPSE
         };
         let display = ui.io().display_size;
-        let wanted = if self.controls.section == ControlsSection::Assignments {
+        let wanted = if matches!(
+            self.controls.section,
+            ControlsSection::Assignments | ControlsSection::Console
+        ) {
             ASSIGNMENTS_SIZE
         } else {
             MINIMUM_SIZE
@@ -114,12 +117,21 @@ impl ZaxUi {
                     ui.text_disabled(model.section.scope());
                 }
                 // Sent here from the "Visualiser" section: the way back.
-                if model.from_assignments && model.section != ControlsSection::Assignments {
-                    let label = strings::get("controls.back_to_assignments");
+                let back = if model.back_section == ControlsSection::Console {
+                    ControlsSection::Console
+                } else {
+                    ControlsSection::Assignments
+                };
+                if model.from_assignments && model.section != back {
+                    let label = strings::get(if back == ControlsSection::Console {
+                        "controls.back_to_console"
+                    } else {
+                        "controls.back_to_assignments"
+                    });
                     let width = ui.calc_text_size(&label)[0] + 16.0;
                     ui.same_line_with_pos(ui.window_content_region_max()[0] - width);
                     if ui.small_button(&label) {
-                        model.go_to(ControlsSection::Assignments);
+                        model.go_to(back);
                         model.from_assignments = false;
                         model.reveal = None;
                     }
@@ -133,6 +145,7 @@ impl ZaxUi {
                     ControlsSection::Accessories => accessories::draw(ui, model, frame),
                     ControlsSection::Shortcuts => shortcuts::draw(ui, model, frame),
                     ControlsSection::Assignments => assignments::draw(ui, model, frame),
+                    ControlsSection::Console => assignments::draw_console(ui, model, frame),
                 }
                 model.reveal_tick();
             });

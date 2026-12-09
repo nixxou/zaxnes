@@ -146,6 +146,10 @@ impl ZaxUi {
             self.run_ui_command(crate::ui::commands::UiCommand::ShowAssignments);
             self.menu_chosen = true;
         }
+        if ui.menu_item(strings::get("cmd.ui.show_console_assignments")) {
+            self.run_ui_command(crate::ui::commands::UiCommand::ShowConsoleAssignments);
+            self.menu_chosen = true;
+        }
         self.draw_cheats_entries(ui, host);
         ui.separator();
         self.draw_achievements_entry(ui, host);

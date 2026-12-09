@@ -1323,3 +1323,90 @@ fn a_pad_mapped_now_has_the_consoles_buttons_whatever_its_kept_type() {
         .flat_map(|entry| &entry.lines)
         .any(|line| line.source == Source::Fixed("assign.fixed.console")));
 }
+
+// ---------------------------------------------------------------- the console's side
+
+#[test]
+fn the_console_view_gathers_the_real_controls_of_each_nes_button() {
+    let bindings = desktop();
+    let game = GameContext {
+        keyboard_plays_player_one: true,
+        ..GameContext::default()
+    };
+    let keyboard = assignment_view::keyboard(&bindings, &game);
+    let pad = assignment_view::pad(&bindings, &pad_of("pad-1", Some(0)), &game);
+    let key_label = |control: PhysicalControl| format!("key {}", control.code);
+    let pad_label = |control: PhysicalControl| format!("button {}", control.code);
+    let devices = [
+        assignment_view::ConsoleDevice {
+            name: "Keyboard".to_owned(),
+            lines: &keyboard,
+            label: &key_label,
+        },
+        assignment_view::ConsoleDevice {
+            name: "Pad".to_owned(),
+            lines: &pad,
+            label: &pad_label,
+        },
+    ];
+    let view = assignment_view::console_view(&devices, 2);
+    assert_eq!(
+        vec![0, 1],
+        view.players.iter().map(|(p, _)| *p).collect::<Vec<_>>()
+    );
+    let a = view.players[0]
+        .1
+        .of(assignment_view::nes_control(InputAction::A))
+        .expect("player one's A is driven");
+    let key = bindings.keyboard(0).get_action(InputAction::A);
+    // The keyboard's key and the pad's button, each set where the device sets it.
+    assert!(a
+        .lines
+        .iter()
+        .any(|line| line.text == format!("Keyboard : key {}", key.code)
+            && line.source
+                == Source::Keyboard {
+                    player: 0,
+                    action: InputAction::A,
+                }));
+    assert!(a
+        .lines
+        .iter()
+        .any(|line| line.text.starts_with("Pad : ") && matches!(line.source, Source::Pad { .. })));
+    // The shortcuts are the emulator's.
+    assert!(view.groups.iter().any(|(group, parts)| *group
+        == assignment_view::ConsoleGroup::Emulator
+        && !parts.is_empty()));
+}
+
+#[test]
+fn the_console_view_puts_an_accessory_on_its_own_device() {
+    use zax_app::input::zapper_config::ZapperSlot;
+    let mut bindings = desktop();
+    bindings.set_konami_hyper_shot(true);
+    let game = GameContext {
+        in_game: true,
+        konami_hyper_shot: true,
+        keyboard_plays_player_one: true,
+        ..GameContext::default()
+    };
+    let keyboard = assignment_view::keyboard(&bindings, &game);
+    let label = |control: PhysicalControl| format!("key {}", control.code);
+    let devices = [assignment_view::ConsoleDevice {
+        name: "Keyboard".to_owned(),
+        lines: &keyboard,
+        label: &label,
+    }];
+    let view = assignment_view::console_view(&devices, 2);
+    assert!(view.groups.iter().any(|(group, parts)| *group
+        == assignment_view::ConsoleGroup::Accessory(ZapperSlot::KonamiHyperShot)
+        && !parts.is_empty()));
+    // Player one's B is the runner's in this game, not the pad's.
+    assert!(view.players[0]
+        .1
+        .of(assignment_view::nes_control(InputAction::B))
+        .is_none_or(|entry| entry
+            .lines
+            .iter()
+            .all(|line| !line.text.starts_with("Keyboard"))));
+}
