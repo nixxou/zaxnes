@@ -42,9 +42,17 @@ pub(crate) fn draw_fullscreen(ui: &Ui, model: &mut ControlsModel, frame: &mut Ui
 const WINDOW_SIZE: [f32; 2] = [1180.0, 760.0];
 
 /// The least size of the window (owner request, 2026-12-09: it was too small), within the
-/// display; the "Visualiser" section needs more room for its pictures.
+/// display. The "Visualiser" section fits a smaller window (owner request, 2026-12-09): its
+/// pictures follow the window's size, and a narrow one lists the controls instead.
 const MINIMUM_SIZE: [f32; 2] = [1000.0, 680.0];
-const ASSIGNMENTS_SIZE: [f32; 2] = [1180.0, 760.0];
+const VISUALISER_MINIMUM: [f32; 2] = [560.0, 400.0];
+
+/// The colours of the two sides of the Visualiser: the player's devices, the console's.
+const SIDE_DEVICES: [f32; 4] = [0.29, 0.64, 1.0, 1.0];
+const SIDE_CONSOLE: [f32; 4] = [0.95, 0.55, 0.18, 1.0];
+
+/// The text on the side of the Visualiser shown.
+const SIDE_TEXT: [f32; 4] = [0.07, 0.08, 0.1, 1.0];
 
 /// Width of the navigation on the left.
 const NAVIGATION_WIDTH: f32 = 210.0;
@@ -82,7 +90,7 @@ impl ZaxUi {
             self.controls.section,
             ControlsSection::Assignments | ControlsSection::Console
         ) {
-            ASSIGNMENTS_SIZE
+            VISUALISER_MINIMUM
         } else {
             MINIMUM_SIZE
         };
@@ -90,14 +98,16 @@ impl ZaxUi {
             wanted[0].min(display[0] * 0.95),
             wanted[1].min(display[1] * 0.95),
         ];
+        // Opened the first time within the display.
+        let first = [
+            WINDOW_SIZE[0].min(display[0] * 0.95),
+            WINDOW_SIZE[1].min(display[1] * 0.95),
+        ];
         let window = ui
             .window(strings::get("controls.title"))
-            .size(WINDOW_SIZE, Condition::FirstUseEver)
+            .size(first, Condition::FirstUseEver)
             .size_constraints(minimum, [f32::MAX, f32::MAX])
-            .position(
-                centre(ui, WINDOW_SIZE[0], WINDOW_SIZE[1]),
-                Condition::FirstUseEver,
-            )
+            .position(centre(ui, first[0], first[1]), Condition::FirstUseEver)
             .flags(flags)
             .opened(&mut open)
             .begin();
@@ -111,10 +121,16 @@ impl ZaxUi {
                 .build(|| draw_navigation(ui, model));
             ui.same_line();
             ui.child_window("##section").size([0.0, 0.0]).build(|| {
-                ui.text_colored(ACCENT, model.section.title());
-                if model.section != ControlsSection::Overview {
+                // The two sides of the Visualiser are one section, under its title.
+                let shown = if model.section == ControlsSection::Console {
+                    ControlsSection::Assignments
+                } else {
+                    model.section
+                };
+                ui.text_colored(ACCENT, shown.title());
+                if shown != ControlsSection::Overview {
                     ui.same_line();
-                    ui.text_disabled(model.section.scope());
+                    ui.text_disabled(shown.scope());
                 }
                 // Sent here from the "Visualiser" section: the way back.
                 let back = if model.back_section == ControlsSection::Console {
@@ -137,6 +153,13 @@ impl ZaxUi {
                     }
                 }
                 ui.separator();
+                if matches!(
+                    model.section,
+                    ControlsSection::Assignments | ControlsSection::Console
+                ) && model.gallery.is_none()
+                {
+                    draw_visualiser_sides(ui, model);
+                }
                 match model.section {
                     ControlsSection::Overview => draw_overview(ui, model),
                     ControlsSection::Game => draw_game(ui, model, frame),
@@ -165,18 +188,107 @@ impl ZaxUi {
 }
 
 fn draw_navigation(ui: &Ui, model: &mut ControlsModel) {
+    // The console's side of the Visualiser is chosen in the section, not here.
     for section in ControlsSection::ALL {
+        if section == ControlsSection::Console {
+            continue;
+        }
+        let selected = model.section == section
+            || (section == ControlsSection::Assignments
+                && model.section == ControlsSection::Console);
         if ui
             .selectable_config(section.title())
-            .selected(model.section == section)
+            .selected(selected)
             .build()
         {
             // Leaving by the navigation ends the trip from the "Visualiser" section.
             model.from_assignments = false;
             model.reveal = None;
-            model.go_to(section);
+            if section == ControlsSection::Assignments {
+                // Back on the side shown last.
+                if !selected {
+                    model.go_to(model.visualiser());
+                }
+            } else {
+                model.go_to(section);
+            }
         }
     }
+}
+
+/// The two sides of the Visualiser (owner request, 2026-12-09), two large buttons over the
+/// whole width: what the player's devices do, what drives the console's. The one shown is
+/// filled with its colour.
+fn draw_visualiser_sides(ui: &Ui, model: &mut ControlsModel) {
+    let sides = [
+        (
+            ControlsSection::Assignments,
+            "assign.side.devices",
+            SIDE_DEVICES,
+        ),
+        (
+            ControlsSection::Console,
+            "assign.side.console",
+            SIDE_CONSOLE,
+        ),
+    ];
+    let gap = 8.0;
+    let half = ((ui.content_region_avail()[0] - gap) * 0.5).max(40.0);
+    let line = ui.text_line_height();
+    let titles = sides.map(|(_, key, _)| strings::get(key));
+    let hints = sides.map(|(_, key, _)| strings::get(&format!("{key}.hint")));
+    // The hints under the titles, when both fit.
+    let with_hints = hints
+        .iter()
+        .chain(&titles)
+        .all(|text| ui.calc_text_size(text)[0] + 24.0 <= half);
+    let height = if with_hints {
+        2.0 * line + 22.0
+    } else {
+        line + 18.0
+    };
+    for (index, (section, _, colour)) in sides.iter().enumerate() {
+        if index > 0 {
+            ui.same_line_with_spacing(0.0, gap);
+        }
+        let a = ui.cursor_screen_pos();
+        let clicked = ui.invisible_button(format!("##side{index}"), [half, height]);
+        let hovered = ui.is_item_hovered();
+        let shown = model.section == *section;
+        let fill = if shown {
+            *colour
+        } else {
+            [
+                colour[0],
+                colour[1],
+                colour[2],
+                if hovered { 0.28 } else { 0.1 },
+            ]
+        };
+        let text = if shown { SIDE_TEXT } else { *colour };
+        let b = [a[0] + half, a[1] + height];
+        let list = ui.get_window_draw_list();
+        list.add_rect(a, b, fill).filled(true).rounding(8.0).build();
+        list.add_rect(a, b, *colour)
+            .rounding(8.0)
+            .thickness(2.0)
+            .build();
+        let centred = |text: &str| {
+            let size = ui.calc_text_size(text)[0];
+            (a[0] + (half - size) * 0.5).max(a[0] + 8.0)
+        };
+        let title = &titles[index];
+        list.add_text([centred(title), a[1] + 9.0], text, title);
+        if with_hints {
+            let hint = &hints[index];
+            let faded = [text[0], text[1], text[2], 0.75];
+            list.add_text([centred(hint), a[1] + 13.0 + line], faded, hint);
+        }
+        if clicked && !shown {
+            model.go_to(*section);
+        }
+    }
+    ui.spacing();
 }
 
 fn draw_overview(ui: &Ui, model: &mut ControlsModel) {

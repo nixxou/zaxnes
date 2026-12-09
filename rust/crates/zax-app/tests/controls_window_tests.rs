@@ -1131,3 +1131,30 @@ fn the_console_side_of_the_visualisation_draws_and_comes_back() {
     assert_eq!(ControlsSection::Pads, harness.ui.controls.section);
     assert_eq!(ControlsSection::Console, harness.ui.controls.back_section);
 }
+
+/// Owner request (2026-12-09): one Visualiser with its two sides; it draws in a small window
+/// (the pictures shrink, then the controls are listed) and the navigation goes back to the
+/// side shown last.
+#[test]
+fn the_visualiser_draws_small_and_remembers_its_side() {
+    let mut harness = harness();
+    let xbox = FakeGamepad::with_type("Xbox Controller", PadType::Xbox);
+    harness.pads.plug(&xbox);
+    for size in [[1920.0, 1200.0], [1000.0, 700.0], [640.0, 440.0]] {
+        harness.set_display_size(size);
+        for section in [ControlsSection::Assignments, ControlsSection::Console] {
+            harness.ui.open_controls_on(section);
+            harness.draw_frames(2);
+            assert_eq!(section, harness.ui.controls.section);
+        }
+    }
+    harness.ui.controls.go_to(ControlsSection::Console);
+    assert_eq!(ControlsSection::Console, harness.ui.controls.visualiser());
+    harness.ui.controls.go_to(ControlsSection::Pads);
+    assert_eq!(ControlsSection::Console, harness.ui.controls.visualiser());
+    harness.ui.controls.go_to(ControlsSection::Assignments);
+    assert_eq!(
+        ControlsSection::Assignments,
+        harness.ui.controls.visualiser()
+    );
+}

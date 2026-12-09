@@ -64,6 +64,29 @@ enum Shape {
     Cross(f32),
 }
 
+impl Shape {
+    /// The shape at the scale of its picture.
+    fn scaled(self, scale: f32) -> Self {
+        match self {
+            Self::Circle(radius) => Self::Circle(radius * scale),
+            Self::Rect(w, h) => Self::Rect(w * scale, h * scale),
+            Self::Cross(arm) => Self::Cross(arm * scale),
+        }
+    }
+}
+
+/// The room a picture takes at scale 1, its callouts apart.
+const PICTURE_SIZE: [f32; 2] = [480.0, 400.0];
+
+/// The narrowest callout: its lines are cut to fit.
+const MIN_CALLOUT: f32 = 190.0;
+
+/// Under this scale a picture is too small to read: its controls are listed instead.
+const MIN_SCALE: f32 = 0.5;
+
+/// A large window draws the pictures larger, up to this.
+const MAX_SCALE: f32 = 1.4;
+
 /// The section, drawn in the Controls window. A click on a line goes to where it is set
 /// ([`ControlsModel::reveal`]).
 pub(crate) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
@@ -85,7 +108,7 @@ pub(crate) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
         ),
         layer,
     );
-    ui.text_disabled(strings::get("assign.legend"));
+    wrapped_disabled(ui, &strings::get("assign.legend"));
     let bindings = frame.input.bindings();
     let keyboard = assignment_view::keyboard(bindings, &game);
     let pads: Vec<(PadView, DeviceLines)> = pad_views(frame)
@@ -772,11 +795,11 @@ fn draw_pad(
     } else {
         Vec::new()
     };
-    let picture = |list: &DrawListMut<'_>, centre: [f32; 2]| {
+    let picture = |p: &Pen<'_, '_>| {
         if wii {
-            draw_wii_body(list, centre);
+            draw_wii_body(p);
         } else {
-            draw_pad_body(list, centre);
+            draw_pad_body(p);
         }
     };
     // What the pad does as a whole, on no one control.
@@ -829,39 +852,18 @@ fn draw_pad(
     clicked
 }
 
-fn draw_pad_body(list: &DrawListMut<'_>, c: [f32; 2]) {
-    let at = |x: f32, y: f32| [c[0] + x, c[1] + y];
-    list.add_circle(at(-165.0, 45.0), 75.0, BODY)
-        .filled(true)
-        .build();
-    list.add_circle(at(165.0, 45.0), 75.0, BODY)
-        .filled(true)
-        .build();
-    list.add_rect(at(-230.0, -115.0), at(230.0, 40.0), BODY)
-        .filled(true)
-        .rounding(60.0)
-        .build();
-    list.add_rect(at(-230.0, -115.0), at(230.0, 40.0), BODY_EDGE)
-        .rounding(60.0)
-        .thickness(2.0)
-        .build();
+fn draw_pad_body(p: &Pen<'_, '_>) {
+    p.disc([-165.0, 45.0], 75.0, BODY);
+    p.disc([165.0, 45.0], 75.0, BODY);
+    p.fill([-230.0, -115.0], [230.0, 40.0], BODY, 60.0);
+    p.edge([-230.0, -115.0], [230.0, 40.0], BODY_EDGE, 60.0, 2.0);
 }
 
-fn draw_wii_body(list: &DrawListMut<'_>, c: [f32; 2]) {
-    let at = |x: f32, y: f32| [c[0] + x, c[1] + y];
+fn draw_wii_body(p: &Pen<'_, '_>) {
     // The remote held sideways, the Nunchuk below it.
-    list.add_rect(at(-210.0, -80.0), at(210.0, 0.0), BODY)
-        .filled(true)
-        .rounding(30.0)
-        .build();
-    list.add_rect(at(-210.0, -80.0), at(210.0, 0.0), BODY_EDGE)
-        .rounding(30.0)
-        .thickness(2.0)
-        .build();
-    list.add_rect(at(-100.0, 80.0), at(40.0, 150.0), BODY)
-        .filled(true)
-        .rounding(30.0)
-        .build();
+    p.fill([-210.0, -80.0], [210.0, 0.0], BODY, 30.0);
+    p.edge([-210.0, -80.0], [210.0, 0.0], BODY_EDGE, 30.0, 2.0);
+    p.fill([-100.0, 80.0], [40.0, 150.0], BODY, 30.0);
 }
 
 /// Draws a device: its picture, its spots tinted, the callouts on both sides with their leader
@@ -875,11 +877,21 @@ fn draw_device(
     look: Look<'_>,
     value: &dyn Fn(PhysicalControl) -> f32,
     layer_control: Option<PhysicalControl>,
-    picture: &dyn Fn(&DrawListMut<'_>, [f32; 2]),
+    picture: &dyn Fn(&Pen<'_, '_>),
 ) -> Option<Source> {
     let line_height = ui.text_line_height_with_spacing();
     let origin = ui.cursor_screen_pos();
-    let width = ui.content_region_avail()[0].max(2.0 * CALLOUT + 480.0);
+    let avail = ui.content_region_avail();
+    // The window's room sets the callouts' width and the picture's scale: a narrow window
+    // lists the controls instead.
+    let callout = (avail[0] * 0.27).clamp(MIN_CALLOUT, CALLOUT);
+    let width_scale = (avail[0] - 2.0 * callout) / PICTURE_SIZE[0];
+    if width_scale < MIN_SCALE {
+        return draw_spot_list(ui, spots, lines, look);
+    }
+    let height_scale = ((avail[1] - 10.0) / PICTURE_SIZE[1]).max(MIN_SCALE);
+    let scale = width_scale.min(height_scale).min(MAX_SCALE);
+    let width = avail[0];
     let collected: Vec<Vec<Line>> = spots.iter().map(|spot| spot_lines(spot, lines)).collect();
     #[allow(clippy::cast_precision_loss)] // a handful of lines
     let height_of = |found: &[Line]| (found.len().max(1) as f32 + 1.0) * line_height + 8.0;
@@ -891,17 +903,25 @@ fn draw_device(
             .map(|(_, found)| height_of(found) + 6.0)
             .sum::<f32>()
     };
-    let height = column_height(true).max(column_height(false)).max(420.0);
+    let height = column_height(true)
+        .max(column_height(false))
+        .max(PICTURE_SIZE[1] * scale + 20.0);
     ui.dummy([width, height]);
     let area_hovered = ui.is_item_hovered();
     let mouse = ui.io().mouse_pos;
     let mut clicked = None;
     let list = ui.get_window_draw_list();
-    let centre = [origin[0] + width * 0.5, origin[1] + height * 0.5 + 40.0];
-    picture(&list, centre);
+    let centre = [
+        origin[0] + width * 0.5,
+        origin[1] + height * 0.5 + 40.0 * scale.min(1.0),
+    ];
+    picture(&Pen::new(&list, centre, scale));
     let mut top = [origin[1], origin[1]];
     for (spot, found) in spots.iter().zip(&collected) {
-        let at = [centre[0] + spot.at[0], centre[1] + spot.at[1]];
+        let at = [
+            centre[0] + spot.at[0] * scale,
+            centre[1] + spot.at[1] * scale,
+        ];
         let pressed = spot
             .controls
             .iter()
@@ -917,7 +937,7 @@ fn draw_device(
         } else {
             (ASSIGNED, ASSIGNED_EDGE)
         };
-        draw_shape(&list, at, spot.shape, fill, edge);
+        draw_shape(&list, at, spot.shape.scaled(scale), fill, edge);
         // An analog control shows how far it is pressed.
         if spot.controls.len() == 1
             && spot.controls[0].kind == zax_platform::input::PhysicalControlKind::Trigger
@@ -935,7 +955,7 @@ fn draw_device(
         let x = if spot.left {
             origin[0]
         } else {
-            origin[0] + width - CALLOUT
+            origin[0] + width - callout
         };
         let y = top[side];
         top[side] += box_height + 6.0;
@@ -944,11 +964,11 @@ fn draw_device(
         } else {
             BOX_EDGE
         };
-        list.add_rect([x, y], [x + CALLOUT, y + box_height], BOX)
+        list.add_rect([x, y], [x + callout, y + box_height], BOX)
             .filled(true)
             .rounding(5.0)
             .build();
-        list.add_rect([x, y], [x + CALLOUT, y + box_height], box_edge)
+        list.add_rect([x, y], [x + callout, y + box_height], box_edge)
             .rounding(5.0)
             .build();
         list.add_text([x + 8.0, y + 4.0], TEXT, &spot.name);
@@ -964,7 +984,7 @@ fn draw_device(
             let row = y + 4.0 + (index as f32 + 1.0) * line_height;
             // A line under the pointer says where it is set; a click goes there.
             let a = [x + 2.0, row - 1.0];
-            let b = [x + CALLOUT - 2.0, row + line_height - 1.0];
+            let b = [x + callout - 2.0, row + line_height - 1.0];
             if area_hovered
                 && mouse[0] >= a[0]
                 && mouse[0] < b[0]
@@ -980,17 +1000,39 @@ fn draw_device(
                     clicked = Some(line.source.clone());
                 }
             }
-            draw_line(ui, &list, [x + 8.0, row], CALLOUT - 16.0, line, look);
+            draw_line(ui, &list, [x + 8.0, row], callout - 16.0, line, look);
         }
         let from = if spot.left {
-            [x + CALLOUT, y + box_height * 0.5]
+            [x + callout, y + box_height * 0.5]
         } else {
             [x, y + box_height * 0.5]
         };
         let leader = if pressed > 0.34 { PRESSED } else { LEADER };
-        let elbow = [at[0] + if spot.left { -30.0 } else { 30.0 }, from[1]];
+        let elbow = [
+            at[0] + (if spot.left { -30.0 } else { 30.0 }) * scale,
+            from[1],
+        ];
         list.add_line(from, elbow, leader).build();
         list.add_line(elbow, at, leader).build();
+    }
+    clicked
+}
+
+/// A device too narrow to draw: each place of the picture with its lines, as text. Returns
+/// where the line clicked is set.
+fn draw_spot_list(ui: &Ui, spots: &[Spot], lines: &DeviceLines, look: Look<'_>) -> Option<Source> {
+    let mut clicked = None;
+    for spot in spots {
+        ui.text_colored(TEXT, &spot.name);
+        ui.indent();
+        let found = spot_lines(spot, lines);
+        if found.is_empty() {
+            ui.text_disabled(strings::get("assign.free"));
+        }
+        for line in &found {
+            clicked = clicked.take().or(draw_text_line(ui, line, look));
+        }
+        ui.unindent();
     }
     clicked
 }
@@ -1167,23 +1209,9 @@ fn draw_mouse(
             .position(|button| assignment_view::mouse_control(*button) == control)
             .map_or(0.0, |index| if down[index] { 1.0 } else { 0.0 })
     };
-    let picture = |list: &DrawListMut<'_>, c: [f32; 2]| {
-        list.add_rect(
-            [c[0] - 60.0, c[1] - 110.0],
-            [c[0] + 60.0, c[1] + 90.0],
-            BODY,
-        )
-        .filled(true)
-        .rounding(55.0)
-        .build();
-        list.add_rect(
-            [c[0] - 60.0, c[1] - 110.0],
-            [c[0] + 60.0, c[1] + 90.0],
-            BODY_EDGE,
-        )
-        .rounding(55.0)
-        .thickness(2.0)
-        .build();
+    let picture = |p: &Pen<'_, '_>| {
+        p.fill([-60.0, -110.0], [60.0, 90.0], BODY, 55.0);
+        p.edge([-60.0, -110.0], [60.0, 90.0], BODY_EDGE, 55.0, 2.0);
     };
     draw_device(ui, &spots, &lines, look, &value, None, &picture)
 }
@@ -1497,13 +1525,19 @@ fn draw_keyboard(
         hotkey,
     };
     let line_height = ui.text_line_height();
-    let unit = (ui.content_region_avail()[0] / 23.0).clamp(30.0, 52.0);
+    let avail = ui.content_region_avail()[0];
+    let unit = (avail / 23.0).clamp(30.0, 52.0);
     let key_height = 4.0 * line_height + 6.0;
     let origin = ui.cursor_screen_pos();
-    let rows = keyboard_rows(iso.unwrap_or_else(iso_keyboard));
+    // Too narrow for the keys: only their list, under.
+    let rows = if avail >= 23.0 * 30.0 {
+        keyboard_rows(iso.unwrap_or_else(iso_keyboard))
+    } else {
+        Vec::new()
+    };
     #[allow(clippy::cast_precision_loss)] // six rows
     let height = rows.len() as f32 * (key_height + 4.0);
-    ui.dummy([unit * 23.0, height]);
+    ui.dummy([(unit * 23.0).min(avail), height]);
     let area_hovered = ui.is_item_hovered();
     let list = ui.get_window_draw_list();
     let mouse = ui.io().mouse_pos;
@@ -1734,14 +1768,9 @@ fn nes_spots() -> Vec<Spot> {
     ]
 }
 
-fn draw_nes_body(list: &DrawListMut<'_>, c: [f32; 2]) {
-    let a = [c[0] - 220.0, c[1] - 70.0];
-    let b = [c[0] + 220.0, c[1] + 70.0];
-    list.add_rect(a, b, BODY).filled(true).rounding(8.0).build();
-    list.add_rect(a, b, BODY_EDGE)
-        .rounding(8.0)
-        .thickness(2.0)
-        .build();
+fn draw_nes_body(p: &Pen<'_, '_>) {
+    p.fill([-220.0, -70.0], [220.0, 70.0], BODY, 8.0);
+    p.edge([-220.0, -70.0], [220.0, 70.0], BODY_EDGE, 8.0, 2.0);
 }
 
 /// The "Visualiser (console)" section (owner request, 2026-12-09): the reverse view, the
@@ -1756,7 +1785,7 @@ pub(crate) fn draw_console(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
         }
         _ => ui.text(strings::get("assign.global")),
     }
-    ui.text_disabled(strings::get("assign.console.legend"));
+    wrapped_disabled(ui, &strings::get("assign.console.legend"));
     let mice = mouse_views(frame, &game);
     let bindings = frame.input.bindings();
     let keyboard = assignment_view::keyboard(bindings, &game);
@@ -2103,7 +2132,7 @@ fn action_spot(action: ZapperAction, at: [f32; 2], shape: Shape, left: bool) -> 
 }
 
 /// A picture of the console's side: the device's body drawn around its centre.
-type Body = fn(&DrawListMut<'_>, [f32; 2]);
+type Body = fn(&Pen<'_, '_>);
 
 /// The picture of a console device of the game in play, and its spots; none for the
 /// emulator, which is no device.
@@ -2385,100 +2414,144 @@ fn console_picture(group: ConsoleGroup, game: &GameContext) -> Option<(Vec<Spot>
     })
 }
 
-fn filled_rect(list: &DrawListMut<'_>, a: [f32; 2], b: [f32; 2], fill: [f32; 4], rounding: f32) {
-    list.add_rect(a, b, fill)
-        .filled(true)
-        .rounding(rounding)
-        .build();
-    list.add_rect(a, b, BODY_EDGE)
-        .rounding(rounding)
-        .thickness(2.0)
-        .build();
+/// Draws a picture around its centre at a scale: the pictures follow the size of the window.
+/// Places and sizes are given as at scale 1, around the centre.
+pub(crate) struct Pen<'a, 'b> {
+    list: &'a DrawListMut<'b>,
+    centre: [f32; 2],
+    scale: f32,
 }
 
-fn at(c: [f32; 2], x: f32, y: f32) -> [f32; 2] {
-    [c[0] + x, c[1] + y]
+impl<'a, 'b> Pen<'a, 'b> {
+    fn new(list: &'a DrawListMut<'b>, centre: [f32; 2], scale: f32) -> Self {
+        Self {
+            list,
+            centre,
+            scale,
+        }
+    }
+
+    /// A place of the picture on the screen.
+    fn at(&self, x: f32, y: f32) -> [f32; 2] {
+        [
+            self.centre[0] + x * self.scale,
+            self.centre[1] + y * self.scale,
+        ]
+    }
+
+    fn len(&self, length: f32) -> f32 {
+        length * self.scale
+    }
+
+    /// A line width: thinner with the picture, never under a pixel.
+    fn width(&self, width: f32) -> f32 {
+        (width * self.scale).max(1.0)
+    }
+
+    /// A filled rectangle with the edge of the bodies.
+    fn body(&self, a: [f32; 2], b: [f32; 2], fill: [f32; 4], rounding: f32) {
+        self.fill(a, b, fill, rounding);
+        self.edge(a, b, BODY_EDGE, rounding, 2.0);
+    }
+
+    fn fill(&self, a: [f32; 2], b: [f32; 2], colour: [f32; 4], rounding: f32) {
+        self.list
+            .add_rect(self.at(a[0], a[1]), self.at(b[0], b[1]), colour)
+            .filled(true)
+            .rounding(self.len(rounding))
+            .build();
+    }
+
+    fn edge(&self, a: [f32; 2], b: [f32; 2], colour: [f32; 4], rounding: f32, width: f32) {
+        self.list
+            .add_rect(self.at(a[0], a[1]), self.at(b[0], b[1]), colour)
+            .rounding(self.len(rounding))
+            .thickness(self.width(width))
+            .build();
+    }
+
+    fn disc(&self, at: [f32; 2], radius: f32, colour: [f32; 4]) {
+        self.list
+            .add_circle(self.at(at[0], at[1]), self.len(radius), colour)
+            .filled(true)
+            .build();
+    }
+
+    fn ring(&self, at: [f32; 2], radius: f32, colour: [f32; 4], width: f32) {
+        self.list
+            .add_circle(self.at(at[0], at[1]), self.len(radius), colour)
+            .thickness(self.width(width))
+            .build();
+    }
+
+    fn line(&self, a: [f32; 2], b: [f32; 2], colour: [f32; 4], width: f32) {
+        self.list
+            .add_line(self.at(a[0], a[1]), self.at(b[0], b[1]), colour)
+            .thickness(self.width(width))
+            .build();
+    }
+
+    fn polygon(&self, points: &[[f32; 2]], colour: [f32; 4]) {
+        let points: Vec<[f32; 2]> = points.iter().map(|p| self.at(p[0], p[1])).collect();
+        self.list.add_polyline(points, colour).filled(true).build();
+    }
+
+    /// A text on the picture, at its own size: left out of a picture too small for it.
+    fn text(&self, at: [f32; 2], colour: [f32; 4], text: impl AsRef<str>) {
+        if self.scale >= TEXT_SCALE {
+            self.list.add_text(self.at(at[0], at[1]), colour, text);
+        }
+    }
 }
 
-fn draw_zapper_body(list: &DrawListMut<'_>, c: [f32; 2]) {
+/// Under this scale a picture's own texts are left out: they would cover it.
+const TEXT_SCALE: f32 = 0.75;
+
+fn draw_zapper_body(p: &Pen<'_, '_>) {
     // The barrel, the body, the grip.
-    filled_rect(
-        list,
-        at(c, -20.0, -80.0),
-        at(c, 210.0, -40.0),
-        ZAPPER_ORANGE,
-        10.0,
-    );
-    filled_rect(
-        list,
-        at(c, -110.0, -95.0),
-        at(c, 0.0, -20.0),
-        ZAPPER_ORANGE,
-        14.0,
-    );
-    list.add_polyline(
-        vec![
-            at(c, -110.0, -30.0),
-            at(c, -60.0, -30.0),
-            at(c, -90.0, 110.0),
-            at(c, -140.0, 110.0),
+    p.body([-20.0, -80.0], [210.0, -40.0], ZAPPER_ORANGE, 10.0);
+    p.body([-110.0, -95.0], [0.0, -20.0], ZAPPER_ORANGE, 14.0);
+    p.polygon(
+        &[
+            [-110.0, -30.0],
+            [-60.0, -30.0],
+            [-90.0, 110.0],
+            [-140.0, 110.0],
         ],
         ZAPPER_ORANGE,
-    )
-    .filled(true)
-    .build();
-    list.add_circle(at(c, -40.0, 30.0), 34.0, BODY_EDGE)
-        .thickness(3.0)
-        .build();
+    );
+    p.ring([-40.0, 30.0], 34.0, BODY_EDGE, 3.0);
 }
 
-fn draw_hyper_shot_body(list: &DrawListMut<'_>, c: [f32; 2]) {
-    draw_zapper_body(list, c);
+fn draw_hyper_shot_body(p: &Pen<'_, '_>) {
+    draw_zapper_body(p);
     // Its pad of buttons on the side.
-    filled_rect(
-        list,
-        at(c, -60.0, -100.0),
-        at(c, 100.0, -10.0),
-        NES_DARK,
-        8.0,
-    );
+    p.body([-60.0, -100.0], [100.0, -10.0], NES_DARK, 8.0);
 }
 
 /// A mat: its sheet, its grid, its circles of `colours` (the twelve places, row by row; none
 /// for a place it does not have), its title.
-fn draw_mat(list: &DrawListMut<'_>, c: [f32; 2], colours: &[Option<[f32; 4]>; 12], title: &str) {
-    filled_rect(
-        list,
-        at(c, -220.0, -190.0),
-        at(c, 220.0, 190.0),
-        MAT_WHITE,
-        12.0,
-    );
+fn draw_mat(p: &Pen<'_, '_>, colours: &[Option<[f32; 4]>; 12], title: &str) {
+    p.body([-220.0, -190.0], [220.0, 190.0], MAT_WHITE, 12.0);
     for step in 0..=11 {
         #[allow(clippy::cast_precision_loss)] // a dozen lines
         let offset = -200.0 + step as f32 * 36.0;
-        list.add_line(at(c, offset, -180.0), at(c, offset, 180.0), MAT_LINE)
-            .build();
-        list.add_line(
-            at(c, -210.0, offset * 0.9),
-            at(c, 210.0, offset * 0.9),
-            MAT_LINE,
-        )
-        .build();
+        p.line([offset, -180.0], [offset, 180.0], MAT_LINE, 1.0);
+        p.line([-210.0, offset * 0.9], [210.0, offset * 0.9], MAT_LINE, 1.0);
     }
-    list.add_text(at(c, -200.0, -180.0), NES_DARK, title);
+    p.text([-200.0, -180.0], NES_DARK, title);
+    let numbered = colours.iter().filter(|own| own.is_some()).count() == 12;
     for (place, colour) in colours.iter().enumerate() {
         if let Some(colour) = colour {
             #[allow(clippy::cast_precision_loss)] // twelve places
             let (column, row) = ((place % 4) as f32, (place / 4) as f32);
-            let centre = at(c, -150.0 + column * 100.0, -100.0 + row * 100.0);
-            list.add_circle([centre[0] + 4.0, centre[1] + 4.0], 34.0, NES_DARK)
-                .filled(true)
-                .build();
-            list.add_circle(centre, 34.0, *colour).filled(true).build();
-            if colours.iter().filter(|own| own.is_some()).count() == 12 {
-                list.add_text(
-                    [centre[0] - 6.0, centre[1] - 8.0],
+            let centre = [-150.0 + column * 100.0, -100.0 + row * 100.0];
+            p.disc([centre[0] + 4.0, centre[1] + 4.0], 34.0, NES_DARK);
+            p.disc(centre, 34.0, *colour);
+            if numbered && p.scale >= TEXT_SCALE {
+                let at = p.at(centre[0], centre[1]);
+                p.list.add_text(
+                    [at[0] - 6.0, at[1] - 8.0],
                     NES_DARK,
                     (place + 1).to_string(),
                 );
@@ -2497,216 +2570,101 @@ fn side_b() -> [Option<[f32; 4]>; 12] {
     [b, b, r, r, b, b, r, r, b, b, r, r]
 }
 
-fn draw_power_pad_a(list: &DrawListMut<'_>, c: [f32; 2]) {
-    draw_mat(list, c, &side_a(), "Power Pad - A");
+fn draw_power_pad_a(p: &Pen<'_, '_>) {
+    draw_mat(p, &side_a(), "Power Pad - A");
 }
 
-fn draw_power_pad_b(list: &DrawListMut<'_>, c: [f32; 2]) {
-    draw_mat(list, c, &side_b(), "Power Pad - B");
+fn draw_power_pad_b(p: &Pen<'_, '_>) {
+    draw_mat(p, &side_b(), "Power Pad - B");
 }
 
-fn draw_family_trainer_a(list: &DrawListMut<'_>, c: [f32; 2]) {
-    draw_mat(list, c, &side_a(), "Family Trainer - A");
+fn draw_family_trainer_a(p: &Pen<'_, '_>) {
+    draw_mat(p, &side_a(), "Family Trainer - A");
 }
 
-fn draw_family_trainer_b(list: &DrawListMut<'_>, c: [f32; 2]) {
-    draw_mat(list, c, &side_b(), "Family Trainer - B");
+fn draw_family_trainer_b(p: &Pen<'_, '_>) {
+    draw_mat(p, &side_b(), "Family Trainer - B");
 }
 
-fn draw_vaus_nes(list: &DrawListMut<'_>, c: [f32; 2]) {
+fn draw_vaus_nes(p: &Pen<'_, '_>) {
     // A grey box, its knob on the right, its button on the left.
-    filled_rect(
-        list,
-        at(c, -150.0, -60.0),
-        at(c, 150.0, 70.0),
-        NES_GREY,
-        10.0,
-    );
-    list.add_text(at(c, -140.0, 50.0), NES_DARK, "Vaus (NES)");
-    list.add_circle(at(c, 70.0, 10.0), 40.0, NES_DARK)
-        .filled(true)
-        .build();
+    p.body([-150.0, -60.0], [150.0, 70.0], NES_GREY, 10.0);
+    p.text([-140.0, 50.0], NES_DARK, "Vaus (NES)");
+    p.disc([70.0, 10.0], 40.0, NES_DARK);
 }
 
-fn draw_vaus_famicom(list: &DrawListMut<'_>, c: [f32; 2]) {
+fn draw_vaus_famicom(p: &Pen<'_, '_>) {
     // A black box, a red knob and a red button, as the Famicom's.
-    filled_rect(
-        list,
-        at(c, -140.0, -80.0),
-        at(c, 140.0, 80.0),
-        NES_DARK,
-        8.0,
-    );
-    list.add_text(at(c, -130.0, 60.0), MAT_WHITE, "Vaus (Famicom)");
-    list.add_circle(at(c, 70.0, 10.0), 40.0, PAD_RED)
-        .filled(true)
-        .build();
-    list.add_circle(at(c, -90.0, -20.0), 20.0, PAD_RED)
-        .filled(true)
-        .build();
+    p.body([-140.0, -80.0], [140.0, 80.0], NES_DARK, 8.0);
+    p.text([-130.0, 60.0], MAT_WHITE, "Vaus (Famicom)");
+    p.disc([70.0, 10.0], 40.0, PAD_RED);
+    p.disc([-90.0, -20.0], 20.0, PAD_RED);
 }
 
-fn draw_pachinko_body(list: &DrawListMut<'_>, c: [f32; 2]) {
-    filled_rect(
-        list,
-        at(c, -140.0, -80.0),
-        at(c, 160.0, 90.0),
-        NES_GREY,
-        12.0,
-    );
-    list.add_text(at(c, -130.0, -70.0), NES_DARK, "Pachinko");
-    list.add_circle(at(c, 80.0, 0.0), 48.0, NES_DARK)
-        .filled(true)
-        .build();
-    list.add_line(at(c, 80.0, 0.0), at(c, 120.0, 40.0), MAT_WHITE)
-        .thickness(6.0)
-        .build();
+fn draw_pachinko_body(p: &Pen<'_, '_>) {
+    p.body([-140.0, -80.0], [160.0, 90.0], NES_GREY, 12.0);
+    p.text([-130.0, -70.0], NES_DARK, "Pachinko");
+    p.disc([80.0, 0.0], 48.0, NES_DARK);
+    p.line([80.0, 0.0], [120.0, 40.0], MAT_WHITE, 6.0);
 }
 
-fn draw_tablet_body(list: &DrawListMut<'_>, c: [f32; 2]) {
-    filled_rect(
-        list,
-        at(c, -180.0, -110.0),
-        at(c, 180.0, 110.0),
-        NES_GREY,
-        10.0,
-    );
-    filled_rect(
-        list,
-        at(c, -150.0, -85.0),
-        at(c, 150.0, 85.0),
-        MAT_WHITE,
-        4.0,
-    );
-    list.add_text(at(c, -170.0, -105.0), NES_DARK, "Oeka Kids");
+fn draw_tablet_body(p: &Pen<'_, '_>) {
+    p.body([-180.0, -110.0], [180.0, 110.0], NES_GREY, 10.0);
+    p.body([-150.0, -85.0], [150.0, 85.0], MAT_WHITE, 4.0);
+    p.text([-170.0, -105.0], NES_DARK, "Oeka Kids");
     // The pen, from its tip.
-    list.add_line(at(c, 40.0, -20.0), at(c, 140.0, -100.0), NES_DARK)
-        .thickness(8.0)
-        .build();
+    p.line([40.0, -20.0], [140.0, -100.0], NES_DARK, 8.0);
 }
 
-fn draw_snes_mouse_body(list: &DrawListMut<'_>, c: [f32; 2]) {
-    list.add_rect(at(c, -60.0, -110.0), at(c, 60.0, 90.0), NES_GREY)
-        .filled(true)
-        .rounding(55.0)
-        .build();
-    list.add_rect(at(c, -60.0, -110.0), at(c, 60.0, 90.0), BODY_EDGE)
-        .rounding(55.0)
-        .thickness(2.0)
-        .build();
+fn draw_snes_mouse_body(p: &Pen<'_, '_>) {
+    p.fill([-60.0, -110.0], [60.0, 90.0], NES_GREY, 55.0);
+    p.edge([-60.0, -110.0], [60.0, 90.0], BODY_EDGE, 55.0, 2.0);
 }
 
-fn draw_konami_body(list: &DrawListMut<'_>, c: [f32; 2]) {
+fn draw_konami_body(p: &Pen<'_, '_>) {
     // Two pads of two buttons each.
     for pad in [0.0_f32, 1.0] {
         let x = -215.0 + pad * 210.0;
-        filled_rect(
-            list,
-            at(c, x, -60.0),
-            at(c, x + 180.0, 60.0),
-            NES_DARK,
-            10.0,
-        );
-        list.add_text(
-            at(c, x + 10.0, 35.0),
-            MAT_WHITE,
-            format!("{}", pad as u8 + 1),
-        );
+        p.body([x, -60.0], [x + 180.0, 60.0], NES_DARK, 10.0);
+        p.text([x + 10.0, 35.0], MAT_WHITE, format!("{}", pad as u8 + 1));
     }
 }
 
-fn draw_party_tap_body(list: &DrawListMut<'_>, c: [f32; 2]) {
-    filled_rect(
-        list,
-        at(c, -240.0, -50.0),
-        at(c, 240.0, 50.0),
-        NES_GREY,
-        12.0,
-    );
-    list.add_text(at(c, -230.0, -45.0), NES_DARK, "Party Tap");
+fn draw_party_tap_body(p: &Pen<'_, '_>) {
+    p.body([-240.0, -50.0], [240.0, 50.0], NES_GREY, 12.0);
+    p.text([-230.0, -45.0], NES_DARK, "Party Tap");
 }
 
-fn draw_boxing_body(list: &DrawListMut<'_>, c: [f32; 2]) {
+fn draw_boxing_body(p: &Pen<'_, '_>) {
     // The punching bag, its sensors on its front, the mat under it.
-    list.add_rect(at(c, -110.0, -150.0), at(c, 110.0, 80.0), PAD_RED)
-        .filled(true)
-        .rounding(60.0)
-        .build();
-    filled_rect(
-        list,
-        at(c, -140.0, 95.0),
-        at(c, 140.0, 150.0),
-        NES_GREY,
-        6.0,
-    );
+    p.fill([-110.0, -150.0], [110.0, 80.0], PAD_RED, 60.0);
+    p.body([-140.0, 95.0], [140.0, 150.0], NES_GREY, 6.0);
 }
 
-fn draw_mahjong_body(list: &DrawListMut<'_>, c: [f32; 2]) {
-    filled_rect(
-        list,
-        at(c, -220.0, -80.0),
-        at(c, 220.0, 80.0),
-        NES_GREY,
-        8.0,
-    );
-    list.add_text(at(c, -210.0, -75.0), NES_DARK, "Jissen Mahjong");
+fn draw_mahjong_body(p: &Pen<'_, '_>) {
+    p.body([-220.0, -80.0], [220.0, 80.0], NES_GREY, 8.0);
+    p.text([-210.0, -75.0], NES_DARK, "Jissen Mahjong");
 }
 
-fn draw_microphone_pad_body(list: &DrawListMut<'_>, c: [f32; 2]) {
+fn draw_microphone_pad_body(p: &Pen<'_, '_>) {
     // The Famicom's second pad: no Select nor Start, a microphone and its volume.
-    filled_rect(list, at(c, -170.0, -60.0), at(c, 170.0, 70.0), PAD_RED, 6.0);
-    filled_rect(
-        list,
-        at(c, -155.0, -45.0),
-        at(c, 155.0, 55.0),
-        NES_GREY,
-        4.0,
-    );
-    list.add_rect(at(c, -130.0, -6.0), at(c, -70.0, 6.0), NES_DARK)
-        .filled(true)
-        .build();
-    list.add_rect(at(c, -106.0, -30.0), at(c, -94.0, 30.0), NES_DARK)
-        .filled(true)
-        .build();
+    p.body([-170.0, -60.0], [170.0, 70.0], PAD_RED, 6.0);
+    p.body([-155.0, -45.0], [155.0, 55.0], NES_GREY, 4.0);
+    p.fill([-130.0, -6.0], [-70.0, 6.0], NES_DARK, 0.0);
+    p.fill([-106.0, -30.0], [-94.0, 30.0], NES_DARK, 0.0);
     for ring in [10.0, 18.0, 26.0] {
-        list.add_circle(at(c, 60.0, 20.0), ring, NES_DARK)
-            .thickness(2.0)
-            .build();
+        p.ring([60.0, 20.0], ring, NES_DARK, 2.0);
     }
 }
 
-fn draw_robot_body(list: &DrawListMut<'_>, c: [f32; 2]) {
+fn draw_robot_body(p: &Pen<'_, '_>) {
     // The base, the column, the arms, the head.
-    filled_rect(
-        list,
-        at(c, -120.0, 120.0),
-        at(c, 120.0, 160.0),
-        NES_GREY,
-        10.0,
-    );
-    filled_rect(list, at(c, -20.0, -80.0), at(c, 20.0, 120.0), NES_GREY, 6.0);
-    filled_rect(
-        list,
-        at(c, -110.0, -10.0),
-        at(c, 110.0, 10.0),
-        NES_GREY,
-        6.0,
-    );
-    filled_rect(
-        list,
-        at(c, -130.0, -20.0),
-        at(c, -110.0, 30.0),
-        NES_DARK,
-        4.0,
-    );
-    filled_rect(list, at(c, 110.0, -20.0), at(c, 130.0, 30.0), NES_DARK, 4.0);
-    filled_rect(
-        list,
-        at(c, -40.0, -140.0),
-        at(c, 40.0, -80.0),
-        NES_GREY,
-        8.0,
-    );
+    p.body([-120.0, 120.0], [120.0, 160.0], NES_GREY, 10.0);
+    p.body([-20.0, -80.0], [20.0, 120.0], NES_GREY, 6.0);
+    p.body([-110.0, -10.0], [110.0, 10.0], NES_GREY, 6.0);
+    p.body([-130.0, -20.0], [-110.0, 30.0], NES_DARK, 4.0);
+    p.body([110.0, -20.0], [130.0, 30.0], NES_DARK, 4.0);
+    p.body([-40.0, -140.0], [40.0, -80.0], NES_GREY, 8.0);
 }
 
 /// The name of the part of a console device whose "control" is `control`
@@ -2904,4 +2862,11 @@ fn draw_gallery_device(ui: &Ui, frame: &mut UiFrame<'_>, rank: u8, hotkey: &str)
         hotkey,
     };
     let _ = draw_device(ui, &spots, lines, look, &|_| 0.0, None, &body);
+}
+
+/// A greyed explanation that goes to the line in a narrow window.
+fn wrapped_disabled(ui: &Ui, text: &str) {
+    let colour = ui.style_color(imgui::StyleColor::TextDisabled);
+    let _colour = ui.push_style_color(imgui::StyleColor::Text, colour);
+    ui.text_wrapped(text);
 }

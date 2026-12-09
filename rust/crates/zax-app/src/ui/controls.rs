@@ -1054,6 +1054,9 @@ pub struct ControlsModel {
     pub from_assignments: bool,
     /// Which Visualiser the player came from: the devices' or the console's.
     pub back_section: ControlsSection,
+    /// The side of the Visualiser shown last: the console's. Its entry of the navigation goes
+    /// back to it.
+    pub visualiser_console: bool,
     /// The capture aid of `--ui-shots`: one picture of the Visualiser drawn alone.
     pub gallery: Option<GalleryItem>,
     /// The pad whose column the shortcuts show; none: the pad of player one.
@@ -1207,6 +1210,21 @@ impl ControlsModel {
             self.stop_listening();
         }
         self.section = section;
+        match section {
+            ControlsSection::Assignments => self.visualiser_console = false,
+            ControlsSection::Console => self.visualiser_console = true,
+            _ => {}
+        }
+    }
+
+    /// The Visualiser, on the side shown last.
+    #[must_use]
+    pub const fn visualiser(&self) -> ControlsSection {
+        if self.visualiser_console {
+            ControlsSection::Console
+        } else {
+            ControlsSection::Assignments
+        }
     }
 
     fn stop_listening(&mut self) {

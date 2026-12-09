@@ -122,7 +122,7 @@ const HANDHELD_PLAN: [(&str, Screen); 11] = [
 
 /// The Visualiser's pictures, each alone with the global bindings: chosen with the environment
 /// variable `ZAXNES_SHOTS_PLAN=visualiser` (the owner's review, 2026-12-09).
-const VISUALISER_PLAN: [(&str, Screen); 29] = [
+const VISUALISER_PLAN: [(&str, Screen); 30] = [
     (
         "visualiser-xbox",
         Screen::Gallery(GalleryItem::Pad(PadType::Xbox)),
@@ -163,6 +163,10 @@ const VISUALISER_PLAN: [(&str, Screen); 29] = [
     (
         "visualiser-console-manette-nes",
         Screen::Gallery(GalleryItem::NesPad),
+    ),
+    (
+        "visualiser-section",
+        Screen::Controls(ControlsSection::Assignments),
     ),
     (
         "visualiser-console-section",
