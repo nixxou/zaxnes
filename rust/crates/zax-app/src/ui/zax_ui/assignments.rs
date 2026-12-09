@@ -95,7 +95,10 @@ impl ZaxUi {
                 if let Some(_tab) = ui.tab_item(strings::get("assign.tab.keyboard")) {
                     draw_keyboard(ui, frame, &game, self.assignments_layer);
                 }
-                for (index, view) in pad_views(frame).into_iter().enumerate() {
+                let pads = pad_views(frame).into_iter().filter(|view| {
+                    !assignment_view::pad(frame.input.bindings(), view, &game).is_empty()
+                });
+                for (index, view) in pads.enumerate() {
                     let title = pad_title(frame, &view);
                     if let Some(_tab) = ui.tab_item(format!("{title}##pad{index}")) {
                         draw_pad(ui, frame, &game, &view, self.assignments_layer);
@@ -144,12 +147,18 @@ fn mouse_views(frame: &mut UiFrame<'_>, game: &GameContext) -> Vec<(MouseView, S
     if !assignment_view::mouse(bindings, game, &MouseView::System).is_empty() {
         views.push((MouseView::System, strings::get("assign.tab.pointer")));
     }
+    // The mice only serve the accessories of a game: outside one, RawInput is not even read.
+    if !game.in_game {
+        return views;
+    }
     let devices = frame.host.zapper_aimer.raw_mice().devices();
+    let bindings = frame.input.bindings();
     for device in &devices {
-        views.push((
-            MouseView::Raw(device.id.clone()),
-            raw_names::of(&device.id, &devices),
-        ));
+        let view = MouseView::Raw(device.id.clone());
+        // Only a mouse that does something now.
+        if !assignment_view::mouse(bindings, game, &view).is_empty() {
+            views.push((view, raw_names::of(&device.id, &devices)));
+        }
     }
     views
 }
