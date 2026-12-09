@@ -223,6 +223,8 @@ pub enum Target {
     Microphone,
     /// R.O.B. and its camera.
     Robot,
+    /// The game's barcode reader: its window's shortcut, the camera that reads the cards.
+    Barcode,
     /// The emulator itself: shortcuts, menu commands, the camera.
     Emulator,
 }
@@ -428,6 +430,17 @@ pub struct GameContext {
     pub robot: bool,
     /// Whether the editor mode is on (its commands do nothing otherwise).
     pub editor: bool,
+    /// The barcode reader of the game (lot BARCODE): the Datach's, or the Barcode Battler II.
+    pub barcode: Option<BarcodeReader>,
+}
+
+/// A barcode reader of a game (lot BARCODE).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BarcodeReader {
+    /// The Bandai Datach: the reader is the base unit the cartridge goes in.
+    Datach,
+    /// The Barcode Battler II, on the Famicom's expansion port (Barcode World).
+    Battler,
 }
 
 impl GameContext {
@@ -825,6 +838,11 @@ fn row_target(row: &shortcut_table::ShortcutRow, game: &GameContext) -> Target {
     match row.menu.map(|action| action.command) {
         Some(ShortcutCommand::Host(Command::ToggleRobotCamera | Command::RobPutBack)) => {
             Target::Robot
+        }
+        Some(ShortcutCommand::Ui(super::commands::UiCommand::ShowBarcode))
+            if game.barcode.is_some() =>
+        {
+            Target::Barcode
         }
         _ if game.robot_camera && row.input.is_some_and(|action| action.intersects(camera)) => {
             Target::Robot
@@ -2101,6 +2119,8 @@ pub enum ConsoleGroup {
     Microphone,
     /// R.O.B.
     Robot,
+    /// The game's barcode reader (lot BARCODE).
+    Barcode,
     /// The emulator: shortcuts, commands, the camera.
     Emulator,
 }
@@ -2221,6 +2241,19 @@ pub fn console_view(devices: &[ConsoleDevice<'_>], players: usize) -> ConsoleVie
                     };
                     add_to_picture(&mut view, ConsoleGroup::Microphone, Part::Other, reverse);
                 }
+                Target::Barcode => {
+                    add_to_group(
+                        &mut view,
+                        ConsoleGroup::Barcode,
+                        &line.text,
+                        reverse.clone(),
+                    );
+                    let reverse = Line {
+                        text: format!("{} ({})", reverse.text, line.text),
+                        ..reverse
+                    };
+                    add_to_picture(&mut view, ConsoleGroup::Barcode, Part::Other, reverse);
+                }
                 Target::Robot => {
                     add_to_group(&mut view, ConsoleGroup::Robot, &line.text, reverse.clone());
                     let reverse = Line {
@@ -2250,6 +2283,7 @@ pub fn console_view(devices: &[ConsoleDevice<'_>], players: usize) -> ConsoleVie
     view.groups.sort_by_key(|(group, _)| match group {
         ConsoleGroup::Accessory(slot) => (0, slot.index()),
         ConsoleGroup::Microphone => (1, 0),
+        ConsoleGroup::Barcode => (1, 1),
         ConsoleGroup::Robot => (2, 0),
         ConsoleGroup::Emulator => (3, 0),
     });

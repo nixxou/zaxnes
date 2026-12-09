@@ -1535,3 +1535,47 @@ fn player_twos_camera_keys_drive_robs_view_and_a_zapper_on_port_one_stops_the_ba
         .of(grenade)
         .is_none());
 }
+
+#[test]
+fn the_barcode_readers_window_key_drives_the_reader_in_a_game_that_reads_cards() {
+    use assignment_view::{BarcodeReader, ConsoleDevice, ConsoleGroup, Target};
+    let bindings = desktop();
+    let b = PhysicalControl::key(Key::B as i32);
+    let target_of_b = |game: &GameContext| {
+        assignment_view::keyboard(&bindings, game)
+            .of(b)
+            .and_then(|entry| entry.lines.iter().find(|line| line.layer.control.is_some()))
+            .map(|line| line.target.clone())
+    };
+    // Lot BARCODE: Ctrl+B opens the reader's window, an emulator's command in other games.
+    let other = GameContext {
+        in_game: true,
+        ..GameContext::default()
+    };
+    assert_eq!(Some(Target::Emulator), target_of_b(&other));
+    for reader in [BarcodeReader::Datach, BarcodeReader::Battler] {
+        let game = GameContext {
+            barcode: Some(reader),
+            ..other.clone()
+        };
+        assert_eq!(Some(Target::Barcode), target_of_b(&game));
+        let keyboard = assignment_view::keyboard(&bindings, &game);
+        let label = |_: PhysicalControl| String::new();
+        let view = assignment_view::console_view(
+            &[ConsoleDevice {
+                name: "Keyboard".to_owned(),
+                lines: &keyboard,
+                label: &label,
+            }],
+            2,
+        );
+        assert!(view
+            .groups
+            .iter()
+            .any(|(group, _)| *group == ConsoleGroup::Barcode));
+        assert!(view
+            .pictures
+            .iter()
+            .any(|(group, _)| *group == ConsoleGroup::Barcode));
+    }
+}

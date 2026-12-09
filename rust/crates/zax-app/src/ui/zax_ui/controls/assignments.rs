@@ -17,7 +17,7 @@ use crate::ui::assignment_view::{
     self, ControlLines, DeviceLines, GameContext, Line, ModifierKey, Modifiers, MouseView, Origin,
     PadView, Palette, Side, HOTKEY_COLOUR, MOUSE_BUTTONS,
 };
-use crate::ui::assignment_view::{ConsoleGroup, Part};
+use crate::ui::assignment_view::{BarcodeReader, ConsoleGroup, Part};
 use crate::ui::controls::shortcuts::{Column, GameAccessories};
 use crate::ui::controls::{ControlsModel, ControlsSection};
 use crate::ui::strings;
@@ -275,7 +275,54 @@ fn game_context(frame: &mut UiFrame<'_>) -> GameContext {
         robot_camera: host.robot_camera(),
         robot: host.can_execute(Command::ToggleRobotCamera, &CommandArgs::default()),
         editor: host.can_execute(Command::CopyAgentPrompt, &CommandArgs::default()),
+        barcode: if host.expects_barcode_battler() {
+            Some(BarcodeReader::Battler)
+        } else if host.reads_barcodes() {
+            Some(BarcodeReader::Datach)
+        } else {
+            None
+        },
     }
+}
+
+/// The name of the camera the settings name (`named`); none without one, or in a build without
+/// the camera.
+fn camera_name(named: &str) -> Option<String> {
+    #[cfg(feature = "camera")]
+    {
+        crate::barcode_camera::chosen_device(named).map(|device| device.name)
+    }
+    #[cfg(not(feature = "camera"))]
+    {
+        let _ = named;
+        None
+    }
+}
+
+/// Lot BARCODE: the camera that reads the cards, as a device of the console's side, when the
+/// game reads cards and the camera is chosen: its name, and its one line.
+fn barcode_camera_lines(frame: &UiFrame<'_>, game: &GameContext) -> Option<(String, DeviceLines)> {
+    use zax_settings::catalogue::SettingId;
+    game.barcode?;
+    let settings = frame.host.settings();
+    if !settings.get(SettingId::InputBarcodeCamera).as_bool() {
+        return None;
+    }
+    let name = camera_name(settings.get(SettingId::InputBarcodeCameraDevice).as_text())?;
+    let lines = DeviceLines {
+        controls: Vec::new(),
+        notes: vec![Line {
+            layer: Modifiers::default(),
+            text: strings::get("assign.barcode.reads"),
+            origin: assignment_view::Origin::Global,
+            source: Source::Fixed("assign.fixed.barcode_camera"),
+            target: assignment_view::Target::Barcode,
+        }],
+    };
+    Some((
+        strings::format(&strings::get("assign.barcode.camera"), &[&name]),
+        lines,
+    ))
 }
 
 /// The mice the window has a tab for: each `RawInput` device found, and the system pointer
@@ -1206,6 +1253,11 @@ fn source_text(source: &Source) -> String {
         Source::Fixed("assign.fixed.aim_missing") => strings::get("assign.from.aim_missing"),
         Source::Fixed("assign.fixed.select_start") => strings::get("assign.from.select_start"),
         Source::Fixed("assign.fixed.console") => strings::get("assign.from.console"),
+        Source::Fixed("assign.fixed.barcode_camera") => format!(
+            "{} > {}",
+            section(ControlsSection::Accessories),
+            strings::get("controls.barcode")
+        ),
         Source::Fixed(_) => strings::get("assign.from.fixed"),
     }
 }
@@ -1910,11 +1962,20 @@ pub(crate) fn draw_console(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
         })
         .collect();
     let mouse_label = mouse_control_name;
+    let camera = barcode_camera_lines(frame, &game);
+    let no_label = |_: PhysicalControl| String::new();
     let mut devices = vec![assignment_view::ConsoleDevice {
         name: strings::get("assign.tab.keyboard"),
         lines: &keyboard,
         label: &key_label,
     }];
+    if let Some((name, lines)) = &camera {
+        devices.push(assignment_view::ConsoleDevice {
+            name: name.clone(),
+            lines,
+            label: &no_label,
+        });
+    }
     for ((_, lines, title, _), label) in pads.iter().zip(&pad_labels) {
         devices.push(assignment_view::ConsoleDevice {
             name: title.clone(),
@@ -2065,6 +2126,7 @@ pub(crate) fn draw_console(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
                 }
                 assignment_view::ConsoleGroup::Microphone => strings::get("assign.microphone"),
                 assignment_view::ConsoleGroup::Robot => strings::get("assign.console.robot"),
+                assignment_view::ConsoleGroup::Barcode => barcode_title(game.barcode),
                 assignment_view::ConsoleGroup::Emulator => strings::get("assign.console.emulator"),
             };
             if let Some(_tab) = ui.tab_item(format!("{title}##group{group:?}")) {
@@ -2266,6 +2328,11 @@ const MAT_WHITE: [f32; 4] = [0.86, 0.88, 0.9, 1.0];
 const MAT_LINE: [f32; 4] = [0.35, 0.55, 0.85, 1.0];
 const PAD_BLUE: [f32; 4] = [0.2, 0.5, 0.85, 1.0];
 const PAD_RED: [f32; 4] = [0.85, 0.22, 0.2, 1.0];
+/// Lot BARCODE: the Datach's base unit, a card, the Barcode Battler II and its screen.
+const DATACH_GREY: [f32; 4] = [0.3, 0.31, 0.34, 1.0];
+const CARD_WHITE: [f32; 4] = [0.93, 0.93, 0.9, 1.0];
+const BATTLER_WHITE: [f32; 4] = [0.82, 0.82, 0.78, 1.0];
+const BATTLER_SCREEN: [f32; 4] = [0.45, 0.53, 0.4, 1.0];
 const ZAPPER_ORANGE: [f32; 4] = [0.95, 0.55, 0.18, 1.0];
 
 /// The spot of a part of a console device.
@@ -2569,8 +2636,86 @@ fn console_picture(group: ConsoleGroup, game: &GameContext) -> Option<(Vec<Spot>
             )],
             draw_robot_body,
         ),
+        ConsoleGroup::Barcode => match game.barcode {
+            Some(BarcodeReader::Battler) => (
+                vec![part_spot(
+                    Part::Other,
+                    text("assign.barcode.slot"),
+                    [0.0, -104.0],
+                    Shape::Rect(176.0, 14.0),
+                    false,
+                )],
+                draw_barcode_battler_body,
+            ),
+            _ => (
+                vec![part_spot(
+                    Part::Other,
+                    text("assign.barcode.slot"),
+                    [0.0, -15.0],
+                    Shape::Rect(346.0, 14.0),
+                    false,
+                )],
+                draw_datach_body,
+            ),
+        },
         ConsoleGroup::Emulator => return None,
     })
+}
+
+/// Lot BARCODE: the name of the game's barcode reader.
+fn barcode_title(reader: Option<BarcodeReader>) -> String {
+    strings::get(match reader {
+        Some(BarcodeReader::Battler) => "assign.barcode.battler",
+        _ => "assign.barcode.datach",
+    })
+}
+
+/// A white card's bars, between `left` and `right`, from `top` to `bottom`.
+fn draw_card_bars(p: &Pen<'_, '_>, left: f32, right: f32, top: f32, bottom: f32) {
+    // An EAN's look: guards, then bars of one to three widths.
+    let widths = [
+        1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 2.0, 2.0, 1.0, 1.0, 3.0, 2.0, 1.0, 1.0,
+    ];
+    let mut x = left;
+    for (index, width) in widths.iter().cycle().enumerate() {
+        let width = width * 1.6;
+        if x + width > right {
+            break;
+        }
+        if index % 2 == 0 {
+            p.fill([x, top], [x + width, bottom], NES_DARK, 0.0);
+        }
+        x += width + 1.6;
+    }
+}
+
+fn draw_datach_body(p: &Pen<'_, '_>) {
+    // The base unit, the data pack in its top, the reader's slit across the front and a card
+    // swiped through it.
+    p.body([-180.0, -50.0], [180.0, 80.0], DATACH_GREY, 8.0);
+    p.body([-60.0, -90.0], [50.0, -46.0], NES_GREY, 4.0);
+    p.fill([-170.0, -20.0], [170.0, -10.0], NES_DARK, 2.0);
+    p.body([60.0, -76.0], [170.0, -14.0], CARD_WHITE, 3.0);
+    draw_card_bars(p, 68.0, 162.0, -70.0, -24.0);
+    p.text([-160.0, 40.0], NES_GREY, "DATACH");
+}
+
+fn draw_barcode_battler_body(p: &Pen<'_, '_>) {
+    // The hand-held reader: its screen, its buttons, the slit along its top and a card in it.
+    p.body([-90.0, -110.0], [90.0, 160.0], BATTLER_WHITE, 12.0);
+    p.fill([-80.0, -108.0], [80.0, -100.0], NES_DARK, 2.0);
+    p.body([-75.0, -170.0], [75.0, -104.0], CARD_WHITE, 3.0);
+    draw_card_bars(p, -66.0, 66.0, -162.0, -112.0);
+    p.fill([-60.0, -80.0], [60.0, 0.0], BATTLER_SCREEN, 4.0);
+    for (x, y) in [
+        (-40.0, 40.0),
+        (0.0, 40.0),
+        (40.0, 40.0),
+        (-20.0, 90.0),
+        (20.0, 90.0),
+    ] {
+        p.disc([x, y], 12.0, NES_DARK);
+    }
 }
 
 /// Draws a picture around its centre at a scale: the pictures follow the size of the window.
@@ -2952,6 +3097,20 @@ fn gallery_device(rank: u8) -> Option<(GameContext, ConsoleGroup)> {
                 ..game
             },
             ConsoleGroup::Robot,
+        ),
+        17 => (
+            GameContext {
+                barcode: Some(BarcodeReader::Datach),
+                ..game
+            },
+            ConsoleGroup::Barcode,
+        ),
+        18 => (
+            GameContext {
+                barcode: Some(BarcodeReader::Battler),
+                ..game
+            },
+            ConsoleGroup::Barcode,
         ),
         _ => return None,
     })
