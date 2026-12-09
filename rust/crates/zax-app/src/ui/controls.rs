@@ -58,17 +58,20 @@ pub enum ControlsSection {
     Accessories,
     /// The shortcuts of the keyboard and of the pads.
     Shortcuts,
+    /// What each control of each real device does now (owner request, 2026-12-09).
+    Assignments,
 }
 
 impl ControlsSection {
     /// Every section, in the order of the navigation.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Overview,
         Self::Game,
         Self::Players,
         Self::Pads,
         Self::Accessories,
         Self::Shortcuts,
+        Self::Assignments,
     ];
 
     /// The sections the overview describes: all but itself.
@@ -90,6 +93,7 @@ impl ControlsSection {
             Self::Pads => "pads",
             Self::Accessories => "accessories",
             Self::Shortcuts => "shortcuts",
+            Self::Assignments => "assignments",
         }
     }
 
@@ -863,6 +867,7 @@ pub fn raw_button_names(buttons: u8) -> Vec<String> {
 
 /// What the window remembers from one frame to the next.
 #[derive(Debug, Default)]
+#[allow(clippy::struct_excessive_bools)] // independent states of the window's sections
 pub struct ControlsModel {
     /// The section shown.
     pub section: ControlsSection,
@@ -890,6 +895,8 @@ pub struct ControlsModel {
     pub emitter_guide: Option<crate::input::zapper_config::IrLayout>,
     /// What the search box of the shortcuts holds.
     pub search: String,
+    /// The "Visualiser" section shows the pads' Hotkey layer as if it were held.
+    pub assignments_layer: bool,
     /// The pad whose column the shortcuts show; none: the pad of player one.
     pub shortcut_column: Option<Column>,
     /// The pad signature being created or edited in the "Advanced" area.

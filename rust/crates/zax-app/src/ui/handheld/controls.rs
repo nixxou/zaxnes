@@ -109,7 +109,8 @@ pub enum Page {
 impl Page {
     const fn of(section: ControlsSection) -> Self {
         match section {
-            ControlsSection::Overview => Self::Sections,
+            // The visualisation is the desktop's: the console lists the sections.
+            ControlsSection::Overview | ControlsSection::Assignments => Self::Sections,
             ControlsSection::Game => Self::Game,
             ControlsSection::Players => Self::Players,
             ControlsSection::Pads => Self::Pads,

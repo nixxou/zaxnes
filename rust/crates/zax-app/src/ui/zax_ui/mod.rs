@@ -7,7 +7,6 @@
 //! the file manager) is returned as [`UiEffect`]s for the loop to carry out.
 
 mod achievements;
-mod assignments;
 mod cheats;
 pub(crate) mod controls;
 mod dialogs;
@@ -205,8 +204,6 @@ pub struct ZaxUi {
     /// The Controls window was asked for: it opens at the next frame, on "This game" when a
     /// game runs.
     controls_requested: bool,
-    /// The "Visualiser" window shows the Hotkey layer as if it were held.
-    assignments_layer: bool,
 }
 
 /// The band at the top of the window that reveals the hidden menu bar before it was ever drawn.
@@ -262,7 +259,6 @@ impl ZaxUi {
             cheats: cheats::CheatsWindow::default(),
             controls: ControlsModel::new(),
             controls_requested: false,
-            assignments_layer: false,
         }
     }
 
@@ -371,9 +367,6 @@ impl ZaxUi {
         }
         if std::mem::take(&mut self.controls_requested) {
             self.open_controls(frame.host.current_game_id().is_some());
-        }
-        if self.state.assignments {
-            self.draw_assignments(ui, frame);
         }
         if self.state.controls {
             self.draw_controls(ui, frame);
@@ -554,7 +547,7 @@ impl ZaxUi {
                 self.console_request = Some(UiCommand::ShowControls);
             }
             UiCommand::ShowAssignments => {
-                self.state.assignments = true;
+                self.open_controls_on(ControlsSection::Assignments);
                 self.console_request = Some(UiCommand::ShowControls);
             }
             UiCommand::ShowControls => {

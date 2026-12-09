@@ -1,14 +1,14 @@
-//! The "Visualiser" window, drawn (owner request, 2026-12-09): a tab per device, the device
+//! The "Visualiser" section of the Controls window, drawn (owner request, 2026-12-09): a tab per device, the device
 //! drawn with its assigned controls tinted and the pressed ones lit, and what each control does
 //! beside it, layer by layer, the way a laptop keyboard prints its Fn functions.
 //! [`crate::ui::assignment_view`] holds what it shows.
 
-use imgui::{Condition, DrawListMut, Ui};
+use imgui::{DrawListMut, Ui};
 use zax_platform::input::{
     labels, standard_gamepad as pad, GamepadDevice, Key, PadType, PhysicalControl,
 };
 
-use super::{centre, UiFrame, ZaxUi};
+use crate::ui::zax_ui::UiFrame;
 use crate::emulation::game_ports::Accessory;
 use crate::input::raw_names;
 use crate::ui::assignment_view::{
@@ -17,8 +17,6 @@ use crate::ui::assignment_view::{
 };
 use crate::ui::controls::shortcuts::{Column, GameAccessories};
 use crate::ui::strings;
-
-const WINDOW_SIZE: [f32; 2] = [1180.0, 720.0];
 
 const BODY: [f32; 4] = [0.14, 0.16, 0.2, 1.0];
 const BODY_EDGE: [f32; 4] = [0.23, 0.26, 0.32, 1.0];
@@ -59,80 +57,62 @@ enum Shape {
     Cross(f32),
 }
 
-impl ZaxUi {
-    pub(super) fn draw_assignments(&mut self, ui: &Ui, frame: &mut UiFrame<'_>) {
-        let mut open = self.state.assignments;
-        let window = ui
-            .window(strings::get("assign.title"))
-            .size(WINDOW_SIZE, Condition::FirstUseEver)
-            .position(
-                centre(ui, WINDOW_SIZE[0], WINDOW_SIZE[1]),
-                Condition::FirstUseEver,
-            )
-            .opened(&mut open)
-            .begin();
-        if let Some(_window) = window {
-            let game = game_context(frame);
-            match frame.host.current_game_title() {
-                Some(title) if game.in_game => {
-                    ui.text(strings::format(&strings::get("assign.for_game"), &[title]));
-                }
-                _ => ui.text(strings::get("assign.global")),
-            }
-            ui.same_line();
-            ui.checkbox(
-                strings::format(
-                    &strings::get("assign.show_layer"),
-                    &[&assignment_view::hotkey_name(
-                        frame.input.bindings().hotkey_button(),
-                    )],
-                ),
-                &mut self.assignments_layer,
-            );
-            ui.text_disabled(strings::get("assign.legend"));
-            let bindings = frame.input.bindings();
-            let keyboard = assignment_view::keyboard(bindings, &game);
-            let pads: Vec<(PadView, DeviceLines)> = pad_views(frame)
-                .into_iter()
-                .map(|view| {
-                    let lines = assignment_view::pad(bindings, &view, &game);
-                    (view, lines)
-                })
-                .filter(|(_, lines)| !lines.is_empty())
-                .collect();
-            let palette = Palette::of_devices(
-                std::iter::once(&keyboard).chain(pads.iter().map(|(_, lines)| lines)),
-            );
-            let hotkey = assignment_view::hotkey_name(bindings.hotkey_button());
-            draw_legend(ui, &palette, &hotkey);
-            if let Some(_bar) = ui.tab_bar("##assign_tabs") {
-                if let Some(_tab) = ui.tab_item(strings::get("assign.tab.keyboard")) {
-                    draw_keyboard(ui, frame, &keyboard, &palette, &hotkey);
-                }
-                for (index, (view, lines)) in pads.iter().enumerate() {
-                    let title = pad_title(frame, view);
-                    if let Some(_tab) = ui.tab_item(format!("{title}##pad{index}")) {
-                        let look = Look {
-                            palette: &palette,
-                            active: Modifiers::default(),
-                            hotkey: &hotkey,
-                        };
-                        draw_pad(ui, frame, view, lines, look, self.assignments_layer);
-                    }
-                }
-                for (index, (view, title)) in mouse_views(frame, &game).into_iter().enumerate() {
-                    if let Some(_tab) = ui.tab_item(format!("{title}##mouse{index}")) {
-                        let look = Look {
-                            palette: &palette,
-                            active: Modifiers::default(),
-                            hotkey: &hotkey,
-                        };
-                        draw_mouse(ui, frame, &game, &view, look);
-                    }
-                }
+/// The section, drawn in the Controls window; `layer` shows the pads' Hotkey layer as if it
+/// were held.
+pub(crate) fn draw(ui: &Ui, frame: &mut UiFrame<'_>, layer: &mut bool) {
+    let game = game_context(frame);
+    match frame.host.current_game_title() {
+        Some(title) if game.in_game => {
+            ui.text(strings::format(&strings::get("assign.for_game"), &[title]));
+        }
+        _ => ui.text(strings::get("assign.global")),
+    }
+    ui.same_line();
+    ui.checkbox(
+        strings::format(
+            &strings::get("assign.show_layer"),
+            &[&assignment_view::hotkey_name(
+                frame.input.bindings().hotkey_button(),
+            )],
+        ),
+        layer,
+    );
+    ui.text_disabled(strings::get("assign.legend"));
+    let bindings = frame.input.bindings();
+    let keyboard = assignment_view::keyboard(bindings, &game);
+    let pads: Vec<(PadView, DeviceLines)> = pad_views(frame)
+        .into_iter()
+        .map(|view| {
+            let lines = assignment_view::pad(bindings, &view, &game);
+            (view, lines)
+        })
+        .filter(|(_, lines)| !lines.is_empty())
+        .collect();
+    let palette = Palette::of_devices(
+        std::iter::once(&keyboard).chain(pads.iter().map(|(_, lines)| lines)),
+    );
+    let hotkey = assignment_view::hotkey_name(bindings.hotkey_button());
+    draw_legend(ui, &palette, &hotkey);
+    let look = Look {
+        palette: &palette,
+        active: Modifiers::default(),
+        hotkey: &hotkey,
+    };
+    if let Some(_bar) = ui.tab_bar("##assign_tabs") {
+        if let Some(_tab) = ui.tab_item(strings::get("assign.tab.keyboard")) {
+            draw_keyboard(ui, frame, &keyboard, &palette, &hotkey);
+        }
+        for (index, (view, lines)) in pads.iter().enumerate() {
+            let title = pad_title(frame, view);
+            if let Some(_tab) = ui.tab_item(format!("{title}##pad{index}")) {
+                draw_pad(ui, frame, view, lines, look, *layer);
             }
         }
-        self.state.assignments = open;
+        for (index, (view, title)) in mouse_views(frame, &game).into_iter().enumerate() {
+            if let Some(_tab) = ui.tab_item(format!("{title}##mouse{index}")) {
+                draw_mouse(ui, frame, &game, &view, look);
+            }
+        }
     }
 }
 

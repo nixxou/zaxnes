@@ -7,6 +7,7 @@
 
 mod accessories;
 mod aim_test;
+pub(super) mod assignments;
 mod capture;
 mod pairing;
 mod passthrough;
@@ -37,7 +38,12 @@ pub(crate) fn draw_fullscreen(ui: &Ui, model: &mut ControlsModel, frame: &mut Ui
     aim_test::draw(ui, model, frame);
 }
 
-const WINDOW_SIZE: [f32; 2] = [900.0, 620.0];
+const WINDOW_SIZE: [f32; 2] = [1180.0, 760.0];
+
+/// The least size of the window (owner request, 2026-12-09: it was too small), within the
+/// display; the "Visualiser" section needs more room for its pictures.
+const MINIMUM_SIZE: [f32; 2] = [1000.0, 680.0];
+const ASSIGNMENTS_SIZE: [f32; 2] = [1180.0, 760.0];
 
 /// Width of the navigation on the left.
 const NAVIGATION_WIDTH: f32 = 210.0;
@@ -67,9 +73,20 @@ impl ZaxUi {
         } else {
             WindowFlags::NO_COLLAPSE
         };
+        let display = ui.io().display_size;
+        let wanted = if self.controls.section == ControlsSection::Assignments {
+            ASSIGNMENTS_SIZE
+        } else {
+            MINIMUM_SIZE
+        };
+        let minimum = [
+            wanted[0].min(display[0] * 0.95),
+            wanted[1].min(display[1] * 0.95),
+        ];
         let window = ui
             .window(strings::get("controls.title"))
             .size(WINDOW_SIZE, Condition::FirstUseEver)
+            .size_constraints(minimum, [f32::MAX, f32::MAX])
             .position(
                 centre(ui, WINDOW_SIZE[0], WINDOW_SIZE[1]),
                 Condition::FirstUseEver,
@@ -100,6 +117,9 @@ impl ZaxUi {
                     ControlsSection::Pads => draw_pads(ui, model, frame),
                     ControlsSection::Accessories => accessories::draw(ui, model, frame),
                     ControlsSection::Shortcuts => shortcuts::draw(ui, model, frame),
+                    ControlsSection::Assignments => {
+                        assignments::draw(ui, frame, &mut model.assignments_layer);
+                    }
                 }
             });
         }

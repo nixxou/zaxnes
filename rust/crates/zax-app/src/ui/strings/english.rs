@@ -2944,4 +2944,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("assign.mod.left", "{0} L"),
     ("assign.mod.right", "{0} R"),
     ("assign.legend.alone", "Alone"),
+    ("controls.section.assignments", "Visualise"),
+    ("controls.summary.assignments", "What each key and button of each device does right now, layer by layer."),
+    ("controls.scope.assignments", "as things stand now"),
 ];

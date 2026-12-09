@@ -164,7 +164,8 @@ fn every_text_of_the_window_is_in_both_languages() {
             "Joueurs et manettes",
             "Touches des manettes",
             "Accessoires",
-            "Raccourcis"
+            "Raccourcis",
+            "Visualiser"
         ],
         ControlsSection::ALL.map(ControlsSection::title).to_vec()
     );

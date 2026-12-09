@@ -2933,4 +2933,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("assign.mod.left", "{0} G"),
     ("assign.mod.right", "{0} D"),
     ("assign.legend.alone", "Seule"),
+    ("controls.section.assignments", "Visualiser"),
+    ("controls.summary.assignments", "Ce que fait chaque touche et chaque bouton de chaque périphérique en ce moment, couche par couche."),
+    ("controls.scope.assignments", "à l'instant"),
 ];
