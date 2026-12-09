@@ -434,6 +434,10 @@ impl GamepadDevice for WiimoteDevice {
         Some(&self.remote)
     }
 
+    fn acceleration(&self) -> Option<[f32; 3]> {
+        Some(self.remote.state().acceleration)
+    }
+
     fn set_ir_camera(&mut self, level: Option<usize>) {
         self.remote.set_camera(level);
         self.flush();

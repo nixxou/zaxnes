@@ -111,6 +111,12 @@ pub trait GamepadDevice {
         None
     }
 
+    /// What the pad's accelerometer reads, in g along its three axes, gravity included; none
+    /// for a pad without one (lot MIC: a shake is a breath into the Famicom's microphone).
+    fn acceleration(&self) -> Option<[f32; 3]> {
+        None
+    }
+
     /// Turns the Wii Remote's IR camera on at the sensitivity `level` (0 to 4), or off; nothing
     /// for another pad.
     fn set_ir_camera(&mut self, _level: Option<usize>) {}

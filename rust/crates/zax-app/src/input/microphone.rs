@@ -76,9 +76,108 @@ fn named(name: &str) -> bool {
 /// that want a sustained one (a pinwheel to spin, a karaoke line).
 pub const BREATH_SECONDS: f32 = 1.5;
 
+/// How long a shake or a sound keeps the microphone hearing, in seconds: a game reads the bit
+/// once a frame or so, and a shake is a few spikes.
+pub const HEARD_SECONDS: f32 = 0.25;
+
+/// The range of the shake's strength, in g beyond the pad at rest, and of the sound's level,
+/// the loudest sample from 0 to 1.
+pub const SHAKE_RANGE: (f32, f32) = (0.3, 3.0);
+pub const VOICE_RANGE: (f32, f32) = (0.02, 1.0);
+
+/// How the microphone is heard besides its held action and the in-game menu's row (owner
+/// request): a shake of a pad with an accelerometer, the machine's own microphone.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MicrophoneConfig {
+    /// A shake of a pad (`DualShock` 4, `DualSense`, Switch pads, Wii Remote) blows.
+    pub shake: bool,
+    /// How hard: g beyond the pad at rest.
+    pub shake_strength: f32,
+    /// The machine's microphone hears for the console's (off at first: the system asks).
+    pub voice: bool,
+    /// How loud, the loudest sample from 0 to 1.
+    pub voice_level: f32,
+}
+
+impl Default for MicrophoneConfig {
+    fn default() -> Self {
+        Self {
+            shake: true,
+            shake_strength: 1.2,
+            voice: false,
+            voice_level: 0.25,
+        }
+    }
+}
+
+impl MicrophoneConfig {
+    /// The values brought within their ranges.
+    #[must_use]
+    pub fn clamped(self) -> Self {
+        let within = |value: f32, (low, high): (f32, f32), default: f32| {
+            if value.is_finite() {
+                value.clamp(low, high)
+            } else {
+                default
+            }
+        };
+        let defaults = Self::default();
+        Self {
+            shake_strength: within(self.shake_strength, SHAKE_RANGE, defaults.shake_strength),
+            voice_level: within(self.voice_level, VOICE_RANGE, defaults.voice_level),
+            ..self
+        }
+    }
+}
+
+/// How hard a pad reading `acceleration` (g, gravity included) is shaken: how far the length of
+/// the reading is from the 1 g of a pad at rest, whichever way it is held.
+#[must_use]
+pub fn shake_of(acceleration: [f32; 3]) -> f32 {
+    let length = acceleration.iter().map(|axis| axis * axis).sum::<f32>().sqrt();
+    if length.is_finite() {
+        (length - 1.0).abs()
+    } else {
+        0.0
+    }
+}
+
+/// What the microphone's sources read on the last frame, for the Controls window to show.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct MicrophoneMeter {
+    /// The strongest shake of the pads, in g ([`shake_of`]); none without a pad that has an
+    /// accelerometer.
+    pub shake: Option<f32>,
+    /// The machine's microphone: its loudest sample, while it is open.
+    pub voice: Option<f32>,
+    /// Why the machine's microphone could not be opened.
+    pub voice_error: Option<String>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pad_at_rest_is_not_shaken_whichever_way_it_is_held() {
+        assert!(shake_of([0.0, 1.0, 0.0]) < 1e-6);
+        assert!(shake_of([0.0, 0.0, -1.0]) < 1e-6);
+        assert!((shake_of([0.0, 3.0, 0.0]) - 2.0).abs() < 1e-6);
+        assert!((shake_of([0.0, 0.0, 0.0]) - 1.0).abs() < 1e-6);
+        assert!(shake_of([f32::NAN, 0.0, 0.0]).abs() < 1e-6);
+    }
+
+    #[test]
+    fn the_config_comes_back_within_its_ranges() {
+        let config = MicrophoneConfig {
+            shake_strength: 9.0,
+            voice_level: f32::NAN,
+            ..MicrophoneConfig::default()
+        }
+        .clamped();
+        assert!((config.shake_strength - SHAKE_RANGE.1).abs() < 1e-6);
+        assert!((config.voice_level - MicrophoneConfig::default().voice_level).abs() < 1e-6);
+    }
 
     #[test]
     fn the_disk_images_outside_the_database_are_found_by_their_name() {

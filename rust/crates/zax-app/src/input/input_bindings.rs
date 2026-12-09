@@ -68,6 +68,8 @@ pub struct InputBindings {
     sources: [PlayerSource; PLAYER_COUNT],
     /// What the player wants of the adapter for players three and four.
     four_players: FourPlayers,
+    /// Lot MIC: how the Famicom's microphone is heard besides its action.
+    microphone: super::microphone::MicrophoneConfig,
     /// The entries (pad types and signatures) an Auto player takes its pad from, strongest
     /// first; `None` is the default of the device.
     auto_priority: Option<Vec<PriorityEntry>>,
@@ -156,6 +158,7 @@ impl InputBindings {
             last_gamepads: std::array::from_fn(|_| None),
             sources: std::array::from_fn(|_| PlayerSource::Auto),
             four_players: FourPlayers::Auto,
+            microphone: super::microphone::MicrophoneConfig::default(),
             auto_priority: None,
             keyboard_plays_player_one: true,
             pause_on_unplug: true,
@@ -809,6 +812,21 @@ impl InputBindings {
         }
     }
 
+    /// Lot MIC: how the Famicom's microphone is heard besides its action.
+    #[must_use]
+    pub const fn microphone(&self) -> &super::microphone::MicrophoneConfig {
+        &self.microphone
+    }
+
+    /// Lot MIC: sets how the Famicom's microphone is heard, within its ranges.
+    pub fn set_microphone(&mut self, config: super::microphone::MicrophoneConfig) {
+        let config = config.clamped();
+        if self.microphone != config {
+            self.microphone = config;
+            self.structure_revision += 1;
+        }
+    }
+
     /// Whether the game pauses when the pad of a player is unplugged.
     #[must_use]
     pub const fn pause_on_unplug(&self) -> bool {
@@ -1116,6 +1134,7 @@ impl InputBindings {
         self.keyboard_plays_player_one = true;
         self.pause_on_unplug = true;
         self.four_players = FourPlayers::Auto;
+        self.microphone = super::microphone::MicrophoneConfig::default();
         self.priority_takes_over = true;
         self.pad_lights = true;
         self.player_lights = DEFAULT_PLAYER_LIGHTS;

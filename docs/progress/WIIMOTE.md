@@ -500,8 +500,20 @@ microphone.
   their normalised name, the others (disk images among them) by their file's name;
 - the in-game menu's "Blow into the microphone" row, shown for those games: back to the game,
   the microphone hearing a breath of 1.5 s;
-- Controls > Shortcuts: the action in the Game group, held.
+- Controls > Shortcuts: the action in the Game group, held;
+- a shake: `GamepadDevice::acceleration` (g, gravity included), SDL's accelerometer behind
+  zax-platform's `pad-sensors` feature (on with `bundled` and `android`, whose SDL is built
+  here; off with the firmware's SDL, which may lack the sensor functions) and the Wii Remote's;
+  the strongest |length - 1 g| of the pads against a strength (1.2 g by default) keeps the
+  microphone hearing for 0.25 s; on by default;
+- the machine's microphone: `zax_platform::MicrophoneInput`, SDL's capture (16 kHz mono, blocks
+  of 256), its loudest sample against a level (0.25 by default); off by default, opened when
+  asked for, a refusal shown and kept until asked again;
+- both kept in `input.json` (`microphone`: `shake`, `shakeStrength`, `voice`, `voiceLevel`);
+- Controls > Accessories > Famicom microphone: what the game in play does with it, the two
+  sources with their strength and level and what they read now.
 
-Not done yet: the shake of the pad (SDL's sensors, the Wii Remote's accelerometer), a real
-microphone (SDL's capture, the browser's and Android's permissions), the other engines (FCEUX,
-NesHawk) and the libretro core. Left to check: Zelda's Pols Voice, Kid Icarus' shop, Takeshi.
+Not done yet: Android's `RECORD_AUDIO` permission (SDL 2.26 does not ask for it: the open fails
+there and says so); the console interface's page for the two sources; the other engines
+(FCEUX, NesHawk) and the libretro core. Left to check: Zelda's Pols Voice, Kid Icarus' shop,
+Takeshi; a DualSense and a Wii Remote shaken; the browser's prompt on the web page.

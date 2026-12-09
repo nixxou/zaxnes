@@ -185,6 +185,12 @@ impl SdlGamepad {
         } else {
             name
         };
+        // Lot MIC: the accelerometer of a pad that has one (`DualShock` 4, `DualSense`, Switch
+        // pads), read for a shake. SDL keeps it off until asked; a refusal leaves it off.
+        #[cfg(feature = "pad-sensors")]
+        if controller.has_sensor(sdl2::sensor::SensorType::Accelerometer) {
+            let _ = controller.sensor_set_enabled(sdl2::sensor::SensorType::Accelerometer, true);
+        }
         Self {
             controller,
             name,
@@ -256,6 +262,19 @@ impl GamepadDevice for SdlGamepad {
         if indexed && lit {
             self.light = Some((color, player));
         }
+    }
+
+    #[cfg(feature = "pad-sensors")]
+    fn acceleration(&self) -> Option<[f32; 3]> {
+        /// SDL gives metres per second squared.
+        const G: f32 = 9.806_65;
+        let sensor = sdl2::sensor::SensorType::Accelerometer;
+        if !self.controller.sensor_enabled(sensor) {
+            return None;
+        }
+        let mut data = [0.0_f32; 3];
+        self.controller.sensor_get_data(sensor, &mut data).ok()?;
+        Some(data.map(|value| value / G))
     }
 
     fn facts(&self) -> Cow<'_, PadFacts> {

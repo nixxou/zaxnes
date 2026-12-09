@@ -9,14 +9,18 @@ publish.workspace = true
 [features]
 # Builds and statically links SDL2 instead of using the system library. This is what the
 # Windows and aarch64 packages use (T14): without it, SDL2.dll must sit next to the executable.
-bundled = ["sdl2/bundled", "sdl2/static-link"]
+bundled = ["sdl2/bundled", "sdl2/static-link", "pad-sensors"]
 # Builds SDL2 from source as a shared library for the link step only: the executable gets a
 # NEEDED libSDL2-2.0.so.0 and resolves it on the device, so the firmware's SDL2 (patched for its
 # GPU driver) is used. The built library is not shipped (handheld package).
 firmware-sdl = ["sdl2/bundled"]
 # Android: SDL2 built from source as a shared library, which the APK ships (SDL's Java activity
 # loads it before the app's library).
-android = ["sdl2/bundled"]
+android = ["sdl2/bundled", "pad-sensors"]
+# The pads' accelerometers through SDL (lot MIC, a shake as a breath into the Famicom's
+# microphone): only with an SDL2 built here, whose version is known. The firmware's own
+# (handhelds) may predate SDL's sensor functions, which would leave the program unable to start.
+pad-sensors = ["sdl2/hidapi"]
 # A window drawn through wgpu (Vulkan, DirectX 12) instead of GL, desktop only: the handheld
 # package never turns it on.
 wgpu = ["dep:wgpu", "dep:pollster", "sdl2/raw-window-handle"]

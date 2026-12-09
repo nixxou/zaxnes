@@ -10,6 +10,7 @@ pub mod icon;
 pub mod imgui_glyphs;
 pub mod imgui_renderer;
 pub mod input;
+pub mod microphone;
 pub mod pacing;
 #[cfg(feature = "shaders")]
 pub mod slang_chain;
@@ -23,6 +24,7 @@ pub mod window;
 
 pub use audio::{AudioOutput, AudioRender, ClassicAudioOutput};
 pub use icon::{WindowIconImage, WindowIconState, WindowIconTarget};
+pub use microphone::MicrophoneInput;
 pub use pacing::{DisplayPacingState, DisplaySurface};
 pub use wave::{WaveAudio, WaveError};
 pub use window::{GlFlavor, HostWindow, HostWindowSettings, WindowGraphics};

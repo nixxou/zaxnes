@@ -67,6 +67,9 @@ pub struct DesktopInputSource {
     /// Lot ROB: the left stick's click of a player's pad, free of any other use: held on
     /// the last sample, and pressed on this one.
     free_left_stick: (bool, bool),
+    /// Lot MIC: what the microphone's sources read on the last frame (the Controls window shows
+    /// it).
+    pub microphone_meter: super::microphone::MicrophoneMeter,
     hotkey_status: HotkeyStatus,
     /// The samples left during which a capture of the Controls window holds the devices
     /// ([`Self::hold_for_capture`]).
@@ -98,6 +101,7 @@ impl DesktopInputSource {
             menu_button_held: false,
             layers: std::array::from_fn(|_| None),
             free_left_stick: (false, false),
+            microphone_meter: super::microphone::MicrophoneMeter::default(),
             four_players: false,
             hotkey_status: HotkeyStatus::default(),
             capture_hold: 0,

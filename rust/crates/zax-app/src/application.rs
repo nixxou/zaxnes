@@ -252,6 +252,8 @@ struct Running {
     /// `host` in the field order on purpose: dropping it closes the device, which must happen
     /// before the mixer and the core it reads go away.
     audio: AudioPath,
+    /// Lot MIC: the machine's microphone, open while the player has it hear for the Famicom's.
+    microphone: MicrophoneListening,
     host: AppHost,
     window: HostWindow,
     pacing: VideoPacing,
@@ -282,6 +284,15 @@ struct Running {
     /// The editor mode (`editor_mode.rs`): whether it is on, and whether it is to make a blank
     /// Lua profile for the game once one runs.
     editor: EditorState,
+}
+
+/// Lot MIC: the machine's microphone, open while asked for; why it could not open, until the
+/// player asks again.
+#[derive(Default)]
+struct MicrophoneListening {
+    input: Option<zax_platform::MicrophoneInput>,
+    error: Option<String>,
+    wanted: bool,
 }
 
 /// The state of the automatic resolution between two displayed frames.
@@ -480,6 +491,7 @@ impl Running {
             input,
             source,
             audio,
+            microphone: MicrophoneListening::default(),
             host,
             window,
             pacing,
@@ -948,17 +960,63 @@ impl Running {
     }
 
     /// Lot MIC: what the Famicom's microphone hears on this frame: the action held by a player
-    /// (L3, the M key), or a breath asked for in the in-game menu.
+    /// (L3, the V key), a breath asked for in the in-game menu, a shake of a pad, the machine's
+    /// own microphone.
     fn drive_microphone(&mut self, snapshot: &InputSnapshot, real: f32) {
+        use crate::input::microphone::{self, MicrophoneMeter, HEARD_SECONDS};
+        let config = *self.source.bindings().microphone();
+        self.follow_microphone_input(config.voice);
+        let shake = zax_platform::input::GamepadHub::devices(&self.input.gamepads)
+            .iter()
+            .filter_map(|pad| pad.acceleration())
+            .map(microphone::shake_of)
+            .reduce(f32::max);
+        let voice = self
+            .microphone
+            .input
+            .as_ref()
+            .map(zax_platform::MicrophoneInput::take_peak);
+        self.source.microphone_meter = MicrophoneMeter {
+            shake,
+            voice,
+            voice_error: self.microphone.error.clone(),
+        };
         let held = (snapshot.player_one | snapshot.player_two)
             .contains(crate::input::input_action::InputAction::MICROPHONE);
         let Some(session) = self.host.session_mut() else {
             return;
         };
+        let shaken = config.shake && shake.is_some_and(|shake| shake >= config.shake_strength);
+        let spoken = config.voice && voice.is_some_and(|voice| voice >= config.voice_level);
+        if shaken || spoken {
+            session.hear(HEARD_SECONDS);
+        }
         let heard = session.breathing(real) || held;
         if let Some(ports) = session.core_mut().input_ports_mut() {
             ports.set_microphone(heard);
         }
+    }
+
+    /// Lot MIC: opens the machine's microphone when the player asks for it, closes it when
+    /// they no longer do. A refusal is kept until they ask again, not retried every frame.
+    fn follow_microphone_input(&mut self, wanted: bool) {
+        let listening = &mut self.microphone;
+        if wanted && !listening.wanted {
+            match zax_platform::MicrophoneInput::open(self.window.sdl()) {
+                Ok(input) => {
+                    listening.input = Some(input);
+                    listening.error = None;
+                }
+                Err(error) => {
+                    crate::app_log::line(&format!("Microphone: {error}"));
+                    listening.error = Some(error.to_string());
+                }
+            }
+        } else if !wanted && listening.wanted {
+            listening.input = None;
+            listening.error = None;
+        }
+        listening.wanted = wanted;
     }
 
     /// Lot CONTROLLER: the aim of each port's Zapper, as that Zapper is set (the pointer, a

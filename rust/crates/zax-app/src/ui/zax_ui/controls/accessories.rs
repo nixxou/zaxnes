@@ -61,9 +61,96 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
         if let Some(_item) = ui.tab_item(strings::get("controls.rob")) {
             draw_rob(ui, frame);
         }
+        // Lot MIC: the Famicom's microphone and what hears for it.
+        if let Some(_item) = ui.tab_item(strings::get("controls.microphone")) {
+            draw_microphone(ui, frame);
+        }
     }
     ui.spacing();
     ui.text_disabled(strings::get("controls.accessories.later"));
+}
+
+/// Lot MIC: the Famicom's microphone: what the game in play makes of it, its held action and
+/// the in-game menu's row, then a shake of the pads and the machine's microphone, each with how
+/// hard or how loud and what it reads now.
+fn draw_microphone(ui: &Ui, frame: &mut UiFrame<'_>) {
+    use crate::input::microphone::{SHAKE_RANGE, VOICE_RANGE};
+    ui.text_wrapped(strings::get("controls.microphone.intro"));
+    if frame.host.game_port_plan().is_some() {
+        ui.text(strings::get(if frame.host.microphone_game() {
+            "controls.microphone.game_uses"
+        } else {
+            "controls.microphone.game_ignores"
+        }));
+    }
+    ui.text_disabled(strings::get("controls.microphone.held"));
+    ui.separator();
+    let mut config = *frame.input.bindings().microphone();
+    let meter = frame.input.microphone_meter.clone();
+    let mut changed = ui.checkbox(strings::get("controls.microphone.shake"), &mut config.shake);
+    {
+        let _disabled = ui.begin_disabled(!config.shake);
+        ui.set_next_item_width(COMBO_WIDTH);
+        changed |= ui
+            .slider_config(
+                strings::get("controls.microphone.shake_strength"),
+                SHAKE_RANGE.0,
+                SHAKE_RANGE.1,
+            )
+            .display_format("%.1f g")
+            .build(&mut config.shake_strength);
+        match meter.shake {
+            Some(shake) => {
+                let reached = shake >= config.shake_strength;
+                let text = strings::format(
+                    &strings::get("controls.microphone.shake_now"),
+                    &[&format!("{shake:.1}")],
+                );
+                if reached && config.shake {
+                    ui.text_colored(ACCENT, text);
+                } else {
+                    ui.text_disabled(text);
+                }
+            }
+            None => ui.text_disabled(strings::get("controls.microphone.no_sensor")),
+        }
+    }
+    ui.spacing();
+    changed |= ui.checkbox(strings::get("controls.microphone.voice"), &mut config.voice);
+    {
+        let _disabled = ui.begin_disabled(!config.voice);
+        ui.set_next_item_width(COMBO_WIDTH);
+        changed |= ui
+            .slider_config(
+                strings::get("controls.microphone.voice_level"),
+                VOICE_RANGE.0,
+                VOICE_RANGE.1,
+            )
+            .display_format("%.2f")
+            .build(&mut config.voice_level);
+        if let Some(error) = &meter.voice_error {
+            ui.text_colored(
+                [1.0, 0.45, 0.2, 1.0],
+                strings::format(&strings::get("controls.microphone.voice_error"), &[error]),
+            );
+        } else if let Some(voice) = meter.voice {
+            let colour = if voice >= config.voice_level {
+                ACCENT
+            } else {
+                [0.6, 0.6, 0.6, 1.0]
+            };
+            let _bar = ui.push_style_color(imgui::StyleColor::PlotHistogram, colour);
+            imgui::ProgressBar::new(voice.clamp(0.0, 1.0))
+                .size([COMBO_WIDTH, 0.0])
+                .overlay_text(format!("{voice:.2}"))
+                .build(ui);
+        }
+    }
+    if changed {
+        frame
+            .input
+            .edit(|bindings, _, _| bindings.set_microphone(config));
+    }
 }
 
 /// The switches and the strengths of the robot's room, in the order they are shown.

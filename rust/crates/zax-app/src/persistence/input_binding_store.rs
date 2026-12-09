@@ -303,6 +303,24 @@ fn read_players(root: &Map<String, Value>, bindings: &mut InputBindings) {
     {
         bindings.set_four_players(wish);
     }
+    if let Some(Value::Object(entry)) = root.get("microphone") {
+        let mut config = crate::input::microphone::MicrophoneConfig::default();
+        if let Some(Value::Bool(on)) = entry.get("shake") {
+            config.shake = *on;
+        }
+        if let Some(Value::Bool(on)) = entry.get("voice") {
+            config.voice = *on;
+        }
+        #[allow(clippy::cast_possible_truncation)] // a strength and a level, near 1
+        if let Some(value) = entry.get("shakeStrength").and_then(Value::as_f64) {
+            config.shake_strength = value as f32;
+        }
+        #[allow(clippy::cast_possible_truncation)]
+        if let Some(value) = entry.get("voiceLevel").and_then(Value::as_f64) {
+            config.voice_level = value as f32;
+        }
+        bindings.set_microphone(config);
+    }
     if let Some(Value::Bool(enabled)) = root.get("pauseOnUnplug") {
         bindings.set_pause_on_unplug(*enabled);
     }
@@ -514,6 +532,19 @@ fn write_players(root: &mut Map<String, Value>, bindings: &InputBindings) {
         "fourPlayers".to_owned(),
         Value::String(bindings.four_players().key().to_owned()),
     );
+    let microphone = bindings.microphone();
+    let mut entry = serde_json::Map::new();
+    entry.insert("shake".to_owned(), Value::Bool(microphone.shake));
+    entry.insert(
+        "shakeStrength".to_owned(),
+        serde_json::json!(f64::from(microphone.shake_strength)),
+    );
+    entry.insert("voice".to_owned(), Value::Bool(microphone.voice));
+    entry.insert(
+        "voiceLevel".to_owned(),
+        serde_json::json!(f64::from(microphone.voice_level)),
+    );
+    root.insert("microphone".to_owned(), Value::Object(entry));
     root.insert(
         "pauseOnUnplug".to_owned(),
         Value::Bool(bindings.pause_on_unplug()),

@@ -866,6 +866,13 @@ impl GameSession {
         self.breath = crate::input::microphone::BREATH_SECONDS;
     }
 
+    /// Lot MIC: the microphone hears for `seconds` at least (a shake, a sound).
+    pub const fn hear(&mut self, seconds: f32) {
+        if self.breath < seconds {
+            self.breath = seconds;
+        }
+    }
+
     /// Lot MIC: whether a breath asked for is still going on, `seconds` later than the last
     /// call.
     pub fn breathing(&mut self, seconds: f32) -> bool {
