@@ -2919,6 +2919,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("assign.part.pen", "Stylet"),
     ("assign.part.pen_touch", "Stylet qui touche"),
     ("assign.console.legend", "Chaque périphérique de la console, avec les contrôles réels qui l'actionnent. Une ligne sous le pointeur dit où elle se règle ; un clic y mène."),
+    ("assign.battery", "Batterie"),
     ("assign.side.devices", "Mes périphériques"),
     ("assign.side.devices.hint", "ce que fait chacune de mes touches"),
     ("assign.side.console", "Côté console"),

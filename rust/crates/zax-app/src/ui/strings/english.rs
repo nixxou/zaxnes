@@ -2930,6 +2930,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("assign.part.pen", "Pen"),
     ("assign.part.pen_touch", "Pen touches"),
     ("assign.console.legend", "Each device of the console, with the real controls that drive it. A line under the pointer says where it is set; a click goes there."),
+    ("assign.battery", "Battery"),
     ("assign.side.devices", "My devices"),
     ("assign.side.devices.hint", "what each of my keys and buttons does"),
     ("assign.side.console", "Console side"),

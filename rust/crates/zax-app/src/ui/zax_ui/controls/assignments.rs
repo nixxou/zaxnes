@@ -930,6 +930,7 @@ fn draw_pad(
             &picture,
         )
     };
+    draw_battery(ui, device);
     let mut clicked = noted.or(drawn);
     // The controls no place of the picture stands for, listed under it.
     let placed: Vec<PhysicalControl> = spots
@@ -2967,4 +2968,62 @@ fn wrapped_disabled(ui: &Ui, text: &str) {
     let colour = ui.style_color(imgui::StyleColor::TextDisabled);
     let _colour = ui.push_style_color(imgui::StyleColor::Text, colour);
     ui.text_wrapped(text);
+}
+
+/// The battery of a Wii Remote, under its picture on the right (owner request, 2026-12-09): a
+/// gauge and its level, red when the remote says it is nearly empty. The level is read when the
+/// remote connects, then every [`STATUS_PERIOD`](zax_platform::input::wiimote::session::STATUS_PERIOD).
+fn draw_battery(ui: &Ui, device: Option<&dyn GamepadDevice>) {
+    let Some(state) = device
+        .and_then(GamepadDevice::wii_remote)
+        .map(|remote| remote.state())
+    else {
+        return;
+    };
+    let Some(level) = state.battery else {
+        return;
+    };
+    let colour = if state.battery_low || level < 0.2 {
+        [0.95, 0.3, 0.25, 1.0]
+    } else if level < 0.5 {
+        [1.0, 0.8, 0.2, 1.0]
+    } else {
+        [0.35, 0.85, 0.4, 1.0]
+    };
+    let text = format!("{} {:.0} %", strings::get("assign.battery"), level * 100.0);
+    let line = ui.text_line_height();
+    let gauge = [34.0, line - 2.0];
+    let total = ui.calc_text_size(&text)[0] + 8.0 + gauge[0] + 4.0;
+    let avail = ui.content_region_avail()[0];
+    let cursor = ui.cursor_pos();
+    ui.set_cursor_pos([cursor[0] + (avail - total).max(0.0), cursor[1]]);
+    ui.text_colored(colour, &text);
+    ui.same_line_with_spacing(0.0, 8.0);
+    let a = ui.cursor_screen_pos();
+    ui.dummy([gauge[0] + 4.0, line]);
+    let list = ui.get_window_draw_list();
+    let top = a[1] + 1.0;
+    let b = [a[0] + gauge[0], top + gauge[1]];
+    list.add_rect([a[0], top], b, colour)
+        .rounding(3.0)
+        .thickness(1.5)
+        .build();
+    list.add_rect(
+        [b[0], top + gauge[1] * 0.3],
+        [b[0] + 3.0, top + gauge[1] * 0.7],
+        colour,
+    )
+    .filled(true)
+    .build();
+    let inner = (gauge[0] - 6.0) * level.clamp(0.0, 1.0);
+    if inner > 0.5 {
+        list.add_rect(
+            [a[0] + 3.0, top + 3.0],
+            [a[0] + 3.0 + inner, b[1] - 3.0],
+            colour,
+        )
+        .filled(true)
+        .rounding(1.5)
+        .build();
+    }
 }

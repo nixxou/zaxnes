@@ -147,7 +147,14 @@ pub struct Remote {
     extension_plugged: bool,
     /// The steps that got no answer in time, for the interface.
     timeouts: u32,
+    /// Seconds since the last status asked: the battery level is read again now and then.
+    since_status: f32,
 }
+
+/// How often the status is asked again, for the battery level the interface shows (owner
+/// request, 2026-12-09). The data reports stop until the mode is sent back, a few milliseconds
+/// in which the buttons keep their last state.
+pub const STATUS_PERIOD: f32 = 300.0;
 
 impl Default for Remote {
     fn default() -> Self {
@@ -171,6 +178,7 @@ impl Remote {
             camera_on: false,
             extension_plugged: false,
             timeouts: 0,
+            since_status: 0.0,
         };
         remote.steps.push_back(Step::Send(report::leds(0)));
         remote.steps.push_back(Step::Read(
@@ -258,6 +266,12 @@ impl Remote {
 
     /// Advances the waits by `seconds`: a step without an answer in time is given up.
     pub fn tick(&mut self, seconds: f32) {
+        self.since_status += seconds;
+        if self.since_status >= STATUS_PERIOD && self.is_ready() {
+            self.since_status = 0.0;
+            self.steps.push_back(Step::Send(report::status_request()));
+            self.advance();
+        }
         let expired = match &mut self.waiting {
             Some(Waiting::Ack { left, .. } | Waiting::Read { left, .. }) => {
                 *left -= seconds;
@@ -497,6 +511,25 @@ mod tests {
         assert_eq!(out[0][2], report::MODE_BUTTONS_ACCEL_EXT16);
         assert!(remote.is_ready());
         assert_eq!(remote.state().battery, Some(1.0));
+    }
+
+    #[test]
+    fn the_status_is_asked_again_now_and_then_for_the_battery() {
+        let mut remote = Remote::new();
+        remote.take_output();
+        remote.feed(&read_reply(0x16, &[0; 10]));
+        remote.take_output();
+        remote.feed(&[report::IN_STATUS, 0, 0, 0x00, 0, 0, 0xc8]);
+        remote.take_output();
+        assert!(remote.is_ready());
+        remote.tick(STATUS_PERIOD - 1.0);
+        assert!(remote.take_output().is_empty());
+        remote.tick(1.0);
+        assert_eq!(ids(&remote.take_output()), vec![report::OUT_STATUS]);
+        // Half empty now; the data mode is sent back.
+        remote.feed(&[report::IN_STATUS, 0, 0, 0x00, 0, 0, 0x64]);
+        assert_eq!(ids(&remote.take_output()), vec![report::OUT_REPORT_MODE]);
+        assert_eq!(remote.state().battery, Some(0.5));
     }
 
     #[test]
