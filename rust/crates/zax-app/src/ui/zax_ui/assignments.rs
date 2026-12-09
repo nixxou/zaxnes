@@ -1,0 +1,1125 @@
+//! The "Visualiser" window, drawn (owner request, 2026-12-09): a tab per device, the device
+//! drawn with its assigned controls tinted and the pressed ones lit, and what each control does
+//! beside it, layer by layer, the way a laptop keyboard prints its Fn functions.
+//! [`crate::ui::assignment_view`] holds what it shows.
+
+use imgui::{Condition, DrawListMut, Ui};
+use zax_platform::input::{
+    labels, standard_gamepad as pad, GamepadDevice, Key, PadType, PhysicalControl,
+};
+
+use super::{centre, UiFrame, ZaxUi};
+use crate::emulation::game_ports::Accessory;
+use crate::ui::assignment_view::{
+    self, ControlLines, DeviceLines, GameContext, Line, Origin, PadView, MOUSE_BUTTONS,
+};
+use crate::ui::controls::shortcuts::{Column, GameAccessories};
+use crate::ui::strings;
+
+const WINDOW_SIZE: [f32; 2] = [1180.0, 720.0];
+
+const BODY: [f32; 4] = [0.14, 0.16, 0.2, 1.0];
+const BODY_EDGE: [f32; 4] = [0.23, 0.26, 0.32, 1.0];
+const FREE: [f32; 4] = [0.1, 0.12, 0.15, 1.0];
+const FREE_EDGE: [f32; 4] = [0.23, 0.26, 0.32, 1.0];
+const ASSIGNED: [f32; 4] = [0.18, 0.29, 0.42, 1.0];
+const ASSIGNED_EDGE: [f32; 4] = [0.29, 0.64, 1.0, 1.0];
+const PRESSED: [f32; 4] = [0.29, 0.64, 1.0, 1.0];
+const PRESSED_EDGE: [f32; 4] = [0.75, 0.88, 1.0, 1.0];
+const LAYER: [f32; 4] = [0.94, 0.66, 0.19, 1.0];
+const LAYER_FILL: [f32; 4] = [0.23, 0.18, 0.09, 1.0];
+const GAME: [f32; 4] = [0.3, 0.9, 1.0, 1.0];
+const TEXT: [f32; 4] = [0.87, 0.89, 0.93, 1.0];
+const DIM: [f32; 4] = [0.45, 0.49, 0.55, 1.0];
+const LEADER: [f32; 4] = [0.36, 0.4, 0.47, 1.0];
+const BOX: [f32; 4] = [0.11, 0.13, 0.16, 1.0];
+const BOX_EDGE: [f32; 4] = [0.17, 0.2, 0.25, 1.0];
+
+/// Width of a callout.
+const CALLOUT: f32 = 300.0;
+
+/// A place of the drawn device: the controls it stands for and where it is drawn.
+struct Spot {
+    /// Its name in the callout.
+    name: String,
+    /// The controls it stands for (a d-pad, a stick: several).
+    controls: Vec<PhysicalControl>,
+    /// Where it is, relative to the centre of the picture.
+    at: [f32; 2],
+    /// Its shape.
+    shape: Shape,
+    /// Whether its callout goes on the left.
+    left: bool,
+}
+
+#[derive(Clone, Copy)]
+enum Shape {
+    Circle(f32),
+    Rect(f32, f32),
+    Cross(f32),
+}
+
+impl ZaxUi {
+    pub(super) fn draw_assignments(&mut self, ui: &Ui, frame: &mut UiFrame<'_>) {
+        let mut open = self.state.assignments;
+        let window = ui
+            .window(strings::get("assign.title"))
+            .size(WINDOW_SIZE, Condition::FirstUseEver)
+            .position(
+                centre(ui, WINDOW_SIZE[0], WINDOW_SIZE[1]),
+                Condition::FirstUseEver,
+            )
+            .opened(&mut open)
+            .begin();
+        if let Some(_window) = window {
+            let game = game_context(frame);
+            match frame.host.current_game_title() {
+                Some(title) if game.in_game => {
+                    ui.text(strings::format(&strings::get("assign.for_game"), &[title]))
+                }
+                _ => ui.text(strings::get("assign.global")),
+            }
+            ui.same_line();
+            ui.checkbox(
+                strings::format(
+                    &strings::get("assign.show_layer"),
+                    &[&assignment_view::hotkey_name(
+                        frame.input.bindings().hotkey_button(),
+                    )],
+                ),
+                &mut self.assignments_layer,
+            );
+            ui.text_disabled(strings::get("assign.legend"));
+            if let Some(_bar) = ui.tab_bar("##assign_tabs") {
+                if let Some(_tab) = ui.tab_item(strings::get("assign.tab.keyboard")) {
+                    draw_keyboard(ui, frame, &game, self.assignments_layer);
+                }
+                for (index, view) in pad_views(frame).into_iter().enumerate() {
+                    let title = pad_title(frame, &view);
+                    if let Some(_tab) = ui.tab_item(format!("{title}##pad{index}")) {
+                        draw_pad(ui, frame, &game, &view, self.assignments_layer);
+                    }
+                }
+                if let Some(_tab) = ui.tab_item(strings::get("assign.tab.mouse")) {
+                    draw_mouse(ui, frame, &game);
+                }
+            }
+        }
+        self.state.assignments = open;
+    }
+}
+
+fn game_context(frame: &UiFrame<'_>) -> GameContext {
+    let host = &frame.host;
+    let accessory = host.game_accessory();
+    GameContext {
+        in_game: host.current_rom_path().is_some(),
+        zapper_ports: host.zapper_ports(),
+        accessories: GameAccessories {
+            microphone: host.microphone_game(),
+            pachinko: host.expects_pachinko(),
+            paddle: host.has_paddle(),
+        },
+        konami_hyper_shot: host.expects_konami_hyper_shot(),
+        button_box: host.expected_button_box(),
+        mat: matches!(
+            accessory,
+            Accessory::PowerPad { .. } | Accessory::FamilyTrainer { .. }
+        ),
+        snes_mouse: matches!(accessory, Accessory::SnesMouse),
+    }
+}
+
+/// The pads the window has a tab for: each connected pad, else the type of player one's.
+fn pad_views(frame: &UiFrame<'_>) -> Vec<PadView> {
+    let mut views: Vec<PadView> = Vec::new();
+    for device in frame.hub.devices() {
+        if views.iter().any(|view| {
+            view.column
+                .identity
+                .as_deref()
+                .is_some_and(|identity| identity.eq_ignore_ascii_case(device.identity()))
+        }) {
+            continue;
+        }
+        views.push(PadView {
+            column: Column {
+                pad_type: device.pad_type(),
+                identity: Some(device.identity().to_owned()),
+            },
+            player: frame.input.pads().player_of(frame.hub, device.identity()),
+        });
+    }
+    if views.is_empty() {
+        views.push(PadView {
+            column: Column {
+                pad_type: PadType::Xbox,
+                identity: None,
+            },
+            player: Some(0),
+        });
+    }
+    views
+}
+
+fn pad_title(frame: &UiFrame<'_>, view: &PadView) -> String {
+    let Some(device) = device_of(frame, view) else {
+        return strings::format(
+            &strings::get("assign.tab.type"),
+            &[&assignment_view::pad_type_tab(view.column.pad_type)],
+        );
+    };
+    match view.player {
+        Some(player) => strings::format(
+            &strings::get("assign.tab.player"),
+            &[device.display_name(), &(player + 1).to_string()],
+        ),
+        None => device.display_name().to_owned(),
+    }
+}
+
+fn device_of<'a>(frame: &'a UiFrame<'_>, view: &PadView) -> Option<&'a dyn GamepadDevice> {
+    let identity = view.column.identity.as_deref()?;
+    frame
+        .hub
+        .devices()
+        .iter()
+        .map(AsRef::as_ref)
+        .find(|device| device.identity().eq_ignore_ascii_case(identity))
+}
+
+// ------------------------------------------------------------------ text helpers
+
+/// `text` cut to `width` pixels, with an ellipsis when it had to be cut.
+fn fit(ui: &Ui, text: &str, width: f32) -> String {
+    if ui.calc_text_size(text)[0] <= width {
+        return text.to_owned();
+    }
+    let mut cut: String = text.to_owned();
+    while !cut.is_empty() && ui.calc_text_size(format!("{cut}…"))[0] > width {
+        cut.pop();
+    }
+    format!("{cut}…")
+}
+
+/// The colours of a line: its layer's and its text's, the layer held or not (`layer`).
+fn line_colours(line: &Line, layer: bool) -> ([f32; 4], [f32; 4]) {
+    let lit = line.layer.is_some() == layer;
+    let base = match line.origin {
+        Origin::Game => GAME,
+        Origin::Global => TEXT,
+        Origin::Elsewhere => DIM,
+    };
+    let text = if lit || line.origin == Origin::Game {
+        base
+    } else {
+        [base[0] * 0.6, base[1] * 0.6, base[2] * 0.6, 1.0]
+    };
+    let prefix = if lit { LAYER } else { [0.6, 0.45, 0.2, 1.0] };
+    (prefix, text)
+}
+
+/// Draws `line` at `at`, at most `width` wide.
+fn draw_line(ui: &Ui, list: &DrawListMut<'_>, at: [f32; 2], width: f32, line: &Line, layer: bool) {
+    let (prefix_colour, colour) = line_colours(line, layer);
+    let mut x = at[0];
+    if let Some(prefix) = &line.layer {
+        let prefix = format!("{prefix} + ");
+        list.add_text([x, at[1]], prefix_colour, &prefix);
+        x += ui.calc_text_size(&prefix)[0];
+    }
+    let mut text = line.text.clone();
+    if line.origin == Origin::Elsewhere {
+        text = format!("{text} {}", strings::get("assign.elsewhere"));
+    }
+    let text = fit(ui, &text, width - (x - at[0]));
+    list.add_text([x, at[1]], colour, &text);
+}
+
+/// The lines of a spot: those of each of its controls, prefixed with the control's name when
+/// the spot stands for several.
+fn spot_lines(spot: &Spot, lines: &DeviceLines) -> Vec<Line> {
+    let mut found = Vec::new();
+    for control in &spot.controls {
+        let Some(ControlLines { lines: own, .. }) = lines.of(*control) else {
+            continue;
+        };
+        for line in own {
+            let mut line = line.clone();
+            if spot.controls.len() > 1 {
+                line.text = format!("{} : {}", short_label(*control), line.text);
+            }
+            if !found.contains(&line) {
+                found.push(line);
+            }
+        }
+    }
+    found
+}
+
+/// A short name of a control of a spot that has several.
+fn short_label(control: PhysicalControl) -> String {
+    use zax_platform::input::PhysicalControlKind as Kind;
+    let arrow = match control.kind {
+        Kind::Button => match control.code {
+            pad::D_PAD_UP => Some("↑"),
+            pad::D_PAD_DOWN => Some("↓"),
+            pad::D_PAD_LEFT => Some("←"),
+            pad::D_PAD_RIGHT => Some("→"),
+            pad::LEFT_STICK | pad::RIGHT_STICK => Some("clic"),
+            _ => None,
+        },
+        // The vertical axes (odd) count upwards.
+        Kind::Axis => Some(match (control.code % 2 == 1, control.direction > 0) {
+            (true, true) => "↑",
+            (true, false) => "↓",
+            (false, true) => "→",
+            (false, false) => "←",
+        }),
+        _ => None,
+    };
+    arrow.map_or_else(|| labels::of(control), str::to_owned)
+}
+
+// ------------------------------------------------------------------ pads
+
+fn face_names(pad_type: PadType) -> [&'static str; 4] {
+    // South, east, west, north.
+    match pad_type {
+        PadType::PlayStation => ["Croix", "Rond", "Carré", "Triangle"],
+        PadType::Nintendo => ["B", "A", "Y", "X"],
+        _ => ["A", "B", "X", "Y"],
+    }
+}
+
+fn pad_spots(pad_type: PadType) -> Vec<Spot> {
+    let [south, east, west, north] = face_names(pad_type);
+    let (lb, rb, lt, rt, back, start) = match pad_type {
+        PadType::PlayStation => ("L1", "R1", "L2", "R2", "Share", "Options"),
+        PadType::Nintendo => ("L", "R", "ZL", "ZR", "−", "+"),
+        _ => ("LB", "RB", "LT", "RT", "View", "Menu"),
+    };
+    let button = |code| vec![PhysicalControl::button(code)];
+    let stick = |x, y, click| {
+        vec![
+            PhysicalControl::axis_negative(y),
+            PhysicalControl::axis_positive(y),
+            PhysicalControl::axis_negative(x),
+            PhysicalControl::axis_positive(x),
+            PhysicalControl::button(click),
+        ]
+    };
+    let spot = |name: &str, controls, at, shape, left| Spot {
+        name: name.to_owned(),
+        controls,
+        at,
+        shape,
+        left,
+    };
+    vec![
+        spot(
+            lt,
+            vec![PhysicalControl::trigger(pad::LEFT_TRIGGER)],
+            [-150.0, -175.0],
+            Shape::Rect(56.0, 22.0),
+            true,
+        ),
+        spot(
+            lb,
+            button(pad::LEFT_BUMPER),
+            [-150.0, -135.0],
+            Shape::Rect(70.0, 16.0),
+            true,
+        ),
+        spot(
+            "Stick G",
+            stick(pad::LEFT_STICK_X, pad::LEFT_STICK_Y, pad::LEFT_STICK),
+            [-145.0, -25.0],
+            Shape::Circle(28.0),
+            true,
+        ),
+        spot(
+            "Croix",
+            vec![
+                PhysicalControl::button(pad::D_PAD_UP),
+                PhysicalControl::button(pad::D_PAD_DOWN),
+                PhysicalControl::button(pad::D_PAD_LEFT),
+                PhysicalControl::button(pad::D_PAD_RIGHT),
+            ],
+            [-75.0, 55.0],
+            Shape::Cross(22.0),
+            true,
+        ),
+        spot(
+            back,
+            button(pad::BACK),
+            [-42.0, -40.0],
+            Shape::Circle(9.0),
+            true,
+        ),
+        spot(
+            "Guide",
+            button(pad::GUIDE),
+            [0.0, -80.0],
+            Shape::Circle(15.0),
+            true,
+        ),
+        spot(
+            rt,
+            vec![PhysicalControl::trigger(pad::RIGHT_TRIGGER)],
+            [150.0, -175.0],
+            Shape::Rect(56.0, 22.0),
+            false,
+        ),
+        spot(
+            rb,
+            button(pad::RIGHT_BUMPER),
+            [150.0, -135.0],
+            Shape::Rect(70.0, 16.0),
+            false,
+        ),
+        spot(
+            north,
+            button(pad::NORTH),
+            [150.0, -62.0],
+            Shape::Circle(13.0),
+            false,
+        ),
+        spot(
+            west,
+            button(pad::WEST),
+            [120.0, -32.0],
+            Shape::Circle(13.0),
+            false,
+        ),
+        spot(
+            east,
+            button(pad::EAST),
+            [180.0, -32.0],
+            Shape::Circle(13.0),
+            false,
+        ),
+        spot(
+            south,
+            button(pad::SOUTH),
+            [150.0, -2.0],
+            Shape::Circle(13.0),
+            false,
+        ),
+        spot(
+            start,
+            button(pad::START),
+            [42.0, -40.0],
+            Shape::Circle(9.0),
+            false,
+        ),
+        spot(
+            "Stick D",
+            stick(pad::RIGHT_STICK_X, pad::RIGHT_STICK_Y, pad::RIGHT_STICK),
+            [75.0, 55.0],
+            Shape::Circle(28.0),
+            false,
+        ),
+    ]
+}
+
+fn wii_spots() -> Vec<Spot> {
+    let button = |code| vec![PhysicalControl::button(code)];
+    let spot = |name: String, controls, at, shape, left| Spot {
+        name,
+        controls,
+        at,
+        shape,
+        left,
+    };
+    vec![
+        spot(
+            strings::get("assign.wii.d_pad"),
+            vec![
+                PhysicalControl::button(pad::D_PAD_UP),
+                PhysicalControl::button(pad::D_PAD_DOWN),
+                PhysicalControl::button(pad::D_PAD_LEFT),
+                PhysicalControl::button(pad::D_PAD_RIGHT),
+            ],
+            [-150.0, -40.0],
+            Shape::Cross(22.0),
+            true,
+        ),
+        spot(
+            "B".to_owned(),
+            button(pad::WEST),
+            [-95.0, 10.0],
+            Shape::Rect(30.0, 14.0),
+            true,
+        ),
+        spot(
+            "A".to_owned(),
+            button(pad::NORTH),
+            [-95.0, -40.0],
+            Shape::Circle(14.0),
+            true,
+        ),
+        spot(
+            "−".to_owned(),
+            button(pad::BACK),
+            [-20.0, -55.0],
+            Shape::Circle(8.0),
+            true,
+        ),
+        spot(
+            "Home".to_owned(),
+            button(pad::GUIDE),
+            [0.0, -40.0],
+            Shape::Circle(10.0),
+            true,
+        ),
+        spot(
+            strings::get("assign.wii.nunchuk_stick"),
+            vec![
+                PhysicalControl::axis_negative(pad::LEFT_STICK_Y),
+                PhysicalControl::axis_positive(pad::LEFT_STICK_Y),
+                PhysicalControl::axis_negative(pad::LEFT_STICK_X),
+                PhysicalControl::axis_positive(pad::LEFT_STICK_X),
+            ],
+            [-60.0, 110.0],
+            Shape::Circle(22.0),
+            true,
+        ),
+        spot(
+            "+".to_owned(),
+            button(pad::START),
+            [20.0, -25.0],
+            Shape::Circle(8.0),
+            false,
+        ),
+        spot(
+            "1".to_owned(),
+            button(pad::SOUTH),
+            [100.0, -40.0],
+            Shape::Circle(13.0),
+            false,
+        ),
+        spot(
+            "2".to_owned(),
+            button(pad::EAST),
+            [150.0, -40.0],
+            Shape::Circle(13.0),
+            false,
+        ),
+        spot(
+            "C".to_owned(),
+            button(pad::LEFT_BUMPER),
+            [10.0, 100.0],
+            Shape::Circle(10.0),
+            false,
+        ),
+        spot(
+            "Z".to_owned(),
+            vec![PhysicalControl::trigger(pad::LEFT_TRIGGER)],
+            [10.0, 130.0],
+            Shape::Rect(30.0, 16.0),
+            false,
+        ),
+    ]
+}
+
+fn draw_pad(ui: &Ui, frame: &UiFrame<'_>, game: &GameContext, view: &PadView, force_layer: bool) {
+    let bindings = frame.input.bindings();
+    let lines = assignment_view::pad(bindings, view, game);
+    let device = device_of(frame, view);
+    let value = |control: PhysicalControl| device.map_or(0.0, |device| device.value(control));
+    let hotkey = bindings.hotkey_button();
+    let layer_control = hotkey.control();
+    let layer = force_layer || layer_control.is_some_and(|control| value(control) > 0.5);
+    let wii = view.column.pad_type == PadType::WiiRemote;
+    let spots = if wii {
+        wii_spots()
+    } else {
+        pad_spots(view.column.pad_type)
+    };
+    let picture = |list: &DrawListMut<'_>, centre: [f32; 2]| {
+        if wii {
+            draw_wii_body(list, centre);
+        } else {
+            draw_pad_body(list, centre);
+        }
+    };
+    draw_device(
+        ui,
+        &spots,
+        &lines,
+        layer,
+        &|control| value(control),
+        layer_control,
+        &picture,
+    );
+}
+
+fn draw_pad_body(list: &DrawListMut<'_>, c: [f32; 2]) {
+    let at = |x: f32, y: f32| [c[0] + x, c[1] + y];
+    list.add_circle(at(-165.0, 45.0), 75.0, BODY)
+        .filled(true)
+        .build();
+    list.add_circle(at(165.0, 45.0), 75.0, BODY)
+        .filled(true)
+        .build();
+    list.add_rect(at(-230.0, -115.0), at(230.0, 40.0), BODY)
+        .filled(true)
+        .rounding(60.0)
+        .build();
+    list.add_rect(at(-230.0, -115.0), at(230.0, 40.0), BODY_EDGE)
+        .rounding(60.0)
+        .thickness(2.0)
+        .build();
+}
+
+fn draw_wii_body(list: &DrawListMut<'_>, c: [f32; 2]) {
+    let at = |x: f32, y: f32| [c[0] + x, c[1] + y];
+    // The remote held sideways, the Nunchuk below it.
+    list.add_rect(at(-210.0, -80.0), at(210.0, 0.0), BODY)
+        .filled(true)
+        .rounding(30.0)
+        .build();
+    list.add_rect(at(-210.0, -80.0), at(210.0, 0.0), BODY_EDGE)
+        .rounding(30.0)
+        .thickness(2.0)
+        .build();
+    list.add_rect(at(-100.0, 80.0), at(40.0, 150.0), BODY)
+        .filled(true)
+        .rounding(30.0)
+        .build();
+}
+
+/// Draws a device: its picture, its spots tinted, the callouts on both sides with their leader
+/// lines. `value` reads a control (0 to 1); `layer_control` is the layer button.
+fn draw_device(
+    ui: &Ui,
+    spots: &[Spot],
+    lines: &DeviceLines,
+    layer: bool,
+    value: &dyn Fn(PhysicalControl) -> f32,
+    layer_control: Option<PhysicalControl>,
+    picture: &dyn Fn(&DrawListMut<'_>, [f32; 2]),
+) {
+    let line_height = ui.text_line_height_with_spacing();
+    let origin = ui.cursor_screen_pos();
+    let width = ui.content_region_avail()[0].max(2.0 * CALLOUT + 480.0);
+    let collected: Vec<Vec<Line>> = spots.iter().map(|spot| spot_lines(spot, lines)).collect();
+    #[allow(clippy::cast_precision_loss)] // a handful of lines
+    let height_of = |found: &[Line]| (found.len().max(1) as f32 + 1.0) * line_height + 8.0;
+    let column_height = |left: bool| {
+        spots
+            .iter()
+            .zip(&collected)
+            .filter(|(spot, _)| spot.left == left)
+            .map(|(_, found)| height_of(found) + 6.0)
+            .sum::<f32>()
+    };
+    let height = column_height(true).max(column_height(false)).max(420.0);
+    ui.dummy([width, height]);
+    let list = ui.get_window_draw_list();
+    let centre = [origin[0] + width * 0.5, origin[1] + height * 0.5 + 40.0];
+    picture(&list, centre);
+    let mut top = [origin[1], origin[1]];
+    for (spot, found) in spots.iter().zip(&collected) {
+        let at = [centre[0] + spot.at[0], centre[1] + spot.at[1]];
+        let pressed = spot
+            .controls
+            .iter()
+            .map(|c| value(*c))
+            .fold(0.0_f32, f32::max);
+        let is_layer = layer_control.is_some_and(|control| spot.controls.contains(&control));
+        let (fill, edge) = if pressed > 0.34 {
+            (PRESSED, PRESSED_EDGE)
+        } else if is_layer {
+            (LAYER_FILL, LAYER)
+        } else if found.is_empty() {
+            (FREE, FREE_EDGE)
+        } else {
+            (ASSIGNED, ASSIGNED_EDGE)
+        };
+        draw_shape(&list, at, spot.shape, fill, edge);
+        // An analog control shows how far it is pressed.
+        if spot.controls.len() == 1
+            && spot.controls[0].kind == zax_platform::input::PhysicalControlKind::Trigger
+            && pressed > 0.0
+        {
+            list.add_text(
+                [at[0] - 14.0, at[1] - 36.0],
+                TEXT,
+                format!("{:.0} %", pressed * 100.0),
+            );
+        }
+        // The callout.
+        let side = usize::from(!spot.left);
+        let box_height = height_of(found);
+        let x = if spot.left {
+            origin[0]
+        } else {
+            origin[0] + width - CALLOUT
+        };
+        let y = top[side];
+        top[side] += box_height + 6.0;
+        let box_edge = if pressed > 0.34 {
+            PRESSED_EDGE
+        } else {
+            BOX_EDGE
+        };
+        list.add_rect([x, y], [x + CALLOUT, y + box_height], BOX)
+            .filled(true)
+            .rounding(5.0)
+            .build();
+        list.add_rect([x, y], [x + CALLOUT, y + box_height], box_edge)
+            .rounding(5.0)
+            .build();
+        list.add_text([x + 8.0, y + 4.0], TEXT, &spot.name);
+        if found.is_empty() {
+            list.add_text(
+                [x + 8.0, y + 4.0 + line_height],
+                DIM,
+                strings::get("assign.free"),
+            );
+        }
+        for (index, line) in found.iter().enumerate() {
+            #[allow(clippy::cast_precision_loss)] // a handful of lines
+            let row = y + 4.0 + (index as f32 + 1.0) * line_height;
+            draw_line(ui, &list, [x + 8.0, row], CALLOUT - 16.0, line, layer);
+        }
+        let from = if spot.left {
+            [x + CALLOUT, y + box_height * 0.5]
+        } else {
+            [x, y + box_height * 0.5]
+        };
+        let leader = if pressed > 0.34 { PRESSED } else { LEADER };
+        let elbow = [at[0] + if spot.left { -30.0 } else { 30.0 }, from[1]];
+        list.add_line(from, elbow, leader).build();
+        list.add_line(elbow, at, leader).build();
+    }
+}
+
+fn draw_shape(list: &DrawListMut<'_>, at: [f32; 2], shape: Shape, fill: [f32; 4], edge: [f32; 4]) {
+    match shape {
+        Shape::Circle(radius) => {
+            list.add_circle(at, radius, fill).filled(true).build();
+            list.add_circle(at, radius, edge).thickness(1.5).build();
+        }
+        Shape::Rect(w, h) => {
+            let a = [at[0] - w * 0.5, at[1] - h * 0.5];
+            let b = [at[0] + w * 0.5, at[1] + h * 0.5];
+            list.add_rect(a, b, fill).filled(true).rounding(6.0).build();
+            list.add_rect(a, b, edge)
+                .rounding(6.0)
+                .thickness(1.5)
+                .build();
+        }
+        Shape::Cross(arm) => {
+            let t = arm * 0.45;
+            for (a, b) in [
+                ([at[0] - t, at[1] - arm], [at[0] + t, at[1] + arm]),
+                ([at[0] - arm, at[1] - t], [at[0] + arm, at[1] + t]),
+            ] {
+                list.add_rect(a, b, fill).filled(true).build();
+                list.add_rect(a, b, edge).thickness(1.5).build();
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ mouse
+
+fn draw_mouse(ui: &Ui, frame: &UiFrame<'_>, game: &GameContext) {
+    ui.text_disabled(strings::get("assign.mouse.note"));
+    let lines = assignment_view::mouse(frame.input.bindings(), game);
+    let names = [
+        "assign.mouse.left",
+        "assign.mouse.middle",
+        "assign.mouse.right",
+    ];
+    let places = [[-28.0, -60.0], [0.0, -70.0], [28.0, -60.0]];
+    let mut spots: Vec<Spot> = MOUSE_BUTTONS
+        .iter()
+        .zip(names)
+        .zip(places)
+        .map(|((button, name), at)| Spot {
+            name: strings::get(name),
+            controls: vec![assignment_view::mouse_control(*button)],
+            at,
+            shape: if *button == MOUSE_BUTTONS[1] {
+                Shape::Rect(10.0, 26.0)
+            } else {
+                Shape::Rect(40.0, 50.0)
+            },
+            left: *button != MOUSE_BUTTONS[2],
+        })
+        .collect();
+    spots.push(Spot {
+        name: strings::get("assign.mouse.motion"),
+        controls: vec![assignment_view::mouse_motion()],
+        at: [0.0, 40.0],
+        shape: Shape::Cross(16.0),
+        left: false,
+    });
+    let io = ui.io();
+    let down = [io.mouse_down[0], io.mouse_down[2], io.mouse_down[1]];
+    let value = |control: PhysicalControl| {
+        MOUSE_BUTTONS
+            .iter()
+            .position(|button| assignment_view::mouse_control(*button) == control)
+            .map_or(0.0, |index| if down[index] { 1.0 } else { 0.0 })
+    };
+    let picture = |list: &DrawListMut<'_>, c: [f32; 2]| {
+        list.add_rect(
+            [c[0] - 60.0, c[1] - 110.0],
+            [c[0] + 60.0, c[1] + 90.0],
+            BODY,
+        )
+        .filled(true)
+        .rounding(55.0)
+        .build();
+        list.add_rect(
+            [c[0] - 60.0, c[1] - 110.0],
+            [c[0] + 60.0, c[1] + 90.0],
+            BODY_EDGE,
+        )
+        .rounding(55.0)
+        .thickness(2.0)
+        .build();
+    };
+    draw_device(ui, &spots, &lines, false, &value, None, &picture);
+}
+
+// ------------------------------------------------------------------ keyboard
+
+/// One key of the drawn keyboard: its key (none for a gap), its width and height in units.
+type KeyCap = (Option<Key>, f32, f32);
+
+const fn k(key: Key) -> KeyCap {
+    (Some(key), 1.0, 1.0)
+}
+
+const fn w(key: Key, width: f32) -> KeyCap {
+    (Some(key), width, 1.0)
+}
+
+const fn gap(width: f32) -> KeyCap {
+    (None, width, 1.0)
+}
+
+fn keyboard_rows() -> Vec<Vec<KeyCap>> {
+    use Key as K;
+    vec![
+        vec![
+            k(K::Escape),
+            gap(1.0),
+            k(K::F1),
+            k(K::F2),
+            k(K::F3),
+            k(K::F4),
+            gap(0.5),
+            k(K::F5),
+            k(K::F6),
+            k(K::F7),
+            k(K::F8),
+            gap(0.5),
+            k(K::F9),
+            k(K::F10),
+            k(K::F11),
+            k(K::F12),
+            gap(0.5),
+            k(K::PrintScreen),
+            k(K::ScrollLock),
+            k(K::Pause),
+        ],
+        vec![
+            k(K::GraveAccent),
+            k(K::Number1),
+            k(K::Number2),
+            k(K::Number3),
+            k(K::Number4),
+            k(K::Number5),
+            k(K::Number6),
+            k(K::Number7),
+            k(K::Number8),
+            k(K::Number9),
+            k(K::Number0),
+            k(K::Minus),
+            k(K::Equal),
+            w(K::Backspace, 2.0),
+            gap(0.5),
+            k(K::Insert),
+            k(K::Home),
+            k(K::PageUp),
+            gap(0.5),
+            k(K::NumLock),
+            k(K::KeypadDivide),
+            k(K::KeypadMultiply),
+            k(K::KeypadSubtract),
+        ],
+        vec![
+            w(K::Tab, 1.5),
+            k(K::Q),
+            k(K::W),
+            k(K::E),
+            k(K::R),
+            k(K::T),
+            k(K::Y),
+            k(K::U),
+            k(K::I),
+            k(K::O),
+            k(K::P),
+            k(K::LeftBracket),
+            k(K::RightBracket),
+            w(K::BackSlash, 1.5),
+            gap(0.5),
+            k(K::Delete),
+            k(K::End),
+            k(K::PageDown),
+            gap(0.5),
+            k(K::Keypad7),
+            k(K::Keypad8),
+            k(K::Keypad9),
+            (Some(K::KeypadAdd), 1.0, 2.0),
+        ],
+        vec![
+            w(K::CapsLock, 1.75),
+            k(K::A),
+            k(K::S),
+            k(K::D),
+            k(K::F),
+            k(K::G),
+            k(K::H),
+            k(K::J),
+            k(K::K),
+            k(K::L),
+            k(K::Semicolon),
+            k(K::Apostrophe),
+            w(K::Enter, 2.25),
+            gap(4.0),
+            k(K::Keypad4),
+            k(K::Keypad5),
+            k(K::Keypad6),
+        ],
+        vec![
+            w(K::ShiftLeft, 2.25),
+            k(K::Z),
+            k(K::X),
+            k(K::C),
+            k(K::V),
+            k(K::B),
+            k(K::N),
+            k(K::M),
+            k(K::Comma),
+            k(K::Period),
+            k(K::Slash),
+            w(K::ShiftRight, 2.75),
+            gap(1.5),
+            k(K::Up),
+            gap(1.5),
+            k(K::Keypad1),
+            k(K::Keypad2),
+            k(K::Keypad3),
+            (Some(K::KeypadEnter), 1.0, 2.0),
+        ],
+        vec![
+            w(K::ControlLeft, 1.25),
+            w(K::SuperLeft, 1.25),
+            w(K::AltLeft, 1.25),
+            w(K::Space, 6.25),
+            w(K::AltRight, 1.25),
+            w(K::SuperRight, 1.25),
+            w(K::Menu, 1.25),
+            w(K::ControlRight, 1.25),
+            gap(0.5),
+            k(K::Left),
+            k(K::Down),
+            k(K::Right),
+            gap(0.5),
+            w(K::Keypad0, 2.0),
+            k(K::KeypadDecimal),
+        ],
+    ]
+}
+
+/// A short name for a keycap.
+fn key_name(key: Key) -> String {
+    use Key as K;
+    let name = match key {
+        K::Escape => "Échap",
+        K::Backspace => "Retour",
+        K::Enter => "Entrée",
+        K::ShiftLeft => "Maj G",
+        K::ShiftRight => "Maj D",
+        K::ControlLeft => "Ctrl G",
+        K::ControlRight => "Ctrl D",
+        K::AltLeft => "Alt",
+        K::AltRight => "Alt Gr",
+        K::SuperLeft | K::SuperRight => "Win",
+        K::CapsLock => "Verr. maj",
+        K::Space => "Espace",
+        K::Up => "↑",
+        K::Down => "↓",
+        K::Left => "←",
+        K::Right => "→",
+        K::PrintScreen => "Impr",
+        K::ScrollLock => "Arrêt",
+        K::Pause => "Pause",
+        K::Insert => "Inser",
+        K::Delete => "Suppr",
+        K::Home => "Début",
+        K::End => "Fin",
+        K::PageUp => "Pg ↑",
+        K::PageDown => "Pg ↓",
+        K::NumLock => "Num",
+        K::GraveAccent => "²",
+        K::Minus | K::KeypadSubtract => "-",
+        K::Equal => "=",
+        K::LeftBracket => "[",
+        K::RightBracket => "]",
+        K::BackSlash => "\\",
+        K::Semicolon => ";",
+        K::Apostrophe => "'",
+        K::Comma => ",",
+        K::Period | K::KeypadDecimal => ".",
+        K::Slash | K::KeypadDivide => "/",
+        K::KeypadMultiply => "*",
+        K::KeypadAdd => "+",
+        K::KeypadEnter => "Entr.",
+        K::Menu => "Menu",
+        other => {
+            let name = other.name();
+            return name
+                .strip_prefix("Number")
+                .or_else(|| name.strip_prefix("Keypad"))
+                .unwrap_or(name)
+                .to_owned();
+        }
+    };
+    name.to_owned()
+}
+
+#[allow(clippy::too_many_lines)] // one picture, drawn key by key
+fn draw_keyboard(ui: &Ui, frame: &UiFrame<'_>, game: &GameContext, force_layer: bool) {
+    let lines = assignment_view::keyboard(frame.input.bindings(), game);
+    let down = |key: Key| {
+        frame
+            .keyboard
+            .is_some_and(|keyboard| keyboard.is_down(key as i32))
+    };
+    // The layers held: the modifiers of the menu shortcuts.
+    let held_layer = {
+        let mut layer = String::new();
+        if down(Key::ControlLeft) || down(Key::ControlRight) {
+            layer.push_str("Ctrl+");
+        }
+        if down(Key::AltLeft) || down(Key::AltRight) {
+            layer.push_str("Alt+");
+        }
+        if down(Key::ShiftLeft) || down(Key::ShiftRight) {
+            layer.push_str(&strings::get(crate::ui::keys::SHORTCUT_SHIFT_PREFIX));
+            layer.push('+');
+        }
+        layer
+    };
+    let line_height = ui.text_line_height();
+    let unit = (ui.content_region_avail()[0] / 23.0).clamp(30.0, 52.0);
+    let key_height = unit + line_height;
+    let origin = ui.cursor_screen_pos();
+    #[allow(clippy::cast_precision_loss)] // six rows
+    let height = keyboard_rows().len() as f32 * (key_height + 4.0);
+    ui.dummy([unit * 23.0, height]);
+    let list = ui.get_window_draw_list();
+    let mouse = ui.io().mouse_pos;
+    let mut hovered: Option<Key> = None;
+    for (row_index, row) in keyboard_rows().iter().enumerate() {
+        let mut x = origin[0];
+        #[allow(clippy::cast_precision_loss)]
+        let y = origin[1] + row_index as f32 * (key_height + 4.0);
+        for (key, width, rows) in row {
+            let size = [width * unit - 4.0, rows * (key_height + 4.0) - 4.0];
+            if let Some(key) = key {
+                let a = [x, y];
+                let b = [x + size[0], y + size[1]];
+                if mouse[0] >= a[0] && mouse[0] < b[0] && mouse[1] >= a[1] && mouse[1] < b[1] {
+                    hovered = Some(*key);
+                }
+                let entry = lines.of(PhysicalControl::key(*key as i32));
+                let modifier = matches!(
+                    key,
+                    Key::ControlLeft
+                        | Key::ControlRight
+                        | Key::AltLeft
+                        | Key::AltRight
+                        | Key::ShiftLeft
+                        | Key::ShiftRight
+                );
+                let (fill, edge) = if down(*key) {
+                    (PRESSED, PRESSED_EDGE)
+                } else if modifier {
+                    (LAYER_FILL, LAYER)
+                } else if entry.is_some() {
+                    (ASSIGNED, ASSIGNED_EDGE)
+                } else {
+                    (FREE, FREE_EDGE)
+                };
+                list.add_rect(a, b, fill).filled(true).rounding(4.0).build();
+                list.add_rect(a, b, edge).rounding(4.0).build();
+                list.add_text([x + 3.0, y + 2.0], DIM, key_name(*key));
+                if let Some(entry) = entry {
+                    let layer_on = force_layer || !held_layer.is_empty();
+                    let base = entry.lines.iter().find(|line| line.layer.is_none());
+                    let layered = entry.lines.iter().find(|line| {
+                        line.layer
+                            .as_ref()
+                            .is_some_and(|layer| held_layer.is_empty() || *layer == held_layer)
+                    });
+                    let mut row_y = y + 2.0 + line_height;
+                    for line in [base, layered].into_iter().flatten() {
+                        let (prefix, text) = line_colours(line, layer_on);
+                        let colour = if line.layer.is_some() { prefix } else { text };
+                        let shown = fit(ui, &line.text, size[0] - 6.0);
+                        list.add_text([x + 3.0, row_y], colour, shown);
+                        row_y += line_height;
+                    }
+                }
+            }
+            x += width * unit;
+        }
+    }
+    ui.separator();
+    // What the key pointed at does, in full; else every assigned key.
+    if let Some((key, entry)) =
+        hovered.and_then(|key| lines.of(PhysicalControl::key(key as i32)).map(|e| (key, e)))
+    {
+        ui.text(key_name(key));
+        for line in &entry.lines {
+            draw_text_line(ui, line, !held_layer.is_empty() || force_layer);
+        }
+    } else {
+        ui.text_disabled(strings::get("assign.hover"));
+        ui.text(strings::get("assign.all_keys"));
+        ui.child_window("##all_keys").build(|| {
+            for entry in &lines.controls {
+                ui.text_colored(TEXT, labels::of(entry.control));
+                ui.indent();
+                for line in &entry.lines {
+                    draw_text_line(ui, line, !held_layer.is_empty() || force_layer);
+                }
+                ui.unindent();
+            }
+        });
+    }
+}
+
+/// A line as widgets (not on the draw list), for the list under the keyboard.
+fn draw_text_line(ui: &Ui, line: &Line, layer: bool) {
+    let (prefix, colour) = line_colours(line, layer);
+    if let Some(layer) = &line.layer {
+        ui.text_colored(prefix, format!("{layer} +"));
+        ui.same_line();
+    }
+    let mut text = line.text.clone();
+    if line.origin == Origin::Elsewhere {
+        text = format!("{text} {}", strings::get("assign.elsewhere"));
+    }
+    ui.text_colored(colour, text);
+}

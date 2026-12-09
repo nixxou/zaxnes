@@ -142,6 +142,10 @@ impl ZaxUi {
             }
         }
         ui.separator();
+        if ui.menu_item(strings::get("cmd.ui.show_assignments")) {
+            self.state.assignments = true;
+            self.menu_chosen = true;
+        }
         self.draw_cheats_entries(ui, host);
         ui.separator();
         self.draw_achievements_entry(ui, host);

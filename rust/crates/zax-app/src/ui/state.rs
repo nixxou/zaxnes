@@ -37,6 +37,8 @@ pub struct UiState {
     pub ram_search: bool,
     /// The Controls window (lot CONTROLLER).
     pub controls: bool,
+    /// The "Visualiser" window: what each control does (owner request, 2026-12-09).
+    pub assignments: bool,
 }
 
 impl UiState {
@@ -83,6 +85,7 @@ impl UiState {
             || self.achievements
             || self.shaders
             || self.controls
+            || self.assignments
     }
 
     /// Closes every window (Escape).
@@ -97,5 +100,6 @@ impl UiState {
         self.achievements = false;
         self.shaders = false;
         self.controls = false;
+        self.assignments = false;
     }
 }

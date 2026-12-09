@@ -3,6 +3,7 @@
 //! window.
 
 pub mod achievements_view;
+pub mod assignment_view;
 pub mod commands;
 pub mod confirm_dialog;
 pub mod controls;
