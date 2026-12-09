@@ -29,6 +29,6 @@ Barcode Battler II on the Famicom expansion port (Barcode World, NES 2.0 expansi
 3. [x] gamedb: expansion 24 -> `barcode_battler`, `Expansion::BarcodeBattler`.
 4. [x] Host: `expects_barcode_reader`, `scan_barcode`.
 5. [x] UI: overlay (keypad, keyboard, random EAN-13, known codes on the right), shortcut to open.
-6. [ ] UI: Accessories tab "Barcode reader": entry or camera (camera = step 8).
+6. [x] UI: Accessories tab "Barcode reader": entry or camera (camera = step 8).
 7. [~] Known codes files per game: DBZ, SD Gundam, Ultraman from retrostuff (no names on the pages); unverified, no Datach ROM on this machine.
 8. [ ] Camera: needs two crates (capture, barcode decoding): owner approval of the downloads.
