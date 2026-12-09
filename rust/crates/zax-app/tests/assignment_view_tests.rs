@@ -4,9 +4,11 @@
 
 use zax_app::input::input_action::InputAction;
 use zax_app::input::InputBindings;
-use zax_app::ui::assignment_view::{self, GameContext, MouseView, Origin, PadView};
+use zax_app::ui::assignment_view::{
+    self, GameContext, ModifierKey, Modifiers, MouseView, Origin, PadView, Palette, Side,
+};
 use zax_app::ui::controls::shortcuts::{Column, GameAccessories};
-use zax_platform::input::{standard_gamepad as pad, PadType, PhysicalControl};
+use zax_platform::input::{standard_gamepad as pad, Key, PadType, PhysicalControl};
 
 fn desktop() -> InputBindings {
     let mut bindings = InputBindings::new();
@@ -49,7 +51,7 @@ fn the_keyboard_shows_player_ones_nes_buttons() {
     assert!(entry
         .lines
         .iter()
-        .any(|line| line.layer.is_none() && line.origin == Origin::Global));
+        .any(|line| line.layer.is_base() && line.origin == Origin::Global));
 }
 
 #[test]
@@ -73,7 +75,7 @@ fn in_a_paddle_game_the_triggers_turn_the_knob_and_their_shortcuts_move_to_the_l
             .of(PhysicalControl::trigger(trigger))
             .expect("the trigger has lines");
         let first = &entry.lines[0];
-        assert!(first.layer.is_none());
+        assert!(first.layer.is_base());
         assert_eq!(first.origin, Origin::Game);
     }
     // Every shortcut the paddle moves is shown on its control, with the layer.
@@ -83,7 +85,7 @@ fn in_a_paddle_game_the_triggers_turn_the_knob_and_their_shortcuts_move_to_the_l
             let entry = lines
                 .of(binding.control)
                 .expect("a moved shortcut has a line");
-            assert!(entry.lines.iter().any(|line| line.layer.is_some()
+            assert!(entry.lines.iter().any(|line| !line.layer.is_base()
                 && line.text == row.name
                 && line.origin == Origin::Game));
         }
@@ -115,4 +117,81 @@ fn a_pad_that_plays_nobody_shows_no_nes_button() {
     assert!(lines
         .of(a)
         .is_none_or(|entry| entry.lines.iter().all(|line| !line.text.contains("NES"))));
+}
+
+#[test]
+fn the_arrows_play_the_nes_pad_alone_and_turn_the_camera_with_right_control() {
+    let bindings = desktop();
+    let game = GameContext {
+        keyboard_plays_player_one: true,
+        ..GameContext::default()
+    };
+    let lines = assignment_view::keyboard(&bindings, &game);
+    let left = lines
+        .of(PhysicalControl::key(Key::Left.code()))
+        .expect("the left arrow has lines");
+    let camera = left
+        .lines
+        .iter()
+        .find(|line| line.text == zax_app::ui::shortcut_table::input_name(InputAction::ROT_LEFT))
+        .expect("the camera's turn is on the left arrow");
+    assert_eq!(camera.layer.control, Some(Side::Right));
+    assert!(left.lines[0].layer.is_base(), "the arrow alone comes first");
+}
+
+fn control(side: Side) -> Modifiers {
+    Modifiers {
+        control: Some(side),
+        ..Modifiers::default()
+    }
+}
+
+#[test]
+fn a_modifier_key_takes_its_side_then_its_own_then_a_combination() {
+    let control_shift = Modifiers {
+        control: Some(Side::Any),
+        shift: Some(Side::Any),
+        ..Modifiers::default()
+    };
+    // Shortcuts on Ctrl and on Ctrl+Shift, none on Shift alone (the owner's example).
+    let palette = Palette::of([control(Side::Any), control_shift]);
+    let idle = Modifiers::default();
+    let key =
+        |modifier, side, held| assignment_view::modifier_key_layer(&palette, modifier, side, held);
+    assert_eq!(
+        key(ModifierKey::Control, Side::Left, idle),
+        Some(control(Side::Any))
+    );
+    assert_eq!(
+        key(ModifierKey::Shift, Side::Left, idle),
+        Some(control_shift)
+    );
+    assert_eq!(key(ModifierKey::Alt, Side::Left, idle), None);
+    // Control and Shift held together: both take the combination's colour.
+    let held = Modifiers {
+        control: Some(Side::Left),
+        shift: Some(Side::Left),
+        ..Modifiers::default()
+    };
+    assert_eq!(
+        key(ModifierKey::Control, Side::Left, held),
+        Some(control_shift)
+    );
+    // A right Control layer of its own colours right Control only.
+    let palette = Palette::of([control(Side::Any), control(Side::Right)]);
+    let key =
+        |side| assignment_view::modifier_key_layer(&palette, ModifierKey::Control, side, idle);
+    assert_eq!(key(Side::Right), Some(control(Side::Right)));
+    assert_eq!(key(Side::Left), Some(control(Side::Any)));
+    assert_ne!(
+        palette.colour(control(Side::Right)),
+        palette.colour(control(Side::Any))
+    );
+}
+
+#[test]
+fn the_palette_holds_only_the_layers_in_use() {
+    let palette = Palette::of([Modifiers::default(), control(Side::Any)]);
+    assert_eq!(palette.entries.len(), 1);
+    assert!(palette.colour(Modifiers::HOTKEY).is_none());
 }

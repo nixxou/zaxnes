@@ -12,7 +12,8 @@ use super::{centre, UiFrame, ZaxUi};
 use crate::emulation::game_ports::Accessory;
 use crate::input::raw_names;
 use crate::ui::assignment_view::{
-    self, ControlLines, DeviceLines, GameContext, Line, MouseView, Origin, PadView, MOUSE_BUTTONS,
+    self, ControlLines, DeviceLines, GameContext, Line, ModifierKey, Modifiers, MouseView, Origin,
+    PadView, Palette, Side, HOTKEY_COLOUR, MOUSE_BUTTONS,
 };
 use crate::ui::controls::shortcuts::{Column, GameAccessories};
 use crate::ui::strings;
@@ -27,8 +28,6 @@ const ASSIGNED: [f32; 4] = [0.18, 0.29, 0.42, 1.0];
 const ASSIGNED_EDGE: [f32; 4] = [0.29, 0.64, 1.0, 1.0];
 const PRESSED: [f32; 4] = [0.29, 0.64, 1.0, 1.0];
 const PRESSED_EDGE: [f32; 4] = [0.75, 0.88, 1.0, 1.0];
-const LAYER: [f32; 4] = [0.94, 0.66, 0.19, 1.0];
-const LAYER_FILL: [f32; 4] = [0.23, 0.18, 0.09, 1.0];
 const GAME: [f32; 4] = [0.3, 0.9, 1.0, 1.0];
 const TEXT: [f32; 4] = [0.87, 0.89, 0.93, 1.0];
 const DIM: [f32; 4] = [0.45, 0.49, 0.55, 1.0];
@@ -91,22 +90,44 @@ impl ZaxUi {
                 &mut self.assignments_layer,
             );
             ui.text_disabled(strings::get("assign.legend"));
+            let bindings = frame.input.bindings();
+            let keyboard = assignment_view::keyboard(bindings, &game);
+            let pads: Vec<(PadView, DeviceLines)> = pad_views(frame)
+                .into_iter()
+                .map(|view| {
+                    let lines = assignment_view::pad(bindings, &view, &game);
+                    (view, lines)
+                })
+                .filter(|(_, lines)| !lines.is_empty())
+                .collect();
+            let palette = Palette::of_devices(
+                std::iter::once(&keyboard).chain(pads.iter().map(|(_, lines)| lines)),
+            );
+            let hotkey = assignment_view::hotkey_name(bindings.hotkey_button());
+            draw_legend(ui, &palette, &hotkey);
             if let Some(_bar) = ui.tab_bar("##assign_tabs") {
                 if let Some(_tab) = ui.tab_item(strings::get("assign.tab.keyboard")) {
-                    draw_keyboard(ui, frame, &game, self.assignments_layer);
+                    draw_keyboard(ui, frame, &keyboard, &palette, &hotkey);
                 }
-                let pads = pad_views(frame).into_iter().filter(|view| {
-                    !assignment_view::pad(frame.input.bindings(), view, &game).is_empty()
-                });
-                for (index, view) in pads.enumerate() {
-                    let title = pad_title(frame, &view);
+                for (index, (view, lines)) in pads.iter().enumerate() {
+                    let title = pad_title(frame, view);
                     if let Some(_tab) = ui.tab_item(format!("{title}##pad{index}")) {
-                        draw_pad(ui, frame, &game, &view, self.assignments_layer);
+                        let look = Look {
+                            palette: &palette,
+                            active: Modifiers::default(),
+                            hotkey: &hotkey,
+                        };
+                        draw_pad(ui, frame, view, lines, look, self.assignments_layer);
                     }
                 }
                 for (index, (view, title)) in mouse_views(frame, &game).into_iter().enumerate() {
                     if let Some(_tab) = ui.tab_item(format!("{title}##mouse{index}")) {
-                        draw_mouse(ui, frame, &game, &view);
+                        let look = Look {
+                            palette: &palette,
+                            active: Modifiers::default(),
+                            hotkey: &hotkey,
+                        };
+                        draw_mouse(ui, frame, &game, &view, look);
                     }
                 }
             }
@@ -223,33 +244,101 @@ fn fit(ui: &Ui, text: &str, width: f32) -> String {
     format!("{cut}...")
 }
 
-/// The colours of a line: its layer's and its text's, the layer held or not (`layer`).
-fn line_colours(line: &Line, layer: bool) -> ([f32; 4], [f32; 4]) {
-    let lit = line.layer.is_some() == layer;
-    let base = match line.origin {
-        Origin::Game => GAME,
-        Origin::Global => TEXT,
+/// How the lines are drawn: the colour of each layer, the layer held now (the control alone
+/// when none), the name of the pad's Hotkey button.
+#[derive(Clone, Copy)]
+struct Look<'a> {
+    palette: &'a Palette,
+    active: Modifiers,
+    hotkey: &'a str,
+}
+
+impl Look<'_> {
+    /// The colour of `layer`: the pad's gold for the Hotkey, the palette's otherwise.
+    fn colour(&self, layer: Modifiers) -> [f32; 4] {
+        self.palette
+            .colour(layer)
+            .unwrap_or(if layer.hotkey { HOTKEY_COLOUR } else { TEXT })
+    }
+
+    /// Whether `layer` is the one held now.
+    fn is_active(&self, layer: Modifiers) -> bool {
+        if self.active.is_base() {
+            layer.is_base()
+        } else if self.active.hotkey {
+            layer.hotkey
+        } else {
+            layer.accepts(self.active)
+        }
+    }
+}
+
+fn dim(colour: [f32; 4]) -> [f32; 4] {
+    [colour[0] * 0.55, colour[1] * 0.55, colour[2] * 0.55, 1.0]
+}
+
+/// The colours of a line: its layer's name and its text, dimmed when another layer is held.
+fn line_colours(line: &Line, look: Look<'_>) -> ([f32; 4], [f32; 4]) {
+    let layer = look.colour(line.layer);
+    let text = match (line.origin, line.layer.is_base()) {
+        (Origin::Game, _) => GAME,
+        (Origin::Global, true) => TEXT,
+        (Origin::Global, false) => layer,
     };
-    let text = if lit || line.origin == Origin::Game {
-        base
+    if look.is_active(line.layer) {
+        (layer, text)
     } else {
-        [base[0] * 0.6, base[1] * 0.6, base[2] * 0.6, 1.0]
-    };
-    let prefix = if lit { LAYER } else { [0.6, 0.45, 0.2, 1.0] };
-    (prefix, text)
+        (dim(layer), dim(text))
+    }
 }
 
 /// Draws `line` at `at`, at most `width` wide.
-fn draw_line(ui: &Ui, list: &DrawListMut<'_>, at: [f32; 2], width: f32, line: &Line, layer: bool) {
-    let (prefix_colour, colour) = line_colours(line, layer);
+fn draw_line(
+    ui: &Ui,
+    list: &DrawListMut<'_>,
+    at: [f32; 2],
+    width: f32,
+    line: &Line,
+    look: Look<'_>,
+) {
+    let (prefix_colour, colour) = line_colours(line, look);
     let mut x = at[0];
-    if let Some(prefix) = &line.layer {
-        let prefix = format!("{prefix} + ");
+    if !line.layer.is_base() {
+        let prefix = format!("{} + ", line.layer.label(look.hotkey));
         list.add_text([x, at[1]], prefix_colour, &prefix);
         x += ui.calc_text_size(&prefix)[0];
     }
     let text = fit(ui, &line.text, width - (x - at[0]));
     list.add_text([x, at[1]], colour, &text);
+}
+
+/// The legend: a chip in its colour for each layer the assignments use.
+fn draw_legend(ui: &Ui, palette: &Palette, hotkey: &str) {
+    let size = ui.text_line_height();
+    let chip = |colour: [f32; 4], fill: [f32; 4], label: &str| {
+        let at = ui.cursor_screen_pos();
+        ui.dummy([size, size]);
+        let list = ui.get_window_draw_list();
+        list.add_rect(at, [at[0] + size, at[1] + size], fill)
+            .filled(true)
+            .rounding(3.0)
+            .build();
+        list.add_rect(at, [at[0] + size, at[1] + size], colour)
+            .rounding(3.0)
+            .build();
+        ui.same_line();
+        ui.text_colored(colour, label);
+        ui.same_line_with_spacing(0.0, 18.0);
+    };
+    chip(
+        ASSIGNED_EDGE,
+        ASSIGNED,
+        &strings::get("assign.legend.alone"),
+    );
+    for (layer, colour) in &palette.entries {
+        chip(*colour, dim(*colour), &layer.label(hotkey));
+    }
+    ui.new_line();
 }
 
 /// The lines of a spot: those of each of its controls, prefixed with the control's name when
@@ -540,14 +629,28 @@ fn wii_spots() -> Vec<Spot> {
     ]
 }
 
-fn draw_pad(ui: &Ui, frame: &UiFrame<'_>, game: &GameContext, view: &PadView, force_layer: bool) {
+fn draw_pad(
+    ui: &Ui,
+    frame: &UiFrame<'_>,
+    view: &PadView,
+    lines: &DeviceLines,
+    look: Look<'_>,
+    force_layer: bool,
+) {
     let bindings = frame.input.bindings();
-    let lines = assignment_view::pad(bindings, view, game);
     let device = device_of(frame, view);
     let value = |control: PhysicalControl| device.map_or(0.0, |device| device.value(control));
     let hotkey = bindings.hotkey_button();
     let layer_control = hotkey.control();
-    let layer = force_layer || layer_control.is_some_and(|control| value(control) > 0.5);
+    let held = force_layer || layer_control.is_some_and(|control| value(control) > 0.5);
+    let look = Look {
+        active: if held {
+            Modifiers::HOTKEY
+        } else {
+            Modifiers::default()
+        },
+        ..look
+    };
     let wii = view.column.pad_type == PadType::WiiRemote;
     let spots = if wii {
         wii_spots()
@@ -564,8 +667,8 @@ fn draw_pad(ui: &Ui, frame: &UiFrame<'_>, game: &GameContext, view: &PadView, fo
     draw_device(
         ui,
         &spots,
-        &lines,
-        layer,
+        lines,
+        look,
         &|control| value(control),
         layer_control,
         &picture,
@@ -613,7 +716,7 @@ fn draw_device(
     ui: &Ui,
     spots: &[Spot],
     lines: &DeviceLines,
-    layer: bool,
+    look: Look<'_>,
     value: &dyn Fn(PhysicalControl) -> f32,
     layer_control: Option<PhysicalControl>,
     picture: &dyn Fn(&DrawListMut<'_>, [f32; 2]),
@@ -649,7 +752,7 @@ fn draw_device(
         let (fill, edge) = if pressed > 0.34 {
             (PRESSED, PRESSED_EDGE)
         } else if is_layer {
-            (LAYER_FILL, LAYER)
+            (dim(HOTKEY_COLOUR), HOTKEY_COLOUR)
         } else if found.is_empty() {
             (FREE, FREE_EDGE)
         } else {
@@ -700,7 +803,7 @@ fn draw_device(
         for (index, line) in found.iter().enumerate() {
             #[allow(clippy::cast_precision_loss)] // a handful of lines
             let row = y + 4.0 + (index as f32 + 1.0) * line_height;
-            draw_line(ui, &list, [x + 8.0, row], CALLOUT - 16.0, line, layer);
+            draw_line(ui, &list, [x + 8.0, row], CALLOUT - 16.0, line, look);
         }
         let from = if spot.left {
             [x + CALLOUT, y + box_height * 0.5]
@@ -744,7 +847,13 @@ fn draw_shape(list: &DrawListMut<'_>, at: [f32; 2], shape: Shape, fill: [f32; 4]
 
 // ------------------------------------------------------------------ mouse
 
-fn draw_mouse(ui: &Ui, frame: &mut UiFrame<'_>, game: &GameContext, view: &MouseView) {
+fn draw_mouse(
+    ui: &Ui,
+    frame: &mut UiFrame<'_>,
+    game: &GameContext,
+    view: &MouseView,
+    look: Look<'_>,
+) {
     let lines = assignment_view::mouse(frame.input.bindings(), game, view);
     let names = [
         "assign.mouse.left",
@@ -809,7 +918,7 @@ fn draw_mouse(ui: &Ui, frame: &mut UiFrame<'_>, game: &GameContext, view: &Mouse
         .thickness(2.0)
         .build();
     };
-    draw_device(ui, &spots, &lines, false, &value, None, &picture);
+    draw_device(ui, &spots, &lines, look, &value, None, &picture);
 }
 
 // ------------------------------------------------------------------ keyboard
@@ -1022,32 +1131,56 @@ fn key_name(key: Key) -> String {
     name.to_owned()
 }
 
+/// The modifier `key` is, and its side.
+const fn modifier_of(key: Key) -> Option<(ModifierKey, Side)> {
+    match key {
+        Key::ControlLeft => Some((ModifierKey::Control, Side::Left)),
+        Key::ControlRight => Some((ModifierKey::Control, Side::Right)),
+        Key::ShiftLeft => Some((ModifierKey::Shift, Side::Left)),
+        Key::ShiftRight => Some((ModifierKey::Shift, Side::Right)),
+        Key::AltLeft => Some((ModifierKey::Alt, Side::Left)),
+        Key::AltRight => Some((ModifierKey::Alt, Side::Right)),
+        _ => None,
+    }
+}
+
 #[allow(clippy::too_many_lines)] // one picture, drawn key by key
-fn draw_keyboard(ui: &Ui, frame: &UiFrame<'_>, game: &GameContext, force_layer: bool) {
-    let lines = assignment_view::keyboard(frame.input.bindings(), game);
+fn draw_keyboard(
+    ui: &Ui,
+    frame: &UiFrame<'_>,
+    lines: &DeviceLines,
+    palette: &Palette,
+    hotkey: &str,
+) {
     let down = |key: Key| {
         frame
             .keyboard
             .is_some_and(|keyboard| keyboard.is_down(key as i32))
     };
-    // The layers held: the modifiers of the menu shortcuts.
-    let held_layer = {
-        let mut layer = String::new();
-        if down(Key::ControlLeft) || down(Key::ControlRight) {
-            layer.push_str("Ctrl+");
+    // The modifiers held, each on its side.
+    let held_side = |left: Key, right: Key| {
+        if down(left) {
+            Some(Side::Left)
+        } else if down(right) {
+            Some(Side::Right)
+        } else {
+            None
         }
-        if down(Key::AltLeft) || down(Key::AltRight) {
-            layer.push_str("Alt+");
-        }
-        if down(Key::ShiftLeft) || down(Key::ShiftRight) {
-            layer.push_str(&strings::get(crate::ui::keys::SHORTCUT_SHIFT_PREFIX));
-            layer.push('+');
-        }
-        layer
+    };
+    let held = Modifiers {
+        hotkey: false,
+        control: held_side(Key::ControlLeft, Key::ControlRight),
+        shift: held_side(Key::ShiftLeft, Key::ShiftRight),
+        alt: held_side(Key::AltLeft, Key::AltRight),
+    };
+    let look = Look {
+        palette,
+        active: held,
+        hotkey,
     };
     let line_height = ui.text_line_height();
     let unit = (ui.content_region_avail()[0] / 23.0).clamp(30.0, 52.0);
-    let key_height = unit + line_height;
+    let key_height = 4.0 * line_height + 6.0;
     let origin = ui.cursor_screen_pos();
     #[allow(clippy::cast_precision_loss)] // six rows
     let height = keyboard_rows().len() as f32 * (key_height + 4.0);
@@ -1059,8 +1192,8 @@ fn draw_keyboard(ui: &Ui, frame: &UiFrame<'_>, game: &GameContext, force_layer: 
         let mut x = origin[0];
         #[allow(clippy::cast_precision_loss)]
         let y = origin[1] + row_index as f32 * (key_height + 4.0);
-        for (key, width, rows) in row {
-            let size = [width * unit - 4.0, rows * (key_height + 4.0) - 4.0];
+        for (key, width, tall) in row {
+            let size = [width * unit - 4.0, tall * (key_height + 4.0) - 4.0];
             if let Some(key) = key {
                 let a = [x, y];
                 let b = [x + size[0], y + size[1]];
@@ -1068,41 +1201,46 @@ fn draw_keyboard(ui: &Ui, frame: &UiFrame<'_>, game: &GameContext, force_layer: 
                     hovered = Some(*key);
                 }
                 let entry = lines.of(PhysicalControl::key(*key as i32));
-                let modifier = matches!(
-                    key,
-                    Key::ControlLeft
-                        | Key::ControlRight
-                        | Key::AltLeft
-                        | Key::AltRight
-                        | Key::ShiftLeft
-                        | Key::ShiftRight
-                );
-                let (fill, edge) = if down(*key) {
-                    (PRESSED, PRESSED_EDGE)
-                } else if modifier {
-                    (LAYER_FILL, LAYER)
-                } else if entry.is_some() {
-                    (ASSIGNED, ASSIGNED_EDGE)
-                } else {
-                    (FREE, FREE_EDGE)
+                let pressed = down(*key);
+                // A modifier takes the colour of the layer it stands for
+                // (`assignment_view::modifier_key_layer`).
+                let modifier = modifier_of(*key).and_then(|(modifier, side)| {
+                    assignment_view::modifier_key_layer(palette, modifier, side, held)
+                        .map(|layer| look.colour(layer))
+                });
+                let (fill, edge) = match (modifier, pressed) {
+                    (Some(colour), true) => (colour, [1.0, 1.0, 1.0, 1.0]),
+                    (Some(colour), false) => (dim(dim(colour)), colour),
+                    (None, true) => (PRESSED, PRESSED_EDGE),
+                    (None, false) if entry.is_some() => (ASSIGNED, ASSIGNED_EDGE),
+                    (None, false) => (FREE, FREE_EDGE),
                 };
                 list.add_rect(a, b, fill).filled(true).rounding(4.0).build();
                 list.add_rect(a, b, edge).rounding(4.0).build();
-                list.add_text([x + 3.0, y + 2.0], DIM, key_name(*key));
+                let name_colour = if pressed && modifier.is_some() {
+                    BOX
+                } else {
+                    DIM
+                };
+                list.add_text([x + 3.0, y + 2.0], name_colour, key_name(*key));
                 if let Some(entry) = entry {
-                    let layer_on = force_layer || !held_layer.is_empty();
-                    let base = entry.lines.iter().find(|line| line.layer.is_none());
-                    let layered = entry.lines.iter().find(|line| {
-                        line.layer
-                            .as_ref()
-                            .is_some_and(|layer| held_layer.is_empty() || *layer == held_layer)
+                    // The layer held first, then the key alone, then the other layers.
+                    let mut shown: Vec<&Line> = entry.lines.iter().collect();
+                    shown.sort_by_key(|line| {
+                        (
+                            !look.is_active(line.layer),
+                            !line.layer.is_base(),
+                            line.layer,
+                        )
                     });
                     let mut row_y = y + 2.0 + line_height;
-                    for line in [base, layered].into_iter().flatten() {
-                        let (prefix, text) = line_colours(line, layer_on);
-                        let colour = if line.layer.is_some() { prefix } else { text };
-                        let shown = fit(ui, &line.text, size[0] - 6.0);
-                        list.add_text([x + 3.0, row_y], colour, shown);
+                    for line in shown {
+                        if row_y + line_height > y + size[1] {
+                            break;
+                        }
+                        let (_, colour) = line_colours(line, look);
+                        let text = fit(ui, &line.text, size[0] - 6.0);
+                        list.add_text([x + 3.0, row_y], colour, text);
                         row_y += line_height;
                     }
                 }
@@ -1117,7 +1255,7 @@ fn draw_keyboard(ui: &Ui, frame: &UiFrame<'_>, game: &GameContext, force_layer: 
     {
         ui.text(key_name(key));
         for line in &entry.lines {
-            draw_text_line(ui, line, !held_layer.is_empty() || force_layer);
+            draw_text_line(ui, line, look);
         }
     } else {
         ui.text_disabled(strings::get("assign.hover"));
@@ -1127,7 +1265,7 @@ fn draw_keyboard(ui: &Ui, frame: &UiFrame<'_>, game: &GameContext, force_layer: 
                 ui.text_colored(TEXT, labels::of(entry.control));
                 ui.indent();
                 for line in &entry.lines {
-                    draw_text_line(ui, line, !held_layer.is_empty() || force_layer);
+                    draw_text_line(ui, line, look);
                 }
                 ui.unindent();
             }
@@ -1136,10 +1274,10 @@ fn draw_keyboard(ui: &Ui, frame: &UiFrame<'_>, game: &GameContext, force_layer: 
 }
 
 /// A line as widgets (not on the draw list), for the list under the keyboard.
-fn draw_text_line(ui: &Ui, line: &Line, layer: bool) {
-    let (prefix, colour) = line_colours(line, layer);
-    if let Some(layer) = &line.layer {
-        ui.text_colored(prefix, format!("{layer} +"));
+fn draw_text_line(ui: &Ui, line: &Line, look: Look<'_>) {
+    let (prefix, colour) = line_colours(line, look);
+    if !line.layer.is_base() {
+        ui.text_colored(prefix, format!("{} +", line.layer.label(look.hotkey)));
         ui.same_line();
     }
     ui.text_colored(colour, &line.text);

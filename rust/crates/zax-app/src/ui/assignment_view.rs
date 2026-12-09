@@ -37,11 +37,110 @@ pub enum Origin {
     Global,
 }
 
+/// Which key of a modifier a layer needs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Side {
+    /// Either one.
+    Any,
+    /// The left one only.
+    Left,
+    /// The right one only.
+    Right,
+}
+
+impl Side {
+    /// Whether a modifier held on `held` (a precise side) answers to this.
+    const fn accepts(self, held: Self) -> bool {
+        matches!(
+            (self, held),
+            (Self::Any, _) | (Self::Left, Self::Left) | (Self::Right, Self::Right)
+        )
+    }
+}
+
+/// What is held with a control: the keyboard's modifiers, or the pad's Hotkey button. None of
+/// them is the control alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct Modifiers {
+    /// The pad's Hotkey button (Guide by default).
+    pub hotkey: bool,
+    /// Control.
+    pub control: Option<Side>,
+    /// Shift.
+    pub shift: Option<Side>,
+    /// Alt.
+    pub alt: Option<Side>,
+}
+
+impl Modifiers {
+    /// The pad's Hotkey layer.
+    pub const HOTKEY: Self = Self {
+        hotkey: true,
+        control: None,
+        shift: None,
+        alt: None,
+    };
+
+    /// Whether this is the control alone.
+    #[must_use]
+    pub const fn is_base(self) -> bool {
+        !self.hotkey && self.control.is_none() && self.shift.is_none() && self.alt.is_none()
+    }
+
+    /// How many keyboard modifiers it needs.
+    #[must_use]
+    pub fn count(self) -> usize {
+        [self.control, self.shift, self.alt]
+            .iter()
+            .filter(|side| side.is_some())
+            .count()
+    }
+
+    /// Whether the keyboard modifiers held, `held` (each on a precise side), are exactly this
+    /// layer's.
+    #[must_use]
+    pub fn accepts(self, held: Self) -> bool {
+        let one = |wanted: Option<Side>, held: Option<Side>| match (wanted, held) {
+            (None, None) => true,
+            (Some(wanted), Some(held)) => wanted.accepts(held),
+            _ => false,
+        };
+        !self.hotkey
+            && one(self.control, held.control)
+            && one(self.shift, held.shift)
+            && one(self.alt, held.alt)
+    }
+
+    /// How the layer is spelled: "Ctrl D", "Ctrl+Maj", the Hotkey button's name `hotkey`.
+    #[must_use]
+    pub fn label(self, hotkey: &str) -> String {
+        if self.hotkey {
+            return hotkey.to_owned();
+        }
+        let side = |name: &str, side: Option<Side>| {
+            side.map(|side| match side {
+                Side::Any => name.to_owned(),
+                Side::Left => text_with("assign.mod.left", &[name]),
+                Side::Right => text_with("assign.mod.right", &[name]),
+            })
+        };
+        [
+            side(&text("assign.mod.control"), self.control),
+            side(&text("assign.mod.shift"), self.shift),
+            side(&text("assign.mod.alt"), self.alt),
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join("+")
+    }
+}
+
 /// One thing a control does.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Line {
-    /// The layer: none for the control alone, else what is held with it ("Guide", "Ctrl+").
-    pub layer: Option<String>,
+    /// What is held with the control: nothing for the control alone.
+    pub layer: Modifiers,
     /// What it does.
     pub text: String,
     /// Where it comes from.
@@ -101,9 +200,7 @@ impl DeviceLines {
     /// Puts each control's lines in order: alone before the layers, this game's first.
     fn sort(&mut self) {
         for entry in &mut self.controls {
-            entry
-                .lines
-                .sort_by_key(|line| (line.layer.is_some(), line.origin));
+            entry.lines.sort_by_key(|line| (line.layer, line.origin));
         }
     }
 }
@@ -284,7 +381,7 @@ fn nes_text(action: InputAction, player: usize) -> String {
 
 fn game_line(text: String) -> Line {
     Line {
-        layer: None,
+        layer: Modifiers::default(),
         text,
         origin: Origin::Game,
     }
@@ -299,24 +396,35 @@ pub fn keyboard(bindings: &InputBindings, game: &GameContext) -> DeviceLines {
     for row in &table.rows {
         for binding in &row.keyboard {
             if let Some((key, modifiers)) = binding.chord {
-                let layer = super::menu_shortcuts::chord_text((key, modifiers));
-                let layer = layer
-                    .strip_suffix(key.name())
-                    .unwrap_or_default()
-                    .to_owned();
+                let any = |held: bool| held.then_some(Side::Any);
                 lines.add(
                     PhysicalControl::key(key as i32),
                     Line {
-                        layer: (!layer.is_empty()).then_some(layer),
+                        layer: Modifiers {
+                            hotkey: false,
+                            control: any(modifiers.control),
+                            shift: any(modifiers.shift),
+                            alt: any(modifiers.alt),
+                        },
                         text: row.name.clone(),
                         origin: Origin::Global,
                     },
                 );
             } else if let Some(control) = binding.control {
+                // The fixed camera arrows work with right Control held only.
+                let right_control = binding.fixed
+                    && shortcut_table::FIXED_KEYS
+                        .iter()
+                        .any(|(key, right, action)| {
+                            *right && key.code() == control.code && Some(*action) == row.input
+                        });
                 lines.add(
                     control,
                     Line {
-                        layer: None,
+                        layer: Modifiers {
+                            control: right_control.then_some(Side::Right),
+                            ..Modifiers::default()
+                        },
                         text: row.name.clone(),
                         origin: Origin::Global,
                     },
@@ -344,7 +452,7 @@ pub fn keyboard(bindings: &InputBindings, game: &GameContext) -> DeviceLines {
                 lines.add(
                     *control,
                     Line {
-                        layer: None,
+                        layer: Modifiers::default(),
                         text: nes_text(action, player),
                         origin: Origin::Global,
                     },
@@ -407,7 +515,7 @@ pub fn pad(bindings: &InputBindings, pad: &PadView, game: &GameContext) -> Devic
         lines.add(
             control,
             Line {
-                layer: None,
+                layer: Modifiers::default(),
                 text: text_with("assign.layer_button", &[&hotkey]),
                 origin: Origin::Global,
             },
@@ -418,7 +526,11 @@ pub fn pad(bindings: &InputBindings, pad: &PadView, game: &GameContext) -> Devic
             lines.add(
                 binding.control,
                 Line {
-                    layer: binding.needs_hotkey().then(|| hotkey.clone()),
+                    layer: if binding.needs_hotkey() {
+                        Modifiers::HOTKEY
+                    } else {
+                        Modifiers::default()
+                    },
                     text: row.name.clone(),
                     origin: if binding.moved {
                         Origin::Game
@@ -443,7 +555,11 @@ pub fn pad(bindings: &InputBindings, pad: &PadView, game: &GameContext) -> Devic
         if action.is_empty() {
             continue;
         }
-        let layer = control.hotkey.then(|| hotkey.clone());
+        let layer = if control.hotkey {
+            Modifiers::HOTKEY
+        } else {
+            Modifiers::default()
+        };
         if action == InputAction::MICROPHONE {
             if game.accessories.microphone {
                 lines.add(
@@ -590,4 +706,142 @@ pub fn mouse(bindings: &InputBindings, game: &GameContext, mouse: &MouseView) ->
     }
     lines.sort();
     lines
+}
+
+/// The colour of each layer the assignments use, for the legend and the keys.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Palette {
+    /// Each layer used, in a stable order, with its colour.
+    pub entries: Vec<(Modifiers, [f32; 4])>,
+}
+
+/// The colour of the pad's Hotkey layer.
+pub const HOTKEY_COLOUR: [f32; 4] = [0.94, 0.66, 0.19, 1.0];
+const CONTROL_COLOUR: [f32; 4] = [0.35, 0.8, 0.4, 1.0];
+const SHIFT_COLOUR: [f32; 4] = [0.93, 0.36, 0.36, 1.0];
+const ALT_COLOUR: [f32; 4] = [0.72, 0.52, 1.0, 1.0];
+/// The colours of the combinations, in turn.
+const COMBO_COLOURS: [[f32; 4]; 5] = [
+    [0.25, 0.8, 0.75, 1.0],
+    [0.96, 0.52, 0.78, 1.0],
+    [1.0, 0.6, 0.22, 1.0],
+    [0.72, 0.9, 0.3, 1.0],
+    [0.45, 0.75, 1.0, 1.0],
+];
+
+fn variant(colour: [f32; 4], side: Side) -> [f32; 4] {
+    match side {
+        Side::Any => colour,
+        // Darker on the left, lighter on the right.
+        Side::Left => [colour[0] * 0.65, colour[1] * 0.65, colour[2] * 0.65, 1.0],
+        Side::Right => [
+            colour[0] + (1.0 - colour[0]) * 0.45,
+            colour[1] + (1.0 - colour[1]) * 0.45,
+            colour[2] + (1.0 - colour[2]) * 0.45,
+            1.0,
+        ],
+    }
+}
+
+impl Palette {
+    /// The palette of the layers `layers` use (the control alone has none).
+    #[must_use]
+    pub fn of(layers: impl IntoIterator<Item = Modifiers>) -> Self {
+        let mut used: Vec<Modifiers> = layers.into_iter().filter(|l| !l.is_base()).collect();
+        used.sort();
+        used.dedup();
+        let mut combos = 0;
+        let entries = used
+            .into_iter()
+            .map(|layer| {
+                let colour = if layer.hotkey {
+                    HOTKEY_COLOUR
+                } else if layer.count() > 1 {
+                    combos += 1;
+                    COMBO_COLOURS[(combos - 1) % COMBO_COLOURS.len()]
+                } else if let Some(side) = layer.control {
+                    variant(CONTROL_COLOUR, side)
+                } else if let Some(side) = layer.shift {
+                    variant(SHIFT_COLOUR, side)
+                } else {
+                    variant(ALT_COLOUR, layer.alt.unwrap_or(Side::Any))
+                };
+                (layer, colour)
+            })
+            .collect();
+        Self { entries }
+    }
+
+    /// The palette of every layer `devices` use.
+    #[must_use]
+    pub fn of_devices<'a>(devices: impl IntoIterator<Item = &'a DeviceLines>) -> Self {
+        Self::of(
+            devices
+                .into_iter()
+                .flat_map(|device| &device.controls)
+                .flat_map(|entry| &entry.lines)
+                .map(|line| line.layer),
+        )
+    }
+
+    /// The colour of `layer`, if it is used.
+    #[must_use]
+    pub fn colour(&self, layer: Modifiers) -> Option<[f32; 4]> {
+        self.entries
+            .iter()
+            .find(|(own, _)| *own == layer)
+            .map(|(_, colour)| *colour)
+    }
+}
+
+/// A modifier key of the keyboard.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModifierKey {
+    /// A Control key.
+    Control,
+    /// A Shift key.
+    Shift,
+    /// An Alt key.
+    Alt,
+}
+
+fn side_of(layer: Modifiers, key: ModifierKey) -> Option<Side> {
+    match key {
+        ModifierKey::Control => layer.control,
+        ModifierKey::Shift => layer.shift,
+        ModifierKey::Alt => layer.alt,
+    }
+}
+
+/// The layer whose colour the modifier key `key` on `side` (left or right) takes, the
+/// modifiers `held` being held (each on its side): the layer held when it is a used one and the
+/// key is part of it; else its own side's layer; else the modifier alone; else the first
+/// combination that uses it. None when no layer uses the key.
+#[must_use]
+pub fn modifier_key_layer(
+    palette: &Palette,
+    key: ModifierKey,
+    side: Side,
+    held: Modifiers,
+) -> Option<Modifiers> {
+    let layers = || {
+        palette
+            .entries
+            .iter()
+            .map(|(layer, _)| *layer)
+            .filter(|l| !l.hotkey)
+    };
+    if side_of(held, key) == Some(side) {
+        if let Some(layer) = layers().find(|layer| layer.accepts(held)) {
+            return Some(layer);
+        }
+    }
+    let alone = |wanted: Side| {
+        layers().find(|layer| layer.count() == 1 && side_of(*layer, key) == Some(wanted))
+    };
+    alone(side).or_else(|| alone(Side::Any)).or_else(|| {
+        layers().find(|layer| {
+            layer.count() > 1 && side_of(*layer, key).is_some_and(|own| own.accepts(side))
+        })
+    })
 }
