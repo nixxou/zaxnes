@@ -38,6 +38,8 @@ pub enum UserDataRootKind {
 pub const BATTERY_EXTENSION: &str = "srm";
 /// The extension of a flash save file (lot MAPPERS-P).
 pub const FLASH_EXTENSION: &str = "flash";
+/// The extension of the file of ASCII's Turbo File, the save storage some games plug.
+pub const TURBO_FILE_EXTENSION: &str = "turbofile";
 
 /// The folders and files of the user data.
 #[derive(Debug, Clone)]

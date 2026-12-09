@@ -325,7 +325,8 @@ pub fn resolve(inputs: &PortInputs) -> PortPlan {
             | Expansion::ExcitingBoxing
             | Expansion::JissenMahjong
             | Expansion::PartyTap
-            | Expansion::OekaKids => {
+            | Expansion::OekaKids
+            | Expansion::TurboFile => {
                 [None, None]
             }
             // A Bandai Hyper Shot is a Zapper as far as the ports go: the host tells the core

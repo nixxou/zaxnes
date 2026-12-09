@@ -1334,6 +1334,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         }
         let saved = self.battery.attach(&self.paths, &name);
         let flash = self.flash.attach(&self.paths, &name);
+        self.turbo_file_saved = self.turbo_file.attach(&self.paths, &name);
         // A savestate carries its own cartridge RAM, exactly as a console would, so it must not
         // be overwritten by the file on disk (REQ-PERS-060, notes).
         if let (true, Some(saved), Some(session)) = (import_saved, saved, self.session.as_mut()) {

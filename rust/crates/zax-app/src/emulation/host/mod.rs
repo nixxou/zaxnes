@@ -253,6 +253,10 @@ pub struct EmulationHost<C: GameCatalog, V: GameView = NoView> {
     battery: BatteryRamStore,
     /// The flash save of a board whose save medium is its flash chip (lot MAPPERS-P).
     flash: BatteryRamStore,
+    /// The content of ASCII's Turbo File, for the games that plug one, and what its file held
+    /// when the game started, until the core has it.
+    turbo_file: BatteryRamStore,
+    turbo_file_saved: Option<Vec<u8>>,
     /// The resolved tiles of the "3dh" profiles, kept between runs (AMD-062 REQ-PROF-082).
     tile_cache: TileCacheStore,
     session: Option<GameSession>,
@@ -503,6 +507,8 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             hotkeys: HotkeyTracker::new(),
             battery: BatteryRamStore::new(),
             flash: BatteryRamStore::for_flash(),
+            turbo_file: BatteryRamStore::for_turbo_file(),
+            turbo_file_saved: None,
             tile_cache: TileCacheStore::new(tile_cache),
             session: None,
             current_game: None,
@@ -2308,6 +2314,27 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             .advance(&self.paths, real_seconds, &core.battery_ram());
         self.flash
             .advance_with(&self.paths, real_seconds, || core.export_flash_save());
+        self.advance_turbo_file(real_seconds);
+    }
+
+    /// The Turbo File of a game made for one: plugged with its file's content when the game
+    /// starts, written as the cartridge RAM is.
+    fn advance_turbo_file(&mut self, real_seconds: f64) {
+        if !self.expects_turbo_file() {
+            return;
+        }
+        let Some(session) = self.session.as_mut() else {
+            return;
+        };
+        let Some(ports) = session.core_mut().input_ports_mut() else {
+            return;
+        };
+        if ports.turbo_file().is_none() {
+            let saved = self.turbo_file_saved.take().unwrap_or_default();
+            ports.set_turbo_file(Some(&saved));
+        }
+        let content = ports.turbo_file().map(<[u8]>::to_vec).unwrap_or_default();
+        self.turbo_file.advance(&self.paths, real_seconds, &content);
     }
 
     /// Stops the game being played: the cartridge RAM is written (REQ-PERS-060), the `End`
@@ -2320,6 +2347,10 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                 let core = session.core();
                 self.battery.flush(&self.paths, &core.battery_ram());
                 self.flash.flush(&self.paths, &core.export_flash_save());
+                if let Some(content) = core.input_ports().and_then(|ports| ports.turbo_file()) {
+                    let content = content.to_vec();
+                    self.turbo_file.flush(&self.paths, &content);
+                }
             }
             // AMD-062 REQ-PROF-082: what the game resolved is kept for the next launch, and the
             // catalogue keeps it for a relaunch of the same game (REQ-PROF-080).

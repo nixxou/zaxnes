@@ -150,6 +150,8 @@ pub enum Expansion {
     PartyTap,
     /// Bandai's Oeka Kids drawing tablet (`$17`), on the expansion port.
     OekaKids,
+    /// ASCII's Turbo File (`$21`), save storage on the expansion port.
+    TurboFile,
 }
 
 impl Expansion {

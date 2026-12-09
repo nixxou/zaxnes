@@ -8,6 +8,7 @@ use std::fs;
 
 use crate::user_data_paths::{
     remove_file_if_present, write_atomic, UserDataPaths, BATTERY_EXTENSION, FLASH_EXTENSION,
+    TURBO_FILE_EXTENSION,
 };
 
 /// How often the RAM is written while a game runs, in real seconds.
@@ -42,6 +43,12 @@ impl BatteryRamStore {
     #[must_use]
     pub const fn for_flash() -> Self {
         Self::with_extension(FLASH_EXTENSION)
+    }
+
+    /// A store of the Turbo File's content (`<rom>.turbofile`).
+    #[must_use]
+    pub const fn for_turbo_file() -> Self {
+        Self::with_extension(TURBO_FILE_EXTENSION)
     }
 
     const fn with_extension(extension: &'static str) -> Self {

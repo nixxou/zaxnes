@@ -228,6 +228,16 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         game_ports::accessory(&inputs, &game_ports::resolve(&inputs))
     }
 
+    /// Whether the game in play is one the game database names ASCII's Turbo File for.
+    #[must_use]
+    pub fn expects_turbo_file(&self) -> bool {
+        self.session.is_some()
+            && self
+                .game_ports
+                .crc
+                .is_some_and(|crc| zax_gamedb::expansion(crc) == Expansion::TurboFile)
+    }
+
     /// Whether the game in play is one the game database names the Oeka Kids tablet for.
     #[must_use]
     pub fn expects_tablet(&self) -> bool {

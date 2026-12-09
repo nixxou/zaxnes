@@ -592,3 +592,24 @@ fn the_oeka_kids_tablet_shifts_its_pen_out_on_4017() {
     ports.set_tablet(None);
     assert_eq!(0, read(&mut ports, 1, 0x00, false) & 0x0C);
 }
+
+/// ASCII's Turbo File: bit 1 clear rewinds, a fall of bit 2 writes bit 0 and moves on, `$4017`
+/// D2 reads the bit at the position (MesenCE).
+#[test]
+fn the_turbo_file_writes_and_reads_its_bits() {
+    let mut ports = InputPorts::new();
+    ports.set_turbo_file(Some(&[]));
+    // Rewind, then write 1, 0, 1 (bit 1 kept set, bit 2 falling each time).
+    ports.write(0x00, 10);
+    for (index, bit) in [1_u8, 0, 1].into_iter().enumerate() {
+        let cycle = 20 + i64::try_from(index).unwrap_or(0) * 4;
+        ports.write(0x06 | bit, cycle);
+        ports.write(0x02 | bit, cycle + 2);
+    }
+    assert_eq!(Some(0b101), ports.turbo_file().map(|file| file[0]));
+    // Rewind and read back.
+    ports.write(0x04, 40);
+    assert_eq!(0x04, read(&mut ports, 1, 0x00, false) & 0x04);
+    ports.set_turbo_file(None);
+    assert_eq!(0, read(&mut ports, 1, 0x00, false) & 0x04);
+}

@@ -1252,6 +1252,12 @@ impl EngineHandle {
 
     /// The controller ports of the Zaxnes core, to plug an accessory and drive it; none on
     /// another engine.
+    pub fn input_ports(&self) -> Option<&zax_nes::input::InputPorts> {
+        self.zaxnes().map(|core| core.bus().input())
+    }
+
+    /// The controller ports of the Zaxnes core, to plug an accessory and drive it; none on
+    /// another engine.
     pub fn input_ports_mut(&mut self) -> Option<&mut zax_nes::input::InputPorts> {
         self.zaxnes_mut().map(zax_nes::NesCore::input_ports_mut)
     }

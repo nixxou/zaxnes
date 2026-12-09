@@ -125,6 +125,9 @@ pub enum Accessory {
     },
 }
 
+/// The size of ASCII's Turbo File, in bytes.
+pub const TURBO_FILE_BYTES: usize = 0x2000;
+
 /// How far the pachinko controller's lever goes (MesenCE and MAME: 0 to 99).
 pub const PACHINKO_LEVER_MAX: u8 = 0x63;
 
@@ -194,6 +197,12 @@ pub struct InputPorts {
     /// with bit 0 set, each rise of bit 1 shifts them left, and `$4017` answers D3 the inverted
     /// top bit while bit 1 is set, D2 set while it is clear. Live input, outside the savestate.
     tablet: Option<Tablet>,
+    /// ASCII's Turbo File on the expansion port: its 8 KiB, the bit it points at and the last
+    /// `$4016` write (MesenCE `AsciiTurboFile.h`). Its content is the player's save, which the
+    /// host reads and writes as a file; the position is transient.
+    turbo_file: Option<Box<[u8; TURBO_FILE_BYTES]>>,
+    turbo_position: usize,
+    turbo_last_write: u8,
     tablet_shift: u32,
     tablet_clock: bool,
     button_box_shift: u32,
@@ -267,6 +276,9 @@ impl InputPorts {
             pachinko_shift: 0,
             button_box: None,
             tablet: None,
+            turbo_file: None,
+            turbo_position: 0,
+            turbo_last_write: 0,
             tablet_shift: 0,
             tablet_clock: false,
             button_box_shift: 0,
@@ -380,6 +392,53 @@ impl InputPorts {
         let bit = u8::from(self.pachinko_shift & 1 != 0) << 1;
         self.pachinko_shift = (self.pachinko_shift >> 1) | 0x8000_0000;
         bit
+    }
+
+    /// Plugs ASCII's Turbo File with the content `data` (its 8 KiB, shorter data padded with
+    /// zeros), or takes it away.
+    pub fn set_turbo_file(&mut self, data: Option<&[u8]>) {
+        self.turbo_file = data.map(|data| {
+            let mut file = Box::new([0_u8; TURBO_FILE_BYTES]);
+            let length = data.len().min(TURBO_FILE_BYTES);
+            file[..length].copy_from_slice(&data[..length]);
+            file
+        });
+        self.turbo_position = 0;
+    }
+
+    /// The Turbo File's content, none when it is not plugged.
+    #[must_use]
+    pub fn turbo_file(&self) -> Option<&[u8]> {
+        self.turbo_file.as_deref().map(|file| &file[..])
+    }
+
+    /// The Turbo File's share of a `$4016` write: bit 1 clear rewinds; a fall of bit 2 writes
+    /// bit 0 at the position and moves on.
+    fn write_turbo_file(&mut self, value: u8) {
+        let Some(file) = self.turbo_file.as_deref_mut() else {
+            return;
+        };
+        if value & 0x02 == 0 {
+            self.turbo_position = 0;
+        }
+        if value & 0x04 == 0 && self.turbo_last_write & 0x04 != 0 {
+            let (byte, bit) = (self.turbo_position / 8, self.turbo_position % 8);
+            if value & 0x01 != 0 {
+                file[byte] |= 1 << bit;
+            } else {
+                file[byte] &= !(1 << bit);
+            }
+            self.turbo_position = (self.turbo_position + 1) % (TURBO_FILE_BYTES * 8);
+        }
+        self.turbo_last_write = value;
+    }
+
+    /// What the Turbo File answers on `$4017`: the bit at its position, on D2.
+    fn turbo_file_bits(&self) -> u8 {
+        self.turbo_file.as_deref().map_or(0, |file| {
+            let (byte, bit) = (self.turbo_position / 8, self.turbo_position % 8);
+            ((file[byte] >> bit) & 1) << 2
+        })
     }
 
     /// Plugs the Oeka Kids tablet with where its pen is, or takes it away.
@@ -945,7 +1004,7 @@ impl InputPorts {
         let runner = if port == 1 { self.konami_bits() } else { 0 };
         // A box of buttons on the expansion port, on `$4017`.
         let buttons = if port == 1 {
-            self.button_box_bits() | self.tablet_bits()
+            self.button_box_bits() | self.tablet_bits() | self.turbo_file_bits()
         } else {
             0
         };
@@ -995,6 +1054,7 @@ impl InputPorts {
         let strobe = value & 0x01 != 0;
         self.outputs = value & 0x07;
         self.write_tablet(value);
+        self.write_turbo_file(value);
 
         // A reload armed for this cycle or an earlier one has happened: this write's own level
         // only reaches the line from the next cycle, so it cannot take it back.
