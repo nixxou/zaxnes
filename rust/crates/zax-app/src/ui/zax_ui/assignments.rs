@@ -938,8 +938,38 @@ const fn gap(width: f32) -> KeyCap {
     (None, width, 1.0)
 }
 
+/// Whether the keyboard of the system is an ISO one: an AZERTY or QWERTZ layout, which has a
+/// key beside left Shift and a tall Enter.
+fn iso_keyboard() -> bool {
+    Key::Q.printed_letter() == Some('A') || Key::Y.printed_letter() == Some('Z')
+}
+
+/// The rows of the drawn keyboard, ANSI or ISO (`iso`).
+fn keyboard_rows(iso: bool) -> Vec<Vec<KeyCap>> {
+    let mut rows = ansi_rows();
+    if iso {
+        let replace = |row: &mut Vec<KeyCap>, key: Key, with: &[KeyCap]| {
+            if let Some(index) = row.iter().position(|cap| cap.0 == Some(key)) {
+                row.splice(index..=index, with.iter().copied());
+            }
+        };
+        replace(
+            &mut rows[2],
+            Key::BackSlash,
+            &[gap(0.25), (Some(Key::Enter), 1.25, 2.0)],
+        );
+        replace(&mut rows[3], Key::Enter, &[k(Key::BackSlash), gap(1.25)]);
+        replace(
+            &mut rows[4],
+            Key::ShiftLeft,
+            &[w(Key::ShiftLeft, 1.25), k(Key::World1)],
+        );
+    }
+    rows
+}
+
 #[allow(clippy::too_many_lines)] // one entry per key
-fn keyboard_rows() -> Vec<Vec<KeyCap>> {
+fn ansi_rows() -> Vec<Vec<KeyCap>> {
     use Key as K;
     vec![
         vec![
@@ -1077,7 +1107,12 @@ fn keyboard_rows() -> Vec<Vec<KeyCap>> {
 /// A short name for a keycap.
 fn key_name(key: Key) -> String {
     use Key as K;
+    // What the key prints in the layout of the system: AZERTY shows A where QWERTY has Q.
+    if let Some(printed) = key.printed_text() {
+        return printed;
+    }
     let name = match key {
+        K::World1 => "<",
         K::Escape => "Échap",
         K::Backspace => "Retour",
         K::Enter => "Entrée",
@@ -1182,13 +1217,14 @@ fn draw_keyboard(
     let unit = (ui.content_region_avail()[0] / 23.0).clamp(30.0, 52.0);
     let key_height = 4.0 * line_height + 6.0;
     let origin = ui.cursor_screen_pos();
+    let rows = keyboard_rows(iso_keyboard());
     #[allow(clippy::cast_precision_loss)] // six rows
-    let height = keyboard_rows().len() as f32 * (key_height + 4.0);
+    let height = rows.len() as f32 * (key_height + 4.0);
     ui.dummy([unit * 23.0, height]);
     let list = ui.get_window_draw_list();
     let mouse = ui.io().mouse_pos;
     let mut hovered: Option<Key> = None;
-    for (row_index, row) in keyboard_rows().iter().enumerate() {
+    for (row_index, row) in rows.iter().enumerate() {
         let mut x = origin[0];
         #[allow(clippy::cast_precision_loss)]
         let y = origin[1] + row_index as f32 * (key_height + 4.0);
@@ -1262,7 +1298,10 @@ fn draw_keyboard(
         ui.text(strings::get("assign.all_keys"));
         ui.child_window("##all_keys").build(|| {
             for entry in &lines.controls {
-                ui.text_colored(TEXT, labels::of(entry.control));
+                let name = Key::from_code(entry.control.code)
+                    .filter(|_| entry.control.is_keyboard())
+                    .map_or_else(|| labels::of(entry.control), key_name);
+                ui.text_colored(TEXT, name);
                 ui.indent();
                 for line in &entry.lines {
                     draw_text_line(ui, line, look);

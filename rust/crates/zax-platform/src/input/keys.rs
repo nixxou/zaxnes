@@ -183,6 +183,23 @@ impl Key {
 }
 
 impl Key {
+    /// The character the key prints in the keyboard layout of the system, upper case: on an
+    /// AZERTY keyboard the position of `1` prints `&`, that of `Q` prints `A`. None for a key
+    /// that prints no single character, and wherever SDL knows no layout (no video subsystem).
+    #[must_use]
+    pub fn printed_text(self) -> Option<String> {
+        let keycode = self
+            .scancode()
+            .and_then(sdl2::keyboard::Keycode::from_scancode)?;
+        let name = keycode.name();
+        let mut chars = name.chars();
+        let character = chars.next()?;
+        (chars.next().is_none() && !character.is_whitespace())
+            .then(|| character.to_uppercase().collect())
+    }
+}
+
+impl Key {
     /// The persisted code of this key, for the default tables of §4.2.
     #[must_use]
     pub fn code(self) -> i32 {
