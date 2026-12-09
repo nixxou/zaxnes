@@ -477,7 +477,13 @@ fn active_slots(
     // The Bandai Hyper Shot's own buttons: the gun on port 2 of the game made for it, read from
     // the main Zapper's tab, unless the player keeps a plain Zapper (`sample_zappers`).
     let main = bindings.zapper(ZapperSlot::Main);
-    if game.hyper_shot && game.zapper_ports[1] && main.hyper_shot && !game.main_aim_missing {
+    // The bus reads the gun's buttons in player one's pad word: not with a Zapper on port 1.
+    if game.hyper_shot
+        && game.zapper_ports[1]
+        && !game.zapper_ports[0]
+        && main.hyper_shot
+        && !game.main_aim_missing
+    {
         slots.push((
             ZapperSlot::Main,
             crate::input::zapper_config::GunButton::ALL
@@ -911,7 +917,17 @@ pub fn keyboard(bindings: &InputBindings, game: &GameContext) -> DeviceLines {
             }
             if hotkey::is_shortcut(target) {
                 // Player one's are the table's; player two's run too (the shortcuts read
-                // players 1 and 2), set in the file only.
+                // players 1 and 2), set in the file only. Its camera's turn R.O.B.'s view as
+                // player one's do.
+                let robot_view = game.robot_camera
+                    && action.intersects(
+                        InputAction::ROT_LEFT
+                            | InputAction::ROT_RIGHT
+                            | InputAction::ROT_UP
+                            | InputAction::ROT_DOWN
+                            | InputAction::ZOOM_IN
+                            | InputAction::ZOOM_OUT,
+                    );
                 if player == 1
                     && shortcut_reaches(Some(action), 1, game)
                     && action_applies(action, game)
@@ -920,10 +936,18 @@ pub fn keyboard(bindings: &InputBindings, game: &GameContext) -> DeviceLines {
                         *control,
                         Line {
                             layer: Modifiers::default(),
-                            text: shortcut_table::input_name(action),
+                            text: if robot_view {
+                                text_with("assign.on_robot", &[&shortcut_table::input_name(action)])
+                            } else {
+                                shortcut_table::input_name(action)
+                            },
                             origin: Origin::Global,
                             source: Source::File,
-                            target: Target::Emulator,
+                            target: if robot_view {
+                                Target::Robot
+                            } else {
+                                Target::Emulator
+                            },
                         },
                     );
                 }

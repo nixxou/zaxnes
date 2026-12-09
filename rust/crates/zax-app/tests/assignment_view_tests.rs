@@ -1488,3 +1488,50 @@ fn the_console_view_puts_each_line_under_what_it_drives() {
         assert!(in_group(ConsoleGroup::Robot, &format!("key {}", zoom.code)));
     }
 }
+
+#[test]
+fn player_twos_camera_keys_drive_robs_view_and_a_zapper_on_port_one_stops_the_bandai_buttons() {
+    use zax_app::input::zapper_config::{
+        GunButton, TriggerBinding, TriggerControl, TriggerDevice, ZapperAction, ZapperSlot,
+    };
+    let mut bindings = desktop();
+    let turn = PhysicalControl::key(Key::J.code());
+    bindings
+        .keyboard_mut(1)
+        .set_action(InputAction::ROT_LEFT, turn);
+    let game = GameContext {
+        in_game: true,
+        robot: true,
+        robot_camera: true,
+        ..GameContext::default()
+    };
+    let lines = assignment_view::keyboard(&bindings, &game);
+    assert!(lines
+        .of(turn)
+        .expect("player two's key")
+        .lines
+        .iter()
+        .any(|line| line.target == assignment_view::Target::Robot));
+
+    let grenade = PhysicalControl::key(Key::G.code());
+    bindings.edit_zapper(ZapperSlot::Main, |config| {
+        config.hyper_shot = true;
+        config.set_triggers(
+            ZapperAction::Button(GunButton::Grenade),
+            &[TriggerBinding::new(
+                TriggerDevice::Keyboard,
+                TriggerControl::Physical(grenade),
+            )],
+        );
+    });
+    let both = GameContext {
+        in_game: true,
+        zapper_ports: [true, true],
+        port_taken: [true, true],
+        hyper_shot: true,
+        ..GameContext::default()
+    };
+    assert!(assignment_view::keyboard(&bindings, &both)
+        .of(grenade)
+        .is_none());
+}

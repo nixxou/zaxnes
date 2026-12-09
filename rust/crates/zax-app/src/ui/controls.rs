@@ -1073,6 +1073,9 @@ impl ControlsModel {
         } else {
             ControlsSection::Overview
         });
+        // Opened afresh: no way back to a Visualiser left before.
+        self.from_assignments = false;
+        self.reveal = None;
     }
 
     /// Shows where `source` sets a line of the "Visualiser" section: its section, its tab, its

@@ -1841,6 +1841,12 @@ pub(crate) fn draw_console(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
         for (group, parts) in &view.groups {
             let title = match group {
                 // A tab of settings shared by two devices: the one of the game.
+                // The game's gun is a Bandai Hyper Shot.
+                assignment_view::ConsoleGroup::Accessory(ZapperSlot::Main)
+                    if game.hyper_shot && game.zapper_ports == [false, true] =>
+                {
+                    strings::get("assign.slot.bandai")
+                }
                 assignment_view::ConsoleGroup::Accessory(ZapperSlot::Mouse)
                     if game.tablet && !game.snes_mouse =>
                 {
