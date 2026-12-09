@@ -58,7 +58,7 @@ pub fn pachinko_pull(bindings: &InputBindings, aimer: &mut ZapperAimer, frame: &
                 frame
                     .hub
                     .devices()
-                    .into_iter()
+                    .iter()
                     .find(|pad| pad.identity().eq_ignore_ascii_case(identity))
             });
             let depth = pad.map_or(0.0, |pad| {

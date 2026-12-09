@@ -472,6 +472,18 @@ pub fn box_of(place: u8) -> (ButtonBox, u8) {
 #[must_use]
 pub fn box_default(place: u8) -> Vec<TriggerBinding> {
     use zax_platform::input::Key;
+    const DIGITS: [Key; 6] = [
+        Key::Number1,
+        Key::Number2,
+        Key::Number3,
+        Key::Number4,
+        Key::Number5,
+        Key::Number6,
+    ];
+    const LETTERS: [Key; 14] = [
+        Key::A, Key::B, Key::C, Key::D, Key::E, Key::F, Key::G, Key::H, Key::I, Key::J, Key::K,
+        Key::L, Key::M, Key::N,
+    ];
     let key = |key: Key| {
         vec![TriggerBinding::new(
             TriggerDevice::Keyboard,
@@ -484,11 +496,6 @@ pub fn box_default(place: u8) -> Vec<TriggerBinding> {
             TriggerControl::Physical(PhysicalControl::button(button)),
         )]
     };
-    const DIGITS: [Key; 6] = [Key::Number1, Key::Number2, Key::Number3, Key::Number4, Key::Number5, Key::Number6];
-    const LETTERS: [Key; 14] = [
-        Key::A, Key::B, Key::C, Key::D, Key::E, Key::F, Key::G, Key::H, Key::I, Key::J, Key::K,
-        Key::L, Key::M, Key::N,
-    ];
     let (device, button) = box_of(place);
     let button = usize::from(button);
     match device {

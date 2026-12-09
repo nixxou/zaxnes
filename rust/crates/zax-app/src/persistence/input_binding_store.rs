@@ -255,6 +255,7 @@ fn read_gamepads(root: &Map<String, Value>, bindings: &mut InputBindings) {
     }
 }
 
+#[allow(clippy::too_many_lines)] // one optional entry after another
 fn read_players(root: &Map<String, Value>, bindings: &mut InputBindings) {
     if let Some(Value::Object(players)) = root.get("players") {
         for player in 0..PLAYER_COUNT {

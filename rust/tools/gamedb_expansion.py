@@ -26,6 +26,7 @@ nesdev wiki "NES 2.0"):
     $16  Party Tap        -> party_tap         Yonezawa's six quiz buttons
     $17  Oeka Kids tablet -> oeka_kids         Bandai's drawing tablet
     $21  Turbo File       -> turbo_file        ASCII's save storage
+    $22  Battle Box       -> battle_box        IGS's save storage
 
 Every other device is left out: the standard controllers ($01) are the default of an image the
 table does not hold, the VS. System ones ($04, $05, $07) are the cabinet's wiring, which
@@ -54,7 +55,7 @@ DEVICES = {
     11: "powerpad_a", 12: "powerpad_b", 13: "ftrainer_a", 14: "ftrainer_b",
     15: "vaus", 16: "vaus_famicom", 17: "vaus_famicom", 41: "snesmouse",
     31: "rob_gyro", 46: "rob_block", 18: "konami_hypershot", 19: "pachinko",
-    20: "exciting_boxing", 21: "jissen_mahjong", 22: "party_tap", 23: "oeka_kids", 33: "turbo_file",
+    20: "exciting_boxing", 21: "jissen_mahjong", 22: "party_tap", 23: "oeka_kids", 33: "turbo_file", 34: "battle_box",
 }
 
 

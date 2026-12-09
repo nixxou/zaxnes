@@ -40,6 +40,8 @@ pub const BATTERY_EXTENSION: &str = "srm";
 pub const FLASH_EXTENSION: &str = "flash";
 /// The extension of the file of ASCII's Turbo File, the save storage some games plug.
 pub const TURBO_FILE_EXTENSION: &str = "turbofile";
+/// The extension of the file of IGS's Battle Box, the save storage some games plug.
+pub const BATTLE_BOX_EXTENSION: &str = "battlebox";
 
 /// The folders and files of the user data.
 #[derive(Debug, Clone)]

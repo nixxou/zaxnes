@@ -257,6 +257,9 @@ pub struct EmulationHost<C: GameCatalog, V: GameView = NoView> {
     /// when the game started, until the core has it.
     turbo_file: BatteryRamStore,
     turbo_file_saved: Option<Vec<u8>>,
+    /// The content of IGS's Battle Box, the same way.
+    battle_box: BatteryRamStore,
+    battle_box_saved: Option<Vec<u8>>,
     /// The resolved tiles of the "3dh" profiles, kept between runs (AMD-062 REQ-PROF-082).
     tile_cache: TileCacheStore,
     session: Option<GameSession>,
@@ -509,6 +512,8 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             flash: BatteryRamStore::for_flash(),
             turbo_file: BatteryRamStore::for_turbo_file(),
             turbo_file_saved: None,
+            battle_box: BatteryRamStore::for_battle_box(),
+            battle_box_saved: None,
             tile_cache: TileCacheStore::new(tile_cache),
             session: None,
             current_game: None,
@@ -2320,6 +2325,20 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
     /// The Turbo File of a game made for one: plugged with its file's content when the game
     /// starts, written as the cartridge RAM is.
     fn advance_turbo_file(&mut self, real_seconds: f64) {
+        if self.expects_battle_box() {
+            if let Some(ports) = self
+                .session
+                .as_mut()
+                .and_then(|session| session.core_mut().input_ports_mut())
+            {
+                if ports.battle_box().is_none() {
+                    let saved = self.battle_box_saved.take().unwrap_or_default();
+                    ports.set_battle_box(Some(&saved));
+                }
+                let content = ports.battle_box().unwrap_or_default();
+                self.battle_box.advance(&self.paths, real_seconds, &content);
+            }
+        }
         if !self.expects_turbo_file() {
             return;
         }
@@ -2350,6 +2369,12 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                 if let Some(content) = core.input_ports().and_then(|ports| ports.turbo_file()) {
                     let content = content.to_vec();
                     self.turbo_file.flush(&self.paths, &content);
+                }
+                if let Some(content) = core
+                    .input_ports()
+                    .and_then(zax_nes::input::InputPorts::battle_box)
+                {
+                    self.battle_box.flush(&self.paths, &content);
                 }
             }
             // AMD-062 REQ-PROF-082: what the game resolved is kept for the next launch, and the

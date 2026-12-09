@@ -152,6 +152,8 @@ pub enum Expansion {
     OekaKids,
     /// ASCII's Turbo File (`$21`), save storage on the expansion port.
     TurboFile,
+    /// IGS's Battle Box (`$22`), save storage on the expansion port.
+    BattleBox,
 }
 
 impl Expansion {

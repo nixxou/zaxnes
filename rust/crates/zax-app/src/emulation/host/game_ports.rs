@@ -228,6 +228,16 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         game_ports::accessory(&inputs, &game_ports::resolve(&inputs))
     }
 
+    /// Whether the game in play is one the game database names IGS's Battle Box for.
+    #[must_use]
+    pub fn expects_battle_box(&self) -> bool {
+        self.session.is_some()
+            && self
+                .game_ports
+                .crc
+                .is_some_and(|crc| zax_gamedb::expansion(crc) == Expansion::BattleBox)
+    }
+
     /// Whether the game in play is one the game database names ASCII's Turbo File for.
     #[must_use]
     pub fn expects_turbo_file(&self) -> bool {
@@ -252,9 +262,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
     #[must_use]
     pub fn expected_button_box(&self) -> Option<zax_nes::input::ButtonBox> {
         use zax_nes::input::ButtonBox;
-        if self.session.is_none() {
-            return None;
-        }
+        self.session.as_ref()?;
         match zax_gamedb::expansion(self.game_ports.crc?) {
             Expansion::PartyTap => Some(ButtonBox::PartyTap),
             Expansion::ExcitingBoxing => Some(ButtonBox::ExcitingBoxing),

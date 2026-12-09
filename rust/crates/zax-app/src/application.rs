@@ -1020,7 +1020,9 @@ impl Running {
     }
 
     /// Lot CONTROLLER: the aim of each port's Zapper, as that Zapper is set (the pointer, a
-    /// `RawInput` device, a stick), with its triggers.
+    /// `RawInput` device, a stick), with its triggers; and the expansion port's accessories of
+    /// the game in play.
+    #[allow(clippy::too_many_lines)] // one pass over every accessory of the frame
     fn sample_zappers(&mut self, snapshot: &mut InputSnapshot, zapper_ports: [bool; 2], real: f32) {
         use crate::input::zapper_aim::AimFrame;
         use crate::input::zapper_config::{ZapperSlot, MOUSE_LEFT, MOUSE_RIGHT};
@@ -1207,6 +1209,7 @@ impl Running {
         }
     }
 
+    #[allow(clippy::too_many_lines)] // the frame's input, step after step
     fn sample_input(&mut self, real: f32, width: i32, height: i32) -> InputSnapshot {
         self.follow_key_layout();
         self.source.keyboard_captured_by_ui = self.ui.wants_keyboard();

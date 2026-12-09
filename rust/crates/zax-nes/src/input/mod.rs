@@ -10,6 +10,9 @@ use crate::RegionTiming;
 // shift registers, the strobe, the Zapper — are Zaxnes's machine and stay here.
 pub use zax_core_api::{ControllerPortType, InvalidPort};
 
+mod battle_box;
+pub use battle_box::{BattleBox, BATTLE_BOX_BYTES};
+
 /// Where a Zapper is aimed, in image pixels; outside the image means "pointing off screen"
 /// (REQ-CORE-060).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -203,6 +206,9 @@ pub struct InputPorts {
     turbo_file: Option<Box<[u8; TURBO_FILE_BYTES]>>,
     turbo_position: usize,
     turbo_last_write: u8,
+    /// IGS's Battle Box on the expansion port ([`BattleBox`]): its content is the player's
+    /// save, which the host reads and writes as a file.
+    battle_box: Option<Box<BattleBox>>,
     tablet_shift: u32,
     tablet_clock: bool,
     button_box_shift: u32,
@@ -279,6 +285,7 @@ impl InputPorts {
             turbo_file: None,
             turbo_position: 0,
             turbo_last_write: 0,
+            battle_box: None,
             tablet_shift: 0,
             tablet_clock: false,
             button_box_shift: 0,
@@ -410,6 +417,17 @@ impl InputPorts {
     #[must_use]
     pub fn turbo_file(&self) -> Option<&[u8]> {
         self.turbo_file.as_deref().map(|file| &file[..])
+    }
+
+    /// Plugs IGS's Battle Box with the content `data`, or takes it away.
+    pub fn set_battle_box(&mut self, data: Option<&[u8]>) {
+        self.battle_box = data.map(|data| Box::new(BattleBox::new(data)));
+    }
+
+    /// The Battle Box's content, none when it is not plugged.
+    #[must_use]
+    pub fn battle_box(&self) -> Option<Vec<u8>> {
+        self.battle_box.as_deref().map(BattleBox::data)
     }
 
     /// The Turbo File's share of a `$4016` write: bit 1 clear rewinds; a fall of bit 2 writes
@@ -1004,7 +1022,10 @@ impl InputPorts {
         let runner = if port == 1 { self.konami_bits() } else { 0 };
         // A box of buttons on the expansion port, on `$4017`.
         let buttons = if port == 1 {
-            self.button_box_bits() | self.tablet_bits() | self.turbo_file_bits()
+            self.button_box_bits()
+                | self.tablet_bits()
+                | self.turbo_file_bits()
+                | self.battle_box.as_deref_mut().map_or(0, BattleBox::read)
         } else {
             0
         };
@@ -1055,6 +1076,9 @@ impl InputPorts {
         self.outputs = value & 0x07;
         self.write_tablet(value);
         self.write_turbo_file(value);
+        if let Some(battle_box) = self.battle_box.as_deref_mut() {
+            battle_box.write(value);
+        }
 
         // A reload armed for this cycle or an earlier one has happened: this write's own level
         // only reaches the line from the next cycle, so it cannot take it back.
