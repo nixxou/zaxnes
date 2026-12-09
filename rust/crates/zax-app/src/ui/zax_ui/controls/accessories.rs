@@ -12,8 +12,7 @@ use super::{ACCENT, COMBO_WIDTH};
 use crate::audio::UiSound;
 use crate::input::zapper_aim::uses_raw_devices;
 use crate::input::zapper_config::{
-    IR_LAYOUTS,
-    AimMode, AimZone, ZapperConfig, ZapperSlot, MAX_DEAD_ZONE, SPEED_RANGE,
+    AimMode, AimZone, ZapperConfig, ZapperSlot, IR_LAYOUTS, MAX_DEAD_ZONE, SPEED_RANGE,
 };
 use crate::ui::controls::accessories::{self, StickView, TagContext};
 use crate::ui::controls::capture::{zapper_name, CaptureTarget};
@@ -63,17 +62,92 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
         }
         // Lot MIC: the Famicom's microphone and what hears for it.
         if let Some(_item) = ui.tab_item(strings::get("controls.microphone")) {
-            draw_microphone(ui, frame);
+            draw_microphone(ui, model, frame);
         }
     }
     ui.spacing();
     ui.text_disabled(strings::get("controls.accessories.later"));
 }
 
+/// Lot MIC: the key and the pad control that hold the microphone, bound here as a Zapper's
+/// actions are (owner request). In a game that reads it, its pad control is the microphone's:
+/// a shortcut on it moves to Hotkey + control in that game.
+fn draw_microphone_binding(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
+    use super::shortcuts::{carry_out, draw_column_choice, draw_keyboard_cell, draw_pad_cell};
+    use crate::ui::controls::shortcuts::{self as page, ShortcutLine};
+    let column = page::column_in_force(
+        model.shortcut_column.as_ref(),
+        frame.input.pads(),
+        frame.hub,
+    );
+    let player = page::column_player(&column, frame.input.pads(), frame.hub);
+    let tables = page::tables(
+        frame.input.bindings(),
+        &column,
+        player,
+        frame.host.zapper_ports(),
+        frame.host.microphone_game(),
+    );
+    let line = ShortcutLine {
+        row: page::microphone_row(frame.input.bindings(), &column, player),
+        badge: None,
+    };
+    ui.text_wrapped(strings::get("controls.microphone.held"));
+    draw_column_choice(ui, model, frame, &column);
+    let can_capture_pad = column.identity.is_some()
+        || !crate::ui::controls::pads_of_type(frame.hub, column.pad_type).is_empty();
+    let mut asked = None;
+    let flags = TableFlags::ROW_BG | TableFlags::BORDERS_INNER_H | TableFlags::SIZING_STRETCH_PROP;
+    if let Some(_table) = ui.begin_table_with_flags("##microphone_binding", 2, flags) {
+        ui.table_next_row();
+        ui.table_next_column();
+        ui.text_disabled(strings::get("controls.shortcuts.keyboard"));
+        ui.table_next_column();
+        ui.text_disabled(strings::get("controls.shortcuts.pad"));
+        ui.table_next_row();
+        ui.table_next_column();
+        if let Some(request) = draw_keyboard_cell(ui, frame, &line, 0, 0) {
+            asked = Some(request);
+        }
+        ui.table_next_column();
+        if let Some(request) = draw_pad_cell(
+            ui,
+            frame,
+            &line,
+            &tables.now,
+            &column,
+            can_capture_pad,
+            (0, 0),
+        ) {
+            asked = Some(request);
+        }
+    }
+    if let Some(asked) = asked {
+        let row = line.row.clone();
+        carry_out(model, frame, &column, asked, move |_, _| Some(row.clone()));
+    }
+    let moved: Vec<String> = tables
+        .with_microphone
+        .rows
+        .iter()
+        .filter(|row| row.moved())
+        .map(|row| row.name.clone())
+        .collect();
+    if !moved.is_empty() {
+        ui.text_colored(
+            ACCENT,
+            strings::format(
+                &strings::get("controls.microphone.moves"),
+                &[&moved.join(", ")],
+            ),
+        );
+    }
+}
+
 /// Lot MIC: the Famicom's microphone: what the game in play makes of it, its held action and
 /// the in-game menu's row, then a shake of the pads and the machine's microphone, each with how
 /// hard or how loud and what it reads now.
-fn draw_microphone(ui: &Ui, frame: &mut UiFrame<'_>) {
+fn draw_microphone(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     use crate::input::microphone::{SHAKE_RANGE, VOICE_RANGE};
     ui.text_wrapped(strings::get("controls.microphone.intro"));
     if frame.host.game_port_plan().is_some() {
@@ -83,7 +157,7 @@ fn draw_microphone(ui: &Ui, frame: &mut UiFrame<'_>) {
             "controls.microphone.game_ignores"
         }));
     }
-    ui.text_disabled(strings::get("controls.microphone.held"));
+    draw_microphone_binding(ui, model, frame);
     ui.separator();
     let mut config = *frame.input.bindings().microphone();
     let meter = frame.input.microphone_meter.clone();
@@ -185,7 +259,8 @@ fn draw_rob(ui: &Ui, frame: &mut UiFrame<'_>) {
         // menu and among the shortcuts.
         use crate::emulation::commands::{Command, CommandArgs};
         let args = CommandArgs::default();
-        let _disabled = ui.begin_disabled(!frame.host.can_execute(Command::ToggleRobotCamera, &args));
+        let _disabled =
+            ui.begin_disabled(!frame.host.can_execute(Command::ToggleRobotCamera, &args));
         let mut on = frame.host.is_checked(Command::ToggleRobotCamera);
         if ui.checkbox(strings::get("cmd.video.robot_camera"), &mut on) {
             frame.host.enqueue(Command::ToggleRobotCamera, args);
@@ -197,7 +272,9 @@ fn draw_rob(ui: &Ui, frame: &mut UiFrame<'_>) {
     for id in ROB_ROOM {
         // The options' own names, without the "R.O.B.: " they start with elsewhere.
         let label = strings::get(&format!("setting.{}", id.key()));
-        let label = label.split_once(": ").map_or(label.as_str(), |(_, rest)| rest);
+        let label = label
+            .split_once(": ")
+            .map_or(label.as_str(), |(_, rest)| rest);
         draw_rob_setting(ui, frame, id, label);
     }
     ui.spacing();
@@ -218,7 +295,11 @@ fn draw_rob_hand_and_speed(ui: &Ui, frame: &mut UiFrame<'_>) {
     ui.same_line();
     ui.text_disabled(strings::get("controls.rob.put_back.help"));
 
-    let mut speed = frame.host.settings().get(SettingId::VideoRobSpeed).as_float();
+    let mut speed = frame
+        .host
+        .settings()
+        .get(SettingId::VideoRobSpeed)
+        .as_float();
     ui.set_next_item_width(COMBO_WIDTH);
     if ui
         .slider_config(strings::get("controls.rob.speed"), 1.0, 4.0)
@@ -231,7 +312,10 @@ fn draw_rob_hand_and_speed(ui: &Ui, frame: &mut UiFrame<'_>) {
             .update_settings(|model| model.set(SettingId::VideoRobSpeed, value));
     }
     if speed > 1.0 {
-        ui.text_colored([1.0, 0.45, 0.2, 1.0], strings::get("controls.rob.speed.warning"));
+        ui.text_colored(
+            [1.0, 0.45, 0.2, 1.0],
+            strings::get("controls.rob.speed.warning"),
+        );
     } else {
         ui.text_disabled(strings::get("controls.rob.speed.real"));
     }
@@ -248,7 +332,8 @@ fn draw_rob_setting(ui: &Ui, frame: &mut UiFrame<'_>, id: SettingId, label: &str
             .then_some(SettingValue::Float((strength * 10.0).round() / 10.0))
     } else {
         let mut on = value.as_bool();
-        ui.checkbox(label, &mut on).then_some(SettingValue::Bool(on))
+        ui.checkbox(label, &mut on)
+            .then_some(SettingValue::Bool(on))
     };
     if let Some(value) = changed {
         frame.host.update_settings(|model| model.set(id, value));
@@ -710,8 +795,8 @@ fn draw_remote(ui: &Ui, config: &mut ZapperConfig, frame: &UiFrame<'_>, asked: &
         .display_format("%.0f %%")
         .build(&mut margin)
     {
-        config.calibration_margin =
-            (margin.round() / 100.0).clamp(0.0, crate::input::zapper_config::MOST_CALIBRATION_MARGIN);
+        config.calibration_margin = (margin.round() / 100.0)
+            .clamp(0.0, crate::input::zapper_config::MOST_CALIBRATION_MARGIN);
     }
     if ui.is_item_hovered() {
         ui.tooltip_text(strings::get("controls.zapper.calibrate.margin.help"));
@@ -783,8 +868,12 @@ fn draw_ir_view(ui: &Ui, spots: Option<[Option<zax_platform::input::wiimote::ir:
     let size = [192.0, 144.0];
     let origin = ui.cursor_screen_pos();
     let list = ui.get_window_draw_list();
-    list.add_rect(origin, [origin[0] + size[0], origin[1] + size[1]], [0.4, 0.4, 0.4, 1.0])
-        .build();
+    list.add_rect(
+        origin,
+        [origin[0] + size[0], origin[1] + size[1]],
+        [0.4, 0.4, 0.4, 1.0],
+    )
+    .build();
     for spot in spots.iter().flatten() {
         let at = [
             origin[0] + f32::from(spot.x) / f32::from(CAMERA_WIDTH) * size[0],

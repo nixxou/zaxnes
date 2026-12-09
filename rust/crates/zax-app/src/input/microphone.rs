@@ -72,6 +72,20 @@ fn named(name: &str) -> bool {
     NAMED_GAMES.iter().any(|start| title.starts_with(start))
 }
 
+/// The pad control (alone) the microphone's held action takes on a pad that plays with `set`,
+/// in a game that reads the microphone: as a Zapper's trigger does (owner request), a shortcut
+/// of the pad on it is moved to Hotkey + control in that game ([`super::hotkey::PadLayer`]).
+/// None when the action is unbound, or bound with the Hotkey.
+#[must_use]
+pub fn taken_controls(
+    set: Option<&super::BindingSet>,
+) -> Vec<zax_platform::input::PhysicalControl> {
+    set.map(|set| set.get_action(super::InputAction::MICROPHONE))
+        .filter(|control| control.is_bound() && !control.hotkey && control.is_gamepad())
+        .into_iter()
+        .collect()
+}
+
 /// How long a breath asked for in the in-game menu lasts, in seconds: long enough for the games
 /// that want a sustained one (a pinwheel to spin, a karaoke line).
 pub const BREATH_SECONDS: f32 = 1.5;
@@ -134,7 +148,11 @@ impl MicrophoneConfig {
 /// the reading is from the 1 g of a pad at rest, whichever way it is held.
 #[must_use]
 pub fn shake_of(acceleration: [f32; 3]) -> f32 {
-    let length = acceleration.iter().map(|axis| axis * axis).sum::<f32>().sqrt();
+    let length = acceleration
+        .iter()
+        .map(|axis| axis * axis)
+        .sum::<f32>()
+        .sqrt();
     if length.is_finite() {
         (length - 1.0).abs()
     } else {
@@ -181,7 +199,9 @@ mod tests {
 
     #[test]
     fn the_disk_images_outside_the_database_are_found_by_their_name() {
-        assert!(named("G:/fds/Zelda no Densetsu - The Hyrule Fantasy (Japan).fds"));
+        assert!(named(
+            "G:/fds/Zelda no Densetsu - The Hyrule Fantasy (Japan).fds"
+        ));
         assert!(named("Hikari Shinwa - Palutena no Kagami (Japan) [b].fds"));
         assert!(!named("Super Mario Bros. (World).nes"));
     }

@@ -693,6 +693,7 @@ fn a_zapper_moves_the_shortcuts_of_its_controls_to_the_hotkey_in_its_game_only()
         identity: Some(PAD),
         player: Some(0),
         zapper_ports: harness.host.zapper_ports(),
+        microphone: false,
     };
     let table = shortcut_table::table(source.bindings(), Some(&column));
     assert!(table.moved);
@@ -1340,4 +1341,38 @@ fn files_from_before_the_hotkey_button_get_its_shortcuts() {
             .unwrap()
             .get_action(InputAction::QUICK_SAVE)
     );
+}
+
+/// Lot MIC: the microphone's held action is bound in the Accessories section, not among the
+/// shortcuts; in a game that reads the microphone, its pad control is the microphone's, as a
+/// Zapper's trigger is: a shortcut on the same control moves to Hotkey + control there only.
+#[test]
+fn the_microphone_takes_its_pad_control_in_the_games_that_read_it() {
+    menu_shortcuts::set_overrides("");
+    let mut bindings = desktop();
+    let l3 = PhysicalControl::button(pad_map::LEFT_STICK);
+    let table = shortcut_table::table(&bindings, Some(&PadColumn::of_type(PadType::Xbox)));
+    assert!(table.input_row(InputAction::MICROPHONE).is_none());
+    let mic = shortcut_table::microphone_row(&bindings, Some(&PadColumn::of_type(PadType::Xbox)));
+    assert_eq!(l3, mic.pad[0].control);
+
+    // The fast forward put on L3 as well: alone outside a microphone game, Hotkey + L3 in one.
+    bindings.edit_type_set(PadType::Xbox, |set| {
+        set.set_action(InputAction::FAST_FORWARD, l3)
+    });
+    let outside = shortcut_table::table(&bindings, Some(&PadColumn::of_type(PadType::Xbox)));
+    assert!(!outside
+        .input_row(InputAction::FAST_FORWARD)
+        .unwrap()
+        .moved());
+    let inside = shortcut_table::table(
+        &bindings,
+        Some(&PadColumn {
+            microphone: true,
+            ..PadColumn::of_type(PadType::Xbox)
+        }),
+    );
+    assert!(inside.input_row(InputAction::FAST_FORWARD).unwrap().moved());
+    assert!(inside.moved);
+    assert_eq!(MenuRule::DoublePress, inside.menu_rule);
 }

@@ -20,7 +20,7 @@ use crate::ui::strings;
 use crate::ui::zax_ui::{play, UiFrame};
 
 /// What a row asks for, carried out once the table is drawn.
-enum Asked {
+pub(super) enum Asked {
     Capture(CaptureTarget),
     ClearKeyboard(usize, usize),
     DefaultKeyboard(usize, usize),
@@ -36,17 +36,19 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
         frame.hub,
     );
     let player = shortcuts::column_player(&column, frame.input.pads(), frame.hub);
-    let (now, with_zapper) = shortcuts::tables(
+    let tables = shortcuts::tables(
         frame.input.bindings(),
         &column,
         player,
         frame.host.zapper_ports(),
+        frame.host.microphone_game(),
     );
-    draw_rule(ui, &now);
+    let now = &tables.now;
+    draw_rule(ui, now);
     ui.separator();
     draw_bar(ui, model, frame, &column);
 
-    let groups = shortcuts::lines(&now, &with_zapper, &model.search);
+    let groups = shortcuts::lines(&tables, &model.search);
     let can_capture_pad = column.identity.is_some()
         || !crate::ui::controls::pads_of_type(frame.hub, column.pad_type).is_empty();
     let mut asked: Option<Asked> = None;
@@ -95,7 +97,7 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
                     ui,
                     frame,
                     line,
-                    &now,
+                    now,
                     &column,
                     can_capture_pad,
                     (group_index, index),
@@ -118,7 +120,7 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
 }
 
 /// Carries out what a row of the page asked for.
-fn carry_out(
+pub(super) fn carry_out(
     model: &mut ControlsModel,
     frame: &mut UiFrame<'_>,
     column: &Column,
@@ -211,7 +213,12 @@ fn draw_rule(ui: &Ui, table: &ShortcutTable) {
     ui.text_disabled(shortcuts::menu_rule_text(table.menu_rule));
 }
 
-fn draw_column_choice(ui: &Ui, model: &mut ControlsModel, frame: &UiFrame<'_>, column: &Column) {
+pub(super) fn draw_column_choice(
+    ui: &Ui,
+    model: &mut ControlsModel,
+    frame: &UiFrame<'_>,
+    column: &Column,
+) {
     let choices = shortcuts::column_choices(frame.hub);
     let shown = choices
         .iter()
@@ -232,7 +239,7 @@ fn draw_column_choice(ui: &Ui, model: &mut ControlsModel, frame: &UiFrame<'_>, c
 }
 
 /// The keys of a shortcut, and its buttons.
-fn draw_keyboard_cell(
+pub(super) fn draw_keyboard_cell(
     ui: &Ui,
     frame: &UiFrame<'_>,
     line: &ShortcutLine,
@@ -289,7 +296,7 @@ fn draw_keyboard_cell(
 }
 
 /// The pad controls of a shortcut, its badge when an accessory moves it, and its buttons.
-fn draw_pad_cell(
+pub(super) fn draw_pad_cell(
     ui: &Ui,
     frame: &UiFrame<'_>,
     line: &ShortcutLine,

@@ -1137,6 +1137,7 @@ impl Running {
         // d-pad alone.
         let zapper_ports = self.host.zapper_ports();
         self.source.zapper_ports = zapper_ports;
+        self.source.microphone_game = self.host.microphone_game();
         let multitap = self.follow_four_players();
         // P4: the console interface's menu button (Guide, Android's Back) is the pads' Hotkey
         // button while that is Guide.

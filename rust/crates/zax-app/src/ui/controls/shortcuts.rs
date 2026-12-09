@@ -120,25 +120,65 @@ pub fn column_player(
     }
 }
 
-/// The two tables the page reads: the shortcuts as they are now (`zapper_ports`: the Zappers of
-/// the game in play), and as they are in a game with a Zapper on port 2, for the badge.
+/// The tables the page reads: the shortcuts as they are now, and as they are in the games of
+/// each accessory, for the badge.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShortcutTables {
+    /// As they are now: `zapper_ports` the Zappers of the game in play, `microphone` whether it
+    /// reads the Famicom's microphone.
+    pub now: ShortcutTable,
+    /// In a game with a Zapper on port 2.
+    pub with_zapper: ShortcutTable,
+    /// Lot MIC: in a game that reads the microphone.
+    pub with_microphone: ShortcutTable,
+}
+
+/// The tables of the page ([`ShortcutTables`]).
 #[must_use]
 pub fn tables(
     bindings: &InputBindings,
     column: &Column,
     player: Option<usize>,
     zapper_ports: [bool; 2],
-) -> (ShortcutTable, ShortcutTable) {
-    let pad = |player: Option<usize>, zapper_ports: [bool; 2]| PadColumn {
+    microphone: bool,
+) -> ShortcutTables {
+    let pad = |player: Option<usize>, zapper_ports: [bool; 2], microphone: bool| PadColumn {
         pad_type: column.pad_type,
         identity: column.identity.as_deref(),
         player,
         zapper_ports,
+        microphone,
     };
-    (
-        shortcut_table::table(bindings, Some(&pad(player, zapper_ports))),
+    ShortcutTables {
+        now: shortcut_table::table(bindings, Some(&pad(player, zapper_ports, microphone))),
         // Without a player the pad is taken to be player one's, as a new pad would be.
-        shortcut_table::table(bindings, Some(&pad(player.or(Some(0)), [false, true]))),
+        with_zapper: shortcut_table::table(
+            bindings,
+            Some(&pad(player.or(Some(0)), [false, true], false)),
+        ),
+        with_microphone: shortcut_table::table(
+            bindings,
+            Some(&pad(player.or(Some(0)), [false, false], true)),
+        ),
+    }
+}
+
+/// Lot MIC: the row of the microphone's held action in `column`, as it is in the game in play.
+#[must_use]
+pub fn microphone_row(
+    bindings: &InputBindings,
+    column: &Column,
+    player: Option<usize>,
+) -> ShortcutRow {
+    shortcut_table::microphone_row(
+        bindings,
+        Some(&PadColumn {
+            pad_type: column.pad_type,
+            identity: column.identity.as_deref(),
+            player,
+            zapper_ports: [false, false],
+            microphone: false,
+        }),
     )
 }
 
@@ -148,34 +188,39 @@ pub struct ShortcutLine {
     /// The shortcut.
     pub row: ShortcutRow,
     /// The badge of a shortcut an accessory moves: "Guide + R2 in this game", "Guide + R2 in
-    /// Zapper games".
+    /// Zapper games", "Guide + L3 in microphone games".
     pub badge: Option<String>,
 }
 
-fn badge_of(row: &ShortcutRow, now: &ShortcutTable, with_zapper: &ShortcutTable) -> Option<String> {
+fn badge_of(row: &ShortcutRow, tables: &ShortcutTables) -> Option<String> {
     let spelled = |row: &ShortcutRow, table: &ShortcutTable| {
         row.pad
             .iter()
             .find(|binding| binding.moved)
             .map(|binding| binding.text(table.hotkey))
     };
-    if let Some(combination) = spelled(row, now) {
+    if let Some(combination) = spelled(row, &tables.now) {
         return Some(text_with("controls.shortcuts.badge.game", &[&combination]));
     }
-    with_zapper
-        .row(&row.id)
-        .and_then(|row| spelled(row, with_zapper))
-        .map(|combination| text_with("controls.shortcuts.badge.zapper", &[&combination]))
+    let in_games = |table: &ShortcutTable, key: &str| {
+        table
+            .row(&row.id)
+            .and_then(|row| spelled(row, table))
+            .map(|combination| text_with(key, &[&combination]))
+    };
+    in_games(&tables.with_zapper, "controls.shortcuts.badge.zapper").or_else(|| {
+        in_games(
+            &tables.with_microphone,
+            "controls.shortcuts.badge.microphone",
+        )
+    })
 }
 
 /// The page: the groups in their order, each with the shortcuts the search `query` finds (a
 /// group it finds nothing in is left out).
 #[must_use]
-pub fn lines(
-    now: &ShortcutTable,
-    with_zapper: &ShortcutTable,
-    query: &str,
-) -> Vec<(ShortcutGroup, Vec<ShortcutLine>)> {
+pub fn lines(tables: &ShortcutTables, query: &str) -> Vec<(ShortcutGroup, Vec<ShortcutLine>)> {
+    let now = &tables.now;
     ShortcutGroup::ALL
         .into_iter()
         .map(|group| {
@@ -184,7 +229,7 @@ pub fn lines(
                 .filter(|row| row.matches(query, now.hotkey))
                 .map(|row| ShortcutLine {
                     row: row.clone(),
-                    badge: badge_of(row, now, with_zapper),
+                    badge: badge_of(row, tables),
                 })
                 .collect::<Vec<_>>();
             (group, found)

@@ -55,6 +55,9 @@ pub struct DesktopInputSource {
     /// Which ports of the running game hold a Zapper (lot CONTROLLER): the left stick of the
     /// pad that aims one leaves the d-pad alone.
     pub zapper_ports: [bool; 2],
+    /// Lot MIC: whether the running game reads the Famicom's microphone: the pad control of its
+    /// held action is then the microphone's, a shortcut on it moves to Hotkey + control.
+    pub microphone_game: bool,
     /// Whether the console interface's menu button is held (P4): Guide of any pad, Android's
     /// Back. It counts as the Hotkey button of the players' pads while that button is Guide,
     /// so that a system whose pad does not report its Guide button has the combinations too.
@@ -98,6 +101,7 @@ impl DesktopInputSource {
             pointer_over_ui: false,
             render_target_size: [1.0, 1.0],
             zapper_ports: [false, false],
+            microphone_game: false,
             menu_button_held: false,
             layers: std::array::from_fn(|_| None),
             free_left_stick: (false, false),
@@ -210,9 +214,17 @@ impl DesktopInputSource {
     fn pad_layer(&self, player: usize, pad: &dyn GamepadDevice) -> PadLayer {
         let standard = pad.is_standard();
         let held = self.hotkey_held_on(pad);
-        let taken = self
+        let set = self.bindings.find_gamepad(pad.identity());
+        let mut taken = self
             .bindings
             .zapper_pad_controls(pad.identity(), Some(player), self.zapper_ports);
+        if self.microphone_game {
+            for control in super::microphone::taken_controls(set) {
+                if !taken.contains(&control) {
+                    taken.push(control);
+                }
+            }
+        }
         let by_position = self.bindings.console_buttons_by_position();
         let console: Vec<PhysicalControl> = ConsoleShortcut::ALL
             .into_iter()
@@ -220,7 +232,7 @@ impl DesktopInputSource {
             .map(|shortcut| shortcut.control(by_position))
             .collect();
         PadLayer::new(
-            self.bindings.find_gamepad(pad.identity()),
+            set,
             &console,
             held,
             taken,

@@ -802,12 +802,14 @@ impl ControlsScreen {
     ) -> Option<(Column, shortcut_table::ShortcutRow)> {
         let column = self.column(frame);
         let player = shortcuts::column_player(&column, frame.input.pads(), frame.hub);
-        let (now, _) = shortcuts::tables(
+        let now = shortcuts::tables(
             frame.input.bindings(),
             &column,
             player,
             frame.host.zapper_ports(),
-        );
+            frame.host.microphone_game(),
+        )
+        .now;
         let row = now.row(id)?.clone();
         Some((column, row))
     }
@@ -1655,8 +1657,14 @@ impl ControlsScreen {
         let bindings = frame.input.bindings();
         let column = self.column(frame);
         let player = shortcuts::column_player(&column, frame.input.pads(), frame.hub);
-        let (now, with_zapper) =
-            shortcuts::tables(bindings, &column, player, frame.host.zapper_ports());
+        let tables = shortcuts::tables(
+            bindings,
+            &column,
+            player,
+            frame.host.zapper_ports(),
+            frame.host.microphone_game(),
+        );
+        let now = &tables.now;
         let can_capture = column.identity.is_some()
             || !controls::pads_of_type(frame.hub, column.pad_type).is_empty();
         let shown = shortcuts::column_choices(frame.hub)
@@ -1683,7 +1691,7 @@ impl ControlsScreen {
                     }),
             ),
         ];
-        for (group, lines) in shortcuts::lines(&now, &with_zapper, "") {
+        for (group, lines) in shortcuts::lines(&tables, "") {
             entries.push(Entry::Group(group.title()));
             for line in lines {
                 let row = &line.row;

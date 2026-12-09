@@ -1250,8 +1250,9 @@ fn the_shortcuts_page_groups_searches_and_marks_what_a_zapper_moves() {
     assert_eq!("Xbox Controller only", choices[1].label);
 
     // Outside a game, with the Zapper on the mouse: nothing moves, no badge.
-    let (now, with_zapper) = shortcuts::tables(&bindings, &column, Some(0), [false, false]);
-    let page = shortcuts::lines(&now, &with_zapper, "");
+    let tables = shortcuts::tables(&bindings, &column, Some(0), [false, false], false);
+    let now = &tables.now;
+    let page = shortcuts::lines(&tables, "");
     assert_eq!(6, page.len(), "every group has shortcuts");
     assert!(page
         .iter()
@@ -1266,8 +1267,9 @@ fn the_shortcuts_page_groups_searches_and_marks_what_a_zapper_moves() {
     // The Zapper aimed with player one's stick: its triggers are R2 and L2. Outside a game the
     // fast forward is marked "in Zapper games"; in a game with a Zapper, "in this game".
     bindings.set_zapper(ZapperSlot::Main, stick_zapper());
-    let (now, with_zapper) = shortcuts::tables(&bindings, &column, Some(0), [false, false]);
-    let page = shortcuts::lines(&now, &with_zapper, "fast forward");
+    let tables = shortcuts::tables(&bindings, &column, Some(0), [false, false], false);
+    let now = &tables.now;
+    let page = shortcuts::lines(&tables, "fast forward");
     let lines: Vec<_> = page.iter().flat_map(|(_, lines)| lines).collect();
     let fast = lines
         .iter()
@@ -1281,8 +1283,9 @@ fn the_shortcuts_page_groups_searches_and_marks_what_a_zapper_moves() {
         fast.badge
     );
     assert!(!fast.row.moved());
-    let (now, with_zapper) = shortcuts::tables(&bindings, &column, Some(0), [false, true]);
-    let page = shortcuts::lines(&now, &with_zapper, "");
+    let tables = shortcuts::tables(&bindings, &column, Some(0), [false, true], false);
+    let now = &tables.now;
+    let page = shortcuts::lines(&tables, "");
     let fast = page
         .iter()
         .flat_map(|(_, lines)| lines)
@@ -1296,11 +1299,12 @@ fn the_shortcuts_page_groups_searches_and_marks_what_a_zapper_moves() {
     assert_eq!(MenuRule::DoublePress, now.menu_rule);
 
     // The search leaves out the groups it finds nothing in; a search that finds nothing, all.
-    let (now, with_zapper) = shortcuts::tables(&bindings, &column, Some(0), [false, false]);
-    let found = shortcuts::lines(&now, &with_zapper, "quick");
+    let tables = shortcuts::tables(&bindings, &column, Some(0), [false, false], false);
+    let now = &tables.now;
+    let found = shortcuts::lines(&tables, "quick");
     assert_eq!(1, found.len());
     assert!(found[0].1.len() >= 2);
-    assert!(shortcuts::lines(&now, &with_zapper, "no such shortcut").is_empty());
+    assert!(shortcuts::lines(&tables, "no such shortcut").is_empty());
 }
 
 #[test]
@@ -1311,8 +1315,9 @@ fn the_buttons_of_a_shortcut_clear_it_put_its_default_back_and_reset_the_layout(
         pad_type: PadType::Xbox,
         identity: None,
     };
-    let table =
-        |bindings: &InputBindings| shortcuts::tables(bindings, &column, None, [false, false]).0;
+    let table = |bindings: &InputBindings| {
+        shortcuts::tables(bindings, &column, None, [false, false], false).now
+    };
     let mut text = String::new();
 
     // A shortcut of the bindings: its key and its pad control.
@@ -1821,8 +1826,14 @@ fn a_menu_shortcut_captured_in_the_window_is_written_to_the_setting() {
 fn a_calibration_with_a_margin_aims_inside_the_screen() {
     use zax_app::input::zapper_config::{ZapperConfig, DEFAULT_CALIBRATION_MARGIN};
     use zax_app::ui::controls::accessories::inset;
-    assert_eq!([480.0, 270.0, 960.0, 540.0], inset([0.0, 0.0, 1920.0, 1080.0], 0.25));
-    assert_eq!([100.0, 50.0, 800.0, 900.0], inset([100.0, 50.0, 800.0, 900.0], 0.0));
+    assert_eq!(
+        [480.0, 270.0, 960.0, 540.0],
+        inset([0.0, 0.0, 1920.0, 1080.0], 0.25)
+    );
+    assert_eq!(
+        [100.0, 50.0, 800.0, 900.0],
+        inset([100.0, 50.0, 800.0, 900.0], 0.0)
+    );
     let mut model = ControlsModel::new();
     model.begin_calibration(ZapperSlot::Main, "gun-path");
     assert!(model.calibration.as_ref().unwrap().margin.abs() < f32::EPSILON);

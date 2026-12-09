@@ -199,6 +199,9 @@ pub struct PadColumn<'a> {
     pub player: Option<usize>,
     /// Which ports of the game in play hold a Zapper (none outside a game).
     pub zapper_ports: [bool; 2],
+    /// Lot MIC: whether the game in play reads the Famicom's microphone, whose held action then
+    /// takes its pad control as a Zapper's trigger does.
+    pub microphone: bool,
 }
 
 impl PadColumn<'_> {
@@ -210,6 +213,7 @@ impl PadColumn<'_> {
             identity: None,
             player: None,
             zapper_ports: [false, false],
+            microphone: false,
         }
     }
 }
@@ -263,17 +267,14 @@ impl ShortcutTable {
 
 /// The actions of the bindings that are shortcuts, in the order of the page, with their group
 /// and how they are used.
-pub const INPUT_SHORTCUTS: [(InputAction, ShortcutGroup, Activation); 16] = [
+/// The Famicom microphone's held action is not one: the Accessories section binds it
+/// ([`microphone_row`]).
+pub const INPUT_SHORTCUTS: [(InputAction, ShortcutGroup, Activation); 15] = [
     (InputAction::MENU, ShortcutGroup::Game, Activation::Press),
     (
         InputAction::SOFT_RESET,
         ShortcutGroup::Game,
         Activation::Press,
-    ),
-    (
-        InputAction::MICROPHONE,
-        ShortcutGroup::Game,
-        Activation::Hold,
     ),
     (
         InputAction::FAST_FORWARD,
@@ -439,7 +440,19 @@ impl<'a> PadSide<'a> {
             .map(|shortcut| shortcut.control(by_position))
             .collect();
         let taken = pad.map_or_else(Vec::new, |pad| {
-            bindings.zapper_pad_controls(pad.identity.unwrap_or(""), pad.player, pad.zapper_ports)
+            let mut taken = bindings.zapper_pad_controls(
+                pad.identity.unwrap_or(""),
+                pad.player,
+                pad.zapper_ports,
+            );
+            if pad.microphone {
+                for control in crate::input::microphone::taken_controls(set) {
+                    if !taken.contains(&control) {
+                        taken.push(control);
+                    }
+                }
+            }
+            taken
         });
         Self {
             set,
@@ -524,35 +537,59 @@ fn input_keys(bindings: &InputBindings, action: InputAction) -> Vec<KeyboardBind
     keyboard
 }
 
+/// The row of the action `action` of the bindings.
+fn input_row(
+    bindings: &InputBindings,
+    side: &PadSide<'_>,
+    (action, group, activation): (InputAction, ShortcutGroup, Activation),
+) -> ShortcutRow {
+    let target = BindingTarget::of(action);
+    let control = side
+        .set
+        .map_or(PhysicalControl::NONE, |set| set.get(&target));
+    let pad = control.is_bound().then(|| PadBinding {
+        control,
+        moved: side.layer.is_moved(&target, control),
+        fixed: false,
+    });
+    ShortcutRow {
+        id: format!("input:{}", input_action::name_of(action)),
+        group,
+        name: input_name(action),
+        menu: None,
+        input: Some(action),
+        console: None,
+        keyboard: input_keys(bindings, action),
+        pad: pad.into_iter().collect(),
+        activation,
+        keyboard_editable: true,
+        pad_editable: side.set.is_some(),
+    }
+}
+
 /// The rows of the actions of the bindings.
 fn input_rows(bindings: &InputBindings, side: &PadSide<'_>) -> Vec<ShortcutRow> {
     INPUT_SHORTCUTS
         .into_iter()
-        .map(|(action, group, activation)| {
-            let target = BindingTarget::of(action);
-            let control = side
-                .set
-                .map_or(PhysicalControl::NONE, |set| set.get(&target));
-            let pad = control.is_bound().then(|| PadBinding {
-                control,
-                moved: side.layer.is_moved(&target, control),
-                fixed: false,
-            });
-            ShortcutRow {
-                id: format!("input:{}", input_action::name_of(action)),
-                group,
-                name: input_name(action),
-                menu: None,
-                input: Some(action),
-                console: None,
-                keyboard: input_keys(bindings, action),
-                pad: pad.into_iter().collect(),
-                activation,
-                keyboard_editable: true,
-                pad_editable: side.set.is_some(),
-            }
-        })
+        .map(|shortcut| input_row(bindings, side, shortcut))
         .collect()
+}
+
+/// Lot MIC: the row of the Famicom microphone's held action, its key and its pad control in the
+/// column of `pad`, for the Accessories section (owner request: it is bound there, as a
+/// Zapper's actions are, not among the shortcuts).
+#[must_use]
+pub fn microphone_row(bindings: &InputBindings, pad: Option<&PadColumn<'_>>) -> ShortcutRow {
+    let side = PadSide::new(bindings, pad);
+    input_row(
+        bindings,
+        &side,
+        (
+            InputAction::MICROPHONE,
+            ShortcutGroup::Game,
+            Activation::Hold,
+        ),
+    )
 }
 
 /// The rows of the console's fixed buttons no menu command stands for.
