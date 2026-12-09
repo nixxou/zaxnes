@@ -761,7 +761,12 @@ fn the_consoles_fixed_buttons_act_in_a_game_only_and_move_on_every_pad() {
             .iter()
             .flat_map(|entry| &entry.lines)
             .filter(|line| {
-                matches!(&line.source, Source::Shortcut { row, .. } if row == ConsoleShortcut::CameraMemory.key())
+                matches!(&line.source, Source::Fixed("assign.fixed.console"))
+                    && line.text
+                        == zax_app::ui::strings::get(&format!(
+                            "shortcuts.name.{}",
+                            ConsoleShortcut::CameraMemory.key()
+                        ))
             })
             .map(|line| line.layer)
             .collect::<Vec<_>>()
@@ -973,7 +978,12 @@ fn a_moved_console_button_with_another_hotkey_acts_on_the_pad_that_took_it_only(
             .iter()
             .flat_map(|entry| &entry.lines)
             .any(|line| {
-                matches!(&line.source, Source::Shortcut { row, .. } if row == ConsoleShortcut::CameraMemory.key())
+                matches!(&line.source, Source::Fixed("assign.fixed.console"))
+                    && line.text
+                        == zax_app::ui::strings::get(&format!(
+                            "shortcuts.name.{}",
+                            ConsoleShortcut::CameraMemory.key()
+                        ))
             })
     };
     assert!(memory(0));
@@ -1014,46 +1024,29 @@ fn a_wii_remote_in_a_game_has_only_its_menu_button_of_the_consoles() {
 }
 
 #[test]
-fn a_pad_filed_under_another_type_than_its_set_follows_its_kept_type() {
+fn a_pads_lines_go_to_the_type_its_bindings_keep() {
     let mut bindings = desktop();
     let own = PhysicalControl::button(pad::WEST);
     bindings
         .gamepad_of_type_mut("moved", PadType::Xbox)
         .set_action(InputAction::A, own);
-    let view = PadView {
-        stored_type: PadType::Xbox,
-        column: Column {
-            pad_type: PadType::Nintendo,
-            identity: Some("moved".to_owned()),
-        },
-        ..pad_of("moved", Some(0))
-    };
+    // Detected as another type now, filed under the kept one (`controls::kept_type`).
+    let view = pad_of("moved", Some(0));
     let lines = assignment_view::pad(&bindings, &view, &GameContext::default());
     for line in lines.controls.iter().flat_map(|entry| &entry.lines) {
         match &line.source {
-            // Its own binding: the pad's scope, under the type the editors file it under.
             Source::Pad {
                 pad_type,
-                exception: Some(identity),
+                exception,
                 action,
             } => {
-                assert_eq!(InputAction::A, *action);
-                assert_eq!(PadType::Nintendo, *pad_type);
-                assert_eq!("moved", identity);
+                assert_eq!(PadType::Xbox, *pad_type);
+                assert_eq!(*action == InputAction::A, exception.is_some());
             }
-            // The rest follows the kept type's set, edited for every pad of it.
-            Source::Pad {
-                pad_type,
-                exception: None,
-                ..
-            } => assert_eq!(PadType::Xbox, *pad_type),
             Source::Shortcut {
                 column: Some(column),
                 ..
-            } => {
-                assert_eq!(PadType::Xbox, column.pad_type);
-                assert_eq!(None, column.identity);
-            }
+            } => assert_eq!(PadType::Xbox, column.pad_type),
             _ => {}
         }
     }
@@ -1278,4 +1271,28 @@ fn a_zapper_aimed_by_the_pointer_for_a_missing_device_opens_nothing() {
         .of(assignment_view::mouse_motion())
         .expect("the pointer aims");
     assert!(motion.lines.iter().all(|line| !line.source.opens()));
+}
+
+// ---------------------------------------------------------------- the fourth audit
+
+#[test]
+fn the_zoom_drives_robs_view_even_in_the_picture_seen_head_on() {
+    let bindings = desktop();
+    let zoom = |game: &GameContext| {
+        assignment_view::keyboard(&bindings, game)
+            .controls
+            .iter()
+            .flat_map(|entry| &entry.lines)
+            .any(|line| matches!(&line.source, Source::Shortcut { row, .. } if row == "input:ZoomIn"))
+    };
+    let head_on = GameContext {
+        in_game: true,
+        head_on: true,
+        ..GameContext::default()
+    };
+    assert!(!zoom(&head_on));
+    assert!(zoom(&GameContext {
+        robot_camera: true,
+        ..head_on
+    }));
 }

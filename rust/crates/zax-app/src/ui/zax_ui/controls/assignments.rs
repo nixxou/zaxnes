@@ -137,6 +137,7 @@ pub(crate) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
     }
 }
 
+#[allow(clippy::too_many_lines)] // one fact of the game after the other
 fn game_context(frame: &mut UiFrame<'_>) -> GameContext {
     use crate::emulation::commands::{Command, CommandArgs};
     use crate::input::zapper_aim::AimDevice;
@@ -238,6 +239,7 @@ fn game_context(frame: &mut UiFrame<'_>) -> GameContext {
         retroarch_keys: crate::input::key_layout::layout()
             == crate::input::key_layout::KeyLayout::RetroArch,
         head_on: host.scene().two_dimensional_mode && host.scene().picture_head_on,
+        robot_camera: host.robot_camera(),
         robot: host.can_execute(Command::ToggleRobotCamera, &CommandArgs::default()),
         editor: host.can_execute(Command::CopyAgentPrompt, &CommandArgs::default()),
     }
@@ -281,20 +283,15 @@ fn pad_views(frame: &UiFrame<'_>) -> Vec<PadView> {
         }
         views.push(PadView {
             column: Column {
-                // The type the editing sections file the pad under.
-                pad_type: device.pad_type(),
+                // The type the editors file the pad under: the one its bindings keep.
+                pad_type: crate::ui::controls::kept_type(frame.input.bindings(), device.as_ref()),
                 identity: Some(device.identity().to_owned()),
             },
             player: frame.input.pads().player_of(frame.hub, device.identity()),
             standard: device.is_standard(),
             sdl: device.wii_remote().is_none(),
             shakes: device.acceleration().is_some(),
-            // The type the bindings keep for the pad, fixed when it was first seen.
-            stored_type: frame
-                .input
-                .bindings()
-                .pad_type_of(device.identity())
-                .unwrap_or_else(|| device.pad_type()),
+            stored_type: crate::ui::controls::kept_type(frame.input.bindings(), device.as_ref()),
         });
     }
     views
@@ -1043,6 +1040,7 @@ fn source_text(source: &Source) -> String {
         Source::File => strings::get("assign.from.file"),
         Source::Fixed("assign.fixed.aim_missing") => strings::get("assign.from.aim_missing"),
         Source::Fixed("assign.fixed.select_start") => strings::get("assign.from.select_start"),
+        Source::Fixed("assign.fixed.console") => strings::get("assign.from.console"),
         Source::Fixed(_) => strings::get("assign.from.fixed"),
     }
 }

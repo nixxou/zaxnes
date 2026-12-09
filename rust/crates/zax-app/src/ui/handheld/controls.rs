@@ -793,6 +793,7 @@ impl ControlsScreen {
             self.model.shortcut_column.as_ref(),
             frame.input.pads(),
             frame.hub,
+            frame.input.bindings(),
         )
     }
 
@@ -802,7 +803,7 @@ impl ControlsScreen {
         frame: &UiFrame<'_>,
     ) -> Option<(Column, shortcut_table::ShortcutRow)> {
         let column = self.column(frame);
-        let player = shortcuts::column_player(&column, frame.input.pads(), frame.hub);
+        let player = shortcuts::column_player(&column, frame.input.pads(), frame.hub, frame.input.bindings());
         let now = shortcuts::tables(
             frame.input.bindings(),
             &column,
@@ -1040,7 +1041,7 @@ impl ControlsScreen {
                     .edit(|bindings, _, _| bindings.set_hotkey_button(button));
             }
             RowId::Column => {
-                let choices = shortcuts::column_choices(frame.hub);
+                let choices = shortcuts::column_choices(frame.hub, frame.input.bindings());
                 let column = self.column(frame);
                 let index = choices
                     .iter()
@@ -1065,7 +1066,7 @@ impl ControlsScreen {
             PadTab::Type(pad_type) => {
                 let mut scopes = vec![PadScope::EveryPad];
                 scopes.extend(
-                    controls::pads_of_type(frame.hub, pad_type)
+                    controls::pads_of_type(frame.hub, frame.input.bindings(), pad_type)
                         .into_iter()
                         .map(|(identity, _)| PadScope::Pad(identity)),
                 );
@@ -1378,7 +1379,7 @@ impl ControlsScreen {
                 self.model.select_tab(PadTab::Type(pad_type));
             }
         }
-        self.model.follow_pads(frame.hub);
+        self.model.follow_pads(frame.hub, frame.input.bindings());
         let model = &self.model;
         let bindings = frame.input.bindings();
         let tab = model.tab();
@@ -1393,7 +1394,7 @@ impl ControlsScreen {
                     .choice(player_name(model.keyboard_player)),
             )),
             PadTab::Type(pad_type) => {
-                let pads = controls::pads_of_type(frame.hub, pad_type);
+                let pads = controls::pads_of_type(frame.hub, frame.input.bindings(), pad_type);
                 let scope = match &model.scope {
                     PadScope::EveryPad => text("controls.pads.every"),
                     PadScope::Pad(identity) => {
@@ -1435,7 +1436,7 @@ impl ControlsScreen {
             }
         }
         entries.push(Entry::Group(text("controls.pads.button")));
-        let can_capture = model.capture_device(frame.hub).is_some();
+        let can_capture = model.capture_device(frame.hub, frame.input.bindings()).is_some();
         for row in controls::nes_rows(bindings, tab, &model.scope, model.keyboard_player) {
             entries.push(Entry::Row(
                 Row::new(RowId::Nes(row.action), row.name)
@@ -1661,7 +1662,7 @@ impl ControlsScreen {
     fn shortcut_entries(&self, frame: &UiFrame<'_>) -> Vec<Entry> {
         let bindings = frame.input.bindings();
         let column = self.column(frame);
-        let player = shortcuts::column_player(&column, frame.input.pads(), frame.hub);
+        let player = shortcuts::column_player(&column, frame.input.pads(), frame.hub, frame.input.bindings());
         let tables = shortcuts::tables(
             bindings,
             &column,
@@ -1675,8 +1676,8 @@ impl ControlsScreen {
         );
         let now = &tables.now;
         let can_capture = column.identity.is_some()
-            || !controls::pads_of_type(frame.hub, column.pad_type).is_empty();
-        let shown = shortcuts::column_choices(frame.hub)
+            || !controls::pads_of_type(frame.hub, frame.input.bindings(), column.pad_type).is_empty();
+        let shown = shortcuts::column_choices(frame.hub, frame.input.bindings())
             .into_iter()
             .find(|choice| choice.column == column)
             .map_or_else(String::new, |choice| choice.label);

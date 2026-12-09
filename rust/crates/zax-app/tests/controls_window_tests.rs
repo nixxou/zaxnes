@@ -613,35 +613,65 @@ fn the_tab_and_the_scope_follow_the_connected_pads() {
     let xbox = FakeGamepad::with_type("Xbox Controller", PadType::Xbox);
     hub.plug(&xbox);
     let mut model = ControlsModel::new();
+    let bindings = desktop();
     assert_eq!(PadTab::Type(PadType::Xbox), model.tab());
     assert_eq!(
         vec![("Xbox Controller".to_owned(), "Xbox Controller".to_owned())],
-        controls::pads_of_type(&hub, PadType::Xbox)
+        controls::pads_of_type(&hub, &bindings, PadType::Xbox)
     );
-    assert!(controls::pads_of_type(&hub, PadType::Nintendo).is_empty());
+    assert!(controls::pads_of_type(&hub, &bindings, PadType::Nintendo).is_empty());
 
     model.select_scope(PadScope::Pad("Xbox Controller".to_owned()));
     assert_eq!(
         Some(CaptureDevice::Pad("Xbox Controller".to_owned())),
-        model.capture_device(&hub)
+        model.capture_device(&hub, &bindings)
     );
-    model.follow_pads(&hub);
+    model.follow_pads(&hub, &bindings);
     assert_eq!(PadScope::Pad("Xbox Controller".to_owned()), model.scope);
 
     // Another tab: every pad of that type again; no pad of it, nothing to press.
     model.select_tab(PadTab::Type(PadType::Nintendo));
     assert_eq!(PadScope::EveryPad, model.scope);
-    assert_eq!(None, model.capture_device(&hub));
+    assert_eq!(None, model.capture_device(&hub, &bindings));
     assert!(!model.begin_capture(InputAction::A, &desktop(), &hub));
     model.select_tab(PadTab::Keyboard);
-    assert_eq!(Some(CaptureDevice::Keyboard), model.capture_device(&hub));
+    assert_eq!(
+        Some(CaptureDevice::Keyboard),
+        model.capture_device(&hub, &bindings)
+    );
 
     // The pad of the scope unplugged: back to every pad of the type.
     model.select_tab(PadTab::Type(PadType::Xbox));
     model.select_scope(PadScope::Pad("Xbox Controller".to_owned()));
     hub.unplug("Xbox Controller");
-    model.follow_pads(&hub);
+    model.follow_pads(&hub, &bindings);
     assert_eq!(PadScope::EveryPad, model.scope);
+}
+
+// A pad the bindings filed under a type before it was detected as another (owner request,
+// 2026-12-09): the editors file it under the type whose set it follows, and a capture for
+// that type listens to it.
+#[test]
+fn a_pad_is_filed_under_the_type_its_bindings_keep() {
+    let mut hub = FakeGamepadHub::default();
+    let pad = FakeGamepad::with_type("Old Pad", PadType::Nintendo);
+    hub.plug(&pad);
+    let mut bindings = desktop();
+    let _ = bindings.gamepad_of_type_mut("Old Pad", PadType::Xbox);
+    assert_eq!(
+        vec![("Old Pad".to_owned(), "Old Pad".to_owned())],
+        controls::pads_of_type(&hub, &bindings, PadType::Xbox)
+    );
+    assert!(controls::pads_of_type(&hub, &bindings, PadType::Nintendo).is_empty());
+    let mut model = ControlsModel::new();
+    model.select_tab(PadTab::Type(PadType::Xbox));
+    assert_eq!(
+        Some(CaptureDevice::Pad("Old Pad".to_owned())),
+        model.capture_device(&hub, &bindings)
+    );
+    model.select_scope(PadScope::Pad("Old Pad".to_owned()));
+    model.follow_pads(&hub, &bindings);
+    assert_eq!(PadScope::Pad("Old Pad".to_owned()), model.scope);
 }
 
 // ------------------------------------------------------------------ capture

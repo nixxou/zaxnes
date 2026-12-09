@@ -372,8 +372,13 @@ pub fn sources_of(
     let hotkey = bindings.hotkey_button().control();
     let pads_of = |pad_type: PadType, identity: Option<&String>| match identity {
         Some(identity) => Some(PadCapture::Pad(identity.clone())),
-        None => (!super::pads_of_type(hub, pad_type).is_empty())
-            .then_some(PadCapture::PadType(pad_type)),
+        None => super::type_capture(
+            hub,
+            bindings,
+            pad_type,
+            PadCapture::PadType,
+            PadCapture::Pad,
+        ),
     };
     Some(match target {
         CaptureTarget::Nes {

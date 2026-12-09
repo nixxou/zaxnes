@@ -325,6 +325,8 @@ pub struct GameContext {
     /// Whether the 2D picture is seen head on: the camera does not turn or zoom, the
     /// rotations pull the picture (`pull_head_on`).
     pub head_on: bool,
+    /// Whether the camera's controls drive R.O.B.'s view (`steer_robot_with_camera_controls`).
+    pub robot_camera: bool,
     /// Whether the game has R.O.B. (its commands do nothing without it).
     pub robot: bool,
     /// Whether the editor mode is on (its commands do nothing otherwise).
@@ -367,6 +369,7 @@ fn row_applies(row: &shortcut_table::ShortcutRow, game: &GameContext) -> bool {
         Some(ShortcutCommand::Host(Command::ToggleRobotCamera | Command::RobPutBack)) => game.robot,
         Some(ShortcutCommand::Host(Command::CopyAgentPrompt)) => game.editor,
         _ if game.head_on
+            && !game.robot_camera
             && row.input.is_some_and(|action| {
                 action.intersects(InputAction::ZOOM_IN | InputAction::ZOOM_OUT)
             }) =>
@@ -659,6 +662,27 @@ fn game_line(text: String, source: Source) -> Line {
     }
 }
 
+/// The name of the shortcut row `row` as it acts now: the camera's turns pull the 2D picture
+/// seen head on, or drive R.O.B.'s view.
+fn row_name(row: &shortcut_table::ShortcutRow, game: &GameContext) -> String {
+    let turns = InputAction::ROT_LEFT
+        | InputAction::ROT_RIGHT
+        | InputAction::ROT_UP
+        | InputAction::ROT_DOWN;
+    if !row.input.is_some_and(|action| {
+        action.intersects(turns | InputAction::ZOOM_IN | InputAction::ZOOM_OUT)
+    }) {
+        return row.name.clone();
+    }
+    if game.robot_camera {
+        text_with("assign.on_robot", &[&row.name])
+    } else if game.head_on && row.input.is_some_and(|action| action.intersects(turns)) {
+        text_with("assign.on_picture", &[&row.name])
+    } else {
+        row.name.clone()
+    }
+}
+
 /// Whether the shortcut row of the action `action` acts for `player`: a camera action only
 /// when that player's camera is read.
 fn shortcut_reaches(action: Option<InputAction>, player: usize, game: &GameContext) -> bool {
@@ -729,7 +753,7 @@ pub fn keyboard(bindings: &InputBindings, game: &GameContext) -> DeviceLines {
                             shift: any(modifiers.shift),
                             alt: any(modifiers.alt),
                         },
-                        text: row.name.clone(),
+                        text: row_name(row, game),
                         origin: Origin::Global,
                         source: Source::Shortcut {
                             row: row.id.clone(),
@@ -752,7 +776,7 @@ pub fn keyboard(bindings: &InputBindings, game: &GameContext) -> DeviceLines {
                             control: right_control.then_some(Side::Right),
                             ..Modifiers::default()
                         },
-                        text: row.name.clone(),
+                        text: row_name(row, game),
                         origin: Origin::Global,
                         source: Source::Shortcut {
                             row: row.id.clone(),
@@ -868,26 +892,20 @@ pub struct PadView {
     /// Whether SDL sends its buttons (not a Wii Remote the program reads itself): the
     /// console's fixed buttons and Select + Start come through SDL.
     pub sdl: bool,
-    /// The type the bindings keep for it, fixed when it was first seen. When it is not the
-    /// type it is filed under now, its whole set is its own: every line of it is set in the
-    /// pad's own scope.
+    /// The type the bindings keep for it, fixed when it was first seen: the one the editors
+    /// file it under ([`super::controls::kept_type`]), whose set it follows.
     pub stored_type: PadType,
     /// Whether it feels its motion (an accelerometer), which a shake can blow with.
     pub shakes: bool,
 }
 
 impl PadView {
-    /// The column a line of the pad is set in: the pad's own (under the type it is filed
-    /// under now, where the editors find it) for an exception of it, else the type whose set
-    /// it follows, the one the bindings keep for it (`edit_type_set` reaches it from there).
+    /// The column a line of the pad is set in: the pad's own for an exception of it, else its
+    /// type's, under the type the editors file it under.
     fn column_of(&self, exception: bool) -> Column {
-        if exception {
-            self.column.clone()
-        } else {
-            Column {
-                pad_type: self.stored_type,
-                identity: None,
-            }
+        Column {
+            pad_type: self.stored_type,
+            identity: self.column.identity.clone().filter(|_| exception),
         }
     }
 }
@@ -1004,7 +1022,17 @@ pub fn pad(bindings: &InputBindings, pad: &PadView, game: &GameContext) -> Devic
                 {
                     continue;
                 }
-                (moved, moved)
+                lines.add(
+                    binding.control,
+                    Line {
+                        layer: layer_of(moved),
+                        text: row_name(row, game),
+                        origin: if moved { Origin::Game } else { Origin::Global },
+                        // The console's fixed buttons are set nowhere.
+                        source: Source::Fixed("assign.fixed.console"),
+                    },
+                );
+                continue;
             } else {
                 // The shortcuts read players 1 and 2's pads; the camera's, a pad whose port
                 // holds no Zapper.
@@ -1022,7 +1050,7 @@ pub fn pad(bindings: &InputBindings, pad: &PadView, game: &GameContext) -> Devic
                 binding.control,
                 Line {
                     layer: layer_of(needs_hotkey),
-                    text: row.name.clone(),
+                    text: row_name(row, game),
                     origin: if moved { Origin::Game } else { Origin::Global },
                     source: Source::Shortcut {
                         row: row.id.clone(),

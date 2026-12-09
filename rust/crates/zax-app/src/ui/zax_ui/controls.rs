@@ -675,7 +675,7 @@ fn draw_devices(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
 // ------------------------------------------------------------------ pad keys
 
 fn draw_pads(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
-    model.follow_pads(frame.hub);
+    model.follow_pads(frame.hub, frame.input.bindings());
     if let Some(_bar) = ui.tab_bar("##pad_types") {
         let pending = model.reveal_tab_pending();
         let target = model.reveal.as_ref().and_then(controls::Reveal::pad_tab);
@@ -740,7 +740,7 @@ fn draw_type_settings(
     pad_type: PadType,
 ) {
     // Settings for: every pad of the type, or one connected pad of it (its exceptions).
-    let pads = controls::pads_of_type(frame.hub, pad_type);
+    let pads = controls::pads_of_type(frame.hub, frame.input.bindings(), pad_type);
     let every = strings::get("controls.pads.every");
     let this_pad = |name: &str| strings::format(&strings::get("controls.pads.this_pad"), &[name]);
     let shown = match &model.scope {
@@ -834,7 +834,9 @@ fn draw_nes_table(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
         &model.scope,
         model.keyboard_player,
     );
-    let can_capture = model.capture_device(frame.hub).is_some();
+    let can_capture = model
+        .capture_device(frame.hub, frame.input.bindings())
+        .is_some();
     let flags = TableFlags::ROW_BG | TableFlags::BORDERS_INNER_H | TableFlags::SIZING_STRETCH_PROP;
     let Some(_table) = ui.begin_table_with_flags("##nes_buttons", 3, flags) else {
         return;

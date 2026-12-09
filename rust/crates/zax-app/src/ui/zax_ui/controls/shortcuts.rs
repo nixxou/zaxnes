@@ -35,8 +35,14 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
         model.shortcut_column.as_ref(),
         frame.input.pads(),
         frame.hub,
+        frame.input.bindings(),
     );
-    let player = shortcuts::column_player(&column, frame.input.pads(), frame.hub);
+    let player = shortcuts::column_player(
+        &column,
+        frame.input.pads(),
+        frame.hub,
+        frame.input.bindings(),
+    );
     let tables = shortcuts::tables(
         frame.input.bindings(),
         &column,
@@ -55,7 +61,8 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
 
     let groups = shortcuts::lines(&tables, &model.search);
     let can_capture_pad = column.identity.is_some()
-        || !crate::ui::controls::pads_of_type(frame.hub, column.pad_type).is_empty();
+        || !crate::ui::controls::pads_of_type(frame.hub, frame.input.bindings(), column.pad_type)
+            .is_empty();
     let mut asked: Option<Asked> = None;
     // Sent here from the "Visualiser" section: the row is highlighted, its group opened and
     // scrolled to.
@@ -251,7 +258,7 @@ pub(super) fn draw_column_choice(
     frame: &UiFrame<'_>,
     column: &Column,
 ) {
-    let choices = shortcuts::column_choices(frame.hub);
+    let choices = shortcuts::column_choices(frame.hub, frame.input.bindings());
     let shown = choices
         .iter()
         .find(|choice| choice.column == *column)

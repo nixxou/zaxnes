@@ -120,8 +120,14 @@ fn draw_microphone_binding(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
         model.shortcut_column.as_ref(),
         frame.input.pads(),
         frame.hub,
+        frame.input.bindings(),
     );
-    let player = page::column_player(&column, frame.input.pads(), frame.hub);
+    let player = page::column_player(
+        &column,
+        frame.input.pads(),
+        frame.hub,
+        frame.input.bindings(),
+    );
     let tables = page::tables(
         frame.input.bindings(),
         &column,
@@ -140,7 +146,8 @@ fn draw_microphone_binding(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
     ui.text_wrapped(strings::get("controls.microphone.held"));
     draw_column_choice(ui, model, frame, &column);
     let can_capture_pad = column.identity.is_some()
-        || !crate::ui::controls::pads_of_type(frame.hub, column.pad_type).is_empty();
+        || !crate::ui::controls::pads_of_type(frame.hub, frame.input.bindings(), column.pad_type)
+            .is_empty();
     let mut asked = None;
     let flags = TableFlags::ROW_BG | TableFlags::BORDERS_INNER_H | TableFlags::SIZING_STRETCH_PROP;
     if let Some(_table) = ui.begin_table_with_flags("##microphone_binding", 2, flags) {

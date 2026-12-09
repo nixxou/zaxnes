@@ -1224,7 +1224,7 @@ fn the_shortcuts_page_groups_searches_and_marks_what_a_zapper_moves() {
     menu_shortcuts::set_overrides("");
 
     // The column: the type of player one's pad by default; a pad that is gone gives its type.
-    let column = shortcuts::column_in_force(None, &pads, &hub);
+    let column = shortcuts::column_in_force(None, &pads, &hub, &bindings);
     assert_eq!(
         Column {
             pad_type: PadType::Xbox,
@@ -1232,7 +1232,10 @@ fn the_shortcuts_page_groups_searches_and_marks_what_a_zapper_moves() {
         },
         column
     );
-    assert_eq!(Some(0), shortcuts::column_player(&column, &pads, &hub));
+    assert_eq!(
+        Some(0),
+        shortcuts::column_player(&column, &pads, &hub, &bindings)
+    );
     let gone = Column {
         pad_type: PadType::Nintendo,
         identity: Some("Switch Pro".to_owned()),
@@ -1242,9 +1245,9 @@ fn the_shortcuts_page_groups_searches_and_marks_what_a_zapper_moves() {
             pad_type: PadType::Nintendo,
             identity: None
         },
-        shortcuts::column_in_force(Some(&gone), &pads, &hub)
+        shortcuts::column_in_force(Some(&gone), &pads, &hub, &bindings)
     );
-    let choices = shortcuts::column_choices(&hub);
+    let choices = shortcuts::column_choices(&hub, &bindings);
     assert_eq!(8, choices.len(), "seven types and the connected pad");
     assert_eq!("Xbox / XInput", choices[0].label);
     assert_eq!("Xbox Controller only", choices[1].label);
@@ -1276,7 +1279,13 @@ fn the_shortcuts_page_groups_searches_and_marks_what_a_zapper_moves() {
     // The Zapper aimed with player one's stick: its triggers are R2 and L2. Outside a game the
     // fast forward is marked "in Zapper games"; in a game with a Zapper, "in this game".
     bindings.set_zapper(ZapperSlot::Main, stick_zapper());
-    let tables = shortcuts::tables(&bindings, &column, Some(0), [false, false], shortcuts::GameAccessories::default());
+    let tables = shortcuts::tables(
+        &bindings,
+        &column,
+        Some(0),
+        [false, false],
+        shortcuts::GameAccessories::default(),
+    );
     let now = &tables.now;
     let page = shortcuts::lines(&tables, "fast forward");
     let lines: Vec<_> = page.iter().flat_map(|(_, lines)| lines).collect();
@@ -1292,7 +1301,13 @@ fn the_shortcuts_page_groups_searches_and_marks_what_a_zapper_moves() {
         fast.badge
     );
     assert!(!fast.row.moved());
-    let tables = shortcuts::tables(&bindings, &column, Some(0), [false, true], shortcuts::GameAccessories::default());
+    let tables = shortcuts::tables(
+        &bindings,
+        &column,
+        Some(0),
+        [false, true],
+        shortcuts::GameAccessories::default(),
+    );
     let now = &tables.now;
     let page = shortcuts::lines(&tables, "");
     let fast = page
@@ -1308,7 +1323,13 @@ fn the_shortcuts_page_groups_searches_and_marks_what_a_zapper_moves() {
     assert_eq!(MenuRule::DoublePress, now.menu_rule);
 
     // The search leaves out the groups it finds nothing in; a search that finds nothing, all.
-    let tables = shortcuts::tables(&bindings, &column, Some(0), [false, false], shortcuts::GameAccessories::default());
+    let tables = shortcuts::tables(
+        &bindings,
+        &column,
+        Some(0),
+        [false, false],
+        shortcuts::GameAccessories::default(),
+    );
     let now = &tables.now;
     let found = shortcuts::lines(&tables, "quick");
     assert_eq!(1, found.len());
@@ -1325,7 +1346,14 @@ fn the_buttons_of_a_shortcut_clear_it_put_its_default_back_and_reset_the_layout(
         identity: None,
     };
     let table = |bindings: &InputBindings| {
-        shortcuts::tables(bindings, &column, None, [false, false], shortcuts::GameAccessories::default()).now
+        shortcuts::tables(
+            bindings,
+            &column,
+            None,
+            [false, false],
+            shortcuts::GameAccessories::default(),
+        )
+        .now
     };
     let mut text = String::new();
 

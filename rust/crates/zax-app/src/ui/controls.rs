@@ -328,12 +328,28 @@ pub fn face_layout_name(layout: FaceLayout) -> String {
     })
 }
 
-/// The connected pads of `pad_type`: identity and name, for the "settings for" choice.
+/// The type a connected pad is filed under in the editors: the one its bindings keep for it,
+/// fixed when it was first seen, whose set it follows and against which its exceptions are
+/// measured (owner request, 2026-12-09: it may no longer be the type it is detected as);
+/// the detected one for a pad the bindings do not know yet.
 #[must_use]
-pub fn pads_of_type(hub: &dyn GamepadHub, pad_type: PadType) -> Vec<(String, String)> {
+pub fn kept_type(bindings: &InputBindings, device: &dyn GamepadDevice) -> PadType {
+    bindings
+        .pad_type_of(device.identity())
+        .unwrap_or_else(|| device.pad_type())
+}
+
+/// The connected pads of `pad_type` ([`kept_type`]): identity and name, for the "settings for"
+/// choice.
+#[must_use]
+pub fn pads_of_type(
+    hub: &dyn GamepadHub,
+    bindings: &InputBindings,
+    pad_type: PadType,
+) -> Vec<(String, String)> {
     let mut pads: Vec<(String, String)> = Vec::new();
     for device in hub.devices() {
-        if device.pad_type() == pad_type
+        if kept_type(bindings, device.as_ref()) == pad_type
             && !pads
                 .iter()
                 .any(|(identity, _)| identity.eq_ignore_ascii_case(device.identity()))
@@ -345,6 +361,30 @@ pub fn pads_of_type(hub: &dyn GamepadHub, pad_type: PadType) -> Vec<(String, Str
         }
     }
     pads
+}
+
+/// What a capture for every pad of `pad_type` listens to: the pads detected as that type, or,
+/// when a pad of it ([`kept_type`]) is detected as another type now, that pad; none without a
+/// pad of the type.
+pub fn type_capture<T>(
+    hub: &dyn GamepadHub,
+    bindings: &InputBindings,
+    pad_type: PadType,
+    by_type: impl FnOnce(PadType) -> T,
+    by_pad: impl FnOnce(String) -> T,
+) -> Option<T> {
+    let pads = pads_of_type(hub, bindings, pad_type);
+    let first = pads.first()?.0.clone();
+    let all_detected = pads.iter().all(|(identity, _)| {
+        hub.devices().iter().any(|device| {
+            device.identity().eq_ignore_ascii_case(identity) && device.pad_type() == pad_type
+        })
+    });
+    Some(if all_detected {
+        by_type(pad_type)
+    } else {
+        by_pad(first)
+    })
 }
 
 // ------------------------------------------------------------------ this game
@@ -1155,12 +1195,12 @@ impl ControlsModel {
 
     /// The scope in force: a pad that is no longer connected, or not of the tab's type any
     /// more, gives the settings back to every pad of the type.
-    pub fn follow_pads(&mut self, hub: &dyn GamepadHub) {
+    pub fn follow_pads(&mut self, hub: &dyn GamepadHub, bindings: &InputBindings) {
         let PadScope::Pad(identity) = &self.scope else {
             return;
         };
         let still_there = self.tab().pad_type().is_some_and(|pad_type| {
-            pads_of_type(hub, pad_type)
+            pads_of_type(hub, bindings, pad_type)
                 .iter()
                 .any(|(candidate, _)| candidate.eq_ignore_ascii_case(identity))
         });
@@ -1172,15 +1212,23 @@ impl ControlsModel {
     /// The device a capture of the tab listens to: the keyboard, this pad, or any pad of the
     /// type. None for a pad type no connected pad has: there is nothing to press.
     #[must_use]
-    pub fn capture_device(&self, hub: &dyn GamepadHub) -> Option<CaptureDevice> {
+    pub fn capture_device(
+        &self,
+        hub: &dyn GamepadHub,
+        bindings: &InputBindings,
+    ) -> Option<CaptureDevice> {
         match (self.tab(), &self.scope) {
             (PadTab::Keyboard, _) => Some(CaptureDevice::Keyboard),
             (PadTab::Type(_), PadScope::Pad(identity)) => {
                 Some(CaptureDevice::Pad(identity.clone()))
             }
-            (PadTab::Type(pad_type), PadScope::EveryPad) => (!pads_of_type(hub, pad_type)
-                .is_empty())
-            .then_some(CaptureDevice::PadType(pad_type)),
+            (PadTab::Type(pad_type), PadScope::EveryPad) => type_capture(
+                hub,
+                bindings,
+                pad_type,
+                CaptureDevice::PadType,
+                CaptureDevice::Pad,
+            ),
         }
     }
 

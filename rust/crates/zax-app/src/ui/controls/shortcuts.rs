@@ -46,7 +46,7 @@ pub struct ColumnChoice {
 
 /// The choices of the column combo: each pad type, each connected pad after its type.
 #[must_use]
-pub fn column_choices(hub: &dyn GamepadHub) -> Vec<ColumnChoice> {
+pub fn column_choices(hub: &dyn GamepadHub, bindings: &InputBindings) -> Vec<ColumnChoice> {
     let mut choices = Vec::new();
     for pad_type in PadTab::ALL.into_iter().filter_map(PadTab::pad_type) {
         choices.push(ColumnChoice {
@@ -56,7 +56,7 @@ pub fn column_choices(hub: &dyn GamepadHub) -> Vec<ColumnChoice> {
             },
             label: pad_type_name(pad_type),
         });
-        for (identity, name) in pads_of_type(hub, pad_type) {
+        for (identity, name) in pads_of_type(hub, bindings, pad_type) {
             choices.push(ColumnChoice {
                 column: Column {
                     pad_type,
@@ -72,10 +72,14 @@ pub fn column_choices(hub: &dyn GamepadHub) -> Vec<ColumnChoice> {
 /// The column shown before any choice: the type of the pad that plays player one, the first
 /// type of the window without one.
 #[must_use]
-pub fn default_column(pads: &GamepadAssignment, hub: &dyn GamepadHub) -> Column {
+pub fn default_column(
+    pads: &GamepadAssignment,
+    hub: &dyn GamepadHub,
+    bindings: &InputBindings,
+) -> Column {
     let pad_type = (0..PLAYER_COUNT)
         .find_map(|player| pads.device(hub, player))
-        .map_or(PadType::Xbox, zax_platform::input::GamepadDevice::pad_type);
+        .map_or(PadType::Xbox, |device| super::kept_type(bindings, device));
     Column {
         pad_type,
         identity: None,
@@ -88,12 +92,13 @@ pub fn column_in_force(
     chosen: Option<&Column>,
     pads: &GamepadAssignment,
     hub: &dyn GamepadHub,
+    bindings: &InputBindings,
 ) -> Column {
     let Some(chosen) = chosen else {
-        return default_column(pads, hub);
+        return default_column(pads, hub, bindings);
     };
     let there = chosen.identity.as_ref().is_none_or(|identity| {
-        pads_of_type(hub, chosen.pad_type)
+        pads_of_type(hub, bindings, chosen.pad_type)
             .iter()
             .any(|(candidate, _)| candidate.eq_ignore_ascii_case(identity))
     });
@@ -110,12 +115,13 @@ pub fn column_player(
     column: &Column,
     pads: &GamepadAssignment,
     hub: &dyn GamepadHub,
+    bindings: &InputBindings,
 ) -> Option<usize> {
     match &column.identity {
         Some(identity) => pads.player_of(hub, identity),
         None => (0..PLAYER_COUNT).find(|player| {
             pads.device(hub, *player)
-                .is_some_and(|device| device.pad_type() == column.pad_type)
+                .is_some_and(|device| super::kept_type(bindings, device) == column.pad_type)
         }),
     }
 }
