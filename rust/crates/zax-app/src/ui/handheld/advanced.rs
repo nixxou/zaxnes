@@ -32,12 +32,23 @@ use crate::ui::text;
 ///
 /// Adding a setting to the desktop window therefore does not add a console row: a console row is
 /// an owner decision, written down here and placed by a page table.
-pub const ROW_SETTINGS: [SettingId; 119] = [
+pub const ROW_SETTINGS: [SettingId; 129] = [
     SettingId::VideoVSync,
     // Lot SBS (owner request).
     SettingId::VideoSbs3d,
     SettingId::VideoSbs3dStrength,
     SettingId::VideoSbsFamicom3d,
+    // Lot ROB (owner request): the robot's room, on the Picture 2D page.
+    SettingId::VideoRobEnabled,
+    SettingId::VideoRobRoom,
+    SettingId::VideoRobTv,
+    SettingId::VideoRobTvScreen,
+    SettingId::VideoRobRoomLight,
+    SettingId::VideoRobTvLight,
+    SettingId::VideoRobFlashLight,
+    SettingId::VideoRobStemMarker,
+    SettingId::VideoRobInvertTurn,
+    SettingId::VideoRobSpeed,
     SettingId::VideoFrameRate,
     SettingId::VideoSkipFrame,
     SettingId::VideoRenderMethod,

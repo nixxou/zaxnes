@@ -121,10 +121,15 @@ struct ListScroll {
 struct GuideFollow {
     menu: crate::input::hotkey::GuideMenu,
     opens: bool,
-    /// The menu button of the screen: held at the last frame, and pressed since the last
-    /// update.
-    touch_held: bool,
-    touch_pressed: bool,
+    /// The menu button of the screen (the touch pad's).
+    touch: TouchMenu,
+}
+
+/// The menu button of the screen: held at the last frame, and pressed since the last update.
+#[derive(Debug, Clone, Copy, Default)]
+struct TouchMenu {
+    held: bool,
+    pressed: bool,
 }
 
 /// The handheld interface.
@@ -857,7 +862,7 @@ impl HandheldUi {
         }
         // The screen's own menu button opens it at once: it is no pad's Guide, which may be a
         // Hotkey held for a combination and so waits for its release.
-        self.guide.opens |= std::mem::take(&mut self.guide.touch_pressed);
+        self.guide.opens |= std::mem::take(&mut self.guide.touch.pressed);
         // A Guide that opens the menu on its release has no press on this frame.
         if !self.confirming {
             self.open_on_guide(frame.host);
@@ -874,10 +879,10 @@ impl HandheldUi {
     /// The menu button of the screen (the touch pad's, on the web page), held or not: its press
     /// opens the in-game menu at the next update, whatever the pads' Guide does.
     pub const fn set_touch_menu(&mut self, held: bool) {
-        if held && !self.guide.touch_held {
-            self.guide.touch_pressed = true;
+        if held && !self.guide.touch.held {
+            self.guide.touch.pressed = true;
         }
-        self.guide.touch_held = held;
+        self.guide.touch.held = held;
     }
 
     /// Opens the console menu if Guide asked for it on this frame, once.
@@ -1075,8 +1080,15 @@ impl HandheldUi {
             }
         }
         let presses = pointer::presses(&self.zones.borrow(), &input, self.focus_rank.get());
+        // A click on a row of a long list leaves its rows where they are (owner request): the
+        // row clicked stays under the pointer for the click that launches it, where a press
+        // of the pad would bring the list back round its new selection.
+        let kept = pointer::kept_first(&self.zones.borrow(), &input);
         for button in presses {
             self.press(button, frame);
+        }
+        if kept.is_some() {
+            self.scroll.first = kept;
         }
     }
 

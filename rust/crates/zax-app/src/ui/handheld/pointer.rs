@@ -210,6 +210,29 @@ pub fn presses(zones: &[Zone], pointer: &PointerInput, focus: Option<usize>) -> 
     out
 }
 
+/// The first row a list keeps showing after a click on one of its rows other than the
+/// selected one (owner request): the row clicked stays under the pointer for the click that
+/// accepts it, instead of the list jumping to put it in the middle. None when the click is
+/// not such a row, or the list has no scrollbar (every row shown): the list then follows its
+/// selection as the pad moves it.
+#[must_use]
+pub fn kept_first(zones: &[Zone], pointer: &PointerInput) -> Option<usize> {
+    if !pointer.clicked {
+        return None;
+    }
+    let hit = zones
+        .iter()
+        .rev()
+        .find(|zone| zone.contains(pointer.position))?;
+    if !matches!(hit.action, ZoneAction::Row { selected: false, .. }) {
+        return None;
+    }
+    zones.iter().find_map(|zone| match zone.action {
+        ZoneAction::Scrollbar { first, .. } => Some(first),
+        _ => None,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -311,6 +334,36 @@ mod tests {
         assert_eq!(Some(0), scrolled_first(&bar, 100.0));
         assert_eq!(Some(40), scrolled_first(&bar, 500.0));
         assert_eq!(Some(20), scrolled_first(&bar, 300.0));
+    }
+
+    /// Owner request: in a long list, a click on a row leaves the rows where they are, so the
+    /// row clicked stays under the pointer for the click that launches it.
+    #[test]
+    fn a_click_on_a_row_of_a_long_list_keeps_the_rows_in_place() {
+        let bar = Zone {
+            min: [0.0, 100.0],
+            max: [8.0, 500.0],
+            action: ZoneAction::Scrollbar {
+                first: 10,
+                rows: 3,
+                total: 50,
+            },
+        };
+        let zones = [
+            bar,
+            ranked(0, 10, false),
+            ranked(1, 11, true),
+            ranked(2, 12, false),
+        ];
+        // A row other than the selected one: the window stays at its first row.
+        assert_eq!(Some(10), kept_first(&zones, &click(10.0, 185.0)));
+        // The selected row (accepted), the scrollbar, nothing: the list follows the selection.
+        assert_eq!(None, kept_first(&zones, &click(10.0, 145.0)));
+        assert_eq!(None, kept_first(&zones, &click(4.0, 300.0)));
+        assert_eq!(None, kept_first(&zones, &click(10.0, 50.0)));
+        assert_eq!(None, kept_first(&zones, &PointerInput::default()));
+        // A list shorter than the screen has no scrollbar and nothing to keep.
+        assert_eq!(None, kept_first(&zones[1..], &click(10.0, 185.0)));
     }
 
     #[test]
