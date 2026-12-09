@@ -15,7 +15,23 @@ pub struct KnownCode {
 }
 
 /// The lists, by data CRC of the game's ROM image: (CRC, the file's text).
-const LISTS: &[(u32, &str)] = &[];
+const LISTS: &[(u32, &str)] = &[
+    // Dragon Ball Z: Gekitou Tenkaichi Budoukai.
+    (
+        0x19E8_1461,
+        include_str!("../data/barcodes/dragon_ball_z_datach.tsv"),
+    ),
+    // SD Gundam: Gundam Wars.
+    (
+        0x0BE0_A328,
+        include_str!("../data/barcodes/sd_gundam_wars_datach.tsv"),
+    ),
+    // Ultraman Club: Supokon Fight!!
+    (
+        0x5B45_7641,
+        include_str!("../data/barcodes/ultraman_club_datach.tsv"),
+    ),
+];
 
 /// Reads one list: the lines that hold a code, the comments and blank lines left out.
 #[must_use]
@@ -61,9 +77,16 @@ mod tests {
     }
 
     #[test]
-    fn every_bundled_list_reads() {
+    fn every_bundled_list_reads_whole() {
         for (crc, text) in LISTS {
-            assert!(!parse(text).is_empty(), "{crc:08X}");
+            let lines = text
+                .lines()
+                .filter(|line| !line.trim().is_empty() && !line.starts_with('#'))
+                .count();
+            assert_eq!(lines, parse(text).len(), "{crc:08X}: a line is not a code");
         }
+        assert_eq!(36, known(0x19E8_1461).len());
+        assert_eq!(76, known(0x0BE0_A328).len());
+        assert_eq!(38, known(0x5B45_7641).len());
     }
 }
