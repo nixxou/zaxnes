@@ -111,6 +111,7 @@ pub(crate) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
             let keyboard_look = KeyboardLook {
                 palette: &palette,
                 hotkey: &hotkey,
+                iso: None,
             };
             clicked = clicked.take().or(draw_keyboard(
                 ui,
@@ -1437,6 +1438,8 @@ const fn modifier_of(key: Key) -> Option<(ModifierKey, Side)> {
 struct KeyboardLook<'a> {
     palette: &'a Palette,
     hotkey: &'a str,
+    /// The layout drawn: ISO or ANSI; none: the system's.
+    iso: Option<bool>,
 }
 
 /// The keyboard; a click on a key keeps its lines listed under it (`pinned`), a click on one
@@ -1449,7 +1452,11 @@ fn draw_keyboard(
     colours: KeyboardLook<'_>,
     pinned: &mut Option<i32>,
 ) -> Option<Source> {
-    let KeyboardLook { palette, hotkey } = colours;
+    let KeyboardLook {
+        palette,
+        hotkey,
+        iso,
+    } = colours;
     let down = |key: Key| {
         frame
             .keyboard
@@ -1480,7 +1487,7 @@ fn draw_keyboard(
     let unit = (ui.content_region_avail()[0] / 23.0).clamp(30.0, 52.0);
     let key_height = 4.0 * line_height + 6.0;
     let origin = ui.cursor_screen_pos();
-    let rows = keyboard_rows(iso_keyboard());
+    let rows = keyboard_rows(iso.unwrap_or_else(iso_keyboard));
     #[allow(clippy::cast_precision_loss)] // six rows
     let height = rows.len() as f32 * (key_height + 4.0);
     ui.dummy([unit * 23.0, height]);
@@ -1881,5 +1888,129 @@ pub(crate) fn draw_console(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
     }
     if let Some(source) = clicked {
         model.reveal(source);
+    }
+}
+
+// ------------------------------------------------------------------ the gallery
+
+/// One picture of the Visualiser, drawn alone with the global bindings (`--ui-shots` with the
+/// Visualiser's plan: the owner reviews each picture).
+pub(crate) fn draw_gallery(
+    ui: &Ui,
+    frame: &mut UiFrame<'_>,
+    item: crate::ui::controls::GalleryItem,
+) {
+    use crate::ui::controls::GalleryItem;
+    let global = GameContext {
+        keyboard_plays_player_one: true,
+        ..GameContext::default()
+    };
+    let hotkey = assignment_view::hotkey_name(frame.input.bindings().hotkey_button());
+    match item {
+        GalleryItem::Pad(pad_type) => {
+            let view = PadView {
+                column: Column {
+                    pad_type,
+                    identity: None,
+                },
+                player: Some(0),
+                standard: pad_type != PadType::Unmapped,
+                sdl: pad_type != PadType::WiiRemote,
+                stored_type: pad_type,
+                shakes: false,
+            };
+            let lines = assignment_view::pad(frame.input.bindings(), &view, &global);
+            let palette = Palette::of_devices([&lines]);
+            ui.text(crate::ui::controls::pad_type_name(pad_type));
+            draw_legend(ui, &palette, &hotkey);
+            let look = Look {
+                palette: &palette,
+                active: Modifiers::default(),
+                hotkey: &hotkey,
+            };
+            let _ = draw_pad(ui, frame, &view, &lines, look, false);
+        }
+        GalleryItem::Keyboard { iso } => {
+            let lines = assignment_view::keyboard(frame.input.bindings(), &global);
+            let palette = Palette::of_devices([&lines]);
+            draw_legend(ui, &palette, &hotkey);
+            let look = KeyboardLook {
+                palette: &palette,
+                hotkey: &hotkey,
+                iso: Some(iso),
+            };
+            let _ = draw_keyboard(ui, frame, &lines, look, &mut None);
+        }
+        GalleryItem::Mouse => {
+            // A game with a Zapper on port 2, aimed with the pointer.
+            let game = GameContext {
+                in_game: true,
+                zapper_ports: [false, true],
+                port_taken: [false, true],
+                ..global
+            };
+            let lines = assignment_view::mouse(frame.input.bindings(), &game, &MouseView::System);
+            let palette = Palette::of_devices([&lines]);
+            let look = Look {
+                palette: &palette,
+                active: Modifiers::default(),
+                hotkey: &hotkey,
+            };
+            let _ = draw_mouse(ui, frame, &game, &MouseView::System, look);
+        }
+        GalleryItem::NesPad => {
+            let bindings = frame.input.bindings();
+            let keyboard = assignment_view::keyboard(bindings, &global);
+            let view = PadView {
+                column: Column {
+                    pad_type: PadType::Xbox,
+                    identity: None,
+                },
+                player: Some(0),
+                standard: true,
+                sdl: true,
+                stored_type: PadType::Xbox,
+                shakes: false,
+            };
+            let pad = assignment_view::pad(bindings, &view, &global);
+            let spots = pad_spots(PadType::Xbox);
+            let key_label = |control: PhysicalControl| {
+                Key::from_code(control.code)
+                    .and_then(Key::printed_text)
+                    .unwrap_or_else(|| labels::of(control))
+            };
+            let pad_label = |control: PhysicalControl| pad_control_name(&spots, control);
+            let devices = [
+                assignment_view::ConsoleDevice {
+                    name: strings::get("assign.tab.keyboard"),
+                    lines: &keyboard,
+                    label: &key_label,
+                },
+                assignment_view::ConsoleDevice {
+                    name: crate::ui::controls::pad_type_name(PadType::Xbox),
+                    lines: &pad,
+                    label: &pad_label,
+                },
+            ];
+            let console = assignment_view::console_view(&devices, 2);
+            let lines = &console.players[0].1;
+            let palette = Palette::of_devices([lines]);
+            ui.text(strings::format(&strings::get("assign.console.pad"), &["1"]));
+            draw_legend(ui, &palette, &hotkey);
+            let look = Look {
+                palette: &palette,
+                active: Modifiers::default(),
+                hotkey: &hotkey,
+            };
+            let _ = draw_device(
+                ui,
+                &nes_spots(),
+                lines,
+                look,
+                &|_| 0.0,
+                None,
+                &draw_nes_body,
+            );
+        }
     }
 }

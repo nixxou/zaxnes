@@ -929,6 +929,22 @@ pub fn raw_button_names(buttons: u8) -> Vec<String> {
 
 // ------------------------------------------------------------------ the model
 
+/// One picture of the Visualiser drawn alone, for `--ui-shots` (the owner's review).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GalleryItem {
+    /// A pad of this type.
+    Pad(PadType),
+    /// The keyboard, ISO or ANSI.
+    Keyboard {
+        /// ISO (the European keyboards) rather than ANSI.
+        iso: bool,
+    },
+    /// The system pointer.
+    Mouse,
+    /// The console's side: player one's NES pad.
+    NesPad,
+}
+
 /// How many frames the place the "Visualiser" section sent the player to stays highlighted.
 const REVEAL_FRAMES: u32 = 150;
 
@@ -1033,6 +1049,8 @@ pub struct ControlsModel {
     pub from_assignments: bool,
     /// Which Visualiser the player came from: the devices' or the console's.
     pub back_section: ControlsSection,
+    /// The capture aid of `--ui-shots`: one picture of the Visualiser drawn alone.
+    pub gallery: Option<GalleryItem>,
     /// The pad whose column the shortcuts show; none: the pad of player one.
     pub shortcut_column: Option<Column>,
     /// The pad signature being created or edited in the "Advanced" area.

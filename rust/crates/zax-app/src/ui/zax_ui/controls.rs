@@ -144,7 +144,13 @@ impl ZaxUi {
                     ControlsSection::Pads => draw_pads(ui, model, frame),
                     ControlsSection::Accessories => accessories::draw(ui, model, frame),
                     ControlsSection::Shortcuts => shortcuts::draw(ui, model, frame),
-                    ControlsSection::Assignments => assignments::draw(ui, model, frame),
+                    ControlsSection::Assignments => {
+                        if let Some(item) = model.gallery {
+                            assignments::draw_gallery(ui, frame, item);
+                        } else {
+                            assignments::draw(ui, model, frame);
+                        }
+                    }
                     ControlsSection::Console => assignments::draw_console(ui, model, frame),
                 }
                 model.reveal_tick();

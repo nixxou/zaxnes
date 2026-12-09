@@ -4,11 +4,12 @@
 
 use std::path::PathBuf;
 
-use super::controls::ControlsSection;
+use super::controls::{ControlsSection, GalleryItem};
 use super::handheld::{HandheldUi, Screen as HandheldScreen};
 use super::options::OptionsTab;
 use super::text;
 use super::zax_ui::ZaxUi;
+use zax_platform::input::PadType;
 
 /// Frames a screen is drawn before it is photographed, so menus and tabs have opened.
 pub const SETTLE_FRAMES: usize = 4;
@@ -36,6 +37,8 @@ enum Screen {
     Menu(u8),
     /// A screen of the handheld interface.
     Handheld(HandheldScreen),
+    /// One picture of the Visualiser drawn alone.
+    Gallery(GalleryItem),
 }
 
 const DESKTOP_PLAN: [(&str, Screen); 25] = [
@@ -117,6 +120,56 @@ const HANDHELD_PLAN: [(&str, Screen); 11] = [
     ),
 ];
 
+/// The Visualiser's pictures, each alone with the global bindings: chosen with the environment
+/// variable `ZAXNES_SHOTS_PLAN=visualiser` (the owner's review, 2026-12-09).
+const VISUALISER_PLAN: [(&str, Screen); 12] = [
+    (
+        "visualiser-xbox",
+        Screen::Gallery(GalleryItem::Pad(PadType::Xbox)),
+    ),
+    (
+        "visualiser-playstation",
+        Screen::Gallery(GalleryItem::Pad(PadType::PlayStation)),
+    ),
+    (
+        "visualiser-nintendo",
+        Screen::Gallery(GalleryItem::Pad(PadType::Nintendo)),
+    ),
+    (
+        "visualiser-wii-remote",
+        Screen::Gallery(GalleryItem::Pad(PadType::WiiRemote)),
+    ),
+    (
+        "visualiser-generique",
+        Screen::Gallery(GalleryItem::Pad(PadType::Generic)),
+    ),
+    (
+        "visualiser-sans-mapping",
+        Screen::Gallery(GalleryItem::Pad(PadType::Unmapped)),
+    ),
+    (
+        "visualiser-console-portable",
+        Screen::Gallery(GalleryItem::Pad(PadType::Handheld)),
+    ),
+    (
+        "visualiser-clavier-iso",
+        Screen::Gallery(GalleryItem::Keyboard { iso: true }),
+    ),
+    (
+        "visualiser-clavier-ansi",
+        Screen::Gallery(GalleryItem::Keyboard { iso: false }),
+    ),
+    ("visualiser-souris", Screen::Gallery(GalleryItem::Mouse)),
+    (
+        "visualiser-console-manette-nes",
+        Screen::Gallery(GalleryItem::NesPad),
+    ),
+    (
+        "visualiser-console-section",
+        Screen::Controls(ControlsSection::Console),
+    ),
+];
+
 /// What a frame of the plan asks of the application.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ShotStep {
@@ -147,6 +200,8 @@ impl UiShots {
         Ok(Self {
             plan: if handheld {
                 &HANDHELD_PLAN
+            } else if std::env::var("ZAXNES_SHOTS_PLAN").is_ok_and(|plan| plan == "visualiser") {
+                &VISUALISER_PLAN
             } else {
                 &DESKTOP_PLAN
             },
@@ -193,6 +248,7 @@ impl UiShots {
 fn arrange(ui: &mut ZaxUi, screen: Screen) {
     ui.state.close_all();
     ui.force_open_menu = None;
+    ui.controls.gallery = None;
     match screen {
         // The welcome screen is what shows with nothing open, and only the handheld interface
         // can show its own screens.
@@ -208,6 +264,10 @@ fn arrange(ui: &mut ZaxUi, screen: Screen) {
             ui.force_options_tab = Some(OptionsTab::Achievements);
         }
         Screen::Controls(section) => ui.open_controls_on(section),
+        Screen::Gallery(item) => {
+            ui.open_controls_on(ControlsSection::Assignments);
+            ui.controls.gallery = Some(item);
+        }
         Screen::ProfileChooser => ui.open_profile_chooser_for_capture(),
         Screen::About => ui.state.about = true,
         Screen::AchievementList => ui.state.achievements = true,
