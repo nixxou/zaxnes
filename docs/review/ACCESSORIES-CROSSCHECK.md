@@ -57,6 +57,47 @@ bit, and the event code that speeds the runner up on each press (`$E645`: `LDA $
 / BEQ / INC $7F`) counts that bit: **D1 is Run**, as nesdev and MAME say. MesenCE's
 `KonamiHyperShot.h` puts Jump on D1.
 
+## Follow-up, same day: what was changed and added
+
+Applied (commit `b2adcac9`):
+
+- **A1** Arkanoid knob 84-244, centre 164 (MesenCE, NesHawk).
+- **M1** Super NES mouse: MesenCE's sensitivity tables, direction bits kept from the last move.
+- **P2** Family Trainer: every row whose `$4016` line is low is read, ORed (MesenCE).
+- **Z1** Zapper: light seen only up to 20 lines below the aim, **under Fidelite+ only** (the
+  default keeps REQ-CORE-062 / AMD-021 R2-006, which the owner validated).
+
+Left open: **P1** (side numbering, to settle on the Power Pad test cartridge) and **MIC1**
+(MesenCE pulses the Famicom microphone one frame in three; no game was found to need it).
+
+Added, every protocol from MesenCE unless said:
+
+| Accessory | Games (nes20db) | Where in the app | Source check |
+|---|---|---|---|
+| Konami Hyper Shot | 7 | own tab | nesdev + MAME + Hyper Sports' code (MesenCE swaps Run/Jump) |
+| Coconuts pachinko | 6 | Arkanoid paddle tab (owner: no tab of its own); lever on R2's depth or on the paddle's knob | MesenCE + MAME agree (0-99, inverted, MSB first after the pad byte) |
+| Party Tap | 5 | "Other controllers" tab | MesenCE only |
+| Exciting Boxing | 1 | "Other controllers" tab | MesenCE only |
+| Jissen Mahjong | 6 | "Other controllers" tab | MesenCE only |
+| Karaoke Studio microphone (mapper 188) | 2 | none: the Famicom microphone's sources drive it, the game counts as a microphone game | MesenCE (`BandaiMicrophone`, level on one frame in two) |
+| Oeka Kids tablet | 2 | a box in the mouse's tab; pen on the pointer through the camera, touch below line 48, left button | MesenCE (BizHawk has the same scaling) |
+| ASCII Turbo File | 42 | none: plugged by the database, `<rom>.turbofile` | MesenCE |
+| IGS Battle Box | 9 | none: plugged by the database, `<rom>.battlebox` | MesenCE |
+
+None of these was played on a real game image in this session: core tests reproduce the
+reference's register behaviour, app tests cover the bindings and the shortcut moves.
+
+Not done, and why:
+
+- **Hori Track** (trackball): no image in nes20db 2021 names it; would be a box in the mouse's
+  tab.
+- **Subor keyboard + mouse, Family BASIC keyboard, data recorder, Doremikko, PEC-586**: they
+  need a keyboard passthrough and a tape UI, a lot of their own.
+- **Barcode Battler, Datach**: a barcode entry UI.
+- **Pokkun Moguraa, Top Rider, Double-Fisted, RacerMate, U-Force, Miracle Piano, City
+  Patrolman, Excalibor, ABL Pinball, Golden Nugget**: MesenCE does not support them ("not
+  supported yet"); no reference to check against.
+
 ## Leads (also in FIDELITY-LEADS.md)
 
 - **Z1** Zapper light window: MesenCE sees light only up to 20 lines below the aim after the beam
