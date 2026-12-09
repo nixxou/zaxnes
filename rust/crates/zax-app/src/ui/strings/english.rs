@@ -844,7 +844,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("controls.rob.per_game", "Chosen per game in \"This game\"."),
     ("controls.rob.room", "Its room"),
     ("controls.rob.help", "Over the robot: drag to turn around it, wheel to come closer; the glove picks up a fallen gyro or block and puts it back."),
-    ("setting.video.rob_invert_turn", "R.O.B.: invert left/right of its view"),
+    ("setting.video.rob_invert_turn", "R.O.B.: invert left/right of its arm"),
     ("handheld.menu.robot_camera", "Camera controls"),
     ("handheld.menu.robot_camera.game", "< Game >"),
     ("handheld.menu.robot_camera.robot", "< R.O.B. >"),
@@ -1182,7 +1182,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ),
     (
         "detail.video.rob_invert_turn",
-        "Turns the robot's view the other way for the same gesture: a drag or a rotation to the left goes right, and the reverse. Up, down and the zoom do not change.",
+        "The arm turns the other way for the same command: left goes right and right goes left. The spinner, the trays and the holders move to the other side with it, so the game still finds them. The view does not change.",
     ),
     (
         "detail.video.rob_speed",

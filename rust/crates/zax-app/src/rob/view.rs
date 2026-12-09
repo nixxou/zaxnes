@@ -214,13 +214,22 @@ struct Scene<'a> {
     targets: Vec<(Held, [f32; 3])>,
     /// Where on the table the stem marker is drawn, when it shows.
     marker: Option<[f32; 3]>,
+    /// The robot and its table as they stand, or reflected left for right
+    /// (`RoomOptions::invert_turn`).
+    mirror: Affine,
 }
 
 impl Scene<'_> {
     fn add(&mut self, world: &Affine, path: &str, lit: bool) {
         if let Some(surfaces) = self.model.surfaces(path) {
-            add_surfaces(&mut self.items, self.camera, world, surfaces, lit);
+            let world = self.mirror.then(world);
+            add_surfaces(&mut self.items, self.camera, &world, surfaces, lit);
         }
+    }
+
+    /// What the hand can pick up at `point` of the robot's table.
+    fn target(&mut self, held: Held, point: [f32; 3]) {
+        self.targets.push((held, self.mirror.point(point)));
     }
 
     /// The robot posed as `robot` stands; returns where its arms hold things.
@@ -307,7 +316,7 @@ impl Scene<'_> {
             let world = if *held == Some(index) {
                 let hanging = held_at.then(&Affine::translation(0.0, HELD_GYRO_DROP, 0.0));
                 if view.show_stem_marker && view.options.stem_marker && (view.clock * MARKER_BLINKS * 2.0).floor() % 2.0 < 1.0 {
-                    let stem = hanging.origin();
+                    let stem = self.mirror.point(hanging.origin());
                     self.marker = Some([stem[0], 0.0005, stem[2]]);
                 }
                 hanging.then(&spin)
@@ -316,7 +325,7 @@ impl Scene<'_> {
                     continue;
                 }
                 let place = fallen_gyro(gyro.column, index);
-                self.targets.push((Held::Gyro(index), place.origin()));
+                self.target(Held::Gyro(index), place.origin());
                 place
             } else {
                 let position = stand_of_gyro(gyro.column);
@@ -361,7 +370,7 @@ impl Scene<'_> {
                 continue;
             }
             let place = fallen_block(index);
-            self.targets.push((Held::Block(*block), place.origin()));
+            self.target(Held::Block(*block), place.origin());
             self.add(&place, block_path(*block), false);
         }
     }
@@ -465,6 +474,7 @@ impl RobotView {
             items: Vec::with_capacity(16_384),
             targets: Vec::new(),
             marker: None,
+            mirror: self.mirror(),
         };
         let robot = rob.robot();
         let held_at = scene.add_robot(robot);
@@ -495,14 +505,25 @@ impl RobotView {
         self.options = options;
     }
 
-    /// Right drag turns around the robot, the wheel comes closer.
     /// Turns the view around the robot as the game's camera turns for a drag: `right` and `up`
     /// pixels, 0.1 degree each (REQ-INP-091's rate).
     pub fn orbit(&mut self, right: f32, up: f32) {
         let step = 0.1_f32.to_radians();
-        let right = if self.options.invert_turn { -right } else { right };
         self.yaw -= right * step;
         self.pitch = (self.pitch - up * step).clamp(0.05, 1.45);
+    }
+
+    /// The robot and its table reflected left for right when its arm's left and right are
+    /// inverted (owner request): the robot faces +x, its left and right lie along z, its axis
+    /// at z = 0. The arm then turns the other way for the same command, and the spinner, the
+    /// trays, the holders and what stands on them go to the other side with it, so the game
+    /// finds them where its commands send the arm. The room, the television and the view stay.
+    fn mirror(&self) -> Affine {
+        if self.options.invert_turn {
+            Affine([[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, -1.0, 0.0]])
+        } else {
+            Affine::IDENTITY
+        }
     }
 
     /// Comes closer (`notches` > 0) or goes back, as the wheel and a pinch zoom the game.
@@ -587,7 +608,9 @@ impl RobotView {
                         .map(|(held, _)| *held);
                 }
                 Some(held) => {
-                    let column = (0..5).find(|&column| near(stand_point(rob, column)));
+                    let mirror = self.mirror();
+                    let column = (0..5)
+                        .find(|&column| near(mirror.point(stand_point(rob, column))));
                     let placed = column.is_some_and(|column| match held {
                         Held::Gyro(index) => rob.robot_mut().put_gyro_back(index, column),
                         Held::Block(block) => rob.robot_mut().put_block_back(block, column),
@@ -1357,6 +1380,34 @@ mod tests {
                 "panel {width}x700, {count} triangles: {ms:.2} ms a frame ({scene:.2} ms the scene)"
             );
         }
+    }
+
+    /// Owner request: with left and right of the arm inverted, the robot and its table are
+    /// reflected along z (the spinner goes to the other side, and so do the pickable gyros),
+    /// while the view's own rotation keeps its direction.
+    #[test]
+    fn the_inverted_arm_reflects_the_robot_and_its_table_not_the_view() {
+        let rob = Rob::new(Accessory::gyromite());
+        let mut view = RobotView::default();
+        let panel = Panel {
+            min: [0.0, 0.0],
+            max: [640.0, 480.0],
+        };
+        let spinner = stand_point(&rob, 0);
+        assert!(spinner[2].abs() > 0.05, "the spinner stands off the robot's axis");
+        assert_eq!(spinner, view.mirror().point(spinner));
+        let (plain, _) = view.scene(&rob, Model::get(), &view.camera(panel));
+        view.set_options(RoomOptions {
+            invert_turn: true,
+            ..RoomOptions::default()
+        });
+        let mirrored = view.mirror().point(spinner);
+        assert_eq!([spinner[0], spinner[1], -spinner[2]], mirrored);
+        let (reflected, _) = view.scene(&rob, Model::get(), &view.camera(panel));
+        assert_eq!(plain.len(), reflected.len());
+        let yaw = view.yaw;
+        view.orbit(10.0, 0.0);
+        assert!(view.yaw < yaw, "a drag to the right turns the view as without the option");
     }
 
     /// A held gyro lowered over a column lands dead centre on that column's stand (spinner cup,

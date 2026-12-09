@@ -569,7 +569,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("controls.rob.per_game", "Se choisit par jeu dans « Ce jeu »."),
     ("controls.rob.room", "Sa pièce"),
     ("controls.rob.help", "Sur le robot : glisser pour tourner autour, molette pour s'approcher ; le gant ramasse une toupie ou un bloc tombé et le repose."),
-    ("setting.video.rob_invert_turn", "R.O.B. : inverser gauche/droite de sa vue"),
+    ("setting.video.rob_invert_turn", "R.O.B. : inverser gauche/droite de son bras"),
     ("handheld.menu.robot_camera", "Commandes de caméra"),
     ("handheld.menu.robot_camera.game", "< Jeu >"),
     ("handheld.menu.robot_camera.robot", "< R.O.B. >"),
@@ -1131,7 +1131,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ),
     (
         "detail.video.rob_invert_turn",
-        "Fait tourner la vue du robot dans l'autre sens pour le même geste : un glisser ou une rotation vers la gauche va à droite, et inversement. Haut, bas et zoom ne changent pas.",
+        "Le bras tourne dans l'autre sens pour la même commande : gauche va à droite et droite à gauche. Le lanceur, les plateaux et les supports passent de l'autre côté avec lui, pour que le jeu les retrouve. La vue ne change pas.",
     ),
     (
         "detail.video.rob_speed",
