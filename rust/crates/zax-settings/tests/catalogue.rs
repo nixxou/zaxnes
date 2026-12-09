@@ -147,6 +147,9 @@ fn the_enumeration_covers_the_tables_and_names_its_additions() {
             "emu.vs_dip_6",
             "emu.vs_dip_7",
             "emu.vs_dip_8",
+            // Lot BARCODE: the reader's camera.
+            "input.barcode_camera",
+            "input.barcode_camera_device",
             "input.touch_extra",
             "input.touch_haptic_buttons",
             "input.touch_haptic_dpad",

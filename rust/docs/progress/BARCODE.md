@@ -31,4 +31,9 @@ Barcode Battler II on the Famicom expansion port (Barcode World, NES 2.0 expansi
 5. [x] UI: overlay (keypad, keyboard, random EAN-13, known codes on the right), shortcut to open.
 6. [x] UI: Accessories tab "Barcode reader": entry or camera (camera = step 8).
 7. [~] Known codes files per game: DBZ, SD Gundam, Ultraman from retrostuff (no names on the pages); unverified, no Datach ROM on this machine.
-8. [ ] Camera: needs two crates (capture, barcode decoding): owner approval of the downloads.
+8. [~] Camera (owner approved nokhwa + rxing, 2026-12-10), feature `camera`: `barcode_camera.rs`
+   (thread, preview, EAN-13/8 read, same card ignored 2.5 s), settings `input.barcode_camera` and
+   `input.barcode_camera_device`, choice in Accessories, preview in the reader window. To do:
+   owner test with a real card, add `camera` to the packaging scripts.
+9. [ ] Android (system camera) and web (`getUserMedia`, asked only when the camera mode is
+   chosen; dropped if the browser cannot) - owner idea 2026-12-10.

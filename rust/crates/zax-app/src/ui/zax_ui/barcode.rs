@@ -1,7 +1,8 @@
 //! The barcode reader's window (lot BARCODE, owner request 2026-12-09): the code typed on the
 //! keyboard or on the keypad drawn here, a random EAN-13, and beside it, on the right, the known
 //! cards of the game when their codes were published. Ctrl+B opens it; a code is swiped with
-//! Enter or the "Swipe" button.
+//! Enter or the "Swipe" button. With the camera chosen in the accessories (step 8), the window
+//! shows what it sees, and a card it reads is swiped as a typed one.
 
 use imgui::{Condition, InputTextFlags, Ui, WindowFlags};
 
@@ -21,6 +22,10 @@ const KEYPAD: [[&str; 3]; 4] = [
 /// The size of a key of the keypad.
 const KEY_SIZE: [f32; 2] = [56.0, 44.0];
 
+/// The width of the camera's picture in the window.
+#[cfg(feature = "camera")]
+const PREVIEW_WIDTH: f32 = 360.0;
+
 /// The fields of the window.
 #[derive(Debug, Default)]
 pub(super) struct BarcodeWindow {
@@ -38,6 +43,27 @@ pub(super) struct BarcodeWindow {
     focus: bool,
     /// The filter of the known cards.
     filter: String,
+    /// The camera that reads the cards, while the window is open in the camera mode.
+    #[cfg(feature = "camera")]
+    camera: Option<crate::barcode_camera::CameraReader>,
+    /// What the camera is doing, for the window.
+    #[cfg(feature = "camera")]
+    camera_status: CameraStatus,
+    /// The size of the camera's picture last sent to the renderer.
+    #[cfg(feature = "camera")]
+    preview: Option<[f32; 2]>,
+    /// The pictures to send to the renderer.
+    pictures: Vec<zax_platform::ui_image::PictureUpdate>,
+}
+
+/// What the camera is doing.
+#[cfg(feature = "camera")]
+#[derive(Debug, Default)]
+enum CameraStatus {
+    #[default]
+    Opening,
+    Live([u32; 2]),
+    Failed(String),
 }
 
 impl BarcodeWindow {
@@ -62,6 +88,112 @@ impl BarcodeWindow {
             *digit = value;
         }
         zax_nes::barcode::ean13_from(digits)
+    }
+
+    /// Closes the camera, and forgets its picture.
+    pub(super) fn release_camera(&mut self) {
+        #[cfg(feature = "camera")]
+        {
+            self.camera = None;
+            if self.preview.take().is_some() {
+                self.pictures.push(zax_platform::ui_image::PictureUpdate {
+                    id: crate::barcode_camera::PREVIEW_PICTURE_ID,
+                    picture: None,
+                });
+            }
+        }
+    }
+
+    /// The pictures to send to the renderer since the last call.
+    pub(super) fn take_pictures(&mut self) -> Vec<zax_platform::ui_image::PictureUpdate> {
+        std::mem::take(&mut self.pictures)
+    }
+
+    /// The camera's part of the window, in the camera mode: opens the chosen camera, shows
+    /// what it sees, and swipes each card it reads.
+    #[cfg(feature = "camera")]
+    fn draw_camera(&mut self, ui: &Ui, host: &mut AppHost, reads: bool) {
+        use crate::barcode_camera::{chosen_device, CameraEvent, CameraReader};
+        use zax_settings::catalogue::SettingId;
+        let settings = host.settings();
+        if !settings.get(SettingId::InputBarcodeCamera).as_bool() {
+            self.release_camera();
+            return;
+        }
+        let named = settings
+            .get(SettingId::InputBarcodeCameraDevice)
+            .as_text()
+            .to_owned();
+        let Some(device) = chosen_device(&named) else {
+            self.release_camera();
+            ui.text_colored([1.0, 0.6, 0.3, 1.0], strings::get("barcode.camera.none"));
+            return;
+        };
+        if self
+            .camera
+            .as_ref()
+            .is_none_or(|reader| reader.name != device.name)
+        {
+            self.release_camera();
+            self.camera = Some(CameraReader::start(&device));
+            self.camera_status = CameraStatus::Opening;
+        }
+        let events = self
+            .camera
+            .as_ref()
+            .map(CameraReader::poll)
+            .unwrap_or_default();
+        for event in events {
+            match event {
+                CameraEvent::Opened { width, height } => {
+                    self.camera_status = CameraStatus::Live([width, height]);
+                }
+                CameraEvent::Preview(picture) => {
+                    // Picture sides: far below 2^24, exact as f32.
+                    #[allow(clippy::cast_precision_loss)]
+                    let size = [picture.width as f32, picture.height as f32];
+                    self.preview = Some(size);
+                    self.pictures.push(zax_platform::ui_image::PictureUpdate {
+                        id: crate::barcode_camera::PREVIEW_PICTURE_ID,
+                        picture: Some(picture),
+                    });
+                }
+                CameraEvent::Code(code) => {
+                    let taken = reads && host.swipe_barcode(&code);
+                    self.digits.clone_from(&code);
+                    self.last = Some((code, taken));
+                }
+                CameraEvent::Failed(error) => self.camera_status = CameraStatus::Failed(error),
+            }
+        }
+        match &self.camera_status {
+            CameraStatus::Opening => ui.text_disabled(strings::format(
+                &strings::get("barcode.camera.opening"),
+                &[&device.name],
+            )),
+            CameraStatus::Live([width, height]) => ui.text_disabled(strings::format(
+                &strings::get("barcode.camera.live"),
+                &[&device.name, &width.to_string(), &height.to_string()],
+            )),
+            CameraStatus::Failed(error) => ui.text_colored(
+                [1.0, 0.6, 0.3, 1.0],
+                strings::format(
+                    &strings::get("barcode.camera.failed"),
+                    &[&device.name, error],
+                ),
+            ),
+        }
+        if let Some([width, height]) = self.preview {
+            let shown = PREVIEW_WIDTH;
+            let size = [shown, shown * height / width.max(1.0)];
+            imgui::Image::new(
+                imgui::TextureId::new(crate::barcode_camera::PREVIEW_PICTURE_ID),
+                size,
+            )
+            .build(ui);
+        }
+        ui.text_disabled(strings::get("barcode.camera.hint"));
+        ui.separator();
     }
 
     fn known_of(&mut self, host: &AppHost) -> &[KnownCode] {
@@ -114,6 +246,8 @@ impl ZaxUi {
             if !reads {
                 ui.text_colored([1.0, 0.6, 0.3, 1.0], strings::get("barcode.no_reader"));
             }
+            #[cfg(feature = "camera")]
+            window.draw_camera(ui, host, reads);
             // The code, typed on the keyboard or on the keypad below.
             if window.focus {
                 ui.set_keyboard_focus_here();

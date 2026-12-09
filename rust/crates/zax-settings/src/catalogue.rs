@@ -106,6 +106,10 @@ setting_ids! {
     UiHideCursorFullscreen => "ui.hide_cursor_fullscreen",
     // Its secondary option: the pointer shows while it moves, except in a light gun game.
     UiHideCursorShowOnMove => "ui.hide_cursor_show_on_move",
+    // Lot BARCODE (owner request, 2026-12-10): the barcode reader reads the cards through a
+    // camera, the one named by the second key (its name as the system gives it).
+    InputBarcodeCamera => "input.barcode_camera",
+    InputBarcodeCameraDevice => "input.barcode_camera_device",
     CameraFov => "camera.fov",
     CameraLocalCam => "camera.local_cam",
     CameraSmoothTime => "camera.smooth_time",

@@ -581,6 +581,30 @@ fn video_scaling(out: &mut Vec<SettingDescriptor>) {
         .with_domain(Domain::switch())
         .with_label("Except while it moves"),
     );
+    // Lot BARCODE: the cards read through a camera, and which one.
+    out.push(
+        SettingDescriptor::new(
+            SettingId::InputBarcodeCamera,
+            SettingKind::Bool,
+            SettingValue::Bool(false),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Input,
+        )
+        .with_domain(Domain::switch())
+        .with_label("Barcode reader: camera"),
+    );
+    out.push(
+        SettingDescriptor::new(
+            SettingId::InputBarcodeCameraDevice,
+            SettingKind::Text,
+            SettingValue::from(""),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Input,
+        )
+        .with_label("Barcode reader: camera device"),
+    );
 }
 
 /// The libretro labels of a switch: `enabled` for 1, `disabled` for 0.

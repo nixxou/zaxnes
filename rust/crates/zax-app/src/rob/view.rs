@@ -15,9 +15,10 @@ use zax_platform::ui_image::{PictureUpdate, FIRST_PICTURE_ID};
 use super::model::{Affine, Model, Surface, Texture};
 use super::raster::{self, Lens, Paint, Triangle};
 
-/// The interface texture id of the robot's picture, and of the model compared with it.
-const SCENE_ID: usize = FIRST_PICTURE_ID + 8;
-const COMPARED_ID: usize = FIRST_PICTURE_ID + 9;
+/// The interface texture id of the robot's picture, and of the model compared with it: after
+/// the players' sights (`FIRST_PICTURE_ID + 2` to `+ 65`), which they once overlapped.
+const SCENE_ID: usize = FIRST_PICTURE_ID + 66;
+const COMPARED_ID: usize = FIRST_PICTURE_ID + 67;
 /// The largest picture drawn, in pixels: a larger panel shows it stretched.
 const MOST_PIXELS: f32 = 1280.0 * 1000.0;
 

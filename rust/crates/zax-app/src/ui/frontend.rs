@@ -721,6 +721,7 @@ impl ImguiFrontend {
                 debug_overlay::draw(ui, frame.host, self.ui.chrome_height, debug);
             }
         }
+        self.pictures.extend(self.ui.take_picture_updates());
         // RetroAchievements' pop-ups and indicators, over either interface (Rust-only).
         let top = if shown { 0.0 } else { self.ui.chrome_height };
         let challenges = frame

@@ -320,6 +320,12 @@ impl ZaxUi {
         self.open_profile_chooser(None);
     }
 
+    /// The pictures the windows made since the last call (the barcode reader's camera), for the
+    /// renderer.
+    pub fn take_picture_updates(&mut self) -> Vec<zax_platform::ui_image::PictureUpdate> {
+        self.barcode.take_pictures()
+    }
+
     /// Draws one frame of the interface over the game view.
     pub fn draw(&mut self, ui: &imgui::Ui, frame: &mut UiFrame<'_>) {
         self.poll_file_picker(frame.host);
@@ -399,6 +405,9 @@ impl ZaxUi {
         }
         if self.state.barcode {
             self.draw_barcode(ui, frame.host);
+        } else {
+            // A camera reads only while its window is open.
+            self.barcode.release_camera();
         }
         Self::draw_bezel_window(ui, frame.host);
         // REQ-UI-110: the confirmation box is drawn last, so it sits over everything else. The

@@ -40,8 +40,14 @@ shaders = ["wgpu", "zax-platform/shaders"]
 # (`zax-fceux/build.rs` says how), and shipping it carries the licence duty of §10 of
 # `docs/review/FCEUX-ENGINE.md`.
 fceux-core = ["dep:zax-fceux", "zax-fceux/fceux-core"]
+# Lot BARCODE: a webcam reads the cards of the games that read barcodes (owner approval of the
+# two crates, 2026-12-10): `nokhwa` captures the camera, `rxing` (a Rust port of ZXing) reads
+# EAN-13 and EAN-8 in its frames. Desktop only (Windows, Linux); the typed code works without it.
+camera = ["dep:nokhwa", "dep:rxing"]
 
 [dependencies]
+nokhwa = { version = "0.10", features = ["input-native"], optional = true }
+rxing = { version = "0.7", optional = true }
 zax-core-api = { path = "../zax-core-api" }
 zax-fceux = { path = "../zax-fceux", optional = true }
 # The NesHawk port: safe Rust, no feature gate, so the engine row is a real choice in every

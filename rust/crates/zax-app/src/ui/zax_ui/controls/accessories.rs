@@ -115,18 +115,42 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
 }
 
 /// Lot BARCODE (owner request, 2026-12-09): what reads a code for the games that read cards:
-/// the code typed (the reader's window, Ctrl+B) or, later, a camera.
-fn draw_barcode(ui: &Ui, model: &mut ControlsModel, frame: &UiFrame<'_>) {
+/// the code typed (the reader's window, Ctrl+B) or a camera, chosen here; the reader's window
+/// shows what the camera sees.
+fn draw_barcode(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     ui.text_wrapped(strings::get("controls.barcode.intro"));
     ui.spacing();
     ui.text(strings::get("controls.barcode.source"));
     ui.indent();
-    ui.radio_button_bool(strings::get("controls.barcode.typed"), true);
-    {
-        let _disabled = ui.begin_disabled(true);
-        ui.radio_button_bool(strings::get("controls.barcode.camera"), false);
+    let camera = frame
+        .host
+        .settings()
+        .get(SettingId::InputBarcodeCamera)
+        .as_bool();
+    let mut chosen = None;
+    if ui.radio_button_bool(strings::get("controls.barcode.typed"), !camera) {
+        chosen = Some(false);
     }
-    ui.text_disabled(strings::get("controls.barcode.camera.later"));
+    #[cfg(feature = "camera")]
+    {
+        if ui.radio_button_bool(strings::get("controls.barcode.camera"), camera) {
+            chosen = Some(true);
+        }
+        draw_barcode_camera(ui, frame, camera);
+    }
+    #[cfg(not(feature = "camera"))]
+    {
+        {
+            let _disabled = ui.begin_disabled(true);
+            ui.radio_button_bool(strings::get("controls.barcode.camera"), false);
+        }
+        ui.text_disabled(strings::get("controls.barcode.camera.unavailable"));
+    }
+    if let Some(on) = chosen.filter(|on| *on != camera) {
+        frame.host.update_settings(|settings| {
+            settings.set(SettingId::InputBarcodeCamera, SettingValue::Bool(on));
+        });
+    }
     ui.unindent();
     ui.spacing();
     if ui.button(strings::get("controls.barcode.open")) {
@@ -136,6 +160,60 @@ fn draw_barcode(ui: &Ui, model: &mut ControlsModel, frame: &UiFrame<'_>) {
         ui.same_line();
         ui.text_colored(ACCENT, strings::get("controls.barcode.game"));
     }
+}
+
+/// Lot BARCODE: the camera that reads the cards, among the system's.
+#[cfg(feature = "camera")]
+fn draw_barcode_camera(ui: &Ui, frame: &mut UiFrame<'_>, camera: bool) {
+    let _disabled = ui.begin_disabled(!camera);
+    ui.indent();
+    let refresh = ui.button(strings::get("controls.barcode.camera.refresh"));
+    let devices = crate::barcode_camera::listed_devices(refresh);
+    let named = frame
+        .host
+        .settings()
+        .get(SettingId::InputBarcodeCameraDevice)
+        .as_text()
+        .to_owned();
+    match devices {
+        Err(error) => {
+            ui.same_line();
+            ui.text_colored(
+                [1.0, 0.6, 0.3, 1.0],
+                strings::format(&strings::get("controls.barcode.camera.error"), &[&error]),
+            );
+        }
+        Ok(devices) if devices.is_empty() => {
+            ui.same_line();
+            ui.text_disabled(strings::get("controls.barcode.camera.none"));
+        }
+        Ok(devices) => {
+            ui.same_line();
+            let shown = crate::barcode_camera::chosen_device(&named)
+                .map_or_else(String::new, |device| device.name);
+            ui.set_next_item_width(COMBO_WIDTH * 1.5);
+            if let Some(_combo) = ui.begin_combo("##barcode_camera", &shown) {
+                for device in &devices {
+                    if ui
+                        .selectable_config(&device.name)
+                        .selected(device.name == shown)
+                        .build()
+                        && device.name != named
+                    {
+                        let name = device.name.clone();
+                        frame.host.update_settings(|settings| {
+                            settings.set(
+                                SettingId::InputBarcodeCameraDevice,
+                                SettingValue::Text(name.clone()),
+                            );
+                        });
+                    }
+                }
+            }
+        }
+    }
+    ui.text_disabled(strings::get("controls.barcode.camera.hint"));
+    ui.unindent();
 }
 
 /// Lot MIC: the key and the pad control that hold the microphone, bound here as a Zapper's

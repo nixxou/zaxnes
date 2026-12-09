@@ -7,6 +7,8 @@ pub mod app_log;
 pub mod app_options;
 pub mod application;
 pub mod audio;
+#[cfg(feature = "camera")]
+pub mod barcode_camera;
 pub mod barcode_codes;
 pub mod bezels;
 pub mod bundled_profiles;
