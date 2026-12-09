@@ -732,7 +732,10 @@ fn draw_pad(
     let value = |control: PhysicalControl| device.map_or(0.0, |device| device.value(control));
     let hotkey = bindings.hotkey_button();
     let layer_control = hotkey.control();
-    let held = force_layer || layer_control.is_some_and(|control| value(control) > 0.5);
+    // `hotkey_held_on`: the button on a pad with a mapping, or Guide on any pad.
+    let held = force_layer
+        || ((view.standard || hotkey == crate::input::hotkey::HotkeyButton::Guide)
+            && layer_control.is_some_and(|control| value(control) > 0.5));
     let look = Look {
         active: if held {
             Modifiers::HOTKEY

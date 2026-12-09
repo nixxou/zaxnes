@@ -138,6 +138,7 @@ fn draw_microphone_binding(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
             pachinko: frame.host.expects_pachinko(),
             paddle: frame.host.has_paddle(),
         },
+        crate::ui::controls::shortcuts::device_standard(&column, frame.hub),
     );
     let line = ShortcutLine {
         row: page::microphone_row(frame.input.bindings(), &column, player),

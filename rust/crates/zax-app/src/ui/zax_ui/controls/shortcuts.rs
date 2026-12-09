@@ -53,6 +53,7 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
             pachinko: frame.host.expects_pachinko(),
             paddle: frame.host.has_paddle(),
         },
+        crate::ui::controls::shortcuts::device_standard(&column, frame.hub),
     );
     let now = &tables.now;
     draw_rule(ui, now);

@@ -814,6 +814,7 @@ impl ControlsScreen {
                 pachinko: frame.host.expects_pachinko(),
                 paddle: frame.host.has_paddle(),
             },
+            crate::ui::controls::shortcuts::device_standard(&column, frame.hub),
         )
         .now;
         let row = now.row(id)?.clone();
@@ -1673,6 +1674,7 @@ impl ControlsScreen {
                 pachinko: frame.host.expects_pachinko(),
                 paddle: frame.host.has_paddle(),
             },
+            crate::ui::controls::shortcuts::device_standard(&column, frame.hub),
         );
         let now = &tables.now;
         let can_capture = column.identity.is_some()

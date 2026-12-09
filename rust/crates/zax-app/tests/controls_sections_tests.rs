@@ -1261,6 +1261,7 @@ fn the_shortcuts_page_groups_searches_and_marks_what_a_zapper_moves() {
         Some(0),
         [false, false],
         shortcuts::GameAccessories::default(),
+        None,
     );
     let now = &tables.now;
     let page = shortcuts::lines(&tables, "");
@@ -1285,6 +1286,7 @@ fn the_shortcuts_page_groups_searches_and_marks_what_a_zapper_moves() {
         Some(0),
         [false, false],
         shortcuts::GameAccessories::default(),
+        None,
     );
     let now = &tables.now;
     let page = shortcuts::lines(&tables, "fast forward");
@@ -1307,6 +1309,7 @@ fn the_shortcuts_page_groups_searches_and_marks_what_a_zapper_moves() {
         Some(0),
         [false, true],
         shortcuts::GameAccessories::default(),
+        None,
     );
     let now = &tables.now;
     let page = shortcuts::lines(&tables, "");
@@ -1329,6 +1332,7 @@ fn the_shortcuts_page_groups_searches_and_marks_what_a_zapper_moves() {
         Some(0),
         [false, false],
         shortcuts::GameAccessories::default(),
+        None,
     );
     let now = &tables.now;
     let found = shortcuts::lines(&tables, "quick");
@@ -1352,6 +1356,7 @@ fn the_buttons_of_a_shortcut_clear_it_put_its_default_back_and_reset_the_layout(
             None,
             [false, false],
             shortcuts::GameAccessories::default(),
+            None,
         )
         .now
     };

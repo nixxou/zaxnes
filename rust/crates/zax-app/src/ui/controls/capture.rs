@@ -400,8 +400,9 @@ pub fn sources_of(
             };
             CaptureSources {
                 pads: pads_of(*pad_type, identity)?,
-                // Never a NES button, and never part of one.
-                hotkey: pad_type.is_standard().then_some(hotkey).flatten(),
+                // Never a NES button, and never part of one: on a pad that has a mapping, which
+                // the capture checks pad by pad (the type a pad is filed under may not say).
+                hotkey,
                 ..CaptureSources::default()
             }
         }

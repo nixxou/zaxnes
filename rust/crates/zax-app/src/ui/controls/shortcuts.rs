@@ -153,7 +153,18 @@ pub struct GameAccessories {
     pub paddle: bool,
 }
 
-/// The tables of the page ([`ShortcutTables`]).
+/// Whether the pad of `column`, when it is one connected pad, has a mapping, which gives it
+/// the console's fixed buttons; none for a type's column.
+#[must_use]
+pub fn device_standard(column: &Column, hub: &dyn GamepadHub) -> Option<bool> {
+    let identity = column.identity.as_deref()?;
+    hub.devices()
+        .iter()
+        .find(|device| device.identity().eq_ignore_ascii_case(identity))
+        .map(|device| device.is_standard())
+}
+
+/// The tables of the page ([`ShortcutTables`]); `device_standard` from [`device_standard`].
 #[must_use]
 pub fn tables(
     bindings: &InputBindings,
@@ -161,6 +172,7 @@ pub fn tables(
     player: Option<usize>,
     zapper_ports: [bool; 2],
     accessories: GameAccessories,
+    device_standard: Option<bool>,
 ) -> ShortcutTables {
     let pad =
         |player: Option<usize>, zapper_ports: [bool; 2], accessories: GameAccessories| PadColumn {
@@ -171,7 +183,7 @@ pub fn tables(
             microphone: accessories.microphone,
             pachinko: accessories.pachinko,
             paddle: accessories.paddle,
-            device_standard: None,
+            device_standard,
         };
     let none = GameAccessories::default();
     // Without a player the pad is taken to be player one's, as a new pad would be.
