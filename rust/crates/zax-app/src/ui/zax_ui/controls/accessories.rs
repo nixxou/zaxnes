@@ -512,7 +512,7 @@ fn draw_mouse(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
         }
     }
     if config.mode == AimMode::Raw {
-        draw_raw(ui, &mut config, frame, &raw, &mut asked);
+        draw_raw(ui, &mut config, frame, &raw, None, &mut asked);
     }
     ui.set_next_item_width(COMBO_WIDTH);
     let (slowest, fastest) = crate::input::zapper_config::SPEED_RANGE;
@@ -937,6 +937,16 @@ fn draw_zapper(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>, slot
     } else {
         Vec::new()
     };
+    // What the device chosen reported so far: a point of the screen (a gun) or steps (a mouse).
+    let reports_point = if config.mode == AimMode::Raw && !config.raw_device.is_empty() {
+        frame
+            .host
+            .zapper_aimer
+            .raw_mice()
+            .reports_point(&config.raw_device)
+    } else {
+        None
+    };
     let mut asked = Asked::default();
 
     ui.set_next_item_width(COMBO_WIDTH);
@@ -958,7 +968,14 @@ fn draw_zapper(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>, slot
 
     match config.mode {
         AimMode::System => {}
-        AimMode::Raw => draw_raw(ui, &mut config, frame, &raw, &mut asked),
+        AimMode::Raw => draw_raw(
+            ui,
+            &mut config,
+            frame,
+            &raw,
+            Some(reports_point),
+            &mut asked,
+        ),
         AimMode::StickAbsolute | AimMode::StickRelative => {
             draw_stick(ui, model, &mut config, frame, slot, &mut asked);
         }
@@ -1087,12 +1104,15 @@ fn carry_out(
 }
 
 /// A gun or a mouse of its own: its device, and the calibration of a gun that reports a point
-/// of the screen.
+/// of the screen. `gun` is what the device chosen reported so far (a point or steps, none
+/// before it reported anything), for a Zapper; none for the SNES mouse, which has no
+/// calibration.
 fn draw_raw(
     ui: &Ui,
     config: &mut ZapperConfig,
     frame: &UiFrame<'_>,
     raw: &[RawMouseInfo],
+    gun: Option<Option<bool>>,
     asked: &mut Asked,
 ) {
     let (selected, choices) = accessories::raw_choices(config, raw);
@@ -1117,7 +1137,32 @@ fn draw_raw(
     if raw.is_empty() {
         ui.text_disabled(strings::get("controls.zapper.raw.none"));
     }
+    let Some(reports_point) = gun else {
+        return;
+    };
     let precise = !config.raw_device.is_empty();
+    // What the device is decides whether there is anything to calibrate (owner report,
+    // 2026-12-09: the calibration was offered to a mouse, which cannot be calibrated).
+    let kind = if !precise {
+        "controls.zapper.raw.kind.all"
+    } else {
+        match reports_point {
+            Some(true) => "controls.zapper.raw.kind.point",
+            Some(false) => "controls.zapper.raw.kind.steps",
+            None => "controls.zapper.raw.kind.unknown",
+        }
+    };
+    ui.text_wrapped(strings::get(kind));
+    let calibrated = precise
+        && frame
+            .input
+            .bindings()
+            .gun_calibration(&config.raw_device)
+            .is_some();
+    // A mouse has nothing to calibrate; a calibration kept from before can still be forgotten.
+    if precise && reports_point == Some(false) && !calibrated {
+        return;
+    }
     let disabled = ui.begin_disabled(!precise);
     asked.calibrate = ui.button(strings::get("controls.zapper.calibrate"));
     drop(disabled);
@@ -1126,12 +1171,7 @@ fn draw_raw(
     }
     if precise {
         ui.same_line();
-        if frame
-            .input
-            .bindings()
-            .gun_calibration(&config.raw_device)
-            .is_some()
-        {
+        if calibrated {
             ui.text_colored(ACCENT, strings::get("controls.zapper.calibrated"));
             ui.same_line();
             asked.forget_calibration =
@@ -1140,7 +1180,7 @@ fn draw_raw(
             ui.text_disabled(strings::get("controls.zapper.not_calibrated"));
         }
     }
-    ui.text_disabled(strings::get("controls.zapper.gun_note"));
+    ui.text_disabled(strings::get("controls.zapper.calibrate.how"));
 }
 
 /// A Wii Remote: its pad, the emitters around the screen, the camera's sensitivity, the

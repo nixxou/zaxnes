@@ -110,6 +110,17 @@ impl RawMice {
             .map(|(_, state)| state.buttons)
     }
 
+    /// Whether the device `id` reported a point of the screen (a light gun) rather than steps
+    /// only (a mouse), nothing taken from its steps; none while it has not reported anything.
+    #[must_use]
+    pub fn reports_point(&self, id: &str) -> Option<bool> {
+        self.shared()
+            .states
+            .values()
+            .find(|(path, _)| path == id)
+            .map(|(_, state)| state.absolute.is_some())
+    }
+
     /// The state of the device `id` (all of them together when `id` is empty), its steps
     /// emptied: none while it has not reported anything.
     #[must_use]
