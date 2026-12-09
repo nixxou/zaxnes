@@ -207,6 +207,16 @@ pub enum Target {
     },
     /// An accessory of the game, by its tab.
     Accessory(ZapperSlot),
+    /// An accessory's button that presses NES buttons of a player's pad (the Bandai Hyper
+    /// Shot's, `gun_buttons`): both the accessory and the pad show it.
+    AccessoryNes {
+        /// The accessory's tab.
+        slot: ZapperSlot,
+        /// The player.
+        player: usize,
+        /// The buttons.
+        buttons: InputAction,
+    },
     /// The Famicom's microphone.
     Microphone,
     /// R.O.B. and its camera.
@@ -542,7 +552,7 @@ fn slot_name(slot: ZapperSlot) -> String {
 
 /// One trigger of an accessory of the game: its device, its control, its line, and the
 /// accessory.
-type Trigger = (Owner, TriggerControl, String, Source, ZapperSlot);
+type Trigger = (Owner, TriggerControl, String, Source, Target);
 
 /// Whether the trigger of `owner` on `control` is read at all: the system pointer gives its
 /// left and right buttons only, and only players 1 and 2 have their pad read for the
@@ -567,7 +577,25 @@ fn accessory_triggers(bindings: &InputBindings, game: &GameContext) -> Vec<Trigg
         });
         let all = config.actions();
         for action in actions {
-            let name = format!("{} : {}", slot_name(slot), zapper_action_name(action));
+            // The Bandai Hyper Shot's buttons press player one's pad (`gun_buttons`).
+            let (name, target) = match action {
+                ZapperAction::Button(button) => (
+                    format!(
+                        "{} : {}",
+                        text("assign.slot.bandai"),
+                        zapper_action_name(action)
+                    ),
+                    Target::AccessoryNes {
+                        slot,
+                        player: 0,
+                        buttons: crate::input::zapper_aim::gun_button_action(button),
+                    },
+                ),
+                _ => (
+                    format!("{} : {}", slot_name(slot), zapper_action_name(action)),
+                    Target::Accessory(slot),
+                ),
+            };
             let bound = all.of(action);
             // A button of a box left to nothing has its default (`box_buttons`).
             let defaults = match action {
@@ -588,7 +616,7 @@ fn accessory_triggers(bindings: &InputBindings, game: &GameContext) -> Vec<Trigg
                         } else {
                             Source::Accessory(slot)
                         },
-                        slot,
+                        target.clone(),
                     ));
                 }
             }
@@ -705,14 +733,33 @@ fn accessory_line(text: String, source: Source, slot: ZapperSlot) -> Line {
     }
 }
 
-/// What the shortcut row `row` acts on: R.O.B. for its commands, the emulator otherwise.
-fn row_target(row: &shortcut_table::ShortcutRow) -> Target {
+/// What the shortcut row `row` acts on: R.O.B. for its commands, and for the camera's while
+/// they drive its view; the emulator otherwise.
+fn row_target(row: &shortcut_table::ShortcutRow, game: &GameContext) -> Target {
     use super::menu_shortcuts::ShortcutCommand;
     use crate::emulation::commands::Command;
+    let camera = InputAction::ROT_LEFT
+        | InputAction::ROT_RIGHT
+        | InputAction::ROT_UP
+        | InputAction::ROT_DOWN
+        | InputAction::ZOOM_IN
+        | InputAction::ZOOM_OUT;
     match row.menu.map(|action| action.command) {
         Some(ShortcutCommand::Host(Command::ToggleRobotCamera | Command::RobPutBack)) => {
             Target::Robot
         }
+        _ if game.robot_camera && row.input.is_some_and(|action| action.intersects(camera)) => {
+            Target::Robot
+        }
+        _ => Target::Emulator,
+    }
+}
+
+/// What the menu command `command` (its stable name) acts on.
+fn command_target(command: &str) -> Target {
+    use crate::emulation::commands::Command;
+    match Command::from_name(command) {
+        Some(Command::ToggleRobotCamera | Command::RobPutBack) => Target::Robot,
         _ => Target::Emulator,
     }
 }
@@ -780,7 +827,7 @@ fn command_line(command: &str, layer: Modifiers) -> Line {
         text: command.to_owned(),
         origin: Origin::Global,
         source: Source::File,
-        target: Target::Emulator,
+        target: command_target(command),
     }
 }
 
@@ -815,7 +862,7 @@ pub fn keyboard(bindings: &InputBindings, game: &GameContext) -> DeviceLines {
                             row: row.id.clone(),
                             column: None,
                         },
-                        target: row_target(row),
+                        target: row_target(row, game),
                     },
                 );
             } else if let Some(control) = binding.control {
@@ -839,7 +886,7 @@ pub fn keyboard(bindings: &InputBindings, game: &GameContext) -> DeviceLines {
                             row: row.id.clone(),
                             column: None,
                         },
-                        target: row_target(row),
+                        target: row_target(row, game),
                     },
                 );
             }
@@ -888,14 +935,17 @@ pub fn keyboard(bindings: &InputBindings, game: &GameContext) -> DeviceLines {
                 if game.accessories.microphone && player < 2 {
                     lines.add(
                         *control,
-                        game_line(
-                            text("assign.microphone"),
-                            if player == 0 {
-                                Source::Microphone { column: None }
-                            } else {
-                                Source::File
-                            },
-                        ),
+                        Line {
+                            target: Target::Microphone,
+                            ..game_line(
+                                text("assign.microphone"),
+                                if player == 0 {
+                                    Source::Microphone { column: None }
+                                } else {
+                                    Source::File
+                                },
+                            )
+                        },
                     );
                 }
                 continue;
@@ -915,9 +965,15 @@ pub fn keyboard(bindings: &InputBindings, game: &GameContext) -> DeviceLines {
             );
         }
     }
-    for (owner, control, name, source, slot) in accessory_triggers(bindings, game) {
+    for (owner, control, name, source, target) in accessory_triggers(bindings, game) {
         if let (Owner::Keyboard, TriggerControl::Physical(control)) = (owner, control) {
-            lines.add(control, accessory_line(name, source, slot));
+            lines.add(
+                control,
+                Line {
+                    target,
+                    ..game_line(name, source)
+                },
+            );
         }
     }
     for (spot, line) in paddle_and_pachinko(bindings, game) {
@@ -1091,7 +1147,7 @@ pub fn pad(bindings: &InputBindings, pad: &PadView, game: &GameContext) -> Devic
                         origin: if moved { Origin::Game } else { Origin::Global },
                         // The console's fixed buttons are set nowhere.
                         source: Source::Fixed("assign.fixed.console"),
-                        target: row_target(row),
+                        target: row_target(row, game),
                     },
                 );
                 continue;
@@ -1118,7 +1174,7 @@ pub fn pad(bindings: &InputBindings, pad: &PadView, game: &GameContext) -> Devic
                         row: row.id.clone(),
                         column: Some(shortcut_column(row.input)),
                     },
-                    target: row_target(row),
+                    target: row_target(row, game),
                 },
             );
         }
@@ -1374,14 +1430,20 @@ fn add_pad_accessories(
         };
         lines.add(control, line);
     }
-    for (owner, control, name, source, slot) in accessory_triggers(bindings, game) {
+    for (owner, control, name, source, target) in accessory_triggers(bindings, game) {
         let mine = match &owner {
             Owner::PlayerPad(player) => pad.player == Some(*player),
             Owner::Pad(owner) => owner.eq_ignore_ascii_case(identity),
             Owner::Keyboard | Owner::SystemMouse | Owner::Raw(_) => false,
         };
         if let (true, TriggerControl::Physical(control)) = (mine, control) {
-            lines.add(control, accessory_line(name, source, slot));
+            lines.add(
+                control,
+                Line {
+                    target,
+                    ..game_line(name, source)
+                },
+            );
         }
     }
 }
@@ -1604,9 +1666,15 @@ pub fn mouse(bindings: &InputBindings, game: &GameContext, mouse: &MouseView) ->
     if !game.in_game {
         return lines;
     }
-    for (owner, control, name, source, slot) in accessory_triggers(bindings, game) {
+    for (owner, control, name, source, target) in accessory_triggers(bindings, game) {
         if let (true, TriggerControl::Mouse(button)) = (mouse.holds(&owner), control) {
-            lines.add(mouse_control(button), accessory_line(name, source, slot));
+            lines.add(
+                mouse_control(button),
+                Line {
+                    target,
+                    ..game_line(name, source)
+                },
+            );
         }
     }
     let motion = |lines: &mut DeviceLines, key: &str, slot: ZapperSlot| {
@@ -1944,8 +2012,19 @@ pub fn console_view(devices: &[ConsoleDevice<'_>], players: usize) -> ConsoleVie
                 text: place,
                 ..line.clone()
             };
+            if let Target::AccessoryNes { slot, .. } = line.target {
+                add_to_group(
+                    &mut view,
+                    ConsoleGroup::Accessory(slot),
+                    &line.text,
+                    reverse.clone(),
+                );
+            }
             match line.target {
-                Target::Nes { player, buttons } => {
+                Target::Nes { player, buttons }
+                | Target::AccessoryNes {
+                    player, buttons, ..
+                } => {
                     if !view.players.iter().any(|(own, _)| *own == player) {
                         view.players.push((player, DeviceLines::default()));
                         view.players.sort_by_key(|(own, _)| *own);
@@ -1959,7 +2038,9 @@ pub fn console_view(devices: &[ConsoleDevice<'_>], players: usize) -> ConsoleVie
                         .filter(|button| buttons.contains(*button))
                     {
                         // A control that presses several buttons says so.
-                        let reverse = if buttons == button {
+                        let pressed_alone =
+                            buttons == button && matches!(line.target, Target::Nes { .. });
+                        let reverse = if pressed_alone {
                             reverse.clone()
                         } else {
                             Line {
@@ -1990,6 +2071,11 @@ pub fn console_view(devices: &[ConsoleDevice<'_>], players: usize) -> ConsoleVie
     }
     for (_, pad) in &mut view.players {
         pad.sort();
+    }
+    for (_, parts) in &mut view.groups {
+        for (_, lines) in parts {
+            lines.sort_by_key(|line| (line.layer, line.origin));
+        }
     }
     // The game's devices first, the emulator last.
     view.groups.sort_by_key(|(group, _)| match group {

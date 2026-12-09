@@ -1410,3 +1410,81 @@ fn the_console_view_puts_an_accessory_on_its_own_device() {
             .iter()
             .all(|line| !line.text.starts_with("Keyboard"))));
 }
+
+#[test]
+fn the_console_view_puts_each_line_under_what_it_drives() {
+    use assignment_view::ConsoleGroup;
+    use zax_app::input::zapper_config::{
+        GunButton, TriggerBinding, TriggerControl, TriggerDevice, ZapperAction, ZapperSlot,
+    };
+    let mut bindings = desktop();
+    // Player two's keyboard blows into the microphone.
+    let mic = PhysicalControl::key(Key::M.code());
+    bindings
+        .keyboard_mut(1)
+        .set_action(InputAction::MICROPHONE, mic);
+    // The Bandai Hyper Shot's grenade on G: player one's B.
+    let grenade = PhysicalControl::key(Key::G.code());
+    bindings.edit_zapper(ZapperSlot::Main, |config| {
+        config.hyper_shot = true;
+        config.set_triggers(
+            ZapperAction::Button(GunButton::Grenade),
+            &[TriggerBinding::new(
+                TriggerDevice::Keyboard,
+                TriggerControl::Physical(grenade),
+            )],
+        );
+    });
+    let game = GameContext {
+        in_game: true,
+        zapper_ports: [false, true],
+        port_taken: [false, true],
+        hyper_shot: true,
+        accessories: GameAccessories {
+            microphone: true,
+            ..GameAccessories::default()
+        },
+        robot_camera: true,
+        keyboard_plays_player_one: true,
+        ..GameContext::default()
+    };
+    let keyboard = assignment_view::keyboard(&bindings, &game);
+    let label = |control: PhysicalControl| format!("key {}", control.code);
+    let devices = [assignment_view::ConsoleDevice {
+        name: "Keyboard".to_owned(),
+        lines: &keyboard,
+        label: &label,
+    }];
+    let view = assignment_view::console_view(&devices, 2);
+    let in_group = |group: ConsoleGroup, wanted: &str| {
+        view.groups.iter().any(|(own, parts)| {
+            *own == group
+                && parts
+                    .iter()
+                    .any(|(_, lines)| lines.iter().any(|line| line.text.contains(wanted)))
+        })
+    };
+    let mic_text = format!("key {}", mic.code);
+    assert!(in_group(ConsoleGroup::Microphone, &mic_text));
+    let mic_name = zax_app::ui::strings::get("assign.microphone");
+    assert!(!view
+        .groups
+        .iter()
+        .any(|(own, parts)| *own == ConsoleGroup::Emulator
+            && parts.iter().any(|(what, _)| *what == mic_name)));
+    let grenade_text = format!("key {}", grenade.code);
+    assert!(in_group(
+        ConsoleGroup::Accessory(ZapperSlot::Main),
+        &grenade_text
+    ));
+    let b = view.players[0]
+        .1
+        .of(assignment_view::nes_control(InputAction::B))
+        .expect("player one's B");
+    assert!(b.lines.iter().any(|line| line.text.contains(&grenade_text)));
+    // The camera's keys drive R.O.B.'s view.
+    let zoom = bindings.keyboard(0).get_action(InputAction::ZOOM_IN);
+    if zoom.is_bound() {
+        assert!(in_group(ConsoleGroup::Robot, &format!("key {}", zoom.code)));
+    }
+}

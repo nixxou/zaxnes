@@ -11,6 +11,7 @@ use zax_platform::input::{
 use crate::emulation::game_ports::Accessory;
 use crate::input::input_action::InputAction;
 use crate::input::raw_names;
+use crate::input::zapper_config::ZapperSlot;
 use crate::ui::assignment_view::Source;
 use crate::ui::assignment_view::{
     self, ControlLines, DeviceLines, GameContext, Line, ModifierKey, Modifiers, MouseView, Origin,
@@ -1746,10 +1747,13 @@ pub(crate) fn draw_console(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
             let title = pad_title(frame, &view);
             let detected =
                 device_of(frame, &view).map_or(view.column.pad_type, GamepadDevice::pad_type);
+            // As the device view draws it: a pad without a mapping has raw codes, named as such.
             let spots = if detected == PadType::WiiRemote {
                 wii_spots()
-            } else {
+            } else if view.standard {
                 pad_spots(detected)
+            } else {
+                Vec::new()
             };
             (view, lines, title, spots)
         })
@@ -1759,8 +1763,12 @@ pub(crate) fn draw_console(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
         .iter()
         .map(|(view, title)| (assignment_view::mouse(bindings, &game, view), title.clone()))
         .collect();
+    // No picture of the keyboard here: what the key prints, else its full name (the keypad's
+    // keys apart from the others).
     let key_label = |control: PhysicalControl| {
-        Key::from_code(control.code).map_or_else(|| labels::of(control), key_name)
+        Key::from_code(control.code)
+            .and_then(Key::printed_text)
+            .unwrap_or_else(|| labels::of(control))
     };
     let pad_labels: Vec<Box<dyn Fn(PhysicalControl) -> String + '_>> = pads
         .iter()
@@ -1832,6 +1840,17 @@ pub(crate) fn draw_console(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
         }
         for (group, parts) in &view.groups {
             let title = match group {
+                // A tab of settings shared by two devices: the one of the game.
+                assignment_view::ConsoleGroup::Accessory(ZapperSlot::Mouse)
+                    if game.tablet && !game.snes_mouse =>
+                {
+                    strings::get("assign.console.tablet")
+                }
+                assignment_view::ConsoleGroup::Accessory(ZapperSlot::Paddle)
+                    if game.accessories.pachinko && !game.accessories.paddle =>
+                {
+                    strings::get("assign.console.pachinko")
+                }
                 assignment_view::ConsoleGroup::Accessory(slot) => {
                     strings::get(&format!("assign.slot.{}", slot.key()))
                 }

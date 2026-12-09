@@ -568,6 +568,9 @@ impl ZaxUi {
     /// Opens the Controls window on `section`.
     pub fn open_controls_on(&mut self, section: ControlsSection) {
         self.controls.go_to(section);
+        // Opened afresh: no way back to a Visualiser left before.
+        self.controls.from_assignments = false;
+        self.controls.reveal = None;
         self.state.controls = true;
     }
 
