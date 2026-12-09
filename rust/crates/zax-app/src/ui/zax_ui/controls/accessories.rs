@@ -12,7 +12,7 @@ use super::{ACCENT, COMBO_WIDTH};
 use crate::audio::UiSound;
 use crate::input::zapper_aim::uses_raw_devices;
 use crate::input::zapper_config::{
-    AimMode, AimZone, ZapperConfig, ZapperSlot, IR_LAYOUTS, MAX_DEAD_ZONE, SPEED_RANGE,
+    AimMode, AimZone, GunArea, ZapperConfig, ZapperSlot, IR_LAYOUTS, MAX_DEAD_ZONE, SPEED_RANGE,
 };
 use crate::ui::controls::accessories::{self, StickView, TagContext};
 use crate::ui::controls::capture::{zapper_name, CaptureTarget};
@@ -1153,6 +1153,27 @@ fn draw_raw(
         }
     };
     ui.text_wrapped(strings::get(kind));
+    // What the gun's own setting covers: the whole screen, or a centred 4:3 area.
+    if precise && reports_point != Some(false) {
+        let name =
+            |area: GunArea| strings::get(&format!("controls.zapper.gun_area.{}", area.key()));
+        ui.set_next_item_width(COMBO_WIDTH);
+        if let Some(_combo) = ui.begin_combo(
+            strings::get("controls.zapper.gun_area"),
+            name(config.gun_area),
+        ) {
+            for area in GunArea::ALL {
+                if ui
+                    .selectable_config(name(area))
+                    .selected(area == config.gun_area)
+                    .build()
+                {
+                    config.gun_area = area;
+                }
+            }
+        }
+        ui.text_disabled(strings::get("controls.zapper.gun_area.help"));
+    }
     let calibrated = precise
         && frame
             .input

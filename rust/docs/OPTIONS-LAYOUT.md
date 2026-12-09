@@ -78,6 +78,7 @@ now — the Lua API dump is unchanged, and so is the settings file.
 | Setting | Old tab | New tab | New group |
 |---|---|---|---|
 | `ui.fullscreen` | Interface | Display | — |
+| `ui.hide_cursor_fullscreen` | — (new, 2026-12-09) | Display | — |
 | `video.vsync` | Video | Display | — |
 | `video.frame_rate` | Video | Display | — |
 | `video.render_method` | Video | Display | Resolution |

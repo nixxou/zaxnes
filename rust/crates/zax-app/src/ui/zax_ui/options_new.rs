@@ -131,6 +131,7 @@ const PAGES: [Page; 9] = [
             // Owner request, 2026-11-29: the graphics API first.
             s(Row(SettingId::VideoBackend)),
             s(Row(SettingId::UiFullscreen)),
+            s(Row(SettingId::UiHideCursorFullscreen)),
             s(Row(SettingId::VideoVSync)),
             a(Row(SettingId::VideoFrameRate)),
             s(Row(SettingId::VideoAntiAlias)),

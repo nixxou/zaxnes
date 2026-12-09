@@ -37,6 +37,9 @@ pub struct RawMouseState {
     /// The last absolute position it reported, in screen pixels (a light gun); none for a
     /// device that only moves by steps.
     pub absolute: Option<[f32; 2]>,
+    /// The screen that position is a point of (left, top, width, height in pixels): the
+    /// primary screen, or the whole desktop for a device that reports on it.
+    pub screen: Option<[f32; 4]>,
     /// The steps it moved since the state was last taken, in mouse counts.
     pub moved: [f32; 2],
     /// The buttons held: bit 0 left, 1 right, 2 middle, 3 and 4 the side buttons.
@@ -136,6 +139,7 @@ impl RawMice {
             let merged = result.get_or_insert_with(RawMouseState::default);
             if taken.absolute.is_some() {
                 merged.absolute = taken.absolute;
+                merged.screen = taken.screen;
             }
             merged.moved[0] += taken.moved[0];
             merged.moved[1] += taken.moved[1];
@@ -366,6 +370,7 @@ mod windows {
             let x = left as f32 + mouse.lLastX as f32 / 65535.0 * width as f32;
             let y = top as f32 + mouse.lLastY as f32 / 65535.0 * height as f32;
             state.absolute = Some([x, y]);
+            state.screen = Some([left as f32, top as f32, width as f32, height as f32]);
         } else {
             state.moved[0] += mouse.lLastX as f32;
             state.moved[1] += mouse.lLastY as f32;

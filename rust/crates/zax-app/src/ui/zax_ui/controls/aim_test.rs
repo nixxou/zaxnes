@@ -606,6 +606,10 @@ fn draw_calibration(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>)
             .take(&device)
             .unwrap_or_default(),
     };
+    // A gun set to a centred 4:3 area is calibrated in that area, as it aims in game.
+    if remote.is_none() {
+        state.absolute = crate::input::zapper_config::gun_point(&state, config.gun_area);
+    }
     if let Some((point, pulled)) = remote {
         state.absolute = point;
         if pulled {

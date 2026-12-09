@@ -101,6 +101,9 @@ setting_ids! {
     // AMD-040 §3, amended by AMD-055 REQ-SCN-078: 0 Classic, 4 Enhanced (1 written reads 4).
     RenderVisualStyle => "render.visual_style",
     UiFullscreen => "ui.fullscreen",
+    // Owner request, 2026-12-09: in full screen the pointer stays hidden while a game runs
+    // (a light gun moves it), unless the interface needs it.
+    UiHideCursorFullscreen => "ui.hide_cursor_fullscreen",
     CameraFov => "camera.fov",
     CameraLocalCam => "camera.local_cam",
     CameraSmoothTime => "camera.smooth_time",

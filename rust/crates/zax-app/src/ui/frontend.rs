@@ -865,6 +865,19 @@ impl ImguiFrontend {
         self.rob_area = area;
     }
 
+    /// Whether the interface needs the pointer: a window is open, or the pointer is over a piece
+    /// of it (the menu bar that shows at the top in full screen).
+    #[must_use]
+    pub fn needs_pointer(&self) -> bool {
+        let state = &self.ui.state;
+        self.wants_pointer()
+            || state.any_window_open()
+            || state.cheats
+            || state.ram_search
+            || state.native_dialog
+            || self.console_shown()
+    }
+
     /// Lot ROB: whether the robot's hand stands for the mouse pointer (it is over the robot).
     #[must_use]
     pub fn robot_hand_shown(&self) -> bool {

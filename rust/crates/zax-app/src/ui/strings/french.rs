@@ -925,6 +925,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("setting.input.touch_extra", "Retour arrière et avance rapide"),
     ("setting.ui.orientation", "Orientation"),
     ("setting.ui.fullscreen", "Plein écran"),
+    ("setting.ui.hide_cursor_fullscreen", "Cacher le pointeur en plein écran"),
     ("setting.ui.profiler", "Mesures de performance (journal)"),
     ("setting.ui.editor_mode", "Mode éditeur (serveur MCP, stylos, dossier editor)"),
     ("setting.ui.roms_folder", "Dossier des ROM"),
@@ -980,6 +981,10 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     // Bureau seulement : les pages des consoles et Android n'ont pas de survol.
 
     // ------------------------------------------------------ onglet Affichage
+    (
+        "detail.ui.hide_cursor_fullscreen",
+        "En plein écran, le pointeur de la souris reste caché pendant le jeu, même quand il bouge (un pistolet le déplace sans cesse). Il revient sur la barre de menus, dans une fenêtre ou quand le jeu est en pause. Par défaut : activé.",
+    ),
     (
         "detail.ui.fullscreen",
         "Dessine la fenêtre sur tout l'écran, sans bordure. Alt+Entrée fait la même chose à tout \
@@ -2689,6 +2694,10 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("controls.zapper.raw.kind.steps", "Cet appareil se déplace par pas, comme une souris : il pousse le viseur, rien à calibrer. La zone de visée ci-dessous dit ce que couvre sa course."),
     ("controls.zapper.raw.kind.unknown", "Bouger l'appareil ou appuyer sur un de ses boutons : ce qu'il est (pistolet ou souris) s'affiche ici."),
     ("controls.zapper.calibrate.how", "La calibration ne sert qu'à un pistolet, une fois, si son viseur tombe à côté de là où il pointe : viser chaque coin de l'écran à tour de rôle et appuyer sur la détente. Sans elle, le point donné par le pistolet est pris tel quel."),
+    ("controls.zapper.gun_area", "Ce que couvre le pistolet"),
+    ("controls.zapper.gun_area.screen", "Tout l'écran"),
+    ("controls.zapper.gun_area.centred-4-3", "Une zone 4/3 centrée"),
+    ("controls.zapper.gun_area.help", "Comme réglé dans l'outil du pistolet (le mode 4:3 d'un GUN4IR, par exemple). Un pistolet réglé là vise juste tout de suite : la calibration ci-dessous est facultative."),
     ("controls.zapper.calibrate", "Calibrer (viser les 4 coins)"),
     ("controls.zapper.calibrate.choose", "Choisis d'abord un périphérique précis."),
     ("controls.zapper.calibrated", "calibré"),

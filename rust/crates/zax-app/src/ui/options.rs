@@ -195,6 +195,7 @@ impl LayoutEntry {
 /// The rows of the **Display** tab: what the picture costs to put on the screen.
 const DISPLAY: &[LayoutEntry] = &[
     LayoutEntry::Row(SettingId::UiFullscreen),
+    LayoutEntry::Row(SettingId::UiHideCursorFullscreen),
     LayoutEntry::Row(SettingId::VideoVSync),
     LayoutEntry::Row(SettingId::VideoFrameRate),
     LayoutEntry::Group(OptionsGroup::Resolution),

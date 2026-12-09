@@ -131,6 +131,8 @@ pub trait AppSettings {
     fn light_intensity(&self) -> f32;
     /// `ui.fullscreen`.
     fn fullscreen(&self) -> bool;
+    /// `ui.hide_cursor_fullscreen`: the pointer stays hidden in full screen while a game runs.
+    fn hide_cursor_fullscreen(&self) -> bool;
     /// `ui.show_fps`.
     fn show_fps(&self) -> bool;
     /// `ui.editor_mode`.
@@ -273,6 +275,10 @@ impl AppSettings for SettingsModel {
 
     fn fullscreen(&self) -> bool {
         self.get(SettingId::UiFullscreen).as_bool()
+    }
+
+    fn hide_cursor_fullscreen(&self) -> bool {
+        self.get(SettingId::UiHideCursorFullscreen).as_bool()
     }
 
     fn show_fps(&self) -> bool {

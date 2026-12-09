@@ -983,6 +983,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("setting.input.touch_extra", "Rewind and fast forward"),
     ("setting.ui.orientation", "Orientation"),
     ("setting.ui.fullscreen", "Full screen"),
+    ("setting.ui.hide_cursor_fullscreen", "Hide the pointer in full screen"),
     ("setting.ui.show_fps", "Show the FPS"),
     ("setting.ui.profiler", "Performance measures (log)"),
     ("setting.ui.editor_mode", "Editor mode (MCP server, pens, editor folder)"),
@@ -1041,6 +1042,10 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     // Desktop only: the console pages and Android have no hover.
 
     // ------------------------------------------------------------- Display tab
+    (
+        "detail.ui.hide_cursor_fullscreen",
+        "In full screen, the mouse pointer stays hidden while a game runs, even when it moves (a light gun moves it all the time). It shows again over the menu bar, in a window or with the game paused. Default: on.",
+    ),
     (
         "detail.ui.fullscreen",
         "Draws the window over the whole screen, without borders. Alt+Enter does the same thing at \
@@ -2700,6 +2705,10 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("controls.zapper.raw.kind.steps", "This device moves by steps, as a mouse does: it pushes the sight, nothing to calibrate. The aim zone below sets what its travel covers."),
     ("controls.zapper.raw.kind.unknown", "Move the device or press one of its buttons: what it is (a light gun or a mouse) shows here."),
     ("controls.zapper.calibrate.how", "The calibration is for a light gun only, once, if its sight falls beside where it points: aim at each corner of the screen in turn and pull the trigger. Without one, the gun's own point is used as it is."),
+    ("controls.zapper.gun_area", "What the gun covers"),
+    ("controls.zapper.gun_area.screen", "The whole screen"),
+    ("controls.zapper.gun_area.centred-4-3", "A centred 4:3 area"),
+    ("controls.zapper.gun_area.help", "As set in the gun's own tool (the 4:3 mode of a GUN4IR, for one). A gun set up there aims right away: the calibration below is optional."),
     ("controls.zapper.calibrate", "Calibrate (aim at the 4 corners)"),
     ("controls.zapper.calibrate.choose", "Choose one precise device first."),
     ("controls.zapper.calibrated", "calibrated"),

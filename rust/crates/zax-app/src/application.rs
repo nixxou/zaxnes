@@ -629,12 +629,17 @@ impl Running {
         }
         steer_robot_with_camera_controls(&mut self.ui, &self.host, &mut snapshot, real_f);
         handle_camera_input(&mut self.host, &snapshot, real_f, &mut self.state);
+        // Owner request, 2026-12-09: in full screen the pointer stays hidden while a game runs
+        // and the interface does not need it (a light gun moves it all the time).
+        let always_hidden = self.host.settings().fullscreen()
+            && self.host.settings().hide_cursor_fullscreen()
+            && !self.ui.needs_pointer();
         update_cursor(
             &mut self.cursor,
             &self.host,
             &mut self.input,
             &snapshot,
-            (real_f, self.ui.robot_hand_shown()),
+            (real_f, self.ui.robot_hand_shown(), always_hidden),
         );
         self.clock.stop(Stage::Input, mark);
         let pipelined = self.next_frame_pipelined();
@@ -3924,7 +3929,7 @@ fn update_cursor(
     host: &AppHost,
     input: &mut SdlInput,
     snapshot: &InputSnapshot,
-    (real, robot_hand): (f32, bool),
+    (real, robot_hand, always_hidden): (f32, bool, bool),
 ) {
     use zax_platform::input::PointerDevice as _;
     let visible = cursor.update(
@@ -3932,8 +3937,11 @@ fn update_cursor(
         snapshot.pointer_moved,
         real,
     ) || cfg!(target_os = "emscripten"); // Web: the page keeps the mouse (it clicks the pad).
-    // Lot ROB: over the robot the hand is the pointer.
-    let visible = visible && !robot_hand;
+    // Lot ROB: over the robot the hand is the pointer. In full screen with the pointer hidden,
+    // nothing while the game runs.
+    let visible = visible
+        && !robot_hand
+        && !(always_hidden && host.state() == EmulationState::Running);
     if input.pointer.cursor_visible() != visible {
         input.pointer.set_cursor_visible(visible);
     }

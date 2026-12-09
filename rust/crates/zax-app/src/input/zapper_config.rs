@@ -10,6 +10,7 @@
 #![allow(clippy::doc_markdown)]
 
 use serde_json::{Map, Value};
+use zax_platform::input::raw_mouse::RawMouseState;
 use zax_platform::input::{standard_gamepad as pad, GamepadDevice, PhysicalControl};
 
 /// How many triggers an action takes at most.
@@ -242,6 +243,55 @@ impl AimZone {
         Self::ALL
             .into_iter()
             .find(|zone| zone.key().eq_ignore_ascii_case(text.trim()))
+    }
+}
+
+/// What a light gun's own setting makes it aim at (owner request, 2026-12-09): most guns
+/// (GUN4IR, Sinden…) are set up for the screen in their own tool, so they need no calibration
+/// here; some are set to a centred 4:3 area of a wide screen, their whole travel in it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum GunArea {
+    /// The whole screen.
+    #[default]
+    Screen,
+    /// A 4:3 area in the middle of the screen, as tall as the screen.
+    Centred4x3,
+}
+
+impl GunArea {
+    pub const ALL: [Self; 2] = [Self::Screen, Self::Centred4x3];
+
+    /// The persisted name.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Screen => "screen",
+            Self::Centred4x3 => "centred-4-3",
+        }
+    }
+
+    /// Reads a persisted name.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|area| area.key().eq_ignore_ascii_case(text.trim()))
+    }
+}
+
+/// The point of the screen a gun aims at, from what it reported and the area its own setting
+/// gives its travel: as reported for the whole screen; for a centred 4:3 area, its share of the
+/// screen it reports on placed in that area. None for a device that reports no point.
+#[must_use]
+pub fn gun_point(state: &RawMouseState, area: GunArea) -> Option<[f32; 2]> {
+    let point = state.absolute?;
+    match (area, state.screen) {
+        (GunArea::Centred4x3, Some([left, _, width, height])) if width > 0.0 && height > 0.0 => {
+            let share = (point[0] - left) / width;
+            let wide = (height * 4.0 / 3.0).min(width);
+            Some([left + (width - wide) * 0.5 + share * wide, point[1]])
+        }
+        _ => Some(point),
     }
 }
 
@@ -901,6 +951,8 @@ pub struct ZapperConfig {
     /// Whether this gun is a Bandai Hyper Shot in the game that asks for one (the main Zapper
     /// only): its buttons are then read, on top of the trigger.
     pub hyper_shot: bool,
+    /// What a light gun's own setting makes it aim at: the whole screen or a centred 4:3 area.
+    pub gun_area: GunArea,
     /// The triggers the player chose, per family of modes; none: that family's defaults.
     actions: [Option<ZapperActions>; 4],
 }
@@ -959,6 +1011,7 @@ impl Default for ZapperConfig {
             calibration_margin: DEFAULT_CALIBRATION_MARGIN,
             light_reach: DEFAULT_REACH,
             hyper_shot: true,
+            gun_area: GunArea::Screen,
             actions: [None, None, None, None],
         }
     }
@@ -1105,6 +1158,10 @@ impl ZapperConfig {
         );
         entry.insert("lightReach".to_owned(), Value::from(self.light_reach));
         entry.insert("hyperShot".to_owned(), Value::Bool(self.hyper_shot));
+        entry.insert(
+            "gunArea".to_owned(),
+            Value::String(self.gun_area.key().to_owned()),
+        );
         let mut actions = Map::new();
         for family in ModeFamily::ALL {
             if let Some(chosen) = &self.actions[family.index()] {
@@ -1181,6 +1238,9 @@ impl ZapperConfig {
         }
         if let Some(hyper_shot) = node.get("hyperShot").and_then(Value::as_bool) {
             config.hyper_shot = hyper_shot;
+        }
+        if let Some(area) = text("gunArea").and_then(GunArea::parse) {
+            config.gun_area = area;
         }
         if let Some(actions) = node.get("actions") {
             for family in ModeFamily::ALL {

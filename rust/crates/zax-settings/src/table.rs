@@ -557,6 +557,18 @@ fn video_scaling(out: &mut Vec<SettingDescriptor>) {
         .with_domain(Domain::switch())
         .with_label("Full Screen"),
     );
+    out.push(
+        SettingDescriptor::new(
+            SettingId::UiHideCursorFullscreen,
+            SettingKind::Bool,
+            SettingValue::Bool(true),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Interface,
+        )
+        .with_domain(Domain::switch())
+        .with_label("Hide the pointer in full screen"),
+    );
 }
 
 /// The libretro labels of a switch: `enabled` for 1, `disabled` for 0.

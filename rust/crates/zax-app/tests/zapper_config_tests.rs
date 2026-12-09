@@ -295,6 +295,7 @@ fn a_gun_aims_at_its_point_of_the_screen() {
         RawMouseState {
             // The middle of the window, which is at 100, 50 on the screen.
             absolute: Some([740.0, 410.0]),
+            screen: None,
             moved: [0.0, 0.0],
             buttons: 1 << MOUSE_LEFT,
         },
@@ -328,6 +329,7 @@ fn a_raw_mouse_moves_a_sight_in_its_zone() {
         String::new(),
         RawMouseState {
             absolute: None,
+            screen: None,
             // A quarter of the window's height down.
             moved: [0.0, 180.0],
             buttons: 0,
@@ -1067,4 +1069,28 @@ fn the_boxes_of_buttons_have_defaults_the_player_can_replace() {
     let mut at = frame(&hub, [Some("Pad One"), None]);
     at.keyboard = Some(&keyboard);
     assert_eq!(0, aimer.box_buttons(&config, ButtonBox::PartyTap, &at));
+}
+
+/// Owner request (2026-12-09): a gun set to a centred 4:3 area of a wide screen in its own tool
+/// reports its whole travel across that screen; its point is placed in that area. Kept with
+/// the settings.
+#[test]
+fn a_gun_set_to_a_centred_4_3_area_aims_in_it() {
+    use zax_app::input::zapper_config::{gun_point, GunArea};
+    let state = RawMouseState {
+        // Three quarters across a 1920 x 1080 screen.
+        absolute: Some([1440.0, 540.0]),
+        screen: Some([0.0, 0.0, 1920.0, 1080.0]),
+        moved: [0.0, 0.0],
+        buttons: 0,
+    };
+    assert_eq!(Some([1440.0, 540.0]), gun_point(&state, GunArea::Screen));
+    // The area is 1440 wide from 240: three quarters of it is 1320.
+    assert_eq!(Some([1320.0, 540.0]), gun_point(&state, GunArea::Centred4x3));
+    // A device that reports no point aims nowhere.
+    assert_eq!(None, gun_point(&RawMouseState::default(), GunArea::Centred4x3));
+    let mut config = ZapperConfig::default();
+    assert_eq!(GunArea::Screen, config.gun_area);
+    config.gun_area = GunArea::Centred4x3;
+    assert_eq!(config, ZapperConfig::read(&config.write()));
 }

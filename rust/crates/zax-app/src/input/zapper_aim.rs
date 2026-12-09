@@ -568,7 +568,8 @@ impl ZapperAimer {
     ) -> AimTarget {
         let state = raw.state(&config.raw_device);
         let size = frame.size;
-        if let (Some(point), Some([left, top, width, height])) = (state.absolute, frame.window) {
+        let point = crate::input::zapper_config::gun_point(&state, config.gun_area);
+        if let (Some(point), Some([left, top, width, height])) = (point, frame.window) {
             if width > 0.0 && height > 0.0 {
                 // A gun that reports a point of the screen: the screen is its zone.
                 let [x, y] = calibration.map_or(point, |calibration| calibration.apply(point));
