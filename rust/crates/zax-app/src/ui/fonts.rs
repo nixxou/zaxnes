@@ -61,20 +61,24 @@ pub const ASCII_POINTER: u32 = 0x3E;
 
 /// What the font atlas needs: Latin-1 (the accents and the guillemets), the ligature of "Cœur
 /// d'émulation" (REQ-UI-202), the dashes (the "unbound" sign of DEC-08-5), the typographic
-/// quotes, the ellipsis and the small triangles, as pairs of first and last code point, then
-/// the zero that ends the list.
-static GLYPH_RANGES: [u32; 13] = [
-    0x0020, 0x00FF, 0x0152, 0x0153, 0x2010, 0x2015, 0x2018, 0x201F, 0x2026, 0x2026, 0x25B6, 0x25BA,
-    0x0000,
+/// quotes, the ellipsis, the minus sign (a pad's Minus button, "Volume −") and the small
+/// triangles, as pairs of first and last code point, then the zero that ends the list.
+static GLYPH_RANGES: [u32; 15] = [
+    0x0020, 0x00FF, 0x0152, 0x0153, 0x2010, 0x2015, 0x2018, 0x201F, 0x2026, 0x2026, 0x2212, 0x2212,
+    0x25B6, 0x25BA, 0x0000,
 ];
+
+/// The minus sign, U+2212.
+const MINUS_SIGN: u32 = 0x2212;
 
 /// The substitutes the built-in font gets: Latin-1 is there, so the French accents survive, but
 /// neither the triangle of REQ-UI-207 nor the ellipsis of "Ouvrir une ROM…" is.
-const ASCII_SUBSTITUTES: [(u32, u32); 4] = [
+const ASCII_SUBSTITUTES: [(u32, u32); 5] = [
     (SMALL_RIGHT_TRIANGLE, ASCII_POINTER),
-    (0x2026, 0x2E), // Horizontal ellipsis to a full stop.
-    (0x2014, 0x2D), // Em dash to a hyphen.
-    (0x2013, 0x2D), // En dash to a hyphen.
+    (0x2026, 0x2E),     // Horizontal ellipsis to a full stop.
+    (0x2014, 0x2D),     // Em dash to a hyphen.
+    (0x2013, 0x2D),     // En dash to a hyphen.
+    (MINUS_SIGN, 0x2D), // Minus sign to a hyphen.
 ];
 
 /// A face of the system at `size_pixels`, with the glyphs the interface needs.
@@ -172,9 +176,16 @@ impl UiFonts {
             return;
         }
         for index in 0..imgui_glyphs::font_count(atlas) {
-            if !imgui_glyphs::is_loaded(atlas, index)
-                || imgui_glyphs::carries(atlas, index, SMALL_RIGHT_TRIANGLE)
+            if !imgui_glyphs::is_loaded(atlas, index) {
+                continue;
+            }
+            // A face without the minus sign draws a hyphen rather than a question mark.
+            if !imgui_glyphs::carries(atlas, index, MINUS_SIGN)
+                && imgui_glyphs::carries(atlas, index, 0x2D)
             {
+                imgui_glyphs::remap(atlas, index, MINUS_SIGN, 0x2D);
+            }
+            if imgui_glyphs::carries(atlas, index, SMALL_RIGHT_TRIANGLE) {
                 continue;
             }
             if let Some(substitute) = [RIGHT_POINTER, RIGHT_TRIANGLE, ASCII_POINTER]
@@ -204,7 +215,10 @@ mod controls_glyph_tests {
         };
         for table in [strings::english_table(), strings::french_table()] {
             for (key, text) in table {
-                if !key.starts_with("controls.") && !key.starts_with("notice.") {
+                if !key.starts_with("controls.")
+                    && !key.starts_with("notice.")
+                    && !key.starts_with("assign.")
+                {
                     continue;
                 }
                 let missing: Vec<char> = text.chars().filter(|c| !drawn(*c)).collect();

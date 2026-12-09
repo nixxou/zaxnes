@@ -114,7 +114,7 @@ pub(crate) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
     let pads: Vec<(PadView, DeviceLines)> = pad_views(frame)
         .into_iter()
         .map(|view| {
-            let lines = assignment_view::pad(bindings, &view, &game);
+            let lines = pad_lines(frame, &view, &game);
             (view, lines)
         })
         .filter(|(_, lines)| !lines.is_empty())
@@ -658,7 +658,123 @@ fn pad_spots(pad_type: PadType) -> Vec<Spot> {
     ]
 }
 
-fn wii_spots() -> Vec<Spot> {
+/// The places of a Wii Remote held sideways, and of its Nunchuk when it has one.
+fn wii_spots(nunchuk: bool) -> Vec<Spot> {
+    let nunchuk_controls = nunchuk_controls();
+    let mut spots = remote_spots();
+    if !nunchuk {
+        spots.retain(|spot| {
+            !spot
+                .controls
+                .iter()
+                .any(|control| nunchuk_controls.contains(control))
+        });
+    }
+    spots
+}
+
+/// What a Wii Remote holds now: its extension says which of its controls exist.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum WiiHeld {
+    Alone,
+    Nunchuk,
+    Classic,
+}
+
+/// What the pad `device` holds, when it is a Wii Remote.
+fn wii_held(device: Option<&dyn GamepadDevice>) -> Option<WiiHeld> {
+    use zax_platform::input::wiimote::session::ExtensionState;
+    let remote = device?.wii_remote()?;
+    Some(match remote.state().extension {
+        Some(ExtensionState::Nunchuk(..)) => WiiHeld::Nunchuk,
+        Some(ExtensionState::Classic(..)) => WiiHeld::Classic,
+        _ => WiiHeld::Alone,
+    })
+}
+
+/// The controls a Nunchuk gives a Wii Remote, on the standard numbering.
+fn nunchuk_controls() -> Vec<PhysicalControl> {
+    vec![
+        PhysicalControl::axis_negative(pad::LEFT_STICK_X),
+        PhysicalControl::axis_positive(pad::LEFT_STICK_X),
+        PhysicalControl::axis_negative(pad::LEFT_STICK_Y),
+        PhysicalControl::axis_positive(pad::LEFT_STICK_Y),
+        PhysicalControl::button(pad::LEFT_BUMPER),
+        PhysicalControl::trigger(pad::LEFT_TRIGGER),
+    ]
+}
+
+/// The controls of a Wii Remote alone, on the standard numbering.
+fn remote_controls() -> Vec<PhysicalControl> {
+    [
+        pad::D_PAD_UP,
+        pad::D_PAD_DOWN,
+        pad::D_PAD_LEFT,
+        pad::D_PAD_RIGHT,
+        pad::SOUTH,
+        pad::EAST,
+        pad::NORTH,
+        pad::WEST,
+        pad::BACK,
+        pad::START,
+        pad::GUIDE,
+    ]
+    .into_iter()
+    .map(PhysicalControl::button)
+    .collect()
+}
+
+/// The lines of a pad as it is plugged now: a Wii Remote without a Nunchuk loses the lines of
+/// the Nunchuk's controls, which cannot act (owner report, 2026-12-09).
+fn pad_lines(frame: &UiFrame<'_>, view: &PadView, game: &GameContext) -> DeviceLines {
+    let mut lines = assignment_view::pad(frame.input.bindings(), view, game);
+    let present = match wii_held(device_of(frame, view)) {
+        Some(WiiHeld::Alone) => remote_controls(),
+        Some(WiiHeld::Nunchuk) => {
+            let mut controls = remote_controls();
+            controls.extend(nunchuk_controls());
+            controls
+        }
+        // A Classic Controller has every control of a standard pad; an unplugged remote is
+        // shown with all its settings.
+        Some(WiiHeld::Classic) | None => return lines,
+    };
+    let present: Vec<PhysicalControl> = present.iter().map(|control| control.plain()).collect();
+    lines
+        .controls
+        .retain(|entry| present.contains(&entry.control.plain()));
+    lines
+}
+
+/// How a pad is drawn: its places, and its body (a Wii Remote, with its Nunchuk or not).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PadBody {
+    Pad,
+    Wii { nunchuk: bool },
+}
+
+/// The picture of a pad as it is plugged: a Wii Remote is drawn with what it holds, a Classic
+/// Controller as a pad; a pad without a mapping has raw codes, not the standard pad's places,
+/// and is listed only.
+fn pad_picture(frame: &UiFrame<'_>, view: &PadView) -> (Vec<Spot>, PadBody) {
+    let device = device_of(frame, view);
+    let detected = device.map_or(view.column.pad_type, GamepadDevice::pad_type);
+    if detected == PadType::WiiRemote {
+        return match wii_held(device) {
+            Some(WiiHeld::Classic) => (pad_spots(PadType::Nintendo), PadBody::Pad),
+            Some(WiiHeld::Alone) => (wii_spots(false), PadBody::Wii { nunchuk: false }),
+            Some(WiiHeld::Nunchuk) | None => (wii_spots(true), PadBody::Wii { nunchuk: true }),
+        };
+    }
+    if view.standard {
+        (pad_spots(detected), PadBody::Pad)
+    } else {
+        (Vec::new(), PadBody::Pad)
+    }
+}
+
+/// Every place of a Wii Remote and of its Nunchuk.
+fn remote_spots() -> Vec<Spot> {
     let button = |code| vec![PhysicalControl::button(code)];
     let spot = |name: String, controls, at, shape, left| Spot {
         name,
@@ -695,7 +811,7 @@ fn wii_spots() -> Vec<Spot> {
             true,
         ),
         spot(
-            "−".to_owned(),
+            "-".to_owned(),
             button(pad::BACK),
             [-20.0, -55.0],
             Shape::Circle(8.0),
@@ -785,22 +901,10 @@ fn draw_pad(
     };
     // The picture and its names follow the pad as it is, its settings the type it is filed
     // under.
-    let detected = device.map_or(view.column.pad_type, GamepadDevice::pad_type);
-    let wii = detected == PadType::WiiRemote;
-    // A pad without a mapping has raw codes, not the standard pad's places: listed only.
-    let spots = if wii {
-        wii_spots()
-    } else if view.standard {
-        pad_spots(detected)
-    } else {
-        Vec::new()
-    };
-    let picture = |p: &Pen<'_, '_>| {
-        if wii {
-            draw_wii_body(p);
-        } else {
-            draw_pad_body(p);
-        }
+    let (spots, body) = pad_picture(frame, view);
+    let picture = |p: &Pen<'_, '_>| match body {
+        PadBody::Wii { nunchuk } => draw_wii_body(p, nunchuk),
+        PadBody::Pad => draw_pad_body(p),
     };
     // What the pad does as a whole, on no one control.
     let mut noted = None;
@@ -859,11 +963,13 @@ fn draw_pad_body(p: &Pen<'_, '_>) {
     p.edge([-230.0, -115.0], [230.0, 40.0], BODY_EDGE, 60.0, 2.0);
 }
 
-fn draw_wii_body(p: &Pen<'_, '_>) {
-    // The remote held sideways, the Nunchuk below it.
+fn draw_wii_body(p: &Pen<'_, '_>, nunchuk: bool) {
+    // The remote held sideways, the Nunchuk below it when it has one.
     p.fill([-210.0, -80.0], [210.0, 0.0], BODY, 30.0);
     p.edge([-210.0, -80.0], [210.0, 0.0], BODY_EDGE, 30.0, 2.0);
-    p.fill([-100.0, 80.0], [40.0, 150.0], BODY, 30.0);
+    if nunchuk {
+        p.fill([-100.0, 80.0], [40.0, 150.0], BODY, 30.0);
+    }
 }
 
 /// Draws a device: its picture, its spots tinted, the callouts on both sides with their leader
@@ -1792,18 +1898,10 @@ pub(crate) fn draw_console(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
     let pads: Vec<(PadView, DeviceLines, String, Vec<Spot>)> = pad_views(frame)
         .into_iter()
         .map(|view| {
-            let lines = assignment_view::pad(bindings, &view, &game);
+            let lines = pad_lines(frame, &view, &game);
             let title = pad_title(frame, &view);
-            let detected =
-                device_of(frame, &view).map_or(view.column.pad_type, GamepadDevice::pad_type);
-            // As the device view draws it: a pad without a mapping has raw codes, named as such.
-            let spots = if detected == PadType::WiiRemote {
-                wii_spots()
-            } else if view.standard {
-                pad_spots(detected)
-            } else {
-                Vec::new()
-            };
+            // As the device view draws it.
+            let (spots, _) = pad_picture(frame, &view);
             (view, lines, title, spots)
         })
         .filter(|(_, lines, _, _)| !lines.is_empty())
