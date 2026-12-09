@@ -694,6 +694,7 @@ fn a_zapper_moves_the_shortcuts_of_its_controls_to_the_hotkey_in_its_game_only()
         player: Some(0),
         zapper_ports: harness.host.zapper_ports(),
         microphone: false,
+        pachinko: false,
     };
     let table = shortcut_table::table(source.bindings(), Some(&column));
     assert!(table.moved);
@@ -1375,4 +1376,26 @@ fn the_microphone_takes_its_pad_control_in_the_games_that_read_it() {
     assert!(inside.input_row(InputAction::FAST_FORWARD).unwrap().moved());
     assert!(inside.moved);
     assert_eq!(MenuRule::DoublePress, inside.menu_rule);
+}
+
+/// The pachinko controller's lever is player one's right trigger in the games made for it: the
+/// fast forward on that trigger moves to Hotkey + trigger there, for player one only.
+#[test]
+fn the_pachinko_lever_takes_player_ones_right_trigger_in_its_games() {
+    menu_shortcuts::set_overrides("");
+    let bindings = desktop();
+    let column = |player, pachinko| PadColumn {
+        player,
+        pachinko,
+        ..PadColumn::of_type(PadType::Xbox)
+    };
+    let fast = |column: PadColumn<'_>| {
+        shortcut_table::table(&bindings, Some(&column))
+            .input_row(InputAction::FAST_FORWARD)
+            .unwrap()
+            .moved()
+    };
+    assert!(!fast(column(Some(0), false)));
+    assert!(fast(column(Some(0), true)));
+    assert!(!fast(column(Some(1), true)));
 }

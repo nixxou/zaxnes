@@ -43,6 +43,44 @@ pub fn drive(
     }
 }
 
+/// How far the pachinko controller's lever is pulled, 0 to 1, as `bindings` set it: player one's
+/// right trigger (the paddle's button pulls it all the way), or the paddle's knob. A pad whose
+/// Hotkey is held pulls nothing (its trigger is then a combination's).
+pub fn pachinko_pull(bindings: &InputBindings, aimer: &mut ZapperAimer, frame: &AimFrame<'_>) -> f32 {
+    use super::pachinko::{lever_trigger, LeverSource};
+    let config = bindings.zapper(ZapperSlot::Paddle);
+    let calibration = bindings.gun_calibration(config.calibration_key());
+    let aim = aimer.sample(PADDLE_PORT, config, calibration, frame);
+    match bindings.pachinko().lever {
+        LeverSource::Knob => knob(aim.target, frame.size),
+        LeverSource::Trigger => {
+            let pad = frame.player_pads[0].and_then(|identity| {
+                frame
+                    .hub
+                    .devices()
+                    .into_iter()
+                    .find(|pad| pad.identity().eq_ignore_ascii_case(identity))
+            });
+            let depth = pad.map_or(0.0, |pad| {
+                let hotkey = frame.hotkey_held
+                    || frame
+                        .hotkey
+                        .is_some_and(|hotkey| pad.is_standard() && pad.value(hotkey) > 0.5);
+                if hotkey {
+                    0.0
+                } else {
+                    pad.value(lever_trigger())
+                }
+            });
+            if aim.trigger {
+                1.0
+            } else {
+                depth
+            }
+        }
+    }
+}
+
 /// The Konami Hyper Shot's four bits for the core, from what the player bound (`held`, by
 /// [`super::zapper_config::RunnerButton`]): a button bound to nothing is the B or A of its
 /// player in `snapshot`, which is taken off that player's pad so that the game does not see the

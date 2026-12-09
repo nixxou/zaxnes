@@ -509,3 +509,25 @@ fn the_konami_hyper_shot_answers_on_d1_to_d4_of_4017() {
     ports.write(0, 50);
     assert_eq!(0x00, read(&mut ports, 1, 0x00, false) & 0x1E);
 }
+
+/// The Coconuts pachinko controller: 16 bits on D1 of `$4016`, the pad's eight buttons in a
+/// pad's order, then the lever inverted from its highest bit, then ones (MesenCE, MAME).
+#[test]
+fn the_pachinko_controller_answers_its_pad_then_its_lever_on_d1_of_4016() {
+    let mut ports = InputPorts::new();
+    assert_eq!(0, strobed(&mut ports, 0, 1)[0] & 0x02);
+    ports.set_pachinko(Some(200));
+    assert_eq!(Some(0x63), ports.pachinko());
+    ports.set_pachinko(Some(0b0000_0101));
+    // Player one holds B.
+    ports.begin_frame(0x0002);
+    let bits: Vec<u8> = strobed(&mut ports, 0, 18).iter().map(|bit| (bit >> 1) & 1).collect();
+    assert_eq!(vec![0, 1, 0, 0, 0, 0, 0, 0], bits[..8]);
+    // !0b0000_0101 from its highest bit: 1 1 1 1 1 0 1 0.
+    assert_eq!(vec![1, 1, 1, 1, 1, 0, 1, 0], bits[8..16]);
+    assert_eq!(vec![1, 1], bits[16..]);
+    // D0 still has the pad.
+    assert_eq!(0, strobed(&mut ports, 0, 2)[0] & 0x01);
+    ports.set_pachinko(None);
+    assert_eq!(0, strobed(&mut ports, 0, 1)[0] & 0x02);
+}

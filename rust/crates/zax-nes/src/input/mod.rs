@@ -82,6 +82,9 @@ pub enum Accessory {
     },
 }
 
+/// How far the pachinko controller's lever goes (MesenCE and MAME: 0 to 99).
+pub const PACHINKO_LEVER_MAX: u8 = 0x63;
+
 /// The Super NES mouse's counts at its two higher sensitivities, by count 0 to 7 (MesenCE,
 /// `SnesMouse.h`).
 const MOUSE_SENSITIVITY: [[u8; 8]; 2] = [[0, 1, 2, 3, 8, 10, 12, 21], [0, 1, 4, 9, 12, 20, 24, 28]];
@@ -129,6 +132,14 @@ pub struct InputPorts {
     /// player's pair, player 1 with bit 1 at 0 and player 2 with bit 2 at 0. Live input given by
     /// the host each frame, outside the savestate.
     konami_hyper_shot: Option<u8>,
+    /// The Coconuts pachinko controller on the Famicom's expansion port, with how far its lever
+    /// is pulled, 0 to [`PACHINKO_LEVER_MAX`]; `None` when it is not plugged. It answers 16 bits
+    /// on D1 of `$4016` (MesenCE `PachinkoController.h`, MAME `pachinko.cpp`): its pad's eight
+    /// buttons in a pad's order (player one's, given by the host), then the lever, inverted and
+    /// from its highest bit, then ones. Live input given by the host each frame.
+    pachinko: Option<u8>,
+    /// What the pachinko controller's register still holds, latched by the strobe.
+    pachinko_shift: u32,
     /// The adapter for players three and four. Configuration set by the host, like
     /// [`Self::types`], and outside the savestate.
     multitap: Multitap,
@@ -194,6 +205,8 @@ impl InputPorts {
             hyper_shot: false,
             microphone: false,
             konami_hyper_shot: None,
+            pachinko: None,
+            pachinko_shift: 0,
             multitap: Multitap::None,
             accessory: Accessory::None,
             paddle: (164, false),
@@ -271,6 +284,38 @@ impl InputPorts {
             enabled |= 0x0C;
         }
         (buttons & enabled) << 1
+    }
+
+    /// Plugs the pachinko controller with its lever pulled `lever` (0 to
+    /// [`PACHINKO_LEVER_MAX`]), or takes it away ([`Self::pachinko`]).
+    pub fn set_pachinko(&mut self, lever: Option<u8>) {
+        self.pachinko = lever.map(|lever| lever.min(PACHINKO_LEVER_MAX));
+    }
+
+    /// The pachinko controller's lever, `None` when it is not plugged.
+    #[must_use]
+    pub const fn pachinko(&self) -> Option<u8> {
+        self.pachinko
+    }
+
+    /// The pachinko controller's 16 bits as the strobe latches them, ones after.
+    fn pachinko_word(&self) -> u32 {
+        let lever = self.pachinko.unwrap_or(0);
+        let pad = u32::from(self.port_byte(0));
+        pad | (u32::from(!lever.reverse_bits()) << 8) | 0xFFFF_0000
+    }
+
+    /// The pachinko controller's next bit, on D1.
+    fn pachinko_bit(&mut self) -> u8 {
+        if self.pachinko.is_none() {
+            return 0;
+        }
+        if self.strobe {
+            return u8::from(self.pachinko_word() & 1 != 0) << 1;
+        }
+        let bit = u8::from(self.pachinko_shift & 1 != 0) << 1;
+        self.pachinko_shift = (self.pachinko_shift >> 1) | 0x8000_0000;
+        bit
     }
 
     /// [`Self::hyper_shot`].
@@ -717,7 +762,9 @@ impl InputPorts {
         let microphone = if port == 0 && self.microphone { 0x04 } else { 0 };
         // The Konami Hyper Shot, on D1 to D4 of `$4017`.
         let runner = if port == 1 { self.konami_bits() } else { 0 };
-        bit | gun | microphone | runner | (open_bus & 0xE0)
+        // The pachinko controller, on D1 of `$4016`.
+        let pachinko = if port == 0 { self.pachinko_bit() } else { 0 };
+        bit | gun | microphone | runner | pachinko | (open_bus & 0xE0)
     }
 
     /// Writes $4016 on CPU cycle `cycle`: bit 0 is the strobe (REQ-CORE-022).
@@ -810,6 +857,9 @@ impl InputPorts {
             self.shift_count[port] = 0;
         }
         self.extra_shift = self.extra_word.to_le_bytes();
+        if self.pachinko.is_some() {
+            self.pachinko_shift = self.pachinko_word();
+        }
         if self.accessory != Accessory::None {
             self.latch_accessory();
         }

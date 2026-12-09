@@ -72,6 +72,8 @@ pub struct InputBindings {
     microphone: super::microphone::MicrophoneConfig,
     /// Whether the games made for the Konami Hyper Shot get one (else the pads play alone).
     konami_hyper_shot: bool,
+    /// The pachinko controller of the games made for it.
+    pachinko: super::pachinko::PachinkoConfig,
     /// The entries (pad types and signatures) an Auto player takes its pad from, strongest
     /// first; `None` is the default of the device.
     auto_priority: Option<Vec<PriorityEntry>>,
@@ -162,6 +164,10 @@ impl InputBindings {
             four_players: FourPlayers::Auto,
             microphone: super::microphone::MicrophoneConfig::default(),
             konami_hyper_shot: true,
+            pachinko: super::pachinko::PachinkoConfig {
+                off: false,
+                lever: super::pachinko::LeverSource::Trigger,
+            },
             auto_priority: None,
             keyboard_plays_player_one: true,
             pause_on_unplug: true,
@@ -844,6 +850,20 @@ impl InputBindings {
         }
     }
 
+    /// The pachinko controller of the games made for it.
+    #[must_use]
+    pub const fn pachinko(&self) -> super::pachinko::PachinkoConfig {
+        self.pachinko
+    }
+
+    /// Sets the pachinko controller of the games made for it.
+    pub fn set_pachinko(&mut self, config: super::pachinko::PachinkoConfig) {
+        if self.pachinko != config {
+            self.pachinko = config;
+            self.structure_revision += 1;
+        }
+    }
+
     /// Whether the game pauses when the pad of a player is unplugged.
     #[must_use]
     pub const fn pause_on_unplug(&self) -> bool {
@@ -1153,6 +1173,7 @@ impl InputBindings {
         self.four_players = FourPlayers::Auto;
         self.microphone = super::microphone::MicrophoneConfig::default();
         self.konami_hyper_shot = true;
+        self.pachinko = super::pachinko::PachinkoConfig::default();
         self.priority_takes_over = true;
         self.pad_lights = true;
         self.player_lights = DEFAULT_PLAYER_LIGHTS;

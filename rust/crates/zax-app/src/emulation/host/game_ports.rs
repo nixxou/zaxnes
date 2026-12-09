@@ -228,6 +228,16 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         game_ports::accessory(&inputs, &game_ports::resolve(&inputs))
     }
 
+    /// Whether the game in play is one the game database names the pachinko controller for.
+    #[must_use]
+    pub fn expects_pachinko(&self) -> bool {
+        self.session.is_some()
+            && self
+                .game_ports
+                .crc
+                .is_some_and(|crc| zax_gamedb::expansion(crc) == Expansion::Pachinko)
+    }
+
     /// Whether the game in play is one the game database names a Konami Hyper Shot for.
     #[must_use]
     pub fn expects_konami_hyper_shot(&self) -> bool {

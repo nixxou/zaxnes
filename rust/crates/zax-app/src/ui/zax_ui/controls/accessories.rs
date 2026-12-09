@@ -50,6 +50,7 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
                     ZapperSlot::Paddle => {
                         ui.text_wrapped(strings::get("controls.paddle.intro"));
                         draw_zapper(ui, model, frame, slot);
+                        draw_pachinko(ui, frame);
                     }
                     ZapperSlot::Mouse => draw_mouse(ui, model, frame),
                     ZapperSlot::Mat => draw_mat(ui, model, frame),
@@ -87,7 +88,10 @@ fn draw_microphone_binding(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
         &column,
         player,
         frame.host.zapper_ports(),
-        frame.host.microphone_game(),
+        crate::ui::controls::shortcuts::GameAccessories {
+            microphone: frame.host.microphone_game(),
+            pachinko: frame.host.expects_pachinko(),
+        },
     );
     let line = ShortcutLine {
         row: page::microphone_row(frame.input.bindings(), &column, player),
@@ -489,6 +493,40 @@ fn draw_mat(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     let mut asked = Asked::default();
     draw_actions(ui, &config, frame, slot, &[], &mut asked);
     carry_out(model, frame, slot, &config, asked);
+}
+
+/// The Coconuts pachinko controller, in the paddle's tab (owner request): whether the games made
+/// for it get it, and what pulls its lever.
+fn draw_pachinko(ui: &Ui, frame: &mut UiFrame<'_>) {
+    use crate::input::pachinko::LeverSource;
+    ui.separator();
+    ui.text_colored(ACCENT, strings::get("controls.pachinko"));
+    ui.text_wrapped(strings::get("controls.pachinko.intro"));
+    if frame.host.game_port_plan().is_some() && frame.host.expects_pachinko() {
+        ui.text(strings::get("controls.pachinko.game_uses"));
+    }
+    let mut config = frame.input.bindings().pachinko();
+    let mut plugged = !config.off;
+    let mut changed = ui.checkbox(strings::get("controls.pachinko.plugged"), &mut plugged);
+    config.off = !plugged;
+    {
+        let _disabled = ui.begin_disabled(config.off);
+        let name = |source: LeverSource| strings::get(&format!("controls.pachinko.lever.{}", source.key()));
+        ui.set_next_item_width(COMBO_WIDTH);
+        if let Some(_combo) = ui.begin_combo(strings::get("controls.pachinko.lever"), name(config.lever)) {
+            for source in LeverSource::ALL {
+                if ui.selectable_config(name(source)).selected(source == config.lever).build() {
+                    config.lever = source;
+                    changed = true;
+                }
+            }
+        }
+        ui.text_disabled(strings::get(&format!("controls.pachinko.lever.{}.help", config.lever.key())));
+    }
+    if changed {
+        frame.input.edit(|bindings, _, _| bindings.set_pachinko(config));
+        play(frame.host, UiSound::Confirm);
+    }
 }
 
 /// The Konami Hyper Shot (Hyper Olympic, Hyper Sports): whether the games made for it get it,

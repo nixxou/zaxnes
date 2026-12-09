@@ -139,6 +139,9 @@ pub enum Expansion {
     /// The Konami Hyper Shot (`$12`, Hyper Olympic, Hyper Sports): a Run and a Jump button for
     /// each of two players on the expansion port, the two controllers kept.
     KonamiHyperShot,
+    /// The Coconuts pachinko controller (`$13`): a pad with a lever, on the expansion port,
+    /// the two controllers kept.
+    Pachinko,
 }
 
 impl Expansion {
@@ -400,6 +403,8 @@ mod tests {
         // Hyper Olympic (Japan): the Konami Hyper Shot, no Zapper.
         assert_eq!(Expansion::KonamiHyperShot, expansion(0x980B_E936));
         assert_eq!([false, false], Expansion::KonamiHyperShot.zappers());
+        // Pachinko Daisakusen (Japan): the Coconuts pachinko controller.
+        assert_eq!(Expansion::Pachinko, expansion(0xC22C_23AB));
         // An image with two controllers, and one nothing knows.
         assert_eq!(Expansion::Controllers, expansion(BLASTER_MASTER_USA));
         assert_eq!(Expansion::Controllers, expansion(0xFFFF_FFF1));

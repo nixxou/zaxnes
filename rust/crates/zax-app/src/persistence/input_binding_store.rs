@@ -321,6 +321,20 @@ fn read_players(root: &Map<String, Value>, bindings: &mut InputBindings) {
         }
         bindings.set_microphone(config);
     }
+    if let Some(Value::Object(entry)) = root.get("pachinko") {
+        let mut config = crate::input::pachinko::PachinkoConfig::default();
+        if let Some(Value::Bool(plugged)) = entry.get("plugged") {
+            config.off = !*plugged;
+        }
+        if let Some(lever) = entry
+            .get("lever")
+            .and_then(Value::as_str)
+            .and_then(crate::input::pachinko::LeverSource::parse)
+        {
+            config.lever = lever;
+        }
+        bindings.set_pachinko(config);
+    }
     if let Some(Value::Bool(plugged)) = root.get("konamiHyperShot") {
         bindings.set_konami_hyper_shot(*plugged);
     }
@@ -548,6 +562,11 @@ fn write_players(root: &mut Map<String, Value>, bindings: &InputBindings) {
         serde_json::json!(f64::from(microphone.voice_level)),
     );
     root.insert("microphone".to_owned(), Value::Object(entry));
+    let pachinko = bindings.pachinko();
+    root.insert(
+        "pachinko".to_owned(),
+        serde_json::json!({ "plugged": !pachinko.off, "lever": pachinko.lever.key() }),
+    );
     root.insert(
         "konamiHyperShot".to_owned(),
         Value::Bool(bindings.konami_hyper_shot()),

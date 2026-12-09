@@ -1032,11 +1032,16 @@ impl Running {
         // The Konami Hyper Shot of the games made for it, unless the player keeps the pads.
         let runner =
             self.host.expects_konami_hyper_shot() && self.source.bindings().konami_hyper_shot();
+        // The pachinko controller of the games made for it, unless the player keeps the pads.
+        let pachinko = self.host.expects_pachinko() && !self.source.bindings().pachinko().off;
         if let Some(session) = self.host.session_mut() {
             session.core_mut().set_hyper_shot(hyper_shot);
-            if !runner {
-                if let Some(ports) = session.core_mut().input_ports_mut() {
+            if let Some(ports) = session.core_mut().input_ports_mut() {
+                if !runner {
                     ports.set_konami_hyper_shot(None);
+                }
+                if !pachinko {
+                    ports.set_pachinko(None);
                 }
             }
         }
@@ -1044,6 +1049,7 @@ impl Running {
         if zapper_ports == [false, false]
             && accessory == crate::emulation::game_ports::Accessory::None
             && !runner
+            && !pachinko
         {
             if let Some(ports) = self
                 .host
@@ -1096,8 +1102,23 @@ impl Running {
                 .runner_buttons(bindings.zapper(ZapperSlot::KonamiHyperShot), &frame);
             crate::input::accessory_input::runner_word(held, snapshot)
         });
+        let pachinko_lever = pachinko.then(|| {
+            crate::input::pachinko::lever_of(crate::input::accessory_input::pachinko_pull(
+                bindings,
+                &mut self.host.zapper_aimer,
+                &frame,
+            ))
+        });
         // The paddle, the mouse or the mat of the game in play.
         let (aimer, mut session) = self.host.aimer_and_session();
+        if let (Some(lever), Some(ports)) = (
+            pachinko_lever,
+            session
+                .as_deref_mut()
+                .and_then(|session| session.core_mut().input_ports_mut()),
+        ) {
+            ports.set_pachinko(Some(lever));
+        }
         if let (Some(buttons), Some(ports)) = (
             runner_buttons,
             session
@@ -1165,6 +1186,7 @@ impl Running {
         let zapper_ports = self.host.zapper_ports();
         self.source.zapper_ports = zapper_ports;
         self.source.microphone_game = self.host.microphone_game();
+        self.source.pachinko_game = self.host.expects_pachinko();
         let multitap = self.follow_four_players();
         // P4: the console interface's menu button (Guide, Android's Back) is the pads' Hotkey
         // button while that is Guide.

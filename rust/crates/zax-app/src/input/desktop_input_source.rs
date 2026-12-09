@@ -58,6 +58,9 @@ pub struct DesktopInputSource {
     /// Lot MIC: whether the running game reads the Famicom's microphone: the pad control of its
     /// held action is then the microphone's, a shortcut on it moves to Hotkey + control.
     pub microphone_game: bool,
+    /// Whether the running game is made for the pachinko controller: player one's right
+    /// trigger is then its lever, a shortcut on it moves to Hotkey + control.
+    pub pachinko_game: bool,
     /// Whether the console interface's menu button is held (P4): Guide of any pad, Android's
     /// Back. It counts as the Hotkey button of the players' pads while that button is Guide,
     /// so that a system whose pad does not report its Guide button has the combinations too.
@@ -102,6 +105,7 @@ impl DesktopInputSource {
             render_target_size: [1.0, 1.0],
             zapper_ports: [false, false],
             microphone_game: false,
+            pachinko_game: false,
             menu_button_held: false,
             layers: std::array::from_fn(|_| None),
             free_left_stick: (false, false),
@@ -220,6 +224,13 @@ impl DesktopInputSource {
             .zapper_pad_controls(pad.identity(), Some(player), self.zapper_ports);
         if self.microphone_game {
             for control in super::microphone::taken_controls(set) {
+                if !taken.contains(&control) {
+                    taken.push(control);
+                }
+            }
+        }
+        if self.pachinko_game {
+            for control in super::pachinko::taken_controls(self.bindings.pachinko(), Some(player)) {
                 if !taken.contains(&control) {
                     taken.push(control);
                 }

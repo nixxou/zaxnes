@@ -807,7 +807,10 @@ impl ControlsScreen {
             &column,
             player,
             frame.host.zapper_ports(),
-            frame.host.microphone_game(),
+            crate::ui::controls::shortcuts::GameAccessories {
+                microphone: frame.host.microphone_game(),
+                pachinko: frame.host.expects_pachinko(),
+            },
         )
         .now;
         let row = now.row(id)?.clone();
@@ -1662,7 +1665,10 @@ impl ControlsScreen {
             &column,
             player,
             frame.host.zapper_ports(),
-            frame.host.microphone_game(),
+            crate::ui::controls::shortcuts::GameAccessories {
+                microphone: frame.host.microphone_game(),
+                pachinko: frame.host.expects_pachinko(),
+            },
         );
         let now = &tables.now;
         let can_capture = column.identity.is_some()

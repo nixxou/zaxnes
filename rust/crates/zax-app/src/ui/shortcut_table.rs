@@ -202,6 +202,9 @@ pub struct PadColumn<'a> {
     /// Lot MIC: whether the game in play reads the Famicom's microphone, whose held action then
     /// takes its pad control as a Zapper's trigger does.
     pub microphone: bool,
+    /// Whether the game in play is made for the pachinko controller, whose lever then takes
+    /// player one's right trigger.
+    pub pachinko: bool,
 }
 
 impl PadColumn<'_> {
@@ -214,6 +217,7 @@ impl PadColumn<'_> {
             player: None,
             zapper_ports: [false, false],
             microphone: false,
+            pachinko: false,
         }
     }
 }
@@ -447,6 +451,14 @@ impl<'a> PadSide<'a> {
             );
             if pad.microphone {
                 for control in crate::input::microphone::taken_controls(set) {
+                    if !taken.contains(&control) {
+                        taken.push(control);
+                    }
+                }
+            }
+            if pad.pachinko {
+                let config = bindings.pachinko();
+                for control in crate::input::pachinko::taken_controls(config, pad.player) {
                     if !taken.contains(&control) {
                         taken.push(control);
                     }

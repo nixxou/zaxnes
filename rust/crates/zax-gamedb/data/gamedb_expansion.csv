@@ -105,6 +105,7 @@
 434460CF,famicom4,Multicarts\Sachen Superpack (version A).nes
 44340DA6,zapper,Bootleg Hacks\Sharp Shooter.nes
 44BEB4B0,zapper,Bootleg Singles\Bung Game Doctor\(L091) Freedom Force.nes
+44F92026,pachinko,Licensed Japan\パチンコ大作戦 2.nes
 457CFF46,vaus,Homebrew\Tests\NES Paddle Controller Test (v0.02).nes
 46135141,fourscore,Licensed PAL\Swords and Serpents (French).nes
 476E022B,fourscore,Licensed North America\Rock 'n Ball.nes
@@ -212,6 +213,7 @@
 9908C6C9,fourscore,Modern\Exploding Fist (Piko Interactive Evercade cartridge).nes
 99D38676,vaus_famicom,Licensed Japan\Taito Chase H.Q..nes
 9AEA064B,fourscore,Homebrew\Spacey McRacey.nes
+9B3C5124,pachinko,Licensed Japan\パチ夫くん 5꞉ Jrの挑戦.nes
 9BB66333,famicom4,Bootleg Hacks\Super Fighters.nes
 9CCA031D,famicom4,Homebrew\Multicarts\112-in-1.nes
 9E09371D,zapper,Playchoice\Duck Hunt.nes
@@ -276,6 +278,7 @@ BFC203CB,fourscore,Bootleg Singles\Venus Turbo Game Doctor\(R223) Ivan ''Ironman
 C05A63B2,fourscore,Licensed PAL\Super Spike V'Ball.nes
 C0F0D838,zapper,Multicarts\4..600-in-1.nes
 C1B43207,fourscore,Licensed North America\Danny Sullivan's Indy Heat.nes
+C22C23AB,pachinko,Licensed Japan\パチンコ大作戦.nes
 C267D861,zapper,Bootleg Hacks\Bestiarian.nes
 C469EC55,fourscore,Compatibility Hacks\BMX Simulator (B-S2)[multicart check removed].nes
 C49F6407,zapper,Compatibility Hacks\Strike Wolf [m066].nes
@@ -292,6 +295,7 @@ D0D0C932,fourscore,Modern\8 Bit Xmas 2011꞉ Fireplace Bash (download).nes
 D0FBE052,zapper,Homebrew\Falling Tiles (revA).nes
 D15009CC,zappers,Bad Dumps\Chiller [bad PRG].nes
 D153CAF6,fourscore,Licensed PAL\Swords and Serpents (English).nes
+D1E7FF2C,pachinko,Homebrew\Translations\English\Big Strategy Pachinko 2 [MrRichard999].nes
 D5BCF1E5,zapper,Compatibility Hacks\Strike Wolf [m066][h Zapper Detection].nes
 D7077D96,famicom4,Samples\US Championship V'Ball.nes
 D74B2719,powerpad_b,Licensed North America\Super Team Games.nes
@@ -312,6 +316,7 @@ DF180A51,famicom4,Bootleg Singles\Venus Turbo Game Doctor\(R211) Bomberman II.ne
 DF31B364,zapper,Unlicensed Taiwan&Hong Kong\Cobra Mission.nes
 DF3E45D2,zapper,Licensed Japan\Mad City.nes
 DF67DAA1,rob_block,Licensed Japan\Block Set.nes
+E08C8A60,pachinko,Licensed Japan\パチ夫くん 4.nes
 E145B441,zapper,Licensed North America\Day Dreamin' Davey.nes
 E18CD9AA,zapper,Bootleg Hacks\Inventor\Shoot Out.nes
 E4A6E151,ftrainer_a,Unreleased\Family Trainer꞉ 来! 来! キョンシーズ - Baby キョンシーのあみだ大冒険.nes
@@ -334,6 +339,7 @@ F54B34BD,fourscore,Licensed North America\Kings of the Beach.nes
 F5E62944,zapper,Homebrew\Tests\Zap Ruder (v0.03).nes
 F7D8766D,snesmouse,Homebrew\Thwaite (v0.03).nes
 F8C358D7,famicom4,Unlicensed Taiwan&Hong Kong\Millionaire.nes
+F8C3A3A9,pachinko,Homebrew\Translations\English\Big Strategy Pachinko [MrRichard999 v0.97b].nes
 F99E37EB,fourscore,"Licensed North America\Top Players' Tennis, Featuring Chris Evert & Ivan Lendl.nes"
 FA08CCBF,zapper,Bootleg Hacks\Inventor\Pop.nes
 FC217B45,famicom4,Homebrew\Translations\English\Nekketu Cross-Country [Disconnected Translations v0.15].nes

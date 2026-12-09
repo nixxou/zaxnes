@@ -41,7 +41,10 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
         &column,
         player,
         frame.host.zapper_ports(),
-        frame.host.microphone_game(),
+        crate::ui::controls::shortcuts::GameAccessories {
+            microphone: frame.host.microphone_game(),
+            pachinko: frame.host.expects_pachinko(),
+        },
     );
     let now = &tables.now;
     draw_rule(ui, now);

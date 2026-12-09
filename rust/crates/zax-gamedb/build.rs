@@ -256,6 +256,7 @@ fn expansions(source: &Path, code: &mut String) -> std::io::Result<()> {
             "rob_gyro" => "RobGyro",
             "rob_block" => "RobBlock",
             "konami_hypershot" => "KonamiHyperShot",
+            "pachinko" => "Pachinko",
             other => {
                 return Err(bad(format!(
                     "gamedb_expansion.csv: {crc:08X}: unknown device {other}"

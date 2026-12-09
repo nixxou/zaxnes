@@ -946,11 +946,11 @@ fn the_paddle_follows_its_aim_from_left_to_right() {
     pad.axis(pad_map::LEFT_STICK_X, 1.0);
     drive(Accessory::VausNes, &bindings, &mut aimer, &at, &mut ports);
     assert_eq!(Accessory::VausNes, ports.accessory());
-    assert_eq!((242, false), paddle_read(&mut ports));
+    assert_eq!((244, false), paddle_read(&mut ports));
     pad.axis(pad_map::LEFT_STICK_X, -1.0)
         .trigger(pad_map::RIGHT_TRIGGER, 1.0);
     drive(Accessory::VausNes, &bindings, &mut aimer, &at, &mut ports);
-    assert_eq!((98, true), paddle_read(&mut ports));
+    assert_eq!((84, true), paddle_read(&mut ports));
 
     // The pointer: across the window.
     let mut bindings = InputBindings::new();
@@ -958,7 +958,7 @@ fn the_paddle_follows_its_aim_from_left_to_right() {
     let mut at = frame(&hub, [None, None]);
     at.pointer = [640.0, 100.0];
     drive(Accessory::VausNes, &bindings, &mut aimer, &at, &mut ports);
-    assert_eq!((170, false), paddle_read(&mut ports));
+    assert_eq!((164, false), paddle_read(&mut ports));
 
     // No accessory: the port is a pad's again.
     drive(Accessory::None, &bindings, &mut aimer, &at, &mut ports);

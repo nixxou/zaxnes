@@ -124,13 +124,23 @@ pub fn column_player(
 /// each accessory, for the badge.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShortcutTables {
-    /// As they are now: `zapper_ports` the Zappers of the game in play, `microphone` whether it
-    /// reads the Famicom's microphone.
+    /// As they are now: the Zappers and accessories of the game in play.
     pub now: ShortcutTable,
     /// In a game with a Zapper on port 2.
     pub with_zapper: ShortcutTable,
     /// Lot MIC: in a game that reads the microphone.
     pub with_microphone: ShortcutTable,
+    /// In a game made for the pachinko controller.
+    pub with_pachinko: ShortcutTable,
+}
+
+/// Which accessories of the game in play take pad controls besides its Zappers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct GameAccessories {
+    /// It reads the Famicom's microphone.
+    pub microphone: bool,
+    /// It is made for the pachinko controller.
+    pub pachinko: bool,
 }
 
 /// The tables of the page ([`ShortcutTables`]).
@@ -140,26 +150,37 @@ pub fn tables(
     column: &Column,
     player: Option<usize>,
     zapper_ports: [bool; 2],
-    microphone: bool,
+    accessories: GameAccessories,
 ) -> ShortcutTables {
-    let pad = |player: Option<usize>, zapper_ports: [bool; 2], microphone: bool| PadColumn {
-        pad_type: column.pad_type,
-        identity: column.identity.as_deref(),
-        player,
-        zapper_ports,
-        microphone,
+    let pad = |player: Option<usize>, zapper_ports: [bool; 2], accessories: GameAccessories| {
+        PadColumn {
+            pad_type: column.pad_type,
+            identity: column.identity.as_deref(),
+            player,
+            zapper_ports,
+            microphone: accessories.microphone,
+            pachinko: accessories.pachinko,
+        }
+    };
+    let none = GameAccessories::default();
+    // Without a player the pad is taken to be player one's, as a new pad would be.
+    let first = player.or(Some(0));
+    let microphone = GameAccessories {
+        microphone: true,
+        ..none
+    };
+    let pachinko = GameAccessories {
+        pachinko: true,
+        ..none
     };
     ShortcutTables {
-        now: shortcut_table::table(bindings, Some(&pad(player, zapper_ports, microphone))),
-        // Without a player the pad is taken to be player one's, as a new pad would be.
-        with_zapper: shortcut_table::table(
-            bindings,
-            Some(&pad(player.or(Some(0)), [false, true], false)),
-        ),
+        now: shortcut_table::table(bindings, Some(&pad(player, zapper_ports, accessories))),
+        with_zapper: shortcut_table::table(bindings, Some(&pad(first, [false, true], none))),
         with_microphone: shortcut_table::table(
             bindings,
-            Some(&pad(player.or(Some(0)), [false, false], true)),
+            Some(&pad(first, [false, false], microphone)),
         ),
+        with_pachinko: shortcut_table::table(bindings, Some(&pad(first, [false, false], pachinko))),
     }
 }
 
@@ -178,6 +199,7 @@ pub fn microphone_row(
             player,
             zapper_ports: [false, false],
             microphone: false,
+            pachinko: false,
         }),
     )
 }
@@ -208,12 +230,9 @@ fn badge_of(row: &ShortcutRow, tables: &ShortcutTables) -> Option<String> {
             .and_then(|row| spelled(row, table))
             .map(|combination| text_with(key, &[&combination]))
     };
-    in_games(&tables.with_zapper, "controls.shortcuts.badge.zapper").or_else(|| {
-        in_games(
-            &tables.with_microphone,
-            "controls.shortcuts.badge.microphone",
-        )
-    })
+    in_games(&tables.with_zapper, "controls.shortcuts.badge.zapper")
+        .or_else(|| in_games(&tables.with_microphone, "controls.shortcuts.badge.microphone"))
+        .or_else(|| in_games(&tables.with_pachinko, "controls.shortcuts.badge.pachinko"))
 }
 
 /// The page: the groups in their order, each with the shortcuts the search `query` finds (a
