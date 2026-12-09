@@ -27,6 +27,7 @@ pub(super) enum Asked {
     SetPad(usize, usize, PhysicalControl),
 }
 
+#[allow(clippy::too_many_lines)] // the groups, a table each, and what their rows ask for
 pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     draw_hotkey(ui, frame);
 
@@ -56,12 +57,30 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
     let can_capture_pad = column.identity.is_some()
         || !crate::ui::controls::pads_of_type(frame.hub, column.pad_type).is_empty();
     let mut asked: Option<Asked> = None;
+    // Sent here from the "Visualiser" section: the row is highlighted, its group opened and
+    // scrolled to.
+    let revealed = model.reveal.clone();
+    let mut scroll = revealed.is_some() && model.take_reveal_scroll();
     ui.child_window("##shortcut_groups").build(|| {
         if groups.is_empty() {
             ui.text_disabled(strings::get("controls.shortcuts.nothing_found"));
         }
         for (group_index, (group, found)) in groups.iter().enumerate() {
-            if !ui.collapsing_header(group.title(), TreeNodeFlags::DEFAULT_OPEN) {
+            let holds = |line: &ShortcutLine| {
+                revealed
+                    .as_ref()
+                    .is_some_and(|reveal| reveal.is_shortcut(&line.row.id))
+            };
+            let mut header = ui.tree_node_config(group.title()).flags(
+                TreeNodeFlags::FRAMED
+                    | TreeNodeFlags::NO_TREE_PUSH_ON_OPEN
+                    | TreeNodeFlags::NO_AUTO_OPEN_ON_LOG
+                    | TreeNodeFlags::DEFAULT_OPEN,
+            );
+            if scroll && found.iter().any(holds) {
+                header = header.opened(true, imgui::Condition::Always);
+            }
+            if header.push().is_none() {
                 continue;
             }
             let _id = ui.push_id_usize(group_index);
@@ -86,6 +105,15 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
             for (index, line) in found.iter().enumerate() {
                 let _id = ui.push_id_usize(index);
                 ui.table_next_row();
+                if holds(line) {
+                    ui.table_set_bg_color(
+                        imgui::TableBgTarget::ROW_BG0,
+                        crate::ui::zax_ui::controls::REVEAL_ROW,
+                    );
+                    if std::mem::take(&mut scroll) {
+                        ui.set_scroll_here_y_with_ratio(0.5);
+                    }
+                }
                 ui.table_next_column();
                 ui.text(&line.row.name);
                 if line.row.activation == Activation::Hold {

@@ -929,3 +929,68 @@ fn every_section_draws_with_and_without_a_game_in_both_languages() {
         assert!(harness.ui.controls.capture().is_none());
     }
 }
+
+/// Owner request (2026-12-09): a click on a line of the "Visualiser" section goes to where it
+/// is set: its section, its tab chosen, its row highlighted a moment, with a way back.
+#[test]
+fn a_line_of_the_visualisation_goes_to_where_it_is_set() {
+    use zax_app::ui::assignment_view::Source;
+    let mut harness = harness();
+    let xbox = FakeGamepad::with_type("Xbox Controller", PadType::Xbox);
+    harness.pads.plug(&xbox);
+    harness.ui.open_controls_on(ControlsSection::Assignments);
+    harness.draw_frames(2);
+
+    // A NES button of the Xbox set: the pad keys, on the Xbox tab, for every pad.
+    harness.ui.controls.reveal(Source::Pad {
+        pad_type: PadType::Xbox,
+        exception: None,
+        action: InputAction::A,
+    });
+    assert_eq!(ControlsSection::Pads, harness.ui.controls.section);
+    assert_eq!(PadTab::Type(PadType::Xbox), harness.ui.controls.tab());
+    assert_eq!(PadScope::EveryPad, harness.ui.controls.scope);
+    assert!(harness.ui.controls.from_assignments);
+    harness.draw_frames(3);
+    // The tab bar followed, and the model kept the tab.
+    assert!(!harness.ui.controls.reveal_tab_pending());
+    assert_eq!(PadTab::Type(PadType::Xbox), harness.ui.controls.tab());
+
+    // A NES button of the keyboard set of player 2.
+    harness.ui.controls.reveal(Source::Keyboard {
+        player: 1,
+        action: InputAction::B,
+    });
+    assert_eq!(PadTab::Keyboard, harness.ui.controls.tab());
+    assert_eq!(1, harness.ui.controls.keyboard_player);
+    harness.draw_frames(3);
+    assert_eq!(PadTab::Keyboard, harness.ui.controls.tab());
+
+    // A shortcut: the search that would hide it is emptied.
+    harness.ui.controls.search = "zzz".to_owned();
+    harness
+        .ui
+        .controls
+        .reveal(Source::Shortcut("input:FastForward".to_owned()));
+    assert_eq!(ControlsSection::Shortcuts, harness.ui.controls.section);
+    assert!(harness.ui.controls.search.is_empty());
+    harness.draw_frames(2);
+
+    // An accessory: its tab.
+    harness
+        .ui
+        .controls
+        .reveal(Source::Accessory(ZapperSlot::Paddle));
+    assert_eq!(ControlsSection::Accessories, harness.ui.controls.section);
+    assert_eq!(ZapperSlot::Paddle, harness.ui.controls.zapper());
+    harness.draw_frames(3);
+    assert_eq!(ZapperSlot::Paddle, harness.ui.controls.zapper());
+    harness.ui.controls.reveal(Source::Microphone);
+    harness.draw_frames(3);
+    assert!(!harness.ui.controls.reveal_tab_pending());
+
+    // The highlight fades after a moment.
+    harness.draw_frames(200);
+    assert!(harness.ui.controls.reveal.is_none());
+    assert!(harness.ui.controls.from_assignments, "the way back stays");
+}

@@ -15,8 +15,8 @@ mod shortcuts;
 mod signatures;
 
 use imgui::{
-    ColorEditFlags, Condition, TableColumnFlags, TableColumnSetup, TableFlags, TreeNodeFlags, Ui,
-    WindowFlags,
+    ColorEditFlags, Condition, TabItem, TabItemFlags, TableColumnFlags, TableColumnSetup,
+    TableFlags, TreeNodeFlags, Ui, WindowFlags,
 };
 use zax_platform::input::PadType;
 
@@ -52,6 +52,9 @@ const NAVIGATION_WIDTH: f32 = 210.0;
 /// The accent of the interface (the console mode's yellow): the AUTO badge, what is retained,
 /// the controls pressed in a test.
 const ACCENT: [f32; 4] = [1.0, 0.835, 0.18, 1.0];
+
+/// The background of the row the "Visualiser" section sent the player to.
+pub(crate) const REVEAL_ROW: [f32; 4] = [0.55, 0.45, 0.1, 0.6];
 
 /// The colour of a device tag.
 const TAG: [f32; 4] = [0.55, 0.8, 1.0, 1.0];
@@ -110,6 +113,17 @@ impl ZaxUi {
                     ui.same_line();
                     ui.text_disabled(model.section.scope());
                 }
+                // Sent here from the "Visualiser" section: the way back.
+                if model.from_assignments && model.section != ControlsSection::Assignments {
+                    let label = strings::get("controls.back_to_assignments");
+                    let width = ui.calc_text_size(&label)[0] + 16.0;
+                    ui.same_line_with_pos(ui.window_content_region_max()[0] - width);
+                    if ui.small_button(&label) {
+                        model.go_to(ControlsSection::Assignments);
+                        model.from_assignments = false;
+                        model.reveal = None;
+                    }
+                }
                 ui.separator();
                 match model.section {
                     ControlsSection::Overview => draw_overview(ui, model),
@@ -118,10 +132,9 @@ impl ZaxUi {
                     ControlsSection::Pads => draw_pads(ui, model, frame),
                     ControlsSection::Accessories => accessories::draw(ui, model, frame),
                     ControlsSection::Shortcuts => shortcuts::draw(ui, model, frame),
-                    ControlsSection::Assignments => {
-                        assignments::draw(ui, frame, &mut model.assignments_layer);
-                    }
+                    ControlsSection::Assignments => assignments::draw(ui, model, frame),
                 }
+                model.reveal_tick();
             });
         }
         capture::draw(ui, &mut self.controls, frame);
@@ -139,6 +152,9 @@ fn draw_navigation(ui: &Ui, model: &mut ControlsModel) {
             .selected(model.section == section)
             .build()
         {
+            // Leaving by the navigation ends the trip from the "Visualiser" section.
+            model.from_assignments = false;
+            model.reveal = None;
             model.go_to(section);
         }
     }
@@ -661,8 +677,24 @@ fn draw_devices(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
 fn draw_pads(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     model.follow_pads(frame.hub);
     if let Some(_bar) = ui.tab_bar("##pad_types") {
+        let pending = model.reveal_tab_pending();
+        let target = model.reveal.as_ref().and_then(controls::Reveal::pad_tab);
         for tab in PadTab::ALL {
-            if let Some(_item) = ui.tab_item(tab.title()) {
+            let wanted = pending && target == Some(tab);
+            let flags = if wanted {
+                TabItemFlags::SET_SELECTED
+            } else {
+                TabItemFlags::empty()
+            };
+            if let Some(_item) = TabItem::new(tab.title()).flags(flags).begin(ui) {
+                // The tab bar follows a reveal a frame late: the tab still shown meanwhile
+                // must not take the model back.
+                if pending && target.is_some() && !wanted {
+                    continue;
+                }
+                if wanted {
+                    model.reveal_tab_reached();
+                }
                 model.select_tab(tab);
                 match tab {
                     PadTab::Keyboard => draw_keyboard_choice(ui, model),
@@ -790,9 +822,23 @@ fn draw_nes_table(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     ui.table_setup_column(strings::get("controls.pads.control"));
     ui.table_setup_column("");
     ui.table_headers_row();
+    let revealed = model
+        .reveal
+        .as_ref()
+        .filter(|reveal| !reveal.tab_pending)
+        .cloned();
     for (index, row) in rows.iter().enumerate() {
         let _id = ui.push_id_usize(index);
         ui.table_next_row();
+        if revealed
+            .as_ref()
+            .is_some_and(|reveal| reveal.is_nes_button(row.action))
+        {
+            ui.table_set_bg_color(imgui::TableBgTarget::ROW_BG0, REVEAL_ROW);
+            if model.take_reveal_scroll() {
+                ui.set_scroll_here_y_with_ratio(0.5);
+            }
+        }
         ui.table_next_column();
         ui.text(&row.name);
         ui.table_next_column();

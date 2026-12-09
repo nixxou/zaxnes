@@ -156,8 +156,8 @@ pub fn tables(
     zapper_ports: [bool; 2],
     accessories: GameAccessories,
 ) -> ShortcutTables {
-    let pad = |player: Option<usize>, zapper_ports: [bool; 2], accessories: GameAccessories| {
-        PadColumn {
+    let pad =
+        |player: Option<usize>, zapper_ports: [bool; 2], accessories: GameAccessories| PadColumn {
             pad_type: column.pad_type,
             identity: column.identity.as_deref(),
             player,
@@ -165,8 +165,7 @@ pub fn tables(
             microphone: accessories.microphone,
             pachinko: accessories.pachinko,
             paddle: accessories.paddle,
-        }
-    };
+        };
     let none = GameAccessories::default();
     // Without a player the pad is taken to be player one's, as a new pad would be.
     let first = player.or(Some(0));
@@ -242,7 +241,12 @@ fn badge_of(row: &ShortcutRow, tables: &ShortcutTables) -> Option<String> {
             .map(|combination| text_with(key, &[&combination]))
     };
     in_games(&tables.with_zapper, "controls.shortcuts.badge.zapper")
-        .or_else(|| in_games(&tables.with_microphone, "controls.shortcuts.badge.microphone"))
+        .or_else(|| {
+            in_games(
+                &tables.with_microphone,
+                "controls.shortcuts.badge.microphone",
+            )
+        })
         .or_else(|| in_games(&tables.with_pachinko, "controls.shortcuts.badge.pachinko"))
         .or_else(|| in_games(&tables.with_paddle, "controls.shortcuts.badge.paddle"))
 }

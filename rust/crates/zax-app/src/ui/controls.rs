@@ -17,13 +17,16 @@ use self::accessories::{AimTest, CalibrationFlow};
 use self::capture::{CaptureDialog, CaptureTarget, DialogEvent, DialogState};
 use self::shortcuts::Column;
 
+use super::assignment_view::Source;
 use super::strings;
-use crate::emulation::game_ports::{ConsoleKind, GamePorts, PortDevice, PortNote, PortPlan, PortSource, RobSet};
+use crate::emulation::game_ports::{
+    ConsoleKind, GamePorts, PortDevice, PortNote, PortPlan, PortSource, RobSet,
+};
+use crate::emulation::game_ports::{FourPlayers, Multitap};
 use crate::input::control_capture::{
     CaptureDevice, CaptureInputs, CaptureSources, Captured, DeviceCapture, DeviceStep,
 };
 use crate::input::gamepad_assignment::GamepadAssignment;
-use crate::emulation::game_ports::{FourPlayers, Multitap};
 use crate::input::input_action::{InputAction, PLAYER_COUNT};
 use crate::input::pad_model::{FaceLayout, PlayerSource};
 use crate::input::zapper_aim::AimDevice;
@@ -865,6 +868,60 @@ pub fn raw_button_names(buttons: u8) -> Vec<String> {
 
 // ------------------------------------------------------------------ the model
 
+/// How many frames the place the "Visualiser" section sent the player to stays highlighted.
+const REVEAL_FRAMES: u32 = 150;
+
+/// The place the "Visualiser" section sent the player to (owner request, 2026-12-09): its
+/// section is shown, its tab chosen, its row highlighted a moment.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reveal {
+    /// Where the line was set.
+    pub source: Source,
+    /// The tab still to choose (it takes a frame for the tab bar to follow).
+    pub tab_pending: bool,
+    /// The row still to scroll to.
+    pub scroll_pending: bool,
+    /// Frames the place stays highlighted.
+    pub frames: u32,
+}
+
+impl Reveal {
+    /// Whether the row of the shortcut `id` is the one shown.
+    #[must_use]
+    pub fn is_shortcut(&self, id: &str) -> bool {
+        matches!(&self.source, Source::Shortcut(own) if own == id)
+    }
+
+    /// Whether the NES button `action` of the pad keys is the one shown.
+    #[must_use]
+    pub fn is_nes_button(&self, wanted: InputAction) -> bool {
+        matches!(
+            &self.source,
+            Source::Keyboard { action, .. } | Source::Pad { action, .. } if *action == wanted
+        )
+    }
+
+    /// The tab of the pad keys it is on, if it is on one.
+    #[must_use]
+    pub fn pad_tab(&self) -> Option<PadTab> {
+        match &self.source {
+            Source::Keyboard { .. } => Some(PadTab::Keyboard),
+            Source::Pad { pad_type, .. } => Some(PadTab::Type(*pad_type)),
+            _ => None,
+        }
+    }
+
+    /// Whether it is on the accessories' tab of `slot`; `None` stands for the microphone's.
+    #[must_use]
+    pub fn is_accessory(&self, slot: Option<ZapperSlot>) -> bool {
+        match (&self.source, slot) {
+            (Source::Accessory(own), Some(slot)) => *own == slot,
+            (Source::Microphone, None) => true,
+            _ => false,
+        }
+    }
+}
+
 /// What the window remembers from one frame to the next.
 #[derive(Debug, Default)]
 #[allow(clippy::struct_excessive_bools)] // independent states of the window's sections
@@ -897,6 +954,12 @@ pub struct ControlsModel {
     pub search: String,
     /// The "Visualiser" section shows the pads' Hotkey layer as if it were held.
     pub assignments_layer: bool,
+    /// The key of the "Visualiser" keyboard clicked last, whose lines stay listed.
+    pub assignments_key: Option<i32>,
+    /// The place the "Visualiser" section sent the player to, still to show.
+    pub reveal: Option<Reveal>,
+    /// The player came from the "Visualiser" section: the other sections offer the way back.
+    pub from_assignments: bool,
     /// The pad whose column the shortcuts show; none: the pad of player one.
     pub shortcut_column: Option<Column>,
     /// The pad signature being created or edited in the "Advanced" area.
@@ -937,6 +1000,76 @@ impl ControlsModel {
         } else {
             ControlsSection::Overview
         });
+    }
+
+    /// Shows where `source` sets a line of the "Visualiser" section: its section, its tab, its
+    /// row highlighted a moment, and a way back.
+    pub fn reveal(&mut self, source: Source) {
+        let section = match &source {
+            Source::Shortcut(_) | Source::HotkeyButton => ControlsSection::Shortcuts,
+            Source::Keyboard { .. } | Source::Pad { .. } => ControlsSection::Pads,
+            Source::Accessory(_) | Source::Microphone => ControlsSection::Accessories,
+        };
+        self.go_to(section);
+        match &source {
+            // The search would hide the row.
+            Source::Shortcut(_) => self.search.clear(),
+            Source::Keyboard { player, .. } => {
+                self.select_tab(PadTab::Keyboard);
+                self.keyboard_player = *player;
+            }
+            Source::Pad {
+                pad_type,
+                exception,
+                ..
+            } => {
+                self.select_tab(PadTab::Type(*pad_type));
+                self.select_scope(exception.clone().map_or(PadScope::EveryPad, PadScope::Pad));
+            }
+            Source::Accessory(slot) => self.select_zapper(*slot),
+            Source::HotkeyButton | Source::Microphone => {}
+        }
+        self.from_assignments = true;
+        // Only the pad keys and the accessories have a tab to choose.
+        let tab_pending = !matches!(source, Source::Shortcut(_) | Source::HotkeyButton);
+        self.reveal = Some(Reveal {
+            source,
+            tab_pending,
+            scroll_pending: true,
+            frames: REVEAL_FRAMES,
+        });
+    }
+
+    /// A frame of the highlight has passed.
+    pub fn reveal_tick(&mut self) {
+        if let Some(reveal) = &mut self.reveal {
+            reveal.frames = reveal.frames.saturating_sub(1);
+            if reveal.frames == 0 {
+                self.reveal = None;
+            }
+        }
+    }
+
+    /// Whether the tab bar has yet to follow the reveal to its tab.
+    #[must_use]
+    pub fn reveal_tab_pending(&self) -> bool {
+        self.reveal
+            .as_ref()
+            .is_some_and(|reveal| reveal.tab_pending)
+    }
+
+    /// The tab of the reveal is shown.
+    pub fn reveal_tab_reached(&mut self) {
+        if let Some(reveal) = &mut self.reveal {
+            reveal.tab_pending = false;
+        }
+    }
+
+    /// Whether the row of the reveal still has to be scrolled to; it is, once asked.
+    pub fn take_reveal_scroll(&mut self) -> bool {
+        self.reveal
+            .as_mut()
+            .is_some_and(|reveal| std::mem::take(&mut reveal.scroll_pending))
     }
 
     /// Shows `section`. A capture, a detection or a device test of the section left stops.

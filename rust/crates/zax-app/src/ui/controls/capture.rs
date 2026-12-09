@@ -17,8 +17,8 @@ use crate::input::control_capture::{
 use crate::input::gamepad_assignment::GamepadAssignment;
 use crate::input::input_action::{InputAction, PLAYER_COUNT};
 use crate::input::zapper_config::{
-    AimMode, GunButton, PadRef, RunnerButton, TriggerBinding, TriggerControl, TriggerDevice, ZapperAction, ZapperConfig,
-    ZapperSlot, MAX_TRIGGERS, MOUSE_LEFT, MOUSE_MIDDLE, MOUSE_RIGHT,
+    AimMode, GunButton, PadRef, RunnerButton, TriggerBinding, TriggerControl, TriggerDevice,
+    ZapperAction, ZapperConfig, ZapperSlot, MAX_TRIGGERS, MOUSE_LEFT, MOUSE_MIDDLE, MOUSE_RIGHT,
 };
 use crate::input::{BindingSet, BindingTarget, InputBindings};
 use crate::ui::menu_shortcuts::{self, Action, Chord, ShortcutModifiers};

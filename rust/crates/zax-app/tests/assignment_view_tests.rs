@@ -5,7 +5,7 @@
 use zax_app::input::input_action::InputAction;
 use zax_app::input::InputBindings;
 use zax_app::ui::assignment_view::{
-    self, GameContext, ModifierKey, Modifiers, MouseView, Origin, PadView, Palette, Side,
+    self, GameContext, ModifierKey, Modifiers, MouseView, Origin, PadView, Palette, Side, Source,
 };
 use zax_app::ui::controls::shortcuts::{Column, GameAccessories};
 use zax_platform::input::{standard_gamepad as pad, Key, PadType, PhysicalControl};
@@ -194,4 +194,60 @@ fn the_palette_holds_only_the_layers_in_use() {
     let palette = Palette::of([Modifiers::default(), control(Side::Any)]);
     assert_eq!(palette.entries.len(), 1);
     assert!(palette.colour(Modifiers::HOTKEY).is_none());
+}
+
+/// Each line knows where it is set, for the "Visualiser" section's way there.
+#[test]
+fn every_line_says_where_it_is_set() {
+    let bindings = desktop();
+    let game = GameContext {
+        keyboard_plays_player_one: true,
+        ..GameContext::default()
+    };
+    let keyboard = assignment_view::keyboard(&bindings, &game);
+    let key = bindings.keyboard(0).get_action(InputAction::A);
+    assert!(keyboard
+        .of(key)
+        .expect("A's key")
+        .lines
+        .iter()
+        .any(|line| line.source
+            == Source::Keyboard {
+                player: 0,
+                action: InputAction::A,
+            }));
+    let left = keyboard
+        .of(PhysicalControl::key(Key::Left.code()))
+        .expect("the left arrow");
+    assert!(left
+        .lines
+        .iter()
+        .any(|line| matches!(&line.source, Source::Shortcut(id) if id.contains("RotLeft"))));
+
+    let view = xbox_of_player_one();
+    let lines = assignment_view::pad(&bindings, &view, &paddle_game());
+    let trigger = lines
+        .of(PhysicalControl::trigger(pad::LEFT_TRIGGER))
+        .expect("the left trigger");
+    assert_eq!(
+        Source::Accessory(zax_app::input::zapper_config::ZapperSlot::Paddle),
+        trigger.lines[0].source
+    );
+    assert!(trigger
+        .lines
+        .iter()
+        .filter(|line| line.origin == Origin::Game && !line.layer.is_base())
+        .all(|line| matches!(line.source, Source::Shortcut(_))));
+    let a = bindings.type_set(PadType::Xbox).get_action(InputAction::A);
+    assert!(lines
+        .of(a)
+        .expect("A's button")
+        .lines
+        .iter()
+        .any(|line| line.source
+            == Source::Pad {
+                pad_type: PadType::Xbox,
+                exception: None,
+                action: InputAction::A,
+            }));
 }

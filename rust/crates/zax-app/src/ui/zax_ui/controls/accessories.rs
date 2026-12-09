@@ -2,7 +2,7 @@
 //! Zapper, each with only what its aim mode uses. [`crate::ui::controls::accessories`] holds
 //! what it shows.
 
-use imgui::{ItemHoveredFlags, TableFlags, Ui};
+use imgui::{ItemHoveredFlags, TabItem, TabItemFlags, TableFlags, Ui};
 use zax_platform::input::raw_mouse::RawMouseInfo;
 use zax_settings::catalogue::SettingId;
 use zax_settings::values::SettingValue;
@@ -42,8 +42,34 @@ struct Asked {
 pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     ui.text_wrapped(strings::get("controls.zapper.intro"));
     if let Some(_bar) = ui.tab_bar("##zappers") {
+        // Sent here from the "Visualiser" section: its tab is chosen, a frame late.
+        let pending = model.reveal_tab_pending();
+        let aimed = |model: &ControlsModel, slot: Option<ZapperSlot>| {
+            pending
+                && model
+                    .reveal
+                    .as_ref()
+                    .is_some_and(|reveal| reveal.is_accessory(slot))
+        };
+        let flags = |wanted: bool| {
+            if wanted {
+                TabItemFlags::SET_SELECTED
+            } else {
+                TabItemFlags::empty()
+            }
+        };
         for slot in ZapperSlot::ALL {
-            if let Some(_item) = ui.tab_item(zapper_name(slot)) {
+            let wanted = aimed(model, Some(slot));
+            if let Some(_item) = TabItem::new(zapper_name(slot))
+                .flags(flags(wanted))
+                .begin(ui)
+            {
+                if pending && !wanted {
+                    continue;
+                }
+                if wanted {
+                    model.reveal_tab_reached();
+                }
                 model.select_zapper(slot);
                 match slot {
                     ZapperSlot::Main | ZapperSlot::Second => draw_zapper(ui, model, frame, slot),
@@ -67,8 +93,17 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
             draw_rob(ui, frame);
         }
         // Lot MIC: the Famicom's microphone and what hears for it.
-        if let Some(_item) = ui.tab_item(strings::get("controls.microphone")) {
-            draw_microphone(ui, model, frame);
+        let wanted = aimed(model, None);
+        if let Some(_item) = TabItem::new(strings::get("controls.microphone"))
+            .flags(flags(wanted))
+            .begin(ui)
+        {
+            if wanted {
+                model.reveal_tab_reached();
+            }
+            if !pending || wanted {
+                draw_microphone(ui, model, frame);
+            }
         }
     }
     ui.spacing();

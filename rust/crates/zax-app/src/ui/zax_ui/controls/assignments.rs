@@ -10,11 +10,13 @@ use zax_platform::input::{
 
 use crate::emulation::game_ports::Accessory;
 use crate::input::raw_names;
+use crate::ui::assignment_view::Source;
 use crate::ui::assignment_view::{
     self, ControlLines, DeviceLines, GameContext, Line, ModifierKey, Modifiers, MouseView, Origin,
     PadView, Palette, Side, HOTKEY_COLOUR, MOUSE_BUTTONS,
 };
 use crate::ui::controls::shortcuts::{Column, GameAccessories};
+use crate::ui::controls::{ControlsModel, ControlsSection};
 use crate::ui::strings;
 use crate::ui::zax_ui::UiFrame;
 
@@ -32,6 +34,8 @@ const DIM: [f32; 4] = [0.45, 0.49, 0.55, 1.0];
 const LEADER: [f32; 4] = [0.36, 0.4, 0.47, 1.0];
 const BOX: [f32; 4] = [0.11, 0.13, 0.16, 1.0];
 const BOX_EDGE: [f32; 4] = [0.17, 0.2, 0.25, 1.0];
+/// Under the line the pointer is on: it can be clicked.
+const HOVERED_LINE: [f32; 4] = [1.0, 1.0, 1.0, 0.08];
 
 /// Width of a callout.
 const CALLOUT: f32 = 300.0;
@@ -57,9 +61,10 @@ enum Shape {
     Cross(f32),
 }
 
-/// The section, drawn in the Controls window; `layer` shows the pads' Hotkey layer as if it
-/// were held.
-pub(crate) fn draw(ui: &Ui, frame: &mut UiFrame<'_>, layer: &mut bool) {
+/// The section, drawn in the Controls window. A click on a line goes to where it is set
+/// ([`ControlsModel::reveal`]).
+pub(crate) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
+    let layer = &mut model.assignments_layer;
     let game = game_context(frame);
     match frame.host.current_game_title() {
         Some(title) if game.in_game => {
@@ -97,21 +102,36 @@ pub(crate) fn draw(ui: &Ui, frame: &mut UiFrame<'_>, layer: &mut bool) {
         active: Modifiers::default(),
         hotkey: &hotkey,
     };
+    let force_layer = *layer;
+    let mut clicked: Option<Source> = None;
     if let Some(_bar) = ui.tab_bar("##assign_tabs") {
         if let Some(_tab) = ui.tab_item(strings::get("assign.tab.keyboard")) {
-            draw_keyboard(ui, frame, &keyboard, &palette, &hotkey);
+            let keyboard_look = KeyboardLook {
+                palette: &palette,
+                hotkey: &hotkey,
+            };
+            clicked = clicked.take().or(draw_keyboard(
+                ui,
+                frame,
+                &keyboard,
+                keyboard_look,
+                &mut model.assignments_key,
+            ));
         }
         for (index, (view, lines)) in pads.iter().enumerate() {
             let title = pad_title(frame, view);
             if let Some(_tab) = ui.tab_item(format!("{title}##pad{index}")) {
-                draw_pad(ui, frame, view, lines, look, *layer);
+                clicked = clicked.take().or(draw_pad(ui, frame, view, lines, look, force_layer));
             }
         }
         for (index, (view, title)) in mouse_views(frame, &game).into_iter().enumerate() {
             if let Some(_tab) = ui.tab_item(format!("{title}##mouse{index}")) {
-                draw_mouse(ui, frame, &game, &view, look);
+                clicked = clicked.take().or(draw_mouse(ui, frame, &game, &view, look));
             }
         }
+    }
+    if let Some(source) = clicked {
+        model.reveal(source);
     }
 }
 
@@ -615,7 +635,7 @@ fn draw_pad(
     lines: &DeviceLines,
     look: Look<'_>,
     force_layer: bool,
-) {
+) -> Option<Source> {
     let bindings = frame.input.bindings();
     let device = device_of(frame, view);
     let value = |control: PhysicalControl| device.map_or(0.0, |device| device.value(control));
@@ -651,7 +671,7 @@ fn draw_pad(
         &|control| value(control),
         layer_control,
         &picture,
-    );
+    )
 }
 
 fn draw_pad_body(list: &DrawListMut<'_>, c: [f32; 2]) {
@@ -690,7 +710,9 @@ fn draw_wii_body(list: &DrawListMut<'_>, c: [f32; 2]) {
 }
 
 /// Draws a device: its picture, its spots tinted, the callouts on both sides with their leader
-/// lines. `value` reads a control (0 to 1); `layer_control` is the layer button.
+/// lines. `value` reads a control (0 to 1); `layer_control` is the layer button. Returns where
+/// the line clicked is set.
+#[allow(clippy::too_many_lines)] // one picture, drawn spot by spot
 fn draw_device(
     ui: &Ui,
     spots: &[Spot],
@@ -699,7 +721,7 @@ fn draw_device(
     value: &dyn Fn(PhysicalControl) -> f32,
     layer_control: Option<PhysicalControl>,
     picture: &dyn Fn(&DrawListMut<'_>, [f32; 2]),
-) {
+) -> Option<Source> {
     let line_height = ui.text_line_height_with_spacing();
     let origin = ui.cursor_screen_pos();
     let width = ui.content_region_avail()[0].max(2.0 * CALLOUT + 480.0);
@@ -716,6 +738,9 @@ fn draw_device(
     };
     let height = column_height(true).max(column_height(false)).max(420.0);
     ui.dummy([width, height]);
+    let area_hovered = ui.is_item_hovered();
+    let mouse = ui.io().mouse_pos;
+    let mut clicked = None;
     let list = ui.get_window_draw_list();
     let centre = [origin[0] + width * 0.5, origin[1] + height * 0.5 + 40.0];
     picture(&list, centre);
@@ -782,6 +807,24 @@ fn draw_device(
         for (index, line) in found.iter().enumerate() {
             #[allow(clippy::cast_precision_loss)] // a handful of lines
             let row = y + 4.0 + (index as f32 + 1.0) * line_height;
+            // A line under the pointer says where it is set; a click goes there.
+            let a = [x + 2.0, row - 1.0];
+            let b = [x + CALLOUT - 2.0, row + line_height - 1.0];
+            if area_hovered
+                && mouse[0] >= a[0]
+                && mouse[0] < b[0]
+                && mouse[1] >= a[1]
+                && mouse[1] < b[1]
+            {
+                list.add_rect(a, b, HOVERED_LINE)
+                    .filled(true)
+                    .rounding(3.0)
+                    .build();
+                ui.tooltip_text(go_text(&line.source));
+                if ui.is_mouse_clicked(imgui::MouseButton::Left) {
+                    clicked = Some(line.source.clone());
+                }
+            }
             draw_line(ui, &list, [x + 8.0, row], CALLOUT - 16.0, line, look);
         }
         let from = if spot.left {
@@ -794,6 +837,53 @@ fn draw_device(
         list.add_line(from, elbow, leader).build();
         list.add_line(elbow, at, leader).build();
     }
+    clicked
+}
+
+/// Where `source` sets its line, in words ("Shortcuts", "Accessories > Paddle").
+fn source_text(source: &Source) -> String {
+    let section = |section: ControlsSection| section.title();
+    match source {
+        Source::Shortcut(_) => section(ControlsSection::Shortcuts),
+        Source::HotkeyButton => strings::format(
+            &strings::get("assign.from.hotkey"),
+            &[&section(ControlsSection::Shortcuts)],
+        ),
+        Source::Keyboard { player, .. } => strings::format(
+            &strings::get("assign.from.keyboard"),
+            &[&section(ControlsSection::Pads), &(player + 1).to_string()],
+        ),
+        Source::Pad {
+            pad_type,
+            exception,
+            ..
+        } => strings::format(
+            &strings::get(if exception.is_some() {
+                "assign.from.pad_exception"
+            } else {
+                "assign.from.pad"
+            }),
+            &[
+                &section(ControlsSection::Pads),
+                &crate::ui::controls::pad_type_name(*pad_type),
+            ],
+        ),
+        Source::Accessory(slot) => format!(
+            "{} > {}",
+            section(ControlsSection::Accessories),
+            strings::get(&format!("assign.slot.{}", slot.key()))
+        ),
+        Source::Microphone => format!(
+            "{} > {}",
+            section(ControlsSection::Accessories),
+            strings::get("assign.microphone")
+        ),
+    }
+}
+
+/// The tooltip of a line: where it is set, and that a click goes there.
+fn go_text(source: &Source) -> String {
+    strings::format(&strings::get("assign.go"), &[&source_text(source)])
 }
 
 fn draw_shape(list: &DrawListMut<'_>, at: [f32; 2], shape: Shape, fill: [f32; 4], edge: [f32; 4]) {
@@ -832,7 +922,7 @@ fn draw_mouse(
     game: &GameContext,
     view: &MouseView,
     look: Look<'_>,
-) {
+) -> Option<Source> {
     let lines = assignment_view::mouse(frame.input.bindings(), game, view);
     let names = [
         "assign.mouse.left",
@@ -897,7 +987,7 @@ fn draw_mouse(
         .thickness(2.0)
         .build();
     };
-    draw_device(ui, &spots, &lines, look, &value, None, &picture);
+    draw_device(ui, &spots, &lines, look, &value, None, &picture)
 }
 
 // ------------------------------------------------------------------ keyboard
@@ -1158,14 +1248,24 @@ const fn modifier_of(key: Key) -> Option<(ModifierKey, Side)> {
     }
 }
 
+/// The colours of the keyboard's layers and the pad's Hotkey name.
+#[derive(Clone, Copy)]
+struct KeyboardLook<'a> {
+    palette: &'a Palette,
+    hotkey: &'a str,
+}
+
+/// The keyboard; a click on a key keeps its lines listed under it (`pinned`), a click on one
+/// of them goes to where it is set.
 #[allow(clippy::too_many_lines)] // one picture, drawn key by key
 fn draw_keyboard(
     ui: &Ui,
     frame: &UiFrame<'_>,
     lines: &DeviceLines,
-    palette: &Palette,
-    hotkey: &str,
-) {
+    colours: KeyboardLook<'_>,
+    pinned: &mut Option<i32>,
+) -> Option<Source> {
+    let KeyboardLook { palette, hotkey } = colours;
     let down = |key: Key| {
         frame
             .keyboard
@@ -1200,6 +1300,7 @@ fn draw_keyboard(
     #[allow(clippy::cast_precision_loss)] // six rows
     let height = rows.len() as f32 * (key_height + 4.0);
     ui.dummy([unit * 23.0, height]);
+    let area_hovered = ui.is_item_hovered();
     let list = ui.get_window_draw_list();
     let mouse = ui.io().mouse_pos;
     let mut hovered: Option<Key> = None;
@@ -1212,8 +1313,16 @@ fn draw_keyboard(
             if let Some(key) = key {
                 let a = [x, y];
                 let b = [x + size[0], y + size[1]];
-                if mouse[0] >= a[0] && mouse[0] < b[0] && mouse[1] >= a[1] && mouse[1] < b[1] {
+                if area_hovered
+                    && mouse[0] >= a[0]
+                    && mouse[0] < b[0]
+                    && mouse[1] >= a[1]
+                    && mouse[1] < b[1]
+                {
                     hovered = Some(*key);
+                    if ui.is_mouse_clicked(imgui::MouseButton::Left) {
+                        *pinned = Some(*key as i32);
+                    }
                 }
                 let entry = lines.of(PhysicalControl::key(*key as i32));
                 let pressed = down(*key);
@@ -1232,6 +1341,12 @@ fn draw_keyboard(
                 };
                 list.add_rect(a, b, fill).filled(true).rounding(4.0).build();
                 list.add_rect(a, b, edge).rounding(4.0).build();
+                if *pinned == Some(*key as i32) {
+                    list.add_rect(a, b, [1.0, 1.0, 1.0, 1.0])
+                        .rounding(4.0)
+                        .thickness(2.0)
+                        .build();
+                }
                 let name_colour = if pressed && modifier.is_some() {
                     BOX
                 } else {
@@ -1264,13 +1379,17 @@ fn draw_keyboard(
         }
     }
     ui.separator();
-    // What the key pointed at does, in full; else every assigned key.
-    if let Some((key, entry)) =
-        hovered.and_then(|key| lines.of(PhysicalControl::key(key as i32)).map(|e| (key, e)))
-    {
+    let mut clicked = None;
+    // What the key pointed at does, in full; else the key clicked last; else every key.
+    let shown = hovered
+        .or_else(|| pinned.and_then(Key::from_code))
+        .and_then(|key| lines.of(PhysicalControl::key(key as i32)).map(|e| (key, e)));
+    if let Some((key, entry)) = shown {
         ui.text(key_name(key));
+        ui.same_line();
+        ui.text_disabled(strings::get("assign.click_line"));
         for line in &entry.lines {
-            draw_text_line(ui, line, look);
+            clicked = clicked.take().or(draw_text_line(ui, line, look));
         }
     } else {
         ui.text_disabled(strings::get("assign.hover"));
@@ -1283,20 +1402,40 @@ fn draw_keyboard(
                 ui.text_colored(TEXT, name);
                 ui.indent();
                 for line in &entry.lines {
-                    draw_text_line(ui, line, look);
+                    clicked = clicked.take().or(draw_text_line(ui, line, look));
                 }
                 ui.unindent();
             }
         });
     }
+    clicked
 }
 
-/// A line as widgets (not on the draw list), for the list under the keyboard.
-fn draw_text_line(ui: &Ui, line: &Line, look: Look<'_>) {
+/// A line as widgets (not on the draw list), for the list under the keyboard, with where it is
+/// set; a click on it asks to go there.
+fn draw_text_line(ui: &Ui, line: &Line, look: Look<'_>) -> Option<Source> {
     let (prefix, colour) = line_colours(line, look);
+    let group = ui.begin_group();
     if !line.layer.is_base() {
         ui.text_colored(prefix, format!("{} +", line.layer.label(look.hotkey)));
         ui.same_line();
     }
     ui.text_colored(colour, &line.text);
+    ui.same_line();
+    ui.text_disabled(format!("  ({})", source_text(&line.source)));
+    group.end();
+    if ui.is_item_hovered() {
+        let min = ui.item_rect_min();
+        let max = ui.item_rect_max();
+        ui.get_window_draw_list()
+            .add_rect(min, max, HOVERED_LINE)
+            .filled(true)
+            .rounding(3.0)
+            .build();
+        ui.tooltip_text(go_text(&line.source));
+        if ui.is_mouse_clicked(imgui::MouseButton::Left) {
+            return Some(line.source.clone());
+        }
+    }
+    None
 }

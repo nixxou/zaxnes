@@ -13,8 +13,8 @@ use zax_platform::input::{
 };
 
 use super::capture::{aiming_identity, mouse_button_name, zapper_action_name};
-use crate::input::raw_names;
 use crate::input::gamepad_assignment::GamepadAssignment;
+use crate::input::raw_names;
 use crate::input::zapper_aim::{self, AimFrame, AimTarget, RawDevices, ZapperAim, ZapperAimer};
 use crate::input::zapper_config::{
     axis_count, axis_value, AimMode, AimZone, DetectionStep, GunCalibration, ModeFamily, PadRef,
@@ -389,10 +389,12 @@ pub fn device_tag(
         TriggerDevice::AimDevice => match config.mode {
             AimMode::System => text("controls.tag.mouse"),
             AimMode::Raw => raw_tag(&config.raw_device, context.raw),
-            AimMode::StickAbsolute | AimMode::StickRelative | AimMode::WiiRemote => match &config.pad {
-                PadRef::Player(player) => player_tag(*player),
-                PadRef::Pad(identity) => pad_tag(identity, context.hub),
-            },
+            AimMode::StickAbsolute | AimMode::StickRelative | AimMode::WiiRemote => {
+                match &config.pad {
+                    PadRef::Player(player) => player_tag(*player),
+                    PadRef::Pad(identity) => pad_tag(identity, context.hub),
+                }
+            }
         },
         TriggerDevice::PlayerPad(player) => player_tag(*player),
         TriggerDevice::Pad(identity) => pad_tag(identity, context.hub),
@@ -491,7 +493,11 @@ pub fn box_rows(
 
 /// How a trigger is spelled: its control and, between brackets, its device.
 #[must_use]
-pub fn trigger_text(trigger: &TriggerBinding, config: &ZapperConfig, context: &TagContext<'_>) -> String {
+pub fn trigger_text(
+    trigger: &TriggerBinding,
+    config: &ZapperConfig,
+    context: &TagContext<'_>,
+) -> String {
     let control = control_name(trigger.control);
     let tag = device_tag(trigger, config, context);
     format!("{control} ({tag})")
