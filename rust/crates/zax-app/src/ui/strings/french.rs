@@ -983,7 +983,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     // ------------------------------------------------------ onglet Affichage
     (
         "detail.ui.hide_cursor_fullscreen",
-        "En plein écran, le pointeur de la souris reste caché pendant le jeu, même quand il bouge (un pistolet le déplace sans cesse). Il revient sur la barre de menus, dans une fenêtre ou quand le jeu est en pause. Par défaut : activé.",
+        "En plein écran, le pointeur de la souris reste caché pendant le jeu, même quand il bouge (un pistolet le déplace sans cesse). Il revient sur la barre de menus, dans une fenêtre, quand le jeu est en pause, ou quand un Zapper du jeu vise avec le pointeur système (le pointeur est alors son viseur). Par défaut : activé.",
     ),
     (
         "detail.ui.fullscreen",

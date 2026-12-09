@@ -1044,7 +1044,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     // ------------------------------------------------------------- Display tab
     (
         "detail.ui.hide_cursor_fullscreen",
-        "In full screen, the mouse pointer stays hidden while a game runs, even when it moves (a light gun moves it all the time). It shows again over the menu bar, in a window or with the game paused. Default: on.",
+        "In full screen, the mouse pointer stays hidden while a game runs, even when it moves (a light gun moves it all the time). It shows again over the menu bar, in a window, with the game paused, or when a Zapper of the game aims with the system pointer (the pointer is then its sight). Default: on.",
     ),
     (
         "detail.ui.fullscreen",

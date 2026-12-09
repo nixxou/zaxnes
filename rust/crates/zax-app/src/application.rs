@@ -631,8 +631,15 @@ impl Running {
         handle_camera_input(&mut self.host, &snapshot, real_f, &mut self.state);
         // Owner request, 2026-12-09: in full screen the pointer stays hidden while a game runs
         // and the interface does not need it (a light gun moves it all the time).
+        // A Zapper of the game aimed with the system pointer keeps it: the cursor is its sight.
+        let zapper_ports = self.host.zapper_ports();
+        let pointer_aims = (0..2).filter(|port| zapper_ports[*port]).any(|port| {
+            self.source.bindings().zapper_of_port(port, zapper_ports).mode
+                == crate::input::zapper_config::AimMode::System
+        });
         let always_hidden = self.host.settings().fullscreen()
             && self.host.settings().hide_cursor_fullscreen()
+            && !pointer_aims
             && !self.ui.needs_pointer();
         update_cursor(
             &mut self.cursor,
