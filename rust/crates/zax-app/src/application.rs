@@ -259,6 +259,9 @@ struct Running {
     pacing: VideoPacing,
     counter: FrameRateCounter,
     cursor: CursorAutoHide,
+    /// The pointer is hidden in full screen and a Zapper of the game aims with it: its sight
+    /// is drawn in its place (owner request, 2026-12-09).
+    pointer_crosshair: bool,
     state: RunState,
     last: Instant,
     /// When the import folder was last looked at (`import_folder.rs`), once a second.
@@ -497,6 +500,7 @@ impl Running {
             pacing,
             counter: FrameRateCounter::new(),
             cursor: CursorAutoHide::new(),
+            pointer_crosshair: false,
             state: RunState::new(renderer_name, version),
             last: Instant::now(),
             import_checked: None,
@@ -631,16 +635,7 @@ impl Running {
         handle_camera_input(&mut self.host, &snapshot, real_f, &mut self.state);
         // Owner request, 2026-12-09: in full screen the pointer stays hidden while a game runs
         // and the interface does not need it (a light gun moves it all the time).
-        // A Zapper of the game aimed with the system pointer keeps it: the cursor is its sight.
-        let zapper_ports = self.host.zapper_ports();
-        let pointer_aims = (0..2).filter(|port| zapper_ports[*port]).any(|port| {
-            self.source.bindings().zapper_of_port(port, zapper_ports).mode
-                == crate::input::zapper_config::AimMode::System
-        });
-        let always_hidden = self.host.settings().fullscreen()
-            && self.host.settings().hide_cursor_fullscreen()
-            && !pointer_aims
-            && !self.ui.needs_pointer();
+        let always_hidden = self.fullscreen_pointer_hidden();
         update_cursor(
             &mut self.cursor,
             &self.host,
@@ -1120,8 +1115,12 @@ impl Running {
             }
             let config = bindings.zapper_of_port(port, zapper_ports);
             let calibration = bindings.gun_calibration(config.calibration_key());
-            snapshot.zapper_aims[port] =
-                Some(self.host.zapper_aimer.sample(port, config, calibration, &frame));
+            let mut aim = self.host.zapper_aimer.sample(port, config, calibration, &frame);
+            // The pointer hidden in full screen: the system pointer's Zapper shows its sight.
+            if config.mode == crate::input::zapper_config::AimMode::System {
+                aim.sight = self.pointer_crosshair && config.sight;
+            }
+            snapshot.zapper_aims[port] = Some(aim);
         }
         if hyper_shot {
             let gun = bindings.zapper(ZapperSlot::Main);
@@ -2614,6 +2613,36 @@ impl Running {
                 }
             }
         }
+    }
+
+    /// Whether the pointer stays hidden while the game runs (owner requests, 2026-12-09): in
+    /// full screen with `ui.hide_cursor_fullscreen`, while the interface does not need it.
+    /// A Zapper aimed with the system pointer keeps it, unless that Zapper shows its sight,
+    /// which is then drawn in its place. Otherwise, with `ui.hide_cursor_show_on_move`, it
+    /// shows while it moves, except in a game whose Zapper aims with a RawInput device (a light
+    /// gun moves it all the time). Sets [`Self::pointer_crosshair`] on the way.
+    fn fullscreen_pointer_hidden(&mut self) -> bool {
+        use crate::input::zapper_config::AimMode;
+        self.pointer_crosshair = false;
+        let settings = self.host.settings();
+        if !settings.fullscreen() || !settings.hide_cursor_fullscreen() || self.ui.needs_pointer()
+        {
+            return false;
+        }
+        let zapper_ports = self.host.zapper_ports();
+        let bindings = self.source.bindings();
+        let zappers: Vec<&crate::input::zapper_config::ZapperConfig> = (0..2)
+            .filter(|port| zapper_ports[*port])
+            .map(|port| bindings.zapper_of_port(port, zapper_ports))
+            .collect();
+        let pointer = zappers.iter().filter(|config| config.mode == AimMode::System);
+        if pointer.clone().next().is_some() {
+            let sight = pointer.clone().any(|config| config.sight);
+            self.pointer_crosshair = sight;
+            return sight;
+        }
+        let raw_gun = zappers.iter().any(|config| config.mode == AimMode::Raw);
+        !settings.hide_cursor_show_on_move() || raw_gun
     }
 
     /// Puts the window in or out of full screen without touching `ui.fullscreen` (a native file

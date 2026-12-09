@@ -132,6 +132,7 @@ const PAGES: [Page; 9] = [
             s(Row(SettingId::VideoBackend)),
             s(Row(SettingId::UiFullscreen)),
             s(Row(SettingId::UiHideCursorFullscreen)),
+            s(Row(SettingId::UiHideCursorShowOnMove)),
             s(Row(SettingId::VideoVSync)),
             a(Row(SettingId::VideoFrameRate)),
             s(Row(SettingId::VideoAntiAlias)),

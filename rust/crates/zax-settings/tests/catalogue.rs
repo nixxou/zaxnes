@@ -184,6 +184,7 @@ fn the_enumeration_covers_the_tables_and_names_its_additions() {
             "ui.editor_mode",
             "ui.escape_quits",
             "ui.hide_cursor_fullscreen",
+            "ui.hide_cursor_show_on_move",
             "ui.key_layout",
             "ui.key_layout_applied",
             "ui.language",

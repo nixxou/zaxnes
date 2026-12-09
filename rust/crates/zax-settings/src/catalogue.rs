@@ -104,6 +104,8 @@ setting_ids! {
     // Owner request, 2026-12-09: in full screen the pointer stays hidden while a game runs
     // (a light gun moves it), unless the interface needs it.
     UiHideCursorFullscreen => "ui.hide_cursor_fullscreen",
+    // Its secondary option: the pointer shows while it moves, except in a light gun game.
+    UiHideCursorShowOnMove => "ui.hide_cursor_show_on_move",
     CameraFov => "camera.fov",
     CameraLocalCam => "camera.local_cam",
     CameraSmoothTime => "camera.smooth_time",

@@ -926,6 +926,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("setting.ui.orientation", "Orientation"),
     ("setting.ui.fullscreen", "Plein écran"),
     ("setting.ui.hide_cursor_fullscreen", "Cacher le pointeur en plein écran"),
+    ("setting.ui.hide_cursor_show_on_move", "Sauf quand il bouge"),
     ("setting.ui.profiler", "Mesures de performance (journal)"),
     ("setting.ui.editor_mode", "Mode éditeur (serveur MCP, stylos, dossier editor)"),
     ("setting.ui.roms_folder", "Dossier des ROM"),
@@ -982,8 +983,12 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
 
     // ------------------------------------------------------ onglet Affichage
     (
+        "detail.ui.hide_cursor_show_on_move",
+        "Avec le pointeur caché en plein écran : il apparaît quand la souris bouge et se cache de nouveau quand elle s'arrête. Pas dans un jeu dont le Zapper vise avec un appareil RawInput (un pistolet déplace le pointeur sans arrêt). Par défaut : activé.",
+    ),
+    (
         "detail.ui.hide_cursor_fullscreen",
-        "En plein écran, le pointeur de la souris reste caché pendant le jeu, même quand il bouge (un pistolet le déplace sans cesse). Il revient sur la barre de menus, dans une fenêtre, quand le jeu est en pause, ou quand un Zapper du jeu vise avec le pointeur système (le pointeur est alors son viseur). Par défaut : activé.",
+        "En plein écran, le pointeur de la souris reste caché pendant le jeu, même quand il bouge (un pistolet le déplace sans cesse). Il revient sur la barre de menus, dans une fenêtre, quand le jeu est en pause, ou quand un Zapper du jeu vise avec le pointeur système (son viseur, s'il est affiché, est dessiné à sa place). Par défaut : activé.",
     ),
     (
         "detail.ui.fullscreen",
@@ -2686,6 +2691,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("controls.zapper.reach", "Lumière vue autour de la visée (pixels)"),
     ("controls.zapper.reach.help", "La lentille d'un vrai Zapper voit une zone de l'écran, pas un point : le pistolet voit la lumière à ce nombre de pixels autour de sa visée. 0 est le pixel exact sous le viseur (le plus strict) ; 4 est la valeur par défaut."),
     ("controls.zapper.sight", "Afficher le viseur"),
+    ("controls.zapper.sight.pointer", "Le pointeur système est le viseur. En plein écran avec le pointeur caché (Options, Affichage), ce viseur est dessiné à sa place ; sans lui, le pointeur s'affiche."),
     ("controls.zapper.raw.device", "Périphérique"),
     ("controls.zapper.raw.all", "Tous les pistolets et souris"),
     ("controls.zapper.raw.none", "Aucun périphérique RawInput trouvé (Windows seulement)."),

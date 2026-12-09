@@ -984,6 +984,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("setting.ui.orientation", "Orientation"),
     ("setting.ui.fullscreen", "Full screen"),
     ("setting.ui.hide_cursor_fullscreen", "Hide the pointer in full screen"),
+    ("setting.ui.hide_cursor_show_on_move", "Except while it moves"),
     ("setting.ui.show_fps", "Show the FPS"),
     ("setting.ui.profiler", "Performance measures (log)"),
     ("setting.ui.editor_mode", "Editor mode (MCP server, pens, editor folder)"),
@@ -1043,8 +1044,12 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
 
     // ------------------------------------------------------------- Display tab
     (
+        "detail.ui.hide_cursor_show_on_move",
+        "With the pointer hidden in full screen: it shows while the mouse moves and hides again when it stops. Not in a game whose Zapper aims with a RawInput device (a light gun moves the pointer all the time). Default: on.",
+    ),
+    (
         "detail.ui.hide_cursor_fullscreen",
-        "In full screen, the mouse pointer stays hidden while a game runs, even when it moves (a light gun moves it all the time). It shows again over the menu bar, in a window, with the game paused, or when a Zapper of the game aims with the system pointer (the pointer is then its sight). Default: on.",
+        "In full screen, the mouse pointer stays hidden while a game runs, even when it moves (a light gun moves it all the time). It shows again over the menu bar, in a window, with the game paused, or when a Zapper of the game aims with the system pointer (its sight, when shown, is drawn in its place). Default: on.",
     ),
     (
         "detail.ui.fullscreen",
@@ -2697,6 +2702,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("controls.zapper.reach", "Light seen around the aim (pixels)"),
     ("controls.zapper.reach.help", "A real Zapper's lens takes in a patch of the screen, not a point: the gun sees light this many pixels around where it aims. 0 is the exact pixel under the sight (the strictest); 4 is the default."),
     ("controls.zapper.sight", "Show the sight"),
+    ("controls.zapper.sight.pointer", "The system pointer is the sight. In full screen with the pointer hidden (Options, Display), this sight is drawn in its place; without it, the pointer shows."),
     ("controls.zapper.raw.device", "Device"),
     ("controls.zapper.raw.all", "Every gun and mouse"),
     ("controls.zapper.raw.none", "No RawInput device found (Windows only)."),

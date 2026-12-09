@@ -196,6 +196,7 @@ impl LayoutEntry {
 const DISPLAY: &[LayoutEntry] = &[
     LayoutEntry::Row(SettingId::UiFullscreen),
     LayoutEntry::Row(SettingId::UiHideCursorFullscreen),
+    LayoutEntry::Row(SettingId::UiHideCursorShowOnMove),
     LayoutEntry::Row(SettingId::VideoVSync),
     LayoutEntry::Row(SettingId::VideoFrameRate),
     LayoutEntry::Group(OptionsGroup::Resolution),
