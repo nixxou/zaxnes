@@ -813,10 +813,24 @@ fn draw_boxes(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
         raw: &[],
     };
     let mut asked = Asked::default();
+    // Sent here from the "Visualiser" section: the box of the game is chosen.
+    let chosen = model
+        .reveal
+        .as_mut()
+        .filter(|reveal| !reveal.tab_pending)
+        .is_some_and(|reveal| std::mem::take(&mut reveal.box_pending));
     if let Some(_bar) = ui.tab_bar("##boxes") {
         for (device, start) in BUTTON_BOXES {
             let key = box_key(device);
-            if let Some(_item) = ui.tab_item(strings::get(&format!("controls.box.{key}"))) {
+            let flags = if chosen && in_play == Some(device) {
+                TabItemFlags::SET_SELECTED
+            } else {
+                TabItemFlags::empty()
+            };
+            if let Some(_item) = TabItem::new(strings::get(&format!("controls.box.{key}")))
+                .flags(flags)
+                .begin(ui)
+            {
                 ui.text_wrapped(strings::get(&format!("controls.box.{key}.intro")));
                 if in_play == Some(device) {
                     ui.text_colored(ACCENT, strings::get("controls.boxes.game_uses"));

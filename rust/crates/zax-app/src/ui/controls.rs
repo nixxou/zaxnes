@@ -883,6 +883,8 @@ pub struct Reveal {
     pub scroll_pending: bool,
     /// Frames the place stays highlighted.
     pub frames: u32,
+    /// The box of buttons' sub-tab of the game still to choose.
+    pub box_pending: bool,
 }
 
 impl Reveal {
@@ -1015,7 +1017,7 @@ impl ControlsModel {
     pub fn reveal(&mut self, source: Source) {
         let section = match &source {
             // Set nowhere in the window: nothing to show.
-            Source::File => return,
+            Source::File | Source::Fixed(_) => return,
             Source::Shortcut { .. } | Source::HotkeyButton => ControlsSection::Shortcuts,
             Source::Keyboard { .. } | Source::Pad { .. } | Source::LeftStick { .. } => {
                 ControlsSection::Pads
@@ -1056,14 +1058,16 @@ impl ControlsModel {
                 self.select_tab(PadTab::Type(*pad_type));
                 self.select_scope(PadScope::EveryPad);
             }
-            Source::HotkeyButton | Source::File => {}
+            Source::HotkeyButton | Source::File | Source::Fixed(_) => {}
         }
         self.from_assignments = true;
         // Only the pad keys and the accessories have a tab to choose.
         let tab_pending = !matches!(source, Source::Shortcut { .. } | Source::HotkeyButton);
+        let source_box = source.clone();
         self.reveal = Some(Reveal {
             source,
             tab_pending,
+            box_pending: matches!(source_box, Source::Accessory(ZapperSlot::ButtonBoxes)),
             scroll_pending: true,
             frames: REVEAL_FRAMES,
         });

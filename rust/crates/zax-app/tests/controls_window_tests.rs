@@ -996,9 +996,49 @@ fn a_line_of_the_visualisation_goes_to_where_it_is_set() {
     assert_eq!(ZapperSlot::Paddle, harness.ui.controls.zapper());
     harness.draw_frames(3);
     assert_eq!(ZapperSlot::Paddle, harness.ui.controls.zapper());
-    harness.ui.controls.reveal(Source::Microphone { column: None });
+    harness
+        .ui
+        .controls
+        .reveal(Source::Microphone { column: None });
     harness.draw_frames(3);
     assert!(!harness.ui.controls.reveal_tab_pending());
+
+    // The boxes of buttons: their tab, then the box's sub-tab, chosen once.
+    harness
+        .ui
+        .controls
+        .reveal(Source::Accessory(ZapperSlot::ButtonBoxes));
+    assert!(harness
+        .ui
+        .controls
+        .reveal
+        .as_ref()
+        .is_some_and(|reveal| reveal.box_pending));
+    harness.draw_frames(3);
+    assert!(harness
+        .ui
+        .controls
+        .reveal
+        .as_ref()
+        .is_some_and(|reveal| !reveal.box_pending));
+
+    // The left stick that plays the d-pad: the option of the type, for every pad.
+    harness.ui.controls.reveal(Source::LeftStick {
+        pad_type: PadType::Xbox,
+    });
+    assert_eq!(ControlsSection::Pads, harness.ui.controls.section);
+    assert_eq!(PadTab::Type(PadType::Xbox), harness.ui.controls.tab());
+    assert_eq!(PadScope::EveryPad, harness.ui.controls.scope);
+    harness.draw_frames(3);
+
+    // What nothing in the window sets: no click goes anywhere.
+    let before = harness.ui.controls.section;
+    harness.ui.controls.reveal(Source::File);
+    harness
+        .ui
+        .controls
+        .reveal(Source::Fixed("assign.fixed.builtin"));
+    assert_eq!(before, harness.ui.controls.section);
 
     // The highlight fades after a moment.
     harness.draw_frames(200);

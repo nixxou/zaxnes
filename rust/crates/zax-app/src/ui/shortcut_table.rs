@@ -421,6 +421,13 @@ pub fn input_name(action: InputAction) -> String {
     strings::get(&format!("shortcuts.name.{}", input_action::name_of(action)))
 }
 
+/// The Hotkey layer of the pad of `pad` in the game in play, without its Hotkey held: which of
+/// its shortcuts the game's accessories move to Hotkey + control.
+#[must_use]
+pub fn pad_layer(bindings: &InputBindings, pad: &PadColumn<'_>) -> PadLayer {
+    PadSide::new(bindings, Some(pad)).layer
+}
+
 /// What the pad column is read from.
 struct PadSide<'a> {
     /// The set shown, none without a pad column.

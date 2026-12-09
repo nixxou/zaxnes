@@ -162,6 +162,16 @@ fn game_context(frame: &mut UiFrame<'_>) -> GameContext {
             [player_pads[0].as_deref(), player_pads[1].as_deref()],
         ) == AimDevice::Missing;
     }
+    let main = frame
+        .input
+        .bindings()
+        .zapper(crate::input::zapper_config::ZapperSlot::Main)
+        .clone();
+    let main_aim_missing = frame.host.zapper_aimer.aim_device(
+        &main,
+        frame.hub,
+        [player_pads[0].as_deref(), player_pads[1].as_deref()],
+    ) == AimDevice::Missing;
     let host = &frame.host;
     let accessory = host.game_accessory();
     GameContext {
@@ -206,7 +216,27 @@ fn game_context(frame: &mut UiFrame<'_>) -> GameContext {
         console_moved: crate::input::hotkey::ConsoleShortcut::ALL
             .into_iter()
             .filter(|shortcut| frame.input.console_button_moved(*shortcut))
+            .map(|shortcut| {
+                let control =
+                    shortcut.control(frame.input.bindings().console_buttons_by_position());
+                let takers = (0..crate::input::input_action::PLAYER_COUNT)
+                    .filter(|player| {
+                        frame
+                            .input
+                            .pad_layer_of(*player)
+                            .is_some_and(|layer| layer.is_taken(control))
+                    })
+                    .collect();
+                (shortcut, takers)
+            })
             .collect(),
+        main_aim_missing,
+        select_start_menu: host
+            .settings()
+            .get(zax_settings::catalogue::SettingId::InputEmulatedMenuButton)
+            .as_bool(),
+        retroarch_keys: crate::input::key_layout::layout()
+            == crate::input::key_layout::KeyLayout::RetroArch,
         robot: host.can_execute(Command::ToggleRobotCamera, &CommandArgs::default()),
         editor: host.can_execute(Command::CopyAgentPrompt, &CommandArgs::default()),
     }
@@ -250,17 +280,19 @@ fn pad_views(frame: &UiFrame<'_>) -> Vec<PadView> {
         }
         views.push(PadView {
             column: Column {
-                // The type the bindings keep for the pad, fixed when it was first seen: its
-                // exceptions are measured against that one.
-                pad_type: frame
-                    .input
-                    .bindings()
-                    .pad_type_of(device.identity())
-                    .unwrap_or_else(|| device.pad_type()),
+                // The type the editing sections file the pad under.
+                pad_type: device.pad_type(),
                 identity: Some(device.identity().to_owned()),
             },
             player: frame.input.pads().player_of(frame.hub, device.identity()),
             standard: device.is_standard(),
+            sdl: device.wii_remote().is_none(),
+            // The type the bindings keep for the pad, fixed when it was first seen.
+            stored_type: frame
+                .input
+                .bindings()
+                .pad_type_of(device.identity())
+                .unwrap_or_else(|| device.pad_type()),
         });
     }
     views
@@ -726,7 +758,18 @@ fn draw_pad(
             draw_pad_body(list, centre);
         }
     };
-    let mut clicked = if spots.is_empty() {
+    // What the pad does as a whole, on no one control.
+    let mut noted = None;
+    if !lines.notes.is_empty() {
+        ui.text(strings::get("assign.device_notes"));
+        ui.indent();
+        for line in &lines.notes {
+            noted = noted.take().or(draw_text_line(ui, line, look));
+        }
+        ui.unindent();
+        ui.separator();
+    }
+    let drawn = if spots.is_empty() {
         None
     } else {
         draw_device(
@@ -739,6 +782,7 @@ fn draw_pad(
             &picture,
         )
     };
+    let mut clicked = noted.or(drawn);
     // The controls no place of the picture stands for, listed under it.
     let placed: Vec<PhysicalControl> = spots
         .iter()
@@ -995,13 +1039,17 @@ fn source_text(source: &Source) -> String {
             ],
         ),
         Source::File => strings::get("assign.from.file"),
+        Source::Fixed("assign.fixed.aim_missing") => strings::get("assign.from.aim_missing"),
+        Source::Fixed(_) => strings::get("assign.from.fixed"),
     }
 }
 
 /// The tooltip of a line: where it is set, and that a click goes there.
 fn go_text(source: &Source) -> String {
-    if !source.opens() {
-        return strings::get("assign.file_only");
+    match source {
+        Source::File => return strings::get("assign.file_only"),
+        Source::Fixed(key) => return strings::get(key),
+        _ => {}
     }
     strings::format(&strings::get("assign.go"), &[&source_text(source)])
 }
@@ -1066,6 +1114,13 @@ fn draw_mouse(
             left: *button != MOUSE_BUTTONS[2],
         })
         .collect();
+    spots.push(Spot {
+        name: strings::get("assign.mouse.wheel"),
+        controls: vec![assignment_view::mouse_wheel()],
+        at: [0.0, -40.0],
+        shape: Shape::Circle(7.0),
+        left: true,
+    });
     spots.push(Spot {
         name: strings::get("assign.mouse.motion"),
         controls: vec![assignment_view::mouse_motion()],
