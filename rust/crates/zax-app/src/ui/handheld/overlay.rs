@@ -21,6 +21,8 @@ pub enum OverlayItem {
     Camera,
     /// Lot ROB: whose view the camera's controls move, the game's or the robot's.
     RobotCamera,
+    /// Lot MIC: a breath into the Famicom's microphone, for the games that read it.
+    Microphone,
     /// The options.
     Options,
     /// The widescreen of the game (owner request): A turns it on with everything or off, A held
@@ -45,13 +47,14 @@ pub enum OverlayItem {
 }
 
 /// The rows, in order.
-pub const ITEMS: [OverlayItem; 16] = [
+pub const ITEMS: [OverlayItem; 17] = [
     OverlayItem::Resume,
     OverlayItem::SaveState,
     OverlayItem::LoadState,
     OverlayItem::Speed,
     OverlayItem::Camera,
     OverlayItem::RobotCamera,
+    OverlayItem::Microphone,
     OverlayItem::Options,
     OverlayItem::Widescreen,
     OverlayItem::Hacks,
@@ -106,6 +109,8 @@ pub enum OverlayCommand {
     SetCamera(CameraPreset),
     /// Lot ROB: the camera's controls go from the game to the robot, or back.
     RobotCamera,
+    /// Lot MIC: back to the game, the microphone hearing a breath.
+    Microphone,
     /// Show the options.
     Options,
     /// A went down on the widescreen: released, it turns it on or off; held, it shows its
@@ -127,6 +132,7 @@ pub enum OverlayCommand {
 
 /// The menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(clippy::struct_excessive_bools)] // One switch per row shown only for some games.
 pub struct OverlayModel {
     selected: usize,
     slot: i32,
@@ -137,6 +143,8 @@ pub struct OverlayModel {
     achievements: bool,
     /// Lot ROB: whether the row of the robot's view shows (a robot stands by the game).
     robot: bool,
+    /// Lot MIC: whether the microphone's row shows (the game reads it).
+    microphone: bool,
     /// Whether the menu is the web build's: its page's rows, no exit to a launcher.
     web: bool,
 }
@@ -158,6 +166,7 @@ impl OverlayModel {
             speed: 10,
             achievements: false,
             robot: false,
+            microphone: false,
             web: crate::web_bridge::active(),
         }
     }
@@ -177,6 +186,11 @@ impl OverlayModel {
         self.robot = shown;
     }
 
+    /// Lot MIC: shows the microphone's row or not (the game reads it or not).
+    pub const fn set_microphone(&mut self, shown: bool) {
+        self.microphone = shown;
+    }
+
     /// The rows shown, in order.
     #[must_use]
     pub fn items(&self) -> Vec<OverlayItem> {
@@ -184,6 +198,7 @@ impl OverlayModel {
             .into_iter()
             .filter(|item| self.achievements || *item != OverlayItem::Achievements)
             .filter(|item| self.robot || *item != OverlayItem::RobotCamera)
+            .filter(|item| self.microphone || *item != OverlayItem::Microphone)
             .filter(|item| match item {
                 OverlayItem::WebOpenRom
                 | OverlayItem::WebImportProfile
@@ -297,6 +312,7 @@ impl OverlayModel {
             OverlayItem::Speed => OverlayCommand::SetSpeed(10),
             OverlayItem::Camera => OverlayCommand::SetCamera(self.camera),
             OverlayItem::RobotCamera => OverlayCommand::RobotCamera,
+            OverlayItem::Microphone => OverlayCommand::Microphone,
             OverlayItem::Options => OverlayCommand::Options,
             OverlayItem::Widescreen => OverlayCommand::Widescreen,
             OverlayItem::Hacks => OverlayCommand::Hacks,

@@ -848,6 +848,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("handheld.menu.robot_camera", "Camera controls"),
     ("handheld.menu.robot_camera.game", "< Game >"),
     ("handheld.menu.robot_camera.robot", "< R.O.B. >"),
+    ("handheld.menu.microphone", "Blow into the microphone"),
     ("setting.video.rob_speed", "R.O.B.: speed of its motors (1 = the real robot)"),
     ("cmd.emulation.rob_put_back", "R.O.B.: put a fallen gyro back"),
     ("controls.rob.put_back.help", "Also a shortcut (G by default), to bind in the shortcuts."),
@@ -2309,6 +2310,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("shortcuts.name.Coin1", "Insert a coin (slot 1)"),
     ("shortcuts.name.Coin2", "Insert a coin (slot 2)"),
     ("shortcuts.name.Service", "Service button"),
+    ("shortcuts.name.Microphone", "Famicom microphone (held)"),
     ("shortcuts.name.console.head_on", "2D picture seen head on"),
     ("shortcuts.name.console.camera_memory", "Camera memory (hold: keep, short press: put back)"),
     // Lot CONTROLLER, P5: the Controls window.

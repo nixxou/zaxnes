@@ -1579,6 +1579,7 @@ impl HandheldUi {
             OverlayItem::Speed => keys::HANDHELD_MENU_GAME_SPEED,
             OverlayItem::Camera => keys::HANDHELD_OPTION_CAMERA,
             OverlayItem::RobotCamera => "handheld.menu.robot_camera",
+            OverlayItem::Microphone => "handheld.menu.microphone",
             OverlayItem::Options => keys::WINDOW_OPTIONS,
             OverlayItem::Widescreen => keys::HACK_WIDESCREEN,
             OverlayItem::Hacks => keys::MENU_AIDS,

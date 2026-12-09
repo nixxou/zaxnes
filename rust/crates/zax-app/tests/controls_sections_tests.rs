@@ -385,7 +385,8 @@ fn a_control_already_used_asks_and_keep_and_move_takes_it_from_the_other() {
     );
     assert!(model.holds_devices(&inputs(&keyboard, &hub)));
 
-    // "Try again" listens anew; a free button is bound at once.
+    // "Try again" listens anew; a free button is bound at once (the left face button: L3
+    // is the Famicom microphone's since lot MIC).
     model.retry_capture();
     assert_eq!(
         Some(&DialogState::Listening),
@@ -398,7 +399,7 @@ fn a_control_already_used_asks_and_keep_and_move_takes_it_from_the_other() {
         &pads,
         &inputs(&keyboard, &hub),
     );
-    xbox.press(pad_map::LEFT_STICK);
+    xbox.press(pad_map::WEST);
     assert!(matches!(
         step(
             &mut model,
@@ -410,7 +411,7 @@ fn a_control_already_used_asks_and_keep_and_move_takes_it_from_the_other() {
         Some(DialogEvent::Bound(_))
     ));
     assert_eq!(
-        button(pad_map::LEFT_STICK),
+        button(pad_map::WEST),
         bindings.type_set(PadType::Xbox).get_action(InputAction::A)
     );
     xbox.release_all();

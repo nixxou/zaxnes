@@ -368,6 +368,11 @@ pub struct GameSession {
     /// for (`crate::rob::set_for`), which is what stands there until the host says.
     rob_set: Option<crate::emulation::game_ports::RobSet>,
     rob_found: Option<crate::emulation::game_ports::RobSet>,
+    /// Lot MIC: whether the game reads the Famicom's microphone
+    /// (`crate::input::microphone::uses_microphone`), and the seconds left of a breath
+    /// asked for in the in-game menu.
+    microphone_game: bool,
+    breath: f32,
     /// Whether no script names a member that reads or drives the core ([`CORE_MEMBERS`]), so
     /// that the core's frames follow from the inputs alone: a movie's frames may then run without
     /// the scripts (the timeline of a seek). Decided once at profile load.
@@ -571,6 +576,8 @@ impl GameSession {
             rob: None,
             rob_set: None,
             rob_found: None,
+            microphone_game: false,
+            breath: 0.0,
             core_follows_the_inputs: false,
             pipeline: FramePipeline::default(),
             stereo: StereoTracker::default(),
@@ -829,6 +836,9 @@ impl GameSession {
         self.rob = None;
         self.rob_set = None;
         self.set_rob(self.rob_found);
+        self.microphone_game =
+            result.success && crate::input::microphone::uses_microphone(image, name);
+        self.breath = 0.0;
         if let Some(patch) = self.core.builtin_patch() {
             crate::app_log::line(&format!("{name}: built-in patch applied ({patch})."));
         }
@@ -842,6 +852,26 @@ impl GameSession {
     #[must_use]
     pub const fn rob(&self) -> Option<&zax_nes::rob::Rob> {
         self.rob.as_ref()
+    }
+
+    /// Lot MIC: whether the game reads the Famicom's microphone.
+    #[must_use]
+    pub const fn microphone_game(&self) -> bool {
+        self.microphone_game
+    }
+
+    /// Lot MIC: a breath into the microphone, from the in-game menu, for
+    /// [`crate::input::microphone::BREATH_SECONDS`].
+    pub const fn blow(&mut self) {
+        self.breath = crate::input::microphone::BREATH_SECONDS;
+    }
+
+    /// Lot MIC: whether a breath asked for is still going on, `seconds` later than the last
+    /// call.
+    pub fn breathing(&mut self, seconds: f32) -> bool {
+        let going = self.breath > 0.0;
+        self.breath = (self.breath - seconds).max(0.0);
+        going
     }
 
     /// Lot ROB: the set the game's image or its name asks the robot for.

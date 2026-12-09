@@ -244,10 +244,13 @@ impl DesktopInputSource {
             let Some(pad) = self.pads.device(hub, player) else {
                 continue;
             };
+            // The microphone's binding does not count: no game has both the robot and the
+            // microphone, so L3 does each in its own games.
+            let microphone = super::binding_target::BindingTarget::Action(InputAction::MICROPHONE);
             let bound = self.bindings.find_gamepad(pad.identity()).is_some_and(|set| {
-                set.bindings()
-                    .iter()
-                    .any(|(_, control)| control.with_hotkey(false) == click)
+                set.bindings().iter().any(|(target, control)| {
+                    *target != microphone && control.with_hotkey(false) == click
+                })
             });
             let taken = self
                 .bindings

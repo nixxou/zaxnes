@@ -117,6 +117,21 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         })
     }
 
+    /// Lot MIC: whether the game in play reads the Famicom's microphone.
+    #[must_use]
+    pub fn microphone_game(&self) -> bool {
+        self.session
+            .as_ref()
+            .is_some_and(crate::game_session::GameSession::microphone_game)
+    }
+
+    /// Lot MIC: a breath into the microphone, asked for in the in-game menu.
+    pub fn blow_microphone(&mut self) {
+        if let Some(session) = self.session.as_mut() {
+            session.blow();
+        }
+    }
+
     /// Lot ROB: the player's hand without the mouse (`Command::RobPutBack`): a fallen gyro or
     /// block goes back on a free place.
     pub(super) fn rob_put_back(&mut self) {

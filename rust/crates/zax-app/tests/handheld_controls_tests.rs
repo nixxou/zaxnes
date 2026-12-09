@@ -348,12 +348,12 @@ fn a_nes_button_is_captured_with_the_pad_and_that_press_is_not_a_press_of_the_sc
 
     // The pad's button is the control; the same press reaches the screen as B in that frame,
     // and does not leave the list.
-    pad.press(pad_map::LEFT_STICK);
+    pad.press(pad_map::WEST);
     tap(&mut harness, &mut handheld, PadButton::B);
     assert_eq!(Page::Pads, handheld.controls().page());
     assert!(handheld.controls().model().capture().is_none());
     assert_eq!(
-        PhysicalControl::button(pad_map::LEFT_STICK),
+        PhysicalControl::button(pad_map::WEST),
         harness
             .input
             .bindings()

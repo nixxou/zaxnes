@@ -947,6 +947,20 @@ impl Running {
         }
     }
 
+    /// Lot MIC: what the Famicom's microphone hears on this frame: the action held by a player
+    /// (L3, the M key), or a breath asked for in the in-game menu.
+    fn drive_microphone(&mut self, snapshot: &InputSnapshot, real: f32) {
+        let held = (snapshot.player_one | snapshot.player_two)
+            .contains(crate::input::input_action::InputAction::MICROPHONE);
+        let Some(session) = self.host.session_mut() else {
+            return;
+        };
+        let heard = session.breathing(real) || held;
+        if let Some(ports) = session.core_mut().input_ports_mut() {
+            ports.set_microphone(heard);
+        }
+    }
+
     /// Lot CONTROLLER: the aim of each port's Zapper, as that Zapper is set (the pointer, a
     /// `RawInput` device, a stick), with its triggers.
     fn sample_zappers(&mut self, snapshot: &mut InputSnapshot, zapper_ports: [bool; 2], real: f32) {
@@ -1144,6 +1158,7 @@ impl Running {
             }
         }
         self.sample_zappers(&mut snapshot, zapper_ports, real);
+        self.drive_microphone(&snapshot, real);
         self.send_extra_players(multitap, &snapshot);
         // RetroArch's slow motion (lot KEYS): E held, in game, keys of the game's own.
         let slow = crate::input::key_layout::layout()

@@ -263,12 +263,17 @@ impl ShortcutTable {
 
 /// The actions of the bindings that are shortcuts, in the order of the page, with their group
 /// and how they are used.
-pub const INPUT_SHORTCUTS: [(InputAction, ShortcutGroup, Activation); 15] = [
+pub const INPUT_SHORTCUTS: [(InputAction, ShortcutGroup, Activation); 16] = [
     (InputAction::MENU, ShortcutGroup::Game, Activation::Press),
     (
         InputAction::SOFT_RESET,
         ShortcutGroup::Game,
         Activation::Press,
+    ),
+    (
+        InputAction::MICROPHONE,
+        ShortcutGroup::Game,
+        Activation::Hold,
     ),
     (
         InputAction::FAST_FORWARD,

@@ -13,6 +13,7 @@ pub mod input_action;
 pub mod input_bindings;
 pub mod input_snapshot;
 pub mod key_layout;
+pub mod microphone;
 pub mod libretro_input_map;
 pub mod menu_navigation;
 pub mod pad_lights;

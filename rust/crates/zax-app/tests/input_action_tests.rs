@@ -55,7 +55,7 @@ fn req_inp_003_the_action_bits_are_those_of_the_table(
 /// players.
 #[test]
 fn req_inp_001_there_are_twenty_actions_in_the_order_of_the_table() {
-    assert_eq!(input_action::COUNT, 23);
+    assert_eq!(input_action::COUNT, 24);
     assert_eq!(input_action::ALL.len(), input_action::COUNT);
     // Two players, and two more through an adapter for four.
     assert_eq!(input_action::BASE_PLAYERS, 2);
@@ -96,6 +96,7 @@ fn req_inp_001_there_are_twenty_actions_in_the_order_of_the_table() {
             "Coin1",
             "Coin2",
             "Service",
+            "Microphone",
         ]
     );
 

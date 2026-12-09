@@ -113,6 +113,11 @@ pub struct InputPorts {
     /// player one's buttons, so D1 answers what D0 does. Configuration set by the host, like
     /// [`Self::types`], and outside the savestate.
     hyper_shot: bool,
+    /// Whether the microphone of the Famicom's second controller hears something: D2 of a
+    /// `$4016` read (nesdev, "Standard controller", Famicom: "D2: Microphone in controller 2
+    /// on Famicom"; the games test it set while the player blows or speaks). Live input given
+    /// by the host each frame, like the pads' word, and outside the savestate.
+    microphone: bool,
     /// The adapter for players three and four. Configuration set by the host, like
     /// [`Self::types`], and outside the savestate.
     multitap: Multitap,
@@ -173,6 +178,7 @@ impl InputPorts {
             reload_at: 0,
             outputs: 0,
             hyper_shot: false,
+            microphone: false,
             multitap: Multitap::None,
             accessory: Accessory::None,
             paddle: (98, false),
@@ -209,6 +215,17 @@ impl InputPorts {
     }
 
     /// Plugs a Bandai Hyper Shot on the expansion port (or takes it away): see
+    /// Whether the Famicom's microphone hears something ([`Self::microphone`]).
+    pub const fn set_microphone(&mut self, heard: bool) {
+        self.microphone = heard;
+    }
+
+    /// Whether the Famicom's microphone hears something, as the host last said.
+    #[must_use]
+    pub const fn microphone(&self) -> bool {
+        self.microphone
+    }
+
     /// [`Self::hyper_shot`].
     pub const fn set_hyper_shot(&mut self, plugged: bool) {
         self.hyper_shot = plugged;
@@ -630,7 +647,9 @@ impl InputPorts {
         } else {
             0
         };
-        bit | gun | (open_bus & 0xE0)
+        // The Famicom's microphone, on D2 of `$4016`.
+        let microphone = if port == 0 && self.microphone { 0x04 } else { 0 };
+        bit | gun | microphone | (open_bus & 0xE0)
     }
 
     /// Writes $4016 on CPU cycle `cycle`: bit 0 is the strobe (REQ-CORE-022).

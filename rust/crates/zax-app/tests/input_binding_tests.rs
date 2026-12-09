@@ -140,15 +140,19 @@ fn req_inp_020_the_default_gamepad_set_is_the_table_of_section_4_3() {
         assert_eq!(pad.get_action(action), expected, "{action:?}");
     }
 
-    // REQ-INP-032 and §4.3: the left stick, both clicks but R3, the bumpers and Guide are
-    // unbound, and QuickSave / QuickLoad have no default binding either.
+    // REQ-INP-032 and §4.3: the left stick, the bumpers and Guide are unbound (R3 is the menu,
+    // L3 the Famicom microphone since lot MIC), and QuickSave / QuickLoad have no default
+    // binding either.
+    assert_eq!(
+        pad.get_action(InputAction::MICROPHONE),
+        button(pad_map::LEFT_STICK)
+    );
     let bound: Vec<PhysicalControl> = pad.bindings().iter().map(|(_, control)| *control).collect();
     for control in [
         PhysicalControl::axis_positive(pad_map::LEFT_STICK_X),
         PhysicalControl::axis_negative(pad_map::LEFT_STICK_X),
         PhysicalControl::axis_positive(pad_map::LEFT_STICK_Y),
         PhysicalControl::axis_negative(pad_map::LEFT_STICK_Y),
-        button(pad_map::LEFT_STICK),
         button(pad_map::LEFT_BUMPER),
         button(pad_map::RIGHT_BUMPER),
         button(pad_map::GUIDE),
@@ -782,8 +786,9 @@ fn req_inp_049_a_set_can_be_reset_to_its_defaults() {
         .set_action(InputAction::A, key(Key::Q));
     bindings.reset_keyboard(0);
     assert_eq!(bindings.keyboard(0).get_action(InputAction::A), key(Key::X));
-    // The 17 of §4.2 and the VS. System cabinet's coin slots and service button (lot MAPPERS-N).
-    assert_eq!(bindings.keyboard(0).count(), 20);
+    // The 17 of §4.2, the VS. System cabinet's coin slots and service button (lot MAPPERS-N)
+    // and the Famicom microphone (lot MIC).
+    assert_eq!(bindings.keyboard(0).count(), 21);
 
     bindings
         .keyboard_mut(1)

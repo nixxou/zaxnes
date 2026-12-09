@@ -448,3 +448,19 @@ fn the_mats_answer_their_twelve_buttons() {
     ports.write(0b011, 50);
     assert_eq!((!0b0100 & 0x0F) << 1, read(&mut ports, 1, 0x00, false) & 0x1E);
 }
+
+/// The Famicom's microphone answers on D2 of `$4016` while it hears something, and never on
+/// `$4017`; the pad's own bit stays on D0.
+#[test]
+fn the_famicom_microphone_answers_on_d2_of_4016() {
+    let mut ports = InputPorts::new();
+    assert!(!ports.microphone());
+    assert_eq!(0x00, read(&mut ports, 0, 0x00, false) & 0x04);
+    ports.set_microphone(true);
+    assert!(ports.microphone());
+    assert_eq!(0x04, read(&mut ports, 0, 0x00, false) & 0x04);
+    assert_eq!(0x00, read(&mut ports, 1, 0x00, false) & 0x04);
+    // It is live input, not a device: a reset does not keep a breath.
+    ports.set_microphone(false);
+    assert_eq!(0x00, read(&mut ports, 0, 0x00, false) & 0x04);
+}

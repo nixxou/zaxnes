@@ -573,6 +573,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("handheld.menu.robot_camera", "Commandes de caméra"),
     ("handheld.menu.robot_camera.game", "< Jeu >"),
     ("handheld.menu.robot_camera.robot", "< R.O.B. >"),
+    ("handheld.menu.microphone", "Souffler dans le micro"),
     ("setting.video.rob_speed", "R.O.B. : vitesse de ses moteurs (1 = le vrai robot)"),
     ("cmd.emulation.rob_put_back", "R.O.B. : remettre une toupie tombée"),
     ("controls.rob.put_back.help", "Aussi un raccourci (G par défaut), à assigner dans les raccourcis."),
@@ -2298,6 +2299,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("shortcuts.name.Coin1", "Insérer une pièce (monnayeur 1)"),
     ("shortcuts.name.Coin2", "Insérer une pièce (monnayeur 2)"),
     ("shortcuts.name.Service", "Bouton de service"),
+    ("shortcuts.name.Microphone", "Micro de la Famicom (maintenu)"),
     ("shortcuts.name.console.head_on", "Image 2D vue de face"),
     ("shortcuts.name.console.camera_memory", "Mémoire de caméra (maintenir : garder, appui court : rétablir)"),
     // Lot CONTROLLER, P5: the Controls window.

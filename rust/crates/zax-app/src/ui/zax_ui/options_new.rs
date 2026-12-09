@@ -176,6 +176,19 @@ const PAGES: [Page; 9] = [
             a(Simple::Builtin(SettingId::VideoBezelRim)),
             a(Row(SettingId::VideoBezel3d)),
             s(Simple::DownloadBezels),
+            // Lot ROB: the virtual robot's room, as on the classic page (and in Controls >
+            // Accessories > R.O.B.).
+            s(Heading("menu.video.rob")),
+            s(Row(SettingId::VideoRobEnabled)),
+            a(Row(SettingId::VideoRobRoom)),
+            a(Row(SettingId::VideoRobTv)),
+            a(Row(SettingId::VideoRobTvScreen)),
+            a(Row(SettingId::VideoRobRoomLight)),
+            a(Row(SettingId::VideoRobTvLight)),
+            a(Row(SettingId::VideoRobFlashLight)),
+            a(Row(SettingId::VideoRobStemMarker)),
+            s(Row(SettingId::VideoRobInvertTurn)),
+            s(Row(SettingId::VideoRobSpeed)),
         ],
     },
     Page {

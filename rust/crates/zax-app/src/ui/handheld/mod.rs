@@ -1297,6 +1297,7 @@ impl HandheldUi {
                 self.overlay
                     .set_achievements(host.achievements.is_enabled());
                 self.overlay.set_robot(host.game_rob().is_some());
+                self.overlay.set_microphone(host.microphone_game());
                 self.screen = Screen::Overlay;
             }
             Screen::Overlay => self.carry_out_overlay(OverlayCommand::Resume, host),
@@ -2058,6 +2059,11 @@ impl HandheldUi {
             // Lot ROB: the menu stays, its row says whose view it is now.
             OverlayCommand::RobotCamera => {
                 host.enqueue(Command::ToggleRobotCamera, CommandArgs::default());
+            }
+            // Lot MIC: the game goes on and hears the breath.
+            OverlayCommand::Microphone => {
+                host.blow_microphone();
+                self.carry_out_overlay(OverlayCommand::Resume, host);
             }
             OverlayCommand::Achievements => {
                 self.open_grid(achievement_grid::GridSource::Playing, Screen::Overlay);

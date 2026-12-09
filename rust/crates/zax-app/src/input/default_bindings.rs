@@ -9,7 +9,7 @@ use super::key_layout::{self, KeyLayout};
 
 /// Player one's default keys. `QuickSave` and `QuickLoad` have no default key: the combinations of
 /// REQ-INP-104 are the only default route to the quick slot (SPEC-08 §4.2, §4.3).
-pub const PLAYER_ONE_KEYBOARD: [(InputAction, Key); 20] = [
+pub const PLAYER_ONE_KEYBOARD: [(InputAction, Key); 21] = [
     (InputAction::LEFT, Key::Left),
     (InputAction::RIGHT, Key::Right),
     (InputAction::UP, Key::Up),
@@ -31,6 +31,8 @@ pub const PLAYER_ONE_KEYBOARD: [(InputAction, Key); 20] = [
     (InputAction::COIN_1, Key::Number5),
     (InputAction::COIN_2, Key::Number6),
     (InputAction::SERVICE, Key::Number9),
+    // Lot MIC: the Famicom's microphone, on V ("voix"; M is a shortcut of RetroArch's).
+    (InputAction::MICROPHONE, Key::V),
 ];
 
 /// Player one's default keys of the `RetroArch` layout (lot KEYS, owner request): the pad as in
@@ -40,7 +42,7 @@ pub const PLAYER_ONE_KEYBOARD: [(InputAction, Key); 20] = [
 /// mode, `RetroArch`'s menu, and Escape quits. Without a keypad the fixed keys of
 /// [`crate::input::desktop_input_source`] take the camera: right Control with the arrows, Page Up
 /// and Page Down, Home.
-pub const PLAYER_ONE_KEYBOARD_RETROARCH: [(InputAction, Key); 19] = [
+pub const PLAYER_ONE_KEYBOARD_RETROARCH: [(InputAction, Key); 20] = [
     (InputAction::LEFT, Key::Left),
     (InputAction::RIGHT, Key::Right),
     (InputAction::UP, Key::Up),
@@ -60,6 +62,7 @@ pub const PLAYER_ONE_KEYBOARD_RETROARCH: [(InputAction, Key); 19] = [
     (InputAction::COIN_1, Key::Number5),
     (InputAction::COIN_2, Key::Number6),
     (InputAction::SERVICE, Key::Number9),
+    (InputAction::MICROPHONE, Key::V),
 ];
 
 /// Player one's default keys in `layout`.
@@ -103,7 +106,7 @@ pub fn bring_to_layout(set: &mut BindingSet, from: KeyLayout, to: KeyLayout) -> 
 
 /// The defaults of a gamepad that answers to the standard numbering (SPEC-08 §4.3).
 #[must_use]
-pub fn standard_gamepad_set() -> [(InputAction, PhysicalControl); 17] {
+pub fn standard_gamepad_set() -> [(InputAction, PhysicalControl); 18] {
     [
         (
             InputAction::LEFT,
@@ -173,6 +176,11 @@ pub fn standard_gamepad_set() -> [(InputAction, PhysicalControl); 17] {
             InputAction::MENU,
             PhysicalControl::button(standard_gamepad::RIGHT_STICK),
         ),
+        // Lot MIC: the Famicom's microphone on the left stick's click (owner request).
+        (
+            InputAction::MICROPHONE,
+            PhysicalControl::button(standard_gamepad::LEFT_STICK),
+        ),
     ]
 }
 
@@ -208,7 +216,7 @@ pub fn create_keyboard(player: usize) -> BindingSet {
 /// zoom on the shoulders, fast forward on R2. X, Y and L2 are the handheld interface's (default
 /// view, 2D/3D, camera memory); no rewind on a handheld.
 #[must_use]
-pub fn handheld_gamepad_set() -> [(InputAction, PhysicalControl); 15] {
+pub fn handheld_gamepad_set() -> [(InputAction, PhysicalControl); 16] {
     [
         (
             InputAction::LEFT,
@@ -269,6 +277,11 @@ pub fn handheld_gamepad_set() -> [(InputAction, PhysicalControl); 15] {
         (
             InputAction::ZOOM_IN,
             PhysicalControl::button(standard_gamepad::RIGHT_BUMPER),
+        ),
+        // Lot MIC: the Famicom's microphone on the left stick's click (owner request).
+        (
+            InputAction::MICROPHONE,
+            PhysicalControl::button(standard_gamepad::LEFT_STICK),
         ),
     ]
 }

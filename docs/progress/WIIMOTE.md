@@ -483,3 +483,25 @@ written; the IR camera; a Nunchuk plugged while playing.
 
 Android: no raw HID for a Bluetooth device from an application, and pairing a Wii Remote there
 is known not to work: left aside. Web: WebHID could carry it on desktop Chrome; nothing written.
+
+## Famicom microphone (2026-12-09)
+
+Owner request: several sources for the microphone of the Famicom's second controller: a key
+(L3), a row of the in-game menu for the games that need it, a shake of the pad, a real
+microphone.
+
+- core: `InputPorts::set_microphone`, D2 of `$4016` (nesdev, "Standard controller"); live input
+  given each displayed frame, outside the savestate;
+- `InputAction::MICROPHONE` ("Microphone" in `input.json`), held: L3 on the pads by default, V
+  on the keyboard in both layouts (M is a RetroArch shortcut); its binding does not stop L3
+  from switching the camera to R.O.B., no game having both;
+- `input/microphone.rs`: the games that read it, from nesdev's page
+  `User:TakuikaNinja/Microphone_games` (34 entries, read 2026-12-09): 30 database games by
+  their normalised name, the others (disk images among them) by their file's name;
+- the in-game menu's "Blow into the microphone" row, shown for those games: back to the game,
+  the microphone hearing a breath of 1.5 s;
+- Controls > Shortcuts: the action in the Game group, held.
+
+Not done yet: the shake of the pad (SDL's sensors, the Wii Remote's accelerometer), a real
+microphone (SDL's capture, the browser's and Android's permissions), the other engines (FCEUX,
+NesHawk) and the libretro core. Left to check: Zelda's Pols Voice, Kid Icarus' shop, Takeshi.

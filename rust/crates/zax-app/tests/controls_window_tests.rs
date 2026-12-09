@@ -781,7 +781,7 @@ fn change_binds_the_control_pressed_where_the_tab_says_and_holds_the_devices_mea
             &inputs(&keyboard, &hub)
         )
     );
-    xbox.press(pad_map::LEFT_STICK);
+    xbox.press(pad_map::WEST);
     assert!(matches!(
         model.update_capture(
             &mut bindings,
@@ -790,16 +790,16 @@ fn change_binds_the_control_pressed_where_the_tab_says_and_holds_the_devices_mea
             0.1,
             &inputs(&keyboard, &hub)
         ),
-        Some(DialogEvent::Bound(Captured::Pad { control, .. })) if control == button(pad_map::LEFT_STICK)
+        Some(DialogEvent::Bound(Captured::Pad { control, .. })) if control == button(pad_map::WEST)
     ));
     assert_eq!(
-        button(pad_map::LEFT_STICK),
+        button(pad_map::WEST),
         bindings.type_set(PadType::Xbox).get_action(InputAction::B)
     );
     assert!(model.capture().is_none());
     // The button that ended the capture keeps the devices until it is released.
     assert!(model.holds_devices(&inputs(&keyboard, &hub)));
-    xbox.release(pad_map::LEFT_STICK);
+    xbox.release(pad_map::WEST);
     assert!(!model.holds_devices(&inputs(&keyboard, &hub)));
     assert_eq!(
         None,
@@ -915,10 +915,10 @@ fn every_section_draws_with_and_without_a_game_in_both_languages() {
         ));
         harness.draw_frames(2);
         assert!(harness.input.capture_in_progress());
-        xbox.press(pad_map::LEFT_STICK);
+        xbox.press(pad_map::WEST);
         harness.draw();
         assert_eq!(
-            button(pad_map::LEFT_STICK),
+            button(pad_map::WEST),
             harness
                 .input
                 .bindings()
