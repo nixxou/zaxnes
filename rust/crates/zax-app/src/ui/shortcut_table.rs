@@ -208,6 +208,9 @@ pub struct PadColumn<'a> {
     /// Whether the game in play has the Arkanoid paddle, whose knob then takes player one's
     /// L2 and R2 (by default).
     pub paddle: bool,
+    /// Whether the connected pad itself has a mapping, which gives it the console's fixed
+    /// buttons; none: as its type has (a column of the type).
+    pub device_standard: Option<bool>,
 }
 
 impl PadColumn<'_> {
@@ -222,6 +225,7 @@ impl PadColumn<'_> {
             microphone: false,
             pachinko: false,
             paddle: false,
+            device_standard: None,
         }
     }
 }
@@ -447,7 +451,8 @@ impl<'a> PadSide<'a> {
                 .and_then(|identity| bindings.find_gamepad(identity))
                 .unwrap_or_else(|| bindings.type_set(pad.pad_type))
         });
-        let standard = pad.is_none_or(|pad| pad.pad_type.is_standard());
+        let standard =
+            pad.is_none_or(|pad| pad.device_standard.unwrap_or(pad.pad_type.is_standard()));
         let by_position = bindings.console_buttons_by_position();
         let console: Vec<PhysicalControl> = ConsoleShortcut::ALL
             .into_iter()

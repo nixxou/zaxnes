@@ -920,6 +920,7 @@ fn pad_column<'a>(pad: &'a PadView, game: &GameContext) -> PadColumn<'a> {
         microphone: game.accessories.microphone,
         pachinko: game.accessories.pachinko,
         paddle: game.accessories.paddle,
+        device_standard: Some(pad.standard),
     }
 }
 

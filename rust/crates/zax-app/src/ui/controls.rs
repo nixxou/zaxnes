@@ -364,26 +364,31 @@ pub fn pads_of_type(
 }
 
 /// What a capture for every pad of `pad_type` listens to: the pads detected as that type, or,
-/// when a pad of it ([`kept_type`]) is detected as another type now, that pad; none without a
-/// pad of the type.
+/// when the pads filed under it ([`kept_type`]) are not exactly those, those pads by their
+/// identities; none without a pad of the type.
 pub fn type_capture<T>(
     hub: &dyn GamepadHub,
     bindings: &InputBindings,
     pad_type: PadType,
     by_type: impl FnOnce(PadType) -> T,
-    by_pad: impl FnOnce(String) -> T,
+    by_pads: impl FnOnce(PadType, Vec<String>) -> T,
 ) -> Option<T> {
     let pads = pads_of_type(hub, bindings, pad_type);
-    let first = pads.first()?.0.clone();
-    let all_detected = pads.iter().all(|(identity, _)| {
-        hub.devices().iter().any(|device| {
-            device.identity().eq_ignore_ascii_case(identity) && device.pad_type() == pad_type
-        })
-    });
-    Some(if all_detected {
+    if pads.is_empty() {
+        return None;
+    }
+    let filed = |identity: &str| {
+        pads.iter()
+            .any(|(own, _)| own.eq_ignore_ascii_case(identity))
+    };
+    let same = hub
+        .devices()
+        .iter()
+        .all(|device| (device.pad_type() == pad_type) == filed(device.identity()));
+    Some(if same {
         by_type(pad_type)
     } else {
-        by_pad(first)
+        by_pads(pad_type, pads.into_iter().map(|(identity, _)| identity).collect())
     })
 }
 
@@ -812,7 +817,19 @@ pub fn device_rows(bindings: &InputBindings, inputs: &DeviceInputs<'_>) -> Vec<D
             kind: DeviceKind::Pad,
             id: device.identity().to_owned(),
             name: device.display_name().to_owned(),
-            type_name: pad_type_name(device.pad_type()),
+            type_name: {
+                // The type it is detected as, and the one its settings are filed under when
+                // that is another.
+                let kept = kept_type(bindings, device.as_ref());
+                if kept == device.pad_type() {
+                    pad_type_name(kept)
+                } else {
+                    text_with(
+                        "controls.devices.kept_type",
+                        &[&pad_type_name(device.pad_type()), &pad_type_name(kept)],
+                    )
+                }
+            },
             roles: pads
                 .player_of(hub, device.identity())
                 .map(player_role)
@@ -1227,7 +1244,7 @@ impl ControlsModel {
                 bindings,
                 pad_type,
                 CaptureDevice::PadType,
-                CaptureDevice::Pad,
+                CaptureDevice::Pads,
             ),
         }
     }

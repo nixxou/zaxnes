@@ -2921,6 +2921,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("assign.mouse.wheel", "Wheel"),
     ("assign.device_notes", "Whole device"),
     ("assign.by_default", "{0} (default)"),
+    ("controls.devices.kept_type", "{0} (settings: {1})"),
     ("assign.on_robot", "{0} (R.O.B.'s view)"),
     ("assign.on_picture", "{0} (pulls the picture)"),
     ("assign.fixed.console", "A fixed button of the console, the same on every pad: nothing sets it."),

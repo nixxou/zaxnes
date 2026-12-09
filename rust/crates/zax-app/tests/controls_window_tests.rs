@@ -666,7 +666,7 @@ fn a_pad_is_filed_under_the_type_its_bindings_keep() {
     let mut model = ControlsModel::new();
     model.select_tab(PadTab::Type(PadType::Xbox));
     assert_eq!(
-        Some(CaptureDevice::Pad("Old Pad".to_owned())),
+        Some(CaptureDevice::Pads(PadType::Xbox, vec!["Old Pad".to_owned()])),
         model.capture_device(&hub, &bindings)
     );
     model.select_scope(PadScope::Pad("Old Pad".to_owned()));

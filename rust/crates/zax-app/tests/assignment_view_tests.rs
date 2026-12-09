@@ -1296,3 +1296,30 @@ fn the_zoom_drives_robs_view_even_in_the_picture_seen_head_on() {
         ..head_on
     }));
 }
+
+// ---------------------------------------------------------------- the fifth audit
+
+#[test]
+fn a_pad_mapped_now_has_the_consoles_buttons_whatever_its_kept_type() {
+    let mut bindings = desktop();
+    let _ = bindings.gamepad_of_type_mut("once-raw", PadType::Unmapped);
+    let view = PadView {
+        column: Column {
+            pad_type: PadType::Unmapped,
+            identity: Some("once-raw".to_owned()),
+        },
+        stored_type: PadType::Unmapped,
+        standard: true,
+        ..pad_of("once-raw", Some(0))
+    };
+    let game = GameContext {
+        in_game: true,
+        ..GameContext::default()
+    };
+    let lines = assignment_view::pad(&bindings, &view, &game);
+    assert!(lines
+        .controls
+        .iter()
+        .flat_map(|entry| &entry.lines)
+        .any(|line| line.source == Source::Fixed("assign.fixed.console")));
+}

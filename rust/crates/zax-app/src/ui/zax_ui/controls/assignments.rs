@@ -741,12 +741,15 @@ fn draw_pad(
         },
         ..look
     };
-    let wii = view.column.pad_type == PadType::WiiRemote;
+    // The picture and its names follow the pad as it is, its settings the type it is filed
+    // under.
+    let detected = device.map_or(view.column.pad_type, GamepadDevice::pad_type);
+    let wii = detected == PadType::WiiRemote;
     // A pad without a mapping has raw codes, not the standard pad's places: listed only.
     let spots = if wii {
         wii_spots()
     } else if view.standard {
-        pad_spots(view.column.pad_type)
+        pad_spots(detected)
     } else {
         Vec::new()
     };

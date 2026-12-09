@@ -2910,6 +2910,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("assign.mouse.wheel", "Molette"),
     ("assign.device_notes", "Tout l'appareil"),
     ("assign.by_default", "{0} (par défaut)"),
+    ("controls.devices.kept_type", "{0} (réglages : {1})"),
     ("assign.on_robot", "{0} (vue de R.O.B.)"),
     ("assign.on_picture", "{0} (tire l'image)"),
     ("assign.fixed.console", "Bouton fixe de la console, le même sur toutes les manettes : aucun réglage ne le définit."),

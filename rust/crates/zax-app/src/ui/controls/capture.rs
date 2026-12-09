@@ -377,7 +377,7 @@ pub fn sources_of(
             bindings,
             pad_type,
             PadCapture::PadType,
-            PadCapture::Pad,
+            PadCapture::Pads,
         ),
     };
     Some(match target {

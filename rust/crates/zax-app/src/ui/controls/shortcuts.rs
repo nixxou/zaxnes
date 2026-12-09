@@ -171,6 +171,7 @@ pub fn tables(
             microphone: accessories.microphone,
             pachinko: accessories.pachinko,
             paddle: accessories.paddle,
+            device_standard: None,
         };
     let none = GameAccessories::default();
     // Without a player the pad is taken to be player one's, as a new pad would be.
@@ -216,6 +217,7 @@ pub fn microphone_row(
             microphone: false,
             pachinko: false,
             paddle: false,
+            device_standard: None,
         }),
     )
 }

@@ -20,6 +20,9 @@ pub enum CaptureDevice {
     Pad(String),
     /// Any connected pad of this type.
     PadType(PadType),
+    /// The connected pads filed under this type, by their identities: some is detected as
+    /// another type, or a pad detected as it is filed under another.
+    Pads(PadType, Vec<String>),
 }
 
 /// Where a capture stands after a frame.
@@ -61,6 +64,16 @@ pub fn held_controls(
         CaptureDevice::PadType(pad_type) => {
             for pad in hub.devices() {
                 if pad.pad_type() == *pad_type {
+                    pad.collect_active_controls(&mut controls);
+                }
+            }
+        }
+        CaptureDevice::Pads(_, identities) => {
+            for pad in hub.devices() {
+                if identities
+                    .iter()
+                    .any(|identity| pad.identity().eq_ignore_ascii_case(identity))
+                {
                     pad.collect_active_controls(&mut controls);
                 }
             }
@@ -169,6 +182,9 @@ pub enum PadCapture {
     Pad(String),
     /// Every connected pad of this type.
     PadType(PadType),
+    /// The connected pads filed under this type, by their identities (see
+    /// [`CaptureDevice::Pads`]).
+    Pads(PadType, Vec<String>),
     /// Every connected pad.
     Any,
 }
@@ -331,6 +347,9 @@ impl DeviceCapture {
             PadCapture::Off => false,
             PadCapture::Pad(identity) => pad.identity().eq_ignore_ascii_case(identity),
             PadCapture::PadType(pad_type) => pad.pad_type() == *pad_type,
+            PadCapture::Pads(_, identities) => identities
+                .iter()
+                .any(|identity| pad.identity().eq_ignore_ascii_case(identity)),
             PadCapture::Any => true,
         }
     }

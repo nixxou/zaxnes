@@ -1374,7 +1374,7 @@ impl ControlsScreen {
         if self.model.pad_tab.is_none() {
             let pad_type = (0..PLAYER_COUNT)
                 .find_map(|player| frame.input.pads().device(frame.hub, player))
-                .map(GamepadDevice::pad_type);
+                .map(|device| controls::kept_type(frame.input.bindings(), device));
             if let Some(pad_type) = pad_type {
                 self.model.select_tab(PadTab::Type(pad_type));
             }

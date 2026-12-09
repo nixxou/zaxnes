@@ -124,7 +124,7 @@ pub(crate) fn listened(sources: &CaptureSources) -> String {
     match &sources.pads {
         PadCapture::Off => {}
         PadCapture::Pad(identity) => devices.push(identity.clone()),
-        PadCapture::PadType(pad_type) => {
+        PadCapture::PadType(pad_type) | PadCapture::Pads(pad_type, _) => {
             devices.push(crate::ui::controls::pad_type_name(*pad_type));
         }
         PadCapture::Any => devices.push(strings::get("controls.capture.device.pads")),
