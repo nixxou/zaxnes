@@ -392,7 +392,10 @@ pub fn type_capture<T>(
     Some(if same {
         by_type(pad_type)
     } else {
-        by_pads(pad_type, pads.into_iter().map(|(identity, _)| identity).collect())
+        by_pads(
+            pad_type,
+            pads.into_iter().map(|(identity, _)| identity).collect(),
+        )
     })
 }
 
@@ -943,6 +946,8 @@ pub enum GalleryItem {
     Mouse,
     /// The console's side: player one's NES pad.
     NesPad,
+    /// The console's side: a device of a game, by its rank in the gallery's list.
+    ConsoleDevice(u8),
 }
 
 /// How many frames the place the "Visualiser" section sent the player to stays highlighted.

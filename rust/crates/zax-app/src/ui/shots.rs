@@ -122,7 +122,7 @@ const HANDHELD_PLAN: [(&str, Screen); 11] = [
 
 /// The Visualiser's pictures, each alone with the global bindings: chosen with the environment
 /// variable `ZAXNES_SHOTS_PLAN=visualiser` (the owner's review, 2026-12-09).
-const VISUALISER_PLAN: [(&str, Screen); 12] = [
+const VISUALISER_PLAN: [(&str, Screen); 29] = [
     (
         "visualiser-xbox",
         Screen::Gallery(GalleryItem::Pad(PadType::Xbox)),
@@ -167,6 +167,74 @@ const VISUALISER_PLAN: [(&str, Screen); 12] = [
     (
         "visualiser-console-section",
         Screen::Controls(ControlsSection::Console),
+    ),
+    (
+        "visualiser-console-zapper",
+        Screen::Gallery(GalleryItem::ConsoleDevice(0)),
+    ),
+    (
+        "visualiser-console-hyper-shot-bandai",
+        Screen::Gallery(GalleryItem::ConsoleDevice(1)),
+    ),
+    (
+        "visualiser-console-power-pad-a",
+        Screen::Gallery(GalleryItem::ConsoleDevice(2)),
+    ),
+    (
+        "visualiser-console-power-pad-b",
+        Screen::Gallery(GalleryItem::ConsoleDevice(3)),
+    ),
+    (
+        "visualiser-console-family-trainer-a",
+        Screen::Gallery(GalleryItem::ConsoleDevice(4)),
+    ),
+    (
+        "visualiser-console-family-trainer-b",
+        Screen::Gallery(GalleryItem::ConsoleDevice(5)),
+    ),
+    (
+        "visualiser-console-vaus-nes",
+        Screen::Gallery(GalleryItem::ConsoleDevice(6)),
+    ),
+    (
+        "visualiser-console-vaus-famicom",
+        Screen::Gallery(GalleryItem::ConsoleDevice(7)),
+    ),
+    (
+        "visualiser-console-pachinko",
+        Screen::Gallery(GalleryItem::ConsoleDevice(8)),
+    ),
+    (
+        "visualiser-console-souris-snes",
+        Screen::Gallery(GalleryItem::ConsoleDevice(9)),
+    ),
+    (
+        "visualiser-console-tablette-oeka-kids",
+        Screen::Gallery(GalleryItem::ConsoleDevice(10)),
+    ),
+    (
+        "visualiser-console-hyper-shot-konami",
+        Screen::Gallery(GalleryItem::ConsoleDevice(11)),
+    ),
+    (
+        "visualiser-console-party-tap",
+        Screen::Gallery(GalleryItem::ConsoleDevice(12)),
+    ),
+    (
+        "visualiser-console-exciting-boxing",
+        Screen::Gallery(GalleryItem::ConsoleDevice(13)),
+    ),
+    (
+        "visualiser-console-jissen-mahjong",
+        Screen::Gallery(GalleryItem::ConsoleDevice(14)),
+    ),
+    (
+        "visualiser-console-micro",
+        Screen::Gallery(GalleryItem::ConsoleDevice(15)),
+    ),
+    (
+        "visualiser-console-rob",
+        Screen::Gallery(GalleryItem::ConsoleDevice(16)),
     ),
 ];
 

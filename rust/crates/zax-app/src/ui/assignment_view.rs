@@ -15,8 +15,8 @@ use super::strings;
 use crate::input::hotkey::{self, ConsoleShortcut, HotkeyButton};
 use crate::input::input_action::{self, InputAction, PLAYER_COUNT};
 use crate::input::zapper_config::{
-    AimMode, ButtonBox, PadRef, TriggerBinding, TriggerControl, TriggerDevice, ZapperAction,
-    ZapperConfig, ZapperSlot, BUTTON_BOXES, MOUSE_LEFT, MOUSE_MIDDLE, MOUSE_RIGHT,
+    AimMode, ButtonBox, PadRef, RunnerButton, TriggerBinding, TriggerControl, TriggerDevice,
+    ZapperAction, ZapperConfig, ZapperSlot, BUTTON_BOXES, MOUSE_LEFT, MOUSE_MIDDLE, MOUSE_RIGHT,
 };
 use crate::input::{pachinko, InputBindings};
 
@@ -205,13 +205,15 @@ pub enum Target {
         /// The buttons.
         buttons: InputAction,
     },
-    /// An accessory of the game, by its tab.
-    Accessory(ZapperSlot),
+    /// A part of an accessory of the game, by its tab.
+    Accessory(ZapperSlot, Part),
     /// An accessory's button that presses NES buttons of a player's pad (the Bandai Hyper
     /// Shot's, `gun_buttons`): both the accessory and the pad show it.
     AccessoryNes {
         /// The accessory's tab.
         slot: ZapperSlot,
+        /// The part of the accessory.
+        part: Part,
         /// The player.
         player: usize,
         /// The buttons.
@@ -223,6 +225,62 @@ pub enum Target {
     Robot,
     /// The emulator itself: shortcuts, menu commands, the camera.
     Emulator,
+}
+
+/// The part of a console accessory a line drives, for its picture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Part {
+    /// An action of its tab: a trigger, a button of the mat, of a box...
+    Action(ZapperAction),
+    /// What aims it or moves it: the pointer, a stick, a Wii Remote's camera.
+    Aim,
+    /// The paddle's knob turned to the left, to the right, or as a whole.
+    KnobLeft,
+    /// The paddle's knob turned to the right.
+    KnobRight,
+    /// The paddle's knob, as a whole.
+    Knob,
+    /// The paddle's button.
+    PaddleButton,
+    /// The pachinko's lever.
+    Lever,
+    /// The pachinko's lever pulled all the way.
+    LeverFull,
+    /// The Super NES mouse's left button.
+    MouseLeft,
+    /// The Super NES mouse's right button.
+    MouseRight,
+    /// The Oeka Kids pen touching the tablet.
+    PenTouch,
+    /// Anything else.
+    Other,
+}
+
+impl Part {
+    /// Its "control" in a reverse [`DeviceLines`]: one per part.
+    #[must_use]
+    pub fn control(self) -> PhysicalControl {
+        let code = match self {
+            Self::Action(ZapperAction::Trigger) => 0,
+            Self::Action(ZapperAction::Offscreen) => 1,
+            Self::Action(ZapperAction::Button(button)) => 10 + button as i32,
+            Self::Action(ZapperAction::Mat(button)) => 20 + i32::from(button),
+            Self::Action(ZapperAction::Runner(button)) => 40 + button as i32,
+            Self::Action(ZapperAction::Box(place)) => 50 + i32::from(place),
+            Self::Aim => 100,
+            Self::KnobLeft => 101,
+            Self::KnobRight => 102,
+            Self::Knob => 103,
+            Self::PaddleButton => 104,
+            Self::Lever => 105,
+            Self::LeverFull => 106,
+            Self::MouseLeft => 107,
+            Self::MouseRight => 108,
+            Self::PenTouch => 109,
+            Self::Other => 110,
+        };
+        PhysicalControl::button(code)
+    }
 }
 
 /// One thing a control does.
@@ -323,6 +381,12 @@ pub struct GameContext {
     pub button_box: Option<ButtonBox>,
     /// Whether the game has a mat (Power Pad, Family Trainer).
     pub mat: bool,
+    /// The mat is the Family Trainer (else the Power Pad).
+    pub family_trainer: bool,
+    /// The mat has its side B up (twelve buttons; side A has eight).
+    pub mat_side_b: bool,
+    /// The game's paddle is the Famicom's (else the NES's).
+    pub paddle_famicom: bool,
     /// Whether the game has the Super NES mouse.
     pub snes_mouse: bool,
     /// Whether the game has the Oeka Kids tablet (its pen is the pointer).
@@ -593,13 +657,14 @@ fn accessory_triggers(bindings: &InputBindings, game: &GameContext) -> Vec<Trigg
                     ),
                     Target::AccessoryNes {
                         slot,
+                        part: Part::Action(action),
                         player: 0,
                         buttons: crate::input::zapper_aim::gun_button_action(button),
                     },
                 ),
                 _ => (
                     format!("{} : {}", slot_name(slot), zapper_action_name(action)),
-                    Target::Accessory(slot),
+                    Target::Accessory(slot, Part::Action(action)),
                 ),
             };
             let bound = all.of(action);
@@ -634,7 +699,10 @@ fn accessory_triggers(bindings: &InputBindings, game: &GameContext) -> Vec<Trigg
 /// The NES buttons the Konami Hyper Shot takes off its players in the game in play: each of its
 /// buttons left to nothing is that player's B or A, which no longer reaches the game as such
 /// ([`crate::input::accessory_input::runner_word`]); with the line it shows instead.
-fn runner_takes(bindings: &InputBindings, game: &GameContext) -> Vec<(usize, InputAction, String)> {
+fn runner_takes(
+    bindings: &InputBindings,
+    game: &GameContext,
+) -> Vec<(usize, InputAction, String, RunnerButton)> {
     let mut taken = Vec::new();
     if !(game.in_game && game.konami_hyper_shot && bindings.konami_hyper_shot()) {
         return taken;
@@ -653,6 +721,7 @@ fn runner_takes(bindings: &InputBindings, game: &GameContext) -> Vec<(usize, Inp
                     slot_name(ZapperSlot::KonamiHyperShot),
                     zapper_action_name(action)
                 ),
+                button,
             ));
         }
     }
@@ -667,10 +736,10 @@ fn add_nes(
     layer: Modifiers,
     (action, player): (InputAction, usize),
     source: Source,
-    taken: &[(usize, InputAction, String)],
+    taken: &[(usize, InputAction, String, RunnerButton)],
 ) {
     let mut left = action;
-    for (owner, nes, name) in taken {
+    for (owner, nes, name, button) in taken {
         if *owner == player && action.intersects(*nes) {
             left = InputAction::from_bits(left.bits() & !nes.bits());
             lines.add(
@@ -680,7 +749,10 @@ fn add_nes(
                     text: name.clone(),
                     origin: Origin::Game,
                     source: Source::Accessory(ZapperSlot::KonamiHyperShot),
-                    target: Target::Accessory(ZapperSlot::KonamiHyperShot),
+                    target: Target::Accessory(
+                        ZapperSlot::KonamiHyperShot,
+                        Part::Action(ZapperAction::Runner(*button)),
+                    ),
                 },
             );
         }
@@ -718,7 +790,7 @@ fn nes_text(action: InputAction, player: usize) -> String {
 
 fn game_line(text: String, source: Source) -> Line {
     let target = match &source {
-        Source::Accessory(slot) => Target::Accessory(*slot),
+        Source::Accessory(slot) => Target::Accessory(*slot, Part::Other),
         Source::Microphone { .. } => Target::Microphone,
         _ => Target::Emulator,
     };
@@ -732,9 +804,9 @@ fn game_line(text: String, source: Source) -> Line {
 }
 
 /// The line of an accessory's control, set at `source` (its tab, or nowhere).
-fn accessory_line(text: String, source: Source, slot: ZapperSlot) -> Line {
+fn accessory_line(text: String, source: Source, slot: ZapperSlot, part: Part) -> Line {
     Line {
-        target: Target::Accessory(slot),
+        target: Target::Accessory(slot, part),
         ..game_line(text, source)
     }
 }
@@ -1282,7 +1354,12 @@ fn add_pad_notes(
             PadRef::Pad(own) => own.eq_ignore_ascii_case(identity),
         };
         if config.mode == AimMode::WiiRemote && aims {
-            lines.note(game_line(text("assign.wii_aim"), Source::Accessory(slot)));
+            lines.note(accessory_line(
+                text("assign.wii_aim"),
+                Source::Accessory(slot),
+                slot,
+                Part::Aim,
+            ));
         }
     }
 }
@@ -1295,7 +1372,7 @@ fn add_pad_set(
     pad: &PadView,
     (player, hotkey_works): (usize, bool),
     game: &GameContext,
-    taken: &[(usize, InputAction, String)],
+    taken: &[(usize, InputAction, String, RunnerButton)],
 ) {
     let exceptions = pad
         .column
@@ -1392,7 +1469,7 @@ fn add_pad_accessories(
     bindings: &InputBindings,
     pad: &PadView,
     game: &GameContext,
-    taken: &[(usize, InputAction, String)],
+    taken: &[(usize, InputAction, String, RunnerButton)],
 ) {
     let identity = pad.column.identity.as_deref().unwrap_or_default();
     // The left stick that plays the d-pad (the type's option), where the pad binds nothing
@@ -1428,7 +1505,12 @@ fn add_pad_accessories(
             for control in axis_controls(axis.index) {
                 lines.add(
                     control,
-                    game_line(text("assign.zapper_aim"), Source::Accessory(slot)),
+                    accessory_line(
+                        text("assign.zapper_aim"),
+                        Source::Accessory(slot),
+                        slot,
+                        Part::Aim,
+                    ),
                 );
             }
         }
@@ -1521,7 +1603,14 @@ fn paddle_and_pachinko(bindings: &InputBindings, game: &GameContext) -> Vec<(Kno
     }
     let paddle = bindings.paddle();
     let source = Source::Accessory(ZapperSlot::Paddle);
-    let line = |key: &str| game_line(text(key), source.clone());
+    let line = |key: &str| {
+        accessory_line(
+            text(key),
+            source.clone(),
+            ZapperSlot::Paddle,
+            part_of_key(key),
+        )
+    };
     // The knob, which turns the paddle, or pulls the lever when the lever follows it.
     let lever_on_knob = game.accessories.pachinko
         && bindings.pachinko().lever == pachinko::LeverSource::Knob
@@ -1575,9 +1664,11 @@ fn paddle_and_pachinko(bindings: &InputBindings, game: &GameContext) -> Vec<(Kno
         } else {
             // Nothing chosen in the tab: the default, which its row leaves empty.
             let line = |key: &str| {
-                game_line(
+                accessory_line(
                     text_with("assign.by_default", &[&text(key)]),
                     source.clone(),
+                    ZapperSlot::Paddle,
+                    part_of_key(key),
                 )
             };
             found.push((
@@ -1611,9 +1702,11 @@ fn paddle_and_pachinko(bindings: &InputBindings, game: &GameContext) -> Vec<(Kno
                     if chosen {
                         line("assign.pachinko_full")
                     } else {
-                        game_line(
+                        accessory_line(
                             text_with("assign.by_default", &[&text("assign.pachinko_full")]),
                             source.clone(),
+                            ZapperSlot::Paddle,
+                            Part::LeverFull,
                         )
                     },
                 ));
@@ -1621,6 +1714,18 @@ fn paddle_and_pachinko(bindings: &InputBindings, game: &GameContext) -> Vec<(Kno
         }
     }
     found
+}
+
+/// The part of the paddle or the pachinko a line of `key` drives.
+fn part_of_key(key: &str) -> Part {
+    match key {
+        "assign.paddle_left" => Part::KnobLeft,
+        "assign.paddle_right" => Part::KnobRight,
+        "assign.paddle_button" => Part::PaddleButton,
+        "assign.pachinko" => Part::Lever,
+        "assign.pachinko_full" => Part::LeverFull,
+        _ => Part::Knob,
+    }
 }
 
 /// Where the trigger `trigger` of the paddle's tab is, the tab set as `config`.
@@ -1704,7 +1809,7 @@ pub fn mouse(bindings: &InputBindings, game: &GameContext, mouse: &MouseView) ->
     let motion = |lines: &mut DeviceLines, key: &str, slot: ZapperSlot| {
         lines.add(
             mouse_motion(),
-            game_line(text(key), Source::Accessory(slot)),
+            accessory_line(text(key), Source::Accessory(slot), slot, Part::Aim),
         );
     };
     for port in 0..2 {
@@ -1728,6 +1833,7 @@ pub fn mouse(bindings: &InputBindings, game: &GameContext, mouse: &MouseView) ->
                             Source::Accessory(ZapperSlot::of_port(port, game.zapper_ports))
                         },
                         ZapperSlot::of_port(port, game.zapper_ports),
+                        Part::Aim,
                     ),
                 );
             }
@@ -1744,13 +1850,18 @@ pub fn mouse(bindings: &InputBindings, game: &GameContext, mouse: &MouseView) ->
         };
         if mouse.aims(mode, &config.raw_device) {
             motion(&mut lines, "assign.motion.snes_mouse", ZapperSlot::Mouse);
-            for (button, key) in [
-                (MOUSE_LEFT, "assign.snes_mouse.left"),
-                (MOUSE_RIGHT, "assign.snes_mouse.right"),
+            for (button, key, part) in [
+                (MOUSE_LEFT, "assign.snes_mouse.left", Part::MouseLeft),
+                (MOUSE_RIGHT, "assign.snes_mouse.right", Part::MouseRight),
             ] {
                 lines.add(
                     mouse_control(button),
-                    game_line(text(key), Source::Accessory(ZapperSlot::Mouse)),
+                    accessory_line(
+                        text(key),
+                        Source::Accessory(ZapperSlot::Mouse),
+                        ZapperSlot::Mouse,
+                        part,
+                    ),
                 );
             }
         }
@@ -1784,9 +1895,11 @@ pub fn mouse(bindings: &InputBindings, game: &GameContext, mouse: &MouseView) ->
         // MesenCE: the pen touches with the mouse's left button.
         lines.add(
             mouse_control(MOUSE_LEFT),
-            game_line(
+            accessory_line(
                 text("assign.tablet_touch"),
                 Source::Accessory(ZapperSlot::Mouse),
+                ZapperSlot::Mouse,
+                Part::PenTouch,
             ),
         );
     }
@@ -2003,6 +2116,9 @@ pub struct ConsoleView {
     pub players: Vec<(usize, DeviceLines)>,
     /// The other parts, each with what it does ("Zapper: trigger") and the real controls.
     pub groups: Vec<(ConsoleGroup, Vec<ConsolePart>)>,
+    /// The same, for the pictures: each part of a device as its [`Part::control`], each line
+    /// "device: control".
+    pub pictures: Vec<(ConsoleGroup, DeviceLines)>,
 }
 
 /// The reverse view of `devices`: every line of every device, gathered by what it acts on.
@@ -2014,6 +2130,7 @@ pub fn console_view(devices: &[ConsoleDevice<'_>], players: usize) -> ConsoleVie
             .map(|player| (player, DeviceLines::default()))
             .collect(),
         groups: Vec::new(),
+        pictures: Vec::new(),
     };
     for device in devices {
         let entries = device
@@ -2036,11 +2153,17 @@ pub fn console_view(devices: &[ConsoleDevice<'_>], players: usize) -> ConsoleVie
                 text: place,
                 ..line.clone()
             };
-            if let Target::AccessoryNes { slot, .. } = line.target {
+            if let Target::AccessoryNes { slot, part, .. } = line.target {
                 add_to_group(
                     &mut view,
                     ConsoleGroup::Accessory(slot),
                     &line.text,
+                    reverse.clone(),
+                );
+                add_to_picture(
+                    &mut view,
+                    ConsoleGroup::Accessory(slot),
+                    part,
                     reverse.clone(),
                 );
             }
@@ -2075,18 +2198,37 @@ pub fn console_view(devices: &[ConsoleDevice<'_>], players: usize) -> ConsoleVie
                         pad.add(nes_control(button), reverse);
                     }
                 }
-                Target::Accessory(slot) => {
+                Target::Accessory(slot, part) => {
                     add_to_group(
                         &mut view,
                         ConsoleGroup::Accessory(slot),
                         &line.text,
-                        reverse,
+                        reverse.clone(),
                     );
+                    add_to_picture(&mut view, ConsoleGroup::Accessory(slot), part, reverse);
                 }
                 Target::Microphone => {
-                    add_to_group(&mut view, ConsoleGroup::Microphone, &line.text, reverse);
+                    add_to_group(
+                        &mut view,
+                        ConsoleGroup::Microphone,
+                        &line.text,
+                        reverse.clone(),
+                    );
+                    // The device's one spot: what it does is in the line.
+                    let reverse = Line {
+                        text: format!("{} ({})", reverse.text, line.text),
+                        ..reverse
+                    };
+                    add_to_picture(&mut view, ConsoleGroup::Microphone, Part::Other, reverse);
                 }
-                Target::Robot => add_to_group(&mut view, ConsoleGroup::Robot, &line.text, reverse),
+                Target::Robot => {
+                    add_to_group(&mut view, ConsoleGroup::Robot, &line.text, reverse.clone());
+                    let reverse = Line {
+                        text: format!("{} ({})", reverse.text, line.text),
+                        ..reverse
+                    };
+                    add_to_picture(&mut view, ConsoleGroup::Robot, Part::Other, reverse);
+                }
                 Target::Emulator => {
                     add_to_group(&mut view, ConsoleGroup::Emulator, &line.text, reverse);
                 }
@@ -2095,6 +2237,9 @@ pub fn console_view(devices: &[ConsoleDevice<'_>], players: usize) -> ConsoleVie
     }
     for (_, pad) in &mut view.players {
         pad.sort();
+    }
+    for (_, picture) in &mut view.pictures {
+        picture.sort();
     }
     for (_, parts) in &mut view.groups {
         for (_, lines) in parts {
@@ -2109,6 +2254,16 @@ pub fn console_view(devices: &[ConsoleDevice<'_>], players: usize) -> ConsoleVie
         ConsoleGroup::Emulator => (3, 0),
     });
     view
+}
+
+fn add_to_picture(view: &mut ConsoleView, group: ConsoleGroup, part: Part, line: Line) {
+    if let Some((_, picture)) = view.pictures.iter_mut().find(|(own, _)| *own == group) {
+        picture.add(part.control(), line);
+    } else {
+        let mut picture = DeviceLines::default();
+        picture.add(part.control(), line);
+        view.pictures.push((group, picture));
+    }
 }
 
 fn add_to_group(view: &mut ConsoleView, group: ConsoleGroup, what: &str, line: Line) {

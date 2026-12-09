@@ -11,12 +11,13 @@ use zax_platform::input::{
 use crate::emulation::game_ports::Accessory;
 use crate::input::input_action::InputAction;
 use crate::input::raw_names;
-use crate::input::zapper_config::ZapperSlot;
+use crate::input::zapper_config::{ButtonBox, ZapperAction, ZapperSlot, BUTTON_BOXES};
 use crate::ui::assignment_view::Source;
 use crate::ui::assignment_view::{
     self, ControlLines, DeviceLines, GameContext, Line, ModifierKey, Modifiers, MouseView, Origin,
     PadView, Palette, Side, HOTKEY_COLOUR, MOUSE_BUTTONS,
 };
+use crate::ui::assignment_view::{ConsoleGroup, Part};
 use crate::ui::controls::shortcuts::{Column, GameAccessories};
 use crate::ui::controls::{ControlsModel, ControlsSection};
 use crate::ui::strings;
@@ -193,6 +194,12 @@ fn game_context(frame: &mut UiFrame<'_>) -> GameContext {
             Accessory::PowerPad { .. } | Accessory::FamilyTrainer { .. }
         ),
         snes_mouse: matches!(accessory, Accessory::SnesMouse),
+        family_trainer: matches!(accessory, Accessory::FamilyTrainer { .. }),
+        mat_side_b: matches!(
+            accessory,
+            Accessory::PowerPad { side_b: true } | Accessory::FamilyTrainer { side_b: true }
+        ),
+        paddle_famicom: matches!(accessory, Accessory::VausFamicom),
         vs_cabinet: host.can_execute(
             crate::emulation::commands::Command::InsertCoin1,
             &crate::emulation::commands::CommandArgs::default(),
@@ -458,6 +465,12 @@ fn spot_lines(spot: &Spot, lines: &DeviceLines) -> Vec<Line> {
 /// A short name of a control of a spot that has several.
 fn short_label(control: PhysicalControl) -> String {
     use zax_platform::input::PhysicalControlKind as Kind;
+    // A part of a console device (the knob turned one way, an action of a tab).
+    if control.code >= 100 && control.kind == Kind::Button {
+        if let Some(name) = console_part_name(control) {
+            return name;
+        }
+    }
     let key = match control.kind {
         Kind::Button => match control.code {
             pad::D_PAD_UP => Some("assign.dir.up"),
@@ -1872,6 +1885,46 @@ pub(crate) fn draw_console(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
                 assignment_view::ConsoleGroup::Emulator => strings::get("assign.console.emulator"),
             };
             if let Some(_tab) = ui.tab_item(format!("{title}##group{group:?}")) {
+                // The device drawn, each of its parts with the real controls on it.
+                let picture = view
+                    .pictures
+                    .iter()
+                    .find(|(own, _)| own == group)
+                    .map(|(_, lines)| lines);
+                if let (Some((mut spots, body)), Some(lines)) =
+                    (console_picture(*group, &game), picture)
+                {
+                    // What no part of the picture stands for, on a spot of its own.
+                    let placed: Vec<PhysicalControl> = spots
+                        .iter()
+                        .flat_map(|spot| spot.controls.clone())
+                        .collect();
+                    let unplaced: Vec<PhysicalControl> = lines
+                        .controls
+                        .iter()
+                        .map(|entry| entry.control)
+                        .filter(|control| !placed.contains(control))
+                        .collect();
+                    if !unplaced.is_empty() {
+                        spots.push(Spot {
+                            name: strings::get("assign.other_controls"),
+                            controls: unplaced,
+                            at: [0.0, 170.0],
+                            shape: Shape::Circle(8.0),
+                            left: false,
+                        });
+                    }
+                    clicked = clicked.take().or(draw_device(
+                        ui,
+                        &spots,
+                        lines,
+                        look,
+                        &|_| 0.0,
+                        None,
+                        &body,
+                    ));
+                    continue;
+                }
                 ui.child_window("##console_group").build(|| {
                     for (what, lines) in parts {
                         ui.text_colored(TEXT, what);
@@ -1958,6 +2011,7 @@ pub(crate) fn draw_gallery(
             };
             let _ = draw_mouse(ui, frame, &game, &MouseView::System, look);
         }
+        GalleryItem::ConsoleDevice(rank) => draw_gallery_device(ui, frame, rank, &hotkey),
         GalleryItem::NesPad => {
             let bindings = frame.input.bindings();
             let keyboard = assignment_view::keyboard(bindings, &global);
@@ -2013,4 +2067,841 @@ pub(crate) fn draw_gallery(
             );
         }
     }
+}
+
+// ------------------------------------------------------------------ the console's devices
+
+/// The colours of the console's devices.
+const NES_GREY: [f32; 4] = [0.62, 0.62, 0.6, 1.0];
+const NES_DARK: [f32; 4] = [0.18, 0.18, 0.19, 1.0];
+const MAT_WHITE: [f32; 4] = [0.86, 0.88, 0.9, 1.0];
+const MAT_LINE: [f32; 4] = [0.35, 0.55, 0.85, 1.0];
+const PAD_BLUE: [f32; 4] = [0.2, 0.5, 0.85, 1.0];
+const PAD_RED: [f32; 4] = [0.85, 0.22, 0.2, 1.0];
+const ZAPPER_ORANGE: [f32; 4] = [0.95, 0.55, 0.18, 1.0];
+
+/// The spot of a part of a console device.
+fn part_spot(part: Part, name: String, at: [f32; 2], shape: Shape, left: bool) -> Spot {
+    Spot {
+        name,
+        controls: vec![part.control()],
+        at,
+        shape,
+        left,
+    }
+}
+
+/// The spot of an action of an accessory's tab, named as its tab names it.
+fn action_spot(action: ZapperAction, at: [f32; 2], shape: Shape, left: bool) -> Spot {
+    part_spot(
+        Part::Action(action),
+        crate::ui::controls::capture::zapper_action_name(action),
+        at,
+        shape,
+        left,
+    )
+}
+
+/// A picture of the console's side: the device's body drawn around its centre.
+type Body = fn(&DrawListMut<'_>, [f32; 2]);
+
+/// The picture of a console device of the game in play, and its spots; none for the
+/// emulator, which is no device.
+fn console_picture(group: ConsoleGroup, game: &GameContext) -> Option<(Vec<Spot>, Body)> {
+    use crate::input::zapper_config::{GunButton, RunnerButton};
+    let text = |key: &str| strings::get(key);
+    Some(match group {
+        ConsoleGroup::Accessory(ZapperSlot::Main | ZapperSlot::Second) => {
+            let mut spots = vec![
+                action_spot(
+                    ZapperAction::Trigger,
+                    [-40.0, 40.0],
+                    Shape::Rect(14.0, 26.0),
+                    true,
+                ),
+                action_spot(
+                    ZapperAction::Offscreen,
+                    [190.0, -60.0],
+                    Shape::Circle(12.0),
+                    false,
+                ),
+                part_spot(
+                    Part::Aim,
+                    text("assign.part.aim"),
+                    [150.0, -60.0],
+                    Shape::Circle(16.0),
+                    false,
+                ),
+            ];
+            let bandai = group == ConsoleGroup::Accessory(ZapperSlot::Main)
+                && game.hyper_shot
+                && game.zapper_ports == [false, true];
+            if bandai {
+                // The Hyper Shot's own buttons, on the side of its body.
+                let buttons = [
+                    (GunButton::Up, [-20.0, -80.0]),
+                    (GunButton::Down, [-20.0, -40.0]),
+                    (GunButton::Left, [-40.0, -60.0]),
+                    (GunButton::Right, [0.0, -60.0]),
+                    (GunButton::Grenade, [60.0, -60.0]),
+                    (GunButton::Select, [30.0, -30.0]),
+                    (GunButton::Start, [70.0, -30.0]),
+                ];
+                for (button, at) in buttons {
+                    spots.push(action_spot(
+                        ZapperAction::Button(button),
+                        at,
+                        Shape::Circle(9.0),
+                        at[0] < 20.0,
+                    ));
+                }
+                (spots, draw_hyper_shot_body)
+            } else {
+                (spots, draw_zapper_body)
+            }
+        }
+        ConsoleGroup::Accessory(ZapperSlot::Mat) => {
+            // Twelve places in three rows of four; side A has no corner.
+            let spots = (0..12_u8)
+                .filter(|place| game.mat_side_b || ![0, 3, 8, 11].contains(place))
+                .map(|place| {
+                    let column = f32::from(place % 4);
+                    let row = f32::from(place / 4);
+                    // A small mark on the button's edge: the button and its number show.
+                    action_spot(
+                        ZapperAction::Mat(place),
+                        [-126.0 + column * 100.0, -76.0 + row * 100.0],
+                        Shape::Circle(9.0),
+                        place % 4 < 2,
+                    )
+                })
+                .collect();
+            let body: Body = match (game.family_trainer, game.mat_side_b) {
+                (false, false) => draw_power_pad_a,
+                (false, true) => draw_power_pad_b,
+                (true, false) => draw_family_trainer_a,
+                (true, true) => draw_family_trainer_b,
+            };
+            (spots, body)
+        }
+        ConsoleGroup::Accessory(ZapperSlot::Paddle)
+            if game.accessories.pachinko && !game.accessories.paddle =>
+        {
+            let spots = vec![
+                part_spot(
+                    Part::Lever,
+                    text("assign.part.lever"),
+                    [80.0, 0.0],
+                    Shape::Circle(40.0),
+                    false,
+                ),
+                part_spot(
+                    Part::LeverFull,
+                    text("assign.part.lever_full"),
+                    [140.0, 50.0],
+                    Shape::Circle(12.0),
+                    false,
+                ),
+            ];
+            (spots, draw_pachinko_body)
+        }
+        ConsoleGroup::Accessory(ZapperSlot::Paddle) => {
+            let spots = vec![
+                Spot {
+                    name: text("assign.part.knob"),
+                    controls: vec![
+                        Part::KnobLeft.control(),
+                        Part::KnobRight.control(),
+                        Part::Knob.control(),
+                    ],
+                    at: [70.0, 10.0],
+                    shape: Shape::Circle(34.0),
+                    left: false,
+                },
+                part_spot(
+                    Part::PaddleButton,
+                    text("assign.part.paddle_button"),
+                    [-90.0, -20.0],
+                    Shape::Circle(16.0),
+                    true,
+                ),
+            ];
+            let body: Body = if game.paddle_famicom {
+                draw_vaus_famicom
+            } else {
+                draw_vaus_nes
+            };
+            (spots, body)
+        }
+        ConsoleGroup::Accessory(ZapperSlot::Mouse) if game.tablet && !game.snes_mouse => {
+            let spots = vec![
+                part_spot(
+                    Part::Aim,
+                    text("assign.part.pen"),
+                    [40.0, -20.0],
+                    Shape::Circle(14.0),
+                    false,
+                ),
+                part_spot(
+                    Part::PenTouch,
+                    text("assign.part.pen_touch"),
+                    [-60.0, 40.0],
+                    Shape::Circle(10.0),
+                    true,
+                ),
+            ];
+            (spots, draw_tablet_body)
+        }
+        ConsoleGroup::Accessory(ZapperSlot::Mouse) => {
+            let spots = vec![
+                part_spot(
+                    Part::MouseLeft,
+                    text("assign.mouse.left"),
+                    [-26.0, -60.0],
+                    Shape::Rect(40.0, 50.0),
+                    true,
+                ),
+                part_spot(
+                    Part::MouseRight,
+                    text("assign.mouse.right"),
+                    [26.0, -60.0],
+                    Shape::Rect(40.0, 50.0),
+                    false,
+                ),
+                part_spot(
+                    Part::Aim,
+                    text("assign.mouse.motion"),
+                    [0.0, 40.0],
+                    Shape::Cross(16.0),
+                    false,
+                ),
+            ];
+            (spots, draw_snes_mouse_body)
+        }
+        ConsoleGroup::Accessory(ZapperSlot::KonamiHyperShot) => {
+            let spots = RunnerButton::ALL
+                .into_iter()
+                .enumerate()
+                .map(|(index, button)| {
+                    #[allow(clippy::cast_precision_loss)] // four buttons
+                    let index = index as f32;
+                    let pad = (index / 2.0).floor();
+                    let x = -170.0 + pad * 210.0 + (index % 2.0) * 90.0;
+                    action_spot(
+                        ZapperAction::Runner(button),
+                        [x, 0.0],
+                        Shape::Circle(24.0),
+                        pad < 1.0,
+                    )
+                })
+                .collect();
+            (spots, draw_konami_body)
+        }
+        ConsoleGroup::Accessory(ZapperSlot::ButtonBoxes) => {
+            let device = game.button_box?;
+            let start = BUTTON_BOXES
+                .iter()
+                .find(|(entry, _)| *entry == device)
+                .map_or(0, |(_, start)| *start);
+            let place = |button: u8| ZapperAction::Box(start + button);
+            match device {
+                ButtonBox::PartyTap => {
+                    let spots = (0..6_u8)
+                        .map(|button| {
+                            action_spot(
+                                place(button),
+                                [-200.0 + f32::from(button) * 80.0, 0.0],
+                                Shape::Circle(26.0),
+                                button < 3,
+                            )
+                        })
+                        .collect();
+                    (spots, draw_party_tap_body)
+                }
+                ButtonBox::ExcitingBoxing => {
+                    // Left hook, move right, move left, right hook, left jab, body, right jab,
+                    // straight.
+                    let places = [
+                        [-70.0, -40.0],
+                        [70.0, 120.0],
+                        [-70.0, 120.0],
+                        [70.0, -40.0],
+                        [-40.0, -100.0],
+                        [0.0, 40.0],
+                        [40.0, -100.0],
+                        [0.0, -40.0],
+                    ];
+                    let spots = places
+                        .into_iter()
+                        .enumerate()
+                        .map(|(button, at)| {
+                            action_spot(
+                                place(u8::try_from(button).unwrap_or_default()),
+                                at,
+                                Shape::Circle(18.0),
+                                at[0] < 0.0 || (at[0] == 0.0 && button == 5),
+                            )
+                        })
+                        .collect();
+                    (spots, draw_boxing_body)
+                }
+                ButtonBox::JissenMahjong => {
+                    // Tiles A to N on a row, the calls under them.
+                    let spots = (0..21_u8)
+                        .map(|button| {
+                            let (x, y) = if button < 14 {
+                                (-195.0 + f32::from(button) * 30.0, -30.0)
+                            } else {
+                                (-150.0 + f32::from(button - 14) * 50.0, 40.0)
+                            };
+                            action_spot(place(button), [x, y], Shape::Rect(24.0, 36.0), x < 0.0)
+                        })
+                        .collect();
+                    (spots, draw_mahjong_body)
+                }
+            }
+        }
+        ConsoleGroup::Microphone => (
+            vec![part_spot(
+                Part::Other,
+                text("assign.microphone"),
+                [60.0, 20.0],
+                Shape::Circle(26.0),
+                false,
+            )],
+            draw_microphone_pad_body,
+        ),
+        ConsoleGroup::Robot => (
+            vec![part_spot(
+                Part::Other,
+                text("assign.console.robot"),
+                [0.0, -110.0],
+                Shape::Rect(60.0, 36.0),
+                false,
+            )],
+            draw_robot_body,
+        ),
+        ConsoleGroup::Emulator => return None,
+    })
+}
+
+fn filled_rect(list: &DrawListMut<'_>, a: [f32; 2], b: [f32; 2], fill: [f32; 4], rounding: f32) {
+    list.add_rect(a, b, fill)
+        .filled(true)
+        .rounding(rounding)
+        .build();
+    list.add_rect(a, b, BODY_EDGE)
+        .rounding(rounding)
+        .thickness(2.0)
+        .build();
+}
+
+fn at(c: [f32; 2], x: f32, y: f32) -> [f32; 2] {
+    [c[0] + x, c[1] + y]
+}
+
+fn draw_zapper_body(list: &DrawListMut<'_>, c: [f32; 2]) {
+    // The barrel, the body, the grip.
+    filled_rect(
+        list,
+        at(c, -20.0, -80.0),
+        at(c, 210.0, -40.0),
+        ZAPPER_ORANGE,
+        10.0,
+    );
+    filled_rect(
+        list,
+        at(c, -110.0, -95.0),
+        at(c, 0.0, -20.0),
+        ZAPPER_ORANGE,
+        14.0,
+    );
+    list.add_polyline(
+        vec![
+            at(c, -110.0, -30.0),
+            at(c, -60.0, -30.0),
+            at(c, -90.0, 110.0),
+            at(c, -140.0, 110.0),
+        ],
+        ZAPPER_ORANGE,
+    )
+    .filled(true)
+    .build();
+    list.add_circle(at(c, -40.0, 30.0), 34.0, BODY_EDGE)
+        .thickness(3.0)
+        .build();
+}
+
+fn draw_hyper_shot_body(list: &DrawListMut<'_>, c: [f32; 2]) {
+    draw_zapper_body(list, c);
+    // Its pad of buttons on the side.
+    filled_rect(
+        list,
+        at(c, -60.0, -100.0),
+        at(c, 100.0, -10.0),
+        NES_DARK,
+        8.0,
+    );
+}
+
+/// A mat: its sheet, its grid, its circles of `colours` (the twelve places, row by row; none
+/// for a place it does not have), its title.
+fn draw_mat(list: &DrawListMut<'_>, c: [f32; 2], colours: &[Option<[f32; 4]>; 12], title: &str) {
+    filled_rect(
+        list,
+        at(c, -220.0, -190.0),
+        at(c, 220.0, 190.0),
+        MAT_WHITE,
+        12.0,
+    );
+    for step in 0..=11 {
+        #[allow(clippy::cast_precision_loss)] // a dozen lines
+        let offset = -200.0 + step as f32 * 36.0;
+        list.add_line(at(c, offset, -180.0), at(c, offset, 180.0), MAT_LINE)
+            .build();
+        list.add_line(
+            at(c, -210.0, offset * 0.9),
+            at(c, 210.0, offset * 0.9),
+            MAT_LINE,
+        )
+        .build();
+    }
+    list.add_text(at(c, -200.0, -180.0), NES_DARK, title);
+    for (place, colour) in colours.iter().enumerate() {
+        if let Some(colour) = colour {
+            #[allow(clippy::cast_precision_loss)] // twelve places
+            let (column, row) = ((place % 4) as f32, (place / 4) as f32);
+            let centre = at(c, -150.0 + column * 100.0, -100.0 + row * 100.0);
+            list.add_circle([centre[0] + 4.0, centre[1] + 4.0], 34.0, NES_DARK)
+                .filled(true)
+                .build();
+            list.add_circle(centre, 34.0, *colour).filled(true).build();
+            if colours.iter().filter(|own| own.is_some()).count() == 12 {
+                list.add_text(
+                    [centre[0] - 6.0, centre[1] - 8.0],
+                    NES_DARK,
+                    (place + 1).to_string(),
+                );
+            }
+        }
+    }
+}
+
+fn side_a() -> [Option<[f32; 4]>; 12] {
+    let (b, r) = (Some(PAD_BLUE), Some(PAD_RED));
+    [None, b, b, None, b, r, r, b, None, b, b, None]
+}
+
+fn side_b() -> [Option<[f32; 4]>; 12] {
+    let (b, r) = (Some(PAD_BLUE), Some(PAD_RED));
+    [b, b, r, r, b, b, r, r, b, b, r, r]
+}
+
+fn draw_power_pad_a(list: &DrawListMut<'_>, c: [f32; 2]) {
+    draw_mat(list, c, &side_a(), "Power Pad - A");
+}
+
+fn draw_power_pad_b(list: &DrawListMut<'_>, c: [f32; 2]) {
+    draw_mat(list, c, &side_b(), "Power Pad - B");
+}
+
+fn draw_family_trainer_a(list: &DrawListMut<'_>, c: [f32; 2]) {
+    draw_mat(list, c, &side_a(), "Family Trainer - A");
+}
+
+fn draw_family_trainer_b(list: &DrawListMut<'_>, c: [f32; 2]) {
+    draw_mat(list, c, &side_b(), "Family Trainer - B");
+}
+
+fn draw_vaus_nes(list: &DrawListMut<'_>, c: [f32; 2]) {
+    // A grey box, its knob on the right, its button on the left.
+    filled_rect(
+        list,
+        at(c, -150.0, -60.0),
+        at(c, 150.0, 70.0),
+        NES_GREY,
+        10.0,
+    );
+    list.add_text(at(c, -140.0, 50.0), NES_DARK, "Vaus (NES)");
+    list.add_circle(at(c, 70.0, 10.0), 40.0, NES_DARK)
+        .filled(true)
+        .build();
+}
+
+fn draw_vaus_famicom(list: &DrawListMut<'_>, c: [f32; 2]) {
+    // A black box, a red knob and a red button, as the Famicom's.
+    filled_rect(
+        list,
+        at(c, -140.0, -80.0),
+        at(c, 140.0, 80.0),
+        NES_DARK,
+        8.0,
+    );
+    list.add_text(at(c, -130.0, 60.0), MAT_WHITE, "Vaus (Famicom)");
+    list.add_circle(at(c, 70.0, 10.0), 40.0, PAD_RED)
+        .filled(true)
+        .build();
+    list.add_circle(at(c, -90.0, -20.0), 20.0, PAD_RED)
+        .filled(true)
+        .build();
+}
+
+fn draw_pachinko_body(list: &DrawListMut<'_>, c: [f32; 2]) {
+    filled_rect(
+        list,
+        at(c, -140.0, -80.0),
+        at(c, 160.0, 90.0),
+        NES_GREY,
+        12.0,
+    );
+    list.add_text(at(c, -130.0, -70.0), NES_DARK, "Pachinko");
+    list.add_circle(at(c, 80.0, 0.0), 48.0, NES_DARK)
+        .filled(true)
+        .build();
+    list.add_line(at(c, 80.0, 0.0), at(c, 120.0, 40.0), MAT_WHITE)
+        .thickness(6.0)
+        .build();
+}
+
+fn draw_tablet_body(list: &DrawListMut<'_>, c: [f32; 2]) {
+    filled_rect(
+        list,
+        at(c, -180.0, -110.0),
+        at(c, 180.0, 110.0),
+        NES_GREY,
+        10.0,
+    );
+    filled_rect(
+        list,
+        at(c, -150.0, -85.0),
+        at(c, 150.0, 85.0),
+        MAT_WHITE,
+        4.0,
+    );
+    list.add_text(at(c, -170.0, -105.0), NES_DARK, "Oeka Kids");
+    // The pen, from its tip.
+    list.add_line(at(c, 40.0, -20.0), at(c, 140.0, -100.0), NES_DARK)
+        .thickness(8.0)
+        .build();
+}
+
+fn draw_snes_mouse_body(list: &DrawListMut<'_>, c: [f32; 2]) {
+    list.add_rect(at(c, -60.0, -110.0), at(c, 60.0, 90.0), NES_GREY)
+        .filled(true)
+        .rounding(55.0)
+        .build();
+    list.add_rect(at(c, -60.0, -110.0), at(c, 60.0, 90.0), BODY_EDGE)
+        .rounding(55.0)
+        .thickness(2.0)
+        .build();
+}
+
+fn draw_konami_body(list: &DrawListMut<'_>, c: [f32; 2]) {
+    // Two pads of two buttons each.
+    for pad in [0.0_f32, 1.0] {
+        let x = -215.0 + pad * 210.0;
+        filled_rect(
+            list,
+            at(c, x, -60.0),
+            at(c, x + 180.0, 60.0),
+            NES_DARK,
+            10.0,
+        );
+        list.add_text(
+            at(c, x + 10.0, 35.0),
+            MAT_WHITE,
+            format!("{}", pad as u8 + 1),
+        );
+    }
+}
+
+fn draw_party_tap_body(list: &DrawListMut<'_>, c: [f32; 2]) {
+    filled_rect(
+        list,
+        at(c, -240.0, -50.0),
+        at(c, 240.0, 50.0),
+        NES_GREY,
+        12.0,
+    );
+    list.add_text(at(c, -230.0, -45.0), NES_DARK, "Party Tap");
+}
+
+fn draw_boxing_body(list: &DrawListMut<'_>, c: [f32; 2]) {
+    // The punching bag, its sensors on its front, the mat under it.
+    list.add_rect(at(c, -110.0, -150.0), at(c, 110.0, 80.0), PAD_RED)
+        .filled(true)
+        .rounding(60.0)
+        .build();
+    filled_rect(
+        list,
+        at(c, -140.0, 95.0),
+        at(c, 140.0, 150.0),
+        NES_GREY,
+        6.0,
+    );
+}
+
+fn draw_mahjong_body(list: &DrawListMut<'_>, c: [f32; 2]) {
+    filled_rect(
+        list,
+        at(c, -220.0, -80.0),
+        at(c, 220.0, 80.0),
+        NES_GREY,
+        8.0,
+    );
+    list.add_text(at(c, -210.0, -75.0), NES_DARK, "Jissen Mahjong");
+}
+
+fn draw_microphone_pad_body(list: &DrawListMut<'_>, c: [f32; 2]) {
+    // The Famicom's second pad: no Select nor Start, a microphone and its volume.
+    filled_rect(list, at(c, -170.0, -60.0), at(c, 170.0, 70.0), PAD_RED, 6.0);
+    filled_rect(
+        list,
+        at(c, -155.0, -45.0),
+        at(c, 155.0, 55.0),
+        NES_GREY,
+        4.0,
+    );
+    list.add_rect(at(c, -130.0, -6.0), at(c, -70.0, 6.0), NES_DARK)
+        .filled(true)
+        .build();
+    list.add_rect(at(c, -106.0, -30.0), at(c, -94.0, 30.0), NES_DARK)
+        .filled(true)
+        .build();
+    for ring in [10.0, 18.0, 26.0] {
+        list.add_circle(at(c, 60.0, 20.0), ring, NES_DARK)
+            .thickness(2.0)
+            .build();
+    }
+}
+
+fn draw_robot_body(list: &DrawListMut<'_>, c: [f32; 2]) {
+    // The base, the column, the arms, the head.
+    filled_rect(
+        list,
+        at(c, -120.0, 120.0),
+        at(c, 120.0, 160.0),
+        NES_GREY,
+        10.0,
+    );
+    filled_rect(list, at(c, -20.0, -80.0), at(c, 20.0, 120.0), NES_GREY, 6.0);
+    filled_rect(
+        list,
+        at(c, -110.0, -10.0),
+        at(c, 110.0, 10.0),
+        NES_GREY,
+        6.0,
+    );
+    filled_rect(
+        list,
+        at(c, -130.0, -20.0),
+        at(c, -110.0, 30.0),
+        NES_DARK,
+        4.0,
+    );
+    filled_rect(list, at(c, 110.0, -20.0), at(c, 130.0, 30.0), NES_DARK, 4.0);
+    filled_rect(
+        list,
+        at(c, -40.0, -140.0),
+        at(c, 40.0, -80.0),
+        NES_GREY,
+        8.0,
+    );
+}
+
+/// The name of the part of a console device whose "control" is `control`
+/// ([`Part::control`]), for the parts that share a spot.
+fn console_part_name(control: PhysicalControl) -> Option<String> {
+    let named = [
+        (Part::KnobLeft, "assign.dir.left"),
+        (Part::KnobRight, "assign.dir.right"),
+        (Part::Knob, "assign.part.knob"),
+        (Part::PaddleButton, "assign.part.paddle_button"),
+        (Part::Lever, "assign.part.lever"),
+        (Part::LeverFull, "assign.part.lever_full"),
+        (Part::MouseLeft, "assign.mouse.left"),
+        (Part::MouseRight, "assign.mouse.right"),
+        (Part::PenTouch, "assign.part.pen_touch"),
+        (Part::Aim, "assign.part.aim"),
+        (Part::Other, "assign.other_controls"),
+    ];
+    named
+        .iter()
+        .find(|(part, _)| part.control() == control)
+        .map(|(_, key)| strings::get(key))
+}
+
+/// The console's devices of the gallery, by rank: the game each is in, and its group.
+fn gallery_device(rank: u8) -> Option<(GameContext, ConsoleGroup)> {
+    let game = GameContext {
+        in_game: true,
+        keyboard_plays_player_one: true,
+        ..GameContext::default()
+    };
+    let zapper = GameContext {
+        zapper_ports: [false, true],
+        port_taken: [false, true],
+        ..game.clone()
+    };
+    let mat = |family_trainer: bool, mat_side_b: bool| GameContext {
+        mat: true,
+        family_trainer,
+        mat_side_b,
+        port_taken: [false, !family_trainer],
+        ..game.clone()
+    };
+    let accessories = |paddle: bool, pachinko: bool, microphone: bool| GameAccessories {
+        paddle,
+        pachinko,
+        microphone,
+    };
+    let boxed = |device: ButtonBox| GameContext {
+        button_box: Some(device),
+        ..game.clone()
+    };
+    Some(match rank {
+        0 => (zapper, ConsoleGroup::Accessory(ZapperSlot::Main)),
+        1 => (
+            GameContext {
+                hyper_shot: true,
+                ..zapper
+            },
+            ConsoleGroup::Accessory(ZapperSlot::Main),
+        ),
+        2 => (mat(false, false), ConsoleGroup::Accessory(ZapperSlot::Mat)),
+        3 => (mat(false, true), ConsoleGroup::Accessory(ZapperSlot::Mat)),
+        4 => (mat(true, false), ConsoleGroup::Accessory(ZapperSlot::Mat)),
+        5 => (mat(true, true), ConsoleGroup::Accessory(ZapperSlot::Mat)),
+        6 | 7 => (
+            GameContext {
+                accessories: accessories(true, false, false),
+                paddle_famicom: rank == 7,
+                port_taken: [false, rank == 6],
+                ..game
+            },
+            ConsoleGroup::Accessory(ZapperSlot::Paddle),
+        ),
+        8 => (
+            GameContext {
+                accessories: accessories(false, true, false),
+                ..game
+            },
+            ConsoleGroup::Accessory(ZapperSlot::Paddle),
+        ),
+        9 => (
+            GameContext {
+                snes_mouse: true,
+                port_taken: [false, true],
+                ..game
+            },
+            ConsoleGroup::Accessory(ZapperSlot::Mouse),
+        ),
+        10 => (
+            GameContext {
+                tablet: true,
+                ..game
+            },
+            ConsoleGroup::Accessory(ZapperSlot::Mouse),
+        ),
+        11 => (
+            GameContext {
+                konami_hyper_shot: true,
+                ..game
+            },
+            ConsoleGroup::Accessory(ZapperSlot::KonamiHyperShot),
+        ),
+        12 => (
+            boxed(ButtonBox::PartyTap),
+            ConsoleGroup::Accessory(ZapperSlot::ButtonBoxes),
+        ),
+        13 => (
+            boxed(ButtonBox::ExcitingBoxing),
+            ConsoleGroup::Accessory(ZapperSlot::ButtonBoxes),
+        ),
+        14 => (
+            boxed(ButtonBox::JissenMahjong),
+            ConsoleGroup::Accessory(ZapperSlot::ButtonBoxes),
+        ),
+        15 => (
+            GameContext {
+                accessories: accessories(false, false, true),
+                ..game
+            },
+            ConsoleGroup::Microphone,
+        ),
+        16 => (
+            GameContext {
+                robot: true,
+                ..game
+            },
+            ConsoleGroup::Robot,
+        ),
+        _ => return None,
+    })
+}
+
+/// One console device of the gallery, with the real controls on it as the bindings stand, in
+/// the game it belongs to.
+fn draw_gallery_device(ui: &Ui, frame: &mut UiFrame<'_>, rank: u8, hotkey: &str) {
+    let Some((game, group)) = gallery_device(rank) else {
+        return;
+    };
+    let bindings = frame.input.bindings();
+    let keyboard = assignment_view::keyboard(bindings, &game);
+    let view = PadView {
+        column: Column {
+            pad_type: PadType::Xbox,
+            identity: None,
+        },
+        player: Some(0),
+        standard: true,
+        sdl: true,
+        stored_type: PadType::Xbox,
+        shakes: true,
+    };
+    let pad = assignment_view::pad(bindings, &view, &game);
+    let mouse = assignment_view::mouse(bindings, &game, &MouseView::System);
+    let spots_of_pad = pad_spots(PadType::Xbox);
+    let key_label = |control: PhysicalControl| {
+        Key::from_code(control.code)
+            .and_then(Key::printed_text)
+            .unwrap_or_else(|| labels::of(control))
+    };
+    let pad_label = |control: PhysicalControl| pad_control_name(&spots_of_pad, control);
+    let mouse_label = mouse_control_name;
+    let devices = [
+        assignment_view::ConsoleDevice {
+            name: strings::get("assign.tab.keyboard"),
+            lines: &keyboard,
+            label: &key_label,
+        },
+        assignment_view::ConsoleDevice {
+            name: crate::ui::controls::pad_type_name(PadType::Xbox),
+            lines: &pad,
+            label: &pad_label,
+        },
+        assignment_view::ConsoleDevice {
+            name: strings::get("assign.tab.pointer"),
+            lines: &mouse,
+            label: &mouse_label,
+        },
+    ];
+    let console = assignment_view::console_view(&devices, 2);
+    let empty = DeviceLines::default();
+    let lines = console
+        .pictures
+        .iter()
+        .find(|(own, _)| *own == group)
+        .map_or(&empty, |(_, lines)| lines);
+    let Some((spots, body)) = console_picture(group, &game) else {
+        return;
+    };
+    let palette = Palette::of_devices([lines]);
+    draw_legend(ui, &palette, hotkey);
+    let look = Look {
+        palette: &palette,
+        active: Modifiers::default(),
+        hotkey,
+    };
+    let _ = draw_device(ui, &spots, lines, look, &|_| 0.0, None, &body);
 }
