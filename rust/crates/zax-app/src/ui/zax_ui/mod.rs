@@ -7,6 +7,7 @@
 //! the file manager) is returned as [`UiEffect`]s for the loop to carry out.
 
 mod achievements;
+mod barcode;
 mod cheats;
 pub(crate) mod controls;
 mod dialogs;
@@ -196,6 +197,8 @@ pub struct ZaxUi {
     shader_window: shaders::ShaderWindow,
     /// The fields of the cheats and RAM search windows (lot CHEATS).
     cheats: cheats::CheatsWindow,
+    /// The fields of the barcode reader's window (lot BARCODE).
+    barcode: barcode::BarcodeWindow,
     /// The Controls window (lot CONTROLLER): its section, its tab, its capture.
     pub controls: ControlsModel,
     /// The Controls window was asked for: it opens at the next frame, on "This game" when a
@@ -253,6 +256,7 @@ impl ZaxUi {
             movie_bar: movie_bar::MovieBar::default(),
             shader_window: shaders::ShaderWindow::default(),
             cheats: cheats::CheatsWindow::default(),
+            barcode: barcode::BarcodeWindow::default(),
             controls: ControlsModel::new(),
             controls_requested: false,
         }
@@ -392,6 +396,9 @@ impl ZaxUi {
         }
         if self.state.ram_search {
             self.draw_ram_search(ui, frame.host);
+        }
+        if self.state.barcode {
+            self.draw_barcode(ui, frame.host);
         }
         Self::draw_bezel_window(ui, frame.host);
         // REQ-UI-110: the confirmation box is drawn last, so it sits over everything else. The
@@ -546,6 +553,10 @@ impl ZaxUi {
                 self.open_controls_on(ControlsSection::Console);
                 self.console_request = Some(UiCommand::ShowControls);
             }
+            UiCommand::ShowBarcode => {
+                self.open_barcode();
+                self.console_request = Some(UiCommand::ShowBarcode);
+            }
             UiCommand::ShowControls => {
                 self.controls_requested = true;
                 // The front end takes the request too: the console mode gives way.
@@ -630,6 +641,7 @@ impl ZaxUi {
             &mut state.hacks,
             &mut state.cheats,
             &mut state.ram_search,
+            &mut state.barcode,
             &mut state.shaders,
         ] {
             if *open {

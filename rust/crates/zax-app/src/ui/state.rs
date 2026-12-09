@@ -37,6 +37,8 @@ pub struct UiState {
     pub ram_search: bool,
     /// The Controls window (lot CONTROLLER).
     pub controls: bool,
+    /// The barcode reader's window (lot BARCODE).
+    pub barcode: bool,
 }
 
 impl UiState {
@@ -83,6 +85,7 @@ impl UiState {
             || self.achievements
             || self.shaders
             || self.controls
+            || self.barcode
     }
 
     /// Closes every window (Escape).
@@ -97,5 +100,6 @@ impl UiState {
         self.achievements = false;
         self.shaders = false;
         self.controls = false;
+        self.barcode = false;
     }
 }

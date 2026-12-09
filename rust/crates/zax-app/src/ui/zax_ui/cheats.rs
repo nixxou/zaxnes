@@ -113,6 +113,16 @@ impl ZaxUi {
             self.state.ram_search = true;
             self.menu_chosen = true;
         }
+        // Lot BARCODE: the reader's window, for a game that reads cards.
+        if ui
+            .menu_item_config(strings::get("cmd.ui.show_barcode"))
+            .shortcut("Ctrl+B")
+            .enabled(host.reads_barcodes())
+            .build()
+        {
+            self.open_barcode();
+            self.menu_chosen = true;
+        }
     }
 
     /// The cheats window.

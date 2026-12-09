@@ -7,6 +7,7 @@ pub mod app_log;
 pub mod app_options;
 pub mod application;
 pub mod audio;
+pub mod barcode_codes;
 pub mod bezels;
 pub mod bundled_profiles;
 pub mod cheat_database;

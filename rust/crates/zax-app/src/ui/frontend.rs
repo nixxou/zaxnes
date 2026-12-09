@@ -477,6 +477,12 @@ impl ImguiFrontend {
             | UiCommand::ShowShaders
             | UiCommand::ShowShortcuts
             | UiCommand::EscapeQuit => {}
+            // The reader's window is the desktop's: the console mode gives way to it.
+            UiCommand::ShowBarcode => {
+                if self.console.active {
+                    self.switch_console(host, false, false);
+                }
+            }
             // The window is the desktop's: the console mode gives way to it.
             UiCommand::ShowControls
             | UiCommand::ShowAssignments

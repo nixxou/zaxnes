@@ -168,6 +168,13 @@ fn common() -> Vec<MenuShortcut> {
             host(Command::AnnotateMovie),
             "Ctrl+M",
         ),
+        // Lot BARCODE: the reader's window, B for barcode.
+        shortcut(
+            Key::B,
+            ShortcutModifiers::CONTROL,
+            ShortcutCommand::Ui(UiCommand::ShowBarcode),
+            "Ctrl+B",
+        ),
         // The debug overlay of DEC-10-Q7's neighbourhood: an addition, off by default, on a key
         // no default game binding uses.
         shortcut(
