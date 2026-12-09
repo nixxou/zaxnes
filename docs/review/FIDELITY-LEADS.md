@@ -2249,3 +2249,19 @@ motors (its movements, the spinner's run-up) that many times faster. Anything ab
 real robot's speed and the interface says so in plain words; a spinning gyro's slowing down is
 left alone. `Command::RobPutBack` puts a fallen gyro back on the first free holder without the
 mouse: the hand of the player, who would choose the place himself.
+
+## Accessories cross-checked against MesenCE, MAME and NesHawk (2026-12-09)
+
+Full table and sources in `docs/review/ACCESSORIES-CROSSCHECK.md`. Open leads:
+
+- **Z1** Zapper: MesenCE sees light only while the beam is 0 to 20 lines below the aim (photodiode
+  decay); Zaxnes sees it for the rest of the frame once the beam passed.
+- **A1** Arkanoid knob 84-244 (MesenCE, NesHawk) instead of 98-242 (FCEUX).
+- **M1** Super NES mouse: MesenCE's sensitivity tables `{0,1,2,3,8,10,12,21}` /
+  `{0,1,4,9,12,20,24,28}` and direction bits that keep the last direction moved.
+- **P1** Power Pad / Family Trainer: MesenCE's side A is Zaxnes's side B (button numbering only);
+  settle with the Power Pad test cartridge.
+- **P2** Family Trainer: MesenCE ORs every row whose `$4016` bit is 0; Zaxnes takes the first.
+- **MIC1** Famicom microphone: MesenCE pulses D2 one frame in three while held.
+- Konami Hyper Shot: MesenCE swaps Run/Jump and the enable bits; Zaxnes follows nesdev and MAME,
+  confirmed by Hyper Sports' code (D1 feeds the run counter). Not a lead, recorded for reference.
