@@ -121,7 +121,9 @@ pub(crate) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
         for (index, (view, lines)) in pads.iter().enumerate() {
             let title = pad_title(frame, view);
             if let Some(_tab) = ui.tab_item(format!("{title}##pad{index}")) {
-                clicked = clicked.take().or(draw_pad(ui, frame, view, lines, look, force_layer));
+                clicked = clicked
+                    .take()
+                    .or(draw_pad(ui, frame, view, lines, look, force_layer));
             }
         }
         for (index, (view, title)) in mouse_views(frame, &game).into_iter().enumerate() {
@@ -153,6 +155,15 @@ fn game_context(frame: &UiFrame<'_>) -> GameContext {
             Accessory::PowerPad { .. } | Accessory::FamilyTrainer { .. }
         ),
         snes_mouse: matches!(accessory, Accessory::SnesMouse),
+        vs_cabinet: host.can_execute(
+            crate::emulation::commands::Command::InsertCoin1,
+            &crate::emulation::commands::CommandArgs::default(),
+        ),
+        disk_drive: host.can_execute(
+            crate::emulation::commands::Command::SwitchDiskSide,
+            &crate::emulation::commands::CommandArgs::default(),
+        ),
+        hyper_shot: host.expects_hyper_shot(),
         tablet: host.expects_tablet(),
         keyboard_plays_player_one: frame.input.bindings().keyboard_plays_player_one()
             || frame.input.pads().device(frame.hub, 0).is_none(),
@@ -844,7 +855,16 @@ fn draw_device(
 fn source_text(source: &Source) -> String {
     let section = |section: ControlsSection| section.title();
     match source {
-        Source::Shortcut(_) => section(ControlsSection::Shortcuts),
+        Source::Shortcut {
+            column: Some(Column {
+                identity: Some(_), ..
+            }),
+            ..
+        } => strings::format(
+            &strings::get("assign.from.shortcut_pad"),
+            &[&section(ControlsSection::Shortcuts)],
+        ),
+        Source::Shortcut { .. } => section(ControlsSection::Shortcuts),
         Source::HotkeyButton => strings::format(
             &strings::get("assign.from.hotkey"),
             &[&section(ControlsSection::Shortcuts)],
@@ -873,11 +893,21 @@ fn source_text(source: &Source) -> String {
             section(ControlsSection::Accessories),
             strings::get(&format!("assign.slot.{}", slot.key()))
         ),
-        Source::Microphone => format!(
-            "{} > {}",
-            section(ControlsSection::Accessories),
-            strings::get("assign.microphone")
-        ),
+        Source::Microphone { column } => {
+            let place = format!(
+                "{} > {}",
+                section(ControlsSection::Accessories),
+                strings::get("assign.microphone")
+            );
+            if column
+                .as_ref()
+                .is_some_and(|column| column.identity.is_some())
+            {
+                strings::format(&strings::get("assign.from.shortcut_pad"), &[&place])
+            } else {
+                place
+            }
+        }
     }
 }
 

@@ -2952,4 +2952,8 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("assign.go", "Set in {0}. Click to go there."),
     ("assign.click_line", "(click a line to go where it is set)"),
     ("controls.back_to_assignments", "Back to Visualise"),
+    ("assign.from.shortcut_pad", "{0} > this pad only"),
+    ("assign.paddle_button", "Paddle: button"),
+    ("assign.pachinko_full", "Pachinko lever, all the way"),
+    ("assign.tablet_touch", "Oeka Kids pen: touch"),
 ];

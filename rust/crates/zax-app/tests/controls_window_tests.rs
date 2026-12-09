@@ -968,12 +968,23 @@ fn a_line_of_the_visualisation_goes_to_where_it_is_set() {
 
     // A shortcut: the search that would hide it is emptied.
     harness.ui.controls.search = "zzz".to_owned();
-    harness
-        .ui
-        .controls
-        .reveal(Source::Shortcut("input:FastForward".to_owned()));
+    harness.ui.controls.reveal(Source::Shortcut {
+        row: "input:FastForward".to_owned(),
+        column: None,
+    });
     assert_eq!(ControlsSection::Shortcuts, harness.ui.controls.section);
     assert!(harness.ui.controls.search.is_empty());
+    harness.draw_frames(2);
+    // A shortcut one pad binds on its own: that pad's column is chosen.
+    let column = zax_app::ui::controls::shortcuts::Column {
+        pad_type: PadType::Xbox,
+        identity: Some("xinput-pad-1".to_owned()),
+    };
+    harness.ui.controls.reveal(Source::Shortcut {
+        row: "input:FastForward".to_owned(),
+        column: Some(column.clone()),
+    });
+    assert_eq!(Some(column), harness.ui.controls.shortcut_column);
     harness.draw_frames(2);
 
     // An accessory: its tab.
@@ -985,7 +996,7 @@ fn a_line_of_the_visualisation_goes_to_where_it_is_set() {
     assert_eq!(ZapperSlot::Paddle, harness.ui.controls.zapper());
     harness.draw_frames(3);
     assert_eq!(ZapperSlot::Paddle, harness.ui.controls.zapper());
-    harness.ui.controls.reveal(Source::Microphone);
+    harness.ui.controls.reveal(Source::Microphone { column: None });
     harness.draw_frames(3);
     assert!(!harness.ui.controls.reveal_tab_pending());
 
@@ -1002,7 +1013,11 @@ fn a_line_of_the_visualisation_goes_to_where_it_is_set() {
 fn the_pointer_anywhere_on_the_visualisation_draws_without_a_crash() {
     let mut harness = harness();
     harness.ui.open_controls_on(ControlsSection::Assignments);
-    let key = harness.input.bindings().keyboard(0).get_action(InputAction::A);
+    let key = harness
+        .input
+        .bindings()
+        .keyboard(0)
+        .get_action(InputAction::A);
     harness.ui.controls.assignments_key = Some(key.code);
     // Room for the whole section, the list under the keyboard included.
     harness.set_display_size([1920.0, 1200.0]);

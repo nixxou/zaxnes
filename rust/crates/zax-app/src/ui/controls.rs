@@ -889,7 +889,7 @@ impl Reveal {
     /// Whether the row of the shortcut `id` is the one shown.
     #[must_use]
     pub fn is_shortcut(&self, id: &str) -> bool {
-        matches!(&self.source, Source::Shortcut(own) if own == id)
+        matches!(&self.source, Source::Shortcut { row, .. } if row == id)
     }
 
     /// Whether the NES button `action` of the pad keys is the one shown.
@@ -916,7 +916,7 @@ impl Reveal {
     pub fn is_accessory(&self, slot: Option<ZapperSlot>) -> bool {
         match (&self.source, slot) {
             (Source::Accessory(own), Some(slot)) => *own == slot,
-            (Source::Microphone, None) => true,
+            (Source::Microphone { .. }, None) => true,
             _ => false,
         }
     }
@@ -1006,14 +1006,20 @@ impl ControlsModel {
     /// row highlighted a moment, and a way back.
     pub fn reveal(&mut self, source: Source) {
         let section = match &source {
-            Source::Shortcut(_) | Source::HotkeyButton => ControlsSection::Shortcuts,
+            Source::Shortcut { .. } | Source::HotkeyButton => ControlsSection::Shortcuts,
             Source::Keyboard { .. } | Source::Pad { .. } => ControlsSection::Pads,
-            Source::Accessory(_) | Source::Microphone => ControlsSection::Accessories,
+            Source::Accessory(_) | Source::Microphone { .. } => ControlsSection::Accessories,
         };
         self.go_to(section);
         match &source {
             // The search would hide the row.
-            Source::Shortcut(_) => self.search.clear(),
+            Source::Shortcut { column, .. } => {
+                self.search.clear();
+                // The pad column the line was read in: one pad, or its type.
+                if let Some(column) = column {
+                    self.shortcut_column = Some(column.clone());
+                }
+            }
             Source::Keyboard { player, .. } => {
                 self.select_tab(PadTab::Keyboard);
                 self.keyboard_player = *player;
@@ -1027,11 +1033,17 @@ impl ControlsModel {
                 self.select_scope(exception.clone().map_or(PadScope::EveryPad, PadScope::Pad));
             }
             Source::Accessory(slot) => self.select_zapper(*slot),
-            Source::HotkeyButton | Source::Microphone => {}
+            // The microphone's row has the shortcuts' pad column: the pad it was read on.
+            Source::Microphone { column } => {
+                if let Some(column) = column {
+                    self.shortcut_column = Some(column.clone());
+                }
+            }
+            Source::HotkeyButton => {}
         }
         self.from_assignments = true;
         // Only the pad keys and the accessories have a tab to choose.
-        let tab_pending = !matches!(source, Source::Shortcut(_) | Source::HotkeyButton);
+        let tab_pending = !matches!(source, Source::Shortcut { .. } | Source::HotkeyButton);
         self.reveal = Some(Reveal {
             source,
             tab_pending,

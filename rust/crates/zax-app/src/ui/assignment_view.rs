@@ -18,7 +18,7 @@ use crate::input::zapper_config::{
     AimMode, ButtonBox, PadRef, TriggerBinding, TriggerControl, TriggerDevice, ZapperAction,
     ZapperConfig, ZapperSlot, BUTTON_BOXES, MOUSE_LEFT, MOUSE_MIDDLE, MOUSE_RIGHT,
 };
-use crate::input::{pachinko, paddle, InputBindings};
+use crate::input::{pachinko, InputBindings};
 
 fn text(key: &str) -> String {
     strings::get(key)
@@ -139,8 +139,14 @@ impl Modifiers {
 /// Where a line is set: the section of the Controls window, and the place in it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Source {
-    /// A row of the shortcuts, by its identity.
-    Shortcut(String),
+    /// A row of the shortcuts, by its identity, and for a pad's line the pad column it is set
+    /// in: one pad when the shortcut is an exception of that pad, its type otherwise.
+    Shortcut {
+        /// The row.
+        row: String,
+        /// The column of the pads; none for the keyboard.
+        column: Option<Column>,
+    },
     /// The pads' Hotkey button, chosen at the top of the shortcuts.
     HotkeyButton,
     /// A NES button of the keyboard set of `player`.
@@ -161,8 +167,12 @@ pub enum Source {
     },
     /// An accessory's page.
     Accessory(ZapperSlot),
-    /// The Famicom microphone's page.
-    Microphone,
+    /// The Famicom microphone's page, and for a pad's line the pad column its control is set
+    /// in (as for [`Source::Shortcut`]).
+    Microphone {
+        /// The column of the pads; none for the keyboard.
+        column: Option<Column>,
+    },
 }
 
 /// One thing a control does.
@@ -259,6 +269,31 @@ pub struct GameContext {
     /// Whether the keyboard's NES buttons reach player one: no pad plays player one, or the
     /// keyboard plays beside the pad.
     pub keyboard_plays_player_one: bool,
+    /// Whether the game is a VS. System one, whose coins and service the shortcuts drive.
+    pub vs_cabinet: bool,
+    /// Whether the game has a disk drive (FDS), whose sides the shortcuts change.
+    pub disk_drive: bool,
+    /// Whether the game takes the Bandai Hyper Shot (the Zapper's own buttons count).
+    pub hyper_shot: bool,
+}
+
+/// Whether the shortcut `row` acts in the game in play: the VS. System's coins and service in a
+/// VS. System game only, the disk's commands with a disk drive only.
+fn row_applies(row: &shortcut_table::ShortcutRow, game: &GameContext) -> bool {
+    use super::menu_shortcuts::ShortcutCommand;
+    use crate::emulation::commands::Command;
+    if row.group == shortcut_table::ShortcutGroup::VsCabinet && !game.vs_cabinet {
+        return false;
+    }
+    match row.menu.map(|action| action.command) {
+        Some(ShortcutCommand::Host(
+            Command::SwitchDiskSide | Command::InsertNextDisk | Command::EjectDisk,
+        )) => game.disk_drive,
+        Some(ShortcutCommand::Host(
+            Command::InsertCoin1 | Command::InsertCoin2 | Command::VsService,
+        )) => game.vs_cabinet,
+        _ => true,
+    }
 }
 
 /// A device a trigger of an accessory belongs to.
@@ -310,12 +345,20 @@ fn active_slots(
     let gun = vec![ZapperAction::Trigger, ZapperAction::Offscreen];
     for port in 0..2 {
         if game.zapper_ports[port] {
-            slots.push((ZapperSlot::of_port(port, game.zapper_ports), gun.clone()));
+            let mut actions = gun.clone();
+            // The Bandai Hyper Shot's own buttons, in the game made for it.
+            if game.hyper_shot {
+                actions.extend(
+                    crate::input::zapper_config::GunButton::ALL
+                        .into_iter()
+                        .map(ZapperAction::Button),
+                );
+            }
+            slots.push((ZapperSlot::of_port(port, game.zapper_ports), actions));
         }
     }
-    if game.accessories.paddle {
-        slots.push((ZapperSlot::Paddle, vec![ZapperAction::Trigger]));
-    }
+    // The paddle's button and the pachinko's full pull are read apart
+    // ([`paddle_and_pachinko`]): their own rules.
     if game.snes_mouse {
         slots.push((ZapperSlot::Mouse, gun.clone()));
     }
@@ -430,7 +473,7 @@ fn game_line(text: String, source: Source) -> Line {
 pub fn keyboard(bindings: &InputBindings, game: &GameContext) -> DeviceLines {
     let mut lines = DeviceLines::default();
     let table = shortcut_table::table(bindings, None);
-    for row in &table.rows {
+    for row in table.rows.iter().filter(|row| row_applies(row, game)) {
         for binding in &row.keyboard {
             if let Some((key, modifiers)) = binding.chord {
                 let any = |held: bool| held.then_some(Side::Any);
@@ -445,7 +488,10 @@ pub fn keyboard(bindings: &InputBindings, game: &GameContext) -> DeviceLines {
                         },
                         text: row.name.clone(),
                         origin: Origin::Global,
-                        source: Source::Shortcut(row.id.clone()),
+                        source: Source::Shortcut {
+                            row: row.id.clone(),
+                            column: None,
+                        },
                     },
                 );
             } else if let Some(control) = binding.control {
@@ -465,7 +511,10 @@ pub fn keyboard(bindings: &InputBindings, game: &GameContext) -> DeviceLines {
                         },
                         text: row.name.clone(),
                         origin: Origin::Global,
-                        source: Source::Shortcut(row.id.clone()),
+                        source: Source::Shortcut {
+                            row: row.id.clone(),
+                            column: None,
+                        },
                     },
                 );
             }
@@ -487,7 +536,10 @@ pub fn keyboard(bindings: &InputBindings, game: &GameContext) -> DeviceLines {
                 if game.accessories.microphone {
                     lines.add(
                         *control,
-                        game_line(text("assign.microphone"), Source::Microphone),
+                        game_line(
+                            text("assign.microphone"),
+                            Source::Microphone { column: None },
+                        ),
                     );
                 }
             } else {
@@ -550,6 +602,7 @@ pub fn hotkey_name(button: HotkeyButton) -> String {
 /// included), the NES buttons of the player it plays, and what the accessories of the game
 /// take on it.
 #[must_use]
+#[allow(clippy::too_many_lines)] // one source after the other, each with its rules
 pub fn pad(bindings: &InputBindings, pad: &PadView, game: &GameContext) -> DeviceLines {
     let mut lines = DeviceLines::default();
     let table = pad_table(bindings, pad, game);
@@ -565,7 +618,25 @@ pub fn pad(bindings: &InputBindings, pad: &PadView, game: &GameContext) -> Devic
             },
         );
     }
-    for row in &table.rows {
+    let exceptions = pad
+        .column
+        .identity
+        .as_deref()
+        .map(|identity| bindings.exceptions(identity))
+        .unwrap_or_default();
+    // A shortcut the pad binds on its own is set in the column of that pad, the others in its
+    // type's.
+    let shortcut_column = |action: Option<InputAction>| Column {
+        pad_type: pad.column.pad_type,
+        identity: action
+            .filter(|action| {
+                exceptions
+                    .iter()
+                    .any(|(target, _)| *target == crate::input::BindingTarget::of(*action))
+            })
+            .and(pad.column.identity.clone()),
+    };
+    for row in table.rows.iter().filter(|row| row_applies(row, game)) {
         for binding in &row.pad {
             lines.add(
                 binding.control,
@@ -581,7 +652,10 @@ pub fn pad(bindings: &InputBindings, pad: &PadView, game: &GameContext) -> Devic
                     } else {
                         Origin::Global
                     },
-                    source: Source::Shortcut(row.id.clone()),
+                    source: Source::Shortcut {
+                        row: row.id.clone(),
+                        column: Some(shortcut_column(row.input)),
+                    },
                 },
             );
         }
@@ -592,12 +666,6 @@ pub fn pad(bindings: &InputBindings, pad: &PadView, game: &GameContext) -> Devic
         .as_deref()
         .and_then(|identity| bindings.find_gamepad(identity))
         .unwrap_or_else(|| bindings.type_set(pad.column.pad_type));
-    let exceptions = pad
-        .column
-        .identity
-        .as_deref()
-        .map(|identity| bindings.exceptions(identity))
-        .unwrap_or_default();
     for (target, control) in set.bindings() {
         if !control.is_gamepad() || hotkey::is_shortcut(target) {
             continue;
@@ -619,7 +687,9 @@ pub fn pad(bindings: &InputBindings, pad: &PadView, game: &GameContext) -> Devic
                         layer,
                         text: text("assign.microphone"),
                         origin: Origin::Game,
-                        source: Source::Microphone,
+                        source: Source::Microphone {
+                            column: Some(shortcut_column(Some(InputAction::MICROPHONE))),
+                        },
                     },
                 );
             }
@@ -655,45 +725,68 @@ fn add_pad_accessories(
     game: &GameContext,
     set: &crate::input::BindingSet,
 ) {
+    let identity = pad.column.identity.as_deref().unwrap_or_default();
+    // The left stick that plays the d-pad (the type's option), where the pad binds nothing
+    // else on it.
+    if let Some(player) = pad.player {
+        for (half, action) in bindings.left_stick_directions(identity) {
+            lines.add(
+                half,
+                Line {
+                    layer: Modifiers::default(),
+                    text: nes_text(action, player),
+                    origin: Origin::Global,
+                    source: Source::Pad {
+                        pad_type: pad.column.pad_type,
+                        exception: None,
+                        action,
+                    },
+                },
+            );
+        }
+    }
     if !game.in_game {
         return;
     }
-    let identity = pad.column.identity.as_deref().unwrap_or_default();
-    // What the Zappers' sticks aim with.
-    for control in bindings.zapper_pad_controls(identity, pad.player, game.zapper_ports) {
-        if control.kind == zax_platform::input::PhysicalControlKind::Axis {
-            lines.add(
-                control,
-                game_line(
-                    text("assign.zapper_aim"),
-                    Source::Accessory(ZapperSlot::Main),
-                ),
-            );
+    // What each Zapper's stick aims with.
+    for port in (0..2).filter(|port| game.zapper_ports[*port]) {
+        let slot = ZapperSlot::of_port(port, game.zapper_ports);
+        let config = bindings.zapper(slot);
+        if !config.aims_with_pad(identity, pad.player) {
+            continue;
+        }
+        for axis in config.axes {
+            for control in axis_controls(axis.index) {
+                lines.add(
+                    control,
+                    game_line(text("assign.zapper_aim"), Source::Accessory(slot)),
+                );
+            }
         }
     }
-    // The paddle's knob and the pachinko lever, on player one's triggers.
-    if game.accessories.paddle {
-        let knob = paddle::taken_controls(bindings.paddle(), pad.player);
-        for (control, key) in knob
-            .iter()
-            .zip(["assign.paddle_left", "assign.paddle_right"])
-        {
-            lines.add(
-                *control,
-                game_line(text(key), Source::Accessory(ZapperSlot::Paddle)),
-            );
-        }
-    }
-    if game.accessories.pachinko {
-        for control in pachinko::taken_controls(bindings.pachinko(), pad.player) {
-            lines.add(
+    for (spot, line) in paddle_and_pachinko(bindings, game) {
+        let control = match spot {
+            Knob::Pad {
+                player_one,
                 control,
-                game_line(
-                    text("assign.pachinko"),
-                    Source::Accessory(ZapperSlot::Paddle),
-                ),
-            );
-        }
+            } => {
+                if player_one && pad.player != Some(0) {
+                    continue;
+                }
+                control
+            }
+            Knob::Device {
+                identity: owner,
+                control,
+            } => {
+                if !owner.eq_ignore_ascii_case(identity) {
+                    continue;
+                }
+                control
+            }
+            Knob::Mouse(..) => continue,
+        };
+        lines.add(control, line);
     }
     for (owner, control, name, slot) in accessory_triggers(bindings, game) {
         let mine = match &owner {
@@ -712,6 +805,182 @@ fn add_pad_accessories(
         lines.add(control, game_line(name, Source::Accessory(slot)));
     }
 }
+
+/// The controls of the aim axis `index` ([`crate::input::zapper_config::axis_value`]'s
+/// numbering): both halves of a stick axis, or a trigger.
+fn axis_controls(index: i32) -> Vec<PhysicalControl> {
+    use zax_platform::input::standard_gamepad as standard;
+    if index < standard::AXIS_COUNT {
+        vec![
+            PhysicalControl::axis_negative(index),
+            PhysicalControl::axis_positive(index),
+        ]
+    } else if index < crate::input::zapper_config::STANDARD_AXES {
+        vec![PhysicalControl::trigger(index - standard::AXIS_COUNT)]
+    } else {
+        // A raw axis of a pad without a mapping.
+        vec![
+            PhysicalControl::axis_negative(index),
+            PhysicalControl::axis_positive(index),
+        ]
+    }
+}
+
+/// Where a control of the paddle or of the pachinko lever is.
+enum Knob {
+    /// On a pad: player one's (`player_one`), or any pad that has it.
+    Pad {
+        player_one: bool,
+        control: PhysicalControl,
+    },
+    /// On one pad or joystick, by its identity.
+    Device {
+        identity: String,
+        control: PhysicalControl,
+    },
+    /// On a mouse: the `RawInput` one by its path (empty: every mouse), its motion or a button.
+    Mouse(String, PhysicalControl),
+}
+
+/// The paddle's knob and button, and the pachinko's lever, as
+/// [`crate::input::accessory_input::paddle_knob`] and `pachinko_pull` read them.
+fn paddle_and_pachinko(bindings: &InputBindings, game: &GameContext) -> Vec<(Knob, Line)> {
+    use crate::input::paddle::{knob_button, knob_triggers, KnobSource};
+    let mut found = Vec::new();
+    if !game.in_game || !(game.accessories.paddle || game.accessories.pachinko) {
+        return found;
+    }
+    let paddle = bindings.paddle();
+    let source = Source::Accessory(ZapperSlot::Paddle);
+    let line = |key: &str| game_line(text(key), source.clone());
+    // The knob, which turns the paddle, or pulls the lever when the lever follows it.
+    let lever_on_knob = game.accessories.pachinko
+        && bindings.pachinko().lever == pachinko::LeverSource::Knob
+        && !bindings.pachinko().off;
+    let knob_keys: Option<[&str; 2]> = if game.accessories.paddle {
+        Some(["assign.paddle_left", "assign.paddle_right"])
+    } else if lever_on_knob {
+        Some(["assign.pachinko", "assign.pachinko"])
+    } else {
+        None
+    };
+    if let Some(keys) = knob_keys {
+        match paddle.source {
+            KnobSource::Triggers => {
+                for (control, key) in knob_triggers().into_iter().zip(keys) {
+                    found.push((
+                        Knob::Pad {
+                            player_one: true,
+                            control,
+                        },
+                        line(key),
+                    ));
+                }
+            }
+            KnobSource::Axis => {
+                for control in axis_controls(paddle.axis) {
+                    let spot = if paddle.axis_device.is_empty() {
+                        Knob::Pad {
+                            player_one: true,
+                            control,
+                        }
+                    } else {
+                        Knob::Device {
+                            identity: paddle.axis_device.clone(),
+                            control,
+                        }
+                    };
+                    found.push((spot, line(keys[0])));
+                }
+            }
+            KnobSource::Raw => found.push((
+                Knob::Mouse(paddle.raw_device.clone(), mouse_motion()),
+                line(keys[0]),
+            )),
+        }
+    }
+    let slot = bindings.zapper(ZapperSlot::Paddle);
+    if game.accessories.paddle {
+        // The button: the tab's own triggers when it has some, else player one's pad's south
+        // button, and with a mouse turning the knob its left button.
+        let family = AimMode::System.family();
+        if slot.has_chosen_actions(family) {
+            let mut config = slot.clone();
+            config.mode = AimMode::System;
+            for trigger in config.actions_of(family).of(ZapperAction::Trigger) {
+                if let Some(spot) = knob_of_trigger(trigger, &config) {
+                    found.push((spot, line("assign.paddle_button")));
+                }
+            }
+        } else {
+            found.push((
+                Knob::Pad {
+                    player_one: true,
+                    control: knob_button(),
+                },
+                line("assign.paddle_button"),
+            ));
+            if paddle.source == KnobSource::Raw {
+                found.push((
+                    Knob::Mouse(paddle.raw_device.clone(), mouse_control(MOUSE_LEFT)),
+                    line("assign.paddle_button"),
+                ));
+            }
+        }
+    }
+    if game.accessories.pachinko
+        && !bindings.pachinko().off
+        && bindings.pachinko().lever == pachinko::LeverSource::Trigger
+    {
+        // The lever on player one's right trigger, all the way down on the tab's triggers.
+        for control in pachinko::taken_controls(bindings.pachinko(), Some(0)) {
+            found.push((
+                Knob::Pad {
+                    player_one: true,
+                    control,
+                },
+                line("assign.pachinko"),
+            ));
+        }
+        for trigger in slot.actions().of(ZapperAction::Trigger) {
+            if let Some(spot) = knob_of_trigger(trigger, slot) {
+                found.push((spot, line("assign.pachinko_full")));
+            }
+        }
+    }
+    found
+}
+
+/// Where the trigger `trigger` of the paddle's tab is, the tab set as `config`.
+fn knob_of_trigger(trigger: &TriggerBinding, config: &ZapperConfig) -> Option<Knob> {
+    let owner = owner_of(trigger, config);
+    let control = match trigger.control {
+        TriggerControl::Physical(control) => control,
+        TriggerControl::Mouse(button) => {
+            return match owner {
+                Owner::Raw(id) => Some(Knob::Mouse(id, mouse_control(button))),
+                // The system pointer's buttons: a mouse tab of its own.
+                Owner::SystemMouse => Some(Knob::Mouse(
+                    SYSTEM_POINTER.to_owned(),
+                    mouse_control(button),
+                )),
+                _ => None,
+            };
+        }
+    };
+    match owner {
+        Owner::PlayerPad(0) => Some(Knob::Pad {
+            player_one: true,
+            control,
+        }),
+        Owner::Pad(identity) => Some(Knob::Device { identity, control }),
+        // Another player's pad, the keyboard: the paddle reads player one's pad and the mice.
+        _ => None,
+    }
+}
+
+/// The path that stands for the system pointer in a [`Knob::Mouse`].
+const SYSTEM_POINTER: &str = "\u{0}system";
 
 /// A mouse the window shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -776,12 +1045,6 @@ pub fn mouse(bindings: &InputBindings, game: &GameContext, mouse: &MouseView) ->
             }
         }
     }
-    if game.accessories.paddle && bindings.paddle().source == paddle::KnobSource::Raw {
-        let device = &bindings.paddle().raw_device;
-        if mouse.aims(AimMode::Raw, device) {
-            motion("assign.motion.paddle", ZapperSlot::Paddle);
-        }
-    }
     if game.snes_mouse {
         let config = bindings.zapper(ZapperSlot::Mouse);
         if mouse.aims(config.mode, &config.raw_device) {
@@ -790,6 +1053,26 @@ pub fn mouse(bindings: &InputBindings, game: &GameContext, mouse: &MouseView) ->
     }
     if game.tablet && bindings.tablet() && *mouse == MouseView::System {
         motion("assign.motion.tablet", ZapperSlot::Mouse);
+        // MesenCE: the pen touches with the mouse's left button.
+        lines.add(
+            mouse_control(MOUSE_LEFT),
+            game_line(
+                text("assign.tablet_touch"),
+                Source::Accessory(ZapperSlot::Mouse),
+            ),
+        );
+    }
+    for (spot, line) in paddle_and_pachinko(bindings, game) {
+        if let Knob::Mouse(device, control) = spot {
+            let mine = if device == SYSTEM_POINTER {
+                *mouse == MouseView::System
+            } else {
+                mouse.aims(AimMode::Raw, &device)
+            };
+            if mine {
+                lines.add(control, line);
+            }
+        }
     }
     lines.sort();
     lines

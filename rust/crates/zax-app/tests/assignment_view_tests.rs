@@ -219,10 +219,9 @@ fn every_line_says_where_it_is_set() {
     let left = keyboard
         .of(PhysicalControl::key(Key::Left.code()))
         .expect("the left arrow");
-    assert!(left
-        .lines
-        .iter()
-        .any(|line| matches!(&line.source, Source::Shortcut(id) if id.contains("RotLeft"))));
+    assert!(left.lines.iter().any(
+        |line| matches!(&line.source, Source::Shortcut { row, .. } if row.contains("RotLeft"))
+    ));
 
     let view = xbox_of_player_one();
     let lines = assignment_view::pad(&bindings, &view, &paddle_game());
@@ -237,7 +236,7 @@ fn every_line_says_where_it_is_set() {
         .lines
         .iter()
         .filter(|line| line.origin == Origin::Game && !line.layer.is_base())
-        .all(|line| matches!(line.source, Source::Shortcut(_))));
+        .all(|line| matches!(line.source, Source::Shortcut { .. })));
     let a = bindings.type_set(PadType::Xbox).get_action(InputAction::A);
     assert!(lines
         .of(a)
@@ -250,4 +249,279 @@ fn every_line_says_where_it_is_set() {
                 exception: None,
                 action: InputAction::A,
             }));
+}
+
+/// A shortcut one pad binds on its own is set in that pad's column of the shortcuts, the
+/// others in its type's: a click on the line opens the right column.
+#[test]
+fn a_shortcut_of_one_pad_only_is_set_in_that_pads_column() {
+    let mut bindings = desktop();
+    let identity = "xinput-pad-1";
+    let own = PhysicalControl::button(pad::WEST);
+    bindings
+        .gamepad_of_type_mut(identity, PadType::Xbox)
+        .set_action(InputAction::FAST_FORWARD, own);
+    let view = PadView {
+        column: Column {
+            pad_type: PadType::Xbox,
+            identity: Some(identity.to_owned()),
+        },
+        player: Some(0),
+    };
+    let lines = assignment_view::pad(&bindings, &view, &GameContext::default());
+    let name = zax_app::ui::shortcut_table::input_name(InputAction::FAST_FORWARD);
+    let line = lines
+        .of(own)
+        .expect("the pad's own button")
+        .lines
+        .iter()
+        .find(|line| line.text == name)
+        .expect("the fast forward is on it");
+    assert_eq!(
+        Source::Shortcut {
+            row: "input:FastForward".to_owned(),
+            column: Some(view.column.clone()),
+        },
+        line.source
+    );
+    // A shortcut the pad takes from its type is set in the type's column.
+    let other = lines
+        .controls
+        .iter()
+        .flat_map(|entry| &entry.lines)
+        .find_map(|line| match &line.source {
+            Source::Shortcut { row, column } if row != "input:FastForward" => column.clone(),
+            _ => None,
+        })
+        .expect("another shortcut of the pad");
+    assert_eq!(None, other.identity);
+}
+
+// ---------------------------------------------------------------- the conditional cases
+// Owner request (2026-12-09): every assignment that depends on one pad, one player, the game
+// or an option is shown only where it acts, and says exactly where it is set.
+
+fn pad_of(identity: &str, player: Option<usize>) -> PadView {
+    PadView {
+        column: Column {
+            pad_type: PadType::Xbox,
+            identity: Some(identity.to_owned()),
+        },
+        player,
+    }
+}
+
+fn texts(lines: &assignment_view::DeviceLines, control: PhysicalControl) -> Vec<String> {
+    lines
+        .of(control)
+        .map(|entry| entry.lines.iter().map(|line| line.text.clone()).collect())
+        .unwrap_or_default()
+}
+
+#[test]
+fn the_left_stick_plays_the_d_pad_only_with_its_types_option() {
+    let mut bindings = desktop();
+    let identity = "xinput-pad-1";
+    let _ = bindings.gamepad_of_type_mut(identity, PadType::Xbox);
+    let view = pad_of(identity, Some(0));
+    let left = PhysicalControl::axis_negative(pad::LEFT_STICK_X);
+    let nes_left = |lines: &assignment_view::DeviceLines| {
+        lines.of(left).is_some_and(|entry| {
+            entry.lines.iter().any(|line| {
+                line.source
+                    == Source::Pad {
+                        pad_type: PadType::Xbox,
+                        exception: None,
+                        action: InputAction::LEFT,
+                    }
+            })
+        })
+    };
+    bindings.set_left_stick_dpad(PadType::Xbox, false);
+    assert!(!nes_left(&assignment_view::pad(
+        &bindings,
+        &view,
+        &GameContext::default()
+    )));
+    bindings.set_left_stick_dpad(PadType::Xbox, true);
+    assert!(nes_left(&assignment_view::pad(
+        &bindings,
+        &view,
+        &GameContext::default()
+    )));
+}
+
+#[test]
+fn the_paddles_button_is_player_ones_south_button_by_default_and_only_on_that_pad() {
+    use zax_app::input::paddle::knob_button;
+    use zax_app::input::zapper_config::ZapperSlot;
+    let bindings = desktop();
+    let game = paddle_game();
+    let one = assignment_view::pad(&bindings, &pad_of("pad-1", Some(0)), &game);
+    let button = one.of(knob_button()).expect("the south button");
+    assert!(button
+        .lines
+        .iter()
+        .any(|line| line.origin == Origin::Game
+            && line.source == Source::Accessory(ZapperSlot::Paddle)));
+    // Player two's pad has nothing of the paddle.
+    let two = assignment_view::pad(&bindings, &pad_of("pad-2", Some(1)), &game);
+    assert!(two
+        .controls
+        .iter()
+        .flat_map(|entry| &entry.lines)
+        .all(|line| line.source != Source::Accessory(ZapperSlot::Paddle)));
+}
+
+#[test]
+fn the_paddles_knob_on_an_axis_is_on_the_chosen_device_only() {
+    use zax_app::input::paddle::{KnobSource, PaddleConfig};
+    use zax_app::input::zapper_config::ZapperSlot;
+    let mut bindings = desktop();
+    bindings.set_paddle(PaddleConfig {
+        source: KnobSource::Axis,
+        axis_device: "stick-1".to_owned(),
+        axis: pad::LEFT_STICK_X,
+        ..PaddleConfig::default()
+    });
+    let game = paddle_game();
+    let stick = assignment_view::pad(&bindings, &pad_of("stick-1", None), &game);
+    let half = PhysicalControl::axis_positive(pad::LEFT_STICK_X);
+    assert!(stick.of(half).is_some_and(|entry| entry
+        .lines
+        .iter()
+        .any(|line| line.source == Source::Accessory(ZapperSlot::Paddle))));
+    // Player one's triggers do not turn it any more.
+    let one = assignment_view::pad(&bindings, &pad_of("pad-1", Some(0)), &game);
+    for trigger in [pad::LEFT_TRIGGER, pad::RIGHT_TRIGGER] {
+        assert!(one
+            .of(PhysicalControl::trigger(trigger))
+            .is_none_or(|entry| entry.lines.iter().all(|line| line.origin != Origin::Game)));
+    }
+}
+
+#[test]
+fn the_pachinko_lever_is_on_player_ones_right_trigger() {
+    let bindings = desktop();
+    let game = GameContext {
+        in_game: true,
+        accessories: GameAccessories {
+            pachinko: true,
+            ..GameAccessories::default()
+        },
+        ..GameContext::default()
+    };
+    let one = assignment_view::pad(&bindings, &pad_of("pad-1", Some(0)), &game);
+    let lever = zax_app::ui::strings::get("assign.pachinko");
+    assert!(texts(&one, PhysicalControl::trigger(pad::RIGHT_TRIGGER)).contains(&lever));
+    let two = assignment_view::pad(&bindings, &pad_of("pad-2", Some(1)), &game);
+    assert!(!texts(&two, PhysicalControl::trigger(pad::RIGHT_TRIGGER)).contains(&lever));
+}
+
+#[test]
+fn the_second_zappers_stick_says_it_is_the_second_zapper() {
+    use zax_app::input::zapper_config::{AimMode, PadRef, ZapperSlot};
+    let mut bindings = desktop();
+    let ports = [true, true];
+    let slot = ZapperSlot::of_port(0, ports);
+    assert_eq!(ZapperSlot::Second, slot);
+    let mut config = bindings.zapper(slot).clone();
+    config.mode = AimMode::StickAbsolute;
+    config.pad = PadRef::Player(0);
+    bindings.set_zapper(slot, config);
+    let mut main = bindings.zapper(ZapperSlot::Main).clone();
+    main.mode = AimMode::System;
+    bindings.set_zapper(ZapperSlot::Main, main);
+    let game = GameContext {
+        in_game: true,
+        zapper_ports: ports,
+        ..GameContext::default()
+    };
+    let lines = assignment_view::pad(&bindings, &pad_of("pad-1", Some(0)), &game);
+    let aim = zax_app::ui::strings::get("assign.zapper_aim");
+    let sources: Vec<&Source> = lines
+        .controls
+        .iter()
+        .flat_map(|entry| &entry.lines)
+        .filter(|line| line.text == aim)
+        .map(|line| &line.source)
+        .collect();
+    assert!(!sources.is_empty());
+    assert!(sources
+        .iter()
+        .all(|source| **source == Source::Accessory(ZapperSlot::Second)));
+}
+
+#[test]
+fn the_vs_systems_coins_show_in_a_vs_system_game_only() {
+    use zax_app::ui::shortcut_table::{self, ShortcutGroup};
+    let bindings = desktop();
+    let table = shortcut_table::table(&bindings, None);
+    let vs_rows: Vec<String> = table
+        .group(ShortcutGroup::VsCabinet)
+        .map(|row| row.id.clone())
+        .collect();
+    let vs_in = |game: &GameContext| {
+        assignment_view::keyboard(&bindings, game)
+            .controls
+            .iter()
+            .flat_map(|entry| &entry.lines)
+            .any(|line| matches!(&line.source, Source::Shortcut { row, .. } if vs_rows.contains(row)))
+    };
+    assert!(!vs_in(&GameContext::default()));
+    let has_keys = table
+        .group(ShortcutGroup::VsCabinet)
+        .any(|row| !row.keyboard.is_empty());
+    let vs = GameContext {
+        vs_cabinet: true,
+        ..GameContext::default()
+    };
+    assert_eq!(has_keys, vs_in(&vs));
+}
+
+#[test]
+fn a_microphone_one_pad_binds_on_its_own_is_set_in_that_pads_column() {
+    let mut bindings = desktop();
+    let identity = "xinput-pad-1";
+    let own = PhysicalControl::button(pad::NORTH);
+    bindings
+        .gamepad_of_type_mut(identity, PadType::Xbox)
+        .set_action(InputAction::MICROPHONE, own);
+    let view = pad_of(identity, Some(0));
+    let game = GameContext {
+        in_game: true,
+        accessories: GameAccessories {
+            microphone: true,
+            ..GameAccessories::default()
+        },
+        ..GameContext::default()
+    };
+    let lines = assignment_view::pad(&bindings, &view, &game);
+    assert!(lines
+        .of(own)
+        .is_some_and(|entry| entry.lines.iter().any(|line| line.source
+            == Source::Microphone {
+                column: Some(view.column.clone()),
+            })));
+    // Outside a microphone game it is not shown.
+    let quiet = assignment_view::pad(&bindings, &view, &GameContext::default());
+    assert!(quiet
+        .controls
+        .iter()
+        .flat_map(|entry| &entry.lines)
+        .all(|line| !matches!(line.source, Source::Microphone { .. })));
+}
+
+#[test]
+fn the_oeka_kids_pen_touches_with_the_pointers_left_button() {
+    let mut bindings = desktop();
+    bindings.set_tablet(true);
+    let game = GameContext {
+        in_game: true,
+        tablet: true,
+        ..GameContext::default()
+    };
+    let pointer = assignment_view::mouse(&bindings, &game, &MouseView::System);
+    assert!(pointer.of(assignment_view::mouse_control(0)).is_some());
+    assert!(pointer.of(assignment_view::mouse_motion()).is_some());
 }

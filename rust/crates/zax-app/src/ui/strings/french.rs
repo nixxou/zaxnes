@@ -2941,4 +2941,8 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("assign.go", "Réglé dans {0}. Cliquez pour y aller."),
     ("assign.click_line", "(cliquez une ligne pour aller là où elle se règle)"),
     ("controls.back_to_assignments", "Retour à Visualiser"),
+    ("assign.from.shortcut_pad", "{0} > cette manette seulement"),
+    ("assign.paddle_button", "Paddle : bouton"),
+    ("assign.pachinko_full", "Levier pachinko, à fond"),
+    ("assign.tablet_touch", "Stylet Oeka Kids : appuyer"),
 ];
