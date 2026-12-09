@@ -142,6 +142,12 @@ pub enum Expansion {
     /// The Coconuts pachinko controller (`$13`): a pad with a lever, on the expansion port,
     /// the two controllers kept.
     Pachinko,
+    /// Konami's Exciting Boxing punching bag (`$14`), on the expansion port.
+    ExcitingBoxing,
+    /// Capcom's Jissen Mahjong controller (`$15`), on the expansion port.
+    JissenMahjong,
+    /// Yonezawa's Party Tap, six quiz buttons (`$16`), on the expansion port.
+    PartyTap,
 }
 
 impl Expansion {

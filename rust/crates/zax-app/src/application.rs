@@ -1034,6 +1034,8 @@ impl Running {
             self.host.expects_konami_hyper_shot() && self.source.bindings().konami_hyper_shot();
         // The pachinko controller of the games made for it, unless the player keeps the pads.
         let pachinko = self.host.expects_pachinko() && !self.source.bindings().pachinko().off;
+        // The box of buttons of the games made for one (Party Tap, Exciting Boxing, mahjong).
+        let button_box = self.host.expected_button_box();
         if let Some(session) = self.host.session_mut() {
             session.core_mut().set_hyper_shot(hyper_shot);
             if let Some(ports) = session.core_mut().input_ports_mut() {
@@ -1043,6 +1045,9 @@ impl Running {
                 if !pachinko {
                     ports.set_pachinko(None);
                 }
+                if button_box.is_none() {
+                    ports.set_button_box(None);
+                }
             }
         }
         let accessory = self.host.game_accessory();
@@ -1050,6 +1055,7 @@ impl Running {
             && accessory == crate::emulation::game_ports::Accessory::None
             && !runner
             && !pachinko
+            && button_box.is_none()
         {
             if let Some(ports) = self
                 .host
@@ -1109,8 +1115,24 @@ impl Running {
                 &frame,
             ))
         });
+        let box_buttons = button_box.map(|device| {
+            let held = self.host.zapper_aimer.box_buttons(
+                bindings.zapper(ZapperSlot::ButtonBoxes),
+                device,
+                &frame,
+            );
+            (device, held)
+        });
         // The paddle, the mouse or the mat of the game in play.
         let (aimer, mut session) = self.host.aimer_and_session();
+        if let (Some(buttons), Some(ports)) = (
+            box_buttons,
+            session
+                .as_deref_mut()
+                .and_then(|session| session.core_mut().input_ports_mut()),
+        ) {
+            ports.set_button_box(Some(buttons));
+        }
         if let (Some(lever), Some(ports)) = (
             pachinko_lever,
             session

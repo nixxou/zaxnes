@@ -52,6 +52,36 @@ pub enum Multitap {
     Famicom,
 }
 
+/// A box of buttons on the Famicom's expansion port, answered on `$4017` beside the pads
+/// (MesenCE `PartyTap.h`, `ExcitingBoxingController.h`, `JissenMahjongController.h`). The
+/// buttons held are given by the host in [`InputPorts::set_button_box`], in the order of each
+/// device's list below.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ButtonBox {
+    /// Yonezawa's Party Tap: six quiz buttons, three a read on D2 to D4 for two reads, then
+    /// `$14` (the detection value). Buttons 1 to 6.
+    PartyTap,
+    /// Konami's Exciting Boxing punching bag: `$4016` bit 1 picks one of two groups of four
+    /// sensors, read active low on D1 to D4. Left hook, move right, move left, right hook, left
+    /// jab, body, right jab, straight.
+    ExcitingBoxing,
+    /// Capcom's Jissen Mahjong controller: `$4016` bits 1-2 pick a row, read serially on D1.
+    /// Tiles A to N, Select, Start, Kan, Pon, Chii, Riichi, Ron.
+    JissenMahjong,
+}
+
+impl ButtonBox {
+    /// How many buttons it has.
+    #[must_use]
+    pub const fn buttons(self) -> u8 {
+        match self {
+            Self::PartyTap => 6,
+            Self::ExcitingBoxing => 8,
+            Self::JissenMahjong => 21,
+        }
+    }
+}
+
 /// An accessory that takes the place of the second pad, or sits on the Famicom's expansion
 /// port. What the host reads of the player goes through [`InputPorts::set_paddle`],
 /// [`InputPorts::move_mouse`] and [`InputPorts::set_mat`].
@@ -140,6 +170,12 @@ pub struct InputPorts {
     pachinko: Option<u8>,
     /// What the pachinko controller's register still holds, latched by the strobe.
     pachinko_shift: u32,
+    /// The box of buttons on the expansion port and the buttons held ([`ButtonBox`]), what its
+    /// register holds and how many times it was read since the strobe. Live input given by the
+    /// host each frame, outside the savestate.
+    button_box: Option<(ButtonBox, u32)>,
+    button_box_shift: u32,
+    button_box_reads: u8,
     /// The adapter for players three and four. Configuration set by the host, like
     /// [`Self::types`], and outside the savestate.
     multitap: Multitap,
@@ -207,6 +243,9 @@ impl InputPorts {
             konami_hyper_shot: None,
             pachinko: None,
             pachinko_shift: 0,
+            button_box: None,
+            button_box_shift: 0,
+            button_box_reads: 0,
             multitap: Multitap::None,
             accessory: Accessory::None,
             paddle: (164, false),
@@ -316,6 +355,75 @@ impl InputPorts {
         let bit = u8::from(self.pachinko_shift & 1 != 0) << 1;
         self.pachinko_shift = (self.pachinko_shift >> 1) | 0x8000_0000;
         bit
+    }
+
+    /// Plugs a box of buttons with the buttons held (bit `n` is its button `n`), or takes it
+    /// away.
+    pub fn set_button_box(&mut self, button_box: Option<(ButtonBox, u32)>) {
+        self.button_box = button_box;
+    }
+
+    /// The box of buttons plugged and the buttons held.
+    #[must_use]
+    pub const fn button_box(&self) -> Option<(ButtonBox, u32)> {
+        self.button_box
+    }
+
+    /// What the strobe latches of the box of buttons.
+    fn button_box_word(&self) -> u32 {
+        let Some((device, held)) = self.button_box else {
+            return 0;
+        };
+        let bit = |button: u32, value: u32| if held & (1 << button) != 0 { value } else { 0 };
+        match device {
+            ButtonBox::PartyTap => held & 0x3F,
+            ButtonBox::ExcitingBoxing => 0,
+            // The row of the last `$4016` write's bits 1-2 (MesenCE's table).
+            ButtonBox::JissenMahjong => match (self.outputs >> 1) & 0x03 {
+                1 => (8..14).fold(0, |word, tile| word | bit(tile, 0x80 >> (tile - 8))),
+                2 => (0..8).fold(0, |word, tile| word | bit(tile, 0x80 >> tile)),
+                3 => [14, 15, 16, 17, 18, 19, 20]
+                    .into_iter()
+                    .zip([0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02])
+                    .fold(0, |word, (button, value)| word | bit(button, value)),
+                _ => 0,
+            },
+        }
+    }
+
+    /// What the box of buttons answers on `$4017`.
+    fn button_box_bits(&mut self) -> u8 {
+        let Some((device, held)) = self.button_box else {
+            return 0;
+        };
+        match device {
+            ButtonBox::PartyTap => {
+                if self.strobe {
+                    self.button_box_shift = self.button_box_word();
+                    self.button_box_reads = 0;
+                }
+                if self.button_box_reads < 2 {
+                    let value = ((self.button_box_shift & 0x07) as u8) << 2;
+                    self.button_box_shift >>= 3;
+                    self.button_box_reads += 1;
+                    value
+                } else {
+                    0x14
+                }
+            }
+            ButtonBox::ExcitingBoxing => {
+                let group = if self.outputs & 0x02 == 0 { held } else { held >> 4 };
+                ((!group & 0x0F) as u8) << 1
+            }
+            ButtonBox::JissenMahjong => {
+                if self.strobe {
+                    self.button_box_shift = self.button_box_word();
+                }
+                let value = ((self.button_box_shift & 1) as u8) << 1;
+                self.button_box_shift >>= 1;
+                value
+            }
+        }
     }
 
     /// [`Self::hyper_shot`].
@@ -762,9 +870,11 @@ impl InputPorts {
         let microphone = if port == 0 && self.microphone { 0x04 } else { 0 };
         // The Konami Hyper Shot, on D1 to D4 of `$4017`.
         let runner = if port == 1 { self.konami_bits() } else { 0 };
+        // A box of buttons on the expansion port, on `$4017`.
+        let buttons = if port == 1 { self.button_box_bits() } else { 0 };
         // The pachinko controller, on D1 of `$4016`.
         let pachinko = if port == 0 { self.pachinko_bit() } else { 0 };
-        bit | gun | microphone | runner | pachinko | (open_bus & 0xE0)
+        bit | gun | microphone | runner | pachinko | buttons | (open_bus & 0xE0)
     }
 
     /// Writes $4016 on CPU cycle `cycle`: bit 0 is the strobe (REQ-CORE-022).
@@ -818,6 +928,14 @@ impl InputPorts {
         if self.strobe && !strobe && self.accessory == Accessory::SnesMouse {
             self.latch_mouse();
         }
+        // The mahjong controller latches the row the write that ends the strobe selects
+        // (MesenCE: the row is set before the strobe is processed).
+        if self.strobe
+            && !strobe
+            && matches!(self.button_box, Some((ButtonBox::JissenMahjong, _)))
+        {
+            self.button_box_shift = self.button_box_word();
+        }
         self.strobe = strobe;
     }
 
@@ -859,6 +977,10 @@ impl InputPorts {
         self.extra_shift = self.extra_word.to_le_bytes();
         if self.pachinko.is_some() {
             self.pachinko_shift = self.pachinko_word();
+        }
+        if self.button_box.is_some() {
+            self.button_box_shift = self.button_box_word();
+            self.button_box_reads = 0;
         }
         if self.accessory != Accessory::None {
             self.latch_accessory();

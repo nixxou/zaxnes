@@ -64,6 +64,10 @@ pub enum CaptureTarget {
 /// The name of an action of a Zapper.
 #[must_use]
 pub fn zapper_action_name(action: ZapperAction) -> String {
+    if let ZapperAction::Box(place) = action {
+        let (device, button) = crate::input::zapper_config::box_of(place);
+        return text(&format!("controls.box.{}.{button}", box_key(device)));
+    }
     if let ZapperAction::Mat(button) = action {
         return strings::format(
             &strings::get("controls.mat.button"),
@@ -83,6 +87,7 @@ pub fn zapper_action_name(action: ZapperAction) -> String {
             GunButton::Right => "controls.zapper.action.right",
         },
         ZapperAction::Mat(_) => "controls.mat.button",
+        ZapperAction::Box(_) => "controls.zapper.boxes",
         ZapperAction::Runner(button) => match button {
             RunnerButton::Run1 => "controls.runner.run1",
             RunnerButton::Jump1 => "controls.runner.jump1",
@@ -102,7 +107,19 @@ pub fn zapper_name(slot: ZapperSlot) -> String {
         ZapperSlot::Mouse => "controls.zapper.mouse",
         ZapperSlot::Mat => "controls.zapper.mat",
         ZapperSlot::KonamiHyperShot => "controls.zapper.runner",
+        ZapperSlot::ButtonBoxes => "controls.zapper.boxes",
     })
+}
+
+/// The name of a box of buttons in the keys of the strings.
+#[must_use]
+pub const fn box_key(device: crate::input::zapper_config::ButtonBox) -> &'static str {
+    use crate::input::zapper_config::ButtonBox;
+    match device {
+        ButtonBox::PartyTap => "party_tap",
+        ButtonBox::ExcitingBoxing => "boxing",
+        ButtonBox::JissenMahjong => "mahjong",
+    }
 }
 
 impl CaptureTarget {

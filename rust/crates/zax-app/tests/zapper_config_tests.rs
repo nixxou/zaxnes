@@ -1014,3 +1014,34 @@ fn the_mat_and_the_mouse_are_read_as_they_are_set() {
     at.pointer = [500.0, 500.0];
     assert_eq!((0, 0, 1), aimer.mouse_motion(&mouse, &at));
 }
+
+/// The boxes of buttons: a button bound to nothing has its default (the Party Tap's on the keys
+/// 1 to 6, the punching bag on player one's pad); a binding of the player replaces it.
+#[test]
+fn the_boxes_of_buttons_have_defaults_the_player_can_replace() {
+    use zax_app::input::zapper_config::ButtonBox;
+    let (pad, hub) = one_pad();
+    let mut keyboard = FakeKeyboard::default();
+    let mut config = ZapperConfig::default();
+    let mut aimer = ZapperAimer::default();
+    keyboard.press(Key::Number3.code());
+    pad.press(pad_map::LEFT_BUMPER);
+    {
+        let mut at = frame(&hub, [Some("Pad One"), None]);
+        at.keyboard = Some(&keyboard);
+        assert_eq!(0b100, aimer.box_buttons(&config, ButtonBox::PartyTap, &at));
+        assert_eq!(0b1, aimer.box_buttons(&config, ButtonBox::ExcitingBoxing, &at));
+    }
+    // Button 3 of the Party Tap on the A key instead.
+    config.set_triggers(
+        ZapperAction::Box(2),
+        &[TriggerBinding::new(
+            TriggerDevice::Keyboard,
+            TriggerControl::Physical(PhysicalControl::key(Key::A.code())),
+        )],
+    );
+    assert_eq!(config, ZapperConfig::read(&config.write()));
+    let mut at = frame(&hub, [Some("Pad One"), None]);
+    at.keyboard = Some(&keyboard);
+    assert_eq!(0, aimer.box_buttons(&config, ButtonBox::PartyTap, &at));
+}

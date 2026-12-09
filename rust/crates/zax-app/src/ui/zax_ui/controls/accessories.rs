@@ -55,6 +55,7 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
                     ZapperSlot::Mouse => draw_mouse(ui, model, frame),
                     ZapperSlot::Mat => draw_mat(ui, model, frame),
                     ZapperSlot::KonamiHyperShot => draw_runner(ui, model, frame),
+                    ZapperSlot::ButtonBoxes => draw_boxes(ui, model, frame),
                 }
             }
         }
@@ -527,6 +528,47 @@ fn draw_pachinko(ui: &Ui, frame: &mut UiFrame<'_>) {
         frame.input.edit(|bindings, _, _| bindings.set_pachinko(config));
         play(frame.host, UiSound::Confirm);
     }
+}
+
+/// The boxes of buttons on the expansion port (Party Tap, Exciting Boxing, Jissen Mahjong): a
+/// sub-tab each, its buttons bound as the mat's are; one bound to nothing has its default.
+fn draw_boxes(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
+    use crate::input::zapper_config::{box_default, BUTTON_BOXES};
+    use crate::ui::controls::capture::box_key;
+    let slot = ZapperSlot::ButtonBoxes;
+    let config = frame.input.bindings().zapper(slot).clone();
+    ui.text_wrapped(strings::get("controls.boxes.intro"));
+    let in_play = frame.host.expected_button_box();
+    let context = TagContext {
+        pads: frame.input.pads(),
+        hub: frame.hub,
+        raw: &[],
+    };
+    let mut asked = Asked::default();
+    if let Some(_bar) = ui.tab_bar("##boxes") {
+        for (device, start) in BUTTON_BOXES {
+            let key = box_key(device);
+            if let Some(_item) = ui.tab_item(strings::get(&format!("controls.box.{key}"))) {
+                ui.text_wrapped(strings::get(&format!("controls.box.{key}.intro")));
+                if in_play == Some(device) {
+                    ui.text_colored(ACCENT, strings::get("controls.boxes.game_uses"));
+                }
+                let rows = accessories::box_rows(&config, &context, device);
+                for (button, row) in rows.iter().enumerate() {
+                    if row.cells.is_empty() {
+                        let place = start + u8::try_from(button).unwrap_or(0);
+                        let default: Vec<String> = box_default(place)
+                            .iter()
+                            .map(|trigger| accessories::trigger_text(trigger, &config, &context))
+                            .collect();
+                        ui.text_disabled(format!("{}: {}", row.name, default.join(", ")));
+                    }
+                }
+                draw_action_rows(ui, &config, slot, &rows, &mut asked);
+            }
+        }
+    }
+    carry_out(model, frame, slot, &config, asked);
 }
 
 /// The Konami Hyper Shot (Hyper Olympic, Hyper Sports): whether the games made for it get it,
@@ -1123,7 +1165,19 @@ fn draw_actions(
         ZapperSlot::Paddle => rows.truncate(1),
         ZapperSlot::Mat => rows = accessories::mat_rows(config, &context),
         ZapperSlot::KonamiHyperShot => rows = accessories::runner_rows(config, &context),
+        ZapperSlot::ButtonBoxes => rows.clear(),
     }
+    draw_action_rows(ui, config, slot, &rows, asked);
+}
+
+/// The table of `rows`, the actions of the slot `slot`, with their triggers and buttons.
+fn draw_action_rows(
+    ui: &Ui,
+    config: &ZapperConfig,
+    slot: ZapperSlot,
+    rows: &[accessories::ActionRow],
+    asked: &mut Asked,
+) {
     let flags = TableFlags::ROW_BG | TableFlags::BORDERS_INNER_H | TableFlags::SIZING_STRETCH_PROP;
     if let Some(_table) = ui.begin_table_with_flags("##zapper_actions", 2, flags) {
         ui.table_setup_column(strings::get("controls.zapper.action"));

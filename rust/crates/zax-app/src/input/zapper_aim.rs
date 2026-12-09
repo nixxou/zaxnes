@@ -469,6 +469,40 @@ impl ZapperAimer {
         })
     }
 
+    /// The buttons held of the box of buttons `device`, bit `n` its button `n`, as the player
+    /// bound them in `config` (the slot of the boxes); a button bound to nothing has its
+    /// default ([`super::zapper_config::box_default`]).
+    pub fn box_buttons(
+        &mut self,
+        config: &ZapperConfig,
+        device: super::zapper_config::ButtonBox,
+        frame: &AimFrame<'_>,
+    ) -> u32 {
+        use super::zapper_config::{box_default, BUTTON_BOXES};
+        let Some(&(_, start)) = BUTTON_BOXES.iter().find(|(entry, _)| *entry == device) else {
+            return 0;
+        };
+        self.with_raw(config, |raw| {
+            let actions = config.actions();
+            (0..device.buttons())
+                .filter(|button| {
+                    let place = start + button;
+                    let bound = actions.of(ZapperAction::Box(place));
+                    let defaults;
+                    let triggers = if bound.is_empty() {
+                        defaults = box_default(place);
+                        &defaults[..]
+                    } else {
+                        bound
+                    };
+                    triggers
+                        .iter()
+                        .any(|trigger| trigger_held(trigger, config, frame, raw))
+                })
+                .fold(0, |held, button| held | (1 << button))
+        })
+    }
+
     /// What the mouse accessory moved since the last frame, in whole counts to the right and
     /// downwards, and its buttons (bit 0 left, bit 1 right): the `RawInput` device of `config`,
     /// or the system pointer. `config.speed` scales the movement.

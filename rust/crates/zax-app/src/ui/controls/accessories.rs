@@ -455,6 +455,48 @@ pub fn action_rows(config: &ZapperConfig, context: &TagContext<'_>) -> [ActionRo
     })
 }
 
+/// The buttons of the box of buttons `device` that `config` holds, with their triggers.
+#[must_use]
+pub fn box_rows(
+    config: &ZapperConfig,
+    context: &TagContext<'_>,
+    device: crate::input::zapper_config::ButtonBox,
+) -> Vec<ActionRow> {
+    use crate::input::zapper_config::BUTTON_BOXES;
+    let start = BUTTON_BOXES
+        .iter()
+        .find(|(entry, _)| *entry == device)
+        .map_or(0, |(_, start)| *start);
+    let actions = config.actions();
+    (start..start + device.buttons())
+        .map(|place| {
+            let action = ZapperAction::Box(place);
+            let cells: Vec<TriggerCell> = actions
+                .of(action)
+                .iter()
+                .map(|trigger| TriggerCell {
+                    tag: device_tag(trigger, config, context),
+                    control: control_name(trigger.control),
+                })
+                .collect();
+            ActionRow {
+                action,
+                name: zapper_action_name(action),
+                can_add: cells.len() < MAX_TRIGGERS,
+                cells,
+            }
+        })
+        .collect()
+}
+
+/// How a trigger is spelled: its control and, between brackets, its device.
+#[must_use]
+pub fn trigger_text(trigger: &TriggerBinding, config: &ZapperConfig, context: &TagContext<'_>) -> String {
+    let control = control_name(trigger.control);
+    let tag = device_tag(trigger, config, context);
+    format!("{control} ({tag})")
+}
+
 /// The four buttons of the Konami Hyper Shot `config` holds, with their triggers.
 #[must_use]
 pub fn runner_rows(config: &ZapperConfig, context: &TagContext<'_>) -> Vec<ActionRow> {

@@ -228,6 +228,21 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         game_ports::accessory(&inputs, &game_ports::resolve(&inputs))
     }
 
+    /// The box of buttons the game database names for the game in play.
+    #[must_use]
+    pub fn expected_button_box(&self) -> Option<zax_nes::input::ButtonBox> {
+        use zax_nes::input::ButtonBox;
+        if self.session.is_none() {
+            return None;
+        }
+        match zax_gamedb::expansion(self.game_ports.crc?) {
+            Expansion::PartyTap => Some(ButtonBox::PartyTap),
+            Expansion::ExcitingBoxing => Some(ButtonBox::ExcitingBoxing),
+            Expansion::JissenMahjong => Some(ButtonBox::JissenMahjong),
+            _ => None,
+        }
+    }
+
     /// Whether the game in play is one the game database names the pachinko controller for.
     #[must_use]
     pub fn expects_pachinko(&self) -> bool {

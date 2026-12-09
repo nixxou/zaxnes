@@ -39,17 +39,21 @@ pub enum ZapperSlot {
     Mat,
     /// The Konami Hyper Shot: Run and Jump of two players ([`ZapperAction::Runner`]).
     KonamiHyperShot,
+    /// The boxes of buttons on the expansion port: Party Tap, Exciting Boxing, Jissen Mahjong
+    /// ([`ZapperAction::Box`]).
+    ButtonBoxes,
 }
 
 impl ZapperSlot {
     /// Every one, the Zappers first.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Main,
         Self::Second,
         Self::Paddle,
         Self::Mouse,
         Self::Mat,
         Self::KonamiHyperShot,
+        Self::ButtonBoxes,
     ];
 
     /// Whether it is a Zapper.
@@ -68,6 +72,7 @@ impl ZapperSlot {
             Self::Mouse => "mouse",
             Self::Mat => "mat",
             Self::KonamiHyperShot => "konami_hyper_shot",
+            Self::ButtonBoxes => "button_boxes",
         }
     }
 
@@ -81,6 +86,7 @@ impl ZapperSlot {
             Self::Mouse => 3,
             Self::Mat => 4,
             Self::KonamiHyperShot => 5,
+            Self::ButtonBoxes => 6,
         }
     }
 
@@ -430,6 +436,86 @@ pub enum ZapperAction {
     Mat(u8),
     /// A button of the Konami Hyper Shot ([`RunnerButton`]).
     Runner(RunnerButton),
+    /// A button of a box of buttons, by its place in [`BOX_BUTTONS`].
+    Box(u8),
+}
+
+pub use zax_nes::input::ButtonBox;
+
+/// The boxes of buttons, each with where its buttons start in the table of [`ZapperAction::Box`].
+pub const BUTTON_BOXES: [(ButtonBox, u8); 3] = [
+    (ButtonBox::PartyTap, 0),
+    (ButtonBox::ExcitingBoxing, 6),
+    (ButtonBox::JissenMahjong, 14),
+];
+
+/// How many buttons the boxes have together.
+pub const BOX_BUTTONS: usize = 35;
+
+/// The box a place of [`ZapperAction::Box`] belongs to, and the button's number in it.
+#[must_use]
+pub fn box_of(place: u8) -> (ButtonBox, u8) {
+    let mut found = BUTTON_BOXES[0];
+    for entry in BUTTON_BOXES {
+        if place >= entry.1 {
+            found = entry;
+        }
+    }
+    (found.0, place - found.1)
+}
+
+/// What a button of a box is bound to while the player bound it to nothing: the Party Tap's
+/// buttons on the keys 1 to 6; the punching bag on player one's pad (the hooks on the
+/// shoulders, the moves on the d-pad, the jabs, body and straight on the face buttons); the
+/// mahjong tiles on the letters A to N, its calls on 1 to 5, Start and Select on player one's
+/// keys of the `RetroArch` layout (Enter, right Shift).
+#[must_use]
+pub fn box_default(place: u8) -> Vec<TriggerBinding> {
+    use zax_platform::input::Key;
+    let key = |key: Key| {
+        vec![TriggerBinding::new(
+            TriggerDevice::Keyboard,
+            TriggerControl::Physical(PhysicalControl::key(key.code())),
+        )]
+    };
+    let pad_button = |button: i32| {
+        vec![TriggerBinding::new(
+            TriggerDevice::PlayerPad(0),
+            TriggerControl::Physical(PhysicalControl::button(button)),
+        )]
+    };
+    const DIGITS: [Key; 6] = [Key::Number1, Key::Number2, Key::Number3, Key::Number4, Key::Number5, Key::Number6];
+    const LETTERS: [Key; 14] = [
+        Key::A, Key::B, Key::C, Key::D, Key::E, Key::F, Key::G, Key::H, Key::I, Key::J, Key::K,
+        Key::L, Key::M, Key::N,
+    ];
+    let (device, button) = box_of(place);
+    let button = usize::from(button);
+    match device {
+        ButtonBox::PartyTap => DIGITS.get(button).map_or_else(Vec::new, |digit| key(*digit)),
+        ButtonBox::ExcitingBoxing => pad_button(
+            [
+                pad::LEFT_BUMPER,
+                pad::D_PAD_RIGHT,
+                pad::D_PAD_LEFT,
+                pad::RIGHT_BUMPER,
+                pad::WEST,
+                pad::SOUTH,
+                pad::EAST,
+                pad::NORTH,
+            ]
+            .get(button)
+            .copied()
+            .unwrap_or(pad::SOUTH),
+        ),
+        ButtonBox::JissenMahjong => match button {
+            0..=13 => key(LETTERS[button]),
+            14 => key(Key::ShiftRight),
+            15 => key(Key::Enter),
+            16..=20 => key(DIGITS[button - 16]),
+            _ => Vec::new(),
+        },
+    }
 }
 
 /// The four buttons of the Konami Hyper Shot, in the order of their bits on `$4017`.
@@ -518,11 +604,17 @@ impl ZapperAction {
         Self::Runner(RunnerButton::Run2),
         Self::Runner(RunnerButton::Jump2),
     ];
+
+    /// The buttons of the boxes, in the order of [`BUTTON_BOXES`].
+    #[must_use]
+    pub fn boxes() -> Vec<Self> {
+        (0..BOX_BUTTONS).filter_map(|place| u8::try_from(place).ok()).map(Self::Box).collect()
+    }
 }
 
 /// What pulls the trigger, what fires off the screen and what presses each button of a Hyper
 /// Shot: up to [`MAX_TRIGGERS`] each.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ZapperActions {
     pub trigger: Vec<TriggerBinding>,
     pub offscreen: Vec<TriggerBinding>,
@@ -533,6 +625,22 @@ pub struct ZapperActions {
     /// The Konami Hyper Shot's buttons, by [`RunnerButton`]: none for the default (the
     /// players' B and A, [`RunnerButton::default_button`]).
     pub runner: [Vec<TriggerBinding>; 4],
+    /// The boxes of buttons' buttons, by place ([`BUTTON_BOXES`]): none for the default
+    /// ([`box_default`]).
+    pub boxes: [Vec<TriggerBinding>; BOX_BUTTONS],
+}
+
+impl Default for ZapperActions {
+    fn default() -> Self {
+        Self {
+            trigger: Vec::new(),
+            offscreen: Vec::new(),
+            buttons: Default::default(),
+            mat: Default::default(),
+            runner: Default::default(),
+            boxes: std::array::from_fn(|_| Vec::new()),
+        }
+    }
 }
 
 /// The place of a mat's button in its table.
@@ -584,6 +692,7 @@ impl ZapperActions {
                 buttons: Default::default(),
                 mat: Default::default(),
                 runner: Default::default(),
+                boxes: std::array::from_fn(|_| Vec::new()),
             },
             ModeFamily::Raw => Self {
                 trigger: vec![TriggerBinding::aim_mouse(MOUSE_LEFT)],
@@ -591,6 +700,7 @@ impl ZapperActions {
                 buttons: Default::default(),
                 mat: Default::default(),
                 runner: Default::default(),
+                boxes: std::array::from_fn(|_| Vec::new()),
             },
             ModeFamily::Stick => Self {
                 trigger: vec![TriggerBinding::aim_pad(PhysicalControl::trigger(
@@ -602,6 +712,7 @@ impl ZapperActions {
                 buttons: pad_gun_buttons(false, &[PhysicalControl::button(pad::SOUTH)]),
                 mat: Default::default(),
                 runner: Default::default(),
+                boxes: std::array::from_fn(|_| Vec::new()),
             },
             // The remote's B (its trigger, the left face button held sideways) and A.
             ModeFamily::Remote => Self {
@@ -617,6 +728,7 @@ impl ZapperActions {
                 ),
                 mat: Default::default(),
                 runner: Default::default(),
+                boxes: std::array::from_fn(|_| Vec::new()),
             },
         }
     }
@@ -630,6 +742,7 @@ impl ZapperActions {
             ZapperAction::Button(button) => &self.buttons[button.index()],
             ZapperAction::Mat(button) => &self.mat[mat_place(button)],
             ZapperAction::Runner(button) => &self.runner[button.index()],
+            ZapperAction::Box(place) => &self.boxes[usize::from(place).min(BOX_BUTTONS - 1)],
         }
     }
 
@@ -640,6 +753,7 @@ impl ZapperActions {
             ZapperAction::Button(button) => &mut self.buttons[button.index()],
             ZapperAction::Mat(button) => &mut self.mat[mat_place(button)],
             ZapperAction::Runner(button) => &mut self.runner[button.index()],
+            ZapperAction::Box(place) => &mut self.boxes[usize::from(place).min(BOX_BUTTONS - 1)],
         }
     }
 
@@ -670,6 +784,13 @@ impl ZapperActions {
             }
         }
         entry.insert("runner".to_owned(), Value::Object(runner));
+        let mut boxes = Map::new();
+        for (place, triggers) in self.boxes.iter().enumerate() {
+            if !triggers.is_empty() {
+                boxes.insert(place.to_string(), list(triggers));
+            }
+        }
+        entry.insert("boxes".to_owned(), Value::Object(boxes));
         Value::Object(entry)
     }
 
@@ -710,12 +831,19 @@ impl ZapperActions {
                 runner[button.index()] = list_of(held, button.key());
             }
         }
+        let mut boxes: [Vec<TriggerBinding>; BOX_BUTTONS] = std::array::from_fn(|_| Vec::new());
+        if let Some(held) = node.get("boxes") {
+            for (place, triggers) in boxes.iter_mut().enumerate() {
+                *triggers = list_of(held, &place.to_string());
+            }
+        }
         node.is_object().then(|| Self {
             trigger: list_of(node, "trigger"),
             offscreen: list_of(node, "offscreen"),
             buttons,
             mat,
             runner,
+            boxes,
         })
     }
 }
@@ -1134,6 +1262,7 @@ impl ZapperConfig {
                 buttons: ZapperActions::defaults(ModeFamily::Stick).buttons,
                 mat: Default::default(),
                 runner: Default::default(),
+                boxes: std::array::from_fn(|_| Vec::new()),
             });
         }
         config.clamp();

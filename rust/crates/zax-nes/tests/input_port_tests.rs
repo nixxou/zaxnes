@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use common::{loaded_core, machine_with, minimal, minimal_rom};
 use zax_nes::cpu::CpuBus;
-use zax_nes::input::{Accessory, ControllerPortType, InputPorts, Multitap};
+use zax_nes::input::{Accessory, ButtonBox, ControllerPortType, InputPorts, Multitap};
 use zax_nes::{nes_colors, NesCore, ZapperPosition};
 
 fn controller_reader_program() -> Vec<u8> {
@@ -530,4 +530,38 @@ fn the_pachinko_controller_answers_its_pad_then_its_lever_on_d1_of_4016() {
     assert_eq!(0, strobed(&mut ports, 0, 2)[0] & 0x01);
     ports.set_pachinko(None);
     assert_eq!(0, strobed(&mut ports, 0, 1)[0] & 0x02);
+}
+
+/// The boxes of buttons on the expansion port, as MesenCE answers them on `$4017`.
+#[test]
+fn the_boxes_of_buttons_answer_on_4017() {
+    // Party Tap: buttons 1-3 then 4-6 on D2-D4, then the detection value $14.
+    let mut ports = InputPorts::new();
+    ports.set_button_box(Some((ButtonBox::PartyTap, 0b10_0101)));
+    let reads: Vec<u8> = strobed(&mut ports, 1, 3).iter().map(|value| value & 0x1C).collect();
+    assert_eq!(vec![0b101 << 2, 0b100 << 2, 0x14], reads);
+
+    // Exciting Boxing: bit 1 of $4016 picks the group, a held sensor reads 0.
+    let mut ports = InputPorts::new();
+    // Left hook (group 0, D1) and straight (group 1, D4).
+    ports.set_button_box(Some((ButtonBox::ExcitingBoxing, 0b1000_0001)));
+    ports.write(0x00, 10);
+    assert_eq!(0x1C, read(&mut ports, 1, 0x00, false) & 0x1E);
+    ports.write(0x02, 20);
+    assert_eq!(0x0E, read(&mut ports, 1, 0x00, false) & 0x1E);
+
+    // Jissen Mahjong: row 2 holds A to H from bit 7, serial on D1.
+    let mut ports = InputPorts::new();
+    // A and H held.
+    ports.set_button_box(Some((ButtonBox::JissenMahjong, 0b1000_0001)));
+    ports.write(0x05, 30);
+    ports.write(0x04, 40);
+    let bits: Vec<u8> = (0..8).map(|_| (read(&mut ports, 1, 0x00, false) >> 1) & 1).collect();
+    assert_eq!(vec![1, 0, 0, 0, 0, 0, 0, 1], bits);
+    // Row 3: Start (button 15) is bit 6.
+    ports.set_button_box(Some((ButtonBox::JissenMahjong, 1 << 15)));
+    ports.write(0x07, 50);
+    ports.write(0x06, 60);
+    let bits: Vec<u8> = (0..8).map(|_| (read(&mut ports, 1, 0x00, false) >> 1) & 1).collect();
+    assert_eq!(vec![0, 0, 0, 0, 0, 0, 1, 0], bits);
 }
