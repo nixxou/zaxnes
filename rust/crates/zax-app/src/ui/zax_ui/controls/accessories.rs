@@ -105,9 +105,37 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
                 draw_microphone(ui, model, frame);
             }
         }
+        // Lot BARCODE: the Datach's reader and the Barcode Battler II.
+        if let Some(_item) = ui.tab_item(strings::get("controls.barcode")) {
+            draw_barcode(ui, model, frame);
+        }
     }
     ui.spacing();
     ui.text_disabled(strings::get("controls.accessories.later"));
+}
+
+/// Lot BARCODE (owner request, 2026-12-09): what reads a code for the games that read cards:
+/// the code typed (the reader's window, Ctrl+B) or, later, a camera.
+fn draw_barcode(ui: &Ui, model: &mut ControlsModel, frame: &UiFrame<'_>) {
+    ui.text_wrapped(strings::get("controls.barcode.intro"));
+    ui.spacing();
+    ui.text(strings::get("controls.barcode.source"));
+    ui.indent();
+    ui.radio_button_bool(strings::get("controls.barcode.typed"), true);
+    {
+        let _disabled = ui.begin_disabled(true);
+        ui.radio_button_bool(strings::get("controls.barcode.camera"), false);
+    }
+    ui.text_disabled(strings::get("controls.barcode.camera.later"));
+    ui.unindent();
+    ui.spacing();
+    if ui.button(strings::get("controls.barcode.open")) {
+        model.barcode_requested = true;
+    }
+    if frame.host.reads_barcodes() {
+        ui.same_line();
+        ui.text_colored(ACCENT, strings::get("controls.barcode.game"));
+    }
 }
 
 /// Lot MIC: the key and the pad control that hold the microphone, bound here as a Zapper's

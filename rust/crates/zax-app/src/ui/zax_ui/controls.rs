@@ -180,6 +180,10 @@ impl ZaxUi {
             });
         }
         capture::draw(ui, &mut self.controls, frame);
+        // Lot BARCODE: the reader's window, asked for by its accessory tab.
+        if std::mem::take(&mut self.controls.barcode_requested) {
+            self.open_barcode();
+        }
         if !open {
             self.controls.close();
         }
