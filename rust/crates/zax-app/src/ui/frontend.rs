@@ -97,8 +97,6 @@ pub struct ImguiFrontend {
     /// Lot ROB: the window's columns the game keeps, the window's width and the band under
     /// the view, in pixels, while the robot is drawn on the right; and the robot's view.
     rob_area: Option<(i32, i32, i32)>,
-    /// Whether the touch pad's menu button was held at the last frame.
-    touch_menu_held: bool,
     rob_view: crate::rob::view::RobotView,
     /// The drawable's width of the last frame built, the window the GL renderer splits.
     window_width: i32,
@@ -249,7 +247,6 @@ impl ImguiFrontend {
             stereo: 0,
             bezel: None,
             rob_area: None,
-            touch_menu_held: false,
             rob_view: crate::rob::view::RobotView::default(),
             window_width: 0,
             roms_option,
@@ -787,15 +784,14 @@ impl ImguiFrontend {
                 automatic: true,
             };
         }
-        let pressed = held && !std::mem::replace(&mut self.touch_menu_held, held);
         // In game the button opens the menu itself, at once: as a pad's Guide it would wait
         // for its release when a real pad has Hotkey combinations, and the console interface,
         // brought over the game for this press alone, would be gone before then.
-        if let Some(handheld) = self.handheld.as_mut().filter(|handheld| handheld.in_game()) {
-            if pressed {
-                handheld.press_touch_menu();
+        if let Some(handheld) = &mut self.handheld {
+            handheld.set_touch_menu(held);
+            if handheld.in_game() {
+                return;
             }
-            return;
         }
         if self.console_shown() {
             self.platform
