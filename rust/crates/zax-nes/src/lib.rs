@@ -3,6 +3,7 @@
 //! zax-nes: the NES core (port of `src/Zax.Nes`).
 
 pub mod apu;
+pub mod barcode;
 pub mod builtin_patches;
 pub mod cartridges;
 pub mod composite;

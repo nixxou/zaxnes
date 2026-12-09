@@ -476,6 +476,8 @@ pub struct EepromPort {
     internal: Eeprom24C0X,
     /// Mapper 157's subcartridge X24C01, whose SCL comes from $8000-$8003 instead.
     external: Option<Eeprom24C0X>,
+    /// Lot BARCODE: the Datach's barcode reader, on mapper 157 only.
+    reader: Option<Box<crate::barcode::DatachReader>>,
 }
 
 impl EepromPort {
@@ -488,11 +490,13 @@ impl EepromPort {
                 mapper,
                 internal: Eeprom24C0X::new(EepromKind::X24C02),
                 external: external_declared.then(|| Eeprom24C0X::new(EepromKind::X24C01)),
+                reader: Some(Box::default()),
             }),
             159 => Some(Self {
                 mapper,
                 internal: Eeprom24C0X::new(EepromKind::X24C01),
                 external: None,
+                reader: None,
             }),
             _ => None,
         }
@@ -510,11 +514,36 @@ impl EepromPort {
     }
 
     /// What the board drives for a read of $6000-$7FFF: bit 4 the EEPROMs' output, bit 3 the
-    /// barcode scanner's — which is always 0, the gap this type's note records.
+    /// barcode reader's (lot BARCODE; 0 on mapper 159, which has none).
     pub(crate) fn read_register(&self) -> u8 {
         let output = self.internal.output() != 0
             && self.external.as_ref().is_none_or(|chip| chip.output() != 0);
-        u8::from(output) << 4
+        (u8::from(output) << 4)
+            | self
+                .reader
+                .as_deref()
+                .map_or(0, crate::barcode::DatachReader::output)
+    }
+
+    /// Whether the board has the Datach's barcode reader.
+    pub(crate) const fn reads_barcodes(&self) -> bool {
+        self.reader.is_some()
+    }
+
+    /// Swipes the card of `digits` through the Datach's reader; `false` without one.
+    pub(crate) fn swipe_barcode(&mut self, digits: &[u8]) -> bool {
+        self.reader.as_deref_mut().is_some_and(|reader| {
+            reader.swipe(digits);
+            true
+        })
+    }
+
+    /// One CPU cycle of the barcode reader, while a card passes.
+    #[inline]
+    pub(crate) fn clock_reader(&mut self) {
+        if let Some(reader) = self.reader.as_deref_mut() {
+            reader.clock();
+        }
     }
 
     /// $800D: bit 5 the internal chip's SCL, bit 6 the SDA **both** chips see.

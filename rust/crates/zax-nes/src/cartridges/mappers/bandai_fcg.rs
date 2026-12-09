@@ -292,6 +292,18 @@ impl Mapper for BandaiFcg {
         self.irq_pending
     }
 
+    #[cfg(feature = "board-eeprom")]
+    fn reads_barcodes(&self) -> bool {
+        self.eeprom.as_ref().is_some_and(EepromPort::reads_barcodes)
+    }
+
+    #[cfg(feature = "board-eeprom")]
+    fn swipe_barcode(&mut self, digits: &[u8]) -> bool {
+        self.eeprom
+            .as_mut()
+            .is_some_and(|port| port.swipe_barcode(digits))
+    }
+
     /// `false` on mapper 16: the LZ93D50's $6000-$7FFF is the register window and the EEPROM
     /// port, never RAM. **Mapper 153's board carries 8 KiB of battery-backed WRAM there**, gated
     /// by $800D bit 5; see the struct's note.
@@ -418,6 +430,11 @@ impl Mapper for BandaiFcg {
     }
 
     fn on_cpu_cycle(&mut self, _memory: &mut CartridgeMemory) {
+        // Lot BARCODE: the Datach's reader moves the card on, whatever the IRQ does.
+        #[cfg(feature = "board-eeprom")]
+        if let Some(port) = self.eeprom.as_mut() {
+            port.clock_reader();
+        }
         if !self.irq_enabled {
             return;
         }

@@ -850,6 +850,17 @@ pub trait Mapper {
     /// Takes the disk out.
     fn eject_disk(&mut self) {}
 
+    /// Lot BARCODE: whether the board has a barcode reader (the Datach's).
+    fn reads_barcodes(&self) -> bool {
+        false
+    }
+
+    /// Swipes the card of `digits` (as [`crate::barcode::parse`] gives them) through the board's
+    /// barcode reader; `false` without one.
+    fn swipe_barcode(&mut self, _digits: &[u8]) -> bool {
+        false
+    }
+
     /// Turns the drive's automatic disk changes on or off.
     fn set_disk_auto_insert(&mut self, _enabled: bool) {}
 

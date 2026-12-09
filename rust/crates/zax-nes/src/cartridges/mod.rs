@@ -1351,6 +1351,17 @@ impl Cartridge {
         self.board.eject_disk();
     }
 
+    /// Lot BARCODE: whether the cartridge has a barcode reader (the Datach's).
+    #[must_use]
+    pub fn reads_barcodes(&self) -> bool {
+        self.board.reads_barcodes()
+    }
+
+    /// Swipes the card of `digits` through the cartridge's barcode reader; `false` without one.
+    pub fn swipe_barcode(&mut self, digits: &[u8]) -> bool {
+        self.board.swipe_barcode(digits)
+    }
+
     /// Turns the drive's automatic disk changes on or off.
     pub fn set_disk_auto_insert(&mut self, enabled: bool) {
         self.board.set_disk_auto_insert(enabled);

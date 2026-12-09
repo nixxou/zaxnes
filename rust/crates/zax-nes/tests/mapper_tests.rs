@@ -17608,3 +17608,29 @@ fn mf_leg_2_mmc5_the_two_substituting_modes_exist_only_behind_their_feature() {
         "and clearing $5200 bit 7 gives $5105's pages back"
     );
 }
+
+/// Lot BARCODE (owner request, 2026-12-09): the Datach's reader, on mapper 157 only, answers a
+/// swiped card on bit 3 of `$6000-$7FFF`, one module per 1000 CPU cycles (FCEUX, BizHawk), a
+/// space 1 and a bar 0, then 0 once the card has passed.
+#[cfg(feature = "board-eeprom")]
+#[test]
+fn barcode_the_datach_reader_answers_on_bit_3() {
+    let mut core = MapperRom::new(157).prg(32).load();
+    assert!(core.reads_barcodes());
+    assert_eq!(0, core.read_memory(0x6000) & 0x08);
+    let digits = zax_nes::barcode::parse("490123456789").unwrap();
+    assert!(core.swipe_barcode(&digits));
+    let cartridge = core.cartridge_mut().unwrap();
+    cartridge.step_cpu_cycles_as::<zax_nes::cartridges::AnyBoard>(1000);
+    assert_eq!(0x08, core.read_memory(0x6000) & 0x08, "the quiet zone");
+    let cartridge = core.cartridge_mut().unwrap();
+    cartridge.step_cpu_cycles_as::<zax_nes::cartridges::AnyBoard>(32 * 1000);
+    assert_eq!(0, core.read_memory(0x6000) & 0x08, "the guard's first bar");
+    let cartridge = core.cartridge_mut().unwrap();
+    cartridge.step_cpu_cycles_as::<zax_nes::cartridges::AnyBoard>(200 * 1000);
+    assert_eq!(0, core.read_memory(0x6000) & 0x08, "passed");
+    // Mapper 159 has no reader.
+    let mut other = MapperRom::new(159).prg(32).chr(32).battery().load();
+    assert!(!other.reads_barcodes());
+    assert!(!other.swipe_barcode(&digits));
+}

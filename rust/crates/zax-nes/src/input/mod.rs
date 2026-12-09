@@ -209,6 +209,9 @@ pub struct InputPorts {
     /// IGS's Battle Box on the expansion port ([`BattleBox`]): its content is the player's
     /// save, which the host reads and writes as a file.
     battle_box: Option<Box<BattleBox>>,
+    /// Lot BARCODE: Epoch's Barcode Battler II on the expansion port (Barcode World), and the
+    /// card it is sending ([`crate::barcode::BarcodeBattler`]); transient.
+    barcode_battler: Option<Box<crate::barcode::BarcodeBattler>>,
     tablet_shift: u32,
     tablet_clock: bool,
     button_box_shift: u32,
@@ -286,6 +289,7 @@ impl InputPorts {
             turbo_position: 0,
             turbo_last_write: 0,
             battle_box: None,
+            barcode_battler: None,
             tablet_shift: 0,
             tablet_clock: false,
             button_box_shift: 0,
@@ -432,6 +436,28 @@ impl InputPorts {
 
     /// The Turbo File's share of a `$4016` write: bit 1 clear rewinds; a fall of bit 2 writes
     /// bit 0 at the position and moves on.
+    /// Plugs the Barcode Battler II on the expansion port, or takes it away (lot BARCODE).
+    pub fn set_barcode_battler(&mut self, plugged: bool) {
+        if plugged != self.barcode_battler.is_some() {
+            self.barcode_battler = plugged.then(Box::default);
+        }
+    }
+
+    /// Whether the Barcode Battler II is on the expansion port.
+    #[must_use]
+    pub const fn barcode_battler(&self) -> bool {
+        self.barcode_battler.is_some()
+    }
+
+    /// Swipes the card of `digits` (as [`crate::barcode::parse`] gives them) through the
+    /// Barcode Battler II; `false` when it is not plugged.
+    pub fn swipe_battler(&mut self, digits: &[u8]) -> bool {
+        self.barcode_battler.as_deref_mut().is_some_and(|battler| {
+            battler.swipe(digits);
+            true
+        })
+    }
+
     fn write_turbo_file(&mut self, value: u8) {
         let Some(file) = self.turbo_file.as_deref_mut() else {
             return;
@@ -1026,6 +1052,10 @@ impl InputPorts {
                 | self.tablet_bits()
                 | self.turbo_file_bits()
                 | self.battle_box.as_deref_mut().map_or(0, BattleBox::read)
+                | self
+                    .barcode_battler
+                    .as_deref_mut()
+                    .map_or(0, crate::barcode::BarcodeBattler::read)
         } else {
             0
         };

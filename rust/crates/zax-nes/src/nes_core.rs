@@ -1626,6 +1626,27 @@ impl NesCore {
         }
     }
 
+    /// Lot BARCODE: whether the game has a barcode reader: the Datach's, in the cartridge, or
+    /// the Barcode Battler II on the expansion port.
+    #[must_use]
+    pub fn reads_barcodes(&self) -> bool {
+        self.bus
+            .cartridge()
+            .is_some_and(crate::cartridges::Cartridge::reads_barcodes)
+            || self.bus.input().barcode_battler()
+    }
+
+    /// Swipes the card of `digits` (as [`crate::barcode::parse`] gives them) through the
+    /// game's reader; `false` without one.
+    pub fn swipe_barcode(&mut self, digits: &[u8]) -> bool {
+        if let Some(cartridge) = self.bus.cartridge_mut() {
+            if cartridge.swipe_barcode(digits) {
+                return true;
+            }
+        }
+        self.bus.input_mut().swipe_battler(digits)
+    }
+
     /// Takes the disk out of the drive.
     pub fn eject_disk(&mut self) {
         if let Some(cartridge) = self.bus.cartridge_mut() {

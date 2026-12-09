@@ -2265,3 +2265,20 @@ Full table and sources in `docs/review/ACCESSORIES-CROSSCHECK.md`. Open leads:
 - **MIC1** Famicom microphone: MesenCE pulses D2 one frame in three while held.
 - Konami Hyper Shot: MesenCE swaps Run/Jump and the enable bits; Zaxnes follows nesdev and MAME,
   confirmed by Hyper Sports' code (D1 feeds the run counter). Not a lead, recorded for reference.
+
+## Barcode readers: Datach and Barcode Battler II (2026-12-09)
+
+Lot BARCODE (`zax-nes/src/barcode.rs`), from FCEUX (`boards/bandai.cpp`, `input/bworld.cpp`)
+and BizHawk (`DatachBarcode.cs`, from Nestopia), read and not copied.
+
+- **BC1** Datach timing: one module per 1000 CPU cycles (FCEUX and BizHawk agree); the real
+  reader's speed depends on the hand swiping the card. Not measured on hardware.
+- **BC2** Datach codes of 13 digits are sent with their own check digit (FCEUX: *Battle Rush*
+  prints non-standard ones); 12 get the standard one. BizHawk recomputes it always.
+- **BC3** EAN-8 check digit: standard weights (3 on the first digit, FCEUX); BizHawk has them
+  the other way round. Which one a game accepts is unverified.
+- **BC4** Barcode Battler II: FCEUX's protocol (a bit per `$4017` read, 13 digits then
+  `SUNSOFT`); MesenCE times its bits on the CPU clock instead and may send other bytes; not
+  compared, MesenCE's source is not here. An EAN-8 is left-padded with zeros to 13 digits
+  (approximation).
+- **BC5** Both readers are transient: a swipe in progress is outside the savestate.
