@@ -74,6 +74,8 @@ pub struct InputBindings {
     konami_hyper_shot: bool,
     /// The pachinko controller of the games made for it.
     pachinko: super::pachinko::PachinkoConfig,
+    /// Whether the games made for the Oeka Kids tablet get it, its pen on the pointer.
+    tablet: bool,
     /// The entries (pad types and signatures) an Auto player takes its pad from, strongest
     /// first; `None` is the default of the device.
     auto_priority: Option<Vec<PriorityEntry>>,
@@ -164,6 +166,7 @@ impl InputBindings {
             four_players: FourPlayers::Auto,
             microphone: super::microphone::MicrophoneConfig::default(),
             konami_hyper_shot: true,
+            tablet: true,
             pachinko: super::pachinko::PachinkoConfig {
                 off: false,
                 lever: super::pachinko::LeverSource::Trigger,
@@ -850,6 +853,20 @@ impl InputBindings {
         }
     }
 
+    /// Whether the games made for the Oeka Kids tablet get it.
+    #[must_use]
+    pub const fn tablet(&self) -> bool {
+        self.tablet
+    }
+
+    /// Plugs the Oeka Kids tablet in the games made for it, or not.
+    pub fn set_tablet(&mut self, plugged: bool) {
+        if self.tablet != plugged {
+            self.tablet = plugged;
+            self.structure_revision += 1;
+        }
+    }
+
     /// The pachinko controller of the games made for it.
     #[must_use]
     pub const fn pachinko(&self) -> super::pachinko::PachinkoConfig {
@@ -1174,6 +1191,7 @@ impl InputBindings {
         self.microphone = super::microphone::MicrophoneConfig::default();
         self.konami_hyper_shot = true;
         self.pachinko = super::pachinko::PachinkoConfig::default();
+        self.tablet = true;
         self.priority_takes_over = true;
         self.pad_lights = true;
         self.player_lights = DEFAULT_PLAYER_LIGHTS;

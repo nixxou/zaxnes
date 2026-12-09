@@ -148,6 +148,8 @@ pub enum Expansion {
     JissenMahjong,
     /// Yonezawa's Party Tap, six quiz buttons (`$16`), on the expansion port.
     PartyTap,
+    /// Bandai's Oeka Kids drawing tablet (`$17`), on the expansion port.
+    OekaKids,
 }
 
 impl Expansion {

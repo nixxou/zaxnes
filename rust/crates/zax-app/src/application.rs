@@ -1036,6 +1036,19 @@ impl Running {
         let pachinko = self.host.expects_pachinko() && !self.source.bindings().pachinko().off;
         // The box of buttons of the games made for one (Party Tap, Exciting Boxing, mahjong).
         let button_box = self.host.expected_button_box();
+        // The Oeka Kids tablet of the games made for it: its pen is the pointer.
+        let tablet = (self.host.expects_tablet() && self.source.bindings().tablet()).then(|| {
+            let pixel = self.host.pixel_under(snapshot.pointer, snapshot.pointer_size);
+            let (x, y) = pixel.map_or((-1, -1), |pixel| (pixel.x, pixel.y));
+            // MesenCE: the pen touches the tablet below its 48 top lines, its button is the
+            // mouse's left one.
+            zax_nes::input::Tablet {
+                x,
+                y,
+                touch: pixel.is_some() && y >= 48,
+                click: snapshot.left_button,
+            }
+        });
         if let Some(session) = self.host.session_mut() {
             session.core_mut().set_hyper_shot(hyper_shot);
             if let Some(ports) = session.core_mut().input_ports_mut() {
@@ -1048,6 +1061,7 @@ impl Running {
                 if button_box.is_none() {
                     ports.set_button_box(None);
                 }
+                ports.set_tablet(tablet);
             }
         }
         let accessory = self.host.game_accessory();

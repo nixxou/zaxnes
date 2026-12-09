@@ -52,7 +52,10 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
                         draw_zapper(ui, model, frame, slot);
                         draw_pachinko(ui, frame);
                     }
-                    ZapperSlot::Mouse => draw_mouse(ui, model, frame),
+                    ZapperSlot::Mouse => {
+                        draw_mouse(ui, model, frame);
+                        draw_tablet(ui, frame);
+                    }
                     ZapperSlot::Mat => draw_mat(ui, model, frame),
                     ZapperSlot::KonamiHyperShot => draw_runner(ui, model, frame),
                     ZapperSlot::ButtonBoxes => draw_boxes(ui, model, frame),
@@ -526,6 +529,22 @@ fn draw_pachinko(ui: &Ui, frame: &mut UiFrame<'_>) {
     }
     if changed {
         frame.input.edit(|bindings, _, _| bindings.set_pachinko(config));
+        play(frame.host, UiSound::Confirm);
+    }
+}
+
+/// The Oeka Kids tablet, in the mouse's tab (owner request: no tab of its own): whether the
+/// games made for it get it; its pen is the pointer, its button the left mouse button.
+fn draw_tablet(ui: &Ui, frame: &mut UiFrame<'_>) {
+    ui.separator();
+    ui.text_colored(ACCENT, strings::get("controls.tablet"));
+    ui.text_wrapped(strings::get("controls.tablet.intro"));
+    if frame.host.game_port_plan().is_some() && frame.host.expects_tablet() {
+        ui.text(strings::get("controls.tablet.game_uses"));
+    }
+    let mut plugged = frame.input.bindings().tablet();
+    if ui.checkbox(strings::get("controls.tablet.plugged"), &mut plugged) {
+        frame.input.edit(|bindings, _, _| bindings.set_tablet(plugged));
         play(frame.host, UiSound::Confirm);
     }
 }

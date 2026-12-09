@@ -228,6 +228,16 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         game_ports::accessory(&inputs, &game_ports::resolve(&inputs))
     }
 
+    /// Whether the game in play is one the game database names the Oeka Kids tablet for.
+    #[must_use]
+    pub fn expects_tablet(&self) -> bool {
+        self.session.is_some()
+            && self
+                .game_ports
+                .crc
+                .is_some_and(|crc| zax_gamedb::expansion(crc) == Expansion::OekaKids)
+    }
+
     /// The box of buttons the game database names for the game in play.
     #[must_use]
     pub fn expected_button_box(&self) -> Option<zax_nes::input::ButtonBox> {

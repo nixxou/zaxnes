@@ -2003,6 +2003,31 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
 
     // ------------------------------------------------------------------ Zapper and hotkeys
 
+    /// The NES pixel of the game in play under `pointer`, in a view of `size`, through the camera
+    /// and the curvature, as a Zapper aims (the Oeka Kids tablet's pen). None outside a game or
+    /// off the picture's plane.
+    #[must_use]
+    pub fn pixel_under(&self, pointer: [f32; 2], size: [f32; 2]) -> Option<zax_nes::ZapperPosition> {
+        let session = self.session.as_ref()?;
+        let aspect = if size[1] > 0.0 {
+            size[0] / size[1]
+        } else {
+            1.0
+        };
+        let scene = &self.scene;
+        let view = scene
+            .camera
+            .build_view(scene.view_clipping(), scene.projection_aspect(aspect));
+        zax_render::zapper::try_aim_bent(
+            &view,
+            pointer,
+            size,
+            session.zapper_offset().into(),
+            self.scene_scale,
+            scene.effective_bend(),
+        )
+    }
+
     /// Where the NES pixel `pixel` (fractions allowed) of the game in play is shown in a view
     /// of `size`, through the camera and the curvature, as the sight of a Zapper is placed:
     /// what frames the game picture on the aim test screen (lot CONTROLLER). None outside a

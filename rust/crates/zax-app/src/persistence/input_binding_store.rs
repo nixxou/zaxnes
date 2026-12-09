@@ -335,6 +335,9 @@ fn read_players(root: &Map<String, Value>, bindings: &mut InputBindings) {
         }
         bindings.set_pachinko(config);
     }
+    if let Some(Value::Bool(plugged)) = root.get("oekaKidsTablet") {
+        bindings.set_tablet(*plugged);
+    }
     if let Some(Value::Bool(plugged)) = root.get("konamiHyperShot") {
         bindings.set_konami_hyper_shot(*plugged);
     }
@@ -567,6 +570,7 @@ fn write_players(root: &mut Map<String, Value>, bindings: &InputBindings) {
         "pachinko".to_owned(),
         serde_json::json!({ "plugged": !pachinko.off, "lever": pachinko.lever.key() }),
     );
+    root.insert("oekaKidsTablet".to_owned(), Value::Bool(bindings.tablet()));
     root.insert(
         "konamiHyperShot".to_owned(),
         Value::Bool(bindings.konami_hyper_shot()),

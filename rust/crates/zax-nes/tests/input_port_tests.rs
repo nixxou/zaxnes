@@ -565,3 +565,30 @@ fn the_boxes_of_buttons_answer_on_4017() {
     let bits: Vec<u8> = (0..8).map(|_| (read(&mut ports, 1, 0x00, false) >> 1) & 1).collect();
     assert_eq!(vec![0, 0, 0, 0, 0, 0, 1, 0], bits);
 }
+
+/// The Oeka Kids tablet, as MesenCE answers it: a write with bit 0 clear latches the pen, each
+/// rise of bit 1 with bit 0 set shifts it, `$4017` D3 is the inverted top bit while bit 1 is set
+/// and D2 is set while it is clear.
+#[test]
+fn the_oeka_kids_tablet_shifts_its_pen_out_on_4017() {
+    use zax_nes::input::Tablet;
+    let mut ports = InputPorts::new();
+    // x 248 -> (256 / 256 * 240) = 240 = 0b1111_0000: its top bit is 1.
+    ports.set_tablet(Some(Tablet { x: 248, y: 14, touch: true, click: false }));
+    ports.write(0x00, 10);
+    ports.write(0x01, 20);
+    assert_eq!(0x04, read(&mut ports, 1, 0x00, false) & 0x0C);
+    ports.write(0x03, 30);
+    let first = read(&mut ports, 1, 0x00, false) & 0x0C;
+    let mut bits = vec![first];
+    for cycle in 0..17 {
+        ports.write(0x01, 40 + cycle * 2);
+        ports.write(0x03, 41 + cycle * 2);
+        bits.push(read(&mut ports, 1, 0x00, false) & 0x0C);
+    }
+    // The stream is x (8 bits), y (8 bits), touch, click, inverted on D3.
+    let stream: Vec<u8> = bits.iter().map(|value| u8::from(*value == 0)).collect();
+    assert_eq!(vec![1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0], stream);
+    ports.set_tablet(None);
+    assert_eq!(0, read(&mut ports, 1, 0x00, false) & 0x0C);
+}

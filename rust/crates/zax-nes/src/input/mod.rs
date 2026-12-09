@@ -52,6 +52,19 @@ pub enum Multitap {
     Famicom,
 }
 
+/// The Oeka Kids tablet's pen, as the host gives it ([`InputPorts::set_tablet`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Tablet {
+    /// Where the pen is, in NES pixels.
+    pub x: i32,
+    /// Where the pen is, in NES pixels.
+    pub y: i32,
+    /// Whether the pen touches the tablet.
+    pub touch: bool,
+    /// Whether the pen's button is pressed.
+    pub click: bool,
+}
+
 /// A box of buttons on the Famicom's expansion port, answered on `$4017` beside the pads
 /// (MesenCE `PartyTap.h`, `ExcitingBoxingController.h`, `JissenMahjongController.h`). The
 /// buttons held are given by the host in [`InputPorts::set_button_box`], in the order of each
@@ -174,6 +187,15 @@ pub struct InputPorts {
     /// register holds and how many times it was read since the strobe. Live input given by the
     /// host each frame, outside the savestate.
     button_box: Option<(ButtonBox, u32)>,
+    /// Bandai's Oeka Kids tablet on the expansion port: where the pen is (NES pixels), whether
+    /// it touches the tablet and whether its button is pressed, as the host gives them; `None`
+    /// when it is not plugged. MesenCE `OekaKidsTablet.h`: a `$4016` write with bit 0 clear
+    /// latches 18 bits (x scaled to 240 in bits 10-17, y scaled to 256 in bits 2-9, touch, click);
+    /// with bit 0 set, each rise of bit 1 shifts them left, and `$4017` answers D3 the inverted
+    /// top bit while bit 1 is set, D2 set while it is clear. Live input, outside the savestate.
+    tablet: Option<Tablet>,
+    tablet_shift: u32,
+    tablet_clock: bool,
     button_box_shift: u32,
     button_box_reads: u8,
     /// The adapter for players three and four. Configuration set by the host, like
@@ -244,6 +266,9 @@ impl InputPorts {
             pachinko: None,
             pachinko_shift: 0,
             button_box: None,
+            tablet: None,
+            tablet_shift: 0,
+            tablet_clock: false,
             button_box_shift: 0,
             button_box_reads: 0,
             multitap: Multitap::None,
@@ -355,6 +380,54 @@ impl InputPorts {
         let bit = u8::from(self.pachinko_shift & 1 != 0) << 1;
         self.pachinko_shift = (self.pachinko_shift >> 1) | 0x8000_0000;
         bit
+    }
+
+    /// Plugs the Oeka Kids tablet with where its pen is, or takes it away.
+    pub fn set_tablet(&mut self, tablet: Option<Tablet>) {
+        self.tablet = tablet;
+    }
+
+    /// The Oeka Kids tablet's pen, `None` when it is not plugged.
+    #[must_use]
+    pub const fn tablet(&self) -> Option<Tablet> {
+        self.tablet
+    }
+
+    /// The tablet's share of a `$4016` write (MesenCE `OekaKidsTablet::WriteRam`).
+    fn write_tablet(&mut self, value: u8) {
+        let Some(pen) = self.tablet else {
+            return;
+        };
+        let clock = value & 0x02 != 0;
+        if value & 0x01 != 0 {
+            if !self.tablet_clock && clock {
+                self.tablet_shift <<= 1;
+            }
+            self.tablet_clock = clock;
+        } else {
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // within a byte
+            let scale = |value: i32, from: f64, to: f64| ((f64::from(value.max(0)) / from * to) as u32) & 0xFF;
+            let x = scale(pen.x + 8, 256.0, 240.0);
+            let y = scale(pen.y - 14, 240.0, 256.0);
+            self.tablet_shift =
+                (x << 10) | (y << 2) | (u32::from(pen.touch) << 1) | u32::from(pen.click);
+        }
+    }
+
+    /// What the tablet answers on `$4017` (MesenCE `OekaKidsTablet::ReadRam`).
+    fn tablet_bits(&self) -> u8 {
+        if self.tablet.is_none() || self.outputs & 0x01 == 0 {
+            return 0;
+        }
+        if self.tablet_clock {
+            if self.tablet_shift & 0x4_0000 != 0 {
+                0x00
+            } else {
+                0x08
+            }
+        } else {
+            0x04
+        }
     }
 
     /// Plugs a box of buttons with the buttons held (bit `n` is its button `n`), or takes it
@@ -871,7 +944,11 @@ impl InputPorts {
         // The Konami Hyper Shot, on D1 to D4 of `$4017`.
         let runner = if port == 1 { self.konami_bits() } else { 0 };
         // A box of buttons on the expansion port, on `$4017`.
-        let buttons = if port == 1 { self.button_box_bits() } else { 0 };
+        let buttons = if port == 1 {
+            self.button_box_bits() | self.tablet_bits()
+        } else {
+            0
+        };
         // The pachinko controller, on D1 of `$4016`.
         let pachinko = if port == 0 { self.pachinko_bit() } else { 0 };
         bit | gun | microphone | runner | pachinko | buttons | (open_bus & 0xE0)
@@ -917,6 +994,7 @@ impl InputPorts {
     pub fn write(&mut self, value: u8, cycle: i64) {
         let strobe = value & 0x01 != 0;
         self.outputs = value & 0x07;
+        self.write_tablet(value);
 
         // A reload armed for this cycle or an earlier one has happened: this write's own level
         // only reaches the line from the next cycle, so it cannot take it back.
