@@ -26,6 +26,7 @@ fn xbox_of_player_one() -> PadView {
         standard: true,
         sdl: true,
         stored_type: PadType::Xbox,
+        shakes: false,
     }
 }
 
@@ -278,6 +279,7 @@ fn a_shortcut_of_one_pad_only_is_set_in_that_pads_column() {
         standard: true,
         sdl: true,
         stored_type: PadType::Xbox,
+        shakes: false,
     };
     let lines = assignment_view::pad(&bindings, &view, &GameContext::default());
     let name = zax_app::ui::shortcut_table::input_name(InputAction::FAST_FORWARD);
@@ -322,6 +324,7 @@ fn pad_of(identity: &str, player: Option<usize>) -> PadView {
         standard: true,
         sdl: true,
         stored_type: PadType::Xbox,
+        shakes: false,
     }
 }
 
@@ -1011,9 +1014,12 @@ fn a_wii_remote_in_a_game_has_only_its_menu_button_of_the_consoles() {
 }
 
 #[test]
-fn a_pad_filed_under_another_type_than_its_set_is_edited_in_its_own_scope() {
+fn a_pad_filed_under_another_type_than_its_set_follows_its_kept_type() {
     let mut bindings = desktop();
-    let _ = bindings.gamepad_of_type_mut("moved", PadType::Xbox);
+    let own = PhysicalControl::button(pad::WEST);
+    bindings
+        .gamepad_of_type_mut("moved", PadType::Xbox)
+        .set_action(InputAction::A, own);
     let view = PadView {
         stored_type: PadType::Xbox,
         column: Column {
@@ -1025,12 +1031,28 @@ fn a_pad_filed_under_another_type_than_its_set_is_edited_in_its_own_scope() {
     let lines = assignment_view::pad(&bindings, &view, &GameContext::default());
     for line in lines.controls.iter().flat_map(|entry| &entry.lines) {
         match &line.source {
-            Source::Pad { exception, .. } => assert_eq!(Some("moved"), exception.as_deref()),
+            // Its own binding: the pad's scope, under the type the editors file it under.
+            Source::Pad {
+                pad_type,
+                exception: Some(identity),
+                action,
+            } => {
+                assert_eq!(InputAction::A, *action);
+                assert_eq!(PadType::Nintendo, *pad_type);
+                assert_eq!("moved", identity);
+            }
+            // The rest follows the kept type's set, edited for every pad of it.
+            Source::Pad {
+                pad_type,
+                exception: None,
+                ..
+            } => assert_eq!(PadType::Xbox, *pad_type),
             Source::Shortcut {
-                row,
                 column: Some(column),
-            } if row.starts_with("input:") => {
-                assert_eq!(Some("moved"), column.identity.as_deref());
+                ..
+            } => {
+                assert_eq!(PadType::Xbox, column.pad_type);
+                assert_eq!(None, column.identity);
             }
             _ => {}
         }
@@ -1154,4 +1176,106 @@ fn retroarchs_e_slows_the_game() {
             .lines
             .iter()
             .any(|line| matches!(line.source, Source::Fixed(_)))));
+}
+
+// ---------------------------------------------------------------- the third audit
+
+#[test]
+fn a_wii_remote_that_aims_a_zapper_says_so() {
+    use zax_app::input::zapper_config::{AimMode, PadRef, ZapperSlot};
+    let mut bindings = desktop();
+    bindings.edit_zapper(ZapperSlot::Main, |config| {
+        config.mode = AimMode::WiiRemote;
+        config.pad = PadRef::Player(0);
+    });
+    let game = GameContext {
+        in_game: true,
+        zapper_ports: [false, true],
+        port_taken: [false, true],
+        ..GameContext::default()
+    };
+    let view = PadView {
+        sdl: false,
+        ..pad_of("wii", Some(0))
+    };
+    let lines = assignment_view::pad(&bindings, &view, &game);
+    assert!(lines
+        .notes
+        .iter()
+        .any(|line| line.source == Source::Accessory(ZapperSlot::Main)));
+}
+
+#[test]
+fn the_picture_seen_head_on_has_no_zoom() {
+    let bindings = desktop();
+    let game = GameContext {
+        in_game: true,
+        head_on: true,
+        ..GameContext::default()
+    };
+    let pointer = assignment_view::mouse(&bindings, &game, &MouseView::System);
+    assert!(pointer.of(assignment_view::mouse_wheel()).is_none());
+    let zoom = assignment_view::keyboard(&bindings, &game)
+        .controls
+        .iter()
+        .flat_map(|entry| &entry.lines)
+        .any(|line| matches!(&line.source, Source::Shortcut { row, .. } if row == "input:ZoomIn"));
+    assert!(!zoom);
+}
+
+#[test]
+fn a_pad_that_feels_a_shake_blows_into_the_microphone() {
+    let bindings = desktop();
+    let view = PadView {
+        shakes: true,
+        ..pad_of("dualsense", None)
+    };
+    let lines = assignment_view::pad(&bindings, &view, &microphone_game());
+    assert!(lines
+        .notes
+        .iter()
+        .any(|line| line.source == Source::Microphone { column: None }));
+}
+
+#[test]
+fn a_wii_remote_has_no_stick_click_for_rob() {
+    let bindings = desktop();
+    let game = GameContext {
+        in_game: true,
+        robot: true,
+        ..GameContext::default()
+    };
+    let view = PadView {
+        sdl: false,
+        ..pad_of("wii", Some(0))
+    };
+    let lines = assignment_view::pad(&bindings, &view, &game);
+    assert!(lines
+        .of(PhysicalControl::button(pad::LEFT_STICK))
+        .is_none_or(|entry| entry
+            .lines
+            .iter()
+            .all(|line| !matches!(line.source, Source::Fixed(_)))));
+}
+
+#[test]
+fn a_zapper_aimed_by_the_pointer_for_a_missing_device_opens_nothing() {
+    use zax_app::input::zapper_config::{AimMode, PadRef, ZapperSlot};
+    let mut bindings = desktop();
+    bindings.edit_zapper(ZapperSlot::Main, |config| {
+        config.mode = AimMode::StickAbsolute;
+        config.pad = PadRef::Pad("gone".to_owned());
+    });
+    let game = GameContext {
+        in_game: true,
+        zapper_ports: [false, true],
+        port_taken: [false, true],
+        aim_missing: [false, true],
+        ..GameContext::default()
+    };
+    let pointer = assignment_view::mouse(&bindings, &game, &MouseView::System);
+    let motion = pointer
+        .of(assignment_view::mouse_motion())
+        .expect("the pointer aims");
+    assert!(motion.lines.iter().all(|line| !line.source.opens()));
 }

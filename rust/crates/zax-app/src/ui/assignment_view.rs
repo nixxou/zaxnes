@@ -322,6 +322,9 @@ pub struct GameContext {
     pub select_start_menu: bool,
     /// Whether the keyboard layout is `RetroArch`'s, whose E held slows the game.
     pub retroarch_keys: bool,
+    /// Whether the 2D picture is seen head on: the camera does not turn or zoom, the
+    /// rotations pull the picture (`pull_head_on`).
+    pub head_on: bool,
     /// Whether the game has R.O.B. (its commands do nothing without it).
     pub robot: bool,
     /// Whether the editor mode is on (its commands do nothing otherwise).
@@ -363,6 +366,13 @@ fn row_applies(row: &shortcut_table::ShortcutRow, game: &GameContext) -> bool {
         )) => game.vs_cabinet,
         Some(ShortcutCommand::Host(Command::ToggleRobotCamera | Command::RobPutBack)) => game.robot,
         Some(ShortcutCommand::Host(Command::CopyAgentPrompt)) => game.editor,
+        _ if game.head_on
+            && row.input.is_some_and(|action| {
+                action.intersects(InputAction::ZOOM_IN | InputAction::ZOOM_OUT)
+            }) =>
+        {
+            false
+        }
         Some(ShortcutCommand::Host(Command::NewLuaProfile)) => game.editor && game.in_game,
         _ => true,
     }
@@ -862,12 +872,23 @@ pub struct PadView {
     /// type it is filed under now, its whole set is its own: every line of it is set in the
     /// pad's own scope.
     pub stored_type: PadType,
+    /// Whether it feels its motion (an accelerometer), which a shake can blow with.
+    pub shakes: bool,
 }
 
 impl PadView {
-    /// Whether its set follows another type than the one it is filed under.
-    fn own_set(&self) -> bool {
-        self.stored_type != self.column.pad_type
+    /// The column a line of the pad is set in: the pad's own (under the type it is filed
+    /// under now, where the editors find it) for an exception of it, else the type whose set
+    /// it follows, the one the bindings keep for it (`edit_type_set` reaches it from there).
+    fn column_of(&self, exception: bool) -> Column {
+        if exception {
+            self.column.clone()
+        } else {
+            Column {
+                pad_type: self.stored_type,
+                identity: None,
+            }
+        }
     }
 }
 
@@ -944,16 +965,13 @@ pub fn pad(bindings: &InputBindings, pad: &PadView, game: &GameContext) -> Devic
         .unwrap_or_default();
     // A shortcut the pad binds on its own is set in the column of that pad, the others in its
     // type's.
-    let shortcut_column = |action: Option<InputAction>| Column {
-        pad_type: pad.column.pad_type,
-        identity: action
-            .filter(|action| {
-                pad.own_set()
-                    || exceptions
-                        .iter()
-                        .any(|(target, _)| *target == crate::input::BindingTarget::of(*action))
-            })
-            .and(pad.column.identity.clone()),
+    let shortcut_column = |action: Option<InputAction>| {
+        pad.column_of(action.is_some_and(|action| {
+            pad.column.identity.is_some()
+                && exceptions
+                    .iter()
+                    .any(|(target, _)| *target == crate::input::BindingTarget::of(action))
+        }))
     };
     for row in table.rows.iter().filter(|row| row_applies(row, game)) {
         for binding in &row.pad {
@@ -1049,11 +1067,11 @@ fn add_pad_notes(
     if game.select_start_menu && pad.sdl && pad.standard {
         lines.note(game_line(
             text("assign.select_start_menu"),
-            Source::Fixed("assign.fixed.builtin"),
+            Source::Fixed("assign.fixed.select_start"),
         ));
     }
     // `follow_left_stick`: a player's mapped pad whose left stick click nothing else uses.
-    if let (true, Some(player), true) = (game.robot, pad.player, pad.standard) {
+    if let (true, Some(player), true) = (game.robot, pad.player, pad.standard && pad.sdl) {
         let click = PhysicalControl::button(zax_platform::input::standard_gamepad::LEFT_STICK);
         let microphone = crate::input::BindingTarget::Action(InputAction::MICROPHONE);
         let bound = bindings.find_gamepad(identity).is_some_and(|set| {
@@ -1074,11 +1092,22 @@ fn add_pad_notes(
             );
         }
     }
+    // A shake of any pad that feels it blows into the microphone (`drive_microphone`).
+    if game.accessories.microphone && bindings.microphone().shake && pad.shakes {
+        lines.note(game_line(
+            text("assign.shake_microphone"),
+            Source::Microphone { column: None },
+        ));
+    }
     // A Zapper aimed with this Wii Remote's camera.
     for port in (0..2).filter(|port| game.zapper_ports[*port] && !game.aim_missing[*port]) {
         let slot = ZapperSlot::of_port(port, game.zapper_ports);
         let config = bindings.zapper(slot);
-        if config.mode == AimMode::WiiRemote && config.aims_with_pad(identity, pad.player) {
+        let aims = match &config.pad {
+            PadRef::Player(player) => pad.player == Some(*player),
+            PadRef::Pad(own) => own.eq_ignore_ascii_case(identity),
+        };
+        if config.mode == AimMode::WiiRemote && aims {
             lines.note(game_line(text("assign.wii_aim"), Source::Accessory(slot)));
         }
     }
@@ -1148,17 +1177,14 @@ fn add_pad_set(
                         text: text("assign.microphone"),
                         origin: Origin::Game,
                         source: Source::Microphone {
-                            column: Some(Column {
-                                pad_type: pad.column.pad_type,
-                                identity: (pad.own_set()
-                                    || exceptions.iter().any(|(own, _)| {
+                            column: Some(pad.column_of(
+                                pad.column.identity.is_some()
+                                    && exceptions.iter().any(|(own, _)| {
                                         *own == crate::input::BindingTarget::of(
                                             InputAction::MICROPHONE,
                                         )
-                                    }))
-                                .then(|| pad.column.identity.clone())
-                                .flatten(),
-                            }),
+                                    }),
+                            )),
                         },
                     },
                 );
@@ -1169,12 +1195,16 @@ fn add_pad_set(
                 *control,
                 layer,
                 (action, player),
-                Source::Pad {
-                    pad_type: pad.column.pad_type,
-                    exception: (pad.own_set() || exceptions.iter().any(|(own, _)| own == target))
-                        .then(|| pad.column.identity.clone())
-                        .flatten(),
-                    action,
+                {
+                    let column = pad.column_of(
+                        pad.column.identity.is_some()
+                            && exceptions.iter().any(|(own, _)| own == target),
+                    );
+                    Source::Pad {
+                        pad_type: column.pad_type,
+                        exception: column.identity,
+                        action,
+                    }
                 },
                 taken,
             );
@@ -1470,9 +1500,10 @@ impl MouseView {
     }
 }
 
-/// What the mouse `mouse` does in the game in play: the accessories' buttons on it, and what
-/// its motion moves. Nothing outside a game: the mice only serve the accessories.
+/// What the mouse `mouse` does in the game in play: the accessories' buttons on it, what its
+/// motion moves, and the pointer's own camera drag and wheel. Nothing outside a game.
 #[must_use]
+#[allow(clippy::too_many_lines)] // one accessory after the other, each with its rules
 pub fn mouse(bindings: &InputBindings, game: &GameContext, mouse: &MouseView) -> DeviceLines {
     let mut lines = DeviceLines::default();
     if !game.in_game {
@@ -1499,10 +1530,17 @@ pub fn mouse(bindings: &InputBindings, game: &GameContext, mouse: &MouseView) ->
                 config.mode
             };
             if mouse.aims(mode, &config.raw_device) {
-                motion(
-                    &mut lines,
-                    "assign.motion.zapper",
-                    ZapperSlot::of_port(port, game.zapper_ports),
+                lines.add(
+                    mouse_motion(),
+                    game_line(
+                        text("assign.motion.zapper"),
+                        // Aiming for a missing device: no setting of the tab makes it so.
+                        if game.aim_missing[port] {
+                            Source::Fixed("assign.fixed.aim_missing")
+                        } else {
+                            Source::Accessory(ZapperSlot::of_port(port, game.zapper_ports))
+                        },
+                    ),
                 );
             }
         }
@@ -1535,17 +1573,23 @@ pub fn mouse(bindings: &InputBindings, game: &GameContext, mouse: &MouseView) ->
         lines.add(
             mouse_control(MOUSE_LEFT),
             game_line(
-                text("assign.camera_drag"),
+                text(if game.head_on {
+                    "assign.picture_drag"
+                } else {
+                    "assign.camera_drag"
+                }),
                 Source::Fixed("assign.fixed.builtin"),
             ),
         );
-        lines.add(
-            mouse_wheel(),
-            game_line(
-                text("assign.camera_wheel"),
-                Source::Fixed("assign.fixed.builtin"),
-            ),
-        );
+        if !game.head_on {
+            lines.add(
+                mouse_wheel(),
+                game_line(
+                    text("assign.camera_wheel"),
+                    Source::Fixed("assign.fixed.builtin"),
+                ),
+            );
+        }
     }
     if game.tablet && bindings.tablet() && *mouse == MouseView::System {
         motion(&mut lines, "assign.motion.tablet", ZapperSlot::Mouse);

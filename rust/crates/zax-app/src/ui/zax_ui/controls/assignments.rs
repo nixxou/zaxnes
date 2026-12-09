@@ -237,6 +237,7 @@ fn game_context(frame: &mut UiFrame<'_>) -> GameContext {
             .as_bool(),
         retroarch_keys: crate::input::key_layout::layout()
             == crate::input::key_layout::KeyLayout::RetroArch,
+        head_on: host.scene().two_dimensional_mode && host.scene().picture_head_on,
         robot: host.can_execute(Command::ToggleRobotCamera, &CommandArgs::default()),
         editor: host.can_execute(Command::CopyAgentPrompt, &CommandArgs::default()),
     }
@@ -287,6 +288,7 @@ fn pad_views(frame: &UiFrame<'_>) -> Vec<PadView> {
             player: frame.input.pads().player_of(frame.hub, device.identity()),
             standard: device.is_standard(),
             sdl: device.wii_remote().is_none(),
+            shakes: device.acceleration().is_some(),
             // The type the bindings keep for the pad, fixed when it was first seen.
             stored_type: frame
                 .input
@@ -1040,6 +1042,7 @@ fn source_text(source: &Source) -> String {
         ),
         Source::File => strings::get("assign.from.file"),
         Source::Fixed("assign.fixed.aim_missing") => strings::get("assign.from.aim_missing"),
+        Source::Fixed("assign.fixed.select_start") => strings::get("assign.from.select_start"),
         Source::Fixed(_) => strings::get("assign.from.fixed"),
     }
 }
