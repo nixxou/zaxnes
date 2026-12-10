@@ -300,6 +300,12 @@ impl Ppu2C02 {
             .map(|state| state.colors.as_slice())
     }
 
+    /// The VT chip's 256-byte palette (`$3F00-$3FFF`), for a debugger; `None` without the chip.
+    #[must_use]
+    pub fn vt_palette(&self) -> Option<&[u8; 256]> {
+        self.vt.as_deref().map(|state| &state.palette)
+    }
+
     /// The chip's `$2010`.
     fn vt_mode<K: BoardKind>(cart: Cart<'_, '_, K>) -> u8 {
         cart.as_deref()
