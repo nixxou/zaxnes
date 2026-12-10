@@ -25,7 +25,7 @@ mod resume;
 mod save_states;
 mod script_reload;
 mod tapes;
-pub use tapes::TAPE_EXTENSION;
+pub use tapes::{TypingKeyboard, TAPE_EXTENSION};
 
 use std::collections::VecDeque;
 use std::sync::Arc;

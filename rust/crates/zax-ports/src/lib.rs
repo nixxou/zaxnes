@@ -330,7 +330,10 @@ pub fn resolve(inputs: &PortInputs) -> PortPlan {
             | Expansion::BattleBox
             | Expansion::BarcodeBattler
             | Expansion::DataRecorder
-            | Expansion::FamilyKeyboard => {
+            | Expansion::FamilyKeyboard
+            | Expansion::SuborKeyboard
+            | Expansion::SuborMouse3x8
+            | Expansion::SuborMouse24 => {
                 [None, None]
             }
             // A Bandai Hyper Shot is a Zapper as far as the ports go: the host tells the core

@@ -1077,8 +1077,10 @@ impl Running {
             }
         }
         let accessory = self.host.game_accessory();
+        let subor_mouse = self.host.subor_mouse().is_some();
         if zapper_ports == [false, false]
             && accessory == crate::emulation::game_ports::Accessory::None
+            && !subor_mouse
             && !runner
             && !pachinko
             && button_box.is_none()
@@ -1181,6 +1183,12 @@ impl Running {
         }
         if let Some(ports) = session.and_then(|session| session.core_mut().input_ports_mut()) {
             crate::input::accessory_input::drive(accessory, bindings, aimer, &frame, ports);
+            // Lot KEYBOARDS: Subor's mouse moves as the Super NES mouse does (its tab).
+            if subor_mouse {
+                let config = bindings.zapper(ZapperSlot::Mouse);
+                let (dx, dy, buttons) = aimer.mouse_motion(config, &frame);
+                ports.move_subor_mouse(dx, dy, buttons);
+            }
         }
         // How far around its aim the game's Zapper sees light: the widest of the ports'.
         let reach = (0..2)
@@ -1239,10 +1247,11 @@ impl Running {
         let typing = self.host.keyboard_typing()
             && !self.ui.wants_keyboard()
             && !self.ui.console_shown();
-        let family_keys = if typing {
-            crate::input::family_keyboard::keys_down(&self.input.keyboard)
-        } else {
-            0
+        let family_keys = match self.host.typing_keyboard() {
+            Some(kind) if typing => {
+                crate::input::family_keyboard::keys_down_of(kind, &self.input.keyboard)
+            }
+            _ => 0,
         };
         self.host.drive_keyboard_devices(family_keys);
         self.source.keyboard_captured_by_ui = self.ui.wants_keyboard() || typing;

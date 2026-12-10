@@ -266,6 +266,9 @@ fn expansions(source: &Path, code: &mut String) -> std::io::Result<()> {
             "barcode_battler" => "BarcodeBattler",
             "data_recorder" => "DataRecorder",
             "family_keyboard" => "FamilyKeyboard",
+            "subor_keyboard" => "SuborKeyboard",
+            "subor_mouse_3x8" => "SuborMouse3x8",
+            "subor_mouse_24" => "SuborMouse24",
             other => {
                 return Err(bad(format!(
                     "gamedb_expansion.csv: {crc:08X}: unknown device {other}"

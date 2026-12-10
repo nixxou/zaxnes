@@ -12,6 +12,15 @@ use crate::user_data_paths::write_atomic;
 /// The extension of a tape file.
 pub const TAPE_EXTENSION: &str = "tape";
 
+/// The keyboard a game is typed on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TypingKeyboard {
+    /// The Family BASIC keyboard.
+    Family,
+    /// The Subor keyboard.
+    Subor,
+}
+
 impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
     /// The game's expansion device, as the game database names it.
     fn keyboard_expansion(&self) -> Option<Expansion> {
@@ -35,16 +44,39 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         )
     }
 
-    /// Whether the PC keyboard types on the Famicom keyboard now: a keyboard game, and the
+    /// The keyboard of the game in play, if it has one.
+    #[must_use]
+    pub fn typing_keyboard(&self) -> Option<TypingKeyboard> {
+        match self.keyboard_expansion()? {
+            Expansion::FamilyKeyboard => Some(TypingKeyboard::Family),
+            Expansion::SuborKeyboard | Expansion::SuborMouse3x8 | Expansion::SuborMouse24 => {
+                Some(TypingKeyboard::Subor)
+            }
+            _ => None,
+        }
+    }
+
+    /// Subor's mouse of the game in play, if it has one, by its protocol.
+    #[must_use]
+    pub fn subor_mouse(&self) -> Option<zax_nes::input::SuborMouseProtocol> {
+        use zax_nes::input::SuborMouseProtocol;
+        match self.keyboard_expansion()? {
+            Expansion::SuborMouse3x8 => Some(SuborMouseProtocol::Bytes3x8),
+            Expansion::SuborMouse24 => Some(SuborMouseProtocol::Bits24),
+            _ => None,
+        }
+    }
+
+    /// Whether the PC keyboard types on the game's keyboard now: a keyboard game, and the
     /// typing mode on (Scroll Lock switches it).
     #[must_use]
     pub fn keyboard_typing(&self) -> bool {
-        self.keyboard_typing && self.expects_family_keyboard()
+        self.keyboard_typing && self.typing_keyboard().is_some()
     }
 
     /// Switches the typing mode, and says so.
     pub fn toggle_keyboard_typing(&mut self) {
-        if !self.expects_family_keyboard() {
+        if self.typing_keyboard().is_none() {
             return;
         }
         self.keyboard_typing = !self.keyboard_typing;
@@ -56,10 +88,13 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         self.show_notification(&crate::ui::strings::get(key), false);
     }
 
-    /// Plugs the keyboard and the recorder of the game in play, and gives the keyboard the keys
-    /// `keys` (bit `n` for key number `n`, `zax_nes::input::FAMILY_KEYS`).
+    /// Plugs the keyboard, the recorder and the mouse of the game in play, and gives the
+    /// keyboard the keys `keys` (its own numbering: `zax_nes::input::FAMILY_KEYS`, or
+    /// `SuborKey::bits`).
     pub fn drive_keyboard_devices(&mut self, keys: u128) {
-        let (keyboard, recorder) = (self.expects_family_keyboard(), self.expects_data_recorder());
+        let kind = self.typing_keyboard();
+        let recorder = self.expects_data_recorder();
+        let mouse = self.subor_mouse();
         let Some(core) = self
             .session
             .as_mut()
@@ -67,8 +102,15 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         else {
             return;
         };
-        core.plug_keyboard_devices(keyboard, recorder);
-        core.input_ports_mut().set_family_keys(keys);
+        core.plug_keyboard_devices(kind == Some(TypingKeyboard::Family), recorder);
+        let ports = core.input_ports_mut();
+        ports.set_subor_keyboard(kind == Some(TypingKeyboard::Subor));
+        ports.set_subor_mouse(mouse);
+        match kind {
+            Some(TypingKeyboard::Family) => ports.set_family_keys(keys),
+            Some(TypingKeyboard::Subor) => ports.set_subor_keys(keys),
+            None => {}
+        }
     }
 
     /// The folder of the tapes.

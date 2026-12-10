@@ -30,6 +30,9 @@ nesdev wiki "NES 2.0"):
     $18  Barcode Battler  -> barcode_battler   Epoch's reader on the expansion port (Barcode World)
     $20  Data Recorder    -> data_recorder     Nintendo's cassette player (level editors)
     $23  Family BASIC keyboard -> family_keyboard  the keyboard, its Data Recorder behind it
+    $26  Subor keyboard   -> subor_keyboard    a PC keyboard of Subor's learning machines
+    $27  Subor keyboard + mouse (3x8 bits) -> subor_mouse_3x8
+    $28  Subor keyboard + mouse (24 bits)  -> subor_mouse_24
 
 Every other device is left out: the standard controllers ($01) are the default of an image the
 table does not hold, the VS. System ones ($04, $05, $07) are the cabinet's wiring, which
@@ -62,6 +65,9 @@ DEVICES = {
     24: "barcode_battler",
     32: "data_recorder",
     35: "family_keyboard",
+    38: "subor_keyboard",
+    39: "subor_mouse_3x8",
+    40: "subor_mouse_24",
 }
 
 

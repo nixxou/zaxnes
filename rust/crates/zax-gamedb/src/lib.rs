@@ -161,6 +161,12 @@ pub enum Expansion {
     DataRecorder,
     /// Lot KEYBOARDS: the Family BASIC keyboard, its Data Recorder behind it.
     FamilyKeyboard,
+    /// Lot KEYBOARDS: the Subor keyboard (`$26`).
+    SuborKeyboard,
+    /// Lot KEYBOARDS: the Subor keyboard and Subor's mouse in 3 x 8 bits (`$27`).
+    SuborMouse3x8,
+    /// Lot KEYBOARDS: the Subor keyboard and Subor's mouse in 24 bits (`$28`).
+    SuborMouse24,
 }
 
 impl Expansion {

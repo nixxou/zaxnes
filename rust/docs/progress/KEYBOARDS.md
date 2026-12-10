@@ -32,4 +32,8 @@ variant once its protocol is read from the game.
 5. [~] UI: Accessories tab "Keyboard and tape" done; Visualiser device to do.
    Checked headless on Family BASIC V3 (`tests/family_keyboard_probe.rs`, ignored): PRINT 12*3
    gives 36; SAVE "A" on tape, NEW, LOAD, LIST gives the line back (a SAVE takes about 30 s).
-6. [ ] Subor keyboard (+ mouse), PEC-586, Bit-79, Pokkun Moguraa.
+6. [x] Subor keyboard (13 x 8, MesenCE's rules; NintendulatorNRS's grid) and Subor's mouse
+   (24 bits from NintendulatorNRS, 3 x 8 bits from MesenCE), gamedb `$26`-`$28` (51 images),
+   typing as for Family BASIC, the mouse from the Mouse tab. Unit-tested only: no Subor
+   cartridge in the hackset. Leads KB3 (row wrap, keyboard off, extended bit).
+7. [ ] PEC-586, Bit-79, Pokkun Moguraa, Visualiser.

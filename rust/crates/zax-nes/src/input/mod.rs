@@ -13,7 +13,9 @@ pub use zax_core_api::{ControllerPortType, InvalidPort};
 mod battle_box;
 pub use battle_box::{BattleBox, BATTLE_BOX_BYTES};
 mod keyboard;
-pub use keyboard::{FamilyKey, FamilyKeyboard, FAMILY_KEYS};
+pub use keyboard::{FamilyKey, FamilyKeyboard, SuborKey, SuborKeyboard, FAMILY_KEYS, SUBOR_ROWS};
+mod subor_mouse;
+pub use subor_mouse::{SuborMouse, SuborMouseProtocol};
 mod tape;
 pub use tape::{DataRecorder, TapeMark};
 
@@ -234,6 +236,10 @@ pub struct InputPorts {
     family_keyboard: Option<Box<FamilyKeyboard>>,
     /// Lot KEYBOARDS: the Data Recorder on the keyboard's tape jack ([`DataRecorder`]).
     data_recorder: Option<Box<DataRecorder>>,
+    /// Lot KEYBOARDS: the Subor keyboard on the expansion port ([`SuborKeyboard`]).
+    subor_keyboard: Option<Box<SuborKeyboard>>,
+    /// Lot KEYBOARDS: Subor's mouse on the first port, in place of the pad ([`SuborMouse`]).
+    subor_mouse: Option<Box<SuborMouse>>,
     tablet_shift: u32,
     tablet_clock: bool,
     button_box_shift: u32,
@@ -314,6 +320,8 @@ impl InputPorts {
             barcode_battler: None,
             family_keyboard: None,
             data_recorder: None,
+            subor_keyboard: None,
+            subor_mouse: None,
             tablet_shift: 0,
             tablet_clock: false,
             button_box_shift: 0,
@@ -476,6 +484,8 @@ impl InputPorts {
             && self.battle_box.is_none()
             && self.family_keyboard.is_none()
             && self.data_recorder.is_none()
+            && self.subor_keyboard.is_none()
+            && self.subor_mouse.is_none()
         {
             return None;
         }
@@ -488,6 +498,8 @@ impl InputPorts {
             battle_box: self.battle_box.as_deref().cloned(),
             keyboard: self.family_keyboard.as_deref().cloned(),
             tape: self.data_recorder.as_deref().map(DataRecorder::mark),
+            subor_keyboard: self.subor_keyboard.as_deref().cloned(),
+            subor_mouse: self.subor_mouse.as_deref().cloned(),
         })
     }
 
@@ -519,6 +531,51 @@ impl InputPorts {
         }
         if let (Some(recorder), Some(mark)) = (self.data_recorder.as_deref_mut(), snapshot.tape) {
             recorder.restore(mark);
+        }
+        if let (Some(keyboard), Some(state)) =
+            (self.subor_keyboard.as_deref_mut(), snapshot.subor_keyboard)
+        {
+            let keys = keyboard.keys();
+            *keyboard = state;
+            keyboard.set_keys(keys);
+        }
+        if let (Some(mouse), Some(state)) = (self.subor_mouse.as_deref_mut(), snapshot.subor_mouse) {
+            *mouse = state;
+        }
+    }
+
+    /// Plugs the Subor keyboard on the expansion port, or takes it away (lot KEYBOARDS).
+    pub fn set_subor_keyboard(&mut self, plugged: bool) {
+        if plugged != self.subor_keyboard.is_some() {
+            self.subor_keyboard = plugged.then(Box::default);
+        }
+    }
+
+    /// The keys of the Subor keyboard down from now on ([`SuborKey::bits`]).
+    pub fn set_subor_keys(&mut self, down: u128) {
+        if let Some(keyboard) = self.subor_keyboard.as_deref_mut() {
+            keyboard.set_keys(down);
+        }
+    }
+
+    /// Plugs Subor's mouse speaking `protocol` on the first port, or takes it away.
+    pub fn set_subor_mouse(&mut self, protocol: Option<SuborMouseProtocol>) {
+        if protocol != self.subor_mouse.as_deref().map(SuborMouse::protocol) {
+            self.subor_mouse = protocol.map(|protocol| Box::new(SuborMouse::new(protocol)));
+        }
+    }
+
+    /// Whether Subor's mouse is plugged.
+    #[must_use]
+    pub const fn subor_mouse_plugged(&self) -> bool {
+        self.subor_mouse.is_some()
+    }
+
+    /// Moves Subor's mouse by `dx`, `dy` counts, its buttons `buttons` (bit 0 left, bit 1
+    /// right).
+    pub fn move_subor_mouse(&mut self, dx: i32, dy: i32, buttons: u8) {
+        if let Some(mouse) = self.subor_mouse.as_deref_mut() {
+            mouse.add_motion(dx, dy, buttons);
         }
     }
 
@@ -1184,6 +1241,11 @@ impl InputPorts {
         };
         // The pachinko controller, on D1 of `$4016`.
         let pachinko = if port == 0 { self.pachinko_bit() } else { 0 };
+        // Lot KEYBOARDS: Subor's mouse in place of the first pad.
+        let bit = match (port, self.subor_mouse.as_deref_mut()) {
+            (0, Some(mouse)) => mouse.read(),
+            _ => bit,
+        };
         // Lot KEYBOARDS: the Family BASIC keyboard on D1-D4 of `$4017`, the tape on D1 of
         // `$4016`.
         let keyboard = match port {
@@ -1191,10 +1253,12 @@ impl InputPorts {
                 .data_recorder
                 .as_deref()
                 .map_or(0, |recorder| recorder.read(cycle)),
-            _ => self
-                .family_keyboard
-                .as_deref()
-                .map_or(0, FamilyKeyboard::read),
+            _ => {
+                self.family_keyboard
+                    .as_deref()
+                    .map_or(0, FamilyKeyboard::read)
+                    | self.subor_keyboard.as_deref().map_or(0, SuborKeyboard::read)
+            }
         };
         bit | gun | microphone | runner | pachinko | buttons | keyboard | (open_bus & 0xE0)
     }
@@ -1249,6 +1313,12 @@ impl InputPorts {
         }
         if let Some(recorder) = self.data_recorder.as_deref_mut() {
             recorder.write(value, cycle);
+        }
+        if let Some(keyboard) = self.subor_keyboard.as_deref_mut() {
+            keyboard.write(value);
+        }
+        if let Some(mouse) = self.subor_mouse.as_deref_mut() {
+            mouse.write(value);
         }
 
         // A reload armed for this cycle or an earlier one has happened: this write's own level
@@ -1329,6 +1399,8 @@ pub struct ExpansionSnapshot {
     battle_box: Option<BattleBox>,
     keyboard: Option<FamilyKeyboard>,
     tape: Option<TapeMark>,
+    subor_keyboard: Option<SuborKeyboard>,
+    subor_mouse: Option<SuborMouse>,
 }
 
 impl InputPorts {

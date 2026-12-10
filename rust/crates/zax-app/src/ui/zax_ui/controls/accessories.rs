@@ -172,13 +172,19 @@ fn draw_keyboard(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     ui.text_wrapped(strings::get("controls.keyboard.intro"));
     ui.spacing();
     let host = &mut *frame.host;
-    if host.expects_family_keyboard() {
+    if let Some(kind) = host.typing_keyboard() {
         let mut typing = host.keyboard_typing();
         if ui.checkbox(strings::get("controls.keyboard.typing"), &mut typing) {
             host.toggle_keyboard_typing();
         }
         ui.indent();
-        ui.text_disabled(strings::get("controls.keyboard.typing.detail"));
+        ui.text_disabled(strings::get(match kind {
+            crate::emulation::host::TypingKeyboard::Family => "controls.keyboard.typing.detail",
+            crate::emulation::host::TypingKeyboard::Subor => "controls.keyboard.typing.subor",
+        }));
+        if host.subor_mouse().is_some() {
+            ui.text_disabled(strings::get("controls.keyboard.subor_mouse"));
+        }
         ui.unindent();
     } else {
         ui.text_disabled(strings::get("controls.keyboard.no_keyboard"));

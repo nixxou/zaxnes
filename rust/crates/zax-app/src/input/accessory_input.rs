@@ -22,7 +22,9 @@ pub fn drive(
     ports: &mut InputPorts,
 ) {
     ports.set_accessory(accessory);
-    if !matches!(accessory, Accessory::SnesMouse) {
+    // Subor's mouse (lot KEYBOARDS) keeps the pointer's place as the Super NES mouse does.
+    let subor_mouse = ports.subor_mouse_plugged();
+    if !matches!(accessory, Accessory::SnesMouse) && !subor_mouse {
         aimer.release_mouse();
     }
     match accessory {
