@@ -634,3 +634,86 @@ fn nes20db_1_8_reads_its_prg_register_at_6000() {
     core.mmc1_write(0xE000, 0x05);
     assert_eq!(0x20, core.read_memory(0x6000));
 }
+
+/// Drives one rendered line's fetches as the PPU does: per tile the nametable, attribute and
+/// two pattern fetches two dots apart, the sprite phase's two nametable fetches and patterns,
+/// the two prefetched tiles and the two nametable fetches of dots 337 and 339.
+#[allow(dead_code)]
+fn fceux_line(core: &mut zax_nes::NesCore, start: i64) {
+    let cart = core.cartridge_mut().unwrap();
+    let mut dot = start + 1;
+    let mut fetch = |address: u16, dot: &mut i64| {
+        cart.on_ppu_address_bus(address, *dot);
+        *dot += 2;
+    };
+    for _ in 0..32 {
+        fetch(0x2000, &mut dot);
+        fetch(0x23C0, &mut dot);
+        fetch(0x0000, &mut dot);
+        fetch(0x0008, &mut dot);
+    }
+    for _ in 0..8 {
+        fetch(0x2000, &mut dot);
+        fetch(0x2000, &mut dot);
+        fetch(0x1000, &mut dot);
+        fetch(0x1008, &mut dot);
+    }
+    for _ in 0..2 {
+        fetch(0x2000, &mut dot);
+        fetch(0x23C0, &mut dot);
+        fetch(0x0000, &mut dot);
+        fetch(0x0008, &mut dot);
+    }
+    fetch(0x2000, &mut dot);
+    fetch(0x2000, &mut dot);
+}
+
+/// NintendulatorNRS `h_MMC3.cpp`, `MMC3Type::FCEUX` (4.6): one clock per rendered line,
+/// whatever A12 does (here the background and sprites both use `$0xxx` and `$1xxx`), none for
+/// the pre-render line after vertical blank, and the work RAM always on.
+#[cfg(feature = "board-mmc3-clones")]
+#[test]
+fn nes20db_4_6_clocks_once_per_rendered_line() {
+    let mut core = MapperRom::new(4).prg(16).chr(64).submapper(6).load();
+    core.mapper_write(0xC000, 2); // latch 2
+    core.mapper_write(0xC001, 0); // reload
+    core.mapper_write(0xE001, 0); // enable
+    // The pre-render line, after vertical blank: no clock.
+    fceux_line(&mut core, 100_000);
+    // Line 0 reloads to 2, line 1 counts to 1, line 2 to 0: the IRQ.
+    fceux_line(&mut core, 100_341);
+    fceux_line(&mut core, 100_682);
+    assert!(!core.cartridge().unwrap().irq_asserted());
+    fceux_line(&mut core, 101_023);
+    assert!(core.cartridge().unwrap().irq_asserted());
+    // The work RAM is on with $A001 never written.
+    core.mapper_write(0x6000, 0x5A);
+    assert_eq!(0x5A, core.read_memory(0x6000));
+}
+
+/// 4.6 on the real PPU: with rendering on, a latch of 239 reaches 0 on the 240th rendered line
+/// of a frame and a latch of 240 never does — 240 clocks a frame, none on the pre-render line.
+#[cfg(feature = "board-mmc3-clones")]
+#[test]
+fn nes20db_4_6_counts_the_240_rendered_lines_of_a_frame() {
+    let fired = |latch: u8| {
+        let mut core = MapperRom::new(4).prg(16).chr(64).submapper(6).load();
+        core.run_frame(0);
+        core.mapper_write(0x2001, 0x18);
+        core.run_frame(0);
+        core.mapper_write(0xC000, latch);
+        core.mapper_write(0xC001, 0);
+        core.mapper_write(0xE000, 0);
+        core.mapper_write(0xE001, 0);
+        // Settle on a frame boundary, then one whole frame.
+        core.run_frame(0);
+        core.mapper_write(0xE000, 0); // acknowledge whatever the partial frame raised
+        core.mapper_write(0xC001, 0);
+        core.mapper_write(0xE001, 0);
+        core.run_frame(0);
+        core.cartridge().unwrap().irq_asserted()
+    };
+    assert!(fired(200));
+    assert!(fired(239));
+    assert!(!fired(240));
+}

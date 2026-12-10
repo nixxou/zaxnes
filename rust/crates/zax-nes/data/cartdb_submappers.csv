@@ -78,3 +78,4 @@
 1,7,mmc1.rs (Kaiser KS-7058: fixed 32 KiB, header mirroring)
 1,8,mmc1.rs (SFEXPROM: $6000 reads the PRG register)
 602,3,um6578.rs (NintendulatorNRS draws no distinction from 602.0)
+4,6,mmc3_clones.rs (FCEUX-timed MMC3: one clock per rendered line, RAM always on)

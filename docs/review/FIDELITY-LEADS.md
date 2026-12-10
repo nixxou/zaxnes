@@ -2408,6 +2408,13 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   submapper 0 the SOMARI-W and resets on every submapper but 1. No game shows the difference
   (the GK2 *Somari* "does not seem to rely on it"); the board keeps the page's numbering.
   116.3's five games now follow NintendulatorNRS (one per power cycle after the game ran).
+- **NS10** Mapper 4 submapper 6 (FCEUX-timed MMC3): NintendulatorNRS clocks the counter at dot
+  256 of lines 0-239 with rendering on. The board sees fetches, not dots, so it clocks on the
+  line's 32nd attribute fetch (dot 251), five dots early, and finds the pre-render line as the
+  first one after a gap of more than eight lines; a game that turns rendering off for more than
+  eight lines mid-frame loses one clock where FCEUX would not. Checked on the real PPU: 240
+  clocks a frame. *Mega Man Remastered* (Mesen's table had it as mapper 512) plays where 4.0
+  showed garbage.
 - **NS4** Deferred to lot 8 with the LPC10 speech chip: 241.1 (1bpp CHR mode, PPU A13 latch),
   241.2 (PPU-addressed CHR-RAM halves), 177.1 (A13-edge register), 178.2 (the LPC10 itself) and
   163.1 (its ADPCM channel). Their dumps run as the submapper-0 board, without the voice.

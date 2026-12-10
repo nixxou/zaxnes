@@ -2169,6 +2169,15 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         4 if memory.rom().header().is_nes20 && memory.rom().header().submapper == 3 => {
             Board::McAcc(McAcc::new(memory, mapper))
         }
+        // NES20DB step 6: mapper 4 submapper 6, the FCEUX-timed MMC3 of NintendulatorNRS, on its
+        // own board so that the MMC3 proper pays nothing (`Mmc3CloneKind::M4Fceux`).
+        #[cfg(feature = "board-mmc3-clones")]
+        4 if memory.rom().header().is_nes20 && memory.rom().header().submapper == 6 => {
+            Board::IrqBoard(IrqBoard::Mmc3Clone(Box::new(Mmc3Clone::new(
+                memory,
+                Mmc3CloneKind::M4Fceux,
+            ))))
+        }
         4 | 118 => Board::Mmc3(Mmc3::new(memory, mapper)),
         5 => Board::Mmc5(Mmc5::new(memory)),
         7 => Board::AxRom(AxRom::new(memory)),

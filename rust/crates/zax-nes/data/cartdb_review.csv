@@ -17,3 +17,4 @@ D0FD4140,mapper,accept,header 220.0 refused -> database 302.0 ok,Bootleg Singles
 E41F10F9,mapper,accept,header 1.0 no tiles -> database 561.0 ok,Bootleg Singles\Bung Game Doctor\(G072) Olympusの戦い.nes
 EABBB630,mapper,accept,header 245.0 frozen -> database 176.2 ok,Unlicensed China\外星\怪物制造者 1.nes
 F1D40F5B,mapper,accept,header 245.0 frozen -> database 176.2 ok,Unlicensed China\外星\怪物制造者 2.nes
+A2F44AE3,mapper,accept,header 4.0 garbled (Mesen table 512.0) -> database 4.6 plays (frames checked),Homebrew\Hacks\Mega Man series\Mega Man Remastered.nes

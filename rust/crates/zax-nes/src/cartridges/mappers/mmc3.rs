@@ -979,7 +979,7 @@ impl<
     /// non-zero before the clock, or a `$C001` reload pending. A latch of $00 then gives exactly
     /// one IRQ — the pending reload lets the first clock through and nothing lets the next one —
     /// which is §8's criterion.
-    fn clock_irq_counter(&mut self) {
+    pub(crate) fn clock_irq_counter(&mut self) {
         let before = self.irq_counter;
         let reloading = self.irq_reload;
         if before == 0 || reloading {

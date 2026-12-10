@@ -97,6 +97,12 @@ pub enum Mmc3CloneKind {
     /// the 16 KiB PRG base, `$5002` the 8 KiB CHR base, and a CNROM/mirroring latch at
     /// `$8000-$FFFF` (`outer[3]`).
     M260,
+    /// Mapper 4 submapper 6 (lot NES20DB step 6): the "FCEUX" MMC3 of NintendulatorNRS
+    /// (`h_MMC3.cpp`, `MMC3Type::FCEUX`) for dumps that rely on FCEUX's timing: the counter is
+    /// clocked once per rendered line 0-239 at the end of the background fetches rather than by
+    /// A12, and the work RAM is always on. Never from [`Mmc3CloneKind::of`]: the registry picks
+    /// it for 4.6 alone.
+    M4Fceux,
 }
 
 impl Mmc3CloneKind {
@@ -168,6 +174,7 @@ impl Mmc3CloneKind {
             Self::M199 => 199,
             Self::M513 => 513,
             Self::M260 => 260,
+            Self::M4Fceux => 4,
         }
     }
 }
@@ -191,6 +198,10 @@ pub struct Mmc3Clone {
     /// The NES 2.0 submapper, 0 on an iNES 1.0 header (lot NES20DB step 6: 49, 52, 196, 313,
     /// 333).
     sub: u8,
+    /// [`Mmc3CloneKind::M4Fceux`]'s line detector: the PPU clock of the last bus event (saved
+    /// for that kind only); `outer[0]` counts the attribute fetches of the line, `outer[1]` is 1
+    /// after a nametable fetch, `outer[2]` 1 while the next line is the pre-render one.
+    last_fetch: i64,
 }
 
 impl Mmc3Clone {
@@ -203,6 +214,47 @@ impl Mmc3Clone {
             index: 0,
             chr_ram: memory.rom().chr_rom().is_empty(),
             sub: u8::try_from(memory.rom().header().submapper).unwrap_or(0),
+            last_fetch: i64::MIN / 2,
+        }
+    }
+
+    /// [`Mmc3CloneKind::M4Fceux`]: FCEUX clocks the counter "at cycle 256" of every rendered
+    /// line 0-239. The board sees the PPU's fetches, not its dot counter, so it finds the line by
+    /// them: the background fetches of a line come two dots apart with one attribute fetch per
+    /// tile, the 32nd at dot 251, and a gap or two nametable fetches in a row (dots 337/339,
+    /// the sprite phase) ends the count. The 32nd attribute fetch clocks the counter, five dots
+    /// before FCEUX would (FIDELITY-LEADS NS10). The first line after a gap of more than eight
+    /// lines (vertical blank) is the pre-render line, which FCEUX does not count.
+    fn fceux_bus(&mut self, address: u16, clock: i64) {
+        let gap = clock.saturating_sub(self.last_fetch);
+        self.last_fetch = clock;
+        if gap > 341 * 8 {
+            self.outer[2] = 1;
+        }
+        if gap > 2 {
+            self.outer[0] = 0;
+            self.outer[1] = 0;
+        }
+        let address = address & 0x3FFF;
+        if !(0x2000..0x3F00).contains(&address) {
+            self.outer[1] = 0;
+            return;
+        }
+        if address & 0x03FF >= 0x03C0 {
+            self.outer[1] = 0;
+            self.outer[0] = self.outer[0].saturating_add(1);
+            if self.outer[0] == 32 {
+                if self.outer[2] != 0 {
+                    self.outer[2] = 0;
+                } else {
+                    self.mmc3.clock_irq_counter();
+                }
+            }
+        } else {
+            if self.outer[1] != 0 {
+                self.outer[0] = 0;
+            }
+            self.outer[1] = 1;
         }
     }
 
@@ -928,12 +980,18 @@ impl Mapper for Mmc3Clone {
         self.mmc3.save_registers(writer);
         writer.write_raw(&self.outer);
         writer.write_u8(self.index);
+        if self.kind == Mmc3CloneKind::M4Fceux {
+            writer.write_i64(self.last_fetch);
+        }
     }
 
     fn load_registers(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
         self.mmc3.load_registers(reader)?;
         reader.read_into(&mut self.outer)?;
         self.index = reader.read_u8()? & 0x03;
+        if self.kind == Mmc3CloneKind::M4Fceux {
+            self.last_fetch = reader.read_i64()?;
+        }
         self.refresh();
         Ok(())
     }
@@ -965,12 +1023,14 @@ impl Mapper for Mmc3Clone {
     /// Mapper 238's latch answers the whole of `$4020-$7FFF` (`MMC3_238.h:15-16`), so there is no
     /// RAM window there.
     fn prg_ram_enabled(&self) -> bool {
-        !matches!(self.kind, Mmc3CloneKind::M238 | Mmc3CloneKind::M254)
-            && self.mmc3.prg_ram_enabled()
+        self.kind == Mmc3CloneKind::M4Fceux
+            || (!matches!(self.kind, Mmc3CloneKind::M238 | Mmc3CloneKind::M254)
+                && self.mmc3.prg_ram_enabled())
     }
 
     fn prg_ram_writable(&self) -> bool {
-        self.kind != Mmc3CloneKind::M238 && self.mmc3.prg_ram_writable()
+        self.kind == Mmc3CloneKind::M4Fceux
+            || (self.kind != Mmc3CloneKind::M238 && self.mmc3.prg_ram_writable())
     }
 
     fn intercept_cpu_write(
@@ -1128,6 +1188,10 @@ impl Mapper for Mmc3Clone {
     }
 
     fn on_ppu_address_bus(&mut self, memory: &mut CartridgeMemory, address: u16, clock: i64) {
+        if self.kind == Mmc3CloneKind::M4Fceux {
+            self.fceux_bus(address, clock);
+            return;
+        }
         self.mmc3.on_ppu_address_bus(memory, address, clock);
         if self.kind == Mmc3CloneKind::M165 {
             self.latch_165(address);
@@ -1135,6 +1199,10 @@ impl Mapper for Mmc3Clone {
     }
 
     fn ppu_irq_horizon(&self) -> Option<i64> {
+        // The line detector has no horizon of its own: the PPU runs in step with the CPU.
+        if self.kind == Mmc3CloneKind::M4Fceux {
+            return None;
+        }
         self.mmc3.ppu_irq_horizon()
     }
 }
