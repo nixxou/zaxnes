@@ -48,8 +48,31 @@ font on a 2732, "pseudo PAL": Famicom timings, 50 Hz picture, as a Dendy); famic
 - `$C228`: 8 bits read on `$4016` D1 after a `$03`/`$02` strobe (the same latch as a keyboard
   row).
 
+## Confirmed by an emulator's source (2026-12-10)
+
+Furbtendulator (github.com/FurblandChannel/Furbtendulator, GPL-2, a NintendulatorNRS fork,
+read not copied): `c_e_bit79key.cpp`, `plugThruDevice_Bit79.cpp`.
+
+- Keyboard, `$4016` write: a rise of D1 goes back to row 0, a fall of D0 to the first key of
+  the row, a fall of D2 to the next row (10 rows, then the first); D1 is also the tape's
+  output. `$4016` read: D1 = the key at bit `7 - n` of the row for the n-th read (n moves on
+  each read while the row is under 10), D2 = the tape's input. 1 = key down.
+- Its key map confirms the table above, and names the codes: row 0 bits 3/4 = Up/Left, row 9
+  bits 5/7 = Down/Right; the modifiers are row 1 bit 7 right Shift, row 2 bit 4 left Shift,
+  row 4 bit 4 Ctrl, row 5 bit 4 Tab.
+- The machine (a "plug-through" in front of the cartridge), mode register written at
+  `$3800-$3BFF`, 0 at a hard reset:
+  - D1 = 0 (BIOS): CPU `$0000-$1FFF` 8 KiB of RAM (in place of the 2 KiB), `$8000-$BFFF` the
+    cartridge, `$C000-$FFFF` the 16 KiB BIOS; PPU `$0000-$1FFF` the 4 KiB of CHR (offset
+    `$4000` of the 20 KiB file) in both pattern tables; nametables the console's 2 KiB,
+    mirrored by D0 (1 horizontal, 0 vertical). `$3000-$33FF` write: a byte to the printer
+    (busy); `$4017` read D2: printer ready (1), busy clears after one read. `$3C00`: printer
+    control, nothing to do.
+  - D1 = 1 (menu "2"): everything goes to the cartridge, as without the Bit-79. Going there
+    ends the printout (the emulator offers to save it as a text file).
+  - Savestate: the mode, and the 8 KiB of RAM.
+
 ## Open
 
-- How the BIOS hands over to the cartridge (menu "2") and maps its 16 KiB/4 KiB out.
-- The second CHR use (font for both pattern tables?).
-- No emulator source read yet; NintendulatorNRS's Bit-79 build is a binary only.
+- The serial bits the IRQ handler reads (`$3800` D0, `$4017` D1): not in the emulator; perhaps
+  never enabled.
