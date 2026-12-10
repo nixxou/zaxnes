@@ -77,6 +77,9 @@ pub struct Namcot108 {
     nametable_from_chr: bool,
     /// Mapper 154: bit 6 of **any** write to $8000-$FFFF is a one-screen select.
     one_screen_register: bool,
+    /// Mapper 418 (820106-C/821007C, NES20DB step 8, NintendulatorNRS `mapper418.cpp`): 8 KiB
+    /// of CHR-RAM unbanked, R5 D0 the mirroring (horizontal when set).
+    ram_chr_418: bool,
     /// Mapper 112: the select, data and mirroring ports are at $8000, $A000 and $E000 under mask
     /// $E001, and the eight register indices are the 206's rotated by six (MF-UNL-7 step 2).
     ///
@@ -109,6 +112,7 @@ impl Namcot108 {
             chr_a16_from_a12: mapper_number == 88 || mapper_number == 154,
             nametable_from_chr: mapper_number == 95,
             one_screen_register: mapper_number == 154,
+            ram_chr_418: mapper_number == 418,
             #[cfg(feature = "board-112")]
             scrambled_ports: mapper_number == 112,
             #[cfg(feature = "board-193")]
@@ -292,6 +296,11 @@ impl Namcot108 {
         self.banks.map_prg_8k(2, -2);
         self.banks.map_prg_8k(3, -1);
 
+        if self.ram_chr_418 {
+            self.banks.map_chr_8k(0);
+            return;
+        }
+
         if self.chr_2k_windows {
             // Mapper 76: R2 at $0000, R3 at $0800, R4 at $1000, R5 at $1800, each a 2 KiB bank
             // number in its own right (nesdev, "INES Mapper 076").
@@ -355,11 +364,14 @@ impl Mapper for Namcot108 {
         Ok(())
     }
 
-    fn reset(&mut self, _memory: &mut CartridgeMemory) {
+    fn reset(&mut self, memory: &mut CartridgeMemory) {
         self.bank = [0; 8];
         self.bank[7] = 1;
         self.select = 0;
         self.update_banks();
+        if self.ram_chr_418 {
+            memory.set_mirroring(NametableMirroring::Vertical);
+        }
     }
 
     fn nametable_page(&self, table: i32) -> i32 {
@@ -430,6 +442,13 @@ impl Mapper for Namcot108 {
             0x8001 => {
                 self.bank[usize::from(self.select & 0x07)] = value;
                 self.update_banks();
+                if self.ram_chr_418 && self.select & 0x07 == 5 {
+                    memory.set_mirroring(if value & 0x01 != 0 {
+                        NametableMirroring::Horizontal
+                    } else {
+                        NametableMirroring::Vertical
+                    });
+                }
             }
             _ => {}
         }

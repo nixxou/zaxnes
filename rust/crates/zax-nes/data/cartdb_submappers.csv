@@ -93,3 +93,7 @@
 446,3,chip_switch.rs (NintendulatorNRS: fusemap 1 the Irem H3001, 256 KiB menu)
 446,4,chip_switch.rs (NintendulatorNRS: fusemaps 0-3, 6: UNROM, MMC3, FME-7, VRC4, VRC3)
 1,6,fns_2me.rs (Famicom Network System: timer, kanji ROM, adapter RAM, 93C46)
+418,0,namcot108.rs (820106-C/821007C: Namco 108 with CHR-RAM, R5 the mirroring)
+523,0,fk23c.rs (Jncota KT-xxx: 2 KiB CHR banks, header mirroring)
+533,0,misc_n.rs (聖謙 3014)
+553,0,misc_n.rs (聖謙 3013)

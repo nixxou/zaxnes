@@ -896,6 +896,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     416,
     #[cfg(feature = "board-417")]
     417,
+    #[cfg(feature = "board-418")]
+    418,
     #[cfg(feature = "board-420")]
     420,
     #[cfg(feature = "board-421")]
@@ -948,6 +950,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     513,
     #[cfg(feature = "board-514")]
     514,
+    #[cfg(feature = "board-515")]
+    515,
     #[cfg(feature = "board-516")]
     516,
     #[cfg(feature = "board-517")]
@@ -960,6 +964,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     521,
     #[cfg(feature = "board-522")]
     522,
+    #[cfg(feature = "board-523")]
+    523,
     #[cfg(feature = "board-524")]
     524,
     #[cfg(feature = "board-525")]
@@ -976,6 +982,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     530,
     #[cfg(feature = "board-532")]
     532,
+    #[cfg(feature = "board-533")]
+    533,
     #[cfg(feature = "board-534")]
     534,
     #[cfg(feature = "board-536")]
@@ -998,6 +1006,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     551,
     #[cfg(feature = "board-taito-x1")]
     552,
+    #[cfg(feature = "board-553")]
+    553,
     #[cfg(feature = "board-554")]
     554,
     #[cfg(feature = "board-555")]
@@ -2090,6 +2100,9 @@ pub(crate) fn has_bus_conflicts(mapper: i32, header: &InesHeader) -> bool {
         // MAPPERS-P: `mapper_382.c` ANDs the data latch with the PRG byte ("bus conflict").
         #[cfg(feature = "board-382")]
         382 => true,
+        // NES20DB step 8: `mapper533.cpp` `Latch::busConflictAND`.
+        #[cfg(feature = "board-533")]
+        533 => true,
         // MAPPERS-P: `mapper_400.c` ANDs its `$C000-$FFFF` latch with the PRG byte.
         #[cfg(feature = "board-400")]
         400 => true,
@@ -2265,6 +2278,9 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         // `Namcot108`'s own note on why the differences are fields and not `const` parameters.
         #[cfg(feature = "board-namcot108")]
         76 | 88 | 95 | 154 | 206 => Board::Namcot108(Namcot108::new(memory, mapper)),
+        // NES20DB step 8: 418, the Namco 108 with CHR-RAM and R5's mirroring.
+        #[cfg(feature = "board-418")]
+        418 => Board::Namcot108(Namcot108::new(memory, mapper)),
         // MF-UNL-7 step 2: mapper 112, which its page calls "quite similar to iNES Mapper 206 ...
         // however, the registers appears to be scrambled a bit". The scramble is in the **ports
         // and the register order** and nothing else, so it is one `bool` on the board above and
@@ -2862,6 +2878,19 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
             memory,
             MiscKind::of(mapper)?,
         ))),
+        // NES20DB step 8: 515, *Family Noraebang* (`Noraebang`).
+        #[cfg(feature = "board-515")]
+        515 => Board::IrqBoard(IrqBoard::Noraebang(Box::new(super::mappers::Noraebang::new(memory)))),
+        #[cfg(feature = "board-533")]
+        533 => Board::DecodeBoard(DecodeBoard::MiscN(MiscN::new(
+            memory,
+            MiscKind::of(mapper)?,
+        ))),
+        #[cfg(feature = "board-553")]
+        553 => Board::DecodeBoard(DecodeBoard::MiscN(MiscN::new(
+            memory,
+            MiscKind::of(mapper)?,
+        ))),
         #[cfg(feature = "board-514")]
         514 => Board::DecodeBoard(DecodeBoard::MiscN(MiscN::new(
             memory,
@@ -3099,6 +3128,9 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         17 => Board::IrqBoard(IrqBoard::FrontFareast(Box::new(FrontFareast::new(memory, 17)))),
         #[cfg(feature = "board-176")]
         176 => Board::IrqBoard(IrqBoard::Fk23c(Box::new(Fk23c::new(memory)))),
+        // NES20DB step 8: 523, the Jncota KT-xxx (`Fk23c::kt_523`).
+        #[cfg(feature = "board-523")]
+        523 => Board::IrqBoard(IrqBoard::Fk23c(Box::new(Fk23c::new(memory)))),
         #[cfg(feature = "board-39")]
         39 => Board::DecodeBoard(DecodeBoard::LatchMulti(LatchMulti::new(
             memory,

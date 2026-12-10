@@ -726,6 +726,10 @@ const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
             | 17
             // MAPPERS-N: the FK23C raises its IRQ two CPU cycles late (Mesen2 `Fk23C.h`).
             | 176
+            // NES20DB step 8: 523 is the FK23C (`Fk23c::kt_523`), in each of its lists.
+            | 523
+            // NES20DB step 8: 515's YM2413 (`Noraebang`).
+            | 515
             // NES20DB step 6: mapper 234 submapper 1's five-cycle register window.
             | 234
             | 40
@@ -928,6 +932,7 @@ const fn watches_ppu_reads(mapper: i32) -> bool {
             // MAPPERS-P: mapper 272's IRQ counts the rendering's pattern fetches (`IrqP`).
             | 272
             | 176
+            | 523
             | 217
             | 254
             | 165
@@ -1068,6 +1073,7 @@ const fn watches_ppu_bus_without_read(mapper: i32) -> bool {
             // MAPPERS-P: mapper 442 latches PPU A0/A9 on the rise of A13 (`IrqP`).
             | 442
             | 176
+            | 523
             | 217
             | 254
             | 165
@@ -2610,6 +2616,8 @@ mod tests {
             457, 516, 393, 412,
             // MAPPERS-P: 248 and 536 run the boards of 115 and 195 (`registry::board_number`).
             248, 536, 422, 534, 370, 344, 432, 356, 269, 353, 100, 555,
+            // NES20DB step 8: 523 runs the FK23C.
+            523,
             // MAPPERS-P: 471 (an IRQ on every A12 rise), 442 (the 1 bpp latch of PPU A0/A9 on
             // A13's rise), 359 and 540 (A12 IRQ) in `IrqP`; 362 and 398 (the fetched CHR window)
             // in `VrcP`.
@@ -2712,6 +2720,10 @@ mod tests {
         // MAPPERS-P: mapper 417's counter runs whether or not its IRQ is enabled.
         if Cartridge::is_supported(417) {
             expected.extend_from_slice(&[417, 417]);
+        }
+        // NES20DB step 8: mapper 515's YM2413 sample divider (`Noraebang`).
+        if Cartridge::is_supported(515) {
+            expected.extend_from_slice(&[515, 515]);
         }
         // MAPPERS-P: mapper 526's counter runs from power-on (`extcl_cpu_every_cycle_526`).
         if Cartridge::is_supported(526) {

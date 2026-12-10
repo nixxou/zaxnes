@@ -15,6 +15,11 @@
 //!   at `$8000-$FFFF` with the 32 KiB PRG bank, the mirroring (D6) and a CHR mode (D7) in which
 //!   CHR A12 over `$0000-$0FFF` is CIRAM A10 of the last nametable **read** (the background's
 //!   second page of tiles for the screen's other nametable), writes there always reaching page 0;
+//! * 533, NintendulatorNRS `mapper533.cpp` (聖謙 3014, lot NES20DB step 8): a latch over
+//!   `$8000-$FFFF` with AND bus conflicts, D4 the 8 KiB CHR bank, `$E000-$EFFF` reading the ROM's
+//!   high nibble over the latch's high nibble;
+//! * 553, NintendulatorNRS `mapper553.cpp` (聖謙 3013, lot NES20DB step 8): 32 KiB, 8 KiB, the
+//!   header's mirroring, and `$8000-$BFFF` reading `$3A` (its protection);
 //! * 328, `Rt01.h`: the RT-01 test cartridge, one 32 KiB bank and one 8 KiB of CHR, whose reads
 //!   of `$CE80-$CEFF` and `$FE80-$FEFF` return `$F2` with bits 0, 2 and 3 random — here from a
 //!   hash of the CPU cycle, so that a replay reads the same bytes (FIDELITY-LEADS J32).
@@ -38,6 +43,10 @@ pub enum MiscKind {
     M519,
     /// 328, RT-01.
     M328,
+    /// 533, 聖謙 3014.
+    M533,
+    /// 553, 聖謙 3013.
+    M553,
 }
 
 impl MiscKind {
@@ -51,6 +60,8 @@ impl MiscKind {
             514 => Some(Self::M514),
             519 => Some(Self::M519),
             328 => Some(Self::M328),
+            533 => Some(Self::M533),
+            553 => Some(Self::M553),
             _ => None,
         }
     }
@@ -63,6 +74,8 @@ impl MiscKind {
             Self::M514 => 514,
             Self::M519 => 519,
             Self::M328 => 328,
+            Self::M533 => 533,
+            Self::M553 => 553,
         }
     }
 }
@@ -202,9 +215,14 @@ impl MiscN {
             }
             // `Rt01.h` `InitMapper`: PRG page 0 twice, CHR page 0 four times; puNES `mapper_328.c`
             // maps 32 KiB bank 0. The same windows once wrapped by a 16 KiB / 2 KiB image.
-            MiscKind::M328 => {
+            MiscKind::M328 | MiscKind::M553 => {
                 self.banks.map_prg_32k(0);
                 self.banks.map_chr_8k(0);
+                None
+            }
+            MiscKind::M533 => {
+                self.banks.map_prg_32k(0);
+                self.banks.map_chr_8k((r0 & 0x10) >> 4);
                 None
             }
             // `Eh8813A.h` `WriteRegister`: the latched address in `regs[0..2]`, CHR in `regs[2]`.
@@ -234,6 +252,7 @@ impl MiscN {
         match self.kind {
             MiscKind::M518 => self.regs[0] & 0x40 != 0,
             MiscKind::M519 => self.state != 0,
+            MiscKind::M533 | MiscKind::M553 => true,
             MiscKind::M53 | MiscKind::M487 | MiscKind::M328 | MiscKind::M514 => false,
         }
     }
@@ -262,8 +281,10 @@ impl Mapper for MiscN {
         self.regs = [0; 3];
         self.state = 0;
         // `Eh8813A.h` `InitMapper`: "SetMirroringType(MirroringType::Vertical)"; the other three
-        // set theirs from a register of zero, vertical too.
-        memory.set_mirroring(NametableMirroring::Vertical);
+        // set theirs from a register of zero, vertical too. 533 and 553 keep the header's.
+        if !matches!(self.kind, MiscKind::M533 | MiscKind::M553) {
+            memory.set_mirroring(NametableMirroring::Vertical);
+        }
         self.apply(memory);
     }
 
@@ -306,6 +327,13 @@ impl Mapper for MiscN {
                 });
                 Some(0xF2 | (mixed & 0x0D))
             }
+            // `mapper553.cpp` `readProtection`.
+            MiscKind::M553 if address < 0xC000 => Some(0x3A),
+            // `mapper533.cpp` `readLatch`.
+            MiscKind::M533 if (0xE000..=0xEFFF).contains(&address) => self
+                .banks
+                .read_prg(address, rom, &[])
+                .map(|byte| (byte & 0xF0) | (self.regs[0] >> 4)),
             // `Dance2000.h` `ReadRegister`: "(_prgReg & 0x40) ? … GetOpenBus()".
             MiscKind::M518 if self.reads_differ() => None,
             // `Eh8813A.h` `ReadRegister`: "addr = (addr & 0xFFF0) + GetDipSwitches()".
@@ -380,8 +408,8 @@ impl Mapper for MiscN {
 
     fn write_register(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
         match self.kind {
-            // `Rt01.h`: no register.
-            MiscKind::M328 => return,
+            // `Rt01.h`, `mapper553.cpp`: no register.
+            MiscKind::M328 | MiscKind::M553 => return,
             MiscKind::M53 => {
                 if address < 0x6000 {
                     return;
@@ -426,7 +454,9 @@ impl Mapper for MiscN {
                 _ => return,
             },
             // `mapper514.cpp`: `Latch::load(sync, NULL)`, a plain latch over `$8000-$FFFF`.
-            MiscKind::M514 => {
+            // `mapper533.cpp`: the same latch (its AND bus conflict is the core's,
+            // `registry::has_bus_conflicts`).
+            MiscKind::M514 | MiscKind::M533 => {
                 if address < 0x8000 {
                     return;
                 }

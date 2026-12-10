@@ -56,6 +56,10 @@ pub struct Fk23c {
     boot_high: bool,
     /// "Subtype 2, 16384 KiB PRG-ROM, no CHR-ROM: … MMC3 registers $46 and $47 swapped."
     swap_46_47: bool,
+    /// Mapper 523, Jncota KT-xxx (NES20DB step 8, NintendulatorNRS `mapper176.cpp`): each CHR
+    /// register names a 2 KiB bank where the FK23C's names 1 KiB, and the mirroring is the
+    /// header's (`$A000` is not wired).
+    kt_523: bool,
 }
 
 impl Fk23c {
@@ -103,6 +107,7 @@ impl Fk23c {
             has_chr_ram: !memory.chr_ram().is_empty(),
             boot_high: prg == 1024 * 1024 && prg == chr,
             swap_46_47: prg == 16384 * 1024 && chr == 0,
+            kt_523: memory.rom().mapper() == 523,
         }
     }
 
@@ -212,6 +217,10 @@ impl Fk23c {
             let bank = (i32::from(self.cnrom_chr) & inner) | base;
             pages = std::array::from_fn(|slot| (bank << 3) + i32::try_from(slot).unwrap_or(0));
         }
+        if self.kt_523 {
+            // `SetCHR_ROM2(bank, getCHRBank(bank))` for the even windows.
+            pages = std::array::from_fn(|slot| (pages[slot & !1] << 1) | i32::from(slot & 1 != 0));
+        }
         self.chr_ram_windows = 0;
         for (slot, page) in pages.iter().enumerate() {
             let ram = self.has_chr_rom
@@ -227,6 +236,10 @@ impl Fk23c {
 
     /// `UpdateState`, the mirroring half needing the memory.
     fn update(&mut self, memory: &mut CartridgeMemory) {
+        if self.kt_523 {
+            self.refresh();
+            return;
+        }
         let mask = if self.single_screen { 0x03 } else { 0x01 };
         memory.set_mirroring(match self.mirroring & mask {
             0 => NametableMirroring::Vertical,
@@ -293,7 +306,11 @@ impl Mapper for Fk23c {
     banked!();
 
     fn mapper_number(&self) -> i32 {
-        176
+        if self.kt_523 {
+            523
+        } else {
+            176
+        }
     }
 
     fn save_registers(&self, writer: &mut StateWriter) {

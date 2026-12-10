@@ -64,6 +64,8 @@ mod fk23c;
 mod fme7;
 #[cfg(feature = "board-fns")]
 pub(crate) mod fns_2me;
+#[cfg(feature = "board-515")]
+mod noraebang;
 #[cfg(feature = "board-246")]
 mod g0151;
 #[cfg(feature = "board-562")]
@@ -271,6 +273,8 @@ pub use fk23c::Fk23c;
 pub use fme7::Fme7;
 #[cfg(feature = "board-fns")]
 pub use fns_2me::Fns2me;
+#[cfg(feature = "board-515")]
+pub use noraebang::Noraebang;
 #[cfg(feature = "board-246")]
 pub use g0151::G0151;
 #[cfg(feature = "board-huang1")]

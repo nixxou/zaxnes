@@ -4,6 +4,8 @@ use super::Ax5705;
 use super::ChipSwitch;
 #[cfg(feature = "board-fns")]
 use super::Fns2me;
+#[cfg(feature = "board-515")]
+use super::Noraebang;
 #[cfg(feature = "board-266")]
 use super::CityFighter;
 #[cfg(feature = "board-cony")]
@@ -401,6 +403,9 @@ pub enum IrqBoard {
     /// for its 8 KiB of work RAM.
     #[cfg(feature = "board-fns")]
     Fns2me(Box<Fns2me>),
+    /// NES20DB step 8: mapper 515, *Family Noraebang* ([`Noraebang`]), boxed for its YM2413.
+    #[cfg(feature = "board-515")]
+    Noraebang(Box<Noraebang>),
     /// Lot MAPPERS-P's CPU-cycle IRQ boards ([`IrqP`]), boxed for [`IrqBoard::Ax5705`]'s reason.
     #[cfg(feature = "board-irq-p")]
     IrqP(Box<IrqP>),
@@ -501,6 +506,8 @@ macro_rules! inner {
             IrqBoard::ChipSwitch($b) => $body,
             #[cfg(feature = "board-fns")]
             IrqBoard::Fns2me($b) => $body,
+            #[cfg(feature = "board-515")]
+            IrqBoard::Noraebang($b) => $body,
             #[cfg(feature = "board-irq-p")]
             IrqBoard::IrqP($b) => $body,
             #[cfg(feature = "board-vrc-p")]
@@ -994,6 +1001,11 @@ impl Mapper for IrqBoard {
         feature = "board-186",
         feature = "board-fds"
     ))]
+    /// NES20DB step 8: mapper 515's microphone ADC.
+    fn set_microphone(&mut self, heard: bool) {
+        inner!(self, b => b.set_microphone(heard));
+    }
+
     fn expansion_audio_output(&self) -> Option<i32> {
         inner!(self, b => b.expansion_audio_output())
     }

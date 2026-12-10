@@ -18,3 +18,5 @@ E41F10F9,mapper,accept,header 1.0 no tiles -> database 561.0 ok,Bootleg Singles\
 EABBB630,mapper,accept,header 245.0 frozen -> database 176.2 ok,Unlicensed China\外星\怪物制造者 1.nes
 F1D40F5B,mapper,accept,header 245.0 frozen -> database 176.2 ok,Unlicensed China\外星\怪物制造者 2.nes
 A2F44AE3,mapper,accept,header 4.0 garbled (Mesen table 512.0) -> database 4.6 plays (frames checked),Homebrew\Hacks\Mega Man series\Mega Man Remastered.nes
+54215BED,mapper,accept,header 74.0 blank (grey) -> database 523.0 plays (frames checked; NES20DB step 8),Misc KT-1005 封神榜 (Jncota)
+8F4AE8AA,mapper,accept,header 4.0 garbled -> database 418.0 plays (frames checked; NES20DB step 8),Highway Star (Japan) prototype p1

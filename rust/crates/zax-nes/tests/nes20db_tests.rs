@@ -953,3 +953,44 @@ fn nes20db_256_13_unscrambles_its_opcodes() {
     assert_eq!(0x42, run(13));
     assert_eq!(0x41, run(0));
 }
+
+/// `mapper553.cpp` (聖謙 3013): `$8000-$BFFF` reads `$3A`, `$C000-$FFFF` the ROM.
+#[cfg(feature = "board-553")]
+#[test]
+fn nes20db_553_reads_its_protection() {
+    let core = MapperRom::new(553).prg(4).chr(8).load();
+    assert_eq!(0x3A, core.read_memory(0x8100));
+    assert_eq!(0x02, core.read_memory(0xC100));
+}
+
+/// `mapper533.cpp` (聖謙 3014): D4 the 8 KiB CHR bank; `$E000-$EFFF` the ROM's high nibble over
+/// the latch's.
+#[cfg(feature = "board-533")]
+#[test]
+fn nes20db_533_reads_the_latch_nibble() {
+    let mut core = MapperRom::new(533).prg(4).chr(16).prg_bank_all_ones(3).load();
+    core.mapper_write(0x8000, 0x50);
+    assert_eq!(8, core.chr_windows()[0]);
+    assert_eq!(0xF5, core.read_memory(0xE100));
+}
+
+/// `mapper418.cpp`: the Namco 108 with CHR-RAM; R5 D0 the mirroring.
+#[cfg(feature = "board-418")]
+#[test]
+fn nes20db_418_mirrors_on_r5() {
+    use zax_nes::NametableMirroring as M;
+    let mut core = MapperRom::new(418).prg(16).chr(0).load();
+    core.mmc3_bank(5, 0x01);
+    assert_eq!(M::Horizontal, core.mirroring());
+    core.mmc3_bank(6, 0x03);
+    assert_eq!(3, core.prg_windows()[0]);
+}
+
+/// `mapper176.cpp` for 523 (Jncota KT-xxx): a CHR register names a 2 KiB bank.
+#[cfg(feature = "board-523")]
+#[test]
+fn nes20db_523_has_2k_chr_banks() {
+    let mut core = MapperRom::new(523).prg(16).chr(64).load();
+    core.mmc3_bank(2, 0x03);
+    assert_eq!([6, 7], [core.chr_windows()[4], core.chr_windows()[5]]);
+}

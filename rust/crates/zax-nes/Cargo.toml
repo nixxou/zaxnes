@@ -210,6 +210,11 @@ default = [
     "board-342",
     "board-446",
     "board-fns",
+    "board-418",
+    "board-533",
+    "board-553",
+    "board-523",
+    "board-515",
     "board-436",
     "board-256",
     "board-561",
@@ -397,6 +402,11 @@ board-512 = ["board-mmc3-p"]
 board-chip-switch = []
 board-446 = ["board-chip-switch", "board-small-boards"]
 board-fns = []
+board-418 = ["board-namcot108"]
+board-533 = ["board-misc-n"]
+board-553 = ["board-misc-n"]
+board-523 = ["board-176"]
+board-515 = []
 board-351 = ["board-chip-switch"]
 board-556 = ["board-chip-switch"]
 board-369 = ["board-mmc3-p"]
