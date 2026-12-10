@@ -78,7 +78,14 @@ A `.tape` (MesenCE's format) and a raw `.ima` carry no machine. Proposal:
    shows as present.
 4. [x] Power on (a computer with a recognised BIOS: opens it as a game) and Power off (Stop);
    while a computer runs, its floppies go in the drive from the window.
-5. Opening a tape / floppy directly (point 4, once settled).
+5. [x] Opening a floppy (`.ima`, `.img`) or a tape (`.tape`) as a game
+   (`emulation/host/media_open.rs`): the machine is the `systems/<id>` folder it sits in, else
+   (a floppy) an SB-2000 disk by its system's files, else the only machine whose start file is
+   in place (for a tape, Family BASIC before the PEC-586). The machine starts from its recognised
+   BIOS, or for a tape machine from the first game file of its `bios` folder (its cartridge);
+   then the floppy goes in the drive, the tape waits in the tape panel (type `LOAD`, click it).
+   A machine that cannot start says which `bios` folder to fill. The ROM dialog's filters take
+   the three extensions; the library does not list them.
 6. [x] Archives (point 5): any archive's `.ima` / `.img` / `.tape` come with its game
    (`GameContent::media`), listed "(from the archive)" in the floppy and tape panels and the
    Systems window beside the machine's folder ones; a floppy the machine writes to is saved as a

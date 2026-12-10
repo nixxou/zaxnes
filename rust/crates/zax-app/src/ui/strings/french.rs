@@ -2326,6 +2326,9 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     // Lot CONTROLLER, P5: the Controls window.
     ("cmd.ui.show_barcode", "Lecteur de codes-barres…"),
     ("cmd.ui.show_systems", "Systèmes…"),
+    ("systems.start_missing", "{0} ne peut pas démarrer : mettez son BIOS (ou sa cartouche) dans systems/{1}/bios."),
+    ("systems.which_machine", "Pour quelle machine est ce support ? Mettez-le dans le dossier tapes ou floppies de sa machine sous systems, ou installez le BIOS de cette machine."),
+    ("systems.tape_ready", "La cassette est dans le panneau du Data Recorder (Contrôles, clavier) : tapez LOAD, puis cliquez-la pour la lire."),
     ("systems.title", "Systèmes"),
     ("systems.intro", "Les machines qui demandent un BIOS, des cassettes ou des disquettes. Mettez les fichiers de chacune dans son dossier sous systems : le BIOS dans bios, les cassettes dans tapes, les images de disquette (.ima, .img) dans floppies. Une image de disque ou une cassette Study Box trouve aussi son BIOS à côté d'elle."),
     ("systems.refresh", "Actualiser"),

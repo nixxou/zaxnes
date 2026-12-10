@@ -2337,6 +2337,9 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     // Lot CONTROLLER, P5: the Controls window.
     ("cmd.ui.show_barcode", "Barcode reader…"),
     ("cmd.ui.show_systems", "Systems…"),
+    ("systems.start_missing", "{0} cannot start: put its BIOS (or its cartridge) in systems/{1}/bios."),
+    ("systems.which_machine", "Which machine is this medium for? Put it in the tapes or floppies folder of its machine under systems, or put that machine's BIOS in place."),
+    ("systems.tape_ready", "The tape is in the Data Recorder panel (Controls, keyboard): type LOAD, then click it to play."),
     ("systems.title", "Systems"),
     ("systems.intro", "The machines that need a BIOS, tapes or floppies. Put each one's files in its folder under systems: a BIOS in bios, tapes in tapes, floppy images (.ima, .img) in floppies. A disk image or a Study Box tape also finds its BIOS beside it."),
     ("systems.refresh", "Refresh"),

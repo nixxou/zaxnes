@@ -241,6 +241,14 @@ fn draw_keyboard_and_tape(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFram
             outcome = Some(host.stop_tape());
         }
     }
+    if let Some(path) = host.opened_tape().map(std::path::Path::to_path_buf) {
+        let name = path
+            .file_name()
+            .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+        if ui.selectable(format!("{name}##openedtape")) {
+            outcome = Some(host.play_tape(&path).map(|()| None));
+        }
+    }
     for name in host.archive_tapes() {
         if ui.selectable(format!(
             "{name} {}##ziptape{name}",

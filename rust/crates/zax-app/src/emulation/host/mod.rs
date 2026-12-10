@@ -12,6 +12,7 @@ mod bk2_movies;
 pub mod cheats;
 mod commands;
 mod floppies;
+mod media_open;
 mod game_options;
 mod game_ports;
 mod games;
@@ -270,6 +271,10 @@ pub struct EmulationHost<C: GameCatalog, V: GameView = NoView> {
     floppy_path: Option<std::path::PathBuf>,
     /// Lot SYSTEMS: the floppies and tapes of the archive the game in play came from.
     archive_media: Vec<crate::emulation::rom_file::PackedFile>,
+    /// Lot SYSTEMS: a floppy or tape opened as a game, waiting for its machine to start.
+    pending_medium: Option<media_open::PendingMedium>,
+    /// Lot SYSTEMS: a tape opened as a game, offered in the tape panel.
+    opened_tape: Option<std::path::PathBuf>,
     /// The resolved tiles of the "3dh" profiles, kept between runs (AMD-062 REQ-PROF-082).
     tile_cache: TileCacheStore,
     session: Option<GameSession>,
@@ -525,6 +530,8 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             keyboard_typing: true,
             floppy_path: None,
             archive_media: Vec::new(),
+            pending_medium: None,
+            opened_tape: None,
             battle_box: BatteryRamStore::for_battle_box(),
             battle_box_saved: None,
             tile_cache: TileCacheStore::new(tile_cache),

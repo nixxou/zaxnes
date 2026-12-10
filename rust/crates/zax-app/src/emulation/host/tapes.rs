@@ -147,6 +147,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
     /// keyboard the keys `keys` (its own numbering: `zax_nes::input::FAMILY_KEYS`, or
     /// `SuborKey::bits`).
     pub fn drive_keyboard_devices(&mut self, keys: u128) {
+        self.apply_pending_medium();
         let kind = self.typing_keyboard();
         let recorder = self.tape_wiring();
         let mouse = self.subor_mouse();

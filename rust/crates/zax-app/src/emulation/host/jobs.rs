@@ -253,6 +253,10 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         if self.loading || rom_path.is_empty() {
             return;
         }
+        // Lot SYSTEMS: a floppy or a tape starts its machine and follows it.
+        if self.open_medium(rom_path) {
+            return;
+        }
         // An archive is read now, once: a profile in it wins over the one chosen for the ROM
         // (owner request), and the launch takes what was read.
         if rom_file::is_archive(Path::new(rom_path)) {
