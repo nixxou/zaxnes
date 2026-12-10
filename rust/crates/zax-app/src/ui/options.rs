@@ -484,7 +484,7 @@ pub enum TabEntry {
 /// The settings the window leaves out although they are user settings: the last browsed folder
 /// and the window rectangle are state, and the menu music no longer exists (AMD-024
 /// REQ-PUB-005).
-pub const EXCLUDED: [SettingId; 31] = [
+pub const EXCLUDED: [SettingId; 33] = [
     SettingId::UiLastBrowseDir,
     // Lot HD-PACK: the HD pack in 3D is not drawn yet; its row comes with it.
     SettingId::VideoHdPack3d,
@@ -528,6 +528,9 @@ pub const EXCLUDED: [SettingId; 31] = [
     // their own.
     SettingId::UiKeyLayout,
     SettingId::UiShortcuts,
+    // Lot BARCODE: the barcode camera, in the Controls window's Accessories tab.
+    SettingId::InputBarcodeCamera,
+    SettingId::InputBarcodeCameraDevice,
 ];
 
 /// The five curvature settings, in the order AMD-043 §6 and AMD-046 §3 give them: the three

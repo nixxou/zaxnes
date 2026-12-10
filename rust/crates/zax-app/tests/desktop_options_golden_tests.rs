@@ -136,6 +136,9 @@ fn ro_1_the_excluded_list_is_unchanged() {
             // Owner request, 2026-11-29: RetroArch's layout always, the shortcuts' window.
             SettingId::UiKeyLayout,
             SettingId::UiShortcuts,
+            // Lot BARCODE: the barcode camera, the Controls window's Accessories tab.
+            SettingId::InputBarcodeCamera,
+            SettingId::InputBarcodeCameraDevice,
         ],
         options::EXCLUDED
     );

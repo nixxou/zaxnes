@@ -440,6 +440,21 @@ pub struct GameContext {
     pub typing: bool,
     /// The game's mat is the Pokkun Moguraa (read as the Family Trainer's side A).
     pub moguraa: bool,
+    /// Lot UM6578: the game's gun is City Patrolman's (the Zapper of port 2, its shot off the
+    /// screen the reload).
+    pub city_patrolman: bool,
+    /// A mouse the PC mouse moves as the Super NES mouse, beside the pads: Subor's (lot
+    /// KEYBOARDS) or the UM6578's PS/2 one (lot UM6578).
+    pub other_mouse: Option<OtherMouse>,
+}
+
+/// A mouse of [`GameContext::other_mouse`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OtherMouse {
+    /// Subor's mouse, beside its keyboard.
+    Subor,
+    /// The UM6578's PS/2 mouse (or the serial mouse of its keyboard unit).
+    Ps2,
 }
 
 /// A barcode reader of a game (lot BARCODE).
@@ -1889,9 +1904,27 @@ pub fn mouse(bindings: &InputBindings, game: &GameContext, mouse: &MouseView) ->
             }
         }
     }
-    if game.snes_mouse {
+    if game.snes_mouse || game.other_mouse.is_some() {
         // `ZapperAimer::mouse_motion`: the RawInput device in that mode, else the pointer,
-        // with its left and right buttons as they are.
+        // with its left and right buttons as they are. Subor's and the UM6578's mice take the
+        // same motion (`sample_zappers`).
+        let (motion_key, left_key, right_key) = match game.other_mouse.filter(|_| !game.snes_mouse) {
+            Some(OtherMouse::Subor) => (
+                "assign.motion.subor_mouse",
+                "assign.subor_mouse.left",
+                "assign.subor_mouse.right",
+            ),
+            Some(OtherMouse::Ps2) => (
+                "assign.motion.ps2_mouse",
+                "assign.ps2_mouse.left",
+                "assign.ps2_mouse.right",
+            ),
+            None => (
+                "assign.motion.snes_mouse",
+                "assign.snes_mouse.left",
+                "assign.snes_mouse.right",
+            ),
+        };
         let config = bindings.zapper(ZapperSlot::Mouse);
         let mode = if config.mode == AimMode::Raw {
             AimMode::Raw
@@ -1899,10 +1932,10 @@ pub fn mouse(bindings: &InputBindings, game: &GameContext, mouse: &MouseView) ->
             AimMode::System
         };
         if mouse.aims(mode, &config.raw_device) {
-            motion(&mut lines, "assign.motion.snes_mouse", ZapperSlot::Mouse);
+            motion(&mut lines, motion_key, ZapperSlot::Mouse);
             for (button, key, part) in [
-                (MOUSE_LEFT, "assign.snes_mouse.left", Part::MouseLeft),
-                (MOUSE_RIGHT, "assign.snes_mouse.right", Part::MouseRight),
+                (MOUSE_LEFT, left_key, Part::MouseLeft),
+                (MOUSE_RIGHT, right_key, Part::MouseRight),
             ] {
                 lines.add(
                     mouse_control(button),

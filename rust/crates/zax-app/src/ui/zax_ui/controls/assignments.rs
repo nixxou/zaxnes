@@ -278,6 +278,14 @@ fn game_context(frame: &mut UiFrame<'_>) -> GameContext {
         keyboard: host.typing_keyboard(),
         typing: host.keyboard_typing(),
         moguraa: host.expects_moguraa(),
+        city_patrolman: host.expects_city_patrolman(),
+        other_mouse: if host.um6578_ps2().is_some() {
+            Some(assignment_view::OtherMouse::Ps2)
+        } else if host.subor_mouse().is_some() {
+            Some(assignment_view::OtherMouse::Subor)
+        } else {
+            None
+        },
         barcode: if host.expects_barcode_battler() {
             Some(BarcodeReader::Battler)
         } else if host.reads_barcodes() {
@@ -2114,6 +2122,21 @@ pub(crate) fn draw_console(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
                 {
                     strings::get("assign.slot.bandai")
                 }
+                // Lot UM6578: City Patrolman's gun.
+                assignment_view::ConsoleGroup::Accessory(ZapperSlot::Main)
+                    if game.city_patrolman =>
+                {
+                    strings::get("assign.slot.city_patrolman")
+                }
+                // The mice the PC mouse moves beside the pads.
+                assignment_view::ConsoleGroup::Accessory(ZapperSlot::Mouse)
+                    if !game.snes_mouse && game.other_mouse.is_some() =>
+                {
+                    strings::get(match game.other_mouse {
+                        Some(assignment_view::OtherMouse::Subor) => "assign.console.subor_mouse",
+                        _ => "assign.console.ps2_mouse",
+                    })
+                }
                 assignment_view::ConsoleGroup::Accessory(ZapperSlot::Mouse)
                     if game.tablet && !game.snes_mouse =>
                 {
@@ -2381,12 +2404,23 @@ fn console_picture(group: ConsoleGroup, game: &GameContext) -> Option<(Vec<Spot>
                     Shape::Rect(14.0, 26.0),
                     true,
                 ),
-                action_spot(
-                    ZapperAction::Offscreen,
-                    [190.0, -60.0],
-                    Shape::Circle(12.0),
-                    false,
-                ),
+                if game.city_patrolman {
+                    // City Patrolman's reload: the shot off the screen (FIDELITY-LEADS UM5).
+                    part_spot(
+                        Part::Action(ZapperAction::Offscreen),
+                        text("assign.part.reload"),
+                        [190.0, -60.0],
+                        Shape::Circle(12.0),
+                        false,
+                    )
+                } else {
+                    action_spot(
+                        ZapperAction::Offscreen,
+                        [190.0, -60.0],
+                        Shape::Circle(12.0),
+                        false,
+                    )
+                },
                 part_spot(
                     Part::Aim,
                     text("assign.part.aim"),
@@ -3214,6 +3248,29 @@ fn gallery_device(rank: u8) -> Option<(GameContext, ConsoleGroup)> {
                 ..mat(true, false)
             },
             ConsoleGroup::Accessory(ZapperSlot::Mat),
+        ),
+        // Lot UM6578: City Patrolman's gun, the PS/2 mouse, the PS/2 keyboard.
+        22 => (
+            GameContext {
+                city_patrolman: true,
+                ..zapper
+            },
+            ConsoleGroup::Accessory(ZapperSlot::Main),
+        ),
+        23 => (
+            GameContext {
+                other_mouse: Some(assignment_view::OtherMouse::Ps2),
+                ..game
+            },
+            ConsoleGroup::Accessory(ZapperSlot::Mouse),
+        ),
+        24 => (
+            GameContext {
+                keyboard: Some(crate::emulation::host::TypingKeyboard::Um6578),
+                other_mouse: Some(assignment_view::OtherMouse::Ps2),
+                ..game
+            },
+            ConsoleGroup::Keyboard,
         ),
         _ => return None,
     })
