@@ -1636,14 +1636,14 @@ impl Colours {
 }
 
 /// NES20DB step 7b: the 0RGB of a pixel of the VT colour frame `vt` at screen `x`, `y`, when it
-/// holds a 12-bit colour.
-fn vt_colour(vt: Option<&[u16]>, x: Option<usize>, y: Option<usize>) -> Option<u32> {
+/// holds a colour of the chip's own.
+fn vt_colour(vt: Option<&[u32]>, x: Option<usize>, y: Option<usize>) -> Option<u32> {
     let (x, y) = (x?, y?);
     if x >= 256 || y >= 240 {
         return None;
     }
     let entry = *vt?.get(y * 256 + x)?;
-    (entry & zax_nes::ppu::VT_COLOR != 0).then(|| zax_nes::ppu::vt03_rgb(entry & 0x0FFF))
+    (entry & zax_nes::ppu::VT_COLOR != 0).then_some(entry & 0x00FF_FFFF)
 }
 
 /// An RGB colour as 0RGB.

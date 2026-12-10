@@ -35,7 +35,7 @@ mod vt;
 pub use ppu_bus_access::PpuBusAccess;
 pub use tile_buffer::TileBuffer;
 #[cfg(any(feature = "board-256", feature = "board-436"))]
-pub use vt::{vt03_nearest_index, vt03_rgb, VT_COLOR};
+pub use vt::{vt03_nearest_index, vt03_rgb, vt32_rgb, VtChip, VT_COLOR};
 
 use crate::cartridges::{AnyBoard, BoardKind, Cartridge, ChrFetch};
 use crate::wide::WideExtension;

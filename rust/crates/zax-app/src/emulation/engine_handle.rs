@@ -597,10 +597,10 @@ impl EngineHandle {
     }
 
     /// NES20DB step 7b: the VT chip's colour frame of the frame just drawn, 256 x 240 entries
-    /// (`zax_nes::ppu::VT_COLOR` with a 12-bit colour, a NES colour index otherwise); `None` but
+    /// (`zax_nes::ppu::VT_COLOR` with an RGB colour, a NES colour index otherwise); `None` but
     /// for a VT game that drew a 12-bit colour.
     #[must_use]
-    pub fn vt_colors(&self) -> Option<&[u16]> {
+    pub fn vt_colors(&self) -> Option<&[u32]> {
         self.zaxnes().and_then(|core| core.ppu().vt_frame())
     }
 

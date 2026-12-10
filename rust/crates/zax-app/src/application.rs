@@ -4212,11 +4212,11 @@ fn colour_picture(
     }
 }
 
-/// NES20DB step 7b: the 2D picture of a VT game that drew 12-bit colours (`COLCOMP`), into
+/// NES20DB step 7b: the 2D picture of a VT game that drew its own colours (`COLCOMP`), into
 /// `state.picture_rgb`: those pixels from the chip's colour frame, the others from the palette
 /// with their emphasis. It replaces the composite decoder's picture, which reads colour indices
 /// and cannot carry the chip's colours.
-fn vt_picture(state: &mut RunState, width: usize, colors: &[u16]) {
+fn vt_picture(state: &mut RunState, width: usize, colors: &[u32]) {
     use zax_engine3d::palette::{nes_color, nes_color_emphasized};
     let rows = state.picture_height;
     if width < 256 || rows < 240 || state.picture.len() < width * rows || colors.len() < 256 * 240
@@ -4236,7 +4236,7 @@ fn vt_picture(state: &mut RunState, width: usize, colors: &[u16]) {
                 _ => 0,
             };
             let rgb = if entry & zax_nes::ppu::VT_COLOR != 0 {
-                let packed = zax_nes::ppu::vt03_rgb(entry & 0x0FFF);
+                let packed = entry & 0x00FF_FFFF;
                 zax_engine3d::palette::Rgb24::new(
                     ((packed >> 16) & 0xFF) as u8,
                     ((packed >> 8) & 0xFF) as u8,

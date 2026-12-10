@@ -1109,7 +1109,10 @@ fn nes20db_256_vt_ppu_draws_2_4_bpp_and_12_bit_colour() {
     let shown = pixel(&mut core, 0x82);
     let twelve = (0x2A << 6) + 0x16;
     let frame = core.ppu().vt_frame().expect("a 12-bit frame");
-    assert_eq!(zax_nes::ppu::VT_COLOR | twelve, frame[100 * 256 + 90]);
+    assert_eq!(
+        zax_nes::ppu::VT_COLOR | zax_nes::ppu::vt03_rgb(twelve),
+        frame[100 * 256 + 90]
+    );
     assert_eq!(zax_nes::ppu::vt03_nearest_index(twelve), shown);
     // The sprite: 2 bpp, 4 bpp (`SP16EN`, planes 2-3 in bits 5-6), 16 pixels wide (`PIX16EN`,
     // the high set the right half).

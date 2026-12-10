@@ -2073,7 +2073,7 @@ impl GameSession {
     /// NES20DB step 7b: the VT chip's colour frame of the picture [`GameSession::copy_nes_picture`]
     /// copies, `None` for a kept picture (its colours are the index picture's then).
     #[must_use]
-    pub fn nes_vt_colors(&self) -> Option<&[u16]> {
+    pub fn nes_vt_colors(&self) -> Option<&[u32]> {
         if self.shows_kept_picture() {
             None
         } else {

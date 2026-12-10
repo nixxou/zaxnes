@@ -567,8 +567,19 @@ impl NesBus {
         );
         // NES20DB step 7b: a `OneBus` board's PPU is the VT chip's.
         #[cfg(any(feature = "board-256", feature = "board-436"))]
-        self.ppu
-            .set_vt(cartridge.as_ref().is_some_and(Cartridge::is_one_bus));
+        self.ppu.set_vt(
+            cartridge
+                .as_ref()
+                .filter(|cartridge| cartridge.is_one_bus())
+                .map(|cartridge| {
+                    let header = cartridge.rom().header();
+                    if header.console_type == 3 && header.byte13 & 0x0F == 9 {
+                        crate::ppu::VtChip::Vt32
+                    } else {
+                        crate::ppu::VtChip::Vt03
+                    }
+                }),
+        );
         self.cartridge = cartridge;
     }
 

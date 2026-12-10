@@ -31,9 +31,26 @@ use crate::state::{InvalidState, StateReader, StateWriter};
 /// tiles from 16, room for the fine scroll.
 const TILE_LINE: usize = 16 + 256 + 16;
 
-/// In [`Ppu2C02::vt_frame`], the flag of a 12-bit VT03 colour (the low 12 bits); without it the
-/// entry is a NES colour index.
-pub const VT_COLOR: u16 = 0x8000;
+/// In [`Ppu2C02::vt_frame`], the flag of a colour of the chip's own (the low 24 bits, `0xRRGGBB`);
+/// without it the entry is a NES colour index.
+pub const VT_COLOR: u32 = 0x0100_0000;
+
+/// Which V.R. Technology chip draws: the VT02/VT03/VT09's NTSC-decoded 12-bit colours, or the
+/// VT32's RGB 4-4-4 ones (NES 2.0 extended console type 9).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum VtChip {
+    #[default]
+    Vt03,
+    Vt32,
+}
+
+/// The RGB (`0x00RRGGBB`) of a VT32 12-bit colour: D0-D3 red, D4-D7 green, D8-D11 blue
+/// (`GFX.cpp`'s VT32 palette, without its optional bluish-cast correction).
+#[must_use]
+pub fn vt32_rgb(color: u16) -> u32 {
+    let channel = |shift: u16| u32::from((color >> shift) & 0x0F) * 0xFF / 0x0F;
+    (channel(0) << 16) | (channel(4) << 8) | channel(8)
+}
 
 /// A sprite of the line: up to 16 pixel codes, its attribute and X.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -61,7 +78,11 @@ pub(crate) struct VtState {
     /// The sprite pattern addresses of the line, for the board's view of the bus.
     sprite_patterns: [u16; 8],
     /// The frame of colours ([`VT_COLOR`]), and whether this frame and the last one drew one.
-    colors: Vec<u16>,
+    colors: Vec<u32>,
+    /// The chip, and its 4096 12-bit colours decoded once: `(VT_COLOR | rgb, nearest index)`,
+    /// `(0, 0)` until first drawn.
+    chip: VtChip,
+    decoded: Vec<(u32, u8)>,
     used: bool,
     shown_used: bool,
     /// A VT03 NTSC transfer to `$2007` is running ([`Ppu2C02::set_vt_dma_quirk`]); never saved,
@@ -85,6 +106,8 @@ impl VtState {
             sprite_zero_hit_pending: false,
             sprite_patterns: [0; 8],
             colors: vec![0; super::SCREEN_WIDTH * super::SCREEN_HEIGHT],
+            chip: VtChip::Vt03,
+            decoded: vec![(0, 0); 4096],
             used: false,
             shown_used: false,
             dma_quirk: false,
@@ -272,7 +295,11 @@ const NES_RGB: [u32; 64] = [
 /// The NES colour index nearest to a VT03 12-bit colour (squared RGB distance).
 #[must_use]
 pub fn vt03_nearest_index(color: u16) -> u8 {
-    let rgb = vt03_rgb(color);
+    nearest_index(vt03_rgb(color))
+}
+
+/// The NES colour index nearest to an RGB colour (squared distance).
+fn nearest_index(rgb: u32) -> u8 {
     let part = |value: u32, shift: u32| i32::try_from((value >> shift) & 0xFF).unwrap_or(0);
     let mut best = (i32::MAX, 0x0F);
     for (index, nes) in NES_RGB.iter().enumerate() {
@@ -289,15 +316,19 @@ pub fn vt03_nearest_index(color: u16) -> u8 {
 
 impl Ppu2C02 {
     /// Turns the VT PPU on (a `OneBus` game) or off; called when a cartridge is attached.
-    pub fn set_vt(&mut self, on: bool) {
-        self.vt = on.then(|| Box::new(VtState::new()));
+    pub fn set_vt(&mut self, chip: Option<VtChip>) {
+        self.vt = chip.map(|chip| {
+            let mut state = Box::new(VtState::new());
+            state.chip = chip;
+            state
+        });
     }
 
     /// The frame of colours of the last frame, when it drew a VT03 12-bit colour: each entry the
     /// NES colour index, or [`VT_COLOR`] with the 12-bit colour ([`vt03_rgb`]). `None` for a
     /// frame the index frame shows exactly.
     #[must_use]
-    pub fn vt_frame(&self) -> Option<&[u16]> {
+    pub fn vt_frame(&self) -> Option<&[u32]> {
         self.vt
             .as_deref()
             .filter(|state| state.shown_used)
@@ -370,13 +401,16 @@ impl Ppu2C02 {
     pub(super) fn vt_write_data<K: BoardKind>(&mut self, value: u8, cart: Cart<'_, '_, K>) {
         let address = self.v & 0x3FFF;
         if address >= 0x3F00 {
+            let colcomp = Self::vt_mode(cart) & COLCOMP != 0;
             if let Some(state) = self.vt.as_deref_mut() {
                 let mut index = usize::from(address & 0xFF);
                 if state.dma_quirk {
                     index = index.wrapping_sub(1) & 0xFF;
                 }
                 state.palette[index] = value;
-                if index & 0x63 == 0 {
+                // The VT32 in COLCOMP keeps the two halves apart (`PPU_OneBus::IntWrite`).
+                let mirrors = !(state.chip == VtChip::Vt32 && colcomp);
+                if index & 0x63 == 0 && mirrors {
                     state.palette[index ^ 0x10] = value;
                 }
             }
@@ -746,10 +780,18 @@ impl Ppu2C02 {
                 & 0x0FFF;
             let twelve = twelve & (0x0FC0 | u16::from(gray));
             state.used = true;
-            (vt03_nearest_index(twelve), VT_COLOR | twelve)
+            let decoded = &mut state.decoded[usize::from(twelve)];
+            if decoded.0 == 0 {
+                let rgb = match state.chip {
+                    VtChip::Vt03 => vt03_rgb(twelve),
+                    VtChip::Vt32 => vt32_rgb(twelve),
+                };
+                *decoded = (VT_COLOR | rgb, nearest_index(rgb));
+            }
+            (decoded.1, decoded.0)
         } else {
             let nes = state.palette[index] & gray;
-            (nes, u16::from(nes))
+            (nes, u32::from(nes))
         };
         #[allow(clippy::cast_sign_loss)] // A visible line.
         let at = self.scanline as usize * super::SCREEN_WIDTH + x;
