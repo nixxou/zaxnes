@@ -13,11 +13,14 @@ pub use zax_core_api::{ControllerPortType, InvalidPort};
 mod battle_box;
 pub use battle_box::{BattleBox, BATTLE_BOX_BYTES};
 mod keyboard;
-pub use keyboard::{FamilyKey, FamilyKeyboard, SuborKey, SuborKeyboard, FAMILY_KEYS, SUBOR_ROWS};
+pub use keyboard::{
+    FamilyKey, FamilyKeyboard, SerialKeyboard, SerialKeyboardKind, SuborKey, SuborKeyboard,
+    FAMILY_KEYS, SUBOR_ROWS,
+};
 mod subor_mouse;
 pub use subor_mouse::{SuborMouse, SuborMouseProtocol};
 mod tape;
-pub use tape::{DataRecorder, TapeMark};
+pub use tape::{DataRecorder, TapeMark, TapeWiring};
 
 /// What the Data Recorder does, for the host (lot KEYBOARDS).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -236,10 +239,13 @@ pub struct InputPorts {
     family_keyboard: Option<Box<FamilyKeyboard>>,
     /// Lot KEYBOARDS: the Data Recorder on the keyboard's tape jack ([`DataRecorder`]).
     data_recorder: Option<Box<DataRecorder>>,
+    data_recorder_wiring: Option<TapeWiring>,
     /// Lot KEYBOARDS: the Subor keyboard on the expansion port ([`SuborKeyboard`]).
     subor_keyboard: Option<Box<SuborKeyboard>>,
     /// Lot KEYBOARDS: Subor's mouse on the first port, in place of the pad ([`SuborMouse`]).
     subor_mouse: Option<Box<SuborMouse>>,
+    /// Lot KEYBOARDS: the Bit-79's or the PEC-586's keyboard ([`SerialKeyboard`]), and which.
+    serial_keyboard: Option<(SerialKeyboardKind, Box<SerialKeyboard>)>,
     tablet_shift: u32,
     tablet_clock: bool,
     button_box_shift: u32,
@@ -320,8 +326,10 @@ impl InputPorts {
             barcode_battler: None,
             family_keyboard: None,
             data_recorder: None,
+            data_recorder_wiring: None,
             subor_keyboard: None,
             subor_mouse: None,
+            serial_keyboard: None,
             tablet_shift: 0,
             tablet_clock: false,
             button_box_shift: 0,
@@ -486,6 +494,7 @@ impl InputPorts {
             && self.data_recorder.is_none()
             && self.subor_keyboard.is_none()
             && self.subor_mouse.is_none()
+            && self.serial_keyboard.is_none()
         {
             return None;
         }
@@ -500,6 +509,10 @@ impl InputPorts {
             tape: self.data_recorder.as_deref().map(DataRecorder::mark),
             subor_keyboard: self.subor_keyboard.as_deref().cloned(),
             subor_mouse: self.subor_mouse.as_deref().cloned(),
+            serial_keyboard: self
+                .serial_keyboard
+                .as_ref()
+                .map(|(_, keyboard)| (**keyboard).clone()),
         })
     }
 
@@ -517,7 +530,8 @@ impl InputPorts {
             self.turbo_position = position;
             self.turbo_last_write = last;
         }
-        if let (Some(battle_box), Some(state)) = (self.battle_box.as_deref_mut(), snapshot.battle_box)
+        if let (Some(battle_box), Some(state)) =
+            (self.battle_box.as_deref_mut(), snapshot.battle_box)
         {
             *battle_box = state;
         }
@@ -539,8 +553,30 @@ impl InputPorts {
             *keyboard = state;
             keyboard.set_keys(keys);
         }
-        if let (Some(mouse), Some(state)) = (self.subor_mouse.as_deref_mut(), snapshot.subor_mouse) {
+        if let (Some(mouse), Some(state)) = (self.subor_mouse.as_deref_mut(), snapshot.subor_mouse)
+        {
             *mouse = state;
+        }
+        if let (Some((_, keyboard)), Some(state)) =
+            (self.serial_keyboard.as_mut(), snapshot.serial_keyboard)
+        {
+            let keys = keyboard.keys();
+            **keyboard = state;
+            keyboard.set_keys(keys);
+        }
+    }
+
+    /// Plugs the Bit-79's or the PEC-586's keyboard, or takes it away (lot KEYBOARDS).
+    pub fn set_serial_keyboard(&mut self, kind: Option<SerialKeyboardKind>) {
+        if kind != self.serial_keyboard.as_ref().map(|(own, _)| *own) {
+            self.serial_keyboard = kind.map(|kind| (kind, Box::new(SerialKeyboard::new(kind))));
+        }
+    }
+
+    /// The keys of that keyboard down from now on, bit `row * 8 + n`.
+    pub fn set_serial_keys(&mut self, down: u128) {
+        if let Some((_, keyboard)) = self.serial_keyboard.as_mut() {
+            keyboard.set_keys(down);
         }
     }
 
@@ -600,14 +636,18 @@ impl InputPorts {
         }
     }
 
-    /// Plugs the Data Recorder for a console of `clocks_per_cycle` master clocks a CPU cycle, or
-    /// takes it away (lot KEYBOARDS).
-    pub fn set_data_recorder(&mut self, clocks_per_cycle: Option<u32>) {
-        match clocks_per_cycle {
-            Some(clocks) if self.data_recorder.is_none() => {
-                self.data_recorder = Some(Box::new(DataRecorder::new(clocks)));
+    /// Plugs a tape player on the lines `wiring`, for a console of `clocks_per_cycle` master
+    /// clocks a CPU cycle, or takes it away (lot KEYBOARDS).
+    pub fn set_data_recorder(&mut self, plugged: Option<(u32, TapeWiring)>) {
+        match plugged {
+            Some((clocks, wiring)) if self.data_recorder_wiring.is_none_or(|own| own != wiring) => {
+                self.data_recorder = Some(Box::new(DataRecorder::wired(clocks, wiring)));
+                self.data_recorder_wiring = Some(wiring);
             }
-            None => self.data_recorder = None,
+            None => {
+                self.data_recorder = None;
+                self.data_recorder_wiring = None;
+            }
             Some(_) => {}
         }
     }
@@ -1248,18 +1288,27 @@ impl InputPorts {
         };
         // Lot KEYBOARDS: the Family BASIC keyboard on D1-D4 of `$4017`, the tape on D1 of
         // `$4016`.
-        let keyboard = match port {
-            0 => self
-                .data_recorder
-                .as_deref()
-                .map_or(0, |recorder| recorder.read(cycle)),
-            _ => {
-                self.family_keyboard
-                    .as_deref()
-                    .map_or(0, FamilyKeyboard::read)
-                    | self.subor_keyboard.as_deref().map_or(0, SuborKeyboard::read)
-            }
+        let serial = match (port, self.serial_keyboard.as_mut()) {
+            (0, Some((SerialKeyboardKind::Bit79, keyboard)))
+            | (1, Some((SerialKeyboardKind::Pec586, keyboard))) => keyboard.read(),
+            _ => 0,
         };
+        let keyboard = serial
+            | match port {
+                0 => self
+                    .data_recorder
+                    .as_deref()
+                    .map_or(0, |recorder| recorder.read(cycle)),
+                _ => {
+                    self.family_keyboard
+                        .as_deref()
+                        .map_or(0, FamilyKeyboard::read)
+                        | self
+                            .subor_keyboard
+                            .as_deref()
+                            .map_or(0, SuborKeyboard::read)
+                }
+            };
         bit | gun | microphone | runner | pachinko | buttons | keyboard | (open_bus & 0xE0)
     }
 
@@ -1319,6 +1368,9 @@ impl InputPorts {
         }
         if let Some(mouse) = self.subor_mouse.as_deref_mut() {
             mouse.write(value);
+        }
+        if let Some((_, keyboard)) = self.serial_keyboard.as_mut() {
+            keyboard.write(value);
         }
 
         // A reload armed for this cycle or an earlier one has happened: this write's own level
@@ -1401,6 +1453,7 @@ pub struct ExpansionSnapshot {
     tape: Option<TapeMark>,
     subor_keyboard: Option<SuborKeyboard>,
     subor_mouse: Option<SuborMouse>,
+    serial_keyboard: Option<SerialKeyboard>,
 }
 
 impl InputPorts {

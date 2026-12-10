@@ -31,11 +31,24 @@ struct Recording {
     start: i64,
 }
 
+/// Which lines a tape player is on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TapeWiring {
+    /// Nintendo's Data Recorder behind the Family BASIC keyboard: out D0 of the `$4016`
+    /// writes, in `$4016` D1 while D2 of the last write is set (MesenCE).
+    Family,
+    /// The Bit-79's: out D1, in `$4016` D2 (NintendulatorNRS).
+    Bit79,
+    /// The Dongda PEC-586's: out D1, in `$4016` D1 and D2 (NintendulatorNRS).
+    Pec586,
+}
+
 /// The Data Recorder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DataRecorder {
     /// The master clocks of one CPU cycle (12 NTSC, 16 PAL, 15 Dendy).
     clocks_per_cycle: u64,
+    wiring: TapeWiring,
     /// D2 of the last `$4016` write.
     enabled: bool,
     playback: Option<Playback>,
@@ -53,8 +66,15 @@ impl DataRecorder {
     /// A recorder with no tape, for a console of `clocks_per_cycle` master clocks a CPU cycle.
     #[must_use]
     pub const fn new(clocks_per_cycle: u32) -> Self {
+        Self::wired(clocks_per_cycle, TapeWiring::Family)
+    }
+
+    /// A player with no tape on the lines `wiring`.
+    #[must_use]
+    pub const fn wired(clocks_per_cycle: u32, wiring: TapeWiring) -> Self {
         Self {
             clocks_per_cycle: clocks_per_cycle as u64,
+            wiring,
             enabled: false,
             playback: None,
             recording: None,
@@ -153,14 +173,22 @@ impl DataRecorder {
     /// A `$4016` write on CPU cycle `cycle`. MesenCE records the new level for the time
     /// before the write; here that time keeps the level it had (lead KB2).
     pub fn write(&mut self, value: u8, cycle: i64) {
-        self.enabled = value & 0x04 != 0;
+        self.enabled = match self.wiring {
+            TapeWiring::Family => value & 0x04 != 0,
+            TapeWiring::Bit79 | TapeWiring::Pec586 => true,
+        };
         self.fill_to(cycle);
+        let out = match self.wiring {
+            TapeWiring::Family => 0x01,
+            TapeWiring::Bit79 | TapeWiring::Pec586 => 0x02,
+        };
         if let Some(recording) = self.recording.as_mut() {
-            recording.level = value & 0x01 != 0;
+            recording.level = value & out != 0;
         }
     }
 
-    /// What it answers on `$4016` on CPU cycle `cycle`: the tape's sample on D1.
+    /// What it answers on `$4016` on CPU cycle `cycle`: the tape's sample, on the wiring's
+    /// line.
     #[must_use]
     pub fn read(&self, cycle: i64) -> u8 {
         let Some(playback) = &self.playback else {
@@ -173,7 +201,14 @@ impl DataRecorder {
         usize::try_from(at / 8)
             .ok()
             .and_then(|byte| playback.samples.get(byte))
-            .map_or(0, |byte| ((byte >> (at % 8)) & 1) << 1)
+            .map_or(0, |byte| {
+                let level = (byte >> (at % 8)) & 1;
+                match self.wiring {
+                    TapeWiring::Family => level << 1,
+                    TapeWiring::Bit79 => level << 2,
+                    TapeWiring::Pec586 => level * 0x06,
+                }
+            })
     }
 
     /// Where the recorder is, for the run-ahead.

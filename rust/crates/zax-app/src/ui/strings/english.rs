@@ -2745,6 +2745,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("controls.keyboard.typing", "The PC keyboard types on the game's keyboard (Scroll Lock)"),
     ("controls.keyboard.typing.detail", "While it types, the keyboard plays no player and runs no shortcut. Letters follow what the keys print; GRPH = left Alt, KANA = right Alt, STOP = Pause or End, CLR HOME = Home, DEL = Backspace, the JIS symbols right of P, L and 0."),
     ("controls.keyboard.typing.subor", "The Subor keyboard is a PC keyboard: every key is its own (letters as they print, the keypad, F1 to F12)."),
+    ("controls.keyboard.typing.pc", "This keyboard is laid out as a PC's: each key types its own (letters as they print, the keypad, F1 to F12)."),
     ("controls.keyboard.subor_mouse", "Subor's mouse is set in the Mouse tab, as the Super NES mouse."),
     ("controls.keyboard.no_keyboard", "The game in play has no keyboard."),
     ("controls.keyboard.tape", "Data Recorder"),

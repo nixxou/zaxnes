@@ -161,6 +161,8 @@ pub enum Expansion {
     DataRecorder,
     /// Lot KEYBOARDS: the Family BASIC keyboard, its Data Recorder behind it.
     FamilyKeyboard,
+    /// Lot KEYBOARDS: the Dongda PEC-586 keyboard (`$24`), with its tape.
+    Pec586Keyboard,
     /// Lot KEYBOARDS: the Subor keyboard (`$26`).
     SuborKeyboard,
     /// Lot KEYBOARDS: the Subor keyboard and Subor's mouse in 3 x 8 bits (`$27`).

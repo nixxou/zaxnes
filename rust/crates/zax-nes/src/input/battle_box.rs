@@ -51,7 +51,10 @@ impl BattleBox {
     /// Its content, words little-endian.
     #[must_use]
     pub fn data(&self) -> Vec<u8> {
-        self.words.iter().flat_map(|word| word.to_le_bytes()).collect()
+        self.words
+            .iter()
+            .flat_map(|word| word.to_le_bytes())
+            .collect()
     }
 
     fn slot(&self) -> usize {

@@ -32,7 +32,7 @@ fn family_basic_answers_a_typed_line() {
     let mut core = NesCore::new();
     let image = std::fs::read(&rom).unwrap();
     let _ = core.load_rom(&image, "Family BASIC.nes");
-    core.plug_keyboard_devices(true, true);
+    core.plug_keyboard_devices(true, Some(zax_nes::input::TapeWiring::Family));
     for _ in 0..240 {
         core.run_frame(0);
     }

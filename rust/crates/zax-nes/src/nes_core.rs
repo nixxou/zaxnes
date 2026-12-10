@@ -1654,11 +1654,15 @@ impl NesCore {
 
     /// Lot KEYBOARDS: plugs the Family BASIC keyboard and the Data Recorder (alone, or behind
     /// the keyboard), or takes them away.
-    pub fn plug_keyboard_devices(&mut self, keyboard: bool, recorder: bool) {
+    pub fn plug_keyboard_devices(
+        &mut self,
+        keyboard: bool,
+        recorder: Option<crate::input::TapeWiring>,
+    ) {
         let clocks = crate::fidplus::MasterClock::of(self.region()).per_cpu_cycle;
         let ports = self.bus.input_mut();
         ports.set_family_keyboard(keyboard);
-        ports.set_data_recorder(recorder.then_some(u32::from(clocks)));
+        ports.set_data_recorder(recorder.map(|wiring| (u32::from(clocks), wiring)));
     }
 
     /// Lot KEYBOARDS: plays the tape `samples` in the Data Recorder; `false` without one.

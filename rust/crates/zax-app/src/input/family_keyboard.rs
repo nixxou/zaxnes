@@ -260,11 +260,100 @@ pub fn subor_key(key: Key) -> Option<SuborKey> {
         .map(|(_, subor)| *subor)
 }
 
+/// The rows of the serial keyboards, bit 0 to 7, as NintendulatorNRS maps the PC's keys
+/// (`c_e_keyboard_dongda.cpp`, `c_e_keyboard_bit.cpp`; a letter is matched by what the key
+/// prints). `None`: no key there.
+type SerialRow = [Option<Key>; 8];
+
+/// The Dongda PEC-586's 13 rows.
+#[rustfmt::skip]
+const PEC586_ROWS: [SerialRow; 13] = {
+    use Key as K;
+    [
+        [Some(K::Escape), Some(K::Space), Some(K::AltLeft), Some(K::CapsLock), Some(K::ControlLeft), Some(K::GraveAccent), Some(K::Tab), Some(K::ShiftLeft)],
+        [Some(K::F6), Some(K::F7), Some(K::F5), Some(K::F4), Some(K::F8), Some(K::F2), Some(K::F1), Some(K::F3)],
+        [Some(K::Equal), Some(K::Keypad0), Some(K::Period), Some(K::A), Some(K::Enter), Some(K::Number1), Some(K::Q), Some(K::Z)],
+        [None, Some(K::Keypad3), Some(K::Keypad6), Some(K::S), Some(K::Keypad9), Some(K::Number2), Some(K::W), Some(K::X)],
+        [Some(K::Slash), Some(K::Keypad2), Some(K::Keypad5), Some(K::D), Some(K::Keypad8), Some(K::Number3), Some(K::E), Some(K::C)],
+        [Some(K::Pause), Some(K::Keypad1), Some(K::Keypad4), Some(K::F), Some(K::Keypad7), Some(K::Number4), Some(K::R), Some(K::V)],
+        [Some(K::Backspace), Some(K::BackSlash), Some(K::KeypadEnter), Some(K::G), Some(K::RightBracket), Some(K::Number5), Some(K::T), Some(K::B)],
+        [Some(K::Number9), Some(K::Period), Some(K::L), Some(K::K), Some(K::O), Some(K::Number8), Some(K::I), Some(K::Comma)],
+        [Some(K::Number0), Some(K::Slash), Some(K::Semicolon), Some(K::J), Some(K::P), Some(K::Number7), Some(K::U), Some(K::M)],
+        [Some(K::Minus), Some(K::Minus), Some(K::Apostrophe), Some(K::H), Some(K::LeftBracket), Some(K::Number6), Some(K::Y), Some(K::N)],
+        [Some(K::F11), Some(K::F12), Some(K::F10), None, Some(K::Minus), Some(K::F9), None, None],
+        [Some(K::Up), Some(K::Right), Some(K::Down), Some(K::PageDown), Some(K::Left), Some(K::KeypadMultiply), Some(K::KeypadSubtract), Some(K::KeypadAdd)],
+        [Some(K::Insert), Some(K::Keypad1), Some(K::PageUp), Some(K::Home), Some(K::Delete), Some(K::End), Some(K::KeypadDivide), Some(K::NumLock)],
+    ]
+};
+
+/// The Bit-79's 10 rows.
+#[rustfmt::skip]
+pub const BIT79_ROWS: [SerialRow; 10] = {
+    use Key as K;
+    [
+        [None, Some(K::Space), None, Some(K::Up), Some(K::Left), None, None, None],
+        [Some(K::Comma), Some(K::Period), None, None, None, Some(K::Slash), None, Some(K::ShiftRight)],
+        [Some(K::M), Some(K::N), Some(K::X), Some(K::Z), Some(K::ShiftLeft), Some(K::B), Some(K::V), Some(K::C)],
+        [Some(K::K), Some(K::L), None, None, None, Some(K::Semicolon), Some(K::Apostrophe), Some(K::Enter)],
+        [Some(K::J), Some(K::H), Some(K::S), Some(K::A), Some(K::ControlLeft), Some(K::G), Some(K::F), Some(K::D)],
+        [Some(K::U), Some(K::Y), Some(K::W), Some(K::Q), Some(K::Tab), Some(K::T), Some(K::R), Some(K::E)],
+        [Some(K::I), Some(K::O), None, None, None, Some(K::P), Some(K::LeftBracket), Some(K::RightBracket)],
+        [Some(K::Number7), Some(K::Number6), Some(K::Number2), Some(K::Number1), Some(K::GraveAccent), Some(K::Number5), Some(K::Number4), Some(K::Number3)],
+        [Some(K::Number8), Some(K::Number9), None, None, None, Some(K::Number0), Some(K::Minus), Some(K::Equal)],
+        [Some(K::Backspace), Some(K::BackSlash), None, None, None, Some(K::Down), None, Some(K::Right)],
+    ]
+};
+
+/// Whether the PC key `pc`, held, is the key `wanted` of a serial keyboard's grid: a letter by
+/// what it prints, every other key by its place.
+fn same_key(pc: Key, wanted: Key) -> bool {
+    // The grid names a letter by its QWERTY place: its key code is the letter's ASCII.
+    let own = u8::try_from(wanted as i32)
+        .ok()
+        .filter(u8::is_ascii_uppercase)
+        .map(char::from);
+    match (pc.printed_letter(), own) {
+        (Some(letter), Some(own)) => letter.eq_ignore_ascii_case(&own),
+        (None, None) => pc == wanted,
+        _ => false,
+    }
+}
+
+/// The bits of a serial keyboard's grid `rows` the PC keys held make.
+pub fn serial_keys_down(rows: &[SerialRow], keyboard: &dyn KeyboardDevice) -> u128 {
+    let held: Vec<Key> = Key::ALL
+        .iter()
+        .copied()
+        .filter(|key| keyboard.is_down(*key as i32))
+        .collect();
+    let mut down = 0;
+    for (row, keys) in rows.iter().enumerate() {
+        for (bit, key) in keys.iter().enumerate() {
+            if let Some(key) = key {
+                // The right Shift and Control are the left ones.
+                let also = match key {
+                    Key::ShiftLeft => Some(Key::ShiftRight),
+                    Key::ControlLeft => Some(Key::ControlRight),
+                    _ => None,
+                };
+                if held
+                    .iter()
+                    .any(|pc| same_key(*pc, *key) || Some(*pc) == also)
+                {
+                    down |= 1_u128 << (row * 8 + bit);
+                }
+            }
+        }
+    }
+    down
+}
+
 /// The keys of the keyboard `kind` the PC keys held make, in that keyboard's numbering.
 #[must_use]
 pub fn keys_down_of(kind: TypingKeyboard, keyboard: &dyn KeyboardDevice) -> u128 {
     match kind {
         TypingKeyboard::Family => keys_down(keyboard),
+        TypingKeyboard::Pec586 => serial_keys_down(&PEC586_ROWS, keyboard),
         TypingKeyboard::Subor => Key::ALL
             .iter()
             .filter(|key| keyboard.is_down(**key as i32))
@@ -276,6 +365,27 @@ pub fn keys_down_of(kind: TypingKeyboard, keyboard: &dyn KeyboardDevice) -> u128
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A keyboard with the keys `down` held.
+    struct Held(Vec<Key>);
+
+    impl KeyboardDevice for Held {
+        fn is_down(&self, key_code: i32) -> bool {
+            self.0.iter().any(|key| *key as i32 == key_code)
+        }
+
+        fn collect_held_keys(&self, keys: &mut Vec<i32>) {
+            keys.extend(self.0.iter().map(|key| *key as i32));
+        }
+    }
+
+    #[test]
+    fn the_pec586_grid_finds_a_letter_and_both_shifts() {
+        let held = Held(vec![Key::A, Key::ShiftRight]);
+        let down = keys_down_of(TypingKeyboard::Pec586, &held);
+        // A (row 2, bit 3) and Shift (row 0, bit 7).
+        assert_eq!((1 << (2 * 8 + 3)) | (1 << 7), down);
+    }
 
     #[test]
     fn every_subor_key_has_a_pc_key() {

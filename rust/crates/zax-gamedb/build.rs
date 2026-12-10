@@ -266,6 +266,7 @@ fn expansions(source: &Path, code: &mut String) -> std::io::Result<()> {
             "barcode_battler" => "BarcodeBattler",
             "data_recorder" => "DataRecorder",
             "family_keyboard" => "FamilyKeyboard",
+            "pec586_keyboard" => "Pec586Keyboard",
             "subor_keyboard" => "SuborKeyboard",
             "subor_mouse_3x8" => "SuborMouse3x8",
             "subor_mouse_24" => "SuborMouse24",

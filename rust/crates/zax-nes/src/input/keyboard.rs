@@ -235,6 +235,86 @@ impl SuborKeyboard {
     }
 }
 
+/// Lot KEYBOARDS: the keyboards read one key at a time, the Bit-79's and the Dongda PEC-586's
+/// (NintendulatorNRS `c_e_keyboard_bit.cpp`, `c_e_keyboard_dongda.cpp`, read not copied). A
+/// `$4016` write: a rise of D1 goes back to row 0, a fall of D0 back to the first key of the
+/// row, a fall of D2 to the next row. Each read answers the next key of the row on D1, 1 for a
+/// key down, the row's bit 7 first.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SerialKeyboard {
+    /// The keys down, bit `row * 8 + n` for bit `n` of the row.
+    down: u128,
+    rows: u8,
+    row: u8,
+    key: u8,
+    last: u8,
+}
+
+/// Which serial keyboard.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SerialKeyboardKind {
+    /// The Bit-79's: 10 rows, read on `$4016`.
+    Bit79,
+    /// The Dongda PEC-586's: 13 rows, read on `$4017`.
+    Pec586,
+}
+
+impl SerialKeyboard {
+    /// The keyboard `kind`, no key down.
+    #[must_use]
+    pub const fn new(kind: SerialKeyboardKind) -> Self {
+        Self {
+            down: 0,
+            rows: match kind {
+                SerialKeyboardKind::Bit79 => 10,
+                SerialKeyboardKind::Pec586 => 13,
+            },
+            row: 0,
+            key: 0,
+            last: 0,
+        }
+    }
+
+    /// The keys down from now on, bit `row * 8 + n`.
+    pub fn set_keys(&mut self, down: u128) {
+        self.down = down;
+    }
+
+    /// The keys down.
+    #[must_use]
+    pub const fn keys(&self) -> u128 {
+        self.down
+    }
+
+    /// A `$4016` write.
+    pub fn write(&mut self, value: u8) {
+        if self.last & 0x02 == 0 && value & 0x02 != 0 {
+            self.row = 0;
+        }
+        if self.last & 0x01 != 0 && value & 0x01 == 0 {
+            self.key = 0;
+        }
+        if self.last & 0x04 != 0 && value & 0x04 == 0 {
+            self.row = (self.row + 1) % self.rows;
+        }
+        self.last = value;
+    }
+
+    /// A read of its port: D1 the next key of the row.
+    pub fn read(&mut self) -> u8 {
+        if self.row >= self.rows {
+            return 0;
+        }
+        let bit = u32::from(self.row) * 8 + u32::from(7 - self.key);
+        self.key = (self.key + 1) & 7;
+        if (self.down >> bit) & 1 != 0 {
+            0x02
+        } else {
+            0
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -269,6 +349,25 @@ mod tests {
             .enumerate()
             .all(|(index, answer)| index == 11 || index == 19 || *answer == 0x1E));
         assert_eq!(2, SuborKey::Space.bits().count_ones());
+    }
+
+    #[test]
+    fn a_serial_keyboard_sends_a_row_bit_7_first() {
+        let mut keyboard = SerialKeyboard::new(SerialKeyboardKind::Bit79);
+        // Row 2, bit 3 (the Bit-79's Z).
+        keyboard.set_keys(1 << (2 * 8 + 3));
+        keyboard.write(0x00);
+        keyboard.write(0x02); // D1 rises: row 0
+        let mut rows = Vec::new();
+        for _ in 0..10 {
+            keyboard.write(0x03);
+            keyboard.write(0x02); // D0 falls: first key
+            let row = (0..8).fold(0_u8, |row, _| (row << 1) | (keyboard.read() >> 1));
+            rows.push(row);
+            keyboard.write(0x06);
+            keyboard.write(0x02); // D2 falls: next row
+        }
+        assert_eq!(vec![0, 0, 0x08, 0, 0, 0, 0, 0, 0, 0], rows);
     }
 
     #[test]

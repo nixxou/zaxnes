@@ -2734,6 +2734,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("controls.keyboard.typing", "Le clavier du PC tape sur le clavier du jeu (Arrêt défil.)"),
     ("controls.keyboard.typing.detail", "Pendant la frappe, le clavier ne joue aucun joueur et ne lance aucun raccourci. Les lettres suivent ce qu'imprime la touche ; GRPH = Alt gauche, KANA = Alt droit, STOP = Pause ou Fin, CLR HOME = Origine, DEL = Retour arrière, les symboles JIS à droite de P, L et 0."),
     ("controls.keyboard.typing.subor", "Le clavier Subor est un clavier de PC : chaque touche est la sienne (les lettres comme elles s'impriment, le pavé numérique, F1 à F12)."),
+    ("controls.keyboard.typing.pc", "Ce clavier est disposé comme celui d'un PC : chaque touche tape la sienne (les lettres comme elles s'impriment, le pavé numérique, F1 à F12)."),
     ("controls.keyboard.subor_mouse", "La souris Subor se règle dans l'onglet Souris, comme la souris Super NES."),
     ("controls.keyboard.no_keyboard", "Le jeu en cours n'a pas de clavier."),
     ("controls.keyboard.tape", "Data Recorder"),

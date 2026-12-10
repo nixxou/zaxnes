@@ -36,4 +36,7 @@ variant once its protocol is read from the game.
    (24 bits from NintendulatorNRS, 3 x 8 bits from MesenCE), gamedb `$26`-`$28` (51 images),
    typing as for Family BASIC, the mouse from the Mouse tab. Unit-tested only: no Subor
    cartridge in the hackset. Leads KB3 (row wrap, keyboard off, extended bit).
-7. [ ] PEC-586, Bit-79, Pokkun Moguraa, Visualiser.
+7. [x] Dongda PEC-586 keyboard (serial, 13 rows, `$4017` D1; NintendulatorNRS) and its tape
+   (out D1, in `$4016` D1+D2), gamedb `$24` (4 images; Golden Key 442 and PEC-9588 164 run,
+   Sonic REC-9388 needs mapper 440). One `SerialKeyboard` serves the Bit-79 too. Unit-tested.
+8. [ ] Bit-79 machine (BIOS in front of the cartridge), Pokkun Moguraa, Visualiser.

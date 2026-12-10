@@ -331,6 +331,7 @@ pub fn resolve(inputs: &PortInputs) -> PortPlan {
             | Expansion::BarcodeBattler
             | Expansion::DataRecorder
             | Expansion::FamilyKeyboard
+            | Expansion::Pec586Keyboard
             | Expansion::SuborKeyboard
             | Expansion::SuborMouse3x8
             | Expansion::SuborMouse24 => {

@@ -19,6 +19,8 @@ pub enum TypingKeyboard {
     Family,
     /// The Subor keyboard.
     Subor,
+    /// The Dongda PEC-586 keyboard.
+    Pec586,
 }
 
 impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
@@ -38,10 +40,17 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
     /// made for the Data Recorder alone (Excitebike, Wrecking Crew, Mach Rider...).
     #[must_use]
     pub fn expects_data_recorder(&self) -> bool {
-        matches!(
-            self.keyboard_expansion(),
-            Some(Expansion::FamilyKeyboard | Expansion::DataRecorder)
-        )
+        self.tape_wiring().is_some()
+    }
+
+    /// The lines of the game's tape player.
+    fn tape_wiring(&self) -> Option<zax_nes::input::TapeWiring> {
+        use zax_nes::input::TapeWiring;
+        match self.keyboard_expansion()? {
+            Expansion::FamilyKeyboard | Expansion::DataRecorder => Some(TapeWiring::Family),
+            Expansion::Pec586Keyboard => Some(TapeWiring::Pec586),
+            _ => None,
+        }
     }
 
     /// The keyboard of the game in play, if it has one.
@@ -52,6 +61,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             Expansion::SuborKeyboard | Expansion::SuborMouse3x8 | Expansion::SuborMouse24 => {
                 Some(TypingKeyboard::Subor)
             }
+            Expansion::Pec586Keyboard => Some(TypingKeyboard::Pec586),
             _ => None,
         }
     }
@@ -93,7 +103,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
     /// `SuborKey::bits`).
     pub fn drive_keyboard_devices(&mut self, keys: u128) {
         let kind = self.typing_keyboard();
-        let recorder = self.expects_data_recorder();
+        let recorder = self.tape_wiring();
         let mouse = self.subor_mouse();
         let Some(core) = self
             .session
@@ -106,9 +116,14 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         let ports = core.input_ports_mut();
         ports.set_subor_keyboard(kind == Some(TypingKeyboard::Subor));
         ports.set_subor_mouse(mouse);
+        ports.set_serial_keyboard(
+            (kind == Some(TypingKeyboard::Pec586))
+                .then_some(zax_nes::input::SerialKeyboardKind::Pec586),
+        );
         match kind {
             Some(TypingKeyboard::Family) => ports.set_family_keys(keys),
             Some(TypingKeyboard::Subor) => ports.set_subor_keys(keys),
+            Some(TypingKeyboard::Pec586) => ports.set_serial_keys(keys),
             None => {}
         }
     }
