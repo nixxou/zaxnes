@@ -357,7 +357,23 @@ pub fn corrected_header(header: &InesHeader, image: &[u8], crc: u32) -> Option<C
 /// and for which running the database's number was **measured** better than the header's (the
 /// NES20DB bench: the header's board does not start the game, the database's does). Only these
 /// cross a mapper mismatch, a NES 2.0 header included. Sorted by data CRC; filled by lot 4.
-static RENUMBERED: &[u32] = &[];
+static RENUMBERED: &[u32] = &[
+    0x0A98_08AE,
+    0x22BD_0F66,
+    0x2CA9_BF7F,
+    0x345E_E51A,
+    0x5F69_3117,
+    0x86B8_C3FF,
+    0x8980_D0E8,
+    0x8CDF_2309,
+    0x9927_6583,
+    0x99B1_B822,
+    0xA663_9A15,
+    0xD0FD_4140,
+    0xE41F_10F9,
+    0xEABB_B630,
+    0xF1D4_0F5B,
+];
 
 fn is_renumbered(crc: u32) -> bool {
     RENUMBERED.binary_search(&crc).is_ok()

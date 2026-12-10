@@ -1,0 +1,19 @@
+# Lot NES20DB: the nes20db changes tools/cartdb_merge.py takes only on evidence, one line per
+# change. field: mapper (also in cartdb::RENUMBERED), sub, ram, region. decision: accept or reject.
+# evidence: the NES20DB bench verdicts under the file's header -> under the database's.
+crc,field,decision,evidence,title
+0A9808AE,mapper,accept,header 168.0 frozen -> database 514.0 ok,Unlicensed China\小霸王\卡拉 OK.nes
+22BD0F66,mapper,accept,header 66.0 frozen -> database 140.0 ok,Homebrew\Translations\English\Bio-Warrior Dan꞉ The Inkliezar Battle.nes
+2CA9BF7F,mapper,accept,header 4.0 no tiles -> database 199.0 ok,Unlicensed China\外星\湯姆歷險記.nes
+345EE51A,mapper,accept,header 4.0 frozen -> database 245.0 ok,Unlicensed China\外星\勇者斗恶龙 - Dragon Quest VII.nes
+5F693117,mapper,accept,header 168.0 frozen -> database 518.0 ok,Unlicensed China\小霸王\中英文电脑学习卡 v13.0꞉ 999 (SB-930).nes
+86B8C3FF,mapper,accept,header 66.0 no tiles -> database 3.1 ok,Modern\Retro-Bit\Ninja Jajamaru's Big Adventure.nes
+8980D0E8,mapper,accept,header 74.0 frozen -> database 4.0 ok,Unlicensed China\恒格\英雄传奇.nes
+8CDF2309,mapper,accept,header 196.0 frozen -> database 206.0 ok,Homebrew\Translations\English\Dragon Slayer IV꞉ Drasle Family {Asiwish}.nes
+99276583,mapper,accept,header 113.0 frozen -> database 136.0 ok,Unlicensed Japan\麻雀 Companion (聖謙 3011 PCB).nes
+99B1B822,mapper,accept,header 79.0 frozen -> database 561.1 ok,Bootleg Singles\Bung Game Doctor\F-15 City War.nes
+A6639A15,mapper,accept,header 4.0 frozen -> database 561.0 ok,Bootleg Singles\Bung Game Doctor\(W004) Adventures of Lolo.nes
+D0FD4140,mapper,accept,header 220.0 refused -> database 302.0 ok,Bootleg Singles\Gyruss (KS-7057).nes
+E41F10F9,mapper,accept,header 1.0 no tiles -> database 561.0 ok,Bootleg Singles\Bung Game Doctor\(G072) Olympusの戦い.nes
+EABBB630,mapper,accept,header 245.0 frozen -> database 176.2 ok,Unlicensed China\外星\怪物制造者 1.nes
+F1D40F5B,mapper,accept,header 245.0 frozen -> database 176.2 ok,Unlicensed China\外星\怪物制造者 2.nes

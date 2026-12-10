@@ -347,6 +347,7 @@ def bench_report(bench, baseline):
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     args = sys.argv[1:]
     if args[:1] == ["audit"] and len(args) == 3:
         audit(args[1], args[2])

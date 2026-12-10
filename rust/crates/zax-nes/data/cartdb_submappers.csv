@@ -1,0 +1,16 @@
+# Lot NES20DB step 6: the (mapper, submapper) pairs this build implements beyond those Mesen's
+# table already used, so that tools/cartdb_merge.py takes the database's entries for them.
+# mapper,submapper,where
+268,2,mmc3_outer.rs (SMD172C-L1)
+268,3,mmc3_outer.rs (SMD172C-L1, $5000)
+268,4,mmc3_outer.rs (LD622D)
+268,5,mmc3_outer.rs (LD622D, $5000)
+268,6,mmc3_outer.rs (J-852C)
+268,7,mmc3_outer.rs (J-852C, $5000)
+268,8,mmc3_outer.rs (SMD72A_V5S_V01)
+268,9,mmc3_outer.rs (SMD72A_V5S_V01, $5000)
+268,10,mmc3_outer.rs (SMD172C-L1 with one-screen mirroring)
+268,11,mmc3_outer.rs (SMD172C-L1 with one-screen mirroring, $5000)
+30,2,discrete.rs UnRom512 (bus conflicts)
+30,3,discrete.rs UnRom512 (mirroring control)
+30,4,discrete.rs UnRom512 (LED register)
