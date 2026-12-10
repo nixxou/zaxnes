@@ -2403,6 +2403,11 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   both submappers (NRS: A2 on submapper 0); 360 runs its DIP 0 game only; 396's soft RESET
   keeps the registers (NRS clears them on 0-2); 429.1 was in the table and read as 429.0
   (fixed). 380's pad read returns the low address byte (puNES), NRS the ROM at A4-A15.
+- **NS8** Mapper 116: nesdev's page (as the board reads it) makes submapper 1 the SOMARI-W,
+  which resets the MMC1 shift register on the switch to MMC1 mode; NintendulatorNRS calls
+  submapper 0 the SOMARI-W and resets on every submapper but 1. No game shows the difference
+  (the GK2 *Somari* "does not seem to rely on it"); the board keeps the page's numbering.
+  116.3's five games now follow NintendulatorNRS (one per power cycle after the game ran).
 - **NS4** Deferred to lot 8 with the LPC10 speech chip: 241.1 (1bpp CHR mode, PPU A13 latch),
   241.2 (PPU-addressed CHR-RAM halves), 177.1 (A13-edge register). Their dumps run as 241.0 and
   177.0.

@@ -572,3 +572,21 @@ fn nes20db_487_1_decodes_a9_and_a8() {
     core.mapper_write(0x4100, 0x03);
     assert_eq!(24, core.chr_windows()[0]);
 }
+
+/// `mapper116.cpp` submapper 3: the first game has 256 KiB of PRG, and each power cycle moves
+/// to the next one (128 KiB blocks from the third).
+#[cfg(feature = "board-116")]
+#[test]
+fn nes20db_116_3_moves_game_on_power_cycle() {
+    let mut core = MapperRom::new(116).prg(96).chr(512).submapper(3).load();
+    assert_eq!(31, core.prg_windows()[3]);
+    // A power cycle before the game ran anything stays on it.
+    core.reset();
+    assert_eq!(31, core.prg_windows()[3]);
+    core.mapper_write(0xA000, 0);
+    core.reset();
+    assert_eq!(47, core.prg_windows()[3]);
+    core.mapper_write(0xA000, 0);
+    core.reset();
+    assert_eq!(63, core.prg_windows()[3]);
+}

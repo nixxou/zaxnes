@@ -88,6 +88,13 @@ pub struct Somari {
     /// 0 (SOMARI-P), 1 (SOMARI-W), 2 (Huang-2) or 3 (the reset-based multicart, Q-132). See the
     /// type's own note.
     submapper: i32,
+    /// Submapper 3's game, 0-4 (lot NES20DB step 6, NintendulatorNRS `mapper116.cpp`: "Game
+    /// increases in power cycle"); saved in the supervisor byte's bits 4-6.
+    game: u8,
+    /// Whether the game has written to the board since the last power-on, so that the next
+    /// power cycle moves to the next game (a load runs two resets before the first
+    /// instruction); saved in the supervisor byte's bit 7.
+    ran: bool,
 }
 
 impl Somari {
@@ -119,6 +126,8 @@ impl Somari {
             vrc2: Vrc2Vrc4::new_vrc2b(memory, 116),
             supervisor: Self::POWER_ON,
             submapper: if header.is_nes20 { header.submapper } else { 0 },
+            game: 0,
+            ran: false,
         };
         board.vrc2.force_chr_registers(Self::VRC2_POWER_ON_CHR);
         board.refresh();
@@ -159,9 +168,26 @@ impl Somari {
             _ => return,
         }
 
+        if self.submapper == 3 {
+            self.apply_game();
+            return;
+        }
         let outer = self.outer_chr();
         if let Some(banks) = self.banks_mut() {
             banks.offset_chr_banks(outer);
+        }
+    }
+
+    /// Submapper 3 (`mapper116.cpp` `sync`): the first game has 256 KiB of PRG and CHR, game n
+    /// the 128 KiB block n + 1, and `C` on top of the CHR, in every mode.
+    fn apply_game(&mut self) {
+        let game = i32::from(self.game);
+        let (prg_and, prg_or) = if game == 0 { (0x1F, 0) } else { (0x0F, (game + 1) * 0x10) };
+        let (chr_and, chr_or) = if game == 0 { (0xFF, 0) } else { (0x7F, (game + 1) * 0x80) };
+        let chr_or = chr_or | self.outer_chr();
+        if let Some(banks) = self.banks_mut() {
+            banks.remap_prg_banks(prg_and, prg_or & !prg_and);
+            banks.remap_chr_banks(chr_and, chr_or & !chr_and);
         }
     }
 
@@ -189,6 +215,10 @@ impl Somari {
     /// it, so the ticket records both and this takes the formula.
     fn refresh_mmc1(&mut self, memory: &mut CartridgeMemory) {
         self.mmc1.refresh_banks(memory);
+        if self.submapper == 3 {
+            self.apply_game();
+            return;
+        }
         if self.submapper != 2 {
             return;
         }
@@ -228,6 +258,9 @@ impl Somari {
         // own bit-7 arm is driven rather than reimplemented, and MR-1-1's rule applies to it
         // unchanged — "the bit 7 reset is never ignored", whatever the consecutive-write test
         // says.
+        // NintendulatorNRS (`mapper116.cpp` `applyMode`, "if (sub != 1)") numbers the PALs
+        // the other way round and resets on every submapper but 1; no game shows which is
+        // right, and this board keeps the page's reading (FIDELITY-LEADS NS8).
         if self.submapper == 1 && !was_mmc1 && self.mode() >= 2 {
             self.mmc1.write_register(memory, 0x8000, 0x80);
         }
@@ -269,14 +302,17 @@ impl Mapper for Somari {
     /// each chip's own `save_state` after it removes the ambiguity: every block has exactly one
     /// owner, and the mode is known before any of them is read.
     fn save_state(&self, writer: &mut StateWriter) {
-        writer.write_u8(self.supervisor);
+        writer.write_u8(self.supervisor | (self.game << 4) | (u8::from(self.ran) << 7));
         self.mmc3.save_state(writer);
         self.mmc1.save_state(writer);
         self.vrc2.save_state(writer);
     }
 
     fn load_state(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
-        self.supervisor = reader.read_u8()?;
+        let byte = reader.read_u8()?;
+        self.supervisor = byte & 0x07;
+        self.game = if self.submapper == 3 { ((byte >> 4) & 0x07) % 5 } else { 0 };
+        self.ran = byte & 0x80 != 0;
         self.mmc3.load_state(reader)?;
         self.mmc1.load_state(reader)?;
         self.vrc2.load_state(reader)?;
@@ -297,6 +333,10 @@ impl Mapper for Somari {
         self.vrc2.reset(memory);
         self.vrc2.force_chr_registers(Self::VRC2_POWER_ON_CHR);
         self.supervisor = Self::POWER_ON;
+        if self.submapper == 3 && self.ran {
+            self.game = (self.game + 1) % 5;
+        }
+        self.ran = false;
         self.refresh_with_memory(memory);
     }
 
@@ -327,6 +367,7 @@ impl Mapper for Somari {
     /// register is at `$4100`, which `Cartridge::cpu_write` reaches for all of `$4020-$FFFF`, so
     /// a board that returned early below `$8000` could never be switched out of MMC3 mode.
     fn write_register(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        self.ran = true;
         if address & Self::SUPERVISOR_MASK == Self::SUPERVISOR_ADDRESS {
             self.write_supervisor(memory, value);
             return;

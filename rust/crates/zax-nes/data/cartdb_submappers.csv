@@ -72,3 +72,4 @@
 487,1,misc_n.rs (prototype register decode)
 394,1,jy_company.rs (already CHR A17-A18 from $5001)
 452,1,multicart_p.rs (already the DS-9-16 decode)
+116,1,somari.rs (SOMARI-W: MMC1 reset on the switch; NintendulatorNRS numbers it the other way, NS8)
