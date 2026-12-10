@@ -39,6 +39,8 @@ pub struct UiState {
     pub controls: bool,
     /// The barcode reader's window (lot BARCODE).
     pub barcode: bool,
+    /// The Systems window: machines, BIOS, tapes, floppies (lot SYSTEMS).
+    pub systems: bool,
 }
 
 impl UiState {

@@ -244,10 +244,31 @@ pub fn scan_bios(machine: &Machine, folder: &Path) -> Vec<FoundBios> {
     let Ok(entries) = std::fs::read_dir(folder) else {
         return Vec::new();
     };
-    let mut found: Vec<FoundBios> = entries
+    let paths: Vec<PathBuf> = entries
         .filter_map(Result::ok)
         .map(|entry| entry.path())
         .filter(|path| path.is_file())
+        .collect();
+    found_bios(machine, paths)
+}
+
+/// The known BIOS of `machine` in `folder` by their expected file names only: a folder with
+/// other files (the program's own) is not read through.
+#[must_use]
+pub fn scan_known_bios(machine: &Machine, folder: &Path) -> Vec<FoundBios> {
+    let paths = machine
+        .bios
+        .iter()
+        .map(|bios| folder.join(bios.file))
+        .filter(|path| path.is_file())
+        .collect();
+    found_bios(machine, paths)
+}
+
+/// `paths` with their digests and the known BIOS of `machine` each one is.
+fn found_bios(machine: &Machine, paths: Vec<PathBuf>) -> Vec<FoundBios> {
+    let mut found: Vec<FoundBios> = paths
+        .into_iter()
         .filter_map(|path| {
             let bytes = std::fs::read(&path).ok()?;
             let data_crc = zax_nes::builtin_patches::data_crc(&bytes);

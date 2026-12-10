@@ -22,6 +22,23 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             .is_some_and(zax_nes::NesCore::has_floppy_drive)
     }
 
+    /// Lot SYSTEMS: the machine of `systems` the game in play is, when it boots alone (a
+    /// computer started from its BIOS).
+    #[must_use]
+    pub fn current_machine(&self) -> Option<&'static str> {
+        let core = self
+            .session
+            .as_ref()
+            .and_then(|session| session.core().zaxnes())?;
+        if core.is_sb2000() {
+            Some(crate::systems::SB2000)
+        } else if core.has_yuxing_keyboard() {
+            Some(crate::systems::YUXING)
+        } else {
+            None
+        }
+    }
+
     /// The folder of the floppy images of the game in play's machine:
     /// `systems/sb2000/floppies`, `systems/yuxing/floppies`, or the `systems` folder for a game
     /// without a drive.

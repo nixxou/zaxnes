@@ -40,6 +40,9 @@ pub const SHOW_CONSOLE_ASSIGNMENTS: &str = "ui.show_console_assignments";
 /// reader.
 pub const SHOW_BARCODE: &str = "ui.show_barcode";
 
+/// The Systems window (lot SYSTEMS).
+pub const SHOW_SYSTEMS: &str = "ui.show_systems";
+
 /// Escape in game (lot KEYS, `RetroArch` layout): the first press warns, a second one close behind
 /// quits, when `ui.escape_quits` is on.
 pub const ESCAPE_QUIT: &str = "ui.escape_quit";
@@ -73,11 +76,13 @@ pub enum UiCommand {
     ShowConsoleAssignments,
     /// The barcode reader's window (lot BARCODE).
     ShowBarcode,
+    /// The Systems window (lot SYSTEMS).
+    ShowSystems,
 }
 
 impl UiCommand {
     /// Every command of the interface.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::ToggleDebugOverlay,
         Self::CloseWindows,
         Self::ToggleConsole,
@@ -91,6 +96,7 @@ impl UiCommand {
         Self::ShowAssignments,
         Self::ShowConsoleAssignments,
         Self::ShowBarcode,
+        Self::ShowSystems,
     ];
 
     /// The stable name of the command.
@@ -110,6 +116,7 @@ impl UiCommand {
             Self::ShowAssignments => SHOW_ASSIGNMENTS,
             Self::ShowConsoleAssignments => SHOW_CONSOLE_ASSIGNMENTS,
             Self::ShowBarcode => SHOW_BARCODE,
+            Self::ShowSystems => SHOW_SYSTEMS,
         }
     }
 

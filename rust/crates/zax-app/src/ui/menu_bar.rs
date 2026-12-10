@@ -484,6 +484,7 @@ fn build_menus() -> Vec<Menu> {
             MenuItem::of_ui(UiCommand::ShowControls, ""),
             MenuItem::of_ui(UiCommand::ShowAssignments, ""),
             MenuItem::of_ui(UiCommand::ShowConsoleAssignments, ""),
+            MenuItem::of_ui(UiCommand::ShowSystems, ""),
             MenuItem::of_ui(UiCommand::ToggleConsole, "F1"),
             MenuItem::rule(),
             item(Command::ShowDataFolder),

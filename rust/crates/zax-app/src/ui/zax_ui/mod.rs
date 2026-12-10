@@ -8,6 +8,7 @@
 
 mod achievements;
 mod barcode;
+mod systems;
 mod cheats;
 pub(crate) mod controls;
 mod dialogs;
@@ -199,6 +200,8 @@ pub struct ZaxUi {
     cheats: cheats::CheatsWindow,
     /// The fields of the barcode reader's window (lot BARCODE).
     barcode: barcode::BarcodeWindow,
+    /// The Systems window's reading of the machines' folders (lot SYSTEMS).
+    systems: systems::SystemsWindow,
     /// The Controls window (lot CONTROLLER): its section, its tab, its capture.
     pub controls: ControlsModel,
     /// The Controls window was asked for: it opens at the next frame, on "This game" when a
@@ -257,6 +260,7 @@ impl ZaxUi {
             shader_window: shaders::ShaderWindow::default(),
             cheats: cheats::CheatsWindow::default(),
             barcode: barcode::BarcodeWindow::default(),
+            systems: systems::SystemsWindow::default(),
             controls: ControlsModel::new(),
             controls_requested: false,
         }
@@ -408,6 +412,9 @@ impl ZaxUi {
         } else {
             // A camera reads only while its window is open.
             self.barcode.release_camera();
+        }
+        if self.state.systems {
+            self.draw_systems(ui, frame.host);
         }
         Self::draw_bezel_window(ui, frame.host);
         // REQ-UI-110: the confirmation box is drawn last, so it sits over everything else. The
@@ -566,6 +573,11 @@ impl ZaxUi {
                 self.open_barcode();
                 self.console_request = Some(UiCommand::ShowBarcode);
             }
+            UiCommand::ShowSystems => {
+                self.systems.refresh();
+                self.state.systems = true;
+                self.console_request = Some(UiCommand::ShowSystems);
+            }
             UiCommand::ShowControls => {
                 self.controls_requested = true;
                 // The front end takes the request too: the console mode gives way.
@@ -651,6 +663,7 @@ impl ZaxUi {
             &mut state.cheats,
             &mut state.ram_search,
             &mut state.barcode,
+            &mut state.systems,
             &mut state.shaders,
         ] {
             if *open {

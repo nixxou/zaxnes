@@ -71,8 +71,13 @@ A `.tape` (MesenCE's format) and a raw `.ima` carry no machine. Proposal:
    rev1 and the seven Yuxing BIOS, allowed to change the mapper (the Yuxing dumps say 72). The
    six owner Yuxing dumps and D V8.3 now boot unmodified; the two `_Fix` ones are VCD models and
    open on their VCD screen ("press the computer key to return").
-3. The Systems window: BIOS state, media lists, insert / eject.
-4. Power on / off (cold) of a computer from its BIOS in `systems/`.
+3. [x] The Systems window (Tools > Systems..., `ui/zax_ui/systems.rs`): per machine its known
+   BIOS (present / missing, expected name, size, MD5 or "no reference dump"), the files of its
+   `bios` folder it does not recognise (size, MD5), its tapes / floppies, buttons to open each
+   folder. Read when it opens and on Refresh. A BIOS still beside the program or in `firmware/`
+   shows as present.
+4. [x] Power on (a computer with a recognised BIOS: opens it as a game) and Power off (Stop);
+   while a computer runs, its floppies go in the drive from the window.
 5. Opening a tape / floppy directly (point 4, once settled).
 6. Archives holding a machine's BIOS and media (point 5).
 7. libretro.
