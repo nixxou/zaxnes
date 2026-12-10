@@ -74,6 +74,9 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         {
             return Some(TypingKeyboard::Yuxing);
         }
+        if self.is_sb2000() {
+            return Some(TypingKeyboard::Um6578);
+        }
         match self.keyboard_expansion()? {
             Expansion::FamilyKeyboard => Some(TypingKeyboard::Family),
             Expansion::SuborKeyboard | Expansion::SuborMouse3x8 | Expansion::SuborMouse24 => {
@@ -85,10 +88,22 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         }
     }
 
+    /// Whether the game in play is Subor's SB-2000 (mapper 602).
+    fn is_sb2000(&self) -> bool {
+        self.session
+            .as_ref()
+            .and_then(|session| session.core().zaxnes())
+            .is_some_and(zax_nes::NesCore::is_sb2000)
+    }
+
     /// Lot UM6578: the UM6578's PS/2 devices of the game in play, if it has some.
     #[must_use]
     pub fn um6578_ps2(&self) -> Option<zax_nes::cartridges::mappers::Um6578Ps2> {
         use zax_nes::cartridges::mappers::Um6578Ps2;
+        // The SB-2000's keyboard and mouse come with the machine, whatever the database says.
+        if self.is_sb2000() {
+            return Some(Um6578Ps2::KeyboardAndMouse);
+        }
         match self.keyboard_expansion()? {
             Expansion::Um6578Mouse => Some(Um6578Ps2::Mouse),
             Expansion::Um6578Keyboard => Some(Um6578Ps2::KeyboardAndMouse),

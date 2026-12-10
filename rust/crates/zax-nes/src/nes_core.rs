@@ -812,6 +812,16 @@ impl NesCore {
             .is_some_and(|cartridge| matches!(cartridge.mapper_number(), 602 | 169))
     }
 
+    /// Whether the game runs on Subor's SB-2000 (mapper 602), whose PS/2 keyboard and mouse are
+    /// part of the machine and not a database expansion device.
+    #[cfg(feature = "board-405")]
+    #[must_use]
+    pub fn is_sb2000(&self) -> bool {
+        self.bus
+            .cartridge()
+            .is_some_and(|cartridge| cartridge.mapper_number() == 602)
+    }
+
     /// Whether the game runs on a Yuxing computer (mapper 169), whose keyboard is part of the
     /// machine and not a database expansion device.
     #[cfg(feature = "board-169")]
