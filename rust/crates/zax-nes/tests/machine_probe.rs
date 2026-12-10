@@ -34,7 +34,9 @@ fn image_draws() {
     }
     let ps2 = std::env::var("ZAXNES_PROBE_PS2").is_ok();
     if ps2 {
-        core.set_um6578_ps2(Some(zax_nes::cartridges::mappers::Um6578Ps2::KeyboardAndMouse));
+        core.set_um6578_ps2(Some(
+            zax_nes::cartridges::mappers::Um6578Ps2::KeyboardAndMouse,
+        ));
     }
     let presses: Vec<(u32, u32, u32)> = std::env::var("ZAXNES_PROBE_KEYS")
         .unwrap_or_default()
