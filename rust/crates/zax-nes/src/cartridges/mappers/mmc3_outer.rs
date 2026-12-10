@@ -1,6 +1,7 @@
 use super::{Mapper, Mmc3};
 use crate::cartridges::{BankWindows, CartridgeMemory, ChrFetch, ChrView};
 use crate::state::{InvalidState, StateReader, StateWriter};
+use crate::NametableMirroring;
 
 /// NES 2.0 mapper **268**: the 聚芯 **AA6023** ASIC, labelled **SMD132** and **SMD133** when
 /// packaged — an MMC3 clone with **six outer bank registers** above the chip's own, which take
@@ -123,6 +124,17 @@ pub struct Mmc3Outer {
     /// cartridge that never writes `$xxx4`**, which is what keeps the two fetch paths below off
     /// the CHR-RAM branch entirely.
     chr_ram_windows: u8,
+    /// Lot NES20DB step 6: the NES 2.0 submapper with bit 0 (the port) cleared, which picks the
+    /// PCB's wiring of the outer registers (NintendulatorNRS `mapper268.cpp`): 0 COOLBOY /
+    /// MINDKIDS, 2 SMD172C-L1, 4 LD622D, 6 J-852C (two PRG chips), 8 SMD72A_V5S_V01 (a latch
+    /// clocking another latch, CHR-RAM protection), 10 SMD172C-L1 with one-screen mirroring.
+    layout: u8,
+    /// Submapper 8's second latch, loaded by a `$xxx1` write with D2 and D3 set.
+    latch_6: u8,
+    /// The size of the PRG-ROM in 8 KiB pages, for submapper 6's chip select.
+    prg_pages: i32,
+    /// D0 of the MMC3's last `$A000` write, for submapper 10's mirroring.
+    mmc3_horizontal: bool,
 }
 
 impl Mmc3Outer {
@@ -143,11 +155,13 @@ impl Mmc3Outer {
         // COOLBOY", "left → $5000-$5FFF … bit 0 = 1 … MINDKIDS". Submappers 2 to 11 are refused;
         // the type's own note and Q-157 have the reason.
         // Q-157
-        let port = match submapper {
-            0 => 0x6000,
-            1 => 0x5000,
-            _ => return None,
-        };
+        // Lot NES20DB step 6: submappers 2 to 11 are the other PCBs of the page, after
+        // NintendulatorNRS `mapper268.cpp`; bit 0 is still the port.
+        if !(0..=11).contains(&submapper) {
+            return None;
+        }
+        let port = if submapper & 1 == 0 { 0x6000 } else { 0x5000 };
+        let layout = u8::try_from(submapper & !1).unwrap_or(0);
 
         let mut board = Self {
             // 268 and not 4, which is the tightening `Mmc3Kof97::new` and `Mmc3Txc189::new`
@@ -158,6 +172,10 @@ impl Mmc3Outer {
             outer: [0; Self::REGISTERS],
             port,
             chr_ram_windows: 0,
+            layout,
+            latch_6: 0,
+            prg_pages: i32::try_from(memory.rom().prg_rom().len() / 0x2000).unwrap_or(0),
+            mmc3_horizontal: false,
         };
         // "AA6023's IRQ operator follows MMC3 'NEC' behavior, i.e. a latch value of zero
         // disables IRQ."
@@ -273,6 +291,39 @@ impl Mmc3Outer {
     fn prg_offset(&self) -> i32 {
         let r0 = i32::from(self.outer[0]);
         let r1 = i32::from(self.outer[1]);
+        // `mapper268.cpp` `sync`, the other PCBs' arrangements of the same bits.
+        match self.layout {
+            2 => {
+                return ((r0 & 0x07) << 4)
+                    | (if r1 & 0x08 != 0 { 0x80 } else { 0 })
+                    | (if r1 & 0x04 != 0 { 0x100 } else { 0 })
+                    | (if r1 & 0x02 != 0 { 0x200 } else { 0 })
+                    | ((r0 & 0x30) << 6);
+            }
+            4 => return ((r0 & 0x07) << 4) | ((r0 & 0x30) << 3),
+            6 => {
+                let half = (self.prg_pages / 2).max(1);
+                let offset = (((r0 & 0x07) << 4)
+                    | (((r1 >> 4) & 0x01) << 7)
+                    | ((r1 & 0x0C) << 6)
+                    | ((r0 & 0x30) << 6))
+                    & (half - 1);
+                let chip = if r0 & 0x80 != 0 {
+                    r0 & 0x08 != 0
+                } else {
+                    self.chr_window_register(0).1 & 0x80 != 0
+                };
+                return offset | if chip { half } else { 0 };
+            }
+            8 => {
+                let r6 = i32::from(self.latch_6);
+                return ((r0 & 0x07) << 4)
+                    | (((r1 >> 4) & 0x01) << 7)
+                    | ((r6 << 8) & 0x300)
+                    | ((r6 << 6) & 0xC00);
+            }
+            _ => {}
+        }
         // EEE: A19, A18, A17 — three bits in their own order, so the field lands whole.
         ((r0 & 0x07) << 4)
             // J: A20.
@@ -388,7 +439,13 @@ impl Mmc3Outer {
         let r1 = i32::from(self.outer[1]);
         let r3 = i32::from(self.outer[3]);
         // `L`: 1 is a 32 KiB bank with PRG A14 = CPU A14, 0 a 16 KiB bank with A14 from `R`.
-        let a14 = if r1 & 0x02 != 0 {
+        // Submapper 2 has the bit at D4 and inverted (`mapper268.cpp`).
+        let thirty_two = if self.layout == 2 {
+            r1 & 0x10 == 0
+        } else {
+            r1 & 0x02 != 0
+        };
+        let a14 = if thirty_two {
             (slot >> 1) & 0x01
         } else {
             (r3 >> 1) & 0x01
@@ -576,6 +633,26 @@ impl Mmc3Outer {
     /// `write_supervisor` carries: this is one arm of a `Board::intercept_cpu_write` dispatch
     /// `NesBus::write_internal` reaches, and a cartridge of this board pays a `callq` per register
     /// write where nobody else pays anything.
+    /// Submapper 10: `$xxx0` D5 clear gives one-screen mirroring, page D4; otherwise the
+    /// MMC3's own (`mapper268.cpp`).
+    fn apply_mirroring(&self, memory: &mut CartridgeMemory) {
+        if self.layout != 10 {
+            return;
+        }
+        let r0 = self.outer[0];
+        memory.set_mirroring(if r0 & 0x20 == 0 {
+            if r0 & 0x10 != 0 {
+                NametableMirroring::SingleScreenB
+            } else {
+                NametableMirroring::SingleScreenA
+            }
+        } else if self.mmc3_horizontal {
+            NametableMirroring::Horizontal
+        } else {
+            NametableMirroring::Vertical
+        });
+    }
+
     #[inline(never)]
     fn write_outer(&mut self, index: usize, value: u8) {
         // "Lockout … prevent further writes to all registers but the one at $xxx2."
@@ -587,6 +664,9 @@ impl Mmc3Outer {
         // `$xxx2` is set, a write to that register still moves `MMMM` and no longer `S` or `TTT`.
         if index == 2 && self.outer[2] & 0x80 != 0 {
             self.outer[2] = (self.outer[2] & 0xF0) | (value & 0x0F);
+        } else if self.layout == 8 && index == 1 && value & 0x0C == 0x0C {
+            // "Latch clocking another latch": submapper 8's `$xxx1` with D2 and D3 set.
+            self.latch_6 = value;
         } else {
             self.outer[index] = value;
         }
@@ -611,11 +691,25 @@ impl Mapper for Mmc3Outer {
     fn save_registers(&self, writer: &mut StateWriter) {
         self.mmc3.save_registers(writer);
         writer.write_raw(&self.outer);
+        // Only the PCBs with the state have it, so that a COOLBOY or MINDKIDS savestate is the
+        // bytes it always was (lot NES20DB step 6).
+        if self.layout == 8 {
+            writer.write_u8(self.latch_6);
+        }
+        if self.layout == 10 {
+            writer.write_bool(self.mmc3_horizontal);
+        }
     }
 
     fn load_registers(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
         self.mmc3.load_registers(reader)?;
         reader.read_into(&mut self.outer)?;
+        if self.layout == 8 {
+            self.latch_6 = reader.read_u8()?;
+        }
+        if self.layout == 10 {
+            self.mmc3_horizontal = reader.read_bool()?;
+        }
         // `chr_ram_windows` comes back here: it is derived from the two register files.
         self.refresh();
         Ok(())
@@ -627,6 +721,8 @@ impl Mapper for Mmc3Outer {
         // names that "after reset, both bits are cleared", so zero is what the whole file comes
         // back to — and zero is the state in which this board is a 512 KiB MMC3.
         self.outer = [0; Self::REGISTERS];
+        self.latch_6 = 0;
+        self.mmc3_horizontal = false;
         self.refresh();
     }
 
@@ -678,6 +774,7 @@ impl Mapper for Mmc3Outer {
         let index = usize::from(address & 0x07);
         if index < Self::REGISTERS {
             self.write_outer(index, value);
+            self.apply_mirroring(memory);
         }
 
         // $6000-$6FFF of a COOLBOY is the register window *and* the first half of the WRAM.
@@ -702,7 +799,11 @@ impl Mapper for Mmc3Outer {
         }
 
         self.mmc3.write_register(memory, address, value);
+        if address & 0xE001 == 0xA000 {
+            self.mmc3_horizontal = value & 0x01 != 0;
+        }
         self.refresh();
+        self.apply_mirroring(memory);
     }
 
     /// The second PRG-RAM window of `$xxx3` bit 5, and the MMC3's own decode for everything else.
@@ -747,6 +848,10 @@ impl Mapper for Mmc3Outer {
     /// A PPU write: the CHR-RAM chip of `$xxx4`'s mixed mode, and the MMC3's own path otherwise —
     /// which on a CHR-RAM-only cartridge is the window table and on a CHR-ROM one drops the write.
     fn ppu_write(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        // Submapper 8's CHR-RAM protection, `$xxx0` D4 (`mapper268.cpp`, `protectCHRRAM`).
+        if self.layout == 8 && self.outer[0] & 0x10 != 0 {
+            return;
+        }
         if self.chr_ram_windows & Self::window_bit(address) == 0 {
             self.mmc3.ppu_write(memory, address, value);
             return;
