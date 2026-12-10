@@ -537,6 +537,21 @@ impl LatchMulti {
                 self.flag = a & 0x100 != 0;
                 Some(pick(a & 0x08 != 0, H, V))
             }
+            // Submapper 1: NintendulatorNRS `mapper063.cpp` (NTDEC 2291), a 7-bit 16 KiB bank,
+            // NROM-128/256, open bus past the ROM, CHR-RAM protected by A9 (lot NES20DB step 6).
+            LatchKind::M63 if self.sub != 0 => {
+                let prg = (a >> 2) & 0x7F;
+                if prg >= self.pages_16k {
+                    self.open_bus = 0b1111;
+                } else if a & 0x02 != 0 {
+                    self.prg_16k(prg & !1, prg | 1);
+                } else {
+                    self.prg_16k(prg, prg);
+                }
+                self.banks.map_chr_8k(0);
+                self.chr_protected = a & 0x200 != 0;
+                Some(pick(a & 0x01 != 0, H, V))
+            }
             // `Bmc63.h:27-37`, 8 KiB pages; `$8000-$BFFF` is open bus when A9-A8 are both set.
             LatchKind::M63 => {
                 let base = (a >> 1) & 0x1FC;
@@ -573,6 +588,12 @@ impl LatchMulti {
                 let bank = a & 0x07;
                 self.prg_16k(bank, bank);
                 self.banks.map_chr_8k(bank);
+                // Submapper 1: `mapper200.cpp`, A2 set for horizontal (lot NES20DB step 6);
+                // NintendulatorNRS reads A3 the same way on submapper 0, Mesen2 the other way
+                // round, which the table's dumps keep (FIDELITY-LEADS NS3).
+                if self.sub == 1 {
+                    return (self.addr != 0 || self.flag).then(|| pick(a & 0x04 != 0, H, V));
+                }
                 (self.addr != 0 || self.flag).then(|| pick(a & 0x08 != 0, V, H))
             }
             // `NovelDiamond.h:16-19`, 32 KiB pages; 54 is the same class in Mesen2.
@@ -627,6 +648,26 @@ impl LatchMulti {
                 self.banks.map_chr_8k(a & 0x03);
                 self.prg_16k((a >> 2) & 0x03, (a >> 2) & 0x03);
                 None
+            }
+            // Submapper 1: NintendulatorNRS `mapper221.cpp`, the outer bank's bit 6 from A8, the
+            // UNROM mode on A9, CHR-RAM protected by A10, open bus past the ROM (lot NES20DB
+            // step 6).
+            LatchKind::M221 if self.sub != 0 => {
+                let outer = ((a >> 2) & 0x38) | ((a >> 2) & 0x40);
+                let inner = r0 & 0x07;
+                if outer >= self.pages_16k {
+                    self.open_bus = 0b1111;
+                } else if a & 0x200 != 0 {
+                    self.prg_16k(outer | inner, outer | 7);
+                } else if a & 0x02 != 0 {
+                    let page = (outer | inner) & !1;
+                    self.prg_16k(page, page | 1);
+                } else {
+                    self.prg_16k(outer | inner, outer | inner);
+                }
+                self.banks.map_chr_8k(0);
+                self.chr_protected = a & 0x400 != 0;
+                Some(pick(a & 0x01 != 0, H, V))
             }
             // `Mapper221.h:22-37`; `addr` is `_mode`, `regs[0]` the inner PRG register.
             LatchKind::M221 => {
@@ -739,6 +780,39 @@ impl LatchMulti {
                 self.prg_16k(bank & 0x1E, bank);
                 self.banks.map_chr_8k(0);
                 (self.addr != 0).then(|| pick(a & 0x80 != 0, H, V))
+            }
+            // Submapper 1: NintendulatorNRS `mapper235.cpp`, 32 KiB banks from A0-A4 and A8-A9,
+            // open bus past the ROM, horizontal mirroring protecting CHR-RAM, the fourth 256 KiB
+            // block's UNROM `$C000`, and a second 128 KiB chip's game that RESET toggles
+            // (`regs[7]`, `regs[0]` the data) (lot NES20DB step 6).
+            LatchKind::M235 if self.sub != 0 => {
+                self.banks.map_chr_8k(0);
+                if self.regs[7] != 0 {
+                    let base = (self.pages_16k & 0xC0) | (r0 & 7);
+                    self.prg_16k(base, (self.pages_16k & 0xC0) | 7);
+                    return Some(V);
+                }
+                let prg = (a & 0x1F) | ((a >> 3) & 0x60);
+                let unrom = self.sub == 1 && prg & 0x18 == 0x18;
+                let page = (prg << 1) | ((a >> 12) & 1);
+                if prg >= self.pages_16k / 2 {
+                    self.open_bus = 0b1111;
+                } else if a & 0x800 != 0 {
+                    self.prg_16k(page, page);
+                } else {
+                    self.prg_16k(prg << 1, (prg << 1) | 1);
+                }
+                if unrom && self.open_bus == 0 {
+                    self.banks.map_prg_16k(2, page & !7);
+                }
+                Some(if a & 0x0400 != 0 {
+                    NametableMirroring::SingleScreenA
+                } else if a & 0x2000 != 0 {
+                    self.chr_protected = !unrom;
+                    H
+                } else {
+                    V
+                })
             }
             // `Bmc235.h:24-55`.
             LatchKind::M235 => {
@@ -906,7 +980,13 @@ impl LatchMulti {
                 } else {
                     self.prg_16k(page & 0xFE, (page & 0xFE) + 1);
                 }
-                self.banks.map_chr_8k(0);
+                // Submapper 1: the 8 KiB CHR bank from A7-A8 and A6 (`mapper061.cpp`, lot
+                // NES20DB step 6).
+                self.banks.map_chr_8k(if self.sub == 1 {
+                    ((a >> 7) & !1) | ((a >> 6) & 1)
+                } else {
+                    0
+                });
                 self.flag.then(|| pick(a & 0x80 != 0, H, V))
             }
             // `Mapper62.h:26-38`: the address and the data's low two bits.
@@ -1133,7 +1213,13 @@ impl LatchMulti {
             LatchKind::M336 => {
                 self.prg_16k((r0 & 0x38) | (r0 & 0x07), (r0 & 0x38) | 0x07);
                 self.banks.map_chr_8k(0);
-                None
+                // Submappers 1-2: the mirroring bit, D5 (D3 on submapper 2) (`mapper336.cpp`,
+                // lot NES20DB step 6).
+                match self.sub {
+                    0 => None,
+                    2 => self.flag.then(|| pick(r0 & 0x08 != 0, H, V)),
+                    _ => self.flag.then(|| pick(r0 & 0x20 != 0, H, V)),
+                }
             }
             // `BmcG146.h:18-34`.
             LatchKind::M349 => {
@@ -1611,6 +1697,8 @@ impl LatchMulti {
             }
             // `Bs5.h:16-19`: every slot -1.
             LatchKind::M286 => self.regs = [0xFF; 8],
+            // `mapper235.cpp` `reset`: a second 128 KiB chip starts in its own game.
+            LatchKind::M235 if self.sub != 0 && self.pages_16k & 8 != 0 => self.regs[7] = 1,
             _ => {}
         }
         let mirroring = self.map();
@@ -1689,6 +1777,18 @@ impl Mapper for LatchMulti {
                 self.regs = [0; 8];
                 self.flag = !self.flag;
                 let _ = self.map();
+            }
+            // `mapper235.cpp` `reset`: RESET toggles between the multicart and the second chip's
+            // game, and clears the latch.
+            LatchKind::M235 if self.sub != 0 && self.pages_16k & 8 != 0 => {
+                let game = self.regs[7] ^ 1;
+                self.addr = 0;
+                self.regs = [0; 8];
+                self.regs[7] = game;
+                self.flag = false;
+                if let Some(mirroring) = self.map() {
+                    memory.set_mirroring(mirroring);
+                }
             }
             _ => {}
         }
@@ -1774,6 +1874,20 @@ impl Mapper for LatchMulti {
                 .banks
                 .try_write_prg_window(address, value, memory.prg_ram_mut(), true);
             return;
+        }
+        let mut value = value;
+        // 336 submapper 1: a 300 ohm resistor makes the ROM win on D3, the rest is an AND bus
+        // conflict (`mapper336.cpp` `busConflict`, lot NES20DB step 6).
+        if self.kind == LatchKind::M336 && self.sub == 1 {
+            let rom = self
+                .banks
+                .read_prg(address, memory.rom().prg_rom(), memory.prg_ram())
+                .unwrap_or(0xFF);
+            value = (rom & 0x08) | (value & rom & !0x08);
+        }
+        // 235 submappers: the reset-state game takes the data (`mapper235.cpp`).
+        if self.kind == LatchKind::M235 && self.sub != 0 {
+            self.regs[0] = value;
         }
         self.latch(address, value);
         if let Some(mirroring) = self.map() {

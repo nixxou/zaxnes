@@ -119,3 +119,88 @@ fn nes20db_227_2_and_3_fix_their_unrom_bank() {
     one.mapper_write(0x8080, 0);
     assert_eq!(0, chr_ram_takes(&mut one, 0x55));
 }
+
+/// `mapper063.cpp` submapper 1 (NTDEC 2291): a 7-bit 16 KiB bank from A2, NROM-256 on A1,
+/// open bus past the ROM, CHR-RAM protected by A9.
+#[cfg(feature = "board-63")]
+#[test]
+fn nes20db_63_1_is_the_ntdec_2291() {
+    let mut core = MapperRom::new(63).prg(32).chr(0).submapper(1).load();
+    core.mapper_write(0x8000 | (5 << 2), 0);
+    assert_eq!([10, 11, 10, 11], core.prg_windows());
+    core.mapper_write(0x8002 | (5 << 2), 0);
+    assert_eq!([8, 9, 10, 11], core.prg_windows());
+    core.mapper_write(0x8200, 0);
+    assert_eq!(0, chr_ram_takes(&mut core, 0x77));
+    core.mapper_write(0x8000, 0);
+    assert_eq!(0x77, chr_ram_takes(&mut core, 0x77));
+}
+
+/// `mapper200.cpp`: submapper 1 takes its mirroring from A2 instead of A3.
+#[cfg(feature = "board-200")]
+#[test]
+fn nes20db_200_1_mirrors_on_a2() {
+    use zax_nes::NametableMirroring as M;
+    let mut one = MapperRom::new(200).prg(16).chr(16).submapper(1).load();
+    one.mapper_write(0x8004, 0);
+    assert_eq!(M::Horizontal, one.mirroring());
+    one.mapper_write(0x8008, 0);
+    assert_eq!(M::Vertical, one.mirroring());
+    let mut zero = MapperRom::new(200).prg(16).chr(16).load();
+    zero.mapper_write(0x8008, 0);
+    assert_eq!(M::Vertical, zero.mirroring());
+}
+
+/// `mapper221.cpp` submapper 1: the outer bank's bit 6 from A8, UNROM on A9, CHR-RAM protected
+/// by A10.
+#[cfg(feature = "board-221")]
+#[test]
+fn nes20db_221_1_takes_unrom_from_a9() {
+    let mut core = MapperRom::new(221).prg(256).chr(0).submapper(1).load();
+    core.mapper_write(0x8100 | 0x200 | (1 << 5), 0);
+    core.mapper_write(0xC003, 0);
+    // Outer 8 | 0x40 = 72, inner 3: 75 at $8000, 79 at $C000.
+    assert_eq!([150, 151, 158, 159], core.prg_windows());
+    core.mapper_write(0x8400, 0);
+    assert_eq!(0, chr_ram_takes(&mut core, 0x66));
+}
+
+/// `mapper235.cpp` submapper 1: the fourth 256 KiB block (`prg & $18 == $18`) puts the first
+/// page of its 128 KiB group at `$C000`, and its horizontal mirroring leaves CHR-RAM writable.
+#[cfg(feature = "board-235")]
+#[test]
+fn nes20db_235_1_has_an_unrom_block() {
+    let mut core = MapperRom::new(235).prg(256).chr(0).submapper(1).load();
+    core.mapper_write(0x8000 | 0x2000 | 0x1A, 0);
+    // 32 KiB bank 26 = 16 KiB pages 52-53; `$C000` = 52 & !7 = 48.
+    assert_eq!([104, 105, 96, 97], core.prg_windows());
+    assert_eq!(0x12, chr_ram_takes(&mut core, 0x12));
+    core.mapper_write(0x8000 | 0x2000 | 0x02, 0);
+    assert_eq!([8, 9, 10, 11], core.prg_windows());
+    assert_eq!(0x12, chr_ram_takes(&mut core, 0x34));
+}
+
+/// `mapper061.cpp` submapper 1: the 8 KiB CHR bank from A7-A8 (bit 0 replaced by A6).
+#[cfg(feature = "board-61")]
+#[test]
+fn nes20db_61_1_banks_its_chr() {
+    let mut core = MapperRom::new(61).prg(16).chr(32).submapper(1).load();
+    core.mapper_write(0x8000 | 0x100 | 0x40, 0);
+    assert_eq!(24, core.chr_windows()[0]);
+    core.mapper_write(0x8000 | 0x80, 0);
+    assert_eq!(0, core.chr_windows()[0]);
+}
+
+/// `mapper336.cpp`: submapper 2 mirrors on D3; submapper 1 has the D3-wins bus conflict.
+#[cfg(feature = "board-336")]
+#[test]
+fn nes20db_336_mirroring_and_bus_conflict() {
+    use zax_nes::NametableMirroring as M;
+    let mut two = MapperRom::new(336).prg(32).chr(0).submapper(2).load();
+    two.mapper_write(0x8000, 0x08);
+    assert_eq!(M::Horizontal, two.mirroring());
+    // `$8000` reads 0 (bank 0), so a write of $27 latches 0: pages 0 and 7, not 39 and 39.
+    let mut one = MapperRom::new(336).prg(32).chr(0).submapper(1).load();
+    one.mapper_write(0x8100, 0x27);
+    assert_eq!([0, 1, 14, 15], one.prg_windows());
+}
