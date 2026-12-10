@@ -52,6 +52,7 @@ pub mod scene_script_bridge;
 pub mod shader_pack;
 pub mod single_instance;
 pub mod steam_three_d_sen;
+pub mod systems;
 pub mod three_d_sen_command;
 pub mod ui;
 pub mod user_data_paths;

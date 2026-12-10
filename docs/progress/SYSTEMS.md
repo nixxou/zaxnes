@@ -61,7 +61,9 @@ A `.tape` (MesenCE's format) and a raw `.ima` carry no machine. Proposal:
 
 ## Steps
 
-1. `systems/` paths, BIOS search order (FDS, Study Box), media folders moved, old places read.
+1. [x] `systems/` paths, BIOS search order (FDS, Study Box), media folders moved, old places
+   read (`zax-app/src/systems.rs`). Owner (2026-12-10): **every machine's folders are created,
+   empty, at start-up** (`systems::create_folders`, from `UserDataPaths::ensure_directories`).
 2. The machine table (`zax-app`), BIOS recognition by data digest, header override.
 3. The Systems window: BIOS state, media lists, insert / eject.
 4. Power on / off (cold) of a computer from its BIOS in `systems/`.

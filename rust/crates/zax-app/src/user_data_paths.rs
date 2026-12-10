@@ -249,6 +249,10 @@ impl UserDataPaths {
     /// [`is_writable`](Self::is_writable) (REQ-PERS-073).
     pub fn ensure_directories(&mut self) {
         self.is_writable = self.create_and_probe().is_ok();
+        if self.is_writable {
+            // Lot SYSTEMS: every machine's folders, empty, for the player to fill.
+            crate::systems::create_folders(&self.root);
+        }
         self.unwritable_message = (!self.is_writable)
             .then(|| format!("User data folder is not writable: {}", self.root.display()));
     }

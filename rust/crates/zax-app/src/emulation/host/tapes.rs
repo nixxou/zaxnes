@@ -181,23 +181,24 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         }
     }
 
-    /// The folder of the tapes of the game in play's machine: `tapes/family` (the Family BASIC
-    /// Data Recorder and the games that save on tape alone) or `tapes/pec586`; the `tapes` folder
-    /// itself when the game has no tape player. A tape of one machine means nothing to another,
-    /// so each keeps its own.
+    /// The folder of the tapes of the game in play's machine (lot SYSTEMS):
+    /// `systems/family-basic/tapes` (the Family BASIC Data Recorder and the games that save on
+    /// tape alone), `systems/pec586/tapes`, `systems/bit79/tapes`; the `systems` folder when the
+    /// game has no tape player. A tape of one machine means nothing to another.
     #[must_use]
     pub fn tapes_folder(&self) -> PathBuf {
-        let root = self.paths.root.join("tapes");
-        match self.tape_wiring() {
-            Some(zax_nes::input::TapeWiring::Family) => root.join("family"),
-            Some(zax_nes::input::TapeWiring::Pec586) => root.join("pec586"),
-            Some(zax_nes::input::TapeWiring::Bit79) => root.join("bit79"),
-            None => root,
-        }
+        use crate::systems::{folder_in, Media};
+        let id = match self.tape_wiring() {
+            Some(zax_nes::input::TapeWiring::Family) => crate::systems::FAMILY_BASIC,
+            Some(zax_nes::input::TapeWiring::Pec586) => crate::systems::PEC586,
+            Some(zax_nes::input::TapeWiring::Bit79) => crate::systems::BIT79,
+            None => return self.paths.root.join(crate::systems::SYSTEMS_FOLDER),
+        };
+        folder_in(&self.paths.root, id, Media::Tapes)
     }
 
     /// The tapes of the machine's folder, the newest first, then those left in the `tapes` folder
-    /// itself by the builds before the folders were split (2026-12-10), the newest first.
+    /// by the builds before lot SYSTEMS, the newest first.
     #[must_use]
     pub fn tape_files(&self) -> Vec<PathBuf> {
         let own = self.tapes_folder();

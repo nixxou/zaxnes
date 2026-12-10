@@ -265,13 +265,13 @@ pub fn read_content(path: &Path) -> Result<GameContent, String> {
 fn package(kind: &str, bytes: Vec<u8>, name: String, beside: &Path) -> Result<RomData, String> {
     let image = match kind {
         "studybox" => {
-            let bios = find_bios(beside, STUDY_BOX_BIOS)
+            let bios = find_bios(beside, crate::systems::STUDY_BOX, STUDY_BOX_BIOS)
                 .ok_or_else(|| STUDY_BOX_BIOS_MISSING_MESSAGE.to_owned())?;
             zax_nes::rom::package_study_box(&bytes, &bios)?
         }
         "fds" | "qd" => {
-            let bios =
-                find_bios(beside, FDS_BIOS).ok_or_else(|| FDS_BIOS_MISSING_MESSAGE.to_owned())?;
+            let bios = find_bios(beside, crate::systems::FDS, FDS_BIOS)
+                .ok_or_else(|| FDS_BIOS_MISSING_MESSAGE.to_owned())?;
             zax_nes::rom::package_fds(&bytes, &bios, kind == "qd")?
         }
         _ => bytes,
@@ -284,23 +284,26 @@ pub const STUDY_BOX_BIOS: &str = "StudyBox.bin";
 
 /// Text of a Study Box tape without its BIOS.
 pub const STUDY_BOX_BIOS_MISSING_MESSAGE: &str =
-    "StudyBox.bin (256 KiB) is needed: put it beside the tape or beside the program";
+    "StudyBox.bin (256 KiB) is needed: put it beside the tape or in systems/study-box/bios";
 
 /// The Famicom Disk System's BIOS, which the player supplies (lot FDS, as Mesen 2 names it).
 pub const FDS_BIOS: &str = "disksys.rom";
 
 /// Text of a disk image without its BIOS.
 pub const FDS_BIOS_MISSING_MESSAGE: &str = "disksys.rom (8 KiB, the Disk System's BIOS) is \
-     needed: put it beside the disk image or beside the program";
+     needed: put it beside the disk image or in systems/fds/bios";
 
-/// The BIOS file `bios`, read from beside the game `path`, then beside the executable, then in
-/// the executable's `firmware` folder.
-fn find_bios(path: &Path, bios: &str) -> Option<Vec<u8>> {
+/// The BIOS file `bios` of the machine `machine`, read from beside the game `path`, then in the
+/// machine's `systems/<machine>/bios` folder (lot SYSTEMS), then, as before that folder, beside
+/// the executable and in the executable's `firmware` folder.
+fn find_bios(path: &Path, machine: &str, bios: &str) -> Option<Vec<u8>> {
     let executable = std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(Path::to_path_buf));
     let candidates = [
         path.parent().map(|folder| folder.join(bios)),
+        crate::systems::folder(machine, crate::systems::Media::Bios)
+            .map(|folder| folder.join(bios)),
         executable.as_ref().map(|folder| folder.join(bios)),
         executable
             .as_ref()
@@ -734,7 +737,10 @@ mod tests {
                 ("Game (USA)/hires.txt", b"<ver>106 usa"),
             ],
         );
-        assert_eq!(None, read_hd_pack_files(&path, "Game (Europe).nes", b"").expect("read"));
+        assert_eq!(
+            None,
+            read_hd_pack_files(&path, "Game (Europe).nes", b"").expect("read")
+        );
         let _ = fs::remove_file(&path);
     }
 
