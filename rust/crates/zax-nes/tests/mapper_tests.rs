@@ -11971,10 +11971,10 @@ fn q_156_mapper_268_locks_its_registers_out_and_keeps_the_wram_behind_them() {
 }
 
 /// §7.2's "leave the rest refusing", read as the page's own index: it groups the thirteen PCB
-/// codes by **submapper**, and the groups do not share a register layout — `$xxx0` has four
-/// distinct bit diagrams on that page and `$xxx1` three. So this board is submappers **0 and 1**,
-/// which is six of the thirteen codes and the six that carry all twelve titles, and submappers 2
-/// to 11 are refused with REQ-CORE-011's typed cause (**Q-157**, MF-UNL-6 step 1).
+/// codes by **submapper**, and the groups do not share a register layout. MF-UNL-6 served
+/// submappers 0 and 1 and refused the others (**Q-157**); NES20DB step 6 implements each
+/// layout after NintendulatorNRS `mapper268.cpp`, so 0 to 11 load and only the numbers no PCB
+/// code uses, 12 to 15, are refused with REQ-CORE-011's typed cause.
 #[cfg(feature = "board-268")]
 #[test]
 fn q_157_mapper_268_serves_two_submappers_and_refuses_the_nine_whose_layout_differs() {
@@ -11983,13 +11983,13 @@ fn q_157_mapper_268_serves_two_submappers_and_refuses_the_nine_whose_layout_diff
         "the number itself is supported"
     );
 
-    for submapper in 0..=1u8 {
+    for submapper in 0..=11u8 {
         let mut core = NesCore::new();
         let load = core.load_rom(&coolboy_image(512 * 1024, submapper), "Coolboy.nes");
         assert!(load.success, "submapper {submapper}: {:?}", load.error);
     }
 
-    for submapper in 2..=11u8 {
+    for submapper in 12..=15u8 {
         let mut core = NesCore::new();
         let load = core.load_rom(&coolboy_image(512 * 1024, submapper), "Coolboy.nes");
         assert!(!load.success, "submapper {submapper} must be refused");

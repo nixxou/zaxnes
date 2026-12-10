@@ -801,6 +801,11 @@ const fn watches_ppu_reads(mapper: i32) -> bool {
     matches!(
         mapper,
         4 | 5
+            // NES20DB step 2: the Front Fareast copiers' Super Magic Card A12 counter and MMC4
+            // latch (`FrontFareast::on_ppu_address_bus`). In both lists.
+            | 6
+            | 8
+            | 17
             // MF-UNL-8: mappers 12 and 14 hold an `Mmc3` whose counter is the Huang-1's own, so
             // both are in both lists for mapper 116's reason -- which is the same chip's.
             | 12
@@ -960,7 +965,11 @@ const fn watches_ppu_bus_without_read(mapper: i32) -> bool {
     matches!(
         mapper,
         // MF-UNL-8: mappers 12 and 14, the Huang-1's MMC3 counter; see the list above.
-        4 | 12
+        // NES20DB step 2: the Front Fareast A12 counter; see the list above.
+        4 | 6
+            | 8
+            | 17
+            | 12
             | 14
             // MAPPERS-R: mapper 169's MMC3 counter in game mode; see the list above.
             | 169
@@ -2314,8 +2323,8 @@ mod tests {
     /// The cartridge of `mapper` / `submapper`, or `None` when the registry refuses that pair.
     ///
     /// **Mapper 268 is the one number that refuses a submapper**, and the sweeps below have to
-    /// let it: it serves submappers 0 and 1 — the COOLBOY and MINDKIDS layouts of the AA6023 —
-    /// and `docs/review/UNL-census.md` §7.2 asks that the PCB codes it does not serve be refused
+    /// let it: it serves submappers 0 to 11 since NES20DB step 6 (0 and 1 before), and
+    /// `docs/review/UNL-census.md` §7.2 asks that the PCB codes it does not serve be refused
     /// rather than run on a register layout that is not theirs (Q-157, MF-UNL-6 step 1). Any
     /// other refusal, and any refusal for another cause, is still a failure of the sweep.
     fn latched_cartridge(mapper: i32, submapper: u8) -> Option<Cartridge> {
@@ -2451,6 +2460,9 @@ mod tests {
         // the expected list is built rather than written — a number whose board is off is not
         // in `SUPPORTED_MAPPERS`, so the sweep never reaches it.
         let mut expected = vec![4, 4, 5, 5];
+        // NES20DB step 2: the Front Fareast copiers' A12 counter and MMC4 latch.
+        #[cfg(feature = "board-ffe")]
+        expected.extend_from_slice(&[6, 6, 8, 8, 17, 17]);
         // MF-UNL-8 steps 1 and 2: mappers 12 and 14 hold an `Mmc3` whose counter is the Huang-1's
         // own, so both move for mapper 116's reason -- which is the same chip's. **Twice each**:
         // submapper 3 is neither mapper 12's refused Magic Card 4M (that is submapper 1) nor
@@ -2562,11 +2574,10 @@ mod tests {
         expected.extend_from_slice(&[263, 263]);
         #[cfg(feature = "board-cony")]
         expected.extend_from_slice(&[264, 264]);
-        // MF-UNL-6: mapper 268's board holds an `Mmc3`, so it moves for 114's reason. **Once and
-        // not twice**: submapper 3 is one of the seven PCB codes this board refuses, so
-        // `latched_cartridge` skips that half of the pair (Q-157).
+        // MF-UNL-6: mapper 268's board holds an `Mmc3`, so it moves for 114's reason. Twice since
+        // NES20DB step 6, which serves submappers 0 to 11 (submapper 3 included).
         #[cfg(feature = "board-268")]
-        expected.push(268);
+        expected.extend_from_slice(&[268, 268]);
         // MF-UNL-12 step 2: the BMW8544 holds an `Mmc3`, so it moves for 114's reason. **Twice**:
         // the page gives the number no submapper and the board refuses neither half of the pair.
         #[cfg(feature = "board-292")]
@@ -2667,7 +2678,11 @@ mod tests {
         // returns at once for them and they are rightly not latched.
         // MAPPERS-N: mapper 183's 114-cycle prescaler runs from power-on whether or not its
         // counter is enabled (Mesen2 `Mapper183.h`, `ProcessCpuClock`), so it moves here too.
-        let mut expected = vec![5, 5, 19, 19, 69, 69, 85, 85];
+        let mut expected = vec![5, 5];
+        // NES20DB step 2: the Front Fareast copiers' FDS-style timer runs on every CPU cycle.
+        #[cfg(feature = "board-ffe")]
+        expected.extend_from_slice(&[6, 6, 8, 8, 17, 17]);
+        expected.extend_from_slice(&[19, 19, 69, 69, 85, 85]);
         // MAPPERS-N: mapper 168's IRQ counter counts from power-on until a game freezes it.
         if Cartridge::is_supported(168) {
             expected.extend_from_slice(&[168, 168]);
