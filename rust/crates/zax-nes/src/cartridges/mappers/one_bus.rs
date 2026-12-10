@@ -190,8 +190,8 @@ impl OneBus {
         let sp16 = mode & 0x04 != 0;
         let spext = mode & 0x08 != 0;
         let bkext = mode & 0x10 != 0;
-        let v16 = ((mode & 0x40 != 0 && self.submapper != 6) || self.submapper == 7)
-            && self.byte_planes;
+        let v16 =
+            ((mode & 0x40 != 0 && self.submapper != 6) || self.submapper == 7) && self.byte_planes;
         let vrwb = u32::from(p[0x18] & 0x07);
         let bkpage = if p[0x18] & 0x08 != 0 { 4 } else { 0 };
         let (high, four_bpp, extended, set_eva) = match address >> 13 {

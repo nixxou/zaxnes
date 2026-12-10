@@ -986,7 +986,8 @@ impl NesBus {
                 }
             } else if get_cycle && (self.dma & DMA_OAM) != 0 {
                 self.dma_cycle_as::<K>();
-                let address = (u16::from(self.dma_oam_page) << 8) | u16::from(oam_middle | oam_index);
+                let address =
+                    (u16::from(self.dma_oam_page) << 8) | u16::from(oam_middle | oam_index);
                 oam_byte = self.dma_read_as::<K>(address, internal, &mut decoded_before);
                 self.trace_dma(address, true, oam_byte);
                 oam_index = oam_index.wrapping_add(1);
@@ -2705,8 +2706,10 @@ impl NesBus {
         #[cfg(any(feature = "board-256", feature = "board-436"))]
         if K::VT {
             if let Some(cartridge) = self.cartridge.as_ref() {
-                let value =
-                    crate::cartridges::mappers::Mapper::vt_register(K::board(cartridge.board()), 0x234);
+                let value = crate::cartridges::mappers::Mapper::vt_register(
+                    K::board(cartridge.board()),
+                    0x234,
+                );
                 let shift = match (value >> 1) & 0x07 {
                     0 => 8,
                     shift => shift,
