@@ -36,6 +36,12 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         self.keyboard_expansion() == Some(Expansion::FamilyKeyboard)
     }
 
+    /// Whether the game in play's mat is Tsukuda's Pokkun Moguraa.
+    #[must_use]
+    pub fn expects_moguraa(&self) -> bool {
+        self.keyboard_expansion() == Some(Expansion::PokkunMoguraa)
+    }
+
     /// Whether the game in play saves on tape: the Family BASIC keyboard's games, and those
     /// made for the Data Recorder alone (Excitebike, Wrecking Crew, Mach Rider...).
     #[must_use]

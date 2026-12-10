@@ -122,7 +122,7 @@ const HANDHELD_PLAN: [(&str, Screen); 11] = [
 
 /// The Visualiser's pictures, each alone with the global bindings: chosen with the environment
 /// variable `ZAXNES_SHOTS_PLAN=visualiser` (the owner's review, 2026-12-09).
-const VISUALISER_PLAN: [(&str, Screen); 32] = [
+const VISUALISER_PLAN: [(&str, Screen); 35] = [
     (
         "visualiser-xbox",
         Screen::Gallery(GalleryItem::Pad(PadType::Xbox)),
@@ -247,6 +247,18 @@ const VISUALISER_PLAN: [(&str, Screen); 32] = [
     (
         "visualiser-console-barcode-battler",
         Screen::Gallery(GalleryItem::ConsoleDevice(18)),
+    ),
+    (
+        "visualiser-console-family-keyboard",
+        Screen::Gallery(GalleryItem::ConsoleDevice(19)),
+    ),
+    (
+        "visualiser-console-subor-keyboard",
+        Screen::Gallery(GalleryItem::ConsoleDevice(20)),
+    ),
+    (
+        "visualiser-console-moguraa",
+        Screen::Gallery(GalleryItem::ConsoleDevice(21)),
     ),
 ];
 

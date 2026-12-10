@@ -41,4 +41,23 @@ variant once its protocol is read from the game.
    Sonic REC-9388 needs mapper 440). One `SerialKeyboard` serves the Bit-79 too. Unit-tested.
 8. [x] Pokkun Moguraa: gamedb `$1A` -> the Family Trainer, side A (same protocol), bound in the
    Mat tab. Its own picture in the Visualiser: later.
-9. [ ] Bit-79 machine (BIOS in front of the cartridge), Visualiser.
+9. [x] Visualiser: the game's keyboard as a console device (Family BASIC, Subor / PEC-586
+   pictures), Scroll Lock its switch, the PC keyboard's lines replaced by "types on the game's
+   keyboard" while typing; the Moguraa's own mat picture and title; gallery ranks 19-21.
+10. [ ] Bit-79 machine: left for the owner's review, it changes the bus (see below).
+
+## Bit-79 machine: design (not started)
+
+It sits between the console and the cartridge (`docs/review/BIT79-NOTES.md`). What the bus has
+to do, mode D1 = 0 (BIOS): `$0000-$1FFF` a RAM of 8 KiB in place of the 2 KiB mirrored;
+`$3000-$3FFF` writes go to the machine (printer data `$3000-$33FF`, mode `$3800-$3BFF`,
+printer control `$3C00`) and **not** to the PPU registers mirrored there; `$C000-$FFFF` the
+BIOS, `$8000-$BFFF` the cartridge; CHR `$0000-$1FFF` the 4 KiB font twice; nametables the
+console's, mirrored by the mode's D0; `$4017` D2 the printer's ready line. Mode D1 = 1: the
+cartridge as without the machine. Keyboard and tape: done (`SerialKeyboard` Bit79,
+`TapeWiring::Bit79`, `BIT79_ROWS`).
+Why it waits: the CPU bus is the core's hot path, specialised by board (lot CORE-2); the 8 KiB
+RAM and the `$3000` window need a branch there, to measure against the perf budget. Proposal:
+a board wrapper for the cartridge side (BIOS, CHR, mirroring) plus a cold, off-by-default bus
+flag for the RAM and the `$3000` window, the BIOS supplied by the user (`bios/BIT79.BIN`), a
+"Bit-79" option that boots any cartridge through it.

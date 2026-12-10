@@ -225,6 +225,8 @@ pub enum Target {
     Robot,
     /// The game's barcode reader: its window's shortcut, the camera that reads the cards.
     Barcode,
+    /// The game's keyboard (lot KEYBOARDS): typed on from the PC keyboard.
+    Keyboard,
     /// The emulator itself: shortcuts, menu commands, the camera.
     Emulator,
 }
@@ -432,6 +434,12 @@ pub struct GameContext {
     pub editor: bool,
     /// The barcode reader of the game (lot BARCODE): the Datach's, or the Barcode Battler II.
     pub barcode: Option<BarcodeReader>,
+    /// The keyboard of the game (lot KEYBOARDS), and whether the PC keyboard types on it now.
+    pub keyboard: Option<crate::emulation::host::TypingKeyboard>,
+    /// The PC keyboard types on the game's keyboard (Scroll Lock switches it).
+    pub typing: bool,
+    /// The game's mat is the Pokkun Moguraa (read as the Family Trainer's side A).
+    pub moguraa: bool,
 }
 
 /// A barcode reader of a game (lot BARCODE).
@@ -933,6 +941,30 @@ fn command_line(command: &str, layer: Modifiers) -> Line {
 #[allow(clippy::too_many_lines)] // one source after the other, each with its rules
 pub fn keyboard(bindings: &InputBindings, game: &GameContext) -> DeviceLines {
     let mut lines = DeviceLines::default();
+    // Lot KEYBOARDS: in a game with a keyboard, Scroll Lock switches the typing; while it
+    // types, the PC keyboard is the game's and nothing else.
+    if game.keyboard.is_some() {
+        lines.add(
+            PhysicalControl::key(zax_platform::input::Key::ScrollLock as i32),
+            Line {
+                layer: Modifiers::default(),
+                text: text("assign.keyboard.switch"),
+                origin: Origin::Game,
+                source: Source::Fixed("assign.fixed.typing"),
+                target: Target::Keyboard,
+            },
+        );
+        if game.typing {
+            lines.notes.push(Line {
+                layer: Modifiers::default(),
+                text: text("assign.keyboard.types"),
+                origin: Origin::Game,
+                source: Source::Fixed("assign.fixed.typing"),
+                target: Target::Keyboard,
+            });
+            return lines;
+        }
+    }
     let table = shortcut_table::table(bindings, None);
     // The keys of the table are player one's set, and the fixed keys, read with player one.
     for row in table
@@ -2121,6 +2153,8 @@ pub enum ConsoleGroup {
     Robot,
     /// The game's barcode reader (lot BARCODE).
     Barcode,
+    /// The game's keyboard (lot KEYBOARDS).
+    Keyboard,
     /// The emulator: shortcuts, commands, the camera.
     Emulator,
 }
@@ -2241,6 +2275,19 @@ pub fn console_view(devices: &[ConsoleDevice<'_>], players: usize) -> ConsoleVie
                     };
                     add_to_picture(&mut view, ConsoleGroup::Microphone, Part::Other, reverse);
                 }
+                Target::Keyboard => {
+                    add_to_group(
+                        &mut view,
+                        ConsoleGroup::Keyboard,
+                        &line.text,
+                        reverse.clone(),
+                    );
+                    let reverse = Line {
+                        text: format!("{} ({})", reverse.text, line.text),
+                        ..reverse
+                    };
+                    add_to_picture(&mut view, ConsoleGroup::Keyboard, Part::Other, reverse);
+                }
                 Target::Barcode => {
                     add_to_group(
                         &mut view,
@@ -2284,6 +2331,7 @@ pub fn console_view(devices: &[ConsoleDevice<'_>], players: usize) -> ConsoleVie
         ConsoleGroup::Accessory(slot) => (0, slot.index()),
         ConsoleGroup::Microphone => (1, 0),
         ConsoleGroup::Barcode => (1, 1),
+        ConsoleGroup::Keyboard => (1, 2),
         ConsoleGroup::Robot => (2, 0),
         ConsoleGroup::Emulator => (3, 0),
     });

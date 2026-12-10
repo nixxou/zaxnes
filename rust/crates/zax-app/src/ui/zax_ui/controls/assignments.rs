@@ -275,6 +275,9 @@ fn game_context(frame: &mut UiFrame<'_>) -> GameContext {
         robot_camera: host.robot_camera(),
         robot: host.can_execute(Command::ToggleRobotCamera, &CommandArgs::default()),
         editor: host.can_execute(Command::CopyAgentPrompt, &CommandArgs::default()),
+        keyboard: host.typing_keyboard(),
+        typing: host.keyboard_typing(),
+        moguraa: host.expects_moguraa(),
         barcode: if host.expects_barcode_battler() {
             Some(BarcodeReader::Battler)
         } else if host.reads_barcodes() {
@@ -2127,6 +2130,10 @@ pub(crate) fn draw_console(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
                 assignment_view::ConsoleGroup::Microphone => strings::get("assign.microphone"),
                 assignment_view::ConsoleGroup::Robot => strings::get("assign.console.robot"),
                 assignment_view::ConsoleGroup::Barcode => barcode_title(game.barcode),
+                assignment_view::ConsoleGroup::Keyboard => keyboard_title(game.keyboard),
+                assignment_view::ConsoleGroup::Accessory(ZapperSlot::Mat) if game.moguraa => {
+                    strings::get("assign.console.moguraa")
+                }
                 assignment_view::ConsoleGroup::Emulator => strings::get("assign.console.emulator"),
             };
             if let Some(_tab) = ui.tab_item(format!("{title}##group{group:?}")) {
@@ -2418,7 +2425,7 @@ fn console_picture(group: ConsoleGroup, game: &GameContext) -> Option<(Vec<Spot>
         ConsoleGroup::Accessory(ZapperSlot::Mat) => {
             // Twelve places in three rows of four; side A has no corner.
             let spots = (0..12_u8)
-                .filter(|place| game.mat_side_b || ![0, 3, 8, 11].contains(place))
+                .filter(|place| game.mat_side_b || game.moguraa || ![0, 3, 8, 11].contains(place))
                 .map(|place| {
                     let column = f32::from(place % 4);
                     let row = f32::from(place / 4);
@@ -2432,6 +2439,7 @@ fn console_picture(group: ConsoleGroup, game: &GameContext) -> Option<(Vec<Spot>
                 })
                 .collect();
             let body: Body = match (game.family_trainer, game.mat_side_b) {
+                _ if game.moguraa => draw_moguraa,
                 (false, false) => draw_power_pad_a,
                 (false, true) => draw_power_pad_b,
                 (true, false) => draw_family_trainer_a,
@@ -2658,8 +2666,84 @@ fn console_picture(group: ConsoleGroup, game: &GameContext) -> Option<(Vec<Spot>
                 draw_datach_body,
             ),
         },
+        ConsoleGroup::Keyboard => (
+            vec![part_spot(
+                Part::Other,
+                text("assign.keyboard.keys"),
+                [-15.0, 60.0],
+                Shape::Rect(190.0, 18.0),
+                false,
+            )],
+            match game.keyboard {
+                Some(crate::emulation::host::TypingKeyboard::Family) | None => {
+                    draw_family_keyboard_body
+                }
+                _ => draw_pc_keyboard_body,
+            },
+        ),
         ConsoleGroup::Emulator => return None,
     })
+}
+
+/// Lot KEYBOARDS: the name of the game's keyboard.
+fn keyboard_title(keyboard: Option<crate::emulation::host::TypingKeyboard>) -> String {
+    use crate::emulation::host::TypingKeyboard;
+    strings::get(match keyboard {
+        Some(TypingKeyboard::Subor) => "assign.keyboard.subor",
+        Some(TypingKeyboard::Pec586) => "assign.keyboard.pec586",
+        _ => "assign.keyboard.family",
+    })
+}
+
+/// Rows of keys between `top` and `bottom`, `columns` a row.
+fn draw_key_rows(p: &Pen<'_, '_>, rows: u8, columns: u8, top: f32, key: f32) {
+    for row in 0..rows {
+        let shift = f32::from(row) * key * 0.25;
+        for column in 0..columns {
+            let x = -f32::from(columns) * key * 0.5 + f32::from(column) * key + shift;
+            let y = top + f32::from(row) * key;
+            p.body(
+                [x + 2.0, y + 2.0],
+                [x + key - 2.0, y + key - 2.0],
+                NES_GREY,
+                2.0,
+            );
+        }
+    }
+}
+
+fn draw_family_keyboard_body(p: &Pen<'_, '_>) {
+    // HVC-007: a red-trimmed grey keyboard, rows of keys, the arrow keys on the right.
+    p.body([-200.0, -70.0], [200.0, 90.0], NES_DARK, 8.0);
+    p.fill([-200.0, -70.0], [200.0, -60.0], PAD_RED, 4.0);
+    draw_key_rows(p, 4, 13, -40.0, 22.0);
+    p.body([-110.0, 50.0], [80.0, 70.0], NES_GREY, 3.0);
+    for (x, y) in [(160.0, 30.0), (140.0, 50.0), (180.0, 50.0), (160.0, 70.0)] {
+        p.disc([x, y], 8.0, NES_GREY);
+    }
+    p.text([-190.0, -56.0], NES_GREY, "Family BASIC");
+}
+
+fn draw_pc_keyboard_body(p: &Pen<'_, '_>) {
+    // A PC keyboard: function keys, five rows, the space bar, the keypad on the right.
+    p.body([-220.0, -80.0], [220.0, 90.0], NES_DARK, 8.0);
+    p.body([-110.0, 52.0], [80.0, 70.0], NES_GREY, 3.0);
+    draw_key_rows(p, 1, 12, -70.0, 18.0);
+    draw_key_rows(p, 5, 14, -40.0, 20.0);
+    for row in 0..5_u8 {
+        for column in 0..4_u8 {
+            let (x, y) = (
+                150.0 + f32::from(column) * 16.0,
+                -40.0 + f32::from(row) * 20.0,
+            );
+            p.body([x, y], [x + 14.0, y + 18.0], NES_GREY, 2.0);
+        }
+    }
+}
+
+fn draw_moguraa(p: &Pen<'_, '_>) {
+    // Tsukuda's mat: twelve holes in three rows of four, a mole in each.
+    draw_mat(p, &[Some(PAD_RED); 12], "Pokkun Moguraa");
 }
 
 /// Lot BARCODE: the name of the game's barcode reader.
@@ -3111,6 +3195,24 @@ fn gallery_device(rank: u8) -> Option<(GameContext, ConsoleGroup)> {
                 ..game
             },
             ConsoleGroup::Barcode,
+        ),
+        19 | 20 => (
+            GameContext {
+                keyboard: Some(if rank == 19 {
+                    crate::emulation::host::TypingKeyboard::Family
+                } else {
+                    crate::emulation::host::TypingKeyboard::Subor
+                }),
+                ..game
+            },
+            ConsoleGroup::Keyboard,
+        ),
+        21 => (
+            GameContext {
+                moguraa: true,
+                ..mat(true, false)
+            },
+            ConsoleGroup::Accessory(ZapperSlot::Mat),
         ),
         _ => return None,
     })
