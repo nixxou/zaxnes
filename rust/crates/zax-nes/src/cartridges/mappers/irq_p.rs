@@ -414,6 +414,7 @@ impl IrqP {
     }
 
     /// The windows the registers select.
+    #[allow(clippy::too_many_lines)] // One dispatch per board kind / the driver's tick, as in the reference.
     fn map(&mut self) {
         let r = self.regs.map(i32::from);
         let b = &mut self.banks;
@@ -990,6 +991,7 @@ impl IrqP {
             chip.step_pcm(memory, |address| {
                 banks.read_prg(address, rom, ram).unwrap_or(0)
             });
+            chip.step_vt369(rom);
         }
         let _ = memory;
     }

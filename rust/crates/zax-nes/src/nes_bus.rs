@@ -95,6 +95,10 @@ pub struct NesBus {
     /// read and written on the `OneBus` path alone (`BoardKind::VT`); `None` for every other game.
     #[cfg(any(feature = "board-256", feature = "board-436"))]
     ram_high: Option<Box<[u8; RAM_SIZE]>>,
+    /// NES20DB step 7d: the VT369's embedded 4 KiB ROM at `$1000-$1FFF` (the NES 2.0 misc ROM),
+    /// read on the `OneBus` path alone.
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
+    internal_rom: Option<Box<[u8; 0x1000]>>,
     ppu: Ppu2C02,
     apu: Apu2A03,
     input: InputPorts,
@@ -244,6 +248,8 @@ impl NesBus {
             ram: [0; RAM_SIZE],
             #[cfg(any(feature = "board-256", feature = "board-436"))]
             ram_high: None,
+            #[cfg(any(feature = "board-256", feature = "board-436"))]
+            internal_rom: None,
             ppu,
             apu,
             input,
@@ -574,11 +580,27 @@ impl NesBus {
         // NES20DB step 7c: the VT32's 4 KiB of RAM (NintendulatorNRS `CPU_VT32`).
         #[cfg(any(feature = "board-256", feature = "board-436"))]
         {
-            let vt32 = cartridge.as_ref().is_some_and(|cartridge| {
-                let header = cartridge.rom().header();
-                cartridge.is_one_bus() && header.console_type == 3 && header.byte13 & 0x0F == 9
-            });
-            self.ram_high = vt32.then(|| Box::new([0; RAM_SIZE]));
+            let console = cartridge
+                .as_ref()
+                .filter(|cartridge| cartridge.is_one_bus())
+                .map(|cartridge| {
+                    let header = cartridge.rom().header();
+                    (header.console_type == 3).then_some(header.byte13 & 0x0F)
+                })
+                .unwrap_or_default();
+            // The VT32 and VT369 have 4 KiB of RAM; the VT369 its embedded ROM above.
+            self.ram_high = matches!(console, Some(9 | 10)).then(|| Box::new([0; RAM_SIZE]));
+            self.internal_rom =
+                cartridge
+                    .as_ref()
+                    .filter(|_| console == Some(10))
+                    .and_then(|cartridge| {
+                        let rom = cartridge.rom();
+                        let misc = rom.raw().get(rom.header().announced_size()..)?;
+                        let mut internal = Box::new([0; 0x1000]);
+                        internal.copy_from_slice(misc.get(..0x1000)?);
+                        Some(internal)
+                    });
         }
         // NES20DB step 7b: a `OneBus` board's PPU is the VT chip's.
         #[cfg(any(feature = "board-256", feature = "board-436"))]
@@ -2148,6 +2170,12 @@ impl NesBus {
     fn cpu_peek_unpatched(&self, address: u16) -> u8 {
         if address < 0x2000 {
             #[cfg(any(feature = "board-256", feature = "board-436"))]
+            if address & 0x1000 != 0 {
+                if let Some(rom) = self.internal_rom.as_deref() {
+                    return rom[usize::from(address & 0x0FFF)];
+                }
+            }
+            #[cfg(any(feature = "board-256", feature = "board-436"))]
             if address & 0x0800 != 0 {
                 if let Some(high) = self.ram_high.as_deref() {
                     return high[usize::from(address) & (RAM_SIZE - 1)];
@@ -2559,9 +2587,16 @@ impl NesBus {
     #[inline(always)]
     fn ram_read_as<K: BoardKind>(&self, address: u16) -> u8 {
         #[cfg(any(feature = "board-256", feature = "board-436"))]
-        if K::VT && address & 0x0800 != 0 {
-            if let Some(high) = self.ram_high.as_deref() {
-                return high[usize::from(address) & (RAM_SIZE - 1)];
+        if K::VT {
+            if address & 0x1000 != 0 {
+                if let Some(rom) = self.internal_rom.as_deref() {
+                    return rom[usize::from(address & 0x0FFF)];
+                }
+            }
+            if address & 0x0800 != 0 {
+                if let Some(high) = self.ram_high.as_deref() {
+                    return high[usize::from(address) & (RAM_SIZE - 1)];
+                }
             }
         }
         self.ram[usize::from(address) & (RAM_SIZE - 1)]
@@ -2572,10 +2607,15 @@ impl NesBus {
     #[inline(always)]
     fn ram_write_as<K: BoardKind>(&mut self, address: u16, value: u8) {
         #[cfg(any(feature = "board-256", feature = "board-436"))]
-        if K::VT && address & 0x0800 != 0 {
-            if let Some(high) = self.ram_high.as_deref_mut() {
-                high[usize::from(address) & (RAM_SIZE - 1)] = value;
+        if K::VT {
+            if address & 0x1000 != 0 && self.internal_rom.is_some() {
                 return;
+            }
+            if address & 0x0800 != 0 {
+                if let Some(high) = self.ram_high.as_deref_mut() {
+                    high[usize::from(address) & (RAM_SIZE - 1)] = value;
+                    return;
+                }
             }
         }
         self.ram[usize::from(address) & (RAM_SIZE - 1)] = value;

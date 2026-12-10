@@ -2408,6 +2408,15 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   submapper 0 the SOMARI-W and resets on every submapper but 1. No game shows the difference
   (the GK2 *Somari* "does not seem to rely on it"); the board keeps the page's numbering.
   116.3's five games now follow NintendulatorNRS (one per power cycle after the game ran).
+- **NS14** The VT369 (`vt369_sound.rs`, `one_bus.rs`, `nes_bus.rs`; NintendulatorNRS
+  `OneBus_VT369.cpp`). Its sound processor runs in NintendulatorNRS's high-level form (its default,
+  `VT369SoundHLE`): the shared RAM at `$4800-$4FFF`, the known drivers' tables (by the timer vector
+  at `$1FF8`) and ADPCM decoders; the second 6502 itself is not emulated. The output goes through
+  the `OneBus` DAC (`$4011`, 7 bits) where the chip has a 16-bit DAC and a low-pass filter. Ported
+  too: the embedded 4 KiB ROM at `$1000-$1FFF` (the NES 2.0 misc ROM), 4 KiB of RAM, the
+  multiply/divide unit, the relative bank (`$4160`/`$4161`) in the PRG and CHR banks. Not yet: the
+  Enhanced and HiRes renderers (RGB 5-5-5 palette, extended sprites), the DMA queue of `$4014`/
+  `$4024`, the sound timer IRQ, the GPIO ports.
 - **NS13** The VT32, mapper 296 (`one_bus.rs` `Vt32`, `ppu/vt.rs` 8 bpp; NintendulatorNRS
   `mapper296.cpp`, `OneBus_VT32.cpp`). Ported: the MMC3/MMC1/UNROM/CNROM modes of `$411D`, the
   `$412C`/`$412E` outer banks, the opcode XOR `$411E` arms for the next `JMP`, the `$4130-$4137`

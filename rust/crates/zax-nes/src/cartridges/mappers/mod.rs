@@ -157,6 +157,8 @@ mod nrom;
 mod oeka_kids;
 #[cfg(any(feature = "board-256", feature = "board-436"))]
 mod one_bus;
+#[cfg(any(feature = "board-256", feature = "board-436"))]
+mod vt369_sound;
 #[cfg(feature = "board-164")]
 mod pec9588;
 #[cfg(feature = "board-355")]
