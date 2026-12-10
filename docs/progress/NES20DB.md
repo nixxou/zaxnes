@@ -90,7 +90,15 @@ to this plan, with the owner, is summarised in `docs/review/MAPPER-NUMBERING.md`
           `Mapper::vt_chr` (`OneBus::vt_chr`, NintendulatorNRS `setCHR`). Fixture test
           `nes20db_256_vt_ppu_draws_2_4_bpp_and_12_bit_colour`. No collection image is a
           256/436 dump (none in the collections' CRCs either), so no owned game changes path.
-    - [ ] The colour frame in the hosts (app, libretro, web, Android).
+    - [x] Checked on the owner's MAME VT dumps (local `.nes` built from nes20db, not in the repository):
+          VT02 30/31, VT03 most, VT09 21/22 show their menus or games. Fixed on the way (b2286fbc): the
+          `$4034` DMA to `$2007` (palettes), the dot-256 line counter, V16BEN on VT09/VT369 only,
+          `IrqP::ppu_irq_horizon` (through `OneBusKind` the PPU lagged and split IRQs came late).
+    - [x] The colour frame in the hosts: the app's 2D picture (17cd7bda, Android runs the same app,
+          the web port too once merged), the libretro core (851a9cc2). The 3D view keeps the indices.
+    - [ ] Open: Senario Vs. Maxx 17 (256.15) jams once a game is chosen (PRG lands in data); TimeTop
+          36/7-in-1 grey; Technigame (VT02) black; the `$4101` write reloads the counter where
+          NintendulatorNRS only sets the reload value.
   - [ ] 7c: the VT32 (296). 7d: the VT369 (its sound CPU). No collection image is a VT console
         (types 6-10): fixtures only. MAME's Lexibook sets are these chips (nes20db: VT369 x39,
         VT32 x10 with the Power Console, VT09 x2, VT03 x1), as raw dumps.
