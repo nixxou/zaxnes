@@ -668,6 +668,9 @@ const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
             | 256
             // NES20DB step 7c: mapper 296, the VT32 (the same `OneBus` chip).
             | 296
+            | 423
+            | 424
+            | 425
             // MAPPERS-P: mapper 561, `IrqP` (puNES `EXTCL_CPU_EVERY_CYCLE`).
             | 561
             // MAPPERS-P: mapper 547, `IrqP` (puNES `EXTCL_CPU_EVERY_CYCLE`).
@@ -970,7 +973,7 @@ const fn watches_ppu_reads(mapper: i32) -> bool {
 /// last CHR window fetched, read back at `$4420`). A list of its own, as [`mmc3_p_board`] is, to keep both functions
 /// under `clippy::too_many_lines`.
 const fn irq_p_a12_board(mapper: i32) -> bool {
-    matches!(mapper, 471 | 413 | 256 | 296 | 436 | 359 | 540 | 342 | 562)
+    matches!(mapper, 471 | 413 | 256 | 296 | 423 | 424 | 425 | 436 | 359 | 540 | 342 | 562)
 }
 
 /// The second of the two lists [`watches_ppu_reads`] documents: the boards that also move when
@@ -1497,7 +1500,7 @@ impl Cartridge {
     #[cfg(any(feature = "board-256", feature = "board-436"))]
     #[must_use]
     pub fn has_vt_bus(&self) -> bool {
-        matches!(self.mapper_number(), 256 | 296 | 436)
+        matches!(self.mapper_number(), 256 | 296 | 423 | 424 | 425 | 436)
     }
 
     /// See [`Mapper::snoop_apu_write`].
@@ -2636,7 +2639,7 @@ mod tests {
             471, 442, 359, 540, 362, 398,
             // MAPPERS-P: 556 and 351 hold an `Mmc3` in use at power-on (`ChipSwitch`); 560 has its
             // A13 latch and 413 an A12 counter (`IrqP`); 369 and 512 are `Mmc3P` boards.
-            556, 351, 560, 413, 369, 512, 406, 451, 256, 296, 436,
+            556, 351, 560, 413, 369, 512, 406, 451, 256, 296, 423, 424, 425, 436,
             // MAPPERS-P: 342 (COOLGIRL) tracks its lines and MMC2 latches on the fetches; 562
             // latches the last CHR window fetched.
             342,

@@ -231,6 +231,13 @@ impl OneBus {
         }
         // `mapper296.cpp`'s `reset`, `MMC1::reset` and `CPU_VT32::Reset`: MMC3 mode, the outer
         // banks 0, the opcodes plain.
+        // The outer registers of 423, 424 and 425 start at 0.
+        match self.mapper {
+            423 => self.cpu[0x50] = 0,
+            424 => self.cpu[0x1E] = 0,
+            425 => self.cpu[0xE6] = 0,
+            _ => {}
+        }
         if let Some(vt32) = self.vt32.as_deref_mut() {
             *vt32 = Vt32 {
                 mmc1: [0x0C, 0, 0, 0],
@@ -645,6 +652,10 @@ impl OneBus {
         if let Some(value) = self.read_vt32(address) {
             return Some(value);
         }
+        // `mapper423.cpp`'s `interceptGPIORead`, for the DGUN-2561.
+        if self.mapper == 423 && address & 0x0FFF == 0x153 {
+            return Some(0x80);
+        }
         match address & 0x0FFF {
             0x140..=0x15B | 0x15D..=0x15F => Some(0xFF),
             0x15C => Some(0x10),
@@ -767,6 +778,23 @@ impl OneBus {
         let c = &self.cpu;
         if self.mapper == 256 {
             return (0x0FFF, 0, 0x7FFF, 0);
+        }
+        // NintendulatorNRS `mapper423.cpp`, `mapper424.cpp`, `mapper425.cpp`: one outer register,
+        // `<< 12` for the PRG's 8 KiB banks and `<< 15` for the CHR's 1 KiB pages.
+        let outer_register = match self.mapper {
+            423 => Some(c[0x50]),
+            424 => Some(c[0x1E]),
+            425 => Some(c[0xE6]),
+            _ => None,
+        };
+        if let Some(value) = outer_register {
+            let value = u32::from(value);
+            return (
+                0x0FFF,
+                u16::try_from((value << 12) & 0xF000).unwrap_or(0),
+                0x7FFF,
+                value << 15,
+            );
         }
         if self.mapper == 296 {
             // NintendulatorNRS `mapper296.cpp` `sync`: `$412C` D0-D1 and `$412E` D0.
