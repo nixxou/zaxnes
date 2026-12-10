@@ -1023,6 +1023,13 @@ impl Core {
             return;
         }
         let colours = Colours::of(&self.emphasis, self.indices.len());
+        // NES20DB step 7b: a VT game's 12-bit colours, from the chip's colour frame (256 x 240,
+        // centred in the widened picture).
+        let vt = self.nes.ppu().vt_frame();
+        let (margin, margin_y) = (
+            full_width.saturating_sub(256) / 2,
+            (rows as usize).saturating_sub(240) / 2,
+        );
         for (number, row) in self
             .indices
             .chunks(full_width)
@@ -1032,12 +1039,12 @@ impl Core {
         {
             let start = number * full_width;
             let end = (x + width).min(row.len());
-            self.frame.extend(
-                row[x..end]
-                    .iter()
-                    .zip(x..end)
-                    .map(|(&index, column)| colours.get(index, &self.emphasis, start + column)),
-            );
+            let emphasis = &self.emphasis;
+            self.frame
+                .extend(row[x..end].iter().zip(x..end).map(|(&index, column)| {
+                    vt_colour(vt, column.checked_sub(margin), number.checked_sub(margin_y))
+                        .unwrap_or_else(|| colours.get(index, emphasis, start + column))
+                }));
         }
         self.draw_crosshairs();
     }
@@ -1626,6 +1633,17 @@ impl Colours {
         };
         self.0[(bits << 6) | index]
     }
+}
+
+/// NES20DB step 7b: the 0RGB of a pixel of the VT colour frame `vt` at screen `x`, `y`, when it
+/// holds a 12-bit colour.
+fn vt_colour(vt: Option<&[u16]>, x: Option<usize>, y: Option<usize>) -> Option<u32> {
+    let (x, y) = (x?, y?);
+    if x >= 256 || y >= 240 {
+        return None;
+    }
+    let entry = *vt?.get(y * 256 + x)?;
+    (entry & zax_nes::ppu::VT_COLOR != 0).then(|| zax_nes::ppu::vt03_rgb(entry & 0x0FFF))
 }
 
 /// An RGB colour as 0RGB.
