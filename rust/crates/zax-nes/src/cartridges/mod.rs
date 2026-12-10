@@ -570,6 +570,8 @@ const fn nametable_pages_vary(mapper: i32) -> bool {
             | 417
             // MAPPERS-P: 370, a CIRAM page per table from the CHR registers' D7 in mode 1.
             | 370
+            // NES20DB step 6: 327 submapper 1, the same from the chip's CHR banks.
+            | 327
             // MAPPERS-P: 527, a CIRAM page from D7 of CHR registers 0 and 1.
             | 527
             // MAPPERS-P: 512, four-screen tables in CHR-RAM while `$4100` holds 1.

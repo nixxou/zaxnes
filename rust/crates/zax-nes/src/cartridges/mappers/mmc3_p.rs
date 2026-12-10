@@ -1740,6 +1740,13 @@ impl Mapper for Mmc3P {
     }
 
     fn nametable_page(&self, table: i32) -> i32 {
+        // 327 submapper 1 with `$6000` D3: NintendulatorNRS `mapper327.cpp` `syncMirrorA17`, the
+        // CIRAM page of each table from D7 of the chip's CHR bank of the same window (lot
+        // NES20DB step 6).
+        if self.kind == Mmc3PKind::M327 && self.submapper == 1 && self.outer[0] & 0x08 != 0 {
+            let window = usize::try_from(table & 0x03).unwrap_or(0);
+            return (self.mmc3_chr()[window] >> 7) & 0x01;
+        }
         if self.kind == Mmc3PKind::M512 && self.outer[1] != 0 {
             return super::super::Cartridge::SERVED_BY_CARTRIDGE;
         }

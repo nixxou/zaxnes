@@ -2394,7 +2394,7 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
 - **NS6** Deferred within lot 6: 422 submappers 2-7 and 534 submapper 1 need
   NintendulatorNRS's whole CT-mode board (`mapper126_422_534.cpp`: UNROM/ANROM/CNROM inside the
   MMC3, extended mirroring, A0 substitution); the puNES model Zaxnes runs has none of those
-  modes. 327 submapper 1 needs `syncMirrorA17` (TKSROM-style nametables). 411 and 432 submapper
+  modes. 327 submapper 1 is done (CIRAM pages from CHR A17). 411 and 432 submapper
   0 keep puNES's models (411's `$5xxx` decode without A11, 432's small-ROM bit), where
   NintendulatorNRS differs.
 - **NS7** MultiP (puNES models) against NintendulatorNRS on submapper 0, unchanged: 340's NROM

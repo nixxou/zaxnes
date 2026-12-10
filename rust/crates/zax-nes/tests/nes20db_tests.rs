@@ -717,3 +717,17 @@ fn nes20db_4_6_counts_the_240_rendered_lines_of_a_frame() {
     assert!(fired(239));
     assert!(!fired(240));
 }
+
+/// `mapper327.cpp` submapper 1 with `$6000` D3 (the 256 KiB mode): each table's CIRAM page is
+/// D7 of the chip's CHR bank of the same window.
+#[cfg(feature = "board-327")]
+#[test]
+fn nes20db_327_1_takes_its_mirroring_from_chr_a17() {
+    let mut core = MapperRom::new(327).prg(64).chr(512).submapper(1).load();
+    mmc3_ram_on(&mut core);
+    core.mapper_write(0x6008, 0);
+    core.mmc3_bank(0, 0x80); // R0: windows 0-1 at $80-$81
+    core.mmc3_bank(1, 0x00); // R1: windows 2-3
+    let cart = core.cartridge().unwrap();
+    assert_eq!([1, 1, 0, 0], [0, 1, 2, 3].map(|table| cart.nametable_page(table)));
+}
