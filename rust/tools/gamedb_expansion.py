@@ -12,6 +12,7 @@ nesdev wiki "NES 2.0"):
     $08  Zapper ($4017)   -> zapper      a Zapper on port 2
     $0B, $0C  Power Pad   -> powerpad_a, powerpad_b      side A or B up
     $0D, $0E  Family Trainer -> ftrainer_a, ftrainer_b   side A or B up
+    $1A  Pokkun Moguraa   -> moguraa     Tsukuda's whack-a-mole mat, read as the Family Trainer
     $0F  Arkanoid paddle (NES)     -> vaus
     $10, $11  Arkanoid paddle (Famicom) -> vaus_famicom
     $29  Super NES mouse  -> snesmouse
@@ -59,7 +60,7 @@ OUT = os.path.join(HERE, "..", "crates", "zax-gamedb", "data", "gamedb_expansion
 # NES 2.0 byte 15, Default Expansion Device: the ones the table keeps.
 DEVICES = {
     2: "fourscore", 3: "famicom4", 8: "zapper", 9: "zappers", 10: "hypershot",
-    11: "powerpad_a", 12: "powerpad_b", 13: "ftrainer_a", 14: "ftrainer_b",
+    11: "powerpad_a", 12: "powerpad_b", 13: "ftrainer_a", 14: "ftrainer_b", 26: "moguraa",
     15: "vaus", 16: "vaus_famicom", 17: "vaus_famicom", 41: "snesmouse",
     31: "rob_gyro", 46: "rob_block", 18: "konami_hypershot", 19: "pachinko",
     20: "exciting_boxing", 21: "jissen_mahjong", 22: "party_tap", 23: "oeka_kids", 33: "turbo_file", 34: "battle_box",

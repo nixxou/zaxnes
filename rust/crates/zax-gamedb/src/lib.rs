@@ -122,6 +122,10 @@ pub enum Expansion {
     PowerPadB,
     /// The Family Trainer mat on the expansion port, side A up (`$0D`).
     FamilyTrainerA,
+    /// Lot KEYBOARDS (owner request, 2026-12-10): Tsukuda's Pokkun Moguraa (`$1A`), a mat of
+    /// 12 targets hit with a hammer, read as the Family Trainer's side A (NintendulatorNRS
+    /// `c_e_moguraa.cpp`).
+    PokkunMoguraa,
     /// The Family Trainer mat on the expansion port, side B up (`$0E`).
     FamilyTrainerB,
     /// The Arkanoid paddle of the NES, on port 2 (`$0F`).

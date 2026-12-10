@@ -39,4 +39,6 @@ variant once its protocol is read from the game.
 7. [x] Dongda PEC-586 keyboard (serial, 13 rows, `$4017` D1; NintendulatorNRS) and its tape
    (out D1, in `$4016` D1+D2), gamedb `$24` (4 images; Golden Key 442 and PEC-9588 164 run,
    Sonic REC-9388 needs mapper 440). One `SerialKeyboard` serves the Bit-79 too. Unit-tested.
-8. [ ] Bit-79 machine (BIOS in front of the cartridge), Pokkun Moguraa, Visualiser.
+8. [x] Pokkun Moguraa: gamedb `$1A` -> the Family Trainer, side A (same protocol), bound in the
+   Mat tab. Its own picture in the Visualiser: later.
+9. [ ] Bit-79 machine (BIOS in front of the cartridge), Visualiser.

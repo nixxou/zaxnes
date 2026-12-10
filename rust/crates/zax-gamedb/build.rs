@@ -249,6 +249,7 @@ fn expansions(source: &Path, code: &mut String) -> std::io::Result<()> {
             "powerpad_a" => "PowerPadA",
             "powerpad_b" => "PowerPadB",
             "ftrainer_a" => "FamilyTrainerA",
+            "moguraa" => "PokkunMoguraa",
             "ftrainer_b" => "FamilyTrainerB",
             "vaus" => "VausNes",
             "vaus_famicom" => "VausFamicom",

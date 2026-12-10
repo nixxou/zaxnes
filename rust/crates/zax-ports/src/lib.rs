@@ -200,7 +200,9 @@ pub fn accessory(inputs: &PortInputs, plan: &PortPlan) -> Accessory {
         PortDevice::Mat => match inputs.expansion {
             Expansion::PowerPadA => Accessory::PowerPad { side_b: false },
             Expansion::PowerPadB => Accessory::PowerPad { side_b: true },
-            Expansion::FamilyTrainerA => Accessory::FamilyTrainer { side_b: false },
+            Expansion::FamilyTrainerA | Expansion::PokkunMoguraa => {
+                Accessory::FamilyTrainer { side_b: false }
+            }
             Expansion::FamilyTrainerB => Accessory::FamilyTrainer { side_b: true },
             _ if famicom => Accessory::FamilyTrainer { side_b: true },
             _ => Accessory::PowerPad { side_b: true },
@@ -350,6 +352,7 @@ pub fn resolve(inputs: &PortInputs) -> PortPlan {
             Expansion::PowerPadA
             | Expansion::PowerPadB
             | Expansion::FamilyTrainerA
+            | Expansion::PokkunMoguraa
             | Expansion::FamilyTrainerB => {
                 [Some(PortDevice::Controller), Some(PortDevice::Mat)]
             }
