@@ -14,6 +14,13 @@ variant once its protocol is read from the game.
   of the `$4016` writes, in = `$4016` D1 while D2 of the last write is set; file = the samples,
   8 a byte, least significant first.
 - Bit-79: `docs/review/BIT79-NOTES.md` (from its BIOS).
+- NintendulatorNRS 2026-11-06 sources (GPL-2, the owner's archive, extracted outside the repo in
+  `cleanroom/nintendulatornrs/src`): keyboards `c_e_keyboard_nintendo.cpp` (Family BASIC),
+  `_subor`, `_dongda` (PEC-586), `_bit` (Bit-79), `_keda`, `_kingwon`, `_zecheng`; mice
+  `c_s_mouse_subor.cpp` and others; `Tape.cpp`; `plugThruDevice_Bit79.cpp`.
+- Pokkun Moguraa (`c_e_moguraa.cpp`): 12 buttons, a `$4016` write selects the rows by its 3 low
+  bits, active low (D0: buttons 8-11, D1: 4-7, D2: 0-3); `$4017` D1-D4 the 4 buttons, 0 = hit.
+  The Family Trainer's protocol: a mat variant (owner's idea).
 
 ## Steps
 
