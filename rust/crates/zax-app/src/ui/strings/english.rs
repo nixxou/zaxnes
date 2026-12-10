@@ -3058,6 +3058,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("assign.keyboard.pec586", "PEC-586 keyboard"),
     ("assign.keyboard.um6578", "UM6578 PS/2 keyboard"),
     ("assign.keyboard.yuxing", "Yuxing computer keyboard"),
+    ("controls.from_archive", "(from the archive)"),
     ("controls.floppy.title", "Floppy drive"),
     ("controls.floppy.empty", "No disk in the drive."),
     ("controls.floppy.eject", "Eject"),

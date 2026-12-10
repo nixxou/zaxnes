@@ -241,8 +241,16 @@ fn draw_keyboard_and_tape(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFram
             outcome = Some(host.stop_tape());
         }
     }
+    for name in host.archive_tapes() {
+        if ui.selectable(format!(
+            "{name} {}##ziptape{name}",
+            strings::get("controls.from_archive")
+        )) {
+            outcome = Some(host.play_archive_tape(&name).map(|()| None));
+        }
+    }
     let tapes = host.tape_files();
-    if tapes.is_empty() {
+    if tapes.is_empty() && host.archive_tapes().is_empty() {
         ui.text_disabled(strings::get("controls.keyboard.no_tapes"));
     } else {
         ui.text(strings::get("controls.keyboard.play"));
@@ -293,8 +301,16 @@ fn draw_floppy_drive(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>
         }
         None => ui.text_disabled(strings::get("controls.floppy.empty")),
     }
+    for name in host.archive_floppies() {
+        if ui.selectable(format!(
+            "{name} {}##zipfloppy{name}",
+            strings::get("controls.from_archive")
+        )) {
+            outcome = Some(host.insert_archive_floppy(&name));
+        }
+    }
     let disks = host.floppy_files();
-    if disks.is_empty() {
+    if disks.is_empty() && host.archive_floppies().is_empty() {
         ui.text_disabled(strings::get("controls.floppy.no_disks"));
     } else {
         ui.text(strings::get("controls.floppy.insert"));

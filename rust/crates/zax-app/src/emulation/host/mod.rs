@@ -268,6 +268,8 @@ pub struct EmulationHost<C: GameCatalog, V: GameView = NoView> {
     keyboard_typing: bool,
     /// Lots SB2000 and MAPPERS-R: the file of the disk in the computer's drive.
     floppy_path: Option<std::path::PathBuf>,
+    /// Lot SYSTEMS: the floppies and tapes of the archive the game in play came from.
+    archive_media: Vec<crate::emulation::rom_file::PackedFile>,
     /// The resolved tiles of the "3dh" profiles, kept between runs (AMD-062 REQ-PROF-082).
     tile_cache: TileCacheStore,
     session: Option<GameSession>,
@@ -522,6 +524,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             turbo_file_saved: None,
             keyboard_typing: true,
             floppy_path: None,
+            archive_media: Vec::new(),
             battle_box: BatteryRamStore::for_battle_box(),
             battle_box_saved: None,
             tile_cache: TileCacheStore::new(tile_cache),

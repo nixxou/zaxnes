@@ -79,5 +79,9 @@ A `.tape` (MesenCE's format) and a raw `.ima` carry no machine. Proposal:
 4. [x] Power on (a computer with a recognised BIOS: opens it as a game) and Power off (Stop);
    while a computer runs, its floppies go in the drive from the window.
 5. Opening a tape / floppy directly (point 4, once settled).
-6. Archives holding a machine's BIOS and media (point 5).
+6. [x] Archives (point 5): any archive's `.ima` / `.img` / `.tape` come with its game
+   (`GameContent::media`), listed "(from the archive)" in the floppy and tape panels and the
+   Systems window beside the machine's folder ones; a floppy the machine writes to is saved as a
+   copy of the same name in `systems/<id>/floppies`, which then hides the archive's; the archive
+   is never rewritten.
 7. libretro.

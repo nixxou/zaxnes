@@ -283,6 +283,19 @@ fn draw_machine(
                 ui.text_disabled(&name);
             }
         }
+        if drive {
+            for name in host.archive_floppies() {
+                let label = format!(
+                    "{name} {}##zip{name}",
+                    strings::get("controls.from_archive")
+                );
+                if ui.selectable(label) {
+                    if let Err(error) = host.insert_archive_floppy(&name) {
+                        host.show_notification(&error, true);
+                    }
+                }
+            }
+        }
         if drive && !files.is_empty() {
             ui.text_disabled(strings::get("systems.reset_after_insert"));
         }

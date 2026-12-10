@@ -182,7 +182,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             self.notifications.show_error(INVALID_ROM_MESSAGE);
             return;
         };
-        let content = match self.take_packed_content(&rom_path) {
+        let mut content = match self.take_packed_content(&rom_path) {
             Some(content) => content,
             None => match rom_file::read_content(Path::new(&rom_path)) {
                 Ok(content) => content,
@@ -207,6 +207,8 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             }
             None => builtin_patches::clear_packed_pack(),
         }
+        // Lot SYSTEMS: the archive's floppies and tapes go with its game.
+        self.archive_media = std::mem::take(&mut content.media);
         let rom = content.rom;
         // REQ-LOOP-018: the content is checked by a throw-away core, so a bad file never
         // disturbs the game in progress.

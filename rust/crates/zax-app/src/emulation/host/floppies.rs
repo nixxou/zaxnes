@@ -121,6 +121,87 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
     }
 }
 
+impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
+    /// Lot SYSTEMS: the archive's floppy images, by name, but for those a file of the machine's
+    /// folder replaces (a copy the machine wrote to, which wins over the archive).
+    #[must_use]
+    pub fn archive_floppies(&self) -> Vec<String> {
+        self.archive_media_of(&["ima", "img"], &self.floppies_folder())
+    }
+
+    /// Lot SYSTEMS: the archive's tapes, by name, but for those of the machine's folder.
+    #[must_use]
+    pub fn archive_tapes(&self) -> Vec<String> {
+        self.archive_media_of(&[super::TAPE_EXTENSION], &self.tapes_folder())
+    }
+
+    fn archive_media_of(&self, extensions: &[&str], folder: &Path) -> Vec<String> {
+        self.archive_media
+            .iter()
+            .filter(|file| {
+                Path::new(&file.name).extension().is_some_and(|extension| {
+                    extensions
+                        .iter()
+                        .any(|known| extension.eq_ignore_ascii_case(known))
+                })
+            })
+            .filter(|file| !folder.join(&file.name).is_file())
+            .map(|file| file.name.clone())
+            .collect()
+    }
+
+    fn archive_bytes(&self, name: &str) -> Option<Vec<u8>> {
+        self.archive_media
+            .iter()
+            .find(|file| file.name == name)
+            .map(|file| file.bytes.clone())
+    }
+
+    /// Puts the archive's floppy `name` in the drive. What the machine writes to it goes to a
+    /// copy of the same name in the machine's floppies folder, which then wins over the
+    /// archive's; the archive is never rewritten.
+    ///
+    /// # Errors
+    /// As [`Self::insert_floppy`].
+    pub fn insert_archive_floppy(&mut self, name: &str) -> Result<(), String> {
+        let image = self
+            .archive_bytes(name)
+            .ok_or_else(|| crate::ui::strings::get("controls.floppy.not_a_disk"))?;
+        let target = self.floppies_folder().join(name);
+        let core = self
+            .session
+            .as_mut()
+            .and_then(|session| session.core_mut().zaxnes_mut())
+            .ok_or_else(|| crate::ui::strings::get("controls.floppy.no_drive"))?;
+        let previous = core
+            .insert_floppy(image, false)
+            .map_err(|_| crate::ui::strings::get("controls.floppy.not_a_disk"))?;
+        let previous_path = self.floppy_path.replace(target);
+        write_back(previous_path.as_deref(), previous.as_ref())
+    }
+
+    /// Plays the archive's tape `name`.
+    ///
+    /// # Errors
+    /// The game has no Data Recorder.
+    pub fn play_archive_tape(&mut self, name: &str) -> Result<(), String> {
+        let samples = self
+            .archive_bytes(name)
+            .ok_or_else(|| crate::ui::strings::get("keyboard.no_recorder"))?;
+        self.stop_tape()?;
+        let core = self
+            .session
+            .as_mut()
+            .and_then(|session| session.core_mut().zaxnes_mut())
+            .ok_or_else(|| crate::ui::strings::get("keyboard.no_recorder"))?;
+        if core.play_tape(&samples) {
+            Ok(())
+        } else {
+            Err(crate::ui::strings::get("keyboard.no_recorder"))
+        }
+    }
+}
+
 /// Writes `disk` to `path` when the machine wrote to it.
 fn write_back(
     path: Option<&Path>,

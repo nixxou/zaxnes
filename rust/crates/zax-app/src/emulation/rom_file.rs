@@ -69,7 +69,13 @@ pub struct GameContent {
     pub profile: Option<PackedFile>,
     /// The first `.zxpk` of the archive.
     pub pack: Option<PackedFile>,
+    /// Lot SYSTEMS: the archive's floppy images and tapes (`.ima`, `.img`, `.tape`), offered to
+    /// the machine the archive's game runs on beside those of its `systems` folders.
+    pub media: Vec<PackedFile>,
 }
+
+/// The extensions of the media an archive may carry beside its game (lot SYSTEMS).
+pub const MEDIA_EXTENSIONS: [&str; 3] = ["ima", "img", "tape"];
 
 /// The lower-case extension of `name`.
 fn extension_of(name: &str) -> String {
@@ -257,6 +263,7 @@ pub fn read_content(path: &Path) -> Result<GameContent, String> {
         rom,
         profile: None,
         pack: None,
+        media: Vec::new(),
     })
 }
 
@@ -603,8 +610,13 @@ fn read_archive<R: Read + Seek>(
         .iter()
         .filter(|name| [PROFILE_EXTENSION, PACK_EXTENSION].contains(&extension_of(name).as_str()))
         .collect();
+    let media: Vec<&String> = names
+        .iter()
+        .filter(|name| MEDIA_EXTENSIONS.contains(&extension_of(name).as_str()))
+        .collect();
     let to_read: Vec<&str> = std::iter::once(game.as_str())
         .chain(extras.iter().map(|name| name.as_str()))
+        .chain(media.iter().map(|name| name.as_str()))
         .collect();
     let mut files = archive.read(&to_read)?;
     let mut take = |name: &str| {
@@ -643,6 +655,10 @@ fn read_archive<R: Read + Seek>(
     };
     let profile = packed(profile);
     let pack = packed(pack);
+    let media = media
+        .iter()
+        .filter_map(|name| packed(Some((*name).clone())))
+        .collect();
     // The game takes the archive's name with its own kind: the saves and states of an archived
     // game are named after the archive, as they were; one game of several, after its entry.
     let stem = match wanted {
@@ -659,7 +675,12 @@ fn read_archive<R: Read + Seek>(
         "nes".to_owned()
     };
     let rom = package(&kind, bytes, format!("{stem}.{kind}"), path)?;
-    Ok(GameContent { rom, profile, pack })
+    Ok(GameContent {
+        rom,
+        profile,
+        pack,
+        media,
+    })
 }
 
 #[cfg(test)]
@@ -767,6 +788,31 @@ mod tests {
         );
         assert_eq!(content.pack.expect("pack").bytes, b"ZXPKpack");
         assert_eq!(read(&path).expect("rom").image, b"NES\x1arom");
+    }
+
+    /// Lot SYSTEMS: an archive's floppies and tapes come with its game, folders left out of
+    /// their names.
+    #[test]
+    fn a_zip_gives_its_floppies_and_tapes() {
+        let path = temp("Machine.zip");
+        zip_of(
+            &path,
+            &[
+                ("Machine.nes", b"NES\x1arom"),
+                ("Floppy disks/01WPS.IMA", b"disk"),
+                ("Program.tape", b"tape"),
+                ("notes.txt", b"text"),
+            ],
+        );
+        let content = read_content(&path).expect("content");
+        let mut names: Vec<&str> = content
+            .media
+            .iter()
+            .map(|file| file.name.as_str())
+            .collect();
+        names.sort_unstable();
+        assert_eq!(names, ["01WPS.IMA", "Program.tape"]);
+        assert_eq!(content.rom.image, b"NES\x1arom");
     }
 
     /// Lot LAUNCH-OUTSIDE: an archive of several games lists them, and each is read as a file
