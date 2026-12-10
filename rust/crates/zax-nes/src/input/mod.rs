@@ -12,6 +12,10 @@ pub use zax_core_api::{ControllerPortType, InvalidPort};
 
 mod battle_box;
 pub use battle_box::{BattleBox, BATTLE_BOX_BYTES};
+mod keyboard;
+pub use keyboard::{FamilyKey, FamilyKeyboard, FAMILY_KEYS};
+mod tape;
+pub use tape::{DataRecorder, TapeMark};
 
 /// Where a Zapper is aimed, in image pixels; outside the image means "pointing off screen"
 /// (REQ-CORE-060).
@@ -212,6 +216,11 @@ pub struct InputPorts {
     /// Lot BARCODE: Epoch's Barcode Battler II on the expansion port (Barcode World), and the
     /// card it is sending ([`crate::barcode::BarcodeBattler`]); transient.
     barcode_battler: Option<Box<crate::barcode::BarcodeBattler>>,
+    /// Lot KEYBOARDS: the Family BASIC keyboard on the expansion port ([`FamilyKeyboard`]);
+    /// its keys are the host's, its scan transient.
+    family_keyboard: Option<Box<FamilyKeyboard>>,
+    /// Lot KEYBOARDS: the Data Recorder on the keyboard's tape jack ([`DataRecorder`]).
+    data_recorder: Option<Box<DataRecorder>>,
     tablet_shift: u32,
     tablet_clock: bool,
     button_box_shift: u32,
@@ -290,6 +299,8 @@ impl InputPorts {
             turbo_last_write: 0,
             battle_box: None,
             barcode_battler: None,
+            family_keyboard: None,
+            data_recorder: None,
             tablet_shift: 0,
             tablet_clock: false,
             button_box_shift: 0,
@@ -434,8 +445,6 @@ impl InputPorts {
         self.battle_box.as_deref().map(BattleBox::data)
     }
 
-    /// The Turbo File's share of a `$4016` write: bit 1 clear rewinds; a fall of bit 2 writes
-    /// bit 0 at the position and moves on.
     /// Plugs the Barcode Battler II on the expansion port, or takes it away (lot BARCODE).
     pub fn set_barcode_battler(&mut self, plugged: bool) {
         if plugged != self.barcode_battler.is_some() {
@@ -443,17 +452,105 @@ impl InputPorts {
         }
     }
 
-    /// The Barcode Battler II's state (its card and where it is), for the run-ahead's restore.
+    /// The state of the expansion port's devices that the savestate does not hold (the
+    /// Barcode Battler's card, the Turbo File's and the Battle Box's content and position, the
+    /// keyboard's scan, the tape's recording), for the run-ahead's restore: the extra frames
+    /// must leave no trace in them. `None` when no such device is plugged.
     #[must_use]
-    pub fn battler_snapshot(&self) -> Option<crate::barcode::BarcodeBattler> {
-        self.barcode_battler.as_deref().cloned()
+    pub fn expansion_snapshot(&self) -> Option<ExpansionSnapshot> {
+        if self.barcode_battler.is_none()
+            && self.turbo_file.is_none()
+            && self.battle_box.is_none()
+            && self.family_keyboard.is_none()
+            && self.data_recorder.is_none()
+        {
+            return None;
+        }
+        Some(ExpansionSnapshot {
+            battler: self.barcode_battler.as_deref().cloned(),
+            turbo_file: self
+                .turbo_file
+                .clone()
+                .map(|file| (file, self.turbo_position, self.turbo_last_write)),
+            battle_box: self.battle_box.as_deref().cloned(),
+            keyboard: self.family_keyboard.as_deref().cloned(),
+            tape: self.data_recorder.as_deref().map(DataRecorder::mark),
+        })
     }
 
-    /// Puts back a state [`Self::battler_snapshot`] took, when the Battler is still plugged.
-    pub fn restore_battler(&mut self, state: crate::barcode::BarcodeBattler) {
-        if let Some(battler) = self.barcode_battler.as_deref_mut() {
+    /// Puts back what [`Self::expansion_snapshot`] took, for the devices still plugged.
+    pub fn restore_expansion(&mut self, snapshot: ExpansionSnapshot) {
+        if let (Some(battler), Some(state)) =
+            (self.barcode_battler.as_deref_mut(), snapshot.battler)
+        {
             *battler = state;
         }
+        if let (Some(file), Some((state, position, last))) =
+            (self.turbo_file.as_deref_mut(), snapshot.turbo_file)
+        {
+            *file = *state;
+            self.turbo_position = position;
+            self.turbo_last_write = last;
+        }
+        if let (Some(battle_box), Some(state)) = (self.battle_box.as_deref_mut(), snapshot.battle_box)
+        {
+            *battle_box = state;
+        }
+        if let (Some(keyboard), Some(state)) =
+            (self.family_keyboard.as_deref_mut(), snapshot.keyboard)
+        {
+            // The keys are the host's, already set for the next frame.
+            let keys = keyboard.keys();
+            *keyboard = state;
+            keyboard.set_keys(keys);
+        }
+        if let (Some(recorder), Some(mark)) = (self.data_recorder.as_deref_mut(), snapshot.tape) {
+            recorder.restore(mark);
+        }
+    }
+
+    /// Plugs the Family BASIC keyboard on the expansion port, or takes it away (lot KEYBOARDS).
+    pub fn set_family_keyboard(&mut self, plugged: bool) {
+        if plugged != self.family_keyboard.is_some() {
+            self.family_keyboard = plugged.then(Box::default);
+        }
+    }
+
+    /// Whether the Family BASIC keyboard is plugged.
+    #[must_use]
+    pub const fn family_keyboard(&self) -> bool {
+        self.family_keyboard.is_some()
+    }
+
+    /// The keys of the Family BASIC keyboard down from now on, bit `n` for key number `n`
+    /// ([`FAMILY_KEYS`]).
+    pub fn set_family_keys(&mut self, down: u128) {
+        if let Some(keyboard) = self.family_keyboard.as_deref_mut() {
+            keyboard.set_keys(down);
+        }
+    }
+
+    /// Plugs the Data Recorder for a console of `clocks_per_cycle` master clocks a CPU cycle, or
+    /// takes it away (lot KEYBOARDS).
+    pub fn set_data_recorder(&mut self, clocks_per_cycle: Option<u32>) {
+        match clocks_per_cycle {
+            Some(clocks) if self.data_recorder.is_none() => {
+                self.data_recorder = Some(Box::new(DataRecorder::new(clocks)));
+            }
+            None => self.data_recorder = None,
+            Some(_) => {}
+        }
+    }
+
+    /// The Data Recorder, when it is plugged.
+    #[must_use]
+    pub fn data_recorder(&self) -> Option<&DataRecorder> {
+        self.data_recorder.as_deref()
+    }
+
+    /// The Data Recorder to drive (play, record, stop), when it is plugged.
+    pub fn data_recorder_mut(&mut self) -> Option<&mut DataRecorder> {
+        self.data_recorder.as_deref_mut()
     }
 
     /// Whether the Barcode Battler II is on the expansion port.
@@ -1074,7 +1171,19 @@ impl InputPorts {
         };
         // The pachinko controller, on D1 of `$4016`.
         let pachinko = if port == 0 { self.pachinko_bit() } else { 0 };
-        bit | gun | microphone | runner | pachinko | buttons | (open_bus & 0xE0)
+        // Lot KEYBOARDS: the Family BASIC keyboard on D1-D4 of `$4017`, the tape on D1 of
+        // `$4016`.
+        let keyboard = match port {
+            0 => self
+                .data_recorder
+                .as_deref()
+                .map_or(0, |recorder| recorder.read(cycle)),
+            _ => self
+                .family_keyboard
+                .as_deref()
+                .map_or(0, FamilyKeyboard::read),
+        };
+        bit | gun | microphone | runner | pachinko | buttons | keyboard | (open_bus & 0xE0)
     }
 
     /// Writes $4016 on CPU cycle `cycle`: bit 0 is the strobe (REQ-CORE-022).
@@ -1121,6 +1230,12 @@ impl InputPorts {
         self.write_turbo_file(value);
         if let Some(battle_box) = self.battle_box.as_deref_mut() {
             battle_box.write(value);
+        }
+        if let Some(keyboard) = self.family_keyboard.as_deref_mut() {
+            keyboard.write(value);
+        }
+        if let Some(recorder) = self.data_recorder.as_deref_mut() {
+            recorder.write(value, cycle);
         }
 
         // A reload armed for this cycle or an earlier one has happened: this write's own level
@@ -1191,6 +1306,16 @@ impl InputPorts {
             self.latch_accessory();
         }
     }
+}
+
+/// What [`InputPorts::expansion_snapshot`] keeps.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExpansionSnapshot {
+    battler: Option<crate::barcode::BarcodeBattler>,
+    turbo_file: Option<(Box<[u8; TURBO_FILE_BYTES]>, usize, u8)>,
+    battle_box: Option<BattleBox>,
+    keyboard: Option<FamilyKeyboard>,
+    tape: Option<TapeMark>,
 }
 
 impl InputPorts {

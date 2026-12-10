@@ -1,0 +1,26 @@
+# Lot KEYBOARDS (owner request, 2026-12-10)
+
+The Famicom keyboards and their tape: Family BASIC keyboard + Data Recorder, Subor keyboard
+(+ mouse), Dongda PEC-586, Bit-79 (BIOS, keyboard, tape, printer), and Pokkun Moguraa as a mat
+variant once its protocol is read from the game.
+
+## References (read, not copied)
+
+- Family BASIC keyboard: MesenCE `FamilyBasicKeyboard.h`, FCEUX `input/fkb.cpp`. 9 rows (a 10th
+  without keys), 2 halves of 4 keys, read on `$4017` D1-D4 (0 = down), `$4016` write: D0 row 0,
+  D1 half (a 1 -> 0 change moves to the next row), D2 keyboard on.
+  They differ: FCEUX moves rows only while D2 is set, MesenCE always (lead KB1).
+- Data Recorder: MesenCE `FamilyBasicDataRecorder.h`: one sample per 88 master clocks, out = D0
+  of the `$4016` writes, in = `$4016` D1 while D2 of the last write is set; file = the samples,
+  8 a byte, least significant first.
+- Bit-79: `docs/review/BIT79-NOTES.md` (from its BIOS).
+
+## Steps
+
+1. [ ] Core: Family BASIC keyboard on the expansion port (`InputPorts`), 72 keys set by the host.
+2. [ ] Core: Data Recorder (play / record, cycle-based, MesenCE file format).
+3. [ ] gamedb: expansion 0x23 (keyboard + recorder) and 0x20 (recorder alone).
+4. [ ] Host: the PC keyboard as the Famicom keyboard in those games (a key toggles it), tape
+   play / record / stop, files in the user data.
+5. [ ] UI: Accessories tab, Visualiser device.
+6. [ ] Subor keyboard (+ mouse), PEC-586, Bit-79, Pokkun Moguraa.

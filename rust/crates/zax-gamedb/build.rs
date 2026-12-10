@@ -264,6 +264,8 @@ fn expansions(source: &Path, code: &mut String) -> std::io::Result<()> {
             "turbo_file" => "TurboFile",
             "battle_box" => "BattleBox",
             "barcode_battler" => "BarcodeBattler",
+            "data_recorder" => "DataRecorder",
+            "family_keyboard" => "FamilyKeyboard",
             other => {
                 return Err(bad(format!(
                     "gamedb_expansion.csv: {crc:08X}: unknown device {other}"

@@ -153,7 +153,7 @@ pub struct NesCore {
     /// Lot BARCODE: the Barcode Battler II's card as it was at the real frame, put back with it.
     /// Its protocol moves on with each read, outside the core state, so the reads of the frames
     /// run ahead must not consume it.
-    real_battler: Option<crate::barcode::BarcodeBattler>,
+    real_expansion: Option<crate::input::ExpansionSnapshot>,
 }
 
 /// How a slice's instructions stopped.
@@ -233,7 +233,7 @@ impl NesCore {
             sprite_places: Vec::new(),
             real_frame: CoreState::default(),
             real_frame_held: false,
-            real_battler: None,
+            real_expansion: None,
         }
     }
 
@@ -2127,7 +2127,7 @@ impl NesCore {
         let captured = self.capture_core_state(&mut state).is_ok();
         self.real_frame = state;
         self.real_frame_held = captured;
-        self.real_battler = self.bus.input().battler_snapshot();
+        self.real_expansion = self.bus.input().expansion_snapshot();
         debug_assert!(captured, "a ROM is loaded, so the capture cannot fail");
 
         for _ in 1..ahead.min(Self::MAX_RUN_AHEAD) {
@@ -2155,8 +2155,8 @@ impl NesCore {
         self.real_frame_held = false;
         let state = std::mem::take(&mut self.real_frame);
         let restored = self.restore_core_state(&state).is_ok();
-        if let Some(battler) = self.real_battler.take() {
-            self.bus.input_mut().restore_battler(battler);
+        if let Some(snapshot) = self.real_expansion.take() {
+            self.bus.input_mut().restore_expansion(snapshot);
         }
         self.real_frame = state;
         debug_assert!(restored, "the state was captured from this very core");

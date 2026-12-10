@@ -156,6 +156,11 @@ pub enum Expansion {
     BattleBox,
     /// Epoch's Barcode Battler II (`$18`), a barcode reader on the expansion port (lot BARCODE).
     BarcodeBattler,
+    /// Lot KEYBOARDS: Nintendo's Data Recorder alone (the level editors of Excitebike, Wrecking
+    /// Crew, Mach Rider, Lode Runner).
+    DataRecorder,
+    /// Lot KEYBOARDS: the Family BASIC keyboard, its Data Recorder behind it.
+    FamilyKeyboard,
 }
 
 impl Expansion {
