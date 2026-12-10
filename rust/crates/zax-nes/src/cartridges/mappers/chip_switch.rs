@@ -9,9 +9,9 @@
 //! `(base & ~mask) | (value & mask)` applied after the chip's own swap. An [`super::IrqBoard`]
 //! variant, boxed, because both chips' IRQs are that enum's business.
 #[cfg(feature = "board-446")]
-use super::Vrc6;
+use super::{Fme7, IremH3001, Mmc2, Vrc1, Vrc3, Vrc6};
 use super::{Mapper, Mmc1, Mmc3, Vrc2Vrc4};
-use crate::cartridges::{BankWindows, CartridgeMemory};
+use crate::cartridges::{BankWindows, CartridgeMemory, ChrFetch, ChrView};
 use crate::state::{InvalidState, StateReader, StateWriter};
 
 /// The boards of this module.
@@ -83,6 +83,15 @@ enum Chip {
     Vrc4b,
     Vrc6,
     Discrete,
+    /// 446 submappers 1-4 only (NintendulatorNRS `mapper446.cpp`): the chips held in
+    /// [`NrsChips`].
+    Vrc6b,
+    Vrc4c,
+    Vrc3,
+    Vrc1,
+    Mmc2,
+    Fme7,
+    H3001,
 }
 
 /// 446's personalities (`enum _m116_mappers` of `mapper_446.c`).
@@ -102,6 +111,142 @@ mod mode {
     pub const VRC2_22: u8 = 15;
     pub const VRC4_25: u8 = 16;
     pub const VRC4_23: u8 = 17;
+    // Submappers 1-4 (NintendulatorNRS `mapper446.cpp`), beyond puNES's numbering.
+    pub const BNROM: u8 = 0x20;
+    pub const PNROM: u8 = 0x21;
+    pub const VRC6_26: u8 = 0x22;
+    pub const VRC3: u8 = 0x23;
+    pub const VRC4_21: u8 = 0x24;
+    pub const VRC1: u8 = 0x25;
+    pub const FME7: u8 = 0x26;
+    pub const H3001: u8 = 0x27;
+    pub const HKROM: u8 = 0x28;
+    /// A fusemap number the board does not decode: nothing moves.
+    pub const NONE: u8 = 0xFF;
+
+    /// `writeReg` of `mapper446.cpp`: submapper `sub`'s fusemap number to the Pixel multicart's
+    /// (submapper 1), then that to this module's mode.
+    pub const fn nrs(sub: u8, fuse: u8) -> u8 {
+        let pixel = match (sub, fuse) {
+            (2, 9 | 13) | (4, 1) => 0x01,
+            (3, 1) => 0x1F,
+            (4, 0) => 0x00,
+            (4, 2) => 0x1E,
+            (4, 3) => 0x18,
+            (4, 6) => 0x13,
+            _ => fuse,
+        };
+        match pixel {
+            0x00 => UNROM,
+            0x01 => MMC3,
+            0x02 => BNROM,
+            0x03 => CNROM,
+            0x04 => ANROM,
+            0x05 => SLROM,
+            // SUROM: the MMC1 as SNROM (`mapper446.cpp` drives both alike).
+            0x06 | 0x07 => SNROM,
+            0x08 => GNROM,
+            0x09 => PNROM,
+            0x0A => HKROM,
+            0x0B => BANDAI,
+            0x0E => TLSROM,
+            0x0F => M189,
+            0x10 => VRC6,
+            0x11 => VRC6_26,
+            0x12 => VRC2_22,
+            0x13 => VRC3,
+            0x15 => VRC4_25,
+            0x18 => VRC4_23,
+            0x19 => VRC4_21,
+            0x1A => VRC1,
+            0x1E => FME7,
+            0x1F => H3001,
+            _ => NONE,
+        }
+    }
+}
+
+/// 446 submappers 1-4's chips that puNES's board lacks (NintendulatorNRS `mapper446.cpp`).
+#[cfg(feature = "board-446")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct NrsChips {
+    /// VRC6 wired as mapper 26 (A0/A1 swapped).
+    vrc6b: Vrc6,
+    /// VRC4 wired as mapper 21 (A0 from A1|A6, A1 from A2|A7).
+    vrc4c: Vrc2Vrc4,
+    vrc3: Vrc3,
+    vrc1: Vrc1,
+    mmc2: Mmc2,
+    fme7: Fme7,
+    h3001: IremH3001,
+}
+
+#[cfg(feature = "board-446")]
+impl NrsChips {
+    fn new(memory: &CartridgeMemory) -> Self {
+        Self {
+            vrc6b: Vrc6::new(memory, 26),
+            vrc4c: Vrc2Vrc4::new_vrc4_or_lines(memory, 446, [1, 2], [6, 7]),
+            vrc3: Vrc3::new(memory),
+            vrc1: Vrc1::new(memory, 75),
+            mmc2: Mmc2::new(memory, 9),
+            fme7: Fme7::new(memory),
+            h3001: IremH3001::new(memory),
+        }
+    }
+
+    fn chip(&self, chip: Chip) -> Option<&dyn Mapper> {
+        Some(match chip {
+            Chip::Vrc6b => &self.vrc6b,
+            Chip::Vrc4c => &self.vrc4c,
+            Chip::Vrc3 => &self.vrc3,
+            Chip::Vrc1 => &self.vrc1,
+            Chip::Mmc2 => &self.mmc2,
+            Chip::Fme7 => &self.fme7,
+            Chip::H3001 => &self.h3001,
+            _ => return None,
+        })
+    }
+
+    fn chip_mut(&mut self, chip: Chip) -> Option<&mut dyn Mapper> {
+        Some(match chip {
+            Chip::Vrc6b => &mut self.vrc6b,
+            Chip::Vrc4c => &mut self.vrc4c,
+            Chip::Vrc3 => &mut self.vrc3,
+            Chip::Vrc1 => &mut self.vrc1,
+            Chip::Mmc2 => &mut self.mmc2,
+            Chip::Fme7 => &mut self.fme7,
+            Chip::H3001 => &mut self.h3001,
+            _ => return None,
+        })
+    }
+
+    fn save(&self, writer: &mut StateWriter) {
+        for chip in Self::ALL {
+            if let Some(m) = self.chip(chip) {
+                m.save_registers(writer);
+            }
+        }
+    }
+
+    fn load(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
+        for chip in Self::ALL {
+            if let Some(m) = self.chip_mut(chip) {
+                m.load_registers(reader)?;
+            }
+        }
+        Ok(())
+    }
+
+    const ALL: [Chip; 7] = [
+        Chip::Vrc6b,
+        Chip::Vrc4c,
+        Chip::Vrc3,
+        Chip::Vrc1,
+        Chip::Mmc2,
+        Chip::Fme7,
+        Chip::H3001,
+    ];
 }
 
 /// Mapper 446's board around the chips: its registers, the discrete modes' latch and windows,
@@ -125,6 +270,8 @@ struct Mindkids {
     vrc4b: Vrc2Vrc4,
     vrc6: Vrc6,
     flash: crate::cartridges::jedec_flash::JedecFlash,
+    /// Submappers 1-4's further chips, `None` on submapper 0.
+    nrs: Option<Box<NrsChips>>,
 }
 
 #[cfg(feature = "board-446")]
@@ -154,7 +301,14 @@ impl Mindkids {
             vrc4b: Vrc2Vrc4::new_vrc4_or_lines(memory, 446, [1, 0], [3, 2]),
             vrc6: Vrc6::new(memory, 24),
             flash: crate::cartridges::jedec_flash::JedecFlash::default(),
+            nrs: (header.is_nes20 && header.submapper & 0x0F != 0)
+                .then(|| Box::new(NrsChips::new(memory))),
         }
+    }
+
+    /// Whether the board reads NintendulatorNRS's `mapper446.cpp` (submappers 1-4).
+    const fn is_nrs(&self) -> bool {
+        self.nrs.is_some()
     }
 
     const fn locked(&self) -> bool {
@@ -174,7 +328,8 @@ impl Mindkids {
     fn fix_discrete(&mut self, memory: &mut CartridgeMemory) {
         let (base, mask, chr) = self.outer();
         let latch = i32::from(self.latch);
-        let (locked, mode) = (self.locked(), self.mode);
+        let (locked, mode, nrs) = (self.locked(), self.mode, self.is_nrs());
+        let sub3 = self.submapper == 3;
         let b = &mut self.banks;
         let mut mirroring = if self.reg[4] & 0x01 != 0 {
             crate::NametableMirroring::Vertical
@@ -198,10 +353,28 @@ impl Mindkids {
                     b.map_prg_16k(2, (base >> 1) | (0x1F & (mask >> 1)));
                     b.map_chr_8k(chr);
                 }
+                mode::BNROM => {
+                    for slot in 0..4 {
+                        let page = (latch << 2) | i32::try_from(slot).unwrap_or(0);
+                        b.map_prg_8k(slot, (page & mask) | base);
+                    }
+                    b.map_chr_8k(chr);
+                }
                 mode::BANDAI => {
                     b.map_prg_16k(0, (base >> 1) | ((latch >> 4) & (mask >> 1)));
                     b.map_prg_16k(2, (base >> 1) | (0xFF & (mask >> 1)));
                     b.map_chr_8k(latch & 0x0F);
+                    // `mapper446.cpp`: D7 the screen; puNES: D4.
+                    let screen = if nrs { 0x80 } else { 0x10 };
+                    mirroring = if latch & screen != 0 {
+                        crate::NametableMirroring::SingleScreenB
+                    } else {
+                        crate::NametableMirroring::SingleScreenA
+                    };
+                }
+                mode::ANROM if nrs => {
+                    b.map_prg_32k((base >> 2) | (latch & (mask >> 2)));
+                    b.map_chr_8k(chr);
                     mirroring = if latch & 0x10 != 0 {
                         crate::NametableMirroring::SingleScreenB
                     } else {
@@ -219,6 +392,14 @@ impl Mindkids {
                 // SUROM, PNROM, HNROM and VRC1 have no `fix_all` arm in puNES: nothing moves.
                 _ => return,
             }
+        } else if nrs {
+            // `mapper446.cpp`'s menu: the outer bank, the next, and the last two of the 512 KiB
+            // (submapper 3: of the 256 KiB).
+            b.map_prg_8k(0, base);
+            b.map_prg_8k(1, base + 1);
+            b.map_prg_8k(2, if sub3 { 0x1E } else { 0x3E });
+            b.map_prg_8k(3, if sub3 { 0x1F } else { 0x3F });
+            b.map_chr_8k(chr);
         } else {
             // `prg_fix_no_mapper_446`.
             b.map_prg_8k(0, base);
@@ -283,7 +464,14 @@ impl ChipSwitch {
             if ext.locked() {
                 return match ext.mode {
                     mode::SLROM | mode::SNROM => Chip::Mmc1,
-                    mode::MMC3 | mode::TLSROM | mode::M189 => Chip::Mmc3,
+                    mode::MMC3 | mode::TLSROM | mode::M189 | mode::HKROM => Chip::Mmc3,
+                    mode::VRC6_26 => Chip::Vrc6b,
+                    mode::VRC4_21 => Chip::Vrc4c,
+                    mode::VRC3 => Chip::Vrc3,
+                    mode::VRC1 => Chip::Vrc1,
+                    mode::PNROM => Chip::Mmc2,
+                    mode::FME7 => Chip::Fme7,
+                    mode::H3001 => Chip::H3001,
                     mode::VRC2_22 => Chip::Vrc2,
                     mode::VRC4_23 => Chip::Vrc4,
                     mode::VRC4_25 => Chip::Vrc4b,
@@ -429,11 +617,33 @@ impl ChipSwitch {
                         for slot in 0..4 {
                             b.map_prg_8k(slot, block | i32::try_from(slot).unwrap_or(0));
                         }
+                    } else if ext.is_nrs() && ext.mode != mode::TLSROM {
+                        // `MMC3::syncPRG(prgAND & $3F, prgOR)`.
+                        b.remap_prg_banks(mask & 0x3F, base);
                     } else {
                         b.remap_prg_banks(mask, base);
                     }
-                    let chr_mask = if ext.mode == mode::TLSROM { 0x7F } else { 0xFF };
+                    let chr_mask = if ext.mode == mode::TLSROM {
+                        0x7F
+                    } else if ext.is_nrs() && ext.reg[4] & 0x20 != 0 {
+                        // `mapper446.cpp` `chrAND`.
+                        if ext.reg[4] & 0x10 != 0 { 0x1F } else { 0x7F }
+                    } else {
+                        0xFF
+                    };
                     b.remap_chr_banks(chr_mask, chr);
+                    return;
+                }
+                Chip::Vrc6b | Chip::Vrc4c | Chip::Vrc3 | Chip::Vrc1 | Chip::Mmc2 | Chip::Fme7
+                | Chip::H3001 => {
+                    let Some(m) = ext.nrs.as_deref_mut().and_then(|n| n.chip_mut(chip)) else {
+                        return;
+                    };
+                    // `mapper446.cpp`: the PRG through the outer bank (VRC3 in 16 KiB units, the
+                    // same lines in 8 KiB), the CHR the chip's own.
+                    if let Some(b) = m.banks_mut() {
+                        b.remap_prg_banks(mask, base);
+                    }
                     return;
                 }
                 Chip::Vrc4 => {
@@ -502,12 +712,20 @@ impl ChipSwitch {
                         let index = usize::from(address & 0x07);
                         let value = if index == 0 && ext.submapper == 0 && value & 0x1F == 0x01 {
                             (value & !0x1F) | mode::SNROM
+                        } else if index == 3 && ext.is_nrs() && ext.submapper == 2 {
+                            // `mapper446.cpp`: submapper 2 writes the PRG AND as is, the others
+                            // inverted (which the mask here reads).
+                            !value
                         } else {
                             value
                         };
                         ext.reg[index] = value;
                         if ext.locked() {
-                            ext.mode = ext.reg[0] & 0x1F;
+                            ext.mode = if ext.is_nrs() {
+                                mode::nrs(ext.submapper, ext.reg[0] & 0x1F)
+                            } else {
+                                ext.reg[0] & 0x1F
+                            };
                             self.switch_446(memory);
                         }
                         self.apply(Some(memory));
@@ -547,6 +765,11 @@ impl ChipSwitch {
             Chip::Vrc4 => self.vrc.reset(memory),
             Chip::Vrc4b => ext.vrc4b.reset(memory),
             Chip::Vrc6 => ext.vrc6.reset(memory),
+            chip => {
+                if let Some(m) = ext.nrs.as_deref_mut().and_then(|n| n.chip_mut(chip)) {
+                    m.reset(memory);
+                }
+            }
         }
     }
 
@@ -576,6 +799,11 @@ impl ChipSwitch {
                 Chip::Vrc2 => ext.vrc2.write_register(memory, address, value),
                 Chip::Vrc4b => ext.vrc4b.write_register(memory, address, value),
                 Chip::Vrc6 => ext.vrc6.write_register(memory, address, value),
+                chip => {
+                    if let Some(m) = ext.nrs.as_deref_mut().and_then(|n| n.chip_mut(chip)) {
+                        m.write_register(memory, address, value);
+                    }
+                }
             }
             self.apply(Some(memory));
         }
@@ -607,7 +835,8 @@ impl Mapper for ChipSwitch {
                 Chip::Vrc2 => ext.vrc2.banks(),
                 Chip::Vrc4b => ext.vrc4b.banks(),
                 Chip::Vrc6 => ext.vrc6.banks(),
-                _ => Some(&ext.banks),
+                Chip::Discrete => Some(&ext.banks),
+                chip => ext.nrs.as_deref().and_then(|n| n.chip(chip)?.banks()),
             }),
             #[cfg(not(feature = "board-446"))]
             _ => None,
@@ -624,7 +853,8 @@ impl Mapper for ChipSwitch {
                 Chip::Vrc2 => ext.vrc2.banks_mut(),
                 Chip::Vrc4b => ext.vrc4b.banks_mut(),
                 Chip::Vrc6 => ext.vrc6.banks_mut(),
-                _ => Some(&mut ext.banks),
+                Chip::Discrete => Some(&mut ext.banks),
+                chip => ext.nrs.as_deref_mut().and_then(|n| n.chip_mut(chip)?.banks_mut()),
             }),
             #[cfg(not(feature = "board-446"))]
             _ => None,
@@ -653,6 +883,9 @@ impl Mapper for ChipSwitch {
             ext.vrc4b.save_registers(writer);
             ext.vrc6.save_registers(writer);
             ext.flash.save_state(writer);
+            if let Some(nrs) = &ext.nrs {
+                nrs.save(writer);
+            }
         }
     }
 
@@ -674,6 +907,9 @@ impl Mapper for ChipSwitch {
             ext.vrc4b.load_registers(reader)?;
             ext.vrc6.load_registers(reader)?;
             ext.flash.load_state(reader)?;
+            if let Some(nrs) = ext.nrs.as_deref_mut() {
+                nrs.load(reader)?;
+            }
         }
         // The windows themselves come back with the block `Mapper::save_state` wrote first.
         Ok(())
@@ -706,13 +942,27 @@ impl Mapper for ChipSwitch {
                         _ => ext.vrc6.irq_asserted(),
                     })
             }
+            #[cfg(feature = "board-446")]
+            chip @ (Chip::Vrc6b
+            | Chip::Vrc4c
+            | Chip::Vrc3
+            | Chip::Vrc1
+            | Chip::Mmc2
+            | Chip::Fme7
+            | Chip::H3001) => self
+                .ext_446
+                .as_deref()
+                .and_then(|ext| ext.nrs.as_deref())
+                .and_then(|n| n.chip(chip))
+                .is_some_and(Mapper::irq_asserted),
             _ => false,
         }
     }
 
     fn prg_ram_enabled(&self) -> bool {
         match self.chip() {
-            Chip::Vrc4 | Chip::Vrc2 | Chip::Vrc4b => true,
+            // `mapper446.cpp`: the VRC2/VRC4 force their WRAM on.
+            Chip::Vrc4 | Chip::Vrc2 | Chip::Vrc4b | Chip::Vrc4c => true,
             Chip::Mmc3 => self.mmc3.prg_ram_enabled(),
             Chip::Mmc1 => self.mmc1.prg_ram_enabled(),
             #[cfg(feature = "board-446")]
@@ -720,6 +970,14 @@ impl Mapper for ChipSwitch {
                 .ext_446
                 .as_deref()
                 .is_some_and(|ext| ext.vrc6.prg_ram_enabled()),
+            #[cfg(feature = "board-446")]
+            chip @ (Chip::Vrc6b | Chip::Vrc3 | Chip::Vrc1 | Chip::Mmc2 | Chip::Fme7 | Chip::H3001) => {
+                self.ext_446
+                    .as_deref()
+                    .and_then(|ext| ext.nrs.as_deref())
+                    .and_then(|n| n.chip(chip))
+                    .is_some_and(Mapper::prg_ram_enabled)
+            }
             // `wram_fix_*_446`: the discrete modes disable the work RAM.
             _ => false,
         }
@@ -799,6 +1057,63 @@ impl Mapper for ChipSwitch {
         self.apply(Some(memory));
     }
 
+    /// 446 submappers 1-4's MMC2 latches on its fetches: the PPU then takes the full path.
+    fn chr_view<'m>(&self, memory: &'m CartridgeMemory) -> Option<ChrView<'m>> {
+        if self.chip() == Chip::Mmc2 {
+            return None;
+        }
+        self.chr_peek_view(memory)
+    }
+
+    fn chr_peek_view<'m>(&self, memory: &'m CartridgeMemory) -> Option<ChrView<'m>> {
+        let chr_rom = memory.rom().chr_rom();
+        let chr = if chr_rom.is_empty() {
+            memory.chr_ram()
+        } else {
+            chr_rom
+        };
+        Some(
+            self.banks()
+                .map_or(ChrView::linear(&[]), |banks| ChrView::new(chr, banks)),
+        )
+    }
+
+    fn ppu_read(&mut self, memory: &mut CartridgeMemory, address: u16, fetch: ChrFetch) -> u8 {
+        #[cfg(feature = "board-446")]
+        if self.chip() == Chip::Mmc2 {
+            if let Some(n) = self.ext_446.as_deref_mut().and_then(|e| e.nrs.as_deref_mut()) {
+                return n.mmc2.ppu_read(memory, address, fetch);
+            }
+        }
+        self.ppu_peek(memory, address, fetch)
+    }
+
+    fn chr_latch_state(&self) -> i32 {
+        #[cfg(feature = "board-446")]
+        if let Some(n) = self.ext_446.as_deref().and_then(|e| e.nrs.as_deref()) {
+            return n.mmc2.chr_latch_state();
+        }
+        0
+    }
+
+    fn set_chr_latch_state(&mut self, state: i32) {
+        #[cfg(feature = "board-446")]
+        if let Some(n) = self.ext_446.as_deref_mut().and_then(|e| e.nrs.as_deref_mut()) {
+            n.mmc2.set_chr_latch_state(state);
+        }
+        let _ = state;
+    }
+
+    fn advance_chr_latch(&mut self, pattern_table: i32, tile: i32) {
+        #[cfg(feature = "board-446")]
+        if self.chip() == Chip::Mmc2 {
+            if let Some(n) = self.ext_446.as_deref_mut().and_then(|e| e.nrs.as_deref_mut()) {
+                n.mmc2.advance_chr_latch(pattern_table, tile);
+            }
+        }
+        let _ = (pattern_table, tile);
+    }
+
     /// 446 write-protects its CHR-RAM with `$5005` D2 (`chr_disable_write`).
     fn ppu_write(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
         #[cfg(feature = "board-446")]
@@ -828,7 +1143,11 @@ impl Mapper for ChipSwitch {
                     Chip::Vrc2 => ext.vrc2.on_cpu_cycle(memory),
                     Chip::Vrc4b => ext.vrc4b.on_cpu_cycle(memory),
                     Chip::Vrc6 => ext.vrc6.on_cpu_cycle(memory),
-                    _ => {}
+                    chip => {
+                        if let Some(m) = ext.nrs.as_deref_mut().and_then(|n| n.chip_mut(chip)) {
+                            m.on_cpu_cycle(memory);
+                        }
+                    }
                 }
             }
         }
@@ -849,6 +1168,20 @@ impl Mapper for ChipSwitch {
                 return ext.vrc6.nametable_page(table);
             }
         }
+        #[cfg(feature = "board-446")]
+        if let Some(ext) = &self.ext_446 {
+            // `MMC3::syncMirrorA17` for submappers 1-4's TLSROM: each table's page from D7 of
+            // the chip's CHR bank of the same window.
+            if ext.is_nrs() && self.chip() == Chip::Mmc3 && ext.mode == mode::TLSROM {
+                let window = usize::try_from(table & 0x03).unwrap_or(0);
+                return i32::from(self.mmc3.chr_bank_of_window(window) >> 7);
+            }
+            if self.chip() == Chip::Vrc6b {
+                if let Some(n) = &ext.nrs {
+                    return n.vrc6b.nametable_page(table);
+                }
+            }
+        }
         if self.chip() == Chip::Mmc3 {
             return self.mmc3.nametable_page(table);
         }
@@ -860,10 +1193,15 @@ impl Mapper for ChipSwitch {
     fn expansion_audio_output(&self) -> Option<i32> {
         #[cfg(feature = "board-446")]
         if let Some(ext) = &self.ext_446 {
-            return Some(if self.chip() == Chip::Vrc6 {
+            let chip = self.chip();
+            return Some(if chip == Chip::Vrc6 {
                 ext.vrc6.expansion_audio_output().unwrap_or(0)
             } else {
-                0
+                ext.nrs
+                    .as_deref()
+                    .and_then(|n| n.chip(chip))
+                    .and_then(Mapper::expansion_audio_output)
+                    .unwrap_or(0)
             });
         }
         None

@@ -777,3 +777,55 @@ fn nes20db_422_3_locks_all_but_6002() {
     // CHR OR $200 (`reg[0] ^ $20`), so the 8 KiB bank $42: 1 KiB pages $210-$217 of 256.
     assert_eq!([0x10, 0x11], [core.chr_windows()[0], core.chr_windows()[1]]);
 }
+
+/// Sets 446's outer bank (`$5001` = `$10`, a 128 KiB mask written inverted) and locks fusemap
+/// number `fuse`.
+#[allow(dead_code)]
+fn lock_446(core: &mut zax_nes::NesCore, mask_register: u8, fuse: u8) {
+    core.mapper_write(0x5001, 0x10);
+    core.mapper_write(0x5003, mask_register);
+    core.mapper_write(0x5000, 0x80 | fuse);
+}
+
+/// `mapper446.cpp` submapper 1 (Pixel multicarts): fusemap 2 is a BNROM, its latch moving the
+/// 32 KiB bank inside the outer one; submapper 0 (puNES) reads 2 as a fixed NROM.
+#[cfg(feature = "board-446")]
+#[test]
+fn nes20db_446_1_has_the_bnrom() {
+    let mut one = MapperRom::new(446).prg(128).chr(0).submapper(1).load();
+    lock_446(&mut one, 0xF0, 0x02);
+    one.mapper_write(0x8000, 0x01);
+    assert_eq!([0x14, 0x15, 0x16, 0x17], one.prg_windows());
+    let mut zero = MapperRom::new(446).prg(128).chr(0).load();
+    lock_446(&mut zero, 0xF0, 0x02);
+    zero.mapper_write(0x8000, 0x01);
+    assert_eq!([0x10, 0x11, 0x12, 0x13], zero.prg_windows());
+}
+
+/// `mapper446.cpp` submapper 3: fusemap 1 is the Irem H3001 (*Hammerin' Harry 2*), its banks
+/// inside the outer one.
+#[cfg(feature = "board-446")]
+#[test]
+fn nes20db_446_3_has_the_h3001() {
+    let mut core = MapperRom::new(446).prg(128).chr(0).submapper(3).load();
+    lock_446(&mut core, 0xF0, 0x01);
+    core.mapper_write(0x8000, 0x02);
+    assert_eq!(0x12, core.prg_windows()[0]);
+    assert_eq!(0x1F, core.prg_windows()[3]);
+}
+
+/// `mapper446.cpp` submapper 4: fusemap 2 is the Sunsoft FME-7 (*Mr. Gimmick!*); submapper 2
+/// writes the PRG AND as is.
+#[cfg(feature = "board-446")]
+#[test]
+fn nes20db_446_4_has_the_fme7() {
+    let mut core = MapperRom::new(446).prg(128).chr(0).submapper(4).load();
+    lock_446(&mut core, 0xF0, 0x02);
+    core.mapper_write(0x8000, 0x09);
+    core.mapper_write(0xA000, 0x03);
+    assert_eq!([0x13, 0x1F], [core.prg_windows()[0], core.prg_windows()[3]]);
+    let mut two = MapperRom::new(446).prg(128).chr(0).submapper(2).load();
+    lock_446(&mut two, 0x0F, 0x09);
+    two.mmc3_bank(6, 0x23);
+    assert_eq!(0x13, two.prg_windows()[0]);
+}

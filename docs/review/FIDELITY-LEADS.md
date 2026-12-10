@@ -2418,10 +2418,15 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
 - **NS4** Deferred to lot 8 with the LPC10 speech chip: 241.1 (1bpp CHR mode, PPU A13 latch),
   241.2 (PPU-addressed CHR-RAM halves), 177.1 (A13-edge register), 178.2 (the LPC10 itself) and
   163.1 (its ADPCM channel). Their dumps run as the submapper-0 board, without the voice.
-- **NS9** Deferred within lot 6 with 422/534: mapper 446 submappers 1-4. NintendulatorNRS's
-  board numbers its personalities after the Pixel multicart fusemap (submapper 1) and translates
-  the others into it, and carries FME-7, H3001, VRC1, VRC3 and VRC6-26 modes the puNES model
-  here does not have. Zaxnes's 178 submapper 0 also lacks NintendulatorNRS's `$8000` inner-bank
+- **NS9** Mapper 446 submappers 1-4, done in lot 6 (`chip_switch.rs`, `NrsChips`): the Pixel
+  fusemap numbering and the translations, BNROM, the NintendulatorNRS menu, and the FME-7,
+  H3001, VRC1, VRC3, MMC2, VRC4-21 and VRC6-26 chips composed under the outer bank. Left:
+  HKROM (fusemap 10) runs as a plain MMC3, not an MMC6; the FME-7's `$6000` ROM window is not
+  narrowed to the outer bank; the FME-7's 5B sound is passed through where NintendulatorNRS
+  mixes none (a game that never writes `$C000-$FFFF` is silent either way). Submapper 0 keeps
+  the puNES reading, which differs from NintendulatorNRS's submapper-0 translations (lead, not a
+  change). No collection image carries 446, so the board is checked by fixtures only.
+  Zaxnes's 178 submapper 0 also lacks NintendulatorNRS's `$8000` inner-bank
   latch and its `$4800-$4FFF` (A11) decode.
 
 ### Failures the NES20DB bench found, unrelated to numbering

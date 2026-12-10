@@ -411,7 +411,7 @@ impl<
     /// **Mapper 262 was the other caller and no longer is**: MF-UNL-12 step 1 banked that board's
     /// CHR-RAM chip by this answer's low three bits, and MF-FIX made the chip unbanked
     /// (`docs/review/Q-XCHECK.md` §CHANGE 7, Q-172 §1.3), so `board-262` is off this `cfg` list.
-    #[cfg(any(feature = "board-119", feature = "board-292"))]
+    #[cfg(any(feature = "board-119", feature = "board-292", feature = "board-446"))]
     pub(crate) fn chr_bank_of_window(&self, window: usize) -> u8 {
         let high = usize::from(self.select & 0x80 != 0) * 4;
         if window >= high && window < high + 4 {

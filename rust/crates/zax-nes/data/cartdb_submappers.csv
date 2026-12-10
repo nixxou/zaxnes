@@ -88,3 +88,7 @@
 422,6,mmc3_p.rs (NintendulatorNRS CT modes; reg[4] latched on D2)
 422,7,mmc3_p.rs (NintendulatorNRS CT modes; reg[4] latched on D2, other wiring)
 534,1,mmc3_p.rs (NintendulatorNRS CT modes; GameStar, PRG A21 the chip select)
+446,1,chip_switch.rs (NintendulatorNRS: Pixel multicart fusemap, BNROM, menu, more chips)
+446,2,chip_switch.rs (NintendulatorNRS: fusemap 9/13 the MMC3, PRG AND not inverted)
+446,3,chip_switch.rs (NintendulatorNRS: fusemap 1 the Irem H3001, 256 KiB menu)
+446,4,chip_switch.rs (NintendulatorNRS: fusemaps 0-3, 6: UNROM, MMC3, FME-7, VRC4, VRC3)
