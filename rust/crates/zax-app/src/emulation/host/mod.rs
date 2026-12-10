@@ -11,6 +11,7 @@ pub use bezels::BezelWindow;
 mod bk2_movies;
 pub mod cheats;
 mod commands;
+mod floppies;
 mod game_options;
 mod game_ports;
 mod games;
@@ -265,6 +266,8 @@ pub struct EmulationHost<C: GameCatalog, V: GameView = NoView> {
     /// Lot KEYBOARDS: in a Family BASIC keyboard game, whether the PC keyboard types on the
     /// Famicom keyboard (Scroll Lock switches it; on at first).
     keyboard_typing: bool,
+    /// Lots SB2000 and MAPPERS-R: the file of the disk in the computer's drive.
+    floppy_path: Option<std::path::PathBuf>,
     /// The resolved tiles of the "3dh" profiles, kept between runs (AMD-062 REQ-PROF-082).
     tile_cache: TileCacheStore,
     session: Option<GameSession>,
@@ -518,6 +521,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             turbo_file: BatteryRamStore::for_turbo_file(),
             turbo_file_saved: None,
             keyboard_typing: true,
+            floppy_path: None,
             battle_box: BatteryRamStore::for_battle_box(),
             battle_box_saved: None,
             tile_cache: TileCacheStore::new(tile_cache),
@@ -2369,6 +2373,10 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         self.finish_movie();
         // A tape being recorded is kept.
         if let Err(error) = self.stop_tape() {
+            self.show_notification(&error, true);
+        }
+        // The disk in a computer's drive keeps what the machine wrote to it.
+        if let Err(error) = self.eject_floppy() {
             self.show_notification(&error, true);
         }
         if let Some(mut session) = self.session.take() {

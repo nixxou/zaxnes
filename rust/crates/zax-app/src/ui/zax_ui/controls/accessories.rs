@@ -167,8 +167,14 @@ fn draw_barcode(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
 }
 
 /// Lot KEYBOARDS (owner request, 2026-12-10): the Family BASIC keyboard (the typing mode) and
-/// the Data Recorder (its tapes).
+/// the Data Recorder (its tapes), and the floppy drive of the computers that have one.
 fn draw_keyboard(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
+    draw_keyboard_and_tape(ui, model, frame);
+    draw_floppy_drive(ui, model, frame);
+}
+
+/// The keyboard's typing mode and the Data Recorder.
+fn draw_keyboard_and_tape(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     ui.text_wrapped(strings::get("controls.keyboard.intro"));
     ui.spacing();
     let host = &mut *frame.host;
@@ -182,7 +188,8 @@ fn draw_keyboard(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
             crate::emulation::host::TypingKeyboard::Family => "controls.keyboard.typing.detail",
             crate::emulation::host::TypingKeyboard::Subor => "controls.keyboard.typing.subor",
             crate::emulation::host::TypingKeyboard::Pec586
-            | crate::emulation::host::TypingKeyboard::Um6578 => "controls.keyboard.typing.pc",
+            | crate::emulation::host::TypingKeyboard::Um6578
+            | crate::emulation::host::TypingKeyboard::Yuxing => "controls.keyboard.typing.pc",
         }));
         if host.subor_mouse().is_some() {
             ui.text_disabled(strings::get("controls.keyboard.subor_mouse"));
@@ -262,6 +269,50 @@ fn draw_keyboard(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
         _ => {}
     }
     draw_tape_folder(ui, model, frame);
+}
+
+/// Lots SB2000 and MAPPERS-R: the floppy drive of a computer that has one.
+fn draw_floppy_drive(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
+    let host = &mut *frame.host;
+    if !host.has_floppy_drive() {
+        return;
+    }
+    ui.spacing();
+    ui.separator();
+    ui.text(strings::get("controls.floppy.title"));
+    let mut outcome: Option<Result<(), String>> = None;
+    match host.floppy_in_drive() {
+        Some(path) => {
+            let name = path
+                .file_name()
+                .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+            ui.text_colored(ACCENT, name);
+            if ui.button(strings::get("controls.floppy.eject")) {
+                outcome = Some(host.eject_floppy());
+            }
+        }
+        None => ui.text_disabled(strings::get("controls.floppy.empty")),
+    }
+    let disks = host.floppy_files();
+    if disks.is_empty() {
+        ui.text_disabled(strings::get("controls.floppy.no_disks"));
+    } else {
+        ui.text(strings::get("controls.floppy.insert"));
+        for path in &disks {
+            let name = path
+                .file_name()
+                .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+            if ui.selectable(format!("{name}##floppy{}", path.display())) {
+                outcome = Some(host.insert_floppy(path));
+            }
+        }
+    }
+    if let Some(Err(error)) = outcome {
+        host.show_notification(&error, true);
+    }
+    if ui.button(strings::get("controls.floppy.folder")) {
+        model.reveal_folder = Some(frame.host.floppies_folder());
+    }
 }
 
 /// The button that opens the tapes' folder.

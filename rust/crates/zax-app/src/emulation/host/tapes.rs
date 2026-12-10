@@ -23,6 +23,8 @@ pub enum TypingKeyboard {
     Pec586,
     /// Lot UM6578: the UM6578's PS/2 keyboard (PC set-1 scan codes).
     Um6578,
+    /// Lot MAPPERS-R: a Yuxing computer's keyboard (mapper 169), a 14 x 8 matrix the board reads.
+    Yuxing,
 }
 
 impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
@@ -64,6 +66,14 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
     /// The keyboard of the game in play, if it has one.
     #[must_use]
     pub fn typing_keyboard(&self) -> Option<TypingKeyboard> {
+        if self
+            .session
+            .as_ref()
+            .and_then(|session| session.core().zaxnes())
+            .is_some_and(zax_nes::NesCore::has_yuxing_keyboard)
+        {
+            return Some(TypingKeyboard::Yuxing);
+        }
         match self.keyboard_expansion()? {
             Expansion::FamilyKeyboard => Some(TypingKeyboard::Family),
             Expansion::SuborKeyboard | Expansion::SuborMouse3x8 | Expansion::SuborMouse24 => {
@@ -138,6 +148,9 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         if kind == Some(TypingKeyboard::Um6578) {
             core.set_um6578_keys(keys);
         }
+        if kind == Some(TypingKeyboard::Yuxing) {
+            core.set_yuxing_keys(keys);
+        }
         let ports = core.input_ports_mut();
         ports.set_subor_keyboard(kind == Some(TypingKeyboard::Subor));
         ports.set_subor_mouse(mouse);
@@ -149,7 +162,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             Some(TypingKeyboard::Family) => ports.set_family_keys(keys),
             Some(TypingKeyboard::Subor) => ports.set_subor_keys(keys),
             Some(TypingKeyboard::Pec586) => ports.set_serial_keys(keys),
-            Some(TypingKeyboard::Um6578) | None => {}
+            Some(TypingKeyboard::Um6578 | TypingKeyboard::Yuxing) | None => {}
         }
     }
 

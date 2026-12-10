@@ -349,6 +349,29 @@ fn same_key(pc: Key, wanted: Key) -> bool {
     }
 }
 
+/// Lot MAPPERS-R: a Yuxing computer's keyboard, 14 rows of 8 keys as the board reads them
+/// (NintendulatorNRS `mapper169.cpp` `keyMap`, by DirectInput key); bit `row * 8 + column`.
+#[rustfmt::skip]
+const YUXING_ROWS: [SerialRow; 14] = {
+    use Key as K;
+    [
+        [Some(K::Escape), Some(K::F9), Some(K::Number7), Some(K::R), Some(K::A), None, None, Some(K::ShiftLeft)],
+        [None, Some(K::KeypadEnter), None, Some(K::KeypadMultiply), Some(K::KeypadDivide), Some(K::Up), Some(K::Backspace), Some(K::F12)],
+        [None, None, None, Some(K::KeypadAdd), Some(K::NumLock), Some(K::Left), Some(K::Down), Some(K::Right)],
+        [None, Some(K::Keypad7), Some(K::Keypad8), Some(K::KeypadSubtract), Some(K::Keypad9), Some(K::F11), Some(K::End), Some(K::PageDown)],
+        [Some(K::F8), Some(K::Number6), Some(K::E), Some(K::RightBracket), Some(K::L), Some(K::Z), Some(K::N), Some(K::Space)],
+        [Some(K::F7), Some(K::Number5), Some(K::W), Some(K::LeftBracket), Some(K::K), Some(K::Delete), Some(K::B), Some(K::Slash)],
+        [Some(K::F6), Some(K::Number4), Some(K::Q), Some(K::P), Some(K::J), Some(K::BackSlash), Some(K::V), Some(K::Period)],
+        [Some(K::F5), Some(K::Number3), Some(K::Equal), Some(K::O), Some(K::H), Some(K::Apostrophe), Some(K::C), Some(K::Comma)],
+        [Some(K::F4), Some(K::Number2), Some(K::Minus), Some(K::I), Some(K::G), Some(K::Semicolon), Some(K::X), Some(K::M)],
+        [Some(K::F3), Some(K::Number1), Some(K::Number0), Some(K::U), Some(K::F), Some(K::CapsLock), Some(K::SuperLeft), None],
+        [Some(K::F2), Some(K::GraveAccent), Some(K::Number9), Some(K::Y), Some(K::D), Some(K::ControlLeft), Some(K::AltLeft), Some(K::ScrollLock)],
+        [Some(K::F1), Some(K::Enter), Some(K::Number8), Some(K::T), Some(K::S), None, Some(K::SuperRight), Some(K::Menu)],
+        [Some(K::KeypadDecimal), Some(K::F10), Some(K::Keypad4), Some(K::Keypad6), Some(K::Keypad5), Some(K::Insert), Some(K::Home), Some(K::PageUp)],
+        [None, Some(K::Keypad0), Some(K::Keypad1), Some(K::Keypad3), Some(K::Keypad2), Some(K::PrintScreen), Some(K::Tab), Some(K::Pause)],
+    ]
+};
+
 /// The bits of a serial keyboard's grid `rows` the PC keys held make.
 pub fn serial_keys_down(rows: &[SerialRow], keyboard: &dyn KeyboardDevice) -> u128 {
     let held: Vec<Key> = Key::ALL
@@ -388,6 +411,7 @@ pub fn keys_down_of(kind: TypingKeyboard, keyboard: &dyn KeyboardDevice) -> u128
             .fold(0, |down, (_, code)| down | (1u128 << code)),
         TypingKeyboard::Family => keys_down(keyboard),
         TypingKeyboard::Pec586 => serial_keys_down(&PEC586_ROWS, keyboard),
+        TypingKeyboard::Yuxing => serial_keys_down(&YUXING_ROWS, keyboard),
         TypingKeyboard::Subor => Key::ALL
             .iter()
             .filter(|key| keyboard.is_down(**key as i32))
@@ -411,6 +435,14 @@ mod tests {
         fn collect_held_keys(&self, keys: &mut Vec<i32>) {
             keys.extend(self.0.iter().map(|key| *key as i32));
         }
+    }
+
+    #[test]
+    fn the_yuxing_grid_finds_enter_and_a_letter() {
+        let held = Held(vec![Key::Enter, Key::E]);
+        let down = keys_down_of(TypingKeyboard::Yuxing, &held);
+        // Enter (row 11, column 1) and E (row 4, column 2), as `mapper169.cpp`'s `keyMap`.
+        assert_eq!((1 << (11 * 8 + 1)) | (1 << (4 * 8 + 2)), down);
     }
 
     #[test]

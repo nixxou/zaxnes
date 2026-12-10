@@ -812,6 +812,16 @@ impl NesCore {
             .is_some_and(|cartridge| matches!(cartridge.mapper_number(), 602 | 169))
     }
 
+    /// Whether the game runs on a Yuxing computer (mapper 169), whose keyboard is part of the
+    /// machine and not a database expansion device.
+    #[cfg(feature = "board-169")]
+    #[must_use]
+    pub fn has_yuxing_keyboard(&self) -> bool {
+        self.bus
+            .cartridge()
+            .is_some_and(|cartridge| cartridge.mapper_number() == 169)
+    }
+
     /// The keys held on a Yuxing computer's keyboard (lot MAPPERS-R): bit `row * 8 + column` of
     /// its 14 x 8 matrix; nothing for a game on another board.
     #[cfg(feature = "board-169")]
