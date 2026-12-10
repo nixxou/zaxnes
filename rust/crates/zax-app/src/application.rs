@@ -4207,6 +4207,51 @@ fn colour_picture(
         }
     });
     decode_composite(state, width, video_phase);
+    if let Some(colors) = session.nes_vt_colors() {
+        vt_picture(state, width, colors);
+    }
+}
+
+/// NES20DB step 7b: the 2D picture of a VT game that drew 12-bit colours (`COLCOMP`), into
+/// `state.picture_rgb`: those pixels from the chip's colour frame, the others from the palette
+/// with their emphasis. It replaces the composite decoder's picture, which reads colour indices
+/// and cannot carry the chip's colours.
+fn vt_picture(state: &mut RunState, width: usize, colors: &[u16]) {
+    use zax_engine3d::palette::{nes_color, nes_color_emphasized};
+    let rows = state.picture_height;
+    if width < 256 || rows < 240 || state.picture.len() < width * rows || colors.len() < 256 * 240
+    {
+        return;
+    }
+    let (margin, margin_y) = ((width - 256) / 2, (rows - 240) / 2);
+    let emphasis_ok = state.picture_emphasis.len() == state.picture.len();
+    state.picture_rgb.clear();
+    state.picture_rgb.resize(width * rows * 3, 0);
+    for row in 0..rows {
+        for column in 0..width {
+            let at = row * width + column;
+            let screen = (row.checked_sub(margin_y), column.checked_sub(margin));
+            let entry = match screen {
+                (Some(y), Some(x)) if y < 240 && x < 256 => colors[y * 256 + x],
+                _ => 0,
+            };
+            let rgb = if entry & zax_nes::ppu::VT_COLOR != 0 {
+                let packed = zax_nes::ppu::vt03_rgb(entry & 0x0FFF);
+                zax_engine3d::palette::Rgb24::new(
+                    ((packed >> 16) & 0xFF) as u8,
+                    ((packed >> 8) & 0xFF) as u8,
+                    (packed & 0xFF) as u8,
+                )
+            } else {
+                let index = usize::from(state.picture[at] & 0x3F);
+                match state.picture_emphasis.get(at) {
+                    Some(&bits) if emphasis_ok && bits != 0 => nes_color_emphasized(index, bits),
+                    _ => nes_color(index),
+                }
+            };
+            state.picture_rgb[at * 3..at * 3 + 3].copy_from_slice(&[rgb.r, rgb.g, rgb.b]);
+        }
+    }
 }
 
 /// `video.composite_signal` (lot FIDPLUS-D2b step 2): the 2D picture decoded from the 2C02's
