@@ -2357,3 +2357,26 @@ second implementation, no die shot, no hardware capture.
   (UM6578.md step 7); the other 21 disks and writing are not checked yet.
 - **UM9** The SB-2000's LPC10 speech at `$4302` is not emulated; `$4302` is not decoded (no
   ready bit). The BIOS's speech calls would wait on it.
+
+## NES 2.0 header database 2026-09-26 (lot NES20DB, 2026-12-10)
+
+### Front Fareast copiers (mappers 6, 8, 17)
+
+The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
+- **FF1** The copier's BIOS (`smc5000`, 4 KiB at `$5000`) is not embedded: a Magic Card
+  trainer, which the BIOS calls at `$5000` and which may change the reset vector, is loaded at
+  `$7000` and not run; the Super Magic Card's NMI redirection into the BIOS is not made either
+  (NintendulatorNRS needs it for the IRQ timing of *Megami Tensei II*).
+- **FF2** The copier writes `$40` to `$4017` at reset (frame IRQ off); the board cannot, so a
+  game that relies on the BIOS having done it sees the frame IRQ.
+- **FF3** CHR-ROM images keep reading CHR-ROM where the copier copies it into CHR-RAM: a game
+  writing its own patterns would see the writes dropped. No dumped game is known to.
+- **FF4** The Super Magic Card counter raises its IRQ on the cycle after `$FFFF` as
+  NintendulatorNRS does; Mesen2 (the previous board) one cycle later. *Dynamite Batman*
+  (SM6013) reaches its title screen earlier than with the previous board.
+
+### Failures the NES20DB bench found, unrelated to numbering
+
+Frozen under both the dump's header and the database's: *Ganbare Goemon Gaiden* (Virtual Console,
+25.3), *Nantettatte!! Baseball* both editions (68.1, they need the subcartridge), *Dancing Blocks*
+(143), *Othello* rev0 (185.6), *Family Tennis* (Bung Game Doctor, 561.0). Each needs its own look.
