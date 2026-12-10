@@ -102,7 +102,11 @@ to this plan, with the owner, is summarised in `docs/review/MAPPER-NUMBERING.md`
   - [~] 7c: the VT32 (296, `Vt32` in `one_bus.rs`, the 8 bpp mode in `ppu/vt.rs`; 458ed6ac the RGB
         colour frame and chip selector): modes, outer banks, opcode XOR, ALU, 4 KiB RAM, 8 bpp.
         PCM sound and the Power Console's fade are open (FIDELITY-LEADS NS13).
-  - [ ] 7d: the VT369 (its sound CPU). No collection image is a VT console
+  - [~] 7d: the VT369. Done: mappers 423, 424, 425 (2255cf54; one outer bank register each). To do:
+        426 and 427 (GPIO devices), the VT369 PPU (NintendulatorNRS `OneBus_VT369.cpp`: Enhanced and
+        HiRes renderers, RGB 5-5-5, extended sprites), its sound CPU and DMA. The owner's MAME folder
+        holds 61 VT369 dumps (`mame2nes.py`, not in the repository); the 256 ones mostly show their
+        games through the VT03 PPU already. No collection image is a VT console
         (types 6-10): fixtures only. MAME's Lexibook sets are these chips (nes20db: VT369 x39,
         VT32 x10 with the Power Console, VT09 x2, VT03 x1), as raw dumps.
 - [ ] Lot 8: missing mappers and machines; the LPC10/ADPCM five of lot 6.
