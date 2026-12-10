@@ -936,8 +936,13 @@ pub trait Mapper {
         0
     }
 
+    /// NES20DB step 7b: the VT PPU's dot 256 of a line (`ppuCycle`), for the chip's line counter;
+    /// `rendering` whether the line renders.
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
+    fn vt_scanline(&mut self, _rendering: bool) {}
+
     /// NES20DB step 7b: a VT chip register, `$2000`-page by its low byte (`index` < `$100`),
-    /// `$4100`-page at `index` `$100` and up.
+    /// `$4000`-page at `$200` and up (`$4000`-`$403F`), `$4100`-page otherwise.
     #[cfg(any(feature = "board-256", feature = "board-436"))]
     fn vt_register(&self, _index: usize) -> u8 {
         0

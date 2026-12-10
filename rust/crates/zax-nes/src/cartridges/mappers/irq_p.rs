@@ -1831,11 +1831,11 @@ impl Mapper for IrqP {
         {
             self.ext_547[16] = self.nt_560[0x800 + self.nt_offset_547(address)];
         }
-        // `extcl_irq_A12_clock_OneBus`: puNES clocks the dot-256 mode (`$410B` D7, `$2010` D1)
-        // at dot 256 of each visible line instead; here both modes count A12's rises (J37).
+        // `extcl_irq_A12_clock_OneBus`: A12's rises, unless the chip counts lines at dot 256
+        // (`OneBus::counts_lines`), which the VT PPU clocks (`Mapper::vt_scanline`).
         #[cfg(any(feature = "board-256", feature = "board-436"))]
         if let Some(chip) = &mut self.one_bus {
-            if self.a12.rose(address, clock) {
+            if self.a12.rose(address, clock) && !chip.counts_lines() {
                 chip.clock_irq();
             }
         }
@@ -2371,6 +2371,21 @@ impl Mapper for IrqP {
         self.one_bus
             .as_ref()
             .map_or(0, |chip| chip.vt_register(index))
+    }
+
+    /// No bound, as [`super::IrqBoard`]'s own answer: reached through `OneBusKind` this board is
+    /// not behind that wrapper, and its counters follow the PPU (A12, the VT PPU's dot 256).
+    fn ppu_irq_horizon(&self) -> Option<i64> {
+        None
+    }
+
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
+    fn vt_scanline(&mut self, rendering: bool) {
+        if let Some(chip) = &mut self.one_bus {
+            if chip.counts_lines() {
+                chip.clock_line(rendering);
+            }
+        }
     }
 
     #[cfg(any(feature = "board-256", feature = "board-436"))]

@@ -64,6 +64,9 @@ pub(crate) struct VtState {
     colors: Vec<u16>,
     used: bool,
     shown_used: bool,
+    /// A VT03 NTSC transfer to `$2007` is running ([`Ppu2C02::set_vt_dma_quirk`]); never saved,
+    /// a transfer runs within one call.
+    dma_quirk: bool,
 }
 
 impl VtState {
@@ -84,6 +87,7 @@ impl VtState {
             colors: vec![0; super::SCREEN_WIDTH * super::SCREEN_HEIGHT],
             used: false,
             shown_used: false,
+            dma_quirk: false,
         }
     }
 
@@ -367,7 +371,10 @@ impl Ppu2C02 {
         let address = self.v & 0x3FFF;
         if address >= 0x3F00 {
             if let Some(state) = self.vt.as_deref_mut() {
-                let index = usize::from(address & 0xFF);
+                let mut index = usize::from(address & 0xFF);
+                if state.dma_quirk {
+                    index = index.wrapping_sub(1) & 0xFF;
+                }
                 state.palette[index] = value;
                 if index & 0x63 == 0 {
                     state.palette[index ^ 0x10] = value;
@@ -377,6 +384,16 @@ impl Ppu2C02 {
             self.write_vram_inner(address, value, super::PpuBusAccess::Inert, cart);
         }
         self.vt_step_address();
+        if self.v == 0x4000 && self.vt.as_deref().is_some_and(|state| state.dma_quirk) {
+            self.v = 0x3F00;
+        }
+    }
+
+    /// NES20DB step 7b: a VT03 NTSC `$4034` transfer to `$2007` is running (or over).
+    pub(crate) fn set_vt_dma_quirk(&mut self, on: bool) {
+        if let Some(state) = self.vt.as_deref_mut() {
+            state.dma_quirk = on;
+        }
     }
 
     /// Rendering on, on a line that renders.
@@ -464,6 +481,13 @@ impl Ppu2C02 {
             state.tile_line = [0; TILE_LINE];
         }
         let mode = Self::vt_mode(cart);
+        if self.dot == 256 && (self.scanline < 242 || pre_render) {
+            // `ppuCycle`: the dot-256 line counter (TSYNEN or BK16EN), before the line's fetches.
+            let rendering = self.rendering_enabled() && (visible || pre_render);
+            if let Some(cartridge) = cart.as_deref_mut() {
+                K::board_mut(cartridge.board_mut()).vt_scanline(rendering);
+            }
+        }
         if self.rendering_enabled() && (visible || pre_render) {
             self.vt_fetch(&mut state, cart, pre_render, mode);
         }

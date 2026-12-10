@@ -58,6 +58,9 @@ pub(crate) struct OneBus {
     /// 256 or 436, and the submapper (256's from the PRG-ROM's CRC on an iNES 1.0 image).
     mapper: u16,
     submapper: u8,
+    /// A VT09 or VT369 console (NES 2.0 extended console type 8 or 10): V16BEN's byte-interleaved
+    /// pattern layout exists there alone (NintendulatorNRS `chrLow16`, `chrHigh16`).
+    byte_planes: bool,
     /// The CHR windows and plane mode [`OneBus::chr_windows`] gives, derived after every write.
     pub(crate) windows: [usize; 8],
     pub(crate) planes: Option<u8>,
@@ -101,6 +104,7 @@ impl OneBus {
             irq_pending: false,
             mapper,
             submapper,
+            byte_planes: header.console_type == 3 && matches!(header.byte13 & 0x0F, 8 | 10),
             scramble: false,
             windows: [0; 8],
             planes: None,
@@ -163,10 +167,10 @@ impl OneBus {
 
     /// A chip register: `$2000`-page below `$100`, `$4100`-page from `$100`.
     pub(crate) fn vt_register(&self, index: usize) -> u8 {
-        if index < 0x100 {
-            self.ppu[index]
-        } else {
-            self.cpu[index & 0xFF]
+        match index {
+            0..=0xFF => self.ppu[index],
+            0x200..=0x2FF => self.apu[index & 0x3F],
+            _ => self.cpu[index & 0xFF],
         }
     }
 
@@ -186,7 +190,8 @@ impl OneBus {
         let sp16 = mode & 0x04 != 0;
         let spext = mode & 0x08 != 0;
         let bkext = mode & 0x10 != 0;
-        let v16 = (mode & 0x40 != 0 && self.submapper != 6) || self.submapper == 7;
+        let v16 = ((mode & 0x40 != 0 && self.submapper != 6) || self.submapper == 7)
+            && self.byte_planes;
         let vrwb = u32::from(p[0x18] & 0x07);
         let bkpage = if p[0x18] & 0x08 != 0 { 4 } else { 0 };
         let (high, four_bpp, extended, set_eva) = match address >> 13 {
@@ -483,6 +488,24 @@ impl OneBus {
             self.irq_counter - 1
         };
         if self.irq_counter == 0 && self.irq_enabled {
+            self.irq_pending = true;
+        }
+    }
+
+    /// NintendulatorNRS `h_OneBus.cpp` `ppuCycle` (NES20DB step 7b): with `$410B` D7 (TSYNEN,
+    /// not on 408) or `$2010` D1 (BK16EN) the counter counts lines at dot 256, not A12's rises.
+    pub(crate) const fn counts_lines(&self) -> bool {
+        (self.cpu[0x0B] & 0x80 != 0 && self.mapper != 408) || self.ppu[0x10] & 0x02 != 0
+    }
+
+    /// `clockScanlineCounter`: a line of the dot-256 mode; the IRQ waits for rendering.
+    pub(crate) fn clock_line(&mut self, rendering: bool) {
+        self.irq_counter = if self.irq_counter == 0 {
+            self.cpu[0x01]
+        } else {
+            self.irq_counter - 1
+        };
+        if self.irq_counter == 0 && self.irq_enabled && rendering {
             self.irq_pending = true;
         }
     }

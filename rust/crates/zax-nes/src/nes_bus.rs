@@ -938,7 +938,10 @@ impl NesBus {
 
         // Whether the fast loop below may be used at all for this transfer, which depends only on
         // the halted address and the page and so is asked once (see [`NesBus::copy_oam_pairs`]).
-        let fast = !internal && self.dma_oam_page != 0x40;
+        // NES20DB step 7b: a VT chip's `$4034` sets the transfer's start (`DMAMiddleAddr`), its
+        // length and its target, `$2004` or `$2007` (NintendulatorNRS `OneBus.cpp`, `CPU.cpp`).
+        let (oam_middle, oam_length, oam_to_data) = self.vt_dma_config::<K>();
+        let fast = !internal && self.dma_oam_page != 0x40 && oam_length == 0x100 && !oam_to_data;
 
         while (self.dma & (DMA_DMC | DMA_OAM)) != 0 {
             // **The fast path.** An OAM transfer with nothing else owed, standing on a byte
@@ -983,7 +986,7 @@ impl NesBus {
                 }
             } else if get_cycle && (self.dma & DMA_OAM) != 0 {
                 self.dma_cycle_as::<K>();
-                let address = (u16::from(self.dma_oam_page) << 8) | u16::from(oam_index);
+                let address = (u16::from(self.dma_oam_page) << 8) | u16::from(oam_middle | oam_index);
                 oam_byte = self.dma_read_as::<K>(address, internal, &mut decoded_before);
                 self.trace_dma(address, true, oam_byte);
                 oam_index = oam_index.wrapping_add(1);
@@ -991,10 +994,14 @@ impl NesBus {
             } else if !get_cycle && (self.dma & DMA_OAM) != 0 && (oam_steps & 1) != 0 {
                 self.dma_cycle_as::<K>();
                 self.sync_ppu_as::<K>();
-                self.ppu.write_oam_dma(oam_byte);
+                if oam_to_data {
+                    self.vt_dma_put::<K>(oam_byte);
+                } else {
+                    self.ppu.write_oam_dma(oam_byte);
+                }
                 self.trace_dma(0x2004, false, oam_byte);
                 oam_steps += 1;
-                if oam_steps == 0x200 {
+                if oam_steps == oam_length * 2 {
                     self.dma &= !DMA_OAM;
                     self.ppu.wide_mut().latch_sprites(self.dma_oam_page);
                 }
@@ -2686,5 +2693,47 @@ impl<K: BoardKind> CpuBus for FastBus<'_, K> {
 
     fn dma_gave_back_at(&self) -> i64 {
         self.bus.dma_gave_back
+    }
+}
+
+impl NesBus {
+    /// A VT chip's `$4034` (NES20DB step 7b): the OAM transfer's start offset, its length in
+    /// bytes, and whether it writes `$2007` instead of `$2004`. The 2A03's own transfer for every
+    /// other kind.
+    #[allow(clippy::unused_self)]
+    fn vt_dma_config<K: BoardKind>(&self) -> (u8, u16, bool) {
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if K::VT {
+            if let Some(cartridge) = self.cartridge.as_ref() {
+                let value =
+                    crate::cartridges::mappers::Mapper::vt_register(K::board(cartridge.board()), 0x234);
+                let shift = match (value >> 1) & 0x07 {
+                    0 => 8,
+                    shift => shift,
+                };
+                return (value & 0xF0, 1 << shift, value & 0x01 != 0);
+            }
+        }
+        (0, 0x100, false)
+    }
+
+    /// A VT transfer's byte to `$2007`. On a VT03 in NTSC timing the palette takes it one entry
+    /// lower and `$3FFF` wraps to `$3F00` (`NintendulatorNRS` `PPU_OneBus::IntWrite`).
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
+    fn vt_dma_put<K: BoardKind>(&mut self, value: u8) {
+        self.sync_ppu_as::<K>();
+        let vt03_ntsc = self.ppu.timing().region == crate::NesRegion::Ntsc
+            && self.cartridge.as_ref().is_some_and(|cartridge| {
+                let header = cartridge.rom().header();
+                header.console_type == 3 && header.byte13 & 0x0F == 7
+            });
+        self.ppu.set_vt_dma_quirk(vt03_ntsc);
+        self.ppu.write_as::<K>(7, value, self.cartridge.as_mut());
+        self.ppu.set_vt_dma_quirk(false);
+    }
+
+    #[cfg(not(any(feature = "board-256", feature = "board-436")))]
+    fn vt_dma_put<K: BoardKind>(&mut self, value: u8) {
+        self.ppu.write_oam_dma(value);
     }
 }
