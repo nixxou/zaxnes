@@ -24,6 +24,8 @@ mod own_movies;
 mod resume;
 mod save_states;
 mod script_reload;
+mod tapes;
+pub use tapes::TAPE_EXTENSION;
 
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -260,6 +262,9 @@ pub struct EmulationHost<C: GameCatalog, V: GameView = NoView> {
     /// The content of IGS's Battle Box, the same way.
     battle_box: BatteryRamStore,
     battle_box_saved: Option<Vec<u8>>,
+    /// Lot KEYBOARDS: in a Family BASIC keyboard game, whether the PC keyboard types on the
+    /// Famicom keyboard (Scroll Lock switches it; on at first).
+    keyboard_typing: bool,
     /// The resolved tiles of the "3dh" profiles, kept between runs (AMD-062 REQ-PROF-082).
     tile_cache: TileCacheStore,
     session: Option<GameSession>,
@@ -512,6 +517,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             flash: BatteryRamStore::for_flash(),
             turbo_file: BatteryRamStore::for_turbo_file(),
             turbo_file_saved: None,
+            keyboard_typing: true,
             battle_box: BatteryRamStore::for_battle_box(),
             battle_box_saved: None,
             tile_cache: TileCacheStore::new(tile_cache),
@@ -2361,6 +2367,10 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
     /// the state goes to Stopped; with `dispose_session` the session is dropped.
     fn stop_current_game(&mut self, clear_current_game: bool, dispose_session: bool) {
         self.finish_movie();
+        // A tape being recorded is kept.
+        if let Err(error) = self.stop_tape() {
+            self.show_notification(&error, true);
+        }
         if let Some(mut session) = self.session.take() {
             {
                 let core = session.core();

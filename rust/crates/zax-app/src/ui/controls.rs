@@ -1061,6 +1061,8 @@ pub struct ControlsModel {
     pub gallery: Option<GalleryItem>,
     /// Lot BARCODE: the accessories' tab asked for the reader's window.
     pub barcode_requested: bool,
+    /// Lot KEYBOARDS: a folder to open in the file manager (the tapes').
+    pub reveal_folder: Option<std::path::PathBuf>,
     /// The pad whose column the shortcuts show; none: the pad of player one.
     pub shortcut_column: Option<Column>,
     /// The pad signature being created or edited in the "Advanced" area.

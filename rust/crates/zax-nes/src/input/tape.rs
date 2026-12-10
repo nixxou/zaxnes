@@ -107,14 +107,15 @@ impl DataRecorder {
         self.recording.is_some()
     }
 
-    /// Where the tape is at CPU cycle `cycle`, in seconds of a console of
-    /// `master_clocks_per_second`, and its length when it plays.
+    /// Where the tape is at CPU cycle `cycle`, in seconds of a CPU of `cpu_hz`, and its length
+    /// when it plays.
     #[must_use]
-    pub fn position(&self, cycle: i64, master_clocks_per_second: f64) -> (f64, Option<f64>) {
+    pub fn position(&self, cycle: i64, cpu_hz: f64) -> (f64, Option<f64>) {
         // Sample counts of a tape: far below 2^52, exact as f64.
         #[allow(clippy::cast_precision_loss)]
-        let seconds =
-            |samples: u64| samples as f64 * CLOCKS_PER_SAMPLE as f64 / master_clocks_per_second;
+        let seconds = |samples: u64| {
+            samples as f64 * CLOCKS_PER_SAMPLE as f64 / self.clocks_per_cycle as f64 / cpu_hz
+        };
         if let Some(playback) = &self.playback {
             let length = playback.samples.len() as u64 * 8;
             let at = self.samples(playback.start, cycle).min(length);

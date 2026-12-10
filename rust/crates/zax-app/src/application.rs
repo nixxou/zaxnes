@@ -262,6 +262,8 @@ struct Running {
     /// The pointer is hidden in full screen and a Zapper of the game aims with it: its sight
     /// is drawn in its place (owner request, 2026-12-09).
     pointer_crosshair: bool,
+    /// Lot KEYBOARDS: Scroll Lock was down last frame (it switches the typing mode).
+    scroll_lock_down: bool,
     state: RunState,
     last: Instant,
     /// When the import folder was last looked at (`import_folder.rs`), once a second.
@@ -501,6 +503,7 @@ impl Running {
             counter: FrameRateCounter::new(),
             cursor: CursorAutoHide::new(),
             pointer_crosshair: false,
+            scroll_lock_down: false,
             state: RunState::new(renderer_name, version),
             last: Instant::now(),
             import_checked: None,
@@ -1223,7 +1226,26 @@ impl Running {
     #[allow(clippy::too_many_lines)] // the frame's input, step after step
     fn sample_input(&mut self, real: f32, width: i32, height: i32) -> InputSnapshot {
         self.follow_key_layout();
-        self.source.keyboard_captured_by_ui = self.ui.wants_keyboard();
+        // Lot KEYBOARDS: in a Family BASIC game the keyboard types on the Famicom's (Scroll Lock
+        // switches it): it then drives neither the players nor the shortcuts.
+        let scroll_lock = zax_platform::input::KeyboardDevice::is_down(
+            &self.input.keyboard,
+            zax_platform::input::Key::ScrollLock as i32,
+        );
+        if scroll_lock && !self.scroll_lock_down {
+            self.host.toggle_keyboard_typing();
+        }
+        self.scroll_lock_down = scroll_lock;
+        let typing = self.host.keyboard_typing()
+            && !self.ui.wants_keyboard()
+            && !self.ui.console_shown();
+        let family_keys = if typing {
+            crate::input::family_keyboard::keys_down(&self.input.keyboard)
+        } else {
+            0
+        };
+        self.host.drive_keyboard_devices(family_keys);
+        self.source.keyboard_captured_by_ui = self.ui.wants_keyboard() || typing;
         self.source.pointer_over_ui = self.ui.wants_pointer();
         #[allow(clippy::cast_precision_loss)] // window sizes are far below 2^24
         {
@@ -1324,12 +1346,13 @@ impl Running {
             == crate::input::key_layout::KeyLayout::RetroArch
             && !self.ui.console_shown()
             && !self.ui.wants_keyboard()
+            && !typing
             && zax_platform::input::KeyboardDevice::is_down(
                 &self.input.keyboard,
                 zax_platform::input::Key::E as i32,
             );
         self.host.set_slow_motion(slow);
-        let capturing = self.source.capture_in_progress();
+        let capturing = self.source.capture_in_progress() || typing;
         self.ui.handle_shortcuts(
             &mut self.host,
             &self.input.keyboard,

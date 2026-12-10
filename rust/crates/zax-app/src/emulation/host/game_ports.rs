@@ -16,7 +16,7 @@ use crate::emulation::game_ports::{
 pub(super) struct GamePortsState {
     /// The data CRC of the ROM image the choice below is kept by; none for a ROM whose hash
     /// is not known (its choice then lasts as long as the game).
-    crc: Option<u32>,
+    pub(super) crc: Option<u32>,
     /// What the player chose for this game.
     choice: GamePorts,
     /// The devices of the game are to be announced ([`EmulationHost::take_ports_notice`]).

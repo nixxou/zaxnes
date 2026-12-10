@@ -5,6 +5,7 @@ pub mod binding_target;
 pub mod control_capture;
 pub mod cursor_auto_hide;
 pub mod default_bindings;
+pub mod family_keyboard;
 pub mod desktop_input_source;
 pub mod gamepad_assignment;
 pub mod gunmote_import;

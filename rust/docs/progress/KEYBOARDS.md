@@ -17,10 +17,12 @@ variant once its protocol is read from the game.
 
 ## Steps
 
-1. [ ] Core: Family BASIC keyboard on the expansion port (`InputPorts`), 72 keys set by the host.
-2. [ ] Core: Data Recorder (play / record, cycle-based, MesenCE file format).
-3. [ ] gamedb: expansion 0x23 (keyboard + recorder) and 0x20 (recorder alone).
-4. [ ] Host: the PC keyboard as the Famicom keyboard in those games (a key toggles it), tape
+1. [x] Core: Family BASIC keyboard on the expansion port (`InputPorts`), 72 keys set by the host.
+2. [x] Core: Data Recorder (play / record, cycle-based, MesenCE file format).
+3. [x] gamedb: expansion 0x23 (keyboard + recorder) and 0x20 (recorder alone).
+4. [x] Host: the PC keyboard as the Famicom keyboard in those games (a key toggles it), tape
    play / record / stop, files in the user data.
-5. [ ] UI: Accessories tab, Visualiser device.
+5. [~] UI: Accessories tab "Keyboard and tape" done; Visualiser device to do.
+   Checked headless on Family BASIC V3 (`tests/family_keyboard_probe.rs`, ignored): PRINT 12*3
+   gives 36; SAVE "A" on tape, NEW, LOAD, LIST gives the line back (a SAVE takes about 30 s).
 6. [ ] Subor keyboard (+ mouse), PEC-586, Bit-79, Pokkun Moguraa.

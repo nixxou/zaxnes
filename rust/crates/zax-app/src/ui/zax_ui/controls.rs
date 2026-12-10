@@ -184,6 +184,9 @@ impl ZaxUi {
         if std::mem::take(&mut self.controls.barcode_requested) {
             self.open_barcode();
         }
+        if let Some(folder) = self.controls.reveal_folder.take() {
+            self.effects.push(super::UiEffect::RevealFolder(folder));
+        }
         if !open {
             self.controls.close();
         }

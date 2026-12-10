@@ -1,0 +1,185 @@
+//! Lot KEYBOARDS (owner request, 2026-12-10): the Family BASIC keyboard and the Data Recorder of
+//! the games made for them, plugged when such a game runs, and the tapes, kept as files of the
+//! `tapes` folder of the user data (MesenCE's format: the samples, 8 a byte).
+
+use std::path::PathBuf;
+
+use zax_gamedb::Expansion;
+
+use super::{EmulationHost, GameCatalog, GameView};
+use crate::user_data_paths::write_atomic;
+
+/// The extension of a tape file.
+pub const TAPE_EXTENSION: &str = "tape";
+
+impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
+    /// The game's expansion device, as the game database names it.
+    fn keyboard_expansion(&self) -> Option<Expansion> {
+        self.session.as_ref()?;
+        self.game_ports.crc.map(zax_gamedb::expansion)
+    }
+
+    /// Whether the game in play is one made for the Family BASIC keyboard.
+    #[must_use]
+    pub fn expects_family_keyboard(&self) -> bool {
+        self.keyboard_expansion() == Some(Expansion::FamilyKeyboard)
+    }
+
+    /// Whether the game in play saves on tape: the Family BASIC keyboard's games, and those
+    /// made for the Data Recorder alone (Excitebike, Wrecking Crew, Mach Rider...).
+    #[must_use]
+    pub fn expects_data_recorder(&self) -> bool {
+        matches!(
+            self.keyboard_expansion(),
+            Some(Expansion::FamilyKeyboard | Expansion::DataRecorder)
+        )
+    }
+
+    /// Whether the PC keyboard types on the Famicom keyboard now: a keyboard game, and the
+    /// typing mode on (Scroll Lock switches it).
+    #[must_use]
+    pub fn keyboard_typing(&self) -> bool {
+        self.keyboard_typing && self.expects_family_keyboard()
+    }
+
+    /// Switches the typing mode, and says so.
+    pub fn toggle_keyboard_typing(&mut self) {
+        if !self.expects_family_keyboard() {
+            return;
+        }
+        self.keyboard_typing = !self.keyboard_typing;
+        let key = if self.keyboard_typing {
+            "keyboard.typing_on"
+        } else {
+            "keyboard.typing_off"
+        };
+        self.show_notification(&crate::ui::strings::get(key), false);
+    }
+
+    /// Plugs the keyboard and the recorder of the game in play, and gives the keyboard the keys
+    /// `keys` (bit `n` for key number `n`, `zax_nes::input::FAMILY_KEYS`).
+    pub fn drive_keyboard_devices(&mut self, keys: u128) {
+        let (keyboard, recorder) = (self.expects_family_keyboard(), self.expects_data_recorder());
+        let Some(core) = self
+            .session
+            .as_mut()
+            .and_then(|session| session.core_mut().zaxnes_mut())
+        else {
+            return;
+        };
+        core.plug_keyboard_devices(keyboard, recorder);
+        core.input_ports_mut().set_family_keys(keys);
+    }
+
+    /// The folder of the tapes.
+    #[must_use]
+    pub fn tapes_folder(&self) -> PathBuf {
+        self.paths.root.join("tapes")
+    }
+
+    /// The tapes of the folder, the newest first.
+    #[must_use]
+    pub fn tape_files(&self) -> Vec<PathBuf> {
+        let mut files: Vec<(std::time::SystemTime, PathBuf)> =
+            std::fs::read_dir(self.tapes_folder())
+                .map(|entries| {
+                    entries
+                        .filter_map(Result::ok)
+                        .map(|entry| entry.path())
+                        .filter(|path| {
+                            path.extension().is_some_and(|extension| {
+                                extension.eq_ignore_ascii_case(TAPE_EXTENSION)
+                            })
+                        })
+                        .map(|path| {
+                            let modified = std::fs::metadata(&path)
+                                .and_then(|metadata| metadata.modified())
+                                .unwrap_or(std::time::UNIX_EPOCH);
+                            (modified, path)
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+        files.sort_by(|a, b| b.0.cmp(&a.0));
+        files.into_iter().map(|(_, path)| path).collect()
+    }
+
+    /// What the Data Recorder does, none without one.
+    #[must_use]
+    pub fn tape_status(&self) -> Option<zax_nes::input::TapeStatus> {
+        self.session
+            .as_ref()
+            .and_then(|session| session.core().zaxnes())
+            .and_then(zax_nes::NesCore::tape_status)
+    }
+
+    /// Plays the tape of the file `path`.
+    ///
+    /// # Errors
+    /// The file could not be read, or the game has no Data Recorder.
+    pub fn play_tape(&mut self, path: &std::path::Path) -> Result<(), String> {
+        let samples = std::fs::read(path).map_err(|error| error.to_string())?;
+        self.stop_tape()?;
+        let core = self
+            .session
+            .as_mut()
+            .and_then(|session| session.core_mut().zaxnes_mut())
+            .ok_or_else(|| crate::ui::strings::get("keyboard.no_recorder"))?;
+        if core.play_tape(&samples) {
+            Ok(())
+        } else {
+            Err(crate::ui::strings::get("keyboard.no_recorder"))
+        }
+    }
+
+    /// Records a new tape; it is written when it stops.
+    ///
+    /// # Errors
+    /// The game has no Data Recorder, or the tape stopped could not be written.
+    pub fn record_tape(&mut self) -> Result<(), String> {
+        self.stop_tape()?;
+        let core = self
+            .session
+            .as_mut()
+            .and_then(|session| session.core_mut().zaxnes_mut())
+            .ok_or_else(|| crate::ui::strings::get("keyboard.no_recorder"))?;
+        if core.record_tape() {
+            Ok(())
+        } else {
+            Err(crate::ui::strings::get("keyboard.no_recorder"))
+        }
+    }
+
+    /// Stops the Data Recorder; a recording is written as a new tape of the folder, named after
+    /// the ROM and the time, whose path is returned.
+    ///
+    /// # Errors
+    /// The tape recorded could not be written.
+    pub fn stop_tape(&mut self) -> Result<Option<PathBuf>, String> {
+        let Some(samples) = self
+            .session
+            .as_mut()
+            .and_then(|session| session.core_mut().zaxnes_mut())
+            .and_then(zax_nes::NesCore::stop_tape)
+        else {
+            return Ok(None);
+        };
+        let rom = self
+            .current_rom_path()
+            .and_then(crate::user_data_paths::rom_file_stem)
+            .unwrap_or_else(|| "tape".to_owned());
+        let now = time::OffsetDateTime::now_utc();
+        let name = format!(
+            "{rom} {:04}-{:02}-{:02} {:02}h{:02}m{:02}s.{TAPE_EXTENSION}",
+            now.year(),
+            u8::from(now.month()),
+            now.day(),
+            now.hour(),
+            now.minute(),
+            now.second()
+        );
+        let path = self.tapes_folder().join(name);
+        write_atomic(&path, &samples).map_err(|error| error.to_string())?;
+        Ok(Some(path))
+    }
+}

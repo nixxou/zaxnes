@@ -17,6 +17,19 @@ pub use keyboard::{FamilyKey, FamilyKeyboard, FAMILY_KEYS};
 mod tape;
 pub use tape::{DataRecorder, TapeMark};
 
+/// What the Data Recorder does, for the host (lot KEYBOARDS).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TapeStatus {
+    /// A tape plays.
+    pub playing: bool,
+    /// The recorder records.
+    pub recording: bool,
+    /// Where the tape is, in seconds.
+    pub seconds: f64,
+    /// The length of the tape playing, in seconds.
+    pub length: Option<f64>,
+}
+
 /// Where a Zapper is aimed, in image pixels; outside the image means "pointing off screen"
 /// (REQ-CORE-060).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

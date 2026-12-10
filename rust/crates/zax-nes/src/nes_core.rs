@@ -1652,6 +1652,60 @@ impl NesCore {
         self.bus.input_mut().swipe_battler(digits)
     }
 
+    /// Lot KEYBOARDS: plugs the Family BASIC keyboard and the Data Recorder (alone, or behind
+    /// the keyboard), or takes them away.
+    pub fn plug_keyboard_devices(&mut self, keyboard: bool, recorder: bool) {
+        let clocks = crate::fidplus::MasterClock::of(self.region()).per_cpu_cycle;
+        let ports = self.bus.input_mut();
+        ports.set_family_keyboard(keyboard);
+        ports.set_data_recorder(recorder.then_some(u32::from(clocks)));
+    }
+
+    /// Lot KEYBOARDS: plays the tape `samples` in the Data Recorder; `false` without one.
+    pub fn play_tape(&mut self, samples: &[u8]) -> bool {
+        let cycle = self.bus.cycles_with_pending();
+        self.bus
+            .input_mut()
+            .data_recorder_mut()
+            .map(|recorder| recorder.play(samples, cycle))
+            .is_some()
+    }
+
+    /// Lot KEYBOARDS: records a tape in the Data Recorder; `false` without one.
+    pub fn record_tape(&mut self) -> bool {
+        let cycle = self.bus.cycles_with_pending();
+        self.bus
+            .input_mut()
+            .data_recorder_mut()
+            .map(|recorder| recorder.record(cycle))
+            .is_some()
+    }
+
+    /// Lot KEYBOARDS: stops the Data Recorder; the tape recorded, if it was recording.
+    pub fn stop_tape(&mut self) -> Option<Vec<u8>> {
+        let cycle = self.bus.cycles_with_pending();
+        self.bus
+            .input_mut()
+            .data_recorder_mut()
+            .and_then(|recorder| recorder.stop(cycle))
+    }
+
+    /// Lot KEYBOARDS: what the Data Recorder does, none without one.
+    #[must_use]
+    pub fn tape_status(&self) -> Option<crate::input::TapeStatus> {
+        let cycle = self.bus.cycles_with_pending();
+        let hz = f64::from(self.timing().cpu_clock_hz);
+        self.bus.input().data_recorder().map(|recorder| {
+            let (seconds, length) = recorder.position(cycle, hz);
+            crate::input::TapeStatus {
+                playing: recorder.is_playing(),
+                recording: recorder.is_recording(),
+                seconds,
+                length,
+            }
+        })
+    }
+
     /// Takes the disk out of the drive.
     pub fn eject_disk(&mut self) {
         if let Some(cartridge) = self.bus.cartridge_mut() {

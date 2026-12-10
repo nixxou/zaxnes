@@ -109,6 +109,10 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
         if let Some(_item) = ui.tab_item(strings::get("controls.barcode")) {
             draw_barcode(ui, model, frame);
         }
+        // Lot KEYBOARDS: the Family BASIC keyboard and the Data Recorder.
+        if let Some(_item) = ui.tab_item(strings::get("controls.keyboard")) {
+            draw_keyboard(ui, model, frame);
+        }
     }
     ui.spacing();
     ui.text_disabled(strings::get("controls.accessories.later"));
@@ -159,6 +163,100 @@ fn draw_barcode(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     if frame.host.reads_barcodes() {
         ui.same_line();
         ui.text_colored(ACCENT, strings::get("controls.barcode.game"));
+    }
+}
+
+/// Lot KEYBOARDS (owner request, 2026-12-10): the Family BASIC keyboard (the typing mode) and
+/// the Data Recorder (its tapes).
+fn draw_keyboard(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
+    ui.text_wrapped(strings::get("controls.keyboard.intro"));
+    ui.spacing();
+    let host = &mut *frame.host;
+    if host.expects_family_keyboard() {
+        let mut typing = host.keyboard_typing();
+        if ui.checkbox(strings::get("controls.keyboard.typing"), &mut typing) {
+            host.toggle_keyboard_typing();
+        }
+        ui.indent();
+        ui.text_disabled(strings::get("controls.keyboard.typing.detail"));
+        ui.unindent();
+    } else {
+        ui.text_disabled(strings::get("controls.keyboard.no_keyboard"));
+    }
+    ui.spacing();
+    ui.separator();
+    ui.text(strings::get("controls.keyboard.tape"));
+    let status = host.tape_status();
+    let Some(status) = status else {
+        ui.text_disabled(strings::get("controls.keyboard.no_recorder"));
+        draw_tape_folder(ui, model, frame);
+        return;
+    };
+    let clock = |seconds: f64| {
+        // Seconds of a tape: far below 2^31.
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let whole = seconds.max(0.0) as u32;
+        format!("{}:{:02}", whole / 60, whole % 60)
+    };
+    let state = if status.recording {
+        strings::format(&strings::get("controls.keyboard.recording"), &[&clock(status.seconds)])
+    } else if status.playing {
+        strings::format(
+            &strings::get("controls.keyboard.playing"),
+            &[
+                &clock(status.seconds),
+                &clock(status.length.unwrap_or_default()),
+            ],
+        )
+    } else {
+        strings::get("controls.keyboard.stopped")
+    };
+    ui.text_colored(ACCENT, state);
+    let mut outcome: Option<Result<Option<std::path::PathBuf>, String>> = None;
+    if ui.button(strings::get("controls.keyboard.record")) {
+        outcome = Some(host.record_tape().map(|()| None));
+    }
+    ui.same_line();
+    {
+        let _disabled = ui.begin_disabled(!status.recording && !status.playing);
+        if ui.button(strings::get("controls.keyboard.stop")) {
+            outcome = Some(host.stop_tape());
+        }
+    }
+    let tapes = host.tape_files();
+    if tapes.is_empty() {
+        ui.text_disabled(strings::get("controls.keyboard.no_tapes"));
+    } else {
+        ui.text(strings::get("controls.keyboard.play"));
+        for path in &tapes {
+            let name = path
+                .file_stem()
+                .map_or_else(String::new, |stem| stem.to_string_lossy().into_owned());
+            if ui.selectable(format!("{name}##tape{}", path.display())) {
+                outcome = Some(host.play_tape(path).map(|()| None));
+            }
+        }
+    }
+    match outcome {
+        Some(Ok(Some(path))) => {
+            let name = path
+                .file_name()
+                .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+            host.show_notification(
+                &strings::format(&strings::get("controls.keyboard.saved"), &[&name]),
+                false,
+            );
+        }
+        Some(Err(error)) => host.show_notification(&error, true),
+        _ => {}
+    }
+    draw_tape_folder(ui, model, frame);
+}
+
+/// The button that opens the tapes' folder.
+fn draw_tape_folder(ui: &Ui, model: &mut ControlsModel, frame: &UiFrame<'_>) {
+    if ui.button(strings::get("controls.keyboard.folder")) {
+        model.reveal_folder = Some(frame.host.tapes_folder());
     }
 }
 
