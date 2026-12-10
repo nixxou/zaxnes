@@ -75,3 +75,25 @@ to this plan, with the owner, is summarised in `docs/review/MAPPER-NUMBERING.md`
         `systems/fns/bios/LH5323M1.bin`). Re-merges: +7, +16, +27 rows, none changed. No
         collection image carries these pairs: fixture tests only.
   - [ ] With lot 8's LPC10/ADPCM: 241.1-2, 177.1, 178.2, 163.1 (NS4).
+- [ ] Lot 7: OneBus and the plug-and-play families.
+  - [x] 7a (5ee05d2d): 256 submappers 10-15, the CPU's scrambled opcode fetches
+        (NintendulatorNRS `CPU_OneBus::Unscramble`, `$411C`/`$4169`); `CpuBus::decode_opcode`,
+        compiled out of the specialised paths (`BoardKind::SCRAMBLES_OPCODES`). Submappers 0-5
+        were already wired as NintendulatorNRS's `mapper256.cpp`.
+  - [ ] 7b-7d: the VT02/VT03/VT09 PPU (4 bpp, 16-pixel sprites, the EVA extensions, a 256-byte
+        palette, 12-bit colour), the VT32 (296) and the VT369 (its sound CPU). No collection image
+        is a VT console (types 6-10): fixtures only. The 12-bit colour does not fit the
+        palette-index pipeline; scope asked of the owner (2026-12-10).
+- [ ] Lot 8: missing mappers and machines; the LPC10/ADPCM five of lot 6.
+- [x] Lot 9: upkeep, at every database release (`tools/nes20db.py changes` added):
+  1. `nes20db.py changes <old.xml> <new.xml> changes.csv`: what moved, per CRC and field.
+  2. `nes20db.py audit <new.xml> <out>`: what a rebuild would change.
+  3. `cartdb_merge.py <new.xml> --report <file>`: the table only widens; a new pair goes through
+     `data/cartdb_submappers.csv` once implemented, a renumbering or a shrink through
+     `data/cartdb_review.csv` once the bench proves it.
+  4. `nes20db.py scan` over the collections, `bench-prep`, `run_bench.sh` for both sides,
+     `bench-report --baseline` against the previous release's `runtime.csv`: no image goes from
+     ok to anything else.
+  5. B1 (`zax-harness golden-core G:/3DSen/test-originals`) identical, `cargo test -p zax-nes`,
+     `-p zax-gamedb`, clippy on the files touched.
+

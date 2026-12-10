@@ -18,6 +18,10 @@ Nothing here is run by the build; every result is written to the output director
         Then run, from rust/:
             zax-harness golden-core <bench>/orig <bench>/orig.jsonl 900
             zax-harness golden-core <bench>/nes2 <bench>/nes2.jsonl 900
+    python -I tools/nes20db.py changes <old nes20db.xml> <new nes20db.xml> <out.csv>
+        Lot 9, at every database release: one row per data CRC and field the two builds give
+        differently (added and removed dumps included), the form the selective NES 2.0 header
+        update the owner considered would read (crc, field, old, new, title).
     python -I tools/nes20db.py bench-report <bench dir> [--baseline <runtime.csv>]
         Verdict per image (ok, frozen, blank, refused) for both headers, runtime.csv; with a
         baseline, every image that was ok and is not any more is a regression (exit code 1).
@@ -351,6 +355,33 @@ def bench_report(bench, baseline):
     return 1 if regressions else 0
 
 
+CHANGE_FIELDS = ("mapper", "sub", "mirroring", "battery", "prg", "chr", "chrram", "chrnvram",
+                 "prgram", "prgnvram", "trainer", "console", "region", "expansion", "vs_hardware",
+                 "vs_ppu", "misc")
+
+
+def changes(old_xml, new_xml, out_csv):
+    """Every per-CRC field difference between two builds of the database (lot 9)."""
+    old, new = read_database(old_xml), read_database(new_xml)
+    rows = []
+    for crc in sorted(set(old) | set(new)):
+        a, b = old.get(crc), new.get(crc)
+        if a is None or b is None:
+            g = a or b
+            rows.append((crc, "dump", "" if a is None else "present", "" if b is None else "present",
+                         g["title"]))
+            continue
+        for field in CHANGE_FIELDS:
+            if a[field] != b[field]:
+                rows.append((crc, field, a[field], b[field], b["title"]))
+    with open(out_csv, "w", encoding="utf-8", newline="") as file:
+        w = csv.writer(file)
+        w.writerow(["crc", "field", "old", "new", "title"])
+        w.writerows(rows)
+    counts = collections.Counter(r[1] for r in rows)
+    print(f"{len(rows)} differences: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     args = sys.argv[1:]
@@ -363,6 +394,8 @@ def main():
         bench_prep(args[1], args[2], args[3], 0, pairs)
     elif args[:1] == ["bench-prep"] and len(args) in (4, 6):
         bench_prep(args[1], args[2], args[3], int(args[5]) if len(args) == 6 else 5)
+    elif args[:1] == ["changes"] and len(args) == 4:
+        changes(args[1], args[2], args[3])
     elif args[:1] == ["bench-report"] and len(args) in (2, 4):
         sys.exit(bench_report(args[1], args[3] if len(args) == 4 else None))
     else:
