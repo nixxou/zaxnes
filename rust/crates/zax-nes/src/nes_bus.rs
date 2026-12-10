@@ -561,10 +561,14 @@ impl NesBus {
         }
         // Lot UM6578: mapper 405 is the chip; its PPU and RAM come with it.
         self.attach_um6578(
-            cartridge
-                .as_ref()
-                .is_some_and(|cartridge| matches!(cartridge.mapper_number(), 405 | 600 | 601 | 602)),
+            cartridge.as_ref().is_some_and(|cartridge| {
+                matches!(cartridge.mapper_number(), 405 | 600 | 601 | 602)
+            }),
         );
+        // NES20DB step 7b: a `OneBus` board's PPU is the VT chip's.
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        self.ppu
+            .set_vt(cartridge.as_ref().is_some_and(Cartridge::is_one_bus));
         self.cartridge = cartridge;
     }
 

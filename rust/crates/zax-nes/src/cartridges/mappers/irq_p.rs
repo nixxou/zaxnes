@@ -273,6 +273,12 @@ pub struct IrqP {
 }
 
 impl IrqP {
+    /// Whether this board carries a `OneBus` chip (256, 436), which runs the VT PPU.
+    #[must_use]
+    pub(crate) const fn has_one_bus(&self) -> bool {
+        self.one_bus.is_some()
+    }
+
     #[allow(clippy::too_many_lines)]
     pub(crate) fn new(memory: &CartridgeMemory, kind: IrqPKind) -> Self {
         let mut board = Self {
@@ -2123,7 +2129,11 @@ impl Mapper for IrqP {
             let plane = a & 0x08 != 0;
             if (!plane && bank & 0x80 != 0) || (plane && bank & 0x40 != 0) {
                 return memory.read_chr_direct(
-                    ((bank << 12) & 0x1_F000) | (a & 0x0C00) | (a & 0x03F0) | ((bank >> 2) & 0x08) | (a & 0x07),
+                    ((bank << 12) & 0x1_F000)
+                        | (a & 0x0C00)
+                        | (a & 0x03F0)
+                        | ((bank >> 2) & 0x08)
+                        | (a & 0x07),
                 );
             }
             return 0;
@@ -2341,6 +2351,26 @@ impl Mapper for IrqP {
         self.one_bus
             .as_ref()
             .map_or(status, |chip| chip.apu_status(status))
+    }
+
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
+    fn vt_chr(&self, memory: &CartridgeMemory, address: u16, eva: u16) -> u8 {
+        self.one_bus.as_ref().map_or(0, |chip| {
+            let rom = memory.rom();
+            let data = if rom.chr_rom().is_empty() {
+                rom.prg_rom()
+            } else {
+                rom.chr_rom()
+            };
+            chip.vt_chr(data, address, eva)
+        })
+    }
+
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
+    fn vt_register(&self, index: usize) -> u8 {
+        self.one_bus
+            .as_ref()
+            .map_or(0, |chip| chip.vt_register(index))
     }
 
     #[cfg(any(feature = "board-256", feature = "board-436"))]

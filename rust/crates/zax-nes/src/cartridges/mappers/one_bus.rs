@@ -161,6 +161,84 @@ impl OneBus {
         self.mapper == 256 && self.submapper >= 10
     }
 
+    /// A chip register: `$2000`-page below `$100`, `$4100`-page from `$100`.
+    pub(crate) fn vt_register(&self, index: usize) -> u8 {
+        if index < 0x100 {
+            self.ppu[index]
+        } else {
+            self.cpu[index & 0xFF]
+        }
+    }
+
+    /// NintendulatorNRS `h_OneBus.cpp` `setCHR` (lot NES20DB step 7b): a byte of the PPU's 64 KiB
+    /// pattern space. Each 8 KiB set has its own source — the CHR data, or its 4 bpp halves
+    /// (`chrLow`/`chrHigh`: the first and last 16 bytes of each 32; `chrLow16`/`chrHigh16`: the
+    /// even and odd bytes) — and its own extended-address rule; `eva` is the fetch's own EVA.
+    pub(crate) fn vt_chr(&self, data: &[u8], address: u16, eva: u16) -> u8 {
+        const VB0S: [u32; 8] = [0, 1, 2, 0, 3, 4, 5, 1];
+        if data.is_empty() {
+            return 0;
+        }
+        let (p, c) = (&self.ppu, &self.cpu);
+        let mode = p[0x10];
+        let colcomp = mode & 0x80 != 0;
+        let bk16 = mode & 0x02 != 0;
+        let sp16 = mode & 0x04 != 0;
+        let spext = mode & 0x08 != 0;
+        let bkext = mode & 0x10 != 0;
+        let v16 = (mode & 0x40 != 0 && self.submapper != 6) || self.submapper == 7;
+        let vrwb = u32::from(p[0x18] & 0x07);
+        let bkpage = if p[0x18] & 0x08 != 0 { 4 } else { 0 };
+        let (high, four_bpp, extended, set_eva) = match address >> 13 {
+            0 | 1 => (false, colcomp || bk16 || sp16, bkext || spext, vrwb),
+            2 | 3 => (true, colcomp || bk16 || sp16, bkext || spext, vrwb),
+            4 => (false, colcomp || bk16, bkext, bkpage),
+            6 => (true, colcomp || bk16, bkext, bkpage),
+            5 => (false, sp16, spext, 0),
+            _ => (true, sp16, spext, 0),
+        };
+        let chr_and = 0xFFu32 >> VB0S[usize::from(p[0x1A] & 0x07)];
+        let mut chr_or = u32::from(p[0x1A] & 0xF8) & !chr_and;
+        let (_, _, outer_mask, outer_block) = self.outer();
+        let (mut and, mut or) = (u32::from(outer_mask), u32::from(outer_block));
+        let size = data.len().next_power_of_two();
+        let mut chr_mask = size - 1;
+        if four_bpp {
+            chr_mask >>= 1;
+            and >>= 1;
+            or >>= 1;
+        }
+        let flip = if c[0x05] & 0x80 != 0 { 4 } else { 0 };
+        let window = usize::from((address >> 10) & 0x07) ^ flip;
+        let reg = u32::from(match window {
+            0 => p[0x16] & !1,
+            1 => p[0x16] | 1,
+            2 => p[0x17] & !1,
+            3 => p[0x17] | 1,
+            4 => p[0x12],
+            5 => p[0x13],
+            6 => p[0x14],
+            _ => p[0x15],
+        });
+        let va21 = u32::from(c[0x00] & 0x0F) << 11;
+        let page = if extended {
+            ((((reg & chr_and) | chr_or) << 3 | set_eva | va21) & and) | or
+        } else {
+            chr_or |= u32::from((p[0x18] >> 4) & 0x07) << 8;
+            (((reg & chr_and) | chr_or | va21) & and) | or
+        };
+        let pointer = (usize::try_from(page).unwrap_or(0) << 10) & chr_mask;
+        let index = (pointer + (usize::from(address & 0x03FF) | usize::from(eva))) & chr_mask;
+        let at = if !four_bpp {
+            index
+        } else if v16 {
+            index * 2 + usize::from(high)
+        } else {
+            ((index >> 4) << 5) + (index & 0x0F) + if high { 16 } else { 0 }
+        };
+        data[at % data.len()]
+    }
+
     /// NintendulatorNRS `CPU_OneBus::Unscramble`: the data lines each submapper swaps.
     pub(crate) const fn unscramble_opcode(&self, opcode: u8) -> u8 {
         const fn swap(value: u8, a: u8, b: u8) -> u8 {

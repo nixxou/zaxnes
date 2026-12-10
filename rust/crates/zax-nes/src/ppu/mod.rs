@@ -29,9 +29,13 @@ mod state;
 mod tile_buffer;
 mod tiles;
 mod um6578;
+#[cfg(any(feature = "board-256", feature = "board-436"))]
+mod vt;
 
 pub use ppu_bus_access::PpuBusAccess;
 pub use tile_buffer::TileBuffer;
+#[cfg(any(feature = "board-256", feature = "board-436"))]
+pub use vt::{vt03_nearest_index, vt03_rgb, VT_COLOR};
 
 use crate::cartridges::{AnyBoard, BoardKind, Cartridge, ChrFetch};
 use crate::wide::WideExtension;
@@ -245,6 +249,9 @@ pub struct Ppu2C02 {
     /// UMC's UM6578 (lot UM6578): the chip's own memories and fetches, `None` for every other
     /// game, whose savestates then carry nothing of it.
     um6578: Option<Box<um6578::Um6578State>>,
+    /// NES20DB step 7b: the V.R. Technology PPU's state, for a `OneBus` game alone (`vt.rs`).
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
+    vt: Option<Box<vt::VtState>>,
     /// Per-dot trace (feature `ppu-dot-trace`): on, the PPU runs every dot through
     /// [`Self::step_dot`] (no span, no idle skip) and records it. Not part of the state.
     #[cfg(feature = "ppu-dot-trace")]
@@ -636,6 +643,8 @@ impl Ppu2C02 {
             copy_257_suppressed: false,
             fid: Box::new(edges::FidState::NEW),
             um6578: None,
+            #[cfg(any(feature = "board-256", feature = "board-436"))]
+            vt: None,
             #[cfg(feature = "ppu-dot-trace")]
             dot_trace: None,
             #[cfg(feature = "ppu-dot-trace")]
@@ -2228,6 +2237,12 @@ impl Ppu2C02 {
             self.um6578_run_dots(count, cart);
             return;
         }
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if K::VT {
+            // NES20DB step 7b: the VT chip's own loop, a constant like the UM6578's.
+            self.vt_run_dots(count, cart);
+            return;
+        }
         if K::FIDELITY_PLUS {
             // Fidélité+ (`edges`): its own loop, which may post an edge from a dot's own work. A
             // constant: the standard copies of this function are `run_dots_standard` alone.
@@ -2369,6 +2384,11 @@ impl Ppu2C02 {
     fn step_dot<K: BoardKind>(&mut self, cart: Cart<'_, '_, K>) {
         if K::UM6578 {
             self.um6578_run_dots(1, cart);
+            return;
+        }
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if K::VT {
+            self.vt_run_dots(1, cart);
             return;
         }
         self.advance_counters();
@@ -2529,6 +2549,10 @@ impl Ppu2C02 {
         let mut cartridge = CartSlot::<K>::new(cartridge);
         if K::UM6578 && register & 0x07 == 7 {
             return self.um6578_read_data(&mut cartridge);
+        }
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if K::VT && register & 0x07 == 7 && self.vt.is_some() {
+            return self.vt_read_data(&mut cartridge);
         }
         self.apply_decay();
         #[cfg(feature = "ppu-dot-trace")]
@@ -3418,6 +3442,10 @@ impl Ppu2C02 {
                 7 => return self.um6578_write_data(value, &mut cartridge),
                 _ => {}
             }
+        }
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if K::VT && register & 0x07 == 7 && self.vt.is_some() {
+            return self.vt_write_data(value, &mut cartridge);
         }
         self.apply_decay();
         #[cfg(feature = "ppu-dot-trace")]

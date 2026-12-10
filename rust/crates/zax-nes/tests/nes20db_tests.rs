@@ -41,7 +41,11 @@ fn nes20db_268_8_has_a_second_latch() {
 #[test]
 fn nes20db_268_submappers_2_to_11_load() {
     for submapper in 2..=11u8 {
-        let core = MapperRom::new(268).prg(64).chr(0).submapper(submapper).load();
+        let core = MapperRom::new(268)
+            .prg(64)
+            .chr(0)
+            .submapper(submapper)
+            .load();
         assert!(core.cartridge().is_some(), "268.{submapper}");
     }
 }
@@ -93,7 +97,11 @@ fn nes20db_242_1_has_the_unrom_and_nrom_modes() {
 #[test]
 fn nes20db_242_reads_the_pads_over_the_low_address_bits() {
     let read = |submapper, address| {
-        let mut core = MapperRom::new(242).prg(4).chr(0).submapper(submapper).load();
+        let mut core = MapperRom::new(242)
+            .prg(4)
+            .chr(0)
+            .submapper(submapper)
+            .load();
         core.mapper_write(0x8184, 0);
         core.read_memory(address)
     };
@@ -272,7 +280,11 @@ fn nes20db_196_3_is_a_32k_bank() {
 #[test]
 fn nes20db_313_blocks_per_submapper() {
     let last = |submapper, resets| {
-        let mut core = MapperRom::new(313).prg(128).chr(256).submapper(submapper).load();
+        let mut core = MapperRom::new(313)
+            .prg(128)
+            .chr(256)
+            .submapper(submapper)
+            .load();
         for _ in 0..resets {
             core.soft_reset();
         }
@@ -425,7 +437,12 @@ fn nes20db_343_1_is_an_unrom_multicart() {
 #[test]
 fn nes20db_352_1_keeps_the_header_mirroring() {
     use zax_nes::NametableMirroring as M;
-    let mut core = MapperRom::new(352).prg(16).chr(16).mirroring(1).submapper(1).load();
+    let mut core = MapperRom::new(352)
+        .prg(16)
+        .chr(16)
+        .mirroring(1)
+        .submapper(1)
+        .load();
     core.soft_reset();
     assert_eq!(M::Vertical, core.mirroring());
 }
@@ -532,7 +549,12 @@ fn nes20db_234_1_latches_after_a_41xx_read() {
 #[cfg(feature = "board-447")]
 #[test]
 fn nes20db_447_1_nrom_128_on_d3() {
-    let mut core = MapperRom::new(447).prg(32).chr(256).submapper(1).prg_ram(8192, 0).load();
+    let mut core = MapperRom::new(447)
+        .prg(32)
+        .chr(256)
+        .submapper(1)
+        .prg_ram(8192, 0)
+        .load();
     core.mapper_write(0x8000, 5);
     core.mapper_write(0x6000 | 0x04 | 0x08, 0);
     // 16 KiB bank 5 >> 1 = 2: pages 4-5 twice.
@@ -544,7 +566,12 @@ fn nes20db_447_1_nrom_128_on_d3() {
 #[cfg(feature = "board-447")]
 #[test]
 fn nes20db_447_2_uses_a1_a2() {
-    let mut core = MapperRom::new(447).prg(32).chr(256).submapper(2).prg_ram(8192, 0).load();
+    let mut core = MapperRom::new(447)
+        .prg(32)
+        .chr(256)
+        .submapper(2)
+        .prg_ram(8192, 0)
+        .load();
     // `$9004` is register 2 on A1-A2 (the PRG mode); with the swap `$8000` is fixed -2.
     core.mapper_write(0x8000, 3);
     assert_eq!(3, core.prg_windows()[0]);
@@ -621,7 +648,12 @@ fn nes20db_560_1_reads_plain_chr_without_an_extension_byte() {
 #[test]
 fn nes20db_1_7_is_fixed_with_header_mirroring() {
     use zax_nes::NametableMirroring as M;
-    let mut core = MapperRom::new(1).prg(16).chr(16).mirroring(1).submapper(7).load();
+    let mut core = MapperRom::new(1)
+        .prg(16)
+        .chr(16)
+        .mirroring(1)
+        .submapper(7)
+        .load();
     core.mmc1_write(0x8000, 0x0F);
     core.mmc1_write(0xE000, 0x03);
     assert_eq!([0, 1, 2, 3], core.prg_windows());
@@ -680,7 +712,7 @@ fn nes20db_4_6_clocks_once_per_rendered_line() {
     core.mapper_write(0xC000, 2); // latch 2
     core.mapper_write(0xC001, 0); // reload
     core.mapper_write(0xE001, 0); // enable
-    // The pre-render line, after vertical blank: no clock.
+                                  // The pre-render line, after vertical blank: no clock.
     fceux_line(&mut core, 100_000);
     // Line 0 reloads to 2, line 1 counts to 1, line 2 to 0: the IRQ.
     fceux_line(&mut core, 100_341);
@@ -731,7 +763,10 @@ fn nes20db_327_1_takes_its_mirroring_from_chr_a17() {
     core.mmc3_bank(0, 0x80); // R0: windows 0-1 at $80-$81
     core.mmc3_bank(1, 0x00); // R1: windows 2-3
     let cart = core.cartridge().unwrap();
-    assert_eq!([1, 1, 0, 0], [0, 1, 2, 3].map(|table| cart.nametable_page(table)));
+    assert_eq!(
+        [1, 1, 0, 0],
+        [0, 1, 2, 3].map(|table| cart.nametable_page(table))
+    );
 }
 
 /// `mapper126_422_534.cpp` (422 submapper 2): the UNROM mode (`$6003` = `$0D`) makes R6 a
@@ -835,7 +870,12 @@ fn nes20db_446_4_has_the_fme7() {
 /// A Famicom Network System image (1.6), 128 KiB of PRG, with `misc` past it (the kanji ROM).
 #[allow(dead_code)]
 fn fns(misc: &[u8]) -> zax_nes::NesCore {
-    let mut image = MapperRom::new(1).prg(16).chr(0).submapper(6).battery().image();
+    let mut image = MapperRom::new(1)
+        .prg(16)
+        .chr(0)
+        .submapper(6)
+        .battery()
+        .image();
     image.extend_from_slice(misc);
     let mut core = zax_nes::NesCore::new();
     let load = core.load_rom(&image, "fns.nes");
@@ -944,7 +984,8 @@ fn nes20db_256_13_unscrambles_its_opcodes() {
         let mut image = rom.image();
         let last = 16 + 16 * 8 * 1024 - 8 * 1024;
         // LDA #$41, STA $00, INC $00 (scrambled), JMP $E006.
-        image[last..last + 9].copy_from_slice(&[0xA9, 0x41, 0x85, 0x00, 0xF4, 0x00, 0x4C, 0x06, 0xE0]);
+        image[last..last + 9]
+            .copy_from_slice(&[0xA9, 0x41, 0x85, 0x00, 0xF4, 0x00, 0x4C, 0x06, 0xE0]);
         let mut core = zax_nes::NesCore::new();
         assert!(core.load_rom(&image, "vt.nes").success);
         core.run_frame(0);
@@ -968,7 +1009,11 @@ fn nes20db_553_reads_its_protection() {
 #[cfg(feature = "board-533")]
 #[test]
 fn nes20db_533_reads_the_latch_nibble() {
-    let mut core = MapperRom::new(533).prg(4).chr(16).prg_bank_all_ones(3).load();
+    let mut core = MapperRom::new(533)
+        .prg(4)
+        .chr(16)
+        .prg_bank_all_ones(3)
+        .load();
     core.mapper_write(0x8000, 0x50);
     assert_eq!(8, core.chr_windows()[0]);
     assert_eq!(0xF5, core.read_memory(0xE100));
@@ -993,4 +1038,100 @@ fn nes20db_523_has_2k_chr_banks() {
     let mut core = MapperRom::new(523).prg(16).chr(64).load();
     core.mmc3_bank(2, 0x03);
     assert_eq!([6, 7], [core.chr_windows()[4], core.chr_windows()[5]]);
+}
+
+/// NES20DB step 7b, `PPU_OneBus::RunNoSkip`: the VT chip's background in 2 bpp, in 4 bpp
+/// (`$2010` D1, planes 2-3 from the pattern space's high half, `$C000`), and with `COLCOMP`
+/// (`$2010` D7) the 12-bit colour of the palette's two halves, kept in the colour frame. The
+/// program fills the nametable with tile 1, writes the palette, turns the background on and
+/// copies RAM `$0300` to `$2010` forever.
+#[cfg(feature = "board-256")]
+#[test]
+fn nes20db_256_vt_ppu_draws_2_4_bpp_and_12_bit_colour() {
+    let rom = MapperRom::new(256).prg(16).chr(8);
+    let mut image = rom.image();
+    let chr = 16 + 16 * 8 * 1024;
+    image[chr..chr + 8 * 1024].fill(0);
+    // Tile 1 in 2 bpp: plane 0 set, plane 1 clear (pixel 1).
+    image[chr + 16..chr + 24].fill(0xFF);
+    // Tile 1 in 4 bpp, the low set (bytes 32-47): plane 0 set; the high set (48-63): plane 2.
+    image[chr + 32..chr + 40].fill(0xFF);
+    image[chr + 48..chr + 56].fill(0xFF);
+    let mut program = vec![
+        0xA9, 0x20, 0x8D, 0x06, 0x20, 0xA9, 0x00, 0x8D, 0x06, 0x20, // $2006 = $2000
+        0xA9, 0x01, 0xA0, 0x03, 0xA2, 0x00, // 768 tiles 1
+        0x8D, 0x07, 0x20, 0xCA, 0xD0, 0xFA, 0x88, 0xD0, 0xF5, //
+        0xA2, 0xC0, 0x8D, 0x07, 0x20, 0xCA, 0xD0, 0xFA, // 192 more
+        0xA9, 0x00, 0xA2, 0x40, 0x8D, 0x07, 0x20, 0xCA, 0xD0, 0xFA, // 64 attributes 0
+    ];
+    let colours = [
+        (0x00, 0x0F),
+        (0x01, 0x21),
+        (0x21, 0x16),
+        (0xA1, 0x2A),
+        (0x11, 0x30),
+        (0x31, 0x1A),
+    ];
+    for (index, value) in colours {
+        program.extend_from_slice(&[
+            0xA9, 0x3F, 0x8D, 0x06, 0x20, 0xA9, index, 0x8D, 0x06, 0x20, 0xA9, value, 0x8D, 0x07,
+            0x20,
+        ]);
+    }
+    program.extend_from_slice(&[
+        0xA9, 0x00, 0x8D, 0x06, 0x20, 0x8D, 0x06, 0x20, 0x8D, 0x00,
+        0x20, // $2006 = 0, $2000 = 0
+        0xA9, 0x00, 0x8D, 0x03,
+        0x20, // OAM: sprite 0 at (96, 100), tile 1, the rest off-screen
+        0xA9, 0x63, 0x8D, 0x04, 0x20, 0xA9, 0x01, 0x8D, 0x04, 0x20, //
+        0xA9, 0x00, 0x8D, 0x04, 0x20, 0xA9, 0x60, 0x8D, 0x04, 0x20, //
+        0xA9, 0xFF, 0xA2, 0xFC, 0x8D, 0x04, 0x20, 0xCA, 0xD0, 0xFA, //
+        0xA9, 0x1E, 0x8D, 0x01, 0x20, // background and sprites on
+    ]);
+    let loop_at = 0xE000 + u16::try_from(program.len()).unwrap();
+    let [low, high] = loop_at.to_le_bytes();
+    program.extend_from_slice(&[0xAD, 0x00, 0x03, 0x8D, 0x10, 0x20, 0x4C, low, high]);
+    let last = 16 + 16 * 8 * 1024 - 8 * 1024;
+    image[last..last + program.len()].copy_from_slice(&program);
+    let mut core = zax_nes::NesCore::new();
+    assert!(core.load_rom(&image, "vt.nes").success);
+    let pixel_at = |core: &mut zax_nes::NesCore, mode: u8, x: usize| {
+        core.bus_mut().write(0x0300, mode);
+        core.run_frame(0);
+        core.run_frame(0);
+        core.run_frame(0);
+        core.pixel_frame_with_mask()[100 * 256 + x] & 0x3F
+    };
+    let pixel = |core: &mut zax_nes::NesCore, mode: u8| pixel_at(core, mode, 90);
+    assert_eq!(0x21, pixel(&mut core, 0x00));
+    assert!(core.ppu().vt_frame().is_none());
+    assert_eq!(0x16, pixel(&mut core, 0x02));
+    let shown = pixel(&mut core, 0x82);
+    let twelve = (0x2A << 6) + 0x16;
+    let frame = core.ppu().vt_frame().expect("a 12-bit frame");
+    assert_eq!(zax_nes::ppu::VT_COLOR | twelve, frame[100 * 256 + 90]);
+    assert_eq!(zax_nes::ppu::vt03_nearest_index(twelve), shown);
+    // The sprite: 2 bpp, 4 bpp (`SP16EN`, planes 2-3 in bits 5-6), 16 pixels wide (`PIX16EN`,
+    // the high set the right half).
+    assert_eq!(
+        [0x30, 0x21],
+        [
+            pixel_at(&mut core, 0x00, 100),
+            pixel_at(&mut core, 0x00, 106)
+        ]
+    );
+    assert_eq!(
+        [0x1A, 0x21],
+        [
+            pixel_at(&mut core, 0x04, 100),
+            pixel_at(&mut core, 0x04, 106)
+        ]
+    );
+    assert_eq!(
+        [0x30, 0x30],
+        [
+            pixel_at(&mut core, 0x05, 100),
+            pixel_at(&mut core, 0x05, 106)
+        ]
+    );
 }

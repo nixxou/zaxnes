@@ -55,6 +55,8 @@ mod eeprom24c0x;
 mod eeprom93c66;
 #[cfg(feature = "board-323")]
 mod farid_slrom;
+#[cfg(any(feature = "board-405", feature = "board-169"))]
+pub(crate) mod fdc;
 #[cfg(feature = "board-fds")]
 pub mod fds;
 #[cfg(feature = "board-fine-rom")]
@@ -64,8 +66,8 @@ mod fk23c;
 mod fme7;
 #[cfg(feature = "board-fns")]
 pub(crate) mod fns_2me;
-#[cfg(feature = "board-515")]
-mod noraebang;
+#[cfg(feature = "board-ffe")]
+mod front_fareast;
 #[cfg(feature = "board-246")]
 mod g0151;
 #[cfg(feature = "board-562")]
@@ -79,8 +81,6 @@ mod irem_lrog017;
 mod irem_tam_s1;
 mod iremg101;
 mod irq_boards;
-#[cfg(feature = "board-ffe")]
-mod front_fareast;
 #[cfg(feature = "board-irq-latch")]
 mod irq_latch;
 #[cfg(feature = "board-irq-p")]
@@ -150,6 +150,8 @@ mod namcot108;
 mod nes_event;
 #[cfg(feature = "board-nina03")]
 mod nina03;
+#[cfg(feature = "board-515")]
+mod noraebang;
 mod nrom;
 #[cfg(feature = "board-96")]
 mod oeka_kids;
@@ -205,10 +207,6 @@ mod taito_tc0690;
 mod taito_x1005;
 #[cfg(feature = "board-taito-x1")]
 mod taito_x1017;
-#[cfg(any(feature = "board-405", feature = "board-169"))]
-pub(crate) mod fdc;
-#[cfg(feature = "board-169")]
-pub(crate) mod yuxing;
 #[cfg(feature = "board-405")]
 pub(crate) mod um6578;
 #[cfg(feature = "board-405")]
@@ -230,6 +228,8 @@ mod waixing252;
 mod waixing253;
 #[cfg(feature = "board-178")]
 mod waixing_fs305;
+#[cfg(feature = "board-169")]
+pub(crate) mod yuxing;
 
 #[cfg(feature = "board-530")]
 pub use ax5705::Ax5705;
@@ -266,6 +266,8 @@ pub use eeprom24c0x::{Eeprom24C0X, EepromKind, EepromPort};
 pub use eeprom93c66::Eeprom93C66;
 #[cfg(feature = "board-323")]
 pub use farid_slrom::FaridSlrom;
+#[cfg(any(feature = "board-405", feature = "board-169"))]
+pub use fdc::{Fdc, FloppyDisk};
 #[cfg(feature = "board-fine-rom")]
 pub use fine_rom::{FineRom, FineRomKind};
 #[cfg(feature = "board-176")]
@@ -273,8 +275,8 @@ pub use fk23c::Fk23c;
 pub use fme7::Fme7;
 #[cfg(feature = "board-fns")]
 pub use fns_2me::Fns2me;
-#[cfg(feature = "board-515")]
-pub use noraebang::Noraebang;
+#[cfg(feature = "board-ffe")]
+pub use front_fareast::FrontFareast;
 #[cfg(feature = "board-246")]
 pub use g0151::G0151;
 #[cfg(feature = "board-huang1")]
@@ -286,8 +288,6 @@ pub use irem_lrog017::IremLrog017;
 pub use irem_tam_s1::IremTamS1;
 pub use iremg101::IremG101;
 pub use irq_boards::IrqBoard;
-#[cfg(feature = "board-ffe")]
-pub use front_fareast::FrontFareast;
 #[cfg(feature = "board-irq-latch")]
 pub use irq_latch::{IrqLatch, IrqLatchKind};
 #[cfg(feature = "board-irq-p")]
@@ -369,6 +369,8 @@ pub use namcot108::Namcot108;
 pub use nes_event::NesEvent;
 #[cfg(feature = "board-nina03")]
 pub use nina03::Nina03;
+#[cfg(feature = "board-515")]
+pub use noraebang::Noraebang;
 pub use nrom::Nrom;
 #[cfg(feature = "board-96")]
 pub use oeka_kids::OekaKids;
@@ -418,10 +420,6 @@ pub use taito_tc0690::TaitoTc0690;
 pub use taito_x1005::TaitoX1005;
 #[cfg(feature = "board-taito-x1")]
 pub use taito_x1017::TaitoX1017;
-#[cfg(any(feature = "board-405", feature = "board-169"))]
-pub use fdc::{Fdc, FloppyDisk};
-#[cfg(feature = "board-169")]
-pub use yuxing::Yuxing;
 #[cfg(feature = "board-405")]
 pub use um6578::Um6578;
 #[cfg(feature = "board-405")]
@@ -442,6 +440,8 @@ pub use waixing252::Waixing252;
 pub use waixing253::Waixing253;
 #[cfg(feature = "board-178")]
 pub use waixing_fs305::WaixingFs305;
+#[cfg(feature = "board-169")]
+pub use yuxing::Yuxing;
 
 use super::{BankWindows, CartridgeMemory, ChrFetch, ChrView};
 use crate::state::{InvalidState, StateReader, StateWriter};
@@ -926,6 +926,21 @@ pub trait Mapper {
     #[cfg(any(feature = "board-256", feature = "board-436"))]
     fn apu_status(&self, status: u8) -> u8 {
         status
+    }
+
+    /// NES20DB step 7b: a byte of a VT famiclone's 64 KiB PPU pattern space (`$0000`/`$4000` the
+    /// `$2007` sets, `$8000`/`$C000` the background's low and high planes, `$A000`/`$E000` the
+    /// sprites'), `eva` the fetch's extended address bits (1 KiB units, already shifted).
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
+    fn vt_chr(&self, _memory: &CartridgeMemory, _address: u16, _eva: u16) -> u8 {
+        0
+    }
+
+    /// NES20DB step 7b: a VT chip register, `$2000`-page by its low byte (`index` < `$100`),
+    /// `$4100`-page at `index` `$100` and up.
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
+    fn vt_register(&self, _index: usize) -> u8 {
+        0
     }
 
     /// An opcode as the CPU decodes it, for a famiclone whose CPU fetches its opcodes with

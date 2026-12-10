@@ -1,0 +1,733 @@
+//! The V.R. Technology VT02/VT03/VT09 PPU of the `OneBus` famiclones (lot NES20DB step 7b).
+//!
+//! `NintendulatorNRS` (`src-main/src/OneBus.cpp`, `PPU_OneBus::RunNoSkip`, `IntRead`, `IntWrite`,
+//! `PPU_VT03::GetPalIndex`; `GFX.cpp`'s VT03 palette; read, not copied) is the reference. Over
+//! the 2C02 the chip adds, from `$2010`:
+//!
+//! * D1 `BK16EN`, D2 `SP16EN`: 4 bpp background and sprites, planes 2-3 fetched from the
+//!   pattern space's high half (`$C000`/`$E000`) and landing in bits 5-6 of the pixel;
+//! * D0 `PIX16EN`: 4 bpp sprites 16 pixels wide;
+//! * D4 `BKEXTEN`: the attribute's two bits are background address bits 10-11 (EVA) instead
+//!   of a palette; D3 `SPEXTEN`: sprite attribute D2-D4 are its address bits 10-12;
+//! * D7 `COLCOMP`: the palette's two halves make a 12-bit colour (`$3F80+n` high, `$3F00+n`
+//!   low), an NTSC-style hue/luma/chroma triplet decoded by [`vt03_rgb`].
+//!
+//! The pattern space is the chip's (`Mapper::vt_chr`); the palette is 256 bytes, a write to an
+//! entry whose index has no bit of `$63` copying itself to `index ^ $10`. A pixel is opaque when
+//! its code has a bit of `$63`. The 2C02's timing (vblank, NMI, the odd frame's skipped dot,
+//! `$2000`-`$2006`) is the 2C02's own code; the fetches, the pixels and `$2007` are this file's,
+//! one dot at a time for a `OneBus` game alone (`BoardKind::VT`). It fills no tile records: the
+//! 3D view shows the flat picture.
+//!
+//! Each pixel also goes to a second frame ([`Ppu2C02::vt_frame`]): the NES colour index, or with
+//! `COLCOMP` the 12-bit colour, for the hosts that show the chip's colours; the index frame
+//! takes the nearest of the 64 NES colours there (FIDELITY-LEADS NS12).
+use super::{Cart, Ppu2C02, VISIBLE_SCANLINES};
+use crate::cartridges::mappers::Mapper;
+use crate::cartridges::BoardKind;
+use crate::state::{InvalidState, StateReader, StateWriter};
+
+/// One background line: the two prefetched tiles of the line before at 0-15, the line's 32
+/// tiles from 16, room for the fine scroll.
+const TILE_LINE: usize = 16 + 256 + 16;
+
+/// In [`Ppu2C02::vt_frame`], the flag of a 12-bit VT03 colour (the low 12 bits); without it the
+/// entry is a NES colour index.
+pub const VT_COLOR: u16 = 0x8000;
+
+/// A sprite of the line: up to 16 pixel codes, its attribute and X.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct VtSprite {
+    pixels: [u8; 16],
+    attribute: u8,
+    x: u8,
+}
+
+/// The chip's own state beside the 2C02's.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(clippy::struct_excessive_bools)] // The chip's flags, as the UM6578's.
+pub(crate) struct VtState {
+    palette: [u8; 256],
+    tile_line: [u8; TILE_LINE],
+    nametable: u8,
+    attribute: u8,
+    pattern: u16,
+    eva: u16,
+    planes: [u8; 4],
+    sprites: [VtSprite; 8],
+    sprite_count: u8,
+    sprite_zero_in_line: bool,
+    sprite_zero_hit_pending: bool,
+    /// The sprite pattern addresses of the line, for the board's view of the bus.
+    sprite_patterns: [u16; 8],
+    /// The frame of colours ([`VT_COLOR`]), and whether this frame and the last one drew one.
+    colors: Vec<u16>,
+    used: bool,
+    shown_used: bool,
+}
+
+impl VtState {
+    pub(crate) fn new() -> Self {
+        Self {
+            palette: [0; 256],
+            tile_line: [0; TILE_LINE],
+            nametable: 0,
+            attribute: 0,
+            pattern: 0,
+            eva: 0,
+            planes: [0; 4],
+            sprites: [VtSprite::default(); 8],
+            sprite_count: 0,
+            sprite_zero_in_line: false,
+            sprite_zero_hit_pending: false,
+            sprite_patterns: [0; 8],
+            colors: vec![0; super::SCREEN_WIDTH * super::SCREEN_HEIGHT],
+            used: false,
+            shown_used: false,
+        }
+    }
+
+    pub(crate) fn save(&self, writer: &mut StateWriter) {
+        writer.write_raw(&self.palette);
+        writer.write_raw(&self.tile_line);
+        writer.write_raw(&[self.nametable, self.attribute]);
+        writer.write_u16(self.pattern);
+        writer.write_u16(self.eva);
+        writer.write_raw(&self.planes);
+        for sprite in &self.sprites {
+            writer.write_raw(&sprite.pixels);
+            writer.write_u8(sprite.attribute);
+            writer.write_u8(sprite.x);
+        }
+        writer.write_u8(self.sprite_count);
+        writer.write_bool(self.sprite_zero_in_line);
+        writer.write_bool(self.sprite_zero_hit_pending);
+        for pattern in self.sprite_patterns {
+            writer.write_u16(pattern);
+        }
+    }
+
+    pub(crate) fn load(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
+        reader.read_into(&mut self.palette)?;
+        reader.read_into(&mut self.tile_line)?;
+        let mut raw = [0; 2];
+        reader.read_into(&mut raw)?;
+        [self.nametable, self.attribute] = raw;
+        self.pattern = reader.read_u16()?;
+        self.eva = reader.read_u16()?;
+        reader.read_into(&mut self.planes)?;
+        for sprite in &mut self.sprites {
+            reader.read_into(&mut sprite.pixels)?;
+            sprite.attribute = reader.read_u8()?;
+            sprite.x = reader.read_u8()?;
+        }
+        self.sprite_count = reader.read_u8()?.min(8);
+        self.sprite_zero_in_line = reader.read_bool()?;
+        self.sprite_zero_hit_pending = reader.read_bool()?;
+        for pattern in &mut self.sprite_patterns {
+            *pattern = reader.read_u16()?;
+        }
+        Ok(())
+    }
+}
+
+/// `$2010`'s bits.
+const PIX16EN: u8 = 0x01;
+const BK16EN: u8 = 0x02;
+const SP16EN: u8 = 0x04;
+const SPEXTEN: u8 = 0x08;
+const BKEXTEN: u8 = 0x10;
+const COLCOMP: u8 = 0x80;
+
+/// A pattern byte's pixel `column` (0 the leftmost), in bit 0.
+const fn bit(pattern: u8, column: usize) -> u8 {
+    (pattern >> (7 - column)) & 1
+}
+
+/// The RGB (`0x00RRGGBB`) of a VT03 12-bit colour: `GFX.cpp`'s decoder (NTSC with its analogue
+/// effects, `NintendulatorNRS`'s default): D0-D3 the phase, D4-D7 the luma, D8-D11 the chroma.
+#[must_use]
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_precision_loss,
+    clippy::many_single_char_names // GFX.cpp's Y, U, V, R, G, B.
+)]
+pub fn vt03_rgb(color: u16) -> u32 {
+    const ALT_PHASES: [i32; 16] = [13, 7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 0, 14, 15];
+    let mut phase = i32::from(color & 0x0F);
+    let mut luma = i32::from((color >> 4) & 0x0F);
+    let mut chroma = i32::from((color >> 8) & 0x0F);
+    if luma < (chroma + 1) >> 1 || luma > 15 - (chroma >> 1) {
+        phase = ALT_PHASES[usize::try_from(phase).unwrap_or(0)];
+        chroma = 16 - chroma;
+        luma = (luma - 8) & 0x0F;
+    }
+    let mut y = luma as f32 / 15.0;
+    let f_chroma = chroma as f32 / 30.0;
+    let mut c = f_chroma;
+    let angle = (phase - 2) as f32 * 30.0 - 15.0 * y;
+    if color & 0x0FFF == 0x0D0 {
+        y = 1.0; // "Pure white for Cube Tech titles".
+    }
+    if phase == 0 || phase > 12 {
+        c = 0.0;
+    }
+    if phase == 0 {
+        y += f_chroma;
+    }
+    if phase == 13 {
+        y -= f_chroma;
+    }
+    if phase >= 14 {
+        y = 0.0;
+    }
+    let radians = angle.to_radians();
+    let v = radians.sin() * c;
+    let u = radians.cos() * c;
+    let channel = |value: f32| {
+        let value = (value - 4.0 / 15.0) / (1.0 - 4.0 / 15.0) * 15.0 / 13.0;
+        let value = ((value - 0.075) / 0.925).clamp(0.0, 1.0);
+        (value * 255.0) as u32
+    };
+    let r = channel(y + 1.14 * v);
+    let g = channel(y - 0.5807 * v - 0.394 * u);
+    let b = channel(y + 2.029 * u);
+    (r << 16) | (g << 8) | b
+}
+
+/// The 2C02's 64 colours (a common NTSC rendering), only to pick the nearest index of a VT03
+/// colour for the index frame.
+const NES_RGB: [u32; 64] = [
+    0x0066_6666,
+    0x0000_2A88,
+    0x0014_12A7,
+    0x003B_00A4,
+    0x005C_007E,
+    0x006E_0040,
+    0x006C_0600,
+    0x0056_1D00,
+    0x0033_3500,
+    0x000B_4800,
+    0x0000_5200,
+    0x0000_4F08,
+    0x0000_404D,
+    0x0000_0000,
+    0x0000_0000,
+    0x0000_0000,
+    0x00AD_ADAD,
+    0x0015_5FD9,
+    0x0042_40FF,
+    0x0075_27FE,
+    0x00A0_1ACC,
+    0x00B7_1E7B,
+    0x00B5_3120,
+    0x0099_4E00,
+    0x006B_6D00,
+    0x0038_8700,
+    0x000C_9300,
+    0x0000_8F32,
+    0x0000_7C8D,
+    0x0000_0000,
+    0x0000_0000,
+    0x0000_0000,
+    0x00FF_FEFF,
+    0x0064_B0FF,
+    0x0092_90FF,
+    0x00C6_76FF,
+    0x00F3_6AFF,
+    0x00FE_6ECC,
+    0x00FE_8170,
+    0x00EA_9E22,
+    0x00BC_BE00,
+    0x0088_D800,
+    0x005C_E430,
+    0x0045_E082,
+    0x0048_CDDE,
+    0x004F_4F4F,
+    0x0000_0000,
+    0x0000_0000,
+    0x00FF_FEFF,
+    0x00C0_DFFF,
+    0x00D3_D2FF,
+    0x00E8_C8FF,
+    0x00FB_C2FF,
+    0x00FE_C4EA,
+    0x00FE_CCC5,
+    0x00F7_D8A5,
+    0x00E4_E594,
+    0x00CF_EF96,
+    0x00BD_F4AB,
+    0x00B3_F3CC,
+    0x00B5_EBF2,
+    0x00B8_B8B8,
+    0x0000_0000,
+    0x0000_0000,
+];
+
+/// The NES colour index nearest to a VT03 12-bit colour (squared RGB distance).
+#[must_use]
+pub fn vt03_nearest_index(color: u16) -> u8 {
+    let rgb = vt03_rgb(color);
+    let part = |value: u32, shift: u32| i32::try_from((value >> shift) & 0xFF).unwrap_or(0);
+    let mut best = (i32::MAX, 0x0F);
+    for (index, nes) in NES_RGB.iter().enumerate() {
+        let distance = [16, 8, 0]
+            .iter()
+            .map(|&shift| (part(rgb, shift) - part(*nes, shift)).pow(2))
+            .sum::<i32>();
+        if distance < best.0 {
+            best = (distance, index);
+        }
+    }
+    u8::try_from(best.1).unwrap_or(0x0F)
+}
+
+impl Ppu2C02 {
+    /// Turns the VT PPU on (a `OneBus` game) or off; called when a cartridge is attached.
+    pub fn set_vt(&mut self, on: bool) {
+        self.vt = on.then(|| Box::new(VtState::new()));
+    }
+
+    /// The frame of colours of the last frame, when it drew a VT03 12-bit colour: each entry the
+    /// NES colour index, or [`VT_COLOR`] with the 12-bit colour ([`vt03_rgb`]). `None` for a
+    /// frame the index frame shows exactly.
+    #[must_use]
+    pub fn vt_frame(&self) -> Option<&[u16]> {
+        self.vt
+            .as_deref()
+            .filter(|state| state.shown_used)
+            .map(|state| state.colors.as_slice())
+    }
+
+    /// The chip's `$2010`.
+    fn vt_mode<K: BoardKind>(cart: Cart<'_, '_, K>) -> u8 {
+        cart.as_deref()
+            .map_or(0, |cartridge| K::board(cartridge.board()).vt_register(0x10))
+    }
+
+    /// A byte of the chip's pattern space.
+    fn vt_chr<K: BoardKind>(cart: Cart<'_, '_, K>, address: u16, eva: u16) -> u8 {
+        cart.as_deref().map_or(0, |cartridge| {
+            K::board(cartridge.board()).vt_chr(cartridge.memory(), address, eva)
+        })
+    }
+
+    /// Shows the board an address the PPU drives (its A12 counter).
+    fn vt_bus<K: BoardKind>(&self, cart: Cart<'_, '_, K>, address: u16) {
+        if let Some(cartridge) = cart.as_deref_mut() {
+            cartridge.on_ppu_address_bus_as::<K>(address & 0x3FFF, self.ppu_clock);
+        }
+    }
+
+    /// A nametable byte.
+    fn vt_nametable<K: BoardKind>(&self, cart: Cart<'_, '_, K>, address: u16) -> u8 {
+        self.read_nametable_inner::<K>(0x2000 | (address & 0x0FFF), cart.as_deref())
+    }
+
+    /// `$2007` read (`PPU_OneBus::IntRead`): the palette at once, the rest buffered.
+    pub(super) fn vt_read_data<K: BoardKind>(&mut self, cart: Cart<'_, '_, K>) -> u8 {
+        let address = self.v & 0x3FFF;
+        let value = if address >= 0x3F00 {
+            let entry = self
+                .vt
+                .as_deref()
+                .map_or(0, |state| state.palette[usize::from(address & 0xFF)]);
+            let entry = if self.mask & 0x01 != 0 {
+                entry & 0x30
+            } else {
+                entry
+            };
+            self.read_buffer = self.vt_nametable(cart, address);
+            entry
+        } else {
+            let value = self.read_buffer;
+            if !self.vt_rendering() {
+                self.read_buffer = if address < 0x2000 {
+                    Self::vt_chr(cart, address, 0)
+                } else {
+                    self.vt_nametable(cart, address)
+                };
+            }
+            value
+        };
+        self.vt_step_address();
+        value
+    }
+
+    /// `$2007` write (`PPU_OneBus::IntWrite`): the 256-byte palette, the nametables (the
+    /// pattern space is ROM).
+    pub(super) fn vt_write_data<K: BoardKind>(&mut self, value: u8, cart: Cart<'_, '_, K>) {
+        let address = self.v & 0x3FFF;
+        if address >= 0x3F00 {
+            if let Some(state) = self.vt.as_deref_mut() {
+                let index = usize::from(address & 0xFF);
+                state.palette[index] = value;
+                if index & 0x63 == 0 {
+                    state.palette[index ^ 0x10] = value;
+                }
+            }
+        } else if address >= 0x2000 && !self.vt_rendering() {
+            self.write_vram_inner(address, value, super::PpuBusAccess::Inert, cart);
+        }
+        self.vt_step_address();
+    }
+
+    /// Rendering on, on a line that renders.
+    fn vt_rendering(&self) -> bool {
+        self.rendering_enabled()
+            && (self.scanline < VISIBLE_SCANLINES || self.scanline == self.pre_render_scanline())
+    }
+
+    fn vt_step_address(&mut self) {
+        if self.vt_rendering() {
+            self.vt_increment_v();
+            self.vt_increment_h();
+        } else {
+            let step = if self.control & 0x04 != 0 { 32 } else { 1 };
+            self.v = self.v.wrapping_add(step) & 0x7FFF;
+        }
+    }
+
+    fn vt_increment_h(&mut self) {
+        if self.v & 0x001F == 0x001F {
+            self.v = (self.v & !0x001F) ^ 0x0400;
+        } else {
+            self.v += 1;
+        }
+    }
+
+    fn vt_increment_v(&mut self) {
+        if self.v & 0x7000 == 0x7000 {
+            self.v &= 0x0FFF;
+            match self.v & 0x03E0 {
+                0x03A0 => self.v ^= 0x0BA0,
+                0x03E0 => self.v &= !0x03E0,
+                _ => self.v += 0x20,
+            }
+        } else {
+            self.v += 0x1000;
+        }
+    }
+
+    /// Runs `count` dots of the chip: the 2C02's counters and frame flags, this file's fetches
+    /// and pixels.
+    pub(super) fn vt_run_dots<K: BoardKind>(&mut self, count: i64, cart: Cart<'_, '_, K>) {
+        for _ in 0..count {
+            self.advance_counters();
+            self.vt_dot(cart);
+        }
+    }
+
+    fn vt_dot<K: BoardKind>(&mut self, cart: Cart<'_, '_, K>) {
+        let pre_render = self.scanline == self.pre_render_scanline();
+        if self.dot == super::SKIP_DECISION_DOT && pre_render {
+            self.skip_latch = self.rendering_enabled();
+        }
+        if self.dot == 1 {
+            if self.scanline == self.timing.vblank_scanline {
+                self.vblank_just_started = true;
+                self.frame_palette = self.palette;
+                self.frame_mask = self.mask;
+                if !self.suppress_vblank {
+                    self.vblank_flag = true;
+                }
+                self.suppress_vblank = false;
+                if let Some(state) = self.vt.as_deref_mut() {
+                    state.shown_used = state.used;
+                    state.used = false;
+                }
+            } else if pre_render {
+                self.vblank_flag = false;
+                self.sprite_zero_hit = false;
+                self.sprite_overflow = false;
+                self.suppress_vblank = false;
+                self.begin_rendered_frame();
+                self.after_reset = false;
+            }
+        }
+        let Some(mut state) = self.vt.take() else {
+            return;
+        };
+        if state.sprite_zero_hit_pending {
+            state.sprite_zero_hit_pending = false;
+            self.sprite_zero_hit = true;
+        }
+        let visible = self.scanline < VISIBLE_SCANLINES;
+        if self.dot == 256 && visible {
+            state.tile_line = [0; TILE_LINE];
+        }
+        let mode = Self::vt_mode(cart);
+        if self.rendering_enabled() && (visible || pre_render) {
+            self.vt_fetch(&mut state, cart, pre_render, mode);
+        }
+        if visible && self.dot < 256 {
+            self.vt_pixel(&mut state, mode);
+        }
+        self.vt = Some(state);
+    }
+
+    /// The fetches of a rendering dot, on `NintendulatorNRS`'s dots.
+    fn vt_fetch<K: BoardKind>(
+        &mut self,
+        state: &mut VtState,
+        cart: Cart<'_, '_, K>,
+        pre_render: bool,
+        mode: u8,
+    ) {
+        let dot = self.dot;
+        if pre_render && (279..=303).contains(&dot) {
+            self.v = (self.v & !0x7BE0) | (self.t & 0x7BE0);
+        }
+        let background = dot < 256 || (320..336).contains(&dot);
+        if background {
+            match dot & 7 {
+                1 => {
+                    // `reg4100[6]` D1: "idiosyncratic implementation of one-screen mirroring".
+                    let one_screen = cart.as_deref().is_some_and(|cartridge| {
+                        K::board(cartridge.board()).vt_register(0x106) & 0x02 != 0
+                    });
+                    if one_screen {
+                        self.v &= !0x0C00;
+                    }
+                    let address = 0x2000 | (self.v & 0x0FFF);
+                    self.vt_bus(cart, address);
+                    state.nametable = self.vt_nametable(cart, address);
+                    state.pattern = (u16::from(state.nametable) << 4)
+                        | (self.v >> 12)
+                        | ((u16::from(self.control) << 8) & 0x1000);
+                }
+                3 => {
+                    let address = 0x23C0
+                        | (self.v & 0x0C00)
+                        | ((self.v >> 4) & 0x38)
+                        | ((self.v >> 2) & 0x07);
+                    self.vt_bus(cart, address);
+                    let byte = self.vt_nametable(cart, address);
+                    state.attribute = (byte >> (((self.v >> 4) & 4) | (self.v & 2))) & 3;
+                    state.eva = if mode & BKEXTEN != 0 {
+                        u16::from(state.attribute) << 10
+                    } else {
+                        0
+                    };
+                }
+                5 => {
+                    self.vt_bus(cart, state.pattern);
+                    state.planes[0] = Self::vt_chr(cart, 0x8000 | state.pattern, state.eva);
+                    state.planes[2] = if mode & BK16EN != 0 {
+                        Self::vt_chr(cart, 0xC000 | state.pattern, state.eva)
+                    } else {
+                        0
+                    };
+                }
+                7 => {
+                    self.vt_bus(cart, state.pattern | 8);
+                    state.planes[1] = Self::vt_chr(cart, 0x8000 | state.pattern | 8, state.eva);
+                    state.planes[3] = if mode & BK16EN != 0 {
+                        Self::vt_chr(cart, 0xC000 | state.pattern | 8, state.eva)
+                    } else {
+                        0
+                    };
+                    let base = if dot >= 320 {
+                        usize::try_from(dot - 327).unwrap_or(0)
+                    } else {
+                        usize::try_from(dot + 9).unwrap_or(0)
+                    };
+                    let palette = if mode & BKEXTEN != 0 {
+                        0
+                    } else {
+                        state.attribute << 2
+                    };
+                    for column in 0..8 {
+                        let code = palette
+                            | bit(state.planes[0], column)
+                            | (bit(state.planes[1], column) << 1)
+                            | (bit(state.planes[2], column) << 5)
+                            | (bit(state.planes[3], column) << 6);
+                        if let Some(cell) = state.tile_line.get_mut(base + column) {
+                            *cell = code;
+                        }
+                    }
+                    self.vt_increment_h();
+                    if dot == 255 {
+                        self.vt_increment_v();
+                    }
+                }
+                _ => {}
+            }
+        } else if dot == 256 {
+            self.v = (self.v & !0x041F) | (self.t & 0x041F);
+            if pre_render {
+                state.sprite_count = 0;
+                state.sprite_zero_in_line = false;
+            } else {
+                self.vt_load_sprites(state, cart, mode);
+            }
+        } else if (257..320).contains(&dot) && dot & 7 == 4 {
+            // The sprite pattern fetches, for the board's counter.
+            let slot = usize::try_from((dot - 256) >> 3).unwrap_or(0) & 7;
+            self.vt_bus(cart, state.sprite_patterns[slot]);
+        }
+    }
+
+    /// The sprites of the next line: the first eight OAM entries in range, their 2 or 4 bpp
+    /// patterns, 8 or 16 pixels wide.
+    fn vt_load_sprites<K: BoardKind>(
+        &mut self,
+        state: &mut VtState,
+        cart: Cart<'_, '_, K>,
+        mode: u8,
+    ) {
+        let tall = self.control & 0x20 != 0;
+        let height = if tall { 16 } else { 8 };
+        let line = self.scanline;
+        let wide = mode & SP16EN != 0 && mode & PIX16EN != 0;
+        let mut count = 0usize;
+        state.sprite_zero_in_line = false;
+        state.sprite_patterns = [if tall {
+            0x0FF0
+        } else {
+            0x0FF0 | ((u16::from(self.control) & 0x08) << 9)
+        }; 8];
+        for index in 0..64 {
+            let entry = &self.oam[index * 4..index * 4 + 4];
+            let row = line - i32::from(entry[0]);
+            if !(0..height).contains(&row) {
+                continue;
+            }
+            if count == 8 {
+                self.sprite_overflow = true;
+                break;
+            }
+            let (tile, attribute, x) = (entry[1], entry[2], entry[3]);
+            #[allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)] // 0..16.
+            let row = row as u16;
+            let flip_v = attribute & 0x80 != 0;
+            let pattern = if tall {
+                (u16::from(tile & 0xFE) << 4)
+                    | (u16::from(tile & 0x01) << 12)
+                    | ((row & 7) ^ if flip_v { 0x17 } else { 0 } ^ ((row & 8) << 1))
+            } else {
+                (u16::from(tile) << 4)
+                    | ((row & 7) ^ if flip_v { 7 } else { 0 })
+                    | ((u16::from(self.control) & 0x08) << 9)
+            };
+            state.sprite_patterns[count] = pattern;
+            let eva = if mode & SPEXTEN != 0 {
+                (u16::from(attribute) << 8) & 0x1C00
+            } else {
+                0
+            };
+            let planes = [
+                Self::vt_chr(cart, 0xA000 | pattern, eva),
+                Self::vt_chr(cart, 0xA000 | pattern | 8, eva),
+            ];
+            let high = if mode & SP16EN != 0 {
+                [
+                    Self::vt_chr(cart, 0xE000 | pattern, eva),
+                    Self::vt_chr(cart, 0xE000 | pattern | 8, eva),
+                ]
+            } else {
+                [0, 0]
+            };
+            let flip_h = attribute & 0x40 != 0;
+            let palette = (attribute & 0x03) << 2;
+            let code = |planes: [u8; 2], column: usize| {
+                let column = if flip_h { 7 - column } else { column };
+                palette | bit(planes[0], column) | (bit(planes[1], column) << 1)
+            };
+            let mut pixels = [0u8; 16];
+            if wide {
+                // Planes 2-3 are a second 8-pixel half; flipped, the halves swap.
+                let (left, right) = if flip_h {
+                    (high, planes)
+                } else {
+                    (planes, high)
+                };
+                for column in 0..8 {
+                    pixels[column] = code(left, column);
+                    pixels[column + 8] = code(right, column);
+                }
+            } else {
+                for (column, pixel) in pixels.iter_mut().take(8).enumerate() {
+                    let source = if flip_h { 7 - column } else { column };
+                    *pixel = code(planes, column)
+                        | (bit(high[0], source) << 5)
+                        | (bit(high[1], source) << 6);
+                }
+            }
+            state.sprites[count] = VtSprite {
+                pixels,
+                attribute,
+                x,
+            };
+            if index == 0 {
+                state.sprite_zero_in_line = true;
+            }
+            count += 1;
+        }
+        state.sprite_count = u8::try_from(count).unwrap_or(8);
+    }
+
+    /// The pixel of the dot (`RunNoSkip`'s pixel stage and `PPU_VT03::GetPalIndex`).
+    fn vt_pixel(&mut self, state: &mut VtState, mode: u8) {
+        #[allow(clippy::cast_sign_loss)] // 0..256 here.
+        let x = self.dot as usize;
+        let width = if mode & SP16EN != 0 && mode & PIX16EN != 0 {
+            16
+        } else {
+            8
+        };
+        let clip_left = x < 8;
+        let background = if self.mask & 0x08 != 0 && (!clip_left || self.mask & 0x02 != 0) {
+            state.tile_line[x + usize::from(self.fine_x)]
+        } else {
+            0
+        };
+        let mut shown = background;
+        if self.mask & 0x10 != 0 && (!clip_left || self.mask & 0x04 != 0) {
+            for slot in 0..usize::from(state.sprite_count) {
+                let sprite = state.sprites[slot];
+                let Some(column) = x.checked_sub(usize::from(sprite.x)) else {
+                    continue;
+                };
+                if column >= width {
+                    continue;
+                }
+                let pixel = sprite.pixels[column];
+                if pixel & 0x63 == 0 {
+                    continue;
+                }
+                if slot == 0 && state.sprite_zero_in_line && background & 0x63 != 0 && x < 255 {
+                    state.sprite_zero_hit_pending = true;
+                    state.sprite_zero_in_line = false;
+                }
+                if !(background & 0x63 != 0 && sprite.attribute & 0x20 != 0) {
+                    shown = pixel | 0x10;
+                }
+                break;
+            }
+        }
+        let index = usize::from(if shown & 0x63 == 0 { 0 } else { shown });
+        let gray = if self.mask & 0x01 != 0 { 0x30 } else { 0x3F };
+        let (nes, color) = if mode & COLCOMP != 0 {
+            let twelve = ((u16::from(state.palette[index | 0x80]) << 6)
+                + u16::from(state.palette[index]))
+                & 0x0FFF;
+            let twelve = twelve & (0x0FC0 | u16::from(gray));
+            state.used = true;
+            (vt03_nearest_index(twelve), VT_COLOR | twelve)
+        } else {
+            let nes = state.palette[index] & gray;
+            (nes, u16::from(nes))
+        };
+        #[allow(clippy::cast_sign_loss)] // A visible line.
+        let at = self.scanline as usize * super::SCREEN_WIDTH + x;
+        if let Some(pixel) = self.pixels.get_mut(at) {
+            *pixel = nes;
+        }
+        if let Some(cell) = state.colors.get_mut(at) {
+            *cell = color;
+        }
+    }
+}

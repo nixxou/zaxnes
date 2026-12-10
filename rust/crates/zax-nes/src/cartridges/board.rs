@@ -872,6 +872,11 @@ pub trait BoardKind {
     /// the only kinds such a board runs on, so the specialised paths hold no test for it.
     const SCRAMBLES_OPCODES: bool = false;
 
+    /// Whether this kind's board is a V.R. Technology `OneBus` famiclone (256, 436, NES20DB step
+    /// 7b): the VT PPU (4 bpp, the extended address bits, the 256-byte palette and its 12-bit
+    /// colour). `true` for [`OneBusKind`] alone, so no other path holds its tests.
+    const VT: bool = false;
+
     /// The UM6578 board, on [`Um6578Kind`]'s path; `None` on every other (lot UM6578).
     #[cfg(feature = "board-405")]
     #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
@@ -911,6 +916,7 @@ impl<K: BoardKind> BoardKind for Fid<K> {
     // Lot UM6578: a UM6578 game under Fidelite+ still runs the chip's own PPU and bus.
     const UM6578: bool = K::UM6578;
     const SCRAMBLES_OPCODES: bool = K::SCRAMBLES_OPCODES;
+    const VT: bool = K::VT;
 
     #[cfg(feature = "board-405")]
     #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
@@ -951,6 +957,7 @@ impl<K: BoardKind> BoardKind for Fast<K> {
     const A12_ONLY: bool = K::A12_ONLY;
     const FAST: bool = true;
     const SCRAMBLES_OPCODES: bool = K::SCRAMBLES_OPCODES;
+    const VT: bool = K::VT;
 
     #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
     #[inline(always)]
@@ -1087,6 +1094,43 @@ macro_rules! board_kind {
     };
 }
 
+/// NES20DB step 7b: the `OneBus` famiclones (mappers 256 and 436), whose PPU is the VT's
+/// (`BoardKind::VT`) and whose CPU may fetch scrambled opcodes.
+#[cfg(any(feature = "board-256", feature = "board-436"))]
+pub enum OneBusKind {}
+
+#[cfg(any(feature = "board-256", feature = "board-436"))]
+impl BoardKind for OneBusKind {
+    type B = super::mappers::IrqP;
+
+    const SCRAMBLES_OPCODES: bool = true;
+    const VT: bool = true;
+
+    #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
+    #[inline(always)]
+    fn matches(board: &Board) -> bool {
+        matches!(board, Board::IrqBoard(super::mappers::IrqBoard::IrqP(p)) if p.has_one_bus())
+    }
+
+    #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
+    #[inline(always)]
+    fn board(board: &Board) -> &super::mappers::IrqP {
+        match board {
+            Board::IrqBoard(super::mappers::IrqBoard::IrqP(b)) => b,
+            _ => unreachable!("the frame runs on OneBusKind"),
+        }
+    }
+
+    #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
+    #[inline(always)]
+    fn board_mut(board: &mut Board) -> &mut super::mappers::IrqP {
+        match board {
+            Board::IrqBoard(super::mappers::IrqBoard::IrqP(b)) => b,
+            _ => unreachable!("the frame runs on OneBusKind"),
+        }
+    }
+}
+
 /// **The table of specialised boards** (lot CORE-2): the one place that says which boards get a
 /// path of their own. The board is looked at first (its borrow ends there), then `$run` is
 /// expanded once per entry with `$kind` naming that board's kind, and once more with
@@ -1094,22 +1138,27 @@ macro_rules! board_kind {
 /// shows a gain (`docs/design/CORE-TIERS.md`).
 macro_rules! with_board_kind {
     ($board:expr, $kind:ident => $run:expr) => {{
-        let entry: u8 = match $board {
-            $crate::cartridges::Board::Nrom(_) => 1,
-            $crate::cartridges::Board::Mmc3(_) => 2,
-            $crate::cartridges::Board::Mmc1(_) => 3,
-            $crate::cartridges::Board::UxRom(_) => 4,
-            $crate::cartridges::Board::CnRom(_) => 5,
-            $crate::cartridges::Board::AxRom(_) => 6,
-            $crate::cartridges::Board::Mmc5(_) => 7,
-            #[cfg(feature = "board-mmc5-exattr-split")]
-            $crate::cartridges::Board::Mmc5Ext(_) => 8,
-            #[cfg(feature = "board-405")]
-            $crate::cartridges::Board::IrqBoard($crate::cartridges::mappers::IrqBoard::Um6578(
-                _,
-            )) => 9,
-            _ => 0,
-        };
+        let entry: u8 =
+            match $board {
+                $crate::cartridges::Board::Nrom(_) => 1,
+                $crate::cartridges::Board::Mmc3(_) => 2,
+                $crate::cartridges::Board::Mmc1(_) => 3,
+                $crate::cartridges::Board::UxRom(_) => 4,
+                $crate::cartridges::Board::CnRom(_) => 5,
+                $crate::cartridges::Board::AxRom(_) => 6,
+                $crate::cartridges::Board::Mmc5(_) => 7,
+                #[cfg(feature = "board-mmc5-exattr-split")]
+                $crate::cartridges::Board::Mmc5Ext(_) => 8,
+                #[cfg(feature = "board-405")]
+                $crate::cartridges::Board::IrqBoard(
+                    $crate::cartridges::mappers::IrqBoard::Um6578(_),
+                ) => 9,
+                #[cfg(any(feature = "board-256", feature = "board-436"))]
+                $crate::cartridges::Board::IrqBoard(
+                    $crate::cartridges::mappers::IrqBoard::IrqP(p),
+                ) if p.has_one_bus() => 10,
+                _ => 0,
+            };
         match entry {
             1 => {
                 type $kind = $crate::cartridges::NromKind;
@@ -1147,6 +1196,11 @@ macro_rules! with_board_kind {
             #[cfg(feature = "board-405")]
             9 => {
                 type $kind = $crate::cartridges::Um6578Kind;
+                $run
+            }
+            #[cfg(any(feature = "board-256", feature = "board-436"))]
+            10 => {
+                type $kind = $crate::cartridges::OneBusKind;
                 $run
             }
             _ => {

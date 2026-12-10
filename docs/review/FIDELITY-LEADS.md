@@ -2408,6 +2408,15 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   submapper 0 the SOMARI-W and resets on every submapper but 1. No game shows the difference
   (the GK2 *Somari* "does not seem to rely on it"); the board keeps the page's numbering.
   116.3's five games now follow NintendulatorNRS (one per power cycle after the game ran).
+- **NS12** The VT02/VT03/VT09 PPU (`ppu/vt.rs`, after NintendulatorNRS `PPU_OneBus`). The
+  12-bit COLCOMP colour does not fit the 64-index picture: the colour frame
+  (`Ppu2C02::vt_frame`) keeps it and the index picture holds the nearest of the 64 NES colours
+  (squared RGB distance to a common NTSC rendering), so a host without the colour frame shows
+  an approximation. `vt03_rgb` is GFX.cpp's NTSC decoder (NintendulatorNRS's default); its PAL
+  and Dendy variants are not ported. Rendered one dot at a time with NintendulatorNRS's fetch
+  dots; the sprite fetches only show their addresses to the board's A12 counter (dots 260, 268,
+  ...), the patterns themselves are read at dot 256. No tile records: the 3D view shows the
+  flat picture. VT dumps are absent from the collections; checked by fixtures only.
 - **NS11** Mapper 1 submapper 6, the Famicom Network System (`fns_2me.rs`, after
   NintendulatorNRS `mapper001.cpp`). The 93C46 follows the datasheet: NintendulatorNRS's
   `EEPROM_93Cx6` decodes a 128-byte x16 part's misc commands from `address >> 6`, always 0, so

@@ -32,6 +32,8 @@ use crate::state::{InvalidState, StateReader, StateWriter};
 use crate::NametableMirroring;
 #[cfg(feature = "board-mmc5-exattr-split")]
 pub use board::Mmc5ExtKind;
+#[cfg(any(feature = "board-256", feature = "board-436"))]
+pub use board::OneBusKind;
 #[cfg(feature = "board-405")]
 pub use board::Um6578Kind;
 pub(crate) use board::{has_fast_path, with_board_kind, with_fast_board_kind};
@@ -1314,6 +1316,14 @@ impl Cartridge {
     #[must_use]
     pub fn into_rom(self) -> RomImage {
         self.memory.rom
+    }
+
+    /// NES20DB step 7b: whether the board is a V.R. Technology `OneBus` famiclone, whose PPU is
+    /// the VT chip's.
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
+    #[must_use]
+    pub const fn is_one_bus(&self) -> bool {
+        matches!(&self.board, Board::IrqBoard(mappers::IrqBoard::IrqP(board)) if board.has_one_bus())
     }
 
     /// The board and its registers.

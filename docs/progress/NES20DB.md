@@ -80,10 +80,20 @@ to this plan, with the owner, is summarised in `docs/review/MAPPER-NUMBERING.md`
         (NintendulatorNRS `CPU_OneBus::Unscramble`, `$411C`/`$4169`); `CpuBus::decode_opcode`,
         compiled out of the specialised paths (`BoardKind::SCRAMBLES_OPCODES`). Submappers 0-5
         were already wired as NintendulatorNRS's `mapper256.cpp`.
-  - [ ] 7b-7d: the VT02/VT03/VT09 PPU (4 bpp, 16-pixel sprites, the EVA extensions, a 256-byte
-        palette, 12-bit colour), the VT32 (296) and the VT369 (its sound CPU). No collection image
-        is a VT console (types 6-10): fixtures only. The 12-bit colour does not fit the
-        palette-index pipeline; scope asked of the owner (2026-12-10).
+  - [ ] 7b: the VT02/VT03/VT09 PPU. The owner chose the full port with a colour frame
+        (2026-12-10).
+    - [x] The PPU (`ppu/vt.rs`, NintendulatorNRS `PPU_OneBus::RunNoSkip`): its own dot loop for
+          `BoardKind::VT` (`OneBusKind`, a 256/436 board with a `OneBus`), 4 bpp background and
+          sprites, 16-pixel sprites, BKEXTEN/SPEXTEN, the 256-byte palette, COLCOMP's 12-bit
+          colour (GFX.cpp's VT03 decoder, `vt03_rgb`) kept in `Ppu2C02::vt_frame`; the index
+          frame takes the nearest NES colour (NS12). The chip's pattern space is
+          `Mapper::vt_chr` (`OneBus::vt_chr`, NintendulatorNRS `setCHR`). Fixture test
+          `nes20db_256_vt_ppu_draws_2_4_bpp_and_12_bit_colour`. No collection image is a
+          256/436 dump (none in the collections' CRCs either), so no owned game changes path.
+    - [ ] The colour frame in the hosts (app, libretro, web, Android).
+  - [ ] 7c: the VT32 (296). 7d: the VT369 (its sound CPU). No collection image is a VT console
+        (types 6-10): fixtures only. MAME's Lexibook sets are these chips (nes20db: VT369 x39,
+        VT32 x10 with the Power Console, VT09 x2, VT03 x1), as raw dumps.
 - [ ] Lot 8: missing mappers and machines; the LPC10/ADPCM five of lot 6.
 - [x] Lot 9: upkeep, at every database release (`tools/nes20db.py changes` added):
   1. `nes20db.py changes <old.xml> <new.xml> changes.csv`: what moved, per CRC and field.

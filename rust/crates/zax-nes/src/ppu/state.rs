@@ -71,6 +71,11 @@ impl Ppu2C02 {
         if let Some(state) = self.um6578.as_deref() {
             state.save(writer);
         }
+        // NES20DB step 7b: the VT chip's block, for a `OneBus` game alone.
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if let Some(state) = self.vt.as_deref() {
+            state.save(writer);
+        }
     }
 
     /// The half of the PPU state that *is* the frame just run: the unreliable edge bands and the
@@ -145,6 +150,10 @@ impl Ppu2C02 {
 
         self.load_render_state(reader)?;
         if let Some(state) = self.um6578.as_deref_mut() {
+            state.load(reader)?;
+        }
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if let Some(state) = self.vt.as_deref_mut() {
             state.load(reader)?;
         }
         Ok(())
