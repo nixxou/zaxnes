@@ -1597,6 +1597,21 @@ impl Cartridge {
         self.memory.chr_ram_mut()
     }
 
+    /// The UM6578 DMA's byte at `offset` of the PRG space (the SB-2000's DRAM above 512 KiB, lot
+    /// SB2000); the PRG-ROM for every other board.
+    pub(crate) fn um6578_dma_prg_byte(&self, offset: usize) -> u8 {
+        let rom = self.memory.rom().prg_rom();
+        #[cfg(feature = "board-405")]
+        if let Board::IrqBoard(mappers::IrqBoard::Um6578(board)) = &self.board {
+            return board.dma_prg_byte(rom, offset);
+        }
+        if rom.is_empty() {
+            0
+        } else {
+            rom[offset % rom.len()]
+        }
+    }
+
     /// Where the UM6578 PPU's `$8000-$FFFF` starts in the CHR-RAM (the SB-2000's bank, lot
     /// SB2000); 0 for every other board.
     pub(crate) fn um6578_chr_base(&self) -> usize {

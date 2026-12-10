@@ -2353,6 +2353,7 @@ second implementation, no die shot, no hardware capture.
 - **UM8** The SB-2000's floppy controller (`mappers/fdc.rs`): an 82077-style subset after
   NintendulatorNRS's `simplefdc`, transfers instantaneous apart from a fixed delay, no
   rotation, index pulse or data rate; the commands outside the list return an invalid-command
-  status. Unchecked against the machine: the only BIOS dump is corrupt (UM6578.md step 7).
+  status. Checked with the clean rev1 BIOS: SB-DOS reads the FBASIC disk and starts it
+  (UM6578.md step 7); the other 21 disks and writing are not checked yet.
 - **UM9** The SB-2000's LPC10 speech at `$4302` is not emulated; `$4302` is not decoded (no
   ready bit). The BIOS's speech calls would wait on it.

@@ -187,6 +187,24 @@ impl Um6578 {
         }
     }
 
+    /// The DMA's byte at `offset` of the PRG space: the ROM, or on the SB-2000 the DRAM above
+    /// 512 KiB (`mapper602.cpp` makes the PRG-ROM 1 MiB, DRAM in its second half, and the DMA
+    /// reads `PRGROMData`).
+    pub(crate) fn dma_prg_byte(&self, rom: &[u8], offset: usize) -> u8 {
+        if let Some(machine) = self.sb2000.as_deref() {
+            let space = SB2000_DRAM * 2;
+            let offset = offset % space;
+            if offset >= SB2000_DRAM {
+                return machine.dram[offset - SB2000_DRAM];
+            }
+        }
+        if rom.is_empty() {
+            0
+        } else {
+            rom[offset % rom.len()]
+        }
+    }
+
     /// Where the PPU's `$8000-$FFFF` starts in the CHR-RAM: 0, or the SB-2000's bank.
     pub(crate) fn chr_base(&self) -> usize {
         self.sb2000

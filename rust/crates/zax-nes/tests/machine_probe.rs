@@ -3,7 +3,8 @@
 //! 256x240) to `ZAXNES_PROBE_OUT` every 100 frames. For checking a board by eye; ignored without
 //! an image. `ZAXNES_PROBE_DISK` puts a floppy image in the drive of a computer that has one;
 //! `ZAXNES_PROBE_KEYS`, `first-last:bit,...`, holds Yuxing keyboard key `bit` (row * 8 + column)
-//! over those frames.
+//! over those frames; with `ZAXNES_PROBE_PS2` set, `bit` is a PC set-1 scan code typed on the
+//! UM6578's PS/2 keyboard instead (the SB-2000's).
 #![allow(clippy::unwrap_used, clippy::expect_used)] // test code
 
 use zax_nes::NesCore;
@@ -31,6 +32,10 @@ fn image_draws() {
         let inserted = core.insert_floppy(std::fs::read(disk).unwrap(), false);
         eprintln!("{name}: disk inserted: {}", inserted.is_ok());
     }
+    let ps2 = std::env::var("ZAXNES_PROBE_PS2").is_ok();
+    if ps2 {
+        core.set_um6578_ps2(Some(zax_nes::cartridges::mappers::Um6578Ps2::KeyboardAndMouse));
+    }
     let presses: Vec<(u32, u32, u32)> = std::env::var("ZAXNES_PROBE_KEYS")
         .unwrap_or_default()
         .split(',')
@@ -50,7 +55,11 @@ fn image_draws() {
             .iter()
             .filter(|(first, last, _)| (*first..=*last).contains(&frame))
             .fold(0u128, |keys, (_, _, bit)| keys | (1 << bit));
-        core.set_yuxing_keys(keys);
+        if ps2 {
+            core.set_um6578_keys(keys);
+        } else {
+            core.set_yuxing_keys(keys);
+        }
         core.run_frame(input);
         if frame % 60 == 0 {
             let ppu = core.bus().ppu();

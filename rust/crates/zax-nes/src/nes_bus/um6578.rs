@@ -165,14 +165,9 @@ impl NesBus {
         for _ in 0..=length {
             let byte = if source & 0x8000 != 0 {
                 let offset = usize::from(source & 0x7FFF) | (usize::from(page) << 15);
-                self.cartridge.as_ref().map_or(0, |cartridge| {
-                    let rom = cartridge.rom().prg_rom();
-                    if rom.is_empty() {
-                        0
-                    } else {
-                        rom[offset % rom.len()]
-                    }
-                })
+                self.cartridge
+                    .as_ref()
+                    .map_or(0, |cartridge| cartridge.um6578_dma_prg_byte(offset))
             } else {
                 self.read_internal_body_as::<K>(source)
             };
