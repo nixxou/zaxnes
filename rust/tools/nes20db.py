@@ -10,10 +10,12 @@ Nothing here is run by the build; every result is written to the output director
         The data CRC of every image of the collections, and what the database says of it
         (collection_hits.csv). Archives are read in memory (zip) or one at a time (7z, through
         the 7-Zip command line named by the SEVENZIP variable, `7z` by default).
-    python -I tools/nes20db.py bench-prep <nes20db.xml> <out dir> <bench dir> [--per N]
+    python -I tools/nes20db.py bench-prep <nes20db.xml> <out dir> <bench dir> [--per N | --pairs M.S,...]
         From collection_hits.csv: up to N images per mapper number (5 by default) plus every image
         whose header disagrees with the database, each written twice: its own header (orig/) and
-        a NES 2.0 header built from the database (nes2/). Then run, from rust/:
+        a NES 2.0 header built from the database (nes2/). With --pairs, every image the database
+        puts on one of the listed mapper.submapper pairs instead (a submapper's own bench).
+        Then run, from rust/:
             zax-harness golden-core <bench>/orig <bench>/orig.jsonl 900
             zax-harness golden-core <bench>/nes2 <bench>/nes2.jsonl 900
     python -I tools/nes20db.py bench-report <bench dir> [--baseline <runtime.csv>]
@@ -262,7 +264,7 @@ def nes2_header(g, image):
     return bytes(h) + trainer + image[start:]
 
 
-def bench_prep(xml, out, bench, per):
+def bench_prep(xml, out, bench, per, pairs=None):
     games, supported = read_database(xml), zaxnes_mappers()
     rows = list(csv.DictReader(open(os.path.join(out, "collection_hits.csv"), encoding="utf-8")))
     chosen, counts = {}, collections.Counter()
@@ -271,7 +273,10 @@ def bench_prep(xml, out, bench, per):
         if not g or g["mapper"] not in supported or r["crc"] in chosen:
             continue
         disagrees = "!= database" in r["notes"]
-        if disagrees or counts[g["mapper"]] < per:
+        if pairs is not None:
+            if (g["mapper"], g["sub"]) in pairs:
+                chosen[r["crc"]] = r
+        elif disagrees or counts[g["mapper"]] < per:
             chosen[r["crc"]] = r
             counts[g["mapper"]] += 1
     want = collections.defaultdict(dict)
@@ -353,6 +358,9 @@ def main():
         audit(args[1], args[2])
     elif args[:1] == ["scan"] and len(args) >= 4:
         scan(args[1], args[2], args[3:])
+    elif args[:1] == ["bench-prep"] and len(args) == 6 and args[4] == "--pairs":
+        pairs = {tuple(int(n) for n in pair.split(".")) for pair in args[5].split(",")}
+        bench_prep(args[1], args[2], args[3], 0, pairs)
     elif args[:1] == ["bench-prep"] and len(args) in (4, 6):
         bench_prep(args[1], args[2], args[3], int(args[5]) if len(args) == 6 else 5)
     elif args[:1] == ["bench-report"] and len(args) in (2, 4):

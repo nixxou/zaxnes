@@ -2375,6 +2375,15 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   NintendulatorNRS does; Mesen2 (the previous board) one cycle later. *Dynamite Batman*
   (SM6013) reaches its title screen earlier than with the previous board.
 
+### Submappers (lot NES20DB step 6)
+
+- **NS1** Cartridge solder pads and DIP switches (NintendulatorNRS `ROM->dipValue`) are not a
+  setting on Zaxnes: they read as all off. 242.1-3 and 227 menus that show other games or other
+  counts with a pad set are therefore always in their default configuration.
+- **NS2** 242 submapper 0 and 227 submapper 0 keep the Mesen2 model (32 KiB pages for 242, and
+  227's UNROM low page masked with A0); NintendulatorNRS models both like their submappers 1-3
+  (NROM-128/256 and UNROM modes). Not changed: every dump of the table runs as it is.
+
 ### Failures the NES20DB bench found, unrelated to numbering
 
 Frozen under both the dump's header and the database's: *Ganbare Goemon Gaiden* (Virtual Console,

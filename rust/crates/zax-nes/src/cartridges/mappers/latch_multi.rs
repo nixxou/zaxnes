@@ -419,6 +419,15 @@ pub struct LatchMulti {
     chr_ram: bool,
     /// Mapper 108's submapper, 1 to 4 (nesdev "INES Mapper 108"); 0 on every other kind.
     submapper: u8,
+    /// The NES 2.0 submapper of the image, 0 on an iNES 1.0 header (lot NES20DB step 6).
+    sub: u8,
+    /// The size of the PRG-ROM in 16 KiB pages, for 242's second chip (`mapper242.cpp`).
+    pages_16k: i32,
+    /// Whether CHR-RAM is write-protected now (`protectCHRRAM`, 227/242 submappers 1-3). Derived.
+    chr_protected: bool,
+    /// The low address bits a `$8000-$FFFF` read takes from the solder pads instead of the CPU
+    /// (242 submappers 1-2 with A8 set, `readPad`); 0 when reads are plain. Derived.
+    pad_mask: u16,
 }
 
 impl LatchMulti {
@@ -444,6 +453,10 @@ impl LatchMulti {
             } else {
                 0
             },
+            sub: u8::try_from(memory.rom().header().submapper).unwrap_or(0),
+            pages_16k: i32::try_from(pages_16k).unwrap_or(0),
+            chr_protected: false,
+            pad_mask: 0,
         }
     }
 
@@ -483,6 +496,8 @@ impl LatchMulti {
         let r1 = i32::from(self.regs[1]);
         self.open_bus = 0;
         self.rom_6000 = None;
+        self.chr_protected = false;
+        self.pad_mask = 0;
         let regs = self.regs;
         match self.kind {
             // `Mapper57.h:20-33`.
@@ -645,6 +660,29 @@ impl LatchMulti {
                 self.banks.map_chr_8k(0);
                 (self.addr != 0).then(|| pick(r0 & 0x40 != 0, V, H))
             }
+            // Submappers 1-3: NintendulatorNRS `mapper227.cpp`, CHR-RAM protected in the NROM
+            // modes and the UNROM mode's fixed bank per submapper (lot NES20DB step 6).
+            LatchKind::M227 if self.sub != 0 => {
+                let prg = ((a >> 2) & 0x1F) | ((a >> 3) & 0x20);
+                if a & 0x080 != 0 {
+                    if a & 0x001 != 0 {
+                        self.prg_16k(prg & !1, prg | 1);
+                    } else {
+                        self.prg_16k(prg, prg);
+                    }
+                    self.chr_protected = true;
+                } else {
+                    let high = match self.sub {
+                        3 => 0,
+                        2 if a & 0x200 == 0 => prg & !0x1F,
+                        _ if a & 0x200 == 0 => prg & !7,
+                        _ => prg | 7,
+                    };
+                    self.prg_16k(prg, high);
+                }
+                self.banks.map_chr_8k(0);
+                Some(pick(a & 0x02 != 0, H, V))
+            }
             // `Mapper227.h:14-46`.
             LatchKind::M227 => {
                 let bank = ((a >> 2) & 0x1F) | ((a & 0x100) >> 3);
@@ -763,6 +801,44 @@ impl LatchMulti {
                 self.banks.map_prg_32k(r0);
                 self.banks.map_chr_8k(0);
                 None
+            }
+            // Submappers 1-3: NintendulatorNRS `mapper242.cpp` (43-272/ET-113), the NROM-128/256
+            // and UNROM modes, CHR-RAM protected in the NROM ones, the solder pads read over the
+            // low address bits with A8 set, and ET-113's second 128 KiB chip (lot NES20DB step 6).
+            LatchKind::M242 if self.sub != 0 => {
+                let mut prg = (a >> 2) & 0x1F;
+                let size = self.pages_16k;
+                let two_chips = size & 8 != 0 && size > 8;
+                if two_chips {
+                    if a & 0x600 != 0 {
+                        prg &= (size & !8) - 1;
+                    } else {
+                        prg = (prg & 7) + (size & !8);
+                    }
+                }
+                if a & 0x080 != 0 {
+                    if a & 0x001 != 0 {
+                        self.prg_16k(prg & !1, prg | 1);
+                    } else {
+                        self.prg_16k(prg, prg);
+                    }
+                    self.chr_protected = true;
+                } else {
+                    self.prg_16k(prg, if a & 0x200 != 0 { prg | 7 } else { prg & !7 });
+                }
+                self.banks.map_chr_8k(0);
+                let pads = a & 0x100 != 0
+                    || (two_chips && ((a & 0x3FF) == 0x0C0 || a & 0x800 != 0));
+                if pads {
+                    // The DIP switches are all off on Zaxnes (FIDELITY-LEADS NS1): submapper 3's
+                    // two-choice pad then reads ROM, the others clear the low bits.
+                    self.pad_mask = match self.sub {
+                        2 => 0x1F,
+                        3 => 0,
+                        _ => 0x0F,
+                    };
+                }
+                Some(pick(a & 0x02 != 0, H, V))
             }
             // `Mapper242.h:13-25`, 32 KiB pages.
             LatchKind::M242 => {
@@ -1552,6 +1628,7 @@ impl LatchMulti {
     /// its DIP read on, 236 in its DIP mode, and any open-bus window.
     const fn reads_are_special(&self) -> bool {
         self.open_bus != 0
+            || self.pad_mask != 0
             || (matches!(self.kind, LatchKind::M59) && self.flag)
             || (matches!(self.kind, LatchKind::M236) && self.regs[0] == 0x10)
     }
@@ -1706,6 +1783,13 @@ impl Mapper for LatchMulti {
 
     /// `$6000-$7FFF` is PRG-ROM (51, 108, 120, 125) or the board's register window (46, 170,
     /// 212's read-back), never work RAM, on these kinds.
+    /// CHR-RAM writes, dropped while the board protects it (`protectCHRRAM`).
+    fn ppu_write(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        if !self.chr_protected && memory.rom().chr_rom().is_empty() {
+            self.banks.write_chr(address, value, memory.chr_ram_mut());
+        }
+    }
+
     fn prg_ram_enabled(&self) -> bool {
         !matches!(
             self.kind,
@@ -1779,6 +1863,10 @@ impl Mapper for LatchMulti {
             // `UnlD1038.h:22-28`: the DIP switches (none set) instead of ROM.
             if self.kind == LatchKind::M59 && self.flag {
                 return Some(0);
+            }
+            // `mapper242.cpp` `readPad`: the pads, all off, over the low address bits.
+            if self.pad_mask != 0 {
+                return self.banks.read_prg(address & !self.pad_mask, rom, ram);
             }
             // `Bmc70in1.h:54-60`: mode `$10` reads `(addr & $FFF0) | DIP`.
             if self.kind == LatchKind::M236 && self.regs[0] == 0x10 {
