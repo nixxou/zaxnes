@@ -1303,6 +1303,8 @@ impl Core {
                 .as_ref()
                 .and_then(crate::three_d::ThreeD::ports_asked),
             japanese: false,
+            suggested: zax_gamedb::suggested_expansion(self.data_crc)
+                .and_then(zax_ports::port_two_device),
         })
     }
 

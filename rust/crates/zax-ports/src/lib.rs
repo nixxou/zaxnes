@@ -75,6 +75,9 @@ pub enum PortNote {
     /// stick away without making the gun work, so the cabinet keeps its two controllers until
     /// the core has the VS. Zapper.
     VsZapperNotEmulated,
+    /// The game database knows a game of this multicart made for this device on port 2, and
+    /// leaves the controllers plugged for the others (lot NES20DB step 5).
+    Suggested(PortDevice),
 }
 
 /// What one source says of the two ports (port 1 first): `None` where it says nothing.
@@ -101,6 +104,10 @@ pub struct PortInputs {
     pub profile: Option<[PortDevice; 2]>,
     /// Whether the image is a Japanese one (the game database's region): a Famicom game.
     pub japanese: bool,
+    /// The device the game database **offers** for port 2 of a multicart one of whose games
+    /// needs it (lot NES20DB step 5): never plugged, only said, since the other games would
+    /// lose their second player ([`PortNote::Suggested`]).
+    pub suggested: Option<PortDevice>,
 }
 
 /// The ports of the game in play: the console, the device of each port with its source, and
@@ -368,8 +375,15 @@ pub fn resolve(inputs: &PortInputs) -> PortPlan {
     let sources = PortSource::ALL.map(|source| SourceLine {
         source,
         ports: says(source),
-        note: (source == PortSource::VsCabinet && cabinet == Some(VsWiring::Zapper))
-            .then_some(PortNote::VsZapperNotEmulated),
+        note: match source {
+            PortSource::VsCabinet if cabinet == Some(VsWiring::Zapper) => {
+                Some(PortNote::VsZapperNotEmulated)
+            }
+            PortSource::Database if inputs.expansion == Expansion::Controllers => {
+                inputs.suggested.map(PortNote::Suggested)
+            }
+            _ => None,
+        },
     });
     let ports = [0, 1].map(|port| {
         sources
@@ -389,6 +403,26 @@ pub fn resolve(inputs: &PortInputs) -> PortPlan {
         console,
         ports,
         sources,
+    }
+}
+
+/// The device a game database expansion puts on port 2, none when it leaves the port its
+/// controller (lot NES20DB step 5, for [`PortInputs::suggested`]).
+#[must_use]
+pub const fn port_two_device(expansion: Expansion) -> Option<PortDevice> {
+    match expansion {
+        Expansion::ZapperPort2
+        | Expansion::HyperShot
+        | Expansion::CityPatrolman
+        | Expansion::TwoZappers => Some(PortDevice::Zapper),
+        Expansion::VausNes | Expansion::VausFamicom => Some(PortDevice::Paddle),
+        Expansion::SnesMouse => Some(PortDevice::Mouse),
+        Expansion::PowerPadA
+        | Expansion::PowerPadB
+        | Expansion::FamilyTrainerA
+        | Expansion::PokkunMoguraa
+        | Expansion::FamilyTrainerB => Some(PortDevice::Mat),
+        _ => None,
     }
 }
 
@@ -415,6 +449,29 @@ mod tests {
             .all(|port| port.source == PortSource::ConsoleDefault));
         assert_eq!(ConsoleKind::Nes, plan.console.value);
         assert_eq!([None, None], plan.locks());
+    }
+
+    #[test]
+    fn a_suggested_device_is_a_note_and_never_plugged() {
+        let inputs = PortInputs {
+            suggested: port_two_device(Expansion::ZapperPort2),
+            ..PortInputs::default()
+        };
+        let plan = resolve(&inputs);
+        assert_eq!([PortDevice::Controller; 2], plan.devices());
+        let database = plan
+            .sources
+            .iter()
+            .find(|line| line.source == PortSource::Database)
+            .unwrap();
+        assert_eq!(Some(PortNote::Suggested(PortDevice::Zapper)), database.note);
+        // A database that names the device plugs it and needs no note.
+        let named = resolve(&PortInputs {
+            expansion: Expansion::ZapperPort2,
+            ..inputs
+        });
+        assert_eq!(PortDevice::Zapper, named.devices()[1]);
+        assert!(named.sources.iter().all(|line| line.note.is_none()));
     }
 
     #[test]

@@ -2460,6 +2460,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("controls.why.retained", "retained"),
     ("controls.why.nothing", "says nothing"),
     ("controls.note.vs_zapper", "The VS. Zapper is not emulated yet: the cabinet keeps two controllers."),
+    ("controls.note.suggested", "A game of this multicart is played with a {0} on port 2: choose it above to play that game; the others keep their two controllers."),
     ("controls.player", "Player {0}"),
     ("controls.player.auto", "Auto: {0}"),
     ("controls.player.auto_none", "Auto (no pad yet)"),

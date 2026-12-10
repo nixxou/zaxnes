@@ -140,6 +140,7 @@ fn each_port_takes_the_strongest_source_that_speaks() {
         expansion: Expansion::TwoZappers,
         profile: Some([CONTROLLER, ZAPPER]),
         japanese: false,
+        suggested: None,
     };
     let plan = resolve(&everything);
     // Port 1: the player left it automatic, the cabinet is next (a gun cabinet keeps its two

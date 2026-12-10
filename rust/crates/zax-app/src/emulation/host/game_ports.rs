@@ -438,6 +438,9 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             japanese: crc
                 .and_then(zax_gamedb::rom)
                 .is_some_and(|rom| game_ports::is_japanese(rom.region)),
+            suggested: crc
+                .and_then(zax_gamedb::suggested_expansion)
+                .and_then(game_ports::port_two_device),
         }
     }
 }

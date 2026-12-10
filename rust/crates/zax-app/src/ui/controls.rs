@@ -525,6 +525,9 @@ pub fn game_view(
             retained: [0, 1].map(|port| plan.ports[port].source == line.source),
             note: line.note.map(|note| match note {
                 PortNote::VsZapperNotEmulated => text("controls.note.vs_zapper"),
+                PortNote::Suggested(device) => {
+                    text_with("controls.note.suggested", &[&device_name(device)])
+                }
             }),
         })
         .collect();

@@ -220,6 +220,18 @@ pub fn expansion(data_crc: u32) -> Expansion {
         .map_or(Expansion::Controllers, |(_, expansion)| *expansion)
 }
 
+/// The device the game database offers, without plugging it, for the multicart of data CRC
+/// `data_crc`: one of its games is made for a device that would take the other games' second
+/// controller away (lot NES20DB step 5, `data/gamedb_expansion_suggested.csv`).
+#[must_use]
+pub fn suggested_expansion(data_crc: u32) -> Option<Expansion> {
+    tables::SUGGESTED_EXPANSIONS
+        .binary_search_by_key(&data_crc, |(crc, _)| *crc)
+        .ok()
+        .and_then(|at| tables::SUGGESTED_EXPANSIONS.get(at))
+        .map(|(_, expansion)| *expansion)
+}
+
 /// The ROM image of data CRC `data_crc`.
 #[must_use]
 pub fn rom(data_crc: u32) -> Option<&'static Rom> {

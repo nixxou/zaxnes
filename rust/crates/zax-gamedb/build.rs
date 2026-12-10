@@ -144,7 +144,12 @@ fn gamedb() -> std::io::Result<()> {
         code.push_str("];\n");
     }
     ra_games(&data.join("ra_games.csv"), &mut code)?;
-    expansions(&data.join("gamedb_expansion.csv"), &mut code)?;
+    expansions(&data.join("gamedb_expansion.csv"), "EXPANSIONS", &mut code)?;
+    expansions(
+        &data.join("gamedb_expansion_suggested.csv"),
+        "SUGGESTED_EXPANSIONS",
+        &mut code,
+    )?;
     code.push_str("\npub static BY_FILE_CRC32: &[(u32, u32)] = &[\n");
     for (crc, rom) in &by_file {
         let _ = writeln!(
@@ -222,10 +227,10 @@ fn ra_games(source: &Path, code: &mut String) -> std::io::Result<()> {
 
 /// Appends `EXPANSIONS` to `code`: the images whose expansion device is a Zapper, by data CRC,
 /// from `source` (`tools/gamedb_expansion.py`), which must be sorted by it (lot CONTROLLER).
-fn expansions(source: &Path, code: &mut String) -> std::io::Result<()> {
+fn expansions(source: &Path, table: &str, code: &mut String) -> std::io::Result<()> {
     use std::fmt::Write as _;
     let bad = |what: String| std::io::Error::other(what);
-    code.push_str("\npub static EXPANSIONS: &[(u32, Expansion)] = &[\n");
+    let _ = writeln!(code, "\npub static {table}: &[(u32, Expansion)] = &[");
     let mut last_crc: Option<u32> = None;
     for row in csv_rows(source)? {
         let [crc, device, _title] = row.as_slice() else {

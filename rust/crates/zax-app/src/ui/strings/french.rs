@@ -2449,6 +2449,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("controls.why.retained", "retenu"),
     ("controls.why.nothing", "ne dit rien"),
     ("controls.note.vs_zapper", "Le Zapper VS. n'est pas encore émulé : la borne garde deux manettes."),
+    ("controls.note.suggested", "Un jeu de cette multicartouche se joue avec {0} sur le port 2 : choisissez-le ci-dessus pour ce jeu ; les autres gardent leurs deux manettes."),
     ("controls.player", "Joueur {0}"),
     ("controls.player.auto", "Auto : {0}"),
     ("controls.player.auto_none", "Auto (aucun pad pour l'instant)"),
