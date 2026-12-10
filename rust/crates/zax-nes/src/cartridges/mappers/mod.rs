@@ -930,9 +930,10 @@ pub trait Mapper {
 
     /// NES20DB step 7b: a byte of a VT famiclone's 64 KiB PPU pattern space (`$0000`/`$4000` the
     /// `$2007` sets, `$8000`/`$C000` the background's low and high planes, `$A000`/`$E000` the
-    /// sprites'), `eva` the fetch's extended address bits (1 KiB units, already shifted).
+    /// sprites'), `eva` the fetch's extended address bits (1 KiB units, already shifted), or with
+    /// the address's low 10 bits clear a linear offset past the window (the VT32's 8 bpp mode).
     #[cfg(any(feature = "board-256", feature = "board-436"))]
-    fn vt_chr(&self, _memory: &CartridgeMemory, _address: u16, _eva: u16) -> u8 {
+    fn vt_chr(&self, _memory: &CartridgeMemory, _address: u16, _eva: u32) -> u8 {
         0
     }
 

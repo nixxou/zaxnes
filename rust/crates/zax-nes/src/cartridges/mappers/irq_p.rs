@@ -114,6 +114,9 @@ pub enum IrqPKind {
     /// registers in the console's own address space ([`super::one_bus`]), the submapper's
     /// wiring permuting some of them.
     M256,
+    /// 296, the V.R. Technology VT32 (NintendulatorNRS `mapper296.cpp`): the `OneBus` chip with
+    /// its MMC1/UNROM/CNROM modes, outer banks, opcode XOR and ALU (NES20DB step 7c).
+    M296,
     /// 436, `mapper_436.c`: a `OneBus` multicart, its outer PRG and CHR banks from `$4100` and
     /// `$410F` (submapper 0) or `$411C`/`$410F` (submapper 1).
     M436,
@@ -157,6 +160,7 @@ impl IrqPKind {
             547 => Self::M547,
             561 => Self::M561,
             256 => Self::M256,
+            296 => Self::M296,
             436 => Self::M436,
             342 => Self::M342,
             562 => Self::M562,
@@ -187,6 +191,7 @@ impl IrqPKind {
             Self::M547 => 547,
             Self::M561 => 561,
             Self::M256 => 256,
+            Self::M296 => 296,
             Self::M436 => 436,
             Self::M342 => 342,
             Self::M562 => 562,
@@ -313,6 +318,7 @@ impl IrqP {
             #[cfg(any(feature = "board-256", feature = "board-436"))]
             one_bus: match kind {
                 IrqPKind::M256 => Some(Box::new(OneBus::new(memory, 256))),
+                IrqPKind::M296 => Some(Box::new(OneBus::new(memory, 296))),
                 IrqPKind::M436 => Some(Box::new(OneBus::new(memory, 436))),
                 _ => None,
             },
@@ -459,7 +465,7 @@ impl IrqP {
             // decodes its own windows (`CoolGirl`).
             IrqPKind::M561 | IrqPKind::M342 | IrqPKind::M562 | IrqPKind::M186 => {}
             IrqPKind::M20 => self.map_fds(),
-            IrqPKind::M256 | IrqPKind::M436 => self.map_one_bus(),
+            IrqPKind::M256 | IrqPKind::M296 | IrqPKind::M436 => self.map_one_bus(),
             // `prg_fix_355`: NROM-256.
             IrqPKind::M355 => b.map_prg_32k(0),
             // `prg_fix_560`.
@@ -1328,7 +1334,7 @@ impl IrqP {
                 0x10 => NametableMirroring::SingleScreenB,
                 _ => NametableMirroring::Horizontal,
             }),
-            IrqPKind::M256 | IrqPKind::M436 => self.one_bus_mirroring(),
+            IrqPKind::M256 | IrqPKind::M296 | IrqPKind::M436 => self.one_bus_mirroring(),
             #[cfg(feature = "board-fds")]
             IrqPKind::M20 => self.fds.as_ref().map(|adapter| adapter.mirroring()),
             IrqPKind::M342 => self.cool_girl_mirroring(),
@@ -1483,7 +1489,7 @@ impl IrqP {
             IrqPKind::M413 => self.latch_413(address, value),
             IrqPKind::M547 => self.latch_547(address, value),
             IrqPKind::M561 => self.latch_561(address, value),
-            IrqPKind::M256 | IrqPKind::M436 => self.latch_one_bus(address, value),
+            IrqPKind::M256 | IrqPKind::M296 | IrqPKind::M436 => self.latch_one_bus(address, value),
             // `extcl_cpu_wr_mem_560`: any write toggles the bank.
             IrqPKind::M560 => {
                 if address >= 0x8000 {
@@ -1756,7 +1762,7 @@ impl Mapper for IrqP {
             }
             IrqPKind::M528 => self.vrc_irq.step_cpu_cycle(),
             // `extcl_cpu_every_cycle_OneBus`: the PCM channel.
-            IrqPKind::M256 | IrqPKind::M436 => self.step_one_bus(memory),
+            IrqPKind::M256 | IrqPKind::M296 | IrqPKind::M436 => self.step_one_bus(memory),
             // `extcl_cpu_every_cycle_561`: the FDS-style timer gains 3 a cycle and asserts every
             // 448 while `irq.reg` D7 is set; the count-up asserts on reaching 0 from below.
             IrqPKind::M561 => self.step_561(),
@@ -2057,6 +2063,7 @@ impl Mapper for IrqP {
                 | IrqPKind::M547
                 | IrqPKind::M561
                 | IrqPKind::M256
+                | IrqPKind::M296
                 | IrqPKind::M436
                 | IrqPKind::M342
                 | IrqPKind::M562
@@ -2188,7 +2195,7 @@ impl Mapper for IrqP {
             return;
         }
         // The OneBus patterns are ROM.
-        if matches!(self.kind, IrqPKind::M256 | IrqPKind::M436) {
+        if matches!(self.kind, IrqPKind::M256 | IrqPKind::M296 | IrqPKind::M436) {
             return;
         }
         // `memmap_vram_wp_8k(…, !(reg1m >= $80))`.
@@ -2354,7 +2361,7 @@ impl Mapper for IrqP {
     }
 
     #[cfg(any(feature = "board-256", feature = "board-436"))]
-    fn vt_chr(&self, memory: &CartridgeMemory, address: u16, eva: u16) -> u8 {
+    fn vt_chr(&self, memory: &CartridgeMemory, address: u16, eva: u32) -> u8 {
         self.one_bus.as_ref().map_or(0, |chip| {
             let rom = memory.rom();
             let data = if rom.chr_rom().is_empty() {

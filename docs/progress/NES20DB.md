@@ -99,7 +99,10 @@ to this plan, with the owner, is summarised in `docs/review/MAPPER-NUMBERING.md`
     - [ ] Open: Senario Vs. Maxx 17 (256.15) jams once a game is chosen (PRG lands in data); TimeTop
           36/7-in-1 grey; Technigame (VT02) black; the `$4101` write reloads the counter where
           NintendulatorNRS only sets the reload value.
-  - [ ] 7c: the VT32 (296). 7d: the VT369 (its sound CPU). No collection image is a VT console
+  - [~] 7c: the VT32 (296, `Vt32` in `one_bus.rs`, the 8 bpp mode in `ppu/vt.rs`; 458ed6ac the RGB
+        colour frame and chip selector): modes, outer banks, opcode XOR, ALU, 4 KiB RAM, 8 bpp.
+        PCM sound and the Power Console's fade are open (FIDELITY-LEADS NS13).
+  - [ ] 7d: the VT369 (its sound CPU). No collection image is a VT console
         (types 6-10): fixtures only. MAME's Lexibook sets are these chips (nes20db: VT369 x39,
         VT32 x10 with the Power Console, VT09 x2, VT03 x1), as raw dumps.
 - [ ] Lot 8: missing mappers and machines; the LPC10/ADPCM five of lot 6.

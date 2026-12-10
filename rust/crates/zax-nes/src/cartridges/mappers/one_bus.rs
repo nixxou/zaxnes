@@ -32,6 +32,80 @@ const WIRING_256: [([u8; 4], [u8; 8], [u8; 6]); 6] = [
 /// `chr_mask` of `chr_swap_OneBus_base`, by `$201A` D0-D2.
 const CHR_MASK: [u16; 8] = [0xFF, 0x7F, 0x3F, 0x00, 0x1F, 0x0F, 0x07, 0x00];
 
+/// The VT32's own state (NintendulatorNRS `mapper296.cpp`, `OneBus_VT32.cpp`; NES20DB step 7c):
+/// the modes `$411D` gives the `$8000-$FFFF` writes (MMC3, MMC1, UNROM, CNROM), the opcode XOR
+/// `$411E` arms for the next `JMP`, and the multiply/divide unit at `$4130-$4137`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Vt32 {
+    /// MMC1 mode: the shift register, its count, and the four registers.
+    shift: u8,
+    count: u8,
+    mmc1: [u8; 4],
+    /// UNROM and CNROM modes: the latch.
+    latch: u8,
+    /// The opcode XOR in force, the one the next `JMP` takes, and whether one is armed.
+    xor: std::cell::Cell<u8>,
+    next_xor: u8,
+    armed: bool,
+    /// The ALU's operands: `$4130-$4133`, `$4134-$4135`, `$4136-$4137`.
+    alu14: u32,
+    alu56: u16,
+    alu67: u16,
+}
+
+/// `$411D` D0-D1.
+const MODE_MMC3: u8 = 0;
+const MODE_MMC1: u8 = 1;
+const MODE_UNROM: u8 = 2;
+
+impl Vt32 {
+    /// MMC1A's 16 KiB PRG banks (`MMC1::getPRGBank`).
+    fn mmc1_prg(&self) -> [u8; 2] {
+        let bank = self.mmc1[3] & 0x0F;
+        match (self.mmc1[0] >> 2) & 0x03 {
+            0 | 1 => [bank & 0x0E, bank | 0x01],
+            2 => [0, bank],
+            _ => [bank, 0x0F],
+        }
+    }
+
+    /// MMC1's 4 KiB CHR banks (`MMC1::getCHRBank`).
+    fn mmc1_chr(&self) -> [u8; 2] {
+        if self.mmc1[0] & 0x10 != 0 {
+            [self.mmc1[1], self.mmc1[2]]
+        } else {
+            [self.mmc1[1] & 0xFE, self.mmc1[1] | 0x01]
+        }
+    }
+
+    fn save(&self, writer: &mut StateWriter) {
+        writer.write_raw(&[self.shift, self.count]);
+        writer.write_raw(&self.mmc1);
+        writer.write_raw(&[self.latch, self.xor.get(), self.next_xor]);
+        writer.write_bool(self.armed);
+        writer.write_i64(i64::from(self.alu14));
+        writer.write_u16(self.alu56);
+        writer.write_u16(self.alu67);
+    }
+
+    fn load(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
+        let mut raw = [0; 2];
+        reader.read_into(&mut raw)?;
+        [self.shift, self.count] = raw;
+        reader.read_into(&mut self.mmc1)?;
+        let mut raw = [0; 3];
+        reader.read_into(&mut raw)?;
+        self.latch = raw[0];
+        self.xor.set(raw[1]);
+        self.next_xor = raw[2];
+        self.armed = reader.read_bool()?;
+        self.alu14 = u32::try_from(reader.read_i64()? & 0xFFFF_FFFF).unwrap_or(0);
+        self.alu56 = reader.read_u16()?;
+        self.alu67 = reader.read_u16()?;
+        Ok(())
+    }
+}
+
 /// The `OneBus` chip's state (`_onebus`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct OneBus {
@@ -61,6 +135,8 @@ pub(crate) struct OneBus {
     /// A VT09 or VT369 console (NES 2.0 extended console type 8 or 10): V16BEN's byte-interleaved
     /// pattern layout exists there alone (NintendulatorNRS `chrLow16`, `chrHigh16`).
     byte_planes: bool,
+    /// Mapper 296, the VT32 (NES20DB step 7c): its own state, `None` on 256 and 436.
+    vt32: Option<Box<Vt32>>,
     /// The CHR windows and plane mode [`OneBus::chr_windows`] gives, derived after every write.
     pub(crate) windows: [usize; 8],
     pub(crate) planes: Option<u8>,
@@ -105,6 +181,7 @@ impl OneBus {
             mapper,
             submapper,
             byte_planes: header.console_type == 3 && matches!(header.byte13 & 0x0F, 8 | 10),
+            vt32: (mapper == 296).then(Box::default),
             scramble: false,
             windows: [0; 8],
             planes: None,
@@ -152,6 +229,17 @@ impl OneBus {
         ] {
             self.cpu[index] = value;
         }
+        // `mapper296.cpp`'s `reset`, `MMC1::reset` and `CPU_VT32::Reset`: MMC3 mode, the outer
+        // banks 0, the opcodes plain.
+        if let Some(vt32) = self.vt32.as_deref_mut() {
+            *vt32 = Vt32 {
+                mmc1: [0x0C, 0, 0, 0],
+                ..Vt32::default()
+            };
+            self.cpu[0x1D] = 0;
+            self.cpu[0x2C] = 0;
+            self.cpu[0x2E] = 0;
+        }
         // NintendulatorNRS `CPU_OneBus::Reset`: encrypted from reset on submappers 10-15,
         // submapper 11 with `$411C` = 2.
         self.scramble = self.encrypts();
@@ -178,7 +266,7 @@ impl OneBus {
     /// pattern space. Each 8 KiB set has its own source — the CHR data, or its 4 bpp halves
     /// (`chrLow`/`chrHigh`: the first and last 16 bytes of each 32; `chrLow16`/`chrHigh16`: the
     /// even and odd bytes) — and its own extended-address rule; `eva` is the fetch's own EVA.
-    pub(crate) fn vt_chr(&self, data: &[u8], address: u16, eva: u16) -> u8 {
+    pub(crate) fn vt_chr(&self, data: &[u8], address: u16, eva: u32) -> u8 {
         const VB0S: [u32; 8] = [0, 1, 2, 0, 3, 4, 5, 1];
         if data.is_empty() {
             return 0;
@@ -205,7 +293,7 @@ impl OneBus {
         let chr_and = 0xFFu32 >> VB0S[usize::from(p[0x1A] & 0x07)];
         let mut chr_or = u32::from(p[0x1A] & 0xF8) & !chr_and;
         let (_, _, outer_mask, outer_block) = self.outer();
-        let (mut and, mut or) = (u32::from(outer_mask), u32::from(outer_block));
+        let (mut and, mut or) = (outer_mask, outer_block);
         let size = data.len().next_power_of_two();
         let mut chr_mask = size - 1;
         if four_bpp {
@@ -233,7 +321,8 @@ impl OneBus {
             (((reg & chr_and) | chr_or | va21) & and) | or
         };
         let pointer = (usize::try_from(page).unwrap_or(0) << 10) & chr_mask;
-        let index = (pointer + (usize::from(address & 0x03FF) | usize::from(eva))) & chr_mask;
+        let offset = usize::try_from(u32::from(address & 0x03FF) | eva).unwrap_or(0);
+        let index = (pointer + offset) & chr_mask;
         let at = if !four_bpp {
             index
         } else if v16 {
@@ -241,16 +330,33 @@ impl OneBus {
         } else {
             ((index >> 4) << 5) + (index & 0x0F) + if high { 16 } else { 0 }
         };
-        data[at % data.len()]
+        let value = data[at % data.len()];
+        if self.vt32.is_some() && self.cpu[0x1E] & 0xC0 != 0 {
+            // `mapper296.cpp`'s `descrambleCHR`.
+            ((value << 4) & 0x90)
+                | ((value >> 4) & 0x09)
+                | ((value << 1) & 0x44)
+                | ((value >> 1) & 0x22)
+        } else {
+            value
+        }
     }
 
     /// NintendulatorNRS `CPU_OneBus::Unscramble`: the data lines each submapper swaps.
-    pub(crate) const fn unscramble_opcode(&self, opcode: u8) -> u8 {
+    pub(crate) fn unscramble_opcode(&self, opcode: u8) -> u8 {
         const fn swap(value: u8, a: u8, b: u8) -> u8 {
             let mask = (1 << a) | (1 << b);
             let low = (value >> a) & 1;
             let high = (value >> b) & 1;
             (value & !mask) | (low << b) | (high << a)
+        }
+        if let Some(vt32) = self.vt32.as_deref() {
+            // `CPU_VT32::GetOpcode`: XORed; a `JMP` takes the armed value for the fetches after.
+            let decoded = opcode ^ vt32.xor.get();
+            if vt32.armed && matches!(decoded, 0x4C | 0x6C) {
+                vt32.xor.set(vt32.next_xor);
+            }
+            return decoded;
         }
         if !self.scramble {
             return opcode;
@@ -314,6 +420,10 @@ impl OneBus {
                 self.write_cpu(address, value);
                 true
             }
+            0x8000..=0xFFFF if self.vt32.is_some() && self.vt32_mode() != MODE_MMC3 => {
+                self.write_vt32_rom(address, value);
+                true
+            }
             0x8000..=0xFFFF => {
                 let value = if address & 0xE001 == 0x8000 {
                     (value & 0xF8) | mmc3_wiring[usize::from(value & 0x07)]
@@ -332,9 +442,127 @@ impl OneBus {
         self.ppu[usize::from(address & !0x40) & 0xFF] = value;
     }
 
+    /// `$411D` D0-D1, the VT32's `$8000-$FFFF` mode.
+    fn vt32_mode(&self) -> u8 {
+        self.cpu[0x1D] & 0x03
+    }
+
+    /// A VT32 write to `$8000-$FFFF` outside its MMC3 mode: MMC1's serial port or the latch;
+    /// the chosen banks then go to the chip's CHR registers as `mapper296.cpp`'s `sync` does.
+    fn write_vt32_rom(&mut self, address: u16, value: u8) {
+        let mode = self.vt32_mode();
+        let Some(vt32) = self.vt32.as_deref_mut() else {
+            return;
+        };
+        if mode == MODE_MMC1 {
+            if value & 0x80 != 0 {
+                vt32.shift = 0;
+                vt32.count = 0;
+                vt32.mmc1[0] |= 0x0C;
+            } else {
+                vt32.shift |= (value & 0x01) << vt32.count;
+                vt32.count += 1;
+                if vt32.count == 5 {
+                    vt32.mmc1[usize::from((address >> 13) & 0x03)] = vt32.shift;
+                    vt32.shift = 0;
+                    vt32.count = 0;
+                }
+            }
+        } else {
+            vt32.latch = value;
+        }
+        self.sync_vt32_chr();
+    }
+
+    /// `mapper296.cpp`'s `sync`: MMC1's and CNROM's CHR banks in `$2012-$2017`.
+    fn sync_vt32_chr(&mut self) {
+        let mode = self.vt32_mode();
+        let Some(vt32) = self.vt32.as_deref() else {
+            return;
+        };
+        let pages = match mode {
+            MODE_MMC1 => {
+                let [low, high] = vt32.mmc1_chr();
+                let (low, high) = (low << 2, high << 2);
+                [low, low | 2, high, high | 1, high | 2, high | 3]
+            }
+            MODE_UNROM => return,
+            _ if mode == MODE_MMC3 => return,
+            _ => {
+                let base = vt32.latch << 3;
+                [base, base | 2, base | 4, base | 5, base | 6, base | 7]
+            }
+        };
+        let [r16, r17, r12, r13, r14, r15] = pages;
+        self.ppu[0x16] = r16;
+        self.ppu[0x17] = r17;
+        self.ppu[0x12] = r12;
+        self.ppu[0x13] = r13;
+        self.ppu[0x14] = r14;
+        self.ppu[0x15] = r15;
+    }
+
+    /// The VT32's `$411E` and ALU writes (`APU_VT32::IntWrite`).
+    fn write_vt32_register(&mut self, address: u16, value: u8) {
+        let Some(vt32) = self.vt32.as_deref_mut() else {
+            return;
+        };
+        match address & 0x01FF {
+            0x11E => {
+                vt32.armed = true;
+                vt32.next_xor = match value & 0x07 {
+                    5 => 0xA1,
+                    7 => 0x7E,
+                    _ => 0x00,
+                };
+            }
+            0x130..=0x133 => {
+                let shift = u32::from(address & 0x03) * 8;
+                vt32.alu14 = (vt32.alu14 & !(0xFF << shift)) | (u32::from(value) << shift);
+            }
+            0x134 => vt32.alu56 = (vt32.alu56 & 0xFF00) | u16::from(value),
+            0x135 => {
+                vt32.alu56 = (vt32.alu56 & 0x00FF) | (u16::from(value) << 8);
+                vt32.alu14 = (vt32.alu14 & 0xFFFF).wrapping_mul(u32::from(vt32.alu56));
+            }
+            0x136 => vt32.alu67 = (vt32.alu67 & 0xFF00) | u16::from(value),
+            0x137 => {
+                vt32.alu67 = (vt32.alu67 & 0x00FF) | (u16::from(value) << 8);
+                if vt32.alu67 != 0 {
+                    let divisor = u32::from(vt32.alu67);
+                    vt32.alu56 = u16::try_from(vt32.alu14 % divisor).unwrap_or(0);
+                    vt32.alu14 /= divisor;
+                }
+            }
+            0x11D => {}
+            _ => return,
+        }
+        if address & 0x01FF == 0x11D {
+            self.sync_vt32_chr();
+        }
+    }
+
+    /// The VT32's own reads (`APU_VT32::IntRead`, `mapper296.cpp`'s `read4`); `None` for the
+    /// others.
+    fn read_vt32(&self, address: u16) -> Option<u8> {
+        let vt32 = self.vt32.as_deref()?;
+        let byte = |value: u32, index: u16| ((value >> (8 * index)) & 0xFF) as u8;
+        Some(match address & 0x0FFF {
+            0x12D => 3,
+            0x119 | 0x136 => 0,
+            0x130..=0x133 | 0x138..=0x13B => byte(vt32.alu14, address & 0x03),
+            0x134 | 0x13C => byte(u32::from(vt32.alu56), 0),
+            0x135 | 0x13D => byte(u32::from(vt32.alu56), 1),
+            _ => return None,
+        })
+    }
+
     /// `extcl_cpu_wr_mem_OneBus`'s `$4100-$41FF`.
     fn write_cpu(&mut self, address: u16, value: u8) {
         self.cpu[usize::from(address & 0xFF)] = value;
+        if self.vt32.is_some() {
+            self.write_vt32_register(address, value);
+        }
         match address & 0x01FF {
             0x101 => self.irq_counter = self.cpu[0x01],
             0x102 => self.irq_counter = 0,
@@ -414,6 +642,9 @@ impl OneBus {
 
     /// `extcl_cpu_rd_mem_OneBus`: `$4100-$4FFF`, `None` for the open bus puNES reads there.
     pub(crate) fn read(&self, address: u16) -> Option<u8> {
+        if let Some(value) = self.read_vt32(address) {
+            return Some(value);
+        }
         match address & 0x0FFF {
             0x140..=0x15B | 0x15D..=0x15F => Some(0xFF),
             0x15C => Some(0x10),
@@ -511,7 +742,18 @@ impl OneBus {
     }
 
     /// `mirroring_fix_OneBus_base`.
-    pub(crate) const fn mirroring(&self) -> NametableMirroring {
+    pub(crate) fn mirroring(&self) -> NametableMirroring {
+        if let Some(vt32) = self.vt32.as_deref() {
+            if self.vt32_mode() == MODE_MMC1 {
+                // `MMC1::syncMirror`.
+                return match vt32.mmc1[0] & 0x03 {
+                    0 => NametableMirroring::SingleScreenA,
+                    1 => NametableMirroring::SingleScreenB,
+                    2 => NametableMirroring::Vertical,
+                    _ => NametableMirroring::Horizontal,
+                };
+            }
+        }
         if self.cpu[0x06] & 0x01 != 0 {
             NametableMirroring::Horizontal
         } else {
@@ -521,10 +763,17 @@ impl OneBus {
 
     /// The `mmask`/`mblock` pair the board applies to the PRG and CHR banks
     /// (`extcl_after_mapper_init_256`/`_436`): `(prg mask, prg block, chr mask, chr block)`.
-    fn outer(&self) -> (u16, u16, u16, u16) {
+    fn outer(&self) -> (u16, u16, u32, u32) {
         let c = &self.cpu;
         if self.mapper == 256 {
             return (0x0FFF, 0, 0x7FFF, 0);
+        }
+        if self.mapper == 296 {
+            // NintendulatorNRS `mapper296.cpp` `sync`: `$412C` D0-D1 and `$412E` D0.
+            let (a, b) = (u32::from(c[0x2C]), u32::from(c[0x2E]));
+            let prg = ((a << 12) & 0x1000) | ((a << 11) & 0x2000) | ((b << 14) & 0x4000);
+            let chr = ((a << 14) & 0x8000) | ((a << 13) & 0x1_0000) | ((b << 17) & 0x2_0000);
+            return (0x0FFF, u16::try_from(prg).unwrap_or(0), 0x7FFF, chr);
         }
         if self.submapper == 1 {
             // NintendulatorNRS `mapper436.cpp`: the second half with `$411C` D0 set and D2
@@ -541,7 +790,7 @@ impl OneBus {
                 0xF3FF,
                 (u16::from(c[0x00] & 0x40) << 5) | (u16::from(c[0x0F] & 0x20) << 5),
                 0x9FFF,
-                (u16::from(c[0x00] & 0x04) << 12) | (u16::from(c[0x0F] & 0x20) << 8),
+                (u32::from(c[0x00] & 0x04) << 12) | (u32::from(c[0x0F] & 0x20) << 8),
             )
         }
     }
@@ -554,6 +803,23 @@ impl OneBus {
         let inner = u16::from(if mode == 0x07 { 0xFFu8 } else { 0x3F } >> mode);
         let block = (u16::from(c[0x00] & 0xF0) << 4) | (u16::from(c[0x0A]) & !inner);
         let bank = |value: u8| outer_block | ((block | (u16::from(value) & inner)) & outer_mask);
+        if let Some(vt32) = self.vt32.as_deref() {
+            // `syncPRG16`: MMC1's or UNROM's 16 KiB banks, as two 8 KiB halves each.
+            let pair = match self.vt32_mode() {
+                MODE_MMC1 => Some(vt32.mmc1_prg()),
+                MODE_UNROM => Some([vt32.latch, 0xFF]),
+                _ => None,
+            };
+            if let Some([low, high]) = pair {
+                let half = |bank: u8, odd: u8| bank.wrapping_shl(1) | odd;
+                return [
+                    bank(half(low, 0)),
+                    bank(half(low, 1)),
+                    bank(half(high, 0)),
+                    bank(half(high, 1)),
+                ];
+            }
+        }
         let third = if c[0x0B] & 0x40 != 0 { c[0x09] } else { 0xFE };
         let mut banks = [bank(c[0x07]), bank(c[0x08]), bank(third), bank(0xFF)];
         // `$4105` D6 swaps `$8000` and `$C000`.
@@ -573,7 +839,7 @@ impl OneBus {
         let four_bpp = p[0x10] & 0x06 != 0;
         let extended = p[0x10] & 0x18 != 0;
         let mask = CHR_MASK[usize::from(p[0x1A] & 0x07)];
-        let mut block = u16::from(p[0x1A] & 0xF8) & !mask;
+        let mut block = u32::from(p[0x1A] & 0xF8) & !u32::from(mask);
         let mut chr_mask = data_len.next_power_of_two().max(1) - 1;
         if four_bpp {
             chr_mask >>= 1;
@@ -581,16 +847,16 @@ impl OneBus {
             outer_block >>= 1;
         }
         let eva = if extended {
-            u16::from(p[0x18] & 0x07)
+            u32::from(p[0x18] & 0x07)
         } else {
-            block |= u16::from(p[0x18] & 0x70) << 4;
+            block |= u32::from(p[0x18] & 0x70) << 4;
             0
         };
-        let outer = u16::from(c[0x00] & 0x0F) << 11;
+        let outer = u32::from(c[0x00] & 0x0F) << 11;
         let point = |input: u8| {
-            let bank =
-                outer_block | ((block | (u16::from(input) & mask) | eva | outer) & outer_mask);
-            (usize::from(bank) << 10) & chr_mask
+            let bank = outer_block
+                | ((block | (u32::from(input) & u32::from(mask)) | eva | outer) & outer_mask);
+            (usize::try_from(bank).unwrap_or(0) << 10) & chr_mask
         };
         let swap = usize::from((c[0x05] & 0x80) >> 5);
         let mut windows = [0; 8];
@@ -653,6 +919,9 @@ impl OneBus {
         if self.encrypts() {
             writer.write_bool(self.scramble);
         }
+        if let Some(vt32) = self.vt32.as_deref() {
+            vt32.save(writer);
+        }
     }
 
     pub(crate) fn load_state(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
@@ -674,6 +943,9 @@ impl OneBus {
         self.irq_pending = reader.read_bool()?;
         if self.encrypts() {
             self.scramble = reader.read_bool()?;
+        }
+        if let Some(vt32) = self.vt32.as_deref_mut() {
+            vt32.load(reader)?;
         }
         self.dac = None;
         Ok(())

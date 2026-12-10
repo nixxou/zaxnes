@@ -91,6 +91,10 @@ const VS_REMAP: u8 = 0x08;
 #[allow(clippy::struct_excessive_bools)] // Independent flags of the chips and of the batching.
 pub struct NesBus {
     ram: [u8; RAM_SIZE],
+    /// NES20DB step 7c: the VT32's second 2 KiB of RAM (`$0800-$0FFF`, mirrored at `$1800`),
+    /// read and written on the `OneBus` path alone (`BoardKind::VT`); `None` for every other game.
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
+    ram_high: Option<Box<[u8; RAM_SIZE]>>,
     ppu: Ppu2C02,
     apu: Apu2A03,
     input: InputPorts,
@@ -238,6 +242,8 @@ impl NesBus {
     pub const fn new(ppu: Ppu2C02, apu: Apu2A03, input: InputPorts) -> Self {
         Self {
             ram: [0; RAM_SIZE],
+            #[cfg(any(feature = "board-256", feature = "board-436"))]
+            ram_high: None,
             ppu,
             apu,
             input,
@@ -565,6 +571,15 @@ impl NesBus {
                 matches!(cartridge.mapper_number(), 405 | 600 | 601 | 602)
             }),
         );
+        // NES20DB step 7c: the VT32's 4 KiB of RAM (NintendulatorNRS `CPU_VT32`).
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        {
+            let vt32 = cartridge.as_ref().is_some_and(|cartridge| {
+                let header = cartridge.rom().header();
+                cartridge.is_one_bus() && header.console_type == 3 && header.byte13 & 0x0F == 9
+            });
+            self.ram_high = vt32.then(|| Box::new([0; RAM_SIZE]));
+        }
         // NES20DB step 7b: a `OneBus` board's PPU is the VT chip's.
         #[cfg(any(feature = "board-256", feature = "board-436"))]
         self.ppu.set_vt(
@@ -1426,7 +1441,7 @@ impl NesBus {
         }
 
         if address < 0x2000 {
-            return self.ram[usize::from(address) & (RAM_SIZE - 1)];
+            return self.ram_read_as::<K>(address);
         }
 
         if address < 0x4000 {
@@ -1647,7 +1662,7 @@ impl NesBus {
             return;
         }
         if address < 0x2000 {
-            self.ram[usize::from(address) & (RAM_SIZE - 1)] = value;
+            self.ram_write_as::<K>(address, value);
             return;
         }
 
@@ -2132,6 +2147,12 @@ impl NesBus {
     /// [`NesBus::cpu_peek`] without the Game Genie.
     fn cpu_peek_unpatched(&self, address: u16) -> u8 {
         if address < 0x2000 {
+            #[cfg(any(feature = "board-256", feature = "board-436"))]
+            if address & 0x0800 != 0 {
+                if let Some(high) = self.ram_high.as_deref() {
+                    return high[usize::from(address) & (RAM_SIZE - 1)];
+                }
+            }
             return self.ram[usize::from(address) & (RAM_SIZE - 1)];
         }
 
@@ -2379,6 +2400,10 @@ impl NesBus {
         writer.write_i64(self.dmc_dma_count);
         // Lot UM6578: the chip's block, for its games alone.
         self.save_um6578(writer);
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if let Some(high) = self.ram_high.as_deref() {
+            writer.write_raw(high);
+        }
     }
 
     /// Restores the bus state from `reader` (REQ-CORE-091).
@@ -2422,7 +2447,12 @@ impl NesBus {
         self.dmc_ready_cycle = 0;
         self.ppu_lag = 0;
         self.ppu_deadline = 0;
-        self.load_um6578(reader)
+        self.load_um6578(reader)?;
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if let Some(high) = self.ram_high.as_deref_mut() {
+            reader.read_into(high)?;
+        }
+        Ok(())
     }
 }
 
@@ -2523,6 +2553,34 @@ impl NesBus {
             .and_then(|cartridge| cartridge.read_rom_window(address))
     }
 
+    /// A RAM read on a board kind's path: the VT32's upper 2 KiB on `BoardKind::VT` (a
+    /// constant, so no other kind tests it).
+    #[allow(clippy::inline_always)]
+    #[inline(always)]
+    fn ram_read_as<K: BoardKind>(&self, address: u16) -> u8 {
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if K::VT && address & 0x0800 != 0 {
+            if let Some(high) = self.ram_high.as_deref() {
+                return high[usize::from(address) & (RAM_SIZE - 1)];
+            }
+        }
+        self.ram[usize::from(address) & (RAM_SIZE - 1)]
+    }
+
+    /// The write side of [`NesBus::ram_read_as`].
+    #[allow(clippy::inline_always)]
+    #[inline(always)]
+    fn ram_write_as<K: BoardKind>(&mut self, address: u16, value: u8) {
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if K::VT && address & 0x0800 != 0 {
+            if let Some(high) = self.ram_high.as_deref_mut() {
+                high[usize::from(address) & (RAM_SIZE - 1)] = value;
+                return;
+            }
+        }
+        self.ram[usize::from(address) & (RAM_SIZE - 1)] = value;
+    }
+
     /// A byte of CPU RAM, read without a cycle.
     pub(crate) const fn ram_byte(&self, address: u16) -> u8 {
         self.ram[(address as usize) & (RAM_SIZE - 1)]
@@ -2615,7 +2673,7 @@ impl<K: BoardKind> CpuBus for FastBus<'_, K> {
         if address < 0x2000 {
             bus.fast_cycle_as::<K>();
             let value = if bus.dma == 0 {
-                bus.ram[usize::from(address) & (RAM_SIZE - 1)]
+                bus.ram_read_as::<K>(address)
             } else {
                 let value = bus.halted_read_cycle_as::<K>(address);
                 bus.fast_left = bus.fast_horizon();
@@ -2675,7 +2733,7 @@ impl<K: BoardKind> CpuBus for FastBus<'_, K> {
         if address < 0x2000 {
             bus.fast_cycle_as::<K>();
             bus.data_bus = value;
-            bus.ram[usize::from(address) & (RAM_SIZE - 1)] = value;
+            bus.ram_write_as::<K>(address, value);
             return;
         }
         bus.flush_fast_as::<K>();

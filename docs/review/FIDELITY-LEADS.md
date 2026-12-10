@@ -2408,6 +2408,17 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   submapper 0 the SOMARI-W and resets on every submapper but 1. No game shows the difference
   (the GK2 *Somari* "does not seem to rely on it"); the board keeps the page's numbering.
   116.3's five games now follow NintendulatorNRS (one per power cycle after the game ran).
+- **NS13** The VT32, mapper 296 (`one_bus.rs` `Vt32`, `ppu/vt.rs` 8 bpp; NintendulatorNRS
+  `mapper296.cpp`, `OneBus_VT32.cpp`). Ported: the MMC3/MMC1/UNROM/CNROM modes of `$411D`, the
+  `$412C`/`$412E` outer banks, the opcode XOR `$411E` arms for the next `JMP`, the `$4130-$4137`
+  multiply/divide unit (always ready), the CHR descrambling of `$411E` D6-D7, the second 2 KiB of
+  RAM, the RGB 4-4-4 palette and the 512-byte palette, the 8 bpp mode (`$2010` = `$80`, 16-bit
+  nametable entries, 32-pixel sprites, the two-layer form of `$201C` D0). Not ported: the two
+  PCM/ADPCM channels (`$4012`/`$4032`-`$4039`, no sound from them), the CHR-RAM mode of `$411D`
+  D2, sprite 0 hit in 8 bpp, the MMC1 mode's CPU-cycle write filter. Open: the Lexibook Power
+  Consoles sit on their fade (RAM `$52` never set); most Orb Gaming and dreamGEAR VT32 dumps show
+  a flat colour; checked on the owner's MAME dumps (Micro Arcade 250-in-1, Mega Man Pico Player
+  and two more draw).
 - **NS12** The VT02/VT03/VT09 PPU (`ppu/vt.rs`, after NintendulatorNRS `PPU_OneBus`). The
   12-bit COLCOMP colour does not fit the 64-index picture: the colour frame
   (`Ppu2C02::vt_frame`) keeps it and the index picture holds the nearest of the 64 NES colours
