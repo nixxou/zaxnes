@@ -28,6 +28,7 @@ mod sprite_hw;
 mod state;
 mod tile_buffer;
 mod tiles;
+mod um6578;
 
 pub use ppu_bus_access::PpuBusAccess;
 pub use tile_buffer::TileBuffer;
@@ -241,6 +242,9 @@ pub struct Ppu2C02 {
     /// Fidélité+ (`edges`): the state of its own loop, kept apart (boxed) so the standard core's
     /// layout stays its own (lot FIDPLUS-A, perf). Not part of the state but for the edges.
     fid: Box<edges::FidState>,
+    /// UMC's UM6578 (lot UM6578): the chip's own memories and fetches, `None` for every other
+    /// game, whose savestates then carry nothing of it.
+    um6578: Option<Box<um6578::Um6578State>>,
     /// Per-dot trace (feature `ppu-dot-trace`): on, the PPU runs every dot through
     /// [`Self::step_dot`] (no span, no idle skip) and records it. Not part of the state.
     #[cfg(feature = "ppu-dot-trace")]
@@ -631,6 +635,7 @@ impl Ppu2C02 {
             last_data_write: (i64::MIN, 0),
             copy_257_suppressed: false,
             fid: Box::new(edges::FidState::NEW),
+            um6578: None,
             #[cfg(feature = "ppu-dot-trace")]
             dot_trace: None,
             #[cfg(feature = "ppu-dot-trace")]
@@ -2218,6 +2223,11 @@ impl Ppu2C02 {
     /// Runs `count` dots, skipping in one go the stretches where a dot does nothing but
     /// move the counters (or, on a visible line with rendering off, draw the backdrop).
     fn run_dots<K: BoardKind>(&mut self, count: i64, cart: Cart<'_, '_, K>) {
+        if K::UM6578 {
+            // Lot UM6578: the chip's own loop, a constant, so no other path holds the test.
+            self.um6578_run_dots(count, cart);
+            return;
+        }
         if K::FIDELITY_PLUS {
             // Fidélité+ (`edges`): its own loop, which may post an edge from a dot's own work. A
             // constant: the standard copies of this function are `run_dots_standard` alone.
@@ -2357,6 +2367,10 @@ impl Ppu2C02 {
     }
 
     fn step_dot<K: BoardKind>(&mut self, cart: Cart<'_, '_, K>) {
+        if K::UM6578 {
+            self.um6578_run_dots(1, cart);
+            return;
+        }
         self.advance_counters();
         self.process_dot(cart);
     }
@@ -2513,6 +2527,9 @@ impl Ppu2C02 {
         cartridge: Option<&mut Cartridge>,
     ) -> u8 {
         let mut cartridge = CartSlot::<K>::new(cartridge);
+        if K::UM6578 && register & 0x07 == 7 {
+            return self.um6578_read_data(&mut cartridge);
+        }
         self.apply_decay();
         #[cfg(feature = "ppu-dot-trace")]
         self.trace_access(0x2000 | u32::from(register & 7));
@@ -3391,6 +3408,17 @@ impl Ppu2C02 {
         cartridge: Option<&mut Cartridge>,
     ) {
         let mut cartridge = CartSlot::<K>::new(cartridge);
+        if K::UM6578 {
+            // Lot UM6578: the chip's `$2001`, `$2005`, `$2006` and `$2007`, without the 2C02's
+            // dot-level paths.
+            match register & 0x07 {
+                1 => return self.um6578_write_mask(value),
+                5 => return self.um6578_write_scroll(value),
+                6 => return self.um6578_write_address(value),
+                7 => return self.um6578_write_data(value, &mut cartridge),
+                _ => {}
+            }
+        }
         self.apply_decay();
         #[cfg(feature = "ppu-dot-trace")]
         self.trace_access(0x2000 | 0x8000 | u32::from(register & 7) | (u32::from(value) << 16));

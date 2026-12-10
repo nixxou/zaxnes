@@ -95,6 +95,8 @@ use super::mappers::Sunsoft4;
 use super::mappers::Tengen800037;
 #[cfg(feature = "board-119")]
 use super::mappers::Tqrom;
+#[cfg(feature = "board-405")]
+use super::mappers::Um6578;
 #[cfg(feature = "board-vs-system")]
 use super::mappers::VsBoard;
 #[cfg(feature = "board-252")]
@@ -866,6 +868,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     403,
     #[cfg(feature = "board-404")]
     404,
+    #[cfg(feature = "board-405")]
+    405,
     #[cfg(feature = "board-406")]
     406,
     #[cfg(feature = "board-409")]
@@ -1006,6 +1010,10 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     562,
     #[cfg(feature = "board-564")]
     564,
+    #[cfg(feature = "board-405")]
+    600,
+    #[cfg(feature = "board-405")]
+    601,
     #[cfg(feature = "board-682")]
     682,
 ];
@@ -1238,6 +1246,13 @@ pub(crate) fn board_memory_sizes(mapper: i32, header: &InesHeader) -> BoardMemor
         // image with no CHR-ROM at all -- so a TQROM dump would come up with none. Mesen 2
         // agrees (`MapperFactory.cpp:404`, `MMC3_ChrRam(0x40, 0x7F, 8)` -- chip-select bit $40,
         // 8 KiB).
+        // Lot UM6578: the chip's PPU sees 32 KiB of the cartridge's CHR-RAM at its `$8000-$FFFF`
+        // (NintendulatorNRS `syncCHR`, four 8 KiB banks), whatever the header says.
+        #[cfg(feature = "board-405")]
+        405 | 600 | 601 => BoardMemorySizes {
+            chr_ram: Some(super::mappers::um6578::CHR_RAM_SIZE),
+            ..BoardMemorySizes::default()
+        },
         #[cfg(feature = "board-119")]
         119 => BoardMemorySizes {
             chr_ram: Some(Tqrom::CHR_RAM_SIZE),
@@ -2677,6 +2692,8 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         168 => Board::IrqBoard(IrqBoard::Racermate(Box::new(Racermate::new(memory)))),
         #[cfg(feature = "board-303")]
         303 => Board::IrqBoard(IrqBoard::Kaiser7017(Box::new(Kaiser7017::new(memory)))),
+        #[cfg(feature = "board-405")]
+        405 | 600 | 601 => Board::IrqBoard(IrqBoard::Um6578(Box::new(Um6578::new(memory, mapper)))),
         #[cfg(feature = "board-530")]
         530 => Board::IrqBoard(IrqBoard::Ax5705(Box::new(Ax5705::new(memory)))),
         #[cfg(feature = "board-529")]

@@ -181,10 +181,14 @@ fn draw_keyboard(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
         ui.text_disabled(strings::get(match kind {
             crate::emulation::host::TypingKeyboard::Family => "controls.keyboard.typing.detail",
             crate::emulation::host::TypingKeyboard::Subor => "controls.keyboard.typing.subor",
-            crate::emulation::host::TypingKeyboard::Pec586 => "controls.keyboard.typing.pc",
+            crate::emulation::host::TypingKeyboard::Pec586
+            | crate::emulation::host::TypingKeyboard::Um6578 => "controls.keyboard.typing.pc",
         }));
         if host.subor_mouse().is_some() {
             ui.text_disabled(strings::get("controls.keyboard.subor_mouse"));
+        }
+        if host.um6578_ps2().is_some() {
+            ui.text_disabled(strings::get("controls.keyboard.um6578_mouse"));
         }
         ui.unindent();
     } else {

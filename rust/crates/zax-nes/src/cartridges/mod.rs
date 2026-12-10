@@ -32,6 +32,8 @@ use crate::state::{InvalidState, StateReader, StateWriter};
 use crate::NametableMirroring;
 #[cfg(feature = "board-mmc5-exattr-split")]
 pub use board::Mmc5ExtKind;
+#[cfg(feature = "board-405")]
+pub use board::Um6578Kind;
 pub(crate) use board::{has_fast_path, with_board_kind, with_fast_board_kind};
 pub use board::{
     AnyBoard, AxRomKind, BoardKind, CnRomKind, Fast, Fid, Mmc1Kind, Mmc3Kind, Mmc5Kind, NromKind,
@@ -630,6 +632,10 @@ const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
             | 168
             // MAPPERS-N: mapper 303's counter, `Kaiser7017.h` `ProcessCpuClock`.
             | 303
+            // Lot UM6578: mapper 405's timer counts CPU cycles unless `$4034` D5 asks for lines.
+            | 405
+            | 600
+            | 601
             // MAPPERS-N: mapper 530's VRC4 IRQ (puNES `mapper_530.c`, `EXTCL_CPU_EVERY_CYCLE`).
             | 530
             // MAPPERS-N: mapper 529's VRC4 IRQ (puNES `mapper_529.c`, `EXTCL_CPU_EVERY_CYCLE`).
@@ -1410,7 +1416,7 @@ impl Cartridge {
     /// boundary here instead (6.6 M instructions on `m1`, 12.9 M on `mmc5`, MF-5b step 1).
     /// Hands the board the frame's input word, once at the start of the frame (lot MAPPERS-N:
     /// mapper 188's microphone buttons are controller 1's A and B; see `BandaiKaraoke`).
-    #[cfg(feature = "board-188")]
+    #[cfg(any(feature = "board-188", feature = "board-405"))]
     pub fn set_input_word(&mut self, word: u16) {
         self.board.set_input_word(word);
     }
@@ -1572,6 +1578,17 @@ impl Cartridge {
     #[must_use]
     pub fn chr_ram(&self) -> &[u8] {
         self.memory.chr_ram()
+    }
+
+    /// The CHR-RAM, for UMC's UM6578 PPU (lot UM6578), which writes the cartridge's 32 KiB at its
+    /// own `$8000-$FFFF` without going through the board.
+    pub(crate) fn chr_ram_mut(&mut self) -> &mut [u8] {
+        self.memory.chr_ram_mut()
+    }
+
+    /// The board, for a kind's own accessor ([`BoardKind::um6578`]).
+    pub(crate) fn board_mut(&mut self) -> &mut Board {
+        &mut self.board
     }
 
     /// Reads a byte the cartridge drives on the CPU bus, in $4020-$FFFF; `None` when it does

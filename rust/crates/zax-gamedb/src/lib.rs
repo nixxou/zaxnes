@@ -173,6 +173,13 @@ pub enum Expansion {
     SuborMouse3x8,
     /// Lot KEYBOARDS: the Subor keyboard and Subor's mouse in 24 bits (`$28`).
     SuborMouse24,
+    /// Lot UM6578: City Patrolman's gun (`$2F`), on the expansion port; its aim and trigger are
+    /// a Zapper's on port 2 for the host.
+    CityPatrolman,
+    /// Lot UM6578: the UM6578's PS/2 keyboard and serial mouse (NintendulatorNRS `$41`).
+    Um6578Keyboard,
+    /// Lot UM6578: the UM6578's PS/2 mouse (NintendulatorNRS `$42`).
+    Um6578Mouse,
 }
 
 impl Expansion {
@@ -180,7 +187,7 @@ impl Expansion {
     #[must_use]
     pub const fn zappers(self) -> [bool; 2] {
         match self {
-            Self::ZapperPort2 | Self::HyperShot => [false, true],
+            Self::ZapperPort2 | Self::HyperShot | Self::CityPatrolman => [false, true],
             Self::TwoZappers => [true, true],
             _ => [false, false],
         }

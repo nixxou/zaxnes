@@ -1314,6 +1314,11 @@ impl Core {
             // Both ports exist: this cannot fail.
             let _ = self.nes.set_port_type(port, zax_ports::core_type(device));
         }
+        // Lot UM6578: City Patrolman's gun takes the light gun of port 2's aim and trigger.
+        self.nes.set_city_patrolman(
+            zax_gamedb::expansion(self.data_crc) == zax_gamedb::Expansion::CityPatrolman
+                && plan.devices()[1] == zax_ports::PortDevice::Zapper,
+        );
         if let Some(three_d) = self.three_d.as_mut() {
             three_d.set_port_locks(plan.locks());
         }

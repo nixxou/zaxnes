@@ -1,3 +1,5 @@
+mod um6578;
+
 use crate::apu::Apu2A03;
 #[cfg(feature = "board-vs-system")]
 use crate::cartridges::mappers::VsBoard;
@@ -186,6 +188,8 @@ pub struct NesBus {
     /// to `$2008-$3FFF` and shares the APU's registers (see `Cartridge::has_vt_bus`).
     #[cfg(any(feature = "board-256", feature = "board-436"))]
     vt_bus: bool,
+    /// UMC's UM6578 (lot UM6578): the chip's RAM and DMA, `None` for every other game.
+    um6578: Option<Box<um6578::Um6578Bus>>,
     /// `deferred_ppu && !expansion_audio`: whether the APU may lag at all, kept as one flag so
     /// that the per-cycle catch-up tests it **instead of** `deferred_ppu` rather than on top of
     /// it. Everything the MMC5's audio needs sits on the other side of that single test, out of
@@ -267,6 +271,7 @@ impl NesBus {
             snoops_cpu_bus: false,
             #[cfg(any(feature = "board-256", feature = "board-436"))]
             vt_bus: false,
+            um6578: None,
             apu_batching: false,
             fast_pending: 0,
             fast_left: 1,
@@ -554,6 +559,12 @@ impl NesBus {
         {
             self.snoops_cpu_bus = cartridge.as_ref().is_some_and(Cartridge::snoops_cpu_bus);
         }
+        // Lot UM6578: mapper 405 is the chip; its PPU and RAM come with it.
+        self.attach_um6578(
+            cartridge
+                .as_ref()
+                .is_some_and(|cartridge| matches!(cartridge.mapper_number(), 405 | 600 | 601)),
+        );
         self.cartridge = cartridge;
     }
 
@@ -565,6 +576,7 @@ impl NesBus {
     /// Clears work RAM and the clock (part of power-on, REQ-CORE-004).
     pub fn reset(&mut self) {
         self.ram.fill(0);
+        self.reset_um6578();
         self.data_bus = 0;
         self.ext_bus = 0;
         self.ext_cycle = 0;
@@ -1370,6 +1382,12 @@ impl NesBus {
     #[allow(clippy::inline_always)] // Measured: lot PR-1 step 3, -0.84 % over thirteen ROMs.
     #[inline(always)]
     fn read_internal_body_as<K: BoardKind>(&mut self, address: u16) -> u8 {
+        // Lot UM6578: a constant, so only the chip's path holds this.
+        if K::UM6578 {
+            if let Some(value) = self.read_um6578(address) {
+                return value;
+            }
+        }
         // Lot CHEATS: a constant, so only the Game Genie's path holds this.
         if K::PATCHES_ROM && address >= 0x8000 {
             return self.read_patched_rom_as::<K>(address);
@@ -1601,6 +1619,10 @@ impl NesBus {
     /// the snapshot [`NesBus::read_wide_window`] takes, on its own window's reads alone. Q-172
     /// section 2, `docs/review/Q-XCHECK.md` section CHANGE 8.
     fn write_internal_as<K: BoardKind>(&mut self, address: u16, value: u8) {
+        // Lot UM6578: a constant, so only the chip's path holds this.
+        if K::UM6578 && self.write_um6578_as::<K>(address, value) {
+            return;
+        }
         if address < 0x2000 {
             self.ram[usize::from(address) & (RAM_SIZE - 1)] = value;
             return;
@@ -2300,6 +2322,8 @@ impl NesBus {
         writer.write_i64(self.cycles);
         writer.write_i64(self.oam_dma_count);
         writer.write_i64(self.dmc_dma_count);
+        // Lot UM6578: the chip's block, for its games alone.
+        self.save_um6578(writer);
     }
 
     /// Restores the bus state from `reader` (REQ-CORE-091).
@@ -2343,7 +2367,7 @@ impl NesBus {
         self.dmc_ready_cycle = 0;
         self.ppu_lag = 0;
         self.ppu_deadline = 0;
-        Ok(())
+        self.load_um6578(reader)
     }
 }
 

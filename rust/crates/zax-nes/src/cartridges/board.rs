@@ -856,6 +856,20 @@ pub trait BoardKind {
     /// test and no call of the fast code.
     const FAST: bool = false;
 
+    /// Whether this kind's board is UMC's UM6578 (lot UM6578, `docs/progress/UM6578.md`): the
+    /// chip's own PPU, 8 KiB of CPU RAM and DMA. A constant, `true` for [`Um6578Kind`] alone (and
+    /// its [`Fid`] copy), so every UM6578 branch of the bus and the PPU is no code at all on every
+    /// other path, the generic one included.
+    const UM6578: bool = false;
+
+    /// The UM6578 board, on [`Um6578Kind`]'s path; `None` on every other (lot UM6578).
+    #[cfg(feature = "board-405")]
+    #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
+    #[inline(always)]
+    fn um6578(_board: &mut Board) -> Option<&mut crate::cartridges::mappers::Um6578> {
+        None
+    }
+
     /// Whether `board` is this kind's variant.
     fn matches(board: &Board) -> bool;
 
@@ -884,6 +898,15 @@ impl<K: BoardKind> BoardKind for Fid<K> {
     const RUNS_VS: bool = K::RUNS_VS;
     const WATCHES_BUS: bool = K::WATCHES_BUS;
     const A12_ONLY: bool = K::A12_ONLY;
+    // Lot UM6578: a UM6578 game under Fidelite+ still runs the chip's own PPU and bus.
+    const UM6578: bool = K::UM6578;
+
+    #[cfg(feature = "board-405")]
+    #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
+    #[inline(always)]
+    fn um6578(board: &mut Board) -> Option<&mut crate::cartridges::mappers::Um6578> {
+        K::um6578(board)
+    }
 
     #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
     #[inline(always)]
@@ -1067,6 +1090,10 @@ macro_rules! with_board_kind {
             $crate::cartridges::Board::Mmc5(_) => 7,
             #[cfg(feature = "board-mmc5-exattr-split")]
             $crate::cartridges::Board::Mmc5Ext(_) => 8,
+            #[cfg(feature = "board-405")]
+            $crate::cartridges::Board::IrqBoard($crate::cartridges::mappers::IrqBoard::Um6578(
+                _,
+            )) => 9,
             _ => 0,
         };
         match entry {
@@ -1101,6 +1128,11 @@ macro_rules! with_board_kind {
             #[cfg(feature = "board-mmc5-exattr-split")]
             8 => {
                 type $kind = $crate::cartridges::Mmc5ExtKind;
+                $run
+            }
+            #[cfg(feature = "board-405")]
+            9 => {
+                type $kind = $crate::cartridges::Um6578Kind;
                 $run
             }
             _ => {
@@ -1255,3 +1287,50 @@ board_kind!(
     true,
     true
 );
+
+/// Mapper 405, UMC's UM6578 (lot UM6578, `docs/progress/UM6578.md`): the one kind with
+/// [`BoardKind::UM6578`] set, whose frames run the chip's own PPU, CPU RAM and DMA. Its game
+/// takes this path whatever the frame's other choices (the generic path, the Game Genie): the
+/// chip is not a 2C02, and no other path carries its code.
+#[cfg(feature = "board-405")]
+pub enum Um6578Kind {}
+
+#[cfg(feature = "board-405")]
+impl BoardKind for Um6578Kind {
+    type B = super::mappers::Um6578;
+
+    const UM6578: bool = true;
+
+    #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
+    #[inline(always)]
+    fn um6578(board: &mut Board) -> Option<&mut super::mappers::Um6578> {
+        match board {
+            Board::IrqBoard(super::mappers::IrqBoard::Um6578(b)) => Some(b),
+            _ => None,
+        }
+    }
+
+    #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
+    #[inline(always)]
+    fn matches(board: &Board) -> bool {
+        matches!(board, Board::IrqBoard(super::mappers::IrqBoard::Um6578(_)))
+    }
+
+    #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
+    #[inline(always)]
+    fn board(board: &Board) -> &super::mappers::Um6578 {
+        match board {
+            Board::IrqBoard(super::mappers::IrqBoard::Um6578(b)) => b,
+            _ => unreachable!("the frame runs on Um6578Kind"),
+        }
+    }
+
+    #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
+    #[inline(always)]
+    fn board_mut(board: &mut Board) -> &mut super::mappers::Um6578 {
+        match board {
+            Board::IrqBoard(super::mappers::IrqBoard::Um6578(b)) => b,
+            _ => unreachable!("the frame runs on Um6578Kind"),
+        }
+    }
+}

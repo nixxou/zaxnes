@@ -21,6 +21,8 @@ mod subor_mouse;
 pub use subor_mouse::{SuborMouse, SuborMouseProtocol};
 mod tape;
 pub use tape::{DataRecorder, TapeMark, TapeWiring};
+mod city_patrolman;
+pub use city_patrolman::CityPatrolman;
 
 /// What the Data Recorder does, for the host (lot KEYBOARDS).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -191,6 +193,9 @@ pub struct InputPorts {
     /// player one's buttons, so D1 answers what D0 does. Configuration set by the host, like
     /// [`Self::types`], and outside the savestate.
     hyper_shot: bool,
+    /// City Patrolman's gun on the expansion port (lot UM6578): it answers `$4016` D0-D1 in place
+    /// of the pad, from the aim and the trigger of the Zapper of port 2.
+    city_patrolman: Option<CityPatrolman>,
     /// Whether the microphone of the Famicom's second controller hears something: D2 of a
     /// `$4016` read (nesdev, "Standard controller", Famicom: "D2: Microphone in controller 2
     /// on Famicom"; the games test it set while the player blows or speaks). Live input given
@@ -313,6 +318,7 @@ impl InputPorts {
             reload_at: 0,
             outputs: 0,
             hyper_shot: false,
+            city_patrolman: None,
             microphone: false,
             konami_hyper_shot: None,
             pachinko: None,
@@ -495,6 +501,7 @@ impl InputPorts {
             && self.subor_keyboard.is_none()
             && self.subor_mouse.is_none()
             && self.serial_keyboard.is_none()
+            && self.city_patrolman.is_none()
         {
             return None;
         }
@@ -513,6 +520,7 @@ impl InputPorts {
                 .serial_keyboard
                 .as_ref()
                 .map(|(_, keyboard)| (**keyboard).clone()),
+            city_patrolman: self.city_patrolman,
         })
     }
 
@@ -563,6 +571,9 @@ impl InputPorts {
             let keys = keyboard.keys();
             **keyboard = state;
             keyboard.set_keys(keys);
+        }
+        if let (Some(gun), Some(state)) = (self.city_patrolman.as_mut(), snapshot.city_patrolman) {
+            *gun = state;
         }
     }
 
@@ -822,6 +833,20 @@ impl InputPorts {
         }
     }
 
+    /// Plugs City Patrolman's gun, or takes it away (lot UM6578). Port 2 is to be a Zapper:
+    /// the gun takes its aim and trigger.
+    pub fn set_city_patrolman(&mut self, plugged: bool) {
+        if plugged != self.city_patrolman.is_some() {
+            self.city_patrolman = plugged.then(CityPatrolman::new);
+        }
+    }
+
+    /// Whether City Patrolman's gun is plugged.
+    #[must_use]
+    pub const fn city_patrolman(&self) -> bool {
+        self.city_patrolman.is_some()
+    }
+
     /// [`Self::hyper_shot`].
     pub const fn set_hyper_shot(&mut self, plugged: bool) {
         self.hyper_shot = plugged;
@@ -1040,6 +1065,11 @@ impl InputPorts {
         cycle: i64,
         sees_light: impl FnOnce(ZapperPosition) -> bool,
     ) -> u8 {
+        if port == 0 {
+            if let Some(gun) = self.city_patrolman.as_mut() {
+                return gun.read() | (open_bus & 0xE0);
+            }
+        }
         if self.accessory == Accessory::None || port >= Self::PORT_COUNT {
             return self.read_plain(port, open_bus, cycle, sees_light);
         }
@@ -1372,6 +1402,18 @@ impl InputPorts {
         if let Some((_, keyboard)) = self.serial_keyboard.as_mut() {
             keyboard.write(value);
         }
+        if self.city_patrolman.is_some() {
+            // The trigger pulled with the aim off the screen is the reload (the Zapper's "shot
+            // off the screen"), FIDELITY-LEADS UM5.
+            let aim = self.zapper[1];
+            let held = self.port_byte(1) & 0x10 != 0;
+            let on_screen = aim.is_on_screen();
+            if let Some(gun) = self.city_patrolman.as_mut() {
+                gun.write(value, cycle, || {
+                    CityPatrolman::word(aim, held && on_screen, held && !on_screen)
+                });
+            }
+        }
 
         // A reload armed for this cycle or an earlier one has happened: this write's own level
         // only reaches the line from the next cycle, so it cannot take it back.
@@ -1454,6 +1496,7 @@ pub struct ExpansionSnapshot {
     subor_keyboard: Option<SuborKeyboard>,
     subor_mouse: Option<SuborMouse>,
     serial_keyboard: Option<SerialKeyboard>,
+    city_patrolman: Option<CityPatrolman>,
 }
 
 impl InputPorts {

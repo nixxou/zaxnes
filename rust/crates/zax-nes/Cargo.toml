@@ -189,6 +189,7 @@ default = [
     "board-175",
     "board-307",
     "board-303",
+    "board-405",
     "board-53",
     "board-487",
     "board-518",
@@ -659,6 +660,8 @@ board-175 = ["board-fine-rom"]
 board-307 = ["board-fine-rom"]
 # MAPPERS-N: Kaiser KS7017, the 16-bit CPU-cycle IRQ (`Kaiser7017`).
 board-303 = []
+# UM6578: UMC's Famicom on a chip, mapper 405 (`Um6578`, lot UM6578).
+board-405 = []
 # MAPPERS-N: small unlicensed boards with one quirk each (`MiscN`).
 board-misc-n = ["board-decode-boards"]
 board-53 = ["board-misc-n"]

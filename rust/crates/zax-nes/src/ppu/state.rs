@@ -67,6 +67,10 @@ impl Ppu2C02 {
         writer.write_bool(self.nmi_line_sample);
 
         self.save_render_state(writer);
+        // Lot UM6578: the chip's block, for its games alone; every other state is unchanged.
+        if let Some(state) = self.um6578.as_deref() {
+            state.save(writer);
+        }
     }
 
     /// The half of the PPU state that *is* the frame just run: the unreliable edge bands and the
@@ -139,7 +143,11 @@ impl Ppu2C02 {
         self.vblank_just_started = reader.read_bool()?;
         self.nmi_line_sample = reader.read_bool()?;
 
-        self.load_render_state(reader)
+        self.load_render_state(reader)?;
+        if let Some(state) = self.um6578.as_deref_mut() {
+            state.load(reader)?;
+        }
+        Ok(())
     }
 
     /// Restores the half [`Ppu2C02::save_frame_records`] wrote.

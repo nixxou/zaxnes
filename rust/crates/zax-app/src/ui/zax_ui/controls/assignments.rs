@@ -2124,6 +2124,9 @@ pub(crate) fn draw_console(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
                 {
                     strings::get("assign.console.pachinko")
                 }
+                assignment_view::ConsoleGroup::Accessory(ZapperSlot::Mat) if game.moguraa => {
+                    strings::get("assign.console.moguraa")
+                }
                 assignment_view::ConsoleGroup::Accessory(slot) => {
                     strings::get(&format!("assign.slot.{}", slot.key()))
                 }
@@ -2131,9 +2134,6 @@ pub(crate) fn draw_console(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
                 assignment_view::ConsoleGroup::Robot => strings::get("assign.console.robot"),
                 assignment_view::ConsoleGroup::Barcode => barcode_title(game.barcode),
                 assignment_view::ConsoleGroup::Keyboard => keyboard_title(game.keyboard),
-                assignment_view::ConsoleGroup::Accessory(ZapperSlot::Mat) if game.moguraa => {
-                    strings::get("assign.console.moguraa")
-                }
                 assignment_view::ConsoleGroup::Emulator => strings::get("assign.console.emulator"),
             };
             if let Some(_tab) = ui.tab_item(format!("{title}##group{group:?}")) {
@@ -2691,6 +2691,7 @@ fn keyboard_title(keyboard: Option<crate::emulation::host::TypingKeyboard>) -> S
     strings::get(match keyboard {
         Some(TypingKeyboard::Subor) => "assign.keyboard.subor",
         Some(TypingKeyboard::Pec586) => "assign.keyboard.pec586",
+        Some(TypingKeyboard::Um6578) => "assign.keyboard.um6578",
         _ => "assign.keyboard.family",
     })
 }

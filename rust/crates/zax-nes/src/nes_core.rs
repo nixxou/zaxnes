@@ -697,6 +697,65 @@ impl NesCore {
         self.bus.set_zapper_reach(reach);
     }
 
+    /// Plugs City Patrolman's gun, or takes it away (lot UM6578, NES 2.0 expansion device `$2F`):
+    /// its aim and trigger are the Zapper's of port 2, which this makes a Zapper; the game's
+    /// board sees it on `$4026` D4.
+    pub fn set_city_patrolman(&mut self, plugged: bool) {
+        if plugged == self.bus.input().city_patrolman() {
+            return;
+        }
+        self.bus.input_mut().set_city_patrolman(plugged);
+        if plugged {
+            let _ = self
+                .bus
+                .input_mut()
+                .set_port_type(1, ControllerPortType::Zapper);
+        }
+        #[cfg(feature = "board-405")]
+        if let Some(board) = self.um6578_board() {
+            board.set_city_patrolman(plugged);
+        }
+    }
+
+    /// The UM6578's board, when the game runs on the chip (lot UM6578).
+    #[cfg(feature = "board-405")]
+    fn um6578_board(&mut self) -> Option<&mut crate::cartridges::mappers::Um6578> {
+        match self.bus.cartridge_mut()?.board_mut() {
+            crate::cartridges::Board::IrqBoard(crate::cartridges::mappers::IrqBoard::Um6578(
+                board,
+            )) => Some(board),
+            _ => None,
+        }
+    }
+
+    /// Plugs the UM6578's PS/2 mouse, or its PS/2 keyboard and serial mouse, or takes them
+    /// away (lot UM6578); nothing for a game on another chip.
+    #[cfg(feature = "board-405")]
+    pub fn set_um6578_ps2(&mut self, kind: Option<crate::cartridges::mappers::Um6578Ps2>) {
+        if let Some(board) = self.um6578_board() {
+            board.set_ps2(kind);
+        }
+    }
+
+    /// The keys held on the UM6578's PS/2 keyboard: bit `n` is the PC set-1 scan code `n`.
+    #[cfg(feature = "board-405")]
+    pub fn set_um6578_keys(&mut self, keys: u128) {
+        if let Some(board) = self.um6578_board() {
+            let mut bytes = [0u8; 32];
+            bytes[..16].copy_from_slice(&keys.to_le_bytes());
+            board.set_ps2_keys(bytes);
+        }
+    }
+
+    /// The host's mouse for the UM6578's mouse: a move (X right, Y down) and the buttons (D0
+    /// left, D1 right).
+    #[cfg(feature = "board-405")]
+    pub fn move_um6578_mouse(&mut self, dx: i32, dy: i32, buttons: u8) {
+        if let Some(board) = self.um6578_board() {
+            board.move_ps2_mouse(dx, dy, buttons);
+        }
+    }
+
     /// Plugs a Bandai Hyper Shot on the expansion port, or takes it away
     /// ([`InputPorts::set_hyper_shot`](crate::InputPorts::set_hyper_shot)).
     pub fn set_hyper_shot(&mut self, plugged: bool) {
@@ -977,6 +1036,7 @@ impl NesCore {
         // accesses — already run against the after-reset machine.
         self.bus.ppu_mut().soft_reset();
         self.bus.apu_mut().soft_reset();
+        self.um6578_frame_irq_off();
 
         // The latch and the shift registers of the ports go to zero. This is a choice of the
         // reimplementation and has no effect on the buttons the player is holding, which are
@@ -1092,6 +1152,7 @@ impl NesCore {
         self.boot_patch_window(self.builtin_patch);
         self.boot_pack_zone();
         self.bus.apu_mut().reset();
+        self.um6578_frame_irq_off();
         let clear_prg_ram = !self.battery_ram_imported;
         if let Some(cartridge) = self.bus.cartridge_mut() {
             cartridge.reset();
@@ -1120,6 +1181,15 @@ impl NesCore {
         // REQ-LOOP-066: a reset or a change of game starts the next real frame afresh, with the
         // same N; the state of the machine that is gone is never put back.
         self.forget_real_frame();
+    }
+
+    /// Lot UM6578: the chip boots with the APU's frame IRQ inhibited, whatever the reset leaves
+    /// (`APU_UM6578::Reset`: `Regs[0x17] = $40`); its games' IRQ handlers only acknowledge the
+    /// chip's own sources, so a frame IRQ would never be cleared.
+    fn um6578_frame_irq_off(&mut self) {
+        if self.bus.is_um6578() {
+            let _ = self.bus.apu_mut().write(0x4017, 0x40);
+        }
     }
 
     /// Lot MAPPERS-P: a copier loader's boot (puNES `extcl_cpu_init_pc_561`), at power-on only.
@@ -1290,6 +1360,11 @@ impl NesCore {
                 cartridge.set_microphone(heard);
             }
         }
+        // Lot UM6578: the Bandai pad's remap reads the frame's pad.
+        #[cfg(all(feature = "board-405", not(feature = "board-188")))]
+        if let Some(cartridge) = self.bus.cartridge_mut() {
+            cartridge.set_input_word(input_word);
+        }
 
         // The aimed position is sampled once, at the start of the frame, and stays fixed
         // for its whole duration (REQ-CORE-060).
@@ -1341,10 +1416,10 @@ impl NesCore {
             self.bus.ppu_mut().set_fidelity_plus(self.fidelity_plus);
             self.bus.defer_ppu();
             // A VS. System image takes the generic path, as in the standard frame (fix/vs-paths).
-            let generic = self.generic_path || self.bus.is_vs_image();
+            let generic = (self.generic_path || self.bus.is_vs_image()) && !self.bus.is_um6578();
             loop {
                 // Lot CHEATS: the Game Genie's codes take their own path.
-                let patched = self.bus.rom_patched();
+                let patched = self.bus.rom_patched() && !self.bus.is_um6578();
                 let done = match self.bus.cartridge().filter(|_| !generic && !patched) {
                     Some(cartridge) => with_board_kind!(cartridge.board(), K => {
                         self.run_fidelity_plus_steps::<K>(idle_loop)
@@ -1382,6 +1457,11 @@ impl NesCore {
             frame
         } else {
             self.bus.input_mut().begin_frame(input_word);
+            // Lot UM6578: the Bandai pad's remap reads the frame's pad (mapper 188's buttons too).
+            #[cfg(any(feature = "board-188", feature = "board-405"))]
+            if let Some(cartridge) = self.bus.cartridge_mut() {
+                cartridge.set_input_word(input_word);
+            }
             if let Some(source) = self.zapper_position_source.as_mut() {
                 self.bus.input_mut().aim_zappers(source);
             }
@@ -1419,9 +1499,9 @@ impl NesCore {
             self.bus.set_fast_limit(until);
         }
         // A VS. System image takes the generic path, as in the standard frame (fix/vs-paths).
-        let generic = self.generic_path || self.bus.is_vs_image();
+        let generic = (self.generic_path || self.bus.is_vs_image()) && !self.bus.is_um6578();
         let done = loop {
-            let patched = self.bus.rom_patched();
+            let patched = self.bus.rom_patched() && !self.bus.is_um6578();
             let outcome = match self.bus.cartridge().filter(|_| !generic && !patched) {
                 Some(cartridge) if fast => with_fast_board_kind!(cartridge.board(), K => {
                     self.run_fast_frame_steps::<K>(frame.idle_loop, until)
@@ -1523,8 +1603,9 @@ impl NesCore {
             // Lot MAPPERS-N: a VS. System image always takes the generic path, the one kind that
             // carries the bus's VS quirks (`BoardKind::RUNS_VS`).
             // Lot CHEATS: the Game Genie's codes take their own path, the generic one with them.
-            let patched = self.bus.rom_patched();
-            let generic = self.generic_path || self.bus.is_vs_image() || patched;
+            let patched = self.bus.rom_patched() && !self.bus.is_um6578();
+            let generic =
+                (self.generic_path || self.bus.is_vs_image() || patched) && !self.bus.is_um6578();
             let done = match self.bus.cartridge().filter(|_| !generic) {
                 Some(cartridge) => {
                     with_board_kind!(cartridge.board(), K => self.run_frame_steps::<K>(idle_loop))

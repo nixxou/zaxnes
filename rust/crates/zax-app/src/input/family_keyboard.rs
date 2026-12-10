@@ -11,6 +11,36 @@ use zax_nes::input::{FamilyKey, SuborKey};
 use crate::emulation::host::TypingKeyboard;
 use zax_platform::input::{Key, KeyboardDevice};
 
+/// Lot UM6578: the PC keys as the UM6578's PS/2 keyboard sends them, by their set-1 scan code
+/// below `$80` (NintendulatorNRS sends DirectInput codes, which are set 1, without their
+/// extended bit: the arrows are the keypad's).
+#[rustfmt::skip]
+pub const SET1_CODES: &[(Key, u8)] = &[
+    (Key::Escape, 0x01), (Key::Number1, 0x02), (Key::Number2, 0x03), (Key::Number3, 0x04),
+    (Key::Number4, 0x05), (Key::Number5, 0x06), (Key::Number6, 0x07), (Key::Number7, 0x08),
+    (Key::Number8, 0x09), (Key::Number9, 0x0A), (Key::Number0, 0x0B), (Key::Minus, 0x0C),
+    (Key::Equal, 0x0D), (Key::Backspace, 0x0E), (Key::Tab, 0x0F), (Key::Q, 0x10), (Key::W, 0x11),
+    (Key::E, 0x12), (Key::R, 0x13), (Key::T, 0x14), (Key::Y, 0x15), (Key::U, 0x16), (Key::I, 0x17),
+    (Key::O, 0x18), (Key::P, 0x19), (Key::LeftBracket, 0x1A), (Key::RightBracket, 0x1B),
+    (Key::Enter, 0x1C), (Key::KeypadEnter, 0x1C), (Key::ControlLeft, 0x1D),
+    (Key::ControlRight, 0x1D), (Key::A, 0x1E), (Key::S, 0x1F), (Key::D, 0x20), (Key::F, 0x21),
+    (Key::G, 0x22), (Key::H, 0x23), (Key::J, 0x24), (Key::K, 0x25), (Key::L, 0x26),
+    (Key::Semicolon, 0x27), (Key::Apostrophe, 0x28), (Key::GraveAccent, 0x29),
+    (Key::ShiftLeft, 0x2A), (Key::BackSlash, 0x2B), (Key::Z, 0x2C), (Key::X, 0x2D), (Key::C, 0x2E),
+    (Key::V, 0x2F), (Key::B, 0x30), (Key::N, 0x31), (Key::M, 0x32), (Key::Comma, 0x33),
+    (Key::Period, 0x34), (Key::Slash, 0x35), (Key::KeypadDivide, 0x35), (Key::ShiftRight, 0x36),
+    (Key::KeypadMultiply, 0x37), (Key::AltLeft, 0x38), (Key::AltRight, 0x38), (Key::Space, 0x39),
+    (Key::CapsLock, 0x3A), (Key::F1, 0x3B), (Key::F2, 0x3C), (Key::F3, 0x3D), (Key::F4, 0x3E),
+    (Key::F5, 0x3F), (Key::F6, 0x40), (Key::F7, 0x41), (Key::F8, 0x42), (Key::F9, 0x43),
+    (Key::F10, 0x44), (Key::NumLock, 0x45), (Key::Keypad7, 0x47), (Key::Home, 0x47),
+    (Key::Keypad8, 0x48), (Key::Up, 0x48), (Key::Keypad9, 0x49), (Key::PageUp, 0x49),
+    (Key::KeypadSubtract, 0x4A), (Key::Keypad4, 0x4B), (Key::Left, 0x4B), (Key::Keypad5, 0x4C),
+    (Key::Keypad6, 0x4D), (Key::Right, 0x4D), (Key::KeypadAdd, 0x4E), (Key::Keypad1, 0x4F),
+    (Key::End, 0x4F), (Key::Keypad2, 0x50), (Key::Down, 0x50), (Key::Keypad3, 0x51),
+    (Key::PageDown, 0x51), (Key::Keypad0, 0x52), (Key::Insert, 0x52), (Key::KeypadDecimal, 0x53),
+    (Key::Delete, 0x53), (Key::World2, 0x56), (Key::F11, 0x57), (Key::F12, 0x58),
+];
+
 /// The keys that do not go by the letter they print, with the Famicom key each one is.
 pub const PLACED_KEYS: &[(Key, FamilyKey)] = &[
     (Key::Number0, FamilyKey::Num0),
@@ -352,6 +382,10 @@ pub fn serial_keys_down(rows: &[SerialRow], keyboard: &dyn KeyboardDevice) -> u1
 #[must_use]
 pub fn keys_down_of(kind: TypingKeyboard, keyboard: &dyn KeyboardDevice) -> u128 {
     match kind {
+        TypingKeyboard::Um6578 => SET1_CODES
+            .iter()
+            .filter(|(key, _)| keyboard.is_down(*key as i32))
+            .fold(0, |down, (_, code)| down | (1u128 << code)),
         TypingKeyboard::Family => keys_down(keyboard),
         TypingKeyboard::Pec586 => serial_keys_down(&PEC586_ROWS, keyboard),
         TypingKeyboard::Subor => Key::ALL

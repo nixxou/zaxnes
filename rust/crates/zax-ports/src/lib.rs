@@ -336,12 +336,14 @@ pub fn resolve(inputs: &PortInputs) -> PortPlan {
             | Expansion::Pec586Keyboard
             | Expansion::SuborKeyboard
             | Expansion::SuborMouse3x8
-            | Expansion::SuborMouse24 => {
+            | Expansion::SuborMouse24
+            | Expansion::Um6578Keyboard
+            | Expansion::Um6578Mouse => {
                 [None, None]
             }
             // A Bandai Hyper Shot is a Zapper as far as the ports go: the host tells the core
             // which gun it is.
-            Expansion::ZapperPort2 | Expansion::HyperShot => {
+            Expansion::ZapperPort2 | Expansion::HyperShot | Expansion::CityPatrolman => {
                 [Some(PortDevice::Controller), Some(PortDevice::Zapper)]
             }
             Expansion::TwoZappers => [Some(PortDevice::Zapper); 2],

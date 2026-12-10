@@ -1255,6 +1255,22 @@ impl EngineHandle {
         }
     }
 
+    /// Plugs City Patrolman's gun (lot UM6578), which takes the Zapper of port 2's aim and
+    /// trigger, or takes it away; ignored on an engine without one.
+    pub fn set_city_patrolman(&mut self, plugged: bool) {
+        if let Some(core) = self.zaxnes_mut() {
+            core.set_city_patrolman(plugged);
+        }
+    }
+
+    /// Lot UM6578: the host's mouse for the UM6578's PS/2 or serial mouse; ignored on an engine
+    /// without one.
+    pub fn move_um6578_mouse(&mut self, dx: i32, dy: i32, buttons: u8) {
+        if let Some(core) = self.zaxnes_mut() {
+            core.move_um6578_mouse(dx, dy, buttons);
+        }
+    }
+
     /// Plugs a Bandai Hyper Shot in place of the Zapper, or takes it away; ignored on an
     /// engine without one.
     pub fn set_hyper_shot(&mut self, plugged: bool) {

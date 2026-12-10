@@ -256,7 +256,7 @@ fn req_core_100_every_required_mapper_is_registered() {
     let sachen8259 = cfg!(feature = "board-sachen8259");
     let huang1 = cfg!(feature = "board-huang1");
     let cony = cfg!(feature = "board-cony");
-    let additions: [(i32, bool); 390] = [
+    let additions: [(i32, bool); 393] = [
         (6, cfg!(feature = "board-6")),
         (8, cfg!(feature = "board-8")),
         (12, huang1),
@@ -578,6 +578,7 @@ fn req_core_100_every_required_mapper_is_registered() {
         (401, cfg!(feature = "board-401")),
         (403, cfg!(feature = "board-403")),
         (404, cfg!(feature = "board-404")),
+        (405, cfg!(feature = "board-405")),
         (406, cfg!(feature = "board-406")),
         (409, cfg!(feature = "board-409")),
         (410, cfg!(feature = "board-410")),
@@ -648,6 +649,8 @@ fn req_core_100_every_required_mapper_is_registered() {
         (561, cfg!(feature = "board-561")),
         (562, cfg!(feature = "board-562")),
         (564, cfg!(feature = "board-564")),
+        (600, cfg!(feature = "board-405")),
+        (601, cfg!(feature = "board-405")),
         (682, cfg!(feature = "board-682")),
     ];
     let expected: Vec<i32> = additions

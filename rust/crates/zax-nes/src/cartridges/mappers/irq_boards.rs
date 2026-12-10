@@ -62,6 +62,8 @@ use super::Sunsoft4;
 use super::Tengen800037;
 #[cfg(feature = "board-119")]
 use super::Tqrom;
+#[cfg(feature = "board-405")]
+use super::Um6578;
 #[cfg(feature = "board-vrc-p")]
 use super::VrcP;
 #[cfg(feature = "board-252")]
@@ -377,6 +379,9 @@ pub enum IrqBoard {
     /// Mapper 303, Kaiser KS7017 (lot MAPPERS-N).
     #[cfg(feature = "board-303")]
     Kaiser7017(Box<Kaiser7017>),
+    /// Mapper 405, UMC's UM6578 (lot UM6578): reached through its own board kind on the hot path.
+    #[cfg(feature = "board-405")]
+    Um6578(Box<Um6578>),
     /// Mapper 530, the AX5705 VRC4 board (lot MAPPERS-N).
     #[cfg(feature = "board-530")]
     Ax5705(Box<Ax5705>),
@@ -470,6 +475,8 @@ macro_rules! inner {
             IrqBoard::Racermate($b) => $body,
             #[cfg(feature = "board-303")]
             IrqBoard::Kaiser7017($b) => $body,
+            #[cfg(feature = "board-405")]
+            IrqBoard::Um6578($b) => $body,
             #[cfg(feature = "board-530")]
             IrqBoard::Ax5705($b) => $body,
             #[cfg(feature = "board-chip-switch")]
@@ -1058,5 +1065,10 @@ impl Mapper for IrqBoard {
 
     fn on_cpu_cycle(&mut self, memory: &mut CartridgeMemory) {
         inner!(self, b => b.on_cpu_cycle(memory));
+    }
+
+    /// Once a frame: the UM6578's Bandai pad (lot UM6578).
+    fn set_input_word(&mut self, word: u16) {
+        inner!(self, b => b.set_input_word(word));
     }
 }

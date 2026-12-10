@@ -1041,6 +1041,8 @@ impl Running {
         let hyper_shot = zapper_ports[1]
             && self.host.expects_hyper_shot()
             && self.source.bindings().zapper(ZapperSlot::Main).hyper_shot;
+        // City Patrolman's gun (lot UM6578): the Zapper of port 2 is its aim and trigger.
+        let city_patrolman = zapper_ports[1] && self.host.expects_city_patrolman();
         // The Konami Hyper Shot of the games made for it, unless the player keeps the pads.
         let runner =
             self.host.expects_konami_hyper_shot() && self.source.bindings().konami_hyper_shot();
@@ -1063,6 +1065,7 @@ impl Running {
         });
         if let Some(session) = self.host.session_mut() {
             session.core_mut().set_hyper_shot(hyper_shot);
+            session.core_mut().set_city_patrolman(city_patrolman);
             if let Some(ports) = session.core_mut().input_ports_mut() {
                 if !runner {
                     ports.set_konami_hyper_shot(None);
@@ -1078,9 +1081,12 @@ impl Running {
         }
         let accessory = self.host.game_accessory();
         let subor_mouse = self.host.subor_mouse().is_some();
+        // Lot UM6578: the chip's PS/2 or serial mouse moves as the Super NES mouse does.
+        let um6578_mouse = self.host.um6578_ps2().is_some();
         if zapper_ports == [false, false]
             && accessory == crate::emulation::game_ports::Accessory::None
             && !subor_mouse
+            && !um6578_mouse
             && !runner
             && !pachinko
             && button_box.is_none()
@@ -1180,6 +1186,13 @@ impl Running {
                 .and_then(|session| session.core_mut().input_ports_mut()),
         ) {
             ports.set_konami_hyper_shot(Some(buttons));
+        }
+        if um6578_mouse {
+            if let Some(session) = session.as_deref_mut() {
+                let config = bindings.zapper(ZapperSlot::Mouse);
+                let (dx, dy, buttons) = aimer.mouse_motion(config, &frame);
+                session.core_mut().move_um6578_mouse(dx, dy, buttons);
+            }
         }
         if let Some(ports) = session.and_then(|session| session.core_mut().input_ports_mut()) {
             crate::input::accessory_input::drive(accessory, bindings, aimer, &frame, ports);

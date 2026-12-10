@@ -341,6 +341,17 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                 .is_some_and(|crc| zax_gamedb::expansion(crc) == Expansion::KonamiHyperShot)
     }
 
+    /// Whether the game in play is City Patrolman, whose gun the game database names (lot
+    /// UM6578).
+    #[must_use]
+    pub fn expects_city_patrolman(&self) -> bool {
+        self.session.is_some()
+            && self
+                .game_ports
+                .crc
+                .is_some_and(|crc| zax_gamedb::expansion(crc) == Expansion::CityPatrolman)
+    }
+
     /// Whether the game in play is one the game database names a Bandai Hyper Shot for.
     #[must_use]
     pub fn expects_hyper_shot(&self) -> bool {

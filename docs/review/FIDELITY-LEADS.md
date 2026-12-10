@@ -2303,3 +2303,29 @@ and BizHawk (`DatachBarcode.cs`, from Nestopia), read and not copied.
   of the 3 extended rows was pressed. The Subor ROMs' own scans would tell what they expect.
 - **KB4** Subor's mouse: the 24-bit protocol is NintendulatorNRS's only, the 3x8-bit one
   MesenCE's only; neither checked against a cartridge (none in the hackset).
+
+### UM6578 (lot UM6578, mapper 405)
+
+The whole chip follows NintendulatorNRS 2026-11-06 alone (`UM6578.cpp`, `h_UM6578.cpp`); no
+second implementation, no die shot, no hardware capture.
+- **UM1** PPU timing: the 2C02's frame and vblank, NintendulatorNRS's fetch dots (nametable word
+  and pattern at the tile's dot 1, the tile stored at its dot 7); sprites are evaluated and
+  fetched at once on dot 256 (the reference fetches them over 259-319 and evaluates with the
+  2C02's unit, overflow bug included; Zaxnes sets overflow at a 9th sprite, without the bug);
+  the pixel is drawn at x = dot (the 2C02 path draws x = dot - 1).
+- **UM2** The PCM DAC (`$4027`) mixed through the MMC5's PCM table: the reference outputs
+  `pcm << 7` on its own scale; the UM6578's real level against the 2A03's is unmeasured.
+- **UM3** The DMA (`$4048-$404F`) is instantaneous, as in the reference, with a busy flag of one
+  or two CPU cycles a byte (`$4048` D6); the CPU is not halted. Whether the chip stalls the CPU
+  is unknown.
+- **UM4** `$2007` while rendering: no access, the scroll increments as the reference does; the
+  2C02's glitches (read latches, bus conflicts) are not modelled on this chip.
+- **UM5** City Patrolman's reload: NintendulatorNRS gives the gun a second button; Zaxnes
+  makes the trigger pulled with the aim off the screen the reload (the Zapper's "shot off the
+  screen" action), the "on screen" bit then 0. Which the real gun sends is unknown.
+- **UM6** The Bandai Multi Game Player's pad: NintendulatorNRS remaps the standard pad on
+  `$4026` when the game writes `$FF` there and `$F9`/`$FE` to `$4016`; Zaxnes does the same,
+  for the image with the 24C02 (the only one of the database), whatever the header's device.
+- **UM7** The UM6578's PS/2 devices: NintendulatorNRS's timings (1663 cycles a byte, a report
+  every 60 000 cycles, a key scan every 1960) and its subset of commands; a real keyboard or
+  mouse answers more.

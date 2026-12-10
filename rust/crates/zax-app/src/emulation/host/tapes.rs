@@ -21,6 +21,8 @@ pub enum TypingKeyboard {
     Subor,
     /// The Dongda PEC-586 keyboard.
     Pec586,
+    /// Lot UM6578: the UM6578's PS/2 keyboard (PC set-1 scan codes).
+    Um6578,
 }
 
 impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
@@ -68,6 +70,18 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                 Some(TypingKeyboard::Subor)
             }
             Expansion::Pec586Keyboard => Some(TypingKeyboard::Pec586),
+            Expansion::Um6578Keyboard => Some(TypingKeyboard::Um6578),
+            _ => None,
+        }
+    }
+
+    /// Lot UM6578: the UM6578's PS/2 devices of the game in play, if it has some.
+    #[must_use]
+    pub fn um6578_ps2(&self) -> Option<zax_nes::cartridges::mappers::Um6578Ps2> {
+        use zax_nes::cartridges::mappers::Um6578Ps2;
+        match self.keyboard_expansion()? {
+            Expansion::Um6578Mouse => Some(Um6578Ps2::Mouse),
+            Expansion::Um6578Keyboard => Some(Um6578Ps2::KeyboardAndMouse),
             _ => None,
         }
     }
@@ -111,6 +125,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         let kind = self.typing_keyboard();
         let recorder = self.tape_wiring();
         let mouse = self.subor_mouse();
+        let ps2 = self.um6578_ps2();
         let Some(core) = self
             .session
             .as_mut()
@@ -119,6 +134,10 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             return;
         };
         core.plug_keyboard_devices(kind == Some(TypingKeyboard::Family), recorder);
+        core.set_um6578_ps2(ps2);
+        if kind == Some(TypingKeyboard::Um6578) {
+            core.set_um6578_keys(keys);
+        }
         let ports = core.input_ports_mut();
         ports.set_subor_keyboard(kind == Some(TypingKeyboard::Subor));
         ports.set_subor_mouse(mouse);
@@ -130,7 +149,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             Some(TypingKeyboard::Family) => ports.set_family_keys(keys),
             Some(TypingKeyboard::Subor) => ports.set_subor_keys(keys),
             Some(TypingKeyboard::Pec586) => ports.set_serial_keys(keys),
-            None => {}
+            Some(TypingKeyboard::Um6578) | None => {}
         }
     }
 
