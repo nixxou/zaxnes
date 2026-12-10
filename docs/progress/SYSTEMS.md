@@ -1,0 +1,70 @@
+# SYSTEMS — machines, their BIOS and their media (owner request, 2026-12-10)
+
+Owner's points (2026-12-10):
+
+1. One folder per machine: `systems/<id>/bios`, `systems/<id>/tapes`, `systems/<id>/floppies`...
+2. Opening a game that needs a BIOS (a `.fds`): the BIOS is looked for beside the file first, then
+   in the machine's `bios` folder.
+3. The BIOS window asked for earlier, enriched: missing BIOS (expected name, size, MD5), the
+   machine's tapes / floppies, power a machine on and off (cold).
+4. Opening a tape file directly: which machine (mapper) it belongs to is the open question.
+5. Opening an archive whose `.nes` is the BIOS of a supported machine: the archive's tapes and
+   floppies are offered, whatever `systems/` holds.
+
+## The machines
+
+Two families:
+
+- **Cartridge + medium**: the medium or the cartridge is opened like a game; no cold boot of its
+  own. Disk System (`fds`), Study Box (`study-box`), Family BASIC + Data Recorder
+  (`family-basic`), Dongda PEC-586 (`pec586`).
+- **Computers**: the BIOS *is* the machine; it boots with nothing in the drive, and the software
+  is chosen once it runs. Subor SB-2000 (`sb2000`), Yuxing (`yuxing`); later Bit-79 (`bit79`),
+  BBK (`bbk`), Subor SB97 (`sb97`).
+
+| id | BIOS (expected) | media | cold boot |
+| --- | --- | --- | --- |
+| `fds` | `disksys.rom`, 8 KiB | disks `.fds` `.qd` (opened as games) | no |
+| `study-box` | `StudyBox.bin`, 256 KiB | tapes `.studybox` (opened as games) | no |
+| `family-basic` | none: the Family BASIC cartridge is the host | tapes | the cartridge |
+| `pec586` | none: its cartridges are the host | tapes | the cartridge |
+| `sb2000` | `SB-2000 (rev1).nes`, PRG CRC `8D1678BC`, MD5 `7a267b0b91860ca1b3f1cbbb7a9cdc3e` | floppies | yes |
+| `yuxing` | YX-98 `6085FEE8`, YX-D `2B1B969E`, D V8.3 `A70FD0F3`, YX-F v1 `5C6CE13E` / fix `6F17123D`, v2 `2A1E4D89` / fix `1965BE8A` (PRG CRC) | floppies | yes |
+
+A BIOS is recognised by the digest of its **data** (PRG, without the iNES header), never by its
+header: the Yuxing dumps in circulation say mapper 72, and the same data has several headers. A
+recognised `.nes` BIOS gets its machine's header (mapper 169 for the Yuxing) whatever its own says.
+The table carries only digests measured on real dumps (the ones above are the owner's); a BIOS
+without a known digest is listed by name and size only.
+
+## Decisions taken (R0)
+
+- **Search order of a BIOS**: beside the game, then `systems/<id>/bios` (by expected name, or any
+  file there whose digest matches), then the old places (beside the program, `firmware/`) so that
+  no install breaks.
+- **Media folders**: `systems/<id>/tapes`, `systems/<id>/floppies`. The `tapes/` folder of the
+  keyboards lot stays read (its tapes listed after the machine's); `tapes/<machine>` and
+  `floppies/<machine>` of 2026-12-10 move to `systems/` (never released).
+- **Writes to a medium inside an archive** (a floppy the machine wrote to): written as a copy in
+  `systems/<id>/floppies`, which wins over the archive's next time; the archive is never rewritten.
+- **libretro**: the same tree under RetroArch's system folder, `system/zaxnes/<id>/...`.
+
+## Open: opening a tape or a floppy directly (owner's point 4)
+
+A `.tape` (MesenCE's format) and a raw `.ima` carry no machine. Proposal:
+- inside `systems/<id>/tapes|floppies`: the folder says the machine;
+- elsewhere: a floppy is recognised by its content where possible (SB-2000 disks carry
+  `SB-WIN.EXE`/SB-DOS files, Yuxing disks their own), else the player picks the machine;
+- a tape needs its host cartridge as well (Family BASIC must be running and the player types
+  `LOAD`): opening a tape starts the machine's host cartridge from `systems/<id>/bios` and puts the
+  tape in the recorder; without a host, the window says what is missing.
+
+## Steps
+
+1. `systems/` paths, BIOS search order (FDS, Study Box), media folders moved, old places read.
+2. The machine table (`zax-app`), BIOS recognition by data digest, header override.
+3. The Systems window: BIOS state, media lists, insert / eject.
+4. Power on / off (cold) of a computer from its BIOS in `systems/`.
+5. Opening a tape / floppy directly (point 4, once settled).
+6. Archives holding a machine's BIOS and media (point 5).
+7. libretro.
