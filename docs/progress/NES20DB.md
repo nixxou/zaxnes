@@ -58,8 +58,17 @@ to this plan, with the owner, is summarised in `docs/review/MAPPER-NUMBERING.md`
       images), multicart port-2 devices only suggested (`gamedb_expansion_suggested.csv`,
       `PortNote::Suggested`, English and French). zax-ports, zax-gamedb, game_ports tests green;
       libretro checks.
-- [ ] Lot 6: missing submappers.
-  - [x] 268.2-268.11 (commit 0108ff1d) after NRS `mapper268.cpp`, tests `nes20db_tests.rs`.
-  - [x] 4.5 already supported (NRS: board name only).
-  - [ ] 4.6 (FCEUX IRQ at dot 256) deferred: needs a hook in the PPU hot loop, perf to measure.
-  - [ ] 242, 227, 396, 234, 196, 178, 432, 446, 52.14, 200.1, 339, 422, 313, 429, the small ones.
+- [ ] Lot 6: missing submappers (93 pairs left after lots 2 and 4).
+  - [x] Done after NintendulatorNRS, one test each in `tests/nes20db_tests.rs` (45 tests), listed
+        in `data/cartdb_submappers.csv`: 268.2-11, 242.1-3, 227.1-3, 63.1, 200.1, 221.1, 235.1,
+        61.1, 336.1-2, 49.1, 52.13-14, 196.1-3, 313.1-4, 333.1, 47.1, 339.1-4, 399.1, 411.1-2,
+        432.1-4, 340.1, 341.1, 343.1, 352.1, 360.1, 380.2, 396.1-3, 429.1-2, 438.1, 541.1, 40.1,
+        234.1, 116.3, 417.1, 436.1, 447.1-2, 487.1, 178.3, 560.1, 1.7, 1.8.
+  - [x] Already right, listed: 4.5, 83.3, 354.1, 394.1, 452.1, 116.1 (NS8); no distinction in
+        NintendulatorNRS: 24.3, 338.1, 602.3.
+  - [x] Fix found on the way: the Front Fareast board now hears the PPU bus (commit 02b056aa).
+  - [x] Re-merge (commit cc377f18): 19 282 rows; the collections' images of every new pair are
+        frame-identical to the lot 4 build.
+  - [ ] Deep boards still to port: 422.2-7 and 534.1 (CT modes), 446.1-4 (Pixel fusemap),
+        327.1 (A17 mirroring), 4.6, 1.6 (Famicom Network System) — FIDELITY-LEADS NS6, NS9.
+  - [ ] With lot 8's LPC10/ADPCM: 241.1-2, 177.1, 178.2, 163.1 (NS4).
