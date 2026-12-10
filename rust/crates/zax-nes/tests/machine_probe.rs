@@ -1,7 +1,9 @@
 //! Lot MAPPERS-R: runs one image given in `ZAXNES_PROBE_ROM` for `ZAXNES_PROBE_FRAMES` frames
 //! (600 by default), pressing Start now and then, and dumps its screens (palette indices,
 //! 256x240) to `ZAXNES_PROBE_OUT` every 100 frames. For checking a board by eye; ignored without
-//! an image.
+//! an image. `ZAXNES_PROBE_DISK` puts a floppy image in the drive of a computer that has one;
+//! `ZAXNES_PROBE_KEYS`, `first-last:bit,...`, holds Yuxing keyboard key `bit` (row * 8 + column)
+//! over those frames.
 #![allow(clippy::unwrap_used, clippy::expect_used)] // test code
 
 use zax_nes::NesCore;
@@ -25,8 +27,30 @@ fn image_draws() {
     let image = std::fs::read(path).unwrap();
     let loaded = core.load_rom(&image, &format!("{name}.nes"));
     assert!(loaded.success, "{name}: {:?}", loaded.error);
+    if let Ok(disk) = std::env::var("ZAXNES_PROBE_DISK") {
+        let inserted = core.insert_floppy(std::fs::read(disk).unwrap(), false);
+        eprintln!("{name}: disk inserted: {}", inserted.is_ok());
+    }
+    let presses: Vec<(u32, u32, u32)> = std::env::var("ZAXNES_PROBE_KEYS")
+        .unwrap_or_default()
+        .split(',')
+        .filter_map(|press| {
+            let (frames, bit) = press.split_once(':')?;
+            let (first, last) = frames.split_once('-')?;
+            Some((first.parse().ok()?, last.parse().ok()?, bit.parse().ok()?))
+        })
+        .collect();
     for frame in 0..frames {
-        let input = if frame % 120 >= 110 { 0x08 } else { 0 };
+        let input = if presses.is_empty() && frame % 120 >= 110 {
+            0x08
+        } else {
+            0
+        };
+        let keys = presses
+            .iter()
+            .filter(|(first, last, _)| (*first..=*last).contains(&frame))
+            .fold(0u128, |keys, (_, _, bit)| keys | (1 << bit));
+        core.set_yuxing_keys(keys);
         core.run_frame(input);
         if frame % 60 == 0 {
             let ppu = core.bus().ppu();
