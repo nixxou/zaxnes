@@ -181,37 +181,32 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         }
     }
 
-    /// The folder of the tapes.
+    /// The folder of the tapes of the game in play's machine: `tapes/family` (the Family BASIC
+    /// Data Recorder and the games that save on tape alone) or `tapes/pec586`; the `tapes` folder
+    /// itself when the game has no tape player. A tape of one machine means nothing to another,
+    /// so each keeps its own.
     #[must_use]
     pub fn tapes_folder(&self) -> PathBuf {
-        self.paths.root.join("tapes")
+        let root = self.paths.root.join("tapes");
+        match self.tape_wiring() {
+            Some(zax_nes::input::TapeWiring::Family) => root.join("family"),
+            Some(zax_nes::input::TapeWiring::Pec586) => root.join("pec586"),
+            Some(zax_nes::input::TapeWiring::Bit79) => root.join("bit79"),
+            None => root,
+        }
     }
 
-    /// The tapes of the folder, the newest first.
+    /// The tapes of the machine's folder, the newest first, then those left in the `tapes` folder
+    /// itself by the builds before the folders were split (2026-12-10), the newest first.
     #[must_use]
     pub fn tape_files(&self) -> Vec<PathBuf> {
-        let mut files: Vec<(std::time::SystemTime, PathBuf)> =
-            std::fs::read_dir(self.tapes_folder())
-                .map(|entries| {
-                    entries
-                        .filter_map(Result::ok)
-                        .map(|entry| entry.path())
-                        .filter(|path| {
-                            path.extension().is_some_and(|extension| {
-                                extension.eq_ignore_ascii_case(TAPE_EXTENSION)
-                            })
-                        })
-                        .map(|path| {
-                            let modified = std::fs::metadata(&path)
-                                .and_then(|metadata| metadata.modified())
-                                .unwrap_or(std::time::UNIX_EPOCH);
-                            (modified, path)
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
-        files.sort_by(|a, b| b.0.cmp(&a.0));
-        files.into_iter().map(|(_, path)| path).collect()
+        let own = self.tapes_folder();
+        let legacy = self.paths.root.join("tapes");
+        let mut files = tapes_in(&own);
+        if own != legacy {
+            files.extend(tapes_in(&legacy));
+        }
+        files
     }
 
     /// What the Data Recorder does, none without one.
@@ -292,4 +287,28 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         write_atomic(&path, &samples).map_err(|error| error.to_string())?;
         Ok(Some(path))
     }
+}
+
+/// The tapes of `folder`, the newest first.
+fn tapes_in(folder: &std::path::Path) -> Vec<PathBuf> {
+    let mut files: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(folder)
+        .map(|entries| {
+            entries
+                .filter_map(Result::ok)
+                .map(|entry| entry.path())
+                .filter(|path| {
+                    path.extension()
+                        .is_some_and(|extension| extension.eq_ignore_ascii_case(TAPE_EXTENSION))
+                })
+                .map(|path| {
+                    let modified = std::fs::metadata(&path)
+                        .and_then(|metadata| metadata.modified())
+                        .unwrap_or(std::time::UNIX_EPOCH);
+                    (modified, path)
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    files.sort_by(|a, b| b.0.cmp(&a.0));
+    files.into_iter().map(|(_, path)| path).collect()
 }

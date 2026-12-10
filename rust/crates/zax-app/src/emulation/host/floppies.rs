@@ -1,6 +1,7 @@
 //! Lots SB2000 and MAPPERS-R: the floppy drive of the computers that have one (the SB-2000,
-//! mapper 602; the Yuxing computers, mapper 169). Raw 3.5" images (`.ima`, `.img`) live in the
-//! `floppies` folder beside the tapes; the disk in the drive is written back to its file when it
+//! mapper 602; the Yuxing computers, mapper 169). Raw 3.5" images (`.ima`, `.img`) live in a
+//! folder per machine, `floppies/sb2000` and `floppies/yuxing`, since one machine's software does
+//! not run on the other; the disk in the drive is written back to its file when it
 //! comes out (ejected, or another disk put in) if the machine wrote to it.
 
 use std::path::{Path, PathBuf};
@@ -21,10 +22,22 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             .is_some_and(zax_nes::NesCore::has_floppy_drive)
     }
 
-    /// The folder of the floppy images.
+    /// The folder of the floppy images of the game in play's machine: `floppies/sb2000`,
+    /// `floppies/yuxing`, or the `floppies` folder itself for a game without a drive.
     #[must_use]
     pub fn floppies_folder(&self) -> PathBuf {
-        self.paths.root.join("floppies")
+        let root = self.paths.root.join("floppies");
+        let core = self
+            .session
+            .as_ref()
+            .and_then(|session| session.core().zaxnes());
+        if core.is_some_and(zax_nes::NesCore::is_sb2000) {
+            root.join("sb2000")
+        } else if core.is_some_and(zax_nes::NesCore::has_yuxing_keyboard) {
+            root.join("yuxing")
+        } else {
+            root
+        }
     }
 
     /// The floppy images of the folder, by name.
