@@ -89,3 +89,48 @@ fn um6578_images_draw() {
         }
     }
 }
+
+/// Lot SB2000: boots the SB-2000's BIOS image given in `ZAXNES_SB2000` with the disk image of
+/// `ZAXNES_SB2000_DISK` (if set) in drive A, and dumps its screens to `ZAXNES_UM6578_OUT`.
+#[test]
+#[ignore = "needs the SB-2000's BIOS"]
+fn sb2000_boots() {
+    let (Ok(rom), Ok(out)) = (
+        std::env::var("ZAXNES_SB2000"),
+        std::env::var("ZAXNES_UM6578_OUT"),
+    ) else {
+        return;
+    };
+    let frames: u32 = std::env::var("ZAXNES_UM6578_FRAMES")
+        .ok()
+        .and_then(|f| f.parse().ok())
+        .unwrap_or(600);
+    let mut core = NesCore::new();
+    let loaded = core.load_rom(&std::fs::read(&rom).unwrap(), "SB-2000.nes");
+    assert!(loaded.success, "{:?}", loaded.error);
+    assert!(core.has_floppy_drive());
+    if let Ok(disk) = std::env::var("ZAXNES_SB2000_DISK") {
+        assert!(core
+            .insert_floppy(std::fs::read(disk).unwrap(), false)
+            .is_ok());
+    }
+    for frame in 0..frames {
+        let input = if frame % 120 >= 110 { 0x08 } else { 0 };
+        core.run_frame(input);
+        if frame % 60 == 0 {
+            let ppu = core.bus().ppu();
+            eprintln!(
+                "sb2000 f{frame} pc={:04X} ctrl={:02X} mask={:02X} mode={:02X}",
+                core.cpu().pc,
+                ppu.control(),
+                ppu.mask(),
+                ppu.um6578_mode_and_palette().map_or(0xEE, |m| m.0),
+            );
+        }
+        if frame % 100 == 99 {
+            let mut picture = Vec::new();
+            core.pixel_frame_indices_into(&mut picture);
+            std::fs::write(format!("{out}/sb2000-{frame}.bin"), &picture).unwrap();
+        }
+    }
+}

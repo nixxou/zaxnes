@@ -728,6 +728,59 @@ impl NesCore {
         }
     }
 
+    /// Lot SB2000: puts a raw 3.5" disk image in the SB-2000's drive A; false when the game is not
+    /// on an SB-2000 or the image has no PC disk's size. The disk already there comes out and
+    /// is returned, with the machine's writes.
+    #[cfg(feature = "board-405")]
+    pub fn insert_floppy(
+        &mut self,
+        image: Vec<u8>,
+        write_protected: bool,
+    ) -> Result<Option<crate::cartridges::mappers::FloppyDisk>, Vec<u8>> {
+        let Some(disk) =
+            crate::cartridges::mappers::FloppyDisk::new(image.clone(), write_protected)
+        else {
+            return Err(image);
+        };
+        match self.um6578_board().and_then(|board| board.fdc_mut()) {
+            Some(fdc) => Ok(fdc.insert(0, disk)),
+            None => Err(image),
+        }
+    }
+
+    /// Lot SB2000: takes the disk out of the SB-2000's drive A, with the machine's writes.
+    #[cfg(feature = "board-405")]
+    pub fn eject_floppy(&mut self) -> Option<crate::cartridges::mappers::FloppyDisk> {
+        self.um6578_board()?.fdc_mut()?.eject(0)
+    }
+
+    /// Lot SB2000: the disk in the SB-2000's drive A.
+    #[cfg(feature = "board-405")]
+    #[must_use]
+    pub fn floppy(&self) -> Option<&crate::cartridges::mappers::FloppyDisk> {
+        match self.bus.cartridge()?.board() {
+            crate::cartridges::Board::IrqBoard(crate::cartridges::mappers::IrqBoard::Um6578(
+                board,
+            )) => board.fdc()?.disk(0),
+            _ => None,
+        }
+    }
+
+    /// Lot SB2000: the SB-2000's disk, to mark it saved.
+    #[cfg(feature = "board-405")]
+    pub fn floppy_mut(&mut self) -> Option<&mut crate::cartridges::mappers::FloppyDisk> {
+        self.um6578_board()?.fdc_mut()?.disk_mut(0)
+    }
+
+    /// Whether the game runs on an SB-2000, whose drive takes disks.
+    #[cfg(feature = "board-405")]
+    #[must_use]
+    pub fn has_floppy_drive(&self) -> bool {
+        self.bus
+            .cartridge()
+            .is_some_and(|cartridge| cartridge.mapper_number() == 602)
+    }
+
     /// Plugs the UM6578's PS/2 mouse, or its PS/2 keyboard and serial mouse, or takes them
     /// away (lot UM6578); nothing for a game on another chip.
     #[cfg(feature = "board-405")]

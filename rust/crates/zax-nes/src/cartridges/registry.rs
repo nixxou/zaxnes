@@ -1014,6 +1014,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     600,
     #[cfg(feature = "board-405")]
     601,
+    #[cfg(feature = "board-405")]
+    602,
     #[cfg(feature = "board-682")]
     682,
 ];
@@ -1249,8 +1251,14 @@ pub(crate) fn board_memory_sizes(mapper: i32, header: &InesHeader) -> BoardMemor
         // Lot UM6578: the chip's PPU sees 32 KiB of the cartridge's CHR-RAM at its `$8000-$FFFF`
         // (NintendulatorNRS `syncCHR`, four 8 KiB banks), whatever the header says.
         #[cfg(feature = "board-405")]
-        405 | 600 | 601 => BoardMemorySizes {
-            chr_ram: Some(super::mappers::um6578::CHR_RAM_SIZE),
+        405 | 600 | 601 | 602 => BoardMemorySizes {
+            // The SB-2000 moves the window by 32 KiB (`$4300`): its CHR-RAM is the header's, at
+            // least 32 KiB (lot SB2000).
+            chr_ram: Some(if mapper == 602 {
+                header.chr_ram_size.max(super::mappers::um6578::CHR_RAM_SIZE)
+            } else {
+                super::mappers::um6578::CHR_RAM_SIZE
+            }),
             // The Bandai pad game's 24C02: 256 bytes of NVRAM and no work RAM (byte 10 `$20`),
             // which the header's 8 KiB minimum would otherwise hide (`mapper405.cpp`).
             prg_ram: (header.byte10 == 0x20).then_some(0x100),
@@ -2696,7 +2704,7 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         #[cfg(feature = "board-303")]
         303 => Board::IrqBoard(IrqBoard::Kaiser7017(Box::new(Kaiser7017::new(memory)))),
         #[cfg(feature = "board-405")]
-        405 | 600 | 601 => Board::IrqBoard(IrqBoard::Um6578(Box::new(Um6578::new(memory, mapper)))),
+        405 | 600 | 601 | 602 => Board::IrqBoard(IrqBoard::Um6578(Box::new(Um6578::new(memory, mapper)))),
         #[cfg(feature = "board-530")]
         530 => Board::IrqBoard(IrqBoard::Ax5705(Box::new(Ax5705::new(memory)))),
         #[cfg(feature = "board-529")]

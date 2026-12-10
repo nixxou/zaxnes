@@ -16,9 +16,15 @@
 //!   cartridge's, kept here because it decodes like a board register;
 //! * 32 KiB of CHR-RAM, seen by the chip's PPU at `$8000-$FFFF` of its 16-bit space.
 //!
+//! Mapper 602 is Subor's SB-2000 computer (lot SB2000, `mapper602.cpp`): the same chip with 512
+//! KiB of DRAM behind the ROM (a PRG bank with D7 set, read and written), a CHR bank register at
+//! `$4300` (the PPU's 32 KiB window moves by 32 KiB), a floppy controller at `$4200-$4207`
+//! (`fdc.rs`, IRQ `$4033` D3) and an LPC10 speech chip at `$4302`.
+//!
 //! Mappers 600 and 601 are the same chip with one more PRG line, A20 (`mapper600.cpp`,
 //! `mapper601.cpp`): 600 takes it from `$4016` D1, 601 from `$4026` D7; the DMA's ROM page
 //! follows the same line (`APU_UM6578::IntWrite`, page bit 5).
+use super::fdc::Fdc;
 use super::um6578_ps2::{Ps2Port, Um6578Ps2};
 use super::{Eeprom24C0X, EepromKind, Mapper};
 use crate::cartridges::CartridgeMemory;
@@ -60,7 +66,23 @@ pub struct Um6578 {
     pad: u8,
     /// The PS/2 mouse, or the PS/2 keyboard and serial mouse (`um6578_ps2`), when plugged.
     ps2: Option<Box<Ps2Port>>,
+    /// The SB-2000's machine (mapper 602): its DRAM, CHR bank and floppy controller.
+    sb2000: Option<Box<Sb2000>>,
 }
+
+/// The SB-2000's own hardware beside the chip (lot SB2000).
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Sb2000 {
+    dram: Vec<u8>,
+    chr: u8,
+    fdc: Fdc,
+}
+
+/// The SB-2000's DRAM.
+const SB2000_DRAM: usize = 0x8_0000;
+
+/// The floppy controller's IRQ bit of `$4033`.
+const IRQ_FDC: u8 = 0x08;
 
 impl Um6578 {
     pub(crate) fn new(memory: &CartridgeMemory, mapper: i32) -> Self {
@@ -83,6 +105,13 @@ impl Um6578 {
                 .then(|| Eeprom24C0X::new_driving_on_fall(EepromKind::X24C02)),
             pad: 0,
             ps2: None,
+            sb2000: (mapper == 602).then(|| {
+                Box::new(Sb2000 {
+                    dram: vec![0; SB2000_DRAM],
+                    chr: 0,
+                    fdc: Fdc::new(),
+                })
+            }),
         };
         board.power_registers();
         board
@@ -156,6 +185,23 @@ impl Um6578 {
         } else {
             0
         }
+    }
+
+    /// Where the PPU's `$8000-$FFFF` starts in the CHR-RAM: 0, or the SB-2000's bank.
+    pub(crate) fn chr_base(&self) -> usize {
+        self.sb2000
+            .as_deref()
+            .map_or(0, |machine| usize::from(machine.chr) * 0x8000)
+    }
+
+    /// The SB-2000's floppy controller (lot SB2000), for the host's disks.
+    pub(crate) fn fdc_mut(&mut self) -> Option<&mut Fdc> {
+        self.sb2000.as_deref_mut().map(|machine| &mut machine.fdc)
+    }
+
+    /// The SB-2000's floppy controller.
+    pub(crate) fn fdc(&self) -> Option<&Fdc> {
+        self.sb2000.as_deref().map(|machine| &machine.fdc)
     }
 
     /// Plugs the PS/2 devices, or takes them away (lot UM6578).
@@ -272,6 +318,12 @@ impl Mapper for Um6578 {
                 port.save(writer);
             }
         }
+        // The SB-2000's DRAM, CHR bank and controller; the disks are the host's.
+        if let Some(machine) = self.sb2000.as_deref() {
+            writer.write_raw(&machine.dram);
+            writer.write_u8(machine.chr);
+            machine.fdc.save(writer);
+        }
     }
 
     fn load_registers(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
@@ -308,6 +360,11 @@ impl Mapper for Um6578 {
                 self.ps2 = Some(Box::new(port));
             }
         }
+        if let Some(machine) = self.sb2000.as_deref_mut() {
+            reader.read_into(&mut machine.dram)?;
+            machine.chr = reader.read_u8()?;
+            machine.fdc.load(reader)?;
+        }
         Ok(())
     }
 
@@ -318,6 +375,10 @@ impl Mapper for Um6578 {
         }
         if let Some(port) = self.ps2.as_deref_mut() {
             port.reset();
+        }
+        if let Some(machine) = self.sb2000.as_deref_mut() {
+            machine.chr = 0;
+            machine.fdc.reset();
         }
     }
 
@@ -343,11 +404,27 @@ impl Mapper for Um6578 {
             return None;
         }
         let bank = usize::from(self.prg[usize::from((address >> 12) & 7)]) | self.outer_bank();
+        if let Some(machine) = self.sb2000.as_deref() {
+            if bank & 0x80 != 0 {
+                let at = (bank & 0x7F) * 0x1000 + usize::from(address & 0x0FFF);
+                return machine.dram.get(at).copied();
+            }
+        }
         rom.get((bank * 0x1000 + usize::from(address & 0x0FFF)) % rom.len())
             .copied()
     }
 
+    fn cpu_read_override(&mut self, memory: &CartridgeMemory, address: u16) -> Option<Option<u8>> {
+        if let (Some(machine), 0x4200..=0x4207) = (self.sb2000.as_deref_mut(), address) {
+            return Some(Some(machine.fdc.read(address)));
+        }
+        self.cpu_peek_override(memory, address)
+    }
+
     fn cpu_peek_override(&self, _memory: &CartridgeMemory, address: u16) -> Option<Option<u8>> {
+        if let (Some(machine), 0x4200..=0x4207) = (self.sb2000.as_deref(), address) {
+            return Some(Some(machine.fdc.peek(address)));
+        }
         (address < 0x6000).then(|| self.register(address))
     }
 
@@ -386,11 +463,38 @@ impl Mapper for Um6578 {
             }
             0x4040..=0x4047 => self.prg[usize::from(address & 7)] = value,
             0x5000..=0x57FF => self.extra_ram[usize::from(address & 0x07FF)] = value,
+            0x4200..=0x4207 => {
+                if let Some(machine) = self.sb2000.as_deref_mut() {
+                    machine.fdc.write(address, value);
+                }
+            }
+            0x4300 => {
+                if let Some(machine) = self.sb2000.as_deref_mut() {
+                    machine.chr = value;
+                }
+            }
+            0x8000..=0xFFFF => {
+                let bank = usize::from(self.prg[usize::from((address >> 12) & 7)]);
+                if let (Some(machine), true) = (self.sb2000.as_deref_mut(), bank & 0x80 != 0) {
+                    let at = (bank & 0x7F) * 0x1000 + usize::from(address & 0x0FFF);
+                    if let Some(byte) = machine.dram.get_mut(at) {
+                        *byte = value;
+                    }
+                }
+            }
             _ => {}
         }
     }
 
     fn on_cpu_cycle(&mut self, _memory: &mut CartridgeMemory) {
+        if let Some(machine) = self.sb2000.as_deref_mut() {
+            machine.fdc.cycle();
+            if machine.fdc.irq() {
+                self.irq_status |= IRQ_FDC;
+            } else {
+                self.irq_status &= !IRQ_FDC;
+            }
+        }
         if let Some(port) = self.ps2.as_deref_mut() {
             self.irq_status |= port.cycle();
         }

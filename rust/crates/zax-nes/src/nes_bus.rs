@@ -563,7 +563,7 @@ impl NesBus {
         self.attach_um6578(
             cartridge
                 .as_ref()
-                .is_some_and(|cartridge| matches!(cartridge.mapper_number(), 405 | 600 | 601)),
+                .is_some_and(|cartridge| matches!(cartridge.mapper_number(), 405 | 600 | 601 | 602)),
         );
         self.cartridge = cartridge;
     }

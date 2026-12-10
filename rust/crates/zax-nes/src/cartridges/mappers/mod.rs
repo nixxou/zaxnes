@@ -200,6 +200,8 @@ mod taito_x1005;
 #[cfg(feature = "board-taito-x1")]
 mod taito_x1017;
 #[cfg(feature = "board-405")]
+pub(crate) mod fdc;
+#[cfg(feature = "board-405")]
 pub(crate) mod um6578;
 #[cfg(feature = "board-405")]
 pub(crate) mod um6578_ps2;
@@ -402,6 +404,8 @@ pub use taito_tc0690::TaitoTc0690;
 pub use taito_x1005::TaitoX1005;
 #[cfg(feature = "board-taito-x1")]
 pub use taito_x1017::TaitoX1017;
+#[cfg(feature = "board-405")]
+pub use fdc::{Fdc, FloppyDisk};
 #[cfg(feature = "board-405")]
 pub use um6578::Um6578;
 #[cfg(feature = "board-405")]

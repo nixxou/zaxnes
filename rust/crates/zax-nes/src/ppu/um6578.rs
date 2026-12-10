@@ -189,7 +189,7 @@ impl Ppu2C02 {
                 if chr.is_empty() {
                     0
                 } else {
-                    chr[usize::from(address & 0x7FFF) % chr.len()]
+                    chr[(cartridge.um6578_chr_base() + usize::from(address & 0x7FFF)) % chr.len()]
                 }
             }),
             // `PPU::OpenBus`: nothing drives the bus there.
@@ -212,9 +212,10 @@ impl Ppu2C02 {
             0x2000..=0x27FF => state.nametables[usize::from(address & 0x07FF)] = value,
             0x8000..=0xFFFF => {
                 if let Some(cartridge) = cartridge {
+                    let base = cartridge.um6578_chr_base();
                     let chr = cartridge.chr_ram_mut();
                     if !chr.is_empty() {
-                        let at = usize::from(address & 0x7FFF) % chr.len();
+                        let at = (base + usize::from(address & 0x7FFF)) % chr.len();
                         chr[at] = value;
                     }
                 }

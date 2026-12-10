@@ -636,6 +636,7 @@ const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
             | 405
             | 600
             | 601
+            | 602
             // MAPPERS-N: mapper 530's VRC4 IRQ (puNES `mapper_530.c`, `EXTCL_CPU_EVERY_CYCLE`).
             | 530
             // MAPPERS-N: mapper 529's VRC4 IRQ (puNES `mapper_529.c`, `EXTCL_CPU_EVERY_CYCLE`).
@@ -1584,6 +1585,16 @@ impl Cartridge {
     /// own `$8000-$FFFF` without going through the board.
     pub(crate) fn chr_ram_mut(&mut self) -> &mut [u8] {
         self.memory.chr_ram_mut()
+    }
+
+    /// Where the UM6578 PPU's `$8000-$FFFF` starts in the CHR-RAM (the SB-2000's bank, lot
+    /// SB2000); 0 for every other board.
+    pub(crate) fn um6578_chr_base(&self) -> usize {
+        #[cfg(feature = "board-405")]
+        if let Board::IrqBoard(mappers::IrqBoard::Um6578(board)) = &self.board {
+            return board.chr_base();
+        }
+        0
     }
 
     /// The board, for a kind's own accessor ([`BoardKind::um6578`]).
