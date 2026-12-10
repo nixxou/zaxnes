@@ -405,8 +405,8 @@ fn mappers_n_106_maps_its_sixteen_ports() {
     assert_eq!(0x21, core.chr_windows()[4]);
 }
 
-/// `FrontFareast.h`: format 6 powers on with 16 KiB pages 0 and 7, and a `$8000` write in alt
-/// mode banks PRG from the high six bits and CHR from the low two.
+/// NintendulatorNRS `mapper006.cpp`, mode 1 (an iNES 1.0 6, lot NES20DB step 2): 16 KiB pages
+/// 0 and 7 at power-on, and a `$8000` write banks PRG from D2-D5 and CHR from D0-D1.
 #[cfg(feature = "board-6")]
 #[test]
 fn mappers_n_6_banks_from_one_port() {
@@ -417,7 +417,8 @@ fn mappers_n_6_banks_from_one_port() {
     assert_eq!(16, core.chr_windows()[0]);
 }
 
-/// `FrontFareast.h`: format 17's ports at `$4504-$4517`, and the shared 16-bit IRQ counter.
+/// `mapper006.cpp`, the Super Magic Card (17): the 8 KiB pages at `$4504-$4507`, the 1 KiB banks
+/// at `$4510-$451B`, and the 16-bit IRQ counter of `$4502`/`$4503`.
 #[cfg(feature = "board-17")]
 #[test]
 fn mappers_n_17_ports_and_irq() {
@@ -433,6 +434,38 @@ fn mappers_n_17_ports_and_irq() {
         core.bus_mut().tick();
     }
     assert!(core.cartridge().unwrap().irq_asserted());
+}
+
+/// NES20DB step 2: a NES 2.0 6.2 starts in the 1M copier's mode 2, UNROM: the latch's low
+/// nibble at `$8000`, the last 16 KiB page (15) fixed — the page *Ankoku Shinwa* boots from.
+#[cfg(feature = "board-6")]
+#[test]
+fn nes20db_6_2_is_unrom() {
+    let mut core = MapperRom::new(6).prg(32).chr(0).submapper(2).load();
+    assert_eq!([0, 1, 30, 31], core.prg_windows());
+    core.mapper_write(0x8000, 5);
+    assert_eq!([10, 11, 30, 31], core.prg_windows());
+}
+
+/// NES20DB step 2: mapper 8 is 6.4, 32 KiB pages from D4-D5 and CHR from D0-D1.
+#[cfg(feature = "board-8")]
+#[test]
+fn nes20db_8_is_mode_4() {
+    let mut core = MapperRom::new(8).prg(16).chr(32).load();
+    core.mapper_write(0x8000, 0x12);
+    assert_eq!([4, 5, 6, 7], core.prg_windows());
+    assert_eq!(16, core.chr_windows()[0]);
+}
+
+/// NES20DB step 2: `$42FC-$42FF` changes the 1M mode itself (D5-D7), not only the mirroring:
+/// mode 3 fixes page 15 at `$8000` and banks `$C000`.
+#[cfg(feature = "board-6")]
+#[test]
+fn nes20db_6_mode_register() {
+    let mut core = MapperRom::new(6).prg(32).chr(0).load();
+    core.mapper_write(0x42FE, 3 << 5);
+    core.mapper_write(0x8000, 4);
+    assert_eq!([30, 31, 8, 9], core.prg_windows());
 }
 
 /// `Fk23C.h`: `$5000`/`$5001` give the PRG mode and outer bank; `$A001` bit 5 banks 32 KiB of

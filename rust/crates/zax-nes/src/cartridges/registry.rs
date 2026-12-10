@@ -128,6 +128,8 @@ use super::mappers::{ChipSwitch, ChipSwitchKind};
 use super::mappers::{ChrWindowBoard, ChrWindowKind};
 #[cfg(feature = "board-fine-rom")]
 use super::mappers::{FineRom, FineRomKind};
+#[cfg(feature = "board-ffe")]
+use super::mappers::FrontFareast;
 #[cfg(feature = "board-irq-latch")]
 use super::mappers::{IrqLatch, IrqLatchKind};
 #[cfg(feature = "board-irq-p")]
@@ -1431,7 +1433,7 @@ pub(crate) fn board_memory_sizes(mapper: i32, header: &InesHeader) -> BoardMemor
         // 4 KiB, which is mapper 77's arm's reading of the same shape.
         // MAPPERS-N: the Front Fareast formats give a CHR-RAM image 32 KiB (Mesen2
         // `FrontFareast.h:12`, `GetChrRamSize() { return 0x8000; }`).
-        #[cfg(feature = "board-irq-latch")]
+        #[cfg(feature = "board-ffe")]
         6 | 8 | 17 if header.chr_rom_size == 0 => BoardMemorySizes {
             chr_ram: Some(0x8000),
             ..BoardMemorySizes::default()
@@ -3066,21 +3068,13 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
             memory,
             IrqLatchKind::of(mapper)?,
         )))),
+        // Lot NES20DB step 2: the Front Fareast copiers' formats, one board.
         #[cfg(feature = "board-6")]
-        6 => Board::IrqBoard(IrqBoard::IrqLatch(Box::new(IrqLatch::new(
-            memory,
-            IrqLatchKind::of(mapper)?,
-        )))),
+        6 => Board::IrqBoard(IrqBoard::FrontFareast(Box::new(FrontFareast::new(memory, 6)))),
         #[cfg(feature = "board-8")]
-        8 => Board::IrqBoard(IrqBoard::IrqLatch(Box::new(IrqLatch::new(
-            memory,
-            IrqLatchKind::of(mapper)?,
-        )))),
+        8 => Board::IrqBoard(IrqBoard::FrontFareast(Box::new(FrontFareast::new(memory, 8)))),
         #[cfg(feature = "board-17")]
-        17 => Board::IrqBoard(IrqBoard::IrqLatch(Box::new(IrqLatch::new(
-            memory,
-            IrqLatchKind::of(mapper)?,
-        )))),
+        17 => Board::IrqBoard(IrqBoard::FrontFareast(Box::new(FrontFareast::new(memory, 17)))),
         #[cfg(feature = "board-176")]
         176 => Board::IrqBoard(IrqBoard::Fk23c(Box::new(Fk23c::new(memory)))),
         #[cfg(feature = "board-39")]
@@ -3223,6 +3217,13 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
             memory,
             MultiPKind::of(mapper)?,
         ))),
+        // Lot NES20DB step 1: the number's meaning follows the header's age. nesdev and the NES
+        // 2.0 header database give 122 to the JY043 board; an iNES 1.0 122 keeps the Sunsoft-1
+        // wiring puNES and older emulators read there (`docs/review/MAPPER-NUMBERING.md`).
+        #[cfg(feature = "board-122")]
+        122 if memory.rom().header().is_nes20 => Board::DecodeBoard(DecodeBoard::LatchMulti(
+            LatchMulti::new(memory, LatchKind::Jy043),
+        )),
         #[cfg(feature = "board-122")]
         122 => Board::DecodeBoard(DecodeBoard::MultiP(MultiP::new(
             memory,

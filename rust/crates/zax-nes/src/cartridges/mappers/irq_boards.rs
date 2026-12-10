@@ -12,6 +12,8 @@ use super::Drip;
 use super::Fk23c;
 #[cfg(feature = "board-huang1")]
 use super::Huang1;
+#[cfg(feature = "board-ffe")]
+use super::FrontFareast;
 #[cfg(feature = "board-irq-latch")]
 use super::IrqLatch;
 #[cfg(feature = "board-irq-p")]
@@ -419,6 +421,9 @@ pub enum IrqBoard {
     /// MAPPERS-N).
     #[cfg(feature = "board-irq-latch")]
     IrqLatch(Box<IrqLatch>),
+    /// Mappers 6, 8 and 17, the Front Fareast copiers' formats (lot NES20DB step 2).
+    #[cfg(feature = "board-ffe")]
+    FrontFareast(Box<FrontFareast>),
     /// Mapper 176, the FK23C (lot MAPPERS-N).
     #[cfg(feature = "board-176")]
     Fk23c(Box<Fk23c>),
@@ -506,6 +511,8 @@ macro_rules! inner {
             IrqBoard::Waixing253($b) => $body,
             #[cfg(feature = "board-irq-latch")]
             IrqBoard::IrqLatch($b) => $body,
+            #[cfg(feature = "board-ffe")]
+            IrqBoard::FrontFareast($b) => $body,
             #[cfg(feature = "board-176")]
             IrqBoard::Fk23c($b) => $body,
         }
@@ -696,6 +703,7 @@ impl Mapper for IrqBoard {
         feature = "board-irq-latch",
         feature = "board-176",
         feature = "board-682",
+        feature = "board-ffe"
     ))]
     fn intercept_cpu_write(
         &mut self,
@@ -727,7 +735,8 @@ impl Mapper for IrqBoard {
         feature = "board-irq-p",
         feature = "board-chip-switch",
         feature = "board-mmc3-p",
-        feature = "board-vrc-p"
+        feature = "board-vrc-p",
+        feature = "board-ffe"
     ))]
     #[inline(never)]
     fn nametable_page(&self, table: i32) -> i32 {
@@ -764,7 +773,8 @@ impl Mapper for IrqBoard {
         feature = "board-jy-asic",
         feature = "board-512",
         feature = "board-560",
-        feature = "board-547"
+        feature = "board-547",
+        feature = "board-ffe"
     ))]
     fn read_nametable(&self, memory: &CartridgeMemory, address: u16) -> u8 {
         inner!(self, b => b.read_nametable(memory, address))
@@ -804,7 +814,8 @@ impl Mapper for IrqBoard {
         feature = "board-mmc3-p",
         feature = "board-irq-latch",
         feature = "board-176",
-        feature = "board-irq-p"
+        feature = "board-irq-p",
+        feature = "board-ffe"
     ))]
     fn try_read_prg(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
         inner!(self, b => b.try_read_prg(memory, address))
@@ -942,7 +953,8 @@ impl Mapper for IrqBoard {
         feature = "board-682",
         feature = "board-512",
         feature = "board-560",
-        feature = "board-547"
+        feature = "board-547",
+        feature = "board-ffe"
     ))]
     fn write_nametable(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
         inner!(self, b => b.write_nametable(memory, address, value));
