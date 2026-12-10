@@ -188,6 +188,9 @@ pub struct Mmc3Clone {
     index: u8,
     /// Whether the cartridge has CHR-RAM rather than CHR-ROM (mappers 45 and 245 read it).
     chr_ram: bool,
+    /// The NES 2.0 submapper, 0 on an iNES 1.0 header (lot NES20DB step 6: 49, 52, 196, 313,
+    /// 333).
+    sub: u8,
 }
 
 impl Mmc3Clone {
@@ -199,7 +202,22 @@ impl Mmc3Clone {
             outer: [0; 4],
             index: 0,
             chr_ram: memory.rom().chr_rom().is_empty(),
+            sub: u8::try_from(memory.rom().header().submapper).unwrap_or(0),
         }
+    }
+
+    /// The CHR-RAM offset of a mapper-52 submapper 13/14 access while its register selects the
+    /// 8 KiB of CHR-RAM beside the ROM (`mapper052.cpp`), `None` otherwise.
+    fn ram_52(&self, memory: &CartridgeMemory, address: u16) -> Option<usize> {
+        let len = memory.chr_ram().len();
+        let r = self.outer[0];
+        let on = match self.sub {
+            13 => r & 0x03 == 0x03,
+            14 => r & 0x20 != 0,
+            _ => false,
+        };
+        (self.kind == Mmc3CloneKind::M52 && on && len != 0)
+            .then(|| usize::from(address & 0x1FFF) % len)
     }
 
     /// `MMC3_165.h:38-49` (`NotifyVramAddressChange`): a fetch of `$0FD8-$0FDF` or `$0FE8-$0FEF`
@@ -342,8 +360,18 @@ impl Mmc3Clone {
             Mmc3CloneKind::M224 | Mmc3CloneKind::M513 => (page & 0x3F) | (i32::from(r[0]) << 6),
             // `MMC3_Bmc411120C.h:19-25`, DIP switch 0: `$xx` bits 0-1 are PRG A17-A18.
             Mmc3CloneKind::M287 => (page & 0x0F) | ((i32::from(r[0]) & 0x03) << 4),
-            // `ResetTxrom.h:22-26`: the reset counter is PRG A17-A18.
-            Mmc3CloneKind::M313 => (i32::from(r[0]) << 4) | (page & 0x0F),
+            // `ResetTxrom.h:22-26`: the reset counter is PRG A17-A18. Submappers 1-4:
+            // NintendulatorNRS `mapper313.cpp`, 256 KiB PRG blocks (1, 3) and submapper 4's
+            // 256 KiB first game (lot NES20DB step 6).
+            Mmc3CloneKind::M313 => {
+                let reg = i32::from(r[0]);
+                match self.sub {
+                    1 | 3 => (reg << 5) | (page & 0x1F),
+                    4 if reg == 0 => page & 0x1F,
+                    4 => ((reg + 1) << 4) | (page & 0x0F),
+                    _ => (reg << 4) | (page & 0x0F),
+                }
+            }
             // `MMC3_MaliSB.h:13-16`: PRG A15 and A16 swapped.
             Mmc3CloneKind::M325 => (page & 0x03) | ((page & 0x08) >> 1) | ((page & 0x04) << 1),
             // `MMC3_217.h:31-38`.
@@ -358,6 +386,8 @@ impl Mmc3Clone {
             }
             // `Unl158B.h:24-34`, MMC3 mode.
             Mmc3CloneKind::M258 => page & 0x0F,
+            // Submapper 1: `mapper333.cpp`, always the MMC3 mode, PRG A17-A20 from D2-D5.
+            Mmc3CloneKind::M333 if self.sub == 1 => ((i32::from(r[0]) & 0x3C) << 2) | (page & 0x0F),
             // `Bmc8in1.h:17-22` and `Bmc830118C.h:23-36`, the ordinary case.
             Mmc3CloneKind::M333 | Mmc3CloneKind::M348 => {
                 ((i32::from(r[0]) & 0x0C) << 2) | (page & 0x0F)
@@ -393,6 +423,13 @@ impl Mmc3Clone {
             }
             // `MMC3_49.h:29-32`.
             Mmc3CloneKind::M49 => (page & 0x7F) | (0x80 * ((i32::from(r[0]) >> 6) & 0x03)),
+            // Submapper 14: `mapper052.cpp`, CHR A17 from D4, A18-A19 from D1-D2 (lot NES20DB).
+            Mmc3CloneKind::M52 if self.sub == 14 => {
+                let value = i32::from(r[0]);
+                let or = ((value << 3) & 0x080) | ((value << 7) & 0x300);
+                let and = if value & 0x40 != 0 { 0x7F } else { 0xFF };
+                (page & and) | (or & !and)
+            }
             // `MMC3_52.h:26-35`.
             Mmc3CloneKind::M52 => {
                 let value = i32::from(r[0]);
@@ -425,7 +462,10 @@ impl Mmc3Clone {
             }
             // `MMC3_Bmc411120C.h:15-17`.
             Mmc3CloneKind::M287 => page | ((i32::from(r[0]) & 0x03) << 7),
-            // `ResetTxrom.h:16-20`.
+            // `ResetTxrom.h:16-20`; 256 KiB CHR blocks on submappers 2-3 (`mapper313.cpp`).
+            Mmc3CloneKind::M313 if matches!(self.sub, 2 | 3) => {
+                (i32::from(r[0]) << 8) | (page & 0xFF)
+            }
             Mmc3CloneKind::M313 => (i32::from(r[0]) << 7) | (page & 0x7F),
             // `MMC3_MaliSB.h:8-11`: CHR A11 and A15 swapped.
             Mmc3CloneKind::M325 => (page & 0xDD) | ((page & 0x20) >> 4) | ((page & 0x02) << 4),
@@ -439,6 +479,7 @@ impl Mmc3Clone {
                 };
                 ((ex1 << 8) & 0x0300) | page
             }
+            Mmc3CloneKind::M333 if self.sub == 1 => ((i32::from(r[0]) & 0x3C) << 5) | (page & 0x7F),
             // `Bmc8in1.h:12-15`, `Bmc830118C.h:18-21`.
             Mmc3CloneKind::M333 | Mmc3CloneKind::M348 => {
                 ((i32::from(r[0]) & 0x0C) << 5) | (page & 0x7F)
@@ -531,7 +572,12 @@ impl Mmc3Clone {
                 let base = ((r[2] & !inner) | (r[3] & inner)) << 3;
                 chr = std::array::from_fn(|slot| base + i32::try_from(slot).unwrap_or(0));
             }
-            Mmc3CloneKind::M196 if self.outer[0] != 0 => {
+            // Submapper 3: `mapper196.cpp`, always one 32 KiB bank from `$6000-$7FFF` D4-D7.
+            Mmc3CloneKind::M196 if self.sub == 3 => {
+                let base = i32::from(self.outer[1] >> 4) << 2;
+                prg = [base, base + 1, base + 2, base + 3];
+            }
+            Mmc3CloneKind::M196 if self.outer[0] != 0 && self.sub == 0 => {
                 let base = i32::from(self.outer[1]) << 2;
                 prg = [base, base + 1, base + 2, base + 3];
             }
@@ -604,7 +650,7 @@ impl Mmc3Clone {
                 };
             }
             // `Bmc8in1.h:17-22`: without bit 4, one 32 KiB bank.
-            Mmc3CloneKind::M333 if self.outer[0] & 0x10 == 0 => {
+            Mmc3CloneKind::M333 if self.outer[0] & 0x10 == 0 && self.sub != 1 => {
                 let base = i32::from(self.outer[0] & 0x0F) << 2;
                 prg = [base, base + 1, base + 2, base + 3];
             }
@@ -668,6 +714,11 @@ impl Mmc3Clone {
                 let port = (address & 0xE000) | ((address & 0x0400) >> 10);
                 (port, address.to_le_bytes()[0])
             }
+            // Submappers 1-3: `mapper196.cpp`, the chip's A0 from A1 (1, 3) or A2 (2).
+            Mmc3CloneKind::M196 if self.sub != 0 => {
+                let shift = if self.sub == 2 { 2 } else { 1 };
+                ((address & 0xFFFE) | ((address >> shift) & 0x01), value)
+            }
             // `MMC3_196.h:30-38`: A0 of the chip comes from A1, A2 or A3.
             Mmc3CloneKind::M196 => {
                 let port = if address >= 0xC000 {
@@ -715,7 +766,12 @@ impl Mmc3Clone {
             // `MMC3_49.h:47-55`.
             Mmc3CloneKind::M49 if (0x6000..=0x7FFF).contains(&address) => {
                 if self.work_ram_writable() {
-                    self.outer[0] = value;
+                    // Submapper 1: a write with A11 set keeps D0 and D6-D7 (`mapper049.cpp`).
+                    self.outer[0] = if self.sub == 1 && address & 0x800 != 0 {
+                        (self.outer[0] & 0xC1) | (value & !0xC1)
+                    } else {
+                        value
+                    };
                 }
             }
             // `MMC3_52.h:52-62`: once bit 7 is set the register is locked and the write is RAM's.
@@ -730,6 +786,11 @@ impl Mmc3Clone {
             }
             // `MMC3_134.h:23,39-42`: `$6001` only.
             Mmc3CloneKind::M134 if address == 0x6001 => self.outer[0] = value,
+            // Submapper 3: `$6000-$7FFF` holds the 32 KiB bank; 1 and 2 have no register there.
+            Mmc3CloneKind::M196 if self.sub == 3 && (0x6000..=0x7FFF).contains(&address) => {
+                self.outer[1] = value;
+            }
+            Mmc3CloneKind::M196 if self.sub != 0 => return None,
             // `MMC3_196.h:13,30-34`.
             Mmc3CloneKind::M196 if (0x6000..=0x6FFF).contains(&address) => {
                 self.outer[0] = 1;
@@ -882,7 +943,12 @@ impl Mapper for Mmc3Clone {
     /// Mesen2 `ResetTxrom.h:9-14`. No other kind reacts to RESET.
     fn soft_reset(&mut self, _memory: &mut CartridgeMemory) {
         if self.kind == Mmc3CloneKind::M313 {
-            self.outer[0] = (self.outer[0] + 1) & 0x03;
+            // NintendulatorNRS counts on; submapper 4 keeps two bits, as Mesen2 does for all.
+            self.outer[0] = if matches!(self.sub, 1..=3) {
+                self.outer[0].wrapping_add(1)
+            } else {
+                (self.outer[0] + 1) & 0x03
+            };
             self.refresh();
         }
     }
@@ -1034,18 +1100,27 @@ impl Mapper for Mmc3Clone {
         if self.kind == Mmc3CloneKind::M165 && self.outer[3] != 0 {
             return None;
         }
+        if self.ram_52(memory, 0).is_some() {
+            return None;
+        }
         self.mmc3.chr_peek_view(memory)
     }
 
     fn ppu_peek(&self, memory: &CartridgeMemory, address: u16, fetch: ChrFetch) -> u8 {
-        if let Some(offset) = self.ram_165(memory, address) {
+        if let Some(offset) = self
+            .ram_165(memory, address)
+            .or_else(|| self.ram_52(memory, address))
+        {
             return memory.chr_ram()[offset];
         }
         self.mmc3.ppu_peek(memory, address, fetch)
     }
 
     fn ppu_write(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
-        if let Some(offset) = self.ram_165(memory, address) {
+        if let Some(offset) = self
+            .ram_165(memory, address)
+            .or_else(|| self.ram_52(memory, address))
+        {
             memory.chr_ram_mut()[offset] = value;
             return;
         }

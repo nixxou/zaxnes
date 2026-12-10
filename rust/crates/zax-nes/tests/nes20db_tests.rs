@@ -204,3 +204,113 @@ fn nes20db_336_mirroring_and_bus_conflict() {
     one.mapper_write(0x8100, 0x27);
     assert_eq!([0, 1, 14, 15], one.prg_windows());
 }
+
+/// Enables the MMC3's work RAM, which gates the outer registers of 49 and 52.
+#[allow(dead_code)]
+fn mmc3_ram_on(core: &mut zax_nes::NesCore) {
+    core.mapper_write(0xA001, 0x80);
+}
+
+/// `mapper049.cpp` submapper 1: a `$6800` write keeps D0 and D6-D7 of the register.
+#[cfg(feature = "board-49")]
+#[test]
+fn nes20db_49_1_keeps_its_mode_bits_on_a11() {
+    let mut core = MapperRom::new(49).prg(64).chr(128).submapper(1).load();
+    mmc3_ram_on(&mut core);
+    core.mapper_write(0x6000, 0x41);
+    core.mapper_write(0x6800, 0x80);
+    // D6 kept (block 1 of 128 KiB): $E000 is 16 | 15 = 31.
+    assert_eq!(31, core.prg_windows()[3]);
+    let mut zero = MapperRom::new(49).prg(64).chr(128).load();
+    mmc3_ram_on(&mut zero);
+    zero.mapper_write(0x6000, 0x41);
+    zero.mapper_write(0x6800, 0x80);
+    // D0 cleared: the 32 KiB mode, bank 0.
+    assert_eq!([0, 1, 2, 3], zero.prg_windows());
+}
+
+/// `mapper052.cpp` submapper 14: CHR A17 from D4 and A18-A19 from D1-D2.
+#[cfg(feature = "board-52")]
+#[test]
+fn nes20db_52_14_takes_chr_a17_from_d4() {
+    let mut core = MapperRom::new(52).prg(64).chr(1024).submapper(14).load();
+    mmc3_ram_on(&mut core);
+    // D6 makes the window 128 KiB, so the OR's A17 shows: 1 KiB page 0 | 0x80.
+    core.mapper_write(0x6000, 0x50);
+    assert_eq!(0x80, core.chr_windows()[4]);
+}
+
+/// `mapper196.cpp` submapper 2: the chip's A0 is A2, so `$8004` is the data port.
+#[cfg(feature = "board-196")]
+#[test]
+fn nes20db_196_2_takes_a0_from_a2() {
+    let mut core = MapperRom::new(196).prg(32).chr(64).submapper(2).load();
+    core.mapper_write(0x8000, 6);
+    core.mapper_write(0x8004, 5);
+    assert_eq!(5, core.prg_windows()[0]);
+    let mut one = MapperRom::new(196).prg(32).chr(64).submapper(1).load();
+    one.mapper_write(0x8000, 6);
+    one.mapper_write(0x8002, 7);
+    assert_eq!(7, one.prg_windows()[0]);
+}
+
+/// `mapper196.cpp` submapper 3: one 32 KiB bank from `$6000` D4-D7, from power-on.
+#[cfg(feature = "board-196")]
+#[test]
+fn nes20db_196_3_is_a_32k_bank() {
+    let mut core = MapperRom::new(196).prg(32).chr(64).submapper(3).load();
+    assert_eq!([0, 1, 2, 3], core.prg_windows());
+    core.mapper_write(0x6000, 0x20);
+    assert_eq!([8, 9, 10, 11], core.prg_windows());
+}
+
+/// `mapper313.cpp`: each RESET moves to the next game, 128 KiB (0), 256 KiB (1, 3) PRG blocks;
+/// submapper 4's first game is 256 KiB and the next ones 128 KiB from the third block.
+#[cfg(feature = "board-313")]
+#[test]
+fn nes20db_313_blocks_per_submapper() {
+    let last = |submapper, resets| {
+        let mut core = MapperRom::new(313).prg(128).chr(256).submapper(submapper).load();
+        for _ in 0..resets {
+            core.soft_reset();
+        }
+        core.prg_windows()[3]
+    };
+    assert_eq!(15, last(0, 0));
+    assert_eq!(31, last(0, 1));
+    assert_eq!(63, last(1, 1));
+    assert_eq!(31, last(4, 0));
+    assert_eq!(47, last(4, 1));
+}
+
+/// `mapper333.cpp` submapper 1: always the MMC3 mode, where submapper 0 starts in 32 KiB.
+#[cfg(feature = "board-333")]
+#[test]
+fn nes20db_333_1_is_always_mmc3() {
+    let one = MapperRom::new(333).prg(64).chr(256).submapper(1).load();
+    assert_eq!(15, one.prg_windows()[3]);
+    let zero = MapperRom::new(333).prg(64).chr(256).load();
+    assert_eq!([0, 1, 2, 3], zero.prg_windows());
+}
+
+/// `mapper052.cpp` submappers 13 and 14: the register selects the 8 KiB of CHR-RAM beside the
+/// CHR-ROM (13 with D0-D1 both set, 14 with D5); submapper 0 never does.
+#[cfg(feature = "board-52")]
+#[test]
+fn nes20db_52_13_and_14_select_their_chr_ram() {
+    for (submapper, value) in [(13u8, 0x03u8), (14, 0x20)] {
+        let mut core = MapperRom::new(52)
+            .prg(64)
+            .chr(256)
+            .chr_ram(8192)
+            .submapper(submapper)
+            .load();
+        mmc3_ram_on(&mut core);
+        core.mapper_write(0x6000, value);
+        assert_eq!(0x5A, chr_ram_takes(&mut core, 0x5A), "52.{submapper}");
+    }
+    let mut zero = MapperRom::new(52).prg(64).chr(256).load();
+    mmc3_ram_on(&mut zero);
+    zero.mapper_write(0x6000, 0x23);
+    assert_eq!(0, chr_ram_takes(&mut zero, 0x5A));
+}

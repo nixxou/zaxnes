@@ -2387,6 +2387,10 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   NintendulatorNRS horizontal; submapper 1 (A2) follows NintendulatorNRS. Mapper 61 submapper 0
   keeps CHR-RAM where NintendulatorNRS banks CHR on A8; mapper 63 submapper 0 keeps the Mesen2
   82AB model; 221 and 235 submapper 0 keep Mesen2's.
+- **NS5** Mapper 313 submappers 1 and 2 were in Mesen's table but the board ignored them (a
+  128 KiB PRG/CHR block for every game); fixed with 3 and 4. Mapper 52 submapper 13's CHR-RAM
+  switch, also in the table, was missing too; fixed with 14. 196 submapper 0 keeps Mesen2's
+  `A1|A2|A3` address decode, where NintendulatorNRS uses `!!(A1-A3) ^ A0`.
 - **NS4** Deferred to lot 8 with the LPC10 speech chip: 241.1 (1bpp CHR mode, PPU A13 latch),
   241.2 (PPU-addressed CHR-RAM halves), 177.1 (A13-edge register). Their dumps run as 241.0 and
   177.0.
