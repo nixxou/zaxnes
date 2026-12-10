@@ -142,9 +142,23 @@ pub struct Eeprom24C0X {
     output: u8,
     previous_scl: u8,
     previous_sda: u8,
+    /// Drives SDA right after SCL falls, as I2C has it (the acknowledge after the eighth fall,
+    /// each bit read after the fall before its clock): NintendulatorNRS's `EEPROM_I2C`, which
+    /// the UM6578's Bandai pad game needs, reading `$4026` with SCL low (lot UM6578). Off: the
+    /// chip drives on the rise (Mesen's model), which the Bandai FCG games are checked with.
+    /// The board's choice, outside the savestate.
+    drives_on_fall: bool,
 }
 
 impl Eeprom24C0X {
+    /// A chip that drives SDA after the clock falls (see [`Self::drives_on_fall`]).
+    pub(crate) fn new_driving_on_fall(kind: EepromKind) -> Self {
+        Self {
+            drives_on_fall: true,
+            ..Self::new(kind)
+        }
+    }
+
     pub(crate) fn new(kind: EepromKind) -> Self {
         Self {
             kind,
@@ -157,6 +171,7 @@ impl Eeprom24C0X {
             output: 1,
             previous_scl: 0,
             previous_sda: 0,
+            drives_on_fall: false,
         }
     }
 
@@ -227,6 +242,10 @@ impl Eeprom24C0X {
     }
 
     fn clock_rise(&mut self, bytes: &mut [u8], sda: u8) {
+        if self.drives_on_fall && matches!(self.mode, Mode::Read | Mode::SendAck) {
+            // Already on SDA since the fall.
+            return;
+        }
         match self.mode {
             Mode::ChipAddress => {
                 Self::receive_bit(&mut self.chip_address, 8, &mut self.counter, sda);
@@ -283,6 +302,10 @@ impl Eeprom24C0X {
     }
 
     fn clock_fall(&mut self, bytes: &mut [u8]) {
+        if self.drives_on_fall {
+            self.clock_fall_driving(bytes);
+            return;
+        }
         match self.mode {
             Mode::ChipAddress => self.chip_address_done(bytes),
             Mode::Address => self.address_done(),
@@ -314,6 +337,58 @@ impl Eeprom24C0X {
                 self.output = 1;
             }
             Mode::Idle => {}
+        }
+    }
+
+    /// [`Self::clock_fall`] for a chip that drives SDA after the fall: the same transitions, the
+    /// acknowledge driven at once, and in a read each bit presented at the fall before its clock
+    /// (`EEPROM_I2C::receiveBit`, its "set data line based on (new) state").
+    fn clock_fall_driving(&mut self, bytes: &mut [u8]) {
+        match self.mode {
+            Mode::Read => {
+                if self.counter < 8 {
+                    self.output = (self.data >> Self::bit(8, self.counter)) & 1;
+                    self.counter += 1;
+                } else {
+                    self.mode = Mode::WaitAck;
+                    self.output = 1;
+                    self.address = self.address.wrapping_add(1) & self.kind.address_mask();
+                }
+                return;
+            }
+            Mode::SendAck | Mode::WaitAck if self.next_mode == Mode::Read => {
+                self.mode = Mode::Read;
+                self.output = (self.data >> 7) & 1;
+                self.counter = 1;
+                return;
+            }
+            _ => {}
+        }
+        let before = self.mode;
+        match self.mode {
+            Mode::ChipAddress => self.chip_address_done(bytes),
+            Mode::Address => self.address_done(),
+            Mode::Write => {
+                if self.counter == 8 {
+                    self.counter = 0;
+                    self.mode = Mode::SendAck;
+                    self.next_mode = Mode::Write;
+                    let index = usize::from(self.address & self.kind.address_mask());
+                    if let Some(byte) = bytes.get_mut(index) {
+                        *byte = self.data;
+                    }
+                    self.address = self.address.wrapping_add(1) & self.kind.address_mask();
+                }
+            }
+            Mode::SendAck | Mode::WaitAck => {
+                self.mode = self.next_mode;
+                self.counter = 0;
+                self.output = 1;
+            }
+            Mode::Read | Mode::Idle => {}
+        }
+        if self.mode == Mode::SendAck && before != Mode::SendAck {
+            self.output = 0;
         }
     }
 
@@ -372,8 +447,11 @@ impl Eeprom24C0X {
     /// Puts the bus back to its power-on state. The **bytes are not touched**: they are the
     /// battery's, and a reset must not wipe a save (REQ-CORE-004, REQ-CORE-095).
     pub(crate) fn reset(&mut self) {
-        let kind = self.kind;
-        *self = Self::new(kind);
+        let (kind, drives_on_fall) = (self.kind, self.drives_on_fall);
+        *self = Self {
+            drives_on_fall,
+            ..Self::new(kind)
+        };
     }
 
     pub(crate) fn save_state(&self, writer: &mut StateWriter) {

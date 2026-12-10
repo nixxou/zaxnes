@@ -1251,6 +1251,9 @@ pub(crate) fn board_memory_sizes(mapper: i32, header: &InesHeader) -> BoardMemor
         #[cfg(feature = "board-405")]
         405 | 600 | 601 => BoardMemorySizes {
             chr_ram: Some(super::mappers::um6578::CHR_RAM_SIZE),
+            // The Bandai pad game's 24C02: 256 bytes of NVRAM and no work RAM (byte 10 `$20`),
+            // which the header's 8 KiB minimum would otherwise hide (`mapper405.cpp`).
+            prg_ram: (header.byte10 == 0x20).then_some(0x100),
             ..BoardMemorySizes::default()
         },
         #[cfg(feature = "board-119")]

@@ -80,7 +80,7 @@ impl Um6578 {
             extra_ram: Box::new([0; EXTRA_RAM_SIZE]),
             city_patrolman: false,
             eeprom: (memory.prg_ram().len() == EepromKind::X24C02.size())
-                .then(|| Eeprom24C0X::new(EepromKind::X24C02)),
+                .then(|| Eeprom24C0X::new_driving_on_fall(EepromKind::X24C02)),
             pad: 0,
             ps2: None,
         };

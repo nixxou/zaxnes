@@ -34,7 +34,7 @@ fn um6578_images_draw() {
         }
         for frame in 0..frames {
             // Start for a few frames every two seconds; the gun sweeps and fires.
-            let mut input = if frame % 120 >= 110 { 0x08 } else { 0 };
+            let mut input = if frame % 120 >= 110 { 0x09 } else { 0 };
             if gun {
                 let x = i32::try_from(frame * 3 % 256).unwrap();
                 let y = 60 + i32::try_from(frame % 120).unwrap();
