@@ -1495,6 +1495,13 @@ impl Cartridge {
         self.board.apu_status(status)
     }
 
+    /// See [`Mapper::unscramble_opcode`].
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
+    #[must_use]
+    pub fn unscramble_opcode(&self, opcode: u8) -> u8 {
+        self.board.unscramble_opcode(opcode)
+    }
+
     /// See [`Mapper::take_dac_write`].
     #[cfg(any(feature = "board-256", feature = "board-436"))]
     pub fn take_dac_write(&mut self) -> Option<u8> {

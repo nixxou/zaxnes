@@ -924,6 +924,13 @@ pub trait Mapper {
         status
     }
 
+    /// An opcode as the CPU decodes it, for a famiclone whose CPU fetches its opcodes with
+    /// data lines swapped (NES20DB step 7, 256 submappers 10-15); the byte itself otherwise.
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
+    fn unscramble_opcode(&self, opcode: u8) -> u8 {
+        opcode
+    }
+
     /// A byte the board's PCM channel wrote to the APU's `$4011` since the last call.
     #[cfg(any(feature = "board-256", feature = "board-436"))]
     fn take_dac_write(&mut self) -> Option<u8> {

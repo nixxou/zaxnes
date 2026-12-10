@@ -459,6 +459,11 @@ impl Mapper for Board {
     }
 
     #[cfg(any(feature = "board-256", feature = "board-436"))]
+    fn unscramble_opcode(&self, opcode: u8) -> u8 {
+        dispatch!(self, b => b.unscramble_opcode(opcode))
+    }
+
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
     fn take_dac_write(&mut self) -> Option<u8> {
         dispatch!(self, b => b.take_dac_write())
     }
@@ -862,6 +867,11 @@ pub trait BoardKind {
     /// other path, the generic one included.
     const UM6578: bool = false;
 
+    /// Whether a famiclone whose CPU fetches its opcodes scrambled (the `OneBus` 256 submappers
+    /// 10-15, NES20DB step 7) may run on this kind: `true` for [`AnyBoard`] and [`PatchedBoard`],
+    /// the only kinds such a board runs on, so the specialised paths hold no test for it.
+    const SCRAMBLES_OPCODES: bool = false;
+
     /// The UM6578 board, on [`Um6578Kind`]'s path; `None` on every other (lot UM6578).
     #[cfg(feature = "board-405")]
     #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
@@ -900,6 +910,7 @@ impl<K: BoardKind> BoardKind for Fid<K> {
     const A12_ONLY: bool = K::A12_ONLY;
     // Lot UM6578: a UM6578 game under Fidelite+ still runs the chip's own PPU and bus.
     const UM6578: bool = K::UM6578;
+    const SCRAMBLES_OPCODES: bool = K::SCRAMBLES_OPCODES;
 
     #[cfg(feature = "board-405")]
     #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
@@ -939,6 +950,7 @@ impl<K: BoardKind> BoardKind for Fast<K> {
     const WATCHES_BUS: bool = K::WATCHES_BUS;
     const A12_ONLY: bool = K::A12_ONLY;
     const FAST: bool = true;
+    const SCRAMBLES_OPCODES: bool = K::SCRAMBLES_OPCODES;
 
     #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
     #[inline(always)]
@@ -968,6 +980,7 @@ impl BoardKind for PatchedBoard {
 
     const RUNS_VS: bool = true;
     const PATCHES_ROM: bool = true;
+    const SCRAMBLES_OPCODES: bool = true;
 
     #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
     #[inline(always)]
@@ -995,6 +1008,7 @@ impl BoardKind for AnyBoard {
     type B = Board;
 
     const RUNS_VS: bool = true;
+    const SCRAMBLES_OPCODES: bool = true;
 
     #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
     #[inline(always)]

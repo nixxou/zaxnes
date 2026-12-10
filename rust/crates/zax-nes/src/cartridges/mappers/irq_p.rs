@@ -2344,6 +2344,13 @@ impl Mapper for IrqP {
     }
 
     #[cfg(any(feature = "board-256", feature = "board-436"))]
+    fn unscramble_opcode(&self, opcode: u8) -> u8 {
+        self.one_bus
+            .as_ref()
+            .map_or(opcode, |chip| chip.unscramble_opcode(opcode))
+    }
+
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
     fn take_dac_write(&mut self) -> Option<u8> {
         self.one_bus.as_mut().and_then(|chip| chip.take_dac())
     }

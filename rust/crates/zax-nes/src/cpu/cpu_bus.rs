@@ -15,6 +15,13 @@ pub trait CpuBus {
         self.read(address)
     }
 
+    /// The opcode the CPU decodes from the byte `opcode` it fetched: the byte itself, unless
+    /// the cartridge's famiclone CPU scrambles its opcode fetches (NES20DB step 7). No cycle.
+    #[inline(always)]
+    fn decode_opcode(&self, opcode: u8) -> u8 {
+        opcode
+    }
+
     /// Writes a byte, consuming one CPU cycle.
     fn write(&mut self, address: u16, value: u8);
 

@@ -58,7 +58,7 @@ to this plan, with the owner, is summarised in `docs/review/MAPPER-NUMBERING.md`
       images), multicart port-2 devices only suggested (`gamedb_expansion_suggested.csv`,
       `PortNote::Suggested`, English and French). zax-ports, zax-gamedb, game_ports tests green;
       libretro checks.
-- [ ] Lot 6: missing submappers (93 pairs left after lots 2 and 4).
+- [x] Lot 6: missing submappers (93 pairs left after lots 2 and 4); the LPC10/ADPCM five go to lot 8.
   - [x] Done after NintendulatorNRS, one test each in `tests/nes20db_tests.rs` (45 tests), listed
         in `data/cartdb_submappers.csv`: 268.2-11, 242.1-3, 227.1-3, 63.1, 200.1, 221.1, 235.1,
         61.1, 336.1-2, 49.1, 52.13-14, 196.1-3, 313.1-4, 333.1, 47.1, 339.1-4, 399.1, 411.1-2,
@@ -69,6 +69,9 @@ to this plan, with the owner, is summarised in `docs/review/MAPPER-NUMBERING.md`
   - [x] Fix found on the way: the Front Fareast board now hears the PPU bus (commit 02b056aa).
   - [x] Re-merge (commit cc377f18): 19 282 rows; the collections' images of every new pair are
         frame-identical to the lot 4 build.
-  - [ ] Deep boards still to port: 422.2-7 and 534.1 (CT modes), 446.1-4 (Pixel fusemap),
-        327.1 (A17 mirroring), 4.6, 1.6 (Famicom Network System) — FIDELITY-LEADS NS6, NS9.
+  - [x] Deep boards: 327.1 (f91e03ff), 4.6 (5773123a), 422.1-7 and 534.1 (ceaaa562, the
+        NintendulatorNRS CT modes), 446.1-4 (fd498f8f, Pixel fusemap and the extra chips, NS9),
+        1.6 (83ff7b4d, the Famicom Network System, NS11; kanji ROM from
+        `systems/fns/bios/LH5323M1.bin`). Re-merges: +7, +16, +27 rows, none changed. No
+        collection image carries these pairs: fixture tests only.
   - [ ] With lot 8's LPC10/ADPCM: 241.1-2, 177.1, 178.2, 163.1 (NS4).

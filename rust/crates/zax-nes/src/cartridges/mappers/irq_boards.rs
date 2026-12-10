@@ -892,6 +892,11 @@ impl Mapper for IrqBoard {
     }
 
     #[cfg(any(feature = "board-256", feature = "board-436"))]
+    fn unscramble_opcode(&self, opcode: u8) -> u8 {
+        inner!(self, b => b.unscramble_opcode(opcode))
+    }
+
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
     fn take_dac_write(&mut self) -> Option<u8> {
         inner!(self, b => b.take_dac_write())
     }

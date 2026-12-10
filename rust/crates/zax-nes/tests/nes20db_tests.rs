@@ -932,3 +932,24 @@ fn nes20db_1_6_eeprom_keeps_a_word() {
     let ram = core.cartridge().unwrap().battery_ram().to_vec();
     assert_eq!([0xEF, 0xBE], [ram[0x8000 + 10], ram[0x8000 + 11]]);
 }
+
+/// NintendulatorNRS `CPU_OneBus::Unscramble`: 256 submapper 13 (Cube Tech) swaps opcode bits 1
+/// and 4. `$F4 $00` is `INC $00` to that CPU (an illegal NOP elsewhere); `$4169` D0 turns the
+/// scrambling off.
+#[cfg(feature = "board-256")]
+#[test]
+fn nes20db_256_13_unscrambles_its_opcodes() {
+    let run = |submapper: u8| {
+        let rom = MapperRom::new(256).prg(16).chr(8).submapper(submapper);
+        let mut image = rom.image();
+        let last = 16 + 16 * 8 * 1024 - 8 * 1024;
+        // LDA #$41, STA $00, INC $00 (scrambled), JMP $E006.
+        image[last..last + 9].copy_from_slice(&[0xA9, 0x41, 0x85, 0x00, 0xF4, 0x00, 0x4C, 0x06, 0xE0]);
+        let mut core = zax_nes::NesCore::new();
+        assert!(core.load_rom(&image, "vt.nes").success);
+        core.run_frame(0);
+        core.read_memory(0x0000)
+    };
+    assert_eq!(0x42, run(13));
+    assert_eq!(0x41, run(0));
+}

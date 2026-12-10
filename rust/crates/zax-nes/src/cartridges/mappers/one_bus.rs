@@ -61,6 +61,9 @@ pub(crate) struct OneBus {
     /// The CHR windows and plane mode [`OneBus::chr_windows`] gives, derived after every write.
     pub(crate) windows: [usize; 8],
     pub(crate) planes: Option<u8>,
+    /// Whether the CPU's opcode fetches are unscrambled now (NintendulatorNRS
+    /// `CPU_OneBus::EncryptionStatus`, 256 submappers 10-15).
+    scramble: bool,
     /// The CHR data's length: the CHR-ROM's, or the PRG-ROM's on an image without one
     /// (`init_OneBus`: the chip fetches its patterns from the one ROM).
     data_len: usize,
@@ -98,6 +101,7 @@ impl OneBus {
             irq_pending: false,
             mapper,
             submapper,
+            scramble: false,
             windows: [0; 8],
             planes: None,
             data_len: {
@@ -143,6 +147,47 @@ impl OneBus {
             (0x61, 0x00),
         ] {
             self.cpu[index] = value;
+        }
+        // NintendulatorNRS `CPU_OneBus::Reset`: encrypted from reset on submappers 10-15,
+        // submapper 11 with `$411C` = 2.
+        self.scramble = self.encrypts();
+        if self.encrypts() && self.submapper == 11 {
+            self.cpu[0x1C] = 0x02;
+        }
+    }
+
+    /// Whether this chip's CPU fetches its opcodes encrypted (256 submappers 10-15).
+    const fn encrypts(&self) -> bool {
+        self.mapper == 256 && self.submapper >= 10
+    }
+
+    /// NintendulatorNRS `CPU_OneBus::Unscramble`: the data lines each submapper swaps.
+    pub(crate) const fn unscramble_opcode(&self, opcode: u8) -> u8 {
+        const fn swap(value: u8, a: u8, b: u8) -> u8 {
+            let mask = (1 << a) | (1 << b);
+            let low = (value >> a) & 1;
+            let high = (value >> b) & 1;
+            (value & !mask) | (low << b) | (high << a)
+        }
+        if !self.scramble {
+            return opcode;
+        }
+        match self.submapper {
+            10 => swap(swap(opcode, 1, 2), 4, 5),
+            11 => {
+                let mut result = opcode;
+                if self.cpu[0x1C] & 0x02 != 0 {
+                    result = swap(result, 4, 5);
+                }
+                if self.cpu[0x1C] & 0x40 != 0 {
+                    result = swap(swap(result, 6, 7), 1, 2);
+                }
+                result
+            }
+            12 => swap(swap(opcode, 6, 7), 1, 2),
+            13 => swap(opcode, 1, 4),
+            14 => swap(opcode, 6, 7),
+            _ => swap(opcode, 5, 6),
         }
     }
 
@@ -215,6 +260,15 @@ impl OneBus {
                 self.irq_pending = false;
             }
             0x104 => self.irq_enabled = true,
+            // NintendulatorNRS `APU_OneBus::IntWrite`: the encryption switches.
+            0x11C if self.encrypts() => match self.submapper {
+                12 | 14 => self.scramble = value & 0x40 != 0,
+                10 => self.scramble = value & 0x02 != 0,
+                _ => {}
+            },
+            0x169 if self.encrypts() && matches!(self.submapper, 13 | 15) => {
+                self.scramble = value & 0x01 == 0;
+            }
             _ => {}
         }
     }
@@ -495,6 +549,9 @@ impl OneBus {
         writer.write_u8(self.irq_counter);
         writer.write_bool(self.irq_enabled);
         writer.write_bool(self.irq_pending);
+        if self.encrypts() {
+            writer.write_bool(self.scramble);
+        }
     }
 
     pub(crate) fn load_state(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
@@ -514,6 +571,9 @@ impl OneBus {
         self.irq_counter = reader.read_u8()?;
         self.irq_enabled = reader.read_bool()?;
         self.irq_pending = reader.read_bool()?;
+        if self.encrypts() {
+            self.scramble = reader.read_bool()?;
+        }
         self.dac = None;
         Ok(())
     }

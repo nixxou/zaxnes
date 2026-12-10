@@ -283,6 +283,7 @@ impl Cpu6502 {
             self.service_interrupt(bus, Self::IRQ_VECTOR, false);
         } else {
             let opcode = self.read_pc(bus);
+            let opcode = bus.decode_opcode(opcode);
             self.execute(bus, OpcodeTable::get(opcode));
         }
 

@@ -2043,6 +2043,20 @@ impl NesBus {
         value
     }
 
+    /// [`CpuBus::decode_opcode`]: the cartridge's unscrambling on the kinds a scrambling
+    /// famiclone runs on (`BoardKind::SCRAMBLES_OPCODES`), no code on every other.
+    #[allow(clippy::inline_always)]
+    #[inline(always)]
+    pub(crate) fn decode_opcode_as<K: BoardKind>(&self, opcode: u8) -> u8 {
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if K::SCRAMBLES_OPCODES && self.vt_bus {
+            if let Some(cartridge) = self.cartridge.as_ref() {
+                return cartridge.unscramble_opcode(opcode);
+            }
+        }
+        opcode
+    }
+
     /// An instruction fetch in the widescreen extension's execution zone (`$2000`-`$3FFF`, while
     /// a pack's code runs there) reads that code; any other is a plain read.
     ///
@@ -2165,6 +2179,12 @@ impl CpuBus for NesBus {
 
     #[allow(clippy::inline_always)]
     #[inline(always)]
+    fn decode_opcode(&self, opcode: u8) -> u8 {
+        self.decode_opcode_as::<AnyBoard>(opcode)
+    }
+
+    #[allow(clippy::inline_always)]
+    #[inline(always)]
     fn write(&mut self, address: u16, value: u8) {
         self.cpu_write_as::<AnyBoard>(address, value);
     }
@@ -2230,6 +2250,12 @@ impl<K: BoardKind> CpuBus for KindBus<'_, K> {
 
     #[allow(clippy::inline_always)]
     #[inline(always)]
+    fn decode_opcode(&self, opcode: u8) -> u8 {
+        self.bus.decode_opcode_as::<K>(opcode)
+    }
+
+    #[allow(clippy::inline_always)]
+    #[inline(always)]
     fn write(&mut self, address: u16, value: u8) {
         self.bus.cpu_write_as::<K>(address, value);
     }
@@ -2286,6 +2312,12 @@ impl<K: BoardKind> CpuBus for FidelityBus<'_, K> {
 
     fn read_code(&mut self, address: u16) -> u8 {
         self.bus.cpu_read_code_as::<Fid<K>>(address)
+    }
+
+    #[allow(clippy::inline_always)]
+    #[inline(always)]
+    fn decode_opcode(&self, opcode: u8) -> u8 {
+        self.bus.decode_opcode_as::<Fid<K>>(opcode)
     }
 
     fn write(&mut self, address: u16, value: u8) {
@@ -2605,6 +2637,12 @@ impl<K: BoardKind> CpuBus for FastBus<'_, K> {
         }
         self.bus.zone_instruction = false;
         self.read(address)
+    }
+
+    #[allow(clippy::inline_always)]
+    #[inline(always)]
+    fn decode_opcode(&self, opcode: u8) -> u8 {
+        self.bus.decode_opcode_as::<K>(opcode)
     }
 
     #[allow(clippy::inline_always)] // The CPU's every write cycle.
