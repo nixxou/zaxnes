@@ -77,7 +77,7 @@ Plan:
 | 549 | `mapper549.cpp` | 1 | 迷宮寺院 Dabava (KS-7016B).nes | |
 | 553 | `mapper553.cpp` | 1 | 動動腦 1.nes | |
 | 135 | `mapper141.cpp` | 0 |  | |
-| 169 | `mapper169.cpp` | 0 |  | |
+| 169 | `mapper169.cpp` | 0 | the owner's Yuxing dumps (`YX-*`, header 72) | core done (`yuxing.rs`): YX-98, YX-D and YX-F boot to their menus with a 169 header; keyboard and floppy in the app next |
 | 239 | `mapper239.cpp` | 0 |  | |
 | 257 | `mapper257.cpp` | 0 |  | |
 | 273 | `mapper273.cpp` | 0 |  | |

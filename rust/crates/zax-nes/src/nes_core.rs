@@ -728,10 +728,27 @@ impl NesCore {
         }
     }
 
-    /// Lot SB2000: puts a raw 3.5" disk image in the SB-2000's drive A; false when the game is not
-    /// on an SB-2000 or the image has no PC disk's size. The disk already there comes out and
-    /// is returned, with the machine's writes.
-    #[cfg(feature = "board-405")]
+    /// The floppy controller of a computer with a drive, and the drive its disk goes in: the
+    /// SB-2000's B (`mapper602.cpp` inserts into drive 1), the Yuxing computers' A.
+    #[cfg(any(feature = "board-405", feature = "board-169"))]
+    fn floppy_controller(&mut self) -> Option<(&mut crate::cartridges::mappers::Fdc, usize)> {
+        match self.bus.cartridge_mut()?.board_mut() {
+            #[cfg(feature = "board-405")]
+            crate::cartridges::Board::IrqBoard(crate::cartridges::mappers::IrqBoard::Um6578(
+                board,
+            )) => Some((board.fdc_mut()?, 1)),
+            #[cfg(feature = "board-169")]
+            crate::cartridges::Board::IrqBoard(crate::cartridges::mappers::IrqBoard::Yuxing(
+                board,
+            )) => Some((board.fdc_mut(), 0)),
+            _ => None,
+        }
+    }
+
+    /// Lots SB2000 and MAPPERS-R: puts a raw 3.5" disk image in the computer's drive; the image
+    /// back when the game has no drive or the image has no PC disk's size. The disk already there
+    /// comes out and is returned, with the machine's writes.
+    #[cfg(any(feature = "board-405", feature = "board-169"))]
     pub fn insert_floppy(
         &mut self,
         image: Vec<u8>,
@@ -742,43 +759,71 @@ impl NesCore {
         else {
             return Err(image);
         };
-        match self.um6578_board().and_then(|board| board.fdc_mut()) {
-            Some(fdc) => Ok(fdc.insert(0, disk)),
-            None => Err(image),
+        let Some((fdc, drive)) = self.floppy_controller() else {
+            return Err(image);
+        };
+        let previous = fdc.insert(drive, disk);
+        if drive == 1 {
+            // `mapper602.cpp` `cpuCycle`: after a disk change, the digital output register selects
+            // drive B with its motor on and the controller out of reset.
+            fdc.write(2, 0x04 | 0x01 | 0x20);
         }
+        Ok(previous)
     }
 
-    /// Lot SB2000: takes the disk out of the SB-2000's drive A, with the machine's writes.
-    #[cfg(feature = "board-405")]
+    /// Takes the disk out of the computer's drive, with the machine's writes.
+    #[cfg(any(feature = "board-405", feature = "board-169"))]
     pub fn eject_floppy(&mut self) -> Option<crate::cartridges::mappers::FloppyDisk> {
-        self.um6578_board()?.fdc_mut()?.eject(0)
+        let (fdc, drive) = self.floppy_controller()?;
+        fdc.eject(drive)
     }
 
-    /// Lot SB2000: the disk in the SB-2000's drive A.
-    #[cfg(feature = "board-405")]
+    /// The disk in the computer's drive.
+    #[cfg(any(feature = "board-405", feature = "board-169"))]
     #[must_use]
     pub fn floppy(&self) -> Option<&crate::cartridges::mappers::FloppyDisk> {
         match self.bus.cartridge()?.board() {
+            #[cfg(feature = "board-405")]
             crate::cartridges::Board::IrqBoard(crate::cartridges::mappers::IrqBoard::Um6578(
                 board,
-            )) => board.fdc()?.disk(0),
+            )) => board.fdc()?.disk(1),
+            #[cfg(feature = "board-169")]
+            crate::cartridges::Board::IrqBoard(crate::cartridges::mappers::IrqBoard::Yuxing(
+                board,
+            )) => board.fdc().disk(0),
             _ => None,
         }
     }
 
-    /// Lot SB2000: the SB-2000's disk, to mark it saved.
-    #[cfg(feature = "board-405")]
+    /// The computer's disk, to mark it saved.
+    #[cfg(any(feature = "board-405", feature = "board-169"))]
     pub fn floppy_mut(&mut self) -> Option<&mut crate::cartridges::mappers::FloppyDisk> {
-        self.um6578_board()?.fdc_mut()?.disk_mut(0)
+        let (fdc, drive) = self.floppy_controller()?;
+        fdc.disk_mut(drive)
     }
 
-    /// Whether the game runs on an SB-2000, whose drive takes disks.
-    #[cfg(feature = "board-405")]
+    /// Whether the game runs on a computer with a floppy drive (the SB-2000, the Yuxing
+    /// computers).
+    #[cfg(any(feature = "board-405", feature = "board-169"))]
     #[must_use]
     pub fn has_floppy_drive(&self) -> bool {
         self.bus
             .cartridge()
-            .is_some_and(|cartridge| cartridge.mapper_number() == 602)
+            .is_some_and(|cartridge| matches!(cartridge.mapper_number(), 602 | 169))
+    }
+
+    /// The keys held on a Yuxing computer's keyboard (lot MAPPERS-R): bit `row * 8 + column` of
+    /// its 14 x 8 matrix; nothing for a game on another board.
+    #[cfg(feature = "board-169")]
+    pub fn set_yuxing_keys(&mut self, keys: u128) {
+        if let Some(cartridge) = self.bus.cartridge_mut() {
+            if let crate::cartridges::Board::IrqBoard(
+                crate::cartridges::mappers::IrqBoard::Yuxing(board),
+            ) = cartridge.board_mut()
+            {
+                board.set_keys(keys);
+            }
+        }
     }
 
     /// Plugs the UM6578's PS/2 mouse, or its PS/2 keyboard and serial mouse, or takes them

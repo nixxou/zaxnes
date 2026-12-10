@@ -111,6 +111,7 @@ default = [
     "board-250",
     "board-252",
     "board-168",
+    "board-169",
     "board-253",
     "board-57",
     "board-58",
@@ -493,6 +494,7 @@ board-253 = []
 board-252 = []
 # MAPPERS-N: RacerMate Challenge II (`Racermate`).
 board-168 = []
+board-169 = []
 
 # MAPPERS-N umbrella.
 board-latch-multi = ["board-decode-boards"]

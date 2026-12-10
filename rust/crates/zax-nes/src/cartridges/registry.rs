@@ -97,6 +97,8 @@ use super::mappers::Tengen800037;
 use super::mappers::Tqrom;
 #[cfg(feature = "board-405")]
 use super::mappers::Um6578;
+#[cfg(feature = "board-169")]
+use super::mappers::Yuxing;
 #[cfg(feature = "board-vs-system")]
 use super::mappers::VsBoard;
 #[cfg(feature = "board-252")]
@@ -469,6 +471,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     167,
     #[cfg(feature = "board-168")]
     168,
+    #[cfg(feature = "board-169")]
+    169,
     #[cfg(feature = "board-170")]
     170,
     #[cfg(feature = "board-171")]
@@ -1264,6 +1268,15 @@ pub(crate) fn board_memory_sizes(mapper: i32, header: &InesHeader) -> BoardMemor
             // The Bandai pad game's 24C02: 256 bytes of NVRAM and no work RAM (byte 10 `$20`),
             // which the header's 8 KiB minimum would otherwise hide (`mapper405.cpp`).
             prg_ram: (header.byte10 == 0x20).then_some(0x100),
+            ..BoardMemorySizes::default()
+        },
+        // MAPPERS-R: the Yuxing computers' 512 KiB of RAM (`$6000-$FFFF`) and 256 KiB of CHR-RAM,
+        // whatever the header says (`mapper169.cpp`: `syncPRG_RAM(0x3F)`, page `$3C` at `$6000`,
+        // `$5501` reaching 32 pages of 8 KiB).
+        #[cfg(feature = "board-169")]
+        169 => BoardMemorySizes {
+            prg_ram: Some(super::mappers::yuxing::PRG_RAM_SIZE),
+            chr_ram: Some(super::mappers::yuxing::CHR_RAM_SIZE),
             ..BoardMemorySizes::default()
         },
         #[cfg(feature = "board-119")]
@@ -2707,6 +2720,8 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         303 => Board::IrqBoard(IrqBoard::Kaiser7017(Box::new(Kaiser7017::new(memory)))),
         #[cfg(feature = "board-405")]
         405 | 600 | 601 | 602 => Board::IrqBoard(IrqBoard::Um6578(Box::new(Um6578::new(memory, mapper)))),
+        #[cfg(feature = "board-169")]
+        169 => Board::IrqBoard(IrqBoard::Yuxing(Box::new(Yuxing::new(memory)))),
         #[cfg(feature = "board-530")]
         530 => Board::IrqBoard(IrqBoard::Ax5705(Box::new(Ax5705::new(memory)))),
         #[cfg(feature = "board-529")]

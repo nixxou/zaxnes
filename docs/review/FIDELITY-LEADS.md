@@ -2147,6 +2147,17 @@ build keeps MR-15-1 for the K-1029 and lifts it for an image declaring battery R
 PRG-RAM (cartridge database included), which is not a K-1029. Bao Xiao San Guo (`CE102393`,
 8 KiB battery RAM in the database) writes its CHR in mode 0 and now shows its logo.
 
+### J41. Mapper 169 (Yuxing computers): NintendulatorNRS's model, unchecked further
+`yuxing.rs` follows `mapper169.cpp` and inherits what it leaves out or guesses: the VCD player
+interface (`VCD_INTERFACE 0` there, so `$5002` always says "no VCD screen"); no mouse, although
+the YX-98 menu asks for "mouse or keyboard"; the floppy controller raises no IRQ, the BIOS polls
+it. Zaxnes's own readings: the game mode's MMC3 is the Sharp / revision B counter (the AX5202P's
+only difference there is PRG-RAM always on); the split mode's band switch is on the address bus
+hook, so a `$2006` load of a nametable address that ends in `$00` switches too, where the source
+switches on reads only (both bus lists carry 169 for the MMC3's A12). The six dumps the owner has
+carry mapper 72 in their headers; Mesen's database (`cartdb.csv`, generated) does not know them,
+so they need a 169 header.
+
 ### J40. Mapper 514 (Subor Karaoke): the page latch on every nametable read
 NintendulatorNRS (`mapper514.cpp`) re-maps CHR `$0000-$0FFF` on a nametable read only when the
 page differs from the one it last mapped, and its CHR-write trap maps page 0 without updating that

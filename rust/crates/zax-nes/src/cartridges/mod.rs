@@ -637,6 +637,8 @@ const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
             | 600
             | 601
             | 602
+            // MAPPERS-R: mapper 169's floppy controller runs on the CPU clock.
+            | 169
             // MAPPERS-N: mapper 530's VRC4 IRQ (puNES `mapper_530.c`, `EXTCL_CPU_EVERY_CYCLE`).
             | 530
             // MAPPERS-N: mapper 529's VRC4 IRQ (puNES `mapper_529.c`, `EXTCL_CPU_EVERY_CYCLE`).
@@ -837,6 +839,9 @@ const fn watches_ppu_reads(mapper: i32) -> bool {
             // MAPPERS-R: 514, the Subor Karaoke, latches CHR A12 off CIRAM A10 on nametable
             // **reads** (`mapper514.cpp`), so it is in this list and not the next.
             | 514
+            // MAPPERS-R: mapper 169, an MMC3 in game mode, and its drawing modes' A13 latch and
+            // nametable bands in computer mode. In both lists for the A12 counter's reason.
+            | 169
             // MF-UNL-10 step 2: mapper 164 latches CHR A12 from "PPU A9 … on last rise of PPU
             // A13" exactly as 162 and 163 do, and CHR A3 from PPU A0 on the same rise -- its
             // 1 bpp video mode. In both lists for those two numbers' reason, and it has no IRQ
@@ -957,6 +962,8 @@ const fn watches_ppu_bus_without_read(mapper: i32) -> bool {
         // MF-UNL-8: mappers 12 and 14, the Huang-1's MMC3 counter; see the list above.
         4 | 12
             | 14
+            // MAPPERS-R: mapper 169's MMC3 counter in game mode; see the list above.
+            | 169
             | 35
             | 37
             | 47
