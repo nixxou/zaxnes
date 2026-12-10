@@ -7,6 +7,8 @@ mod common;
 
 #[allow(unused_imports)]
 use common::mapper_fixture::{MapperMachine, MapperRom};
+#[allow(unused_imports)]
+use zax_nes::cpu::CpuBus;
 
 /// `mapper268.cpp`, submapper 4 (LD622D): PRG A20-A21 come from `$xxx0` D4-D5 (`<< 3`), where
 /// the COOLBOY layout puts them on A23-A24.
@@ -828,4 +830,105 @@ fn nes20db_446_4_has_the_fme7() {
     lock_446(&mut two, 0x0F, 0x09);
     two.mmc3_bank(6, 0x23);
     assert_eq!(0x13, two.prg_windows()[0]);
+}
+
+/// A Famicom Network System image (1.6), 128 KiB of PRG, with `misc` past it (the kanji ROM).
+#[allow(dead_code)]
+fn fns(misc: &[u8]) -> zax_nes::NesCore {
+    let mut image = MapperRom::new(1).prg(16).chr(0).submapper(6).battery().image();
+    image.extend_from_slice(misc);
+    let mut core = zax_nes::NesCore::new();
+    let load = core.load_rom(&image, "fns.nes");
+    assert!(load.success, "{:?}", load.error);
+    core
+}
+
+/// `mapper001.cpp` submapper 6: the timer counts CPU cycles from its `$40A6/7` reload and
+/// asserts the IRQ, which a `$40A2` read acknowledges.
+#[cfg(feature = "board-fns")]
+#[test]
+fn nes20db_1_6_has_the_network_timer() {
+    let mut core = fns(&[]);
+    core.mapper_write(0x40A6, 20);
+    core.mapper_write(0x40A7, 0);
+    core.mapper_write(0x40A8, 0x02);
+    assert!(!core.cartridge().unwrap().irq_asserted());
+    for _ in 0..30 {
+        core.bus_mut().tick();
+    }
+    assert!(core.cartridge().unwrap().irq_asserted());
+    assert_eq!(1, core.bus_mut().read(0x40A2));
+    assert!(!core.cartridge().unwrap().irq_asserted());
+}
+
+/// `$40C0` and `$40AE` D0 together put the adapter's own 8 KiB at `$6000-$7FFF`.
+#[cfg(feature = "board-fns")]
+#[test]
+fn nes20db_1_6_has_the_adapter_work_ram() {
+    let mut core = fns(&[]);
+    core.mapper_write(0x6000, 0x11);
+    core.mapper_write(0x40C0, 0x01);
+    core.mapper_write(0x40AE, 0x01);
+    core.mapper_write(0x6000, 0x22);
+    assert_eq!(0x22, core.read_memory(0x6000));
+    core.mapper_write(0x40C0, 0x00);
+    assert_eq!(0x11, core.read_memory(0x6000));
+}
+
+/// The kanji ROM at `$5000-$5FFF`: 32 bytes of a glyph in turn, `$40B0` restarting the count.
+#[cfg(feature = "board-fns")]
+#[test]
+fn nes20db_1_6_reads_the_kanji_rom() {
+    let kanji: Vec<u8> = (0..0x4_0000u32).map(|i| (i % 251) as u8).collect();
+    let mut core = fns(&kanji);
+    let glyph = 0x123usize << 5;
+    assert_eq!(kanji[glyph], core.bus_mut().read(0x5123));
+    assert_eq!(kanji[glyph + 1], core.bus_mut().read(0x5123));
+    core.bus_mut().read(0x40B0);
+    core.mapper_write(0x40B0, 0x01);
+    assert_eq!(kanji[(1 << 17) | glyph], core.bus_mut().read(0x5123));
+}
+
+/// Clocks one bit into 1.6's 93C46 on the MMC1's `$A000` (D0 the data, D1 the clock, D4 the
+/// cartridge RAM off the bus so that `$6000` D0 is the chip's output); answers that output.
+#[allow(dead_code)]
+fn eeprom_bit(core: &mut zax_nes::NesCore, bit: u8) -> u8 {
+    core.mmc1_write(0xA000, 0x10 | bit);
+    core.mmc1_write(0xA000, 0x12 | bit);
+    core.bus_mut().read(0x6000) & 0x01
+}
+
+#[allow(dead_code)]
+fn eeprom_bits(core: &mut zax_nes::NesCore, value: u32, count: u32) {
+    for i in (0..count).rev() {
+        eeprom_bit(core, ((value >> i) & 1) as u8);
+    }
+}
+
+/// The 93C46 (x16) on the MMC1's lines: EWEN, WRITE, then READ gives the word back, and it
+/// is in the battery RAM after the 32 KiB.
+#[cfg(feature = "board-fns")]
+#[test]
+fn nes20db_1_6_eeprom_keeps_a_word() {
+    let mut core = fns(&[]);
+    let select = |core: &mut zax_nes::NesCore, on: bool| {
+        // `$8000`: mirroring bits 1 = CS, D4 lets the data line through.
+        core.mmc1_write(0x8000, if on { 0x11 } else { 0x10 });
+    };
+    select(&mut core, true);
+    eeprom_bits(&mut core, 0b1_00_110000, 9); // EWEN
+    select(&mut core, false);
+    select(&mut core, true);
+    eeprom_bits(&mut core, 0b1_01_000101, 9); // WRITE word 5
+    eeprom_bits(&mut core, 0xBEEF, 16);
+    select(&mut core, false);
+    select(&mut core, true);
+    eeprom_bits(&mut core, 0b1_10_000101, 9); // READ word 5
+    let mut word = 0u32;
+    for _ in 0..16 {
+        word = (word << 1) | u32::from(eeprom_bit(&mut core, 0));
+    }
+    assert_eq!(0xBEEF, word);
+    let ram = core.cartridge().unwrap().battery_ram().to_vec();
+    assert_eq!([0xEF, 0xBE], [ram[0x8000 + 10], ram[0x8000 + 11]]);
 }

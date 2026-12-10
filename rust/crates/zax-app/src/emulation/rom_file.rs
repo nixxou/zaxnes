@@ -281,10 +281,20 @@ fn package(kind: &str, bytes: Vec<u8>, name: String, beside: &Path) -> Result<Ro
                 .ok_or_else(|| FDS_BIOS_MISSING_MESSAGE.to_owned())?;
             zax_nes::rom::package_fds(&bytes, &bios, kind == "qd")?
         }
+        // NES20DB step 6: a Famicom Network System cartridge reads the adapter's kanji ROM; the
+        // player's copy goes behind its ROMs when there is one (the glyphs are blank without).
+        _ if zax_nes::rom::wants_kanji_rom(&bytes) => {
+            find_bios(beside, crate::systems::FNS, FNS_KANJI_ROM)
+                .and_then(|kanji| zax_nes::rom::package_fns(&bytes, &kanji))
+                .unwrap_or(bytes)
+        }
         _ => bytes,
     };
     Ok(RomData { image, name })
 }
+
+/// The Famicom Network System adapter's kanji ROM, which the player supplies (NES20DB step 6).
+pub const FNS_KANJI_ROM: &str = "LH5323M1.bin";
 
 /// The BIOS a Study Box tape runs with (lot MAPPERS-P, as Mesen 2 names it).
 pub const STUDY_BOX_BIOS: &str = "StudyBox.bin";

@@ -89,6 +89,8 @@ const fn yuxing(label: &'static str, file: &'static str, crc: u32, md5: &'static
 pub const FDS: &str = "fds";
 /// The Study Box.
 pub const STUDY_BOX: &str = "study-box";
+/// The Famicom Network System (its adapter's kanji ROM).
+pub const FNS: &str = "fns";
 /// The Family BASIC keyboard and the Data Recorder.
 pub const FAMILY_BASIC: &str = "family-basic";
 /// The Dongda PEC-586.
@@ -111,6 +113,19 @@ pub const MACHINES: &[Machine] = &[
             label: "Disk System BIOS",
             file: "disksys.rom",
             size: 8192,
+            data_crc: None,
+            data_md5: None,
+        }],
+        boots_alone: false,
+    },
+    Machine {
+        id: FNS,
+        name: "Famicom Network System",
+        media: &[Media::Bios],
+        bios: &[KnownBios {
+            label: "Network adapter kanji ROM (LH5323M1)",
+            file: "LH5323M1.bin",
+            size: 262_144,
             data_crc: None,
             data_md5: None,
         }],

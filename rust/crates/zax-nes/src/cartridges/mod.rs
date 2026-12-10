@@ -1169,6 +1169,10 @@ impl Cartridge {
         let header_mapper = mapper;
         let mapper = registry::board_number(mapper);
         let sizes = registry::board_memory_sizes(mapper, rom.header());
+        let fns_2me = cfg!(feature = "board-fns")
+            && mapper == 1
+            && rom.header().is_nes20
+            && rom.header().submapper == 6;
         let bus_conflicts = registry::has_bus_conflicts(mapper, rom.header());
         let memory = CartridgeMemory::new(rom, sizes);
         let Some(board) = registry::create_board(mapper, &memory) else {
@@ -1279,7 +1283,9 @@ impl Cartridge {
             // MF-UNL-8 step 3 adds 83 and 264, the Cony / Yoko ASIC, whose $8318 default value
             // "$00 selects CPU M2 cycles as the source of the IRQ counter" -- this clock, and the
             // board's power-on setting (nesdev, "INES Mapper 083").
-            clocks_on_cpu_cycle: clocks_on_cpu_cycle(mapper),
+            // NES20DB step 6: mapper 1 submapper 6 (`Fns2me`) times its IRQ in CPU cycles; by
+            // submapper, so the MMC1 proper stays off the list.
+            clocks_on_cpu_cycle: clocks_on_cpu_cycle(mapper) || fns_2me,
         };
         cartridge.reset();
         Ok(cartridge)

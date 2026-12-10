@@ -1177,6 +1177,14 @@ pub(crate) fn board_memory_sizes(mapper: i32, header: &InesHeader) -> BoardMemor
         // (puNES `sst39sf040_init(…, 131072)`, `force_battery_io`).
         // MAPPERS-P: 342 (COOLGIRL) has 32 KiB of work RAM in four pages and, when the header
         // states none, 256 KiB of CHR-RAM (puNES `map_init_342`).
+        // NES20DB step 6: the Famicom Network System's 32 KiB of battery RAM with its 93C46's
+        // 128 bytes behind, and the adapter's 16 KiB of CHR-RAM (`Fns2me`).
+        #[cfg(feature = "board-fns")]
+        1 if header.is_nes20 && header.submapper == 6 => BoardMemorySizes {
+            prg_ram: Some(super::mappers::Fns2me::PRG_RAM_SIZE),
+            chr_ram: Some(super::mappers::Fns2me::CHR_RAM_SIZE),
+            ..BoardMemorySizes::default()
+        },
         #[cfg(feature = "board-342")]
         342 => BoardMemorySizes {
             prg_ram: Some(0x8000),
@@ -2156,6 +2164,11 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         // MF-6a step 4: mapper 155 is the MMC1 on a board with no PRG-RAM disable wire.
         #[cfg(feature = "board-155")]
         155 => Board::Mmc1(Mmc1::new(memory)),
+        // NES20DB step 6: the Famicom Network System's 2ME (NES 2.0 submapper 6).
+        #[cfg(feature = "board-fns")]
+        1 if memory.rom().header().is_nes20 && memory.rom().header().submapper == 6 => {
+            Board::IrqBoard(IrqBoard::Fns2me(Box::new(super::mappers::Fns2me::new(memory))))
+        }
         1 => Board::Mmc1(Mmc1::new(memory)),
         // MF-6a step 4: mapper 94 is the third wiring of the UxROM board, its bank field
         // shifted two bits (nesdev, "INES Mapper 094").

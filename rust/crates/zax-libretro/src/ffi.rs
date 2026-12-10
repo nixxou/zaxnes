@@ -652,6 +652,18 @@ fn package_disk(image: &[u8], qd: bool) -> Result<Vec<u8>, String> {
     zax_nes::rom::package_fds(image, &bios, qd)
 }
 
+/// A Famicom Network System cartridge `image` with the adapter's kanji ROM, `LH5323M1.bin`
+/// from the system folder or from `<system>/Zaxnes/systems/fns/bios`; `None` without it.
+fn package_kanji(image: &[u8]) -> Option<Vec<u8>> {
+    let system = system_directory()?;
+    let machine_folder = system.join("Zaxnes").join("systems").join("fns").join("bios");
+    let _ = std::fs::create_dir_all(&machine_folder);
+    [system, machine_folder]
+        .iter()
+        .find_map(|folder| std::fs::read(folder.join("LH5323M1.bin")).ok())
+        .and_then(|kanji| zax_nes::rom::package_fns(image, &kanji))
+}
+
 /// The device types a port offers (`ports::PORT_DEVICES`). The frontend keeps a pointer to
 /// them: static.
 struct PortTypes([ControllerDescription; crate::ports::PORT_DEVICES.len()]);
@@ -1639,6 +1651,15 @@ pub unsafe extern "C" fn retro_load_game(info: *const GameInfo) -> bool {
                 log(LOG_ERROR, &format!("{name}: {message}"));
                 return false;
             }
+        },
+        // NES20DB step 6: a Famicom Network System cartridge with the adapter's kanji ROM
+        // behind it when the player has one (blank glyphs without).
+        _ if zax_nes::rom::wants_kanji_rom(image) => match package_kanji(image) {
+            Some(with_kanji) => {
+                packaged = with_kanji;
+                packaged.as_slice()
+            }
+            None => image,
         },
         _ => image,
     };

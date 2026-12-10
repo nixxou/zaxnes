@@ -2,6 +2,8 @@
 use super::Ax5705;
 #[cfg(feature = "board-chip-switch")]
 use super::ChipSwitch;
+#[cfg(feature = "board-fns")]
+use super::Fns2me;
 #[cfg(feature = "board-266")]
 use super::CityFighter;
 #[cfg(feature = "board-cony")]
@@ -395,6 +397,10 @@ pub enum IrqBoard {
     /// Lot MAPPERS-P's chip-switching boards ([`ChipSwitch`]), boxed for [`IrqBoard::Ax5705`]'s reason.
     #[cfg(feature = "board-chip-switch")]
     ChipSwitch(Box<ChipSwitch>),
+    /// NES20DB step 6: mapper 1 submapper 6, the Famicom Network System ([`Fns2me`]), boxed
+    /// for its 8 KiB of work RAM.
+    #[cfg(feature = "board-fns")]
+    Fns2me(Box<Fns2me>),
     /// Lot MAPPERS-P's CPU-cycle IRQ boards ([`IrqP`]), boxed for [`IrqBoard::Ax5705`]'s reason.
     #[cfg(feature = "board-irq-p")]
     IrqP(Box<IrqP>),
@@ -493,6 +499,8 @@ macro_rules! inner {
             IrqBoard::Ax5705($b) => $body,
             #[cfg(feature = "board-chip-switch")]
             IrqBoard::ChipSwitch($b) => $body,
+            #[cfg(feature = "board-fns")]
+            IrqBoard::Fns2me($b) => $body,
             #[cfg(feature = "board-irq-p")]
             IrqBoard::IrqP($b) => $body,
             #[cfg(feature = "board-vrc-p")]

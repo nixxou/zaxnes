@@ -12,6 +12,11 @@ pub use crate::cartridges::mappers::fds::package as package_fds;
 /// Lot MAPPERS-P: a `.studybox` tape and its BIOS as the image the core runs.
 #[cfg(feature = "board-186")]
 pub use crate::cartridges::mappers::study_box::package as package_study_box;
+/// NES20DB step 6: a Famicom Network System cartridge and the adapter's kanji ROM.
+#[cfg(feature = "board-fns")]
+pub use crate::cartridges::mappers::fns_2me::{
+    package as package_fns, wants_kanji_rom, KANJI_ROM_SIZE,
+};
 pub use ines_header::InesHeader;
 pub use region_exceptions::region_exception;
 pub use rom_image::{RomImage, RomLoadError};

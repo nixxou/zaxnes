@@ -2408,6 +2408,16 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   submapper 0 the SOMARI-W and resets on every submapper but 1. No game shows the difference
   (the GK2 *Somari* "does not seem to rely on it"); the board keeps the page's numbering.
   116.3's five games now follow NintendulatorNRS (one per power cycle after the game ran).
+- **NS11** Mapper 1 submapper 6, the Famicom Network System (`fns_2me.rs`, after
+  NintendulatorNRS `mapper001.cpp`). The 93C46 follows the datasheet: NintendulatorNRS's
+  `EEPROM_93Cx6` decodes a 128-byte x16 part's misc commands from `address >> 6`, always 0, so
+  EWEN never takes there; programming is taken as instant (ready at once). The kanji ROM is the
+  adapter's (Sharp LH5323M1, 256 KiB), not in the cartridge: the program appends the player's
+  `systems/fns/bios/LH5323M1.bin` (libretro: the system folder or `Zaxnes/systems/fns/bios`);
+  without it the glyphs read 0. The adapter's second CPU (modem, `$40D0-$40D3`) is a mailbox
+  that reads back what was written; no network service answers, so the programs stop at their
+  connection screens. The Famicom Network Controller (keypad) is not emulated. `$4020-$4FFF`
+  reads `$FF` outside the adapter's registers, as there.
 - **NS10** Mapper 4 submapper 6 (FCEUX-timed MMC3): NintendulatorNRS clocks the counter at dot
   256 of lines 0-239 with rendering on. The board sees fetches, not dots, so it clocks on the
   line's 32nd attribute fetch (dot 251), five dots early, and finds the pre-render line as the

@@ -55,6 +55,7 @@ fn csv_rows(path: &Path) -> std::io::Result<Vec<Vec<String>>> {
 /// (`tools/gamedb_build.py`): the ROMs sorted by data CRC, the games sorted by id, and the indexes
 /// by game, by No-Intro name and by whole-file CRC (see `src/gamedb.rs`). A malformed, unsorted or
 /// repeated line, or a ROM of an unknown game, fails the build.
+#[allow(clippy::too_many_lines)]
 fn gamedb() -> std::io::Result<()> {
     use std::fmt::Write as _;
     let bad = |what: String| std::io::Error::other(what);

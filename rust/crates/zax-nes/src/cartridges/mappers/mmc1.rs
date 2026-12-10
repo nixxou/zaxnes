@@ -303,13 +303,13 @@ impl Mmc1 {
     }
 
     /// The committed `$8000` register, `[.... PSMM]`.
-    #[cfg(any(feature = "board-105", feature = "board-116"))]
+    #[cfg(any(feature = "board-105", feature = "board-116", feature = "board-fns"))]
     pub(crate) const fn control_register(&self) -> u8 {
         self.control
     }
 
     /// The committed `$A000` register, which on the NES-EVENT is `[...I OAA.]`.
-    #[cfg(any(feature = "board-105", feature = "board-mmc1-outer"))]
+    #[cfg(any(feature = "board-105", feature = "board-mmc1-outer", feature = "board-fns"))]
     pub(crate) const fn chr0_register(&self) -> u8 {
         self.chr0
     }
