@@ -2414,9 +2414,23 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   at `$1FF8`) and ADPCM decoders; the second 6502 itself is not emulated. The output goes through
   the `OneBus` DAC (`$4011`, 7 bits) where the chip has a 16-bit DAC and a low-pass filter. Ported
   too: the embedded 4 KiB ROM at `$1000-$1FFF` (the NES 2.0 misc ROM), 4 KiB of RAM, the
-  multiply/divide unit, the relative bank (`$4160`/`$4161`) in the PRG and CHR banks. Not yet: the
-  Enhanced and HiRes renderers (RGB 5-5-5 palette, extended sprites), the DMA queue of `$4014`/
-  `$4024`, the sound timer IRQ, the GPIO ports.
+  multiply/divide unit, the relative bank (`$4160`/`$4161`) in the PRG and CHR banks, the PRG ROM
+  bank at `$6000` (`$411C` D6), opcode encryption on 423-425 submappers 10-15. The enhanced
+  renderer (`ppu/vt.rs`, `$201E` D3: 4/8 bpp tiles and sprites read linearly from the PRG ROM,
+  the 1024-byte RGB 5-5-5 palette at `$3C00-$3FFF`, 128 sprites, the 512-byte OAM with `$2008`
+  and `$4201`) is ported from `RunNoSkipEnhanced`/`ProcessSpritesEnhanced`; non-enhanced COLCOMP
+  is RGB 5-5-5 too (`GetPalIndex`). The HiRes renderer (`$201C` D2) draws 512 by 480 pixels in the
+  reference; the 256 by 240 frame keeps the even column of the even line (point sampling, so thin
+  details can drop) and its sprites likewise, the eight-byte entries `$4201` turns on included.
+  The vertical and small LCD modes of `$2049` (the Cyber Arcade Pocket's portrait screen) are not
+  rotated: those menus show sideways. Not yet: the DMA queue of `$4014`/`$4024`, the sound timer
+  IRQ, the GPIO ports (426, 427), the board's view of enhanced fetch addresses (its A12 counter).
+  Open: the Cube Tech dumps of 425 submapper 13 (Red5, Thumbs-Up, Urban Outfitters, DGUN-2593)
+  run but their 8 bpp background shows wrong tiles wherever the attribute is not 0 (sprites and
+  attribute-0 tiles are right; `$201C` = `$22`, `$201E` = `$0F`, data base `$2020`); not compared
+  with NintendulatorNRS running. Checked on the owner's MAME dumps: the Lexibook Compact Cyber
+  Arcade, Console Colour, Cyber Arcade Pocket (sideways), Retro TV (HiRes), Seal 30-in-1,
+  dreamGEAR DGUN-2561 and Jungle's Soft Zone Fusion menus draw.
 - **NS13** The VT32, mapper 296 (`one_bus.rs` `Vt32`, `ppu/vt.rs` 8 bpp; NintendulatorNRS
   `mapper296.cpp`, `OneBus_VT32.cpp`). Ported: the MMC3/MMC1/UNROM/CNROM modes of `$411D`, the
   `$412C`/`$412E` outer banks, the opcode XOR `$411E` arms for the next `JMP`, the `$4130-$4137`

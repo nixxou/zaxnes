@@ -320,9 +320,10 @@ impl OneBus {
         }
     }
 
-    /// Whether this chip's CPU fetches its opcodes encrypted (256 submappers 10-15).
+    /// Whether this chip's CPU fetches its opcodes encrypted (submappers 10-15 of 256 and the
+    /// VT369 boards 423-425; NintendulatorNRS keys it on the submapper alone).
     const fn encrypts(&self) -> bool {
-        self.mapper == 256 && self.submapper >= 10
+        matches!(self.mapper, 256 | 423 | 424 | 425) && self.submapper >= 10
     }
 
     /// A chip register: `$2000`-page below `$100`, `$4100`-page from `$100`.
@@ -517,9 +518,15 @@ impl OneBus {
         }
     }
 
-    /// `extcl_wr_ppu_reg_OneBus`: `$2008` and up, A6 ignored on these chips.
+    /// `extcl_wr_ppu_reg_OneBus`: `$2008` and up, A6 ignored up to the VT09; the VT32 and VT369
+    /// decode it (NintendulatorNRS `writePPU`: `ConsoleType <= CONSOLE_VT09`; `reg2000[0x50]`).
     fn write_ppu(&mut self, address: u16, value: u8) {
-        self.ppu[usize::from(address & !0x40) & 0xFF] = value;
+        let address = if self.vt369.is_some() || self.vt32.is_some() {
+            address
+        } else {
+            address & !0x40
+        };
+        self.ppu[usize::from(address) & 0xFF] = value;
     }
 
     /// The VT369's relative 8 KiB bank (`$4160`, `$4161` D0-D3; NintendulatorNRS
@@ -545,6 +552,30 @@ impl OneBus {
             let level = ((i32::from(value) >> 9) + 64).clamp(0, 127);
             self.dac = u8::try_from(level).ok();
         }
+    }
+
+    /// NintendulatorNRS `h_OneBus.cpp`'s `vt369relative`, `vt369bgData` and `vt369sprData`
+    /// (lot NES20DB step 7d): a byte of the PRG ROM, `offset` past one of the three bases.
+    pub(crate) fn vt_rom(&self, prg: &[u8], source: u8, offset: u32) -> u8 {
+        if prg.is_empty() {
+            return 0;
+        }
+        let (prg_mask, prg_block, chr_mask, chr_block) = self.outer();
+        let relative = self.relative_8k();
+        let data_base = |low: usize| {
+            let register = u32::from(self.ppu[low]) | (u32::from(self.ppu[low + 1]) << 8);
+            ((register.wrapping_add(u32::from(relative)) & 0x0FFF & (chr_mask >> 3))
+                | (chr_block >> 3))
+                << 13
+        };
+        let base = match source {
+            1 => data_base(0x20),
+            2 => data_base(0x22),
+            _ => u32::from((relative & 0x0FFF & prg_mask) | prg_block) << 13,
+        };
+        let size = prg.len().next_power_of_two();
+        let at = usize::try_from(base.wrapping_add(offset)).unwrap_or(0) & (size - 1);
+        prg[at % prg.len()]
     }
 
     /// `$411D` D0-D1, the VT32's `$8000-$FFFF` mode.
@@ -659,6 +690,12 @@ impl OneBus {
             }
             0x104 => self.irq_enabled = true,
             // NintendulatorNRS `APU_OneBus::IntWrite`: the encryption switches.
+            // The VT369's own (`APU_VT369::IntWrite`): D6 on 10/12/14, D1 on 11.
+            0x11C if self.encrypts() && self.vt369.is_some() => match self.submapper {
+                10 | 12 | 14 => self.scramble = value & 0x40 != 0,
+                11 => self.scramble = value & 0x02 != 0,
+                _ => {}
+            },
             0x11C if self.encrypts() => match self.submapper {
                 12 | 14 => self.scramble = value & 0x40 != 0,
                 10 => self.scramble = value & 0x02 != 0,
@@ -909,6 +946,24 @@ impl OneBus {
                 (u32::from(c[0x00] & 0x04) << 12) | (u32::from(c[0x0F] & 0x20) << 8),
             )
         }
+    }
+
+    /// NintendulatorNRS `h_OneBus.cpp` `syncPRG` (lot NES20DB step 7d): on the VT369 `$411C` D6
+    /// puts the PRG ROM's 8 KiB bank `$4112` at `$6000-$7FFF` instead of the work RAM.
+    pub(crate) fn rom_bank_6000(&self) -> Option<u16> {
+        let c = &self.cpu;
+        if self.vt369.is_none() || c[0x1C] & 0x40 == 0 {
+            return None;
+        }
+        let (outer_mask, outer_block, _, _) = self.outer();
+        let mode = c[0x0B] & 0x07;
+        let inner = u16::from(if mode == 0x07 { 0xFFu8 } else { 0x3F } >> mode);
+        let block = (u16::from(c[0x00] & 0xF0) << 4) | (u16::from(c[0x0A]) & !inner);
+        Some(
+            outer_block
+                | (((block | (u16::from(c[0x12]) & inner)).wrapping_add(self.relative_8k()))
+                    & outer_mask),
+        )
     }
 
     /// `prg_fix_8k_OneBus_base`: the four 8 KiB PRG banks of `$8000-$FFFF`.

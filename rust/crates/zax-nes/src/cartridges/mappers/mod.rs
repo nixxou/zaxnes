@@ -157,8 +157,6 @@ mod nrom;
 mod oeka_kids;
 #[cfg(any(feature = "board-256", feature = "board-436"))]
 mod one_bus;
-#[cfg(any(feature = "board-256", feature = "board-436"))]
-mod vt369_sound;
 #[cfg(feature = "board-164")]
 mod pec9588;
 #[cfg(feature = "board-355")]
@@ -224,6 +222,8 @@ mod vrc_irq;
 mod vrc_p;
 #[cfg(feature = "board-vs-system")]
 mod vs_system;
+#[cfg(any(feature = "board-256", feature = "board-436"))]
+mod vt369_sound;
 #[cfg(feature = "board-252")]
 mod waixing252;
 #[cfg(feature = "board-253")]
@@ -936,6 +936,14 @@ pub trait Mapper {
     /// the address's low 10 bits clear a linear offset past the window (the VT32's 8 bpp mode).
     #[cfg(any(feature = "board-256", feature = "board-436"))]
     fn vt_chr(&self, _memory: &CartridgeMemory, _address: u16, _eva: u32) -> u8 {
+        0
+    }
+
+    /// NES20DB step 7d: a byte of the VT369's linear pattern data (its enhanced mode): `offset`
+    /// past the relative bank (`source` 0), the background data register (1, `$2020-$2021`) or
+    /// the sprite data register (2, `$2022-$2023`), within the PRG ROM.
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
+    fn vt_rom(&self, _memory: &CartridgeMemory, _source: u8, _offset: u32) -> u8 {
         0
     }
 

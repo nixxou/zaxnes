@@ -1950,6 +1950,16 @@ impl Mapper for IrqP {
             if (0x4100..=0x4FFF).contains(&address) {
                 return chip.read(address);
             }
+            if (0x6000..=0x7FFF).contains(&address) {
+                if let Some(bank) = chip.rom_bank_6000() {
+                    let rom = memory.rom().prg_rom();
+                    if rom.is_empty() {
+                        return None;
+                    }
+                    let offset = usize::from(bank) * 0x2000 + usize::from(address & 0x1FFF);
+                    return rom.get(offset % rom.len()).copied();
+                }
+            }
         }
         if self.kind == IrqPKind::M561 && address >= 0x8000 {
             return self.prg_561.get(self.prg_offset_561(address)).copied();
@@ -2417,6 +2427,13 @@ impl Mapper for IrqP {
                 rom.chr_rom()
             };
             chip.vt_chr(data, address, eva)
+        })
+    }
+
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
+    fn vt_rom(&self, memory: &CartridgeMemory, source: u8, offset: u32) -> u8 {
+        self.one_bus.as_ref().map_or(0, |chip| {
+            chip.vt_rom(memory.rom().prg_rom(), source, offset)
         })
     }
 

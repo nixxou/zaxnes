@@ -42,7 +42,35 @@ pub enum VtChip {
     #[default]
     Vt03,
     Vt32,
+    /// The VT369 (console type 10): RGB 5-5-5 colours, and its enhanced mode (`$201E` D3).
+    Vt369,
 }
+
+/// The RGB (`0x00RRGGBB`) of a VT369 15-bit colour: D10-D14 red, D5-D9 green, D0-D4 blue
+/// (`GFX.cpp`'s VT369 palette).
+#[must_use]
+pub fn vt369_rgb(color: u16) -> u32 {
+    let channel = |shift: u16| u32::from((color >> shift) & 0x1F) * 0xFF / 0x1F;
+    (channel(10) << 16) | (channel(5) << 8) | channel(0)
+}
+
+/// A sprite of the VT369's enhanced mode (`VT369Sprite`, `VT369SpriteHi`): its pixel codes, its
+/// width (0: `$201D` D1's 8 or 16, read as it draws), X (-256..256), whether it hides behind the
+/// background and whether it is sprite 0.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct Vt369Sprite {
+    pixels: [u8; 32],
+    width: u8,
+    x: i16,
+    behind: bool,
+    zero: bool,
+}
+
+/// The pattern sources of [`Mapper::vt_rom`]: the VT369's relative bank, its background and its
+/// sprite data registers (`$2020-$2023`).
+pub(crate) const VT_ROM_RELATIVE: u8 = 0;
+pub(crate) const VT_ROM_BACKGROUND: u8 = 1;
+pub(crate) const VT_ROM_SPRITES: u8 = 2;
 
 /// The RGB (`0x00RRGGBB`) of a VT32 12-bit colour: D0-D3 red, D4-D7 green, D8-D11 blue
 /// (`GFX.cpp`'s VT32 palette, without its optional bluish-cast correction).
@@ -64,8 +92,9 @@ struct VtSprite {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[allow(clippy::struct_excessive_bools)] // The chip's flags, as the UM6578's.
 pub(crate) struct VtState {
-    /// The palette: 256 bytes, 512 on the VT32 (`$3E00-$3EFF` its upper half).
-    palette: [u8; 512],
+    /// The palette: 256 bytes, 512 on the VT32 (`$3E00-$3EFF` its upper half), 1024 in the
+    /// VT369's enhanced mode (`$3C00-$3FFF`, two bytes a colour).
+    palette: [u8; 1024],
     tile_line: [u8; TILE_LINE],
     nametable: u8,
     attribute: u8,
@@ -92,12 +121,24 @@ pub(crate) struct VtState {
     /// The VT32's 8 bpp mode (`$2010` = `$80`): the next line's sprites, 32 pixels wide, with
     /// their attribute and X.
     big_sprites: Vec<([u8; 32], u8, u8)>,
+    /// The VT369's enhanced mode: OAM's upper 256 bytes, the `$2004` page (`SprAddrHigh`), the
+    /// mode flags as of the last dot (`$201E` D3, `$201D` D0), the fetch latches and the
+    /// sprites of the next line.
+    oam_high: [u8; 256],
+    oam_page: bool,
+    /// `$4201`'s eight-byte sprite entries (`eightByteSprites`, until power or reset).
+    eight_byte: bool,
+    enhanced: bool,
+    oam_wide: bool,
+    render: [u8; 2],
+    pattern369: u32,
+    sprites369: Vec<Vt369Sprite>,
 }
 
 impl VtState {
     pub(crate) fn new() -> Self {
         Self {
-            palette: [0; 512],
+            palette: [0; 1024],
             tile_line: [0; TILE_LINE],
             nametable: 0,
             attribute: 0,
@@ -116,6 +157,14 @@ impl VtState {
             shown_used: false,
             dma_quirk: false,
             big_sprites: Vec::new(),
+            oam_high: [0; 256],
+            oam_page: false,
+            eight_byte: false,
+            enhanced: false,
+            oam_wide: false,
+            render: [0; 2],
+            pattern369: 0,
+            sprites369: Vec::new(),
         }
     }
 
@@ -141,6 +190,19 @@ impl VtState {
         for (pixels, attribute, x) in &self.big_sprites {
             writer.write_raw(pixels);
             writer.write_raw(&[*attribute, *x]);
+        }
+        writer.write_raw(&self.oam_high);
+        writer.write_bool(self.oam_page);
+        writer.write_bool(self.eight_byte);
+        writer.write_raw(&self.render);
+        writer.write_u32(self.pattern369);
+        writer.write_u8(u8::try_from(self.sprites369.len()).unwrap_or(0));
+        for sprite in &self.sprites369 {
+            writer.write_raw(&sprite.pixels);
+            writer.write_u8(sprite.width);
+            writer.write_u16(u16::from_ne_bytes(sprite.x.to_ne_bytes()));
+            writer.write_bool(sprite.behind);
+            writer.write_bool(sprite.zero);
         }
     }
 
@@ -171,6 +233,21 @@ impl VtState {
             let mut raw = [0; 2];
             reader.read_into(&mut raw)?;
             self.big_sprites.push((pixels, raw[0], raw[1]));
+        }
+        reader.read_into(&mut self.oam_high)?;
+        self.oam_page = reader.read_bool()?;
+        self.eight_byte = reader.read_bool()?;
+        reader.read_into(&mut self.render)?;
+        self.pattern369 = reader.read_u32()?;
+        self.sprites369.clear();
+        for _ in 0..reader.read_u8()?.min(128) {
+            let mut sprite = Vt369Sprite::default();
+            reader.read_into(&mut sprite.pixels)?;
+            sprite.width = reader.read_u8()?;
+            sprite.x = i16::from_ne_bytes(reader.read_u16()?.to_ne_bytes());
+            sprite.behind = reader.read_bool()?;
+            sprite.zero = reader.read_bool()?;
+            self.sprites369.push(sprite);
         }
         Ok(())
     }
@@ -338,6 +415,9 @@ impl Ppu2C02 {
         self.vt = chip.map(|chip| {
             let mut state = Box::new(VtState::new());
             state.chip = chip;
+            if chip == VtChip::Vt369 {
+                state.decoded = vec![(0, 0); 0x8000];
+            }
             state
         });
     }
@@ -353,10 +433,85 @@ impl Ppu2C02 {
             .map(|state| state.colors.as_slice())
     }
 
-    /// The VT chip's palette (`$3F00-$3FFF`, the VT32's `$3E00-$3EFF` above), for a debugger.
+    /// The VT chip's palette (`$3F00-$3FFF`, the VT32's `$3E00-$3EFF` above, the VT369's
+    /// enhanced 1024 bytes), for a debugger.
     #[must_use]
-    pub fn vt_palette(&self) -> Option<&[u8; 512]> {
-        self.vt.as_deref().map(|state| &state.palette)
+    pub fn vt_palette(&self) -> Option<&[u8]> {
+        self.vt.as_deref().map(|state| state.palette.as_slice())
+    }
+
+    /// The VT chip drawing, if any.
+    #[must_use]
+    pub fn vt_chip(&self) -> Option<VtChip> {
+        self.vt.as_deref().map(|state| state.chip)
+    }
+
+    /// A chip register (`Mapper::vt_register`).
+    fn vt_reg<K: BoardKind>(cart: Cart<'_, '_, K>, index: usize) -> u8 {
+        cart.as_deref().map_or(0, |cartridge| {
+            K::board(cartridge.board()).vt_register(index)
+        })
+    }
+
+    /// A byte of the VT369's linear pattern data (`Mapper::vt_rom`).
+    fn vt_rom<K: BoardKind>(cart: Cart<'_, '_, K>, source: u8, offset: u32) -> u8 {
+        cart.as_deref().map_or(0, |cartridge| {
+            K::board(cartridge.board()).vt_rom(cartridge.memory(), source, offset)
+        })
+    }
+
+    /// NES20DB step 7d: a `$2004` write (CPU or OAM DMA) in the VT369's enhanced mode
+    /// (`PPU_VT369::IntWrite`): to the 512-byte OAM, whole bytes, rendering or not. Whether it
+    /// took the write.
+    pub(super) fn vt_oam_write(&mut self, value: u8) -> bool {
+        let Some(state) = self.vt.as_deref_mut().filter(|state| state.enhanced) else {
+            return false;
+        };
+        if !state.oam_wide {
+            state.oam_page = false;
+        }
+        if state.oam_page {
+            state.oam_high[usize::from(self.oam_address)] = value;
+        } else {
+            self.oam[usize::from(self.oam_address)] = value;
+        }
+        self.oam_address = self.oam_address.wrapping_add(1);
+        if self.oam_address == 0 {
+            state.oam_page = !state.oam_page;
+        }
+        true
+    }
+
+    /// NES20DB step 7d: the VT369's power-on and reset (`PPU_VT369::PowerOn`, `Reset`): the
+    /// eight-byte sprite entries off, OAM's upper half and page cleared.
+    pub(super) fn vt_reset(&mut self) {
+        if let Some(state) = self.vt.as_deref_mut() {
+            state.eight_byte = false;
+            state.oam_page = false;
+            state.oam_high = [0; 256];
+        }
+    }
+
+    /// NES20DB step 7d: `$2008` on the VT369, OAM's `$2004` page.
+    pub fn vt_write_2008(&mut self, value: u8) {
+        if let Some(state) = self.vt.as_deref_mut() {
+            state.oam_page = value & 0x01 != 0;
+        }
+    }
+
+    /// NES20DB step 7d: the VT369's `$4201` (`APU_VT369::IntWrite`, the Lexibook Retro TV's
+    /// sprite transfer): 512 bytes at once into OAM.
+    pub fn vt_oam_fill(&mut self, page: &[u8]) {
+        if let Some(state) = self.vt.as_deref_mut() {
+            state.eight_byte = true;
+            for (index, &byte) in page.iter().enumerate().take(0x200) {
+                if index < 0x100 {
+                    self.oam[index] = byte;
+                } else {
+                    state.oam_high[index & 0xFF] = byte;
+                }
+            }
+        }
     }
 
     /// The chip's `$2010`.
@@ -418,6 +573,19 @@ impl Ppu2C02 {
     /// pattern space is ROM).
     pub(super) fn vt_write_data<K: BoardKind>(&mut self, value: u8, cart: Cart<'_, '_, K>) {
         let address = self.v & 0x3FFF;
+        if address & 0x3C00 == 0x3C00 {
+            if let Some(state) = self
+                .vt
+                .as_deref_mut()
+                .filter(|state| state.chip == VtChip::Vt369)
+                .filter(|_| Self::vt_reg(cart, 0x1E) & 0x08 != 0)
+            {
+                // The VT369's enhanced palette (`PPU_VT369::IntWrite`).
+                state.palette[usize::from(address & 0x03FF)] = value;
+                self.vt_step_address();
+                return;
+            }
+        }
         let vt32 = self
             .vt
             .as_deref()
@@ -550,6 +718,20 @@ impl Ppu2C02 {
             }
         }
         let eight = state.chip == VtChip::Vt32 && mode == COLCOMP;
+        if state.chip == VtChip::Vt369 {
+            state.enhanced = Self::vt_reg(cart, 0x1E) & 0x08 != 0;
+            state.oam_wide = Self::vt_reg(cart, 0x1D) & 0x01 != 0;
+        }
+        if state.enhanced {
+            if self.rendering_enabled() && (visible || pre_render) {
+                self.vt_fetch369(&mut state, cart, pre_render);
+            }
+            if visible && self.dot < 256 {
+                self.vt_pixel369(&mut state, cart);
+            }
+            self.vt = Some(state);
+            return;
+        }
         if self.rendering_enabled() && (visible || pre_render) {
             if eight {
                 self.vt_fetch8(&mut state, cart, pre_render);
@@ -970,7 +1152,13 @@ impl Ppu2C02 {
         }
         let index = usize::from(if shown & 0x63 == 0 { 0 } else { shown });
         let gray = if self.mask & 0x01 != 0 { 0x30 } else { 0x3F };
-        let (nes, color) = if mode & COLCOMP != 0 {
+        let (nes, color) = if mode & COLCOMP != 0 && state.chip == VtChip::Vt369 {
+            // `PPU_VT369::GetPalIndex`: RGB 5-5-5, `$3F80+n` high byte, `$3F00+n` low.
+            let fifteen = ((u16::from(state.palette[index | 0x80]) << 8)
+                + u16::from(state.palette[index]))
+                & 0x7FFF;
+            Self::vt369_decode(state, fifteen)
+        } else if mode & COLCOMP != 0 {
             let twelve = ((u16::from(state.palette[index | 0x80]) << 6)
                 + u16::from(state.palette[index]))
                 & 0x0FFF;
@@ -980,7 +1168,7 @@ impl Ppu2C02 {
             if decoded.0 == 0 {
                 let rgb = match state.chip {
                     VtChip::Vt03 => vt03_rgb(twelve),
-                    VtChip::Vt32 => vt32_rgb(twelve),
+                    VtChip::Vt32 | VtChip::Vt369 => vt32_rgb(twelve),
                 };
                 *decoded = (VT_COLOR | rgb, nearest_index(rgb));
             }
@@ -989,6 +1177,503 @@ impl Ppu2C02 {
             let nes = state.palette[index] & gray;
             (nes, u32::from(nes))
         };
+        #[allow(clippy::cast_sign_loss)] // A visible line.
+        let at = self.scanline as usize * super::SCREEN_WIDTH + x;
+        if let Some(pixel) = self.pixels.get_mut(at) {
+            *pixel = nes;
+        }
+        if let Some(cell) = state.colors.get_mut(at) {
+            *cell = color;
+        }
+    }
+
+    /// A VT369 15-bit colour, as `(nearest NES index, VT_COLOR | rgb)`, decoded once.
+    fn vt369_decode(state: &mut VtState, fifteen: u16) -> (u8, u32) {
+        state.used = true;
+        let decoded = &mut state.decoded[usize::from(fifteen & 0x7FFF)];
+        if decoded.0 == 0 {
+            let rgb = vt369_rgb(fifteen);
+            *decoded = (VT_COLOR | rgb, nearest_index(rgb));
+        }
+        (decoded.1, decoded.0)
+    }
+
+    /// The fetches of a dot in the VT369's enhanced mode (`PPU_VT369::RunNoSkipEnhanced`): one
+    /// or two nametable bytes a tile, its 4 or 8 bpp pixels read linearly from the ROM.
+    #[allow(clippy::too_many_lines)] // One port of the reference's dot stage.
+    fn vt_fetch369<K: BoardKind>(
+        &mut self,
+        state: &mut VtState,
+        cart: Cart<'_, '_, K>,
+        pre_render: bool,
+    ) {
+        let dot = self.dot;
+        if pre_render && (279..=303).contains(&dot) {
+            self.v = (self.v & !0x7BE0) | (self.t & 0x7BE0);
+        }
+        let background = dot < 256 || (320..336).contains(&dot);
+        if background {
+            let wide = Self::vt_reg(cart, 0x50) & 0x01 != 0;
+            match dot & 7 {
+                0 => {
+                    if Self::vt_reg(cart, 0x106) & 0x02 != 0 {
+                        self.v &= !0x0C00;
+                    }
+                    let address = if wide {
+                        (self.v << 1) & 0x0FFF
+                    } else {
+                        self.v & 0x0FFF
+                    };
+                    state.render[0] = self.vt_nametable(cart, 0x2000 | address);
+                }
+                2 => {
+                    let hires_flat = Self::vt_reg(cart, 0x1C) & 0x0C == 0x0C;
+                    state.render[1] = if wide {
+                        self.vt_nametable(cart, 0x2000 | (((self.v << 1) | 1) & 0x0FFF))
+                    } else {
+                        let address = 0x23C0
+                            | (self.v & 0x0C00)
+                            | ((self.v >> 4) & 0x38)
+                            | ((self.v >> 2) & 0x07);
+                        if hires_flat {
+                            0
+                        } else {
+                            (self.vt_nametable(cart, address)
+                                >> (((self.v >> 4) & 4) | (self.v & 2)))
+                                & 3
+                        }
+                    };
+                }
+                3 => {
+                    let r1c = Self::vt_reg(cart, 0x1C);
+                    let high = if r1c & 0x08 != 0 && r1c & 0x04 == 0 {
+                        0
+                    } else {
+                        u32::from(state.render[1]) << 12
+                    };
+                    state.pattern369 = (high
+                        | (u32::from(state.render[0]) << 4)
+                        | u32::from((self.v >> 11) & 0x0E))
+                        << (r1c & 3);
+                }
+                5 if Self::vt_reg(cart, 0x1C) & 0x04 != 0 => {
+                    // `RunNoSkipHiRes`: 16 by 16 pixels a tile, of which the frame keeps the even
+                    // column of the even line (NS14).
+                    #[allow(clippy::cast_sign_loss)] // 5..=253 or 325/333.
+                    let slot = if dot < 256 { dot + 11 } else { dot - 325 } as usize;
+                    let r1c = Self::vt_reg(cart, 0x1C);
+                    let pattern = state.pattern369 << 2;
+                    let (source, offset) = if Self::vt_reg(cart, 0x1E) & 0x01 != 0 {
+                        (VT_ROM_BACKGROUND, pattern)
+                    } else {
+                        let index = if self.control & 0x10 != 0 { 0x12 } else { 0x16 };
+                        let unit = if r1c & 0x08 != 0 { 10 } else { 13 };
+                        let bank = u32::from(Self::vt_reg(cart, index));
+                        (
+                            VT_ROM_RELATIVE,
+                            pattern.wrapping_add(bank.wrapping_shl(unit + u32::from(r1c & 3))),
+                        )
+                    };
+                    let mut cells = [0u8; 8];
+                    // Only the 8 bpp form exists (4 bpp "not implemented yet" in the reference).
+                    if wide || r1c & 3 == 2 {
+                        for (at, cell) in (0u32..).zip(cells.iter_mut()) {
+                            *cell = Self::vt_rom(cart, source, offset + 2 * at);
+                        }
+                    }
+                    if let Some(line) = state.tile_line.get_mut(slot..slot + 8) {
+                        line.copy_from_slice(&cells);
+                    }
+                    state.pattern369 = 0;
+                }
+                5 => {
+                    let r1c = Self::vt_reg(cart, 0x1C);
+                    #[allow(clippy::cast_sign_loss)] // 5..=253 or 325/333.
+                    let slot = if dot < 256 { dot + 11 } else { dot - 325 } as usize;
+                    let (source, offset) = if Self::vt_reg(cart, 0x1E) & 0x01 != 0 {
+                        (VT_ROM_BACKGROUND, state.pattern369)
+                    } else {
+                        // The prefetched tiles use no background bank offset.
+                        let bg = if dot < 256 { state.render[1] >> 1 } else { 0 };
+                        let index = if self.control & 0x10 != 0 { 0x12 } else { 0x16 };
+                        let bank = u32::from(Self::vt_reg(cart, (index + usize::from(bg)) & 0xFF))
+                            .wrapping_sub(u32::from(bg));
+                        let unit = if r1c & 0x08 != 0 { 10 } else { 13 };
+                        (
+                            VT_ROM_RELATIVE,
+                            state
+                                .pattern369
+                                .wrapping_add(bank.wrapping_shl(unit + u32::from(r1c & 3))),
+                        )
+                    };
+                    let mut cells = [0u8; 8];
+                    if r1c & 3 == 2 {
+                        for (at, cell) in (0u32..).zip(cells.iter_mut()) {
+                            *cell = Self::vt_rom(cart, source, offset + at);
+                        }
+                    } else {
+                        for (at, pair) in (0u32..).zip(cells.chunks_exact_mut(2)) {
+                            let byte = Self::vt_rom(cart, source, offset + at);
+                            pair[0] = byte & 0x0F;
+                            pair[1] = byte >> 4;
+                        }
+                    }
+                    if let Some(line) = state.tile_line.get_mut(slot..slot + 8) {
+                        line.copy_from_slice(&cells);
+                    }
+                    state.pattern369 = 0;
+                }
+                7 => {
+                    self.vt_increment_h();
+                    if dot == 255 {
+                        self.vt_increment_v();
+                    }
+                }
+                _ => {}
+            }
+        } else if dot == 256 {
+            self.v = (self.v & !0x041F) | (self.t & 0x041F);
+            let line = if pre_render { -1 } else { self.scanline };
+            if Self::vt_reg(cart, 0x1C) & 0x04 != 0 {
+                self.vt_sprites369_hires(state, cart, line);
+            } else {
+                self.vt_sprites369(state, cart, line);
+            }
+        }
+    }
+
+    /// A byte of the 512-byte enhanced OAM.
+    fn vt_oam369(&self, state: &VtState, index: usize) -> u8 {
+        if index < 0x100 {
+            self.oam[index]
+        } else {
+            state.oam_high[index & 0xFF]
+        }
+    }
+
+    /// `PPU_VT369::ProcessSpritesEnhanced`: the sprites of the next line, all of them (64, or
+    /// 128 with `$201D` D0), highest number first so that sprite 0 draws last.
+    #[allow(clippy::too_many_lines)] // One port of the reference's sprite stage.
+    fn vt_sprites369<K: BoardKind>(
+        &mut self,
+        state: &mut VtState,
+        cart: Cart<'_, '_, K>,
+        line: i32,
+    ) {
+        state.sprites369.clear();
+        let (r10, r1c, r1d, r1e) = (
+            Self::vt_reg(cart, 0x10),
+            Self::vt_reg(cart, 0x1C),
+            Self::vt_reg(cart, 0x1D),
+            Self::vt_reg(cart, 0x1E),
+        );
+        let count = if r1d & 0x01 != 0 { 128 } else { 64 };
+        for number in (0..count).rev() {
+            let (y, x, mut tile, attribute) = if r1e & 0x04 == 0 {
+                let base = number << 2;
+                (
+                    self.vt_oam369(state, base),
+                    self.vt_oam369(state, base + 3),
+                    u16::from(self.vt_oam369(state, base + 1))
+                        | ((u16::from(self.vt_oam369(state, base + 2)) << 6) & 0x700),
+                    self.vt_oam369(state, base + 2),
+                )
+            } else {
+                (
+                    self.vt_oam369(state, number),
+                    self.vt_oam369(state, 0x180 | number),
+                    u16::from(self.vt_oam369(state, 0x080 | number))
+                        | ((u16::from(self.vt_oam369(state, 0x100 | number)) << 6) & 0x700),
+                    self.vt_oam369(state, 0x100 | number),
+                )
+            };
+            let negative = r1d & 0x08 != 0;
+            let (mut x, mut y) = (i32::from(x), i32::from(y));
+            let (palette, flip_h, flip_v, behind) = if negative {
+                if attribute & 0x40 != 0 {
+                    x -= 256;
+                }
+                if attribute & 0x80 != 0 {
+                    y -= 256;
+                }
+                (
+                    ((attribute << 4) & 0x30) | ((attribute << 1) & 0x40),
+                    false,
+                    false,
+                    false,
+                )
+            } else {
+                (
+                    (attribute << 4) & 0x30,
+                    attribute & 0x40 != 0,
+                    attribute & 0x80 != 0,
+                    attribute & 0x20 != 0,
+                )
+            };
+            if r1c & 0x80 != 0 {
+                tile &= 0xFF;
+            }
+            if r1e == 0x0F && r1d == 0x0B && r10 & 0x10 != 0 {
+                // "Needed for Cross River".
+                tile = (tile & 0x3F) | ((tile >> 2) & !0x3F);
+            }
+            let tall_control = self.control & 0x20 != 0;
+            let right_table = if r1e & 0x01 == 0 {
+                if tall_control {
+                    tile & 0x01 != 0
+                } else {
+                    self.control & 0x08 != 0
+                }
+            } else {
+                false
+            };
+            if tall_control {
+                tile &= !0x01;
+            }
+            let height = if r1d & 0x04 != 0 || tall_control {
+                15
+            } else {
+                7
+            };
+            let mut row = line - y;
+            if !(0..=height).contains(&row) {
+                continue;
+            }
+            if flip_v {
+                row = height - row;
+            }
+            #[allow(clippy::cast_sign_loss)] // 0..=15.
+            let row = row as u32;
+            let mut pattern = u32::from(tile) << 6;
+            if r1d & 0x04 != 0 {
+                pattern <<= 1;
+            }
+            pattern += row << 3;
+            let narrow = r1d & 0x02 == 0 && r1d & 0x04 == 0 && r1c & 0x20 == 0;
+            if narrow {
+                pattern >>= 1;
+            }
+            let (source, offset) = if r1e & 0x01 != 0 {
+                (VT_ROM_SPRITES, pattern)
+            } else {
+                let bank = u32::from(Self::vt_reg(cart, if right_table { 0x12 } else { 0x16 }));
+                let unit = if r1c & 0x80 != 0 { 10 } else { 13 };
+                (
+                    VT_ROM_RELATIVE,
+                    pattern.wrapping_add(bank << (unit + u32::from((r1c >> 4) & 3))),
+                )
+            };
+            let mut byte = |at: u32| Self::vt_rom(cart, source, offset.wrapping_add(at));
+            let mut pixels = [0u8; 32];
+            if r1d & 0x02 != 0 {
+                // 16 pixels of 4 bpp.
+                for (at, pair) in (0u32..).zip(pixels[..16].chunks_exact_mut(2)) {
+                    let value = byte(at);
+                    pair[0] = palette | (value & 0x0F);
+                    pair[1] = palette | (value >> 4);
+                }
+                if flip_h {
+                    pixels[..16].reverse();
+                }
+                for pixel in &mut pixels[..16] {
+                    if *pixel == palette {
+                        *pixel = 0;
+                    }
+                }
+            } else if narrow {
+                for (at, pair) in (0u32..).zip(pixels[..8].chunks_exact_mut(2)) {
+                    let value = byte(at);
+                    pair[0] = palette | (value & 0x0F);
+                    pair[1] = palette | (value >> 4);
+                }
+                if flip_h {
+                    pixels[..8].reverse();
+                }
+                for pixel in &mut pixels[..8] {
+                    if *pixel == palette {
+                        *pixel = 0;
+                    }
+                }
+            } else {
+                // 8 pixels of 8 bpp.
+                for (at, pixel) in (0u32..).zip(pixels[..8].iter_mut()) {
+                    *pixel = byte(at);
+                }
+                if flip_h {
+                    pixels[..8].reverse();
+                }
+            }
+            #[allow(clippy::cast_possible_truncation)] // -256..256.
+            state.sprites369.push(Vt369Sprite {
+                pixels,
+                width: 0,
+                x: x as i16,
+                behind,
+                zero: number == 0,
+            });
+        }
+    }
+
+    /// `PPU_VT369::ProcessSpritesHiRes`: the `HiRes` mode's sprites, 4 to 32 pixels wide, of which
+    /// the frame keeps the even column of the even line (as [`Self::vt_fetch369`]'s tiles).
+    #[allow(clippy::too_many_lines)] // One port of the reference's sprite stage.
+    fn vt_sprites369_hires<K: BoardKind>(
+        &mut self,
+        state: &mut VtState,
+        cart: Cart<'_, '_, K>,
+        line: i32,
+    ) {
+        state.sprites369.clear();
+        let (r1c, r1d) = (Self::vt_reg(cart, 0x1C), Self::vt_reg(cart, 0x1D));
+        let count = if r1d & 0x01 != 0 { 128 } else { 64 };
+        let tall = r1d & 0x04 != 0 || self.control & 0x20 != 0;
+        for number in (0..count).rev() {
+            let mut eight_bpp = r1c & 0x10 == 0;
+            let (mut width, mut height) = (8u32, 8i32);
+            let (mut flip_h, mut flip_v, mut behind) = (false, false, false);
+            let (mut x, mut y, mut tile, palette);
+            if state.eight_byte {
+                // The "VT389" eight-byte entries.
+                let entry = |at: usize| self.vt_oam369(state, ((number << 3) + at) & 0x1FF);
+                y = i32::from(entry(0)) - 1;
+                x = i32::from(entry(7));
+                tile = u32::from(entry(1)) | (u32::from(entry(2)) << 8);
+                palette = entry(6) << 4;
+                width = 4 << ((entry(3) >> 4) & 3);
+                height = 4 << ((entry(3) >> 2) & 3);
+                eight_bpp = entry(3) & 0x80 != 0;
+                flip_h = entry(6) & 0x40 != 0;
+                flip_v = entry(6) & 0x80 != 0;
+            } else {
+                let (y_raw, x_raw, tile_low, attribute) = if r1d & 0x01 == 0 {
+                    let base = number << 2;
+                    (
+                        i32::from(self.vt_oam369(state, base)) - 1,
+                        self.vt_oam369(state, base + 3),
+                        self.vt_oam369(state, base + 1),
+                        self.vt_oam369(state, base + 2),
+                    )
+                } else {
+                    (
+                        i32::from(self.vt_oam369(state, number)),
+                        self.vt_oam369(state, 0x180 | number),
+                        self.vt_oam369(state, 0x080 | number),
+                        self.vt_oam369(state, 0x100 | number),
+                    )
+                };
+                y = y_raw;
+                x = i32::from(x_raw);
+                tile = u32::from(tile_low) | ((u32::from(attribute) << 6) & 0x700);
+                if tall {
+                    height = 16;
+                    tile >>= 1;
+                }
+                if r1d & 0x08 != 0 {
+                    if attribute & 0x40 != 0 {
+                        x -= 256;
+                    }
+                    if attribute & 0x80 != 0 {
+                        y -= 256;
+                    }
+                    palette = ((attribute << 4) & 0x30) | ((attribute << 1) & 0x40);
+                } else {
+                    flip_h = attribute & 0x40 != 0;
+                    flip_v = attribute & 0x80 != 0;
+                    behind = attribute & 0x20 != 0;
+                    palette = (attribute << 4) & 0x30;
+                }
+            }
+            let mut row = line - y;
+            if flip_v {
+                row = height - 1 - row;
+            }
+            if !(0..height).contains(&row) {
+                continue;
+            }
+            #[allow(clippy::cast_sign_loss)] // 0..32.
+            let (row, height) = (row as u32, height as u32);
+            // A flipped sprite shows its odd line and, horizontally, its odd column.
+            let odd_line = |size: u32| if flip_v { size } else { 0 };
+            let mut pixels = [0u8; 32];
+            if eight_bpp {
+                let base = tile * width * height * 4 + row * width * 4 + odd_line(width * 2);
+                for (column, pixel) in (0..width).zip(pixels.iter_mut()) {
+                    let at = if flip_h {
+                        2 * width - 1 - 2 * column
+                    } else {
+                        2 * column
+                    };
+                    *pixel = Self::vt_rom(cart, VT_ROM_SPRITES, base + at);
+                }
+            } else {
+                let base = tile * width * height * 2 + row * width * 2 + odd_line(width);
+                for (column, pixel) in (0..width).zip(pixels.iter_mut()) {
+                    let value = if flip_h {
+                        Self::vt_rom(cart, VT_ROM_SPRITES, base + width - 1 - column) >> 4
+                    } else {
+                        Self::vt_rom(cart, VT_ROM_SPRITES, base + column) & 0x0F
+                    };
+                    *pixel = if value == 0 { 0 } else { palette | value };
+                }
+            }
+            #[allow(clippy::cast_possible_truncation)] // -256..256, 4..=32.
+            state.sprites369.push(Vt369Sprite {
+                pixels,
+                width: width as u8,
+                x: x as i16,
+                behind,
+                zero: number == 0,
+            });
+        }
+    }
+
+    /// The pixel of a dot in the VT369's enhanced mode (`RunNoSkipEnhanced`'s pixel stage,
+    /// `PPU_VT369::GetPalIndex`): every sprite of the line is tried, the last opaque one wins.
+    fn vt_pixel369<K: BoardKind>(&mut self, state: &mut VtState, cart: Cart<'_, '_, K>) {
+        #[allow(clippy::cast_sign_loss)] // 0..256 here.
+        let x = self.dot as usize;
+        let clip_left = x < 8;
+        let background = if self.mask & 0x08 != 0 && (!clip_left || self.mask & 0x02 != 0) {
+            state.tile_line[x + usize::from(self.fine_x)]
+        } else {
+            0
+        };
+        let mut shown = u16::from(background);
+        if self.mask & 0x10 != 0 && (!clip_left || self.mask & 0x04 != 0) {
+            let register_mask = if Self::vt_reg(cart, 0x1D) & 0x02 != 0 {
+                15
+            } else {
+                7
+            };
+            #[allow(clippy::cast_possible_wrap, clippy::cast_possible_truncation)] // 0..256.
+            let at = x as i32;
+            for sprite in &state.sprites369 {
+                let column = at - i32::from(sprite.x);
+                let width_mask = if sprite.width == 0 {
+                    register_mask
+                } else {
+                    i32::from(sprite.width) - 1
+                };
+                if column & !width_mask != 0 {
+                    continue;
+                }
+                #[allow(clippy::cast_sign_loss)] // 0..=15.
+                let pixel = sprite.pixels[column as usize];
+                if pixel == 0 {
+                    continue;
+                }
+                if sprite.zero {
+                    state.sprite_zero_hit_pending = true;
+                }
+                if !(background != 0 && sprite.behind) {
+                    shown = u16::from(pixel) | 0x100;
+                }
+            }
+        }
+        let index = usize::from(shown) << 1;
+        let fifteen =
+            (u16::from(state.palette[index]) | (u16::from(state.palette[index | 1]) << 8)) & 0x7FFF;
+        let (nes, color) = Self::vt369_decode(state, fifteen);
         #[allow(clippy::cast_sign_loss)] // A visible line.
         let at = self.scanline as usize * super::SCREEN_WIDTH + x;
         if let Some(pixel) = self.pixels.get_mut(at) {

@@ -610,10 +610,10 @@ impl NesBus {
                 .filter(|cartridge| cartridge.is_one_bus())
                 .map(|cartridge| {
                     let header = cartridge.rom().header();
-                    if header.console_type == 3 && header.byte13 & 0x0F == 9 {
-                        crate::ppu::VtChip::Vt32
-                    } else {
-                        crate::ppu::VtChip::Vt03
+                    match (header.console_type, header.byte13 & 0x0F) {
+                        (3, 9) => crate::ppu::VtChip::Vt32,
+                        (3, 10) => crate::ppu::VtChip::Vt369,
+                        _ => crate::ppu::VtChip::Vt03,
                     }
                 }),
         );
@@ -1704,6 +1704,12 @@ impl NesBus {
             // reach the PPU as mirrors (puNES `extcl_wr_ppu_reg_OneBus`).
             #[cfg(any(feature = "board-256", feature = "board-436"))]
             if self.vt_bus && address >= 0x2008 {
+                if address & 0x0FFF == 0x0008
+                    && self.ppu.vt_chip() == Some(crate::ppu::VtChip::Vt369)
+                {
+                    // NES20DB step 7d: the VT369's OAM page (`PPU_VT369::IntWrite`).
+                    self.ppu.vt_write_2008(value);
+                }
                 if let Some(cartridge) = self.cartridge.as_mut() {
                     cartridge.cpu_write_as::<K>(address, value);
                 }
@@ -1765,6 +1771,20 @@ impl NesBus {
         }
 
         self.sync_ppu_as::<K>();
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if K::VT && address == 0x4201 && self.ppu.vt_chip() == Some(crate::ppu::VtChip::Vt369) {
+            // NES20DB step 7d: the VT369's 512-byte sprite transfer (`APU_VT369::IntWrite`
+            // `$4201`, the Lexibook Retro TV), from its 4 KiB of RAM.
+            let mut page = [0u8; 0x200];
+            for (offset, byte) in page.iter_mut().enumerate() {
+                let at = (usize::from(value) << 8) + offset;
+                *byte = match self.ram_high.as_deref() {
+                    Some(high) if at & 0x800 != 0 => high[at & (RAM_SIZE - 1)],
+                    _ => self.ram[at & (RAM_SIZE - 1)],
+                };
+            }
+            self.ppu.vt_oam_fill(&page);
+        }
         if WideExtension::claims(address) && !self.ppu.wide().zone_data() {
             // The window only listens: the cartridge still gets the write.
             self.ppu.wide_mut().write(address, value);

@@ -35,7 +35,7 @@ mod vt;
 pub use ppu_bus_access::PpuBusAccess;
 pub use tile_buffer::TileBuffer;
 #[cfg(any(feature = "board-256", feature = "board-436"))]
-pub use vt::{vt03_nearest_index, vt03_rgb, vt32_rgb, VtChip, VT_COLOR};
+pub use vt::{vt03_nearest_index, vt03_rgb, vt32_rgb, vt369_rgb, VtChip, VT_COLOR};
 
 use crate::cartridges::{AnyBoard, BoardKind, Cartridge, ChrFetch};
 use crate::wide::WideExtension;
@@ -1979,6 +1979,8 @@ impl Ppu2C02 {
     pub fn reset(&mut self) {
         self.vram.fill(0);
         self.oam.fill(0);
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        self.vt_reset();
         self.palette_raw.fill(0);
         self.refresh_palette_views();
         self.decay_stamp.fill(0);
@@ -3498,7 +3500,9 @@ impl Ppu2C02 {
             }
 
             4 => {
-                if self.fetching() {
+                if self.vt.is_some() && self.vt_oam_write(value) {
+                    // NES20DB step 7d: the VT369's enhanced OAM.
+                } else if self.fetching() {
                     // **A `$2004` write made while the PPU is fetching does not reach OAM, and
                     // bumps the address by four.** `AccuracyCoin`'s `Address $2004 behavior` 6
                     // ("should increment the OAM address by 4"), 7 ("shouldn't write to OAM") and
@@ -3775,6 +3779,9 @@ impl Ppu2C02 {
 
     /// Writes one OAM byte, used by OAM DMA ($4014).
     pub fn write_oam_dma(&mut self, value: u8) {
+        if self.vt.is_some() && self.vt_oam_write(value) {
+            return;
+        }
         self.write_oam(value);
     }
 
