@@ -126,6 +126,12 @@ pub(crate) struct VtState {
     /// sprites of the next line.
     oam_high: [u8; 256],
     oam_page: bool,
+    /// The VT369's high-speed DMA (`vt369DMARequest`): source, length, `$2007` or `$2004`, and
+    /// the `$2007` target its own `$2006` tracker keeps.
+    dma_from: u16,
+    dma_length: u16,
+    dma_to_data: bool,
+    dma_target: u16,
     /// `$4201`'s eight-byte sprite entries (`eightByteSprites`, until power or reset).
     eight_byte: bool,
     enhanced: bool,
@@ -159,6 +165,10 @@ impl VtState {
             big_sprites: Vec::new(),
             oam_high: [0; 256],
             oam_page: false,
+            dma_from: 0,
+            dma_length: 0x100,
+            dma_to_data: false,
+            dma_target: 0,
             eight_byte: false,
             enhanced: false,
             oam_wide: false,
@@ -193,6 +203,10 @@ impl VtState {
         }
         writer.write_raw(&self.oam_high);
         writer.write_bool(self.oam_page);
+        writer.write_u16(self.dma_from);
+        writer.write_u16(self.dma_length);
+        writer.write_bool(self.dma_to_data);
+        writer.write_u16(self.dma_target);
         writer.write_bool(self.eight_byte);
         writer.write_raw(&self.render);
         writer.write_u32(self.pattern369);
@@ -236,6 +250,10 @@ impl VtState {
         }
         reader.read_into(&mut self.oam_high)?;
         self.oam_page = reader.read_bool()?;
+        self.dma_from = reader.read_u16()?;
+        self.dma_length = reader.read_u16()?.clamp(1, 0x100);
+        self.dma_to_data = reader.read_bool()?;
+        self.dma_target = reader.read_u16()?;
         self.eight_byte = reader.read_bool()?;
         reader.read_into(&mut self.render)?;
         self.pattern369 = reader.read_u32()?;
@@ -488,8 +506,106 @@ impl Ppu2C02 {
         if let Some(state) = self.vt.as_deref_mut() {
             state.eight_byte = false;
             state.oam_page = false;
+            state.dma_from = 0;
+            state.dma_length = 0x100;
+            state.dma_to_data = false;
+            state.dma_target = 0;
             state.oam_high = [0; 256];
         }
+    }
+
+    /// NES20DB step 7d: a `$2006` write as the VT369's DMA sees it (`PPU_VT369::IntWrite`: the
+    /// target of its `$2007` transfers, kept even while rendering).
+    pub(super) fn vt_track_2006(&mut self, value: u8) {
+        let first = !self.write_toggle;
+        if let Some(state) = self
+            .vt
+            .as_deref_mut()
+            .filter(|state| state.chip == VtChip::Vt369)
+        {
+            state.dma_target = if first {
+                (state.dma_target & 0x00FF) | ((u16::from(value) << 8) & 0x3F00)
+            } else {
+                (state.dma_target & 0x3F00) | u16::from(value)
+            };
+        }
+    }
+
+    /// NES20DB step 7d: the VT369's DMA registers (`APU_VT369::IntWrite`): `$4024` the source's
+    /// low byte, `$4034` the length, target and source middle, `$412D` = 0 the middle cleared.
+    pub fn vt369_dma_register(&mut self, address: u16, value: u8) {
+        let Some(state) = self
+            .vt
+            .as_deref_mut()
+            .filter(|state| state.chip == VtChip::Vt369)
+        else {
+            return;
+        };
+        match address {
+            0x4024 => state.dma_from = (state.dma_from & 0xFF00) | u16::from(value),
+            0x4034 => {
+                let shift = match (value >> 1) & 7 {
+                    0 => 8,
+                    shift => shift,
+                };
+                state.dma_from = (state.dma_from & 0xFF00) | u16::from(value & 0xF0);
+                state.dma_length = 1 << shift;
+                state.dma_to_data = value & 0x01 != 0;
+            }
+            0x412D if value == 0 => state.dma_from &= 0xFF00,
+            _ => {}
+        }
+    }
+
+    /// NES20DB step 7d: a `$4014` write on the VT369 (`APU_VT369::IntWrite`, `CPU_VT369::MemGet`):
+    /// a transfer `(source, length, to $2007, $2007 target)` that runs at once, the OAM DMA
+    /// unit untouched. `None` on the other chips.
+    pub fn vt369_dma_start(&mut self, page: u8) -> Option<(u16, u16, bool, u16)> {
+        let state = self
+            .vt
+            .as_deref_mut()
+            .filter(|state| state.chip == VtChip::Vt369)?;
+        state.dma_from = (state.dma_from & 0x00FF) | (u16::from(page) << 8);
+        let request = (
+            state.dma_from,
+            state.dma_length,
+            state.dma_to_data,
+            state.dma_target,
+        );
+        state.dma_target = state.dma_target.wrapping_add(state.dma_length);
+        Some(request)
+    }
+
+    /// One byte of a VT369 transfer: to the nametables or the enhanced palette at `target`
+    /// whatever the rendering, or through `$2007`/`$2004`.
+    pub fn vt369_dma_byte<K: BoardKind>(
+        &mut self,
+        to_data: bool,
+        target: &mut u16,
+        value: u8,
+        mut cartridge: Option<&mut crate::cartridges::Cartridge>,
+    ) {
+        if !to_data {
+            self.write_as::<K>(4, value, cartridge);
+            return;
+        }
+        let address = *target & 0x3FFF;
+        let enhanced = cartridge
+            .as_deref()
+            .is_some_and(|cartridge| K::board(cartridge.board()).vt_register(0x1E) & 0x08 != 0);
+        if address < 0x3C00 {
+            if address >= 0x2000 {
+                let mut slot = super::CartSlot::<K>::new(cartridge.as_deref_mut());
+                self.write_vram_inner(address, value, super::PpuBusAccess::Inert, &mut slot);
+            }
+        } else if enhanced {
+            if let Some(state) = self.vt.as_deref_mut() {
+                state.palette[usize::from(address & 0x03FF)] = value;
+            }
+        } else {
+            self.write_as::<K>(7, value, cartridge);
+        }
+        *target = target.wrapping_add(if self.control & 0x04 != 0 { 32 } else { 1 });
     }
 
     /// NES20DB step 7d: `$2008` on the VT369, OAM's `$2004` page.

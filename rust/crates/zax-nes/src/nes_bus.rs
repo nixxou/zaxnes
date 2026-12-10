@@ -1735,7 +1735,28 @@ impl NesBus {
 
         if address < 0x4020 {
             match address {
-                0x4014 => self.queue_oam_dma(value),
+                0x4014 => {
+                    #[cfg(any(feature = "board-256", feature = "board-436"))]
+                    if K::VT {
+                        if let Some((from, length, to_data, mut target)) =
+                            self.ppu.vt369_dma_start(value)
+                        {
+                            // NES20DB step 7d: the VT369's high-speed DMA, at once.
+                            self.sync_ppu_as::<K>();
+                            for offset in 0..length {
+                                let byte = self.cpu_peek_unpatched(from.wrapping_add(offset));
+                                self.ppu.vt369_dma_byte::<K>(
+                                    to_data,
+                                    &mut target,
+                                    byte,
+                                    self.cartridge.as_mut(),
+                                );
+                            }
+                            return;
+                        }
+                    }
+                    self.queue_oam_dma(value);
+                }
                 // `self.cycles` is the write's own cycle: the bus ticks, then performs the
                 // access. The strobe's reload waits for the next put cycle (see
                 // [`InputPorts::write`]).
@@ -1771,6 +1792,10 @@ impl NesBus {
         }
 
         self.sync_ppu_as::<K>();
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if K::VT && matches!(address, 0x4024 | 0x4034 | 0x412D) {
+            self.ppu.vt369_dma_register(address, value);
+        }
         #[cfg(any(feature = "board-256", feature = "board-436"))]
         if K::VT && address == 0x4201 && self.ppu.vt_chip() == Some(crate::ppu::VtChip::Vt369) {
             // NES20DB step 7d: the VT369's 512-byte sprite transfer (`APU_VT369::IntWrite`

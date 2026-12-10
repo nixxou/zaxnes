@@ -2429,12 +2429,13 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   (its one dump lacks the serial ROM, the reference attaches nothing then). Checked: Cheertone
   CT-885, Lexibook Cyber Arcade Pocket JL1895, Pac-Man and Tetris in a Tin run; open: MOGIS M320 and
   Pixels 246-in-1 never turn rendering on, The Oregon Trail jumps to `$2110`, CULAGEiMi jams, the
-  36-in-1 Phone Case and Red5 240-in-1 (72842) stay grey. Not yet: the DMA queue of `$4014`/`$4024`,
-  the sound timer IRQ, the board's view of enhanced fetch addresses (its A12 counter).
-  Open: the Cube Tech dumps of 425 submapper 13 (Red5, Thumbs-Up, Urban Outfitters, DGUN-2593)
-  run but their 8 bpp background shows wrong tiles wherever the attribute is not 0 (sprites and
-  attribute-0 tiles are right; `$201C` = `$22`, `$201E` = `$0F`, data base `$2020`); not compared
-  with NintendulatorNRS running. Checked on the owner's MAME dumps: the Lexibook Compact Cyber
+  36-in-1 Phone Case and Red5 240-in-1 (72842) stay grey. Not yet: the sound timer IRQ, the board's view of enhanced fetch addresses (its A12 counter).
+  The high-speed DMA (`CPU_VT369::MemGet`, `APU_VT369::IntWrite`): `$4014` copies at once,
+  without the OAM DMA unit, `$4034`'s length to `$2004` or to `$2007` at a target tracked from
+  `$2006` (written even while rendering), `$4024` the source's low byte; the reference runs it
+  before the next CPU access, here within the write, and steals no cycle either. It fixed the
+  Cube Tech 425 menus (Red5 "Xtra Game" identical to NintendulatorNRS run on the same dump) and
+  five 256 consoles that stayed black. Checked on the owner's MAME dumps: the Lexibook Compact Cyber
   Arcade, Console Colour, Cyber Arcade Pocket (sideways), Retro TV (HiRes), Seal 30-in-1,
   dreamGEAR DGUN-2561 and Jungle's Soft Zone Fusion menus draw.
 - **NS13** The VT32, mapper 296 (`one_bus.rs` `Vt32`, `ppu/vt.rs` 8 bpp; NintendulatorNRS

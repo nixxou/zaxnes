@@ -3446,6 +3446,10 @@ impl Ppu2C02 {
             }
         }
         #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if K::VT && register & 0x07 == 6 && self.vt.is_some() {
+            self.vt_track_2006(value);
+        }
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
         if K::VT && register & 0x07 == 7 && self.vt.is_some() {
             return self.vt_write_data(value, &mut cartridge);
         }
