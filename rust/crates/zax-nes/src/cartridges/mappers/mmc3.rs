@@ -128,6 +128,10 @@ pub struct Mmc3Board<
     /// `req_core_100_mapper_37_reproduces_its_outer_bank_table` pins.
     #[cfg(feature = "board-mmc3-multicart")]
     outer: u8,
+    /// Mapper 47 submapper 1 (lot NES20DB step 6): NintendulatorNRS `mapper047.cpp` latches the
+    /// whole byte, its D7 locking the register, and ORs it in above the MMC3's banks.
+    #[cfg(feature = "board-mmc3-multicart")]
+    locking_47: bool,
     /// PPU dots one clock of the scanline counter needs, which is what
     /// [`Mapper::ppu_irq_horizon`] multiplies the clocks-to-zero by: the A12 watcher's
     /// `min_rise_interval` on an MMC3, and 8 on an MC-ACC, whose ÷8 prescaler needs two dots
@@ -471,6 +475,8 @@ impl<
             chr_ram_gal: Self::GAL_POWER_ON,
             #[cfg(feature = "board-mmc3-multicart")]
             outer: 0,
+            #[cfg(feature = "board-mmc3-multicart")]
+            locking_47: mapper_number == 47 && header.is_nes20 && header.submapper == 1,
             dots_per_clock,
             select: 0,
             protect: Self::power_on_protect(is_mmc6),
@@ -638,6 +644,9 @@ impl<
         // The MMC3's own four bits: one 128 KiB block of 8 KiB banks, a negative "last bank"
         // counted inside the block rather than inside the image.
         let inner = bank & 0x0F;
+        if self.locking_47 {
+            return inner | (i32::from(self.outer & 0x7F) << 4);
+        }
         if self.mapper_number == 47 {
             return inner | (i32::from(self.outer & 0x01) << 4);
         }
@@ -659,7 +668,9 @@ impl<
     #[cfg(feature = "board-mmc3-multicart")]
     fn multicart_chr(&self, bank: i32) -> i32 {
         let inner = bank & 0x7F;
-        if self.mapper_number == 47 {
+        if self.locking_47 {
+            inner | (i32::from(self.outer & 0x7F) << 7)
+        } else if self.mapper_number == 47 {
             inner | (i32::from(self.outer & 0x01) << 7)
         } else {
             inner | (((i32::from(self.outer) >> 2) & 1) << 7)
@@ -944,6 +955,13 @@ impl<
             return false;
         }
 
+        if self.locking_47 {
+            if self.prg_ram_writable() && self.outer & 0x80 == 0 {
+                self.outer = value;
+                self.update_banks();
+            }
+            return true;
+        }
         if self.prg_ram_writable() {
             self.outer = value & 0x07;
             self.update_banks();

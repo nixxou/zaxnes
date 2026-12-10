@@ -314,3 +314,75 @@ fn nes20db_52_13_and_14_select_their_chr_ram() {
     zero.mapper_write(0x6000, 0x23);
     assert_eq!(0, chr_ram_takes(&mut zero, 0x5A));
 }
+
+/// `mapper047.cpp` submapper 1: the whole byte is the block, and D7 locks it.
+#[cfg(feature = "board-mmc3-multicart")]
+#[test]
+fn nes20db_47_1_locks_its_block() {
+    let mut core = MapperRom::new(47).prg(64).chr(512).submapper(1).load();
+    mmc3_ram_on(&mut core);
+    core.mapper_write(0x6000, 0x82);
+    assert_eq!(47, core.prg_windows()[3]);
+    core.mapper_write(0x6000, 0x01);
+    assert_eq!(47, core.prg_windows()[3]);
+}
+
+/// `mapper339.cpp`: the NROM-256 test differs per submapper (1: A2), and 2-4 read the pads
+/// over A0-A1 with A7 latched.
+#[cfg(feature = "board-339")]
+#[test]
+fn nes20db_339_submappers() {
+    let mut one = MapperRom::new(339).prg(64).chr(256).submapper(1).load();
+    mmc3_ram_on(&mut one);
+    one.mapper_write(0x6000 | 0x04 | 0x02, 0);
+    // A2 set: 32 KiB bank 3 (16 KiB page 6).
+    assert_eq!([12, 13, 14, 15], one.prg_windows());
+    let mut zero = MapperRom::new(339).prg(64).chr(256).load();
+    mmc3_ram_on(&mut zero);
+    zero.mapper_write(0x6000 | 0x04 | 0x02, 0);
+    // 0: A1-A2 both set too, also 32 KiB; A2 alone is the 16 KiB page 4.
+    zero.mapper_write(0x6000 | 0x04, 0);
+    assert_eq!([8, 9, 8, 9], zero.prg_windows());
+    let mut two = MapperRom::new(339).prg(4).chr(256).submapper(2).load();
+    mmc3_ram_on(&mut two);
+    two.mapper_write(0x6080 | 0x02, 0);
+    assert_eq!(two.read_memory(0xA000), two.read_memory(0xA002));
+}
+
+/// `mapper411.cpp`: submapper 1 takes `$5000` writes with A11 only, and boots in 256 KiB mode.
+#[cfg(feature = "board-411")]
+#[test]
+fn nes20db_411_1_registers_need_a11() {
+    let mut core = MapperRom::new(411).prg(128).chr(512).submapper(1).load();
+    let before = core.prg_windows();
+    core.mapper_write(0x5001, 0x10);
+    assert_eq!(before, core.prg_windows());
+    core.mapper_write(0x5801, 0x10);
+    assert_ne!(before, core.prg_windows());
+}
+
+/// `mapper432.cpp` submapper 3: `reg[1]` D7 locks both registers.
+#[cfg(feature = "board-432")]
+#[test]
+fn nes20db_432_3_locks_on_d7() {
+    let mut core = MapperRom::new(432).prg(64).chr(512).submapper(3).load();
+    mmc3_ram_on(&mut core);
+    core.mapper_write(0x6001, 0x81);
+    let locked = core.prg_windows();
+    core.mapper_write(0x6001, 0x00);
+    assert_eq!(locked, core.prg_windows());
+    assert_eq!(31, locked[3]);
+}
+
+/// `mapper399.cpp` submapper 1: `$E000`/`$E001` the board's CHR/PRG registers, a 16 KiB bank
+/// at `$8000`, ROM bank `$FE` at `$6000`.
+#[cfg(feature = "board-399")]
+#[test]
+fn nes20db_399_1_has_a_16k_bank() {
+    let mut core = MapperRom::new(399).prg(32).chr(0).submapper(1).load();
+    core.mapper_write(0xE001, 0x05);
+    assert_eq!([10, 11], [core.prg_windows()[0], core.prg_windows()[1]]);
+    core.mapper_write(0xE001, 0x83);
+    assert_eq!(3, core.prg_windows()[2]);
+    assert_eq!(30, core.read_memory(0x6100));
+}

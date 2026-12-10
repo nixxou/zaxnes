@@ -453,6 +453,8 @@ impl Mmc3P {
             // `map_init_399`: banks 0, 1 for PRG and CHR.
             Mmc3PKind::M399 => self.outer = [0, 1, 0, 1],
             // `map_init_411`: `$80`, `$82`.
+            // `mapper411.cpp` `reset`: "Must boot up in 256 KiB mode" (submappers 1-2).
+            Mmc3PKind::M411 if self.submapper != 0 => self.outer = [0, 3, 0, 0],
             Mmc3PKind::M411 => self.outer = [0x80, 0x82, 0, 0],
             // `map_init_455`: `reg[1] = 1`, the NROM mode.
             Mmc3PKind::M455 => self.outer[1] = 1,
@@ -511,6 +513,24 @@ impl Mmc3P {
             }
             // `prg_swap_mmc3_334`: the chip's PRG is ignored, a 32 KiB bank from D1 up.
             Mmc3PKind::M334 => ((r & !1) << 1) | window,
+            // Submappers 1-4: NintendulatorNRS `mapper339.cpp`, each with its own NROM-256 test
+            // (lot NES20DB step 6).
+            Mmc3PKind::M339 if self.submapper != 0 => {
+                let r = r & 0x1FF;
+                let nrom256 = match self.submapper {
+                    1 => r & 0x04 != 0,
+                    2 => r & 0x11 != 0,
+                    3 => r & 0x18 != 0,
+                    _ => r & 0x14 != 0,
+                };
+                if r & 0x20 != 0 {
+                    mix((r << 1) & !0x0F, 0x0F, page)
+                } else if nrom256 {
+                    ((r >> 1) << 2) | window
+                } else {
+                    ((r & 0x1F) << 1) | (window & 0x01)
+                }
+            }
             // `prg_swap_mmc3_339`: A5 clear is NROM, 32 KiB with A1-A2 set, else 16 KiB.
             Mmc3PKind::M339 => {
                 let base = (r & 0x1F) << 1;
@@ -551,6 +571,11 @@ impl Mmc3P {
                 let base = ((o[0] & 0x08) << 4) | ((o[0] & 0x30) << 1) | ((o[1] & 0x01) << 4);
                 base | (page & (0x1F >> ((o[1] & 0x08) >> 3)))
             }
+            // Submapper 1: `mapper399.cpp`, `reg[0]` a 16 KiB bank at `$8000`, `reg[1]` at
+            // `$C000` (and ROM bank `$FE` at `$6000`, `try_read_prg`).
+            Mmc3PKind::M399 if self.submapper == 1 => {
+                [o[0] << 1, (o[0] << 1) | 1, o[1], LAST][slot]
+            }
             // `prg_fix_mmc3_399`: 0, `reg[0]`, `reg[1]`, last.
             Mmc3PKind::M399 => [0, o[0], o[1], LAST][slot],
             // `prg_swap_mmc3_401` with the DIP switches at 0 (J37): `reg[1]` D5-D6 cross into A19-A20.
@@ -564,6 +589,22 @@ impl Mmc3P {
             Mmc3PKind::M356 => {
                 let mask = !o[3] & 0x3F;
                 ((o[1] | ((o[2] & 0xC0) << 2)) & !mask) | (page & mask)
+            }
+            // Submappers 1-2: NintendulatorNRS `mapper411.cpp` (lot NES20DB step 6).
+            Mmc3PKind::M411 if self.submapper != 0 => {
+                let size = if self.submapper == 2 { 0x01 } else { 0x02 };
+                let and = if o[1] & size != 0 { 0x1F } else { 0x0F };
+                let or = ((o[1] << 1) & 0x10) | ((o[1] >> 1) & 0x60);
+                if o[0] & 0x40 != 0 {
+                    let prg = (o[0] & 0x05) | ((o[0] >> 2) & 0x02) | (or >> 1);
+                    if o[0] & 0x02 != 0 {
+                        ((prg >> 1) << 2) | window
+                    } else {
+                        (prg << 1) | (window & 0x01)
+                    }
+                } else {
+                    (or & !and) | (page & and)
+                }
             }
             // `prg_swap_mmc3_411`: `$5000` D6 the NROM mode, D1 NROM-256.
             Mmc3PKind::M411 => {
@@ -698,6 +739,19 @@ impl Mmc3P {
             return (base & !0x0F) | (page & 0x0F);
         }
         let r1 = o[1];
+        // Submappers 1-4: NintendulatorNRS `mapper432.cpp` (lot NES20DB step 6).
+        if self.submapper != 0 {
+            let and = if r1 & 0x02 != 0 { 0x0F } else { 0x1F };
+            let or = ((r1 << 4) & 0x10) | ((r1 << 1) & 0x60);
+            let value = if r1 & 0x40 != 0 {
+                let bit = if self.submapper == 2 { 0x20 } else { 0x80 };
+                let mask = if r1 & bit != 0 { 3 } else { 1 };
+                (self.mmc3_prg()[slot & 1] & !mask) | (window & mask)
+            } else {
+                page
+            };
+            return (value & and) | (or & !and);
+        }
         let mut base = ((r1 & 0x01) << 4) | ((r1 & 0x10) << 1);
         if !self.small_432() {
             base |= (r1 & 0x20) << 1;
@@ -725,6 +779,11 @@ impl Mmc3P {
             return ((o[0] & 0x03) << 7) | (page & mask);
         }
         let r1 = o[1];
+        if self.submapper != 0 {
+            let and = if r1 & 0x04 != 0 { 0x7F } else { 0xFF };
+            let or = ((r1 << 7) & 0x080) | ((r1 << 5) & 0x100) | ((r1 << 4) & 0x200);
+            return (page & and) | (or & !and);
+        }
         let mut base = ((r1 & 0x08) << 5) | ((r1 & 0x01) << 7);
         if !self.small_432() {
             base |= (r1 & 0x20) << 4;
@@ -738,10 +797,33 @@ impl Mmc3P {
     const fn reads_dip(&self) -> bool {
         match self.kind {
             Mmc3PKind::M344 => self.outer[0] & 0x08 != 0,
-            Mmc3PKind::M432 => {
-                self.outer[0] & 0x01 != 0 || (self.small_432() && self.outer[1] & 0x20 != 0)
-            }
+            // `mapper432.cpp`: submapper 1's pad is `reg[1]` D5, 2-3's `reg[0]` D0; submapper 4's
+            // pad only opens the bus when the switch is on, which it never is here.
+            Mmc3PKind::M432 => match self.submapper {
+                0 => self.outer[0] & 0x01 != 0 || (self.small_432() && self.outer[1] & 0x20 != 0),
+                1 => self.outer[1] & 0x20 != 0,
+                4 => false,
+                _ => self.outer[0] & 0x01 != 0,
+            },
             _ => false,
+        }
+    }
+
+    /// 399 submapper 1 maps PRG-ROM bank `$FE` at `$6000-$7FFF` (`mapper399.cpp`).
+    const fn rom_6000_399(&self) -> bool {
+        matches!(self.kind, Mmc3PKind::M399) && self.submapper == 1
+    }
+
+    /// The low address bits a `$8000-$FFFF` read takes from the solder pads (all off) instead
+    /// of the CPU: 339 submappers 2-4 with A7 latched (`mapper339.cpp` `readPad`), 0 otherwise.
+    const fn pad_mask(&self) -> u16 {
+        if matches!(self.kind, Mmc3PKind::M339)
+            && self.submapper >= 2
+            && self.outer[0] & 0x80 != 0
+        {
+            0x03
+        } else {
+            0
         }
     }
 
@@ -821,6 +903,7 @@ impl Mmc3P {
                 ((r & 0x07) << 7) | (page & mask)
             }
             Mmc3PKind::M334 | Mmc3PKind::M345 => page & 0xFF,
+            Mmc3PKind::M339 if self.submapper != 0 => mix(((r & 0x1FF) << 4) & !0x7F, 0x7F, page),
             Mmc3PKind::M339 => mix((r & 0x18) << 4, 0x7F, page),
             Mmc3PKind::M361 => mix((r & 0xF0) << 3, 0x7F, page),
             Mmc3PKind::M372 => {
@@ -846,6 +929,16 @@ impl Mmc3P {
             Mmc3PKind::M356 => {
                 let mask = 0xFF >> (!o[2] & 0x0F);
                 ((((o[2] & 0xF0) << 4) | o[0]) & !mask) | (page & mask)
+            }
+            Mmc3PKind::M411 if self.submapper != 0 => {
+                let and = if o[1] & 0x02 != 0 { 0xFF } else { 0x7F };
+                let high = if self.submapper == 1 {
+                    (o[1] << 2) & 0x100
+                } else {
+                    ((o[0] << 4) & 0x100) | ((o[1] << 2) & 0x200)
+                };
+                let or = ((o[1] << 5) & 0x080) | high;
+                (or & !and) | (page & and)
             }
             Mmc3PKind::M411 => {
                 let base = ((o[0] & 0x10) << 4) | ((o[1] & 0x04) << 5);
@@ -954,6 +1047,16 @@ impl Mmc3P {
             // `chr_swap_mmc3_412` in the NROM mode: an 8 KiB bank from `reg[0]` D2 up.
             let base = (i32::from(self.outer[0]) >> 2) << 3;
             std::array::from_fn(|slot| base | i32::try_from(slot).unwrap_or(0))
+        } else if self.kind == Mmc3PKind::M432 && self.submapper == 3 && self.outer[1] & 0x20 != 0
+        {
+            // `mapper432.cpp` submapper 3 with `reg[1]` D5: four 2 KiB banks from R0, R3, R4 and
+            // R7 (its CHR-A10-less board).
+            let r1 = i32::from(self.outer[1]);
+            let and = (if r1 & 0x04 != 0 { 0x7F } else { 0xFF } | 0x100) >> 1;
+            let or = (((r1 << 7) & 0x080) | ((r1 << 5) & 0x100) | ((r1 << 4) & 0x200)) >> 1;
+            let two = |slot: usize| ((raw_chr[slot] & and) | (or & !and)) << 1;
+            let banks = [two(0), two(3), two(4), two(7)];
+            std::array::from_fn(|slot| banks[slot >> 1] | i32::try_from(slot & 1).unwrap_or(0))
         } else if matches!(self.kind, Mmc3PKind::M344 | Mmc3PKind::M432) {
             std::array::from_fn(|slot| self.chr_page_dip(raw_chr[slot]))
         } else if self.kind == Mmc3PKind::M555 {
@@ -1166,8 +1269,11 @@ impl Mmc3P {
             // `extcl_cpu_wr_mem_370`: `$5000-$5FFF`, the low address byte.
             Mmc3PKind::M370 if (0x5000..=0x5FFF).contains(&address) => r[0] = address & 0xFF,
             // `extcl_cpu_wr_mem_411`: `$5000-$5FFF`, A0 the register, no RAM there.
+            // Submapper 1: only with A11 set (`mapper411.cpp` `write5`); 0 and 2 take any.
             Mmc3PKind::M411 if (0x5000..=0x5FFF).contains(&address) => {
-                r[usize::from(address & 0x0001)] = data;
+                if self.submapper != 1 || address & 0x0800 != 0 {
+                    r[usize::from(address & 0x0001)] = data;
+                }
             }
             _ => return false,
         }
@@ -1251,7 +1357,12 @@ impl Mmc3P {
             // `extcl_cpu_wr_mem_432`.
             Mmc3PKind::M432 if (0x6000..=0x7FFF).contains(&address) => {
                 if writable {
-                    Self::write_432(r, self.prg_size, address, data);
+                    match self.submapper {
+                        0 => Self::write_432(r, self.prg_size, address, data),
+                        // Submapper 3: `reg[1]` D7 locks both registers.
+                        3 if r[1] & 0x80 != 0 => {}
+                        _ => r[usize::from(address & 0x01)] = data,
+                    }
                 }
             }
             // `extcl_cpu_wr_mem_401`/`_410`: four registers in turn until `reg[3]` D6 locks them.
@@ -1347,11 +1458,17 @@ impl Mapper for Mmc3P {
 
     /// `wram_fix_mmc3_406`: 406 has no WRAM.
     fn prg_ram_enabled(&self) -> bool {
-        self.mmc3.prg_ram_enabled() && !self.smb2j_369() && self.kind != Mmc3PKind::M406
+        self.mmc3.prg_ram_enabled()
+            && !self.smb2j_369()
+            && self.kind != Mmc3PKind::M406
+            && !self.rom_6000_399()
     }
 
     fn prg_ram_writable(&self) -> bool {
-        self.mmc3.prg_ram_writable() && !self.smb2j_369() && self.kind != Mmc3PKind::M406
+        self.mmc3.prg_ram_writable()
+            && !self.smb2j_369()
+            && self.kind != Mmc3PKind::M406
+            && !self.rom_6000_399()
     }
 
     fn intercept_cpu_write(
@@ -1365,6 +1482,22 @@ impl Mapper for Mmc3P {
 
     fn write_register(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
         if address < 0x8000 {
+            return;
+        }
+        // 399 submapper 1: `mapper399.cpp` `writeReg1`, the chip's `$A000`/`$C000`/`$E000` pairs
+        // a step down, `$E000-$FFFF` the board's own register (A0: PRG or CHR, D7 which one).
+        if self.kind == Mmc3PKind::M399 && self.submapper == 1 {
+            if address >= 0xE000 {
+                let base = if address & 0x0001 != 0 { 0 } else { 2 };
+                self.outer[base + usize::from(value >> 7)] = u16::from(value);
+                self.refresh();
+                self.settle_mirroring(memory);
+                return;
+            }
+            self.mmc3
+                .write_register(memory, address + 0x2000, value);
+            self.refresh();
+            self.settle_mirroring(memory);
             return;
         }
         // `extcl_cpu_wr_mem_406`/`_451`: every write is the flash chip's first, at the address
@@ -1441,7 +1574,7 @@ impl Mapper for Mmc3P {
     /// The DIP / solder-pad read of 344 and 432 replaces the whole of `$8000-$FFFF`, so their
     /// windows leave the cached path while it is on.
     fn rom_windows(&self, memory: &CartridgeMemory) -> [usize; 4] {
-        if self.reads_dip() || self.flash_answers() {
+        if self.reads_dip() || self.flash_answers() || self.pad_mask() != 0 {
             return [super::NO_ROM_WINDOW; 4];
         }
         self.mmc3
@@ -1455,6 +1588,9 @@ impl Mapper for Mmc3P {
         // The switches and the pad are 0 (J37).
         if address >= 0x8000 && self.reads_dip() {
             return Some(0);
+        }
+        if address >= 0x8000 && self.pad_mask() != 0 {
+            return self.mmc3.try_read_prg(memory, address & !self.pad_mask());
         }
         // `sst39sf040_read`: the IDs in the software-ID mode (A0 the model), the toggle bit D6
         // and `& $77` while an erase runs.
@@ -1474,6 +1610,13 @@ impl Mapper for Mmc3P {
             let ram = memory.prg_ram();
             return (!ram.is_empty())
                 .then(|| ram[(0x2000 + usize::from(address & 0x0FFF)) % ram.len()]);
+        }
+        // `mapper399.cpp` submapper 1: PRG-ROM bank `$FE` at `$6000`.
+        if self.rom_6000_399() && (0x6000..=0x7FFF).contains(&address) {
+            let rom = memory.rom().prg_rom();
+            let banks = (rom.len() / 0x2000).max(1);
+            let offset = (0xFE % banks) * 0x2000 + usize::from(address & 0x1FFF);
+            return rom.get(offset).copied();
         }
         // `wram_fix_mmc3_369`: PRG-ROM bank `$0E` at `$6000` in the *SMB2J* mode.
         if self.smb2j_369() && (0x6000..=0x7FFF).contains(&address) {

@@ -2391,6 +2391,12 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   128 KiB PRG/CHR block for every game); fixed with 3 and 4. Mapper 52 submapper 13's CHR-RAM
   switch, also in the table, was missing too; fixed with 14. 196 submapper 0 keeps Mesen2's
   `A1|A2|A3` address decode, where NintendulatorNRS uses `!!(A1-A3) ^ A0`.
+- **NS6** Deferred within lot 6: 422 submappers 2-7 and 534 submapper 1 need
+  NintendulatorNRS's whole CT-mode board (`mapper126_422_534.cpp`: UNROM/ANROM/CNROM inside the
+  MMC3, extended mirroring, A0 substitution); the puNES model Zaxnes runs has none of those
+  modes. 327 submapper 1 needs `syncMirrorA17` (TKSROM-style nametables). 411 and 432 submapper
+  0 keep puNES's models (411's `$5xxx` decode without A11, 432's small-ROM bit), where
+  NintendulatorNRS differs.
 - **NS4** Deferred to lot 8 with the LPC10 speech chip: 241.1 (1bpp CHR mode, PPU A13 latch),
   241.2 (PPU-addressed CHR-RAM halves), 177.1 (A13-edge register). Their dumps run as 241.0 and
   177.0.
