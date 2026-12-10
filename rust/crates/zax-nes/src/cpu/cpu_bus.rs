@@ -17,6 +17,7 @@ pub trait CpuBus {
 
     /// The opcode the CPU decodes from the byte `opcode` it fetched: the byte itself, unless
     /// the cartridge's famiclone CPU scrambles its opcode fetches (NES20DB step 7). No cycle.
+    #[allow(clippy::inline_always)]
     #[inline(always)]
     fn decode_opcode(&self, opcode: u8) -> u8 {
         opcode
