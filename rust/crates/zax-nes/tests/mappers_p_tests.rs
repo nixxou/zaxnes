@@ -144,6 +144,16 @@ fn mappers_p_338_latches_the_address_and_reads_its_dip() {
     assert_eq!([0, 0, 0, 0], core.prg_windows());
 }
 
+/// NRS `mapper385.cpp` (MAPPERS-R): A1 the NROM-128 bank, A3 the CHR bank, A0 horizontal.
+#[cfg(feature = "board-385")]
+#[test]
+fn mappers_r_385_latches_the_address() {
+    let mut core = MapperRom::new(385).prg(32).chr(32).load();
+    core.mapper_write(0x801B, 0);
+    assert_eq!([26, 27, 26, 27], core.prg_windows());
+    assert_eq!(24, core.chr_windows()[0]);
+}
+
 /// `mapper_341.c`: A8 up the 32 KiB and CHR bank.
 #[cfg(feature = "board-341")]
 #[test]

@@ -327,6 +327,7 @@ default = [
     "board-343",
     "board-341",
     "board-338",
+    "board-385",
     "board-335",
     "board-271",
     "board-295",
@@ -556,6 +557,7 @@ board-352 = ["board-multi-p"]
 board-343 = ["board-multi-p"]
 board-341 = ["board-multi-p"]
 board-338 = ["board-multi-p"]
+board-385 = ["board-multi-p"]
 board-335 = ["board-multi-p"]
 board-271 = ["board-multi-p"]
 board-295 = ["board-jy-asic"]

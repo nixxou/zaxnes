@@ -49,7 +49,7 @@ Plan:
 | 365 | `mapper365.cpp` | 1 | Asder PC-95 (Polish).nes | |
 | 376 | `mapper376.cpp` | 1 | (晶太 JY-041) 1996 大金鋼專輯 8-in-1.nes | |
 | 383 | `mapper383.cpp` | 1 | (晶太 JY-014) 1995 Soccer 6-in-1 - 足球小将專輯.nes | |
-| 385 | `mapper385.cpp` | 1 | (NTDEC) 5-in-1 (1990).nes | |
+| 385 | `mapper385.cpp` | 1 | (NTDEC) 5-in-1 (1990).nes | done (batch 1, `MultiP`) |
 | 391 | `mapper391.cpp` | 1 | (BS-110 PCB) 55000000-in-1.nes | |
 | 402 | `mapper402.cpp` | 1 | Olympic Games 22-in-1.nes | |
 | 407 | `mapper407.cpp` | 1 | Win, Lose or Draw.nes | |

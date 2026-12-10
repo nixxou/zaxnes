@@ -769,6 +769,7 @@ dispatch is the generic path of the exotic ones only.
 | `board-352` | 352 | `MultiP` kind M352 (DecodeBoard): Kaiser KS-106C, game by reset count (puNES; MAPPERS-P). Requires `board-multi-p` | — | — (unit test) | **on** |
 | `board-343` | 343 | `MultiP` kind M343 (DecodeBoard): reset-based 4-in-1, inverted latch (puNES; MAPPERS-P). Requires `board-multi-p` | — | — (unit test) | **on** |
 | `board-341` | 341 | `MultiP` kind M341 (DecodeBoard): TJ-03 address latch (puNES; MAPPERS-P). Requires `board-multi-p` | — | — (unit test) | **on** |
+| `board-385` | 385 | `MultiP` kind M385 (DecodeBoard): NTDEC 2779 address latch (NintendulatorNRS; MAPPERS-R). Requires `board-multi-p` | — | — (unit test) | **on** |
 | `board-338` | 338 | `MultiP` kind M338 (DecodeBoard): SA005-A address latch, DIP reads (puNES; MAPPERS-P). Requires `board-multi-p` | — | — (unit test) | **on** |
 | `board-335` | 335 | `MultiP` kind M335 (DecodeBoard): CTC-09 (puNES; MAPPERS-P). Requires `board-multi-p` | — | — (unit test) | **on** |
 | `board-271` | 271 | `MultiP` kind M271 (DecodeBoard): TXC 22026 data latch (puNES; MAPPERS-P). Requires `board-multi-p` | — | — (unit test) | **on** |

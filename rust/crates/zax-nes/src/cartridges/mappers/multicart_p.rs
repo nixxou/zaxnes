@@ -86,6 +86,9 @@ pub enum MultiPKind {
     M428,
     /// 429, `mapper_429.c` (LIKO BBG-235-8-1B): one data latch, 32 KiB and 8 KiB banks.
     M429,
+    /// 385, NintendulatorNRS `mapper385.cpp` (NTDEC 2779, lot MAPPERS-R): address latch, A1 up
+    /// the NROM-128 bank, A3 up the CHR bank, A0 the mirroring (1 horizontal).
+    M385,
     /// 431, `mapper_431.c` (Realtec GN-91B): two data registers with bus conflicts.
     M431,
     /// 433, `mapper_433.c` (NC-20MB): one data latch, NROM-128/256, CHR-RAM write enable in D7.
@@ -169,6 +172,7 @@ impl MultiPKind {
             415 => Self::M415,
             428 => Self::M428,
             429 => Self::M429,
+            385 => Self::M385,
             431 => Self::M431,
             433 => Self::M433,
             434 => Self::M434,
@@ -220,6 +224,7 @@ impl MultiPKind {
             Self::M415 => 415,
             Self::M428 => 428,
             Self::M429 => 429,
+            Self::M385 => 385,
             Self::M431 => 431,
             Self::M433 => 433,
             Self::M434 => 434,
@@ -373,7 +378,11 @@ impl MultiP {
                 0x8000 | 0xA000 => r[0] = u16::from(value),
                 _ => r[1] = u16::from(value),
             },
-            MultiPKind::M81 | MultiPKind::M338 | MultiPKind::M341 | MultiPKind::M380 => {
+            MultiPKind::M81
+            | MultiPKind::M338
+            | MultiPKind::M341
+            | MultiPKind::M380
+            | MultiPKind::M385 => {
                 r[0] = address;
             }
             // `extcl_cpu_wr_mem_382`: the data already ANDed with the ROM (`has_bus_conflicts`).
@@ -627,6 +636,12 @@ impl MultiP {
                 }
                 b.map_chr_8k(r[0]);
                 mirror(r[1] & 0x20 == 0)
+            }
+            MultiPKind::M385 => {
+                b.map_prg_16k(0, r[0] >> 1);
+                b.map_prg_16k(2, r[0] >> 1);
+                b.map_chr_8k(r[0] >> 3);
+                mirror(r[0] & 0x01 == 0)
             }
             MultiPKind::M338 => {
                 b.map_prg_16k(0, r[0]);

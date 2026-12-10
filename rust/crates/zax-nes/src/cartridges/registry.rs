@@ -832,6 +832,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     382,
     #[cfg(feature = "board-384")]
     384,
+    #[cfg(feature = "board-385")]
+    385,
     #[cfg(feature = "board-386")]
     386,
     #[cfg(feature = "board-387")]
@@ -3198,6 +3200,11 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         ))),
         #[cfg(feature = "board-335")]
         335 => Board::DecodeBoard(DecodeBoard::MultiP(MultiP::new(
+            memory,
+            MultiPKind::of(mapper)?,
+        ))),
+        #[cfg(feature = "board-385")]
+        385 => Board::DecodeBoard(DecodeBoard::MultiP(MultiP::new(
             memory,
             MultiPKind::of(mapper)?,
         ))),
