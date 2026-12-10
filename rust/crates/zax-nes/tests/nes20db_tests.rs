@@ -386,3 +386,110 @@ fn nes20db_399_1_has_a_16k_bank() {
     assert_eq!(3, core.prg_windows()[2]);
     assert_eq!(30, core.read_memory(0x6100));
 }
+
+/// `mapper340.cpp` submapper 1: the A5 mode is always NROM-256 (A0 does not pick NROM-128).
+#[cfg(feature = "board-340")]
+#[test]
+fn nes20db_340_1_nrom_mode_is_32k() {
+    let mut core = MapperRom::new(340).prg(64).chr(0).submapper(1).load();
+    core.mapper_write(0x8000 | 0x20 | 0x01 | (3 << 1), 0);
+    assert_eq!([12, 13, 14, 15], core.prg_windows());
+}
+
+/// `mapper341.cpp` submapper 1: only `$xxAx` writes reach the latch.
+#[cfg(feature = "board-341")]
+#[test]
+fn nes20db_341_1_decodes_xxax() {
+    let mut core = MapperRom::new(341).prg(32).chr(32).submapper(1).load();
+    core.mapper_write(0x8100, 0);
+    assert_eq!([0, 1, 2, 3], core.prg_windows());
+    core.mapper_write(0x81A0, 0);
+    assert_eq!([4, 5, 6, 7], core.prg_windows());
+}
+
+/// `mapper343.cpp` submapper 1: `$5xxx` the outer 128 KiB, the latch the UNROM bank.
+#[cfg(feature = "board-343")]
+#[test]
+fn nes20db_343_1_is_an_unrom_multicart() {
+    let mut core = MapperRom::new(343).prg(64).chr(0).submapper(1).load();
+    core.mapper_write(0x5000, 1);
+    // `$8000` reads bank 16's byte (16), so the bus conflict keeps D4 and drops D0-D1 of 3.
+    core.mapper_write(0x8000, 0x13);
+    assert_eq!([16, 17, 30, 31], core.prg_windows());
+}
+
+/// `mapper352.cpp` submapper 1: every game keeps the header's mirroring.
+#[cfg(feature = "board-352")]
+#[test]
+fn nes20db_352_1_keeps_the_header_mirroring() {
+    use zax_nes::NametableMirroring as M;
+    let mut core = MapperRom::new(352).prg(16).chr(16).mirroring(1).submapper(1).load();
+    core.soft_reset();
+    assert_eq!(M::Vertical, core.mirroring());
+}
+
+/// `mapper360.cpp` submapper 1: the `$4100` register, bank `$40` everywhere at power-on.
+#[cfg(feature = "board-360")]
+#[test]
+fn nes20db_360_1_has_its_register_at_4100() {
+    let mut core = MapperRom::new(360).prg(128).chr(64).submapper(1).load();
+    assert_eq!([0x40; 4], core.prg_windows());
+    core.mapper_write(0x4100, 0x25);
+    assert_eq!([10, 11, 10, 11], core.prg_windows());
+}
+
+/// `mapper429.cpp`: submapper 1 is one-screen from D7, submapper 2 sets CHR A15 from D2 and D3.
+#[cfg(feature = "board-429")]
+#[test]
+fn nes20db_429_submappers() {
+    use zax_nes::NametableMirroring as M;
+    let mut one = MapperRom::new(429).prg(16).chr(64).submapper(1).load();
+    one.mapper_write(0x8000, 0x80);
+    assert_eq!(M::SingleScreenB, one.mirroring());
+    let mut two = MapperRom::new(429).prg(16).chr(64).submapper(2).load();
+    two.mapper_write(0x8000, 0x0D);
+    assert_eq!(40, two.chr_windows()[0]);
+}
+
+/// `mapper541.cpp` submapper 1: A0 set is horizontal, and A8 protects the CHR-RAM.
+#[cfg(feature = "board-541")]
+#[test]
+fn nes20db_541_1_inverts_its_mirroring() {
+    use zax_nes::NametableMirroring as M;
+    let mut core = MapperRom::new(541).prg(32).chr(0).submapper(1).load();
+    core.mapper_write(0xC001, 0);
+    assert_eq!(M::Horizontal, core.mirroring());
+    core.mapper_write(0xC100, 0);
+    assert_eq!(0, chr_ram_takes(&mut core, 0x42));
+}
+
+/// `mapper396.cpp` submapper 3: `$8000-$BFFF` is the outer register and RESET keeps both.
+#[cfg(feature = "board-396")]
+#[test]
+fn nes20db_396_3_keeps_its_registers_on_reset() {
+    let mut core = MapperRom::new(396).prg(64).chr(0).submapper(3).load();
+    core.mapper_write(0x8000, 0x01);
+    core.mapper_write(0xC000, 0x02);
+    assert_eq!([20, 21, 30, 31], core.prg_windows());
+    core.soft_reset();
+    assert_eq!([20, 21, 30, 31], core.prg_windows());
+}
+
+/// `mapper438.cpp` submapper 1: RESET toggles the last 128 KiB in as an UNROM game on the
+/// CHR-RAM beside the CHR-ROM.
+#[cfg(feature = "board-438")]
+#[test]
+fn nes20db_438_1_toggles_its_unrom_game() {
+    let mut core = MapperRom::new(438)
+        .prg(32)
+        .chr(16)
+        .chr_ram(8192)
+        .submapper(1)
+        .load();
+    core.soft_reset();
+    // 256 KiB: mask 7, the UNROM game in pages 8-15.
+    assert_eq!([16, 17, 30, 31], core.prg_windows());
+    assert_eq!(0x24, chr_ram_takes(&mut core, 0x24));
+    core.soft_reset();
+    assert_eq!([0, 1, 0, 1], core.prg_windows());
+}

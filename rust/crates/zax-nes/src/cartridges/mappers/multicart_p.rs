@@ -10,7 +10,7 @@
 //! `extend_wr` (then `$4020-$7FFF` too); `memmap_auto_*` banks wrap on the chip's size, as
 //! [`BankWindows`] does; `mirroring_H`/`mirroring_V` are horizontal and vertical.
 use super::{windows_for, Mapper, NO_ROM_WINDOW};
-use crate::cartridges::{BankWindows, CartridgeMemory};
+use crate::cartridges::{BankWindows, CartridgeMemory, ChrFetch, ChrView};
 use crate::state::{InvalidState, StateReader, StateWriter};
 use crate::NametableMirroring;
 
@@ -303,6 +303,11 @@ impl MultiP {
             kind,
             // `map_init_343`: the latch powers on as `$FF` (inverted, bank 0 of the last game).
             regs: match kind {
+                MultiPKind::M343 if memory.rom().header().is_nes20
+                    && memory.rom().header().submapper != 0 =>
+                {
+                    [0, 0, 0, 0]
+                }
                 MultiPKind::M343 => [0xFF, 0, 0, 0],
                 // `map_init_350` and `map_init_400`: register 0 powers on as `$80`.
                 MultiPKind::M350 | MultiPKind::M400 => [0x80, 0, 0, 0],
@@ -400,6 +405,7 @@ impl MultiP {
                     r[1] = u16::from(value);
                 }
             }
+            MultiPKind::M343 if self.submapper != 0 => r[0] = u16::from(value),
             MultiPKind::M343 => r[0] = u16::from(!value),
             // `extcl_cpu_wr_mem_337`: `$8000-$BFFF` the high five bits, `$C000-$FFFF` the low three.
             MultiPKind::M337 => {
@@ -502,6 +508,10 @@ impl MultiP {
     fn latch_late(&mut self, address: u16, value: u8) {
         let r = &mut self.regs;
         match self.kind {
+            // Submapper 3: `$8000-$BFFF` the outer register, `$C000-$FFFF` the inner one.
+            MultiPKind::M396 if self.submapper == 3 => {
+                r[usize::from(address < 0xC000)] = u16::from(value);
+            }
             MultiPKind::M396 => {
                 r[usize::from((0xA000..=0xBFFF).contains(&address))] = u16::from(value);
             }
@@ -649,16 +659,27 @@ impl MultiP {
                 b.map_chr_8k(r[0]);
                 mirror(r[0] & 0x08 != 0)
             }
-            // `mirroring_fix_341`: the mirroring bit is A11 on a 256 KiB image, A9 otherwise.
+            // `mirroring_fix_341`: the mirroring bit is A11 on a 256 KiB image, A9 otherwise;
+            // A11 on submapper 1 (`mapper341.cpp`, lot NES20DB step 6).
             MultiPKind::M341 => {
                 b.map_prg_32k(r[0] >> 8);
                 b.map_chr_8k(r[0] >> 8);
-                let bit = if self.prg_size & 0x4_0000 != 0 {
+                let bit = if self.submapper == 1 || self.prg_size & 0x4_0000 != 0 {
                     0x800
                 } else {
                     0x200
                 };
                 mirror(r[0] & bit == 0)
+            }
+            // Submapper 1: NintendulatorNRS `mapper343.cpp`, `regs[1]` from `$5xxx` the outer
+            // 128 KiB, `regs[0]` the data latch (AND bus conflict) its UNROM bank, CHR-RAM,
+            // horizontal with D3 (lot NES20DB step 6).
+            MultiPKind::M343 if self.submapper != 0 => {
+                let outer = r[1] << 3;
+                b.map_prg_16k(0, outer | (r[0] & 7));
+                b.map_prg_16k(2, outer | 7);
+                b.map_chr_8k(0);
+                mirror(r[1] & 0x08 == 0)
             }
             MultiPKind::M343 => {
                 b.map_prg_32k(r[0]);
@@ -669,9 +690,31 @@ impl MultiP {
             MultiPKind::M352 => {
                 b.map_prg_32k(r[3]);
                 b.map_chr_8k(r[3]);
+                // Submapper 1: the header's mirroring for every game (`mapper352.cpp`).
+                if self.submapper == 1 {
+                    return Some(self.header_mirroring);
+                }
                 mirror(r[3] & 0x01 != 0)
             }
             // `prg_fix_360` with the DIP switch at 0 (J37): NROM-256 bank 0, CHR bank 0, vertical.
+            // Submapper 1: NintendulatorNRS `mapper360.cpp`, the register at `$41xx` (powers on
+            // 0: bank `$40` in every window), NROM-256 below 2 else NROM-128, CHR, D4
+            // horizontal (lot NES20DB step 6).
+            MultiPKind::M360 if self.submapper == 1 => {
+                let reg = r[0];
+                if reg & 0x20 == 0 {
+                    for slot in 0..4 {
+                        b.map_prg_8k(slot, 0x40);
+                    }
+                } else if reg & 0x1F < 2 {
+                    b.map_prg_32k((reg >> 1) & 0x0F);
+                } else {
+                    b.map_prg_16k(0, reg & 0x1F);
+                    b.map_prg_16k(2, reg & 0x1F);
+                }
+                b.map_chr_8k(reg);
+                mirror(reg & 0x10 == 0)
+            }
             MultiPKind::M360 => {
                 b.map_prg_32k(0);
                 b.map_chr_8k(0);
@@ -846,11 +889,18 @@ impl MultiP {
             })
         };
         match self.kind {
+            // Submappers 1-3: the mirroring bit, D6 (1) or D5 (2-3) of the outer register
+            // (`mapper396.cpp`, lot NES20DB step 6).
             MultiPKind::M396 => {
                 let base = (r[1] & 0x0F) << 3;
                 b.map_prg_16k(0, base | (r[0] & 0x07));
                 b.map_prg_16k(2, base | 0x07);
-                mirror(r[1] & 0x60 == 0)
+                let bit = match self.submapper {
+                    0 => 0x60,
+                    1 => 0x40,
+                    _ => 0x20,
+                };
+                mirror(r[1] & bit == 0)
             }
             // `mirroring_fix_400`: `$80` in the outer register leaves the header's mirroring.
             MultiPKind::M400 => {
@@ -924,10 +974,21 @@ impl MultiP {
                 b.map_chr_8k(((r[1] & 0x07) & !latch_bits) | (r[3] & latch_bits));
                 mirror(r[1] & 0x08 == 0)
             }
+            // Submappers 1-2: NintendulatorNRS `mapper429.cpp`, 1 one-screen from D7, 2 CHR A15
+            // from D2 and D3 together (lot NES20DB step 6).
             MultiPKind::M429 => {
                 b.map_prg_32k((r[0] & 0x3C) >> 2);
-                b.map_chr_8k(r[0] & 0x03);
-                None
+                let chr = if self.submapper == 2 && r[0] & 0x0C == 0x0C {
+                    (r[0] & 0x03) | 0x04
+                } else {
+                    r[0] & 0x03
+                };
+                b.map_chr_8k(chr);
+                (self.submapper == 1).then_some(if r[0] & 0x80 != 0 {
+                    NametableMirroring::SingleScreenB
+                } else {
+                    NametableMirroring::SingleScreenA
+                })
             }
             MultiPKind::M431 => {
                 let base = (r[0] & 0x20) >> 2;
@@ -972,6 +1033,26 @@ impl MultiP {
                 b.map_prg_16k(0, base | (r[1] & 0x07));
                 b.map_prg_16k(2, base | 0x07);
                 mirror(r[0] & 0x08 == 0)
+            }
+            // Submapper 1: NintendulatorNRS `mapper438.cpp`, the multicart masked to the ROM
+            // before its last 128 KiB, which RESET toggles in as an UNROM game on CHR-RAM
+            // (`regs[2]`; `chr_ram_438`) (lot NES20DB step 6).
+            MultiPKind::M438 if self.submapper == 1 => {
+                let mask = (i32::try_from(self.prg_size).unwrap_or(0x2_0001) - 0x2_0001) >> 14;
+                if r[2] != 0 {
+                    b.map_prg_16k(0, (r[1] & 7) | (mask + 1));
+                    b.map_prg_16k(2, 7 | (mask + 1));
+                    b.map_chr_8k(0);
+                    return mirror(true);
+                }
+                if r[0] & 1 != 0 {
+                    b.map_prg_32k((r[0] >> 2) & (mask >> 1));
+                } else {
+                    b.map_prg_16k(0, (r[0] >> 1) & mask);
+                    b.map_prg_16k(2, (r[0] >> 1) & mask);
+                }
+                b.map_chr_8k(r[1] >> 1);
+                mirror(r[1] & 0x01 == 0)
             }
             MultiPKind::M438 => {
                 let bank = r[0] >> 1;
@@ -1023,7 +1104,8 @@ impl MultiP {
                 } else {
                     b.map_prg_32k((r[0] & 0xFF) >> 3);
                 }
-                mirror(r[0] & 0x01 != 0)
+                // Submapper 1 inverts A0's mirroring (`mapper541.cpp`, lot NES20DB step 6).
+                mirror((r[0] & 0x01 != 0) != (self.submapper & 1 != 0))
             }
             MultiPKind::M525 => {
                 b.map_prg_16k(0, r[0] >> 1);
@@ -1073,6 +1155,20 @@ impl MultiP {
                 b.map_chr_8k(r[0]);
                 None
             }
+            // Submapper 1: NintendulatorNRS `mapper340.cpp`, NROM-256 in the A5 mode, UNROM with
+            // the mirroring from A3-A4 otherwise (lot NES20DB step 6).
+            MultiPKind::M340 if self.submapper == 1 => {
+                let a = r[0];
+                if a & 0x20 != 0 {
+                    b.map_prg_32k(((a >> 3) & 0x10) | ((a >> 1) & 0x0F));
+                    mirror(a & 0x04 == 0)
+                } else {
+                    let bank = ((a >> 2) & 0x20) | (a & 0x1F);
+                    b.map_prg_16k(0, bank);
+                    b.map_prg_16k(2, bank | 7);
+                    mirror(!(a & 0x08 == 0 && a & 0x10 != 0))
+                }
+            }
             // `prg_fix_340`: A5 the NROM modes (A0 picks NROM-128), A7 the outer A20.
             MultiPKind::M340 => {
                 let a = r[0];
@@ -1106,12 +1202,24 @@ impl MultiP {
         ((address & 0x1000) >> 5) | ((address & 0x10) << 2) | (data & 0x3F)
     }
 
+    /// Whether 438 submapper 1's UNROM game is in, with CHR-RAM beside the CHR-ROM
+    /// (`mapper438.cpp` `sync1`).
+    fn chr_ram_438(&self, memory: &CartridgeMemory) -> bool {
+        self.kind == MultiPKind::M438
+            && self.submapper == 1
+            && self.regs[2] != 0
+            && !memory.chr_ram().is_empty()
+    }
+
     /// Whether CHR-RAM writes are blocked now (`memmap_vram_wp_8k`'s write-enable argument).
     const fn chr_write_protected(&self) -> bool {
         match self.kind {
             MultiPKind::M375 | MultiPKind::M380 => self.regs[0] & 0x80 != 0,
             // `chr_fix_340`: the NROM modes (A5) write-protect the CHR-RAM.
             MultiPKind::M340 => self.regs[0] & 0x20 != 0,
+            // `mapper541.cpp` submapper 1: A8 protects the CHR-RAM.
+            MultiPKind::M541 => self.submapper == 1 && self.regs[0] & 0x100 != 0,
+            // `mapper343.cpp` submapper 1 maps plain CHR-RAM.
             MultiPKind::M354 => self.regs[0] & 0x08 != 0,
             // `chr_fix_433`: D7 is the write enable.
             MultiPKind::M433 => self.regs[0] & 0x80 == 0,
@@ -1132,7 +1240,8 @@ impl MultiP {
             // `extcl_cpu_rd_mem_554`: every read of `$8000-$FFFF` may be a trigger.
             MultiPKind::M554 => true,
             // `extcl_cpu_rd_mem_380`: submapper 0 with A8 latched reads `(A0-A7) | DIP`.
-            MultiPKind::M380 => self.submapper == 0 && self.regs[0] & 0x100 != 0,
+            // NintendulatorNRS `mapper380.cpp`: every submapper but 1 (lot NES20DB step 6).
+            MultiPKind::M380 => self.submapper != 1 && self.regs[0] & 0x100 != 0,
             _ => false,
         }
     }
@@ -1450,6 +1559,21 @@ impl Mapper for MultiP {
     /// 352 and 381 count the console's resets (`map_init_352`/`map_init_381` on `RESET`): the
     /// count picks the game. The other kinds keep the default, nothing.
     fn soft_reset(&mut self, memory: &mut CartridgeMemory) {
+        // `mapper396.cpp`: RESET clears both registers except on submapper 3; `mapper438.cpp`
+        // submapper 1: RESET toggles the UNROM game and clears the latch.
+        if (self.kind == MultiPKind::M396 && matches!(self.submapper, 1 | 2))
+            || (self.kind == MultiPKind::M438 && self.submapper == 1)
+        {
+            let unrom = if self.kind == MultiPKind::M438 {
+                u16::from(self.regs[2] == 0)
+            } else {
+                0
+            };
+            self.regs = [0, 0, unrom, 0];
+            if let Some(mirroring) = self.map() {
+                memory.set_mirroring(mirroring);
+            }
+        }
         // `map_init_347` sets both registers to `$0F` on every reset, not only at power-on.
         if self.kind == MultiPKind::M347 {
             self.regs[0] = 0x0F;
@@ -1478,6 +1602,22 @@ impl Mapper for MultiP {
     ) -> bool {
         if self.kind == MultiPKind::M452 && address < 0x8000 {
             return (0x6000..=0x7FFF).contains(&address);
+        }
+        // `mapper343.cpp` submapper 1: `$5000-$5FFF` the outer register; `mapper360.cpp`
+        // submapper 1: `$4100` (A8 set in `$4020-$4FFF`) the register.
+        if self.submapper != 0
+            && ((self.kind == MultiPKind::M343 && (0x5000..=0x5FFF).contains(&address))
+                || (self.kind == MultiPKind::M360
+                    && self.submapper == 1
+                    && (0x4020..=0x4FFF).contains(&address)
+                    && address & 0x0100 != 0))
+        {
+            let slot = usize::from(self.kind == MultiPKind::M343);
+            self.regs[slot] = u16::from(value);
+            if let Some(mirroring) = self.map() {
+                memory.set_mirroring(mirroring);
+            }
+            return true;
         }
         if self.kind == MultiPKind::M347 && address < 0x8000 {
             self.write_347(memory, address, value);
@@ -1528,6 +1668,20 @@ impl Mapper for MultiP {
             }
             return;
         }
+        // `mapper341.cpp` submapper 1: only `$xxAx` writes reach the latch.
+        if self.kind == MultiPKind::M341 && self.submapper == 1 && address & 0x00F0 != 0x00A0 {
+            return;
+        }
+        // `mapper343.cpp` submapper 1: the latch has an AND bus conflict.
+        let value = if self.kind == MultiPKind::M343 && self.submapper != 0 {
+            value
+                & self
+                    .banks
+                    .read_prg(address, memory.rom().prg_rom(), memory.prg_ram())
+                    .unwrap_or(0xFF)
+        } else {
+            value
+        };
         self.latch(address, value);
         if let Some(mirroring) = self.map() {
             memory.set_mirroring(mirroring);
@@ -1535,10 +1689,35 @@ impl Mapper for MultiP {
     }
 
     fn ppu_write(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        if self.chr_ram_438(memory) {
+            self.banks.write_chr(address, value, memory.chr_ram_mut());
+            return;
+        }
         if self.chr_write_protected() || !memory.rom().chr_rom().is_empty() {
             return;
         }
         self.banks.write_chr(address, value, memory.chr_ram_mut());
+    }
+
+    /// 438 submapper 1's UNROM game draws from the CHR-RAM beside the CHR-ROM.
+    fn chr_view<'m>(&self, memory: &'m CartridgeMemory) -> Option<ChrView<'m>> {
+        let chr_rom = memory.rom().chr_rom();
+        let chr = if chr_rom.is_empty() || self.chr_ram_438(memory) {
+            memory.chr_ram()
+        } else {
+            chr_rom
+        };
+        Some(ChrView::new(chr, &self.banks))
+    }
+
+    fn ppu_peek(&self, memory: &CartridgeMemory, address: u16, _fetch: ChrFetch) -> u8 {
+        let chr_rom = memory.rom().chr_rom();
+        let chr = if chr_rom.is_empty() || self.chr_ram_438(memory) {
+            memory.chr_ram()
+        } else {
+            chr_rom
+        };
+        self.banks.read_chr(address, chr)
     }
 
     fn rom_windows(&self, memory: &CartridgeMemory) -> [usize; 4] {

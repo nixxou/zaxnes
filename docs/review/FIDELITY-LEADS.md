@@ -2397,6 +2397,12 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   modes. 327 submapper 1 needs `syncMirrorA17` (TKSROM-style nametables). 411 and 432 submapper
   0 keep puNES's models (411's `$5xxx` decode without A11, 432's small-ROM bit), where
   NintendulatorNRS differs.
+- **NS7** MultiP (puNES models) against NintendulatorNRS on submapper 0, unchanged: 340's NROM
+  mode picks NROM-128 with A0 (NRS: always NROM-256); 343 is a different board altogether
+  (puNES: inverted 32 KiB latch; NRS: `$5xxx` outer + UNROM); 354's PRG A6 comes from A4 on
+  both submappers (NRS: A2 on submapper 0); 360 runs its DIP 0 game only; 396's soft RESET
+  keeps the registers (NRS clears them on 0-2); 429.1 was in the table and read as 429.0
+  (fixed). 380's pad read returns the low address byte (puNES), NRS the ROM at A4-A15.
 - **NS4** Deferred to lot 8 with the LPC10 speech chip: 241.1 (1bpp CHR mode, PPU A13 latch),
   241.2 (PPU-addressed CHR-RAM halves), 177.1 (A13-edge register). Their dumps run as 241.0 and
   177.0.
