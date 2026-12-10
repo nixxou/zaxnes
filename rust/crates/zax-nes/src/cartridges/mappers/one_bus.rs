@@ -372,12 +372,14 @@ impl OneBus {
             return (0x0FFF, 0, 0x7FFF, 0);
         }
         if self.submapper == 1 {
-            let full = c[0x1C] & 0x01 != 0 && c[0x0F] & 0x04 != 0;
+            // NintendulatorNRS `mapper436.cpp`: the second half with `$411C` D0 set and D2
+            // clear (lot NES20DB step 6; puNES tested `$410F` D2 and the other way round).
+            let second = c[0x1C] & 0x01 != 0 && c[0x1C] & 0x04 == 0;
             (
                 0xF7FF,
-                if full { 0 } else { 0x0800 },
+                if second { 0x0800 } else { 0 },
                 0xBFFF,
-                if full { 0 } else { 0x4000 },
+                if second { 0x4000 } else { 0 },
             )
         } else {
             (

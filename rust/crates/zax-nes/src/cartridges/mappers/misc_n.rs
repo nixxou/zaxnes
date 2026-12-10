@@ -78,6 +78,8 @@ pub struct MiscN {
     state: u8,
     /// 53: the 32 KiB EPROM is present ahead of the main ROM. Settled at load.
     eprom: bool,
+    /// The NES 2.0 submapper, 0 on an iNES 1.0 header (lot NES20DB step 6: 487).
+    sub: u8,
 }
 
 impl MiscN {
@@ -97,6 +99,14 @@ impl MiscN {
             regs: [0; 3],
             state: 0,
             eprom,
+            sub: {
+                let header = memory.rom().header();
+                if header.is_nes20 {
+                    u8::try_from(header.submapper).unwrap_or(0)
+                } else {
+                    0
+                }
+            },
         }
     }
 
@@ -132,6 +142,23 @@ impl MiscN {
                 self.banks.map_prg_16k(2, high);
                 self.banks.map_chr_8k(0);
                 horizontal(r0 & 0x20 != 0)
+            }
+            // Submapper 1: NintendulatorNRS `mapper487.cpp` `sync`, the 1991-12-14 prototype
+            // (lot NES20DB step 6).
+            MiscKind::M487 if self.sub == 1 => {
+                let mut prg = (if r1 & 0x40 != 0 { (r0 >> 3) & 1 } else { r1 & 0x01 }) | (r1 & 0x3E);
+                let mut chr = (r0 & 0x03)
+                    | (if r1 & 0x40 != 0 { r0 & 0x04 } else { (r1 << 2) & 0x04 })
+                    | ((r1 << 2) & 0xF8);
+                if prg & 0x30 != 0 {
+                    prg -= 0x10;
+                }
+                if chr & 0xC0 != 0 {
+                    chr -= 0x40;
+                }
+                self.banks.map_prg_32k(prg);
+                self.banks.map_chr_8k(chr);
+                horizontal(r1 & 0x80 != 0)
             }
             // `Mapper487.h` `UpdateState`.
             MiscKind::M487 => {
@@ -360,6 +387,16 @@ impl Mapper for MiscN {
                     return;
                 }
                 self.regs[usize::from(address >= 0x8000)] = value;
+            }
+            // Submapper 1: `mapper487.cpp` `writeReg1`, A9 the outer register, A8 the inner one.
+            MiscKind::M487 if self.sub == 1 && address < 0x6000 => {
+                if address & 0x200 != 0 {
+                    self.regs[1] = value;
+                } else if address & 0x100 != 0 {
+                    self.regs[0] = value;
+                } else {
+                    return;
+                }
             }
             MiscKind::M487 => {
                 if address < 0x6000 {

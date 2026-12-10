@@ -524,3 +524,51 @@ fn nes20db_234_1_latches_after_a_41xx_read() {
     // Register 0 = 1: 32 KiB bank 1.
     assert_eq!([4, 5, 6, 7], core.prg_windows());
 }
+
+/// `mapper447.cpp` submapper 1: D3 (not D1) of the outer register picks NROM-128, from the
+/// chip's first register alone.
+#[cfg(feature = "board-447")]
+#[test]
+fn nes20db_447_1_nrom_128_on_d3() {
+    let mut core = MapperRom::new(447).prg(32).chr(256).submapper(1).prg_ram(8192, 0).load();
+    core.mapper_write(0x8000, 5);
+    core.mapper_write(0x6000 | 0x04 | 0x08, 0);
+    // 16 KiB bank 5 >> 1 = 2: pages 4-5 twice.
+    assert_eq!([4, 5, 4, 5], core.prg_windows());
+}
+
+/// `mapper447.cpp` submapper 2: the VRC4's register lines are A1-A2, so `$9002` (not `$9004`)
+/// is the mirroring/PRG-mode pair's second register.
+#[cfg(feature = "board-447")]
+#[test]
+fn nes20db_447_2_uses_a1_a2() {
+    let mut core = MapperRom::new(447).prg(32).chr(256).submapper(2).prg_ram(8192, 0).load();
+    // `$9004` is register 2 on A1-A2 (the PRG mode); with the swap `$8000` is fixed -2.
+    core.mapper_write(0x8000, 3);
+    assert_eq!(3, core.prg_windows()[0]);
+    core.mapper_write(0x9004, 0x02);
+    assert_eq!(30, core.prg_windows()[0]);
+}
+
+/// `mapper417.cpp` submapper 1: D7 of the first four CHR registers picks the CIRAM page and
+/// `$8050-$8053` no longer do.
+#[cfg(feature = "board-417")]
+#[test]
+fn nes20db_417_1_takes_the_ciram_page_from_chr_d7() {
+    let mut core = MapperRom::new(417).prg(16).chr(256).submapper(1).load();
+    core.mapper_write(0x8011, 0x80);
+    assert_eq!(1, core.cartridge().unwrap().nametable_page(1));
+    core.mapper_write(0x8051, 0x00);
+    assert_eq!(1, core.cartridge().unwrap().nametable_page(1));
+}
+
+/// `mapper487.cpp` submapper 1: `$4200` (A9) is the outer register, `$4100` (A8) the inner.
+#[cfg(feature = "board-487")]
+#[test]
+fn nes20db_487_1_decodes_a9_and_a8() {
+    let mut core = MapperRom::new(487).prg(32).chr(64).submapper(1).load();
+    core.mapper_write(0x4200, 0x02);
+    assert_eq!([8, 9, 10, 11], core.prg_windows());
+    core.mapper_write(0x4100, 0x03);
+    assert_eq!(24, core.chr_windows()[0]);
+}

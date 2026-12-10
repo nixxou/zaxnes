@@ -91,12 +91,22 @@ pub struct VrcP {
     /// 362's and 398's last fetched CHR window (`m362.reg`, `m398.reg[1]`), saved for those two
     /// kinds only; 362's game and 398's address byte are [`VrcP::outer`].
     chr_window: u8,
+    /// The NES 2.0 submapper, 0 on an iNES 1.0 header (lot NES20DB step 6: 447).
+    sub: u8,
 }
 
 impl VrcP {
     pub(crate) fn new(memory: &CartridgeMemory, kind: VrcPKind) -> Self {
         let number = kind.number();
+        let header = memory.rom().header();
+        let sub = if header.is_nes20 {
+            u8::try_from(header.submapper).unwrap_or(0)
+        } else {
+            0
+        };
         let vrc = match kind {
+            // 447 submapper 2: the VRC4's register lines are A1-A2 (`mapper447.cpp`).
+            VrcPKind::M447 if sub == 2 => Vrc2Vrc4::new_vrc4_lines(memory, number, [1, 2]),
             VrcPKind::M308 | VrcPKind::M524 | VrcPKind::M527 => Vrc2Vrc4::new_vrc2b(memory, number),
             VrcPKind::M384 | VrcPKind::M447 => Vrc2Vrc4::new_vrc4e(memory, number),
             VrcPKind::M559 => Vrc2Vrc4::new_vrc4_lines(memory, number, [10, 11]),
@@ -112,6 +122,7 @@ impl VrcP {
             irq_pending: false,
             pages: Self::PAGES_559,
             chr_window: 0,
+            sub,
         }
     }
 
@@ -154,6 +165,31 @@ impl VrcP {
             VrcPKind::M384 => {
                 b.remap_prg_banks(0x0F, r << 4);
                 b.remap_chr_banks(0x7F, r << 7);
+            }
+            // Submappers 1-2: NintendulatorNRS `mapper447.cpp`, the NROM modes from the chip's
+            // first register alone, D3 the NROM-128 switch; submapper 2's 256 KiB blocks
+            // (`$1F`) and CHR A13 from D1 (lot NES20DB step 6).
+            VrcPKind::M447 if self.sub != 0 => {
+                let and = if self.sub == 2 { 0x1F } else { 0x0F };
+                let or = (r << 4) & !and;
+                if r & 0x04 != 0 {
+                    let value = (reg0 & and) | or;
+                    if r & 0x08 != 0 {
+                        let base = (value >> 1) << 1;
+                        for slot in 0..4 {
+                            b.map_prg_8k(slot, base | i32::try_from(slot & 1).unwrap_or(0));
+                        }
+                    } else {
+                        let base = (value >> 2) << 2;
+                        for slot in 0..4 {
+                            b.map_prg_8k(slot, base | i32::try_from(slot).unwrap_or(0));
+                        }
+                    }
+                } else {
+                    b.remap_prg_banks(and, or);
+                }
+                let chr_or = if self.sub == 2 { r << 6 } else { r << 7 };
+                b.remap_chr_banks(0x7F, chr_or & !0x7F);
             }
             VrcPKind::M447 => {
                 // `prg_fix_vrc2and4_447`: D2 the NROM mode, the chip's two switchable registers

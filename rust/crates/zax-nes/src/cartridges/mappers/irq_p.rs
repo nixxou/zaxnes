@@ -268,6 +268,8 @@ pub struct IrqP {
     chr_rom: bool,
     /// 471's A12 edge detector (the MMC3's filter; puNES clocks once per rendered line).
     a12: A12Watcher,
+    /// The NES 2.0 submapper, 0 on an iNES 1.0 header (lot NES20DB step 6: 417).
+    sub: u8,
 }
 
 impl IrqP {
@@ -343,6 +345,14 @@ impl IrqP {
             },
             eeprom: (kind == IrqPKind::M558 && memory.prg_ram().len() == Self::EEPROM_RAM_SIZE)
                 .then(Eeprom93C66::new),
+            sub: {
+                let header = memory.rom().header();
+                if header.is_nes20 {
+                    u8::try_from(header.submapper).unwrap_or(0)
+                } else {
+                    0
+                }
+            },
         };
         // `map_init_359`: PRG `$FC`, `$FD`, `$FF` and `prg[3]` 0 (puNES sets `prg[2]` twice),
         // CHR 0-7.
@@ -1422,7 +1432,14 @@ impl IrqP {
             // `extcl_cpu_wr_mem_417`: by `address & $8073`.
             IrqPKind::M417 => match address & 0x8073 {
                 a @ 0x8000..=0x8002 => r[usize::from(a & 0x03)] = value,
-                a @ 0x8010..=0x8013 => self.chr[usize::from(a & 0x03)] = value,
+                a @ 0x8010..=0x8013 => {
+                    self.chr[usize::from(a & 0x03)] = value;
+                    // Submapper 1: D7 of the first four CHR registers is the CIRAM page
+                    // (`mapper417.cpp`, lot NES20DB step 6).
+                    if self.sub == 1 {
+                        self.nametables[usize::from(a & 0x03)] = value >> 7;
+                    }
+                }
                 a @ 0x8020..=0x8023 => self.chr[0x04 | usize::from(a & 0x03)] = value,
                 0x8030 => {
                     self.irq_enabled = true;
@@ -1432,7 +1449,9 @@ impl IrqP {
                     self.irq_enabled = false;
                     self.irq_pending = false;
                 }
-                a @ 0x8050..=0x8053 => self.nametables[usize::from(a & 0x03)] = value,
+                a @ 0x8050..=0x8053 if self.sub != 1 => {
+                    self.nametables[usize::from(a & 0x03)] = value;
+                }
                 _ => {}
             },
             // `extcl_cpu_wr_mem_526`: by `address & $E00F`.
@@ -1702,7 +1721,9 @@ impl Mapper for IrqP {
             }
             IrqPKind::M417 => {
                 self.irq_counter = (self.irq_counter + 1) & 0xFFFF;
-                if self.irq_counter & 0x400 != 0 && self.irq_enabled {
+                // Submapper 1 counts to bit 12 (`mapper417.cpp` `cpuCycle`).
+                let bit = if self.sub == 1 { 0x1000 } else { 0x400 };
+                if self.irq_counter & bit != 0 && self.irq_enabled {
                     self.irq_counter = 0;
                     self.irq_pending = true;
                 }
