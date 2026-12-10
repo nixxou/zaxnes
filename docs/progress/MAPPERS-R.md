@@ -6,6 +6,12 @@ Reference: NintendulatorNRS sources of 2026-11-06 (GPL-2, the owner's archive, r
 `docs/review/FIDELITY-LEADS.md`, safe Rust, perf measured per batch with clean builds, commit
 often, never push or merge.
 
+## Perf (602, 514, 169)
+
+`cleanroom/verify/rust-v2/cgmr.sh`, 300 frames of the five reference games, clean builds of
+46ea4b0a (the UM6578 lot) and 3092b712 (`um6578/compare-r.txt`): `core` and `apu` **+0.000 %** on
+all five; `total` -0.004 % to +0.009 % (the Lua hooks' and the convert stage's usual noise).
+
 ## Resume note
 
 Next step: the first row of the table below whose state is empty, in the order of the plan.
