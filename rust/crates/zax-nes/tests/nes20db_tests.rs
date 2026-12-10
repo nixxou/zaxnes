@@ -590,3 +590,47 @@ fn nes20db_116_3_moves_game_on_power_cycle() {
     core.reset();
     assert_eq!(63, core.prg_windows()[3]);
 }
+
+/// `mapper178.cpp` submapper 3: `$6000` D0 makes every PRG read take D0-D1 from the solder
+/// pads (all off).
+#[cfg(feature = "board-178")]
+#[test]
+fn nes20db_178_3_reads_the_solder_pads() {
+    let mut core = MapperRom::new(178).prg(16).chr(0).submapper(3).load();
+    core.mapper_write(0x4800, 0x02); // UNROM: $E000 is the last bank, which starts 4C 00 E0.
+    assert_eq!(0x4C, core.read_memory(0xE000));
+    core.mapper_write(0x6000, 0x01);
+    assert_eq!(0x4C & !0x03, core.read_memory(0xE000));
+    assert_eq!(0xE0 & !0x03, core.read_memory(0xE002));
+}
+
+/// `mapper560.cpp` submapper 1 (Subor): with no extension byte on the tile, CHR reads are the
+/// plain 8 KiB, where submapper 0 (HongDa) folds A10-A12 down a bit.
+#[cfg(feature = "board-560")]
+#[test]
+fn nes20db_560_1_reads_plain_chr_without_an_extension_byte() {
+    let one = MapperRom::new(560).prg(8).chr(128).submapper(1).load();
+    assert_eq!(1, one.chr_bank(0x0400));
+    let zero = MapperRom::new(560).prg(8).chr(128).load();
+    assert_eq!(0, zero.chr_bank(0x0400));
+}
+
+/// `mapper001.cpp` submapper 7 (Kaiser KS-7058): a fixed 32 KiB and the header's mirroring.
+#[test]
+fn nes20db_1_7_is_fixed_with_header_mirroring() {
+    use zax_nes::NametableMirroring as M;
+    let mut core = MapperRom::new(1).prg(16).chr(16).mirroring(1).submapper(7).load();
+    core.mmc1_write(0x8000, 0x0F);
+    core.mmc1_write(0xE000, 0x03);
+    assert_eq!([0, 1, 2, 3], core.prg_windows());
+    assert_eq!(M::Vertical, core.mirroring());
+}
+
+/// `mapper001.cpp` submapper 8 (SFEXPROM): `$6000-$7FFF` reads the PRG register's D1-D3 on
+/// D4-D6.
+#[test]
+fn nes20db_1_8_reads_its_prg_register_at_6000() {
+    let mut core = MapperRom::new(1).prg(16).chr(16).submapper(8).load();
+    core.mmc1_write(0xE000, 0x05);
+    assert_eq!(0x20, core.read_memory(0x6000));
+}

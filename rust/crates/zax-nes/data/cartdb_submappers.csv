@@ -73,3 +73,8 @@
 394,1,jy_company.rs (already CHR A17-A18 from $5001)
 452,1,multicart_p.rs (already the DS-9-16 decode)
 116,1,somari.rs (SOMARI-W: MMC1 reset on the switch; NintendulatorNRS numbers it the other way, NS8)
+178,3,waixing_fs305.rs (solder pad at $6000 replacing D0-D1 of PRG reads)
+560,1,irq_p.rs (Subor CHR read through the tile's extension byte)
+1,7,mmc1.rs (Kaiser KS-7058: fixed 32 KiB, header mirroring)
+1,8,mmc1.rs (SFEXPROM: $6000 reads the PRG register)
+602,3,um6578.rs (NintendulatorNRS draws no distinction from 602.0)

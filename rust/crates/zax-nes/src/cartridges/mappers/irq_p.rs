@@ -2108,6 +2108,24 @@ impl Mapper for IrqP {
         }
         // `extcl_rd_chr_560`: `A12-A10 → 11-9`, `A9-A4 → 8-3`, `A2-A0`, plane A3 dropped; above
         // them the extension RAM's byte for the latched tile (bank 1) or A3 as A16 (bank 0).
+        // Submapper 1, the Subor board (NintendulatorNRS `mapper560.cpp` `readCHR_Subor_1`, lot
+        // NES20DB step 6): in bank 1 the tile's extension byte D6-D7 enable the two planes and
+        // give CHR A12-A16 and A3; otherwise the plain 8 KiB.
+        if self.kind == IrqPKind::M560 && self.sub == 1 && address < 0x2000 {
+            let a = usize::from(address);
+            let tile = usize::try_from(self.irq_counter & 0x03FF).unwrap_or(0);
+            let bank = usize::from(self.nt_560[0x800 + tile]);
+            if self.regs[0] == 0 || bank & 0xC0 == 0 {
+                return memory.read_chr_direct(a);
+            }
+            let plane = a & 0x08 != 0;
+            if (!plane && bank & 0x80 != 0) || (plane && bank & 0x40 != 0) {
+                return memory.read_chr_direct(
+                    ((bank << 12) & 0x1_F000) | (a & 0x0C00) | (a & 0x03F0) | ((bank >> 2) & 0x08) | (a & 0x07),
+                );
+            }
+            return 0;
+        }
         if self.kind == IrqPKind::M560 && address < 0x2000 {
             let a = usize::from(address);
             let base = ((a >> 10) << 9) | ((a & 0x03F0) >> 1) | (a & 0x07);

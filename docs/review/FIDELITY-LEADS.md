@@ -2409,8 +2409,13 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   (the GK2 *Somari* "does not seem to rely on it"); the board keeps the page's numbering.
   116.3's five games now follow NintendulatorNRS (one per power cycle after the game ran).
 - **NS4** Deferred to lot 8 with the LPC10 speech chip: 241.1 (1bpp CHR mode, PPU A13 latch),
-  241.2 (PPU-addressed CHR-RAM halves), 177.1 (A13-edge register). Their dumps run as 241.0 and
-  177.0.
+  241.2 (PPU-addressed CHR-RAM halves), 177.1 (A13-edge register), 178.2 (the LPC10 itself) and
+  163.1 (its ADPCM channel). Their dumps run as the submapper-0 board, without the voice.
+- **NS9** Deferred within lot 6 with 422/534: mapper 446 submappers 1-4. NintendulatorNRS's
+  board numbers its personalities after the Pixel multicart fusemap (submapper 1) and translates
+  the others into it, and carries FME-7, H3001, VRC1, VRC3 and VRC6-26 modes the puNES model
+  here does not have. Zaxnes's 178 submapper 0 also lacks NintendulatorNRS's `$8000` inner-bank
+  latch and its `$4800-$4FFF` (A11) decode.
 
 ### Failures the NES20DB bench found, unrelated to numbering
 

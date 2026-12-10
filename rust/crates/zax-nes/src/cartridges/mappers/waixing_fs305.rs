@@ -120,6 +120,9 @@ pub struct WaixingFs305 {
     /// (`mapper_178.c`, `info.mapper.id == 551`): `$4803` is an 8 KiB **CHR** bank and the work
     /// RAM stays on bank 0, and the four ports decode under `$FF00` (`$4800-$48FF`, A0-A1).
     chr_banked: bool,
+    /// Submapper 3's solder-pad register, written at `$6000-$7FFF` (lot NES20DB step 6,
+    /// NintendulatorNRS `mapper178.cpp` `writeSolderPad`); `None` on the other submappers.
+    pad: Option<u8>,
 }
 
 impl WaixingFs305 {
@@ -148,6 +151,10 @@ impl WaixingFs305 {
             outer: 0,
             ram_bank: 0,
             chr_banked: mapper == 551,
+            pad: {
+                let header = memory.rom().header();
+                (mapper == 178 && header.is_nes20 && header.submapper == 3).then_some(0)
+            },
         };
         board.update_banks();
         board
@@ -206,6 +213,9 @@ impl Mapper for WaixingFs305 {
         writer.write_u8(self.inner);
         writer.write_u8(self.outer);
         writer.write_u8(self.ram_bank);
+        if let Some(pad) = self.pad {
+            writer.write_u8(pad);
+        }
     }
 
     fn load_registers(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
@@ -214,7 +224,29 @@ impl Mapper for WaixingFs305 {
         self.inner = reader.read_u8()?;
         self.outer = reader.read_u8()?;
         self.ram_bank = reader.read_u8()?;
+        if self.pad.is_some() {
+            self.pad = Some(reader.read_u8()?);
+        }
         Ok(())
+    }
+
+    /// Submapper 3 with the pad's D0 set: the solder pads (all off) replace D0-D1 of every
+    /// `$8000-$FFFF` read (`mapper178.cpp` `readSolderPad`).
+    fn rom_windows(&self, memory: &CartridgeMemory) -> [usize; 4] {
+        if self.pad.is_some_and(|pad| pad & 0x01 != 0) {
+            return [super::NO_ROM_WINDOW; 4];
+        }
+        self.banks.rom_windows(memory.rom().prg_rom().len())
+    }
+
+    fn try_read_prg(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
+        let value = self
+            .banks
+            .read_prg(address, memory.rom().prg_rom(), memory.prg_ram());
+        if address >= 0x8000 && self.pad.is_some_and(|pad| pad & 0x01 != 0) {
+            return value.map(|byte| byte & !0x03);
+        }
+        value
     }
 
     /// The page gives no power-on values, so all four registers come up clear: mode 0 (BNROM) with
@@ -226,6 +258,9 @@ impl Mapper for WaixingFs305 {
         self.inner = 0;
         self.outer = 0;
         self.ram_bank = 0;
+        if self.pad.is_some() {
+            self.pad = Some(0);
+        }
         memory.set_mirroring(self.mirroring());
         self.update_banks();
     }
@@ -247,6 +282,10 @@ impl Mapper for WaixingFs305 {
     /// `#[inline(never)]`, as every board of this shape since MF-6a step 1.
     #[inline(never)]
     fn write_register(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        if self.pad.is_some() && (0x6000..=0x7FFF).contains(&address) {
+            self.pad = Some(value);
+            return;
+        }
         let port = if self.chr_banked {
             address & 0xFF00 == 0x4800
         } else {

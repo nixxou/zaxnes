@@ -20,8 +20,12 @@ pub struct Mmc1 {
     chr1: u8,
     prg: u8,
     last_write_cycle: i64,
-    /// NES 2.0 submapper 5 (MR-1-4), decided at load.
+    /// NES 2.0 submapper 5 (MR-1-4), decided at load; submapper 7 (Kaiser KS-7058) too.
     fixed_prg: bool,
+    /// NES 2.0 submappers 7 and 8 (lot NES20DB step 6, NintendulatorNRS `mapper001.cpp`): 7,
+    /// the KS-7058, keeps the header's mirroring; 8, the SFEXPROM, reads `$6000-$7FFF` as the
+    /// PRG register's D0-D3 on D3-D6.
+    sub: u8,
     /// How to read the `S` bits of CHR bank 0 for this board's PRG-RAM (MR-1-3), decided at
     /// load so that `prg_ram_window` keeps exactly one shift and one mask.
     ram_bank_shift: u32,
@@ -143,7 +147,12 @@ impl Mmc1 {
             chr1: 0,
             prg: 0,
             last_write_cycle: -4,
-            fixed_prg: header.is_nes20 && header.submapper == 5,
+            fixed_prg: header.is_nes20 && matches!(header.submapper, 5 | 7),
+            sub: if header.is_nes20 {
+                u8::try_from(header.submapper).unwrap_or(0)
+            } else {
+                0
+            },
             ram_bank_shift,
             ram_bank_mask,
             prg_disable_mask: prg_wired,
@@ -418,6 +427,11 @@ impl Mmc1 {
             self.banks.map_chr_8k(i32::from(self.chr0 >> 1));
         }
 
+        if self.sub == 7 {
+            let header = memory.rom().header().mirroring;
+            memory.set_mirroring(header);
+            return;
+        }
         memory.set_mirroring(match self.control & 0x03 {
             0 => NametableMirroring::SingleScreenA,
             1 => NametableMirroring::SingleScreenB,
@@ -475,7 +489,17 @@ impl Mapper for Mmc1 {
     /// `mmc1-snrom-e-bit` on, bit 4 of CHR bank 0 on an SNROM as well. Folded into one bool by
     /// [`Mmc1::refresh_prg_ram_disable`].
     fn prg_ram_enabled(&self) -> bool {
-        !self.prg_ram_disabled
+        !self.prg_ram_disabled && self.sub != 8
+    }
+
+    /// Submapper 8, the SFEXPROM: `$6000-$7FFF` reads `(PRG register << 3) & $70` while the
+    /// RAM is enabled (`mapper001.cpp` `SFEXPROM_readBank`). Every other read is the default.
+    fn try_read_prg(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
+        if self.sub == 8 && (0x6000..=0x7FFF).contains(&address) {
+            return (!self.prg_ram_disabled).then_some((self.prg << 3) & 0x70);
+        }
+        self.banks
+            .read_prg(address, memory.rom().prg_rom(), memory.prg_ram())
     }
 
     fn reset(&mut self, memory: &mut CartridgeMemory) {
