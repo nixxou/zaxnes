@@ -60,3 +60,8 @@
 396,2,multicart_p.rs (mirroring on D5)
 396,3,multicart_p.rs (mirroring on D5, $8000/$C000 registers kept on RESET)
 438,1,multicart_p.rs (UNROM game on CHR-RAM toggled by RESET)
+40,1,irq_latch.rs (outer register at $C000)
+234,1,maxi15.rs (prototype: $41xx-armed read latch)
+83,3,cony.rs (already the 4-in-1 Multi4 variant)
+24,3,vrc6.rs (NintendulatorNRS draws no distinction from 24.0)
+338,1,multicart_p.rs (NintendulatorNRS draws no distinction from 338.0)

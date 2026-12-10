@@ -493,3 +493,34 @@ fn nes20db_438_1_toggles_its_unrom_game() {
     core.soft_reset();
     assert_eq!([0, 1, 0, 1], core.prg_windows());
 }
+
+/// `mapper040.cpp` submapper 1: `$C000-$DFFF` latches the outer register from the address, its
+/// D3 switching to NROM (D4 NROM-256) and D1-D2 the CHR bank.
+#[cfg(feature = "board-40")]
+#[test]
+fn nes20db_40_1_has_an_outer_register() {
+    let mut core = MapperRom::new(40).prg(16).chr(32).submapper(1).load();
+    assert_eq!([4, 5, 0, 7], core.prg_windows());
+    core.mapper_write(0xC000 | 0x08 | 0x20 | 0x04, 0);
+    // NROM-128 page 5 (4 | 1) and CHR bank 2.
+    assert_eq!([10, 11, 10, 11], core.prg_windows());
+    assert_eq!(16, core.chr_windows()[0]);
+}
+
+/// `mapper234.cpp` submapper 1 (the prototype): a read of `$41xx` arms register `xx & $C0`,
+/// and the next PRG-ROM read within five CPU cycles latches its byte there.
+#[cfg(feature = "board-234")]
+#[test]
+fn nes20db_234_1_latches_after_a_41xx_read() {
+    use zax_nes::cpu::CpuBus;
+    let mut core = MapperRom::new(234).prg(32).chr(64).submapper(1).load();
+    assert_eq!([0, 1, 2, 3], core.prg_windows());
+    // Without the arming read, ROM reads latch nothing (and writes do nothing).
+    core.bus_mut().read(0xA000);
+    core.mapper_write(0xFF80, 0x01);
+    assert_eq!([0, 1, 2, 3], core.prg_windows());
+    core.bus_mut().read(0x4180);
+    core.bus_mut().read(0xA000);
+    // Register 0 = 1: 32 KiB bank 1.
+    assert_eq!([4, 5, 6, 7], core.prg_windows());
+}

@@ -112,6 +112,9 @@ pub struct IrqLatch {
     pending: bool,
     a12: A12Watcher,
     has_chr_rom: bool,
+    /// Mapper 40 submapper 1 (lot NES20DB step 6): the multicart's outer register at
+    /// `$C000-$DFFF` (`mapper040.cpp`), kept in `prg[5]`.
+    outer_40: bool,
 }
 
 impl IrqLatch {
@@ -129,6 +132,9 @@ impl IrqLatch {
             pending: false,
             a12: A12Watcher::new(A12Watcher::MMC3_FILTER_DOTS),
             has_chr_rom: !memory.rom().chr_rom().is_empty(),
+            outer_40: kind == IrqLatchKind::M40
+                && memory.rom().header().is_nes20
+                && memory.rom().header().submapper == 1,
         }
     }
 
@@ -140,6 +146,19 @@ impl IrqLatch {
     fn map(&mut self) {
         let p = |i: usize| i32::from(self.prg[i]);
         let prg: [i32; 4] = match self.kind {
+            // Submapper 1: `mapper040.cpp`, the outer register's D3 the NROM modes (D4 NROM-256,
+            // D5-D7 the bank).
+            IrqLatchKind::M40 if self.outer_40 && self.prg[5] & 0x08 != 0 => {
+                let outer = p(5);
+                if outer & 0x10 != 0 {
+                    let base = (2 | (outer >> 6)) << 2;
+                    [base, base + 1, base + 2, base + 3]
+                } else {
+                    let base = (4 | (outer >> 5)) << 1;
+                    [base, base + 1, base, base + 1]
+                }
+            }
+            IrqLatchKind::M40 if self.outer_40 => [4, 5, p(0) & 7, 7],
             // `Mapper40.h:13-18,39`.
             IrqLatchKind::M40 => [4, 5, p(0), 7],
             // `Smb2j.h:13-14,40-43`: the first or second 32 KiB.
@@ -177,6 +196,7 @@ impl IrqLatch {
                 }
             }
             IrqLatchKind::M42 => self.banks.map_chr_8k(i32::from(self.chr[0])),
+            IrqLatchKind::M40 if self.outer_40 => self.banks.map_chr_8k(i32::from(self.prg[5] >> 1)),
             _ => self.banks.map_chr_8k(0),
         }
     }
@@ -276,6 +296,14 @@ impl IrqLatch {
                     self.pending = false;
                 }
                 0xA000 => self.counter = 4096,
+                0xC000 if self.outer_40 => {
+                    self.prg[5] = address.to_le_bytes()[0];
+                    memory.set_mirroring(if self.prg[5] & 0x01 != 0 {
+                        NametableMirroring::Horizontal
+                    } else {
+                        NametableMirroring::Vertical
+                    });
+                }
                 0xE000 => self.prg[0] = value,
                 _ => return address >= 0x8000,
             },

@@ -723,6 +723,8 @@ const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
             | 17
             // MAPPERS-N: the FK23C raises its IRQ two CPU cycles late (Mesen2 `Fk23C.h`).
             | 176
+            // NES20DB step 6: mapper 234 submapper 1's five-cycle register window.
+            | 234
             | 40
             | 42
             | 43
