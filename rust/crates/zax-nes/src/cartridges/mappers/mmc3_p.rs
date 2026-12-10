@@ -232,6 +232,9 @@ pub struct Mmc3P {
     chr_ram: bool,
     /// The NES 2.0 submapper (0 on iNES 1.0), which 422's PRG A20 doubling reads.
     submapper: u8,
+    /// 422/534's fifth register (`mapper126_422_534.cpp` `reg[4]`, submappers 5-7), saved for
+    /// the CT boards only (see [`Mmc3P::ct`]).
+    reg4_126: u8,
     /// The PRG-ROM size in bytes, which 432's solder-pad decode reads (`less1024`).
     prg_size: usize,
     /// Mapper 269's CHR when the image has no CHR-ROM: the PRG-ROM with its data lines permuted
@@ -265,6 +268,7 @@ impl Mmc3P {
             kind,
             outer: [0; 4],
             index: 0,
+            reg4_126: 0,
             chr_ram: memory.rom().chr_rom().is_empty(),
             prg_size: memory.rom().prg_rom().len(),
             a000: 0,
@@ -431,6 +435,7 @@ impl Mmc3P {
     fn power_on(&mut self) {
         self.outer = [0; 4];
         self.index = 0;
+        self.reg4_126 = 0;
         self.raw_100 = Self::RAW_100_POWER_ON;
         self.timer_555 = 0;
         self.expired_555 = false;
@@ -563,6 +568,7 @@ impl Mmc3P {
     }
 
     /// [`Mmc3P::prg_page`] for group 2.
+    #[allow(clippy::too_many_lines)]
     fn prg_page_b2(&self, slot: usize, page: i32) -> i32 {
         let o = self.outer.map(i32::from);
         let window = i32::try_from(slot).unwrap_or(0);
@@ -693,6 +699,155 @@ impl Mmc3P {
         }
     }
 
+    /// 422 submappers 2-7 and 534 submapper 1 follow NintendulatorNRS `mapper126_422_534.cpp`
+    /// whole (the CT modes: NROM, CNROM, UNROM, ANROM, the extended mirroring, the pad read);
+    /// submapper 0 (and 422.1) keep the puNES reading of lot 4 (lot NES20DB step 6).
+    const fn ct(&self) -> bool {
+        match self.kind {
+            Mmc3PKind::M422 => self.submapper >= 2,
+            Mmc3PKind::M534 => self.submapper >= 1,
+            _ => false,
+        }
+    }
+
+    /// `sync` of `mapper126_422_534.cpp`: the PRG AND and OR masks.
+    fn prg_masks_ct(&self) -> (i32, i32) {
+        let r0 = i32::from(self.outer[0]);
+        let r1 = i32::from(self.outer[1]);
+        let r4 = i32::from(self.reg4_126);
+        let mut and = if r0 & 0x40 != 0 { 0x0F } else { 0x1F };
+        let mut or = ((r4 << 9) | ((r0 << 4) & 0x70) | (((r0 ^ 0x20) << 3) & 0x180)) & !and;
+        match self.submapper {
+            1 => or = (or & 0x7F) | ((or >> 1) & 0x80),
+            2 => or = (or & 0x7F) | ((r1 << 5) & 0x80),
+            3 if r0 & 0x04 != 0 => {
+                and &= !0x02;
+                or |= if r0 & 0x20 != 0 { 0 } else { 0x02 };
+            }
+            6 => {
+                or = ((r0 << 4) & 0x10)
+                    | ((r4 << 5) & 0x20)
+                    | ((r4 << 3) & 0x40)
+                    | ((r4 << 3) & 0x80)
+                    | ((r4 << 3) & 0x700)
+                    | ((r0 << 7) & 0x800);
+                or &= !and;
+            }
+            7 => {
+                or = ((r0 << 4) & 0x10)
+                    | ((r4 << 5) & 0x20)
+                    | ((r4 << 2) & 0x40)
+                    | ((r4 << 4) & 0x80)
+                    | ((r4 << 3) & 0x700)
+                    | ((r0 << 7) & 0x800);
+                or &= !and;
+            }
+            _ => {}
+        }
+        (and, or)
+    }
+
+    /// The four PRG pages of the CT boards: the chip's bank of slot `bank & sel` (the modes
+    /// fold A13/A14), widened in the UNROM/ANROM modes, then the masks.
+    fn prg_ct(&self, raw: &[i32; BankWindows::PRG_WINDOWS]) -> [i32; BankWindows::PRG_WINDOWS] {
+        let r3 = i32::from(self.outer[3]);
+        let (and, or) = self.prg_masks_ct();
+        let sel = if r3 & 0x0D == 0x0D {
+            2
+        } else if r3 & 0x01 != 0 {
+            0
+        } else {
+            3
+        };
+        std::array::from_fn(|slot| {
+            let bank = i32::try_from(slot).unwrap_or(0);
+            let mut val = raw[slot & sel];
+            if r3 & 0x08 != 0 {
+                val = match r3 & 0x03 {
+                    0 => (val & 3) | ((val << 1) & !3),
+                    1 => (bank & 1) | ((val << 1) & !1),
+                    2 => (val & 3) | ((val << 2) & !3),
+                    _ => (bank & 3) | ((val << 2) & !3),
+                };
+            } else if r3 & 0x01 != 0 {
+                val = (bank & 1) | (val & !1);
+                if r3 & 0x02 != 0 {
+                    val = (bank & 2) | (val & !2);
+                }
+            }
+            (val & and) | (or & !and)
+        })
+    }
+
+    /// The eight CHR pages of the CT boards (MMC3 or CNROM banking).
+    fn chr_ct(&self, raw: &[i32; BankWindows::CHR_WINDOWS]) -> [i32; BankWindows::CHR_WINDOWS] {
+        let r0 = i32::from(self.outer[0]);
+        let r2 = i32::from(self.outer[2]);
+        let r3 = i32::from(self.outer[3]);
+        let mut and = if r0 & 0x80 != 0 { 0x7F } else { 0xFF };
+        let mut or = if self.submapper == 4 {
+            // LD822: CHR A18-A20 on the PRG A18-A20 bits.
+            ((r0 << 4) & 0x080) | ((r0 << 7) & 0x100) | ((!r0 << 4) & 0x200) | ((r0 << 6) & 0x400)
+        } else {
+            (((r0 ^ 0x20) << 4) & 0x380) | ((r0 << 8) & 0x400)
+        } & !and;
+        if self.submapper == 3 && r0 & 0x04 != 0 {
+            and &= !0x10;
+            or |= if r0 & 0x20 != 0 { 0 } else { 0x10 };
+        }
+        if r3 & 0x10 != 0 {
+            let bank = ((r2 & (and >> 3)) | ((or & !and) >> 3)) << 3;
+            std::array::from_fn(|slot| bank | i32::try_from(slot).unwrap_or(0))
+        } else {
+            std::array::from_fn(|slot| (raw[slot] & and) | (or & !and))
+        }
+    }
+
+    /// `writeReg` of `mapper126_422_534.cpp`: `reg[4]` on submappers 5-7, `$6002` under its own
+    /// lock bits, the others until `$6003` D7.
+    fn write_ct(&mut self, address: u16, value: u8) {
+        let index = usize::from(address & 0x03);
+        let r0 = self.outer[0];
+        if self.submapper == 5 && index == 0 && value & 0x20 != 0 && r0 & 0x04 != 0 && value & 0x04 == 0
+        {
+            self.reg4_126 = (self.reg4_126 << 1) | u8::try_from((r0 >> 1) & 0x01).unwrap_or(0);
+        }
+        if matches!(self.submapper, 6 | 7) && index == 0 && r0 & 0x04 == 0 && value & 0x04 != 0 {
+            self.reg4_126 = value & !0x06;
+        }
+        let data = u16::from(value);
+        if index == 2 {
+            let r2 = self.outer[2];
+            let mask = 0xFF & !(if r2 & 0x80 != 0 { 0xF0 } else { 0 }) & !((r2 >> 3) & 0x0E);
+            self.outer[2] = (r2 & !mask) | (data & mask);
+        } else if self.outer[3] & 0x80 == 0 {
+            self.outer[index] = data;
+        }
+    }
+
+    /// The mirroring of the CT boards: ANROM (`$6003` D5) single screen from R6 D4, the
+    /// extended mode (`$6001` D1) the chip's two bits, else the chip's.
+    const fn mirroring_ct(&self) -> NametableMirroring {
+        if self.outer[3] & 0x20 != 0 {
+            if self.mmc3.bank_register(6) & 0x10 != 0 {
+                NametableMirroring::SingleScreenB
+            } else {
+                NametableMirroring::SingleScreenA
+            }
+        } else if self.outer[1] & 0x02 != 0 {
+            match self.a000 & 0x03 {
+                0 => NametableMirroring::Vertical,
+                1 => NametableMirroring::Horizontal,
+                2 => NametableMirroring::SingleScreenA,
+                _ => NametableMirroring::SingleScreenB,
+            }
+        } else if self.a000 & 0x01 != 0 {
+            NametableMirroring::Horizontal
+        } else {
+            NametableMirroring::Vertical
+        }
+    }
+
     /// `prg_swap_mmc3_126` for 422 and 534: `$6000` D6 halves the mask, D4-D5 and D0-D2 the
     /// outer bank, `$6003` D0-D1 the NROM modes built from R6.
     fn prg_page_126(&self, slot: usize, page: i32) -> i32 {
@@ -816,14 +971,15 @@ impl Mmc3P {
 
     /// The low address bits a `$8000-$FFFF` read takes from the solder pads (all off) instead
     /// of the CPU: 339 submappers 2-4 with A7 latched (`mapper339.cpp` `readPad`), 0 otherwise.
-    const fn pad_mask(&self) -> u16 {
+    fn pad_mask(&self) -> u16 {
         if matches!(self.kind, Mmc3PKind::M339)
             && self.submapper >= 2
             && self.outer[0] & 0x80 != 0
         {
             0x03
         } else {
-            0
+            // `interceptCartRead`: on the CT boards `$6001` D0 replaces A0 with the pad (0 here).
+            u16::from(self.ct() && self.outer[1] & 0x01 != 0)
         }
     }
 
@@ -1022,7 +1178,9 @@ impl Mmc3P {
         } else {
             std::array::from_fn(|slot| self.prg_page(slot, raw_prg[slot]))
         };
-        let prg = if self.kind == Mmc3PKind::M369 {
+        let prg = if self.ct() {
+            self.prg_ct(&raw_prg)
+        } else if self.kind == Mmc3PKind::M369 {
             self.prg_369(prg)
         } else if self.kind == Mmc3PKind::M451 {
             // `prg_fix_451`: the chip's own banks are never written.
@@ -1077,6 +1235,8 @@ impl Mmc3P {
             std::array::from_fn(|slot| base | (raw_chr[slot] & 0x7F))
         } else if self.kind == Mmc3PKind::M370 {
             std::array::from_fn(|slot| self.chr_page_370(raw_chr[slot]))
+        } else if self.ct() {
+            self.chr_ct(&raw_chr)
         } else if matches!(self.kind, Mmc3PKind::M422 | Mmc3PKind::M534) {
             std::array::from_fn(|slot| self.chr_page_126(slot, raw_chr[slot]))
         } else if self.kind == Mmc3PKind::M399 {
@@ -1126,6 +1286,10 @@ impl Mmc3P {
         // 4 KiB, decided when the chip's mirroring is (`outer[1]` holds the decision).
         if self.kind == Mmc3PKind::M512 {
             self.outer[1] = u16::from(self.outer[0] == 1 && memory.chr_ram().len() >= 0x2000);
+        }
+        if self.ct() {
+            memory.set_mirroring(self.mirroring_ct());
+            return;
         }
         // `mirroring_fix_mmc3_356`: D6 of `reg[2]` is four-screen (the PPU's 4 KiB).
         if self.kind == Mmc3PKind::M356 {
@@ -1282,9 +1446,15 @@ impl Mmc3P {
     }
 
     /// A write below `$8000` that reaches an outer register; `false` when it is not one.
+    #[allow(clippy::too_many_lines)]
     fn write_low(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) -> bool {
         if address < 0x6000 {
             return self.write_5000(memory, address, value);
+        }
+        if self.ct() {
+            self.write_ct(address, value);
+            self.after_low_write(memory, address, value, true);
+            return true;
         }
         let writable = self.mmc3.prg_ram_writable();
         let data = u16::from(value);
@@ -1412,6 +1582,9 @@ impl Mapper for Mmc3P {
         }
         writer.write_u8(self.index);
         writer.write_u8(self.a000);
+        if self.ct() {
+            writer.write_u8(self.reg4_126);
+        }
         if self.kind == Mmc3PKind::M100 {
             writer.write_raw(&self.raw_100);
         }
@@ -1432,6 +1605,9 @@ impl Mapper for Mmc3P {
         }
         self.index = reader.read_u8()? & 0x03;
         self.a000 = reader.read_u8()?;
+        if self.ct() {
+            self.reg4_126 = reader.read_u8()?;
+        }
         if self.kind == Mmc3PKind::M100 {
             reader.read_into(&mut self.raw_100)?;
         }
@@ -1458,6 +1634,10 @@ impl Mapper for Mmc3P {
 
     /// `wram_fix_mmc3_406`: 406 has no WRAM.
     fn prg_ram_enabled(&self) -> bool {
+        // `mapper126_422_534.cpp`: "WRAM cannot be disabled".
+        if self.ct() {
+            return true;
+        }
         self.mmc3.prg_ram_enabled()
             && !self.smb2j_369()
             && self.kind != Mmc3PKind::M406
@@ -1465,6 +1645,9 @@ impl Mapper for Mmc3P {
     }
 
     fn prg_ram_writable(&self) -> bool {
+        if self.ct() {
+            return true;
+        }
         self.mmc3.prg_ram_writable()
             && !self.smb2j_369()
             && self.kind != Mmc3PKind::M406
@@ -1528,6 +1711,21 @@ impl Mapper for Mmc3P {
         if self.kind == Mmc3PKind::M393 {
             self.outer[1] = u16::from(value);
         }
+        // `writeCart`: `$6003` D3 forces A0 high, D3+D0 send every write to `$8000-$9FFF`
+        // (534's inverted `$C000-$DFFF` handlers are outside both).
+        let address = if self.ct()
+            && !(self.kind == Mmc3PKind::M534 && address & 0xE000 == 0xC000)
+        {
+            let r3 = self.outer[3];
+            let address = if r3 & 0x08 != 0 { (address & 0xF000) | 0x0001 } else { address };
+            if r3 & 0x09 == 0x09 {
+                0x8000 | (address & 0x0001)
+            } else {
+                address
+            }
+        } else {
+            address
+        };
         if address & 0xE001 == 0xA000 {
             self.a000 = value;
         }

@@ -600,6 +600,7 @@ const fn nametable_pages_vary(mapper: i32) -> bool {
 ///
 /// **Extracted from `Cartridge::create` by MAPPERS-N** (mapper 168), which took that function past
 /// `clippy::too_many_lines`, as MF-UNL-2 step 3 did for [`watches_ppu_reads`].
+#[allow(clippy::too_many_lines)]
 const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
     matches!(
         mapper,
@@ -801,6 +802,7 @@ const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
 /// `clippy::too_many_lines` -- six more numbers in each list. Two `const fn` of the mapper
 /// number and nothing else: the decision is the same one, made at the same moment, and no board
 /// of either list moves an instruction.
+#[allow(clippy::too_many_lines)]
 const fn watches_ppu_reads(mapper: i32) -> bool {
     matches!(
         mapper,

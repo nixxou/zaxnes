@@ -199,7 +199,7 @@ impl FrontFareast {
                 }
             } else {
                 for half in 0..2 {
-                    let register = self.chr[half * 4 | usize::from(self.mmc4[half])];
+                    let register = self.chr[(half * 4) | usize::from(self.mmc4[half])];
                     self.banks.map_chr_4k(half * 4, i32::from(register >> 2));
                 }
             }

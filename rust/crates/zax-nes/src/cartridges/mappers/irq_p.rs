@@ -273,6 +273,7 @@ pub struct IrqP {
 }
 
 impl IrqP {
+    #[allow(clippy::too_many_lines)]
     pub(crate) fn new(memory: &CartridgeMemory, kind: IrqPKind) -> Self {
         let mut board = Self {
             banks: windows_for(memory),
@@ -1382,6 +1383,7 @@ impl IrqP {
     }
 
     /// A CPU write the board decodes, `$4020-$FFFF`.
+    #[allow(clippy::too_many_lines)]
     fn latch(&mut self, address: u16, value: u8) {
         let r = &mut self.regs;
         match self.kind {

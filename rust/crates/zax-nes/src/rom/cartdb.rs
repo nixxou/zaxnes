@@ -18,6 +18,7 @@ use crate::builtin_patches::crc32;
 use crate::{NametableMirroring, NesRegion};
 
 /// The cartridges of `data/cartdb.csv` by CRC, sorted by `build.rs`.
+#[allow(clippy::unreadable_literal)]
 static TABLE: &[(u32, CartEntry)] = include!(concat!(env!("OUT_DIR"), "/cartdb_table.rs"));
 
 /// One cartridge of the database.
@@ -381,7 +382,7 @@ fn is_renumbered(crc: u32) -> bool {
 
 /// Lot NES20DB step 1: the computers whose dumps carry a mapper number that names another board
 /// in this build. nesdev and the NES 2.0 header database give **171** to BBK's floppy computers
-/// (步步高, NintendulatorNRS `mapper171.cpp`), where this build's 171 is the Kaiser KS-7058 every
+/// (步步高, `NintendulatorNRS` `mapper171.cpp`), where this build's 171 is the Kaiser KS-7058 every
 /// other emulator reads there; built as that board, a BBK BIOS is a black screen. Known by data
 /// CRC, such a dump is refused with the machine's name instead. Sorted by CRC.
 static UNSUPPORTED_MACHINES: &[(u32, &str)] = &[

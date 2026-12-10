@@ -142,6 +142,8 @@ impl Maxi15 {
 
 impl Maxi15 {
     /// `mapper234.cpp` `readRegPrototype`.
+    /// `None`: not the prototype's register; `Some(None)`: open bus.
+    #[allow(clippy::option_option)]
     fn read_prototype(&mut self, memory: &CartridgeMemory, address: u16) -> Option<Option<u8>> {
         if (0x4000..=0x4FFF).contains(&address) {
             if address & 0x0100 != 0 {

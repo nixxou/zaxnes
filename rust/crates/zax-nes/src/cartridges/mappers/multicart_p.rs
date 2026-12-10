@@ -1072,6 +1072,7 @@ impl MultiP {
     }
 
     /// [`MultiP::map`] for the kinds of batches 9 and 10 (`docs/progress/MAPPERS-P.md`).
+    #[allow(clippy::too_many_lines)]
     fn map_b9(&mut self) -> Option<NametableMirroring> {
         let r = self.regs.map(i32::from);
         let b = &mut self.banks;

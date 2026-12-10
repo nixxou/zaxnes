@@ -731,3 +731,49 @@ fn nes20db_327_1_takes_its_mirroring_from_chr_a17() {
     let cart = core.cartridge().unwrap();
     assert_eq!([1, 1, 0, 0], [0, 1, 2, 3].map(|table| cart.nametable_page(table)));
 }
+
+/// `mapper126_422_534.cpp` (422 submapper 2): the UNROM mode (`$6003` = `$0D`) makes R6 a
+/// 16 KiB bank at `$8000` over the chip's fixed bank at `$C000`, and sends every write to
+/// `$8000-$9FFF` with A0 set (the bank data).
+#[cfg(feature = "board-422")]
+#[test]
+fn nes20db_422_2_has_the_unrom_mode() {
+    let mut core = MapperRom::new(422).prg(64).chr(256).submapper(2).load();
+    core.mmc3_bank(6, 3);
+    core.mapper_write(0x6003, 0x0D);
+    assert_eq!([6, 7, 0x1C, 0x1D], core.prg_windows());
+    core.mapper_write(0xC000, 5);
+    assert_eq!([10, 11, 0x1C, 0x1D], core.prg_windows());
+}
+
+/// `mapper126_422_534.cpp` (534 submapper 1, the GameStar computer): the ANROM mode
+/// (`$6003` = `$2B`) is a 32 KiB bank from R6 with one screen from R6 D4.
+#[cfg(feature = "board-534")]
+#[test]
+fn nes20db_534_1_has_the_anrom_mode() {
+    use zax_nes::NametableMirroring as M;
+    let mut core = MapperRom::new(534).prg(256).chr(0).submapper(1).load();
+    core.mmc3_bank(6, 0x11);
+    core.mapper_write(0x6003, 0x2B);
+    // Submapper 1's chip select: the outer A21 (`$100`) lands on A20 (`$80`).
+    assert_eq!([0x84, 0x85, 0x86, 0x87], core.prg_windows());
+    assert_eq!(M::SingleScreenB, core.mirroring());
+    core.mapper_write(0xE000, 0x02);
+    assert_eq!([0x88, 0x89, 0x8A, 0x8B], core.prg_windows());
+    assert_eq!(M::SingleScreenA, core.mirroring());
+}
+
+/// `mapper126_422_534.cpp`: `$6003` D7 locks every register but `$6002`, whose CNROM bank
+/// (`$6003` D4) still moves.
+#[cfg(feature = "board-422")]
+#[test]
+fn nes20db_422_3_locks_all_but_6002() {
+    let mut core = MapperRom::new(422).prg(64).chr(256).submapper(3).load();
+    core.mapper_write(0x6003, 0x90);
+    let prg = core.prg_windows();
+    core.mapper_write(0x6000, 0x07);
+    assert_eq!(prg, core.prg_windows());
+    core.mapper_write(0x6002, 0x02);
+    // CHR OR $200 (`reg[0] ^ $20`), so the 8 KiB bank $42: 1 KiB pages $210-$217 of 256.
+    assert_eq!([0x10, 0x11], [core.chr_windows()[0], core.chr_windows()[1]]);
+}
