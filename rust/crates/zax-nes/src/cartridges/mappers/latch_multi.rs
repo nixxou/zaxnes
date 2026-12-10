@@ -135,6 +135,12 @@ pub enum LatchKind {
     M148,
     /// 171, `Kaiser/Kaiser7058.h`.
     M171,
+    /// 122 as nesdev and the NES 2.0 header database define it since the number was given to
+    /// the JY043 board (*推倒胡麻將*): 32 KiB of PRG and two 4 KiB CHR registers written anywhere
+    /// in `$8000-$FFFF`, A0 picking the register (NintendulatorNRS `mapper122.cpp`). Never chosen
+    /// by [`LatchKind::of`]: the registry builds it for a NES 2.0 header only, an iNES 1.0 122
+    /// keeping the Sunsoft-1 wiring older emulators gave the number (lot NES20DB step 1).
+    Jy043,
     /// 312, `Kaiser/Kaiser7013B.h`.
     M312,
     /// 306, `Kaiser/Kaiser7016.h` (KS7016).
@@ -322,6 +328,7 @@ impl LatchKind {
             Self::M54 => 54,
             Self::M148 => 148,
             Self::M171 => 171,
+            Self::Jy043 => 122,
             Self::M312 => 312,
             Self::M306 => 306,
             Self::M265 => 265,
@@ -955,7 +962,7 @@ impl LatchMulti {
                 None
             }
             // `Kaiser7058.h:10-22`: 32 KiB of PRG, two 4 KiB CHR registers at `$F000`/`$F080`.
-            LatchKind::M171 => {
+            LatchKind::M171 | LatchKind::Jy043 => {
                 self.banks.map_prg_32k(0);
                 self.banks.map_chr_4k(0, r0);
                 self.banks.map_chr_4k(4, r1);
@@ -1349,6 +1356,12 @@ impl LatchMulti {
                 0xF080 => self.regs[1] = value,
                 _ => {}
             },
+            // `mapper122.cpp` `writeReg`: `reg[addr & 1] = val` over `$8000-$FFFF`.
+            LatchKind::Jy043 => {
+                if address >= 0x8000 {
+                    self.regs[usize::from(address & 1)] = value;
+                }
+            }
             // `Kaiser7016.h` `WriteRegister`, mask `$D943`.
             LatchKind::M306 => {
                 let mode = address & 0x30 == 0x30;

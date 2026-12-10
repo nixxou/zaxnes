@@ -36,6 +36,19 @@ fn mappers_p_122_banks_chr_from_6000() {
     assert_eq!([4, 5, 6, 7, 8, 9, 10, 11], core.chr_windows());
 }
 
+/// Lot NES20DB step 1: a NES 2.0 122 is nesdev's JY043 (NintendulatorNRS `mapper122.cpp`): two
+/// 4 KiB CHR registers anywhere in `$8000-$FFFF`, A0 the register; `$6000` does nothing.
+#[cfg(feature = "board-122")]
+#[test]
+fn nes20db_a_nes_2_0_122_is_the_jy043() {
+    let mut core = MapperRom::new(122).prg(4).chr(32).submapper(0).load();
+    core.mapper_write(0x6000, 0x21);
+    assert_eq!([0, 1, 2, 3, 0, 1, 2, 3], core.chr_windows());
+    core.mapper_write(0x8000, 3);
+    core.mapper_write(0xC001, 5);
+    assert_eq!([12, 13, 14, 15, 20, 21, 22, 23], core.chr_windows());
+}
+
 /// `mapper_237.c`: A2 and D3-D4 the outer block, D0-D2 the inner bank in mode 0; A0 reads the DIP
 /// switches instead of ROM.
 #[cfg(feature = "board-237")]

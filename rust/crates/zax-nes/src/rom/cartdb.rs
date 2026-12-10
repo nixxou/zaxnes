@@ -350,8 +350,54 @@ pub struct Correction {
 /// entry, or the entry changes nothing.
 #[must_use]
 pub fn corrected_header(header: &InesHeader, image: &[u8], crc: u32) -> Option<Correction> {
+    corrected_header_with(header, image, crc, is_renumbered)
+}
+
+/// Lot NES20DB step 1: the dumps whose header names a mapper the database has since renumbered,
+/// and for which running the database's number was **measured** better than the header's (the
+/// NES20DB bench: the header's board does not start the game, the database's does). Only these
+/// cross a mapper mismatch, a NES 2.0 header included. Sorted by data CRC; filled by lot 4.
+static RENUMBERED: &[u32] = &[];
+
+fn is_renumbered(crc: u32) -> bool {
+    RENUMBERED.binary_search(&crc).is_ok()
+}
+
+/// Lot NES20DB step 1: the computers whose dumps carry a mapper number that names another board
+/// in this build. nesdev and the NES 2.0 header database give **171** to BBK's floppy computers
+/// (步步高, NintendulatorNRS `mapper171.cpp`), where this build's 171 is the Kaiser KS-7058 every
+/// other emulator reads there; built as that board, a BBK BIOS is a black screen. Known by data
+/// CRC, such a dump is refused with the machine's name instead. Sorted by CRC.
+static UNSUPPORTED_MACHINES: &[(u32, &str)] = &[
+    (0x2E19_F921, "a BBK (步步高) computer BIOS, bad dump"),
+    (0x92A2_37F8, "the BBK (步步高) 98 learning computer BIOS"),
+    (0xB3D1_1A3C, "the BBK (步步高) multimedia learning computer BIOS"),
+];
+
+/// The refusal message for a dump of a machine this build does not emulate, known by its data
+/// CRC ([`UNSUPPORTED_MACHINES`]); `None` for every other dump.
+#[must_use]
+pub fn unsupported_machine(crc: u32) -> Option<String> {
+    UNSUPPORTED_MACHINES
+        .binary_search_by_key(&crc, |(key, _)| *key)
+        .ok()
+        .map(|at| {
+            format!(
+                "This is {}: a computer, mapper 171 in the NES 2.0 database, not emulated yet.",
+                UNSUPPORTED_MACHINES[at].1
+            )
+        })
+}
+
+/// [`corrected_header`] with the renumbering list given, so that tests can supply one.
+fn corrected_header_with(
+    header: &InesHeader,
+    image: &[u8],
+    crc: u32,
+    renumbered: impl Fn(u32) -> bool,
+) -> Option<Correction> {
     if header.is_nes20 {
-        return None;
+        return renumbered_nes20(header, image, crc, &renumbered);
     }
     let entry = lookup_image(image, crc)?;
     if entry.prg_kib * 1024 != header.prg_rom_size || entry.chr_kib * 1024 != header.chr_rom_size {
@@ -368,7 +414,10 @@ pub fn corrected_header(header: &InesHeader, image: &[u8], crc: u32) -> Option<C
     if entry.mapper != header.mapper {
         // Lot SYSTEMS: a computer's BIOS of [`MACHINE_BIOS`] is that machine whatever its header
         // says (the Yuxing dumps say 72); the entry was written for exactly that dump.
-        if !documented_confusion(header.mapper, entry.mapper) && !is_machine_bios(crc) {
+        if !documented_confusion(header.mapper, entry.mapper)
+            && !is_machine_bios(crc)
+            && !renumbered(crc)
+        {
             return None;
         }
         changes.push(format!("mapper {} -> {}", header.mapper, entry.mapper));
@@ -452,6 +501,38 @@ pub fn corrected_header(header: &InesHeader, image: &[u8], crc: u32) -> Option<C
     Some(Correction {
         header: fixed,
         changes,
+    })
+}
+
+/// A NES 2.0 header is the dump's own word and is otherwise never touched; the one exception is a
+/// dump of [`RENUMBERED`], whose header predates the number the database now gives it. Only the
+/// mapper and the submapper are taken, everything else of the header stays.
+fn renumbered_nes20(
+    header: &InesHeader,
+    image: &[u8],
+    crc: u32,
+    renumbered: &impl Fn(u32) -> bool,
+) -> Option<Correction> {
+    if !renumbered(crc) {
+        return None;
+    }
+    let entry = lookup_image(image, crc)?;
+    if entry.prg_kib * 1024 != header.prg_rom_size || entry.chr_kib * 1024 != header.chr_rom_size {
+        return None;
+    }
+    let submapper = entry.submapper();
+    if entry.mapper == header.mapper && submapper == header.submapper {
+        return None;
+    }
+    let mut fixed = header.clone();
+    fixed.mapper = entry.mapper;
+    fixed.submapper = submapper;
+    Some(Correction {
+        header: fixed,
+        changes: vec![format!(
+            "NES 2.0 header mapper {}.{} -> {}.{}",
+            header.mapper, header.submapper, entry.mapper, submapper
+        )],
     })
 }
 
@@ -591,6 +672,37 @@ mod tests {
         let mut header = ines1(16, 16, 4);
         header.is_nes20 = true;
         assert!(corrected_header(&header, &[], 0xE7DD_FEE3).is_none());
+    }
+
+    /// NES20DB step 1: a NES 2.0 header crosses to the database's mapper and submapper only for
+    /// a renumbered dump, and keeps everything else it says.
+    #[test]
+    fn a_renumbered_nes_2_0_header_takes_the_database_number() {
+        let mut header = ines1(16, 16, 1);
+        header.is_nes20 = true;
+        header.has_battery = true;
+        let fixed = corrected_header_with(&header, &[], 0xE7DD_FEE3, |_| true).unwrap();
+        assert_eq!((4, 4), (fixed.header.mapper, fixed.header.submapper));
+        assert!(fixed.header.has_battery, "only the mapper and submapper are taken");
+        assert!(corrected_header_with(&header, &[], 0xE7DD_FEE3, |_| false).is_none());
+    }
+
+    /// NES20DB step 1: an iNES 1.0 mapper mismatch is crossed for a renumbered dump too.
+    #[test]
+    fn a_renumbered_ines_1_0_dump_takes_the_database_number() {
+        let header = ines1(16, 16, 1);
+        assert!(corrected_header_with(&header, &[], 0xE7DD_FEE3, |_| false).is_none());
+        let fixed = corrected_header_with(&header, &[], 0xE7DD_FEE3, |_| true).unwrap();
+        assert_eq!(4, fixed.header.mapper);
+    }
+
+    /// NES20DB step 1: the BBK BIOS are refused by name, every other dump is not.
+    #[test]
+    fn the_bbk_bios_are_refused_by_name() {
+        assert!(UNSUPPORTED_MACHINES.windows(2).all(|pair| pair[0].0 < pair[1].0));
+        assert!(RENUMBERED.windows(2).all(|pair| pair[0] < pair[1]));
+        assert!(unsupported_machine(0x92A2_37F8).unwrap().contains("BBK"));
+        assert!(unsupported_machine(0xE7DD_FEE3).is_none());
     }
 
     /// MAPPERS-N: the database writes *Battle Rush*'s external 24C01 as `b128`; the correction

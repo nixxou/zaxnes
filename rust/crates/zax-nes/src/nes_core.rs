@@ -955,6 +955,14 @@ impl NesCore {
         // Lot CARTDB: what an iNES 1.0 header cannot say (the chip revision, the submapper, the
         // RAM, the battery, the region), from the cartridge database, before the board is built
         // from the header. A NES 2.0 header is never touched.
+        // Lot NES20DB step 1: a computer whose dumps carry a number this build gives another
+        // board (BBK's 171) is refused by name rather than run as that board.
+        if self.cartridge_db {
+            if let Some(message) = crate::rom::cartdb::unsupported_machine(crc) {
+                self.close_rom();
+                return RomLoadResult::fail(crate::rom::RomLoadFailure::UnsupportedMapper, message);
+            }
+        }
         let note = if self.cartridge_db {
             match crate::rom::cartdb::corrected_header(rom.header(), image, crc) {
                 Some(correction) => {
