@@ -2286,3 +2286,20 @@ and BizHawk (`DatachBarcode.cs`, from Nestopia), read and not copied.
   Barcode Battler's read-driven protocol is saved with the run-ahead's real frame and restored
   with it (run-ahead is on by default: without this a card was consumed by the frames run ahead
   and never read, owner report 2026-12-09).
+
+## Keyboards and tape: Family BASIC, Data Recorder, Subor (2026-12-10)
+
+- **KB1** Family BASIC keyboard: MesenCE moves to the next row on a fall of `$4016` D1 whatever
+  D2 is; FCEUX only while D2 (keyboard on) is set. Zaxnes follows MesenCE. A game that toggles
+  D1 with the keyboard off would scan other rows; none known. To settle on hardware or with a
+  test ROM.
+- **KB2** Data Recorder, recording: MesenCE fills the samples before a `$4016` write with the
+  *new* level; Zaxnes keeps the level the line had until the write (a shift of one write
+  interval in MesenCE's files). Both formats are the same; tapes play either way. A tape
+  recorded on the real recorder would say which is right.
+- **KB3** Subor keyboard, MesenCE (followed) against NintendulatorNRS: after the 13th row
+  MesenCE wraps to the first, NRS stops answering (0); keyboard off, MesenCE answers "no key"
+  (`$1E`), NRS 0; the "extended keyboard" bit (row 9) MesenCE sets always, NRS only once a key
+  of the 3 extended rows was pressed. The Subor ROMs' own scans would tell what they expect.
+- **KB4** Subor's mouse: the 24-bit protocol is NintendulatorNRS's only, the 3x8-bit one
+  MesenCE's only; neither checked against a cartridge (none in the hackset).
