@@ -122,6 +122,8 @@ pub enum IrqPKind {
     M423,
     M424,
     M425,
+    M426,
+    M427,
     /// 436, `mapper_436.c`: a `OneBus` multicart, its outer PRG and CHR banks from `$4100` and
     /// `$410F` (submapper 0) or `$411C`/`$410F` (submapper 1).
     M436,
@@ -169,6 +171,8 @@ impl IrqPKind {
             423 => Self::M423,
             424 => Self::M424,
             425 => Self::M425,
+            426 => Self::M426,
+            427 => Self::M427,
             436 => Self::M436,
             342 => Self::M342,
             562 => Self::M562,
@@ -203,6 +207,8 @@ impl IrqPKind {
             Self::M423 => 423,
             Self::M424 => 424,
             Self::M425 => 425,
+            Self::M426 => 426,
+            Self::M427 => 427,
             Self::M436 => 436,
             Self::M342 => 342,
             Self::M562 => 562,
@@ -333,6 +339,8 @@ impl IrqP {
                 IrqPKind::M423 => Some(Box::new(OneBus::new(memory, 423))),
                 IrqPKind::M424 => Some(Box::new(OneBus::new(memory, 424))),
                 IrqPKind::M425 => Some(Box::new(OneBus::new(memory, 425))),
+                IrqPKind::M426 => Some(Box::new(OneBus::new(memory, 426))),
+                IrqPKind::M427 => Some(Box::new(OneBus::new(memory, 427))),
                 IrqPKind::M436 => Some(Box::new(OneBus::new(memory, 436))),
                 _ => None,
             },
@@ -485,6 +493,8 @@ impl IrqP {
             | IrqPKind::M423
             | IrqPKind::M424
             | IrqPKind::M425
+            | IrqPKind::M426
+            | IrqPKind::M427
             | IrqPKind::M436 => self.map_one_bus(),
             // `prg_fix_355`: NROM-256.
             IrqPKind::M355 => b.map_prg_32k(0),
@@ -1360,6 +1370,8 @@ impl IrqP {
             | IrqPKind::M423
             | IrqPKind::M424
             | IrqPKind::M425
+            | IrqPKind::M426
+            | IrqPKind::M427
             | IrqPKind::M436 => self.one_bus_mirroring(),
             #[cfg(feature = "board-fds")]
             IrqPKind::M20 => self.fds.as_ref().map(|adapter| adapter.mirroring()),
@@ -1520,6 +1532,8 @@ impl IrqP {
             | IrqPKind::M423
             | IrqPKind::M424
             | IrqPKind::M425
+            | IrqPKind::M426
+            | IrqPKind::M427
             | IrqPKind::M436 => self.latch_one_bus(address, value),
             // `extcl_cpu_wr_mem_560`: any write toggles the bank.
             IrqPKind::M560 => {
@@ -1798,6 +1812,8 @@ impl Mapper for IrqP {
             | IrqPKind::M423
             | IrqPKind::M424
             | IrqPKind::M425
+            | IrqPKind::M426
+            | IrqPKind::M427
             | IrqPKind::M436 => self.step_one_bus(memory),
             // `extcl_cpu_every_cycle_561`: the FDS-style timer gains 3 a cycle and asserts every
             // 448 while `irq.reg` D7 is set; the count-up asserts on reaching 0 from below.
@@ -1990,6 +2006,14 @@ impl Mapper for IrqP {
         address: u16,
         value: u8,
     ) -> bool {
+        // NES20DB step 7d: the VT369's GPIO ports (the register itself is stored by the
+        // ordinary decode too).
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if (0x4140..=0x41EB).contains(&address) {
+            if let Some(chip) = &mut self.one_bus {
+                chip.write_gpio(address, value, memory.prg_ram_mut());
+            }
+        }
         #[cfg(feature = "board-342")]
         if let Some(chip) = &mut self.cool_girl {
             if address >= 0x8000 {
@@ -2113,6 +2137,8 @@ impl Mapper for IrqP {
                 | IrqPKind::M423
                 | IrqPKind::M424
                 | IrqPKind::M425
+                | IrqPKind::M426
+                | IrqPKind::M427
                 | IrqPKind::M436
                 | IrqPKind::M342
                 | IrqPKind::M562
@@ -2251,6 +2277,8 @@ impl Mapper for IrqP {
                 | IrqPKind::M423
                 | IrqPKind::M424
                 | IrqPKind::M425
+                | IrqPKind::M426
+                | IrqPKind::M427
                 | IrqPKind::M436
         ) {
             return;
@@ -2494,6 +2522,17 @@ impl Mapper for IrqP {
     }
 
     fn cpu_read_override(&mut self, memory: &CartridgeMemory, address: u16) -> Option<Option<u8>> {
+        // NES20DB step 7d: the VT369's GPIO ports clock their devices on a read. The EEPROM's
+        // bytes are lent read-only here: a read never brings a clock edge of its own.
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if (0x4140..=0x41EB).contains(&address) {
+            if let Some(chip) = &mut self.one_bus {
+                let mut eeprom = memory.prg_ram().to_vec();
+                if let Some(value) = chip.read_gpio(address, &mut eeprom) {
+                    return Some(Some(value));
+                }
+            }
+        }
         #[cfg(feature = "board-fds")]
         if let Some(adapter) = &mut self.fds {
             if address < 0x6000 {

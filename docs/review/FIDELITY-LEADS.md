@@ -2423,8 +2423,14 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   reference; the 256 by 240 frame keeps the even column of the even line (point sampling, so thin
   details can drop) and its sprites likewise, the eight-byte entries `$4201` turns on included.
   The vertical and small LCD modes of `$2049` (the Cyber Arcade Pocket's portrait screen) are not
-  rotated: those menus show sideways. Not yet: the DMA queue of `$4014`/`$4024`, the sound timer
-  IRQ, the GPIO ports (426, 427), the board's view of enhanced fetch addresses (its A12 counter).
+  rotated: those menus show sideways. The GPIO ports (`vt369_gpio.rs`, `h_OneBus_GPIO.cpp`) with
+  mapper 426's serial ROM (misc ROM tail) and mapper 427's inverter and 24C04 EEPROM (512 bytes of
+  battery RAM, the page bit in the chip address); 426 submapper 3's LCD controller is not attached
+  (its one dump lacks the serial ROM, the reference attaches nothing then). Checked: Cheertone
+  CT-885, Lexibook Cyber Arcade Pocket JL1895, Pac-Man and Tetris in a Tin run; open: MOGIS M320 and
+  Pixels 246-in-1 never turn rendering on, The Oregon Trail jumps to `$2110`, CULAGEiMi jams, the
+  36-in-1 Phone Case and Red5 240-in-1 (72842) stay grey. Not yet: the DMA queue of `$4014`/`$4024`,
+  the sound timer IRQ, the board's view of enhanced fetch addresses (its A12 counter).
   Open: the Cube Tech dumps of 425 submapper 13 (Red5, Thumbs-Up, Urban Outfitters, DGUN-2593)
   run but their 8 bpp background shows wrong tiles wherever the attribute is not 0 (sprites and
   attribute-0 tiles are right; `$201C` = `$22`, `$201E` = `$0F`, data base `$2020`); not compared

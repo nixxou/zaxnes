@@ -105,8 +105,9 @@ to this plan, with the owner, is summarised in `docs/review/MAPPER-NUMBERING.md`
   - [~] 7d: the VT369. Done: mappers 423, 424, 425 (2255cf54; one outer bank register each), the
         sound processor's high-level form, ALU, embedded ROM, 4 KiB RAM (61515b6b), the enhanced
         and HiRes renderers with RGB 5-5-5, the 512-byte OAM, `$4201`, the `$6000` ROM bank and
-        encryption on 423-425 (this step; FIDELITY-LEADS NS14). To do: 426 and 427 (GPIO
-        devices), the DMA queue; open: the Cube Tech 425.13 backgrounds. The owner's MAME folder
+        encryption on 423-425 (816f95b0), mappers 426 and 427 with the GPIO ports and their
+        devices (FIDELITY-LEADS NS14). To do: the DMA queue; open: the Cube Tech 425.13
+        backgrounds, six 426/427 dumps that do not start. The owner's MAME folder
         holds 61 VT369 dumps (`mame2nes.py`, not in the repository); the 256 ones mostly show their
         games through the VT03 PPU already. No collection image is a VT console
         (types 6-10): fixtures only. MAME's Lexibook sets are these chips (nes20db: VT369 x39,

@@ -223,6 +223,8 @@ mod vrc_p;
 #[cfg(feature = "board-vs-system")]
 mod vs_system;
 #[cfg(any(feature = "board-256", feature = "board-436"))]
+mod vt369_gpio;
+#[cfg(any(feature = "board-256", feature = "board-436"))]
 mod vt369_sound;
 #[cfg(feature = "board-252")]
 mod waixing252;

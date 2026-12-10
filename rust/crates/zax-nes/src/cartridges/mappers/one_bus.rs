@@ -13,6 +13,7 @@
 //! which bytes the banks select (the planes puNES de-interleaves), not how the PPU draws them,
 //! and the VT09/VT369 extras (GPIO, the `$3000` window, the relative bank) are absent
 //! (FIDELITY-LEADS J37).
+use super::vt369_gpio::Vt369Gpio;
 use super::vt369_sound::Vt369Sound;
 use crate::cartridges::CartridgeMemory;
 use crate::state::{InvalidState, StateReader, StateWriter};
@@ -197,6 +198,8 @@ pub(crate) struct OneBus {
     vt369: Option<Box<Vt369Sound>>,
     /// The VT369's multiply/divide unit (the VT32's is in [`Vt32`]).
     alu369: Option<Box<Alu>>,
+    /// The VT369's GPIO ports and the board's devices on them (NES20DB step 7d).
+    gpio: Option<Box<Vt369Gpio>>,
     /// The CHR windows and plane mode [`OneBus::chr_windows`] gives, derived after every write.
     pub(crate) windows: [usize; 8],
     pub(crate) planes: Option<u8>,
@@ -244,6 +247,16 @@ impl OneBus {
             vt32: (mapper == 296).then(Box::default),
             vt369: (header.console_type == 3 && header.byte13 & 0x0F == 10).then(Box::default),
             alu369: (header.console_type == 3 && header.byte13 & 0x0F == 10).then(Box::default),
+            gpio: (header.console_type == 3 && header.byte13 & 0x0F == 10).then(|| {
+                let rom = memory.rom();
+                let misc = rom.raw().get(header.announced_size()..).unwrap_or(&[]);
+                Box::new(Vt369Gpio::new(
+                    mapper,
+                    submapper,
+                    misc,
+                    memory.prg_ram().len() == 0x200,
+                ))
+            }),
             scramble: false,
             windows: [0; 8],
             planes: None,
@@ -295,6 +308,9 @@ impl OneBus {
         // banks 0, the opcodes plain.
         if let Some(sound) = self.vt369.as_deref_mut() {
             sound.reset();
+        }
+        if let Some(gpio) = self.gpio.as_deref_mut() {
+            gpio.reset();
         }
         // The outer registers of 423, 424 and 425 start at 0.
         match self.mapper {
@@ -576,6 +592,19 @@ impl OneBus {
         let size = prg.len().next_power_of_two();
         let at = usize::try_from(base.wrapping_add(offset)).unwrap_or(0) & (size - 1);
         prg[at % prg.len()]
+    }
+
+    /// NES20DB step 7d: a CPU read of the VT369's GPIO block (`$4140-$415B`, `$41E0-$41EB`),
+    /// which clocks the devices on it; `None` elsewhere or without the ports.
+    pub(crate) fn read_gpio(&mut self, address: u16, eeprom: &mut [u8]) -> Option<u8> {
+        self.gpio.as_deref_mut()?.read(address, eeprom)
+    }
+
+    /// NES20DB step 7d: a CPU write to the VT369's GPIO block.
+    pub(crate) fn write_gpio(&mut self, address: u16, value: u8, eeprom: &mut [u8]) {
+        if let Some(gpio) = self.gpio.as_deref_mut() {
+            gpio.write(address, value, eeprom);
+        }
     }
 
     /// `$411D` D0-D1, the VT32's `$8000-$FFFF` mode.
@@ -901,7 +930,7 @@ impl OneBus {
     /// (`extcl_after_mapper_init_256`/`_436`): `(prg mask, prg block, chr mask, chr block)`.
     fn outer(&self) -> (u16, u16, u32, u32) {
         let c = &self.cpu;
-        if self.mapper == 256 {
+        if matches!(self.mapper, 256 | 426 | 427) {
             return (0x0FFF, 0, 0x7FFF, 0);
         }
         // NintendulatorNRS `mapper423.cpp`, `mapper424.cpp`, `mapper425.cpp`: one outer register,
@@ -1103,6 +1132,9 @@ impl OneBus {
         if let Some(alu) = self.alu369.as_deref() {
             alu.save(writer);
         }
+        if let Some(gpio) = self.gpio.as_deref() {
+            gpio.save(writer);
+        }
     }
 
     pub(crate) fn load_state(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
@@ -1133,6 +1165,9 @@ impl OneBus {
         }
         if let Some(alu) = self.alu369.as_deref_mut() {
             alu.load(reader)?;
+        }
+        if let Some(gpio) = self.gpio.as_deref_mut() {
+            gpio.load(reader)?;
         }
         self.dac = None;
         Ok(())

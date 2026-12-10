@@ -221,6 +221,8 @@ default = [
     "board-423",
     "board-424",
     "board-425",
+    "board-426",
+    "board-427",
     "board-561",
     "board-547",
     "board-451",
@@ -435,6 +437,8 @@ board-296 = ["board-256"]
 board-423 = ["board-256"]
 board-424 = ["board-256"]
 board-425 = ["board-256"]
+board-426 = ["board-256"]
+board-427 = ["board-256"]
 board-561 = ["board-irq-p"]
 board-547 = ["board-irq-p"]
 board-413 = ["board-irq-p"]

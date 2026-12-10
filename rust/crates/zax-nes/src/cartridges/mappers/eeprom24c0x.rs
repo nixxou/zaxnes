@@ -55,6 +55,9 @@ pub enum EepromKind {
     X24C01,
     /// Xicor X24C02: 256 bytes, a chip-address byte of `$A0`, an 8-bit word address.
     X24C02,
+    /// A 24C04 (lot NES20DB step 7d, NintendulatorNRS `EEPROM_24C04`, mapper 427): 512 bytes,
+    /// the X24C02's protocol with the chip address's bit 1 as the page (word address bit 8).
+    X24C04,
 }
 
 impl EepromKind {
@@ -63,6 +66,7 @@ impl EepromKind {
         match self {
             Self::X24C01 => 0x80,
             Self::X24C02 => 0x100,
+            Self::X24C04 => 0x200,
         }
     }
 
@@ -70,7 +74,7 @@ impl EepromKind {
     const fn address_mask(self) -> u8 {
         match self {
             Self::X24C01 => 0x7F,
-            Self::X24C02 => 0xFF,
+            Self::X24C02 | Self::X24C04 => 0xFF,
         }
     }
 }
@@ -222,7 +226,7 @@ impl Eeprom24C0X {
                 self.mode = Mode::Address;
                 self.address = 0;
             }
-            EepromKind::X24C02 => self.mode = Mode::ChipAddress,
+            EepromKind::X24C02 | EepromKind::X24C04 => self.mode = Mode::ChipAddress,
         }
     }
 
@@ -295,7 +299,7 @@ impl Eeprom24C0X {
                     }
                 }
             }
-            EepromKind::X24C02 => {
+            EepromKind::X24C02 | EepromKind::X24C04 => {
                 Self::receive_bit(&mut self.address, 8, &mut self.counter, sda);
             }
         }
@@ -324,7 +328,7 @@ impl Eeprom24C0X {
                     // Mesen 2 sends its X24C01 to `Idle` (`Eeprom24C01.h:116`), which forbids the
                     // sequential write the page describes.
                     self.next_mode = Mode::Write;
-                    let index = usize::from(self.address & self.kind.address_mask());
+                    let index = self.index();
                     if let Some(byte) = bytes.get_mut(index) {
                         *byte = self.data;
                     }
@@ -373,7 +377,7 @@ impl Eeprom24C0X {
                     self.counter = 0;
                     self.mode = Mode::SendAck;
                     self.next_mode = Mode::Write;
-                    let index = usize::from(self.address & self.kind.address_mask());
+                    let index = self.index();
                     if let Some(byte) = bytes.get_mut(index) {
                         *byte = self.data;
                     }
@@ -428,7 +432,7 @@ impl Eeprom24C0X {
         self.counter = 0;
         self.output = 1;
         self.mode = Mode::SendAck;
-        if matches!(self.kind, EepromKind::X24C02) {
+        if matches!(self.kind, EepromKind::X24C02 | EepromKind::X24C04) {
             // "Finished receiving all 8 bits of the address": a word-address write is always
             // followed by data.
             self.next_mode = Mode::Write;
@@ -438,10 +442,17 @@ impl Eeprom24C0X {
 
     /// The byte the word address names; 0 when the slice is shorter than the chip.
     fn byte_at(&self, bytes: &[u8]) -> u8 {
-        bytes
-            .get(usize::from(self.address & self.kind.address_mask()))
-            .copied()
-            .unwrap_or(0)
+        bytes.get(self.index()).copied().unwrap_or(0)
+    }
+
+    /// The byte the word address names, with the 24C04's page bit from the chip address.
+    fn index(&self) -> usize {
+        let page = if self.kind == EepromKind::X24C04 {
+            usize::from((self.chip_address >> 1) & 1) << 8
+        } else {
+            0
+        };
+        page | usize::from(self.address & self.kind.address_mask())
     }
 
     /// Puts the bus back to its power-on state. The **bytes are not touched**: they are the
