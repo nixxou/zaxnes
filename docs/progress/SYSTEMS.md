@@ -91,4 +91,9 @@ A `.tape` (MesenCE's format) and a raw `.ima` carry no machine. Proposal:
    Systems window beside the machine's folder ones; a floppy the machine writes to is saved as a
    copy of the same name in `systems/<id>/floppies`, which then hides the archive's; the archive
    is never rewritten.
-7. libretro.
+7. [x] libretro: `disksys.rom` in the system folder as RetroArch keeps BIOS, else in
+   `<system>/Zaxnes/systems/fds/bios` (the core's existing `Zaxnes/` folder, not `zaxnes/`),
+   created empty when a disk loads. The core has no Study Box and no machine with a drive or a
+   tape panel, so nothing else moves there. Tested `cargo test -j 1 --profile libretro -p
+   zax-libretro` (with `-j 2`/`-j 4` rustc crashed on `zax-engine3d`, STATUS_ACCESS_VIOLATION:
+   memory, not code).

@@ -623,13 +623,31 @@ fn environment_pointer<T>(cmd: c_uint, data: &mut *const T) -> bool {
     unsafe { callback(cmd, (*data).cast_mut().cast()) }
 }
 
-/// The disk image `image` (`.fds`, or `.qd` when `qd`) packaged with the BIOS of the system
-/// folder, as the core runs it; a message for the player when the BIOS is missing.
+/// The disk image `image` (`.fds`, or `.qd` when `qd`) packaged with the BIOS, as the core runs
+/// it: the BIOS of the system folder, as RetroArch keeps BIOS, else of
+/// `<system>/Zaxnes/systems/fds/bios`, the desktop program's layout (lot SYSTEMS, whose folder is
+/// created here, empty, when missing); a message for the player when it is in neither.
 fn package_disk(image: &[u8], qd: bool) -> Result<Vec<u8>, String> {
-    let bios = system_directory()
-        .and_then(|folder| std::fs::read(folder.join(FDS_BIOS)).ok())
+    let system = system_directory();
+    let machine_folder = system.as_ref().map(|folder| {
+        folder
+            .join("Zaxnes")
+            .join("systems")
+            .join("fds")
+            .join("bios")
+    });
+    if let Some(folder) = &machine_folder {
+        let _ = std::fs::create_dir_all(folder);
+    }
+    let bios = system
+        .iter()
+        .chain(machine_folder.iter())
+        .find_map(|folder| std::fs::read(folder.join(FDS_BIOS)).ok())
         .ok_or_else(|| {
-            format!("{FDS_BIOS} (8 KiB, the Disk System's BIOS) is needed in the system folder")
+            format!(
+                "{FDS_BIOS} (8 KiB, the Disk System's BIOS) is needed in the system folder or in \
+                 Zaxnes/systems/fds/bios there"
+            )
         })?;
     zax_nes::rom::package_fds(image, &bios, qd)
 }

@@ -23,7 +23,8 @@ frontends.
   them): where it points on the picture, its trigger, and its reload button as a shot off the
   screen. Key mapping and hotkeys are the frontend's.
 - **Famicom Disk System** images (`.fds`, `.qd`), with the BIOS `disksys.rom` (8 KiB, which you
-  supply) in the RetroArch system folder. The frontend's disk menu (Quick Menu > Disc Control)
+  supply) in the RetroArch system folder, or in `<system folder>/Zaxnes/systems/fds/bios` as the
+  desktop program arranges it. The frontend's disk menu (Quick Menu > Disc Control)
   opens the drive and turns the disk over: each side of a disk is one "disc", labelled
   "Disk 1 side A" and so on; the drive also changes sides by itself when a game asks for one.
 - **VS. System** games: the cabinet's DIP switches are core options; the coins and the service
