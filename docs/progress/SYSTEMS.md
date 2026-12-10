@@ -64,7 +64,13 @@ A `.tape` (MesenCE's format) and a raw `.ima` carry no machine. Proposal:
 1. [x] `systems/` paths, BIOS search order (FDS, Study Box), media folders moved, old places
    read (`zax-app/src/systems.rs`). Owner (2026-12-10): **every machine's folders are created,
    empty, at start-up** (`systems::create_folders`, from `UserDataPaths::ensure_directories`).
-2. The machine table (`zax-app`), BIOS recognition by data digest, header override.
+2. [x] The machine table (`systems::MACHINES`: name, folders, known BIOS with size and data
+   CRC/MD5 from real dumps, `boots_alone`), `scan_bios` (digest, else name and size for the BIOS
+   with no reference digest: `disksys.rom`, `StudyBox.bin`), `machine_of_bios`. Header override:
+   `cartdb::MACHINE_BIOS` (zax-nes), a hand-written supplement to Mesen's table for the SB-2000
+   rev1 and the seven Yuxing BIOS, allowed to change the mapper (the Yuxing dumps say 72). The
+   six owner Yuxing dumps and D V8.3 now boot unmodified; the two `_Fix` ones are VCD models and
+   open on their VCD screen ("press the computer key to return").
 3. The Systems window: BIOS state, media lists, insert / eject.
 4. Power on / off (cold) of a computer from its BIOS in `systems/`.
 5. Opening a tape / floppy directly (point 4, once settled).

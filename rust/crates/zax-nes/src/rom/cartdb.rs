@@ -51,11 +51,174 @@ pub struct CartEntry {
     pub chip: &'static str,
 }
 
-/// The entry of the cartridge whose key in the database is `crc`.
+/// Lot SYSTEMS: the computers' BIOS that Mesen's database does not know, keyed the same way (the
+/// data CRC), written by hand from the owner's dumps (`docs/progress/SYSTEMS.md`). Their dumps
+/// circulate with wrong headers (the Yuxing ones say mapper 72), so an iNES 1.0 header is
+/// corrected to the machine's like any other cartridge's. Sorted by CRC.
+static MACHINE_BIOS: &[(u32, CartEntry)] = &[
+    // Yuxing YX-F v2 fix.
+    (
+        0x1965_BE8A,
+        CartEntry {
+            system: "Famicom",
+            mapper: 169,
+            submapper: None,
+            prg_kib: 1024,
+            chr_kib: 0,
+            chr_ram_kib: 256,
+            work_ram_kib: 512,
+            save_ram_kib: 0,
+            save_eeprom_bytes: 0,
+            battery: false,
+            mirroring: 'v',
+            chip: "",
+        },
+    ),
+    // Yuxing YX-F v2.
+    (
+        0x2A1E_4D89,
+        CartEntry {
+            system: "Famicom",
+            mapper: 169,
+            submapper: None,
+            prg_kib: 1024,
+            chr_kib: 0,
+            chr_ram_kib: 256,
+            work_ram_kib: 512,
+            save_ram_kib: 0,
+            save_eeprom_bytes: 0,
+            battery: false,
+            mirroring: 'v',
+            chip: "",
+        },
+    ),
+    // Yuxing YX-D.
+    (
+        0x2B1B_969E,
+        CartEntry {
+            system: "Famicom",
+            mapper: 169,
+            submapper: None,
+            prg_kib: 1024,
+            chr_kib: 0,
+            chr_ram_kib: 256,
+            work_ram_kib: 512,
+            save_ram_kib: 0,
+            save_eeprom_bytes: 0,
+            battery: false,
+            mirroring: 'v',
+            chip: "",
+        },
+    ),
+    // Yuxing YX-F v1.
+    (
+        0x5C6C_E13E,
+        CartEntry {
+            system: "Famicom",
+            mapper: 169,
+            submapper: None,
+            prg_kib: 1024,
+            chr_kib: 0,
+            chr_ram_kib: 256,
+            work_ram_kib: 512,
+            save_ram_kib: 0,
+            save_eeprom_bytes: 0,
+            battery: false,
+            mirroring: 'v',
+            chip: "",
+        },
+    ),
+    // Yuxing YX-98.
+    (
+        0x6085_FEE8,
+        CartEntry {
+            system: "Famicom",
+            mapper: 169,
+            submapper: None,
+            prg_kib: 1024,
+            chr_kib: 0,
+            chr_ram_kib: 256,
+            work_ram_kib: 512,
+            save_ram_kib: 0,
+            save_eeprom_bytes: 0,
+            battery: false,
+            mirroring: 'v',
+            chip: "",
+        },
+    ),
+    // Yuxing YX-F v1 fix.
+    (
+        0x6F17_123D,
+        CartEntry {
+            system: "Famicom",
+            mapper: 169,
+            submapper: None,
+            prg_kib: 1024,
+            chr_kib: 0,
+            chr_ram_kib: 256,
+            work_ram_kib: 512,
+            save_ram_kib: 0,
+            save_eeprom_bytes: 0,
+            battery: false,
+            mirroring: 'v',
+            chip: "",
+        },
+    ),
+    // Subor SB-2000, rev1 (the owner's `SB 2000 DIGITAL EDITION.zip`).
+    (
+        0x8D16_78BC,
+        CartEntry {
+            system: "Famicom",
+            mapper: 602,
+            submapper: None,
+            prg_kib: 512,
+            chr_kib: 0,
+            chr_ram_kib: 512,
+            work_ram_kib: 8,
+            save_ram_kib: 0,
+            save_eeprom_bytes: 0,
+            battery: false,
+            mirroring: 'h',
+            chip: "UM6578",
+        },
+    ),
+    // Yuxing D V8.3.
+    (
+        0xA70F_D0F3,
+        CartEntry {
+            system: "Famicom",
+            mapper: 169,
+            submapper: None,
+            prg_kib: 1024,
+            chr_kib: 0,
+            chr_ram_kib: 256,
+            work_ram_kib: 512,
+            save_ram_kib: 0,
+            save_eeprom_bytes: 0,
+            battery: false,
+            mirroring: 'v',
+            chip: "",
+        },
+    ),
+];
+
+/// Whether `data_crc` is a computer's BIOS of [`MACHINE_BIOS`].
+fn is_machine_bios(data_crc: u32) -> bool {
+    MACHINE_BIOS
+        .binary_search_by_key(&data_crc, |(key, _)| *key)
+        .is_ok()
+}
+
+/// The entry of the cartridge whose key in the database is `crc`: Mesen's database, then the
+/// computers' BIOS of lot SYSTEMS.
 #[must_use]
 pub fn lookup(crc: u32) -> Option<CartEntry> {
-    let at = TABLE.binary_search_by_key(&crc, |(key, _)| *key).ok()?;
-    Some(TABLE[at].1.clone())
+    for table in [TABLE, MACHINE_BIOS] {
+        if let Ok(at) = table.binary_search_by_key(&crc, |(key, _)| *key) {
+            return Some(table[at].1.clone());
+        }
+    }
+    None
 }
 
 /// The entry of the cartridge in `image`, whose data CRC (`builtin_patches::data_crc`, computed
@@ -203,7 +366,9 @@ pub fn corrected_header(header: &InesHeader, image: &[u8], crc: u32) -> Option<C
     // in the database, loses its background on 30), and only what the header could not say for
     // the same board is taken.
     if entry.mapper != header.mapper {
-        if !documented_confusion(header.mapper, entry.mapper) {
+        // Lot SYSTEMS: a computer's BIOS of [`MACHINE_BIOS`] is that machine whatever its header
+        // says (the Yuxing dumps say 72); the entry was written for exactly that dump.
+        if !documented_confusion(header.mapper, entry.mapper) && !is_machine_bios(crc) {
             return None;
         }
         changes.push(format!("mapper {} -> {}", header.mapper, entry.mapper));
@@ -325,6 +490,17 @@ mod tests {
     fn the_table_is_sorted() {
         assert!(TABLE.windows(2).all(|pair| pair[0].0 < pair[1].0));
         assert!(TABLE.len() > 10_000);
+    }
+
+    #[test]
+    fn the_machine_bios_are_sorted_and_not_in_mesens_table() {
+        assert!(MACHINE_BIOS.windows(2).all(|pair| pair[0].0 < pair[1].0));
+        for (crc, _) in MACHINE_BIOS {
+            assert!(TABLE.binary_search_by_key(crc, |(key, _)| *key).is_err());
+        }
+        // A Yuxing BIOS whose dump says mapper 72, and the SB-2000's.
+        assert_eq!(169, lookup(0x6085_FEE8).unwrap().mapper);
+        assert_eq!(602, lookup(0x8D16_78BC).unwrap().mapper);
     }
 
     #[test]
