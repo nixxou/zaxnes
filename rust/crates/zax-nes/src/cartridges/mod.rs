@@ -834,6 +834,9 @@ const fn watches_ppu_reads(mapper: i32) -> bool {
             | 163
             // MAPPERS-N: 518 switches CHR with the nametable the PPU addresses (`Dance2000.h`).
             | 518
+            // MAPPERS-R: 514, the Subor Karaoke, latches CHR A12 off CIRAM A10 on nametable
+            // **reads** (`mapper514.cpp`), so it is in this list and not the next.
+            | 514
             // MF-UNL-10 step 2: mapper 164 latches CHR A12 from "PPU A9 … on last rise of PPU
             // A13" exactly as 162 and 163 do, and CHR A3 from PPU A0 on the same rise -- its
             // 1 bpp video mode. In both lists for those two numbers' reason, and it has no IRQ

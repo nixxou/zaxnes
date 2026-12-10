@@ -620,6 +620,7 @@ impl Mapper for DecodeBoard {
         feature = "board-162",
         feature = "board-163",
         feature = "board-164",
+        feature = "board-514",
         feature = "board-518"
     ))]
     fn on_ppu_address_bus(&mut self, memory: &mut CartridgeMemory, address: u16, clock: i64) {

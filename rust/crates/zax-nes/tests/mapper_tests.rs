@@ -256,7 +256,7 @@ fn req_core_100_every_required_mapper_is_registered() {
     let sachen8259 = cfg!(feature = "board-sachen8259");
     let huang1 = cfg!(feature = "board-huang1");
     let cony = cfg!(feature = "board-cony");
-    let additions: [(i32, bool); 394] = [
+    let additions: [(i32, bool); 395] = [
         (6, cfg!(feature = "board-6")),
         (8, cfg!(feature = "board-8")),
         (12, huang1),
@@ -614,6 +614,7 @@ fn req_core_100_every_required_mapper_is_registered() {
         (487, cfg!(feature = "board-487")),
         (512, cfg!(feature = "board-512")),
         (513, cfg!(feature = "board-513")),
+        (514, cfg!(feature = "board-514")),
         (516, cfg!(feature = "board-516")),
         (517, cfg!(feature = "board-517")),
         (518, cfg!(feature = "board-518")),

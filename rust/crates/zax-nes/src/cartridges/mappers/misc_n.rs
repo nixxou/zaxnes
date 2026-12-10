@@ -11,6 +11,10 @@
 //!   the nametable the PPU addresses, and whose `$5000` bit 6 opens the bus over `$8000-$FFFF`;
 //! * 519, `Eh8813A.h`: the bank in the **address** of a `$8000-$FFFF` write with A8 clear, and a
 //!   mode (A6) where reads see the DIP switches in place of the low nibble of the address;
+//! * 514, NintendulatorNRS `mapper514.cpp` (lot MAPPERS-R): the 小霸王 (Subor) Karaoke, a latch
+//!   at `$8000-$FFFF` with the 32 KiB PRG bank, the mirroring (D6) and a CHR mode (D7) in which
+//!   CHR A12 over `$0000-$0FFF` is CIRAM A10 of the last nametable **read** (the background's
+//!   second page of tiles for the screen's other nametable), writes there always reaching page 0;
 //! * 328, `Rt01.h`: the RT-01 test cartridge, one 32 KiB bank and one 8 KiB of CHR, whose reads
 //!   of `$CE80-$CEFF` and `$FE80-$FEFF` return `$F2` with bits 0, 2 and 3 random — here from a
 //!   hash of the CPU cycle, so that a replay reads the same bytes (FIDELITY-LEADS J32).
@@ -28,6 +32,8 @@ pub enum MiscKind {
     M487,
     /// 518, Dance 2000.
     M518,
+    /// 514, Subor Karaoke.
+    M514,
     /// 519, EH8813A.
     M519,
     /// 328, RT-01.
@@ -42,6 +48,7 @@ impl MiscKind {
             53 => Some(Self::M53),
             487 => Some(Self::M487),
             518 => Some(Self::M518),
+            514 => Some(Self::M514),
             519 => Some(Self::M519),
             328 => Some(Self::M328),
             _ => None,
@@ -53,6 +60,7 @@ impl MiscKind {
             Self::M53 => 53,
             Self::M487 => 487,
             Self::M518 => 518,
+            Self::M514 => 514,
             Self::M519 => 519,
             Self::M328 => 328,
         }
@@ -66,7 +74,7 @@ pub struct MiscN {
     kind: MiscKind,
     /// The registers, their meaning per kind.
     regs: [u8; 3],
-    /// 518: the 4 KiB CHR page the PPU's nametable address picked; 519: the read mode.
+    /// 518 and 514: the 4 KiB CHR page the PPU's nametable address picked; 519: the read mode.
     state: u8,
     /// 53: the 32 KiB EPROM is present ahead of the main ROM. Settled at load.
     eprom: bool,
@@ -156,6 +164,15 @@ impl MiscN {
                 }
                 horizontal(r1 & 0x01 != 0)
             }
+            // `mapper514.cpp` `sync`: the latch is the 32 KiB bank; D7 puts the nametable-picked
+            // page at `$0000`, page 0 otherwise; `$1000` is page 1 either way; D6 horizontal.
+            MiscKind::M514 => {
+                self.banks.map_prg_32k(r0);
+                let page = if r0 & 0x80 != 0 { self.state } else { 0 };
+                self.banks.map_chr_4k(0, i32::from(page));
+                self.banks.map_chr_4k(4, 1);
+                horizontal(r0 & 0x40 != 0)
+            }
             // `Rt01.h` `InitMapper`: PRG page 0 twice, CHR page 0 four times; puNES `mapper_328.c`
             // maps 32 KiB bank 0. The same windows once wrapped by a 16 KiB / 2 KiB image.
             MiscKind::M328 => {
@@ -190,7 +207,7 @@ impl MiscN {
         match self.kind {
             MiscKind::M518 => self.regs[0] & 0x40 != 0,
             MiscKind::M519 => self.state != 0,
-            MiscKind::M53 | MiscKind::M487 | MiscKind::M328 => false,
+            MiscKind::M53 | MiscKind::M487 | MiscKind::M328 | MiscKind::M514 => false,
         }
     }
 }
@@ -275,7 +292,29 @@ impl Mapper for MiscN {
 
     /// `Dance2000.h` `NotifyVramAddressChange`: with `$5200` bit 1, a nametable address picks
     /// CHR's first 4 KiB; without it, that page goes back to 0.
+    ///
+    /// 514, `mapper514.cpp` `trapNTRead`: with D7 set, a nametable read below `$3C0` (not the
+    /// attributes) makes CHR A12 its CIRAM A10, PPU A10 under vertical mirroring and A11 under
+    /// horizontal. On the read list only (`Cartridge::watches_ppu_reads`): a `$2006` load is not
+    /// a read and leaves the page.
     fn on_ppu_address_bus(&mut self, _memory: &mut CartridgeMemory, address: u16, _clock: i64) {
+        if self.kind == MiscKind::M514 {
+            if self.regs[0] & 0x80 == 0 || address & 0x3000 != 0x2000 || address & 0x03FF >= 0x03C0
+            {
+                return;
+            }
+            let line = if self.regs[0] & 0x40 != 0 {
+                0x0800
+            } else {
+                0x0400
+            };
+            let page = u8::from(address & line != 0);
+            if page != self.state {
+                self.state = page;
+                self.banks.map_chr_4k(0, i32::from(page));
+            }
+            return;
+        }
         if self.kind != MiscKind::M518 {
             return;
         }
@@ -290,6 +329,25 @@ impl Mapper for MiscN {
         if page != self.state {
             self.state = page;
             self.banks.map_chr_4k(0, i32::from(page));
+        }
+    }
+
+    /// 514, `mapper514.cpp` `trapCHRWrite`: in the CHR mode, "CHR A12 is always 0 during writes
+    /// to PPU `$0000-$0FFF`", whatever page the last nametable read picked.
+    fn ppu_write(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        if self.kind == MiscKind::M514
+            && self.regs[0] & 0x80 != 0
+            && address & 0x1FFF < 0x1000
+            && memory.rom().chr_rom().is_empty()
+        {
+            let ram = memory.chr_ram_mut();
+            if let Some(byte) = ram.get_mut(usize::from(address & 0x0FFF)) {
+                *byte = value;
+            }
+            return;
+        }
+        if memory.rom().chr_rom().is_empty() {
+            self.banks.write_chr(address, value, memory.chr_ram_mut());
         }
     }
 
@@ -330,6 +388,13 @@ impl Mapper for MiscN {
                 }
                 _ => return,
             },
+            // `mapper514.cpp`: `Latch::load(sync, NULL)`, a plain latch over `$8000-$FFFF`.
+            MiscKind::M514 => {
+                if address < 0x8000 {
+                    return;
+                }
+                self.regs[0] = value;
+            }
             MiscKind::M519 => {
                 if address < 0x8000 || address & 0x0100 != 0 {
                     return;

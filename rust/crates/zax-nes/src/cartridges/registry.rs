@@ -940,6 +940,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     512,
     #[cfg(feature = "board-513")]
     513,
+    #[cfg(feature = "board-514")]
+    514,
     #[cfg(feature = "board-516")]
     516,
     #[cfg(feature = "board-517")]
@@ -1113,7 +1115,7 @@ const MAPPERS_N_CHR_RAM_8K: &[i32] = &[
     216, 217, 221, 222, 224, 226, 227, 229, 230, 231, 233, 235, 236, 238, 240, 241, 242, 244, 245,
     249, 250, 254, 255, 258, 259, 261, 265, 274, 283, 285, 286, 287, 288, 289, 290, 299, 300, 301,
     302, 303, 304, 305, 306, 307, 309, 312, 313, 314, 319, 320, 324, 325, 329, 331, 332, 333, 336,
-    346, 348, 349, 366, 518, 521, 522,
+    346, 348, 349, 366, 514, 518, 521, 522,
 ];
 
 /// The volatile-memory sizes of `mapper`'s board for `header`.
@@ -2818,6 +2820,11 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         ))),
         #[cfg(feature = "board-487")]
         487 => Board::DecodeBoard(DecodeBoard::MiscN(MiscN::new(
+            memory,
+            MiscKind::of(mapper)?,
+        ))),
+        #[cfg(feature = "board-514")]
+        514 => Board::DecodeBoard(DecodeBoard::MiscN(MiscN::new(
             memory,
             MiscKind::of(mapper)?,
         ))),

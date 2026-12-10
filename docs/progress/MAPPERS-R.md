@@ -26,7 +26,7 @@ Plan:
 | mapper | NRS source | games | e.g. | state |
 | ---: | --- | ---: | --- | --- |
 | 423 | `mapper423.cpp` | 14 | dreamGEAR My Arcade Portable Gaming System with 14 | |
-| 405 | `mapper405.cpp` | 12 | City Patrolman.nes | |
+| 405 | `mapper405.cpp` | 12 | City Patrolman.nes | done (lot UM6578, `rust/docs/progress/UM6578.md`) |
 | 296 | `mapper296.cpp` | 6 | dreamGEAR My Arcade Data East Classics Pixel Playe | |
 | 270 | `mapper270.cpp` | 5 | BittBoy 300-in-1.nes | |
 | 515 | `mapper515.cpp` | 5 | Family 노래방 - Carol 모음집 16 (DS-H355).nes | |
@@ -66,7 +66,7 @@ Plan:
 | 500 | `mapper500.cpp` | 1 | (Yhc-000) Super Game 16-in-1.nes | |
 | 501 | `mapper501.cpp` | 1 | (Yhc-001) Super Game 7-in-1.nes | |
 | 502 | `mapper502.cpp` | 1 | (Yhc-002) Super Game 10-in-1.nes | |
-| 514 | `mapper514.cpp` | 1 | 小霸王 卡拉OK.nes | |
+| 514 | `mapper514.cpp` | 1 | 小霸王 卡拉OK.nes | done (`MiscN` M514; the owner's dump, header 168, draws its menu) |
 | 523 | `mapper176.cpp` | 1 | 封神榜꞉ 伏魔三太子哪吒.nes | |
 | 531 | `mapper531.cpp` | 1 | 리틀-킴 PC-95-KO01.nes | |
 | 533 | `mapper533.cpp` | 1 | 動動腦 II꞉ 國中英文(一).nes | |
@@ -162,9 +162,9 @@ Plan:
 | 597 | `mapper597.cpp` | 0 |  | |
 | 598 | `mapper598.cpp` | 0 |  | |
 | 599 | `mapper599.cpp` | 0 |  | |
-| 600 | `mapper600.cpp` | 0 |  | |
-| 601 | `mapper601.cpp` | 0 |  | |
-| 602 | `mapper602.cpp` | 0 |  | |
+| 600 | `mapper600.cpp` | 0 |  | done (lot UM6578) |
+| 601 | `mapper601.cpp` | 0 |  | done (lot UM6578) |
+| 602 | `mapper602.cpp` | 0 |  | machine done, BIOS dump corrupt, speech left (lot UM6578 step 7) |
 | 603 | `mapper603.cpp` | 0 |  | |
 | 604 | `mapper604.cpp` | 0 |  | |
 | 605 | `mapper605.cpp` | 0 |  | |

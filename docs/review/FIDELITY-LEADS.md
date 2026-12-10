@@ -2147,6 +2147,16 @@ build keeps MR-15-1 for the K-1029 and lifts it for an image declaring battery R
 PRG-RAM (cartridge database included), which is not a K-1029. Bao Xiao San Guo (`CE102393`,
 8 KiB battery RAM in the database) writes its CHR in mode 0 and now shows its logo.
 
+### J40. Mapper 514 (Subor Karaoke): the page latch on every nametable read
+NintendulatorNRS (`mapper514.cpp`) re-maps CHR `$0000-$0FFF` on a nametable read only when the
+page differs from the one it last mapped, and its CHR-write trap maps page 0 without updating that
+cache, so after a `$2007` write to the pattern table its next same-page read keeps page 0. Zaxnes
+takes the wiring the source's comments describe instead ("CHR A12 is CIRAM A10 during reads", "CHR
+A12 is always 0 during writes"): every nametable read below `$3C0` sets the page, and a write
+reaches page 0 without moving the read page. Whether the latch also follows attribute reads, or a
+`$2007` read of a nametable by the CPU, is unverified; Zaxnes latches on PPU reads of either kind,
+attributes excluded. No mic input for the karaoke (as 517, J37).
+
 ### J39. Cartridge database keys of dumps with a trainer, a PlayChoice INST-ROM or a short header
 Mesen's `MesenNesDB.txt` keys a cartridge by the NES 2.0 database's `rom` CRC: everything after
 the header at the dump's real sizes, a trainer included. Mesen's own loader looks up the CRC from

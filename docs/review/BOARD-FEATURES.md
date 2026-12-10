@@ -868,6 +868,7 @@ dispatch is the generic path of the exotic ones only.
 | `board-355` | 355 | `IrqP` kind M355 (IrqBoard): Hwang Shinwei 3D Block / Block Force, NROM-256 with a PIC16C54 (puNES mapper_355.c, MAME pic16c5x) (puNES; MAPPERS-P). Requires `board-irq-p` | — | — (unit test) | **on** |
 | `board-53` | 53 | `MiscN` M53: Supervision 16-in-1, outer register at `$6000`, ROM at `$6000-$7FFF`, optional EPROM by CRC (Mesen2; J26) | ~130 (file) | — (no dump) | **on** |
 | `board-487` | 487 | `MiscN` M487: NINA-03 and outer registers at `$4100`/`$4180`, Color Dreams register in the second half (Mesen2; J26) | ~130 (file) | — (no dump) | **on** |
+| `board-514` | 514 | `MiscN` M514: Subor Karaoke, a latch at `$8000-$FFFF` (PRG 32 KiB, D6 mirroring, D7 CHR mode: CHR A12 at `$0000-$0FFF` from CIRAM A10 of the last nametable read, writes to page 0) (NintendulatorNRS; MAPPERS-R, J40) | ~60 (file) | the owner's dump, header 168 | **on** |
 | `board-518` | 518 | `MiscN` M518: Dance 2000, `$5000`/`$5200`, open bus over `$8000-$FFFF`, CHR page 0 from the nametable address (Mesen2; J26) | ~130 (file) | — (no dump) | **on** |
 | `board-519` | 519 | `MiscN` M519: EH8813A, bank in the write address, DIP read mode (Mesen2; J26) | ~130 (file) | — (no dump) | **on** |
 | `board-328` | 328 | `MiscN` M328: RT-01, one 32 KiB bank, `$F2` with bits 0/2/3 from a hash of the CPU cycle at `$CE80-$CEFF`/`$FE80-$FEFF` (Mesen2, puNES; J32) | ~20 | — (no dump) | **on** |
