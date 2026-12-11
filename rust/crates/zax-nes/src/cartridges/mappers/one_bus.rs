@@ -354,16 +354,18 @@ impl OneBus {
             vt32: (mapper == 296).then(Box::default),
             vt369: (header.console_type == 3 && header.byte13 & 0x0F == 10).then(Box::default),
             alu369: (header.console_type == 3 && header.byte13 & 0x0F == 10).then(Box::default),
-            gpio: ((header.console_type == 3 && header.byte13 & 0x0F == 10) || mapper == 496).then(|| {
-                let rom = memory.rom();
-                let misc = rom.raw().get(header.announced_size()..).unwrap_or(&[]);
-                Box::new(Vt369Gpio::new(
-                    mapper,
-                    submapper,
-                    misc,
-                    memory.prg_ram().len() == 0x200,
-                ))
-            }),
+            gpio: ((header.console_type == 3 && header.byte13 & 0x0F == 10) || mapper == 496).then(
+                || {
+                    let rom = memory.rom();
+                    let misc = rom.raw().get(header.announced_size()..).unwrap_or(&[]);
+                    Box::new(Vt369Gpio::new(
+                        mapper,
+                        submapper,
+                        misc,
+                        memory.prg_ram().len() == 0x200,
+                    ))
+                },
+            ),
             scramble: false,
             vt369_phase: 0,
             // Until the VT PPU reports its first line.

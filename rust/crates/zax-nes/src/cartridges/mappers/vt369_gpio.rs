@@ -356,7 +356,8 @@ impl Port {
             }
         }
         if let Some(adder) = self.adder.as_deref() {
-            input = (input & !0x0A) | (u8::from(adder.clock_from) << 1) | ((adder.data_from & 1) << 3);
+            input =
+                (input & !0x0A) | (u8::from(adder.clock_from) << 1) | ((adder.data_from & 1) << 3);
         }
         self.data = (input & !self.direction) | (self.latch & self.direction);
     }
