@@ -74,7 +74,7 @@ to this plan, with the owner, is summarised in `docs/review/MAPPER-NUMBERING.md`
         1.6 (83ff7b4d, the Famicom Network System, NS11; kanji ROM from
         `systems/fns/bios/LH5323M1.bin`). Re-merges: +7, +16, +27 rows, none changed. No
         collection image carries these pairs: fixture tests only.
-  - [ ] With lot 8's LPC10/ADPCM: 241.1-2, 177.1, 178.2, 163.1 (NS4).
+  - [x] With lot 8's LPC10/ADPCM: 241.1-2, 177.1, 178.2, 163.1 (NS4, done in 8h).
 - [~] Lot 7: OneBus and the plug-and-play families. Every step is built; the items marked open
   below are the dumps that still misbehave.
   - [x] 7a (5ee05d2d): 256 submappers 10-15, the CPU's scrambled opcode fetches
