@@ -1585,7 +1585,7 @@ fn nes20db_535_rom_at_6000_ram_at_b800() {
     assert_eq!(5, core.read_memory(0x6000));
     core.mapper_write(0xC000, 0x5A);
     assert_eq!(0x5A, core.read_memory(0xC000));
-    assert_eq!(14, core.read_memory(0xE000));
+    assert_eq!(12, core.read_memory(0x8000));
 }
 
 /// `mapper548.cpp` (CTC-15): `$4800` latches A2-A3/A5, `$5000` applies it XOR 5.
