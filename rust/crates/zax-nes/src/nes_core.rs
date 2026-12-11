@@ -812,6 +812,27 @@ impl NesCore {
             .is_some_and(|cartridge| matches!(cartridge.mapper_number(), 602 | 169))
     }
 
+    /// The tape lines of a computer whose board carries them (NES20DB lot 8): mapper 371 and
+    /// mapper 257's small board on `$51xx` D0 / `$55xx` D2, 257's large board (submapper 2, or
+    /// 512 KiB of PRG and more) on `$51xx` D2 / `$53xx` D2; `None` for every other cartridge.
+    #[must_use]
+    pub fn board_tape_wiring(&self) -> Option<crate::input::TapeWiring> {
+        use crate::input::TapeWiring;
+        let cartridge = self.bus.cartridge()?;
+        let rom = cartridge.rom();
+        let header = rom.header();
+        match cartridge.mapper_number() {
+            371 => Some(TapeWiring::Pec586Board),
+            257 => Some(match (header.is_nes20, header.submapper) {
+                (true, 1) => TapeWiring::Pec586Board,
+                (true, 2) => TapeWiring::Pec586BoardLarge,
+                _ if rom.prg_rom().len() >= 0x8_0000 => TapeWiring::Pec586BoardLarge,
+                _ => TapeWiring::Pec586Board,
+            }),
+            _ => None,
+        }
+    }
+
     /// Whether the game runs on Subor's SB-2000 (mapper 602), whose PS/2 keyboard and mouse are
     /// part of the machine and not a database expansion device.
     #[cfg(feature = "board-405")]

@@ -42,8 +42,11 @@ pub enum TapeWiring {
     /// The Dongda PEC-586's: out D1, in `$4016` D1 and D2 (NintendulatorNRS).
     Pec586,
     /// The Spanish PEC-586's (mapper 371): the board's own lines, out `$51xx` D0, in `$55xx`
-    /// D2 (NintendulatorNRS `mapper371.cpp`); `$4016` reaches nothing.
+    /// D2 (NintendulatorNRS `mapper371.cpp`, and mapper 257's small board); `$4016` reaches
+    /// nothing.
     Pec586Board,
+    /// Mapper 257's large board: out `$51xx` D2, in `$53xx` D2 (`mapper257-Large.h`).
+    Pec586BoardLarge,
 }
 
 /// The Data Recorder.
@@ -178,13 +181,17 @@ impl DataRecorder {
     pub fn write(&mut self, value: u8, cycle: i64) {
         self.enabled = match self.wiring {
             TapeWiring::Family => value & 0x04 != 0,
-            TapeWiring::Bit79 | TapeWiring::Pec586 | TapeWiring::Pec586Board => true,
+            TapeWiring::Bit79
+            | TapeWiring::Pec586
+            | TapeWiring::Pec586Board
+            | TapeWiring::Pec586BoardLarge => true,
         };
         self.fill_to(cycle);
         let out = match self.wiring {
             TapeWiring::Family => 0x01,
             TapeWiring::Bit79 | TapeWiring::Pec586 => 0x02,
             TapeWiring::Pec586Board => 0x01,
+            TapeWiring::Pec586BoardLarge => 0x04,
         };
         if let Some(recording) = self.recording.as_mut() {
             recording.level = value & out != 0;
@@ -209,7 +216,9 @@ impl DataRecorder {
                 let level = (byte >> (at % 8)) & 1;
                 match self.wiring {
                     TapeWiring::Family => level << 1,
-                    TapeWiring::Bit79 | TapeWiring::Pec586Board => level << 2,
+                    TapeWiring::Bit79
+                    | TapeWiring::Pec586Board
+                    | TapeWiring::Pec586BoardLarge => level << 2,
                     TapeWiring::Pec586 => level * 0x06,
                 }
             })

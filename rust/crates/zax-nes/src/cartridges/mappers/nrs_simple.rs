@@ -237,6 +237,29 @@ impl Blaze469 {
     }
 }
 
+/// `mapper257-Small.h` `BankLUT`: the two 16 KiB banks of each mode (`$5000` D0-D6), high
+/// nibble `$8000`, low `$C000`. Columns 0-15 put 0-3 at `$8000` and bank 3 (bank 2 in the second
+/// half, bank 0 from column 12 of the last row) at `$C000`; columns 16-31 alternate `$45`/`$67`
+/// (`$47`/`$67` on the odd rows).
+const fn dongda_small_banks(mode: u8) -> u8 {
+    let row = (mode >> 5) & 3;
+    let column = mode & 31;
+    if column < 16 {
+        let low = match (row, column) {
+            (0 | 1, _) => 3,
+            (3, 12..) => 0,
+            _ => 2,
+        };
+        ((column & 3) << 4) | low
+    } else if column & 1 != 0 {
+        0x67
+    } else if row & 1 != 0 {
+        0x47
+    } else {
+        0x45
+    }
+}
+
 /// A board of NintendulatorNRS with no shared helper.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NrsSimple {
@@ -265,6 +288,9 @@ pub struct NrsSimple {
     rom_6000: Option<i32>,
     /// Mapper 469's FPGA.
     blaze: Option<Box<Blaze469>>,
+    /// Mapper 257's large board (`mapper257-Large.h`): the first 32 KiB unshuffled from 1 KiB
+    /// pieces of the PRG-ROM; `None` on the small board and the other kinds.
+    unshuffled: Option<Box<[u8; 0x8000]>>,
     /// Mapper 800's board.
     #[cfg(feature = "board-800")]
     flame: Option<Box<Flame800>>,
@@ -289,12 +315,38 @@ impl NrsSimple {
             chr_protect: false,
             rom_6000: None,
             blaze: (mapper == 469).then(|| Box::new(Blaze469::power_on())),
+            unshuffled: (mapper == 257 && Self::dongda_large(memory)).then(|| {
+                let rom = memory.rom().prg_rom();
+                let mut data: Box<[u8; 0x8000]> = vec![0; 0x8000]
+                    .into_boxed_slice()
+                    .try_into()
+                    .unwrap_or_else(|_| unreachable!());
+                for bank in 0..32 {
+                    for offset in 0..0x400 {
+                        let from = 0x4_1C00 | bank << 13 | offset;
+                        data[bank << 10 | offset] =
+                            rom.get(from % rom.len().max(1)).copied().unwrap_or(0);
+                    }
+                }
+                data
+            }),
             #[cfg(feature = "board-800")]
             flame: (mapper == 800).then(Box::default),
         };
         board.power_on();
         board.sync();
         board
+    }
+
+    /// `mapper257.cpp` `Load`: submapper 2, or a submapper-0 image of 512 KiB or more, is the
+    /// large board.
+    fn dongda_large(memory: &CartridgeMemory) -> bool {
+        let header = memory.rom().header();
+        match (header.is_nes20, header.submapper) {
+            (true, 1) => false,
+            (true, 2) => true,
+            _ => memory.rom().prg_rom().len() >= 0x8_0000,
+        }
     }
 
     /// Each kind's `reset(RESET_HARD)`.
@@ -332,6 +384,8 @@ impl NrsSimple {
                 self.reg[16..20].copy_from_slice(&[0xFC, 0xFD, 0xFE, 0xFF]);
             }
             582 => self.reg[..4].fill(0xFF),
+            // `mapper257-Small.h`: `Mode = 0x0E`.
+            257 if self.unshuffled.is_none() => self.reg[0] = 0x0E,
             605 => self.reg[1] = 1,
             _ => {}
         }
@@ -499,6 +553,28 @@ impl NrsSimple {
                     }
                 }
                 self.banks.map_chr_8k(0);
+            }
+            // `mapper257-Large.h`: D4 a 32 KiB bank, else `$8000` the unshuffled data or (D6) an
+            // 8 KiB bank, the rest the unshuffled data (in `try_read_prg`).
+            257 if self.unshuffled.is_some() => {
+                if r[0] & 0x10 != 0 {
+                    self.banks.map_prg_32k(((r[1] << 1) & 0x10) | (r[0] & 7));
+                } else if r[0] & 0x40 != 0 {
+                    self.banks
+                        .map_prg_8k(0, 0x20 | ((r[0] >> 1) & 0x10) | (r[0] & 0x0F));
+                }
+                self.banks.map_chr_8k(0);
+                self.mirroring = Some(Self::h_or_v(r[0] & 0x78 == 0x58));
+            }
+            // `mapper257-Small.h`: the mode's two banks; `prgSW` never changes (the reference
+            // stores it only when it is written its own value), so the mirroring stays
+            // horizontal.
+            257 => {
+                let banks = i32::from(dongda_small_banks(self.reg[0] & 0x7F));
+                self.prg16(0, banks >> 4);
+                self.prg16(2, banks & 0x0F);
+                self.banks.map_chr_8k(0);
+                self.mirroring = Some(NametableMirroring::Horizontal);
             }
             // `mapper371.cpp` (Spanish PEC-586): `$5000` D0-D3 the 16 KiB bank, `$5100` D0 its
             // D4 (and the tape), `$5000` D4-D6 = 5 a 512 KiB mode mirroring it, `$5100` D1 the
@@ -765,6 +841,14 @@ impl NrsSimple {
             604 if (0x5000..=0x57FF).contains(&address) => {
                 self.reg[usize::from((address >> 8) & 3)] = value;
             }
+            // `mapper257-Small.h` `Write5` and `mapper257-Large.h` `writeReg`: A8-A10 0 the mode,
+            // 1 the high bits (and the tape), 4 the protection index.
+            257 if (0x5000..=0x5FFF).contains(&address) => match (address >> 8) & 7 {
+                0 => self.reg[0] = value,
+                1 => self.reg[1] = value,
+                4 => self.reg[2] = value,
+                _ => {}
+            },
             // `mapper371.cpp` `writeReg`: `$5000` and `$5100` (`$5200` the printer's data).
             371 if (0x5000..=0x50FF).contains(&address) => {
                 self.reg[0] = (self.reg[0] & 0x10) | (value & 0x0F);
@@ -928,6 +1012,15 @@ impl NrsSimple {
 }
 
 impl NrsSimple {
+    /// `mapper257-Large.h` `readReg` A8-A10 = 5: the protection, `protectionLUT[index >> 4]` with
+    /// the DIP switches (off); the tape is the bus's.
+    #[allow(clippy::option_option)]
+    fn read_dongda(&self, address: u16) -> Option<Option<u8>> {
+        const PROTECTION: [u8; 16] = [0, 9, 0, 0, 0, 0, 0, 0x20, 4, 0, 0, 0, 0, 0, 0, 2];
+        (self.unshuffled.is_some() && address & 0xF700 == 0x5500)
+            .then(|| Some(PROTECTION[usize::from(self.reg[2] >> 4)]))
+    }
+
     /// `h_FlashROM.cpp` `read` while busy: DQ6 toggling, DQ7 low, DQ3 high over the ROM byte.
     fn flash_status(&self, memory: &CartridgeMemory, address: u16) -> u8 {
         let rom = memory.rom().prg_rom();
@@ -1126,8 +1219,17 @@ impl Mapper for NrsSimple {
                     self.sync();
                 }
             }
-            // `mapper371.cpp` `interceptNTRead`: the last nametable byte's address.
-            371 if (0x2000..0x3000).contains(&address) && address & 0x3FF < 0x3C0 => {
+            // `mapper257-Large.h` `latchBits`: A0 and A9 latched as A13 rises.
+            257 if self.unshuffled.is_some() => {
+                let a13 = address & 0x2000 != 0;
+                if self.nt & 4 == 0 && a13 {
+                    self.nt = u8::from(address & 1 != 0) | (u8::from(address & 0x200 != 0) << 1);
+                }
+                self.nt = (self.nt & 3) | (u8::from(a13) << 2);
+            }
+            // `mapper371.cpp` `interceptNTRead` (and `mapper257-Small.h` `ReadNT`): the last
+            // nametable byte's address.
+            257 | 371 if (0x2000..0x3000).contains(&address) && address & 0x3FF < 0x3C0 => {
                 self.counter = address & 0x3FF;
             }
             497 if (0x2000..0x3000).contains(&address) && address.trailing_zeros() >= 8 => {
@@ -1142,7 +1244,7 @@ impl Mapper for NrsSimple {
     }
 
     fn ppu_irq_horizon(&self) -> Option<i64> {
-        if matches!(self.mapper, 371 | 495 | 497 | 800) {
+        if matches!(self.mapper, 257 | 371 | 495 | 497 | 800) {
             None
         } else {
             Some(i64::MAX)
@@ -1163,6 +1265,9 @@ impl Mapper for NrsSimple {
             return (0x5000..0x6000)
                 .contains(&address)
                 .then(|| blaze.read(memory.rom().prg_rom(), address));
+        }
+        if self.mapper == 257 {
+            return self.read_dongda(address);
         }
         if self.mapper != 595 || !(0x8000..0xC000).contains(&address) {
             return None;
@@ -1192,6 +1297,9 @@ impl Mapper for NrsSimple {
             return (0x5000..0x6000)
                 .contains(&address)
                 .then(|| blaze.peek(memory.rom().prg_rom(), address));
+        }
+        if self.mapper == 257 {
+            return self.read_dongda(address);
         }
         if self.mapper != 595 || !(0x8000..0xC000).contains(&address) {
             return None;
@@ -1323,8 +1431,14 @@ impl Mapper for NrsSimple {
     fn ppu_peek(&self, memory: &CartridgeMemory, address: u16, _fetch: ChrFetch) -> u8 {
         // `mapper371.cpp` `interceptCHRRead`: in the 1 bpp mode A3 is the tile's column parity
         // and A12 its row's half (the nametable address's A0 and A9).
-        let address = if self.mapper == 371 && self.reg[1] & 2 != 0 {
+        let address = if self.mapper == 371 && self.reg[1] & 2 != 0
+            || self.mapper == 257 && self.unshuffled.is_none() && self.reg[0] & 0x80 != 0
+        {
             (address & !0x1008) | ((self.counter & 1) << 3) | ((self.counter & 0x200) << 3)
+        } else if self.mapper == 257 && self.reg[0] & 0x80 != 0 && self.nt & 4 == 0 {
+            // `trapPPURead`: the 1 KiB page's A2 from the latched A9, A3 from A0.
+            let slot = ((address >> 10) & 3) | (u16::from(self.nt & 2) << 1);
+            (slot << 10) | (address & 0x3F7) | (u16::from(self.nt & 1) << 3)
         } else {
             address
         };
@@ -1349,7 +1463,7 @@ impl Mapper for NrsSimple {
         if self.flame.is_some() {
             return None;
         }
-        if self.mapper == 371 {
+        if matches!(self.mapper, 257 | 371) {
             return None;
         }
         let chr_rom = memory.rom().chr_rom();
@@ -1388,10 +1502,20 @@ impl Mapper for NrsSimple {
         if self.mapper == 800 {
             windows.fill(super::NO_ROM_WINDOW);
         }
+        if self.unshuffled.is_some() && self.reg[0] & 0x10 == 0 {
+            let first = usize::from(self.reg[0] & 0x40 != 0);
+            windows[first..].fill(super::NO_ROM_WINDOW);
+        }
         windows
     }
 
     fn try_read_prg(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
+        if let Some(data) = self.unshuffled.as_deref() {
+            let rom_8000 = self.reg[0] & 0x40 != 0 && address < 0xA000;
+            if address >= 0x8000 && self.reg[0] & 0x10 == 0 && !rom_8000 {
+                return Some(data[usize::from(address & 0x7FFF)]);
+            }
+        }
         #[cfg(feature = "board-800")]
         if let Some(flame) = self.flame.as_deref() {
             return if address >= 0x6000 {

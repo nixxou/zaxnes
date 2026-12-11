@@ -1532,11 +1532,11 @@ impl NesBus {
                 return value;
             }
         }
-        // NES20DB step 8: mapper 371's tape input, `$5x00-$5xFF` with A8-A10 = 5, D2
-        // (`mapper371.cpp` `readReg`), the other bits the open bus.
-        #[cfg(feature = "board-371")]
-        if address & 0xF700 == 0x5500 {
-            if let Some(level) = self.input.board_tape_read(self.cycles) {
+        // NES20DB step 8: the tape input of mappers 257 and 371, D2 of a `$5xxx` read
+        // (`readReg`), the other bits the open bus.
+        #[cfg(any(feature = "board-257", feature = "board-371"))]
+        if address & 0xF000 == 0x5000 {
+            if let Some(level) = self.input.board_tape_read(address, self.cycles) {
                 return (self.external_bus() & !0x04) | (level & 0x04);
             }
         }
@@ -1862,9 +1862,9 @@ impl NesBus {
         }
 
         self.sync_ppu_as::<K>();
-        // NES20DB step 8: mapper 371's tape output, `$51xx` D0 (`mapper371.cpp` `writeReg`).
-        #[cfg(feature = "board-371")]
-        if address & 0xFF00 == 0x5100 {
+        // NES20DB step 8: the tape output of mappers 257 and 371, `$51xx` (`writeReg`).
+        #[cfg(any(feature = "board-257", feature = "board-371"))]
+        if address & 0xF700 == 0x5100 {
             self.input.board_tape_write(value, self.cycles);
         }
         #[cfg(any(feature = "board-256", feature = "board-436"))]

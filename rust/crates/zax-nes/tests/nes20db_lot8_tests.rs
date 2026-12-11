@@ -1858,3 +1858,30 @@ fn nes20db_371_banks_and_mirroring() {
     assert_eq!([42, 43, 42, 43], core.prg_windows());
     assert_eq!(V, core.cartridge().unwrap().mirroring());
 }
+
+/// `mapper257-Small.h` (Dongda PEC-586, under 512 KiB): mode `$0E` at power-on, column 14 of
+/// `BankLUT`'s first row: `$23`, 16 KiB banks 2 and 3.
+#[cfg(feature = "board-257")]
+#[test]
+fn nes20db_257_small_board_modes() {
+    let mut core = MapperRom::new(257).prg(32).chr(0).load();
+    assert_eq!([4, 5, 6, 7], core.prg_windows());
+    // Mode `$11`: column 17, an odd one, `$67`.
+    core.mapper_write(0x5000, 0x11);
+    assert_eq!([12, 13, 14, 15], core.prg_windows());
+    // Mode `$6C`: row 3 column 12, `$00`.
+    core.mapper_write(0x5000, 0x6C);
+    assert_eq!([0, 1, 0, 1], core.prg_windows());
+}
+
+/// `mapper257-Large.h` (512 KiB and more): `$5000` D4 a 32 KiB bank, the protection at `$5500`.
+#[cfg(feature = "board-257")]
+#[test]
+fn nes20db_257_large_board_bank_and_protection() {
+    let mut core = MapperRom::new(257).prg(64).chr(0).load();
+    core.mapper_write(0x5000, 0x13);
+    assert_eq!([12, 13, 14, 15], core.prg_windows());
+    core.mapper_write(0x5400, 0x10);
+    let cartridge = core.cartridge_mut().unwrap();
+    assert_eq!(Some(9), cartridge.try_cpu_read(0x5500));
+}

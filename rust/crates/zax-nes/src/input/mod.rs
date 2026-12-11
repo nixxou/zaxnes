@@ -751,17 +751,31 @@ impl InputPorts {
         }
     }
 
-    /// Mapper 371's tape lines (`TapeWiring::Pec586Board`): what `$55xx` D2 reads, `None`
-    /// without that player.
+    /// Whether the tape player is on a board's lines rather than `$4016`'s.
+    fn tape_on_board(&self) -> bool {
+        matches!(
+            self.data_recorder_wiring,
+            Some(TapeWiring::Pec586Board | TapeWiring::Pec586BoardLarge)
+        )
+    }
+
+    /// The board-wired tape's input (mappers 257 and 371): what a `$5xxx` read at `address`
+    /// gets on D2, `None` when no such player answers there (`$55xx`, `$53xx` on 257's large
+    /// board).
     #[must_use]
-    pub fn board_tape_read(&self, cycle: i64) -> Option<u8> {
-        (self.data_recorder_wiring == Some(TapeWiring::Pec586Board))
+    pub fn board_tape_read(&self, address: u16, cycle: i64) -> Option<u8> {
+        let page = match self.data_recorder_wiring {
+            Some(TapeWiring::Pec586Board) => 5,
+            Some(TapeWiring::Pec586BoardLarge) => 3,
+            _ => return None,
+        };
+        ((address >> 8) & 7 == page)
             .then(|| self.data_recorder.as_deref().map_or(0, |r| r.read(cycle)))
     }
 
-    /// Mapper 371's `$51xx` write: D0 to the tape.
+    /// The board-wired tape's `$51xx` write: D0 (or D2 on 257's large board) to the tape.
     pub fn board_tape_write(&mut self, value: u8, cycle: i64) {
-        if self.data_recorder_wiring == Some(TapeWiring::Pec586Board) {
+        if self.tape_on_board() {
             if let Some(recorder) = self.data_recorder.as_deref_mut() {
                 recorder.write(value, cycle);
             }
@@ -1436,7 +1450,7 @@ impl InputPorts {
         };
         let keyboard = serial
             | match port {
-                0 if self.data_recorder_wiring != Some(TapeWiring::Pec586Board) => self
+                0 if !self.tape_on_board() => self
                     .data_recorder
                     .as_deref()
                     .map_or(0, |recorder| recorder.read(cycle)),
@@ -1502,11 +1516,8 @@ impl InputPorts {
         if let Some(keyboard) = self.family_keyboard.as_deref_mut() {
             keyboard.write(value);
         }
-        if let Some(recorder) = self
-            .data_recorder
-            .as_deref_mut()
-            .filter(|_| self.data_recorder_wiring != Some(TapeWiring::Pec586Board))
-        {
+        let on_board = self.tape_on_board();
+        if let Some(recorder) = self.data_recorder.as_deref_mut().filter(|_| !on_board) {
             recorder.write(value, cycle);
         }
         if let Some(keyboard) = self.subor_keyboard.as_deref_mut() {

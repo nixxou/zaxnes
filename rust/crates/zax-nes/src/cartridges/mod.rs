@@ -1024,8 +1024,10 @@ const fn watches_ppu_reads(mapper: i32) -> bool {
             | 497
             // NES20DB step 8: 800 finds its lines from the nametable fetches (`Flame800`).
             | 800
-            // NES20DB step 8: 371 keeps the last nametable address for its 1 bpp mode.
+            // NES20DB step 8: 371 and 257 keep the last nametable address (or the A13 latch)
+            // for their 1 bpp modes.
             | 371
+            | 257
             // NES20DB step 8: 468's chips (MMC3, MMC2/4 latches) and Nanjing's A13 latch.
             | 468
     ) || mmc3_p_board(mapper) || nrs_mmc3_board(mapper)
@@ -2809,8 +2811,8 @@ mod tests {
             // fetches the sweep does not make, 497 only once a game sets its register's D1.
             // NES20DB step 8: 800's line detection (`Flame800`) moves on every fetch.
             800,
-            // NES20DB step 8: 371's last nametable address.
-            371,
+            // NES20DB step 8: 371's and 257's last nametable address.
+            371, 257,
             // MAPPERS-P: 471 (an IRQ on every A12 rise), 442 (the 1 bpp latch of PPU A0/A9 on
             // A13's rise), 359 and 540 (A12 IRQ) in `IrqP`; 362 and 398 (the fetched CHR window)
             // in `VrcP`.
