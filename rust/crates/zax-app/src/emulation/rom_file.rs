@@ -254,7 +254,7 @@ pub fn read_content(path: &Path) -> Result<GameContent, String> {
                 return read_archive(path, Archive::seven_zip(Cursor::new(image))?, None);
             }
             RomData {
-                image,
+                image: bit79_image(image),
                 name: file_name(path),
             }
         }
@@ -288,9 +288,20 @@ fn package(kind: &str, bytes: Vec<u8>, name: String, beside: &Path) -> Result<Ro
                 .and_then(|kanji| zax_nes::rom::package_fns(&bytes, &kanji))
                 .unwrap_or(bytes)
         }
-        _ => bytes,
+        _ => bit79_image(bytes),
     };
     Ok(RomData { image, name })
+}
+
+/// NES20DB lot 10b: the Bit-79's BIOS (`BIT79.BIN`, a bare 20 KiB file) under the header the core
+/// runs the machine from; any other file as it is.
+fn bit79_image(bytes: Vec<u8>) -> Vec<u8> {
+    if bytes.len() == 20 * 1024 && !bytes.starts_with(b"NES\x1A") {
+        if let Ok(image) = zax_nes::rom::package_bit79(&bytes) {
+            return image;
+        }
+    }
+    bytes
 }
 
 /// The Famicom Network System adapter's kanji ROM, which the player supplies (NES20DB step 6).

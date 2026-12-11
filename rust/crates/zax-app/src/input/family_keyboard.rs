@@ -411,6 +411,7 @@ pub fn keys_down_of(kind: TypingKeyboard, keyboard: &dyn KeyboardDevice) -> u128
             .fold(0, |down, (_, code)| down | (1u128 << code)),
         TypingKeyboard::Family => keys_down(keyboard),
         TypingKeyboard::Pec586 => serial_keys_down(&PEC586_ROWS, keyboard),
+        TypingKeyboard::Bit79 => serial_keys_down(&BIT79_ROWS, keyboard),
         TypingKeyboard::Yuxing => serial_keys_down(&YUXING_ROWS, keyboard),
         TypingKeyboard::Subor => Key::ALL
             .iter()

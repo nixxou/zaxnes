@@ -25,6 +25,8 @@ pub enum TypingKeyboard {
     Um6578,
     /// Lot MAPPERS-R: a Yuxing computer's keyboard (mapper 169), a 14 x 8 matrix the board reads.
     Yuxing,
+    /// NES20DB lot 10b: the Bit-79's own keyboard, 10 rows read serially on `$4016` D1.
+    Bit79,
 }
 
 impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
@@ -79,6 +81,10 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
     /// The lines of the game's tape player.
     fn tape_wiring(&self) -> Option<zax_nes::input::TapeWiring> {
         use zax_nes::input::TapeWiring;
+        // NES20DB lot 10b: the Bit-79's tape port is the machine's own.
+        if self.is_bit79() {
+            return Some(TapeWiring::Bit79);
+        }
         match self.keyboard_expansion()? {
             Expansion::FamilyKeyboard | Expansion::DataRecorder => Some(TapeWiring::Family),
             Expansion::Pec586Keyboard if self.board_tape_wiring().is_some() => {
@@ -113,6 +119,9 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         if self.is_sb2000() {
             return Some(TypingKeyboard::Um6578);
         }
+        if self.is_bit79() {
+            return Some(TypingKeyboard::Bit79);
+        }
         match self.keyboard_expansion()? {
             Expansion::FamilyKeyboard => Some(TypingKeyboard::Family),
             Expansion::SuborKeyboard | Expansion::SuborMouse3x8 | Expansion::SuborMouse24 => {
@@ -122,6 +131,14 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             Expansion::Um6578Keyboard => Some(TypingKeyboard::Um6578),
             _ => None,
         }
+    }
+
+    /// Whether the game in play is the Bit-79 computer (NES20DB lot 10b).
+    fn is_bit79(&self) -> bool {
+        self.session
+            .as_ref()
+            .and_then(|session| session.core().zaxnes())
+            .is_some_and(zax_nes::NesCore::is_bit79)
     }
 
     /// Whether the game in play is Subor's SB-2000 (mapper 602).
@@ -195,6 +212,24 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         else {
             return;
         };
+        // NES20DB lot 10b: what the Bit-79 printed goes on at the end of the machine's
+        // `printer.txt`, as the reference offers to save it.
+        if let Some(printed) = core.take_bit79_printer().filter(|bytes| !bytes.is_empty()) {
+            use std::io::Write;
+            let folder = self
+                .paths
+                .root
+                .join(crate::systems::SYSTEMS_FOLDER)
+                .join(crate::systems::BIT79);
+            let _ = std::fs::create_dir_all(&folder);
+            if let Ok(mut file) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(folder.join("printer.txt"))
+            {
+                let _ = file.write_all(&printed);
+            }
+        }
         core.plug_keyboard_devices(kind == Some(TypingKeyboard::Family), recorder);
         core.set_um6578_ps2(ps2);
         if kind == Some(TypingKeyboard::Um6578) {
@@ -206,14 +241,15 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         let ports = core.input_ports_mut();
         ports.set_subor_keyboard(kind == Some(TypingKeyboard::Subor));
         ports.set_subor_mouse(mouse);
-        ports.set_serial_keyboard(
-            (kind == Some(TypingKeyboard::Pec586))
-                .then_some(zax_nes::input::SerialKeyboardKind::Pec586),
-        );
+        ports.set_serial_keyboard(match kind {
+            Some(TypingKeyboard::Pec586) => Some(zax_nes::input::SerialKeyboardKind::Pec586),
+            Some(TypingKeyboard::Bit79) => Some(zax_nes::input::SerialKeyboardKind::Bit79),
+            _ => None,
+        });
         match kind {
             Some(TypingKeyboard::Family) => ports.set_family_keys(keys),
             Some(TypingKeyboard::Subor) => ports.set_subor_keys(keys),
-            Some(TypingKeyboard::Pec586) => ports.set_serial_keys(keys),
+            Some(TypingKeyboard::Pec586 | TypingKeyboard::Bit79) => ports.set_serial_keys(keys),
             Some(TypingKeyboard::Um6578 | TypingKeyboard::Yuxing) | None => {}
         }
     }

@@ -3058,6 +3058,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("assign.keyboard.family", "Clavier Family BASIC"),
     ("assign.keyboard.subor", "Clavier Subor"),
     ("assign.keyboard.pec586", "Clavier PEC-586"),
+    ("assign.keyboard.bit79", "Clavier Bit-79"),
     ("assign.keyboard.um6578", "Clavier PS/2 UM6578"),
     ("assign.keyboard.yuxing", "Clavier d'ordinateur Yuxing"),
     ("controls.from_archive", "(de l'archive)"),

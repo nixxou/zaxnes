@@ -95,7 +95,7 @@ pub const FNS: &str = "fns";
 pub const FAMILY_BASIC: &str = "family-basic";
 /// The Dongda PEC-586.
 pub const PEC586: &str = "pec586";
-/// The Bit-79 (its tapes; the machine itself is not emulated yet).
+/// The Bit-79 (NES20DB lot 10b): its BIOS boots BASIC; its tapes.
 pub const BIT79: &str = "bit79";
 /// Subor's SB-2000.
 pub const SB2000: &str = "sb2000";
@@ -161,6 +161,19 @@ pub const MACHINES: &[Machine] = &[
         media: &[Media::Bios, Media::Tapes],
         bios: &[],
         boots_alone: false,
+    },
+    Machine {
+        id: BIT79,
+        name: "Bit Corp Bit-79",
+        media: &[Media::Bios, Media::Tapes],
+        bios: &[KnownBios {
+            label: "Bit-79 BIOS (BASIC and font)",
+            file: "BIT79.BIN",
+            size: 20_480,
+            data_crc: Some(0x3756_8BAF),
+            data_md5: Some("7b64cbc96d768af3d36bbe6a0f0d7256"),
+        }],
+        boots_alone: true,
     },
     Machine {
         id: SB2000,
