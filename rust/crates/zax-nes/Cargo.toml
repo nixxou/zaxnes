@@ -226,6 +226,20 @@ default = [
     "board-270",
     "board-407",
     "board-408",
+    "board-458",
+    "board-460",
+    "board-467",
+    "board-472",
+    "board-473",
+    "board-474",
+    "board-475",
+    "board-478",
+    "board-479",
+    "board-480",
+    "board-484",
+    "board-490",
+    "board-503",
+    "board-504",
     "board-321",
     "board-364",
     "board-367",
@@ -522,6 +536,20 @@ board-427 = ["board-256"]
 board-270 = ["board-256"]
 board-407 = ["board-256"]
 board-408 = ["board-256"]
+board-458 = ["board-nrs-mmc3"]
+board-460 = ["board-nrs-mmc3"]
+board-467 = ["board-nrs-mmc3"]
+board-472 = ["board-nrs-mmc3"]
+board-473 = ["board-nrs-mmc3"]
+board-474 = ["board-nrs-mmc3"]
+board-475 = ["board-nrs-mmc3"]
+board-478 = ["board-nrs-mmc3"]
+board-479 = ["board-nrs-mmc3"]
+board-480 = ["board-nrs-mmc3"]
+board-484 = ["board-nrs-mmc3"]
+board-490 = ["board-nrs-mmc3"]
+board-503 = ["board-nrs-mmc3"]
+board-504 = ["board-nrs-mmc3"]
 board-321 = ["board-nrs-mmc3"]
 board-364 = ["board-nrs-mmc3"]
 board-367 = ["board-nrs-mmc3"]

@@ -1127,7 +1127,34 @@ const fn watches_ppu_bus_without_read(mapper: i32) -> bool {
 /// Lot NES20DB step 8's NintendulatorNRS MMC3 multicarts (`mappers::NrsMmc3`), in both PPU-bus
 /// lists for the same reason as [`mmc3_p_board`].
 const fn nrs_mmc3_board(mapper: i32) -> bool {
-    matches!(mapper, 321 | 364 | 367 | 373 | 376 | 383 | 391 | 392 | 430 | 441 | 443 | 444)
+    matches!(
+        mapper,
+        321 | 364
+            | 367
+            | 373
+            | 376
+            | 383
+            | 391
+            | 392
+            | 430
+            | 441
+            | 443
+            | 444
+            | 458
+            | 460
+            | 467
+            | 472
+            | 473
+            | 474
+            | 475
+            | 478
+            | 479
+            | 480
+            | 484
+            | 490
+            | 503
+            | 504
+    )
 }
 
 const fn mmc3_p_board(mapper: i32) -> bool {
@@ -2681,7 +2708,8 @@ mod tests {
             // NES20DB step 8: 523 runs the FK23C.
             523,
             // NES20DB step 8: the NintendulatorNRS MMC3 multicarts (`NrsMmc3`).
-            321, 364, 367, 373, 376, 383, 391, 392, 430, 441, 443, 444,
+            321, 364, 367, 373, 376, 383, 391, 392, 430, 441, 443, 444, 458, 460, 467, 472, 473,
+            474, 475, 478, 479, 480, 484, 490, 503, 504,
             // MAPPERS-P: 471 (an IRQ on every A12 rise), 442 (the 1 bpp latch of PPU A0/A9 on
             // A13's rise), 359 and 540 (A12 IRQ) in `IrqP`; 362 and 398 (the fetched CHR window)
             // in `VrcP`.

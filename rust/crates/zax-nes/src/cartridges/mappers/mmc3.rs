@@ -756,6 +756,19 @@ impl<
         self.bank[index & 0x07]
     }
 
+    /// Overwrites `$8000` or a bank register, for the NintendulatorNRS multicarts that reach into
+    /// the chip (`MMC3::index &= 0x3F`, `MMC3::reg[6] = val`). The caller recomputes the windows.
+    #[cfg(feature = "board-nrs-mmc3")]
+    pub(crate) fn set_select(&mut self, value: u8) {
+        self.select = value;
+    }
+
+    /// See [`Mmc3::set_select`].
+    #[cfg(feature = "board-nrs-mmc3")]
+    pub(crate) fn set_bank_register(&mut self, index: usize, value: u8) {
+        self.bank[index & 0x07] = value;
+    }
+
     /// Forces the **revision A** scanline counter, for a board that holds this chip and whose
     /// own page states the rule (MF-UNL-2 step 3).
     ///

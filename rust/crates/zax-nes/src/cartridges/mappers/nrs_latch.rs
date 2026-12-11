@@ -142,7 +142,7 @@ impl NrsLatch {
 
     fn ob4(&mut self, slot: u16) {
         self.state.open |= 1 << slot;
-        if slot >= 6 && slot < 8 {
+        if (6..8).contains(&slot) {
             self.state.rom_6000 = None;
         }
     }
@@ -1136,8 +1136,9 @@ impl NrsLatch {
                 self.reg[usize::from((address >> 11) & 1)] = address.to_le_bytes()[0];
                 true
             }
-            // `mapper470.cpp` and `mapper485.cpp` `writeOuterBank`: `$5000-$5FFF`.
-            470 | 485 if (0x5000..=0x5FFF).contains(&address) => {
+            // `mapper470.cpp` and `mapper485.cpp` `writeOuterBank`, `mapper623.cpp` `writeReg`:
+            // `$5000-$5FFF`.
+            470 | 485 | 623 if (0x5000..=0x5FFF).contains(&address) => {
                 self.reg[0] = value;
                 true
             }
@@ -1160,11 +1161,6 @@ impl NrsLatch {
                 if self.reg[0] & 0x20 == 0 {
                     self.reg[0] = value;
                 }
-                true
-            }
-            // `mapper623.cpp` `writeReg`: `$5000-$5FFF`.
-            623 if (0x5000..=0x5FFF).contains(&address) => {
-                self.reg[0] = value;
                 true
             }
             // `mapper493.cpp` and `mapper607.cpp`: `$6000-$7FFF`.
