@@ -502,7 +502,9 @@ impl Mapper for DecodeBoard {
         feature = "board-234",
         feature = "board-188",
         feature = "board-fine-rom",
-        feature = "board-multi-p"
+        feature = "board-multi-p",
+        feature = "board-nrs-latch",
+        feature = "board-nrs-mmc1"
     ))]
     #[inline(never)]
     fn cpu_read_override(&mut self, memory: &CartridgeMemory, address: u16) -> Option<Option<u8>> {
@@ -513,7 +515,9 @@ impl Mapper for DecodeBoard {
         feature = "board-234",
         feature = "board-188",
         feature = "board-fine-rom",
-        feature = "board-multi-p"
+        feature = "board-multi-p",
+        feature = "board-nrs-latch",
+        feature = "board-nrs-mmc1"
     ))]
     fn cpu_peek_override(&self, memory: &CartridgeMemory, address: u16) -> Option<Option<u8>> {
         inner!(self, b => b.cpu_peek_override(memory, address))

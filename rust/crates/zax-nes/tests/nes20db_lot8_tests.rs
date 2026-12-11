@@ -1643,3 +1643,11 @@ fn nes20db_383_latches_a16_on_reads() {
     core.cartridge_mut().unwrap().try_cpu_read(0x8000);
     assert_eq!([8, 9, 14, 15], core.prg_windows());
 }
+
+/// `mapper439.cpp` `readPad`: `$6000-$7FFF` reads the DIP switches (all off).
+#[cfg(feature = "board-439")]
+#[test]
+fn nes20db_439_reads_the_dip_switches_at_6000() {
+    let mut core = MapperRom::new(439).prg(16).chr(64).load();
+    assert_eq!(Some(0), core.cartridge_mut().unwrap().try_cpu_read(0x6000));
+}
