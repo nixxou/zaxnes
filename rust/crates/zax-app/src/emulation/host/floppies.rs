@@ -34,6 +34,8 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             Some(crate::systems::SB2000)
         } else if core.has_yuxing_keyboard() {
             Some(crate::systems::YUXING)
+        } else if core.is_subor_card() {
+            Some(crate::systems::SB97)
         } else {
             None
         }
@@ -53,6 +55,8 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             folder_in(&self.paths.root, crate::systems::SB2000, Media::Floppies)
         } else if core.is_some_and(zax_nes::NesCore::has_yuxing_keyboard) {
             folder_in(&self.paths.root, crate::systems::YUXING, Media::Floppies)
+        } else if core.is_some_and(zax_nes::NesCore::is_subor_card) {
+            folder_in(&self.paths.root, crate::systems::SB97, Media::Floppies)
         } else {
             self.paths.root.join(crate::systems::SYSTEMS_FOLDER)
         }

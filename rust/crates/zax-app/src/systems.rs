@@ -101,6 +101,8 @@ pub const BIT79: &str = "bit79";
 pub const SB2000: &str = "sb2000";
 /// The Yuxing computers.
 pub const YUXING: &str = "yuxing";
+/// Subor's SB-97: the learning card of mapper 518 with the computer's floppy drive.
+pub const SB97: &str = "sb97";
 
 /// The machines, whose folders are created at start-up. Digests only from real dumps
 /// (`docs/progress/SYSTEMS.md`).
@@ -168,6 +170,19 @@ pub const MACHINES: &[Machine] = &[
             size: 524_304,
             data_crc: Some(0x8D16_78BC),
             data_md5: Some("7a267b0b91860ca1b3f1cbbb7a9cdc3e"),
+        }],
+        boots_alone: true,
+    },
+    Machine {
+        id: SB97,
+        name: "Subor SB-97",
+        media: &[Media::Bios, Media::Floppies],
+        bios: &[KnownBios {
+            label: "Learning card V5.0 (SB-96, SB-97)",
+            file: "SB-97 V5.0.nes",
+            size: 1_048_592,
+            data_crc: Some(0x40A4_C574),
+            data_md5: Some("eadeb80892f04329374e26eb92df8821"),
         }],
         boots_alone: true,
     },
