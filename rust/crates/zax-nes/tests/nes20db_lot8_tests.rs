@@ -498,3 +498,170 @@ fn nes20db_590_bus_conflicts() {
     core.mapper_write(0xE000, 0x0A);
     assert_eq!([20, 21, 22, 23], core.prg_windows());
 }
+
+/// `mapper591.cpp`.
+#[cfg(feature = "board-591")]
+#[test]
+fn nes20db_591_modes() {
+    let mut core = MapperRom::new(591).prg(64).chr(64).load();
+    core.mapper_write(0x800C, 0);
+    assert_eq!([12, 13, 14, 15], core.prg_windows());
+    assert_eq!(V, core.mirroring());
+}
+
+/// `mapper592.cpp`: submapper 1 has 32 KiB banks.
+#[cfg(feature = "board-592")]
+#[test]
+fn nes20db_592_submappers() {
+    let mut core = MapperRom::new(592).prg(64).chr(64).submapper(1).prg_bank_all_ones(0).load();
+    core.mapper_write(0x8000, 0x02);
+    assert_eq!([8, 9, 10, 11], core.prg_windows());
+    let mut other = MapperRom::new(592).prg(64).chr(64).prg_bank_all_ones(0).load();
+    other.mapper_write(0x8000, 0x0A);
+    assert_eq!([20, 21, 20, 21], other.prg_windows());
+    assert_eq!(H, other.mirroring());
+}
+
+/// `mapper599.cpp`: the address locks once a write has A14 set.
+#[cfg(feature = "board-599")]
+#[test]
+fn nes20db_599_locks_on_a14() {
+    let mut core = MapperRom::new(599).prg(32).chr(0).load();
+    core.mapper_write(0xC08C, 0);
+    let before = core.prg_windows();
+    core.mapper_write(0x8000, 0);
+    assert_eq!(before, core.prg_windows());
+}
+
+/// `mapper606.cpp`: `$6000` the outer bank until its D4.
+#[cfg(feature = "board-606")]
+#[test]
+fn nes20db_606_outer_bank() {
+    let mut core = MapperRom::new(606).prg(64).chr(0).load();
+    core.mapper_write(0x6000, 0x40);
+    core.mapper_write(0x8000, 0x03);
+    assert_eq!([22, 23, 30, 31], core.prg_windows());
+}
+
+/// `mapper607.cpp`: `$6000` the mode and bank.
+#[cfg(feature = "board-607")]
+#[test]
+fn nes20db_607_modes() {
+    let mut core = MapperRom::new(607).prg(64).chr(0).load();
+    core.mapper_write(0x6000, 0x31);
+    core.mapper_write(0x8000, 0x02);
+    assert_eq!([20, 21, 30, 31], core.prg_windows());
+    assert_eq!(H, core.mirroring());
+}
+
+/// `mapper608.cpp`: the address from `$FF08-$FF0F` only.
+#[cfg(feature = "board-608")]
+#[test]
+fn nes20db_608_address_window() {
+    let mut core = MapperRom::new(608).prg(64).chr(0).load();
+    core.mapper_write(0x8009, 0x01);
+    assert_eq!([2, 3, 14, 15], core.prg_windows());
+    core.mapper_write(0xFF09, 0x01);
+    assert_eq!([18, 19, 30, 31], core.prg_windows());
+}
+
+/// `mapper610.cpp`: `$5000` until its D5.
+#[cfg(feature = "board-610")]
+#[test]
+fn nes20db_610_register() {
+    let mut core = MapperRom::new(610).prg(64).chr(64).load();
+    core.mapper_write(0x5000, 0x12);
+    assert_eq!([8, 9, 8, 9], core.prg_windows());
+}
+
+/// `mapper611.cpp`.
+#[cfg(feature = "board-611")]
+#[test]
+fn nes20db_611_modes() {
+    let mut core = MapperRom::new(611).prg(64).chr(64).load();
+    core.mapper_write(0x801C, 0);
+    assert_eq!([12, 13, 14, 15], core.prg_windows());
+}
+
+/// `mapper612.cpp`: RESET moves to the next game.
+#[cfg(feature = "board-612")]
+#[test]
+fn nes20db_612_reset_switches() {
+    let mut core = MapperRom::new(612).prg(64).chr(0).load();
+    assert_eq!([0, 1, 14, 15], core.prg_windows());
+    core.soft_reset();
+    assert_eq!([16, 17, 30, 31], core.prg_windows());
+}
+
+/// `mapper619.cpp`.
+#[cfg(feature = "board-619")]
+#[test]
+fn nes20db_619_modes() {
+    let mut core = MapperRom::new(619).prg(64).chr(64).load();
+    core.mapper_write(0x9080, 0);
+    assert_eq!([4, 5, 4, 5], core.prg_windows());
+}
+
+/// `mapper622.cpp`.
+#[cfg(feature = "board-622")]
+#[test]
+fn nes20db_622_modes() {
+    let mut core = MapperRom::new(622).prg(64).chr(128).load();
+    core.mapper_write(0x8013, 0);
+    assert_eq!([4, 5, 6, 7], core.prg_windows());
+}
+
+/// `mapper623.cpp`.
+#[cfg(feature = "board-623")]
+#[test]
+fn nes20db_623_modes() {
+    let mut core = MapperRom::new(623).prg(32).chr(0).load();
+    core.mapper_write(0x5000, 0x08);
+    core.mapper_write(0x8000, 0x03);
+    assert_eq!([6, 7, 30, 31], core.prg_windows());
+}
+
+/// `mapper624.cpp`.
+#[cfg(feature = "board-624")]
+#[test]
+fn nes20db_624_modes() {
+    let mut core = MapperRom::new(624).prg(64).chr(64).load();
+    core.mapper_write(0x8003, 0);
+    assert_eq!([2, 3, 2, 3], core.prg_windows());
+}
+
+/// `mapper625.cpp`.
+#[cfg(feature = "board-625")]
+#[test]
+fn nes20db_625_modes() {
+    let mut core = MapperRom::new(625).prg(128).chr(0).load();
+    core.mapper_write(0x8000, 0x22);
+    assert_eq!([4, 5, 4, 5], core.prg_windows());
+}
+
+/// `mapper626.cpp`.
+#[cfg(feature = "board-626")]
+#[test]
+fn nes20db_626_modes() {
+    let mut core = MapperRom::new(626).prg(64).chr(0).load();
+    core.mapper_write(0x8203, 0);
+    assert_eq!([12, 13, 14, 15], core.prg_windows());
+}
+
+/// `mapper627.cpp`.
+#[cfg(feature = "board-627")]
+#[test]
+fn nes20db_627_modes() {
+    let mut core = MapperRom::new(627).prg(64).chr(256).load();
+    core.mapper_write(0x8008, 0);
+    assert_eq!([4, 5, 4, 5], core.prg_windows());
+}
+
+/// `mapper628.cpp`.
+#[cfg(feature = "board-628")]
+#[test]
+fn nes20db_628_modes() {
+    let mut core = MapperRom::new(628).prg(64).chr(64).load();
+    core.mapper_write(0x8008, 0);
+    assert_eq!([4, 5, 14, 15], core.prg_windows());
+}

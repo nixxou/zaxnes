@@ -768,6 +768,235 @@ impl NrsLatch {
                 self.chr8(d);
                 self.mirror(self.header_mirroring);
             }
+            // `mapper591.cpp`.
+            591 => {
+                if a & 0xC == 0xC {
+                    self.prg32(a >> 2);
+                } else {
+                    self.prg16(0x8, a >> 1);
+                    self.prg16(0xC, a >> 1);
+                }
+                self.chr8(a);
+                self.mirror_hv(a & 0x08 == 0);
+            }
+            // `mapper592.cpp`: J-2035 (submapper 1) 32 KiB banks, J-2054 16 KiB ones.
+            592 => {
+                if sub == 1 {
+                    self.prg32(d);
+                } else {
+                    self.prg16(0x8, d);
+                    self.prg16(0xC, d);
+                }
+                self.chr8(d);
+                self.mirror_hv(d & 0x08 != 0);
+            }
+            // `mapper599.cpp`.
+            599 => {
+                let big = self.prg_len >= 512 * 1024;
+                let (and, or) = match (a & 0x400 != 0, big) {
+                    (true, true) => (0x07, 0x20),
+                    (false, true) => (0x1F, 0x00),
+                    (true, false) => (0x07, 0x10),
+                    (false, false) => (0x0F, 0x00),
+                };
+                let bank = or | ((a >> 2) & and);
+                if a & 0x080 != 0 {
+                    if a & 0x001 != 0 {
+                        self.prg32(bank >> 1);
+                    } else {
+                        self.prg16(0x8, bank);
+                        self.prg16(0xC, bank);
+                    }
+                } else {
+                    self.prg16(0x8, bank);
+                    self.prg16(0xC, or);
+                }
+                if a & 0x600 == 0x200 && self.dip & 1 != 0 {
+                    self.open_all();
+                }
+                if a & 0x400 != 0 {
+                    self.chr8(((a >> 6) & !0x03) | (d & 0x03));
+                } else {
+                    self.chr8(0);
+                }
+                self.mirror_hv(a & 0x02 != 0);
+            }
+            // `mapper603.cpp`.
+            603 => {
+                self.prg16(0x8, a >> 2);
+                self.prg16(0xC, a >> 2);
+                self.chr8(a);
+                self.mirror(self.header_mirroring);
+            }
+            // `mapper606.cpp`: `reg[0]` at `$6000-$7FFF`, locked by its D4.
+            606 => {
+                let reg = r[0];
+                self.chr8(0);
+                if reg & 0x80 != 0 {
+                    self.prg32((d & 0x03) | ((reg >> 4) & 0x04) | ((reg >> 2) & 0x8));
+                    self.mirror_s(d & 0x10 != 0);
+                } else {
+                    let outer = ((reg >> 3) & 0x08) | ((reg >> 1) & 0x10);
+                    self.prg16(0x8, (d & 0x07) | outer);
+                    self.prg16(0xC, 0x07 | outer);
+                    self.mirror_hv(d & 0x10 != 0);
+                }
+            }
+            // `mapper607.cpp`: `reg[0]` at `$6000-$7FFF`.
+            607 => {
+                let reg = r[0];
+                self.chr8(0);
+                if reg & 0x0C != 0 {
+                    self.open_all();
+                } else if reg & 0x10 != 0 {
+                    self.prg16(0x8, ((reg << 3) & !0x07) | (d & 0x07));
+                    self.prg16(0xC, ((reg << 3) & !0x07) | 0x07);
+                } else {
+                    self.prg32(((reg << 3) & 0x04) | ((d >> 1) & 0x03));
+                }
+                self.mirror_hv(reg & 0x20 != 0);
+            }
+            // `mapper608.cpp`.
+            608 => {
+                self.prg16(0x8, (a << 3) | (d & 0x07));
+                self.prg16(0xC, (a << 3) | 0x07);
+                self.chr8(0);
+                self.mirror_hv(a & 0x04 == 0);
+            }
+            // `mapper610.cpp`: `reg[0]` at `$5000-$5FFF`, locked by its D5.
+            610 => {
+                let reg = r[0];
+                if reg & 0x10 != 0 {
+                    self.prg16(0x8, reg << 1);
+                    self.prg16(0xC, reg << 1);
+                } else {
+                    self.prg32(reg);
+                }
+                self.chr8((reg << 2) | (d & 0x03));
+                self.mirror_hv(reg & 0x08 != 0);
+            }
+            // `mapper611.cpp`.
+            611 => {
+                if a & 0xC == 0xC {
+                    self.prg32(a >> 3);
+                } else {
+                    self.prg16(0x8, a >> 2);
+                    self.prg16(0xC, a >> 2);
+                }
+                self.chr8(((a >> 1) & 4) | (a & 3));
+                self.mirror(self.header_mirroring);
+            }
+            // `mapper612.cpp`: `reg[0]` counts the resets.
+            612 => {
+                self.prg16(0x8, (r[0] << 3) | (d & 0x07));
+                self.prg16(0xC, (r[0] << 3) | 0x07);
+                self.chr8(0);
+                self.mirror(self.header_mirroring);
+            }
+            // `mapper619.cpp`.
+            619 => {
+                if a & 0x1000 != 0 {
+                    self.prg16(0x8, a >> 6);
+                    self.prg16(0xC, a >> 6);
+                } else {
+                    self.prg32(a >> 7);
+                }
+                self.chr8(a);
+                self.mirror_hv(a & 0x2000 != 0);
+            }
+            // `mapper622.cpp`.
+            622 => {
+                let game = ((a >> 2) & 0x08) | (a & 0x07);
+                if a & 0x10 != 0 {
+                    self.prg32(game >> 1);
+                } else {
+                    self.prg16(0x8, game);
+                    self.prg16(0xC, game);
+                }
+                self.chr8(game);
+                self.mirror_hv(a & 0x08 != 0);
+            }
+            // `mapper623.cpp`: `reg[0]` at `$5000-$5FFF`.
+            623 => {
+                if r[0] & 0x08 != 0 {
+                    self.prg16(0x8, d & 0x0F);
+                    self.prg16(0xC, 0x08 | 0x07);
+                } else {
+                    self.prg32(d >> 1);
+                }
+                self.chr8(0);
+                self.mirror(self.header_mirroring);
+            }
+            // `mapper624.cpp`.
+            624 => {
+                if a & 0x01 != 0 {
+                    self.prg16(0x8, a >> 1);
+                    self.prg16(0xC, a >> 1);
+                } else {
+                    self.prg32(a >> 2);
+                }
+                self.chr8(a >> 1);
+                self.mirror_hv(a & 0x10 == 0);
+                if a & 0x020 != 0 {
+                    self.state.pad = Pad::LowNibble;
+                }
+            }
+            // `mapper625.cpp`: the UNROM game is put at the end.
+            625 => {
+                let mut prg = ((d >> 1) & 0x40) | ((a << 5) & 0x20) | (d & 0x1F);
+                if prg & 0x40 != 0 {
+                    prg ^= 0x20;
+                }
+                if a & 0x08 != 0 {
+                    self.prg16(0x8, prg);
+                    self.prg16(0xC, prg | 7);
+                } else if d & 0x20 != 0 {
+                    self.prg16(0x8, prg);
+                    self.prg16(0xC, prg);
+                } else {
+                    self.prg32(prg >> 1);
+                }
+                self.chr8(0);
+                self.mirror_hv(d & 0x40 == 0);
+            }
+            // `mapper626.cpp`.
+            626 => {
+                if a & 0x200 != 0 {
+                    self.prg32(a);
+                } else {
+                    self.prg16(0x8, (a << 1) | ((a >> 8) & 1));
+                    self.prg16(0xC, (a << 1) | ((a >> 8) & 1));
+                }
+                self.chr8(0);
+                self.mirror_hv(a & 0x80 != 0);
+            }
+            // `mapper627.cpp`.
+            627 => {
+                if a & 0x40 != 0 {
+                    self.prg32(a >> 3);
+                } else {
+                    self.prg16(0x8, a >> 2);
+                    self.prg16(0xC, a >> 2);
+                }
+                self.chr8(((a >> 1) & 0x1C) | (a & 0x03));
+                self.mirror_hv(a & 0x80 != 0);
+            }
+            // `mapper628.cpp`.
+            628 => {
+                if a & 0x200 != 0 {
+                    if a & 0x001 != 0 {
+                        self.prg16(0x8, a >> 2);
+                        self.prg16(0xC, a >> 2);
+                    } else {
+                        self.prg32(a >> 3);
+                    }
+                } else {
+                    self.prg16(0x8, a >> 2);
+                    self.prg16(0xC, (a >> 2) | 7);
+                }
+                self.chr8(((a >> 5) & 0x03) | ((a >> 6) & 0x04));
+                self.mirror_hv(a & 0x02 != 0);
+            }
             _ => {}
         }
     }
@@ -843,8 +1072,29 @@ impl NrsLatch {
                 self.data = value;
                 return;
             }
+            // `mapper599.cpp` `trapLatchWrite`: the address until it has A14 set.
+            599 => {
+                if self.addr & 0x4000 == 0 {
+                    self.addr = address;
+                }
+                self.data = value;
+                return;
+            }
+            // `mapper608.cpp` `trapLatchWrite`: the address from `$FF08-$FF0F` only.
+            608 => {
+                if (0xFF08..=0xFF0F).contains(&address) {
+                    self.addr = address & 0x0FFF;
+                }
+                self.data = value;
+                return;
+            }
+            // `mapper625.cpp` `trapLatchWrite`: the UNROM mode keeps the address, ROM wins D0-D2.
+            625 if self.addr & 0x08 != 0 => {
+                address = self.addr;
+                value = (self.data & !0x07) | (self.rom_at(memory, address) & 0x07);
+            }
             // `Latch::busConflictAND`.
-            378 | 493 | 590 => {
+            378 | 493 | 590 | 592 => {
                 value &= self.rom_at(memory, address);
             }
             // `mapper439.cpp` `writeLatch`: the data under `$7001`'s mask, the address kept.
@@ -898,8 +1148,27 @@ impl NrsLatch {
                 }
                 true
             }
-            // `mapper493.cpp` `writeOuterBank`: `$6000-$7FFF`.
-            493 if (0x6000..=0x7FFF).contains(&address) => {
+            // `mapper606.cpp` `writeReg`: `$6000-$7FFF`, locked by its D4.
+            606 if (0x6000..=0x7FFF).contains(&address) => {
+                if self.reg[0] & 0x10 == 0 {
+                    self.reg[0] = value;
+                }
+                true
+            }
+            // `mapper610.cpp` `writeReg`: `$5000-$5FFF`, locked by its D5.
+            610 if (0x5000..=0x5FFF).contains(&address) => {
+                if self.reg[0] & 0x20 == 0 {
+                    self.reg[0] = value;
+                }
+                true
+            }
+            // `mapper623.cpp` `writeReg`: `$5000-$5FFF`.
+            623 if (0x5000..=0x5FFF).contains(&address) => {
+                self.reg[0] = value;
+                true
+            }
+            // `mapper493.cpp` and `mapper607.cpp`: `$6000-$7FFF`.
+            493 | 607 if (0x6000..=0x7FFF).contains(&address) => {
                 self.reg[0] = value;
                 true
             }
@@ -952,6 +1221,11 @@ impl Mapper for NrsLatch {
 
     /// `mapper280.cpp` `reset`: past 512 KiB, RESET flips PRG A19's latch bit and keeps the rest.
     fn soft_reset(&mut self, memory: &mut CartridgeMemory) {
+        // `mapper612.cpp` `reset`: RESET moves to the next game.
+        if self.mapper == 612 {
+            self.reg[0] = self.reg[0].wrapping_add(1);
+            self.apply(memory);
+        }
         // `mapper466.cpp` `reset`: the registers cleared, the latch kept.
         if self.mapper == 466 {
             self.reg = [0; 4];
@@ -1034,6 +1308,6 @@ impl Mapper for NrsLatch {
 impl NrsLatch {
     /// Whether `$6000-$7FFF` is one of the kind's read handlers rather than work RAM.
     fn reads_low_6000(&self) -> bool {
-        matches!(self.mapper, 439 | 493)
+        matches!(self.mapper, 439 | 493 | 606 | 607)
     }
 }
