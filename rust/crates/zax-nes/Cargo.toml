@@ -226,6 +226,7 @@ default = [
     "board-270",
     "board-407",
     "board-408",
+    "board-549",
     "board-535",
     "board-548",
     "board-613",
@@ -596,6 +597,7 @@ board-427 = ["board-256"]
 board-270 = ["board-256"]
 board-407 = ["board-256"]
 board-408 = ["board-256"]
+board-549 = ["board-nrs-latch"]
 board-535 = ["board-nrs-simple"]
 board-548 = ["board-nrs-simple"]
 board-613 = ["board-nrs-mmc3", "board-nrs-mmc1"]

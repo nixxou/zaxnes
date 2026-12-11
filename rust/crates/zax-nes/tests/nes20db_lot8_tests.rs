@@ -1598,3 +1598,13 @@ fn nes20db_548_latch_then_apply() {
     core.mapper_write(0x5000, 0);
     assert_eq!([10, 11, 6, 7], core.prg_windows());
 }
+
+/// `mapper549.cpp` (KS-7016B): the latched address picks the `$6000` ROM bank.
+#[cfg(feature = "board-549")]
+#[test]
+fn nes20db_549_rom_at_6000_from_the_address() {
+    let mut core = MapperRom::new(549).prg(16).chr(0).load();
+    assert_eq!([8, 9, 10, 11], core.prg_windows());
+    core.mapper_write(0x8024, 0xFF);
+    assert_eq!(13, core.read_memory(0x6000));
+}

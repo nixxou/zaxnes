@@ -192,6 +192,14 @@ impl NrsLatch {
         let r = self.reg.map(i32::from);
         let sub = self.sub;
         match self.mapper {
+            // `mapper549.cpp` (KS-7016B, an FDS conversion, played here without the FDS sound the
+            // reference adds behind its bootleg option): the latched address picks the `$6000`
+            // ROM bank.
+            549 => {
+                self.prg8(0x6, (a >> 2) | if a & 0x20 != 0 { 0x04 } else { 0 });
+                self.prg32(2);
+                self.chr8(0);
+            }
             // `mapper239.cpp`.
             239 => {
                 if a & 0x04 != 0 {
@@ -1097,7 +1105,7 @@ impl NrsLatch {
                 value = (self.data & !0x07) | (self.rom_at(memory, address) & 0x07);
             }
             // `Latch::busConflictAND`.
-            378 | 493 | 590 | 592 => {
+            378 | 493 | 549 | 590 | 592 => {
                 value &= self.rom_at(memory, address);
             }
             // `mapper439.cpp` `writeLatch`: the data under `$7001`'s mask, the address kept.

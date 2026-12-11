@@ -1205,6 +1205,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     547,
     #[cfg(feature = "board-548")]
     548,
+    #[cfg(feature = "board-549")]
+    549,
     #[cfg(feature = "board-550")]
     550,
     #[cfg(feature = "board-551")]
@@ -3398,6 +3400,8 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         535 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
         #[cfg(feature = "board-548")]
         548 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        #[cfg(feature = "board-549")]
+        549 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
         #[cfg(feature = "board-57")]
         57 => Board::DecodeBoard(DecodeBoard::LatchMulti(LatchMulti::new(
             memory,
