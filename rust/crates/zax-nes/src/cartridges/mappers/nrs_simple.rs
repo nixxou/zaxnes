@@ -7,6 +7,8 @@
 
 #[cfg(feature = "board-800")]
 use super::flame800::{Bank, Flame800};
+#[cfg(feature = "board-lpc10")]
+use super::lpc10::{Lpc10, Variant};
 use super::{windows_for, Mapper};
 use crate::cartridges::{BankWindows, CartridgeMemory, ChrFetch, ChrView};
 use crate::state::{InvalidState, StateReader, StateWriter};
@@ -291,6 +293,11 @@ pub struct NrsSimple {
     /// Mapper 257's large board (`mapper257-Large.h`): the first 32 KiB unshuffled from 1 KiB
     /// pieces of the PRG-ROM; `None` on the small board and the other kinds.
     unshuffled: Option<Box<[u8; 0x8000]>>,
+    /// The NES 2.0 submapper (177, 178 and 241 pick their voice boards with it).
+    sub: u8,
+    /// The LPC-10 chip of 177.1 (`lpcABM`), 178.2 and 241.1-2 (`lpcGeneric`).
+    #[cfg(feature = "board-lpc10")]
+    lpc: Option<Box<Lpc10>>,
     /// Mapper 800's board.
     #[cfg(feature = "board-800")]
     flame: Option<Box<Flame800>>,
@@ -315,6 +322,21 @@ impl NrsSimple {
             chr_protect: false,
             rom_6000: None,
             blaze: (mapper == 469).then(|| Box::new(Blaze469::power_on())),
+            sub: {
+                let header = memory.rom().header();
+                if header.is_nes20 {
+                    u8::try_from(header.submapper & 0x0F).unwrap_or(0)
+                } else {
+                    0
+                }
+            },
+            #[cfg(feature = "board-lpc10")]
+            lpc: match mapper {
+                177 => Some(Box::new(Lpc10::new(Variant::Abm, 640_000, 1_789_773))),
+                241 => Some(Box::new(Lpc10::new(Variant::Generic, 768_000, 1_789_773))),
+                178 => Some(Box::new(Lpc10::new(Variant::Generic, 800_000, 1_789_773))),
+                _ => None,
+            },
             unshuffled: (mapper == 257 && Self::dongda_large(memory)).then(|| {
                 let rom = memory.rom().prg_rom();
                 let mut data: Box<[u8; 0x8000]> = vec![0; 0x8000]
@@ -361,6 +383,10 @@ impl NrsSimple {
         self.nt = 0;
         if let Some(blaze) = self.blaze.as_deref_mut() {
             *blaze = Blaze469::power_on();
+        }
+        #[cfg(feature = "board-lpc10")]
+        if let Some(lpc) = self.lpc.as_deref_mut() {
+            lpc.reset();
         }
         #[cfg(feature = "board-800")]
         if let Some(flame) = self.flame.as_deref_mut() {
@@ -578,6 +604,42 @@ impl NrsSimple {
                 self.banks.map_chr_8k(0);
                 self.mirroring = Some(NametableMirroring::Horizontal);
             }
+            // `mapper177.cpp` `sync1` (Hengge Dianzi with the LPC chip) and `mapper241.cpp`
+            // `sync2`: 32 KiB banks, a work RAM bank from D6-D7, and (D5 on 177, D4 on 241) the
+            // lower 4 KiB of CHR-RAM following the PPU's A8-A9 at A13's rise.
+            177 | 241 if self.mapper == 177 || self.sub == 2 => {
+                self.banks.map_prg_32k(r[0] & 0x1F);
+                let split = if self.mapper == 177 { 0x20 } else { 0x10 };
+                if r[0] & split != 0 {
+                    self.banks.map_chr_4k(0, i32::from(self.latch[0]));
+                    self.banks.map_chr_4k(4, 3);
+                } else {
+                    self.banks.map_chr_8k(0);
+                }
+            }
+            // `mapper241.cpp` `sync01`: the latch's 32 KiB bank (the 1 bpp modes in `ppu_peek`).
+            241 => {
+                self.banks.map_prg_32k(r[0]);
+                self.banks.map_chr_8k(0);
+            }
+            // `mapper178.cpp` `sync`, submapper 2.
+            178 => {
+                let prg = (r[2] << 3) | (r[1] & 7);
+                match (r[0] >> 1) & 3 {
+                    0 => self.banks.map_prg_32k(prg >> 1),
+                    1 => {
+                        self.prg16(0, prg);
+                        self.prg16(2, prg | 7);
+                    }
+                    2 => self.nrom(prg),
+                    _ => {
+                        self.prg16(0, prg);
+                        self.prg16(2, prg | 6);
+                    }
+                }
+                self.banks.map_chr_8k(0);
+                self.mirroring = Some(Self::h_or_v(r[0] & 1 != 0));
+            }
             // `mapper365.cpp` (Asder PC-95): four 8 KiB banks (the last's D0 forced) and eight
             // 1 KiB CHR-RAM pages.
             365 => {
@@ -758,10 +820,14 @@ impl NrsSimple {
     }
 
     /// `$8000-$FFFF`. Returns whether the kind has a handler there.
+    #[allow(clippy::match_same_arms)] // One arm per kind, as the reference has one file each.
     fn write_rom(&mut self, address: u16, value: u8) -> bool {
         let low = address.to_le_bytes()[0];
         let bank = address >> 12;
         match self.mapper {
+            // `Latch`: the data of any `$8000-$FFFF` write (`mapper178.cpp` `writeLatch`: `reg[1]`).
+            177 | 241 => self.reg[0] = value,
+            178 => self.reg[1] = value,
             // `mapper365.cpp`: `$8000-$9FFF` the PRG banks (A0-A1), `$A000-$BFFF` the CHR (A0-A2).
             365 if address < 0xA000 => self.reg[usize::from(address & 3)] = value,
             365 if address < 0xC000 => self.reg[4 + usize::from(address & 7)] = value,
@@ -865,6 +931,26 @@ impl NrsSimple {
                 4 => self.reg[2] = value,
                 _ => {}
             },
+            // `mapper178.cpp` `writeReg`: `$4800-$4FFF`.
+            178 if (0x4800..=0x4FFF).contains(&address) => {
+                self.reg[usize::from(address & 3)] = value
+            }
+            // The LPC chip at `$5000-$5FFF`: 177 takes a byte at `$5002`; 178 and 241 take the low
+            // nibble of a `$5x` byte, any other byte resetting the chip.
+            #[cfg(feature = "board-lpc10")]
+            177 | 178 | 241 if (0x5000..=0x5FFF).contains(&address) => {
+                if let Some(lpc) = self.lpc.as_deref_mut() {
+                    if self.mapper == 177 {
+                        if address & 0xFFF == 2 {
+                            lpc.write_bits_lsb(8, value);
+                        }
+                    } else if value & 0xF0 == 0x50 {
+                        lpc.write_bits_lsb(4, value);
+                    } else {
+                        lpc.reset();
+                    }
+                }
+            }
             // `mapper365.cpp` `writeKeyboard`: `$4904` the row (`$4905` ignored).
             365 if address == 0x4904 => self.reg[12] = value,
             365 if address == 0x4905 => {}
@@ -1040,6 +1126,39 @@ impl NrsSimple {
             .then(|| Some(PROTECTION[usize::from(self.reg[2] >> 4)]))
     }
 
+    /// The banked work RAM at `$6000`: `Latch::data >> 6` on 177 and 241.2, `reg[3]` on 178.2.
+    fn ram_bank_6000(&self) -> Option<usize> {
+        match self.mapper {
+            177 => Some(usize::from(self.reg[0] >> 6)),
+            241 if self.sub == 2 => Some(usize::from(self.reg[0] >> 6)),
+            178 => Some(usize::from(self.reg[3])),
+            _ => None,
+        }
+    }
+
+    /// The LPC chip's status at `$5000-$5FFF`: 177's finished/ready bits, 178's and 241's ready
+    /// bit.
+    #[cfg(feature = "board-lpc10")]
+    fn lpc_status(&self, address: u16) -> Option<u8> {
+        let lpc = self.lpc.as_deref()?;
+        if !(0x5000..0x6000).contains(&address) {
+            return None;
+        }
+        Some(if self.mapper == 177 {
+            if lpc.finished() {
+                0x8F
+            } else if lpc.ready() {
+                0x80
+            } else {
+                0
+            }
+        } else if lpc.ready() {
+            0x40
+        } else {
+            0
+        })
+    }
+
     /// `h_FlashROM.cpp` `read` while busy: DQ6 toggling, DQ7 low, DQ3 high over the ROM byte.
     fn flash_status(&self, memory: &CartridgeMemory, address: u16) -> u8 {
         let rom = memory.rom().prg_rom();
@@ -1129,6 +1248,12 @@ impl Mapper for NrsSimple {
         (self.mapper == 365).then_some(self.reg[12])
     }
 
+    /// The LPC chip's voice, at half the reference's level, in `M`'s polarity.
+    #[cfg(feature = "board-lpc10")]
+    fn expansion_audio_output(&self) -> Option<i32> {
+        self.lpc.as_deref().map(|lpc| -lpc.audio() / 2)
+    }
+
     fn mapper_number(&self) -> i32 {
         i32::from(self.mapper)
     }
@@ -1149,6 +1274,10 @@ impl Mapper for NrsSimple {
         if let Some(flame) = self.flame.as_deref() {
             flame.save(writer);
         }
+        #[cfg(feature = "board-lpc10")]
+        if let Some(lpc) = self.lpc.as_deref() {
+            lpc.save(writer);
+        }
     }
 
     fn load_registers(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
@@ -1167,6 +1296,10 @@ impl Mapper for NrsSimple {
         if let Some(flame) = self.flame.as_deref_mut() {
             flame.load(reader)?;
         }
+        #[cfg(feature = "board-lpc10")]
+        if let Some(lpc) = self.lpc.as_deref_mut() {
+            lpc.load(reader)?;
+        }
         self.sync();
         Ok(())
     }
@@ -1182,6 +1315,11 @@ impl Mapper for NrsSimple {
 
     /// `mapper127.cpp` `CPUCycle`: the counter counts down from where it is.
     fn on_cpu_cycle(&mut self, _memory: &mut CartridgeMemory) {
+        #[cfg(feature = "board-lpc10")]
+        if let Some(lpc) = self.lpc.as_deref_mut() {
+            lpc.run();
+            return;
+        }
         if let Some(blaze) = self.blaze.as_deref_mut() {
             self.irq_line = blaze.cpu_cycle();
             return;
@@ -1243,8 +1381,22 @@ impl Mapper for NrsSimple {
                     self.sync();
                 }
             }
-            // `mapper257-Large.h` `latchBits`: A0 and A9 latched as A13 rises.
-            257 if self.unshuffled.is_some() => {
+            // `mapper177.cpp` / `mapper241.cpp` `ppuCycle` (177, 241.2): with the split on, the
+            // lower 4 KiB follow A8-A9 at A13's rise.
+            177 | 241 if self.mapper == 177 || self.sub == 2 => {
+                let split = if self.mapper == 177 { 0x20 } else { 0x10 };
+                if self.reg[0] & split != 0 && self.counter & 0x2000 == 0 && address & 0x2000 != 0 {
+                    let page = u8::try_from((address >> 8) & 3).unwrap_or(0);
+                    if self.latch[0] != page {
+                        self.latch[0] = page;
+                        self.sync();
+                    }
+                }
+                self.counter = address;
+            }
+            // `mapper257-Large.h` `latchBits`: A0 and A9 latched as A13 rises (and
+            // `mapper241.cpp` `checkMode1bpp`, submapper 1).
+            241 | 257 if self.mapper == 241 || self.unshuffled.is_some() => {
                 let a13 = address & 0x2000 != 0;
                 if self.nt & 4 == 0 && a13 {
                     self.nt = u8::from(address & 1 != 0) | (u8::from(address & 0x200 != 0) << 1);
@@ -1268,7 +1420,7 @@ impl Mapper for NrsSimple {
     }
 
     fn ppu_irq_horizon(&self) -> Option<i64> {
-        if matches!(self.mapper, 257 | 371 | 495 | 497 | 800) {
+        if matches!(self.mapper, 177 | 241 | 257 | 371 | 495 | 497 | 800) {
             None
         } else {
             Some(i64::MAX)
@@ -1292,6 +1444,10 @@ impl Mapper for NrsSimple {
         }
         if self.mapper == 257 {
             return self.read_dongda(address);
+        }
+        #[cfg(feature = "board-lpc10")]
+        if let Some(status) = self.lpc_status(address) {
+            return Some(Some(status));
         }
         if self.mapper != 595 || !(0x8000..0xC000).contains(&address) {
             return None;
@@ -1324,6 +1480,10 @@ impl Mapper for NrsSimple {
         }
         if self.mapper == 257 {
             return self.read_dongda(address);
+        }
+        #[cfg(feature = "board-lpc10")]
+        if let Some(status) = self.lpc_status(address) {
+            return Some(Some(status));
         }
         if self.mapper != 595 || !(0x8000..0xC000).contains(&address) {
             return None;
@@ -1416,6 +1576,17 @@ impl Mapper for NrsSimple {
             }
             return false;
         }
+        if let Some(bank) = self
+            .ram_bank_6000()
+            .filter(|_| (0x6000..0x8000).contains(&address))
+        {
+            let ram = memory.prg_ram_mut();
+            if !ram.is_empty() {
+                let len = ram.len();
+                ram[(bank * 0x2000 + usize::from(address & 0x1FFF)) % len] = value;
+            }
+            return true;
+        }
         let taken = self.write_low(address, value);
         if taken {
             self.apply(memory);
@@ -1459,6 +1630,17 @@ impl Mapper for NrsSimple {
             || self.mapper == 257 && self.unshuffled.is_none() && self.reg[0] & 0x80 != 0
         {
             (address & !0x1008) | ((self.counter & 1) << 3) | ((self.counter & 0x200) << 3)
+        } else if self.mapper == 241 && self.sub == 1 && self.reg[0] & 0xC0 != 0 && self.nt & 4 == 0
+        {
+            // `mapper241.cpp` `interceptPPURead1bpp`: the split (D6) takes the page from A9, the
+            // 1 bpp mode (D7) A3 from A0 as well.
+            let slot = ((address >> 10) & 3) | (u16::from(self.nt & 2) << 1);
+            let a3 = if self.reg[0] & 0x40 != 0 {
+                address & 8
+            } else {
+                u16::from(self.nt & 1) << 3
+            };
+            (slot << 10) | (address & 0x3F7) | a3
         } else if self.mapper == 257 && self.reg[0] & 0x80 != 0 && self.nt & 4 == 0 {
             // `trapPPURead`: the 1 KiB page's A2 from the latched A9, A3 from A0.
             let slot = ((address >> 10) & 3) | (u16::from(self.nt & 2) << 1);
@@ -1487,7 +1669,7 @@ impl Mapper for NrsSimple {
         if self.flame.is_some() {
             return None;
         }
-        if matches!(self.mapper, 257 | 371) {
+        if matches!(self.mapper, 177 | 241 | 257 | 371) {
             return None;
         }
         let chr_rom = memory.rom().chr_rom();
@@ -1500,6 +1682,9 @@ impl Mapper for NrsSimple {
     }
 
     fn prg_ram_enabled(&self) -> bool {
+        if self.ram_bank_6000().is_some() {
+            return false;
+        }
         #[cfg(feature = "board-800")]
         if self.flame.is_some() {
             return false;
@@ -1534,6 +1719,14 @@ impl Mapper for NrsSimple {
     }
 
     fn try_read_prg(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
+        if let Some(bank) = self
+            .ram_bank_6000()
+            .filter(|_| (0x6000..0x8000).contains(&address))
+        {
+            let ram = memory.prg_ram();
+            return (!ram.is_empty())
+                .then(|| ram[(bank * 0x2000 + usize::from(address & 0x1FFF)) % ram.len()]);
+        }
         if let Some(data) = self.unshuffled.as_deref() {
             let rom_8000 = self.reg[0] & 0x40 != 0 && address < 0xA000;
             if address >= 0x8000 && self.reg[0] & 0x10 == 0 && !rom_8000 {

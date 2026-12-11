@@ -2880,6 +2880,13 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         // registers are at **$4800-$4803** and whose CHR is unbanked -- the board of this lot that
         // its section heading does not describe (Q-154). Its own mechanism is the banked PRG-RAM
         // window at $6000-$7FFF, which is `Mapper::prg_ram_window`.
+        // NES20DB step 8: the LPC-10 voice board (`NrsSimple`); submapper 0 keeps its board.
+        #[cfg(feature = "board-178")]
+        178 if memory.rom().header().is_nes20
+            && matches!(memory.rom().header().submapper, 2) =>
+        {
+            Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper))))
+        }
         #[cfg(feature = "board-178")]
         178 => Board::DecodeBoard(DecodeBoard::WaixingFs305(WaixingFs305::new(memory))),
         // MAPPERS-P: 551 is puNES's `mapper_178.c` with `$4803` banking CHR.
@@ -3651,6 +3658,13 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
             memory,
             LatchKind::of(mapper)?,
         ))),
+        // NES20DB step 8: the LPC-10 voice boards (`NrsSimple`); submapper 0 keeps its board.
+        #[cfg(feature = "board-241")]
+        241 if memory.rom().header().is_nes20
+            && matches!(memory.rom().header().submapper, 1 | 2) =>
+        {
+            Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper))))
+        }
         #[cfg(feature = "board-241")]
         241 => Board::DecodeBoard(DecodeBoard::LatchMulti(LatchMulti::new(
             memory,
@@ -3731,6 +3745,13 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
             memory,
             LatchKind::of(mapper)?,
         ))),
+        // NES20DB step 8: the LPC-10 voice board (`NrsSimple`); submapper 0 keeps its board.
+        #[cfg(feature = "board-177")]
+        177 if memory.rom().header().is_nes20
+            && matches!(memory.rom().header().submapper, 1) =>
+        {
+            Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper))))
+        }
         #[cfg(feature = "board-177")]
         177 => Board::DecodeBoard(DecodeBoard::LatchMulti(LatchMulti::new(
             memory,

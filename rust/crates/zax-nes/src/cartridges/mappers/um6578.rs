@@ -76,6 +76,8 @@ struct Sb2000 {
     dram: Vec<u8>,
     chr: u8,
     fdc: Fdc,
+    /// The LPC-10 speech chip at `$4302` (`lpcSubor`, NES20DB lot 8).
+    lpc: super::lpc10::Lpc10,
 }
 
 /// The SB-2000's DRAM.
@@ -110,6 +112,7 @@ impl Um6578 {
                     dram: vec![0; SB2000_DRAM],
                     chr: 0,
                     fdc: Fdc::new(),
+                    lpc: super::lpc10::Lpc10::new(super::lpc10::Variant::Subor, 800_000, 1_789_773),
                 })
             }),
         };
@@ -341,6 +344,7 @@ impl Mapper for Um6578 {
             writer.write_raw(&machine.dram);
             writer.write_u8(machine.chr);
             machine.fdc.save(writer);
+            machine.lpc.save(writer);
         }
     }
 
@@ -382,6 +386,7 @@ impl Mapper for Um6578 {
             reader.read_into(&mut machine.dram)?;
             machine.chr = reader.read_u8()?;
             machine.fdc.load(reader)?;
+            machine.lpc.load(reader)?;
         }
         Ok(())
     }
@@ -397,6 +402,7 @@ impl Mapper for Um6578 {
         if let Some(machine) = self.sb2000.as_deref_mut() {
             machine.chr = 0;
             machine.fdc.reset();
+            machine.lpc.reset();
         }
     }
 
@@ -442,6 +448,17 @@ impl Mapper for Um6578 {
     fn cpu_peek_override(&self, _memory: &CartridgeMemory, address: u16) -> Option<Option<u8>> {
         if let (Some(machine), 0x4200..=0x4207) = (self.sb2000.as_deref(), address) {
             return Some(Some(machine.fdc.peek(address)));
+        }
+        // `mapper602.cpp` `read4` `$4302`: the LPC chip's finished and ready bits.
+        if let (Some(machine), 0x4302) = (self.sb2000.as_deref(), address) {
+            let lpc = &machine.lpc;
+            return Some(Some(if lpc.finished() {
+                0x8F
+            } else if lpc.ready() {
+                0x80
+            } else {
+                0
+            }));
         }
         (address < 0x6000).then(|| self.register(address))
     }
@@ -491,6 +508,11 @@ impl Mapper for Um6578 {
                     machine.chr = value;
                 }
             }
+            0x4302 => {
+                if let Some(machine) = self.sb2000.as_deref_mut() {
+                    machine.lpc.write_bits_lsb(8, value);
+                }
+            }
             0x8000..=0xFFFF => {
                 let bank = usize::from(self.prg[usize::from((address >> 12) & 7)]);
                 if let (Some(machine), true) = (self.sb2000.as_deref_mut(), bank & 0x80 != 0) {
@@ -506,6 +528,7 @@ impl Mapper for Um6578 {
 
     fn on_cpu_cycle(&mut self, _memory: &mut CartridgeMemory) {
         if let Some(machine) = self.sb2000.as_deref_mut() {
+            machine.lpc.run();
             machine.fdc.cycle();
             if machine.fdc.irq() {
                 self.irq_status |= IRQ_FDC;
@@ -524,6 +547,12 @@ impl Mapper for Um6578 {
     fn expansion_audio_output(&self) -> Option<i32> {
         // `mapperSound`: `pcm << 7`, an 8-bit DAC; the MMC5's PCM table is the same kind of
         // DAC on the same mixer input (FIDELITY-LEADS UM2: the UM6578's own level is unmeasured).
-        Some(crate::apu::mixer::MMC5_PCM_TABLE[usize::from(self.pcm)])
+        let pcm = crate::apu::mixer::MMC5_PCM_TABLE[usize::from(self.pcm)];
+        // The SB-2000's voice: the reference's `getAudio * 2` beside `pcm << 7`, kept in that
+        // ratio to the DAC's table.
+        let voice = self.sb2000.as_deref().map_or(0, |machine| {
+            machine.lpc.audio() * 2 * crate::apu::mixer::MMC5_PCM_TABLE[255] / (255 << 7)
+        });
+        Some(pcm + voice)
     }
 }

@@ -663,6 +663,10 @@ const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
             | 469
             | 800
             | 468
+            // NES20DB step 8: the LPC-10 voice boards of 177, 178 and 241 (`NrsSimple`).
+            | 177
+            | 178
+            | 241
             | 548
             // NES20DB step 8: 445's VRC4 counter and 594's ADPCM chip (`NrsMmc3`).
             | 445
@@ -1025,9 +1029,11 @@ const fn watches_ppu_reads(mapper: i32) -> bool {
             // NES20DB step 8: 800 finds its lines from the nametable fetches (`Flame800`).
             | 800
             // NES20DB step 8: 371 and 257 keep the last nametable address (or the A13 latch)
-            // for their 1 bpp modes.
+            // for their 1 bpp modes; 177 and 241's voice boards their CHR splits.
             | 371
             | 257
+            | 177
+            | 241
             // NES20DB step 8: 468's chips (MMC3, MMC2/4 latches) and Nanjing's A13 latch.
             | 468
     ) || mmc3_p_board(mapper) || nrs_mmc3_board(mapper)
@@ -2960,6 +2966,10 @@ mod tests {
         // NES20DB step 8: mapper 594's MSM6585 counts its sample clock from power-on.
         if Cartridge::is_supported(594) {
             expected.extend_from_slice(&[594, 594]);
+        }
+        // NES20DB step 8: the SB-2000's LPC-10 chip (mapper 602) counts its clock from power-on.
+        if Cartridge::is_supported(602) {
+            expected.extend_from_slice(&[602, 602]);
         }
         // MAPPERS-N: mapper 682's jitter counter runs on every CPU cycle (`Rainbow.cpp`).
         if Cartridge::is_supported(682) {

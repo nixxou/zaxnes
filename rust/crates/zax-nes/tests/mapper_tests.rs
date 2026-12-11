@@ -11860,13 +11860,19 @@ fn req_core_090_mapper_178_round_trips_its_four_registers_and_its_ram_bank() {
     assert_eq!(state, core.save_state(true).unwrap(), "the whole block");
 }
 
-/// The board has no IRQ and no expansion audio, which is what makes the deferral of submappers 1
-/// (the infrared sensor's IRQ), 2 (the TMS5220 speech chip) and 3 (the solder-pad read-out)
-/// invisible to every other board (§7.2 step 4).
+/// The board has no IRQ and no expansion audio on submappers 1 (the infrared sensor's IRQ,
+/// still deferred) and 3 (the solder-pad read-out) (§7.2 step 4). Submapper 2's speech chip is
+/// the LPC-10 voice board of NES20DB lot 8, whose silence is a level of 0.
 #[cfg(feature = "board-178")]
 #[test]
 fn req_core_075_mapper_178_has_no_expansion_audio_and_no_irq_on_any_submapper() {
-    for submapper in [1u8, 2, 3] {
+    let mut voice = MapperRom::new(178).prg(32).chr(0).submapper(2).load();
+    for _ in 0..10 {
+        voice.run_frame(0);
+    }
+    assert_eq!(Some(0), voice.cartridge().unwrap().expansion_audio_output());
+    assert!(!voice.cartridge().unwrap().irq_asserted());
+    for submapper in [1u8, 3] {
         let mut core = MapperRom::new(178)
             .prg(32)
             .chr(0)
