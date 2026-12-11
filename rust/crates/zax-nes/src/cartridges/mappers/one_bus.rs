@@ -354,7 +354,7 @@ impl OneBus {
             vt32: (mapper == 296).then(Box::default),
             vt369: (header.console_type == 3 && header.byte13 & 0x0F == 10).then(Box::default),
             alu369: (header.console_type == 3 && header.byte13 & 0x0F == 10).then(Box::default),
-            gpio: (header.console_type == 3 && header.byte13 & 0x0F == 10).then(|| {
+            gpio: ((header.console_type == 3 && header.byte13 & 0x0F == 10) || mapper == 496).then(|| {
                 let rom = memory.rom();
                 let misc = rom.raw().get(header.announced_size()..).unwrap_or(&[]);
                 Box::new(Vt369Gpio::new(
@@ -471,6 +471,7 @@ impl OneBus {
             423 => self.cpu[0x50] = 0,
             424 => self.cpu[0x1E] = 0,
             425 => self.cpu[0xE6] = 0,
+            496 => self.cpu[0x42] = 0,
             _ => {}
         }
         if let Some(vt32) = self.vt32.as_deref_mut() {
@@ -789,6 +790,21 @@ impl OneBus {
         let size = prg.len().next_power_of_two();
         let at = usize::try_from(base.wrapping_add(offset)).unwrap_or(0) & (size - 1);
         prg[at % prg.len()]
+    }
+
+    /// One CPU cycle for the GPIO devices (mapper 496's coprocessor counts down to its answer).
+    pub(crate) fn step_gpio(&mut self) {
+        if let Some(gpio) = self.gpio.as_deref_mut() {
+            gpio.cpu_cycle();
+        }
+    }
+
+    /// Controller 1's buttons for mapper 496's coprocessor, in the input word's order.
+    #[cfg(feature = "board-496")]
+    pub(crate) fn set_pad(&mut self, pad: u8) {
+        if let Some(gpio) = self.gpio.as_deref_mut() {
+            gpio.set_pad(pad);
+        }
     }
 
     /// NES20DB step 7d: a CPU read of the VT369's GPIO block (`$4140-$415B`, `$41E0-$41EB`),
@@ -1326,6 +1342,11 @@ impl OneBus {
         let c = &self.cpu;
         if matches!(self.mapper, 256 | 419 | 426 | 427) {
             return (0x0FFF, 0, 0x7FFF, 0);
+        }
+        if self.mapper == 496 {
+            // `mapper496.cpp` `sync`: `$4142` picks the 2 MiB of PRG and 16 MiB of CHR.
+            let select = u16::from(c[0x42]);
+            return (0x07FF, (select << 11) & 0xF800, 0x3FFF, u32::from(c[0x42]) << 14);
         }
         if self.mapper == 408 {
             // `mapper408.cpp` `sync`: the bank select, 2 MiB of PRG and 16 MiB of CHR apart.

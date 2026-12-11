@@ -1487,7 +1487,10 @@ impl NesCore {
             }
         }
         // Lot UM6578: the Bandai pad's remap reads the frame's pad.
-        #[cfg(all(feature = "board-405", not(feature = "board-188")))]
+        #[cfg(all(
+            any(feature = "board-405", feature = "board-496"),
+            not(feature = "board-188")
+        ))]
         if let Some(cartridge) = self.bus.cartridge_mut() {
             cartridge.set_input_word(input_word);
         }
@@ -1584,7 +1587,7 @@ impl NesCore {
         } else {
             self.bus.input_mut().begin_frame(input_word);
             // Lot UM6578: the Bandai pad's remap reads the frame's pad (mapper 188's buttons too).
-            #[cfg(any(feature = "board-188", feature = "board-405"))]
+            #[cfg(any(feature = "board-188", feature = "board-405", feature = "board-496"))]
             if let Some(cartridge) = self.bus.cartridge_mut() {
                 cartridge.set_input_word(input_word);
             }

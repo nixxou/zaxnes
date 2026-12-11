@@ -1682,3 +1682,15 @@ fn nes20db_3870_is_unrom512_without_conflicts() {
     core.mapper_write(0xC000, 3);
     assert_eq!([6, 7, 30, 31], core.prg_windows());
 }
+
+/// `mapper496.cpp` `sync`: `$4142` selects the 2 MiB of PRG the VT369 banks within; a 2 MiB
+/// image (the fixture's largest) sees the same banks either way. The coprocessor on port 2 has
+/// its unit test in `vt369_gpio.rs`.
+#[cfg(feature = "board-496")]
+#[test]
+fn nes20db_496_banks_within_the_2_mib_at_4142() {
+    let mut core = MapperRom::new(496).prg(256).chr(0).load();
+    let before = core.prg_windows();
+    core.mapper_write(0x4142, 1);
+    assert_eq!(before, core.prg_windows());
+}

@@ -123,6 +123,8 @@ pub enum IrqPKind {
     M424,
     M425,
     M426,
+    /// 496: VT369 with the inverter-adder coprocessor (NintendulatorNRS `mapper496.cpp`).
+    M496,
     M427,
     M270,
     M407,
@@ -176,6 +178,7 @@ impl IrqPKind {
             424 => Self::M424,
             425 => Self::M425,
             426 => Self::M426,
+            496 => Self::M496,
             427 => Self::M427,
             270 => Self::M270,
             407 => Self::M407,
@@ -216,6 +219,7 @@ impl IrqPKind {
             Self::M424 => 424,
             Self::M425 => 425,
             Self::M426 => 426,
+            Self::M496 => 496,
             Self::M427 => 427,
             Self::M270 => 270,
             Self::M407 => 407,
@@ -352,6 +356,7 @@ impl IrqP {
                 IrqPKind::M424 => Some(Box::new(OneBus::new(memory, 424))),
                 IrqPKind::M425 => Some(Box::new(OneBus::new(memory, 425))),
                 IrqPKind::M426 => Some(Box::new(OneBus::new(memory, 426))),
+                IrqPKind::M496 => Some(Box::new(OneBus::new(memory, 496))),
                 IrqPKind::M427 => Some(Box::new(OneBus::new(memory, 427))),
                 IrqPKind::M270 => Some(Box::new(OneBus::new(memory, 270))),
                 IrqPKind::M407 => Some(Box::new(OneBus::new(memory, 407))),
@@ -510,6 +515,7 @@ impl IrqP {
             | IrqPKind::M424
             | IrqPKind::M425
             | IrqPKind::M426
+            | IrqPKind::M496
             | IrqPKind::M427
             | IrqPKind::M270
             | IrqPKind::M407
@@ -1023,6 +1029,7 @@ impl IrqP {
             });
             chip.step_vt369(rom);
             chip.step_adpcm();
+            chip.step_gpio();
         }
         let _ = memory;
     }
@@ -1392,6 +1399,7 @@ impl IrqP {
             | IrqPKind::M424
             | IrqPKind::M425
             | IrqPKind::M426
+            | IrqPKind::M496
             | IrqPKind::M427
             | IrqPKind::M270
             | IrqPKind::M407
@@ -1558,6 +1566,7 @@ impl IrqP {
             | IrqPKind::M424
             | IrqPKind::M425
             | IrqPKind::M426
+            | IrqPKind::M496
             | IrqPKind::M427
             | IrqPKind::M270
             | IrqPKind::M407
@@ -1590,6 +1599,14 @@ impl IrqP {
 }
 
 impl Mapper for IrqP {
+    /// Once a frame: mapper 496's coprocessor reads controller 1 (NES20DB lot 8).
+    #[cfg(feature = "board-496")]
+    fn set_input_word(&mut self, word: u16) {
+        if let Some(chip) = &mut self.one_bus {
+            chip.set_pad(word.to_le_bytes()[0]);
+        }
+    }
+
     banked!();
 
     fn mapper_number(&self) -> i32 {
@@ -1842,6 +1859,7 @@ impl Mapper for IrqP {
             | IrqPKind::M424
             | IrqPKind::M425
             | IrqPKind::M426
+            | IrqPKind::M496
             | IrqPKind::M427
             | IrqPKind::M270
             | IrqPKind::M407
@@ -2178,6 +2196,7 @@ impl Mapper for IrqP {
                 | IrqPKind::M424
                 | IrqPKind::M425
                 | IrqPKind::M426
+                | IrqPKind::M496
                 | IrqPKind::M427
                 | IrqPKind::M270
                 | IrqPKind::M407
@@ -2331,6 +2350,7 @@ impl Mapper for IrqP {
                 | IrqPKind::M424
                 | IrqPKind::M425
                 | IrqPKind::M426
+                | IrqPKind::M496
                 | IrqPKind::M427
                 | IrqPKind::M270
                 | IrqPKind::M407

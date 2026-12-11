@@ -702,6 +702,7 @@ const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
             | 424
             | 425
             | 426
+            | 496
             | 427
             | 270
             | 407
@@ -1030,6 +1031,7 @@ const fn irq_p_a12_board(mapper: i32) -> bool {
             | 424
             | 425
             | 426
+            | 496
             | 427
             | 270
             | 407
@@ -1597,7 +1599,7 @@ impl Cartridge {
     /// boundary here instead (6.6 M instructions on `m1`, 12.9 M on `mmc5`, MF-5b step 1).
     /// Hands the board the frame's input word, once at the start of the frame (lot MAPPERS-N:
     /// mapper 188's microphone buttons are controller 1's A and B; see `BandaiKaraoke`).
-    #[cfg(any(feature = "board-188", feature = "board-405"))]
+    #[cfg(any(feature = "board-188", feature = "board-405", feature = "board-496"))]
     pub fn set_input_word(&mut self, word: u16) {
         self.board.set_input_word(word);
     }
@@ -1630,7 +1632,7 @@ impl Cartridge {
     pub fn has_vt_bus(&self) -> bool {
         matches!(
             self.mapper_number(),
-            256 | 270 | 296 | 407 | 408 | 419 | 423 | 424 | 425 | 426 | 427 | 436
+            256 | 270 | 296 | 407 | 408 | 419 | 423 | 424 | 425 | 426 | 427 | 436 | 496
         )
     }
 
@@ -2794,7 +2796,7 @@ mod tests {
             // MAPPERS-P: 556 and 351 hold an `Mmc3` in use at power-on (`ChipSwitch`); 560 has its
             // A13 latch and 413 an A12 counter (`IrqP`); 369 and 512 are `Mmc3P` boards.
             556, 351, 560, 413, 369, 512, 406, 451, 256, 270, 296, 407, 408, 419, 423, 424, 425,
-            426, 427, 436,
+            426, 427, 436, 496,
             // MAPPERS-P: 342 (COOLGIRL) tracks its lines and MMC2 latches on the fetches; 562
             // latches the last CHR window fetched.
             342,

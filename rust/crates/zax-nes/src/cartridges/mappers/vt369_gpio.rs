@@ -159,6 +159,145 @@ impl Inverter {
     }
 }
 
+/// `mapper496.cpp`'s `InverterAdder`, a parallel device on port 2 (NES20DB lot 8): bytes come
+/// in as two nibbles on pins 4-7 clocked by pin 2 (rise then fall), and go out MSB first on pin 3
+/// with pin 1 toggling once per bit. `$55 $AA` resets it, `$00` sends controller 1 and the
+/// mouse, `$02 x` sends `!x + $B0`, `$0A a v` stores `v` at `a` of its 256 bytes, `$0B a`
+/// sends the byte at `a`, `$0D x` is swallowed. The 256 bytes are no battery memory: the
+/// reference keeps them for the session only.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct InverterAdder {
+    command: u8,
+    state: u8,
+    count: u8,
+    latch: u8,
+    next: u8,
+    total: u8,
+    buffer: [u8; 8],
+    sending: bool,
+    clock_to: bool,
+    clock_from: bool,
+    data_from: u8,
+    memory: Box<[u8; 256]>,
+    /// Controller 1 as the input word has it (A in D0); the reference reads `$4016`.
+    pad: u8,
+}
+
+/// The reference's mouse at rest: no host mouse reaches the board (its `stateX`/`stateY` start
+/// at 64 and only the mouse moves them).
+const MOUSE_AT_REST: [u8; 3] = [0, !64, 64];
+
+impl InverterAdder {
+    fn new() -> Self {
+        let mut chip = Self {
+            command: 0,
+            state: 0,
+            count: 0,
+            latch: 0,
+            next: 0,
+            total: 0,
+            buffer: [0; 8],
+            sending: false,
+            clock_to: true,
+            clock_from: true,
+            data_from: 0xFF,
+            memory: Box::new([0; 256]),
+            pad: 0,
+        };
+        chip.reset();
+        chip
+    }
+
+    fn reset(&mut self) {
+        self.command = 0xFF;
+        self.state = 0;
+        self.latch = 0xFF;
+        self.next = 0;
+        self.total = 0;
+        self.count = 0;
+        self.sending = false;
+    }
+
+    /// A byte is in: the reference's command chain, in its order.
+    fn receive(&mut self) {
+        let (command, state, latch) = (self.command, self.state, self.latch);
+        let answer = |chip: &mut Self, bytes: &[u8]| {
+            chip.buffer[..bytes.len()].copy_from_slice(bytes);
+            chip.next = 0;
+            #[allow(clippy::cast_possible_truncation)] // At most four bytes.
+            let total = bytes.len() as u8;
+            chip.total = total;
+            chip.count = 50;
+        };
+        if command == 0xFF && latch == 0x55 {
+            self.command = latch;
+        } else if command == 0x55 && latch == 0xAA {
+            self.reset();
+        } else if command == 0xFF && latch == 0x00 {
+            let [button, y, x] = MOUSE_AT_REST;
+            answer(self, &[self.pad.reverse_bits(), button, y, x]);
+        } else if command == 0xFF && matches!(latch, 0x02 | 0x0A | 0x0B | 0x0D) {
+            self.command = latch;
+            self.state = 0;
+        } else if command == 0x02 && state == 0 {
+            answer(self, &[(!latch).wrapping_add(0xB0)]);
+        } else if command == 0x0A && state == 0 {
+            self.buffer[0] = latch;
+            self.state = 1;
+        } else if command == 0x0A && state == 1 {
+            self.memory[usize::from(self.buffer[0])] = latch;
+            self.command = 0xFF;
+            self.state = 0;
+        } else if command == 0x0B && state == 0 {
+            answer(self, &[self.memory[usize::from(latch)]]);
+        } else if command == 0x0D && state == 0 {
+            self.command = 0xFF;
+            self.state = 0;
+        }
+    }
+
+    fn set_pins(&mut self, clock: bool, data: u8) {
+        if self.sending {
+            if self.clock_to != clock {
+                self.latch <<= 1;
+                self.data_from = (self.latch >> 7) & 1;
+                self.state += 1;
+                if self.state > 8 {
+                    self.sending = false;
+                    self.command = 0xFF;
+                    self.state = 0;
+                    if self.next < self.total {
+                        self.count = 10;
+                    }
+                }
+                self.clock_from = !self.clock_from;
+            }
+        } else if !self.clock_to && clock {
+            self.latch = (self.latch & 0x0F) | ((data << 4) & 0xF0);
+            self.clock_from = true;
+        } else if self.clock_to && !clock {
+            self.latch = (self.latch & 0xF0) | (data & 0x0F);
+            self.receive();
+            self.clock_from = false;
+        }
+        self.clock_to = clock;
+    }
+
+    fn cpu_cycle(&mut self) {
+        if self.count != 0 {
+            self.count -= 1;
+            if self.count == 0 && !self.sending {
+                self.latch = self.buffer[usize::from(self.next & 7)];
+                self.next += 1;
+                self.data_from = (self.latch >> 7) & 1;
+                self.sending = true;
+                self.state = 1;
+                self.clock_from = true;
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Device {
     SerialRom(SerialRom),
@@ -202,6 +341,9 @@ struct Port {
     data: u8,
     protect: u8,
     devices: Vec<Attached>,
+    /// Mapper 496's coprocessor (port 2 only): clock in on pin 2, data in on pins 4-7, clock
+    /// out on pin 1, data out on pin 3.
+    adder: Option<Box<InverterAdder>>,
 }
 
 impl Port {
@@ -213,6 +355,9 @@ impl Port {
                 input = (input & !(1 << from)) | (u8::from(device.output()) << from);
             }
         }
+        if let Some(adder) = self.adder.as_deref() {
+            input = (input & !0x0A) | (u8::from(adder.clock_from) << 1) | ((adder.data_from & 1) << 3);
+        }
         self.data = (input & !self.direction) | (self.latch & self.direction);
     }
 
@@ -221,6 +366,9 @@ impl Port {
         let data = self.data;
         for device in &mut self.devices {
             device.set_pins(data, eeprom_bytes);
+        }
+        if let Some(adder) = self.adder.as_deref_mut() {
+            adder.set_pins(data & 0x04 != 0, data >> 4);
         }
         self.update_data();
     }
@@ -303,6 +451,7 @@ impl Vt369Gpio {
                 1 => attach(4, Device::Inverter(Inverter::new()), [NO_PIN, 0, 1, 1]),
                 _ => {}
             },
+            496 => ports[2].adder = Some(Box::new(InverterAdder::new())),
             _ => {}
         }
         for port in &mut ports {
@@ -325,7 +474,25 @@ impl Vt369Gpio {
                     Device::Eeprom(eeprom) => eeprom.reset(),
                 }
             }
+            if let Some(adder) = port.adder.as_deref_mut() {
+                adder.reset();
+            }
             port.update_data();
+        }
+    }
+
+    /// One CPU cycle: mapper 496's coprocessor counts down to its answer.
+    pub(crate) fn cpu_cycle(&mut self) {
+        if let Some(adder) = self.ports[2].adder.as_deref_mut() {
+            adder.cpu_cycle();
+        }
+    }
+
+    /// Controller 1 for mapper 496's coprocessor (A in D0, as in the input word).
+    #[cfg(feature = "board-496")]
+    pub(crate) fn set_pad(&mut self, pad: u8) {
+        if let Some(adder) = self.ports[2].adder.as_deref_mut() {
+            adder.pad = pad;
         }
     }
 
@@ -380,6 +547,23 @@ impl Vt369Gpio {
                     Device::Eeprom(eeprom) => eeprom.save_state(writer),
                 }
             }
+            if let Some(adder) = port.adder.as_deref() {
+                writer.write_raw(&[
+                    adder.command,
+                    adder.state,
+                    adder.count,
+                    adder.latch,
+                    adder.next,
+                    adder.total,
+                    adder.data_from,
+                    adder.pad,
+                ]);
+                writer.write_raw(&adder.buffer);
+                writer.write_bool(adder.sending);
+                writer.write_bool(adder.clock_to);
+                writer.write_bool(adder.clock_from);
+                writer.write_raw(&adder.memory[..]);
+            }
         }
     }
 
@@ -414,6 +598,25 @@ impl Vt369Gpio {
                     }
                     Device::Eeprom(eeprom) => eeprom.load_state(reader)?,
                 }
+            }
+            if let Some(adder) = port.adder.as_deref_mut() {
+                let mut raw = [0; 8];
+                reader.read_into(&mut raw)?;
+                [
+                    adder.command,
+                    adder.state,
+                    adder.count,
+                    adder.latch,
+                    adder.next,
+                    adder.total,
+                    adder.data_from,
+                    adder.pad,
+                ] = raw;
+                reader.read_into(&mut adder.buffer)?;
+                adder.sending = reader.read_bool()?;
+                adder.clock_to = reader.read_bool()?;
+                adder.clock_from = reader.read_bool()?;
+                reader.read_into(&mut adder.memory[..])?;
             }
         }
         Ok(())
@@ -460,5 +663,54 @@ mod tests {
         }
         let negated = 0x12u8.wrapping_neg();
         assert_eq!(negated.rotate_left(4), answer);
+    }
+
+    /// Hands mapper 496's coprocessor one byte: high nibble on the clock's rise, low on its fall.
+    fn give(gpio: &mut Vt369Gpio, byte: u8, bytes: &mut [u8]) {
+        gpio.write(0x414A, (byte & 0xF0) | 0x04, bytes);
+        gpio.write(0x414A, byte << 4, bytes);
+    }
+
+    /// Reads one byte back after the coprocessor's countdown: a bit on pin 3, then an edge of the
+    /// host's clock (pin 2) for the next; the eighth edge ends the byte.
+    fn take(gpio: &mut Vt369Gpio, bytes: &mut [u8]) -> u8 {
+        for _ in 0..60 {
+            gpio.cpu_cycle();
+        }
+        let mut value = 0u8;
+        let mut clock = false;
+        for _ in 0..8 {
+            value = (value << 1) | ((gpio.read(0x414B, bytes).unwrap() >> 3) & 1);
+            clock = !clock;
+            gpio.write(0x414A, if clock { 0x04 } else { 0 }, bytes);
+        }
+        // The eighth edge ended the byte, the host's clock low again for the next one.
+        assert!(!clock);
+        value
+    }
+
+    /// `mapper496.cpp`'s `InverterAdder`: `$02 x` answers `!x + $B0`, `$0A`/`$0B` store and
+    /// read its 256 bytes, `$00` sends controller 1 (A first) and the mouse at rest.
+    #[test]
+    fn the_inverter_adder_answers_its_commands() {
+        let mut gpio = Vt369Gpio::new(496, 0, &[], false);
+        let mut bytes = [];
+        gpio.write(0x4148, 0xF4, &mut bytes); // Pins 2 and 4-7 driven.
+        gpio.write(0x414A, 0x00, &mut bytes);
+        give(&mut gpio, 0x02, &mut bytes);
+        give(&mut gpio, 0x10, &mut bytes);
+        assert_eq!((!0x10u8).wrapping_add(0xB0), take(&mut gpio, &mut bytes));
+        give(&mut gpio, 0x0A, &mut bytes);
+        give(&mut gpio, 0x33, &mut bytes);
+        give(&mut gpio, 0x5A, &mut bytes);
+        give(&mut gpio, 0x0B, &mut bytes);
+        give(&mut gpio, 0x33, &mut bytes);
+        assert_eq!(0x5A, take(&mut gpio, &mut bytes));
+        gpio.set_pad(0x09); // A and Start.
+        give(&mut gpio, 0x00, &mut bytes);
+        assert_eq!(
+            [0x90, 0, !64, 64],
+            [0; 4].map(|_| take(&mut gpio, &mut bytes))
+        );
     }
 }
