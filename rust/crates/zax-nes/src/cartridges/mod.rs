@@ -535,6 +535,8 @@ const fn nametable_pages_vary(mapper: i32) -> bool {
     matches!(
         mapper,
         5 | 19
+            // NES20DB step 8: 330, the bootleg 163 (`Namco163`).
+            | 330
             | 24
             | 26
             | 35
@@ -618,6 +620,7 @@ const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
         5 | 16
             | 18
             | 19
+            | 330
             | 21
             | 22
             | 23
@@ -2871,6 +2874,8 @@ mod tests {
         if Cartridge::is_supported(183) {
             expected.extend_from_slice(&[183, 183]);
         }
+        // NES20DB step 8: 330 runs the 163.
+        expected.extend_from_slice(&[330, 330]);
         // MAPPERS-P: mapper 417's counter runs whether or not its IRQ is enabled.
         if Cartridge::is_supported(417) {
             expected.extend_from_slice(&[417, 417]);

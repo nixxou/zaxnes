@@ -786,6 +786,7 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     328,
     #[cfg(feature = "board-329")]
     329,
+    330,
     #[cfg(feature = "board-331")]
     331,
     #[cfg(feature = "board-332")]
@@ -1912,7 +1913,7 @@ pub(crate) fn board_memory_sizes(mapper: i32, header: &InesHeader) -> BoardMemor
         // says, plus the chip's own 128 bytes behind them -- that RAM lives at the end of
         // PRG-RAM so that REQ-CORE-095's single battery slice carries it, which is also
         // Mesen's `.sav` layout. See `Namco163`'s own note.
-        19 => BoardMemorySizes {
+        19 | 330 => BoardMemorySizes {
             prg_ram: Some(Namco163::PRG_RAM_SIZE),
             ..BoardMemorySizes::default()
         },
@@ -2570,6 +2571,8 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         298 => Board::Vrc2Vrc4(Vrc2Vrc4::new(memory, mapper)),
         // Mapper 26 is the VRC6b, the same chip with A0 and A1 swapped (nesdev, "VRC6").
         19 | 210 => Board::Namco163(Namco163::new(memory, mapper)),
+        // NES20DB step 8: 330, a bootleg board on the 163 (`Namco163::translate_330`).
+        330 => Board::Namco163(Namco163::new(memory, mapper)),
         24 | 26 => Board::Vrc6(Vrc6::new(memory, mapper)),
         28 => Board::Action53(Action53::new(memory)),
         30 => Board::UnRom512(UnRom512::new(memory)),

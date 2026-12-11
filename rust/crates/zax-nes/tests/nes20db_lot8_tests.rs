@@ -1507,3 +1507,16 @@ fn nes20db_3872_is_rainbow_v13() {
     reference.mapper_write(0x4118, 0x05);
     assert_eq!(reference.prg_windows(), windows);
 }
+
+/// `mapper330.cpp`: the 163 decoded on A10 — `$E000` the first PRG bank, `$8400` the IRQ.
+#[test]
+fn nes20db_330_bootleg_163() {
+    let mut core = MapperRom::new(330).prg(32).chr(256).load();
+    assert_eq!([0, 1, 2, 31], core.prg_windows());
+    core.mapper_write(0xE000, 5);
+    core.mapper_write(0xE800, 6);
+    assert_eq!([5, 6, 2, 31], core.prg_windows());
+    core.mapper_write(0xE400, 9);
+    assert_eq!([5, 6, 2, 31], core.prg_windows());
+    assert_eq!(H, core.mirroring());
+}

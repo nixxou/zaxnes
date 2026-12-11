@@ -1285,10 +1285,10 @@ impl NesCore {
             cartridge.clear_volatile_ram(clear_prg_ram);
             // Plain SRAM only: on 16, 157, 159 and 164 the battery slice is a serial EEPROM's
             // array and on 19 it carries the Namco 163's internal RAM, which keep their
-            // all-zero power-on (FIDELITY-LEADS J14).
+            // all-zero power-on (FIDELITY-LEADS J14). 330 (NES20DB step 8) is a 163 bootleg.
             if clear_prg_ram
                 && self.power_on_battery_ram != crate::PowerOnRam::Zero
-                && !matches!(cartridge.board_number(), 16 | 19 | 157 | 159 | 164)
+                && !matches!(cartridge.board_number(), 16 | 19 | 157 | 159 | 164 | 330)
             {
                 self.power_on_battery_ram.fill(cartridge.battery_ram_mut());
             }

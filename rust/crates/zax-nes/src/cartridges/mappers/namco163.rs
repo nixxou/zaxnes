@@ -102,6 +102,10 @@ pub struct Namco163 {
     /// Precomputed from `write_protect`, so that `prg_ram_writable` — asked on the CPU's
     /// $6000-$7FFF decode — is one load and one test, like every other board's.
     prg_ram_on: bool,
+    /// Lot NES20DB step 8: NES 2.0 mapper 330, a bootleg board with the 163 decoded otherwise
+    /// (NintendulatorNRS `mapper330.cpp`, read, not copied). Its writes are translated onto the
+    /// 163's registers by [`Namco163::translate_330`]; its work RAM is always on.
+    bootleg_330: bool,
 }
 
 impl Namco163 {
@@ -150,9 +154,39 @@ impl Namco163 {
             chr_ciram_disabled: [false; 2],
             nametable_pages: [Cartridge::FOLLOW_MIRRORING; 4],
             prg_ram_on: false,
+            bootleg_330: mapper_number == 330,
         };
+        board.power_on_330();
         board.update_banks();
+        board.refresh_nametables();
         board
+    }
+
+    /// `mapper330.cpp` `Reset`: PRG 0-2, CHR 0-7, the tables on CIRAM pages 0, 0, 1, 1.
+    fn power_on_330(&mut self) {
+        if self.bootleg_330 {
+            self.prg = [0, 1, 2];
+            self.chr = [0, 1, 2, 3, 4, 5, 6, 7];
+            self.nametable_select = [0xE0, 0xE0, 0xE1, 0xE1];
+            self.prg_ram_on = true;
+        }
+    }
+
+    /// `mapper330.cpp`'s decode, onto the 163's: A10 set at `$8000-$BFFF` is the IRQ counter
+    /// (`$5000`/`$5800`, high half on A13), A10 clear the CHR registers; `$C000-$DFFF` with A10
+    /// clear a table's CIRAM page (D0); `$E000-$F7FF` with A10 clear the PRG banks; `$F800-$FFFF`
+    /// the sound port. `None` for a write the board ignores.
+    const fn translate_330(address: u16, value: u8) -> Option<(u16, u8)> {
+        let a10 = address & 0x400 != 0;
+        match address >> 12 {
+            0x8..=0xB if a10 => Some((if address & 0x2000 != 0 { 0x5800 } else { 0x5000 }, value)),
+            0xC | 0xD if a10 => None,
+            0xC | 0xD => Some((address, 0xE0 | (value & 1))),
+            0xF if address & 0x800 != 0 => Some((address, value)),
+            0xE | 0xF if a10 => None,
+            0xE | 0xF => Some((address, value & 0x3F)),
+            _ => Some((address, value)),
+        }
     }
 
     /// Whether this image carries the Namco 163 proper, the only one of the three with an IRQ
@@ -236,6 +270,7 @@ impl Namco163 {
     /// it, and the 340 has no PRG-RAM.
     fn refresh_prg_ram_enable(&mut self) {
         self.prg_ram_on = match self.variant {
+            NamcoVariant::Namco163 if self.bootleg_330 => true,
             NamcoVariant::Namco163 => (self.write_protect & 0xF0) == 0x40,
             NamcoVariant::Namco175 => (self.write_protect & 0x01) != 0,
             NamcoVariant::Namco340 => false,
@@ -245,6 +280,9 @@ impl Namco163 {
     /// Whether the 2 KiB window of $6000-$7FFF that `address` falls in takes writes, on the
     /// Namco 163's four protection bits.
     fn window_writable(&self, address: u16) -> bool {
+        if self.bootleg_330 {
+            return true;
+        }
         let window = (usize::from(address) >> 11) & 0x03;
         (self.write_protect & (1 << window)) == 0
     }
@@ -343,6 +381,7 @@ impl Mapper for Namco163 {
         self.write_protect = 0;
         self.chr_ciram_disabled = [false; 2];
         self.prg_ram_on = false;
+        self.power_on_330();
         self.update_banks();
         self.refresh_nametables();
     }
@@ -401,6 +440,8 @@ impl Mapper for Namco163 {
         }
 
         match address {
+            // `mapper330.cpp` decodes `$4800-$4FFF` alone below `$8000`.
+            0x5000..=0x5FFF if self.bootleg_330 => false,
             0x4800..=0x5FFF => {
                 self.write_register(memory, address, value);
                 true
@@ -420,6 +461,9 @@ impl Mapper for Namco163 {
             return None;
         }
 
+        if self.bootleg_330 && address & 0xF800 != 0x4800 {
+            return None;
+        }
         match address & 0xF800 {
             0x4800 => {
                 let value = self.audio.read_ram(Self::internal_ram(memory));
@@ -436,6 +480,9 @@ impl Mapper for Namco163 {
             return None;
         }
 
+        if self.bootleg_330 && address & 0xF800 != 0x4800 {
+            return None;
+        }
         match address & 0xF800 {
             0x4800 => Some(Some(self.audio.peek_ram(Self::internal_ram(memory)))),
             0x5000 => Some(Some((self.irq_counter & 0x00FF) as u8)),
@@ -445,6 +492,14 @@ impl Mapper for Namco163 {
     }
 
     fn write_register(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        let (address, value) = if self.bootleg_330 && address >= 0x8000 {
+            match Self::translate_330(address, value) {
+                Some(pair) => pair,
+                None => return,
+            }
+        } else {
+            (address, value)
+        };
         match address & 0xF800 {
             // "Audio expansion RAM access", and the port auto-increments.
             0x4800 if self.is_163() => {
