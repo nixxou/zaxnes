@@ -1015,6 +1015,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     446,
     #[cfg(feature = "board-447")]
     447,
+    #[cfg(feature = "board-448")]
+    448,
     #[cfg(feature = "board-449")]
     449,
     #[cfg(feature = "board-450")]
@@ -1079,6 +1081,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     481,
     #[cfg(feature = "board-482")]
     482,
+    #[cfg(feature = "board-483")]
+    483,
     #[cfg(feature = "board-484")]
     484,
     #[cfg(feature = "board-485")]
@@ -1317,6 +1321,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     611,
     #[cfg(feature = "board-612")]
     612,
+    #[cfg(feature = "board-613")]
+    613,
     #[cfg(feature = "board-614")]
     614,
     #[cfg(feature = "board-615")]
@@ -3378,6 +3384,12 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         615 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
         #[cfg(feature = "board-445")]
         445 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
+        #[cfg(feature = "board-448")]
+        448 => Board::IrqBoard(IrqBoard::NrsVrc24(Box::new(NrsVrc24::new(memory, mapper)))),
+        #[cfg(feature = "board-483")]
+        483 => Board::DecodeBoard(DecodeBoard::NrsMmc1(NrsMmc1::new(memory, mapper))),
+        #[cfg(feature = "board-613")]
+        613 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
         #[cfg(feature = "board-57")]
         57 => Board::DecodeBoard(DecodeBoard::LatchMulti(LatchMulti::new(
             memory,

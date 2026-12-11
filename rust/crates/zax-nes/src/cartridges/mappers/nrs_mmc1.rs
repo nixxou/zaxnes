@@ -28,6 +28,10 @@ pub struct NrsMmc1 {
     /// Derived: `$6000-$7FFF` open bus, CHR-RAM write-protected.
     wram_open: bool,
     chr_protect: bool,
+    /// `mapper483.cpp`: the discrete latch of its CNROM games (`Latch::data`), and the mirroring
+    /// those games impose.
+    latch: u8,
+    mirror: Option<NametableMirroring>,
 }
 
 impl NrsMmc1 {
@@ -36,7 +40,7 @@ impl NrsMmc1 {
         let mut board = Self {
             banks: windows_for(memory),
             mapper,
-            revision_a: !matches!(mapper, 499 | 546),
+            revision_a: !matches!(mapper, 483 | 499 | 546),
             reg: [0x0C, 0, 0, 0],
             shift: 0,
             bits: 0,
@@ -45,13 +49,15 @@ impl NrsMmc1 {
             chr_rom: !memory.rom().chr_rom().is_empty(),
             wram_open: false,
             chr_protect: false,
+            latch: 0,
+            mirror: None,
         };
         board.sync();
         board
     }
 
     /// `MMC1::getPRGBank`, a 16 KiB bank.
-    fn prg_bank(&self, bank: i32) -> i32 {
+    pub(crate) fn prg_bank(&self, bank: i32) -> i32 {
         let prg = i32::from(self.reg[3]);
         let control = self.reg[0];
         let result = if control & 0x08 != 0 {
@@ -71,7 +77,7 @@ impl NrsMmc1 {
     }
 
     /// `MMC1::getCHRBank`, a 4 KiB bank.
-    fn chr_bank(&self, bank: usize) -> i32 {
+    pub(crate) fn chr_bank(&self, bank: usize) -> i32 {
         if self.reg[0] & 0x10 != 0 {
             i32::from(self.reg[1 + bank])
         } else {
@@ -104,6 +110,7 @@ impl NrsMmc1 {
     fn sync(&mut self) {
         self.wram_open = !self.revision_a && self.reg[3] & 0x10 != 0;
         self.chr_protect = false;
+        self.mirror = None;
         let o = i32::from(self.outer);
         match self.mapper {
             // `mapper461.cpp`.
@@ -147,6 +154,29 @@ impl NrsMmc1 {
                 self.banks.map_chr_8k(0);
                 self.chr_protect = o & 0x80 != 0;
             }
+            // `mapper483.cpp`: `outer` is the game the resets have stepped to: three MMC1 games
+            // of 128 KiB, three CNROM ones and one MMC1 game with 32 KiB of PRG.
+            483 => {
+                let bank128k = if o > 2 { 3 } else { o };
+                let bank32k = o - 3;
+                match o {
+                    0..=2 => {
+                        self.sync_prg(0x07, bank128k << 3);
+                        self.sync_chr(0x1F, bank128k << 5);
+                    }
+                    3..=5 => {
+                        self.banks.map_prg_32k((bank128k << 2) | bank32k);
+                        self.banks.map_chr_8k(
+                            (bank128k << 4) | (bank32k << 2) | (i32::from(self.latch) & 3),
+                        );
+                        self.mirror = Some(NametableMirroring::Vertical);
+                    }
+                    _ => {
+                        self.banks.map_prg_32k((bank128k << 2) | bank32k);
+                        self.sync_chr(0x07, (bank128k << 5) | (bank32k << 3));
+                    }
+                }
+            }
             // `mapper621.cpp`: the chip alone.
             _ => {
                 self.sync_prg(0x0F, 0);
@@ -156,7 +186,7 @@ impl NrsMmc1 {
     }
 
     /// `MMC1::syncMirror`.
-    const fn mirroring(&self) -> NametableMirroring {
+    pub(crate) const fn mirroring(&self) -> NametableMirroring {
         match self.reg[0] & 3 {
             0 => NametableMirroring::SingleScreenA,
             1 => NametableMirroring::SingleScreenB,
@@ -167,12 +197,12 @@ impl NrsMmc1 {
 
     fn apply(&mut self, memory: &mut CartridgeMemory) {
         self.sync();
-        memory.set_mirroring(self.mirroring());
+        memory.set_mirroring(self.mirror.unwrap_or_else(|| self.mirroring()));
     }
 
     /// `MMC1::write`: bit 7 resets the port, else five writes fill a register; a write on the
     /// cycle right after another is dropped.
-    fn write_chip(&mut self, cycle: i64, address: u16, value: u8) {
+    pub(crate) fn write_chip(&mut self, cycle: i64, address: u16, value: u8) {
         if value & 0x80 != 0 {
             self.reg[0] |= 0x0C;
             self.shift = 0;
@@ -221,6 +251,7 @@ impl Mapper for NrsMmc1 {
         writer.write_u8(self.bits);
         writer.write_i64(self.last_write);
         writer.write_u8(self.outer);
+        writer.write_u8(self.latch);
     }
 
     fn load_registers(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
@@ -229,6 +260,7 @@ impl Mapper for NrsMmc1 {
         self.bits = reader.read_u8()?;
         self.last_write = reader.read_i64()?;
         self.outer = reader.read_u8()?;
+        self.latch = reader.read_u8()?;
         self.sync();
         Ok(())
     }
@@ -239,7 +271,21 @@ impl Mapper for NrsMmc1 {
         self.bits = 0;
         self.last_write = i64::MIN;
         self.outer = 0;
+        self.latch = 0;
         self.sync();
+    }
+
+    /// `mapper483.cpp` `reset`: each press of RESET steps to the next of the seven games, both
+    /// chips back to their power-on state.
+    fn soft_reset(&mut self, memory: &mut CartridgeMemory) {
+        if self.mapper == 483 {
+            self.outer = (self.outer + 1) % 7;
+            self.reg = [0x0C, 0, 0, 0];
+            self.shift = 0;
+            self.bits = 0;
+            self.latch = 0;
+            self.apply(memory);
+        }
     }
 
     fn prg_ram_enabled(&self) -> bool {
@@ -277,7 +323,11 @@ impl Mapper for NrsMmc1 {
             self.outer = address.to_le_bytes()[0];
         }
         let cycle = memory.cpu_cycle();
-        self.write_chip(cycle, address, value);
+        if self.mapper == 483 && (3..=5).contains(&self.outer) {
+            self.latch = value;
+        } else {
+            self.write_chip(cycle, address, value);
+        }
         self.apply(memory);
     }
 

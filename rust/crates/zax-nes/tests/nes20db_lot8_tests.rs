@@ -1535,3 +1535,41 @@ fn nes20db_445_mmc3_or_vrc4() {
     core.mapper_write(0x8000, 4);
     assert_eq!([36, 33, 46, 47], core.prg_windows());
 }
+
+/// `mapper448.cpp`: a VRC4 whose writes also fill a latch; the work RAM's writes the mode.
+#[cfg(feature = "board-448")]
+#[test]
+fn nes20db_448_vrc4_and_latch() {
+    let mut core = MapperRom::new(448).prg(64).chr(0).prg_ram(8192, 0).load();
+    assert_eq!([0, 1, 14, 15], core.prg_windows());
+    core.mapper_write(0x6002, 0);
+    assert_eq!([32, 33, 46, 47], core.prg_windows());
+    core.mapper_write(0x8000, 3);
+    assert_eq!([38, 39, 46, 47], core.prg_windows());
+    core.mapper_write(0x6008, 0);
+    assert_eq!([12, 13, 14, 15], core.prg_windows());
+    assert_eq!(S0, core.mirroring());
+}
+
+/// `mapper483.cpp`: RESET steps through seven games, the fourth a CNROM one.
+#[cfg(feature = "board-483")]
+#[test]
+fn nes20db_483_reset_steps_the_game() {
+    let mut core = MapperRom::new(483).prg(64).chr(512).load();
+    assert_eq!([0, 1, 14, 15], core.prg_windows());
+    for _ in 0..3 {
+        core.soft_reset();
+    }
+    assert_eq!([48, 49, 50, 51], core.prg_windows());
+    assert_eq!(V, core.mirroring());
+}
+
+/// `mapper613.cpp`: an MMC1 at power-on, the MMC3 after a reset.
+#[cfg(feature = "board-613")]
+#[test]
+fn nes20db_613_mmc1_then_mmc3() {
+    let mut core = MapperRom::new(613).prg(64).chr(512).load();
+    assert_eq!([0, 1, 14, 15], core.prg_windows());
+    core.soft_reset();
+    assert_eq!([16, 17, 30, 31], core.prg_windows());
+}

@@ -8,6 +8,8 @@
 //! ignores `$A001` and is always readable and writable, and a write to `$6000-$7FFF` reaches both
 //! the RAM and the board (`wramWrite_MMC3`'s callback). The DIP switches are all off.
 
+#[cfg(feature = "board-613")]
+use super::NrsMmc1;
 #[cfg(feature = "board-445")]
 use super::NrsVrc24;
 use super::{Mapper, Mmc3};
@@ -64,6 +66,9 @@ pub struct NrsMmc3 {
     /// windows unused).
     #[cfg(feature = "board-445")]
     vrc: Option<Box<NrsVrc24>>,
+    /// `mapper613.cpp`'s other chip, an MMC1A that runs while `reg[0]` D0 is clear.
+    #[cfg(feature = "board-613")]
+    mmc1: Option<Box<NrsMmc1>>,
 }
 
 impl NrsMmc3 {
@@ -93,6 +98,8 @@ impl NrsMmc3 {
             nt: None,
             #[cfg(feature = "board-445")]
             vrc: (mapper == 445).then(|| Box::new(NrsVrc24::new(memory, mapper))),
+            #[cfg(feature = "board-613")]
+            mmc1: (mapper == 613).then(|| Box::new(NrsMmc1::new(memory, mapper))),
         };
         board.power_on_registers(true);
         #[cfg(feature = "board-445")]
@@ -784,6 +791,8 @@ impl NrsMmc3 {
             }
             #[cfg(feature = "board-445")]
             445 => self.sync_445(),
+            #[cfg(feature = "board-613")]
+            613 => self.sync_613(),
             // `mapper568.cpp`: `sync1` on submapper 1, `sync0` otherwise.
             568 => {
                 if sub == 1 {
@@ -995,9 +1004,44 @@ impl NrsMmc3 {
         }
     }
 
+    /// `mapper613.cpp` `sync`: `reg[0]` (stepped by RESET) D0 the MMC3, else the MMC1, each in
+    /// its 128 KiB / 256 KiB outer bank.
+    #[cfg(feature = "board-613")]
+    fn sync_613(&mut self) {
+        let r0 = i32::from(self.reg[0]);
+        if r0 & 1 != 0 {
+            self.sync_prg(0x0F, r0 << 4);
+            self.sync_chr(0x7F, r0 << 7);
+            self.mirror = Some(if self.a000 & 1 != 0 {
+                NametableMirroring::Horizontal
+            } else {
+                NametableMirroring::Vertical
+            });
+            return;
+        }
+        let Some(mmc1) = self.mmc1.as_deref() else {
+            return;
+        };
+        for half in 0..2 {
+            let bank = (mmc1.prg_bank(i32::try_from(half).unwrap_or(0)) & 0x07) | (r0 << 3);
+            self.prg[half * 2] = bank << 1;
+            self.prg[half * 2 + 1] = (bank << 1) | 1;
+            let chr = (mmc1.chr_bank(half) & 0x1F) | (r0 << 5);
+            for slot in 0..4 {
+                self.chr[half * 4 + slot] = (chr << 2) | i32::try_from(slot).unwrap_or(0);
+            }
+        }
+        self.mirror = Some(mmc1.mirroring());
+    }
+
     /// Whether 445 runs its VRC4.
     const fn vrc_mode(&self) -> bool {
         self.mapper == 445 && self.reg[3] & 0x10 != 0
+    }
+
+    /// Whether the MMC3 is idle: 445's VRC4 or 613's MMC1 runs instead.
+    const fn mmc3_idle(&self) -> bool {
+        self.vrc_mode() || (self.mapper == 613 && self.reg[0] & 1 == 0)
     }
 
     /// Recomputes the windows.
@@ -1246,6 +1290,10 @@ impl Mapper for NrsMmc3 {
         if let Some(vrc) = self.vrc.as_deref() {
             vrc.save_registers(writer);
         }
+        #[cfg(feature = "board-613")]
+        if let Some(mmc1) = self.mmc1.as_deref() {
+            mmc1.save_registers(writer);
+        }
     }
 
     fn load_registers(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
@@ -1260,6 +1308,10 @@ impl Mapper for NrsMmc3 {
         if let Some(vrc) = self.vrc.as_deref_mut() {
             vrc.load_registers(reader)?;
         }
+        #[cfg(feature = "board-613")]
+        if let Some(mmc1) = self.mmc1.as_deref_mut() {
+            mmc1.load_registers(reader)?;
+        }
         self.refresh();
         Ok(())
     }
@@ -1271,6 +1323,10 @@ impl Mapper for NrsMmc3 {
         #[cfg(feature = "board-445")]
         if let Some(vrc) = self.vrc.as_deref_mut() {
             vrc.reset(memory);
+        }
+        #[cfg(feature = "board-613")]
+        if let Some(mmc1) = self.mmc1.as_deref_mut() {
+            mmc1.reset(memory);
         }
         #[cfg(feature = "board-445")]
         if self.mapper == 445 {
@@ -1288,9 +1344,18 @@ impl Mapper for NrsMmc3 {
             self.refresh();
             self.apply_mirror(memory);
         }
+        // `mapper613.cpp` `reset`: RESET steps the game register, the chips keep theirs.
+        if self.mapper == 613 {
+            self.reg[0] = self.reg[0].wrapping_add(1) & 0xFF;
+            self.refresh();
+            self.apply_mirror(memory);
+        }
     }
 
     fn irq_asserted(&self) -> bool {
+        if self.mapper == 613 && self.reg[0] & 1 == 0 {
+            return false;
+        }
         #[cfg(feature = "board-445")]
         if self.vrc_mode() {
             return self.vrc.as_deref().is_some_and(Mapper::irq_asserted);
@@ -1368,6 +1433,16 @@ impl Mapper for NrsMmc3 {
             0xA000 => self.a000 = value,
             0xA001 => self.a001 = value,
             _ => {}
+        }
+        #[cfg(feature = "board-613")]
+        if self.mapper == 613 && self.reg[0] & 1 == 0 {
+            let cycle = memory.cpu_cycle();
+            if let Some(mmc1) = self.mmc1.as_deref_mut() {
+                mmc1.write_chip(cycle, address, value);
+            }
+            self.refresh();
+            self.apply_mirror(memory);
+            return;
         }
         if self.mapper == 593 {
             self.write_593(memory, address, value);
@@ -1452,7 +1527,7 @@ impl Mapper for NrsMmc3 {
     }
 
     fn on_ppu_address_bus(&mut self, memory: &mut CartridgeMemory, address: u16, clock: i64) {
-        if !self.vrc_mode() {
+        if !self.mmc3_idle() {
             self.mmc3.on_ppu_address_bus(memory, address, clock);
         }
     }

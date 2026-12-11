@@ -67,6 +67,10 @@ pub struct NrsVrc24 {
     prg_out: [i32; 4],
     chr_out: [i32; 8],
     chr_ram8: bool,
+    /// `mapper448.cpp`: the latch the board's NROM mode reads (`Latch::data`), and the mirroring
+    /// that mode imposes.
+    latch: u8,
+    mirror: Option<NametableMirroring>,
 }
 
 impl NrsVrc24 {
@@ -77,7 +81,7 @@ impl NrsVrc24 {
             273 => (false, 0x04, 0x08),
             565 => (false, 0x08, 0x04),
             450 | 563 => (false, 0x01, 0x02),
-            520 | 571 => (true, 0x04, 0x08),
+            448 | 520 | 571 => (true, 0x04, 0x08),
             617 => (true, 0x05, 0x0A),
             _ => (true, 0x01, 0x02),
         };
@@ -106,6 +110,8 @@ impl NrsVrc24 {
             prg_out: [0; 4],
             chr_out: [0; 8],
             chr_ram8: false,
+            latch: 0,
+            mirror: None,
         };
         board.power_on();
         board.sync();
@@ -123,6 +129,7 @@ impl NrsVrc24 {
         self.own_irq = OwnIrq::default();
         self.reg = 0;
         self.chr_window = 0;
+        self.latch = 0;
         if self.mapper == 571 {
             self.a0 = 0x04;
             self.a1 = 0x08;
@@ -183,6 +190,7 @@ impl NrsVrc24 {
     /// Each kind's `sync`.
     fn sync(&mut self) {
         self.chr_ram8 = false;
+        self.mirror = None;
         let r = i32::from(self.reg);
         let sub = self.sub;
         match self.mapper {
@@ -204,6 +212,25 @@ impl NrsVrc24 {
                 let (pa, ca) = if wide { (0x1F, 0xFF) } else { (0x0F, 0x7F) };
                 self.sync_prg(pa, (r << 4) & !pa);
                 self.sync_chr(ca, (r << 7) & !ca);
+            }
+            // `mapper448.cpp`: D3 an NROM-256 mode on the latch, else UNROM-like modes on the
+            // chip's first PRG register; CHR-RAM.
+            448 => {
+                if r & 0x08 != 0 {
+                    self.prg32((i32::from(self.latch) & 0x07) | ((r << 2) & !0x07));
+                    self.mirror = Some(if self.latch & 0x10 != 0 {
+                        NametableMirroring::SingleScreenB
+                    } else {
+                        NametableMirroring::SingleScreenA
+                    });
+                } else if r & 0x04 != 0 {
+                    self.prg16(0, (i32::from(self.prg[0]) & 0x0F) | ((r << 3) & !0x0F));
+                    self.prg16(2, 0x0F | ((r << 3) & !0x0F));
+                } else {
+                    self.prg16(0, (i32::from(self.prg[0]) & 0x07) | (r << 3));
+                    self.prg16(2, 0x07 | (r << 3));
+                }
+                self.chr_ram8 = true;
             }
             // `mapper570.cpp`: the CHR-RAM's one 8 KiB bank over the chip's CHR.
             570 => {
@@ -280,7 +307,7 @@ impl NrsVrc24 {
 
     fn apply(&mut self, memory: &mut CartridgeMemory) {
         self.sync();
-        memory.set_mirroring(self.mirroring());
+        memory.set_mirroring(self.mirror.unwrap_or_else(|| self.mirroring()));
     }
 
     /// `VRC24::write`, `$8000-$FFFF`.
@@ -387,6 +414,7 @@ impl NrsVrc24 {
         match self.mapper {
             571 if self.sub != 2 && self.reg & 1 == 0 => self.reg = low,
             617 if self.reg & 0x08 == 0 => self.reg = low,
+            448 => self.reg = low,
             _ => {}
         }
     }
@@ -451,6 +479,7 @@ impl Mapper for NrsVrc24 {
         writer.write_u16(irq.prev_address);
         writer.write_u16(self.reg);
         writer.write_u8(self.chr_window);
+        writer.write_u8(self.latch);
     }
 
     fn load_registers(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
@@ -472,6 +501,7 @@ impl Mapper for NrsVrc24 {
         };
         self.reg = reader.read_u16()?;
         self.chr_window = reader.read_u8()?;
+        self.latch = reader.read_u8()?;
         self.sync();
         Ok(())
     }
@@ -594,6 +624,10 @@ impl Mapper for NrsVrc24 {
     fn write_register(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
         if address < 0x8000 {
             return;
+        }
+        // `mapper448.cpp` `writeASIC`: the latch and the chip both.
+        if self.mapper == 448 {
+            self.latch = value;
         }
         if !self.write_own_irq(address, value) {
             self.write_chip(address, value);
