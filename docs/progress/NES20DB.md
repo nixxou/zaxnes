@@ -237,6 +237,14 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
      160x128 window from the LCD registers, `Draw2xVertical`; the d-pad turned in
      `c_s_stdcont.cpp`). Empirical rules with exceptions: follow the mode per frame (menu against
      games), not one fixed rotation. MAME's `lxcap` is marked not working.
+- [x] 10e-0, the Hackset metadata (owner request, 2026-12-11): its 32 538 ROMs crossed with
+      nes20db 2026-09-26 by data CRC and by their own header's mapper, looking for real dumps of
+      what lots 6 to 8 only tested on fixtures. Few: 196.2 (four bootleg hacks, already in the
+      bench, ok), 418 (*Highway Star* LH42, already a proven renumbering), and three numbers that
+      had no real image yet, now run here to their screens: 515 *Family Noraebang* (the song
+      menu), 533 *Dong Dong Nao II* (its lesson and keyboard screen), 553 *Dong Dong Nao 1* (its
+      title). No other number of the 179 the branch added has a dump in the Hackset: they are
+      Chinese multicarts and machines that only nes20db's own sets hold.
 - [ ] 10e, checks owed: *Mega Man Remastered* 4.6 (lot 6 note); the 28 bench images that are not
       ok under both headers, one by one (not regressions, never reviewed).
 - [ ] 10f, sound and missing parts:
