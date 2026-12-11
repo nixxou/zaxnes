@@ -117,6 +117,16 @@ to this plan, with the owner, is summarised in `docs/review/MAPPER-NUMBERING.md`
         3-bit ADPCM chip, ABL Pinball's controller with its Visualise view, the VT pads' ninth
         bit (FIDELITY-LEADS NS16).
 - [ ] Lot 8: missing mappers and machines; the LPC10/ADPCM five of lot 6.
+  - [x] 8a: the 63 NintendulatorNRS `Latch` multicarts (`NrsLatch`, ef2056f3..f2e90145).
+  - [x] 8b: the 48 `MMC3` multicarts (`NrsMmc3`, ef4505f5, 6dedab0c, 78553d39, 550f8b19).
+  - [x] 8c: the `VRC24` boards 273, 450, 520, 563, 565, 570, 571, 617 (`NrsVrc24`, dca5a9ea).
+  - [x] 8d: the `MMC1` multicarts 461, 498, 499, 546, 621 (`NrsMmc1`, 325b7d6f).
+  - [x] 8e: 16 boards with no helper (`NrsSimple`, 112b76eb), 3872 on the Rainbow (c0042671), 330 on
+        the Namco 163 (b22a429d). 142 of the 168 numbers run; FIDELITY-LEADS NS17 lists what the
+        fixtures cannot tell and what is left.
+  - [ ] 8f: the rest: FDS 535/548/549, 445, 448, 468, 483, 486, 496, 594, 595, 604, 613, 3870, the
+        VRC 542/544, 469, 800; the machines (186, 257, 365, 371, BBK, SB97, Bung MFC, Bit-79); the
+        LPC10/ADPCM five.
 - [x] Lot 9: upkeep, at every database release (`tools/nes20db.py changes` added):
   1. `nes20db.py changes <old.xml> <new.xml> changes.csv`: what moved, per CRC and field.
   2. `nes20db.py audit <new.xml> <out>`: what a rebuild would change.

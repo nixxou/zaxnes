@@ -2447,6 +2447,26 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   consoles DMA their nametables from. Checked on the owner's MAME dumps: the Lexibook Compact Cyber
   Arcade, Console Colour, Cyber Arcade Pocket (sideways), Retro TV (HiRes), Seal 30-in-1,
   dreamGEAR DGUN-2561 and Jungle's Soft Zone Fusion menus draw.
+- **NS18** A savestate taken while a board's expansion audio is not silent does not save back
+  byte for byte (REQ-CORE-092): `Apu2A03::load_state_inner` rebuilds `level` from the five APU
+  channels alone, while the saved `level` held the board's share too, so the next save writes the
+  APU-only value. The sound is right from the next cycle on (the bus pushes the expansion level
+  again). Found in NES20DB 8 on mapper 330, whose 163 RAM had been filled with the power-on battery
+  pattern (fixed: 330 joins 19 in keeping it at zero); every expansion-audio board has the gap,
+  which `req_core_090` does not see because its boards are silent at the save. Open.
+- **NS17** Lot NES20DB 8, the mapper numbers NintendulatorNRS runs and this build did not, read
+  from its sources (`iNES/`, `Hardware/h_Latch.cpp`, `h_MMC1.cpp`, `h_MMC3.cpp`, `h_VRC24.cpp`)
+  and checked only on synthetic images: no image of the collections or of the owner's MAME folder
+  uses them, so each number has one fixture test of its banking and nothing more. Reference
+  choices kept: the DIP switches read 0 (`ROM->dipValue`), except 463's `0x010` default; the work
+  RAM a VRC board sees is the header's declared size (NES 2.0 byte 10 as written, where the build
+  floors it at 8 KiB). Approximations: 489's mode 0 `Mirror_Custom(0,0,0,1)` is one-screen A; an
+  `NrsMmc3` kind that maps CHR-RAM keeps the CHR-ROM when the image has both (the CHR memory is
+  one); 495's MMC2-style latch moves when the address is driven, not after the byte is read (the
+  `IrqBoard` does not forward `ppu_read`); 531's keyboard is not connected (no key, the LPC chip
+  idle). Not done: 542 (a CHR window on CIRAM), 544 (per-1 KiB CHR-RAM/ROM with custom tables),
+  800 (2 MiB of board RAM), 762 and 3927 (bad dumps, no implementation anywhere), and the machines
+  of the lot (186, 257, 365, 371, BBK, SB97, Bung MFC, Bit-79).
 - **NS16** Mappers 270, 407, 408 and 419 (NES20DB 7e, NintendulatorNRS `mapper270.cpp`,
   `mapper407.cpp`, `mapper408.cpp`, `mapper419.cpp`, `s_ADPCM3Bit.cpp`). 270: the `$412C` outer
   bank per submapper, the DIP switches read 0, `$4242` D0 the 8 KiB of CHR-RAM over the pattern
