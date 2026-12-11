@@ -256,7 +256,7 @@ fn req_core_100_every_required_mapper_is_registered() {
     let sachen8259 = cfg!(feature = "board-sachen8259");
     let huang1 = cfg!(feature = "board-huang1");
     let cony = cfg!(feature = "board-cony");
-    let additions: [(i32, bool); 512] = [
+    let additions: [(i32, bool); 522] = [
         (6, cfg!(feature = "board-6")),
         (8, cfg!(feature = "board-8")),
         (12, huang1),
@@ -735,11 +735,15 @@ fn req_core_100_every_required_mapper_is_registered() {
         (564, cfg!(feature = "board-564")),
         (566, cfg!(feature = "board-566")),
         (567, cfg!(feature = "board-567")),
+        (568, cfg!(feature = "board-568")),
+        (569, cfg!(feature = "board-569")),
+        (572, cfg!(feature = "board-572")),
         (573, cfg!(feature = "board-573")),
         (574, cfg!(feature = "board-574")),
         (575, cfg!(feature = "board-575")),
         (576, cfg!(feature = "board-576")),
         (577, cfg!(feature = "board-577")),
+        (578, cfg!(feature = "board-578")),
         (579, cfg!(feature = "board-579")),
         (580, cfg!(feature = "board-580")),
         (581, cfg!(feature = "board-581")),
@@ -751,6 +755,9 @@ fn req_core_100_every_required_mapper_is_registered() {
         (590, cfg!(feature = "board-590")),
         (591, cfg!(feature = "board-591")),
         (592, cfg!(feature = "board-592")),
+        (593, cfg!(feature = "board-593")),
+        (596, cfg!(feature = "board-596")),
+        (597, cfg!(feature = "board-597")),
         (599, cfg!(feature = "board-599")),
         (600, cfg!(feature = "board-405")),
         (601, cfg!(feature = "board-405")),
@@ -762,7 +769,10 @@ fn req_core_100_every_required_mapper_is_registered() {
         (610, cfg!(feature = "board-610")),
         (611, cfg!(feature = "board-611")),
         (612, cfg!(feature = "board-612")),
+        (616, cfg!(feature = "board-616")),
+        (618, cfg!(feature = "board-618")),
         (619, cfg!(feature = "board-619")),
+        (620, cfg!(feature = "board-620")),
         (622, cfg!(feature = "board-622")),
         (623, cfg!(feature = "board-623")),
         (624, cfg!(feature = "board-624")),

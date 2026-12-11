@@ -576,8 +576,9 @@ const fn nametable_pages_vary(mapper: i32) -> bool {
             | 327
             // MAPPERS-P: 527, a CIRAM page from D7 of CHR registers 0 and 1.
             | 527
-            // NES20DB step 8: 566, the same from the chip's CHR banks while D7 is set.
+            // NES20DB step 8: 566 and 618, the same from the chip's CHR banks in one mode.
             | 566
+            | 618
             // MAPPERS-P: 512, four-screen tables in CHR-RAM while `$4100` holds 1.
             | 512
             // MAPPERS-P: 560 serves the console's tables itself.
@@ -1168,6 +1169,16 @@ const fn nrs_mmc3_board(mapper: i32) -> bool {
             | 545
             | 566
             | 567
+            | 568
+            | 569
+            | 572
+            | 578
+            | 593
+            | 596
+            | 597
+            | 616
+            | 618
+            | 620
     )
 }
 
@@ -2724,7 +2735,7 @@ mod tests {
             // NES20DB step 8: the NintendulatorNRS MMC3 multicarts (`NrsMmc3`).
             321, 364, 367, 373, 376, 383, 391, 392, 430, 441, 443, 444, 458, 460, 467, 472, 473,
             474, 475, 478, 479, 480, 484, 490, 503, 504, 505, 506, 507, 508, 509, 510, 511, 531,
-            537, 545, 566, 567,
+            537, 545, 566, 567, 568, 569, 572, 578, 593, 596, 597, 616, 618, 620,
             // MAPPERS-P: 471 (an IRQ on every A12 rise), 442 (the 1 bpp latch of PPU A0/A9 on
             // A13's rise), 359 and 540 (A12 IRQ) in `IrqP`; 362 and 398 (the fetched CHR window)
             // in `VrcP`.

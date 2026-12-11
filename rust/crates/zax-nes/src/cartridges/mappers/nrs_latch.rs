@@ -368,7 +368,10 @@ impl NrsLatch {
                 let (a14, nrom, unrom) = (b(a & 0x001 != 0), b(a & 0x080 != 0), b(a & 0x100 != 0));
                 let prg = ((a >> 2) & 0x1F) | ((a >> 3) & 0x20);
                 self.prg16(0x8, (prg & !a14 & !(unrom * 7)) | (unrom * d));
-                self.prg16(0xC, ((prg | a14) & !(0x1F * (1 - nrom) * (1 - unrom))) | (7 * unrom));
+                self.prg16(
+                    0xC,
+                    ((prg | a14) & !(0x1F * (1 - nrom) * (1 - unrom))) | (7 * unrom),
+                );
                 self.chr8(0);
                 self.state.protect = nrom != 0;
                 self.mirror_hv(a & 0x002 != 0);
