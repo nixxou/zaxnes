@@ -75,7 +75,8 @@ to this plan, with the owner, is summarised in `docs/review/MAPPER-NUMBERING.md`
         `systems/fns/bios/LH5323M1.bin`). Re-merges: +7, +16, +27 rows, none changed. No
         collection image carries these pairs: fixture tests only.
   - [ ] With lot 8's LPC10/ADPCM: 241.1-2, 177.1, 178.2, 163.1 (NS4).
-- [ ] Lot 7: OneBus and the plug-and-play families.
+- [~] Lot 7: OneBus and the plug-and-play families. Every step is built; the items marked open
+  below are the dumps that still misbehave.
   - [x] 7a (5ee05d2d): 256 submappers 10-15, the CPU's scrambled opcode fetches
         (NintendulatorNRS `CPU_OneBus::Unscramble`, `$411C`/`$4169`); `CpuBus::decode_opcode`,
         compiled out of the specialised paths (`BoardKind::SCRAMBLES_OPCODES`). Submappers 0-5
@@ -124,9 +125,28 @@ to this plan, with the owner, is summarised in `docs/review/MAPPER-NUMBERING.md`
   - [x] 8e: 16 boards with no helper (`NrsSimple`, 112b76eb), 3872 on the Rainbow (c0042671), 330 on
         the Namco 163 (b22a429d). 142 of the 168 numbers run; FIDELITY-LEADS NS17 lists what the
         fixtures cannot tell and what is left.
-  - [ ] 8f: the rest: FDS 535/548/549, 445, 448, 468, 483, 486, 496, 594, 595, 604, 613, 3870, the
-        VRC 542/544, 469, 800; the machines (186, 257, 365, 371, BBK, SB97, Bung MFC, Bit-79); the
-        LPC10/ADPCM five.
+  - [x] 8f: the rest of the numbers (2026-12-11): FDS conversions 535, 548, 549 and 469 (BlazePro
+        FDS); 445 (MMC3 + VRC4), 448, 483, 613 (MMC3 + MMC1); 486, 604, 595 (flash save), 3870;
+        496 (VT369 with its "inverter-adder" coprocessor, controller 1 through the input word);
+        594 (MMC3 + MSM6585 ADPCM behind a 1 KiB FIFO, `msm6585.rs`); 542 (VRC4, a CIRAM page over
+        `$0C00`), 544 (VRC4, CHR pages RAM or ROM by pattern); 800 (FlameCyclone: 2 MiB of board
+        RAM, DMA, multiplier, BCD, three IRQ modes, `flame800.rs`); 468 (BlazePro FPGA: twenty
+        boards on this build's own chips under an outer AND/OR, `blaze468.rs`). Also fixed on the
+        way: `IrqBoard`/`DecodeBoard` did not forward the CPU read overrides to the NRS boards.
+        762 and 3927 are bad dumps (wrong PRG order) and stay unsupported.
+  - [x] 8g: the machines 371 (Spanish PEC-586), 257 (Dongda PEC-586, small and large boards) and 365
+        (Asder PC-95): their boards, the PEC-586 tape on the boards' own lines (`TapeWiring::
+        Pec586Board`/`Pec586BoardLarge`, a bus relay at `$51xx`/`$55xx`/`$53xx`) and the keyboard
+        the app plugs by mapper (PEC-586 for 257/371, Family BASIC through 365's `$4906`). 186
+        (Study Box) already ran with its tape package; the BIOS-only dump stays refused.
+  - [x] 8h: the voice chips: `lpc10.rs` (NintendulatorNRS `s_LPC10.cpp`, D6 and PE codecs) on 177.1,
+        178.2, 241.1-2 (`NrsSimple` voice boards; submapper 0 keeps its board) and the SB-2000
+        (602); 163.1 on the 3-bit ADPCM chip of lot 7. The APU now keeps a state's saved level, so a
+        sounding expansion chip round-trips byte for byte (NS18 closed).
+  - [ ] 8i, not built: the BBK computers (NintendulatorNRS `mapper171.cpp`, a board our 171 is not,
+        found by content; LPC10 BBK variant, keyboard and PS/2 mouse), the SB-97 (518 with its
+        floppy controller and second RAM), the Bung Master Face Changer and the Dr. PC Jr.
+        (plug-through devices). No dump of any of them is in the collections.
 - [x] Lot 9: upkeep, at every database release (`tools/nes20db.py changes` added):
   1. `nes20db.py changes <old.xml> <new.xml> changes.csv`: what moved, per CRC and field.
   2. `nes20db.py audit <new.xml> <out>`: what a rebuild would change.

@@ -2453,7 +2453,9 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   APU-only value. The sound is right from the next cycle on (the bus pushes the expansion level
   again). Found in NES20DB 8 on mapper 330, whose 163 RAM had been filled with the power-on battery
   pattern (fixed: 330 joins 19 in keeping it at zero); every expansion-audio board has the gap,
-  which `req_core_090` does not see because its boards are silent at the save. Open.
+  which `req_core_090` does not see because its boards are silent at the save. Closed in
+  NES20DB 8 (594): `load_state_inner` keeps the saved `level`; the VRC7 test that recorded the gap
+  now asserts the round trip is byte for byte.
 - **NS17** Lot NES20DB 8, the mapper numbers NintendulatorNRS runs and this build did not, read
   from its sources (`iNES/`, `Hardware/h_Latch.cpp`, `h_MMC1.cpp`, `h_MMC3.cpp`, `h_VRC24.cpp`)
   and checked only on synthetic images: no image of the collections or of the owner's MAME folder
@@ -2466,7 +2468,16 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   `IrqBoard` does not forward `ppu_read`); 531's keyboard is not connected (no key, the LPC chip
   idle). Not done: 542 (a CHR window on CIRAM), 544 (per-1 KiB CHR-RAM/ROM with custom tables),
   800 (2 MiB of board RAM), 762 and 3927 (bad dumps, no implementation anywhere), and the machines
-  of the lot (186, 257, 365, 371, BBK, SB97, Bung MFC, Bit-79).
+  of the lot (186, 257, 365, 371, BBK, SB97, Bung MFC, Bit-79). Later in the lot: 542, 544, 800,
+  469, 496, 594, 468, 371, 257, 365 and the voice submappers (177.1, 178.2, 241.1-2, 163.1) were
+  built, again on synthetic images only. Their approximations: 496's mouse stays at rest and the
+  pad is sampled once a frame; 594's MSM6585 has no output filter and its level is a guess; 800
+  finds the scanline from three identical nametable reads and its DMA cannot reach console RAM or
+  CIRAM; 468 has no expansion sound, `$6000` is always RAM, the MMC2/4 latch moves on the address
+  and its one-screen A17 is approximated; 542's CIRAM is held by the cartridge; 257 (large)
+  applies its high bank at once; the LPC-10 and 3-bit ADPCM output levels are guesses; 365's
+  keyboard rows follow the Family BASIC matrix. Still not built: 762 and 3927 (bad dumps), BBK,
+  SB-97, Bung MFC and Dr. PC Jr. (no dump to check them).
 - **NS16** Mappers 270, 407, 408 and 419 (NES20DB 7e, NintendulatorNRS `mapper270.cpp`,
   `mapper407.cpp`, `mapper408.cpp`, `mapper419.cpp`, `s_ADPCM3Bit.cpp`). 270: the `$412C` outer
   bank per submapper, the DIP switches read 0, `$4242` D0 the 8 KiB of CHR-RAM over the pattern
