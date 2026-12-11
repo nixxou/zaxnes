@@ -2477,8 +2477,12 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   and its one-screen A17 is approximated; 542's CIRAM is held by the cartridge; 257 (large)
   applies its high bank at once; the LPC-10 and 3-bit ADPCM output levels are guesses; 365's
   keyboard rows follow the Family BASIC matrix; 518's SB-97 drive answers once a disk has been
-  put in (the reference's DIP switch 97). Still not built: 762 and 3927 (bad dumps), BBK,
-  SB-97, Bung MFC and Dr. PC Jr. (no dump to check them).
+  put in (the reference's DIP switch 97). BBK (171 with CHR-RAM): the PS/2 wire is caught up at
+  each `$4016`/`$4017` access instead of every cycle (the same result: nothing else moves it), the
+  mouse's motion accumulates between reports (the reference's resets each frame); the floppy
+  model 1 BIOS's sizes come from nes20db. LingTong (767): PRG-RAM 512 KiB and CHR-RAM 32 KiB
+  chosen (the only dump is a bare ROM), no drive (as the reference). Still not built: 762 and 3927 (bad dumps),
+  the Bung MFC (761, no dump) and the Dr. PC Jr. (no reference implementation).
 - **NS16** Mappers 270, 407, 408 and 419 (NES20DB 7e, NintendulatorNRS `mapper270.cpp`,
   `mapper407.cpp`, `mapper408.cpp`, `mapper419.cpp`, `s_ADPCM3Bit.cpp`). 270: the `$412C` outer
   bank per submapper, the DIP switches read 0, `$4242` D0 the 8 KiB of CHR-RAM over the pattern

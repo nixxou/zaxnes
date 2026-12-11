@@ -149,10 +149,21 @@ to this plan, with the owner, is summarised in `docs/review/MAPPER-NUMBERING.md`
         off at reset; the Systems window's SB-97 (70904a39, `systems/sb97`). The five cards of the
         collections boot in Dendy timing (their headers'; the NTSC bench still sees the V5.0 ones
         frozen: their NMI handler outlasts an NTSC frame).
-  - [ ] 8i, not built: the BBK computers (NintendulatorNRS `mapper171.cpp`, a board our 171 is not,
-        found by content; LPC10 BBK variant, keyboard and PS/2 mouse), the SB-97 (518 with its
-        floppy controller and second RAM), the Bung Master Face Changer and the Dr. PC Jr.
-        (plug-through devices). No dump of any of them is in the collections.
+  - [x] 8i-b: the BBK computers (`bbk171.rs`, b99f1eca, d1fbf9d3): NintendulatorNRS `mapper171.cpp`
+        on a 171 without CHR-ROM (the KS-7058 keeps its CHR-ROM board), its RAM, `$FFxx` registers,
+        CHR split by line and line-239 IRQ counted at the PPU's dot 256 (the bus hands the BBK
+        alone the PPU's position), the PPU-register copy into RAM, the LPC-10 BBK variant; the
+        floppy controller's DMA (`Fdc::with_dma`, the SB-2000 and Yuxing unchanged, their states
+        too), the PS/2 mouse wired bit by bit on port 2 (`input/ps2_mouse.rs`) and the Subor
+        keyboard plugged with it; the Systems window's BBK. The collection's floppy model 1 BIOS
+        (B3D11A3C) boots BBGDOS 2.0 from its disk to the `A:\>` prompt.
+  - [x] 8i-c: mapper 767, LingTong (`mapper767.cpp`): its POWER-BIOS v3.0 (the collection's bare
+        32 KiB `灵童ROM.BIN`, under a NES 2.0 header) counts its 512 KiB and stops at "disk error"
+        as in NintendulatorNRS, which wires no drive either.
+  - [ ] 8i, not built: the Bung Master Face Changer (761, preliminary in NintendulatorNRS itself;
+        no dump in the collections nor in nes20db) and the Dr. PC Jr. (Bung's floppy famiclone: its
+        BIOS v1.5 and disks are in the collection, but no emulator implements it; a partial port
+        map, `DrPCJrMemMap.txt`, is all the documentation).
 - [x] End of plan (2026-12-11): cartdb re-merge with the lots 7-8 pairs (a827d5a0: 21 543 rows,
       +2 192, 6 submappers; 191.1 left out, this build's 191 is not the 4-in-1); bench of the 626
       images verdict for verdict as before (598 ok/ok); B1 identical; pedantic clippy clean on the
