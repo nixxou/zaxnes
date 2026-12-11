@@ -2447,6 +2447,16 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   consoles DMA their nametables from. Checked on the owner's MAME dumps: the Lexibook Compact Cyber
   Arcade, Console Colour, Cyber Arcade Pocket (sideways), Retro TV (HiRes), Seal 30-in-1,
   dreamGEAR DGUN-2561 and Jungle's Soft Zone Fusion menus draw.
+- **NS16** Mappers 270, 408 and 419 (NES20DB 7, NintendulatorNRS `mapper270.cpp`, `mapper419.cpp`,
+  `s_ADPCM3Bit.cpp`). 270: the `$412C` outer bank per submapper, the DIP switches read 0, `$4242`
+  stored but its CHR-RAM mode not modelled. 419 (Taikee TK-8007): the wiring of submappers 1-5, the
+  3-bit ADPCM chip (`adpcm3bit.rs`, clock 4.09 MHz as the reference, data nibble on `$410F`, clock on
+  `$4016` D2, READY/ACK on `$410F` D5/D4 and `$4017` D4/D3); its output goes through the board's DAC
+  instead of a channel of its own with the reference's low-pass filter. Six of the seven 419 dumps of
+  the owner's MAME folder reach their games; ABL Pinball needs its expansion controller (NES 2.0
+  device `$33`, plunger on `$4016` D0, NintendulatorNRS `c_e_ablpinball.cpp`), not in Zaxnes, and
+  hangs on a reset of the stack. 408: the kind exists and runs as plain 256, its MMC1/UNROM modes
+  and serial ROM are open.
 - **NS15** The `OneBus` PRG banks and IRQ, aligned on NintendulatorNRS (`h_OneBus.cpp`) in NES20DB
   7d, which changes mapper 256 for every console, not just the VT369: `$410B` = 7 masks the bank
   registers with `$FF` (`prgAND`); the code since MAPPERS-P (ab6a49fb, in dev) shifted `$FF` right

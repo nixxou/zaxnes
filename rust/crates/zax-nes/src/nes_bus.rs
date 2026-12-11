@@ -1612,8 +1612,17 @@ impl NesBus {
             // come from there — which is how `Implied Dummy Reads` can take the operands of a
             // `JSR` out of `$4016`/`$4017` and have them "leech off the value read from the
             // opcode" when that opcode came from `$4015`.
-            0x4016 => self.read_input_port_as::<K>(0, self.data_bus),
-            0x4017 => self.read_input_port_as::<K>(1, self.data_bus),
+            0x4016 | 0x4017 => {
+                let port = u8::from(address == 0x4017);
+                let value = self.read_input_port_as::<K>(usize::from(port), self.data_bus);
+                // NES20DB step 7: a `OneBus` board's devices on the ports (mapper 419's ADPCM).
+                #[cfg(any(feature = "board-256", feature = "board-436"))]
+                let value = match self.cartridge.as_ref() {
+                    Some(cartridge) if K::VT => cartridge.vt_input_read(port, value),
+                    _ => value,
+                };
+                value
+            }
 
             #[cfg(feature = "board-682")]
             0x4011 if self.snoops_cpu_bus => match self
@@ -1790,6 +1799,12 @@ impl NesBus {
                 0x4016 => {
                     self.input.write(value, self.cycles);
                     self.write_vs_port(value);
+                    #[cfg(any(feature = "board-256", feature = "board-436"))]
+                    if K::VT {
+                        if let Some(cartridge) = self.cartridge.as_mut() {
+                            cartridge.vt_input_write(value);
+                        }
+                    }
                 }
                 _ => {
                     self.sync_apu();

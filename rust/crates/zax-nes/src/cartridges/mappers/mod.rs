@@ -223,6 +223,8 @@ mod vrc_p;
 #[cfg(feature = "board-vs-system")]
 mod vs_system;
 #[cfg(any(feature = "board-256", feature = "board-436"))]
+mod adpcm3bit;
+#[cfg(any(feature = "board-256", feature = "board-436"))]
 mod vt369_gpio;
 #[cfg(any(feature = "board-256", feature = "board-436"))]
 mod vt369_sound;
@@ -947,6 +949,17 @@ pub trait Mapper {
     #[cfg(any(feature = "board-256", feature = "board-436"))]
     fn vt_rom(&self, _memory: &CartridgeMemory, _source: u8, _offset: u32) -> u8 {
         0
+    }
+
+    /// NES20DB step 7: a `$4016` write as a `OneBus` board's own devices see it (mapper 419's
+    /// ADPCM clock).
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
+    fn vt_input_write(&mut self, _value: u8) {}
+
+    /// NES20DB step 7: a `$4016`/`$4017` read (`port` 0 or 1) as such a board alters it.
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
+    fn vt_input_read(&self, _port: u8, value: u8) -> u8 {
+        value
     }
 
     /// NES20DB step 7b: the VT PPU's dot 256 of a line (`ppuCycle`), for the chip's line counter;

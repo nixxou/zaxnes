@@ -124,6 +124,9 @@ pub enum IrqPKind {
     M425,
     M426,
     M427,
+    M270,
+    M408,
+    M419,
     /// 436, `mapper_436.c`: a `OneBus` multicart, its outer PRG and CHR banks from `$4100` and
     /// `$410F` (submapper 0) or `$411C`/`$410F` (submapper 1).
     M436,
@@ -173,6 +176,9 @@ impl IrqPKind {
             425 => Self::M425,
             426 => Self::M426,
             427 => Self::M427,
+            270 => Self::M270,
+            408 => Self::M408,
+            419 => Self::M419,
             436 => Self::M436,
             342 => Self::M342,
             562 => Self::M562,
@@ -209,6 +215,9 @@ impl IrqPKind {
             Self::M425 => 425,
             Self::M426 => 426,
             Self::M427 => 427,
+            Self::M270 => 270,
+            Self::M408 => 408,
+            Self::M419 => 419,
             Self::M436 => 436,
             Self::M342 => 342,
             Self::M562 => 562,
@@ -341,6 +350,9 @@ impl IrqP {
                 IrqPKind::M425 => Some(Box::new(OneBus::new(memory, 425))),
                 IrqPKind::M426 => Some(Box::new(OneBus::new(memory, 426))),
                 IrqPKind::M427 => Some(Box::new(OneBus::new(memory, 427))),
+                IrqPKind::M270 => Some(Box::new(OneBus::new(memory, 270))),
+                IrqPKind::M408 => Some(Box::new(OneBus::new(memory, 408))),
+                IrqPKind::M419 => Some(Box::new(OneBus::new(memory, 419))),
                 IrqPKind::M436 => Some(Box::new(OneBus::new(memory, 436))),
                 _ => None,
             },
@@ -495,6 +507,9 @@ impl IrqP {
             | IrqPKind::M425
             | IrqPKind::M426
             | IrqPKind::M427
+            | IrqPKind::M270
+            | IrqPKind::M408
+            | IrqPKind::M419
             | IrqPKind::M436 => self.map_one_bus(),
             // `prg_fix_355`: NROM-256.
             IrqPKind::M355 => b.map_prg_32k(0),
@@ -1002,6 +1017,7 @@ impl IrqP {
                 banks.read_prg(address, rom, ram).unwrap_or(0)
             });
             chip.step_vt369(rom);
+            chip.step_adpcm();
         }
         let _ = memory;
     }
@@ -1372,6 +1388,9 @@ impl IrqP {
             | IrqPKind::M425
             | IrqPKind::M426
             | IrqPKind::M427
+            | IrqPKind::M270
+            | IrqPKind::M408
+            | IrqPKind::M419
             | IrqPKind::M436 => self.one_bus_mirroring(),
             #[cfg(feature = "board-fds")]
             IrqPKind::M20 => self.fds.as_ref().map(|adapter| adapter.mirroring()),
@@ -1534,6 +1553,9 @@ impl IrqP {
             | IrqPKind::M425
             | IrqPKind::M426
             | IrqPKind::M427
+            | IrqPKind::M270
+            | IrqPKind::M408
+            | IrqPKind::M419
             | IrqPKind::M436 => self.latch_one_bus(address, value),
             // `extcl_cpu_wr_mem_560`: any write toggles the bank.
             IrqPKind::M560 => {
@@ -1814,6 +1836,9 @@ impl Mapper for IrqP {
             | IrqPKind::M425
             | IrqPKind::M426
             | IrqPKind::M427
+            | IrqPKind::M270
+            | IrqPKind::M408
+            | IrqPKind::M419
             | IrqPKind::M436 => self.step_one_bus(memory),
             // `extcl_cpu_every_cycle_561`: the FDS-style timer gains 3 a cycle and asserts every
             // 448 while `irq.reg` D7 is set; the count-up asserts on reaching 0 from below.
@@ -2146,6 +2171,9 @@ impl Mapper for IrqP {
                 | IrqPKind::M425
                 | IrqPKind::M426
                 | IrqPKind::M427
+                | IrqPKind::M270
+                | IrqPKind::M408
+                | IrqPKind::M419
                 | IrqPKind::M436
                 | IrqPKind::M342
                 | IrqPKind::M562
@@ -2286,6 +2314,9 @@ impl Mapper for IrqP {
                 | IrqPKind::M425
                 | IrqPKind::M426
                 | IrqPKind::M427
+                | IrqPKind::M270
+                | IrqPKind::M408
+                | IrqPKind::M419
                 | IrqPKind::M436
         ) {
             return;
@@ -2470,6 +2501,20 @@ impl Mapper for IrqP {
         self.one_bus.as_ref().map_or(0, |chip| {
             chip.vt_rom(memory.rom().prg_rom(), source, offset)
         })
+    }
+
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
+    fn vt_input_write(&mut self, value: u8) {
+        if let Some(chip) = &mut self.one_bus {
+            chip.input_write(value);
+        }
+    }
+
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
+    fn vt_input_read(&self, port: u8, value: u8) -> u8 {
+        self.one_bus
+            .as_ref()
+            .map_or(value, |chip| chip.input_read(port, value))
     }
 
     #[cfg(any(feature = "board-256", feature = "board-436"))]

@@ -894,6 +894,16 @@ impl Mapper for IrqBoard {
     }
 
     #[cfg(any(feature = "board-256", feature = "board-436"))]
+    fn vt_input_write(&mut self, value: u8) {
+        inner!(self, b => b.vt_input_write(value));
+    }
+
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
+    fn vt_input_read(&self, port: u8, value: u8) -> u8 {
+        inner!(self, b => b.vt_input_read(port, value))
+    }
+
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
     fn apu_status(&self, status: u8) -> u8 {
         inner!(self, b => b.apu_status(status))
     }

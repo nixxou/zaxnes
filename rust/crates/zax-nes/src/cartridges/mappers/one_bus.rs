@@ -13,6 +13,7 @@
 //! which bytes the banks select (the planes puNES de-interleaves), not how the PPU draws them,
 //! and the VT09/VT369 extras (GPIO, the `$3000` window, the relative bank) are absent
 //! (FIDELITY-LEADS J37).
+use super::adpcm3bit::Adpcm3Bit;
 use super::vt369_gpio::Vt369Gpio;
 use super::vt369_sound::Vt369Sound;
 use crate::cartridges::CartridgeMemory;
@@ -26,6 +27,17 @@ const WIRING_256: [([u8; 4], [u8; 8], [u8; 6]); 6] = [
     ([0, 1, 2, 3], [0, 1, 2, 3, 4, 5, 6, 7], [0, 1, 2, 3, 4, 5]),
     ([0, 1, 2, 3], [5, 4, 3, 2, 1, 0, 6, 7], [1, 0, 5, 4, 3, 2]),
     ([1, 0, 2, 3], [0, 1, 2, 3, 4, 5, 7, 6], [0, 1, 2, 3, 4, 5]),
+    ([0, 1, 2, 3], [0, 1, 2, 3, 4, 5, 6, 7], [5, 4, 3, 2, 0, 1]),
+    ([0, 1, 2, 3], [0, 1, 2, 3, 4, 5, 6, 7], [2, 5, 0, 4, 3, 1]),
+    ([0, 1, 2, 3], [0, 1, 2, 3, 4, 5, 6, 7], [1, 0, 5, 4, 3, 2]),
+];
+
+/// NintendulatorNRS `mapper419.cpp` `ppuMangle` and `mmc3Mangle`, by submapper (0-5; the rest
+/// as 0): the `$2012-$2017` and MMC3-alias register permutations of the Taikee boards.
+const WIRING_419: [([u8; 4], [u8; 8], [u8; 6]); 6] = [
+    ([0, 1, 2, 3], [0, 1, 2, 3, 4, 5, 6, 7], [0, 1, 2, 3, 4, 5]),
+    ([0, 1, 2, 3], [5, 4, 3, 2, 1, 0, 6, 7], [1, 0, 5, 4, 3, 2]),
+    ([0, 1, 2, 3], [0, 1, 2, 3, 4, 5, 7, 6], [0, 1, 2, 3, 4, 5]),
     ([0, 1, 2, 3], [0, 1, 2, 3, 4, 5, 6, 7], [5, 4, 3, 2, 0, 1]),
     ([0, 1, 2, 3], [0, 1, 2, 3, 4, 5, 6, 7], [2, 5, 0, 4, 3, 1]),
     ([0, 1, 2, 3], [0, 1, 2, 3, 4, 5, 6, 7], [1, 0, 5, 4, 3, 2]),
@@ -204,6 +216,11 @@ pub(crate) struct OneBus {
     vt369_phase: u8,
     /// Whether the PPU rendered at its last line (`Mapper::vt_scanline`), for the A12 IRQ.
     ppu_rendering: bool,
+    /// Mapper 419's 3-bit ADPCM chip (NES20DB step 7).
+    adpcm: Option<Box<Adpcm3Bit>>,
+    /// Mapper 270's `$4242`: D0 maps 8 KiB of CHR-RAM over the `$2007`, background and sprite
+    /// pattern sets (`mapper270.cpp`; the RAM itself is not modelled, NS16).
+    reg_4242: u8,
     /// The CHR windows and plane mode [`OneBus::chr_windows`] gives, derived after every write.
     pub(crate) windows: [usize; 8],
     pub(crate) planes: Option<u8>,
@@ -265,6 +282,8 @@ impl OneBus {
             vt369_phase: 0,
             // Until the VT PPU reports its first line.
             ppu_rendering: true,
+            adpcm: (mapper == 419).then(Box::default),
+            reg_4242: 0,
             windows: [0; 8],
             planes: None,
             data_len: {
@@ -319,8 +338,13 @@ impl OneBus {
         if let Some(gpio) = self.gpio.as_deref_mut() {
             gpio.reset();
         }
-        // The outer registers of 423, 424 and 425 start at 0.
+        if let Some(adpcm) = self.adpcm.as_deref_mut() {
+            adpcm.reset();
+        }
+        self.reg_4242 = 0;
+        // The outer registers of 423, 424 and 425 start at 0, 270's `$412C` too.
         match self.mapper {
+            270 => self.cpu[0x2C] = 0,
             423 => self.cpu[0x50] = 0,
             424 => self.cpu[0x1E] = 0,
             425 => self.cpu[0xE6] = 0,
@@ -480,7 +504,12 @@ impl OneBus {
 
     /// The submapper's wiring (256 only; 436 and unknown submappers are straight).
     fn wiring(&self) -> ([u8; 4], [u8; 8], [u8; 6]) {
-        if self.mapper == 256 {
+        if self.mapper == 419 {
+            WIRING_419
+                .get(usize::from(self.submapper))
+                .copied()
+                .unwrap_or(WIRING_419[0])
+        } else if self.mapper == 256 {
             WIRING_256
                 .get(usize::from(self.submapper))
                 .copied()
@@ -512,6 +541,17 @@ impl OneBus {
             0x4800..=0x4FFF if self.vt369.is_some() => {
                 if let Some(sound) = self.vt369.as_deref_mut() {
                     sound.write(address, value);
+                }
+                true
+            }
+            0x4242 if self.mapper == 270 => {
+                self.reg_4242 = value;
+                true
+            }
+            0x410F if self.adpcm.is_some() => {
+                // `writeADPCM`: the chip's data nibble, not the register.
+                if let Some(adpcm) = self.adpcm.as_deref_mut() {
+                    adpcm.set_data(value & 0x0F);
                 }
                 true
             }
@@ -622,6 +662,32 @@ impl OneBus {
     pub(crate) fn write_gpio(&mut self, address: u16, value: u8, eeprom: &mut [u8]) {
         if let Some(gpio) = self.gpio.as_deref_mut() {
             gpio.write(address, value, eeprom);
+        }
+    }
+
+    /// A CPU cycle of mapper 419's ADPCM chip; its output goes to the DAC, 7 bits.
+    pub(crate) fn step_adpcm(&mut self) {
+        if let Some(level) = self.adpcm.as_deref_mut().and_then(Adpcm3Bit::run) {
+            self.dac = u8::try_from((i16::from(level) >> 1) + 64).ok();
+        }
+    }
+
+    /// The `$4016` write as mapper 419's ADPCM chip sees it (D2 its clock); `$4017` D4 READY and
+    /// D3 ACK (`mapper419.cpp`).
+    pub(crate) fn input_write(&mut self, value: u8) {
+        if let Some(adpcm) = self.adpcm.as_deref_mut() {
+            adpcm.set_clock(value & 0x04 != 0);
+        }
+    }
+
+    pub(crate) fn input_read(&self, port: u8, value: u8) -> u8 {
+        match self.adpcm.as_deref() {
+            Some(adpcm) if port == 1 => {
+                (value & !0x18)
+                    | if adpcm.ready() { 0x10 } else { 0 }
+                    | if adpcm.ack() { 0x08 } else { 0 }
+            }
+            _ => value,
         }
     }
 
@@ -825,6 +891,21 @@ impl OneBus {
                 return Some(sound.read(address));
             }
         }
+        // `mapper270.cpp`: `$412C` reads the DIP switches (none set here).
+        if self.mapper == 270 && address & 0x0FFF == 0x12C {
+            return Some(0);
+        }
+        // `mapper419.cpp` `readADPCM`: `$410F` D5 not READY, D4 not ACK; D0-D3 the expansion
+        // port's IOP2 when `$410D` makes it an input (nothing is plugged there, so 0), else `$0F`
+        // (`OneBus.cpp`).
+        if let Some(adpcm) = self.adpcm.as_deref() {
+            if address & 0x0FFF == 0x10F {
+                let iop2 = if self.cpu[0x0D] & 0x30 == 0x20 { 0 } else { 0x0F };
+                return Some(
+                    iop2 | if adpcm.ready() { 0 } else { 0x20 } | if adpcm.ack() { 0 } else { 0x10 },
+                );
+            }
+        }
         // `mapper423.cpp`'s `interceptGPIORead`, for the DGUN-2561.
         if self.mapper == 423 && address & 0x0FFF == 0x153 {
             return Some(0x80);
@@ -956,8 +1037,21 @@ impl OneBus {
     /// (`extcl_after_mapper_init_256`/`_436`): `(prg mask, prg block, chr mask, chr block)`.
     fn outer(&self) -> (u16, u16, u32, u32) {
         let c = &self.cpu;
-        if matches!(self.mapper, 256 | 426 | 427) {
+        if matches!(self.mapper, 256 | 419 | 426 | 427) {
             return (0x0FFF, 0, 0x7FFF, 0);
+        }
+        if self.mapper == 270 {
+            // NintendulatorNRS `mapper270.cpp` `sync`: `$412C` picks the 2 MiB half and quarter,
+            // by submapper.
+            let r = c[0x2C];
+            let half = |bit: u8| if r & bit != 0 { 0x0800 } else { 0 };
+            let or = match self.submapper {
+                1 => half(0x02),
+                2 => half(0x02) | if r & 0x01 != 0 { 0x1000 } else { 0 },
+                3 => half(0x04),
+                _ => half(0x06) | if r & 0x01 != 0 { 0x1000 } else { 0 },
+            };
+            return (0x07FF, or, 0x3FFF, u32::from(or) << 3);
         }
         // NintendulatorNRS `mapper423.cpp`, `mapper424.cpp`, `mapper425.cpp`: one outer register,
         // `<< 12` for the PRG's 8 KiB banks and `<< 15` for the CHR's 1 KiB pages.
@@ -1162,6 +1256,12 @@ impl OneBus {
         if let Some(gpio) = self.gpio.as_deref() {
             gpio.save(writer);
         }
+        if let Some(adpcm) = self.adpcm.as_deref() {
+            adpcm.save(writer);
+        }
+        if self.mapper == 270 {
+            writer.write_u8(self.reg_4242);
+        }
     }
 
     pub(crate) fn load_state(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
@@ -1196,6 +1296,12 @@ impl OneBus {
         }
         if let Some(gpio) = self.gpio.as_deref_mut() {
             gpio.load(reader)?;
+        }
+        if let Some(adpcm) = self.adpcm.as_deref_mut() {
+            adpcm.load(reader)?;
+        }
+        if self.mapper == 270 {
+            self.reg_4242 = reader.read_u8()?;
         }
         self.dac = None;
         Ok(())

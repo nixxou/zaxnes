@@ -673,6 +673,9 @@ const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
             | 425
             | 426
             | 427
+            | 270
+            | 408
+            | 419
             // MAPPERS-P: mapper 561, `IrqP` (puNES `EXTCL_CPU_EVERY_CYCLE`).
             | 561
             // MAPPERS-P: mapper 547, `IrqP` (puNES `EXTCL_CPU_EVERY_CYCLE`).
@@ -975,7 +978,7 @@ const fn watches_ppu_reads(mapper: i32) -> bool {
 /// last CHR window fetched, read back at `$4420`). A list of its own, as [`mmc3_p_board`] is, to keep both functions
 /// under `clippy::too_many_lines`.
 const fn irq_p_a12_board(mapper: i32) -> bool {
-    matches!(mapper, 471 | 413 | 256 | 296 | 423 | 424 | 425 | 426 | 427 | 436 | 359 | 540 | 342 | 562)
+    matches!(mapper, 471 | 413 | 256 | 296 | 423 | 424 | 425 | 426 | 427 | 270 | 408 | 419 | 436 | 359 | 540 | 342 | 562)
 }
 
 /// The second of the two lists [`watches_ppu_reads`] documents: the boards that also move when
@@ -1502,13 +1505,26 @@ impl Cartridge {
     #[cfg(any(feature = "board-256", feature = "board-436"))]
     #[must_use]
     pub fn has_vt_bus(&self) -> bool {
-        matches!(self.mapper_number(), 256 | 296 | 423 | 424 | 425 | 426 | 427 | 436)
+        matches!(self.mapper_number(), 256 | 270 | 296 | 408 | 419 | 423 | 424 | 425 | 426 | 427 | 436)
     }
 
     /// See [`Mapper::snoop_apu_write`].
     #[cfg(any(feature = "board-256", feature = "board-436"))]
     pub fn snoop_apu_write(&mut self, address: u16, value: u8) -> u8 {
         self.board.snoop_apu_write(address, value)
+    }
+
+    /// See [`Mapper::vt_input_write`].
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
+    pub fn vt_input_write(&mut self, value: u8) {
+        self.board.vt_input_write(value);
+    }
+
+    /// See [`Mapper::vt_input_read`].
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
+    #[must_use]
+    pub fn vt_input_read(&self, port: u8, value: u8) -> u8 {
+        self.board.vt_input_read(port, value)
     }
 
     /// See [`Mapper::apu_status`].
@@ -2641,7 +2657,7 @@ mod tests {
             471, 442, 359, 540, 362, 398,
             // MAPPERS-P: 556 and 351 hold an `Mmc3` in use at power-on (`ChipSwitch`); 560 has its
             // A13 latch and 413 an A12 counter (`IrqP`); 369 and 512 are `Mmc3P` boards.
-            556, 351, 560, 413, 369, 512, 406, 451, 256, 296, 423, 424, 425, 426, 427, 436,
+            556, 351, 560, 413, 369, 512, 406, 451, 256, 270, 296, 408, 419, 423, 424, 425, 426, 427, 436,
             // MAPPERS-P: 342 (COOLGIRL) tracks its lines and MMC2 latches on the fetches; 562
             // latches the last CHR window fetched.
             342,
@@ -2737,6 +2753,11 @@ mod tests {
         // MAPPERS-P: mapper 417's counter runs whether or not its IRQ is enabled.
         if Cartridge::is_supported(417) {
             expected.extend_from_slice(&[417, 417]);
+        }
+        // NES20DB step 7: mapper 419's 3-bit ADPCM chip runs on every CPU cycle
+        // (`mapper419.cpp` `cpuCycle`).
+        if Cartridge::is_supported(419) {
+            expected.extend_from_slice(&[419, 419]);
         }
         // NES20DB step 8: mapper 515's YM2413 sample divider (`Noraebang`).
         if Cartridge::is_supported(515) {
