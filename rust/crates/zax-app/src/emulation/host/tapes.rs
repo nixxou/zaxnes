@@ -34,6 +34,17 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         if self.board_tape_wiring().is_some() {
             return Some(Expansion::Pec586Keyboard);
         }
+        // NES20DB lot 8: the Asder PC-95 (mapper 365) reads the Family BASIC keyboard through
+        // its own `$4906`.
+        if self
+            .session
+            .as_ref()
+            .and_then(|session| session.core().zaxnes())
+            .and_then(zax_nes::NesCore::cartridge)
+            .is_some_and(|cartridge| cartridge.mapper_number() == 365)
+        {
+            return Some(Expansion::FamilyKeyboard);
+        }
         self.game_ports.crc.map(zax_gamedb::expansion)
     }
 
