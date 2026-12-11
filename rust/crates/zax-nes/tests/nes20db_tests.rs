@@ -956,14 +956,14 @@ fn nes20db_1_6_eeprom_keeps_a_word() {
         core.mmc1_write(0x8000, if on { 0x11 } else { 0x10 });
     };
     select(&mut core, true);
-    eeprom_bits(&mut core, 0b1_00_110000, 9); // EWEN
+    eeprom_bits(&mut core, 0b1_0011_0000, 9); // EWEN
     select(&mut core, false);
     select(&mut core, true);
-    eeprom_bits(&mut core, 0b1_01_000101, 9); // WRITE word 5
+    eeprom_bits(&mut core, 0b1_0100_0101, 9); // WRITE word 5
     eeprom_bits(&mut core, 0xBEEF, 16);
     select(&mut core, false);
     select(&mut core, true);
-    eeprom_bits(&mut core, 0b1_10_000101, 9); // READ word 5
+    eeprom_bits(&mut core, 0b1_1000_0101, 9); // READ word 5
     let mut word = 0u32;
     for _ in 0..16 {
         word = (word << 1) | u32::from(eeprom_bit(&mut core, 0));

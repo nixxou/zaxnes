@@ -653,6 +653,7 @@ impl Lpc10 {
         self.filtered.round() as i32
     }
 
+    #[allow(clippy::cast_sign_loss)] // Bit patterns, read back signed by `load`.
     pub(crate) fn save(&self, writer: &mut StateWriter) {
         for frame in [self.prev, self.curr, self.next] {
             writer.write_u16(frame.energy as u16);

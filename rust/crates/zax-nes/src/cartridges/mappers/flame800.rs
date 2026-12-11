@@ -240,7 +240,7 @@ impl Flame800 {
 
     /// The CIRAM page of `table` in the CIRAM arrangement.
     pub(crate) fn ciram_page(&self, table: i32) -> Option<i32> {
-        (self.reg[0x2F] & 3 == 0).then(|| {
+        (self.reg[0x2F].trailing_zeros() >= 2).then(|| {
             i32::from(ARRANGEMENTS[usize::from(self.reg[0x2E] & 7)][usize::try_from(table).unwrap_or(0) & 3] & 1)
         })
     }

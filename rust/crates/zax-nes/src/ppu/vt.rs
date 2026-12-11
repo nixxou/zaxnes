@@ -1028,6 +1028,7 @@ impl Ppu2C02 {
     /// The VT32's 8 bpp mode (`PPU_VT32::RunNoSkip8bpp`): one byte of a 16-bit-entry nametable
     /// a dot, a pixel's colour index a byte (or, with `$201C` D0, two 4 bpp layers); 32-pixel
     /// sprites of 4 bpp gathered over dots 256-319, one OAM entry a dot.
+    #[allow(clippy::if_not_else)] // The background dots read first, as the reference does.
     fn vt_fetch8<K: BoardKind>(
         &mut self,
         state: &mut VtState,

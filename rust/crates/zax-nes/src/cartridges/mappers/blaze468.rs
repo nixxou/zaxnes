@@ -307,6 +307,7 @@ impl Blaze468 {
     /// The board of register 7 and the submapper, and its masks. Returns whether its chip is
     /// hard-reset (every chip but the MMC3, which the reference soft-resets to keep the
     /// mirroring; its registers go back all the same).
+    #[allow(clippy::too_many_lines)] // One arm per board of the fusemap.
     fn select_mode(&mut self) -> bool {
         let fusemap = (self.sub << 4) | (self.reg[7] >> 4).to_le_bytes()[0] & 0x0F;
         let flags = i32::from(self.reg[7] & 0x0F);
@@ -501,7 +502,7 @@ impl Blaze468 {
                 }
                 Mode::Mmc3 | Mode::Mmc3OneScreen => {
                     if self.extra & 1 != 0 {
-                        prg_or |= 12;
+                        prg_or |= 0x0C;
                     }
                     let chr = if self.mode == Mode::Mmc3 && r[7] & 0x10 != 0 {
                         0xFF
@@ -682,7 +683,7 @@ impl Blaze468 {
                 self.reg[index] = u16::from(value);
             }
             Mode::Cnrom => match bank {
-                0x9 if self.reg[7] & 0x0F == 0 => self.reg[1] = u16::from(value),
+                0x9 if self.reg[7].trailing_zeros() >= 4 => self.reg[1] = u16::from(value),
                 0x8..=0xB => self.reg[0] = u16::from(value),
                 0xE | 0xF => self.reg[2] = u16::from(value),
                 _ => {}
