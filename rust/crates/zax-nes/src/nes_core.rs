@@ -882,6 +882,17 @@ impl NesCore {
         false
     }
 
+    /// Whether the game is the Bit-79 computer (NES20DB lot 10b).
+    #[must_use]
+    pub fn is_bit79(&self) -> bool {
+        self.bus.is_bit79()
+    }
+
+    /// The bytes the Bit-79's printer received since the last call; `None` on another game.
+    pub fn take_bit79_printer(&mut self) -> Option<Vec<u8>> {
+        self.bus.take_bit79_printer()
+    }
+
     /// Whether the game is a BBK computer (mapper 171 with CHR-RAM, NES20DB step 8).
     #[must_use]
     pub fn is_bbk(&self) -> bool {
@@ -1657,10 +1668,10 @@ impl NesCore {
             self.bus.ppu_mut().set_fidelity_plus(self.fidelity_plus);
             self.bus.defer_ppu();
             // A VS. System image takes the generic path, as in the standard frame (fix/vs-paths).
-            let generic = (self.generic_path || self.bus.is_vs_image()) && !self.bus.is_um6578();
+            let generic = (self.generic_path || self.bus.is_vs_image()) && !self.bus.has_own_path();
             loop {
                 // Lot CHEATS: the Game Genie's codes take their own path.
-                let patched = self.bus.rom_patched() && !self.bus.is_um6578();
+                let patched = self.bus.rom_patched() && !self.bus.has_own_path();
                 let done = match self.bus.cartridge().filter(|_| !generic && !patched) {
                     Some(cartridge) => with_board_kind!(cartridge.board(), K => {
                         self.run_fidelity_plus_steps::<K>(idle_loop)
@@ -1740,9 +1751,9 @@ impl NesCore {
             self.bus.set_fast_limit(until);
         }
         // A VS. System image takes the generic path, as in the standard frame (fix/vs-paths).
-        let generic = (self.generic_path || self.bus.is_vs_image()) && !self.bus.is_um6578();
+        let generic = (self.generic_path || self.bus.is_vs_image()) && !self.bus.has_own_path();
         let done = loop {
-            let patched = self.bus.rom_patched() && !self.bus.is_um6578();
+            let patched = self.bus.rom_patched() && !self.bus.has_own_path();
             let outcome = match self.bus.cartridge().filter(|_| !generic && !patched) {
                 Some(cartridge) if fast => with_fast_board_kind!(cartridge.board(), K => {
                     self.run_fast_frame_steps::<K>(frame.idle_loop, until)
@@ -1844,9 +1855,9 @@ impl NesCore {
             // Lot MAPPERS-N: a VS. System image always takes the generic path, the one kind that
             // carries the bus's VS quirks (`BoardKind::RUNS_VS`).
             // Lot CHEATS: the Game Genie's codes take their own path, the generic one with them.
-            let patched = self.bus.rom_patched() && !self.bus.is_um6578();
+            let patched = self.bus.rom_patched() && !self.bus.has_own_path();
             let generic =
-                (self.generic_path || self.bus.is_vs_image() || patched) && !self.bus.is_um6578();
+                (self.generic_path || self.bus.is_vs_image() || patched) && !self.bus.has_own_path();
             let done = match self.bus.cartridge().filter(|_| !generic) {
                 Some(cartridge) => {
                     with_board_kind!(cartridge.board(), K => self.run_frame_steps::<K>(idle_loop))

@@ -2585,6 +2585,11 @@ pub(crate) fn has_bus_conflicts(mapper: i32, header: &InesHeader) -> bool {
 #[allow(clippy::too_many_lines)]
 pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Board> {
     Some(match mapper {
+        // NES20DB lot 10b: the Bit-79's BIOS, known by its code ([`super::mappers::bit79`]).
+        #[cfg(feature = "board-bit79")]
+        0 if super::mappers::bit79::is_bios(memory) => Board::IrqBoard(IrqBoard::Bit79(
+            Box::new(super::mappers::Bit79::new(memory)),
+        )),
         0 => Board::Nrom(Nrom),
         // MF-6a step 4: mapper 155 is the MMC1 on a board with no PRG-RAM disable wire.
         #[cfg(feature = "board-155")]

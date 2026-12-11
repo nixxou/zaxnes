@@ -1,3 +1,5 @@
+#[cfg(feature = "board-bit79")]
+mod bit79;
 mod um6578;
 
 use crate::apu::Apu2A03;
@@ -1513,6 +1515,13 @@ impl NesBus {
     #[allow(clippy::inline_always)] // Measured: lot PR-1 step 3, -0.84 % over thirteen ROMs.
     #[inline(always)]
     fn read_internal_body_as<K: BoardKind>(&mut self, address: u16) -> u8 {
+        // NES20DB lot 10b: a constant, so only the Bit-79's path holds this.
+        #[cfg(feature = "board-bit79")]
+        if K::BIT79 {
+            if let Some(value) = self.read_bit79_as::<K>(address) {
+                return value;
+            }
+        }
         // Lot UM6578: a constant, so only the chip's path holds this.
         if K::UM6578 {
             if let Some(value) = self.read_um6578(address) {
@@ -1816,6 +1825,11 @@ impl NesBus {
     fn write_internal_as<K: BoardKind>(&mut self, address: u16, value: u8) {
         // Lot UM6578: a constant, so only the chip's path holds this.
         if K::UM6578 && self.write_um6578_as::<K>(address, value) {
+            return;
+        }
+        // NES20DB lot 10b: likewise the Bit-79's.
+        #[cfg(feature = "board-bit79")]
+        if K::BIT79 && self.write_bit79_as::<K>(address, value) {
             return;
         }
         if address < 0x2000 {

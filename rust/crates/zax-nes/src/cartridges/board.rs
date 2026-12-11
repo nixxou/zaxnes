@@ -902,6 +902,19 @@ pub trait BoardKind {
     /// colour). `true` for [`OneBusKind`] alone, so no other path holds its tests.
     const VT: bool = false;
 
+    /// Whether this kind's board is the Bit-79 computer (NES20DB lot 10b): its own 8 KiB of CPU
+    /// RAM, its `$3000-$3FFF` ports and its printer on `$4017`. `true` for [`Bit79Kind`] alone,
+    /// so no other path holds a test for them.
+    const BIT79: bool = false;
+
+    /// The Bit-79 board, on [`Bit79Kind`]'s path; `None` on every other (NES20DB lot 10b).
+    #[cfg(feature = "board-bit79")]
+    #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
+    #[inline(always)]
+    fn bit79(_board: &mut Board) -> Option<&mut crate::cartridges::mappers::Bit79> {
+        None
+    }
+
     /// The UM6578 board, on [`Um6578Kind`]'s path; `None` on every other (lot UM6578).
     #[cfg(feature = "board-405")]
     #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
@@ -942,12 +955,20 @@ impl<K: BoardKind> BoardKind for Fid<K> {
     const UM6578: bool = K::UM6578;
     const SCRAMBLES_OPCODES: bool = K::SCRAMBLES_OPCODES;
     const VT: bool = K::VT;
+    const BIT79: bool = K::BIT79;
 
     #[cfg(feature = "board-405")]
     #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
     #[inline(always)]
     fn um6578(board: &mut Board) -> Option<&mut crate::cartridges::mappers::Um6578> {
         K::um6578(board)
+    }
+
+    #[cfg(feature = "board-bit79")]
+    #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
+    #[inline(always)]
+    fn bit79(board: &mut Board) -> Option<&mut crate::cartridges::mappers::Bit79> {
+        K::bit79(board)
     }
 
     #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
@@ -1182,6 +1203,10 @@ macro_rules! with_board_kind {
                 $crate::cartridges::Board::IrqBoard(
                     $crate::cartridges::mappers::IrqBoard::IrqP(p),
                 ) if p.has_one_bus() => 10,
+                #[cfg(feature = "board-bit79")]
+                $crate::cartridges::Board::IrqBoard(
+                    $crate::cartridges::mappers::IrqBoard::Bit79(_),
+                ) => 11,
                 _ => 0,
             };
         match entry {
@@ -1226,6 +1251,11 @@ macro_rules! with_board_kind {
             #[cfg(any(feature = "board-256", feature = "board-436"))]
             10 => {
                 type $kind = $crate::cartridges::OneBusKind;
+                $run
+            }
+            #[cfg(feature = "board-bit79")]
+            11 => {
+                type $kind = $crate::cartridges::Bit79Kind;
                 $run
             }
             _ => {
@@ -1424,6 +1454,55 @@ impl BoardKind for Um6578Kind {
         match board {
             Board::IrqBoard(super::mappers::IrqBoard::Um6578(b)) => b,
             _ => unreachable!("the frame runs on Um6578Kind"),
+        }
+    }
+}
+
+/// The Bit-79 computer's path (NES20DB lot 10b): [`BoardKind::BIT79`] set, whose frames give the
+/// CPU the machine's own RAM, ports and printer while its BIOS runs. Its image takes this path
+/// whatever the frame's other choices, as the UM6578's does.
+#[cfg(feature = "board-bit79")]
+pub enum Bit79Kind {}
+
+#[cfg(feature = "board-bit79")]
+impl BoardKind for Bit79Kind {
+    type B = super::mappers::Bit79;
+
+    const BIT79: bool = true;
+    // The machine has no IRQ source of its own and serves no nametable.
+    const SERVES_NAMETABLES: bool = false;
+    const WATCHES_BUS: bool = false;
+
+    #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
+    #[inline(always)]
+    fn bit79(board: &mut Board) -> Option<&mut super::mappers::Bit79> {
+        match board {
+            Board::IrqBoard(super::mappers::IrqBoard::Bit79(b)) => Some(b),
+            _ => None,
+        }
+    }
+
+    #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
+    #[inline(always)]
+    fn matches(board: &Board) -> bool {
+        matches!(board, Board::IrqBoard(super::mappers::IrqBoard::Bit79(_)))
+    }
+
+    #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
+    #[inline(always)]
+    fn board(board: &Board) -> &super::mappers::Bit79 {
+        match board {
+            Board::IrqBoard(super::mappers::IrqBoard::Bit79(b)) => b,
+            _ => unreachable!("the frame runs on Bit79Kind"),
+        }
+    }
+
+    #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
+    #[inline(always)]
+    fn board_mut(board: &mut Board) -> &mut super::mappers::Bit79 {
+        match board {
+            Board::IrqBoard(super::mappers::IrqBoard::Bit79(b)) => b,
+            _ => unreachable!("the frame runs on Bit79Kind"),
         }
     }
 }

@@ -76,6 +76,8 @@ use super::Sunsoft4;
 use super::Tengen800037;
 #[cfg(feature = "board-119")]
 use super::Tqrom;
+#[cfg(feature = "board-bit79")]
+use super::Bit79;
 #[cfg(feature = "board-405")]
 use super::Um6578;
 #[cfg(feature = "board-vrc-p")]
@@ -410,6 +412,9 @@ pub enum IrqBoard {
     /// Mapper 405, UMC's UM6578 (lot UM6578): reached through its own board kind on the hot path.
     #[cfg(feature = "board-405")]
     Um6578(Box<Um6578>),
+    /// NES20DB lot 10b, the Bit-79 computer: reached through its own board kind on the hot path.
+    #[cfg(feature = "board-bit79")]
+    Bit79(Box<Bit79>),
     /// Mapper 169, the Yuxing educational computers (lot MAPPERS-R).
     #[cfg(feature = "board-169")]
     Yuxing(Box<Yuxing>),
@@ -526,6 +531,8 @@ macro_rules! inner {
             IrqBoard::Kaiser7017($b) => $body,
             #[cfg(feature = "board-405")]
             IrqBoard::Um6578($b) => $body,
+            #[cfg(feature = "board-bit79")]
+            IrqBoard::Bit79($b) => $body,
             #[cfg(feature = "board-169")]
             IrqBoard::Yuxing($b) => $body,
             #[cfg(feature = "board-530")]

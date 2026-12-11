@@ -57,6 +57,36 @@ impl NesBus {
         self.um6578.is_some()
     }
 
+    /// Whether the game's machine has a path of its own that the frame takes whatever its other
+    /// choices (the generic path, the Game Genie): the UM6578, the Bit-79 (NES20DB lot 10b).
+    #[must_use]
+    pub fn has_own_path(&self) -> bool {
+        self.is_um6578() || self.is_bit79()
+    }
+
+    /// Whether the cartridge is the Bit-79 computer (NES20DB lot 10b).
+    #[must_use]
+    pub fn is_bit79(&self) -> bool {
+        #[cfg(feature = "board-bit79")]
+        {
+            self.cartridge
+                .as_ref()
+                .is_some_and(crate::cartridges::Cartridge::is_bit79)
+        }
+        #[cfg(not(feature = "board-bit79"))]
+        false
+    }
+
+    /// The bytes the Bit-79's printer received since the last call; `None` on another game.
+    pub fn take_bit79_printer(&mut self) -> Option<Vec<u8>> {
+        #[cfg(feature = "board-bit79")]
+        {
+            self.cartridge.as_mut()?.take_bit79_printer()
+        }
+        #[cfg(not(feature = "board-bit79"))]
+        None
+    }
+
     /// Settles the chip at attach: on for mapper 405, off for every other.
     pub(super) fn attach_um6578(&mut self, on: bool) {
         self.um6578 = on.then(|| Box::new(Um6578Bus::new()));

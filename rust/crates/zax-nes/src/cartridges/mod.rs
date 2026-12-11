@@ -36,6 +36,8 @@ pub use board::Mmc5ExtKind;
 pub use board::OneBusKind;
 #[cfg(feature = "board-405")]
 pub use board::Um6578Kind;
+#[cfg(feature = "board-bit79")]
+pub use board::Bit79Kind;
 pub(crate) use board::{has_fast_path, with_board_kind, with_fast_board_kind};
 pub use board::{
     AnyBoard, AxRomKind, BoardKind, CnRomKind, Fast, Fid, Mmc1Kind, Mmc3Kind, Mmc5Kind, NromKind,
@@ -1878,6 +1880,29 @@ impl Cartridge {
             return board.chr_base();
         }
         0
+    }
+
+    /// A Bit-79 port write (NES20DB lot 10b): the board and its memory both, for the mirroring.
+    #[cfg(feature = "board-bit79")]
+    pub(crate) fn bit79_port(&mut self, address: u16, value: u8) {
+        if let Board::IrqBoard(mappers::IrqBoard::Bit79(board)) = &mut self.board {
+            board.write_port(&mut self.memory, address, value);
+        }
+    }
+
+    /// Whether the board is the Bit-79 computer (NES20DB lot 10b).
+    #[cfg(feature = "board-bit79")]
+    pub(crate) const fn is_bit79(&self) -> bool {
+        matches!(self.board, Board::IrqBoard(mappers::IrqBoard::Bit79(_)))
+    }
+
+    /// The bytes the Bit-79's printer received since the last call (NES20DB lot 10b).
+    #[cfg(feature = "board-bit79")]
+    pub(crate) fn take_bit79_printer(&mut self) -> Option<Vec<u8>> {
+        match &mut self.board {
+            Board::IrqBoard(mappers::IrqBoard::Bit79(board)) => Some(board.take_printer()),
+            _ => None,
+        }
     }
 
     /// The board, for a kind's own accessor ([`BoardKind::um6578`]).
