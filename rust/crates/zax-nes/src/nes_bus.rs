@@ -557,9 +557,10 @@ impl NesBus {
         // `bool` and never the `Board` enum.
         #[cfg(feature = "board-vs-system")]
         {
-            let port = cartridge
-                .as_ref()
-                .is_some_and(|cartridge| cartridge.mapper_number() == VsBoard::MAPPER);
+            // NES20DB step 8: mapper 604 (*Dancing Expert*) takes its CHR bits from `$4016` too.
+            let port = cartridge.as_ref().is_some_and(|cartridge| {
+                matches!(cartridge.mapper_number(), VsBoard::MAPPER | 604)
+            });
             self.vs_port = (self.vs_port & !VS_PORT) | if port { VS_PORT } else { 0 };
         }
         // Q-145 and Q-172 section 2 / MF-FIX: the two boards that read something of the console

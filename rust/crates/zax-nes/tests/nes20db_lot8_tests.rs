@@ -1608,3 +1608,25 @@ fn nes20db_549_rom_at_6000_from_the_address() {
     core.mapper_write(0x8024, 0xFF);
     assert_eq!(13, core.read_memory(0x6000));
 }
+
+/// `mapper486.cpp` (KS-7009): `$8006`/`$8007` the PRG banks directly.
+#[cfg(feature = "board-486")]
+#[test]
+fn nes20db_486_registers_on_a0_a2() {
+    let mut core = MapperRom::new(486).prg(16).chr(64).load();
+    assert_eq!([0, 1, 14, 15], core.prg_windows());
+    core.mapper_write(0x8006, 3);
+    core.mapper_write(0x8007, 4);
+    assert_eq!([3, 4, 14, 15], core.prg_windows());
+}
+
+/// `mapper604.cpp`: `$5000` the PRG bank, `$4016` the CHR bank's high bits.
+#[cfg(feature = "board-604")]
+#[test]
+fn nes20db_604_chr_from_4016() {
+    let mut core = MapperRom::new(604).prg(16).chr(64).load();
+    core.mapper_write(0x5000, 2);
+    assert_eq!([4, 5, 14, 15], core.prg_windows());
+    core.write_memory(0x4016, 1);
+    assert_eq!(32, core.chr_bank(0x0000));
+}

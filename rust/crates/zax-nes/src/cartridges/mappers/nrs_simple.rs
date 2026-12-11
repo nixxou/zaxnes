@@ -68,6 +68,8 @@ impl NrsSimple {
         self.latch = [0; 2];
         self.nt = 0;
         match self.mapper {
+            // `h_N118.cpp` `reset`: R0-R7 = 0, 2, 4, 5, 6, 7, 0, 1.
+            486 => self.reg[..8].copy_from_slice(&[0, 2, 4, 5, 6, 7, 0, 1]),
             // `mapper548.cpp`: `latch = 7`, `reg = latch ^ 5`.
             548 => {
                 self.reg[0] = 7;
@@ -243,6 +245,33 @@ impl NrsSimple {
                 self.prg16(2, 3);
                 self.banks.map_chr_8k(0);
             }
+            // `mapper486.cpp` (KS-7009): the Namco 118's banks, `syncPRG(0x0F)`, `syncCHR(0x3F)`
+            // with the reference's precedence (the odd 2 KiB halves are not masked).
+            486 => {
+                self.banks.map_prg_8k(0, r[6] & 0x0F);
+                self.banks.map_prg_8k(1, r[7] & 0x0F);
+                self.banks.map_prg_8k(2, 0x0E);
+                self.banks.map_prg_8k(3, 0x0F);
+                let chr = [
+                    r[0] & !1 & 0x3F,
+                    r[0] | 1,
+                    r[1] & !1 & 0x3F,
+                    r[1] | 1,
+                    r[2] & 0x3F,
+                    r[3] & 0x3F,
+                    r[4] & 0x3F,
+                    r[5] & 0x3F,
+                ];
+                for (slot, bank) in chr.into_iter().enumerate() {
+                    self.banks.map_chr_1k(slot, bank);
+                }
+            }
+            // `mapper604.cpp` (*Dancing Expert*): `reg[4]` the last `$4016` write.
+            604 => {
+                self.prg16(0, r[0]);
+                self.prg16(2, 0xFF);
+                self.banks.map_chr_8k((r[1] & 0x03) | (r[4] << 2));
+            }
             // `mapper582.cpp`.
             582 => {
                 self.prg16(0, (r[0] & 7) | (r[1] << 3));
@@ -412,6 +441,8 @@ impl NrsSimple {
             495 if bank <= 0xD => self.reg[usize::from((bank >> 1) & 3)] = value,
             495 => self.reg[4 + usize::from((address >> 10) & 3)] = value,
             497 => self.reg[0] = value,
+            // `mapper486.cpp` `writeReg`: `$8000-$9FFF`, A0-A2 the register directly.
+            486 if bank <= 0x9 => self.reg[usize::from(address & 7)] = value,
             // `mapper535.cpp` `writeIRQ` and `writePRG`.
             535 if bank == 0xE => {
                 self.irq_enabled = value & 2 != 0;
@@ -443,6 +474,11 @@ impl NrsSimple {
             // `mapper463.cpp`: `$5000-$5FFF`, A4 (the default DIP value) set.
             463 if (0x5000..=0x5FFF).contains(&address) && address & 0x010 != 0 => {
                 self.reg[usize::from(address & 3)] = value;
+            }
+            // `mapper604.cpp`: `$4016` (relayed by the bus) and `$5000-$57FF`.
+            604 if address == 0x4016 => self.reg[4] = value,
+            604 if (0x5000..=0x57FF).contains(&address) => {
+                self.reg[usize::from((address >> 8) & 3)] = value;
             }
             // `mapper548.cpp` `writeLatch`: `$4800-$4FFF`, A2-A3 and A5 the latch, A2 the counter.
             548 if (0x4800..=0x4FFF).contains(&address) => {
