@@ -826,7 +826,8 @@ impl Mapper for IrqBoard {
         feature = "board-560",
         feature = "board-547",
         feature = "board-ffe",
-        feature = "board-nrs-simple"
+        feature = "board-nrs-simple",
+        feature = "board-542"
     ))]
     fn read_nametable(&self, memory: &CartridgeMemory, address: u16) -> u8 {
         inner!(self, b => b.read_nametable(memory, address))
@@ -1031,7 +1032,8 @@ impl Mapper for IrqBoard {
         feature = "board-560",
         feature = "board-547",
         feature = "board-ffe",
-        feature = "board-nrs-simple"
+        feature = "board-nrs-simple",
+        feature = "board-542"
     ))]
     fn write_nametable(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
         inner!(self, b => b.write_nametable(memory, address, value));

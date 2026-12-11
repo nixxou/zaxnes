@@ -10,7 +10,7 @@
 
 use super::vrc_irq::VrcIrq;
 use super::{windows_for, Mapper, NO_ROM_WINDOW};
-use crate::cartridges::{BankWindows, CartridgeMemory};
+use crate::cartridges::{BankWindows, CartridgeMemory, ChrFetch, ChrView};
 use crate::state::{InvalidState, StateReader, StateWriter};
 use crate::NametableMirroring;
 
@@ -71,6 +71,11 @@ pub struct NrsVrc24 {
     /// that mode imposes.
     latch: u8,
     mirror: Option<NametableMirroring>,
+    /// `mapper542.cpp` (JYV610): the console's 2 KiB nametable RAM, held here so that `$0C00-$0FFF`
+    /// can show its second page (`SetCHR_NT1(3, 1)`) while `$D800` has set `map_ciram`; the
+    /// nametables are served from it too (the `MagicFloor` arrangement, Q-163).
+    ciram: Option<Box<[u8; 0x800]>>,
+    map_ciram: bool,
 }
 
 impl NrsVrc24 {
@@ -112,6 +117,8 @@ impl NrsVrc24 {
             chr_ram8: false,
             latch: 0,
             mirror: None,
+            ciram: (mapper == 542).then(|| Box::new([0; 0x800])),
+            map_ciram: false,
         };
         board.power_on();
         board.sync();
@@ -130,6 +137,7 @@ impl NrsVrc24 {
         self.reg = 0;
         self.chr_window = 0;
         self.latch = 0;
+        self.map_ciram = false;
         if self.mapper == 571 {
             self.a0 = 0x04;
             self.a1 = 0x08;
@@ -278,6 +286,11 @@ impl NrsVrc24 {
                 self.sync_chr(ca, co & !ca);
             }
             // `mapper273.cpp`, `mapper565.cpp`: the chip alone (`syncCHR_ROM(0xFF, 0)`).
+            // `mapper542.cpp`: nine-bit CHR banks.
+            542 => {
+                self.sync_prg(0x1F, 0);
+                self.sync_chr(0x1FF, 0);
+            }
             _ => {
                 self.sync_prg(0x1F, 0);
                 self.sync_chr(0xFF, 0);
@@ -430,6 +443,15 @@ impl NrsVrc24 {
         if !(0x6000..=0x7FFF).contains(&address) {
             return None;
         }
+        // `mapper542.cpp`: `SetPRG_ROM8(6, 0x0F)`.
+        if self.mapper == 542 {
+            let rom = memory.rom().prg_rom();
+            let banks = (rom.len() / 0x2000).max(1);
+            return Some(
+                rom.get((0x0F % banks) * 0x2000 + usize::from(address & 0x1FFF))
+                    .copied(),
+            );
+        }
         let ram = memory.prg_ram();
         if self.full_wram() {
             return Some(Some(ram[usize::from(address & 0x1FFF) % ram.len()]));
@@ -446,6 +468,23 @@ impl NrsVrc24 {
         }
         // `readMicrowire`: the pins.
         Some(Some(self.pins))
+    }
+
+    /// `mapper542.cpp`: the CIRAM byte a nametable address lands on through the chip's
+    /// mirroring.
+    fn ciram_offset(&self, address: u16) -> usize {
+        let page = match self.mirroring() {
+            NametableMirroring::Vertical => (address >> 10) & 1,
+            NametableMirroring::Horizontal => (address >> 11) & 1,
+            NametableMirroring::SingleScreenA => 0,
+            _ => 1,
+        };
+        usize::from(page << 10 | (address & 0x3FF))
+    }
+
+    /// Whether a pattern address is in the CIRAM window of mapper 542.
+    const fn in_ciram_window(&self, address: u16) -> bool {
+        self.map_ciram && address >= 0x0C00 && address < 0x1000
     }
 
     /// Whether `$8000-$FFFF` moves with the PPU's fetches.
@@ -480,6 +519,10 @@ impl Mapper for NrsVrc24 {
         writer.write_u16(self.reg);
         writer.write_u8(self.chr_window);
         writer.write_u8(self.latch);
+        if let Some(ciram) = self.ciram.as_deref() {
+            writer.write_bool(self.map_ciram);
+            writer.write_raw(ciram);
+        }
     }
 
     fn load_registers(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
@@ -502,6 +545,10 @@ impl Mapper for NrsVrc24 {
         self.reg = reader.read_u16()?;
         self.chr_window = reader.read_u8()?;
         self.latch = reader.read_u8()?;
+        if let Some(ciram) = self.ciram.as_deref_mut() {
+            self.map_ciram = reader.read_bool()?;
+            reader.read_into(ciram)?;
+        }
         self.sync();
         Ok(())
     }
@@ -606,6 +653,9 @@ impl Mapper for NrsVrc24 {
         if !(0x6000..=0x7FFF).contains(&address) {
             return false;
         }
+        if self.mapper == 542 {
+            return true;
+        }
         if self.full_wram() || (self.vrc4 && address < 0x7000 && self.misc & 1 != 0) {
             self.write_wram_callback(address);
             let ram = memory.prg_ram_mut();
@@ -629,15 +679,77 @@ impl Mapper for NrsVrc24 {
         if self.mapper == 448 {
             self.latch = value;
         }
-        if !self.write_own_irq(address, value) {
+        // `mapper542.cpp` `writeCIRAMSwitch`: `$D800-$DFFF` maps the CIRAM page, `$E800-$EFFF`
+        // the CHR-ROM back.
+        if self.mapper == 542 && matches!(address >> 12, 0xD | 0xE) && address & 0x800 != 0 {
+            self.map_ciram = address >> 12 == 0xD;
+        } else if !self.write_own_irq(address, value) {
             self.write_chip(address, value);
         }
         self.apply(memory);
     }
 
     fn ppu_write(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        if self.in_ciram_window(address) {
+            if let Some(ciram) = self.ciram.as_deref_mut() {
+                ciram[0x400 | usize::from(address & 0x3FF)] = value;
+            }
+            return;
+        }
         if !self.chr_rom {
             self.banks.write_chr(address, value, memory.chr_ram_mut());
+        }
+    }
+
+    fn ppu_peek(&self, memory: &CartridgeMemory, address: u16, _fetch: ChrFetch) -> u8 {
+        if self.in_ciram_window(address) {
+            if let Some(ciram) = self.ciram.as_deref() {
+                return ciram[0x400 | usize::from(address & 0x3FF)];
+            }
+        }
+        let chr_rom = memory.rom().chr_rom();
+        self.banks.read_chr(
+            address,
+            if chr_rom.is_empty() {
+                memory.chr_ram()
+            } else {
+                chr_rom
+            },
+        )
+    }
+
+    /// `None` on mapper 542, whose patterns can come from its CIRAM.
+    fn chr_view<'m>(&self, memory: &'m CartridgeMemory) -> Option<ChrView<'m>> {
+        if self.ciram.is_some() {
+            return None;
+        }
+        let chr_rom = memory.rom().chr_rom();
+        let chr = if chr_rom.is_empty() {
+            memory.chr_ram()
+        } else {
+            chr_rom
+        };
+        Some(ChrView::new(chr, &self.banks))
+    }
+
+    fn nametable_page(&self, table: i32) -> i32 {
+        if self.ciram.is_some() {
+            return crate::cartridges::Cartridge::SERVED_BY_CARTRIDGE;
+        }
+        let _ = table;
+        crate::cartridges::Cartridge::FOLLOW_MIRRORING
+    }
+
+    fn read_nametable(&self, _memory: &CartridgeMemory, address: u16) -> u8 {
+        self.ciram
+            .as_deref()
+            .map_or(0, |ciram| ciram[self.ciram_offset(address)])
+    }
+
+    fn write_nametable(&mut self, _memory: &mut CartridgeMemory, address: u16, value: u8) {
+        let offset = self.ciram_offset(address);
+        if let Some(ciram) = self.ciram.as_deref_mut() {
+            ciram[offset] = value;
         }
     }
 

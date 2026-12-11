@@ -8,6 +8,8 @@ mod common;
 #[allow(unused_imports)]
 use common::mapper_fixture::{MapperMachine, MapperRom};
 #[allow(unused_imports)]
+use zax_nes::cartridges::ChrFetch;
+#[allow(unused_imports)]
 use zax_nes::NametableMirroring::{
     Horizontal as H, SingleScreenA as S0, SingleScreenB as S1, Vertical as V,
 };
@@ -1735,4 +1737,22 @@ fn nes20db_594_rom_at_6000_outer_bank_and_fifo() {
         cartridge.cpu_write(0x5000, 0x77);
     }
     assert_eq!(Some(0x00), cartridge.try_cpu_read(0x5000));
+}
+
+/// `mapper542.cpp` (JYV610): ROM bank 15 at `$6000`; `$D800` maps the CIRAM's second page over
+/// `$0C00-$0FFF` (written through a nametable, read back as patterns), `$E800` the CHR-ROM back.
+#[cfg(feature = "board-542")]
+#[test]
+fn nes20db_542_ciram_page_in_the_pattern_table() {
+    let mut core = MapperRom::new(542).prg(32).chr(256).load();
+    assert_eq!(15, core.read_memory(0x6000));
+    // Horizontal mirroring: `$2800` is the second page.
+    core.mapper_write(0x9000, 1);
+    let rom = core.chr_bank(0x0C00);
+    core.mapper_write(0xD800, 0);
+    let cartridge = core.cartridge_mut().unwrap();
+    cartridge.write_nametable(0x2810, 0xA5);
+    assert_eq!(0xA5, cartridge.ppu_peek(0x0C10, ChrFetch::Background));
+    cartridge.cpu_write(0xE800, 0);
+    assert_eq!(rom, cartridge.ppu_peek(0x0C00, ChrFetch::Background));
 }
