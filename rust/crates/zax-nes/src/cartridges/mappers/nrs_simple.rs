@@ -5,8 +5,10 @@
 //!
 //! The DIP switches are the reference's defaults (`mapper463.cpp` sets `0x010` when none is set).
 
+#[cfg(feature = "board-800")]
+use super::flame800::{Bank, Flame800};
 use super::{windows_for, Mapper};
-use crate::cartridges::{BankWindows, CartridgeMemory};
+use crate::cartridges::{BankWindows, CartridgeMemory, ChrFetch, ChrView};
 use crate::state::{InvalidState, StateReader, StateWriter};
 use crate::NametableMirroring;
 
@@ -263,6 +265,9 @@ pub struct NrsSimple {
     rom_6000: Option<i32>,
     /// Mapper 469's FPGA.
     blaze: Option<Box<Blaze469>>,
+    /// Mapper 800's board.
+    #[cfg(feature = "board-800")]
+    flame: Option<Box<Flame800>>,
 }
 
 impl NrsSimple {
@@ -284,6 +289,8 @@ impl NrsSimple {
             chr_protect: false,
             rom_6000: None,
             blaze: (mapper == 469).then(|| Box::new(Blaze469::power_on())),
+            #[cfg(feature = "board-800")]
+            flame: (mapper == 800).then(Box::default),
         };
         board.power_on();
         board.sync();
@@ -302,6 +309,10 @@ impl NrsSimple {
         self.nt = 0;
         if let Some(blaze) = self.blaze.as_deref_mut() {
             *blaze = Blaze469::power_on();
+        }
+        #[cfg(feature = "board-800")]
+        if let Some(flame) = self.flame.as_deref_mut() {
+            flame.reset();
         }
         match self.mapper {
             // `h_N118.cpp` `reset`: R0-R7 = 0, 2, 4, 5, 6, 7, 0, 1.
@@ -774,6 +785,122 @@ impl NrsSimple {
     }
 }
 
+#[cfg(feature = "board-800")]
+impl NrsSimple {
+    /// Mapper 800's PRG byte at `$6000-$FFFF`.
+    fn read_flame_prg(flame: &Flame800, memory: &CartridgeMemory, address: u16) -> Option<u8> {
+        let within = usize::from(address & 0x1FFF);
+        let (chip, bank) = match flame.prg_bank(address) {
+            Bank::Rom(bank) => (memory.rom().prg_rom(), bank),
+            Bank::Ram(bank) => (memory.prg_ram(), bank),
+        };
+        (!chip.is_empty()).then(|| {
+            let banks = (chip.len() / 0x2000).max(1);
+            chip[((bank % banks) * 0x2000 + within) % chip.len()]
+        })
+    }
+
+    /// Mapper 800's CHR byte.
+    fn read_flame_chr(flame: &Flame800, memory: &CartridgeMemory, address: u16) -> u8 {
+        let (chip, bank) = match flame.chr_bank(address) {
+            Bank::Rom(bank) => (memory.rom().chr_rom(), bank),
+            Bank::Ram(bank) => (memory.chr_ram(), bank),
+        };
+        if chip.is_empty() {
+            return 0;
+        }
+        let banks = (chip.len() / 0x400).max(1);
+        chip[((bank % banks) * 0x400 + usize::from(address & 0x3FF)) % chip.len()]
+    }
+
+    fn write_flame_chr(flame: &Flame800, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        if let Bank::Ram(bank) = flame.chr_bank(address) {
+            let ram = memory.chr_ram_mut();
+            if !ram.is_empty() {
+                let banks = (ram.len() / 0x400).max(1);
+                let len = ram.len();
+                ram[((bank % banks) * 0x400 + usize::from(address & 0x3FF)) % len] = value;
+            }
+        }
+    }
+
+    /// A CPU-space read for the DMA: the cartridge's side of the bus only.
+    fn flame_cpu_read(flame: &Flame800, memory: &CartridgeMemory, address: u16) -> u8 {
+        if address >= 0x6000 {
+            Self::read_flame_prg(flame, memory, address).unwrap_or(0)
+        } else {
+            flame.read_low(address).unwrap_or(0)
+        }
+    }
+
+    fn flame_cpu_write(
+        flame: &mut Flame800,
+        memory: &mut CartridgeMemory,
+        address: u16,
+        value: u8,
+    ) {
+        if address >= 0x6000 {
+            if let Bank::Ram(bank) = flame.prg_bank(address) {
+                let ram = memory.prg_ram_mut();
+                if !ram.is_empty() {
+                    let banks = (ram.len() / 0x2000).max(1);
+                    let len = ram.len();
+                    ram[((bank % banks) * 0x2000 + usize::from(address & 0x1FFF)) % len] = value;
+                }
+            }
+        } else if address >= 0x4020 {
+            // A DMA started by the DMA is not run.
+            let _ = flame.write_low(address, value);
+        }
+    }
+
+    fn flame_ppu_read(flame: &Flame800, memory: &CartridgeMemory, address: u16) -> u8 {
+        let address = address & 0x3FFF;
+        if address < 0x2000 {
+            Self::read_flame_chr(flame, memory, address)
+        } else {
+            flame
+                .nametable_offset(address)
+                .map_or(0, |offset| flame.exram(offset))
+        }
+    }
+
+    fn flame_ppu_write(
+        flame: &mut Flame800,
+        memory: &mut CartridgeMemory,
+        address: u16,
+        value: u8,
+    ) {
+        let address = address & 0x3FFF;
+        if address < 0x2000 {
+            Self::write_flame_chr(flame, memory, address, value);
+        } else if let Some(offset) = flame.nametable_offset(address) {
+            flame.set_exram(offset, value);
+        }
+    }
+
+    /// `$4056`'s DMA: 0 CPU to CPU, 1 CPU to PPU, 2 PPU to CPU, 3 PPU to PPU, 4 the source's
+    /// low byte to the CPU, 5 to the PPU.
+    fn run_flame_dma(flame: &mut Flame800, memory: &mut CartridgeMemory, kind: u8) {
+        let (mut source, mut target, length) = flame.dma_request();
+        let mut byte = source.to_le_bytes()[0];
+        for _ in 0..length {
+            if kind & 2 != 0 {
+                byte = Self::flame_ppu_read(flame, memory, source);
+            } else if kind < 2 {
+                byte = Self::flame_cpu_read(flame, memory, source);
+            }
+            if kind & 1 != 0 {
+                Self::flame_ppu_write(flame, memory, target, byte);
+            } else {
+                Self::flame_cpu_write(flame, memory, target, byte);
+            }
+            source = source.wrapping_add(1);
+            target = target.wrapping_add(1);
+        }
+    }
+}
+
 impl NrsSimple {
     /// `h_FlashROM.cpp` `read` while busy: DQ6 toggling, DQ7 low, DQ3 high over the ROM byte.
     fn flash_status(&self, memory: &CartridgeMemory, address: u16) -> u8 {
@@ -875,6 +1002,10 @@ impl Mapper for NrsSimple {
         if let Some(blaze) = self.blaze.as_deref() {
             blaze.save(writer);
         }
+        #[cfg(feature = "board-800")]
+        if let Some(flame) = self.flame.as_deref() {
+            flame.save(writer);
+        }
     }
 
     fn load_registers(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
@@ -888,6 +1019,10 @@ impl Mapper for NrsSimple {
         self.flash_busy = reader.read_u32()?;
         if let Some(blaze) = self.blaze.as_deref_mut() {
             blaze.load(reader)?;
+        }
+        #[cfg(feature = "board-800")]
+        if let Some(flame) = self.flame.as_deref_mut() {
+            flame.load(reader)?;
         }
         self.sync();
         Ok(())
@@ -906,6 +1041,12 @@ impl Mapper for NrsSimple {
     fn on_cpu_cycle(&mut self, _memory: &mut CartridgeMemory) {
         if let Some(blaze) = self.blaze.as_deref_mut() {
             self.irq_line = blaze.cpu_cycle();
+            return;
+        }
+        #[cfg(feature = "board-800")]
+        if let Some(flame) = self.flame.as_deref_mut() {
+            flame.cpu_cycle();
+            self.irq_line = flame.irq();
             return;
         }
         match self.mapper {
@@ -939,6 +1080,12 @@ impl Mapper for NrsSimple {
     /// the other) and `mapper497.cpp` `trapNTRead`. The reference moves the latch after the byte
     /// is read; this hook sees the address as it is driven (FIDELITY-LEADS NS17).
     fn on_ppu_address_bus(&mut self, _memory: &mut CartridgeMemory, address: u16, _clock: i64) {
+        #[cfg(feature = "board-800")]
+        if let Some(flame) = self.flame.as_deref_mut() {
+            flame.see_ppu_read(address);
+            self.irq_line = flame.irq();
+            return;
+        }
         match self.mapper {
             495 if address < 0x2000 => {
                 let half = usize::from(address & 0x1000 != 0);
@@ -965,7 +1112,7 @@ impl Mapper for NrsSimple {
     }
 
     fn ppu_irq_horizon(&self) -> Option<i64> {
-        if matches!(self.mapper, 495 | 497) {
+        if matches!(self.mapper, 495 | 497 | 800) {
             None
         } else {
             Some(i64::MAX)
@@ -975,6 +1122,13 @@ impl Mapper for NrsSimple {
     /// `mapper595.cpp` `readFlash`: the chip's ID in its software-ID mode, its toggling status
     /// while an erase runs, else the ROM.
     fn cpu_read_override(&mut self, memory: &CartridgeMemory, address: u16) -> Option<Option<u8>> {
+        #[cfg(feature = "board-800")]
+        if let Some(flame) = self.flame.as_deref() {
+            return (0x4020..0x6000)
+                .contains(&address)
+                .then(|| flame.read_low(address))
+                .filter(Option::is_some);
+        }
         if let Some(blaze) = self.blaze.as_deref_mut() {
             return (0x5000..0x6000)
                 .contains(&address)
@@ -997,6 +1151,13 @@ impl Mapper for NrsSimple {
     }
 
     fn cpu_peek_override(&self, memory: &CartridgeMemory, address: u16) -> Option<Option<u8>> {
+        #[cfg(feature = "board-800")]
+        if let Some(flame) = self.flame.as_deref() {
+            return (0x4020..0x6000)
+                .contains(&address)
+                .then(|| flame.read_low(address))
+                .filter(Option::is_some);
+        }
         if let Some(blaze) = self.blaze.as_deref() {
             return (0x5000..0x6000)
                 .contains(&address)
@@ -1013,10 +1174,23 @@ impl Mapper for NrsSimple {
 
     /// `mapper595.cpp`: the four tables in the CHR-RAM's second 8 KiB (`SetCHR_RAM8(0x8, 1)`).
     fn read_nametable(&self, memory: &CartridgeMemory, address: u16) -> u8 {
+        #[cfg(feature = "board-800")]
+        if let Some(flame) = self.flame.as_deref() {
+            return flame
+                .nametable_offset(address)
+                .map_or(0, |offset| flame.exram(offset));
+        }
         memory.read_chr_direct(0x2000 | usize::from(address & 0x1FFF))
     }
 
     fn write_nametable(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        #[cfg(feature = "board-800")]
+        if let Some(flame) = self.flame.as_deref_mut() {
+            if let Some(offset) = flame.nametable_offset(address) {
+                flame.set_exram(offset, value);
+            }
+            return;
+        }
         let ram = memory.chr_ram_mut();
         if !ram.is_empty() {
             let len = ram.len();
@@ -1025,6 +1199,12 @@ impl Mapper for NrsSimple {
     }
 
     fn nametable_page(&self, table: i32) -> i32 {
+        #[cfg(feature = "board-800")]
+        if let Some(flame) = self.flame.as_deref() {
+            return flame
+                .ciram_page(table)
+                .unwrap_or(crate::cartridges::Cartridge::SERVED_BY_CARTRIDGE);
+        }
         if self.mapper == 595 {
             return crate::cartridges::Cartridge::SERVED_BY_CARTRIDGE;
         }
@@ -1040,6 +1220,22 @@ impl Mapper for NrsSimple {
         address: u16,
         value: u8,
     ) -> bool {
+        #[cfg(feature = "board-800")]
+        if let Some(flame) = self.flame.as_deref_mut() {
+            if address >= 0x6000 {
+                Self::flame_cpu_write(flame, memory, address, value);
+                return true;
+            }
+            if address < 0x4020 {
+                return false;
+            }
+            let (taken, dma) = flame.write_low(address, value);
+            if let Some(kind) = dma {
+                Self::run_flame_dma(flame, memory, kind);
+            }
+            self.irq_line = flame.irq();
+            return taken;
+        }
         if let Some(blaze) = self.blaze.as_deref_mut() {
             if (0x5000..0x6000).contains(&address) {
                 if blaze.write(address, value) {
@@ -1084,12 +1280,52 @@ impl Mapper for NrsSimple {
     }
 
     fn ppu_write(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        #[cfg(feature = "board-800")]
+        if let Some(flame) = self.flame.as_deref() {
+            Self::write_flame_chr(flame, memory, address, value);
+            return;
+        }
         if !self.chr_rom && !self.chr_protect {
             self.banks.write_chr(address, value, memory.chr_ram_mut());
         }
     }
 
+    fn ppu_peek(&self, memory: &CartridgeMemory, address: u16, _fetch: ChrFetch) -> u8 {
+        #[cfg(feature = "board-800")]
+        if let Some(flame) = self.flame.as_deref() {
+            return Self::read_flame_chr(flame, memory, address);
+        }
+        let chr_rom = memory.rom().chr_rom();
+        self.banks.read_chr(
+            address,
+            if chr_rom.is_empty() {
+                memory.chr_ram()
+            } else {
+                chr_rom
+            },
+        )
+    }
+
+    /// `None` on mapper 800, whose 1 KiB pages are RAM or ROM one by one.
+    fn chr_view<'m>(&self, memory: &'m CartridgeMemory) -> Option<ChrView<'m>> {
+        #[cfg(feature = "board-800")]
+        if self.flame.is_some() {
+            return None;
+        }
+        let chr_rom = memory.rom().chr_rom();
+        let chr = if chr_rom.is_empty() {
+            memory.chr_ram()
+        } else {
+            chr_rom
+        };
+        Some(ChrView::new(chr, &self.banks))
+    }
+
     fn prg_ram_enabled(&self) -> bool {
+        #[cfg(feature = "board-800")]
+        if self.flame.is_some() {
+            return false;
+        }
         if let Some(blaze) = self.blaze.as_deref() {
             return blaze.fds();
         }
@@ -1109,10 +1345,21 @@ impl Mapper for NrsSimple {
         if self.blaze.as_deref().is_some_and(Blaze469::fds) {
             windows[..3].fill(super::NO_ROM_WINDOW);
         }
+        if self.mapper == 800 {
+            windows.fill(super::NO_ROM_WINDOW);
+        }
         windows
     }
 
     fn try_read_prg(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
+        #[cfg(feature = "board-800")]
+        if let Some(flame) = self.flame.as_deref() {
+            return if address >= 0x6000 {
+                Self::read_flame_prg(flame, memory, address)
+            } else {
+                None
+            };
+        }
         if self.blaze.as_deref().is_some_and(Blaze469::fds) && (0x6000..0xE000).contains(&address) {
             let ram = memory.prg_ram();
             return (!ram.is_empty()).then(|| ram[usize::from(address - 0x6000) % ram.len()]);

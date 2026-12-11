@@ -54,6 +54,8 @@ mod nrs_mmc1;
 mod nrs_mmc3;
 #[cfg(feature = "board-594")]
 mod msm6585;
+#[cfg(feature = "board-800")]
+mod flame800;
 #[cfg(feature = "board-nrs-vrc24")]
 mod nrs_vrc24;
 #[cfg(feature = "board-nrs-simple")]

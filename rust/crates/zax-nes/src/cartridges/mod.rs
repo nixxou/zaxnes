@@ -609,6 +609,7 @@ const fn nametable_pages_vary(mapper: i32) -> bool {
             | 595
             | 542
             | 544
+            | 800
             // NES20DB step 8: 3872, Rainbow v1.3, the same board.
             | 3872
     )
@@ -659,6 +660,7 @@ const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
             | 273
             | 535
             | 469
+            | 800
             | 548
             // NES20DB step 8: 445's VRC4 counter and 594's ADPCM chip (`NrsMmc3`).
             | 445
@@ -1018,6 +1020,8 @@ const fn watches_ppu_reads(mapper: i32) -> bool {
             // (`NrsSimple`).
             | 495
             | 497
+            // NES20DB step 8: 800 finds its lines from the nametable fetches (`Flame800`).
+            | 800
     ) || mmc3_p_board(mapper) || nrs_mmc3_board(mapper)
         || irq_p_a12_board(mapper)
 }
@@ -2796,6 +2800,8 @@ mod tests {
             520, 563,
             // 495 and 497 (`NrsSimple`) are latched too but absent here: 495 moves on `$0FD8`-style
             // fetches the sweep does not make, 497 only once a game sets its register's D1.
+            // NES20DB step 8: 800's line detection (`Flame800`) moves on every fetch.
+            800,
             // MAPPERS-P: 471 (an IRQ on every A12 rise), 442 (the 1 bpp latch of PPU A0/A9 on
             // A13's rise), 359 and 540 (A12 IRQ) in `IrqP`; 362 and 398 (the fetched CHR window)
             // in `VrcP`.

@@ -1783,3 +1783,44 @@ fn nes20db_544_chr_ram_pages_nametables_and_c000() {
     );
     assert_eq!([3], [core.prg_windows()[2]]);
 }
+
+/// `mapper800.cpp` (FlameCyclone): 8 KiB PRG banks with D15 the RAM, the `$5000` window on the
+/// board RAM, served nametables, and the DMA copying PRG-ROM into CHR-RAM.
+#[cfg(feature = "board-800")]
+#[test]
+fn nes20db_800_banks_windows_and_dma() {
+    let mut core = MapperRom::new(800).prg(32).chr(0).prg_ram(32768, 0).load();
+    // Power-on: `$8000` and `$A000` both 0 (registers 0-3 clear), `$C000` `$7FFE`, `$E000`
+    // `$7FFF`, wrapped to the image.
+    assert_eq!([0, 0, 30, 31], core.prg_windows());
+    // `$6000` as RAM bank 1.
+    core.mapper_write(0x4028, 1);
+    core.mapper_write(0x4029, 0x80);
+    core.write_memory(0x6005, 0x99);
+    assert_eq!(0x99, core.read_memory(0x6005));
+    // The `$5000` window, bank 3.
+    core.mapper_write(0x405D, 3);
+    core.write_memory(0x5010, 0x42);
+    assert_eq!(0x42, core.read_memory(0x5010));
+    // CHR page 0 as RAM page 0, then a DMA of 16 bytes of `$C000` (bank 30) to PPU `$0000`.
+    core.mapper_write(0x4031, 0x80);
+    for (address, value) in [
+        (0x4050, 0x00),
+        (0x4051, 0xC0),
+        (0x4052, 0),
+        (0x4053, 0),
+        (0x4054, 16),
+        (0x4055, 0),
+    ] {
+        core.mapper_write(address, value);
+    }
+    core.mapper_write(0x4056, 1);
+    let cartridge = core.cartridge_mut().unwrap();
+    assert_eq!(30, cartridge.ppu_peek(0x0000, ChrFetch::Background));
+    // The board RAM's `$5000` arrangement serves the nametables.
+    cartridge.cpu_write(0x404F, 2);
+    assert_eq!(
+        zax_nes::cartridges::Cartridge::SERVED_BY_CARTRIDGE,
+        cartridge.nametable_page(0)
+    );
+}
