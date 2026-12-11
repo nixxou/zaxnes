@@ -290,6 +290,7 @@ const PAGES: [Page; 9] = [
             a(Row(SettingId::EmuCore)),
             a(Row(SettingId::EmuEngine)),
             a(Row(SettingId::EmuCartridgeDb)),
+            a(Row(SettingId::EmuNes20Header)),
             a(Row(SettingId::EmuPowerOnRam)),
             a(Row(SettingId::EmuPowerOnPpuRam)),
             a(Row(SettingId::EmuPpuRevision)),

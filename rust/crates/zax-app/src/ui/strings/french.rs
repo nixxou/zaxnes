@@ -649,6 +649,9 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("setting.emu.core", "Cœur d'émulation"),
     ("setting.emu.engine", "Moteur d'émulation (ce jeu)"),
     ("setting.emu.cartridge_db", "Base de cartouches"),
+    ("setting.emu.nes20_header", "En-têtes NES 2.0"),
+    ("option.ROM header first", "L'en-tête de la ROM d'abord"),
+    ("option.Database first", "La base d'abord"),
     ("setting.emu.oam_corruption", "Corruption OAM"),
     ("setting.emu.ppu_bus_conflicts", "Conflits de bus PPU"),
     ("setting.emu.oamaddr_bug", "Défaut OAMADDR (2C02G)"),
@@ -1693,7 +1696,11 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ),
     (
         "detail.emu.cartridge_db",
-        "Complète ce qu'un ancien en-tête iNES ne peut pas dire d'une cartouche, d'après une base d'environ 10 000 dumps : la révision de la puce (une MMC3A ou une MMC1A, par exemple), le sous-mappeur, la vraie RAM de sauvegarde, la pile, la région. Elle ne change jamais le numéro de mappeur et ne touche jamais un en-tête NES 2.0. Prend effet au prochain chargement. Par défaut : activée.",
+        "Complète ce qu'un ancien en-tête iNES ne peut pas dire d'une cartouche, d'après une base d'environ 10 000 dumps : la révision de la puce (une MMC3A ou une MMC1A, par exemple), le sous-mappeur, la vraie RAM de sauvegarde, la pile, la région. Elle ne change jamais le numéro de mappeur, sauf pour les quelques dumps dont il est prouvé qu'ils ne tournent qu'avec celui de la base. Un en-tête NES 2.0 suit le réglage En-têtes NES 2.0. Prend effet au prochain chargement. Par défaut : activée.",
+    ),
+    (
+        "detail.emu.nes20_header",
+        "Ce qui se passe quand une ROM a un en-tête NES 2.0 et que la base de cartouches connaît le même dump avec d'autres valeurs. Intelligent, par défaut : la plupart des en-têtes NES 2.0 ont été écrits par un outil à partir de la base NES 2.0 de leur époque, qui s'est corrigée depuis ; un champ qui vaut exactement ce que disait la base de 2021 est une copie et prend la valeur d'aujourd'hui, alors que toute autre valeur est un choix de l'auteur du dump (une pile ajoutée à un hack, une région) et reste. L'en-tête de la ROM d'abord : l'en-tête est utilisé tel quel. La base d'abord : les valeurs de la base remplacent celles de l'en-tête. Quel que soit le choix, une pile n'est jamais retirée et aucune RAM ne diminue, donc aucune sauvegarde n'est perdue. Chaque changement est écrit dans le journal. Réglable par jeu. Prend effet au prochain chargement. Par défaut : Intelligent.",
     ),
     (
         "detail.emu.oam_corruption",

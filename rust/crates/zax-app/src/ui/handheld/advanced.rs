@@ -32,7 +32,7 @@ use crate::ui::text;
 ///
 /// Adding a setting to the desktop window therefore does not add a console row: a console row is
 /// an owner decision, written down here and placed by a page table.
-pub const ROW_SETTINGS: [SettingId; 129] = [
+pub const ROW_SETTINGS: [SettingId; 130] = [
     SettingId::VideoVSync,
     // Lot SBS (owner request).
     SettingId::VideoSbs3d,
@@ -126,6 +126,7 @@ pub const ROW_SETTINGS: [SettingId; 129] = [
     SettingId::EmuEngine,
     // Lot CARTDB: offered on the console as in the window.
     SettingId::EmuCartridgeDb,
+    SettingId::EmuNes20Header,
     SettingId::EmuPowerOnRam,
     SettingId::EmuPowerOnPpuRam,
     SettingId::EmuPpuRevision,

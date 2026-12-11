@@ -562,7 +562,7 @@ pub const CAMERA_ROWS: [OptionRow; 3] = [
 /// run-ahead's frames and does nothing without it. The debugging view that goes with it
 /// (`emu.smooth_scroll_view`) is **not** here: like `audio.latency_ms` it stays a desktop row,
 /// this screen being a short curated list.
-pub const EMULATION_ROWS: [OptionRow; 44] = [
+pub const EMULATION_ROWS: [OptionRow; 45] = [
     OptionRow::PageAdvanced,
     OptionRow::Setting(SettingId::EmuGameSpeed),
     OptionRow::Setting(SettingId::EmuRunAhead),
@@ -578,6 +578,7 @@ pub const EMULATION_ROWS: [OptionRow; 44] = [
     OptionRow::Setting(SettingId::InputEmulatedMenuButton),
     OptionRow::Setting(SettingId::EmuEngine),
     OptionRow::Setting(SettingId::EmuCartridgeDb),
+    OptionRow::Setting(SettingId::EmuNes20Header),
     OptionRow::Setting(SettingId::EmuPowerOnRam),
     OptionRow::Setting(SettingId::EmuPowerOnPpuRam),
     OptionRow::Setting(SettingId::EmuPpuRevision),
@@ -671,6 +672,7 @@ pub fn advanced_rows(page: Option<OptionsPage>) -> &'static [OptionRow] {
             OptionRow::Setting(SettingId::InputEmulatedMenuButton),
             OptionRow::Setting(SettingId::EmuEngine),
             OptionRow::Setting(SettingId::EmuCartridgeDb),
+            OptionRow::Setting(SettingId::EmuNes20Header),
             OptionRow::Setting(SettingId::EmuPowerOnRam),
             OptionRow::Setting(SettingId::EmuPowerOnPpuRam),
             OptionRow::Setting(SettingId::EmuPpuRevision),

@@ -130,9 +130,11 @@ pub const GAME_AUDIO_ROWS: [OptionRow; 1] = [OptionRow::Setting(SettingId::Audio
 /// *Emulation* of a game: the engine, then the run-ahead, whose right value depends on each
 /// game's own lag (Q-103 still holds it at 0 for a profile whose scripts change the core), and
 /// the smooth scrolling that spends one of its frames, in 2D and in 3D.
-pub const GAME_EMULATION_ROWS: [OptionRow; 4] = [
+pub const GAME_EMULATION_ROWS: [OptionRow; 5] = [
     // The engine the game plays on (owner request, 2026-11-12), taken at the next load.
     OptionRow::Setting(SettingId::EmuEngine),
+    // Lot NES20DB 10a (owner request, 2026-12-11): the header or the database, per game.
+    OptionRow::Setting(SettingId::EmuNes20Header),
     OptionRow::Setting(SettingId::EmuRunAhead),
     OptionRow::Setting(SettingId::EmuSmoothScrollAhead),
     OptionRow::Setting(SettingId::EmuSmoothScroll3d),
@@ -246,6 +248,7 @@ const fn one_setting(id: SettingId) -> &'static [SettingId] {
     match id {
         SettingId::EmuRunAhead => &[SettingId::EmuRunAhead],
         SettingId::EmuEngine => &[SettingId::EmuEngine],
+        SettingId::EmuNes20Header => &[SettingId::EmuNes20Header],
         // KIRBY-MERGE: the smooth scrolling spends a frame of the game's own run-ahead, so it is
         // an option of the game beside it (owner request: a game whose own lag is two frames
         // takes run-ahead 2, smooth with the latency of 1).
@@ -946,7 +949,8 @@ mod tests {
     /// added the smooth scrolling from the run-ahead; thirty-one stepped since the engine row,
     /// thirty-two with the HD pack in 2D, thirty-four with the bezel and its rim, thirty-seven with
     /// the pixel aspect and the scaling, thirty-eight with the bezel in 3D, thirty-nine with the scanlines,
-    /// forty-three with the signal, the television, the 3D smooth scrolling and the sound (2026-11-29).
+    /// forty-three with the signal, the television, the 3D smooth scrolling and the sound (2026-11-29), forty-four with the
+    /// NES 2.0 header policy (lot NES20DB 10a).
     #[test]
     fn ro_3_every_row_stores_its_own_value_and_goes_back_to_global() {
         let steppable: Vec<OptionRow> = all_game_rows()
@@ -954,7 +958,7 @@ mod tests {
             // own test above.
             .filter(|row| *row != OptionRow::Overscan)
             .collect();
-        assert_eq!(43, steppable.len(), "{steppable:?}");
+        assert_eq!(44, steppable.len(), "{steppable:?}");
         let mut model = model(GameOptions::new());
         for row in &steppable {
             let row = *row;

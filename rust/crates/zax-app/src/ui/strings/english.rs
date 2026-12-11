@@ -516,6 +516,9 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("setting.emu.core", "Emulation core"),
     ("setting.emu.engine", "Emulation engine (this game)"),
     ("setting.emu.cartridge_db", "Cartridge database"),
+    ("setting.emu.nes20_header", "NES 2.0 headers"),
+    ("option.ROM header first", "ROM header first"),
+    ("option.Database first", "Database first"),
     ("setting.emu.oam_corruption", "OAM corruption"),
     ("setting.emu.ppu_bus_conflicts", "PPU bus conflicts"),
     ("setting.emu.oamaddr_bug", "OAMADDR defect (2C02G)"),
@@ -1711,7 +1714,11 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ),
     (
         "detail.emu.cartridge_db",
-        "Completes what an old iNES header cannot say about a cartridge, from a database of about 10 000 dumps: the chip revision (an MMC3A or an MMC1A, say), the submapper, the real save RAM, the battery, the region. It never changes the mapper number and never touches a NES 2.0 header. Takes effect at the next load. Default: on.",
+        "Completes what an old iNES header cannot say about a cartridge, from a database of about 10 000 dumps: the chip revision (an MMC3A or an MMC1A, say), the submapper, the real save RAM, the battery, the region. It never changes the mapper number, except for the few dumps proven to run only under the database's. A NES 2.0 header follows the NES 2.0 headers setting. Takes effect at the next load. Default: on.",
+    ),
+    (
+        "detail.emu.nes20_header",
+        "What happens when a ROM has a NES 2.0 header and the cartridge database knows the same dump with other values. Smart, the default: most NES 2.0 headers were written by a tool from the NES 2.0 database of their day, which has since corrected itself; a field that holds exactly what the 2021 database said is a copy, and takes today's value, while any other value is a choice of the dump's maker (a battery added to a hack, a region) and stays. ROM header first: the header is used as it is. Database first: the database's values replace the header's. Whatever the choice, a battery is never removed and no RAM gets smaller, so no save is lost. Every change is written in the log. Can be set per game. Takes effect at the next load. Default: Smart.",
     ),
     (
         "detail.emu.oam_corruption",

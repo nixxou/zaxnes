@@ -29,8 +29,9 @@ pub struct Machine {
 }
 
 /// The settings the core exposes, in the order of the application's tab.
-pub const SETTINGS: [SettingId; 28] = [
+pub const SETTINGS: [SettingId; 29] = [
     SettingId::EmuCartridgeDb,
+    SettingId::EmuNes20Header,
     SettingId::EmuPowerOnRam,
     SettingId::EmuPowerOnPpuRam,
     SettingId::EmuCpuPpuAlignment,
@@ -98,6 +99,11 @@ impl Machine {
     /// Puts every setting in force on `nes`, before its ROM is loaded.
     pub fn apply_before_load(&self, nes: &mut NesCore) {
         nes.set_cartridge_db(self.on(SettingId::EmuCartridgeDb));
+        nes.set_nes20_policy(match self.value(SettingId::EmuNes20Header) {
+            1 => zax_nes::rom::Nes20Policy::RomFirst,
+            2 => zax_nes::rom::Nes20Policy::DatabaseFirst,
+            _ => zax_nes::rom::Nes20Policy::Smart,
+        });
         nes.set_power_on_ram(match self.value(SettingId::EmuPowerOnRam) {
             1 => PowerOnRam::Pattern,
             2 => PowerOnRam::Ff,

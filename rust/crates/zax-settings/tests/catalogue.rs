@@ -81,7 +81,7 @@ fn the_enumeration_covers_the_tables_and_names_its_additions() {
     // (Q-153 §2). audio.classic_output: AUDIO-2's fallback to the output of v0.4.2.
     // emu.engine: the per-game engine choice of lot FCEUX-23 step 5 (`docs/review/FCEUX-ENGINE.md`
     // §4), which only a build with the `fceux-core` feature offers but every build carries the key
-    // of, so a `games.json` crosses between them. emu.cartridge_db and emu.power_on_ram: lot CARTDB.
+    // of, so a `games.json` crosses between them. emu.cartridge_db and emu.power_on_ram: lot CARTDB. emu.nes20_header: lot NES20DB 10a.
     // emu.fast_core: lot FAST-1. ui.key_layout, ui.key_layout_applied, ui.escape_quits: lot KEYS.
     assert_eq!(
         additions,
@@ -118,6 +118,7 @@ fn the_enumeration_covers_the_tables_and_names_its_additions() {
             "emu.lua_optimized",
             "emu.lua_smooth_gc",
             "emu.mmc3_revision",
+            "emu.nes20_header",
             "emu.oam_corruption",
             "emu.oam_decay",
             "emu.oamaddr_bug",

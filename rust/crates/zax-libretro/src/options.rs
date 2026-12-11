@@ -145,11 +145,16 @@ const CORE_VARIANT: &str = "zaxnes_core_variant";
 const VARIANTS: [&str; 3] = ["Standard", "Fidelity+", "Fast"];
 
 /// A line of explanation for each console setting (the application's tooltips, shortened).
-const MACHINE_INFO: [(SettingId, &str); 20] = [
+const MACHINE_INFO: [(SettingId, &str); 21] = [
     (
         SettingId::EmuCartridgeDb,
         "Completes what an old iNES header cannot say (chip revision, save RAM, region) from a \
-         database of about 10 000 dumps. Never changes the mapper.",
+         database of about 21 000 dumps. Never changes the mapper, but for a few proven dumps.",
+    ),
+    (
+        SettingId::EmuNes20Header,
+        "When a NES 2.0 header and the database disagree. Smart: a field that copies the 2021 \
+         database takes today's value, a field chosen by hand stays. A battery is never removed.",
     ),
     (
         SettingId::EmuPowerOnRam,

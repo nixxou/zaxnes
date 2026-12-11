@@ -154,6 +154,8 @@ setting_ids! {
     // Lot CARTDB (Rust-only): the cartridge database that corrects iNES 1.0 headers at load, and
     // what the work RAM holds at power-on.
     EmuCartridgeDb => "emu.cartridge_db",
+    // Lot NES20DB 10a (Rust-only): what a NES 2.0 header does against that database.
+    EmuNes20Header => "emu.nes20_header",
     EmuPowerOnRam => "emu.power_on_ram",
     EmuOamCorruption => "emu.oam_corruption",
     EmuOamaddrBug => "emu.oamaddr_bug",

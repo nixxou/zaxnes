@@ -347,6 +347,7 @@ const EMULATION: &[LayoutEntry] = &[
     LayoutEntry::Row(SettingId::EmuEngine),
     // Lot CARTDB: the cartridge database and the power-on RAM.
     LayoutEntry::Row(SettingId::EmuCartridgeDb),
+    LayoutEntry::Row(SettingId::EmuNes20Header),
     LayoutEntry::Row(SettingId::EmuPowerOnRam),
     LayoutEntry::Row(SettingId::EmuPowerOnPpuRam),
     LayoutEntry::Row(SettingId::EmuPpuRevision),

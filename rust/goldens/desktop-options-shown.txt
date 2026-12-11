@@ -24,6 +24,7 @@ camera.fov
 camera.frame_picture
 emu.auto_tv_mode
 emu.cartridge_db
+emu.nes20_header
 emu.catch_up
 emu.catch_up_last_3d
 emu.core

@@ -981,6 +981,14 @@ impl EngineHandle {
         }
     }
 
+    /// What a NES 2.0 header does against that database at the next load (lot NES20DB 10a);
+    /// likewise ignored on another engine.
+    pub fn set_nes20_policy(&mut self, policy: zax_nes::rom::Nes20Policy) {
+        if let Some(core) = self.zaxnes_mut() {
+            core.set_nes20_policy(policy);
+        }
+    }
+
     /// Whether the PPU corrupts a row of OAM when the rendering is switched off inside a line
     /// (lot FIDELITY); likewise.
     pub fn set_oam_corruption(&mut self, enabled: bool) {

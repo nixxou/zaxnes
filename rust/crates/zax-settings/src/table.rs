@@ -1396,6 +1396,25 @@ fn emulation_cartridge(out: &mut Vec<SettingDescriptor>) {
         .with_domain(Domain::switch())
         .with_label("Cartridge database"),
     );
+    // Lot NES20DB 10a (owner request, 2026-12-11): when a NES 2.0 header and the database
+    // disagree, the header's stale copies of an older database build give way (Smart), the
+    // header wins whole, or the database wins, the saves guarded either way. Global and per game.
+    out.push(
+        SettingDescriptor::new(
+            SettingId::EmuNes20Header,
+            SettingKind::Enum,
+            SettingValue::Enum(0),
+            SettingScope::User,
+            SettingEffect::NextRomLoad,
+            SettingTheme::Emulation,
+        )
+        .with_domain(Domain::choice(vec![
+            opt(0, "Smart"),
+            opt(1, "ROM header first"),
+            opt(2, "Database first"),
+        ]))
+        .with_label("NES 2.0 headers"),
+    );
     out.push(
         SettingDescriptor::new(
             SettingId::EmuPowerOnRam,

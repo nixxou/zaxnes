@@ -796,6 +796,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                 let advanced = self.advanced_patches_wanted();
                 let forced = self.forced_patch();
                 let cartridge_db = self.settings.get(SettingId::EmuCartridgeDb).as_bool();
+                let nes20_policy = nes20_policy(self.settings.get(SettingId::EmuNes20Header).as_int());
                 let rainbow_network = self.settings.get(SettingId::EmuRainbowNetwork).as_bool();
                 let vs_dip_switches = self.vs_dip_switches();
                 let fidelity = self.fidelity_switches();
@@ -808,6 +809,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                 let result = match self.session.as_mut() {
                     Some(session) => {
                         session.core_mut().set_cartridge_db(cartridge_db);
+                        session.core_mut().set_nes20_policy(nes20_policy);
                         session.core_mut().set_rainbow_network(rainbow_network);
                         session.core_mut().set_vs_dip_switches(vs_dip_switches);
                         apply_fidelity_switches(session.core_mut(), fidelity);
@@ -1396,4 +1398,14 @@ fn engine_of_core_id(core_id: &str) -> Option<zax_core_api::EngineKind> {
 /// `path` made absolute, as the library keeps the ROMs' paths.
 fn full_path(path: &str) -> std::path::PathBuf {
     std::path::absolute(path).unwrap_or_else(|_| std::path::PathBuf::from(path))
+}
+
+/// The NES 2.0 header policy of `emu.nes20_header` (lot NES20DB 10a): 0 Smart, 1 the ROM's
+/// header first, 2 the database first.
+const fn nes20_policy(value: i32) -> zax_nes::rom::Nes20Policy {
+    match value {
+        1 => zax_nes::rom::Nes20Policy::RomFirst,
+        2 => zax_nes::rom::Nes20Policy::DatabaseFirst,
+        _ => zax_nes::rom::Nes20Policy::Smart,
+    }
 }

@@ -176,6 +176,7 @@ options
       input.emulated_menu_button
       emu.engine
       emu.cartridge_db
+      emu.nes20_header
       emu.power_on_ram
       emu.power_on_ppu_ram
       emu.ppu_revision
@@ -270,6 +271,7 @@ game options
     audio.console_profile
   page.emulation
     emu.engine
+    emu.nes20_header
     emu.run_ahead
     emu.smooth_scroll_ahead
     emu.smooth_scroll_3d
