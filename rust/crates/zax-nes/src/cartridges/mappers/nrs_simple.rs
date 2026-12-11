@@ -295,6 +295,10 @@ pub struct NrsSimple {
     unshuffled: Option<Box<[u8; 0x8000]>>,
     /// The NES 2.0 submapper (177, 178 and 241 pick their voice boards with it).
     sub: u8,
+    /// Mapper 163.1's 3-bit ADPCM chip, and whether its PRG-ROM reaches 2 MiB.
+    #[cfg(feature = "board-163")]
+    adpcm: Option<Box<super::adpcm3bit::Adpcm3Bit>>,
+    big_prg: bool,
     /// The LPC-10 chip of 177.1 (`lpcABM`), 178.2 and 241.1-2 (`lpcGeneric`).
     #[cfg(feature = "board-lpc10")]
     lpc: Option<Box<Lpc10>>,
@@ -330,6 +334,9 @@ impl NrsSimple {
                     0
                 }
             },
+            #[cfg(feature = "board-163")]
+            adpcm: (mapper == 163).then(Box::default),
+            big_prg: memory.rom().prg_rom().len() >= 0x20_0000,
             #[cfg(feature = "board-lpc10")]
             lpc: match mapper {
                 177 => Some(Box::new(Lpc10::new(Variant::Abm, 640_000, 1_789_773))),
@@ -387,6 +394,10 @@ impl NrsSimple {
         #[cfg(feature = "board-lpc10")]
         if let Some(lpc) = self.lpc.as_deref_mut() {
             lpc.reset();
+        }
+        #[cfg(feature = "board-163")]
+        if let Some(adpcm) = self.adpcm.as_deref_mut() {
+            adpcm.reset();
         }
         #[cfg(feature = "board-800")]
         if let Some(flame) = self.flame.as_deref_mut() {
@@ -603,6 +614,12 @@ impl NrsSimple {
                 self.prg16(2, banks & 0x0F);
                 self.banks.map_chr_8k(0);
                 self.mirroring = Some(NametableMirroring::Horizontal);
+            }
+            // `mapper163.cpp` `sync` (submapper 1): 32 KiB, A15-A16 fixed unless `reg[3]` D2.
+            163 => {
+                let fixed = if r[3] & 4 != 0 { 0 } else { 3 };
+                self.banks.map_prg_32k((r[2] << 4) | (r[0] & 0x0F) | fixed);
+                self.banks.map_chr_8k(0);
             }
             // `mapper177.cpp` `sync1` (Hengge Dianzi with the LPC chip) and `mapper241.cpp`
             // `sync2`: 32 KiB banks, a work RAM bank from D6-D7, and (D5 on 177, D4 on 241) the
@@ -933,7 +950,34 @@ impl NrsSimple {
             },
             // `mapper178.cpp` `writeReg`: `$4800-$4FFF`.
             178 if (0x4800..=0x4FFF).contains(&address) => {
-                self.reg[usize::from(address & 3)] = value
+                self.reg[usize::from(address & 3)] = value;
+            }
+            // `mapper163.cpp` `writeASIC` (submapper 1): `$5000-$57FF`, A8-A9 the register, its
+            // D0-D1 swapped while `reg[3]` D0 says so; A0 set flips the feedback bit instead; the
+            // ADPCM chip's data on register 0, its clock on register 2's D2.
+            163 if (0x5000..=0x57FF).contains(&address) => {
+                let index = usize::from((address >> 8) & 3);
+                let last = if self.big_prg { 2 } else { 1 };
+                let value = if self.reg[3] & 1 != 0 && index <= last {
+                    (value & !3) | ((value << 1) & 2) | ((value >> 1) & 1)
+                } else {
+                    value
+                };
+                if address & 1 != 0 {
+                    if value & 1 != 0 {
+                        self.reg[1] ^= 0x04;
+                    }
+                } else {
+                    self.reg[index] = value;
+                }
+                #[cfg(feature = "board-163")]
+                if let Some(adpcm) = self.adpcm.as_deref_mut() {
+                    match index {
+                        0 => adpcm.set_data(value & 0x0F),
+                        2 => adpcm.set_clock(value & 4 != 0),
+                        _ => {}
+                    }
+                }
             }
             // The LPC chip at `$5000-$5FFF`: 177 takes a byte at `$5002`; 178 and 241 take the low
             // nibble of a `$5x` byte, any other byte resetting the chip.
@@ -1248,10 +1292,19 @@ impl Mapper for NrsSimple {
         (self.mapper == 365).then_some(self.reg[12])
     }
 
-    /// The LPC chip's voice, at half the reference's level, in `M`'s polarity.
-    #[cfg(feature = "board-lpc10")]
+    /// The LPC chip's voice, at half the reference's level, in `M`'s polarity; mapper 163.1's
+    /// ADPCM level, its 8 bits at a quarter of the APU's scale.
+    #[cfg(any(feature = "board-lpc10", feature = "board-163"))]
     fn expansion_audio_output(&self) -> Option<i32> {
-        self.lpc.as_deref().map(|lpc| -lpc.audio() / 2)
+        #[cfg(feature = "board-163")]
+        if let Some(adpcm) = self.adpcm.as_deref() {
+            return Some(-i32::from(adpcm.output()) * 64);
+        }
+        #[cfg(feature = "board-lpc10")]
+        if let Some(lpc) = self.lpc.as_deref() {
+            return Some(-lpc.audio() / 2);
+        }
+        None
     }
 
     fn mapper_number(&self) -> i32 {
@@ -1278,6 +1331,10 @@ impl Mapper for NrsSimple {
         if let Some(lpc) = self.lpc.as_deref() {
             lpc.save(writer);
         }
+        #[cfg(feature = "board-163")]
+        if let Some(adpcm) = self.adpcm.as_deref() {
+            adpcm.save(writer);
+        }
     }
 
     fn load_registers(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
@@ -1300,6 +1357,10 @@ impl Mapper for NrsSimple {
         if let Some(lpc) = self.lpc.as_deref_mut() {
             lpc.load(reader)?;
         }
+        #[cfg(feature = "board-163")]
+        if let Some(adpcm) = self.adpcm.as_deref_mut() {
+            adpcm.load(reader)?;
+        }
         self.sync();
         Ok(())
     }
@@ -1318,6 +1379,11 @@ impl Mapper for NrsSimple {
         #[cfg(feature = "board-lpc10")]
         if let Some(lpc) = self.lpc.as_deref_mut() {
             lpc.run();
+            return;
+        }
+        #[cfg(feature = "board-163")]
+        if let Some(adpcm) = self.adpcm.as_deref_mut() {
+            let _ = adpcm.run();
             return;
         }
         if let Some(blaze) = self.blaze.as_deref_mut() {
@@ -1396,7 +1462,7 @@ impl Mapper for NrsSimple {
             }
             // `mapper257-Large.h` `latchBits`: A0 and A9 latched as A13 rises (and
             // `mapper241.cpp` `checkMode1bpp`, submapper 1).
-            241 | 257 if self.mapper == 241 || self.unshuffled.is_some() => {
+            163 | 241 | 257 if self.mapper != 257 || self.unshuffled.is_some() => {
                 let a13 = address & 0x2000 != 0;
                 if self.nt & 4 == 0 && a13 {
                     self.nt = u8::from(address & 1 != 0) | (u8::from(address & 0x200 != 0) << 1);
@@ -1420,7 +1486,7 @@ impl Mapper for NrsSimple {
     }
 
     fn ppu_irq_horizon(&self) -> Option<i64> {
-        if matches!(self.mapper, 177 | 241 | 257 | 371 | 495 | 497 | 800) {
+        if matches!(self.mapper, 163 | 177 | 241 | 257 | 371 | 495 | 497 | 800) {
             None
         } else {
             Some(i64::MAX)
@@ -1448,6 +1514,12 @@ impl Mapper for NrsSimple {
         #[cfg(feature = "board-lpc10")]
         if let Some(status) = self.lpc_status(address) {
             return Some(Some(status));
+        }
+        // `mapper163.cpp` `readASIC` (submapper 1): `$5000-$57FF` D2 the ADPCM chip's
+        // acknowledge, inverted; the rest of the byte 0.
+        #[cfg(feature = "board-163")]
+        if let (Some(adpcm), 0x5000..=0x57FF) = (self.adpcm.as_deref(), address) {
+            return Some(Some(u8::from(!adpcm.ack()) << 2));
         }
         if self.mapper != 595 || !(0x8000..0xC000).contains(&address) {
             return None;
@@ -1484,6 +1556,12 @@ impl Mapper for NrsSimple {
         #[cfg(feature = "board-lpc10")]
         if let Some(status) = self.lpc_status(address) {
             return Some(Some(status));
+        }
+        // `mapper163.cpp` `readASIC` (submapper 1): `$5000-$57FF` D2 the ADPCM chip's
+        // acknowledge, inverted; the rest of the byte 0.
+        #[cfg(feature = "board-163")]
+        if let (Some(adpcm), 0x5000..=0x57FF) = (self.adpcm.as_deref(), address) {
+            return Some(Some(u8::from(!adpcm.ack()) << 2));
         }
         if self.mapper != 595 || !(0x8000..0xC000).contains(&address) {
             return None;
@@ -1630,6 +1708,10 @@ impl Mapper for NrsSimple {
             || self.mapper == 257 && self.unshuffled.is_none() && self.reg[0] & 0x80 != 0
         {
             (address & !0x1008) | ((self.counter & 1) << 3) | ((self.counter & 0x200) << 3)
+        } else if self.mapper == 163 && self.reg[0] & 0x80 != 0 && self.nt & 4 == 0 {
+            // `mapper163.cpp` `interceptPPURead`: the split takes the page from the latched A9.
+            let slot = ((address >> 10) & 3) | (u16::from(self.nt & 2) << 1);
+            (slot << 10) | (address & 0x3FF)
         } else if self.mapper == 241 && self.sub == 1 && self.reg[0] & 0xC0 != 0 && self.nt & 4 == 0
         {
             // `mapper241.cpp` `interceptPPURead1bpp`: the split (D6) takes the page from A9, the
@@ -1669,7 +1751,7 @@ impl Mapper for NrsSimple {
         if self.flame.is_some() {
             return None;
         }
-        if matches!(self.mapper, 177 | 241 | 257 | 371) {
+        if matches!(self.mapper, 163 | 177 | 241 | 257 | 371) {
             return None;
         }
         let chr_rom = memory.rom().chr_rom();

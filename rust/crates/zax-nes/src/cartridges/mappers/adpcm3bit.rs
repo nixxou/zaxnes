@@ -113,6 +113,12 @@ impl Adpcm3Bit {
         (self.output != before).then_some(self.output)
     }
 
+    /// The decoded level, -128..=127.
+    #[cfg(feature = "board-163")]
+    pub(crate) const fn output(&self) -> i8 {
+        self.output
+    }
+
     /// The acknowledge line.
     pub(crate) const fn ack(&self) -> bool {
         if self.clock && self.inhibit != 0 {

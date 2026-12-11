@@ -1663,7 +1663,7 @@ board-jy-asic = []
 # of the PPU watch lists of `cartridges::mod` -- the rise of A13 is an address change, which is the
 # only thing `Mapper::on_ppu_address_bus` sees. Submapper 1's ADPCM chip is deferred with the rest
 # of the expansion audio (census §7.2); `Mapper::expansion_audio_output` stays `None`.
-board-163 = ["board-decode-boards"]
+board-163 = ["board-decode-boards", "board-nrs-simple"]
 
 # Mapper 162, the 外星 (Waixing) FS304 -- the lot's second Chinese-RPG board and the same four
 # write ports as `board-163` under the same masks, including the automatic 4 KiB CHR-RAM switch

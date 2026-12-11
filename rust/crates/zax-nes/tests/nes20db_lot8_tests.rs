@@ -1902,3 +1902,47 @@ fn nes20db_365_banks() {
     cartridge.cpu_write(0xA002, 2);
     assert_eq!(0x77, cartridge.ppu_peek(0x0800, ChrFetch::Background));
 }
+
+/// `mapper177.cpp` submapper 1 and `mapper241.cpp` submapper 2: the LPC-10 chip answers at
+/// `$5000-$5FFF` once its power-on wait is over (177: D7 ready, 241: D6), and the latch's D6-D7
+/// pick the work RAM bank.
+#[cfg(all(feature = "board-177", feature = "board-241"))]
+#[test]
+fn nes20db_177_1_and_241_2_speech_chip_and_ram_banks() {
+    for (mapper, ready) in [(177, 0x80), (241, 0x40)] {
+        let submapper = if mapper == 177 { 1 } else { 2 };
+        let mut core = MapperRom::new(mapper)
+            .prg(32)
+            .chr(0)
+            .submapper(submapper)
+            .prg_ram(32768, 0)
+            .load();
+        assert_eq!(Some(0), core.cartridge_mut().unwrap().try_cpu_read(0x5000));
+        for _ in 0..3 {
+            core.run_frame(0);
+        }
+        assert_eq!(
+            Some(ready),
+            core.cartridge_mut().unwrap().try_cpu_read(0x5000)
+        );
+        core.mapper_write(0x8000, 0x41);
+        core.write_memory(0x6000, 0x5A);
+        core.mapper_write(0x8000, 0x01);
+        assert_ne!(0x5A, core.read_memory(0x6000), "{mapper}");
+        core.mapper_write(0x8000, 0x41);
+        assert_eq!(0x5A, core.read_memory(0x6000), "{mapper}");
+        assert_eq!([4, 5, 6, 7], core.prg_windows(), "{mapper}");
+    }
+}
+
+/// `mapper163.cpp` submapper 1: the Nanjing banks (A15-A16 fixed until `$5300` D2) and the
+/// ADPCM chip's acknowledge at `$5000` D2 (inverted: 0 while the host's clock is low).
+#[cfg(feature = "board-163")]
+#[test]
+fn nes20db_163_1_banks_and_adpcm_ack() {
+    let mut core = MapperRom::new(163).prg(32).chr(0).submapper(1).load();
+    assert_eq!([12, 13, 14, 15], core.prg_windows());
+    core.mapper_write(0x5300, 0x04);
+    assert_eq!([0, 1, 2, 3], core.prg_windows());
+    assert_eq!(Some(0), core.cartridge_mut().unwrap().try_cpu_read(0x5000));
+}

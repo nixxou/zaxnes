@@ -240,7 +240,7 @@ mod vrc_irq;
 mod vrc_p;
 #[cfg(feature = "board-vs-system")]
 mod vs_system;
-#[cfg(any(feature = "board-256", feature = "board-436"))]
+#[cfg(any(feature = "board-256", feature = "board-436", feature = "board-163"))]
 mod adpcm3bit;
 #[cfg(any(feature = "board-256", feature = "board-436"))]
 mod vt369_gpio;

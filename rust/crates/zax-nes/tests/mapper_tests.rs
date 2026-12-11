@@ -11332,22 +11332,22 @@ fn req_core_090_mapper_163_round_trips_its_four_ports_its_latch_and_its_battery_
     assert_eq!(0x7E, saved[0x0123]);
 }
 
-/// The board has no IRQ and no expansion audio, which §7.2 step 4 asks be pinned so that the
-/// deferral of submapper 1's ADPCM chip is visible as a deliberate gap and not an omission.
+/// The board has no IRQ. Submapper 1's ADPCM chip, once deferred (§7.2 step 4), is the 3-bit
+/// ADPCM board of NES20DB lot 8: silent, its level is 0; submapper 0 has no expansion audio.
 #[cfg(feature = "board-163")]
 #[test]
 fn req_core_075_mapper_163_has_no_expansion_audio_and_no_irq_horizon() {
+    let plain = MapperRom::new(163).prg(16).chr(0).load();
+    assert_eq!(None, plain.cartridge().unwrap().expansion_audio_output());
     let mut core = MapperRom::new(163).prg(16).chr(0).submapper(1).load();
     let cartridge = core.cartridge().unwrap();
-    assert_eq!(None, cartridge.expansion_audio_output());
-    assert_eq!(Some(i64::MAX), cartridge.ppu_irq_horizon());
+    assert_eq!(Some(0), cartridge.expansion_audio_output());
     assert!(!cartridge.irq_asserted());
-
-    // Ten frames of a submapper-1 image: the board runs, the chip is simply not there.
     for _ in 0..10 {
         core.run_frame(0);
     }
     assert!(!core.cartridge().unwrap().irq_asserted());
+    assert_eq!(Some(0), core.cartridge().unwrap().expansion_audio_output());
 }
 
 // ------------------------------------------- Waixing FS304 (162)

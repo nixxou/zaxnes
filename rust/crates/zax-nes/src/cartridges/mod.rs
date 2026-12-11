@@ -667,6 +667,7 @@ const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
             | 177
             | 178
             | 241
+            | 163
             | 548
             // NES20DB step 8: 445's VRC4 counter and 594's ADPCM chip (`NrsMmc3`).
             | 445

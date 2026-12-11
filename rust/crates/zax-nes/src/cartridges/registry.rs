@@ -2856,6 +2856,11 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         // **rise of PPU A13** and taken from PPU A9 -- the second board in this core whose CHR
         // window is the PPU address bus rather than a register, after mapper 96. Its feedback
         // latch at $5100-$5101, read back inverted at $5500-$5501, is the protection.
+        // NES20DB step 8: the 3-bit ADPCM board (`NrsSimple`); submapper 0 keeps its board.
+        #[cfg(feature = "board-163")]
+        163 if memory.rom().header().is_nes20 && memory.rom().header().submapper == 1 => {
+            Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper))))
+        }
         #[cfg(feature = "board-163")]
         163 => Board::DecodeBoard(DecodeBoard::ChrWindowBoard(ChrWindowBoard::new(
             memory,
