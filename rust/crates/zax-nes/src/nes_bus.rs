@@ -582,6 +582,14 @@ impl NesBus {
                 matches!(cartridge.mapper_number(), 405 | 600 | 601 | 602)
             }),
         );
+        // NES20DB step 7e: the pads of the famiclones of extended console types 5 and up (the
+        // VT chips, the UM6578...) answer 0 after their eighth bit (NintendulatorNRS
+        // `StdPort_StdController::Read`).
+        self.input
+            .set_clone_pads(cartridge.as_ref().is_some_and(|cartridge| {
+                let header = cartridge.rom().header();
+                header.console_type == 3 && header.byte13 & 0x0F >= 5
+            }));
         // NES20DB step 7c: the VT32's 4 KiB of RAM (NintendulatorNRS `CPU_VT32`).
         #[cfg(any(feature = "board-256", feature = "board-436"))]
         {
@@ -1522,6 +1530,17 @@ impl NesBus {
             if let Some(value) = self.read_wide_window(address) {
                 return value;
             }
+        }
+
+        // NES20DB step 7e: ABL Pinball's nudge is the `OneBus` chip's IOP3, `$410F` D7
+        // (NintendulatorNRS `OneBus.cpp`).
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if K::VT && address == 0x410F && self.input.abl_nudge() {
+            let value = self
+                .cartridge
+                .as_mut()
+                .and_then(|cartridge| cartridge.try_cpu_read_as::<K>(address));
+            return value.unwrap_or_else(|| self.external_bus()) | 0x80;
         }
 
         // `match` and not `unwrap_or`: the external bus is a compare and a select, and asking for

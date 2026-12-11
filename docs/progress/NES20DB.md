@@ -113,8 +113,9 @@ to this plan, with the owner, is summarised in `docs/review/MAPPER-NUMBERING.md`
         games through the VT03 PPU already. No collection image is a VT console
         (types 6-10): fixtures only. MAME's Lexibook sets are these chips (nes20db: VT369 x39,
         VT32 x10 with the Power Console, VT09 x2, VT03 x1), as raw dumps.
-  - [~] 7e: the neighbouring VT mappers. 270 and 419 (with the 3-bit ADPCM chip) run their dumps
-        (FIDELITY-LEADS NS16); 408 is registered as plain 256, 407 not started.
+  - [x] 7e: the neighbouring VT mappers 270, 407, 408 and 419 (c945db7d, then this step), the
+        3-bit ADPCM chip, ABL Pinball's controller with its Visualise view, the VT pads' ninth
+        bit (FIDELITY-LEADS NS16).
 - [ ] Lot 8: missing mappers and machines; the LPC10/ADPCM five of lot 6.
 - [x] Lot 9: upkeep, at every database release (`tools/nes20db.py changes` added):
   1. `nes20db.py changes <old.xml> <new.xml> changes.csv`: what moved, per CRC and field.

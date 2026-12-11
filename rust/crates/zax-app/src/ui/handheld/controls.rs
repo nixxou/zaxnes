@@ -813,7 +813,7 @@ impl ControlsScreen {
             frame.host.zapper_ports(),
             crate::ui::controls::shortcuts::GameAccessories {
                 microphone: frame.host.microphone_game(),
-                pachinko: frame.host.expects_pachinko(),
+                pachinko: frame.host.expects_lever(),
                 paddle: frame.host.has_paddle(),
             },
             crate::ui::controls::shortcuts::device_standard(&column, frame.hub),
@@ -1673,7 +1673,7 @@ impl ControlsScreen {
             frame.host.zapper_ports(),
             crate::ui::controls::shortcuts::GameAccessories {
                 microphone: frame.host.microphone_game(),
-                pachinko: frame.host.expects_pachinko(),
+                pachinko: frame.host.expects_lever(),
                 paddle: frame.host.has_paddle(),
             },
             crate::ui::controls::shortcuts::device_standard(&column, frame.hub),

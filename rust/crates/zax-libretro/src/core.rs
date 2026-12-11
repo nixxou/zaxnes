@@ -626,6 +626,19 @@ impl Core {
         self.nes.vs_set_service(service);
     }
 
+    /// Whether the game is ABL Pinball, made for its own controller (NES 2.0 expansion device
+    /// `$33`): its buttons are pad 1's, its plunger [`Self::set_abl_plunger`].
+    #[must_use]
+    pub fn has_abl_pinball(&self) -> bool {
+        zax_gamedb::expansion(self.data_crc) == zax_gamedb::Expansion::AblPinball
+    }
+
+    /// Plugs ABL Pinball's controller with its plunger drawn `pull` (0 to 1).
+    pub fn set_abl_plunger(&mut self, pull: f32) {
+        let plunger = zax_nes::input::abl_plunger_of(pull);
+        self.nes.input_ports_mut().set_abl_pinball(Some(plunger));
+    }
+
     /// The name of the built-in patch whose options apply to the game: the one running, or the
     /// one whose hack pack gives the game its aids.
     #[must_use]

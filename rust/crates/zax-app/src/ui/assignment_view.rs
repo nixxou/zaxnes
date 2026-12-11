@@ -15,8 +15,8 @@ use super::strings;
 use crate::input::hotkey::{self, ConsoleShortcut, HotkeyButton};
 use crate::input::input_action::{self, InputAction, PLAYER_COUNT};
 use crate::input::zapper_config::{
-    AimMode, ButtonBox, PadRef, RunnerButton, TriggerBinding, TriggerControl, TriggerDevice,
-    ZapperAction, ZapperConfig, ZapperSlot, BUTTON_BOXES, MOUSE_LEFT, MOUSE_MIDDLE, MOUSE_RIGHT,
+    AimMode, ButtonBox, PadRef, TriggerBinding, TriggerControl, TriggerDevice, ZapperAction,
+    ZapperConfig, ZapperSlot, BUTTON_BOXES, MOUSE_LEFT, MOUSE_MIDDLE, MOUSE_RIGHT,
 };
 use crate::input::{pachinko, InputBindings};
 
@@ -256,6 +256,16 @@ pub enum Part {
     MouseRight,
     /// The Oeka Kids pen touching the tablet.
     PenTouch,
+    /// ABL Pinball's left flipper.
+    FlipperLeft,
+    /// ABL Pinball's right flipper.
+    FlipperRight,
+    /// ABL Pinball's nudge.
+    Nudge,
+    /// ABL Pinball's Start.
+    AblStart,
+    /// ABL Pinball's Select.
+    AblSelect,
     /// Anything else.
     Other,
 }
@@ -282,6 +292,11 @@ impl Part {
             Self::MouseRight => 108,
             Self::PenTouch => 109,
             Self::Other => 110,
+            Self::FlipperLeft => 111,
+            Self::FlipperRight => 112,
+            Self::Nudge => 113,
+            Self::AblStart => 114,
+            Self::AblSelect => 115,
         };
         PhysicalControl::button(code)
     }
@@ -440,6 +455,9 @@ pub struct GameContext {
     pub typing: bool,
     /// The game's mat is the Pokkun Moguraa (read as the Family Trainer's side A).
     pub moguraa: bool,
+    /// NES20DB step 7e: the game is ABL Pinball, its own controller in the pads' place (the
+    /// pachinko lever's settings draw its plunger).
+    pub abl_pinball: bool,
     /// Lot UM6578: the game's gun is City Patrolman's (the Zapper of port 2, its shot off the
     /// screen the reload).
     pub city_patrolman: bool,
@@ -735,11 +753,34 @@ fn accessory_triggers(bindings: &InputBindings, game: &GameContext) -> Vec<Trigg
 /// The NES buttons the Konami Hyper Shot takes off its players in the game in play: each of its
 /// buttons left to nothing is that player's B or A, which no longer reaches the game as such
 /// ([`crate::input::accessory_input::runner_word`]); with the line it shows instead.
-fn runner_takes(
-    bindings: &InputBindings,
-    game: &GameContext,
-) -> Vec<(usize, InputAction, String, RunnerButton)> {
+fn runner_takes(bindings: &InputBindings, game: &GameContext) -> Vec<Taken> {
     let mut taken = Vec::new();
+    // NES20DB step 7e: ABL Pinball's controller takes all of player one's pad: its flippers
+    // are Left or B and Right or A, its nudge Up or Down (`InputPorts::abl_buttons`).
+    if game.in_game && game.abl_pinball && !bindings.pachinko().off {
+        let name = |key: &str| format!("{} : {}", text("assign.console.abl_pinball"), text(key));
+        for (nes, key, part) in [
+            (
+                InputAction::LEFT | InputAction::B,
+                "assign.abl.left",
+                Part::FlipperLeft,
+            ),
+            (
+                InputAction::RIGHT | InputAction::A,
+                "assign.abl.right",
+                Part::FlipperRight,
+            ),
+            (
+                InputAction::UP | InputAction::DOWN,
+                "assign.abl.nudge",
+                Part::Nudge,
+            ),
+            (InputAction::START, "assign.abl.start", Part::AblStart),
+            (InputAction::SELECT, "assign.abl.select", Part::AblSelect),
+        ] {
+            taken.push((0, nes, name(key), ZapperSlot::Paddle, part));
+        }
+    }
     if !(game.in_game && game.konami_hyper_shot && bindings.konami_hyper_shot()) {
         return taken;
     }
@@ -757,12 +798,17 @@ fn runner_takes(
                     slot_name(ZapperSlot::KonamiHyperShot),
                     zapper_action_name(action)
                 ),
-                button,
+                ZapperSlot::KonamiHyperShot,
+                Part::Action(action),
             ));
         }
     }
     taken
 }
+
+/// NES buttons of a player an accessory takes: the player, the buttons, the line shown in their
+/// place, and the accessory's tab and part.
+type Taken = (usize, InputAction, String, ZapperSlot, Part);
 
 /// The lines of a control that plays the NES buttons `action` of `player`: the buttons that
 /// reach the game, from `source`, and those the Konami Hyper Shot takes (`taken`).
@@ -772,10 +818,10 @@ fn add_nes(
     layer: Modifiers,
     (action, player): (InputAction, usize),
     source: Source,
-    taken: &[(usize, InputAction, String, RunnerButton)],
+    taken: &[Taken],
 ) {
     let mut left = action;
-    for (owner, nes, name, button) in taken {
+    for (owner, nes, name, slot, part) in taken {
         if *owner == player && action.intersects(*nes) {
             left = InputAction::from_bits(left.bits() & !nes.bits());
             lines.add(
@@ -784,11 +830,8 @@ fn add_nes(
                     layer,
                     text: name.clone(),
                     origin: Origin::Game,
-                    source: Source::Accessory(ZapperSlot::KonamiHyperShot),
-                    target: Target::Accessory(
-                        ZapperSlot::KonamiHyperShot,
-                        Part::Action(ZapperAction::Runner(*button)),
-                    ),
+                    source: Source::Accessory(*slot),
+                    target: Target::Accessory(*slot, *part),
                 },
             );
         }
@@ -1437,7 +1480,7 @@ fn add_pad_set(
     pad: &PadView,
     (player, hotkey_works): (usize, bool),
     game: &GameContext,
-    taken: &[(usize, InputAction, String, RunnerButton)],
+    taken: &[Taken],
 ) {
     let exceptions = pad
         .column
@@ -1534,7 +1577,7 @@ fn add_pad_accessories(
     bindings: &InputBindings,
     pad: &PadView,
     game: &GameContext,
-    taken: &[(usize, InputAction, String, RunnerButton)],
+    taken: &[Taken],
 ) {
     let identity = pad.column.identity.as_deref().unwrap_or_default();
     // The left stick that plays the d-pad (the type's option), where the pad binds nothing
@@ -1676,6 +1719,12 @@ fn paddle_and_pachinko(bindings: &InputBindings, game: &GameContext) -> Vec<(Kno
             part_of_key(key),
         )
     };
+    // ABL Pinball's plunger is pulled as the pachinko lever (`expects_lever`).
+    let (lever_key, lever_full_key) = if game.abl_pinball {
+        ("assign.abl.plunger", "assign.abl.plunger_full")
+    } else {
+        ("assign.pachinko", "assign.pachinko_full")
+    };
     // The knob, which turns the paddle, or pulls the lever when the lever follows it.
     let lever_on_knob = game.accessories.pachinko
         && bindings.pachinko().lever == pachinko::LeverSource::Knob
@@ -1683,7 +1732,7 @@ fn paddle_and_pachinko(bindings: &InputBindings, game: &GameContext) -> Vec<(Kno
     let knob_keys: Option<[&str; 2]> = if game.accessories.paddle {
         Some(["assign.paddle_left", "assign.paddle_right"])
     } else if lever_on_knob {
-        Some(["assign.pachinko", "assign.pachinko"])
+        Some([lever_key, lever_key])
     } else {
         None
     };
@@ -1757,7 +1806,7 @@ fn paddle_and_pachinko(bindings: &InputBindings, game: &GameContext) -> Vec<(Kno
     {
         // The lever on player one's right trigger, all the way down on the tab's triggers.
         for control in pachinko::taken_controls(bindings.pachinko(), Some(0)) {
-            found.push((Knob::Pad { player: 0, control }, line("assign.pachinko")));
+            found.push((Knob::Pad { player: 0, control }, line(lever_key)));
         }
         let chosen = slot.has_chosen_actions(slot.mode.family());
         for trigger in slot.actions().of(ZapperAction::Trigger) {
@@ -1765,10 +1814,10 @@ fn paddle_and_pachinko(bindings: &InputBindings, game: &GameContext) -> Vec<(Kno
                 found.push((
                     spot,
                     if chosen {
-                        line("assign.pachinko_full")
+                        line(lever_full_key)
                     } else {
                         accessory_line(
-                            text_with("assign.by_default", &[&text("assign.pachinko_full")]),
+                            text_with("assign.by_default", &[&text(lever_full_key)]),
                             source.clone(),
                             ZapperSlot::Paddle,
                             Part::LeverFull,
@@ -1787,8 +1836,8 @@ fn part_of_key(key: &str) -> Part {
         "assign.paddle_left" => Part::KnobLeft,
         "assign.paddle_right" => Part::KnobRight,
         "assign.paddle_button" => Part::PaddleButton,
-        "assign.pachinko" => Part::Lever,
-        "assign.pachinko_full" => Part::LeverFull,
+        "assign.pachinko" | "assign.abl.plunger" => Part::Lever,
+        "assign.pachinko_full" | "assign.abl.plunger_full" => Part::LeverFull,
         _ => Part::Knob,
     }
 }

@@ -425,7 +425,7 @@ fn draw_microphone_binding(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
         frame.host.zapper_ports(),
         crate::ui::controls::shortcuts::GameAccessories {
             microphone: frame.host.microphone_game(),
-            pachinko: frame.host.expects_pachinko(),
+            pachinko: frame.host.expects_lever(),
             paddle: frame.host.has_paddle(),
         },
         crate::ui::controls::shortcuts::device_standard(&column, frame.hub),
@@ -1040,6 +1040,10 @@ fn draw_pachinko(ui: &Ui, frame: &mut UiFrame<'_>) {
     ui.text_wrapped(strings::get("controls.pachinko.intro"));
     if frame.host.game_port_plan().is_some() && frame.host.expects_pachinko() {
         ui.text(strings::get("controls.pachinko.game_uses"));
+    }
+    ui.text_wrapped(strings::get("controls.pachinko.abl"));
+    if frame.host.game_port_plan().is_some() && frame.host.expects_abl_pinball() {
+        ui.text(strings::get("controls.pachinko.abl_game"));
     }
     let mut config = frame.input.bindings().pachinko();
     let mut plugged = !config.off;

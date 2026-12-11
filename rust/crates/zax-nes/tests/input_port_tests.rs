@@ -532,6 +532,49 @@ fn the_pachinko_controller_answers_its_pad_then_its_lever_on_d1_of_4016() {
     assert_eq!(0, strobed(&mut ports, 0, 1)[0] & 0x02);
 }
 
+/// A VT famiclone's pads answer 0 after their eighth bit (NintendulatorNRS
+/// `StdPort_StdController::Read`, extended console types 5 and up).
+#[test]
+fn a_clones_pads_answer_zero_after_their_eighth_bit() {
+    let mut ports = InputPorts::new();
+    ports.set_clone_pads(true);
+    ports.begin_frame(0x0001);
+    let bits = strobed(&mut ports, 0, 12);
+    assert_eq!(1, bits[0] & 0x01);
+    assert!(bits[1..].iter().all(|bit| bit & 0x01 == 0));
+    ports.set_clone_pads(false);
+    assert_eq!(1, strobed(&mut ports, 0, 9)[8] & 0x01);
+}
+
+/// ABL Pinball's controller (NintendulatorNRS `c_e_ablpinball.cpp`): `$4016` D0 low for as many
+/// reads as the plunger is drawn, then high once, over and over; D1 Select; `$4017` D0-D2 Start
+/// and the flippers; the pads themselves no longer answer.
+#[test]
+fn abl_pinballs_controller_answers_its_plunger_and_its_buttons() {
+    let mut ports = InputPorts::new();
+    assert_eq!(1, zax_nes::input::abl_plunger_of(0.0));
+    assert_eq!(
+        zax_nes::input::ABL_PLUNGER_MAX,
+        zax_nes::input::abl_plunger_of(1.0)
+    );
+    ports.set_abl_pinball(Some(3));
+    assert_eq!(Some(3), ports.abl_pinball());
+    // Player one holds A (the right flipper) and Select.
+    ports.begin_frame(0x0005);
+    let pulse: Vec<u8> = (0..9)
+        .map(|_| read(&mut ports, 0, 0, false) & 0x01)
+        .collect();
+    assert_eq!(vec![1, 0, 0, 0, 1, 0, 0, 0, 1], pulse);
+    assert_eq!(0x02, read(&mut ports, 0, 0, false) & 0x02);
+    assert_eq!(0x04, read(&mut ports, 1, 0, false) & 0x07);
+    assert!(!ports.abl_nudge());
+    // Up: the nudge.
+    ports.begin_frame(0x0010);
+    assert!(ports.abl_nudge());
+    ports.set_abl_pinball(None);
+    assert!(!ports.abl_nudge());
+}
+
 /// The boxes of buttons on the expansion port, as MesenCE answers them on `$4017`.
 #[test]
 fn the_boxes_of_buttons_answer_on_4017() {

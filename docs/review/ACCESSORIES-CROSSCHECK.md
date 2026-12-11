@@ -83,6 +83,7 @@ Added, every protocol from MesenCE unless said:
 | Oeka Kids tablet | 2 | a box in the mouse's tab; pen on the pointer through the camera, touch below line 48, left button | MesenCE (BizHawk has the same scaling) |
 | ASCII Turbo File | 42 | none: plugged by the database, `<rom>.turbofile` | MesenCE |
 | IGS Battle Box | 9 | none: plugged by the database, `<rom>.battlebox` | MesenCE |
+| ABL Pinball (NES20DB 7e) | 1 | the pachinko's section of the paddle tab: plunger on its lever's settings, flippers Left/B and Right/A, nudge Up/Down; its own Visualise view | NintendulatorNRS `c_e_ablpinball.cpp` (MesenCE has none); the game reaches its table |
 
 None of these was played on a real game image in this session: core tests reproduce the
 reference's register behaviour, app tests cover the bindings and the shortcut moves.
@@ -95,7 +96,7 @@ Not done, and why:
   need a keyboard passthrough and a tape UI, a lot of their own.
 - **Barcode Battler, Datach**: a barcode entry UI.
 - **Pokkun Moguraa, Top Rider, Double-Fisted, RacerMate, U-Force, Miracle Piano, City
-  Patrolman, Excalibor, ABL Pinball, Golden Nugget**: MesenCE does not support them ("not
+  Patrolman, Excalibor, Golden Nugget**: MesenCE does not support them ("not
   supported yet"); no reference to check against.
 
 ## Leads (also in FIDELITY-LEADS.md)

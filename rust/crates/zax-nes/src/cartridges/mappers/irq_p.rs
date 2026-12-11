@@ -125,6 +125,7 @@ pub enum IrqPKind {
     M426,
     M427,
     M270,
+    M407,
     M408,
     M419,
     /// 436, `mapper_436.c`: a `OneBus` multicart, its outer PRG and CHR banks from `$4100` and
@@ -177,6 +178,7 @@ impl IrqPKind {
             426 => Self::M426,
             427 => Self::M427,
             270 => Self::M270,
+            407 => Self::M407,
             408 => Self::M408,
             419 => Self::M419,
             436 => Self::M436,
@@ -216,6 +218,7 @@ impl IrqPKind {
             Self::M426 => 426,
             Self::M427 => 427,
             Self::M270 => 270,
+            Self::M407 => 407,
             Self::M408 => 408,
             Self::M419 => 419,
             Self::M436 => 436,
@@ -351,6 +354,7 @@ impl IrqP {
                 IrqPKind::M426 => Some(Box::new(OneBus::new(memory, 426))),
                 IrqPKind::M427 => Some(Box::new(OneBus::new(memory, 427))),
                 IrqPKind::M270 => Some(Box::new(OneBus::new(memory, 270))),
+                IrqPKind::M407 => Some(Box::new(OneBus::new(memory, 407))),
                 IrqPKind::M408 => Some(Box::new(OneBus::new(memory, 408))),
                 IrqPKind::M419 => Some(Box::new(OneBus::new(memory, 419))),
                 IrqPKind::M436 => Some(Box::new(OneBus::new(memory, 436))),
@@ -508,6 +512,7 @@ impl IrqP {
             | IrqPKind::M426
             | IrqPKind::M427
             | IrqPKind::M270
+            | IrqPKind::M407
             | IrqPKind::M408
             | IrqPKind::M419
             | IrqPKind::M436 => self.map_one_bus(),
@@ -1389,6 +1394,7 @@ impl IrqP {
             | IrqPKind::M426
             | IrqPKind::M427
             | IrqPKind::M270
+            | IrqPKind::M407
             | IrqPKind::M408
             | IrqPKind::M419
             | IrqPKind::M436 => self.one_bus_mirroring(),
@@ -1554,6 +1560,7 @@ impl IrqP {
             | IrqPKind::M426
             | IrqPKind::M427
             | IrqPKind::M270
+            | IrqPKind::M407
             | IrqPKind::M408
             | IrqPKind::M419
             | IrqPKind::M436 => self.latch_one_bus(address, value),
@@ -1837,6 +1844,7 @@ impl Mapper for IrqP {
             | IrqPKind::M426
             | IrqPKind::M427
             | IrqPKind::M270
+            | IrqPKind::M407
             | IrqPKind::M408
             | IrqPKind::M419
             | IrqPKind::M436 => self.step_one_bus(memory),
@@ -2172,6 +2180,7 @@ impl Mapper for IrqP {
                 | IrqPKind::M426
                 | IrqPKind::M427
                 | IrqPKind::M270
+                | IrqPKind::M407
                 | IrqPKind::M408
                 | IrqPKind::M419
                 | IrqPKind::M436
@@ -2215,9 +2224,12 @@ impl Mapper for IrqP {
         #[cfg(any(feature = "board-256", feature = "board-436"))]
         if let Some(chip) = &self.one_bus {
             if address < 0x2000 {
+                if let Some(value) = chip.chr_ram_byte(address) {
+                    return value;
+                }
                 let rom = memory.rom();
                 let data = if rom.chr_rom().is_empty() {
-                    rom.prg_rom()
+                    chip.prg_407().unwrap_or(rom.prg_rom())
                 } else {
                     rom.chr_rom()
                 };
@@ -2304,7 +2316,13 @@ impl Mapper for IrqP {
             chip.write_chr(address, value);
             return;
         }
-        // The OneBus patterns are ROM.
+        // The OneBus patterns are ROM, but for the CHR-RAM of 270 and 408 (NES20DB step 7e).
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if let Some(chip) = &mut self.one_bus {
+            if chip.write_chr_ram(address, value) {
+                return;
+            }
+        }
         if matches!(
             self.kind,
             IrqPKind::M256
@@ -2315,6 +2333,7 @@ impl Mapper for IrqP {
                 | IrqPKind::M426
                 | IrqPKind::M427
                 | IrqPKind::M270
+                | IrqPKind::M407
                 | IrqPKind::M408
                 | IrqPKind::M419
                 | IrqPKind::M436
@@ -2486,9 +2505,13 @@ impl Mapper for IrqP {
     #[cfg(any(feature = "board-256", feature = "board-436"))]
     fn vt_chr(&self, memory: &CartridgeMemory, address: u16, eva: u32) -> u8 {
         self.one_bus.as_ref().map_or(0, |chip| {
+            // NES20DB step 7e: the CHR-RAM of 270 and 408.
+            if let Some(value) = chip.chr_ram_byte(address) {
+                return value;
+            }
             let rom = memory.rom();
             let data = if rom.chr_rom().is_empty() {
-                rom.prg_rom()
+                chip.prg_407().unwrap_or(rom.prg_rom())
             } else {
                 rom.chr_rom()
             };
@@ -2575,6 +2598,15 @@ impl Mapper for IrqP {
     }
 
     fn cpu_read_override(&mut self, memory: &CartridgeMemory, address: u16) -> Option<Option<u8>> {
+        // NES20DB step 7e: mapper 407 reads its own 2 MiB.
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if let Some(value) = self
+            .one_bus
+            .as_deref()
+            .and_then(|chip| chip.read_407(address))
+        {
+            return Some(value);
+        }
         // NES20DB step 7d: the VT369's GPIO ports clock their devices on a read. The EEPROM's
         // bytes are lent read-only here: a read never brings a clock edge of its own.
         #[cfg(any(feature = "board-256", feature = "board-436"))]
@@ -2628,6 +2660,14 @@ impl Mapper for IrqP {
     }
 
     fn cpu_peek_override(&self, memory: &CartridgeMemory, address: u16) -> Option<Option<u8>> {
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if let Some(value) = self
+            .one_bus
+            .as_deref()
+            .and_then(|chip| chip.read_407(address))
+        {
+            return Some(value);
+        }
         #[cfg(feature = "board-fds")]
         if let Some(adapter) = &self.fds {
             return (address < 0x6000).then(|| adapter.peek(address, OPEN_BUS_40));
@@ -2672,6 +2712,7 @@ impl Mapper for IrqP {
                 | IrqPKind::M355
                 | IrqPKind::M186
                 | IrqPKind::M20
+                | IrqPKind::M407
         ) {
             windows = [super::NO_ROM_WINDOW; 4];
         }

@@ -35,6 +35,7 @@ nesdev wiki "NES 2.0"):
     $26  Subor keyboard   -> subor_keyboard    a PC keyboard of Subor's learning machines
     $27  Subor keyboard + mouse (3x8 bits) -> subor_mouse_3x8
     $28  Subor keyboard + mouse (24 bits)  -> subor_mouse_24
+    $33  ABL Pinball      -> abl_pinball       its own controller, in the pads' place
 
 Every other device is left out: the standard controllers ($01) are the default of an image the
 table does not hold, the VS. System ones ($04, $05, $07) are the cabinet's wiring, which
@@ -72,6 +73,7 @@ DEVICES = {
     39: "subor_mouse_3x8",
     40: "subor_mouse_24",
     47: "city_patrolman",
+    51: "abl_pinball",
     # NintendulatorNRS's own codes past byte 15's six bits (`MapperInterface.h`): the UM6578's
     # PS/2 keyboard and serial mouse ($41) and its PS/2 mouse ($42).
     65: "um6578_keyboard",

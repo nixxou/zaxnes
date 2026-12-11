@@ -2447,16 +2447,26 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   consoles DMA their nametables from. Checked on the owner's MAME dumps: the Lexibook Compact Cyber
   Arcade, Console Colour, Cyber Arcade Pocket (sideways), Retro TV (HiRes), Seal 30-in-1,
   dreamGEAR DGUN-2561 and Jungle's Soft Zone Fusion menus draw.
-- **NS16** Mappers 270, 408 and 419 (NES20DB 7, NintendulatorNRS `mapper270.cpp`, `mapper419.cpp`,
-  `s_ADPCM3Bit.cpp`). 270: the `$412C` outer bank per submapper, the DIP switches read 0, `$4242`
-  stored but its CHR-RAM mode not modelled. 419 (Taikee TK-8007): the wiring of submappers 1-5, the
-  3-bit ADPCM chip (`adpcm3bit.rs`, clock 4.09 MHz as the reference, data nibble on `$410F`, clock on
-  `$4016` D2, READY/ACK on `$410F` D5/D4 and `$4017` D4/D3); its output goes through the board's DAC
-  instead of a channel of its own with the reference's low-pass filter. Six of the seven 419 dumps of
-  the owner's MAME folder reach their games; ABL Pinball needs its expansion controller (NES 2.0
-  device `$33`, plunger on `$4016` D0, NintendulatorNRS `c_e_ablpinball.cpp`), not in Zaxnes, and
-  hangs on a reset of the stack. 408: the kind exists and runs as plain 256, its MMC1/UNROM modes
-  and serial ROM are open.
+- **NS16** Mappers 270, 407, 408 and 419 (NES20DB 7e, NintendulatorNRS `mapper270.cpp`,
+  `mapper407.cpp`, `mapper408.cpp`, `mapper419.cpp`, `s_ADPCM3Bit.cpp`). 270: the `$412C` outer
+  bank per submapper, the DIP switches read 0, `$4242` D0 the 8 KiB of CHR-RAM over the pattern
+  sets 0, `$20` and `$28`. 419 (Taikee TK-8007): the wiring of submappers 1-5, the 3-bit ADPCM
+  chip (`adpcm3bit.rs`, clock 4.09 MHz as the reference, data nibble on `$410F`, clock on `$4016`
+  D2, READY/ACK on `$410F` D5/D4 and `$4017` D4/D3); its output goes through the board's DAC
+  instead of a channel of its own with the reference's low-pass filter. 408 (VT4FFx): `$410B`
+  D5-D4 the MMC1 and UNROM modes, the bank select (`$410F` D5-D7 with a serial ROM, `$4139`
+  otherwise), `$4100` D3 the CHR-RAM, the serial ROM on `$4138`/`$4139` (no dump of the owner's
+  folder has one: the four Go Retro! Portable stay grey, as in NintendulatorNRS). 407 (Win, Lose
+  or Draw): a 2 MiB PRG space whose banks `$80-$87` are RAM written through `$8000-$BFFF`, the
+  patterns read from it. Opcode encryption now follows NintendulatorNRS on every `OneBus` board
+  (submapper 10 and up, the VT32 apart): 407 sub 15 and 408 subs 11/12 need it. ABL Pinball's
+  controller (NES 2.0 expansion device `$33`, `c_e_ablpinball.cpp`) is emulated: the plunger's
+  pulse on `$4016` D0 (drawn 1-20 from the pachinko lever's settings, no slow return as the
+  reference's mouse has), Select on D1, Start and the flippers on `$4017` D0-D2, the nudge on
+  `$410F` D7. With it, the pads of the extended console types 5 and up (the VT famiclones, the
+  UM6578...) answer 0 after their eighth bit, as `StdPort_StdController::Read` does: checked on
+  every VT dump of the owner's folder, only VT03 Sound Test changes (its counter no longer counts
+  a phantom press). Open: Dendy pads answer 0 too there (`REGION_DENDY`), not followed here.
 - **NS15** The `OneBus` PRG banks and IRQ, aligned on NintendulatorNRS (`h_OneBus.cpp`) in NES20DB
   7d, which changes mapper 256 for every console, not just the VT369: `$410B` = 7 masks the bank
   registers with `$FF` (`prgAND`); the code since MAPPERS-P (ab6a49fb, in dev) shifted `$FF` right

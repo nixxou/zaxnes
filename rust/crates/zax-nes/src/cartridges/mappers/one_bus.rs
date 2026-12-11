@@ -174,6 +174,82 @@ impl Vt32 {
     }
 }
 
+/// Mapper 408's VT4FFx board (NintendulatorNRS `mapper408.cpp`, NES20DB step 7e): `$410B` D5
+/// sends the `$8000-$FFFF` writes to an MMC1 serial port (D4 clear) or a UNROM latch (D4 set)
+/// instead of the MMC3 aliases; an optional serial ROM on the GPIO pins `$4138`/`$4139` (the
+/// last 256 bytes of the misc ROM).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Vt4ffx {
+    /// MMC1 mode: the shift register, its count, and the four registers.
+    shift: u8,
+    count: u8,
+    mmc1: [u8; 4],
+    /// The serial ROM: its 256 bytes (none without a misc ROM), the clock, the state (0-7 the
+    /// command's bits, 8 the data), the command, the bit read out and the output line.
+    serial: Vec<u8>,
+    clock: bool,
+    state: u8,
+    command: u8,
+    bit: u16,
+    output: bool,
+}
+
+impl Vt4ffx {
+    /// `setPins`: select resets it; on the clock's rise, eight bits of command, then the data
+    /// of command `$20`, MSB first.
+    fn set_pins(&mut self, select: bool, clock: bool, data: bool) {
+        if select {
+            self.state = 0;
+        } else if !self.clock && clock {
+            if self.state < 8 {
+                self.command = (self.command << 1) | u8::from(data);
+                self.state += 1;
+                if self.state == 8 && self.command != 0x20 {
+                    self.state = 0;
+                } else {
+                    self.bit = 0;
+                }
+            } else {
+                let byte = self
+                    .serial
+                    .get(usize::from(self.bit >> 3))
+                    .copied()
+                    .unwrap_or(0);
+                self.output = (byte >> (7 - (self.bit & 7))) & 1 != 0;
+                self.bit += 1;
+                if self.bit >= 256 * 8 {
+                    self.state = 0;
+                }
+            }
+        }
+        self.clock = clock;
+    }
+
+    fn save(&self, writer: &mut StateWriter) {
+        writer.write_raw(&[self.shift, self.count]);
+        writer.write_raw(&self.mmc1);
+        writer.write_raw(&[self.state, self.command]);
+        writer.write_u16(self.bit);
+        writer.write_bool(self.clock);
+        writer.write_bool(self.output);
+    }
+
+    fn load(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
+        let mut raw = [0; 2];
+        reader.read_into(&mut raw)?;
+        [self.shift, self.count] = raw;
+        self.count = self.count.min(4);
+        reader.read_into(&mut self.mmc1)?;
+        reader.read_into(&mut raw)?;
+        [self.state, self.command] = raw;
+        self.state = self.state.min(8);
+        self.bit = reader.read_u16()?.min(256 * 8);
+        self.clock = reader.read_bool()?;
+        self.output = reader.read_bool()?;
+        Ok(())
+    }
+}
+
 /// The `OneBus` chip's state (`_onebus`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct OneBus {
@@ -218,9 +294,19 @@ pub(crate) struct OneBus {
     ppu_rendering: bool,
     /// Mapper 419's 3-bit ADPCM chip (NES20DB step 7).
     adpcm: Option<Box<Adpcm3Bit>>,
-    /// Mapper 270's `$4242`: D0 maps 8 KiB of CHR-RAM over the `$2007`, background and sprite
-    /// pattern sets (`mapper270.cpp`; the RAM itself is not modelled, NS16).
+    /// Mapper 270's `$4242`: D0 maps the 8 KiB of CHR-RAM over the `$2007`, background and
+    /// sprite pattern sets (`mapper270.cpp`).
     reg_4242: u8,
+    /// Mapper 408's board (NES20DB step 7e).
+    vt4ffx: Option<Box<Vt4ffx>>,
+    /// Mapper 407's 2 MiB of PRG (NintendulatorNRS `mapper407.cpp`, NES20DB step 7e): the
+    /// image's 512 KiB, zeros, then the 512 KiB again; the banks `$80-$87` (its second MiB's
+    /// first 64 KiB) are RAM the game writes through `$8000-$BFFF`, and the patterns are read
+    /// from it too.
+    prg_407: Option<Vec<u8>>,
+    /// The 8 KiB of CHR-RAM of 270 and 408 (`SetCHR_RAM8` over the pattern sets 0, `$20` and
+    /// `$28`), `None` on the other boards.
+    chr_ram: Option<Box<[u8; 0x2000]>>,
     /// The CHR windows and plane mode [`OneBus::chr_windows`] gives, derived after every write.
     pub(crate) windows: [usize; 8],
     pub(crate) planes: Option<u8>,
@@ -284,11 +370,38 @@ impl OneBus {
             ppu_rendering: true,
             adpcm: (mapper == 419).then(Box::default),
             reg_4242: 0,
+            vt4ffx: (mapper == 408).then(|| {
+                // `load`: a serial ROM when the misc ROM's size has bit 8 (its last 256 bytes).
+                let rom = memory.rom();
+                let misc = rom.raw().get(header.announced_size()..).unwrap_or(&[]);
+                let serial = if misc.len() & 0x100 != 0 {
+                    misc[misc.len() - 0x100..].to_vec()
+                } else {
+                    Vec::new()
+                };
+                Box::new(Vt4ffx {
+                    serial,
+                    ..Vt4ffx::default()
+                })
+            }),
+            chr_ram: matches!(mapper, 270 | 408).then(|| Box::new([0; 0x2000])),
+            prg_407: (mapper == 407).then(|| {
+                // `load` and the hard `reset`: a 2 MiB space, the first 512 KiB copied to the
+                // last, the two between zero.
+                let rom = memory.rom().prg_rom();
+                let mut prg = vec![0; 0x20_0000];
+                let first = rom.len().min(0x8_0000);
+                prg[..first].copy_from_slice(&rom[..first]);
+                prg[0x18_0000..0x18_0000 + first].copy_from_slice(&rom[..first]);
+                prg
+            }),
             windows: [0; 8],
             planes: None,
             data_len: {
                 let rom = memory.rom();
-                if rom.chr_rom().is_empty() {
+                if mapper == 407 {
+                    0x20_0000
+                } else if rom.chr_rom().is_empty() {
                     rom.prg_rom().len()
                 } else {
                     rom.chr_rom().len()
@@ -342,6 +455,16 @@ impl OneBus {
             adpcm.reset();
         }
         self.reg_4242 = 0;
+        if let Some(board) = self.vt4ffx.as_deref_mut() {
+            // `mapper408.cpp` `reset`; the MMC1 as `$410B` leaves it.
+            board.shift = 0;
+            board.count = 0;
+            board.mmc1 = [0x0C, 0, 0, 0];
+            board.state = 0;
+            self.cpu[0x0F] = 0xFF;
+            self.cpu[0x38] = 0;
+            self.cpu[0x39] = 0;
+        }
         // The outer registers of 423, 424 and 425 start at 0, 270's `$412C` too.
         match self.mapper {
             270 => self.cpu[0x2C] = 0,
@@ -367,10 +490,11 @@ impl OneBus {
         }
     }
 
-    /// Whether this chip's CPU fetches its opcodes encrypted (submappers 10-15 of 256 and the
-    /// VT369 boards 423-425; NintendulatorNRS keys it on the submapper alone).
+    /// Whether this chip's CPU fetches its opcodes encrypted: submappers 10-15 of every `OneBus`
+    /// board but the VT32's (NintendulatorNRS keys it on the submapper alone, `CPU_OneBus`; 407
+    /// and 408 have such dumps since NES20DB step 7e).
     const fn encrypts(&self) -> bool {
-        matches!(self.mapper, 256 | 423 | 424 | 425) && self.submapper >= 10
+        self.mapper != 296 && self.submapper >= 10
     }
 
     /// A chip register: `$2000`-page below `$100`, `$4100`-page from `$100`.
@@ -568,7 +692,22 @@ impl OneBus {
                 self.write_vt32_rom(address, value);
                 true
             }
+            0x8000..=0xFFFF if self.vt4ffx.is_some() && self.mode_408() != MODE_MMC3 => {
+                self.write_408_rom(address, value);
+                true
+            }
             0x8000..=0xFFFF => {
+                // `mapper407.cpp` `writeRAM`: a bank `$80-$87` in `$8000-$BFFF` is RAM.
+                if let Some(prg) = self.prg_407.as_deref_mut() {
+                    if address < 0xC000 {
+                        let register = self.cpu[if address < 0xA000 { 0x07 } else { 0x08 }];
+                        if register & 0xF8 == 0x80 {
+                            let offset =
+                                (usize::from(register) << 13) | usize::from(address & 0x1FFF);
+                            prg[offset & 0x1F_FFFF] = value;
+                        }
+                    }
+                }
                 let value = if address & 0xE001 == 0x8000 {
                     (value & 0xF8) | mmc3_wiring[usize::from(value & 0x07)]
                 } else {
@@ -691,6 +830,126 @@ impl OneBus {
         }
     }
 
+    /// `$410B` D5-D4, mapper 408's `$8000-$FFFF` mode (`setMode`).
+    fn mode_408(&self) -> u8 {
+        match self.cpu[0x0B] & 0x30 {
+            0x20 => MODE_MMC1,
+            0x30 => MODE_UNROM,
+            _ => MODE_MMC3,
+        }
+    }
+
+    /// Mapper 408's `writeMMC1` and `writeUNROM`: MMC1's registers go to the chip's CHR
+    /// registers, UNROM's latch to its first two PRG registers.
+    fn write_408_rom(&mut self, address: u16, value: u8) {
+        let mode = self.mode_408();
+        let Some(board) = self.vt4ffx.as_deref_mut() else {
+            return;
+        };
+        if mode == MODE_UNROM {
+            self.cpu[0x07] = value << 1;
+            self.cpu[0x08] = (value << 1) | 1;
+            return;
+        }
+        if value & 0x80 != 0 {
+            board.mmc1[0] |= 0x0C;
+            board.shift = 0;
+            board.count = 0;
+        } else {
+            board.shift |= (value & 0x01) << board.count;
+            board.count += 1;
+            if board.count == 5 {
+                board.mmc1[usize::from((address >> 13) & 0x03)] = board.shift;
+                board.shift = 0;
+                board.count = 0;
+            }
+        }
+        let [_, low, high, _] = board.mmc1.map(|value| value << 2);
+        let pages = if board.mmc1[0] & 0x10 != 0 {
+            [low, low | 2, high, high | 1, high | 2, high | 3]
+        } else {
+            let low = low & !7;
+            [low, low | 2, low | 4, low | 5, low | 6, low | 7]
+        };
+        let [r16, r17, r12, r13, r14, r15] = pages;
+        self.ppu[0x16] = r16;
+        self.ppu[0x17] = r17;
+        self.ppu[0x12] = r12;
+        self.ppu[0x13] = r13;
+        self.ppu[0x14] = r14;
+        self.ppu[0x15] = r15;
+    }
+
+    /// Mapper 408's bank select (`sync`): `$410F` D5-D7 with a serial ROM, else GPIO bits of
+    /// `$4139` (D3 and D2 on submappers 12 and 14, D1 otherwise).
+    fn bank_select_408(&self) -> u8 {
+        let c = &self.cpu;
+        if self
+            .vt4ffx
+            .as_deref()
+            .is_some_and(|board| !board.serial.is_empty())
+        {
+            c[0x0F] >> 5
+        } else if matches!(self.submapper, 12 | 14) {
+            u8::from(c[0x39] & 0x08 != 0) | (u8::from(c[0x39] & 0x04 != 0) << 1)
+        } else {
+            u8::from(c[0x39] & 0x02 != 0)
+        }
+    }
+
+    /// Mapper 407's 2 MiB of PRG, which its patterns come from too.
+    pub(crate) fn prg_407(&self) -> Option<&[u8]> {
+        self.prg_407.as_deref()
+    }
+
+    /// A CPU read of mapper 407: `$6000-$7FFF` open bus (`SetPRG_OB4`), `$8000-$FFFF` its
+    /// 2 MiB through the chip's banks; `None` elsewhere and on the other boards.
+    #[allow(clippy::option_option)] // `cpu_read_override`'s own answer: open bus is `Some(None)`.
+    pub(crate) fn read_407(&self, address: u16) -> Option<Option<u8>> {
+        let prg = self.prg_407.as_deref()?;
+        match address {
+            0x6000..=0x7FFF => Some(None),
+            0x8000..=0xFFFF => {
+                let bank = usize::from(self.prg_banks()[usize::from((address >> 13) & 0x03)]);
+                let offset = (bank << 13) | usize::from(address & 0x1FFF);
+                Some(Some(prg[offset % prg.len()]))
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether 8 KiB of CHR-RAM replace the pattern sets 0, `$20` and `$28` (270's `$4242` D0,
+    /// 408's `$4100` D3).
+    fn chr_ram_on(&self) -> bool {
+        self.chr_ram.is_some()
+            && match self.mapper {
+                270 => self.reg_4242 & 0x01 != 0,
+                _ => self.cpu[0x00] & 0x08 != 0,
+            }
+    }
+
+    /// A pattern byte from the CHR-RAM, when it is mapped at `address` of the VT PPU's 64 KiB
+    /// pattern space (sets 0, 4 and 5 of 8 KiB).
+    pub(crate) fn chr_ram_byte(&self, address: u16) -> Option<u8> {
+        if !self.chr_ram_on() || !matches!(address >> 13, 0 | 4 | 5) {
+            return None;
+        }
+        self.chr_ram
+            .as_deref()
+            .map(|ram| ram[usize::from(address & 0x1FFF)])
+    }
+
+    /// A `$2007` write to the patterns: into the CHR-RAM when it is mapped; whether it took it.
+    pub(crate) fn write_chr_ram(&mut self, address: u16, value: u8) -> bool {
+        if !self.chr_ram_on() {
+            return false;
+        }
+        if let Some(ram) = self.chr_ram.as_deref_mut() {
+            ram[usize::from(address & 0x1FFF)] = value;
+        }
+        true
+    }
+
     /// `$411D` D0-D1, the VT32's `$8000-$FFFF` mode.
     fn vt32_mode(&self) -> u8 {
         self.cpu[0x1D] & 0x03
@@ -788,6 +1047,19 @@ impl OneBus {
     /// `extcl_cpu_wr_mem_OneBus`'s `$4100-$41FF`.
     fn write_cpu(&mut self, address: u16, value: u8) {
         self.cpu[usize::from(address & 0xFF)] = value;
+        if let Some(board) = self.vt4ffx.as_deref_mut() {
+            match address & 0x01FF {
+                0x10B => {
+                    board.shift = 0;
+                    board.count = 0;
+                    board.mmc1[0] = 0x0C;
+                }
+                0x139 if !board.serial.is_empty() => {
+                    board.set_pins(value & 0x04 != 0, value & 0x02 != 0, value & 0x08 != 0);
+                }
+                _ => {}
+            }
+        }
         if self.vt32.is_some() {
             self.write_vt32_register(address, value);
         }
@@ -906,6 +1178,18 @@ impl OneBus {
                 );
             }
         }
+        // `mapper408.cpp` `read4`: `$4139` the GPIO data, D3 the serial ROM's output while
+        // `$4138` makes it an input.
+        if let Some(board) = self.vt4ffx.as_deref() {
+            if !board.serial.is_empty() && address & 0x0FFF == 0x139 {
+                let value = self.cpu[0x39] & !0x01;
+                return Some(if self.cpu[0x38] & 0x08 == 0 {
+                    (value & !0x08) | if board.output { 0x08 } else { 0 }
+                } else {
+                    value
+                });
+            }
+        }
         // `mapper423.cpp`'s `interceptGPIORead`, for the DGUN-2561.
         if self.mapper == 423 && address & 0x0FFF == 0x153 {
             return Some(0x80);
@@ -1015,16 +1299,19 @@ impl OneBus {
 
     /// `mirroring_fix_OneBus_base`.
     pub(crate) fn mirroring(&self) -> NametableMirroring {
-        if let Some(vt32) = self.vt32.as_deref() {
-            if self.vt32_mode() == MODE_MMC1 {
-                // `MMC1::syncMirror`.
-                return match vt32.mmc1[0] & 0x03 {
-                    0 => NametableMirroring::SingleScreenA,
-                    1 => NametableMirroring::SingleScreenB,
-                    2 => NametableMirroring::Vertical,
-                    _ => NametableMirroring::Horizontal,
-                };
-            }
+        let mmc1 = match (self.vt32.as_deref(), self.vt4ffx.as_deref()) {
+            (Some(vt32), _) if self.vt32_mode() == MODE_MMC1 => Some(vt32.mmc1[0]),
+            (_, Some(board)) if self.mode_408() == MODE_MMC1 => Some(board.mmc1[0]),
+            _ => None,
+        };
+        if let Some(control) = mmc1 {
+            // `MMC1::syncMirror`.
+            return match control & 0x03 {
+                0 => NametableMirroring::SingleScreenA,
+                1 => NametableMirroring::SingleScreenB,
+                2 => NametableMirroring::Vertical,
+                _ => NametableMirroring::Horizontal,
+            };
         }
         if self.cpu[0x06] & 0x01 != 0 {
             NametableMirroring::Horizontal
@@ -1039,6 +1326,16 @@ impl OneBus {
         let c = &self.cpu;
         if matches!(self.mapper, 256 | 419 | 426 | 427) {
             return (0x0FFF, 0, 0x7FFF, 0);
+        }
+        if self.mapper == 408 {
+            // `mapper408.cpp` `sync`: the bank select, 2 MiB of PRG and 16 MiB of CHR apart.
+            let select = self.bank_select_408();
+            return (
+                0x07FF,
+                (u16::from(select) << 11) & 0xF800,
+                0x3FFF,
+                (u32::from(select) << 14) & 0x1_C000,
+            );
         }
         if self.mapper == 270 {
             // NintendulatorNRS `mapper270.cpp` `sync`: `$412C` picks the 2 MiB half and quarter,
@@ -1127,22 +1424,32 @@ impl OneBus {
             outer_block
                 | (((block | (u16::from(value) & inner)).wrapping_add(relative)) & outer_mask)
         };
-        if let Some(vt32) = self.vt32.as_deref() {
+        let pair = if let Some(vt32) = self.vt32.as_deref() {
             // `syncPRG16`: MMC1's or UNROM's 16 KiB banks, as two 8 KiB halves each.
-            let pair = match self.vt32_mode() {
+            match self.vt32_mode() {
                 MODE_MMC1 => Some(vt32.mmc1_prg()),
                 MODE_UNROM => Some([vt32.latch, 0xFF]),
                 _ => None,
-            };
-            if let Some([low, high]) = pair {
-                let half = |bank: u8, odd: u8| bank.wrapping_shl(1) | odd;
-                return [
-                    bank(half(low, 0)),
-                    bank(half(low, 1)),
-                    bank(half(high, 0)),
-                    bank(half(high, 1)),
-                ];
             }
+        } else if let Some(board) = self.vt4ffx.as_deref() {
+            // `mapper408.cpp`: MMC1's 16 KiB banks, its register 3 whole.
+            let bank = board.mmc1[3];
+            (self.mode_408() == MODE_MMC1).then(|| match (board.mmc1[0] >> 2) & 0x03 {
+                0 | 1 => [bank & !1, bank | 1],
+                2 => [0, bank],
+                _ => [bank, 0xFF],
+            })
+        } else {
+            None
+        };
+        if let Some([low, high]) = pair {
+            let half = |bank: u8, odd: u8| bank.wrapping_shl(1) | odd;
+            return [
+                bank(half(low, 0)),
+                bank(half(low, 1)),
+                bank(half(high, 0)),
+                bank(half(high, 1)),
+            ];
         }
         let third = if c[0x0B] & 0x40 != 0 { c[0x09] } else { 0xFE };
         let mut banks = [bank(c[0x07]), bank(c[0x08]), bank(third), bank(0xFF)];
@@ -1262,6 +1569,16 @@ impl OneBus {
         if self.mapper == 270 {
             writer.write_u8(self.reg_4242);
         }
+        if let Some(board) = self.vt4ffx.as_deref() {
+            board.save(writer);
+        }
+        if let Some(ram) = self.chr_ram.as_deref() {
+            writer.write_raw(ram);
+        }
+        if let Some(prg) = self.prg_407.as_deref() {
+            // The banks `$80-$87`: the one part the game writes.
+            writer.write_raw(&prg[0x10_0000..0x11_0000]);
+        }
     }
 
     pub(crate) fn load_state(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
@@ -1302,6 +1619,15 @@ impl OneBus {
         }
         if self.mapper == 270 {
             self.reg_4242 = reader.read_u8()?;
+        }
+        if let Some(board) = self.vt4ffx.as_deref_mut() {
+            board.load(reader)?;
+        }
+        if let Some(ram) = self.chr_ram.as_deref_mut() {
+            reader.read_into(ram)?;
+        }
+        if let Some(prg) = self.prg_407.as_deref_mut() {
+            reader.read_into(&mut prg[0x10_0000..0x11_0000])?;
         }
         self.dac = None;
         Ok(())

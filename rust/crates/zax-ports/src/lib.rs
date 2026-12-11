@@ -331,6 +331,9 @@ pub fn resolve(inputs: &PortInputs) -> PortPlan {
             | Expansion::RobBlock
             | Expansion::KonamiHyperShot
             | Expansion::Pachinko
+            // ABL Pinball's controller takes the pads' place on the expansion port; the ports
+            // keep their controllers, which it reads.
+            | Expansion::AblPinball
             | Expansion::ExcitingBoxing
             | Expansion::JissenMahjong
             | Expansion::PartyTap

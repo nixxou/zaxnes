@@ -331,6 +331,24 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                 .is_some_and(|crc| zax_gamedb::expansion(crc) == Expansion::Pachinko)
     }
 
+    /// Whether the game in play is ABL Pinball, made for its own controller (NES20DB step 7e):
+    /// its buttons are player one's pad, its plunger the pachinko lever's settings.
+    #[must_use]
+    pub fn expects_abl_pinball(&self) -> bool {
+        self.session.is_some()
+            && self
+                .game_ports
+                .crc
+                .is_some_and(|crc| zax_gamedb::expansion(crc) == Expansion::AblPinball)
+    }
+
+    /// Whether the game in play has a lever the pachinko's settings pull: the pachinko
+    /// controller's, or ABL Pinball's plunger.
+    #[must_use]
+    pub fn expects_lever(&self) -> bool {
+        self.expects_pachinko() || self.expects_abl_pinball()
+    }
+
     /// Whether the game in play is one the game database names a Konami Hyper Shot for.
     #[must_use]
     pub fn expects_konami_hyper_shot(&self) -> bool {

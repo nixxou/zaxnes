@@ -1048,6 +1048,8 @@ impl Running {
             self.host.expects_konami_hyper_shot() && self.source.bindings().konami_hyper_shot();
         // The pachinko controller of the games made for it, unless the player keeps the pads.
         let pachinko = self.host.expects_pachinko() && !self.source.bindings().pachinko().off;
+        // NES20DB step 7e: ABL Pinball's controller, its plunger pulled as the pachinko lever.
+        let abl_pinball = self.host.expects_abl_pinball() && !self.source.bindings().pachinko().off;
         // The box of buttons of the games made for one (Party Tap, Exciting Boxing, mahjong).
         let button_box = self.host.expected_button_box();
         // The Oeka Kids tablet of the games made for it: its pen is the pointer.
@@ -1073,6 +1075,9 @@ impl Running {
                 if !pachinko {
                     ports.set_pachinko(None);
                 }
+                if !abl_pinball {
+                    ports.set_abl_pinball(None);
+                }
                 if button_box.is_none() {
                     ports.set_button_box(None);
                 }
@@ -1089,6 +1094,7 @@ impl Running {
             && !um6578_mouse
             && !runner
             && !pachinko
+            && !abl_pinball
             && button_box.is_none()
         {
             if let Some(ports) = self
@@ -1153,6 +1159,13 @@ impl Running {
                 &frame,
             ))
         });
+        let abl_plunger = abl_pinball.then(|| {
+            zax_nes::input::abl_plunger_of(crate::input::accessory_input::pachinko_pull(
+                bindings,
+                &mut self.host.zapper_aimer,
+                &frame,
+            ))
+        });
         let box_buttons = button_box.map(|device| {
             let held = self.host.zapper_aimer.box_buttons(
                 bindings.zapper(ZapperSlot::ButtonBoxes),
@@ -1178,6 +1191,14 @@ impl Running {
                 .and_then(|session| session.core_mut().input_ports_mut()),
         ) {
             ports.set_pachinko(Some(lever));
+        }
+        if let (Some(plunger), Some(ports)) = (
+            abl_plunger,
+            session
+                .as_deref_mut()
+                .and_then(|session| session.core_mut().input_ports_mut()),
+        ) {
+            ports.set_abl_pinball(Some(plunger));
         }
         if let (Some(buttons), Some(ports)) = (
             runner_buttons,
@@ -1280,7 +1301,7 @@ impl Running {
         let zapper_ports = self.host.zapper_ports();
         self.source.zapper_ports = zapper_ports;
         self.source.microphone_game = self.host.microphone_game();
-        self.source.pachinko_game = self.host.expects_pachinko();
+        self.source.pachinko_game = self.host.expects_lever();
         self.source.paddle_game = self.host.has_paddle();
         let multitap = self.follow_four_players();
         // P4: the console interface's menu button (Guide, Android's Back) is the pads' Hotkey

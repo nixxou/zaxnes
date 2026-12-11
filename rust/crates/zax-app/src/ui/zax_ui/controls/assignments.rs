@@ -207,7 +207,7 @@ fn game_context(frame: &mut UiFrame<'_>) -> GameContext {
         zapper_ports,
         accessories: GameAccessories {
             microphone: host.microphone_game(),
-            pachinko: host.expects_pachinko(),
+            pachinko: host.expects_lever(),
             paddle: host.has_paddle(),
         },
         konami_hyper_shot: host.expects_konami_hyper_shot(),
@@ -279,6 +279,7 @@ fn game_context(frame: &mut UiFrame<'_>) -> GameContext {
         typing: host.keyboard_typing(),
         moguraa: host.expects_moguraa(),
         city_patrolman: host.expects_city_patrolman(),
+        abl_pinball: host.expects_abl_pinball(),
         other_mouse: if host.um6578_ps2().is_some() {
             Some(assignment_view::OtherMouse::Ps2)
         } else if host.subor_mouse().is_some() {
@@ -2142,6 +2143,12 @@ pub(crate) fn draw_console(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
                 {
                     strings::get("assign.console.tablet")
                 }
+                // NES20DB step 7e: ABL Pinball's controller, in the pachinko's tab.
+                assignment_view::ConsoleGroup::Accessory(ZapperSlot::Paddle)
+                    if game.abl_pinball =>
+                {
+                    strings::get("assign.console.abl_pinball")
+                }
                 assignment_view::ConsoleGroup::Accessory(ZapperSlot::Paddle)
                     if game.accessories.pachinko && !game.accessories.paddle =>
                 {
@@ -2480,6 +2487,62 @@ fn console_picture(group: ConsoleGroup, game: &GameContext) -> Option<(Vec<Spot>
                 (true, true) => draw_family_trainer_b,
             };
             (spots, body)
+        }
+        ConsoleGroup::Accessory(ZapperSlot::Paddle) if game.abl_pinball => {
+            let spot =
+                |part, key: &str, at, shape, left| part_spot(part, text(key), at, shape, left);
+            let spots = vec![
+                spot(
+                    Part::FlipperLeft,
+                    "assign.abl.left",
+                    [-170.0, 0.0],
+                    Shape::Circle(22.0),
+                    true,
+                ),
+                spot(
+                    Part::FlipperRight,
+                    "assign.abl.right",
+                    [170.0, 0.0],
+                    Shape::Circle(22.0),
+                    false,
+                ),
+                spot(
+                    Part::Nudge,
+                    "assign.abl.nudge",
+                    [0.0, -55.0],
+                    Shape::Circle(16.0),
+                    true,
+                ),
+                spot(
+                    Part::AblSelect,
+                    "assign.abl.select",
+                    [-40.0, 40.0],
+                    Shape::Circle(10.0),
+                    true,
+                ),
+                spot(
+                    Part::AblStart,
+                    "assign.abl.start",
+                    [40.0, 40.0],
+                    Shape::Circle(10.0),
+                    false,
+                ),
+                spot(
+                    Part::Lever,
+                    "assign.abl.plunger",
+                    [110.0, 55.0],
+                    Shape::Circle(16.0),
+                    false,
+                ),
+                spot(
+                    Part::LeverFull,
+                    "assign.abl.plunger_full",
+                    [150.0, 70.0],
+                    Shape::Circle(10.0),
+                    false,
+                ),
+            ];
+            (spots, draw_abl_pinball_body)
         }
         ConsoleGroup::Accessory(ZapperSlot::Paddle)
             if game.accessories.pachinko && !game.accessories.paddle =>
@@ -3032,6 +3095,20 @@ fn draw_pachinko_body(p: &Pen<'_, '_>) {
     p.line([80.0, 0.0], [120.0, 40.0], MAT_WHITE, 6.0);
 }
 
+/// ABL Pinball's controller: a long box with a flipper button at each end, the nudge between,
+/// Select and Start, and the plunger's knob at the right (`NintendulatorNRS`'s six inputs).
+fn draw_abl_pinball_body(p: &Pen<'_, '_>) {
+    p.body([-200.0, -80.0], [200.0, 85.0], NES_DARK, 14.0);
+    p.text([-190.0, -75.0], MAT_WHITE, "ABL Pinball");
+    p.disc([-170.0, 0.0], 24.0, PAD_RED);
+    p.disc([170.0, 0.0], 24.0, PAD_RED);
+    p.disc([0.0, -55.0], 18.0, NES_GREY);
+    p.disc([-40.0, 40.0], 11.0, NES_GREY);
+    p.disc([40.0, 40.0], 11.0, NES_GREY);
+    p.line([110.0, 55.0], [150.0, 70.0], MAT_WHITE, 6.0);
+    p.disc([150.0, 70.0], 11.0, NES_GREY);
+}
+
 fn draw_tablet_body(p: &Pen<'_, '_>) {
     p.body([-180.0, -110.0], [180.0, 110.0], NES_GREY, 10.0);
     p.body([-150.0, -85.0], [150.0, 85.0], MAT_WHITE, 4.0);
@@ -3272,6 +3349,15 @@ fn gallery_device(rank: u8) -> Option<(GameContext, ConsoleGroup)> {
                 ..game
             },
             ConsoleGroup::Keyboard,
+        ),
+        // NES20DB step 7e: ABL Pinball's controller, in the pachinko's tab.
+        25 => (
+            GameContext {
+                abl_pinball: true,
+                accessories: accessories(false, true, false),
+                ..game
+            },
+            ConsoleGroup::Accessory(ZapperSlot::Paddle),
         ),
         _ => return None,
     })

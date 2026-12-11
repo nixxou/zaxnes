@@ -278,6 +278,7 @@ fn expansions(source: &Path, table: &str, code: &mut String) -> std::io::Result<
             "subor_mouse_3x8" => "SuborMouse3x8",
             "subor_mouse_24" => "SuborMouse24",
             "city_patrolman" => "CityPatrolman",
+            "abl_pinball" => "AblPinball",
             "um6578_keyboard" => "Um6578Keyboard",
             "um6578_mouse" => "Um6578Mouse",
             other => {

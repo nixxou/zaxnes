@@ -158,6 +158,23 @@ pub const TURBO_FILE_BYTES: usize = 0x2000;
 /// How far the pachinko controller's lever goes (MesenCE and MAME: 0 to 99).
 pub const PACHINKO_LEVER_MAX: u8 = 0x63;
 
+/// How far ABL Pinball's plunger goes back (`NintendulatorNRS` `c_e_ablpinball.cpp`: 1 to 20).
+pub const ABL_PLUNGER_MAX: u8 = 20;
+
+/// ABL Pinball's plunger for a draw of `pull`, 0 (at rest) to 1 (all the way): 1 to
+/// [`ABL_PLUNGER_MAX`].
+#[must_use]
+pub fn abl_plunger_of(pull: f32) -> u8 {
+    let pull = if pull.is_finite() {
+        pull.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // 0 to 19
+    let drawn = (pull * f32::from(ABL_PLUNGER_MAX - 1)).round() as u8;
+    1 + drawn
+}
+
 /// The Super NES mouse's counts at its two higher sensitivities, by count 0 to 7 (MesenCE,
 /// `SnesMouse.h`).
 const MOUSE_SENSITIVITY: [[u8; 8]; 2] = [[0, 1, 2, 3, 8, 10, 12, 21], [0, 1, 4, 9, 12, 20, 24, 28]];
@@ -216,6 +233,19 @@ pub struct InputPorts {
     pachinko: Option<u8>,
     /// What the pachinko controller's register still holds, latched by the strobe.
     pachinko_shift: u32,
+    /// ABL Pinball's controller (NES 2.0 expansion device `$33`, `NintendulatorNRS`
+    /// `c_e_ablpinball.cpp`) on the expansion port of its VT03 console, with how far its plunger
+    /// is drawn, 1 to [`ABL_PLUNGER_MAX`], and the count of its plunger's pulse; `None` when it
+    /// is not plugged. It takes the pads' place: `$4016` D0 is the plunger's pulse (low for as
+    /// many reads as the plunger is drawn, then high once), D1 Select; `$4017` D0 Start, D1 the
+    /// left flipper, D2 the right one; the nudge is the chip's IOP3 (`$410F` D7). Its buttons
+    /// are player one's pad (the flippers Left or B and Right or A, the nudge Up or Down). Live
+    /// input given by the host each frame, outside the savestate.
+    abl_pinball: Option<(u8, i16)>,
+    /// What a pad answers after its eighth bit: 1 on an official controller, 0 on the pads of
+    /// the famiclones of NES 2.0 extended console types 5 and up (`NintendulatorNRS`
+    /// `StdPort_StdController::Read`, `ConsoleType >= 5`). Configuration set with the cartridge.
+    ninth_bit: u8,
     /// The box of buttons on the expansion port and the buttons held ([`ButtonBox`]), what its
     /// register holds and how many times it was read since the strobe. Live input given by the
     /// host each frame, outside the savestate.
@@ -323,6 +353,8 @@ impl InputPorts {
             konami_hyper_shot: None,
             pachinko: None,
             pachinko_shift: 0,
+            abl_pinball: None,
+            ninth_bit: 1,
             button_box: None,
             tablet: None,
             turbo_file: None,
@@ -449,6 +481,62 @@ impl InputPorts {
         let bit = u8::from(self.pachinko_shift & 1 != 0) << 1;
         self.pachinko_shift = (self.pachinko_shift >> 1) | 0x8000_0000;
         bit
+    }
+
+    /// Plugs ABL Pinball's controller with its plunger drawn `plunger` (clamped to 1 to
+    /// [`ABL_PLUNGER_MAX`]), or takes it away ([`Self::abl_pinball`]).
+    pub fn set_abl_pinball(&mut self, plunger: Option<u8>) {
+        self.abl_pinball = plunger.map(|plunger| {
+            let count = self.abl_pinball.map_or(-1, |(_, count)| count);
+            (plunger.clamp(1, ABL_PLUNGER_MAX), count)
+        });
+    }
+
+    /// ABL Pinball's plunger, `None` when its controller is not plugged.
+    #[must_use]
+    pub fn abl_pinball(&self) -> Option<u8> {
+        self.abl_pinball.map(|(plunger, _)| plunger)
+    }
+
+    /// ABL Pinball's buttons in `NintendulatorNRS`'s order (D0 Start, D1 the left flipper, D2 the
+    /// right one, D3 the nudge, D4 Select), from player one's pad.
+    fn abl_buttons(&self) -> u8 {
+        let pad = self.port_byte(0);
+        let held = |mask: u8| pad & mask != 0;
+        u8::from(held(0x08))
+            | u8::from(held(0x40 | 0x02)) << 1
+            | u8::from(held(0x80 | 0x01)) << 2
+            | u8::from(held(0x10 | 0x20)) << 3
+            | u8::from(held(0x04)) << 4
+    }
+
+    /// Whether ABL Pinball's nudge is held: the chip's IOP3, `$410F` D7.
+    #[must_use]
+    pub fn abl_nudge(&self) -> bool {
+        self.abl_pinball.is_some() && self.abl_buttons() & 0x08 != 0
+    }
+
+    /// ABL Pinball's bits on a read of `port` (`Read1`, `Read2`).
+    fn abl_bits(&mut self, port: usize) -> u8 {
+        let buttons = self.abl_buttons();
+        let Some((plunger, count)) = self.abl_pinball.as_mut() else {
+            return 0;
+        };
+        if port == 1 {
+            return buttons & 0x07;
+        }
+        let pulse = u8::from(*count < 0 || *count >= i16::from(*plunger));
+        *count += 1;
+        if *count >= i16::from(*plunger) {
+            *count = -1;
+        }
+        pulse | ((buttons >> 3) & 0x02)
+    }
+
+    /// Whether the pads are a famiclone's, answering 0 after their eighth bit (see
+    /// [`Self::ninth_bit`]).
+    pub fn set_clone_pads(&mut self, clone: bool) {
+        self.ninth_bit = u8::from(!clone);
     }
 
     /// Plugs ASCII's Turbo File with the content `data` (its 8 KiB, shorter data padded with
@@ -1264,8 +1352,8 @@ impl InputPorts {
                 }
                 Multitap::Famicom => 0x03,
                 // The ninth read and the ones after it return 1 on an official controller
-                // (REQ-CORE-022, notes).
-                _ => 1,
+                // (REQ-CORE-022, notes), 0 on a VT famiclone's ([`Self::ninth_bit`]).
+                _ => self.ninth_bit,
             }
         } else {
             let mut bit = self.shift[port] & 0x01;
@@ -1311,6 +1399,12 @@ impl InputPorts {
         };
         // The pachinko controller, on D1 of `$4016`.
         let pachinko = if port == 0 { self.pachinko_bit() } else { 0 };
+        // ABL Pinball's controller, in the pads' place.
+        let (bit, pachinko) = if self.abl_pinball.is_some() {
+            (0, pachinko | self.abl_bits(port))
+        } else {
+            (bit, pachinko)
+        };
         // Lot KEYBOARDS: Subor's mouse in place of the first pad.
         let bit = match (port, self.subor_mouse.as_deref_mut()) {
             (0, Some(mouse)) => mouse.read(),

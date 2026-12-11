@@ -65,12 +65,15 @@ const ZAPPER_RELEASED: u8 = 0x10;
 const ZAPPER_PRESSED: u8 = 0x00;
 const DEVICE_ANALOG: c_uint = 5;
 const ANALOG_RIGHT: c_uint = 1;
+/// `RETRO_DEVICE_INDEX_ANALOG_BUTTON`: the analog value of a pad's button.
+const ANALOG_BUTTON: c_uint = 2;
 /// The `RetroPad`'s west and north buttons, and its shoulders.
 const JOYPAD_Y: c_uint = 1;
 const JOYPAD_X: c_uint = 9;
 const JOYPAD_L: c_uint = 10;
 const JOYPAD_R: c_uint = 11;
 const JOYPAD_L2: c_uint = 12;
+const JOYPAD_R2: c_uint = 13;
 const JOYPAD_L3: c_uint = 14;
 const JOYPAD_R3: c_uint = 15;
 /// `RETRO_DEVICE_KEYBOARD`, read for the VS. System cabinet.
@@ -1237,6 +1240,27 @@ fn feed_cabinet(frontend: &Frontend, core: &mut Core) {
     );
 }
 
+/// NES20DB step 7e: ABL Pinball's plunger, drawn by pad 1's R2 (as deep as it is pressed where
+/// the frontend gives its depth). Nothing for another game.
+fn feed_abl_pinball(frontend: &Frontend, core: &mut Core) {
+    if !core.has_abl_pinball() {
+        return;
+    }
+    let depth = f32::from(pressed(
+        frontend,
+        0,
+        DEVICE_ANALOG,
+        ANALOG_BUTTON,
+        JOYPAD_R2,
+    )) / 32767.0;
+    let full = pressed(frontend, 0, DEVICE_JOYPAD, 0, JOYPAD_R2) != 0;
+    core.set_abl_plunger(if depth > 0.0 {
+        depth
+    } else {
+        f32::from(u8::from(full))
+    });
+}
+
 /// The camera controls of pad 1, applied to the 3D for one frame of `seconds`.
 fn steer(frontend: &Frontend, core: &mut Core, seconds: f32) {
     let axis = |id| f32::from(pressed(frontend, 0, DEVICE_ANALOG, ANALOG_RIGHT, id)) / 32768.0;
@@ -1372,6 +1396,7 @@ pub extern "C" fn retro_run() {
         let mut word = input_word(&frontend);
         aim_zappers(&frontend, core, &mut word);
         feed_cabinet(&frontend, core);
+        feed_abl_pinball(&frontend, core);
         follow_hd_pack(core);
         core.run(word);
         #[allow(clippy::cast_possible_truncation)] // A frame's length.

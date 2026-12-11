@@ -176,6 +176,10 @@ pub enum Expansion {
     /// Lot UM6578: City Patrolman's gun (`$2F`), on the expansion port; its aim and trigger are
     /// a Zapper's on port 2 for the host.
     CityPatrolman,
+    /// NES20DB step 7e: ABL Pinball's controller (`$33`), on the expansion port of its VT03
+    /// console: two flippers, a nudge, Start, Select and a plunger, in the pads' place
+    /// (`NintendulatorNRS` `c_e_ablpinball.cpp`).
+    AblPinball,
     /// Lot UM6578: the UM6578's PS/2 keyboard and serial mouse (NintendulatorNRS `$41`).
     Um6578Keyboard,
     /// Lot UM6578: the UM6578's PS/2 mouse (NintendulatorNRS `$42`).
