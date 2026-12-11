@@ -59,6 +59,8 @@ use super::IremLrog017;
 use super::Jv001;
 #[cfg(feature = "board-latch-multi")]
 use super::LatchMulti;
+#[cfg(feature = "board-nrs-latch")]
+use super::NrsLatch;
 #[cfg(feature = "board-218")]
 use super::MagicFloor;
 use super::Mapper;
@@ -262,6 +264,9 @@ pub enum DecodeBoard {
     /// Lot MAPPERS-N's discrete multicarts ([`LatchMulti`]).
     #[cfg(feature = "board-latch-multi")]
     LatchMulti(LatchMulti),
+    /// Lot NES20DB step 8's NintendulatorNRS `Latch` multicarts ([`NrsLatch`]).
+    #[cfg(feature = "board-nrs-latch")]
+    NrsLatch(NrsLatch),
     /// Lot MAPPERS-N's Kaiser boards with 2 KiB PRG pages ([`FineRom`]).
     #[cfg(feature = "board-fine-rom")]
     FineRom(FineRom),
@@ -334,6 +339,8 @@ macro_rules! inner {
             DecodeBoard::G0151($b) => $body,
             #[cfg(feature = "board-latch-multi")]
             DecodeBoard::LatchMulti($b) => $body,
+            #[cfg(feature = "board-nrs-latch")]
+            DecodeBoard::NrsLatch($b) => $body,
             #[cfg(feature = "board-fine-rom")]
             DecodeBoard::FineRom($b) => $body,
             #[cfg(feature = "board-mmc1-outer")]
@@ -439,6 +446,7 @@ impl Mapper for DecodeBoard {
         feature = "board-164",
         feature = "board-178",
         feature = "board-latch-multi",
+        feature = "board-nrs-latch",
         feature = "board-mmc1-outer",
         feature = "board-multi-p",
         feature = "board-323"
@@ -467,6 +475,7 @@ impl Mapper for DecodeBoard {
     #[cfg(any(
         feature = "board-111",
         feature = "board-latch-multi",
+        feature = "board-nrs-latch",
         feature = "board-mmc1-outer",
         feature = "board-multi-p",
         feature = "board-fine-rom",
@@ -507,6 +516,7 @@ impl Mapper for DecodeBoard {
         feature = "board-misc-n",
         feature = "board-246",
         feature = "board-latch-multi",
+        feature = "board-nrs-latch",
         feature = "board-mmc1-outer",
         feature = "board-multi-p"
     ))]
@@ -538,6 +548,7 @@ impl Mapper for DecodeBoard {
     #[cfg(any(
         feature = "board-246",
         feature = "board-latch-multi",
+        feature = "board-nrs-latch",
         feature = "board-mmc1-outer",
         feature = "board-multi-p",
         feature = "board-fine-rom",
@@ -588,6 +599,7 @@ impl Mapper for DecodeBoard {
         feature = "board-246",
         feature = "board-jv001",
         feature = "board-latch-multi",
+        feature = "board-nrs-latch",
         feature = "board-mmc1-outer",
         feature = "board-multi-p",
         feature = "board-sachen-8reg",

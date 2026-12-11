@@ -149,6 +149,8 @@ use super::mappers::{JalecoJf13, JalecoJf17};
 use super::mappers::{LatchBoard, SingleLatch};
 #[cfg(feature = "board-latch-multi")]
 use super::mappers::{LatchKind, LatchMulti};
+#[cfg(feature = "board-nrs-latch")]
+use super::mappers::NrsLatch;
 #[cfg(feature = "board-misc-n")]
 use super::mappers::{MiscKind, MiscN};
 #[cfg(feature = "board-mmc1-outer")]
@@ -606,6 +608,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     237,
     #[cfg(feature = "board-238")]
     238,
+    #[cfg(feature = "board-239")]
+    239,
     #[cfg(feature = "board-240")]
     240,
     #[cfg(feature = "board-241")]
@@ -672,6 +676,10 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     272,
     #[cfg(feature = "board-274")]
     274,
+    #[cfg(feature = "board-277")]
+    277,
+    #[cfg(feature = "board-280")]
+    280,
     #[cfg(feature = "board-281")]
     281,
     #[cfg(feature = "board-282")]
@@ -698,6 +706,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     291,
     #[cfg(feature = "board-292")]
     292,
+    #[cfg(feature = "board-294")]
+    294,
     #[cfg(feature = "board-295")]
     295,
     #[cfg(feature = "board-296")]
@@ -820,6 +830,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     361,
     #[cfg(feature = "board-362")]
     362,
+    #[cfg(feature = "board-363")]
+    363,
     #[cfg(feature = "board-366")]
     366,
     #[cfg(feature = "board-368")]
@@ -836,6 +848,10 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     375,
     #[cfg(feature = "board-377")]
     377,
+    #[cfg(feature = "board-378")]
+    378,
+    #[cfg(feature = "board-379")]
+    379,
     #[cfg(feature = "board-380")]
     380,
     #[cfg(feature = "board-381")]
@@ -874,6 +890,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     400,
     #[cfg(feature = "board-401")]
     401,
+    #[cfg(feature = "board-402")]
+    402,
     #[cfg(feature = "board-403")]
     403,
     #[cfg(feature = "board-404")]
@@ -936,22 +954,30 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     433,
     #[cfg(feature = "board-434")]
     434,
+    #[cfg(feature = "board-435")]
+    435,
     #[cfg(feature = "board-436")]
     436,
     #[cfg(feature = "board-437")]
     437,
     #[cfg(feature = "board-438")]
     438,
+    #[cfg(feature = "board-439")]
+    439,
     #[cfg(feature = "board-442")]
     442,
     #[cfg(feature = "board-446")]
     446,
     #[cfg(feature = "board-447")]
     447,
+    #[cfg(feature = "board-449")]
+    449,
     #[cfg(feature = "board-451")]
     451,
     #[cfg(feature = "board-452")]
     452,
+    #[cfg(feature = "board-453")]
+    453,
     #[cfg(feature = "board-455")]
     455,
     #[cfg(feature = "board-456")]
@@ -1152,6 +1178,7 @@ const MAPPERS_N_CHR_RAM_8K: &[i32] = &[
     249, 250, 254, 255, 258, 259, 261, 265, 274, 283, 285, 286, 287, 288, 289, 290, 299, 300, 301,
     302, 303, 304, 305, 306, 307, 309, 312, 313, 314, 319, 320, 324, 325, 329, 331, 332, 333, 336,
     346, 348, 349, 366, 514, 518, 521, 522,
+    239, 277, 280, 294, 363, 378, 379, 402, 435, 439, 449, 453,
 ];
 
 /// The volatile-memory sizes of `mapper`'s board for `header`.
@@ -2796,6 +2823,30 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         252 => Board::IrqBoard(IrqBoard::Waixing252(Box::new(Waixing252::new(memory)))),
         #[cfg(feature = "board-253")]
         253 => Board::IrqBoard(IrqBoard::Waixing253(Box::new(Waixing253::new(memory)))),
+        #[cfg(feature = "board-239")]
+        239 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-277")]
+        277 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-280")]
+        280 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-294")]
+        294 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-363")]
+        363 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-378")]
+        378 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-379")]
+        379 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-402")]
+        402 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-435")]
+        435 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-439")]
+        439 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-449")]
+        449 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-453")]
+        453 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
         #[cfg(feature = "board-57")]
         57 => Board::DecodeBoard(DecodeBoard::LatchMulti(LatchMulti::new(
             memory,

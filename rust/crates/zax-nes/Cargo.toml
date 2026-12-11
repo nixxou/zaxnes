@@ -226,6 +226,18 @@ default = [
     "board-270",
     "board-407",
     "board-408",
+    "board-239",
+    "board-277",
+    "board-280",
+    "board-294",
+    "board-363",
+    "board-378",
+    "board-379",
+    "board-402",
+    "board-435",
+    "board-439",
+    "board-449",
+    "board-453",
     "board-419",
     "board-561",
     "board-547",
@@ -446,6 +458,18 @@ board-427 = ["board-256"]
 board-270 = ["board-256"]
 board-407 = ["board-256"]
 board-408 = ["board-256"]
+board-239 = ["board-nrs-latch"]
+board-277 = ["board-nrs-latch"]
+board-280 = ["board-nrs-latch"]
+board-294 = ["board-nrs-latch"]
+board-363 = ["board-nrs-latch"]
+board-378 = ["board-nrs-latch"]
+board-379 = ["board-nrs-latch"]
+board-402 = ["board-nrs-latch"]
+board-435 = ["board-nrs-latch"]
+board-439 = ["board-nrs-latch"]
+board-449 = ["board-nrs-latch"]
+board-453 = ["board-nrs-latch"]
 board-419 = ["board-256"]
 board-561 = ["board-irq-p"]
 board-547 = ["board-irq-p"]
@@ -530,6 +554,7 @@ board-169 = []
 
 # MAPPERS-N umbrella.
 board-latch-multi = ["board-decode-boards"]
+board-nrs-latch = ["board-decode-boards"]
 # MAPPERS-P umbrella: the boards of `mmc1_outer.rs`.
 board-mmc1-outer = ["board-decode-boards"]
 board-543 = ["board-mmc1-outer"]

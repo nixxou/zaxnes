@@ -46,6 +46,8 @@ mod cool_girl;
 mod daou306;
 #[cfg(feature = "board-decode-boards")]
 mod decode_boards;
+#[cfg(feature = "board-nrs-latch")]
+mod nrs_latch;
 mod discrete;
 #[cfg(feature = "board-284")]
 mod drip;
@@ -261,6 +263,8 @@ pub use cony::Cony;
 pub use daou306::Daou306;
 #[cfg(feature = "board-decode-boards")]
 pub use decode_boards::DecodeBoard;
+#[cfg(feature = "board-nrs-latch")]
+pub use nrs_latch::NrsLatch;
 pub use discrete::{
     AxRom, CnRom, Codemasters, ColorDreams, CpRom, GxRom, Mapper078, UnRom512, UxRom,
 };
