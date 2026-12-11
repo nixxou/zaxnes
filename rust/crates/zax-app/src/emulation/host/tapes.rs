@@ -31,20 +31,19 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
     /// The game's expansion device, as the game database names it.
     fn keyboard_expansion(&self) -> Option<Expansion> {
         self.session.as_ref()?;
-        if self.is_pec586_board() {
+        if self.board_tape_wiring().is_some() {
             return Some(Expansion::Pec586Keyboard);
         }
         self.game_ports.crc.map(zax_gamedb::expansion)
     }
 
-    /// Whether the game in play is the Spanish PEC-586 (mapper 371), whose keyboard is the
-    /// PEC-586's and whose tape is on the board's own lines (NES20DB lot 8).
-    fn is_pec586_board(&self) -> bool {
+    /// The tape lines of a PEC-586 whose board carries them (mappers 257 and 371, NES20DB lot
+    /// 8); its keyboard is the PEC-586's.
+    fn board_tape_wiring(&self) -> Option<zax_nes::input::TapeWiring> {
         self.session
             .as_ref()
             .and_then(|session| session.core().zaxnes())
-            .and_then(zax_nes::NesCore::cartridge)
-            .is_some_and(|cartridge| cartridge.mapper_number() == 371)
+            .and_then(zax_nes::NesCore::board_tape_wiring)
     }
 
     /// Whether the game in play is one made for the Family BASIC keyboard.
@@ -71,7 +70,9 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         use zax_nes::input::TapeWiring;
         match self.keyboard_expansion()? {
             Expansion::FamilyKeyboard | Expansion::DataRecorder => Some(TapeWiring::Family),
-            Expansion::Pec586Keyboard if self.is_pec586_board() => Some(TapeWiring::Pec586Board),
+            Expansion::Pec586Keyboard if self.board_tape_wiring().is_some() => {
+                self.board_tape_wiring()
+            }
             Expansion::Pec586Keyboard => Some(TapeWiring::Pec586),
             _ => None,
         }
@@ -206,7 +207,9 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         let id = match self.tape_wiring() {
             Some(zax_nes::input::TapeWiring::Family) => crate::systems::FAMILY_BASIC,
             Some(
-                zax_nes::input::TapeWiring::Pec586 | zax_nes::input::TapeWiring::Pec586Board,
+                zax_nes::input::TapeWiring::Pec586
+                | zax_nes::input::TapeWiring::Pec586Board
+                | zax_nes::input::TapeWiring::Pec586BoardLarge,
             ) => crate::systems::PEC586,
             Some(zax_nes::input::TapeWiring::Bit79) => crate::systems::BIT79,
             None => return self.paths.root.join(crate::systems::SYSTEMS_FOLDER),
