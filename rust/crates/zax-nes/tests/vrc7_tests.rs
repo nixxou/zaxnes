@@ -431,9 +431,9 @@ fn req_core_092_a_silent_vrc7_saves_and_restores_byte_for_byte() {
     // at -0.4476 (that is -14 670 / 32 768). Q-128 is the ticket; the offset is now carried per
     // **sounding** channel, so a chip with nothing playing has an `M` of exactly 0.
     //
-    // The chip is left silent on purpose, and the companion test
-    // `req_core_092_a_sounding_apu_is_not_byte_identical_on_any_board` records why a sounding
-    // one cannot be compared this way.
+    // The chip is left silent here; the companion test
+    // `mf_5b_a_sounding_expansion_chip_is_byte_identical_on_any_board` covers a sounding one
+    // (possible since NES20DB lot 8 closed FIDELITY-LEADS NS18).
     let mut core = vrc7a();
     core.mapper_write(0x8000, 0x11);
     core.mapper_write(0xE000, 0x81);
@@ -451,23 +451,16 @@ fn req_core_092_a_silent_vrc7_saves_and_restores_byte_for_byte() {
     );
 }
 
-/// The companion of the test above, and the reason it keeps the chip silent: a state saved while
-/// **any** expansion chip is sounding is not byte-identical after an immediate restore, and the
-/// cause is in the APU's own load path rather than in any board.
+/// The companion of the test above: a state saved while **any** expansion chip is sounding is
+/// byte-identical after an immediate restore too.
 ///
-/// `Apu2A03::load_state` re-derives its cached level with `M` forced to 0 —
-/// `self.mixer_output = mixer::clip(self.mixer_apu, 0)` — because "`M` and the two integers of
-/// the test point are not in the block: the board restores its own sound state and the bus pushes
-/// `M` again before the next cycle", which is what lets a block written before AMD-054 still
-/// load. So the `f64` of that cached level is `to_float(A − M)` when it is saved and
-/// `to_float(A)` when it is read back, and the two differ by exactly `M / 32768`.
-///
-/// Demonstrated on **two** boards, a mapper-24 VRC6 and this lot's mapper-85 VRC7, so that the
-/// property is visibly the APU's and not the VRC7's. Without this test, the one above would read
-/// as a weaker version of a general invariant; the general invariant does not hold, and what the
-/// VRC7 had to stop doing (Q-128) was reporting an `M` while **silent**.
+/// Until NES20DB lot 8 it was not, and this test asserted the defect: `Apu2A03::load_state`
+/// re-derived its cached level with `M` forced to 0, so the `f64` saved as `to_float(A - M)` came
+/// back as `to_float(A)`. The load now keeps the block's own level (the bus pushes `M` again
+/// before the next cycle and `level_dirty` recomputes it), which closes FIDELITY-LEADS NS18.
+/// Shown on a mapper-24 VRC6 and the mapper-85 VRC7, so that the property is the APU's.
 #[test]
-fn mf_5b_a_sounding_expansion_chip_is_not_byte_identical_on_any_board() {
+fn mf_5b_a_sounding_expansion_chip_is_byte_identical_on_any_board() {
     let round_trip_differs = |core: &mut NesCore| -> bool {
         for _ in 0..2 {
             core.run_frame(0);
@@ -484,8 +477,8 @@ fn mf_5b_a_sounding_expansion_chip_is_not_byte_identical_on_any_board() {
     vrc6.write_memory(0x9001, 0x40);
     vrc6.write_memory(0x9002, 0x80);
     assert!(
-        round_trip_differs(&mut vrc6),
-        "a sounding VRC6 is not byte-identical either -- the cause is the APU's load path"
+        !round_trip_differs(&mut vrc6),
+        "a sounding VRC6 round-trips byte-identically"
     );
 
     // And the VRC7, with one channel keyed on.
@@ -495,7 +488,7 @@ fn mf_5b_a_sounding_expansion_chip_is_not_byte_identical_on_any_board() {
     vrc7.write_memory(0x9010, 0x20);
     vrc7.write_memory(0x9030, 0x1B);
     assert!(
-        round_trip_differs(&mut vrc7),
-        "and so is a sounding VRC7, for the same reason and no other"
+        !round_trip_differs(&mut vrc7),
+        "and so does a sounding VRC7"
     );
 }
