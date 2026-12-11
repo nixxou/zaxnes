@@ -141,10 +141,10 @@ make
 ```
 
 `make` runs `cargo build --profile libretro -p zax-libretro` in the workspace and copies the
-result as `zaxnes_libretro.dll`, `.so` or `.dylib`. The `libretro` profile is the release one with
-`zax-engine3d` at opt-level 2 (rustc 1.99.1 crashes generating that crate's machine code at 3,
-which a library like this one asks for). `zaxnes_libretro.info` is the core's information file
-for the frontends.
+result as `zaxnes_libretro.dll`, `.so` or `.dylib`. The `libretro` profile is the release one
+(it once kept `zax-engine3d` at opt-level 2: rustc 1.99.1 crashed generating that crate's machine
+code at 3, until `space_bend.rs`'s `compose` was kept out of line). `zaxnes_libretro.info` is the
+core's information file for the frontends.
 
 ## Code
 

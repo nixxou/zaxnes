@@ -367,6 +367,11 @@ fn unwrap(axis: &Axis, u: f32, w: f32) -> Option<(f32, f32)> {
 }
 
 /// Left-multiplies `target` by `step`, in place; both are row-major 3 × 3.
+///
+/// Out of line: inlined three times into [`SpaceBend::jacobian`], it made rustc 1.99.1 crash
+/// (access violation in LLVM's two-address instruction pass) wherever zax-engine3d is compiled to
+/// machine code at opt-level 3: the libretro core and `cargo test --release`. Same results.
+#[inline(never)]
 fn compose(step: &[f32; 9], target: &mut [f32; 9]) {
     let mut product = [0.0f32; 9];
     for row in 0..3 {
