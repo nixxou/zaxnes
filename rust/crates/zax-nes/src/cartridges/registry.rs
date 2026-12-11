@@ -1058,6 +1058,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     466,
     #[cfg(feature = "board-467")]
     467,
+    #[cfg(feature = "board-469")]
+    469,
     #[cfg(feature = "board-470")]
     470,
     #[cfg(feature = "board-471")]
@@ -1993,6 +1995,14 @@ pub(crate) fn board_memory_sizes(mapper: i32, header: &InesHeader) -> BoardMemor
         // NES20DB step 8: mapper 595 (*Malasombra*), an SST39SF040 its game writes (4 KiB
         // sectors) and 16 KiB of CHR-RAM, the second 8 KiB its four nametables
         // (NintendulatorNRS `mapper595.cpp`).
+        // NES20DB step 8: mapper 469 (BlazePro FDS), the RAM adapter's 32 KiB over `$6000-$DFFF`
+        // and 8 KiB of CHR-RAM (NintendulatorNRS `mapper469.cpp`).
+        #[cfg(feature = "board-469")]
+        469 => BoardMemorySizes {
+            prg_ram: Some(0x8000),
+            chr_ram: Some(0x2000),
+            ..BoardMemorySizes::default()
+        },
         #[cfg(feature = "board-595")]
         595 => BoardMemorySizes {
             chr_ram: Some(0x4000),
@@ -3431,6 +3441,8 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         595 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
         #[cfg(feature = "board-496")]
         496 => Board::IrqBoard(IrqBoard::IrqP(Box::new(IrqP::new(memory, IrqPKind::of(mapper)?)))),
+        #[cfg(feature = "board-469")]
+        469 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
         #[cfg(feature = "board-57")]
         57 => Board::DecodeBoard(DecodeBoard::LatchMulti(LatchMulti::new(
             memory,

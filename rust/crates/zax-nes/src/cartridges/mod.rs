@@ -656,6 +656,7 @@ const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
             | 127
             | 273
             | 535
+            | 469
             | 548
             // NES20DB step 8: 445's VRC4 counter (`NrsMmc3`).
             | 445
@@ -2900,6 +2901,11 @@ mod tests {
         // (`mapper419.cpp` `cpuCycle`).
         if Cartridge::is_supported(419) {
             expected.extend_from_slice(&[419, 419]);
+        }
+        // NES20DB step 8: mapper 469's data counter runs from power-on (`mapper469.cpp`
+        // `cpuCycle`).
+        if Cartridge::is_supported(469) {
+            expected.extend_from_slice(&[469, 469]);
         }
         // NES20DB step 8: mapper 515's YM2413 sample divider (`Noraebang`).
         if Cartridge::is_supported(515) {

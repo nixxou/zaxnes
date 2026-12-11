@@ -10,6 +10,231 @@ use crate::cartridges::{BankWindows, CartridgeMemory};
 use crate::state::{InvalidState, StateReader, StateWriter};
 use crate::NametableMirroring;
 
+/// `mapper469.cpp`'s BlazePro FDS multicart: an FPGA that runs one FDS game at a time, the
+/// disk sides read from the PRG-ROM at `$5103`, the RAM adapter's timer and data IRQs, and a
+/// disk swap the reference fakes from the `$5032` reads.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct Blaze469 {
+    mode: u8,
+    bank: u8,
+    disk: u8,
+    control: u8,
+    pointer: u32,
+    data_counter: u32,
+    pending_data: bool,
+    inserted: bool,
+    change_count: u32,
+    eject_count: u32,
+    change_state: u8,
+    timer_counter: u16,
+    timer_latch: u16,
+    timer_enabled: bool,
+    timer_repeat: bool,
+    pending_timer: bool,
+}
+
+impl Blaze469 {
+    /// `reset`.
+    fn power_on() -> Self {
+        Self {
+            bank: 0xFF,
+            inserted: true,
+            ..Self::default()
+        }
+    }
+
+    /// Whether the FPGA runs the FDS (mode 4): 32 KiB of RAM over `$6000-$DFFF`.
+    const fn fds(&self) -> bool {
+        self.mode >> 4 == 4
+    }
+
+    /// `readReg`; `None` is the open bus.
+    fn read(&mut self, prg: &[u8], address: u16) -> Option<u8> {
+        match address & 0x0FFF {
+            0x030 => {
+                let value = u8::from(self.pending_timer)
+                    | (u8::from(!self.pending_timer && self.pending_data) << 1);
+                self.pending_data = false;
+                self.pending_timer = false;
+                Some(value)
+            }
+            0x032 => {
+                if self.eject_count == 0 {
+                    match self.change_state {
+                        0 if self.change_count >= 1_789_772 * 3 => {
+                            self.change_state = 1;
+                            self.eject_count = 50_000;
+                            self.inserted = true;
+                        }
+                        0 => {}
+                        1 => {
+                            self.change_state = 2;
+                            self.eject_count = 50_000;
+                            self.inserted = false;
+                        }
+                        _ => {
+                            self.change_state = 0;
+                            self.inserted = true;
+                            self.disk ^= 1;
+                        }
+                    }
+                }
+                self.change_count = 0;
+                Some(if self.inserted { 0x00 } else { 0x05 })
+            }
+            0x103 => Some(self.disk_byte(prg)),
+            _ => None,
+        }
+    }
+
+    /// The side-effect-free read.
+    fn peek(&self, prg: &[u8], address: u16) -> Option<u8> {
+        match address & 0x0FFF {
+            0x030 => Some(
+                u8::from(self.pending_timer)
+                    | (u8::from(!self.pending_timer && self.pending_data) << 1),
+            ),
+            0x032 => Some(if self.inserted { 0x00 } else { 0x05 }),
+            0x103 => Some(self.disk_byte(prg)),
+            _ => None,
+        }
+    }
+
+    /// The disk byte under the pointer: side `disk - 2`'s 32 KiB halves at `$38000` of its
+    /// 256 KiB.
+    fn disk_byte(&self, prg: &[u8]) -> u8 {
+        if prg.is_empty() {
+            return 0;
+        }
+        let side = (i64::from(self.disk) - 2) * 2 + i64::from((self.pointer >> 15) & 1);
+        let offset = (side << 18) | 0x3_8000 | i64::from(self.pointer & 0x7FFF);
+        let len = i64::try_from(prg.len()).unwrap_or(1);
+        prg[usize::try_from(offset.rem_euclid(len)).unwrap_or(0)]
+    }
+
+    /// `writeReg`. Returns whether the banks change.
+    fn write(&mut self, address: u16, value: u8) -> bool {
+        match address & 0x0FFF {
+            0x020 => self.timer_latch = (self.timer_latch & 0xFF00) | u16::from(value),
+            0x021 => self.timer_latch = (self.timer_latch & 0x00FF) | (u16::from(value) << 8),
+            0x022 => {
+                self.timer_repeat = value & 1 != 0;
+                self.timer_enabled = value & 2 != 0;
+                if self.timer_enabled {
+                    self.timer_counter = self.timer_latch;
+                } else {
+                    self.pending_timer = false;
+                }
+            }
+            0x025 => {
+                self.control = value;
+                self.data_counter = 0;
+                return true;
+            }
+            0x100 => {
+                self.pointer = 0xFFFB;
+                self.change_count = 0;
+            }
+            0x102 => {
+                self.pointer = self.pointer.wrapping_add(1);
+                self.pending_data = false;
+            }
+            0x110 => {
+                self.disk = value;
+                self.change_count = 0;
+                return true;
+            }
+            0x700 => {
+                self.mode = value;
+                return true;
+            }
+            0x701 => {
+                self.bank = value;
+                return true;
+            }
+            _ => {}
+        }
+        false
+    }
+
+    /// `cpuCycle`; returns the IRQ line.
+    fn cpu_cycle(&mut self) -> bool {
+        if self.timer_enabled {
+            if self.timer_counter == 0 {
+                self.pending_timer = true;
+                if self.timer_repeat {
+                    self.timer_counter = self.timer_latch;
+                } else {
+                    self.timer_enabled = false;
+                }
+            } else {
+                self.timer_counter -= 1;
+            }
+        }
+        self.data_counter += 3;
+        while self.data_counter >= 448 {
+            self.data_counter -= 448;
+            self.pending_data = true;
+        }
+        self.change_count = self.change_count.saturating_add(1);
+        self.eject_count = self.eject_count.saturating_sub(1);
+        (self.control & 0x80 != 0 && self.pending_data) || self.pending_timer
+    }
+
+    fn save(&self, writer: &mut StateWriter) {
+        writer.write_raw(&[
+            self.mode,
+            self.bank,
+            self.disk,
+            self.control,
+            self.change_state,
+        ]);
+        for value in [
+            self.pointer,
+            self.data_counter,
+            self.change_count,
+            self.eject_count,
+        ] {
+            writer.write_u32(value);
+        }
+        writer.write_u16(self.timer_counter);
+        writer.write_u16(self.timer_latch);
+        for flag in [
+            self.pending_data,
+            self.inserted,
+            self.timer_enabled,
+            self.timer_repeat,
+            self.pending_timer,
+        ] {
+            writer.write_bool(flag);
+        }
+    }
+
+    fn load(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
+        let mut raw = [0; 5];
+        reader.read_into(&mut raw)?;
+        [
+            self.mode,
+            self.bank,
+            self.disk,
+            self.control,
+            self.change_state,
+        ] = raw;
+        self.pointer = reader.read_u32()?;
+        self.data_counter = reader.read_u32()?;
+        self.change_count = reader.read_u32()?;
+        self.eject_count = reader.read_u32()?;
+        self.timer_counter = reader.read_u16()?;
+        self.timer_latch = reader.read_u16()?;
+        self.pending_data = reader.read_bool()?;
+        self.inserted = reader.read_bool()?;
+        self.timer_enabled = reader.read_bool()?;
+        self.timer_repeat = reader.read_bool()?;
+        self.pending_timer = reader.read_bool()?;
+        Ok(())
+    }
+}
+
 /// A board of NintendulatorNRS with no shared helper.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NrsSimple {
@@ -36,6 +261,8 @@ pub struct NrsSimple {
     pages: Option<[i32; 4]>,
     chr_protect: bool,
     rom_6000: Option<i32>,
+    /// Mapper 469's FPGA.
+    blaze: Option<Box<Blaze469>>,
 }
 
 impl NrsSimple {
@@ -56,6 +283,7 @@ impl NrsSimple {
             pages: None,
             chr_protect: false,
             rom_6000: None,
+            blaze: (mapper == 469).then(|| Box::new(Blaze469::power_on())),
         };
         board.power_on();
         board.sync();
@@ -72,6 +300,9 @@ impl NrsSimple {
         self.flash_busy = 0;
         self.latch = [0; 2];
         self.nt = 0;
+        if let Some(blaze) = self.blaze.as_deref_mut() {
+            *blaze = Blaze469::power_on();
+        }
         match self.mapper {
             // `h_N118.cpp` `reset`: R0-R7 = 0, 2, 4, 5, 6, 7, 0, 1.
             486 => self.reg[..8].copy_from_slice(&[0, 2, 4, 5, 6, 7, 0, 1]),
@@ -242,6 +473,20 @@ impl NrsSimple {
             535 => {
                 self.rom_6000 = Some(r[0]);
                 self.banks.map_prg_32k(3);
+                self.banks.map_chr_8k(0);
+            }
+            // `mapper469.cpp` `sync`: mode 4 is the FDS (RAM to `$DFFF`, its BIOS bank at
+            // `$E000`, the RAM adapter's mirroring bit); the others a 32 KiB ROM bank.
+            469 => {
+                if let Some(blaze) = self.blaze.as_deref() {
+                    if blaze.fds() {
+                        self.banks.map_prg_8k(3, (i32::from(blaze.bank) << 5) | 7);
+                        self.mirroring = Some(Self::h_or_v(blaze.control & 8 != 0));
+                    } else {
+                        self.banks.map_prg_32k(i32::from(blaze.bank));
+                        self.mirroring = Some(NametableMirroring::Horizontal);
+                    }
+                }
                 self.banks.map_chr_8k(0);
             }
             // `mapper548.cpp` (CTC-15, an FDS conversion).
@@ -627,6 +872,9 @@ impl Mapper for NrsSimple {
         writer.write_u8(self.nt);
         writer.write_u16(self.counter);
         writer.write_u32(self.flash_busy);
+        if let Some(blaze) = self.blaze.as_deref() {
+            blaze.save(writer);
+        }
     }
 
     fn load_registers(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
@@ -638,6 +886,9 @@ impl Mapper for NrsSimple {
         self.nt = reader.read_u8()?;
         self.counter = reader.read_u16()?;
         self.flash_busy = reader.read_u32()?;
+        if let Some(blaze) = self.blaze.as_deref_mut() {
+            blaze.load(reader)?;
+        }
         self.sync();
         Ok(())
     }
@@ -653,6 +904,10 @@ impl Mapper for NrsSimple {
 
     /// `mapper127.cpp` `CPUCycle`: the counter counts down from where it is.
     fn on_cpu_cycle(&mut self, _memory: &mut CartridgeMemory) {
+        if let Some(blaze) = self.blaze.as_deref_mut() {
+            self.irq_line = blaze.cpu_cycle();
+            return;
+        }
         match self.mapper {
             127 if self.irq_enabled => {
                 self.irq_counter = self.irq_counter.wrapping_sub(1);
@@ -720,6 +975,11 @@ impl Mapper for NrsSimple {
     /// `mapper595.cpp` `readFlash`: the chip's ID in its software-ID mode, its toggling status
     /// while an erase runs, else the ROM.
     fn cpu_read_override(&mut self, memory: &CartridgeMemory, address: u16) -> Option<Option<u8>> {
+        if let Some(blaze) = self.blaze.as_deref_mut() {
+            return (0x5000..0x6000)
+                .contains(&address)
+                .then(|| blaze.read(memory.rom().prg_rom(), address));
+        }
         if self.mapper != 595 || !(0x8000..0xC000).contains(&address) {
             return None;
         }
@@ -737,6 +997,11 @@ impl Mapper for NrsSimple {
     }
 
     fn cpu_peek_override(&self, memory: &CartridgeMemory, address: u16) -> Option<Option<u8>> {
+        if let Some(blaze) = self.blaze.as_deref() {
+            return (0x5000..0x6000)
+                .contains(&address)
+                .then(|| blaze.peek(memory.rom().prg_rom(), address));
+        }
         if self.mapper != 595 || !(0x8000..0xC000).contains(&address) {
             return None;
         }
@@ -775,6 +1040,24 @@ impl Mapper for NrsSimple {
         address: u16,
         value: u8,
     ) -> bool {
+        if let Some(blaze) = self.blaze.as_deref_mut() {
+            if (0x5000..0x6000).contains(&address) {
+                if blaze.write(address, value) {
+                    self.apply(memory);
+                }
+                return true;
+            }
+            // Mode 4's 32 KiB of RAM over `$6000-$DFFF`.
+            if blaze.fds() && (0x6000..0xE000).contains(&address) {
+                let ram = memory.prg_ram_mut();
+                if !ram.is_empty() {
+                    let len = ram.len();
+                    ram[usize::from(address - 0x6000) % len] = value;
+                }
+                return true;
+            }
+            return false;
+        }
         let taken = self.write_low(address, value);
         if taken {
             self.apply(memory);
@@ -807,6 +1090,9 @@ impl Mapper for NrsSimple {
     }
 
     fn prg_ram_enabled(&self) -> bool {
+        if let Some(blaze) = self.blaze.as_deref() {
+            return blaze.fds();
+        }
         self.rom_6000.is_none() && self.mapper != 615
     }
 
@@ -820,10 +1106,17 @@ impl Mapper for NrsSimple {
             windows[1] = super::NO_ROM_WINDOW;
             windows[2] = super::NO_ROM_WINDOW;
         }
+        if self.blaze.as_deref().is_some_and(Blaze469::fds) {
+            windows[..3].fill(super::NO_ROM_WINDOW);
+        }
         windows
     }
 
     fn try_read_prg(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
+        if self.blaze.as_deref().is_some_and(Blaze469::fds) && (0x6000..0xE000).contains(&address) {
+            let ram = memory.prg_ram();
+            return (!ram.is_empty()).then(|| ram[usize::from(address - 0x6000) % ram.len()]);
+        }
         // `mapper535.cpp` `readRAM`.
         if self.mapper == 535 && (0xB800..0xD800).contains(&address) {
             let ram = memory.prg_ram();

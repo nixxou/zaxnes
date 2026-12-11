@@ -1694,3 +1694,26 @@ fn nes20db_496_banks_within_the_2_mib_at_4142() {
     core.mapper_write(0x4142, 1);
     assert_eq!(before, core.prg_windows());
 }
+
+/// `mapper469.cpp` (BlazePro FDS): a 32 KiB ROM bank at power-on (`$5701` = `$FF`), then mode 4
+/// puts the RAM adapter's 32 KiB over `$6000-$DFFF` and the bank's BIOS at `$E000`; `$5103`
+/// reads the disk side from the ROM.
+#[cfg(feature = "board-469")]
+#[test]
+fn nes20db_469_fds_mode_and_disk_reads() {
+    let mut core = MapperRom::new(469).prg(128).chr(0).load();
+    assert_eq!([124, 125, 126, 127], core.prg_windows());
+    core.mapper_write(0x5701, 0);
+    core.mapper_write(0x5700, 0x40);
+    core.write_memory(0x8000, 0x5A);
+    assert_eq!(0x5A, core.read_memory(0x8000));
+    assert_eq!(7, core.read_memory(0xE000));
+    // Disk 2, pointer 0 (five increments past `$FFFB`): ROM `$38000`, bank 28's first byte.
+    core.mapper_write(0x5110, 2);
+    core.mapper_write(0x5100, 0);
+    for _ in 0..5 {
+        core.mapper_write(0x5102, 0);
+    }
+    let cartridge = core.cartridge_mut().unwrap();
+    assert_eq!(Some(28), cartridge.try_cpu_read(0x5103));
+}
