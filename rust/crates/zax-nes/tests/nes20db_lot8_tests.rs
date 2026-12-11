@@ -1520,3 +1520,18 @@ fn nes20db_330_bootleg_163() {
     assert_eq!([5, 6, 2, 31], core.prg_windows());
     assert_eq!(H, core.mirroring());
 }
+
+/// `mapper445.cpp`: `$5000-$5003`, the MMC3 or (`$5003` D4) a VRC4 inside the outer bank.
+#[cfg(feature = "board-445")]
+#[test]
+fn nes20db_445_mmc3_or_vrc4() {
+    let mut core = MapperRom::new(445).prg(64).chr(256).load();
+    assert_eq!([0, 1, 30, 31], core.prg_windows());
+    core.mapper_write(0x5000, 0x20);
+    core.mapper_write(0x5002, 0x03);
+    assert_eq!([32, 33, 46, 47], core.prg_windows());
+    core.mapper_write(0x5003, 0x10);
+    assert_eq!([32, 33, 46, 47], core.prg_windows());
+    core.mapper_write(0x8000, 4);
+    assert_eq!([36, 33, 46, 47], core.prg_windows());
+}

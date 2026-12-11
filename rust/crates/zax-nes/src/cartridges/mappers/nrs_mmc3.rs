@@ -8,6 +8,8 @@
 //! ignores `$A001` and is always readable and writable, and a write to `$6000-$7FFF` reaches both
 //! the RAM and the board (`wramWrite_MMC3`'s callback). The DIP switches are all off.
 
+#[cfg(feature = "board-445")]
+use super::NrsVrc24;
 use super::{Mapper, Mmc3};
 use crate::cartridges::{BankWindows, CartridgeMemory, ChrFetch, ChrView};
 use crate::state::{InvalidState, StateReader, StateWriter};
@@ -58,6 +60,10 @@ pub struct NrsMmc3 {
     chr_protect: bool,
     /// Derived: a CIRAM page per nametable (`syncMirrorA17`), over the chip's mirroring.
     nt: Option<[i32; 4]>,
+    /// `mapper445.cpp`'s second chip, a VRC4 its `$5003` D4 selects (`NrsVrc24`'s chip, its own
+    /// windows unused).
+    #[cfg(feature = "board-445")]
+    vrc: Option<Box<NrsVrc24>>,
 }
 
 impl NrsMmc3 {
@@ -85,8 +91,14 @@ impl NrsMmc3 {
             wram_bank: 0,
             chr_protect: false,
             nt: None,
+            #[cfg(feature = "board-445")]
+            vrc: (mapper == 445).then(|| Box::new(NrsVrc24::new(memory, mapper))),
         };
         board.power_on_registers(true);
+        #[cfg(feature = "board-445")]
+        if board.mapper == 445 {
+            board.apply_mode_445();
+        }
         board.refresh();
         board
     }
@@ -770,6 +782,8 @@ impl NrsMmc3 {
                     self.sync_chr(0x7F, (r[0] << 7) & 0x380);
                 }
             }
+            #[cfg(feature = "board-445")]
+            445 => self.sync_445(),
             // `mapper568.cpp`: `sync1` on submapper 1, `sync0` otherwise.
             568 => {
                 if sub == 1 {
@@ -924,6 +938,68 @@ impl NrsMmc3 {
         }
     }
 
+    /// `mapper445.cpp` `sync`: `reg[2]` D0-D2 the PRG size (MMC3 or VRC4 from 32 KiB of inner
+    /// bank up, NROM below), D3-D5 the CHR size (the same from 256 KiB, CNROM-style below with
+    /// `reg[4]` the latch), `reg[3]` D4 the VRC4.
+    #[cfg(feature = "board-445")]
+    fn sync_445(&mut self) {
+        let r = self.reg.map(i32::from);
+        let vrc_mode = r[3] & 0x10 != 0;
+        let Some(vrc) = self.vrc.as_deref() else {
+            return;
+        };
+        let pa = (0x7F >> (r[2] & 7)) & 0x1F;
+        for slot in 0..4 {
+            let s = i32::try_from(slot).unwrap_or(0);
+            self.prg[slot] = if pa & 0x04 == 0 {
+                (s & pa) | (r[0] & !pa)
+            } else if vrc_mode {
+                (vrc.chip_prg(slot) & pa) | (r[0] & !pa)
+            } else {
+                (self.prg_bank(slot) & pa) | (r[0] & !pa)
+            };
+        }
+        let ca = (0x3FF >> ((r[2] >> 3) & 7)) & 0xFF;
+        for slot in 0..8 {
+            let s = i32::try_from(slot).unwrap_or(0);
+            self.chr[slot] = if ca & 0x20 == 0 {
+                let ca = ca >> 3;
+                (((r[4] & ca) | (r[1] & !ca)) << 3) | s
+            } else if vrc_mode {
+                (vrc.chip_chr(slot) & ca) | ((r[1] << 3) & !ca)
+            } else {
+                (self.mmc3_chr(slot) & ca) | ((r[1] << 3) & !ca)
+            };
+        }
+        self.mirror = Some(if vrc_mode {
+            vrc.mirroring()
+        } else if self.a000 & 1 != 0 {
+            NametableMirroring::Horizontal
+        } else {
+            NametableMirroring::Vertical
+        });
+    }
+
+    /// `mapper445.cpp` `applyMode`, on a write of `reg[3]` and at reset: the CNROM latch from 64 KiB
+    /// of CHR down, the VRC4's A0/A1 from `reg[3]` D0.
+    #[cfg(feature = "board-445")]
+    fn apply_mode_445(&mut self) {
+        self.reg[5] = u16::from((self.reg[2] >> 3) & 7 >= 5);
+        let swapped = self.reg[3] & 1 != 0;
+        if let Some(vrc) = self.vrc.as_deref_mut() {
+            if swapped {
+                vrc.set_lines(0xA, 0x5);
+            } else {
+                vrc.set_lines(0x5, 0xA);
+            }
+        }
+    }
+
+    /// Whether 445 runs its VRC4.
+    const fn vrc_mode(&self) -> bool {
+        self.mapper == 445 && self.reg[3] & 0x10 != 0
+    }
+
     /// Recomputes the windows.
     fn refresh(&mut self) {
         self.sync();
@@ -1044,6 +1120,16 @@ impl NrsMmc3 {
             479 if (0x4FF0..=0x4FF5).contains(&address) && self.reg[3] & 0x02 == 0 => {
                 self.reg[usize::from(address & 7)] = v;
             }
+            // `mapper445.cpp` `writeReg`: `$5000-$5FFF`, until `reg[3]` D5 locks them.
+            #[cfg(feature = "board-445")]
+            445 if (0x5000..=0x5FFF).contains(&address) => {
+                if self.reg[3] & 0x20 == 0 {
+                    self.reg[usize::from(address & 3)] = v;
+                    if address & 3 == 3 {
+                        self.apply_mode_445();
+                    }
+                }
+            }
             // `mapper531.cpp`: `$4904` the keyboard row, `$4C00-$4C01` the PRG high bits.
             531 if address == 0x4904 => self.reg[4] = v,
             531 if address == 0x4C00 || address == 0x4C01 => {
@@ -1075,6 +1161,19 @@ impl NrsMmc3 {
                     let bank = self.mmc3.bank_register(index);
                     self.mmc3
                         .set_bank_register(index, (bank & !0x18) | ((value << 3) & 0x18));
+                }
+            }
+            // `mapper445.cpp` `writeLatch` in its CNROM modes, then the chip in force.
+            #[cfg(feature = "board-445")]
+            445 => {
+                if self.reg[5] != 0 {
+                    self.reg[4] = u16::from(value);
+                }
+                if self.reg[3] & 0x10 == 0 {
+                    return false;
+                }
+                if let Some(vrc) = self.vrc.as_deref_mut() {
+                    vrc.write_chip(address, value);
                 }
             }
             // `mapper545.cpp`: `$F000-$FFFF` with A5 and A8 set is the board's, the rest the
@@ -1143,6 +1242,10 @@ impl Mapper for NrsMmc3 {
         writer.write_u8(self.index);
         writer.write_u8(self.a000);
         writer.write_u8(self.a001);
+        #[cfg(feature = "board-445")]
+        if let Some(vrc) = self.vrc.as_deref() {
+            vrc.save_registers(writer);
+        }
     }
 
     fn load_registers(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
@@ -1153,6 +1256,10 @@ impl Mapper for NrsMmc3 {
         self.index = reader.read_u8()?;
         self.a000 = reader.read_u8()?;
         self.a001 = reader.read_u8()?;
+        #[cfg(feature = "board-445")]
+        if let Some(vrc) = self.vrc.as_deref_mut() {
+            vrc.load_registers(reader)?;
+        }
         self.refresh();
         Ok(())
     }
@@ -1161,6 +1268,14 @@ impl Mapper for NrsMmc3 {
         self.mmc3.reset(memory);
         self.power_on_registers(true);
         self.a001 = 0;
+        #[cfg(feature = "board-445")]
+        if let Some(vrc) = self.vrc.as_deref_mut() {
+            vrc.reset(memory);
+        }
+        #[cfg(feature = "board-445")]
+        if self.mapper == 445 {
+            self.apply_mode_445();
+        }
         self.refresh();
     }
 
@@ -1176,7 +1291,22 @@ impl Mapper for NrsMmc3 {
     }
 
     fn irq_asserted(&self) -> bool {
+        #[cfg(feature = "board-445")]
+        if self.vrc_mode() {
+            return self.vrc.as_deref().is_some_and(Mapper::irq_asserted);
+        }
         self.mmc3.irq_asserted()
+    }
+
+    /// `mapper445.cpp` `cpuCycle`: the VRC4's counter while it runs.
+    fn on_cpu_cycle(&mut self, memory: &mut CartridgeMemory) {
+        #[cfg(feature = "board-445")]
+        if self.vrc_mode() {
+            if let Some(vrc) = self.vrc.as_deref_mut() {
+                vrc.on_cpu_cycle(memory);
+            }
+        }
+        let _ = memory;
     }
 
     /// `MMC3Type::AX5202P`: the work RAM is always on.
@@ -1322,7 +1452,9 @@ impl Mapper for NrsMmc3 {
     }
 
     fn on_ppu_address_bus(&mut self, memory: &mut CartridgeMemory, address: u16, clock: i64) {
-        self.mmc3.on_ppu_address_bus(memory, address, clock);
+        if !self.vrc_mode() {
+            self.mmc3.on_ppu_address_bus(memory, address, clock);
+        }
     }
 
     fn nametable_page(&self, table: i32) -> i32 {

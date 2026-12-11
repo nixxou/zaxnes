@@ -130,7 +130,7 @@ impl NrsVrc24 {
     }
 
     /// `VRC24::getPRGBank`.
-    fn chip_prg(&self, bank: usize) -> i32 {
+    pub(crate) fn chip_prg(&self, bank: usize) -> i32 {
         let bank = if bank & 1 == 0 && self.misc & 2 != 0 {
             bank ^ 2
         } else {
@@ -141,6 +141,18 @@ impl NrsVrc24 {
         } else {
             i32::from(self.prg[bank & 1])
         }
+    }
+
+    /// `VRC24::getCHRBank`: CHR register `bank`.
+    pub(crate) fn chip_chr(&self, bank: usize) -> i32 {
+        i32::from(self.chr[bank & 7])
+    }
+
+    /// The address lines wired to the chip's A0 and A1, for a board that moves them
+    /// (`mapper445.cpp` `applyMode`).
+    pub(crate) fn set_lines(&mut self, a0: u16, a1: u16) {
+        self.a0 = a0;
+        self.a1 = a1;
     }
 
     /// `VRC24::syncPRG(AND, OR)`.
@@ -257,7 +269,7 @@ impl NrsVrc24 {
     }
 
     /// `VRC24::syncMirror`.
-    fn mirroring(&self) -> NametableMirroring {
+    pub(crate) fn mirroring(&self) -> NametableMirroring {
         match self.mirroring & if self.vrc4 { 3 } else { 1 } {
             0 => NametableMirroring::Vertical,
             1 => NametableMirroring::Horizontal,
@@ -272,7 +284,7 @@ impl NrsVrc24 {
     }
 
     /// `VRC24::write`, `$8000-$FFFF`.
-    fn write_chip(&mut self, address: u16, value: u8) {
+    pub(crate) fn write_chip(&mut self, address: u16, value: u8) {
         let offset = address & 0xFFF;
         let index = usize::from(offset & self.a0 != 0) | (usize::from(offset & self.a1 != 0) << 1);
         match address >> 12 {
