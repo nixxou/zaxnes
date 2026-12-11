@@ -638,6 +638,14 @@ const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
             | 252
             // MAPPERS-N: mapper 168's counter runs from power-on (nesdev "INES Mapper 168").
             | 168
+            // NES20DB step 8: the NintendulatorNRS VRC4 boards' counter, and the CPU-cycle IRQs
+            // 273 and 565 have instead of the chip's (`NrsVrc24`).
+            | 273
+            | 520
+            | 565
+            | 570
+            | 571
+            | 617
             // MAPPERS-N: mapper 303's counter, `Kaiser7017.h` `ProcessCpuClock`.
             | 303
             // Lot UM6578: mapper 405's timer counts CPU cycles unless `$4034` D5 asks for lines.
@@ -972,6 +980,10 @@ const fn watches_ppu_reads(mapper: i32) -> bool {
             | 560
             // MAPPERS-P: 547 latches its QT byte on each tile fetch (`extcl_rd_nmt_547`).
             | 547
+            // NES20DB step 8: 520 takes PRG A17 from the CHR window last fetched
+            // (`mapper520.cpp` `trapCHRRead`), 563 counts A12 falls (`ppuCycle`).
+            | 520
+            | 563
     ) || mmc3_p_board(mapper) || nrs_mmc3_board(mapper)
         || irq_p_a12_board(mapper)
 }
@@ -1120,6 +1132,8 @@ const fn watches_ppu_bus_without_read(mapper: i32) -> bool {
             | 333
             | 348
             | 366
+            // NES20DB step 8: 563's A12 counter (`NrsVrc24`); see the list above.
+            | 563
     ) || mmc3_p_board(mapper) || nrs_mmc3_board(mapper)
         || irq_p_a12_board(mapper)
 }
@@ -2736,6 +2750,9 @@ mod tests {
             321, 364, 367, 373, 376, 383, 391, 392, 430, 441, 443, 444, 458, 460, 467, 472, 473,
             474, 475, 478, 479, 480, 484, 490, 503, 504, 505, 506, 507, 508, 509, 510, 511, 531,
             537, 545, 566, 567, 568, 569, 572, 578, 593, 596, 597, 616, 618, 620,
+            // NES20DB step 8: the NintendulatorNRS VRC boards 520 (the CHR window fetched) and
+            // 563 (an A12 counter), `NrsVrc24`.
+            520, 563,
             // MAPPERS-P: 471 (an IRQ on every A12 rise), 442 (the 1 bpp latch of PPU A0/A9 on
             // A13's rise), 359 and 540 (A12 IRQ) in `IrqP`; 362 and 398 (the fetched CHR window)
             // in `VrcP`.

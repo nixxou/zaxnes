@@ -256,7 +256,7 @@ fn req_core_100_every_required_mapper_is_registered() {
     let sachen8259 = cfg!(feature = "board-sachen8259");
     let huang1 = cfg!(feature = "board-huang1");
     let cony = cfg!(feature = "board-cony");
-    let additions: [(i32, bool); 522] = [
+    let additions: [(i32, bool); 530] = [
         (6, cfg!(feature = "board-6")),
         (8, cfg!(feature = "board-8")),
         (12, huang1),
@@ -479,6 +479,7 @@ fn req_core_100_every_required_mapper_is_registered() {
         (270, cfg!(feature = "board-270")),
         (271, cfg!(feature = "board-271")),
         (272, cfg!(feature = "board-272")),
+        (273, cfg!(feature = "board-273")),
         (274, cfg!(feature = "board-274")),
         (277, cfg!(feature = "board-277")),
         (280, cfg!(feature = "board-280")),
@@ -639,6 +640,7 @@ fn req_core_100_every_required_mapper_is_registered() {
         (446, cfg!(feature = "board-446")),
         (447, cfg!(feature = "board-447")),
         (449, cfg!(feature = "board-449")),
+        (450, cfg!(feature = "board-450")),
         (451, cfg!(feature = "board-451")),
         (452, cfg!(feature = "board-452")),
         (453, cfg!(feature = "board-453")),
@@ -696,6 +698,7 @@ fn req_core_100_every_required_mapper_is_registered() {
         (517, cfg!(feature = "board-517")),
         (518, cfg!(feature = "board-518")),
         (519, cfg!(feature = "board-519")),
+        (520, cfg!(feature = "board-520")),
         (521, cfg!(feature = "board-521")),
         (522, cfg!(feature = "board-522")),
         (523, cfg!(feature = "board-523")),
@@ -732,11 +735,15 @@ fn req_core_100_every_required_mapper_is_registered() {
         (560, cfg!(feature = "board-560")),
         (561, cfg!(feature = "board-561")),
         (562, cfg!(feature = "board-562")),
+        (563, cfg!(feature = "board-563")),
         (564, cfg!(feature = "board-564")),
+        (565, cfg!(feature = "board-565")),
         (566, cfg!(feature = "board-566")),
         (567, cfg!(feature = "board-567")),
         (568, cfg!(feature = "board-568")),
         (569, cfg!(feature = "board-569")),
+        (570, cfg!(feature = "board-570")),
+        (571, cfg!(feature = "board-571")),
         (572, cfg!(feature = "board-572")),
         (573, cfg!(feature = "board-573")),
         (574, cfg!(feature = "board-574")),
@@ -770,6 +777,7 @@ fn req_core_100_every_required_mapper_is_registered() {
         (611, cfg!(feature = "board-611")),
         (612, cfg!(feature = "board-612")),
         (616, cfg!(feature = "board-616")),
+        (617, cfg!(feature = "board-617")),
         (618, cfg!(feature = "board-618")),
         (619, cfg!(feature = "board-619")),
         (620, cfg!(feature = "board-620")),

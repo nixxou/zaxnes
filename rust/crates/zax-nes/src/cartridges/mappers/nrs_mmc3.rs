@@ -1038,7 +1038,7 @@ impl NrsMmc3 {
             473 if (0x4800..=0x4FFF).contains(&address) => self.reg[usize::from(address & 3)] = v,
             // `mapper474.cpp`, and `mapper620.cpp` `write45`: `$4000-$5FFF` with A8 set.
             474 | 620 if (0x4020..=0x5FFF).contains(&address) && address & 0x100 != 0 => {
-                self.reg[0] = v
+                self.reg[0] = v;
             }
             // `mapper479.cpp`: `$4FF0-$4FF5` until `reg[3]` bit 1 locks them.
             479 if (0x4FF0..=0x4FF5).contains(&address) && self.reg[3] & 0x02 == 0 => {

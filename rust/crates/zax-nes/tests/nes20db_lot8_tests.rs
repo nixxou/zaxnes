@@ -1181,3 +1181,85 @@ fn nes20db_620_register_at_4100() {
     core.mapper_write(0x4100, 0x10);
     assert_eq!([4, 5, 6, 7], core.prg_windows());
 }
+
+/// `mapper273.cpp`: a VRC2 on A2/A3 with a CPU-cycle IRQ at `$F000`.
+#[cfg(feature = "board-273")]
+#[test]
+fn nes20db_273_vrc2_prg() {
+    let mut core = MapperRom::new(273).prg(64).chr(256).load();
+    core.mapper_write(0x8000, 3);
+    assert_eq!([3, 1, 30, 31], core.prg_windows());
+}
+
+/// `mapper450.cpp`: the VRC2's microwire pins are the outer bank.
+#[cfg(feature = "board-450")]
+#[test]
+fn nes20db_450_outer_bank_on_the_pins() {
+    let mut core = MapperRom::new(450).prg(64).chr(256).prg_ram(0, 0).load();
+    core.mapper_write(0x6000, 1);
+    assert_eq!([16, 17, 30, 31], core.prg_windows());
+}
+
+/// `mapper520.cpp`: PRG A17 from the CHR register of the window the PPU fetched.
+#[cfg(feature = "board-520")]
+#[test]
+fn nes20db_520_prg_from_the_chr_register() {
+    let mut core = MapperRom::new(520).prg(64).chr(256).load();
+    assert_eq!([0, 1, 30, 31], core.prg_windows());
+    core.mapper_write(0xB000, 8);
+    assert_eq!([32, 33, 62, 63], core.prg_windows());
+}
+
+/// `mapper563.cpp`: `$F018` the outer bank.
+#[cfg(feature = "board-563")]
+#[test]
+fn nes20db_563_outer_bank() {
+    let mut core = MapperRom::new(563).prg(64).chr(512).load();
+    core.mapper_write(0xF018, 2);
+    assert_eq!([32, 33, 62, 63], core.prg_windows());
+}
+
+/// `mapper565.cpp`: a VRC2 on A3/A2.
+#[cfg(feature = "board-565")]
+#[test]
+fn nes20db_565_vrc2_prg() {
+    let mut core = MapperRom::new(565).prg(64).chr(256).load();
+    core.mapper_write(0x8000, 5);
+    assert_eq!([5, 1, 30, 31], core.prg_windows());
+}
+
+/// `mapper570.cpp`: `$5000` the outer bank.
+#[cfg(feature = "board-570")]
+#[test]
+fn nes20db_570_outer_bank() {
+    let mut core = MapperRom::new(570).prg(64).chr(0).load();
+    core.mapper_write(0x5001, 0);
+    assert_eq!([16, 17, 30, 31], core.prg_windows());
+}
+
+/// `mapper571.cpp`: an NROM menu, the work RAM's writes the register.
+#[cfg(feature = "board-571")]
+#[test]
+fn nes20db_571_register_on_wram_writes() {
+    let mut core = MapperRom::new(571).prg(64).chr(256).prg_ram(8192, 0).load();
+    assert_eq!([0, 1, 0, 1], core.prg_windows());
+    core.mapper_write(0x6002, 0);
+    assert_eq!([4, 5, 6, 7], core.prg_windows());
+}
+
+/// `mapper617.cpp`: D3 locks.
+#[cfg(feature = "board-617")]
+#[test]
+fn nes20db_617_locks_on_d3() {
+    let mut core = MapperRom::new(617)
+        .prg(128)
+        .chr(512)
+        .prg_ram(8192, 0)
+        .load();
+    core.mapper_write(0x6004, 0);
+    assert_eq!([64, 65, 94, 95], core.prg_windows());
+    core.mapper_write(0x6008, 0);
+    assert_eq!([0, 1, 14, 15], core.prg_windows());
+    core.mapper_write(0x6004, 0);
+    assert_eq!([0, 1, 14, 15], core.prg_windows());
+}

@@ -50,6 +50,8 @@ mod decode_boards;
 mod nrs_latch;
 #[cfg(feature = "board-nrs-mmc3")]
 mod nrs_mmc3;
+#[cfg(feature = "board-nrs-vrc24")]
+mod nrs_vrc24;
 mod discrete;
 #[cfg(feature = "board-284")]
 mod drip;
@@ -269,6 +271,8 @@ pub use decode_boards::DecodeBoard;
 pub use nrs_latch::NrsLatch;
 #[cfg(feature = "board-nrs-mmc3")]
 pub use nrs_mmc3::NrsMmc3;
+#[cfg(feature = "board-nrs-vrc24")]
+pub use nrs_vrc24::NrsVrc24;
 pub use discrete::{
     AxRom, CnRom, Codemasters, ColorDreams, CpRom, GxRom, Mapper078, UnRom512, UxRom,
 };

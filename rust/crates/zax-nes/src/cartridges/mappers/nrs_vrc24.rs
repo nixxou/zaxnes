@@ -1,0 +1,620 @@
+//! Lot NES20DB step 8: the VRC2/VRC4 boards NintendulatorNRS builds on its `VRC24` helper
+//! (`Hardware/h_VRC24.cpp`, read, not copied). The chip is modelled here in the reference's terms
+//! — its two PRG registers, eight 9-bit CHR registers, mirroring, `misc` and the microwire pins —
+//! with the address lines each board wires to the chip's A0 and A1, and Konami's IRQ counter
+//! ([`VrcIrq`]) on the VRC4 kinds. Each kind's `sync` turns those registers and the board's own
+//! into windows ([`NrsVrc24::sync_prg`] is `VRC24::syncPRG(AND, OR)`).
+//!
+//! The DIP switches are all off. Three kinds replace the chip's `$F000` register with an IRQ of
+//! their own (273, 563, 565).
+
+use super::vrc_irq::VrcIrq;
+use super::{windows_for, Mapper, NO_ROM_WINDOW};
+use crate::cartridges::{BankWindows, CartridgeMemory};
+use crate::state::{InvalidState, StateReader, StateWriter};
+use crate::NametableMirroring;
+
+/// The work RAM a header declares: NES 2.0 byte 10 as written (the build's
+/// `InesHeader::prg_ram_size` floors it at 8 KiB), the iNES 1.0 default otherwise.
+fn declared_prg_ram(header: &crate::rom::InesHeader) -> usize {
+    if !header.is_nes20 {
+        return header.prg_ram_size;
+    }
+    let size = |shift: u8| if shift == 0 { 0 } else { 64_usize << shift };
+    size(header.byte10 & 0x0F) + size(header.byte10 >> 4)
+}
+
+/// A board IRQ replacing the chip's (`mapper273.cpp`, `mapper563.cpp`, `mapper565.cpp`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct OwnIrq {
+    enabled: u8,
+    counter: u16,
+    prescaler: u8,
+    mask: u8,
+    line: bool,
+    /// `mapper563.cpp` `prevAddr`, the PPU address last seen.
+    prev_address: u16,
+}
+
+/// A VRC2/VRC4 board of NintendulatorNRS.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NrsVrc24 {
+    banks: BankWindows,
+    mapper: u16,
+    /// The NES 2.0 submapper, 0 on an iNES 1.0 header.
+    sub: u8,
+    /// `isVRC4`: the VRC4's `misc` register, its four-way mirroring and its IRQ.
+    vrc4: bool,
+    /// The address lines wired to the chip's A0 and A1 (`VRC24::A0`, `VRC24::A1`).
+    a0: u16,
+    a1: u16,
+    prg: [u8; 2],
+    chr: [u16; 8],
+    mirroring: u8,
+    misc: u8,
+    pins: u8,
+    irq: VrcIrq,
+    own_irq: OwnIrq,
+    /// The board's own register.
+    reg: u16,
+    /// `mapper520.cpp` `currentCHRBank`: the CHR window the PPU last fetched from.
+    chr_window: u8,
+    /// Whether the image has CHR-ROM, and the work RAM size its header declares (the build gives
+    /// every image at least 8 KiB; the reference's `ROM->PRGRAMSize` is the declared size).
+    chr_rom: bool,
+    prg_ram_len: usize,
+    /// Derived by [`NrsVrc24::sync`].
+    prg_out: [i32; 4],
+    chr_out: [i32; 8],
+    chr_ram8: bool,
+}
+
+impl NrsVrc24 {
+    pub(crate) fn new(memory: &CartridgeMemory, mapper: i32) -> Self {
+        let header = memory.rom().header();
+        let mapper = u16::try_from(mapper).unwrap_or(0);
+        let (vrc4, a0, a1) = match mapper {
+            273 => (false, 0x04, 0x08),
+            565 => (false, 0x08, 0x04),
+            450 | 563 => (false, 0x01, 0x02),
+            520 | 571 => (true, 0x04, 0x08),
+            617 => (true, 0x05, 0x0A),
+            _ => (true, 0x01, 0x02),
+        };
+        let mut board = Self {
+            banks: windows_for(memory),
+            mapper,
+            sub: if header.is_nes20 {
+                u8::try_from(header.submapper & 0x0F).unwrap_or(0)
+            } else {
+                0
+            },
+            vrc4,
+            a0,
+            a1,
+            prg: [0, 1],
+            chr: [0; 8],
+            mirroring: 0,
+            misc: 0,
+            pins: 0,
+            irq: VrcIrq::new(),
+            own_irq: OwnIrq::default(),
+            reg: 0,
+            chr_window: 0,
+            chr_rom: !memory.rom().chr_rom().is_empty(),
+            prg_ram_len: declared_prg_ram(header),
+            prg_out: [0; 4],
+            chr_out: [0; 8],
+            chr_ram8: false,
+        };
+        board.power_on();
+        board.sync();
+        board
+    }
+
+    /// `VRC24::reset(RESET_HARD)` and each kind's own.
+    fn power_on(&mut self) {
+        self.mirroring = 0;
+        self.misc = 0;
+        self.pins = 0;
+        self.prg = [0, 1];
+        self.chr = std::array::from_fn(|bank| u16::try_from(bank).unwrap_or(0));
+        self.irq.reset();
+        self.own_irq = OwnIrq::default();
+        self.reg = 0;
+        self.chr_window = 0;
+        if self.mapper == 571 {
+            self.a0 = 0x04;
+            self.a1 = 0x08;
+        }
+    }
+
+    /// `VRC24::getPRGBank`.
+    fn chip_prg(&self, bank: usize) -> i32 {
+        let bank = if bank & 1 == 0 && self.misc & 2 != 0 {
+            bank ^ 2
+        } else {
+            bank
+        };
+        if bank & 2 != 0 {
+            0xFE | i32::from(bank & 1 != 0)
+        } else {
+            i32::from(self.prg[bank & 1])
+        }
+    }
+
+    /// `VRC24::syncPRG(AND, OR)`.
+    fn sync_prg(&mut self, and: i32, or: i32) {
+        for slot in 0..4 {
+            self.prg_out[slot] = (self.chip_prg(slot) & and) | or;
+        }
+    }
+
+    /// `VRC24::syncCHR(AND, OR)`.
+    fn sync_chr(&mut self, and: i32, or: i32) {
+        for slot in 0..8 {
+            self.chr_out[slot] = (i32::from(self.chr[slot]) & and) | or;
+        }
+    }
+
+    fn prg16(&mut self, slot: usize, bank: i32) {
+        self.prg_out[slot] = bank << 1;
+        self.prg_out[slot + 1] = (bank << 1) | 1;
+    }
+
+    fn prg32(&mut self, bank: i32) {
+        for slot in 0..4 {
+            self.prg_out[slot] = (bank << 2) | i32::try_from(slot).unwrap_or(0);
+        }
+    }
+
+    /// Each kind's `sync`.
+    fn sync(&mut self) {
+        self.chr_ram8 = false;
+        let r = i32::from(self.reg);
+        let sub = self.sub;
+        match self.mapper {
+            // `mapper450.cpp`: the microwire pins are the outer bank.
+            450 => {
+                let pins = i32::from(self.pins);
+                self.sync_prg(0x0F, pins << 4);
+                self.sync_chr(0x7F, pins << 7);
+            }
+            // `mapper520.cpp`: PRG A17 from D3 of the CHR register of the window last fetched.
+            520 => {
+                let window = usize::from(self.chr_window & 7);
+                self.sync_prg(0x1F, (i32::from(self.chr[window]) << 2) & 0x20);
+                self.sync_chr(0x07, 0);
+            }
+            // `mapper563.cpp`.
+            563 => {
+                let wide = sub == 0 || r & 0x02 != 0;
+                let (pa, ca) = if wide { (0x1F, 0xFF) } else { (0x0F, 0x7F) };
+                self.sync_prg(pa, (r << 4) & !pa);
+                self.sync_chr(ca, (r << 7) & !ca);
+            }
+            // `mapper570.cpp`: the CHR-RAM's one 8 KiB bank over the chip's CHR.
+            570 => {
+                self.sync_prg(0x0F, r << 4);
+                self.sync_chr(0xFF, 0);
+                self.chr_ram8 = true;
+            }
+            // `mapper571.cpp`: A0/A1 swap with the 256 KiB mode.
+            571 => {
+                let (pa, ca) = if r & 0x10 != 0 {
+                    (0x1F, 0xFF)
+                } else {
+                    (0x0F, 0x7F)
+                };
+                if r & 0x20 != 0 {
+                    self.sync_prg(pa, (r << 1) & !pa);
+                } else if (sub == 0 && r & 0x06 != 0)
+                    || (sub == 1 && r & 0x02 != 0 && r & 0x04 != 0)
+                    || sub == 2
+                {
+                    self.prg32(r >> 1);
+                } else {
+                    self.prg16(0, r);
+                    self.prg16(2, r);
+                }
+                self.sync_chr(ca, (r << 4) & !ca);
+                (self.a0, self.a1) = if r & 0x10 != 0 { (8, 4) } else { (4, 8) };
+            }
+            // `mapper617.cpp`: `sync1` on submapper 1, `sync0` otherwise.
+            617 => {
+                let (pa, ca, co) = if sub == 1 {
+                    (
+                        if r & 0x02 != 0 { 0x1F } else { 0x0F },
+                        if r & 0x01 != 0 { 0x7F } else { 0xFF },
+                        ((r << 8) & 0x100) | ((r << 6) & 0x080),
+                    )
+                } else {
+                    (
+                        if r & 0x04 != 0 { 0x1F } else { 0x0F },
+                        if r & 0x02 != 0 { 0x7F } else { 0xFF },
+                        r << 7,
+                    )
+                };
+                self.sync_prg(pa, (r << 4) & !pa);
+                self.sync_chr(ca, co & !ca);
+            }
+            // `mapper273.cpp`, `mapper565.cpp`: the chip alone (`syncCHR_ROM(0xFF, 0)`).
+            _ => {
+                self.sync_prg(0x1F, 0);
+                self.sync_chr(0xFF, 0);
+            }
+        }
+        for (slot, bank) in self.prg_out.iter().enumerate() {
+            self.banks.map_prg_8k(slot, *bank);
+        }
+        if self.chr_ram8 {
+            self.banks.map_chr_8k(0);
+        } else {
+            for (slot, bank) in self.chr_out.iter().enumerate() {
+                self.banks.map_chr_1k(slot, *bank);
+            }
+        }
+    }
+
+    /// `VRC24::syncMirror`.
+    fn mirroring(&self) -> NametableMirroring {
+        match self.mirroring & if self.vrc4 { 3 } else { 1 } {
+            0 => NametableMirroring::Vertical,
+            1 => NametableMirroring::Horizontal,
+            2 => NametableMirroring::SingleScreenA,
+            _ => NametableMirroring::SingleScreenB,
+        }
+    }
+
+    fn apply(&mut self, memory: &mut CartridgeMemory) {
+        self.sync();
+        memory.set_mirroring(self.mirroring());
+    }
+
+    /// `VRC24::write`, `$8000-$FFFF`.
+    fn write_chip(&mut self, address: u16, value: u8) {
+        let offset = address & 0xFFF;
+        let index = usize::from(offset & self.a0 != 0) | (usize::from(offset & self.a1 != 0) << 1);
+        match address >> 12 {
+            0x8 | 0xA => self.prg[usize::from((address >> 13) & 1)] = value,
+            0x9 => {
+                if !self.vrc4 || index == 0 {
+                    self.mirroring = value;
+                } else if index == 2 {
+                    self.misc = value;
+                }
+            }
+            0xF => {
+                if self.vrc4 {
+                    match index {
+                        0 => self.irq.write_latch_nibble(value, false),
+                        1 => self.irq.write_latch_nibble(value, true),
+                        2 => self.irq.write_control(value),
+                        _ => self.irq.acknowledge(),
+                    }
+                }
+            }
+            bank => {
+                let register = (usize::from(bank - 0xB) << 1) | (index >> 1);
+                let old = self.chr[register];
+                self.chr[register] = if index & 1 != 0 {
+                    (old & 0x00F) | (u16::from(value) << 4)
+                } else {
+                    (old & 0xFF0) | u16::from(value & 0x0F)
+                };
+            }
+        }
+    }
+
+    /// The `$F000-$FFFF` IRQ a kind has instead of the chip's. Returns whether it took the write.
+    fn write_own_irq(&mut self, address: u16, value: u8) -> bool {
+        if address < 0xF000 {
+            return false;
+        }
+        let irq = &mut self.own_irq;
+        match self.mapper {
+            // `mapper273.cpp` `writeIRQ`: A3 clear the counter, set the enable.
+            273 => {
+                if address & 8 == 0 {
+                    irq.counter = u16::from(value);
+                    irq.line = false;
+                } else {
+                    irq.enabled = value;
+                    if value & 1 == 0 {
+                        irq.prescaler = 0;
+                        irq.mask = 0x7F;
+                        irq.line = false;
+                    }
+                }
+            }
+            // `mapper563.cpp` `writeReg`: every write acknowledges.
+            563 => {
+                irq.line = false;
+                match address & 0x1C {
+                    0x0C => irq.enabled = 0,
+                    0x08 => {
+                        irq.enabled = 1;
+                        irq.counter = 0;
+                    }
+                    0x18 => self.reg = u16::from(value),
+                    0x1C => irq.counter = 0,
+                    _ => {}
+                }
+            }
+            // `mapper565.cpp` `writeIRQ`.
+            565 => match address & 0x0C {
+                0 => {
+                    irq.counter = u16::from(value);
+                    irq.prescaler = 0;
+                    irq.line = false;
+                }
+                4 => irq.enabled = value,
+                _ => {}
+            },
+            _ => return false,
+        }
+        true
+    }
+
+    /// The board's register below `$8000`.
+    fn write_low(&mut self, address: u16) -> bool {
+        let low = address & 0xFF;
+        match self.mapper {
+            // `mapper570.cpp`: `$5000-$5FFF`, the address.
+            570 if (0x5000..=0x5FFF).contains(&address) => self.reg = low,
+            // `mapper571.cpp` submapper 2: `$7000-$7FFF`, the address.
+            571 if self.sub == 2 && (0x7000..=0x7FFF).contains(&address) => self.reg = low,
+            _ => return false,
+        }
+        true
+    }
+
+    /// `VRC24::writeWRAM`'s board callback (`cbWrite6`).
+    fn write_wram_callback(&mut self, address: u16) {
+        let low = address & 0xFF;
+        match self.mapper {
+            571 if self.sub != 2 && self.reg & 1 == 0 => self.reg = low,
+            617 if self.reg & 0x08 == 0 => self.reg = low,
+            _ => {}
+        }
+    }
+
+    /// Whether `$6000-$7FFF` holds the 8 KiB work RAM (`ROM->PRGRAMSize >= 8192`).
+    const fn full_wram(&self) -> bool {
+        self.prg_ram_len >= 0x2000
+    }
+
+    /// `$6000-$7FFF` reads in the reference's terms.
+    #[allow(clippy::option_option)]
+    fn read_6000(&self, memory: &CartridgeMemory, address: u16) -> Option<Option<u8>> {
+        if !(0x6000..=0x7FFF).contains(&address) {
+            return None;
+        }
+        let ram = memory.prg_ram();
+        if self.full_wram() {
+            return Some(Some(ram[usize::from(address & 0x1FFF) % ram.len()]));
+        }
+        if address >= 0x7000 {
+            return Some(None);
+        }
+        if self.vrc4 {
+            // `readWRAM`: `misc` D0 enables the small RAM.
+            return Some(
+                (self.misc & 1 != 0 && !ram.is_empty())
+                    .then(|| ram[usize::from(address & 0xFFF) % ram.len()]),
+            );
+        }
+        // `readMicrowire`: the pins.
+        Some(Some(self.pins))
+    }
+
+    /// Whether `$8000-$FFFF` moves with the PPU's fetches.
+    const fn prg_follows_ppu(&self) -> bool {
+        self.mapper == 520
+    }
+}
+
+impl Mapper for NrsVrc24 {
+    banked!();
+
+    fn mapper_number(&self) -> i32 {
+        i32::from(self.mapper)
+    }
+
+    fn save_registers(&self, writer: &mut StateWriter) {
+        writer.write_raw(&self.prg);
+        for value in self.chr {
+            writer.write_u16(value);
+        }
+        writer.write_u8(self.mirroring);
+        writer.write_u8(self.misc);
+        writer.write_u8(self.pins);
+        self.irq.save_state(writer);
+        let irq = self.own_irq;
+        writer.write_u8(irq.enabled);
+        writer.write_u16(irq.counter);
+        writer.write_u8(irq.prescaler);
+        writer.write_u8(irq.mask);
+        writer.write_bool(irq.line);
+        writer.write_u16(irq.prev_address);
+        writer.write_u16(self.reg);
+        writer.write_u8(self.chr_window);
+    }
+
+    fn load_registers(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
+        reader.read_into(&mut self.prg)?;
+        for value in &mut self.chr {
+            *value = reader.read_u16()?;
+        }
+        self.mirroring = reader.read_u8()?;
+        self.misc = reader.read_u8()?;
+        self.pins = reader.read_u8()?;
+        self.irq.load_state(reader)?;
+        self.own_irq = OwnIrq {
+            enabled: reader.read_u8()?,
+            counter: reader.read_u16()?,
+            prescaler: reader.read_u8()?,
+            mask: reader.read_u8()?,
+            line: reader.read_bool()?,
+            prev_address: reader.read_u16()?,
+        };
+        self.reg = reader.read_u16()?;
+        self.chr_window = reader.read_u8()?;
+        self.sync();
+        Ok(())
+    }
+
+    fn reset(&mut self, _memory: &mut CartridgeMemory) {
+        self.power_on();
+        self.sync();
+    }
+
+    fn irq_asserted(&self) -> bool {
+        match self.mapper {
+            273 | 563 | 565 => self.own_irq.line,
+            _ => self.vrc4 && self.irq.asserted(),
+        }
+    }
+
+    fn on_cpu_cycle(&mut self, _memory: &mut CartridgeMemory) {
+        let irq = &mut self.own_irq;
+        match self.mapper {
+            // `mapper273.cpp` `cpuCycle`.
+            273 => {
+                if irq.enabled & 1 != 0 {
+                    irq.prescaler = irq.prescaler.wrapping_add(1);
+                    if irq.prescaler & irq.mask == 0 {
+                        irq.mask = 0xFF;
+                        irq.counter = (irq.counter + 1) & 0xFF;
+                        irq.line = irq.counter == 0;
+                    }
+                }
+            }
+            // `mapper565.cpp` `cpuCycle`: a step every 112 cycles, on its 64th.
+            565 => {
+                if irq.enabled & 1 != 0 {
+                    irq.prescaler = irq.prescaler.wrapping_add(1);
+                    if irq.prescaler == 64 {
+                        irq.counter = (irq.counter + 1) & 0xFF;
+                        irq.line = irq.counter == 0;
+                    }
+                    if irq.prescaler == 112 {
+                        irq.prescaler = 0;
+                    }
+                } else {
+                    irq.prescaler = 0;
+                    irq.line = false;
+                }
+            }
+            563 => {}
+            _ => {
+                if self.vrc4 {
+                    self.irq.step_cpu_cycle();
+                }
+            }
+        }
+    }
+
+    /// `mapper563.cpp` `ppuCycle`: every sixteenth fall of A12; `mapper520.cpp` `trapCHRRead`.
+    fn on_ppu_address_bus(&mut self, _memory: &mut CartridgeMemory, address: u16, _clock: i64) {
+        match self.mapper {
+            563 => {
+                let irq = &mut self.own_irq;
+                if irq.prev_address & 0x1000 != 0 && address & 0x1000 == 0 {
+                    irq.counter = irq.counter.wrapping_add(1);
+                    if irq.counter.trailing_zeros() >= 4 && irq.enabled != 0 {
+                        irq.line = true;
+                    }
+                }
+                irq.prev_address = address;
+            }
+            520 if address < 0x2000 => {
+                let window = address.to_be_bytes()[0] >> 2;
+                if window != self.chr_window {
+                    self.chr_window = window;
+                    self.sync();
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn ppu_irq_horizon(&self) -> Option<i64> {
+        if self.mapper == 563 {
+            None
+        } else {
+            Some(i64::MAX)
+        }
+    }
+
+    fn prg_ram_enabled(&self) -> bool {
+        false
+    }
+
+    fn intercept_cpu_write(
+        &mut self,
+        memory: &mut CartridgeMemory,
+        address: u16,
+        value: u8,
+    ) -> bool {
+        if self.write_low(address) {
+            self.apply(memory);
+            return true;
+        }
+        if !(0x6000..=0x7FFF).contains(&address) {
+            return false;
+        }
+        if self.full_wram() || (self.vrc4 && address < 0x7000 && self.misc & 1 != 0) {
+            self.write_wram_callback(address);
+            let ram = memory.prg_ram_mut();
+            if !ram.is_empty() {
+                let len = ram.len();
+                ram[usize::from(address & 0x1FFF) % len] = value;
+            }
+        } else if !self.vrc4 && address < 0x7000 {
+            // `writeMicrowire`.
+            self.pins = value;
+        }
+        self.apply(memory);
+        true
+    }
+
+    fn write_register(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        if address < 0x8000 {
+            return;
+        }
+        if !self.write_own_irq(address, value) {
+            self.write_chip(address, value);
+        }
+        self.apply(memory);
+    }
+
+    fn ppu_write(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        if !self.chr_rom {
+            self.banks.write_chr(address, value, memory.chr_ram_mut());
+        }
+    }
+
+    fn rom_windows(&self, memory: &CartridgeMemory) -> [usize; 4] {
+        if self.prg_follows_ppu() {
+            return [NO_ROM_WINDOW; 4];
+        }
+        self.banks.rom_windows(memory.rom().prg_rom().len())
+    }
+
+    fn cpu_read_override(&mut self, memory: &CartridgeMemory, address: u16) -> Option<Option<u8>> {
+        self.cpu_peek_override(memory, address)
+    }
+
+    fn cpu_peek_override(&self, memory: &CartridgeMemory, address: u16) -> Option<Option<u8>> {
+        self.read_6000(memory, address)
+    }
+
+    fn try_read_prg(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
+        if let Some(value) = self.read_6000(memory, address) {
+            return value;
+        }
+        self.banks
+            .read_prg(address, memory.rom().prg_rom(), memory.prg_ram())
+    }
+}
