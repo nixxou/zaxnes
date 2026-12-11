@@ -129,6 +129,13 @@ impl NrsLatch {
         self.state.open &= 0x00FF;
     }
 
+    /// Every `$8000-$FFFF` slot open bus (`SetPRG_OB4(0x8…0xF)`).
+    fn open_all(&mut self) {
+        for slot in 0x8..=0xF {
+            self.ob4(slot);
+        }
+    }
+
     fn chr8(&mut self, bank: i32) {
         self.banks.map_chr_8k(bank);
     }
@@ -526,6 +533,241 @@ impl NrsLatch {
                 self.chr8((r[0] << 3) | ((d >> 4) & 7));
                 self.mirror(self.header_mirroring);
             }
+            // `mapper494.cpp`.
+            494 => {
+                if a & 0x100 != 0 {
+                    if a & 1 != 0 {
+                        self.prg16(0x8, a >> 2);
+                        self.prg16(0xC, a >> 2);
+                    } else {
+                        self.prg32(a >> 3);
+                    }
+                } else if a & 1 != 0 && self.dip & 1 != 0 {
+                    self.open_all();
+                } else {
+                    self.prg16(0x8, a >> 2);
+                    self.prg16(0xC, (a >> 2) | 7);
+                }
+                self.chr8(((a >> 5) & 7) | ((a >> 1) & 8));
+                self.mirror_hv(a & 2 != 0);
+            }
+            // `mapper500.cpp`: `reg` at `$6000`/`$6001`, locked by `reg[1]` D7.
+            500 => {
+                self.prg16(0x8, (r[0] << 3) | (d & 7));
+                self.prg16(0xC, (r[0] << 3) | 7);
+                self.chr8(0);
+                self.mirror_hv(r[1] & 1 == 0);
+            }
+            // `mapper501.cpp`.
+            501 => {
+                self.prg32((r[0] << 2) + (d & 7));
+                self.chr8(0);
+                self.mirror_s(d & 0x10 != 0);
+            }
+            // `mapper502.cpp`.
+            502 => {
+                let mask = (8 << ((r[1] >> 4) & 3)) - 1;
+                if r[1] & 6 != 0 {
+                    self.prg32((r[0] << 2) + (d & (mask >> 1)));
+                } else {
+                    self.prg16(0x8, (r[0] << 3) + (d & mask));
+                    self.prg16(0xC, (r[0] << 3) + mask);
+                }
+                self.chr8(0);
+                if r[1] & 2 != 0 {
+                    self.mirror_s(d & 0x10 != 0);
+                } else {
+                    self.mirror_hv(r[1] & 1 == 0);
+                }
+            }
+            // `mapper573.cpp`.
+            573 => {
+                if a & 0x10 != 0 && self.prg_len > 128 * 1024 {
+                    self.open_all();
+                } else if a & 0x02 != 0 {
+                    self.prg16(0x8, (d & 0x0F) | ((a << 3) & !0x0F));
+                    self.prg16(0xC, 0x0F | ((a << 3) & !0x0F));
+                } else {
+                    self.prg16(0x8, (d & 0x07) | ((a << 3) & !0x07));
+                    self.prg16(0xC, 0x07 | ((a << 3) & !0x07));
+                }
+                self.chr8(0);
+                self.mirror(self.header_mirroring);
+            }
+            // `mapper574.cpp`.
+            574 => {
+                if a & 0x40 != 0 {
+                    self.prg32(((a >> 2) & !0x07) | (d & 0x07));
+                } else if a & 0x20 != 0 {
+                    self.prg32(((a >> 2) & !0x03) | (d & 0x03));
+                } else {
+                    self.prg32(((a >> 2) & !0x03) | (a & 0x03));
+                }
+                if a & 0x60 != 0 {
+                    self.mirror_s(d & 0x10 != 0);
+                } else {
+                    self.mirror_hv(d & 0x10 != 0);
+                }
+                self.chr8(0);
+            }
+            // `mapper575.cpp`.
+            575 => {
+                if a & 0x6 == 0x6 {
+                    self.prg32(a >> 1);
+                } else {
+                    self.prg16(0x8, a);
+                    self.prg16(0xC, a);
+                }
+                self.chr8(a);
+                self.mirror_hv(a & 0x08 != 0);
+            }
+            // `mapper576.cpp`.
+            576 => {
+                if a & 0x100 != 0 {
+                    self.prg16(0x8, a >> 4);
+                    self.prg16(0xC, a >> 4);
+                } else {
+                    self.prg32(a >> 5);
+                }
+                self.chr8(a);
+                self.mirror_hv(a & 0x200 != 0);
+            }
+            // `mapper577.cpp`.
+            577 => {
+                if a & i32::from(self.dip) != 0 {
+                    self.open_all();
+                } else {
+                    self.prg16(0x8, a);
+                    self.prg16(0xC, a);
+                }
+                self.chr8(a >> 1);
+                self.mirror(self.header_mirroring);
+            }
+            // `mapper579.cpp`.
+            579 => {
+                let prg = (a >> 2) & 0x1F;
+                self.chr8(0);
+                if a & 0x200 != 0 {
+                    self.prg16(0x8, prg);
+                    self.prg16(0xC, prg | 7);
+                } else if a & 0x001 != 0 {
+                    self.prg32(prg >> 1);
+                } else {
+                    self.prg16(0x8, prg);
+                    self.prg16(0xC, prg);
+                }
+                self.state.protect = a & 0x080 != 0;
+                self.mirror_hv(a & 0x002 != 0);
+            }
+            // `mapper580.cpp`.
+            580 => {
+                if a & 0x01 != 0 {
+                    self.prg32(a >> 5);
+                    self.chr8(((a >> 3) & !3) | ((a >> 2) & 3));
+                } else {
+                    self.prg16(0x8, a >> 4);
+                    self.prg16(0xC, a >> 4);
+                    self.chr8(((a >> 3) & !1) | ((a >> 2) & 1));
+                }
+                self.mirror_hv(a & 0x02 != 0);
+            }
+            // `mapper581.cpp`.
+            581 => {
+                self.chr8(0);
+                let prg = ((a >> 1) & 0x20) | (a & 0x1F);
+                if a & 0x20 != 0 {
+                    self.prg32(prg >> 1);
+                    self.state.protect = true;
+                } else {
+                    self.prg16(0x8, prg);
+                    self.prg16(0xC, prg | 7);
+                }
+                self.mirror_hv(a & 0x80 != 0);
+            }
+            // `mapper583.cpp`.
+            583 => {
+                let prg = (a & !0xF) | ((a << 3) & 0x08);
+                if a & 0x20 != 0 {
+                    self.prg32(((prg >> 1) & !7) | (d & 7));
+                    self.mirror_s(d & 0x10 != 0);
+                } else if a & 0x10 != 0 && a & 0x08 != 0 {
+                    self.prg16(0x8, (prg & !3) | (d & 3));
+                    self.prg16(0xC, prg | 3);
+                    self.mirror_hv(true);
+                } else {
+                    self.prg16(0x8, (prg & !7) | (d & 7));
+                    self.prg16(0xC, prg | 7);
+                    self.mirror_hv(false);
+                }
+                self.chr8(0);
+            }
+            // `mapper585.cpp`.
+            585 => {
+                let prg = a >> 1;
+                if a & i32::from(self.dip) != 0 {
+                    self.open_all();
+                } else if a & 1 != 0 {
+                    self.prg32(prg >> 1);
+                } else {
+                    self.prg16(0x8, prg);
+                    self.prg16(0xC, prg);
+                }
+                self.chr8(prg);
+                self.mirror_hv(a & 0x10 == 0);
+            }
+            // `mapper586.cpp`.
+            586 => {
+                if a & 0x08 != 0 {
+                    self.prg16(0x8, a);
+                    self.prg16(0xC, a);
+                } else {
+                    self.prg32(a >> 1);
+                }
+                self.chr8(a);
+                self.mirror_hv(a & 0x08 == 0);
+            }
+            // `mapper587.cpp`: `reg[0]` the first register, the latch once its D7 is set.
+            587 => {
+                let reg = r[0];
+                self.chr8(0);
+                if reg & 0x02 != 0 {
+                    self.prg16(0x8, (reg & !7) | (d & 7));
+                    self.prg16(0xC, reg | 7);
+                } else if reg & 0x80 != 0 {
+                    self.prg32(((reg >> 1) & !3) | (d & 3));
+                } else {
+                    self.prg16(0x8, (reg & !7) | (d & 7));
+                    self.prg16(0xC, (reg & !7) | (d & 7));
+                }
+                if reg & 0x04 != 0 {
+                    self.mirror_s(d & 0x10 != 0);
+                } else {
+                    self.mirror_hv(reg & 0x01 != 0);
+                }
+            }
+            // `mapper589.cpp`.
+            589 => {
+                if a & 0x20 != 0 {
+                    self.prg16(0x8, ((a >> 1) & 0x08) | (d & 0x07));
+                    self.prg16(0xC, ((a >> 1) & 0x08) | 0x07);
+                } else {
+                    self.prg16(0x8, 0x10 | ((a >> 1) & 0x07));
+                    self.prg16(0xC, 0x10 | ((a >> 1) & 0x07));
+                }
+                self.chr8(0);
+                self.mirror_hv(a & 1 != 0);
+            }
+            // `mapper590.cpp`.
+            590 => {
+                if d & 0x08 != 0 {
+                    self.prg32(d >> 1);
+                } else {
+                    self.prg16(0x8, d);
+                    self.prg16(0xC, d);
+                }
+                self.chr8(d);
+                self.mirror(self.header_mirroring);
+            }
             _ => {}
         }
     }
@@ -576,8 +818,33 @@ impl NrsLatch {
                     value & rom
                 };
             }
+            // `mapper573.cpp` `trapLatchWrite`.
+            573 if self.addr & 0x20 != 0 => address = (self.addr & 0x33) | (address & !0x33),
+            // `mapper574.cpp` `trapLatchWrite`.
+            574 if self.addr & 0x80 != 0 => address = (self.addr & !0x03) | (address & 0x03),
+            // `mapper579.cpp` `trapLatchWrite`.
+            579 if self.addr & 0x200 != 0 => address = (address & 0x01C) | (self.addr & !0x01C),
+            // `mapper581.cpp` `trapLatchWrite`.
+            581 if !(self.addr & 0x20 != 0 && address & 0x20 == 0) => {
+                address = (address & !0xC0) | (self.addr & 0xC0);
+            }
+            // `mapper583.cpp` `trapLatchWrite`: the address on a rising edge of A7 only.
+            583 if !(self.addr & 0x80 == 0 && address & 0x80 != 0) => address = self.addr,
+            // `mapper587.cpp` `writeReg`: the register until its D7 hands writes to the latch.
+            587 if self.reg[0] & 0x80 == 0 => {
+                self.reg[0] = value;
+                return;
+            }
+            // `mapper589.cpp` `trapLatchWrite`: the address on a falling edge of D3 only.
+            589 => {
+                if self.data & 0x08 != 0 && value & 0x08 == 0 {
+                    self.addr = address & 0x0FFF;
+                }
+                self.data = value;
+                return;
+            }
             // `Latch::busConflictAND`.
-            378 | 493 => {
+            378 | 493 | 590 => {
                 value &= self.rom_at(memory, address);
             }
             // `mapper439.cpp` `writeLatch`: the data under `$7001`'s mask, the address kept.
@@ -622,6 +889,13 @@ impl NrsLatch {
             // `mapper470.cpp` and `mapper485.cpp` `writeOuterBank`: `$5000-$5FFF`.
             470 | 485 if (0x5000..=0x5FFF).contains(&address) => {
                 self.reg[0] = value;
+                true
+            }
+            // `mapper500.cpp`-`mapper502.cpp` `writeReg`: `$6000-$6FFF`, until `reg[1]` D7.
+            500..=502 if (0x6000..=0x6FFF).contains(&address) => {
+                if self.reg[1] & 0x80 == 0 {
+                    self.reg[usize::from(address & 1)] = value;
+                }
                 true
             }
             // `mapper493.cpp` `writeOuterBank`: `$6000-$7FFF`.

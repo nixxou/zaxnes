@@ -226,6 +226,24 @@ default = [
     "board-270",
     "board-407",
     "board-408",
+    "board-494",
+    "board-500",
+    "board-501",
+    "board-502",
+    "board-573",
+    "board-574",
+    "board-575",
+    "board-576",
+    "board-577",
+    "board-579",
+    "board-580",
+    "board-581",
+    "board-583",
+    "board-585",
+    "board-586",
+    "board-587",
+    "board-589",
+    "board-590",
     "board-454",
     "board-459",
     "board-462",
@@ -473,6 +491,24 @@ board-427 = ["board-256"]
 board-270 = ["board-256"]
 board-407 = ["board-256"]
 board-408 = ["board-256"]
+board-494 = ["board-nrs-latch"]
+board-500 = ["board-nrs-latch"]
+board-501 = ["board-nrs-latch"]
+board-502 = ["board-nrs-latch"]
+board-573 = ["board-nrs-latch"]
+board-574 = ["board-nrs-latch"]
+board-575 = ["board-nrs-latch"]
+board-576 = ["board-nrs-latch"]
+board-577 = ["board-nrs-latch"]
+board-579 = ["board-nrs-latch"]
+board-580 = ["board-nrs-latch"]
+board-581 = ["board-nrs-latch"]
+board-583 = ["board-nrs-latch"]
+board-585 = ["board-nrs-latch"]
+board-586 = ["board-nrs-latch"]
+board-587 = ["board-nrs-latch"]
+board-589 = ["board-nrs-latch"]
+board-590 = ["board-nrs-latch"]
 board-454 = ["board-nrs-latch"]
 board-459 = ["board-nrs-latch"]
 board-462 = ["board-nrs-latch"]
