@@ -1312,7 +1312,9 @@ impl Cartridge {
             && mapper == 1
             && rom.header().is_nes20
             && rom.header().submapper == 6;
-        let bus_conflicts = registry::has_bus_conflicts(mapper, rom.header());
+        // The header's number: an alias may differ from its board here (NES20DB step 8: 3870
+        // runs mapper 30's board without its bus conflicts).
+        let bus_conflicts = registry::has_bus_conflicts(header_mapper, rom.header());
         let memory = CartridgeMemory::new(rom, sizes);
         let Some(board) = registry::create_board(mapper, &memory) else {
             return Err(RomLoadError::new(

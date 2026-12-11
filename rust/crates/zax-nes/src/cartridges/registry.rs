@@ -193,6 +193,9 @@ pub(crate) const fn board_number(mapper: i32) -> i32 {
         // (`crate::ersan2_overlay`).
         #[cfg(feature = "board-532")]
         532 => 19,
+        // NES20DB step 8: 3870, an online prototype of *Super Tilt Bro.*, is mapper 30's board
+        // without its bus conflicts (NintendulatorNRS `mapper030.cpp`, `busConflicts`).
+        3870 => 30,
         _ => mapper,
     }
 }
@@ -1367,6 +1370,7 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     628,
     #[cfg(feature = "board-682")]
     682,
+    3870,
     #[cfg(feature = "board-682")]
     3872,
 ];

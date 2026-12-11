@@ -1674,3 +1674,11 @@ fn nes20db_595_shift_register_and_flash_id() {
     assert_eq!(Some(0xBF), cartridge.try_cpu_read(0x8000));
     assert_eq!(Some(0xB7), cartridge.try_cpu_read(0x8001));
 }
+
+/// `mapper030.cpp`: mapper 3870 runs UNROM 512 without bus conflicts, its latch at `$C000`.
+#[test]
+fn nes20db_3870_is_unrom512_without_conflicts() {
+    let mut core = MapperRom::new(3870).prg(32).chr(0).load();
+    core.mapper_write(0xC000, 3);
+    assert_eq!([6, 7, 30, 31], core.prg_windows());
+}
