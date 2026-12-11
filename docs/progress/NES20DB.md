@@ -251,6 +251,10 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       menu), 533 *Dong Dong Nao II* (its lesson and keyboard screen), 553 *Dong Dong Nao 1* (its
       title). No other number of the 179 the branch added has a dump in the Hackset: they are
       Chinese multicarts and machines that only nes20db's own sets hold.
+- [ ] 10e-1, the owner's archives (2026-12-12): 2 486 real images (ProjectPnP2023-12-31's
+      2 322 plug and play dumps, about 1 000 of them VT; 23 VT389 of mapper 496; the voice boards
+      177.1, 178.2, 241.1-2; ten lot 8 multicarts; 629 and 636, newer than nes20db 2026-09-26),
+      benched on dev and on the branch. Local only; how to resume: `G:/tmp/bigbench/REPRISE.md`.
 - [ ] 10e, checks owed: *Mega Man Remastered* 4.6 (lot 6 note); the 28 bench images that are not
       ok under both headers, one by one (not regressions, never reviewed).
 - [ ] 10f, sound and missing parts:
