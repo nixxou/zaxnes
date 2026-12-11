@@ -190,7 +190,17 @@ to this plan, with the owner, is summarised in `docs/review/MAPPER-NUMBERING.md`
 Everything found open while the lots ran, gathered on the owner's request. Same gates as above;
 "NRS" is NintendulatorNRS (`cleanroom/nintendulatornrs/src`, readable), MAME is read only.
 
-- [ ] 10a, stale NES 2.0 headers (the old "lot 6b", agreed 2026-12-10, never built). A NES 2.0
+- [x] 10a, done (f52a8108 core, 7da1afa6 option): the owner turned it into an option,
+      `emu.nes20_header`, global and per game (2026-12-11): **Smart** (default, the rule below),
+      **ROM header first** (the header whole, not even the proven renumberings), **Database
+      first** (every stale field whatever the header holds, then the table's entry as an iNES 1.0
+      header takes it, board included). The save guards hold in every mode. `rom/stale.rs`,
+      `rom/nes20db_stale.rs` (577 rows on 390 dumps, `nes20db.py stale-table`); the log line is
+      the load note ("cartridge database: stale NES 2.0 header: submapper 0 -> 2"). Desktop
+      window, console tree, the game's Emulation page, libretro. Collections: 148 NES 2.0 images,
+      5 in the table (three expansion-device rows, which this build reads only for the Vs.
+      System's wiring, and the two *Legends of Owlia*, 30.0 to 30.2, the same bus-conflict board
+      here): nothing changes on screen. Stale headers (the old "lot 6b", agreed 2026-12-10). A NES 2.0
       header whose field holds exactly the value an older nes20db gave that CRC was generated from
       that database, not chosen: the field takes the 2026-09-26 value. Any other value is a choice
       (a hack's battery, a player's region) and stays.
