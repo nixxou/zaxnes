@@ -231,15 +231,30 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
   4. The VT09 sheet: one dump grey, two very dark; check again.
   5. Lexibook Power Console stuck on its fade (RAM `$52` never set); most Orb Gaming and
      dreamGEAR VT32 dumps a flat colour.
-  6. VT369 `$2049` vertical and small LCD modes: rotate the Cyber Arcade Pocket's portrait screen.
+  6. VT369 `$2049` vertical and small LCD modes: the Cyber Arcade Pocket's portrait screen. NRS
+     has them (`OneBus_VT369.cpp` `PPU_VT369::IntWrite` at `$2049`, reading `$2041`/`$2047`:
+     3F/54 small and rotated, FF/A8 small unrotated; `GFX.cpp` `smallLCDMode`/`verticalMode`, the
+     160x128 window from the LCD registers, `Draw2xVertical`; the d-pad turned in
+     `c_s_stdcont.cpp`). Empirical rules with exceptions: follow the mode per frame (menu against
+     games), not one fixed rotation. MAME's `lxcap` is marked not working.
 - [ ] 10e, checks owed: *Mega Man Remastered* 4.6 (lot 6 note); the 28 bench images that are not
       ok under both headers, one by one (not regressions, never reviewed).
 - [ ] 10f, sound and missing parts:
-  1. VT32 PCM/ADPCM channels (`$4012`, `$4032-$4039`): NRS has none, MAME is the only reading.
+  1. VT32 PCM/ADPCM channels: NRS has them (`OneBus_VT32.cpp` `APU_VT32`, corrected 2026-12-11:
+     this plan first said it had none): two channels read straight from the ROM, 8-bit unsigned
+     PCM to 12 bits, a modified IMA ADPCM clamped to -2048..2047 high nibble first; address
+     `$4012`/`$4035`/`$4036`, period `$4032`, start and mode `$4033`, stops `$4037-$4039`, status
+     at `$4014`; mixed in `Run` with an optional filter. Its comments leave the end markers and
+     some stops as guesses. MAME does not wire them (its VT APU is the NES one, "TODO").
   2. VT32 CHR-RAM mode (`$411D` D2), sprite 0 hit in 8 bpp, the MMC1 mode's write filter.
   3. VT369: sound timer IRQ, the A12 counter on enhanced fetches, 426.3's LCD controller, the
      16-bit DAC and its low-pass filter (today the `OneBus` 7-bit DAC).
-  4. 531 (Little-Kim PC-95) keyboard; its LPC chip is a stub in NRS too.
+  4. 531 (Little-Kim PC-95) keyboard and voice. NRS's chip is a stub (status 0, the bit
+     reception commented out); `mapper531.cpp` line 62 notes an unfinished study of `$4C04-$4C07`
+     as two lines, SDA and SCL. Reverse engineering: the protocol (what a bit, a command, an end
+     are), the decoder variant (coefficient tables, bit order, rate; `lpc10.rs` is a lead, not a
+     proof) and the status timing the software waits on. The other voice boards (241, 177, 178.2,
+     NRS `s_LPC10.cpp`; 163.1's 3-bit ADPCM) are done since 8h.
   5. Dendy pads: NRS returns 0 after the 8 buttons there too (not followed, lead noted).
   6. 496: a host mouse to the board, the pad read live on `$4016`.
   7. NS17's approximations (495 and 468 latches on the address, 800's scanline detection, the

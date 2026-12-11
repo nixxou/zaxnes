@@ -2423,7 +2423,7 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   reference; the 256 by 240 frame keeps the even column of the even line (point sampling, so thin
   details can drop) and its sprites likewise, the eight-byte entries `$4201` turns on included.
   The vertical and small LCD modes of `$2049` (the Cyber Arcade Pocket's portrait screen) are not
-  rotated: those menus show sideways. The GPIO ports (`vt369_gpio.rs`, `h_OneBus_GPIO.cpp`) with
+  rotated: those menus show sideways (NintendulatorNRS has them, NES20DB 10d). The GPIO ports (`vt369_gpio.rs`, `h_OneBus_GPIO.cpp`) with
   mapper 426's serial ROM (misc ROM tail) and mapper 427's inverter and 24C04 EEPROM (512 bytes of
   battery RAM, the page bit in the chip address); 426 submapper 3's LCD controller is not attached
   (its one dump lacks the serial ROM, the reference attaches nothing then). Checked: Cheertone
@@ -2522,7 +2522,8 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   multiply/divide unit (always ready), the CHR descrambling of `$411E` D6-D7, the second 2 KiB of
   RAM, the RGB 4-4-4 palette and the 512-byte palette, the 8 bpp mode (`$2010` = `$80`, 16-bit
   nametable entries, 32-pixel sprites, the two-layer form of `$201C` D0). Not ported: the two
-  PCM/ADPCM channels (`$4012`/`$4032`-`$4039`, no sound from them), the CHR-RAM mode of `$411D`
+  PCM/ADPCM channels (`$4012`/`$4032`-`$4039`, no sound from them; NintendulatorNRS has them in
+  `APU_VT32`, NES20DB 10f), the CHR-RAM mode of `$411D`
   D2, sprite 0 hit in 8 bpp, the MMC1 mode's CPU-cycle write filter. Open: the Lexibook Power
   Consoles sit on their fade (RAM `$52` never set); most Orb Gaming and dreamGEAR VT32 dumps show
   a flat colour; checked on the owner's MAME dumps (Micro Arcade 250-in-1, Mega Man Pico Player
