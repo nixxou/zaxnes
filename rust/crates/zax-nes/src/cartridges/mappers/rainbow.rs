@@ -237,6 +237,8 @@ impl FlashS29 {
 /// Mapper 682.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rainbow {
+    /// NES 2.0 mapper 3872's Rainbow v1.3 register map ([`Rainbow::new_v13`]).
+    v13: bool,
     high_banks: [u16; 8],
     low_banks: [u16; 2],
     chr_banks: [u16; 16],
@@ -330,8 +332,19 @@ impl Rainbow {
     /// The flash save file's sector, the S29's smallest erase unit (`FlashRom`).
     pub(crate) const FLASH_TRACK_SECTOR: usize = 0x2000;
 
+    /// NES 2.0 mapper 3872, Rainbow v1.3 (one build of *Super Tilt Bro.*): the board of 682 with
+    /// its `$4120` being today's `$4118`, as NintendulatorNRS translates it (`mapper682.cpp`
+    /// `writeReg`, read, not copied).
+    pub(crate) fn new_v13(memory: &CartridgeMemory) -> Self {
+        Self {
+            v13: true,
+            ..Self::new(memory)
+        }
+    }
+
     pub(crate) fn new(_memory: &CartridgeMemory) -> Self {
         Self {
+            v13: false,
             high_banks: [0; 8],
             low_banks: [0; 2],
             chr_banks: [0; 16],
@@ -558,6 +571,11 @@ impl Rainbow {
     }
 
     fn write_register_value(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        let address = if self.v13 && address == 0x4120 {
+            0x4118
+        } else {
+            address
+        };
         let set_high =
             |word: &mut u16, value: u8| *word = (*word & 0x00FF) | (u16::from(value) << 8);
         let set_low = |word: &mut u16, value: u8| *word = (*word & 0xFF00) | u16::from(value);
@@ -1033,7 +1051,11 @@ impl Rainbow {
 
 impl Mapper for Rainbow {
     fn mapper_number(&self) -> i32 {
-        682
+        if self.v13 {
+            3872
+        } else {
+            682
+        }
     }
 
     fn banks(&self) -> Option<&BankWindows> {

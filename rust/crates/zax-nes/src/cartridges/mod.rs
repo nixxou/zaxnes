@@ -601,6 +601,8 @@ const fn nametable_pages_vary(mapper: i32) -> bool {
             | 284
             // MAPPERS-N: 682 serves every table.
             | 682
+            // NES20DB step 8: 3872, Rainbow v1.3, the same board.
+            | 3872
     )
 }
 
@@ -746,6 +748,8 @@ const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
             | 284
             // MAPPERS-N: 682's CPU IRQ, VRC6 audio and PPU-idle detection (`Rainbow.cpp`).
             | 682
+            // NES20DB step 8: 3872, Rainbow v1.3, the same board.
+            | 3872
             // MAPPERS-N: the CPU-clocked counters of `IrqLatch`.
             | 56
             | 142
@@ -977,6 +981,8 @@ const fn watches_ppu_reads(mapper: i32) -> bool {
             | 284
             // MAPPERS-N: 682 counts every fetch for its scanline IRQ and extended modes.
             | 682
+            // NES20DB step 8: 3872, Rainbow v1.3, the same board.
+            | 3872
             // MAPPERS-P: 362 and 398 take their outer banks from the CHR window last fetched
             // (`extcl_rd_chr_362`/`_398`, reads only).
             | 362
@@ -2308,7 +2314,7 @@ impl Cartridge {
     #[cfg(feature = "board-682")]
     #[must_use]
     pub fn snoops_cpu_bus(&self) -> bool {
-        self.mapper_number() == 682
+        matches!(self.mapper_number(), 682 | 3872)
     }
 
     /// See [`Mapper::snoop_cpu_bus_write`].
@@ -2789,7 +2795,8 @@ mod tests {
         }
         // MAPPERS-N: mapper 682 counts every fetch for its scanline IRQ (`Rainbow.cpp`).
         if Cartridge::is_supported(682) {
-            expected.extend_from_slice(&[682, 682]);
+            // NES20DB step 8: 3872 is the same board (Rainbow v1.3).
+            expected.extend_from_slice(&[682, 682, 3872, 3872]);
         }
         expected.sort_unstable();
         assert_eq!(
@@ -2895,7 +2902,8 @@ mod tests {
         }
         // MAPPERS-N: mapper 682's jitter counter runs on every CPU cycle (`Rainbow.cpp`).
         if Cartridge::is_supported(682) {
-            expected.extend_from_slice(&[682, 682]);
+            // NES20DB step 8: 3872 is the same board (Rainbow v1.3).
+            expected.extend_from_slice(&[682, 682, 3872, 3872]);
         }
         assert_eq!(
             moved,

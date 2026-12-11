@@ -1346,6 +1346,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     628,
     #[cfg(feature = "board-682")]
     682,
+    #[cfg(feature = "board-682")]
+    3872,
 ];
 
 /// Whether `mapper` is implemented.
@@ -1976,7 +1978,7 @@ pub(crate) fn board_memory_sizes(mapper: i32, header: &InesHeader) -> BoardMemor
         // MAPPERS-N: the Rainbow's PRG-ROM is an S29 flash the game programs (Mesen2
         // `Rainbow.cpp`, `FlashS29`); its smallest erase unit, 8 KiB, is the tracking sector.
         #[cfg(feature = "board-682")]
-        682 => BoardMemorySizes {
+        682 | 3872 => BoardMemorySizes {
             flash_sector: Some(super::mappers::Rainbow::FLASH_TRACK_SECTOR),
             ..BoardMemorySizes::default()
         },
@@ -3083,6 +3085,8 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         284 => Board::IrqBoard(IrqBoard::Drip(Box::new(Drip::new(memory)))),
         #[cfg(feature = "board-682")]
         682 => Board::IrqBoard(IrqBoard::Rainbow(Box::new(Rainbow::new(memory)))),
+        #[cfg(feature = "board-682")]
+        3872 => Board::IrqBoard(IrqBoard::Rainbow(Box::new(Rainbow::new_v13(memory)))),
         #[cfg(feature = "board-252")]
         252 => Board::IrqBoard(IrqBoard::Waixing252(Box::new(Waixing252::new(memory)))),
         #[cfg(feature = "board-253")]

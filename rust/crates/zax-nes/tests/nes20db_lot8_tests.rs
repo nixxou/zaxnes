@@ -1494,3 +1494,16 @@ fn nes20db_615_outer_at_6000() {
     core.mapper_write(0x8000, 2);
     assert_eq!([4, 5, 14, 15], core.prg_windows());
 }
+
+/// `mapper682.cpp`: mapper 3872, Rainbow v1.3, writes today's `$4118` (the `$8000` PRG bank's
+/// low byte) at `$4120`.
+#[cfg(feature = "board-682")]
+#[test]
+fn nes20db_3872_is_rainbow_v13() {
+    let mut core = MapperRom::new(3872).prg(64).chr(8).submapper(0).load();
+    core.mapper_write(0x4120, 0x05);
+    let windows = core.prg_windows();
+    let mut reference = MapperRom::new(682).prg(64).chr(8).submapper(0).load();
+    reference.mapper_write(0x4118, 0x05);
+    assert_eq!(reference.prg_windows(), windows);
+}
