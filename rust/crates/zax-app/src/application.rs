@@ -1054,7 +1054,9 @@ impl Running {
         let button_box = self.host.expected_button_box();
         // The Oeka Kids tablet of the games made for it: its pen is the pointer.
         let tablet = (self.host.expects_tablet() && self.source.bindings().tablet()).then(|| {
-            let pixel = self.host.pixel_under(snapshot.pointer, snapshot.pointer_size);
+            let pixel = self
+                .host
+                .pixel_under(snapshot.pointer, snapshot.pointer_size);
             let (x, y) = pixel.map_or((-1, -1), |pixel| (pixel.x, pixel.y));
             // MesenCE: the pen touches the tablet below its 48 top lines, its button is the
             // mouse's left one.
@@ -1088,10 +1090,17 @@ impl Running {
         let subor_mouse = self.host.subor_mouse().is_some();
         // Lot UM6578: the chip's PS/2 or serial mouse moves as the Super NES mouse does.
         let um6578_mouse = self.host.um6578_ps2().is_some();
+        // NES20DB step 8: the BBK computers' PS/2 mouse, the same way.
+        let bbk_mouse = self
+            .host
+            .session()
+            .and_then(|session| session.core().zaxnes())
+            .is_some_and(zax_nes::NesCore::is_bbk);
         if zapper_ports == [false, false]
             && accessory == crate::emulation::game_ports::Accessory::None
             && !subor_mouse
             && !um6578_mouse
+            && !bbk_mouse
             && !runner
             && !pachinko
             && !abl_pinball
@@ -1132,7 +1141,10 @@ impl Running {
             }
             let config = bindings.zapper_of_port(port, zapper_ports);
             let calibration = bindings.gun_calibration(config.calibration_key());
-            let mut aim = self.host.zapper_aimer.sample(port, config, calibration, &frame);
+            let mut aim = self
+                .host
+                .zapper_aimer
+                .sample(port, config, calibration, &frame);
             // The pointer hidden in full screen: the system pointer's Zapper shows its sight.
             if config.mode == crate::input::zapper_config::AimMode::System {
                 aim.sight = self.pointer_crosshair && config.sight;
@@ -1223,6 +1235,11 @@ impl Running {
                 let (dx, dy, buttons) = aimer.mouse_motion(config, &frame);
                 ports.move_subor_mouse(dx, dy, buttons);
             }
+            if bbk_mouse {
+                let config = bindings.zapper(ZapperSlot::Mouse);
+                let (dx, dy, buttons) = aimer.mouse_motion(config, &frame);
+                ports.move_ps2_mouse(dx, dy, buttons);
+            }
         }
         // How far around its aim the game's Zapper sees light: the widest of the ports'.
         let reach = (0..2)
@@ -1244,7 +1261,11 @@ impl Running {
         let wish = self.source.bindings().four_players();
         let multitap = self.host.game_multitap(wish);
         // Forced for every game, or for this one.
-        let forced = self.host.game_ports_choice().four_players.unwrap_or(wish == FourPlayers::On);
+        let forced = self
+            .host
+            .game_ports_choice()
+            .four_players
+            .unwrap_or(wish == FourPlayers::On);
         self.source.four_players = multitap != Multitap::None || forced;
         multitap
     }
@@ -1278,9 +1299,8 @@ impl Running {
             self.host.toggle_keyboard_typing();
         }
         self.scroll_lock_down = scroll_lock;
-        let typing = self.host.keyboard_typing()
-            && !self.ui.wants_keyboard()
-            && !self.ui.console_shown();
+        let typing =
+            self.host.keyboard_typing() && !self.ui.wants_keyboard() && !self.ui.console_shown();
         let family_keys = match self.host.typing_keyboard() {
             Some(kind) if typing => {
                 crate::input::family_keyboard::keys_down_of(kind, &self.input.keyboard)
@@ -1630,13 +1650,15 @@ impl Running {
         // it is without one, and the game's bezel goes around it (owner remark, 2026-11-28).
         #[cfg(feature = "shaders")]
         let shader = self.window.wgpu().and_then(|display| {
-            display.shader_lines().map(|_| match display.shaders().status() {
-                zax_platform::slang_chain::ShaderStatus::Active(preset) => preset
-                    .to_string_lossy()
-                    .to_ascii_lowercase()
-                    .contains("bezel"),
-                _ => false,
-            })
+            display
+                .shader_lines()
+                .map(|_| match display.shaders().status() {
+                    zax_platform::slang_chain::ShaderStatus::Active(preset) => preset
+                        .to_string_lossy()
+                        .to_ascii_lowercase()
+                        .contains("bezel"),
+                    _ => false,
+                })
         });
         #[cfg(not(feature = "shaders"))]
         let shader: Option<bool> = None;
@@ -1794,11 +1816,9 @@ impl Running {
         } else {
             picture_aspect
         };
-        let follow = follows.then(|| {
-            crate::bezels::show::Follow {
-                view_projection: scene.frame_view(aspect).view_projection(),
-                corners: scene.picture_corners(),
-            }
+        let follow = follows.then(|| crate::bezels::show::Follow {
+            view_projection: scene.frame_view(aspect).view_projection(),
+            corners: scene.picture_corners(),
         });
         let show = self.state.bezels.get_or_insert_with(BezelShow::default);
         let wanted = bezel.map(|bezel| Wanted {
@@ -2560,7 +2580,7 @@ impl Running {
                     nes_picture_rgb: &[],
                     nes_picture_hd: None,
                     nes_overlay_hd: None,
-                        };
+                };
                 draw_eyes(
                     graphics,
                     (view, right_view.as_ref()),
@@ -2691,8 +2711,7 @@ impl Running {
         use crate::input::zapper_config::AimMode;
         self.pointer_crosshair = false;
         let settings = self.host.settings();
-        if !settings.fullscreen() || !settings.hide_cursor_fullscreen() || self.ui.needs_pointer()
-        {
+        if !settings.fullscreen() || !settings.hide_cursor_fullscreen() || self.ui.needs_pointer() {
             return false;
         }
         let zapper_ports = self.host.zapper_ports();
@@ -2701,7 +2720,9 @@ impl Running {
             .filter(|port| zapper_ports[*port])
             .map(|port| bindings.zapper_of_port(port, zapper_ports))
             .collect();
-        let pointer = zappers.iter().filter(|config| config.mode == AimMode::System);
+        let pointer = zappers
+            .iter()
+            .filter(|config| config.mode == AimMode::System);
         if pointer.clone().next().is_some() {
             let sight = pointer.clone().any(|config| config.sight);
             self.pointer_crosshair = sight;
@@ -3847,8 +3868,8 @@ fn steer_robot_with_camera_controls(
     snapshot: &mut InputSnapshot,
     real: f32,
 ) {
-    use controls::CameraAction;
     use crate::input::input_action::InputAction;
+    use controls::CameraAction;
     use zax_render::geometry::{DRAG_DEGREES_PER_PIXEL, ROTATION_DEGREES_PER_SECOND};
     /// Notches of the wheel a second a held zoom is worth.
     const ZOOM_NOTCHES_PER_SECOND: f32 = 6.0;
@@ -4039,11 +4060,10 @@ fn update_cursor(
         snapshot.pointer_moved,
         real,
     ) || cfg!(target_os = "emscripten"); // Web: the page keeps the mouse (it clicks the pad).
-    // Lot ROB: over the robot the hand is the pointer. In full screen with the pointer hidden,
-    // nothing while the game runs.
-    let visible = visible
-        && !robot_hand
-        && !(always_hidden && host.state() == EmulationState::Running);
+                                         // Lot ROB: over the robot the hand is the pointer. In full screen with the pointer hidden,
+                                         // nothing while the game runs.
+    let visible =
+        visible && !robot_hand && !(always_hidden && host.state() == EmulationState::Running);
     if input.pointer.cursor_visible() != visible {
         input.pointer.set_cursor_visible(visible);
     }
@@ -4062,7 +4082,11 @@ fn picture_place(
     frame: Option<zax_render::camera::PictureFrame>,
 ) -> crate::bezels::layout::Place {
     let (width, height) = (view.0.max(1) as f32, view.1.max(1) as f32);
-    let aspect = if aspect.is_finite() && aspect > 0.0 { aspect } else { 4.0 / 3.0 };
+    let aspect = if aspect.is_finite() && aspect > 0.0 {
+        aspect
+    } else {
+        4.0 / 3.0
+    };
     let (picture_height, centre) = frame.map_or_else(
         || ((width / aspect).min(height), [width / 2.0, height / 2.0]),
         |frame| {
@@ -4240,8 +4264,7 @@ fn colour_picture(
 fn vt_picture(state: &mut RunState, width: usize, colors: &[u32]) {
     use zax_engine3d::palette::{nes_color, nes_color_emphasized};
     let rows = state.picture_height;
-    if width < 256 || rows < 240 || state.picture.len() < width * rows || colors.len() < 256 * 240
-    {
+    if width < 256 || rows < 240 || state.picture.len() < width * rows || colors.len() < 256 * 240 {
         return;
     }
     let (margin, margin_y) = ((width - 256) / 2, (rows - 240) / 2);
@@ -4348,9 +4371,14 @@ fn draw_hd_picture(state: &mut RunState, session: &GameSession, width: usize) {
     let core = session.core();
     let frame = u64::try_from(core.frame_count()).unwrap_or(0);
     let pack_id = std::sync::Arc::as_ptr(&loaded) as usize;
-    if state.hd.drawn_from.as_ref().is_some_and(|(pack, drawn, picture)| {
-        *pack == pack_id && *drawn == frame && *picture == state.picture
-    }) && !state.hd.picture.is_empty()
+    if state
+        .hd
+        .drawn_from
+        .as_ref()
+        .is_some_and(|(pack, drawn, picture)| {
+            *pack == pack_id && *drawn == frame && *picture == state.picture
+        })
+        && !state.hd.picture.is_empty()
     {
         state.hd_scale = loaded.pack.scale.max(1) as usize;
         return;
@@ -4376,7 +4404,12 @@ fn draw_hd_picture(state: &mut RunState, session: &GameSession, width: usize) {
         .compose(&loaded.pack, &loaded.chr, &input, &mut state.hd.picture);
     state.hd.generation += 1;
     state.hd_scale = loaded.pack.scale.max(1) as usize;
-    let mut source = state.hd.drawn_from.take().map(|(_, _, picture)| picture).unwrap_or_default();
+    let mut source = state
+        .hd
+        .drawn_from
+        .take()
+        .map(|(_, _, picture)| picture)
+        .unwrap_or_default();
     source.clear();
     source.extend_from_slice(&state.picture);
     state.hd.drawn_from = Some((pack_id, frame, source));
@@ -4413,7 +4446,9 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
     // `video.scaling` and `video.scaling_fill_height`, read before the scene is borrowed.
     let host_scaling = (
         host.settings().get(SettingId::VideoScaling).as_int(),
-        host.settings().get(SettingId::VideoScalingFillHeight).as_bool(),
+        host.settings()
+            .get(SettingId::VideoScalingFillHeight)
+            .as_bool(),
     );
     // `video.scanlines` (owner request, 2026-11-28).
     // Owner, 2026-11-28: a slang preset drawing the 2D picture replaces them.
@@ -4662,9 +4697,7 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
     // Lot SCALING: how the 2D picture is scaled. In the integer scalings with
     // `video.scaling_fill_height`, a few more rows are cut so that the next multiple fills the
     // view's height (the overscan's own values stay as they are).
-    let scaling = crate::picture_scaling::Scaling::from_setting(
-        host_scaling.0,
-    );
+    let scaling = crate::picture_scaling::Scaling::from_setting(host_scaling.0);
     scene.picture_filter = if two_dimensional {
         zax_render::scene::picture_code(scaling.filter(), host_scanlines)
     } else {
@@ -4717,7 +4750,10 @@ fn render_scene(
     clock: &mut StageClock,
 ) -> Result<(), String> {
     let layout = sbs_layout(host, state);
-    let host_strength = host.settings().get(SettingId::VideoSbs3dStrength).as_float();
+    let host_strength = host
+        .settings()
+        .get(SettingId::VideoSbs3dStrength)
+        .as_float();
     let (mut session, scene, view) = host.session_scene_and_view();
     let view = view.ok_or("the host has no view of the game")?;
     state.right_rendered = false;

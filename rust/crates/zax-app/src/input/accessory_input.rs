@@ -23,7 +23,7 @@ pub fn drive(
 ) {
     ports.set_accessory(accessory);
     // Subor's mouse (lot KEYBOARDS) keeps the pointer's place as the Super NES mouse does.
-    let subor_mouse = ports.subor_mouse_plugged();
+    let subor_mouse = ports.subor_mouse_plugged() || ports.ps2_mouse_plugged();
     if !matches!(accessory, Accessory::SnesMouse) && !subor_mouse {
         aimer.release_mouse();
     }
@@ -48,7 +48,11 @@ pub fn drive(
 /// chosen `RawInput` mouse. The button is what the player bound in the paddle's tab, else A of
 /// player one's pad (and the chosen mouse's left button). A pad whose Hotkey is held turns
 /// nothing (its triggers are then a combination's).
-pub fn paddle_knob(bindings: &InputBindings, aimer: &mut ZapperAimer, frame: &AimFrame<'_>) -> (f32, bool) {
+pub fn paddle_knob(
+    bindings: &InputBindings,
+    aimer: &mut ZapperAimer,
+    frame: &AimFrame<'_>,
+) -> (f32, bool) {
     use super::paddle::{knob_button, knob_of_axis, knob_triggers, moved, turned, KnobSource};
     use super::zapper_config::{axis_value, AimMode};
     let paddle = bindings.paddle();
@@ -65,7 +69,10 @@ pub fn paddle_knob(bindings: &InputBindings, aimer: &mut ZapperAimer, frame: &Ai
         KnobSource::Triggers => {
             let [left, right] =
                 knob_triggers().map(|control| pad.map_or(0.0, |pad| pad.value(control)));
-            (turned(before, left, right, paddle.speed, frame.seconds), false)
+            (
+                turned(before, left, right, paddle.speed, frame.seconds),
+                false,
+            )
         }
         KnobSource::Axis => {
             let device = if paddle.axis_device.is_empty() {
@@ -89,7 +96,10 @@ pub fn paddle_knob(bindings: &InputBindings, aimer: &mut ZapperAimer, frame: &Ai
             mouse.raw_device.clone_from(&paddle.raw_device);
             mouse.speed = 1.0;
             let (dx, _, buttons) = aimer.mouse_motion(&mouse, frame);
-            (moved(before, dx, paddle.raw_speed), !chosen && buttons & 1 != 0)
+            (
+                moved(before, dx, paddle.raw_speed),
+                !chosen && buttons & 1 != 0,
+            )
         }
     };
     aimer.paddle_knob = Some(knob);
@@ -119,7 +129,11 @@ fn hotkey_held(pad: &dyn zax_platform::input::GamepadDevice, frame: &AimFrame<'_
 /// How far the pachinko controller's lever is pulled, 0 to 1, as `bindings` set it: player one's
 /// right trigger (the paddle's button pulls it all the way), or the paddle's knob. A pad whose
 /// Hotkey is held pulls nothing (its trigger is then a combination's).
-pub fn pachinko_pull(bindings: &InputBindings, aimer: &mut ZapperAimer, frame: &AimFrame<'_>) -> f32 {
+pub fn pachinko_pull(
+    bindings: &InputBindings,
+    aimer: &mut ZapperAimer,
+    frame: &AimFrame<'_>,
+) -> f32 {
     use super::pachinko::{lever_trigger, LeverSource};
     match bindings.pachinko().lever {
         LeverSource::Knob => paddle_knob(bindings, aimer, frame).0,
@@ -158,8 +172,10 @@ pub fn runner_word(held: [Option<bool>; 4], snapshot: &mut super::InputSnapshot)
             buttons |= 1 << button.index();
         }
     }
-    snapshot.player_one = super::InputAction::from_bits(snapshot.player_one.bits() & !taken[0].bits());
-    snapshot.player_two = super::InputAction::from_bits(snapshot.player_two.bits() & !taken[1].bits());
+    snapshot.player_one =
+        super::InputAction::from_bits(snapshot.player_one.bits() & !taken[0].bits());
+    snapshot.player_two =
+        super::InputAction::from_bits(snapshot.player_two.bits() & !taken[1].bits());
     buttons
 }
 
@@ -190,7 +206,10 @@ mod tests {
         // Player 1's Jump bound elsewhere and held: player 1's A stays on the pad.
         let mut snapshot = InputSnapshot::EMPTY;
         snapshot.player_one = InputAction::A;
-        assert_eq!(0b0010, runner_word([None, Some(true), None, None], &mut snapshot));
+        assert_eq!(
+            0b0010,
+            runner_word([None, Some(true), None, None], &mut snapshot)
+        );
         assert_eq!(InputAction::A, snapshot.player_one);
     }
 }

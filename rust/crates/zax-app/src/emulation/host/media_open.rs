@@ -77,7 +77,12 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             }
         }
         let candidates: &[&'static str] = match media {
-            Media::Floppies => &[systems::SB2000, systems::YUXING, systems::SB97],
+            Media::Floppies => &[
+                systems::SB2000,
+                systems::YUXING,
+                systems::SB97,
+                systems::BBK,
+            ],
             Media::Tapes => &[systems::FAMILY_BASIC, systems::PEC586],
             Media::Bios => &[],
         };

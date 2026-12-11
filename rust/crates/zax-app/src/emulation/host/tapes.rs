@@ -100,6 +100,16 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         {
             return Some(TypingKeyboard::Yuxing);
         }
+        // NES20DB step 8: the BBK computers read the Subor keyboard (NintendulatorNRS
+        // `INPUT_BBK_KBD_MOUSE`).
+        if self
+            .session
+            .as_ref()
+            .and_then(|session| session.core().zaxnes())
+            .is_some_and(zax_nes::NesCore::is_bbk)
+        {
+            return Some(TypingKeyboard::Subor);
+        }
         if self.is_sb2000() {
             return Some(TypingKeyboard::Um6578);
         }

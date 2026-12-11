@@ -36,6 +36,8 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             Some(crate::systems::YUXING)
         } else if core.is_subor_card() {
             Some(crate::systems::SB97)
+        } else if core.is_bbk() {
+            Some(crate::systems::BBK)
         } else {
             None
         }
@@ -57,6 +59,8 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             folder_in(&self.paths.root, crate::systems::YUXING, Media::Floppies)
         } else if core.is_some_and(zax_nes::NesCore::is_subor_card) {
             folder_in(&self.paths.root, crate::systems::SB97, Media::Floppies)
+        } else if core.is_some_and(zax_nes::NesCore::is_bbk) {
+            folder_in(&self.paths.root, crate::systems::BBK, Media::Floppies)
         } else {
             self.paths.root.join(crate::systems::SYSTEMS_FOLDER)
         }

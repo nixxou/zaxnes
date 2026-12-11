@@ -103,6 +103,8 @@ pub const SB2000: &str = "sb2000";
 pub const YUXING: &str = "yuxing";
 /// Subor's SB-97: the learning card of mapper 518 with the computer's floppy drive.
 pub const SB97: &str = "sb97";
+/// The BBK computers (步步高, mapper 171 with CHR-RAM).
+pub const BBK: &str = "bbk";
 
 /// The machines, whose folders are created at start-up. Digests only from real dumps
 /// (`docs/progress/SYSTEMS.md`).
@@ -183,6 +185,19 @@ pub const MACHINES: &[Machine] = &[
             size: 1_048_592,
             data_crc: Some(0x40A4_C574),
             data_md5: Some("eadeb80892f04329374e26eb92df8821"),
+        }],
+        boots_alone: true,
+    },
+    Machine {
+        id: BBK,
+        name: "BBK floppy computer",
+        media: &[Media::Bios, Media::Floppies],
+        bios: &[KnownBios {
+            label: "BBK floppy model 1 BIOS",
+            file: "bbk_bios10.nes",
+            size: 131_088,
+            data_crc: Some(0xB3D1_1A3C),
+            data_md5: Some("cdeea00cd7b19efc53068a11f35e6e41"),
         }],
         boots_alone: true,
     },
