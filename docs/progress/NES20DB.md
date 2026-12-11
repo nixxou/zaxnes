@@ -231,6 +231,12 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
   4. The VT09 sheet: one dump grey, two very dark; check again.
   5. Lexibook Power Console stuck on its fade (RAM `$52` never set); most Orb Gaming and
      dreamGEAR VT32 dumps a flat colour.
+  7. Red5 Mini Arcade Machine 240-in-1 (72842), mapper 426: the owner's own `.nes` (2026-12-11,
+     `mapper426_roms.7z`, CRC F7835056) carries the 256-byte serial ROM as a misc ROM, which the
+     MAME conversion (0E564E73) lacked; that one was black here and in NRS. With the serial ROM
+     it boots and plays (a shooter's sprites right) but the background tiles are garbled from the
+     menu on: a VT369 background fetch to find (the enhanced or 8 bpp path). The CT-885 of the
+     same archive is the dump already checked.
   6. VT369 `$2049` vertical and small LCD modes: the Cyber Arcade Pocket's portrait screen. NRS
      has them (`OneBus_VT369.cpp` `PPU_VT369::IntWrite` at `$2049`, reading `$2041`/`$2047`:
      3F/54 small and rotated, FF/A8 small unrotated; `GFX.cpp` `smallLCDMode`/`verticalMode`, the
