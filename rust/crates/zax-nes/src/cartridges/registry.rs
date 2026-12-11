@@ -10,6 +10,8 @@
 use super::mappers::Ax5705;
 #[cfg(feature = "board-188")]
 use super::mappers::BandaiKaraoke;
+#[cfg(feature = "board-468")]
+use super::mappers::Blaze468;
 #[cfg(feature = "board-111")]
 use super::mappers::Cheapocabra;
 #[cfg(feature = "board-266")]
@@ -26,6 +28,8 @@ use super::mappers::EepromPort;
 use super::mappers::FaridSlrom;
 #[cfg(feature = "board-176")]
 use super::mappers::Fk23c;
+#[cfg(feature = "board-ffe")]
+use super::mappers::FrontFareast;
 #[cfg(feature = "board-huang1")]
 use super::mappers::Huang1;
 #[cfg(feature = "board-77")]
@@ -73,6 +77,16 @@ use super::mappers::NesEvent;
 #[cfg(feature = "board-nina03")]
 use super::mappers::Nina03;
 use super::mappers::Nrom;
+#[cfg(feature = "board-nrs-latch")]
+use super::mappers::NrsLatch;
+#[cfg(feature = "board-nrs-mmc1")]
+use super::mappers::NrsMmc1;
+#[cfg(feature = "board-nrs-mmc3")]
+use super::mappers::NrsMmc3;
+#[cfg(feature = "board-nrs-simple")]
+use super::mappers::NrsSimple;
+#[cfg(feature = "board-nrs-vrc24")]
+use super::mappers::NrsVrc24;
 #[cfg(feature = "board-96")]
 use super::mappers::OekaKids;
 #[cfg(feature = "board-164")]
@@ -97,8 +111,6 @@ use super::mappers::Tengen800037;
 use super::mappers::Tqrom;
 #[cfg(feature = "board-405")]
 use super::mappers::Um6578;
-#[cfg(feature = "board-169")]
-use super::mappers::Yuxing;
 #[cfg(feature = "board-vs-system")]
 use super::mappers::VsBoard;
 #[cfg(feature = "board-252")]
@@ -107,6 +119,8 @@ use super::mappers::Waixing252;
 use super::mappers::Waixing253;
 #[cfg(feature = "board-178")]
 use super::mappers::WaixingFs305;
+#[cfg(feature = "board-169")]
+use super::mappers::Yuxing;
 #[cfg(feature = "board-246")]
 use super::mappers::G0151;
 #[cfg(feature = "board-529")]
@@ -128,8 +142,6 @@ use super::mappers::{ChipSwitch, ChipSwitchKind};
 use super::mappers::{ChrWindowBoard, ChrWindowKind};
 #[cfg(feature = "board-fine-rom")]
 use super::mappers::{FineRom, FineRomKind};
-#[cfg(feature = "board-ffe")]
-use super::mappers::FrontFareast;
 #[cfg(feature = "board-irq-latch")]
 use super::mappers::{IrqLatch, IrqLatchKind};
 #[cfg(feature = "board-irq-p")]
@@ -149,8 +161,6 @@ use super::mappers::{JalecoJf13, JalecoJf17};
 use super::mappers::{LatchBoard, SingleLatch};
 #[cfg(feature = "board-latch-multi")]
 use super::mappers::{LatchKind, LatchMulti};
-#[cfg(feature = "board-nrs-latch")]
-use super::mappers::NrsLatch;
 #[cfg(feature = "board-misc-n")]
 use super::mappers::{MiscKind, MiscN};
 #[cfg(feature = "board-mmc1-outer")]
@@ -159,16 +169,6 @@ use super::mappers::{Mmc1Outer, Mmc1OuterKind};
 use super::mappers::{Mmc3Clone, Mmc3CloneKind};
 #[cfg(feature = "board-mmc3-p")]
 use super::mappers::{Mmc3P, Mmc3PKind};
-#[cfg(feature = "board-nrs-mmc3")]
-use super::mappers::NrsMmc3;
-#[cfg(feature = "board-nrs-vrc24")]
-use super::mappers::NrsVrc24;
-#[cfg(feature = "board-nrs-mmc1")]
-use super::mappers::NrsMmc1;
-#[cfg(feature = "board-nrs-simple")]
-use super::mappers::NrsSimple;
-#[cfg(feature = "board-468")]
-use super::mappers::Blaze468;
 #[cfg(feature = "board-multi-p")]
 use super::mappers::{MultiP, MultiPKind};
 #[cfg(feature = "board-taito-x1")]
@@ -1490,8 +1490,8 @@ const MAPPERS_N_CHR_RAM_8K: &[i32] = &[
     216, 217, 221, 222, 224, 226, 227, 229, 230, 231, 233, 235, 236, 238, 240, 241, 242, 244, 245,
     249, 250, 254, 255, 258, 259, 261, 265, 274, 283, 285, 286, 287, 288, 289, 290, 299, 300, 301,
     302, 303, 304, 305, 306, 307, 309, 312, 313, 314, 319, 320, 324, 325, 329, 331, 332, 333, 336,
-    346, 348, 349, 366, 514, 518, 521, 522,
-    239, 277, 280, 294, 363, 378, 379, 402, 435, 439, 449, 453,
+    346, 348, 349, 366, 514, 518, 521, 522, 239, 277, 280, 294, 363, 378, 379, 402, 435, 439, 449,
+    453,
 ];
 
 /// The volatile-memory sizes of `mapper`'s board for `header`.
@@ -1641,7 +1641,9 @@ pub(crate) fn board_memory_sizes(mapper: i32, header: &InesHeader) -> BoardMemor
             // The SB-2000 moves the window by 32 KiB (`$4300`): its CHR-RAM is the header's, at
             // least 32 KiB (lot SB2000).
             chr_ram: Some(if mapper == 602 {
-                header.chr_ram_size.max(super::mappers::um6578::CHR_RAM_SIZE)
+                header
+                    .chr_ram_size
+                    .max(super::mappers::um6578::CHR_RAM_SIZE)
             } else {
                 super::mappers::um6578::CHR_RAM_SIZE
             }),
@@ -2572,7 +2574,9 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         // NES20DB step 6: the Famicom Network System's 2ME (NES 2.0 submapper 6).
         #[cfg(feature = "board-fns")]
         1 if memory.rom().header().is_nes20 && memory.rom().header().submapper == 6 => {
-            Board::IrqBoard(IrqBoard::Fns2me(Box::new(super::mappers::Fns2me::new(memory))))
+            Board::IrqBoard(IrqBoard::Fns2me(Box::new(super::mappers::Fns2me::new(
+                memory,
+            ))))
         }
         1 => Board::Mmc1(Mmc1::new(memory)),
         // MF-6a step 4: mapper 94 is the third wiring of the UxROM board, its bank field
@@ -2859,7 +2863,9 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         // NES20DB step 8: the 3-bit ADPCM board (`NrsSimple`); submapper 0 keeps its board.
         #[cfg(feature = "board-163")]
         163 if memory.rom().header().is_nes20 && memory.rom().header().submapper == 1 => {
-            Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper))))
+            Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+                memory, mapper,
+            ))))
         }
         #[cfg(feature = "board-163")]
         163 => Board::DecodeBoard(DecodeBoard::ChrWindowBoard(ChrWindowBoard::new(
@@ -2887,10 +2893,10 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         // window at $6000-$7FFF, which is `Mapper::prg_ram_window`.
         // NES20DB step 8: the LPC-10 voice board (`NrsSimple`); submapper 0 keeps its board.
         #[cfg(feature = "board-178")]
-        178 if memory.rom().header().is_nes20
-            && matches!(memory.rom().header().submapper, 2) =>
-        {
-            Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper))))
+        178 if memory.rom().header().is_nes20 && matches!(memory.rom().header().submapper, 2) => {
+            Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+                memory, mapper,
+            ))))
         }
         #[cfg(feature = "board-178")]
         178 => Board::DecodeBoard(DecodeBoard::WaixingFs305(WaixingFs305::new(memory))),
@@ -3165,7 +3171,9 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         #[cfg(feature = "board-303")]
         303 => Board::IrqBoard(IrqBoard::Kaiser7017(Box::new(Kaiser7017::new(memory)))),
         #[cfg(feature = "board-405")]
-        405 | 600 | 601 | 602 => Board::IrqBoard(IrqBoard::Um6578(Box::new(Um6578::new(memory, mapper)))),
+        405 | 600 | 601 | 602 => {
+            Board::IrqBoard(IrqBoard::Um6578(Box::new(Um6578::new(memory, mapper))))
+        }
         #[cfg(feature = "board-169")]
         169 => Board::IrqBoard(IrqBoard::Yuxing(Box::new(Yuxing::new(memory)))),
         #[cfg(feature = "board-530")]
@@ -3433,37 +3441,69 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         #[cfg(feature = "board-621")]
         621 => Board::DecodeBoard(DecodeBoard::NrsMmc1(NrsMmc1::new(memory, mapper))),
         #[cfg(feature = "board-127")]
-        127 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        127 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-293")]
-        293 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        293 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-310")]
-        310 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        310 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-326")]
-        326 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        326 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-463")]
-        463 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        463 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-476")]
-        476 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        476 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-495")]
-        495 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        495 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-497")]
-        497 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        497 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-582")]
-        582 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        582 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-584")]
-        584 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        584 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-588")]
-        588 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        588 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-598")]
-        598 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        598 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-605")]
-        605 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        605 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-609")]
-        609 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        609 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-614")]
-        614 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        614 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-615")]
-        615 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        615 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-445")]
         445 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
         #[cfg(feature = "board-448")]
@@ -3473,21 +3513,36 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         #[cfg(feature = "board-613")]
         613 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
         #[cfg(feature = "board-535")]
-        535 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        535 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-548")]
-        548 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        548 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-549")]
         549 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
         #[cfg(feature = "board-486")]
-        486 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        486 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-604")]
-        604 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        604 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-595")]
-        595 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        595 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-496")]
-        496 => Board::IrqBoard(IrqBoard::IrqP(Box::new(IrqP::new(memory, IrqPKind::of(mapper)?)))),
+        496 => Board::IrqBoard(IrqBoard::IrqP(Box::new(IrqP::new(
+            memory,
+            IrqPKind::of(mapper)?,
+        )))),
         #[cfg(feature = "board-469")]
-        469 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        469 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-594")]
         594 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
         #[cfg(feature = "board-542")]
@@ -3495,15 +3550,23 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         #[cfg(feature = "board-544")]
         544 => Board::IrqBoard(IrqBoard::NrsVrc24(Box::new(NrsVrc24::new(memory, mapper)))),
         #[cfg(feature = "board-800")]
-        800 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        800 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-468")]
         468 => Board::IrqBoard(IrqBoard::Blaze468(Box::new(Blaze468::new(memory)))),
         #[cfg(feature = "board-371")]
-        371 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        371 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-257")]
-        257 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        257 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-365")]
-        365 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        365 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
         #[cfg(feature = "board-57")]
         57 => Board::DecodeBoard(DecodeBoard::LatchMulti(LatchMulti::new(
             memory,
@@ -3608,7 +3671,9 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         ))),
         // NES20DB step 8: 515, *Family Noraebang* (`Noraebang`).
         #[cfg(feature = "board-515")]
-        515 => Board::IrqBoard(IrqBoard::Noraebang(Box::new(super::mappers::Noraebang::new(memory)))),
+        515 => Board::IrqBoard(IrqBoard::Noraebang(Box::new(
+            super::mappers::Noraebang::new(memory),
+        ))),
         #[cfg(feature = "board-533")]
         533 => Board::DecodeBoard(DecodeBoard::MiscN(MiscN::new(
             memory,
@@ -3624,6 +3689,12 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
             memory,
             MiscKind::of(mapper)?,
         ))),
+        // NES20DB step 8: the Subor learning cards (`mapper518.cpp`); the 256 KiB *Dance 2000*
+        // images keep `Dance2000.h`'s board.
+        #[cfg(feature = "board-518")]
+        518 if memory.rom().prg_rom().len() >= 0x8_0000 => Board::IrqBoard(IrqBoard::NrsSimple(
+            Box::new(NrsSimple::new(memory, mapper)),
+        )),
         #[cfg(feature = "board-518")]
         518 => Board::DecodeBoard(DecodeBoard::MiscN(MiscN::new(
             memory,
@@ -3668,7 +3739,9 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         241 if memory.rom().header().is_nes20
             && matches!(memory.rom().header().submapper, 1 | 2) =>
         {
-            Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper))))
+            Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+                memory, mapper,
+            ))))
         }
         #[cfg(feature = "board-241")]
         241 => Board::DecodeBoard(DecodeBoard::LatchMulti(LatchMulti::new(
@@ -3752,10 +3825,10 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         ))),
         // NES20DB step 8: the LPC-10 voice board (`NrsSimple`); submapper 0 keeps its board.
         #[cfg(feature = "board-177")]
-        177 if memory.rom().header().is_nes20
-            && matches!(memory.rom().header().submapper, 1) =>
-        {
-            Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper))))
+        177 if memory.rom().header().is_nes20 && matches!(memory.rom().header().submapper, 1) => {
+            Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+                memory, mapper,
+            ))))
         }
         #[cfg(feature = "board-177")]
         177 => Board::DecodeBoard(DecodeBoard::LatchMulti(LatchMulti::new(
@@ -3863,11 +3936,17 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         )))),
         // Lot NES20DB step 2: the Front Fareast copiers' formats, one board.
         #[cfg(feature = "board-6")]
-        6 => Board::IrqBoard(IrqBoard::FrontFareast(Box::new(FrontFareast::new(memory, 6)))),
+        6 => Board::IrqBoard(IrqBoard::FrontFareast(Box::new(FrontFareast::new(
+            memory, 6,
+        )))),
         #[cfg(feature = "board-8")]
-        8 => Board::IrqBoard(IrqBoard::FrontFareast(Box::new(FrontFareast::new(memory, 8)))),
+        8 => Board::IrqBoard(IrqBoard::FrontFareast(Box::new(FrontFareast::new(
+            memory, 8,
+        )))),
         #[cfg(feature = "board-17")]
-        17 => Board::IrqBoard(IrqBoard::FrontFareast(Box::new(FrontFareast::new(memory, 17)))),
+        17 => Board::IrqBoard(IrqBoard::FrontFareast(Box::new(FrontFareast::new(
+            memory, 17,
+        )))),
         #[cfg(feature = "board-176")]
         176 => Board::IrqBoard(IrqBoard::Fk23c(Box::new(Fk23c::new(memory)))),
         // NES20DB step 8: 523, the Jncota KT-xxx (`Fk23c::kt_523`).

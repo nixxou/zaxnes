@@ -9,6 +9,8 @@
 use super::flame800::{Bank, Flame800};
 #[cfg(feature = "board-lpc10")]
 use super::lpc10::{Lpc10, Variant};
+#[cfg(feature = "board-518")]
+use super::subor518::Subor518;
 use super::{windows_for, Mapper};
 use crate::cartridges::{BankWindows, CartridgeMemory, ChrFetch, ChrView};
 use crate::state::{InvalidState, StateReader, StateWriter};
@@ -305,9 +307,23 @@ pub struct NrsSimple {
     /// Mapper 800's board.
     #[cfg(feature = "board-800")]
     flame: Option<Box<Flame800>>,
+    /// Mapper 518's Subor learning cards (`mapper518.cpp`).
+    #[cfg(feature = "board-518")]
+    subor: Option<Box<Subor518>>,
 }
 
 impl NrsSimple {
+    /// Mapper 518's card, for its floppy drive.
+    #[cfg(feature = "board-518")]
+    pub(crate) fn subor_mut(&mut self) -> Option<&mut Subor518> {
+        self.subor.as_deref_mut()
+    }
+
+    #[cfg(feature = "board-518")]
+    pub(crate) fn subor(&self) -> Option<&Subor518> {
+        self.subor.as_deref()
+    }
+
     pub(crate) fn new(memory: &CartridgeMemory, mapper: i32) -> Self {
         let mut board = Self {
             banks: windows_for(memory),
@@ -361,6 +377,8 @@ impl NrsSimple {
             }),
             #[cfg(feature = "board-800")]
             flame: (mapper == 800).then(Box::default),
+            #[cfg(feature = "board-518")]
+            subor: (mapper == 518).then(Box::default),
         };
         board.power_on();
         board.sync();
@@ -402,6 +420,10 @@ impl NrsSimple {
         #[cfg(feature = "board-800")]
         if let Some(flame) = self.flame.as_deref_mut() {
             flame.reset();
+        }
+        #[cfg(feature = "board-518")]
+        if let Some(subor) = self.subor.as_deref_mut() {
+            subor.reset();
         }
         match self.mapper {
             // `h_N118.cpp` `reset`: R0-R7 = 0, 2, 4, 5, 6, 7, 0, 1.
@@ -671,6 +693,23 @@ impl NrsSimple {
             // `mapper371.cpp` (Spanish PEC-586): `$5000` D0-D3 the 16 KiB bank, `$5100` D0 its
             // D4 (and the tape), `$5000` D4-D6 = 5 a 512 KiB mode mirroring it, `$5100` D1 the
             // mirroring; the 1 bpp mode (`$5000` D7) is in `ppu_peek`.
+            // `mapper518.cpp` `sync`: `$5000` the bank (16 KiB, the last fixed at bank 0, or 32
+            // KiB with `$5200` D2; the second RAM answers instead with `$5000` D7, in
+            // `try_read_prg`), CHR-RAM's first 4 KiB the page the nametables picked.
+            #[cfg(feature = "board-518")]
+            518 => {
+                if let Some((reg, mapped)) = self.subor.as_deref().map(|s| (s.reg, s.mapped)) {
+                    if reg[1] & 4 != 0 {
+                        self.banks.map_prg_32k(i32::from(reg[0]));
+                    } else {
+                        self.prg16(0, i32::from(reg[0]));
+                        self.prg16(2, 0);
+                    }
+                    self.banks.map_chr_4k(0, i32::from(mapped));
+                    self.banks.map_chr_4k(4, 1);
+                    self.mirroring = Some(Self::h_or_v(reg[1] & 1 != 0));
+                }
+            }
             371 => {
                 if r[1] & 1 != 0 {
                     self.prg16(0, r[0] + 4);
@@ -1296,6 +1335,10 @@ impl Mapper for NrsSimple {
     /// ADPCM level, its 8 bits at a quarter of the APU's scale.
     #[cfg(any(feature = "board-lpc10", feature = "board-163"))]
     fn expansion_audio_output(&self) -> Option<i32> {
+        #[cfg(feature = "board-518")]
+        if let Some(subor) = self.subor.as_deref() {
+            return Some(subor.audio());
+        }
         #[cfg(feature = "board-163")]
         if let Some(adpcm) = self.adpcm.as_deref() {
             return Some(-i32::from(adpcm.output()) * 64);
@@ -1327,6 +1370,10 @@ impl Mapper for NrsSimple {
         if let Some(flame) = self.flame.as_deref() {
             flame.save(writer);
         }
+        #[cfg(feature = "board-518")]
+        if let Some(subor) = self.subor.as_deref() {
+            subor.save(writer);
+        }
         #[cfg(feature = "board-lpc10")]
         if let Some(lpc) = self.lpc.as_deref() {
             lpc.save(writer);
@@ -1353,6 +1400,10 @@ impl Mapper for NrsSimple {
         if let Some(flame) = self.flame.as_deref_mut() {
             flame.load(reader)?;
         }
+        #[cfg(feature = "board-518")]
+        if let Some(subor) = self.subor.as_deref_mut() {
+            subor.load(reader)?;
+        }
         #[cfg(feature = "board-lpc10")]
         if let Some(lpc) = self.lpc.as_deref_mut() {
             lpc.load(reader)?;
@@ -1376,6 +1427,11 @@ impl Mapper for NrsSimple {
 
     /// `mapper127.cpp` `CPUCycle`: the counter counts down from where it is.
     fn on_cpu_cycle(&mut self, _memory: &mut CartridgeMemory) {
+        #[cfg(feature = "board-518")]
+        if let Some(subor) = self.subor.as_deref_mut() {
+            self.irq_line = subor.cpu_cycle();
+            return;
+        }
         #[cfg(feature = "board-lpc10")]
         if let Some(lpc) = self.lpc.as_deref_mut() {
             lpc.run();
@@ -1433,6 +1489,13 @@ impl Mapper for NrsSimple {
             self.irq_line = flame.irq();
             return;
         }
+        #[cfg(feature = "board-518")]
+        if let Some(subor) = self.subor.as_deref_mut() {
+            if subor.see_nametable_read(address) {
+                self.sync();
+            }
+            return;
+        }
         match self.mapper {
             495 if address < 0x2000 => {
                 let half = usize::from(address & 0x1000 != 0);
@@ -1486,7 +1549,10 @@ impl Mapper for NrsSimple {
     }
 
     fn ppu_irq_horizon(&self) -> Option<i64> {
-        if matches!(self.mapper, 163 | 177 | 241 | 257 | 371 | 495 | 497 | 800) {
+        if matches!(
+            self.mapper,
+            163 | 177 | 241 | 257 | 371 | 495 | 497 | 518 | 800
+        ) {
             None
         } else {
             Some(i64::MAX)
@@ -1510,6 +1576,12 @@ impl Mapper for NrsSimple {
         }
         if self.mapper == 257 {
             return self.read_dongda(address);
+        }
+        #[cfg(feature = "board-518")]
+        if let Some(subor) = self.subor.as_deref_mut() {
+            return (0x5000..0x6000)
+                .contains(&address)
+                .then(|| subor.read_low(address));
         }
         #[cfg(feature = "board-lpc10")]
         if let Some(status) = self.lpc_status(address) {
@@ -1552,6 +1624,12 @@ impl Mapper for NrsSimple {
         }
         if self.mapper == 257 {
             return self.read_dongda(address);
+        }
+        #[cfg(feature = "board-518")]
+        if let Some(subor) = self.subor.as_deref() {
+            return (0x5000..0x6000)
+                .contains(&address)
+                .then(|| subor.peek_low(address));
         }
         #[cfg(feature = "board-lpc10")]
         if let Some(status) = self.lpc_status(address) {
@@ -1636,6 +1714,17 @@ impl Mapper for NrsSimple {
             self.irq_line = flame.irq();
             return taken;
         }
+        #[cfg(feature = "board-518")]
+        if let Some(subor) = self.subor.as_deref_mut() {
+            if (0x5000..0x6000).contains(&address) {
+                if subor.write_low(address, value) {
+                    self.sync();
+                    self.apply(memory);
+                }
+                return true;
+            }
+            return false;
+        }
         if let Some(blaze) = self.blaze.as_deref_mut() {
             if (0x5000..0x6000).contains(&address) {
                 if blaze.write(address, value) {
@@ -1673,6 +1762,11 @@ impl Mapper for NrsSimple {
     }
 
     fn write_register(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        #[cfg(feature = "board-518")]
+        if let Some(subor) = self.subor.as_deref_mut() {
+            let _ = subor.write_ram(address, value);
+            return;
+        }
         if self.mapper == 595 && (0x8000..0xC000).contains(&address) {
             self.write_flash_595(memory, address, value);
             return;
@@ -1695,6 +1789,14 @@ impl Mapper for NrsSimple {
         if let Some(flame) = self.flame.as_deref() {
             Self::write_flame_chr(flame, memory, address, value);
             return;
+        }
+        #[cfg(feature = "board-518")]
+        if self
+            .subor
+            .as_deref_mut()
+            .is_some_and(|subor| subor.see_chr_write(address))
+        {
+            self.sync();
         }
         if !self.chr_rom && !self.chr_protect {
             self.banks.write_chr(address, value, memory.chr_ram_mut());
@@ -1751,7 +1853,7 @@ impl Mapper for NrsSimple {
         if self.flame.is_some() {
             return None;
         }
-        if matches!(self.mapper, 163 | 177 | 241 | 257 | 371) {
+        if matches!(self.mapper, 163 | 177 | 241 | 257 | 371 | 518) {
             return None;
         }
         let chr_rom = memory.rom().chr_rom();
@@ -1793,6 +1895,11 @@ impl Mapper for NrsSimple {
         if self.mapper == 800 {
             windows.fill(super::NO_ROM_WINDOW);
         }
+        #[cfg(feature = "board-518")]
+        if let Some(subor) = self.subor.as_deref().filter(|subor| subor.ram_mapped()) {
+            let count = if subor.reg[1] & 4 != 0 { 4 } else { 2 };
+            windows[..count].fill(super::NO_ROM_WINDOW);
+        }
         if self.unshuffled.is_some() && self.reg[0] & 0x10 == 0 {
             let first = usize::from(self.reg[0] & 0x40 != 0);
             windows[first..].fill(super::NO_ROM_WINDOW);
@@ -1808,6 +1915,14 @@ impl Mapper for NrsSimple {
             let ram = memory.prg_ram();
             return (!ram.is_empty())
                 .then(|| ram[(bank * 0x2000 + usize::from(address & 0x1FFF)) % ram.len()]);
+        }
+        #[cfg(feature = "board-518")]
+        if let Some(value) = self
+            .subor
+            .as_deref()
+            .and_then(|subor| subor.read_ram(address))
+        {
+            return Some(value);
         }
         if let Some(data) = self.unshuffled.as_deref() {
             let rom_8000 = self.reg[0] & 0x40 != 0 && address < 0xA000;

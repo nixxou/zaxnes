@@ -1946,3 +1946,35 @@ fn nes20db_163_1_banks_and_adpcm_ack() {
     assert_eq!([0, 1, 2, 3], core.prg_windows());
     assert_eq!(Some(0), core.cartridge_mut().unwrap().try_cpu_read(0x5000));
 }
+
+/// `mapper518.cpp` (the Subor learning cards, 512 KiB and up): `$5000` the 16 KiB bank under a
+/// fixed bank 0 at `$C000`, `$5200` D2 the 32 KiB mode and D0 the mirroring; `$5000` D7 the
+/// card's second RAM over the window; the LPC-10 chip's status at `$5300`; a drive to put a
+/// disk in (the SB-97's).
+#[cfg(feature = "board-518")]
+#[test]
+fn nes20db_518_subor_card_banks_ram_and_speech_chip() {
+    let mut core = MapperRom::new(518).prg(64).chr(0).load();
+    assert!(core.has_floppy_drive());
+    core.mapper_write(0x5000, 0x03);
+    assert_eq!([6, 7, 0, 1], core.prg_windows());
+    core.mapper_write(0x5200, 0x05);
+    assert_eq!([12, 13, 14, 15], core.prg_windows());
+    assert_eq!(H, core.cartridge().unwrap().mirroring());
+    core.mapper_write(0x5000, 0x80);
+    core.write_memory(0x8000, 0x5A);
+    assert_eq!(0x5A, core.read_memory(0x8000));
+    core.mapper_write(0x5000, 0x81);
+    assert_ne!(0x5A, core.read_memory(0x8000));
+    core.mapper_write(0x5000, 0x80);
+    assert_eq!(0x5A, core.read_memory(0x8000));
+    assert_eq!(Some(0), core.cartridge_mut().unwrap().try_cpu_read(0x5300));
+}
+
+/// The 256 KiB *Dance 2000* images keep their board (`Dance2000.h`), which has no drive.
+#[cfg(feature = "board-518")]
+#[test]
+fn nes20db_518_dance_2000_keeps_its_board() {
+    let core = MapperRom::new(518).prg(32).chr(0).load();
+    assert!(!core.has_floppy_drive());
+}

@@ -58,6 +58,8 @@ mod msm6585;
 mod lpc10;
 #[cfg(feature = "board-800")]
 mod flame800;
+#[cfg(feature = "board-518")]
+mod subor518;
 #[cfg(feature = "board-nrs-vrc24")]
 mod nrs_vrc24;
 #[cfg(feature = "board-nrs-simple")]
@@ -73,7 +75,7 @@ mod eeprom24c0x;
 mod eeprom93c66;
 #[cfg(feature = "board-323")]
 mod farid_slrom;
-#[cfg(any(feature = "board-405", feature = "board-169"))]
+#[cfg(any(feature = "board-405", feature = "board-169", feature = "board-518"))]
 pub(crate) mod fdc;
 #[cfg(feature = "board-fds")]
 pub mod fds;
@@ -302,7 +304,7 @@ pub use eeprom24c0x::{Eeprom24C0X, EepromKind, EepromPort};
 pub use eeprom93c66::Eeprom93C66;
 #[cfg(feature = "board-323")]
 pub use farid_slrom::FaridSlrom;
-#[cfg(any(feature = "board-405", feature = "board-169"))]
+#[cfg(any(feature = "board-405", feature = "board-169", feature = "board-518"))]
 pub use fdc::{Fdc, FloppyDisk};
 #[cfg(feature = "board-fine-rom")]
 pub use fine_rom::{FineRom, FineRomKind};

@@ -730,7 +730,7 @@ impl NesCore {
 
     /// The floppy controller of a computer with a drive, and the drive its disk goes in: the
     /// SB-2000's B (`mapper602.cpp` inserts into drive 1), the Yuxing computers' A.
-    #[cfg(any(feature = "board-405", feature = "board-169"))]
+    #[cfg(any(feature = "board-405", feature = "board-169", feature = "board-518"))]
     fn floppy_controller(&mut self) -> Option<(&mut crate::cartridges::mappers::Fdc, usize)> {
         match self.bus.cartridge_mut()?.board_mut() {
             #[cfg(feature = "board-405")]
@@ -741,6 +741,10 @@ impl NesCore {
             crate::cartridges::Board::IrqBoard(crate::cartridges::mappers::IrqBoard::Yuxing(
                 board,
             )) => Some((board.fdc_mut(), 0)),
+            #[cfg(feature = "board-518")]
+            crate::cartridges::Board::IrqBoard(
+                crate::cartridges::mappers::IrqBoard::NrsSimple(board),
+            ) => Some((board.subor_mut()?.fdc_mut(), 0)),
             _ => None,
         }
     }
@@ -748,7 +752,7 @@ impl NesCore {
     /// Lots SB2000 and MAPPERS-R: puts a raw 3.5" disk image in the computer's drive; the image
     /// back when the game has no drive or the image has no PC disk's size. The disk already there
     /// comes out and is returned, with the machine's writes.
-    #[cfg(any(feature = "board-405", feature = "board-169"))]
+    #[cfg(any(feature = "board-405", feature = "board-169", feature = "board-518"))]
     pub fn insert_floppy(
         &mut self,
         image: Vec<u8>,
@@ -772,14 +776,14 @@ impl NesCore {
     }
 
     /// Takes the disk out of the computer's drive, with the machine's writes.
-    #[cfg(any(feature = "board-405", feature = "board-169"))]
+    #[cfg(any(feature = "board-405", feature = "board-169", feature = "board-518"))]
     pub fn eject_floppy(&mut self) -> Option<crate::cartridges::mappers::FloppyDisk> {
         let (fdc, drive) = self.floppy_controller()?;
         fdc.eject(drive)
     }
 
     /// The disk in the computer's drive.
-    #[cfg(any(feature = "board-405", feature = "board-169"))]
+    #[cfg(any(feature = "board-405", feature = "board-169", feature = "board-518"))]
     #[must_use]
     pub fn floppy(&self) -> Option<&crate::cartridges::mappers::FloppyDisk> {
         match self.bus.cartridge()?.board() {
@@ -791,25 +795,50 @@ impl NesCore {
             crate::cartridges::Board::IrqBoard(crate::cartridges::mappers::IrqBoard::Yuxing(
                 board,
             )) => board.fdc().disk(0),
+            #[cfg(feature = "board-518")]
+            crate::cartridges::Board::IrqBoard(
+                crate::cartridges::mappers::IrqBoard::NrsSimple(board),
+            ) => board.subor()?.fdc().disk(0),
             _ => None,
         }
     }
 
     /// The computer's disk, to mark it saved.
-    #[cfg(any(feature = "board-405", feature = "board-169"))]
+    #[cfg(any(feature = "board-405", feature = "board-169", feature = "board-518"))]
     pub fn floppy_mut(&mut self) -> Option<&mut crate::cartridges::mappers::FloppyDisk> {
         let (fdc, drive) = self.floppy_controller()?;
         fdc.disk_mut(drive)
     }
 
     /// Whether the game runs on a computer with a floppy drive (the SB-2000, the Yuxing
-    /// computers).
-    #[cfg(any(feature = "board-405", feature = "board-169"))]
+    /// computers, a Subor learning card's SB-97).
+    #[cfg(any(feature = "board-405", feature = "board-169", feature = "board-518"))]
     #[must_use]
     pub fn has_floppy_drive(&self) -> bool {
         self.bus
             .cartridge()
             .is_some_and(|cartridge| matches!(cartridge.mapper_number(), 602 | 169))
+            || self.is_subor_card()
+    }
+
+    /// Whether the game is a Subor learning card of mapper 518 (NES20DB step 8), whose SB-97 has a
+    /// floppy drive.
+    #[must_use]
+    pub fn is_subor_card(&self) -> bool {
+        #[cfg(feature = "board-518")]
+        {
+            self.bus.cartridge().is_some_and(|cartridge| {
+                cartridge.mapper_number() == 518
+                    && matches!(
+                        cartridge.board(),
+                        crate::cartridges::Board::IrqBoard(
+                            crate::cartridges::mappers::IrqBoard::NrsSimple(_)
+                        )
+                    )
+            })
+        }
+        #[cfg(not(feature = "board-518"))]
+        false
     }
 
     /// The tape lines of a computer whose board carries them (NES20DB lot 8): mapper 371 and
@@ -1333,8 +1362,11 @@ impl NesCore {
     /// Lot UM6578: the chip boots with the APU's frame IRQ inhibited, whatever the reset leaves
     /// (`APU_UM6578::Reset`: `Regs[0x17] = $40`); its games' IRQ handlers only acknowledge the
     /// chip's own sources, so a frame IRQ would never be cleared.
+    ///
+    /// NES20DB step 8: the Subor learning cards too (`mapper518.cpp` `reset`, "the SB-97 never
+    /// disables the Frame IRQ").
     fn um6578_frame_irq_off(&mut self) {
-        if self.bus.is_um6578() {
+        if self.bus.is_um6578() || self.is_subor_card() {
             let _ = self.bus.apu_mut().write(0x4017, 0x40);
         }
     }
