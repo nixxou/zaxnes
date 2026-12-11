@@ -226,6 +226,22 @@ default = [
     "board-270",
     "board-407",
     "board-408",
+    "board-127",
+    "board-293",
+    "board-310",
+    "board-326",
+    "board-463",
+    "board-476",
+    "board-495",
+    "board-497",
+    "board-582",
+    "board-584",
+    "board-588",
+    "board-598",
+    "board-605",
+    "board-609",
+    "board-614",
+    "board-615",
     "board-461",
     "board-498",
     "board-499",
@@ -531,6 +547,7 @@ board-mmc3-clones = []
 board-mmc3-p = []
 board-nrs-mmc3 = []
 board-nrs-vrc24 = []
+board-nrs-simple = []
 board-nrs-mmc1 = ["board-decode-boards"]
 board-451 = ["board-mmc3-p"]
 board-406 = ["board-mmc3-p"]
@@ -573,6 +590,22 @@ board-427 = ["board-256"]
 board-270 = ["board-256"]
 board-407 = ["board-256"]
 board-408 = ["board-256"]
+board-127 = ["board-nrs-simple"]
+board-293 = ["board-nrs-simple"]
+board-310 = ["board-nrs-simple"]
+board-326 = ["board-nrs-simple"]
+board-463 = ["board-nrs-simple"]
+board-476 = ["board-nrs-simple"]
+board-495 = ["board-nrs-simple"]
+board-497 = ["board-nrs-simple"]
+board-582 = ["board-nrs-simple"]
+board-584 = ["board-nrs-simple"]
+board-588 = ["board-nrs-simple"]
+board-598 = ["board-nrs-simple"]
+board-605 = ["board-nrs-simple"]
+board-609 = ["board-nrs-simple"]
+board-614 = ["board-nrs-simple"]
+board-615 = ["board-nrs-simple"]
 board-461 = ["board-nrs-mmc1"]
 board-498 = ["board-nrs-mmc1"]
 board-499 = ["board-nrs-mmc1"]

@@ -1,0 +1,573 @@
+//! Lot NES20DB step 8: the NintendulatorNRS boards built on no shared helper (`iNES/mapperNNN.cpp`
+//! and `iNES/multicart multiple regs/`, read, not copied) — discrete multicarts and a few
+//! bootlegs with registers, nametable pages or a CHR latch of their own. One `sync` arm per number,
+//! in the reference's terms.
+//!
+//! The DIP switches are the reference's defaults (`mapper463.cpp` sets `0x010` when none is set).
+
+use super::{windows_for, Mapper};
+use crate::cartridges::{BankWindows, CartridgeMemory};
+use crate::state::{InvalidState, StateReader, StateWriter};
+use crate::NametableMirroring;
+
+/// A board of NintendulatorNRS with no shared helper.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NrsSimple {
+    banks: BankWindows,
+    mapper: u16,
+    /// Registers, by kind (`PRG[]`, `CHR[]`, `reg[]`, `Mirror[]` of the reference's files).
+    reg: [u8; 20],
+    /// `mapper127.cpp`'s IRQ, `mapper495.cpp`'s two CHR latches, `mapper497.cpp`'s table.
+    irq_enabled: bool,
+    irq_counter: u8,
+    irq_line: bool,
+    latch: [u8; 2],
+    nt: u8,
+    /// Whether the image has CHR-ROM.
+    chr_rom: bool,
+    /// Derived: the mirroring, the CIRAM page of each table, CHR-RAM write protection, the
+    /// `$6000` ROM bank.
+    mirroring: Option<NametableMirroring>,
+    pages: Option<[i32; 4]>,
+    chr_protect: bool,
+    rom_6000: Option<i32>,
+}
+
+impl NrsSimple {
+    pub(crate) fn new(memory: &CartridgeMemory, mapper: i32) -> Self {
+        let mut board = Self {
+            banks: windows_for(memory),
+            mapper: u16::try_from(mapper).unwrap_or(0),
+            reg: [0; 20],
+            irq_enabled: false,
+            irq_counter: 0,
+            irq_line: false,
+            latch: [0; 2],
+            nt: 0,
+            chr_rom: !memory.rom().chr_rom().is_empty(),
+            mirroring: None,
+            pages: None,
+            chr_protect: false,
+            rom_6000: None,
+        };
+        board.power_on();
+        board.sync();
+        board
+    }
+
+    /// Each kind's `reset(RESET_HARD)`.
+    fn power_on(&mut self) {
+        self.reg = [0; 20];
+        self.irq_enabled = false;
+        self.irq_counter = 0;
+        self.irq_line = false;
+        self.latch = [0; 2];
+        self.nt = 0;
+        match self.mapper {
+            // `mapper127.cpp`: `PRG[i] = 0xF`.
+            127 => self.reg[..4].fill(0x0F),
+            // `mapper326.cpp`: `CHR[i] = i` in `reg[0-15]`, `PRG[i] = 0xFC | i` in `reg[16-19]`.
+            326 => {
+                for (index, value) in self.reg.iter_mut().enumerate() {
+                    *value = u8::try_from(index).unwrap_or(0);
+                }
+                self.reg[16..20].copy_from_slice(&[0xFC, 0xFD, 0xFE, 0xFF]);
+            }
+            582 => self.reg[..4].fill(0xFF),
+            605 => self.reg[1] = 1,
+            _ => {}
+        }
+    }
+
+    fn prg16(&mut self, slot: usize, bank: i32) {
+        self.banks.map_prg_16k(slot, bank);
+    }
+
+    fn nrom(&mut self, bank: i32) {
+        self.banks.map_prg_16k(0, bank);
+        self.banks.map_prg_16k(2, bank);
+    }
+
+    const fn h_or_v(horizontal: bool) -> NametableMirroring {
+        if horizontal {
+            NametableMirroring::Horizontal
+        } else {
+            NametableMirroring::Vertical
+        }
+    }
+
+    /// Each kind's `sync`.
+    #[allow(clippy::too_many_lines)] // One arm per kind, as the reference has one file each.
+    fn sync(&mut self) {
+        self.mirroring = None;
+        self.pages = None;
+        self.chr_protect = false;
+        self.rom_6000 = None;
+        let r = self.reg.map(i32::from);
+        match self.mapper {
+            // `mapper127.cpp`: `reg[0-3]` PRG, `reg[4-11]` CHR, `reg[12-15]` the table pages.
+            127 => {
+                for (slot, bank) in r[..4].iter().enumerate() {
+                    self.banks.map_prg_8k(slot, *bank);
+                }
+                for (slot, bank) in r[4..12].iter().enumerate() {
+                    self.banks.map_chr_1k(slot, *bank);
+                }
+                self.pages = Some([r[12], r[13], r[14], r[15]]);
+            }
+            // `mapper293.cpp`: `reg[0]` Reg1, `reg[1]` Reg2.
+            293 => {
+                let (reg1, reg2) = (r[0], r[1]);
+                let mode = (if reg1 & 0x08 != 0 { 2 } else { 0 }) | i32::from(reg2 & 0x40 != 0);
+                let outer = (if reg2 & 0x01 != 0 { 0x20 } else { 0 })
+                    | (if reg2 & 0x20 != 0 { 0x10 } else { 0 })
+                    | (if reg2 & 0x10 != 0 { 0x08 } else { 0 });
+                let inner = reg1 & 7;
+                match mode {
+                    0 => {
+                        self.prg16(0, outer | inner);
+                        self.prg16(2, outer | 7);
+                    }
+                    1 => {
+                        self.prg16(0, outer | (inner & !1));
+                        self.prg16(2, outer | 7);
+                    }
+                    2 => self.nrom(outer | inner),
+                    _ => self.banks.map_prg_32k((outer | inner) >> 1),
+                }
+                self.banks.map_chr_8k(0);
+                self.mirroring = Some(Self::h_or_v(reg2 & 0x80 != 0));
+            }
+            // `mapper310.cpp`.
+            310 => {
+                self.banks.map_chr_8k(r[2]);
+                let prg = (r[0] & 0x3F) | ((r[1] << 4) & !0x3F);
+                match r[1] & 3 {
+                    0 => {
+                        self.banks.map_prg_32k(prg >> 1);
+                        self.chr_protect = true;
+                    }
+                    1 => {
+                        self.prg16(0, prg);
+                        self.prg16(2, prg | 7);
+                    }
+                    2 => {
+                        for slot in 0..4 {
+                            self.banks.map_prg_8k(slot, (prg << 1) | (r[0] >> 7));
+                        }
+                    }
+                    _ => {
+                        self.nrom(prg);
+                        self.chr_protect = true;
+                    }
+                }
+                self.mirroring = Some(Self::h_or_v(r[0] & 0x40 != 0));
+            }
+            // `mapper326.cpp`: `reg[0-7]` CHR, `reg[8-15]` the tables' D0 (`$2000-$3FFF`), `reg[16-19]`
+            // PRG.
+            326 => {
+                for (slot, bank) in r[16..20].iter().enumerate() {
+                    self.banks.map_prg_8k(slot, *bank);
+                }
+                for (slot, bank) in r[..8].iter().enumerate() {
+                    self.banks.map_chr_1k(slot, *bank);
+                }
+                self.pages = Some([r[8] & 1, r[9] & 1, r[10] & 1, r[11] & 1]);
+            }
+            // `mapper463.cpp`: `reg[1]` PRG, `reg[2]` CHR.
+            463 => {
+                let nrom256 = i32::from(r[0] & 0x04 == 0);
+                self.prg16(0, r[1] & !nrom256);
+                self.prg16(2, r[1] | nrom256);
+                self.banks.map_chr_8k(r[2]);
+                self.mirroring = Some(Self::h_or_v(r[0] & 0x01 != 0));
+            }
+            // `mapper476.cpp`.
+            476 => {
+                if r[2] & 4 != 0 {
+                    self.banks.map_prg_32k(r[0]);
+                } else {
+                    self.nrom(r[0]);
+                }
+                self.banks.map_chr_8k(0);
+                self.mirroring = Some(Self::h_or_v(r[2] & 1 != 0));
+            }
+            // `mapper495.cpp`: `reg[0-2]` PRG, `reg[4-7]` CHR, an MMC2-style latch per half.
+            495 => {
+                for (slot, bank) in r[..3].iter().enumerate() {
+                    self.banks.map_prg_8k(slot, *bank);
+                }
+                self.banks.map_prg_8k(3, 0xFF);
+                let low = r[4 + usize::from(self.latch[0])];
+                let high = r[4 + usize::from(self.latch[1]) + 2];
+                self.banks.map_chr_4k(0, low);
+                self.banks.map_chr_4k(4, high);
+                match low >> 6 {
+                    0 => self.pages = Some([0, 0, 0, 1]),
+                    1 => self.pages = Some([0, 0, 1, 1]),
+                    2 => self.pages = Some([0, 1, 0, 1]),
+                    _ => self.pages = Some([1, 1, 1, 1]),
+                }
+            }
+            // `mapper497.cpp`: the second pattern table follows the table last fetched.
+            497 => {
+                self.banks.map_prg_32k(0);
+                self.banks.map_chr_4k(0, 0);
+                let nt = i32::from(self.nt);
+                let high = if r[0] & 2 != 0 && !(r[0] & 1 != 0 && nt == 3) {
+                    nt + 2
+                } else {
+                    1
+                };
+                self.banks.map_chr_4k(4, high);
+            }
+            // `mapper582.cpp`.
+            582 => {
+                self.prg16(0, (r[0] & 7) | (r[1] << 3));
+                self.prg16(2, (r[2] & 7) | (r[3] << 3));
+                self.banks.map_chr_8k(0);
+            }
+            // `mapper584.cpp`.
+            584 => {
+                if r[0] & 0x20 != 0 {
+                    self.banks.map_prg_32k(r[0] >> 1);
+                } else {
+                    self.nrom(r[0] & 0x1F);
+                }
+                self.banks.map_chr_8k(r[1] & 0x1F);
+                self.mirroring = Some(Self::h_or_v(r[1] & 0x20 == 0));
+            }
+            // `mapper588.cpp`: ROM at `$6000`.
+            588 => {
+                self.rom_6000 = Some((r[1] & 0x07) | 0x08);
+                self.banks.map_prg_32k((r[0] >> 4) & 0x07);
+                self.banks.map_chr_8k(r[0] & 0x0F);
+                self.mirroring = Some(Self::h_or_v(r[0] & 0x80 != 0));
+            }
+            // `mapper598.cpp`.
+            598 => {
+                self.prg16(0, (r[1] & 0x18) | (r[0] & 0x07));
+                self.prg16(2, (r[1] & 0x18) | 0x07);
+                self.banks.map_chr_8k(0);
+                self.mirroring = Some(match r[1] & 3 {
+                    0 => NametableMirroring::SingleScreenA,
+                    1 => NametableMirroring::Vertical,
+                    2 => NametableMirroring::Horizontal,
+                    _ => NametableMirroring::SingleScreenB,
+                });
+            }
+            // `mapper605.cpp`.
+            605 => {
+                let outer = r[2] >> 3;
+                if r[3] & 0x01 != 0 {
+                    if r[2] & 0x20 != 0 {
+                        self.prg16(0, (outer & !7) | (r[1] & 7));
+                        self.prg16(2, (outer & !7) | 7);
+                    } else {
+                        self.prg16(0, (outer & !3) | (r[1] & 7));
+                        self.prg16(2, (outer & !3) | (r[1] & 4) | 3);
+                    }
+                } else {
+                    self.prg16(0, (outer & !7) | (r[1] & !1));
+                    self.prg16(2, (outer & !7) | r[1] | 1);
+                }
+                self.banks.map_chr_8k(0);
+                self.mirroring = Some(Self::h_or_v(r[0] & 0x01 != 0));
+            }
+            // `mapper609.cpp`.
+            609 => {
+                for slot in 0..4 {
+                    let s = i32::try_from(slot).unwrap_or(0);
+                    let mut value = r[0];
+                    if r[0] & 0x20 != 0 {
+                        value = (value & !1) | (s & 1);
+                    }
+                    if r[0] & 0x40 != 0 {
+                        value = (value & !2) | (s & 2);
+                    }
+                    self.banks.map_prg_8k(slot, value);
+                }
+                self.banks.map_chr_8k(0);
+                self.mirroring = Some(Self::h_or_v(r[0] & 0x80 != 0));
+            }
+            // `mapper614.cpp`.
+            614 => {
+                let prg = (r[0] & 0x30) | ((r[1] << 3) & 0x08);
+                if r[0] & 0x08 != 0 && r[0] & 0x40 != 0 {
+                    self.banks
+                        .map_prg_32k(((prg >> 1) & 0x1C) | ((r[0] >> 1) & 0x03));
+                } else if r[0] & 0x08 != 0 {
+                    self.nrom((prg & 0x38) | (r[2] & 0x07));
+                } else {
+                    self.prg16(0, (prg & 0x38) | (r[2] & 0x07));
+                    self.prg16(2, (prg & 0x38) | 0x07);
+                }
+                self.banks.map_chr_8k(0);
+                self.mirroring = Some(Self::h_or_v(r[0] & 0x80 != 0));
+            }
+            // `mapper615.cpp`.
+            615 => {
+                let prg = (r[0] & 0x34) | ((r[1] << 3) & 0x08);
+                self.banks.map_chr_8k(0);
+                if r[0] & 0x08 != 0 {
+                    if r[0] & 0x20 != 0 && r[1] & 0x01 != 0 {
+                        self.prg16(0, (prg & 0x3C) | (r[2] & 0x03));
+                        self.prg16(2, (prg & 0x3C) | 0x03);
+                    } else {
+                        self.prg16(0, (prg & 0x38) | (r[2] & 0x07));
+                        self.prg16(2, (prg & 0x38) | 0x07);
+                    }
+                } else {
+                    self.banks
+                        .map_prg_32k(((prg >> 1) & 0x1C) | ((r[0] >> 1) & 0x03));
+                }
+                self.mirroring = Some(Self::h_or_v(r[0] & 0x80 != 0));
+            }
+            _ => {}
+        }
+    }
+
+    fn apply(&mut self, memory: &mut CartridgeMemory) {
+        self.sync();
+        if let Some(mirroring) = self.mirroring {
+            memory.set_mirroring(mirroring);
+        }
+    }
+
+    /// `$8000-$FFFF`. Returns whether the kind has a handler there.
+    fn write_rom(&mut self, address: u16, value: u8) -> bool {
+        let low = address.to_le_bytes()[0];
+        let bank = address >> 12;
+        match self.mapper {
+            // `mapper127.cpp` `Write`: A0-A1, A4-A6.
+            127 => match address & 0x73 {
+                0x00..=0x02 => self.reg[usize::from(address & 3)] = value & 0x0F,
+                0x03 => self.reg[3] = (value & 3) | 0x0C,
+                0x10..=0x13 => self.reg[4 + usize::from(address & 3)] = value & 0x7F,
+                0x20..=0x23 => self.reg[8 + usize::from(address & 3)] = value & 0x7F,
+                0x30..=0x33 => self.irq_enabled = true,
+                0x40..=0x43 => {
+                    self.irq_enabled = false;
+                    self.irq_counter = 0;
+                    self.irq_line = false;
+                }
+                0x50..=0x53 => self.reg[12 + usize::from(address & 3)] = value & 1,
+                _ => {}
+            },
+            // `mapper293.cpp` `Write`: A13 clear Reg1, A14 clear Reg2.
+            293 => {
+                if bank & 2 == 0 {
+                    self.reg[0] = value;
+                }
+                if bank & 4 == 0 {
+                    self.reg[1] = value;
+                }
+            }
+            310 | 614 if address < 0xC000 => {
+                self.reg[0] = value;
+                if self.mapper == 614 {
+                    self.reg[1] = low;
+                }
+            }
+            310 => {
+                self.reg[1] = low;
+                self.reg[2] = value;
+            }
+            614 | 615 => self.reg[2] = value,
+            // `mapper326.cpp` `Write`: PRG at `$8000`/`$A000`/`$C000` with A4 clear, CHR on A4.
+            326 => {
+                match address & 0xE010 {
+                    0x8000 => self.reg[16] = value,
+                    0xA000 => self.reg[17] = value,
+                    0xC000 => self.reg[18] = value,
+                    _ => {}
+                }
+                if address & 0x8010 == 0x8010 {
+                    self.reg[usize::from(address & 0xF)] = value;
+                }
+            }
+            // `mapper495.cpp`: `$8000-$DFFF` PRG, `$E000-$FFFF` CHR (A10-A11).
+            495 if bank <= 0xD => self.reg[usize::from((bank >> 1) & 3)] = value,
+            495 => self.reg[4 + usize::from((address >> 10) & 3)] = value,
+            497 => self.reg[0] = value,
+            582 => self.reg[usize::from((bank >> 1) & 3)] = value,
+            588 if bank >= 0xE => self.reg[usize::from(bank & 1)] = value,
+            598 => self.reg[usize::from(value >> 7)] = value,
+            // `mapper605.cpp` `writeReg`: A14 picks the register; `$8000-$BFFF` also latches
+            // the address.
+            605 => {
+                self.reg[usize::from((bank >> 2) & 1)] = value;
+                if bank & 4 == 0 {
+                    self.reg[2] = low;
+                    self.reg[3] = u8::try_from((address & 0xFFF) >> 8).unwrap_or(0);
+                }
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// Below `$8000`. Returns whether the kind takes the write.
+    fn write_low(&mut self, address: u16, value: u8) -> bool {
+        let low = address.to_le_bytes()[0];
+        match self.mapper {
+            // `mapper463.cpp`: `$5000-$5FFF`, A4 (the default DIP value) set.
+            463 if (0x5000..=0x5FFF).contains(&address) && address & 0x010 != 0 => {
+                self.reg[usize::from(address & 3)] = value;
+            }
+            476 if (0x5000..=0x5FFF).contains(&address) => {
+                self.reg[usize::from((address >> 8) & 3)] = value;
+            }
+            // `mapper584.cpp`: `$4000-$7FFF` with A8 set, A13 the register.
+            584 if (0x4020..=0x7FFF).contains(&address) && address & 0x100 != 0 => {
+                self.reg[usize::from((address >> 13) & 1)] = value;
+            }
+            609 if (0x4020..=0x5FFF).contains(&address) && address & 0x100 != 0 => {
+                self.reg[0] = value;
+            }
+            615 if (0x6000..=0x7FFF).contains(&address) => {
+                self.reg[0] = value;
+                self.reg[1] = low;
+            }
+            _ => return false,
+        }
+        true
+    }
+}
+
+impl Mapper for NrsSimple {
+    banked!();
+
+    fn mapper_number(&self) -> i32 {
+        i32::from(self.mapper)
+    }
+
+    fn save_registers(&self, writer: &mut StateWriter) {
+        writer.write_raw(&self.reg);
+        writer.write_bool(self.irq_enabled);
+        writer.write_u8(self.irq_counter);
+        writer.write_bool(self.irq_line);
+        writer.write_raw(&self.latch);
+        writer.write_u8(self.nt);
+    }
+
+    fn load_registers(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
+        reader.read_into(&mut self.reg)?;
+        self.irq_enabled = reader.read_bool()?;
+        self.irq_counter = reader.read_u8()?;
+        self.irq_line = reader.read_bool()?;
+        reader.read_into(&mut self.latch)?;
+        self.nt = reader.read_u8()?;
+        self.sync();
+        Ok(())
+    }
+
+    fn reset(&mut self, _memory: &mut CartridgeMemory) {
+        self.power_on();
+        self.sync();
+    }
+
+    fn irq_asserted(&self) -> bool {
+        self.irq_line
+    }
+
+    /// `mapper127.cpp` `CPUCycle`: the counter counts down from where it is.
+    fn on_cpu_cycle(&mut self, _memory: &mut CartridgeMemory) {
+        if self.mapper == 127 && self.irq_enabled {
+            self.irq_counter = self.irq_counter.wrapping_sub(1);
+            if self.irq_counter == 0 {
+                self.irq_line = true;
+            }
+        }
+    }
+
+    /// `mapper495.cpp` `trapCHRRead` (`$0FD8`, `$1FD8-$1FDF` one way, `$0FE8`, `$1FE8-$1FEF`
+    /// the other) and `mapper497.cpp` `trapNTRead`. The reference moves the latch after the byte
+    /// is read; this hook sees the address as it is driven (FIDELITY-LEADS NS17).
+    fn on_ppu_address_bus(&mut self, _memory: &mut CartridgeMemory, address: u16, _clock: i64) {
+        match self.mapper {
+            495 if address < 0x2000 => {
+                let half = usize::from(address & 0x1000 != 0);
+                let mask = if half == 1 { 0x3F8 } else { 0x3FF };
+                let state = match (address & 0xC00 == 0xC00, address & mask) {
+                    (true, 0x3D8) => 1,
+                    (true, 0x3E8) => 0,
+                    _ => return,
+                };
+                if self.latch[half] != state {
+                    self.latch[half] = state;
+                    self.sync();
+                }
+            }
+            497 if (0x2000..0x3000).contains(&address) && address.trailing_zeros() >= 8 => {
+                let nt = u8::try_from((address >> 8) & 3).unwrap_or(0);
+                if self.nt != nt {
+                    self.nt = nt;
+                    self.sync();
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn ppu_irq_horizon(&self) -> Option<i64> {
+        if matches!(self.mapper, 495 | 497) {
+            None
+        } else {
+            Some(i64::MAX)
+        }
+    }
+
+    fn nametable_page(&self, table: i32) -> i32 {
+        self.pages
+            .map_or(crate::cartridges::Cartridge::FOLLOW_MIRRORING, |pages| {
+                pages[usize::try_from(table).unwrap_or(0) & 3]
+            })
+    }
+
+    fn intercept_cpu_write(
+        &mut self,
+        memory: &mut CartridgeMemory,
+        address: u16,
+        value: u8,
+    ) -> bool {
+        let taken = self.write_low(address, value);
+        if taken {
+            self.apply(memory);
+        }
+        taken
+    }
+
+    fn write_register(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        if address >= 0x8000 && self.write_rom(address, value) {
+            self.apply(memory);
+        }
+    }
+
+    fn ppu_write(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        if !self.chr_rom && !self.chr_protect {
+            self.banks.write_chr(address, value, memory.chr_ram_mut());
+        }
+    }
+
+    fn prg_ram_enabled(&self) -> bool {
+        self.rom_6000.is_none() && self.mapper != 615
+    }
+
+    fn rom_windows(&self, memory: &CartridgeMemory) -> [usize; 4] {
+        self.banks.rom_windows(memory.rom().prg_rom().len())
+    }
+
+    fn try_read_prg(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
+        if (0x6000..=0x7FFF).contains(&address) {
+            if let Some(bank) = self.rom_6000 {
+                let rom = memory.rom().prg_rom();
+                let count = i32::try_from(rom.len() / 0x2000).unwrap_or(1).max(1);
+                let offset = usize::try_from(bank.rem_euclid(count)).unwrap_or(0) * 0x2000;
+                return rom.get(offset + usize::from(address & 0x1FFF)).copied();
+            }
+        }
+        self.banks
+            .read_prg(address, memory.rom().prg_rom(), memory.prg_ram())
+    }
+}

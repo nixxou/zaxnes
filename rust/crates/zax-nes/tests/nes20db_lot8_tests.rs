@@ -1315,3 +1315,182 @@ fn nes20db_621_registers_at_6000() {
     core.mapper_write(0x6003, 0x02);
     assert_eq!([4, 5, 6, 7], core.prg_windows());
 }
+
+/// `mapper127.cpp`: four PRG registers on A0-A1, the last one fixed to its top quarter.
+#[cfg(feature = "board-127")]
+#[test]
+fn nes20db_127_prg_registers() {
+    let mut core = MapperRom::new(127).prg(64).chr(128).load();
+    assert_eq!([15, 15, 15, 15], core.prg_windows());
+    core.mapper_write(0x8000, 3);
+    core.mapper_write(0x8003, 1);
+    assert_eq!([3, 15, 15, 13], core.prg_windows());
+}
+
+/// `mapper293.cpp`: A13 clear writes the inner register.
+#[cfg(feature = "board-293")]
+#[test]
+fn nes20db_293_modes() {
+    let mut core = MapperRom::new(293).prg(64).chr(0).load();
+    assert_eq!([0, 1, 14, 15], core.prg_windows());
+    core.mapper_write(0xC000, 0x0A);
+    assert_eq!([4, 5, 4, 5], core.prg_windows());
+}
+
+/// `mapper310.cpp`.
+#[cfg(feature = "board-310")]
+#[test]
+fn nes20db_310_unrom_mode() {
+    let mut core = MapperRom::new(310).prg(64).chr(0).load();
+    core.mapper_write(0xC001, 0);
+    core.mapper_write(0x8003, 3);
+    assert_eq!([6, 7, 14, 15], core.prg_windows());
+    assert_eq!(V, core.mirroring());
+}
+
+/// `mapper326.cpp`.
+#[cfg(feature = "board-326")]
+#[test]
+fn nes20db_326_prg_registers() {
+    let mut core = MapperRom::new(326).prg(64).chr(256).load();
+    assert_eq!([60, 61, 62, 63], core.prg_windows());
+    core.mapper_write(0x8000, 5);
+    assert_eq!([5, 61, 62, 63], core.prg_windows());
+}
+
+/// `mapper463.cpp`: `$5000-$5FFF` with A4 set (the default DIP value).
+#[cfg(feature = "board-463")]
+#[test]
+fn nes20db_463_registers_with_a4() {
+    let mut core = MapperRom::new(463).prg(64).chr(256).load();
+    core.mapper_write(0x5010, 4);
+    core.mapper_write(0x5011, 3);
+    assert_eq!([6, 7, 6, 7], core.prg_windows());
+    core.mapper_write(0x5000, 0);
+    assert_eq!([6, 7, 6, 7], core.prg_windows());
+    core.mapper_write(0x5010, 0);
+    assert_eq!([4, 5, 6, 7], core.prg_windows());
+}
+
+/// `mapper476.cpp`.
+#[cfg(feature = "board-476")]
+#[test]
+fn nes20db_476_registers_at_5000() {
+    let mut core = MapperRom::new(476).prg(64).chr(0).load();
+    core.mapper_write(0x5000, 3);
+    assert_eq!([6, 7, 6, 7], core.prg_windows());
+    core.mapper_write(0x5200, 4);
+    assert_eq!([12, 13, 14, 15], core.prg_windows());
+}
+
+/// `mapper495.cpp`: three 8 KiB PRG registers.
+#[cfg(feature = "board-495")]
+#[test]
+fn nes20db_495_prg_registers() {
+    let mut core = MapperRom::new(495).prg(64).chr(256).load();
+    core.mapper_write(0x8000, 5);
+    core.mapper_write(0xA000, 6);
+    core.mapper_write(0xC000, 7);
+    assert_eq!([5, 6, 7, 63], core.prg_windows());
+}
+
+/// `mapper497.cpp`: the second pattern table follows the table last fetched while D1 is set.
+#[cfg(feature = "board-497")]
+#[test]
+fn nes20db_497_follows_the_table() {
+    let mut core = MapperRom::new(497).prg(4).chr(0).chr_ram(32 * 1024).load();
+    core.cartridge_mut().unwrap().ppu_write(0x1000, 0x11);
+    assert_eq!(0x11, core.chr_bank(0x1000));
+    core.mapper_write(0x8000, 2);
+    assert_eq!(0x00, core.chr_bank(0x1000));
+}
+
+/// `mapper582.cpp`: two 16 KiB banks, three bits each and an outer field.
+#[cfg(feature = "board-582")]
+#[test]
+fn nes20db_582_prg_registers() {
+    let mut core = MapperRom::new(582).prg(64).chr(8).load();
+    assert_eq!([62, 63, 62, 63], core.prg_windows());
+    core.mapper_write(0x8000, 2);
+    core.mapper_write(0xA000, 0);
+    assert_eq!([4, 5, 62, 63], core.prg_windows());
+}
+
+/// `mapper584.cpp`: `$4100`/`$6100`.
+#[cfg(feature = "board-584")]
+#[test]
+fn nes20db_584_registers_on_a8() {
+    let mut core = MapperRom::new(584).prg(32).chr(256).load();
+    core.mapper_write(0x4100, 0x22);
+    assert_eq!([4, 5, 6, 7], core.prg_windows());
+    core.mapper_write(0x4100, 0x03);
+    assert_eq!([6, 7, 6, 7], core.prg_windows());
+    core.mapper_write(0x6100, 0x20);
+    assert_eq!(V, core.mirroring());
+}
+
+/// `mapper588.cpp`: `$E000`/`$F000`.
+#[cfg(feature = "board-588")]
+#[test]
+fn nes20db_588_registers() {
+    let mut core = MapperRom::new(588).prg(64).chr(128).load();
+    core.mapper_write(0xE000, 0x10);
+    assert_eq!([4, 5, 6, 7], core.prg_windows());
+    assert_eq!(V, core.mirroring());
+}
+
+/// `mapper598.cpp`: D7 picks the register.
+#[cfg(feature = "board-598")]
+#[test]
+fn nes20db_598_d7_picks_the_register() {
+    let mut core = MapperRom::new(598).prg(64).chr(0).load();
+    core.mapper_write(0x8000, 0x05);
+    assert_eq!([10, 11, 14, 15], core.prg_windows());
+    core.mapper_write(0x8000, 0x8A);
+    assert_eq!([26, 27, 30, 31], core.prg_windows());
+    assert_eq!(H, core.mirroring());
+}
+
+/// `mapper605.cpp`.
+#[cfg(feature = "board-605")]
+#[test]
+fn nes20db_605_inner_bank() {
+    let mut core = MapperRom::new(605).prg(64).chr(8).load();
+    assert_eq!([0, 1, 2, 3], core.prg_windows());
+    core.mapper_write(0xC000, 4);
+    assert_eq!([8, 9, 10, 11], core.prg_windows());
+}
+
+/// `mapper609.cpp`: D5/D6 let the window's own bits through.
+#[cfg(feature = "board-609")]
+#[test]
+fn nes20db_609_window_bits() {
+    let mut core = MapperRom::new(609).prg(64).chr(8).load();
+    core.mapper_write(0x4100, 0x05);
+    assert_eq!([5, 5, 5, 5], core.prg_windows());
+    core.mapper_write(0x4100, 0x64);
+    assert_eq!([36, 37, 38, 39], core.prg_windows());
+}
+
+/// `mapper614.cpp`.
+#[cfg(feature = "board-614")]
+#[test]
+fn nes20db_614_nrom_inner() {
+    let mut core = MapperRom::new(614).prg(64).chr(0).load();
+    core.mapper_write(0x8000, 0x08);
+    assert_eq!([0, 1, 0, 1], core.prg_windows());
+    core.mapper_write(0xC000, 3);
+    assert_eq!([6, 7, 6, 7], core.prg_windows());
+}
+
+/// `mapper615.cpp`: `$6000` the outer register.
+#[cfg(feature = "board-615")]
+#[test]
+fn nes20db_615_outer_at_6000() {
+    let mut core = MapperRom::new(615).prg(64).chr(0).load();
+    assert_eq!([0, 1, 2, 3], core.prg_windows());
+    core.mapper_write(0x6000, 0x08);
+    assert_eq!([0, 1, 14, 15], core.prg_windows());
+    core.mapper_write(0x8000, 2);
+    assert_eq!([4, 5, 14, 15], core.prg_windows());
+}

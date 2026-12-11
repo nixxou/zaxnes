@@ -54,6 +54,8 @@ mod nrs_mmc1;
 mod nrs_mmc3;
 #[cfg(feature = "board-nrs-vrc24")]
 mod nrs_vrc24;
+#[cfg(feature = "board-nrs-simple")]
+mod nrs_simple;
 mod discrete;
 #[cfg(feature = "board-284")]
 mod drip;
@@ -277,6 +279,8 @@ pub use nrs_mmc3::NrsMmc3;
 pub use nrs_mmc1::NrsMmc1;
 #[cfg(feature = "board-nrs-vrc24")]
 pub use nrs_vrc24::NrsVrc24;
+#[cfg(feature = "board-nrs-simple")]
+pub use nrs_simple::NrsSimple;
 pub use discrete::{
     AxRom, CnRom, Codemasters, ColorDreams, CpRom, GxRom, Mapper078, UnRom512, UxRom,
 };

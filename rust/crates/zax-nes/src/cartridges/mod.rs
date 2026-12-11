@@ -576,9 +576,13 @@ const fn nametable_pages_vary(mapper: i32) -> bool {
             | 327
             // MAPPERS-P: 527, a CIRAM page from D7 of CHR registers 0 and 1.
             | 527
-            // NES20DB step 8: 566 and 618, the same from the chip's CHR banks in one mode.
+            // NES20DB step 8: 566 and 618, the same from the chip's CHR banks in one mode; 127,
+            // 326 and 495, a page per table from registers (`NrsSimple`).
             | 566
             | 618
+            | 127
+            | 326
+            | 495
             // MAPPERS-P: 512, four-screen tables in CHR-RAM while `$4100` holds 1.
             | 512
             // MAPPERS-P: 560 serves the console's tables itself.
@@ -640,6 +644,7 @@ const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
             | 168
             // NES20DB step 8: the NintendulatorNRS VRC4 boards' counter, and the CPU-cycle IRQs
             // 273 and 565 have instead of the chip's (`NrsVrc24`).
+            | 127
             | 273
             | 520
             | 565
@@ -984,6 +989,10 @@ const fn watches_ppu_reads(mapper: i32) -> bool {
             // (`mapper520.cpp` `trapCHRRead`), 563 counts A12 falls (`ppuCycle`).
             | 520
             | 563
+            // NES20DB step 8: 495's MMC2-style CHR latch, 497's table-following CHR window
+            // (`NrsSimple`).
+            | 495
+            | 497
     ) || mmc3_p_board(mapper) || nrs_mmc3_board(mapper)
         || irq_p_a12_board(mapper)
 }
@@ -2753,6 +2762,8 @@ mod tests {
             // NES20DB step 8: the NintendulatorNRS VRC boards 520 (the CHR window fetched) and
             // 563 (an A12 counter), `NrsVrc24`.
             520, 563,
+            // 495 and 497 (`NrsSimple`) are latched too but absent here: 495 moves on `$0FD8`-style
+            // fetches the sweep does not make, 497 only once a game sets its register's D1.
             // MAPPERS-P: 471 (an IRQ on every A12 rise), 442 (the 1 bpp latch of PPU A0/A9 on
             // A13's rise), 359 and 540 (A12 IRQ) in `IrqP`; 362 and 398 (the fetched CHR window)
             // in `VrcP`.
