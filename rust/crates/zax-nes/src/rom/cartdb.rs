@@ -13,7 +13,7 @@
 //! with the database's entry, which is then a different cartridge with a colliding CRC or a
 //! trimmed dump.
 
-use super::InesHeader;
+use super::{InesHeader, Nes20Policy};
 use crate::builtin_patches::crc32;
 use crate::{NametableMirroring, NesRegion};
 
@@ -254,20 +254,25 @@ pub fn lookup(crc: u32) -> Option<CartEntry> {
 /// or the bytes past the data are read again.
 #[must_use]
 pub fn lookup_image(image: &[u8], data_crc: u32) -> Option<CartEntry> {
-    if let Some(entry) = lookup(data_crc) {
-        return Some(entry);
+    find_by_key(image, data_crc, lookup)
+}
+
+/// The first of the three database keys of `image` (see [`lookup_image`]) `find` answers for.
+fn find_by_key<T>(image: &[u8], data_crc: u32, find: impl Fn(u32) -> Option<T>) -> Option<T> {
+    if let Some(found) = find(data_crc) {
+        return Some(found);
     }
     let (start, end) = crate::builtin_patches::data_bounds(image);
     let data_len = end - start;
     if start >= HEADER_SIZE + TRAINER_SIZE && image.starts_with(b"NES") {
         let trainer = crc32(&image[HEADER_SIZE..HEADER_SIZE + TRAINER_SIZE]);
-        if let Some(entry) = lookup(crc32_combine(trainer, data_crc, data_len)) {
-            return Some(entry);
+        if let Some(found) = find(crc32_combine(trainer, data_crc, data_len)) {
+            return Some(found);
         }
     }
     if end < image.len() {
         let tail = &image[end..];
-        return lookup(crc32_combine(data_crc, crc32(tail), tail.len()));
+        return find(crc32_combine(data_crc, crc32(tail), tail.len()));
     }
     None
 }
@@ -366,11 +371,18 @@ pub struct Correction {
 }
 
 /// The header the database gives for the dump `image`, whose header is `header` and whose data
-/// has CRC-32 `crc` ([`lookup_image`]); `None` when the header is NES 2.0, the dump is unknown, its sizes disagree with the
-/// entry, or the entry changes nothing.
+/// has CRC-32 `crc` ([`lookup_image`]); `None` when the dump is unknown, its sizes disagree with
+/// the entry, or the entry changes nothing. A NES 2.0 header follows `policy` (lot NES20DB 10a,
+/// [`Nes20Policy`]); an iNES 1.0 header, which cannot say what the database adds, takes it
+/// whatever the policy.
 #[must_use]
-pub fn corrected_header(header: &InesHeader, image: &[u8], crc: u32) -> Option<Correction> {
-    corrected_header_with(header, image, crc, is_renumbered)
+pub fn corrected_header(
+    header: &InesHeader,
+    image: &[u8],
+    crc: u32,
+    policy: Nes20Policy,
+) -> Option<Correction> {
+    corrected_header_with(header, image, crc, policy, is_renumbered)
 }
 
 /// Lot NES20DB step 1: the dumps whose header names a mapper the database has since renumbered,
@@ -438,15 +450,89 @@ fn corrected_header_with(
     header: &InesHeader,
     image: &[u8],
     crc: u32,
+    policy: Nes20Policy,
     renumbered: impl Fn(u32) -> bool,
 ) -> Option<Correction> {
     if header.is_nes20 {
-        return renumbered_nes20(header, image, crc, &renumbered);
+        return nes20_correction(header, image, crc, policy, &renumbered);
     }
     let entry = lookup_image(image, crc)?;
     if entry.prg_kib * 1024 != header.prg_rom_size || entry.chr_kib * 1024 != header.chr_rom_size {
         return None;
     }
+    from_entry(header, &entry, crc, &renumbered, false)
+}
+
+/// What a NES 2.0 header takes under `policy`: under *Smart* the stale fields of an older
+/// database build, then the proven renumbering; under *Database first* every field the builds
+/// differ on, then the entry of the table as an iNES 1.0 header takes it, its board included,
+/// the saves guarded; under *ROM first* nothing.
+fn nes20_correction(
+    header: &InesHeader,
+    image: &[u8],
+    crc: u32,
+    policy: Nes20Policy,
+    renumbered: &impl Fn(u32) -> bool,
+) -> Option<Correction> {
+    if policy == Nes20Policy::RomFirst {
+        return None;
+    }
+    let byte11 = image.get(11).copied().unwrap_or(0);
+    let mut fixed = header.clone();
+    let mut changes = Vec::new();
+    if let Some(key) = find_by_key(image, crc, |key| super::stale::knows(key).then_some(key)) {
+        if let Some((refreshed, phrases)) = super::stale::refresh(header, byte11, key, policy) {
+            fixed = refreshed;
+            changes.extend(
+                phrases
+                    .into_iter()
+                    .map(|phrase| format!("stale NES 2.0 header: {phrase}")),
+            );
+        }
+    }
+    let further = if policy == Nes20Policy::DatabaseFirst {
+        lookup_image(image, crc)
+            .filter(|entry| {
+                entry.prg_kib * 1024 == fixed.prg_rom_size
+                    && entry.chr_kib * 1024 == fixed.chr_rom_size
+            })
+            .and_then(|entry| from_entry(&fixed, &entry, crc, &|_| true, true))
+            .map(|correction| {
+                let phrases = correction
+                    .changes
+                    .into_iter()
+                    .map(|phrase| format!("database first: {phrase}"));
+                (correction.header, phrases.collect::<Vec<_>>())
+            })
+    } else {
+        renumbered_nes20(&fixed, image, crc, renumbered)
+            .map(|correction| (correction.header, correction.changes))
+    };
+    if let Some((header, phrases)) = further {
+        fixed = header;
+        changes.extend(phrases);
+    }
+    if changes.is_empty() {
+        return None;
+    }
+    Some(Correction {
+        header: fixed,
+        changes,
+    })
+}
+
+/// `header` with what `entry` adds. An iNES 1.0 header (`nes20` false) takes the RAM sizes and
+/// the battery as the entry gives them; a NES 2.0 one under *Database first* takes the entry's
+/// board too, keeps its larger RAM and its battery (the saves), keeps a multi-region it carries
+/// against the entry's NTSC (the table cannot say multi), and stays NES 2.0.
+#[allow(clippy::too_many_lines)]
+fn from_entry(
+    header: &InesHeader,
+    entry: &CartEntry,
+    crc: u32,
+    renumbered: &impl Fn(u32) -> bool,
+    nes20: bool,
+) -> Option<Correction> {
     let mut fixed = header.clone();
     let mut changes = Vec::new();
 
@@ -461,6 +547,7 @@ fn corrected_header_with(
         if !documented_confusion(header.mapper, entry.mapper)
             && !is_machine_bios(crc)
             && !renumbered(crc)
+            && !nes20
         {
             return None;
         }
@@ -483,7 +570,8 @@ fn corrected_header_with(
 
     let prg_ram =
         ((entry.work_ram_kib + entry.save_ram_kib) * 1024).max(InesHeader::DEFAULT_PRG_RAM_SIZE);
-    if prg_ram != header.prg_ram_size {
+    let keeps_ram = nes20 && prg_ram < header.prg_ram_size;
+    if prg_ram != header.prg_ram_size && !keeps_ram {
         changes.push(format!(
             "PRG-RAM {} -> {} KiB",
             header.prg_ram_size / 1024,
@@ -498,7 +586,9 @@ fn corrected_header_with(
     } else {
         entry.save_ram_kib * 1024
     };
-    fixed.byte10 = shift_of(entry.work_ram_kib * 1024) | (shift_of(non_volatile) << 4);
+    if !keeps_ram {
+        fixed.byte10 = shift_of(entry.work_ram_kib * 1024) | (shift_of(non_volatile) << 4);
+    }
     // An EEPROM is the one thing only byte 10 can say (mapper 157's external 24C01 has no other
     // trace in a header), so it counts as a change on its own; plain RAM sizes are already the
     // PRG-RAM change above.
@@ -518,7 +608,7 @@ fn corrected_header_with(
         fixed.chr_ram_size = entry.chr_ram_kib * 1024;
     }
 
-    if entry.battery != header.has_battery {
+    if entry.battery != header.has_battery && !(nes20 && header.has_battery) {
         changes.push(format!(
             "battery {} -> {}",
             header.has_battery, entry.battery
@@ -532,7 +622,8 @@ fn corrected_header_with(
     }
 
     let region = entry.region();
-    if region != header.region {
+    let keeps_multi = nes20 && header.region == NesRegion::Multi && region == NesRegion::Ntsc;
+    if region != header.region && !keeps_multi {
         changes.push(format!("region {:?} -> {region:?}", header.region));
         fixed.region = region;
     }
@@ -677,7 +768,7 @@ mod tests {
 
     #[test]
     fn super_mario_bros_3_japan_is_an_mmc3a() {
-        let correction = corrected_header(&ines1(16, 16, 4), &[], 0xE7DD_FEE3).unwrap();
+        let correction = corrected_header(&ines1(16, 16, 4), &[], 0xE7DD_FEE3, Nes20Policy::Smart).unwrap();
         assert_eq!(
             (4, 4, true),
             (
@@ -691,23 +782,23 @@ mod tests {
     #[test]
     fn an_undocumented_mapper_mismatch_is_left_alone() {
         // The iam8bit Mega Man 2: mapper 2 in its header, 30 in the database.
-        assert!(corrected_header(&ines1(16, 0, 2), &[], 0x891C_14BC).is_none());
+        assert!(corrected_header(&ines1(16, 0, 2), &[], 0x891C_14BC, Nes20Policy::Smart).is_none());
     }
 
     /// MAPPERS-N: the two mislabellings nesdev documents are corrected on an exact match.
     #[test]
     fn a_documented_mislabelling_takes_the_database_mapper() {
         // Dragon Ball Z Gaiden: 199 in its header, an FK23C (176.2) in the database.
-        let correction = corrected_header(&ines1(32, 32, 199), &[], 0xED48_1B7C).unwrap();
+        let correction = corrected_header(&ines1(32, 32, 199), &[], 0xED48_1B7C, Nes20Policy::Smart).unwrap();
         assert_eq!(
             (176, 2),
             (correction.header.mapper, correction.header.submapper)
         );
         assert!(correction.changes[0].starts_with("mapper 199 -> 176"));
         // A 74 header on an FK23C game with CHR-RAM, and on a 195 game.
-        let correction = corrected_header(&ines1(32, 0, 74), &[], 0xBFF7_C60C).unwrap();
+        let correction = corrected_header(&ines1(32, 0, 74), &[], 0xBFF7_C60C, Nes20Policy::Smart).unwrap();
         assert_eq!(176, correction.header.mapper);
-        let correction = corrected_header(&ines1(32, 32, 74), &[], 0xD945_5D72).unwrap();
+        let correction = corrected_header(&ines1(32, 32, 74), &[], 0xD945_5D72, Nes20Policy::Smart).unwrap();
         assert_eq!(195, correction.header.mapper);
     }
 
@@ -715,7 +806,7 @@ mod tests {
     fn a_nes_2_0_header_is_kept() {
         let mut header = ines1(16, 16, 4);
         header.is_nes20 = true;
-        assert!(corrected_header(&header, &[], 0xE7DD_FEE3).is_none());
+        assert!(corrected_header(&header, &[], 0xE7DD_FEE3, Nes20Policy::Smart).is_none());
     }
 
     /// NES20DB step 1: a NES 2.0 header crosses to the database's mapper and submapper only for
@@ -725,21 +816,21 @@ mod tests {
         let mut header = ines1(16, 16, 1);
         header.is_nes20 = true;
         header.has_battery = true;
-        let fixed = corrected_header_with(&header, &[], 0xE7DD_FEE3, |_| true).unwrap();
+        let fixed = corrected_header_with(&header, &[], 0xE7DD_FEE3, Nes20Policy::Smart, |_| true).unwrap();
         assert_eq!((4, 4), (fixed.header.mapper, fixed.header.submapper));
         assert!(
             fixed.header.has_battery,
             "only the mapper and submapper are taken"
         );
-        assert!(corrected_header_with(&header, &[], 0xE7DD_FEE3, |_| false).is_none());
+        assert!(corrected_header_with(&header, &[], 0xE7DD_FEE3, Nes20Policy::Smart, |_| false).is_none());
     }
 
     /// NES20DB step 1: an iNES 1.0 mapper mismatch is crossed for a renumbered dump too.
     #[test]
     fn a_renumbered_ines_1_0_dump_takes_the_database_number() {
         let header = ines1(16, 16, 1);
-        assert!(corrected_header_with(&header, &[], 0xE7DD_FEE3, |_| false).is_none());
-        let fixed = corrected_header_with(&header, &[], 0xE7DD_FEE3, |_| true).unwrap();
+        assert!(corrected_header_with(&header, &[], 0xE7DD_FEE3, Nes20Policy::Smart, |_| false).is_none());
+        let fixed = corrected_header_with(&header, &[], 0xE7DD_FEE3, Nes20Policy::Smart, |_| true).unwrap();
         assert_eq!(4, fixed.header.mapper);
     }
 
@@ -765,7 +856,7 @@ mod tests {
     fn the_datach_external_eeprom_reaches_byte_10() {
         let mut header = ines1(16, 0, 157);
         header.has_battery = true;
-        let correction = corrected_header(&header, &[], 0x983D_8175).unwrap();
+        let correction = corrected_header(&header, &[], 0x983D_8175, Nes20Policy::Smart).unwrap();
         assert_eq!(
             (true, 0x10),
             (correction.header.is_nes20, correction.header.byte10)

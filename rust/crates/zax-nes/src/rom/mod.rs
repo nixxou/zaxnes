@@ -2,6 +2,7 @@
 
 pub mod cartdb;
 mod ines_header;
+mod stale;
 mod region_exceptions;
 mod rom_image;
 mod unif;
@@ -18,6 +19,7 @@ pub use crate::cartridges::mappers::fns_2me::{
     package as package_fns, wants_kanji_rom, KANJI_ROM_SIZE,
 };
 pub use ines_header::InesHeader;
+pub use stale::Nes20Policy;
 pub use region_exceptions::region_exception;
 pub use rom_image::{RomImage, RomLoadError};
 // The outcome of a load is on the `Engine` trait, so it lives in `zax-core-api` since lot

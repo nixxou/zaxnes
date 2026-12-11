@@ -50,6 +50,8 @@ pub struct NesCore {
     builtin_patches_enabled: bool,
     /// Whether the cartridge database corrects iNES 1.0 headers at load (lot CARTDB).
     cartridge_db: bool,
+    /// What a NES 2.0 header does against the database (lot NES20DB 10a), *Smart* by default.
+    nes20_policy: crate::rom::Nes20Policy,
     /// What the 2 KiB of work RAM hold at power-on (lot CARTDB step 2); FCEUX's and NesHawk's
     /// `00 00 00 00 FF FF FF FF` by default since the owner's decision of 2026-11-13.
     power_on_ram: crate::PowerOnRam,
@@ -197,6 +199,7 @@ impl NesCore {
             builtin_patch: None,
             builtin_patches_enabled: true,
             cartridge_db: true,
+            nes20_policy: crate::rom::Nes20Policy::Smart,
             power_on_ram: crate::PowerOnRam::Pattern,
             power_on_ppu_ram: crate::PowerOnPpuRam::Zero,
             mmc3_revision: crate::Mmc3Revision::Cartridge,
@@ -249,6 +252,13 @@ impl NesCore {
     /// should have carried; off, every header is read as the file has it.
     pub fn set_cartridge_db(&mut self, enabled: bool) {
         self.cartridge_db = enabled;
+    }
+
+    /// What a NES 2.0 header does against the cartridge database at the next
+    /// [`NesCore::load_rom`] (lot NES20DB 10a, [`crate::rom::Nes20Policy`]); only while the
+    /// database is on.
+    pub fn set_nes20_policy(&mut self, policy: crate::rom::Nes20Policy) {
+        self.nes20_policy = policy;
     }
 
     /// What the work RAM holds at the next power-on (lot CARTDB step 2). A real console's RAM
@@ -1048,7 +1058,7 @@ impl NesCore {
 
         // Lot CARTDB: what an iNES 1.0 header cannot say (the chip revision, the submapper, the
         // RAM, the battery, the region), from the cartridge database, before the board is built
-        // from the header. A NES 2.0 header is never touched.
+        // from the header. A NES 2.0 header follows the player's policy (lot NES20DB 10a).
         // Lot NES20DB step 1: a computer whose dumps carry a number this build gives another
         // board (BBK's 171) is refused by name rather than run as that board.
         if self.cartridge_db {
@@ -1058,7 +1068,12 @@ impl NesCore {
             }
         }
         let note = if self.cartridge_db {
-            match crate::rom::cartdb::corrected_header(rom.header(), image, crc) {
+            match crate::rom::cartdb::corrected_header(
+                rom.header(),
+                image,
+                crc,
+                self.nes20_policy,
+            ) {
                 Some(correction) => {
                     rom.take_database_header(correction.header);
                     let fixed = format!("cartridge database: {}", correction.changes.join("; "));

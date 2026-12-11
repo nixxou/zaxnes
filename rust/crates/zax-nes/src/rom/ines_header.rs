@@ -256,7 +256,7 @@ impl InesHeader {
 
 /// CHR-RAM size: NES 2.0's byte 11 shift, or REQ-CORE-012's "no CHR-ROM means 32 KiB of
 /// CHR-RAM", with that default as the floor for an image that has neither.
-fn chr_ram_size(is_nes20: bool, byte11: u8, chr_rom_size: usize) -> usize {
+pub(super) fn chr_ram_size(is_nes20: bool, byte11: u8, chr_rom_size: usize) -> usize {
     let announced = if is_nes20 {
         let shift = byte11 & 0x0F;
         if shift == 0 {
@@ -278,7 +278,7 @@ fn chr_ram_size(is_nes20: bool, byte11: u8, chr_rom_size: usize) -> usize {
 }
 
 /// NES 2.0 PRG-RAM size from byte 10: volatile plus non-volatile, at least the default.
-fn nes20_prg_ram_size(byte10: u8) -> usize {
+pub(super) fn nes20_prg_ram_size(byte10: u8) -> usize {
     let shift = byte10 & 0x0F;
     let eeprom_shift = byte10 >> 4;
     let volatile = if shift == 0 { 0 } else { 64usize << shift };

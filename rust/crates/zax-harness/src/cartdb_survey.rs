@@ -50,7 +50,7 @@ pub fn command(args: &[String]) -> Result<(), HarnessError> {
         if header.is_nes20 {
             nes20 += 1;
         }
-        if let Some(correction) = corrected_header(&header, &image, crc) {
+        if let Some(correction) = corrected_header(&header, &image, crc, zax_nes::rom::Nes20Policy::Smart) {
             changed += 1;
             let _ = writeln!(
                 text,
