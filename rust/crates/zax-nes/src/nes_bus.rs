@@ -195,6 +195,10 @@ pub struct NesBus {
     /// game pays this flag's test on a PPU register write.
     #[cfg(feature = "board-682")]
     snoops_cpu_bus: bool,
+    /// NES20DB step 8: a computer on mapper 257, 365 or 371 is attached, whose own ports
+    /// (`$4906`, `$5xxx`) the CPU reads and writes reach; tested on the cold paths only.
+    #[cfg(any(feature = "board-257", feature = "board-365", feature = "board-371"))]
+    machine_ports: bool,
     /// Lot MAPPERS-P: a `OneBus` famiclone (256, 436) is attached; its chip takes the CPU writes
     /// to `$2008-$3FFF` and shares the APU's registers (see `Cartridge::has_vt_bus`).
     #[cfg(any(feature = "board-256", feature = "board-436"))]
@@ -286,6 +290,8 @@ impl NesBus {
             samples_console: false,
             #[cfg(feature = "board-682")]
             snoops_cpu_bus: false,
+            #[cfg(any(feature = "board-257", feature = "board-365", feature = "board-371"))]
+            machine_ports: false,
             #[cfg(any(feature = "board-256", feature = "board-436"))]
             vt_bus: false,
             um6578: None,
@@ -639,6 +645,12 @@ impl NesBus {
                     }
                 }),
         );
+        #[cfg(any(feature = "board-257", feature = "board-365", feature = "board-371"))]
+        {
+            self.machine_ports = cartridge
+                .as_ref()
+                .is_some_and(|cartridge| matches!(cartridge.mapper_number(), 257 | 365 | 371));
+        }
         self.cartridge = cartridge;
     }
 
@@ -1531,35 +1543,15 @@ impl NesBus {
             if let Some(value) = self.read_wide_window(address) {
                 return value;
             }
-        }
-        // NES20DB step 8: mapper 365's `$4906` (`mapper365.cpp` `readKeyboard`): the Family BASIC
-        // keyboard reset through `$4016`, then clocked through the rows up to `$4904`'s, the last
-        // one's two nibbles from `$4017` D1-D4.
-        #[cfg(feature = "board-365")]
-        if address == 0x4906 {
-            if let Some(row) = self.cartridge.as_ref().and_then(Cartridge::keyboard_row) {
-                let open = self.external_bus();
-                let cycle = self.cycles;
-                self.input.write(0x05, cycle);
-                let mut result = open;
-                for _ in 0..=row {
-                    self.input.write(0x04, cycle);
-                    result = (self.read_input_port_as::<K>(1, open) >> 1) & 0x0F;
-                    self.input.write(0x06, cycle);
-                    result |= (self.read_input_port_as::<K>(1, open) << 3) & 0xF0;
+            // NES20DB step 8: the computers' own ports, out of line and behind one flag (their
+            // code inlined here cost every game +1.5 % of core, a heavier read function).
+            #[cfg(any(feature = "board-257", feature = "board-365", feature = "board-371"))]
+            if self.machine_ports {
+                if let Some(value) = self.read_machine_port_as::<K>(address) {
+                    return value;
                 }
-                return result;
             }
         }
-        // NES20DB step 8: the tape input of mappers 257 and 371, D2 of a `$5xxx` read
-        // (`readReg`), the other bits the open bus.
-        #[cfg(any(feature = "board-257", feature = "board-371"))]
-        if address & 0xF000 == 0x5000 {
-            if let Some(level) = self.input.board_tape_read(address, self.cycles) {
-                return (self.external_bus() & !0x04) | (level & 0x04);
-            }
-        }
-
         // NES20DB step 7e: ABL Pinball's nudge is the `OneBus` chip's IOP3, `$410F` D7
         // (NintendulatorNRS `OneBus.cpp`).
         #[cfg(any(feature = "board-256", feature = "board-436"))]
@@ -1582,6 +1574,42 @@ impl NesBus {
             Some(value) => value,
             None => self.external_bus(),
         }
+    }
+
+    /// The ports of the computers on mappers 257, 365 and 371 below `$8000` (NES20DB step 8),
+    /// asked only when [`NesBus::attach`] found one of them.
+    #[cfg(any(feature = "board-257", feature = "board-365", feature = "board-371"))]
+    #[cold]
+    #[inline(never)]
+    fn read_machine_port_as<K: BoardKind>(&mut self, address: u16) -> Option<u8> {
+        // NES20DB step 8: mapper 365's `$4906` (`mapper365.cpp` `readKeyboard`): the Family BASIC
+        // keyboard reset through `$4016`, then clocked through the rows up to `$4904`'s, the last
+        // one's two nibbles from `$4017` D1-D4.
+        #[cfg(feature = "board-365")]
+        if address == 0x4906 {
+            if let Some(row) = self.cartridge.as_ref().and_then(Cartridge::keyboard_row) {
+                let open = self.external_bus();
+                let cycle = self.cycles;
+                self.input.write(0x05, cycle);
+                let mut result = open;
+                for _ in 0..=row {
+                    self.input.write(0x04, cycle);
+                    result = (self.read_input_port_as::<K>(1, open) >> 1) & 0x0F;
+                    self.input.write(0x06, cycle);
+                    result |= (self.read_input_port_as::<K>(1, open) << 3) & 0xF0;
+                }
+                return Some(result);
+            }
+        }
+        // NES20DB step 8: the tape input of mappers 257 and 371, D2 of a `$5xxx` read
+        // (`readReg`), the other bits the open bus.
+        #[cfg(any(feature = "board-257", feature = "board-371"))]
+        if address & 0xF000 == 0x5000 {
+            if let Some(level) = self.input.board_tape_read(address, self.cycles) {
+                return Some((self.external_bus() & !0x04) | (level & 0x04));
+            }
+        }
+        None
     }
 
     /// A read of `$8000-$FFFF` through the Game Genie (lot CHEATS): what the cartridge answers,
@@ -1883,7 +1911,7 @@ impl NesBus {
         self.sync_ppu_as::<K>();
         // NES20DB step 8: the tape output of mappers 257 and 371, `$51xx` (`writeReg`).
         #[cfg(any(feature = "board-257", feature = "board-371"))]
-        if address & 0xF700 == 0x5100 {
+        if self.machine_ports && address & 0xF700 == 0x5100 {
             self.input.board_tape_write(value, self.cycles);
         }
         #[cfg(any(feature = "board-256", feature = "board-436"))]
