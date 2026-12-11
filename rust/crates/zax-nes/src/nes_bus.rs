@@ -95,6 +95,9 @@ pub struct NesBus {
     /// read and written on the `OneBus` path alone (`BoardKind::VT`); `None` for every other game.
     #[cfg(any(feature = "board-256", feature = "board-436"))]
     ram_high: Option<Box<[u8; RAM_SIZE]>>,
+    /// NES20DB step 7d: CPU cycles since the VT369's last APU step under its clock divider.
+    #[cfg(any(feature = "board-256", feature = "board-436"))]
+    vt_apu_phase: u8,
     /// NES20DB step 7d: the VT369's embedded 4 KiB ROM at `$1000-$1FFF` (the NES 2.0 misc ROM),
     /// read on the `OneBus` path alone.
     #[cfg(any(feature = "board-256", feature = "board-436"))]
@@ -248,6 +251,8 @@ impl NesBus {
             ram: [0; RAM_SIZE],
             #[cfg(any(feature = "board-256", feature = "board-436"))]
             ram_high: None,
+            #[cfg(any(feature = "board-256", feature = "board-436"))]
+            vt_apu_phase: 0,
             #[cfg(any(feature = "board-256", feature = "board-436"))]
             internal_rom: None,
             ppu,
@@ -680,6 +685,19 @@ impl NesBus {
             cartridge.step_cpu_cycle_as::<K>();
         }
 
+        // NES20DB step 7d: the VT369 at three times the CPU speed, or with its PPU and APU
+        // halved, steps its APU every that many CPU cycles (`CPU_VT369::RunCycle`).
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if K::VT {
+            let divider = self.ppu.vt_clock_divider();
+            if divider > 1 {
+                self.vt_apu_phase += 1;
+                if self.vt_apu_phase < divider {
+                    return;
+                }
+                self.vt_apu_phase = 0;
+            }
+        }
         self.apu_lag += 1;
         if self.apu_lag > self.apu_quiet {
             if K::FAST {
@@ -1678,6 +1696,7 @@ impl NesBus {
     /// page", is what made the latch avoidable: the board now reads zero page `$6A`/`$FF` through
     /// the snapshot [`NesBus::read_wide_window`] takes, on its own window's reads alone. Q-172
     /// section 2, `docs/review/Q-XCHECK.md` section CHANGE 8.
+    #[allow(clippy::too_many_lines)] // One decode of the CPU's internal addresses.
     fn write_internal_as<K: BoardKind>(&mut self, address: u16, value: u8) {
         // Lot UM6578: a constant, so only the chip's path holds this.
         if K::UM6578 && self.write_um6578_as::<K>(address, value) {
@@ -1792,6 +1811,19 @@ impl NesBus {
         }
 
         self.sync_ppu_as::<K>();
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if K::VT && matches!(address, 0x411C | 0x411F) {
+            // The register itself is written below; the divider follows it.
+            if let Some(cartridge) = self.cartridge.as_mut() {
+                cartridge.cpu_write_as::<K>(address, value);
+                let board = K::board(cartridge.board());
+                let register =
+                    |index| crate::cartridges::mappers::Mapper::vt_register(board, index);
+                let (c, f) = (register(0x11C), register(0x11F));
+                self.ppu.set_vt_clock(c, f);
+            }
+            return;
+        }
         #[cfg(any(feature = "board-256", feature = "board-436"))]
         if K::VT && matches!(address, 0x4024 | 0x4034 | 0x412D) {
             self.ppu.vt369_dma_register(address, value);

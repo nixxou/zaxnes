@@ -126,6 +126,9 @@ pub(crate) struct VtState {
     /// sprites of the next line.
     oam_high: [u8; 256],
     oam_page: bool,
+    /// The VT369's clock divider (`CPU_VT369::RunCycle`): CPU cycles per PPU/APU step, 1
+    /// normally, 3 with `$411C` D7 (the CPU at three times the speed), doubled by `$411F` D0.
+    clock_divider: u8,
     /// The VT369's high-speed DMA (`vt369DMARequest`): source, length, `$2007` or `$2004`, and
     /// the `$2007` target its own `$2006` tracker keeps.
     dma_from: u16,
@@ -165,6 +168,7 @@ impl VtState {
             big_sprites: Vec::new(),
             oam_high: [0; 256],
             oam_page: false,
+            clock_divider: 1,
             dma_from: 0,
             dma_length: 0x100,
             dma_to_data: false,
@@ -203,6 +207,7 @@ impl VtState {
         }
         writer.write_raw(&self.oam_high);
         writer.write_bool(self.oam_page);
+        writer.write_u8(self.clock_divider);
         writer.write_u16(self.dma_from);
         writer.write_u16(self.dma_length);
         writer.write_bool(self.dma_to_data);
@@ -250,6 +255,7 @@ impl VtState {
         }
         reader.read_into(&mut self.oam_high)?;
         self.oam_page = reader.read_bool()?;
+        self.clock_divider = reader.read_u8()?.clamp(1, 6);
         self.dma_from = reader.read_u16()?;
         self.dma_length = reader.read_u16()?.clamp(1, 0x100);
         self.dma_to_data = reader.read_bool()?;
@@ -506,6 +512,12 @@ impl Ppu2C02 {
         if let Some(state) = self.vt.as_deref_mut() {
             state.eight_byte = false;
             state.oam_page = false;
+            if state.clock_divider != 1 {
+                state.clock_divider = 1;
+                self.timing.dots_per_cycle_denominator =
+                    crate::RegionTiming::for_region(self.timing.region).dots_per_cycle_denominator;
+                self.dot_accumulator = 0;
+            }
             state.dma_from = 0;
             state.dma_length = 0x100;
             state.dma_to_data = false;
@@ -606,6 +618,42 @@ impl Ppu2C02 {
             self.write_as::<K>(7, value, cartridge);
         }
         *target = target.wrapping_add(if self.control & 0x04 != 0 { 32 } else { 1 });
+    }
+
+    /// NES20DB step 7d: the VT369's clock divider from `$411C` and `$411F` (`CPU_VT369::RunCycle`):
+    /// the PPU's dots per CPU cycle are divided by it, and the bus runs the APU every that many
+    /// cycles ([`Self::vt_clock_divider`]).
+    pub fn set_vt_clock(&mut self, speed: u8, half: u8) {
+        let divider = if speed & 0x80 != 0 { 3 } else { 1 } * if half & 0x01 != 0 { 2 } else { 1 };
+        if let Some(state) = self
+            .vt
+            .as_deref_mut()
+            .filter(|state| state.chip == VtChip::Vt369)
+        {
+            if state.clock_divider != divider {
+                state.clock_divider = divider;
+                let timing = crate::RegionTiming::for_region(self.timing.region);
+                self.timing.dots_per_cycle_denominator = timing.dots_per_cycle_denominator;
+                self.vt_apply_clock();
+            }
+        }
+    }
+
+    /// Folds the clock divider into the region's dots-per-cycle ratio.
+    pub(super) fn vt_apply_clock(&mut self) {
+        let divider = self.vt_clock_divider();
+        if divider > 1 {
+            self.timing.dots_per_cycle_denominator *= i32::from(divider);
+        }
+        self.dot_accumulator = self
+            .dot_accumulator
+            .rem_euclid(self.timing.dots_per_cycle_denominator);
+    }
+
+    /// CPU cycles per PPU/APU step on the VT369 (1 elsewhere).
+    #[must_use]
+    pub fn vt_clock_divider(&self) -> u8 {
+        self.vt.as_deref().map_or(1, |state| state.clock_divider)
     }
 
     /// NES20DB step 7d: `$2008` on the VT369, OAM's `$2004` page.

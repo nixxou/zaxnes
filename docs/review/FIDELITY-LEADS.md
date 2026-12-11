@@ -2428,14 +2428,22 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   battery RAM, the page bit in the chip address); 426 submapper 3's LCD controller is not attached
   (its one dump lacks the serial ROM, the reference attaches nothing then). Checked: Cheertone
   CT-885, Lexibook Cyber Arcade Pocket JL1895, Pac-Man and Tetris in a Tin run; open: MOGIS M320 and
-  Pixels 246-in-1 never turn rendering on, The Oregon Trail jumps to `$2110`, CULAGEiMi jams, the
-  36-in-1 Phone Case and Red5 240-in-1 (72842) stay grey. Not yet: the sound timer IRQ, the board's view of enhanced fetch addresses (its A12 counter).
+  Pixels 246-in-1 never turn rendering on, The Oregon Trail jumps to `$2110` (both run in
+  NintendulatorNRS); CULAGEiMi, the 36-in-1 Phone Case and Red5 240-in-1 (72842) stay grey or black
+  in NintendulatorNRS too (bad or incomplete dumps). Not yet: the sound timer IRQ, the board's view of enhanced fetch addresses (its A12 counter).
   The high-speed DMA (`CPU_VT369::MemGet`, `APU_VT369::IntWrite`): `$4014` copies at once,
   without the OAM DMA unit, `$4034`'s length to `$2004` or to `$2007` at a target tracked from
   `$2006` (written even while rendering), `$4024` the source's low byte; the reference runs it
   before the next CPU access, here within the write, and steals no cycle either. It fixed the
   Cube Tech 425 menus (Red5 "Xtra Game" identical to NintendulatorNRS run on the same dump) and
-  five 256 consoles that stayed black. Checked on the owner's MAME dumps: the Lexibook Compact Cyber
+  five 256 consoles that stayed black. The clock divider (`CPU_VT369::RunCycle`): `$411C` D7 runs
+  the CPU at three times the speed (one PPU dot a CPU cycle, the APU and the sound processor every
+  third cycle), `$411F` D0 halves the PPU and APU; folded into the PPU's dots-per-cycle ratio, so
+  the PPU steps by whole dots as before (exact at 3x, the reference's every-other-cycle PPU of
+  `$411F` becoming half a dot a cycle on average). Retro Game Box GC36 and NubSup Mini Game Fan
+  stalled into nested NMIs without it; they now reach their games. The work RAM at `$6000` is
+  mapped on every `OneBus` board that declares one (`syncPRG`), which the Oplayer and Renshun
+  consoles DMA their nametables from. Checked on the owner's MAME dumps: the Lexibook Compact Cyber
   Arcade, Console Colour, Cyber Arcade Pocket (sideways), Retro TV (HiRes), Seal 30-in-1,
   dreamGEAR DGUN-2561 and Jungle's Soft Zone Fusion menus draw.
 - **NS13** The VT32, mapper 296 (`one_bus.rs` `Vt32`, `ppu/vt.rs` 8 bpp; NintendulatorNRS

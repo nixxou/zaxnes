@@ -156,6 +156,13 @@ impl Ppu2C02 {
         if let Some(state) = self.vt.as_deref_mut() {
             state.load(reader)?;
         }
+        // NES20DB step 7d: the region's ratio with the loaded VT369 clock divider.
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if self.vt.is_some() {
+            self.timing.dots_per_cycle_denominator =
+                crate::RegionTiming::for_region(self.timing.region).dots_per_cycle_denominator;
+            self.vt_apply_clock();
+        }
         Ok(())
     }
 

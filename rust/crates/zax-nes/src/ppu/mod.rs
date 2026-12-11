@@ -780,6 +780,9 @@ impl Ppu2C02 {
     /// Changes the timings; takes effect on the next frame (REQ-CORE-016).
     pub fn set_timing(&mut self, timing: RegionTiming) {
         self.timing = timing;
+        // NES20DB step 7d: the VT369's clock divider applies to the new region's ratio too.
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        self.vt_apply_clock();
     }
 
     /// Whether the picture shows more than eight sprites on a line; from the next line.

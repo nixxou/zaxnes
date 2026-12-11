@@ -200,6 +200,8 @@ pub(crate) struct OneBus {
     alu369: Option<Box<Alu>>,
     /// The VT369's GPIO ports and the board's devices on them (NES20DB step 7d).
     gpio: Option<Box<Vt369Gpio>>,
+    /// CPU cycles since the VT369 sound processor's last step under the clock divider.
+    vt369_phase: u8,
     /// The CHR windows and plane mode [`OneBus::chr_windows`] gives, derived after every write.
     pub(crate) windows: [usize; 8],
     pub(crate) planes: Option<u8>,
@@ -258,6 +260,7 @@ impl OneBus {
                 ))
             }),
             scramble: false,
+            vt369_phase: 0,
             windows: [0; 8],
             planes: None,
             data_len: {
@@ -558,6 +561,17 @@ impl OneBus {
     /// A CPU cycle of the VT369's sound processor (`APU_VT369::Run`'s high-level part); its
     /// output goes to the DAC, 7 bits.
     pub(crate) fn step_vt369(&mut self, prg: &[u8]) {
+        // `APU_VT369::Run` runs every CPU cycle, or every third with `$411C` D7, doubled by
+        // `$411F` D0 (`CPU_VT369::RunCycle`).
+        let divider = if self.cpu[0x1C] & 0x80 != 0 { 3 } else { 1 }
+            * if self.cpu[0x1F] & 0x01 != 0 { 2 } else { 1 };
+        if divider > 1 {
+            self.vt369_phase += 1;
+            if self.vt369_phase < divider {
+                return;
+            }
+            self.vt369_phase = 0;
+        }
         let started = self.cpu[0x62] == 0x0D;
         let (mask, block, _, _) = self.outer();
         let relative = usize::from((self.relative_8k() & 0x0FFF & mask) | block) << 13;
