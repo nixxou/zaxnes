@@ -56,6 +56,8 @@ pub struct NrsMmc3 {
     mirror: Option<NametableMirroring>,
     wram_bank: usize,
     chr_protect: bool,
+    /// Derived: a CIRAM page per nametable (`syncMirrorA17`), over the chip's mirroring.
+    nt: Option<[i32; 4]>,
 }
 
 impl NrsMmc3 {
@@ -82,6 +84,7 @@ impl NrsMmc3 {
             mirror: None,
             wram_bank: 0,
             chr_protect: false,
+            nt: None,
         };
         board.power_on_registers(true);
         board.refresh();
@@ -111,6 +114,10 @@ impl NrsMmc3 {
             }
             // `mapper480.cpp`: `inner`.
             480 => self.reg[1] = 3,
+            505 => self.reg[0] = 0xFE,
+            508 => self.reg[0] = 0x0F,
+            // `mapper531.cpp`: the two PRG high-bit registers, the fixed two, the keyboard row.
+            531 => self.reg[..4].fill(0xE0),
             // `mapper373.cpp`.
             373 => self.reg[2] = 0x0F,
             // `mapper376.cpp`, submapper 1.
@@ -173,6 +180,17 @@ impl NrsMmc3 {
             443 | 444 if r[0] & 0x04 != 0 => gnrom(if r[0] & 0x08 != 0 { 1 } else { 3 }),
             460 if r[0] & 0x08 != 0 => gnrom(if r[0] & 0x10 != 0 { 3 } else { 1 }),
             504 if r[0] & 3 == 3 && r[0] & 8 == 0 => gnrom(1),
+            511 if r[0] & 0x04 != 0 => gnrom(if r[0] & 0x02 != 0 { 1 } else { 3 }),
+            531 => (self.mmc3_prg(bank) & 0x1F) | (r[bank & 3] & 0xE0),
+            545 => {
+                let result = self.mmc3_prg(bank);
+                if r[0] & 0x08 != 0 && result & 0x10 == 0 {
+                    0x40 | (result & 0x0F)
+                } else {
+                    ((r[0] << 4) & 0x30) | (result & 0x0F)
+                }
+            }
+            567 if r[0] == 0x08 => gnrom(3),
             _ => self.mmc3_prg(bank),
         }
     }
@@ -224,6 +242,7 @@ impl NrsMmc3 {
         self.mirror = None;
         self.wram_bank = 0;
         self.chr_protect = false;
+        self.nt = None;
         let r = self.reg.map(i32::from);
         let sub = self.sub;
         match self.mapper {
@@ -588,6 +607,117 @@ impl NrsMmc3 {
                     self.pad = Pad::Mask(3);
                 }
             }
+            // `mapper505.cpp`: the register is the address, A2-A4 inverted.
+            505 => {
+                if r[0] & 0x01 != 0 {
+                    self.sync_prg(0x1F, r[0] & 0x60);
+                } else {
+                    self.prg32(r[0] >> 2);
+                }
+                let ca = if r[0] & 0x100 != 0 { 0x7F } else { 0xFF };
+                self.sync_chr(ca, ((r[0] >> 1) & 0x100) | (r[0] & 0x080));
+            }
+            // `mapper506.cpp`.
+            506 => {
+                let pa = if !r[0] & 3 != 0 { 0x0F } else { 0x1F };
+                let ca = if r[0] & 3 != 0 { 0x7F } else { 0xFF };
+                let po = ((r[0] << 5) & 0x20) | ((r[0] << 3) & 0x10);
+                let co = ((r[0] << 7) & 0x100) | ((!r[0] << 7) & 0x80);
+                self.sync_prg(pa, po & !pa);
+                self.sync_chr(ca, co & !ca);
+            }
+            // `mapper507.cpp`.
+            507 => {
+                let (pa, ca) = if r[0] & 0x20 != 0 { (0x0F, 0x7F) } else { (0x1F, 0xFF) };
+                self.sync_prg(pa, r[0] & !pa);
+                self.sync_chr(ca, (r[0] << 3) & !ca);
+            }
+            // `mapper508.cpp`.
+            508 => {
+                let bank = (r[0] & 0x0F) | ((r[0] >> 2) & 0x10);
+                if r[0] & 0x80 != 0 {
+                    self.sync_prg(0x1F, (r[0] >> 1) & 0x20);
+                } else if r[0] & 0x20 != 0 {
+                    self.prg32(bank >> 1);
+                } else {
+                    self.prg16(0, bank);
+                    self.prg16(2, bank);
+                }
+                self.chr_ram8(0);
+            }
+            // `mapper509.cpp`.
+            509 => {
+                let (pa, ca) = if r[0] & 0x10 != 0 { (0x1F, 0xFF) } else { (0x0F, 0x7F) };
+                if r[0] & 0x20 != 0 {
+                    self.sync_prg(pa, (r[0] << 1) & !pa);
+                } else if r[0] & 0x06 != 0 {
+                    self.prg32(r[0] >> 1);
+                } else {
+                    self.prg16(0, r[0]);
+                    self.prg16(2, r[0]);
+                }
+                self.sync_chr(ca, (r[0] << 4) & !ca);
+            }
+            // `mapper510.cpp`.
+            510 => {
+                let pa = if r[0] & 0x20 != 0 { 0x0F } else { 0x1F };
+                let ca = if r[0] & 0x01 != 0 { 0xFF } else { 0x7F };
+                let po = (if r[0] & 0x08 != 0 { 0x020 } else { 0 })
+                    | (if r[0] & 0x40 != 0 { 0x010 } else { 0 });
+                let co = (if r[0] & 0x04 != 0 { 0x100 } else { 0 })
+                    | (if r[0] & 0x02 != 0 { 0x080 } else { 0 });
+                self.sync_prg(pa, po & !pa);
+                self.sync_chr(ca, co & !ca);
+            }
+            // `mapper511.cpp`.
+            511 => {
+                let ca = if sub == 1 { 0x7F } else { 0xFF };
+                self.sync_prg(0x0F, (r[0] << 4) & !0x0F);
+                self.sync_chr(ca, (r[0] << 7) & !ca);
+                if r[0] & 0x08 != 0 {
+                    self.pad = Pad::Mask(3);
+                }
+            }
+            // `mapper537.cpp`.
+            537 => {
+                let po = ((r[0] >> 1) & 0x20) | ((r[1] << 4) & 0x10);
+                if r[0] & 0x80 != 0 {
+                    self.sync_prg(0x0F, po & !0x0F);
+                } else {
+                    self.prg16(0, r[0]);
+                    self.prg16(2, r[0] | 7);
+                }
+                self.sync_chr(0xFF, (r[0] << 2) & 0x100 & !0xFF);
+            }
+            // `mapper545.cpp`: the outer bank is in `prg_bank`.
+            545 => {
+                self.sync_prg(0x7F, 0);
+                self.sync_chr(0x7F, (r[0] << 7) | ((!r[0] << 4) & 0x40));
+            }
+            // `mapper566.cpp`: D7 the TxSROM-style mirroring from the CHR banks' D7.
+            566 => {
+                let pa = if r[0] & 0x04 != 0 { 0x0F } else { 0x1F };
+                let ca = if r[0] & 0x02 != 0 { 0x7F } else { 0xFF };
+                let po = ((r[0] << 4) & 0x10) | ((r[0] << 2) & 0x20) | ((r[0] << 1) & 0xC0);
+                let co = ((r[0] << 7) & 0x80) | ((r[0] << 4) & 0x700);
+                self.sync_prg(pa, po & !pa);
+                self.sync_chr(ca, co & !ca);
+                if r[0] & 0x80 != 0 {
+                    self.nt = Some(std::array::from_fn(|table| self.mmc3_chr(table) >> 7));
+                }
+            }
+            // `mapper567.cpp`: a Sharp chip.
+            567 => {
+                self.sync_prg(0x0F, r[0] << 4);
+                if r[0] == 0x0F {
+                    for (slot, bank) in [0, 1, 4, 7].into_iter().enumerate() {
+                        let value = self.mmc3_chr(bank);
+                        self.chr2(slot, value | 0x200);
+                    }
+                } else {
+                    self.sync_chr(0x7F, (r[0] << 7) & 0x380);
+                }
+            }
             _ => {
                 self.sync_prg(0xFF, 0);
                 self.sync_chr(0xFF, 0);
@@ -614,7 +744,7 @@ impl NrsMmc3 {
         let v = u16::from(value);
         let low = address & 0xFF;
         match self.mapper {
-            321 | 364 | 472 => self.reg[0] = v,
+            321 | 364 | 472 | 507 | 508 => self.reg[0] = v,
             373 => {
                 if self.reg[3] & 0x40 == 0 {
                     self.reg[usize::from(self.index & 3)] = v;
@@ -640,7 +770,15 @@ impl NrsMmc3 {
                     ((v << 1) & 2) | ((v >> 4) & 1)
                 };
             }
-            367 | 430 | 443 | 444 | 458 | 460 | 480 | 490 | 503 | 504 => self.reg[0] = low,
+            367 | 430 | 443 | 444 | 458 | 460 | 480 | 490 | 503 | 504 | 511 | 566 => {
+                self.reg[0] = low;
+            }
+            505 => self.reg[0] = (address & 0xFFF) ^ 0x1C,
+            506 => self.reg[0] = address & 3,
+            509 if self.reg[0] & 0x20 == 0 => self.reg[0] = low,
+            510 if self.reg[0] & 0x80 == 0 => self.reg[0] = v | 0x80,
+            537 => self.reg[usize::from(address & 1)] = v,
+            567 => self.reg[0] = address & 0x0F,
             475 => self.reg[0] = if self.reg[7] != 0 { low } else { v },
             478 => {
                 if self.reg[1] & 0x60 != 0 {
@@ -667,14 +805,14 @@ impl NrsMmc3 {
             // `mapper376.cpp` `readPad`: A1 set the DIP switches, else open bus.
             376 => Some((address & 2 == 2).then_some(self.dip)),
             // `mapper472.cpp` `readPad`: the DIP switches over the whole window.
-            472 => Some(Some(self.dip)),
+            472 | 505 | 507 | 508 => Some(Some(self.dip)),
             // `mapper479.cpp`: `SetPRG_RAM8(0x6, reg[3] >> 6)`.
             479 => {
                 let ram = memory.prg_ram();
                 (!ram.is_empty()).then(|| Some(ram[self.wram_offset(address) % ram.len()]))
             }
             // `MMC3Type::Sharp_revBC` (`mapper460.cpp`): `$A001` bit 7 gates the reads.
-            460 if self.a001 & 0x80 == 0 => Some(None),
+            460 | 567 if self.a001 & 0x80 == 0 => Some(None),
             _ => None,
         }
     }
@@ -696,6 +834,11 @@ impl NrsMmc3 {
             // `mapper479.cpp`: `$4FF0-$4FF5` until `reg[3]` bit 1 locks them.
             479 if (0x4FF0..=0x4FF5).contains(&address) && self.reg[3] & 0x02 == 0 => {
                 self.reg[usize::from(address & 7)] = v;
+            }
+            // `mapper531.cpp`: `$4904` the keyboard row, `$4C00-$4C01` the PRG high bits.
+            531 if address == 0x4904 => self.reg[4] = v,
+            531 if address == 0x4C00 || address == 0x4C01 => {
+                self.reg[usize::from(address & 3)] = v & 0xE0;
             }
             // `mapper484.cpp`: `$5000-$5FFF` until bit 7 locks it.
             484 if (0x5000..=0x5FFF).contains(&address) => {
@@ -725,6 +868,9 @@ impl NrsMmc3 {
                         .set_bank_register(index, (bank & !0x18) | ((value << 3) & 0x18));
                 }
             }
+            // `mapper545.cpp`: `$F000-$FFFF` with A5 and A8 set is the board's, the rest the
+            // chip's IRQ enable.
+            545 if address >= 0xF000 && address & 0x120 == 0x120 => self.reg[0] = u16::from(value),
             // `mapper479.cpp` `writeLatch`: `MMC3::reg[6]` in the NROM/UNROM modes.
             479 if self.reg[3] & 0x0C != 0 => self.mmc3.set_bank_register(6, value),
             _ => return false,
@@ -811,11 +957,11 @@ impl Mapper for NrsMmc3 {
     fn prg_ram_enabled(&self) -> bool {
         self.rom_6000.is_none()
             && self.read_wram_is_plain()
-            && (self.mapper != 460 || self.a001 & 0x80 != 0)
+            && (!self.sharp() || self.a001 & 0x80 != 0)
     }
 
     fn prg_ram_writable(&self) -> bool {
-        self.mapper != 460 || self.a001 & 0xC0 == 0x80
+        !self.sharp() || self.a001 & 0xC0 == 0x80
     }
 
     /// `wramWrite_MMC3`: the RAM, then the board's callback.
@@ -838,7 +984,7 @@ impl Mapper for NrsMmc3 {
         }
         // `MMC3Type::Sharp_revBC` (`mapper460.cpp`): the RAM and the board's callback both wait
         // for `$A001` = 1 0.
-        if self.mapper == 460 && self.a001 & 0xC0 != 0x80 {
+        if self.sharp() && self.a001 & 0xC0 != 0x80 {
             return true;
         }
         let offset = self.wram_offset(address);
@@ -895,7 +1041,13 @@ impl Mapper for NrsMmc3 {
         if (0x6000..=0x7FFF).contains(&address) && self.rom_6000.is_none() {
             return self.read_wram(memory, address);
         }
-        None
+        match self.mapper {
+            // `mapper531.cpp` `readReg`: the keyboard's columns (no key: the keyboard is not
+            // connected here, FIDELITY-LEADS NS17) and the LPC chip's status.
+            531 if address == 0x4906 => Some(Some(0xFF)),
+            531 if address == 0x4C03 => Some(Some(0)),
+            _ => None,
+        }
     }
 
     fn try_read_prg(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
@@ -946,7 +1098,10 @@ impl Mapper for NrsMmc3 {
     }
 
     fn nametable_page(&self, table: i32) -> i32 {
-        self.mmc3.nametable_page(table)
+        match self.nt {
+            Some(pages) => pages[usize::try_from(table).unwrap_or(0) & 3],
+            None => self.mmc3.nametable_page(table),
+        }
     }
 
     fn ppu_irq_horizon(&self) -> Option<i64> {
@@ -957,6 +1112,11 @@ impl Mapper for NrsMmc3 {
 impl NrsMmc3 {
     /// Whether `$6000-$7FFF` reads the work RAM plainly.
     const fn read_wram_is_plain(&self) -> bool {
-        !matches!(self.mapper, 376 | 472 | 479)
+        !matches!(self.mapper, 376 | 472 | 479 | 505 | 507 | 508)
+    }
+
+    /// `MMC3Type::Sharp_revBC`: the work RAM and the board's `$6000` register wait for `$A001`.
+    const fn sharp(&self) -> bool {
+        matches!(self.mapper, 460 | 567)
     }
 }

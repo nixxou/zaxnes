@@ -1082,6 +1082,20 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     503,
     #[cfg(feature = "board-504")]
     504,
+    #[cfg(feature = "board-505")]
+    505,
+    #[cfg(feature = "board-506")]
+    506,
+    #[cfg(feature = "board-507")]
+    507,
+    #[cfg(feature = "board-508")]
+    508,
+    #[cfg(feature = "board-509")]
+    509,
+    #[cfg(feature = "board-510")]
+    510,
+    #[cfg(feature = "board-511")]
+    511,
     #[cfg(feature = "board-512")]
     512,
     #[cfg(feature = "board-513")]
@@ -1118,6 +1132,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     529,
     #[cfg(feature = "board-530")]
     530,
+    #[cfg(feature = "board-531")]
+    531,
     #[cfg(feature = "board-532")]
     532,
     #[cfg(feature = "board-533")]
@@ -1126,6 +1142,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     534,
     #[cfg(feature = "board-536")]
     536,
+    #[cfg(feature = "board-537")]
+    537,
     #[cfg(feature = "board-538")]
     538,
     #[cfg(feature = "board-539")]
@@ -1136,6 +1154,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     541,
     #[cfg(feature = "board-543")]
     543,
+    #[cfg(feature = "board-545")]
+    545,
     #[cfg(feature = "board-547")]
     547,
     #[cfg(feature = "board-550")]
@@ -1166,6 +1186,10 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     562,
     #[cfg(feature = "board-564")]
     564,
+    #[cfg(feature = "board-566")]
+    566,
+    #[cfg(feature = "board-567")]
+    567,
     #[cfg(feature = "board-573")]
     573,
     #[cfg(feature = "board-574")]
@@ -3157,6 +3181,30 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         503 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
         #[cfg(feature = "board-504")]
         504 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
+        #[cfg(feature = "board-505")]
+        505 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
+        #[cfg(feature = "board-506")]
+        506 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
+        #[cfg(feature = "board-507")]
+        507 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
+        #[cfg(feature = "board-508")]
+        508 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
+        #[cfg(feature = "board-509")]
+        509 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
+        #[cfg(feature = "board-510")]
+        510 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
+        #[cfg(feature = "board-511")]
+        511 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
+        #[cfg(feature = "board-531")]
+        531 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
+        #[cfg(feature = "board-537")]
+        537 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
+        #[cfg(feature = "board-545")]
+        545 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
+        #[cfg(feature = "board-566")]
+        566 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
+        #[cfg(feature = "board-567")]
+        567 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
         #[cfg(feature = "board-57")]
         57 => Board::DecodeBoard(DecodeBoard::LatchMulti(LatchMulti::new(
             memory,

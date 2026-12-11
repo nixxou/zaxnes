@@ -932,3 +932,126 @@ fn nes20db_504_nrom_mode() {
     core.mapper_write(0x6003, 0);
     assert_eq!([48, 49, 48, 49], core.prg_windows());
 }
+
+/// `mapper505.cpp`: the address with A2-A4 inverted, a 32 KiB menu at power-on.
+#[cfg(feature = "board-505")]
+#[test]
+fn nes20db_505_inverted_address() {
+    let mut core = MapperRom::new(505).prg(64).chr(512).load();
+    assert_eq!([60, 61, 62, 63], core.prg_windows());
+    core.mapper_write(0x601D, 0);
+    assert_eq!([0, 1, 30, 31], core.prg_windows());
+}
+
+/// `mapper506.cpp`: A0-A1.
+#[cfg(feature = "board-506")]
+#[test]
+fn nes20db_506_outer_bank() {
+    let mut core = MapperRom::new(506).prg(64).chr(512).load();
+    core.mapper_write(0x6001, 0);
+    assert_eq!([32, 33, 46, 47], core.prg_windows());
+}
+
+/// `mapper507.cpp`.
+#[cfg(feature = "board-507")]
+#[test]
+fn nes20db_507_outer_bank() {
+    let mut core = MapperRom::new(507).prg(64).chr(512).load();
+    core.mapper_write(0x6000, 0x30);
+    assert_eq!([48, 49, 62, 63], core.prg_windows());
+}
+
+/// `mapper508.cpp`: an NROM-128 page at power-on, MMC3 games on D7.
+#[cfg(feature = "board-508")]
+#[test]
+fn nes20db_508_nrom_then_mmc3() {
+    let mut core = MapperRom::new(508).prg(64).chr(0).load();
+    assert_eq!([30, 31, 30, 31], core.prg_windows());
+    core.mapper_write(0x6000, 0x80);
+    assert_eq!([0, 1, 30, 31], core.prg_windows());
+}
+
+/// `mapper509.cpp`: D5 the MMC3 mode, which also locks the register.
+#[cfg(feature = "board-509")]
+#[test]
+fn nes20db_509_locks_in_mmc3_mode() {
+    let mut core = MapperRom::new(509).prg(128).chr(512).load();
+    core.mapper_write(0x6002, 0);
+    assert_eq!([4, 5, 6, 7], core.prg_windows());
+    core.mapper_write(0x6020, 0);
+    assert_eq!([64, 65, 78, 79], core.prg_windows());
+    core.mapper_write(0x6002, 0);
+    assert_eq!([64, 65, 78, 79], core.prg_windows());
+}
+
+/// `mapper510.cpp`: locked after the first write.
+#[cfg(feature = "board-510")]
+#[test]
+fn nes20db_510_locks_after_one_write() {
+    let mut core = MapperRom::new(510).prg(64).chr(512).load();
+    core.mapper_write(0x6000, 0x08);
+    assert_eq!([32, 33, 62, 63], core.prg_windows());
+    core.mapper_write(0x6000, 0x00);
+    assert_eq!([32, 33, 62, 63], core.prg_windows());
+}
+
+/// `mapper511.cpp`.
+#[cfg(feature = "board-511")]
+#[test]
+fn nes20db_511_outer_bank() {
+    let mut core = MapperRom::new(511).prg(64).chr(512).load();
+    core.mapper_write(0x6001, 0);
+    assert_eq!([16, 17, 30, 31], core.prg_windows());
+}
+
+/// `mapper531.cpp`: `$4C00-$4C01` the high PRG bits of the first two windows.
+#[cfg(feature = "board-531")]
+#[test]
+fn nes20db_531_prg_high_bits() {
+    let mut core = MapperRom::new(531).prg(64).chr(256).load();
+    assert_eq!([32, 33, 62, 63], core.prg_windows());
+    core.mapper_write(0x4C00, 0x00);
+    assert_eq!([0, 33, 62, 63], core.prg_windows());
+}
+
+/// `mapper537.cpp`: an UNROM-like menu, MMC3 games on `reg[0]` D7.
+#[cfg(feature = "board-537")]
+#[test]
+fn nes20db_537_unrom_then_mmc3() {
+    let mut core = MapperRom::new(537).prg(64).chr(512).load();
+    assert_eq!([0, 1, 14, 15], core.prg_windows());
+    core.mapper_write(0x6001, 1);
+    core.mapper_write(0x6000, 0x80);
+    assert_eq!([16, 17, 30, 31], core.prg_windows());
+}
+
+/// `mapper545.cpp`: `$F120` the outer bank.
+#[cfg(feature = "board-545")]
+#[test]
+fn nes20db_545_outer_bank_at_f120() {
+    let mut core = MapperRom::new(545).prg(64).chr(256).load();
+    assert_eq!([0, 1, 14, 15], core.prg_windows());
+    core.mapper_write(0xF120, 2);
+    assert_eq!([32, 33, 46, 47], core.prg_windows());
+}
+
+/// `mapper566.cpp`.
+#[cfg(feature = "board-566")]
+#[test]
+fn nes20db_566_outer_bank() {
+    let mut core = MapperRom::new(566).prg(64).chr(512).load();
+    core.mapper_write(0x600C, 0);
+    assert_eq!([32, 33, 46, 47], core.prg_windows());
+}
+
+/// `mapper567.cpp`: a Sharp chip, so `$6000` waits for `$A001`.
+#[cfg(feature = "board-567")]
+#[test]
+fn nes20db_567_needs_the_work_ram_enabled() {
+    let mut core = MapperRom::new(567).prg(64).chr(1024).load();
+    core.mapper_write(0x6001, 0);
+    assert_eq!([0, 1, 14, 15], core.prg_windows());
+    core.mapper_write(0xA001, 0x80);
+    core.mapper_write(0x6001, 0);
+    assert_eq!([16, 17, 30, 31], core.prg_windows());
+}

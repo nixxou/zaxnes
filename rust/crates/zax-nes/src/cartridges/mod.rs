@@ -576,6 +576,8 @@ const fn nametable_pages_vary(mapper: i32) -> bool {
             | 327
             // MAPPERS-P: 527, a CIRAM page from D7 of CHR registers 0 and 1.
             | 527
+            // NES20DB step 8: 566, the same from the chip's CHR banks while D7 is set.
+            | 566
             // MAPPERS-P: 512, four-screen tables in CHR-RAM while `$4100` holds 1.
             | 512
             // MAPPERS-P: 560 serves the console's tables itself.
@@ -1124,7 +1126,7 @@ const fn watches_ppu_bus_without_read(mapper: i32) -> bool {
 /// Lot MAPPERS-P's MMC3 multicarts (`mappers::Mmc3P`): each holds an `Mmc3`, so each is in both
 /// PPU-bus lists for mapper 4's reason. A function of its own, called by both, so that neither
 /// list outgrows `clippy::too_many_lines`; a number whose board is off is never created.
-/// Lot NES20DB step 8's NintendulatorNRS MMC3 multicarts (`mappers::NrsMmc3`), in both PPU-bus
+/// Lot NES20DB step 8's `NintendulatorNRS` MMC3 multicarts (`mappers::NrsMmc3`), in both PPU-bus
 /// lists for the same reason as [`mmc3_p_board`].
 const fn nrs_mmc3_board(mapper: i32) -> bool {
     matches!(
@@ -1154,6 +1156,18 @@ const fn nrs_mmc3_board(mapper: i32) -> bool {
             | 490
             | 503
             | 504
+            | 505
+            | 506
+            | 507
+            | 508
+            | 509
+            | 510
+            | 511
+            | 531
+            | 537
+            | 545
+            | 566
+            | 567
     )
 }
 
@@ -2709,7 +2723,8 @@ mod tests {
             523,
             // NES20DB step 8: the NintendulatorNRS MMC3 multicarts (`NrsMmc3`).
             321, 364, 367, 373, 376, 383, 391, 392, 430, 441, 443, 444, 458, 460, 467, 472, 473,
-            474, 475, 478, 479, 480, 484, 490, 503, 504,
+            474, 475, 478, 479, 480, 484, 490, 503, 504, 505, 506, 507, 508, 509, 510, 511, 531,
+            537, 545, 566, 567,
             // MAPPERS-P: 471 (an IRQ on every A12 rise), 442 (the 1 bpp latch of PPU A0/A9 on
             // A13's rise), 359 and 540 (A12 IRQ) in `IrqP`; 362 and 398 (the fetched CHR window)
             // in `VrcP`.
