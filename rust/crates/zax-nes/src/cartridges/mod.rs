@@ -1039,6 +1039,8 @@ const fn watches_ppu_reads(mapper: i32) -> bool {
             | 241
             // NES20DB step 8: 468's chips (MMC3, MMC2/4 latches) and Nanjing's A13 latch.
             | 468
+            // NES20DB step 8: LingTong's nametable-picked CHR page (`mapper767.cpp`).
+            | 767
     ) || mmc3_p_board(mapper)
         || nrs_mmc3_board(mapper)
         || irq_p_a12_board(mapper)

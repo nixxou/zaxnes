@@ -1997,3 +1997,22 @@ fn nes20db_171_bbk_ram_drive_and_ppu_copy() {
     let ks7058 = MapperRom::new(171).prg(16).chr(8).load();
     assert!(!ks7058.is_bbk());
 }
+
+/// `mapper767.cpp` (LingTong): the registers read back at their exact addresses (`$50C0` 0, the
+/// rest `$FF`); `$5000` = `$50` puts a 32 KiB page of RAM over `$8000-$FFFF`, by `$5400`.
+#[cfg(feature = "board-767")]
+#[test]
+fn nes20db_767_registers_and_ram_page() {
+    let mut core = MapperRom::new(767).prg(4).chr(0).load();
+    core.mapper_write(0x5388, 0x02);
+    let cartridge = core.cartridge_mut().unwrap();
+    assert_eq!(Some(0x02), cartridge.try_cpu_read(0x5388));
+    assert_eq!(Some(0x00), cartridge.try_cpu_read(0x50C0));
+    assert_eq!(Some(0xFF), cartridge.try_cpu_read(0x5001));
+    core.mapper_write(0x5000, 0x50);
+    core.mapper_write(0x5400, 0x01);
+    core.write_memory(0x8000, 0x5A);
+    assert_eq!(0x5A, core.read_memory(0x8000));
+    core.mapper_write(0x5400, 0x02);
+    assert_ne!(0x5A, core.read_memory(0x8000));
+}

@@ -757,6 +757,18 @@ impl NrsSimple {
                     self.mirroring = Some(Self::h_or_v(reg[1] & 1 != 0));
                 }
             }
+            // `mapper767.cpp` (LingTong): 32 KiB of ROM, or with `$5000` = `$50` a 32 KiB page of
+            // RAM (`try_read_prg`); 8 KiB of CHR-RAM by `$5388`, or with `$5300` D7 the page the
+            // last nametable read picked.
+            767 => {
+                self.banks.map_prg_32k(0);
+                let page = if r[3] & 0x80 != 0 {
+                    i32::from(self.latch[0])
+                } else {
+                    r[4]
+                };
+                self.banks.map_chr_8k(page);
+            }
             371 => {
                 if r[1] & 1 != 0 {
                     self.prg16(0, r[0] + 4);
@@ -1014,6 +1026,7 @@ impl NrsSimple {
     }
 
     /// Below `$8000`. Returns whether the kind takes the write.
+    #[allow(clippy::too_many_lines)] // One arm per kind, as the reference has one file each.
     fn write_low(&mut self, address: u16, value: u8) -> bool {
         let low = address.to_le_bytes()[0];
         match self.mapper {
@@ -1084,6 +1097,12 @@ impl NrsSimple {
             // `mapper365.cpp` `writeKeyboard`: `$4904` the row (`$4905` ignored).
             365 if address == 0x4904 => self.reg[12] = value,
             365 if address == 0x4905 => {}
+            // `mapper767.cpp` `writeReg`: six registers at exact addresses.
+            767 if (0x5000..=0x5FFF).contains(&address) => {
+                if let Some(index) = Self::lingtong_register(address) {
+                    self.reg[index] = value;
+                }
+            }
             // `mapper371.cpp` `writeReg`: `$5000` and `$5100` (`$5200` the printer's data).
             371 if (0x5000..=0x50FF).contains(&address) => {
                 self.reg[0] = (self.reg[0] & 0x10) | (value & 0x0F);
@@ -1264,6 +1283,38 @@ impl NrsSimple {
             178 => Some(usize::from(self.reg[3])),
             _ => None,
         }
+    }
+
+    /// `mapper767.cpp`'s register at `address`, by index in `reg`.
+    const fn lingtong_register(address: u16) -> Option<usize> {
+        match address & 0xFFF {
+            0x000 => Some(0),
+            0x080 => Some(1),
+            0x180 => Some(2),
+            0x300 => Some(3),
+            0x388 => Some(4),
+            0x400 => Some(5),
+            _ => None,
+        }
+    }
+
+    /// `mapper767.cpp` `readReg`: the registers read back, `$50C0` 0, `$FF` elsewhere; in
+    /// [`Mapper::cpu_peek_override`]'s terms.
+    #[allow(clippy::option_option)]
+    fn lingtong_read(&self, address: u16) -> Option<Option<u8>> {
+        (self.mapper == 767 && (0x5000..0x6000).contains(&address)).then(|| {
+            Some(if address & 0xFFF == 0x0C0 {
+                0
+            } else {
+                Self::lingtong_register(address).map_or(0xFF, |index| self.reg[index])
+            })
+        })
+    }
+
+    /// LingTong's RAM page over `$8000-$FFFF` (`$5000` = `$50`): the RAM offset of `address`.
+    fn lingtong_ram(&self, address: u16) -> Option<usize> {
+        (self.mapper == 767 && self.reg[0] == 0x50 && address >= 0x8000)
+            .then(|| usize::from(self.reg[5]) * 0x8000 + usize::from(address & 0x7FFF))
     }
 
     /// The LPC chip's status at `$5000-$5FFF`: 177's finished/ready bits, 178's and 241's ready
@@ -1606,6 +1657,18 @@ impl Mapper for NrsSimple {
             257 | 371 if (0x2000..0x3000).contains(&address) && address & 0x3FF < 0x3C0 => {
                 self.counter = address & 0x3FF;
             }
+            // `mapper767.cpp` `ppuReadNTSplit`: a nametable read at a page boundary picks the CHR
+            // page from its A8-A9.
+            767 if self.reg[3] & 0x80 != 0
+                && (0x2000..0x3000).contains(&address)
+                && address.trailing_zeros() >= 8 =>
+            {
+                let page = u8::try_from((address >> 8) & 3).unwrap_or(0);
+                if self.latch[0] != page {
+                    self.latch[0] = page;
+                    self.sync();
+                }
+            }
             497 if (0x2000..0x3000).contains(&address) && address.trailing_zeros() >= 8 => {
                 let nt = u8::try_from((address >> 8) & 3).unwrap_or(0);
                 if self.nt != nt {
@@ -1620,7 +1683,7 @@ impl Mapper for NrsSimple {
     fn ppu_irq_horizon(&self) -> Option<i64> {
         if matches!(
             self.mapper,
-            163 | 171 | 177 | 241 | 257 | 371 | 495 | 497 | 518 | 800
+            163 | 171 | 177 | 241 | 257 | 371 | 495 | 497 | 518 | 767 | 800
         ) {
             None
         } else {
@@ -1646,6 +1709,9 @@ impl Mapper for NrsSimple {
         #[cfg(feature = "board-bbk")]
         if let Some(bbk) = self.bbk.as_deref_mut() {
             return (address >= 0x4020).then(|| bbk.read(memory, address));
+        }
+        if let Some(value) = self.lingtong_read(address) {
+            return Some(value);
         }
         if self.mapper == 257 {
             return self.read_dongda(address);
@@ -1698,6 +1764,9 @@ impl Mapper for NrsSimple {
         #[cfg(feature = "board-bbk")]
         if let Some(bbk) = self.bbk.as_deref() {
             return (address >= 0x4020).then(|| bbk.peek(memory, address));
+        }
+        if let Some(value) = self.lingtong_read(address) {
+            return Some(value);
         }
         if self.mapper == 257 {
             return self.read_dongda(address);
@@ -1847,6 +1916,14 @@ impl Mapper for NrsSimple {
     }
 
     fn write_register(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        if let Some(offset) = self.lingtong_ram(address) {
+            let ram = memory.prg_ram_mut();
+            if !ram.is_empty() {
+                let len = ram.len();
+                ram[offset % len] = value;
+            }
+            return;
+        }
         #[cfg(feature = "board-bbk")]
         if let Some(bbk) = self.bbk.as_deref_mut() {
             if address >= 0xF000 {
@@ -1911,6 +1988,11 @@ impl Mapper for NrsSimple {
         {
             self.sync();
         }
+        // `mapper767.cpp` `ppuWriteCHRSplit`: a write goes to `$5388`'s page, which stays.
+        if self.mapper == 767 && self.reg[3] & 0x80 != 0 && address < 0x2000 {
+            self.latch[0] = self.reg[4];
+            self.sync();
+        }
         if !self.chr_rom && !self.chr_protect {
             self.banks.write_chr(address, value, memory.chr_ram_mut());
         }
@@ -1966,7 +2048,7 @@ impl Mapper for NrsSimple {
         if self.flame.is_some() {
             return None;
         }
-        if matches!(self.mapper, 163 | 171 | 177 | 241 | 257 | 371 | 518) {
+        if matches!(self.mapper, 163 | 171 | 177 | 241 | 257 | 371 | 518 | 767) {
             return None;
         }
         let chr_rom = memory.rom().chr_rom();
@@ -2009,7 +2091,7 @@ impl Mapper for NrsSimple {
         if self.blaze.as_deref().is_some_and(Blaze469::fds) {
             windows[..3].fill(super::NO_ROM_WINDOW);
         }
-        if matches!(self.mapper, 171 | 800) {
+        if matches!(self.mapper, 171 | 800) || (self.mapper == 767 && self.reg[0] == 0x50) {
             windows.fill(super::NO_ROM_WINDOW);
         }
         #[cfg(feature = "board-518")]
@@ -2025,6 +2107,10 @@ impl Mapper for NrsSimple {
     }
 
     fn try_read_prg(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
+        if let Some(offset) = self.lingtong_ram(address) {
+            let ram = memory.prg_ram();
+            return (!ram.is_empty()).then(|| ram[offset % ram.len()]);
+        }
         #[cfg(feature = "board-bbk")]
         if let Some(bbk) = self.bbk.as_deref() {
             return bbk.peek(memory, address);

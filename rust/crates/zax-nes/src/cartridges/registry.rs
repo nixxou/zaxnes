@@ -1390,6 +1390,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     628,
     #[cfg(feature = "board-682")]
     682,
+    #[cfg(feature = "board-767")]
+    767,
     #[cfg(feature = "board-800")]
     800,
     3870,
@@ -2036,6 +2038,14 @@ pub(crate) fn board_memory_sizes(mapper: i32, header: &InesHeader) -> BoardMemor
         // CHR-RAM, the floppy model's, otherwise).
         #[cfg(feature = "board-bbk")]
         171 if header.chr_rom_size == 0 => BoardMemorySizes {
+            prg_ram: Some(header.prg_ram_size.max(0x8_0000)),
+            chr_ram: Some(header.chr_ram_size.max(0x8000)),
+            ..BoardMemorySizes::default()
+        },
+        // NES20DB step 8: LingTong (`mapper767.cpp`), whose RAM pages over `$8000` and whose
+        // CHR-RAM has four 8 KiB pages; the only dump is a bare 32 KiB ROM, sizes chosen here.
+        #[cfg(feature = "board-767")]
+        767 => BoardMemorySizes {
             prg_ram: Some(header.prg_ram_size.max(0x8_0000)),
             chr_ram: Some(header.chr_ram_size.max(0x8000)),
             ..BoardMemorySizes::default()
@@ -3575,6 +3585,8 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         365 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
             memory, mapper,
         )))),
+        #[cfg(feature = "board-767")]
+        767 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
         #[cfg(feature = "board-57")]
         57 => Board::DecodeBoard(DecodeBoard::LatchMulti(LatchMulti::new(
             memory,
