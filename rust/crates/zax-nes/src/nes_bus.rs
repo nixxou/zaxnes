@@ -599,12 +599,20 @@ impl NesBus {
                 cartridge
                     .as_ref()
                     .filter(|_| console == Some(10))
-                    .and_then(|cartridge| {
+                    .map(|cartridge| {
+                        // NintendulatorNRS `NES.cpp`: `$1000-$1FFF` is the embedded ROM's window
+                        // whether or not the image carries it, never RAM; without it the window
+                        // reads 0 here (NS14) and ignores writes.
                         let rom = cartridge.rom();
-                        let misc = rom.raw().get(rom.header().announced_size()..)?;
                         let mut internal = Box::new([0; 0x1000]);
-                        internal.copy_from_slice(misc.get(..0x1000)?);
-                        Some(internal)
+                        if let Some(misc) = rom
+                            .raw()
+                            .get(rom.header().announced_size()..)
+                            .and_then(|misc| misc.get(..0x1000))
+                        {
+                            internal.copy_from_slice(misc);
+                        }
+                        internal
                     });
         }
         // NES20DB step 7b: a `OneBus` board's PPU is the VT chip's.

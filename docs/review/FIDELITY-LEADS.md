@@ -2428,8 +2428,9 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   battery RAM, the page bit in the chip address); 426 submapper 3's LCD controller is not attached
   (its one dump lacks the serial ROM, the reference attaches nothing then). Checked: Cheertone
   CT-885, Lexibook Cyber Arcade Pocket JL1895, Pac-Man and Tetris in a Tin run; open: MOGIS M320 and
-  Pixels 246-in-1 never turn rendering on, The Oregon Trail jumps to `$2110` (both run in
-  NintendulatorNRS); CULAGEiMi, the 36-in-1 Phone Case and Red5 240-in-1 (72842) stay grey or black
+  Pixels 246-in-1 and The Oregon Trail now run: `$1000-$1FFF` is the embedded ROM's window on the
+  VT369 even without the ROM (`NES.cpp`), never RAM, so their clear loops no longer wipe the stack
+  (without the ROM the window reads 0 here, its open-bus value unverified); CULAGEiMi, the 36-in-1 Phone Case and Red5 240-in-1 (72842) stay grey or black
   in NintendulatorNRS too (bad or incomplete dumps). Not yet: the sound timer IRQ, the board's view of enhanced fetch addresses (its A12 counter).
   The high-speed DMA (`CPU_VT369::MemGet`, `APU_VT369::IntWrite`): `$4014` copies at once,
   without the OAM DMA unit, `$4034`'s length to `$2004` or to `$2007` at a target tracked from

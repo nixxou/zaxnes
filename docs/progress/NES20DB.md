@@ -107,7 +107,8 @@ to this plan, with the owner, is summarised in `docs/review/MAPPER-NUMBERING.md`
         and HiRes renderers with RGB 5-5-5, the 512-byte OAM, `$4201`, the `$6000` ROM bank and
         encryption on 423-425 (816f95b0), mappers 426 and 427 with the GPIO ports and their
         devices (FIDELITY-LEADS NS14), the high-speed DMA (915c8ee0), the `$6000` work RAM
-        (24efc453), the 3x CPU clock divider. Open: MOGIS/Pixels 246-in-1 and Oregon Trail. The owner's MAME folder
+        (24efc453), the 3x CPU clock divider (951e0797), the `$1000` window never RAM. Every VT369 dump
+        that runs in NintendulatorNRS now starts. The owner's MAME folder
         holds 61 VT369 dumps (`mame2nes.py`, not in the repository); the 256 ones mostly show their
         games through the VT03 PPU already. No collection image is a VT console
         (types 6-10): fixtures only. MAME's Lexibook sets are these chips (nes20db: VT369 x39,
