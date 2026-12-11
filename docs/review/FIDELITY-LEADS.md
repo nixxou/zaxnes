@@ -2447,6 +2447,19 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   consoles DMA their nametables from. Checked on the owner's MAME dumps: the Lexibook Compact Cyber
   Arcade, Console Colour, Cyber Arcade Pocket (sideways), Retro TV (HiRes), Seal 30-in-1,
   dreamGEAR DGUN-2561 and Jungle's Soft Zone Fusion menus draw.
+- **NS15** The `OneBus` PRG banks and IRQ, aligned on NintendulatorNRS (`h_OneBus.cpp`) in NES20DB
+  7d, which changes mapper 256 for every console, not just the VT369: `$410B` = 7 masks the bank
+  registers with `$FF` (`prgAND`); the code since MAPPERS-P (ab6a49fb, in dev) shifted `$FF` right
+  by 7 and kept one bit, so TimeTop 7/36-in-1 jumped through a reset vector of zeros and the Renshun
+  AEF-390 never reached its menu's games. `$4101` only sets the reload value (puNES reloaded the
+  counter too); an A12 rise counts while rendering is off but raises the line only while the PPU
+  renders (`clockScanlineCounter`'s `isRendering`; the board learns it from the VT PPU's line
+  callback). Technigame Super 4-in-1 no longer locks into an IRQ that its game never acknowledges.
+  Checked frame by frame on every VT dump of the owner's MAME folder (consoles 6-10) against the
+  commit before: only TimeTop 7/36, Renshun AEF-390 and RS-1S change, for the better. Open: TimeTop
+  7-in-1 and 36-in-1 and Technigame launch their games to a black screen (TimeTop: its line IRQ every
+  two lines makes the NMI handler overrun a frame; NintendulatorNRS runs them), the AEF-390's Angry
+  Bird 3 stays black.
 - **NS13** The VT32, mapper 296 (`one_bus.rs` `Vt32`, `ppu/vt.rs` 8 bpp; NintendulatorNRS
   `mapper296.cpp`, `OneBus_VT32.cpp`). Ported: the MMC3/MMC1/UNROM/CNROM modes of `$411D`, the
   `$412C`/`$412E` outer banks, the opcode XOR `$411E` arms for the next `JMP`, the `$4130-$4137`

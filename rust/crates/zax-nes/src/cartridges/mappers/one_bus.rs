@@ -202,6 +202,8 @@ pub(crate) struct OneBus {
     gpio: Option<Box<Vt369Gpio>>,
     /// CPU cycles since the VT369 sound processor's last step under the clock divider.
     vt369_phase: u8,
+    /// Whether the PPU rendered at its last line (`Mapper::vt_scanline`), for the A12 IRQ.
+    ppu_rendering: bool,
     /// The CHR windows and plane mode [`OneBus::chr_windows`] gives, derived after every write.
     pub(crate) windows: [usize; 8],
     pub(crate) planes: Option<u8>,
@@ -261,6 +263,8 @@ impl OneBus {
             }),
             scramble: false,
             vt369_phase: 0,
+            // Until the VT PPU reports its first line.
+            ppu_rendering: true,
             windows: [0; 8],
             planes: None,
             data_len: {
@@ -724,8 +728,9 @@ impl OneBus {
         if let Some(alu) = self.alu369.as_deref_mut() {
             alu.write(address, value);
         }
+        // NintendulatorNRS `h_OneBus.cpp` `writeAPU`: `$4101` only sets the reload value (stored
+        // above); puNES reloaded the counter too (NES20DB 7d).
         match address & 0x01FF {
-            0x101 => self.irq_counter = self.cpu[0x01],
             0x102 => self.irq_counter = 0,
             0x103 => {
                 self.irq_enabled = false;
@@ -897,7 +902,9 @@ impl OneBus {
         } else {
             self.irq_counter - 1
         };
-        if self.irq_counter == 0 && self.irq_enabled {
+        // NintendulatorNRS `clockScanlineCounter`: the line rises only while the PPU renders
+        // (an A12 rise from a `$2007` access with rendering off still counts).
+        if self.irq_counter == 0 && self.irq_enabled && self.ppu_rendering {
             self.irq_pending = true;
         }
     }
@@ -909,6 +916,11 @@ impl OneBus {
     }
 
     /// `clockScanlineCounter`: a line of the dot-256 mode; the IRQ waits for rendering.
+    /// The PPU's rendering state at a line's dot 256 (NES20DB step 7d).
+    pub(crate) fn note_rendering(&mut self, rendering: bool) {
+        self.ppu_rendering = rendering;
+    }
+
     pub(crate) fn clock_line(&mut self, rendering: bool) {
         self.irq_counter = if self.irq_counter == 0 {
             self.cpu[0x01]
@@ -1000,7 +1012,7 @@ impl OneBus {
         }
         let (outer_mask, outer_block, _, _) = self.outer();
         let mode = c[0x0B] & 0x07;
-        let inner = u16::from(if mode == 0x07 { 0xFFu8 } else { 0x3F } >> mode);
+        let inner = u16::from(if mode == 0x07 { 0xFFu8 } else { 0x3F >> mode });
         let block = (u16::from(c[0x00] & 0xF0) << 4) | (u16::from(c[0x0A]) & !inner);
         Some(
             outer_block
@@ -1014,7 +1026,7 @@ impl OneBus {
         let c = &self.cpu;
         let (outer_mask, outer_block, _, _) = self.outer();
         let mode = c[0x0B] & 0x07;
-        let inner = u16::from(if mode == 0x07 { 0xFFu8 } else { 0x3F } >> mode);
+        let inner = u16::from(if mode == 0x07 { 0xFFu8 } else { 0x3F >> mode });
         let block = (u16::from(c[0x00] & 0xF0) << 4) | (u16::from(c[0x0A]) & !inner);
         let relative = self.relative_8k();
         let bank = |value: u8| {
@@ -1134,6 +1146,7 @@ impl OneBus {
         writer.write_u8(self.irq_counter);
         writer.write_bool(self.irq_enabled);
         writer.write_bool(self.irq_pending);
+        writer.write_bool(self.ppu_rendering);
         if self.encrypts() {
             writer.write_bool(self.scramble);
         }
@@ -1168,6 +1181,7 @@ impl OneBus {
         self.irq_counter = reader.read_u8()?;
         self.irq_enabled = reader.read_bool()?;
         self.irq_pending = reader.read_bool()?;
+        self.ppu_rendering = reader.read_bool()?;
         if self.encrypts() {
             self.scramble = reader.read_bool()?;
         }

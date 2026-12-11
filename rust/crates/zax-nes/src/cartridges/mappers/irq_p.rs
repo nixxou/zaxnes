@@ -2488,6 +2488,7 @@ impl Mapper for IrqP {
     #[cfg(any(feature = "board-256", feature = "board-436"))]
     fn vt_scanline(&mut self, rendering: bool) {
         if let Some(chip) = &mut self.one_bus {
+            chip.note_rendering(rendering);
             if chip.counts_lines() {
                 chip.clock_line(rendering);
             }

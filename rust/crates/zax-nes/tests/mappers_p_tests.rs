@@ -1765,7 +1765,9 @@ fn mappers_p_256_decodes_its_onebus_registers() {
     core.mapper_write(0x4101, 2);
     core.mapper_write(0x4104, 0);
     let cartridge = core.cartridge_mut().unwrap();
-    for (rise, clock) in [(0, 0), (1, 40)] {
+    // NintendulatorNRS `h_OneBus.cpp`: `$4101` only sets the reload value, so the counter goes
+    // 0 -> 2 -> 1 -> 0 and the third rise raises the line (puNES reloaded it at once, NES20DB 7d).
+    for (rise, clock) in [(0, 0), (1, 40), (2, 80)] {
         assert!(!cartridge.irq_asserted(), "rise {rise}");
         cartridge.on_ppu_address_bus(0x0000, clock);
         cartridge.on_ppu_address_bus(0x1000, clock + 20);
