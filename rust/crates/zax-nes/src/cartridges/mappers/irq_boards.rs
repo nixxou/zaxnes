@@ -825,7 +825,8 @@ impl Mapper for IrqBoard {
         feature = "board-512",
         feature = "board-560",
         feature = "board-547",
-        feature = "board-ffe"
+        feature = "board-ffe",
+        feature = "board-nrs-simple"
     ))]
     fn read_nametable(&self, memory: &CartridgeMemory, address: u16) -> u8 {
         inner!(self, b => b.read_nametable(memory, address))
@@ -897,7 +898,10 @@ impl Mapper for IrqBoard {
         feature = "board-413",
         feature = "board-342",
         feature = "board-186",
-        feature = "board-fds"
+        feature = "board-fds",
+        feature = "board-nrs-mmc3",
+        feature = "board-nrs-vrc24",
+        feature = "board-nrs-simple"
     ))]
     #[inline(never)]
     fn cpu_read_override(&mut self, memory: &CartridgeMemory, address: u16) -> Option<Option<u8>> {
@@ -915,7 +919,10 @@ impl Mapper for IrqBoard {
         feature = "board-413",
         feature = "board-342",
         feature = "board-186",
-        feature = "board-fds"
+        feature = "board-fds",
+        feature = "board-nrs-mmc3",
+        feature = "board-nrs-vrc24",
+        feature = "board-nrs-simple"
     ))]
     #[inline(never)]
     fn cpu_peek_override(&self, memory: &CartridgeMemory, address: u16) -> Option<Option<u8>> {
@@ -1023,7 +1030,8 @@ impl Mapper for IrqBoard {
         feature = "board-512",
         feature = "board-560",
         feature = "board-547",
-        feature = "board-ffe"
+        feature = "board-ffe",
+        feature = "board-nrs-simple"
     ))]
     fn write_nametable(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
         inner!(self, b => b.write_nametable(memory, address, value));

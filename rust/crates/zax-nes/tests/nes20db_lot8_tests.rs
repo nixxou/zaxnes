@@ -1630,3 +1630,16 @@ fn nes20db_604_chr_from_4016() {
     core.write_memory(0x4016, 1);
     assert_eq!(32, core.chr_bank(0x0000));
 }
+
+/// `mapper383.cpp` `readLatch`: in the first mode a read of `$8000-$BFFF` latches A16 from the
+/// chip's bank of the window read.
+#[cfg(feature = "board-383")]
+#[test]
+fn nes20db_383_latches_a16_on_reads() {
+    let mut core = MapperRom::new(383).prg(64).chr(256).load();
+    core.mapper_write(0x8000, 6);
+    core.mapper_write(0x8001, 8);
+    assert_eq!([0, 1, 2, 3], core.prg_windows());
+    core.cartridge_mut().unwrap().try_cpu_read(0x8000);
+    assert_eq!([8, 9, 14, 15], core.prg_windows());
+}
