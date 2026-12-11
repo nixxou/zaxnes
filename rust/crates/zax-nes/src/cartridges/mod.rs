@@ -315,7 +315,8 @@ impl CartridgeMemory {
         feature = "board-111",
         feature = "board-682",
         feature = "board-406",
-        feature = "board-451"
+        feature = "board-451",
+        feature = "board-595"
     ))]
     pub(crate) fn flash_program(&mut self, offset: usize, value: u8) {
         let rom = self.rom.prg_rom_mut();
@@ -332,7 +333,8 @@ impl CartridgeMemory {
         feature = "board-111",
         feature = "board-682",
         feature = "board-406",
-        feature = "board-451"
+        feature = "board-451",
+        feature = "board-595"
     ))]
     pub(crate) fn flash_erase_sector(&mut self, offset: usize) {
         let rom = self.rom.prg_rom_mut();
@@ -603,6 +605,8 @@ const fn nametable_pages_vary(mapper: i32) -> bool {
             | 284
             // MAPPERS-N: 682 serves every table.
             | 682
+            // NES20DB step 8: 595 serves every table from its CHR-RAM.
+            | 595
             // NES20DB step 8: 3872, Rainbow v1.3, the same board.
             | 3872
     )

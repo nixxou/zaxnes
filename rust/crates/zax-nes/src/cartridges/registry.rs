@@ -1297,6 +1297,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     592,
     #[cfg(feature = "board-593")]
     593,
+    #[cfg(feature = "board-595")]
+    595,
     #[cfg(feature = "board-596")]
     596,
     #[cfg(feature = "board-597")]
@@ -1982,6 +1984,15 @@ pub(crate) fn board_memory_sizes(mapper: i32, header: &InesHeader) -> BoardMemor
         // chip and REQ-CORE-090 has one blob for it (see `Cheapocabra`'s own note). No
         // PRG-RAM: the register is at $5000-$5FFF and $7000-$7FFF, so that window is the
         // register and Mesen 2 gives the board neither work nor save RAM (MF-6c step 9).
+        // NES20DB step 8: mapper 595 (*Malasombra*), an SST39SF040 its game writes (4 KiB
+        // sectors) and 16 KiB of CHR-RAM, the second 8 KiB its four nametables
+        // (NintendulatorNRS `mapper595.cpp`).
+        #[cfg(feature = "board-595")]
+        595 => BoardMemorySizes {
+            chr_ram: Some(0x4000),
+            flash_sector: Some(4 * 1024),
+            ..BoardMemorySizes::default()
+        },
         #[cfg(feature = "board-111")]
         111 if header.chr_rom_size == 0 => BoardMemorySizes {
             prg_ram: Some(0),
@@ -3410,6 +3421,8 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         486 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
         #[cfg(feature = "board-604")]
         604 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        #[cfg(feature = "board-595")]
+        595 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
         #[cfg(feature = "board-57")]
         57 => Board::DecodeBoard(DecodeBoard::LatchMulti(LatchMulti::new(
             memory,

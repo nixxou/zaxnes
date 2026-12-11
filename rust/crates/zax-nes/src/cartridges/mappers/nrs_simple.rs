@@ -23,6 +23,9 @@ pub struct NrsSimple {
     irq_line: bool,
     /// `mapper535.cpp` and `mapper548.cpp`'s 16-bit CPU-cycle counters.
     counter: u16,
+    /// `mapper595.cpp`'s SST39SF040 (`h_FlashROM.cpp`): the command state (`reg[1]`) and the
+    /// busy count its status reads run down.
+    flash_busy: u32,
     latch: [u8; 2],
     nt: u8,
     /// Whether the image has CHR-ROM.
@@ -45,6 +48,7 @@ impl NrsSimple {
             irq_counter: 0,
             irq_line: false,
             counter: 0,
+            flash_busy: 0,
             latch: [0; 2],
             nt: 0,
             chr_rom: !memory.rom().chr_rom().is_empty(),
@@ -65,6 +69,7 @@ impl NrsSimple {
         self.irq_counter = 0;
         self.irq_line = false;
         self.counter = 0;
+        self.flash_busy = 0;
         self.latch = [0; 2];
         self.nt = 0;
         match self.mapper {
@@ -272,6 +277,14 @@ impl NrsSimple {
                 self.prg16(2, 0xFF);
                 self.banks.map_chr_8k((r[1] & 0x03) | (r[4] << 2));
             }
+            // `mapper595.cpp` (*Malasombra*): `$8000-$BFFF` the flash chip in 16 KiB banks of a
+            // five-bit shift register, `$C000` the last bank, the nametables in CHR-RAM's second
+            // 8 KiB (`nametable_page`).
+            595 => {
+                self.prg16(0, r[0] & 0x1F);
+                self.prg16(2, 0xFF);
+                self.banks.map_chr_8k(0);
+            }
             // `mapper582.cpp`.
             582 => {
                 self.prg16(0, (r[0] & 7) | (r[1] << 3));
@@ -441,6 +454,8 @@ impl NrsSimple {
             495 if bank <= 0xD => self.reg[usize::from((bank >> 1) & 3)] = value,
             495 => self.reg[4 + usize::from((address >> 10) & 3)] = value,
             497 => self.reg[0] = value,
+            // `mapper595.cpp` `writeReg`: a bit at a time, D0 into bit 4.
+            595 if bank >= 0xC => self.reg[0] = (self.reg[0] >> 1) | ((value << 4) & 0x10),
             // `mapper486.cpp` `writeReg`: `$8000-$9FFF`, A0-A2 the register directly.
             486 if bank <= 0x9 => self.reg[usize::from(address & 7)] = value,
             // `mapper535.cpp` `writeIRQ` and `writePRG`.
@@ -514,6 +529,88 @@ impl NrsSimple {
     }
 }
 
+impl NrsSimple {
+    /// `h_FlashROM.cpp` `read` while busy: DQ6 toggling, DQ7 low, DQ3 high over the ROM byte.
+    fn flash_status(&self, memory: &CartridgeMemory, address: u16) -> u8 {
+        let rom = memory.rom().prg_rom();
+        let byte = self
+            .banks
+            .prg_rom_offset(address)
+            .and_then(|offset| rom.get(offset % rom.len().max(1)))
+            .copied()
+            .unwrap_or(0);
+        let toggle = if self.flash_busy & 1 != 0 { 0x40 } else { 0 };
+        ((byte ^ toggle) & !0x80) | 0x08
+    }
+
+    /// `h_FlashROM.cpp` `write`, on the chip address `mapper595.cpp` `writeFlash` forms (CPU A0-A13,
+    /// the register's D0 as A14); the byte lands where the CPU address maps. Programming clears
+    /// bits, as the chip does (the reference stores the byte).
+    #[cfg(feature = "board-595")]
+    fn write_flash_595(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        let chip = (address & 0x3FFF) | (u16::from(self.reg[0] & 1) << 14);
+        let offset = self.banks.prg_rom_offset(address);
+        let state = self.reg[1];
+        match state {
+            0x01 => {
+                if chip == 0x2AAA && value == 0x55 {
+                    self.reg[1] = 2;
+                }
+            }
+            0x02 => {
+                if chip == 0x5555 {
+                    self.reg[1] = value;
+                }
+            }
+            0x80 => {
+                if chip == 0x5555 && value == 0xAA {
+                    self.reg[1] = 0x81;
+                }
+            }
+            0x81 => {
+                if chip == 0x2AAA && value == 0x55 {
+                    self.reg[1] = 0x82;
+                }
+            }
+            0x82 => {
+                if value == 0x30 {
+                    if let Some(offset) = offset {
+                        memory.flash_erase_sector(offset);
+                        self.flash_busy = 4096;
+                    }
+                } else if value == 0x10 && chip == 0x5555 {
+                    let size = memory.rom().prg_rom().len();
+                    for sector in (0..size).step_by(4096) {
+                        memory.flash_erase_sector(sector);
+                    }
+                    self.flash_busy = u32::try_from(size).unwrap_or(u32::MAX);
+                } else if value == 0xF0 {
+                    self.reg[1] = 0;
+                }
+            }
+            0x90 => {
+                if value == 0xF0 {
+                    self.reg[1] = 0;
+                }
+            }
+            0xA0 => {
+                if let Some(offset) = offset {
+                    memory.flash_program(offset, value);
+                }
+                self.reg[1] = 0;
+            }
+            _ => {
+                if chip == 0x5555 && value == 0xAA {
+                    self.reg[1] = state.wrapping_add(1);
+                }
+            }
+        }
+    }
+
+    #[cfg(not(feature = "board-595"))]
+    fn write_flash_595(&mut self, _memory: &mut CartridgeMemory, _address: u16, _value: u8) {}
+}
+
 impl Mapper for NrsSimple {
     banked!();
 
@@ -529,6 +626,7 @@ impl Mapper for NrsSimple {
         writer.write_raw(&self.latch);
         writer.write_u8(self.nt);
         writer.write_u16(self.counter);
+        writer.write_u32(self.flash_busy);
     }
 
     fn load_registers(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
@@ -539,6 +637,7 @@ impl Mapper for NrsSimple {
         reader.read_into(&mut self.latch)?;
         self.nt = reader.read_u8()?;
         self.counter = reader.read_u16()?;
+        self.flash_busy = reader.read_u32()?;
         self.sync();
         Ok(())
     }
@@ -618,7 +717,52 @@ impl Mapper for NrsSimple {
         }
     }
 
+    /// `mapper595.cpp` `readFlash`: the chip's ID in its software-ID mode, its toggling status
+    /// while an erase runs, else the ROM.
+    fn cpu_read_override(&mut self, memory: &CartridgeMemory, address: u16) -> Option<Option<u8>> {
+        if self.mapper != 595 || !(0x8000..0xC000).contains(&address) {
+            return None;
+        }
+        if self.reg[1] == 0x90 {
+            return Some(Some(if address & 1 != 0 { 0xB7 } else { 0xBF }));
+        }
+        if self.flash_busy > 0 {
+            self.flash_busy -= 1;
+            if self.flash_busy == 0 {
+                self.reg[1] = 0;
+            }
+            return Some(Some(self.flash_status(memory, address)));
+        }
+        None
+    }
+
+    fn cpu_peek_override(&self, memory: &CartridgeMemory, address: u16) -> Option<Option<u8>> {
+        if self.mapper != 595 || !(0x8000..0xC000).contains(&address) {
+            return None;
+        }
+        if self.reg[1] == 0x90 {
+            return Some(Some(if address & 1 != 0 { 0xB7 } else { 0xBF }));
+        }
+        (self.flash_busy > 0).then(|| Some(self.flash_status(memory, address)))
+    }
+
+    /// `mapper595.cpp`: the four tables in the CHR-RAM's second 8 KiB (`SetCHR_RAM8(0x8, 1)`).
+    fn read_nametable(&self, memory: &CartridgeMemory, address: u16) -> u8 {
+        memory.read_chr_direct(0x2000 | usize::from(address & 0x1FFF))
+    }
+
+    fn write_nametable(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        let ram = memory.chr_ram_mut();
+        if !ram.is_empty() {
+            let len = ram.len();
+            ram[(0x2000 | usize::from(address & 0x1FFF)) % len] = value;
+        }
+    }
+
     fn nametable_page(&self, table: i32) -> i32 {
+        if self.mapper == 595 {
+            return crate::cartridges::Cartridge::SERVED_BY_CARTRIDGE;
+        }
         self.pages
             .map_or(crate::cartridges::Cartridge::FOLLOW_MIRRORING, |pages| {
                 pages[usize::try_from(table).unwrap_or(0) & 3]
@@ -639,6 +783,10 @@ impl Mapper for NrsSimple {
     }
 
     fn write_register(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        if self.mapper == 595 && (0x8000..0xC000).contains(&address) {
+            self.write_flash_595(memory, address, value);
+            return;
+        }
         if self.mapper == 535 && (0xB800..0xD800).contains(&address) {
             let ram = memory.prg_ram_mut();
             if !ram.is_empty() {
@@ -664,6 +812,10 @@ impl Mapper for NrsSimple {
 
     fn rom_windows(&self, memory: &CartridgeMemory) -> [usize; 4] {
         let mut windows = self.banks.rom_windows(memory.rom().prg_rom().len());
+        if self.mapper == 595 && (self.reg[1] == 0x90 || self.flash_busy > 0) {
+            windows[0] = super::NO_ROM_WINDOW;
+            windows[1] = super::NO_ROM_WINDOW;
+        }
         if self.mapper == 535 {
             windows[1] = super::NO_ROM_WINDOW;
             windows[2] = super::NO_ROM_WINDOW;

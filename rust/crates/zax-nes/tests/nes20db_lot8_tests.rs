@@ -1651,3 +1651,26 @@ fn nes20db_439_reads_the_dip_switches_at_6000() {
     let mut core = MapperRom::new(439).prg(16).chr(64).load();
     assert_eq!(Some(0), core.cartridge_mut().unwrap().try_cpu_read(0x6000));
 }
+
+/// `mapper595.cpp` (*Malasombra*): a five-bit shift register at `$C000`, and the SST39SF040's
+/// software-ID mode reached with the register's D0 as chip A14.
+#[cfg(feature = "board-595")]
+#[test]
+fn nes20db_595_shift_register_and_flash_id() {
+    let mut core = MapperRom::new(595).prg(64).chr(0).load();
+    for value in [1, 0, 0, 0, 0] {
+        core.mapper_write(0xC000, value);
+    }
+    assert_eq!([2, 3, 62, 63], core.prg_windows());
+    // D0 set: `$9555` is chip `$5555`; D0 clear: `$AAAA` is chip `$2AAA`.
+    core.mapper_write(0x9555, 0xAA);
+    core.mapper_write(0xC000, 0);
+    core.mapper_write(0xAAAA, 0x55);
+    for value in [1, 0, 0, 0, 0] {
+        core.mapper_write(0xC000, value);
+    }
+    core.mapper_write(0x9555, 0x90);
+    let cartridge = core.cartridge_mut().unwrap();
+    assert_eq!(Some(0xBF), cartridge.try_cpu_read(0x8000));
+    assert_eq!(Some(0xB7), cartridge.try_cpu_read(0x8001));
+}
