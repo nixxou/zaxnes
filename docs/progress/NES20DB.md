@@ -143,6 +143,12 @@ to this plan, with the owner, is summarised in `docs/review/MAPPER-NUMBERING.md`
         178.2, 241.1-2 (`NrsSimple` voice boards; submapper 0 keeps its board) and the SB-2000
         (602); 163.1 on the 3-bit ADPCM chip of lot 7. The APU now keeps a state's saved level, so a
         sounding expansion chip round-trips byte for byte (NS18 closed).
+  - [x] 8i-a: 518's Subor learning cards (`subor518.rs`, 72ebee73): NintendulatorNRS's board for
+        512 KiB and up (the 256 KiB *Dance 2000* keeps `Dance2000.h`'s), 128 KiB of second RAM,
+        the LPC-10 chip, the SB-97's drive once a disk is in (no DIP switch here), the frame IRQ
+        off at reset; the Systems window's SB-97 (70904a39, `systems/sb97`). The five cards of the
+        collections boot in Dendy timing (their headers'; the NTSC bench still sees the V5.0 ones
+        frozen: their NMI handler outlasts an NTSC frame).
   - [ ] 8i, not built: the BBK computers (NintendulatorNRS `mapper171.cpp`, a board our 171 is not,
         found by content; LPC10 BBK variant, keyboard and PS/2 mouse), the SB-97 (518 with its
         floppy controller and second RAM), the Bung Master Face Changer and the Dr. PC Jr.
