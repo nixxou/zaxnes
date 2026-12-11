@@ -1824,3 +1824,21 @@ fn nes20db_800_banks_windows_and_dma() {
         cartridge.nametable_page(0)
     );
 }
+
+/// `mapper468.cpp` (BlazePro FPGA): power-on is the MMC1 in the outer bank `$FFC` (16 KiB);
+/// register 7 = `$0020` (submapper 0) makes it an MMC3 at outer 0; `$0098` a UNROM.
+#[cfg(feature = "board-468")]
+#[test]
+fn nes20db_468_mmc1_mmc3_and_unrom_modes() {
+    let mut core = MapperRom::new(468).prg(256).chr(0).load();
+    // `prgOR` = `$1FF0` (register 7 `$FF0F`), MMC1: `$FF8 | 6` under AND 3, so 16 KiB `$FFC`.
+    assert_eq!([0xF8, 0xF9, 0xFE, 0xFF], core.prg_windows());
+    core.mapper_write(0x5701, 0x00);
+    core.mapper_write(0x5700, 0x20);
+    core.mapper_write(0x8000, 6);
+    core.mapper_write(0x8001, 5);
+    assert_eq!(5, core.prg_windows()[0]);
+    core.mapper_write(0x5700, 0x98);
+    core.mapper_write(0x8000, 3);
+    assert_eq!([6, 7], [core.prg_windows()[0], core.prg_windows()[1]]);
+}

@@ -167,6 +167,8 @@ use super::mappers::NrsVrc24;
 use super::mappers::NrsMmc1;
 #[cfg(feature = "board-nrs-simple")]
 use super::mappers::NrsSimple;
+#[cfg(feature = "board-468")]
+use super::mappers::Blaze468;
 #[cfg(feature = "board-multi-p")]
 use super::mappers::{MultiP, MultiPKind};
 #[cfg(feature = "board-taito-x1")]
@@ -1058,6 +1060,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     466,
     #[cfg(feature = "board-467")]
     467,
+    #[cfg(feature = "board-468")]
+    468,
     #[cfg(feature = "board-469")]
     469,
     #[cfg(feature = "board-470")]
@@ -2007,6 +2011,14 @@ pub(crate) fn board_memory_sizes(mapper: i32, header: &InesHeader) -> BoardMemor
         // and 8 KiB of CHR-RAM (NintendulatorNRS `mapper469.cpp`).
         // NES20DB step 8: mapper 544 (FS306) has CHR-ROM and CHR-RAM side by side, the RAM
         // 8 KiB unless NES 2.0 declares more (NintendulatorNRS `mapper544.cpp`).
+        // NES20DB step 8: mapper 468 (BlazePro FPGA), 256 KiB of CHR-RAM and 8 KiB of work RAM
+        // unless NES 2.0 declares otherwise (NintendulatorNRS `mapper468.cpp`).
+        #[cfg(feature = "board-468")]
+        468 => BoardMemorySizes {
+            prg_ram: Some(header.prg_ram_size.max(0x2000)),
+            chr_ram: Some(header.chr_ram_size.max(0x4_0000)),
+            ..BoardMemorySizes::default()
+        },
         #[cfg(feature = "board-544")]
         544 => BoardMemorySizes {
             chr_ram: Some(header.chr_ram_size.max(0x2000)),
@@ -3466,6 +3478,8 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         544 => Board::IrqBoard(IrqBoard::NrsVrc24(Box::new(NrsVrc24::new(memory, mapper)))),
         #[cfg(feature = "board-800")]
         800 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(memory, mapper)))),
+        #[cfg(feature = "board-468")]
+        468 => Board::IrqBoard(IrqBoard::Blaze468(Box::new(Blaze468::new(memory)))),
         #[cfg(feature = "board-57")]
         57 => Board::DecodeBoard(DecodeBoard::LatchMulti(LatchMulti::new(
             memory,

@@ -610,6 +610,7 @@ const fn nametable_pages_vary(mapper: i32) -> bool {
             | 542
             | 544
             | 800
+            | 468
             // NES20DB step 8: 3872, Rainbow v1.3, the same board.
             | 3872
     )
@@ -661,6 +662,7 @@ const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
             | 535
             | 469
             | 800
+            | 468
             | 548
             // NES20DB step 8: 445's VRC4 counter and 594's ADPCM chip (`NrsMmc3`).
             | 445
@@ -1022,6 +1024,8 @@ const fn watches_ppu_reads(mapper: i32) -> bool {
             | 497
             // NES20DB step 8: 800 finds its lines from the nametable fetches (`Flame800`).
             | 800
+            // NES20DB step 8: 468's chips (MMC3, MMC2/4 latches) and Nanjing's A13 latch.
+            | 468
     ) || mmc3_p_board(mapper) || nrs_mmc3_board(mapper)
         || irq_p_a12_board(mapper)
 }
@@ -1173,6 +1177,7 @@ const fn watches_ppu_bus_without_read(mapper: i32) -> bool {
             | 366
             // NES20DB step 8: 563's A12 counter (`NrsVrc24`); see the list above.
             | 563
+            | 468
     ) || mmc3_p_board(mapper) || nrs_mmc3_board(mapper)
         || irq_p_a12_board(mapper)
 }

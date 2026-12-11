@@ -52,6 +52,8 @@ use super::NrsMmc3;
 use super::NrsVrc24;
 #[cfg(feature = "board-nrs-simple")]
 use super::NrsSimple;
+#[cfg(feature = "board-468")]
+use super::Blaze468;
 #[cfg(feature = "board-mmc3-scramble")]
 use super::Mmc3Scramble;
 #[cfg(feature = "board-262")]
@@ -394,6 +396,9 @@ pub enum IrqBoard {
     /// Lot NES20DB step 8's NintendulatorNRS boards with no shared helper ([`NrsSimple`]).
     #[cfg(feature = "board-nrs-simple")]
     NrsSimple(Box<NrsSimple>),
+    /// Mapper 468, the BlazePro FPGA ([`Blaze468`]).
+    #[cfg(feature = "board-468")]
+    Blaze468(Box<Blaze468>),
     /// Mapper 253, the Waixing VRC4-like board with 2 KiB of CHR-RAM (lot MAPPERS-N).
     /// Mapper 252, the Waixing VRC4 clone with CHR-RAM chosen by mask/compare (lot MAPPERS-N).
     /// Mapper 168, RacerMate Challenge II (lot MAPPERS-N).
@@ -513,6 +518,8 @@ macro_rules! inner {
             IrqBoard::NrsVrc24($b) => $body,
             #[cfg(feature = "board-nrs-simple")]
             IrqBoard::NrsSimple($b) => $body,
+            #[cfg(feature = "board-468")]
+            IrqBoard::Blaze468($b) => $body,
             #[cfg(feature = "board-168")]
             IrqBoard::Racermate($b) => $body,
             #[cfg(feature = "board-303")]

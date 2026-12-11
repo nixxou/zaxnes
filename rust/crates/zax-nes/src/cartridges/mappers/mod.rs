@@ -60,6 +60,8 @@ mod flame800;
 mod nrs_vrc24;
 #[cfg(feature = "board-nrs-simple")]
 mod nrs_simple;
+#[cfg(feature = "board-468")]
+mod blaze468;
 mod discrete;
 #[cfg(feature = "board-284")]
 mod drip;
@@ -285,6 +287,8 @@ pub use nrs_mmc1::NrsMmc1;
 pub use nrs_vrc24::NrsVrc24;
 #[cfg(feature = "board-nrs-simple")]
 pub use nrs_simple::NrsSimple;
+#[cfg(feature = "board-468")]
+pub use blaze468::Blaze468;
 pub use discrete::{
     AxRom, CnRom, Codemasters, ColorDreams, CpRom, GxRom, Mapper078, UnRom512, UxRom,
 };

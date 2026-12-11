@@ -201,6 +201,12 @@ impl NrsVrc24 {
 
     /// The address lines wired to the chip's A0 and A1, for a board that moves them
     /// (`mapper445.cpp` `applyMode`).
+    /// Makes the chip a VRC4 or a VRC2 (mapper 468 switches it).
+    #[cfg(feature = "board-468")]
+    pub(crate) fn set_vrc4(&mut self, vrc4: bool) {
+        self.vrc4 = vrc4;
+    }
+
     pub(crate) fn set_lines(&mut self, a0: u16, a1: u16) {
         self.a0 = a0;
         self.a1 = a1;

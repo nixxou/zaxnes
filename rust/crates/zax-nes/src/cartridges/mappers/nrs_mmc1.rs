@@ -40,7 +40,7 @@ impl NrsMmc1 {
         let mut board = Self {
             banks: windows_for(memory),
             mapper,
-            revision_a: !matches!(mapper, 483 | 499 | 546),
+            revision_a: !matches!(mapper, 468 | 483 | 499 | 546),
             reg: [0x0C, 0, 0, 0],
             shift: 0,
             bits: 0,
