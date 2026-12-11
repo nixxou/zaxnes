@@ -195,6 +195,9 @@ pub struct NesBus {
     /// game pays this flag's test on a PPU register write.
     #[cfg(feature = "board-682")]
     snoops_cpu_bus: bool,
+    /// NES20DB step 8: a BBK computer, which copies three PPU registers into its RAM.
+    #[cfg(feature = "board-bbk")]
+    sees_ppu_writes: bool,
     /// NES20DB step 8: a computer on mapper 257, 365 or 371 is attached, whose own ports
     /// (`$4906`, `$5xxx`) the CPU reads and writes reach; tested on the cold paths only.
     #[cfg(any(feature = "board-257", feature = "board-365", feature = "board-371"))]
@@ -290,6 +293,8 @@ impl NesBus {
             samples_console: false,
             #[cfg(feature = "board-682")]
             snoops_cpu_bus: false,
+            #[cfg(feature = "board-bbk")]
+            sees_ppu_writes: false,
             #[cfg(any(feature = "board-257", feature = "board-365", feature = "board-371"))]
             machine_ports: false,
             #[cfg(any(feature = "board-256", feature = "board-436"))]
@@ -583,6 +588,18 @@ impl NesBus {
         {
             self.snoops_cpu_bus = cartridge.as_ref().is_some_and(Cartridge::snoops_cpu_bus);
         }
+        #[cfg(feature = "board-bbk")]
+        {
+            self.sees_ppu_writes = cartridge
+                .as_ref()
+                .is_some_and(Cartridge::sees_ppu_register_writes);
+            // The BBK computers' keyboard (`INPUT_BBK_KBD_MOUSE`) is plugged with them: their
+            // BIOS reads the pads' lines as keys otherwise (a Ctrl+Alt+Del, here).
+            if self.sees_ppu_writes {
+                self.input.set_subor_keyboard(true);
+                self.input.set_ps2_mouse(true);
+            }
+        }
         // Lot UM6578: mapper 405 is the chip; its PPU and RAM come with it.
         self.attach_um6578(
             cartridge.as_ref().is_some_and(|cartridge| {
@@ -712,6 +729,17 @@ impl NesBus {
         // runs and answered by [`CpuBus::read`] (MF-4a step 1).
         if let Some(cartridge) = self.cartridge.as_mut() {
             cartridge.step_cpu_cycle_as::<K>();
+            // NES20DB step 8: the BBK computers count the PPU's lines at its dot 256.
+            #[cfg(feature = "board-bbk")]
+            if self.sees_ppu_writes {
+                let ppu = &self.ppu;
+                let line = if ppu.scanline() == ppu.pre_render_scanline() {
+                    -1
+                } else {
+                    ppu.scanline()
+                };
+                cartridge.see_ppu_position(line, ppu.dot(), ppu.rendering_enabled());
+            }
         }
 
         // NES20DB step 7d: the VT369 at three times the CPU speed, or with its PPU and APU
@@ -1809,6 +1837,12 @@ impl NesBus {
             if self.snoops_cpu_bus {
                 if let Some(cartridge) = self.cartridge.as_mut() {
                     cartridge.snoop_cpu_bus_write(0x2000 | (address & 0x07), value);
+                }
+            }
+            #[cfg(feature = "board-bbk")]
+            if self.sees_ppu_writes {
+                if let Some(cartridge) = self.cartridge.as_mut() {
+                    cartridge.see_ppu_register_write(address, value);
                 }
             }
             // Lot MAPPERS-P: the OneBus chip decodes `$2008` and up itself; those writes never

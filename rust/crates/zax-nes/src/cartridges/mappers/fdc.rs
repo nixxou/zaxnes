@@ -15,7 +15,9 @@
 //!   the disk's; drive polling every 394 cycles until Configure turns it off.
 //!
 //! The DMA is not wired on the SB-2000 (`useDMA` stays off unless Specify asks); the transfers
-//! there are programmed I/O.
+//! there are programmed I/O. The BBK computers wire it ([`Fdc::with_dma`], NES20DB step 8): a
+//! byte of a transfer waits for `receive_from_dma`/`send_to_dma` instead of the data register,
+//! the terminal count ends the command, a drive mask and a reset pin come with it.
 use crate::state::{InvalidState, StateReader, StateWriter};
 
 const DOR_SELECT: u8 = 0x03;
@@ -138,6 +140,13 @@ pub struct Fdc {
     poll_timer: u16,
     poll_drive: usize,
     previously_ready: [bool; 4],
+    /// Whether a board wires the DMA lines (BBK); the fields below are saved only then.
+    dma_wired: bool,
+    dma_request: bool,
+    dma_terminate: bool,
+    reset_pin: bool,
+    /// `setDriveMask`: the drives that exist (and are ready).
+    exists: [bool; 4],
 }
 
 impl Default for Fdc {
@@ -175,9 +184,61 @@ impl Fdc {
             poll_timer: 0,
             poll_drive: 0,
             previously_ready: [false; 4],
+            dma_wired: false,
+            dma_request: false,
+            dma_terminate: false,
+            reset_pin: false,
+            exists: [true; 4],
         };
         fdc.reset();
         fdc
+    }
+
+    /// A controller whose DMA lines a board wires (BBK, `mapper171.cpp`).
+    #[must_use]
+    pub fn with_dma() -> Self {
+        Self {
+            dma_wired: true,
+            ..Self::new()
+        }
+    }
+
+    /// `haveDMARequest`.
+    #[must_use]
+    pub const fn dma_request(&self) -> bool {
+        self.dma_request
+    }
+
+    /// `setTerminalCount`.
+    pub fn set_terminal_count(&mut self) {
+        self.dma_terminate = true;
+    }
+
+    /// `sendToDMA`: a byte for a write transfer.
+    pub fn send_to_dma(&mut self, value: u8) {
+        self.latch = value;
+        self.dma_request = false;
+    }
+
+    /// `receiveFromDMA`: the byte a read transfer holds.
+    pub fn receive_from_dma(&mut self) -> u8 {
+        self.dma_request = false;
+        self.latch
+    }
+
+    /// `setDriveMask`: which drives exist (D0 drive A...).
+    pub fn set_drive_mask(&mut self, mask: u8) {
+        for (index, exists) in self.exists.iter_mut().enumerate() {
+            *exists = mask & (1 << index) != 0;
+        }
+    }
+
+    /// `setResetPin`: a rise resets the controller, which then waits while the pin is high.
+    pub fn set_reset_pin(&mut self, pin: bool) {
+        if !self.reset_pin && pin {
+            self.reset();
+        }
+        self.reset_pin = pin;
     }
 
     /// The reset the DOR's D2 or the board's pin applies: the phases and the status, not the
@@ -196,6 +257,8 @@ impl Fdc {
         self.poll_timer = 0;
         self.poll_drive = 0;
         self.previously_ready = [false; 4];
+        self.dma_request = false;
+        self.dma_terminate = false;
     }
 
     /// Puts `disk` in `drive` (0-3); the disk already there comes out first, and is returned.
@@ -234,7 +297,7 @@ impl Fdc {
 
     /// One CPU cycle.
     pub fn cycle(&mut self) {
-        if self.dor & DOR_NOT_RESET == 0 {
+        if self.dor & DOR_NOT_RESET == 0 || self.reset_pin {
             return;
         }
         match self.phase {
@@ -284,6 +347,7 @@ impl Fdc {
             self.msr &= !(MSR_DIRECTION | MSR_BUSY);
             self.command.clear();
             self.phase = Phase::Command;
+            self.dma_request = false;
         } else {
             self.msr |= MSR_DIRECTION;
             self.latch = self.result.remove(0);
@@ -349,6 +413,9 @@ impl Fdc {
                 }
                 drive.cylinder = target;
                 self.st0 |= ST0_SEEK_END;
+                if !self.exists[self.selected] {
+                    self.st0 |= ST0_ABNORMAL;
+                }
                 self.end(true, &[]);
             }
             0x08 => {
@@ -394,6 +461,10 @@ impl Fdc {
                 self.head = 1;
                 self.command[3] ^= 1;
                 self.sector = 1;
+            } else if self.use_dma && self.dma_terminate {
+                self.cylinder = self.cylinder.wrapping_add(1);
+                self.head ^= 1;
+                self.sector = 1;
             } else {
                 self.st0 |= ST0_ABNORMAL;
                 self.st1 |= ST1_END_OF_TRACK;
@@ -402,6 +473,11 @@ impl Fdc {
             }
         } else {
             self.sector = self.sector.wrapping_add(1);
+        }
+        if self.use_dma && self.dma_terminate {
+            self.end_transfer();
+            self.dma_terminate = false;
+            return false;
         }
         let drive_cylinder = self.drives[self.selected].cylinder;
         let sectors = self.drives[self.selected]
@@ -437,6 +513,17 @@ impl Fdc {
     }
 
     fn byte_ready_for_cpu(&mut self, to_cpu: bool) {
+        // Specify's DMA mode counts only where a board wires the lines: the SB-2000 and the
+        // Yuxing computers keep their programmed I/O whatever their BIOS asks.
+        if self.dma_wired && self.use_dma {
+            self.dma_request = true;
+        } else {
+            self.pio_ready(to_cpu);
+        }
+    }
+
+    /// A byte for the CPU, or from it, through the data register (Format Track's IDs always).
+    fn pio_ready(&mut self, to_cpu: bool) {
         self.msr |= MSR_READY | MSR_NO_DMA;
         if to_cpu {
             self.msr |= MSR_DIRECTION;
@@ -447,7 +534,7 @@ impl Fdc {
     }
 
     fn read_data(&mut self) {
-        if self.msr & MSR_READY != 0 {
+        if self.msr & MSR_READY != 0 || self.dma_request {
             return;
         }
         if self.bytes_left == 0 && !self.next_sector() {
@@ -477,7 +564,7 @@ impl Fdc {
             self.end_transfer();
             return;
         }
-        if self.msr & MSR_READY != 0 {
+        if self.msr & MSR_READY != 0 || self.dma_request {
             return;
         }
         if self.bytes_left == 0 {
@@ -551,7 +638,7 @@ impl Fdc {
         }
         // The sector's ID is asked for while its first four bytes are filled.
         if self.bytes_left > SECTOR - 4 {
-            self.byte_ready_for_cpu(false);
+            self.pio_ready(false);
         }
     }
 
@@ -583,9 +670,10 @@ impl Fdc {
             return;
         }
         self.poll_timer = 394;
-        // Every drive of the reference exists and is ready: the first poll of each reports it.
-        if !self.previously_ready[self.poll_drive] {
-            self.previously_ready[self.poll_drive] = true;
+        // A drive's change of readiness is reported once (every drive is ready unless a board's
+        // mask says it does not exist).
+        if self.previously_ready[self.poll_drive] != self.exists[self.poll_drive] {
+            self.previously_ready[self.poll_drive] = self.exists[self.poll_drive];
             #[allow(clippy::cast_possible_truncation)] // 0-3.
             let drive = self.poll_drive as u8;
             self.st0 = (self.st0 & !ST0_SEEK_END) | ST0_POLLING | drive;
@@ -652,7 +740,7 @@ impl Fdc {
                 self.dor = value;
                 self.selected = usize::from(value & DOR_SELECT);
                 for (index, drive) in self.drives.iter_mut().enumerate() {
-                    drive.running = value & (0x10 << index) != 0;
+                    drive.running = value & (0x10 << index) != 0 && self.exists[index];
                 }
             }
             3 => self.sra &= !SRA_IRQ,
@@ -713,6 +801,14 @@ impl Fdc {
         for ready in self.previously_ready {
             writer.write_bool(ready);
         }
+        if self.dma_wired {
+            for flag in [self.dma_request, self.dma_terminate, self.reset_pin] {
+                writer.write_bool(flag);
+            }
+            for exists in self.exists {
+                writer.write_bool(exists);
+            }
+        }
     }
 
     /// Reads what [`Self::save`] wrote.
@@ -765,6 +861,14 @@ impl Fdc {
         self.poll_drive = usize::from(reader.read_u8()? & 3);
         for ready in &mut self.previously_ready {
             *ready = reader.read_bool()?;
+        }
+        if self.dma_wired {
+            self.dma_request = reader.read_bool()?;
+            self.dma_terminate = reader.read_bool()?;
+            self.reset_pin = reader.read_bool()?;
+            for exists in &mut self.exists {
+                *exists = reader.read_bool()?;
+            }
         }
         Ok(())
     }

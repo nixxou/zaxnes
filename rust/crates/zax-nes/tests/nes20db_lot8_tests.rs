@@ -1978,3 +1978,22 @@ fn nes20db_518_dance_2000_keeps_its_board() {
     let core = MapperRom::new(518).prg(32).chr(0).load();
     assert!(!core.has_floppy_drive());
 }
+
+/// `mapper171.cpp` (the BBK computers): a 171 with CHR-RAM is the BBK, with its RAM at
+/// `$4400-$7FFF`, its drive, its keyboard and PS/2 mouse plugged; with `$FF01` D3 the PPU's
+/// `$2000` is copied into RAM at `$6000`. A 171 with CHR-ROM stays the Kaiser KS-7058.
+#[cfg(feature = "board-bbk")]
+#[test]
+fn nes20db_171_bbk_ram_drive_and_ppu_copy() {
+    let mut core = MapperRom::new(171).prg(16).chr(0).load();
+    assert!(core.is_bbk());
+    assert!(core.has_floppy_drive());
+    assert!(core.input_ports_mut().ps2_mouse_plugged());
+    core.write_memory(0x4400, 0x5A);
+    assert_eq!(0x5A, core.read_memory(0x4400));
+    core.mapper_write(0xFF01, 0x08);
+    core.write_memory(0x2000, 0x80);
+    assert_eq!(0x80, core.read_memory(0x6000));
+    let ks7058 = MapperRom::new(171).prg(16).chr(8).load();
+    assert!(!ks7058.is_bbk());
+}

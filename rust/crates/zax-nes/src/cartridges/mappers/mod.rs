@@ -20,6 +20,8 @@ macro_rules! banked {
     };
 }
 
+#[cfg(any(feature = "board-256", feature = "board-436", feature = "board-163"))]
+mod adpcm3bit;
 #[cfg(feature = "board-530")]
 mod ax5705;
 #[cfg(feature = "board-small-boards")]
@@ -27,8 +29,12 @@ mod bandai74161;
 mod bandai_fcg;
 #[cfg(feature = "board-188")]
 mod bandai_karaoke;
+#[cfg(feature = "board-bbk")]
+mod bbk171;
 #[cfg(feature = "board-small-boards")]
 mod bf9096;
+#[cfg(feature = "board-468")]
+mod blaze468;
 #[cfg(feature = "board-111")]
 mod cheapocabra;
 #[cfg(feature = "board-chip-switch")]
@@ -46,26 +52,6 @@ mod cool_girl;
 mod daou306;
 #[cfg(feature = "board-decode-boards")]
 mod decode_boards;
-#[cfg(feature = "board-nrs-latch")]
-mod nrs_latch;
-#[cfg(feature = "board-nrs-mmc1")]
-mod nrs_mmc1;
-#[cfg(feature = "board-nrs-mmc3")]
-mod nrs_mmc3;
-#[cfg(feature = "board-594")]
-mod msm6585;
-#[cfg(feature = "board-lpc10")]
-mod lpc10;
-#[cfg(feature = "board-800")]
-mod flame800;
-#[cfg(feature = "board-518")]
-mod subor518;
-#[cfg(feature = "board-nrs-vrc24")]
-mod nrs_vrc24;
-#[cfg(feature = "board-nrs-simple")]
-mod nrs_simple;
-#[cfg(feature = "board-468")]
-mod blaze468;
 mod discrete;
 #[cfg(feature = "board-284")]
 mod drip;
@@ -75,7 +61,12 @@ mod eeprom24c0x;
 mod eeprom93c66;
 #[cfg(feature = "board-323")]
 mod farid_slrom;
-#[cfg(any(feature = "board-405", feature = "board-169", feature = "board-518"))]
+#[cfg(any(
+    feature = "board-405",
+    feature = "board-169",
+    feature = "board-518",
+    feature = "board-bbk"
+))]
 pub(crate) mod fdc;
 #[cfg(feature = "board-fds")]
 pub mod fds;
@@ -83,6 +74,8 @@ pub mod fds;
 mod fine_rom;
 #[cfg(feature = "board-176")]
 mod fk23c;
+#[cfg(feature = "board-800")]
+mod flame800;
 mod fme7;
 #[cfg(feature = "board-fns")]
 pub(crate) mod fns_2me;
@@ -120,6 +113,8 @@ mod jy_company;
 mod kaiser7017;
 #[cfg(feature = "board-latch-multi")]
 mod latch_multi;
+#[cfg(feature = "board-lpc10")]
+mod lpc10;
 #[cfg(feature = "board-218")]
 mod magic_floor;
 #[cfg(feature = "board-91")]
@@ -160,6 +155,8 @@ mod mmc3_txc189;
 #[cfg(feature = "board-215")]
 mod mmc3_unl8237;
 mod mmc5;
+#[cfg(feature = "board-594")]
+mod msm6585;
 mod multicart;
 #[cfg(feature = "board-multi-p")]
 mod multicart_p;
@@ -173,6 +170,16 @@ mod nina03;
 #[cfg(feature = "board-515")]
 mod noraebang;
 mod nrom;
+#[cfg(feature = "board-nrs-latch")]
+mod nrs_latch;
+#[cfg(feature = "board-nrs-mmc1")]
+mod nrs_mmc1;
+#[cfg(feature = "board-nrs-mmc3")]
+mod nrs_mmc3;
+#[cfg(feature = "board-nrs-simple")]
+mod nrs_simple;
+#[cfg(feature = "board-nrs-vrc24")]
+mod nrs_vrc24;
 #[cfg(feature = "board-96")]
 mod oeka_kids;
 #[cfg(any(feature = "board-256", feature = "board-436"))]
@@ -211,6 +218,8 @@ mod small_boards;
 mod somari;
 #[cfg(feature = "board-186")]
 pub mod study_box;
+#[cfg(feature = "board-518")]
+mod subor518;
 #[cfg(feature = "board-small-boards")]
 mod sunsoft1;
 #[cfg(feature = "board-small-boards")]
@@ -242,8 +251,6 @@ mod vrc_irq;
 mod vrc_p;
 #[cfg(feature = "board-vs-system")]
 mod vs_system;
-#[cfg(any(feature = "board-256", feature = "board-436", feature = "board-163"))]
-mod adpcm3bit;
 #[cfg(any(feature = "board-256", feature = "board-436"))]
 mod vt369_gpio;
 #[cfg(any(feature = "board-256", feature = "board-436"))]
@@ -266,6 +273,8 @@ pub use bandai_fcg::BandaiFcg;
 pub use bandai_karaoke::BandaiKaraoke;
 #[cfg(feature = "board-small-boards")]
 pub use bf9096::Bf9096;
+#[cfg(feature = "board-468")]
+pub use blaze468::Blaze468;
 #[cfg(feature = "board-111")]
 pub use cheapocabra::Cheapocabra;
 #[cfg(feature = "board-chip-switch")]
@@ -281,18 +290,6 @@ pub use cony::Cony;
 pub use daou306::Daou306;
 #[cfg(feature = "board-decode-boards")]
 pub use decode_boards::DecodeBoard;
-#[cfg(feature = "board-nrs-latch")]
-pub use nrs_latch::NrsLatch;
-#[cfg(feature = "board-nrs-mmc3")]
-pub use nrs_mmc3::NrsMmc3;
-#[cfg(feature = "board-nrs-mmc1")]
-pub use nrs_mmc1::NrsMmc1;
-#[cfg(feature = "board-nrs-vrc24")]
-pub use nrs_vrc24::NrsVrc24;
-#[cfg(feature = "board-nrs-simple")]
-pub use nrs_simple::NrsSimple;
-#[cfg(feature = "board-468")]
-pub use blaze468::Blaze468;
 pub use discrete::{
     AxRom, CnRom, Codemasters, ColorDreams, CpRom, GxRom, Mapper078, UnRom512, UxRom,
 };
@@ -304,7 +301,12 @@ pub use eeprom24c0x::{Eeprom24C0X, EepromKind, EepromPort};
 pub use eeprom93c66::Eeprom93C66;
 #[cfg(feature = "board-323")]
 pub use farid_slrom::FaridSlrom;
-#[cfg(any(feature = "board-405", feature = "board-169", feature = "board-518"))]
+#[cfg(any(
+    feature = "board-405",
+    feature = "board-169",
+    feature = "board-518",
+    feature = "board-bbk"
+))]
 pub use fdc::{Fdc, FloppyDisk};
 #[cfg(feature = "board-fine-rom")]
 pub use fine_rom::{FineRom, FineRomKind};
@@ -410,6 +412,16 @@ pub use nina03::Nina03;
 #[cfg(feature = "board-515")]
 pub use noraebang::Noraebang;
 pub use nrom::Nrom;
+#[cfg(feature = "board-nrs-latch")]
+pub use nrs_latch::NrsLatch;
+#[cfg(feature = "board-nrs-mmc1")]
+pub use nrs_mmc1::NrsMmc1;
+#[cfg(feature = "board-nrs-mmc3")]
+pub use nrs_mmc3::NrsMmc3;
+#[cfg(feature = "board-nrs-simple")]
+pub use nrs_simple::NrsSimple;
+#[cfg(feature = "board-nrs-vrc24")]
+pub use nrs_vrc24::NrsVrc24;
 #[cfg(feature = "board-96")]
 pub use oeka_kids::OekaKids;
 #[cfg(feature = "board-164")]
@@ -787,6 +799,18 @@ pub trait Mapper {
     /// The emulation option `emu.rainbow_network` (mapper 682's ESP), off by default.
     #[cfg(feature = "board-682")]
     fn set_network_enabled(&mut self, _enabled: bool) {}
+
+    /// A CPU write of `$2000-$3FFF` as the CPU drove it (the BBK computers copy three PPU
+    /// registers into their RAM, NES20DB step 8); the bus asks only when
+    /// `Cartridge::sees_ppu_register_writes` said so at attach.
+    #[cfg(feature = "board-bbk")]
+    fn see_ppu_register_write(&mut self, _memory: &mut CartridgeMemory, _address: u16, _value: u8) {
+    }
+
+    /// The PPU's line (-1 the pre-render one), dot and whether it renders, after each CPU cycle,
+    /// for the BBK computers alone (NES20DB step 8).
+    #[cfg(feature = "board-bbk")]
+    fn see_ppu_position(&mut self, _line: i32, _dot: i32, _rendering: bool) {}
 
     /// The start of a scanline.
     fn on_ppu_scanline(&mut self, _memory: &mut CartridgeMemory, _scanline: i32, _rendering: bool) {

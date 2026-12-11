@@ -19,6 +19,8 @@ pub use keyboard::{
 };
 mod subor_mouse;
 pub use subor_mouse::{SuborMouse, SuborMouseProtocol};
+mod ps2_mouse;
+pub use ps2_mouse::Ps2Mouse;
 mod tape;
 pub use tape::{DataRecorder, TapeMark, TapeWiring};
 mod city_patrolman;
@@ -279,6 +281,8 @@ pub struct InputPorts {
     subor_keyboard: Option<Box<SuborKeyboard>>,
     /// Lot KEYBOARDS: Subor's mouse on the first port, in place of the pad ([`SuborMouse`]).
     subor_mouse: Option<Box<SuborMouse>>,
+    /// NES20DB step 8: the BBK computers' PS/2 mouse on the second port ([`Ps2Mouse`]).
+    ps2_mouse: Option<Box<Ps2Mouse>>,
     /// Lot KEYBOARDS: the Bit-79's or the PEC-586's keyboard ([`SerialKeyboard`]), and which.
     serial_keyboard: Option<(SerialKeyboardKind, Box<SerialKeyboard>)>,
     tablet_shift: u32,
@@ -367,6 +371,7 @@ impl InputPorts {
             data_recorder_wiring: None,
             subor_keyboard: None,
             subor_mouse: None,
+            ps2_mouse: None,
             serial_keyboard: None,
             tablet_shift: 0,
             tablet_clock: false,
@@ -588,6 +593,7 @@ impl InputPorts {
             && self.data_recorder.is_none()
             && self.subor_keyboard.is_none()
             && self.subor_mouse.is_none()
+            && self.ps2_mouse.is_none()
             && self.serial_keyboard.is_none()
             && self.city_patrolman.is_none()
         {
@@ -604,6 +610,7 @@ impl InputPorts {
             tape: self.data_recorder.as_deref().map(DataRecorder::mark),
             subor_keyboard: self.subor_keyboard.as_deref().cloned(),
             subor_mouse: self.subor_mouse.as_deref().cloned(),
+            ps2_mouse: self.ps2_mouse.as_deref().cloned(),
             serial_keyboard: self
                 .serial_keyboard
                 .as_ref()
@@ -653,6 +660,9 @@ impl InputPorts {
         {
             *mouse = state;
         }
+        if let (Some(mouse), Some(state)) = (self.ps2_mouse.as_deref_mut(), snapshot.ps2_mouse) {
+            *mouse = state;
+        }
         if let (Some((_, keyboard)), Some(state)) =
             (self.serial_keyboard.as_mut(), snapshot.serial_keyboard)
         {
@@ -676,6 +686,27 @@ impl InputPorts {
     pub fn set_serial_keys(&mut self, down: u128) {
         if let Some((_, keyboard)) = self.serial_keyboard.as_mut() {
             keyboard.set_keys(down);
+        }
+    }
+
+    /// Plugs the BBK computers' PS/2 mouse on the second port, or takes it away (NES20DB
+    /// step 8).
+    pub fn set_ps2_mouse(&mut self, plugged: bool) {
+        if plugged != self.ps2_mouse.is_some() {
+            self.ps2_mouse = plugged.then(Box::default);
+        }
+    }
+
+    /// Whether the PS/2 mouse is plugged.
+    #[must_use]
+    pub const fn ps2_mouse_plugged(&self) -> bool {
+        self.ps2_mouse.is_some()
+    }
+
+    /// The host's mouse for the PS/2 mouse: a move and the buttons (D0 left, D1 right).
+    pub fn move_ps2_mouse(&mut self, dx: i32, dy: i32, buttons: u8) {
+        if let Some(mouse) = self.ps2_mouse.as_deref_mut() {
+            mouse.move_by(dx, dy, buttons);
         }
     }
 
@@ -859,7 +890,9 @@ impl InputPorts {
             self.tablet_clock = clock;
         } else {
             #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // within a byte
-            let scale = |value: i32, from: f64, to: f64| ((f64::from(value.max(0)) / from * to) as u32) & 0xFF;
+            let scale = |value: i32, from: f64, to: f64| {
+                ((f64::from(value.max(0)) / from * to) as u32) & 0xFF
+            };
             let x = scale(pen.x + 8, 256.0, 240.0);
             let y = scale(pen.y - 14, 240.0, 256.0);
             self.tablet_shift =
@@ -938,7 +971,11 @@ impl InputPorts {
                 }
             }
             ButtonBox::ExcitingBoxing => {
-                let group = if self.outputs & 0x02 == 0 { held } else { held >> 4 };
+                let group = if self.outputs & 0x02 == 0 {
+                    held
+                } else {
+                    held >> 4
+                };
                 ((!group & 0x0F) as u8) << 1
             }
             ButtonBox::JissenMahjong => {
@@ -1412,7 +1449,11 @@ impl InputPorts {
             0
         };
         // The Famicom's microphone, on D2 of `$4016`.
-        let microphone = if port == 0 && self.microphone { 0x04 } else { 0 };
+        let microphone = if port == 0 && self.microphone {
+            0x04
+        } else {
+            0
+        };
         // The Konami Hyper Shot, on D1 to D4 of `$4017`.
         let runner = if port == 1 { self.konami_bits() } else { 0 };
         // A box of buttons on the expansion port, on `$4017`.
@@ -1439,6 +1480,11 @@ impl InputPorts {
         // Lot KEYBOARDS: Subor's mouse in place of the first pad.
         let bit = match (port, self.subor_mouse.as_deref_mut()) {
             (0, Some(mouse)) => mouse.read(),
+            _ => bit,
+        };
+        // NES20DB step 8: the BBK's PS/2 mouse in place of the second pad.
+        let bit = match (port, self.ps2_mouse.as_deref_mut()) {
+            (1, Some(mouse)) => mouse.read(cycle),
             _ => bit,
         };
         // Lot KEYBOARDS: the Family BASIC keyboard on D1-D4 of `$4017`, the tape on D1 of
@@ -1526,6 +1572,9 @@ impl InputPorts {
         if let Some(mouse) = self.subor_mouse.as_deref_mut() {
             mouse.write(value);
         }
+        if let Some(mouse) = self.ps2_mouse.as_deref_mut() {
+            mouse.write(value, cycle);
+        }
         if let Some((_, keyboard)) = self.serial_keyboard.as_mut() {
             keyboard.write(value);
         }
@@ -1554,9 +1603,7 @@ impl InputPorts {
         }
         // The mahjong controller latches the row the write that ends the strobe selects
         // (MesenCE: the row is set before the strobe is processed).
-        if self.strobe
-            && !strobe
-            && matches!(self.button_box, Some((ButtonBox::JissenMahjong, _)))
+        if self.strobe && !strobe && matches!(self.button_box, Some((ButtonBox::JissenMahjong, _)))
         {
             self.button_box_shift = self.button_box_word();
         }
@@ -1622,6 +1669,7 @@ pub struct ExpansionSnapshot {
     tape: Option<TapeMark>,
     subor_keyboard: Option<SuborKeyboard>,
     subor_mouse: Option<SuborMouse>,
+    ps2_mouse: Option<Ps2Mouse>,
     serial_keyboard: Option<SerialKeyboard>,
     city_patrolman: Option<CityPatrolman>,
 }

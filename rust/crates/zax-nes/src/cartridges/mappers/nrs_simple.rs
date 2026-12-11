@@ -5,6 +5,8 @@
 //!
 //! The DIP switches are the reference's defaults (`mapper463.cpp` sets `0x010` when none is set).
 
+#[cfg(feature = "board-bbk")]
+use super::bbk171::Bbk;
 #[cfg(feature = "board-800")]
 use super::flame800::{Bank, Flame800};
 #[cfg(feature = "board-lpc10")]
@@ -310,18 +312,37 @@ pub struct NrsSimple {
     /// Mapper 518's Subor learning cards (`mapper518.cpp`).
     #[cfg(feature = "board-518")]
     subor: Option<Box<Subor518>>,
+    /// The BBK computers (`mapper171.cpp`).
+    #[cfg(feature = "board-bbk")]
+    bbk: Option<Box<Bbk>>,
 }
 
 impl NrsSimple {
-    /// Mapper 518's card, for its floppy drive.
-    #[cfg(feature = "board-518")]
-    pub(crate) fn subor_mut(&mut self) -> Option<&mut Subor518> {
-        self.subor.as_deref_mut()
+    /// The floppy drive of the computer this board is (a BBK, or a Subor card's SB-97).
+    #[cfg(any(feature = "board-518", feature = "board-bbk"))]
+    pub(crate) fn machine_fdc_mut(&mut self) -> Option<&mut super::fdc::Fdc> {
+        #[cfg(feature = "board-bbk")]
+        if let Some(bbk) = self.bbk.as_deref_mut() {
+            return Some(bbk.fdc_mut());
+        }
+        #[cfg(feature = "board-518")]
+        if let Some(subor) = self.subor.as_deref_mut() {
+            return Some(subor.fdc_mut());
+        }
+        None
     }
 
-    #[cfg(feature = "board-518")]
-    pub(crate) fn subor(&self) -> Option<&Subor518> {
-        self.subor.as_deref()
+    #[cfg(any(feature = "board-518", feature = "board-bbk"))]
+    pub(crate) fn machine_fdc(&self) -> Option<&super::fdc::Fdc> {
+        #[cfg(feature = "board-bbk")]
+        if let Some(bbk) = self.bbk.as_deref() {
+            return Some(bbk.fdc());
+        }
+        #[cfg(feature = "board-518")]
+        if let Some(subor) = self.subor.as_deref() {
+            return Some(subor.fdc());
+        }
+        None
     }
 
     pub(crate) fn new(memory: &CartridgeMemory, mapper: i32) -> Self {
@@ -379,6 +400,8 @@ impl NrsSimple {
             flame: (mapper == 800).then(Box::default),
             #[cfg(feature = "board-518")]
             subor: (mapper == 518).then(Box::default),
+            #[cfg(feature = "board-bbk")]
+            bbk: (mapper == 171).then(Box::default),
         };
         board.power_on();
         board.sync();
@@ -424,6 +447,10 @@ impl NrsSimple {
         #[cfg(feature = "board-518")]
         if let Some(subor) = self.subor.as_deref_mut() {
             subor.reset();
+        }
+        #[cfg(feature = "board-bbk")]
+        if let Some(bbk) = self.bbk.as_deref_mut() {
+            bbk.reset();
         }
         match self.mapper {
             // `h_N118.cpp` `reset`: R0-R7 = 0, 2, 4, 5, 6, 7, 0, 1.
@@ -696,6 +723,26 @@ impl NrsSimple {
             // `mapper518.cpp` `sync`: `$5000` the bank (16 KiB, the last fixed at bank 0, or 32
             // KiB with `$5200` D2; the second RAM answers instead with `$5000` D7, in
             // `try_read_prg`), CHR-RAM's first 4 KiB the page the nametables picked.
+            // `mapper171.cpp` `sync`: the mirroring, the eight 1 KiB CHR banks outside the split
+            // mode (the PRG is read through `Bbk::read`).
+            #[cfg(feature = "board-bbk")]
+            171 => {
+                if let Some((mirror, chr)) =
+                    self.bbk.as_deref().map(|b| (b.mirroring(), b.chr_banks()))
+                {
+                    if let Some(chr) = chr {
+                        for (slot, bank) in chr.into_iter().enumerate() {
+                            self.banks.map_chr_1k(slot, i32::from(bank));
+                        }
+                    }
+                    self.mirroring = Some(match mirror {
+                        0 => NametableMirroring::Vertical,
+                        1 => NametableMirroring::Horizontal,
+                        2 => NametableMirroring::SingleScreenA,
+                        _ => NametableMirroring::SingleScreenB,
+                    });
+                }
+            }
             #[cfg(feature = "board-518")]
             518 => {
                 if let Some((reg, mapped)) = self.subor.as_deref().map(|s| (s.reg, s.mapped)) {
@@ -1335,6 +1382,10 @@ impl Mapper for NrsSimple {
     /// ADPCM level, its 8 bits at a quarter of the APU's scale.
     #[cfg(any(feature = "board-lpc10", feature = "board-163"))]
     fn expansion_audio_output(&self) -> Option<i32> {
+        #[cfg(feature = "board-bbk")]
+        if let Some(bbk) = self.bbk.as_deref() {
+            return Some(bbk.audio());
+        }
         #[cfg(feature = "board-518")]
         if let Some(subor) = self.subor.as_deref() {
             return Some(subor.audio());
@@ -1374,6 +1425,10 @@ impl Mapper for NrsSimple {
         if let Some(subor) = self.subor.as_deref() {
             subor.save(writer);
         }
+        #[cfg(feature = "board-bbk")]
+        if let Some(bbk) = self.bbk.as_deref() {
+            bbk.save(writer);
+        }
         #[cfg(feature = "board-lpc10")]
         if let Some(lpc) = self.lpc.as_deref() {
             lpc.save(writer);
@@ -1404,6 +1459,10 @@ impl Mapper for NrsSimple {
         if let Some(subor) = self.subor.as_deref_mut() {
             subor.load(reader)?;
         }
+        #[cfg(feature = "board-bbk")]
+        if let Some(bbk) = self.bbk.as_deref_mut() {
+            bbk.load(reader)?;
+        }
         #[cfg(feature = "board-lpc10")]
         if let Some(lpc) = self.lpc.as_deref_mut() {
             lpc.load(reader)?;
@@ -1422,11 +1481,20 @@ impl Mapper for NrsSimple {
     }
 
     fn irq_asserted(&self) -> bool {
+        #[cfg(feature = "board-bbk")]
+        if let Some(bbk) = self.bbk.as_deref() {
+            return bbk.irq();
+        }
         self.irq_line
     }
 
     /// `mapper127.cpp` `CPUCycle`: the counter counts down from where it is.
     fn on_cpu_cycle(&mut self, _memory: &mut CartridgeMemory) {
+        #[cfg(feature = "board-bbk")]
+        if let Some(bbk) = self.bbk.as_deref_mut() {
+            bbk.cpu_cycle();
+            return;
+        }
         #[cfg(feature = "board-518")]
         if let Some(subor) = self.subor.as_deref_mut() {
             self.irq_line = subor.cpu_cycle();
@@ -1496,6 +1564,7 @@ impl Mapper for NrsSimple {
             }
             return;
         }
+
         match self.mapper {
             495 if address < 0x2000 => {
                 let half = usize::from(address & 0x1000 != 0);
@@ -1551,7 +1620,7 @@ impl Mapper for NrsSimple {
     fn ppu_irq_horizon(&self) -> Option<i64> {
         if matches!(
             self.mapper,
-            163 | 177 | 241 | 257 | 371 | 495 | 497 | 518 | 800
+            163 | 171 | 177 | 241 | 257 | 371 | 495 | 497 | 518 | 800
         ) {
             None
         } else {
@@ -1573,6 +1642,10 @@ impl Mapper for NrsSimple {
             return (0x5000..0x6000)
                 .contains(&address)
                 .then(|| blaze.read(memory.rom().prg_rom(), address));
+        }
+        #[cfg(feature = "board-bbk")]
+        if let Some(bbk) = self.bbk.as_deref_mut() {
+            return (address >= 0x4020).then(|| bbk.read(memory, address));
         }
         if self.mapper == 257 {
             return self.read_dongda(address);
@@ -1621,6 +1694,10 @@ impl Mapper for NrsSimple {
             return (0x5000..0x6000)
                 .contains(&address)
                 .then(|| blaze.peek(memory.rom().prg_rom(), address));
+        }
+        #[cfg(feature = "board-bbk")]
+        if let Some(bbk) = self.bbk.as_deref() {
+            return (address >= 0x4020).then(|| bbk.peek(memory, address));
         }
         if self.mapper == 257 {
             return self.read_dongda(address);
@@ -1714,6 +1791,14 @@ impl Mapper for NrsSimple {
             self.irq_line = flame.irq();
             return taken;
         }
+        #[cfg(feature = "board-bbk")]
+        if let Some(bbk) = self.bbk.as_deref() {
+            if (0x4400..0x8000).contains(&address) {
+                bbk.write_memory(memory, address, value);
+                return true;
+            }
+            return false;
+        }
         #[cfg(feature = "board-518")]
         if let Some(subor) = self.subor.as_deref_mut() {
             if (0x5000..0x6000).contains(&address) {
@@ -1762,6 +1847,17 @@ impl Mapper for NrsSimple {
     }
 
     fn write_register(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        #[cfg(feature = "board-bbk")]
+        if let Some(bbk) = self.bbk.as_deref_mut() {
+            if address >= 0xF000 {
+                if bbk.write_high(memory, address, value) {
+                    self.apply(memory);
+                }
+            } else {
+                bbk.write_memory(memory, address, value);
+            }
+            return;
+        }
         #[cfg(feature = "board-518")]
         if let Some(subor) = self.subor.as_deref_mut() {
             let _ = subor.write_ram(address, value);
@@ -1781,6 +1877,23 @@ impl Mapper for NrsSimple {
         }
         if address >= 0x8000 && self.write_rom(address, value) {
             self.apply(memory);
+        }
+    }
+
+    #[cfg(feature = "board-bbk")]
+    fn see_ppu_position(&mut self, line: i32, dot: i32, rendering: bool) {
+        if let Some(bbk) = self.bbk.as_deref_mut() {
+            if let Some((low, high)) = bbk.see_ppu_position(line, dot, rendering) {
+                self.banks.map_chr_2k(0, i32::from(low));
+                self.banks.map_chr_2k(1, i32::from(high));
+            }
+        }
+    }
+
+    #[cfg(feature = "board-bbk")]
+    fn see_ppu_register_write(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        if let Some(bbk) = self.bbk.as_deref() {
+            bbk.see_ppu_register_write(memory, address, value);
         }
     }
 
@@ -1853,7 +1966,7 @@ impl Mapper for NrsSimple {
         if self.flame.is_some() {
             return None;
         }
-        if matches!(self.mapper, 163 | 177 | 241 | 257 | 371 | 518) {
+        if matches!(self.mapper, 163 | 171 | 177 | 241 | 257 | 371 | 518) {
             return None;
         }
         let chr_rom = memory.rom().chr_rom();
@@ -1866,6 +1979,10 @@ impl Mapper for NrsSimple {
     }
 
     fn prg_ram_enabled(&self) -> bool {
+        #[cfg(feature = "board-bbk")]
+        if self.bbk.is_some() {
+            return false;
+        }
         if self.ram_bank_6000().is_some() {
             return false;
         }
@@ -1892,7 +2009,7 @@ impl Mapper for NrsSimple {
         if self.blaze.as_deref().is_some_and(Blaze469::fds) {
             windows[..3].fill(super::NO_ROM_WINDOW);
         }
-        if self.mapper == 800 {
+        if matches!(self.mapper, 171 | 800) {
             windows.fill(super::NO_ROM_WINDOW);
         }
         #[cfg(feature = "board-518")]
@@ -1908,6 +2025,10 @@ impl Mapper for NrsSimple {
     }
 
     fn try_read_prg(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
+        #[cfg(feature = "board-bbk")]
+        if let Some(bbk) = self.bbk.as_deref() {
+            return bbk.peek(memory, address);
+        }
         if let Some(bank) = self
             .ram_bank_6000()
             .filter(|_| (0x6000..0x8000).contains(&address))

@@ -201,6 +201,25 @@ static MACHINE_BIOS: &[(u32, CartEntry)] = &[
             chip: "",
         },
     ),
+    // BBK floppy model 1 BIOS (步步高 多媒体学生电脑, the owner's
+    // `Chinese_Famiclone_Home_Computer.zip`, nes20db's sizes).
+    (
+        0xB3D1_1A3C,
+        CartEntry {
+            system: "Dendy",
+            mapper: 171,
+            submapper: None,
+            prg_kib: 128,
+            chr_kib: 0,
+            chr_ram_kib: 32,
+            work_ram_kib: 512,
+            save_ram_kib: 0,
+            save_eeprom_bytes: 0,
+            battery: false,
+            mirroring: 'h',
+            chip: "",
+        },
+    ),
 ];
 
 /// Whether `data_crc` is a computer's BIOS of [`MACHINE_BIOS`].
@@ -389,8 +408,14 @@ fn is_renumbered(crc: u32) -> bool {
 /// CRC, such a dump is refused with the machine's name instead. Sorted by CRC.
 static UNSUPPORTED_MACHINES: &[(u32, &str)] = &[
     (0x2E19_F921, "a BBK (步步高) computer BIOS, bad dump"),
+    // Before NES20DB step 8 built them (`board-bbk`), the two good BIOS were refused here too.
+    #[cfg(not(feature = "board-bbk"))]
     (0x92A2_37F8, "the BBK (步步高) 98 learning computer BIOS"),
-    (0xB3D1_1A3C, "the BBK (步步高) multimedia learning computer BIOS"),
+    #[cfg(not(feature = "board-bbk"))]
+    (
+        0xB3D1_1A3C,
+        "the BBK (步步高) multimedia learning computer BIOS",
+    ),
 ];
 
 /// The refusal message for a dump of a machine this build does not emulate, known by its data
@@ -702,7 +727,10 @@ mod tests {
         header.has_battery = true;
         let fixed = corrected_header_with(&header, &[], 0xE7DD_FEE3, |_| true).unwrap();
         assert_eq!((4, 4), (fixed.header.mapper, fixed.header.submapper));
-        assert!(fixed.header.has_battery, "only the mapper and submapper are taken");
+        assert!(
+            fixed.header.has_battery,
+            "only the mapper and submapper are taken"
+        );
         assert!(corrected_header_with(&header, &[], 0xE7DD_FEE3, |_| false).is_none());
     }
 
@@ -718,9 +746,15 @@ mod tests {
     /// NES20DB step 1: the BBK BIOS are refused by name, every other dump is not.
     #[test]
     fn the_bbk_bios_are_refused_by_name() {
-        assert!(UNSUPPORTED_MACHINES.windows(2).all(|pair| pair[0].0 < pair[1].0));
+        assert!(UNSUPPORTED_MACHINES
+            .windows(2)
+            .all(|pair| pair[0].0 < pair[1].0));
         assert!(RENUMBERED.windows(2).all(|pair| pair[0] < pair[1]));
-        assert!(unsupported_machine(0x92A2_37F8).unwrap().contains("BBK"));
+        assert!(unsupported_machine(0x2E19_F921).unwrap().contains("BBK"));
+        assert_eq!(
+            cfg!(feature = "board-bbk"),
+            unsupported_machine(0xB3D1_1A3C).is_none()
+        );
         assert!(unsupported_machine(0xE7DD_FEE3).is_none());
     }
 

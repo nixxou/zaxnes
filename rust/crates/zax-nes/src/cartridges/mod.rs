@@ -1039,7 +1039,8 @@ const fn watches_ppu_reads(mapper: i32) -> bool {
             | 241
             // NES20DB step 8: 468's chips (MMC3, MMC2/4 latches) and Nanjing's A13 latch.
             | 468
-    ) || mmc3_p_board(mapper) || nrs_mmc3_board(mapper)
+    ) || mmc3_p_board(mapper)
+        || nrs_mmc3_board(mapper)
         || irq_p_a12_board(mapper)
 }
 
@@ -1191,7 +1192,8 @@ const fn watches_ppu_bus_without_read(mapper: i32) -> bool {
             // NES20DB step 8: 563's A12 counter (`NrsVrc24`); see the list above.
             | 563
             | 468
-    ) || mmc3_p_board(mapper) || nrs_mmc3_board(mapper)
+    ) || mmc3_p_board(mapper)
+        || nrs_mmc3_board(mapper)
         || irq_p_a12_board(mapper)
 }
 
@@ -1343,6 +1345,9 @@ impl Cartridge {
             && mapper == 1
             && rom.header().is_nes20
             && rom.header().submapper == 6;
+        // NES20DB step 8: a mapper 171 without CHR-ROM is a BBK computer (`Bbk`), which clocks
+        // its drive and watches the nametable fetches; the KS-7058 (CHR-ROM) does neither.
+        let bbk = cfg!(feature = "board-bbk") && mapper == 171 && rom.chr_rom().is_empty();
         // The header's number: an alias may differ from its board here (NES20DB step 8: 3870
         // runs mapper 30's board without its bus conflicts).
         let bus_conflicts = registry::has_bus_conflicts(header_mapper, rom.header());
@@ -1457,7 +1462,7 @@ impl Cartridge {
             // board's power-on setting (nesdev, "INES Mapper 083").
             // NES20DB step 6: mapper 1 submapper 6 (`Fns2me`) times its IRQ in CPU cycles; by
             // submapper, so the MMC1 proper stays off the list.
-            clocks_on_cpu_cycle: clocks_on_cpu_cycle(mapper) || fns_2me,
+            clocks_on_cpu_cycle: clocks_on_cpu_cycle(mapper) || fns_2me || bbk,
         };
         cartridge.reset();
         Ok(cartridge)
@@ -1633,6 +1638,26 @@ impl Cartridge {
     #[must_use]
     pub fn keyboard_row(&self) -> Option<u8> {
         self.board.keyboard_row()
+    }
+
+    /// Whether the board wants the CPU's PPU register writes (the BBK computers).
+    #[cfg(feature = "board-bbk")]
+    #[must_use]
+    pub fn sees_ppu_register_writes(&self) -> bool {
+        self.mapper_number() == 171 && self.memory.rom().chr_rom().is_empty()
+    }
+
+    /// See [`Mapper::see_ppu_position`].
+    #[cfg(feature = "board-bbk")]
+    pub fn see_ppu_position(&mut self, line: i32, dot: i32, rendering: bool) {
+        self.board.see_ppu_position(line, dot, rendering);
+    }
+
+    /// See [`Mapper::see_ppu_register_write`].
+    #[cfg(feature = "board-bbk")]
+    pub fn see_ppu_register_write(&mut self, address: u16, value: u8) {
+        self.board
+            .see_ppu_register_write(&mut self.memory, address, value);
     }
 
     #[cfg(any(feature = "board-188", feature = "board-405", feature = "board-496"))]
@@ -2814,20 +2839,18 @@ mod tests {
             // MAPPERS-P: 248 and 536 run the boards of 115 and 195 (`registry::board_number`).
             248, 536, 422, 534, 370, 344, 432, 356, 269, 353, 100, 555,
             // NES20DB step 8: 523 runs the FK23C.
-            523,
-            // NES20DB step 8: the NintendulatorNRS MMC3 multicarts (`NrsMmc3`).
+            523, // NES20DB step 8: the NintendulatorNRS MMC3 multicarts (`NrsMmc3`).
             321, 364, 367, 373, 376, 383, 391, 392, 430, 441, 443, 444, 458, 460, 467, 472, 473,
             // 613 is in the lists but absent here: it powers on in its MMC1 mode.
-            445, 474, 475, 478, 479, 480, 484, 490, 503, 504, 505, 506, 507, 508, 509, 510, 511, 531,
-            537, 545, 566, 567, 568, 569, 572, 578, 593, 594, 596, 597, 616, 618, 620,
+            445, 474, 475, 478, 479, 480, 484, 490, 503, 504, 505, 506, 507, 508, 509, 510, 511,
+            531, 537, 545, 566, 567, 568, 569, 572, 578, 593, 594, 596, 597, 616, 618, 620,
             // NES20DB step 8: the NintendulatorNRS VRC boards 520 (the CHR window fetched) and
             // 563 (an A12 counter), `NrsVrc24`.
             520, 563,
             // 495 and 497 (`NrsSimple`) are latched too but absent here: 495 moves on `$0FD8`-style
             // fetches the sweep does not make, 497 only once a game sets its register's D1.
             // NES20DB step 8: 800's line detection (`Flame800`) moves on every fetch.
-            800,
-            // NES20DB step 8: 371's and 257's last nametable address.
+            800, // NES20DB step 8: 371's and 257's last nametable address.
             371, 257,
             // MAPPERS-P: 471 (an IRQ on every A12 rise), 442 (the 1 bpp latch of PPU A0/A9 on
             // A13's rise), 359 and 540 (A12 IRQ) in `IrqP`; 362 and 398 (the fetched CHR window)

@@ -1,11 +1,9 @@
 #[cfg(feature = "board-530")]
 use super::Ax5705;
+#[cfg(feature = "board-468")]
+use super::Blaze468;
 #[cfg(feature = "board-chip-switch")]
 use super::ChipSwitch;
-#[cfg(feature = "board-fns")]
-use super::Fns2me;
-#[cfg(feature = "board-515")]
-use super::Noraebang;
 #[cfg(feature = "board-266")]
 use super::CityFighter;
 #[cfg(feature = "board-cony")]
@@ -14,10 +12,12 @@ use super::Cony;
 use super::Drip;
 #[cfg(feature = "board-176")]
 use super::Fk23c;
-#[cfg(feature = "board-huang1")]
-use super::Huang1;
+#[cfg(feature = "board-fns")]
+use super::Fns2me;
 #[cfg(feature = "board-ffe")]
 use super::FrontFareast;
+#[cfg(feature = "board-huang1")]
+use super::Huang1;
 #[cfg(feature = "board-irq-latch")]
 use super::IrqLatch;
 #[cfg(feature = "board-irq-p")]
@@ -46,14 +46,6 @@ use super::Mmc3Multicart;
 use super::Mmc3Outer;
 #[cfg(feature = "board-mmc3-p")]
 use super::Mmc3P;
-#[cfg(feature = "board-nrs-mmc3")]
-use super::NrsMmc3;
-#[cfg(feature = "board-nrs-vrc24")]
-use super::NrsVrc24;
-#[cfg(feature = "board-nrs-simple")]
-use super::NrsSimple;
-#[cfg(feature = "board-468")]
-use super::Blaze468;
 #[cfg(feature = "board-mmc3-scramble")]
 use super::Mmc3Scramble;
 #[cfg(feature = "board-262")]
@@ -64,6 +56,14 @@ use super::Mmc3Txc189;
 use super::Mmc3Unl8237;
 #[cfg(feature = "board-105")]
 use super::NesEvent;
+#[cfg(feature = "board-515")]
+use super::Noraebang;
+#[cfg(feature = "board-nrs-mmc3")]
+use super::NrsMmc3;
+#[cfg(feature = "board-nrs-simple")]
+use super::NrsSimple;
+#[cfg(feature = "board-nrs-vrc24")]
+use super::NrsVrc24;
 #[cfg(feature = "board-168")]
 use super::Racermate;
 #[cfg(feature = "board-682")]
@@ -78,14 +78,14 @@ use super::Tengen800037;
 use super::Tqrom;
 #[cfg(feature = "board-405")]
 use super::Um6578;
-#[cfg(feature = "board-169")]
-use super::Yuxing;
 #[cfg(feature = "board-vrc-p")]
 use super::VrcP;
 #[cfg(feature = "board-252")]
 use super::Waixing252;
 #[cfg(feature = "board-253")]
 use super::Waixing253;
+#[cfg(feature = "board-169")]
+use super::Yuxing;
 #[cfg(feature = "board-529")]
 use super::T230;
 use super::{IremH3001, Mapper, Sunsoft3, TaitoTc0690, Vrc3};
@@ -1180,6 +1180,16 @@ impl Mapper for IrqBoard {
     #[cfg(feature = "board-365")]
     fn keyboard_row(&self) -> Option<u8> {
         inner!(self, b => b.keyboard_row())
+    }
+
+    #[cfg(feature = "board-bbk")]
+    fn see_ppu_register_write(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        inner!(self, b => b.see_ppu_register_write(memory, address, value));
+    }
+
+    #[cfg(feature = "board-bbk")]
+    fn see_ppu_position(&mut self, line: i32, dot: i32, rendering: bool) {
+        inner!(self, b => b.see_ppu_position(line, dot, rendering));
     }
 
     /// Once a frame: the UM6578's Bandai pad (lot UM6578).

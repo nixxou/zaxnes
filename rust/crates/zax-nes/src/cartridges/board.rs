@@ -797,6 +797,16 @@ impl Mapper for Board {
         dispatch!(self, b => b.keyboard_row())
     }
 
+    #[cfg(feature = "board-bbk")]
+    fn see_ppu_register_write(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        dispatch!(self, b => b.see_ppu_register_write(memory, address, value));
+    }
+
+    #[cfg(feature = "board-bbk")]
+    fn see_ppu_position(&mut self, line: i32, dot: i32, rendering: bool) {
+        dispatch!(self, b => b.see_ppu_position(line, dot, rendering));
+    }
+
     fn set_input_word(&mut self, word: u16) {
         dispatch!(self, b => b.set_input_word(word));
     }

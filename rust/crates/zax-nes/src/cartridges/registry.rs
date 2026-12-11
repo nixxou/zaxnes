@@ -2032,6 +2032,14 @@ pub(crate) fn board_memory_sizes(mapper: i32, header: &InesHeader) -> BoardMemor
             chr_ram: Some(header.chr_ram_size.max(0x2000)),
             ..BoardMemorySizes::default()
         },
+        // NES20DB step 8: the BBK computers' RAM (NES 2.0 headers state it; 512 KiB and 32 KiB of
+        // CHR-RAM, the floppy model's, otherwise).
+        #[cfg(feature = "board-bbk")]
+        171 if header.chr_rom_size == 0 => BoardMemorySizes {
+            prg_ram: Some(header.prg_ram_size.max(0x8_0000)),
+            chr_ram: Some(header.chr_ram_size.max(0x8000)),
+            ..BoardMemorySizes::default()
+        },
         #[cfg(feature = "board-469")]
         469 => BoardMemorySizes {
             prg_ram: Some(0x8000),
@@ -3966,6 +3974,11 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         148 => Board::DecodeBoard(DecodeBoard::LatchMulti(LatchMulti::new(
             memory,
             LatchKind::of(mapper)?,
+        ))),
+        // NES20DB step 8: the BBK computers (CHR-RAM); the Kaiser KS-7058 has CHR-ROM.
+        #[cfg(feature = "board-bbk")]
+        171 if memory.rom().chr_rom().is_empty() => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(
+            NrsSimple::new(memory, mapper),
         ))),
         #[cfg(feature = "board-171")]
         171 => Board::DecodeBoard(DecodeBoard::LatchMulti(LatchMulti::new(

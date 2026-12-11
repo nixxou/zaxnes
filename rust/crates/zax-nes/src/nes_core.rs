@@ -730,7 +730,12 @@ impl NesCore {
 
     /// The floppy controller of a computer with a drive, and the drive its disk goes in: the
     /// SB-2000's B (`mapper602.cpp` inserts into drive 1), the Yuxing computers' A.
-    #[cfg(any(feature = "board-405", feature = "board-169", feature = "board-518"))]
+    #[cfg(any(
+        feature = "board-405",
+        feature = "board-169",
+        feature = "board-518",
+        feature = "board-bbk"
+    ))]
     fn floppy_controller(&mut self) -> Option<(&mut crate::cartridges::mappers::Fdc, usize)> {
         match self.bus.cartridge_mut()?.board_mut() {
             #[cfg(feature = "board-405")]
@@ -741,10 +746,10 @@ impl NesCore {
             crate::cartridges::Board::IrqBoard(crate::cartridges::mappers::IrqBoard::Yuxing(
                 board,
             )) => Some((board.fdc_mut(), 0)),
-            #[cfg(feature = "board-518")]
+            #[cfg(any(feature = "board-518", feature = "board-bbk"))]
             crate::cartridges::Board::IrqBoard(
                 crate::cartridges::mappers::IrqBoard::NrsSimple(board),
-            ) => Some((board.subor_mut()?.fdc_mut(), 0)),
+            ) => Some((board.machine_fdc_mut()?, 0)),
             _ => None,
         }
     }
@@ -752,7 +757,12 @@ impl NesCore {
     /// Lots SB2000 and MAPPERS-R: puts a raw 3.5" disk image in the computer's drive; the image
     /// back when the game has no drive or the image has no PC disk's size. The disk already there
     /// comes out and is returned, with the machine's writes.
-    #[cfg(any(feature = "board-405", feature = "board-169", feature = "board-518"))]
+    #[cfg(any(
+        feature = "board-405",
+        feature = "board-169",
+        feature = "board-518",
+        feature = "board-bbk"
+    ))]
     pub fn insert_floppy(
         &mut self,
         image: Vec<u8>,
@@ -776,14 +786,24 @@ impl NesCore {
     }
 
     /// Takes the disk out of the computer's drive, with the machine's writes.
-    #[cfg(any(feature = "board-405", feature = "board-169", feature = "board-518"))]
+    #[cfg(any(
+        feature = "board-405",
+        feature = "board-169",
+        feature = "board-518",
+        feature = "board-bbk"
+    ))]
     pub fn eject_floppy(&mut self) -> Option<crate::cartridges::mappers::FloppyDisk> {
         let (fdc, drive) = self.floppy_controller()?;
         fdc.eject(drive)
     }
 
     /// The disk in the computer's drive.
-    #[cfg(any(feature = "board-405", feature = "board-169", feature = "board-518"))]
+    #[cfg(any(
+        feature = "board-405",
+        feature = "board-169",
+        feature = "board-518",
+        feature = "board-bbk"
+    ))]
     #[must_use]
     pub fn floppy(&self) -> Option<&crate::cartridges::mappers::FloppyDisk> {
         match self.bus.cartridge()?.board() {
@@ -795,16 +815,21 @@ impl NesCore {
             crate::cartridges::Board::IrqBoard(crate::cartridges::mappers::IrqBoard::Yuxing(
                 board,
             )) => board.fdc().disk(0),
-            #[cfg(feature = "board-518")]
+            #[cfg(any(feature = "board-518", feature = "board-bbk"))]
             crate::cartridges::Board::IrqBoard(
                 crate::cartridges::mappers::IrqBoard::NrsSimple(board),
-            ) => board.subor()?.fdc().disk(0),
+            ) => board.machine_fdc()?.disk(0),
             _ => None,
         }
     }
 
     /// The computer's disk, to mark it saved.
-    #[cfg(any(feature = "board-405", feature = "board-169", feature = "board-518"))]
+    #[cfg(any(
+        feature = "board-405",
+        feature = "board-169",
+        feature = "board-518",
+        feature = "board-bbk"
+    ))]
     pub fn floppy_mut(&mut self) -> Option<&mut crate::cartridges::mappers::FloppyDisk> {
         let (fdc, drive) = self.floppy_controller()?;
         fdc.disk_mut(drive)
@@ -812,13 +837,19 @@ impl NesCore {
 
     /// Whether the game runs on a computer with a floppy drive (the SB-2000, the Yuxing
     /// computers, a Subor learning card's SB-97).
-    #[cfg(any(feature = "board-405", feature = "board-169", feature = "board-518"))]
+    #[cfg(any(
+        feature = "board-405",
+        feature = "board-169",
+        feature = "board-518",
+        feature = "board-bbk"
+    ))]
     #[must_use]
     pub fn has_floppy_drive(&self) -> bool {
         self.bus
             .cartridge()
             .is_some_and(|cartridge| matches!(cartridge.mapper_number(), 602 | 169))
             || self.is_subor_card()
+            || self.is_bbk()
     }
 
     /// Whether the game is a Subor learning card of mapper 518 (NES20DB step 8), whose SB-97 has a
@@ -838,6 +869,19 @@ impl NesCore {
             })
         }
         #[cfg(not(feature = "board-518"))]
+        false
+    }
+
+    /// Whether the game is a BBK computer (mapper 171 with CHR-RAM, NES20DB step 8).
+    #[must_use]
+    pub fn is_bbk(&self) -> bool {
+        #[cfg(feature = "board-bbk")]
+        {
+            self.bus.cartridge().is_some_and(|cartridge| {
+                cartridge.mapper_number() == 171 && cartridge.sees_ppu_register_writes()
+            })
+        }
+        #[cfg(not(feature = "board-bbk"))]
         false
     }
 
