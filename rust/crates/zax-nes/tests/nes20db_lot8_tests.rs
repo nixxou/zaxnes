@@ -1842,3 +1842,19 @@ fn nes20db_468_mmc1_mmc3_and_unrom_modes() {
     core.mapper_write(0x8000, 3);
     assert_eq!([6, 7], [core.prg_windows()[0], core.prg_windows()[1]]);
 }
+
+/// `mapper371.cpp` (Spanish PEC-586): `$5000`/`$5100` the 16 KiB bank and its D4, the
+/// 512 KiB mode (`$5000` D4-D6 = 5), the mirroring on `$5100` D1.
+#[cfg(feature = "board-371")]
+#[test]
+fn nes20db_371_banks_and_mirroring() {
+    let mut core = MapperRom::new(371).prg(64).chr(0).load();
+    assert_eq!([0, 1, 6, 7], core.prg_windows());
+    core.mapper_write(0x5000, 0x02);
+    assert_eq!([4, 5, 6, 7], core.prg_windows());
+    core.mapper_write(0x5000, 0x51);
+    core.mapper_write(0x5100, 0x03);
+    // Bank `$11 + 4` = 21, both halves.
+    assert_eq!([42, 43, 42, 43], core.prg_windows());
+    assert_eq!(V, core.cartridge().unwrap().mirroring());
+}

@@ -500,6 +500,20 @@ impl NrsSimple {
                 }
                 self.banks.map_chr_8k(0);
             }
+            // `mapper371.cpp` (Spanish PEC-586): `$5000` D0-D3 the 16 KiB bank, `$5100` D0 its
+            // D4 (and the tape), `$5000` D4-D6 = 5 a 512 KiB mode mirroring it, `$5100` D1 the
+            // mirroring; the 1 bpp mode (`$5000` D7) is in `ppu_peek`.
+            371 => {
+                if r[1] & 1 != 0 {
+                    self.prg16(0, r[0] + 4);
+                    self.prg16(2, r[0] + 4);
+                } else {
+                    self.prg16(0, r[0] & 3);
+                    self.prg16(2, 3);
+                }
+                self.banks.map_chr_8k(0);
+                self.mirroring = Some(Self::h_or_v(r[1] & 4 == 0));
+            }
             // `mapper548.cpp` (CTC-15, an FDS conversion).
             548 => {
                 self.prg16(0, r[1]);
@@ -751,6 +765,18 @@ impl NrsSimple {
             604 if (0x5000..=0x57FF).contains(&address) => {
                 self.reg[usize::from((address >> 8) & 3)] = value;
             }
+            // `mapper371.cpp` `writeReg`: `$5000` and `$5100` (`$5200` the printer's data).
+            371 if (0x5000..=0x50FF).contains(&address) => {
+                self.reg[0] = (self.reg[0] & 0x10) | (value & 0x0F);
+                self.reg[1] = (self.reg[1] & !3)
+                    | u8::from(value & 0x70 == 0x50)
+                    | (u8::from(value & 0x80 != 0) << 1);
+            }
+            371 if (0x5100..=0x51FF).contains(&address) => {
+                self.reg[0] = (self.reg[0] & 0x0F) | if value & 1 != 0 { 0x10 } else { 0 };
+                self.reg[1] = (self.reg[1] & !4) | (value & 2) << 1;
+            }
+            371 if (0x5000..=0x5FFF).contains(&address) => {}
             // `mapper548.cpp` `writeLatch`: `$4800-$4FFF`, A2-A3 and A5 the latch, A2 the counter.
             548 if (0x4800..=0x4FFF).contains(&address) => {
                 self.reg[0] =
@@ -1100,6 +1126,10 @@ impl Mapper for NrsSimple {
                     self.sync();
                 }
             }
+            // `mapper371.cpp` `interceptNTRead`: the last nametable byte's address.
+            371 if (0x2000..0x3000).contains(&address) && address & 0x3FF < 0x3C0 => {
+                self.counter = address & 0x3FF;
+            }
             497 if (0x2000..0x3000).contains(&address) && address.trailing_zeros() >= 8 => {
                 let nt = u8::try_from((address >> 8) & 3).unwrap_or(0);
                 if self.nt != nt {
@@ -1112,7 +1142,7 @@ impl Mapper for NrsSimple {
     }
 
     fn ppu_irq_horizon(&self) -> Option<i64> {
-        if matches!(self.mapper, 495 | 497 | 800) {
+        if matches!(self.mapper, 371 | 495 | 497 | 800) {
             None
         } else {
             Some(i64::MAX)
@@ -1291,6 +1321,13 @@ impl Mapper for NrsSimple {
     }
 
     fn ppu_peek(&self, memory: &CartridgeMemory, address: u16, _fetch: ChrFetch) -> u8 {
+        // `mapper371.cpp` `interceptCHRRead`: in the 1 bpp mode A3 is the tile's column parity
+        // and A12 its row's half (the nametable address's A0 and A9).
+        let address = if self.mapper == 371 && self.reg[1] & 2 != 0 {
+            (address & !0x1008) | ((self.counter & 1) << 3) | ((self.counter & 0x200) << 3)
+        } else {
+            address
+        };
         #[cfg(feature = "board-800")]
         if let Some(flame) = self.flame.as_deref() {
             return Self::read_flame_chr(flame, memory, address);
@@ -1310,6 +1347,9 @@ impl Mapper for NrsSimple {
     fn chr_view<'m>(&self, memory: &'m CartridgeMemory) -> Option<ChrView<'m>> {
         #[cfg(feature = "board-800")]
         if self.flame.is_some() {
+            return None;
+        }
+        if self.mapper == 371 {
             return None;
         }
         let chr_rom = memory.rom().chr_rom();

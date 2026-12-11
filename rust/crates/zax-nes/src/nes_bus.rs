@@ -1532,6 +1532,14 @@ impl NesBus {
                 return value;
             }
         }
+        // NES20DB step 8: mapper 371's tape input, `$5x00-$5xFF` with A8-A10 = 5, D2
+        // (`mapper371.cpp` `readReg`), the other bits the open bus.
+        #[cfg(feature = "board-371")]
+        if address & 0xF700 == 0x5500 {
+            if let Some(level) = self.input.board_tape_read(self.cycles) {
+                return (self.external_bus() & !0x04) | (level & 0x04);
+            }
+        }
 
         // NES20DB step 7e: ABL Pinball's nudge is the `OneBus` chip's IOP3, `$410F` D7
         // (NintendulatorNRS `OneBus.cpp`).
@@ -1854,6 +1862,11 @@ impl NesBus {
         }
 
         self.sync_ppu_as::<K>();
+        // NES20DB step 8: mapper 371's tape output, `$51xx` D0 (`mapper371.cpp` `writeReg`).
+        #[cfg(feature = "board-371")]
+        if address & 0xFF00 == 0x5100 {
+            self.input.board_tape_write(value, self.cycles);
+        }
         #[cfg(any(feature = "board-256", feature = "board-436"))]
         if K::VT && matches!(address, 0x411C | 0x411F) {
             // The register itself is written below; the divider follows it.
