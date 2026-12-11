@@ -21,6 +21,8 @@ pub struct NrsSimple {
     irq_enabled: bool,
     irq_counter: u8,
     irq_line: bool,
+    /// `mapper535.cpp` and `mapper548.cpp`'s 16-bit CPU-cycle counters.
+    counter: u16,
     latch: [u8; 2],
     nt: u8,
     /// Whether the image has CHR-ROM.
@@ -42,6 +44,7 @@ impl NrsSimple {
             irq_enabled: false,
             irq_counter: 0,
             irq_line: false,
+            counter: 0,
             latch: [0; 2],
             nt: 0,
             chr_rom: !memory.rom().chr_rom().is_empty(),
@@ -61,9 +64,15 @@ impl NrsSimple {
         self.irq_enabled = false;
         self.irq_counter = 0;
         self.irq_line = false;
+        self.counter = 0;
         self.latch = [0; 2];
         self.nt = 0;
         match self.mapper {
+            // `mapper548.cpp`: `latch = 7`, `reg = latch ^ 5`.
+            548 => {
+                self.reg[0] = 7;
+                self.reg[1] = 2;
+            }
             // `mapper127.cpp`: `PRG[i] = 0xF`.
             127 => self.reg[..4].fill(0x0F),
             // `mapper326.cpp`: `CHR[i] = i` in `reg[0-15]`, `PRG[i] = 0xFC | i` in `reg[16-19]`.
@@ -220,6 +229,19 @@ impl NrsSimple {
                     1
                 };
                 self.banks.map_chr_4k(4, high);
+            }
+            // `mapper535.cpp` (LH53, an FDS conversion): ROM at `$6000`, 32 KiB bank 3, work RAM over
+            // `$B800-$D7FF` (in `try_read_prg`).
+            535 => {
+                self.rom_6000 = Some(r[0]);
+                self.banks.map_prg_32k(3);
+                self.banks.map_chr_8k(0);
+            }
+            // `mapper548.cpp` (CTC-15, an FDS conversion).
+            548 => {
+                self.prg16(0, r[1]);
+                self.prg16(2, 3);
+                self.banks.map_chr_8k(0);
             }
             // `mapper582.cpp`.
             582 => {
@@ -390,6 +412,13 @@ impl NrsSimple {
             495 if bank <= 0xD => self.reg[usize::from((bank >> 1) & 3)] = value,
             495 => self.reg[4 + usize::from((address >> 10) & 3)] = value,
             497 => self.reg[0] = value,
+            // `mapper535.cpp` `writeIRQ` and `writePRG`.
+            535 if bank == 0xE => {
+                self.irq_enabled = value & 2 != 0;
+                self.counter = 0;
+                self.irq_line = false;
+            }
+            535 if bank == 0xF => self.reg[0] = value,
             582 => self.reg[usize::from((bank >> 1) & 3)] = value,
             588 if bank >= 0xE => self.reg[usize::from(bank & 1)] = value,
             598 => self.reg[usize::from(value >> 7)] = value,
@@ -415,6 +444,20 @@ impl NrsSimple {
             463 if (0x5000..=0x5FFF).contains(&address) && address & 0x010 != 0 => {
                 self.reg[usize::from(address & 3)] = value;
             }
+            // `mapper548.cpp` `writeLatch`: `$4800-$4FFF`, A2-A3 and A5 the latch, A2 the counter.
+            548 if (0x4800..=0x4FFF).contains(&address) => {
+                self.reg[0] =
+                    u8::try_from(((address >> 2) & 3) | ((address >> 3) & 4)).unwrap_or(0);
+                if address & 4 != 0 {
+                    self.irq_enabled = false;
+                    self.counter = 0;
+                    self.irq_line = false;
+                } else {
+                    self.irq_enabled = true;
+                }
+            }
+            // `applyLatch`: `$5000-$57FF`.
+            548 if (0x5000..=0x57FF).contains(&address) => self.reg[1] = self.reg[0] ^ 5,
             476 if (0x5000..=0x5FFF).contains(&address) => {
                 self.reg[usize::from((address >> 8) & 3)] = value;
             }
@@ -449,6 +492,7 @@ impl Mapper for NrsSimple {
         writer.write_bool(self.irq_line);
         writer.write_raw(&self.latch);
         writer.write_u8(self.nt);
+        writer.write_u16(self.counter);
     }
 
     fn load_registers(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
@@ -458,6 +502,7 @@ impl Mapper for NrsSimple {
         self.irq_line = reader.read_bool()?;
         reader.read_into(&mut self.latch)?;
         self.nt = reader.read_u8()?;
+        self.counter = reader.read_u16()?;
         self.sync();
         Ok(())
     }
@@ -473,11 +518,30 @@ impl Mapper for NrsSimple {
 
     /// `mapper127.cpp` `CPUCycle`: the counter counts down from where it is.
     fn on_cpu_cycle(&mut self, _memory: &mut CartridgeMemory) {
-        if self.mapper == 127 && self.irq_enabled {
-            self.irq_counter = self.irq_counter.wrapping_sub(1);
-            if self.irq_counter == 0 {
-                self.irq_line = true;
+        match self.mapper {
+            127 if self.irq_enabled => {
+                self.irq_counter = self.irq_counter.wrapping_sub(1);
+                if self.irq_counter == 0 {
+                    self.irq_line = true;
+                }
             }
+            // `mapper535.cpp` `cpuCycle`: the line at the 7 560th cycle.
+            535 if self.irq_enabled => {
+                self.counter = self.counter.wrapping_add(1);
+                if self.counter == 7560 {
+                    self.irq_line = true;
+                }
+            }
+            // `mapper548.cpp` `cpuCycle`: a pulse from cycle 23 680 to 24 320.
+            548 if self.irq_enabled => {
+                if self.counter == 23_680 {
+                    self.irq_line = true;
+                } else if self.counter == 24_320 {
+                    self.irq_line = false;
+                }
+                self.counter = self.counter.wrapping_add(1);
+            }
+            _ => {}
         }
     }
 
@@ -539,6 +603,14 @@ impl Mapper for NrsSimple {
     }
 
     fn write_register(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        if self.mapper == 535 && (0xB800..0xD800).contains(&address) {
+            let ram = memory.prg_ram_mut();
+            if !ram.is_empty() {
+                let len = ram.len();
+                ram[usize::from(address - 0xB800) % len] = value;
+            }
+            return;
+        }
         if address >= 0x8000 && self.write_rom(address, value) {
             self.apply(memory);
         }
@@ -555,10 +627,20 @@ impl Mapper for NrsSimple {
     }
 
     fn rom_windows(&self, memory: &CartridgeMemory) -> [usize; 4] {
-        self.banks.rom_windows(memory.rom().prg_rom().len())
+        let mut windows = self.banks.rom_windows(memory.rom().prg_rom().len());
+        if self.mapper == 535 {
+            windows[1] = super::NO_ROM_WINDOW;
+            windows[2] = super::NO_ROM_WINDOW;
+        }
+        windows
     }
 
     fn try_read_prg(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
+        // `mapper535.cpp` `readRAM`.
+        if self.mapper == 535 && (0xB800..0xD800).contains(&address) {
+            let ram = memory.prg_ram();
+            return (!ram.is_empty()).then(|| ram[usize::from(address - 0xB800) % ram.len()]);
+        }
         if (0x6000..=0x7FFF).contains(&address) {
             if let Some(bank) = self.rom_6000 {
                 let rom = memory.rom().prg_rom();

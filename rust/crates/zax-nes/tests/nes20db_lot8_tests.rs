@@ -1573,3 +1573,28 @@ fn nes20db_613_mmc1_then_mmc3() {
     core.soft_reset();
     assert_eq!([16, 17, 30, 31], core.prg_windows());
 }
+
+/// `mapper535.cpp` (LH53): ROM at `$6000` from `$F000`, work RAM over `$B800-$D7FF`.
+#[cfg(feature = "board-535")]
+#[test]
+fn nes20db_535_rom_at_6000_ram_at_b800() {
+    let mut core = MapperRom::new(535).prg(16).chr(0).load();
+    // `$C000` is inside the RAM window.
+    assert_eq!([12, 13, 0, 15], core.prg_windows());
+    core.mapper_write(0xF000, 5);
+    assert_eq!(5, core.read_memory(0x6000));
+    core.mapper_write(0xC000, 0x5A);
+    assert_eq!(0x5A, core.read_memory(0xC000));
+    assert_eq!(14, core.read_memory(0xE000));
+}
+
+/// `mapper548.cpp` (CTC-15): `$4800` latches A2-A3/A5, `$5000` applies it XOR 5.
+#[cfg(feature = "board-548")]
+#[test]
+fn nes20db_548_latch_then_apply() {
+    let mut core = MapperRom::new(548).prg(16).chr(0).load();
+    assert_eq!([4, 5, 6, 7], core.prg_windows());
+    core.mapper_write(0x4800, 0);
+    core.mapper_write(0x5000, 0);
+    assert_eq!([10, 11, 6, 7], core.prg_windows());
+}

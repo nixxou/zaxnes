@@ -651,6 +651,8 @@ const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
             // 273 and 565 have instead of the chip's (`NrsVrc24`).
             | 127
             | 273
+            | 535
+            | 548
             // NES20DB step 8: 445's VRC4 counter (`NrsMmc3`).
             | 445
             | 448
