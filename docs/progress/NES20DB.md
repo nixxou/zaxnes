@@ -147,6 +147,13 @@ to this plan, with the owner, is summarised in `docs/review/MAPPER-NUMBERING.md`
         found by content; LPC10 BBK variant, keyboard and PS/2 mouse), the SB-97 (518 with its
         floppy controller and second RAM), the Bung Master Face Changer and the Dr. PC Jr.
         (plug-through devices). No dump of any of them is in the collections.
+- [x] End of plan (2026-12-11): cartdb re-merge with the lots 7-8 pairs (a827d5a0: 21 543 rows,
+      +2 192, 6 submappers; 191.1 left out, this build's 191 is not the 4-in-1); bench of the 626
+      images verdict for verdict as before (598 ok/ok); B1 identical; pedantic clippy clean on the
+      branch's lines; libretro builds. Perf (callgrind, level 2, clean builds against dev 9c3bdbfb):
+      the computers' ports inlined in the CPU read path cost +1.3 to +1.7 % of core on every game;
+      moved out of line behind one flag (ee203b01): core +0.005 to +0.008 %, total -0.005 to
+      +0.010 %.
 - [x] Lot 9: upkeep, at every database release (`tools/nes20db.py changes` added):
   1. `nes20db.py changes <old.xml> <new.xml> changes.csv`: what moved, per CRC and field.
   2. `nes20db.py audit <new.xml> <out>`: what a rebuild would change.
