@@ -1543,7 +1543,10 @@ impl Mapper for NrsSimple {
     fn on_cpu_cycle(&mut self, _memory: &mut CartridgeMemory) {
         #[cfg(feature = "board-bbk")]
         if let Some(bbk) = self.bbk.as_deref_mut() {
-            bbk.cpu_cycle();
+            if let Some((low, high)) = bbk.cpu_cycle() {
+                self.banks.map_chr_2k(0, i32::from(low));
+                self.banks.map_chr_2k(1, i32::from(high));
+            }
             return;
         }
         #[cfg(feature = "board-518")]
@@ -1958,18 +1961,15 @@ impl Mapper for NrsSimple {
     }
 
     #[cfg(feature = "board-bbk")]
-    fn see_ppu_position(&mut self, line: i32, dot: i32, rendering: bool) {
+    fn sync_ppu_position(&mut self, line: i32, dot: i32, lines: i32, pal: bool) {
         if let Some(bbk) = self.bbk.as_deref_mut() {
-            if let Some((low, high)) = bbk.see_ppu_position(line, dot, rendering) {
-                self.banks.map_chr_2k(0, i32::from(low));
-                self.banks.map_chr_2k(1, i32::from(high));
-            }
+            bbk.sync_ppu_position(line, dot, lines, pal);
         }
     }
 
     #[cfg(feature = "board-bbk")]
     fn see_ppu_register_write(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
-        if let Some(bbk) = self.bbk.as_deref() {
+        if let Some(bbk) = self.bbk.as_deref_mut() {
             bbk.see_ppu_register_write(memory, address, value);
         }
     }

@@ -697,6 +697,13 @@ impl NesBus {
         self.apu_quiet = 0;
     }
 
+    /// Whether a BBK computer is attached (NES20DB step 8).
+    #[cfg(feature = "board-bbk")]
+    #[must_use]
+    pub const fn sees_ppu_register_writes(&self) -> bool {
+        self.sees_ppu_writes
+    }
+
     /// Advances the whole machine by one CPU cycle.
     pub fn tick(&mut self) {
         self.tick_as::<AnyBoard>();
@@ -729,17 +736,6 @@ impl NesBus {
         // runs and answered by [`CpuBus::read`] (MF-4a step 1).
         if let Some(cartridge) = self.cartridge.as_mut() {
             cartridge.step_cpu_cycle_as::<K>();
-            // NES20DB step 8: the BBK computers count the PPU's lines at its dot 256.
-            #[cfg(feature = "board-bbk")]
-            if self.sees_ppu_writes {
-                let ppu = &self.ppu;
-                let line = if ppu.scanline() == ppu.pre_render_scanline() {
-                    -1
-                } else {
-                    ppu.scanline()
-                };
-                cartridge.see_ppu_position(line, ppu.dot(), ppu.rendering_enabled());
-            }
         }
 
         // NES20DB step 7d: the VT369 at three times the CPU speed, or with its PPU and APU

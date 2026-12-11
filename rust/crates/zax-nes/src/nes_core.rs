@@ -1861,6 +1861,8 @@ impl NesCore {
         // Fidelity+, sliced). Nothing for a cartridge without a drive.
         #[cfg(feature = "board-fds")]
         self.fds_end_frame();
+        #[cfg(feature = "board-bbk")]
+        self.bbk_end_frame();
         // **One `or` of three booleans per frame for every game that wants none of this**, and
         // the whole of the smooth scrolling behind it (lot KIRBY-MERGE step 4). The branch asked
         // the question per frame instead, and the question was expensive: `hack_option_on`
@@ -1882,6 +1884,27 @@ impl NesCore {
         }
 
         self.bus.cycle_count() - start_cycle
+    }
+
+    /// NES20DB step 8: the BBK computers keep the PPU's position from the CPU's cycles; once a
+    /// frame it is set again from the PPU's own (one bus flag per frame for every other game).
+    #[cfg(feature = "board-bbk")]
+    fn bbk_end_frame(&mut self) {
+        if !self.bus.sees_ppu_register_writes() {
+            return;
+        }
+        let ppu = self.bus.ppu();
+        let lines = ppu.pre_render_scanline() + 1;
+        let line = if ppu.scanline() == ppu.pre_render_scanline() {
+            -1
+        } else {
+            ppu.scanline()
+        };
+        let dot = ppu.dot();
+        let pal = self.region == NesRegion::Pal;
+        if let Some(cartridge) = self.bus.cartridge_mut() {
+            cartridge.sync_ppu_position(line, dot, lines, pal);
+        }
     }
 
     /// Lot FDS: the drive's once-a-frame work — the BIOS's disk search resolved from what it

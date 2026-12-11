@@ -1649,10 +1649,10 @@ impl Cartridge {
         self.mapper_number() == 171 && self.memory.rom().chr_rom().is_empty()
     }
 
-    /// See [`Mapper::see_ppu_position`].
+    /// See [`Mapper::sync_ppu_position`].
     #[cfg(feature = "board-bbk")]
-    pub fn see_ppu_position(&mut self, line: i32, dot: i32, rendering: bool) {
-        self.board.see_ppu_position(line, dot, rendering);
+    pub fn sync_ppu_position(&mut self, line: i32, dot: i32, lines: i32, pal: bool) {
+        self.board.sync_ppu_position(line, dot, lines, pal);
     }
 
     /// See [`Mapper::see_ppu_register_write`].

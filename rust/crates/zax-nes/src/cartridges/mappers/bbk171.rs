@@ -13,8 +13,11 @@
 //!   `$C000`;
 //! * a floppy controller with its DMA (`$FF80-$FFB8`) and an LPC-10 chip (`$FF18`).
 //!
-//! The lines are counted at dot 256 of the PPU as the reference does: the bus hands this board
-//! the PPU's position every CPU cycle (`Mapper::see_ppu_position`), the BBK alone.
+//! The lines are counted at dot 256 of the PPU as the reference does. The board follows the PPU's
+//! position from the CPU's cycles (3 dots each, 3.2 in PAL), set again from the PPU once a frame
+//! (`Mapper::sync_ppu_position`), and the rendering switch from the `$2001` writes it already
+//! sees: nothing is asked of the bus per cycle (an earlier per-cycle hand-off cost every game
+//! 0.3 % of core). The odd frame's skipped dot is caught up by that resync.
 
 use super::fdc::Fdc;
 use super::lpc10::{Lpc10, Variant};
@@ -35,9 +38,13 @@ pub(crate) struct Bbk {
     temp_split_lines: Vec<u8>,
     split_banks: Vec<u8>,
     temp_split_banks: Vec<u8>,
-    /// The PPU position last seen: the line (-1 the pre-render one) and the dot.
-    last_line: i32,
-    last_dot: i32,
+    /// The PPU's position: the line (`lines - 1` the pre-render one) and the dot in fifths.
+    line: i32,
+    dot5: i32,
+    lines: i32,
+    pal: bool,
+    /// `$2001` D3-D4, from the writes the board sees.
+    rendering: bool,
 }
 
 impl Default for Bbk {
@@ -58,8 +65,11 @@ impl Default for Bbk {
             temp_split_lines: Vec::new(),
             split_banks: Vec::new(),
             temp_split_banks: Vec::new(),
-            last_line: 0,
-            last_dot: 0,
+            line: 0,
+            dot5: 0,
+            lines: 262,
+            pal: false,
+            rendering: false,
         }
     }
 }
@@ -299,12 +309,15 @@ impl Bbk {
     /// `interceptPPUWrite`: `$2000`, `$2001` and `$2005` (not their mirrors) into RAM at
     /// `$6000`/`$7000` while the RAM is at `$C000`.
     pub(super) fn see_ppu_register_write(
-        &self,
+        &mut self,
         memory: &mut CartridgeMemory,
         address: u16,
         value: u8,
     ) {
         let offset = address & 0x0FFF;
+        if address & 7 == 1 {
+            self.rendering = value & 0x18 != 0;
+        }
         if matches!(offset, 0 | 1 | 5) && self.ram_high() {
             let at = if address & 0x1000 != 0 {
                 0x7000
@@ -315,31 +328,29 @@ impl Bbk {
         }
     }
 
-    /// The PPU's position after a CPU cycle; at dot 256 of each line, `ppuCycle`. Returns the 2
+    /// Once a frame, the PPU's own position (`line` -1 the pre-render one).
+    pub(super) fn sync_ppu_position(&mut self, line: i32, dot: i32, lines: i32, pal: bool) {
+        self.lines = lines.max(2);
+        self.line = if line < 0 { self.lines - 1 } else { line };
+        self.dot5 = dot * 5;
+        self.pal = pal;
+    }
+
+    /// One CPU cycle of the PPU's position; at dot 256 of each line, `ppuCycle`. Returns the 2
     /// KiB CHR pages a split line now puts at `$0000`.
-    pub(super) fn see_ppu_position(
-        &mut self,
-        line: i32,
-        dot: i32,
-        rendering: bool,
-    ) -> Option<(u8, u8)> {
-        let crossed = if line == self.last_line {
-            self.last_dot < 256 && dot >= 256
-        } else {
-            self.last_dot < 256
-        };
-        let at = if line == self.last_line || dot >= 256 {
-            line
-        } else {
-            self.last_line
-        };
-        self.last_line = line;
-        self.last_dot = dot;
-        if crossed {
-            self.line_256(at, rendering && (at < 240))
-        } else {
-            None
+    fn advance_ppu(&mut self) -> Option<(u8, u8)> {
+        let before = self.dot5;
+        self.dot5 += if self.pal { 16 } else { 15 };
+        let mut pages = None;
+        if before < 256 * 5 && self.dot5 >= 256 * 5 {
+            let scanline = if self.line == self.lines - 1 { -1 } else { self.line };
+            pages = self.line_256(scanline, self.rendering && scanline < 240);
         }
+        if self.dot5 >= 341 * 5 {
+            self.dot5 -= 341 * 5;
+            self.line = (self.line + 1) % self.lines;
+        }
+        pages
     }
 
     /// `ppuCycle` at dot 256 of `scanline` (-1 the pre-render line).
@@ -381,10 +392,12 @@ impl Bbk {
         self.reg[9] |= 0x02;
     }
 
-    /// `cpuCycle`: the drive and the speech chip.
-    pub(super) fn cpu_cycle(&mut self) {
+    /// `cpuCycle`: the drive, the speech chip, and the PPU's position (`ppuCycle`), with the
+    /// CHR pages a split line puts at `$0000`.
+    pub(super) fn cpu_cycle(&mut self) -> Option<(u8, u8)> {
         self.fdc.cycle();
         self.lpc.run();
+        self.advance_ppu()
     }
 
     pub(super) fn audio(&self) -> i32 {
@@ -411,8 +424,11 @@ impl Bbk {
         ] {
             writer.write_blob(list);
         }
-        writer.write_i64(i64::from(self.last_line));
-        writer.write_i64(i64::from(self.last_dot));
+        for value in [self.line, self.dot5, self.lines] {
+            writer.write_i64(i64::from(value));
+        }
+        writer.write_bool(self.pal);
+        writer.write_bool(self.rendering);
         self.fdc.save(writer);
         self.lpc.save(writer);
     }
@@ -432,8 +448,11 @@ impl Bbk {
             let count = reader.read_usize()?;
             *list = reader.read_raw(count.min(0x1_0000))?.to_vec();
         }
-        self.last_line = i32::try_from(reader.read_i64()?).unwrap_or(0);
-        self.last_dot = i32::try_from(reader.read_i64()?).unwrap_or(0);
+        self.line = i32::try_from(reader.read_i64()?).unwrap_or(0);
+        self.dot5 = i32::try_from(reader.read_i64()?).unwrap_or(0);
+        self.lines = i32::try_from(reader.read_i64()?).unwrap_or(262).max(2);
+        self.pal = reader.read_bool()?;
+        self.rendering = reader.read_bool()?;
         self.fdc.load(reader)?;
         self.lpc.load(reader)
     }

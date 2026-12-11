@@ -807,10 +807,11 @@ pub trait Mapper {
     fn see_ppu_register_write(&mut self, _memory: &mut CartridgeMemory, _address: u16, _value: u8) {
     }
 
-    /// The PPU's line (-1 the pre-render one), dot and whether it renders, after each CPU cycle,
-    /// for the BBK computers alone (NES20DB step 8).
+    /// The PPU's line (-1 the pre-render one) and dot at the end of a frame, the lines a frame
+    /// has and whether the PPU runs at PAL's 3.2 dots a CPU cycle, for the BBK computers alone
+    /// (NES20DB step 8), which count them from the CPU's cycles in between.
     #[cfg(feature = "board-bbk")]
-    fn see_ppu_position(&mut self, _line: i32, _dot: i32, _rendering: bool) {}
+    fn sync_ppu_position(&mut self, _line: i32, _dot: i32, _lines: i32, _pal: bool) {}
 
     /// The start of a scanline.
     fn on_ppu_scanline(&mut self, _memory: &mut CartridgeMemory, _scanline: i32, _rendering: bool) {

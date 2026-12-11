@@ -1188,8 +1188,8 @@ impl Mapper for IrqBoard {
     }
 
     #[cfg(feature = "board-bbk")]
-    fn see_ppu_position(&mut self, line: i32, dot: i32, rendering: bool) {
-        inner!(self, b => b.see_ppu_position(line, dot, rendering));
+    fn sync_ppu_position(&mut self, line: i32, dot: i32, lines: i32, pal: bool) {
+        inner!(self, b => b.sync_ppu_position(line, dot, lines, pal));
     }
 
     /// Once a frame: the UM6578's Bandai pad (lot UM6578).

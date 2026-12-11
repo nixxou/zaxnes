@@ -803,8 +803,8 @@ impl Mapper for Board {
     }
 
     #[cfg(feature = "board-bbk")]
-    fn see_ppu_position(&mut self, line: i32, dot: i32, rendering: bool) {
-        dispatch!(self, b => b.see_ppu_position(line, dot, rendering));
+    fn sync_ppu_position(&mut self, line: i32, dot: i32, lines: i32, pal: bool) {
+        dispatch!(self, b => b.sync_ppu_position(line, dot, lines, pal));
     }
 
     fn set_input_word(&mut self, word: u16) {
