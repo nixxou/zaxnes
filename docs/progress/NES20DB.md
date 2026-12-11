@@ -163,9 +163,9 @@ to this plan, with the owner, is summarised in `docs/review/MAPPER-NUMBERING.md`
         32 KiB `灵童ROM.BIN`, under a NES 2.0 header) counts its 512 KiB and stops at "disk error"
         as in NintendulatorNRS, which wires no drive either.
   - [ ] 8i, not built: the Bung Master Face Changer (761, preliminary in NintendulatorNRS itself;
-        no dump in the collections nor in nes20db) and the Dr. PC Jr. (Bung's floppy famiclone: its
-        BIOS v1.5 and disks are in the collection, but no emulator implements it; a partial port
-        map, `DrPCJrMemMap.txt`, is all the documentation).
+        no dump in the collections nor in nes20db). The Dr. PC Jr. was wrongly reported as
+        implemented nowhere: NintendulatorNRS has it as a plug-through device
+        (`plugThruDevice_DoctorPCJr.cpp`); it moves to lot 10.
 - [x] End of plan (2026-12-11): cartdb re-merge with the lots 7-8 pairs (a827d5a0: 21 543 rows,
       +2 192, 6 submappers; 191.1 left out, this build's 191 is not the 4-in-1); bench of the 626
       images verdict for verdict as before (598 ok/ok); B1 identical; pedantic clippy clean on the
@@ -185,3 +185,61 @@ to this plan, with the owner, is summarised in `docs/review/MAPPER-NUMBERING.md`
   5. B1 (`zax-harness golden-core G:/3DSen/test-originals`) identical, `cargo test -p zax-nes`,
      `-p zax-gamedb`, clippy on the files touched.
 
+## Lot 10: what is left (owner list, 2026-12-11)
+
+Everything found open while the lots ran, gathered on the owner's request. Same gates as above;
+"NRS" is NintendulatorNRS (`cleanroom/nintendulatornrs/src`, readable), MAME is read only.
+
+- [ ] 10a, stale NES 2.0 headers (the old "lot 6b", agreed 2026-12-10, never built). A NES 2.0
+      header whose field holds exactly the value an older nes20db gave that CRC was generated from
+      that database, not chosen: the field takes the 2026-09-26 value. Any other value is a choice
+      (a hack's battery, a player's region) and stays.
+  1. Source: the 2021-12-25 database (10 399 entries) is on disk
+     (`ext-tools/puNES-0.111/nes20db.xml`), the same one the owner's changelog
+     (`nes20db-changes-2026-09-26.txt`, 579 changes) compares against; `nes20db.py changes old new`
+     gives the differences by CRC, no name matching. Generated into `data/nes20db_stale.csv`
+     (CRC, field, old value, new value).
+  2. Fields corrected: mapper, submapper, mirroring, region, console type, Vs. PPU, expansion
+     device. RAM sizes and battery only when they grow (never a smaller RAM, never a battery
+     removed: the saves). Changelog counts: 212 submappers, 100 regions, 90 batteries, 55 sizes,
+     49 mappers, 46 devices, 23 mirrorings.
+  3. A log line per correction ("stale NES 2.0 header, corrected: submapper 1 -> 2"); the game's
+     info shows it.
+  4. Bench: the collections' NES 2.0 images these CRCs touch, before and after; B1; saves of the
+     touched games reload.
+  5. Older releases (headers written from a database before 2021-12-25) are not covered; other
+     emulators' bundled copies may hold them (puNES, FCEUX, Mesen): look locally first, download
+     only with the owner's go.
+- [ ] 10b, Bit-79 (NRS `plugThruDevice_Bit79.cpp`, 208 lines; keyboard and tapes already in the
+      app, the machine itself missing; `systems/bit79`).
+- [ ] 10c, Dr. PC Jr. (NRS `plugThruDevice_DoctorPCJr.cpp`, 661 lines; BIOS v1.5 and disks in the
+      collection, the DOS disk is a `.DDI` image to read).
+- [ ] 10d, VT fixes:
+  1. `$4101` sets the IRQ reload value only (NRS), where this build reloads the counter.
+  2. Senario Vs. Maxx 17 (256.15) jams once a game is chosen.
+  3. TimeTop 36-in-1 and 7-in-1 grey; Technigame Super 4-in-1 Sports (VT02) black.
+  4. The VT09 sheet: one dump grey, two very dark; check again.
+  5. Lexibook Power Console stuck on its fade (RAM `$52` never set); most Orb Gaming and
+     dreamGEAR VT32 dumps a flat colour.
+  6. VT369 `$2049` vertical and small LCD modes: rotate the Cyber Arcade Pocket's portrait screen.
+- [ ] 10e, checks owed: *Mega Man Remastered* 4.6 (lot 6 note); the 28 bench images that are not
+      ok under both headers, one by one (not regressions, never reviewed).
+- [ ] 10f, sound and missing parts:
+  1. VT32 PCM/ADPCM channels (`$4012`, `$4032-$4039`): NRS has none, MAME is the only reading.
+  2. VT32 CHR-RAM mode (`$411D` D2), sprite 0 hit in 8 bpp, the MMC1 mode's write filter.
+  3. VT369: sound timer IRQ, the A12 counter on enhanced fetches, 426.3's LCD controller, the
+     16-bit DAC and its low-pass filter (today the `OneBus` 7-bit DAC).
+  4. 531 (Little-Kim PC-95) keyboard; its LPC chip is a stub in NRS too.
+  5. Dendy pads: NRS returns 0 after the 8 buttons there too (not followed, lead noted).
+  6. 496: a host mouse to the board, the pad read live on `$4016`.
+  7. NS17's approximations (495 and 468 latches on the address, 800's scanline detection, the
+     LPC-10/ADPCM/MSM6585 levels): only with a real dump to check against.
+- [ ] 10g, plug-through devices NRS has and this build lacks (to evaluate, then build what has
+      dumps and a use): Game Doctor, Mini Doctor, Super Game Doctor, Turbo Game Doctor, Game Master
+      (with its Game Doctor, mappers and Master Link parts), Magic Card, Super Magic Card (with its
+      transfer), Pro Action Replay, Souseki Fammy; the Game Genie and the Study Box are already
+      in this build (check against NRS's versions).
+- [ ] 10h, owner decisions: VT1682 (another console, MAME only, a lot of its own); modems (none
+      built, none in the plan).
+- Impossible as things stand: Bung MFC (761, no dump), 762 and 3927 (bad dumps), Go Retro!
+  Portable's 408 (serial ROM not dumped, grey in NRS), three VT369 dumps broken in NRS too.
