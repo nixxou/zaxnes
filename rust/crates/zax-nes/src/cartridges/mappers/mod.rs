@@ -48,6 +48,8 @@ mod daou306;
 mod decode_boards;
 #[cfg(feature = "board-nrs-latch")]
 mod nrs_latch;
+#[cfg(feature = "board-nrs-mmc1")]
+mod nrs_mmc1;
 #[cfg(feature = "board-nrs-mmc3")]
 mod nrs_mmc3;
 #[cfg(feature = "board-nrs-vrc24")]
@@ -271,6 +273,8 @@ pub use decode_boards::DecodeBoard;
 pub use nrs_latch::NrsLatch;
 #[cfg(feature = "board-nrs-mmc3")]
 pub use nrs_mmc3::NrsMmc3;
+#[cfg(feature = "board-nrs-mmc1")]
+pub use nrs_mmc1::NrsMmc1;
 #[cfg(feature = "board-nrs-vrc24")]
 pub use nrs_vrc24::NrsVrc24;
 pub use discrete::{

@@ -163,6 +163,8 @@ use super::mappers::{Mmc3P, Mmc3PKind};
 use super::mappers::NrsMmc3;
 #[cfg(feature = "board-nrs-vrc24")]
 use super::mappers::NrsVrc24;
+#[cfg(feature = "board-nrs-mmc1")]
+use super::mappers::NrsMmc1;
 #[cfg(feature = "board-multi-p")]
 use super::mappers::{MultiP, MultiPKind};
 #[cfg(feature = "board-taito-x1")]
@@ -1024,6 +1026,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     459,
     #[cfg(feature = "board-460")]
     460,
+    #[cfg(feature = "board-461")]
+    461,
     #[cfg(feature = "board-462")]
     462,
     #[cfg(feature = "board-464")]
@@ -1078,6 +1082,10 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     493,
     #[cfg(feature = "board-494")]
     494,
+    #[cfg(feature = "board-498")]
+    498,
+    #[cfg(feature = "board-499")]
+    499,
     #[cfg(feature = "board-500")]
     500,
     #[cfg(feature = "board-501")]
@@ -1164,6 +1172,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     543,
     #[cfg(feature = "board-545")]
     545,
+    #[cfg(feature = "board-546")]
+    546,
     #[cfg(feature = "board-547")]
     547,
     #[cfg(feature = "board-550")]
@@ -1284,6 +1294,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     619,
     #[cfg(feature = "board-620")]
     620,
+    #[cfg(feature = "board-621")]
+    621,
     #[cfg(feature = "board-622")]
     622,
     #[cfg(feature = "board-623")]
@@ -3279,6 +3291,16 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         571 => Board::IrqBoard(IrqBoard::NrsVrc24(Box::new(NrsVrc24::new(memory, mapper)))),
         #[cfg(feature = "board-617")]
         617 => Board::IrqBoard(IrqBoard::NrsVrc24(Box::new(NrsVrc24::new(memory, mapper)))),
+        #[cfg(feature = "board-461")]
+        461 => Board::DecodeBoard(DecodeBoard::NrsMmc1(NrsMmc1::new(memory, mapper))),
+        #[cfg(feature = "board-498")]
+        498 => Board::DecodeBoard(DecodeBoard::NrsMmc1(NrsMmc1::new(memory, mapper))),
+        #[cfg(feature = "board-499")]
+        499 => Board::DecodeBoard(DecodeBoard::NrsMmc1(NrsMmc1::new(memory, mapper))),
+        #[cfg(feature = "board-546")]
+        546 => Board::DecodeBoard(DecodeBoard::NrsMmc1(NrsMmc1::new(memory, mapper))),
+        #[cfg(feature = "board-621")]
+        621 => Board::DecodeBoard(DecodeBoard::NrsMmc1(NrsMmc1::new(memory, mapper))),
         #[cfg(feature = "board-57")]
         57 => Board::DecodeBoard(DecodeBoard::LatchMulti(LatchMulti::new(
             memory,
