@@ -641,7 +641,8 @@ impl UnRom512 {
             // Q-117, MR-30-4 and MR-BUS-1 are interlocked: a board whose ROM goes on driving the
             // data bus during a write cannot run the command sequences at all, and it is exactly
             // the boards that can which move their latch up to $C000.
-            latch_base: if super::super::registry::has_bus_conflicts(memory.rom().mapper(), header) {
+            latch_base: if super::super::registry::has_bus_conflicts(memory.rom().mapper(), header)
+            {
                 0x8000
             } else {
                 0xC000
