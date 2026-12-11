@@ -220,8 +220,15 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
   5. Older releases (headers written from a database before 2021-12-25) are not covered; other
      emulators' bundled copies may hold them (puNES, FCEUX, Mesen): look locally first, download
      only with the owner's go.
-- [ ] 10b, Bit-79 (NRS `plugThruDevice_Bit79.cpp`, 208 lines; keyboard and tapes already in the
-      app, the machine itself missing; `systems/bit79`).
+- [x] 10b, Bit-79 (da434805 core, 50f73009 app), after NRS `plugThruDevice_Bit79.cpp`: the
+      BIOS (`BIT79.BIN`, CRC 37568BAF, opened directly or from `systems/bit79/bios`, packaged as a
+      NES 2.0 image the registry knows by its code), 8 KiB of RAM over `$0000-$1FFF`, the
+      `$3000-$3FFF` ports in place of the PPU mirrors, the printer (busy on `$4017` D2, output
+      appended to `systems/bit79/printer.txt`), `$3800`'s arrangement and hand-over; all of it on
+      its own path (`Bit79Kind`, chosen per frame like the UM6578's), nothing on any other. The
+      keyboard and tape of lot KEYBOARDS plugged with the machine. Checked with the owner's
+      BIOS: the menu, "1" into BASIC, `PRINT 7` answers 7. Not built: a cartridge behind the
+      machine (menu item 2 runs an empty slot); NRS loads the game under the device.
 - [ ] 10c, Dr. PC Jr. (NRS `plugThruDevice_DoctorPCJr.cpp`, 661 lines; BIOS v1.5 and disks in the
       collection, the DOS disk is a `.DDI` image to read).
 - [ ] 10d, VT fixes:
