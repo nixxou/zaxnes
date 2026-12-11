@@ -23,6 +23,7 @@ const PS2_CLOCKS: u32 = 70;
 
 /// The mouse and its wire.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(clippy::struct_excessive_bools)] // The wire's lines, one bool each.
 pub struct Ps2Mouse {
     host_clock: bool,
     host_data: bool,
@@ -106,6 +107,7 @@ impl Ps2Mouse {
     }
 
     /// `PS2DevicePort::cpuCycle`.
+    #[allow(clippy::match_same_arms)] // The states read as the reference's.
     fn wire_cycle(&mut self) {
         if self.cycles != 0 && self.device_clock == self.clock() {
             self.cycles -= 1;
