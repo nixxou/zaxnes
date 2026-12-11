@@ -978,18 +978,48 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     452,
     #[cfg(feature = "board-453")]
     453,
+    #[cfg(feature = "board-454")]
+    454,
     #[cfg(feature = "board-455")]
     455,
     #[cfg(feature = "board-456")]
     456,
     #[cfg(feature = "board-457")]
     457,
+    #[cfg(feature = "board-459")]
+    459,
+    #[cfg(feature = "board-462")]
+    462,
+    #[cfg(feature = "board-464")]
+    464,
+    #[cfg(feature = "board-465")]
+    465,
+    #[cfg(feature = "board-466")]
+    466,
+    #[cfg(feature = "board-470")]
+    470,
     #[cfg(feature = "board-471")]
     471,
+    #[cfg(feature = "board-477")]
+    477,
     #[cfg(feature = "board-481")]
     481,
+    #[cfg(feature = "board-482")]
+    482,
+    #[cfg(feature = "board-485")]
+    485,
     #[cfg(feature = "board-487")]
     487,
+    #[cfg(feature = "board-488")]
+    488,
+    #[cfg(feature = "board-489")]
+    489,
+    #[cfg(feature = "board-491")]
+    491,
+    #[cfg(feature = "board-492")]
+    492,
+    #[cfg(feature = "board-493")]
+    493,
     #[cfg(feature = "board-512")]
     512,
     #[cfg(feature = "board-513")]
@@ -2847,6 +2877,36 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         449 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
         #[cfg(feature = "board-453")]
         453 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-454")]
+        454 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-459")]
+        459 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-462")]
+        462 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-464")]
+        464 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-465")]
+        465 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-466")]
+        466 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-470")]
+        470 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-477")]
+        477 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-482")]
+        482 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-485")]
+        485 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-488")]
+        488 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-489")]
+        489 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-491")]
+        491 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-492")]
+        492 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-493")]
+        493 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
         #[cfg(feature = "board-57")]
         57 => Board::DecodeBoard(DecodeBoard::LatchMulti(LatchMulti::new(
             memory,
