@@ -1936,6 +1936,13 @@ impl Mapper for IrqP {
 
     /// `memmap_prgrom_*(0, MMCPU(0x5000/0x6000), …)`: ROM where the work RAM would be.
     fn prg_ram_enabled(&self) -> bool {
+        // NES20DB step 7d: NintendulatorNRS `h_OneBus.cpp` `syncPRG` maps the work RAM at
+        // `$6000` whenever the image declares one (the VT369 Oplayer and Renshun consoles copy
+        // their nametables from it by DMA), except while the VT369's `$411C` D6 puts ROM there.
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if let Some(chip) = &self.one_bus {
+            return chip.rom_bank_6000().is_none();
+        }
         matches!(
             self.kind,
             IrqPKind::M417 | IrqPKind::M558 | IrqPKind::M561 | IrqPKind::M562 | IrqPKind::M20
