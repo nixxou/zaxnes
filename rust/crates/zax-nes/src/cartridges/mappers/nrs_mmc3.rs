@@ -69,6 +69,9 @@ pub struct NrsMmc3 {
     /// `mapper613.cpp`'s other chip, an MMC1A that runs while `reg[0]` D0 is clear.
     #[cfg(feature = "board-613")]
     mmc1: Option<Box<NrsMmc1>>,
+    /// `mapper594.cpp`'s MSM6585 and its FIFO at `$5000-$5FFF`.
+    #[cfg(feature = "board-594")]
+    adpcm: Option<Box<super::msm6585::Msm6585>>,
 }
 
 impl NrsMmc3 {
@@ -100,6 +103,8 @@ impl NrsMmc3 {
             vrc: (mapper == 445).then(|| Box::new(NrsVrc24::new(memory, mapper))),
             #[cfg(feature = "board-613")]
             mmc1: (mapper == 613).then(|| Box::new(NrsMmc1::new(memory, mapper))),
+            #[cfg(feature = "board-594")]
+            adpcm: (mapper == 594).then(Box::default),
         };
         board.power_on_registers(true);
         #[cfg(feature = "board-445")]
@@ -289,6 +294,23 @@ impl NrsMmc3 {
         let r = self.reg.map(i32::from);
         let sub = self.sub;
         match self.mapper {
+            // `mapper594.cpp` (Rinco FSG2): `$B000` D6-D7 the outer 512/768 KiB of PRG and CHR,
+            // `$9000` the ROM bank at `$6000`; the chip's CHR banks 4-7 add `$100`.
+            594 => {
+                let outer = r[2] & 0xC0;
+                let prg_or = (if outer & 0x40 != 0 { 0x0C0 } else { 0 })
+                    | (if outer & 0x80 != 0 { 0x100 } else { 0 });
+                let chr_or = (if outer & 0x40 != 0 { 0x200 } else { 0 })
+                    | (if outer & 0x80 != 0 { 0x300 } else { 0 });
+                let chr_and = if outer != 0 { 0x0FF } else { 0x1FF };
+                self.rom_6000 = Some(r[0] | prg_or);
+                self.sync_prg(0x3F, prg_or & !0x3F);
+                for slot in 0..8 {
+                    let bank =
+                        self.mmc3_chr(slot) | ((i32::try_from(slot).unwrap_or(0) << 6) & 0x100);
+                    self.chr[slot] = (bank & chr_and) | (chr_or & !chr_and);
+                }
+            }
             // `mapper321.cpp`.
             321 => {
                 if r[0] & 0x08 != 0 {
@@ -1179,6 +1201,13 @@ impl NrsMmc3 {
             531 if address == 0x4C00 || address == 0x4C01 => {
                 self.reg[usize::from(address & 3)] = v & 0xE0;
             }
+            // `mapper594.cpp` `writeFIFO`.
+            #[cfg(feature = "board-594")]
+            594 if (0x5000..=0x5FFF).contains(&address) => {
+                if let Some(adpcm) = self.adpcm.as_deref_mut() {
+                    adpcm.write(address, value);
+                }
+            }
             // `mapper484.cpp`: `$5000-$5FFF` until bit 7 locks it.
             484 if (0x5000..=0x5FFF).contains(&address) => {
                 if self.reg[0] & 0x80 == 0 {
@@ -1193,6 +1222,11 @@ impl NrsMmc3 {
     /// A write to `$8000-$FFFF` a kind takes away from the chip. Returns whether it did.
     fn write_rom_window(&mut self, address: u16, value: u8) -> bool {
         match self.mapper {
+            // `mapper594.cpp` `writeReg`: `$9000-$9FFF` and `$B000-$BFFF`, A0 and A13.
+            594 if matches!(address & 0xF000, 0x9000 | 0xB000) => {
+                let index = usize::from((address >> 12) & 2) | usize::from(address & 1);
+                self.reg[index] = u16::from(value);
+            }
             // `mapper467.cpp`: `$9000`, `$B000`, `$D000`, `$F000` are the board's.
             467 if address & 0x1000 != 0 => self.reg[0] = u16::from(value),
             // `mapper473.cpp`: its loop only ever installs the `$8000-$8FFF` handler, which
@@ -1294,6 +1328,10 @@ impl Mapper for NrsMmc3 {
         if let Some(mmc1) = self.mmc1.as_deref() {
             mmc1.save_registers(writer);
         }
+        #[cfg(feature = "board-594")]
+        if let Some(adpcm) = self.adpcm.as_deref() {
+            adpcm.save(writer);
+        }
     }
 
     fn load_registers(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
@@ -1312,6 +1350,10 @@ impl Mapper for NrsMmc3 {
         if let Some(mmc1) = self.mmc1.as_deref_mut() {
             mmc1.load_registers(reader)?;
         }
+        #[cfg(feature = "board-594")]
+        if let Some(adpcm) = self.adpcm.as_deref_mut() {
+            adpcm.load(reader)?;
+        }
         self.refresh();
         Ok(())
     }
@@ -1327,6 +1369,10 @@ impl Mapper for NrsMmc3 {
         #[cfg(feature = "board-613")]
         if let Some(mmc1) = self.mmc1.as_deref_mut() {
             mmc1.reset(memory);
+        }
+        #[cfg(feature = "board-594")]
+        if let Some(adpcm) = self.adpcm.as_deref_mut() {
+            adpcm.reset();
         }
         #[cfg(feature = "board-445")]
         if self.mapper == 445 {
@@ -1371,7 +1417,17 @@ impl Mapper for NrsMmc3 {
                 vrc.on_cpu_cycle(memory);
             }
         }
+        #[cfg(feature = "board-594")]
+        if let Some(adpcm) = self.adpcm.as_deref_mut() {
+            adpcm.run();
+        }
         let _ = memory;
+    }
+
+    /// `mapper594.cpp` `mapperSound`.
+    #[cfg(feature = "board-594")]
+    fn expansion_audio_output(&self) -> Option<i32> {
+        self.adpcm.as_deref().map(super::msm6585::Msm6585::output)
     }
 
     /// `MMC3Type::AX5202P`: the work RAM is always on.
@@ -1479,6 +1535,11 @@ impl Mapper for NrsMmc3 {
             // connected here, FIDELITY-LEADS NS17) and the LPC chip's status.
             531 if address == 0x4906 => Some(Some(0xFF)),
             531 if address == 0x4C03 => Some(Some(0)),
+            // `mapper594.cpp` `readFIFO`.
+            #[cfg(feature = "board-594")]
+            594 if (0x5000..=0x5FFF).contains(&address) => {
+                Some(self.adpcm.as_deref().map(super::msm6585::Msm6585::status))
+            }
             _ => None,
         }
     }

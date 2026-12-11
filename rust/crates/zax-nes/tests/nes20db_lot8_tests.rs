@@ -1717,3 +1717,22 @@ fn nes20db_469_fds_mode_and_disk_reads() {
     let cartridge = core.cartridge_mut().unwrap();
     assert_eq!(Some(28), cartridge.try_cpu_read(0x5103));
 }
+
+/// `mapper594.cpp` (Rinco FSG2): `$9000` the ROM bank at `$6000`, `$B000` D6 the outer bank,
+/// `$5000` the MSM6585's FIFO (D6 of a read set until it is half full).
+#[cfg(feature = "board-594")]
+#[test]
+fn nes20db_594_rom_at_6000_outer_bank_and_fifo() {
+    let mut core = MapperRom::new(594).prg(256).chr(256).load();
+    core.mapper_write(0x9000, 5);
+    assert_eq!(5, core.read_memory(0x6000));
+    core.mapper_write(0xB000, 0x40);
+    assert_eq!(0xC5, core.read_memory(0x6000));
+    assert_eq!([0xC0, 0xC1, 0xFE, 0xFF], core.prg_windows());
+    let cartridge = core.cartridge_mut().unwrap();
+    assert_eq!(Some(0x40), cartridge.try_cpu_read(0x5000));
+    for _ in 0..512 {
+        cartridge.cpu_write(0x5000, 0x77);
+    }
+    assert_eq!(Some(0x00), cartridge.try_cpu_read(0x5000));
+}

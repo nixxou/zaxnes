@@ -658,8 +658,9 @@ const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
             | 535
             | 469
             | 548
-            // NES20DB step 8: 445's VRC4 counter (`NrsMmc3`).
+            // NES20DB step 8: 445's VRC4 counter and 594's ADPCM chip (`NrsMmc3`).
             | 445
+            | 594
             | 448
             | 520
             | 565
@@ -1200,6 +1201,7 @@ const fn nrs_mmc3_board(mapper: i32) -> bool {
             | 484
             | 490
             | 445
+            | 594
             | 503
             | 613
             | 504
@@ -2784,7 +2786,7 @@ mod tests {
             321, 364, 367, 373, 376, 383, 391, 392, 430, 441, 443, 444, 458, 460, 467, 472, 473,
             // 613 is in the lists but absent here: it powers on in its MMC1 mode.
             445, 474, 475, 478, 479, 480, 484, 490, 503, 504, 505, 506, 507, 508, 509, 510, 511, 531,
-            537, 545, 566, 567, 568, 569, 572, 578, 593, 596, 597, 616, 618, 620,
+            537, 545, 566, 567, 568, 569, 572, 578, 593, 594, 596, 597, 616, 618, 620,
             // NES20DB step 8: the NintendulatorNRS VRC boards 520 (the CHR window fetched) and
             // 563 (an A12 counter), `NrsVrc24`.
             520, 563,
@@ -2926,6 +2928,10 @@ mod tests {
         // MAPPERS-P: mapper 562's, the same.
         if Cartridge::is_supported(562) {
             expected.extend_from_slice(&[562, 562]);
+        }
+        // NES20DB step 8: mapper 594's MSM6585 counts its sample clock from power-on.
+        if Cartridge::is_supported(594) {
+            expected.extend_from_slice(&[594, 594]);
         }
         // MAPPERS-N: mapper 682's jitter counter runs on every CPU cycle (`Rainbow.cpp`).
         if Cartridge::is_supported(682) {

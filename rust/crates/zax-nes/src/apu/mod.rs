@@ -1411,7 +1411,11 @@ impl Apu2A03 {
             Some(profile) => profile_mix(profile, levels),
         };
         self.mixer_output = mixer::clip(self.mixer_apu, 0);
-        self.level = mixer::to_float(self.mixer_output);
+        // The block's own `level` is kept, not `to_float(mixer_output)`: with expansion audio the
+        // saved level holds `M`, which the derivation above cannot see (it is pushed again before
+        // the next cycle), and saving at once must write the same bytes (REQ-CORE-092,
+        // FIDELITY-LEADS NS18). Without expansion audio the two are the same number, and
+        // `level_dirty` has the next cycle recompute it either way.
 
         self.resampler.load_state(reader)?;
 

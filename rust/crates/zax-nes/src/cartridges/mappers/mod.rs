@@ -52,6 +52,8 @@ mod nrs_latch;
 mod nrs_mmc1;
 #[cfg(feature = "board-nrs-mmc3")]
 mod nrs_mmc3;
+#[cfg(feature = "board-594")]
+mod msm6585;
 #[cfg(feature = "board-nrs-vrc24")]
 mod nrs_vrc24;
 #[cfg(feature = "board-nrs-simple")]
