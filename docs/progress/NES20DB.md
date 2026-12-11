@@ -151,8 +151,10 @@ to this plan, with the owner, is summarised in `docs/review/MAPPER-NUMBERING.md`
         frozen: their NMI handler outlasts an NTSC frame).
   - [x] 8i-b: the BBK computers (`bbk171.rs`, b99f1eca, d1fbf9d3): NintendulatorNRS `mapper171.cpp`
         on a 171 without CHR-ROM (the KS-7058 keeps its CHR-ROM board), its RAM, `$FFxx` registers,
-        CHR split by line and line-239 IRQ counted at the PPU's dot 256 (the bus hands the BBK
-        alone the PPU's position), the PPU-register copy into RAM, the LPC-10 BBK variant; the
+        CHR split by line and line-239 IRQ counted at the PPU's dot 256 (the board follows the
+        PPU from its own CPU cycles, set again from the PPU once a frame, d566d7ee: a first
+        per-cycle hand-off from the bus cost every game +0.3 to +0.4 % of core; now core +0.006
+        to +0.008 %, total -0.004 to +0.014 % against dev 9c3bdbfb), the PPU-register copy into RAM, the LPC-10 BBK variant; the
         floppy controller's DMA (`Fdc::with_dma`, the SB-2000 and Yuxing unchanged, their states
         too), the PS/2 mouse wired bit by bit on port 2 (`input/ps2_mouse.rs`) and the Subor
         keyboard plugged with it; the Systems window's BBK. The collection's floppy model 1 BIOS
