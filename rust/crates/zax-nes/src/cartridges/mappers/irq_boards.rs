@@ -46,6 +46,8 @@ use super::Mmc3Multicart;
 use super::Mmc3Outer;
 #[cfg(feature = "board-mmc3-p")]
 use super::Mmc3P;
+#[cfg(feature = "board-nrs-mmc3")]
+use super::NrsMmc3;
 #[cfg(feature = "board-mmc3-scramble")]
 use super::Mmc3Scramble;
 #[cfg(feature = "board-262")]
@@ -379,6 +381,9 @@ pub enum IrqBoard {
     /// Lot MAPPERS-P's MMC3 multicarts ([`Mmc3P`]), boxed for [`IrqBoard::Mmc3Clone`]'s reason.
     #[cfg(feature = "board-mmc3-p")]
     Mmc3P(Box<Mmc3P>),
+    /// Lot NES20DB step 8's NintendulatorNRS MMC3 multicarts ([`NrsMmc3`]).
+    #[cfg(feature = "board-nrs-mmc3")]
+    NrsMmc3(Box<NrsMmc3>),
     /// Mapper 253, the Waixing VRC4-like board with 2 KiB of CHR-RAM (lot MAPPERS-N).
     /// Mapper 252, the Waixing VRC4 clone with CHR-RAM chosen by mask/compare (lot MAPPERS-N).
     /// Mapper 168, RacerMate Challenge II (lot MAPPERS-N).
@@ -492,6 +497,8 @@ macro_rules! inner {
             IrqBoard::Mmc3Clone($b) => $body,
             #[cfg(feature = "board-mmc3-p")]
             IrqBoard::Mmc3P($b) => $body,
+            #[cfg(feature = "board-nrs-mmc3")]
+            IrqBoard::NrsMmc3($b) => $body,
             #[cfg(feature = "board-168")]
             IrqBoard::Racermate($b) => $body,
             #[cfg(feature = "board-303")]
@@ -596,6 +603,7 @@ impl Mapper for IrqBoard {
     /// [`IrqBoard::on_ppu_address_bus`] gives.
     #[cfg(any(
         feature = "board-mmc3-p",
+        feature = "board-nrs-mmc3",
         feature = "board-vrc-p",
         feature = "board-413",
         feature = "board-446"
@@ -641,6 +649,7 @@ impl Mapper for IrqBoard {
         feature = "board-268",
         feature = "board-mmc3-clones",
         feature = "board-mmc3-p",
+        feature = "board-nrs-mmc3",
         feature = "board-68",
         feature = "board-91",
         feature = "board-cony",
@@ -694,6 +703,7 @@ impl Mapper for IrqBoard {
         feature = "board-huang1",
         feature = "board-mmc3-clones",
         feature = "board-mmc3-p",
+        feature = "board-nrs-mmc3",
         feature = "board-176",
         feature = "board-284",
     ))]
@@ -712,6 +722,7 @@ impl Mapper for IrqBoard {
         feature = "board-268",
         feature = "board-mmc3-clones",
         feature = "board-mmc3-p",
+        feature = "board-nrs-mmc3",
         feature = "board-vrc-p",
         feature = "board-irq-p",
         feature = "board-chip-switch",
@@ -750,6 +761,7 @@ impl Mapper for IrqBoard {
         feature = "board-irq-p",
         feature = "board-chip-switch",
         feature = "board-mmc3-p",
+        feature = "board-nrs-mmc3",
         feature = "board-vrc-p",
         feature = "board-ffe"
     ))]
@@ -827,6 +839,7 @@ impl Mapper for IrqBoard {
         feature = "board-jy-asic",
         feature = "board-mmc3-clones",
         feature = "board-mmc3-p",
+        feature = "board-nrs-mmc3",
         feature = "board-irq-latch",
         feature = "board-176",
         feature = "board-irq-p",

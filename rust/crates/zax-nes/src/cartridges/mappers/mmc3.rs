@@ -733,7 +733,8 @@ impl<
     #[cfg(any(
         feature = "board-268",
         feature = "board-mmc3-clones",
-        feature = "board-mmc3-p"
+        feature = "board-mmc3-p",
+        feature = "board-nrs-mmc3"
     ))]
     pub(crate) const fn select(&self) -> u8 {
         self.select
@@ -749,6 +750,7 @@ impl<
         feature = "board-208",
         feature = "board-mmc3-clones",
         feature = "board-mmc3-p",
+        feature = "board-nrs-mmc3",
     ))]
     pub(crate) const fn bank_register(&self, index: usize) -> u8 {
         self.bank[index & 0x07]

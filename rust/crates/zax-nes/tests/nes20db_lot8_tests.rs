@@ -665,3 +665,114 @@ fn nes20db_628_modes() {
     core.mapper_write(0x8008, 0);
     assert_eq!([4, 5, 14, 15], core.prg_windows());
 }
+
+/// `mapper321.cpp`: `$6000` D3 a 32 KiB mode over the MMC3.
+#[cfg(feature = "board-321")]
+#[test]
+fn nes20db_321_nrom_mode() {
+    let mut core = MapperRom::new(321).prg(64).chr(256).load();
+    core.mapper_write(0x6000, 0x0C);
+    assert_eq!([16, 17, 18, 19], core.prg_windows());
+}
+
+/// `mapper364.cpp`: D5 halves the inner bank, D6 the outer PRG bank.
+#[cfg(feature = "board-364")]
+#[test]
+fn nes20db_364_outer_bank() {
+    let mut core = MapperRom::new(364).prg(64).chr(256).load();
+    core.mapper_write(0x6000, 0x60);
+    assert_eq!([32, 33, 46, 47], core.prg_windows());
+}
+
+/// `mapper367.cpp`: the register is the address's low byte.
+#[cfg(feature = "board-367")]
+#[test]
+fn nes20db_367_address_register() {
+    let mut core = MapperRom::new(367).prg(64).chr(256).load();
+    core.mapper_write(0x6012, 0);
+    assert_eq!([32, 33, 46, 47], core.prg_windows());
+}
+
+/// `mapper373.cpp`: four registers written in turn.
+#[cfg(feature = "board-373")]
+#[test]
+fn nes20db_373_four_registers() {
+    let mut core = MapperRom::new(373).prg(64).chr(256).load();
+    for value in [0x00, 0x10, 0x0F, 0x30] {
+        core.mapper_write(0x6000, value);
+    }
+    assert_eq!([16, 17, 30, 31], core.prg_windows());
+}
+
+/// `mapper376.cpp`: `$6000` D7 the NROM mode.
+#[cfg(feature = "board-376")]
+#[test]
+fn nes20db_376_nrom_mode() {
+    let mut core = MapperRom::new(376).prg(32).chr(256).load();
+    core.mapper_write(0x6000, 0x81);
+    assert_eq!([2, 3, 2, 3], core.prg_windows());
+}
+
+/// `mapper383.cpp`: a chip write with A8 set latches A17-A18 from A4-A5.
+#[cfg(feature = "board-383")]
+#[test]
+fn nes20db_383_latches_on_chip_writes() {
+    let mut core = MapperRom::new(383).prg(64).chr(256).load();
+    core.mapper_write(0xA110, 0);
+    assert_eq!([16, 17, 30, 31], core.prg_windows());
+}
+
+/// `mapper391.cpp`.
+#[cfg(feature = "board-391")]
+#[test]
+fn nes20db_391_outer_bank() {
+    let mut core = MapperRom::new(391).prg(64).chr(256).load();
+    core.mapper_write(0x6000, 0x09);
+    assert_eq!([16, 17, 30, 31], core.prg_windows());
+}
+
+/// `mapper392.cpp`: a 32 KiB menu until `$6000` D4 starts the MMC3 games.
+#[cfg(feature = "board-392")]
+#[test]
+fn nes20db_392_menu_then_games() {
+    let mut core = MapperRom::new(392).prg(256).chr(256).load();
+    assert_eq!([128, 129, 130, 131], core.prg_windows());
+    core.mapper_write(0x6000, 0x12);
+    assert_eq!([32, 33, 46, 47], core.prg_windows());
+}
+
+/// `mapper430.cpp`.
+#[cfg(feature = "board-430")]
+#[test]
+fn nes20db_430_outer_bank() {
+    let mut core = MapperRom::new(430).prg(64).chr(256).load();
+    core.mapper_write(0x6002, 0);
+    assert_eq!([32, 33, 46, 47], core.prg_windows());
+}
+
+/// `mapper441.cpp`.
+#[cfg(feature = "board-441")]
+#[test]
+fn nes20db_441_outer_bank() {
+    let mut core = MapperRom::new(441).prg(64).chr(256).load();
+    core.mapper_write(0x6000, 0x09);
+    assert_eq!([16, 17, 30, 31], core.prg_windows());
+}
+
+/// `mapper443.cpp`.
+#[cfg(feature = "board-443")]
+#[test]
+fn nes20db_443_outer_bank() {
+    let mut core = MapperRom::new(443).prg(64).chr(256).load();
+    core.mapper_write(0x6010, 0);
+    assert_eq!([16, 17, 30, 31], core.prg_windows());
+}
+
+/// `mapper444.cpp`.
+#[cfg(feature = "board-444")]
+#[test]
+fn nes20db_444_outer_bank() {
+    let mut core = MapperRom::new(444).prg(64).chr(256).load();
+    core.mapper_write(0x6001, 0);
+    assert_eq!([16, 17, 30, 31], core.prg_windows());
+}

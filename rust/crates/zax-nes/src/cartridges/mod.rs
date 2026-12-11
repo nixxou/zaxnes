@@ -969,7 +969,7 @@ const fn watches_ppu_reads(mapper: i32) -> bool {
             | 560
             // MAPPERS-P: 547 latches its QT byte on each tile fetch (`extcl_rd_nmt_547`).
             | 547
-    ) || mmc3_p_board(mapper)
+    ) || mmc3_p_board(mapper) || nrs_mmc3_board(mapper)
         || irq_p_a12_board(mapper)
 }
 
@@ -1117,13 +1117,19 @@ const fn watches_ppu_bus_without_read(mapper: i32) -> bool {
             | 333
             | 348
             | 366
-    ) || mmc3_p_board(mapper)
+    ) || mmc3_p_board(mapper) || nrs_mmc3_board(mapper)
         || irq_p_a12_board(mapper)
 }
 
 /// Lot MAPPERS-P's MMC3 multicarts (`mappers::Mmc3P`): each holds an `Mmc3`, so each is in both
 /// PPU-bus lists for mapper 4's reason. A function of its own, called by both, so that neither
 /// list outgrows `clippy::too_many_lines`; a number whose board is off is never created.
+/// Lot NES20DB step 8's NintendulatorNRS MMC3 multicarts (`mappers::NrsMmc3`), in both PPU-bus
+/// lists for the same reason as [`mmc3_p_board`].
+const fn nrs_mmc3_board(mapper: i32) -> bool {
+    matches!(mapper, 321 | 364 | 367 | 373 | 376 | 383 | 391 | 392 | 430 | 441 | 443 | 444)
+}
+
 const fn mmc3_p_board(mapper: i32) -> bool {
     matches!(
         mapper,
@@ -2674,6 +2680,8 @@ mod tests {
             248, 536, 422, 534, 370, 344, 432, 356, 269, 353, 100, 555,
             // NES20DB step 8: 523 runs the FK23C.
             523,
+            // NES20DB step 8: the NintendulatorNRS MMC3 multicarts (`NrsMmc3`).
+            321, 364, 367, 373, 376, 383, 391, 392, 430, 441, 443, 444,
             // MAPPERS-P: 471 (an IRQ on every A12 rise), 442 (the 1 bpp latch of PPU A0/A9 on
             // A13's rise), 359 and 540 (A12 IRQ) in `IrqP`; 362 and 398 (the fetched CHR window)
             // in `VrcP`.

@@ -48,6 +48,8 @@ mod daou306;
 mod decode_boards;
 #[cfg(feature = "board-nrs-latch")]
 mod nrs_latch;
+#[cfg(feature = "board-nrs-mmc3")]
+mod nrs_mmc3;
 mod discrete;
 #[cfg(feature = "board-284")]
 mod drip;
@@ -265,6 +267,8 @@ pub use daou306::Daou306;
 pub use decode_boards::DecodeBoard;
 #[cfg(feature = "board-nrs-latch")]
 pub use nrs_latch::NrsLatch;
+#[cfg(feature = "board-nrs-mmc3")]
+pub use nrs_mmc3::NrsMmc3;
 pub use discrete::{
     AxRom, CnRom, Codemasters, ColorDreams, CpRom, GxRom, Mapper078, UnRom512, UxRom,
 };

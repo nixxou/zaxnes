@@ -226,6 +226,18 @@ default = [
     "board-270",
     "board-407",
     "board-408",
+    "board-321",
+    "board-364",
+    "board-367",
+    "board-373",
+    "board-376",
+    "board-383",
+    "board-391",
+    "board-392",
+    "board-430",
+    "board-441",
+    "board-443",
+    "board-444",
     "board-591",
     "board-592",
     "board-599",
@@ -468,6 +480,7 @@ default = [
 board-mmc3-clones = []
 # MAPPERS-P umbrella: the MMC3 multicarts of `mmc3_p.rs`.
 board-mmc3-p = []
+board-nrs-mmc3 = []
 board-451 = ["board-mmc3-p"]
 board-406 = ["board-mmc3-p"]
 board-512 = ["board-mmc3-p"]
@@ -509,6 +522,18 @@ board-427 = ["board-256"]
 board-270 = ["board-256"]
 board-407 = ["board-256"]
 board-408 = ["board-256"]
+board-321 = ["board-nrs-mmc3"]
+board-364 = ["board-nrs-mmc3"]
+board-367 = ["board-nrs-mmc3"]
+board-373 = ["board-nrs-mmc3"]
+board-376 = ["board-nrs-mmc3"]
+board-383 = ["board-nrs-mmc3"]
+board-391 = ["board-nrs-mmc3"]
+board-392 = ["board-nrs-mmc3"]
+board-430 = ["board-nrs-mmc3"]
+board-441 = ["board-nrs-mmc3"]
+board-443 = ["board-nrs-mmc3"]
+board-444 = ["board-nrs-mmc3"]
 board-591 = ["board-nrs-latch"]
 board-592 = ["board-nrs-latch"]
 board-599 = ["board-nrs-latch"]
