@@ -384,6 +384,8 @@ impl NrsSimple {
                 self.reg[16..20].copy_from_slice(&[0xFC, 0xFD, 0xFE, 0xFF]);
             }
             582 => self.reg[..4].fill(0xFF),
+            // `mapper365.cpp`: `prg[i] = i | 0xFC`.
+            365 => self.reg[..4].copy_from_slice(&[0xFC, 0xFD, 0xFE, 0xFF]),
             // `mapper257-Small.h`: `Mode = 0x0E`.
             257 if self.unshuffled.is_none() => self.reg[0] = 0x0E,
             605 => self.reg[1] = 1,
@@ -576,6 +578,17 @@ impl NrsSimple {
                 self.banks.map_chr_8k(0);
                 self.mirroring = Some(NametableMirroring::Horizontal);
             }
+            // `mapper365.cpp` (Asder PC-95): four 8 KiB banks (the last's D0 forced) and eight
+            // 1 KiB CHR-RAM pages.
+            365 => {
+                self.reg[3] |= 1;
+                for slot in 0..4 {
+                    self.banks.map_prg_8k(slot, i32::from(self.reg[slot]));
+                }
+                for slot in 0..8 {
+                    self.banks.map_chr_1k(slot, i32::from(self.reg[4 + slot]));
+                }
+            }
             // `mapper371.cpp` (Spanish PEC-586): `$5000` D0-D3 the 16 KiB bank, `$5100` D0 its
             // D4 (and the tape), `$5000` D4-D6 = 5 a 512 KiB mode mirroring it, `$5100` D1 the
             // mirroring; the 1 bpp mode (`$5000` D7) is in `ppu_peek`.
@@ -749,6 +762,9 @@ impl NrsSimple {
         let low = address.to_le_bytes()[0];
         let bank = address >> 12;
         match self.mapper {
+            // `mapper365.cpp`: `$8000-$9FFF` the PRG banks (A0-A1), `$A000-$BFFF` the CHR (A0-A2).
+            365 if address < 0xA000 => self.reg[usize::from(address & 3)] = value,
+            365 if address < 0xC000 => self.reg[4 + usize::from(address & 7)] = value,
             // `mapper127.cpp` `Write`: A0-A1, A4-A6.
             127 => match address & 0x73 {
                 0x00..=0x02 => self.reg[usize::from(address & 3)] = value & 0x0F,
@@ -849,6 +865,9 @@ impl NrsSimple {
                 4 => self.reg[2] = value,
                 _ => {}
             },
+            // `mapper365.cpp` `writeKeyboard`: `$4904` the row (`$4905` ignored).
+            365 if address == 0x4904 => self.reg[12] = value,
+            365 if address == 0x4905 => {}
             // `mapper371.cpp` `writeReg`: `$5000` and `$5100` (`$5200` the printer's data).
             371 if (0x5000..=0x50FF).contains(&address) => {
                 self.reg[0] = (self.reg[0] & 0x10) | (value & 0x0F);
@@ -1104,6 +1123,11 @@ impl NrsSimple {
 
 impl Mapper for NrsSimple {
     banked!();
+
+    #[cfg(feature = "board-365")]
+    fn keyboard_row(&self) -> Option<u8> {
+        (self.mapper == 365).then_some(self.reg[12])
+    }
 
     fn mapper_number(&self) -> i32 {
         i32::from(self.mapper)

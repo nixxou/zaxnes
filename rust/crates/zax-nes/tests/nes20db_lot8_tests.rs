@@ -1885,3 +1885,20 @@ fn nes20db_257_large_board_bank_and_protection() {
     let cartridge = core.cartridge_mut().unwrap();
     assert_eq!(Some(9), cartridge.try_cpu_read(0x5500));
 }
+
+/// `mapper365.cpp` (Asder PC-95): `$8000-$8003` four 8 KiB banks (power-on `$FC-$FF`, the last
+/// with D0 forced), `$A000-$A007` eight 1 KiB CHR-RAM pages.
+#[cfg(feature = "board-365")]
+#[test]
+fn nes20db_365_banks() {
+    let mut core = MapperRom::new(365).prg(32).chr(0).load();
+    assert_eq!([28, 29, 30, 31], core.prg_windows());
+    core.mapper_write(0x8000, 3);
+    core.mapper_write(0x8003, 4);
+    assert_eq!([3, 29, 30, 5], core.prg_windows());
+    core.mapper_write(0xA001, 2);
+    let cartridge = core.cartridge_mut().unwrap();
+    cartridge.ppu_write(0x0400, 0x77);
+    cartridge.cpu_write(0xA002, 2);
+    assert_eq!(0x77, cartridge.ppu_peek(0x0800, ChrFetch::Background));
+}

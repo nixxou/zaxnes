@@ -1532,6 +1532,25 @@ impl NesBus {
                 return value;
             }
         }
+        // NES20DB step 8: mapper 365's `$4906` (`mapper365.cpp` `readKeyboard`): the Family BASIC
+        // keyboard reset through `$4016`, then clocked through the rows up to `$4904`'s, the last
+        // one's two nibbles from `$4017` D1-D4.
+        #[cfg(feature = "board-365")]
+        if address == 0x4906 {
+            if let Some(row) = self.cartridge.as_ref().and_then(Cartridge::keyboard_row) {
+                let open = self.external_bus();
+                let cycle = self.cycles;
+                self.input.write(0x05, cycle);
+                let mut result = open;
+                for _ in 0..=row {
+                    self.input.write(0x04, cycle);
+                    result = (self.read_input_port_as::<K>(1, open) >> 1) & 0x0F;
+                    self.input.write(0x06, cycle);
+                    result |= (self.read_input_port_as::<K>(1, open) << 3) & 0xF0;
+                }
+                return result;
+            }
+        }
         // NES20DB step 8: the tape input of mappers 257 and 371, D2 of a `$5xxx` read
         // (`readReg`), the other bits the open bus.
         #[cfg(any(feature = "board-257", feature = "board-371"))]

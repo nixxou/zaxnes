@@ -792,6 +792,11 @@ impl Mapper for Board {
         dispatch!(self, b => b.on_cpu_cycle(memory));
     }
 
+    #[cfg(feature = "board-365")]
+    fn keyboard_row(&self) -> Option<u8> {
+        dispatch!(self, b => b.keyboard_row())
+    }
+
     fn set_input_word(&mut self, word: u16) {
         dispatch!(self, b => b.set_input_word(word));
     }

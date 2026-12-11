@@ -1177,6 +1177,11 @@ impl Mapper for IrqBoard {
         inner!(self, b => b.on_cpu_cycle(memory));
     }
 
+    #[cfg(feature = "board-365")]
+    fn keyboard_row(&self) -> Option<u8> {
+        inner!(self, b => b.keyboard_row())
+    }
+
     /// Once a frame: the UM6578's Bandai pad (lot UM6578).
     fn set_input_word(&mut self, word: u16) {
         inner!(self, b => b.set_input_word(word));

@@ -873,6 +873,13 @@ pub trait Mapper {
     /// board with an input device of its own: mapper 188's microphone buttons (lot MAPPERS-N).
     fn set_input_word(&mut self, _word: u16) {}
 
+    /// Mapper 365's keyboard row (`$4904`), the number of rows a `$4906` read clocks the Family
+    /// BASIC keyboard past; `None` on every other board (NES20DB lot 8).
+    #[cfg(feature = "board-365")]
+    fn keyboard_row(&self) -> Option<u8> {
+        None
+    }
+
     /// Whether the player's microphone hears something this frame (the Famicom's, given by the
     /// host), once at the start of each frame, for a board with a microphone of its own:
     /// mapper 188's.
