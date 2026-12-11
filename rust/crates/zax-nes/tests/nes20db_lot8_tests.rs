@@ -1756,3 +1756,30 @@ fn nes20db_542_ciram_page_in_the_pattern_table() {
     cartridge.cpu_write(0xE800, 0);
     assert_eq!(rom, cartridge.ppu_peek(0x0C00, ChrFetch::Background));
 }
+
+/// `mapper544.cpp` (FS306): pages `$28-$2B` are CHR-RAM at power-on (mask `$FC`, compare `$28`),
+/// the others CHR-ROM; `$9C04-$9C07` give each nametable a page, `$9C00` the `$C000` bank.
+#[cfg(feature = "board-544")]
+#[test]
+fn nes20db_544_chr_ram_pages_nametables_and_c000() {
+    let mut core = MapperRom::new(544).prg(32).chr(256).load();
+    // CHR register 0 (`$B000` low, `$B400` high nibble) = `$28`.
+    core.mapper_write(0xB000, 0x08);
+    core.mapper_write(0xB400, 0x02);
+    let cartridge = core.cartridge_mut().unwrap();
+    cartridge.ppu_write(0x0010, 0x5A);
+    assert_eq!(0x5A, cartridge.ppu_peek(0x0010, ChrFetch::Background));
+    // Register 1 (`$B800`/`$BC00`) = 5, ROM: the write is lost.
+    cartridge.cpu_write(0xB800, 0x05);
+    cartridge.ppu_write(0x0410, 0x5A);
+    assert_eq!(5, cartridge.ppu_peek(0x0400, ChrFetch::Background));
+    cartridge.cpu_write(0x9C00, 3);
+    for (address, page) in [(0x9C04, 0), (0x9C05, 1), (0x9C06, 0), (0x9C07, 1)] {
+        cartridge.cpu_write(address, page);
+    }
+    assert_eq!(
+        [0, 1, 0, 1],
+        [0, 1, 2, 3].map(|table| cartridge.nametable_page(table))
+    );
+    assert_eq!([3], [core.prg_windows()[2]]);
+}

@@ -1208,6 +1208,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     542,
     #[cfg(feature = "board-543")]
     543,
+    #[cfg(feature = "board-544")]
+    544,
     #[cfg(feature = "board-545")]
     545,
     #[cfg(feature = "board-546")]
@@ -2001,6 +2003,13 @@ pub(crate) fn board_memory_sizes(mapper: i32, header: &InesHeader) -> BoardMemor
         // (NintendulatorNRS `mapper595.cpp`).
         // NES20DB step 8: mapper 469 (BlazePro FDS), the RAM adapter's 32 KiB over `$6000-$DFFF`
         // and 8 KiB of CHR-RAM (NintendulatorNRS `mapper469.cpp`).
+        // NES20DB step 8: mapper 544 (FS306) has CHR-ROM and CHR-RAM side by side, the RAM
+        // 8 KiB unless NES 2.0 declares more (NintendulatorNRS `mapper544.cpp`).
+        #[cfg(feature = "board-544")]
+        544 => BoardMemorySizes {
+            chr_ram: Some(header.chr_ram_size.max(0x2000)),
+            ..BoardMemorySizes::default()
+        },
         #[cfg(feature = "board-469")]
         469 => BoardMemorySizes {
             prg_ram: Some(0x8000),
@@ -3451,6 +3460,8 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         594 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
         #[cfg(feature = "board-542")]
         542 => Board::IrqBoard(IrqBoard::NrsVrc24(Box::new(NrsVrc24::new(memory, mapper)))),
+        #[cfg(feature = "board-544")]
+        544 => Board::IrqBoard(IrqBoard::NrsVrc24(Box::new(NrsVrc24::new(memory, mapper)))),
         #[cfg(feature = "board-57")]
         57 => Board::DecodeBoard(DecodeBoard::LatchMulti(LatchMulti::new(
             memory,

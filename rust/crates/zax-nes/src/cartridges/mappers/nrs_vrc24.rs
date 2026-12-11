@@ -36,6 +36,35 @@ struct OwnIrq {
     prev_address: u16,
 }
 
+/// `mapper544.cpp` (外星 FS306): CHR pages the chip selects become CHR-RAM when their number
+/// matches a pattern the game sets by writing a page with D7 set, a `$C000` bank and four
+/// nametable pages of the board's own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Fs306 {
+    mask: u8,
+    compare: u8,
+    nt: [u8; 4],
+    cpu_c: u8,
+}
+
+impl Fs306 {
+    /// `reset(RESET_HARD)`.
+    const POWER_ON: Self = Self {
+        mask: 0xFC,
+        compare: 0x28,
+        nt: [0xE0, 0xE0, 0xE1, 0xE1],
+        cpu_c: 0xFE,
+    };
+
+    /// `compareMasks`, by D1, D3 and D6 of the page written.
+    const COMPARE: [u8; 8] = [0x28, 0x00, 0x4C, 0x64, 0x46, 0x7C, 0x04, 0xFF];
+
+    /// Whether CHR page `bank` is RAM.
+    fn is_ram(self, bank: u16) -> bool {
+        (bank & u16::from(self.mask)) == u16::from(self.compare)
+    }
+}
+
 /// A VRC2/VRC4 board of NintendulatorNRS.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NrsVrc24 {
@@ -76,6 +105,8 @@ pub struct NrsVrc24 {
     /// nametables are served from it too (the `MagicFloor` arrangement, Q-163).
     ciram: Option<Box<[u8; 0x800]>>,
     map_ciram: bool,
+    /// Mapper 544's board.
+    fs306: Option<Fs306>,
 }
 
 impl NrsVrc24 {
@@ -88,6 +119,7 @@ impl NrsVrc24 {
             450 | 563 => (false, 0x01, 0x02),
             448 | 520 | 571 => (true, 0x04, 0x08),
             617 => (true, 0x05, 0x0A),
+            544 => (true, 0x400, 0x800),
             _ => (true, 0x01, 0x02),
         };
         let mut board = Self {
@@ -119,6 +151,7 @@ impl NrsVrc24 {
             mirror: None,
             ciram: (mapper == 542).then(|| Box::new([0; 0x800])),
             map_ciram: false,
+            fs306: (mapper == 544).then_some(Fs306::POWER_ON),
         };
         board.power_on();
         board.sync();
@@ -138,6 +171,9 @@ impl NrsVrc24 {
         self.chr_window = 0;
         self.latch = 0;
         self.map_ciram = false;
+        if self.fs306.is_some() {
+            self.fs306 = Some(Fs306::POWER_ON);
+        }
         if self.mapper == 571 {
             self.a0 = 0x04;
             self.a1 = 0x08;
@@ -196,6 +232,7 @@ impl NrsVrc24 {
     }
 
     /// Each kind's `sync`.
+    #[allow(clippy::too_many_lines)] // One arm per kind, as the reference has one file each.
     fn sync(&mut self) {
         self.chr_ram8 = false;
         self.mirror = None;
@@ -286,6 +323,15 @@ impl NrsVrc24 {
                 self.sync_chr(ca, co & !ca);
             }
             // `mapper273.cpp`, `mapper565.cpp`: the chip alone (`syncCHR_ROM(0xFF, 0)`).
+            // `mapper544.cpp`: `$C000` the board's bank, the CHR pages as the chip holds them
+            // (RAM or ROM in `ppu_peek`).
+            544 => {
+                self.sync_prg(0x1F, 0);
+                if let Some(board) = self.fs306 {
+                    self.prg_out[2] = i32::from(board.cpu_c) & 0x1F;
+                }
+                self.sync_chr(0x1FF, 0);
+            }
             // `mapper542.cpp`: nine-bit CHR banks.
             542 => {
                 self.sync_prg(0x1F, 0);
@@ -443,6 +489,11 @@ impl NrsVrc24 {
         if !(0x6000..=0x7FFF).contains(&address) {
             return None;
         }
+        // `mapper544.cpp`: the chip's RAM interface disconnected, 8 KiB of plain RAM.
+        if self.mapper == 544 {
+            let ram = memory.prg_ram();
+            return Some((!ram.is_empty()).then(|| ram[usize::from(address & 0x1FFF) % ram.len()]));
+        }
         // `mapper542.cpp`: `SetPRG_ROM8(6, 0x0F)`.
         if self.mapper == 542 {
             let rom = memory.rom().prg_rom();
@@ -480,6 +531,23 @@ impl NrsVrc24 {
             _ => 1,
         };
         usize::from(page << 10 | (address & 0x3FF))
+    }
+
+    /// Mapper 544's CHR byte: the chip's page in CHR-RAM when the board's pattern matches it,
+    /// else in CHR-ROM.
+    fn read_fs306(&self, memory: &CartridgeMemory, board: Fs306, address: u16) -> u8 {
+        let page = self.chr[usize::from(address >> 10) & 7];
+        let offset = usize::from(address & 0x3FF);
+        let chr = if board.is_ram(page) {
+            memory.chr_ram()
+        } else {
+            memory.rom().chr_rom()
+        };
+        if chr.is_empty() {
+            return 0;
+        }
+        let pages = (chr.len() / 0x400).max(1);
+        chr[(usize::from(page) % pages) * 0x400 + offset]
     }
 
     /// Whether a pattern address is in the CIRAM window of mapper 542.
@@ -523,6 +591,10 @@ impl Mapper for NrsVrc24 {
             writer.write_bool(self.map_ciram);
             writer.write_raw(ciram);
         }
+        if let Some(board) = self.fs306 {
+            writer.write_raw(&[board.mask, board.compare, board.cpu_c]);
+            writer.write_raw(&board.nt);
+        }
     }
 
     fn load_registers(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
@@ -548,6 +620,12 @@ impl Mapper for NrsVrc24 {
         if let Some(ciram) = self.ciram.as_deref_mut() {
             self.map_ciram = reader.read_bool()?;
             reader.read_into(ciram)?;
+        }
+        if let Some(board) = self.fs306.as_mut() {
+            let mut raw = [0; 3];
+            reader.read_into(&mut raw)?;
+            [board.mask, board.compare, board.cpu_c] = raw;
+            reader.read_into(&mut board.nt)?;
         }
         self.sync();
         Ok(())
@@ -656,6 +734,14 @@ impl Mapper for NrsVrc24 {
         if self.mapper == 542 {
             return true;
         }
+        if self.mapper == 544 {
+            let ram = memory.prg_ram_mut();
+            if !ram.is_empty() {
+                let len = ram.len();
+                ram[usize::from(address & 0x1FFF) % len] = value;
+            }
+            return true;
+        }
         if self.full_wram() || (self.vrc4 && address < 0x7000 && self.misc & 1 != 0) {
             self.write_wram_callback(address);
             let ram = memory.prg_ram_mut();
@@ -683,6 +769,18 @@ impl Mapper for NrsVrc24 {
         // the CHR-ROM back.
         if self.mapper == 542 && matches!(address >> 12, 0xD | 0xE) && address & 0x800 != 0 {
             self.map_ciram = address >> 12 == 0xD;
+        } else if let Some(board) = self
+            .fs306
+            .as_mut()
+            .filter(|_| address >> 12 == 0x9 && address & 0xC00 == 0xC00)
+        {
+            // `mapper544.cpp` `writeExtra`, the chip's external select (`$9C00`): A2 a nametable
+            // page, else the `$C000` bank.
+            if address & 4 != 0 {
+                board.nt[usize::from(address & 3)] = value;
+            } else {
+                board.cpu_c = value;
+            }
         } else if !self.write_own_irq(address, value) {
             self.write_chip(address, value);
         }
@@ -690,6 +788,35 @@ impl Mapper for NrsVrc24 {
     }
 
     fn ppu_write(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
+        // `mapper544.cpp` `interceptCHRWrite`: a write to a page with D7 set sets the pattern.
+        if let Some(mut board) = self.fs306 {
+            let page = self.chr[usize::from(address >> 10) & 7];
+            if page & 0x80 != 0 {
+                board.mask = if page & 0x10 != 0 {
+                    0x00
+                } else if page & 0x40 != 0 {
+                    0xFE
+                } else {
+                    0xFC
+                };
+                board.compare = if page & 0x10 != 0 {
+                    0xFF
+                } else {
+                    let index = ((page >> 1) & 1) | ((page >> 2) & 2) | ((page >> 4) & 4);
+                    Fs306::COMPARE[usize::from(index)]
+                };
+                self.fs306 = Some(board);
+            }
+            if board.is_ram(page) {
+                let ram = memory.chr_ram_mut();
+                if !ram.is_empty() {
+                    let pages = (ram.len() / 0x400).max(1);
+                    let offset = (usize::from(page) % pages) * 0x400 + usize::from(address & 0x3FF);
+                    ram[offset] = value;
+                }
+            }
+            return;
+        }
         if self.in_ciram_window(address) {
             if let Some(ciram) = self.ciram.as_deref_mut() {
                 ciram[0x400 | usize::from(address & 0x3FF)] = value;
@@ -702,6 +829,9 @@ impl Mapper for NrsVrc24 {
     }
 
     fn ppu_peek(&self, memory: &CartridgeMemory, address: u16, _fetch: ChrFetch) -> u8 {
+        if let Some(board) = self.fs306 {
+            return self.read_fs306(memory, board, address);
+        }
         if self.in_ciram_window(address) {
             if let Some(ciram) = self.ciram.as_deref() {
                 return ciram[0x400 | usize::from(address & 0x3FF)];
@@ -720,7 +850,7 @@ impl Mapper for NrsVrc24 {
 
     /// `None` on mapper 542, whose patterns can come from its CIRAM.
     fn chr_view<'m>(&self, memory: &'m CartridgeMemory) -> Option<ChrView<'m>> {
-        if self.ciram.is_some() {
+        if self.ciram.is_some() || self.fs306.is_some() {
             return None;
         }
         let chr_rom = memory.rom().chr_rom();
@@ -736,7 +866,10 @@ impl Mapper for NrsVrc24 {
         if self.ciram.is_some() {
             return crate::cartridges::Cartridge::SERVED_BY_CARTRIDGE;
         }
-        let _ = table;
+        // `mapper544.cpp`: `Mirror_Custom`, a VRAM page per table.
+        if let Some(board) = self.fs306 {
+            return i32::from(board.nt[usize::try_from(table).unwrap_or(0) & 3] & 3);
+        }
         crate::cartridges::Cartridge::FOLLOW_MIRRORING
     }
 

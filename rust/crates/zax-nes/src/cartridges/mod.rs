@@ -608,6 +608,7 @@ const fn nametable_pages_vary(mapper: i32) -> bool {
             // NES20DB step 8: 595 serves every table from its CHR-RAM.
             | 595
             | 542
+            | 544
             // NES20DB step 8: 3872, Rainbow v1.3, the same board.
             | 3872
     )
@@ -669,6 +670,7 @@ const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
             | 571
             | 617
             | 542
+            | 544
             // MAPPERS-N: mapper 303's counter, `Kaiser7017.h` `ProcessCpuClock`.
             | 303
             // Lot UM6578: mapper 405's timer counts CPU cycles unless `$4034` D5 asks for lines.
