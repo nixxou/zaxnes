@@ -425,11 +425,11 @@ pub struct LatchMulti {
     /// The low address bits a `$8000-$FFFF` read takes from the solder pads instead of the CPU
     /// (242 submappers 1-3 with A8 set, `readPad`); 0 when reads are plain. Derived.
     pad_mask: u16,
-    /// The DIP switches the menu reads (57, 59, 236, 242 submappers 1-3): the cartridge's switch
+    /// The DIP switches the menu reads (57, 59, 236, 242.1-3, 314, 332): the cartridge's switch
     /// word (lot 10i), all off for a game the switch table does not list. Refreshed at reset.
     dip: u32,
-    /// Whether the switch table lists the game (57 then reads its switches at `$5000-$6FFF`;
-    /// an unlisted 57 keeps the open bus it had).
+    /// Whether the switch table lists the game (57 and 314 then read their switches at `$5000`;
+    /// an unlisted one keeps the open bus it had).
     dip_listed: bool,
 }
 
@@ -1313,6 +1313,10 @@ impl LatchMulti {
                 let inverted = ((r0 >> 3) & 0x01) ^ 0x01;
                 self.prg_16k(r0 & !inverted, r0 | inverted);
                 self.banks.map_chr_8k(r1);
+                // `mapper332.cpp`: a DIP switch matching register 1's D6-D7 floats the ROM.
+                if self.dip & u32::from(self.regs[1] & 0xC0) != 0 {
+                    self.open_bus = 0x0F;
+                }
                 Some(pick(r0 & 0x10 != 0, H, V))
             }
             // `DreamTech01.h:9-17`: `$5020` banks `$8000`, 16 KiB page 8 at `$C000`.
@@ -1961,8 +1965,12 @@ impl Mapper for LatchMulti {
                 return Some(self.regs[0] | (address.to_be_bytes()[0] & 0x7F));
             }
         }
-        // `mapper057.cpp` `readPad`: `$5000-$6FFF` read the DIP switches.
-        if self.kind == LatchKind::M57 && self.dip_listed && (0x5000..0x7000).contains(&address) {
+        // `mapper057.cpp` and `mapper314.cpp` `readPad`: `$5000-$6FFF` (`$5000-$5FFF` on 314)
+        // read the DIP switches.
+        if self.dip_listed
+            && ((self.kind == LatchKind::M57 && (0x5000..0x7000).contains(&address))
+                || (self.kind == LatchKind::M314 && (0x5000..0x6000).contains(&address)))
+        {
             return Some(self.dip_byte());
         }
         // `Mapper216.h:18-21`: "For Videopoker Bonza?", `$5000` reads 0.
