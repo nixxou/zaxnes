@@ -9,11 +9,11 @@ use std::path::{Path, PathBuf};
 use super::{EmulationHost, GameCatalog, GameView};
 use crate::user_data_paths::write_atomic;
 
-/// The extensions of a floppy image: raw (`.ima`, `.img`), or DiskDupe (`.ddi`, NES20DB lot
+/// The extensions of a floppy image: raw (`.ima`, `.img`), or a `DiskDupe` image (`.ddi`, NES20DB lot
 /// 10c, decoded by the core).
 const FLOPPY_EXTENSIONS: [&str; 3] = ["ima", "img", "ddi"];
 
-/// Where the machine's writes to the disk of `path` go: the file itself, but for a DiskDupe
+/// Where the machine's writes to the disk of `path` go: the file itself, but for a `DiskDupe`
 /// image, whose writes go to a raw `.img` of the same name beside it (the `.ddi` is never
 /// rewritten; that copy is the one inserted from then on).
 fn writable_copy(path: &Path) -> PathBuf {
