@@ -125,6 +125,10 @@ pub(crate) struct Vt32 {
     armed: bool,
     /// The multiply/divide unit.
     alu: Alu,
+    /// NES20DB lot 10f: MMC1's write filter (`h_MMC1.cpp` `filter`), the CPU cycles left during
+    /// which a serial write is ignored, so that a read-modify-write's two writes count once.
+    /// Outside the savestate: it is 0 two cycles after any write.
+    mmc1_filter: u8,
 }
 
 /// `$411D` D0-D1.
@@ -390,7 +394,7 @@ impl OneBus {
                     ..Vt4ffx::default()
                 })
             }),
-            chr_ram: matches!(mapper, 270 | 408).then(|| Box::new([0; 0x2000])),
+            chr_ram: matches!(mapper, 270 | 296 | 408).then(|| Box::new([0; 0x2000])),
             prg_407: (mapper == 407).then(|| {
                 // `load` and the hard `reset`: a 2 MiB space, the first 512 KiB copied to the
                 // last, the two between zero.
@@ -758,6 +762,9 @@ impl OneBus {
     /// output goes to the DAC, 7 bits.
     /// NES20DB lot 10f: the VT32's PCM/ADPCM channels, one CPU cycle.
     pub(crate) fn step_vt32_pcm(&mut self, prg: &[u8]) {
+        if let Some(vt32) = self.vt32.as_deref_mut() {
+            vt32.mmc1_filter = vt32.mmc1_filter.saturating_sub(1);
+        }
         if let Some(pcm) = self.vt32_pcm.as_deref_mut() {
             pcm.step(prg);
         }
@@ -960,11 +967,12 @@ impl OneBus {
     }
 
     /// Whether 8 KiB of CHR-RAM replace the pattern sets 0, `$20` and `$28` (270's `$4242` D0,
-    /// 408's `$4100` D3).
+    /// 296's `$411D` D2 (lot 10f, `mapper296.cpp` `chrram`), 408's `$4100` D3).
     fn chr_ram_on(&self) -> bool {
         self.chr_ram.is_some()
             && match self.mapper {
                 270 => self.reg_4242 & 0x01 != 0,
+                296 => self.cpu[0x1D] & 0x04 != 0,
                 _ => self.cpu[0x00] & 0x08 != 0,
             }
     }
@@ -1008,7 +1016,7 @@ impl OneBus {
                 vt32.shift = 0;
                 vt32.count = 0;
                 vt32.mmc1[0] |= 0x0C;
-            } else {
+            } else if vt32.mmc1_filter == 0 {
                 vt32.shift |= (value & 0x01) << vt32.count;
                 vt32.count += 1;
                 if vt32.count == 5 {
@@ -1017,6 +1025,7 @@ impl OneBus {
                     vt32.count = 0;
                 }
             }
+            vt32.mmc1_filter = 2;
         } else {
             vt32.latch = value;
         }
