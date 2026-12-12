@@ -105,7 +105,14 @@ impl Fk23c {
             chr_ram_windows: 0,
             has_chr_rom: chr != 0,
             has_chr_ram: !memory.chr_ram().is_empty(),
-            boot_high: prg == 1024 * 1024 && prg == chr,
+            // Lot 10j: the size heuristic is NES 1.0's (NintendulatorNRS `mapper176.cpp` `load`);
+            // an NES 2.0 header says it, submapper 1 booting high (`fk23reg[1] = 0xFF`), the
+            // others (the Super 7-in-1 among them) in the first 512 KiB.
+            boot_high: if memory.rom().header().is_nes20 {
+                memory.rom().header().submapper == 1
+            } else {
+                prg == 1024 * 1024 && prg == chr
+            },
             swap_46_47: prg == 16384 * 1024 && chr == 0,
             kt_523: memory.rom().mapper() == 523,
         }
