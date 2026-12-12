@@ -3903,4 +3903,7 @@ enum IdleLoop {
 /// signature in work RAM: with FCEUX's power-on pattern they go back to a menu that is not
 /// there (`$4100`, `JMP $8000`) forever; with zeros, the NintendulatorNRS "custom" contents,
 /// they start. Only the default pattern is replaced; a player's explicit choice stands.
-const ZERO_RAM_IMAGES: [u32; 3] = [0x2E52_F25C, 0x8930_7A5D, 0xF645_E23C];
+/// Lot 10e: Sachen's *Dancing Blocks* (mapper 143, BD018F0F) flushes a `$0700` queue from its
+/// NMI when `$04` is not 0, looking for an `$FD` end the pattern's `$FF` never gives, and the NMIs
+/// pile up; with zeros the queue is empty and it reaches its menu, as in NintendulatorNRS.
+const ZERO_RAM_IMAGES: [u32; 4] = [0x2E52_F25C, 0x8930_7A5D, 0xBD01_8F0F, 0xF645_E23C];
