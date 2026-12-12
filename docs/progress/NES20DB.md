@@ -233,8 +233,19 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       the outer bits and whose RESET toggles a 32 KiB mode) and 636 (e8a81f79, Top Star: a latch,
       CHR-RAM and a 24C02 EEPROM at `$6000` saved as the battery RAM), both after NintendulatorNRS,
       both dumps boot. The EEPROM save itself is not yet seen written by the game.
-- [ ] 10c, Dr. PC Jr. (NRS `plugThruDevice_DoctorPCJr.cpp`, 661 lines; BIOS v1.5 and disks in the
-      collection, the DOS disk is a `.DDI` image to read).
+- [x] 10c, Dr. PC Jr. (b40de2c2): Bung's Doctor PC Jr. after NintendulatorNRS
+      `plugThruDevice_DoctorPCJr.cpp` and the collection's `DrPCJrMemMap.txt`, in
+      `mappers/drpcjr.rs` (its BIOS under mapper 0, known by its code, as the Bit-79): the two
+      BIOS dumps (v1.5a "Game Genie module" 98F2033B, v1.0a C8FBEF89), 512 KiB of CPU DRAM,
+      512 KiB of PPU DRAM, 8 KiB of battery RAM, the floppy drive on our `fdc.rs`, the PS/2
+      keyboard driven bit by bit on `$418E` (host set-1 codes sent as set 2), load mode and the
+      new game mode with its two tile modes (`$418D`). The collection's DOS disk is a DiskDupe
+      `.ddi` (9 KiB header, the empty tracks at the end left out): the core decodes it, its files
+      match the unpacked copy, and both BIOS boot it to the MC-DOS desktop. Systems window
+      entry `drpcjr` (bios, floppies), `.ddi` opened as a floppy, its writes going to a `.img`
+      beside it. Not built, as in NintendulatorNRS: the old, MMC1 and MMC3 game modes, the speech
+      chip. Found on the way: mapper 0's 8 KiB of PRG-RAM took `$6000-$7FFF` writes, so the board
+      intercepts them.
 - [ ] 10d, VT fixes:
   1. `$4101` sets the IRQ reload value only (NRS), where this build reloads the counter.
   2. Senario Vs. Maxx 17 (256.15) jams once a game is chosen.

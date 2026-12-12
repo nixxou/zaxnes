@@ -2568,6 +2568,17 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   Zaxnes's 178 submapper 0 also lacks NintendulatorNRS's `$8000` inner-bank
   latch and its `$4800-$4FFF` (A11) decode.
 
+### Bung Doctor PC Jr. (lot NES20DB 10c)
+
+- Only the new game mode is built; the old, MMC1 and MMC3 modes of `$4181` leave the machine as
+  it is (NintendulatorNRS stops there too). No game converted for those modes was tested.
+- NintendulatorNRS's 1 KiB CHR write handler takes `$4198` for every page while its read handler
+  takes `$4198-$419F`; this build writes where it reads. Unverified on hardware.
+- The keyboard sends one-byte set-2 codes, as NintendulatorNRS's table does: the `E0` keys
+  (arrows on the extended block, right Ctrl/Alt) are not sent. The speech chip reads `$40`.
+- The DiskDupe `.ddi` decoder takes the header's 9 KiB as fixed and the sectors in order, from the
+  one image of the collection; its track map (at `$200`) is not read.
+
 ### Failures the NES20DB bench found, unrelated to numbering
 
 Frozen under both the dump's header and the database's: *Ganbare Goemon Gaiden* (Virtual Console,
