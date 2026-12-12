@@ -390,6 +390,12 @@ impl Mapper for DecodeBoard {
         inner!(self, b => b.soft_reset(memory));
     }
 
+    /// Lot 10j: forwarded for the one board in here that uses it, the Maxi 15 prototype
+    /// (234.1); the cartridge calls it only when `clocks_on_cpu_cycle` says so.
+    fn on_cpu_cycle(&mut self, memory: &mut CartridgeMemory) {
+        inner!(self, b => b.on_cpu_cycle(memory));
+    }
+
     fn write_register(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
         inner!(self, b => b.write_register(memory, address, value));
     }

@@ -1352,6 +1352,13 @@ impl Cartridge {
         // NES20DB step 8: a mapper 171 without CHR-ROM is a BBK computer (`Bbk`), which clocks
         // its drive and watches the nametable fetches; the KS-7058 (CHR-ROM) does neither.
         let bbk = cfg!(feature = "board-bbk") && mapper == 171 && rom.chr_rom().is_empty();
+        // Lot 10j: the Maxi 15 prototype (234.1) closes its `$41xx` window after five CPU
+        // cycles (`mapper234.cpp` `cpuCycle`); without the clock the window stayed open and
+        // every later PRG read, fetches included, rewrote the CHR bank (Ultra League Soccer).
+        let maxi15_prototype = cfg!(feature = "board-234")
+            && mapper == 234
+            && rom.header().is_nes20
+            && rom.header().submapper == 1;
         // The header's number: an alias may differ from its board here (NES20DB step 8: 3870
         // runs mapper 30's board without its bus conflicts).
         let bus_conflicts = registry::has_bus_conflicts(header_mapper, rom.header());
@@ -1466,7 +1473,7 @@ impl Cartridge {
             // board's power-on setting (nesdev, "INES Mapper 083").
             // NES20DB step 6: mapper 1 submapper 6 (`Fns2me`) times its IRQ in CPU cycles; by
             // submapper, so the MMC1 proper stays off the list.
-            clocks_on_cpu_cycle: clocks_on_cpu_cycle(mapper) || fns_2me || bbk,
+            clocks_on_cpu_cycle: clocks_on_cpu_cycle(mapper) || fns_2me || bbk || maxi15_prototype,
         };
         cartridge.reset();
         Ok(cartridge)
