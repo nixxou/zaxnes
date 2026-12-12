@@ -274,7 +274,7 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       New real dumps for numbers only fixtures had checked: 116.3, 178.2, 196.1-2, 234.1,
       313.1-2, 364, 365, 371, 396.1-2, 496 (23 VT389), 531, 533, 594, 257.2, 177.1, 241.1-2 and
       ten lot 8 multicarts. Open: 365 (Asder PC-95) black, 234.1 and 467 odd, 629/636 missing.
-- [ ] 10j, black, grey or garbled here and running in NRS (owner request 2026-12-12: compare
+- [x] 10j, black, grey or garbled here and running in NRS (owner request 2026-12-12: compare
       with the other emulator; NRS captured by `G:/tmp/nrsshot/shot.ps1`, pictures in
       `G:/tmp/nrsshot/known`). Our bugs, each to fix:
   1. VT09 Jungletac (Garden Maze, Dangerous Zone, Worm Catch, Number Quest, Quick Shot, Fruit) and
@@ -293,7 +293,7 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       Results (2026-12-12): 1 done (524be4bf VT09 4 KiB RAM, df7c6280 VT369 nametables at
       CPU $3000); 2 done (467 menu, from the day's fixes); 3 harness only (the 534s need the
       Subor keyboard the database plugs); 4 done (235fa47f, the 234.1 window never closed);
-      5 done; 6 OPEN (365: the menu sees a mouse click with no device after ~320 frames); 7 done
+      5 done; 6 done (422c18e9: the database plugs the Asder's Family BASIC keyboard; without it the game reads open bus as a click); 7 done
       (21d180b0, 314 after NRS); 8 harness only (CNEDC needs the Family keyboard the database
       plugs); 9 done (9bd94081, FK23C submapper 1); 10 done (Red5 clean); 11 done: 224
       (d1929845), 286 (9414173d), 258 (3e7946dd), 235 (8863cda9), 176 submappers (cdefc895,
