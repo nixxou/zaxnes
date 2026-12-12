@@ -5,7 +5,8 @@
 //! small vocabulary of [`Sync`], which keeps the reference's own calls (`SetPRG_ROM16`,
 //! `SetCHR_RAM8`, `Mirror_H`, `SetPRG_OB4`, `protectCHRRAM`...) one for one.
 //!
-//! The DIP switches the reference reads (`ROM->dipValue`) are all off here.
+//! The DIP switches the reference reads (`ROM->dipValue`) are the cartridge's switch word
+//! (lot 10i, [`crate::cartridge_switches`]), all off for a game the switch table does not list.
 
 use super::{windows_for, Mapper, NO_ROM_WINDOW};
 use crate::cartridges::{BankWindows, CartridgeMemory};
@@ -55,8 +56,9 @@ pub struct NrsLatch {
     mapper: u16,
     /// The NES 2.0 submapper, 0 on an iNES 1.0 header.
     sub: u8,
-    /// The DIP switches (`ROM->dipValue`), all off.
-    dip: u8,
+    /// The DIP switches (`ROM->dipValue`): the cartridge's switch word (lot 10i), all off
+    /// for a game the switch table does not list.
+    dip: u32,
     /// The latch (`Latch::addr`, `Latch::data`).
     addr: u16,
     data: u8,
@@ -81,7 +83,7 @@ impl NrsLatch {
             } else {
                 0
             },
-            dip: 0,
+            dip: memory.switches().unwrap_or(0),
             addr: 0,
             data: 0,
             reg: [0; 4],
@@ -101,6 +103,11 @@ impl NrsLatch {
     }
 
     /// The reference's `reset(RESET_HARD)`: the latch cleared, then each kind's own start.
+    /// The low byte of the switch word, what a read of the switches answers.
+    const fn dip_byte(&self) -> u8 {
+        self.dip.to_le_bytes()[0]
+    }
+
     fn power_on_registers(&mut self) {
         self.addr = 0;
         self.data = 0;
@@ -645,7 +652,7 @@ impl NrsLatch {
             }
             // `mapper577.cpp`.
             577 => {
-                if a & i32::from(self.dip) != 0 {
+                if i64::from(a) & i64::from(self.dip) != 0 {
                     self.open_all();
                 } else {
                     self.prg16(0x8, a);
@@ -715,7 +722,7 @@ impl NrsLatch {
             // `mapper585.cpp`.
             585 => {
                 let prg = a >> 1;
-                if a & i32::from(self.dip) != 0 {
+                if i64::from(a) & i64::from(self.dip) != 0 {
                     self.open_all();
                 } else if a & 1 != 0 {
                     self.prg32(prg >> 1);
@@ -1192,9 +1199,9 @@ impl NrsLatch {
     fn read_low(&self, address: u16) -> Option<u8> {
         match self.mapper {
             // `mapper439.cpp` `readPad`.
-            439 if (0x6000..=0x7FFF).contains(&address) => Some(self.dip),
+            439 if (0x6000..=0x7FFF).contains(&address) => Some(self.dip_byte()),
             // `mapper449.cpp` `readPad5`, submapper 1.
-            449 if self.sub == 1 && (0x5000..=0x5FFF).contains(&address) => Some(self.dip),
+            449 if self.sub == 1 && (0x5000..=0x5FFF).contains(&address) => Some(self.dip_byte()),
             _ => None,
         }
     }
@@ -1222,12 +1229,14 @@ impl Mapper for NrsLatch {
     }
 
     fn reset(&mut self, memory: &mut CartridgeMemory) {
+        self.dip = memory.switches().unwrap_or(0);
         self.power_on_registers();
         self.apply(memory);
     }
 
     /// `mapper280.cpp` `reset`: past 512 KiB, RESET flips PRG A19's latch bit and keeps the rest.
     fn soft_reset(&mut self, memory: &mut CartridgeMemory) {
+        self.dip = memory.switches().unwrap_or(0);
         // `mapper612.cpp` `reset`: RESET moves to the next game.
         if self.mapper == 612 {
             self.reg[0] = self.reg[0].wrapping_add(1);
@@ -1301,10 +1310,10 @@ impl Mapper for NrsLatch {
             }
         }
         if address >= 0x8000 && self.state.pad == Pad::Dip3 {
-            return Some((address.to_be_bytes()[0] & !7) | (self.dip & 7));
+            return Some((address.to_be_bytes()[0] & !7) | (self.dip_byte() & 7));
         }
         let address = if address >= 0x8000 && self.state.pad == Pad::LowNibble {
-            (address & !0x0F) | u16::from(self.dip & 0x0F)
+            (address & !0x0F) | u16::from(self.dip_byte() & 0x0F)
         } else {
             address
         };

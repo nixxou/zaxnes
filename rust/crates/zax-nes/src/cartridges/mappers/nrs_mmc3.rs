@@ -6,7 +6,8 @@
 //!
 //! Every kind here is the reference's `MMC3Type::AX5202P` unless it says otherwise: its work RAM
 //! ignores `$A001` and is always readable and writable, and a write to `$6000-$7FFF` reaches both
-//! the RAM and the board (`wramWrite_MMC3`'s callback). The DIP switches are all off.
+//! the RAM and the board (`wramWrite_MMC3`'s callback). The DIP switches are the cartridge's
+//! switch word (lot 10i).
 
 #[cfg(feature = "board-613")]
 use super::NrsMmc1;
@@ -25,7 +26,7 @@ enum Pad {
     /// The DIP switches over the whole window (`trapCartRead`).
     Dip,
     /// The ROM read with the low address lines under the mask replaced by the DIP switches
-    /// (`readPad` / `readDIP`), the switches all off.
+    /// (`readPad` / `readDIP`), from the cartridge's switch word.
     Mask(u16),
 }
 
@@ -36,8 +37,9 @@ pub struct NrsMmc3 {
     mapper: u16,
     /// The NES 2.0 submapper, 0 on an iNES 1.0 header.
     sub: u8,
-    /// The DIP switches (`ROM->dipValue`), all off.
-    dip: u8,
+    /// The DIP switches (`ROM->dipValue`): the cartridge's switch word (lot 10i), all off
+    /// for a game the switch table does not list.
+    dip: u32,
     /// The board's registers.
     reg: [u16; 8],
     /// A write cursor (`mapper373.cpp` `index`).
@@ -85,7 +87,7 @@ impl NrsMmc3 {
             } else {
                 0
             },
-            dip: 0,
+            dip: memory.switches().unwrap_or(0),
             reg: [0; 8],
             index: 0,
             chr_rom: !memory.rom().chr_rom().is_empty(),
@@ -116,6 +118,11 @@ impl NrsMmc3 {
     }
 
     /// Each kind's `reset`, `hard` for `RESET_HARD`.
+    /// The low byte of the switch word, what a read of the switches answers.
+    const fn dip_byte(&self) -> u8 {
+        self.dip.to_le_bytes()[0]
+    }
+
     fn power_on_registers(&mut self, hard: bool) {
         let kept = self.reg;
         self.reg = [0; 8];
@@ -1152,9 +1159,9 @@ impl NrsMmc3 {
     fn read_wram(&self, memory: &CartridgeMemory, address: u16) -> Option<Option<u8>> {
         match self.mapper {
             // `mapper376.cpp` `readPad`: A1 set the DIP switches, else open bus.
-            376 => Some((address & 2 == 2).then_some(self.dip)),
+            376 => Some((address & 2 == 2).then_some(self.dip_byte())),
             // `mapper472.cpp` `readPad`: the DIP switches over the whole window.
-            472 | 505 | 507 | 508 => Some(Some(self.dip)),
+            472 | 505 | 507 | 508 => Some(Some(self.dip_byte())),
             // `mapper479.cpp`: `SetPRG_RAM8(0x6, reg[3] >> 6)`.
             479 => {
                 let ram = memory.prg_ram();
@@ -1359,6 +1366,7 @@ impl Mapper for NrsMmc3 {
     }
 
     fn reset(&mut self, memory: &mut CartridgeMemory) {
+        self.dip = memory.switches().unwrap_or(0);
         self.mmc3.reset(memory);
         self.power_on_registers(true);
         self.a001 = 0;
@@ -1385,6 +1393,7 @@ impl Mapper for NrsMmc3 {
     /// clears), which is how its menu hands over to the games. The other kinds are left alone,
     /// as the connector has no `/RESET` pin.
     fn soft_reset(&mut self, memory: &mut CartridgeMemory) {
+        self.dip = memory.switches().unwrap_or(0);
         if self.mapper == 475 {
             self.power_on_registers(false);
             self.refresh();
@@ -1547,9 +1556,9 @@ impl Mapper for NrsMmc3 {
     fn try_read_prg(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
         if address >= 0x8000 {
             match self.pad {
-                Pad::Dip => return Some(self.dip),
+                Pad::Dip => return Some(self.dip_byte()),
                 Pad::Mask(mask) => {
-                    let pad = u16::from(self.dip) & mask;
+                    let pad = u16::try_from(self.dip & u32::from(mask)).unwrap_or(0);
                     return self.mmc3.try_read_prg(memory, (address & !mask) | pad);
                 }
                 Pad::None => {}
