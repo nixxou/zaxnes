@@ -240,6 +240,8 @@ mod taito_x1005;
 mod taito_x1017;
 #[cfg(feature = "board-bit79")]
 pub mod bit79;
+#[cfg(feature = "board-drpcjr")]
+pub mod drpcjr;
 #[cfg(feature = "board-405")]
 pub(crate) mod um6578;
 #[cfg(feature = "board-405")]
@@ -478,6 +480,8 @@ pub use taito_x1005::TaitoX1005;
 pub use taito_x1017::TaitoX1017;
 #[cfg(feature = "board-bit79")]
 pub use bit79::Bit79;
+#[cfg(feature = "board-drpcjr")]
+pub use drpcjr::DrPcJr;
 #[cfg(feature = "board-405")]
 pub use um6578::Um6578;
 #[cfg(feature = "board-405")]
@@ -814,6 +818,12 @@ pub trait Mapper {
     #[cfg(feature = "board-bbk")]
     fn see_ppu_register_write(&mut self, _memory: &mut CartridgeMemory, _address: u16, _value: u8) {
     }
+
+    /// A CPU write of `$2007` with the PPU's VRAM address `v` at that moment (the Doctor PC
+    /// Jr. keeps a byte per nametable cell, NES20DB lot 10c); the bus asks only when
+    /// `Cartridge::sees_ppu_data_writes` said so at attach.
+    #[cfg(feature = "board-drpcjr")]
+    fn see_ppu_data_write(&mut self, _v: u16, _value: u8) {}
 
     /// The PPU's line (-1 the pre-render one) and dot at the end of a frame, the lines a frame
     /// has and whether the PPU runs at PAL's 3.2 dots a CPU cycle, for the BBK computers alone

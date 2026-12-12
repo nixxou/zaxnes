@@ -53,6 +53,30 @@ pub struct FloppyDisk {
     modified: bool,
 }
 
+/// The size of a DiskDupe image's header (`.ddi`, the collection's Doctor PC Jr. DOS disk).
+const DDI_HEADER: usize = 0x2400;
+
+/// A raw sector image of `bytes`: a DiskDupe image (`IM` and a 9 KiB header, then the disk's
+/// sectors in order, the empty tracks at the end left out) comes back with its sectors only,
+/// padded to the size its boot sector gives; any other file as it is. NES20DB lot 10c: the
+/// collection's DOS disk decodes to the 1.44 MB disk whose files match its unpacked copy.
+#[must_use]
+pub fn raw_floppy_image(bytes: Vec<u8>) -> Vec<u8> {
+    if bytes.len() <= DDI_HEADER + SECTOR || !bytes.starts_with(b"IM\0\0") {
+        return bytes;
+    }
+    let sectors = &bytes[DDI_HEADER..];
+    let total = usize::from(u16::from_le_bytes([sectors[19], sectors[20]]));
+    let sector_size = usize::from(u16::from_le_bytes([sectors[11], sectors[12]]));
+    let size = total * sector_size;
+    if sector_size != SECTOR || size < sectors.len() || size > 2880 * 1024 {
+        return bytes;
+    }
+    let mut image = sectors.to_vec();
+    image.resize(size, 0);
+    image
+}
+
 impl FloppyDisk {
     /// A raw sector image; `None` for a size no PC disk has.
     #[must_use]
@@ -876,6 +900,23 @@ impl Fdc {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_diskdupe_image_is_its_sectors_padded_to_the_boot_sector_size() {
+        let mut image = vec![0u8; DDI_HEADER];
+        image[..2].copy_from_slice(b"IM");
+        let mut boot = vec![0u8; 18 * 512];
+        boot[11..13].copy_from_slice(&512u16.to_le_bytes());
+        boot[19..21].copy_from_slice(&2880u16.to_le_bytes());
+        boot[510] = 0x55;
+        image.extend_from_slice(&boot);
+        let raw = raw_floppy_image(image);
+        assert_eq!(raw.len(), 1_474_560);
+        assert_eq!(raw[510], 0x55);
+        assert!(FloppyDisk::new(raw, false).is_some());
+        // A raw image is left as it is.
+        assert_eq!(raw_floppy_image(vec![1; 737_280]).len(), 737_280);
+    }
     use super::*;
 
     fn run(fdc: &mut Fdc, cycles: u32) {

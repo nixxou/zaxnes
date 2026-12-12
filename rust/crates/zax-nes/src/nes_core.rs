@@ -744,7 +744,8 @@ impl NesCore {
         feature = "board-405",
         feature = "board-169",
         feature = "board-518",
-        feature = "board-bbk"
+        feature = "board-bbk",
+        feature = "board-drpcjr"
     ))]
     fn floppy_controller(&mut self) -> Option<(&mut crate::cartridges::mappers::Fdc, usize)> {
         match self.bus.cartridge_mut()?.board_mut() {
@@ -760,6 +761,10 @@ impl NesCore {
             crate::cartridges::Board::IrqBoard(
                 crate::cartridges::mappers::IrqBoard::NrsSimple(board),
             ) => Some((board.machine_fdc_mut()?, 0)),
+            #[cfg(feature = "board-drpcjr")]
+            crate::cartridges::Board::IrqBoard(crate::cartridges::mappers::IrqBoard::DrPcJr(
+                board,
+            )) => Some((board.fdc_mut(), 0)),
             _ => None,
         }
     }
@@ -771,13 +776,15 @@ impl NesCore {
         feature = "board-405",
         feature = "board-169",
         feature = "board-518",
-        feature = "board-bbk"
+        feature = "board-bbk",
+        feature = "board-drpcjr"
     ))]
     pub fn insert_floppy(
         &mut self,
         image: Vec<u8>,
         write_protected: bool,
     ) -> Result<Option<crate::cartridges::mappers::FloppyDisk>, Vec<u8>> {
+        let image = crate::cartridges::mappers::fdc::raw_floppy_image(image);
         let Some(disk) =
             crate::cartridges::mappers::FloppyDisk::new(image.clone(), write_protected)
         else {
@@ -800,7 +807,8 @@ impl NesCore {
         feature = "board-405",
         feature = "board-169",
         feature = "board-518",
-        feature = "board-bbk"
+        feature = "board-bbk",
+        feature = "board-drpcjr"
     ))]
     pub fn eject_floppy(&mut self) -> Option<crate::cartridges::mappers::FloppyDisk> {
         let (fdc, drive) = self.floppy_controller()?;
@@ -812,7 +820,8 @@ impl NesCore {
         feature = "board-405",
         feature = "board-169",
         feature = "board-518",
-        feature = "board-bbk"
+        feature = "board-bbk",
+        feature = "board-drpcjr"
     ))]
     #[must_use]
     pub fn floppy(&self) -> Option<&crate::cartridges::mappers::FloppyDisk> {
@@ -829,6 +838,10 @@ impl NesCore {
             crate::cartridges::Board::IrqBoard(
                 crate::cartridges::mappers::IrqBoard::NrsSimple(board),
             ) => board.machine_fdc()?.disk(0),
+            #[cfg(feature = "board-drpcjr")]
+            crate::cartridges::Board::IrqBoard(crate::cartridges::mappers::IrqBoard::DrPcJr(
+                board,
+            )) => board.fdc().disk(0),
             _ => None,
         }
     }
@@ -838,7 +851,8 @@ impl NesCore {
         feature = "board-405",
         feature = "board-169",
         feature = "board-518",
-        feature = "board-bbk"
+        feature = "board-bbk",
+        feature = "board-drpcjr"
     ))]
     pub fn floppy_mut(&mut self) -> Option<&mut crate::cartridges::mappers::FloppyDisk> {
         let (fdc, drive) = self.floppy_controller()?;
@@ -851,7 +865,8 @@ impl NesCore {
         feature = "board-405",
         feature = "board-169",
         feature = "board-518",
-        feature = "board-bbk"
+        feature = "board-bbk",
+        feature = "board-drpcjr"
     ))]
     #[must_use]
     pub fn has_floppy_drive(&self) -> bool {
@@ -860,6 +875,7 @@ impl NesCore {
             .is_some_and(|cartridge| matches!(cartridge.mapper_number(), 602 | 169))
             || self.is_subor_card()
             || self.is_bbk()
+            || self.is_drpcjr()
     }
 
     /// Whether the game is a Subor learning card of mapper 518 (NES20DB step 8), whose SB-97 has a
@@ -891,6 +907,39 @@ impl NesCore {
     /// The bytes the Bit-79's printer received since the last call; `None` on another game.
     pub fn take_bit79_printer(&mut self) -> Option<Vec<u8>> {
         self.bus.take_bit79_printer()
+    }
+
+    /// Whether the game is Bung's Doctor PC Jr. (its BIOS, NES20DB lot 10c).
+    #[must_use]
+    pub fn is_drpcjr(&self) -> bool {
+        #[cfg(feature = "board-drpcjr")]
+        {
+            self.bus.cartridge().is_some_and(|cartridge| {
+                matches!(
+                    cartridge.board(),
+                    crate::cartridges::Board::IrqBoard(
+                        crate::cartridges::mappers::IrqBoard::DrPcJr(_)
+                    )
+                )
+            })
+        }
+        #[cfg(not(feature = "board-drpcjr"))]
+        false
+    }
+
+    /// The keys held on the Doctor PC Jr.'s PS/2 keyboard: bit `n` is the PC set-1 scan code `n`.
+    pub fn set_drpcjr_keys(&mut self, keys: u128) {
+        #[cfg(feature = "board-drpcjr")]
+        if let Some(cartridge) = self.bus.cartridge_mut() {
+            if let crate::cartridges::Board::IrqBoard(
+                crate::cartridges::mappers::IrqBoard::DrPcJr(board),
+            ) = cartridge.board_mut()
+            {
+                board.set_keys(keys);
+            }
+        }
+        #[cfg(not(feature = "board-drpcjr"))]
+        let _ = keys;
     }
 
     /// Whether the game is a BBK computer (mapper 171 with CHR-RAM, NES20DB step 8).

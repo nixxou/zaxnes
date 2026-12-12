@@ -200,6 +200,9 @@ pub struct NesBus {
     /// NES20DB step 8: a BBK computer, which copies three PPU registers into its RAM.
     #[cfg(feature = "board-bbk")]
     sees_ppu_writes: bool,
+    /// NES20DB lot 10c: the Doctor PC Jr., which keeps a byte per nametable cell written.
+    #[cfg(feature = "board-drpcjr")]
+    sees_ppu_data_writes: bool,
     /// NES20DB step 8: a computer on mapper 257, 365 or 371 is attached, whose own ports
     /// (`$4906`, `$5xxx`) the CPU reads and writes reach; tested on the cold paths only.
     #[cfg(any(feature = "board-257", feature = "board-365", feature = "board-371"))]
@@ -297,6 +300,8 @@ impl NesBus {
             snoops_cpu_bus: false,
             #[cfg(feature = "board-bbk")]
             sees_ppu_writes: false,
+            #[cfg(feature = "board-drpcjr")]
+            sees_ppu_data_writes: false,
             #[cfg(any(feature = "board-257", feature = "board-365", feature = "board-371"))]
             machine_ports: false,
             #[cfg(any(feature = "board-256", feature = "board-436"))]
@@ -601,6 +606,12 @@ impl NesBus {
                 self.input.set_subor_keyboard(true);
                 self.input.set_ps2_mouse(true);
             }
+        }
+        #[cfg(feature = "board-drpcjr")]
+        {
+            self.sees_ppu_data_writes = cartridge
+                .as_ref()
+                .is_some_and(Cartridge::sees_ppu_data_writes);
         }
         // Lot UM6578: mapper 405 is the chip; its PPU and RAM come with it.
         self.attach_um6578(
@@ -1864,6 +1875,13 @@ impl NesBus {
             if self.sees_ppu_writes {
                 if let Some(cartridge) = self.cartridge.as_mut() {
                     cartridge.see_ppu_register_write(address, value);
+                }
+            }
+            #[cfg(feature = "board-drpcjr")]
+            if self.sees_ppu_data_writes && address & 7 == 7 {
+                let v = self.ppu.vram_v();
+                if let Some(cartridge) = self.cartridge.as_mut() {
+                    cartridge.see_ppu_data_write(v, value);
                 }
             }
             // Lot MAPPERS-P: the OneBus chip decodes `$2008` and up itself; those writes never

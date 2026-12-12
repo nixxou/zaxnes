@@ -802,6 +802,11 @@ impl Mapper for Board {
         dispatch!(self, b => b.see_ppu_register_write(memory, address, value));
     }
 
+    #[cfg(feature = "board-drpcjr")]
+    fn see_ppu_data_write(&mut self, v: u16, value: u8) {
+        dispatch!(self, b => b.see_ppu_data_write(v, value));
+    }
+
     #[cfg(feature = "board-bbk")]
     fn sync_ppu_position(&mut self, line: i32, dot: i32, lines: i32, pal: bool) {
         dispatch!(self, b => b.sync_ppu_position(line, dot, lines, pal));

@@ -2594,6 +2594,11 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         0 if super::mappers::bit79::is_bios(memory) => Board::IrqBoard(IrqBoard::Bit79(
             Box::new(super::mappers::Bit79::new(memory)),
         )),
+        // NES20DB lot 10c: the Doctor PC Jr.'s BIOS, known by its code ([`super::mappers::drpcjr`]).
+        #[cfg(feature = "board-drpcjr")]
+        0 if super::mappers::drpcjr::is_bios(memory) => Board::IrqBoard(IrqBoard::DrPcJr(
+            Box::new(super::mappers::DrPcJr::new(memory)),
+        )),
         0 => Board::Nrom(Nrom),
         // MF-6a step 4: mapper 155 is the MMC1 on a board with no PRG-RAM disable wire.
         #[cfg(feature = "board-155")]

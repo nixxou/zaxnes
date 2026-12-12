@@ -15,6 +15,8 @@ pub use crate::cartridges::mappers::fds::package as package_fds;
 pub use crate::cartridges::mappers::study_box::package as package_study_box;
 #[cfg(feature = "board-bit79")]
 pub use crate::cartridges::mappers::bit79::package as package_bit79;
+#[cfg(feature = "board-drpcjr")]
+pub use crate::cartridges::mappers::drpcjr::package as package_drpcjr;
 /// NES20DB step 6: a Famicom Network System cartridge and the adapter's kanji ROM.
 #[cfg(feature = "board-fns")]
 pub use crate::cartridges::mappers::fns_2me::{

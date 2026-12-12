@@ -1361,6 +1361,11 @@ impl Cartridge {
             && mapper == 234
             && rom.header().is_nes20
             && rom.header().submapper == 1;
+        // Lot 10c: the Doctor PC Jr. (its BIOS under mapper 0) clocks its drive and keyboard.
+        #[cfg(feature = "board-drpcjr")]
+        let drpcjr = mapper == 0 && mappers::drpcjr::is_bios_prg(rom.prg_rom(), rom.chr_rom());
+        #[cfg(not(feature = "board-drpcjr"))]
+        let drpcjr = false;
         // The header's number: an alias may differ from its board here (NES20DB step 8: 3870
         // runs mapper 30's board without its bus conflicts).
         let bus_conflicts = registry::has_bus_conflicts(header_mapper, rom.header());
@@ -1439,7 +1444,7 @@ impl Cartridge {
             bus_conflicts,
             // The two lists are `watches_ppu_reads` and `watches_ppu_bus_without_read` below,
             // which carry the numbers and the lot that added each.
-            watches_ppu_reads: watches_ppu_reads(mapper),
+            watches_ppu_reads: watches_ppu_reads(mapper) || drpcjr,
             watches_ppu_bus_without_read: watches_ppu_bus_without_read(mapper),
             mapper_number: header_mapper,
             // The MMC5 (5), the Bandai FCG (16), the Jaleco SS88006 (18), the Namco 163
@@ -1475,7 +1480,7 @@ impl Cartridge {
             // board's power-on setting (nesdev, "INES Mapper 083").
             // NES20DB step 6: mapper 1 submapper 6 (`Fns2me`) times its IRQ in CPU cycles; by
             // submapper, so the MMC1 proper stays off the list.
-            clocks_on_cpu_cycle: clocks_on_cpu_cycle(mapper) || fns_2me || bbk || maxi15_prototype,
+            clocks_on_cpu_cycle: clocks_on_cpu_cycle(mapper) || fns_2me || bbk || maxi15_prototype || drpcjr,
         };
         cartridge.reset();
         Ok(cartridge)
@@ -1664,6 +1669,23 @@ impl Cartridge {
     #[cfg(feature = "board-bbk")]
     pub fn sync_ppu_position(&mut self, line: i32, dot: i32, lines: i32, pal: bool) {
         self.board.sync_ppu_position(line, dot, lines, pal);
+    }
+
+    /// Whether the board wants each `$2007` write with the PPU's address (the Doctor PC Jr.,
+    /// NES20DB lot 10c).
+    #[cfg(feature = "board-drpcjr")]
+    #[must_use]
+    pub fn sees_ppu_data_writes(&self) -> bool {
+        matches!(
+            self.board,
+            Board::IrqBoard(mappers::IrqBoard::DrPcJr(_))
+        )
+    }
+
+    /// See [`Mapper::see_ppu_data_write`].
+    #[cfg(feature = "board-drpcjr")]
+    pub fn see_ppu_data_write(&mut self, v: u16, value: u8) {
+        self.board.see_ppu_data_write(v, value);
     }
 
     /// See [`Mapper::see_ppu_register_write`].

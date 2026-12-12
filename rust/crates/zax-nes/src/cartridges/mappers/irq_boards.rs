@@ -78,6 +78,8 @@ use super::Tengen800037;
 use super::Tqrom;
 #[cfg(feature = "board-bit79")]
 use super::Bit79;
+#[cfg(feature = "board-drpcjr")]
+use super::DrPcJr;
 #[cfg(feature = "board-405")]
 use super::Um6578;
 #[cfg(feature = "board-vrc-p")]
@@ -415,6 +417,9 @@ pub enum IrqBoard {
     /// NES20DB lot 10b, the Bit-79 computer: reached through its own board kind on the hot path.
     #[cfg(feature = "board-bit79")]
     Bit79(Box<Bit79>),
+    /// NES20DB lot 10c, Bung's Doctor PC Jr. (its BIOS under mapper 0).
+    #[cfg(feature = "board-drpcjr")]
+    DrPcJr(Box<DrPcJr>),
     /// Mapper 169, the Yuxing educational computers (lot MAPPERS-R).
     #[cfg(feature = "board-169")]
     Yuxing(Box<Yuxing>),
@@ -533,6 +538,8 @@ macro_rules! inner {
             IrqBoard::Um6578($b) => $body,
             #[cfg(feature = "board-bit79")]
             IrqBoard::Bit79($b) => $body,
+            #[cfg(feature = "board-drpcjr")]
+            IrqBoard::DrPcJr($b) => $body,
             #[cfg(feature = "board-169")]
             IrqBoard::Yuxing($b) => $body,
             #[cfg(feature = "board-530")]
@@ -1192,6 +1199,11 @@ impl Mapper for IrqBoard {
     #[cfg(feature = "board-bbk")]
     fn see_ppu_register_write(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
         inner!(self, b => b.see_ppu_register_write(memory, address, value));
+    }
+
+    #[cfg(feature = "board-drpcjr")]
+    fn see_ppu_data_write(&mut self, v: u16, value: u8) {
+        inner!(self, b => b.see_ppu_data_write(v, value));
     }
 
     #[cfg(feature = "board-bbk")]
