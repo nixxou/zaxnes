@@ -348,7 +348,11 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
         `INC $A020,X`) before `JSR $84A0` lands in data. `$9001`/`$9003` as NintendulatorNRS
         decodes them (no swap) did not change it. A cycle trace against NRS is the next step.
 - [ ] 10f, sound and missing parts:
-  1. VT32 PCM/ADPCM channels: NRS has them (`OneBus_VT32.cpp` `APU_VT32`, corrected 2026-12-11:
+  1. Done (bf4f2406, `mappers/vt32_pcm.rs`): the two channels, PCM and ADPCM, on the mapper 296
+     path alone; the Lexibook Power Consoles were silent and now play their menu music (ADPCM),
+     the Orb Gaming and Micro Arcade dumps start PCM samples. Not followed: `$4014` reads, the
+     `$4010` write NRS drops while a channel plays, the optional low-pass filter. A savestate of a
+     VT32 game made before this commit does not load. Notes kept: VT32 PCM/ADPCM channels: NRS has them (`OneBus_VT32.cpp` `APU_VT32`, corrected 2026-12-11:
      this plan first said it had none): two channels read straight from the ROM, 8-bit unsigned
      PCM to 12 bits, a modified IMA ADPCM clamped to -2048..2047 high nibble first; address
      `$4012`/`$4035`/`$4036`, period `$4032`, start and mode `$4033`, stops `$4037-$4039`, status
