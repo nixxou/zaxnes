@@ -4826,10 +4826,11 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
             memory,
             LatchKind::of(mapper)?,
         ))),
+        // Lot 10j: the 158B is the UNL-8237 of mapper 215 with readable protection registers
+        // (NintendulatorNRS `mapper215.cpp`); Mesen2's `Unl158B` reached 128 KiB of PRG only.
         #[cfg(feature = "board-258")]
-        258 => Board::IrqBoard(IrqBoard::Mmc3Clone(Box::new(Mmc3Clone::new(
-            memory,
-            Mmc3CloneKind::of(mapper)?,
+        258 => Board::IrqBoard(IrqBoard::Mmc3Unl8237(Box::new(Mmc3Unl8237::new(
+            memory, mapper,
         )))),
         #[cfg(feature = "board-333")]
         333 => Board::IrqBoard(IrqBoard::Mmc3Clone(Box::new(Mmc3Clone::new(

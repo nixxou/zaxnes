@@ -99,6 +99,10 @@ pub struct Mmc3Unl8237 {
     /// by [`Mmc3Unl8237::outer_lines`], which runs on a register write and on no fetch or cycle
     /// path, so a second monomorphisation would buy nothing and cost a second set of bodies.
     is_8237a: bool,
+    /// Lot 10j: mapper 258, the Shanghai Paradise 158B, is this chip with readable protection
+    /// registers (NintendulatorNRS `mapper215.cpp`, `MapperInfo_258`): `$5002` picks the row of
+    /// the `$5000-$5007` read table, 7 at power-on. `None` on 215.
+    protection: Option<u8>,
 }
 
 impl Mmc3Unl8237 {
@@ -205,9 +209,21 @@ impl Mmc3Unl8237 {
             outer: Self::OUTER_POWER_ON,
             scramble: 0,
             is_8237a: header.is_nes20 && header.submapper == 1,
+            protection: (mapper == 258).then_some(7),
         };
+        board.scramble = board.power_on_scramble();
         board.refresh();
         board
+    }
+
+    /// The scrambling pattern at power-on: NintendulatorNRS `mapper215.cpp` `reset` starts the
+    /// 158B (258) in pattern 4; 215 keeps the page's 0.
+    fn power_on_scramble(&self) -> u8 {
+        if self.protection.is_some() {
+            4
+        } else {
+            0
+        }
     }
 
     /// Where in [`Mmc3Unl8237::MMC3_PORTS`] the written address `address` sits, which is
@@ -330,6 +346,10 @@ impl Mmc3Unl8237 {
             1 => self.outer = value,
             // `.... .MMM`.
             7 => self.scramble = value & 0x07,
+            2 if self.protection.is_some() => {
+                self.protection = Some(value & 0x07);
+                return;
+            }
             // $5002-$5006 are not decoded: the mask reads A2-A0 and names three of the eight.
             _ => return,
         }
@@ -340,7 +360,36 @@ impl Mmc3Unl8237 {
 
 impl Mapper for Mmc3Unl8237 {
     fn mapper_number(&self) -> i32 {
-        215
+        if self.protection.is_some() {
+            258
+        } else {
+            215
+        }
+    }
+
+    /// The 158B's protection reads (`mapper215.cpp` `readArray`): the table's low nibble over the
+    /// bus, for which the high address byte stands (FIDELITY-LEADS J2).
+    fn try_read_prg(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
+        const TABLE: [[u8; 8]; 8] = [
+            [0; 8],
+            [0, 0, 0, 0, 0, 0, 0x03, 0],
+            [0, 0, 0, 0, 0x03, 0x04, 0, 0],
+            [0, 0, 0, 0x01, 0, 0x04, 0x05, 0],
+            [0; 8],
+            [0; 8],
+            [0; 8],
+            [0, 0, 0, 0x01, 0x02, 0x04, 0x0F, 0],
+        ];
+        let Some(row) = self.protection.filter(|_| address & Self::WINDOW_MASK == Self::WINDOW)
+        else {
+            return self.banks().and_then(|banks| {
+                banks.read_prg(address, memory.rom().prg_rom(), memory.prg_ram())
+            });
+        };
+        Some(
+            (address.to_be_bytes()[0] & 0xF0)
+                | TABLE[usize::from(row)][usize::from(address & 0x07)],
+        )
     }
 
     fn banks(&self) -> Option<&BankWindows> {
@@ -361,6 +410,9 @@ impl Mapper for Mmc3Unl8237 {
         writer.write_u8(self.mode);
         writer.write_u8(self.outer);
         writer.write_u8(self.scramble);
+        if let Some(row) = self.protection {
+            writer.write_u8(row);
+        }
     }
 
     fn load_registers(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
@@ -370,6 +422,9 @@ impl Mapper for Mmc3Unl8237 {
         self.mode = reader.read_u8()?;
         self.outer = reader.read_u8()?;
         self.scramble = reader.read_u8()?;
+        if self.protection.is_some() {
+            self.protection = Some(reader.read_u8()? & 0x07);
+        }
         self.refresh();
         Ok(())
     }
@@ -382,7 +437,10 @@ impl Mapper for Mmc3Unl8237 {
         self.mmc3.reset(memory);
         self.mode = 0;
         self.outer = Self::OUTER_POWER_ON;
-        self.scramble = 0;
+        self.scramble = self.power_on_scramble();
+        if self.protection.is_some() {
+            self.protection = Some(7);
+        }
         self.refresh();
     }
 
