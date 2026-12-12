@@ -5635,9 +5635,11 @@ fn req_core_100_cnrom_protect_enables_chr_rom_on_its_submappers_chip_select() {
                 // CHR 1 KiB bank 1 is filled with 1.
                 assert_eq!(1, read, "submapper {submapper} value {value}: enabled");
             } else {
-                // Disabled: the chip is deselected and D0 floats high.
-                assert_eq!(1 | 0x01, read, "submapper {submapper} value {value}");
-                assert_eq!(0x03, peek(&core, 0x0800), "submapper {submapper}: D0 high");
+                // Disabled: the PPU's open bus, the address's low byte (NintendulatorNRS
+                // `SetCHR_OB1`; lot 10e).
+                assert_eq!(0x00, read, "submapper {submapper} value {value}");
+                assert_eq!(0x00, peek(&core, 0x0800), "submapper {submapper}: open bus");
+                assert_eq!(0x12, peek(&core, 0x0812), "submapper {submapper}: open bus");
             }
         }
     }
@@ -5655,15 +5657,15 @@ fn q_131_cnrom_protect_reads_its_submapper_0_heuristic_off_the_latch() {
         .chr(8)
         .prg_bank_all_ones(3)
         .load();
-    // Power-on latch 0: the low nibble is zero, so the CHR is disabled.
-    assert_eq!(0x03, peek(&core, 0x0800));
+    // Power-on latch 0: the low nibble is zero, so the CHR is disabled (open bus, lot 10e).
+    assert_eq!(0x00, peek(&core, 0x0800));
 
     core.mapper_write(0xE100, 0x01);
     assert_eq!(2, peek(&core, 0x0800));
 
     // $13 is the one nonzero value the heuristic excludes.
     core.mapper_write(0xE100, 0x13);
-    assert_eq!(0x03, peek(&core, 0x0800));
+    assert_eq!(0x00, peek(&core, 0x0800));
 
     core.mapper_write(0xE100, 0x0F);
     assert_eq!(2, peek(&core, 0x0800));

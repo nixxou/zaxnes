@@ -44,9 +44,12 @@ use crate::state::{InvalidState, StateReader, StateWriter};
 /// uses, which is a property of the latch and costs no read path anything: "if C AND $0F is
 /// nonzero, and if C does not equal $13: CHR is enabled" (`CnromProtect.h:26-37`).
 ///
-/// The disabled read is `the CHR byte | $01` and not zero, which is also Mesen's, for the reason
-/// its comment gives: "simulate pull-up resistor on D0 when PPU reads the CHR ROM while the
-/// protection is enabled — this is needed for the original version of Mighty Bomb Jack to boot".
+/// The disabled read is the PPU's open bus, the low byte of the address the multiplexed bus still
+/// holds (NintendulatorNRS `SetCHR_OB1`, its `OpenBus` table). Lot 10e: this build first read
+/// `the CHR byte | $01`, Mesen 2's, which *Family Computer Othello* (185.6) cannot pass: its CHR
+/// byte at `$0600` is `$3F`, the very value it checks the disabled chip does not give. D0 is
+/// pulled high on *Mighty Bomb Jack* (rev0) alone, the board with the resistor (NintendulatorNRS
+/// `mapper185.cpp`, PRG CRC AA755715; Mesen's reason for its `| $01`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CnRomProtect {
     banks: BankWindows,
@@ -54,6 +57,8 @@ pub struct CnRomProtect {
     /// The chip-select value this board's diodes are wired for, 0 to 3, or `None` for an image
     /// whose submapper does not say (submapper 0, and every iNES 1.0 image).
     chip_select: Option<u8>,
+    /// *Mighty Bomb Jack* (rev0)'s resistor on PPU D0.
+    pull_up_d0: bool,
 }
 
 impl CnRomProtect {
@@ -67,6 +72,7 @@ impl CnRomProtect {
             banks: windows_for(memory),
             latch: 0,
             chip_select,
+            pull_up_d0: crate::builtin_patches::crc32(memory.rom().prg_rom()) == 0xAA75_5715,
         }
     }
 
@@ -119,8 +125,8 @@ impl Mapper for CnRomProtect {
         if self.chr_enabled() {
             value
         } else {
-            // The chip is deselected and D0 floats high.
-            value | 0x01
+            // The chip is deselected: the bus keeps the address's low byte.
+            address.to_le_bytes()[0] | u8::from(self.pull_up_d0)
         }
     }
 
