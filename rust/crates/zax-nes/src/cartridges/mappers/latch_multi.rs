@@ -1109,7 +1109,8 @@ impl LatchMulti {
                 for (slot, bank) in regs.iter().skip(4).enumerate() {
                     self.banks.map_chr_2k(slot * 2, i32::from(*bank));
                 }
-                None
+                // Lot 10j: `mapper286.cpp`'s `$C000` mirroring (`flag`).
+                Some(pick(self.flag, H, V))
             }
             // `Sachen_148.h:12-16`, 32 KiB pages.
             LatchKind::M148 => {
@@ -1501,11 +1502,16 @@ impl LatchMulti {
                 }
             }
             // `Bs5.h:20-33`: A10-A11 the slot; `$A000` writes only when A4 (DIP 0) is set.
+            // Lot 10j: NintendulatorNRS `mapper286.cpp` decodes 8 KiB windows (`$8000-$9FFF`
+            // CHR, `$A000-$BFFF` PRG) and a mirroring register at `$C000-$CFFF` (A0).
             LatchKind::M286 => {
                 let slot = usize::from((address >> 10) & 0x03);
                 match address & 0xF000 {
-                    0x8000 => self.regs[4 + slot] = low_byte(address & 0x1F),
-                    0xA000 if address & 0x10 != 0 => self.regs[slot] = low_byte(address & 0x0F),
+                    0x8000 | 0x9000 => self.regs[4 + slot] = low_byte(address & 0x1F),
+                    0xA000 | 0xB000 if address & 0x10 != 0 => {
+                        self.regs[slot] = low_byte(address & 0x0F);
+                    }
+                    0xC000 => self.flag = address & 0x01 != 0,
                     _ => {}
                 }
             }
@@ -1697,7 +1703,9 @@ impl LatchMulti {
                 self.regs[1] = 0x43;
             }
             // `Bs5.h:16-19`: every slot -1.
-            LatchKind::M286 => self.regs = [0xFF; 8],
+            // Lot 10j: `mapper286.cpp` `Reset`: PRG slot i is page `$C | i`, CHR 0 (Mesen2 put
+            // every slot at -1, which left a 16 KiB single game without its first page).
+            LatchKind::M286 => self.regs = [0x0C, 0x0D, 0x0E, 0x0F, 0, 0, 0, 0],
             // `mapper235.cpp` `reset`: a second 128 KiB chip starts in its own game.
             LatchKind::M235 if self.sub != 0 && self.pages_16k & 8 != 0 => self.regs[7] = 1,
             _ => {}
