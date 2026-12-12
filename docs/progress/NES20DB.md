@@ -244,6 +244,10 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
      it boots and plays (a shooter's sprites right) but the background tiles are garbled from the
      menu on: a VT369 background fetch to find (the enhanced or 8 bpp path). The CT-885 of the
      same archive is the dump already checked.
+  8. Broken here and on dev alike (bench 2026-12-12): six Jungletac VT09 games (Garden Maze,
+     Dangerous Zone, Worm Catch, Number Quest, Quick Shot, Fruit) and Cube Tech's Ice Climb
+     (256.13) stay black. Garden Maze waits at `$E096` for `$26` with the NMI off and its
+     palette never written; it reads `$412C`, NRS's UIO port (`PortExp->ReadIOP(4)`).
   6. VT369 `$2049` vertical and small LCD modes: the Cyber Arcade Pocket's portrait screen. NRS
      has them (`OneBus_VT369.cpp` `PPU_VT369::IntWrite` at `$2049`, reading `$2041`/`$2047`:
      3F/54 small and rotated, FF/A8 small unrotated; `GFX.cpp` `smallLCDMode`/`verticalMode`, the
