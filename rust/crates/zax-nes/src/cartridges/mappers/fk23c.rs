@@ -64,6 +64,10 @@ pub struct Fk23c {
     /// registers (`$5xx0-$5xx7`), PRG A20 in `$5xx5` D0, PRG A21-A22 in `$5xx2` D6/D5, a 2 MiB
     /// MMC3 mode, and `$5xx6` the CHR bank's high byte (`jx_chr`).
     jx9003b: bool,
+    /// The `$5000-$5FFF` address bits that select the FK23C registers (`mapper176.cpp`,
+    /// `addr & ROM->dipValue`): the cartridge's switch word (lot 10i), `$010` when the switch
+    /// table does not list the game. Refreshed at reset.
+    register_select: u16,
     jx_chr: u8,
 }
 
@@ -121,6 +125,7 @@ impl Fk23c {
             swap_46_47: prg == 16384 * 1024 && chr == 0,
             kt_523: memory.rom().mapper() == 523,
             jx9003b: memory.rom().header().has_submapper() && memory.rom().header().submapper == 3,
+            register_select: Self::register_select(memory),
             jx_chr: 0,
         }
     }
@@ -295,9 +300,14 @@ impl Fk23c {
         (page * 0x400 + usize::from(address & 0x3FF)) % len
     }
 
+    /// The register-select bits of the switch word, `$010` without one.
+    fn register_select(memory: &CartridgeMemory) -> u16 {
+        u16::try_from(memory.switches().unwrap_or(0x010) & 0x0FFF).unwrap_or(0x010)
+    }
+
     /// A write to `$5000-$5FFF` while the FK23C registers are reachable.
     fn write_outer(&mut self, address: u16, value: u8) {
-        if address & 0x5010 != 0x5010 {
+        if address & 0x0FFF & self.register_select == 0 {
             return;
         }
         if self.jx9003b {
@@ -450,6 +460,7 @@ impl Mapper for Fk23c {
     }
 
     fn reset(&mut self, memory: &mut CartridgeMemory) {
+        self.register_select = Self::register_select(memory);
         self.power_on();
         self.update(memory);
     }
