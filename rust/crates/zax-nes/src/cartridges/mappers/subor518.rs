@@ -187,6 +187,12 @@ impl Subor518 {
         -self.lpc.audio() / 2
     }
 
+    /// The machine the switch table names (lot 10i, `isSB97`: `ROM->dipValue == 97`): an SB-97
+    /// from the power-on, its drive there before any disk.
+    pub(super) fn set_sb97(&mut self) {
+        self.sb97 = true;
+    }
+
     /// The drive, which an inserted disk makes an SB-97's.
     pub(crate) fn fdc_mut(&mut self) -> &mut Fdc {
         self.sb97 = true;

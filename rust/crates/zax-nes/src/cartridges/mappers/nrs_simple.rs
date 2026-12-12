@@ -1542,6 +1542,13 @@ impl Mapper for NrsSimple {
 
     fn reset(&mut self, memory: &mut CartridgeMemory) {
         self.dip_select = Self::dip_select(memory);
+        // `mapper518.cpp` `isSB97`: the switch table's "Machine Variant" 97.
+        #[cfg(feature = "board-518")]
+        if memory.switches() == Some(97) {
+            if let Some(subor) = self.subor.as_deref_mut() {
+                subor.set_sb97();
+            }
+        }
         self.power_on();
         self.sync();
     }

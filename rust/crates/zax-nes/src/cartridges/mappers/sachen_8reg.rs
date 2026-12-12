@@ -83,6 +83,11 @@ pub struct Sachen8Reg {
     /// and `[0, 0, 0, 1]` in the fourth. Derived state — `load_registers` recomputes it and no
     /// savestate byte carries it (REQ-CORE-091).
     nametable_pages: [i32; 4],
+    /// The data lines the board's jumper ties high (NintendulatorNRS `mapper150.cpp`,
+    /// `ROM->dipValue`): forced into every value written to either port and into the index at
+    /// reset, and read from the bus instead of the register. The low three bits of the
+    /// cartridge's switch word (lot 10i), 0 for a game the switch table does not list.
+    jumper: u8,
 }
 
 impl Sachen8Reg {
@@ -90,6 +95,11 @@ impl Sachen8Reg {
     const PORT_MASK: u16 = 0xC101;
     const INDEX_PORT: u16 = 0x4100;
     const DATA_PORT: u16 = 0x4101;
+
+    /// The jumper of a cartridge: its switch word's three low bits, 0 without one.
+    fn jumper(memory: &CartridgeMemory) -> u8 {
+        memory.switches().unwrap_or(0).to_le_bytes()[0] & 0x07
+    }
 
     pub(crate) fn new(memory: &CartridgeMemory, mapper_number: i32) -> Self {
         let mut board = Self {
@@ -99,6 +109,7 @@ impl Sachen8Reg {
             mapper_number,
             chr_a13_from_r2: mapper_number == 243,
             nametable_pages: [Cartridge::FOLLOW_MIRRORING; 4],
+            jumper: Self::jumper(memory),
         };
         board.refresh_nametable_pages();
         board.update_banks();
@@ -178,8 +189,9 @@ impl Mapper for Sachen8Reg {
     }
 
     fn reset(&mut self, memory: &mut CartridgeMemory) {
+        self.jumper = Self::jumper(memory);
         self.registers = [0; 8];
-        self.index = 0;
+        self.index = self.jumper;
         self.refresh_nametable_pages();
         self.update_mirroring(memory);
         self.update_banks();
@@ -202,7 +214,13 @@ impl Mapper for Sachen8Reg {
         }
 
         if address & Self::PORT_MASK == Self::DATA_PORT {
-            return Some(self.registers[usize::from(self.index & 0x07)] & 0x07);
+            // The jumpered lines are the bus's, for which the high address byte stands
+            // (FIDELITY-LEADS J33).
+            let driven = 0x07 & !self.jumper;
+            return Some(
+                (self.registers[usize::from(self.index & 0x07)] & driven)
+                    | (address.to_be_bytes()[0] & self.jumper),
+            );
         }
 
         None
@@ -212,9 +230,9 @@ impl Mapper for Sachen8Reg {
     #[inline(never)]
     fn write_register(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
         match address & Self::PORT_MASK {
-            Self::INDEX_PORT => self.index = value & 0x07,
+            Self::INDEX_PORT => self.index = (value & 0x07) | self.jumper,
             Self::DATA_PORT => {
-                self.registers[usize::from(self.index & 0x07)] = value & 0x07;
+                self.registers[usize::from(self.index & 0x07)] = (value & 0x07) | self.jumper;
                 // R0, R1 and R3 (and R2 on mapper 150) land here as well and are **stored and
                 // nothing else**: the page calls them unused, and every register is readable, so
                 // a protection routine that writes one and reads it back must see what it wrote.
