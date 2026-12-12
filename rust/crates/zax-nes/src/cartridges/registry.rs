@@ -1390,6 +1390,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     628,
     #[cfg(feature = "board-629")]
     629,
+    #[cfg(feature = "board-636")]
+    636,
     #[cfg(feature = "board-682")]
     682,
     #[cfg(feature = "board-767")]
@@ -2725,6 +2727,8 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         97 => Board::SmallBoard(SmallBoard::IremTamS1(IremTamS1::new(memory))),
         #[cfg(feature = "board-small-boards")]
         140 => Board::SmallBoard(SmallBoard::JalecoJf11(JalecoJf11::new(memory))),
+        #[cfg(feature = "board-636")]
+        636 => Board::SmallBoard(SmallBoard::TopStar(super::mappers::TopStar::new(memory))),
         #[cfg(feature = "board-small-boards")]
         184 => Board::SmallBoard(SmallBoard::Sunsoft1(Sunsoft1::new(memory))),
         // Mapper 89 is the Sunsoft-3 board and 93 the Sunsoft-3R; the chip is the same.

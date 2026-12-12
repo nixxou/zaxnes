@@ -4,6 +4,8 @@ use super::{
 };
 #[cfg(feature = "board-taito-x1")]
 use super::{TaitoX1005, TaitoX1017};
+#[cfg(feature = "board-636")]
+use super::TopStar;
 use crate::cartridges::{BankWindows, CartridgeMemory, ChrFetch, ChrView};
 use crate::state::{InvalidState, StateReader, StateWriter};
 
@@ -110,6 +112,10 @@ pub enum SmallBoard {
     /// Mapper 82 and NES 2.0 mapper 552, the Taito X1-017 with its two bank orders.
     #[cfg(feature = "board-taito-x1")]
     TaitoX1017(TaitoX1017),
+    /// Lot NES20DB 10b-bis: NES 2.0 mapper 636, Top Star (a latch and a 24C02 at `$6000`),
+    /// which needs the two forwards the Taito X1s take.
+    #[cfg(feature = "board-636")]
+    TopStar(TopStar),
 }
 
 /// Expands `$body` once per board with it bound to `$b`, as `Board`'s own `dispatch!` does.
@@ -129,6 +135,8 @@ macro_rules! inner {
             SmallBoard::TaitoX1005($b) => $body,
             #[cfg(feature = "board-taito-x1")]
             SmallBoard::TaitoX1017($b) => $body,
+            #[cfg(feature = "board-636")]
+            SmallBoard::TopStar($b) => $body,
         }
     };
 }
@@ -175,7 +183,7 @@ impl Mapper for SmallBoard {
     /// **Behaviour-neutral for the nine boards MF-6a put here**: none of them overrides it, so
     /// each one's own default — `self.banks().and_then(BankWindows::read_prg)` — is the answer the
     /// un-forwarded dispatch gave it.
-    #[cfg(feature = "board-taito-x1")]
+    #[cfg(any(feature = "board-taito-x1", feature = "board-636"))]
     #[inline(never)]
     fn try_read_prg(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
         inner!(self, b => b.try_read_prg(memory, address))
@@ -193,7 +201,7 @@ impl Mapper for SmallBoard {
     /// `Mapper`'s default `true`, which is what the un-forwarded dispatch answered for the whole
     /// variant. Adding a body to `Board::prg_ram_enabled` was measured free in MF-6c step 1,
     /// which gave that dispatch mapper 153's `is_153 && prg_ram_on` and left `mmc5` at −46 670.
-    #[cfg(feature = "board-taito-x1")]
+    #[cfg(any(feature = "board-taito-x1", feature = "board-636"))]
     fn prg_ram_enabled(&self) -> bool {
         inner!(self, b => b.prg_ram_enabled())
     }

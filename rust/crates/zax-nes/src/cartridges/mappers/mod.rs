@@ -100,6 +100,8 @@ mod irq_latch;
 mod irq_p;
 #[cfg(feature = "board-small-boards")]
 mod jaleco_jf11;
+#[cfg(feature = "board-636")]
+mod top_star;
 #[cfg(feature = "board-jaleco-72-92-86")]
 mod jaleco_jf13;
 #[cfg(feature = "board-jaleco-72-92-86")]
@@ -336,6 +338,8 @@ pub use irq_latch::{IrqLatch, IrqLatchKind};
 pub use irq_p::{IrqP, IrqPKind};
 #[cfg(feature = "board-small-boards")]
 pub use jaleco_jf11::JalecoJf11;
+#[cfg(feature = "board-636")]
+pub use top_star::TopStar;
 #[cfg(feature = "board-jaleco-72-92-86")]
 pub use jaleco_jf13::JalecoJf13;
 #[cfg(feature = "board-jaleco-72-92-86")]

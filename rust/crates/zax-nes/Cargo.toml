@@ -164,6 +164,7 @@ default = [
     "board-259",
     "board-287",
     "board-629",
+    "board-636",
     "board-313",
     "board-325",
     "board-191",
@@ -989,6 +990,7 @@ board-224 = ["board-mmc3-clones", "board-268"]
 board-259 = ["board-mmc3-clones"]
 board-287 = ["board-mmc3-clones"]
 board-629 = ["board-mmc3-clones"]
+board-636 = []
 board-313 = ["board-mmc3-clones"]
 board-325 = ["board-mmc3-clones"]
 board-191 = ["board-mmc3-chrram"]
