@@ -358,7 +358,9 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
      `$4012`/`$4035`/`$4036`, period `$4032`, start and mode `$4033`, stops `$4037-$4039`, status
      at `$4014`; mixed in `Run` with an optional filter. Its comments leave the end markers and
      some stops as guesses. MAME does not wire them (its VT APU is the NES one, "TODO").
-  2. VT32 CHR-RAM mode (`$411D` D2), sprite 0 hit in 8 bpp, the MMC1 mode's write filter.
+  2. Done: VT32 CHR-RAM mode (`$411D` D2) and the MMC1 mode's write filter (00726180), sprite 0
+     hit in 8 bpp (78020120); the 27 VT32 dumps draw the same frames, none of them seen using
+     either in their first 600 frames.
   3. VT369: sound timer IRQ, the A12 counter on enhanced fetches, 426.3's LCD controller, the
      16-bit DAC and its low-pass filter (today the `OneBus` 7-bit DAC).
   4. 531 (Little-Kim PC-95) keyboard and voice. NRS's chip is a stub (status 0, the bit
