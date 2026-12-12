@@ -265,7 +265,15 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
 - [ ] 10e-1, the owner's archives (2026-12-12): 2 486 real images (ProjectPnP2023-12-31's
       2 322 plug and play dumps, about 1 000 of them VT; 23 VT389 of mapper 496; the voice boards
       177.1, 178.2, 241.1-2; ten lot 8 multicarts; 629 and 636, newer than nes20db 2026-09-26),
-      benched on dev and on the branch. Local only; how to resume: `G:/tmp/bigbench/REPRISE.md`.
+      benched on dev and on the branch, then the owner's second batch (33 archives, 416 new
+      images). Local only; how to resume: `G:/tmp/bigbench/REPRISE.md`. Result: **no regression**.
+      The 392 VT images the verdict flagged were checked by picture: 387 draw (the golden-core
+      tile hash stays empty under the VT PPU of 7b, a measurement artefact) and the 7 blank ones
+      were blank on dev too (10d.8). Gains: 506 VT images went from frozen to drawing, 17 and 8
+      refused or frozen dumps now run (515, 533, 553, 116.3, 313, 364, 365, 371, 531, 594...).
+      New real dumps for numbers only fixtures had checked: 116.3, 178.2, 196.1-2, 234.1,
+      313.1-2, 364, 365, 371, 396.1-2, 496 (23 VT389), 531, 533, 594, 257.2, 177.1, 241.1-2 and
+      ten lot 8 multicarts. Open: 365 (Asder PC-95) black, 234.1 and 467 odd, 629/636 missing.
 - [ ] 10e, checks owed: *Mega Man Remastered* 4.6 (lot 6 note); the 28 bench images that are not
       ok under both headers, one by one (not regressions, never reviewed).
 - [ ] 10f, sound and missing parts:
