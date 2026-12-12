@@ -255,6 +255,10 @@ pub struct Mmc3P {
     /// derived by [`Mmc3P::refresh`], so not saved.
     ram_windows: u8,
     ram_banks: [u8; 8],
+    /// The DIP switches and solder pads (334, 339, 344, 370, 401, 432, 555): the cartridge's
+    /// switch word (lot 10i, NintendulatorNRS `ROM->dipValue`), `None` for a game the switch
+    /// table does not list, whose switches read all off as before. Refreshed at reset.
+    switches: Option<u32>,
     /// 406's and 451's flash command sequence and busy countdown (`sst39sf040.sequence`,
     /// `.time_out`), saved for those kinds only.
     #[cfg(any(feature = "board-406", feature = "board-451"))]
@@ -292,6 +296,28 @@ impl Mmc3P {
                     0
                 }
             },
+            switches: memory.switches(),
+        }
+    }
+
+    /// The switch word, all off without one.
+    fn dip(&self) -> u32 {
+        self.switches.unwrap_or(0)
+    }
+
+    /// The low byte of the switch word, what a read of the switches answers.
+    fn dip_byte(&self) -> u8 {
+        self.dip().to_le_bytes()[0]
+    }
+
+    /// Whether the switches float `$8000-$FFFF` now: `mapper401.cpp` `prgCE` (switch 1 with
+    /// `reg[1]` D7) and `mapper432.cpp` submapper 4 (switch 1 with the pad, `reg[0]` D0).
+    fn floats_prg(&self) -> bool {
+        let first = self.dip() & 1 != 0;
+        match self.kind {
+            Mmc3PKind::M401 => first && self.outer[1] & 0x80 != 0,
+            Mmc3PKind::M432 => self.submapper == 4 && first && self.outer[0] & 0x01 != 0,
+            _ => false,
         }
     }
 
@@ -584,10 +610,13 @@ impl Mmc3P {
             }
             // `prg_fix_mmc3_399`: 0, `reg[0]`, `reg[1]`, last.
             Mmc3PKind::M399 => [0, o[0], o[1], LAST][slot],
-            // `prg_swap_mmc3_401` with the DIP switches at 0 (J37): `reg[1]` D5-D6 cross into A19-A20.
+            // `prg_swap_mmc3_401` (`mapper401.cpp` `prgOR`): A19-A20 from `reg[2]` D5-D6 when
+            // switches 2 and 3 are set, else `reg[1]` D6-D5 crossed.
             Mmc3PKind::M401 => {
-                let base =
-                    (o[1] & 0x1F) | (o[2] & 0x80) | ((o[1] & 0x40) >> 1) | ((o[1] & 0x20) << 1);
+                let dip = self.dip();
+                let a19 = if dip & 2 != 0 { o[2] & 0x20 } else { (o[1] & 0x40) >> 1 };
+                let a20 = if dip & 4 != 0 { o[2] & 0x40 } else { (o[1] & 0x20) << 1 };
+                let base = (o[1] & 0x1F) | (o[2] & 0x80) | a19 | a20;
                 base | (page & (!o[3] & 0x1F))
             }
             Mmc3PKind::M410 => (o[1] | ((o[2] & 0xC0) << 2)) | (page & (!o[3] & 0x3F)),
@@ -953,7 +982,7 @@ impl Mmc3P {
         match self.kind {
             Mmc3PKind::M344 => self.outer[0] & 0x08 != 0,
             // `mapper432.cpp`: submapper 1's pad is `reg[1]` D5, 2-3's `reg[0]` D0; submapper 4's
-            // pad only opens the bus when the switch is on, which it never is here.
+            // pad only floats the bus when switch 1 is on (`floats_prg`).
             Mmc3PKind::M432 => match self.submapper {
                 0 => self.outer[0] & 0x01 != 0 || (self.small_432() && self.outer[1] & 0x20 != 0),
                 1 => self.outer[1] & 0x20 != 0,
@@ -1624,6 +1653,7 @@ impl Mapper for Mmc3P {
     }
 
     fn reset(&mut self, memory: &mut CartridgeMemory) {
+        self.switches = memory.switches();
         self.mmc3.reset(memory);
         self.power_on();
     }
@@ -1772,7 +1802,7 @@ impl Mapper for Mmc3P {
     /// The DIP / solder-pad read of 344 and 432 replaces the whole of `$8000-$FFFF`, so their
     /// windows leave the cached path while it is on.
     fn rom_windows(&self, memory: &CartridgeMemory) -> [usize; 4] {
-        if self.reads_dip() || self.flash_answers() || self.pad_mask() != 0 {
+        if self.reads_dip() || self.flash_answers() || self.pad_mask() != 0 || self.floats_prg() {
             return [super::NO_ROM_WINDOW; 4];
         }
         self.mmc3
@@ -1783,12 +1813,18 @@ impl Mapper for Mmc3P {
     }
 
     fn try_read_prg(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
-        // The switches and the pad are 0 (J37).
+        // The switches and the pad: the cartridge's switch word (lot 10i), all off for a game
+        // the switch table does not list (J37).
         if address >= 0x8000 && self.reads_dip() {
-            return Some(0);
+            return Some(self.dip_byte());
+        }
+        if address >= 0x8000 && self.floats_prg() {
+            return None;
         }
         if address >= 0x8000 && self.pad_mask() != 0 {
-            return self.mmc3.try_read_prg(memory, address & !self.pad_mask());
+            let mask = self.pad_mask();
+            let pads = u16::try_from(self.dip() & u32::from(mask)).unwrap_or(0);
+            return self.mmc3.try_read_prg(memory, (address & !mask) | pads);
         }
         // `sst39sf040_read`: the IDs in the software-ID mode (A0 the model), the toggle bit D6
         // and `& $77` while an erase runs.
@@ -1797,8 +1833,8 @@ impl Mapper for Mmc3P {
             let byte = self.mmc3.try_read_prg(memory, address);
             return self.flash.read(&self.flash_chip(), address, byte);
         }
-        // `extcl_cpu_rd_mem_370`: `$5000-$5FFF` reads `DIP & $80 | open bus & $7F`; the DIP is 0
-        // and the high address byte stands in for the bus (J33).
+        // `extcl_cpu_rd_mem_370`: `$5000-$5FFF` reads `DIP & $80 | open bus & $7F`; the DIP is
+        // the switch word and the high address byte stands in for the bus (J33).
         // `extcl_cpu_rd_mem_555`: `$5800-$5FFF` the timer's expiry in D7 over `$5C`, `$5000-$57FF`
         // the RAM's 4 KiB bank 2.
         if self.kind == Mmc3PKind::M555 && (0x5000..=0x5FFF).contains(&address) {
@@ -1823,14 +1859,14 @@ impl Mapper for Mmc3P {
                 .then(|| rom[(0xE * 0x2000 + usize::from(address & 0x1FFF)) % rom.len()]);
         }
         if self.kind == Mmc3PKind::M370 && (0x5000..=0x5FFF).contains(&address) {
-            return Some(address.to_be_bytes()[0] & 0x7F);
+            return Some((address.to_be_bytes()[0] & 0x7F) | (self.dip_byte() & 0x80));
         }
         if self.kind == Mmc3PKind::M334
             && (0x6000..=0x7FFF).contains(&address)
             && address & 0x0002 != 0
             && self.mmc3.prg_ram_enabled()
         {
-            return Some(address.to_be_bytes()[0] & 0xFE);
+            return Some((address.to_be_bytes()[0] & 0xFE) | (self.dip_byte() & 0x01));
         }
         self.mmc3.try_read_prg(memory, address)
     }
@@ -1881,7 +1917,8 @@ impl Mapper for Mmc3P {
     }
 
     /// `extcl_cpu_every_cycle_555`: with `reg[0]` D3 clear the timer is held at 0; set, it counts
-    /// CPU cycles to `(DIP | $10) << 25`, the DIP being 0 here (J37), about five minutes.
+    /// CPU cycles to `(DIP | $10) << 25`, the DIP the cartridge's switch word (0 when the switch
+    /// table does not list the game, about five minutes).
     fn on_cpu_cycle(&mut self, _memory: &mut CartridgeMemory) {
         // `sst39sf040_tick`: the end of an erase ends the command.
         #[cfg(any(feature = "board-406", feature = "board-451"))]
@@ -1906,7 +1943,7 @@ impl Mapper for Mmc3P {
             self.expired_555 = false;
         } else {
             self.timer_555 = self.timer_555.wrapping_add(1);
-            if self.timer_555 == 0x10 << 25 {
+            if self.timer_555 == (self.dip() | 0x10) << 25 {
                 self.expired_555 = true;
             }
         }
