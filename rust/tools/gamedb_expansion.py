@@ -101,6 +101,9 @@ def write(path, rows, build, games, what):
 # UM6578): data_crc -> device, title.
 OVERRIDES = {
     0x715D66AE: ("um6578_mouse", "Plug-and-Play\\Go! Go! Conny-chan Mouse (NintendulatorNRS: PS/2 mouse)"),
+    # Lot 10j: the Asder PC-95 polls a Family BASIC keyboard (NintendulatorNRS `mapper365.cpp`);
+    # without one its menu reads open bus as a mouse click and leaves for a dead screen.
+    0xB8653298: ("family_keyboard", "Educational Computers\\Asder PC-95 (Polish) (NintendulatorNRS: keyboard)"),
 }
 
 
