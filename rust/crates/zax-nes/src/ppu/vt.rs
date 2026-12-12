@@ -1134,6 +1134,7 @@ impl Ppu2C02 {
         } else {
             if dot == 256 {
                 state.big_sprites.clear();
+                state.sprite_zero_in_line = false;
                 self.v = (self.v & !0x041F) | (self.t & 0x041F);
             }
             let number = usize::try_from(column & 0x3F).unwrap_or(0);
@@ -1155,6 +1156,10 @@ impl Ppu2C02 {
                     pair[0] = byte & 0x0F;
                     pair[1] = byte >> 4;
                 }
+                // Lot 10f: sprite 0 in range comes first in the list (`Spr0InLine`).
+                if number == 0 {
+                    state.sprite_zero_in_line = true;
+                }
                 state.big_sprites.push((pixels, attribute, x));
             }
         }
@@ -1172,7 +1177,7 @@ impl Ppu2C02 {
         };
         let mut shown = background;
         if self.mask & 0x10 != 0 && (!clip_left || self.mask & 0x04 != 0) {
-            for (pixels, attribute, sprite_x) in &state.big_sprites {
+            for (slot, (pixels, attribute, sprite_x)) in state.big_sprites.iter().enumerate() {
                 let Some(column) = x.checked_sub(usize::from(*sprite_x)) else {
                     continue;
                 };
@@ -1181,6 +1186,12 @@ impl Ppu2C02 {
                 };
                 if pixel == 0 {
                     continue;
+                }
+                // Lot 10f: the 8 bpp mode's sprite 0 hit (`RunNoSkip8bpp`): the first sprite of
+                // the line, sprite 0, over any background bit, before dot 255.
+                if slot == 0 && state.sprite_zero_in_line && background != 0 && x < 255 {
+                    state.sprite_zero_hit_pending = true;
+                    state.sprite_zero_in_line = false;
                 }
                 if !(background != 0 && attribute & 0x20 != 0) {
                     shown = pixel | ((attribute << 4) & 0xF0);
