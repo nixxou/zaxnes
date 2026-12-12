@@ -289,6 +289,18 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       (with its Game Doctor, mappers and Master Link parts), Magic Card, Super Magic Card (with its
       transfer), Pro Action Replay, Souseki Fammy; the Game Genie and the Study Box are already
       in this build (check against NRS's versions).
+- [ ] 10i, cartridge switches (owner question, 2026-12-12): DIP switches, solder pads and front
+      switches (game count or menu of a multicart, language, region, a 2-in-1's game select).
+      Today only the Vs. System's DIP switches are settings (`emu.vs_dip_*`); every other board
+      reads a fixed value (NRS ports: `ROM->dipValue` all off, 463's `0x010`; older boards their
+      own constants, e.g. a `SOLDER_PAD` of 0). NRS reads `dipValue` in 134 places over about 95
+      boards and names the settings per CRC in `dip.cfg` (721 games: mask, default, named
+      choices; GPL-2 or later, so usable here with attribution). Plan: one `Cartridge` switch
+      word set before power-on and read by every board that has switches (default = the
+      board's or `dip.cfg`'s), `dip.cfg` turned into a per-CRC table, a "Cartridge switches"
+      section in the game's options (stored per game, named choices, English and French),
+      libretro core options, savestates carrying the word; a change takes effect at the next
+      reset as on the real cartridge (power off, flip, power on).
 - [ ] 10h, owner decisions: VT1682 (another console, MAME only, a lot of its own); modems (none
       built, none in the plan).
 - Impossible as things stand: Bung MFC (761, no dump), 762 and 3927 (bad dumps), Go Retro!
