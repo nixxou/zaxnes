@@ -294,7 +294,7 @@ pub struct MultiP {
     submapper: u8,
     /// The header's mirroring, which 400 returns to while its outer register holds `$80`.
     header_mirroring: NametableMirroring,
-    /// The DIP switches (414's `$C000` disable, 428's `$6000` read): the cartridge's switch word
+    /// The DIP switches (237, 338, 360, 380, 390, 414, 428): the cartridge's switch word
     /// (lot 10i), `None` for a game the switch table does not list (the switches then read as
     /// before, all off).
     dip: Option<u32>,
@@ -720,11 +720,26 @@ impl MultiP {
                 b.map_chr_8k(reg);
                 mirror(reg & 0x10 == 0)
             }
-            MultiPKind::M360 => {
-                b.map_prg_32k(0);
-                b.map_chr_8k(0);
-                mirror(true)
-            }
+            // `mapper360.cpp` submapper 0: the register is the switches with D5 set (lot 10i);
+            // a game the switch table does not list keeps bank 0, CHR bank 0, vertical (J37).
+            MultiPKind::M360 => match self.dip {
+                Some(word) => {
+                    let reg = i32::from(word.to_le_bytes()[0]) | 0x20;
+                    if reg & 0x1F < 2 {
+                        b.map_prg_32k((reg >> 1) & 0x0F);
+                    } else {
+                        b.map_prg_16k(0, reg & 0x1F);
+                        b.map_prg_16k(2, reg & 0x1F);
+                    }
+                    b.map_chr_8k(reg);
+                    mirror(reg & 0x10 == 0)
+                }
+                None => {
+                    b.map_prg_32k(0);
+                    b.map_chr_8k(0);
+                    mirror(true)
+                }
+            },
             // `prg_fix_381`: D0-D3 rotated left (D3 → bit 0), the reset count as the outer bank.
             MultiPKind::M381 => {
                 let outer = r[3] << 4;
@@ -861,7 +876,8 @@ impl MultiP {
                 }
                 mirror(r[0] & 0x0010 == 0)
             }
-            // `prg_fix_390`: the second register's D4-D5 the mode (its DIP read ORs 0: J37).
+            // `prg_fix_390`: the second register's D4-D5 the mode (its DIP read, `mapper390.cpp`
+            // `readDIP`, ORs the switch word into the address in mode 1).
             MultiPKind::M390 => {
                 let bank = r[1];
                 match r[1] & 0x30 {
@@ -1250,7 +1266,16 @@ impl MultiP {
             // NintendulatorNRS `mapper380.cpp`: every submapper but 1 (lot NES20DB step 6).
             MultiPKind::M380 => self.submapper != 1 && self.regs[0] & 0x100 != 0,
             MultiPKind::M414 => self.disables_c000_414(),
+            MultiPKind::M390 => self.dip.is_some() && self.regs[1] & 0x30 == 0x10,
             _ => false,
+        }
+    }
+
+    /// The switch word, all off without one.
+    const fn dip(&self) -> u32 {
+        match self.dip {
+            Some(word) => word,
+            None => 0,
         }
     }
 
@@ -1821,11 +1846,38 @@ impl Mapper for MultiP {
             }
         }
         // `extcl_cpu_rd_mem_237`: with A0 of the address register set, `$8000-$FFFF` reads the
-        // DIP switches (none set here: J37); 338's two DIP reads the same way.
+        // DIP switches (the switch word, all off for an unlisted game: J37); 338's two DIP reads
+        // the same way.
         if address >= 0x8000 && self.reads_are_special() {
-            // 380's DIP read returns the low address byte ORed with the switches (0: J37).
+            // 380's DIP read: puNES returns the low address byte ORed with the switches (0: J37);
+            // for a game the switch table lists, `mapper380.cpp` `readPad` reads the ROM with
+            // the low four address bits from the switches.
             if self.kind == MultiPKind::M380 {
-                return Some(Some(address.to_le_bytes()[0]));
+                return Some(match self.dip {
+                    Some(word) => {
+                        let pads = u16::from(word.to_le_bytes()[0] & 0x0F);
+                        self.banks.read_prg(
+                            (address & !0x0F) | pads,
+                            memory.rom().prg_rom(),
+                            memory.prg_ram(),
+                        )
+                    }
+                    None => Some(address.to_le_bytes()[0]),
+                });
+            }
+            // `mapper390.cpp` `readDIP`: mode 1 reads the ROM at the address ORed with the switches.
+            if self.kind == MultiPKind::M390 {
+                let pads = u16::try_from(self.dip() & 0xFFFF).unwrap_or(0);
+                return Some(self.banks.read_prg(
+                    address | pads,
+                    memory.rom().prg_rom(),
+                    memory.prg_ram(),
+                ));
+            }
+            // `mapper338.cpp`: `$F004` answers the switches' low byte, `$F008` their high byte.
+            if self.kind == MultiPKind::M338 {
+                let [low, high, ..] = self.dip().to_le_bytes();
+                return Some(Some(if self.regs[0] & 0xFF0F == 0xF008 { high } else { low }));
             }
             if self.kind == MultiPKind::M414 {
                 return Some(if address >= 0xC000 {
@@ -1842,7 +1894,8 @@ impl Mapper for MultiP {
                     memory.prg_ram(),
                 ));
             }
-            return Some(Some(0));
+            // 237's DIP read (`mapper237.cpp` `readPad`).
+            return Some(Some(self.dip_byte()));
         }
         None
     }
