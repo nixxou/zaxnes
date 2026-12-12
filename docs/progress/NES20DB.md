@@ -274,6 +274,22 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       New real dumps for numbers only fixtures had checked: 116.3, 178.2, 196.1-2, 234.1,
       313.1-2, 364, 365, 371, 396.1-2, 496 (23 VT389), 531, 533, 594, 257.2, 177.1, 241.1-2 and
       ten lot 8 multicarts. Open: 365 (Asder PC-95) black, 234.1 and 467 odd, 629/636 missing.
+- [ ] 10j, black, grey or garbled here and running in NRS (owner request 2026-12-12: compare
+      with the other emulator; NRS captured by `G:/tmp/nrsshot/shot.ps1`, pictures in
+      `G:/tmp/nrsshot/known`). Our bugs, each to fix:
+  1. VT09 Jungletac (Garden Maze, Dangerous Zone, Worm Catch, Number Quest, Quick Shot, Fruit) and
+     Ice Climb (VT369 256.13): black here, play in NRS (10d.8).
+  2. 467 (72-in-1, 8VDd): black here, menu in NRS.
+  3. 534 GameStar Smart Genius (two of four, 534.1 included): black here, menu in NRS.
+  4. 234.1 Ultra League Soccer: scrambled here, title in NRS.
+  5. 313.2 Batman Returns (JY-039): black by frame 1800 here, title in NRS.
+  6. 365 Asder PC-95: black here, menu in NRS without any keyboard.
+  7. 314 Dynavision 30-in-1 and 64 Games: black here, menus in NRS.
+  8. CNEDC Family Computer System v3.1: "SORRY!! NO KEYBOARD" here, F BASIC in NRS (its keyboard
+     plugged by default); v2.1 runs in both.
+  9. 176.1 Cornucopia (Super Rich): grey here, title in NRS.
+  10. 426 Red5 240-in-1 (with its serial ROM): background garbled here, clean in NRS (10d.7).
+  11. The rest of the bench's blank screens (`G:/tmp/nok/blank.txt`), compared the same way.
 - [ ] 10e, checks owed: *Mega Man Remastered* 4.6 (lot 6 note); the 28 bench images that are not
       ok under both headers, one by one (not regressions, never reviewed).
 - [ ] 10f, sound and missing parts:
