@@ -70,6 +70,9 @@ pub struct ChipSwitch {
     /// 446's board, `None` for the other kinds.
     #[cfg(feature = "board-446")]
     ext_446: Option<Box<Mindkids>>,
+    /// 351's DIP switches (`$5000` reads, bits 2-0): the low byte of the cartridge's switch word
+    /// (lot 10i), 0 for a game the switch table does not list. Refreshed at reset.
+    dip: u8,
 }
 
 /// The chip a board is running.
@@ -430,6 +433,7 @@ impl ChipSwitch {
             mmc1: Mmc1::new(memory),
             #[cfg(feature = "board-446")]
             ext_446: (kind == ChipSwitchKind::M446).then(|| Box::new(Mindkids::new(memory))),
+            dip: memory.switches().unwrap_or(0).to_le_bytes()[0],
         };
         board.apply(None);
         board
@@ -916,6 +920,7 @@ impl Mapper for ChipSwitch {
     }
 
     fn reset(&mut self, memory: &mut CartridgeMemory) {
+        self.dip = memory.switches().unwrap_or(0).to_le_bytes()[0];
         self.regs = Self::power_on_regs(self.kind);
         self.index = 0;
         self.mmc3.reset(memory);
@@ -991,12 +996,13 @@ impl Mapper for ChipSwitch {
         }
     }
 
-    /// `extcl_cpu_rd_mem_351`: `$5000-$5FFF` reads `(open bus & $F8) | DIP`; the DIP is 0 and the
+    /// `extcl_cpu_rd_mem_351`: `$5000-$5FFF` reads `(open bus & $F8) | DIP`; the DIP is the
+    /// cartridge's switch word (lot 10i, 0 when the switch table does not list the game) and the
     /// high address byte stands in for the bus (FIDELITY-LEADS J33). `extcl_cpu_rd_mem_446`:
     /// `$8000-$FFFF` through the flash chip, which answers itself while busy or in its ID mode.
     fn try_read_prg(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
         if self.kind == ChipSwitchKind::M351 && (0x5000..=0x5FFF).contains(&address) {
-            return Some(address.to_be_bytes()[0] & 0xF8);
+            return Some((address.to_be_bytes()[0] & 0xF8) | (self.dip & 0x07));
         }
         let byte = self
             .banks()

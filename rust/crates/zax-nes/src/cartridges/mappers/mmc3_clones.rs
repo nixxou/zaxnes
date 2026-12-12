@@ -207,6 +207,9 @@ pub struct Mmc3Clone {
     /// for that kind only); `outer[0]` counts the attribute fetches of the line, `outer[1]` is 1
     /// after a nametable fetch, `outer[2]` 1 while the next line is the pre-render one.
     last_fetch: i64,
+    /// 260's DIP switches (`$5000` reads, bits 1-0): the low byte of the cartridge's switch word
+    /// (lot 10i), 0 for a game the switch table does not list. Refreshed at reset.
+    dip: u8,
 }
 
 impl Mmc3Clone {
@@ -220,6 +223,7 @@ impl Mmc3Clone {
             chr_ram: memory.rom().chr_rom().is_empty(),
             sub: u8::try_from(memory.rom().header().submapper).unwrap_or(0),
             last_fetch: i64::MIN / 2,
+            dip: memory.switches().unwrap_or(0).to_le_bytes()[0],
         }
     }
 
@@ -1017,7 +1021,8 @@ impl Mapper for Mmc3Clone {
     /// Mapper 313 is a reset-based multicart: "When an interruption of the M2 signal is detected,
     /// the higher address lines are automatically incremented" (nesdev, "NES 2.0 Mapper 313");
     /// Mesen2 `ResetTxrom.h:9-14`. No other kind reacts to RESET.
-    fn soft_reset(&mut self, _memory: &mut CartridgeMemory) {
+    fn soft_reset(&mut self, memory: &mut CartridgeMemory) {
+        self.dip = memory.switches().unwrap_or(0).to_le_bytes()[0];
         // `mapper629.cpp` `reset`: a soft reset toggles the 32 KiB mode.
         if self.kind == Mmc3CloneKind::M629 {
             self.outer[0] ^= 0x40;
@@ -1035,6 +1040,7 @@ impl Mapper for Mmc3Clone {
     }
 
     fn reset(&mut self, memory: &mut CartridgeMemory) {
+        self.dip = memory.switches().unwrap_or(0).to_le_bytes()[0];
         self.mmc3.reset(memory);
         self.power_on(memory);
     }
@@ -1144,10 +1150,11 @@ impl Mapper for Mmc3Clone {
         if let Some(offset) = self.ram_198(memory, address) {
             return Some(memory.prg_ram()[offset]);
         }
-        // nesdev: `$5000` read, bits 1-0 the DIP switches (none set); the rest the bus, for
-        // which the high address byte stands (FIDELITY-LEADS J33).
+        // nesdev: `$5000` read, bits 1-0 the DIP switches (the cartridge's switch word, lot 10i;
+        // `mapper260.cpp` `readSolderPad`); the rest the bus, for which the high address byte
+        // stands (FIDELITY-LEADS J33).
         if self.kind == Mmc3CloneKind::M260 && (0x5000..=0x5FFF).contains(&address) {
-            return Some(address.to_be_bytes()[0] & !0x03);
+            return Some((address.to_be_bytes()[0] & !0x03) | (self.dip & 0x03));
         }
         if self.kind == Mmc3CloneKind::M238 && (0x4020..=0x7FFF).contains(&address) {
             return Some(self.outer[0]);

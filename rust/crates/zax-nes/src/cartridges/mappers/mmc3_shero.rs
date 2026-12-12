@@ -107,6 +107,10 @@ pub struct Mmc3Shero {
     /// Power-on zero, which the page does not state and which is this build's default for every
     /// register no page gives a power-up value: CHR-ROM, first 256 KiB half everywhere.
     register: u8,
+    /// What a read of `$4100` answers: [`Mmc3Shero::JUMPER`], or, since lot 10i, the low byte
+    /// of the cartridge's switch word when the switch table lists the game (`mapper262.cpp`
+    /// `readPad`: `ROM->dipValue`, its bit 7 the title). Refreshed at reset.
+    jumper: u8,
 }
 
 impl Mmc3Shero {
@@ -141,14 +145,23 @@ impl Mmc3Shero {
     /// titles a dump is; the page defines no submapper either. So this build answers **0**, the
     /// page's first-listed title, and records the gap: a *Samurai Spirits* dump needs a submapper
     /// the page does not define, or a per-ROM table, and §5 of `docs/review/UNL-census.md` is why
-    /// no such table can be built here — there is no ROM of this number to run.
+    /// no such table can be built here — there is no ROM of this number to run. Since lot 10i
+    /// NintendulatorNRS's switch table is that per-ROM table for the dumps it lists (`jumper`).
     const JUMPER: u8 = 0x00;
+
+    /// The jumper of a cartridge: its switch word's low byte, [`Self::JUMPER`] without one.
+    fn jumper(memory: &CartridgeMemory) -> u8 {
+        memory
+            .switches()
+            .map_or(Self::JUMPER, |word| word.to_le_bytes()[0])
+    }
 
     pub(crate) fn new(memory: &CartridgeMemory, mapper: i32) -> Self {
         let mut board = Self {
             // 262 and not 4, the tightening every MMC3 clone here makes.
             mmc3: Mmc3::new(memory, mapper),
             register: 0,
+            jumper: Self::jumper(memory),
         };
         // The board's wiring drives CIRAM A10 and A11, so the chip's mirroring register reaches
         // nothing; see the type's own note.
@@ -316,6 +329,7 @@ impl Mapper for Mmc3Shero {
     fn reset(&mut self, memory: &mut CartridgeMemory) {
         self.mmc3.reset(memory);
         self.register = 0;
+        self.jumper = Self::jumper(memory);
         memory.set_mirroring(NametableMirroring::FourScreen);
         self.refresh();
     }
@@ -335,7 +349,7 @@ impl Mapper for Mmc3Shero {
     /// The jumper, in bit 7 of a read of `$4100`; see [`Mmc3Shero::JUMPER`].
     fn try_read_prg(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
         if address & Self::PORT_MASK == Self::PORT {
-            return Some(Self::JUMPER);
+            return Some(self.jumper);
         }
 
         self.banks()
