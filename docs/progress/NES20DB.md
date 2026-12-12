@@ -229,6 +229,10 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       keyboard and tape of lot KEYBOARDS plugged with the machine. Checked with the owner's
       BIOS: the menu, "1" into BASIC, `PRINT 7` answers 7. Not built: a cartridge behind the
       machine (menu item 2 runs an empty slot); NRS loads the game under the device.
+- [x] 10b-bis, done: 629 (d548bc07, Rinco 12-in-1, an MMC3 clone kind whose `$6000` writes latch
+      the outer bits and whose RESET toggles a 32 KiB mode) and 636 (e8a81f79, Top Star: a latch,
+      CHR-RAM and a 24C02 EEPROM at `$6000` saved as the battery RAM), both after NintendulatorNRS,
+      both dumps boot. The EEPROM save itself is not yet seen written by the game.
 - [ ] 10c, Dr. PC Jr. (NRS `plugThruDevice_DoctorPCJr.cpp`, 661 lines; BIOS v1.5 and disks in the
       collection, the DOS disk is a `.DDI` image to read).
 - [ ] 10d, VT fixes:
