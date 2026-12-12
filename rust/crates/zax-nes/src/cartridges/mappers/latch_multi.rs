@@ -411,9 +411,6 @@ pub struct LatchMulti {
     open_bus: u8,
     /// The 8 KiB PRG-ROM bank `$6000-$7FFF` shows (51, 108, 120, 125), or `None`. Derived.
     rom_6000: Option<i32>,
-    /// Mapper 235's mode, from the size of its PRG-ROM (`Bmc235.h`, the `switch` on
-    /// `GetPrgPageCount()`).
-    size_mode: u8,
     /// Whether mapper 236 has CHR-RAM, so that its register drives the outer PRG bank instead of
     /// CHR (`Bmc70in1.h`, `_useOuterBank`).
     chr_ram: bool,
@@ -441,12 +438,6 @@ impl LatchMulti {
             flag: false,
             open_bus: 0,
             rom_6000: None,
-            size_mode: match pages_16k {
-                64 => 0,
-                128 => 1,
-                256 => 2,
-                _ => 3,
-            },
             chr_ram: memory.rom().chr_rom().is_empty(),
             submapper: if kind == LatchKind::M108 {
                 Self::submapper_108(memory)
@@ -785,7 +776,9 @@ impl LatchMulti {
             // open bus past the ROM, horizontal mirroring protecting CHR-RAM, the fourth 256 KiB
             // block's UNROM `$C000`, and a second 128 KiB chip's game that RESET toggles
             // (`regs[7]`, `regs[0]` the data) (lot NES20DB step 6).
-            LatchKind::M235 if self.sub != 0 => {
+            // Lot 10j: every submapper, 0 included (Mesen2's `Bmc235.h` size table opened half
+            // of a 2 MiB 1500-in-1, whose menu probes its chips).
+            LatchKind::M235 => {
                 self.banks.map_chr_8k(0);
                 if self.regs[7] != 0 {
                     let base = (self.pages_16k & 0xC0) | (r0 & 7);
@@ -812,36 +805,6 @@ impl LatchMulti {
                     H
                 } else {
                     V
-                })
-            }
-            // `Bmc235.h:24-55`.
-            LatchKind::M235 => {
-                const CONFIG: [[(i32, bool); 4]; 4] = [
-                    [(0x00, false), (0x00, true), (0x00, true), (0x00, true)],
-                    [(0x00, false), (0x00, true), (0x20, false), (0x00, true)],
-                    [(0x00, false), (0x00, true), (0x20, false), (0x40, false)],
-                    [(0x00, false), (0x20, false), (0x40, false), (0x60, false)],
-                ];
-                self.banks.map_chr_8k(0);
-                if self.addr == 0 && !self.flag {
-                    self.prg_16k(0, 1);
-                    return None;
-                }
-                let (high, open) =
-                    CONFIG[usize::from(self.size_mode)][usize::from((self.addr >> 8) & 0x03)];
-                let bank = high | (a & 0x1F);
-                if open {
-                    self.open_bus = 0b1111;
-                } else if a & 0x800 != 0 {
-                    let page = (bank << 1) | ((a >> 12) & 0x01);
-                    self.prg_16k(page, page);
-                } else {
-                    self.prg_16k(bank << 1, (bank << 1) + 1);
-                }
-                Some(if a & 0x0400 != 0 {
-                    NametableMirroring::SingleScreenA
-                } else {
-                    pick(a & 0x2000 != 0, H, V)
                 })
             }
             // `Bmc70in1.h:33-51`: `regs` = bank mode, outer bank, PRG register, CHR register.
@@ -1707,7 +1670,7 @@ impl LatchMulti {
             // every slot at -1, which left a 16 KiB single game without its first page).
             LatchKind::M286 => self.regs = [0x0C, 0x0D, 0x0E, 0x0F, 0, 0, 0, 0],
             // `mapper235.cpp` `reset`: a second 128 KiB chip starts in its own game.
-            LatchKind::M235 if self.sub != 0 && self.pages_16k & 8 != 0 => self.regs[7] = 1,
+            LatchKind::M235 if self.pages_16k & 8 != 0 => self.regs[7] = 1,
             _ => {}
         }
         let mirroring = self.map();
@@ -1789,7 +1752,7 @@ impl Mapper for LatchMulti {
             }
             // `mapper235.cpp` `reset`: RESET toggles between the multicart and the second chip's
             // game, and clears the latch.
-            LatchKind::M235 if self.sub != 0 && self.pages_16k & 8 != 0 => {
+            LatchKind::M235 if self.pages_16k & 8 != 0 => {
                 let game = self.regs[7] ^ 1;
                 self.addr = 0;
                 self.regs = [0; 8];
@@ -1895,7 +1858,7 @@ impl Mapper for LatchMulti {
             value = (rom & 0x08) | (value & rom & !0x08);
         }
         // 235 submappers: the reset-state game takes the data (`mapper235.cpp`).
-        if self.kind == LatchKind::M235 && self.sub != 0 {
+        if self.kind == LatchKind::M235 {
             self.regs[0] = value;
         }
         self.latch(address, value);
