@@ -290,6 +290,17 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
   9. 176.1 Cornucopia (Super Rich): grey here, title in NRS.
   10. 426 Red5 240-in-1 (with its serial ROM): background garbled here, clean in NRS (10d.7).
   11. The rest of the bench's blank screens (`G:/tmp/nok/blank.txt`), compared the same way.
+      Results (2026-12-12): 1 done (524be4bf VT09 4 KiB RAM, df7c6280 VT369 nametables at
+      CPU $3000); 2 done (467 menu, from the day's fixes); 3 harness only (the 534s need the
+      Subor keyboard the database plugs); 4 done (235fa47f, the 234.1 window never closed);
+      5 done; 6 OPEN (365: the menu sees a mouse click with no device after ~320 frames); 7 done
+      (21d180b0, 314 after NRS); 8 harness only (CNEDC needs the Family keyboard the database
+      plugs); 9 done (9bd94081, FK23C submapper 1); 10 done (Red5 clean); 11 done: 224
+      (d1929845), 286 (9414173d), 258 (3e7946dd), 235 (8863cda9), 176 submappers (cdefc895,
+      9bd94081, 25d45618), three PnP extracts on zero RAM (ef8c8549), OneBus $A001 (2c6b6dec),
+      Smart's recorded exceptions (4ee5b772, owner's rule: a proven-wrong header listed by CRC).
+      Black in NRS as well, not ours: 286 16604E70 and 44B9ACF2, 004 60EC83AC, 256 06886D00,
+      7BB11DE7, DE0A7DB2; the two 011 need Zappers.
 - [ ] 10e, checks owed: *Mega Man Remastered* 4.6 (lot 6 note); the 28 bench images that are not
       ok under both headers, one by one (not regressions, never reviewed).
 - [ ] 10f, sound and missing parts:
