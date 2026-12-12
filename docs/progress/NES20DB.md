@@ -301,9 +301,10 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       section in the game's options (stored per game, named choices, English and French),
       libretro core options, savestates carrying the word.
       Owner's refinement (2026-12-12): the switches are an **accessory** like the others of the
-      Controls window: a drawing of the cartridge's switches (DIP block, solder pads, a front
-      toggle) in its Visualise view, and an on-screen panel a hotkey brings up over the game,
-      each switch flipped with the mouse (or the hotkeys / a pad for whoever plays without one).
+      Controls window, drawn in **Visualise** like the pads and accessories (the cartridge with
+      its DIP block, solder pads or front toggle, each switch in its current position). That same
+      Visualise drawing is what a hotkey brings up over the game, and its switches are flipped
+      by clicking them (or with the hotkeys / a pad for whoever plays without a mouse).
       The word is then read live by the board, so a change acts when the real cartridge would
       see it (most read their pads at reset, some on every access): no forced reset, the
       board's own behaviour decides, as on hardware. The panel shows the names `dip.cfg` gives
