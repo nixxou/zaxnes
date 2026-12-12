@@ -327,8 +327,26 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       Smart's recorded exceptions (4ee5b772, owner's rule: a proven-wrong header listed by CRC).
       Black in NRS as well, not ours: 286 16604E70 and 44B9ACF2, 004 60EC83AC, 256 06886D00,
       7BB11DE7, DE0A7DB2; the two 011 need Zappers.
-- [ ] 10e, checks owed: *Mega Man Remastered* 4.6 (lot 6 note); the 28 bench images that are not
-      ok under both headers, one by one (not regressions, never reviewed).
+- [x] 10e, checks owed (2026-12-12): *Mega Man Remastered* (iNES 4, the database's 4.6) plays
+      into its stages and pause screen, the same frames under Smart and Database first. The 28
+      bench images not ok under both headers, each against NintendulatorNRS: expected for the
+      VS. System ones (coin), RacerMate (bike), the UM6578 extracts (their own PPU, the verdict's
+      artefact), the 518 learning cards (keyboard and drive), the bad dump of Soap Panic and the
+      BBK BIOS (its disk); the same picture as NRS, or better, for 6 (Parodius orig), 17 and the
+      561 conversions NRS leaves grey. Four were ours:
+      - 6ca4372c *Dancing Blocks* (143) keeps zero RAM under the default pattern (its NMI flushes a
+        `$0700` queue while `$04` is not 0).
+      - 9818902a mapper 185's disabled CHR reads the open bus (the address's low byte), D0 high on
+        Mighty Bomb Jack rev0 alone: *Family Computer Othello* (185.6) boots; the other 185 images
+        identical.
+      - 85e1c730 Front Fareast Magic Card trainers run at power-on (`JSR $7003`, `JMP ($FFFC)`):
+        *Kyonshies 2* (its Game Doctor conversion as iNES 6) and *Elrond* (6.1) boot; Parodius 6.1
+        now runs where it was grey, its background garbled where NRS's is black (left).
+      - Left: *Ganbare Goemon Gaiden* (25.3, Wii Virtual Console dump) jams in its first frames in
+        both headers; it runs code that overlaps instructions and writes mapper registers through
+        read-modify-writes and unofficial opcodes (`DCP $9DF4,X` reaching `$9E1C`, `ISC $CC22`,
+        `INC $A020,X`) before `JSR $84A0` lands in data. `$9001`/`$9003` as NintendulatorNRS
+        decodes them (no swap) did not change it. A cycle trace against NRS is the next step.
 - [ ] 10f, sound and missing parts:
   1. VT32 PCM/ADPCM channels: NRS has them (`OneBus_VT32.cpp` `APU_VT32`, corrected 2026-12-11:
      this plan first said it had none): two channels read straight from the ROM, 8-bit unsigned
