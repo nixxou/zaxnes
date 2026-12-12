@@ -1383,8 +1383,14 @@ impl NesCore {
         self.apply_region();
 
         self.bus.reset();
-        // The bus's power-on zeroed the work RAM; any other pattern goes over it.
-        if self.power_on_ram != crate::PowerOnRam::Zero {
+        // The bus's power-on zeroed the work RAM; any other pattern goes over it. Lot 10j: the
+        // images of [`ZERO_RAM_IMAGES`] keep zeros under the default pattern (NintendulatorNRS
+        // "custom" initialisation is zeros).
+        let zero_quirk = self.power_on_ram == crate::PowerOnRam::Pattern
+            && self
+                .rom_crc
+                .is_some_and(|crc| ZERO_RAM_IMAGES.binary_search(&crc).is_ok());
+        if self.power_on_ram != crate::PowerOnRam::Zero && !zero_quirk {
             self.power_on_ram.fill(self.bus.ram_mut());
         }
         self.bus.ppu_mut().reset();
@@ -3843,3 +3849,9 @@ enum IdleLoop {
     /// A `$2002` loop on the sprite 0 flag, waiting for the hit or for the flag to clear.
     ZeroHitPoll { period: i64, waits_for_hit: bool },
 }
+
+/// Lot 10j: images (data CRC, sorted) extracted from plug-and-play menus that read a warm-start
+/// signature in work RAM: with FCEUX's power-on pattern they go back to a menu that is not
+/// there (`$4100`, `JMP $8000`) forever; with zeros, the NintendulatorNRS "custom" contents,
+/// they start. Only the default pattern is replaced; a player's explicit choice stands.
+const ZERO_RAM_IMAGES: [u32; 3] = [0x2E52_F25C, 0x8930_7A5D, 0xF645_E23C];
