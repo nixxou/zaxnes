@@ -620,6 +620,38 @@ impl Ppu2C02 {
         *target = target.wrapping_add(if self.control & 0x04 != 0 { 32 } else { 1 });
     }
 
+    /// Lot 10j: the VT369 maps the PPU's video RAM to CPU `$3000-$3FFF`, mirrored as the
+    /// nametables are (NintendulatorNRS `h_OneBus.cpp` `readNT`/`writeNT`); `None` on the other
+    /// chips, whose `$3xxx` stays the register decode.
+    pub fn vt369_cpu_vram_write<K: BoardKind>(
+        &mut self,
+        address: u16,
+        value: u8,
+        cartridge: Option<&mut crate::cartridges::Cartridge>,
+    ) -> bool {
+        if self.vt_chip() != Some(VtChip::Vt369) {
+            return false;
+        }
+        let mut slot = super::CartSlot::<K>::new(cartridge);
+        self.write_vram_inner(
+            0x2000 | (address & 0x0FFF),
+            value,
+            super::PpuBusAccess::Inert,
+            &mut slot,
+        );
+        true
+    }
+
+    /// The read side of [`Self::vt369_cpu_vram_write`].
+    pub fn vt369_cpu_vram_read<K: BoardKind>(
+        &self,
+        address: u16,
+        cartridge: Option<&crate::cartridges::Cartridge>,
+    ) -> Option<u8> {
+        (self.vt_chip() == Some(VtChip::Vt369))
+            .then(|| self.read_nametable_inner::<K>(0x2000 | (address & 0x0FFF), cartridge))
+    }
+
     /// NES20DB step 7d: the VT369's clock divider from `$411C` and `$411F` (`CPU_VT369::RunCycle`):
     /// the PPU's dots per CPU cycle are divided by it, and the bus runs the APU every that many
     /// cycles ([`Self::vt_clock_divider`]).

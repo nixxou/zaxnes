@@ -1557,6 +1557,15 @@ impl NesBus {
                 };
             }
             self.sync_ppu_as::<K>();
+            #[cfg(any(feature = "board-256", feature = "board-436"))]
+            if K::VT && address >= 0x3000 {
+                if let Some(value) = self
+                    .ppu
+                    .vt369_cpu_vram_read::<K>(address, self.cartridge.as_ref())
+                {
+                    return value;
+                }
+            }
             // The PPU drives its own data-bus latch for the undefined bits, separate from
             // the CPU's open bus (nesdev, "PPU registers"; ppu_open_bus).
             let value = self
@@ -1859,6 +1868,15 @@ impl NesBus {
             }
             // Lot MAPPERS-P: the OneBus chip decodes `$2008` and up itself; those writes never
             // reach the PPU as mirrors (puNES `extcl_wr_ppu_reg_OneBus`).
+            #[cfg(any(feature = "board-256", feature = "board-436"))]
+            if K::VT
+                && address >= 0x3000
+                && self
+                    .ppu
+                    .vt369_cpu_vram_write::<K>(address, value, self.cartridge.as_mut())
+            {
+                return;
+            }
             #[cfg(any(feature = "board-256", feature = "board-436"))]
             if self.vt_bus && address >= 0x2008 {
                 if address & 0x0FFF == 0x0008
