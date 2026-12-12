@@ -445,3 +445,30 @@ fn req_core_121_an_empty_state_and_a_stopped_core_are_refused() {
     core.run_frame(0);
     assert_eq!(2, core.frame_count());
 }
+
+/// Lot nes20db 10i: the cartridge switch word survives both kinds of state, and a game without
+/// switches comes back without one.
+#[test]
+fn the_cartridge_switch_word_comes_back() {
+    let mut core = counter_core();
+    assert_eq!(core.cartridge_switches(), None, "a plain game has no switch word");
+
+    core.set_cartridge_switches(Some(0x0000_0123));
+    let saved = core.save_state(false).unwrap();
+    let mut memory = CoreState::default();
+    core.capture_core_state(&mut memory).unwrap();
+
+    core.set_cartridge_switches(Some(7));
+    core.try_load_state(&saved, 0).unwrap();
+    assert_eq!(core.cartridge_switches(), Some(0x123), "savestate");
+
+    core.set_cartridge_switches(None);
+    core.restore_core_state(&memory).unwrap();
+    assert_eq!(core.cartridge_switches(), Some(0x123), "in-memory state");
+
+    let mut plain = counter_core();
+    let without = plain.save_state(false).unwrap();
+    plain.set_cartridge_switches(Some(9));
+    plain.try_load_state(&without, 0).unwrap();
+    assert_eq!(plain.cartridge_switches(), None, "an old state clears the word");
+}

@@ -909,6 +909,33 @@ impl NesCore {
         self.bus.take_bit79_printer()
     }
 
+    /// NES20DB lot 10i: the switch settings of the loaded game, from the switch table
+    /// ([`crate::cartridge_switches`], by its PRG-ROM's CRC-32); `None` for a game it does not
+    /// list.
+    #[must_use]
+    pub fn cartridge_switch_definition(
+        &self,
+    ) -> Option<&'static crate::cartridge_switches::SwitchGame> {
+        let cartridge = self.bus.cartridge()?;
+        crate::cartridge_switches::definition(crate::builtin_patches::crc32(
+            cartridge.rom().prg_rom(),
+        ))
+    }
+
+    /// The cartridge's switch word, `None` when the board reads its own default.
+    #[must_use]
+    pub fn cartridge_switches(&self) -> Option<u32> {
+        self.bus.cartridge()?.memory().switches()
+    }
+
+    /// Sets the cartridge's switch word. The board reads it live: a board that reads its
+    /// switches at reset sees the change at the next reset, as the real cartridge would.
+    pub fn set_cartridge_switches(&mut self, switches: Option<u32>) {
+        if let Some(cartridge) = self.bus.cartridge_mut() {
+            cartridge.memory_mut().set_switches(switches);
+        }
+    }
+
     /// Whether the game is Bung's Doctor PC Jr. (its BIOS, NES20DB lot 10c).
     #[must_use]
     pub fn is_drpcjr(&self) -> bool {
@@ -3515,9 +3542,11 @@ impl NesCore {
         let wide = self.bus.ppu().wide();
         let edges = self.bus.ppu().edges_pending();
         let filter = self.bus.apu().has_profile_filter();
+        // Lot 10i: a switch word rides in the extended block (a state without one is unchanged).
+        let switches = cartridge.memory().switches();
         let mut writer = StateWriter::reusing(std::mem::take(buffer));
         writer.write_u32(Self::STATE_MAGIC);
-        writer.write_i32(match (wide.unlocked(), edges || filter) {
+        writer.write_i32(match (wide.unlocked(), edges || filter || switches.is_some()) {
             (true, false) => Self::WIDE_STATE_VERSION,
             (false, false) => Self::STATE_VERSION,
             (true, true) => Self::EXTENDED_WIDE_STATE_VERSION,
@@ -3540,13 +3569,18 @@ impl NesCore {
         if wide.unlocked() {
             wide.save_state(&mut writer);
         }
-        if edges || filter {
-            writer.write_u8(u8::from(edges) | (u8::from(filter) << 1));
+        if edges || filter || switches.is_some() {
+            writer.write_u8(
+                u8::from(edges) | (u8::from(filter) << 1) | (u8::from(switches.is_some()) << 2),
+            );
             if edges {
                 self.bus.ppu().save_edge_state(&mut writer);
             }
             if filter {
                 self.bus.apu().save_profile_filter(&mut writer);
+            }
+            if let Some(word) = switches {
+                writer.write_u32(word);
             }
         }
 
@@ -3625,9 +3659,13 @@ impl NesCore {
         self.bus.ppu().save_edge_state(&mut writer);
         // A console profile's filters and expansion signal (lot FIDPLUS-D1e), likewise.
         let filter = self.bus.apu().has_profile_filter();
-        writer.write_u8(u8::from(filter));
+        let switches = cartridge.memory().switches();
+        writer.write_u8(u8::from(filter) | (u8::from(switches.is_some()) << 1));
         if filter {
             self.bus.apu().save_profile_filter(&mut writer);
+        }
+        if let Some(word) = switches {
+            writer.write_u32(word);
         }
 
         state.end(writer);
@@ -3684,8 +3722,14 @@ impl NesCore {
             .wide_mut()
             .load_state(&mut reader, true, true)?;
         self.bus.ppu_mut().load_edge_state(&mut reader)?;
-        if reader.read_u8()? != 0 {
+        let flags = reader.read_u8()?;
+        if flags & 1 != 0 {
             self.bus.apu_mut().load_profile_filter(&mut reader)?;
+        }
+        // Lot 10i: the switch word as it was (run-ahead and rewind stay exact).
+        let switches = if flags & 2 != 0 { Some(reader.read_u32()?) } else { None };
+        if let Some(cartridge) = self.bus.cartridge_mut() {
+            cartridge.memory_mut().set_switches(switches);
         }
 
         self.frame_count = frame_count;
@@ -3726,7 +3770,8 @@ impl NesCore {
         reader: &mut StateReader,
         version: i32,
         unpatched_hack: bool,
-    ) -> Result<(), InvalidState> {
+    ) -> Result<Option<u32>, InvalidState> {
+        let mut switches = None;
         let wide = self.bus.ppu_mut().wide_mut();
         let wide_read = Self::is_wide_state_version(version) && !unpatched_hack;
         if wide_read {
@@ -3753,8 +3798,11 @@ impl NesCore {
             if flags & 2 != 0 {
                 self.bus.apu_mut().load_profile_filter(reader)?;
             }
+            if flags & 4 != 0 {
+                switches = Some(reader.read_u32()?);
+            }
         }
-        Ok(())
+        Ok(switches)
     }
 
     fn restore_state(&mut self, data: &[u8], offset: usize) -> Result<StateLoaded, InvalidState> {
@@ -3850,7 +3898,9 @@ impl NesCore {
         // A state of the hack restored without it: the original ROM never unlocks the
         // extension, which must not stay as the hack left it (four nametables, margins).
         let unpatched_hack = patch.1.is_none() && patchable;
-        self.restore_wide_and_edges(&mut reader, version, unpatched_hack)?;
+        if let Some(word) = self.restore_wide_and_edges(&mut reader, version, unpatched_hack)? {
+            cartridge.memory_mut().set_switches(Some(word));
+        }
 
         // A state made the other way (the patch ran and does not now, or the reverse).
         let made_with_patch = Self::is_wide_state_version(version);

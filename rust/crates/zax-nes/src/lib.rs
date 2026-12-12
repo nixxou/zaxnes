@@ -6,6 +6,7 @@ pub mod apu;
 pub mod barcode;
 pub mod builtin_patches;
 pub mod cartridges;
+pub mod cartridge_switches;
 pub mod composite;
 pub mod cpu;
 mod engine_impl;

@@ -138,9 +138,25 @@ pub struct CartridgeMemory {
     /// byte in any configuration and golden-core is unmoved.
     #[cfg(feature = "board-143-open-bus")]
     cpu_edge_bus: u8,
+    /// NES20DB lot 10i: the cartridge's switch word (DIP switches, solder pads, front toggles),
+    /// `None` when neither the switch table ([`crate::cartridge_switches`]) nor the player gave
+    /// one, a board with switches then reading its own default. Last, off the per-access fields.
+    switches: Option<u32>,
 }
 
 impl CartridgeMemory {
+    /// NES20DB lot 10i: the switch word, `None` for the board's own default.
+    #[must_use]
+    pub const fn switches(&self) -> Option<u32> {
+        self.switches
+    }
+
+    /// Sets the switch word (the player's choice, or a savestate's); `None` gives the board its
+    /// own default back. Boards read it live.
+    pub fn set_switches(&mut self, switches: Option<u32>) {
+        self.switches = switches;
+    }
+
     /// Initialises the shared cartridge state from `rom`, with the volatile-memory sizes the
     /// board dictates (see [`registry::BoardMemorySizes`]): an exact size for a board whose
     /// RAM the header cannot describe, a floor for one that banks more than 8 KiB.
@@ -171,7 +187,12 @@ impl CartridgeMemory {
             zero_page: [0; 2],
             #[cfg(feature = "board-143-open-bus")]
             cpu_edge_bus: 0,
+            switches: None,
         };
+        memory.switches = crate::cartridge_switches::definition(crate::builtin_patches::crc32(
+            memory.rom.prg_rom(),
+        ))
+        .map(crate::cartridge_switches::SwitchGame::default_value);
         memory.load_trainer();
         memory
     }
