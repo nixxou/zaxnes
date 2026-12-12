@@ -1129,6 +1129,11 @@ impl OneBus {
             0xC000 => self.write_cpu(0x4101, value),
             0xC001 => self.write_cpu(0x4102, value),
             0xE000 => self.write_cpu(0x4103, value),
+            // Lot 10j: NintendulatorNRS `h_OneBus.cpp` `writeMMC3` has no case 3: `$A001`
+            // (the MMC3's WRAM enable) reaches nothing. Falling into `$E001` here armed the line
+            // counter with a reload of 0 in every VT03 game that enables its WRAM, an IRQ a
+            // line before the game had set its handler up (Pa-Pa Zuma, Experiment).
+            0xA001 => {}
             _ => self.write_cpu(0x4104, value),
         }
     }
