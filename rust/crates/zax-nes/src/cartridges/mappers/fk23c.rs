@@ -60,6 +60,11 @@ pub struct Fk23c {
     /// register names a 2 KiB bank where the FK23C's names 1 KiB, and the mirroring is the
     /// header's (`$A000` is not wired).
     kt_523: bool,
+    /// Lot 10j: NES 2.0 submapper 3, the JX9003B (NintendulatorNRS `mapper176.cpp`): eight
+    /// registers (`$5xx0-$5xx7`), PRG A20 in `$5xx5` D0, PRG A21-A22 in `$5xx2` D6/D5, a 2 MiB
+    /// MMC3 mode, and `$5xx6` the CHR bank's high byte (`jx_chr`).
+    jx9003b: bool,
+    jx_chr: u8,
 }
 
 impl Fk23c {
@@ -115,6 +120,8 @@ impl Fk23c {
             },
             swap_46_47: prg == 16384 * 1024 && chr == 0,
             kt_523: memory.rom().mapper() == 523,
+            jx9003b: memory.rom().header().has_submapper() && memory.rom().header().submapper == 3,
+            jx_chr: 0,
         }
     }
 
@@ -128,6 +135,7 @@ impl Fk23c {
         // is the last one in every mode (Mesen2's $20 is the same only in MMC3 mode).
         self.prg_base = if self.boot_high { 0x7F } else { 0 };
         self.chr_base = 0;
+        self.jx_chr = 0;
         self.extended = false;
         self.cnrom_chr_mode = false;
         self.wram_bank = 0;
@@ -162,7 +170,12 @@ impl Fk23c {
                 let (pages, outer) = if self.extended {
                     ([r(6), r(7), r(8), r(9)], base << 1)
                 } else {
-                    let inner = 0x3F >> self.prg_mode;
+                    // `getPRGBank`: the JX9003B's MMC3 mode reaches 2 MiB.
+                    let inner = if self.jx9003b && self.prg_mode == 0 {
+                        0xFF
+                    } else {
+                        0x3F >> self.prg_mode
+                    };
                     (
                         [r(6) & inner, r(7) & inner, 0xFE & inner, 0xFF & inner],
                         (base << 1) & !inner,
@@ -188,7 +201,7 @@ impl Fk23c {
     /// `UpdateChr` and `SelectChrPage`.
     fn update_chr(&mut self) {
         let r = |i: usize| i32::from(self.regs[i]);
-        let base = i32::from(self.chr_base);
+        let base = i32::from(self.chr_base) | (i32::from(self.jx_chr) << 8);
         let mut pages = [0i32; 8];
         if self.mmc3_chr_mode {
             let swap = if self.invert_chr { 4 } else { 0 };
@@ -287,6 +300,10 @@ impl Fk23c {
         if address & 0x5010 != 0x5010 {
             return;
         }
+        if self.jx9003b {
+            self.write_jx9003b(address, value);
+            return;
+        }
         match address & 0x03 {
             0 => {
                 self.prg_mode = value & 0x07;
@@ -307,6 +324,36 @@ impl Fk23c {
                 self.extended = value & 0x02 != 0;
                 self.cnrom_chr_mode = value & 0x44 != 0;
             }
+        }
+    }
+}
+
+impl Fk23c {
+    /// The JX9003B's registers (`mapper176.cpp` `writeReg` with `addr & 7`, `getPRGBank` case 3,
+    /// `getCHRBank`'s `fk23reg[6] << 11`).
+    fn write_jx9003b(&mut self, address: u16, value: u8) {
+        let value16 = u16::from(value);
+        match address & 0x07 {
+            0 => {
+                self.prg_mode = value & 0x07;
+                self.outer_chr_size = value & 0x10 != 0;
+                self.select_chr_ram = value & 0x20 != 0;
+                self.mmc3_chr_mode = value & 0x40 == 0;
+            }
+            1 => self.prg_base = (self.prg_base & !0x7F) | (value16 & 0x7F),
+            2 => {
+                self.prg_base =
+                    (self.prg_base & !0x300) | ((value16 << 2) & 0x100) | ((value16 << 4) & 0x200);
+                self.chr_base = value;
+                self.cnrom_chr = 0;
+            }
+            3 => {
+                self.extended = value & 0x02 != 0;
+                self.cnrom_chr_mode = value & 0x44 != 0;
+            }
+            5 => self.prg_base = (self.prg_base & !0x80) | ((value16 << 7) & 0x80),
+            6 => self.jx_chr = value,
+            _ => {}
         }
     }
 }
@@ -354,6 +401,9 @@ impl Mapper for Fk23c {
         writer.write_u8(self.mirroring);
         writer.write_u8(self.cnrom_chr);
         writer.write_raw(&self.regs);
+        if self.jx9003b {
+            writer.write_u8(self.jx_chr);
+        }
         self.a12.save_state(writer);
     }
 
@@ -391,6 +441,9 @@ impl Mapper for Fk23c {
         self.mirroring = reader.read_u8()?;
         self.cnrom_chr = reader.read_u8()?;
         reader.read_into(&mut self.regs)?;
+        if self.jx9003b {
+            self.jx_chr = reader.read_u8()?;
+        }
         self.a12.load_state(reader)?;
         self.refresh();
         Ok(())
