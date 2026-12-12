@@ -160,7 +160,13 @@ impl Mmc3Outer {
         if !(0..=11).contains(&submapper) {
             return None;
         }
-        let port = if submapper & 1 == 0 { 0x6000 } else { 0x5000 };
+        // Lot 10j: mapper 224, the KT-008, is this ASIC with its window at $5000-$5FFF whatever
+        // the submapper (NintendulatorNRS `mapper268.cpp` `reset`: `INES_MapperNum == 224`).
+        let port = if submapper & 1 == 0 && mapper != 224 {
+            0x6000
+        } else {
+            0x5000
+        };
         let layout = u8::try_from(submapper & !1).unwrap_or(0);
 
         let mut board = Self {
@@ -677,7 +683,7 @@ impl Mmc3Outer {
 
 impl Mapper for Mmc3Outer {
     fn mapper_number(&self) -> i32 {
-        268
+        self.mmc3.mapper_number()
     }
 
     fn banks(&self) -> Option<&BankWindows> {

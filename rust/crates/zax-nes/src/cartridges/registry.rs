@@ -3890,11 +3890,13 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
             memory,
             Mmc3CloneKind::of(mapper)?,
         )))),
+        // Lot 10j: the KT-008 is the AA6023 of mapper 268 with its registers at $5000
+        // (NintendulatorNRS `mapper268.cpp`); Mesen2's one-bit `MMC3_224` left 1 MiB dumps
+        // that write $5000-$5003 at their reset vector.
         #[cfg(feature = "board-224")]
-        224 => Board::IrqBoard(IrqBoard::Mmc3Clone(Box::new(Mmc3Clone::new(
-            memory,
-            Mmc3CloneKind::of(mapper)?,
-        )))),
+        224 => Board::IrqBoard(IrqBoard::Mmc3Outer(Box::new(Mmc3Outer::new(
+            memory, mapper,
+        )?))),
         #[cfg(feature = "board-259")]
         259 => Board::IrqBoard(IrqBoard::Mmc3Clone(Box::new(Mmc3Clone::new(
             memory,
