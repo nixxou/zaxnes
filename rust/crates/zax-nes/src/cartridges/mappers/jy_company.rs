@@ -172,6 +172,9 @@ pub struct JyCompany {
     /// `match`, for the reason `Mmc3Board::nametable_pages` gives: that dispatch is consulted
     /// once per nametable fetch. Derived — `load_registers` recomputes it.
     nametable_pages: [i32; 4],
+    /// The solder pad, `JJ.. ....`: since lot 10i the cartridge's switch word (`h_JY.cpp`,
+    /// `ROM->dipValue & $C0`) when the switch table lists the game, 0 otherwise.
+    pad: u8,
 }
 
 impl JyCompany {
@@ -233,6 +236,7 @@ impl JyCompany {
             accumulator: 0,
             test_register: 0,
             nametable_pages: [super::super::Cartridge::FOLLOW_MIRRORING; 4],
+            pad: memory.switches().unwrap_or(0).to_le_bytes()[0] & 0xC0,
         };
         board.update_banks();
         #[cfg(feature = "board-394")]
@@ -941,7 +945,8 @@ impl Mapper for JyCompany {
     ///
     /// The solder pad answers **0**: `JJ.. ....` selects "different title screens or game counts
     /// on multicarts", a dump carries no record of how the pads were cut, and 0 is the setting
-    /// Mesen 2 reports too.
+    /// Mesen 2 reports too. Since lot 10i NintendulatorNRS's switch table supplies the pads for
+    /// the dumps it lists (`pad`); the low bits stay 0.
     fn try_read_prg(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
         #[cfg(feature = "board-394")]
         if let Some(mmc3) = self.mmc3_394() {
@@ -954,7 +959,7 @@ impl Mapper for JyCompany {
         }
 
         match address {
-            0x5000 | 0x5400 | 0x5C00 => Some(0),
+            0x5000 | 0x5400 | 0x5C00 => Some(self.pad),
             0x5001..=0x5FFF => match address & 0xF803 {
                 0x5800 => Some(u8::try_from(self.product() & 0x00FF).unwrap_or(0)),
                 0x5801 => Some(u8::try_from(self.product() >> 8).unwrap_or(0)),

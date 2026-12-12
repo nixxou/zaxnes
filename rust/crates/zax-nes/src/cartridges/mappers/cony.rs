@@ -150,6 +150,10 @@ pub struct Cony {
     last_ppu_address: u16,
     /// `$5100`-`$5103`, four bytes the game may read back.
     scratch: [u8; 4],
+    /// What `$5000` answers: [`Cony::SOLDER_PAD`], or, since lot 10i, the low byte of the
+    /// cartridge's switch word when the switch table lists the game (NintendulatorNRS
+    /// `mapper083_264.cpp` `readScratch`: `ROM->dipValue`). Refreshed at reset.
+    pad: u8,
 }
 
 impl Cony {
@@ -165,7 +169,8 @@ impl Cony {
     /// is cut on the board and **no field of any header records how**, so there is nothing for a
     /// dump to configure it from; census §7.2's "returns the configured value" has no
     /// configuration to read. Zero is the answer, which is the same choice [`JyCompany`]'s own
-    /// `JJ.. ....` pad takes.
+    /// `JJ.. ....` pad takes. Since lot 10i NintendulatorNRS's switch table configures it for the
+    /// dumps it lists ([`Cony::pad`]).
     ///
     /// [`JyCompany`]: super::JyCompany
     const SOLDER_PAD: u8 = 0x00;
@@ -176,6 +181,13 @@ impl Cony {
     const MODE_IRQ_DOWN: u8 = 0x40;
     /// `$8100` bit 5, `6`: "1: Map 8 KiB PRG-ROM bank to CPU $6000".
     const MODE_PRG_AT_6000: u8 = 0x20;
+
+    /// The pad of a cartridge: its switch word's low byte, [`Self::SOLDER_PAD`] without one.
+    fn pad(memory: &CartridgeMemory) -> u8 {
+        memory
+            .switches()
+            .map_or(Self::SOLDER_PAD, |word| word.to_le_bytes()[0])
+    }
 
     pub(crate) fn new(memory: &CartridgeMemory, mapper_number: i32) -> Option<Self> {
         let header = memory.rom().header();
@@ -194,6 +206,7 @@ impl Cony {
             irq_pending: false,
             last_ppu_address: 0,
             scratch: [0; 4],
+            pad: Self::pad(memory),
         };
         board.update_banks();
         Some(board)
@@ -396,6 +409,7 @@ impl Mapper for Cony {
     }
 
     fn reset(&mut self, memory: &mut CartridgeMemory) {
+        self.pad = Self::pad(memory);
         self.prg_base = 0;
         self.mode = 0;
         self.prg = [0; 4];
@@ -456,7 +470,7 @@ impl Mapper for Cony {
         let asic = self.asic_address(address);
         // The solder pad, `(Address AND $F100)=$5000`.
         if asic & 0xF100 == 0x5000 {
-            return Some(Self::SOLDER_PAD);
+            return Some(self.pad);
         }
 
         // The scratch RAM, from the page's own address pattern `A~[0101 ..01 .... 00AA]` --
