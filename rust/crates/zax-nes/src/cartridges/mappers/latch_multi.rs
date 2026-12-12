@@ -425,8 +425,9 @@ pub struct LatchMulti {
     /// The low address bits a `$8000-$FFFF` read takes from the solder pads instead of the CPU
     /// (242 submappers 1-3 with A8 set, `readPad`); 0 when reads are plain. Derived.
     pad_mask: u16,
-    /// The DIP switches the menu reads (57, 59, 236, 242.1-3, 314, 332): the cartridge's switch
-    /// word (lot 10i), all off for a game the switch table does not list. Refreshed at reset.
+    /// The DIP switches the menu reads (57, 59, 212, 221, 236, 242.1-3, 314, 332): the
+    /// cartridge's switch word (lot 10i), all off for a game the switch table does not list.
+    /// Refreshed at reset.
     dip: u32,
     /// Whether the switch table lists the game (57 and 314 then read their switches at `$5000`;
     /// an unlisted one keeps the open bus it had).
@@ -1899,9 +1900,9 @@ impl Mapper for LatchMulti {
     }
 
     fn prg_ram_enabled(&self) -> bool {
-        // `mapper057.cpp` maps no RAM: `$6000-$6FFF` read the switches (a 57 the switch table
-        // does not list keeps the RAM it had).
-        if self.dip_listed && self.kind == LatchKind::M57 {
+        // `mapper057.cpp` and `mapper221.cpp` map no RAM: `$6000` reads the switches (one the
+        // switch table does not list keeps the RAM it had).
+        if self.dip_listed && matches!(self.kind, LatchKind::M57 | LatchKind::M221) {
             return false;
         }
         !matches!(
@@ -1947,12 +1948,21 @@ impl Mapper for LatchMulti {
         // The other bits are open bus, which a board cannot see; the high address byte is what
         // an absolute read leaves on the bus. FIDELITY-LEADS records the approximation.
         if self.kind == LatchKind::M212 && (0x6000..=0x7FFF).contains(&address) {
-            let open = address.to_be_bytes()[0];
+            let mut open = address.to_be_bytes()[0];
+            // `mapper212.cpp` `readProtection`: the low four bits are the DIP switches, for a
+            // game the switch table lists (lot 10i).
+            if self.dip_listed {
+                open = (open & 0x70) | (self.dip_byte() & 0x0F);
+            }
             return Some(if address & 0xE010 == 0x6000 {
                 open | 0x80
             } else {
                 open
             });
+        }
+        // `mapper221.cpp` `readPad`: `$6000-$7FFF` read the DIP switches (a listed game only).
+        if self.kind == LatchKind::M221 && self.dip_listed && (0x6000..=0x7FFF).contains(&address) {
+            return Some(self.dip_byte());
         }
         if (0x6000..=0x7FFF).contains(&address) {
             if let Some(bank) = self.rom_6000 {
