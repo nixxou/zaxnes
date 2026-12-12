@@ -1033,8 +1033,9 @@ impl Mapper for IrqBoard {
         inner!(self, b => b.import_save_area(data))
     }
 
-    /// Forwarded for the copier loaders (lot MAPPERS-P), asked once at power-on.
-    #[cfg(any(feature = "board-561", feature = "board-562"))]
+    /// Forwarded for the copier loaders (lot MAPPERS-P) and the Front Fareast copiers' trainers
+    /// (lot 10e), asked once at power-on.
+    #[cfg(any(feature = "board-561", feature = "board-562", feature = "board-ffe"))]
     fn boot_program(&self, memory: &CartridgeMemory) -> Option<super::BootProgram> {
         inner!(self, b => b.boot_program(memory))
     }

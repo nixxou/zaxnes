@@ -18,10 +18,14 @@
 //!   Disk System timer the 1M and 2M games pace their frames with.
 //! * `$5000-$5FFF` is the copier's 4 KiB scratch RAM.
 //!
-//! **What is not here**: the copier's BIOS (`smc5000`), which only Magic Card trainers call at
-//! `$5000` — a trainer is loaded at `$7000` by the loader, as for every other board, and not
-//! run; the Super Magic Card's NMI redirection into that BIOS; and the copier's write to `$4017`
-//! at reset, which the board cannot make. `docs/review/FIDELITY-LEADS.md` lists the three.
+//! **What is not here**: the copier's BIOS (`smc5000`) itself. Its entry at `$5000`, the one
+//! thing a Magic Card trainer needs, is `JSR $7003`, `JMP ($FFFC)`: lot 10e runs a Magic Card
+//! image's trainer that way at power-on ([`Mapper::boot_program`], the stub the copier loaders
+//! already use), so that it sets the copier's modes before the game's reset (*Kyonshies 2*,
+//! Kyonshies 2's Game Doctor conversion under mapper 6, which NintendulatorNRS starts at
+//! `$5000`). Not here either: the Super Magic Card's NMI redirection into that BIOS, its
+//! trainers entered at their own address, and the copier's write to `$4017` at reset, which the
+//! board cannot make. `docs/review/FIDELITY-LEADS.md` lists them.
 //!
 //! **CHR-ROM images stay CHR-ROM.** NintendulatorNRS copies a CHR-ROM into CHR-RAM, since the
 //! copier only has RAM; a dumped commercial game never writes its patterns, so reading the ROM is
@@ -356,6 +360,18 @@ impl FrontFareast {
 }
 
 impl Mapper for FrontFareast {
+    /// A Magic Card image's trainer (any number but 17) is called at `$7003` before the game's
+    /// reset vector: the copier's BIOS at `$5000` (NintendulatorNRS `mapper006.cpp` `reset`,
+    /// `SetPC(0x5000)`).
+    fn boot_program(&self, memory: &CartridgeMemory) -> Option<super::BootProgram> {
+        let trainer = memory.rom().trainer();
+        (self.number != 17 && trainer.len() == 512).then(|| super::BootProgram {
+            address: 0x7000,
+            init: 0x7003,
+            data: trainer.to_vec(),
+        })
+    }
+
     banked!();
 
     fn mapper_number(&self) -> i32 {
