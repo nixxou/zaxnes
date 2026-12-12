@@ -210,10 +210,27 @@ pub struct Mmc3Clone {
     /// 260's DIP switches (`$5000` reads, bits 1-0): the low byte of the cartridge's switch word
     /// (lot 10i), 0 for a game the switch table does not list. Refreshed at reset.
     dip: u8,
+    /// 45's switch word when the switch table lists the game (lot 10i, NintendulatorNRS
+    /// `mapper045.cpp`): `$5000` then reads the solder pad and a menu value floats the ROM on one
+    /// of four outer-register bits. `None` keeps the board as before. Refreshed at reset.
+    switches: Option<u32>,
 }
 
 impl Mmc3Clone {
     /// The board, its registers settled by the `reset` the cartridge runs right after.
+    /// `mapper045.cpp` `sync`: "Some circuit boards implement a simple menu selection mechanism
+    /// by connecting one of four higher address lines to PRG /CE".
+    fn floats_45(&self) -> bool {
+        let (r1, r2) = (self.outer[1], self.outer[2]);
+        match self.switches {
+            Some(1) => r1 & 0x80 != 0,
+            Some(2) => r2 & 0x40 != 0,
+            Some(3) => r1 & 0x40 != 0,
+            Some(4) => r2 & 0x20 != 0,
+            _ => false,
+        }
+    }
+
     pub(crate) fn new(memory: &CartridgeMemory, kind: Mmc3CloneKind) -> Self {
         Self {
             mmc3: Mmc3::new(memory, kind.number()),
@@ -224,6 +241,7 @@ impl Mmc3Clone {
             sub: u8::try_from(memory.rom().header().submapper).unwrap_or(0),
             last_fetch: i64::MIN / 2,
             dip: memory.switches().unwrap_or(0).to_le_bytes()[0],
+            switches: memory.switches(),
         }
     }
 
@@ -986,6 +1004,16 @@ const fn scramble_249(page: i32) -> i32 {
 }
 
 impl Mapper for Mmc3Clone {
+    /// The windows, none while 45's menu switch floats the ROM (`floats_45`).
+    fn rom_windows(&self, memory: &CartridgeMemory) -> [usize; 4] {
+        if self.kind == Mmc3CloneKind::M45 && self.floats_45() {
+            return [super::NO_ROM_WINDOW; 4];
+        }
+        let rom = memory.rom().prg_rom().len();
+        self.banks()
+            .map_or([super::NO_ROM_WINDOW; 4], |banks| banks.rom_windows(rom))
+    }
+
     fn mapper_number(&self) -> i32 {
         self.kind.number()
     }
@@ -1023,6 +1051,7 @@ impl Mapper for Mmc3Clone {
     /// Mesen2 `ResetTxrom.h:9-14`. No other kind reacts to RESET.
     fn soft_reset(&mut self, memory: &mut CartridgeMemory) {
         self.dip = memory.switches().unwrap_or(0).to_le_bytes()[0];
+        self.switches = memory.switches();
         // `mapper629.cpp` `reset`: a soft reset toggles the 32 KiB mode.
         if self.kind == Mmc3CloneKind::M629 {
             self.outer[0] ^= 0x40;
@@ -1041,6 +1070,7 @@ impl Mapper for Mmc3Clone {
 
     fn reset(&mut self, memory: &mut CartridgeMemory) {
         self.dip = memory.switches().unwrap_or(0).to_le_bytes()[0];
+        self.switches = memory.switches();
         self.mmc3.reset(memory);
         self.power_on(memory);
     }
@@ -1158,6 +1188,18 @@ impl Mapper for Mmc3Clone {
         }
         if self.kind == Mmc3CloneKind::M238 && (0x4020..=0x7FFF).contains(&address) {
             return Some(self.outer[0]);
+        }
+        // `mapper045.cpp` `readSolderPad` (New Year's 15-in-1): 1 when an address bit the
+        // switches leave clear is set; and the menu value that floats the ROM.
+        if self.kind == Mmc3CloneKind::M45 {
+            if let Some(word) = self.switches {
+                if (0x5000..=0x5FFF).contains(&address) {
+                    return Some(u8::from(!word & u32::from(address & 0x0FFF) != 0));
+                }
+                if address >= 0x8000 && self.floats_45() {
+                    return None;
+                }
+            }
         }
         // `Unl158B.h:36-38`: the open bus ORed with a protection table; the high address byte
         // stands in for the bus (FIDELITY-LEADS J2).
