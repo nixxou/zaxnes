@@ -1388,6 +1388,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     627,
     #[cfg(feature = "board-628")]
     628,
+    #[cfg(feature = "board-629")]
+    629,
     #[cfg(feature = "board-682")]
     682,
     #[cfg(feature = "board-767")]
@@ -3899,6 +3901,11 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         )?))),
         #[cfg(feature = "board-259")]
         259 => Board::IrqBoard(IrqBoard::Mmc3Clone(Box::new(Mmc3Clone::new(
+            memory,
+            Mmc3CloneKind::of(mapper)?,
+        )))),
+        #[cfg(feature = "board-629")]
+        629 => Board::IrqBoard(IrqBoard::Mmc3Clone(Box::new(Mmc3Clone::new(
             memory,
             Mmc3CloneKind::of(mapper)?,
         )))),

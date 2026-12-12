@@ -76,6 +76,9 @@ pub enum Mmc3CloneKind {
     M348,
     /// Mapper 366, Mesen2 `BmcGn45.h` (BMC-GN-45).
     M366,
+    /// Lot 10b-bis: NES 2.0 mapper 629, the Rinco 12-in-1 (NintendulatorNRS `mapper629.cpp`):
+    /// `$6000-$7FFF` writes latch D4-D5, a press on RESET toggles a 32 KiB mode (D6).
+    M629,
     /// Mapper 165, Mesen2 `MMC3_165.h`: MMC2-style CHR latches over two 4 KiB halves, page 0 being
     /// 4 KiB of CHR-RAM (*Fire Emblem* Chinese translations).
     M165,
@@ -134,6 +137,7 @@ impl Mmc3CloneKind {
             333 => Self::M333,
             348 => Self::M348,
             366 => Self::M366,
+            629 => Self::M629,
             165 => Self::M165,
             198 => Self::M198,
             199 => Self::M199,
@@ -169,6 +173,7 @@ impl Mmc3CloneKind {
             Self::M333 => 333,
             Self::M348 => 348,
             Self::M366 => 366,
+            Self::M629 => 629,
             Self::M165 => 165,
             Self::M198 => 198,
             Self::M199 => 199,
@@ -446,6 +451,8 @@ impl Mmc3Clone {
             }
             // `BmcGn45.h:22-25`.
             Mmc3CloneKind::M366 => (page & 0x0F) | i32::from(r[0]),
+            // `mapper629.cpp` `sync`: `MMC3::syncPRG(0x0F, reg >> 3 & ~0x0F)`.
+            Mmc3CloneKind::M629 => (page & 0x0F) | ((i32::from(r[0]) >> 3) & !0x0F),
             // puNES `mapper_198.c` (`prg_swap_mmc3_198`): the 640 KiB board's second chip holds
             // banks $40-$4F (nesdev, "INES Mapper 198"), so a number from $50 folds onto it; the
             // MMC3's fixed pages land on $4E/$4F, as the page has them.
@@ -538,6 +545,8 @@ impl Mmc3Clone {
             }
             // `BmcGn45.h:17-20`.
             Mmc3CloneKind::M366 => (page & 0x7F) | (i32::from(r[0]) << 3),
+            // `mapper629.cpp`: `MMC3::syncCHR_ROM(0x7F, reg << 1 & ~0x7F)`.
+            Mmc3CloneKind::M629 => (page & 0x7F) | ((i32::from(r[0]) << 1) & !0x7F),
             _ => page,
         }
     }
@@ -663,6 +672,11 @@ impl Mmc3Clone {
                     let base = self.outer_126() | ((i32::from(self.outer[2]) & 0x0F) << 3);
                     chr = std::array::from_fn(|slot| base + i32::try_from(slot).unwrap_or(0));
                 }
+            }
+            // `mapper629.cpp`: D6 (toggled by RESET) maps 32 KiB bank `reg >> 4`.
+            Mmc3CloneKind::M629 if self.outer[0] & 0x40 != 0 => {
+                let base = i32::from(self.outer[0] >> 4) << 2;
+                prg = [base, base + 1, base + 2, base + 3];
             }
             // `MMC3_Bmc411120C.h:19-22`: `$xx` bit 3 (DIP 0) selects one 32 KiB bank.
             Mmc3CloneKind::M287 if self.outer[0] & 0x08 != 0 => {
@@ -872,6 +886,10 @@ impl Mmc3Clone {
                     self.outer[usize::from(address & 0x03)] = value;
                 }
             }
+            // `mapper629.cpp` `writeReg`, the MMC3's `$6000-$7FFF` write handler: D4-D5.
+            Mmc3CloneKind::M629 if (0x6000..=0x7FFF).contains(&address) => {
+                self.outer[0] = (self.outer[0] & !0x30) | (value & 0x30);
+            }
             // `MMC3_224.h:35-41`: `$5000` bit 2.
             Mmc3CloneKind::M224 if address == 0x5000 => self.outer[0] = (value >> 2) & 0x01,
             // `MMC3_Bmc411120C.h:27-33`: the **address** is the register, over `$6000-$7FFF`.
@@ -1000,6 +1018,11 @@ impl Mapper for Mmc3Clone {
     /// the higher address lines are automatically incremented" (nesdev, "NES 2.0 Mapper 313");
     /// Mesen2 `ResetTxrom.h:9-14`. No other kind reacts to RESET.
     fn soft_reset(&mut self, _memory: &mut CartridgeMemory) {
+        // `mapper629.cpp` `reset`: a soft reset toggles the 32 KiB mode.
+        if self.kind == Mmc3CloneKind::M629 {
+            self.outer[0] ^= 0x40;
+            self.refresh();
+        }
         if self.kind == Mmc3CloneKind::M313 {
             // NintendulatorNRS counts on; submapper 4 keeps two bits, as Mesen2 does for all.
             self.outer[0] = if matches!(self.sub, 1..=3) {
