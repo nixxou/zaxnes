@@ -463,6 +463,13 @@ fn corrected_header_with(
     from_entry(header, &entry, crc, &renumbered, false)
 }
 
+/// Lot 10j: data CRCs (sorted) whose NES 2.0 header Smart replaces by the database's, each
+/// proven wrong against NintendulatorNRS and the 2026-09-26 build:
+///
+/// * `5C4D_8E5C` *Heroes Mice II* (VT32 extract): the header says 256 / VT03, the database 296
+///   / VT32; its code arms the VT32's `$411E` opcode XOR and jams on a VT03.
+const SMART_EXCEPTIONS: [u32; 1] = [0x5C4D_8E5C];
+
 /// What a NES 2.0 header takes under `policy`: under *Smart* the stale fields of an older
 /// database build, then the proven renumbering; under *Database first* every field the builds
 /// differ on, then the entry of the table as an iNES 1.0 header takes it, its board included,
@@ -477,6 +484,14 @@ fn nes20_correction(
     if policy == Nes20Policy::RomFirst {
         return None;
     }
+    // Lot 10j: the owner's recorded exceptions (2026-12-12): a dump whose NES 2.0 header the
+    // stale rule cannot catch (written from a database build not on disk) but is proven wrong
+    // takes the database under Smart as under Database first.
+    let policy = if policy == Nes20Policy::Smart && SMART_EXCEPTIONS.binary_search(&crc).is_ok() {
+        Nes20Policy::DatabaseFirst
+    } else {
+        policy
+    };
     let byte11 = image.get(11).copied().unwrap_or(0);
     let mut fixed = header.clone();
     let mut changes = Vec::new();
