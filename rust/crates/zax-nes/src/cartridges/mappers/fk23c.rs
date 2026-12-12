@@ -108,7 +108,7 @@ impl Fk23c {
             // Lot 10j: the size heuristic is NES 1.0's (NintendulatorNRS `mapper176.cpp` `load`);
             // an NES 2.0 header says it, submapper 1 booting high (`fk23reg[1] = 0xFF`), the
             // others (the Super 7-in-1 among them) in the first 512 KiB.
-            boot_high: if memory.rom().header().is_nes20 {
+            boot_high: if memory.rom().header().has_submapper() {
                 memory.rom().header().submapper == 1
             } else {
                 prg == 1024 * 1024 && prg == chr
@@ -124,7 +124,9 @@ impl Fk23c {
         self.outer_chr_size = false;
         self.select_chr_ram = false;
         self.mmc3_chr_mode = true;
-        self.prg_base = if self.boot_high { 0x20 } else { 0 };
+        // Lot 10j: `mapper176.cpp` `reset`, `fk23reg[1] = 0xFF` on submapper 1: the outer bank
+        // is the last one in every mode (Mesen2's $20 is the same only in MMC3 mode).
+        self.prg_base = if self.boot_high { 0x7F } else { 0 };
         self.chr_base = 0;
         self.extended = false;
         self.cnrom_chr_mode = false;
