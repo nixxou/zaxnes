@@ -261,6 +261,8 @@ mod vs_system;
 mod vt369_gpio;
 #[cfg(any(feature = "board-256", feature = "board-436"))]
 mod vt369_sound;
+#[cfg(any(feature = "board-256", feature = "board-436"))]
+mod vt32_pcm;
 #[cfg(feature = "board-252")]
 mod waixing252;
 #[cfg(feature = "board-253")]

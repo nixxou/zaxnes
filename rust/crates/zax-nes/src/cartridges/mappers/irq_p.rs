@@ -1028,6 +1028,7 @@ impl IrqP {
                 banks.read_prg(address, rom, ram).unwrap_or(0)
             });
             chip.step_vt369(rom);
+            chip.step_vt32_pcm(rom);
             chip.step_adpcm();
             chip.step_gpio();
         }
@@ -2451,8 +2452,18 @@ impl Mapper for IrqP {
 
     /// The Study Box's tape audio, mixed while the motor runs (Mesen `StudyBox::MixAudio`), and
     /// the FDS's wavetable channel.
-    #[cfg(any(feature = "board-186", feature = "board-fds"))]
+    #[cfg(any(
+        feature = "board-186",
+        feature = "board-fds",
+        feature = "board-256",
+        feature = "board-436"
+    ))]
     fn expansion_audio_output(&self) -> Option<i32> {
+        // NES20DB lot 10f: the VT32's PCM/ADPCM channels.
+        #[cfg(any(feature = "board-256", feature = "board-436"))]
+        if let Some(level) = self.one_bus.as_deref().and_then(OneBus::vt32_pcm_level) {
+            return Some(level);
+        }
         #[cfg(feature = "board-fds")]
         if let Some(adapter) = &self.fds {
             return Some(adapter.audio_level());

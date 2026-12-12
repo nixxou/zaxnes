@@ -16,6 +16,7 @@
 use super::adpcm3bit::Adpcm3Bit;
 use super::vt369_gpio::Vt369Gpio;
 use super::vt369_sound::Vt369Sound;
+use super::vt32_pcm::Vt32Pcm;
 use crate::cartridges::CartridgeMemory;
 use crate::state::{InvalidState, StateReader, StateWriter};
 use crate::NametableMirroring;
@@ -281,6 +282,8 @@ pub(crate) struct OneBus {
     byte_planes: bool,
     /// Mapper 296, the VT32 (NES20DB step 7c): its own state, `None` on 256 and 436.
     vt32: Option<Box<Vt32>>,
+    /// NES20DB lot 10f: the VT32's PCM/ADPCM channels (mapper 296).
+    vt32_pcm: Option<Box<Vt32Pcm>>,
     /// A VT369 console (extended console type 10): its sound processor, at a high level
     /// (NES20DB step 7d).
     vt369: Option<Box<Vt369Sound>>,
@@ -352,6 +355,7 @@ impl OneBus {
             submapper,
             byte_planes: header.console_type == 3 && matches!(header.byte13 & 0x0F, 8 | 10),
             vt32: (mapper == 296).then(Box::default),
+            vt32_pcm: (mapper == 296).then(Box::default),
             vt369: (header.console_type == 3 && header.byte13 & 0x0F == 10).then(Box::default),
             alu369: (header.console_type == 3 && header.byte13 & 0x0F == 10).then(Box::default),
             gpio: ((header.console_type == 3 && header.byte13 & 0x0F == 10) || mapper == 496).then(
@@ -449,6 +453,9 @@ impl OneBus {
         // banks 0, the opcodes plain.
         if let Some(sound) = self.vt369.as_deref_mut() {
             sound.reset();
+        }
+        if let Some(pcm) = self.vt32_pcm.as_deref_mut() {
+            pcm.reset();
         }
         if let Some(gpio) = self.gpio.as_deref_mut() {
             gpio.reset();
@@ -663,6 +670,9 @@ impl OneBus {
             }
             0x4020..=0x403F => {
                 self.apu[usize::from(address & 0x3F)] = value;
+                if let Some(pcm) = self.vt32_pcm.as_deref_mut() {
+                    pcm.write(address & 0x3F, value);
+                }
                 true
             }
             0x4800..=0x4FFF if self.vt369.is_some() => {
@@ -746,6 +756,19 @@ impl OneBus {
 
     /// A CPU cycle of the VT369's sound processor (`APU_VT369::Run`'s high-level part); its
     /// output goes to the DAC, 7 bits.
+    /// NES20DB lot 10f: the VT32's PCM/ADPCM channels, one CPU cycle.
+    pub(crate) fn step_vt32_pcm(&mut self, prg: &[u8]) {
+        if let Some(pcm) = self.vt32_pcm.as_deref_mut() {
+            pcm.step(prg);
+        }
+    }
+
+    /// The VT32 channels' level, `None` on every other chip (the bus asks at attach whether the
+    /// board has expansion audio at all).
+    pub(crate) fn vt32_pcm_level(&self) -> Option<i32> {
+        self.vt32_pcm.as_deref().map(Vt32Pcm::level)
+    }
+
     pub(crate) fn step_vt369(&mut self, prg: &[u8]) {
         // `APU_VT369::Run` runs every CPU cycle, or every third with `$411C` D7, doubled by
         // `$411F` D0 (`CPU_VT369::RunCycle`).
@@ -1143,6 +1166,9 @@ impl OneBus {
     pub(crate) fn snoop_apu_write(&mut self, address: u16, value: u8) -> u8 {
         if address > 0x403F {
             return value;
+        }
+        if let Some(pcm) = self.vt32_pcm.as_deref_mut() {
+            pcm.write(address & 0x3F, value);
         }
         self.apu[usize::from(address & 0x3F)] = value;
         if self.apu[0x30] & 0x10 == 0 {
@@ -1582,6 +1608,9 @@ impl OneBus {
         if let Some(vt32) = self.vt32.as_deref() {
             vt32.save(writer);
         }
+        if let Some(pcm) = self.vt32_pcm.as_deref() {
+            pcm.save(writer);
+        }
         if let Some(sound) = self.vt369.as_deref() {
             sound.save(writer);
         }
@@ -1632,6 +1661,9 @@ impl OneBus {
         }
         if let Some(vt32) = self.vt32.as_deref_mut() {
             vt32.load(reader)?;
+        }
+        if let Some(pcm) = self.vt32_pcm.as_deref_mut() {
+            pcm.load(reader)?;
         }
         if let Some(sound) = self.vt369.as_deref_mut() {
             sound.load(reader)?;
