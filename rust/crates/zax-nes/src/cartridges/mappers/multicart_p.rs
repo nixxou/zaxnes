@@ -294,6 +294,10 @@ pub struct MultiP {
     submapper: u8,
     /// The header's mirroring, which 400 returns to while its outer register holds `$80`.
     header_mirroring: NametableMirroring,
+    /// The DIP switches (414's `$C000` disable, 428's `$6000` read): the cartridge's switch word
+    /// (lot 10i), `None` for a game the switch table does not list (the switches then read as
+    /// before, all off).
+    dip: Option<u32>,
 }
 
 impl MultiP {
@@ -328,6 +332,7 @@ impl MultiP {
             },
             prg_size: memory.rom().prg_rom().len(),
             header_mirroring: memory.rom().header().mirroring,
+            dip: memory.switches(),
             submapper: {
                 let header = memory.rom().header();
                 if header.is_nes20 {
@@ -945,7 +950,8 @@ impl MultiP {
             })
         };
         match self.kind {
-            // `prg_fix_414` with the DIP switch at 0, so its `$C000` disable never applies (J37).
+            // `prg_fix_414`; its `$C000` disable is a read (`disables_c000_414`), off for a game
+            // the switch table does not list (J37).
             MultiPKind::M414 => {
                 let bank = r[0] >> 1;
                 if r[0] & 0x2000 != 0 {
@@ -1229,7 +1235,7 @@ impl MultiP {
     }
 
     /// Whether reads of `$8000-$FFFF` cannot come from the cached windows now.
-    const fn reads_are_special(&self) -> bool {
+    fn reads_are_special(&self) -> bool {
         match self.kind {
             MultiPKind::M237 => self.regs[0] & 0x01 != 0,
             // `extcl_cpu_rd_mem_338`: `$F004` (on a 64 KiB image or smaller) and `$F008` latched
@@ -1243,7 +1249,25 @@ impl MultiP {
             // `extcl_cpu_rd_mem_380`: submapper 0 with A8 latched reads `(A0-A7) | DIP`.
             // NintendulatorNRS `mapper380.cpp`: every submapper but 1 (lot NES20DB step 6).
             MultiPKind::M380 => self.submapper != 1 && self.regs[0] & 0x100 != 0,
+            MultiPKind::M414 => self.disables_c000_414(),
             _ => false,
+        }
+    }
+
+    /// The low byte of the switch word, what a read of the switches answers.
+    const fn dip_byte(&self) -> u8 {
+        match self.dip {
+            Some(word) => word.to_le_bytes()[0],
+            None => 0,
+        }
+    }
+
+    /// `prg_fix_414` (NintendulatorNRS `mapper414.cpp`): with A8 clear and an address bit the DIP
+    /// switches name set, `$C000-$FFFF` floats.
+    fn disables_c000_414(&self) -> bool {
+        match self.dip {
+            Some(word) => self.regs[0] & 0x100 == 0 && u32::from(self.regs[0]) & word != 0,
+            None => false,
         }
     }
 
@@ -1451,8 +1475,12 @@ impl MultiP {
                 let ram = memory.prg_ram();
                 (!ram.is_empty()).then(|| Some(ram[usize::from(address & 0x0FFF) % ram.len()]))
             }
-            // `extcl_cpu_rd_mem_428`: open bus with the two DIP bits (0) below; this core's open
-            // bus is whole, so the read is open bus (J37).
+            // `extcl_cpu_rd_mem_428` (NintendulatorNRS `mapper428.cpp` `readDIP`): open bus with
+            // the two DIP bits below, the high address byte standing in for the bus (J33); a game
+            // the switch table does not list keeps the whole open bus it had (J37).
+            MultiPKind::M428 if self.dip.is_some() => Some(Some(
+                (address.to_be_bytes()[0] & !0x03) | (self.dip_byte() & 0x03),
+            )),
             // `wram_fix_452`: `$6000-$7FFF` disabled there.
             MultiPKind::M122 | MultiPKind::M428 | MultiPKind::M434 | MultiPKind::M452 => Some(None),
             // `wram_fix_415`: `$6000-$7FFF` an 8 KiB PRG-ROM bank from D0-D3.
@@ -1560,6 +1588,7 @@ impl Mapper for MultiP {
     /// 352 and 381 count the console's resets (`map_init_352`/`map_init_381` on `RESET`): the
     /// count picks the game. The other kinds keep the default, nothing.
     fn soft_reset(&mut self, memory: &mut CartridgeMemory) {
+        self.dip = memory.switches();
         // `mapper396.cpp`: RESET clears both registers except on submapper 3; `mapper438.cpp`
         // submapper 1: RESET toggles the UNROM game and clears the latch.
         if (self.kind == MultiPKind::M396 && matches!(self.submapper, 1 | 2))
@@ -1797,6 +1826,14 @@ impl Mapper for MultiP {
             // 380's DIP read returns the low address byte ORed with the switches (0: J37).
             if self.kind == MultiPKind::M380 {
                 return Some(Some(address.to_le_bytes()[0]));
+            }
+            if self.kind == MultiPKind::M414 {
+                return Some(if address >= 0xC000 {
+                    None
+                } else {
+                    self.banks
+                        .read_prg(address, memory.rom().prg_rom(), memory.prg_ram())
+                });
             }
             if self.kind == MultiPKind::M554 {
                 return Some(self.banks.read_prg(

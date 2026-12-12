@@ -3,7 +3,8 @@
 //! bootlegs with registers, nametable pages or a CHR latch of their own. One `sync` arm per number,
 //! in the reference's terms.
 //!
-//! The DIP switches are the reference's defaults (`mapper463.cpp` sets `0x010` when none is set).
+//! The DIP switches are the cartridge's switch word (lot 10i), or the reference's defaults when
+//! the switch table does not list the game (`mapper463.cpp` sets `0x010` when none is set).
 
 #[cfg(feature = "board-bbk")]
 use super::bbk171::Bbk;
@@ -273,6 +274,10 @@ pub struct NrsSimple {
     mapper: u16,
     /// Registers, by kind (`PRG[]`, `CHR[]`, `reg[]`, `Mirror[]` of the reference's files).
     reg: [u8; 20],
+    /// 463's register-select address bits (`mapper463.cpp`, `addr & ROM->dipValue`): the
+    /// cartridge's switch word (lot 10i), `$010` when the switch table does not list the game.
+    /// Refreshed at reset.
+    dip_select: u16,
     /// `mapper127.cpp`'s IRQ, `mapper495.cpp`'s two CHR latches, `mapper497.cpp`'s table.
     irq_enabled: bool,
     irq_counter: u8,
@@ -345,11 +350,17 @@ impl NrsSimple {
         None
     }
 
+    /// The register-select bits of the switch word, `$010` without one (`mapper463.cpp`).
+    fn dip_select(memory: &CartridgeMemory) -> u16 {
+        u16::try_from(memory.switches().unwrap_or(0x010) & 0x0FFF).unwrap_or(0x010)
+    }
+
     pub(crate) fn new(memory: &CartridgeMemory, mapper: i32) -> Self {
         let mut board = Self {
             banks: windows_for(memory),
             mapper: u16::try_from(mapper).unwrap_or(0),
             reg: [0; 20],
+            dip_select: Self::dip_select(memory),
             irq_enabled: false,
             irq_counter: 0,
             irq_line: false,
@@ -1030,8 +1041,11 @@ impl NrsSimple {
     fn write_low(&mut self, address: u16, value: u8) -> bool {
         let low = address.to_le_bytes()[0];
         match self.mapper {
-            // `mapper463.cpp`: `$5000-$5FFF`, A4 (the default DIP value) set.
-            463 if (0x5000..=0x5FFF).contains(&address) && address & 0x010 != 0 => {
+            // `mapper463.cpp`: `$5000-$5FFF` with an address bit the DIP switches name set (A4
+            // by default).
+            463 if (0x5000..=0x5FFF).contains(&address)
+                && address & 0x0FFF & self.dip_select != 0 =>
+            {
                 self.reg[usize::from(address & 3)] = value;
             }
             // `mapper604.cpp`: `$4016` (relayed by the bus) and `$5000-$57FF`.
@@ -1526,7 +1540,8 @@ impl Mapper for NrsSimple {
         Ok(())
     }
 
-    fn reset(&mut self, _memory: &mut CartridgeMemory) {
+    fn reset(&mut self, memory: &mut CartridgeMemory) {
+        self.dip_select = Self::dip_select(memory);
         self.power_on();
         self.sync();
     }
