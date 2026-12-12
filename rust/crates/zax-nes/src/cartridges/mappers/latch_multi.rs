@@ -1260,22 +1260,21 @@ impl LatchMulti {
                 self.banks.map_chr_8k(0);
                 Some(pick(a & 0x02 != 0, H, V))
             }
-            // `Bmc64in1NoRepeat.h:20-35`; `regs[4]` keeps the `$8000` page the UNROM-like mode
-            // leaves in place.
+            // Lot 10j: NintendulatorNRS `mapper314.cpp` `sync`, over Mesen2's
+            // `Bmc64in1NoRepeat.h`: `$5000` D0 is the bank's bit 7 and `$5001` D5 its bit 6 (the
+            // 1 MiB 30-in-1), and the UNROM mode is the `$8000` latch's three bits under a
+            // fixed `$C000` (bank | 7). `regs[4]` is the latch.
             LatchKind::M314 => {
                 let r1 = i32::from(regs[1]);
-                let bank = ((r1 & 0x1F) << 1) | ((r1 >> 6) & 0x01);
+                let bank = ((r0 << 7) & 0x80) | ((r1 << 1) & 0x7E) | ((r1 >> 6) & 0x01);
                 if r0 & 0x80 != 0 {
                     if r1 & 0x80 != 0 {
-                        let page = (r1 & 0x1F) << 1;
-                        self.prg_16k(page, page + 1);
-                        self.regs[4] = page.to_le_bytes()[0];
+                        self.prg_16k(bank & !1, bank | 1);
                     } else {
                         self.prg_16k(bank, bank);
-                        self.regs[4] = bank.to_le_bytes()[0];
                     }
                 } else {
-                    self.prg_16k(i32::from(self.regs[4]), bank);
+                    self.prg_16k((bank & !7) | (i32::from(self.regs[4]) & 7), bank | 7);
                 }
                 self.banks
                     .map_chr_8k((i32::from(regs[2]) << 2) | ((r0 >> 1) & 0x03));
@@ -1575,12 +1574,14 @@ impl LatchMulti {
                     }
                 }
             }
-            // `Bmc64in1NoRepeat.h:37-44`.
+            // `mapper314.cpp` `writeReg`: four registers with CHR ROM, two (aliased) without;
+            // `$8000-$FFFF` is the latch.
             LatchKind::M314 => {
                 if address < 0x8000 {
-                    self.regs[usize::from(address & 0x03)] = value;
+                    let mask = if self.chr_ram { 1 } else { 3 };
+                    self.regs[usize::from(address & mask)] = value;
                 } else {
-                    self.regs[3] = value;
+                    self.regs[4] = value;
                 }
             }
             // `Hp898f.h:29-34`: `(addr & $6000) == $6000`, A2 the register.
@@ -1817,7 +1818,7 @@ impl Mapper for LatchMulti {
             }
             // `Bmc60311C.h:10`, `Hp898f.h:10` (registers from `$6000`) and
             // `Bmc64in1NoRepeat.h:13` (`$5000-$5003`).
-            LatchKind::M314 => (0x5000..=0x5003).contains(&address),
+            LatchKind::M314 => (0x5000..=0x5FFF).contains(&address),
             // `Super40in1Ws.h:10-11` (`$6000-$6FFF`) and `DreamTech01.h:9-10` (`$5020`).
             LatchKind::M332 => (0x6000..=0x6FFF).contains(&address),
             LatchKind::M521 => address == 0x5020,
