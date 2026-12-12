@@ -425,9 +425,12 @@ pub struct LatchMulti {
     /// The low address bits a `$8000-$FFFF` read takes from the solder pads instead of the CPU
     /// (242 submappers 1-3 with A8 set, `readPad`); 0 when reads are plain. Derived.
     pad_mask: u16,
-    /// The DIP switches the menu reads (59, 236, 242 submappers 1-3): the cartridge's switch
+    /// The DIP switches the menu reads (57, 59, 236, 242 submappers 1-3): the cartridge's switch
     /// word (lot 10i), all off for a game the switch table does not list. Refreshed at reset.
     dip: u32,
+    /// Whether the switch table lists the game (57 then reads its switches at `$5000-$6FFF`;
+    /// an unlisted 57 keeps the open bus it had).
+    dip_listed: bool,
 }
 
 impl LatchMulti {
@@ -452,6 +455,7 @@ impl LatchMulti {
             chr_protected: false,
             pad_mask: 0,
             dip: memory.switches().unwrap_or(0),
+            dip_listed: memory.switches().is_some(),
         }
     }
 
@@ -1728,6 +1732,7 @@ impl Mapper for LatchMulti {
 
     fn reset(&mut self, memory: &mut CartridgeMemory) {
         self.dip = memory.switches().unwrap_or(0);
+        self.dip_listed = memory.switches().is_some();
         self.power_on(memory);
     }
 
@@ -1737,6 +1742,7 @@ impl Mapper for LatchMulti {
     /// (`Mapper226.h:24-33`).
     fn soft_reset(&mut self, memory: &mut CartridgeMemory) {
         self.dip = memory.switches().unwrap_or(0);
+        self.dip_listed = memory.switches().is_some();
         match self.kind {
             LatchKind::M230 => {
                 self.flag = !self.flag;
@@ -1889,6 +1895,11 @@ impl Mapper for LatchMulti {
     }
 
     fn prg_ram_enabled(&self) -> bool {
+        // `mapper057.cpp` maps no RAM: `$6000-$6FFF` read the switches (a 57 the switch table
+        // does not list keeps the RAM it had).
+        if self.dip_listed && self.kind == LatchKind::M57 {
+            return false;
+        }
         !matches!(
             self.kind,
             LatchKind::M46
@@ -1949,6 +1960,10 @@ impl Mapper for LatchMulti {
             if self.kind == LatchKind::M170 && (address == 0x7001 || address == 0x7777) {
                 return Some(self.regs[0] | (address.to_be_bytes()[0] & 0x7F));
             }
+        }
+        // `mapper057.cpp` `readPad`: `$5000-$6FFF` read the DIP switches.
+        if self.kind == LatchKind::M57 && self.dip_listed && (0x5000..0x7000).contains(&address) {
+            return Some(self.dip_byte());
         }
         // `Mapper216.h:18-21`: "For Videopoker Bonza?", `$5000` reads 0.
         if self.kind == LatchKind::M216 && address == 0x5000 {
