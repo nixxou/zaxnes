@@ -75,7 +75,7 @@ pub struct GameContent {
 }
 
 /// The extensions of the media an archive may carry beside its game (lot SYSTEMS).
-pub const MEDIA_EXTENSIONS: [&str; 3] = ["ima", "img", "tape"];
+pub const MEDIA_EXTENSIONS: [&str; 4] = ["ima", "img", "ddi", "tape"];
 
 /// The lower-case extension of `name`.
 fn extension_of(name: &str) -> String {
@@ -298,6 +298,12 @@ fn package(kind: &str, bytes: Vec<u8>, name: String, beside: &Path) -> Result<Ro
 fn bit79_image(bytes: Vec<u8>) -> Vec<u8> {
     if bytes.len() == 20 * 1024 && !bytes.starts_with(b"NES\x1A") {
         if let Ok(image) = zax_nes::rom::package_bit79(&bytes) {
+            return image;
+        }
+    }
+    // NES20DB lot 10c: the Doctor PC Jr.'s BIOS, a bare 32 KiB file.
+    if bytes.len() == 32 * 1024 {
+        if let Ok(image) = zax_nes::rom::package_drpcjr(&bytes) {
             return image;
         }
     }

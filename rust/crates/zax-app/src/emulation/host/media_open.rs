@@ -22,7 +22,7 @@ pub(super) struct PendingMedium {
 fn media_of(path: &Path) -> Option<Media> {
     let extension = path.extension()?.to_string_lossy().to_lowercase();
     match extension.as_str() {
-        "ima" | "img" => Some(Media::Floppies),
+        "ima" | "img" | "ddi" => Some(Media::Floppies),
         "tape" => Some(Media::Tapes),
         _ => None,
     }

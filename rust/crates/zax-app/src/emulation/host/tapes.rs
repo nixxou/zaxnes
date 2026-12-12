@@ -27,6 +27,8 @@ pub enum TypingKeyboard {
     Yuxing,
     /// NES20DB lot 10b: the Bit-79's own keyboard, 10 rows read serially on `$4016` D1.
     Bit79,
+    /// NES20DB lot 10c: the Doctor PC Jr.'s PS/2 keyboard (PC set-1 scan codes, sent as set 2).
+    DrPcJr,
 }
 
 impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
@@ -121,6 +123,14 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         }
         if self.is_bit79() {
             return Some(TypingKeyboard::Bit79);
+        }
+        if self
+            .session
+            .as_ref()
+            .and_then(|session| session.core().zaxnes())
+            .is_some_and(zax_nes::NesCore::is_drpcjr)
+        {
+            return Some(TypingKeyboard::DrPcJr);
         }
         match self.keyboard_expansion()? {
             Expansion::FamilyKeyboard => Some(TypingKeyboard::Family),
@@ -238,6 +248,9 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         if kind == Some(TypingKeyboard::Yuxing) {
             core.set_yuxing_keys(keys);
         }
+        if kind == Some(TypingKeyboard::DrPcJr) {
+            core.set_drpcjr_keys(keys);
+        }
         let ports = core.input_ports_mut();
         ports.set_subor_keyboard(kind == Some(TypingKeyboard::Subor));
         ports.set_subor_mouse(mouse);
@@ -250,7 +263,8 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             Some(TypingKeyboard::Family) => ports.set_family_keys(keys),
             Some(TypingKeyboard::Subor) => ports.set_subor_keys(keys),
             Some(TypingKeyboard::Pec586 | TypingKeyboard::Bit79) => ports.set_serial_keys(keys),
-            Some(TypingKeyboard::Um6578 | TypingKeyboard::Yuxing) | None => {}
+            Some(TypingKeyboard::Um6578 | TypingKeyboard::Yuxing | TypingKeyboard::DrPcJr)
+            | None => {}
         }
     }
 

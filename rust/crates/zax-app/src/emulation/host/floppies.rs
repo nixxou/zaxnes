@@ -9,8 +9,23 @@ use std::path::{Path, PathBuf};
 use super::{EmulationHost, GameCatalog, GameView};
 use crate::user_data_paths::write_atomic;
 
-/// The extensions of a raw floppy image.
-const FLOPPY_EXTENSIONS: [&str; 2] = ["ima", "img"];
+/// The extensions of a floppy image: raw (`.ima`, `.img`), or DiskDupe (`.ddi`, NES20DB lot
+/// 10c, decoded by the core).
+const FLOPPY_EXTENSIONS: [&str; 3] = ["ima", "img", "ddi"];
+
+/// Where the machine's writes to the disk of `path` go: the file itself, but for a DiskDupe
+/// image, whose writes go to a raw `.img` of the same name beside it (the `.ddi` is never
+/// rewritten; that copy is the one inserted from then on).
+fn writable_copy(path: &Path) -> PathBuf {
+    if path
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("ddi"))
+    {
+        path.with_extension("img")
+    } else {
+        path.to_path_buf()
+    }
+}
 
 impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
     /// Whether the game in play runs on a computer with a floppy drive.
@@ -38,6 +53,8 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             Some(crate::systems::SB97)
         } else if core.is_bbk() {
             Some(crate::systems::BBK)
+        } else if core.is_drpcjr() {
+            Some(crate::systems::DRPCJR)
         } else {
             None
         }
@@ -61,6 +78,8 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             folder_in(&self.paths.root, crate::systems::SB97, Media::Floppies)
         } else if core.is_some_and(zax_nes::NesCore::is_bbk) {
             folder_in(&self.paths.root, crate::systems::BBK, Media::Floppies)
+        } else if core.is_some_and(zax_nes::NesCore::is_drpcjr) {
+            folder_in(&self.paths.root, crate::systems::DRPCJR, Media::Floppies)
         } else {
             self.paths.root.join(crate::systems::SYSTEMS_FOLDER)
         }
@@ -101,7 +120,9 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
     /// The file could not be read or is not a floppy image, the game has no drive, or the disk
     /// that came out could not be written back.
     pub fn insert_floppy(&mut self, path: &Path) -> Result<(), String> {
-        let image = std::fs::read(path).map_err(|error| error.to_string())?;
+        let target = writable_copy(path);
+        let source = if target.is_file() { &target } else { path };
+        let image = std::fs::read(source).map_err(|error| error.to_string())?;
         let core = self
             .session
             .as_mut()
@@ -110,7 +131,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         let previous = core
             .insert_floppy(image, false)
             .map_err(|_| crate::ui::strings::get("controls.floppy.not_a_disk"))?;
-        let previous_path = self.floppy_path.replace(path.to_path_buf());
+        let previous_path = self.floppy_path.replace(target);
         write_back(previous_path.as_deref(), previous.as_ref())
     }
 
@@ -134,7 +155,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
     /// folder replaces (a copy the machine wrote to, which wins over the archive).
     #[must_use]
     pub fn archive_floppies(&self) -> Vec<String> {
-        self.archive_media_of(&["ima", "img"], &self.floppies_folder())
+        self.archive_media_of(&FLOPPY_EXTENSIONS, &self.floppies_folder())
     }
 
     /// Lot SYSTEMS: the archive's tapes, by name, but for those of the machine's folder.
@@ -172,10 +193,13 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
     /// # Errors
     /// As [`Self::insert_floppy`].
     pub fn insert_archive_floppy(&mut self, name: &str) -> Result<(), String> {
-        let image = self
-            .archive_bytes(name)
-            .ok_or_else(|| crate::ui::strings::get("controls.floppy.not_a_disk"))?;
-        let target = self.floppies_folder().join(name);
+        let target = writable_copy(&self.floppies_folder().join(name));
+        let image = match std::fs::read(&target) {
+            Ok(copy) => copy,
+            Err(_) => self
+                .archive_bytes(name)
+                .ok_or_else(|| crate::ui::strings::get("controls.floppy.not_a_disk"))?,
+        };
         let core = self
             .session
             .as_mut()

@@ -53,13 +53,13 @@ pub fn rom_filters() -> Vec<FileFilter> {
         filter(
             keys::BROWSER_FILTER_NES_ROMS,
             &[
-                "nes", "unf", "unif", "studybox", "fds", "qd", "zip", "7z", "ima", "img", "tape",
+                "nes", "unf", "unif", "studybox", "fds", "qd", "zip", "7z", "ima", "img", "ddi", "tape",
             ],
         ),
         filter(
             keys::BROWSER_FILTER_NES_FILES,
             &[
-                "nes", "unf", "unif", "studybox", "fds", "qd", "ima", "img", "tape",
+                "nes", "unf", "unif", "studybox", "fds", "qd", "ima", "img", "ddi", "tape",
             ],
         ),
         filter(keys::BROWSER_FILTER_ZIP, &["zip", "7z"]),

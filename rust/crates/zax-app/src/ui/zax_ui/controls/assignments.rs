@@ -2791,6 +2791,7 @@ fn keyboard_title(keyboard: Option<crate::emulation::host::TypingKeyboard>) -> S
         Some(TypingKeyboard::Um6578) => "assign.keyboard.um6578",
         Some(TypingKeyboard::Yuxing) => "assign.keyboard.yuxing",
         Some(TypingKeyboard::Bit79) => "assign.keyboard.bit79",
+        Some(TypingKeyboard::DrPcJr) => "assign.keyboard.drpcjr",
         _ => "assign.keyboard.family",
     })
 }

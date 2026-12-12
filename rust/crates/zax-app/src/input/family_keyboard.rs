@@ -405,7 +405,7 @@ pub fn serial_keys_down(rows: &[SerialRow], keyboard: &dyn KeyboardDevice) -> u1
 #[must_use]
 pub fn keys_down_of(kind: TypingKeyboard, keyboard: &dyn KeyboardDevice) -> u128 {
     match kind {
-        TypingKeyboard::Um6578 => SET1_CODES
+        TypingKeyboard::Um6578 | TypingKeyboard::DrPcJr => SET1_CODES
             .iter()
             .filter(|(key, _)| keyboard.is_down(*key as i32))
             .fold(0, |down, (_, code)| down | (1u128 << code)),

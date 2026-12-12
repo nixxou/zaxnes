@@ -190,6 +190,7 @@ fn draw_keyboard_and_tape(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFram
             crate::emulation::host::TypingKeyboard::Pec586
             | crate::emulation::host::TypingKeyboard::Bit79
             | crate::emulation::host::TypingKeyboard::Um6578
+            | crate::emulation::host::TypingKeyboard::DrPcJr
             | crate::emulation::host::TypingKeyboard::Yuxing => "controls.keyboard.typing.pc",
         }));
         if host.subor_mouse().is_some() {

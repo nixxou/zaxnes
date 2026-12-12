@@ -105,6 +105,8 @@ pub const YUXING: &str = "yuxing";
 pub const SB97: &str = "sb97";
 /// The BBK computers (步步高, mapper 171 with CHR-RAM).
 pub const BBK: &str = "bbk";
+/// Bung's Doctor PC Jr. (NES20DB lot 10c): its BIOS boots MC-DOS from its floppies.
+pub const DRPCJR: &str = "drpcjr";
 
 /// The machines, whose folders are created at start-up. Digests only from real dumps
 /// (`docs/progress/SYSTEMS.md`).
@@ -212,6 +214,28 @@ pub const MACHINES: &[Machine] = &[
             data_crc: Some(0xB3D1_1A3C),
             data_md5: Some("cdeea00cd7b19efc53068a11f35e6e41"),
         }],
+        boots_alone: true,
+    },
+    Machine {
+        id: DRPCJR,
+        name: "Bung Doctor PC Jr.",
+        media: &[Media::Bios, Media::Floppies],
+        bios: &[
+            KnownBios {
+                label: "Disk System V1.5a (Game Genie module)",
+                file: "DRPCJR.BIN",
+                size: 32_768,
+                data_crc: Some(0x98F2_033B),
+                data_md5: Some("d64b52dc968efc7575fbd792ab791c20"),
+            },
+            KnownBios {
+                label: "Disk System V1.0a",
+                file: "DrPCJrBIOS.BIN",
+                size: 32_768,
+                data_crc: Some(0xC8FB_EF89),
+                data_md5: Some("e20de172fcbdf8be0fc0d64e8b8fdb13"),
+            },
+        ],
         boots_alone: true,
     },
     Machine {
