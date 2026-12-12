@@ -248,7 +248,8 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       intercepts them.
 - [ ] 10d, VT fixes:
   1. Done in step 7d: `$4101` sets the IRQ reload value only (NRS).
-  2. Senario Vs. Maxx 17 (256.15) jams once a game is chosen.
+  2. Checked again 2026-12-12: Senario Vs. Maxx 17 (256.15) plays the game chosen (fixed on the
+     way, lots 10j).
   3. TimeTop 36-in-1 and 7-in-1 grey; Technigame Super 4-in-1 Sports (VT02) black.
      The TimeTop dumps are Dendy (header region 3, nes20db the same): the bench tool ran them
      NTSC, hence the grey. In Dendy their intro starts as in NintendulatorNRS (the logo slides
@@ -256,10 +257,13 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
      The intro counts lines with the dot-256 counter (`$4101` `$97` then `$17`, 152 and 24 lines)
      and, between IRQs, with a cycle-timed loop that writes `$4103` (`$E06D`, left from the IRQ
      handler by a `JMP`, so the stack creeps); the counter and the Dendy timing (3 dots a cycle,
-     312 lines, vblank 291) match NRS. Left for a cycle trace against NRS.
-  4. The VT09 sheet: one dump grey, two very dark; check again.
-  5. Lexibook Power Console stuck on its fade (RAM `$52` never set); most Orb Gaming and
-     dreamGEAR VT32 dumps a flat colour.
+     312 lines, vblank 291) match NRS. Left for a cycle trace against NRS. The TimeTop 25-in-1
+     (VT09) has the same intro. Technigame Super 4-in-1 Sports: fixed on the way (menu and game
+     as in NRS).
+  4. Checked again 2026-12-12, header regions honoured: the 23 VT09 dumps show their menus but
+     the TimeTop 25-in-1 (item 3) and WWE Wrestlemania MSI rev1 [overdump], which NRS stops on.
+  5. Checked again 2026-12-12: the 27 VT32 dumps (Lexibook Power Console, Orb Gaming,
+     dreamGEAR) all reach their menus (fixed on the way, 524be4bf).
   7. Done in lot 10j. Red5 Mini Arcade Machine 240-in-1 (72842), mapper 426: the owner's own `.nes` (2026-12-11,
      `mapper426_roms.7z`, CRC F7835056) carries the 256-byte serial ROM as a misc ROM, which the
      MAME conversion (0E564E73) lacked; that one was black here and in NRS. With the serial ROM
