@@ -83,6 +83,10 @@ pub struct NesEvent {
     /// `I` clear: "the IRQ counter counts up every cycle".
     counting: bool,
     irq_pending: bool,
+    /// The four switches (`DCBA`): the cartridge's switch word (lot 10i, NintendulatorNRS
+    /// `mapper105.cpp` `ROM->dipValue << 25`), [`NesEvent::DIP_SWITCHES`] when the switch table
+    /// does not list the game. Refreshed at reset.
+    dip_switches: u32,
 }
 
 impl NesEvent {
@@ -109,6 +113,7 @@ impl NesEvent {
             init_state: 0,
             counting: false,
             irq_pending: false,
+            dip_switches: Self::dip_switches(memory),
         };
         board.mmc1.force_chr0_register(Self::POWER_ON_CHR0);
         board.refresh();
@@ -118,8 +123,13 @@ impl NesEvent {
     /// "The IRQ counter is 30 bits wide.. when it reaches the following value, an IRQ is fired:
     /// `[1D CBAx xxxx xxxx xxxx xxxx xxxx xxxx]`" — bit 29 always set, bits 28-25 the switches.
     /// "So if all dipswitches are open (use `0` above), the counter must reach $20000000."
-    const fn irq_target() -> u32 {
-        0x2000_0000 | (Self::DIP_SWITCHES << 25)
+    const fn irq_target(&self) -> u32 {
+        0x2000_0000 | (self.dip_switches << 25)
+    }
+
+    /// The switches of a cartridge: its switch word's low four bits, the tournament's without one.
+    fn dip_switches(memory: &CartridgeMemory) -> u32 {
+        memory.switches().map_or(Self::DIP_SWITCHES, |word| word & 0x0F)
     }
 
     /// The init state machine and the timer control, both driven by `I` and both re-read after
@@ -215,6 +225,7 @@ impl Mapper for NesEvent {
     }
 
     fn reset(&mut self, memory: &mut CartridgeMemory) {
+        self.dip_switches = Self::dip_switches(memory);
         self.mmc1.reset(memory);
         self.mmc1.force_chr0_register(Self::POWER_ON_CHR0);
         self.counter = 0;
@@ -254,7 +265,7 @@ impl Mapper for NesEvent {
         }
 
         self.counter += 1;
-        if self.counter >= Self::irq_target() {
+        if self.counter >= self.irq_target() {
             // Mesen 2 stops the counter here as well (`MMC1_105.h:44`). Nothing in the sources
             // says the comparator latches, but the counter would otherwise keep climbing with
             // the output high for the ≈400 M cycles to 2^30 and nothing could distinguish the

@@ -278,6 +278,9 @@ pub struct NrsSimple {
     /// cartridge's switch word (lot 10i), `$010` when the switch table does not list the game.
     /// Refreshed at reset.
     dip_select: u16,
+    /// 257's DIP switches (`mapper257-Large.h`'s protection read, the branding): the low byte of
+    /// the cartridge's switch word (lot 10i), 0 for a game the switch table does not list.
+    dip: u8,
     /// `mapper127.cpp`'s IRQ, `mapper495.cpp`'s two CHR latches, `mapper497.cpp`'s table.
     irq_enabled: bool,
     irq_counter: u8,
@@ -361,6 +364,7 @@ impl NrsSimple {
             mapper: u16::try_from(mapper).unwrap_or(0),
             reg: [0; 20],
             dip_select: Self::dip_select(memory),
+            dip: memory.switches().unwrap_or(0).to_le_bytes()[0],
             irq_enabled: false,
             irq_counter: 0,
             irq_line: false,
@@ -1281,12 +1285,12 @@ impl NrsSimple {
 
 impl NrsSimple {
     /// `mapper257-Large.h` `readReg` A8-A10 = 5: the protection, `protectionLUT[index >> 4]` with
-    /// the DIP switches (off); the tape is the bus's.
+    /// the DIP switches ORed in; the tape is the bus's.
     #[allow(clippy::option_option)]
     fn read_dongda(&self, address: u16) -> Option<Option<u8>> {
         const PROTECTION: [u8; 16] = [0, 9, 0, 0, 0, 0, 0, 0x20, 4, 0, 0, 0, 0, 0, 0, 2];
         (self.unshuffled.is_some() && address & 0xF700 == 0x5500)
-            .then(|| Some(PROTECTION[usize::from(self.reg[2] >> 4)]))
+            .then(|| Some(PROTECTION[usize::from(self.reg[2] >> 4)] | self.dip))
     }
 
     /// The banked work RAM at `$6000`: `Latch::data >> 6` on 177 and 241.2, `reg[3]` on 178.2.
@@ -1542,6 +1546,7 @@ impl Mapper for NrsSimple {
 
     fn reset(&mut self, memory: &mut CartridgeMemory) {
         self.dip_select = Self::dip_select(memory);
+        self.dip = memory.switches().unwrap_or(0).to_le_bytes()[0];
         // `mapper518.cpp` `isSB97`: the switch table's "Machine Variant" 97.
         #[cfg(feature = "board-518")]
         if memory.switches() == Some(97) {
