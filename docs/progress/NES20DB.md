@@ -310,6 +310,15 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       board's own behaviour decides, as on hardware. The panel shows the names `dip.cfg` gives
       (or the board's own meaning, "game count", "language"), and the game's choice is stored per
       game; libretro keeps core options (no overlay there).
+      Every source that gives the switches a meaning is used (owner, 2026-12-12), so that no
+      switch is a bare "bit 3": NRS `dip.cfg` (per CRC: named settings and choices), the boards'
+      own sources (what each pad selects per mapper in NRS, Mesen 2, puNES, FCEUX: game count,
+      menu, language, region), nes20db's titles and the multicarts' own menus seen in the bench
+      (an "N-in-1" title against its pad values), and the Vs. System tables already in the app.
+      The player picks from ready-made lists: per setting its named choices, and per game named
+      presets (the cartridge as sold, "every game", each variant a pad value gives, "Free Play"),
+      with the raw switches still reachable. A switch nothing explains is shown as unknown, its
+      bit and its observed effect noted in FIDELITY-LEADS. No MAME material.
 - [ ] 10h, owner decisions: VT1682 (another console, MAME only, a lot of its own); modems (none
       built, none in the plan).
 - Impossible as things stand: Bung MFC (761, no dump), 762 and 3927 (bad dumps), Go Retro!
