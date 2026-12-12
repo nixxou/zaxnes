@@ -363,6 +363,12 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
      either in their first 600 frames.
   3. VT369: sound timer IRQ, the A12 counter on enhanced fetches, 426.3's LCD controller, the
      16-bit DAC and its low-pass filter (today the `OneBus` 7-bit DAC).
+     Evaluated 2026-12-12, not built: the timer IRQ belongs to the sound CPU, which this build
+     runs at high level (no second 6502, nothing to interrupt). The line counter's two VT369
+     rules in NRS `h_OneBus.cpp` `ppuCycle` (`$411C` D7: no clock on the pre-render line and line
+     0; D5: line 0 skipped and the IRQ 24 CPU cycles late; the line clock at dot 240, not 256)
+     and the rest wait for a dump that shows the difference: none of the ~500 VT369 images seen
+     so far does, and the change would touch all of them.
   4. 531 (Little-Kim PC-95) keyboard and voice. NRS's chip is a stub (status 0, the bit
      reception commented out); `mapper531.cpp` line 62 notes an unfinished study of `$4C04-$4C07`
      as two lines, SDA and SCL. Reverse engineering: the protocol (what a bit, a command, an end
@@ -370,7 +376,9 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
      proof) and the status timing the software waits on. The other voice boards (241, 177, 178.2,
      NRS `s_LPC10.cpp`; 163.1's 3-bit ADPCM) are done since 8h.
   5. Dendy pads: NRS returns 0 after the 8 buttons there too (not followed, lead noted).
-  6. 496: a host mouse to the board, the pad read live on `$4016`.
+  6. 496: a host mouse to the board, the pad read live on `$4016`. Evaluated 2026-12-12: the
+     coprocessor and its pad read are there (`vt369_gpio.rs`); the mouse bytes (X, ~Y, button,
+     `mapper496.cpp` command 0) read 0. Left until one of the 23 VT389 dumps is seen using it.
   7. NS17's approximations (495 and 468 latches on the address, 800's scanline detection, the
      LPC-10/ADPCM/MSM6585 levels): only with a real dump to check against.
 - [ ] 10g, plug-through devices NRS has and this build lacks (to evaluate, then build what has
