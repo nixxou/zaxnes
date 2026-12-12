@@ -386,6 +386,14 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       (with its Game Doctor, mappers and Master Link parts), Magic Card, Super Magic Card (with its
       transfer), Pro Action Replay, Souseki Fammy; the Game Genie and the Study Box are already
       in this build (check against NRS's versions).
+      Evaluated 2026-12-12: each of them runs its own BIOS (NRS `BIOS/dir.txt` names them with
+      their CRCs: BGD1M 2892E1B2, BGM-19 5CA68E59, BGM-20 BA65A031, BSGD2M 0D4F9391, BSGD4M
+      40BB9252, FFESMC 256C17B8, TCMC2T 97F9085C, PAR12B F0C7A2FD, VGC1M/VGC2M, VHGS, VTGD4/6,
+      BML, BMB, GG 1A3A22A1, TONGTIAN 04585E2E). None is on this machine (a CRC scan of the
+      collections, archives included, found none), so nothing can be built and checked here;
+      they wait for the owner's dumps (a download needs the owner's go). Souseki Fammy needs only
+      `DISKSYS.ROM`, but no Souseki Fammy disk image is in the collections either. This build's
+      Game Genie is the code-applying one of the cheats lot, not NRS's BIOS-running device.
 - [ ] 10i, cartridge switches (owner question, 2026-12-12): DIP switches, solder pads and front
       switches (game count or menu of a multicart, language, region, a 2-in-1's game select).
       Today only the Vs. System's DIP switches are settings (`emu.vs_dip_*`); every other board
