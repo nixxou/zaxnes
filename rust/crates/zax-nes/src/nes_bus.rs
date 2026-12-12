@@ -616,7 +616,9 @@ impl NesBus {
                 let header = cartridge.rom().header();
                 header.console_type == 3 && header.byte13 & 0x0F >= 5
             }));
-        // NES20DB step 7c: the VT32's 4 KiB of RAM (NintendulatorNRS `CPU_VT32`).
+        // NES20DB step 7c: the VT32's 4 KiB of RAM (NintendulatorNRS `CPU_VT32`); lot 10j, the
+        // VT09's too (`CPU_VT09`, `CPU_OneBus(0, 4096, ...)`): without them the Jungletac VT09
+        // games' variables at `$08xx` overwrote their zero page, and they stayed black.
         #[cfg(any(feature = "board-256", feature = "board-436"))]
         {
             let console = cartridge
@@ -627,8 +629,8 @@ impl NesBus {
                     (header.console_type == 3).then_some(header.byte13 & 0x0F)
                 })
                 .unwrap_or_default();
-            // The VT32 and VT369 have 4 KiB of RAM; the VT369 its embedded ROM above.
-            self.ram_high = matches!(console, Some(9 | 10)).then(|| Box::new([0; RAM_SIZE]));
+            // The VT09, VT32 and VT369 have 4 KiB of RAM; the VT369 its embedded ROM above.
+            self.ram_high = matches!(console, Some(8..=10)).then(|| Box::new([0; RAM_SIZE]));
             self.internal_rom =
                 cartridge
                     .as_ref()
