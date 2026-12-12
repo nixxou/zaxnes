@@ -423,8 +423,11 @@ pub struct LatchMulti {
     /// Whether CHR-RAM is write-protected now (`protectCHRRAM`, 227/242 submappers 1-3). Derived.
     chr_protected: bool,
     /// The low address bits a `$8000-$FFFF` read takes from the solder pads instead of the CPU
-    /// (242 submappers 1-2 with A8 set, `readPad`); 0 when reads are plain. Derived.
+    /// (242 submappers 1-3 with A8 set, `readPad`); 0 when reads are plain. Derived.
     pad_mask: u16,
+    /// The DIP switches the menu reads (59, 236, 242 submappers 1-3): the cartridge's switch
+    /// word (lot 10i), all off for a game the switch table does not list. Refreshed at reset.
+    dip: u32,
 }
 
 impl LatchMulti {
@@ -448,7 +451,13 @@ impl LatchMulti {
             pages_16k: i32::try_from(pages_16k).unwrap_or(0),
             chr_protected: false,
             pad_mask: 0,
+            dip: memory.switches().unwrap_or(0),
         }
+    }
+
+    /// The low byte of the switch word, what a read of the switches answers.
+    const fn dip_byte(&self) -> u8 {
+        self.dip.to_le_bytes()[0]
     }
 
     /// nesdev ("INES Mapper 108") splits the FDS conversions into four submappers by where the
@@ -867,11 +876,12 @@ impl LatchMulti {
                 let pads = a & 0x100 != 0
                     || (two_chips && ((a & 0x3FF) == 0x0C0 || a & 0x800 != 0));
                 if pads {
-                    // The DIP switches are all off on Zaxnes (FIDELITY-LEADS NS1): submapper 3's
-                    // two-choice pad then reads ROM, the others clear the low bits.
+                    // The DIP switches are the cartridge's switch word (lot 10i, all off when
+                    // the table does not list the game): submapper 3's two-choice pad picks
+                    // ROM or open bus, the others put the switches on the low bits.
                     self.pad_mask = match self.sub {
                         2 => 0x1F,
-                        3 => 0,
+                        3 => 0x01,
                         _ => 0x0F,
                     };
                 }
@@ -1717,6 +1727,7 @@ impl Mapper for LatchMulti {
     }
 
     fn reset(&mut self, memory: &mut CartridgeMemory) {
+        self.dip = memory.switches().unwrap_or(0);
         self.power_on(memory);
     }
 
@@ -1725,6 +1736,7 @@ impl Mapper for LatchMulti {
     /// Mesen2 `Mapper230.h:19-34`, `Mapper233.h:14-24`. 233 also takes 226's register clear
     /// (`Mapper226.h:24-33`).
     fn soft_reset(&mut self, memory: &mut CartridgeMemory) {
+        self.dip = memory.switches().unwrap_or(0);
         match self.kind {
             LatchKind::M230 => {
                 self.flag = !self.flag;
@@ -1946,17 +1958,30 @@ impl Mapper for LatchMulti {
             if self.open_bus & (1 << ((address - 0x8000) >> 13)) != 0 {
                 return None;
             }
-            // `UnlD1038.h:22-28`: the DIP switches (none set) instead of ROM.
+            // `UnlD1038.h:22-28`: the DIP switches instead of ROM (`mapper059.cpp` `readPad`
+            // puts them on the low two bits).
             if self.kind == LatchKind::M59 && self.flag {
-                return Some(0);
+                return Some(self.dip_byte() & 0x03);
             }
-            // `mapper242.cpp` `readPad`: the pads, all off, over the low address bits.
+            // `mapper242.cpp` `readPad`: the pads over the low address bits; with two choices
+            // only, the switch picks open bus or the chip.
+            if self.pad_mask == 0x01 {
+                return if self.dip & 1 != 0 {
+                    None
+                } else {
+                    self.banks.read_prg(address, rom, ram)
+                };
+            }
             if self.pad_mask != 0 {
-                return self.banks.read_prg(address & !self.pad_mask, rom, ram);
+                let pads = u16::try_from(self.dip & u32::from(self.pad_mask)).unwrap_or(0);
+                return self
+                    .banks
+                    .read_prg((address & !self.pad_mask) | pads, rom, ram);
             }
             // `Bmc70in1.h:54-60`: mode `$10` reads `(addr & $FFF0) | DIP`.
             if self.kind == LatchKind::M236 && self.regs[0] == 0x10 {
-                return self.banks.read_prg(address & 0xFFF0, rom, ram);
+                let pads = u16::from(self.dip_byte() & 0x0F);
+                return self.banks.read_prg((address & 0xFFF0) | pads, rom, ram);
             }
         }
         self.banks.read_prg(address, rom, ram)
