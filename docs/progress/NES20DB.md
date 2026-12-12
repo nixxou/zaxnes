@@ -299,8 +299,16 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       word set before power-on and read by every board that has switches (default = the
       board's or `dip.cfg`'s), `dip.cfg` turned into a per-CRC table, a "Cartridge switches"
       section in the game's options (stored per game, named choices, English and French),
-      libretro core options, savestates carrying the word; a change takes effect at the next
-      reset as on the real cartridge (power off, flip, power on).
+      libretro core options, savestates carrying the word.
+      Owner's refinement (2026-12-12): the switches are an **accessory** like the others of the
+      Controls window: a drawing of the cartridge's switches (DIP block, solder pads, a front
+      toggle) in its Visualise view, and an on-screen panel a hotkey brings up over the game,
+      each switch flipped with the mouse (or the hotkeys / a pad for whoever plays without one).
+      The word is then read live by the board, so a change acts when the real cartridge would
+      see it (most read their pads at reset, some on every access): no forced reset, the
+      board's own behaviour decides, as on hardware. The panel shows the names `dip.cfg` gives
+      (or the board's own meaning, "game count", "language"), and the game's choice is stored per
+      game; libretro keeps core options (no overlay there).
 - [ ] 10h, owner decisions: VT1682 (another console, MAME only, a lot of its own); modems (none
       built, none in the plan).
 - Impossible as things stand: Bung MFC (761, no dump), 762 and 3927 (bad dumps), Go Retro!
