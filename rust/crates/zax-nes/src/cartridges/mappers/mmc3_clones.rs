@@ -212,7 +212,8 @@ pub struct Mmc3Clone {
     dip: u8,
     /// 45's and 196's switch word when the switch table lists the game (lot 10i, NintendulatorNRS
     /// `mapper045.cpp`): `$5000` then reads the solder pad and a menu value floats the ROM on one
-    /// of four outer-register bits. `None` keeps the board as before. Refreshed at reset.
+    /// of four outer-register bits; on 205 a word other than 0 closes the pad that turns block 1
+    /// into block 3. `None` keeps the board as before. Refreshed at reset.
     switches: Option<u32>,
 }
 
@@ -887,6 +888,11 @@ impl Mmc3Clone {
             // `MMC3_205.h:41-44`.
             Mmc3CloneKind::M205 if (0x6000..=0x7FFF).contains(&address) => {
                 self.outer[0] = value & 0x03;
+                // `mapper205.cpp` `writeReg`: with the solder pad closed (a switch word other
+                // than 0, lot NES20DB 10i), block 1 is taken as block 3.
+                if self.outer[0] & 0x01 != 0 && self.switches.is_some_and(|word| word != 0) {
+                    self.outer[0] |= 0x02;
+                }
             }
             // `MMC3_238.h:9,21-24`: "_securityLut[value & 0x03]", { 0, 2, 2, 3 }.
             Mmc3CloneKind::M238 if (0x4020..=0x7FFF).contains(&address) => {
