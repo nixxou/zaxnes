@@ -210,7 +210,7 @@ pub struct Mmc3Clone {
     /// 260's DIP switches (`$5000` reads, bits 1-0): the low byte of the cartridge's switch word
     /// (lot 10i), 0 for a game the switch table does not list. Refreshed at reset.
     dip: u8,
-    /// 45's switch word when the switch table lists the game (lot 10i, NintendulatorNRS
+    /// 45's and 196's switch word when the switch table lists the game (lot 10i, NintendulatorNRS
     /// `mapper045.cpp`): `$5000` then reads the solder pad and a menu value floats the ROM on one
     /// of four outer-register bits. `None` keeps the board as before. Refreshed at reset.
     switches: Option<u32>,
@@ -1188,6 +1188,12 @@ impl Mapper for Mmc3Clone {
         }
         if self.kind == Mmc3CloneKind::M238 && (0x4020..=0x7FFF).contains(&address) {
             return Some(self.outer[0]);
+        }
+        // `mapper196.cpp` `readSolderPad`: `$5000-$5FFF` read the switches (a listed game).
+        if self.kind == Mmc3CloneKind::M196 && (0x5000..=0x5FFF).contains(&address) {
+            if let Some(word) = self.switches {
+                return Some(word.to_le_bytes()[0]);
+            }
         }
         // `mapper045.cpp` `readSolderPad` (New Year's 15-in-1): 1 when an address bit the
         // switches leave clear is set; and the menu value that floats the ROM.

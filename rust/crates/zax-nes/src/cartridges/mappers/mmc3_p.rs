@@ -310,6 +310,11 @@ impl Mmc3P {
         self.dip().to_le_bytes()[0]
     }
 
+    /// Whether `$6000-$7FFF` reads the switches instead of the RAM (361, 412, listed).
+    fn dip_reads_6000(&self) -> bool {
+        self.switches.is_some() && matches!(self.kind, Mmc3PKind::M361 | Mmc3PKind::M412)
+    }
+
     /// Whether the switches float `$8000-$FFFF` now: `mapper401.cpp` `prgCE` (switch 1 with
     /// `reg[1]` D7) and `mapper432.cpp` submapper 4 (switch 1 with the pad, `reg[0]` D0).
     fn floats_prg(&self) -> bool {
@@ -1664,6 +1669,11 @@ impl Mapper for Mmc3P {
 
     /// `wram_fix_mmc3_406`: 406 has no WRAM.
     fn prg_ram_enabled(&self) -> bool {
+        // `mapper361.cpp` and `mapper412.cpp` answer the switches at `$6000-$7FFF` in place of
+        // the RAM (a game the switch table lists).
+        if self.dip_reads_6000() {
+            return false;
+        }
         // `mapper126_422_534.cpp`: "WRAM cannot be disabled".
         if self.ct() {
             return true;
@@ -1857,6 +1867,18 @@ impl Mapper for Mmc3P {
             let rom = memory.rom().prg_rom();
             return (!rom.is_empty())
                 .then(|| rom[(0xE * 0x2000 + usize::from(address & 0x1FFF)) % rom.len()]);
+        }
+        // `mapper361.cpp` `readPad`, `mapper411.cpp` `read5` and `mapper412.cpp` `readDIP`: the
+        // switches at `$6000-$7FFF` (361, 412) and `$5000-$5FFF` (411, 412), 412's low four
+        // bits only; a game the switch table lists.
+        if self.switches.is_some() {
+            let low = (0x5000..=0x5FFF).contains(&address)
+                && matches!(self.kind, Mmc3PKind::M411 | Mmc3PKind::M412);
+            let high = (0x6000..=0x7FFF).contains(&address) && self.dip_reads_6000();
+            if low || high {
+                let dip = self.dip_byte();
+                return Some(if self.kind == Mmc3PKind::M412 { dip & 0x0F } else { dip });
+            }
         }
         if self.kind == Mmc3PKind::M370 && (0x5000..=0x5FFF).contains(&address) {
             return Some((address.to_be_bytes()[0] & 0x7F) | (self.dip_byte() & 0x80));
