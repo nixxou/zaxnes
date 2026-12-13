@@ -117,3 +117,18 @@ waiting on it (console to console, as FCNS-Messenger and SMB-FCNS do on two real
   bodies copied by $9156 tables: `02` = 114 (-> $6B0C) + 580 (-> $6B7E/$6DC3/$7008, slot by
   digit 152, probably one per racecourse); `22` = 806 -> $6337; `32` = 867 -> $643C; `38` =
   843 -> $67B0; `12` = 64 -> $726F.
+- dfe0b4f7: the information centre. Its frames are plain: `$02`, message, `$03`, the negated
+  16-bit big-endian sum (message + `$03`) as 4 hex digits, `$0D` (`$AF40` sends, `$AFA2`
+  checks). Requests copy their 38-digit header from the session template `$6082`. Types and
+  body lengths (copy tables, `$A41D`): 01->05 231, 11->15 1117, 21->25 711, 22->26 1063,
+  31->35 556, 32->36 797, 33->37 556, 34->38 666, 41->45 547, 51->55 -, 61->65 1066,
+  71->75 239. Betting centre: 21->22 806, 31->32 867, 37->38 843 (98 sent, no reply check).
+  All answered with zero bodies: no error screen. A reply must exceed 38 digits ($A90E).
+- Controller: 24 bits on $4016 D1 into $1B-$1D (pad byte, keypad 0-7, keypad 8-15); the game
+  tests `*`, `.`, `C`, END there; Execute = pad A; Left/Right switch the menu group (bet, info
+  display, info fetch, ...).
+- Meetings (05) body: 0-3 time hhmm, 4-19 ?, six 35-digit course records (3 today, 3 the day
+  before): r0-3 shown at the top, r4 meeting, r5 day, r22 weather (1 sun 2 cloud 3 rain),
+  r23/r27/r31 4-digit values (weather, turf, dirt rows). Guidelines page 2: the four 15-digit
+  records are bank deposit, purchased, payout, bet limit.
+- English romhack: zaxnes_zxpksources/jrapaten (private), see its README.

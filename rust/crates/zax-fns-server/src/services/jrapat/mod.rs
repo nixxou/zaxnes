@@ -109,6 +109,14 @@ fn answer_info(request: &[u8]) -> Option<Vec<u8>> {
     let mut reply = reply_kind.to_vec();
     reply.extend_from_slice(&[b'0'; 36]);
     reply.extend(std::iter::repeat_n(b'0', body));
+    if reply_kind == b"05" {
+        // The meetings (開催案内): the time they are given at, `hhmm`. Then 16 digits not
+        // known, and six 35-digit course records (today's three, the day before's three): 4
+        // digits shown at the top, the meeting (回), the day (日), ..., the weather at 22 (1
+        // sunny, 2 cloudy, 3 rain), three 4-digit values at 23, 27, 31 (weather, turf, dirt rows).
+        let now = japan_time_now();
+        reply[38..42].copy_from_slice(&now.as_bytes()[6..10]);
+    }
     Some(reply)
 }
 
