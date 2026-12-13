@@ -444,3 +444,38 @@ fn mapper_134_reads_its_pad_over_the_rom() {
     assert_eq!(read(&mut with_switches(&image, 0x5A)), 0x5A);
     assert_eq!(read(&mut machine_with(&image, "Plain.nes")), 0x4C);
 }
+
+/// `mapper637.cpp` (KL003): the board register is the address of a `$6000-$7FFF` write; its D3
+/// makes `$8000-$FFFF` reads take A1-A0 from the pads (0 without a switch word).
+#[test]
+fn mapper_637_reads_its_pads_over_the_rom() {
+    let mut image = nes2_image_of(637, 0);
+    image[10] = 0x07;
+    for (offset, byte) in image[16 + 3..16 + 16].iter_mut().enumerate() {
+        *byte = 0x43 + u8::try_from(offset).unwrap();
+    }
+    let read = |core: &mut NesCore, at: u16| {
+        core.write_memory(0x6008, 0x00);
+        core.read_memory(at)
+    };
+    assert_eq!(read(&mut with_switches(&image, 0x03), 0x8000), 0x43);
+    assert_eq!(read(&mut machine_with(&image, "Plain.nes"), 0x8003), 0x4C, "pads 0");
+    let plain = machine_with(&image, "Plain.nes");
+    assert_eq!(plain.read_memory(0x8000), 0x4C, "D3 clear reads the ROM");
+}
+
+/// `mapper637.cpp` `sync`: D2-D0 of the board register are the 128 KiB outer bank, and D2 with
+/// D1 the NROM-128 mode on the chip's first bank.
+#[test]
+fn mapper_637_banks_its_prg_by_the_board_register() {
+    let mut image = paged_image_of(0);
+    image[6] = 0xD0;
+    image[7] = 0x78;
+    image[8] = 0x02;
+    let mut core = machine_with(&image, "KL003.nes");
+    core.write_memory(0x6001, 0x00);
+    assert_eq!(core.read_memory(0x8000), 16, "outer bank 1: 16 KiB bank 8");
+    core.write_memory(0x6006, 0x00);
+    assert_eq!(core.read_memory(0xC000), core.read_memory(0x8000), "NROM-128");
+    assert_eq!(core.read_memory(0x8000), 32, "outer bank 6: 16 KiB bank 48, 16 on 512 KiB");
+}
