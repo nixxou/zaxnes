@@ -508,3 +508,77 @@ fn mapper_1_test_station_reads_its_switches_over_the_ram_mirror() {
     assert_eq!(plain.cartridge_switches(), None);
     assert_eq!(run(&mut plain), (0x00, 0x3C));
 }
+
+/// A mapper 124 image: 512 KiB of PRG in 8 KiB pages numbered at their first byte, each running
+/// `code` at `$E100`; 8 KiB of CHR-ROM.
+fn mega_type3_image(code: &[u8]) -> Vec<u8> {
+    let mut image = paged_image_of(124);
+    for page in 0..64 {
+        let base = 16 + page * 0x2000 + 0x100;
+        image[base..base + code.len()].copy_from_slice(code);
+    }
+    image
+}
+
+/// `mapper124.cpp` `readRAM`/`writeRAM`: `$0000-$0FFF` is the cartridge's 4 KiB, so `$0805` is
+/// no mirror of `$0005` there; `$1000-$1FFF` stays the console's.
+#[test]
+fn mapper_124_answers_the_console_ram_with_its_own() {
+    let image = mega_type3_image(&[
+        0xA9, 0x5A, 0x85, 0x05, // LDA #$5A; STA $05
+        0xAD, 0x05, 0x08, 0x8D, 0x00, 0x03, // LDA $0805; STA $0300
+        0x4C, 0x0A, 0xE1, // JMP *
+    ]);
+    let mut core = machine_with(&image, "MegaType3.nes");
+    core.run_frame(0);
+    core.run_frame(0);
+    assert_eq!(core.read_memory(0x0005), 0x5A);
+    assert_eq!(core.read_memory(0x0300), 0x00, "$0805 is the cartridge's own byte");
+}
+
+/// `mapper124.cpp` `readCoinDIP`: `$4F0F` reads the coin in D7 and the switches below; the
+/// host's dropped coin holds the line for a few frames.
+#[test]
+fn mapper_124_reads_its_coin_and_switches_at_4f0f() {
+    let image = mega_type3_image(&[0x4C, 0x00, 0xE1]);
+    let mut core = with_switches(&image, 0x03);
+    assert_eq!(core.read_memory(0x4F0F), 0x03);
+    core.vs_insert_coin(1);
+    assert_eq!(core.read_memory(0x4F0F), 0x83);
+    for _ in 0..6 {
+        core.run_frame(0);
+    }
+    assert_eq!(core.read_memory(0x4F0F), 0x03, "the coin is released");
+    core.vs_set_coin(1, true);
+    assert_eq!(core.read_memory(0x4F1F) & 0x80, 0x80);
+}
+
+/// `mapper124.cpp` `sync`: at power-on the BIOS is at `$8000` (32 KiB bank `$388 >> 3`, page 4
+/// on 512 KiB) and at `$5000`; `$5001` D7 hands `$8000` to the UNROM mode, whose `$C000` is the
+/// outer bank's last 16 KiB.
+#[test]
+fn mapper_124_maps_its_bios_then_its_unrom_mode() {
+    let mut image = mega_type3_image(&[0x4C, 0x00, 0xE1]);
+    // `$5000-$5FFF` is PRG offset `$385000`, `$05000` on 512 KiB.
+    image[16 + 0x5000] = 0xB5;
+    let mut core = machine_with(&image, "MegaType3.nes");
+    assert_eq!(core.read_memory(0x8000), 4, "BIOS");
+    assert_eq!(core.read_memory(0x5000), 0xB5, "the BIOS's 4 KiB at $5000");
+    core.write_memory(0x5001, 0x80);
+    assert_eq!(core.read_memory(0x8000), 0);
+    assert_eq!(core.read_memory(0xC000), 14);
+}
+
+/// `mapper124.cpp` `sync`, MMC3 mode (`$5000` D5-D4 = 3): the chip's banks under the outer bank
+/// `$5001` D4-D0 gives (`prgOR = mode[1] << 4`, in 8 KiB banks).
+#[test]
+fn mapper_124_runs_its_mmc3_inside_the_outer_bank() {
+    let image = mega_type3_image(&[0x4C, 0x00, 0xE1]);
+    let mut core = machine_with(&image, "MegaType3.nes");
+    core.write_memory(0x5000, 0x30);
+    core.write_memory(0x5001, 0x81);
+    core.write_memory(0x8000, 0x06);
+    core.write_memory(0x8001, 0x05);
+    assert_eq!(core.read_memory(0x8000), 0x15, "page 5 of outer bank 1");
+    assert_eq!(core.read_memory(0xE000), 0x1F, "the last page of the 256 KiB window");
+}
