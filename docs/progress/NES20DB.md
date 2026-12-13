@@ -435,8 +435,14 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       351, 414, 428, 463, 150's credit, Duck Hunt's VS defaults), synthetic tests
       (`tests/cartridge_switch_tests.rs`) for the others. `emu.cartridge_switches` per game,
       a section of the Emulation options page, libretro core options per named setting.
-      Left: the Controls-window accessory with its Visualise drawing, the hotkey overlay and the
-      presets (owner's refinement above); the boards FIDELITY-LEADS NS11 lists.
+      Then (f2b11bf7): the cartridge's picture (a DIP block a setting, switches flipped by a
+      click, the choice named beside, As sold, Reset now) in the Controls window's accessories
+      (Cartridge tab), at the end of the Visualiser's console side and in a window Ctrl+D opens
+      over the game; a listed VS. System's DIP switches follow the word (367291ba). Perf
+      (callgrind, five games, against dev 9c3bdbfb, 3a7a89b8): core +0.007 to +0.010 %, total
+      +0.027 to +0.037 % (the table is parsed only for a game it names). Full workspace tests
+      green (4 818). Left: the boards FIDELITY-LEADS NS11 lists; no console-mode (handheld)
+      screen for the switches yet (Ctrl+D gives way to the desktop).
 - [ ] 10h, owner decisions: VT1682 (another console, MAME only, a lot of its own); modems (none
       built, none in the plan).
 - Impossible as things stand: Bung MFC (761, no dump), 762 and 3927 (bad dumps), Go Retro!
