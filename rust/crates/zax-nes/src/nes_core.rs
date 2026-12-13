@@ -70,6 +70,9 @@ pub struct NesCore {
     rainbow_network: bool,
     /// `emu.vs_dip_*`: the VS. System's DIP switches for the next load.
     vs_dip_switches: u8,
+    /// Lot 10i: the cartridge switch word the host chose for the next load (the game's own
+    /// setting); `None` keeps the switch table's default.
+    next_cartridge_switches: Option<u32>,
     /// The built-in patch applied to a ROM none is made for (Rust-only, owner request: forced).
     forced_patch: Option<&'static crate::builtin_patches::BuiltinPatch>,
     /// CRC-32 of the data (iNES header excluded) of the ROM loaded as the host gave it, which
@@ -207,6 +210,7 @@ impl NesCore {
             advanced_patches_enabled: false,
             rainbow_network: false,
             vs_dip_switches: 0,
+            next_cartridge_switches: None,
             forced_patch: None,
             rom_crc: None,
             pack: None,
@@ -928,6 +932,12 @@ impl NesCore {
         self.bus.cartridge()?.memory().switches()
     }
 
+    /// The switch word of the next game loaded, `None` for the switch table's default. Only a
+    /// game the table lists takes it; set per game by the host before the load.
+    pub fn set_next_cartridge_switches(&mut self, switches: Option<u32>) {
+        self.next_cartridge_switches = switches;
+    }
+
     /// Sets the cartridge's switch word. The board reads it live: a board that reads its
     /// switches at reset sees the change at the next reset, as the real cartridge would.
     pub fn set_cartridge_switches(&mut self, switches: Option<u32>) {
@@ -1204,6 +1214,13 @@ impl NesCore {
         self.set_hack_options(options);
         self.original_image = patched.map(|_| image.to_vec());
 
+        // Lot 10i: the player's switch setting replaces the table's default, before the
+        // power-on that has the boards read it. A game the table does not list has none.
+        if let Some(word) = self.next_cartridge_switches {
+            if cartridge.memory().switches().is_some() {
+                cartridge.memory_mut().set_switches(Some(word));
+            }
+        }
         self.attach_cartridge(cartridge);
         self.install_pack(Some(image));
         self.power_on();
