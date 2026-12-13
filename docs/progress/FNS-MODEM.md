@@ -83,3 +83,19 @@ waiting on it (console to console, as FCNS-Messenger and SMB-FCNS do on two real
 - Owner idea for the race and stock cartridges: real historical data (races, prices) served at a
   virtual date the server starts on; data imported from CSV, not shipped (licences). Waits for
   the dumps.
+
+## JRA-PAT (owner dump, archive.org jra_20221005, rev6, CRC E4F4FAFA; never committed)
+
+- Boots with the kanji ROM. Registration form by keypad: subscriber (8 digits), password (4),
+  date (8), centre number. Confirm = Left + A, then `$00` dial `B0 312345678$g%`: every digit
+  counts, the letters and `$20-$27`/`$80+` are CPU2 commands (fix 7ab96bbc).
+- No "COM" wait: sends right after CONNECT. Frame: `$02`, scrambled digits, `>` (`$3E`), in
+  16-byte chunks (bank 3 $8977), then `$0D`. The block went twice in the probe (retry, no
+  answer); the game hangs up after about 30 s.
+- Scramble (bank 3 $B0C8 encode, $B17A decode): two ASCII digits -> one byte
+  `T[10*hi + lo]`, T = 100 bytes at $B24F (file 0xF24F + 16); a lone last digit uses the 10
+  bytes at $B2B3. Decode: 110 bytes searched, $B2BD gives the two ASCII chars. 0x00 -> $94.
+- Login plaintext seen: `11202013` + 14 zeros + subscriber + `0000` + password + `08` + date +
+  `00000` (to be named field by field).
+- Reply parser at bank 3 $8AE0: waits for `$02`, stores into $6649 up to `>`, decodes to $6149.
+  Next: the state machine ($B7 index, dispatcher $86FD) to know what each reply must hold.
