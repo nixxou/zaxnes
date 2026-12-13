@@ -365,3 +365,19 @@ fn mapper_447_reads_its_pads_over_the_rom() {
     nrom.write_memory(0x600C, 0x00);
     assert_eq!(nrom.read_memory(0x8000), 0x4C, "D2 set: the NROM mode reads the ROM");
 }
+
+/// `mapper438.cpp` `sync0`: with the latched A7 and switch D0 set, `$8000-$FFFF` floats; with
+/// D0 clear or for an unlisted game, the ROM is read as before.
+#[test]
+fn mapper_438_floats_the_rom_with_a7_and_its_switch() {
+    let mut image = nes2_image_of(438, 0);
+    image[16 + 0x80] = 0x5A;
+    let read = |core: &mut NesCore| {
+        core.write_memory(0x8080, 0x00);
+        core.read_memory(0x8080)
+    };
+    let rom = read(&mut machine_with(&image, "Plain.nes"));
+    assert_eq!(rom, 0x5A);
+    assert_eq!(read(&mut with_switches(&image, 0)), rom);
+    assert_ne!(read(&mut with_switches(&image, 1)), rom, "open bus");
+}
