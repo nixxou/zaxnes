@@ -424,6 +424,19 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       presets (the cartridge as sold, "every game", each variant a pad value gives, "Free Play"),
       with the raw switches still reachable. A switch nothing explains is shown as unknown, its
       bit and its observed effect noted in FIDELITY-LEADS. No MAME material.
+      Done (2026-12-13, 21e4e040 to e9aa4101): `crates/zax-nes/data/dip.cfg` unchanged, parsed by
+      `cartridge_switches.rs`; the word in `CartridgeMemory`, its default at load, kept by both
+      states; boards converted to read it (NRS latch and MMC3 families, 45, 57, 59, 105, 150,
+      176, 178.3, 196, 200, 204, 212, 221, 227, 236, 237, 242.1-3, 257, 260, 262, 270, 285, 286,
+      288, 289, 296, 314, 319, 332, 334, 338, 339, 344, 351, 357, 360, 361, 370, 380, 390, 401,
+      411, 412, 414, 428, 432, 463, 518, 555, Cony/Yoko, J.Y.; a listed VS. System's DIP
+      switches), an unlisted game reading exactly as before. Checked on real dumps where the
+      collections have a listed one (menus change with the word: 57, 176, 236, 260, 314, 332,
+      351, 414, 428, 463, 150's credit, Duck Hunt's VS defaults), synthetic tests
+      (`tests/cartridge_switch_tests.rs`) for the others. `emu.cartridge_switches` per game,
+      a section of the Emulation options page, libretro core options per named setting.
+      Left: the Controls-window accessory with its Visualise drawing, the hotkey overlay and the
+      presets (owner's refinement above); the boards FIDELITY-LEADS NS11 lists.
 - [ ] 10h, owner decisions: VT1682 (another console, MAME only, a lot of its own); modems (none
       built, none in the plan).
 - Impossible as things stand: Bung MFC (761, no dump), 762 and 3927 (bad dumps), Go Retro!
