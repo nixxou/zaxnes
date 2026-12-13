@@ -498,8 +498,7 @@ pub(super) fn information(centre: &Centre, request: &[u8]) -> Option<Vec<u8>> {
             let wanted = (field(2, 4), field(4, 5), field(5, 6));
             payouts(centre, now, reply_kind, course, wanted, &mut body);
         }
-        // Notice titles: `1`-`5` the 699-digit list (`$A205`), `6` another layout (`$A221`).
-        b"55" => body[0] = b'1',
+        b"55" => notices(fields, &mut body),
         _ => {}
     }
     let mut reply = reply_kind.to_vec();
@@ -903,6 +902,68 @@ fn changes(centre: &Centre, now: Moment, course: u8, day: u8) -> Vec<u8> {
         }
     }
     body
+}
+
+/// The notices the centre gives: title, then the lines of the page (14 full-width characters
+/// a line).
+const NOTICES: [(&str, &[&str]); 3] = [
+    (
+        "情報センターのご案内",
+        &[
+            "この情報センターは",
+            "Ｚａｘｎｅｓの中にあります。",
+            "開催案内、オッズ、出馬表、",
+            "払戻情報、競走成績などを",
+            "照会できます。",
+        ],
+    ),
+    (
+        "時計について",
+        &[
+            "センターの時計は仮想です。",
+            "開始の日時と速さは",
+            "Ｚａｘｎｅｓの設定で",
+            "変えられます。",
+        ],
+    ),
+    (
+        "レース情報について",
+        &["レース情報は設定で選んだ", "データベースから作られます。"],
+    ),
+];
+
+/// The notices (`55`). Asked with `0`, the titles: 0 `1`, 1-8 the titles' version, 9-16 the
+/// key information's version (blank: none), 17-22 a flag per title (`1` there is one; all `0`
+/// draws garbage), then five 28-byte titles from 23 (bank 3 `$A198`, shown from `$7418`).
+/// Asked for one, its page: 0 `2`, 17 its number (`1`-`5`; `6` is the key information), the
+/// cartridge checking both (`$A1F1`); 23-50 the title; the page shows 28-byte lines from 26,
+/// the first one over the title's end: the title goes after three spaces, so that line is the
+/// title, and the text follows from 54.
+fn notices(fields: &[u8], body: &mut [u8]) {
+    // The request: 0-7 the titles' version the cartridge holds, 8 `0` for the titles or the
+    // notice's number.
+    let asked = fields.get(8).copied().unwrap_or(b'0');
+    if !(b'1'..=b'6').contains(&asked) {
+        body[0] = b'1';
+        for k in 0..6 {
+            body[17 + k] = if k < NOTICES.len() { b'1' } else { b'0' };
+        }
+        for k in 0..5 {
+            let title = NOTICES.get(k).map_or("", |n| n.0);
+            write(body, 23 + 28 * k, &text::field(title, 28));
+        }
+        return;
+    }
+    body[0] = b'2';
+    body[17] = asked;
+    write(body, 18, &[b' '; 699 - 18]);
+    let Some((title, lines)) = NOTICES.get(usize::from(asked - b'1')) else {
+        return;
+    };
+    write(body, 23, &text::field(&format!("   {title}"), 28));
+    for (k, line) in lines.iter().take(23).enumerate() {
+        write(body, 54 + 28 * k, &text::field(line, 28));
+    }
 }
 
 /// The meetings (`05`): 0-3 the time `hhmm`, then six 35-digit course records from 20,
