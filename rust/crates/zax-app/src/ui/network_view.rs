@@ -236,7 +236,11 @@ fn draw_smc(ui: &Ui, host: &mut AppHost) -> bool {
             host.refresh_smc_live();
         }
         disabled.end();
-        ui.text_disabled(strings::get(keys::NET_SMC_LIVE_NOTE));
+        // A long note: greyed, and to the line in the window.
+        let colour = ui.style_color(imgui::StyleColor::TextDisabled);
+        let colour = ui.push_style_color(imgui::StyleColor::Text, colour);
+        ui.text_wrapped(strings::get(keys::NET_SMC_LIVE_NOTE));
+        colour.pop();
         ui.unindent();
     }
     ui.spacing();

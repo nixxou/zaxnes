@@ -2177,7 +2177,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     (keys::NET_SERVER_ALLOWED_HINT, "local: this machine only; lan: and the private networks; or addresses and ranges (203.0.113.0/24), separated by commas."),
     (keys::NET_SERVER_EVERYONE, "Every address may call: anyone who reaches this machine and the port."),
     (keys::NET_SERVER_WAITING, "The server starts with a game that uses the modem."),
-    (keys::NET_SMC_INTRO, "Super Mario Club, the service Nintendo ran for shops and publishers (release calendars, sales data, ratings), rebuilt from its cartridge. Its content is invented and built in."),
+    (keys::NET_SMC_INTRO, "Super Mario Club, the service Nintendo ran for shops and publishers (release calendars, sales data, ratings), rebuilt from its cartridge. It serves its own invented 1991 pages, or Nintendo's current games and news."),
     (keys::NET_SMC_SITE, "Content folder"),
     (keys::NET_SMC_SITE_HINT, "empty: the built-in content"),
     (keys::NET_SMC_SITE_NOTE, "A folder laid out like smc-site (site.json, games.json, publishers.json, stores.json, pages/) changes what it serves without rebuilding."),
