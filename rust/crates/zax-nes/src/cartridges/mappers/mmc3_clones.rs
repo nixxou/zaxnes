@@ -426,7 +426,13 @@ impl Mmc3Clone {
                 }
             }
             // `MMC3_134.h:17-20`.
-            Mmc3CloneKind::M134 => (page & 0x1F) | ((i32::from(r[0]) & 0x02) << 4),
+            // NintendulatorNRS `mapper134.cpp` `sync`: `reg[1]` (`$6001`, here `outer[0]`) D2 the
+            // 128 KiB size, D1-D0 PRG A18-A17, `reg[0]` (`$6000`, `outer[1]`) D4 PRG A19.
+            Mmc3CloneKind::M134 => {
+                let (reg0, reg1) = (i32::from(r[1]), i32::from(r[0]));
+                let and = if reg1 & 0x04 != 0 { 0x0F } else { 0x1F };
+                (page & and) | ((reg1 << 4) & 0x030) | ((reg0 << 2) & 0x040)
+            }
             // `MMC3_205.h:33-37`.
             Mmc3CloneKind::M205 => {
                 let block = i32::from(r[0]);
@@ -539,7 +545,12 @@ impl Mmc3Clone {
                 }
             }
             // `MMC3_134.h:12-15`.
-            Mmc3CloneKind::M134 => (page & 0xFF) | ((i32::from(r[0]) & 0x20) << 3),
+            // `mapper134.cpp`: `reg[1]` D6 the 128 KiB size, D5-D4 CHR A18-A17, `reg[0]` D5 A19.
+            Mmc3CloneKind::M134 => {
+                let (reg0, reg1) = (i32::from(r[1]), i32::from(r[0]));
+                let and = if reg1 & 0x40 != 0 { 0x7F } else { 0xFF };
+                (page & and) | ((reg1 << 3) & 0x180) | ((reg0 << 4) & 0x200)
+            }
             // `MMC3_205.h:22-30`.
             Mmc3CloneKind::M205 => {
                 let block = r[0];
@@ -711,6 +722,28 @@ impl Mmc3Clone {
                 if self.outer[3] & 0x10 != 0 {
                     let base = self.outer_126() | ((i32::from(self.outer[2]) & 0x0F) << 3);
                     chr = std::array::from_fn(|slot| base + i32::try_from(slot).unwrap_or(0));
+                }
+            }
+            // `mapper134.cpp` `getPRGBank`: `reg[1]` D7 an NROM mode on the chip's `$8000` bank
+            // (D3 NROM-128, else NROM-256); `reg[0]` D3 a CNROM mode, `reg[2]` the 8 KiB bank.
+            Mmc3CloneKind::M134 => {
+                let (reg0, reg1, reg2) = (
+                    i32::from(self.outer[1]),
+                    i32::from(self.outer[0]),
+                    i32::from(self.outer[2]),
+                );
+                if reg1 & 0x80 != 0 {
+                    let line = if reg1 & 0x08 != 0 { 1 } else { 3 };
+                    prg = std::array::from_fn(|slot| {
+                        let slot = i32::try_from(slot).unwrap_or(0);
+                        self.prg_page(0, (raw_prg[0] & !line) | (slot & line))
+                    });
+                }
+                if reg0 & 0x08 != 0 {
+                    let and = if reg1 & 0x40 != 0 { 0x7F } else { 0xFF };
+                    let or = ((reg1 << 3) & 0x180) | ((reg0 << 4) & 0x200);
+                    let bank = ((reg2 & (and >> 3)) | (or >> 3)) * 8;
+                    chr = std::array::from_fn(|slot| bank + i32::try_from(slot).unwrap_or(0));
                 }
             }
             // `mapper629.cpp`: D6 (toggled by RESET) maps 32 KiB bank `reg >> 4`.
@@ -890,13 +923,15 @@ impl Mmc3Clone {
                 }
                 self.outer[0] = value;
             }
-            // `MMC3_134.h:23,39-42`: `$6001` only.
-            Mmc3CloneKind::M134 if address == 0x6001 => self.outer[0] = value,
-            // `mapper134.cpp` `writeReg`: for a game the switch table lists (lot NES20DB 10i),
-            // `$6000` is latched too, for its D6 (the pad over the ROM); D7 locks it.
-            Mmc3CloneKind::M134 if address == 0x6000 && self.switches.is_some() => {
+            // `mapper134.cpp` `writeReg`: four registers at `$6000-$7FFF` by A1-A0 (here `$6001`
+            // in `outer[0]`, `$6000` in `outer[1]`, `$6002-$6003` in `outer[2-3]`) until `$6000`
+            // D7 locks them; locked, `$6002` still takes its D1-D0 (the CNROM bank).
+            Mmc3CloneKind::M134 if (0x6000..=0x7FFF).contains(&address) => {
+                let index = [1, 0, 2, 3][usize::from(address & 0x03)];
                 if self.outer[1] & 0x80 == 0 {
-                    self.outer[1] = value;
+                    self.outer[index] = value;
+                } else if index == 2 {
+                    self.outer[2] = (self.outer[2] & !0x03) | (value & 0x03);
                 }
             }
             // Submapper 3: `$6000-$7FFF` holds the 32 KiB bank; 1 and 2 have no register there.
