@@ -8,5 +8,9 @@ rustflags = ["-C", "target-cpu=cortex-a53"]
 # Link the MSVC C runtime statically: no VCRUNTIME140.dll / UCRT redistributable needed next to
 # zaxnes.exe. The C dependencies (SDL2, Lua, Dear ImGui) are built through the `cc` and `cmake`
 # crates, which follow this flag (/MT).
+# The main thread's stack: 16 MiB instead of Windows' 1 MiB. An unoptimised (debug) build keeps
+# every function's locals and the temporary copies of the big structures (the emulation host, the
+# interface, the settings) on the stack, and overflows 1 MiB at start-up; release builds fit
+# either way.
 [target.x86_64-pc-windows-msvc]
-rustflags = ["-C", "target-feature=+crt-static"]
+rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=/STACK:16777216"]
