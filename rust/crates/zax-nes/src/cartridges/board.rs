@@ -440,6 +440,11 @@ impl Mapper for Board {
         dispatch!(self, b => b.disk_wanted())
     }
 
+    #[cfg(feature = "board-fns")]
+    fn fns_modem(&mut self) -> Option<&mut super::mappers::FnsModem> {
+        dispatch!(self, b => b.fns_modem())
+    }
+
     fn disk_end_frame(&mut self, header: Option<[u8; 10]>) {
         dispatch!(self, b => b.disk_end_frame(header));
     }

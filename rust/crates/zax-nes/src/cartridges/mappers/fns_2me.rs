@@ -10,8 +10,9 @@
 //!   the IRQ when it passes 0;
 //! * `$40AD` the mirroring (D7: horizontal), `$40AE` and `$40C0` the RAM control (D0 of both: the
 //!   adapter's 8 KiB work RAM at `$6000-$7FFF`; `$40C0` D3: the second 8 KiB of its CHR-RAM),
-//!   `$40B0` the kanji ROM's half (a read restarts its byte count), `$40D0-$40D3` the mailbox of
-//!   the adapter's second CPU (no modem here: what is written reads back);
+//!   `$40B0` the kanji ROM's half (a read restarts its byte count), `$40B1` D3 the reset of the
+//!   adapter's second CPU, `$40D0-$40D3` its mailbox: the communication controller, emulated
+//!   at the level of its commands in [`FnsModem`] (lot FNS-MODEM);
 //! * `$5000-$5FFF` the kanji ROM, 32 bytes a glyph read in turn; the ROM is the adapter's, not
 //!   the cartridge's, so it comes from the image past its PRG-ROM (the NES 2.0 misc ROM), where
 //!   the program puts the player's `systems/fns/bios` file; without it the glyphs are blank;
@@ -23,7 +24,7 @@
 //! 128-byte x16 part decodes the misc commands from `address >> 6` — always 0, so EWEN never
 //! takes and nothing is ever written (FIDELITY-LEADS NS11).
 
-use super::{Mapper, Mmc1};
+use super::{FnsModem, Mapper, Mmc1};
 use crate::cartridges::{BankWindows, CartridgeMemory, NametableMirroring};
 use crate::state::{InvalidState, StateReader, StateWriter};
 
@@ -206,8 +207,8 @@ pub struct Fns2me {
     /// `$40C0`, `$40AE`.
     ram_control: u8,
     ram_control2: u8,
-    /// `$40D0-$40D3`.
-    cpu2: [u8; 4],
+    /// The communication controller behind `$40D0-$40D3`.
+    modem: FnsModem,
     kanji_count: u8,
     kanji_bank: u8,
     timer_counter: u16,
@@ -245,7 +246,7 @@ impl Fns2me {
             mirroring: 0,
             ram_control: 0,
             ram_control2: 0,
-            cpu2: [0; 4],
+            modem: FnsModem::new(),
             kanji_count: 0,
             kanji_bank: 0,
             timer_counter: 0,
@@ -302,7 +303,9 @@ impl Fns2me {
             0x40A2 => u8::from(self.pending_timer),
             0x40AD => self.mirroring,
             0x40C0 => self.ram_control | 0x87,
-            0x40D0..=0x40D3 => self.cpu2[usize::from(address & 0x03)],
+            0x40D0..=0x40D3 => self.modem.read(address.to_le_bytes()[0]),
+            // The tone receiver's lines, read `$07` with nothing on the line (thread t=18530).
+            0x40D4 => 0x07,
             _ => 0xFF,
         }
     }
@@ -358,11 +361,13 @@ impl Fns2me {
                 self.sync(memory);
             }
             0x40B0 => self.kanji_bank = value & 0x01,
+            // D3: CPU2's reset, held while set.
+            0x40B1 => self.modem.set_reset(value & 0x08 != 0),
             0x40C0 => {
                 self.ram_control = value;
                 self.sync(memory);
             }
-            0x40D0..=0x40D3 => self.cpu2[usize::from(address & 0x03)] = value,
+            0x40D0..=0x40D3 => self.modem.write(address.to_le_bytes()[0], value),
             _ => {}
         }
     }
@@ -391,7 +396,7 @@ impl Mapper for Fns2me {
             self.kanji_count,
             self.kanji_bank,
         ]);
-        writer.write_raw(&self.cpu2);
+        self.modem.save(writer);
         writer.write_u16(self.timer_counter);
         writer.write_u16(self.timer_latch);
         writer.write_bool(self.timer_enabled);
@@ -412,7 +417,7 @@ impl Mapper for Fns2me {
             self.kanji_count,
             self.kanji_bank,
         ] = raw;
-        reader.read_into(&mut self.cpu2)?;
+        self.modem.load(reader)?;
         self.timer_counter = reader.read_u16()?;
         self.timer_latch = reader.read_u16()?;
         self.timer_enabled = reader.read_bool()?;
@@ -428,7 +433,7 @@ impl Mapper for Fns2me {
         self.mirroring = 0;
         self.ram_control = 0;
         self.ram_control2 = 0;
-        self.cpu2 = [0; 4];
+        self.modem.set_reset(true);
         self.kanji_count = 0;
         self.kanji_bank = 0;
         self.timer_counter = 0;
@@ -506,7 +511,12 @@ impl Mapper for Fns2me {
         self.sync(memory);
     }
 
+    fn fns_modem(&mut self) -> Option<&mut FnsModem> {
+        Some(&mut self.modem)
+    }
+
     fn on_cpu_cycle(&mut self, _memory: &mut CartridgeMemory) {
+        self.modem.clock();
         if !self.timer_enabled {
             return;
         }

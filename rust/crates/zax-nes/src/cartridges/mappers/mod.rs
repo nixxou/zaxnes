@@ -79,6 +79,8 @@ mod flame800;
 mod fme7;
 #[cfg(feature = "board-fns")]
 pub(crate) mod fns_2me;
+#[cfg(feature = "board-fns")]
+pub mod fns_modem;
 #[cfg(feature = "board-ffe")]
 mod front_fareast;
 #[cfg(feature = "board-246")]
@@ -325,6 +327,8 @@ pub use fk23c::Fk23c;
 pub use fme7::Fme7;
 #[cfg(feature = "board-fns")]
 pub use fns_2me::Fns2me;
+#[cfg(feature = "board-fns")]
+pub use fns_modem::{FnsModem, LineEvent, LineRequest};
 #[cfg(feature = "board-ffe")]
 pub use front_fareast::FrontFareast;
 #[cfg(feature = "board-246")]
@@ -989,6 +993,13 @@ pub trait Mapper {
     /// Whether the BIOS looked for a disk this frame, so that the core reads what it looks for.
     fn disk_wanted(&self) -> bool {
         false
+    }
+
+    /// Lot FNS-MODEM: the Famicom Network System's communication controller, for the host to
+    /// connect its line; `None` on any other board.
+    #[cfg(feature = "board-fns")]
+    fn fns_modem(&mut self) -> Option<&mut FnsModem> {
+        None
     }
 
     /// Once per frame: the drive's delayed and automatic disk changes, `header` what the BIOS

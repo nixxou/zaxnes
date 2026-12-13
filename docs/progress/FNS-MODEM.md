@@ -56,7 +56,7 @@ waiting on it (console to console, as FCNS-Messenger and SMB-FCNS do on two real
 
 ## Steps
 
-1. [ ] CPU2 HLE in zax-nes (`fns_modem.rs`), tests driving the mailbox like the homebrew driver.
+1. [x] CPU2 HLE in zax-nes (`fns_modem.rs`), 10 tests driving the mailbox like the homebrew driver.
 2. [ ] The keypad controller (HVC-051, 24 bits on `$4016` D1) as an accessory.
 3. [ ] `zax-fns-server` crate: the link protocol, the switchboard, the Super Mario Club service
        (Rust port of the SMC-Server builders and its `site/` data), and the standalone binary.

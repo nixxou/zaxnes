@@ -1637,6 +1637,12 @@ impl Cartridge {
         self.board.disk_wanted()
     }
 
+    /// Lot FNS-MODEM: the Famicom Network System's communication controller.
+    #[cfg(feature = "board-fns")]
+    pub fn fns_modem(&mut self) -> Option<&mut mappers::FnsModem> {
+        self.board.fns_modem()
+    }
+
     /// The drive's once-a-frame work.
     pub fn disk_end_frame(&mut self, header: Option<[u8; 10]>) {
         self.board.disk_end_frame(header);

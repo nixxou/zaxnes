@@ -2128,6 +2128,14 @@ impl NesCore {
         }
     }
 
+    /// Lot FNS-MODEM: the Famicom Network System's communication controller, `None` unless the
+    /// game is a Famicom Network System cartridge. The host drains its requests and its sent
+    /// bytes and feeds it the line's events and bytes, once a frame.
+    #[cfg(feature = "board-fns")]
+    pub fn fns_modem(&mut self) -> Option<&mut crate::cartridges::mappers::FnsModem> {
+        self.bus.cartridge_mut().and_then(crate::cartridges::Cartridge::fns_modem)
+    }
+
     /// Lot FDS: the disk sides of the loaded image's drive, 0 without one.
     #[must_use]
     pub fn disk_sides(&self) -> usize {

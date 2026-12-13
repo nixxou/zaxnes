@@ -1048,6 +1048,11 @@ impl Mapper for IrqBoard {
         inner!(self, b => b.disk_wanted())
     }
 
+    #[cfg(feature = "board-fns")]
+    fn fns_modem(&mut self) -> Option<&mut super::FnsModem> {
+        inner!(self, b => b.fns_modem())
+    }
+
     #[cfg(feature = "board-fds")]
     fn disk_end_frame(&mut self, header: Option<[u8; 10]>) {
         inner!(self, b => b.disk_end_frame(header));
