@@ -4464,6 +4464,7 @@ dependencies = [
  "zax-cheats",
  "zax-core-api",
  "zax-engine3d",
+ "zax-fns-server",
  "zax-gamedb",
  "zax-hdpacks",
  "zax-nes",

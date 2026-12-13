@@ -26,6 +26,7 @@ zax-scripting = { path = "../zax-scripting" }
 zax-settings = { path = "../zax-settings" }
 zax-ports = { path = "../zax-ports" }
 zax-cheats = { path = "../zax-cheats" }
+zax-fns-server = { path = "../zax-fns-server" }
 zax-core-api = { path = "../zax-core-api" }
 glow = "0.16"
 

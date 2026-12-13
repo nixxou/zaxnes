@@ -12,6 +12,7 @@
 pub mod core;
 #[allow(unsafe_code)]
 pub mod ffi;
+pub mod fns;
 pub mod hd_pack;
 pub mod head_on_pull;
 pub mod machine;

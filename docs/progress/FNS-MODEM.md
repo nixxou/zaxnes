@@ -71,4 +71,4 @@ waiting on it (console to console, as FCNS-Messenger and SMB-FCNS do on two real
        installed). Left: two Zaxnes windows on one server, by hand.
 6. [ ] Cartridge services: each one needs its dump to reverse its client (JRA-PAT, Famicom
        Trade, ...). No Famicom Network System dump is in the owner's collections (2026-12-13).
-7. [ ] libretro, docs, perf, full tests.
+7. [x] libretro (ZAXNES_FNS_SERVER / ZAXNES_FNS_NUMBER), docs (FNS-SERVER.md, FIDELITY FN1-FN7), full tests green (app 90 targets; workspace minus zax-platform, which needs SDL2.lib). Perf: nothing on the hot path but one Option test per $4016 read.

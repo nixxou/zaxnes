@@ -226,6 +226,8 @@ pub struct Core {
     cheats: std::collections::BTreeMap<u32, zax_cheats::Cheat>,
     /// The RAM writes of the cheats that are on, before every frame.
     ram_cheats: Vec<zax_cheats::RamWrite>,
+    /// Lot FNS-MODEM: the Famicom Network System modem's connection.
+    fns: crate::fns::FnsLink,
 }
 
 impl Core {
@@ -295,6 +297,7 @@ impl Core {
             shown_area: (0, 0, 256, 240, 256, 240),
             cheats: std::collections::BTreeMap::new(),
             ram_cheats: Vec::new(),
+            fns: crate::fns::FnsLink::default(),
         };
         let aim = std::sync::Arc::clone(&core.aim);
         core.nes
@@ -735,6 +738,7 @@ impl Core {
     }
 
     pub fn run(&mut self, input: u16) {
+        self.fns.advance(&mut self.nes);
         // Lot CHEATS: the RAM codes before the frame, as every frame.
         for write in &self.ram_cheats {
             if write
