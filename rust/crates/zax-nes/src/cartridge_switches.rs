@@ -186,21 +186,70 @@ pub fn parse(text: &str) -> Vec<SwitchGame> {
     games
 }
 
+/// The table's text.
+const TEXT: &str = include_str!("../data/dip.cfg");
+
 /// The table, parsed once.
 fn table() -> &'static [SwitchGame] {
     static TABLE: OnceLock<Vec<SwitchGame>> = OnceLock::new();
-    TABLE.get_or_init(|| parse(include_str!("../data/dip.cfg")))
+    TABLE.get_or_init(|| parse(TEXT))
 }
 
-/// The settings of the game whose PRG-ROM has the CRC-32 `prg_crc`.
+/// Whether `text` holds the hexadecimal number `value` written `0x...`, in either case: a scan
+/// of the text without parsing it. Any hexadecimal number counts, so a mask or a value equal to
+/// `value` answers `true` too, which only costs a parse.
+fn mentions(text: &str, value: u32) -> bool {
+    let bytes = text.as_bytes();
+    let mut at = 0;
+    while let Some(offset) = bytes[at..]
+        .windows(2)
+        .position(|pair| pair == b"0x" || pair == b"0X")
+    {
+        let mut number: u32 = 0;
+        let mut digits = 0;
+        let mut next = at + offset + 2;
+        while let Some(digit) = bytes.get(next).and_then(|byte| char::from(*byte).to_digit(16)) {
+            if digits == 8 {
+                break;
+            }
+            number = (number << 4) | digit;
+            digits += 1;
+            next += 1;
+        }
+        if digits > 0 && number == value {
+            return true;
+        }
+        at = next;
+    }
+    false
+}
+
+/// The settings of the game whose PRG-ROM has the CRC-32 `prg_crc`. A game the table does not
+/// name is answered by a scan of its text: the table is parsed only for one it names, so that
+/// loading any other game costs no parse (the parse is about 30 million instructions).
 #[must_use]
 pub fn definition(prg_crc: u32) -> Option<&'static SwitchGame> {
+    if !mentions(TEXT, prg_crc) {
+        return None;
+    }
     table().iter().find(|game| game.crcs.contains(&prg_crc))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The scan finds every CRC the table names, and not a CRC it does not.
+    #[test]
+    fn the_scan_finds_the_table_s_crcs() {
+        for game in table() {
+            for crc in &game.crcs {
+                assert!(mentions(TEXT, *crc), "{} {crc:08X}", game.name);
+            }
+        }
+        assert!(!mentions(TEXT, 0xDEAD_BEEF));
+        assert!(definition(0xDEAD_BEEF).is_none());
+    }
 
     #[test]
     fn the_shipped_table_parses_whole() {
