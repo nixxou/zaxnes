@@ -799,6 +799,11 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                 let nes20_policy = nes20_policy(self.settings.get(SettingId::EmuNes20Header).as_int());
                 let rainbow_network = self.settings.get(SettingId::EmuRainbowNetwork).as_bool();
                 let vs_dip_switches = self.vs_dip_switches();
+                // Lot NES20DB 10i: the game's own switch setting, -1 for the table's default.
+                let cartridge_switches = u32::try_from(
+                    self.settings.get(SettingId::EmuCartridgeSwitches).as_int(),
+                )
+                .ok();
                 let fidelity = self.fidelity_switches();
                 let console_profile = self.console_audio_profile();
                 let alignment = self.cpu_ppu_alignment();
@@ -812,6 +817,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                         session.core_mut().set_nes20_policy(nes20_policy);
                         session.core_mut().set_rainbow_network(rainbow_network);
                         session.core_mut().set_vs_dip_switches(vs_dip_switches);
+                        session.core_mut().set_next_cartridge_switches(cartridge_switches);
                         apply_fidelity_switches(session.core_mut(), fidelity);
                         session.core_mut().set_cpu_ppu_alignment(alignment);
                         session.core_mut().set_netlist_get_put(netlist_get_put);

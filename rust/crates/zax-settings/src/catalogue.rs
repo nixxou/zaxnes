@@ -156,6 +156,9 @@ setting_ids! {
     EmuCartridgeDb => "emu.cartridge_db",
     // Lot NES20DB 10a (Rust-only): what a NES 2.0 header does against that database.
     EmuNes20Header => "emu.nes20_header",
+    // Lot NES20DB 10i (Rust-only): the cartridge's DIP switches and solder pads, as a word the
+    // switch table names; -1 its default. Per game.
+    EmuCartridgeSwitches => "emu.cartridge_switches",
     EmuPowerOnRam => "emu.power_on_ram",
     EmuOamCorruption => "emu.oam_corruption",
     EmuOamaddrBug => "emu.oamaddr_bug",

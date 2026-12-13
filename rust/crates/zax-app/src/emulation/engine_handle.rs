@@ -1067,6 +1067,24 @@ impl EngineHandle {
         }
     }
 
+    /// `emu.cartridge_switches` for the next load, `None` the switch table's default; Zaxnes
+    /// only (lot NES20DB 10i).
+    pub fn set_next_cartridge_switches(&mut self, switches: Option<u32>) {
+        if let Some(core) = self.zaxnes_mut() {
+            core.set_next_cartridge_switches(switches);
+        }
+    }
+
+    /// The switch settings of the loaded game and its switch word now; `None` on another
+    /// engine or for a game the switch table does not list (lot NES20DB 10i).
+    #[must_use]
+    pub fn cartridge_switches(
+        &self,
+    ) -> Option<(&'static zax_nes::cartridge_switches::SwitchGame, u32)> {
+        let core = self.zaxnes()?;
+        Some((core.cartridge_switch_definition()?, core.cartridge_switches()?))
+    }
+
     /// `emu.rainbow_network`: mapper 682's ESP may use the host's network; Zaxnes only.
     pub fn set_rainbow_network(&mut self, enabled: bool) {
         if let Some(core) = self.zaxnes_mut() {

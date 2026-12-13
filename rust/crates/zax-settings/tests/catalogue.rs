@@ -102,6 +102,7 @@ fn the_enumeration_covers_the_tables_and_names_its_additions() {
             "cheats.database",
             "emu.builtin_patches",
             "emu.cartridge_db",
+            "emu.cartridge_switches",
             "emu.catch_up",
             "emu.catch_up_last_3d",
             "emu.cpu_apu_parity",

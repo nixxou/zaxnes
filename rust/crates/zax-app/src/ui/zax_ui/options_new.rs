@@ -64,6 +64,9 @@ enum Simple {
     Heading(&'static str),
     /// The button that puts the four knobs of the television back at rest.
     TvNeutral,
+    /// The DIP switches and solder pads of the cartridge in play, as the switch table names
+    /// them (lot NES20DB 10i); nothing for a game the table does not list.
+    CartridgeSwitches,
 }
 
 /// The television's knobs (`video.tv_*`).
@@ -281,6 +284,7 @@ const PAGES: [Page; 9] = [
             a(Row(SettingId::EmuSmoothScroll3d)),
             a(Row(SettingId::EmuSmoothScrollView)),
             s(Row(SettingId::EmuRainbowNetwork)),
+            s(Simple::CartridgeSwitches),
             s(Row(SettingId::EmuExactRate)),
             s(Row(SettingId::EmuRealtimeInput)),
             a(Row(SettingId::EmuLatePresent)),
@@ -473,6 +477,7 @@ impl ZaxUi {
                 | Simple::HackDefault(_)
                 | Simple::TvNeutral
                 | Simple::DownloadBezels
+                | Simple::CartridgeSwitches
                 | Simple::Heading(_) => {}
             }
         }
@@ -607,6 +612,8 @@ impl ZaxUi {
     }
 
     /// The entries of a page in the mode in force, the advanced ones marked where they stand.
+    ///
+    /// (The cartridge switches are drawn by [`draw_cartridge_switches`].)
     fn draw_entries(&mut self, ui: &Ui, host: &mut AppHost, page: &Page, advanced: bool) {
         let shader = super::menu::shader_draws_2d(host);
         for (index, entry) in page.entries.iter().enumerate() {
@@ -670,6 +677,7 @@ impl ZaxUi {
             match item {
                 Simple::All => self.draw_tab_entries(ui, host, tab),
                 Simple::GameHacks => self.draw_game_hacks(ui, host),
+                Simple::CartridgeSwitches => draw_cartridge_switches(ui, host),
                 Simple::WidescreenDefault => {
                     Self::draw_widescreen_default(ui, host, advanced);
                 }
@@ -987,5 +995,70 @@ mod tests {
             // The widescreen group's row is on the widescreen page; the others are listed.
             .collect();
         assert!(missing.is_empty(), "options without a page: {missing:?}");
+    }
+}
+
+/// The cartridge's DIP switches and solder pads (lot NES20DB 10i): one list per setting the
+/// switch table names, the choice kept as the game's own option and put in force on the board
+/// at once; the board reads most of them at reset, which the button beside does.
+fn draw_cartridge_switches(ui: &Ui, host: &mut AppHost) {
+    let Some(rom) = host.current_rom_path().map(str::to_owned) else {
+        return;
+    };
+    let Some((game, word)) = host
+        .session()
+        .and_then(|session| session.core().cartridge_switches())
+    else {
+        return;
+    };
+    ui.spacing();
+    ui.separator();
+    ui.text(strings::get("options.new.cartridge_switches"));
+    ui.text_disabled(&game.name);
+    let mut chosen = word;
+    for (index, setting) in game.settings.iter().enumerate() {
+        let current = word & setting.mask;
+        let shown = setting
+            .choices
+            .iter()
+            .find(|choice| choice.value == current)
+            .map_or_else(|| format!("${current:X}"), |choice| choice.name.clone());
+        let label = format!("{}##cartridge_switch{index}", setting.name);
+        if let Some(_combo) = ui.begin_combo(label, &shown) {
+            for choice in &setting.choices {
+                if ui
+                    .selectable_config(&choice.name)
+                    .selected(choice.value == current)
+                    .build()
+                {
+                    chosen = (chosen & !setting.mask) | (choice.value & setting.mask);
+                }
+            }
+        }
+    }
+    if chosen != word {
+        let mut options = host.game_options(&rom);
+        options.retain(|(id, _)| *id != SettingId::EmuCartridgeSwitches);
+        if chosen != game.default_value() {
+            if let Ok(value) = i32::try_from(chosen) {
+                options.push((SettingId::EmuCartridgeSwitches, SettingValue::Int(value)));
+            }
+        }
+        host.set_game_options(&rom, options);
+        if let Some(session) = host.session_mut() {
+            if let Some(core) = session.core_mut().zaxnes_mut() {
+                core.set_cartridge_switches(Some(chosen));
+            }
+        }
+        play(host, UiSound::Confirm);
+    }
+    ui.text_colored(LATER, strings::get("options.new.cartridge_switches_reset"));
+    ui.same_line();
+    if ui.button(strings::get("options.new.cartridge_switches_apply")) {
+        host.enqueue(
+            crate::emulation::commands::Command::Reset,
+            crate::emulation::commands::CommandArgs::default(),
+        );
+        play(host, UiSound::Confirm);
     }
 }

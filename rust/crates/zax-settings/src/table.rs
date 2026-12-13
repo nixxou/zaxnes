@@ -1117,6 +1117,7 @@ fn emulation(out: &mut Vec<SettingDescriptor>) {
     video_nes_palette(out);
     emulation_engine(out);
     emulation_cartridge(out);
+    cartridge_switches(out);
     emulation_rainbow(out);
     emulation_vs(out);
     emulation_power_on_ppu(out);
@@ -1380,6 +1381,24 @@ fn emulation_rainbow(out: &mut Vec<SettingDescriptor>) {
         )
         .with_domain(Domain::switch())
         .with_label("Rainbow board network"),
+    );
+}
+
+/// Lot NES20DB 10i: the cartridge's DIP switches and solder pads, the word NintendulatorNRS's
+/// switch table names (-1: the table's default). Per game; only a game the table lists takes
+/// it, at the next load.
+fn cartridge_switches(out: &mut Vec<SettingDescriptor>) {
+    out.push(
+        SettingDescriptor::new(
+            SettingId::EmuCartridgeSwitches,
+            SettingKind::Int,
+            SettingValue::Int(-1),
+            SettingScope::User,
+            SettingEffect::NextRomLoad,
+            SettingTheme::Emulation,
+        )
+        .with_domain(Domain::range(-1.0, 2_147_483_647.0))
+        .with_label("Cartridge switches"),
     );
 }
 
