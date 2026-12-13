@@ -213,3 +213,29 @@ fn mapper_357_starts_the_game_its_switches_pick() {
     assert_eq!(core.read_memory(0x8000), 8, "the game's first bank");
     assert_eq!(core.read_memory(0xC000), 15, "its last bank fixed at $C000");
 }
+
+/// `mapper200.cpp` `interceptCartRead`: with `$F008` latched, the ROM reads the switches' high
+/// byte.
+#[test]
+fn mapper_200_reads_the_high_byte_at_f008() {
+    let mut core = with_switches(&image_of(200), 0x1234);
+    core.write_memory(0xF008, 0x00);
+    assert_eq!(core.read_memory(0x8000), 0x12);
+}
+
+/// `mapper288.cpp` `readDIP`: with A5 latched, the ROM at the address ORed with the switches.
+#[test]
+fn mapper_288_ors_its_switches_into_the_address() {
+    let mut image = nes2_image_of(288, 0);
+    image[16 + 0x10] = 0x66;
+    let mut core = with_switches(&image, 0x10);
+    core.write_memory(0x8020, 0x00);
+    assert_eq!(core.read_memory(0x8000), 0x66);
+}
+
+/// `mapper319.cpp` `readPad`: `$5000-$5FFF` read the switches.
+#[test]
+fn mapper_319_reads_its_switches_at_5000() {
+    let core = with_switches(&nes2_image_of(319, 0), 0x07);
+    assert_eq!(core.read_memory(0x5000), 0x07);
+}
