@@ -441,8 +441,9 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       over the game; a listed VS. System's DIP switches follow the word (367291ba). Perf
       (callgrind, five games, against dev 9c3bdbfb, 3a7a89b8): core +0.007 to +0.010 %, total
       +0.027 to +0.037 % (the table is parsed only for a game it names). Full workspace tests
-      green (4 818). Left: the boards FIDELITY-LEADS NS11 lists; no console-mode (handheld)
-      screen for the switches yet (Ctrl+D gives way to the desktop).
+      green (4 818). Console mode (handheld, Android): one row per switch setting on the game
+      options' Emulation page, applied live (f5929537). Left: the boards FIDELITY-LEADS NS11
+      lists.
 - [ ] 10h, owner decisions: VT1682 (another console, MAME only, a lot of its own); modems (none
       built, none in the plan).
 - Impossible as things stand: Bung MFC (761, no dump), 762 and 3927 (bad dumps), Go Retro!
