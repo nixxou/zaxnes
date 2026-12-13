@@ -140,7 +140,7 @@ fn dial(core: &mut NesCore, config: [u8; 6]) {
     send(core, 0x60, &config).unwrap();
     send(core, 0x00, b"B1 15555555555").unwrap();
     assert_eq!(
-        vec![LineRequest::Dial("15555555555".into())],
+        vec![LineRequest::Dial("115555555555".into())],
         modem(core).take_requests()
     );
 }

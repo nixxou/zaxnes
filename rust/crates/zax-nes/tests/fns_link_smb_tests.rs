@@ -218,7 +218,7 @@ fn two_consoles_play_smb_through_the_server() {
     let image = fns_image(&std::fs::read(path).unwrap());
     let mut dialer = Console::new(&image);
     let mut answerer = Console::new(&image);
-    // SMB-FCNS dials 0356026222.
+    // SMB-FCNS dials "B1 0356026222": every digit counts, "10356026222".
     let mut lines = [
         Line {
             client: None,
@@ -228,7 +228,7 @@ fn two_consoles_play_smb_through_the_server() {
         Line {
             client: None,
             address,
-            number: "0356026222",
+            number: "10356026222",
         },
     ];
     for console in [&mut answerer, &mut dialer] {

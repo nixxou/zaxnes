@@ -569,20 +569,19 @@ impl FnsModem {
     }
 
     /// `$00`: the dial string. `$20` waits for the dial tone, `$21-$27` set the dialing
-    /// mode, the hook and the audio, `$30-$3F` are digits, `$80-$FF` pauses; letters with the
-    /// byte after them are the cartridges' prefixes ("B1").
+    /// mode, the hook and the audio, `$30-$3F` are digits, `$80-$FF` pauses; the letters are
+    /// commands too (`B` starts JRA-PAT's and FCNS-Messenger's strings).
     fn dial(&mut self, data: &[u8]) {
         let mut number = String::new();
-        let mut bytes = data.iter().copied();
-        while let Some(byte) = bytes.next() {
+        for &byte in data {
             match byte {
                 0x30..=0x39 => number.push(char::from(byte)),
                 0x3A..=0x3C => number.push(char::from(b'A' + (byte - 0x3A))),
                 0x3E => number.push('*'),
                 0x3F => number.push('#'),
-                0x41..=0x5A => {
-                    let _ = bytes.next();
-                }
+                // `B` and the other letters, `$20-$27`, `$80-$FF`: CPU2's own commands
+                // (dial-tone waits, audio, pauses), not digits. JRA-PAT dials "0312345678" as
+                // `B0 312345678$g%`.
                 _ => {}
             }
         }
