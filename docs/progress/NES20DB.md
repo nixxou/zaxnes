@@ -453,6 +453,10 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       worse (one exception kept, NS3).
       Real dumps found since (owner's downloads): 493 Maxivision 30-in-1 and 458 K-3102 7-in-1,
       menus and two games each run as they are.
+      Mapper 304 rewritten as the 09-034A of nes20db and NintendulatorNRS (it was Mesen's
+      `Smb2j.h`, which nes20db numbers 311): the Zanac A.I. LF11 dump (E90F580B, owner's
+      download) ran grey and now plays. Audit of every number against NintendulatorNRS and
+      Mesen's `MapperFactory`: 304 was the only board number the two give different boards.
 - [ ] 10h, owner decisions: VT1682 (another console, MAME only, a lot of its own); modems (none
       built, none in the plan).
 - Impossible as things stand: Bung MFC (761, no dump), 762 and 3927 (bad dumps), Go Retro!
