@@ -93,6 +93,11 @@ pub struct VrcP {
     chr_window: u8,
     /// The NES 2.0 submapper, 0 on an iNES 1.0 header (lot NES20DB step 6: 447).
     sub: u8,
+    /// 447's solder pads (submappers 0 and 2) when the switch table lists the game (lot NES20DB
+    /// 10i, `mapper447.cpp` `trapRead`): bits 1-0 of the switch word, which replace A1-A0 of
+    /// `$8000-$FFFF` reads while the outer register's D3 is set and D2 clear. `None` keeps the
+    /// board as before. Refreshed at reset.
+    pad: Option<u8>,
 }
 
 impl VrcP {
@@ -123,7 +128,21 @@ impl VrcP {
             pages: Self::PAGES_559,
             chr_window: 0,
             sub,
+            pad: Self::pad_of(memory, kind, sub),
         }
+    }
+
+    /// 447's pads from the switch word; `None` for another kind, submapper 1 or an unlisted game.
+    fn pad_of(memory: &CartridgeMemory, kind: VrcPKind, sub: u8) -> Option<u8> {
+        if kind != VrcPKind::M447 || sub == 1 {
+            return None;
+        }
+        memory.switches().map(|word| word.to_le_bytes()[0] & 0x03)
+    }
+
+    /// Whether `$8000-$FFFF` reads see 447's pads in A1-A0 now.
+    fn reads_pad(&self) -> bool {
+        self.pad.is_some() && self.outer & 0x08 != 0 && self.outer & 0x04 == 0
     }
 
     /// Whether `$8000-$FFFF` follows the PPU's fetches now, so that the CPU's cached windows
@@ -245,6 +264,16 @@ impl Mapper for VrcP {
         self.vrc.banks_mut()
     }
 
+    /// 447's pads over the ROM (see [`VrcP::pad`]); the chip's banks otherwise.
+    fn try_read_prg(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
+        let address = match self.pad {
+            Some(pad) if address >= 0x8000 && self.reads_pad() => (address & !0x03) | u16::from(pad),
+            _ => address,
+        };
+        self.banks()
+            .and_then(|banks| banks.read_prg(address, memory.rom().prg_rom(), memory.prg_ram()))
+    }
+
     fn mapper_number(&self) -> i32 {
         self.kind.number()
     }
@@ -290,11 +319,13 @@ impl Mapper for VrcP {
         self.pages = Self::PAGES_559;
         self.outer = Self::outer_power_on(self.kind);
         self.chr_window = 0;
+        self.pad = Self::pad_of(memory, self.kind, self.sub);
         self.apply();
     }
 
     /// `map_init_362` on `RESET`: an image above 512 KiB toggles to the other game.
     fn soft_reset(&mut self, memory: &mut CartridgeMemory) {
+        self.pad = Self::pad_of(memory, self.kind, self.sub);
         if self.kind == VrcPKind::M362 && memory.rom().prg_rom().len() > 0x8_0000 {
             self.outer ^= 1;
             self.apply();
@@ -312,9 +343,10 @@ impl Mapper for VrcP {
         }
     }
 
-    /// 362's game 0 and 398's latched mode move `$8000-$FFFF` on PPU fetches.
+    /// 362's game 0 and 398's latched mode move `$8000-$FFFF` on PPU fetches; 447's pads change
+    /// what a read sees.
     fn rom_windows(&self, memory: &CartridgeMemory) -> [usize; 4] {
-        if self.prg_follows_ppu() {
+        if self.prg_follows_ppu() || self.reads_pad() {
             return [super::NO_ROM_WINDOW; 4];
         }
         self.vrc.banks().map_or([super::NO_ROM_WINDOW; 4], |banks| {
