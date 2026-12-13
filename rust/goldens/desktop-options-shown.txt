@@ -74,8 +74,6 @@ emu.smooth_scroll_view
 emu.tv_mode
 input.emulated_menu_button
 light.intensity
-network.server.console_calls
-network.server.enabled
 render.backdrop_lighting
 render.mesh_algo
 render.shadow

@@ -1911,18 +1911,6 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
          profiles, not for playing. See docs/EDITOR.md. Default: off.",
     ),
 
-    (
-        "detail.network.server.enabled",
-        "Runs a Famicom Network System server inside Zaxnes, at the address below. A game's \
-         modem dials it when the modem's own server field is empty, and other consoles can dial \
-         it too when it listens on 0.0.0.0. The standalone zaxnes-fns-server program is the same \
-         server, to put online. Default: off.",
-    ),
-    (
-        "detail.network.server.console_calls",
-        "Lets a console wait for calls on its number and another dial it: the two are then \
-         joined byte for byte, as two Famicom Network Systems on one phone line. Default: on.",
-    ),
     // ---------------------------------------------------- RetroAchievements tab
     (
         "detail.achievements.enabled",

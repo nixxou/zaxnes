@@ -1899,19 +1899,6 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
 
     // ------------------------------------------------- onglet RetroAchievements
     (
-        "detail.network.server.enabled",
-        "Fait tourner un serveur Famicom Network System dans Zaxnes, à l'adresse ci-dessous. Le \
-         modem d'un jeu l'appelle quand son propre champ serveur est vide, et d'autres consoles \
-         peuvent l'appeler aussi quand il écoute sur 0.0.0.0. Le programme autonome \
-         zaxnes-fns-server est le même serveur, à mettre en ligne. Par défaut : désactivé.",
-    ),
-    (
-        "detail.network.server.console_calls",
-        "Permet à une console d'attendre des appels à son numéro et à une autre de l'appeler : \
-         les deux sont alors reliées octet par octet, comme deux Famicom Network System sur une \
-         même ligne téléphonique. Par défaut : activé.",
-    ),
-    (
         "detail.achievements.enabled",
         "Active RetroAchievements : la ROM de chaque jeu que vous lancez est identifiée auprès du \
          serveur, ses succès sont récupérés, et les déblocages sont envoyés au fur et à mesure. \

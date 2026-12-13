@@ -100,7 +100,7 @@ fn req_ui_202_the_tabs_are_the_nine_of_the_ro_1_layout() {
     };
     // RO-1 replaces the single "Video" tab of REQ-UI-202 — which held three families — with
     // Display, NES picture and 3D rendering; the other six are the amendment's, plus
-    // RetroAchievements and Network (Rust-only, owner requests). A divergence: see `docs/OPTIONS-LAYOUT.md`
+    // RetroAchievements and the FNS server (Rust-only, owner requests). A divergence: see `docs/OPTIONS-LAYOUT.md`
     // and Q-107.
     assert_eq!(
         vec![
@@ -113,7 +113,7 @@ fn req_ui_202_the_tabs_are_the_nine_of_the_ro_1_layout() {
             "Emulation",
             "Interface",
             "RetroAchievements",
-            "Network"
+            "FNS server"
         ],
         titles(&options::TABS)
     );
@@ -130,7 +130,7 @@ fn req_ui_202_the_tabs_are_the_nine_of_the_ro_1_layout() {
             "Émulation",
             "Interface",
             "RetroAchievements",
-            "Réseau"
+            "Serveur FNS"
         ],
         titles(&options::TABS)
     );
@@ -138,7 +138,8 @@ fn req_ui_202_the_tabs_are_the_nine_of_the_ro_1_layout() {
     strings::set_language(UiLanguage::English);
 
     let model = OptionsModel::new();
-    for tab in options::TABS {
+    // The FNS server tab draws its own pages (`ui/network_view.rs`): no generic rows.
+    for tab in options::TABS.into_iter().filter(|tab| *tab != OptionsTab::Network) {
         assert!(!model.rows(tab).is_empty(), "{tab:?} has rows");
         for row in model.rows(tab) {
             assert_ne!(row.label(), "");
