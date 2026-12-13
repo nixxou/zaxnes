@@ -512,6 +512,7 @@
 2856111F Overlord (USA) (Exact)
 2858933B -
 286FCD20 Ganbare Goemon Gaiden 2 - Tenka no Zaihou (Japan) (Exact)
+28AF8896 -
 28C1D3D5 Kamen no Ninja - Akakage (Japan) (Exact)
 28C2DFCE Die Hard (USA) (OtherRegion)
 28F9B41F Bases Loaded 4 (USA) (Exact)
@@ -2813,6 +2814,7 @@ E492D45A Zippy Race (Japan) (Exact)
 E4A6E151 Family Trainer 10 - Rairai Kyonsees (Japan) (SameRegion)
 E4A7D436 -
 E4E7C62D Time Diver - Eon Man (USA) (Proto) (Exact)
+E4F4FAFA -
 E50A9130 Bugs Bunny Crazy Castle, The (USA) (Exact)
 E50CC16A Legend of Zelda, The (USA) (SameRegion)
 E53F7A55 Cosmo Police Galivan (Japan) (Exact)
