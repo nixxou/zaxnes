@@ -161,3 +161,116 @@ fn two_consoles_play_smb_over_the_modem() {
         answerer.sent
     );
 }
+
+/// What Zaxnes's host does once a frame (`emulation/host/fns_link.rs`): the modem's requests
+/// open or close a call to the server, its bytes go out, the call's events come back.
+struct Line {
+    client: Option<zax_fns_server::LinkClient>,
+    address: String,
+    number: &'static str,
+}
+
+impl Line {
+    fn advance(&mut self, core: &mut NesCore) {
+        use zax_fns_server::ClientEvent;
+        let modem = core.fns_modem().unwrap();
+        for request in modem.take_requests() {
+            self.client = match request {
+                LineRequest::Dial(number) => {
+                    Some(zax_fns_server::LinkClient::dial(&self.address, &number))
+                }
+                LineRequest::Answer => Some(zax_fns_server::LinkClient::answer(
+                    &self.address,
+                    self.number,
+                )),
+                LineRequest::HangUp => None,
+            };
+        }
+        let Some(client) = self.client.as_mut() else {
+            return;
+        };
+        client.send(&modem.take_tx());
+        for event in client.poll() {
+            match event {
+                ClientEvent::Connected => modem.line_event(LineEvent::Connected),
+                ClientEvent::Data(bytes) => modem.push_rx(&bytes),
+                ClientEvent::Failed(_) => modem.line_event(LineEvent::Failed(0x0D)),
+                ClientEvent::Closed => modem.line_event(LineEvent::Closed),
+            }
+        }
+    }
+}
+
+/// The same game, through the real server on this machine: the answering console waits on the
+/// number SMB-FCNS dials, the switchboard joins the two calls, and the bytes cross sockets.
+#[test]
+fn two_consoles_play_smb_through_the_server() {
+    let Ok(path) = std::env::var("ZAXNES_SMBFCNS") else {
+        return;
+    };
+    let config = zax_fns_server::ServerConfig {
+        listen: "127.0.0.1:0".into(),
+        fallback: None,
+        ..zax_fns_server::ServerConfig::default()
+    };
+    let server = zax_fns_server::Server::start(config, std::sync::Arc::new(|_: &str| {})).unwrap();
+    let address = server.address().to_string();
+    let image = fns_image(&std::fs::read(path).unwrap());
+    let mut dialer = Console::new(&image);
+    let mut answerer = Console::new(&image);
+    // SMB-FCNS dials 0356026222.
+    let mut lines = [
+        Line {
+            client: None,
+            address: address.clone(),
+            number: "1234",
+        },
+        Line {
+            client: None,
+            address,
+            number: "0356026222",
+        },
+    ];
+    for console in [&mut answerer, &mut dialer] {
+        console.frames(180, 0);
+        console.press(SELECT);
+        console.press(START);
+        console.frames(60, 0);
+    }
+    answerer.press(DOWN);
+    answerer.press(A);
+    lines[1].advance(&mut answerer.core);
+    // The answerer's wait reaches the server before the dial does.
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    dialer.press(UP);
+    dialer.press(A);
+    for _ in 0..1800 {
+        dialer.core.run_frame(0);
+        answerer.core.run_frame(0);
+        lines[0].advance(&mut dialer.core);
+        lines[1].advance(&mut answerer.core);
+        // Real time for the sockets: a frame's worth, roughly.
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    for console in [&mut dialer, &mut answerer] {
+        assert_eq!(1, console.core.read_memory(0x0770), "SMB is in its game");
+    }
+    let x = |console: &mut Console| console.core.read_memory(0x0086);
+    let before = (x(&mut dialer), x(&mut answerer));
+    for _ in 0..120 {
+        dialer.core.run_frame(0x80);
+        answerer.core.run_frame(0);
+        lines[0].advance(&mut dialer.core);
+        lines[1].advance(&mut answerer.core);
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    let after = (x(&mut dialer), x(&mut answerer));
+    assert!(
+        after.0 > before.0 + 40,
+        "Mario walks on the dialer: {before:?} -> {after:?}"
+    );
+    assert!(
+        after.1 > before.1 + 40,
+        "and on the answerer: {before:?} -> {after:?}"
+    );
+}

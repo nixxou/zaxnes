@@ -4483,6 +4483,7 @@ dependencies = [
  "sha1",
  "sha2",
  "zax-core-api",
+ "zax-fns-server",
  "zax-goldens",
  "zip",
 ]

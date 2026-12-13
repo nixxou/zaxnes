@@ -2250,4 +2250,5 @@ serde_json = { workspace = true, optional = true }
 sha2 = "0.10"
 zax-core-api = { path = "../zax-core-api" }
 zax-goldens = { path = "../zax-goldens" }
+zax-fns-server = { path = "../zax-fns-server" }
 
