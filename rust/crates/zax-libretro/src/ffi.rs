@@ -1235,7 +1235,7 @@ fn follow_hd_pack(core: &mut Core) {
 /// The VS. System cabinet's coins and service button, as levels: the keyboard's 5, 6 and 9 or
 /// pad 1's L3 and R3 (lot LIBRETRO-MORE, owner request 2026-11-29). Nothing for a NES game.
 fn feed_cabinet(frontend: &Frontend, core: &mut Core) {
-    if !core.is_vs_system() {
+    if !core.has_coin_slot() {
         return;
     }
     let key = |id| pressed(frontend, 0, DEVICE_KEYBOARD, 0, id) != 0;

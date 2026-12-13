@@ -636,6 +636,13 @@ impl Core {
         self.nes.is_vs_system()
     }
 
+    /// Whether the game has a coin slot: a VS. System, or mapper 124's arcade cartridge
+    /// (NES20DB lot 10h).
+    #[must_use]
+    pub fn has_coin_slot(&self) -> bool {
+        self.nes.has_coin_slot()
+    }
+
     /// The VS. System cabinet's coin lines 1 and 2 and its service button, held or not this
     /// frame (lot LIBRETRO-MORE: the keyboard's 5, 6 and 9, as MAME and the application).
     pub fn set_cabinet(&mut self, coins: [bool; 2], service: bool) {

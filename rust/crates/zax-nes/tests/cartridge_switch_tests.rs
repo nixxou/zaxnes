@@ -588,3 +588,11 @@ fn mapper_124_runs_its_mmc3_inside_the_outer_bank() {
     assert_eq!(core.read_memory(0x8000), 0x15, "page 5 of outer bank 1");
     assert_eq!(core.read_memory(0xE000), 0x1F, "the last page of the 256 KiB window");
 }
+
+/// NES20DB lot 10h: mapper 124 has a coin slot for the host's coin key; a plain NES game none.
+#[test]
+fn mapper_124_has_a_coin_slot() {
+    let image = mega_type3_image(&[0x4C, 0x00, 0xE1]);
+    assert!(machine_with(&image, "MegaType3.nes").has_coin_slot());
+    assert!(!machine_with(&image_of(0), "Plain.nes").has_coin_slot());
+}

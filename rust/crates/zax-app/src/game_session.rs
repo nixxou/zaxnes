@@ -1163,6 +1163,12 @@ impl GameSession {
         self.core.is_vs_system()
     }
 
+    /// Whether the game has a coin slot (a VS. System, or mapper 124's arcade cartridge).
+    #[must_use]
+    pub fn has_coin_slot(&self) -> bool {
+        self.core.has_coin_slot()
+    }
+
     /// A coin in slot `slot` (1 or 2), or the service button with `None`.
     pub fn drive_vs_cabinet(&mut self, slot: Option<usize>) {
         self.core.drive_vs_cabinet(slot);

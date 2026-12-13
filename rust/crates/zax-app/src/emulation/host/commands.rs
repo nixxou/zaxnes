@@ -532,13 +532,14 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
 
     /// Whether the soft reset of AMD-044 REQ-LOOP-072 can run: it needs a running session, not
     /// just a current game — there is nothing to reset in a core that holds no ROM.
-    /// Lot MAPPERS-N: a VS. System is loaded and running.
+    /// Lot MAPPERS-N: a VS. System is loaded and running; NES20DB lot 10h: or mapper 124's
+    /// arcade cartridge, whose coin line takes the first coin key.
     pub(super) fn can_drive_vs_cabinet(&self) -> bool {
         self.can_soft_reset()
             && self
                 .session
                 .as_ref()
-                .is_some_and(crate::game_session::GameSession::is_vs_system)
+                .is_some_and(crate::game_session::GameSession::has_coin_slot)
     }
 
     /// A coin in slot `slot` (1 or 2), or the service button with `None`: the core holds the

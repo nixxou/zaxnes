@@ -1019,6 +1019,13 @@ impl EngineHandle {
         self.zaxnes().is_some_and(NesCore::is_vs_system)
     }
 
+    /// Whether the game has a coin slot: a VS. System, or mapper 124's arcade cartridge
+    /// (NES20DB lot 10h); Zaxnes only.
+    #[must_use]
+    pub fn has_coin_slot(&self) -> bool {
+        self.zaxnes().is_some_and(NesCore::has_coin_slot)
+    }
+
     /// A coin in slot `slot` (1 or 2), or the VS. System's service button with `None`.
     pub fn drive_vs_cabinet(&mut self, slot: Option<usize>) {
         if let Some(core) = self.zaxnes_mut() {
