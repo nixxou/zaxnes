@@ -111,6 +111,7 @@ fn ro_1_the_excluded_list_is_unchanged() {
             SettingId::UiOptionsAdvancedPages,
             SettingId::AudioBgMusic,
             SettingId::EmuHackOptions,
+            SettingId::EmuCartridgeSwitches,
             SettingId::EmuBuiltinPatches,
             SettingId::EmuForcedPatch,
             SettingId::VideoWidescreen,

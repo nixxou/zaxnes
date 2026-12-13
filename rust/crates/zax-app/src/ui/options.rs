@@ -485,7 +485,7 @@ pub enum TabEntry {
 /// The settings the window leaves out although they are user settings: the last browsed folder
 /// and the window rectangle are state, and the menu music no longer exists (AMD-024
 /// REQ-PUB-005).
-pub const EXCLUDED: [SettingId; 33] = [
+pub const EXCLUDED: [SettingId; 34] = [
     SettingId::UiLastBrowseDir,
     // Lot HD-PACK: the HD pack in 3D is not drawn yet; its row comes with it.
     SettingId::VideoHdPack3d,
@@ -497,6 +497,8 @@ pub const EXCLUDED: [SettingId; 33] = [
     SettingId::AudioBgMusic,
     // Rust-only (owner request): the hacks belong to each game, in its hacks screen.
     SettingId::EmuHackOptions,
+    // Lot NES20DB 10i: a game's cartridge switches, in its own section (named per game).
+    SettingId::EmuCartridgeSwitches,
     SettingId::EmuBuiltinPatches,
     SettingId::EmuForcedPatch,
     SettingId::VideoWidescreen,

@@ -7,11 +7,12 @@
 //! What is asserted is the outcome each ROM has **today**, failures included, not just the
 //! passes. A row that flips either way is a change worth knowing about:
 //!
-//! * `mmc3_test/6-MMC6` fails on purpose. It is the revision A half of a pair of MMC3 tests
-//!   that contradict each other, and REQ-CORE-100 pins mapper 4 to revision B (AMD-061's
-//!   answer to Q-114 restates it for REQ-CORE-114). `5-MMC3`, the revision B half, passes. If
-//!   6 ever started passing, 5 would have stopped, and that would be a regression against the
-//!   spec rather than a fix.
+//! * `mmc3_test/6-MMC6` used to fail on purpose: it is the revision A half of a pair of MMC3
+//!   tests that contradict each other, and REQ-CORE-100 pins mapper 4 to revision B (AMD-061's
+//!   answer to Q-114 restates it for REQ-CORE-114). Since lot NES20DB's database merge the
+//!   cartridge database names this very ROM mapper 4 submapper 1, an MMC6, so it passes on the
+//!   MMC6 board while `5-MMC3`, the revision B half on plain mapper 4, still passes. If 5 ever
+//!   stopped, that would be the regression.
 //! * every Holy Mapperel board the suite carries passes in the **default** build **but two**.
 //!   MF-3 flipped eight of its rows: the two SNROM boards used to **fail** on `$A000` bit 4 not
 //!   disabling the work RAM (step 1), and six were `unsupported` before their mappers were
@@ -195,7 +196,8 @@ fn req_core_100_keeps_the_mmc3_at_revision_b() {
             Outcome::Pass,
         ),
         ("nes-test-roms/mmc3_test/5-MMC3.nes", Outcome::Pass),
-        ("nes-test-roms/mmc3_test/6-MMC6.nes", Outcome::Fail),
+        // The cartridge database (nes20db) names this ROM mapper 4 submapper 1, an MMC6.
+        ("nes-test-roms/mmc3_test/6-MMC6.nes", Outcome::Pass),
     ];
 
     check("mmc3_test/", &EXPECTED);

@@ -76,7 +76,7 @@ fn the_native_dialog_replaces_the_browser_and_its_answer_is_used() {
     assert!(!request.folder);
     assert_eq!(
         // Lot SYSTEMS: floppy images and tapes open as games and start their machine.
-        ["nes", "unf", "unif", "studybox", "fds", "qd", "zip", "7z", "ima", "img", "tape"],
+        ["nes", "unf", "unif", "studybox", "fds", "qd", "zip", "7z", "ima", "img", "ddi", "tape"],
         request.filters[0].extensions[..]
     );
     assert!(request
