@@ -40,6 +40,25 @@ pub(crate) struct FnsLink {
     server_error: Option<String>,
     /// The JRA-PAT race database last summed up, by the folder it was read from.
     jrapat_database: Option<(String, Result<Option<JraPatDatabase>, String>)>,
+    /// Lot SMC-LIVE: the fetch the Super Mario Club page started, its last error, and the
+    /// summary of the cache file by its modification time.
+    smc_fetch: Option<std::thread::JoinHandle<Result<(), String>>>,
+    smc_error: Option<String>,
+    smc_summary: Option<(std::time::SystemTime, SmcLive)>,
+}
+
+/// Lot SMC-LIVE: what the Super Mario Club page says of the live pages.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SmcLive {
+    /// When they were fetched (`yyyy-mm-dd hh:mm` UTC), empty before the first fetch.
+    pub fetched: String,
+    pub upcoming: usize,
+    pub recent: usize,
+    pub news: usize,
+    /// A fetch is running.
+    pub fetching: bool,
+    /// The last fetch's error, if it failed.
+    pub error: Option<String>,
 }
 
 /// What the JRA-PAT tab says of the race database.
@@ -53,6 +72,30 @@ pub struct JraPatDatabase {
 
 /// The file of the JRA-PAT accounts, in the user data.
 const JRAPAT_BOOK: &str = "fns/jrapat-book.json";
+
+/// Lot SMC-LIVE: the file Super Mario Club's live pages are kept in, in the user data.
+const SMC_LIVE_CACHE: &str = "fns/smc-live.json";
+
+/// `yyyy-mm-dd hh:mm` (UTC) of seconds since 1970.
+fn utc_minute(seconds: u64) -> String {
+    let days = seconds / 86_400;
+    let minute = seconds % 86_400 / 60;
+    // Howard Hinnant's `civil_from_days`.
+    let z = i64::try_from(days).unwrap_or(0) + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!(
+        "{y:04}-{m:02}-{d:02} {:02}:{:02} UTC",
+        minute / 60,
+        minute % 60
+    )
+}
 
 /// `number=service` pairs separated by `;` (or new lines), as the Network tab keeps them.
 fn parse_numbers(text: &str) -> std::collections::BTreeMap<String, String> {
@@ -119,6 +162,8 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                     .to_owned()
             }),
             smc_site: (!site.is_empty()).then(|| site.into()),
+            smc_live: on(SettingId::NetSmcLive),
+            smc_cache: Some(self.paths.root.join(SMC_LIVE_CACHE)),
             jrapat: self.wanted_jrapat_config(),
         })
     }
@@ -187,6 +232,62 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         };
         self.fns.jrapat_database = Some((folder, summary.clone()));
         summary
+    }
+
+    /// Lot SMC-LIVE: the state of Super Mario Club's live pages, for its page: the cache
+    /// file read again only when it changes, the page's fetch collected once it ends.
+    pub fn smc_live(&mut self) -> SmcLive {
+        if self
+            .fns
+            .smc_fetch
+            .as_ref()
+            .is_some_and(std::thread::JoinHandle::is_finished)
+        {
+            if let Some(fetch) = self.fns.smc_fetch.take() {
+                self.fns.smc_error = match fetch.join() {
+                    Ok(Ok(())) => None,
+                    Ok(Err(error)) => Some(error),
+                    Err(_) => Some("the fetch stopped".to_owned()),
+                };
+            }
+        }
+        let path = self.paths.root.join(SMC_LIVE_CACHE);
+        let mut summary = match std::fs::metadata(&path).and_then(|m| m.modified()) {
+            Ok(modified) => match &self.fns.smc_summary {
+                Some((read, summary)) if *read == modified => summary.clone(),
+                _ => {
+                    let summary = zax_fns_server::services::smc::live::LiveData::load(&path)
+                        .map(|data| SmcLive {
+                            fetched: utc_minute(data.fetched),
+                            upcoming: data.upcoming.len(),
+                            recent: data.recent.len(),
+                            news: data.news.len(),
+                            ..SmcLive::default()
+                        })
+                        .unwrap_or_default();
+                    self.fns.smc_summary = Some((modified, summary.clone()));
+                    summary
+                }
+            },
+            Err(_) => SmcLive::default(),
+        };
+        summary.fetching = self.fns.smc_fetch.is_some();
+        summary.error.clone_from(&self.fns.smc_error);
+        summary
+    }
+
+    /// Lot SMC-LIVE: fetches Super Mario Club's live pages now, in the background (the page's
+    /// Refresh); a running server takes them at its next call.
+    pub fn refresh_smc_live(&mut self) {
+        if self.fns.smc_fetch.is_some() {
+            return;
+        }
+        let path = self.paths.root.join(SMC_LIVE_CACHE);
+        self.fns.smc_error = None;
+        self.fns.smc_fetch = std::thread::Builder::new()
+            .name("smc-live-refresh".into())
+            .spawn(move || zax_fns_server::services::smc::live::fetch()?.save(&path))
+            .ok();
     }
 
     /// Lot FNS-MODEM: the JRA-PAT accounts as their file holds them now (empty when it cannot

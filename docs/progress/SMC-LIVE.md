@@ -27,5 +27,18 @@ kanji ROM appended it is a NES 2.0 mapper 1 submapper 6 image, as JRA-PAT.
    already. The service recognises the English ROM build too (`for_cartridge` 971D1D61).
    Found: `portable_state_tests::every_pack_says_how_its_states_carry` fails on the JRA-PAT
    pack (no states section), already on `feat/famicom-modem`; the SMC pack declares both ways.
-3. [ ] Live pages: news and game records from Nintendo's site, fetched in the background, cached,
-   the offline site as fallback; option off by default (the server goes out to the internet).
+3. [x] Live pages (`zax-fns-server/src/services/smc/live.rs`): nintendo.com's store lists
+   (coming soon, new releases: 40 games each, server-rendered) and What's new (30 articles),
+   read from their `__NEXT_DATA__` JSON without running scripts; cached as JSON
+   (`ServerConfig.smc_cache`, app: user data `fns/smc-live.json`), fetched again after 6 h or by
+   the page's "Fetch now"; laid over the base site (built in or `smc_site`): calendar by month /
+   hardware (Switch 2, Switch) / genre, new releases, news records (headline, then the excerpt
+   over Start/Select panes), the day's guide, the menu; the questionnaire stays. Every page is
+   rendered before a live site replaces the current one (a bad fetch keeps the last good site).
+   Settings: `network.smc.live` (off by default), radio Built in / Live on the Super Mario Club
+   page of Options > FNS server, with the cache's state. Standalone: `--smc-live [CACHE]`.
+   Checked on the cartridge (English pack) with a real fetch (40 / 56 / 30).
+   Pre-existing failures seen on `feat/famicom-modem` (not of this lot): app
+   `desktop_options_golden_tests::ro_1_the_excluded_list_is_unchanged` (the list misses the
+   FNS settings) and `options_window_tests::req_ui_202_the_tabs_are_the_nine...` (the FNS
+   server tab).

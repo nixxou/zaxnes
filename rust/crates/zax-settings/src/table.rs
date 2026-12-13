@@ -3495,6 +3495,12 @@ fn achievements(out: &mut Vec<SettingDescriptor>) {
             true,
             "Let consoles call each other",
         ),
+        // Lot SMC-LIVE: Super Mario Club's pages from nintendo.com (off: its invented ones).
+        (
+            SettingId::NetSmcLive,
+            false,
+            "Super Mario Club serves Nintendo's current games and news",
+        ),
     ] {
         out.push(
             SettingDescriptor::new(

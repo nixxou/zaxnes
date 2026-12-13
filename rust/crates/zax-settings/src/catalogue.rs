@@ -387,6 +387,7 @@ setting_ids! {
     NetServerRestrict => "network.server.restrict",
     NetServerAllowed => "network.server.allowed",
     NetSmcSite => "network.smc.site",
+    NetSmcLive => "network.smc.live",
     NetServerAnyNumber => "network.server.any_number",
     NetJrapatNumber => "network.jrapat.number",
     NetSmcNumber => "network.smc.number",

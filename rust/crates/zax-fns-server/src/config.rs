@@ -31,6 +31,11 @@ pub struct ServerConfig {
     /// `stores.json`, `pages/`) whose content Super Mario Club serves instead of the built-in
     /// one.
     pub smc_site: Option<std::path::PathBuf>,
+    /// Lot SMC-LIVE: whether Super Mario Club serves Nintendo's current games and news (from
+    /// nintendo.com, kept in `smc_cache`) instead of its own invented 1991 pages.
+    pub smc_live: bool,
+    /// The file the live pages are kept in; the system's temporary folder when `None`.
+    pub smc_cache: Option<std::path::PathBuf>,
     /// The JRA-PAT centres (`jrapat`): their race database, accounts and virtual clock.
     pub jrapat: JraPatConfig,
 }
@@ -73,6 +78,8 @@ impl Default for ServerConfig {
             console_calls: true,
             fallback: Some("smc".to_owned()),
             smc_site: None,
+            smc_live: false,
+            smc_cache: None,
             jrapat: JraPatConfig::default(),
         }
     }

@@ -78,6 +78,15 @@ pub const fn for_cartridge(prg_crc: u32) -> Option<&'static str> {
     }
 }
 
+/// Lot SMC-LIVE: the file Super Mario Club's live pages are kept in.
+#[must_use]
+pub fn smc_cache(config: &crate::ServerConfig) -> std::path::PathBuf {
+    config
+        .smc_cache
+        .clone()
+        .unwrap_or_else(|| std::env::temp_dir().join("zaxnes-smc-live.json"))
+}
+
 /// # Errors
 ///
 /// The configuration's site does not load.
@@ -86,9 +95,17 @@ pub fn built_in(config: &crate::ServerConfig) -> Result<Vec<Box<dyn Service>>, S
         Box::new(echo::Echo),
         Box::new(jrapat::JraPat::new(&config.jrapat)),
     ];
-    let smc = match &config.smc_site {
-        Some(folder) => smc::Smc::with_site(smc::Site::from_folder(folder)?),
-        None => smc::Smc::new()?,
+    let smc = if config.smc_live {
+        let base = match &config.smc_site {
+            Some(folder) => smc::Site::folder_files(folder)?,
+            None => smc::Site::built_in_files(),
+        };
+        smc::Smc::live(base, smc_cache(config), true)?
+    } else {
+        match &config.smc_site {
+            Some(folder) => smc::Smc::with_site(smc::Site::from_folder(folder)?),
+            None => smc::Smc::new()?,
+        }
     };
     services.push(Box::new(smc));
     Ok(services)

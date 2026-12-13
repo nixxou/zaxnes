@@ -550,6 +550,24 @@ pub const NET_SMC_SITE: &str = "network.smc.site";
 pub const NET_SMC_SITE_HINT: &str = "network.smc.site.hint";
 /// Lot FNS-MODEM: the FNS server's tab and the modem accessory.
 pub const NET_SMC_SITE_NOTE: &str = "network.smc.site.note";
+/// Lot SMC-LIVE: Super Mario Club's pages from nintendo.com.
+pub const NET_SMC_PAGES: &str = "network.smc.pages";
+/// Lot SMC-LIVE: Super Mario Club's pages from nintendo.com.
+pub const NET_SMC_OFFLINE: &str = "network.smc.offline";
+/// Lot SMC-LIVE: Super Mario Club's pages from nintendo.com.
+pub const NET_SMC_LIVE: &str = "network.smc.live";
+/// Lot SMC-LIVE: Super Mario Club's pages from nintendo.com.
+pub const NET_SMC_LIVE_STATE: &str = "network.smc.live.state";
+/// Lot SMC-LIVE: Super Mario Club's pages from nintendo.com.
+pub const NET_SMC_LIVE_NONE: &str = "network.smc.live.none";
+/// Lot SMC-LIVE: Super Mario Club's pages from nintendo.com.
+pub const NET_SMC_LIVE_FETCHING: &str = "network.smc.live.fetching";
+/// Lot SMC-LIVE: Super Mario Club's pages from nintendo.com.
+pub const NET_SMC_LIVE_ERROR: &str = "network.smc.live.error";
+/// Lot SMC-LIVE: Super Mario Club's pages from nintendo.com.
+pub const NET_SMC_REFRESH: &str = "network.smc.refresh";
+/// Lot SMC-LIVE: Super Mario Club's pages from nintendo.com.
+pub const NET_SMC_LIVE_NOTE: &str = "network.smc.live.note";
 /// Lot FNS-MODEM: the FNS server's tab and the modem accessory.
 pub const NET_MODEM_INTRO: &str = "network.modem.intro";
 /// Lot FNS-MODEM: the FNS server's tab and the modem accessory.
@@ -1144,6 +1162,15 @@ pub const PUBLISHED: &[&str] = &[
     NET_SMC_SITE,
     NET_SMC_SITE_HINT,
     NET_SMC_SITE_NOTE,
+    NET_SMC_PAGES,
+    NET_SMC_OFFLINE,
+    NET_SMC_LIVE,
+    NET_SMC_LIVE_STATE,
+    NET_SMC_LIVE_NONE,
+    NET_SMC_LIVE_FETCHING,
+    NET_SMC_LIVE_ERROR,
+    NET_SMC_REFRESH,
+    NET_SMC_LIVE_NOTE,
     NET_MODEM_INTRO,
     NET_MODEM_NO_GAME,
     JP_INTRO,
