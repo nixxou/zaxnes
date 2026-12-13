@@ -430,3 +430,17 @@ fn one_bus_super_joy_iii_reads_its_switch_at_4017() {
     let plain = bit(&super_joy, None);
     assert_eq!(bit(&program(0x00), Some(0x04)), plain, "another $410B keeps the port");
 }
+
+/// `mapper134.cpp` `readSolderPad`: with `$6000` D6 set, `$8000-$FFFF` reads the switches; an
+/// unlisted game keeps the ROM.
+#[test]
+fn mapper_134_reads_its_pad_over_the_rom() {
+    let image = nes2_image_of(134, 0);
+    let read = |core: &mut NesCore| {
+        enable_ram(core);
+        core.write_memory(0x6000, 0x40);
+        core.read_memory(0x8000)
+    };
+    assert_eq!(read(&mut with_switches(&image, 0x5A)), 0x5A);
+    assert_eq!(read(&mut machine_with(&image, "Plain.nes")), 0x4C);
+}
