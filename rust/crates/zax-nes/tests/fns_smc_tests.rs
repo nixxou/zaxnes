@@ -1,6 +1,7 @@
 //! Lot SMC-LIVE: Super Mario Club against the server's `smc` service, end to end: the
 //! cartridge's own code registers a member number, picks its connection, dials, logs in with
-//! its PIN and walks the site's menus, each page served by the service.
+//! its PIN and walks the site's menus, each page served by the service, in English (the
+//! built-in translation pack).
 //!
 //! Neither the cartridge nor the kanji ROM is in the repository: set `ZAXNES_SMC` to the dump
 //! (iNES 1.0, CRC FA6F1C3F) and `ZAXNES_FNS_KANJI` to the LH5323M1 image. Without them the
@@ -93,6 +94,12 @@ fn super_mario_club_logs_in_and_walks_the_menus() {
         "smc.nes",
     );
     assert!(load.success, "{:?}", load.error);
+    // The English translation's pack takes the packaged cartridge by its signatures, on by
+    // default: the run below plays the translated game (its records keep their places).
+    assert!(
+        core.hack_options().iter().any(|option| option.key == "english"),
+        "the translation pack does not apply"
+    );
 
     let service = Smc::new().unwrap();
     let mut session = service.open();

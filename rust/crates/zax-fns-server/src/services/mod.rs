@@ -71,6 +71,9 @@ pub const fn for_cartridge(prg_crc: u32) -> Option<&'static str> {
         // JRA-PAT rev 6, and its English translation built as a ROM (the hack pack leaves the
         // original's PRG as it is).
         0xE4F4_FAFA | 0x071C_DA52 => Some("jrapat"),
+        // Super Mario Club, and its English translation built as a ROM (the pack leaves the
+        // original's PRG as it is).
+        0x28AF_8896 | 0x971D_1D61 => Some("smc"),
         _ => None,
     }
 }
