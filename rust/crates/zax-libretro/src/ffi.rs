@@ -876,8 +876,13 @@ fn system_directory() -> Option<PathBuf> {
 
 /// Declares the core options, the game's hack options with them: in their submenus when the
 /// frontend knows the options of version 2, else as the flat list of the first API.
-fn declare_options(hacks: &[zax_nes::builtin_patches::HackOption]) {
-    let list = options::declarations(hacks);
+fn declare_options(
+    hacks: &[zax_nes::builtin_patches::HackOption],
+    switches: Option<&zax_nes::cartridge_switches::SwitchGame>,
+) {
+    let mut list = options::declarations(hacks);
+    // Lot NES20DB 10i: the cartridge's switches, as the switch table names them.
+    list.extend(options::switch_declarations(switches));
     let mut version: c_uint = 0;
     if environment(ENVIRONMENT_GET_CORE_OPTIONS_VERSION, &mut version)
         && version >= 2
@@ -1084,7 +1089,7 @@ pub extern "C" fn retro_set_environment(callback: Option<EnvironmentFn>) {
         .then_some(logging.log)
         .flatten();
     set_frontend(|frontend| frontend.log = log);
-    declare_options(&[]);
+    declare_options(&[], None);
     declare_controllers();
 }
 
@@ -1176,9 +1181,13 @@ fn follow_options(core: &mut Core) {
     }
     let changed = core.set_options(read_options(&hack_list(core)));
     if changed.hack_options {
-        declare_options(&hack_list(core));
+        declare_options(&hack_list(core), core.switch_game());
         let again = read_options(&hack_list(core));
         core.set_options(again);
+    }
+    // Lot NES20DB 10i: the board reads most switches at reset, which the player makes.
+    if let Some(game) = core.switch_game() {
+        core.set_switches(options::read_switches(&variable, game), false);
     }
     if changed.timing {
         let mut av = av_info(Some(core));
@@ -1701,8 +1710,12 @@ pub unsafe extern "C" fn retro_load_game(info: *const GameInfo) -> bool {
         declare_disk_control();
     }
     let hacks = hack_list(&core);
-    declare_options(&hacks);
+    declare_options(&hacks, core.switch_game());
     core.set_options(read_options(&hacks));
+    // Lot NES20DB 10i: the switches the options keep for the game, read from the power-on.
+    if let Some(game) = core.switch_game() {
+        core.set_switches(options::read_switches(&variable, game), true);
+    }
     log(
         LOG_INFO,
         &format!(

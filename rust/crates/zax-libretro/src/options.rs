@@ -1265,6 +1265,21 @@ mod tests {
         default: false,
     };
 
+    /// Lot NES20DB 10i: KY-9006's menu switch as an option named by the table, read back as
+    /// the word, its default where the option is absent.
+    #[test]
+    fn the_cartridge_switches_are_options_named_by_the_table() {
+        let game = zax_nes::cartridge_switches::definition(0x8190_7A3B).unwrap();
+        let declared = switch_declarations(Some(game));
+        assert_eq!(declared.len(), 1);
+        assert_eq!(declared[0].key, "zaxnes_switch_0");
+        assert_eq!(declared[0].default, "9-in-1 (KY-9006)");
+        assert_eq!(read_switches(&|_| None, game), 0x010);
+        let four = |key: &str| (key == "zaxnes_switch_0").then(|| "4-in-1".to_owned());
+        assert_eq!(read_switches(&four, game), 0x020);
+        assert!(switch_declarations(None).is_empty());
+    }
+
     #[test]
     fn the_first_choice_is_the_default_and_values_come_back() {
         let list = declarations(&[OPTION]);
@@ -1519,4 +1534,66 @@ mod tests {
             .iter()
             .any(|option| option.key == "zaxnes_3d_shadows" && option.default == "preset"));
     }
+}
+
+/// The prefix of the options of the cartridge's switches (lot NES20DB 10i): the index of the
+/// setting in the switch table follows.
+const SWITCH: &str = "zaxnes_switch_";
+
+/// Lot NES20DB 10i: one option per setting the switch table names for the game in play, its
+/// values the table's choices by name, its default the table's; nothing for a game the table
+/// does not list.
+#[must_use]
+pub fn switch_declarations(
+    game: Option<&zax_nes::cartridge_switches::SwitchGame>,
+) -> Vec<Declaration> {
+    let Some(game) = game else {
+        return Vec::new();
+    };
+    game.settings
+        .iter()
+        .enumerate()
+        .filter(|(_, setting)| !setting.choices.is_empty())
+        .map(|(index, setting)| {
+            let key = format!("{SWITCH}{index}");
+            let label = format!("Cartridge switch: {}", setting.name);
+            let mut declaration = Declaration::new(
+                &key,
+                &label,
+                &setting.name,
+                "emulation",
+                "A DIP switch or solder pad of the cartridge, as NintendulatorNRS's switch table \
+                 names it. The board reads most of them at reset.",
+            )
+            .values(setting.choices.iter().map(|choice| choice.name.clone()));
+            let default = setting
+                .choices
+                .iter()
+                .find(|choice| choice.value == setting.default & setting.mask)
+                .or_else(|| setting.choices.first())
+                .map(|choice| choice.name.clone())
+                .unwrap_or_default();
+            declaration.default = default;
+            declaration
+        })
+        .collect()
+}
+
+/// Lot NES20DB 10i: the switch word the options set for `game`, from its default where an
+/// option is absent or names no choice.
+#[must_use]
+pub fn read_switches(
+    value: &dyn Fn(&str) -> Option<String>,
+    game: &zax_nes::cartridge_switches::SwitchGame,
+) -> u32 {
+    let mut word = game.default_value();
+    for (index, setting) in game.settings.iter().enumerate() {
+        let Some(name) = value(&format!("{SWITCH}{index}")) else {
+            continue;
+        };
+        if let Some(choice) = setting.choices.iter().find(|choice| choice.name == name) {
+            word = (word & !setting.mask) | (choice.value & setting.mask);
+        }
+    }
+    word
 }

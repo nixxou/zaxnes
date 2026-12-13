@@ -545,6 +545,24 @@ impl Core {
         self.nes.options_patch().is_some() || self.nes.original_image().is_some()
     }
 
+    /// Lot NES20DB 10i: the switch settings of the game in play, `None` for a game the switch
+    /// table does not list.
+    #[must_use]
+    pub fn switch_game(&self) -> Option<&'static zax_nes::cartridge_switches::SwitchGame> {
+        self.nes.cartridge_switch_definition()
+    }
+
+    /// Lot NES20DB 10i: puts the switch word `word` on the cartridge; with `reset_now`, a
+    /// changed word is read from a reset at once (the load), else at the player's next reset.
+    pub fn set_switches(&mut self, word: u32, reset_now: bool) {
+        if self.nes.cartridge_switches() != Some(word) {
+            self.nes.set_cartridge_switches(Some(word));
+            if reset_now {
+                self.nes.reset();
+            }
+        }
+    }
+
     /// The options of the game's hack, each with whether it is on.
     #[must_use]
     pub fn hack_options(&self) -> Vec<(HackOption, bool)> {
