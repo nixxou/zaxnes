@@ -234,6 +234,12 @@ fn answer_frame(centre: &mut Centre, line: &str, frame: &[u8]) -> Option<Vec<u8>
             replies::information(centre, request)
         })?;
         probe_info(&mut reply);
+        if let Ok(body) = std::env::var("JRAPAT_INFO_BODY") {
+            if reply.get(..2) == body.as_bytes().get(..2) {
+                reply.truncate(38);
+                reply.extend_from_slice(&body.as_bytes()[2..]);
+            }
+        }
         return Some(info::frame(&reply));
     }
     // The cartridge sends again when it hears nothing: a garbled frame gets no answer.

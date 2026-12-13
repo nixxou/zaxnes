@@ -488,6 +488,7 @@ pub(super) fn information(centre: &Centre, request: &[u8]) -> Option<Vec<u8>> {
         b"15" => card(centre, now, course, field(3, 5), &mut body),
         b"75" => weights(centre, now, course, field(2, 4), &mut body),
         b"25" => odds(centre, now, course, field(3, 5), &mut body),
+        b"65" => body = changes(centre, now, course, field(2, 3)),
         b"26" => quinella_odds(centre, now, course, field(3, 5), &mut body),
         b"45" => {
             let wanted = (field(2, 4), field(4, 5), field(5, 6));
@@ -864,6 +865,44 @@ fn results(
     write(body, 528, &text::digits(combinations, 4));
     write(body, 532, &text::digits(amounts, 10));
     write(body, 542, &text::digits(refunds, 4));
+}
+
+/// The changes of a meeting (`65`), its body as long as its list: 0-3 year, 4 meeting, 5 day,
+/// then from 15 one 35-character record per change, the message's end closing the list (bank
+/// 2 `$A94B`, 30 records at most). A record: 0 kind (`0` scratched or excluded, `1` jockey or
+/// weight carried), 1-2 race, 3-4 horse; a scratch then 5-13 the name; a jockey change 5 a
+/// mark, 6 `1`, 7-15 the new jockey, 25-28 the weight carried. Only scratches are known here.
+fn changes(centre: &Centre, now: Moment, course: u8, day: u8) -> Vec<u8> {
+    let mut body = vec![b'0'; 15];
+    // `2` asks for the day before.
+    let date = if day == 2 {
+        Date::from_days(now.date.days() - 1)
+    } else {
+        now.date
+    };
+    let Some(meeting) = meeting_of(centre, date, course) else {
+        return body;
+    };
+    write(&mut body, 0, &text::digits(u64::from(meeting.date.year), 4));
+    write(
+        &mut body,
+        4,
+        &[b'0' + meeting.kai % 10, b'0' + meeting.day % 10],
+    );
+    for race in centre.db.races_at(date, course) {
+        for runner in centre.db.runners_of(date, course, race.number) {
+            if !runner.scratched || body.len() >= 15 + 30 * 35 {
+                continue;
+            }
+            let mut record = vec![b' '; 35];
+            record[0] = b'0';
+            write(&mut record, 1, &text::digits(u64::from(race.number), 2));
+            write(&mut record, 3, &text::digits(u64::from(runner.horse), 2));
+            write(&mut record, 5, &text::name(&runner.name, 9));
+            body.extend_from_slice(&record);
+        }
+    }
+    body
 }
 
 /// The meetings (`05`): 0-3 the time `hhmm`, then six 35-digit course records from 20,
