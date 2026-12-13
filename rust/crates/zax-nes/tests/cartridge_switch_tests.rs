@@ -395,3 +395,38 @@ fn mapper_287_floats_the_rom_with_its_pad_closed() {
     assert_eq!(read(&mut with_switches(&image, 0)), rom);
     assert_ne!(read(&mut with_switches(&image, 1)), rom, "open bus");
 }
+
+/// NintendulatorNRS `APU_OneBus::IntRead`: with `$410B` at `$14` (Super Joy III), `$4017` D2 is
+/// the switch word's D2; an unlisted game reads the port as before. A program reads the port
+/// (a peek does not reach the controller ports) and stores the byte at `$0300`.
+#[test]
+fn one_bus_super_joy_iii_reads_its_switch_at_4017() {
+    let program = |mode: u8| {
+        let mut image = paged_image_of(0);
+        image[6] = 0x00;
+        image[7] = 0x08;
+        image[8] = 0x01;
+        let code = [
+            0xA9, mode, 0x8D, 0x0B, 0x41, 0xAD, 0x17, 0x40, 0x8D, 0x00, 0x03, 0x4C, 0x05, 0xE1,
+        ];
+        for page in 0..64 {
+            let base = 16 + page * 0x2000 + 0x100;
+            image[base..base + code.len()].copy_from_slice(&code);
+        }
+        image
+    };
+    let bit = |image: &[u8], word: Option<u32>| {
+        let mut core = match word {
+            Some(word) => with_switches(image, word),
+            None => machine_with(image, "Plain.nes"),
+        };
+        core.run_frame(0);
+        core.run_frame(0);
+        core.read_memory(0x0300) & 0x04
+    };
+    let super_joy = program(0x14);
+    assert_eq!(bit(&super_joy, Some(0x04)), 0x04);
+    assert_eq!(bit(&super_joy, Some(0x00)), 0x00);
+    let plain = bit(&super_joy, None);
+    assert_eq!(bit(&program(0x00), Some(0x04)), plain, "another $410B keeps the port");
+}
