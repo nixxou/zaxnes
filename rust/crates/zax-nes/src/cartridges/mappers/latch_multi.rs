@@ -425,9 +425,9 @@ pub struct LatchMulti {
     /// The low address bits a `$8000-$FFFF` read takes from the solder pads instead of the CPU
     /// (242 submappers 1-3 with A8 set, `readPad`); 0 when reads are plain. Derived.
     pad_mask: u16,
-    /// The DIP switches the menu reads (57, 59, 212, 221, 236, 242.1-3, 314, 332): the
-    /// cartridge's switch word (lot 10i), all off for a game the switch table does not list.
-    /// Refreshed at reset.
+    /// The DIP switches the menu reads (57, 59, 200, 204, 212, 221, 227, 236, 242.1-3, 285, 286,
+    /// 288, 289, 314, 319, 332): the cartridge's switch word (lot 10i), all off for a game the
+    /// switch table does not list. Refreshed at reset.
     dip: u32,
     /// Whether the switch table lists the game (57 and 314 then read their switches at `$5000`;
     /// an unlisted one keeps the open bus it had).
@@ -1490,7 +1490,8 @@ impl LatchMulti {
                 let slot = usize::from((address >> 10) & 0x03);
                 match address & 0xF000 {
                     0x8000 | 0x9000 => self.regs[4 + slot] = low_byte(address & 0x1F),
-                    0xA000 | 0xB000 if address & 0x10 != 0 => {
+                    // `mapper286.cpp` `WritePRG`: `Addr & ROM->dipValue`, `$010` by default.
+                    0xA000 | 0xB000 if address & 0x0FFF & self.select_286() != 0 => {
                         self.regs[slot] = low_byte(address & 0x0F);
                     }
                     0xC000 => self.flag = address & 0x01 != 0,
@@ -1711,12 +1712,39 @@ impl LatchMulti {
             || (matches!(self.kind, LatchKind::M59) && self.flag)
             || (matches!(self.kind, LatchKind::M236) && self.regs[0] == 0x10)
             || self.pad_227()
+            || self.dip_read_8000()
+    }
+
+    /// `mapper200.cpp`/`mapper204.cpp` (`$F004` on a 64 KiB image or smaller, `$F008` latched:
+    /// the switches' low and high byte) and `mapper288.cpp` (A5 or A8 latched: the ROM at the
+    /// address ORed with the switches); a game the switch table lists only.
+    const fn dip_read_8000(&self) -> bool {
+        if !self.dip_listed {
+            return false;
+        }
+        match self.kind {
+            LatchKind::M200 | LatchKind::M204 => {
+                let latched = self.addr & 0xFF0F;
+                latched == 0xF008 || (latched == 0xF004 && self.pages_16k <= 4)
+            }
+            LatchKind::M288 => self.addr & 0x120 != 0,
+            _ => false,
+        }
     }
 
     /// `mapper227.cpp`: with A10 latched, `$8000-$FFFF` reads the ROM at the address ORed with
     /// the switches (a game the switch table lists; FIDELITY-LEADS NS1 for the others).
     const fn pad_227(&self) -> bool {
         matches!(self.kind, LatchKind::M227) && self.dip_listed && self.addr & 0x400 != 0
+    }
+
+    /// 286's PRG register select: the switch word's address bits, `$010` without one.
+    fn select_286(&self) -> u16 {
+        if self.dip_listed {
+            u16::try_from(self.dip & 0x0FFF).unwrap_or(0x010)
+        } else {
+            0x010
+        }
     }
 
     /// `mapper285.cpp` `readPad`, `$5000-$5FFF`: the menu choice the switches make, by the
@@ -1996,6 +2024,10 @@ impl Mapper for LatchMulti {
         if self.kind == LatchKind::M285 && self.dip_listed && (0x5000..=0x5FFF).contains(&address) {
             return Some(self.pad_285(address));
         }
+        // `mapper319.cpp` `readPad`: `$5000-$5FFF` read the DIP switches (a listed game only).
+        if self.kind == LatchKind::M319 && self.dip_listed && (0x5000..=0x5FFF).contains(&address) {
+            return Some(self.dip_byte());
+        }
         // `mapper221.cpp` `readPad`: `$6000-$7FFF` read the DIP switches (a listed game only).
         if self.kind == LatchKind::M221 && self.dip_listed && (0x6000..=0x7FFF).contains(&address) {
             return Some(self.dip_byte());
@@ -2046,6 +2078,14 @@ impl Mapper for LatchMulti {
                 return self
                     .banks
                     .read_prg((address & !self.pad_mask) | pads, rom, ram);
+            }
+            if self.dip_read_8000() {
+                if self.kind == LatchKind::M288 {
+                    let pads = u16::try_from(self.dip & 0xFFFF).unwrap_or(0);
+                    return self.banks.read_prg(address | pads, rom, ram);
+                }
+                let [low, high, ..] = self.dip.to_le_bytes();
+                return Some(if self.addr & 0xFF0F == 0xF008 { high } else { low });
             }
             if self.pad_227() {
                 let pads = u16::try_from(self.dip & 0xFFFF).unwrap_or(0);
