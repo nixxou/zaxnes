@@ -2743,30 +2743,28 @@ fn console_picture(group: ConsoleGroup, game: &GameContext) -> Option<(Vec<Spot>
                     (spots, draw_mahjong_body)
                 }
                 ButtonBox::NetworkController => {
-                    // The keypad as the HVC-051 lays it out: 1 2 3 / 4 5 6 / 7 8 9 / * 0 #, the
-                    // full stop, C and 通信終了 in a column at its right.
-                    let grid: [(u8, f32, f32); 12] = [
-                        (1, 0.0, 0.0), (2, 1.0, 0.0), (3, 2.0, 0.0),
-                        (4, 0.0, 1.0), (5, 1.0, 1.0), (6, 2.0, 1.0),
-                        (7, 0.0, 2.0), (8, 1.0, 2.0), (9, 2.0, 2.0),
-                        (10, 0.0, 3.0), (0, 1.0, 3.0), (11, 2.0, 3.0),
+                    // The HVC-051 as it is: 1 2 3 * C / 4 5 6 # . / 7 8 9 and a long 0, 通信終了
+                    // above B and A at its right. Its cross, Select, Start, B and A are the
+                    // first pad's, drawn on its body only.
+                    let keys: [(u8, f32, f32); 15] = [
+                        (1, -83.0, -51.0), (2, -42.0, -51.0), (3, -3.0, -51.0),
+                        (10, 37.0, -51.0), (13, 77.0, -51.0),
+                        (4, -83.0, -3.0), (5, -42.0, -3.0), (6, -3.0, -3.0),
+                        (11, 37.0, -3.0), (12, 77.0, -3.0),
+                        (7, -83.0, 45.0), (8, -42.0, 45.0), (9, -3.0, 45.0),
+                        (0, 58.0, 45.0), (14, 169.0, -28.0),
                     ];
-                    let mut spots: Vec<Spot> = grid
+                    let spots = keys
                         .into_iter()
-                        .map(|(button, column, row)| {
-                            action_spot(
-                                place(button),
-                                [-120.0 + column * 60.0, -90.0 + row * 50.0],
-                                Shape::Rect(44.0, 34.0),
-                                column < 1.0,
-                            )
+                        .map(|(button, x, y)| {
+                            let shape = match button {
+                                0 => Shape::Rect(64.0, 32.0),
+                                14 => Shape::Rect(48.0, 18.0),
+                                _ => Shape::Circle(18.0),
+                            };
+                            action_spot(place(button), [x, y], shape, x < -15.0)
                         })
                         .collect();
-                    for (row, button) in [12_u8, 13, 14].into_iter().enumerate() {
-                        #[allow(clippy::cast_precision_loss)] // three rows
-                        let y = -90.0 + row as f32 * 60.0;
-                        spots.push(action_spot(place(button), [110.0, y], Shape::Rect(70.0, 40.0), false));
-                    }
                     (spots, draw_network_controller_body)
                 }
             }
@@ -3200,9 +3198,20 @@ fn draw_mahjong_body(p: &Pen<'_, '_>) {
 }
 
 fn draw_network_controller_body(p: &Pen<'_, '_>) {
-    // The HVC-051: a long body, the keypad in its middle.
-    p.body([-200.0, -140.0], [200.0, 120.0], NES_GREY, 12.0);
-    p.text([-190.0, -135.0], NES_DARK, "Network Controller");
+    // The HVC-051: a long black body, the first pad's controls at its ends.
+    p.body([-230.0, -100.0], [233.0, 105.0], NES_DARK, 22.0);
+    p.text([92.0, -92.0], MAT_WHITE, "FAMICOM NETWORK");
+    // Select and Start (前ページ, 次ページ), the cross.
+    p.fill([-204.0, -62.0], [-173.0, -46.0], NES_GREY, 8.0);
+    p.fill([-160.0, -62.0], [-129.0, -46.0], NES_GREY, 8.0);
+    p.fill([-196.0, 6.0], [-139.0, 28.0], NES_GREY, 4.0);
+    p.fill([-177.0, -16.0], [-158.0, 50.0], NES_GREY, 4.0);
+    // B (目次) and A (実行).
+    p.disc([142.0, 38.0], 25.0, NES_GREY);
+    p.disc([196.0, 38.0], 25.0, NES_GREY);
+    p.text([138.0, 66.0], MAT_WHITE, "B");
+    p.text([192.0, 66.0], MAT_WHITE, "A");
+    p.text([-102.0, 82.0], MAT_WHITE, "Nintendo");
 }
 
 fn draw_microphone_pad_body(p: &Pen<'_, '_>) {
