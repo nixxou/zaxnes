@@ -2548,13 +2548,14 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   that reads back what was written; no network service answers, so the programs stop at their
   connection screens. The Famicom Network Controller (keypad) is not emulated. `$4020-$4FFF`
   reads `$FF` outside the adapter's registers, as there.
-- **NS11** Lot 10i, boards whose switches still read a fixed value because their registers
-  are modelled after another source than NintendulatorNRS and wiring the word in needs the
-  board redone: 1 (NES Test Station `$1xxx` switch read), 12 (`$4100` A8 read), 114/115
-  (`$6000` A1 solder pad in place of the RAM), 124, 134 (pad over the ROM with `reg[0]` D6),
-  205 (`reg |= 2`), 287 (PRG A19 to /CE), 438 (D0 floats the ROM with A7), 447 (pad over the
-  ROM), 519 (`$8000` pad with A6), 637 (MMC1 pad) and Super Joy III's `$4017` D2 (OneBus, an
-  input-port read). No dump of any of them that the switch table lists is in the collections.
+- **NS11** Lot 10i, the boards first left with a fixed switch value, now wired for a game the
+  switch table lists (synthetic fixtures only; no listed dump in the collections): 12 (`$4100`
+  bit 0, Dragon Ball Z 5's language; the table's English default is corrected to the Chinese of
+  every known copy), 114/115/182 (`$6002` pads), 134 (`$6000` D6 pad over the ROM, latched only
+  for a listed game on top of Mesen's single-register board), 205 (block 1 taken as 3), 287 (PRG
+  A19 to /CE), 438 (A7 floats the ROM), 447 (pads in A1-A0), 519 (pads in A3-A0) and Super Joy
+  III's `$4017` D2. Left: mapper 1's NES Test Station (`$1000-$1FFF` read, a hook on the RAM
+  path, the hottest one), and 124 and 637, which Zaxnes does not implement.
 - **NS10** Mapper 4 submapper 6 (FCEUX-timed MMC3): NintendulatorNRS clocks the counter at dot
   256 of lines 0-239 with rendering on. The board sees fetches, not dots, so it clocks on the
   line's 32nd attribute fetch (dot 251), five dots early, and finds the pre-render line as the
