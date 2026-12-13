@@ -2172,6 +2172,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     (keys::NET_SMC_SITE_HINT, "vide : le contenu intégré"),
     (keys::NET_SMC_SITE_NOTE, "Un dossier organisé comme smc-site (site.json, games.json, publishers.json, stores.json, pages/) change ce qu'il sert sans recompiler."),
     (keys::NET_MODEM_INTRO, "Le modem de l'adaptateur Famicom Network System appelle un serveur au lieu d'une ligne téléphonique : le serveur FNS de ce Zaxnes (voir son onglet dans les options) ou un autre, en ligne."),
+    ("state.fns_refused", "Pas de sauvegarde d'état pour les jeux du Famicom Network System : leur modem tient une vraie connexion."),
     ("controls.modem.line", "{0} ; appelle {1}"),
     ("controls.modem.own_server", "le serveur de ce Zaxnes"),
     ("controls.modem.tab", "Modem FNS"),

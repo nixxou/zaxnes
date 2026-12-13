@@ -955,8 +955,14 @@ impl GameSession {
     // Q-103
     pub fn apply_run_ahead_setting(&mut self, frames: i32) {
         // Lot ROB: the robot watches the frames the console really shows; frames run in advance
-        // would make it see flashes the game has not sent yet.
-        self.set_run_ahead(if self.run_ahead_held_at_zero || self.rob.is_some() {
+        // would make it see flashes the game has not sent yet. Lot FNS-MODEM: a frame run in
+        // advance and taken back would dial, send and hang up on a real line, and the state
+        // loaded back would drop the calls the real frames placed.
+        let modem = self
+            .core
+            .zaxnes()
+            .is_some_and(zax_nes::NesCore::is_fns);
+        self.set_run_ahead(if self.run_ahead_held_at_zero || self.rob.is_some() || modem {
             0
         } else {
             frames

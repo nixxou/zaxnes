@@ -955,6 +955,16 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         // engines' blocks have nothing in common; each would also refuse the other's itself (its
         // first four bytes name its engine), but "corrupted" is not what happened and not what a
         // user can act on.
+        // Lot FNS-MODEM (owner request): no savestate of a game whose modem holds a real line;
+        // the game goes on from its own start.
+        if session
+            .core()
+            .zaxnes()
+            .is_some_and(zax_nes::NesCore::is_fns)
+        {
+            self.log("savestate refused: the game has the Famicom Network System's modem");
+            return Step::Failed(crate::ui::strings::get("state.fns_refused"));
+        }
         let wrote_it = session.core().state_core_id();
         if !state.header.core_id.is_empty() && state.header.core_id != wrote_it {
             self.log(&format!(

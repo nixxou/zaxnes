@@ -67,8 +67,9 @@ fn parse_numbers(text: &str) -> std::collections::BTreeMap<String, String> {
 }
 
 impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
-    /// Whether the game loaded has the Famicom Network System's modem.
-    fn has_fns_game(&self) -> bool {
+    /// Whether the game loaded has the Famicom Network System's modem: no savestate, no
+    /// rollback for it (owner request), its line being a real connection.
+    pub(super) fn has_fns_game(&self) -> bool {
         self.session
             .as_ref()
             .and_then(|session| session.core().zaxnes())

@@ -54,6 +54,14 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
     /// Captures the state of the game being played for `slot_id`: the core, the scripts' data,
     /// the camera and the learned conversion state (REQ-PERS-055).
     pub fn capture_save_state(&mut self, slot_id: &str) -> Option<SaveStateContent> {
+        // Lot FNS-MODEM (owner request): no savestate of a game whose modem holds a real line.
+        if self.has_fns_game() {
+            if slot_id != save_slots::AUTO_SLOT_ID {
+                self.notifications
+                    .show_normal(&strings::get("state.fns_refused"));
+            }
+            return None;
+        }
         let game_id = self.current_game_id()?.to_owned();
         let fingerprint = self.current_rom_fingerprint().unwrap_or_default();
         let saved_at = (self.now)().unix_timestamp();
@@ -424,6 +432,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
     /// Goes back to the second-to-last snapshot (REQ-LOOP-032).
     pub(super) fn perform_rollback(&mut self) {
         if self.state == EmulationState::Stopped
+            || self.has_fns_game()
             || !self
                 .session
                 .as_ref()
