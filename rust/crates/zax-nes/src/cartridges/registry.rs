@@ -1392,6 +1392,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     629,
     #[cfg(feature = "board-636")]
     636,
+    #[cfg(feature = "board-637")]
+    637,
     #[cfg(feature = "board-682")]
     682,
     #[cfg(feature = "board-767")]
@@ -3474,6 +3476,9 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         546 => Board::DecodeBoard(DecodeBoard::NrsMmc1(NrsMmc1::new(memory, mapper))),
         #[cfg(feature = "board-621")]
         621 => Board::DecodeBoard(DecodeBoard::NrsMmc1(NrsMmc1::new(memory, mapper))),
+        // Lot NES20DB 10i: KL003, `mapper637.cpp`.
+        #[cfg(feature = "board-637")]
+        637 => Board::DecodeBoard(DecodeBoard::NrsMmc1(NrsMmc1::new(memory, mapper))),
         #[cfg(feature = "board-127")]
         127 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
             memory, mapper,

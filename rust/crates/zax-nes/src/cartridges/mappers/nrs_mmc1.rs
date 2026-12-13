@@ -32,6 +32,10 @@ pub struct NrsMmc1 {
     /// those games impose.
     latch: u8,
     mirror: Option<NametableMirroring>,
+    /// `mapper637.cpp` (KL003): the solder pads a read of `$8000-$FFFF` takes A1-A0 from while
+    /// the board register's D3 is set — bits 1-0 of the cartridge's switch word, 0 without one
+    /// (lot NES20DB 10i). Refreshed at reset.
+    pad: u16,
 }
 
 impl NrsMmc1 {
@@ -51,9 +55,20 @@ impl NrsMmc1 {
             chr_protect: false,
             latch: 0,
             mirror: None,
+            pad: Self::pad_of(memory),
         };
         board.sync();
         board
+    }
+
+    /// 637's pads from the switch word.
+    fn pad_of(memory: &CartridgeMemory) -> u16 {
+        u16::from(memory.switches().unwrap_or(0).to_le_bytes()[0] & 0x03)
+    }
+
+    /// Whether 637 reads its pads over the ROM now.
+    const fn reads_pad(&self) -> bool {
+        self.mapper == 637 && self.outer & 0x08 != 0
     }
 
     /// `MMC1::getPRGBank`, a 16 KiB bank.
@@ -177,6 +192,26 @@ impl NrsMmc1 {
                     }
                 }
             }
+            // `mapper637.cpp` (KL003): D2 an NROM mode (D1 NROM-128 on the chip's bank 0, else
+            // NROM-256), the outer bank in D2-D0 above the chip's 128 KiB and 128 KiB of CHR.
+            637 => {
+                for slot in 0..2 {
+                    let bank = if o & 0x04 != 0 {
+                        if o & 0x02 != 0 {
+                            self.prg_bank(0)
+                        } else {
+                            (self.prg_bank(0) & !1) | slot
+                        }
+                    } else {
+                        self.prg_bank(slot)
+                    };
+                    self.banks.map_prg_16k(
+                        usize::try_from(slot).unwrap_or(0) * 2,
+                        (bank & 0x07) | (o << 3),
+                    );
+                }
+                self.sync_chr(0x1F, o << 5);
+            }
             // `mapper621.cpp`: the chip alone.
             _ => {
                 self.sync_prg(0x0F, 0);
@@ -223,7 +258,7 @@ impl NrsMmc1 {
     fn write_wram_callback(&mut self, cycle: i64, address: u16, value: u8) {
         let low = address.to_le_bytes()[0];
         match self.mapper {
-            461 | 498 => self.outer = low,
+            461 | 498 | 637 => self.outer = low,
             499 if self.outer & 8 == 0 => self.outer = low,
             // `mapper621.cpp` `writeReg`: bit 7 the port's reset, else a register directly.
             621 => {
@@ -265,19 +300,21 @@ impl Mapper for NrsMmc1 {
         Ok(())
     }
 
-    fn reset(&mut self, _memory: &mut CartridgeMemory) {
+    fn reset(&mut self, memory: &mut CartridgeMemory) {
         self.reg = [0x0C, 0, 0, 0];
         self.shift = 0;
         self.bits = 0;
         self.last_write = i64::MIN;
         self.outer = 0;
         self.latch = 0;
+        self.pad = Self::pad_of(memory);
         self.sync();
     }
 
     /// `mapper483.cpp` `reset`: each press of RESET steps to the next of the seven games, both
     /// chips back to their power-on state.
     fn soft_reset(&mut self, memory: &mut CartridgeMemory) {
+        self.pad = Self::pad_of(memory);
         if self.mapper == 483 {
             self.outer = (self.outer + 1) % 7;
             self.reg = [0x0C, 0, 0, 0];
@@ -338,6 +375,9 @@ impl Mapper for NrsMmc1 {
     }
 
     fn rom_windows(&self, memory: &CartridgeMemory) -> [usize; 4] {
+        if self.reads_pad() {
+            return [super::NO_ROM_WINDOW; 4];
+        }
         self.banks.rom_windows(memory.rom().prg_rom().len())
     }
 
@@ -360,6 +400,12 @@ impl Mapper for NrsMmc1 {
         if let Some(value) = self.cpu_peek_override(memory, address) {
             return value;
         }
+        // `mapper637.cpp` `readPad`: A1-A0 from the pads.
+        let address = if address >= 0x8000 && self.reads_pad() {
+            (address & !0x03) | self.pad
+        } else {
+            address
+        };
         self.banks
             .read_prg(address, memory.rom().prg_rom(), memory.prg_ram())
     }
