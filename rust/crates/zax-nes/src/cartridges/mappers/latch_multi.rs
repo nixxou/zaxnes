@@ -39,6 +39,10 @@ const fn pick(
 /// Which board, one variant per iNES number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LatchKind {
+    /// 27, the CC-21 (NintendulatorNRS `mapper027.cpp`, nes20db's 迷魂車 and Super Car): 32 KiB
+    /// fixed, A0 the 4 KiB CHR bank of both halves and the one-screen nametable (lot 10j; the
+    /// pirate VRC4 Mesen and FCEUX number 27 is nes20db's 23.1, *World Hero*).
+    M27,
     /// 57, `Unlicensed/Mapper57.h`.
     M57,
     /// 58, `Unlicensed/Mapper58.h`.
@@ -200,6 +204,7 @@ impl LatchKind {
     #[must_use]
     pub const fn of(mapper: i32) -> Option<Self> {
         Some(match mapper {
+            27 => Self::M27,
             57 => Self::M57,
             58 => Self::M58,
             59 => Self::M59,
@@ -280,6 +285,7 @@ impl LatchKind {
 
     const fn number(self) -> i32 {
         match self {
+            Self::M27 => 27,
             Self::M57 => 57,
             Self::M58 => 58,
             Self::M59 => 59,
@@ -505,6 +511,18 @@ impl LatchMulti {
         self.pad_mask = 0;
         let regs = self.regs;
         match self.kind {
+            // `mapper027.cpp` `sync`: `SetCHR_ROM4` both halves `A0 | A0 << 1`, `Mirror_S1` on A0.
+            LatchKind::M27 => {
+                self.banks.map_prg_32k(0);
+                let bank = (a & 0x01) | ((a << 1) & 0x02);
+                self.banks.map_chr_4k(0, bank);
+                self.banks.map_chr_4k(4, bank);
+                Some(pick(
+                    a & 0x01 != 0,
+                    NametableMirroring::SingleScreenB,
+                    NametableMirroring::SingleScreenA,
+                ))
+            }
             // `Mapper57.h:20-33`.
             LatchKind::M57 => {
                 self.banks

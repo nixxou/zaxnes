@@ -2687,7 +2687,12 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         157 | 159 => Board::BandaiFcg(BandaiFcg::new(memory, mapper)),
         16 => Board::BandaiFcg(BandaiFcg::new(memory, mapper)),
         18 => Board::JalecoSs88006(JalecoSs88006::new(memory)),
-        21 | 22 | 23 | 25 | 27 => Board::Vrc2Vrc4(Vrc2Vrc4::new(memory, mapper)),
+        21 | 22 | 23 | 25 => Board::Vrc2Vrc4(Vrc2Vrc4::new(memory, mapper)),
+        // Lot 10j: 27 is the CC-21 of nes20db and NintendulatorNRS, an address latch.
+        27 => Board::DecodeBoard(DecodeBoard::LatchMulti(LatchMulti::new(
+            memory,
+            LatchKind::of(mapper)?,
+        ))),
         // MF-UNL-7 step 4: NES 2.0 mapper 298, the unlicensed *Lethal Weapon*. Its page gives no
         // register list because it needs none -- "a VRC4 clone in the VRC4b configuration" -- and
         // states one difference, at $F003. One `bool` on the board above and no variant of its

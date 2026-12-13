@@ -10,7 +10,7 @@ use crate::state::{InvalidState, StateReader, StateWriter};
 use crate::NametableMirroring;
 
 /// One of the nine wirings of the VRC2/VRC4 silicon (nesdev, "VRC2 and VRC4", the variant
-/// table), plus the pirate board of mapper 27. The dump's mapper number and NES 2.0 submapper
+/// table). The dump's mapper number and NES 2.0 submapper
 /// name it; without a submapper, mappers 21, 23 and 25 each allow several and the board falls
 /// back on the OR'd heuristic instead (MR-21-3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,18 +24,17 @@ enum VrcVariant {
     Vrc4d,
     Vrc4e,
     Vrc4f,
-    Vrc427,
 }
 
 impl VrcVariant {
     /// The variant of `mapper_number` with `submapper`, or `None` when the dump does not say
     /// and the number allows more than one (nesdev, "NES 2.0 submappers"). Mapper 22 is always
-    /// VRC2a and mapper 27 always the pirate board, so neither is ever unknown.
+    /// VRC2a, so it is never unknown. Lot 10j: 27 is the CC-21 (`LatchMulti`) since nes20db
+    /// moved its pirate VRC4 (*World Hero*) to 23.1, which is VRC4f here.
     fn resolve(mapper_number: i32, is_nes20: bool, submapper: i32) -> Option<Self> {
         let submapper = if is_nes20 { submapper } else { 0 };
         match (mapper_number, submapper) {
             (22, _) => Some(Self::Vrc2a),
-            (27, _) => Some(Self::Vrc427),
             // NES 2.0 mapper 298, whose page names the configuration outright: "The board uses a
             // VRC4 clone in the VRC4b configuration (CPU 0x02s to VRC4 A0, CPU 0x01s to VRC4 A1)"
             // -- which is this table's `[1, 0]` (MF-UNL-7 step 4).
@@ -59,7 +58,7 @@ impl VrcVariant {
     const fn index_lines(self) -> [u32; 2] {
         match self {
             Self::Vrc2a | Self::Vrc2c | Self::Vrc4b => [1, 0],
-            Self::Vrc2b | Self::Vrc4f | Self::Vrc427 => [0, 1],
+            Self::Vrc2b | Self::Vrc4f => [0, 1],
             Self::Vrc4a => [1, 2],
             Self::Vrc4c => [6, 7],
             Self::Vrc4d => [3, 2],
@@ -74,7 +73,7 @@ impl VrcVariant {
     }
 }
 
-/// iNES mappers 21, 22, 23, 25 and 27, Konami VRC2 and VRC4 (REQ-CORE-100): the same silicon
+/// iNES mappers 21, 22, 23 and 25, Konami VRC2 and VRC4 (REQ-CORE-100): the same silicon
 /// with the register address lines wired differently.
 ///
 /// # And NES 2.0 mapper **298**, behind `board-298` (MF-UNL-7 step 4)
@@ -235,9 +234,9 @@ impl Vrc2Vrc4 {
             // "On VRC2a (mapper 22), the low bit is ignored (right shift value by 1)" — the one
             // variant with 2 KiB CHR granularity.
             chr_shift: variant == Some(VrcVariant::Vrc2a),
-            // The pirate board of mapper 27 widens the high half of each CHR register from
-            // five bits to eight (AMD-021 R2-004).
-            chr_high_mask: if mapper_number == 27 { 0xFF } else { 0x1F },
+            // Five bits (AMD-021 R2-004 widened them to eight for the pirate board mapper 27 was
+            // until lot 10j; nes20db's 23.1 *World Hero* fits in nine bits of CHR bank).
+            chr_high_mask: 0x1F,
             prg0: 0,
             prg1: 1,
             swap_prg: false,

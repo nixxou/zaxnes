@@ -2031,3 +2031,20 @@ fn mapper_304_is_the_09_034a() {
     assert_eq!(0x00, core.read_memory(0x8100), "the 32 KiB do not move");
     assert_eq!(0xFF, core.read_memory(0x4030));
 }
+
+/// Lot 10j audit: mapper 27 is the CC-21 (NintendulatorNRS `mapper027.cpp`, nes20db's 迷魂車 and
+/// Super Car), not the pirate VRC4 nes20db moved to 23.1: a `$8000-$FFFF` write latches its
+/// address, A0 the 4 KiB CHR bank of both halves and the one-screen nametable; PRG stays put.
+#[test]
+fn mapper_27_is_the_cc_21() {
+    let mut core = MapperRom::new(27).prg(4).chr(8).load();
+    assert_eq!([0, 1, 2, 3], core.prg_windows());
+    assert_eq!([0, 1, 2, 3, 0, 1, 2, 3], core.chr_windows());
+    core.mapper_write(0x8001, 0x00);
+    assert_eq!([4, 5, 6, 7, 4, 5, 6, 7], core.chr_windows());
+    assert_eq!(S1, core.mirroring());
+    core.mapper_write(0xC000, 0xFF);
+    assert_eq!([0, 1, 2, 3, 0, 1, 2, 3], core.chr_windows());
+    assert_eq!(S0, core.mirroring());
+    assert_eq!([0, 1, 2, 3], core.prg_windows(), "the PRG does not move");
+}

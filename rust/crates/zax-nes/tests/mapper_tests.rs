@@ -3837,7 +3837,7 @@ fn vrc_register(mapper: usize, index: u16) -> u16 {
 fn req_core_100_vrc_switches_two_prg_banks_and_fixes_the_last_two() {
     // Mapper 22 is left out of the swap half: it is a VRC2, which has no swap mode at all
     // (MR-21-2, `mr_21_2_vrc2a_has_no_prg_swap_mode`).
-    for mapper in [21usize, 22, 23, 25, 27] {
+    for mapper in [21usize, 22, 23, 25] {
         let mut core = MapperRom::new(mapper).prg(16).chr(32).load();
         core.write_memory(0x8000, 0x03);
         core.write_memory(0xA000, 0x05);
@@ -3926,7 +3926,7 @@ fn mf_leg_1_an_ines_1_0_vrc2_dump_keeps_its_work_ram() {
 /// REQ-CORE-100: which of the five Konami numbers the latch reaches. Only a **VRC2 the header
 /// names** — mapper 22, or 23 and 25 with the submapper that says `VRC2b` or `VRC2c`. Submapper 0 of
 /// 23 and 25 is the OR'd heuristic of `Vrc2Vrc4::new`, which keeps the VRC4's features, so it is
-/// not a VRC2 here; mapper 21 has no VRC2 variant at all and mapper 27's board is a VRC4 clone.
+/// not a VRC2 here; mapper 21 has no VRC2 variant at all (27 is the CC-21 since lot 10j).
 #[test]
 fn mf_leg_1_only_a_header_named_vrc2_gets_the_microwire_latch() {
     // Declares no PRG-RAM, and is a VRC2: the latch.
@@ -3952,7 +3952,6 @@ fn mf_leg_1_only_a_header_named_vrc2_gets_the_microwire_latch() {
         (23, None),        // submapper 0: the OR'd heuristic, a VRC4 as far as this core goes
         (25, None),
         (25, Some(1)), // a VRC4b
-        (27, None),    // the pirate VRC4 board
     ] {
         let mut rom = MapperRom::new(usize::from(mapper)).chr(64).prg_ram(0, 0);
         if let Some(submapper) = submapper {
