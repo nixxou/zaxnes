@@ -105,6 +105,21 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
                 draw_microphone(ui, model, frame);
             }
         }
+        // Lot FNS-MODEM: the Famicom Network System adapter's modem, an accessory with no
+        // control: the server it dials, the number it answers to, its call.
+        let wanted = pending && model.reveal.as_ref().is_some_and(|reveal| reveal.is_modem());
+        let shot = std::env::var("ZAXNES_SHOTS_ACCESSORY").is_ok_and(|a| a == "modem");
+        if let Some(_item) = TabItem::new(strings::get("controls.modem.tab"))
+            .flags(flags(wanted || shot))
+            .begin(ui)
+        {
+            if wanted {
+                model.reveal_tab_reached();
+            }
+            if (!pending || wanted) && crate::ui::network_view::draw_modem(ui, frame.host) {
+                play(frame.host, UiSound::Confirm);
+            }
+        }
         // Lot BARCODE: the Datach's reader and the Barcode Battler II.
         if let Some(_item) = ui.tab_item(strings::get("controls.barcode")) {
             draw_barcode(ui, model, frame);

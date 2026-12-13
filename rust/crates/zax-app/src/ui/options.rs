@@ -53,11 +53,10 @@ pub enum OptionsTab {
     Interface,
     /// RetroAchievements (Rust-only): the account and the switches.
     Achievements,
-    /// Lot FNS-MODEM (Rust-only): the Famicom Network System's server and modem.
+    /// Lot FNS-MODEM (Rust-only): the Famicom Network System's server, an application of its
+    /// own (also standalone): a general page, then one per game it serves. The modem and the
+    /// network controller are accessories, in the Controls window.
     Network,
-    /// Lot FNS-MODEM (Rust-only): the emulated JRA-PAT centres of the server: the race
-    /// database, the virtual date, the subscribers' accounts.
-    JraPat,
 }
 
 /// A group of rows inside a tab.
@@ -425,19 +424,12 @@ const ACHIEVEMENTS: &[LayoutEntry] = &[
     LayoutEntry::Row(SettingId::AchievementsEncore),
 ];
 
-/// Lot FNS-MODEM: the switches of the Network tab; its texts are in its own panel
-/// (`network_view`).
-const NETWORK: &[LayoutEntry] = &[
-    LayoutEntry::Row(SettingId::NetServerEnabled),
-    LayoutEntry::Row(SettingId::NetServerConsoleCalls),
-];
-
 /// The window, tab by tab: every row and every group heading, in the order they are drawn.
 ///
 /// The nine tabs are a divergence from the six of SPEC-10 REQ-UI-202, decided by the owner and
 /// recorded in `docs/OPTIONS-LAYOUT.md`.
 // Q-107
-pub const LAYOUT: [(OptionsTab, &[LayoutEntry]); 11] = [
+pub const LAYOUT: [(OptionsTab, &[LayoutEntry]); 10] = [
     (OptionsTab::Display, DISPLAY),
     (OptionsTab::NesPicture, NES_PICTURE),
     (OptionsTab::Render3d, RENDER_3D),
@@ -453,8 +445,7 @@ pub const LAYOUT: [(OptionsTab, &[LayoutEntry]); 11] = [
     (OptionsTab::Emulation, EMULATION),
     (OptionsTab::Interface, INTERFACE),
     (OptionsTab::Achievements, ACHIEVEMENTS),
-    (OptionsTab::Network, NETWORK),
-    (OptionsTab::JraPat, &[]),
+    (OptionsTab::Network, &[]),
 ];
 
 /// One setting of a tab, with the bounds of its widget.
@@ -499,7 +490,7 @@ pub enum TabEntry {
 /// The settings the window leaves out although they are user settings: the last browsed folder
 /// and the window rectangle are state, and the menu music no longer exists (AMD-024
 /// REQ-PUB-005).
-pub const EXCLUDED: [SettingId; 42] = [
+pub const EXCLUDED: [SettingId; 48] = [
     SettingId::UiLastBrowseDir,
     // Lot HD-PACK: the HD pack in 3D is not drawn yet; its row comes with it.
     SettingId::VideoHdPack3d,
@@ -526,12 +517,18 @@ pub const EXCLUDED: [SettingId; 42] = [
     // Rust-only: the account of RetroAchievements, written by its sign-in only.
     SettingId::AchievementsUsername,
     SettingId::AchievementsToken,
-    // Lot FNS-MODEM: the Network tab's texts, in its own panel.
+    // Lot FNS-MODEM: the FNS server's tab is a panel of its own, with a page per game; the
+    // modem's settings are in the Controls window's accessories.
+    SettingId::NetServerEnabled,
+    SettingId::NetServerOnlyFns,
+    SettingId::NetServerRestrict,
+    SettingId::NetServerAllowed,
     SettingId::NetServerListen,
     SettingId::NetServerNumbers,
+    SettingId::NetServerConsoleCalls,
+    SettingId::NetSmcSite,
     SettingId::NetModemServer,
     SettingId::NetModemNumber,
-    // Lot FNS-MODEM: the JRA-PAT tab's texts, in its own panel.
     SettingId::NetJrapatDatabase,
     SettingId::NetJrapatStart,
     SettingId::NetJrapatSpeed,
@@ -973,7 +970,7 @@ pub const INCLUDED_PROFILE: [SettingId; 1] = [SettingId::EmuTvMode];
 pub const SILENT: [SettingId; 2] = [SettingId::EmuGameSpeed, SettingId::CameraFov];
 
 /// The tabs, in order.
-pub const TABS: [OptionsTab; 11] = [
+pub const TABS: [OptionsTab; 10] = [
     OptionsTab::Display,
     OptionsTab::NesPicture,
     OptionsTab::Render3d,
@@ -984,7 +981,6 @@ pub const TABS: [OptionsTab; 11] = [
     OptionsTab::Interface,
     OptionsTab::Achievements,
     OptionsTab::Network,
-    OptionsTab::JraPat,
 ];
 
 /// The title of `tab`, in the language in force.
@@ -1001,7 +997,6 @@ pub fn title_of(tab: OptionsTab) -> String {
         OptionsTab::Interface => keys::TAB_INTERFACE,
         OptionsTab::Achievements => keys::TAB_ACHIEVEMENTS,
         OptionsTab::Network => keys::TAB_NETWORK,
-        OptionsTab::JraPat => keys::TAB_JRAPAT,
     })
 }
 

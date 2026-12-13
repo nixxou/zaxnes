@@ -1015,6 +1015,12 @@ impl Reveal {
             _ => false,
         }
     }
+
+    /// Whether it is on the accessories' tab of the Famicom Network System's modem.
+    #[must_use]
+    pub const fn is_modem(&self) -> bool {
+        matches!(self.source, Source::Modem)
+    }
 }
 
 /// What the window remembers from one frame to the next.
@@ -1121,7 +1127,9 @@ impl ControlsModel {
             Source::Keyboard { .. } | Source::Pad { .. } | Source::LeftStick { .. } => {
                 ControlsSection::Pads
             }
-            Source::Accessory(_) | Source::Microphone { .. } => ControlsSection::Accessories,
+            Source::Accessory(_) | Source::Microphone { .. } | Source::Modem => {
+                ControlsSection::Accessories
+            }
         };
         // The way back goes to the Visualiser the line was clicked in.
         if matches!(
@@ -1164,7 +1172,7 @@ impl ControlsModel {
                 self.select_tab(PadTab::Type(*pad_type));
                 self.select_scope(PadScope::EveryPad);
             }
-            Source::HotkeyButton | Source::File | Source::Fixed(_) => {}
+            Source::HotkeyButton | Source::Modem | Source::File | Source::Fixed(_) => {}
         }
         self.from_assignments = true;
         // Only the pad keys and the accessories have a tab to choose.

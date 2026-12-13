@@ -163,10 +163,14 @@ fn the_enumeration_covers_the_tables_and_names_its_additions() {
             "network.jrapat.start",
             "network.modem.number",
             "network.modem.server",
+            "network.server.allowed",
             "network.server.console_calls",
             "network.server.enabled",
             "network.server.listen",
             "network.server.numbers",
+            "network.server.only_fns",
+            "network.server.restrict",
+            "network.smc.site",
             // AMD-049 REQ-SCN-075: a setting of Zaxnes's own (divergence D) — the original
             // always lights the backdrop with the almost-matt model, so it has no such key.
             "render.backdrop_lighting",

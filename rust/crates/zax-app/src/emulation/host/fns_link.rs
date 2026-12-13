@@ -67,10 +67,23 @@ fn parse_numbers(text: &str) -> std::collections::BTreeMap<String, String> {
 }
 
 impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
+    /// Whether the game loaded has the Famicom Network System's modem.
+    fn has_fns_game(&self) -> bool {
+        self.session
+            .as_ref()
+            .and_then(|session| session.core().zaxnes())
+            .is_some_and(zax_nes::NesCore::is_fns)
+    }
+
     fn wanted_server_config(&self) -> Option<ServerConfig> {
-        if !self.settings.get(SettingId::NetServerEnabled).as_bool() {
+        let on = |id| self.settings.get(id).as_bool();
+        if !on(SettingId::NetServerEnabled)
+            || (on(SettingId::NetServerOnlyFns) && !self.has_fns_game())
+        {
             return None;
         }
+        let text = |id| self.settings.get(id).as_text().trim().to_owned();
+        let site = text(SettingId::NetSmcSite);
         let listen = self
             .settings
             .get(SettingId::NetServerListen)
@@ -83,13 +96,18 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             } else {
                 listen
             },
+            allowed: if on(SettingId::NetServerRestrict) {
+                text(SettingId::NetServerAllowed)
+            } else {
+                "*".to_owned()
+            },
             numbers: parse_numbers(self.settings.get(SettingId::NetServerNumbers).as_text()),
             console_calls: self
                 .settings
                 .get(SettingId::NetServerConsoleCalls)
                 .as_bool(),
             fallback: None,
-            smc_site: None,
+            smc_site: (!site.is_empty()).then(|| site.into()),
             jrapat: self.wanted_jrapat_config(),
         })
     }
@@ -211,12 +229,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
     /// Lot FNS-MODEM: what the modem's call is doing, `None` when the game has no modem.
     #[must_use]
     pub fn fns_modem_state(&self) -> Option<String> {
-        let has_modem = self
-            .session
-            .as_ref()
-            .and_then(|session| session.core().zaxnes())
-            .is_some_and(zax_nes::NesCore::is_fns);
-        if !has_modem {
+        if !self.has_fns_game() {
             return None;
         }
         Some(match &self.fns.call {

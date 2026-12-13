@@ -526,8 +526,28 @@ pub fn detail(key: &str) -> String {
     format!("{DETAIL_PREFIX}{key}")
 }
 
-/// Lot FNS-MODEM: the Network tab.
-pub const NET_KEYPAD_HINT: &str = "network.keypad_hint";
+/// Lot FNS-MODEM: the FNS server's tab and the modem accessory.
+pub const NET_PAGE_GENERAL: &str = "network.page.general";
+/// Lot FNS-MODEM: the FNS server's tab and the modem accessory.
+pub const NET_SERVER_ALLOWED: &str = "network.server.allowed";
+/// Lot FNS-MODEM: the FNS server's tab and the modem accessory.
+pub const NET_SERVER_ALLOWED_HINT: &str = "network.server.allowed.hint";
+/// Lot FNS-MODEM: the FNS server's tab and the modem accessory.
+pub const NET_SERVER_EVERYONE: &str = "network.server.everyone";
+/// Lot FNS-MODEM: the FNS server's tab and the modem accessory.
+pub const NET_SERVER_WAITING: &str = "network.server.waiting";
+/// Lot FNS-MODEM: the FNS server's tab and the modem accessory.
+pub const NET_SMC_INTRO: &str = "network.smc.intro";
+/// Lot FNS-MODEM: the FNS server's tab and the modem accessory.
+pub const NET_SMC_SITE: &str = "network.smc.site";
+/// Lot FNS-MODEM: the FNS server's tab and the modem accessory.
+pub const NET_SMC_SITE_HINT: &str = "network.smc.site.hint";
+/// Lot FNS-MODEM: the FNS server's tab and the modem accessory.
+pub const NET_SMC_SITE_NOTE: &str = "network.smc.site.note";
+/// Lot FNS-MODEM: the FNS server's tab and the modem accessory.
+pub const NET_MODEM_INTRO: &str = "network.modem.intro";
+/// Lot FNS-MODEM: the FNS server's tab and the modem accessory.
+pub const NET_MODEM_NO_GAME: &str = "network.modem.no_game";
 /// Lot FNS-MODEM: the Network tab.
 pub const TAB_NETWORK: &str = "options.tab.network";
 /// Lot FNS-MODEM: the Network tab.
@@ -562,8 +582,6 @@ pub const NET_MODEM_CALLING: &str = "network.modem.calling";
 pub const NET_MODEM_WAITING: &str = "network.modem.waiting";
 /// Lot FNS-MODEM: the Network tab.
 pub const NET_MODEM_CONNECTED: &str = "network.modem.connected";
-/// Lot FNS-MODEM: the JRA-PAT tab.
-pub const TAB_JRAPAT: &str = "options.tab.jrapat";
 /// Lot FNS-MODEM: the JRA-PAT tab.
 pub const JP_INTRO: &str = "jrapat.intro";
 /// Lot FNS-MODEM: the JRA-PAT tab.
@@ -1108,8 +1126,17 @@ pub const PUBLISHED: &[&str] = &[
     HANDHELD_HOLD_FOR_SETTINGS,
     HANDHELD_HINT_HACKS,
     TAB_NETWORK,
-    NET_KEYPAD_HINT,
-    TAB_JRAPAT,
+    NET_PAGE_GENERAL,
+    NET_SERVER_ALLOWED,
+    NET_SERVER_ALLOWED_HINT,
+    NET_SERVER_EVERYONE,
+    NET_SERVER_WAITING,
+    NET_SMC_INTRO,
+    NET_SMC_SITE,
+    NET_SMC_SITE_HINT,
+    NET_SMC_SITE_NOTE,
+    NET_MODEM_INTRO,
+    NET_MODEM_NO_GAME,
     JP_INTRO,
     JP_DATABASE,
     JP_DATABASE_NONE,

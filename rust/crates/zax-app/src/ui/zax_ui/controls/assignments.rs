@@ -1239,6 +1239,11 @@ fn source_text(source: &Source) -> String {
             section(ControlsSection::Accessories),
             strings::get(&format!("assign.slot.{}", slot.key()))
         ),
+        Source::Modem => format!(
+            "{} > {}",
+            section(ControlsSection::Accessories),
+            strings::get(crate::ui::keys::NET_MODEM_HEADING)
+        ),
         Source::Microphone { column } => {
             let place = format!(
                 "{} > {}",
@@ -2184,6 +2189,13 @@ pub(crate) fn draw_console(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
                 .flags(flags)
                 .begin(ui)
             {
+                // Lot FNS-MODEM: the network controller goes with the adapter's modem, an
+                // accessory with no control: its state, and a way to its page.
+                if *group == assignment_view::ConsoleGroup::Accessory(ZapperSlot::ButtonBoxes)
+                    && game.button_box == Some(ButtonBox::NetworkController)
+                {
+                    clicked = clicked.take().or(draw_modem_line(ui, frame.host));
+                }
                 // The device drawn, each of its parts with the real controls on it.
                 let picture = view
                     .pictures
@@ -2252,6 +2264,29 @@ pub(crate) fn draw_console(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
     if let Some(source) = clicked {
         model.reveal(source);
     }
+}
+
+/// Lot FNS-MODEM: the modem's line of the network controller's tab: what its call does, the
+/// server it dials, and a button to its page of the accessories.
+fn draw_modem_line(ui: &Ui, host: &crate::application::AppHost) -> Option<Source> {
+    use zax_settings::catalogue::SettingId;
+    let state = host
+        .fns_modem_state()
+        .unwrap_or_else(|| strings::get(crate::ui::keys::NET_MODEM_NO_GAME));
+    let server = host.settings().get(SettingId::NetModemServer).as_text().trim().to_owned();
+    let server = if server.is_empty() {
+        strings::get("controls.modem.own_server")
+    } else {
+        server
+    };
+    ui.text(strings::format(
+        &strings::get("controls.modem.line"),
+        &[&state, &server],
+    ));
+    ui.same_line();
+    let open = ui.small_button(strings::get("controls.modem.open"));
+    ui.spacing();
+    open.then_some(Source::Modem)
 }
 
 // ------------------------------------------------------------------ the gallery

@@ -81,10 +81,11 @@ const DESKTOP_PLAN: [(&str, Screen); 26] = [
     ("interrupteurs-cartouche", Screen::CartridgeSwitches),
 ];
 
-/// The Network and JRA-PAT tabs alone (lot FNS-MODEM): `ZAXNES_SHOTS_PLAN=network`.
-const NETWORK_PLAN: [(&str, Screen); 6] = [
-    ("options-reseau", Screen::Tab(OptionsTab::Network)),
-    ("options-jrapat", Screen::Tab(OptionsTab::JraPat)),
+/// The FNS server's tab and the modem's places in the Controls window alone (lot FNS-MODEM):
+/// `ZAXNES_SHOTS_PLAN=network`. `ZAXNES_SHOTS_SERVER` (`jrapat`, `smc`) picks the server's
+/// page, `ZAXNES_SHOTS_ACCESSORY=modem` the accessory.
+const NETWORK_PLAN: [(&str, Screen); 5] = [
+    ("options-serveur", Screen::Tab(OptionsTab::Network)),
     ("visualiser-console", Screen::Controls(ControlsSection::Console)),
     ("visualiser-appareils", Screen::Controls(ControlsSection::Assignments)),
     ("controles-ce-jeu", Screen::Controls(ControlsSection::Game)),

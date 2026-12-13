@@ -173,6 +173,9 @@ pub enum Source {
         /// The column of the pads; none for the keyboard.
         column: Option<Column>,
     },
+    /// Lot FNS-MODEM: the Famicom Network System's modem, an accessory with no control: its
+    /// page of the accessories.
+    Modem,
     /// The left stick that plays the d-pad: the option of a pad type, for every pad of it.
     LeftStick {
         /// The type.

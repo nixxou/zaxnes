@@ -125,7 +125,7 @@ use Simple::{Group, Heading, Row};
 
 /// The pages between Essentials and Controllers (owner request, 2026-11-28; see
 /// `docs/OPTIONS-REORG.md`).
-const PAGES: [Page; 11] = [
+const PAGES: [Page; 10] = [
     Page {
         key: "display",
         tab: OptionsTab::Display,
@@ -359,12 +359,6 @@ const PAGES: [Page; 11] = [
     Page {
         key: "network",
         tab: OptionsTab::Network,
-        title: None,
-        entries: &[s(Simple::All)],
-    },
-    Page {
-        key: "jrapat",
-        tab: OptionsTab::JraPat,
         title: None,
         entries: &[s(Simple::All)],
     },

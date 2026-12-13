@@ -3472,8 +3472,18 @@ fn achievements(out: &mut Vec<SettingDescriptor>) {
     for (id, default, label) in [
         (
             SettingId::NetServerEnabled,
-            false,
+            true,
             "Run the Famicom Network System server",
+        ),
+        (
+            SettingId::NetServerOnlyFns,
+            true,
+            "Only while a game using the modem is loaded",
+        ),
+        (
+            SettingId::NetServerRestrict,
+            true,
+            "Take calls from the allowed addresses only",
         ),
         (
             SettingId::NetServerConsoleCalls,
@@ -3497,6 +3507,8 @@ fn achievements(out: &mut Vec<SettingDescriptor>) {
     for (id, default) in [
         (SettingId::NetServerListen, "127.0.0.1:7451"),
         (SettingId::NetServerNumbers, "0000=echo; *=smc"),
+        (SettingId::NetServerAllowed, "local"),
+        (SettingId::NetSmcSite, ""),
         (SettingId::NetModemServer, ""),
         (SettingId::NetModemNumber, "1234"),
         (SettingId::NetJrapatDatabase, ""),

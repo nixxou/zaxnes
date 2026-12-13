@@ -372,12 +372,14 @@ fn draw_game(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
     ui.separator();
     draw_game_four_players(ui, &view, frame);
     draw_game_rob(ui, frame);
-    // Lot FNS-MODEM: a Famicom Network System cartridge's modem, where it dials.
-    if frame.host.fns_modem_state().is_some() {
+    // Lot FNS-MODEM: a Famicom Network System cartridge's modem: its call, and its page of
+    // the accessories.
+    if let Some(state) = frame.host.fns_modem_state() {
         ui.separator();
-        ui.text(strings::get(crate::ui::keys::NET_MODEM_HEADING));
-        if crate::ui::network_view::draw_modem(ui, frame.host) {
-            play(frame.host, UiSound::Confirm);
+        ui.text(state);
+        ui.same_line();
+        if ui.small_button(strings::get("controls.modem.open")) {
+            model.reveal(crate::ui::assignment_view::Source::Modem);
         }
     }
 

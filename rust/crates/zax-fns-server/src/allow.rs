@@ -2,9 +2,9 @@
 //!
 //! The list is words separated by commas, semicolons or spaces:
 //!
-//! - `local`: this machine only (127.0.0.0/8 and ::1), the default;
-//! - `lan`: `local` and the private networks (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16,
-//!   169.254.0.0/16, fc00::/7, fe80::/10);
+//! - `local`: this machine only (`127.0.0.0/8` and `::1`), the default;
+//! - `lan`: `local` and the private networks (`10.0.0.0/8`, `172.16.0.0/12`,
+//!   `192.168.0.0/16`, `169.254.0.0/16`, `fc00::/7`, `fe80::/10`);
 //! - `*`: everyone;
 //! - an address (`203.0.113.7`, `2001:db8::1`) or a range (`203.0.113.0/24`, `2001:db8::/32`).
 //!

@@ -6,7 +6,7 @@ modem opens a TCP connection to a server, which answers the number the cartridge
 
 The server comes two ways:
 
-- **inside Zaxnes**: Options, *Network* tab, "Run the Famicom Network System server";
+- **inside Zaxnes**: Options, *FNS server* tab;
 - **alone**: the `zaxnes-fns-server` program, for a machine online that other people's Zaxnes
   dial. It needs neither Zaxnes nor a ROM.
 
@@ -50,18 +50,31 @@ and an allowed list that takes them in (`lan`, `*`, or their ranges).
 
 ## In Zaxnes
 
-*Network* tab of the options:
+The server has its own tab in the options, *FNS server*, as it is an application of its own
+(the standalone program runs the same). Its *General* page:
 
-- **Server**: on or off; *Listen on* `127.0.0.1:7451` (this machine only) or `0.0.0.0:7451`
-  (other machines too); *Numbers* `number=service` separated by `;`; whether consoles may call
-  each other.
-- **Modem**: *Server to dial*. Empty means this Zaxnes's own server. Otherwise
-  `address:port`; the port defaults to 7451. *This console's number* is the one another
-  console dials to reach this one, when the cartridge waits for a call.
+- **Run the Famicom Network System server** (on by default), **Only while a game using the
+  modem is loaded** (on by default: nothing listens otherwise);
+- **Take calls from the allowed addresses only** (on by default) and the **Allowed addresses**,
+  `local` by default (see *Who may call*);
+- *Listen on* `127.0.0.1:7451` (this machine only) or `0.0.0.0:7451` (other machines too);
+  *Numbers* `number=service` separated by `;`; whether consoles may call each other.
 
-The Famicom Network Controller's keypad is on the computer's keyboard: the digit keys, keypad `*`
-and `/` for `*` and `#`, the full stop, Backspace for `C`, End for 通信終了 (end of
-communication).
+Then a page per game it serves: *JRA-PAT* (race database, virtual date, accounts: see
+`JRAPAT-DATA.md`) and *Super Mario Club* (a content folder instead of the built-in one).
+
+The modem and the network controller are accessories, in the Controls window:
+
+- *Accessories*, *FNS modem* tab: the *Server to dial* (empty means this Zaxnes's own server;
+  otherwise `address:port`, the port defaulting to 7451), *This console's number* (the one
+  another console dials to reach this one, when the cartridge waits for a call), and the
+  call's state.
+- *Accessories*, *Other controllers*, *Network Controller*: the keys of the HVC-051's keypad.
+  By default the digit keys, keypad `*` and `/` for `*` and `#`, the full stop, Backspace for
+  `C`, End for 通信終了 (end of communication). Its cross, Select, Start, B and A are the first
+  pad's.
+- *Visualise*, *Console side*: the network controller drawn with what drives each key, the
+  modem's state and a way to its tab.
 
 The adapter's kanji ROM (`LH5323M1`, 256 KiB) goes in `systems/fns/bios/LH5323M1.bin`; without
 it the cartridges' kanji are blank.
