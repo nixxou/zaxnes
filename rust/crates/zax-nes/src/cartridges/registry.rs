@@ -2345,6 +2345,11 @@ pub(crate) fn board_memory_sizes(mapper: i32, header: &InesHeader) -> BoardMemor
         // This is mappers 47 and 37's arm above for a different reason: not a register in the way,
         // but a window the board drives from ROM (MF-UNL-8 step 3).
         #[cfg(feature = "board-cony")]
+        // Lot 10j audit: 83.2 carries 32 KiB of PRG-NVRAM (`mapper083_264.cpp`, Dragon Ball Party).
+        83 if header.is_nes20 && header.submapper == 2 => BoardMemorySizes {
+            prg_ram: Some(0x8000),
+            ..BoardMemorySizes::default()
+        },
         83 | 264 => BoardMemorySizes {
             prg_ram: Some(0),
             ..BoardMemorySizes::default()

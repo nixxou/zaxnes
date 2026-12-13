@@ -20,6 +20,10 @@ enum ConyVariant {
     /// **83.1**, the **NC-24/82-07-17J** PCB, "Large CHR single-game variant, 512 KiB of CHR-ROM
     /// maximum": *World Heroes 2'*, *Super Blaster VII Turbo 28*.
     LargeChr,
+    /// **83.2**, "Large CHR 1 MiB with 32 KiB PRG-NVRAM": *七龍珠 家庭 - Dragon Ball Party*
+    /// (lot 10j audit, NintendulatorNRS `mapper083_264.cpp`): the PRG base's high nibble is CHR
+    /// A21..A18 and its top two bits the 8 KiB page of the RAM `$6000-$7FFF` always shows.
+    Ram32,
     /// **83.3**, the **N-C44/82-08-24J** PCB, "4-in-1 128 KiB PRG+128 KiB+no PRG-RAM multicart
     /// variant": *1994 超強 20合1*.
     Multi4,
@@ -39,6 +43,7 @@ impl ConyVariant {
         match if is_nes20 { submapper } else { 0 } {
             0 => Some(Self::Single),
             1 => Some(Self::LargeChr),
+            2 => Some(Self::Ram32),
             3 => Some(Self::Multi4),
             _ => None,
         }
@@ -68,7 +73,7 @@ impl ConyVariant {
     /// 83.3 and 264" true without a second test.
     const fn inner_prg_mask(self) -> i32 {
         match self {
-            Self::Single | Self::LargeChr => 0x1F,
+            Self::Single | Self::LargeChr | Self::Ram32 => 0x1F,
             Self::Multi4 | Self::Yoko => 0x0F,
         }
     }
@@ -97,16 +102,13 @@ impl ConyVariant {
 /// | `$8310`-`$8317` | `$8318` | eight 1 KiB CHR banks, `CCCC CCCC` |
 /// | `$8318` | `$8318` | the IRQ clock source |
 ///
-/// # The one PCB this build refuses, and why
+/// # Submapper 2
 ///
-/// **Submapper 2**, the N-C88-1603/83-08-19J "4-in-1 256 KiB PRG+256 KiB CHR+32 KiB PRG-NVRAM
-/// multicart variant" of *Dragon Ball Party*. It is the only one of the five whose `$6000`-`$7FFF`
-/// window is **PRG-NVRAM** rather than PRG-ROM — "the circuit board hardware around the ASIC
-/// forces CPU $6000-$7FFF to PRG-RAM instead" — with its bank in the PRG base register's top two
-/// bits, which is [`Mapper::prg_ram_window`]: a method [`super::IrqBoard`] does not forward, so a
-/// board needing it would add a body to a `Board` dispatch for a 4-in-1 multicart that carries no
-/// original title. It is refused at load with REQ-CORE-011's message, on MF-UNL-6's Q-157
-/// precedent, and **Q-167** records it.
+/// The N-C88-1603/83-08-19J of *Dragon Ball Party* (nes20db: 1 MiB PRG, 1 MiB CHR, 32 KiB
+/// PRG-NVRAM), refused until the lot 10j audit (Q-167). Its `$6000`-`$7FFF` is PRG-NVRAM, the
+/// page the PRG base's top two bits; the board serves it from [`Mapper::try_read_prg`] and
+/// [`Mapper::write_register`], which [`super::IrqBoard`] forwards, rather than from
+/// [`Mapper::prg_ram_window`], which it does not.
 ///
 /// # Where the board sits
 ///
@@ -248,6 +250,8 @@ impl Cony {
     fn outer_chr(&self) -> i32 {
         match self.variant {
             ConyVariant::Multi4 => i32::from(self.prg_base >> 6) << 8,
+            // `mapper083_264.cpp` case 2: `reg[0] << 4 & ~0xFF`.
+            ConyVariant::Ram32 => (i32::from(self.prg_base) << 4) & !0xFF,
             _ => 0,
         }
     }
@@ -280,6 +284,11 @@ impl Cony {
             _ if slot == 3 => (base & !mask) | mask,
             _ => (base & !mask) | (i32::from(self.prg[slot]) & mask),
         }
+    }
+
+    /// 83.2: the offset in its 32 KiB PRG-RAM of a `$6000-$7FFF` address, page `prg_base >> 6`.
+    fn ram_offset(&self, address: u16) -> usize {
+        usize::from(self.prg_base >> 6) * 0x2000 + usize::from(address - 0x6000)
     }
 
     /// The 8 KiB bank `$6000`-`$7FFF` shows when `$8100` bit 5 maps PRG-ROM there.
@@ -427,10 +436,9 @@ impl Mapper for Cony {
         self.irq_pending
     }
 
-    /// `$6000`-`$7FFF` is **PRG-ROM or open bus** on all four of this build's variants, never RAM:
-    /// the page's *Banks* section gives the window "into 32 KiB PRG-NVRAM (Mapper 83.2)/into
-    /// PRG-ROM (all others)", and 83.2 is refused. So `registry::board_memory_sizes` gives both
-    /// numbers `prg_ram: Some(0)` and [`Cony::try_read_prg`] answers the window itself.
+    /// `$6000`-`$7FFF` is PRG-ROM or open bus on four of the five variants and PRG-NVRAM on 83.2
+    /// (the page's *Banks* section); [`Cony::try_read_prg`] answers the window itself in every case,
+    /// 83.2's RAM through its own page offset.
     fn prg_ram_enabled(&self) -> bool {
         false
     }
@@ -449,6 +457,10 @@ impl Mapper for Cony {
         }
 
         if (0x6000..=0x7FFF).contains(&address) {
+            // 83.2: `SetPRG_RAM8(0x6, reg[0] >> 6)` whatever the mode.
+            if self.variant == ConyVariant::Ram32 {
+                return memory.prg_ram().get(self.ram_offset(address)).copied();
+            }
             if self.mode & Self::MODE_PRG_AT_6000 == 0 {
                 return None;
             }
@@ -482,6 +494,24 @@ impl Mapper for Cony {
         }
 
         None
+    }
+
+    /// 83.2's PRG-NVRAM: the bus would hand a `$6000-$7FFF` write to its own PRG-RAM path,
+    /// which a board answering `prg_ram_enabled` false never takes, so the page is written here.
+    fn intercept_cpu_write(
+        &mut self,
+        memory: &mut CartridgeMemory,
+        address: u16,
+        value: u8,
+    ) -> bool {
+        if self.variant != ConyVariant::Ram32 || !(0x6000..=0x7FFF).contains(&address) {
+            return false;
+        }
+        let offset = self.ram_offset(address);
+        if let Some(byte) = memory.prg_ram_mut().get_mut(offset) {
+            *byte = value;
+        }
+        true
     }
 
     /// Every register of the board. The write decode is the ASIC's, so mapper 264's addresses go

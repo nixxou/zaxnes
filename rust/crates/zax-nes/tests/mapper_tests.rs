@@ -14298,26 +14298,22 @@ fn q_166_cony_reads_its_solder_pad_at_5000_and_its_four_scratch_bytes_at_5100() 
     }
 }
 
-/// Submapper 2, the **N-C88-1603/83-08-19J** 4-in-1 of *Dragon Ball Party*: the one PCB of the five
-/// whose `$6000`-`$7FFF` is 32 KiB of **PRG-NVRAM** rather than PRG-ROM, with its bank in the PRG
-/// base register's top two bits and the `6` bit of the mode register overridden -- "the circuit
-/// board hardware around the ASIC forces CPU $6000-$7FFF to PRG-RAM instead".
-///
-/// That window is [`Mapper::prg_ram_window`], a method `IrqBoard` does not forward, so the PCB
-/// would add a body to a `Board` dispatch for a multicart that carries no original title. It is
-/// refused at load with REQ-CORE-011's message; **Q-167** has the argument and MF-UNL-6's Q-157 is
-/// the precedent.
+/// Submapper 2, the **N-C88-1603/83-08-19J** of *Dragon Ball Party*: `$6000`-`$7FFF` is 32 KiB
+/// of **PRG-NVRAM**, its page in the PRG base register's top two bits (NintendulatorNRS
+/// `mapper083_264.cpp`). Refused until the lot 10j audit (Q-167); the real dump now plays.
 #[cfg(feature = "board-cony")]
 #[test]
-fn req_core_011_mapper_83_submapper_2_wants_prg_nvram_at_6000_and_is_refused() {
-    let mut core = NesCore::new();
-    let load = core.load_rom(
-        &MapperRom::new(83).submapper(2).prg(32).chr(256).image(),
-        "DragonBallParty.nes",
-    );
-    assert!(!load.success);
-    assert!(load.error.unwrap().contains("83"));
-    assert!(!core.is_running());
+fn req_core_011_mapper_83_submapper_2_pages_32_kib_of_prg_nvram_at_6000() {
+    let mut core = MapperRom::new(83).submapper(2).prg(32).chr(256).load();
+    assert_eq!(32 * 1024, core.cartridge().unwrap().memory().prg_ram().len());
+    for page in 0..4u8 {
+        core.write_memory(0x8000, page << 6);
+        core.write_memory(0x6000, 0x10 + page);
+    }
+    for page in 0..4u8 {
+        core.write_memory(0x8000, page << 6);
+        assert_eq!(0x10 + page, core.read_memory(0x6000), "page {page}");
+    }
 
     // The other three submappers of mapper 83, and mapper 264, all load.
     for submapper in [0u8, 1, 3] {
