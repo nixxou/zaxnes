@@ -41,7 +41,7 @@ fn mapper_45_reads_its_solder_pad() {
 #[test]
 fn mapper_45_floats_the_rom_on_its_menu_line() {
     let image = mapper_45();
-    let mut read = |word: u32| {
+    let read = |word: u32| {
         let mut core = with_switches(&image, word);
         core.write_memory(0x6000, 0x00);
         core.write_memory(0x6000, 0x80);
@@ -122,7 +122,7 @@ fn mapper_370_reads_its_switch_in_d7() {
 #[test]
 fn mapper_401_floats_the_rom_on_switch_one() {
     let image = nes2_image_of(401, 0);
-    let mut read = |word: u32| {
+    let read = |word: u32| {
         let mut core = with_switches(&image, word);
         enable_ram(&mut core);
         core.write_memory(0x6000, 0x00);
@@ -164,8 +164,8 @@ fn mapper_360_banks_by_its_switches() {
     assert_eq!(plain.read_memory(0x8000), 0x4C, "unlisted: 32 KiB bank 0");
 }
 
-/// `mapper227.cpp` `readPad`: with A10 latched, the ROM is read at the address ORed with the
-/// switches.
+/// `mapper227.cpp` `readPad`: with A10 latched, the ROM is read at the address with the switches
+/// set in it.
 #[test]
 fn mapper_227_ors_its_switches_into_the_address() {
     let mut image = image_of(227);
@@ -223,7 +223,7 @@ fn mapper_200_reads_the_high_byte_at_f008() {
     assert_eq!(core.read_memory(0x8000), 0x12);
 }
 
-/// `mapper288.cpp` `readDIP`: with A5 latched, the ROM at the address ORed with the switches.
+/// `mapper288.cpp` `readDIP`: with A5 latched, the ROM at the address with the switches set in it.
 #[test]
 fn mapper_288_ors_its_switches_into_the_address() {
     let mut image = nes2_image_of(288, 0);
