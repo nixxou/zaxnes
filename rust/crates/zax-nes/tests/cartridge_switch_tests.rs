@@ -381,3 +381,17 @@ fn mapper_438_floats_the_rom_with_a7_and_its_switch() {
     assert_eq!(read(&mut with_switches(&image, 0)), rom);
     assert_ne!(read(&mut with_switches(&image, 1)), rom, "open bus");
 }
+
+/// `mapper287.cpp` `sync`: with the pad closed and the latched D2 set, `$8000-$FFFF` floats on
+/// an image under 1 MiB; an unlisted game reads the ROM as before.
+#[test]
+fn mapper_287_floats_the_rom_with_its_pad_closed() {
+    let image = nes2_image_of(287, 0);
+    let read = |core: &mut NesCore| {
+        core.write_memory(0x6004, 0x00);
+        core.read_memory(0x8000)
+    };
+    let rom = read(&mut machine_with(&image, "Plain.nes"));
+    assert_eq!(read(&mut with_switches(&image, 0)), rom);
+    assert_ne!(read(&mut with_switches(&image, 1)), rom, "open bus");
+}
