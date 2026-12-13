@@ -139,8 +139,10 @@ fn registration(centre: &Centre, book: &mut Book, line: &str, request: &str) -> 
 /// The day's betting guidelines (投票要項), `02`: 114 digits, then one 580-digit course slot.
 ///
 /// 0-9 the time `yymmddhhmm`; 10-69 four 15-digit records (not known; `01`, `00`, `01`, `00`
-/// pass the check); yen on 8 digits: 82-89 the bank deposit, 90-97 bought today, 98-105 paid
-/// back today (shown, but the payout line also reads digits past 105: not mapped).
+/// pass the check); 70-72 the betting calls left today; 76-81 the bet limit left today in
+/// hundreds of yen; yen on 8 digits: 82-89
+/// the bank deposit, 90-97 bought today, 98-105 paid back today, 106-113 added to the payout
+/// line (`$8665` sums the two; 0 here).
 ///
 /// The slot: 0 its number (1-3), 1-2 course, 3-4 year, 5 meeting, 6 day, 7-30 the bet types on
 /// sale per race (two digits: 1 win, 2 place, 4 bracket, 8 quinella), then one 38-digit record
@@ -154,6 +156,17 @@ fn guidelines(centre: &Centre, account: &Account) -> String {
     for (k, lead) in ["01", "00", "01", "00"].into_iter().enumerate() {
         put(&mut body, 10 + 15 * k, lead);
     }
+    // The bet limit left today, in hundreds of yen (`$85CF` prints it from `$6B58`).
+    let left = account.limit.saturating_sub(staked);
+    put(&mut body, 76, &number(left / 100, 6));
+    // The betting calls left today (`$864A` prints them from `$6B52` on the receipt and the
+    // inquiry). The JRA's own daily cap is not known: this one allows 99, less the day's
+    // receipts.
+    put(
+        &mut body,
+        70,
+        &number(BET_CALLS.saturating_sub(account.receipts_on(&today)), 3),
+    );
     for (k, value) in [account.balance, staked, account.paid_on(&today)]
         .into_iter()
         .enumerate()
@@ -240,8 +253,8 @@ fn wanted(digits: &str) -> Option<Wanted> {
 }
 
 /// Bets (`21`): 24 digits, the count, then 16 digits per bet. Accepted when every race still
-/// sells, every horse runs, and the account can pay. The reply's body: 6-11 the bet limit
-/// left and 34-39 the yen bought (hundreds), 12-15 the receipt number, 16-19 the time, 32-33
+/// sells, every horse runs, and the account can pay. The reply's body: 0-2 the betting calls
+/// left today, 6-11 the bet limit left and 34-39 the yen bought (hundreds), 12-15 the receipt number, 16-19 the time, 32-33
 /// the count (the cartridge checks it).
 fn bets(centre: &Centre, account: &mut Account, request: &str) -> String {
     let now = centre.clock.now();
@@ -285,6 +298,8 @@ fn bets(centre: &Centre, account: &mut Account, request: &str) -> String {
     }
     let mut body = "0".repeat(806);
     let left = account.limit.saturating_sub(account.staked_on(&today));
+    let calls = BET_CALLS.saturating_sub(account.receipts_on(&today));
+    put(&mut body, 0, &number(calls, 3));
     put(&mut body, 6, &number(left / 100, 6));
     put(&mut body, 12, &number(u64::from(receipt), 4));
     put(&mut body, 16, &now.hhmm());
@@ -292,6 +307,9 @@ fn bets(centre: &Centre, account: &mut Account, request: &str) -> String {
     put(&mut body, 34, &number(total / 100, 6));
     reply("22", "0000", &body)
 }
+
+/// The betting calls a subscriber may make in a day (not known; see `guidelines`).
+const BET_CALLS: u64 = 99;
 
 /// The result code of a refused bet. Not mapped yet: any code other than `0000` makes the
 /// cartridge show a centre message instead of the receipt.

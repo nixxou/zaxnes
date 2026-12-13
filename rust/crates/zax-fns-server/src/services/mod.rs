@@ -70,7 +70,7 @@ pub const fn for_cartridge(prg_crc: u32) -> Option<&'static str> {
     match prg_crc {
         // JRA-PAT rev 6, and its English translation built as a ROM (the hack pack leaves the
         // original's PRG as it is).
-        0xE4F4_FAFA | 0xF611_74A7 => Some("jrapat"),
+        0xE4F4_FAFA | 0x8D41_3E72 => Some("jrapat"),
         _ => None,
     }
 }

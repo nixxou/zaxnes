@@ -72,6 +72,20 @@ impl Account {
             .sum()
     }
 
+    /// The betting calls of `date`: its distinct receipts.
+    #[must_use]
+    pub fn receipts_on(&self, date: &str) -> u64 {
+        let mut receipts: Vec<u16> = self
+            .bets
+            .iter()
+            .filter(|b| b.date == date)
+            .map(|b| b.receipt)
+            .collect();
+        receipts.sort_unstable();
+        receipts.dedup();
+        receipts.len() as u64
+    }
+
     /// Yen paid back for the bets of `date`.
     #[must_use]
     pub fn paid_on(&self, date: &str) -> u64 {
