@@ -33,6 +33,7 @@
 //! | Mega Man (USA), and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; Rockman (Japan) and the conversions by its signatures; the European build's pack, PAL, and the same as NTSC; "Invincible" a component of its own, with or without the advanced mode (`mm1wide`, `tools/build.py --pack`) |
 //! | Faxanadu (USA), (Europe) and (Japan) | testing aids only (the margin decoder alone widens the game) | a hack pack (`crate::hack_pack`) of three components: "Invincible" (the routine taking the HP returns at once), the level select (a new game starts at the temple the buttons held at START pick, with a rank and an outfit made for that town) and "Infinite money" (the shops always find gold enough, the purse full); their code in the zone fantôme, the ROM keeping its size; (USA) Rev 1 and the translations by the (USA) pack's signatures, the European and Japanese builds' own packs, the European one PAL with an NTSC twin (`faxanaduwide`, `tools/build_pack.py`) |
 //! | JRA-PAT (Japan) | English translation (Famicom Network System) | a hack pack (`crate::hack_pack`) of one component, "English translation" (on by default): the PRG-ROM bytes the translation changes, checked and applied by the core, taken off when the option is off; no code; the cartridge packaged with the kanji ROM by its signatures (`jrapaten`, `tools/build.py --pack`) |
+//! | Super Mario Club (Japan) | English translation (Famicom Network System) | a hack pack of one component, "English translation" (on by default): the PRG-ROM bytes the translation changes, the kanji ROM's button glyphs written as text; no code; the cartridge packaged with the kanji ROM by its signatures (`smcen`, `tools/build.py --pack`) |
 
 /// One built-in patch.
 #[derive(Debug, Clone, Copy)]
@@ -244,7 +245,7 @@ pub const ROCKMAN6_JAPAN: &str = "Rockman 6 (Japan) widescreen";
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 69] = [
+const CATALOGUE: [BuiltinPatch; 70] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -1816,6 +1817,27 @@ const CATALOGUE: [BuiltinPatch; 69] = [
         zone_data: false,
         idle_loop: None,
     },
+    BuiltinPatch {
+        name: SMC_ENGLISH,
+        game: "Super Mario Club",
+        rom_name: "Super Mario Club (Japan)",
+        source_crc: 0x28AF_8896,
+        // A hack pack of one component, the English translation (`smcen`, `tools/build.py
+        // --pack`): its hooks are the PRG-ROM bytes the translation changes (text blocks
+        // rewritten or moved to free space, their calls re-pointed, the kanji ROM's button
+        // glyphs written as text). No code. Its signatures take the cartridge packaged with
+        // the kanji ROM (Famicom Network System), whose data CRC is another.
+        bps: &[],
+        pack_file: "supermarioclub-japan-english.zxpk",
+        options: JRAPAT_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: false,
+        zone_data: false,
+        idle_loop: None,
+    },
 ];
 
 /// The options of the Kirby's Adventure pack.
@@ -1935,7 +1957,11 @@ const FAXANADU_OPTIONS: &[HackOption] = &[
 /// Name of the JRA-PAT (Japan) English translation pack.
 pub const JRAPAT_ENGLISH: &str = "JRA-PAT (Japan) English translation";
 
-/// The option of the JRA-PAT pack: the translation itself (an aid's bit, read by no code).
+/// Name of the Super Mario Club (Japan) English translation pack.
+pub const SMC_ENGLISH: &str = "Super Mario Club (Japan) English translation";
+
+/// The option of the JRA-PAT pack, and of Super Mario Club's: the translation itself (an aid's
+/// bit, read by no code).
 const JRAPAT_OPTIONS: &[HackOption] = &[HackOption {
     key: "english",
     label: "English translation",

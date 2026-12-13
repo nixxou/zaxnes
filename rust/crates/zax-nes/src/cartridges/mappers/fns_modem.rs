@@ -148,6 +148,10 @@ pub struct FnsModem {
     rx_block: Vec<u8>,
     /// Bytes of the line seen since the connection, for the "COM" search.
     com_seen: Vec<u8>,
+    /// Whether the number being dialled waits for the second dial tone (`W`): a call through
+    /// the DDX-TP packet network, whose PAD announces the connection with "COM" (X.28), so
+    /// CPU2 searches for it whatever `$85` says. Not saved: a state loaded mid-call drops it.
+    via_pad: bool,
     /// Cycles to the next byte time.
     pace: u32,
     /// Byte times since the last received byte (the `$8E` flush).
@@ -195,6 +199,7 @@ impl FnsModem {
             rx_queue: VecDeque::new(),
             rx_block: Vec::new(),
             com_seen: Vec::new(),
+            via_pad: false,
             pace: 0,
             rx_idle: 0,
             requests: Vec::new(),
@@ -585,6 +590,7 @@ impl FnsModem {
                 _ => {}
             }
         }
+        self.via_pad = data.contains(&b'W');
         self.call = Call::Dialing;
         self.wait = DIAL_WAIT;
         self.port_4127 &= !0x10;
@@ -629,7 +635,12 @@ impl FnsModem {
     pub fn line_event(&mut self, event: LineEvent) {
         match (event, self.call) {
             (LineEvent::Connected, Call::Dialing) => {
-                if self.config[1] & 0x80 == 0 {
+                // Lot SMC-LIVE: Super Mario Club dials `B1 63W0607814413%g%` (DDX-TP through
+                // 163, then the second dial tone) and searches for "COM" on real hardware
+                // (SMC-Server's traces) though it never clears `$85` bit 7; JRA-PAT dials its
+                // centre directly and sends at once. The rule (a `W` in the number) is inferred
+                // from those two cartridges, not read from CPU2's code.
+                if self.config[1] & 0x80 == 0 || self.via_pad {
                     self.call = Call::WaitCom;
                     self.wait = COM_WAIT;
                     self.com_seen.clear();

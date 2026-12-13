@@ -190,11 +190,60 @@ fn draw_general(ui: &Ui, host: &mut AppHost) -> bool {
     changed
 }
 
-/// Super Mario Club: the folder its content may come from instead of the built-in one.
+/// Super Mario Club: its pages (built in, or live from nintendo.com) and the folder its
+/// content may come from instead of the built-in one.
 fn draw_smc(ui: &Ui, host: &mut AppHost) -> bool {
     ui.text_wrapped(strings::get(keys::NET_SMC_INTRO));
     ui.spacing();
     let mut changed = service_number(ui, host, SettingId::NetSmcNumber);
+    // Lot SMC-LIVE: the pages it serves.
+    ui.text(strings::get(keys::NET_SMC_PAGES));
+    let live = host.settings().get(SettingId::NetSmcLive).as_bool();
+    for (value, key) in [(false, keys::NET_SMC_OFFLINE), (true, keys::NET_SMC_LIVE)] {
+        if ui.radio_button_bool(strings::get(key), live == value) && live != value {
+            host.update_settings(|model| {
+                model.set(SettingId::NetSmcLive, SettingValue::Bool(value))
+            });
+            changed = true;
+        }
+    }
+    if live {
+        ui.indent();
+        let state = host.smc_live();
+        if state.fetching {
+            ui.text(strings::get(keys::NET_SMC_LIVE_FETCHING));
+        } else if state.fetched.is_empty() {
+            ui.text(strings::get(keys::NET_SMC_LIVE_NONE));
+        } else {
+            ui.text_wrapped(strings::format(
+                &strings::get(keys::NET_SMC_LIVE_STATE),
+                &[
+                    &state.fetched,
+                    &state.upcoming.to_string(),
+                    &state.recent.to_string(),
+                    &state.news.to_string(),
+                ],
+            ));
+        }
+        if let Some(error) = &state.error {
+            ui.text_colored(
+                [1.0, 0.45, 0.4, 1.0],
+                strings::format(&strings::get(keys::NET_SMC_LIVE_ERROR), &[error]),
+            );
+        }
+        let disabled = ui.begin_disabled(state.fetching);
+        if ui.button(strings::get(keys::NET_SMC_REFRESH)) {
+            host.refresh_smc_live();
+        }
+        disabled.end();
+        // A long note: greyed, and to the line in the window.
+        let colour = ui.style_color(imgui::StyleColor::TextDisabled);
+        let colour = ui.push_style_color(imgui::StyleColor::Text, colour);
+        ui.text_wrapped(strings::get(keys::NET_SMC_LIVE_NOTE));
+        colour.pop();
+        ui.unindent();
+    }
+    ui.spacing();
     changed |= text_field(
         ui,
         host,

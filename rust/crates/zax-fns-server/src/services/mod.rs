@@ -71,8 +71,20 @@ pub const fn for_cartridge(prg_crc: u32) -> Option<&'static str> {
         // JRA-PAT rev 6, and its English translation built as a ROM (the hack pack leaves the
         // original's PRG as it is).
         0xE4F4_FAFA | 0x071C_DA52 => Some("jrapat"),
+        // Super Mario Club, and its English translation built as a ROM (the pack leaves the
+        // original's PRG as it is).
+        0x28AF_8896 | 0x971D_1D61 => Some("smc"),
         _ => None,
     }
+}
+
+/// Lot SMC-LIVE: the file Super Mario Club's live pages are kept in.
+#[must_use]
+pub fn smc_cache(config: &crate::ServerConfig) -> std::path::PathBuf {
+    config
+        .smc_cache
+        .clone()
+        .unwrap_or_else(|| std::env::temp_dir().join("zaxnes-smc-live.json"))
 }
 
 /// # Errors
@@ -83,9 +95,17 @@ pub fn built_in(config: &crate::ServerConfig) -> Result<Vec<Box<dyn Service>>, S
         Box::new(echo::Echo),
         Box::new(jrapat::JraPat::new(&config.jrapat)),
     ];
-    let smc = match &config.smc_site {
-        Some(folder) => smc::Smc::with_site(smc::Site::from_folder(folder)?),
-        None => smc::Smc::new()?,
+    let smc = if config.smc_live {
+        let base = match &config.smc_site {
+            Some(folder) => smc::Site::folder_files(folder)?,
+            None => smc::Site::built_in_files(),
+        };
+        smc::Smc::live(base, smc_cache(config), true)?
+    } else {
+        match &config.smc_site {
+            Some(folder) => smc::Smc::with_site(smc::Site::from_folder(folder)?),
+            None => smc::Smc::new()?,
+        }
     };
     services.push(Box::new(smc));
     Ok(services)

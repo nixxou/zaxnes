@@ -2481,8 +2481,15 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   pauses `$80-$FF` are not timed.
 - **FN7** Super Mario Club's server (`zax-fns-server/src/smc.rs`) is ThroatyMumbo's
   reverse-engineered far end, its content invented; it matches the Python original byte for byte
-  on a recorded session, but has not run against the cartridge in Zaxnes (no dump in the
-  collections, 2026-12-13). Other services (JRA-PAT, Famicom Trade, banks) need their dumps.
+  on a recorded session, and since lot SMC-LIVE (owner dump, CRC FA6F1C3F) the cartridge runs
+  against it in Zaxnes: member number, DDX-TP, PIN, menus (`tests/fns_smc_tests.rs`). Other
+  services (Famicom Trade, banks) need their dumps.
+- **FN8** The "COM" wait (lot SMC-LIVE): CPU2 waits for the far end's "COM" when `$85` bit 7 is
+  clear, but no cartridge seen writes `$60`, and Super Mario Club searches for "COM" on real
+  hardware (SMC-Server's traces) while JRA-PAT sends at once. The rule built: a `W` (second dial
+  tone) in the dialled number, i.e. a call through the DDX-TP network whose PAD announces the
+  connection with "COM" (X.28), waits too. Inferred from those two cartridges only; CPU2's dial
+  interpreter (not in the published disassembly) would settle it.
 - **NS17** Lot NES20DB 8, the mapper numbers NintendulatorNRS runs and this build did not, read
   from its sources (`iNES/`, `Hardware/h_Latch.cpp`, `h_MMC1.cpp`, `h_MMC3.cpp`, `h_VRC24.cpp`)
   and checked only on synthetic images: no image of the collections or of the owner's MAME folder
