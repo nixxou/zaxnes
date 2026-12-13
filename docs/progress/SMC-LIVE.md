@@ -42,3 +42,18 @@ kanji ROM appended it is a NES 2.0 mapper 1 submapper 6 image, as JRA-PAT.
    `desktop_options_golden_tests::ro_1_the_excluded_list_is_unchanged` (the list misses the
    FNS settings) and `options_window_tests::req_ui_202_the_tabs_are_the_nine...` (the FNS
    server tab).
+
+### The 30 seconds before the welcome page (2026-12-14)
+
+- Not the modem: in Zaxnes the call is up within a second of the dial (`$80` then "COM"), and
+  the cartridge then sends no command for about 35 s. It is in bank 6 `$869C`, waiting for its
+  "Connecting" animation (bank 1 `$A131`) to end (`$EE` = `$FF`). The animation's script
+  (`$A120`: 01 02 03 04 05 85 FF) plays five fixed steps of Mario and Luigi, about 27 s, and
+  waits for the call only after the fifth (`$85`: `$EE` bit 6 set, then state `$A127[x]` = 6
+  and a 160-frame delay). On the real network the steps covered the dial (second dial tone,
+  `g` waiting up to 32.5 s for the polarity reversal); with an instant connection the whole
+  animation shows. Reproducing the polarity reversal would change nothing.
+- The pack's second component, `fast_connect` (on by default): `$A120` = `$85` and `$A127` = 6,
+  so state 0 leads to the last step once the call is up: the welcome page about 3 s after the
+  dial (frame 2660 instead of 4340 in the test flow).
+

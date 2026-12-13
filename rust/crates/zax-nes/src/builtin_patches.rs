@@ -33,7 +33,7 @@
 //! | Mega Man (USA), and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; Rockman (Japan) and the conversions by its signatures; the European build's pack, PAL, and the same as NTSC; "Invincible" a component of its own, with or without the advanced mode (`mm1wide`, `tools/build.py --pack`) |
 //! | Faxanadu (USA), (Europe) and (Japan) | testing aids only (the margin decoder alone widens the game) | a hack pack (`crate::hack_pack`) of three components: "Invincible" (the routine taking the HP returns at once), the level select (a new game starts at the temple the buttons held at START pick, with a rank and an outfit made for that town) and "Infinite money" (the shops always find gold enough, the purse full); their code in the zone fantôme, the ROM keeping its size; (USA) Rev 1 and the translations by the (USA) pack's signatures, the European and Japanese builds' own packs, the European one PAL with an NTSC twin (`faxanaduwide`, `tools/build_pack.py`) |
 //! | JRA-PAT (Japan) | English translation (Famicom Network System) | a hack pack (`crate::hack_pack`) of one component, "English translation" (on by default): the PRG-ROM bytes the translation changes, checked and applied by the core, taken off when the option is off; no code; the cartridge packaged with the kanji ROM by its signatures (`jrapaten`, `tools/build.py --pack`) |
-//! | Super Mario Club (Japan) | English translation (Famicom Network System) | a hack pack of one component, "English translation" (on by default): the PRG-ROM bytes the translation changes, the kanji ROM's button glyphs written as text; no code; the cartridge packaged with the kanji ROM by its signatures (`smcen`, `tools/build.py --pack`) |
+//! | Super Mario Club (Japan) | English translation (Famicom Network System) | a hack pack of two components, "English translation" and "Fast connection" (both on by default): the PRG-ROM bytes the translation changes, the kanji ROM's button glyphs written as text; two bytes of the "Connecting" animation's script; no code; the cartridge packaged with the kanji ROM by its signatures (`smcen`, `tools/build.py --pack`) |
 
 /// One built-in patch.
 #[derive(Debug, Clone, Copy)]
@@ -1822,14 +1822,15 @@ const CATALOGUE: [BuiltinPatch; 70] = [
         game: "Super Mario Club",
         rom_name: "Super Mario Club (Japan)",
         source_crc: 0x28AF_8896,
-        // A hack pack of one component, the English translation (`smcen`, `tools/build.py
-        // --pack`): its hooks are the PRG-ROM bytes the translation changes (text blocks
-        // rewritten or moved to free space, their calls re-pointed, the kanji ROM's button
-        // glyphs written as text). No code. Its signatures take the cartridge packaged with
+        // A hack pack of two components (`smcen`, `tools/build.py --pack`): the English
+        // translation, its hooks the PRG-ROM bytes it changes (text blocks rewritten or moved
+        // to free space, their calls re-pointed, the kanji ROM's button glyphs written as
+        // text); the fast connection, two bytes of the "Connecting" animation's script
+        // (`SMC_OPTIONS`). No code. Its signatures take the cartridge packaged with
         // the kanji ROM (Famicom Network System), whose data CRC is another.
         bps: &[],
         pack_file: "supermarioclub-japan-english.zxpk",
-        options: JRAPAT_OPTIONS,
+        options: SMC_OPTIONS,
         after_other_way_state: None,
         advanced: false,
         boot_window: None,
@@ -1960,8 +1961,7 @@ pub const JRAPAT_ENGLISH: &str = "JRA-PAT (Japan) English translation";
 /// Name of the Super Mario Club (Japan) English translation pack.
 pub const SMC_ENGLISH: &str = "Super Mario Club (Japan) English translation";
 
-/// The option of the JRA-PAT pack, and of Super Mario Club's: the translation itself (an aid's
-/// bit, read by no code).
+/// The option of the JRA-PAT pack: the translation itself (an aid's bit, read by no code).
 const JRAPAT_OPTIONS: &[HackOption] = &[HackOption {
     key: "english",
     label: "English translation",
@@ -1969,6 +1969,29 @@ const JRAPAT_OPTIONS: &[HackOption] = &[HackOption {
     bit: 8,
     default: true,
 }];
+
+/// The options of the Super Mario Club pack: the translation, and the fast connection. The
+/// cartridge plays its "Connecting" animation (bank 1 `$A131`, script `$A120`) through five
+/// fixed steps, about 27 s, sized for the real network's connection (DDX-TP's second dial tone,
+/// the exchange's polarity reversal), and waits for the connection at the fifth only; on a
+/// connection made at once, the whole animation shows. The option goes from the first step to
+/// the last as soon as the call is up (state 0 leads to `$85`, its next state 6).
+const SMC_OPTIONS: &[HackOption] = &[
+    HackOption {
+        key: "english",
+        label: "English translation",
+        label_fr: "Traduction anglaise",
+        bit: 8,
+        default: true,
+    },
+    HackOption {
+        key: "fast_connect",
+        label: "Fast connection (no waiting animation)",
+        label_fr: "Connexion rapide (sans l'animation d'attente)",
+        bit: 9,
+        default: true,
+    },
+];
 
 /// The options of the Nova the Squirrel pack: its two testing aids.
 const NOVA_OPTIONS: &[HackOption] = &[
