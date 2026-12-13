@@ -213,12 +213,23 @@ pub struct Mmc3Clone {
     /// 45's and 196's switch word when the switch table lists the game (lot 10i, NintendulatorNRS
     /// `mapper045.cpp`): `$5000` then reads the solder pad and a menu value floats the ROM on one
     /// of four outer-register bits; on 205 a word other than 0 closes the pad that turns block 1
-    /// into block 3. `None` keeps the board as before. Refreshed at reset.
+    /// into block 3, and on 287 it closes the pad that lets PRG A19 float the ROM. `None` keeps
+    /// the board as before. Refreshed at reset.
     switches: Option<u32>,
 }
 
 impl Mmc3Clone {
     /// The board, its registers settled by the `reset` the cartridge runs right after.
+    /// `mapper287.cpp` `sync`: "On cartridges with 512 KiB PRG-ROM, PRG A19 connects PRG /CE if
+    /// configured such via solder pad" — the pad closed (a switch word other than 0, lot
+    /// NES20DB 10i) and the latched D2 set float `$8000-$FFFF` on an image under 1 MiB.
+    fn floats_287(&self, prg_len: usize) -> bool {
+        self.kind == Mmc3CloneKind::M287
+            && prg_len < 0x10_0000
+            && self.outer[0] & 0x04 != 0
+            && self.switches.is_some_and(|word| word != 0)
+    }
+
     /// `mapper045.cpp` `sync`: "Some circuit boards implement a simple menu selection mechanism
     /// by connecting one of four higher address lines to PRG /CE".
     fn floats_45(&self) -> bool {
@@ -1012,10 +1023,10 @@ const fn scramble_249(page: i32) -> i32 {
 impl Mapper for Mmc3Clone {
     /// The windows, none while 45's menu switch floats the ROM (`floats_45`).
     fn rom_windows(&self, memory: &CartridgeMemory) -> [usize; 4] {
-        if self.kind == Mmc3CloneKind::M45 && self.floats_45() {
+        let rom = memory.rom().prg_rom().len();
+        if (self.kind == Mmc3CloneKind::M45 && self.floats_45()) || self.floats_287(rom) {
             return [super::NO_ROM_WINDOW; 4];
         }
-        let rom = memory.rom().prg_rom().len();
         self.banks()
             .map_or([super::NO_ROM_WINDOW; 4], |banks| banks.rom_windows(rom))
     }
@@ -1212,6 +1223,9 @@ impl Mapper for Mmc3Clone {
                     return None;
                 }
             }
+        }
+        if address >= 0x8000 && self.floats_287(memory.rom().prg_rom().len()) {
+            return None;
         }
         // `Unl158B.h:36-38`: the open bus ORed with a protection table; the high address byte
         // stands in for the bus (FIDELITY-LEADS J2).
