@@ -65,14 +65,18 @@ impl NesBus {
     }
 
     /// Whether the cartridge answers the console's RAM addresses now (NES20DB lot 10h), whose
-    /// frames then take `CartRamKind`'s path.
+    /// frames then take `CartRamKind`'s path. Never on a VS. System image: VS. *Dr. Mario* is a
+    /// mapper-1 game the switch table lists (its cabinet DIPs), and it keeps the generic path,
+    /// the one that carries the VS quirks.
     #[must_use]
     pub fn answers_cpu_ram(&self) -> bool {
         #[cfg(feature = "board-cpu-ram")]
         {
-            self.cartridge
-                .as_ref()
-                .is_some_and(crate::cartridges::Cartridge::answers_cpu_ram)
+            !self.is_vs_image()
+                && self
+                    .cartridge
+                    .as_ref()
+                    .is_some_and(crate::cartridges::Cartridge::answers_cpu_ram)
         }
         #[cfg(not(feature = "board-cpu-ram"))]
         false

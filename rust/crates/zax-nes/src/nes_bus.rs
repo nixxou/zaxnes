@@ -2433,10 +2433,12 @@ impl NesBus {
         if address < 0x2000 {
             // NES20DB lot 10h: a peek is the debugger's and the tracer's, never the frame's.
             #[cfg(feature = "board-cpu-ram")]
-            if let Some(value) =
-                self.cartridge.as_ref().and_then(|cartridge| cartridge.cpu_ram_read(address))
-            {
-                return value;
+            if self.answers_cpu_ram() {
+                if let Some(value) =
+                    self.cartridge.as_ref().and_then(|cartridge| cartridge.cpu_ram_read(address))
+                {
+                    return value;
+                }
             }
             #[cfg(any(feature = "board-256", feature = "board-436"))]
             if address & 0x1000 != 0 {
