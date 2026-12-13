@@ -1,7 +1,16 @@
-//! Built-in services: what answers a number on the server's side.
+//! Built-in services: what answers a number on the server's side, one module per service.
 //!
 //! A [`Service`] opens a [`Session`] per call. The session sees the call's bytes as the far end
 //! of the modem would (what the cartridge's CPU2 sent, at 1200 bit/s), and answers bytes.
+//!
+//! **Adding a service** (one per cartridge: JRA-PAT, a Famicom Trade broker...): a module
+//! `services/<id>/` with a type implementing [`Service`] (its `id` is what the numbers of the
+//! configuration name) and a [`Session`] per call; one line in [`built_in`]; a test that replays
+//! the cartridge's requests. The cartridge's own code is the specification: what it sends, and
+//! what it checks in the replies.
+
+pub mod echo;
+pub mod smc;
 
 use std::time::Duration;
 
@@ -42,32 +51,6 @@ pub trait Service: Send + Sync {
     fn open(&self) -> Box<dyn Session>;
 }
 
-/// The test service: sends the "COM" preamble, then sends back every byte it receives. With
-/// FCNS-Messenger dialing it, what is typed comes back.
-pub struct Echo;
-
-struct EchoSession;
-
-impl Session for EchoSession {
-    fn connected(&mut self) -> Vec<Reply> {
-        vec![Reply::now(b"\r\nCOM\r\n".to_vec())]
-    }
-
-    fn received(&mut self, bytes: &[u8]) -> Vec<Reply> {
-        vec![Reply::now(bytes.to_vec())]
-    }
-}
-
-impl Service for Echo {
-    fn id(&self) -> &'static str {
-        "echo"
-    }
-
-    fn open(&self) -> Box<dyn Session> {
-        Box::new(EchoSession)
-    }
-}
-
 /// Every built-in service, by identifier; Super Mario Club with the configuration's own site
 /// when it names one.
 ///
@@ -75,10 +58,10 @@ impl Service for Echo {
 ///
 /// The configuration's site does not load.
 pub fn built_in(config: &crate::ServerConfig) -> Result<Vec<Box<dyn Service>>, String> {
-    let mut services: Vec<Box<dyn Service>> = vec![Box::new(Echo)];
+    let mut services: Vec<Box<dyn Service>> = vec![Box::new(echo::Echo)];
     let smc = match &config.smc_site {
-        Some(folder) => crate::smc::Smc::with_site(crate::smc::Site::from_folder(folder)?),
-        None => crate::smc::Smc::new()?,
+        Some(folder) => smc::Smc::with_site(smc::Site::from_folder(folder)?),
+        None => smc::Smc::new()?,
     };
     services.push(Box::new(smc));
     Ok(services)

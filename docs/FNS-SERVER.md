@@ -93,6 +93,21 @@ WantedBy=multi-user.target
 Open TCP port 7451 in the firewall. The protocol is plain text and raw bytes: it carries no
 password, and the old services had nothing secret to begin with.
 
+## One module per service
+
+Each service is a module of `rust/crates/zax-fns-server/src/services/` (`echo.rs`,
+`smc/`). A new one, for a cartridge:
+
+1. `services/<id>/mod.rs`: a type implementing `Service` (its `id` is what the numbers name)
+   that opens a `Session` per call. The session receives the bytes the cartridge's CPU2 sends
+   and returns the replies, with a delay if the far end paced them.
+2. One line in `services::built_in`.
+3. A test that replays the cartridge's requests and checks the replies against what its code
+   accepts.
+
+The cartridge's own code is the specification: the frames it builds, the checks it makes on the
+replies, and the error codes it shows otherwise.
+
 ## The link protocol
 
 One TCP connection per call. The caller sends one line, the server answers one line, then the

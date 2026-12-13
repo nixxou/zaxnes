@@ -15,8 +15,11 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use crate::service::{Reply, Service, Session};
-use crate::smc_text::{self as text, MenuEntry, END, EOT, ETX};
+mod halfwidth;
+pub mod text;
+
+use super::{Reply, Service, Session};
+use text::{MenuEntry, END, EOT, ETX};
 
 // ---- the frame codec (frame.py) -------------------------------------------------------------
 
@@ -200,7 +203,7 @@ pub struct Site {
 }
 
 /// The files of the built-in site.
-const SITE_FILES: &[(&str, &str)] = &include!("smc_site_files.rs");
+const SITE_FILES: &[(&str, &str)] = &include!("site_files.rs");
 
 impl Site {
     /// The site this crate carries.

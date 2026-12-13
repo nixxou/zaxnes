@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use crate::config::ServerConfig;
 use crate::link::{read_line, Greeting, Verdict};
-use crate::service::{self, Reply, Service};
+use crate::services::{self as service, Reply, Service};
 
 /// How long a caller has to send its greeting.
 const GREETING_TIMEOUT: Duration = Duration::from_secs(10);

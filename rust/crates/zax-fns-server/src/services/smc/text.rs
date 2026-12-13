@@ -3,7 +3,7 @@
 //! `ThroatyMumbo`'s `SMC-Server` `content.py` (MIT), which reverse-engineered them from the
 //! cartridge; the card-side checkers are not ported.
 
-use crate::smc_halfwidth::HALFWIDTH;
+use super::halfwidth::HALFWIDTH;
 
 /// The escape byte of the card's text streams.
 pub const ESC: u8 = 0x5C;

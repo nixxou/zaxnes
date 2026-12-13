@@ -12,7 +12,7 @@
 //!   byte for byte (what two consoles on one phone line do, as FCNS-Messenger and SMB-FCNS
 //!   use it).
 //!
-//! [`link`] is the protocol between Zaxnes and the server, [`server`] the switchboard,
+//! [`services`] holds one module per service; [`link`] is the protocol between Zaxnes and the server, [`server`] the switchboard,
 //! [`client`] the side Zaxnes dials with, [`config`] what a server serves. The binary
 //! `zaxnes-fns-server` runs a server alone, to put online without Zaxnes.
 
@@ -20,10 +20,9 @@ pub mod client;
 pub mod config;
 pub mod link;
 pub mod server;
-pub mod service;
-pub mod smc;
-mod smc_halfwidth;
-pub mod smc_text;
+pub mod services;
+
+pub use services::smc;
 
 pub use client::{ClientEvent, LinkClient};
 pub use config::ServerConfig;
