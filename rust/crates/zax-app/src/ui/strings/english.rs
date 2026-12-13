@@ -2135,6 +2135,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     (keys::HANDHELD_CAMERA_RESTORED, "Camera restored"),
     // ----------------------------------- RetroAchievements (Rust-only)
     (keys::TAB_NETWORK, "Network"),
+    (keys::NET_KEYPAD_HINT, "The network controller's keypad: the digit keys, keypad * and / for * and #, the full stop, Backspace for C, End for end of communication."),
     (keys::NET_INTRO, "The Famicom Network System's modem dials a server instead of a phone line. This Zaxnes can run one, for itself or for other consoles; the standalone zaxnes-fns-server program does the same online."),
     (keys::NET_SERVER_HEADING, "Server"),
     (keys::NET_SERVER_LISTEN, "Listen on (address:port)"),

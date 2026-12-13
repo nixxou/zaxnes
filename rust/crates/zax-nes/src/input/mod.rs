@@ -235,6 +235,14 @@ pub struct InputPorts {
     pachinko: Option<u8>,
     /// What the pachinko controller's register still holds, latched by the strobe.
     pachinko_shift: u32,
+    /// Lot FNS-MODEM: the Famicom Network Controller (HVC-051) of the Famicom Network System,
+    /// with the keys of its keypad held; `None` when it is not plugged. It answers 24 bits on
+    /// D1 of `$4016` (nesdev wiki, "Famicom Network Controller"): its pad's eight buttons in the
+    /// standard controller's order, then `0` to `9`, `*`, `#`, `.`, `C`, a 0, and 通信終了 (end
+    /// of communication); ones after. Live input given by the host, outside the savestate.
+    fns_keypad: Option<u16>,
+    /// What the network controller's register still holds, latched by the strobe.
+    fns_keypad_shift: u32,
     /// ABL Pinball's controller (NES 2.0 expansion device `$33`, `NintendulatorNRS`
     /// `c_e_ablpinball.cpp`) on the expansion port of its VT03 console, with how far its plunger
     /// is drawn, 1 to [`ABL_PLUNGER_MAX`], and the count of its plunger's pulse; `None` when it
@@ -357,6 +365,8 @@ impl InputPorts {
             konami_hyper_shot: None,
             pachinko: None,
             pachinko_shift: 0,
+            fns_keypad: None,
+            fns_keypad_shift: 0,
             abl_pinball: None,
             ninth_bit: 1,
             button_box: None,
@@ -485,6 +495,40 @@ impl InputPorts {
         }
         let bit = u8::from(self.pachinko_shift & 1 != 0) << 1;
         self.pachinko_shift = (self.pachinko_shift >> 1) | 0x8000_0000;
+        bit
+    }
+
+    /// Plugs the Famicom Network Controller with the keypad keys held (bit 0 the `0` key to
+    /// bit 13 `C`, bit 15 通信終了; bit 14 is always read 0), or takes it away.
+    pub const fn set_fns_keypad(&mut self, keys: Option<u16>) {
+        self.fns_keypad = match keys {
+            Some(keys) => Some(keys & 0xBFFF),
+            None => None,
+        };
+    }
+
+    /// The network controller's keypad, `None` when it is not plugged.
+    #[must_use]
+    pub const fn fns_keypad(&self) -> Option<u16> {
+        self.fns_keypad
+    }
+
+    /// The network controller's 24 bits as the strobe latches them, ones after.
+    fn fns_keypad_word(&self) -> u32 {
+        let keys = u32::from(self.fns_keypad.unwrap_or(0));
+        u32::from(self.port_byte(0)) | (keys << 8) | 0xFF00_0000
+    }
+
+    /// The network controller's next bit, on D1.
+    fn fns_keypad_bit(&mut self) -> u8 {
+        if self.fns_keypad.is_none() {
+            return 0;
+        }
+        if self.strobe {
+            return u8::from(self.fns_keypad_word() & 1 != 0) << 1;
+        }
+        let bit = u8::from(self.fns_keypad_shift & 1 != 0) << 1;
+        self.fns_keypad_shift = (self.fns_keypad_shift >> 1) | 0x8000_0000;
         bit
     }
 
@@ -1470,7 +1514,11 @@ impl InputPorts {
             0
         };
         // The pachinko controller, on D1 of `$4016`.
-        let pachinko = if port == 0 { self.pachinko_bit() } else { 0 };
+        let pachinko = if port == 0 {
+            self.pachinko_bit() | self.fns_keypad_bit()
+        } else {
+            0
+        };
         // ABL Pinball's controller, in the pads' place.
         let (bit, pachinko) = if self.abl_pinball.is_some() {
             (0, pachinko | self.abl_bits(port))
@@ -1648,6 +1696,9 @@ impl InputPorts {
         self.extra_shift = self.extra_word.to_le_bytes();
         if self.pachinko.is_some() {
             self.pachinko_shift = self.pachinko_word();
+        }
+        if self.fns_keypad.is_some() {
+            self.fns_keypad_shift = self.fns_keypad_word();
         }
         if self.button_box.is_some() {
             self.button_box_shift = self.button_box_word();

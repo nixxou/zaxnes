@@ -1067,7 +1067,24 @@ impl Running {
                 click: snapshot.left_button,
             }
         });
+        // Lot FNS-MODEM: the Famicom Network Controller's keypad, from the computer's keyboard,
+        // for a Famicom Network System cartridge.
+        let fns_keypad = self
+            .host
+            .session()
+            .and_then(|session| session.core().zaxnes())
+            .is_some_and(zax_nes::NesCore::is_fns)
+            .then(|| {
+                if self.source.keyboard_captured_by_ui {
+                    0
+                } else {
+                    crate::input::accessory_input::fns_keypad_word(&self.input.keyboard)
+                }
+            });
         if let Some(session) = self.host.session_mut() {
+            if let Some(ports) = session.core_mut().input_ports_mut() {
+                ports.set_fns_keypad(fns_keypad);
+            }
             session.core_mut().set_hyper_shot(hyper_shot);
             session.core_mut().set_city_patrolman(city_patrolman);
             if let Some(ports) = session.core_mut().input_ports_mut() {

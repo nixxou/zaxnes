@@ -527,6 +527,8 @@ pub fn detail(key: &str) -> String {
 }
 
 /// Lot FNS-MODEM: the Network tab.
+pub const NET_KEYPAD_HINT: &str = "network.keypad_hint";
+/// Lot FNS-MODEM: the Network tab.
 pub const TAB_NETWORK: &str = "options.tab.network";
 /// Lot FNS-MODEM: the Network tab.
 pub const NET_INTRO: &str = "network.intro";
@@ -1068,6 +1070,7 @@ pub const PUBLISHED: &[&str] = &[
     HANDHELD_HOLD_FOR_SETTINGS,
     HANDHELD_HINT_HACKS,
     TAB_NETWORK,
+    NET_KEYPAD_HINT,
     NET_INTRO,
     NET_SERVER_HEADING,
     NET_SERVER_LISTEN,

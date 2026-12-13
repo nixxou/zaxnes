@@ -78,6 +78,7 @@ pub fn draw(ui: &Ui, host: &mut AppHost) -> bool {
     if let Some(state) = host.fns_modem_state() {
         ui.text(state);
     }
+    ui.text_disabled(strings::get(keys::NET_KEYPAD_HINT));
     ui.spacing();
     changed
 }

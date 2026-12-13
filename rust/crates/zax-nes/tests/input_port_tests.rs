@@ -532,6 +532,28 @@ fn the_pachinko_controller_answers_its_pad_then_its_lever_on_d1_of_4016() {
     assert_eq!(0, strobed(&mut ports, 0, 1)[0] & 0x02);
 }
 
+/// Lot FNS-MODEM: the Famicom Network Controller, 24 bits on D1 of `$4016`: the pad's eight
+/// buttons, then `0`-`9`, `*`, `#`, `.`, `C`, a 0 and 通信終了, then ones (nesdev wiki).
+#[test]
+fn the_network_controller_answers_its_pad_then_its_keypad_on_d1_of_4016() {
+    let mut ports = InputPorts::new();
+    // Keys 1, 9, C, and 通信終了; bit 14 is never read 1.
+    ports.set_fns_keypad(Some(0b1110_0000_0000_0010 | (1 << 9)));
+    assert_eq!(Some(0b1010_0010_0000_0010), ports.fns_keypad());
+    // Player one holds Start.
+    ports.begin_frame(0x0008);
+    let bits: Vec<u8> = strobed(&mut ports, 0, 26).iter().map(|bit| (bit >> 1) & 1).collect();
+    assert_eq!(vec![0, 0, 0, 1, 0, 0, 0, 0], bits[..8]);
+    assert_eq!(
+        vec![0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1],
+        bits[8..24]
+    );
+    assert_eq!(vec![1, 1], bits[24..]);
+    assert_eq!(1, strobed(&mut ports, 0, 4)[3] & 0x01, "D0 still has the pad");
+    ports.set_fns_keypad(None);
+    assert_eq!(0, strobed(&mut ports, 0, 1)[0] & 0x02);
+}
+
 /// A VT famiclone's pads answer 0 after their eighth bit (NintendulatorNRS
 /// `StdPort_StdController::Read`, extended console types 5 and up).
 #[test]
