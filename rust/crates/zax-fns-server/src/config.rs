@@ -24,6 +24,10 @@ pub struct ServerConfig {
     /// numbers of the Network tab). Super Mario Club by default: the number its cartridge
     /// dials is in the cartridge.
     pub fallback: Option<String>,
+    /// A folder laid out like `smc-site` (`site.json`, `games.json`, `publishers.json`,
+    /// `stores.json`, `pages/`) whose content Super Mario Club serves instead of the built-in
+    /// one.
+    pub smc_site: Option<std::path::PathBuf>,
 }
 
 impl Default for ServerConfig {
@@ -33,6 +37,7 @@ impl Default for ServerConfig {
             numbers: BTreeMap::from([("0000".to_owned(), "echo".to_owned())]),
             console_calls: true,
             fallback: Some("smc".to_owned()),
+            smc_site: None,
         }
     }
 }

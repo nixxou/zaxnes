@@ -68,12 +68,18 @@ impl Service for Echo {
     }
 }
 
-/// Every built-in service, by identifier.
-#[must_use]
-pub fn built_in() -> Vec<Box<dyn Service>> {
+/// Every built-in service, by identifier; Super Mario Club with the configuration's own site
+/// when it names one.
+///
+/// # Errors
+///
+/// The configuration's site does not load.
+pub fn built_in(config: &crate::ServerConfig) -> Result<Vec<Box<dyn Service>>, String> {
     let mut services: Vec<Box<dyn Service>> = vec![Box::new(Echo)];
-    if let Ok(smc) = crate::smc::Smc::new() {
-        services.push(Box::new(smc));
-    }
-    services
+    let smc = match &config.smc_site {
+        Some(folder) => crate::smc::Smc::with_site(crate::smc::Site::from_folder(folder)?),
+        None => crate::smc::Smc::new()?,
+    };
+    services.push(Box::new(smc));
+    Ok(services)
 }

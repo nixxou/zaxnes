@@ -71,6 +71,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                 .get(SettingId::NetServerConsoleCalls)
                 .as_bool(),
             fallback: None,
+            smc_site: None,
         })
     }
 

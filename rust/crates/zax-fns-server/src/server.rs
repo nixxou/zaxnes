@@ -43,12 +43,14 @@ impl Server {
     ///
     /// The address cannot be listened on.
     pub fn start(config: ServerConfig, log: Logger) -> io::Result<Self> {
+        let services = service::built_in(&config)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
         let listener = TcpListener::bind(&config.listen)?;
         listener.set_nonblocking(true)?;
         let address = listener.local_addr()?;
         let shared = Arc::new(Shared {
             config,
-            services: service::built_in(),
+            services,
             waiting: Mutex::new(HashMap::new()),
             stop: AtomicBool::new(false),
             log,
