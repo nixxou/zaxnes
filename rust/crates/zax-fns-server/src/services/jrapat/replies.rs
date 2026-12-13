@@ -866,7 +866,7 @@ fn results(
     write(body, 542, &text::digits(refunds, 4));
 }
 
-/// The changes of a meeting (`65`), its body as long as its list: 0-3 year, 4 meeting, 5 day,
+/// The changes of a meeting (`65`), its body as long as its list: 0-3 racecourse, 4 meeting, 5 day,
 /// then from 15 one 35-character record per change, the message's end closing the list (bank
 /// 2 `$A94B`, 30 records at most). A record: 0 kind (`0` scratched or excluded, `1` jockey or
 /// weight carried), 1-2 race, 3-4 horse; a scratch then 5-13 the name; a jockey change 5 a
@@ -882,7 +882,7 @@ fn changes(centre: &Centre, now: Moment, course: u8, day: u8) -> Vec<u8> {
     let Some(meeting) = meeting_of(centre, date, course) else {
         return body;
     };
-    write(&mut body, 0, &text::digits(u64::from(meeting.date.year), 4));
+    write(&mut body, 0, &course_name(meeting.course));
     write(
         &mut body,
         4,
@@ -998,9 +998,25 @@ fn meeting_of(centre: &Centre, date: Date, course: u8) -> Option<Meeting> {
         .find(|m| m.course == course)
 }
 
-/// The header shared by the race pages: 0-3 year, 4 meeting, 5 day.
+/// The JRA racecourses by code, as the pages head them (two kanji, four bytes).
+const COURSES: [&str; 10] = [
+    "札幌", "函館", "福島", "新潟", "東京", "中山", "中京", "京都", "阪神", "小倉",
+];
+
+/// A racecourse's name, four bytes.
+fn course_name(course: u8) -> Vec<u8> {
+    let name = usize::from(course)
+        .checked_sub(1)
+        .and_then(|k| COURSES.get(k))
+        .copied()
+        .unwrap_or("");
+    text::field(name, 4)
+}
+
+/// The header shared by the race pages: 0-3 the racecourse, 4 meeting, 5 day (the cartridge
+/// draws them as `札幌3回6日`).
 fn race_header(meeting: &Meeting, body: &mut [u8]) {
-    write(body, 0, &text::digits(u64::from(meeting.date.year), 4));
+    write(body, 0, &course_name(meeting.course));
     write(body, 4, &[b'0' + meeting.kai % 10, b'0' + meeting.day % 10]);
 }
 
@@ -1009,7 +1025,7 @@ fn hhmm(minutes: u16) -> Vec<u8> {
     format!("{:02}{:02}", minutes / 60, minutes % 60).into_bytes()
 }
 
-/// The race card (`15`): 0-3 year, 4 meeting, 5 day, 8-9 race, 10-11 runners, 12-15 the
+/// The race card (`15`): 0-3 racecourse, 4 meeting, 5 day, 8-9 race, 10-11 runners, 12-15 the
 /// surface (text), 16-19 distance, 21-24 post time, 26-53 race name; from 82 one 47-byte row
 /// per runner: 0-1 bracket, 2-3 horse, 4 status (`9` scratched), 5-13 name, 23-26 weight
 /// carried, 27 mark, 28 `1`, 29-37 jockey (half-width).
@@ -1052,7 +1068,7 @@ fn card(centre: &Centre, now: Moment, course: u8, race: u8, body: &mut [u8]) {
     }
 }
 
-/// The horse weights (`75`): 0-3 year, 4 meeting, 5 day, 8-11 time, 12-13 race, 14-15
+/// The horse weights (`75`): 0-3 racecourse, 4 meeting, 5 day, 8-11 time, 12-13 race, 14-15
 /// rows, 16-19 distance, 21-48 race name; from 76 one 9-digit row per runner: horse (2),
 /// status (`1`, `9` scratched), weight (3), sign (`1` +, `2` -, `0` none; a guess for `2`), change (2).
 fn weights(centre: &Centre, now: Moment, course: u8, race: u8, body: &mut [u8]) {
@@ -1117,7 +1133,7 @@ fn quinella_odds(centre: &Centre, now: Moment, course: u8, race: u8, body: &mut 
         .max()
         .unwrap_or(1)
         .clamp(1, 18);
-    write(body, 16, &text::digits(u64::from(meeting.date.year), 4));
+    write(body, 16, &course_name(meeting.course));
     write(
         body,
         20,
@@ -1160,7 +1176,7 @@ fn odds_text(odds: f32) -> Vec<u8> {
     format!("{odds:>5.1}").into_bytes()
 }
 
-/// The win, place and bracket quinella odds (`25`): 0-15 the versions, 16-19 year, 20
+/// The win, place and bracket quinella odds (`25`): 0-15 the versions, 16-19 racecourse, 20
 /// meeting, 21 day, 24-25 race, 27-30 time, 86-88 `1` (place and bracket odds given),
 /// 31-58 race name; from 156 the bracket quinella odds (1-1, 1-2 ... 8-8, five characters
 /// each); from 336 one 17-digit record per horse: number (2), win, place low, place high (five
@@ -1184,7 +1200,7 @@ fn odds(centre: &Centre, now: Moment, course: u8, race: u8, body: &mut [u8]) {
         .into_iter()
         .filter(|r| !r.scratched && r.win_odds >= 1.0)
         .collect();
-    write(body, 16, &text::digits(u64::from(meeting.date.year), 4));
+    write(body, 16, &course_name(meeting.course));
     write(
         body,
         20,
