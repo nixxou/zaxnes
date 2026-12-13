@@ -132,3 +132,21 @@ waiting on it (console to console, as FCNS-Messenger and SMB-FCNS do on two real
   r23/r27/r31 4-digit values (weather, turf, dirt rows). Guidelines page 2: the four 15-digit
   records are bank deposit, purchased, payout, bet limit.
 - English romhack: zaxnes_zxpksources/jrapaten (private), see its README.
+
+### JRA-PAT, 2026-12-13 evening
+
+- Run-ahead reloaded a state every frame and the modem's load starts a fresh controller: the
+  Dial the real frame placed was lost. FNS games now run without run-ahead, savestates or
+  rollback.
+- Guidelines (`02`): 70-72 betting calls left, 76-81 bet limit left in hundreds of yen
+  (`$85CF` prints `$6B58`), 82/90/98 deposit/bought/paid, 106-113 added to the payout line
+  (`$8665` sums 98 and 106). Bet reply (`22`): 0-2 calls left (copied over guidelines 70).
+- Payouts (`31` -> `35`, 556 digits): the form is course, Today/Past, bet type (Win, Plce, Brkt,
+  Quin), Finish; request fields `01 22 3 6` (course, year, meeting, day). Body 0-5 year
+  (`000022`), 6 meeting, 7 day. Any other non-zero digit makes the cartridge reject the reply:
+  `$B3D1` sets error `$13`/`$50`, `$A936` sends the `FF` request (`FF` + `202013`) and the
+  screen shows Err 390100049999. The check is `$B505` with 10-byte tables (`$B48D`...) and a
+  far call (`$F6B8`) into `$BBxx` of another bank: not mapped yet. Zeros pass (the page shows
+  "Refunds", "High pay N races").
+- Probe tooling (scratch, C:/zaxbuild/tmp/dis6502): `step.sh STATE "TOKENS"` replays from a
+  saved menu state (zz_fns_probe `LOADST`/`SAVEST`), `VDUMP` dumps the PPU's memory.
