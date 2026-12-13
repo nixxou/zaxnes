@@ -259,3 +259,15 @@ fn mmc3_boards_read_their_switches_at_6000() {
     enable_ram(&mut core);
     assert_eq!(core.read_memory(0x7FFF), 0x03);
 }
+
+/// `mapper012.cpp` `readSolderPad`: `$4100` answers the switch word (the language of *Dragon Ball
+/// Z 5*); without a word it answers the hard-wired Chinese bit as before.
+#[test]
+fn mapper_12_reads_its_language_from_the_switches() {
+    let image = image_of(12);
+    assert_eq!(with_switches(&image, 0).read_memory(0x4132), 0);
+    assert_eq!(with_switches(&image, 1).read_memory(0x4132), 1);
+    let core = machine_with(&image, "Plain.nes");
+    assert_eq!(core.cartridge_switches(), None);
+    assert_eq!(core.read_memory(0x4132), 1);
+}
