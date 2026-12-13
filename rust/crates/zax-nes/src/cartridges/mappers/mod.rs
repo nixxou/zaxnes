@@ -134,7 +134,7 @@ mod mmc1_outer;
 mod mmc1_parallel;
 mod mmc2;
 mod mmc3;
-#[cfg(feature = "board-219")]
+#[cfg(feature = "board-219-a9461")]
 mod mmc3_a9461;
 #[cfg(feature = "board-mmc3-chrram")]
 mod mmc3_chrram;
@@ -386,7 +386,7 @@ pub use mmc3::Tqrom;
 pub use mmc3::{McAcc, Mmc3};
 #[cfg(feature = "board-mmc3-chrram")]
 pub use mmc3::{Mmc3ChrRam, Mmc3ChrRam192, Mmc3ChrRam194, Mmc3ChrRam74, WaixingFs303};
-#[cfg(feature = "board-219")]
+#[cfg(feature = "board-219-a9461")]
 pub use mmc3_a9461::Mmc3A9461;
 #[cfg(feature = "board-mmc3-chrram")]
 pub use mmc3_chrram::Mmc3ChrRamBoard;

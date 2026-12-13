@@ -43,6 +43,11 @@ pub enum LatchKind {
     /// fixed, A0 the 4 KiB CHR bank of both halves and the one-screen nametable (lot 10j; the
     /// pirate VRC4 Mesen and FCEUX number 27 is nes20db's 23.1, *World Hero*).
     M27,
+    /// 217, the GI 9549 / ET-450 (NintendulatorNRS `mapper217.cpp`, nes20db's Unchained Melody
+    /// 500-in-1, 2000-in-1, 9999-in-1 and Super 24-in-1 II): A2-A7 the 32 KiB PRG bank, A0-A7
+    /// the 8 KiB CHR bank, header mirroring (lot 10j; the scrambled MMC3 Mesen and FCEUX number
+    /// 217 is the SPC009 board nes20db files under 215).
+    M217,
     /// 57, `Unlicensed/Mapper57.h`.
     M57,
     /// 58, `Unlicensed/Mapper58.h`.
@@ -205,6 +210,7 @@ impl LatchKind {
     pub const fn of(mapper: i32) -> Option<Self> {
         Some(match mapper {
             27 => Self::M27,
+            217 => Self::M217,
             57 => Self::M57,
             58 => Self::M58,
             59 => Self::M59,
@@ -286,6 +292,7 @@ impl LatchKind {
     const fn number(self) -> i32 {
         match self {
             Self::M27 => 27,
+            Self::M217 => 217,
             Self::M57 => 57,
             Self::M58 => 58,
             Self::M59 => 59,
@@ -511,6 +518,12 @@ impl LatchMulti {
         self.pad_mask = 0;
         let regs = self.regs;
         match self.kind {
+            // `mapper217.cpp` `sync`: `SetPRG_ROM32(0x8, addr >> 2)`, `SetCHR_ROM8(0, addr)`.
+            LatchKind::M217 => {
+                self.banks.map_prg_32k((a >> 2) & 0x3F);
+                self.banks.map_chr_8k(a & 0xFF);
+                None
+            }
             // `mapper027.cpp` `sync`: `SetCHR_ROM4` both halves `A0 | A0 << 1`, `Mirror_S1` on A0.
             LatchKind::M27 => {
                 self.banks.map_prg_32k(0);

@@ -16194,7 +16194,7 @@ fn req_core_114_mapper_208_keeps_the_mmc3s_scanline_counter() {
 /// independent; with it clear, the board is an MMC3". Both halves are here, and the four banks
 /// chosen are **1, 2, 4 and 8** — one bit each — because that is what pins the reversal: a bank of
 /// 1 is written as `$20`, the value's *top* live bit, and a bank of 8 as `$04`, its bottom one.
-#[cfg(feature = "board-219")]
+#[cfg(feature = "board-219-a9461")]
 #[test]
 fn req_core_102_mapper_219_banks_four_independent_prg_windows_in_extended_mode() {
     let mut core = MapperRom::new(219).prg(16).chr(32).load();
@@ -16247,7 +16247,7 @@ fn req_core_102_mapper_219_banks_four_independent_prg_windows_in_extended_mode()
 /// So in MMC3 mode the chip drives PRG A13-A16 and CHR A10-A16 and the outer register drives
 /// A17-A18 of both — which this test shows by giving the chip bank numbers whose top bit the mask
 /// drops and then handing that bit back from `$5002`.
-#[cfg(feature = "board-219")]
+#[cfg(feature = "board-219-a9461")]
 #[test]
 fn req_core_102_mapper_219_is_an_mmc3_masked_to_128_kib_under_its_outer_bank() {
     // 512 KiB of each, so that all four outer banks of both halves are inside the image.
@@ -16321,7 +16321,7 @@ fn req_core_102_mapper_219_is_an_mmc3_masked_to_128_kib_under_its_outer_bank() {
 /// because the odd quarter's own index bit is bit 0 of its bank. That is a 2 KiB switch built out
 /// of two 1 KiB ones, and it is the only place in this board where an address bit reaches a bank
 /// number.
-#[cfg(feature = "board-219")]
+#[cfg(feature = "board-219-a9461")]
 #[test]
 fn req_core_102_mapper_219_switches_chr_through_a_latch_and_two_pseudo_switches() {
     let mut core = MapperRom::new(219).prg(16).chr(256).load();
@@ -16385,7 +16385,7 @@ fn req_core_102_mapper_219_switches_chr_through_a_latch_and_two_pseudo_switches(
 /// **index** by any even address of the window, which is what this test asserts from both sides:
 /// a `$8000` write with bit 5 set does not open the mode, and a `$8000` write with bit 5 clear
 /// does not close it.
-#[cfg(feature = "board-219")]
+#[cfg(feature = "board-219-a9461")]
 #[test]
 fn q_171_mapper_219_latches_the_mode_bit_from_8002_and_the_index_from_every_even_address() {
     let mut core = MapperRom::new(219).prg(16).chr(32).load();
@@ -16423,7 +16423,7 @@ fn q_171_mapper_219_latches_the_mode_bit_from_8002_and_the_index_from_every_even
 /// A14, A12, A1 and A0 and **not A15** — so `$D002` and `$D003`, the MMC3's own IRQ latch and
 /// reload, would be the outer bank register as well. The window implemented is `$F003`: the two
 /// addresses the page's section titles name and their aliases inside `$5000-$5FFF`.
-#[cfg(feature = "board-219")]
+#[cfg(feature = "board-219-a9461")]
 #[test]
 fn q_171_mapper_219_decodes_the_outer_bank_inside_5000_5fff_and_not_at_d002() {
     let mut core = MapperRom::new(219).prg(64).chr(32).load();
@@ -16468,7 +16468,7 @@ fn q_171_mapper_219_decodes_the_outer_bank_inside_5000_5fff_and_not_at_d002() {
 ///
 /// It is also the other half of the `$F003` reading above: the page's `Mask: $5003` taken
 /// literally would decode `$7002`/`$7003` too, and then the window could not be RAM at all.
-#[cfg(feature = "board-219")]
+#[cfg(feature = "board-219-a9461")]
 #[test]
 fn req_core_095_mapper_219_leaves_6000_7fff_to_the_header_and_decodes_nothing_there() {
     let mut core = MapperRom::new(219).prg(32).chr(32).battery().load();
@@ -16620,7 +16620,7 @@ fn req_core_090_mapper_208_round_trips_its_bank_index_and_four_protection_regist
 /// The round trip is taken **in** extended mode, which is the state that can go wrong: with the
 /// mode bit dropped the block would restore an MMC3's windows from the chip's registers and look
 /// right until the next odd write.
-#[cfg(feature = "board-219")]
+#[cfg(feature = "board-219-a9461")]
 #[test]
 fn req_core_090_mapper_219_round_trips_its_extended_mode_registers() {
     let mut core = MapperRom::new(219).prg(64).chr(512).battery().load();
@@ -16687,7 +16687,7 @@ fn req_core_090_mapper_219_round_trips_its_extended_mode_registers() {
 /// M2 signal" — and mapper 208's bank register is **`$11`**, page 3 with vertical mirroring, which
 /// `Cartridge::reset` cannot know: it puts the *header's* mirroring back immediately before the
 /// board's own `reset` runs, so the board has to state it.
-#[cfg(all(feature = "board-215", feature = "board-208", feature = "board-219"))]
+#[cfg(all(feature = "board-215", feature = "board-208", feature = "board-219-a9461"))]
 #[test]
 fn amd_061_a_reset_puts_every_board_of_mf_unl_11_back_to_its_power_on_state() {
     for mapper in [208usize, 215, 219] {

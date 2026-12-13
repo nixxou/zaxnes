@@ -2048,3 +2048,51 @@ fn mapper_27_is_the_cc_21() {
     assert_eq!(S0, core.mirroring());
     assert_eq!([0, 1, 2, 3], core.prg_windows(), "the PRG does not move");
 }
+
+/// 217 is the GI 9549 / ET-450 address latch (`mapper217.cpp`): A2-A7 pick the 32 KiB PRG bank,
+/// A0-A7 the 8 KiB CHR bank, the header keeps the mirroring (lot 10j, audit).
+#[test]
+fn mapper_217_is_the_gi_9549_address_latch() {
+    let mut core = MapperRom::new(217).prg(32).chr(128).load();
+    assert_eq!([0, 1, 2, 3], core.prg_windows());
+    assert_eq!([0, 1, 2, 3, 4, 5, 6, 7], core.chr_windows());
+    let mirroring = core.mirroring();
+    core.mapper_write(0x8000 | 0x0D, 0x00);
+    assert_eq!([12, 13, 14, 15], core.prg_windows(), "A2-A7 = 3");
+    assert_eq!(
+        [104, 105, 106, 107, 108, 109, 110, 111],
+        core.chr_windows(),
+        "A0-A7 = 13"
+    );
+    assert_eq!(mirroring, core.mirroring(), "the header mirroring stays");
+    core.mapper_write(0x8000 | 0x06, 0xFF);
+    assert_eq!(
+        [4, 5, 6, 7],
+        core.prg_windows(),
+        "the address latches, not the data"
+    );
+}
+
+/// 205 is NintendulatorNRS's JC-016-2 (`mapper205.cpp`): block 1 keeps the 256 KiB window at 0
+/// (Mesen2's `MMC3_205` ORs `$10` in), block 2 is a 128 KiB window at `$20` (lot 10j audit).
+#[test]
+fn mapper_205_follows_the_jc_016_2() {
+    let mut core = MapperRom::new(205).prg(64).chr(256).load();
+    core.mapper_write(0x6000, 0x01);
+    assert_eq!([0x00, 0x01, 0x1E, 0x1F], core.prg_windows());
+    core.mapper_write(0x6000, 0x02);
+    assert_eq!([0x20, 0x21, 0x2E, 0x2F], core.prg_windows());
+}
+
+/// 219 is NintendulatorNRS's 卡聖 A9746 (`mapper219.cpp`): `$5001` D5 is PRG A17 from power-on,
+/// and in the extended mode (`$8002` D5) index `$25` takes a bit-reversed PRG bank (lot 10j audit).
+#[test]
+fn mapper_219_follows_the_a9746() {
+    let mut core = MapperRom::new(219).prg(64).chr(256).load();
+    assert_eq!([0x20, 0x21, 0x3E, 0x3F], core.prg_windows());
+    core.mapper_write(0x5001, 0x00);
+    assert_eq!([0x00, 0x01, 0x1E, 0x1F], core.prg_windows());
+    core.mapper_write(0x8002, 0x25);
+    core.mapper_write(0x8001, 0x20);
+    assert_eq!(0x01, core.prg_windows()[1], "value D5 is bank D0");
+}

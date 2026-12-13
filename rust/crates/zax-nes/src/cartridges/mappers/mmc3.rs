@@ -714,7 +714,7 @@ impl<
         feature = "board-189",
         feature = "board-215",
         feature = "board-208",
-        feature = "board-219",
+        feature = "board-219-a9461",
         feature = "board-262",
         feature = "board-292",
         feature = "board-chip-switch",

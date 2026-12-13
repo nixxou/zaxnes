@@ -28,7 +28,7 @@ use super::JyCompany;
 use super::Kaiser7017;
 #[cfg(feature = "board-91")]
 use super::Mapper091;
-#[cfg(feature = "board-219")]
+#[cfg(feature = "board-219-a9461")]
 use super::Mmc3A9461;
 #[cfg(feature = "board-mmc3-chrram")]
 use super::Mmc3ChrRamBoard;
@@ -258,7 +258,7 @@ pub enum IrqBoard {
     ///
     /// **Boxed**, on [`IrqBoard::Mmc3Scramble`]'s own reason: the board *holds* an `Mmc3` and adds
     /// sixteen bytes of extended bank registers, so inline it would set this enum's size.
-    #[cfg(feature = "board-219")]
+    #[cfg(feature = "board-219-a9461")]
     Mmc3A9461(Box<Mmc3A9461>),
     /// NES 2.0 mapper 262, the Sachen **UNL-SHERO** (MF-UNL-12 step 1): an MMC3 clone with 8 KiB
     /// of CHR-RAM beside its CHR-ROM, a source select and four CHR A18 lines at `$4100`, and
@@ -506,7 +506,7 @@ macro_rules! inner {
             IrqBoard::Mmc3Unl8237($b) => $body,
             #[cfg(feature = "board-208")]
             IrqBoard::Mmc3Gouder208($b) => $body,
-            #[cfg(feature = "board-219")]
+            #[cfg(feature = "board-219-a9461")]
             IrqBoard::Mmc3A9461($b) => $body,
             #[cfg(feature = "board-262")]
             IrqBoard::Mmc3Shero($b) => $body,

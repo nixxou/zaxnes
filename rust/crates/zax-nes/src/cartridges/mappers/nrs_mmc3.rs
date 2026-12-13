@@ -160,6 +160,8 @@ impl NrsMmc3 {
             620 => self.reg[0] = 0x40,
             // `mapper373.cpp`.
             373 => self.reg[2] = 0x0F,
+            // `mapper219.cpp`: `reg[1] = 0x20`, `extMode` (`reg[2]`) off.
+            219 => self.reg[1] = 0x20,
             // `mapper376.cpp`, submapper 1.
             376 if self.sub == 1 => self.reg[0] = 0x80,
             _ => {}
@@ -317,6 +319,22 @@ impl NrsMmc3 {
                         self.mmc3_chr(slot) | ((i32::try_from(slot).unwrap_or(0) << 6) & 0x100);
                     self.chr[slot] = (bank & chr_and) | (chr_or & !chr_and);
                 }
+            }
+            // `mapper205.cpp` (JC-016-2): D1 halves the 256 KiB block to 128 KiB.
+            205 => {
+                let pa = if r[0] & 0x02 != 0 { 0x0F } else { 0x1F };
+                let ca = if r[0] & 0x02 != 0 { 0x7F } else { 0xFF };
+                self.sync_prg(pa, (r[0] << 4) & !pa);
+                self.sync_chr(ca, (r[0] << 7) & !ca);
+            }
+            // `mapper219.cpp` (卡聖 A9746): `$5000`/`$5001` the outer bank and its size.
+            219 => {
+                let pa = if r[0] & 0x40 != 0 { 0x0F } else { 0x1F };
+                let ca = if r[0] & 0x80 != 0 { 0x7F } else { 0xFF };
+                let po = ((r[0] << 4) & 0x10) | (r[1] & 0x20);
+                let co = ((r[0] << 4) & 0x80) | ((r[1] << 3) & 0x100);
+                self.sync_prg(pa, po & !pa);
+                self.sync_chr(ca, co & !ca);
             }
             // `mapper321.cpp`.
             321 => {
@@ -1093,6 +1111,13 @@ impl NrsMmc3 {
         let low = address & 0xFF;
         match self.mapper {
             321 | 364 | 472 | 507 | 508 | 620 => self.reg[0] = v,
+            // `mapper205.cpp` `writeReg`: with the solder pad closed, block 1 is block 3.
+            205 => {
+                self.reg[0] = v;
+                if v & 0x01 != 0 && self.dip != 0 {
+                    self.reg[0] |= 0x02;
+                }
+            }
             568 => self.reg[0] = address & 0xFFF,
             572 if self.reg[0] & 8 == 0 => self.reg[0] = low,
             596 if self.reg[0] & 8 == 0 => self.reg[0] = v,
@@ -1215,6 +1240,8 @@ impl NrsMmc3 {
                     adpcm.write(address, value);
                 }
             }
+            // `mapper219.cpp` `writeReg`: `$5000-$5FFF`, A0 picks the register.
+            219 if (0x5000..=0x5FFF).contains(&address) => self.reg[usize::from(address & 1)] = v,
             // `mapper484.cpp`: `$5000-$5FFF` until bit 7 locks it.
             484 if (0x5000..=0x5FFF).contains(&address) => {
                 if self.reg[0] & 0x80 == 0 {
@@ -1266,6 +1293,38 @@ impl NrsMmc3 {
             545 if address >= 0xF000 && address & 0x120 == 0x120 => self.reg[0] = u16::from(value),
             // `mapper578.cpp`: A1 set the board's, the rest the chip's.
             578 if address & 2 != 0 => self.reg[0] = u16::from(value),
+            // `mapper219.cpp` `writeASIC`: `$8002` D5 the extended mode, whose odd `$8000-$9FFF`
+            // writes reach the chip's registers by nybbles (indices `$08-$1F`) or bit-reversed
+            // (`$25-$26`, the PRG banks).
+            219 if address < 0xA000 => {
+                if address & 1 == 0 {
+                    if address & 2 != 0 {
+                        self.reg[2] = u16::from(value & 0x20 != 0);
+                    }
+                    return false;
+                }
+                if self.reg[2] == 0 {
+                    return false;
+                }
+                let index = self.mmc3.select();
+                if (0x08..0x20).contains(&index) {
+                    let register = usize::from((index - 8) >> 2);
+                    let bank = self.mmc3.bank_register(register);
+                    let bank = if index & 1 != 0 {
+                        (bank & !0x0F) | ((value >> 1) & 0x0F)
+                    } else {
+                        (bank & !0xF0) | ((value << 4) & 0xF0)
+                    };
+                    self.mmc3.set_bank_register(register, bank);
+                } else if index == 0x25 || index == 0x26 {
+                    let bank = ((value >> 5) & 1)
+                        | ((value >> 3) & 2)
+                        | ((value >> 1) & 4)
+                        | ((value << 1) & 8);
+                    self.mmc3
+                        .set_bank_register(6 | usize::from(index & 1), bank);
+                }
+            }
             // `mapper479.cpp` `writeLatch`: `MMC3::reg[6]` in the NROM/UNROM modes.
             479 if self.reg[3] & 0x0C != 0 => self.mmc3.set_bank_register(6, value),
             _ => return false,

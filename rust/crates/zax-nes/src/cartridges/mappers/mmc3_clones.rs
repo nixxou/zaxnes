@@ -64,7 +64,9 @@ pub enum Mmc3CloneKind {
     M313,
     /// Mapper 325, Mesen2 `MMC3_MaliSB.h` (UNL-MALISB).
     M325,
-    /// Mapper 217, Mesen2 `MMC3_217.h` (BMC-SPC009: a scrambled MMC3 with an outer bank).
+    /// Mesen2 `MMC3_217.h` (BMC-SPC009: a scrambled MMC3 with an outer bank). The registry no
+    /// longer builds it: NintendulatorNRS and nes20db give 217 to the GI 9549 address latch
+    /// ([`super::LatchKind`]) and file the SPC009 dumps under 215 (lot 10j).
     M217,
     /// Mapper 254, Mesen2 `MMC3_254.h` (*Pokémon* hacks: work RAM read through an XOR).
     M254,

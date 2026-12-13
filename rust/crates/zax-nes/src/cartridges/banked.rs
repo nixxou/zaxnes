@@ -198,7 +198,7 @@ impl BankWindows {
     #[cfg(any(
         feature = "board-mmc3-scramble",
         feature = "board-215",
-        feature = "board-219",
+        feature = "board-219-a9461",
         feature = "board-323",
         feature = "board-266",
         feature = "board-mmc1-outer",
@@ -257,7 +257,7 @@ impl BankWindows {
     /// Additive: behind the three features of MF-UNL-11, its only callers.
     #[cfg(any(
         feature = "board-215",
-        feature = "board-219",
+        feature = "board-219-a9461",
         feature = "board-323",
         feature = "board-mmc1-outer",
         feature = "board-vrc-p",

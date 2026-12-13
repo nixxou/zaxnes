@@ -2951,7 +2951,8 @@ mod tests {
         // MAPPERS-N: the MMC3 clones hold an `Mmc3`, so each moves for 114's reason, twice. They
         // are appended here and the list is sorted below, since the sweep runs in number order.
         for number in [
-            44, 45, 49, 52, 117, 165, 176, 198, 199, 217, 254, 258, 333, 348, 366, 126, 134, 191,
+            // 217 is the GI 9549 address latch since the lot 10j audit and does not move.
+            44, 45, 49, 52, 117, 165, 176, 198, 199, 254, 258, 333, 348, 366, 126, 134, 191,
             196, 197, 205, 222, 224, 238, 245, 249, 250, 259, 287, 313, 325, 513, 260, 267, 291,
             315, 322, 327, 334, 339, 345, 361, 372, 377, 395, 399, 401, 410, 411, 420, 455, 456,
             457, 516, 393, 412, 629,

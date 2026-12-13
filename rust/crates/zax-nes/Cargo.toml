@@ -850,7 +850,7 @@ board-196 = ["board-mmc3-clones"]
 
 board-197 = ["board-mmc3-clones"]
 
-board-205 = ["board-mmc3-clones"]
+board-205 = ["board-nrs-mmc3"]
 
 board-238 = ["board-mmc3-clones"]
 
@@ -1271,7 +1271,10 @@ board-208 = []
 # the index is latched by every even address of the window -- the only way its five-bit `R RRRR`
 # field and its six-bit extended index values can both be true -- and `Mask: $5003` is read as
 # $F003, because taken literally it would decode $D002/$D003, the chip's own IRQ ports.
-board-219 = []
+board-219 = ["board-nrs-mmc3"]
+# Parked (lot 10j audit): the nesdev reading of 219 (`Mmc3A9461`), replaced by NintendulatorNRS's
+# `mapper219.cpp` in `NrsMmc3`. Off by default, kept for reference.
+board-219-a9461 = []
 
 # NES 2.0 mapper 262, the Sachen **UNL-SHERO** (MF-UNL-12 step 1): an MMC3 clone with "both
 # CHR-ROM and 8 KiB of CHR-RAM, as well 4 KiB of additional VRAM for four-screen mirroring". One

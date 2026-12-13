@@ -48,7 +48,7 @@ use super::mappers::Mapper091;
 use super::mappers::Maxi15;
 #[cfg(feature = "board-111")]
 use super::mappers::Mmc1Parallel;
-#[cfg(feature = "board-219")]
+#[cfg(feature = "board-219-a9461")]
 use super::mappers::Mmc3A9461;
 #[cfg(feature = "board-mmc3-chrram")]
 use super::mappers::Mmc3ChrRamBoard;
@@ -3040,10 +3040,10 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         // extended mode -- four independent 8 KiB PRG windows and eight 1 KiB CHR windows behind
         // a wider register index -- above a two-bit 128 KiB outer bank at $5002/$5003. The page
         // gives the number no submapper, so there is nothing to refuse.
+        // Lot 10j audit: NintendulatorNRS's `mapper219.cpp` (卡聖 A9746), which runs nes20db's
+        // *Toy Story* and NT-8029 4-in-1; the nesdev reading is parked behind `board-219-a9461`.
         #[cfg(feature = "board-219")]
-        219 => Board::IrqBoard(IrqBoard::Mmc3A9461(Box::new(Mmc3A9461::new(
-            memory, mapper,
-        )))),
+        219 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
         // MF-UNL-12 step 1: the Sachen UNL-SHERO, an MMC3 clone with 8 KiB of CHR-RAM beside its
         // CHR-ROM. `$4100` bit 6 picks the chip and bits 3-0 drive CHR A18 over the four 2 KiB
         // regions -- in the page's own order, which crosses the two bottom regions against the
@@ -3196,11 +3196,10 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
             memory,
             Mmc3CloneKind::of(mapper)?,
         )))),
+        // Lot 10j audit: NintendulatorNRS's `mapper205.cpp` (JC-016-2); Mesen2's `MMC3_205`
+        // ORs the block into a 256 KiB window where NRS keeps it inside (block 1).
         #[cfg(feature = "board-205")]
-        205 => Board::IrqBoard(IrqBoard::Mmc3Clone(Box::new(Mmc3Clone::new(
-            memory,
-            Mmc3CloneKind::of(mapper)?,
-        )))),
+        205 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
         #[cfg(feature = "board-238")]
         238 => Board::IrqBoard(IrqBoard::Mmc3Clone(Box::new(Mmc3Clone::new(
             memory,
@@ -4100,10 +4099,10 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
             LatchKind::of(mapper)?,
         ))),
         #[cfg(feature = "board-217")]
-        217 => Board::IrqBoard(IrqBoard::Mmc3Clone(Box::new(Mmc3Clone::new(
+        217 => Board::DecodeBoard(DecodeBoard::LatchMulti(LatchMulti::new(
             memory,
-            Mmc3CloneKind::of(mapper)?,
-        )))),
+            LatchKind::of(mapper)?,
+        ))),
         #[cfg(feature = "board-254")]
         254 => Board::IrqBoard(IrqBoard::Mmc3Clone(Box::new(Mmc3Clone::new(
             memory,
