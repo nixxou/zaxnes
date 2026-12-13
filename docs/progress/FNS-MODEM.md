@@ -150,3 +150,35 @@ waiting on it (console to console, as FCNS-Messenger and SMB-FCNS do on two real
   "Refunds", "High pay N races").
 - Probe tooling (scratch, C:/zaxbuild/tmp/dis6502): `step.sh STATE "TOKENS"` replays from a
   saved menu state (zz_fns_probe `LOADST`/`SAVEST`), `VDUMP` dumps the PPU's memory.
+
+### JRA-PAT, 2026-12-13 night: the information screens
+
+- Payouts (`31`-`34` -> `35`-`38`, the request kind is the bet type): 0-5 year, 6 meeting, 7
+  day, 8-9 must stay 0; a group per race from 10 (44, 64, 44, 53 digits): 0-1 race, 2 state
+  (0 not final, 1 paid, 2 race off, 3 void, 4 special pay, 5 no sales), then 3/5/3/3 items of
+  a combination (`05`, `05`, `1-2`, `01-02`) and an amount on 8 places right-aligned with
+  spaces (a digit in its second place shows "High pay"); then the refunds (a flag and five
+  2-digit horses; brackets: eight digits, blank = none). Blank items keep the list short.
+- The cartridge sums fields before it accepts a reply (bank 3 `$B505`, 10-byte tables:
+  digits, count, stride, gap, start, total digits, total address, flags: bit 7 one group,
+  bit 0 right-aligned parse that skips non-digits; far call to bank 2 `$BB45` sums into
+  `$0686` and compares with `$0690`). A wrong sum: error `$13`/`$50`, Err 390100049999.
+  Totals: `35` 538/541/551, `36` 778/782/792, `37` 538/542/552, `38` 646/651/661.
+- Results (`41` -> `45`, 547, checked by `$B817`, the four tables' sums chained through
+  `$0672`): 10-11 race, 12-15/16-19/20-23 weather/turf/dirt, 24-51 name, seven 39-digit rows
+  from 80 (0 place, 1-2 horse, 3-11 name, 12-20 hidden, 21-38 three numbers drawn with `+`,
+  meaning unknown, blank for now), payouts blocks at 353 (bracket), 387 (win), 418 (place),
+  469 (quinella), refunded horses 509-519, brackets 520-527, totals 528/532/542.
+- The information forms check a race against the guidelines slot (bank 5 `$B892`: the bet
+  types of race r at slot digits 7+2(r-1)): closed races keep their bet types now.
+- Quinella odds (`22` -> `26`): 141-142 the number of horses (0 loops the cartridge), then a
+  6-character cell per pair from 143 (`{:>6.1}`: the decimal shows when it fits 4 places).
+- Changes (`61` -> `65`): a list, the message's end closing it; header 0-14 (0-3 year, 4
+  meeting, 5 day), 35-character records from 15: `0` scratch (1-2 race, 3-4 horse, 5-13
+  name), `1` jockey/weight (5 mark, 6 `1` new jockey, 7-15 name, 25-28 weight).
+- Notices (`51` -> `55`): request field 8 `0` titles / `1`-`6` a notice. Titles: 0 `1`, 1-8
+  and 9-16 versions, 17-22 a flag per title, titles 28 bytes from 23. A notice: 0 `2`, 17 its
+  number, 23-50 title, 28-byte lines shown from 26.
+- Information frames carry `$02`/`$0D` inside messages (bracket payouts): the server ends a
+  frame on `>` (betting) or `$03` + checksum (information).
+- The header's `回`/`日` are meeting and day: the English pack's "3M 6D" reads as a month.
