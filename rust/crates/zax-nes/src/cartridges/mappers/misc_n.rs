@@ -93,13 +93,19 @@ pub struct MiscN {
     eprom: bool,
     /// The NES 2.0 submapper, 0 on an iNES 1.0 header (lot NES20DB step 6: 487).
     sub: u8,
+    /// 519's DIP switches: the low nibble of the cartridge's switch word for a game the switch
+    /// table lists (lot NES20DB 10i, `mapper519.cpp` `readPad`), none set otherwise. Refreshed
+    /// at reset.
+    dip: u16,
 }
 
 impl MiscN {
     /// 53: the CRC-32 of the EPROM's 32 KiB (`Supervision.h`, `EPROM_CRC`).
     const EPROM_CRC: u32 = 0x6379_4E25;
-    /// 519: the DIP switches, none set.
-    const DIP: u16 = 0;
+    /// 519's DIP switches from the switch word, none set without one.
+    fn dip_of(memory: &CartridgeMemory) -> u16 {
+        u16::from(memory.switches().unwrap_or(0).to_le_bytes()[0] & 0x0F)
+    }
 
     pub(crate) fn new(memory: &CartridgeMemory, kind: MiscKind) -> Self {
         let rom = memory.rom().prg_rom();
@@ -120,6 +126,7 @@ impl MiscN {
                     0
                 }
             },
+            dip: Self::dip_of(memory),
         }
     }
 
@@ -277,9 +284,14 @@ impl Mapper for MiscN {
         Ok(())
     }
 
+    fn soft_reset(&mut self, memory: &mut CartridgeMemory) {
+        self.dip = Self::dip_of(memory);
+    }
+
     fn reset(&mut self, memory: &mut CartridgeMemory) {
         self.regs = [0; 3];
         self.state = 0;
+        self.dip = Self::dip_of(memory);
         // `Eh8813A.h` `InitMapper`: "SetMirroringType(MirroringType::Vertical)"; the other three
         // set theirs from a register of zero, vertical too. 533 and 553 keep the header's.
         if !matches!(self.kind, MiscKind::M533 | MiscKind::M553) {
@@ -339,7 +351,7 @@ impl Mapper for MiscN {
             // `Eh8813A.h` `ReadRegister`: "addr = (addr & 0xFFF0) + GetDipSwitches()".
             MiscKind::M519 if self.reads_differ() => {
                 self.banks
-                    .read_prg((address & 0xFFF0) + Self::DIP, rom, &[])
+                    .read_prg((address & 0xFFF0) + self.dip, rom, &[])
             }
             _ => self.banks.read_prg(address, rom, &[]),
         }
