@@ -134,8 +134,8 @@ pub struct FnsModem {
     wait: u32,
     /// `$60`'s six bytes, at CPU2 RAM `$84`.
     config: [u8; 6],
-    /// `$69`'s ten bytes, at CPU2 RAM `$8A`: `$8A` the receive terminator, `$8E` the
-    /// inter-character flush, `$8F` the receive cap.
+    /// `$69`'s ten bytes, at CPU2 RAM `$8A`: `$8A` the receive terminator (`$00` none),
+    /// `$8E` the inter-character flush, `$8F` the receive cap.
     coefficients: [u8; 10],
     /// The last value written to `$4127` (hook, audio, LEDs), reported by `$83`.
     port_4127: u8,
@@ -749,7 +749,10 @@ impl FnsModem {
         }
         self.rx_block.push(byte);
         let cap = usize::from(self.coefficients[5]).max(1);
-        if byte == self.coefficients[0] || self.rx_block.len() >= cap {
+        // `$8A` = `$00` is no terminator at all: fixed-length records of `$8F` bytes
+        // (SMB-FCNS frames its replay channel that way).
+        let terminator = self.coefficients[0];
+        if (terminator != 0 && byte == terminator) || self.rx_block.len() >= cap {
             self.flush_rx();
         }
     }
