@@ -11,8 +11,15 @@
 //! |---------|-------|------|
 //! | `01` | `02` | The day's betting guidelines (bank 3 `$9580`) |
 //! | `11` | `12` | Subscriber registration (bank 3 `$9759`) |
+//! | `21` | `22` | Betting centre, 806-digit body (`$9319`) |
+//! | `31` | `32` | Betting centre, 867-digit body (`$944C`) |
+//! | `37` | `38` | Betting centre, 843-digit body (`$94E6`) |
+//!
+//! The information centre (its own frame, [`info`]) answers `x1` with `x5` (see
+//! [`INFO_REPLIES`]): `01` the meetings (開催案内), the others not identified yet.
 
 pub mod codec;
+pub mod info;
 
 use super::{Reply, Service, Session};
 use codec::{FrameReader, Message};
@@ -32,7 +39,8 @@ impl Service for JraPat {
 
 #[derive(Default)]
 struct JraPatSession {
-    reader: FrameReader,
+    /// The frame being gathered, from its `$02` to its `$0D`.
+    frame: Vec<u8>,
 }
 
 impl Session for JraPatSession {
@@ -41,17 +49,67 @@ impl Session for JraPatSession {
     }
 
     fn received(&mut self, bytes: &[u8]) -> Vec<Reply> {
-        self.reader
-            .push(bytes)
-            .into_iter()
-            .filter_map(|message| match message {
-                Message::Digits(digits) => answer(&digits),
-                // The cartridge sends again when it hears nothing.
-                Message::Garbled => None,
-            })
-            .map(|digits| Reply::now(codec::frame(&digits)))
-            .collect()
+        let mut replies = Vec::new();
+        for &byte in bytes {
+            if byte == codec::STX {
+                self.frame.clear();
+            } else if self.frame.is_empty() {
+                continue;
+            }
+            self.frame.push(byte);
+            if byte == codec::CR {
+                let frame = std::mem::take(&mut self.frame);
+                replies.extend(answer_frame(&frame).map(Reply::now));
+            }
+        }
+        replies
     }
+}
+
+/// The reply to a whole frame. The information centre's frames carry a `$03`, which the betting
+/// centre's never do (its table has no `$03`).
+fn answer_frame(frame: &[u8]) -> Option<Vec<u8>> {
+    if frame.contains(&info::ETX) {
+        return info::message(frame)
+            .and_then(answer_info)
+            .map(|reply| info::frame(&reply));
+    }
+    // The cartridge sends again when it hears nothing: a garbled frame gets no answer.
+    match FrameReader::default().push(frame).pop()? {
+        Message::Digits(digits) => answer(&digits).map(|reply| codec::frame(&reply)),
+        Message::Garbled => None,
+    }
+}
+
+/// The information centre's reply types and body lengths (bank 3: the type is checked by
+/// `$A8C3`, the body copied by `$A41D` with these lengths). The request is `x1`..., the reply
+/// `x5`; `22`, `32`, `33`, `34` are answered `26`, `36`, `37`, `38`.
+const INFO_REPLIES: [(&[u8; 2], &[u8; 2], usize); 12] = [
+    (b"01", b"05", 231),
+    (b"11", b"15", 1117),
+    (b"21", b"25", 711),
+    (b"22", b"26", 1063),
+    (b"31", b"35", 556),
+    (b"32", b"36", 797),
+    (b"33", b"37", 556),
+    (b"34", b"38", 666),
+    (b"41", b"45", 547),
+    (b"51", b"55", 0),
+    (b"61", b"65", 1066),
+    (b"71", b"75", 239),
+];
+
+/// The information centre's reply to one request: its type, the header (result code `0000`),
+/// a body of the cartridge's length. The bodies' fields are being mapped.
+fn answer_info(request: &[u8]) -> Option<Vec<u8>> {
+    let kind = request.get(..2)?;
+    let &(_, reply_kind, body) = INFO_REPLIES
+        .iter()
+        .find(|(asked, _, _)| &asked[..] == kind)?;
+    let mut reply = reply_kind.to_vec();
+    reply.extend_from_slice(&[b'0'; 36]);
+    reply.extend(std::iter::repeat_n(b'0', body));
+    Some(reply)
 }
 
 /// The reply to one request, `None` for a request not known yet.
@@ -59,8 +117,20 @@ fn answer(request: &str) -> Option<String> {
     match request.get(..2)? {
         "01" => Some(guidelines(request)),
         "11" => Some(registration(request)),
+        // Body lengths from the cartridge's copy tables (`$93A1`, `$946F`, `$9509`).
+        "21" => Some(plain("22", 806)),
+        "31" => Some(plain("32", 867)),
+        "37" => Some(plain("38", 843)),
         _ => None,
     }
+}
+
+/// A reply of the given type: the header (result code `0000`) and a zero body of the cartridge's
+/// length, its fields not mapped yet.
+fn plain(kind: &str, body: usize) -> String {
+    let mut reply = String::from(kind);
+    reply.push_str(&"0".repeat(36 + body));
+    reply
 }
 
 /// The day's betting guidelines (投票要項).
