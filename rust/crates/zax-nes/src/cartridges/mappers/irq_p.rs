@@ -308,6 +308,10 @@ pub struct IrqP {
     a12: A12Watcher,
     /// The NES 2.0 submapper, 0 on an iNES 1.0 header (lot NES20DB step 6: 417).
     sub: u8,
+    /// 357's DIP switches, the game the cartridge starts (`mapper357.cpp`): the low byte of the
+    /// cartridge's switch word (lot 10i), 0 (the *SMB2J* layout) for a game the switch table
+    /// does not list.
+    dip: u8,
 }
 
 impl IrqP {
@@ -409,6 +413,7 @@ impl IrqP {
                     0
                 }
             },
+            dip: memory.switches().unwrap_or(0).to_le_bytes()[0],
         };
         // `map_init_359`: PRG `$FC`, `$FD`, `$FF` and `prg[3]` 0 (puNES sets `prg[2]` twice),
         // CHR 0-7.
@@ -449,8 +454,15 @@ impl IrqP {
         let b = &mut self.banks;
         match self.kind {
             IrqPKind::M311 => b.map_prg_32k(r[0]),
-            // `prg_fix_357` with the DIP switch at 0 (J37): the *SMB2J* layout, `$4120` D0
-            // picking the second table.
+            // `mapper357.cpp`: a non-zero switch value is the outer bank of a UNROM game, `$8000`
+            // D0-D2 the inner bank, the last inner bank fixed at `$C000`.
+            IrqPKind::M357 if self.dip != 0 => {
+                let outer = i32::from(self.dip);
+                b.map_prg_16k(0, outer | (r[0] & 0x07));
+                b.map_prg_16k(2, outer | 0x07);
+            }
+            // `prg_fix_357` with the DIP switch at 0: the *SMB2J* layout, `$4120` D0 picking the
+            // second table.
             IrqPKind::M357 => {
                 const BANKS: [[i32; 8]; 2] = [[4, 3, 5, 3, 6, 3, 7, 3], [1, 1, 5, 1, 4, 1, 5, 1]];
                 let second = r[2] != 0;
@@ -1365,6 +1377,8 @@ impl IrqP {
     fn mirroring(&self) -> Option<NametableMirroring> {
         match self.kind {
             // `mirroring_fix_526`: vertical.
+            // `mapper357.cpp`: horizontal for the fourth game (switch value `$18`).
+            IrqPKind::M357 if self.dip == 0x18 => Some(NametableMirroring::Horizontal),
             IrqPKind::M357 | IrqPKind::M526 => Some(NametableMirroring::Vertical),
             // The FME-7's mirroring command.
             IrqPKind::M528 => Some(match self.nametables[0] & 0x03 {
@@ -1431,7 +1445,7 @@ impl IrqP {
         match (self.kind, address) {
             (IrqPKind::M311, 0x5000..=0x5FFF) => Some((17, 0x1000)),
             (IrqPKind::M311, 0x6000..=0x7FFF) => Some((9, 0x2000)),
-            (IrqPKind::M357, 0x6000..=0x7FFF) => {
+            (IrqPKind::M357, 0x6000..=0x7FFF) if self.dip == 0 => {
                 Some((if self.regs[2] != 0 { 0 } else { 2 }, 0x2000))
             }
             (IrqPKind::M368, 0x6000..=0x7FFF) => Some((2, 0x2000)),

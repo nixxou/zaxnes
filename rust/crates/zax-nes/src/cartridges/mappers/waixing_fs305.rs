@@ -123,6 +123,9 @@ pub struct WaixingFs305 {
     /// Submapper 3's solder-pad register, written at `$6000-$7FFF` (lot NES20DB step 6,
     /// NintendulatorNRS `mapper178.cpp` `writeSolderPad`); `None` on the other submappers.
     pad: Option<u8>,
+    /// The solder pads that pad read shows in D1-D0: the cartridge's switch word (lot 10i), all
+    /// off for a game the switch table does not list. Refreshed at reset.
+    solder: u8,
 }
 
 impl WaixingFs305 {
@@ -155,6 +158,7 @@ impl WaixingFs305 {
                 let header = memory.rom().header();
                 (mapper == 178 && header.is_nes20 && header.submapper == 3).then_some(0)
             },
+            solder: memory.switches().unwrap_or(0).to_le_bytes()[0] & 0x03,
         };
         board.update_banks();
         board
@@ -230,7 +234,7 @@ impl Mapper for WaixingFs305 {
         Ok(())
     }
 
-    /// Submapper 3 with the pad's D0 set: the solder pads (all off) replace D0-D1 of every
+    /// Submapper 3 with the pad's D0 set: the solder pads (the switch word) replace D0-D1 of every
     /// `$8000-$FFFF` read (`mapper178.cpp` `readSolderPad`).
     fn rom_windows(&self, memory: &CartridgeMemory) -> [usize; 4] {
         if self.pad.is_some_and(|pad| pad & 0x01 != 0) {
@@ -244,7 +248,7 @@ impl Mapper for WaixingFs305 {
             .banks
             .read_prg(address, memory.rom().prg_rom(), memory.prg_ram());
         if address >= 0x8000 && self.pad.is_some_and(|pad| pad & 0x01 != 0) {
-            return value.map(|byte| byte & !0x03);
+            return value.map(|byte| (byte & !0x03) | self.solder);
         }
         value
     }
@@ -254,6 +258,7 @@ impl Mapper for WaixingFs305 {
     /// also the configuration the FS305's hardwired A14 leaves usable, so a game on either PCB
     /// boots the same way.
     fn reset(&mut self, memory: &mut CartridgeMemory) {
+        self.solder = memory.switches().unwrap_or(0).to_le_bytes()[0] & 0x03;
         self.mode = 0;
         self.inner = 0;
         self.outer = 0;
