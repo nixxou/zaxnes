@@ -2457,6 +2457,32 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   which `req_core_090` does not see because its boards are silent at the save. Closed in
   NES20DB 8 (594): `load_state_inner` keeps the saved `level`; the VRC7 test that recorded the gap
   now asserts the round trip is byte for byte.
+- **FN1** Lot FNS-MODEM: the Famicom Network System's communication controller (CPU2, RF5A18 with
+  an 8 KiB internal ROM, CRC32 `b6521c65` per Ben Boldt's SourceGen project) is emulated at the
+  level of its command protocol (`fns_modem.rs`): its ROM is dumped but not published. What a
+  cartridge sees is after the nesdev wiki (2026-04-20), thread t=18530 and FCNS-Messenger's
+  driver; what it cannot see (MSM6827 audio, dial tone, rings, polarity reversal) is not modelled.
+  A dump of the ROM would allow running the real code on a 65C02 with the registers of the wiki.
+- **FN2** `$7D` (CRC-protected memory write): Super Mario Club and JRA-PAT patch CPU2's RAM with
+  code (an NMI ladder through `$0102`). The bytes are kept in a model of the RAM, `$7C` reads
+  them back, but the code is not run; the CRC of `$7C-$7F` is not checked either.
+- **FN3** Timings: CPU2's boot (70 000 Famicom cycles), its mailbox answering at once (the real
+  one polls), the `$8E` inter-character flush counted in byte times (unit unknown), the dial and
+  answer waits (60 s, 20 s units) are guesses; the line moves one byte per 14 915 cycles.
+- **FN4** Responses partly theory on the wiki: `$81` after `$01`, `$82` failure statuses, the
+  `$E0` parameter (0), the order of `$92`'s two CRC bytes (here high then low), the `$83` status
+  bytes 4-5 and 8 taken from one Super Mario Club capture (`A1 FB`, free slots for `$0D`).
+- **FN5** Adapter registers not modelled: `$40D4` reads `$07` (the tone receiver idle, as
+  observed), `$40D5` clocks, `$40D6` UART status, `$40B1` bits other than D3, the first
+  revisions' CPU2 reset on `$40C0` D2, `$40A9-$40AC`. The timer IRQ follows NintendulatorNRS;
+  its exact semantics were still open on the forum (TakuikaNinja, 2026-12-08).
+- **FN6** The dial string: digits `$30-$39`, `$3A-$3C` A-C, `$3E` `*`, `$3F` `#`; a letter takes
+  the byte after it (the cartridges' "B1" prefix) and is skipped. Dial-mode bytes `$20-$27` and
+  pauses `$80-$FF` are not timed.
+- **FN7** Super Mario Club's server (`zax-fns-server/src/smc.rs`) is ThroatyMumbo's
+  reverse-engineered far end, its content invented; it matches the Python original byte for byte
+  on a recorded session, but has not run against the cartridge in Zaxnes (no dump in the
+  collections, 2026-12-13). Other services (JRA-PAT, Famicom Trade, banks) need their dumps.
 - **NS17** Lot NES20DB 8, the mapper numbers NintendulatorNRS runs and this build did not, read
   from its sources (`iNES/`, `Hardware/h_Latch.cpp`, `h_MMC1.cpp`, `h_MMC3.cpp`, `h_VRC24.cpp`)
   and checked only on synthetic images: no image of the collections or of the owner's MAME folder
