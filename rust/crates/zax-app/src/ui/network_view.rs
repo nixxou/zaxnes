@@ -44,7 +44,7 @@ pub fn draw(ui: &Ui, host: &mut AppHost) -> bool {
         host,
         SettingId::NetServerNumbers,
         &strings::get(keys::NET_SERVER_NUMBERS),
-        "0000=echo",
+        "0000=echo; *=smc",
     );
     ui.text_disabled(strings::get(keys::NET_SERVER_SERVICES));
     match host.fns_server_status() {

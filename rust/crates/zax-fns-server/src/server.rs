@@ -171,7 +171,7 @@ fn dial(mut stream: TcpStream, number: &str, peer: SocketAddr, shared: &Shared) 
             return Ok(());
         }
     }
-    if let Some(id) = shared.config.fallback.clone() {
+    if let Some(id) = shared.config.fallback_service().map(str::to_owned) {
         return serve(stream, &id, number, peer, shared);
     }
     (shared.log)(&format!("{peer} called {number}: no answer"));

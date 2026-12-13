@@ -58,11 +58,17 @@ waiting on it (console to console, as FCNS-Messenger and SMB-FCNS do on two real
 
 1. [x] CPU2 HLE in zax-nes (`fns_modem.rs`), 10 tests driving the mailbox like the homebrew driver.
 2. [x] The keypad controller (HVC-051, 24 bits on `$4016` D1), plugged for every FNS cartridge, keys from the PC keyboard.
-3. [ ] `zax-fns-server` crate: the link protocol, the switchboard, the Super Mario Club service
-       (Rust port of the SMC-Server builders and its `site/` data), and the standalone binary.
+3. [x] `zax-fns-server` crate: the link protocol, the switchboard, the Super Mario Club service
+       (Rust port of SMC-Server's frame codec, replies, site and its `site/` data, checked byte
+       for byte against the Python original on a whole recorded session: 102 exchanges, 167
+       blocks, `tests/smc_oracle.rs`), and the standalone binary. `*` in the numbers is any
+       other number (after the consoles waiting for calls); default `0000=echo; *=smc`.
 4. [x] Zaxnes: the modem transport, the "Network" settings tab (server + modem), the modem
        accessory's server address and phone number.
-5. [ ] End-to-end checks: SMB-FCNS and FCNS-Messenger built locally, two Zaxnes on one server.
+5. [~] End-to-end checks: SMB-FCNS built locally (cc65 in WSL, the game's own ROM), two cores
+       wired as the switchboard does reach the 2-player game and Mario moves on both screens
+       (`tests/fns_link_smb_tests.rs`, `ZAXNES_SMBFCNS`). FCNS-Messenger needs llvm-mos (not
+       installed). Left: two Zaxnes windows on one server, by hand.
 6. [ ] Cartridge services: each one needs its dump to reverse its client (JRA-PAT, Famicom
        Trade, ...). No Famicom Network System dump is in the owner's collections (2026-12-13).
 7. [ ] libretro, docs, perf, full tests.

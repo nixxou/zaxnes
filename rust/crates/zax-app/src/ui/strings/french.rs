@@ -2130,7 +2130,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     (keys::NET_SERVER_HEADING, "Serveur"),
     (keys::NET_SERVER_LISTEN, "Écoute (adresse:port)"),
     (keys::NET_SERVER_NUMBERS, "Numéros (numéro=service ; ...)"),
-    (keys::NET_SERVER_SERVICES, "Services : echo (renvoie ce qu'il reçoit). 0.0.0.0 ouvre aux autres machines."),
+    (keys::NET_SERVER_SERVICES, "Services : smc (Super Mario Club, reconstruit), echo (renvoie ce qu'il reçoit). * est tout autre numéro, après les consoles en attente d'appel. 0.0.0.0 ouvre aux autres machines."),
     (keys::NET_SERVER_RUNNING, "Serveur en marche sur {0}"),
     (keys::NET_SERVER_STOPPED, "Serveur arrêté"),
     (keys::NET_SERVER_ERROR, "Le serveur ne peut pas écouter : {0}"),

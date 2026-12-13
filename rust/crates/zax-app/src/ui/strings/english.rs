@@ -2140,7 +2140,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     (keys::NET_SERVER_HEADING, "Server"),
     (keys::NET_SERVER_LISTEN, "Listen on (address:port)"),
     (keys::NET_SERVER_NUMBERS, "Numbers (number=service; ...)"),
-    (keys::NET_SERVER_SERVICES, "Services: echo (sends back what it receives). 0.0.0.0 lets other machines in."),
+    (keys::NET_SERVER_SERVICES, "Services: smc (Super Mario Club, rebuilt), echo (sends back what it receives). * is any other number, after the consoles waiting for calls. 0.0.0.0 lets other machines in."),
     (keys::NET_SERVER_RUNNING, "Server running on {0}"),
     (keys::NET_SERVER_STOPPED, "Server stopped"),
     (keys::NET_SERVER_ERROR, "The server cannot listen: {0}"),

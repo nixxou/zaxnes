@@ -3496,7 +3496,7 @@ fn achievements(out: &mut Vec<SettingDescriptor>) {
     }
     for (id, default) in [
         (SettingId::NetServerListen, "127.0.0.1:7451"),
-        (SettingId::NetServerNumbers, "0000=echo"),
+        (SettingId::NetServerNumbers, "0000=echo; *=smc"),
         (SettingId::NetModemServer, ""),
         (SettingId::NetModemNumber, "1234"),
     ] {

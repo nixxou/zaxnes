@@ -20,7 +20,9 @@ pub struct ServerConfig {
     pub numbers: BTreeMap<String, String>,
     /// Whether consoles may wait for calls (`ZFNS/1 ANSWER`) and be called by others.
     pub console_calls: bool,
-    /// The service a number not listed and not waited on leads to, if any.
+    /// The service a number not listed and not waited on leads to, if any (`*` in the
+    /// numbers of the Network tab). Super Mario Club by default: the number its cartridge
+    /// dials is in the cartridge.
     pub fallback: Option<String>,
 }
 
@@ -30,7 +32,7 @@ impl Default for ServerConfig {
             listen: format!("0.0.0.0:{DEFAULT_PORT}"),
             numbers: BTreeMap::from([("0000".to_owned(), "echo".to_owned())]),
             console_calls: true,
-            fallback: None,
+            fallback: Some("smc".to_owned()),
         }
     }
 }
@@ -42,8 +44,17 @@ impl ServerConfig {
         let number = normalize(number);
         self.numbers
             .iter()
-            .find(|(listed, _)| normalize(listed) == number)
+            .find(|(listed, _)| listed.as_str() != "*" && normalize(listed) == number)
             .map(|(_, service)| service.as_str())
+    }
+
+    /// The service for any other number: [`ServerConfig::fallback`], or a `*` entry of the
+    /// numbers.
+    #[must_use]
+    pub fn fallback_service(&self) -> Option<&str> {
+        self.fallback
+            .as_deref()
+            .or_else(|| self.numbers.get("*").map(String::as_str))
     }
 
     /// Reads a configuration file.

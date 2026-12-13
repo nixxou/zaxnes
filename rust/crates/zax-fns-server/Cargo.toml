@@ -13,6 +13,7 @@ publish.workspace = true
 [dependencies]
 serde = { workspace = true }
 serde_json = { workspace = true }
+encoding_rs = "0.8"
 
 [[bin]]
 name = "zaxnes-fns-server"

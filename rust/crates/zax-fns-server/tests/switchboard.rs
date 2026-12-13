@@ -12,6 +12,7 @@ use zax_fns_server::{ClientEvent, LinkClient, Server, ServerConfig};
 fn server() -> Server {
     let config = ServerConfig {
         listen: "127.0.0.1:0".into(),
+        fallback: None,
         ..ServerConfig::default()
     };
     Server::start(config, Arc::new(|_: &str| {})).unwrap()
@@ -88,4 +89,20 @@ fn no_server_is_a_failed_call() {
     let mut client = LinkClient::dial("127.0.0.1:1", "0000");
     let events = gather(&mut client, |e| !e.is_empty());
     assert_eq!(vec![ClientEvent::Failed(None)], events);
+}
+
+/// Super Mario Club over the network: any other number leads to it, it sends the "COM" CPU2
+/// waits for, then answers the card's login frame with "0002".
+#[test]
+fn super_mario_club_answers_a_login() {
+    let config = ServerConfig {
+        listen: "127.0.0.1:0".into(),
+        ..ServerConfig::default()
+    };
+    let server = Server::start(config, Arc::new(|_: &str| {})).unwrap();
+    let mut client = LinkClient::dial(&server.address().to_string(), "0570123456");
+    gather(&mut client, |e| data(e).ends_with(b"COM\r\n"));
+    client.send(&zax_fns_server::smc::card_frame(b"0001000000F3437974000100200"));
+    let reply = data(&gather(&mut client, |e| data(e).ends_with(b"\x03")));
+    assert_eq!(b"10035000400002", &reply[..14]);
 }

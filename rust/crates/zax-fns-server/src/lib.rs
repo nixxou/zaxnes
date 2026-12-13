@@ -21,6 +21,9 @@ pub mod config;
 pub mod link;
 pub mod server;
 pub mod service;
+pub mod smc;
+mod smc_halfwidth;
+pub mod smc_text;
 
 pub use client::{ClientEvent, LinkClient};
 pub use config::ServerConfig;

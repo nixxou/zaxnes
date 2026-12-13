@@ -71,5 +71,9 @@ impl Service for Echo {
 /// Every built-in service, by identifier.
 #[must_use]
 pub fn built_in() -> Vec<Box<dyn Service>> {
-    vec![Box::new(Echo)]
+    let mut services: Vec<Box<dyn Service>> = vec![Box::new(Echo)];
+    if let Ok(smc) = crate::smc::Smc::new() {
+        services.push(Box::new(smc));
+    }
+    services
 }
