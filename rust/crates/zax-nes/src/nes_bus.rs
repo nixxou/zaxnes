@@ -2431,6 +2431,13 @@ impl NesBus {
     /// [`NesBus::cpu_peek`] without the Game Genie.
     fn cpu_peek_unpatched(&self, address: u16) -> u8 {
         if address < 0x2000 {
+            // NES20DB lot 10h: a peek is the debugger's and the tracer's, never the frame's.
+            #[cfg(feature = "board-cpu-ram")]
+            if let Some(value) =
+                self.cartridge.as_ref().and_then(|cartridge| cartridge.cpu_ram_read(address))
+            {
+                return value;
+            }
             #[cfg(any(feature = "board-256", feature = "board-436"))]
             if address & 0x1000 != 0 {
                 if let Some(rom) = self.internal_rom.as_deref() {
@@ -2848,6 +2855,15 @@ impl NesBus {
     #[allow(clippy::inline_always)]
     #[inline(always)]
     fn ram_read_as<K: BoardKind>(&self, address: u16) -> u8 {
+        // NES20DB lot 10h: a constant, so only `CartRamKind`'s path holds this.
+        #[cfg(feature = "board-cpu-ram")]
+        if K::CART_RAM {
+            if let Some(value) =
+                self.cartridge.as_ref().and_then(|cartridge| cartridge.cpu_ram_read(address))
+            {
+                return value;
+            }
+        }
         #[cfg(any(feature = "board-256", feature = "board-436"))]
         if K::VT {
             if address & 0x1000 != 0 {
@@ -2868,6 +2884,16 @@ impl NesBus {
     #[allow(clippy::inline_always)]
     #[inline(always)]
     fn ram_write_as<K: BoardKind>(&mut self, address: u16, value: u8) {
+        // NES20DB lot 10h: likewise.
+        #[cfg(feature = "board-cpu-ram")]
+        if K::CART_RAM
+            && self
+                .cartridge
+                .as_mut()
+                .is_some_and(|cartridge| cartridge.cpu_ram_write(address, value))
+        {
+            return;
+        }
         #[cfg(any(feature = "board-256", feature = "board-436"))]
         if K::VT {
             if address & 0x1000 != 0 && self.internal_rom.is_some() {

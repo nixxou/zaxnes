@@ -1794,6 +1794,10 @@ impl NesCore {
                 // Lot CHEATS: the Game Genie's codes take their own path.
                 let patched = self.bus.rom_patched() && !self.bus.has_own_path();
                 let done = match self.bus.cartridge().filter(|_| !generic && !patched) {
+                    #[cfg(feature = "board-cpu-ram")]
+                    Some(cartridge) if cartridge.answers_cpu_ram() => {
+                        self.run_fidelity_plus_steps::<crate::cartridges::CartRamKind>(idle_loop)
+                    }
                     Some(cartridge) => with_board_kind!(cartridge.board(), K => {
                         self.run_fidelity_plus_steps::<K>(idle_loop)
                     }),
@@ -1864,6 +1868,7 @@ impl NesCore {
             && !self.generic_path
             && !self.bus.is_vs_image()
             && !self.bus.rom_patched()
+            && !self.bus.answers_cpu_ram()
             && self
                 .bus
                 .cartridge()
@@ -1879,6 +1884,13 @@ impl NesCore {
                 Some(cartridge) if fast => with_fast_board_kind!(cartridge.board(), K => {
                     self.run_fast_frame_steps::<K>(frame.idle_loop, until)
                 }, self.run_slice_steps::<AnyBoard>(frame.idle_loop, until, fidelity)),
+                #[cfg(feature = "board-cpu-ram")]
+                Some(cartridge) if cartridge.answers_cpu_ram() => self
+                    .run_slice_steps::<crate::cartridges::CartRamKind>(
+                        frame.idle_loop,
+                        until,
+                        fidelity,
+                    ),
                 Some(cartridge) => with_board_kind!(cartridge.board(), K => {
                     self.run_slice_steps::<K>(frame.idle_loop, until, fidelity)
                 }),
@@ -1980,6 +1992,10 @@ impl NesCore {
             let generic =
                 (self.generic_path || self.bus.is_vs_image() || patched) && !self.bus.has_own_path();
             let done = match self.bus.cartridge().filter(|_| !generic) {
+                #[cfg(feature = "board-cpu-ram")]
+                Some(cartridge) if cartridge.answers_cpu_ram() => {
+                    self.run_frame_steps::<crate::cartridges::CartRamKind>(idle_loop)
+                }
                 Some(cartridge) => {
                     with_board_kind!(cartridge.board(), K => self.run_frame_steps::<K>(idle_loop))
                 }
@@ -2326,7 +2342,11 @@ impl NesCore {
     /// One frame through the fast core, when the board has a fast path: `false` (nothing run)
     /// otherwise, and the standard loop takes the frame.
     fn run_fast_frame(&mut self, idle_loop: Option<(u16, u16)>) -> bool {
-        if self.generic_path || self.bus.is_vs_image() || self.bus.rom_patched() {
+        if self.generic_path
+            || self.bus.is_vs_image()
+            || self.bus.rom_patched()
+            || self.bus.answers_cpu_ram()
+        {
             return false;
         }
         if !self

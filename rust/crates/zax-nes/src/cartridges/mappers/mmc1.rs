@@ -444,6 +444,24 @@ impl Mmc1 {
 impl Mapper for Mmc1 {
     banked!();
 
+    /// NintendulatorNRS `mapper001.cpp` `load`: "For NES Test Station", a mapper-1 game the
+    /// switch table lists reads its switches at `$1000-$1FFF` (NES20DB lot 10h). Asked once per
+    /// frame; every other mapper-1 game answers `false` and keeps `Mmc1Kind`'s path.
+    #[cfg(feature = "board-cpu-ram")]
+    fn answers_cpu_ram(&self, memory: &CartridgeMemory) -> bool {
+        memory.switches().is_some() && memory.rom().header().mapper == 1
+    }
+
+    /// `mapper001.cpp` `readSwitch`: `$1000-$1FFF` reads the switch word's low byte; writes keep
+    /// reaching the console's RAM, as there.
+    #[cfg(feature = "board-cpu-ram")]
+    fn cpu_ram_read(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
+        if address & 0x1000 == 0 || memory.rom().header().mapper != 1 {
+            return None;
+        }
+        memory.switches().map(|word| word.to_le_bytes()[0])
+    }
+
     fn save_registers(&self, writer: &mut StateWriter) {
         writer.write_i32(self.shift);
         writer.write_i32(self.shift_count);

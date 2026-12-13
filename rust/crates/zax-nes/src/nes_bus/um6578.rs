@@ -61,7 +61,21 @@ impl NesBus {
     /// choices (the generic path, the Game Genie): the UM6578, the Bit-79 (NES20DB lot 10b).
     #[must_use]
     pub fn has_own_path(&self) -> bool {
-        self.is_um6578() || self.is_bit79()
+        self.is_um6578() || self.is_bit79() || self.answers_cpu_ram()
+    }
+
+    /// Whether the cartridge answers the console's RAM addresses now (NES20DB lot 10h), whose
+    /// frames then take `CartRamKind`'s path.
+    #[must_use]
+    pub fn answers_cpu_ram(&self) -> bool {
+        #[cfg(feature = "board-cpu-ram")]
+        {
+            self.cartridge
+                .as_ref()
+                .is_some_and(crate::cartridges::Cartridge::answers_cpu_ram)
+        }
+        #[cfg(not(feature = "board-cpu-ram"))]
+        false
     }
 
     /// Whether the cartridge is the Bit-79 computer (NES20DB lot 10b).

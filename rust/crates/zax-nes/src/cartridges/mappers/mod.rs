@@ -1040,6 +1040,28 @@ pub trait Mapper {
     #[cfg(any(feature = "board-256", feature = "board-436"))]
     fn vt_input_write(&mut self, _value: u8) {}
 
+    /// NES20DB lot 10h: whether the cartridge answers the console's RAM addresses
+    /// (`$0000-$1FFF`) now, which sends its frames down [`crate::cartridges::CartRamKind`]'s
+    /// path; asked once per frame, never on a read.
+    #[cfg(feature = "board-cpu-ram")]
+    fn answers_cpu_ram(&self, _memory: &CartridgeMemory) -> bool {
+        false
+    }
+
+    /// NES20DB lot 10h: a CPU read of `$0000-$1FFF` the cartridge drives, `None` to leave it to
+    /// the console's RAM. Reached on [`crate::cartridges::CartRamKind`]'s path alone.
+    #[cfg(feature = "board-cpu-ram")]
+    fn cpu_ram_read(&self, _memory: &CartridgeMemory, _address: u16) -> Option<u8> {
+        None
+    }
+
+    /// NES20DB lot 10h: a CPU write of `$0000-$1FFF` the cartridge takes; `true` keeps it from
+    /// the console's RAM.
+    #[cfg(feature = "board-cpu-ram")]
+    fn cpu_ram_write(&mut self, _memory: &mut CartridgeMemory, _address: u16, _value: u8) -> bool {
+        false
+    }
+
     /// NES20DB step 7: a `$4016`/`$4017` read (`port` 0 or 1) as such a board alters it.
     #[cfg(any(feature = "board-256", feature = "board-436"))]
     fn vt_input_read(&self, _port: u8, value: u8) -> u8 {

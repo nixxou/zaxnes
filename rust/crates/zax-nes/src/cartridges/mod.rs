@@ -38,6 +38,8 @@ pub use board::OneBusKind;
 pub use board::Um6578Kind;
 #[cfg(feature = "board-bit79")]
 pub use board::Bit79Kind;
+#[cfg(feature = "board-cpu-ram")]
+pub use board::CartRamKind;
 pub(crate) use board::{has_fast_path, with_board_kind, with_fast_board_kind};
 pub use board::{
     AnyBoard, AxRomKind, BoardKind, CnRomKind, Fast, Fid, Mmc1Kind, Mmc3Kind, Mmc5Kind, NromKind,
@@ -1763,6 +1765,26 @@ impl Cartridge {
     #[cfg(any(feature = "board-256", feature = "board-436"))]
     pub fn vt_input_write(&mut self, value: u8) {
         self.board.vt_input_write(value);
+    }
+
+    /// See [`Mapper::answers_cpu_ram`].
+    #[cfg(feature = "board-cpu-ram")]
+    #[must_use]
+    pub fn answers_cpu_ram(&self) -> bool {
+        self.board.answers_cpu_ram(&self.memory)
+    }
+
+    /// See [`Mapper::cpu_ram_read`].
+    #[cfg(feature = "board-cpu-ram")]
+    #[must_use]
+    pub fn cpu_ram_read(&self, address: u16) -> Option<u8> {
+        self.board.cpu_ram_read(&self.memory, address)
+    }
+
+    /// See [`Mapper::cpu_ram_write`].
+    #[cfg(feature = "board-cpu-ram")]
+    pub fn cpu_ram_write(&mut self, address: u16, value: u8) -> bool {
+        self.board.cpu_ram_write(&mut self.memory, address, value)
     }
 
     /// See [`Mapper::vt_input_read`].

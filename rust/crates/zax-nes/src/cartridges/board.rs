@@ -463,6 +463,21 @@ impl Mapper for Board {
         dispatch!(self, b => b.vt_input_read(port, value))
     }
 
+    #[cfg(feature = "board-cpu-ram")]
+    fn answers_cpu_ram(&self, memory: &CartridgeMemory) -> bool {
+        dispatch!(self, b => b.answers_cpu_ram(memory))
+    }
+
+    #[cfg(feature = "board-cpu-ram")]
+    fn cpu_ram_read(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
+        dispatch!(self, b => b.cpu_ram_read(memory, address))
+    }
+
+    #[cfg(feature = "board-cpu-ram")]
+    fn cpu_ram_write(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) -> bool {
+        dispatch!(self, b => b.cpu_ram_write(memory, address, value))
+    }
+
     #[cfg(any(feature = "board-256", feature = "board-436"))]
     fn apu_status(&self, status: u8) -> u8 {
         dispatch!(self, b => b.apu_status(status))
@@ -912,6 +927,11 @@ pub trait BoardKind {
     /// so no other path holds a test for them.
     const BIT79: bool = false;
 
+    /// Whether this kind's cartridge answers the console's RAM addresses (NES20DB lot 10h, the
+    /// NES Test Station): `true` for [`CartRamKind`] alone (and its [`Fid`] copy), so the test
+    /// in the RAM read and write is no code at all on every other path.
+    const CART_RAM: bool = false;
+
     /// The Bit-79 board, on [`Bit79Kind`]'s path; `None` on every other (NES20DB lot 10b).
     #[cfg(feature = "board-bit79")]
     #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
@@ -961,6 +981,7 @@ impl<K: BoardKind> BoardKind for Fid<K> {
     const SCRAMBLES_OPCODES: bool = K::SCRAMBLES_OPCODES;
     const VT: bool = K::VT;
     const BIT79: bool = K::BIT79;
+    const CART_RAM: bool = K::CART_RAM;
 
     #[cfg(feature = "board-405")]
     #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
@@ -1039,6 +1060,37 @@ impl BoardKind for PatchedBoard {
     const RUNS_VS: bool = true;
     const PATCHES_ROM: bool = true;
     const SCRAMBLES_OPCODES: bool = true;
+
+    #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
+    #[inline(always)]
+    fn matches(_: &Board) -> bool {
+        true
+    }
+
+    #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
+    #[inline(always)]
+    fn board(board: &Board) -> &Board {
+        board
+    }
+
+    #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
+    #[inline(always)]
+    fn board_mut(board: &mut Board) -> &mut Board {
+        board
+    }
+}
+
+/// NES20DB lot 10h: every board through the [`Board`] dispatch, as [`AnyBoard`], with
+/// [`BoardKind::CART_RAM`] set — the path of a cartridge that answers the console's RAM
+/// addresses, chosen per frame by [`crate::cartridges::Cartridge::answers_cpu_ram`].
+#[cfg(feature = "board-cpu-ram")]
+pub enum CartRamKind {}
+
+#[cfg(feature = "board-cpu-ram")]
+impl BoardKind for CartRamKind {
+    type B = Board;
+
+    const CART_RAM: bool = true;
 
     #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
     #[inline(always)]
