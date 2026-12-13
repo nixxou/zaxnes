@@ -271,3 +271,43 @@ fn mapper_12_reads_its_language_from_the_switches() {
     assert_eq!(core.cartridge_switches(), None);
     assert_eq!(core.read_memory(0x4132), 1);
 }
+
+/// A mapper `number` image of 512 KiB PRG whose 8 KiB page `n` starts with the byte `n`; every
+/// page loops at `$E100` and points its vectors there.
+fn paged_image_of(number: u8) -> Vec<u8> {
+    const PAGES: usize = 64;
+    let mut image = vec![0u8; 16 + PAGES * 0x2000 + 0x2000];
+    image[..4].copy_from_slice(b"NES\x1A");
+    image[4] = u8::try_from(PAGES / 2).unwrap();
+    image[5] = 1;
+    image[6] = number << 4;
+    image[7] = number & 0xF0;
+    for page in 0..PAGES {
+        let base = 16 + page * 0x2000;
+        image[base] = u8::try_from(page).unwrap();
+        image[base + 0x100..base + 0x103].copy_from_slice(&[0x4C, 0x00, 0xE1]);
+        for vector in 0..3 {
+            image[base + 0x1FFA + 2 * vector..base + 0x1FFC + 2 * vector]
+                .copy_from_slice(&[0x00, 0xE1]);
+        }
+    }
+    image
+}
+
+/// `mapper205.cpp` `writeReg`: with the pad closed, block 1 is taken as block 3; open, as
+/// before.
+#[test]
+fn mapper_205_takes_block_1_as_block_3_with_its_pad_closed() {
+    let image = paged_image_of(205);
+    let page_after_block_1 = |core: &mut NesCore| {
+        enable_ram(core);
+        core.write_memory(0x6000, 0x01);
+        core.read_memory(0x8000)
+    };
+    let open = page_after_block_1(&mut with_switches(&image, 0));
+    let closed = page_after_block_1(&mut with_switches(&image, 1));
+    let plain = page_after_block_1(&mut machine_with(&image, "Plain.nes"));
+    assert_eq!(open, plain, "an open pad keeps the board as it was");
+    assert_eq!(closed, 0x30, "block 3");
+    assert_ne!(open, closed);
+}
