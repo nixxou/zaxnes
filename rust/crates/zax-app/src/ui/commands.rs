@@ -43,6 +43,9 @@ pub const SHOW_BARCODE: &str = "ui.show_barcode";
 /// The Systems window (lot SYSTEMS).
 pub const SHOW_SYSTEMS: &str = "ui.show_systems";
 
+/// The cartridge's switches over the game (lot NES20DB 10i).
+pub const SHOW_CARTRIDGE_SWITCHES: &str = "ui.show_cartridge_switches";
+
 /// Escape in game (lot KEYS, `RetroArch` layout): the first press warns, a second one close behind
 /// quits, when `ui.escape_quits` is on.
 pub const ESCAPE_QUIT: &str = "ui.escape_quit";
@@ -78,11 +81,13 @@ pub enum UiCommand {
     ShowBarcode,
     /// The Systems window (lot SYSTEMS).
     ShowSystems,
+    /// The cartridge's switches (lot NES20DB 10i).
+    ShowCartridgeSwitches,
 }
 
 impl UiCommand {
     /// Every command of the interface.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::ToggleDebugOverlay,
         Self::CloseWindows,
         Self::ToggleConsole,
@@ -97,6 +102,7 @@ impl UiCommand {
         Self::ShowConsoleAssignments,
         Self::ShowBarcode,
         Self::ShowSystems,
+        Self::ShowCartridgeSwitches,
     ];
 
     /// The stable name of the command.
@@ -117,6 +123,7 @@ impl UiCommand {
             Self::ShowConsoleAssignments => SHOW_CONSOLE_ASSIGNMENTS,
             Self::ShowBarcode => SHOW_BARCODE,
             Self::ShowSystems => SHOW_SYSTEMS,
+            Self::ShowCartridgeSwitches => SHOW_CARTRIDGE_SWITCHES,
         }
     }
 

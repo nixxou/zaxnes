@@ -2226,6 +2226,12 @@ pub(crate) fn draw_console(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
             }
         }
     }
+    // Lot NES20DB 10i: the cartridge, its switches drawn as they are now and flipped here.
+    if super::super::cartridge_switches::current(frame.host).is_some() {
+        ui.spacing();
+        ui.separator();
+        super::super::cartridge_switches::draw_picture(ui, frame.host);
+    }
     if let Some(source) = clicked {
         model.reveal(source);
     }

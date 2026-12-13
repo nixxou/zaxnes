@@ -168,6 +168,13 @@ fn common() -> Vec<MenuShortcut> {
             host(Command::AnnotateMovie),
             "Ctrl+M",
         ),
+        // Lot NES20DB 10i: the cartridge's switches, D for DIP.
+        shortcut(
+            Key::D,
+            ShortcutModifiers::CONTROL,
+            ShortcutCommand::Ui(UiCommand::ShowCartridgeSwitches),
+            "Ctrl+D",
+        ),
         // Lot BARCODE: the reader's window, B for barcode.
         shortcut(
             Key::B,

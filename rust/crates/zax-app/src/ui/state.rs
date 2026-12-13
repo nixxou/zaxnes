@@ -41,6 +41,8 @@ pub struct UiState {
     pub barcode: bool,
     /// The Systems window: machines, BIOS, tapes, floppies (lot SYSTEMS).
     pub systems: bool,
+    /// The cartridge's switches over the game (lot NES20DB 10i).
+    pub cartridge_switches: bool,
 }
 
 impl UiState {

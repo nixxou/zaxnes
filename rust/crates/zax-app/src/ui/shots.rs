@@ -39,9 +39,11 @@ enum Screen {
     Handheld(HandheldScreen),
     /// One picture of the Visualiser drawn alone.
     Gallery(GalleryItem),
+    /// The cartridge's switches over the game (lot NES20DB 10i, Ctrl+D).
+    CartridgeSwitches,
 }
 
-const DESKTOP_PLAN: [(&str, Screen); 25] = [
+const DESKTOP_PLAN: [(&str, Screen); 26] = [
     ("options-image-nes", Screen::Tab(OptionsTab::NesPicture)),
     ("options-rendu-3d", Screen::Tab(OptionsTab::Render3d)),
     ("options-lumiere", Screen::Tab(OptionsTab::Light)),
@@ -76,6 +78,7 @@ const DESKTOP_PLAN: [(&str, Screen); 25] = [
     ("a-propos", Screen::About),
     ("succes", Screen::AchievementList),
     ("shaders", Screen::Shaders),
+    ("interrupteurs-cartouche", Screen::CartridgeSwitches),
 ];
 
 /// The handheld screens, photographed at the size of the window (640x480 for the devices).
@@ -380,6 +383,7 @@ fn arrange(ui: &mut ZaxUi, screen: Screen) {
         Screen::About => ui.state.about = true,
         Screen::AchievementList => ui.state.achievements = true,
         Screen::Shaders => ui.state.shaders = true,
+        Screen::CartridgeSwitches => ui.state.cartridge_switches = true,
         Screen::Tab(tab) => {
             ui.state.options = true;
             ui.force_options_tab = Some(tab);

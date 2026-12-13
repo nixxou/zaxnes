@@ -113,6 +113,14 @@ pub(super) fn draw(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) 
         if let Some(_item) = ui.tab_item(strings::get("controls.keyboard")) {
             draw_keyboard(ui, model, frame);
         }
+        // Lot NES20DB 10i: the cartridge's DIP switches and solder pads (Ctrl+D over the game).
+        if let Some(_item) = ui.tab_item(strings::get("controls.cartridge")) {
+            if super::super::cartridge_switches::current(frame.host).is_some() {
+                super::super::cartridge_switches::draw_picture(ui, frame.host);
+            } else {
+                ui.text_wrapped(strings::get("cartridge_switches.none"));
+            }
+        }
     }
     ui.spacing();
     ui.text_disabled(strings::get("controls.accessories.later"));

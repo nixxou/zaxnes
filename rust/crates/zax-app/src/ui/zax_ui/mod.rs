@@ -8,6 +8,7 @@
 
 mod achievements;
 mod barcode;
+pub(crate) mod cartridge_switches;
 mod systems;
 mod cheats;
 pub(crate) mod controls;
@@ -416,6 +417,9 @@ impl ZaxUi {
         if self.state.systems {
             self.draw_systems(ui, frame.host);
         }
+        if self.state.cartridge_switches {
+            self.draw_cartridge_switches(ui, frame.host);
+        }
         Self::draw_bezel_window(ui, frame.host);
         // REQ-UI-110: the confirmation box is drawn last, so it sits over everything else. The
         // import dialogue of AMD-056 REQ-UI-214 belongs to the interface, not to the host, and
@@ -572,6 +576,10 @@ impl ZaxUi {
             UiCommand::ShowBarcode => {
                 self.open_barcode();
                 self.console_request = Some(UiCommand::ShowBarcode);
+            }
+            UiCommand::ShowCartridgeSwitches => {
+                self.state.cartridge_switches = !self.state.cartridge_switches;
+                self.console_request = Some(UiCommand::ShowCartridgeSwitches);
             }
             UiCommand::ShowSystems => {
                 self.systems.refresh();

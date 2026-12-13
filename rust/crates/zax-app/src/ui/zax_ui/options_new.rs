@@ -998,67 +998,13 @@ mod tests {
     }
 }
 
-/// The cartridge's DIP switches and solder pads (lot NES20DB 10i): one list per setting the
-/// switch table names, the choice kept as the game's own option and put in force on the board
-/// at once; the board reads most of them at reset, which the button beside does.
+/// The cartridge's DIP switches and solder pads (lot NES20DB 10i), as a named list; nothing
+/// for a game the switch table does not list.
 fn draw_cartridge_switches(ui: &Ui, host: &mut AppHost) {
-    let Some(rom) = host.current_rom_path().map(str::to_owned) else {
+    if super::cartridge_switches::current(host).is_none() {
         return;
-    };
-    let Some((game, word)) = host
-        .session()
-        .and_then(|session| session.core().cartridge_switches())
-    else {
-        return;
-    };
+    }
     ui.spacing();
     ui.separator();
-    ui.text(strings::get("options.new.cartridge_switches"));
-    ui.text_disabled(&game.name);
-    let mut chosen = word;
-    for (index, setting) in game.settings.iter().enumerate() {
-        let current = word & setting.mask;
-        let shown = setting
-            .choices
-            .iter()
-            .find(|choice| choice.value == current)
-            .map_or_else(|| format!("${current:X}"), |choice| choice.name.clone());
-        let label = format!("{}##cartridge_switch{index}", setting.name);
-        if let Some(_combo) = ui.begin_combo(label, &shown) {
-            for choice in &setting.choices {
-                if ui
-                    .selectable_config(&choice.name)
-                    .selected(choice.value == current)
-                    .build()
-                {
-                    chosen = (chosen & !setting.mask) | (choice.value & setting.mask);
-                }
-            }
-        }
-    }
-    if chosen != word {
-        let mut options = host.game_options(&rom);
-        options.retain(|(id, _)| *id != SettingId::EmuCartridgeSwitches);
-        if chosen != game.default_value() {
-            if let Ok(value) = i32::try_from(chosen) {
-                options.push((SettingId::EmuCartridgeSwitches, SettingValue::Int(value)));
-            }
-        }
-        host.set_game_options(&rom, options);
-        if let Some(session) = host.session_mut() {
-            if let Some(core) = session.core_mut().zaxnes_mut() {
-                core.set_cartridge_switches(Some(chosen));
-            }
-        }
-        play(host, UiSound::Confirm);
-    }
-    ui.text_colored(LATER, strings::get("options.new.cartridge_switches_reset"));
-    ui.same_line();
-    if ui.button(strings::get("options.new.cartridge_switches_apply")) {
-        host.enqueue(
-            crate::emulation::commands::Command::Reset,
-            crate::emulation::commands::CommandArgs::default(),
-        );
-        play(host, UiSound::Confirm);
-    }
+    super::cartridge_switches::draw_list(ui, host);
 }
