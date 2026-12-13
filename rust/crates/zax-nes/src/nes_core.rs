@@ -944,6 +944,11 @@ impl NesCore {
         if let Some(cartridge) = self.bus.cartridge_mut() {
             cartridge.memory_mut().set_switches(switches);
         }
+        // A VS. System's DIP switches are the word's low byte (`h_VS.cpp`).
+        #[cfg(feature = "board-vs-system")]
+        if let (Some(word), Some(vs)) = (switches, self.vs_system_mut()) {
+            vs.set_dip_switches(word.to_le_bytes()[0]);
+        }
     }
 
     /// Whether the game is Bung's Doctor PC Jr. (its BIOS, NES20DB lot 10c).
@@ -1218,6 +1223,23 @@ impl NesCore {
         // power-on that has the boards read it. A game the table does not list has none.
         if let Some(word) = self.next_cartridge_switches {
             if cartridge.memory().switches().is_some() {
+                cartridge.memory_mut().set_switches(Some(word));
+            }
+        }
+        // A VS. System the table lists: the word's low byte is the cabinet's DIP switches
+        // (NintendulatorNRS `h_VS.cpp`). The game's own setting wins, then the host's global
+        // DIP switches when any is on, then the table's default; the word follows what is used.
+        #[cfg(feature = "board-vs-system")]
+        if let Some(table) = cartridge.memory().switches() {
+            let word = match self.next_cartridge_switches {
+                Some(word) => word,
+                None if self.vs_dip_switches != 0 => {
+                    (table & !0xFF) | u32::from(self.vs_dip_switches)
+                }
+                None => table,
+            };
+            if let Some(vs) = self.vs_system_mut() {
+                vs.set_dip_switches(word.to_le_bytes()[0]);
                 cartridge.memory_mut().set_switches(Some(word));
             }
         }
