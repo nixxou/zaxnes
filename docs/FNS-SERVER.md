@@ -24,10 +24,14 @@ Services:
   calendars, sales data, ratings). Rebuilt from the cartridge's own code by ThroatyMumbo
   (SMC-Server, MIT), ported to Rust; its content is invented (see
   `rust/crates/zax-fns-server/smc-site/`). Any member number and PIN are accepted.
+- `jrapat`: JRA-PAT, the Japan Racing Association's betting service, rebuilt from the
+  cartridge's own code (rev 6). So far: subscriber registration. JRA-PAT dials the centre
+  number typed in its registration form, so give that number to `jrapat` in the numbers
+  (`0312345678=jrapat`), or make `jrapat` the fallback.
 - `echo`: sends back whatever it receives, to check a connection.
 
-The other cartridges (JRA-PAT, the Famicom Trade brokers, the banks...) need their own
-services, each rebuilt from its cartridge.
+The other cartridges (the Famicom Trade brokers, the banks...) need their own services, each
+rebuilt from its cartridge.
 
 ## In Zaxnes
 
