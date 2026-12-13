@@ -84,6 +84,31 @@ fn nothing_answers_an_unknown_number() {
     assert_eq!(vec![ClientEvent::Failed(Some(Verdict::NoAnswer))], events);
 }
 
+/// A caller outside the allowed addresses is hung up on before its greeting is read.
+#[test]
+fn a_caller_not_allowed_is_refused() {
+    let config = ServerConfig {
+        listen: "127.0.0.1:0".into(),
+        allowed: "203.0.113.0/24".into(),
+        ..ServerConfig::default()
+    };
+    let server = Server::start(config, Arc::new(|_: &str| {})).unwrap();
+    let mut client = LinkClient::dial(&server.address().to_string(), "0000");
+    let events = gather(&mut client, |e| !e.is_empty());
+    assert!(!events.contains(&ClientEvent::Connected), "{events:?}");
+}
+
+/// A list of allowed addresses the server cannot read stops it from starting.
+#[test]
+fn a_wrong_allowed_list_is_an_error() {
+    let config = ServerConfig {
+        listen: "127.0.0.1:0".into(),
+        allowed: "local, nowhere".into(),
+        ..ServerConfig::default()
+    };
+    assert!(Server::start(config, Arc::new(|_: &str| {})).is_err());
+}
+
 #[test]
 fn no_server_is_a_failed_call() {
     let mut client = LinkClient::dial("127.0.0.1:1", "0000");

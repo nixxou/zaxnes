@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
+use crate::allow::AllowList;
 use crate::config::ServerConfig;
 use crate::link::{read_line, Greeting, Verdict};
 use crate::services::{self as service, Reply, Service};
@@ -22,6 +23,7 @@ pub type Logger = Arc<dyn Fn(&str) + Send + Sync>;
 
 struct Shared {
     config: ServerConfig,
+    allowed: AllowList,
     services: Vec<Box<dyn Service>>,
     /// Consoles waiting for a call, by number.
     waiting: Mutex<HashMap<String, TcpStream>>,
@@ -45,17 +47,23 @@ impl Server {
     pub fn start(config: ServerConfig, log: Logger) -> io::Result<Self> {
         let services = service::built_in(&config)
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        let allowed = AllowList::parse(&config.allowed)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
         let listener = TcpListener::bind(&config.listen)?;
         listener.set_nonblocking(true)?;
         let address = listener.local_addr()?;
         let shared = Arc::new(Shared {
             config,
+            allowed,
             services,
             waiting: Mutex::new(HashMap::new()),
             stop: AtomicBool::new(false),
             log,
         });
-        (shared.log)(&format!("listening on {address}"));
+        (shared.log)(&format!(
+            "listening on {address}, calls allowed from: {}",
+            shared.config.allowed
+        ));
         let accept_shared = Arc::clone(&shared);
         let accept = thread::Builder::new()
             .name("fns-accept".into())
@@ -99,6 +107,10 @@ impl Drop for Server {
 fn accept_loop(listener: &TcpListener, shared: &Arc<Shared>) {
     while !shared.stop.load(Ordering::Relaxed) {
         match listener.accept() {
+            Ok((stream, peer)) if !shared.allowed.allows(peer.ip()) => {
+                (shared.log)(&format!("{peer}: refused, not in the allowed addresses"));
+                let _ = stream.shutdown(Shutdown::Both);
+            }
             Ok((stream, peer)) => {
                 let for_call = Arc::clone(shared);
                 let spawned = thread::Builder::new()

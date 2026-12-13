@@ -16,6 +16,7 @@
 //! [`client`] the side Zaxnes dials with, [`config`] what a server serves. The binary
 //! `zaxnes-fns-server` runs a server alone, to put online without Zaxnes.
 
+pub mod allow;
 pub mod client;
 pub mod config;
 pub mod link;

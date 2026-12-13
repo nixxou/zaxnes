@@ -15,6 +15,9 @@ pub struct ServerConfig {
     /// The address and port to listen on: `0.0.0.0:7451` for everyone, `127.0.0.1:7451` for
     /// this machine only.
     pub listen: String,
+    /// Who may call: address ranges, `local` (this machine), `lan` (and the private networks)
+    /// or `*` (everyone); see [`crate::allow`]. Only this machine by default.
+    pub allowed: String,
     /// Number dialed -> service identifier (`"echo"`, `"smc"`...). A number not listed rings
     /// a console waiting on it, if console-to-console calls are allowed.
     pub numbers: BTreeMap<String, String>,
@@ -65,6 +68,7 @@ impl Default for ServerConfig {
     fn default() -> Self {
         Self {
             listen: format!("0.0.0.0:{DEFAULT_PORT}"),
+            allowed: "local".to_owned(),
             numbers: BTreeMap::from([("0000".to_owned(), "echo".to_owned())]),
             console_calls: true,
             fallback: Some("smc".to_owned()),

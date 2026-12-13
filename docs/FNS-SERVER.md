@@ -33,6 +33,21 @@ Services:
 The other cartridges (the Famicom Trade brokers, the banks...) need their own services, each
 rebuilt from its cartridge.
 
+## Who may call
+
+The server answers only the addresses it is told to; the others are hung up on at once and
+logged. The list is words separated by commas:
+
+| Word | Who |
+| --- | --- |
+| `local` | this machine only (127.0.0.0/8, ::1): the default |
+| `lan` | this machine and the private networks (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, fc00::/7, fe80::/10) |
+| `*` | everyone |
+| `203.0.113.7`, `203.0.113.0/24`, `2001:db8::/32` | that address or range |
+
+A server open to other machines needs both a *Listen on* address they reach (`0.0.0.0:7451`)
+and an allowed list that takes them in (`lan`, `*`, or their ranges).
+
 ## In Zaxnes
 
 *Network* tab of the options:
@@ -60,16 +75,20 @@ console's number, default `1234`). The keypad is on the frontend's keyboard, as 
 ## Alone, online
 
 ```text
-zaxnes-fns-server [--listen ADDRESS:PORT] [--config FILE] [--site FOLDER] [--print-config]
+zaxnes-fns-server [--listen ADDRESS:PORT] [--allow RANGES] [--config FILE] [--site FOLDER]
+                  [--print-config]
 ```
 
 - With no options, it listens on every address, port 7451, with `0000=echo`, console calls
-  allowed and Super Mario Club for any other number.
+  allowed and Super Mario Club for any other number, and takes calls from this machine only.
+- `--allow` (or `"allowed"`) says who may call (see *Who may call*): `--allow '*'` for an
+  online server open to all.
 - `--print-config` writes that configuration as JSON, to start a file for `--config` from:
 
 ```json
 {
   "listen": "0.0.0.0:7451",
+  "allowed": "local",
   "numbers": { "0000": "echo" },
   "console_calls": true,
   "fallback": "smc",
@@ -92,7 +111,7 @@ Description=Zaxnes Famicom Network System server
 After=network-online.target
 
 [Service]
-ExecStart=/usr/local/bin/zaxnes-fns-server --listen 0.0.0.0:7451
+ExecStart=/usr/local/bin/zaxnes-fns-server --listen 0.0.0.0:7451 --allow *
 Restart=on-failure
 DynamicUser=yes
 
