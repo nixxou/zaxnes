@@ -222,13 +222,6 @@ static MACHINE_BIOS: &[(u32, CartEntry)] = &[
     ),
 ];
 
-/// Whether `data_crc` is a computer's BIOS of [`MACHINE_BIOS`].
-fn is_machine_bios(data_crc: u32) -> bool {
-    MACHINE_BIOS
-        .binary_search_by_key(&data_crc, |(key, _)| *key)
-        .is_ok()
-}
-
 /// The entry of the cartridge whose key in the database is `crc`: Mesen's database, then the
 /// computers' BIOS of lot SYSTEMS.
 #[must_use]
@@ -385,7 +378,8 @@ pub fn corrected_header(
     corrected_header_with(header, image, crc, policy, is_renumbered)
 }
 
-/// Lot NES20DB step 1: the dumps whose header names a mapper the database has since renumbered,
+/// Lot NES20DB step 1: the dumps whose NES 2.0 header names a mapper the database has since
+/// renumbered (an iNES 1.0 header takes the database's number anyway since lot 10j),
 /// and for which running the database's number was **measured** better than the header's (the
 /// NES20DB bench: the header's board does not start the game, the database's does). Only these
 /// cross a mapper mismatch, a NES 2.0 header included. Sorted by data CRC; filled by lot 4.
@@ -395,9 +389,6 @@ static RENUMBERED: &[u32] = &[
     0x2CA9_BF7F,
     0x345E_E51A,
     0x5421_5BED,
-    // Lot 10j: the 幽遊白書 + Dragon Ball Z 2-in-1, an iNES 1.0 dump saying 23 (it jams at
-    // `$A541`); on 520 both games start, the second through the CHR-fetch PRG A17.
-    0x5921_75B3,
     0x5F69_3117,
     0x86B8_C3FF,
     0x8980_D0E8,
@@ -411,6 +402,13 @@ static RENUMBERED: &[u32] = &[
     0xEABB_B630,
     0xF1D4_0F5B,
 ];
+
+/// Lot 10j: the iNES 1.0 dumps whose header's board was **measured** better than the database's,
+/// so that they keep it (sorted by data CRC). Each one is a lead of `docs/review/FIDELITY-LEADS.md`.
+///
+/// * `C0F0_D838` *4..600-in-1*: 204 in its header, 200 in nes20db and Mesen; Tank 1990's title is
+///   whole on 204 and blank (Mesen's mirroring) or doubled (NintendulatorNRS's) on 200 (NS3).
+static HEADER_KEEPS: &[u32] = &[0xC0F0_D838];
 
 fn is_renumbered(crc: u32) -> bool {
     RENUMBERED.binary_search(&crc).is_ok()
@@ -463,7 +461,7 @@ fn corrected_header_with(
     if entry.prg_kib * 1024 != header.prg_rom_size || entry.chr_kib * 1024 != header.chr_rom_size {
         return None;
     }
-    from_entry(header, &entry, crc, &renumbered, false)
+    from_entry(header, &entry, crc, false)
 }
 
 /// Lot 10j: data CRCs (sorted) whose NES 2.0 header Smart replaces by the database's, each
@@ -514,7 +512,7 @@ fn nes20_correction(
                 entry.prg_kib * 1024 == fixed.prg_rom_size
                     && entry.chr_kib * 1024 == fixed.chr_rom_size
             })
-            .and_then(|entry| from_entry(&fixed, &entry, crc, &|_| true, true))
+            .and_then(|entry| from_entry(&fixed, &entry, crc, true))
             .map(|correction| {
                 let phrases = correction
                     .changes
@@ -548,25 +546,17 @@ fn from_entry(
     header: &InesHeader,
     entry: &CartEntry,
     crc: u32,
-    renumbered: &impl Fn(u32) -> bool,
     nes20: bool,
 ) -> Option<Correction> {
     let mut fixed = header.clone();
     let mut changes = Vec::new();
 
-    // The mapper number itself is changed only for a confusion nesdev documents
-    // ([`documented_confusion`]): otherwise a dump whose header names another board than the
-    // database's plays as the header says (the iam8bit Mega Man 2, mapper 2 in its header and 30
-    // in the database, loses its background on 30), and only what the header could not say for
-    // the same board is taken.
+    // Lot 10j (owner, 2026-12-13): the database's number wins over an iNES 1.0 header's, as in
+    // Mesen (`iNesLoader.cpp` calls `SetGameInfo` for every iNES 1.0 header); a NES 2.0 header
+    // reaches here only under *Database first* or for a measured renumbering. Mesen's own
+    // marker for a UNIF board it cannot number (65000) is not a mapper and changes nothing.
     if entry.mapper != header.mapper {
-        // Lot SYSTEMS: a computer's BIOS of [`MACHINE_BIOS`] is that machine whatever its header
-        // says (the Yuxing dumps say 72); the entry was written for exactly that dump.
-        if !documented_confusion(header.mapper, entry.mapper)
-            && !is_machine_bios(crc)
-            && !renumbered(crc)
-            && !nes20
-        {
+        if entry.mapper >= 4096 || (!nes20 && HEADER_KEEPS.binary_search(&crc).is_ok()) {
             return None;
         }
         changes.push(format!("mapper {} -> {}", header.mapper, entry.mapper));
@@ -689,26 +679,6 @@ fn renumbered_nes20(
     })
 }
 
-/// Whether a header naming `header_mapper` for a dump the database gives `database_mapper` is a
-/// mislabelling nesdev documents, so that the database's number is the board (lot MAPPERS-N):
-///
-/// * 199 for 176: "Some Chinese emulators furthermore treat mapper 199 as a duplicate of INES
-///   Mapper 176" ("INES Mapper 199") — the Hackset's *Dragon Ball Z Gaiden*, *Dragon Ball Z II*
-///   and *Sangokushi II* (`ED481B7C`, `D871D3E6`, `44C20420`) are FK23C games under 199;
-/// * 74 for 176, 191, 192, 194 or 195: "SMYNES and older versions of `VirtuaNES EX/Plus` use
-///   mapper 74 to denote *any* MMC3-based mixed CHR-ROM/CHR-RAM game", "even if those games
-///   actually use 191, 192, 194, or 195" ("INES Mapper 074"); the FK23C's CHR-RAM mode is the
-///   same mixture (`BFF7C60C`, a 176 game with 74 in its header).
-///
-/// Only on a database match, which is an exact CRC-32 of the PRG and CHR data with the same
-/// sizes: nothing is guessed from the header alone.
-const fn documented_confusion(header_mapper: i32, database_mapper: i32) -> bool {
-    matches!(
-        (header_mapper, database_mapper),
-        (199, 176) | (74, 176 | 191 | 192 | 194 | 195)
-    )
-}
-
 /// The NES 2.0 size shift of `bytes` (64 << shift), 0 for none.
 fn shift_of(bytes: usize) -> u8 {
     (1..=14u8)
@@ -797,10 +767,17 @@ mod tests {
         );
     }
 
+    /// Lot 10j: an iNES 1.0 header's mapper gives way to the database's, the iam8bit Mega Man 2
+    /// (2 in its header) included, which plays on 30.3; Mesen's 65000 marker changes nothing.
     #[test]
-    fn an_undocumented_mapper_mismatch_is_left_alone() {
-        // The iam8bit Mega Man 2: mapper 2 in its header, 30 in the database.
-        assert!(corrected_header(&ines1(16, 0, 2), &[], 0x891C_14BC, Nes20Policy::Smart).is_none());
+    fn an_ines_1_0_mapper_mismatch_takes_the_database_board() {
+        let fixed = corrected_header(&ines1(16, 0, 2), &[], 0x891C_14BC, Nes20Policy::Smart).unwrap();
+        assert_eq!((30, 3), (fixed.header.mapper, fixed.header.submapper));
+        assert!(corrected_header(&ines1(32, 64, 176), &[], 0x104D_84DF, Nes20Policy::Smart).is_none());
+        // A measured exception keeps its header's board.
+        assert!(HEADER_KEEPS.windows(2).all(|pair| pair[0] < pair[1]));
+        let kept = corrected_header(&ines1(4, 4, 204), &[], 0xC0F0_D838, Nes20Policy::Smart);
+        assert!(kept.is_none_or(|fixed| fixed.header.mapper == 204));
     }
 
     /// MAPPERS-N: the two mislabellings nesdev documents are corrected on an exact match.
@@ -843,11 +820,12 @@ mod tests {
         assert!(corrected_header_with(&header, &[], 0xE7DD_FEE3, Nes20Policy::Smart, |_| false).is_none());
     }
 
-    /// NES20DB step 1: an iNES 1.0 mapper mismatch is crossed for a renumbered dump too.
+    /// NES20DB step 1, lot 10j: an iNES 1.0 mapper mismatch is crossed, renumbered or not.
     #[test]
     fn a_renumbered_ines_1_0_dump_takes_the_database_number() {
         let header = ines1(16, 16, 1);
-        assert!(corrected_header_with(&header, &[], 0xE7DD_FEE3, Nes20Policy::Smart, |_| false).is_none());
+        let fixed = corrected_header_with(&header, &[], 0xE7DD_FEE3, Nes20Policy::Smart, |_| false).unwrap();
+        assert_eq!(4, fixed.header.mapper);
         let fixed = corrected_header_with(&header, &[], 0xE7DD_FEE3, Nes20Policy::Smart, |_| true).unwrap();
         assert_eq!(4, fixed.header.mapper);
     }

@@ -15,15 +15,18 @@ apart by NES 2.0 submapper; what was missing was the information for a dump with
   bisection over the sorted lines, at load only.
 * **Rules** (`corrected_header`):
   * a NES 2.0 header is never corrected;
-  * an entry whose PRG or CHR size differs, **or whose mapper number differs**, is ignored — the
-    iam8bit *Mega Man 2* reissue is mapper 2 in its header and 30 in the database, and loses its
-    background on 30. **Lot MAPPERS-N** makes two exceptions, the mislabellings nesdev documents
-    (`cartdb::documented_confusion`): a 199 header on a database 176 ("Some Chinese emulators
-    furthermore treat mapper 199 as a duplicate of INES Mapper 176", "INES Mapper 199") and a 74
-    header on a database 176, 191, 192, 194 or 195 ("SMYNES and older versions of VirtuaNES
-    EX/Plus use mapper 74 to denote *any* MMC3-based mixed CHR-ROM/CHR-RAM game", "INES Mapper
-    074"). Both only on the exact CRC match; the Hackset's *Dragon Ball Z Gaiden*, *Dragon Ball Z
-    II*, *Sangokushi II* (199 → 176) and two 74 dumps (→ 176 and → 195) now boot;
+  * an entry whose PRG or CHR size differs is ignored;
+  * **the mapper is the database's (lot 10j, owner, 2026-12-13)**, as in Mesen (`iNesLoader.cpp`
+    calls `SetGameInfo` for every iNES 1.0 header). It replaced the older rule that kept the
+    header's number (the iam8bit *Mega Man 2*, 2 in its header and 30 in the database, lost its
+    background on 30: the cause was two UNROM 512 defects, the latch moved to $C000 without the
+    battery bit and submapper 3's mirroring bit inverted, both fixed, and the table's 30.1 where
+    nes20db says 30.3). Bench of the 75 iNES 1.0 dumps of the owner's collections whose header
+    and database disagree: most of them start only now (mapper-0 headers of 176, 59, 265, 285,
+    286, 287...), none worse. Exceptions: Mesen's 65000 marker (an unnumbered UNIF board) changes
+    nothing, and `cartdb::HEADER_KEEPS` lists the dumps measured better on their header's board
+    (`C0F0D838`, 204 over 200, FIDELITY-LEADS NS3). The table itself takes nes20db's mapper over
+    Mesen's wherever Zaxnes builds it (`tools/cartdb_merge.py`, 50 rows);
   * the submapper is the database's, or the one its chip implies (`MMC3A` → 4.4, `MMC6` → 4.1,
     `MMC1A` → 1.3);
   * PRG-RAM, battery, four-screen mirroring and region are taken from the entry; a CHR-RAM larger

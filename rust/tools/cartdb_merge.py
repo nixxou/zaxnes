@@ -50,7 +50,8 @@ def number(text):
 
 def machine_bios():
     source = open(CARTDB_RS, encoding="utf-8").read()
-    block = source[source.index("static MACHINE_BIOS"):source.index("fn is_machine_bios")]
+    start = source.index("static MACHINE_BIOS")
+    block = source[start:source.index("\n];", start)]
     return {"".join(m) for m in re.findall(r"0x([0-9A-Fa-f]{4})_([0-9A-Fa-f]{4})", block)}
 
 
@@ -123,14 +124,16 @@ def merge(xml, report_path):
         new = row_of(crc, g)
         before = list(row)
         effective = nes20db.effective_cartdb(row)
-        # Mapper: only an accepted renumbering (cartdb::RENUMBERED carries the same CRC).
-        if new[2] != row[2] and "mapper" in review:
-            row[2], row[3] = new[2], new[3]
+        # Mapper: lot 10j (owner, 2026-12-13), nes20db is the authority over Mesen's table: its
+        # board wherever Zaxnes builds it (the measured renumberings stay in cartdb_review.csv).
+        if new[2] != row[2] and ("mapper" in review or g["mapper"] in supported):
+            row[2], row[3], row[11] = new[2], new[3], ""
         elif new[2] == row[2]:
             # Submapper: where the table's (chip included) is 0, for a pair Zaxnes reads.
             if effective["sub"] == 0 and g["sub"] and (g["mapper"], g["sub"]) in pairs:
                 row[3] = new[3]
-            elif str(effective["sub"]) != new[3] and "sub" in review and (g["mapper"], g["sub"]) in pairs:
+            # Lot 10j: a variant nes20db names (not its 0, which says nothing about the chip).
+            elif str(effective["sub"]) != new[3] and ("sub" in review or g["sub"]) and (g["mapper"], g["sub"]) in pairs:
                 row[3], row[11] = new[3], ""
         # Battery: only added.
         if g["battery"] and row[9] != "1":

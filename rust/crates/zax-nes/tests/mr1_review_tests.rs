@@ -439,18 +439,19 @@ fn mr_30_2_unrom512_does_not_drive_6000_7fff() {
 }
 
 /// MR-30-3. NES 2.0 submapper 3 is "No bus conflicts, mapper-controlled horizontal/vertical
-/// nametable arrangement": bit 7 of the register picks H or V, not screen A or B.
+/// nametable arrangement": bit 7 of the register picks H or V, not screen A or B. Lot 10j: set
+/// is vertical mirroring (NintendulatorNRS `mapper030.cpp`, Mesen `UnRom512.h`), and without
+/// the battery bit the board is not flashable, so its latch answers all of $8000-$FFFF.
 #[test]
 fn mr_30_3_unrom512_submapper_3_switches_horizontal_and_vertical() {
-    // Submapper 3 has no bus conflicts, so it is self-flashable and its latch is at
-    // $C000-$FFFF (Q-117).
     let mut core = MapperRom::new(30).prg(8).chr(0).submapper(3).load();
+    core.mapper_write(0x8000, 0x80);
     assert_eq!(zax_nes::NametableMirroring::Vertical, core.mirroring());
 
-    core.mapper_write(0xC000, 0x80);
+    core.mapper_write(0xC000, 0x00);
     assert_eq!(zax_nes::NametableMirroring::Horizontal, core.mirroring());
 
-    core.mapper_write(0xC000, 0x00);
+    core.mapper_write(0xC000, 0x80);
     assert_eq!(zax_nes::NametableMirroring::Vertical, core.mirroring());
 }
 
@@ -486,6 +487,7 @@ fn flashable_unrom512() -> zax_nes::NesCore {
         .prg(8)
         .chr(0)
         .submapper(1)
+        .battery()
         .prg_bank_all_ones(0)
         .load()
 }

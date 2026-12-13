@@ -20,3 +20,4 @@ F1D40F5B,mapper,accept,header 245.0 frozen -> database 176.2 ok,Unlicensed China
 A2F44AE3,mapper,accept,header 4.0 garbled (Mesen table 512.0) -> database 4.6 plays (frames checked),Homebrew\Hacks\Mega Man series\Mega Man Remastered.nes
 54215BED,mapper,accept,header 74.0 blank (grey) -> database 523.0 plays (frames checked; NES20DB step 8),Misc KT-1005 封神榜 (Jncota)
 8F4AE8AA,mapper,accept,header 4.0 garbled -> database 418.0 plays (frames checked; NES20DB step 8),Highway Star (Japan) prototype p1
+891C14BC,sub,accept,header 2.0 four-screen ok / table 30.1 no background -> database 30.3 ok (lot 10j; with the UNROM 512 latch and bit-7 fixes),Modern\Mega Man II (30th Anniversary Edition).nes

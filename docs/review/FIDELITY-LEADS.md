@@ -2387,7 +2387,10 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
 - **NS3** Mapper 200's mirroring bit: Mesen2 (kept for submapper 0) sets vertical with A3,
   NintendulatorNRS horizontal; submapper 1 (A2) follows NintendulatorNRS. Mapper 61 submapper 0
   keeps CHR-RAM where NintendulatorNRS banks CHR on A8; mapper 63 submapper 0 keeps the Mesen2
-  82AB model; 221 and 235 submapper 0 keep Mesen2's.
+  82AB model; 221 and 235 submapper 0 keep Mesen2's. Lot 10j: the *4..600-in-1* `C0F0D838`
+  (204 in its header, 200 in nes20db and Mesen) shows Tank 1990's title blank with Mesen2's
+  polarity and doubled with NintendulatorNRS's, whole on 204: it keeps its header's board
+  (`cartdb::HEADER_KEEPS`) until a real 200 board settles the bit.
 - **NS5** Mapper 313 submappers 1 and 2 were in Mesen's table but the board ignored them (a
   128 KiB PRG/CHR block for every game); fixed with 3 and 4. Mapper 52 submapper 13's CHR-RAM
   switch, also in the table, was missing too; fixed with 14. 196 submapper 0 keeps Mesen2's

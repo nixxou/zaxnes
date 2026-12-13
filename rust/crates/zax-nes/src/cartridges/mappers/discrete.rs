@@ -555,7 +555,7 @@ enum UnRom512Mirroring {
     Fixed,
     /// Byte 6 `%....1..0`: bit 7 picks screen A or screen B.
     OneScreen,
-    /// Submapper 3: bit 7 picks horizontal or vertical.
+    /// Submapper 3: bit 7 picks vertical (set) or horizontal (clear) mirroring.
     HorizontalVertical,
     /// Byte 6 `%....1..1`, "4-Screen with cartridge VRAM": the board serves all four
     /// nametables, and the scratch RAM at PPU $3000-$3EFF with them, out of the last 8 KiB of
@@ -638,15 +638,13 @@ impl UnRom512 {
                 .chr_ram()
                 .len()
                 .saturating_sub(Self::CARTRIDGE_VRAM_SIZE),
-            // Q-117, MR-30-4 and MR-BUS-1 are interlocked: a board whose ROM goes on driving the
-            // data bus during a write cannot run the command sequences at all, and it is exactly
-            // the boards that can which move their latch up to $C000.
-            latch_base: if super::super::registry::has_bus_conflicts(memory.rom().mapper(), header)
-            {
-                0x8000
-            } else {
-                0xC000
-            },
+            // Q-117: only the self-flashable board moves its latch up to $C000, and the flash
+            // exists with the battery bit alone (NintendulatorNRS `mapper030.cpp` builds its
+            // `FlashROM` on `INES_Flags & 2`; Mesen's `UnRom512.h` gates the window on
+            // `HasBattery()`). Lot 10j: no bus conflicts does not make a board flashable (the
+            // iam8bit *Mega Man 2*, 30.3, switches banks at $8000-$BFFF). Submapper 4's LED
+            // register keeps $8000-$BFFF the same way (`writeLED`).
+            latch_base: if header.has_battery || submapper == 4 { 0xC000 } else { 0x8000 },
             flash_step: 0,
             flash_erasing: false,
             register: 0,
@@ -766,10 +764,13 @@ impl UnRom512 {
             } else {
                 NametableMirroring::SingleScreenA
             }),
+            // Lot 10j: bit 7 set is vertical mirroring (NintendulatorNRS `mapper030.cpp`
+            // `Mirror_V`, Mesen `UnRom512.h`); nesdev's "vertical arrangement" is the opposite
+            // word for the same wiring. The iam8bit *Mega Man 2* (30.3) proves it.
             UnRom512Mirroring::HorizontalVertical => memory.set_mirroring(if high {
-                NametableMirroring::Horizontal
-            } else {
                 NametableMirroring::Vertical
+            } else {
+                NametableMirroring::Horizontal
             }),
         }
     }
