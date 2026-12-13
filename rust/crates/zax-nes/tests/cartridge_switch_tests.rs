@@ -61,3 +61,155 @@ fn mapper_45_without_a_switch_word_is_unchanged() {
     core.write_memory(0x6000, 0x80);
     assert_eq!(core.read_memory(0x9000), 0xA5);
 }
+
+/// A minimal image of mapper `number` (an iNES 1 header).
+fn image_of(number: u8) -> Vec<u8> {
+    let mut image = minimal_rom(number << 4, None, None);
+    image[7] = number & 0xF0;
+    image
+}
+
+/// `mapper212.cpp` `readProtection`: D7 high with A4 clear, D3-D0 the switches.
+#[test]
+fn mapper_212_reads_its_switches_in_the_low_nibble() {
+    let core = with_switches(&image_of(212), 0x05);
+    assert_eq!(core.read_memory(0x6000), 0xE5);
+    assert_eq!(core.read_memory(0x6010), 0x65, "A4 set leaves D7 low");
+}
+
+/// `mapper221.cpp` `readPad`: `$6000-$7FFF` read the switches.
+#[test]
+fn mapper_221_reads_its_switches_at_6000() {
+    let core = with_switches(&image_of(221), 0x02);
+    assert_eq!(core.read_memory(0x6000), 0x02);
+    assert_eq!(core.read_memory(0x7FFF), 0x02);
+}
+
+/// A minimal NES 2.0 image of mapper `number`, submapper `sub`.
+fn nes2_image_of(number: u16, sub: u8) -> Vec<u8> {
+    let [low, high] = number.to_le_bytes();
+    let mut image = minimal_rom(low << 4, None, None);
+    image[7] = (low & 0xF0) | 0x08;
+    image[8] = (sub << 4) | (high & 0x0F);
+    image
+}
+
+/// The MMC3's work RAM switched on and writable, which the outer registers of these boards
+/// need.
+fn enable_ram(core: &mut NesCore) {
+    core.write_memory(0xA001, 0x80);
+}
+
+/// `mapper344.cpp` `readPad`: with the latch's A3 set, `$8000-$FFFF` reads the switches.
+#[test]
+fn mapper_344_reads_its_switches_over_the_rom() {
+    let mut core = with_switches(&nes2_image_of(344, 0), 0x5A);
+    enable_ram(&mut core);
+    core.write_memory(0x6008, 0x00);
+    assert_eq!(core.read_memory(0x8000), 0x5A);
+}
+
+/// `mapper370.cpp` `readPad`: D7 the switch, the rest the bus.
+#[test]
+fn mapper_370_reads_its_switch_in_d7() {
+    let on = with_switches(&nes2_image_of(370, 0), 0x80);
+    let off = with_switches(&nes2_image_of(370, 0), 0x00);
+    assert_eq!(on.read_memory(0x5000) & 0x80, 0x80);
+    assert_eq!(off.read_memory(0x5000) & 0x80, 0x00);
+}
+
+/// `mapper401.cpp` `prgCE`: switch 1 with `reg[1]` D7 floats the ROM.
+#[test]
+fn mapper_401_floats_the_rom_on_switch_one() {
+    let image = nes2_image_of(401, 0);
+    let mut read = |word: u32| {
+        let mut core = with_switches(&image, word);
+        enable_ram(&mut core);
+        core.write_memory(0x6000, 0x00);
+        core.write_memory(0x6000, 0x80);
+        core.read_memory(0xFFFD)
+    };
+    let kept = read(0);
+    assert_eq!(kept, 0x80, "the reset vector's high byte");
+    assert_ne!(read(1), kept, "switch 1 with reg[1] D7 reads open bus");
+}
+
+/// `mapper237.cpp` `readPad`: with A0 of the address register set, `$8000-$FFFF` reads the
+/// switches.
+#[test]
+fn mapper_237_reads_its_switches_over_the_rom() {
+    let mut core = with_switches(&image_of(237), 0x03);
+    core.write_memory(0x8001, 0x00);
+    assert_eq!(core.read_memory(0xC123), 0x03);
+}
+
+/// `mapper338.cpp`: with `$F008` latched, the ROM reads the switches' high byte.
+#[test]
+fn mapper_338_reads_the_high_byte_at_f008() {
+    let mut core = with_switches(&nes2_image_of(338, 0), 0x1234);
+    core.write_memory(0xF008, 0x00);
+    assert_eq!(core.read_memory(0x8000), 0x12);
+}
+
+/// `mapper360.cpp` submapper 0: the register is the switches with D5 set, a 16 KiB bank from
+/// D0-D4 past 1.
+#[test]
+fn mapper_360_banks_by_its_switches() {
+    let mut image = nes2_image_of(360, 0);
+    // A different first byte in each 16 KiB bank of the 32 KiB image.
+    image[16 + 0x4000] = 0x77;
+    let banked = with_switches(&image, 0x03);
+    assert_eq!(banked.read_memory(0x8000), 0x77, "bank 3 wraps to the second 16 KiB");
+    let plain = machine_with(&image, "Plain360.nes");
+    assert_eq!(plain.read_memory(0x8000), 0x4C, "unlisted: 32 KiB bank 0");
+}
+
+/// `mapper227.cpp` `readPad`: with A10 latched, the ROM is read at the address ORed with the
+/// switches.
+#[test]
+fn mapper_227_ors_its_switches_into_the_address() {
+    let mut image = image_of(227);
+    image[16 + 0x10] = 0x99;
+    let mut core = with_switches(&image, 0x10);
+    core.write_memory(0x8400, 0x00);
+    assert_eq!(core.read_memory(0x8000), 0x99);
+}
+
+/// `mapper289.cpp` `readPad`: `$6000-$7FFF` D1-D0 the switches.
+#[test]
+fn mapper_289_reads_its_switches_at_6000() {
+    let core = with_switches(&nes2_image_of(289, 0), 0x02);
+    assert_eq!(core.read_memory(0x6000) & 0x03, 0x02);
+}
+
+/// `mapper285.cpp` `readPad`: the menu choice by the address line the menu tests.
+#[test]
+fn mapper_285_answers_its_menu_choice() {
+    let core = with_switches(&nes2_image_of(285, 0), 13);
+    assert_eq!(core.read_memory(0x5000), 0, "13 is past the first eight");
+    assert_eq!(core.read_memory(0x5010), 4 | 5, "13 % 8 with D2 set");
+    assert_eq!(core.read_memory(0x5020), 4 | 1, "13 % 12 with D2 set");
+    assert_eq!(core.read_memory(0x5040), 0, "13 is short of 16");
+}
+
+/// `mapper357.cpp`: a non-zero switch value starts a UNROM game at that 16 KiB bank.
+#[test]
+fn mapper_357_starts_the_game_its_switches_pick() {
+    // 512 KiB of PRG-ROM, every 16 KiB bank's first byte its number, the reset vector in each.
+    let mut image = vec![0u8; 16 + 32 * 0x4000 + 0x2000];
+    image[..4].copy_from_slice(b"NES\x1A");
+    image[4] = 32;
+    image[5] = 1;
+    image[6] = 0x50;
+    image[7] = 0x68;
+    image[8] = 0x01;
+    for bank in 0..32usize {
+        let base = 16 + bank * 0x4000;
+        image[base] = u8::try_from(bank).unwrap();
+        image[base + 0x3FFC] = 0x00;
+        image[base + 0x3FFD] = 0x80;
+    }
+    let core = with_switches(&image, 0x08);
+    assert_eq!(core.read_memory(0x8000), 8, "the game's first bank");
+    assert_eq!(core.read_memory(0xC000), 15, "its last bank fixed at $C000");
+}
