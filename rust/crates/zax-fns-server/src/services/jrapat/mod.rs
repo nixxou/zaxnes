@@ -201,7 +201,7 @@ impl JraPatSession {
                 .map(|(at, _)| at)
         };
         if n >= 2 && frame[n - 2] == codec::END {
-            let start = starts().last().unwrap_or(0);
+            let start = starts().next_back().unwrap_or(0);
             let whole = frame[start..].to_vec();
             self.frame.clear();
             return Some(whole);

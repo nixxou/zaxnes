@@ -746,6 +746,30 @@ fn race_payouts(
     PAID
 }
 
+/// The refunds of a race in its results (`45`): 509 a flag and five 2-digit horses scratched,
+/// 520-527 a digit per bracket whose every horse was scratched (blank when none was).
+fn result_refunds(runners: &[&Runner], body: &mut [u8]) {
+    let scratched: Vec<u8> = runners
+        .iter()
+        .filter(|r| r.scratched)
+        .map(|r| r.horse)
+        .collect();
+    body[509] = if scratched.is_empty() { b'0' } else { b'1' };
+    for k in 0..5 {
+        let horse = scratched.get(k).copied().unwrap_or(0);
+        write(body, 510 + 2 * k, &text::digits(u64::from(horse), 2));
+    }
+    let refunded = |b: u8| {
+        let in_bracket: Vec<_> = runners.iter().filter(|r| r.bracket == b).collect();
+        !in_bracket.is_empty() && in_bracket.iter().all(|r| r.scratched)
+    };
+    if (1..=8).any(refunded) {
+        for b in 1..=8u8 {
+            body[519 + usize::from(b)] = if refunded(b) { b'1' } else { b'0' };
+        }
+    }
+}
+
 /// The results of a race (`45`): 0-5 year, 6 meeting, 7 day, 10-11 race, 12-15 weather, 16-19
 /// turf, 20-23 dirt, 24-51 name; from 80 seven 39-digit rows of the first horses home (0
 /// place, 1-2 horse, 3-11 name, 12-20 jockey, 21-38 three numbers not known yet); then the
@@ -827,25 +851,7 @@ fn results(
                     write(body, at + 1 + k * (width + 8), line.as_bytes());
                 }
             }
-            let scratched: Vec<u8> = runners
-                .iter()
-                .filter(|r| r.scratched)
-                .map(|r| r.horse)
-                .collect();
-            body[509] = if scratched.is_empty() { b'0' } else { b'1' };
-            for k in 0..5 {
-                let horse = scratched.get(k).copied().unwrap_or(0);
-                write(body, 510 + 2 * k, &text::digits(u64::from(horse), 2));
-            }
-            let refunded = |b: u8| {
-                let in_bracket: Vec<_> = runners.iter().filter(|r| r.bracket == b).collect();
-                !in_bracket.is_empty() && in_bracket.iter().all(|r| r.scratched)
-            };
-            if (1..=8).any(refunded) {
-                for b in 1..=8u8 {
-                    body[519 + usize::from(b)] = if refunded(b) { b'1' } else { b'0' };
-                }
-            }
+            result_refunds(&runners, body);
         }
     }
     let (mut combinations, mut amounts) = (0, 0);
