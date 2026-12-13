@@ -463,6 +463,14 @@ impl Mapper for Board {
         dispatch!(self, b => b.vt_input_read(port, value))
     }
 
+    fn set_coin(&mut self, held: bool) {
+        dispatch!(self, b => b.set_coin(held));
+    }
+
+    fn pulse_coin(&mut self, memory: &CartridgeMemory) {
+        dispatch!(self, b => b.pulse_coin(memory));
+    }
+
     #[cfg(feature = "board-cpu-ram")]
     fn answers_cpu_ram(&self, memory: &CartridgeMemory) -> bool {
         dispatch!(self, b => b.answers_cpu_ram(memory))

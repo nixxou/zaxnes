@@ -412,6 +412,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     122,
     #[cfg(feature = "board-mmc3-scramble")]
     123,
+    #[cfg(feature = "board-124")]
+    124,
     #[cfg(feature = "board-125")]
     125,
     #[cfg(feature = "board-126")]
@@ -3479,6 +3481,11 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         // Lot NES20DB 10i: KL003, `mapper637.cpp`.
         #[cfg(feature = "board-637")]
         637 => Board::DecodeBoard(DecodeBoard::NrsMmc1(NrsMmc1::new(memory, mapper))),
+        // NES20DB lot 10h: Super Game Mega Type III, `mapper124.cpp`.
+        #[cfg(feature = "board-124")]
+        124 => Board::IrqBoard(IrqBoard::MegaType3(Box::new(super::mappers::MegaType3::new(
+            memory,
+        )))),
         #[cfg(feature = "board-127")]
         127 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
             memory, mapper,

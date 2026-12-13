@@ -195,6 +195,7 @@ default = [
     "board-405",
     "board-bit79",
     "board-cpu-ram",
+    "board-124",
     "board-drpcjr",
     "board-53",
     "board-487",
@@ -1043,6 +1044,8 @@ board-bit79 = []
 # NES20DB lot 10h: a cartridge that answers the console's RAM addresses (`$0000-$1FFF`), on a
 # path of its own (`CartRamKind`) so that no other game's path holds the test.
 board-cpu-ram = []
+# NES20DB lot 10h: mapper 124, the Super Game Mega Type III arcade cartridge (its own RAM).
+board-124 = ["board-cpu-ram"]
 board-drpcjr = []
 # MAPPERS-N: small unlicensed boards with one quirk each (`MiscN`).
 board-misc-n = ["board-decode-boards"]

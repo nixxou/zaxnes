@@ -78,6 +78,8 @@ use super::Tengen800037;
 use super::Tqrom;
 #[cfg(feature = "board-bit79")]
 use super::Bit79;
+#[cfg(feature = "board-124")]
+use super::MegaType3;
 #[cfg(feature = "board-drpcjr")]
 use super::DrPcJr;
 #[cfg(feature = "board-405")]
@@ -417,6 +419,10 @@ pub enum IrqBoard {
     /// NES20DB lot 10b, the Bit-79 computer: reached through its own board kind on the hot path.
     #[cfg(feature = "board-bit79")]
     Bit79(Box<Bit79>),
+    /// NES20DB lot 10h, mapper 124 (Super Game Mega Type III): its own RAM on
+    /// `CartRamKind`'s path.
+    #[cfg(feature = "board-124")]
+    MegaType3(Box<MegaType3>),
     /// NES20DB lot 10c, Bung's Doctor PC Jr. (its BIOS under mapper 0).
     #[cfg(feature = "board-drpcjr")]
     DrPcJr(Box<DrPcJr>),
@@ -538,6 +544,8 @@ macro_rules! inner {
             IrqBoard::Um6578($b) => $body,
             #[cfg(feature = "board-bit79")]
             IrqBoard::Bit79($b) => $body,
+            #[cfg(feature = "board-124")]
+            IrqBoard::MegaType3($b) => $body,
             #[cfg(feature = "board-drpcjr")]
             IrqBoard::DrPcJr($b) => $body,
             #[cfg(feature = "board-169")]
@@ -969,6 +977,29 @@ impl Mapper for IrqBoard {
     #[cfg(any(feature = "board-256", feature = "board-436"))]
     fn vt_input_read(&self, port: u8, value: u8) -> u8 {
         inner!(self, b => b.vt_input_read(port, value))
+    }
+
+    fn set_coin(&mut self, held: bool) {
+        inner!(self, b => b.set_coin(held));
+    }
+
+    fn pulse_coin(&mut self, memory: &CartridgeMemory) {
+        inner!(self, b => b.pulse_coin(memory));
+    }
+
+    #[cfg(feature = "board-cpu-ram")]
+    fn answers_cpu_ram(&self, memory: &CartridgeMemory) -> bool {
+        inner!(self, b => b.answers_cpu_ram(memory))
+    }
+
+    #[cfg(feature = "board-cpu-ram")]
+    fn cpu_ram_read(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
+        inner!(self, b => b.cpu_ram_read(memory, address))
+    }
+
+    #[cfg(feature = "board-cpu-ram")]
+    fn cpu_ram_write(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) -> bool {
+        inner!(self, b => b.cpu_ram_write(memory, address, value))
     }
 
     #[cfg(any(feature = "board-256", feature = "board-436"))]

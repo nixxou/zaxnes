@@ -1767,6 +1767,16 @@ impl Cartridge {
         self.board.vt_input_write(value);
     }
 
+    /// See [`Mapper::set_coin`].
+    pub fn set_coin(&mut self, held: bool) {
+        self.board.set_coin(held);
+    }
+
+    /// See [`Mapper::pulse_coin`].
+    pub fn pulse_coin(&mut self) {
+        self.board.pulse_coin(&self.memory);
+    }
+
     /// See [`Mapper::answers_cpu_ram`].
     #[cfg(feature = "board-cpu-ram")]
     #[must_use]

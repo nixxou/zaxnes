@@ -1308,17 +1308,33 @@ impl NesCore {
         #[cfg(feature = "board-vs-system")]
         if let Some(vs) = self.vs_system_mut() {
             vs.insert_coin(slot);
+            return;
+        }
+        // On a NES image, a cartridge's own coin line (mapper 124, NES20DB lot 10h).
+        if slot == 1 {
+            if let Some(cartridge) = self.bus.cartridge_mut() {
+                cartridge.pulse_coin();
+            }
         }
     }
 
     /// Holds or releases coin slot `slot`'s line (1 or 2) of the VS. System loaded, for a host
     /// whose input is a level read each frame (the libretro core: run-ahead and netplay replay
     /// frames, so a coin must follow the key, not a press seen once); nothing on a NES image.
+    ///
+    /// On a NES image, slot 1 is the coin line of a cartridge that has one (mapper 124's arcade
+    /// board, NES20DB lot 10h).
     #[allow(unused_variables)]
     pub fn vs_set_coin(&mut self, slot: usize, held: bool) {
         #[cfg(feature = "board-vs-system")]
         if let Some(vs) = self.vs_system_mut() {
             vs.set_coin(slot, held);
+            return;
+        }
+        if slot == 1 {
+            if let Some(cartridge) = self.bus.cartridge_mut() {
+                cartridge.set_coin(held);
+            }
         }
     }
 

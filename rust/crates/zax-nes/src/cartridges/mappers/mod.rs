@@ -240,6 +240,8 @@ mod taito_x1005;
 mod taito_x1017;
 #[cfg(feature = "board-bit79")]
 pub mod bit79;
+#[cfg(feature = "board-124")]
+mod mega_type3;
 #[cfg(feature = "board-drpcjr")]
 pub mod drpcjr;
 #[cfg(feature = "board-405")]
@@ -482,6 +484,8 @@ pub use taito_x1005::TaitoX1005;
 pub use taito_x1017::TaitoX1017;
 #[cfg(feature = "board-bit79")]
 pub use bit79::Bit79;
+#[cfg(feature = "board-124")]
+pub use mega_type3::MegaType3;
 #[cfg(feature = "board-drpcjr")]
 pub use drpcjr::DrPcJr;
 #[cfg(feature = "board-405")]
@@ -1039,6 +1043,14 @@ pub trait Mapper {
     /// ADPCM clock).
     #[cfg(any(feature = "board-256", feature = "board-436"))]
     fn vt_input_write(&mut self, _value: u8) {}
+
+    /// NES20DB lot 10h: the coin line of an arcade cartridge (mapper 124), held by the host as a
+    /// VS. System's coin slot is; nothing on any other board.
+    fn set_coin(&mut self, _held: bool) {}
+
+    /// NES20DB lot 10h: a coin dropped once (a host's key press): the line held for a few
+    /// frames from the CPU cycle `memory` gives.
+    fn pulse_coin(&mut self, _memory: &CartridgeMemory) {}
 
     /// NES20DB lot 10h: whether the cartridge answers the console's RAM addresses
     /// (`$0000-$1FFF`) now, which sends its frames down [`crate::cartridges::CartRamKind`]'s
