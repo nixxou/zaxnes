@@ -395,6 +395,9 @@ static RENUMBERED: &[u32] = &[
     0x2CA9_BF7F,
     0x345E_E51A,
     0x5421_5BED,
+    // Lot 10j: the 幽遊白書 + Dragon Ball Z 2-in-1, an iNES 1.0 dump saying 23 (it jams at
+    // `$A541`); on 520 both games start, the second through the CHR-fetch PRG A17.
+    0x5921_75B3,
     0x5F69_3117,
     0x86B8_C3FF,
     0x8980_D0E8,
@@ -847,6 +850,15 @@ mod tests {
         assert!(corrected_header_with(&header, &[], 0xE7DD_FEE3, Nes20Policy::Smart, |_| false).is_none());
         let fixed = corrected_header_with(&header, &[], 0xE7DD_FEE3, Nes20Policy::Smart, |_| true).unwrap();
         assert_eq!(4, fixed.header.mapper);
+    }
+
+    /// Lot 10j: the 2-in-1 whose iNES 1.0 header says 23 plays on 520, the database's board.
+    #[test]
+    fn the_yu_yu_dragon_ball_2_in_1_takes_520() {
+        let header = ines1(32, 0, 23);
+        let fixed = corrected_header(&header, &[], 0x5921_75B3, Nes20Policy::Smart).unwrap();
+        assert_eq!(520, fixed.header.mapper);
+        assert!(corrected_header(&header, &[], 0x5921_75B4, Nes20Policy::Smart).is_none());
     }
 
     /// NES20DB step 1: the BBK BIOS are refused by name, every other dump is not.
