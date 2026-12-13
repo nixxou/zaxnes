@@ -623,6 +623,30 @@ impl MultiP {
         }
     }
 
+    /// `mapper360.cpp` submapper 0: the register is the switches with D5 set (lot 10i); a game
+    /// the switch table does not list keeps bank 0, CHR bank 0, vertical (J37).
+    fn map_360(&mut self) -> NametableMirroring {
+        let b = &mut self.banks;
+        let Some(word) = self.dip else {
+            b.map_prg_32k(0);
+            b.map_chr_8k(0);
+            return NametableMirroring::Vertical;
+        };
+        let reg = i32::from(word.to_le_bytes()[0]) | 0x20;
+        if reg & 0x1F < 2 {
+            b.map_prg_32k((reg >> 1) & 0x0F);
+        } else {
+            b.map_prg_16k(0, reg & 0x1F);
+            b.map_prg_16k(2, reg & 0x1F);
+        }
+        b.map_chr_8k(reg);
+        if reg & 0x10 == 0 {
+            NametableMirroring::Vertical
+        } else {
+            NametableMirroring::Horizontal
+        }
+    }
+
     /// [`MultiP::map`] for the kinds of batch 2 (`docs/progress/MAPPERS-P.md`).
     fn map_b2(&mut self) -> Option<NametableMirroring> {
         let r = self.regs.map(i32::from);
@@ -720,26 +744,7 @@ impl MultiP {
                 b.map_chr_8k(reg);
                 mirror(reg & 0x10 == 0)
             }
-            // `mapper360.cpp` submapper 0: the register is the switches with D5 set (lot 10i);
-            // a game the switch table does not list keeps bank 0, CHR bank 0, vertical (J37).
-            MultiPKind::M360 => match self.dip {
-                Some(word) => {
-                    let reg = i32::from(word.to_le_bytes()[0]) | 0x20;
-                    if reg & 0x1F < 2 {
-                        b.map_prg_32k((reg >> 1) & 0x0F);
-                    } else {
-                        b.map_prg_16k(0, reg & 0x1F);
-                        b.map_prg_16k(2, reg & 0x1F);
-                    }
-                    b.map_chr_8k(reg);
-                    mirror(reg & 0x10 == 0)
-                }
-                None => {
-                    b.map_prg_32k(0);
-                    b.map_chr_8k(0);
-                    mirror(true)
-                }
-            },
+            MultiPKind::M360 => Some(self.map_360()),
             // `prg_fix_381`: D0-D3 rotated left (D3 → bit 0), the reset count as the outer bank.
             MultiPKind::M381 => {
                 let outer = r[3] << 4;
