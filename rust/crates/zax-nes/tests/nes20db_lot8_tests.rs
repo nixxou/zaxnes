@@ -2016,3 +2016,18 @@ fn nes20db_767_registers_and_ram_page() {
     core.mapper_write(0x5400, 0x02);
     assert_ne!(0x5A, core.read_memory(0x8000));
 }
+
+/// Lot 10j: mapper 304 is the 09-034A (NintendulatorNRS `mapper304.cpp`, nes20db's Zanac LF11,
+/// SMB2 LE10, Volleyball LE08): 32 KiB fixed at `$8000`, the 8 KiB page `$4027` D0 | 4 at `$6000`,
+/// and the rest of the `$4xxx` page above the APU reads `$FF`.
+#[test]
+fn mapper_304_is_the_09_034a() {
+    let mut core = MapperRom::new(304).prg(6).chr(0).load();
+    assert_eq!(0x04, core.read_memory(0x6100), "page 4 at power-on");
+    assert_eq!(0x00, core.read_memory(0x8100));
+    assert_eq!(0x03, core.read_memory(0xE100));
+    core.mapper_write(0x4027, 0x01);
+    assert_eq!(0x05, core.read_memory(0x6100));
+    assert_eq!(0x00, core.read_memory(0x8100), "the 32 KiB do not move");
+    assert_eq!(0xFF, core.read_memory(0x4030));
+}

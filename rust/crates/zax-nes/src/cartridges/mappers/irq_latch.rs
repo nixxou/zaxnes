@@ -17,7 +17,9 @@ pub enum IrqLatchKind {
     M56,
     /// 142, `Kaiser/Kaiser202.h` (KS7032, FDS conversions).
     M142,
-    /// 304, `Whirlwind/Smb2j.h` (*SMB2J* conversion with 4 KiB pages at `$5000-$7FFF`).
+    /// 304, the 09-034A FDS conversions (NintendulatorNRS `mapper304.cpp`, nes20db's three
+    /// dumps): PRG-ROM fixed at `$8000`, an 8 KiB page at `$6000` from `$4027`, `$4068` the IRQ
+    /// line. Mesen's `Smb2j.h` (`$4022`, `$4122`) is NintendulatorNRS's 311.
     M304,
     /// 40, `Whirlwind/Mapper40.h` (NTDEC 2722, *SMB2J* conversion).
     M40,
@@ -161,11 +163,8 @@ impl IrqLatch {
             IrqLatchKind::M40 if self.outer_40 => [4, 5, p(0) & 7, 7],
             // `Mapper40.h:13-18,39`.
             IrqLatchKind::M40 => [4, 5, p(0), 7],
-            // `Smb2j.h:13-14,40-43`: the first or second 32 KiB.
-            IrqLatchKind::M304 => {
-                let base = p(0) << 2;
-                [base, base + 1, base + 2, base + 3]
-            }
+            // `mapper304.cpp` `sync`: `SetPRG_ROM32(0x8, 0)`.
+            IrqLatchKind::M304 => [0, 1, 2, 3],
             // `Mapper42.h:15-18`.
             IrqLatchKind::M42 => [-4, -3, -2, -1],
             // `Mapper43.h:35-38`, `:21-22`.
@@ -214,6 +213,8 @@ impl IrqLatch {
                 }
             }
             IrqLatchKind::M50 => 0x0F,
+            // `mapper304.cpp` `sync`: `SetPRG_ROM8(0x6, prg | 4)`.
+            IrqLatchKind::M304 => i32::from(self.prg[0] & 1) | 4,
             IrqLatchKind::M56 | IrqLatchKind::M142 => i32::from(self.prg[3]),
             _ => i32::from(self.prg[4]),
         }
@@ -279,13 +280,13 @@ impl IrqLatch {
                     }
                 }
             }
-            // `Smb2j.h:38-48`: `$4022` (on 64 KiB images and up) and `$4122`.
+            // `mapper304.cpp` `writePRG`: `$4027` D0 the `$6000` page; `$4068` D0 drives the IRQ
+            // line directly ("LE10 apparently drives the IRQ line directly"), set asserting it.
             IrqLatchKind::M304 => match address {
-                0x4022 if memory.rom().prg_rom().len() >= 0x10000 => self.prg[0] = value & 0x01,
-                0x4122 => {
-                    self.enabled = value & 0x03 != 0;
-                    self.counter = 0;
-                    self.pending = false;
+                0x4027 => self.prg[0] = value & 0x01,
+                0x4068 => {
+                    self.pending = value & 0x01 != 0;
+                    return true;
                 }
                 _ => return false,
             },
@@ -565,14 +566,9 @@ impl Mapper for IrqLatch {
         if (0x6000..=0x7FFF).contains(&address) && self.rom_6000_now() {
             return Self::rom_byte(memory, self.page_6000(), address & 0x1FFF);
         }
-        // `Smb2j.h:16-18`: `$5000-$7FFF` are the last three 4 KiB pages.
-        if self.kind == IrqLatchKind::M304 && (0x5000..=0x7FFF).contains(&address) {
-            let rom = memory.rom().prg_rom();
-            let pages = rom.len() / 0x1000;
-            let page = (pages + usize::from((address - 0x5000) >> 12)).checked_sub(3)?;
-            return rom
-                .get(page * 0x1000 + usize::from(address & 0x0FFF))
-                .copied();
+        // `mapper304.cpp` `readReg`: the `$4xxx` page above the APU's registers reads `$FF`.
+        if self.kind == IrqLatchKind::M304 && (0x4021..=0x4FFF).contains(&address) {
+            return Some(0xFF);
         }
         // `Mapper43.h:20`: `$5000-$5FFF` is the first 4 KiB of PRG-ROM page 8.
         if self.kind == IrqLatchKind::M43 && (0x5000..=0x5FFF).contains(&address) {
@@ -591,16 +587,6 @@ impl Mapper for IrqLatch {
                     self.counter = self.counter.wrapping_add(1);
                     if self.counter == 0xFFFF {
                         self.counter = self.scaler;
-                        self.enabled = false;
-                        self.pending = true;
-                    }
-                }
-            }
-            // `Smb2j.h:27-36`: a 12-bit counter.
-            IrqLatchKind::M304 => {
-                if self.enabled {
-                    self.counter = (self.counter + 1) & 0x0FFF;
-                    if self.counter == 0 {
                         self.enabled = false;
                         self.pending = true;
                     }
@@ -672,7 +658,7 @@ impl Mapper for IrqLatch {
                     }
                 }
             }
-            IrqLatchKind::M117 | IrqLatchKind::M222 => {}
+            IrqLatchKind::M117 | IrqLatchKind::M222 | IrqLatchKind::M304 => {}
         }
     }
 
