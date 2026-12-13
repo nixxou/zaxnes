@@ -493,14 +493,17 @@ pub enum ZapperAction {
 pub use zax_nes::input::ButtonBox;
 
 /// The boxes of buttons, each with where its buttons start in the table of [`ZapperAction::Box`].
-pub const BUTTON_BOXES: [(ButtonBox, u8); 3] = [
+pub const BUTTON_BOXES: [(ButtonBox, u8); 4] = [
     (ButtonBox::PartyTap, 0),
     (ButtonBox::ExcitingBoxing, 6),
     (ButtonBox::JissenMahjong, 14),
+    // Lot FNS-MODEM: the Famicom Network Controller's keypad (its keys after the others, so
+    // that the places saved before it keep their buttons).
+    (ButtonBox::NetworkController, 35),
 ];
 
 /// How many buttons the boxes have together.
-pub const BOX_BUTTONS: usize = 35;
+pub const BOX_BUTTONS: usize = 50;
 
 /// The box a place of [`ZapperAction::Box`] belongs to, and the button's number in it.
 #[must_use]
@@ -572,6 +575,28 @@ pub fn box_default(place: u8) -> Vec<TriggerBinding> {
             16..=20 => key(DIGITS[button - 16]),
             _ => Vec::new(),
         },
+        // The network controller's keypad: each digit on the row of digits and the numeric
+        // keypad, * and # on the keypad's * and /, the full stop on both, C on Backspace,
+        // 通信終了 on End.
+        ButtonBox::NetworkController => {
+            const ROW: [Key; 10] = [
+                Key::Number0, Key::Number1, Key::Number2, Key::Number3, Key::Number4,
+                Key::Number5, Key::Number6, Key::Number7, Key::Number8, Key::Number9,
+            ];
+            const PAD: [Key; 10] = [
+                Key::Keypad0, Key::Keypad1, Key::Keypad2, Key::Keypad3, Key::Keypad4,
+                Key::Keypad5, Key::Keypad6, Key::Keypad7, Key::Keypad8, Key::Keypad9,
+            ];
+            match button {
+                0..=9 => [key(ROW[button]), key(PAD[button])].concat(),
+                10 => key(Key::KeypadMultiply),
+                11 => key(Key::KeypadDivide),
+                12 => [key(Key::Period), key(Key::KeypadDecimal)].concat(),
+                13 => key(Key::Backspace),
+                14 => key(Key::End),
+                _ => Vec::new(),
+            }
+        }
     }
 }
 

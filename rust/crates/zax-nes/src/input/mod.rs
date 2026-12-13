@@ -110,6 +110,10 @@ pub enum ButtonBox {
     /// Capcom's Jissen Mahjong controller: `$4016` bits 1-2 pick a row, read serially on D1.
     /// Tiles A to N, Select, Start, Kan, Pon, Chii, Riichi, Ron.
     JissenMahjong,
+    /// The Famicom Network Controller's keypad (HVC-051): 0 to 9, `*`, `#`, `.`, C, 通信終了.
+    /// Not a box on a port: the host gives its keys to [`InputPorts::set_fns_keypad`] (see
+    /// [`ButtonBox::keypad_word`]), its d-pad and buttons are player one's.
+    NetworkController,
 }
 
 impl ButtonBox {
@@ -120,6 +124,19 @@ impl ButtonBox {
             Self::PartyTap => 6,
             Self::ExcitingBoxing => 8,
             Self::JissenMahjong => 21,
+            Self::NetworkController => 15,
+        }
+    }
+
+    /// The Famicom Network Controller's keys held, its buttons 0 to 14 (`held` bit n), as
+    /// [`InputPorts::set_fns_keypad`] takes them: bit 14 is not a key, 通信終了 is bit 15.
+    #[must_use]
+    pub const fn keypad_word(held: u32) -> u16 {
+        let low = (held & 0x3FFF) as u16;
+        if held & (1 << 14) != 0 {
+            low | 0x8000
+        } else {
+            low
         }
     }
 }
@@ -991,6 +1008,7 @@ impl InputPorts {
                     .fold(0, |word, (button, value)| word | bit(button, value)),
                 _ => 0,
             },
+            ButtonBox::NetworkController => 0,
         }
     }
 
@@ -1030,6 +1048,7 @@ impl InputPorts {
                 self.button_box_shift >>= 1;
                 value
             }
+            ButtonBox::NetworkController => 0,
         }
     }
 

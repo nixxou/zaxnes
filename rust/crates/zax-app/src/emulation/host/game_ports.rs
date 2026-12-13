@@ -308,11 +308,15 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                 .is_some_and(|crc| zax_gamedb::expansion(crc) == Expansion::OekaKids)
     }
 
-    /// The box of buttons the game database names for the game in play.
+    /// The box of buttons the game database names for the game in play; the network
+    /// controller's keypad for a Famicom Network System cartridge (lot FNS-MODEM).
     #[must_use]
     pub fn expected_button_box(&self) -> Option<zax_nes::input::ButtonBox> {
         use zax_nes::input::ButtonBox;
-        self.session.as_ref()?;
+        let session = self.session.as_ref()?;
+        if session.core().zaxnes().is_some_and(zax_nes::NesCore::is_fns) {
+            return Some(ButtonBox::NetworkController);
+        }
         match zax_gamedb::expansion(self.game_ports.crc?) {
             Expansion::PartyTap => Some(ButtonBox::PartyTap),
             Expansion::ExcitingBoxing => Some(ButtonBox::ExcitingBoxing),

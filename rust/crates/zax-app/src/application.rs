@@ -1050,8 +1050,11 @@ impl Running {
         let pachinko = self.host.expects_pachinko() && !self.source.bindings().pachinko().off;
         // NES20DB step 7e: ABL Pinball's controller, its plunger pulled as the pachinko lever.
         let abl_pinball = self.host.expects_abl_pinball() && !self.source.bindings().pachinko().off;
-        // The box of buttons of the games made for one (Party Tap, Exciting Boxing, mahjong).
-        let button_box = self.host.expected_button_box();
+        // The box of buttons of the games made for one (Party Tap, Exciting Boxing, mahjong); the
+        // network controller's keypad is not on a port (`fns_keypad` below).
+        let expected_box = self.host.expected_button_box();
+        let network_keypad = expected_box == Some(zax_nes::input::ButtonBox::NetworkController);
+        let button_box = expected_box.filter(|_| !network_keypad);
         // The Oeka Kids tablet of the games made for it: its pen is the pointer.
         let tablet = (self.host.expects_tablet() && self.source.bindings().tablet()).then(|| {
             let pixel = self
@@ -1067,23 +1070,13 @@ impl Running {
                 click: snapshot.left_button,
             }
         });
-        // Lot FNS-MODEM: the Famicom Network Controller's keypad, from the computer's keyboard,
-        // for a Famicom Network System cartridge.
-        let fns_keypad = self
-            .host
-            .session()
-            .and_then(|session| session.core().zaxnes())
-            .is_some_and(zax_nes::NesCore::is_fns)
-            .then(|| {
-                if self.source.keyboard_captured_by_ui {
-                    0
-                } else {
-                    crate::input::accessory_input::fns_keypad_word(&self.input.keyboard)
-                }
-            });
         if let Some(session) = self.host.session_mut() {
-            if let Some(ports) = session.core_mut().input_ports_mut() {
-                ports.set_fns_keypad(fns_keypad);
+            // Lot FNS-MODEM: the network controller's keypad is read below with the other
+            // accessories; unplugged for any other game.
+            if !network_keypad {
+                if let Some(ports) = session.core_mut().input_ports_mut() {
+                    ports.set_fns_keypad(None);
+                }
             }
             session.core_mut().set_hyper_shot(hyper_shot);
             session.core_mut().set_city_patrolman(city_patrolman);
@@ -1122,6 +1115,7 @@ impl Running {
             && !pachinko
             && !abl_pinball
             && button_box.is_none()
+            && !network_keypad
         {
             if let Some(ports) = self
                 .host
@@ -1152,6 +1146,26 @@ impl Running {
         };
         self.host.zapper_aimer.begin_frame();
         let bindings = self.source.bindings();
+        // Lot FNS-MODEM: the Famicom Network Controller's keypad, its keys as the player bound
+        // them (Controls, Other controllers), by default the computer's digits and keypad.
+        if network_keypad {
+            let held = if self.source.keyboard_captured_by_ui {
+                0
+            } else {
+                self.host.zapper_aimer.box_buttons(
+                    bindings.zapper(ZapperSlot::ButtonBoxes),
+                    zax_nes::input::ButtonBox::NetworkController,
+                    &frame,
+                )
+            };
+            if let Some(ports) = self
+                .host
+                .session_mut()
+                .and_then(|session| session.core_mut().input_ports_mut())
+            {
+                ports.set_fns_keypad(Some(zax_nes::input::ButtonBox::keypad_word(held)));
+            }
+        }
         for port in 0..2 {
             if !zapper_ports[port] {
                 continue;

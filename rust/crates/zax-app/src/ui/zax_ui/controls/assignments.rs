@@ -2157,6 +2157,12 @@ pub(crate) fn draw_console(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
                 assignment_view::ConsoleGroup::Accessory(ZapperSlot::Mat) if game.moguraa => {
                     strings::get("assign.console.moguraa")
                 }
+                // Lot FNS-MODEM: a network cartridge's box is the network controller.
+                assignment_view::ConsoleGroup::Accessory(ZapperSlot::ButtonBoxes)
+                    if game.button_box == Some(ButtonBox::NetworkController) =>
+                {
+                    strings::get("controls.box.network")
+                }
                 assignment_view::ConsoleGroup::Accessory(slot) => {
                     strings::get(&format!("assign.slot.{}", slot.key()))
                 }
@@ -2166,7 +2172,18 @@ pub(crate) fn draw_console(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFra
                 assignment_view::ConsoleGroup::Keyboard => keyboard_title(game.keyboard),
                 assignment_view::ConsoleGroup::Emulator => strings::get("assign.console.emulator"),
             };
-            if let Some(_tab) = ui.tab_item(format!("{title}##group{group:?}")) {
+            // The shots' plan opens the group its variable names (`ZAXNES_SHOTS_GROUP`).
+            let flags = if std::env::var("ZAXNES_SHOTS_GROUP")
+                .is_ok_and(|wanted| format!("{group:?}").contains(&wanted))
+            {
+                imgui::TabItemFlags::SET_SELECTED
+            } else {
+                imgui::TabItemFlags::empty()
+            };
+            if let Some(_tab) = imgui::TabItem::new(format!("{title}##group{group:?}"))
+                .flags(flags)
+                .begin(ui)
+            {
                 // The device drawn, each of its parts with the real controls on it.
                 let picture = view
                     .pictures
@@ -2725,6 +2742,33 @@ fn console_picture(group: ConsoleGroup, game: &GameContext) -> Option<(Vec<Spot>
                         .collect();
                     (spots, draw_mahjong_body)
                 }
+                ButtonBox::NetworkController => {
+                    // The keypad as the HVC-051 lays it out: 1 2 3 / 4 5 6 / 7 8 9 / * 0 #, the
+                    // full stop, C and 通信終了 in a column at its right.
+                    let grid: [(u8, f32, f32); 12] = [
+                        (1, 0.0, 0.0), (2, 1.0, 0.0), (3, 2.0, 0.0),
+                        (4, 0.0, 1.0), (5, 1.0, 1.0), (6, 2.0, 1.0),
+                        (7, 0.0, 2.0), (8, 1.0, 2.0), (9, 2.0, 2.0),
+                        (10, 0.0, 3.0), (0, 1.0, 3.0), (11, 2.0, 3.0),
+                    ];
+                    let mut spots: Vec<Spot> = grid
+                        .into_iter()
+                        .map(|(button, column, row)| {
+                            action_spot(
+                                place(button),
+                                [-120.0 + column * 60.0, -90.0 + row * 50.0],
+                                Shape::Rect(44.0, 34.0),
+                                column < 1.0,
+                            )
+                        })
+                        .collect();
+                    for (row, button) in [12_u8, 13, 14].into_iter().enumerate() {
+                        #[allow(clippy::cast_precision_loss)] // three rows
+                        let y = -90.0 + row as f32 * 60.0;
+                        spots.push(action_spot(place(button), [110.0, y], Shape::Rect(70.0, 40.0), false));
+                    }
+                    (spots, draw_network_controller_body)
+                }
             }
         }
         ConsoleGroup::Microphone => (
@@ -3153,6 +3197,12 @@ fn draw_boxing_body(p: &Pen<'_, '_>) {
 fn draw_mahjong_body(p: &Pen<'_, '_>) {
     p.body([-220.0, -80.0], [220.0, 80.0], NES_GREY, 8.0);
     p.text([-210.0, -75.0], NES_DARK, "Jissen Mahjong");
+}
+
+fn draw_network_controller_body(p: &Pen<'_, '_>) {
+    // The HVC-051: a long body, the keypad in its middle.
+    p.body([-200.0, -140.0], [200.0, 120.0], NES_GREY, 12.0);
+    p.text([-190.0, -135.0], NES_DARK, "Network Controller");
 }
 
 fn draw_microphone_pad_body(p: &Pen<'_, '_>) {

@@ -119,6 +119,7 @@ pub const fn box_key(device: crate::input::zapper_config::ButtonBox) -> &'static
         ButtonBox::PartyTap => "party_tap",
         ButtonBox::ExcitingBoxing => "boxing",
         ButtonBox::JissenMahjong => "mahjong",
+        ButtonBox::NetworkController => "network",
     }
 }
 

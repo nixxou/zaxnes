@@ -82,9 +82,16 @@ const DESKTOP_PLAN: [(&str, Screen); 26] = [
 ];
 
 /// The Network and JRA-PAT tabs alone (lot FNS-MODEM): `ZAXNES_SHOTS_PLAN=network`.
-const NETWORK_PLAN: [(&str, Screen); 2] = [
+const NETWORK_PLAN: [(&str, Screen); 6] = [
     ("options-reseau", Screen::Tab(OptionsTab::Network)),
     ("options-jrapat", Screen::Tab(OptionsTab::JraPat)),
+    ("visualiser-console", Screen::Controls(ControlsSection::Console)),
+    ("visualiser-appareils", Screen::Controls(ControlsSection::Assignments)),
+    ("controles-ce-jeu", Screen::Controls(ControlsSection::Game)),
+    (
+        "controles-accessoires",
+        Screen::Controls(ControlsSection::Accessories),
+    ),
 ];
 
 /// The handheld screens, photographed at the size of the window (640x480 for the devices).
