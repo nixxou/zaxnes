@@ -479,3 +479,32 @@ fn mapper_637_banks_its_prg_by_the_board_register() {
     assert_eq!(core.read_memory(0xC000), core.read_memory(0x8000), "NROM-128");
     assert_eq!(core.read_memory(0x8000), 32, "outer bank 6: 16 KiB bank 48, 16 on 512 KiB");
 }
+
+/// NintendulatorNRS `mapper001.cpp` `readSwitch` (NES Test Station, NES20DB lot 10h): a mapper-1
+/// game the switch table lists reads its switches at `$1000-$1FFF`, on a path of its own; an
+/// unlisted one reads the console's RAM mirror as before. A program stores the read at `$0300`
+/// and copies `$0300` to `$0301` through the `$1301` mirror's write side, which stays the RAM's.
+#[test]
+fn mapper_1_test_station_reads_its_switches_over_the_ram_mirror() {
+    let mut image = paged_image_of(1);
+    let code = [
+        0xA9, 0x00, 0x85, 0x05, // LDA #0; STA $05
+        0xAD, 0x05, 0x10, 0x8D, 0x00, 0x03, // LDA $1005; STA $0300
+        0xA9, 0x3C, 0x8D, 0x01, 0x13, // LDA #$3C; STA $1301
+        0x4C, 0x0F, 0xE1, // JMP *
+    ];
+    for page in 0..64 {
+        let base = 16 + page * 0x2000 + 0x100;
+        image[base..base + code.len()].copy_from_slice(&code);
+    }
+    let run = |core: &mut NesCore| {
+        core.run_frame(0);
+        core.run_frame(0);
+        (core.read_memory(0x0300), core.read_memory(0x0301))
+    };
+    let mut station = with_switches(&image, 0xFD);
+    assert_eq!(run(&mut station), (0xFD, 0x3C));
+    let mut plain = machine_with(&image, "Plain.nes");
+    assert_eq!(plain.cartridge_switches(), None);
+    assert_eq!(run(&mut plain), (0x00, 0x3C));
+}
