@@ -443,8 +443,8 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       +0.027 to +0.037 % (the table is parsed only for a game it names). Full workspace tests
       green (4 818). Console mode (handheld, Android): one row per switch setting on the game
       options' Emulation page, applied live (f5929537). NS11 boards wired (12, 114/115/182,
-      134, 205, 287, 438, 447, 519, Super Joy III); left: mapper 1's Test Station, 124 and 637
-      (not implemented).
+      134, 205, 287, 438, 447, 519, Super Joy III); new board 637 (KL003, 0543d1ce); left: mapper 1's
+      Test Station and 124 (not implemented).
 - [ ] 10h, owner decisions: VT1682 (another console, MAME only, a lot of its own); modems (none
       built, none in the plan).
 - Impossible as things stand: Bung MFC (761, no dump), 762 and 3927 (bad dumps), Go Retro!
