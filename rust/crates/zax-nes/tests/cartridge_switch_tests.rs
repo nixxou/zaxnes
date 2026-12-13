@@ -345,3 +345,23 @@ fn mapper_519_reads_its_switches_in_the_low_nibble_of_the_address() {
     assert_eq!(read(&mut with_switches(&image, 0x05)), 0x45);
     assert_eq!(read(&mut machine_with(&image, "Plain.nes")), 0x4C, "offset 0, the JMP");
 }
+
+/// `mapper447.cpp` `trapRead`: with the outer register's D3 set and D2 clear, `$8000-$FFFF`
+/// reads see the pads in A1-A0; an unlisted game reads the ROM as before.
+#[test]
+fn mapper_447_reads_its_pads_over_the_rom() {
+    let mut image = nes2_image_of(447, 0);
+    image[10] = 0x07;
+    for (offset, byte) in image[16 + 3..16 + 16].iter_mut().enumerate() {
+        *byte = 0x43 + u8::try_from(offset).unwrap();
+    }
+    let read = |core: &mut NesCore| {
+        core.write_memory(0x6008, 0x00);
+        core.read_memory(0x8000)
+    };
+    assert_eq!(read(&mut with_switches(&image, 0x03)), 0x43);
+    assert_eq!(read(&mut machine_with(&image, "Plain.nes")), 0x4C);
+    let mut nrom = with_switches(&image, 0x03);
+    nrom.write_memory(0x600C, 0x00);
+    assert_eq!(nrom.read_memory(0x8000), 0x4C, "D2 set: the NROM mode reads the ROM");
+}
