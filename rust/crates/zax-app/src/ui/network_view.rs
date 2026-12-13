@@ -61,7 +61,15 @@ pub fn draw(ui: &Ui, host: &mut AppHost) -> bool {
     ui.spacing();
     ui.separator();
     ui.text(strings::get(keys::NET_MODEM_HEADING));
-    changed |= text_field(
+    changed |= draw_modem(ui, host);
+    ui.spacing();
+    changed
+}
+
+/// The modem's own settings and state: in the Network tab, and in the Controls window's "This
+/// game" section for a Famicom Network System cartridge. Answers whether a setting changed.
+pub fn draw_modem(ui: &Ui, host: &mut AppHost) -> bool {
+    let mut changed = text_field(
         ui,
         host,
         SettingId::NetModemServer,
@@ -79,6 +87,5 @@ pub fn draw(ui: &Ui, host: &mut AppHost) -> bool {
         ui.text(state);
     }
     ui.text_disabled(strings::get(keys::NET_KEYPAD_HINT));
-    ui.spacing();
     changed
 }
