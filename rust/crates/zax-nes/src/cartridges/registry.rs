@@ -1546,6 +1546,13 @@ pub(crate) fn board_memory_sizes(mapper: i32, header: &InesHeader) -> BoardMemor
             flash_sector: Some(0x1_0000),
             ..BoardMemorySizes::default()
         },
+        // NES20DB lot 10h: mapper 124's 8 KiB of VRAM beside its 2 MiB of CHR-ROM ("V - VRAM
+        // enable", Kevtris's board notes), which the dump's NES 2.0 header does not state.
+        #[cfg(feature = "board-124")]
+        124 => BoardMemorySizes {
+            chr_ram: Some(0x2000),
+            ..BoardMemorySizes::default()
+        },
         // MAPPERS-P: mapper 547's 8 KiB CHR-RAM beside its kanji CHR-ROM (`memmap_vram_4k`), which
         // an iNES 1.0 header cannot state.
         #[cfg(feature = "board-547")]

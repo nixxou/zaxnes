@@ -898,7 +898,8 @@ const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
 const fn watches_ppu_reads(mapper: i32) -> bool {
     matches!(
         mapper,
-        4 | 5
+        // NES20DB lot 10h: mapper 124's MMC3 counter in its MMC3 mode.
+        124 | 4 | 5
             // NES20DB step 2: the Front Fareast copiers' Super Magic Card A12 counter and MMC4
             // latch (`FrontFareast::on_ppu_address_bus`). In both lists.
             | 6
@@ -1109,7 +1110,8 @@ const fn watches_ppu_bus_without_read(mapper: i32) -> bool {
         mapper,
         // MF-UNL-8: mappers 12 and 14, the Huang-1's MMC3 counter; see the list above.
         // NES20DB step 2: the Front Fareast A12 counter; see the list above.
-        4 | 6
+        // NES20DB lot 10h: mapper 124's MMC3 counter; see the list above.
+        124 | 4 | 6
             | 8
             | 17
             | 12
