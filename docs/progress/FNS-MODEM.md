@@ -1,0 +1,68 @@
+# FNS-MODEM: the Famicom Network System's modem, a server, and a standalone server
+
+Owner request (2026-12-13): a complete implementation of the Famicom Network System's
+communication controller ("modem"), a server the games can talk to, a settings category in
+Zaxnes to configure that server, the server address in the modem accessory, and a standalone
+server program that can be deployed online without Zaxnes.
+
+Branch `feat/famicom-modem`, worktree `C:/zaxbuild/wt-modem`, from dev 1382a4ff.
+
+## Sources
+
+- nesdev forum thread t=18530 (225 posts, 2019-02 to 2026-12-08) and the nesdev wiki pages
+  "Family Computer Network System" (2026-04-20), "Famicom Network Controller" (2026-06-27),
+  "Family Computer Network Adapter" (2026-04-22): the adapter and CPU2 registers, the command
+  table, the response formats, the connection status codes.
+- Ben Boldt's SourceGen project of the RF5A18 internal ROM (labels and comments only, no ROM
+  bytes; ROM CRC32 `b6521c65`): the command handler table, the mailbox waits, the RAM map.
+- ThroatyMumbo's MIT projects (GitHub, 2026-09 to 11): `SMC-Server` (the Super Mario Club far
+  end, reverse-engineered from the cartridge: framing, checksums, login, PIN, menus, pages),
+  `FCNS-Messenger` and `SMB-FCNS` (homebrews with a complete CPU2 mailbox driver).
+- Ben Boldt's `flash-fns` (MIT): the flash cartridge (MMC1 and MMC3 CPLD mappers).
+- Cloned outside the repo in `C:/zaxbuild/fns-ext`; nothing copied verbatim, the Rust is ours.
+
+## What CPU2 is, and how we emulate it
+
+The adapter's second CPU (RF5A18, a 65C02 at 2.4576 MHz with an 8 KiB internal ROM) runs the
+modem: dialing, answering, the 1200 bit/s UART, and a mailbox with the Famicom. Its ROM is
+dumped but not published, so it is emulated at the level of its command protocol (HLE):
+
+- the mailbox (`$40D0-$40D3` on the Famicom side), with the exact handshake the cartridges'
+  drivers use (send: wait idle, `$7F`, `$3F`, header with `$BF`, 3-byte chunks toggling bit 7,
+  release `$FF`; receive: `$7F`, header, `$FF`, chunks, wait idle);
+- the commands ($00 dial, $01 hang up, $02 answer, $03 revision and status, $10-$12, $40 send,
+  $41, $60 configuration, $61 abort, $62-$68, $69 coefficients, $6A, $7B reset, $7C-$7F
+  CRC-protected memory access) with their modes 0-5, and the `$E1` refusal;
+- the responses ($80/$81/$82 call status, $83, $90-$92, $C0 received data framed on the
+  `$8A` terminator and the `$8F` cap, $C1, $E0 line lost, $F0), queued up to 13;
+- the "COM" wait after the carrier when the configuration asks for it (`$85` bit 7 clear).
+
+The line behind the modem is not emulated as audio: dialing a number opens a connection to a
+server over TCP, and the bytes CPU2 sends and receives at 1200 bit/s go through it, paced at
+the modem's rate.
+
+## The link protocol (Zaxnes to server)
+
+TCP, one connection per call. The client sends one text line, then the line carries raw bytes
+both ways until either side closes it (= hang up):
+
+- `ZFNS/1 DIAL <number>`: a call to `<number>`. The server answers `CONNECT`, `BUSY` or
+  `NO ANSWER` (one line), then the data.
+- `ZFNS/1 ANSWER <number>`: wait for a call to `<number>` (another Zaxnes dialing it); the
+  server answers `RING` when one comes, then the data.
+
+The server routes a number either to a built-in service (Super Mario Club, ...) or to a Zaxnes
+waiting on it (console to console, as FCNS-Messenger and SMB-FCNS do on two real consoles).
+
+## Steps
+
+1. [ ] CPU2 HLE in zax-nes (`fns_modem.rs`), tests driving the mailbox like the homebrew driver.
+2. [ ] The keypad controller (HVC-051, 24 bits on `$4016` D1) as an accessory.
+3. [ ] `zax-fns-server` crate: the link protocol, the switchboard, the Super Mario Club service
+       (Rust port of the SMC-Server builders and its `site/` data), and the standalone binary.
+4. [ ] Zaxnes: the modem transport, the "Network server" settings category, the modem
+       accessory's server address and phone number.
+5. [ ] End-to-end checks: SMB-FCNS and FCNS-Messenger built locally, two Zaxnes on one server.
+6. [ ] Cartridge services: each one needs its dump to reverse its client (JRA-PAT, Famicom
+       Trade, ...). No Famicom Network System dump is in the owner's collections (2026-12-13).
+7. [ ] libretro, docs, perf, full tests.
