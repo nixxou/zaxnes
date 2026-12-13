@@ -542,21 +542,22 @@ fn mapper_124_answers_the_console_ram_with_its_own() {
     assert_eq!(core.read_memory(0x0300), 0x00, "$0805 is the cartridge's own byte");
 }
 
-/// `mapper124.cpp` `readCoinDIP`: `$4F0F` reads the coin in D7 and the switches below; the
-/// host's dropped coin holds the line for a few frames.
+/// `mapper124.cpp` `readCoinDIP`: `$4F0F` reads the coin in D7 and the switches below, the
+/// coin active low (Kevtris's notes, the control EPROM at `$5770`); the host's dropped coin
+/// holds the line for a few frames.
 #[test]
 fn mapper_124_reads_its_coin_and_switches_at_4f0f() {
     let image = mega_type3_image(&[0x4C, 0x00, 0xE1]);
     let mut core = with_switches(&image, 0x03);
-    assert_eq!(core.read_memory(0x4F0F), 0x03);
+    assert_eq!(core.read_memory(0x4F0F), 0x83, "the coin line high at rest");
     core.vs_insert_coin(1);
-    assert_eq!(core.read_memory(0x4F0F), 0x83);
+    assert_eq!(core.read_memory(0x4F0F), 0x03, "low while the coin drops");
     for _ in 0..6 {
         core.run_frame(0);
     }
-    assert_eq!(core.read_memory(0x4F0F), 0x03, "the coin is released");
+    assert_eq!(core.read_memory(0x4F0F), 0x83, "the coin is released");
     core.vs_set_coin(1, true);
-    assert_eq!(core.read_memory(0x4F1F) & 0x80, 0x80);
+    assert_eq!(core.read_memory(0x4F1F) & 0x80, 0x00);
 }
 
 /// `mapper124.cpp` `sync`: at power-on the BIOS is at `$8000` (32 KiB bank `$388 >> 3`, page 4
