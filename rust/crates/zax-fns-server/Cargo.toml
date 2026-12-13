@@ -1,0 +1,22 @@
+[package]
+name = "zax-fns-server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# Lot FNS-MODEM: the far end of the Famicom Network System's modem. The link protocol, the
+# switchboard (built-in services and console-to-console calls), the client Zaxnes dials with,
+# and the standalone server (`zaxnes-fns-server`), which needs nothing else to run online.
+# std threads and sockets only, no engine dependency.
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "zaxnes-fns-server"
+path = "src/bin/zaxnes-fns-server.rs"
+
+[lints]
+workspace = true

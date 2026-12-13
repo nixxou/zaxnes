@@ -1,0 +1,64 @@
+//! What a server serves: where it listens and which number leads to which service.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+
+use crate::link::{normalize, DEFAULT_PORT};
+
+/// A server's configuration, kept as JSON (the standalone server's `--config` file, and the
+/// "Network server" settings of Zaxnes).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ServerConfig {
+    /// The address and port to listen on: `0.0.0.0:7451` for everyone, `127.0.0.1:7451` for
+    /// this machine only.
+    pub listen: String,
+    /// Number dialed -> service identifier (`"echo"`, `"smc"`...). A number not listed rings
+    /// a console waiting on it, if console-to-console calls are allowed.
+    pub numbers: BTreeMap<String, String>,
+    /// Whether consoles may wait for calls (`ZFNS/1 ANSWER`) and be called by others.
+    pub console_calls: bool,
+    /// The service a number not listed and not waited on leads to, if any.
+    pub fallback: Option<String>,
+}
+
+impl Default for ServerConfig {
+    fn default() -> Self {
+        Self {
+            listen: format!("0.0.0.0:{DEFAULT_PORT}"),
+            numbers: BTreeMap::from([("0000".to_owned(), "echo".to_owned())]),
+            console_calls: true,
+            fallback: None,
+        }
+    }
+}
+
+impl ServerConfig {
+    /// The service a dialed number leads to, if any.
+    #[must_use]
+    pub fn service_for(&self, number: &str) -> Option<&str> {
+        let number = normalize(number);
+        self.numbers
+            .iter()
+            .find(|(listed, _)| normalize(listed) == number)
+            .map(|(_, service)| service.as_str())
+    }
+
+    /// Reads a configuration file.
+    ///
+    /// # Errors
+    ///
+    /// The file cannot be read or is not a configuration.
+    pub fn load(path: &Path) -> Result<Self, String> {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
+    }
+
+    /// The configuration as pretty JSON.
+    #[must_use]
+    pub fn to_json(&self) -> String {
+        serde_json::to_string_pretty(self).unwrap_or_default()
+    }
+}
