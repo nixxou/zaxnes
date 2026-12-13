@@ -1,5 +1,7 @@
 # Build output
 [Bb]in/
+# A Rust crate's own programs are sources, not build output.
+!rust/crates/*/src/bin/
 [Oo]bj/
 [Oo]ut/
 artifacts/
