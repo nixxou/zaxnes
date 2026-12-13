@@ -2559,8 +2559,11 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   `CART_RAM` so no other path tests it; measured at zero cost): mapper 1's NES Test Station reads
   its switches at `$1000-$1FFF` there, and mapper 124 (Super Game Mega Type III, `board-124`) runs
   its own 4 KiB at `$0000-$0FFF`, its UNROM/AMROM/MMC1/MMC3 modes, its BIOS windows and its coin
-  line at `$4F0F` (the host's VS coin, slot 1). Gaps: 124's `$5010` audio enable mixes nothing,
-  and 124 is checked on synthetic images only. Real dumps after all (2026-12-13, a scan by full
+  line at `$4F0F` (the host's VS coin, slot 1). 124 runs the owner's real dump (Kevtris's archive,
+  CRC B924AE26, a5e98fe9): title, attract mode, coin, credit, menu, Mario 3 started; on the way, its
+  8 KiB of VRAM, the MMC3 mode's fixed banks, the PPU-bus lists and the coin line active low
+  (Kevtris's notes; NintendulatorNRS reads it active high). Gap: 124's `$5010` audio enable mixes
+  nothing. Real dumps after all (2026-12-13, a scan by full
   ROM CRC against nes20db 2026-09-26; the first scan had compared dip.cfg's PRG CRCs with whole
   files): the NES Test Station (NTF2, Hackset, PRG AF8F7059) shows its menu on the default `$07`,
   the RF switch test on `$03`, the AC adapter test (PASS) on `$FE`, "please wait" on `$FD`; VS.

@@ -444,7 +444,9 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       green (4 818). Console mode (handheld, Android): one row per switch setting on the game
       options' Emulation page, applied live (f5929537). NS11 boards wired (12, 114/115/182,
       134, 205, 287, 438, 447, 519, Super Joy III); new board 637 (KL003, 0543d1ce); the cartridge RAM path
-      (7af01243) gives mapper 1's Test Station its switches and mapper 124 its board (4446ca40).
+      (7af01243) gives mapper 1's Test Station its switches and mapper 124 its board (4446ca40),
+      which runs the real dump since a5e98fe9 (title, attract mode, coin, menu, games); 134
+      rewritten after NRS (1ee23fb0).
 - [ ] 10h, owner decisions: VT1682 (another console, MAME only, a lot of its own); modems (none
       built, none in the plan).
 - Impossible as things stand: Bung MFC (761, no dump), 762 and 3927 (bad dumps), Go Retro!
