@@ -192,8 +192,30 @@ const TEXT: &str = include_str!("../data/dip.cfg");
 /// The table, parsed once.
 fn table() -> &'static [SwitchGame] {
     static TABLE: OnceLock<Vec<SwitchGame>> = OnceLock::new();
-    TABLE.get_or_init(|| parse(TEXT))
+    TABLE.get_or_init(|| {
+        let mut games = parse(TEXT);
+        for game in &mut games {
+            for &(crc, mask, default) in HARDWARE_DEFAULTS {
+                if game.crcs.contains(&crc) {
+                    for setting in &mut game.settings {
+                        if setting.mask == mask {
+                            setting.default = default;
+                        }
+                    }
+                }
+            }
+        }
+        games
+    })
 }
+
+/// Defaults that differ from NintendulatorNRS's table because the known cartridges are wired
+/// otherwise: `(PRG CRC-32, setting mask, default)`.
+///
+/// * *Dragon Ball Z 5* (mapper 12): the table defaults to English, but nesdev finds the value
+///   "hard-wired (to Chinese text in all known copies)", and FCEUX and Nestopia answer Chinese;
+///   Zaxnes answered Chinese before the switches existed, so the default stays there.
+const HARDWARE_DEFAULTS: &[(u32, u32, u32)] = &[(0x9533_65D9, 1, 1)];
 
 /// Whether `text` holds the hexadecimal number `value` written `0x...`, in either case: a scan
 /// of the text without parsing it. Any hexadecimal number counts, so a mask or a value equal to
@@ -249,6 +271,13 @@ mod tests {
         }
         assert!(!mentions(TEXT, 0xDEAD_BEEF));
         assert!(definition(0xDEAD_BEEF).is_none());
+    }
+
+    /// Dragon Ball Z 5 keeps the Chinese text of every known copy by default.
+    #[test]
+    fn a_hardware_default_overrides_the_table_s() {
+        let game = definition(0x9533_65D9).expect("Dragon Ball Z 5");
+        assert_eq!(game.default_value(), 1);
     }
 
     #[test]

@@ -61,6 +61,9 @@ pub struct Huang1 {
     /// exclusively as an MMC3A clone on this PCB" — which is why its save-state block does not
     /// carry it; see [`Huang1::save_state`].
     vrc2: Vrc2Vrc4,
+    /// Mapper 12's language read when the switch table lists the game (lot NES20DB 10i): bit 0 of
+    /// the switch word; `None` keeps [`Huang1::LANGUAGE_BIT`].
+    language: Option<u8>,
     /// `$4132` on mapper 12 and `$A131` on mapper 14. Both pages give it one byte and both use
     /// only some of its bits; what is latched is the whole byte, so a save state carries what a
     /// game wrote.
@@ -137,6 +140,12 @@ impl Huang1 {
     // Q-164
     const LANGUAGE_BIT: u8 = 0x01;
 
+    /// Bit 0 of the cartridge's switch word, for a game the switch table lists; NintendulatorNRS
+    /// answers the whole `ROM->dipValue` at `$4100`, and the one game listed uses bit 0.
+    fn language_of(memory: &CartridgeMemory) -> Option<u8> {
+        memory.switches().map(|word| (word & 1) as u8)
+    }
+
     pub(crate) fn new(memory: &CartridgeMemory, mapper_number: i32) -> Self {
         let mut board = Self {
             // The mapper number is this board's and not 4: `Mmc3::new` reads a submapper only
@@ -155,6 +164,7 @@ impl Huang1 {
                 0
             },
             mapper_number,
+            language: Self::language_of(memory),
         };
 
         if mapper_number == 12 {
@@ -330,6 +340,7 @@ impl Mapper for Huang1 {
     }
 
     fn reset(&mut self, memory: &mut CartridgeMemory) {
+        self.language = Self::language_of(memory);
         self.mmc3.reset(memory);
         self.vrc2.reset(memory);
         self.supervisor = if self.mapper_number == 14 {
@@ -338,6 +349,12 @@ impl Mapper for Huang1 {
             0
         };
         self.refresh();
+    }
+
+    /// RESET reaches no register; the switch word is read again so that a change made while the
+    /// game runs takes effect at the press, as on the other boards of lot NES20DB 10i.
+    fn soft_reset(&mut self, memory: &mut CartridgeMemory) {
+        self.language = Self::language_of(memory);
     }
 
     /// **Only the MMC3 mode has an IRQ**, which is mapper 116's own gate on the same chip: "a VRC2
@@ -372,7 +389,7 @@ impl Mapper for Huang1 {
     /// is unreachable from a read because `$A131` is above `$8000` and answers from PRG-ROM first.
     fn try_read_prg(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
         if self.mapper_number == 12 && self.is_outer_register(address) {
-            return Some(Self::LANGUAGE_BIT);
+            return Some(self.language.unwrap_or(Self::LANGUAGE_BIT));
         }
 
         if self.mmc3_answers() {
