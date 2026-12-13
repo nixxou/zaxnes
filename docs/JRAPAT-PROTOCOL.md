@@ -54,22 +54,51 @@ Reply `22` body: 0-2 bets left, 6-11 bet limit (x100 yen), 12-15 receipt number,
 received `hhmm`, 32-33 must equal the bet count the cartridge keeps (`$6002`, `$937B`), 34-39
 purchased (x100 yen). Header digit 12 must be `0` or `1`.
 
+### `31` latest bet, `37` receipts
+
+Inquiry menu (照会): "Latest bet" sends `31` + ... + `030000`; "Today's bets" and "Prior-day
+bets" ask a receipt number first; "Balance & receipt nos." sends `37` ... `01`, "Prior-day
+receipt nos." `37` ... `02`.
+
+Reply `32` (867 = 67 + 50 x 16): 49-52 receipt number, 53-56 time, 57-64 an 8-digit value,
+65-66 bet count, from 67 the bet lines in the request's 16-digit layout (index, course, race,
+type, horses, amount); type digits 1 単 win, 2 複 place, 3 枠 bracket, 4 馬 quinella.
+
+Reply `38` (843 = 51 + 198 x 4): 0-3 time, 49-50 count, from 51 the receipt numbers (4 digits).
+
 ## Information centre
 
 | Request | Reply | Body |
 |---|---|---|
 | `01` | `05` | 231, meetings (開催案内) |
-| `11` | `15` | 1117 |
-| `21` | `25` | 711 |
-| `22` | `26` | 1063 |
-| `31` | `35` | 556 |
+| `11` | `15` | 1117, race card (出馬表) |
+| `21` | `25` | 711, odds win/place/bracket |
+| `22` | `26` | 1063, odds quinella |
+| `31` | `35` | 556, payouts (払戻情報) |
 | `32` | `36` | 797 |
 | `33` | `37` | 556 |
 | `34` | `38` | 666 |
-| `41` | `45` | 547 |
-| `51` | `55` | - |
-| `61` | `65` | 1066 |
-| `71` | `75` | 239 |
+| `41` | `45` | 547, results (競走成績) |
+| `51` | `55` | 192, notice titles (body digit 0 = `1`) |
+| `61` | `65` | 1066, changes (変更情報) |
+| `71` | `75` | 239, horse weights (馬体重) |
+
+Requests: 38-digit header, then the item's own fields: course (2) and `1` today for meetings,
+changes, odds, entries; course, year, meeting, day for payouts; + race for results; weights
+course + race.
+
+The header's digits 25-26 count the rows (`00` = all).
+
+### `75` horse weights
+
+0-3 year, 4 meeting, 5 day, 8-11 time `hhmm`, 12-13 race, 16-19 distance, 21-48 race name
+(text, 28 bytes), then 18 rows of 9 from 76: horse (2), status (1 shown, 9 scratched), weight
+(3), sign, change (2).
+
+### `15` race card
+
+1117 = 55 + 18 x 59. 0-3 year, 4 meeting, 5 day, 8-9 race, 10-11 horses, 12-15 ?, 16-19
+distance, 21-24 post time, 26-53 race name (text).
 
 ### `05` meetings
 
