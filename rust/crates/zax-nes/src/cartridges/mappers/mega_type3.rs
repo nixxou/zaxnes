@@ -7,10 +7,17 @@
 //! the place of CHR-ROM, and **4 KiB of the cartridge's own RAM answer the console's
 //! `$0000-$0FFF`**, which is why the board runs on [`crate::cartridges::CartRamKind`]'s path:
 //! no other game's RAM access tests for it. `$4F0F` (and every address with `addr & $F0F` =
-//! `$F0F` in `$4000-$4FFF`) reads the coin line in D7 and the DIP switches below it.
+//! `$F0F` in `$4000-$4FFF`) reads the coin line in D7 (low while a coin drops, Kevtris's board
+//! notes) and the DIP switches below it (a switch on reads 0).
 //!
-//! Recorded gaps: the ASIC's `$5010` audio enable is latched and saved, but the board mixes no
-//! sound of its own; no dump was at hand, so the board is checked on synthetic images only.
+//! Kevtris's board notes (`Super Game Mega Type III.txt`, with the dump, CRC B924AE26) agree
+//! with NintendulatorNRS: `$5001` (`mode[1]`, A0 set) is `CVWP PPPP`, `$5002` (`mode[0]`) is
+//! `xAMM CCCC`. Checked on that dump: the title, the attract mode cycling through its games
+//! (*Super Mario Bros. 3*'s intro, *TMNT 2*'s demo, a *Rockman* intro), a coin giving a credit
+//! and the menu of fifteen games, and *Mario 3* started from it.
+//!
+//! Recorded gap: the ASIC's `$5010` audio enable is latched and saved, but the board mixes no
+//! sound of its own (the console's sound plays as on any cartridge).
 
 use super::{windows_for, Mapper, Mmc1, Mmc3};
 use crate::cartridges::{BankWindows, CartridgeMemory, ChrFetch, ChrView};
@@ -156,8 +163,15 @@ impl MegaType3 {
                 self.mmc3.refresh_banks();
                 let prg_and = if self.mode[1] & 0x20 != 0 { 0x0F } else { 0x1F };
                 let chr_and = if self.mode[0] & 0x40 != 0 { 0x7F } else { 0xFF };
+                let second_last_slot = if self.mmc3.select() & 0x40 != 0 { 0 } else { 2 };
                 if let Some(b) = self.mmc3.banks_mut() {
                     b.remap_prg_banks(prg_and, prg);
+                    // The chip's two fixed banks are "-2" and "-1" of the game's window, as
+                    // NintendulatorNRS's `MMC3::syncPRG(AND, OR)` takes them: the image's 456
+                    // banks are no power of two, so the chip's own last bank (455) masked to
+                    // the window would be bank 7, not 31, and no game would start.
+                    b.map_prg_8k(second_last_slot, (-2 & prg_and) | prg);
+                    b.map_prg_8k(3, prg_and | prg);
                     b.remap_chr_banks(chr_and, chr);
                     if bios {
                         b.map_prg_32k(0x388 >> 3);
@@ -251,8 +265,11 @@ impl Mapper for MegaType3 {
         if address < 0x5000 {
             if address & 0x0F0F == 0x0F0F {
                 let dip = memory.switches().unwrap_or(0).to_le_bytes()[0];
+                // Kevtris's board notes: the money signal "pulses low when money is inserted,
+                // normally is high", which the control EPROM's `$5770` (`AND #$80`, `BEQ`)
+                // confirms; NintendulatorNRS reads it the other way round.
                 let coin = self.coin || memory.cpu_cycle() < self.coin_until;
-                return Some(if coin { 0x80 } else { 0x00 } | dip);
+                return Some(if coin { 0x00 } else { 0x80 } | (dip & 0x7F));
             }
             return None;
         }
