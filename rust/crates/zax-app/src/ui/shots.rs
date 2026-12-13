@@ -81,6 +81,12 @@ const DESKTOP_PLAN: [(&str, Screen); 26] = [
     ("interrupteurs-cartouche", Screen::CartridgeSwitches),
 ];
 
+/// The Network and JRA-PAT tabs alone (lot FNS-MODEM): `ZAXNES_SHOTS_PLAN=network`.
+const NETWORK_PLAN: [(&str, Screen); 2] = [
+    ("options-reseau", Screen::Tab(OptionsTab::Network)),
+    ("options-jrapat", Screen::Tab(OptionsTab::JraPat)),
+];
+
 /// The handheld screens, photographed at the size of the window (640x480 for the devices).
 const HANDHELD_PLAN: [(&str, Screen); 11] = [
     ("handheld-accueil", Screen::Handheld(HandheldScreen::Home)),
@@ -313,6 +319,8 @@ impl UiShots {
                 &HANDHELD_PLAN
             } else if std::env::var("ZAXNES_SHOTS_PLAN").is_ok_and(|plan| plan == "visualiser") {
                 &VISUALISER_PLAN
+            } else if std::env::var("ZAXNES_SHOTS_PLAN").is_ok_and(|plan| plan == "network") {
+                &NETWORK_PLAN
             } else {
                 &DESKTOP_PLAN
             },

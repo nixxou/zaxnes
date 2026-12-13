@@ -422,7 +422,14 @@ impl ZaxUi {
                     self.draw_essentials(ui, host);
                 }
                 for page in &PAGES {
-                    let Some(_tab) = TabItem::new(page.title()).begin(ui) else {
+                    // A page asked for (the shots' plan, the achievements' shortcut) opens once.
+                    let flags = if self.force_options_tab == Some(page.tab) {
+                        self.force_options_tab = None;
+                        imgui::TabItemFlags::SET_SELECTED
+                    } else {
+                        imgui::TabItemFlags::empty()
+                    };
+                    let Some(_tab) = TabItem::new(page.title()).flags(flags).begin(ui) else {
                         continue;
                     };
                     let advanced = presets::page_advanced(host.settings(), page.key);
