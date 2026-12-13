@@ -872,6 +872,14 @@ impl OneBus {
     }
 
     pub(crate) fn input_read(&self, port: u8, value: u8) -> u8 {
+        // NintendulatorNRS `APU_OneBus::IntRead`: with `$410B` at `$14` (Super Joy III), `$4017`
+        // D2 is the switch word's D2 — for a game the switch table lists (lot NES20DB 10i).
+        let value = match self.switches {
+            Some(word) if port == 1 && self.cpu[0x0B] == 0x14 => {
+                (value & !0x04) | (word.to_le_bytes()[0] & 0x04)
+            }
+            _ => value,
+        };
         match self.adpcm.as_deref() {
             Some(adpcm) if port == 1 => {
                 (value & !0x18)
