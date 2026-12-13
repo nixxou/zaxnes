@@ -164,19 +164,60 @@ impl Session for JraPatSession {
     fn received(&mut self, bytes: &[u8]) -> Vec<Reply> {
         let mut replies = Vec::new();
         for &byte in bytes {
-            if byte == codec::STX {
-                self.frame.clear();
-            } else if self.frame.is_empty() {
+            if self.frame.is_empty() && byte != codec::STX {
                 continue;
             }
             self.frame.push(byte);
             if byte == codec::CR {
-                let frame = std::mem::take(&mut self.frame);
-                let mut centre = self.centre.lock().unwrap_or_else(PoisonError::into_inner);
-                replies.extend(answer_frame(&mut centre, &self.line, &frame).map(Reply::now));
+                if let Some(frame) = self.whole_frame() {
+                    let mut centre = self.centre.lock().unwrap_or_else(PoisonError::into_inner);
+                    replies.extend(answer_frame(&mut centre, &self.line, &frame).map(Reply::now));
+                }
+            } else if self.frame.len() > MAX_FRAME {
+                self.frame.clear();
             }
         }
         replies
+    }
+}
+
+/// The longest frame kept while gathering: the information centre's requests are short.
+const MAX_FRAME: usize = 4096;
+
+impl JraPatSession {
+    /// The frame a `$0D` just ended, if it ends one. The betting centre's frames end with
+    /// `>` and hold no `$02` but the first. The information centre's messages are bytes, `$02`
+    /// and `$0D` among them (the bracket quinella's payouts carry a `$02`): its frame ends with
+    /// `$03` and four hex digits, and starts at the `$02` whose checksum holds; any other
+    /// `$0D` is inside a message.
+    fn whole_frame(&mut self) -> Option<Vec<u8>> {
+        let frame = &self.frame;
+        let n = frame.len();
+        let starts = || {
+            frame
+                .iter()
+                .enumerate()
+                .filter(|&(_, &b)| b == codec::STX)
+                .map(|(at, _)| at)
+        };
+        if n >= 2 && frame[n - 2] == codec::END {
+            let start = starts().last().unwrap_or(0);
+            let whole = frame[start..].to_vec();
+            self.frame.clear();
+            return Some(whole);
+        }
+        let checked = n >= 6
+            && frame[n - 6] == info::ETX
+            && frame[n - 5..n - 1].iter().all(u8::is_ascii_hexdigit);
+        if !checked {
+            return None;
+        }
+        // A garbled information frame gets no answer: the cartridge sends it again.
+        let whole = starts()
+            .find(|&at| info::message(&frame[at..]).is_some())
+            .map(|start| frame[start..].to_vec());
+        self.frame.clear();
+        whole
     }
 }
 
@@ -296,5 +337,21 @@ mod tests {
             panic!("garbled reply");
         };
         assert!(digits.starts_with("12"));
+    }
+
+    #[test]
+    fn an_information_frame_may_hold_stx_and_cr() {
+        let mut session = JraPat::default().open();
+        // The bracket quinella's payouts: its bet type is `$02`, and a `$0D` field.
+        let mut message = b"33".to_vec();
+        message.extend_from_slice(&[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x30, 0, 0, 0, 0, 0, 0x02]);
+        message.extend_from_slice(&[0, 0x0D, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x21, 0x23, 0x18]);
+        message.extend_from_slice(&[0x13, 0x32, 0x32, 0x2F, 0x30, 0x31, 0x32, 0x32, 0x33, 0x36]);
+        let frame = info::frame(&message);
+        let mut replies = session.received(&[0x02, 0x41]);
+        replies.extend(session.received(&frame));
+        assert_eq!(replies.len(), 1);
+        let reply = info::message(&replies[0].bytes).unwrap();
+        assert!(reply.starts_with(b"37"));
     }
 }

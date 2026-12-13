@@ -485,6 +485,10 @@ pub(super) fn information(centre: &Centre, request: &[u8]) -> Option<Vec<u8>> {
         b"15" => card(centre, now, course, field(3, 5), &mut body),
         b"75" => weights(centre, now, course, field(2, 4), &mut body),
         b"25" => odds(centre, now, course, field(3, 5), &mut body),
+        b"35" | b"36" | b"37" | b"38" => {
+            let wanted = (field(2, 4), field(4, 5), field(5, 6));
+            payouts(centre, now, reply_kind, course, wanted, &mut body);
+        }
         // Notice titles: `1`-`5` the 699-digit list (`$A205`), `6` another layout (`$A221`).
         b"55" => body[0] = b'1',
         _ => {}
@@ -505,6 +509,212 @@ fn write(body: &mut [u8], at: usize, bytes: &[u8]) {
     if let Some(target) = body.get_mut(at..at + bytes.len()) {
         target.copy_from_slice(bytes);
     }
+}
+
+/// The layout of a payouts reply (`35` win, `36` place, `37` bracket quinella, `38`
+/// quinella): 0-5 year, 6 meeting, 7 day, then a group per race from 10, then three totals the
+/// cartridge checks (`$B505`, bank 3, tables at `$B48D`): the sum of the combinations' digits,
+/// of the amounts, and of the refund field.
+struct PayoutLayout {
+    kind: BetType,
+    /// Digits of a race group: 0-1 race, 2 state, the items, the refund field.
+    group: usize,
+    items: usize,
+    /// Width of an item's combination; the amount follows on 8 digits, right-aligned with
+    /// spaces (a digit in the amount's second place shows "High pay").
+    combination: usize,
+    /// `(at, width)` of the combinations' total, then the amounts' total (10 digits) and the
+    /// refund total.
+    totals: [(usize, usize); 3],
+}
+
+const PAYOUT_LAYOUTS: [(&[u8; 2], PayoutLayout); 4] = [
+    (
+        b"35",
+        PayoutLayout {
+            kind: BetType::Win,
+            group: 44,
+            items: 3,
+            combination: 2,
+            totals: [(538, 3), (541, 10), (551, 4)],
+        },
+    ),
+    (
+        b"36",
+        PayoutLayout {
+            kind: BetType::Place,
+            group: 64,
+            items: 5,
+            combination: 2,
+            totals: [(778, 4), (782, 10), (792, 4)],
+        },
+    ),
+    (
+        b"37",
+        PayoutLayout {
+            kind: BetType::Bracket,
+            group: 44,
+            items: 3,
+            combination: 3,
+            totals: [(538, 4), (542, 10), (552, 3)],
+        },
+    ),
+    (
+        b"38",
+        PayoutLayout {
+            kind: BetType::Quinella,
+            group: 53,
+            items: 3,
+            combination: 5,
+            totals: [(646, 5), (651, 10), (661, 4)],
+        },
+    ),
+];
+
+/// A race's state in a payouts reply.
+const NOT_FINAL: u8 = b'0';
+const PAID: u8 = b'1';
+const VOID: u8 = b'3';
+const NO_SALES: u8 = b'5';
+
+/// The value of the digits of a field, other characters skipped (as the cartridge's check
+/// reads them).
+fn digits_value(field: &[u8]) -> u64 {
+    field
+        .iter()
+        .filter(|b| b.is_ascii_digit())
+        .fold(0, |value, b| value * 10 + u64::from(b - b'0'))
+}
+
+/// The payouts (`35`-`38`) of a meeting, asked by course, year, meeting and day. A race shows
+/// its winning combinations once its results are known, "Not final" before; the horses
+/// scratched are its refunds (brackets: those whose every horse was scratched).
+fn payouts(
+    centre: &Centre,
+    now: Moment,
+    reply_kind: &[u8],
+    course: u8,
+    (year, kai, day): (u8, u8, u8),
+    body: &mut [u8],
+) {
+    let Some((_, layout)) = PAYOUT_LAYOUTS.iter().find(|(k, _)| &k[..] == reply_kind) else {
+        return;
+    };
+    let item = layout.combination + 8;
+    let refunds_at = 3 + layout.items * item;
+    // Every group blank: races the meeting does not have show nothing.
+    for race in 0..12 {
+        let at = 10 + race * layout.group;
+        write(body, at, &vec![b' '; layout.group]);
+    }
+    let meeting = centre
+        .db
+        .races
+        .iter()
+        .filter(|r| {
+            r.course == course && r.date <= now.date && r.date.year % 100 == u16::from(year)
+        })
+        .map(|r| r.date)
+        .filter_map(|date| meeting_of(centre, date, course))
+        .find(|m| m.kai % 10 == kai && m.day % 10 == day);
+    if let Some(meeting) = &meeting {
+        write(body, 0, &text::digits(u64::from(meeting.date.year), 6));
+        write(body, 6, &[b'0' + meeting.kai % 10, b'0' + meeting.day % 10]);
+        let races = centre.db.races_at(meeting.date, course);
+        for (k, race) in races.iter().take(12).enumerate() {
+            let at = 10 + k * layout.group;
+            let group = &mut body[at..at + layout.group];
+            group[..2].copy_from_slice(&text::digits(u64::from(race.number), 2));
+            group[2] = race_payouts(centre, now, layout, race, &mut group[3..refunds_at]);
+            if group[2] == NOT_FINAL {
+                continue;
+            }
+            let runners = centre.db.runners_of(race.date, race.course, race.number);
+            let refunds = &mut group[refunds_at..];
+            if layout.kind == BetType::Bracket {
+                let refunded = |b: u8| {
+                    let in_bracket: Vec<_> = runners.iter().filter(|r| r.bracket == b).collect();
+                    !in_bracket.is_empty() && in_bracket.iter().all(|r| r.scratched)
+                };
+                if (1..=8).any(refunded) {
+                    for (b, cell) in (1..=8).zip(refunds.iter_mut()) {
+                        *cell = if refunded(b) { b'1' } else { b'0' };
+                    }
+                }
+            } else {
+                let scratched: Vec<u8> = runners
+                    .iter()
+                    .filter(|r| r.scratched)
+                    .map(|r| r.horse)
+                    .collect();
+                refunds[0] = if scratched.is_empty() { b'0' } else { b'1' };
+                for (k, cell) in refunds[1..11].chunks_mut(2).enumerate() {
+                    let horse = scratched.get(k).copied().unwrap_or(0);
+                    cell.copy_from_slice(&text::digits(u64::from(horse), 2));
+                }
+            }
+        }
+    }
+    // The totals the cartridge checks.
+    let (mut combinations, mut amounts, mut refunds) = (0, 0, 0);
+    for race in 0..12 {
+        let group = &body[10 + race * layout.group..10 + (race + 1) * layout.group];
+        for item_at in (3..refunds_at).step_by(item) {
+            combinations += digits_value(&group[item_at..item_at + layout.combination]);
+            amounts += digits_value(&group[item_at + layout.combination..item_at + item]);
+        }
+        let field = &group[refunds_at..];
+        refunds += if layout.kind == BetType::Bracket {
+            field.iter().map(|&b| digits_value(&[b])).sum::<u64>()
+        } else {
+            field[1..11].chunks(2).map(digits_value).sum()
+        };
+    }
+    for ((at, width), total) in layout.totals.iter().zip([combinations, amounts, refunds]) {
+        write(body, *at, &text::digits(total, *width));
+    }
+}
+
+/// A race's state in a payouts reply, its winning combinations written in `items`.
+fn race_payouts(
+    centre: &Centre,
+    now: Moment,
+    layout: &PayoutLayout,
+    race: &Race,
+    items: &mut [u8],
+) -> u8 {
+    let known = Moment {
+        date: race.date,
+        minute: race.post + RESULTS,
+    } <= now;
+    let all = centre.db.payouts_of(race.date, race.course, race.number);
+    if !known || all.is_empty() {
+        return NOT_FINAL;
+    }
+    let bit = 1 << (layout.kind.digit() - 1);
+    if race.bet_types & bit == 0 {
+        return NO_SALES;
+    }
+    let mut won: Vec<_> = all.iter().filter(|p| p.kind == layout.kind).collect();
+    if won.is_empty() {
+        return VOID;
+    }
+    won.sort_by_key(|p| (p.first, p.second));
+    let item = layout.combination + 8;
+    for (p, cell) in won.iter().zip(items.chunks_mut(item)) {
+        let combination = match layout.kind {
+            BetType::Win | BetType::Place => format!("{:02}", p.first),
+            BetType::Bracket => format!("{}-{}", p.first, p.second),
+            BetType::Quinella => format!("{:02}-{:02}", p.first, p.second),
+        };
+        let line = format!(
+            "{combination:>w$}{:>8}",
+            p.yen.min(99_999_999),
+            w = layout.combination
+        );
+        cell.copy_from_slice(line.as_bytes());
+    }
+    PAID
 }
 
 /// The meetings (`05`): 0-3 the time `hhmm`, then six 35-digit course records from 20,
