@@ -16,6 +16,7 @@ use std::time::Duration;
 use serde_json::Value;
 
 mod halfwidth;
+pub mod live;
 pub mod text;
 
 use super::{Reply, Service, Session};
@@ -212,11 +213,51 @@ impl Site {
     ///
     /// A file of it that does not load (a bug of the crate).
     pub fn built_in() -> Res<Self> {
-        Self::from_files(
-            SITE_FILES
-                .iter()
-                .map(|(n, t)| ((*n).to_owned(), (*t).to_owned())),
-        )
+        Self::from_files(Self::built_in_files().into_iter())
+    }
+
+    /// The files of the built-in site, by name (`site.json`, `pages/cal/full.json`...).
+    #[must_use]
+    pub fn built_in_files() -> Vec<(String, String)> {
+        SITE_FILES
+            .iter()
+            .map(|(n, t)| ((*n).to_owned(), (*t).to_owned()))
+            .collect()
+    }
+
+    /// A site from a base's files with others laid over them (the same name replaces).
+    ///
+    /// # Errors
+    ///
+    /// A file missing or not JSON.
+    pub fn layered(base: Vec<(String, String)>, over: Vec<(String, String)>) -> Res<Self> {
+        let mut files: HashMap<String, String> = base.into_iter().collect();
+        files.extend(over);
+        Self::from_files(files.into_iter())
+    }
+
+    /// Renders every page, as a session would: an error names the first that cannot be
+    /// drawn (a title too long, a character the font lacks...).
+    ///
+    /// # Errors
+    ///
+    /// The first page that does not render.
+    pub fn check_pages(self) -> Res<Self> {
+        let site = std::sync::Arc::new(self);
+        let session = SmcSession {
+            site: std::sync::Arc::clone(&site),
+            framer: Framer::default(),
+            nav: Navigation::default(),
+        };
+        let mut ids: Vec<&String> = site.nodes.keys().collect();
+        ids.sort();
+        for id in ids {
+            session
+                .render(id, None, None)
+                .map_err(|e| format!("page {id}: {e}"))?;
+        }
+        drop(session);
+        std::sync::Arc::try_unwrap(site).map_err(|_| "the site is shared".to_owned())
     }
 
     /// A site from a folder laid out like `smc-site` (`site.json`, `games.json`,
@@ -226,6 +267,15 @@ impl Site {
     ///
     /// A file missing or not JSON.
     pub fn from_folder(folder: &std::path::Path) -> Res<Self> {
+        Self::from_files(Self::folder_files(folder)?.into_iter())
+    }
+
+    /// The JSON files of a folder laid out like `smc-site`, by name.
+    ///
+    /// # Errors
+    ///
+    /// A file that cannot be read.
+    pub fn folder_files(folder: &std::path::Path) -> Res<Vec<(String, String)>> {
         let mut files = Vec::new();
         let mut stack = vec![folder.to_path_buf()];
         while let Some(dir) = stack.pop() {
@@ -246,7 +296,7 @@ impl Site {
                 }
             }
         }
-        Self::from_files(files.into_iter())
+        Ok(files)
     }
 
     fn from_files(files: impl Iterator<Item = (String, String)>) -> Res<Self> {
@@ -334,6 +384,10 @@ impl Site {
     }
 
     fn game_sort(game: &Value) -> (i64, i64) {
+        // Lot SMC-LIVE: the live site's games carry their date as one number (years apart).
+        if let Some(order) = game.get("order").and_then(Value::as_i64) {
+            return (order, 0);
+        }
         let day = s(game, "day");
         let day = if day.is_empty() {
             "TBD".to_owned()
@@ -1177,7 +1231,18 @@ impl Session for SmcSession {
 
 /// The service.
 pub struct Smc {
-    site: std::sync::Arc<Site>,
+    site: std::sync::RwLock<std::sync::Arc<Site>>,
+    live: Option<Live>,
+}
+
+/// Lot SMC-LIVE: where the live pages come from.
+struct Live {
+    /// The site the fetched pages are laid over.
+    base: Vec<(String, String)>,
+    /// The cache file `live::fetch` writes.
+    cache: std::path::PathBuf,
+    /// The cache's modification time when the site was last built from it.
+    loaded: std::sync::Mutex<Option<std::time::SystemTime>>,
 }
 
 impl Smc {
@@ -1187,24 +1252,100 @@ impl Smc {
     ///
     /// The site does not load (a bug of the crate).
     pub fn new() -> Res<Self> {
-        Ok(Self {
-            site: std::sync::Arc::new(Site::built_in()?),
-        })
+        Ok(Self::with_site(Site::built_in()?))
     }
 
     /// The service with a site of one's own.
     #[must_use]
     pub fn with_site(site: Site) -> Self {
         Self {
-            site: std::sync::Arc::new(site),
+            site: std::sync::RwLock::new(std::sync::Arc::new(site)),
+            live: None,
+        }
+    }
+
+    /// Lot SMC-LIVE: the service with Nintendo's current games and news laid over `base` (the
+    /// built-in site's files, or a folder's), from the cache file `cache`. The base alone is
+    /// served until the cache holds something; a cache missing or older than
+    /// [`live::STALE_AFTER`] is fetched again in the background (`fetch_in_background`), and
+    /// each call takes the cache as it is when the call starts.
+    ///
+    /// # Errors
+    ///
+    /// The base does not load.
+    pub fn live(
+        base: Vec<(String, String)>,
+        cache: std::path::PathBuf,
+        fetch_in_background: bool,
+    ) -> Res<Self> {
+        let this = Self {
+            site: std::sync::RwLock::new(std::sync::Arc::new(Site::layered(
+                base.clone(),
+                Vec::new(),
+            )?)),
+            live: Some(Live {
+                base,
+                cache: cache.clone(),
+                loaded: std::sync::Mutex::new(None),
+            }),
+        };
+        this.reload();
+        let stale = live::LiveData::load(&cache).is_none_or(|data| data.is_stale(live::now()));
+        if fetch_in_background && stale {
+            let _ = std::thread::Builder::new()
+                .name("smc-live-fetch".into())
+                .spawn(move || {
+                    if let Ok(data) = live::fetch() {
+                        let _ = data.save(&cache);
+                    }
+                });
+        }
+        Ok(this)
+    }
+
+    /// Builds the site again from the cache if the file changed since; a cache that does not
+    /// read or build keeps the site as it was.
+    fn reload(&self) {
+        let Some(live) = &self.live else { return };
+        let modified = std::fs::metadata(&live.cache)
+            .and_then(|m| m.modified())
+            .ok();
+        let Ok(mut loaded) = live.loaded.lock() else {
+            return;
+        };
+        if modified.is_none() || *loaded == modified {
+            return;
+        }
+        *loaded = modified;
+        let Some(data) = live::LiveData::load(&live.cache) else {
+            return;
+        };
+        let Some(site_json) = live
+            .base
+            .iter()
+            .find(|(n, _)| n == "site.json")
+            .map(|(_, t)| t.clone())
+        else {
+            return;
+        };
+        let built = live::site_files(&data, &site_json)
+            .and_then(|files| Site::layered(live.base.clone(), files))
+            .and_then(Site::check_pages);
+        if let (Ok(site), Ok(mut current)) = (built, self.site.write()) {
+            *current = std::sync::Arc::new(site);
         }
     }
 
     /// A session, for tests that drive one without a server.
     #[must_use]
     pub fn session(&self) -> SmcSession {
+        self.reload();
+        let site = self.site.read().map_or_else(
+            |poisoned| std::sync::Arc::clone(&poisoned.into_inner()),
+            |s| std::sync::Arc::clone(&s),
+        );
         SmcSession {
-            site: std::sync::Arc::clone(&self.site),
+            site,
             framer: Framer::default(),
             nav: Navigation::default(),
         }
