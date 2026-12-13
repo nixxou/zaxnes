@@ -34,8 +34,9 @@ and 4, `$9AAC`), then 4 digits summed into a check. Reply header kept at `$7261`
 
 ### `02` guidelines
 
-Body 0-9 time `yymmddhhmm`; 10-69 four 15-digit amounts (2 flag digits + 13): bank deposit,
-purchased, payout, bet limit; then up to 114; then a 580-digit course slot whose first digit
+Body 0-9 time `yymmddhhmm`; 10-69 four 15-digit records the registration's check reads
+(`01`, `00`, `01`, `00` pass; meaning unknown); yen on 8 digits: 82-89 bank deposit, 90-97
+purchased today, 98-105 payout (the payout line also reads past 105: not mapped); then up to 114; then a 580-digit course slot whose first digit
 picks the slot (1-3). Slots in RAM: today `$6B7E $6DC3 $7008`, advance sales `$6D65 $6FAA
 $71EF` (487 digits into each).
 
@@ -79,32 +80,69 @@ Reply `38` (843 = 51 + 198 x 4): 0-3 time, 49-50 count, from 51 the receipt numb
 | `33` | `37` | 556 |
 | `34` | `38` | 666 |
 | `41` | `45` | 547, results (競走成績) |
-| `51` | `55` | 192, notice titles (body digit 0 = `1`) |
+| `51` | `55` | 699, notice titles (body digit 0 `1`-`5`; `6` another layout, `$A221`) |
 | `61` | `65` | 1066, changes (変更情報) |
 | `71` | `75` | 239, horse weights (馬体重) |
 
-Requests: 38-digit header, then the item's own fields: course (2) and `1` today for meetings,
-changes, odds, entries; course, year, meeting, day for payouts; + race for results; weights
-course + race.
+Requests: a 38-byte header (type, then bytes of the cartridge's own: zeros, `0`, and at 31-37
+some binary bytes and `22/`), then the item's fields: course (2), `1` today, race (2) for the
+card, odds, weights; course and `1` for changes; nothing for the meetings.
 
-The header's digits 25-26 count the rows (`00` = all).
+Replies: type, result code, 32 header bytes; the body is copied 6 bytes into the header's
+buffer (`$A5FA` / `$A608` tables), so only type and code survive of the header.
+
+**Versions** (`$A616`-`$A622`): 16 bytes at body 4 (meetings), 0 (odds `25` `26`), 1 (notices):
+8 bytes the version of the notice titles (different from the cartridge's: "titles have been
+updated", `$7E7E`), 8 bytes the key information's (all spaces: none; else "key info has been
+updated", `$7E7F`). The server gives one fixed titles version and blank key information.
+
+Text fields are Shift-JIS bytes; horse and jockey names half-width katakana (the card joins a
+voicing mark to its kana).
 
 ### `75` horse weights
 
-0-3 year, 4 meeting, 5 day, 8-11 time `hhmm`, 12-13 race, 16-19 distance, 21-48 race name
-(text, 28 bytes), then 18 rows of 9 from 76: horse (2), status (1 shown, 9 scratched), weight
-(3), sign, change (2).
+0-3 year, 4 meeting, 5 day, 8-11 time `hhmm`, 12-13 race, 14-15 rows, 16-19 distance, 21-48
+race name (text, 28 bytes), then 18 rows of 9 from 76: horse (2), status (`1` shown, `9`
+scratched), weight (3), sign (`1` +, `2` -, `0` none), change (2). Verified on screen.
 
 ### `15` race card
 
-1117 = 55 + 18 x 59. 0-3 year, 4 meeting, 5 day, 8-9 race, 10-11 horses, 12-15 ?, 16-19
-distance, 21-24 post time, 26-53 race name (text).
+0-3 year, 4 meeting, 5 day, 8-9 race, 10-11 runners, 12-15 surface (text, `芝` / `ダ`), 16-19
+distance, 20 single-horse bracket flag, 21-24 post time, 26-53 race name (text). From 82 one
+47-byte row per runner (bank 2 `$B3D8`-`$B563`, row table `$B726`): 0-1 bracket, 2-3 horse, 4
+status (`9` scratched: 取消 instead of the rest, `8` another colour), 5-13 name (half-width,
+`$B78B` joins voicing marks), 23-26 weight carried (text), 27 mark (low nibble, glyphs `$B622`),
+28 `0` / not `0` (how 29-44 are drawn), 29-37 jockey. Verified on screen.
 
 ### `05` meetings
 
-0-3 time `hhmm`, 4-19 ?, six 35-digit course records (today's three, the day before's three):
-0-3 shown at the top, 4 meeting, 5 day, 22 weather (1 sunny, 2 cloudy, 3 rain), 23-26, 27-30,
-31-34 four-digit values (weather, turf, dirt rows).
+0-3 time `hhmm`, 4-19 the versions, six 35-digit course records from 20 (today's three, the
+day before's three): 0-3 a number shown at the top (numeric in the Japanese cartridge too; the
+server puts the course), 4 meeting, 5 day, 22 weather (1 sunny, 2 cloudy, 3 rain, drawn as an
+icon), 23-26, 27-30, 31-34 numbers shown on the weather, turf and dirt rows. Verified on screen.
+
+### `25` odds: win, place, bracket quinella
+
+0-15 versions, 16-19 year, 20 meeting, 21 day, 24-25 race, 27-30 time, 31-58 race name, 86-88
+`1` (place and bracket pages given; zeros: "no place or bracket bets"); from 156 the bracket
+quinella odds 1-1, 1-2 ... 8-8, five characters each (the page shows only the first 24 cells
+with the server's data: a count not found yet); from 336 one 17-byte record per horse: 2 ?,
+win, place low, place high (five characters each, text such as ` 12.3`). Verified on screen.
+
+### `26` odds: quinella
+
+Header as `25`. The pairs (1-2 ... 17-18) are 6 apart; where they start is not settled (141
+fits the length), and crafted pairs made the cartridge crash: a count is read somewhere before
+them. Not served yet (zero body).
+
+### `65` changes
+
+0-3 year, 4 meeting, 5 day; a "scratched" list (race, horse, 9-character name) and a
+"jockey / weight change" list (race, horse, mark, names, weight `kg`). Offsets not settled.
+
+### Not mapped yet
+
+`35` payouts, `36`-`38`, `45` results, `55` notice contents: zero bodies of the right length.
 
 ## Controller
 

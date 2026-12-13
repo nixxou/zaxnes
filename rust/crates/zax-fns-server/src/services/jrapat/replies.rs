@@ -138,8 +138,9 @@ fn registration(centre: &Centre, book: &mut Book, line: &str, request: &str) -> 
 
 /// The day's betting guidelines (投票要項), `02`: 114 digits, then one 580-digit course slot.
 ///
-/// 0-9 the time `yymmddhhmm`; 10-69 four 15-digit records (two flag digits, 13 digits):
-/// bank balance, bought today, paid back today, bet limit left.
+/// 0-9 the time `yymmddhhmm`; 10-69 four 15-digit records (not known; `01`, `00`, `01`, `00`
+/// pass the check); yen on 8 digits: 82-89 the bank deposit, 90-97 bought today, 98-105 paid
+/// back today (shown, but the payout line also reads digits past 105: not mapped).
 ///
 /// The slot: 0 its number (1-3), 1-2 course, 3-4 year, 5 meeting, 6 day, 7-30 the bet types on
 /// sale per race (two digits: 1 win, 2 place, 4 bracket, 8 quinella), then one 38-digit record
@@ -149,16 +150,15 @@ fn guidelines(centre: &Centre, account: &Account) -> String {
     let today = now.date.to_string();
     let mut body = sized(now.stamp(), 114 + 580);
     let staked = account.staked_on(&today);
-    for (k, value) in [
-        account.balance,
-        staked,
-        account.paid_on(&today),
-        account.limit.saturating_sub(staked),
-    ]
-    .into_iter()
-    .enumerate()
+    // The four records the registration's check (`$9B1C`) also reads: `01` / `00` pass.
+    for (k, lead) in ["01", "00", "01", "00"].into_iter().enumerate() {
+        put(&mut body, 10 + 15 * k, lead);
+    }
+    for (k, value) in [account.balance, staked, account.paid_on(&today)]
+        .into_iter()
+        .enumerate()
     {
-        put(&mut body, 10 + 15 * k, &format!("01{}", number(value, 13)));
+        put(&mut body, 82 + 8 * k, &number(value, 8));
     }
     if let Some(meeting) = centre.db.meetings_on(now.date).first() {
         put(&mut body, 114, &slot(centre, meeting, now));
@@ -422,10 +422,14 @@ const INFO_REPLIES: [(&[u8; 2], &[u8; 2], usize); 12] = [
     (b"33", b"37", 556),
     (b"34", b"38", 666),
     (b"41", b"45", 547),
-    (b"51", b"55", 192),
+    (b"51", b"55", 699),
     (b"61", b"65", 1066),
     (b"71", b"75", 239),
 ];
+
+/// The version of the notice titles every reply gives: one fixed version, so a cartridge asks
+/// for the titles once.
+const TITLES_VERSION: &[u8; 8] = b"00000001";
 
 /// The information centre's reply to a request: `x1` asks, `x5` (or `26`, `36`-`38`)
 /// answers, with the header and a body of the cartridge's length.
@@ -445,15 +449,36 @@ pub(super) fn information(centre: &Centre, request: &[u8]) -> Option<Vec<u8>> {
     let now = centre.clock.now();
     let course = field(0, 2);
     let mut body = vec![b'0'; len];
+    // The versions of the notice titles and of the key information (bank 3 `$A616`-`$A622`):
+    // titles that differ from the cartridge's make it ask for them, key information not blank
+    // makes it ask for that.
+    let versions = match reply_kind {
+        b"05" => Some(4),
+        b"25" | b"26" => Some(0),
+        b"55" => Some(1),
+        _ => None,
+    };
+    if let Some(at) = versions {
+        write(&mut body, at, TITLES_VERSION);
+        write(&mut body, at + 8, b"        ");
+    }
     match reply_kind {
         b"05" => meetings(centre, now, &mut body),
         b"15" => card(centre, now, course, field(3, 5), &mut body),
         b"75" => weights(centre, now, course, field(2, 4), &mut body),
+        b"25" => odds(centre, now, course, field(3, 5), &mut body),
+        // Notice titles: `1`-`5` the 699-digit list (`$A205`), `6` another layout (`$A221`).
         b"55" => body[0] = b'1',
         _ => {}
     }
     let mut reply = reply_kind.to_vec();
-    reply.extend_from_slice(&[b'0'; 36]);
+    reply.extend_from_slice(b"0000");
+    // The rest of the header as the request had it (its last bytes look like the versions of
+    // the notice titles and key info the cartridge holds; zeros make it say they changed).
+    match (std::env::var_os("JRAPAT_HDR_ECHO"), request.get(6..38)) {
+        (Some(_), Some(rest)) => reply.extend_from_slice(rest),
+        _ => reply.extend_from_slice(&[b'0'; 32]),
+    }
     reply.extend_from_slice(&body);
     Some(reply)
 }
@@ -552,7 +577,7 @@ fn card(centre: &Centre, now: Moment, course: u8, race: u8, body: &mut [u8]) {
 
 /// The horse weights (`75`): 0-3 year, 4 meeting, 5 day, 8-11 time, 12-13 race, 14-15
 /// rows, 16-19 distance, 21-48 race name; from 76 one 9-digit row per runner: horse (2),
-/// status (`1`, `9` scratched), weight (3), sign, change (2).
+/// status (`1`, `9` scratched), weight (3), sign (`1` +, `2` -, `0` none; a guess for `2`), change (2).
 fn weights(centre: &Centre, now: Moment, course: u8, race: u8, body: &mut [u8]) {
     let Some(meeting) = meeting_of(centre, now.date, course) else {
         return;
@@ -579,10 +604,94 @@ fn weights(centre: &Centre, now: Moment, course: u8, race: u8, body: &mut [u8]) 
             runner.horse,
             if runner.scratched { 9 } else { 1 },
             runner.body_weight % 1000,
-            if change < 0 { '-' } else { '+' },
+            match change.signum() {
+                1 => '1',
+                -1 => '2',
+                _ => '0',
+            },
             change.unsigned_abs() % 100
         );
         write(body, 76 + 9 * k, row.as_bytes());
+    }
+}
+
+/// Odds as the odds pages show them: five characters, one decimal (`  5.4`, `123.4`).
+fn odds_text(odds: f32) -> Vec<u8> {
+    let odds = odds.clamp(1.0, 999.9);
+    format!("{odds:>5.1}").into_bytes()
+}
+
+/// The win, place and bracket quinella odds (`25`): 0-15 the versions, 16-19 year, 20
+/// meeting, 21 day, 24-25 race, 27-30 time, 86-88 `1` (place and bracket odds given),
+/// 31-58 race name; from 156 the bracket quinella odds (1-1, 1-2 ... 8-8, five characters
+/// each); from 336 one 17-digit record per horse: number (2), win, place low, place high (five
+/// characters each). The runners' final win odds give the win odds; place and bracket odds are
+/// worked out from them (the database keeps no other odds).
+fn odds(centre: &Centre, now: Moment, course: u8, race: u8, body: &mut [u8]) {
+    let Some(meeting) = meeting_of(centre, now.date, course) else {
+        return;
+    };
+    let Some(race) = centre
+        .db
+        .races_at(now.date, course)
+        .into_iter()
+        .find(|r| r.number == race.max(1))
+    else {
+        return;
+    };
+    let runners: Vec<&Runner> = centre
+        .db
+        .runners_of(race.date, race.course, race.number)
+        .into_iter()
+        .filter(|r| !r.scratched && r.win_odds >= 1.0)
+        .collect();
+    write(body, 16, &text::digits(u64::from(meeting.date.year), 4));
+    write(
+        body,
+        20,
+        &[b'0' + meeting.kai % 10, b'0' + meeting.day % 10],
+    );
+    write(body, 86, b"111");
+    write(body, 24, &text::digits(u64::from(race.number), 2));
+    write(body, 27, now.hhmm().as_bytes());
+    write(body, 31, &text::field(&race.name, 28));
+    // Blank cells for the horses and brackets without odds.
+    for horse in 1..=18usize {
+        let mut record = text::digits(horse as u64, 2);
+        record.extend_from_slice(&[b' '; 15]);
+        write(body, 336 + 17 * (horse - 1), &record);
+    }
+    write(body, 156, &[b' '; 180]);
+    // Win probabilities from the odds (a 20 % take), for the derived odds.
+    let chance = |r: &Runner| 0.8 / r.win_odds;
+    for runner in &runners {
+        if !(1..=18).contains(&runner.horse) {
+            continue;
+        }
+        let place = (runner.win_odds / 3.0).max(1.0);
+        let mut record = text::digits(u64::from(runner.horse), 2);
+        record.extend(odds_text(runner.win_odds));
+        record.extend(odds_text(place));
+        record.extend(odds_text(place * 1.6));
+        write(body, 336 + 17 * (usize::from(runner.horse) - 1), &record);
+    }
+    let mut cell = 0;
+    for first in 1..=8u8 {
+        for second in first..=8u8 {
+            let bracket = |b: u8| {
+                runners
+                    .iter()
+                    .filter(|r| r.bracket == b)
+                    .map(|r| chance(r))
+                    .sum::<f32>()
+            };
+            let (p, q) = (bracket(first), bracket(second));
+            let together = if first == second { p * p } else { 2.0 * p * q };
+            if together > 0.0 {
+                write(body, 156 + 5 * cell, &odds_text(0.75 / together));
+            }
+            cell += 1;
+        }
     }
 }
 
@@ -638,7 +747,8 @@ mod tests {
         assert_eq!(reply.len(), 38 + 114 + 580);
         let body = &reply[38..];
         assert_eq!(&body[..10], "9505281000");
-        assert_eq!(&body[10..25], "010000000100000");
+        assert_eq!(&body[10..12], "01");
+        assert_eq!(&body[82..90], "00100000");
         // Slot 1: Tokyo, '95, race 10 sells everything, horses 3 and 7, brackets 2 and 4.
         assert_eq!(&body[114..117], "105");
         assert_eq!(&body[121 + 18..121 + 20], "15");
