@@ -2379,8 +2379,8 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
 
 - **NS1** Cartridge solder pads and DIP switches (NintendulatorNRS `ROM->dipValue`): since lot
   10i a game listed in NintendulatorNRS's `dip.cfg` carries a switch word, its default at load;
-  boards converted read it (the NRS latch and MMC3 families, 59, 236, 242.1-3). A game the table
-  does not list still reads all off, and 227 still ignores its pads.
+  boards converted read it (lot 10i: most boards NintendulatorNRS reads `ROM->dipValue` on, among
+  them 227's pads). A game the table does not list still reads all off.
 - **NS2** 242 submapper 0 and 227 submapper 0 keep the Mesen2 model (32 KiB pages for 242, and
   227's UNROM low page masked with A0); NintendulatorNRS models both like their submappers 1-3
   (NROM-128/256 and UNROM modes). Not changed: every dump of the table runs as it is.
