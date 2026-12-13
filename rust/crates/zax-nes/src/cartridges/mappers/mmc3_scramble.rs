@@ -94,6 +94,11 @@ pub struct Mmc3Scramble {
     /// Mapper 121's three extended PRG banks, in window order from the top: `$E000`, `$C000`,
     /// `$A000`, which the page's indices `$26`, `$28` and `$2A` select.
     protection_banks: [u8; 3],
+    /// The cartridge's switch word when the switch table lists the game (lot NES20DB 10i): 114's,
+    /// 115's and 182's `$6000-$7FFF` then read the solder pads at `$6002` (NintendulatorNRS
+    /// `mapper114.cpp`/`mapper115.cpp` `readSolderPad`). `None` keeps the board as before.
+    /// Refreshed at reset.
+    switches: Option<u32>,
 }
 
 /// Which port a board's NROM-like PRG override register is on, and how its bits are read. Each
@@ -224,6 +229,7 @@ impl Mmc3Scramble {
             protection_mode: 0,
             protection_sticky: false,
             protection_banks: [0; 3],
+            switches: memory.switches(),
         };
 
         // 114's and 182's MMC3A counter; see `Mmc3Board::force_irq_revision_a`, whose note has
@@ -641,7 +647,12 @@ impl Mapper for Mmc3Scramble {
         self.protection_mode = 0;
         self.protection_sticky = false;
         self.protection_banks = [0; 3];
+        self.switches = memory.switches();
         self.refresh();
+    }
+
+    fn soft_reset(&mut self, memory: &mut CartridgeMemory) {
+        self.switches = memory.switches();
     }
 
     fn irq_asserted(&self) -> bool {
@@ -664,14 +675,26 @@ impl Mapper for Mmc3Scramble {
     ///   and only expects bit 7 of the value being returned to be set." See
     ///   [`Mmc3Scramble::PROTECTION_187`].
     ///
-    /// **Mapper 115's `$6002` solder-pad register is a recorded gap.** Its page gives
-    /// "`D~[.... .VVV]` Solder Pad value" and never says what the pads are set to on any of the
-    /// SFC-02B/-03/-004 boards, and no game in its list is said to read them, so the window is
-    /// left as open bus rather than answered with a guess. (Mesen 2 answers a different register
+    /// **Mapper 115's `$6002` solder-pad register** ("`D~[.... .VVV]` Solder Pad value") is
+    /// answered only for a game the switch table lists, which gives the pads' setting (lot
+    /// NES20DB 10i); any other game keeps the window as open bus rather than a guess. (Mesen 2 answers a different register
     /// there — a byte written to `$5080`, which is on no page.)
     ///
     /// Every other address falls through to the default, which is the MMC3's own PRG read.
     fn try_read_prg(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
+        // A listed game's solder pads (lot NES20DB 10i): `$6002` (mask 3) answers D2-D0, the rest
+        // of the window is open bus, as `readSolderPad` does.
+        if let Some(word) = self.switches {
+            if (0x6000..=0x7FFF).contains(&address)
+                && matches!(self.port, OverridePort::Port6000Mask1 | OverridePort::Port6000Mask3)
+            {
+                if address & 0x03 != 0x02 {
+                    return None;
+                }
+                let pads = word.to_le_bytes()[0] & 0x07;
+                return Some(pads | (address.to_be_bytes()[0] & !0x07));
+            }
+        }
         if address & 0xF000 == 0x5000 {
             return match self.port {
                 OverridePort::Protection => {
