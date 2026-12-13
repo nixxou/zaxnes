@@ -752,6 +752,17 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         usize::try_from(self.settings.get(SettingId::AudioConsoleProfile).as_int()).unwrap_or(0)
     }
 
+    /// Lot NES20DB 10i: the switch settings of the game just loaded, for the screens that are
+    /// drawn from the settings alone.
+    fn publish_cartridge_switches(&self) {
+        crate::cartridge_switch_context::set_current(
+            self.session
+                .as_ref()
+                .and_then(|session| session.core().cartridge_switches())
+                .map(|(game, _)| game),
+        );
+    }
+
     fn advance_launch(&mut self, job: &mut LoadJob) -> Step {
         let Some(game) = job.game.clone() else {
             return Step::Failed(INVALID_ROM_MESSAGE.to_owned());
@@ -837,6 +848,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                 if !result.success {
                     return Step::Failed(INVALID_ROM_MESSAGE.to_owned());
                 }
+                self.publish_cartridge_switches();
                 self.apply_region_on_load(result.region, job.reload_profile, &game);
                 self.attach_battery(true);
                 job.stage = 2;

@@ -53,6 +53,7 @@ fn row_key(row: OptionRow) -> String {
         OptionRow::ShaderOption(slot, index) => {
             format!("row.shader_option.{}.{index}", slot.ids().preset.key())
         }
+        OptionRow::CartridgeSwitch(index) => format!("row.cartridge_switch.{index}"),
         OptionRow::Mode => "row.mode".to_owned(),
         OptionRow::PageAdvanced => "row.page_advanced".to_owned(),
         OptionRow::Render2d => "row.render_2d".to_owned(),

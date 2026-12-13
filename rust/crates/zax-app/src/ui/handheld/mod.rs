@@ -1684,6 +1684,16 @@ impl HandheldUi {
     }
 
     fn open_game_options(&mut self, path: &Path, host: &AppHost) {
+        // Lot NES20DB 10i: the switch rows are the game in play's; another game's options have
+        // none (its switches are known once it runs).
+        let in_play = host.current_rom_path() == Some(path.to_string_lossy().as_ref());
+        crate::cartridge_switch_context::set_current(if in_play {
+            host.session()
+                .and_then(|session| session.core().cartridge_switches())
+                .map(|(game, _)| game)
+        } else {
+            None
+        });
         let name = RomEntry::new(path.to_path_buf()).name;
         let options = host.game_options(&path.to_string_lossy());
         self.game_options = Some(GameOptionsModel::new(

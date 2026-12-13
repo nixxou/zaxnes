@@ -140,10 +140,47 @@ pub const GAME_EMULATION_ROWS: [OptionRow; 5] = [
     OptionRow::Setting(SettingId::EmuSmoothScroll3d),
 ];
 
+/// Lot NES20DB 10i: the *Emulation* rows followed by the cartridge's switches, one row per
+/// setting the switch table names for the game in play (four at most).
+const fn emulation_with_switches<const N: usize>() -> [OptionRow; N] {
+    let mut rows = [OptionRow::CartridgeSwitch(0); N];
+    let mut at = 0;
+    while at < GAME_EMULATION_ROWS.len() {
+        rows[at] = GAME_EMULATION_ROWS[at];
+        at += 1;
+    }
+    while at < N {
+        // At most four switch rows follow the five fixed ones.
+        #[allow(clippy::cast_possible_truncation)]
+        {
+            rows[at] = OptionRow::CartridgeSwitch((at - GAME_EMULATION_ROWS.len()) as u8);
+        }
+        at += 1;
+    }
+    rows
+}
+
+const GAME_EMULATION_ROWS_1: [OptionRow; 6] = emulation_with_switches();
+const GAME_EMULATION_ROWS_2: [OptionRow; 7] = emulation_with_switches();
+const GAME_EMULATION_ROWS_3: [OptionRow; 8] = emulation_with_switches();
+const GAME_EMULATION_ROWS_4: [OptionRow; 9] = emulation_with_switches();
+
+/// Lot NES20DB 10i: the *Emulation* rows of the game in play, its switch settings after them.
+fn game_emulation_rows() -> &'static [OptionRow] {
+    let count = crate::cartridge_switch_context::current().map_or(0, |game| game.settings.len());
+    match count {
+        0 => &GAME_EMULATION_ROWS,
+        1 => &GAME_EMULATION_ROWS_1,
+        2 => &GAME_EMULATION_ROWS_2,
+        3 => &GAME_EMULATION_ROWS_3,
+        _ => &GAME_EMULATION_ROWS_4,
+    }
+}
+
 /// The rows of `page` in the options of one **game**; empty for a page a game has not got.
 // Q-107 §5, §6
 #[must_use]
-pub const fn page_rows(page: OptionsPage) -> &'static [OptionRow] {
+pub fn page_rows(page: OptionsPage) -> &'static [OptionRow] {
     match page {
         OptionsPage::Optimizations => &GAME_OPTIMIZATION_ROWS,
         OptionsPage::Display => &GAME_DISPLAY_ROWS,
@@ -153,7 +190,7 @@ pub const fn page_rows(page: OptionsPage) -> &'static [OptionRow] {
         OptionsPage::EnhancedEffects => &GAME_EFFECTS_ROWS,
         OptionsPage::Geometry => &GAME_CURVATURE_ROWS,
         OptionsPage::Audio => &GAME_AUDIO_ROWS,
-        OptionsPage::Emulation => &GAME_EMULATION_ROWS,
+        OptionsPage::Emulation => game_emulation_rows(),
         // Owner request, 2026-11-29: no hub any more, the game's pages are the global ones.
         OptionsPage::Advanced
         | OptionsPage::LightShadows
@@ -189,6 +226,8 @@ pub fn all_game_rows() -> impl Iterator<Item = OptionRow> {
 #[must_use]
 pub const fn row_settings(row: OptionRow) -> &'static [SettingId] {
     match row {
+        // Lot NES20DB 10i: the game's cartridge switches.
+        OptionRow::CartridgeSwitch(_) => &[SettingId::EmuCartridgeSwitches],
         OptionRow::Volume => &[SettingId::AudioVolume],
         OptionRow::RenderScale => &[
             SettingId::VideoResScale,
@@ -755,6 +794,31 @@ mod tests {
     use zax_settings::values::SettingValue;
 
     use super::*;
+
+    /// Lot NES20DB 10i: a game the switch table names shows its settings after the *Emulation*
+    /// rows, by name, and stepping one keeps the word as the game's option.
+    #[test]
+    fn the_cartridge_switches_are_rows_of_the_game_in_play() {
+        let game = zax_nes::cartridge_switches::definition(0x8190_7A3B).unwrap();
+        crate::cartridge_switch_context::set_current(Some(game));
+        let rows = page_rows(OptionsPage::Emulation);
+        assert_eq!(rows.last(), Some(&OptionRow::CartridgeSwitch(0)));
+        let row = OptionRow::CartridgeSwitch(0);
+        assert_eq!(options::label(row), "Menu Variant");
+        let mut settings = SettingsModel::new();
+        assert_eq!(
+            options::value_text(row, &settings, CameraPreset::Orbit),
+            "9-in-1 (KY-9006)"
+        );
+        let _ = options::step_row(row, &mut settings, 1);
+        assert_eq!(
+            options::value_text(row, &settings, CameraPreset::Orbit),
+            "4-in-1"
+        );
+        assert_eq!(settings.get(SettingId::EmuCartridgeSwitches).as_int(), 0x20);
+        crate::cartridge_switch_context::set_current(None);
+        assert_eq!(page_rows(OptionsPage::Emulation).len(), GAME_EMULATION_ROWS.len());
+    }
 
     fn model(options: GameOptions) -> GameOptionsModel {
         let mut settings = SettingsModel::new();

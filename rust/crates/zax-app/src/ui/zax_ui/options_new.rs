@@ -937,6 +937,17 @@ impl ZaxUi {
     }
 }
 
+/// The cartridge's DIP switches and solder pads (lot NES20DB 10i), as a named list; nothing
+/// for a game the switch table does not list.
+fn draw_cartridge_switches(ui: &Ui, host: &mut AppHost) {
+    if super::cartridge_switches::current(host).is_none() {
+        return;
+    }
+    ui.spacing();
+    ui.separator();
+    super::cartridge_switches::draw_list(ui, host);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -996,15 +1007,4 @@ mod tests {
             .collect();
         assert!(missing.is_empty(), "options without a page: {missing:?}");
     }
-}
-
-/// The cartridge's DIP switches and solder pads (lot NES20DB 10i), as a named list; nothing
-/// for a game the switch table does not list.
-fn draw_cartridge_switches(ui: &Ui, host: &mut AppHost) {
-    if super::cartridge_switches::current(host).is_none() {
-        return;
-    }
-    ui.spacing();
-    ui.separator();
-    super::cartridge_switches::draw_list(ui, host);
 }

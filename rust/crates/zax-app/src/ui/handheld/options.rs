@@ -107,6 +107,9 @@ pub enum OptionRow {
     Switch(SettingId),
     /// The common default of a hack pack option (`hack_options::COMMON_OPTIONS`).
     HackDefault(&'static str),
+    /// Lot NES20DB 10i: the cartridge's switch setting of this index, as the switch table names
+    /// it for the game in play (`emu.cartridge_switches`); hidden past the game's settings.
+    CartridgeSwitch(u8),
     /// The page's settings back to their defaults: the chosen preset's values where it manages
     /// a setting, the setting's own default elsewhere (lot REWRITE-UI).
     Reset,
@@ -249,7 +252,7 @@ impl OptionsPage {
 
     /// The rows of the page in the options of one **game**; empty for a page a game has not got.
     #[must_use]
-    pub const fn game_rows(self) -> &'static [OptionRow] {
+    pub fn game_rows(self) -> &'static [OptionRow] {
         super::game_options::page_rows(self)
     }
 }
@@ -1152,6 +1155,55 @@ fn step_options_row(row: OptionRow, settings: &mut SettingsModel, step: i32) {
     }
 }
 
+/// Lot NES20DB 10i: the switch word `emu.cartridge_switches` holds for the game in play.
+fn cartridge_word(game: &zax_nes::cartridge_switches::SwitchGame, settings: &SettingsModel) -> u32 {
+    crate::cartridge_switch_context::word(
+        game,
+        settings.get(SettingId::EmuCartridgeSwitches).as_int(),
+    )
+}
+
+/// Lot NES20DB 10i: the name of the choice the switch word makes for setting `index`.
+fn cartridge_switch_text(index: u8, settings: &SettingsModel) -> String {
+    let Some(game) = crate::cartridge_switch_context::current() else {
+        return String::new();
+    };
+    let Some(setting) = game.settings.get(usize::from(index)) else {
+        return String::new();
+    };
+    let current = cartridge_word(game, settings) & setting.mask;
+    setting
+        .choices
+        .iter()
+        .find(|choice| choice.value == current)
+        .map_or_else(|| format!("${current:X}"), |choice| choice.name.clone())
+}
+
+/// Lot NES20DB 10i: the next choice of setting `index`, kept as the game's switch word (none,
+/// -1, when it is the table's default).
+fn step_cartridge_switch(index: u8, settings: &mut SettingsModel, step: i32) {
+    let Some(game) = crate::cartridge_switch_context::current() else {
+        return;
+    };
+    let Some(setting) = game.settings.get(usize::from(index)) else {
+        return;
+    };
+    let word = cartridge_word(game, settings);
+    let values: Vec<u32> = setting.choices.iter().map(|choice| choice.value).collect();
+    if values.is_empty() {
+        return;
+    }
+    let current = word & setting.mask;
+    let next = *cycled(&values, &current, step);
+    let chosen = (word & !setting.mask) | (next & setting.mask);
+    let stored = if chosen == game.default_value() {
+        -1
+    } else {
+        i32::try_from(chosen).unwrap_or(-1)
+    };
+    settings.set(SettingId::EmuCartridgeSwitches, SettingValue::Int(stored));
+}
+
 /// Steps a row of the shaders page: a slot's family, the graphics API, a pre-filter or a
 /// sub-option of the family.
 fn step_shader_row(row: OptionRow, settings: &mut SettingsModel, step: i32) {
@@ -1191,6 +1243,7 @@ fn step_shader_row(row: OptionRow, settings: &mut SettingsModel, step: i32) {
 /// row asks the application.
 pub fn step_row(row: OptionRow, settings: &mut SettingsModel, step: i32) -> Option<OptionsCommand> {
     match row {
+        OptionRow::CartridgeSwitch(index) => step_cartridge_switch(index, settings, step),
         OptionRow::Language => {
             let codes = language_codes();
             let current = settings.language();
@@ -1377,6 +1430,11 @@ fn reset_page(rows: &[OptionRow], settings: &mut SettingsModel, preset: usize, o
 #[must_use]
 pub fn label(row: OptionRow) -> String {
     match row {
+        // Lot NES20DB 10i: the setting's name as the switch table gives it.
+        OptionRow::CartridgeSwitch(index) => crate::cartridge_switch_context::current()
+            .and_then(|game| game.settings.get(usize::from(index)))
+            .map(|setting| setting.name.clone())
+            .unwrap_or_default(),
         OptionRow::Language => text::label_of(catalogue::descriptor(SettingId::UiLanguage)),
         OptionRow::Volume => text::label_of(catalogue::descriptor(SettingId::AudioVolume)),
         OptionRow::RenderScale => strings::get(keys::HANDHELD_OPTION_RENDER_SCALE),
@@ -1483,6 +1541,7 @@ pub fn shader_rows(settings: &SettingsModel) -> Vec<OptionRow> {
 pub fn value_text(row: OptionRow, settings: &SettingsModel, camera: CameraPreset) -> String {
     let switch = |on: bool| text::label_of_option(if on { "enabled" } else { "disabled" });
     match row {
+        OptionRow::CartridgeSwitch(index) => cartridge_switch_text(index, settings),
         OptionRow::Language => text::label_of_option(&settings.language()),
         OptionRow::Volume => format!("{} %", volume_percent(settings.volume())),
         OptionRow::RenderScale => render_scale_options()

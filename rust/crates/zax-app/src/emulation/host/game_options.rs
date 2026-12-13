@@ -27,6 +27,22 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         self.game_options_rom.as_deref()
     }
 
+    /// Lot NES20DB 10i: the game in play's switch word follows its option at once (the board
+    /// reads most switches at reset, as the real cartridge would).
+    fn follow_cartridge_switches(&mut self) {
+        let stored = self.settings.get(SettingId::EmuCartridgeSwitches).as_int();
+        if let Some(session) = self.session.as_mut() {
+            if let Some((game, word)) = session.core().cartridge_switches() {
+                let wanted = crate::cartridge_switch_context::word(game, stored);
+                if wanted != word {
+                    if let Some(core) = session.core_mut().zaxnes_mut() {
+                        core.set_cartridge_switches(Some(wanted));
+                    }
+                }
+            }
+        }
+    }
+
     /// The options the user set for the game in `rom_path`; empty when none.
     #[must_use]
     pub fn game_options(&self, rom_path: &str) -> GameOptions {
@@ -51,6 +67,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         }
         if self.game_options_rom.as_deref() == Some(key.as_str()) {
             self.update_settings(|settings| settings.set_game_values(options));
+            self.follow_cartridge_switches();
         }
     }
 

@@ -12,6 +12,7 @@ pub mod barcode_camera;
 pub mod barcode_codes;
 pub mod bezels;
 pub mod bundled_profiles;
+pub mod cartridge_switch_context;
 pub mod cheat_database;
 pub mod core_worker;
 pub mod demo_game;
