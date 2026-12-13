@@ -507,6 +507,12 @@ fn mapper_1_test_station_reads_its_switches_over_the_ram_mirror() {
     let mut plain = machine_with(&image, "Plain.nes");
     assert_eq!(plain.cartridge_switches(), None);
     assert_eq!(run(&mut plain), (0x00, 0x3C));
+    // A VS. System image (VS. Dr. Mario is a listed mapper-1 game) keeps its RAM and its path.
+    let mut vs_image = image.clone();
+    vs_image[7] |= 0x01;
+    let mut vs = with_switches(&vs_image, 0xFD);
+    assert!(vs.is_vs_system());
+    assert_eq!(run(&mut vs).0, 0x00, "a VS image reads the RAM mirror");
 }
 
 /// A mapper 124 image: 512 KiB of PRG in 8 KiB pages numbered at their first byte, each running
