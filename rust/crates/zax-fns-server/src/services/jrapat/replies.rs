@@ -488,6 +488,7 @@ pub(super) fn information(centre: &Centre, request: &[u8]) -> Option<Vec<u8>> {
         b"15" => card(centre, now, course, field(3, 5), &mut body),
         b"75" => weights(centre, now, course, field(2, 4), &mut body),
         b"25" => odds(centre, now, course, field(3, 5), &mut body),
+        b"26" => quinella_odds(centre, now, course, field(3, 5), &mut body),
         b"45" => {
             let wanted = (field(2, 4), field(4, 5), field(5, 6));
             results(centre, now, course, wanted, field(6, 8), &mut body);
@@ -988,6 +989,68 @@ fn weights(centre: &Centre, now: Moment, course: u8, race: u8, body: &mut [u8]) 
             change.unsigned_abs() % 100
         );
         write(body, 76 + 9 * k, row.as_bytes());
+    }
+}
+
+/// The quinella odds of a race (`26`): the header as the odds (`25`) have it, then 141-142 the
+/// number of horses `n` and from 143 a 6-character cell per pair of horses, `1-2`, `1-3` ...
+/// `1-n`, `2-3` ... (bank 3 `$A990` spreads them into its 18 x 18 table; `n` must be right,
+/// 0 sends it astray). The odds come from the win odds (Harville, a 25 % take).
+fn quinella_odds(centre: &Centre, now: Moment, course: u8, race: u8, body: &mut [u8]) {
+    let Some(meeting) = meeting_of(centre, now.date, course) else {
+        write(body, 141, b"01");
+        return;
+    };
+    let Some(race) = centre
+        .db
+        .races_at(now.date, course)
+        .into_iter()
+        .find(|r| r.number == race.max(1))
+    else {
+        write(body, 141, b"01");
+        return;
+    };
+    let runners = centre.db.runners_of(race.date, race.course, race.number);
+    let n = runners
+        .iter()
+        .map(|r| r.horse)
+        .max()
+        .unwrap_or(1)
+        .clamp(1, 18);
+    write(body, 16, &text::digits(u64::from(meeting.date.year), 4));
+    write(
+        body,
+        20,
+        &[b'0' + meeting.kai % 10, b'0' + meeting.day % 10],
+    );
+    write(body, 86, b"111");
+    write(body, 24, &text::digits(u64::from(race.number), 2));
+    write(body, 27, now.hhmm().as_bytes());
+    write(body, 31, &text::field(&race.name, 28));
+    write(body, 141, &text::digits(u64::from(n), 2));
+    let chance = |horse: u8| {
+        runners
+            .iter()
+            .find(|r| r.horse == horse && !r.scratched && r.win_odds >= 1.0)
+            .map_or(0.0, |r| 0.8 / r.win_odds)
+    };
+    let mut at = 143;
+    for first in 1..n {
+        for second in first + 1..=n {
+            let (p, q) = (chance(first), chance(second));
+            let together = if p > 0.0 && q > 0.0 && p < 1.0 && q < 1.0 {
+                p * q / (1.0 - p) + q * p / (1.0 - q)
+            } else {
+                0.0
+            };
+            let cell = if together > 0.0 {
+                format!("{:>6.1}", (0.75 / together).clamp(1.0, 9999.9))
+            } else {
+                "      ".to_owned()
+            };
+            write(body, at, cell.as_bytes());
+            at += 6;
+        }
     }
 }
 
