@@ -10,6 +10,7 @@
 //! what it checks in the replies.
 
 pub mod echo;
+pub mod jrapat;
 pub mod smc;
 
 use std::time::Duration;
@@ -58,7 +59,7 @@ pub trait Service: Send + Sync {
 ///
 /// The configuration's site does not load.
 pub fn built_in(config: &crate::ServerConfig) -> Result<Vec<Box<dyn Service>>, String> {
-    let mut services: Vec<Box<dyn Service>> = vec![Box::new(echo::Echo)];
+    let mut services: Vec<Box<dyn Service>> = vec![Box::new(echo::Echo), Box::new(jrapat::JraPat)];
     let smc = match &config.smc_site {
         Some(folder) => smc::Smc::with_site(smc::Site::from_folder(folder)?),
         None => smc::Smc::new()?,
