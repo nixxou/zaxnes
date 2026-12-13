@@ -526,6 +526,12 @@ pub fn detail(key: &str) -> String {
     format!("{DETAIL_PREFIX}{key}")
 }
 
+/// Lot FNS-MODEM: a service's own number.
+pub const NET_SERVICE_NUMBER: &str = "network.service.number";
+/// Lot FNS-MODEM: a service's own number.
+pub const NET_SERVICE_NUMBER_NONE: &str = "network.service.number.none";
+/// Lot FNS-MODEM: a service's own number.
+pub const NET_SERVICE_NUMBER_NOTE: &str = "network.service.number.note";
 /// Lot FNS-MODEM: the FNS server's tab and the modem accessory.
 pub const NET_PAGE_GENERAL: &str = "network.page.general";
 /// Lot FNS-MODEM: the FNS server's tab and the modem accessory.
@@ -1126,6 +1132,9 @@ pub const PUBLISHED: &[&str] = &[
     HANDHELD_HOLD_FOR_SETTINGS,
     HANDHELD_HINT_HACKS,
     TAB_NETWORK,
+    NET_SERVICE_NUMBER,
+    NET_SERVICE_NUMBER_NONE,
+    NET_SERVICE_NUMBER_NOTE,
     NET_PAGE_GENERAL,
     NET_SERVER_ALLOWED,
     NET_SERVER_ALLOWED_HINT,

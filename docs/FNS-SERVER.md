@@ -55,13 +55,19 @@ The server has its own tab in the options, *FNS server*, as it is an application
 
 - **Run the Famicom Network System server** (on by default), **Only while a game using the
   modem is loaded** (on by default: nothing listens otherwise);
+- **Any number leads to the service of the game loaded** (on by default): beside the game the
+  server knows which service its cartridge calls (by its PRG's CRC; Super Mario Club for a
+  cartridge none is rebuilt for), so the number the player types does not matter;
 - **Take calls from the allowed addresses only** (on by default) and the **Allowed addresses**,
   `local` by default (see *Who may call*);
 - *Listen on* `127.0.0.1:7451` (this machine only) or `0.0.0.0:7451` (other machines too);
   *Numbers* `number=service` separated by `;`; whether consoles may call each other.
 
 Then a page per game it serves: *JRA-PAT* (race database, virtual date, accounts: see
-`JRAPAT-DATA.md`) and *Super Mario Club* (a content folder instead of the built-in one).
+`JRAPAT-DATA.md`) and *Super Mario Club* (a content folder instead of the built-in one). Each
+page has the service's own **Number** (`0312345678` for JRA-PAT, none for Super Mario Club):
+the one other programs calling this server dial for it. *Other numbers* on the General page
+add more (`0000=echo` by default).
 
 The modem and the network controller are accessories, in the Controls window:
 

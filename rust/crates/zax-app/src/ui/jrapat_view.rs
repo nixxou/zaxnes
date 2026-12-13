@@ -28,6 +28,7 @@ pub fn draw(ui: &Ui, host: &mut AppHost) -> bool {
     ui.text_wrapped(strings::get(keys::JP_INTRO));
     ui.spacing();
     ui.separator();
+    changed |= crate::ui::network_view::service_number(ui, host, SettingId::NetJrapatNumber);
     changed |= text_field(
         ui,
         host,

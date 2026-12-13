@@ -101,15 +101,43 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             } else {
                 "*".to_owned()
             },
-            numbers: parse_numbers(self.settings.get(SettingId::NetServerNumbers).as_text()),
+            numbers: self.wanted_numbers(),
             console_calls: self
                 .settings
                 .get(SettingId::NetServerConsoleCalls)
                 .as_bool(),
-            fallback: None,
+            // Beside the game, any number leads to its service (Super Mario Club for a
+            // cartridge none is rebuilt for); the numbers are for other programs calling.
+            fallback: on(SettingId::NetServerAnyNumber).then(|| {
+                self.session
+                    .as_ref()
+                    .and_then(|session| session.core().zaxnes())
+                    .and_then(zax_nes::NesCore::fns_prg_crc)
+                    .and_then(zax_fns_server::services::for_cartridge)
+                    .unwrap_or("smc")
+                    .to_owned()
+            }),
             smc_site: (!site.is_empty()).then(|| site.into()),
             jrapat: self.wanted_jrapat_config(),
         })
+    }
+
+    /// The numbers: each service's own (its page), then the other numbers of the General page.
+    fn wanted_numbers(&self) -> std::collections::BTreeMap<String, String> {
+        let mut numbers = std::collections::BTreeMap::new();
+        for (id, service) in [
+            (SettingId::NetJrapatNumber, "jrapat"),
+            (SettingId::NetSmcNumber, "smc"),
+        ] {
+            let number = self.settings.get(id).as_text().trim().to_owned();
+            if !number.is_empty() {
+                numbers.insert(number, service.to_owned());
+            }
+        }
+        numbers.extend(parse_numbers(
+            self.settings.get(SettingId::NetServerNumbers).as_text(),
+        ));
+        numbers
     }
 
     /// The `jrapat` service's part of the server configuration, from the JRA-PAT tab.
@@ -183,7 +211,8 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         self.fns.server = None;
         self.fns.server_error = None;
         if let Some(config) = &wanted {
-            let log = Arc::new(|_: &str| {});
+            // The server's own lines (calls taken, refused, services' errors) go to the log.
+            let log = Arc::new(|line: &str| eprintln!("FNS server: {line}"));
             match Server::start(config.clone(), log) {
                 Ok(server) => self.fns.server = Some(server),
                 Err(error) => self.fns.server_error = Some(error.to_string()),
@@ -267,6 +296,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         for request in modem.take_requests() {
             match request {
                 LineRequest::Dial(number) => {
+                    (self.log)(&format!("FNS modem: dials {number} at {address}"));
                     self.fns.client = Some(LinkClient::dial_from(&address, &number, &own_number));
                     self.fns.call = CallState::Calling(number);
                 }
@@ -287,6 +317,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         for event in client.poll() {
             match event {
                 ClientEvent::Connected => {
+                    (self.log)("FNS modem: connected");
                     self.fns.call = CallState::Connected;
                     modem.line_event(LineEvent::Connected);
                 }
@@ -299,10 +330,12 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                         Some(Verdict::NoAnswer) => 0x0D,
                         _ => 0x0E,
                     };
+                    (self.log)(&format!("FNS modem: the call failed ({verdict:?})"));
                     modem.line_event(LineEvent::Failed(status));
                     self.fns.call = CallState::Idle;
                 }
                 ClientEvent::Closed => {
+                    (self.log)("FNS modem: the far end hung up");
                     modem.line_event(LineEvent::Closed);
                     self.fns.call = CallState::Idle;
                 }

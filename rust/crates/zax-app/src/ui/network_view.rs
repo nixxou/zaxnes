@@ -37,6 +37,21 @@ fn switch(ui: &Ui, host: &mut AppHost, id: SettingId, key: &str) -> bool {
     changed
 }
 
+/// A service's own number, at the top of its page: the number other programs calling this
+/// server dial for it (beside the game, any number leads to the game's service).
+pub fn service_number(ui: &Ui, host: &mut AppHost, id: SettingId) -> bool {
+    let changed = text_field(
+        ui,
+        host,
+        id,
+        &strings::get(keys::NET_SERVICE_NUMBER),
+        &strings::get(keys::NET_SERVICE_NUMBER_NONE),
+    );
+    ui.text_disabled(strings::get(keys::NET_SERVICE_NUMBER_NOTE));
+    ui.spacing();
+    changed
+}
+
 /// The server's pages.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Page {
@@ -102,6 +117,12 @@ fn draw_general(ui: &Ui, host: &mut AppHost) -> bool {
         host,
         SettingId::NetServerOnlyFns,
         "network.server.only_fns",
+    );
+    changed |= switch(
+        ui,
+        host,
+        SettingId::NetServerAnyNumber,
+        "network.server.any_number",
     );
     ui.spacing();
     changed |= switch(
@@ -173,7 +194,8 @@ fn draw_general(ui: &Ui, host: &mut AppHost) -> bool {
 fn draw_smc(ui: &Ui, host: &mut AppHost) -> bool {
     ui.text_wrapped(strings::get(keys::NET_SMC_INTRO));
     ui.spacing();
-    let changed = text_field(
+    let mut changed = service_number(ui, host, SettingId::NetSmcNumber);
+    changed |= text_field(
         ui,
         host,
         SettingId::NetSmcSite,

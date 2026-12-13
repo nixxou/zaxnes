@@ -62,6 +62,19 @@ pub trait Service: Send + Sync {
 /// Every built-in service, by identifier; Super Mario Club with the configuration's own site
 /// when it names one.
 ///
+/// The service a Famicom Network System cartridge calls, by the CRC-32 of its PRG ROM: what a
+/// server run beside the game answers whatever number the cartridge dials. `None` for a
+/// cartridge no service is rebuilt for.
+#[must_use]
+pub const fn for_cartridge(prg_crc: u32) -> Option<&'static str> {
+    match prg_crc {
+        // JRA-PAT rev 6, and its English translation built as a ROM (the hack pack leaves the
+        // original's PRG as it is).
+        0xE4F4_FAFA | 0xF611_74A7 => Some("jrapat"),
+        _ => None,
+    }
+}
+
 /// # Errors
 ///
 /// The configuration's site does not load.

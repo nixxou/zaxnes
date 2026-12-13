@@ -3481,6 +3481,11 @@ fn achievements(out: &mut Vec<SettingDescriptor>) {
             "Only while a game using the modem is loaded",
         ),
         (
+            SettingId::NetServerAnyNumber,
+            true,
+            "Any number leads to the service of the game loaded",
+        ),
+        (
             SettingId::NetServerRestrict,
             true,
             "Take calls from the allowed addresses only",
@@ -3506,7 +3511,9 @@ fn achievements(out: &mut Vec<SettingDescriptor>) {
     }
     for (id, default) in [
         (SettingId::NetServerListen, "127.0.0.1:7451"),
-        (SettingId::NetServerNumbers, "0000=echo; *=smc"),
+        (SettingId::NetServerNumbers, "0000=echo"),
+        (SettingId::NetJrapatNumber, "0312345678"),
+        (SettingId::NetSmcNumber, ""),
         (SettingId::NetServerAllowed, "local"),
         (SettingId::NetSmcSite, ""),
         (SettingId::NetModemServer, ""),

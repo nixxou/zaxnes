@@ -999,6 +999,18 @@ impl NesCore {
         false
     }
 
+    /// Lot FNS-MODEM: the CRC-32 of a Famicom Network System cartridge's PRG ROM, which tells
+    /// the server the service its modem calls; `None` for any other game.
+    #[must_use]
+    pub fn fns_prg_crc(&self) -> Option<u32> {
+        if !self.is_fns() {
+            return None;
+        }
+        self.bus
+            .cartridge()
+            .map(|cartridge| crate::builtin_patches::crc32(cartridge.rom().prg_rom()))
+    }
+
     /// Whether the game is a BBK computer (mapper 171 with CHR-RAM, NES20DB step 8).
     #[must_use]
     pub fn is_bbk(&self) -> bool {
