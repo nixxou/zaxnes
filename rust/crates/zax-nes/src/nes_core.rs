@@ -1302,6 +1302,18 @@ impl NesCore {
         false
     }
 
+    /// Whether the game has a coin slot the host's coin key drives: a VS. System, or a NES
+    /// cartridge with a coin line of its own (mapper 124's arcade board, NES20DB lot 10h).
+    #[must_use]
+    pub fn has_coin_slot(&self) -> bool {
+        self.is_vs_system()
+            || (cfg!(feature = "board-124")
+                && self
+                    .bus
+                    .cartridge()
+                    .is_some_and(|cartridge| cartridge.mapper_number() == 124))
+    }
+
     /// Drops a coin into slot `slot` (1 or 2) of the VS. System loaded; nothing on a NES image.
     #[allow(unused_variables)]
     pub fn vs_insert_coin(&mut self, slot: usize) {
