@@ -253,10 +253,8 @@ pub fn read_content(path: &Path) -> Result<GameContent, String> {
             if image.starts_with(SEVEN_ZIP_MAGIC) {
                 return read_archive(path, Archive::seven_zip(Cursor::new(image))?, None);
             }
-            RomData {
-                image: bit79_image(image),
-                name: file_name(path),
-            }
+            // A Famicom Network System cartridge gets the kanji ROM as from an archive.
+            package("nes", image, file_name(path), path)?
         }
     };
     Ok(GameContent {

@@ -536,27 +536,45 @@ impl Mapper for Fns2me {
 /// The kanji ROM's size (Sharp LH5323M1, 256 KiB).
 pub const KANJI_ROM_SIZE: usize = 0x4_0000;
 
-/// Whether `image` is a Famicom Network System cartridge (NES 2.0 mapper 1 submapper 6)
-/// without the adapter's kanji ROM behind its ROMs, so that the program may append the
-/// player's copy ([`package`]).
+/// Whether `image` is a Famicom Network System cartridge (NES 2.0 mapper 1 submapper 6, or a dump
+/// whose header says less but whose PRG-ROM the cartridge database lists as one, an iNES 1.0
+/// JRA-PAT for instance) without the adapter's kanji ROM behind its ROMs, so that the program
+/// may append the player's copy ([`package`]).
 #[must_use]
 pub fn wants_kanji_rom(image: &[u8]) -> bool {
     crate::rom::InesHeader::try_parse(image).is_ok_and(|header| {
-        header.is_nes20
-            && header.mapper == 1
-            && header.submapper == 6
-            && image.len() <= header.announced_size()
+        let listed = || {
+            let prg = image.get(16..16 + header.prg_rom_size);
+            prg.and_then(|prg| crate::rom::cartdb::lookup(crate::builtin_patches::crc32(prg)))
+                .is_some_and(|entry| entry.mapper == 1 && entry.submapper == Some(6))
+        };
+        let fns = if header.is_nes20 {
+            header.mapper == 1 && header.submapper == 6
+        } else {
+            header.mapper == 1 && header.chr_rom_size == 0 && listed()
+        };
+        fns && image.len() <= header.announced_size()
     })
 }
 
 /// `image` with the kanji ROM `kanji` behind its ROMs, where [`Fns2me`] reads it; `None` when
-/// the image is not one that wants it or `kanji` is not 256 KiB.
+/// the image is not one that wants it or `kanji` is not 256 KiB. A dump whose header is not NES
+/// 2.0 gets one: mapper 1 submapper 6, 32 KiB of battery-backed PRG-RAM, 8 KiB of CHR-RAM.
 #[must_use]
 pub fn package(image: &[u8], kanji: &[u8]) -> Option<Vec<u8>> {
     if !wants_kanji_rom(image) || kanji.len() != KANJI_ROM_SIZE {
         return None;
     }
     let mut packaged = image.to_vec();
+    if packaged[7] & 0x0C != 0x08 {
+        packaged[6] = (packaged[6] & 0xF0) | 0x02;
+        packaged[7] = (packaged[7] & 0xF0) | 0x08;
+        packaged[8] = 0x60;
+        packaged[9] = 0;
+        packaged[10] = 0x90;
+        packaged[11] = 0x07;
+        packaged[12..16].fill(0);
+    }
     packaged.extend_from_slice(kanji);
     Some(packaged)
 }
