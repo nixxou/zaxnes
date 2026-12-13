@@ -311,3 +311,21 @@ fn mapper_205_takes_block_1_as_block_3_with_its_pad_closed() {
     assert_eq!(closed, 0x30, "block 3");
     assert_ne!(open, closed);
 }
+
+/// `mapper114.cpp`/`mapper115.cpp` `readSolderPad`: `$6002` answers the pads in D2-D0, open bus
+/// above; a game the table does not list keeps the window as before.
+#[test]
+fn mappers_114_and_115_read_their_solder_pads_at_6002() {
+    for number in [114, 115] {
+        let image = image_of(number);
+        let core = with_switches(&image, 0x05);
+        assert_eq!(core.read_memory(0x6002) & 0x07, 0x05, "mapper {number}");
+        let plain = machine_with(&image, "Plain.nes");
+        assert_eq!(plain.cartridge_switches(), None);
+        assert_eq!(
+            plain.read_memory(0x6002),
+            with_switches(&image, 0x05).read_memory(0x6001),
+            "mapper {number}: open bus elsewhere and without a word"
+        );
+    }
+}
