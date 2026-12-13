@@ -68,7 +68,18 @@ waiting on it (console to console, as FCNS-Messenger and SMB-FCNS do on two real
 5. [~] End-to-end checks: SMB-FCNS built locally (cc65 in WSL, the game's own ROM), two cores
        wired as the switchboard does reach the 2-player game and Mario moves on both screens
        (`tests/fns_link_smb_tests.rs`, `ZAXNES_SMBFCNS`). FCNS-Messenger needs llvm-mos (not
-       installed). Left: two Zaxnes windows on one server, by hand.
+       installed). The same through the real server and sockets, as the host pumps the line
+       (`two_consoles_play_smb_through_the_server`). Left: two Zaxnes windows, by hand.
 6. [ ] Cartridge services: each one needs its dump to reverse its client (JRA-PAT, Famicom
        Trade, ...). No Famicom Network System dump is in the owner's collections (2026-12-13).
 7. [x] libretro (ZAXNES_FNS_SERVER / ZAXNES_FNS_NUMBER), docs (FNS-SERVER.md, FIDELITY FN1-FN7), full tests green (app 90 targets; workspace minus zax-platform, which needs SDL2.lib). Perf: nothing on the hot path but one Option test per $4016 read.
+
+## Since (2026-12-13)
+
+- Server services one module each (`services/echo.rs`, `services/smc/`), how to add one in
+  `docs/FNS-SERVER.md`; owner: one module per cartridge once the dumps are found.
+- The modem's server and number also in the Controls window, "This game" section.
+- The network controller's keypad in libretro (frontend keyboard).
+- Owner idea for the race and stock cartridges: real historical data (races, prices) served at a
+  virtual date the server starts on; data imported from CSV, not shipped (licences). Waits for
+  the dumps.
