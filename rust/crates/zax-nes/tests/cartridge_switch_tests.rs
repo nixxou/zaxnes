@@ -239,3 +239,23 @@ fn mapper_319_reads_its_switches_at_5000() {
     let core = with_switches(&nes2_image_of(319, 0), 0x07);
     assert_eq!(core.read_memory(0x5000), 0x07);
 }
+
+/// `mapper196.cpp`, `mapper411.cpp` and `mapper412.cpp`: `$5000` reads the switches (412 its
+/// low four bits).
+#[test]
+fn mmc3_boards_read_their_switches_at_5000() {
+    assert_eq!(with_switches(&image_of(196), 0x5A).read_memory(0x5000), 0x5A);
+    assert_eq!(with_switches(&nes2_image_of(411, 0), 0x5A).read_memory(0x5000), 0x5A);
+    assert_eq!(with_switches(&nes2_image_of(412, 0), 0x5A).read_memory(0x5000), 0x0A);
+}
+
+/// `mapper361.cpp` and `mapper412.cpp`: `$6000-$7FFF` read the switches instead of the RAM.
+#[test]
+fn mmc3_boards_read_their_switches_at_6000() {
+    let mut core = with_switches(&nes2_image_of(361, 0), 0x33);
+    enable_ram(&mut core);
+    assert_eq!(core.read_memory(0x6000), 0x33);
+    let mut core = with_switches(&nes2_image_of(412, 0), 0x33);
+    enable_ram(&mut core);
+    assert_eq!(core.read_memory(0x7FFF), 0x03);
+}
