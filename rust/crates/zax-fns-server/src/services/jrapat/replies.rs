@@ -498,7 +498,7 @@ fn meetings(centre: &Centre, now: Moment, body: &mut [u8]) {
     for (group, date) in [now.date, yesterday].into_iter().enumerate() {
         for (k, meeting) in centre.db.meetings_on(date).iter().enumerate() {
             let at = 20 + 35 * (3 * group + k);
-            write(body, at, &text::digits(u64::from(meeting.course), 2));
+            write(body, at, &text::digits(u64::from(meeting.course), 4));
             write(
                 body,
                 at + 4,

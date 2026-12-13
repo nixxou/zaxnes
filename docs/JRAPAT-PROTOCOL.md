@@ -140,9 +140,16 @@ them. Not served yet (zero body).
 0-3 year, 4 meeting, 5 day; a "scratched" list (race, horse, 9-character name) and a
 "jockey / weight change" list (race, horse, mark, names, weight `kg`). Offsets not settled.
 
+### `35`-`38` payouts
+
+One reply per bet type, chosen on the course screen (Win / Plce / Brkt / Quin): `31`-`34` ask,
+`35`-`38` answer. Request fields: course (2), year (2), meeting, day. A zero body is accepted;
+bodies filled with probe digits leave the cartridge waiting ("please hold on"): a field asks
+for more, not found yet. Not mapped.
+
 ### Not mapped yet
 
-`35` payouts, `36`-`38`, `45` results, `55` notice contents: zero bodies of the right length.
+`45` results, `55` notice contents: zero bodies of the right length.
 
 ## Controller
 
