@@ -1267,6 +1267,11 @@ impl MultiP {
             MultiPKind::M380 => self.submapper != 1 && self.regs[0] & 0x100 != 0,
             MultiPKind::M414 => self.disables_c000_414(),
             MultiPKind::M390 => self.dip.is_some() && self.regs[1] & 0x30 == 0x10,
+            // `mapper438.cpp` `sync0`: with the latched A7 and switch D0 set, the ROM floats
+            // (lot NES20DB 10i; off for an unlisted game).
+            MultiPKind::M438 => {
+                self.submapper != 1 && self.dip_byte() & 0x01 != 0 && self.regs[0] & 0x80 != 0
+            }
             _ => false,
         }
     }
@@ -1886,6 +1891,9 @@ impl Mapper for MultiP {
                     self.banks
                         .read_prg(address, memory.rom().prg_rom(), memory.prg_ram())
                 });
+            }
+            if self.kind == MultiPKind::M438 {
+                return Some(None);
             }
             if self.kind == MultiPKind::M554 {
                 return Some(self.banks.read_prg(
