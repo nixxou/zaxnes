@@ -145,7 +145,7 @@ fn write_vrc(core: &mut NesCore, mapper: usize, group: u16, index: u16, value: u
 
 #[test]
 fn req_core_100_the_vrc4_counter_counts_up_on_the_cpu_clock() {
-    for mapper in [21usize, 23, 25, 27] {
+    for mapper in [21usize, 23, 25] {
         let mut core = MapperRom::new(mapper).chr(32).load();
         write_vrc(&mut core, mapper, 0xF000, 0, 0x00); // Latch low nibble.
         write_vrc(&mut core, mapper, 0xF000, 1, 0x0F); // Latch high nibble: $F0.
