@@ -9,6 +9,7 @@
 //!
 //! | Request | Reply | What |
 //! |---------|-------|------|
+//! | `01` | `02` | The day's betting guidelines (bank 3 `$9580`) |
 //! | `11` | `12` | Subscriber registration (bank 3 `$9759`) |
 
 pub mod codec;
@@ -56,9 +57,62 @@ impl Session for JraPatSession {
 /// The reply to one request, `None` for a request not known yet.
 fn answer(request: &str) -> Option<String> {
     match request.get(..2)? {
+        "01" => Some(guidelines(request)),
         "11" => Some(registration(request)),
         _ => None,
     }
+}
+
+/// The day's betting guidelines (投票要項).
+///
+/// The request: `01` and 20 zeros.
+///
+/// The reply (bank 3 `$9580`): `02`, the header, 114 digits (`$6B0C`), 580 digits kept in one
+/// of three slots (`$6B7E`, `$6DC3`, `$7008`) chosen by the 115th body digit (`1`-`3`).
+///
+/// Of the 114 digits: the time they are valid from, `yymmddhhmm` (shown "'yy年mm月dd日
+/// hh:mm現在"), then four 15-digit records (the same check as the registration's, `$9B1C`).
+/// The rest is not known yet.
+fn guidelines(_request: &str) -> String {
+    let mut reply = String::from("02");
+    reply.push_str(&"0".repeat(36));
+    let mut body = "0".repeat(114 + 580);
+    body.replace_range(0..10, &japan_time_now());
+    body.replace_range(11..12, "1");
+    body.replace_range(41..42, "1");
+    body.replace_range(114..115, "1");
+    reply.push_str(&body);
+    reply
+}
+
+/// The current time in Japan (UTC+9), `yymmddhhmm`.
+fn japan_time_now() -> String {
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
+        + 9 * 3600;
+    let (year, month, day) = civil_from_days(seconds / 86_400);
+    let minutes = seconds % 86_400 / 60;
+    format!(
+        "{:02}{month:02}{day:02}{:02}{:02}",
+        year % 100,
+        minutes / 60,
+        minutes % 60
+    )
+}
+
+/// Year, month and day of a day count since 1970-01-01 (Howard Hinnant's algorithm).
+fn civil_from_days(days: u64) -> (u64, u64, u64) {
+    let z = days + 719_468;
+    let era = z / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + u64::from(month <= 2);
+    (year, month, day)
 }
 
 /// Subscriber registration.
@@ -95,6 +149,21 @@ mod tests {
         assert!(reply.starts_with("12"));
         assert_eq!(&reply[38..40], "01");
         assert_eq!(&reply[68..70], "01");
+    }
+
+    #[test]
+    fn days_become_dates() {
+        assert_eq!(civil_from_days(0), (1970, 1, 1));
+        assert_eq!(civil_from_days(10_957), (2000, 1, 1));
+        assert_eq!(civil_from_days(20_800), (2026, 12, 13));
+    }
+
+    #[test]
+    fn guidelines_have_their_shape() {
+        let reply = answer("0100000000000000000000").unwrap();
+        assert_eq!(reply.len(), 38 + 114 + 580);
+        assert!(reply.starts_with("020000"));
+        assert_eq!(&reply[152..153], "1");
     }
 
     #[test]
