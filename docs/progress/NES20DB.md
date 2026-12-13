@@ -451,6 +451,8 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       Mesen's table in `cartdb.csv` (50 rows); UNROM 512 latch at $8000 without the battery bit
       and submapper 3's mirroring bit fixed (iam8bit *Mega Man 2*); bench of 75 + 10 dumps, none
       worse (one exception kept, NS3).
+      Real dumps found since (owner's downloads): 493 Maxivision 30-in-1 and 458 K-3102 7-in-1,
+      menus and two games each run as they are.
 - [ ] 10h, owner decisions: VT1682 (another console, MAME only, a lot of its own); modems (none
       built, none in the plan).
 - Impossible as things stand: Bung MFC (761, no dump), 762 and 3927 (bad dumps), Go Retro!
