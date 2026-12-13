@@ -323,6 +323,9 @@ pub(crate) struct OneBus {
     /// The CHR data's length: the CHR-ROM's, or the PRG-ROM's on an image without one
     /// (`init_OneBus`: the chip fetches its patterns from the one ROM).
     data_len: usize,
+    /// The console's DIP switches (`mapper270.cpp` `$412C`, `mapper296.cpp` `$412D`): the
+    /// cartridge's switch word (lot 10i), `None` for a game the switch table does not list.
+    switches: Option<u32>,
 }
 
 impl OneBus {
@@ -417,6 +420,7 @@ impl OneBus {
                     rom.chr_rom().len()
                 }
             },
+            switches: memory.switches(),
         };
         chip.reset_registers();
         chip.refresh_chr();
@@ -1088,7 +1092,8 @@ impl OneBus {
     fn read_vt32(&self, address: u16) -> Option<u8> {
         let vt32 = self.vt32.as_deref()?;
         Some(match address & 0x0FFF {
-            0x12D => 3,
+            // `mapper296.cpp` `read4`: the switches, 3 when the table does not list the game.
+            0x12D => self.switches.map_or(3, |word| word.to_le_bytes()[0]),
             0x119 => 0,
             _ => return vt32.alu.read(address),
         })
@@ -1221,9 +1226,9 @@ impl OneBus {
                 return Some(sound.read(address));
             }
         }
-        // `mapper270.cpp`: `$412C` reads the DIP switches (none set here).
+        // `mapper270.cpp`: `$412C` reads the DIP switches (all off for an unlisted game).
         if self.mapper == 270 && address & 0x0FFF == 0x12C {
-            return Some(0);
+            return Some(self.switches.unwrap_or(0).to_le_bytes()[0]);
         }
         // `mapper419.cpp` `readADPCM`: `$410F` D5 not READY, D4 not ACK; D0-D3 the expansion
         // port's IOP2 when `$410D` makes it an input (nothing is plugged there, so 0), else `$0F`
