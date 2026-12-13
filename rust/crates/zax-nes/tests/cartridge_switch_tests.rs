@@ -329,3 +329,19 @@ fn mappers_114_and_115_read_their_solder_pads_at_6002() {
         );
     }
 }
+
+/// `mapper519.cpp` `readPad`: in the DIP mode (a write with A6 set) `$8000-$FFFF` reads the
+/// switches in place of the address's low nibble; without a word, none are set as before.
+#[test]
+fn mapper_519_reads_its_switches_in_the_low_nibble_of_the_address() {
+    let mut image = nes2_image_of(519, 0);
+    for (offset, byte) in image[16 + 3..16 + 16].iter_mut().enumerate() {
+        *byte = 0x43 + u8::try_from(offset).unwrap();
+    }
+    let read = |core: &mut NesCore| {
+        core.write_memory(0x8040, 0x00);
+        core.read_memory(0x8000)
+    };
+    assert_eq!(read(&mut with_switches(&image, 0x05)), 0x45);
+    assert_eq!(read(&mut machine_with(&image, "Plain.nes")), 0x4C, "offset 0, the JMP");
+}
