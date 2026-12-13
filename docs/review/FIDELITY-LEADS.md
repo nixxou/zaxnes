@@ -2566,8 +2566,11 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   the RF switch test on `$03`, the AC adapter test (PASS) on `$FE`, "please wait" on `$FD`; VS.
   *Dr. Mario* keeps the generic path (a VS image never takes `CartRamKind`). Mapper 134: four listed
   dumps in the owner's archives; 9700-in-1, 7500-in-1 and 2200000-in-1 open on their menus, and
-  27-in-1 (PRG 331113AB) shows the same garbled screen listed or not, a defect of the board before
-  this lot (Mesen's single-register model; NRS's `mapper134.cpp` has four registers): lead.
+  27-in-1 (PRG 331113AB) showed the same garbled screen listed or not, a defect of the board
+  before this lot (Mesen's single-register model). Fixed by rewriting 134 after NRS's
+  `mapper134.cpp` (1ee23fb0: four registers, the lock, the NROM and CNROM modes): 27-in-1 shows
+  its menu, 7500-in-1 and 2200000-in-1 open on the table's default variants (16-in-1, 33-in-1;
+  `$07` gives 400-in-1), the other six dumps are pixel-identical.
 - **NS10** Mapper 4 submapper 6 (FCEUX-timed MMC3): NintendulatorNRS clocks the counter at dot
   256 of lines 0-239 with rendering on. The board sees fetches, not dots, so it clocks on the
   line's 32nd attribute fetch (dot 251), five dots early, and finds the pre-render line as the
