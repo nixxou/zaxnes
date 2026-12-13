@@ -2554,9 +2554,13 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   every known copy), 114/115/182 (`$6002` pads), 134 (`$6000` D6 pad over the ROM, latched only
   for a listed game on top of Mesen's single-register board), 205 (block 1 taken as 3), 287 (PRG
   A19 to /CE), 438 (A7 floats the ROM), 447 (pads in A1-A0), 519 (pads in A3-A0) and Super Joy
-  III's `$4017` D2. 637 (KL003) was added as a board with its pads (`board-637`). Left:
-  mapper 1's NES Test Station (`$1000-$1FFF` read, a hook on the RAM path, the hottest one), and
-  124, which Zaxnes does not implement.
+  III's `$4017` D2. 637 (KL003) was added as a board with its pads (`board-637`). Lot 10h
+  added a path for a cartridge that answers the console's RAM (`CartRamKind`, a constant
+  `CART_RAM` so no other path tests it; measured at zero cost): mapper 1's NES Test Station reads
+  its switches at `$1000-$1FFF` there, and mapper 124 (Super Game Mega Type III, `board-124`) runs
+  its own 4 KiB at `$0000-$0FFF`, its UNROM/AMROM/MMC1/MMC3 modes, its BIOS windows and its coin
+  line at `$4F0F` (the host's VS coin, slot 1). Gaps: 124's `$5010` audio enable mixes nothing;
+  both are checked on synthetic images only.
 - **NS10** Mapper 4 submapper 6 (FCEUX-timed MMC3): NintendulatorNRS clocks the counter at dot
   256 of lines 0-239 with rendering on. The board sees fetches, not dots, so it clocks on the
   line's 32nd attribute fetch (dot 251), five dots early, and finds the pre-render line as the
