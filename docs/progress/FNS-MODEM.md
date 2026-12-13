@@ -99,3 +99,11 @@ waiting on it (console to console, as FCNS-Messenger and SMB-FCNS do on two real
   `00000` (to be named field by field).
 - Reply parser at bank 3 $8AE0: waits for `$02`, stores into $6649 up to `>`, decodes to $6149.
   Next: the state machine ($B7 index, dispatcher $86FD) to know what each reply must hold.
+- Each side sends its block twice: `$02`, block, `>`, block, `>`, `$0D`; the receiver compares
+  the copies (a single copy leaves it waiting, receive state $B8 = 5).
+- Registration (bank 3 $9759): request type `11`, reply must start `12` ($9805), `99`/`98`
+  are server errors ($9A13). Then $9AAC: 15-digit records at digits 38, 53, 68, 83; records 1
+  and 2 may not both start `00`, nor 3 and 4. Reply `12` + 118 zeros with digit 39 and 69 = `1`
+  gives "加入者登録が完了しました" (registration complete). Error screen code = $05A5/6 + $60A8..
+- Probe: `TRACE=from,to` logs every instruction (PC, bytes, bank signature) through
+  `run_frame_slice`; helper scripts in C:/zaxbuild/tmp/dis6502 (dis.py, jra.py, run.sh).
