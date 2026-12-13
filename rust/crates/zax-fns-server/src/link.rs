@@ -6,6 +6,8 @@
 //!
 //! ```text
 //! caller:  ZFNS/1 DIAL 0570001234\n        ZFNS/1 ANSWER 0312345678\n
+//!          ZFNS/1 DIAL 0570001234 FROM 1234\n  (the caller's own number, for services that
+//!                                              keep accounts per line)
 //! server:  CONNECT\n | BUSY\n | NO ANSWER\n RING\n (when a call comes), or BUSY\n
 //! ```
 //!
@@ -24,6 +26,8 @@ pub const MAX_LINE: usize = 128;
 pub enum Greeting {
     /// A call to this number.
     Dial(String),
+    /// A call to this number from the caller's own number.
+    DialFrom(String, String),
     /// Waiting for a call to this number.
     Answer(String),
 }
@@ -56,6 +60,9 @@ impl Greeting {
     pub fn line(&self) -> String {
         match self {
             Self::Dial(number) => format!("ZFNS/1 DIAL {}\n", normalize(number)),
+            Self::DialFrom(number, from) => {
+                format!("ZFNS/1 DIAL {} FROM {}\n", normalize(number), normalize(from))
+            }
             Self::Answer(number) => format!("ZFNS/1 ANSWER {}\n", normalize(number)),
         }
     }
@@ -75,8 +82,12 @@ impl Greeting {
         if number.is_empty() {
             return Err("no number".into());
         }
+        let from = match (words.next(), words.next()) {
+            (Some("FROM"), Some(from)) => Some(normalize(from)).filter(|f| !f.is_empty()),
+            _ => None,
+        };
         match verb {
-            "DIAL" => Ok(Self::Dial(number)),
+            "DIAL" => Ok(from.map_or_else(|| Self::Dial(number.clone()), |f| Self::DialFrom(number.clone(), f))),
             "ANSWER" => Ok(Self::Answer(number)),
             other => Err(format!("unknown verb {other:?}")),
         }
@@ -152,13 +163,17 @@ mod tests {
             let parsed = Greeting::parse(line.trim_end()).unwrap_or(Greeting::Dial(String::new()));
             assert_eq!(
                 normalize(match &greeting {
-                    Greeting::Dial(n) | Greeting::Answer(n) => n,
+                    Greeting::Dial(n) | Greeting::Answer(n) | Greeting::DialFrom(n, _) => n,
                 }),
                 match parsed {
-                    Greeting::Dial(n) | Greeting::Answer(n) => n,
+                    Greeting::Dial(n) | Greeting::Answer(n) | Greeting::DialFrom(n, _) => n,
                 }
             );
         }
+        assert_eq!(
+            Greeting::parse(Greeting::DialFrom("03-1".into(), "12 34".into()).line().trim_end()),
+            Ok(Greeting::DialFrom("031".into(), "1234".into()))
+        );
         assert!(Greeting::parse("HELLO").is_err());
         assert!(Greeting::parse("ZFNS/1 DIAL").is_err());
     }

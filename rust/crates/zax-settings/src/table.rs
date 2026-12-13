@@ -3499,6 +3499,10 @@ fn achievements(out: &mut Vec<SettingDescriptor>) {
         (SettingId::NetServerNumbers, "0000=echo; *=smc"),
         (SettingId::NetModemServer, ""),
         (SettingId::NetModemNumber, "1234"),
+        (SettingId::NetJrapatDatabase, ""),
+        (SettingId::NetJrapatStart, ""),
+        (SettingId::NetJrapatSpeed, "1"),
+        (SettingId::NetJrapatBalance, "100000"),
     ] {
         out.push(SettingDescriptor::new(
             id,

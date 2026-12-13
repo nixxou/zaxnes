@@ -3,6 +3,7 @@
 //! window.
 
 pub mod achievements_view;
+pub mod jrapat_view;
 pub mod network_view;
 pub mod assignment_view;
 pub mod commands;

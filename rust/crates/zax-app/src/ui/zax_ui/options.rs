@@ -36,6 +36,9 @@ impl ZaxUi {
         if tab == options::OptionsTab::Network && crate::ui::network_view::draw(ui, host) {
             play(host, UiSound::Confirm);
         }
+        if tab == options::OptionsTab::JraPat && crate::ui::jrapat_view::draw(ui, host) {
+            play(host, UiSound::Confirm);
+        }
         // Q-103: whether the game being played holds Run-ahead at 0, read once for the whole tab
         // rather than per row.
         let run_ahead_forced = host

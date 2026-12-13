@@ -28,6 +28,37 @@ pub struct ServerConfig {
     /// `stores.json`, `pages/`) whose content Super Mario Club serves instead of the built-in
     /// one.
     pub smc_site: Option<std::path::PathBuf>,
+    /// The JRA-PAT centres (`jrapat`): their race database, accounts and virtual clock.
+    pub jrapat: JraPatConfig,
+}
+
+/// What the `jrapat` service plays: see `docs/JRAPAT-DATA.md`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct JraPatConfig {
+    /// The folder of the race database's CSV files; no races without one.
+    pub database: Option<std::path::PathBuf>,
+    /// The JSON file of the accounts and the clock; kept in memory only without one.
+    pub book: Option<std::path::PathBuf>,
+    /// The virtual date and time the clock starts at, `yyyy-mm-dd hh:mm`; empty: the
+    /// database's first race day, 09:00.
+    pub start: String,
+    /// Virtual minutes per real minute.
+    pub speed: u32,
+    /// The yen a new account opens with (and its daily bet limit).
+    pub balance: u64,
+}
+
+impl Default for JraPatConfig {
+    fn default() -> Self {
+        Self {
+            database: None,
+            book: None,
+            start: String::new(),
+            speed: 1,
+            balance: 100_000,
+        }
+    }
 }
 
 impl Default for ServerConfig {
@@ -38,6 +69,7 @@ impl Default for ServerConfig {
             console_calls: true,
             fallback: Some("smc".to_owned()),
             smc_site: None,
+            jrapat: JraPatConfig::default(),
         }
     }
 }

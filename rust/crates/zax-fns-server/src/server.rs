@@ -132,7 +132,8 @@ fn call(mut stream: TcpStream, shared: &Shared) -> io::Result<()> {
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
     stream.set_read_timeout(Some(IDLE_TIMEOUT))?;
     match greeting {
-        Greeting::Dial(number) => dial(stream, &number, peer, shared),
+        Greeting::Dial(number) => dial(stream, &number, None, peer, shared),
+        Greeting::DialFrom(number, from) => dial(stream, &number, Some(&from), peer, shared),
         Greeting::Answer(number) => {
             if !shared.config.console_calls {
                 stream.write_all(Verdict::NoAnswer.line().as_bytes())?;
@@ -154,10 +155,16 @@ fn call(mut stream: TcpStream, shared: &Shared) -> io::Result<()> {
     }
 }
 
-fn dial(mut stream: TcpStream, number: &str, peer: SocketAddr, shared: &Shared) -> io::Result<()> {
+fn dial(
+    mut stream: TcpStream,
+    number: &str,
+    from: Option<&str>,
+    peer: SocketAddr,
+    shared: &Shared,
+) -> io::Result<()> {
     let service_id = shared.config.service_for(number).map(str::to_owned);
     if let Some(id) = service_id {
-        return serve(stream, &id, number, peer, shared);
+        return serve(stream, &id, number, from, peer, shared);
     }
     let answerer = shared
         .waiting
@@ -174,7 +181,7 @@ fn dial(mut stream: TcpStream, number: &str, peer: SocketAddr, shared: &Shared) 
         }
     }
     if let Some(id) = shared.config.fallback_service().map(str::to_owned) {
-        return serve(stream, &id, number, peer, shared);
+        return serve(stream, &id, number, from, peer, shared);
     }
     (shared.log)(&format!("{peer} called {number}: no answer"));
     stream.write_all(Verdict::NoAnswer.line().as_bytes())
@@ -184,6 +191,7 @@ fn serve(
     mut stream: TcpStream,
     id: &str,
     number: &str,
+    from: Option<&str>,
     peer: SocketAddr,
     shared: &Shared,
 ) -> io::Result<()> {
@@ -195,7 +203,7 @@ fn serve(
     };
     stream.write_all(Verdict::Connect.line().as_bytes())?;
     (shared.log)(&format!("{peer} called {number}: service {id}"));
-    let mut session = service.open();
+    let mut session = service.open_for(from);
     send(&mut stream, session.connected())?;
     let mut buffer = [0; 512];
     loop {

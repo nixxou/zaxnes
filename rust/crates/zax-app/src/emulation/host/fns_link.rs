@@ -8,7 +8,11 @@
 
 use std::sync::Arc;
 
-use zax_fns_server::{ClientEvent, LinkClient, Server, ServerConfig, Verdict, DEFAULT_PORT};
+use zax_fns_server::services::jrapat::accounts::Book;
+use zax_fns_server::services::jrapat::data::RaceDb;
+use zax_fns_server::{
+    ClientEvent, JraPatConfig, LinkClient, Server, ServerConfig, Verdict, DEFAULT_PORT,
+};
 use zax_nes::cartridges::mappers::{LineEvent, LineRequest};
 use zax_settings::catalogue::SettingId;
 
@@ -34,7 +38,21 @@ pub(crate) struct FnsLink {
     /// The configuration the server runs with (or failed with), to see a change.
     server_config: Option<ServerConfig>,
     server_error: Option<String>,
+    /// The JRA-PAT race database last summed up, by the folder it was read from.
+    jrapat_database: Option<(String, Result<Option<JraPatDatabase>, String>)>,
 }
+
+/// What the JRA-PAT tab says of the race database.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JraPatDatabase {
+    pub days: usize,
+    pub races: usize,
+    pub first: String,
+    pub last: String,
+}
+
+/// The file of the JRA-PAT accounts, in the user data.
+const JRAPAT_BOOK: &str = "fns/jrapat-book.json";
 
 /// `number=service` pairs separated by `;` (or new lines), as the Network tab keeps them.
 fn parse_numbers(text: &str) -> std::collections::BTreeMap<String, String> {
@@ -72,7 +90,70 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                 .as_bool(),
             fallback: None,
             smc_site: None,
+            jrapat: self.wanted_jrapat_config(),
         })
+    }
+
+    /// The `jrapat` service's part of the server configuration, from the JRA-PAT tab.
+    fn wanted_jrapat_config(&self) -> JraPatConfig {
+        let text = |id| self.settings.get(id).as_text().trim().to_owned();
+        let database = text(SettingId::NetJrapatDatabase);
+        JraPatConfig {
+            database: (!database.is_empty()).then(|| database.into()),
+            book: Some(self.paths.root.join(JRAPAT_BOOK)),
+            start: text(SettingId::NetJrapatStart),
+            speed: text(SettingId::NetJrapatSpeed).parse().unwrap_or(1),
+            balance: text(SettingId::NetJrapatBalance).parse().unwrap_or(100_000),
+        }
+    }
+
+    /// Lot FNS-MODEM: the JRA-PAT tab's summary of the race database its folder names, read
+    /// again only when the folder changes. `None` when no folder is named.
+    ///
+    /// # Errors
+    ///
+    /// The database does not load.
+    pub fn jrapat_database_summary(&mut self) -> Result<Option<JraPatDatabase>, String> {
+        let folder = self
+            .settings
+            .get(SettingId::NetJrapatDatabase)
+            .as_text()
+            .trim()
+            .to_owned();
+        if let Some((read, summary)) = &self.fns.jrapat_database {
+            if *read == folder {
+                return summary.clone();
+            }
+        }
+        let summary = if folder.is_empty() {
+            Ok(None)
+        } else {
+            RaceDb::load(std::path::Path::new(&folder)).map(|db| {
+                let days = db.days();
+                Some(JraPatDatabase {
+                    days: days.len(),
+                    races: db.races.len(),
+                    first: days.first().map(ToString::to_string).unwrap_or_default(),
+                    last: days.last().map(ToString::to_string).unwrap_or_default(),
+                })
+            })
+        };
+        self.fns.jrapat_database = Some((folder, summary.clone()));
+        summary
+    }
+
+    /// Lot FNS-MODEM: the JRA-PAT accounts as their file holds them now (empty when it cannot
+    /// be read).
+    #[must_use]
+    pub fn jrapat_book(&self) -> Book {
+        Book::load(&self.paths.root.join(JRAPAT_BOOK)).unwrap_or_default()
+    }
+
+    /// Lot FNS-MODEM: writes the JRA-PAT accounts back (the tab's credit, reset, delete).
+    pub fn save_jrapat_book(&self, book: &Book) {
+        if let Err(error) = book.save(&self.paths.root.join(JRAPAT_BOOK)) {
+            (self.log)(&format!("JRA-PAT accounts: {error}"));
+        }
     }
 
     /// Starts, restarts or stops the built-in server when its settings changed.
@@ -173,7 +254,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         for request in modem.take_requests() {
             match request {
                 LineRequest::Dial(number) => {
-                    self.fns.client = Some(LinkClient::dial(&address, &number));
+                    self.fns.client = Some(LinkClient::dial_from(&address, &number, &own_number));
                     self.fns.call = CallState::Calling(number);
                 }
                 LineRequest::Answer => {

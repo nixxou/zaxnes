@@ -39,6 +39,16 @@ impl LinkClient {
         Self::start(address, Greeting::Dial(number.to_owned()))
     }
 
+    /// Calls `number` through the server at `address`, saying the caller's own number `from`
+    /// (an empty one is not said).
+    #[must_use]
+    pub fn dial_from(address: &str, number: &str, from: &str) -> Self {
+        if crate::link::normalize(from).is_empty() {
+            return Self::dial(address, number);
+        }
+        Self::start(address, Greeting::DialFrom(number.to_owned(), from.to_owned()))
+    }
+
     /// Waits for calls to `number` at the server at `address`.
     #[must_use]
     pub fn answer(address: &str, number: &str) -> Self {

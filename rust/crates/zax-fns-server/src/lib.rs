@@ -25,6 +25,6 @@ pub mod services;
 pub use services::smc;
 
 pub use client::{ClientEvent, LinkClient};
-pub use config::ServerConfig;
+pub use config::{JraPatConfig, ServerConfig};
 pub use link::{Greeting, Verdict, DEFAULT_PORT};
 pub use server::Server;

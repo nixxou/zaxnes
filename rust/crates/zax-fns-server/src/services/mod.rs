@@ -50,6 +50,13 @@ pub trait Service: Send + Sync {
 
     /// A new call.
     fn open(&self) -> Box<dyn Session>;
+
+    /// A new call from the caller's own number, when the caller said it (`ZFNS/1 DIAL n FROM
+    /// m`): services that keep accounts per line tell their callers apart with it.
+    fn open_for(&self, caller: Option<&str>) -> Box<dyn Session> {
+        let _ = caller;
+        self.open()
+    }
 }
 
 /// Every built-in service, by identifier; Super Mario Club with the configuration's own site
@@ -59,7 +66,10 @@ pub trait Service: Send + Sync {
 ///
 /// The configuration's site does not load.
 pub fn built_in(config: &crate::ServerConfig) -> Result<Vec<Box<dyn Service>>, String> {
-    let mut services: Vec<Box<dyn Service>> = vec![Box::new(echo::Echo), Box::new(jrapat::JraPat)];
+    let mut services: Vec<Box<dyn Service>> = vec![
+        Box::new(echo::Echo),
+        Box::new(jrapat::JraPat::new(&config.jrapat)),
+    ];
     let smc = match &config.smc_site {
         Some(folder) => smc::Smc::with_site(smc::Site::from_folder(folder)?),
         None => smc::Smc::new()?,

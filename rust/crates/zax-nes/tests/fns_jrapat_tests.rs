@@ -78,7 +78,8 @@ fn jra_pat_registers_and_fetches_the_guidelines() {
     );
     assert!(load.success, "{:?}", load.error);
 
-    let mut session = JraPat.open();
+    let centre = JraPat::default();
+    let mut session = centre.open();
     let mut dialed = Vec::new();
     let mut connect_at = None;
     let mut hang_ups = 0;
@@ -92,7 +93,7 @@ fn jra_pat_registers_and_fetches_the_guidelines() {
             match request {
                 LineRequest::Dial(number) => {
                     dialed.push(number);
-                    session = JraPat.open();
+                    session = centre.open();
                     connect_at = Some(frame + 30);
                 }
                 LineRequest::HangUp => hang_ups += 1,

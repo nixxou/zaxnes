@@ -385,6 +385,10 @@ setting_ids! {
     NetServerNumbers => "network.server.numbers",
     NetModemServer => "network.modem.server",
     NetModemNumber => "network.modem.number",
+    NetJrapatDatabase => "network.jrapat.database",
+    NetJrapatStart => "network.jrapat.start",
+    NetJrapatSpeed => "network.jrapat.speed",
+    NetJrapatBalance => "network.jrapat.balance",
     CheatsDatabase => "cheats.database",
 }
 

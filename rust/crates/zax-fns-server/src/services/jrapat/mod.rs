@@ -1,31 +1,134 @@
 //! JRA-PAT, the Japan Racing Association's betting service (1988-), rebuilt from the
-//! cartridge's own code (owner dump, rev 6). See `docs/progress/FNS-MODEM.md`.
+//! cartridge's own code (owner dump, rev 6). The protocol is in `docs/JRAPAT-PROTOCOL.md`;
+//! what the centres serve, in `docs/JRAPAT-DATA.md`.
 //!
-//! The cartridge dials its centre and sends at once (no "COM" wait). Each message is a digit
-//! string ([`codec`]); its first two digits are its type, the reply's type is checked by the
-//! cartridge (`$9805`), `99` and `98` being the centre's own errors (`$9A13`).
+//! The cartridge dials its centre and sends at once (no "COM" wait). The betting centre's
+//! messages are digit strings ([`codec`]), the information centre's are text frames ([`info`]);
+//! the first two digits of a message are its type.
 //!
-//! Known so far:
-//!
-//! | Request | Reply | What |
-//! |---------|-------|------|
-//! | `01` | `02` | The day's betting guidelines (bank 3 `$9580`) |
-//! | `11` | `12` | Subscriber registration (bank 3 `$9759`) |
-//! | `21` | `22` | Betting centre, 806-digit body (`$9319`) |
-//! | `31` | `32` | Betting centre, 867-digit body (`$944C`) |
-//! | `37` | `38` | Betting centre, 843-digit body (`$94E6`) |
-//!
-//! The information centre (its own frame, [`info`]) answers `x1` with `x5` (see
-//! [`INFO_REPLIES`]): `01` the meetings (開催案内), the others not identified yet.
+//! The centres answer from the player's race database ([`data`]) at a virtual date
+//! ([`clock`]), with one account per subscriber ([`accounts`]). The requests carry no
+//! subscriber number: a registration ties the caller's line (the number it gives, `ZFNS/1 DIAL n
+//! FROM m`) to the subscriber, and later calls from that line use that account.
 
+pub mod accounts;
+pub mod clock;
 pub mod codec;
+pub mod data;
 pub mod info;
+mod replies;
+pub mod text;
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use super::{Reply, Service, Session};
+use crate::JraPatConfig;
+use accounts::Book;
+use clock::{Clock, Moment};
 use codec::{FrameReader, Message};
+use data::{Date, RaceDb};
 
-/// The JRA-PAT centre.
-pub struct JraPat;
+/// The JRA-PAT centres.
+#[derive(Clone)]
+pub struct JraPat {
+    centre: Arc<Mutex<Centre>>,
+}
+
+/// What every call shares: the database, the clock, the accounts.
+pub(crate) struct Centre {
+    pub(crate) db: RaceDb,
+    pub(crate) clock: Clock,
+    /// The file of the accounts; `None`: they live in [`Centre::memory`] only.
+    book_path: Option<PathBuf>,
+    memory: Book,
+    /// The configured start, as the book keeps it to resume.
+    start: String,
+    /// The yen a new account opens with.
+    pub(crate) balance: u64,
+}
+
+impl Default for JraPat {
+    fn default() -> Self {
+        Self::new(&JraPatConfig::default())
+    }
+}
+
+impl JraPat {
+    /// The centres the configuration describes. A database that does not load leaves them
+    /// without races (said on standard error); a book that does not load starts empty.
+    #[must_use]
+    pub fn new(config: &JraPatConfig) -> Self {
+        let db = config
+            .database
+            .as_deref()
+            .map_or_else(RaceDb::default, |folder| {
+                RaceDb::load(folder).unwrap_or_else(|error| {
+                    eprintln!("jrapat: {error}");
+                    RaceDb::default()
+                })
+            });
+        let book = config
+            .book
+            .as_deref()
+            .map(|path| Book::load(path).unwrap_or_default())
+            .unwrap_or_default();
+        let start = Moment::parse(&config.start)
+            .or_else(|| {
+                db.days().first().map(|&date| Moment {
+                    date,
+                    minute: 9 * 60,
+                })
+            })
+            .unwrap_or_else(japan_now);
+        let start_text = start.to_string();
+        // The same start as last time: go on from the virtual time reached.
+        let from = if book.start == start_text {
+            Moment::parse(&book.now)
+                .filter(|now| *now > start)
+                .unwrap_or(start)
+        } else {
+            start
+        };
+        let centre = Centre {
+            db,
+            clock: Clock::new(from, f64::from(config.speed.max(1))),
+            book_path: config.book.clone(),
+            memory: Book::default(),
+            start: start_text,
+            balance: config.balance,
+        };
+        Self {
+            centre: Arc::new(Mutex::new(centre)),
+        }
+    }
+}
+
+impl Centre {
+    /// Runs `change` on the accounts, as their file holds them now, and writes them back with
+    /// the clock's time.
+    fn with_book<T>(&mut self, change: impl FnOnce(&mut Self, &mut Book) -> T) -> T {
+        let mut book = match &self.book_path {
+            Some(path) => Book::load(path).unwrap_or_else(|error| {
+                eprintln!("jrapat: {error}");
+                Book::default()
+            }),
+            None => std::mem::take(&mut self.memory),
+        };
+        let out = change(self, &mut book);
+        book.start.clone_from(&self.start);
+        book.now = self.clock.now().to_string();
+        match &self.book_path {
+            Some(path) => {
+                if let Err(error) = book.save(path) {
+                    eprintln!("jrapat: {error}");
+                }
+            }
+            None => self.memory = book,
+        }
+        out
+    }
+}
 
 impl Service for JraPat {
     fn id(&self) -> &'static str {
@@ -33,14 +136,24 @@ impl Service for JraPat {
     }
 
     fn open(&self) -> Box<dyn Session> {
-        Box::new(JraPatSession::default())
+        self.open_for(None)
+    }
+
+    fn open_for(&self, caller: Option<&str>) -> Box<dyn Session> {
+        Box::new(JraPatSession {
+            frame: Vec::new(),
+            centre: Arc::clone(&self.centre),
+            line: caller.unwrap_or_default().to_owned(),
+        })
     }
 }
 
-#[derive(Default)]
 struct JraPatSession {
     /// The frame being gathered, from its `$02` to its `$0D`.
     frame: Vec<u8>,
+    centre: Arc<Mutex<Centre>>,
+    /// The caller's own number (empty when it did not say).
+    line: String,
 }
 
 impl Session for JraPatSession {
@@ -59,7 +172,8 @@ impl Session for JraPatSession {
             self.frame.push(byte);
             if byte == codec::CR {
                 let frame = std::mem::take(&mut self.frame);
-                replies.extend(answer_frame(&frame).map(Reply::now));
+                let mut centre = self.centre.lock().unwrap_or_else(PoisonError::into_inner);
+                replies.extend(answer_frame(&mut centre, &self.line, &frame).map(Reply::now));
             }
         }
         replies
@@ -68,152 +182,100 @@ impl Session for JraPatSession {
 
 /// The reply to a whole frame. The information centre's frames carry a `$03`, which the betting
 /// centre's never do (its table has no `$03`).
-fn answer_frame(frame: &[u8]) -> Option<Vec<u8>> {
+fn answer_frame(centre: &mut Centre, line: &str, frame: &[u8]) -> Option<Vec<u8>> {
     if frame.contains(&info::ETX) {
-        return info::message(frame)
-            .and_then(answer_info)
-            .map(|reply| info::frame(&reply));
+        let request = info::message(frame)?;
+        if std::env::var_os("JRAPAT_LOG").is_some() {
+            eprintln!("jrapat info request {request:02X?}");
+        }
+        let mut reply = centre.with_book(|centre, book| {
+            replies::settle(centre, book);
+            replies::information(centre, request)
+        })?;
+        probe_info(&mut reply);
+        return Some(info::frame(&reply));
     }
     // The cartridge sends again when it hears nothing: a garbled frame gets no answer.
     match FrameReader::default().push(frame).pop()? {
-        Message::Digits(digits) => answer(&digits).map(|reply| codec::frame(&reply)),
+        Message::Digits(digits) => {
+            if std::env::var_os("JRAPAT_LOG").is_some() {
+                eprintln!("jrapat betting request {digits}");
+            }
+            let mut reply = centre.with_book(|centre, book| {
+                replies::settle(centre, book);
+                replies::betting(centre, book, line, &digits)
+            })?;
+            probe_betting(&mut reply);
+            Some(codec::frame(&reply))
+        }
         Message::Garbled => None,
     }
 }
 
-/// The information centre's reply types and body lengths (bank 3: the type is checked by
-/// `$A8C3`, the body copied by `$A41D` with these lengths). The request is `x1`..., the reply
-/// `x5`; `22`, `32`, `33`, `34` are answered `26`, `36`, `37`, `38`.
-const INFO_REPLIES: [(&[u8; 2], &[u8; 2], usize); 12] = [
-    (b"01", b"05", 231),
-    (b"11", b"15", 1117),
-    (b"21", b"25", 711),
-    (b"22", b"26", 1063),
-    (b"31", b"35", 556),
-    (b"32", b"36", 797),
-    (b"33", b"37", 556),
-    (b"34", b"38", 666),
-    (b"41", b"45", 547),
-    (b"51", b"55", 0),
-    (b"61", b"65", 1066),
-    (b"71", b"75", 239),
-];
-
-/// The information centre's reply to one request: its type, the header (result code `0000`),
-/// a body of the cartridge's length. The bodies' fields are being mapped.
-fn answer_info(request: &[u8]) -> Option<Vec<u8>> {
-    let kind = request.get(..2)?;
-    let &(_, reply_kind, body) = INFO_REPLIES
-        .iter()
-        .find(|(asked, _, _)| &asked[..] == kind)?;
-    let mut reply = reply_kind.to_vec();
-    reply.extend_from_slice(&[b'0'; 36]);
-    reply.extend(std::iter::repeat_n(b'0', body));
-    if reply_kind == b"05" {
-        // The meetings (開催案内): the time they are given at, `hhmm`. Then 16 digits not
-        // known, and six 35-digit course records (today's three, the day before's three): 4
-        // digits shown at the top, the meeting (回), the day (日), ..., the weather at 22 (1
-        // sunny, 2 cloudy, 3 rain), three 4-digit values at 23, 27, 31 (weather, turf, dirt rows).
-        let now = japan_time_now();
-        reply[38..42].copy_from_slice(&now.as_bytes()[6..10]);
-    }
-    Some(reply)
-}
-
-/// The reply to one request, `None` for a request not known yet.
-fn answer(request: &str) -> Option<String> {
-    match request.get(..2)? {
-        "01" => Some(guidelines(request)),
-        "11" => Some(registration(request)),
-        // Body lengths from the cartridge's copy tables (`$93A1`, `$946F`, `$9509`).
-        "21" => Some(plain("22", 806)),
-        "31" => Some(plain("32", 867)),
-        "37" => Some(plain("38", 843)),
-        _ => None,
+/// `JRAPAT_PROBE="type@offset:digits;..."`: digits written over a betting reply's body, to map
+/// its fields on screen.
+fn probe_betting(reply: &mut String) {
+    let Ok(probe) = std::env::var("JRAPAT_PROBE") else {
+        return;
+    };
+    for part in probe.split(';') {
+        let (kind, part) = part.split_once('@').unwrap_or(("", part));
+        if !kind.is_empty() && !reply.starts_with(kind) {
+            continue;
+        }
+        if let Some((at, digits)) = part.split_once(':') {
+            let Ok(at) = at.parse::<usize>() else {
+                continue;
+            };
+            if reply.len() >= 38 + at + digits.len() {
+                reply.replace_range(38 + at..38 + at + digits.len(), digits);
+            }
+        }
     }
 }
 
-/// A reply of the given type: the header (result code `0000`) and a zero body of the cartridge's
-/// length, its fields not mapped yet.
-fn plain(kind: &str, body: usize) -> String {
-    let mut reply = String::from(kind);
-    reply.push_str(&"0".repeat(36 + body));
-    reply
+/// `JRAPAT_INFO_PROBE="offset:text"` and `JRAPAT_INFO_HEX="offset:hex;..."`: bytes written over
+/// an information reply's body, to map its fields on screen.
+fn probe_info(reply: &mut [u8]) {
+    let mut put = |at: usize, bytes: &[u8]| {
+        if let Some(target) = reply.get_mut(38 + at..38 + at + bytes.len()) {
+            target.copy_from_slice(bytes);
+        }
+    };
+    if let Ok(probe) = std::env::var("JRAPAT_INFO_PROBE") {
+        if let Some((at, text)) = probe.split_once(':') {
+            if let Ok(at) = at.parse() {
+                put(at, text.as_bytes());
+            }
+        }
+    }
+    if let Ok(probe) = std::env::var("JRAPAT_INFO_HEX") {
+        for part in probe.split(';') {
+            let Some((at, hex)) = part.split_once(':') else {
+                continue;
+            };
+            let bytes: Option<Vec<u8>> = hex
+                .as_bytes()
+                .chunks(2)
+                .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok())
+                .collect();
+            if let (Ok(at), Some(bytes)) = (at.parse(), bytes) {
+                put(at, &bytes);
+            }
+        }
+    }
 }
 
-/// The day's betting guidelines (投票要項).
-///
-/// The request: `01` and 20 zeros.
-///
-/// The reply (bank 3 `$9580`): `02`, the header, 114 digits (`$6B0C`), 580 digits kept in one
-/// of three slots (`$6B7E`, `$6DC3`, `$7008`) chosen by the 115th body digit (`1`-`3`).
-///
-/// Of the 114 digits: the time they are valid from, `yymmddhhmm` (shown "'yy年mm月dd日
-/// hh:mm現在"), then four 15-digit records (the same check as the registration's, `$9B1C`).
-/// The rest is not known yet.
-fn guidelines(_request: &str) -> String {
-    let mut reply = String::from("02");
-    reply.push_str(&"0".repeat(36));
-    let mut body = "0".repeat(114 + 580);
-    body.replace_range(0..10, &japan_time_now());
-    body.replace_range(11..12, "1");
-    body.replace_range(41..42, "1");
-    body.replace_range(114..115, "1");
-    reply.push_str(&body);
-    reply
-}
-
-/// The current time in Japan (UTC+9), `yymmddhhmm`.
-fn japan_time_now() -> String {
+/// The time in Japan now (UTC+9), the clock's start when nothing else gives one.
+fn japan_now() -> Moment {
     let seconds = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since| since.as_secs())
         + 9 * 3600;
-    let (year, month, day) = civil_from_days(seconds / 86_400);
-    let minutes = seconds % 86_400 / 60;
-    format!(
-        "{:02}{month:02}{day:02}{:02}{:02}",
-        year % 100,
-        minutes / 60,
-        minutes % 60
-    )
-}
-
-/// Year, month and day of a day count since 1970-01-01 (Howard Hinnant's algorithm).
-fn civil_from_days(days: u64) -> (u64, u64, u64) {
-    let z = days + 719_468;
-    let era = z / 146_097;
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let day = doy - (153 * mp + 2) / 5 + 1;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = yoe + era * 400 + u64::from(month <= 2);
-    (year, month, day)
-}
-
-/// Subscriber registration.
-///
-/// The request: `11`, `20`, `2013`, 14 zeros, the subscriber number (8 digits), the password
-/// on 8 digits, `08`, the date the player typed (`yyyymmdd`), `00000`.
-///
-/// The reply (102 digits, bank 3 `$9776`): `12`, a 36-digit header the cartridge keeps
-/// (`$7261`) whose first four digits are the result code (`$A6DD` through `$60AA`: `0000` is
-/// success, other codes are looked up in a table of the centre's messages), four 15-digit
-/// records, four digits it sums into a check (`$978C`). Records 1 and
-/// 2 may not both start `00`, nor records 3 and 4 (`$9AAC`): the meaning of the records is not
-/// known yet, the first and the third are given `01`.
-fn registration(_request: &str) -> String {
-    let mut reply = String::from("12");
-    reply.push_str(&"0".repeat(36));
-    for record in 0..4 {
-        let lead = if record % 2 == 0 { "01" } else { "00" };
-        reply.push_str(lead);
-        reply.push_str(&"0".repeat(13));
+    Moment {
+        date: Date::from_days(i64::try_from(seconds / 86_400).unwrap_or(0)),
+        minute: u16::try_from(seconds % 86_400 / 60).unwrap_or(0),
     }
-    reply.push_str("0000");
-    reply
 }
 
 #[cfg(test)]
@@ -221,32 +283,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn registration_is_accepted_shape() {
-        let reply = answer("11202013000000000000001234567800001234081970010100000").unwrap();
-        assert_eq!(reply.len(), 102);
-        assert!(reply.starts_with("12"));
-        assert_eq!(&reply[38..40], "01");
-        assert_eq!(&reply[68..70], "01");
-    }
-
-    #[test]
-    fn days_become_dates() {
-        assert_eq!(civil_from_days(0), (1970, 1, 1));
-        assert_eq!(civil_from_days(10_957), (2000, 1, 1));
-        assert_eq!(civil_from_days(20_800), (2026, 12, 13));
-    }
-
-    #[test]
-    fn guidelines_have_their_shape() {
-        let reply = answer("0100000000000000000000").unwrap();
-        assert_eq!(reply.len(), 38 + 114 + 580);
-        assert!(reply.starts_with("020000"));
-        assert_eq!(&reply[152..153], "1");
-    }
-
-    #[test]
     fn a_session_answers_a_frame() {
-        let mut session = JraPat.open();
+        let mut session = JraPat::default().open();
         assert_eq!(session.connected(), Vec::new());
         let request = codec::frame("11202013000000000000001234567800001234081970010100000");
         let (first, rest) = request.split_at(10);

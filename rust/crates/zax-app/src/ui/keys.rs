@@ -562,6 +562,44 @@ pub const NET_MODEM_CALLING: &str = "network.modem.calling";
 pub const NET_MODEM_WAITING: &str = "network.modem.waiting";
 /// Lot FNS-MODEM: the Network tab.
 pub const NET_MODEM_CONNECTED: &str = "network.modem.connected";
+/// Lot FNS-MODEM: the JRA-PAT tab.
+pub const TAB_JRAPAT: &str = "options.tab.jrapat";
+/// Lot FNS-MODEM: the JRA-PAT tab.
+pub const JP_INTRO: &str = "jrapat.intro";
+/// Lot FNS-MODEM: the JRA-PAT tab.
+pub const JP_DATABASE: &str = "jrapat.database";
+/// Lot FNS-MODEM: the JRA-PAT tab.
+pub const JP_DATABASE_NONE: &str = "jrapat.database.none";
+/// Lot FNS-MODEM: the JRA-PAT tab.
+pub const JP_DATABASE_LOADED: &str = "jrapat.database.loaded";
+/// Lot FNS-MODEM: the JRA-PAT tab.
+pub const JP_DATABASE_ERROR: &str = "jrapat.database.error";
+/// Lot FNS-MODEM: the JRA-PAT tab.
+pub const JP_START: &str = "jrapat.start";
+/// Lot FNS-MODEM: the JRA-PAT tab.
+pub const JP_START_HINT: &str = "jrapat.start.hint";
+/// Lot FNS-MODEM: the JRA-PAT tab.
+pub const JP_SPEED: &str = "jrapat.speed";
+/// Lot FNS-MODEM: the JRA-PAT tab.
+pub const JP_BALANCE: &str = "jrapat.balance";
+/// Lot FNS-MODEM: the JRA-PAT tab.
+pub const JP_NOW: &str = "jrapat.now";
+/// Lot FNS-MODEM: the JRA-PAT tab.
+pub const JP_ACCOUNTS: &str = "jrapat.accounts";
+/// Lot FNS-MODEM: the JRA-PAT tab.
+pub const JP_ACCOUNTS_HINT: &str = "jrapat.accounts.hint";
+/// Lot FNS-MODEM: the JRA-PAT tab.
+pub const JP_ACCOUNTS_NONE: &str = "jrapat.accounts.none";
+/// Lot FNS-MODEM: the JRA-PAT tab.
+pub const JP_ACCOUNT_ROW: &str = "jrapat.account.row";
+/// Lot FNS-MODEM: the JRA-PAT tab.
+pub const JP_CREDIT: &str = "jrapat.account.credit";
+/// Lot FNS-MODEM: the JRA-PAT tab.
+pub const JP_RESET: &str = "jrapat.account.reset";
+/// Lot FNS-MODEM: the JRA-PAT tab.
+pub const JP_DELETE: &str = "jrapat.account.delete";
+/// Lot FNS-MODEM: the JRA-PAT tab.
+pub const JP_RESTART: &str = "jrapat.restart";
 // ----------------------------------------------------------- RetroAchievements (Rust-only)
 /// Tab of the options window: RetroAchievements.
 pub const TAB_ACHIEVEMENTS: &str = "options.tab.achievements";
@@ -1071,6 +1109,25 @@ pub const PUBLISHED: &[&str] = &[
     HANDHELD_HINT_HACKS,
     TAB_NETWORK,
     NET_KEYPAD_HINT,
+    TAB_JRAPAT,
+    JP_INTRO,
+    JP_DATABASE,
+    JP_DATABASE_NONE,
+    JP_DATABASE_LOADED,
+    JP_DATABASE_ERROR,
+    JP_START,
+    JP_START_HINT,
+    JP_SPEED,
+    JP_BALANCE,
+    JP_NOW,
+    JP_ACCOUNTS,
+    JP_ACCOUNTS_HINT,
+    JP_ACCOUNTS_NONE,
+    JP_ACCOUNT_ROW,
+    JP_CREDIT,
+    JP_RESET,
+    JP_DELETE,
+    JP_RESTART,
     NET_INTRO,
     NET_SERVER_HEADING,
     NET_SERVER_LISTEN,

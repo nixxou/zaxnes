@@ -55,6 +55,9 @@ pub enum OptionsTab {
     Achievements,
     /// Lot FNS-MODEM (Rust-only): the Famicom Network System's server and modem.
     Network,
+    /// Lot FNS-MODEM (Rust-only): the emulated JRA-PAT centres of the server: the race
+    /// database, the virtual date, the subscribers' accounts.
+    JraPat,
 }
 
 /// A group of rows inside a tab.
@@ -434,7 +437,7 @@ const NETWORK: &[LayoutEntry] = &[
 /// The nine tabs are a divergence from the six of SPEC-10 REQ-UI-202, decided by the owner and
 /// recorded in `docs/OPTIONS-LAYOUT.md`.
 // Q-107
-pub const LAYOUT: [(OptionsTab, &[LayoutEntry]); 10] = [
+pub const LAYOUT: [(OptionsTab, &[LayoutEntry]); 11] = [
     (OptionsTab::Display, DISPLAY),
     (OptionsTab::NesPicture, NES_PICTURE),
     (OptionsTab::Render3d, RENDER_3D),
@@ -451,6 +454,7 @@ pub const LAYOUT: [(OptionsTab, &[LayoutEntry]); 10] = [
     (OptionsTab::Interface, INTERFACE),
     (OptionsTab::Achievements, ACHIEVEMENTS),
     (OptionsTab::Network, NETWORK),
+    (OptionsTab::JraPat, &[]),
 ];
 
 /// One setting of a tab, with the bounds of its widget.
@@ -495,7 +499,7 @@ pub enum TabEntry {
 /// The settings the window leaves out although they are user settings: the last browsed folder
 /// and the window rectangle are state, and the menu music no longer exists (AMD-024
 /// REQ-PUB-005).
-pub const EXCLUDED: [SettingId; 38] = [
+pub const EXCLUDED: [SettingId; 42] = [
     SettingId::UiLastBrowseDir,
     // Lot HD-PACK: the HD pack in 3D is not drawn yet; its row comes with it.
     SettingId::VideoHdPack3d,
@@ -527,6 +531,11 @@ pub const EXCLUDED: [SettingId; 38] = [
     SettingId::NetServerNumbers,
     SettingId::NetModemServer,
     SettingId::NetModemNumber,
+    // Lot FNS-MODEM: the JRA-PAT tab's texts, in its own panel.
+    SettingId::NetJrapatDatabase,
+    SettingId::NetJrapatStart,
+    SettingId::NetJrapatSpeed,
+    SettingId::NetJrapatBalance,
     // Rust-only (owner request): a handheld option, in its own options screen only.
     SettingId::VideoHalfRate3d,
     // Rust-only (owner request): the touch pad of Android, in the console's options only.
@@ -964,7 +973,7 @@ pub const INCLUDED_PROFILE: [SettingId; 1] = [SettingId::EmuTvMode];
 pub const SILENT: [SettingId; 2] = [SettingId::EmuGameSpeed, SettingId::CameraFov];
 
 /// The tabs, in order.
-pub const TABS: [OptionsTab; 10] = [
+pub const TABS: [OptionsTab; 11] = [
     OptionsTab::Display,
     OptionsTab::NesPicture,
     OptionsTab::Render3d,
@@ -975,6 +984,7 @@ pub const TABS: [OptionsTab; 10] = [
     OptionsTab::Interface,
     OptionsTab::Achievements,
     OptionsTab::Network,
+    OptionsTab::JraPat,
 ];
 
 /// The title of `tab`, in the language in force.
@@ -991,6 +1001,7 @@ pub fn title_of(tab: OptionsTab) -> String {
         OptionsTab::Interface => keys::TAB_INTERFACE,
         OptionsTab::Achievements => keys::TAB_ACHIEVEMENTS,
         OptionsTab::Network => keys::TAB_NETWORK,
+        OptionsTab::JraPat => keys::TAB_JRAPAT,
     })
 }
 

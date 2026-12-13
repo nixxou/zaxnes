@@ -1,0 +1,694 @@
+//! The centres' replies, built from the race database at the clock's virtual time and from the
+//! caller's account. Offsets count from 0 after the 38-digit header, as in
+//! `docs/JRAPAT-PROTOCOL.md`; fields not mapped yet stay zero.
+
+use std::fmt::Write as _;
+
+use super::accounts::{Account, Bet, Book};
+use super::clock::Moment;
+use super::data::{BetType, Date, Meeting, Race, Runner};
+use super::text;
+use super::Centre;
+
+/// A race stops selling this many minutes before its post time.
+const CLOSING: u16 = 2;
+/// Its results and payouts are known this many minutes after its post time.
+const RESULTS: u16 = 15;
+
+/// The subscriber the caller's line stands for, opened if need be.
+fn account<'a>(centre: &Centre, book: &'a mut Book, line: &str) -> &'a mut Account {
+    let number = book.lines.get(line).cloned().unwrap_or_else(|| {
+        format!(
+            "{:0>8}",
+            text::halfwidth(line)
+                .chars()
+                .filter(char::is_ascii_digit)
+                .collect::<String>()
+        )
+    });
+    book.lines.insert(line.to_owned(), number.clone());
+    book.accounts
+        .entry(number)
+        .or_insert_with(|| Account::new("", "", centre.balance))
+}
+
+/// Settles every bet whose race's results are known: the payout of each winning bet goes to
+/// the account.
+pub(super) fn settle(centre: &Centre, book: &mut Book) {
+    let now = centre.clock.now();
+    for account in book.accounts.values_mut() {
+        let mut won = 0;
+        for bet in account.bets.iter_mut().filter(|b| b.paid.is_none()) {
+            let Some(date) = Date::parse(&bet.date) else {
+                continue;
+            };
+            let Some(race) = centre
+                .db
+                .races_at(date, bet.course)
+                .into_iter()
+                .find(|r| r.number == bet.race)
+            else {
+                continue;
+            };
+            if (Moment {
+                date,
+                minute: race.post + RESULTS,
+            }) > now
+            {
+                continue;
+            }
+            let payouts = centre.db.payouts_of(date, bet.course, bet.race);
+            // Bets and payouts both keep the smaller horse or bracket first.
+            let paid = payouts
+                .iter()
+                .find(|p| {
+                    p.kind.digit() == bet.kind && (p.first, p.second) == (bet.first, bet.second)
+                })
+                .map_or(0, |p| u64::from(p.yen) * bet.yen / 100);
+            bet.paid = Some(paid);
+            won += paid;
+        }
+        account.balance += won;
+    }
+}
+
+// ------------------------------------------------------------------------------ betting centre
+
+/// The betting centre's reply to a request, `None` for a request not known.
+pub(super) fn betting(
+    centre: &Centre,
+    book: &mut Book,
+    line: &str,
+    request: &str,
+) -> Option<String> {
+    match request.get(..2)? {
+        "11" => Some(registration(centre, book, line, request)),
+        "01" => Some(guidelines(centre, account(centre, book, line))),
+        "21" => Some(bets(centre, account(centre, book, line), request)),
+        "31" => Some(latest_bet(centre, account(centre, book, line), request)),
+        "37" => Some(receipts(centre, account(centre, book, line), request)),
+        _ => None,
+    }
+}
+
+/// A reply: its type, the result code, 32 header digits, the body.
+fn reply(kind: &str, code: &str, body: &str) -> String {
+    format!("{kind}{code}{}{body}", "0".repeat(32))
+}
+
+/// `body` grown to `len` digits with zeros.
+fn sized(mut body: String, len: usize) -> String {
+    body.truncate(len);
+    body.push_str(&"0".repeat(len - body.len()));
+    body
+}
+
+fn put(body: &mut String, at: usize, digits: &str) {
+    body.replace_range(at..at + digits.len(), digits);
+}
+
+fn number(value: u64, width: usize) -> String {
+    String::from_utf8(text::digits(value, width)).unwrap_or_default()
+}
+
+/// Subscriber registration: `11`, `20`, `2013`, 14 zeros, the subscriber number (8), the
+/// password on 8, `08`, the birth date `yyyymmdd`, `00000`. It opens the account (or sets its
+/// password again) and ties the caller's line to it.
+///
+/// The reply's body: four 15-digit records (1 and 2 may not both start `00`, nor 3 and 4,
+/// `$9AAC`), four check digits. What the records hold is not known; `01` and zeros pass.
+fn registration(centre: &Centre, book: &mut Book, line: &str, request: &str) -> String {
+    let subscriber = request.get(22..30).unwrap_or("00000000").to_owned();
+    let password = request
+        .get(30..38)
+        .unwrap_or_default()
+        .trim_start_matches('0')
+        .to_owned();
+    let birth = request.get(40..48).unwrap_or_default().to_owned();
+    let account = book
+        .accounts
+        .entry(subscriber.clone())
+        .or_insert_with(|| Account::new(&password, &birth, centre.balance));
+    account.password = password;
+    account.birth = birth;
+    book.lines.insert(line.to_owned(), subscriber);
+    let records = format!("01{0}00{0}01{0}00{0}0000", "0".repeat(13));
+    reply("12", "0000", &records)
+}
+
+/// The day's betting guidelines (投票要項), `02`: 114 digits, then one 580-digit course slot.
+///
+/// 0-9 the time `yymmddhhmm`; 10-69 four 15-digit records (two flag digits, 13 digits):
+/// bank balance, bought today, paid back today, bet limit left.
+///
+/// The slot: 0 its number (1-3), 1-2 course, 3-4 year, 5 meeting, 6 day, 7-30 the bet types on
+/// sale per race (two digits: 1 win, 2 place, 4 bracket, 8 quinella), then one 38-digit record
+/// per race: 0-17 the horses on sale (`7`), 22-29 the brackets on sale (`7`).
+fn guidelines(centre: &Centre, account: &Account) -> String {
+    let now = centre.clock.now();
+    let today = now.date.to_string();
+    let mut body = sized(now.stamp(), 114 + 580);
+    let staked = account.staked_on(&today);
+    for (k, value) in [
+        account.balance,
+        staked,
+        account.paid_on(&today),
+        account.limit.saturating_sub(staked),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        put(&mut body, 10 + 15 * k, &format!("01{}", number(value, 13)));
+    }
+    if let Some(meeting) = centre.db.meetings_on(now.date).first() {
+        put(&mut body, 114, &slot(centre, meeting, now));
+    } else {
+        put(&mut body, 114, "1");
+    }
+    reply("02", "0000", &body)
+}
+
+/// One course's slot of the guidelines (487 digits; the 93 after it, advance sales, stay 0).
+fn slot(centre: &Centre, meeting: &Meeting, now: Moment) -> String {
+    let mut slot = format!(
+        "1{:02}{:02}{}{}",
+        meeting.course,
+        meeting.date.year % 100,
+        meeting.kai % 10,
+        meeting.day % 10
+    );
+    let races = centre.db.races_at(meeting.date, meeting.course);
+    let mut records = String::new();
+    for number in 1..=12u8 {
+        let race = races.iter().find(|r| r.number == number);
+        let open = race.filter(|r| on_sale(r, now));
+        let types = open.map_or(0, |r| r.bet_types);
+        let _ = write!(slot, "{types:02}");
+        let mut record = "0".repeat(38);
+        if let Some(race) = open {
+            for runner in centre.db.runners_of(race.date, race.course, race.number) {
+                if runner.scratched {
+                    continue;
+                }
+                if (1..=18).contains(&runner.horse) {
+                    put(&mut record, usize::from(runner.horse) - 1, "7");
+                }
+                if (1..=8).contains(&runner.bracket) {
+                    put(&mut record, 21 + usize::from(runner.bracket), "7");
+                }
+            }
+        }
+        records.push_str(&record);
+    }
+    slot.push_str(&records);
+    slot
+}
+
+/// Whether a race still sells at `now`: its day, before its closing.
+fn on_sale(race: &Race, now: Moment) -> bool {
+    race.date == now.date && now.minute + CLOSING < race.post
+}
+
+/// One bet of a `21` request: index (3), course (2), race (2), type (1), horses (4: the
+/// horse, or the two of a quinella), amount in hundreds of yen (4).
+struct Wanted {
+    course: u8,
+    race: u8,
+    kind: u8,
+    first: u8,
+    second: u8,
+    yen: u64,
+}
+
+fn wanted(digits: &str) -> Option<Wanted> {
+    let field = |from: usize, to: usize| digits.get(from..to)?.parse::<u64>().ok();
+    let horses = field(8, 12)?;
+    // A single horse sits in the last two digits (`0003`), a pair in both (`0307`).
+    let (high, low) = (
+        u8::try_from(horses / 100).ok()?,
+        u8::try_from(horses % 100).ok()?,
+    );
+    let (first, second) = if high == 0 { (low, 0) } else { (high, low) };
+    Some(Wanted {
+        course: u8::try_from(field(3, 5)?).ok()?,
+        race: u8::try_from(field(5, 7)?).ok()?,
+        kind: u8::try_from(field(7, 8)?).ok()?,
+        first,
+        second,
+        yen: field(12, 16)? * 100,
+    })
+}
+
+/// Bets (`21`): 24 digits, the count, then 16 digits per bet. Accepted when every race still
+/// sells, every horse runs, and the account can pay. The reply's body: 6-11 the bet limit
+/// left and 34-39 the yen bought (hundreds), 12-15 the receipt number, 16-19 the time, 32-33
+/// the count (the cartridge checks it).
+fn bets(centre: &Centre, account: &mut Account, request: &str) -> String {
+    let now = centre.clock.now();
+    let count = request
+        .get(26..27)
+        .and_then(|c| c.parse::<usize>().ok())
+        .unwrap_or(0);
+    let wanted: Vec<Wanted> = (0..count)
+        .filter_map(|k| request.get(27 + 16 * k..43 + 16 * k).and_then(wanted))
+        .collect();
+    let total: u64 = wanted.iter().map(|w| w.yen).sum();
+    let today = now.date.to_string();
+    let valid = wanted.len() == count
+        && count > 0
+        && wanted.iter().all(|w| sells(centre, now, w))
+        && total <= account.balance
+        && account.staked_on(&today) + total <= account.limit;
+    if !valid {
+        return reply("22", REFUSED, &"0".repeat(806));
+    }
+    let receipt = account.next_receipt();
+    account.balance -= total;
+    for w in &wanted {
+        let (first, second) = if w.second == 0 {
+            (w.first, 0)
+        } else {
+            (w.first.min(w.second), w.first.max(w.second))
+        };
+        account.bets.push(Bet {
+            receipt,
+            bought: now.to_string(),
+            date: today.clone(),
+            course: w.course,
+            race: w.race,
+            kind: w.kind,
+            first,
+            second,
+            yen: w.yen,
+            paid: None,
+        });
+    }
+    let mut body = "0".repeat(806);
+    let left = account.limit.saturating_sub(account.staked_on(&today));
+    put(&mut body, 6, &number(left / 100, 6));
+    put(&mut body, 12, &number(u64::from(receipt), 4));
+    put(&mut body, 16, &now.hhmm());
+    put(&mut body, 32, &number(count as u64, 2));
+    put(&mut body, 34, &number(total / 100, 6));
+    reply("22", "0000", &body)
+}
+
+/// The result code of a refused bet. Not mapped yet: any code other than `0000` makes the
+/// cartridge show a centre message instead of the receipt.
+const REFUSED: &str = "0001";
+
+/// Whether a wanted bet is on a race that sells, on runners that run.
+fn sells(centre: &Centre, now: Moment, w: &Wanted) -> bool {
+    let Some(race) = centre
+        .db
+        .races_at(now.date, w.course)
+        .into_iter()
+        .find(|r| r.number == w.race)
+    else {
+        return false;
+    };
+    let Some(kind) = BetType::from_digit(w.kind) else {
+        return false;
+    };
+    if !on_sale(race, now) || race.bet_types & (1 << (w.kind - 1)) == 0 {
+        return false;
+    }
+    let runners = centre.db.runners_of(now.date, w.course, w.race);
+    let runs =
+        |pick: fn(&Runner) -> u8, n: u8| runners.iter().any(|r| !r.scratched && pick(r) == n);
+    match kind {
+        BetType::Win | BetType::Place => runs(|r| r.horse, w.first) && w.second == 0,
+        BetType::Quinella => {
+            runs(|r| r.horse, w.first) && runs(|r| r.horse, w.second) && w.first != w.second
+        }
+        BetType::Bracket => runs(|r| r.bracket, w.first) && runs(|r| r.bracket, w.second),
+    }
+}
+
+/// An inquiry (`31`): the bets of one receipt (the request ends with the receipt number, `0000`
+/// for the latest). The reply's body: 49-52 receipt, 53-56 time, 57-64 the yen bought, 65-66
+/// the count, from 67 the bets in the request's layout, the first digit of the index `7` for a
+/// winning bet.
+fn latest_bet(_centre: &Centre, account: &Account, request: &str) -> String {
+    let asked = request
+        .get(request.len().saturating_sub(4)..)
+        .and_then(|r| r.parse::<u16>().ok())
+        .unwrap_or(0);
+    let receipt = if asked == 0 { account.receipt } else { asked };
+    let lines: Vec<&Bet> = account
+        .bets
+        .iter()
+        .filter(|b| b.receipt == receipt)
+        .collect();
+    let mut body = "0".repeat(867);
+    if let Some(first) = lines.first() {
+        put(&mut body, 49, &number(u64::from(receipt), 4));
+        let time: String = first
+            .bought
+            .chars()
+            .filter(char::is_ascii_digit)
+            .skip(8)
+            .collect();
+        put(&mut body, 53, &format!("{time:0<4}")[..4]);
+        put(
+            &mut body,
+            57,
+            &number(lines.iter().map(|b| b.yen).sum::<u64>() / 100, 8),
+        );
+        put(&mut body, 65, &number(lines.len() as u64, 2));
+        for (k, bet) in lines.iter().take(50).enumerate() {
+            let status = if bet.paid.is_some_and(|p| p > 0) {
+                7
+            } else {
+                0
+            };
+            let horses = if bet.second == 0 {
+                u64::from(bet.first)
+            } else {
+                u64::from(bet.first) * 100 + u64::from(bet.second)
+            };
+            let line = format!(
+                "{status}{:02}{:02}{:02}{}{}{}",
+                k + 1,
+                bet.course,
+                bet.race,
+                bet.kind,
+                number(horses, 4),
+                number(bet.yen / 100, 4)
+            );
+            put(&mut body, 67 + 16 * k, &line);
+        }
+    }
+    reply("32", "0000", &body)
+}
+
+/// Receipts (`37`, `...01` today's, `...02` the day before's). The reply's body: 0-3 the time,
+/// 49-50 the count, from 51 the receipt numbers.
+fn receipts(centre: &Centre, account: &Account, request: &str) -> String {
+    let now = centre.clock.now();
+    let day = if request.ends_with("02") {
+        Date::from_days(now.date.days() - 1)
+    } else {
+        now.date
+    }
+    .to_string();
+    let mut numbers: Vec<u16> = account
+        .bets
+        .iter()
+        .filter(|b| b.date == day)
+        .map(|b| b.receipt)
+        .collect();
+    numbers.dedup();
+    let mut body = "0".repeat(843);
+    put(&mut body, 0, &now.hhmm());
+    put(&mut body, 49, &number(numbers.len().min(99) as u64, 2));
+    for (k, receipt) in numbers.iter().take(198).enumerate() {
+        put(&mut body, 51 + 4 * k, &number(u64::from(*receipt), 4));
+    }
+    reply("38", "0000", &body)
+}
+
+// -------------------------------------------------------------------------- information centre
+
+/// The information centre's reply types and body lengths (bank 3: the type is checked by
+/// `$A8C3`, the body copied by `$A41D` with these lengths).
+const INFO_REPLIES: [(&[u8; 2], &[u8; 2], usize); 12] = [
+    (b"01", b"05", 231),
+    (b"11", b"15", 1117),
+    (b"21", b"25", 711),
+    (b"22", b"26", 1063),
+    (b"31", b"35", 556),
+    (b"32", b"36", 797),
+    (b"33", b"37", 556),
+    (b"34", b"38", 666),
+    (b"41", b"45", 547),
+    (b"51", b"55", 192),
+    (b"61", b"65", 1066),
+    (b"71", b"75", 239),
+];
+
+/// The information centre's reply to a request: `x1` asks, `x5` (or `26`, `36`-`38`)
+/// answers, with the header and a body of the cartridge's length.
+pub(super) fn information(centre: &Centre, request: &[u8]) -> Option<Vec<u8>> {
+    let kind = request.get(..2)?;
+    let &(_, reply_kind, len) = INFO_REPLIES
+        .iter()
+        .find(|(asked, _, _)| &asked[..] == kind)?;
+    let fields = request.get(38..).unwrap_or_default();
+    let field = |from: usize, to: usize| -> u8 {
+        fields
+            .get(from..to)
+            .and_then(|f| std::str::from_utf8(f).ok())
+            .and_then(|f| f.parse().ok())
+            .unwrap_or(0)
+    };
+    let now = centre.clock.now();
+    let course = field(0, 2);
+    let mut body = vec![b'0'; len];
+    match reply_kind {
+        b"05" => meetings(centre, now, &mut body),
+        b"15" => card(centre, now, course, field(3, 5), &mut body),
+        b"75" => weights(centre, now, course, field(2, 4), &mut body),
+        b"55" => body[0] = b'1',
+        _ => {}
+    }
+    let mut reply = reply_kind.to_vec();
+    reply.extend_from_slice(&[b'0'; 36]);
+    reply.extend_from_slice(&body);
+    Some(reply)
+}
+
+fn write(body: &mut [u8], at: usize, bytes: &[u8]) {
+    if let Some(target) = body.get_mut(at..at + bytes.len()) {
+        target.copy_from_slice(bytes);
+    }
+}
+
+/// The meetings (`05`): 0-3 the time `hhmm`, then six 35-digit course records from 20,
+/// today's three and the day before's three: 0-1 course, 4 meeting, 5 day, 22 weather (1
+/// sunny, 2 cloudy, 3 rain), 23-26, 27-30, 31-34 four-digit values (weather, turf, dirt rows).
+fn meetings(centre: &Centre, now: Moment, body: &mut [u8]) {
+    write(body, 0, now.hhmm().as_bytes());
+    let yesterday = Date::from_days(now.date.days() - 1);
+    for (group, date) in [now.date, yesterday].into_iter().enumerate() {
+        for (k, meeting) in centre.db.meetings_on(date).iter().enumerate() {
+            let at = 20 + 35 * (3 * group + k);
+            write(body, at, &text::digits(u64::from(meeting.course), 2));
+            write(
+                body,
+                at + 4,
+                &[b'0' + meeting.kai % 10, b'0' + meeting.day % 10],
+            );
+            write(body, at + 22, &[b'0' + meeting.weather % 10]);
+            write(body, at + 23, &text::digits(u64::from(meeting.weather), 4));
+            write(body, at + 27, &text::digits(u64::from(meeting.turf), 4));
+            write(body, at + 31, &text::digits(u64::from(meeting.dirt), 4));
+        }
+    }
+}
+
+/// The meeting of `course` on `date`, if it races then.
+fn meeting_of(centre: &Centre, date: Date, course: u8) -> Option<Meeting> {
+    centre
+        .db
+        .meetings_on(date)
+        .into_iter()
+        .find(|m| m.course == course)
+}
+
+/// The header shared by the race pages: 0-3 year, 4 meeting, 5 day.
+fn race_header(meeting: &Meeting, body: &mut [u8]) {
+    write(body, 0, &text::digits(u64::from(meeting.date.year), 4));
+    write(body, 4, &[b'0' + meeting.kai % 10, b'0' + meeting.day % 10]);
+}
+
+/// `hhmm` of minutes after midnight.
+fn hhmm(minutes: u16) -> Vec<u8> {
+    format!("{:02}{:02}", minutes / 60, minutes % 60).into_bytes()
+}
+
+/// The race card (`15`): 0-3 year, 4 meeting, 5 day, 8-9 race, 10-11 runners, 12-15 the
+/// surface (text), 16-19 distance, 21-24 post time, 26-53 race name; from 82 one 47-byte row
+/// per runner: 0-1 bracket, 2-3 horse, 4 status (`9` scratched), 5-13 name, 23-26 weight
+/// carried, 27 mark, 28 `1`, 29-37 jockey (half-width).
+fn card(centre: &Centre, now: Moment, course: u8, race: u8, body: &mut [u8]) {
+    let Some(meeting) = meeting_of(centre, now.date, course) else {
+        return;
+    };
+    let Some(race) = centre
+        .db
+        .races_at(now.date, course)
+        .into_iter()
+        .find(|r| r.number == race.max(1))
+    else {
+        return;
+    };
+    let runners = centre.db.runners_of(race.date, race.course, race.number);
+    race_header(&meeting, body);
+    write(body, 8, &text::digits(u64::from(race.number), 2));
+    write(body, 10, &text::digits(runners.len() as u64, 2));
+    write(
+        body,
+        12,
+        &text::field(if race.dirt { "ダ" } else { "芝" }, 4),
+    );
+    write(body, 16, &text::digits(u64::from(race.distance), 4));
+    write(body, 21, &hhmm(race.post));
+    write(body, 26, &text::field(&race.name, 28));
+    for (k, runner) in runners.iter().take(22).enumerate() {
+        let mut row = vec![b' '; 47];
+        write(&mut row, 0, &text::digits(u64::from(runner.bracket), 2));
+        write(&mut row, 2, &text::digits(u64::from(runner.horse), 2));
+        row[4] = if runner.scratched { b'9' } else { b'1' };
+        write(&mut row, 5, &text::name(&runner.name, 9));
+        let carried = format!("{:>2}.{}", runner.carried / 10, runner.carried % 10);
+        write(&mut row, 23, &text::field(&carried, 4));
+        row[27] = b'0';
+        row[28] = b'1';
+        write(&mut row, 29, &text::name(&runner.jockey, 9));
+        write(body, 82 + 47 * k, &row);
+    }
+}
+
+/// The horse weights (`75`): 0-3 year, 4 meeting, 5 day, 8-11 time, 12-13 race, 14-15
+/// rows, 16-19 distance, 21-48 race name; from 76 one 9-digit row per runner: horse (2),
+/// status (`1`, `9` scratched), weight (3), sign, change (2).
+fn weights(centre: &Centre, now: Moment, course: u8, race: u8, body: &mut [u8]) {
+    let Some(meeting) = meeting_of(centre, now.date, course) else {
+        return;
+    };
+    let Some(race) = centre
+        .db
+        .races_at(now.date, course)
+        .into_iter()
+        .find(|r| r.number == race.max(1))
+    else {
+        return;
+    };
+    let runners = centre.db.runners_of(race.date, race.course, race.number);
+    race_header(&meeting, body);
+    write(body, 8, &now.hhmm().into_bytes());
+    write(body, 12, &text::digits(u64::from(race.number), 2));
+    write(body, 14, &text::digits(runners.len() as u64, 2));
+    write(body, 16, &text::digits(u64::from(race.distance), 4));
+    write(body, 21, &text::field(&race.name, 28));
+    for (k, runner) in runners.iter().take(18).enumerate() {
+        let change = runner.body_weight_change;
+        let row = format!(
+            "{:02}{}{:03}{}{:02}",
+            runner.horse,
+            if runner.scratched { 9 } else { 1 },
+            runner.body_weight % 1000,
+            if change < 0 { '-' } else { '+' },
+            change.unsigned_abs() % 100
+        );
+        write(body, 76 + 9 * k, row.as_bytes());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{JraPat, JraPatConfig};
+    use super::*;
+
+    /// Centres on a one-race database, the clock at `start`.
+    fn centres(start: &str) -> (JraPat, std::path::PathBuf) {
+        let folder = std::env::temp_dir().join(format!(
+            "jrapat-replies-{}-{}",
+            std::process::id(),
+            start.replace([' ', ':'], "")
+        ));
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(
+            folder.join("races.csv"),
+            "date,course,race,name,post,distance,surface\n1995-05-28,5,10,東京優駿,15:40,2400,turf\n",
+        )
+        .unwrap();
+        std::fs::write(
+            folder.join("runners.csv"),
+            "date,course,race,horse,bracket,name\n1995-05-28,5,10,3,2,タヤスツヨシ\n\
+             1995-05-28,5,10,7,4,ジェニュイン\n",
+        )
+        .unwrap();
+        std::fs::write(
+            folder.join("payouts.csv"),
+            "date,course,race,type,combination,yen\n1995-05-28,5,10,win,3,450\n",
+        )
+        .unwrap();
+        let config = JraPatConfig {
+            database: Some(folder.clone()),
+            start: start.into(),
+            ..JraPatConfig::default()
+        };
+        (JraPat::new(&config), folder)
+    }
+
+    fn ask(pat: &JraPat, request: &str) -> String {
+        let mut centre = pat.centre.lock().unwrap();
+        centre.with_book(|centre, book| {
+            settle(centre, book);
+            betting(centre, book, "1234", request).unwrap()
+        })
+    }
+
+    #[test]
+    fn the_guidelines_carry_the_day() {
+        let (pat, folder) = centres("1995-05-28 10:00");
+        let reply = ask(&pat, "0100000000000000000000");
+        assert_eq!(reply.len(), 38 + 114 + 580);
+        let body = &reply[38..];
+        assert_eq!(&body[..10], "9505281000");
+        assert_eq!(&body[10..25], "010000000100000");
+        // Slot 1: Tokyo, '95, race 10 sells everything, horses 3 and 7, brackets 2 and 4.
+        assert_eq!(&body[114..117], "105");
+        assert_eq!(&body[121 + 18..121 + 20], "15");
+        let race10 = &body[145 + 38 * 9..145 + 38 * 10];
+        assert_eq!(&race10[..8], "00700070");
+        assert_eq!(&race10[22..26], "0707");
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_bet_is_bought_then_paid() {
+        let (pat, folder) = centres("1995-05-28 15:00");
+        ask(
+            &pat,
+            "11202013000000000000001234567800001234081970010100000",
+        );
+        // One win bet on horse 3 of Tokyo's 10th, 1,000 yen.
+        let reply = ask(
+            &pat,
+            &format!("21{}1{}", "0".repeat(24), "0010510100030010"),
+        );
+        assert_eq!(&reply[2..6], "0000");
+        assert_eq!(&reply[38 + 32..38 + 34], "01");
+        {
+            let centre = pat.centre.lock().unwrap();
+            let account = &centre.memory.accounts["12345678"];
+            assert_eq!(account.balance, 99_000);
+            assert_eq!(account.bets[0].paid, None);
+        }
+        // Too late for the same race once it has closed.
+        let mut late = JraPat::new(&JraPatConfig {
+            database: Some(folder.clone()),
+            start: "1995-05-28 15:39".into(),
+            ..JraPatConfig::default()
+        });
+        let refused = ask(
+            &late,
+            &format!("21{}1{}", "0".repeat(24), "0010510100030010"),
+        );
+        assert_eq!(&refused[2..6], REFUSED);
+        // The race run, the bet is paid 450 yen per 100.
+        late = pat.clone();
+        late.centre.lock().unwrap().clock =
+            super::super::Clock::new(Moment::parse("1995-05-28 16:00").unwrap(), 1.0);
+        ask(&late, "0100000000000000000000");
+        let centre = late.centre.lock().unwrap();
+        let account = &centre.memory.accounts["12345678"];
+        assert_eq!(account.bets[0].paid, Some(4_500));
+        assert_eq!(account.balance, 103_500);
+        drop(centre);
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+}
