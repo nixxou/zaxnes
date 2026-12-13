@@ -195,7 +195,10 @@ fn slot(centre: &Centre, meeting: &Meeting, now: Moment) -> String {
     for number in 1..=12u8 {
         let race = races.iter().find(|r| r.number == number);
         let open = race.filter(|r| on_sale(r, now));
-        let types = open.map_or(0, |r| r.bet_types);
+        // The bet types of every race the meeting has, closed ones too: the cartridge reads
+        // them to accept a race on the information forms (results, bank 5 `$B892`); a closed
+        // race sells nothing through its horses' flags below.
+        let types = race.map_or(0, |r| r.bet_types);
         let _ = write!(slot, "{types:02}");
         let mut record = "0".repeat(38);
         if let Some(race) = open {
@@ -485,6 +488,10 @@ pub(super) fn information(centre: &Centre, request: &[u8]) -> Option<Vec<u8>> {
         b"15" => card(centre, now, course, field(3, 5), &mut body),
         b"75" => weights(centre, now, course, field(2, 4), &mut body),
         b"25" => odds(centre, now, course, field(3, 5), &mut body),
+        b"45" => {
+            let wanted = (field(2, 4), field(4, 5), field(5, 6));
+            results(centre, now, course, wanted, field(6, 8), &mut body);
+        }
         b"35" | b"36" | b"37" | b"38" => {
             let wanted = (field(2, 4), field(4, 5), field(5, 6));
             payouts(centre, now, reply_kind, course, wanted, &mut body);
@@ -607,16 +614,7 @@ fn payouts(
         let at = 10 + race * layout.group;
         write(body, at, &vec![b' '; layout.group]);
     }
-    let meeting = centre
-        .db
-        .races
-        .iter()
-        .filter(|r| {
-            r.course == course && r.date <= now.date && r.date.year % 100 == u16::from(year)
-        })
-        .map(|r| r.date)
-        .filter_map(|date| meeting_of(centre, date, course))
-        .find(|m| m.kai % 10 == kai && m.day % 10 == day);
+    let meeting = meeting_asked(centre, now, course, (year, kai, day));
     if let Some(meeting) = &meeting {
         write(body, 0, &text::digits(u64::from(meeting.date.year), 6));
         write(body, 6, &[b'0' + meeting.kai % 10, b'0' + meeting.day % 10]);
@@ -675,6 +673,40 @@ fn payouts(
     }
 }
 
+/// The meeting an information form asks for by course, year, meeting and day: the last one so
+/// far.
+fn meeting_asked(
+    centre: &Centre,
+    now: Moment,
+    course: u8,
+    (year, kai, day): (u8, u8, u8),
+) -> Option<Meeting> {
+    let mut dates: Vec<Date> = centre
+        .db
+        .races
+        .iter()
+        .filter(|r| {
+            r.course == course && r.date <= now.date && r.date.year % 100 == u16::from(year)
+        })
+        .map(|r| r.date)
+        .collect();
+    dates.sort_by_key(|d| std::cmp::Reverse(d.days()));
+    dates.dedup();
+    dates
+        .into_iter()
+        .filter_map(|date| meeting_of(centre, date, course))
+        .find(|m| m.kai % 10 == kai && m.day % 10 == day)
+}
+
+/// The text of a winning combination as the payouts and results pages want it.
+fn combination(kind: BetType, first: u8, second: u8) -> String {
+    match kind {
+        BetType::Win | BetType::Place => format!("{first:02}"),
+        BetType::Bracket => format!("{first}-{second}"),
+        BetType::Quinella => format!("{first:02}-{second:02}"),
+    }
+}
+
 /// A race's state in a payouts reply, its winning combinations written in `items`.
 fn race_payouts(
     centre: &Centre,
@@ -702,19 +734,135 @@ fn race_payouts(
     won.sort_by_key(|p| (p.first, p.second));
     let item = layout.combination + 8;
     for (p, cell) in won.iter().zip(items.chunks_mut(item)) {
-        let combination = match layout.kind {
-            BetType::Win | BetType::Place => format!("{:02}", p.first),
-            BetType::Bracket => format!("{}-{}", p.first, p.second),
-            BetType::Quinella => format!("{:02}-{:02}", p.first, p.second),
-        };
         let line = format!(
-            "{combination:>w$}{:>8}",
+            "{:>w$}{:>8}",
+            combination(layout.kind, p.first, p.second),
             p.yen.min(99_999_999),
             w = layout.combination
         );
         cell.copy_from_slice(line.as_bytes());
     }
     PAID
+}
+
+/// The results of a race (`45`): 0-5 year, 6 meeting, 7 day, 10-11 race, 12-15 weather, 16-19
+/// turf, 20-23 dirt, 24-51 name; from 80 seven 39-digit rows of the first horses home (0
+/// place, 1-2 horse, 3-11 name, 12-20 jockey, 21-38 three numbers not known yet); then the
+/// payouts, each a state digit and its items: bracket quinella at 353 (3 of 3 + 8), win at
+/// 387 (3 of 2 + 8), place at 418 (5 of 2 + 8), quinella at 469 (3 of 5 + 8); the horses
+/// refunded at 509 (a flag, five 2-digit numbers), the brackets refunded at 520; and the
+/// totals the cartridge checks (`$B817`, bank 3) at 528, 532 and 542.
+fn results(
+    centre: &Centre,
+    now: Moment,
+    course: u8,
+    wanted: (u8, u8, u8),
+    number: u8,
+    body: &mut [u8],
+) {
+    const BLOCKS: [(BetType, usize, usize, usize); 4] = [
+        (BetType::Bracket, 353, 3, 3),
+        (BetType::Win, 387, 3, 2),
+        (BetType::Place, 418, 5, 2),
+        (BetType::Quinella, 469, 3, 5),
+    ];
+    write(body, 24, &[b' '; 56]);
+    for k in 0..7 {
+        write(body, 80 + 39 * k, &[b' '; 39]);
+    }
+    for &(_, at, items, width) in &BLOCKS {
+        write(body, at + 1, &vec![b' '; items * (width + 8)]);
+    }
+    write(body, 520, &[b' '; 8]);
+    let meeting = meeting_asked(centre, now, course, wanted);
+    let race = meeting.as_ref().and_then(|m| {
+        centre
+            .db
+            .races_at(m.date, course)
+            .into_iter()
+            .find(|r| r.number == number)
+    });
+    if let (Some(meeting), Some(race)) = (&meeting, race) {
+        write(body, 0, &text::digits(u64::from(meeting.date.year), 6));
+        write(body, 6, &[b'0' + meeting.kai % 10, b'0' + meeting.day % 10]);
+        write(body, 10, &text::digits(u64::from(race.number), 2));
+        write(body, 12, &text::digits(u64::from(meeting.weather), 4));
+        write(body, 16, &text::digits(u64::from(meeting.turf), 4));
+        write(body, 20, &text::digits(u64::from(meeting.dirt), 4));
+        write(body, 24, &text::field(&race.name, 28));
+        let known = Moment {
+            date: race.date,
+            minute: race.post + RESULTS,
+        } <= now;
+        let runners = centre.db.runners_of(race.date, race.course, race.number);
+        let all = centre.db.payouts_of(race.date, race.course, race.number);
+        if known && !all.is_empty() {
+            let mut home: Vec<_> = runners.iter().filter(|r| r.finish > 0).collect();
+            home.sort_by_key(|r| r.finish);
+            for (k, runner) in home.iter().take(7).enumerate() {
+                let at = 80 + 39 * k;
+                body[at] = b'0' + runner.finish % 10;
+                write(body, at + 1, &text::digits(u64::from(runner.horse), 2));
+                write(body, at + 3, &text::name(&runner.name, 9));
+                write(body, at + 12, &text::name(&runner.jockey, 9));
+            }
+            for &(kind, at, items, width) in &BLOCKS {
+                let bit = 1 << (kind.digit() - 1);
+                let mut won: Vec<_> = all.iter().filter(|p| p.kind == kind).collect();
+                won.sort_by_key(|p| (p.first, p.second));
+                body[at] = if race.bet_types & bit == 0 {
+                    NO_SALES
+                } else if won.is_empty() {
+                    VOID
+                } else {
+                    PAID
+                };
+                for (k, p) in won.iter().take(items).enumerate() {
+                    let line = format!(
+                        "{:>width$}{:>8}",
+                        combination(kind, p.first, p.second),
+                        p.yen.min(99_999_999)
+                    );
+                    write(body, at + 1 + k * (width + 8), line.as_bytes());
+                }
+            }
+            let scratched: Vec<u8> = runners
+                .iter()
+                .filter(|r| r.scratched)
+                .map(|r| r.horse)
+                .collect();
+            body[509] = if scratched.is_empty() { b'0' } else { b'1' };
+            for k in 0..5 {
+                let horse = scratched.get(k).copied().unwrap_or(0);
+                write(body, 510 + 2 * k, &text::digits(u64::from(horse), 2));
+            }
+            let refunded = |b: u8| {
+                let in_bracket: Vec<_> = runners.iter().filter(|r| r.bracket == b).collect();
+                !in_bracket.is_empty() && in_bracket.iter().all(|r| r.scratched)
+            };
+            if (1..=8).any(refunded) {
+                for b in 1..=8u8 {
+                    body[519 + usize::from(b)] = if refunded(b) { b'1' } else { b'0' };
+                }
+            }
+        }
+    }
+    let (mut combinations, mut amounts) = (0, 0);
+    for &(_, at, items, width) in &BLOCKS {
+        for k in 0..items {
+            let item = at + 1 + k * (width + 8);
+            combinations += digits_value(&body[item..item + width]);
+            amounts += digits_value(&body[item + width..item + width + 8]);
+        }
+    }
+    let refunds = body[510..520].chunks(2).map(digits_value).sum::<u64>()
+        + body[520..528]
+            .iter()
+            .map(|&b| digits_value(&[b]))
+            .sum::<u64>();
+    write(body, 528, &text::digits(combinations, 4));
+    write(body, 532, &text::digits(amounts, 10));
+    write(body, 542, &text::digits(refunds, 4));
 }
 
 /// The meetings (`05`): 0-3 the time `hhmm`, then six 35-digit course records from 20,
