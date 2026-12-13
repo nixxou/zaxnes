@@ -1249,6 +1249,35 @@ fn feed_cabinet(frontend: &Frontend, core: &mut Core) {
     );
 }
 
+/// Lot FNS-MODEM: the Famicom Network Controller's keypad, from the keyboard as in the
+/// application: the digits of the row or of the keypad, keypad `*` and `/` for `*` and `#`, the
+/// full stop or the keypad's, Backspace for `C`, End for end of communication (`RETROK_*`).
+fn feed_fns_keypad(frontend: &Frontend, core: &mut Core) {
+    if !core.is_fns() {
+        return;
+    }
+    let key = |id: c_uint| pressed(frontend, 0, DEVICE_KEYBOARD, 0, id) != 0;
+    let mut word = 0u16;
+    for digit in 0..10u16 {
+        let id = c_uint::from(digit);
+        if key(48 + id) || key(256 + id) {
+            word |= 1 << digit;
+        }
+    }
+    for (ids, bit) in [
+        (&[268][..], 10),
+        (&[267][..], 11),
+        (&[46, 266][..], 12),
+        (&[8][..], 13),
+        (&[279][..], 15),
+    ] {
+        if ids.iter().any(|&id| key(id)) {
+            word |= 1 << bit;
+        }
+    }
+    core.set_fns_keypad(word);
+}
+
 /// NES20DB step 7e: ABL Pinball's plunger, drawn by pad 1's R2 (as deep as it is pressed where
 /// the frontend gives its depth). Nothing for another game.
 fn feed_abl_pinball(frontend: &Frontend, core: &mut Core) {
@@ -1406,6 +1435,7 @@ pub extern "C" fn retro_run() {
         aim_zappers(&frontend, core, &mut word);
         feed_cabinet(&frontend, core);
         feed_abl_pinball(&frontend, core);
+        feed_fns_keypad(&frontend, core);
         follow_hd_pack(core);
         core.run(word);
         #[allow(clippy::cast_possible_truncation)] // A frame's length.

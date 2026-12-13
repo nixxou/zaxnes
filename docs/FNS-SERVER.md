@@ -47,6 +47,12 @@ communication).
 The adapter's kanji ROM (`LH5323M1`, 256 KiB) goes in `systems/fns/bios/LH5323M1.bin`; without
 it the cartridges' kanji are blank.
 
+## In the libretro core
+
+The frontend has no place for an address, so the environment gives it:
+`ZAXNES_FNS_SERVER` (`host:port`, default `127.0.0.1:7451`) and `ZAXNES_FNS_NUMBER` (this
+console's number, default `1234`). The keypad is on the frontend's keyboard, as in Zaxnes.
+
 ## Alone, online
 
 ```text

@@ -654,6 +654,19 @@ impl Core {
         self.nes.vs_set_service(service);
     }
 
+    /// Lot FNS-MODEM: whether the game is a Famicom Network System cartridge, whose network
+    /// controller's keypad [`Self::set_fns_keypad`] gives.
+    #[must_use]
+    pub fn is_fns(&self) -> bool {
+        self.nes.is_fns()
+    }
+
+    /// The network controller's keypad keys held (bit 0 `0` ... bit 9 `9`, `*`, `#`, `.`, `C`,
+    /// bit 15 end of communication).
+    pub fn set_fns_keypad(&mut self, keys: u16) {
+        self.nes.input_ports_mut().set_fns_keypad(Some(keys));
+    }
+
     /// Whether the game is ABL Pinball, made for its own controller (NES 2.0 expansion device
     /// `$33`): its buttons are pad 1's, its plunger [`Self::set_abl_plunger`].
     #[must_use]
