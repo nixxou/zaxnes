@@ -77,6 +77,12 @@ fn jra_pat_registers_and_fetches_the_guidelines() {
         "jrapat.nes",
     );
     assert!(load.success, "{:?}", load.error);
+    // The English translation's pack takes the packaged cartridge by its signatures, on by
+    // default: the run below plays the translated game.
+    assert!(
+        core.hack_options().iter().any(|option| option.key == "english"),
+        "the translation pack does not apply"
+    );
 
     let centre = JraPat::default();
     let mut session = centre.open();
