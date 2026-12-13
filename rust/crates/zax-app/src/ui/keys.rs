@@ -526,6 +526,40 @@ pub fn detail(key: &str) -> String {
     format!("{DETAIL_PREFIX}{key}")
 }
 
+/// Lot FNS-MODEM: the Network tab.
+pub const TAB_NETWORK: &str = "options.tab.network";
+/// Lot FNS-MODEM: the Network tab.
+pub const NET_INTRO: &str = "network.intro";
+/// Lot FNS-MODEM: the Network tab.
+pub const NET_SERVER_HEADING: &str = "network.server";
+/// Lot FNS-MODEM: the Network tab.
+pub const NET_SERVER_LISTEN: &str = "network.server.listen";
+/// Lot FNS-MODEM: the Network tab.
+pub const NET_SERVER_NUMBERS: &str = "network.server.numbers";
+/// Lot FNS-MODEM: the Network tab.
+pub const NET_SERVER_SERVICES: &str = "network.server.services";
+/// Lot FNS-MODEM: the Network tab.
+pub const NET_SERVER_RUNNING: &str = "network.server.running";
+/// Lot FNS-MODEM: the Network tab.
+pub const NET_SERVER_STOPPED: &str = "network.server.stopped";
+/// Lot FNS-MODEM: the Network tab.
+pub const NET_SERVER_ERROR: &str = "network.server.error";
+/// Lot FNS-MODEM: the Network tab.
+pub const NET_MODEM_HEADING: &str = "network.modem";
+/// Lot FNS-MODEM: the Network tab.
+pub const NET_MODEM_SERVER: &str = "network.modem.server";
+/// Lot FNS-MODEM: the Network tab.
+pub const NET_MODEM_SERVER_HINT: &str = "network.modem.server_hint";
+/// Lot FNS-MODEM: the Network tab.
+pub const NET_MODEM_NUMBER: &str = "network.modem.number";
+/// Lot FNS-MODEM: the Network tab.
+pub const NET_MODEM_IDLE: &str = "network.modem.idle";
+/// Lot FNS-MODEM: the Network tab.
+pub const NET_MODEM_CALLING: &str = "network.modem.calling";
+/// Lot FNS-MODEM: the Network tab.
+pub const NET_MODEM_WAITING: &str = "network.modem.waiting";
+/// Lot FNS-MODEM: the Network tab.
+pub const NET_MODEM_CONNECTED: &str = "network.modem.connected";
 // ----------------------------------------------------------- RetroAchievements (Rust-only)
 /// Tab of the options window: RetroAchievements.
 pub const TAB_ACHIEVEMENTS: &str = "options.tab.achievements";
@@ -1033,6 +1067,23 @@ pub const PUBLISHED: &[&str] = &[
     MENU_AIDS,
     HANDHELD_HOLD_FOR_SETTINGS,
     HANDHELD_HINT_HACKS,
+    TAB_NETWORK,
+    NET_INTRO,
+    NET_SERVER_HEADING,
+    NET_SERVER_LISTEN,
+    NET_SERVER_NUMBERS,
+    NET_SERVER_SERVICES,
+    NET_SERVER_RUNNING,
+    NET_SERVER_STOPPED,
+    NET_SERVER_ERROR,
+    NET_MODEM_HEADING,
+    NET_MODEM_SERVER,
+    NET_MODEM_SERVER_HINT,
+    NET_MODEM_NUMBER,
+    NET_MODEM_IDLE,
+    NET_MODEM_CALLING,
+    NET_MODEM_WAITING,
+    NET_MODEM_CONNECTED,
     TAB_ACHIEVEMENTS,
     ACH_LIST,
     ACH_LIST_EMPTY,

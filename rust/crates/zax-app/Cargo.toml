@@ -66,6 +66,7 @@ zax-render = { path = "../zax-render" }
 zax-platform = { path = "../zax-platform" }
 zax-achievements = { path = "../zax-achievements" }
 zax-cheats = { path = "../zax-cheats" }
+zax-fns-server = { path = "../zax-fns-server" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = "2"

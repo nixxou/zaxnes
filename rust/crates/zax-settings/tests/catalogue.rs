@@ -157,6 +157,12 @@ fn the_enumeration_covers_the_tables_and_names_its_additions() {
             "input.touch_haptic_dpad",
             "input.touch_pad",
             "input.touch_scale",
+            "network.modem.number",
+            "network.modem.server",
+            "network.server.console_calls",
+            "network.server.enabled",
+            "network.server.listen",
+            "network.server.numbers",
             // AMD-049 REQ-SCN-075: a setting of Zaxnes's own (divergence D) — the original
             // always lights the backdrop with the almost-matt model, so it has no such key.
             "render.backdrop_lighting",

@@ -3467,6 +3467,48 @@ fn achievements(out: &mut Vec<SettingDescriptor>) {
             SettingTheme::Achievements,
         ));
     }
+    // Lot FNS-MODEM: the server Zaxnes runs for the Famicom Network System's modem, and where
+    // the modem dials. The texts are edited in the Network tab's own panel.
+    for (id, default, label) in [
+        (
+            SettingId::NetServerEnabled,
+            false,
+            "Run the Famicom Network System server",
+        ),
+        (
+            SettingId::NetServerConsoleCalls,
+            true,
+            "Let consoles call each other",
+        ),
+    ] {
+        out.push(
+            SettingDescriptor::new(
+                id,
+                SettingKind::Bool,
+                SettingValue::Bool(default),
+                SettingScope::User,
+                SettingEffect::Immediate,
+                SettingTheme::Network,
+            )
+            .with_domain(Domain::switch())
+            .with_label(label),
+        );
+    }
+    for (id, default) in [
+        (SettingId::NetServerListen, "127.0.0.1:7451"),
+        (SettingId::NetServerNumbers, "0000=echo"),
+        (SettingId::NetModemServer, ""),
+        (SettingId::NetModemNumber, "1234"),
+    ] {
+        out.push(SettingDescriptor::new(
+            id,
+            SettingKind::Text,
+            SettingValue::from(default),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Network,
+        ));
+    }
     // Lot CHEATS: the cheat database the player chose (a folder or a zip of sheets), empty for
     // the one beside the program or in the user data, if any. The cheats window sets it, not
     // the options.

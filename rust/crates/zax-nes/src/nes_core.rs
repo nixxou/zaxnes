@@ -984,6 +984,21 @@ impl NesCore {
         let _ = keys;
     }
 
+    /// Lot FNS-MODEM: whether the game is a Famicom Network System cartridge (mapper 1
+    /// submapper 6), whose adapter holds the modem.
+    #[must_use]
+    pub fn is_fns(&self) -> bool {
+        #[cfg(feature = "board-fns")]
+        {
+            self.bus.cartridge().is_some_and(|cartridge| {
+                let header = cartridge.rom().header();
+                header.mapper == 1 && header.submapper == 6
+            })
+        }
+        #[cfg(not(feature = "board-fns"))]
+        false
+    }
+
     /// Whether the game is a BBK computer (mapper 171 with CHR-RAM, NES20DB step 8).
     #[must_use]
     pub fn is_bbk(&self) -> bool {

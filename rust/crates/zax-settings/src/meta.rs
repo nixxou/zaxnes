@@ -74,6 +74,8 @@ pub enum SettingTheme {
     Interface,
     /// RetroAchievements (Rust-only).
     Achievements,
+    /// Lot FNS-MODEM: the Famicom Network System's server and modem (Rust-only).
+    Network,
     /// VR, out of scope (REQ-PERS-011).
     Vr,
     /// Profile editor, out of scope (REQ-PERS-016).

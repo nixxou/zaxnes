@@ -53,6 +53,8 @@ pub enum OptionsTab {
     Interface,
     /// RetroAchievements (Rust-only): the account and the switches.
     Achievements,
+    /// Lot FNS-MODEM (Rust-only): the Famicom Network System's server and modem.
+    Network,
 }
 
 /// A group of rows inside a tab.
@@ -420,12 +422,19 @@ const ACHIEVEMENTS: &[LayoutEntry] = &[
     LayoutEntry::Row(SettingId::AchievementsEncore),
 ];
 
+/// Lot FNS-MODEM: the switches of the Network tab; its texts are in its own panel
+/// (`network_view`).
+const NETWORK: &[LayoutEntry] = &[
+    LayoutEntry::Row(SettingId::NetServerEnabled),
+    LayoutEntry::Row(SettingId::NetServerConsoleCalls),
+];
+
 /// The window, tab by tab: every row and every group heading, in the order they are drawn.
 ///
 /// The nine tabs are a divergence from the six of SPEC-10 REQ-UI-202, decided by the owner and
 /// recorded in `docs/OPTIONS-LAYOUT.md`.
 // Q-107
-pub const LAYOUT: [(OptionsTab, &[LayoutEntry]); 9] = [
+pub const LAYOUT: [(OptionsTab, &[LayoutEntry]); 10] = [
     (OptionsTab::Display, DISPLAY),
     (OptionsTab::NesPicture, NES_PICTURE),
     (OptionsTab::Render3d, RENDER_3D),
@@ -441,6 +450,7 @@ pub const LAYOUT: [(OptionsTab, &[LayoutEntry]); 9] = [
     (OptionsTab::Emulation, EMULATION),
     (OptionsTab::Interface, INTERFACE),
     (OptionsTab::Achievements, ACHIEVEMENTS),
+    (OptionsTab::Network, NETWORK),
 ];
 
 /// One setting of a tab, with the bounds of its widget.
@@ -485,7 +495,7 @@ pub enum TabEntry {
 /// The settings the window leaves out although they are user settings: the last browsed folder
 /// and the window rectangle are state, and the menu music no longer exists (AMD-024
 /// REQ-PUB-005).
-pub const EXCLUDED: [SettingId; 34] = [
+pub const EXCLUDED: [SettingId; 38] = [
     SettingId::UiLastBrowseDir,
     // Lot HD-PACK: the HD pack in 3D is not drawn yet; its row comes with it.
     SettingId::VideoHdPack3d,
@@ -512,6 +522,11 @@ pub const EXCLUDED: [SettingId; 34] = [
     // Rust-only: the account of RetroAchievements, written by its sign-in only.
     SettingId::AchievementsUsername,
     SettingId::AchievementsToken,
+    // Lot FNS-MODEM: the Network tab's texts, in its own panel.
+    SettingId::NetServerListen,
+    SettingId::NetServerNumbers,
+    SettingId::NetModemServer,
+    SettingId::NetModemNumber,
     // Rust-only (owner request): a handheld option, in its own options screen only.
     SettingId::VideoHalfRate3d,
     // Rust-only (owner request): the touch pad of Android, in the console's options only.
@@ -949,7 +964,7 @@ pub const INCLUDED_PROFILE: [SettingId; 1] = [SettingId::EmuTvMode];
 pub const SILENT: [SettingId; 2] = [SettingId::EmuGameSpeed, SettingId::CameraFov];
 
 /// The tabs, in order.
-pub const TABS: [OptionsTab; 9] = [
+pub const TABS: [OptionsTab; 10] = [
     OptionsTab::Display,
     OptionsTab::NesPicture,
     OptionsTab::Render3d,
@@ -959,6 +974,7 @@ pub const TABS: [OptionsTab; 9] = [
     OptionsTab::Emulation,
     OptionsTab::Interface,
     OptionsTab::Achievements,
+    OptionsTab::Network,
 ];
 
 /// The title of `tab`, in the language in force.
@@ -974,6 +990,7 @@ pub fn title_of(tab: OptionsTab) -> String {
         OptionsTab::Emulation => keys::TAB_EMULATION,
         OptionsTab::Interface => keys::TAB_INTERFACE,
         OptionsTab::Achievements => keys::TAB_ACHIEVEMENTS,
+        OptionsTab::Network => keys::TAB_NETWORK,
     })
 }
 
@@ -1162,6 +1179,7 @@ fn has_a_tab(theme: SettingTheme) -> bool {
             | SettingTheme::Layers
             | SettingTheme::Interface
             | SettingTheme::Achievements
+            | SettingTheme::Network
     )
 }
 

@@ -1899,6 +1899,19 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
 
     // ------------------------------------------------- onglet RetroAchievements
     (
+        "detail.network.server.enabled",
+        "Fait tourner un serveur Famicom Network System dans Zaxnes, à l'adresse ci-dessous. Le \
+         modem d'un jeu l'appelle quand son propre champ serveur est vide, et d'autres consoles \
+         peuvent l'appeler aussi quand il écoute sur 0.0.0.0. Le programme autonome \
+         zaxnes-fns-server est le même serveur, à mettre en ligne. Par défaut : désactivé.",
+    ),
+    (
+        "detail.network.server.console_calls",
+        "Permet à une console d'attendre des appels à son numéro et à une autre de l'appeler : \
+         les deux sont alors reliées octet par octet, comme deux Famicom Network System sur une \
+         même ligne téléphonique. Par défaut : activé.",
+    ),
+    (
         "detail.achievements.enabled",
         "Active RetroAchievements : la ROM de chaque jeu que vous lancez est identifiée auprès du \
          serveur, ses succès sont récupérés, et les déblocages sont envoyés au fur et à mesure. \
@@ -2111,6 +2124,23 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     (keys::HANDHELD_CAMERA_KEPT, "Caméra mémorisée"),
     (keys::HANDHELD_CAMERA_RESTORED, "Caméra restaurée"),
     // ----------------------------------- RetroAchievements (Rust-only)
+    (keys::TAB_NETWORK, "Réseau"),
+    (keys::NET_INTRO, "Le modem du Famicom Network System appelle un serveur au lieu d'une ligne téléphonique. Ce Zaxnes peut en faire tourner un, pour lui ou pour d'autres consoles ; le programme autonome zaxnes-fns-server fait de même en ligne."),
+    (keys::NET_SERVER_HEADING, "Serveur"),
+    (keys::NET_SERVER_LISTEN, "Écoute (adresse:port)"),
+    (keys::NET_SERVER_NUMBERS, "Numéros (numéro=service ; ...)"),
+    (keys::NET_SERVER_SERVICES, "Services : echo (renvoie ce qu'il reçoit). 0.0.0.0 ouvre aux autres machines."),
+    (keys::NET_SERVER_RUNNING, "Serveur en marche sur {0}"),
+    (keys::NET_SERVER_STOPPED, "Serveur arrêté"),
+    (keys::NET_SERVER_ERROR, "Le serveur ne peut pas écouter : {0}"),
+    (keys::NET_MODEM_HEADING, "Modem (adaptateur Famicom Network System)"),
+    (keys::NET_MODEM_SERVER, "Serveur à appeler (adresse:port)"),
+    (keys::NET_MODEM_SERVER_HINT, "vide : le serveur de ce Zaxnes"),
+    (keys::NET_MODEM_NUMBER, "Numéro de cette console (appels entrants)"),
+    (keys::NET_MODEM_IDLE, "Modem : aucun appel"),
+    (keys::NET_MODEM_CALLING, "Modem : appel du {0}"),
+    (keys::NET_MODEM_WAITING, "Modem : attente d'appels au {0}"),
+    (keys::NET_MODEM_CONNECTED, "Modem : connecté"),
     (keys::TAB_ACHIEVEMENTS, "RetroAchievements"),
     (keys::ACH_LIST, "Succès du jeu"),
     (keys::ACH_LIST_EMPTY, "Aucun succès : aucun jeu n'est lancé, ou RetroAchievements ne le connaît pas."),
@@ -2158,6 +2188,8 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     (keys::ACH_KEY_SHIFT, "Maj"),
     (keys::ACH_KEY_SPACE, "Espace"),
     (keys::ACH_KEY_DONE, "OK"),
+    ("setting.network.server.enabled", "Faire tourner le serveur Famicom Network System"),
+    ("setting.network.server.console_calls", "Permettre aux consoles de s'appeler"),
     ("setting.achievements.enabled", "Activer RetroAchievements"),
     ("setting.achievements.encore", "Mode encore (les succès déjà obtenus se redéclenchent)"),
     ("setting.achievements.unofficial", "Tester les succès non officiels"),

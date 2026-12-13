@@ -1,0 +1,234 @@
+//! Lot FNS-MODEM: the Famicom Network System's modem connected to the world, and the server
+//! Zaxnes can run for it.
+//!
+//! Once a tick, with the core between two frames: what the modem asks (dial, answer, hang up)
+//! opens or closes a [`LinkClient`] to the server the settings name, the bytes it sent go out,
+//! and what the client heard goes back in as line events and received bytes. The built-in
+//! server ([`Server`]) follows its settings: started, restarted or stopped as they change.
+
+use std::sync::Arc;
+
+use zax_fns_server::{ClientEvent, LinkClient, Server, ServerConfig, Verdict, DEFAULT_PORT};
+use zax_nes::cartridges::mappers::{LineEvent, LineRequest};
+use zax_settings::catalogue::SettingId;
+
+use super::{EmulationHost, GameCatalog, GameView};
+use crate::ui::{keys, strings};
+
+/// What the modem's call is doing, for the Network tab.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+enum CallState {
+    #[default]
+    Idle,
+    Calling(String),
+    Waiting(String),
+    Connected,
+}
+
+/// The modem's connection and the built-in server.
+#[derive(Default)]
+pub(crate) struct FnsLink {
+    client: Option<LinkClient>,
+    call: CallState,
+    server: Option<Server>,
+    /// The configuration the server runs with (or failed with), to see a change.
+    server_config: Option<ServerConfig>,
+    server_error: Option<String>,
+}
+
+/// `number=service` pairs separated by `;` (or new lines), as the Network tab keeps them.
+fn parse_numbers(text: &str) -> std::collections::BTreeMap<String, String> {
+    text.split([';', '\n'])
+        .filter_map(|pair| {
+            let (number, service) = pair.split_once('=')?;
+            let (number, service) = (number.trim(), service.trim());
+            (!number.is_empty() && !service.is_empty())
+                .then(|| (number.to_owned(), service.to_owned()))
+        })
+        .collect()
+}
+
+impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
+    fn wanted_server_config(&self) -> Option<ServerConfig> {
+        if !self.settings.get(SettingId::NetServerEnabled).as_bool() {
+            return None;
+        }
+        let listen = self
+            .settings
+            .get(SettingId::NetServerListen)
+            .as_text()
+            .trim()
+            .to_owned();
+        Some(ServerConfig {
+            listen: if listen.is_empty() {
+                format!("127.0.0.1:{DEFAULT_PORT}")
+            } else {
+                listen
+            },
+            numbers: parse_numbers(self.settings.get(SettingId::NetServerNumbers).as_text()),
+            console_calls: self
+                .settings
+                .get(SettingId::NetServerConsoleCalls)
+                .as_bool(),
+            fallback: None,
+        })
+    }
+
+    /// Starts, restarts or stops the built-in server when its settings changed.
+    fn follow_fns_server(&mut self) {
+        let wanted = self.wanted_server_config();
+        if wanted == self.fns.server_config {
+            return;
+        }
+        self.fns.server = None;
+        self.fns.server_error = None;
+        if let Some(config) = &wanted {
+            let log = Arc::new(|_: &str| {});
+            match Server::start(config.clone(), log) {
+                Ok(server) => self.fns.server = Some(server),
+                Err(error) => self.fns.server_error = Some(error.to_string()),
+            }
+        }
+        self.fns.server_config = wanted;
+    }
+
+    /// Where the modem dials: the address the settings name, or the built-in server's.
+    fn modem_server_address(&self) -> String {
+        let named = self
+            .settings
+            .get(SettingId::NetModemServer)
+            .as_text()
+            .trim()
+            .to_owned();
+        if !named.is_empty() {
+            return if named.contains(':') {
+                named
+            } else {
+                format!("{named}:{DEFAULT_PORT}")
+            };
+        }
+        self.fns.server.as_ref().map_or_else(
+            || format!("127.0.0.1:{DEFAULT_PORT}"),
+            |server| format!("127.0.0.1:{}", server.address().port()),
+        )
+    }
+
+    /// Lot FNS-MODEM: the built-in server's state for the Network tab: its address, `None`
+    /// when it does not run, the reason when it cannot.
+    ///
+    /// # Errors
+    ///
+    /// The server could not listen on the address its settings name.
+    pub fn fns_server_status(&self) -> Result<Option<String>, String> {
+        if let Some(error) = &self.fns.server_error {
+            return Err(error.clone());
+        }
+        Ok(self.fns.server.as_ref().map(|s| s.address().to_string()))
+    }
+
+    /// Lot FNS-MODEM: what the modem's call is doing, `None` when the game has no modem.
+    #[must_use]
+    pub fn fns_modem_state(&self) -> Option<String> {
+        let has_modem = self
+            .session
+            .as_ref()
+            .and_then(|session| session.core().zaxnes())
+            .is_some_and(zax_nes::NesCore::is_fns);
+        if !has_modem {
+            return None;
+        }
+        Some(match &self.fns.call {
+            CallState::Idle => strings::get(keys::NET_MODEM_IDLE),
+            CallState::Calling(number) => {
+                strings::format(&strings::get(keys::NET_MODEM_CALLING), &[number])
+            }
+            CallState::Waiting(number) => {
+                strings::format(&strings::get(keys::NET_MODEM_WAITING), &[number])
+            }
+            CallState::Connected => strings::get(keys::NET_MODEM_CONNECTED),
+        })
+    }
+
+    /// Lot FNS-MODEM: once a tick, between frames.
+    pub(super) fn advance_fns_link(&mut self) {
+        self.follow_fns_server();
+        let address = self.modem_server_address();
+        let own_number = self
+            .settings
+            .get(SettingId::NetModemNumber)
+            .as_text()
+            .to_owned();
+        let Some(modem) = self
+            .session
+            .as_mut()
+            .and_then(|session| session.core_mut().zaxnes_mut())
+            .and_then(zax_nes::NesCore::fns_modem)
+        else {
+            if self.fns.client.take().is_some() {
+                self.fns.call = CallState::Idle;
+            }
+            return;
+        };
+        for request in modem.take_requests() {
+            match request {
+                LineRequest::Dial(number) => {
+                    self.fns.client = Some(LinkClient::dial(&address, &number));
+                    self.fns.call = CallState::Calling(number);
+                }
+                LineRequest::Answer => {
+                    self.fns.client = Some(LinkClient::answer(&address, &own_number));
+                    self.fns.call = CallState::Waiting(own_number.clone());
+                }
+                LineRequest::HangUp => {
+                    self.fns.client = None;
+                    self.fns.call = CallState::Idle;
+                }
+            }
+        }
+        let Some(client) = self.fns.client.as_mut() else {
+            return;
+        };
+        client.send(&modem.take_tx());
+        for event in client.poll() {
+            match event {
+                ClientEvent::Connected => {
+                    self.fns.call = CallState::Connected;
+                    modem.line_event(LineEvent::Connected);
+                }
+                ClientEvent::Data(bytes) => modem.push_rx(&bytes),
+                ClientEvent::Failed(verdict) => {
+                    // The connection statuses of CPU2: $09 busy, $0D no answer, $0E a line or
+                    // server problem.
+                    let status = match verdict {
+                        Some(Verdict::Busy) => 0x09,
+                        Some(Verdict::NoAnswer) => 0x0D,
+                        _ => 0x0E,
+                    };
+                    modem.line_event(LineEvent::Failed(status));
+                    self.fns.call = CallState::Idle;
+                }
+                ClientEvent::Closed => {
+                    modem.line_event(LineEvent::Closed);
+                    self.fns.call = CallState::Idle;
+                }
+            }
+        }
+        if self.fns.call == CallState::Idle {
+            self.fns.client = None;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_numbers;
+
+    #[test]
+    fn numbers_are_pairs() {
+        let numbers = parse_numbers("0000=echo; 0570-00=smc;broken; =x\n1=y");
+        assert_eq!(Some(&"echo".to_owned()), numbers.get("0000"));
+        assert_eq!(Some(&"smc".to_owned()), numbers.get("0570-00"));
+        assert_eq!(Some(&"y".to_owned()), numbers.get("1"));
+        assert_eq!(3, numbers.len());
+    }
+}

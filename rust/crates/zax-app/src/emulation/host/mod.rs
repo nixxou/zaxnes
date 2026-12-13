@@ -12,6 +12,7 @@ mod bk2_movies;
 pub mod cheats;
 mod commands;
 mod floppies;
+mod fns_link;
 mod media_open;
 mod game_options;
 mod game_ports;
@@ -229,6 +230,8 @@ pub struct EmulationHost<C: GameCatalog, V: GameView = NoView> {
     bezel_downloader: Option<crate::bezels::Downloader>,
     /// Lot BEZELS: what the notifications of the download of every bezel said last.
     bezel_report: bezels::BezelReport,
+    /// Lot FNS-MODEM: the Famicom Network System's modem connection and the built-in server.
+    fns: fns_link::FnsLink,
     /// Lot BEZELS: whether the window of the download of every bezel is shown.
     bezel_window: bool,
     scene: SceneState,
@@ -505,6 +508,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             paths,
             bezel_downloader: None,
             bezel_report: bezels::BezelReport::default(),
+            fns: fns_link::FnsLink::default(),
             bezel_window: false,
             scene,
             games,
@@ -2340,6 +2344,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         self.flash
             .advance_with(&self.paths, real_seconds, || core.export_flash_save());
         self.advance_turbo_file(real_seconds);
+        self.advance_fns_link();
     }
 
     /// The Turbo File of a game made for one: plugged with its file's content when the game

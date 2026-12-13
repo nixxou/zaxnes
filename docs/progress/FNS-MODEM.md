@@ -60,7 +60,7 @@ waiting on it (console to console, as FCNS-Messenger and SMB-FCNS do on two real
 2. [ ] The keypad controller (HVC-051, 24 bits on `$4016` D1) as an accessory.
 3. [ ] `zax-fns-server` crate: the link protocol, the switchboard, the Super Mario Club service
        (Rust port of the SMC-Server builders and its `site/` data), and the standalone binary.
-4. [ ] Zaxnes: the modem transport, the "Network server" settings category, the modem
+4. [x] Zaxnes: the modem transport, the "Network" settings tab (server + modem), the modem
        accessory's server address and phone number.
 5. [ ] End-to-end checks: SMB-FCNS and FCNS-Messenger built locally, two Zaxnes on one server.
 6. [ ] Cartridge services: each one needs its dump to reverse its client (JRA-PAT, Famicom

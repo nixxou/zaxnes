@@ -1911,6 +1911,18 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
          profiles, not for playing. See docs/EDITOR.md. Default: off.",
     ),
 
+    (
+        "detail.network.server.enabled",
+        "Runs a Famicom Network System server inside Zaxnes, at the address below. A game's \
+         modem dials it when the modem's own server field is empty, and other consoles can dial \
+         it too when it listens on 0.0.0.0. The standalone zaxnes-fns-server program is the same \
+         server, to put online. Default: off.",
+    ),
+    (
+        "detail.network.server.console_calls",
+        "Lets a console wait for calls on its number and another dial it: the two are then \
+         joined byte for byte, as two Famicom Network Systems on one phone line. Default: on.",
+    ),
     // ---------------------------------------------------- RetroAchievements tab
     (
         "detail.achievements.enabled",
@@ -2122,6 +2134,23 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     (keys::HANDHELD_CAMERA_KEPT, "Camera kept"),
     (keys::HANDHELD_CAMERA_RESTORED, "Camera restored"),
     // ----------------------------------- RetroAchievements (Rust-only)
+    (keys::TAB_NETWORK, "Network"),
+    (keys::NET_INTRO, "The Famicom Network System's modem dials a server instead of a phone line. This Zaxnes can run one, for itself or for other consoles; the standalone zaxnes-fns-server program does the same online."),
+    (keys::NET_SERVER_HEADING, "Server"),
+    (keys::NET_SERVER_LISTEN, "Listen on (address:port)"),
+    (keys::NET_SERVER_NUMBERS, "Numbers (number=service; ...)"),
+    (keys::NET_SERVER_SERVICES, "Services: echo (sends back what it receives). 0.0.0.0 lets other machines in."),
+    (keys::NET_SERVER_RUNNING, "Server running on {0}"),
+    (keys::NET_SERVER_STOPPED, "Server stopped"),
+    (keys::NET_SERVER_ERROR, "The server cannot listen: {0}"),
+    (keys::NET_MODEM_HEADING, "Modem (Famicom Network System adapter)"),
+    (keys::NET_MODEM_SERVER, "Server to dial (address:port)"),
+    (keys::NET_MODEM_SERVER_HINT, "empty: this Zaxnes's server"),
+    (keys::NET_MODEM_NUMBER, "This console's number (incoming calls)"),
+    (keys::NET_MODEM_IDLE, "Modem: no call"),
+    (keys::NET_MODEM_CALLING, "Modem: calling {0}"),
+    (keys::NET_MODEM_WAITING, "Modem: waiting for calls to {0}"),
+    (keys::NET_MODEM_CONNECTED, "Modem: connected"),
     (keys::TAB_ACHIEVEMENTS, "RetroAchievements"),
     (keys::ACH_LIST, "Achievements of the game"),
     (keys::ACH_LIST_EMPTY, "No achievements: no game is running, or RetroAchievements doesn't know it."),
@@ -2169,6 +2198,8 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     (keys::ACH_KEY_SHIFT, "Shift"),
     (keys::ACH_KEY_SPACE, "Space"),
     (keys::ACH_KEY_DONE, "OK"),
+    ("setting.network.server.enabled", "Run the Famicom Network System server"),
+    ("setting.network.server.console_calls", "Let consoles call each other"),
     ("setting.achievements.enabled", "Enable RetroAchievements"),
     ("setting.achievements.encore", "Encore mode (unlocked achievements fire again)"),
     ("setting.achievements.unofficial", "Test the unofficial achievements"),

@@ -379,6 +379,12 @@ setting_ids! {
     AchievementsChallenges => "achievements.challenges",
     AchievementsUsername => "achievements.username",
     AchievementsToken => "achievements.token",
+    NetServerEnabled => "network.server.enabled",
+    NetServerListen => "network.server.listen",
+    NetServerConsoleCalls => "network.server.console_calls",
+    NetServerNumbers => "network.server.numbers",
+    NetModemServer => "network.modem.server",
+    NetModemNumber => "network.modem.number",
     CheatsDatabase => "cheats.database",
 }
 
