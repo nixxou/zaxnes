@@ -596,3 +596,20 @@ fn mapper_124_has_a_coin_slot() {
     assert!(machine_with(&image, "MegaType3.nes").has_coin_slot());
     assert!(!machine_with(&image_of(0), "Plain.nes").has_coin_slot());
 }
+
+/// `mapper134.cpp` `getPRGBank`: `$6001` D7 an NROM-256 mode on the chip's `$8000` bank, so
+/// `$C000` is that bank's third 8 KiB page; `$6000` D7 then locks the registers.
+#[test]
+fn mapper_134_has_an_nrom_mode_and_a_lock() {
+    let mut image = paged_image_of(0);
+    image[6] = 0x60;
+    image[7] = 0x80;
+    let mut core = machine_with(&image, "M134.nes");
+    enable_ram(&mut core);
+    core.write_memory(0x6001, 0x80);
+    assert_eq!(core.read_memory(0x8000), 0);
+    assert_eq!(core.read_memory(0xC000), 2, "NROM-256 from the chip's bank 0");
+    core.write_memory(0x6000, 0x80);
+    core.write_memory(0x6001, 0x00);
+    assert_eq!(core.read_memory(0xC000), 2, "locked: $6001 is no longer written");
+}
