@@ -107,3 +107,13 @@ waiting on it (console to console, as FCNS-Messenger and SMB-FCNS do on two real
   gives "加入者登録が完了しました" (registration complete). Error screen code = $05A5/6 + $60A8..
 - Probe: `TRACE=from,to` logs every instruction (PC, bytes, bank signature) through
   `run_frame_slice`; helper scripts in C:/zaxbuild/tmp/dis6502 (dis.py, jra.py, run.sh).
+- `jrapat` service (85f68e8b): codec + registration, end-to-end test `fns_jrapat_tests.rs`.
+- After registration: title notice, login (subscriber + password, pad A confirms), then
+  "betting guidelines not obtained" -> second call. It dials the number kept from the
+  registration reply's header (all zeros -> dials "0"), request `01` + 20 zeros.
+- Reply types the cartridge checks (bank 3): `02` $9580, `12` $9764, `22` $9319, `32` $944C,
+  `38` $94E6 (through $9805); `05 15 25 26 35 36 37 38 45 55 65 75` through $A8C3 (also takes
+  `FF`, a continuation). Every reply: 38-digit header (type, result code, 32 digits), then
+  bodies copied by $9156 tables: `02` = 114 (-> $6B0C) + 580 (-> $6B7E/$6DC3/$7008, slot by
+  digit 152, probably one per racecourse); `22` = 806 -> $6337; `32` = 867 -> $643C; `38` =
+  843 -> $67B0; `12` = 64 -> $726F.
