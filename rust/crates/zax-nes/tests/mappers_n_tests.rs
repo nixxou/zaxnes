@@ -1011,16 +1011,17 @@ fn mappers_n_529_maps_one_16_kib_bank_from_a000() {
     assert_eq!(Some(1), core.cartridge_mut().unwrap().try_cpu_read(0x5000));
 }
 
-/// nesdev "NES 2.0 Mapper 266": CPU A13/A14 crossed into a `VRC4e`, `$900C` giving PRG A16-A15
-/// over the chip's own 8 KiB banks, CHR 0 at CPU `$D000`.
+/// NintendulatorNRS `mapper266.cpp` and Mesen2 `CityFighter.h` (lot 10j audit): CPU A13/A14
+/// crossed into a `VRC4e`, `$900C` D2-D3 a whole 32 KiB PRG bank over the chip's, CHR 0 at CPU
+/// `$D000`.
 #[cfg(feature = "board-266")]
 #[test]
-fn mappers_n_266_crosses_a13_a14_and_adds_an_outer_bank() {
+fn mappers_n_266_crosses_a13_a14_and_selects_32_kib() {
     let mut core = MapperRom::new(266).prg(32).chr(256).load();
     core.mapper_write(0x8000, 1);
-    core.mapper_write(0x900C, 2);
-    let windows = core.prg_windows();
-    assert_eq!((9, 11), (windows[0], windows[3]));
+    assert_eq!([0, 1, 2, 3], core.prg_windows(), "the VRC4's PRG registers reach nothing");
+    core.mapper_write(0x900C, 0x0A);
+    assert_eq!([8, 9, 10, 11], core.prg_windows());
     core.mapper_write(0xD000, 5);
     assert_eq!(5, core.chr_windows()[0]);
 }
