@@ -1391,6 +1391,9 @@ impl Cartridge {
         let drpcjr = mapper == 0 && mappers::drpcjr::is_bios_prg(rom.prg_rom(), rom.chr_rom());
         #[cfg(not(feature = "board-drpcjr"))]
         let drpcjr = false;
+        // Lot 10j audit: 68.1's licence window counts CPU cycles (`mapper068.cpp` `cpuCycle`); by
+        // submapper, so every other Sunsoft-4 game stays off the list.
+        let sunsoft4_license = mapper == 68 && rom.header().submapper == 1;
         // The header's number: an alias may differ from its board here (NES20DB step 8: 3870
         // runs mapper 30's board without its bus conflicts).
         let bus_conflicts = registry::has_bus_conflicts(header_mapper, rom.header());
@@ -1505,7 +1508,12 @@ impl Cartridge {
             // board's power-on setting (nesdev, "INES Mapper 083").
             // NES20DB step 6: mapper 1 submapper 6 (`Fns2me`) times its IRQ in CPU cycles; by
             // submapper, so the MMC1 proper stays off the list.
-            clocks_on_cpu_cycle: clocks_on_cpu_cycle(mapper) || fns_2me || bbk || maxi15_prototype || drpcjr,
+            clocks_on_cpu_cycle: clocks_on_cpu_cycle(mapper)
+                || fns_2me
+                || bbk
+                || maxi15_prototype
+                || drpcjr
+                || sunsoft4_license,
         };
         cartridge.reset();
         Ok(cartridge)

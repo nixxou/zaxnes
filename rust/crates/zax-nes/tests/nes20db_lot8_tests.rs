@@ -2126,3 +2126,22 @@ fn mapper_283_follows_the_gs_2004() {
     let core = MapperRom::new(283).prg(34).chr(8).load();
     assert_eq!(0x20, core.read_memory(0x6100), "272 KiB: page $20 at $6000");
 }
+
+/// 68.1 is *Nantettatte!! Baseball* (NintendulatorNRS `mapper068.cpp`): bank 7 fixed at `$C000`,
+/// `$F000` D3 clear the subboard ROM (bank 8) at `$8000`, readable only after a write to
+/// `$6000-$7FFF` with the work RAM off; D3 set an internal bank (lot 10j audit).
+#[test]
+fn mapper_68_1_reads_the_subboard_rom_inside_its_licence_window() {
+    let mut core = MapperRom::new(68).prg(18).chr(16).submapper(1).load();
+    assert_eq!([14, 15], core.prg_windows()[2..]);
+    assert_ne!(
+        16,
+        core.read_memory(0x8100),
+        "open bus before the licence write"
+    );
+    core.mapper_write(0x6000, 0x00);
+    assert_eq!(16, core.read_memory(0x8100), "the subboard ROM answers");
+    core.mapper_write(0xF000, 0x0B);
+    assert_eq!(6, core.read_memory(0x8100), "D3 set: internal bank 3");
+    assert_eq!(7, core.read_memory(0xA100));
+}

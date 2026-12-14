@@ -1,4 +1,4 @@
-use super::{windows_for, Mapper};
+use super::{windows_for, Mapper, NO_ROM_WINDOW};
 use crate::cartridges::{BankWindows, CartridgeMemory};
 use crate::NametableMirroring;
 
@@ -44,7 +44,16 @@ use crate::state::{InvalidState, StateReader, StateWriter};
 /// `docs/progress/MF-6c.md` step 4 has the figure and
 /// `docs/review/BOARD-FEATURES.md` the row.
 ///
-/// # What is left out, and recorded: *Nantettatte!! Baseball*
+/// # *Nantettatte!! Baseball*: submapper 1 (lot 10j audit)
+///
+/// nes20db files the game as 68.1 and appends the subboard's 16 KiB ROM to the image (147 456
+/// bytes, the ROM's bank 8). NintendulatorNRS (`mapper068.cpp`) runs it, and this board now
+/// follows it on submapper 1: `$C000-$FFFF` is bank 7; `$F000` D3 clear selects the external ROM
+/// at `$8000-$BFFF`, readable for 107 520 CPU cycles after a write to `$6000-$7FFF` with the
+/// work RAM disabled (the licensing check) and open bus otherwise; D3 set selects internal bank
+/// D0-D2. The note below is what stood before, on submapper 0.
+///
+/// # What was left out on submapper 0
 ///
 /// That one cartridge has a second PRG-ROM on a subboard, selected by a bit of `$F000` and gated
 /// by a licensing timer the board starts when $6000-$7FFF is written. **A second ROM image has no
@@ -77,6 +86,12 @@ pub struct Sunsoft4 {
     /// A field and not a `match`, for the reason `Mmc3Board::nametable_pages` gives: that dispatch
     /// is consulted once per nametable fetch. Derived — `load_registers` recomputes it.
     nametable_pages: [i32; 4],
+    /// NES 2.0 submapper 1, *Nantettatte!! Baseball*'s external ROM (lot 10j audit).
+    sub1: bool,
+    /// `externalAccess`: the external ROM answers (submapper 1).
+    external: bool,
+    /// `timer`: CPU cycles left before `external` drops (submapper 1).
+    timer: u32,
 }
 
 impl Sunsoft4 {
@@ -94,7 +109,19 @@ impl Sunsoft4 {
             prg: 0,
             prg_ram_on: false,
             nametable_pages: [super::super::Cartridge::FOLLOW_MIRRORING; 4],
+            sub1: memory.rom().header().submapper == 1,
+            external: false,
+            timer: 0,
         }
+    }
+
+    /// `mapper068.cpp` `interceptWRAMWrite`: the licensing window.
+    const LICENSE_CYCLES: u32 = 107_520;
+
+    /// Whether `$8000-$BFFF` reads the external ROM's open bus (submapper 1, D3 clear, no
+    /// licence window running).
+    const fn external_open_bus(&self) -> bool {
+        self.sub1 && self.prg & 0x08 == 0 && !self.external
     }
 
     /// Whether the CHR-ROM nametable mode is both decoded and served.
@@ -113,8 +140,15 @@ impl Sunsoft4 {
         }
         // "Bank 0's initial state is undefined, but some roms expect it to be the first page"
         // (Mesen 2, `Sunsoft4.h:53`), which is what a register of zero names anyway.
-        self.banks.map_prg_16k(0, i32::from(self.prg));
-        self.banks.map_prg_16k(2, -1);
+        if self.sub1 {
+            // `mapper068.cpp` `sync`: bank 7 fixed, D3 clear the external ROM (bank 8).
+            let low = if self.prg & 0x08 == 0 { 8 } else { self.prg & 0x07 };
+            self.banks.map_prg_16k(0, i32::from(low));
+            self.banks.map_prg_16k(2, 7);
+        } else {
+            self.banks.map_prg_16k(0, i32::from(self.prg));
+            self.banks.map_prg_16k(2, -1);
+        }
         self.refresh_nametable_pages();
     }
 
@@ -158,6 +192,11 @@ impl Mapper for Sunsoft4 {
         writer.write_bool(self.chr_nametables);
         writer.write_u8(self.prg);
         writer.write_bool(self.prg_ram_on);
+        // Submapper 1 only, so that every other game's block is unchanged.
+        if self.sub1 {
+            writer.write_bool(self.external);
+            writer.write_u32(self.timer);
+        }
     }
 
     fn load_registers(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
@@ -167,6 +206,11 @@ impl Mapper for Sunsoft4 {
         self.chr_nametables = reader.read_bool()?;
         self.prg = reader.read_u8()?;
         self.prg_ram_on = reader.read_bool()?;
+        if self.sub1 {
+            self.external = reader.read_bool()?;
+            self.timer = reader.read_u32()?;
+        }
+        self.update_banks();
         // Derived, and therefore not in the block: MF-5a step 3's `level` lesson.
         self.refresh_nametable_pages();
         Ok(())
@@ -187,8 +231,55 @@ impl Mapper for Sunsoft4 {
         self.chr_nametables = false;
         self.prg = 0;
         self.prg_ram_on = false;
+        self.external = false;
+        self.timer = 0;
         memory.set_mirroring(NametableMirroring::Vertical);
         self.update_banks();
+    }
+
+    /// Submapper 1: `$8000-$BFFF` goes through [`Mapper::try_read_prg`], the licence window
+    /// changing it without a CPU write.
+    fn rom_windows(&self, memory: &CartridgeMemory) -> [usize; 4] {
+        let mut windows = self.banks.rom_windows(memory.rom().prg_rom().len());
+        if self.sub1 {
+            windows[0] = NO_ROM_WINDOW;
+            windows[1] = NO_ROM_WINDOW;
+        }
+        windows
+    }
+
+    fn try_read_prg(&self, memory: &CartridgeMemory, address: u16) -> Option<u8> {
+        if (0x8000..0xC000).contains(&address) && self.external_open_bus() {
+            return None;
+        }
+        self.banks
+            .read_prg(address, memory.rom().prg_rom(), memory.prg_ram())
+    }
+
+    /// Submapper 1: a write to `$6000-$7FFF` with the work RAM off opens the licence window.
+    fn intercept_cpu_write(
+        &mut self,
+        _memory: &mut CartridgeMemory,
+        address: u16,
+        _value: u8,
+    ) -> bool {
+        if self.sub1 && (0x6000..0x8000).contains(&address) && !self.prg_ram_on {
+            self.external = true;
+            self.timer = Self::LICENSE_CYCLES;
+            self.update_banks();
+            return true;
+        }
+        false
+    }
+
+    /// `mapper068.cpp` `cpuCycle`: the licence window closes.
+    fn on_cpu_cycle(&mut self, _memory: &mut CartridgeMemory) {
+        if self.timer != 0 {
+            self.timer -= 1;
+            if self.timer == 0 {
+                self.external = false;
+            }
+        }
     }
 
     fn nametable_page(&self, table: i32) -> i32 {
