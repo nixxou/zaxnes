@@ -122,6 +122,12 @@ pub struct Mmc3Board<
     /// byte of any other board's block moves (REQ-CORE-090).
     #[cfg(feature = "board-mmc3-chrram")]
     chr_ram_gal: u8,
+    /// Mapper 191: whether the board has the `$90AA` register at all -- only 191.1, the 赌神
+    /// 4-in-1 that NES 2.0 names. A 191.0 or iNES image keeps the plain chip with its CHR-RAM:
+    /// the Chinese translations built on 191 (Downtown Special, Mighty Final Fight...) swap
+    /// `$C000` and froze under the register. From the header, never saved.
+    #[cfg(feature = "board-191")]
+    has_90aa: bool,
     /// Mappers 47 and 37: the outer register at $6000-$7FFF, three bits wide.
     ///
     /// 047 is `[.... ...B]` and 037 `[.... .QBB]`, so bits 3-7 are not latched by either — which
@@ -526,6 +532,8 @@ impl<
             chr_ram_windows: 0,
             #[cfg(feature = "board-mmc3-chrram")]
             chr_ram_gal: Self::power_on_gal(memory),
+            #[cfg(feature = "board-191")]
+            has_90aa: Self::IS_191 && header.is_nes20 && header.submapper == 1,
             #[cfg(feature = "board-mmc3-multicart")]
             outer: 0,
             #[cfg(feature = "board-mmc3-multicart")]
@@ -926,7 +934,7 @@ impl<
         }
 
         #[cfg(feature = "board-191")]
-        if Self::IS_191 {
+        if self.has_90aa {
             self.overlay_191();
         }
     }
@@ -1383,7 +1391,7 @@ impl<
         // `mapper191.cpp` `writeReg`: `$90AA` exactly is the board's register, the rest of
         // `$9000-$9FFF` the chip's.
         #[cfg(feature = "board-191")]
-        if Self::IS_191 && address == 0x90AA {
+        if self.has_90aa && address == 0x90AA {
             self.chr_ram_gal = value;
             self.update_banks();
             return;

@@ -2378,6 +2378,12 @@ fn mapper_191_has_its_90aa_register() {
     let plain = MapperRom::new(191).prg(32).chr(256).load();
     assert_eq!([0, 1, 30, 31], plain.prg_windows(), "191.0: reg 3");
     assert_eq!(0, plain.chr_bank(0x0000));
+    // 191.0 has no register: `$90AA` is the chip's bank select and `$C000` swaps freely (the
+    // Chinese translations on 191 froze when it was decoded there).
+    let mut plain = plain;
+    plain.mapper_write(0x90AA, 0x46);
+    plain.mapper_write(0x8001, 5);
+    assert_eq!([30, 1, 5, 31], plain.prg_windows(), "191.0: plain chip");
     let mut core = MapperRom::new(191).submapper(1).prg(32).chr(256).load();
     assert_eq!(
         [0, 1, 24, 25],
