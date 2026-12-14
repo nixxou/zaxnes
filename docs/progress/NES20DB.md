@@ -404,6 +404,12 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       197.0 layout. They now take NRS's `mapper197.cpp` windows and 197.3 its `$6000` outer
       register: Super Fighter III (197.1) fights instead of garbage, the Mortal Kombat
       medallion (197.2) is whole, the Super 2-in-1 menu (197.3) waits as in NRS.
+      The full rescan puts each dump on nes20db's pair first (by CRC), never counts nes20db's bad
+      dumps and rejects junk headers that only look like NES 2.0. Its 31 additions and the 25
+      reclassified dumps (under both headers) run as in NRS or better, but one: the Waixing
+      Shanghai Tycoon (nes20db 242.0) stayed grey on Mesen2's 242 layout. 242.0 now takes
+      NRS's 43-272 board like 242.1-3; the 7 other local 242.0 dumps are unchanged, and the old
+      layout is parked behind `m242-mesen`.
 - [x] 10e, checks owed (2026-12-12): *Mega Man Remastered* (iNES 4, the database's 4.6) plays
       into its stages and pause screen, the same frames under Smart and Database first. The 28
       bench images not ok under both headers, each against NintendulatorNRS: expected for the
