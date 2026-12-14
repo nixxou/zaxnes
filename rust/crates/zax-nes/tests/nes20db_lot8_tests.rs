@@ -2542,3 +2542,17 @@ fn m51_1_follows_nrs_sync1() {
     assert_eq!([8, 9, 14, 15], core.prg_windows());
     assert_eq!(0x2B, core.read_memory(0x6100), "4 << 1 | $23");
 }
+
+/// 342 (COOLGIRL): a write at `$8000-$FFFF` reaches the flash and the mapper alike (FCEUX's
+/// `COOLGIRL_WRITE`, by the board's author); 3-in-1 Fruit Machine leaves the flash writable
+/// (`$5007` D2) and still banks its MMC3.
+#[test]
+fn m342_writable_flash_still_banks() {
+    let mut core = MapperRom::new(342).prg(16).chr_ram(8 * 1024).load();
+    for (address, value) in [(0x5002, 0x78), (0x5006, 0x14), (0x5007, 0x07)] {
+        core.mapper_write(address, value);
+    }
+    core.mapper_write(0x8000, 0x06);
+    core.mapper_write(0x8001, 0x0D);
+    assert_eq!(13, core.prg_windows()[0]);
+}

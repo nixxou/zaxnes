@@ -421,9 +421,10 @@ impl CoolGirl {
             self.fix();
             return;
         }
+        // The flash and the mapper both see the write, as in FCEUX's `COOLGIRL_WRITE` (by the
+        // board's author): a menu that leaves the flash writable still banks (3-in-1 Fruit Machine).
         if self.flash_can_write {
             self.write_flash(address, value);
-            return;
         }
         self.write_high(address, value);
         self.fix();
