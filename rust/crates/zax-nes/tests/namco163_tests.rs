@@ -1160,3 +1160,27 @@ fn req_core_090_a_mapper_210_state_round_trips_its_mirroring_and_banks() {
     assert_eq!(0x06, prg_bank(&core, 0xA000));
     assert_eq!(0x21, chr_bank(&core, 0x0000));
 }
+
+/// The board's level from its NES 2.0 submapper (submapper audit, NintendulatorNRS
+/// `mapper019.cpp` `submapperVolume`): 19.2 has no expansion sound, 19.4 is 59/34 and 19.5
+/// twice the standard level of 19.0/19.3.
+#[test]
+fn the_namco163_level_follows_the_submapper() {
+    let peak = |submapper: u8| {
+        let mut core = core_for(MapperRom::new(19).prg(32).chr(256).submapper(submapper));
+        load_ram(&mut core, 0x00, &[0xFF, 0xFF]);
+        load_ram(&mut core, 0x78, &channel_registers(0x10000, 0xFC, 0x00, 15));
+        let mut most = 0;
+        for _ in 0..400 {
+            core.bus_mut().tick();
+            most = most.max(expansion(&core));
+        }
+        most
+    };
+    let standard = peak(0);
+    assert!(standard > 0);
+    assert_eq!(standard, peak(3));
+    assert_eq!(0, peak(2));
+    assert_eq!(standard * 59 / 34, peak(4));
+    assert_eq!(standard * 2, peak(5));
+}
