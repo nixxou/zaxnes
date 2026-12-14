@@ -2469,6 +2469,14 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   writes 0 to CPU RAM `$0100` at every reset in NRS, not reproduced here (the menu's own reset
   path is what the cart relies on; no dump at hand); 213, 249 and 301 moved to NRS too; 286's two failing nes20db dumps
   (`16604E70`, `44B9ACF2`) and 518 `40A4C574` fail in NRS too.
+- **NS25** FK23C iNES 1.0 memory (lot 10k, 2026-12-14): the 256 KiB CHR-RAM / 32 KiB work-RAM
+  defaults are Mesen2's "no DB entry" case; a dump the database knows now takes the database's
+  sizes (CaH4e3 *KT-A Super Game* `6063F4D5` selected the phantom CHR-RAM with `$5000` D5 and
+  drew nothing; 24 other iNES 1.0 176 dumps pixel-identical). **Open:** *FK-8008 4-in-1*
+  `3907578B` and *Super Game 4-in-1 (Super Contra)* `C6D97331`, 512 KiB + 512 KiB, are 176.1 in
+  nes20db and boot black in submapper 1 here and in NintendulatorNRS; both draw in submapper 0
+  (NRS's own iNES 1.0 heuristic would give 0). Kept on the database's number; the sub-1 boot in
+  the last outer bank (`fk23reg[1] = 0xFF`) is the suspect for 512 KiB carts.
 - **NS24** UNIF images take NintendulatorNRS's iNES 1.0 submapper heuristics (lot 10k,
   2026-12-14), as NRS reads UNIF as iNES 1.0 and has no database: `mapper176.cpp` (battery 2,
   1 MiB + 1 MiB or 256 + 128 KiB 1, 8 MiB+ CHR-less 2, 4 MiB CHR-less 3) and `mapper215.cpp`
