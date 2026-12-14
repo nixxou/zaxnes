@@ -2481,7 +2481,10 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   (identity CHR, NROM-128 PRG), and the CHR-RAM "Nice Code" Atari ports on mapper 4 (nes20db
   `75A4FCE1` *Breakout*, `047A3D53` *Canyon Bomber*, `405B0188` *Air Sea Battle*) only draw
   with it: they upload their tiles before writing any bank register. `Mmc3::POWER_ON_BANKS`
-  now holds that consensus for the chip and every board built on it. The real power-on
+  now holds that consensus for the chip and every board built on it. Measured on the owner's bench
+  (754 MMC3-family images, frame 1200, old state against new): 367 identical, 387 changed, every
+  one inspected going from garbled to right (about 380 ProjectPnP plug-and-play titles and the
+  8VDd Chinese RPGs the 2026-12-12 bench had noted garbled); no regression found. The real power-on
   contents remain an open question (a random option would be the faithful form).
 - **NS18** A savestate taken while a board's expansion audio is not silent does not save back
   byte for byte (REQ-CORE-092): `Apu2A03::load_state_inner` rebuilds `level` from the five APU

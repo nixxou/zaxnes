@@ -327,6 +327,18 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       Smart's recorded exceptions (4ee5b772, owner's rule: a proven-wrong header listed by CRC).
       Black in NRS as well, not ours: 286 16604E70 and 44B9ACF2, 004 60EC83AC, 256 06886D00,
       7BB11DE7, DE0A7DB2; the two 011 need Zappers.
+- [ ] 10k, numbering and board audit against NintendulatorNRS (owner request 2026-12-14, after
+      the iNES 1.0 rule exposed boards numbered after Mesen2/FCEUX/nesdev): every supported
+      number checked on nes20db's own dumps where local (353 numbers), the rest by reading NRS
+      (257 without a local dump). Working notes: `C:/zaxbuild/audit/AUDIT.md` (local only).
+      Fixed so far: 27 (839f1081), 83.2 (2ef9d200), 304 (6d399169), 217/205/219 (ff93c5b1),
+      266 (1cc0e382), 319 (04d65720), MMC3 power-on banks (802fffee, NS19: about 385 plug and
+      play titles and the 8VDd Chinese RPGs from garbled to right, no regression on 754
+      images), 283 (3dda5805), 68.1 (740399ef), 213/249 (12c3868d), 301 (7c4eec69), 343.0
+      (44b0ff3e), 221.0 (e728c99f), 487/333 submapper 0 (518c157b). Harness false failures
+      (sizes not multiple of 16/8 KiB, byte 13 missing, Start pulses) cleared 34 dumps. Failing
+      in NRS too: 286 x2, 518 40A4C574. Left: submapper splits 52, 196, 399, 360, 438, 340;
+      the owner's bootleg.games archives (ggdjr/Yhc, 22 of the synthetic-only multicarts).
 - [x] 10e, checks owed (2026-12-12): *Mega Man Remastered* (iNES 4, the database's 4.6) plays
       into its stages and pause screen, the same frames under Smart and Database first. The 28
       bench images not ok under both headers, each against NintendulatorNRS: expected for the
