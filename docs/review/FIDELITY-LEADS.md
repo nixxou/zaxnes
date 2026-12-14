@@ -2469,6 +2469,21 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   writes 0 to CPU RAM `$0100` at every reset in NRS, not reproduced here (the menu's own reset
   path is what the cart relies on; no dump at hand); 213, 249 and 301 moved to NRS too; 286's two failing nes20db dumps
   (`16604E70`, `44B9ACF2`) and 518 `40A4C574` fail in NRS too.
+- **NS26** UNIF numbering and database lookup follow NintendulatorNRS (lot 10k, 2026-12-14).
+  `NES.cpp`'s UNIF table was compared name by name with ours (puNES's `find_board`): 30 names
+  NRS numbers were missing and are added (313, 315, 377, 396, 411, 428 x3, 439 x2, 444, 445,
+  448, 453, 458 x2, 486, 498, 500-502, 535, 537, 577, 579, 583, 587, 61.1, 285.1, 134, 257);
+  `BMC-8157` is 242 (was 301), `MINDKIDS` 268.1 (was 224.1), `STREETFIGTER-GAME4IN1` 49.1;
+  NRS's RAM sizes are written to bytes 10/11 (FS005, COOLBOY/MINDKIDS/COOLGIRL 256 KiB
+  CHR-RAM, EDU2000, SA-9602B, QTAI and the 8 KiB CHR-RAM beside CHR-ROM boards), KN-20 is
+  vertical, NTBROM/FS304/DRIPGAME battery-backed. The cartridge database was looked up with the
+  UNIF file's own CRC, so no UNIF image ever took a correction; it now uses the converted NES 2.0
+  image (header and data CRC), the identity of saves and states unchanged. Mapper 42 gains
+  NRS's submapper 2, the Kaiser KS-018 (`mapper042-2.h`, N118 R5 >> 1 at `$6000`, fixed 32 KiB,
+  mirroring at `$4025`): *Green Beret* (five images) was garbled and plays. Of 125 local UNIF
+  images only *Green Beret* x2 and *4-in-1 CK-001* changed, all to correct. **Open:** names NRS
+  matches with a leading space are matched here after trimming; NRS's KN-20 forces mirroring
+  only through `UNIF_Mirroring`, whose other uses are not reproduced.
 - **NS25** FK23C iNES 1.0 memory (lot 10k, 2026-12-14): the 256 KiB CHR-RAM / 32 KiB work-RAM
   defaults are Mesen2's "no DB entry" case; a dump the database knows now takes the database's
   sizes (CaH4e3 *KT-A Super Game* `6063F4D5` selected the phantom CHR-RAM with `$5000` D5 and
