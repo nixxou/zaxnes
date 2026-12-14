@@ -2510,3 +2510,15 @@ fn m440_sonic_rec9388_registers() {
     // `$53xx` toggles on CPU reads only; a peek leaves it.
     assert_eq!(core.read_memory(0x5300), core.read_memory(0x5300));
 }
+
+/// 560 has 8 KiB of work RAM at `$6000` (NintendulatorNRS `mapper560.cpp` `SetPRG_RAM8`): the
+/// HongYuan 8-in-1 builds its menu there and copies it to the nametables from `$7000`.
+#[cfg(feature = "board-560")]
+#[test]
+fn m560_has_work_ram() {
+    let mut core = MapperRom::new(560).prg(8).chr(128).load();
+    core.mapper_write(0x7000, 0x5A);
+    core.mapper_write(0x6001, 0xA5);
+    assert_eq!(0x5A, core.read_memory(0x7000));
+    assert_eq!(0xA5, core.read_memory(0x6001));
+}

@@ -2009,9 +2009,17 @@ impl Mapper for IrqP {
         if let Some(chip) = &self.one_bus {
             return chip.rom_bank_6000().is_none();
         }
+        // 560: NintendulatorNRS `mapper560.cpp` maps 8 KiB of work RAM at `$6000` on both boards
+        // (`SetPRG_RAM8(0x6, 0)`); the HongYuan 8-in-1 builds its menu there and copies it into
+        // the nametables from `$7000`.
         matches!(
             self.kind,
-            IrqPKind::M417 | IrqPKind::M558 | IrqPKind::M561 | IrqPKind::M562 | IrqPKind::M20
+            IrqPKind::M417
+                | IrqPKind::M558
+                | IrqPKind::M561
+                | IrqPKind::M562
+                | IrqPKind::M20
+                | IrqPKind::M560
         ) || (self.kind == IrqPKind::M528 && self.regs[0] == 0x01)
     }
 
