@@ -2402,3 +2402,25 @@ fn mapper_191_has_its_90aa_register() {
     core.mapper_write(0x90AB, 0x03);
     assert_eq!([0, 1, 26, 27], core.prg_windows(), "only $90AA");
 }
+
+/// A Front Fareast trainer runs at power-on only when its `$7003` entry is its own code: a
+/// `JMP` out of the trainer is a jump table the patched game calls itself (Famicom Yakyuu Ban's
+/// GoodSet image, `JMP $FEF0`, froze when it ran).
+#[cfg(feature = "board-ffe")]
+#[test]
+fn ffe_trainer_runs_only_when_its_entry_stays_in_it() {
+    let with_trainer = |entry: [u8; 3]| {
+        let mut image = MapperRom::new(6).prg(8).image();
+        image[6] |= 4;
+        let mut trainer = vec![0u8; 512];
+        trainer[..3].copy_from_slice(&[0x4C, 0x12, 0x70]);
+        trainer[3..6].copy_from_slice(&entry);
+        image.splice(16..16, trainer);
+        let mut core = zax_nes::NesCore::new();
+        assert!(core.load_rom(&image, "ffe.nes").success);
+        core.cartridge().unwrap().boot_program().is_some()
+    };
+    assert!(with_trainer([0x4C, 0x22, 0x70]), "Magic Card entry");
+    assert!(with_trainer([0x60, 0x06, 0x70]), "an RTS");
+    assert!(!with_trainer([0x4C, 0xF0, 0xFE]), "a jump into the game");
+}

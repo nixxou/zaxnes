@@ -373,9 +373,18 @@ impl Mapper for FrontFareast {
     /// A Magic Card image's trainer (any number but 17) is called at `$7003` before the game's
     /// reset vector: the copier's BIOS at `$5000` (NintendulatorNRS `mapper006.cpp` `reset`,
     /// `SetPC(0x5000)`).
+    ///
+    /// Not when `$7003` jumps out of the trainer: a Magic Card trainer's entry is its own code
+    /// (49 Front Fareast images with trainers, all `$70xx`/`$71xx` or an `RTS`), while a trainer
+    /// whose `$7003` is a `JMP`/`JSR` into the game's ROM is a jump table the patched game calls
+    /// itself. *Famicom Yakyuu Ban*'s GoodSet image (`JMP $FEF0`) froze when it ran at power-on
+    /// (grey in NintendulatorNRS too) and boots as before lot 10e without.
     fn boot_program(&self, memory: &CartridgeMemory) -> Option<super::BootProgram> {
         let trainer = memory.rom().trainer();
-        (self.number != 17 && trainer.len() == 512).then(|| super::BootProgram {
+        let leaves_trainer = trainer.len() == 512
+            && matches!(trainer[3], 0x20 | 0x4C)
+            && !(0x70..=0x71).contains(&trainer[5]);
+        (self.number != 17 && trainer.len() == 512 && !leaves_trainer).then(|| super::BootProgram {
             address: 0x7000,
             init: 0x7003,
             data: trainer.to_vec(),
