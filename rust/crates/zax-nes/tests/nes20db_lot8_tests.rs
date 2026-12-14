@@ -2113,6 +2113,41 @@ fn mapper_319_follows_the_hp_898f() {
     assert_eq!(56, core.chr_windows()[0], "latch D0 sets it");
 }
 
+/// A UNIF FK23C image takes NintendulatorNRS's `mapper176.cpp` size heuristic, as NRS reads UNIF
+/// as iNES 1.0: 1 MiB PRG + 1 MiB CHR is submapper 1, which boots in the last outer bank (the
+/// CaH4e3 *4-in-1* FK23C8078/FK23C8244 carts); 512 KiB + 512 KiB stays 0 (lot 10k audit).
+#[test]
+fn unif_fk23c_takes_the_nrs_submapper_heuristic() {
+    fn unif(prg: usize, chr: usize) -> Vec<u8> {
+        let mut image = b"UNIF".to_vec();
+        image.extend_from_slice(&7u32.to_le_bytes());
+        image.resize(32, 0);
+        for (id, body) in [
+            (*b"MAPR", b"BMC-FK23C\0".to_vec()),
+            (*b"PRG0", vec![0xEA; prg]),
+            (*b"CHR0", vec![0; chr]),
+            (*b"MIRR", vec![5]),
+        ] {
+            image.extend_from_slice(&id);
+            image.extend_from_slice(&u32::try_from(body.len()).unwrap().to_le_bytes());
+            image.extend_from_slice(&body);
+        }
+        image
+    }
+    for (prg, chr, sub) in [
+        (1 << 20, 1 << 20, 1u8),
+        (1 << 19, 1 << 19, 0),
+        (1 << 18, 1 << 17, 1),
+    ] {
+        let mut core = zax_nes::NesCore::new();
+        let load = core.load_rom(&unif(prg, chr), "fk23c.unf");
+        assert!(load.success, "{:?}", load.error);
+        let header = core.cartridge().unwrap().rom().header();
+        assert_eq!(176, core.cartridge().unwrap().mapper_number());
+        assert_eq!(i32::from(sub), i32::from(header.submapper), "{prg} + {chr}");
+    }
+}
+
 /// 189 is NintendulatorNRS's TXC/Yoko Soft board (`mapper189.cpp`): the 32 KiB bank is
 /// `reg | reg >> 4` from power-on 3, written by `$4100-$5FFF` with A8 set and by every
 /// `$6000-$7FFF` write, which the RAM takes too (*Master Fighter II*, lot 10k audit).

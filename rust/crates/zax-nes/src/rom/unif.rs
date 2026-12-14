@@ -185,6 +185,24 @@ const BOARDS: &[(&str, i32, u8, bool, bool)] = &[
 
 /// Whether `image` is a UNIF image (`"UNIF"` and a version, then chunks from byte 32).
 #[must_use]
+/// NintendulatorNRS `mapper176.cpp` `load` for an image without a NES 2.0 submapper: a battery
+/// is a Waixing board (2); 1 MiB PRG + 1 MiB CHR or 256 KiB + 128 KiB are FK-xxx (1); 8 MiB or
+/// more of PRG without CHR is 2 again, 4 MiB without CHR the JX9003B (3); anything else 0.
+fn fk23c_submapper(prg: usize, chr: usize, battery: bool) -> u8 {
+    const KIB: usize = 1024;
+    if battery {
+        2
+    } else if (prg == 1024 * KIB && chr == 1024 * KIB) || (prg == 256 * KIB && chr == 128 * KIB) {
+        1
+    } else if prg >= 8192 * KIB && chr == 0 {
+        2
+    } else if prg == 4096 * KIB && chr == 0 {
+        3
+    } else {
+        0
+    }
+}
+
 pub(crate) fn is_unif(image: &[u8]) -> bool {
     image.starts_with(b"UNIF")
 }
@@ -324,6 +342,15 @@ pub(crate) fn to_nes20(image: &[u8]) -> Result<Vec<u8>, RomLoadError> {
         ));
     }
     let battery = battery || forced_battery;
+    // Lot 10k: NintendulatorNRS reads a UNIF image as iNES 1.0, so `mapper176.cpp`'s size
+    // heuristic picks the submapper; the converted header has to say what it would pick, or
+    // the 1 MiB + 1 MiB *4-in-1* FK23C carts boot in the wrong outer bank (CaH4e3 `05A1F101`,
+    // `20379331`, black here and drawing their menu in NRS).
+    let submapper = if mapper == 176 && submapper == 0 {
+        fk23c_submapper(prg.len(), chr.len(), battery)
+    } else {
+        submapper
+    };
     // `unif_MIRR`: 0 horizontal, 1 and 5 vertical, 4 four-screen; 2 and 3 (single-screen) have
     // no header bit, and those boards set their own.
     let vertical = matches!(mirroring, Some(1 | 5));
