@@ -1161,10 +1161,13 @@ impl LatchMulti {
                 self.flag.then(|| pick(a & 0x02 != 0, H, V))
             }
             // `Gs2004.h:14-20`: `$6000` is 8 KiB page $20, `$8000` a 32 KiB bank (power-on 7).
+            // NintendulatorNRS `mapper283.cpp` (lot 10j audit; Mesen2's `Gs2004.h` starts on bank
+            // 7 and always shows page `$20` at `$6000`, which left nes20db's 320 KiB *方塊全集
+            // 12-in-1* jammed): the whole latch is the 32 KiB bank from power-on 0, and `$6000`
+            // is page `$20` when the PRG-ROM has an extra 16 KiB, `$1F` otherwise.
             LatchKind::M283 => {
-                self.banks
-                    .map_prg_32k(if self.flag { r0 & 0x07 } else { 0x07 });
-                self.rom_6000 = Some(0x20);
+                self.banks.map_prg_32k(r0);
+                self.rom_6000 = Some(if self.pages_16k & 1 != 0 { 0x20 } else { 0x1F });
                 self.banks.map_chr_8k(0);
                 None
             }

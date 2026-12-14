@@ -2112,3 +2112,17 @@ fn mapper_319_follows_the_hp_898f() {
     core.mapper_write(0x8000, 0x01);
     assert_eq!(56, core.chr_windows()[0], "latch D0 sets it");
 }
+
+/// 283 is NintendulatorNRS's GS-2004/GS-2013 (`mapper283.cpp`): the 32 KiB bank is the whole
+/// latch from power-on 0, and `$6000` shows page `$1F` unless the PRG-ROM carries an extra
+/// 16 KiB, then `$20` (lot 10j audit).
+#[test]
+fn mapper_283_follows_the_gs_2004() {
+    let mut core = MapperRom::new(283).prg(40).chr(8).load();
+    assert_eq!([0, 1, 2, 3], core.prg_windows());
+    core.mapper_write(0x8000, 0x03);
+    assert_eq!([12, 13, 14, 15], core.prg_windows());
+    assert_eq!(0x1F, core.read_memory(0x6100), "320 KiB: page $1F at $6000");
+    let core = MapperRom::new(283).prg(34).chr(8).load();
+    assert_eq!(0x20, core.read_memory(0x6100), "272 KiB: page $20 at $6000");
+}
