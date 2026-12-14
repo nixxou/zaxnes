@@ -1819,11 +1819,11 @@ fn mappers_p_436_places_the_onebus_in_an_outer_bank() {
 #[test]
 fn mappers_p_394_switches_between_the_mmc3_and_the_jy_asic() {
     let mut core = MapperRom::new(394).prg(64).chr(256).load();
-    // `$5001` = `$0F`: outer bank `$60` (wrapped to 512 KiB), the MMC3's power-on banks (R6 and
-    // R7 at 0) inside it.
-    assert_eq!([32, 32, 62, 63], core.prg_windows());
+    // `$5001` = `$0F`: outer bank `$60` (wrapped to 512 KiB), the MMC3's power-on banks (R6 = 0,
+    // R7 = 1, NS19) inside it.
+    assert_eq!([32, 33, 62, 63], core.prg_windows());
     core.mapper_write(0x5001, 0x08);
-    assert_eq!([0, 0, 30, 31], core.prg_windows());
+    assert_eq!([0, 1, 30, 31], core.prg_windows());
     core.mapper_write(0x5003, 0x92);
     core.mapper_write(0x5001, 0x00);
     assert_eq!([4, 5, 6, 7], core.prg_windows());
@@ -1834,7 +1834,7 @@ fn mappers_p_394_switches_between_the_mmc3_and_the_jy_asic() {
     core.mapper_write(0x8000, 0x05);
     assert_eq!([5, 0, 0, 31], core.prg_windows());
     core.mapper_write(0x5001, 0x08);
-    assert_eq!([0, 0, 30, 31], core.prg_windows());
+    assert_eq!([0, 1, 30, 31], core.prg_windows());
 }
 
 /// `mapper_446.c`: unlocked, `$8000` is the outer bank and `$A000-$FFFF` banks `$3D-$3F`, and

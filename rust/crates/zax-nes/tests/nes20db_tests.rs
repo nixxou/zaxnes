@@ -245,9 +245,9 @@ fn nes20db_49_1_keeps_its_mode_bits_on_a11() {
 fn nes20db_52_14_takes_chr_a17_from_d4() {
     let mut core = MapperRom::new(52).prg(64).chr(1024).submapper(14).load();
     mmc3_ram_on(&mut core);
-    // D6 makes the window 128 KiB, so the OR's A17 shows: 1 KiB page 0 | 0x80.
+    // D6 makes the window 128 KiB, so the OR's A17 shows: R2's power-on page 4 (NS19) | 0x80.
     core.mapper_write(0x6000, 0x50);
-    assert_eq!(0x80, core.chr_windows()[4]);
+    assert_eq!(0x84, core.chr_windows()[4]);
 }
 
 /// `mapper196.cpp` submapper 2: the chip's A0 is A2, so `$8004` is the data port.

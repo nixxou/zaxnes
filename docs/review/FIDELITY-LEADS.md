@@ -1916,7 +1916,7 @@ places where puNES itself is incomplete are copied, not invented around:
   step with the cartridge as for expansion audio. The VT09/VT369 extras (GPIO at `$4140`, the
   `$3000` window, the relative bank of `$4160`) and the iNES-only VT09 detection are absent;
   submapper 2 and 4 detection by PRG CRC on iNES 1.0 images is puNES's.
-* 394 (`mapper_394.c`): the MMC3 is this core's `Mmc3`, whose power-on banks (R6 = R7 = 0) are
+* 394 (`mapper_394.c`): the MMC3 is this core's `Mmc3`, whose power-on banks (`{0, 2, 4, 5, 6, 7, 0, 1}` since NS19) may be
   not puNES's; a switch from the ASIC back to the MMC3 re-applies the last `$A000` value written
   to it for the mirroring, where puNES's `extcl_after_mapper_init_MMC3` re-applies its own
   `mmc3.mirroring`, which is the same value. The outer CHR bank is ORed over the chip's bank as
@@ -2455,6 +2455,15 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   consoles DMA their nametables from. Checked on the owner's MAME dumps: the Lexibook Compact Cyber
   Arcade, Console Colour, Cyber Arcade Pocket (sideways), Retro TV (HiRes), Seal 30-in-1,
   dreamGEAR DGUN-2561 and Jungle's Soft Zone Fusion menus draw.
+- **NS19** MMC3 power-on bank registers (lot 10j audit, 2026-12-14). The chip's R0-R7 are
+  undefined at power-on; this core had them at 0 (R7 = 1), which left the CHR windows all on
+  banks 0-1. NintendulatorNRS (`h_MMC3.cpp` `reset`), FCEUX (`MMC3RegReset`) and Mesen2
+  (`MMC3.h` `InitMapper` without random power-on state) all start at `{0, 2, 4, 5, 6, 7, 0, 1}`
+  (identity CHR, NROM-128 PRG), and the CHR-RAM "Nice Code" Atari ports on mapper 4 (nes20db
+  `75A4FCE1` *Breakout*, `047A3D53` *Canyon Bomber*, `405B0188` *Air Sea Battle*) only draw
+  with it: they upload their tiles before writing any bank register. `Mmc3::POWER_ON_BANKS`
+  now holds that consensus for the chip and every board built on it. The real power-on
+  contents remain an open question (a random option would be the faithful form).
 - **NS18** A savestate taken while a board's expansion audio is not silent does not save back
   byte for byte (REQ-CORE-092): `Apu2A03::load_state_inner` rebuilds `level` from the five APU
   channels alone, while the saved `level` held the board's share too, so the next save writes the
