@@ -934,7 +934,7 @@ impl<
         }
 
         #[cfg(feature = "board-191")]
-        if self.has_90aa {
+        if Self::IS_191 && self.has_90aa {
             self.overlay_191();
         }
     }
@@ -1391,7 +1391,7 @@ impl<
         // `mapper191.cpp` `writeReg`: `$90AA` exactly is the board's register, the rest of
         // `$9000-$9FFF` the chip's.
         #[cfg(feature = "board-191")]
-        if self.has_90aa && address == 0x90AA {
+        if Self::IS_191 && self.has_90aa && address == 0x90AA {
             self.chr_ram_gal = value;
             self.update_banks();
             return;
