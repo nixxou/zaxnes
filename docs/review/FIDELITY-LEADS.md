@@ -2469,6 +2469,11 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   writes 0 to CPU RAM `$0100` at every reset in NRS, not reproduced here (the menu's own reset
   path is what the cart relies on; no dump at hand); 213, 249 and 301 moved to NRS too; 286's two failing nes20db dumps
   (`16604E70`, `44B9ACF2`) and 518 `40A4C574` fail in NRS too.
+- **NS23** Mapper 189 follows NintendulatorNRS `mapper189.cpp` (lot 10k, 2026-12-14): bank
+  `reg | reg >> 4`, power-on 3, written by `$4100-$5FFF` with A8 and by every `$6000-$7FFF`
+  write (RAM always open, AX5202P type). *Master Fighter II* (`79D7624A`, CaH4e3 set) banks with
+  `STA $6123` and was grey; the other 7 local 189 images are pixel-identical. **Open:** NRS
+  keeps the register across a soft reset; here REQ-CORE-004 (AMD-061) resets it to 3.
 - **NS22** Submapper-0 readings left on another source after the lot 10j audit (2026-12-14),
   where NRS differs and no dump decides. 63 submapper 0 keeps Mesen2's `Bmc63.h`, which agrees
   with `mapper063.cpp` except that A11 fixes the last 8 KiB bank (NRS ignores A11). 340 submapper
