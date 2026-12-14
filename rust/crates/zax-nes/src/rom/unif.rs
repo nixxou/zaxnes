@@ -83,6 +83,10 @@ const BOARDS: &[(&str, i32, u8, bool, bool)] = &[
     ("43272", 242, 0, false, false),
     ("OneBus", 256, 0, false, false),
     ("DANCE", 256, 0, false, false),
+    // Lot 10k: NintendulatorNRS `NES.cpp` maps the Dongda PEC-586 UNIF board to 257
+    // (`mapper257.cpp` then picks the small or large board by PRG size).
+    #[cfg(feature = "board-257")]
+    ("PEC-586", 257, 0, false, false),
     ("158B", 258, 0, false, false),
     ("F-15", 259, 0, false, false),
     ("HPXX", 260, 0, false, false),

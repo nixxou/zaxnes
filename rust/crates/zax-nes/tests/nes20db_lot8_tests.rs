@@ -2165,6 +2165,8 @@ fn unif_176_and_215_take_the_nrs_submapper_heuristics() {
         // `mapper215.cpp`: 2 MiB of PRG or more is the Realtec 8237A.
         (b"UNL-8237\0", 215, 1 << 21, 1 << 18, 1),
         (b"UNL-8237\0", 215, 1 << 19, 1 << 18, 0),
+        // NintendulatorNRS `NES.cpp`: the Dongda PEC-586 board is 257.
+        (b"PEC-586\0", 257, 1 << 17, 0, 0),
     ] {
         let mut core = zax_nes::NesCore::new();
         let load = core.load_rom(&unif(board, prg, chr), "unif.unf");
