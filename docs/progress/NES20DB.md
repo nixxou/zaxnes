@@ -410,6 +410,13 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       Shanghai Tycoon (nes20db 242.0) stayed grey on Mesen2's 242 layout. 242.0 now takes
       NRS's 43-272 board like 242.1-3; the 7 other local 242.0 dumps are unchanged, and the old
       layout is parked behind `m242-mesen`.
+      The owner's recent downloads (1 594 images new to us, ggdjrs cart dumps and multicarts)
+      ran on the bench, dev 9c3bdbfb vs this branch: the 232 VT images that went to "no tiles"
+      are the known VT PPU artefact of the bench, and two BS multicarts (Super Mario 4-in-1,
+      Super Game Nekketsu 4-in-1, nes20db 176.1) were real regressions of 10j: submapper 1
+      boots in outer bank `$7F`, which leaked into the extended MMC3 registers. They are now
+      masked as in NRS's `getPRGBank`; both boot again, every other 176 dump unchanged.
+      Teletubbies Y2K 420-in-1 (237) joined the reference set.
 - [x] 10e, checks owed (2026-12-12): *Mega Man Remastered* (iNES 4, the database's 4.6) plays
       into its stages and pause screen, the same frames under Smart and Database first. The 28
       bench images not ok under both headers, each against NintendulatorNRS: expected for the
