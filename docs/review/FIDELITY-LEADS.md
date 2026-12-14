@@ -2495,6 +2495,14 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
     cartridge shows is unconfirmed. NRS does not save `pending` (a load keeps the value the
     running game had); this build saves it.
   - 48.1 checked on *The Jetsons* (Japan): split on line 142, as NRS.
+  - 191.0 differs from NRS on purpose: NRS forces `$C000`/`$E000` PRG A14-A15 from the
+    register on every 191 image, which freezes the Chinese translations built on 191 (they
+    swap `$C000`); only 191.1 has the register here. 6/8/12: a trainer whose `$7003` is a
+    `JMP`/`JSR` out of `$7000-$71FF` is not run (Famicom Yakyuu Ban GoodSet, grey in NRS too).
+    17 trainers on submappers 1+ (`$5C00+` pages of the BIOS scratch RAM) are not run.
+  - Hackset leads, same before and after the lot: *Konami Wai Wai World* hacks black at frame
+    600 where NRS shows the title at 10 s; Fire Emblem's Chinese translation (iNES 14)
+    garbled (NRS grey).
   - 42.1/42.3 run on one combined board (Mesen2), NRS splits them; 24.3, 178.15 and 3870
     have no reference behaviour.
 - **NS26** UNIF numbering and database lookup follow NintendulatorNRS (lot 10k, 2026-12-14).

@@ -368,6 +368,19 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       only difference seen is the phase of a dotted row one line below the status-bar split in
       *Dragon Ninja*, and *Super Bros. 8* is pixel-identical. Old states load: an A12 count is
       turned into the same number of CPU steps left.
+      Hackset bench (owner, 2026-12-14): the 25 732 distinct iNES 1.0 images of the Hackset
+      set whose data CRC is not in `cartdb.csv`, run 600 frames on dev 9c3bdbfb (before the
+      lot) and dev bdc9c0c1: 25 502 identical in pixels and sound, 9 worse, all fixed. 191:
+      seven Chinese translations (Downtown Special, Mighty Final Fight...) froze under the
+      `$90AA` register; only 191.1 has it now, 191.0 and iNES keep the plain chip and run as
+      before (e5f10ed1, bd6f688d). 6: a trainer whose `$7003` jumps out of it is not run at
+      power-on, *Famicom Yakyuu Ban* boots again (d02c6980; NRS grey too). 2 -> 17:
+      *Mizushima Shinji no Daikoushien* [p1], found in the database through its trainer CRC
+      as 17.0, had a blank screen; 17.0 trainers are now entered at `$7000` as in NRS, which
+      also makes *Doki! Doki! Yuuenchi* and *Chiyonofuji no Ooichou* match NRS (13ae7b1b).
+      The other differences are gains: 180 MMC3 hacks (129 Super Mario Bros. PL) draw their
+      title where the old power-on banks gave a jumble (NS19), 196 x4, 2 x1, the 10e Magic
+      Card trainers; Fire Emblem's Chinese translation (14) is garbled before and after.
 - [x] 10e, checks owed (2026-12-12): *Mega Man Remastered* (iNES 4, the database's 4.6) plays
       into its stages and pause screen, the same frames under Smart and Database first. The 28
       bench images not ok under both headers, each against NintendulatorNRS: expected for the
