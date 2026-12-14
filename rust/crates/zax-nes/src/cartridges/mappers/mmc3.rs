@@ -449,7 +449,7 @@ impl<
         Self {
             banks: windows_for(memory),
             a12,
-            bank: [0; 8],
+            bank: Self::POWER_ON_BANKS,
             mapper_number,
             is_mmc6,
             is_txsrom,
@@ -487,6 +487,14 @@ impl<
             irq_pending: false,
         }
     }
+
+    /// The bank registers R0-R7 at power-on: undefined on the chip, `{0, 2, 4, 5, 6, 7, 0, 1}` in
+    /// NintendulatorNRS (`h_MMC3.cpp` `reset`), FCEUX (`MMC3RegReset`) and Mesen2 (`MMC3.h`,
+    /// without random power-on state), so that the CHR windows start as the identity and the
+    /// PRG as NROM-128. Lot 10j audit: with every register at 0 the CHR-RAM "Nice Code" Atari
+    /// ports (nes20db `75A4FCE1` *Breakout*, `047A3D53`, `405B0188`) uploaded their tiles to
+    /// the wrong 1 KiB pages and showed a blank screen (FIDELITY-LEADS NS19).
+    const POWER_ON_BANKS: [u8; 8] = [0, 2, 4, 5, 6, 7, 0, 1];
 
     /// The power-on $A001.
     ///
@@ -1220,8 +1228,7 @@ impl<
     }
 
     fn reset(&mut self, _memory: &mut CartridgeMemory) {
-        self.bank = [0; 8];
-        self.bank[7] = 1;
+        self.bank = Self::POWER_ON_BANKS;
         self.select = 0;
         self.protect = Self::power_on_protect(self.is_mmc6);
         self.irq_latch = 0;

@@ -8148,8 +8148,8 @@ fn req_core_102_mapper_12_drives_chr_a18_per_pattern_table_from_4132() {
     // bank register at $4132 to support 512 KiB of CHR-ROM".
     let mut core = MapperRom::new(12).prg(16).chr(512).load();
     // The MMC3's own power-on layout: R0/R1 as two 2 KiB banks over $0000-$0FFF and R2-R5 as four
-    // 1 KiB banks over $1000-$1FFF, every register zero.
-    let base: [usize; 8] = [0, 0x400, 0, 0x400, 0, 0, 0, 0];
+    // 1 KiB banks over $1000-$1FFF, `{0, 2, 4, 5, 6, 7}` (NS19): the identity.
+    let base: [usize; 8] = [0, 0x400, 0x800, 0xC00, 0x1000, 0x1400, 0x1800, 0x1C00];
     assert_eq!(base, chr_offsets(&core), "an MMC3 and nothing else yet");
 
     let a18 = 256 * 0x400;
@@ -16984,9 +16984,9 @@ fn req_core_102_mapper_292_fills_a_data_register_from_a_read_of_6000_7fff() {
     // "when PRG-RAM is enabled in the MMC3's A001 register".
     core.mapper_write(0xA001, 0x80);
     assert_eq!(
-        [0, 1, 0, 1, 0, 1, 2, 3],
+        [0, 1, 2, 3, 0, 1, 2, 3],
         core.chr_windows(),
-        "power-on: both XOR registers zero, so the chip's own zeroed banks show through"
+        "power-on: both XOR registers zero, so the chip's own power-on banks (NS19) show through"
     );
 
     // Extra Data Register #1, `.BAA AAAA`: bits 5-0 are the 4 KiB bank at PPU $1000-$1FFF, and
@@ -16994,14 +16994,14 @@ fn req_core_102_mapper_292_fills_a_data_register_from_a_read_of_6000_7fff() {
     core.mapper_write(0x6000, 0xE0); // A, B and R = 1.
     core.write_memory(0x00FF, 0x05); // "The game writes the desired values to zero page."
     assert_eq!(
-        [0, 1, 0, 1, 0, 1, 2, 3],
+        [0, 1, 2, 3, 0, 1, 2, 3],
         core.chr_windows(),
         "neither the write to $6000 nor the one to zero page fills a data register"
     );
 
     cpu_read(&mut core, 0x6000);
     assert_eq!(
-        [0, 1, 0, 1, 20, 21, 22, 23],
+        [0, 1, 2, 3, 20, 21, 22, 23],
         core.chr_windows(),
         "the read does: 4 KiB bank 5 is 1 KiB banks 20-23"
     );
@@ -17009,14 +17009,14 @@ fn req_core_102_mapper_292_fills_a_data_register_from_a_read_of_6000_7fff() {
     // Zero page moving on its own moves nothing, and a write to the window still moves nothing —
     // which together are what make the *read* the trigger.
     core.write_memory(0x00FF, 0x0A);
-    assert_eq!([0, 1, 0, 1, 20, 21, 22, 23], core.chr_windows());
+    assert_eq!([0, 1, 2, 3, 20, 21, 22, 23], core.chr_windows());
     core.mapper_write(0x6000, 0xE0);
-    assert_eq!([0, 1, 0, 1, 20, 21, 22, 23], core.chr_windows());
+    assert_eq!([0, 1, 2, 3, 20, 21, 22, 23], core.chr_windows());
 
     // And the whole window reads, not just $6000.
     cpu_read(&mut core, 0x7FFF);
     assert_eq!(
-        [0, 1, 0, 1, 40, 41, 42, 43],
+        [0, 1, 2, 3, 40, 41, 42, 43],
         core.chr_windows(),
         "$7FFF is the same register window"
     );
@@ -17028,7 +17028,7 @@ fn req_core_102_mapper_292_fills_a_data_register_from_a_read_of_6000_7fff() {
     core.write_memory(0x006A, 0x7F);
     cpu_read(&mut core, 0x6000);
     assert_eq!(
-        [0, 1, 0, 1, 40, 41, 42, 43],
+        [0, 1, 2, 3, 40, 41, 42, 43],
         core.chr_windows(),
         "PRG-RAM disabled: neither the select nor the fill happens"
     );
