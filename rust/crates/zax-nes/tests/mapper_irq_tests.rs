@@ -1918,3 +1918,19 @@ fn req_core_114_mapper_91_ppu_irq_horizon_is_none_on_both_submappers() {
         );
     }
 }
+
+/// 48.1 (*The Jetsons*, Japan; submapper audit): one line more than 48.0 for the same
+/// `$C000` value (NintendulatorNRS `mapper048.cpp` compares the pre-increment counter with
+/// `0x00` instead of `0xFF`; Mesen adds one to the inverted reload value).
+#[test]
+fn the_tc0690_submapper_1_counts_one_line_more() {
+    let mut plain = MapperRom::new(48).chr(32).load();
+    enable_scanline_counting(&mut plain);
+    arm_tc0690(&mut plain, 20);
+    let mut jetsons = MapperRom::new(48).submapper(1).chr(32).load();
+    enable_scanline_counting(&mut jetsons);
+    arm_tc0690(&mut jetsons, 20);
+    let a = tick_until_irq(&mut plain, 200_000);
+    let b = tick_until_irq(&mut jetsons, 200_000);
+    assert!(a > 0 && (110..=117).contains(&(b - a)), "{a} then {b}");
+}
