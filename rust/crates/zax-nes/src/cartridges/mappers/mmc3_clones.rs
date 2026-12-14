@@ -733,7 +733,7 @@ impl Mmc3Clone {
                 };
                 let high = if self.sub == 3 { (i32::from(self.outer[0]) << 7) & 0x100 } else { 0 };
                 chr = std::array::from_fn(|slot| {
-                    (((bank(slots[slot >> 1]) | high) << 1) | i32::try_from(slot & 1).unwrap_or(0))
+                    ((bank(slots[slot >> 1]) | high) << 1) | i32::try_from(slot & 1).unwrap_or(0)
                 });
             }
             Mmc3CloneKind::M197 => {
