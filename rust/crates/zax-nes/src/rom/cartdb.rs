@@ -408,7 +408,11 @@ static RENUMBERED: &[u32] = &[
 ///
 /// * `C0F0_D838` *4..600-in-1*: 204 in its header, 200 in nes20db and Mesen; Tank 1990's title is
 ///   whole on 204 and blank (Mesen's mirroring) or doubled (NintendulatorNRS's) on 200 (NS3).
-static HEADER_KEEPS: &[u32] = &[0xC0F0_D838];
+/// * `3907_578B` *FK-8008 4-in-1* and `C6D9_7331` *Super Game 4-in-1 (Super Contra)*, lot 10k:
+///   nes20db's 176.1 boots the 512 KiB carts in the last outer bank, black here and in
+///   NintendulatorNRS; their menu and vectors are in the first 128 KiB, which submapper 0 boots
+///   (NS25). The header's submapper is what is kept for a board the database agrees on.
+static HEADER_KEEPS: &[u32] = &[0x3907_578B, 0xC0F0_D838, 0xC6D9_7331];
 
 fn is_renumbered(crc: u32) -> bool {
     RENUMBERED.binary_search(&crc).is_ok()
@@ -563,7 +567,8 @@ fn from_entry(
         fixed.mapper = entry.mapper;
     }
     let submapper = entry.submapper();
-    if submapper != header.submapper {
+    let keeps_submapper = !nes20 && HEADER_KEEPS.binary_search(&crc).is_ok();
+    if submapper != header.submapper && !keeps_submapper {
         let chip = if entry.chip.is_empty() {
             String::new()
         } else {
@@ -807,6 +812,9 @@ mod tests {
         assert_eq!((176, 0), (same.header.mapper, same.header.chr_ram_size));
         // A measured exception keeps its header's board.
         assert!(HEADER_KEEPS.windows(2).all(|pair| pair[0] < pair[1]));
+        // Lot 10k: a kept dump of the database's own board keeps its submapper.
+        let fk = corrected_header(&ines1(32, 64, 176), &[], 0x3907_578B, Nes20Policy::Smart);
+        assert!(fk.is_none_or(|fixed| fixed.header.submapper == 0));
         let kept = corrected_header(&ines1(4, 4, 204), &[], 0xC0F0_D838, Nes20Policy::Smart);
         assert!(kept.is_none_or(|fixed| fixed.header.mapper == 204));
     }
