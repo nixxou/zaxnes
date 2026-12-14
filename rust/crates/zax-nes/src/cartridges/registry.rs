@@ -3042,8 +3042,12 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         // gives the number no submapper, so there is nothing to refuse.
         // Lot 10j audit: NintendulatorNRS's `mapper219.cpp` (卡聖 A9746), which runs nes20db's
         // *Toy Story* and NT-8029 4-in-1; the nesdev reading is parked behind `board-219-a9461`.
-        #[cfg(feature = "board-219")]
+        #[cfg(all(feature = "board-219", not(feature = "board-219-a9461")))]
         219 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
+        #[cfg(feature = "board-219-a9461")]
+        219 => Board::IrqBoard(IrqBoard::Mmc3A9461(Box::new(Mmc3A9461::new(
+            memory, mapper,
+        )))),
         // MF-UNL-12 step 1: the Sachen UNL-SHERO, an MMC3 clone with 8 KiB of CHR-RAM beside its
         // CHR-ROM. `$4100` bit 6 picks the chip and bits 3-0 drive CHR A18 over the four 2 KiB
         // regions -- in the page's own order, which crosses the two bottom regions against the

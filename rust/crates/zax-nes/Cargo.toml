@@ -1275,6 +1275,9 @@ board-219 = ["board-nrs-mmc3"]
 # Parked (lot 10j audit): the nesdev reading of 219 (`Mmc3A9461`), replaced by NintendulatorNRS's
 # `mapper219.cpp` in `NrsMmc3`. Off by default, kept for reference.
 board-219-a9461 = []
+# Parked (lot 10j audit): puNES's reset-based reading of 343 submapper 0, replaced by
+# NintendulatorNRS's `mapper343.cpp`. Off by default.
+board-343-punes = []
 
 # NES 2.0 mapper 262, the Sachen **UNL-SHERO** (MF-UNL-12 step 1): an MMC3 clone with "both
 # CHR-ROM and 8 KiB of CHR-RAM, as well 4 KiB of additional VRAM for four-screen mirroring". One

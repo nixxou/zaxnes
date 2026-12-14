@@ -2192,3 +2192,17 @@ fn mapper_301_follows_the_k_3003() {
     core.mapper_write(0x8000, 0x03);
     assert_eq!([38, 39, 46, 47], core.prg_windows());
 }
+
+/// 343 submapper 0 is NintendulatorNRS's `mapper343.cpp` too (lot 10j audit): `$5000-$5FFF` the
+/// outer register, a 32 KiB bank while its D0-D2 are clear, UNROM under bank 7 otherwise, D3
+/// the mirroring.
+#[test]
+fn mapper_343_0_follows_nintendulator_nrs() {
+    let mut core = MapperRom::new(343).prg(32).chr(0).load();
+    assert_eq!([0, 1, 2, 3], core.prg_windows());
+    core.mapper_write(0x5000, 0x01);
+    assert_eq!([16, 17, 30, 31], core.prg_windows());
+    assert_eq!(V, core.mirroring());
+    core.mapper_write(0x5000, 0x08);
+    assert_eq!(H, core.mirroring());
+}

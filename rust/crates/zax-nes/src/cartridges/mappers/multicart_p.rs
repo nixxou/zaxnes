@@ -307,12 +307,12 @@ impl MultiP {
             kind,
             // `map_init_343`: the latch powers on as `$FF` (inverted, bank 0 of the last game).
             regs: match kind {
-                MultiPKind::M343 if memory.rom().header().is_nes20
-                    && memory.rom().header().submapper != 0 =>
+                #[cfg(feature = "board-343-punes")]
+                MultiPKind::M343 if !(memory.rom().header().is_nes20
+                    && memory.rom().header().submapper != 0) =>
                 {
-                    [0, 0, 0, 0]
+                    [0xFF, 0, 0, 0]
                 }
-                MultiPKind::M343 => [0xFF, 0, 0, 0],
                 // `map_init_350` and `map_init_400`: register 0 powers on as `$80`.
                 MultiPKind::M350 | MultiPKind::M400 => [0x80, 0, 0, 0],
                 // `map_init_429`: the latch powers on as 4 (32 KiB bank 1).
@@ -410,8 +410,9 @@ impl MultiP {
                     r[1] = u16::from(value);
                 }
             }
-            MultiPKind::M343 if self.submapper != 0 => r[0] = u16::from(value),
-            MultiPKind::M343 => r[0] = u16::from(!value),
+            #[cfg(feature = "board-343-punes")]
+            MultiPKind::M343 if self.submapper == 0 => r[0] = u16::from(!value),
+            MultiPKind::M343 => r[0] = u16::from(value),
             // `extcl_cpu_wr_mem_337`: `$8000-$BFFF` the high five bits, `$C000-$FFFF` the low three.
             MultiPKind::M337 => {
                 r[0] = if address < 0xC000 {
@@ -700,20 +701,28 @@ impl MultiP {
                 };
                 mirror(r[0] & bit == 0)
             }
-            // Submapper 1: NintendulatorNRS `mapper343.cpp`, `regs[1]` from `$5xxx` the outer
-            // 128 KiB, `regs[0]` the data latch (AND bus conflict) its UNROM bank, CHR-RAM,
-            // horizontal with D3 (lot NES20DB step 6).
-            MultiPKind::M343 if self.submapper != 0 => {
-                let outer = r[1] << 3;
-                b.map_prg_16k(0, outer | (r[0] & 7));
-                b.map_prg_16k(2, outer | 7);
-                b.map_chr_8k(0);
-                mirror(r[1] & 0x08 == 0)
-            }
-            MultiPKind::M343 => {
+            // puNES `mapper_343.c`'s reset-based Gamestar reading, parked (lot 10j audit).
+            #[cfg(feature = "board-343-punes")]
+            MultiPKind::M343 if self.submapper == 0 => {
                 b.map_prg_32k(r[0]);
                 b.map_chr_8k(r[0]);
                 mirror(r[0] & 0x80 != 0)
+            }
+            // NintendulatorNRS `mapper343.cpp` (lot NES20DB step 6 for submapper 1, lot 10j audit
+            // for submapper 0, nes20db's 11-in-1, 7-in-1 and 5-in-1): `regs[1]` from `$5xxx` the
+            // outer bank, `regs[0]` the data latch (AND bus conflict), CHR-RAM, horizontal with
+            // D3. Submapper 0 with `regs[1]` D0-D2 clear is a 32 KiB bank of the outer bank and
+            // latch D0-D1; otherwise UNROM under bank 7.
+            MultiPKind::M343 => {
+                if self.submapper == 0 && r[1] & 0x07 == 0 {
+                    b.map_prg_32k((r[1] << 2) | (r[0] & 3));
+                } else {
+                    let outer = r[1] << 3;
+                    b.map_prg_16k(0, outer | (r[0] & 7));
+                    b.map_prg_16k(2, outer | 7);
+                }
+                b.map_chr_8k(0);
+                mirror(r[1] & 0x08 == 0)
             }
             // `prg_fix_352`: the reset count is the 32 KiB bank, the CHR bank and the mirroring.
             MultiPKind::M352 => {
@@ -1670,9 +1679,11 @@ impl Mapper for MultiP {
         }
         // `mapper343.cpp` submapper 1: `$5000-$5FFF` the outer register; `mapper360.cpp`
         // submapper 1: `$4100` (A8 set in `$4020-$4FFF`) the register.
-        if self.submapper != 0
-            && ((self.kind == MultiPKind::M343 && (0x5000..=0x5FFF).contains(&address))
-                || (self.kind == MultiPKind::M360
+        if (self.kind == MultiPKind::M343
+            && (0x5000..=0x5FFF).contains(&address)
+            && (self.submapper != 0 || !cfg!(feature = "board-343-punes")))
+            || (self.submapper != 0
+                && (self.kind == MultiPKind::M360
                     && self.submapper == 1
                     && (0x4020..=0x4FFF).contains(&address)
                     && address & 0x0100 != 0))
@@ -1738,7 +1749,9 @@ impl Mapper for MultiP {
             return;
         }
         // `mapper343.cpp` submapper 1: the latch has an AND bus conflict.
-        let value = if self.kind == MultiPKind::M343 && self.submapper != 0 {
+        let value = if self.kind == MultiPKind::M343
+            && (self.submapper != 0 || !cfg!(feature = "board-343-punes"))
+        {
             value
                 & self
                     .banks
