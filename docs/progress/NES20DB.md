@@ -357,7 +357,17 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       48.1 one line more (f043d4f2); N163 level per submapper, 19.2 silent, 19.4/19.5 louder
       (eec1c897); 12.1 Magic Card 4M runs on the Front Fareast board instead of being refused
       (62832be8). 176.2 FS005 matches NRS on its local dumps. Left (NS27): 176.4/176.5 (no dump),
-      86.1, 163.1 and 178.1 sound or sensor hardware, 222 IRQ model.
+      86.1, 163.1 and 178.1 sound or sensor hardware.
+      Follow-up (owner OK, 2026-12-14), on real dumps from the owner's Hackset set: 48.1 *The
+      Jetsons* (Japan) puts its intro's sky/text split on line 142 as NRS does (submapper 0 would
+      put it at 140). Mapper 222 moves to NRS's model (`mapper222.cpp`, puNES `mapper_222.c`): a
+      VRC2 with whole-byte CHR registers and a 74'161 pair clocked every 128 CPU cycles, `$F000`
+      stop, `$F001` load and acknowledge, `$F002` start (df63fcd5, 1c0bc560). Mesen2's A12 model
+      (also FCEUX's and BizHawk's) stays behind the off-by-default `m222-a12-irq`. *Dragon Ninja*
+      (222.1) and *Super Bros. 8* (222.2) play into their first stage under both models; the
+      only difference seen is the phase of a dotted row one line below the status-bar split in
+      *Dragon Ninja*, and *Super Bros. 8* is pixel-identical. Old states load: an A12 count is
+      turned into the same number of CPU steps left.
 - [x] 10e, checks owed (2026-12-12): *Mega Man Remastered* (iNES 4, the database's 4.6) plays
       into its stages and pause screen, the same frames under Smart and Database first. The 28
       bench images not ok under both headers, each against NintendulatorNRS: expected for the

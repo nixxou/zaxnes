@@ -2485,8 +2485,16 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
     on its two local dumps.
   - 86.1 (bootleg sample ROM sound), 163.1 (ADPCM), 178.1 (infrared IRQ on `$5000`/`$6000`):
     hardware not emulated.
-  - 222 is NRS's VRC2 with a CPU-prescaled 4+4-bit IRQ (222.1 CTC-31) and a CHR nibble latch
-    (222.2): here Mesen2's A12 counter; not a submapper split in NRS.
+  - 222: **done** (df63fcd5). NRS's and puNES's model (VRC2, whole-byte CHR registers, the
+    CTC-31's 74'161 pair stepped on each rise of an 8-bit CPU prescaler's bit 6, held at 0 while
+    the line is low) replaces Mesen2's A12 count to 240, which FCEUX (238, with a -8/+4 fix-up)
+    and BizHawk ("irq doesn't work right") also approximate; Mesen's model is
+    `m222-a12-irq`, off. Not checked against NRS in gameplay: NRS takes input only from the
+    keyboard and its movies only through a dialog. Its title screens match. The two models
+    differ in *Dragon Ninja* by the phase of one dotted row under the split; which one the
+    cartridge shows is unconfirmed. NRS does not save `pending` (a load keeps the value the
+    running game had); this build saves it.
+  - 48.1 checked on *The Jetsons* (Japan): split on line 142, as NRS.
   - 42.1/42.3 run on one combined board (Mesen2), NRS splits them; 24.3, 178.15 and 3870
     have no reference behaviour.
 - **NS26** UNIF numbering and database lookup follow NintendulatorNRS (lot 10k, 2026-12-14).
