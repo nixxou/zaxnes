@@ -2512,6 +2512,7 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   - 197.0 keeps Mesen2's `MMC3_197.h` layout; NRS's `sync0` differs in CHR mode 1 (R2/R3 on
     the low 4 KiB, R0 split on the high half, where Mesen2 repeats R0). Both local 197.0 dumps
     look the same either way; 197.1-197.3 follow NRS.
+  - 176.4 171-in-1 (Smart Genius, 4 MiB, nes20db AD82BBEA): grey screen here and in NRS alike.
   - Hackset leads, same before and after the lot: *Konami Wai Wai World* hacks black at frame
     600 where NRS shows the title at 10 s; Fire Emblem's Chinese translation (iNES 14)
     garbled (NRS grey).
