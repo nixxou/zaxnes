@@ -489,6 +489,8 @@ impl NrsSimple {
             365 => self.reg[..4].copy_from_slice(&[0xFC, 0xFD, 0xFE, 0xFF]),
             // `mapper257-Small.h`: `Mode = 0x0E`.
             257 if self.unshuffled.is_none() => self.reg[0] = 0x0E,
+            // `mapper440.cpp` `Reset`: `Mode = 0x0E`, `Index = 0`.
+            440 => self.reg[0] = 0x0E,
             605 => self.reg[1] = 1,
             _ => {}
         }
@@ -678,6 +680,13 @@ impl NrsSimple {
                 self.prg16(2, banks & 0x0F);
                 self.banks.map_chr_8k(0);
                 self.mirroring = Some(NametableMirroring::Horizontal);
+            }
+            // `mapper440.cpp` `Sync` (Sonic REC-9388): 32 KiB from `$5000` D5-D6 and D0, 8 KiB of
+            // CHR-RAM, `$5100` D1 the mirroring; the 1 bpp mode (`$5000` D7) is in `ppu_peek`.
+            440 => {
+                self.banks.map_prg_32k(((r[0] >> 5) & 3) | (r[0] & 1));
+                self.banks.map_chr_8k(0);
+                self.mirroring = Some(Self::h_or_v(r[1] & 2 != 0));
             }
             // `mapper163.cpp` `sync` (submapper 1): 32 KiB, A15-A16 fixed unless `reg[3]` D2.
             163 => {
@@ -1065,6 +1074,14 @@ impl NrsSimple {
                 4 => self.reg[2] = value,
                 _ => {}
             },
+            // `mapper440.cpp` `Write5`: A8-A10 0 the mode, 1 `prgSW` (the mirroring), 4 the
+            // protection index.
+            440 if (0x5000..=0x5FFF).contains(&address) => match (address >> 8) & 7 {
+                0 => self.reg[0] = value,
+                1 => self.reg[1] = value,
+                4 => self.reg[2] = value,
+                _ => {}
+            },
             // `mapper178.cpp` `writeReg`: `$4800-$4FFF`.
             178 if (0x4800..=0x4FFF).contains(&address) => {
                 self.reg[usize::from(address & 3)] = value;
@@ -1291,6 +1308,24 @@ impl NrsSimple {
         const PROTECTION: [u8; 16] = [0, 9, 0, 0, 0, 0, 0, 0x20, 4, 0, 0, 0, 0, 0, 0, 2];
         (self.unshuffled.is_some() && address & 0xF700 == 0x5500)
             .then(|| Some(PROTECTION[usize::from(self.reg[2] >> 4)] | self.dip))
+    }
+
+    /// `mapper440.cpp` `Read5`: A8-A10 = 3 a bit that toggles on each read (D2, `latch[1]`), 5
+    /// the protection (`ProtLUT[Index >> 4]` under the open bus's D3/D4/D6/D7, here the address's
+    /// high byte), the rest the open bus.
+    #[allow(clippy::option_option)]
+    fn read_440(&self, address: u16) -> Option<Option<u8>> {
+        const PROTECTION: [u8; 16] = [0, 9, 0, 0, 0, 0, 0, 0x20, 4, 0, 0, 0, 0, 0, 0, 2];
+        if self.mapper != 440 || !(0x5000..0x6000).contains(&address) {
+            return None;
+        }
+        Some(match address & 0x700 {
+            0x300 => Some(self.latch[1]),
+            0x500 => {
+                Some((address.to_be_bytes()[0] & 0xD8) | PROTECTION[usize::from(self.reg[2] >> 4)])
+            }
+            _ => None,
+        })
     }
 
     /// The banked work RAM at `$6000`: `Latch::data >> 6` on 177 and 241.2, `reg[3]` on 178.2.
@@ -1684,7 +1719,7 @@ impl Mapper for NrsSimple {
             }
             // `mapper371.cpp` `interceptNTRead` (and `mapper257-Small.h` `ReadNT`): the last
             // nametable byte's address.
-            257 | 371 if (0x2000..0x3000).contains(&address) && address & 0x3FF < 0x3C0 => {
+            257 | 371 | 440 if (0x2000..0x3000).contains(&address) && address & 0x3FF < 0x3C0 => {
                 self.counter = address & 0x3FF;
             }
             // `mapper767.cpp` `ppuReadNTSplit`: a nametable read at a page boundary picks the CHR
@@ -1713,7 +1748,7 @@ impl Mapper for NrsSimple {
     fn ppu_irq_horizon(&self) -> Option<i64> {
         if matches!(
             self.mapper,
-            163 | 171 | 177 | 241 | 257 | 371 | 495 | 497 | 518 | 767 | 800
+            163 | 171 | 177 | 241 | 257 | 371 | 440 | 495 | 497 | 518 | 767 | 800
         ) {
             None
         } else {
@@ -1745,6 +1780,12 @@ impl Mapper for NrsSimple {
         }
         if self.mapper == 257 {
             return self.read_dongda(address);
+        }
+        if self.mapper == 440 && address & 0xF700 == 0x5300 {
+            self.latch[1] ^= 4;
+        }
+        if let Some(value) = self.read_440(address) {
+            return Some(value);
         }
         #[cfg(feature = "board-518")]
         if let Some(subor) = self.subor.as_deref_mut() {
@@ -1800,6 +1841,9 @@ impl Mapper for NrsSimple {
         }
         if self.mapper == 257 {
             return self.read_dongda(address);
+        }
+        if let Some(value) = self.read_440(address) {
+            return Some(value);
         }
         #[cfg(feature = "board-518")]
         if let Some(subor) = self.subor.as_deref() {
@@ -2029,6 +2073,7 @@ impl Mapper for NrsSimple {
         // `mapper371.cpp` `interceptCHRRead`: in the 1 bpp mode A3 is the tile's column parity
         // and A12 its row's half (the nametable address's A0 and A9).
         let address = if self.mapper == 371 && self.reg[1] & 2 != 0
+            || self.mapper == 440 && self.reg[0] & 0x80 != 0
             || self.mapper == 257 && self.unshuffled.is_none() && self.reg[0] & 0x80 != 0
         {
             (address & !0x1008) | ((self.counter & 1) << 3) | ((self.counter & 0x200) << 3)
@@ -2075,7 +2120,10 @@ impl Mapper for NrsSimple {
         if self.flame.is_some() {
             return None;
         }
-        if matches!(self.mapper, 163 | 171 | 177 | 241 | 257 | 371 | 518 | 767) {
+        if matches!(
+            self.mapper,
+            163 | 171 | 177 | 241 | 257 | 371 | 440 | 518 | 767
+        ) {
             return None;
         }
         let chr_rom = memory.rom().chr_rom();

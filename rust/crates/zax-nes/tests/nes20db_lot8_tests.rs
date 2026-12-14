@@ -2478,3 +2478,35 @@ fn m422_prg_a21_is_6000_d5_inverted() {
     sub1.mapper_write(0x6000, 0x20);
     assert_eq!([384, 385, 414, 415], windows(&sub1));
 }
+
+/// 440, Sonic REC-9388 (NintendulatorNRS `mapper440.cpp`): `$5000` D5-D6 and D0 the 32 KiB
+/// bank (power-on `$0E`), `$5100` D1 the mirroring, `$5400` the protection index read back at
+/// `$55xx`, `$53xx` a bit that toggles on each read.
+#[cfg(feature = "board-440")]
+#[test]
+fn m440_sonic_rec9388_registers() {
+    let mut core = MapperRom::new(440).prg(16).chr_ram(8 * 1024).load();
+    assert_eq!([0, 1, 2, 3], core.prg_windows(), "Mode $0E: bank 0");
+    core.mapper_write(0x5000, 0x61);
+    assert_eq!(
+        [12, 13, 14, 15],
+        core.prg_windows(),
+        "D5-D6 = 3, D0 = 1: bank 3"
+    );
+    core.mapper_write(0x5000, 0x20);
+    assert_eq!([4, 5, 6, 7], core.prg_windows(), "D5-D6 = 1: bank 1");
+    core.mapper_write(0x5400, 0x10);
+    assert_eq!(
+        0x50 | 0x09,
+        core.read_memory(0x5500),
+        "$55 & $D8 | ProtLUT[1]"
+    );
+    core.mapper_write(0x5400, 0x70);
+    assert_eq!(
+        0x50 | 0x20,
+        core.read_memory(0x5500),
+        "$55 & $D8 | ProtLUT[7]"
+    );
+    // `$53xx` toggles on CPU reads only; a peek leaves it.
+    assert_eq!(core.read_memory(0x5300), core.read_memory(0x5300));
+}

@@ -1064,6 +1064,7 @@ const fn watches_ppu_reads(mapper: i32) -> bool {
             // NES20DB step 8: 371 and 257 keep the last nametable address (or the A13 latch)
             // for their 1 bpp modes; 177 and 241's voice boards their CHR splits.
             | 371
+            | 440
             | 257
             | 177
             | 241
@@ -2991,7 +2992,7 @@ mod tests {
             // fetches the sweep does not make, 497 only once a game sets its register's D1.
             // NES20DB step 8: 800's line detection (`Flame800`) moves on every fetch.
             800, // NES20DB step 8: 371's and 257's last nametable address.
-            371, 257,
+            371, 440, 257,
             // MAPPERS-P: 471 (an IRQ on every A12 rise), 442 (the 1 bpp latch of PPU A0/A9 on
             // A13's rise), 359 and 540 (A12 IRQ) in `IrqP`; 362 and 398 (the fetched CHR window)
             // in `VrcP`.
