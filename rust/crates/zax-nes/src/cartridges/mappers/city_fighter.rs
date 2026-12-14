@@ -8,9 +8,12 @@
 //! connected to VRC4, so VRC4 can still select 8 KiB inner banks"; `$980C` the DAC; the rest is
 //! the VRC4's, its IRQ included.
 //!
-//! puNES takes the inner bank from the window number instead of the VRC4's register, and Mesen2
-//! (`CityFighter.h`) has a register file of its own with a 9-bit CPU counter; this board follows
-//! the page (FIDELITY-LEADS J31). **The DAC is not emulated**: its writes are dropped (J31).
+//! Lot 10j audit: the page's "bits 1-0" reading left *City Fighter IV* (nes20db `AE44EF9E`) on a
+//! grey screen. NintendulatorNRS (`mapper266.cpp`, `writeExternal`: `prg = val >> 2`,
+//! `SetPRG_ROM32(0x8, prg)`) and Mesen2 (`CityFighter.h`, `_prgReg = value & 0x0C` as a 32 KiB
+//! page) agree instead: `$900C` D2-D3 select a whole 32 KiB bank and the VRC4's PRG registers
+//! reach nothing; this board follows them (FIDELITY-LEADS J31). **The DAC is not emulated**:
+//! its writes are dropped (J31).
 use super::{Mapper, Vrc2Vrc4};
 use crate::cartridges::{BankWindows, CartridgeMemory};
 use crate::state::{InvalidState, StateReader, StateWriter};
@@ -19,7 +22,7 @@ use crate::state::{InvalidState, StateReader, StateWriter};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CityFighter {
     vrc: Vrc2Vrc4,
-    /// `$900C`'s PRG A16-A15.
+    /// `$900C` as written: D2-D3 the 32 KiB PRG bank.
     outer: u8,
 }
 
@@ -31,11 +34,11 @@ impl CityFighter {
         }
     }
 
-    /// The VRC4's 8 KiB banks keep their low two bits; `PP` gives the rest.
+    /// `mapper266.cpp` `sync`: `SetPRG_ROM32(0x8, prg)` over whatever the VRC4 mapped.
     fn narrow(&mut self) {
-        let bits = i32::from(self.outer & 0x03) << 2;
+        let bank = i32::from(self.outer >> 2);
         if let Some(banks) = self.vrc.banks_mut() {
-            banks.remap_prg_banks(0x03, bits);
+            banks.map_prg_32k(bank);
         }
     }
 }
@@ -84,7 +87,7 @@ impl Mapper for CityFighter {
             return;
         }
         match address & 0xF80C {
-            0x900C => self.outer = value & 0x03,
+            0x900C => self.outer = value,
             // The DAC (not emulated).
             0x980C => {}
             _ => {
