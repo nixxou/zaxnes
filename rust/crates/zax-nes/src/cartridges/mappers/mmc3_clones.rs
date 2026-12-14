@@ -492,10 +492,12 @@ impl Mmc3Clone {
             }
             // `Unl158B.h:24-34`, MMC3 mode.
             Mmc3CloneKind::M258 => page & 0x0F,
-            // Submapper 1: `mapper333.cpp`, always the MMC3 mode, PRG A17-A20 from D2-D5.
-            Mmc3CloneKind::M333 if self.sub == 1 => ((i32::from(r[0]) & 0x3C) << 2) | (page & 0x0F),
-            // `Bmc8in1.h:17-22` and `Bmc830118C.h:23-36`, the ordinary case.
-            Mmc3CloneKind::M333 | Mmc3CloneKind::M348 => {
+            // `mapper333.cpp` (submapper 1 since lot NES20DB, 0 since the lot 10j audit; Mesen2's
+            // `Bmc8in1.h` took D2-D3 only): PRG A17-A20 from D2-D5 in the MMC3 mode, which
+            // submapper 1 is always in.
+            Mmc3CloneKind::M333 => ((i32::from(r[0]) & 0x3C) << 2) | (page & 0x0F),
+            // `Bmc830118C.h:23-36`, the ordinary case.
+            Mmc3CloneKind::M348 => {
                 ((i32::from(r[0]) & 0x0C) << 2) | (page & 0x0F)
             }
             // `BmcGn45.h:22-25`.
@@ -597,9 +599,10 @@ impl Mmc3Clone {
                 };
                 ((ex1 << 8) & 0x0300) | page
             }
-            Mmc3CloneKind::M333 if self.sub == 1 => ((i32::from(r[0]) & 0x3C) << 5) | (page & 0x7F),
-            // `Bmc8in1.h:12-15`, `Bmc830118C.h:18-21`.
-            Mmc3CloneKind::M333 | Mmc3CloneKind::M348 => {
+            // `mapper333.cpp`: CHR A17-A20 from D2-D5 (`syncCHR_ROM(0x7F, reg << 5 & ~0x7F)`).
+            Mmc3CloneKind::M333 => ((i32::from(r[0]) & 0x3C) << 5) | (page & 0x7F),
+            // `Bmc830118C.h:18-21`.
+            Mmc3CloneKind::M348 => {
                 ((i32::from(r[0]) & 0x0C) << 5) | (page & 0x7F)
             }
             // `BmcGn45.h:17-20`.
@@ -796,9 +799,9 @@ impl Mmc3Clone {
                     [base, base + 1, base, base + 1]
                 };
             }
-            // `Bmc8in1.h:17-22`: without bit 4, one 32 KiB bank.
+            // `mapper333.cpp` submapper 0: without D4, the whole register is a 32 KiB bank.
             Mmc3CloneKind::M333 if self.outer[0] & 0x10 == 0 && self.sub != 1 => {
-                let base = i32::from(self.outer[0] & 0x0F) << 2;
+                let base = i32::from(self.outer[0]) << 2;
                 prg = [base, base + 1, base + 2, base + 3];
             }
             // `Bmc830118C.h:23-32`: in block 3 the two switchable banks are mirrored at `$C000` and

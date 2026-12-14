@@ -163,9 +163,10 @@ impl MiscN {
                 self.banks.map_chr_8k(0);
                 horizontal(r0 & 0x20 != 0)
             }
-            // Submapper 1: NintendulatorNRS `mapper487.cpp` `sync`, the 1991-12-14 prototype
-            // (lot NES20DB step 6).
-            MiscKind::M487 if self.sub == 1 => {
+            // NintendulatorNRS `mapper487.cpp` `sync`, every submapper (lot NES20DB step 6 for the
+            // 1991-12-14 prototype, lot 10j audit for 0): Mesen2's `Mapper487.h` kept outer D4
+            // where NRS folds it away (`if (prg & 0x30) prg -= 0x10`).
+            MiscKind::M487 => {
                 let mut prg = (if r1 & 0x40 != 0 { (r0 >> 3) & 1 } else { r1 & 0x01 }) | (r1 & 0x3E);
                 let mut chr = (r0 & 0x03)
                     | (if r1 & 0x40 != 0 { r0 & 0x04 } else { (r1 << 2) & 0x04 })
@@ -175,25 +176,6 @@ impl MiscN {
                 }
                 if chr & 0xC0 != 0 {
                     chr -= 0x40;
-                }
-                self.banks.map_prg_32k(prg);
-                self.banks.map_chr_8k(chr);
-                horizontal(r1 & 0x80 != 0)
-            }
-            // `Mapper487.h` `UpdateState`.
-            MiscKind::M487 => {
-                let mut prg = r1 & 0x1E;
-                let mut chr = ((r1 & 0x1E) << 2) | (r0 & 0x03);
-                if r1 & 0x40 != 0 {
-                    prg |= (r0 & 0x08) >> 3;
-                    chr |= r0 & 0x04;
-                } else {
-                    prg |= r1 & 0x01;
-                    chr |= (r1 & 0x01) << 2;
-                }
-                if r1 & 0x20 != 0 {
-                    prg += 0x10;
-                    chr += 0x40;
                 }
                 self.banks.map_prg_32k(prg);
                 self.banks.map_chr_8k(chr);
