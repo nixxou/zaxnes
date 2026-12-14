@@ -64,9 +64,12 @@ use crate::NametableMirroring;
 ///    `$C000` nor `$C001` acknowledges. **This is the one divergence here that a game can see**,
 ///    so it is named for R0: if *The Flintstones: The Rescue of Dino & Hoppy* shows a shaking or
 ///    mistimed status bar, this arm is where to look.
-/// 3. **No submapper.** Mesen reads `_romInfo.SubMapperID == 1` for a variant that adds one to
-///    the inverted reload value and shortens the delay to 6; the page documents no NES 2.0
-///    submapper for mapper 48 at all, so there is none here.
+/// 3. **Submapper 1 counts one line more** (submapper audit, 2026-12-14). The page documents no
+///    NES 2.0 submapper for mapper 48, but the NES 2.0 database files *The Jetsons: Cogswell's
+///    Caper!* (Japan) as 48.1, and both references agree on it: NintendulatorNRS
+///    `mapper048.cpp` fires on `counter++ == (submapper 1 ? 0x00 : 0xFF)`, one clock after the
+///    0.0 board, and Mesen adds one to the inverted reload value. The delay stays the page's
+///    4 cycles (Mesen's 6 for that variant is tuned, NintendulatorNRS has none).
 ///
 /// The page's prose says bit 4 of `$E000` selects the mirroring and **its own register diagram
 /// says `[.M.. ....]`, which is bit 6**. The diagram and Mesen 2 (`value & 0x40`) agree, so bit 6
@@ -92,6 +95,9 @@ pub struct TaitoTc0690 {
     /// CPU cycles still to run before the counter's zero reaches the /IRQ line, or 0 when
     /// nothing is armed. The page's "about a 4 CPU cycle delay", in MR-64-4's shape.
     irq_delay: i32,
+    /// NES 2.0 submapper 1 (*The Jetsons*, Japan): the inverted reload value plus one. Derived
+    /// from the header, so no savestate byte.
+    one_more_line: bool,
 }
 
 impl TaitoTc0690 {
@@ -110,6 +116,10 @@ impl TaitoTc0690 {
             irq_enabled: false,
             irq_pending: false,
             irq_delay: 0,
+            one_more_line: {
+                let header = memory.rom().header();
+                header.is_nes20 && header.submapper == 1
+            },
         };
         board.update_banks();
         board
@@ -249,7 +259,11 @@ impl Mapper for TaitoTc0690 {
                 // "The written reload value is inverted. [...] You can simply XOR the writes
                 // with $FF and it will work just like MMC3." Stored inverted, so nothing below
                 // has to remember.
-                self.irq_latch = value ^ 0xFF;
+                self.irq_latch = if self.one_more_line {
+                    (value ^ 0xFF).wrapping_add(1)
+                } else {
+                    value ^ 0xFF
+                };
                 return;
             }
             0xC001 => {
