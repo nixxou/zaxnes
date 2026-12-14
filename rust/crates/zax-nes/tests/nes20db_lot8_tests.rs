@@ -2440,3 +2440,41 @@ fn smc_trainer_is_entered_at_7000() {
     let boot = core.cartridge().unwrap().boot_program().unwrap();
     assert_eq!((0x7000, 0x7000), (boot.address, boot.init));
 }
+
+/// 422.0/534.0 PRG A21 is `$6000` D5 inverted (NintendulatorNRS `mapper126_422_534.cpp`): a
+/// 4 MiB image powers on in its upper 2 MiB (*Power Games 111-in-1*, the Smart Genius
+/// education computer); 422.1 keeps puNES's reading.
+#[test]
+fn m422_prg_a21_is_6000_d5_inverted() {
+    // The fixture writes each 8 KiB bank's low number at `$x100`; its high bits go at `$x101`.
+    let big = |submapper: Option<u8>| {
+        let mut rom = MapperRom::new(422).prg(512).chr_ram(32 * 1024);
+        if let Some(s) = submapper {
+            rom = rom.submapper(s);
+        }
+        let mut image = rom.image();
+        image[4] = 0; // 256 x 16 KiB: byte 9's PRG MSB on NES 2.0 (the CHR-RAM size makes it one)
+        if image[7] & 0x0C == 0x08 {
+            image[9] |= 0x01;
+        }
+        for bank in 0..512 {
+            image[16 + bank * 0x2000 + 0x101] = u8::try_from(bank >> 8).unwrap();
+        }
+        let mut core = zax_nes::NesCore::new();
+        assert!(core.load_rom(&image, "422.nes").success);
+        core
+    };
+    let windows = |core: &zax_nes::NesCore| {
+        [0x8100u16, 0xA100, 0xC100, 0xE100]
+            .map(|a| u16::from(core.read_memory(a)) | (u16::from(core.read_memory(a + 1)) << 8))
+    };
+    assert_eq!(
+        [256, 257, 286, 287],
+        windows(&big(None)),
+        "422.0, 4 MiB: upper half"
+    );
+    let mut sub1 = big(Some(1));
+    assert_eq!([0, 1, 30, 31], windows(&sub1), "422.1: puNES's chip select");
+    sub1.mapper_write(0x6000, 0x20);
+    assert_eq!([384, 385, 414, 415], windows(&sub1));
+}

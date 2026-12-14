@@ -888,7 +888,11 @@ impl Mmc3P {
         let o = self.outer.map(i32::from);
         let window = i32::try_from(slot).unwrap_or(0);
         let mut mask = ((!o[0] & 0x40) >> 2) | 0x0F;
-        let mut base = (((o[0] & 0x30) << 3) | ((o[0] & 0x07) << 4)) & !mask;
+        // PRG A21 is `$6000` D5 inverted (NintendulatorNRS `(reg[0] ^ 0x20) << 3`), which only a
+        // 4 MiB image sees: *Power Games 111-in-1* (422) boots its menu from the upper 2 MiB.
+        // puNES does not invert it, and 422.1 keeps that reading (its chip select).
+        let a21 = if self.submapper == 1 { o[0] } else { o[0] ^ 0x20 };
+        let mut base = (((o[0] & 0x10) << 3) | ((a21 & 0x20) << 3) | ((o[0] & 0x07) << 4)) & !mask;
         if self.submapper == 1 {
             base |= (base & 0x100) >> 1;
         }
