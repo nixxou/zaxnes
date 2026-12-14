@@ -270,6 +270,17 @@ impl<
     #[cfg(feature = "board-119")]
     const HAS_CHR_RAM: bool = CHR_RAM_KIB != 0;
 
+    /// Mapper 191's monomorph ([`Mmc3ChrRam191`]), the only one with the window `$80-$FF`: the
+    /// 赌神 4-in-1's `$90AA` register lives on it (submapper audit, NintendulatorNRS
+    /// `mapper191.cpp`), and every other instance folds the test away.
+    #[cfg(feature = "board-191")]
+    const IS_191: bool = CHR_RAM_FIRST == 0x80
+        && CHR_RAM_LAST == 0xFF
+        && !CHR_RAM_GAL
+        && !CHR_RAM_MIRRORED
+        && !MC_ACC
+        && !MULTICART;
+
     /// The chip's own bank lines, as a mask of the 1 KiB bank number.
     ///
     /// The chip has as many address lines above the kilobyte as its size needs — three on the
@@ -327,6 +338,48 @@ impl<
             bank
         };
         bank >= CHR_RAM_FIRST && bank <= CHR_RAM_LAST
+    }
+
+    /// What `chr_ram_gal` powers on as: the GAL's `$80`, or on mapper 191 its `$90AA` register,
+    /// `reg = ROM->INES2_SubMapper == 1? 0x00: 0x03` (`mapper191.cpp` `reset`) -- 191.1, the
+    /// 赌神 4-in-1, boots its menu; the 191.0 extracts boot the game, block 3.
+    #[cfg(feature = "board-mmc3-chrram")]
+    fn power_on_gal(memory: &CartridgeMemory) -> u8 {
+        #[cfg(feature = "board-191")]
+        if Self::IS_191 {
+            let header = memory.rom().header();
+            return if header.is_nes20 && header.submapper == 1 {
+                0x00
+            } else {
+                0x03
+            };
+        }
+        let _ = memory;
+        Self::GAL_POWER_ON
+    }
+
+    /// Mapper 191's `$90AA` register over the chip's windows (`mapper191.cpp` `sync` and
+    /// `getPRGBank`): its D0-D1 are PRG A14-A15 of the `$C000` and `$E000` banks, and unless both
+    /// are set the CHR-ROM banks read their upper half (`val | 0x80`). The CHR-RAM windows keep
+    /// their bank.
+    #[cfg(feature = "board-191")]
+    fn overlay_191(&mut self) {
+        let reg = i32::from(self.chr_ram_gal);
+        let c000 = if self.select & 0x40 != 0 {
+            i32::from(self.bank[6])
+        } else {
+            0xFE
+        };
+        self.banks.map_prg_8k(2, (c000 & !6) | ((reg << 1) & 6));
+        self.banks.map_prg_8k(3, (0xFF & !6) | ((reg << 1) & 6));
+        if reg & 3 != 3 {
+            for window in 0..BankWindows::CHR_WINDOWS {
+                if self.chr_ram_windows & (1u8 << window) == 0 {
+                    let bank = i32::from(self.chr_bank_of_window(window)) | 0x80;
+                    self.banks.map_chr_1k(window, bank);
+                }
+            }
+        }
     }
 
     /// The power-on `CHRB` of mapper 195's GAL, which its page states: **`$80`**. See
@@ -472,7 +525,7 @@ impl<
             #[cfg(feature = "board-119")]
             chr_ram_windows: 0,
             #[cfg(feature = "board-mmc3-chrram")]
-            chr_ram_gal: Self::GAL_POWER_ON,
+            chr_ram_gal: Self::power_on_gal(memory),
             #[cfg(feature = "board-mmc3-multicart")]
             outer: 0,
             #[cfg(feature = "board-mmc3-multicart")]
@@ -871,6 +924,11 @@ impl<
         if Self::HAS_CHR_RAM {
             self.refresh_chr_source();
         }
+
+        #[cfg(feature = "board-191")]
+        if Self::IS_191 {
+            self.overlay_191();
+        }
     }
 
     /// Where in the CHR-RAM chip window `window` starts, when the chip select puts it there.
@@ -1045,7 +1103,18 @@ impl<
         writer.write_u8(self.select);
         writer.write_u8(self.protect);
         writer.write_u8(self.irq_latch);
-        writer.write_i32(self.irq_counter);
+        // Mapper 191 carries its `$90AA` register in bits 16-23 of this word, with bit 24 as the
+        // marker: the counter never leaves 0-255, and a state written before the register (no
+        // marker) loads with 3, the mapping that build ran -- so the block keeps its size.
+        #[cfg(feature = "board-191")]
+        let counter = if Self::IS_191 {
+            self.irq_counter | 0x0100_0000 | (i32::from(self.chr_ram_gal) << 16)
+        } else {
+            self.irq_counter
+        };
+        #[cfg(not(feature = "board-191"))]
+        let counter = self.irq_counter;
+        writer.write_i32(counter);
         writer.write_bool(self.irq_reload);
         writer.write_bool(self.irq_enabled);
         writer.write_bool(self.irq_pending);
@@ -1077,6 +1146,16 @@ impl<
         self.protect = reader.read_u8()?;
         self.irq_latch = reader.read_u8()?;
         self.irq_counter = reader.read_i32()?;
+        #[cfg(feature = "board-191")]
+        if Self::IS_191 {
+            let word = self.irq_counter;
+            self.chr_ram_gal = if word & 0x0100_0000 != 0 {
+                ((word >> 16) & 0xFF) as u8
+            } else {
+                0x03
+            };
+            self.irq_counter = word & 0xFFFF;
+        }
         self.irq_reload = reader.read_bool()?;
         self.irq_enabled = reader.read_bool()?;
         self.irq_pending = reader.read_bool()?;
@@ -1227,7 +1306,7 @@ impl<
         self.prg_ram_enabled() && self.protect & 0x40 == 0
     }
 
-    fn reset(&mut self, _memory: &mut CartridgeMemory) {
+    fn reset(&mut self, memory: &mut CartridgeMemory) {
         self.bank = Self::POWER_ON_BANKS;
         self.select = 0;
         self.protect = Self::power_on_protect(self.is_mmc6);
@@ -1244,7 +1323,7 @@ impl<
         // "Power-on value: $80" (nesdev, "INES Mapper 195").
         #[cfg(feature = "board-mmc3-chrram")]
         {
-            self.chr_ram_gal = Self::GAL_POWER_ON;
+            self.chr_ram_gal = Self::power_on_gal(memory);
         }
         self.a12.reset();
         // `chr_ram_windows` comes back here too: `update_banks` refreshes it on a CHR-RAM board.
@@ -1298,6 +1377,15 @@ impl<
 
     fn write_register(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
         if address < 0x8000 {
+            return;
+        }
+
+        // `mapper191.cpp` `writeReg`: `$90AA` exactly is the board's register, the rest of
+        // `$9000-$9FFF` the chip's.
+        #[cfg(feature = "board-191")]
+        if Self::IS_191 && address == 0x90AA {
+            self.chr_ram_gal = value;
+            self.update_banks();
             return;
         }
 

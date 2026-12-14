@@ -2369,3 +2369,30 @@ fn mapper_206_1_fixes_its_32_kib() {
     plain.mapper_write(0x8001, 0x05);
     assert_eq!([5, 1, 6, 7], plain.prg_windows());
 }
+
+/// 191's `$90AA` register (submapper audit, NintendulatorNRS `mapper191.cpp`): D0-D1 are PRG
+/// A14-A15 of the `$C000`/`$E000` banks and, unless both set, CHR-ROM reads its upper half;
+/// 191.1 (the 赌神 4-in-1) powers on with 0, 191.0 with 3, and the register survives a state.
+#[test]
+fn mapper_191_has_its_90aa_register() {
+    let plain = MapperRom::new(191).prg(32).chr(256).load();
+    assert_eq!([0, 1, 30, 31], plain.prg_windows(), "191.0: reg 3");
+    assert_eq!(0, plain.chr_bank(0x0000));
+    let mut core = MapperRom::new(191).submapper(1).prg(32).chr(256).load();
+    assert_eq!(
+        [0, 1, 24, 25],
+        core.prg_windows(),
+        "191.1: reg 0, the menu block"
+    );
+    assert_eq!(0x80, core.chr_bank(0x0000), "the upper CHR half");
+    core.mapper_write(0x90AA, 0x01);
+    assert_eq!([0, 1, 26, 27], core.prg_windows());
+    let state = core.save_state(true).unwrap();
+    core.mapper_write(0x90AA, 0x03);
+    assert_eq!([0, 1, 30, 31], core.prg_windows());
+    assert_eq!(0, core.chr_bank(0x0000));
+    core.try_load_state(&state, 0).unwrap();
+    assert_eq!([0, 1, 26, 27], core.prg_windows(), "the register came back");
+    core.mapper_write(0x90AB, 0x03);
+    assert_eq!([0, 1, 26, 27], core.prg_windows(), "only $90AA");
+}
