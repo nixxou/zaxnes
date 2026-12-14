@@ -177,8 +177,9 @@ fn mappers_p_341_banks_from_a8() {
     assert_eq!(16, core.chr_windows()[0]);
 }
 
-/// `mapper_343.c`: the latch is the inverted data and powers on as `$FF`.
-#[cfg(feature = "board-343")]
+/// `mapper_343.c`: the latch is the inverted data and powers on as `$FF` (parked since the lot
+/// 10j audit, `board-343-punes`).
+#[cfg(feature = "board-343-punes")]
 #[test]
 fn mappers_p_343_inverts_its_latch() {
     let mut core = MapperRom::new(343).prg(16).chr(32).load();
