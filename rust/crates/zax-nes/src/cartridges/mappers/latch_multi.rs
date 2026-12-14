@@ -695,15 +695,19 @@ impl LatchMulti {
                 self.prg_16k((a >> 2) & 0x03, (a >> 2) & 0x03);
                 None
             }
-            // Submapper 1: NintendulatorNRS `mapper221.cpp`, the outer bank's bit 6 from A8, the
-            // UNROM mode on A9, CHR-RAM protected by A10, open bus past the ROM (lot NES20DB
-            // step 6).
-            LatchKind::M221 if self.sub != 0 => {
-                let outer = ((a >> 2) & 0x38) | ((a >> 2) & 0x40);
+            // NintendulatorNRS `mapper221.cpp` (lot NES20DB step 6 for submapper 1, lot 10j audit
+            // for 0): the outer bank A5-A7 and bit 6 from A8 (submapper 1) or A9 (0), the UNROM
+            // mode on A9 (1) or A8 (0), CHR-RAM protected by A10 (1) or the inner register's D3
+            // (0), open bus past the ROM. Mesen2's `Mapper221.h` (submapper 0 before the audit)
+            // ORed A2-A4 into the inner bank, had no A9 and kept only three inner bits.
+            LatchKind::M221 => {
+                let outer = ((a >> 2) & 0x38)
+                    | if self.sub != 0 { (a >> 2) & 0x40 } else { (a >> 3) & 0x40 };
                 let inner = r0 & 0x07;
+                let unrom = if self.sub != 0 { 0x200 } else { 0x100 };
                 if outer >= self.pages_16k {
                     self.open_bus = 0b1111;
-                } else if a & 0x200 != 0 {
+                } else if a & unrom != 0 {
                     self.prg_16k(outer | inner, outer | 7);
                 } else if a & 0x02 != 0 {
                     let page = (outer | inner) & !1;
@@ -712,23 +716,11 @@ impl LatchMulti {
                     self.prg_16k(outer | inner, outer | inner);
                 }
                 self.banks.map_chr_8k(0);
-                self.chr_protected = a & 0x400 != 0;
-                Some(pick(a & 0x01 != 0, H, V))
-            }
-            // `Mapper221.h:22-37`; `addr` is `_mode`, `regs[0]` the inner PRG register.
-            LatchKind::M221 => {
-                let outer = (a & 0xFC) >> 2;
-                if a & 0x02 != 0 {
-                    if a & 0x0100 != 0 {
-                        self.prg_16k(outer | r0, outer | 0x07);
-                    } else {
-                        let page = outer | (r0 & 0x06);
-                        self.prg_16k(page, page + 1);
-                    }
+                self.chr_protected = if self.sub != 0 {
+                    a & 0x400 != 0
                 } else {
-                    self.prg_16k(outer | r0, outer | r0);
-                }
-                self.banks.map_chr_8k(0);
+                    r0 & 0x08 != 0
+                };
                 Some(pick(a & 0x01 != 0, H, V))
             }
             // `Mapper226.h:40-55` and `Mapper233.h:27-30`.
@@ -1440,7 +1432,8 @@ impl LatchMulti {
             // `Mapper221.h:40-50`.
             LatchKind::M221 => match address & 0xC000 {
                 0x8000 => self.addr = address,
-                0xC000 => self.regs[0] = low_byte(address & 0x07),
+                // `mapper221.cpp` keeps D3 too: submapper 0's CHR-RAM protection.
+                0xC000 => self.regs[0] = low_byte(address & 0x0F),
                 _ => {}
             },
             // `Mapper226.h:57-62`.

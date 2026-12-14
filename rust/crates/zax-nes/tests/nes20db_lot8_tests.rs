@@ -2206,3 +2206,19 @@ fn mapper_343_0_follows_nintendulator_nrs() {
     core.mapper_write(0x5000, 0x08);
     assert_eq!(H, core.mirroring());
 }
+
+/// 221 submapper 0 follows NintendulatorNRS's `mapper221.cpp` (lot 10j audit): A9 is the outer
+/// bank's bit 6, A8 alone selects UNROM, and the `$C000` register's D3 write-protects CHR-RAM.
+#[test]
+fn mapper_221_0_follows_nintendulator_nrs() {
+    let mut core = MapperRom::new(221).prg(256).chr(0).load();
+    core.mapper_write(0x8000 | 0x220, 0x00); // A9, A5: outer 0x48
+    core.mapper_write(0xC000 | 0x03, 0x00);
+    assert_eq!(
+        [0x96, 0x97, 0x96, 0x97],
+        core.prg_windows(),
+        "NROM-128 at 0x48 | 3"
+    );
+    core.mapper_write(0x8000 | 0x120, 0x00); // A8, A5: UNROM at outer 8
+    assert_eq!([0x16, 0x17, 0x1E, 0x1F], core.prg_windows());
+}
