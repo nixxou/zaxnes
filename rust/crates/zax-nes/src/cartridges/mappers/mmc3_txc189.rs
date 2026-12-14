@@ -43,19 +43,15 @@ use crate::state::{InvalidState, StateReader, StateWriter};
 /// when the generic pirate variants are to be left out: "respond to writes to `$4100-$5FFF` with
 /// address bit 9 set, and only use the upper nibble of the data byte being written".
 ///
-/// # The generic pirate boards are deliberately not built
+/// # NintendulatorNRS's decode (nes20db audit, 10k)
 ///
-/// The page lists two more decodes — **A-37**/**810809-C** and **K-3086**/**810836-C** — which
-/// "connect the PRG-ROM Bank Register to the MMC3's PRG-RAM interface" at `$6000`, one reading
-/// the bank from data bits 4-5 and the other from *address* bits 0-1. Its own paragraph is the
-/// reason they are left out: "There are countless pirated variants of the (already unauthorized)
-/// *Street Fighter II* 8-bit backport. … doing so requires **modifying the PRG-ROM content** to
-/// change the write address". They are hacks of a hack, they are not the boards
-/// `docs/review/UNL-census.md` §3.1 lists the number's titles for, and running them would mean
-/// decoding the whole of `$4020-$7FFF` and ORing the two nibbles of every byte written there —
-/// which is what Mesen 2's `MMC3_189` does (`RegisterStartAddress()` `$4120`, `(_prgReg |
-/// _prgReg >> 4) & 0x07`). The same shape, and the same reason, as the 60-pin decode
-/// [`super::Sachen72008`] records.
+/// The board follows NintendulatorNRS `mapper189.cpp`, the reference of the nes20db numbering:
+/// the register is the **whole byte**, the 32 KiB bank is `reg | reg >> 4` (so a write with the
+/// bank in either nibble selects it), it powers on at **3**, and it is written both by
+/// `$4100-$5FFF` with A8 set and by **every** `$6000-$7FFF` write, the RAM taking the byte too.
+/// *Master Fighter II* (CRC `79D7624A`) needs the last: its reset stub banks with `STA $6123`
+/// and later `STA $6132`, and stayed on a grey screen under the `$4100`-only decode. The
+/// original *Thunder Warrior* and *Street Fighter II* dumps render the same under both.
 ///
 /// # The PT8154's missing counter is **not** a parameter
 ///
@@ -69,7 +65,8 @@ use crate::state::{InvalidState, StateReader, StateWriter};
 pub struct Mmc3Txc189 {
     /// The chip itself. Every `$8000-$FFFF` register reaches it unchanged; only PRG leaves.
     mmc3: Mmc3,
-    /// The 32 KiB PRG bank, three bits: PRG A17..A15.
+    /// The register byte as written. The 32 KiB bank is `bank | bank >> 4` (NintendulatorNRS
+    /// `mapper189.cpp`), so both nibbles select.
     bank: u8,
 }
 
@@ -83,7 +80,8 @@ impl Mmc3Txc189 {
         let mut board = Self {
             // 189 and not 4, for the reason `Mmc3Kof97::new` gives.
             mmc3: Mmc3::new(memory, 189),
-            bank: 0,
+            // NintendulatorNRS: `reg = 3` on a hard reset.
+            bank: 3,
         };
         board.refresh();
         board
@@ -98,7 +96,7 @@ impl Mmc3Txc189 {
     /// the board takes, on [`super::Somari::refresh`]'s own idempotence argument.
     fn refresh(&mut self) {
         self.mmc3.refresh_banks();
-        let bank = i32::from(self.bank);
+        let bank = i32::from(self.bank | (self.bank >> 4));
         if let Some(banks) = self.mmc3.banks_mut() {
             banks.map_prg_32k(bank);
         }
@@ -111,9 +109,9 @@ impl Mmc3Txc189 {
     /// `NesBus::write_internal` reaches.
     #[inline(never)]
     fn write_bank(&mut self, value: u8) {
-        // `[.PPP ....]`, PRG A17..A15 -- the oversize board's three bits, of which the original
-        // board drives two and the third wraps away on its 128 KiB.
-        self.bank = (value >> 4) & 0x07;
+        // The whole byte: NintendulatorNRS banks on `reg | reg >> 4`, the same OR of the two
+        // nibbles Mesen 2's `MMC3_189` makes; the window wraps modulo the image.
+        self.bank = value;
         self.refresh();
     }
 }
@@ -144,8 +142,10 @@ impl Mapper for Mmc3Txc189 {
     }
 
     fn reset(&mut self, memory: &mut CartridgeMemory) {
+        // NintendulatorNRS keeps the register across a soft reset; REQ-CORE-004 (AMD-061) puts
+        // every board but mapper 28 back to its power-on state, so the reset is a hard one here.
         self.mmc3.reset(memory);
-        self.bank = 0;
+        self.bank = 3;
         self.refresh();
     }
 
@@ -153,12 +153,35 @@ impl Mapper for Mmc3Txc189 {
         self.mmc3.irq_asserted()
     }
 
+    /// Every `$6000-$7FFF` write is the bank register as well as RAM (NintendulatorNRS
+    /// `write67`, which *Master Fighter II* relies on: its reset stub banks with `STA $6123`).
+    /// Written here, answering `true`, so that the cartridge refreshes its ROM windows.
+    fn intercept_cpu_write(
+        &mut self,
+        memory: &mut CartridgeMemory,
+        address: u16,
+        value: u8,
+    ) -> bool {
+        if !(0x6000..0x8000).contains(&address) {
+            return false;
+        }
+        let ram = memory.prg_ram_mut();
+        if !ram.is_empty() {
+            let offset = usize::from(address - 0x6000) % ram.len();
+            ram[offset] = value;
+        }
+        self.write_bank(value);
+        true
+    }
+
+    /// The AX5202P-type chip NintendulatorNRS loads for this number ignores `$A001`: the
+    /// `$6000-$7FFF` window is always open.
     fn prg_ram_enabled(&self) -> bool {
-        self.mmc3.prg_ram_enabled()
+        true
     }
 
     fn prg_ram_writable(&self) -> bool {
-        self.mmc3.prg_ram_writable()
+        true
     }
 
     /// **The `address < 0x8000` guard is deliberately not the first line**, which is
@@ -167,6 +190,7 @@ impl Mapper for Mmc3Txc189 {
     /// be banked at all.
     fn write_register(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
         if address & Self::REGISTER_MASK == Self::REGISTER_ADDRESS {
+            // `$4100-$5FFF` with A8 set (NintendulatorNRS `write45`).
             self.write_bank(value);
             return;
         }

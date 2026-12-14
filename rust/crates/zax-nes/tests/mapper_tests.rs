@@ -6618,12 +6618,13 @@ fn req_core_100_mapper_263_drives_the_mmc3s_a0_from_a12() {
 fn req_core_100_mapper_189_banks_32_kib_of_prg_from_4100() {
     let mut core = MapperRom::new(189).prg(32).chr(64).load();
 
-    // Power-on is bank 0, the whole of $8000-$FFFF, and the MMC3's own R6/R7 reach nothing.
-    assert_eq!([0, 1, 2, 3], core.prg_windows(), "189: the first 32 KiB");
+    // Power-on is bank 3 (NintendulatorNRS, lot 10k), the whole of $8000-$FFFF, and the MMC3's
+    // own R6/R7 reach nothing.
+    assert_eq!([12, 13, 14, 15], core.prg_windows(), "189: power-on bank 3");
     core.mmc3_bank(6, 0x09);
     core.mmc3_bank(7, 0x0A);
     assert_eq!(
-        [0, 1, 2, 3],
+        [12, 13, 14, 15],
         core.prg_windows(),
         "189: the MMC3's PRG registers reach nothing on this board"
     );
@@ -6667,13 +6668,12 @@ fn req_core_100_mapper_189_banks_32_kib_of_prg_from_4100() {
         core.prg_windows(),
         "189: A8 clear is not the register"
     );
-    // And the low nibble of the byte is not the bank: that is the generic pirate boards' wiring,
-    // which this build deliberately does not decode.
+    // And the low nibble selects too: NintendulatorNRS banks on `reg | reg >> 4` (lot 10k).
     core.mapper_write(0x4100, 0x01);
     assert_eq!(
-        [0, 1, 2, 3],
+        [4, 5, 6, 7],
         core.prg_windows(),
-        "189: only the upper nibble is the bank"
+        "189: the low nibble is ORed into the bank"
     );
 
     // **One decode runs the original board too**, which is why the third bit is taken rather

@@ -2113,6 +2113,32 @@ fn mapper_319_follows_the_hp_898f() {
     assert_eq!(56, core.chr_windows()[0], "latch D0 sets it");
 }
 
+/// 189 is NintendulatorNRS's TXC/Yoko Soft board (`mapper189.cpp`): the 32 KiB bank is
+/// `reg | reg >> 4` from power-on 3, written by `$4100-$5FFF` with A8 set and by every
+/// `$6000-$7FFF` write, which the RAM takes too (*Master Fighter II*, lot 10k audit).
+#[test]
+fn mapper_189_banks_from_either_nibble_and_from_6000() {
+    let mut core = MapperRom::new(189).prg(16).chr(64).load();
+    assert_eq!([12, 13, 14, 15], core.prg_windows(), "power-on bank 3");
+    core.mapper_write(0x4100, 0x10);
+    assert_eq!([4, 5, 6, 7], core.prg_windows(), "high nibble");
+    core.mapper_write(0x6123, 0x80);
+    assert_eq!(
+        [0, 1, 2, 3],
+        core.prg_windows(),
+        "$6000 write, $88 wraps to 0"
+    );
+    core.mapper_write(0x5100, 0x02);
+    assert_eq!([8, 9, 10, 11], core.prg_windows(), "low nibble");
+    core.mapper_write(0x5000, 0x01);
+    assert_eq!(
+        [8, 9, 10, 11],
+        core.prg_windows(),
+        "A8 clear: not the register"
+    );
+    assert_eq!(0x80, core.read_memory(0x6123), "the RAM took the byte");
+}
+
 /// 283 is NintendulatorNRS's GS-2004/GS-2013 (`mapper283.cpp`): the 32 KiB bank is the whole
 /// latch from power-on 0, and `$6000` shows page `$1F` unless the PRG-ROM carries an extra
 /// 16 KiB, then `$20` (lot 10j audit).
