@@ -2490,8 +2490,9 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   drew nothing; 24 other iNES 1.0 176 dumps pixel-identical). **Open:** *FK-8008 4-in-1*
   `3907578B` and *Super Game 4-in-1 (Super Contra)* `C6D97331`, 512 KiB + 512 KiB, are 176.1 in
   nes20db and boot black in submapper 1 here and in NintendulatorNRS; both draw in submapper 0
-  (NRS's own iNES 1.0 heuristic would give 0). Kept on the database's number; the sub-1 boot in
-  the last outer bank (`fk23reg[1] = 0xFF`) is the suspect for 512 KiB carts.
+  (NRS's own iNES 1.0 heuristic would give 0). Their menu and vectors sit in the first 128 KiB
+  and submapper 1 boots the last outer bank: both now keep their header's submapper 0 through
+  `HEADER_KEEPS` (measured exception, the board number unchanged), menus drawn.
 - **NS24** UNIF images take NintendulatorNRS's iNES 1.0 submapper heuristics (lot 10k,
   2026-12-14), as NRS reads UNIF as iNES 1.0 and has no database: `mapper176.cpp` (battery 2,
   1 MiB + 1 MiB or 256 + 128 KiB 1, 8 MiB+ CHR-less 2, 4 MiB CHR-less 3) and `mapper215.cpp`
