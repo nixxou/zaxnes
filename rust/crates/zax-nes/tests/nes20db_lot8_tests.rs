@@ -2354,3 +2354,18 @@ fn mapper_196_0_follows_nintendulator_nrs() {
     core.mapper_write(0x8002, 0x03); // A1 alone: the data port
     assert_eq!([3, 1, 14, 15], core.prg_windows());
 }
+
+/// 206.1 (submapper audit, NintendulatorNRS `mapper206.cpp`): the 32 KiB Namco 108 boards
+/// have no PRG banking; R6/R7 still answer on 206.0.
+#[test]
+fn mapper_206_1_fixes_its_32_kib() {
+    let mut core = MapperRom::new(206).submapper(1).prg(8).chr(8).load();
+    assert_eq!([0, 1, 2, 3], core.prg_windows());
+    core.mapper_write(0x8000, 0x06);
+    core.mapper_write(0x8001, 0x05);
+    assert_eq!([0, 1, 2, 3], core.prg_windows(), "R6 ignored");
+    let mut plain = MapperRom::new(206).prg(8).chr(8).load();
+    plain.mapper_write(0x8000, 0x06);
+    plain.mapper_write(0x8001, 0x05);
+    assert_eq!([5, 1, 6, 7], plain.prg_windows());
+}

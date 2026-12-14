@@ -80,6 +80,11 @@ pub struct Namcot108 {
     /// Mapper 418 (820106-C/821007C, NES20DB step 8, NintendulatorNRS `mapper418.cpp`): 8 KiB
     /// of CHR-RAM unbanked, R5 D0 the mirroring (horizontal when set).
     ram_chr_418: bool,
+    /// NES 2.0 mapper 206 submapper 1 (submapper audit, NintendulatorNRS `mapper206.cpp`
+    /// `sync`, `SetPRG_ROM32(0x8, 0x00)`): the 32 KiB boards with no PRG banking at all
+    /// (*Sky Kid*, *Metro-Cross*, *Family Jockey*, *Super Chinese*, *Valkyrie no Bouken*), R6
+    /// and R7 changing nothing. Derived from the header, so no savestate byte.
+    fixed_prg_32k: bool,
     /// Mapper 112: the select, data and mirroring ports are at $8000, $A000 and $E000 under mask
     /// $E001, and the eight register indices are the 206's rotated by six (MF-UNL-7 step 2).
     ///
@@ -113,6 +118,10 @@ impl Namcot108 {
             nametable_from_chr: mapper_number == 95,
             one_screen_register: mapper_number == 154,
             ram_chr_418: mapper_number == 418,
+            fixed_prg_32k: mapper_number == 206 && {
+                let header = memory.rom().header();
+                header.is_nes20 && header.submapper == 1
+            },
             #[cfg(feature = "board-112")]
             scrambled_ports: mapper_number == 112,
             #[cfg(feature = "board-193")]
@@ -291,10 +300,17 @@ impl Namcot108 {
 
         // "8K + 8K + 16K fixed": R6 at $8000, R7 at $A000, the last two banks at $C000 and
         // $E000.
-        self.banks.map_prg_8k(0, i32::from(self.bank[6]));
-        self.banks.map_prg_8k(1, i32::from(self.bank[7]));
-        self.banks.map_prg_8k(2, -2);
-        self.banks.map_prg_8k(3, -1);
+        if self.fixed_prg_32k {
+            self.banks.map_prg_8k(0, 0);
+            self.banks.map_prg_8k(1, 1);
+            self.banks.map_prg_8k(2, 2);
+            self.banks.map_prg_8k(3, 3);
+        } else {
+            self.banks.map_prg_8k(0, i32::from(self.bank[6]));
+            self.banks.map_prg_8k(1, i32::from(self.bank[7]));
+            self.banks.map_prg_8k(2, -2);
+            self.banks.map_prg_8k(3, -1);
+        }
 
         if self.ram_chr_418 {
             self.banks.map_chr_8k(0);
