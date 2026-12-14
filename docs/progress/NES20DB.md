@@ -350,6 +350,14 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       (one menu takes A, not Start), boards 45, 52, 176, 178.15, 268, 380, 412, 434 (UNIF S-2009),
       534 among them; 439 (UNIF DS-07), 445 and 472, until now checked on synthetic images only,
       run their real dumps. No change needed.
+      Submapper audit (owner request, 2026-12-14): every submapper NRS distinguishes (about 130
+      mappers) and every non-zero pair in nes20db (241) against this build's code, plus 159 local
+      dumps run under their submapper and under 0. Fixed: 206.1 fixed 32 KiB (dc871fdb); 191's
+      `$90AA` register, 191.1 boots its 4-in-1 menu as in NRS, all four games start (36dafe21);
+      48.1 one line more (f043d4f2); N163 level per submapper, 19.2 silent, 19.4/19.5 louder
+      (eec1c897); 12.1 Magic Card 4M runs on the Front Fareast board instead of being refused
+      (62832be8). 176.2 FS005 matches NRS on its local dumps. Left (NS27): 176.4/176.5 (no dump),
+      86.1, 163.1 and 178.1 sound or sensor hardware, 222 IRQ model.
 - [x] 10e, checks owed (2026-12-12): *Mega Man Remastered* (iNES 4, the database's 4.6) plays
       into its stages and pause screen, the same frames under Smart and Database first. The 28
       bench images not ok under both headers, each against NintendulatorNRS: expected for the

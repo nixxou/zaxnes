@@ -2469,6 +2469,26 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   writes 0 to CPU RAM `$0100` at every reset in NRS, not reproduced here (the menu's own reset
   path is what the cart relies on; no dump at hand); 213, 249 and 301 moved to NRS too; 286's two failing nes20db dumps
   (`16604E70`, `44B9ACF2`) and 518 `40A4C574` fail in NRS too.
+- **NS27** Submapper audit (2026-12-14). Every submapper NintendulatorNRS distinguishes and
+  every non-zero pair of nes20db 2026-09-26, checked against this build; 159 local dumps run
+  under their submapper and under 0 (`G:/tmp/subaudit`, local). Fixed: 206.1 (fixed 32 KiB),
+  191 `$90AA` register (191.1 menu; carried in bits 16-24 of the saved IRQ counter so the block
+  keeps its size, an old state loading with 3, the mapping it ran), 48.1 (one line more), 19.x
+  N163 level (NRS `submapperVolume` 34/0/59/68: 19.2 silent, 19.4 x59/34, 19.5 x2; a full-swing
+  chord on 19.5 can reach the lower clip), 12.1 (Magic Card 4M on the Front Fareast board, CHR
+  folded into PRG at `$40000`, untested on a real dump: none local). **Open:**
+  - 176.4 GameStar Smart Genius (PRG OR from `$5xx2` D7, LPC speech at `$4800`/`$5800`) and
+    176.5 HST-162 (`$4800` PRG register, CNROM CHR mode always, CHR OR unmasked): NRS's
+    formulas do not map one to one onto this board's Mesen2 model and no dump is local; 176.2
+    FS005 (NRS: register gate `wram & $40`, PRG OR from `$5xx0`/`$5xx2`, 46/47 swap whenever
+    PRG is inverted, single-screen mirroring) is the Mesen2 runtime model here and matches NRS
+    on its two local dumps.
+  - 86.1 (bootleg sample ROM sound), 163.1 (ADPCM), 178.1 (infrared IRQ on `$5000`/`$6000`):
+    hardware not emulated.
+  - 222 is NRS's VRC2 with a CPU-prescaled 4+4-bit IRQ (222.1 CTC-31) and a CHR nibble latch
+    (222.2): here Mesen2's A12 counter; not a submapper split in NRS.
+  - 42.1/42.3 run on one combined board (Mesen2), NRS splits them; 24.3, 178.15 and 3870
+    have no reference behaviour.
 - **NS26** UNIF numbering and database lookup follow NintendulatorNRS (lot 10k, 2026-12-14).
   `NES.cpp`'s UNIF table was compared name by name with ours (puNES's `find_board`): 30 names
   NRS numbers were missing and are added (313, 315, 377, 396, 411, 428 x3, 439 x2, 444, 445,
