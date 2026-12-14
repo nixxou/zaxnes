@@ -2026,15 +2026,19 @@ bits are a hash of the CPU cycle count, the same on a replay, a rewind and a sav
 test cartridge's check reads bits that vary, which this keeps; what the hardware returns there
 (an unconnected bus, a counter?) is unknown. No dump at hand.
 
-### J31. Mapper 266: the page's inner banks, and the DAC not emulated
+### J31. Mapper 266: a whole 32 KiB bank, and the DAC not emulated
 nesdev ("NES 2.0 Mapper 266") keeps the VRC4's own 8 KiB inner banks under `$900C`'s PRG
-A16-A15 ("PRG A13 and A14 stay connected to VRC4"); puNES (`mapper_266.c`) takes the inner bank
-from the window number instead (a fixed 32 KiB), and Mesen2 (`CityFighter.h`) has its own
-register file and a 9-bit CPU counter. This board follows the page, the IRQ being the VRC4's
-(the page: the game uses its "pseudo-scanline mode during speech output").
-**Open:** the 4-bit DAC at `$980C` is not emulated, so the speech is silent; puNES low-pass
-filters `(pcm - 7) * 4096` into its mix, Mesen2 writes `(value & $0F) << 3` to `$4011`, and the
-page calls its purpose unclear. No dump at hand.
+A16-A15 ("PRG A13 and A14 stay connected to VRC4"). The board first followed the page, and the
+lot 10j audit found *City Fighter IV* (nes20db `AE44EF9E`) on a grey screen with it.
+NintendulatorNRS (`mapper266.cpp`: `prg = val >> 2`, `SetPRG_ROM32(0x8, prg)`) and Mesen2
+(`CityFighter.h`: `_prgReg = value & 0x0C` as a 32 KiB page) agree that `$900C` D2-D3 select a
+whole 32 KiB bank and the VRC4's PRG registers reach nothing; the board now follows them and the
+game plays (title, select, fights). The IRQ stays the VRC4's (the page: "pseudo-scanline mode
+during speech output"); Mesen2's 9-bit CPU counter and its `$900x`/`$C00x` PRG mode are not
+followed, NRS having neither.
+**Open:** the 4-bit DAC at `$980C` is not emulated, so the speech is silent; NRS low-pass
+filters `(pcm - 7) * 4096` (Butterworth, 2 kHz) into its mix, puNES does the same, Mesen2 writes
+`(value & $0F) << 3` to `$4011`.
 
 ### J30. Mapper 529: Mesen2's T230 is another board, and the 93C56 is not emulated
 nesdev ("NES 2.0 Mapper 529") and puNES (`mapper_529.c`) agree: a VRC4e whose `$A00x` register
