@@ -714,7 +714,7 @@ impl MultiP {
             // D3. Submapper 0 with `regs[1]` D0-D2 clear is a 32 KiB bank of the outer bank and
             // latch D0-D1; otherwise UNROM under bank 7.
             MultiPKind::M343 => {
-                if self.submapper == 0 && r[1] & 0x07 == 0 {
+                if self.submapper == 0 && r[1].trailing_zeros() >= 3 {
                     b.map_prg_32k((r[1] << 2) | (r[0] & 3));
                 } else {
                     let outer = r[1] << 3;

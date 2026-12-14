@@ -1421,8 +1421,6 @@ impl LatchMulti {
     #[allow(clippy::too_many_lines)]
     fn latch(&mut self, address: u16, value: u8) {
         match self.kind {
-            // `mapper301.cpp`: `Latch::data`, no bus conflict.
-            LatchKind::M301 => self.regs[1] = value,
             // `Mapper57.h:36-40`.
             LatchKind::M57 => match address & 0x8800 {
                 0x8000 => self.regs[0] = value,
@@ -1469,8 +1467,9 @@ impl LatchMulti {
                     self.regs[0] = value;
                 }
             }
-            // `ColorDreams46.h:31-37`: `$8000+` here, `$6000-$7FFF` in `intercept_cpu_write`.
-            LatchKind::M46 => self.regs[1] = value,
+            // `ColorDreams46.h:31-37`: `$8000+` here, `$6000-$7FFF` in `intercept_cpu_write`;
+            // `mapper301.cpp`: `Latch::data`, no bus conflict.
+            LatchKind::M46 | LatchKind::M301 => self.regs[1] = value,
             // `Bmc51.h:42-52`.
             LatchKind::M51 => {
                 if (0x6000..=0x7FFF).contains(&address) {
