@@ -2117,13 +2117,13 @@ fn mapper_319_follows_the_hp_898f() {
 /// as iNES 1.0: 1 MiB PRG + 1 MiB CHR is submapper 1, which boots in the last outer bank (the
 /// CaH4e3 *4-in-1* FK23C8078/FK23C8244 carts); 512 KiB + 512 KiB stays 0 (lot 10k audit).
 #[test]
-fn unif_fk23c_takes_the_nrs_submapper_heuristic() {
-    fn unif(prg: usize, chr: usize) -> Vec<u8> {
+fn unif_176_and_215_take_the_nrs_submapper_heuristics() {
+    fn unif(board: &[u8], prg: usize, chr: usize) -> Vec<u8> {
         let mut image = b"UNIF".to_vec();
         image.extend_from_slice(&7u32.to_le_bytes());
         image.resize(32, 0);
         for (id, body) in [
-            (*b"MAPR", b"BMC-FK23C\0".to_vec()),
+            (*b"MAPR", board.to_vec()),
             (*b"PRG0", vec![0xEA; prg]),
             (*b"CHR0", vec![0; chr]),
             (*b"MIRR", vec![5]),
@@ -2134,16 +2134,19 @@ fn unif_fk23c_takes_the_nrs_submapper_heuristic() {
         }
         image
     }
-    for (prg, chr, sub) in [
-        (1 << 20, 1 << 20, 1u8),
-        (1 << 19, 1 << 19, 0),
-        (1 << 18, 1 << 17, 1),
+    for (board, mapper, prg, chr, sub) in [
+        (&b"BMC-FK23C\0"[..], 176, 1 << 20, 1 << 20, 1u8),
+        (b"BMC-FK23C\0", 176, 1 << 19, 1 << 19, 0),
+        (b"BMC-FK23C\0", 176, 1 << 18, 1 << 17, 1),
+        // `mapper215.cpp`: 2 MiB of PRG or more is the Realtec 8237A.
+        (b"UNL-8237\0", 215, 1 << 21, 1 << 18, 1),
+        (b"UNL-8237\0", 215, 1 << 19, 1 << 18, 0),
     ] {
         let mut core = zax_nes::NesCore::new();
-        let load = core.load_rom(&unif(prg, chr), "fk23c.unf");
+        let load = core.load_rom(&unif(board, prg, chr), "unif.unf");
         assert!(load.success, "{:?}", load.error);
         let header = core.cartridge().unwrap().rom().header();
-        assert_eq!(176, core.cartridge().unwrap().mapper_number());
+        assert_eq!(mapper, core.cartridge().unwrap().mapper_number());
         assert_eq!(i32::from(sub), i32::from(header.submapper), "{prg} + {chr}");
     }
 }

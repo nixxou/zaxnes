@@ -346,10 +346,11 @@ pub(crate) fn to_nes20(image: &[u8]) -> Result<Vec<u8>, RomLoadError> {
     // heuristic picks the submapper; the converted header has to say what it would pick, or
     // the 1 MiB + 1 MiB *4-in-1* FK23C carts boot in the wrong outer bank (CaH4e3 `05A1F101`,
     // `20379331`, black here and drawing their menu in NRS).
-    let submapper = if mapper == 176 && submapper == 0 {
-        fk23c_submapper(prg.len(), chr.len(), battery)
-    } else {
-        submapper
+    // `mapper215.cpp` does the same for the Realtec 8237: 2 MiB of PRG or more is the 8237A.
+    let submapper = match (mapper, submapper) {
+        (176, 0) => fk23c_submapper(prg.len(), chr.len(), battery),
+        (215, 0) if prg.len() >= 2048 * 1024 => 1,
+        _ => submapper,
     };
     // `unif_MIRR`: 0 horizontal, 1 and 5 vertical, 4 four-screen; 2 and 3 (single-screen) have
     // no header bit, and those boards set their own.
