@@ -892,7 +892,10 @@ impl LatchMulti {
             // Submappers 1-3: NintendulatorNRS `mapper242.cpp` (43-272/ET-113), the NROM-128/256
             // and UNROM modes, CHR-RAM protected in the NROM ones, the solder pads read over the
             // low address bits with A8 set, and ET-113's second 128 KiB chip (lot NES20DB step 6).
-            LatchKind::M242 if self.sub != 0 => {
+            // Submapper 0 takes the same board, as NRS does: the Waixing Shanghai Tycoon
+            // (nes20db 242.0, DE41C747) stays grey on Mesen2's 32 KiB layout, which is parked
+            // behind the off-by-default `m242-mesen` feature.
+            LatchKind::M242 if self.sub != 0 || !cfg!(feature = "m242-mesen") => {
                 let mut prg = (a >> 2) & 0x1F;
                 let size = self.pages_16k;
                 let two_chips = size & 8 != 0 && size > 8;
@@ -909,7 +912,8 @@ impl LatchMulti {
                     } else {
                         self.prg_16k(prg, prg);
                     }
-                    self.chr_protected = true;
+                    // `if (ROM->INES2_SubMapper != 0) protectCHRRAM()`
+                    self.chr_protected = self.sub != 0;
                 } else {
                     self.prg_16k(prg, if a & 0x200 != 0 { prg | 7 } else { prg & !7 });
                 }
@@ -928,7 +932,7 @@ impl LatchMulti {
                 }
                 Some(pick(a & 0x02 != 0, H, V))
             }
-            // `Mapper242.h:13-25`, 32 KiB pages.
+            // `Mapper242.h:13-25`, 32 KiB pages (parked: `m242-mesen`).
             LatchKind::M242 => {
                 self.banks.map_prg_32k((a >> 3) & 0x0F);
                 self.banks.map_chr_8k(0);

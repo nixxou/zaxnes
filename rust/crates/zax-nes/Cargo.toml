@@ -1021,6 +1021,12 @@ board-222 = ["board-irq-latch"]
 # whole byte. Kept so the old behaviour can be compared; `cargo build -p zax-nes --features
 # m222-a12-irq` is the one flag that turns it on.
 m222-a12-irq = ["board-222"]
+
+# Mapper 242.0 as Mesen2 models it (`Waixing/Mapper242.h`, 32 KiB pages). **Off by default**
+# since the reference rescan: NintendulatorNRS's `mapper242.cpp` (43-272/ET-113, 16 KiB pages,
+# NROM/UNROM modes) runs every submapper, and the Waixing Shanghai Tycoon (nes20db 242.0) only
+# boots on it. Kept so the old behaviour can be compared.
+m242-mesen = ["board-242"]
 board-ffe = []
 board-6 = ["board-ffe"]
 board-8 = ["board-ffe"]

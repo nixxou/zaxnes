@@ -2054,6 +2054,32 @@ fn m197_submappers_follow_nintendulatornrs() {
     assert_eq!(0x8F, core.prg_windows()[3]);
 }
 
+/// Reference rescan: 242.0 runs NintendulatorNRS's 43-272 board like 242.1-3 (16 KiB pages,
+/// A7 = NROM, A0 = NROM-256), which the Waixing Shanghai Tycoon (DE41C747) needs to boot.
+#[cfg(not(feature = "m242-mesen"))]
+#[test]
+fn m242_0_takes_the_nrs_board() {
+    let mut core = MapperRom::new(242).prg(64).chr(0).submapper(0).load();
+    core.mapper_write(0x8084, 0);
+    assert_eq!(
+        [2, 3, 2, 3],
+        core.prg_windows(),
+        "NROM-128 on 16 KiB page 1"
+    );
+    core.mapper_write(0x8085, 0);
+    assert_eq!(
+        [0, 1, 2, 3],
+        core.prg_windows(),
+        "NROM-256 on 32 KiB page 0"
+    );
+    core.mapper_write(0x8008, 0);
+    assert_eq!(
+        [4, 5, 0, 1],
+        core.prg_windows(),
+        "UNROM: page 2 then the block's first page"
+    );
+}
+
 /// Lot 10j audit: mapper 27 is the CC-21 (NintendulatorNRS `mapper027.cpp`, nes20db's 迷魂車 and
 /// Super Car), not the pirate VRC4 nes20db moved to 23.1: a `$8000-$FFFF` write latches its
 /// address, A0 the 4 KiB CHR bank of both halves and the one-screen nametable; PRG stays put.
