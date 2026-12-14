@@ -2465,8 +2465,15 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   283 starts on bank 0 with `$6000` = `$1F`/`$20` by PRG size; 68.1 reads the subboard ROM in
   its licence window. **Open:** 283's 8 KiB misc-ROM variant (`SetPRG_Ptr4` from the misc
   ROM) is not wired, no dump has one; an SPC009 image headered 217 and absent from the database
-  now runs the latch and would need its header fixed; 286's two failing nes20db dumps
+  now runs the latch and would need its header fixed; 301 (K-3003, `mapper301.cpp`) also
+  writes 0 to CPU RAM `$0100` at every reset in NRS, not reproduced here (the menu's own reset
+  path is what the cart relies on; no dump at hand); 213, 249 and 301 moved to NRS too; 286's two failing nes20db dumps
   (`16604E70`, `44B9ACF2`) and 518 `40A4C574` fail in NRS too.
+- **NS21** *Tiny Toon Adventures 6*, J.Y. Company version (also on the JY-119 multicart): its
+  intro lines ("Baabs is dreaming about becoming an actress…") show in BizHawk but not in most
+  emulators, NintendulatorNRS included, which NewRisingSun attributes to the J.Y. ASIC's
+  emulation (bootleg.games forum, topic 1680, "Lost in Bygone Gaming dumps", page 3). To check
+  here once a dump is at hand; BizHawk's J.Y. board may be read.
 - **NS19** MMC3 power-on bank registers (lot 10j audit, 2026-12-14). The chip's R0-R7 are
   undefined at power-on; this core had them at 0 (R7 = 1), which left the CHR windows all on
   banks 0-1. NintendulatorNRS (`h_MMC3.cpp` `reset`), FCEUX (`MMC3RegReset`) and Mesen2
