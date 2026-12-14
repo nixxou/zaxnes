@@ -373,6 +373,10 @@ impl Mmc3Clone {
         if self.kind == Mmc3CloneKind::M217 {
             self.outer = [0, 0xFF, 0x03, 0];
         }
+        // `mapper249.cpp` `reset`: "reg = 2".
+        if self.kind == Mmc3CloneKind::M249 {
+            self.outer[0] = 2;
+        }
         // `MMC3_45.h:43`: "_reg[2] = 0x0F", the CHR mask fully open.
         if self.kind == Mmc3CloneKind::M45 {
             self.outer[2] = 0x0F;
@@ -441,17 +445,14 @@ impl Mmc3Clone {
                 (page & if block <= 1 { 0x1F } else { 0x0F }) | (block * 0x10)
             }
             // `MMC3_249.h:28-38`, with the page as Mesen2's `uint16_t`.
-            Mmc3CloneKind::M249 if r[0] & 0x02 != 0 => {
-                let page = page & 0xFFFF;
-                if page < 0x20 {
-                    (page & 0x01)
-                        | ((page >> 3) & 0x02)
-                        | ((page >> 1) & 0x04)
-                        | ((page << 2) & 0x18)
-                } else {
-                    scramble_249(page - 0x20)
-                }
-            }
+            // NintendulatorNRS `mapper249.cpp` `sync` (lot 10j audit): `reg & 3` picks one of four
+            // PRG bit orders, mapped onto the first. Mesen2's `MMC3_249.h` has only the identity
+            // and order 2, and powers on in the identity where NRS starts at `reg = 2`.
+            Mmc3CloneKind::M249 => scramble_bits_249(
+                page & 0xFF,
+                &PRG_LUT_249[usize::from(r[0] & 3)],
+                &PRG_LUT_249[0],
+            ),
             // `MMC3_126.h:9-13`: the outer register masks and offsets every page; the 16/32 KiB
             // modes are in `refresh`.
             Mmc3CloneKind::M126 => {
@@ -566,7 +567,12 @@ impl Mmc3Clone {
                 page
             }
             // `MMC3_249.h:21-25`.
-            Mmc3CloneKind::M249 if r[0] & 0x02 != 0 => scramble_249(page & 0xFFFF),
+            // `mapper249.cpp`: `reg & 7` picks one of eight CHR bit orders.
+            Mmc3CloneKind::M249 => scramble_bits_249(
+                page & 0xFF,
+                &CHR_LUT_249[usize::from(r[0] & 7)],
+                &CHR_LUT_249[0],
+            ),
             // `MMC3_126.h:33-37,40-47`.
             Mmc3CloneKind::M126 => {
                 let mask = if r[0] & 0x80 != 0 { 0x7F } else { 0xFFFF };
@@ -959,8 +965,8 @@ impl Mmc3Clone {
             Mmc3CloneKind::M238 if (0x4020..=0x7FFF).contains(&address) => {
                 self.outer[0] = [0x00, 0x02, 0x02, 0x03][usize::from(value & 0x03)];
             }
-            // `MMC3_249.h:13,42-46`.
-            Mmc3CloneKind::M249 if address == 0x5000 => self.outer[0] = value,
+            // `mapper249.cpp` `writeReg`: the whole of `$5000-$5FFF`.
+            Mmc3CloneKind::M249 if (0x5000..=0x5FFF).contains(&address) => self.outer[0] = value,
             // `MMC3_126.h:62-81`: four registers under mask 3; 0 and 3 lock when bit 7 of 3 is set.
             Mmc3CloneKind::M126 if (0x6000..=0x7FFF).contains(&address) => {
                 let index = usize::from(address & 0x03);
@@ -1060,15 +1066,36 @@ impl Mmc3Clone {
     }
 }
 
-/// `MMC3_249.h:22` and `:35`, the scramble of the eight bank lines.
-const fn scramble_249(page: i32) -> i32 {
-    (page & 0x03)
-        | ((page >> 1) & 0x04)
-        | ((page >> 4) & 0x08)
-        | ((page >> 2) & 0x10)
-        | ((page << 3) & 0x20)
-        | ((page << 2) & 0xC0)
+/// `mapper249.cpp` `prgLUT`: the bit positions of the four PRG orders.
+const PRG_LUT_249: [[u8; 4]; 4] = [[3, 4, 2, 1], [4, 3, 1, 2], [1, 2, 3, 4], [2, 1, 4, 3]];
+/// `mapper249.cpp` `chrLUT`: the bit positions of the eight CHR orders.
+const CHR_LUT_249: [[u8; 6]; 8] = [
+    [5, 2, 6, 7, 4, 3],
+    [4, 5, 3, 2, 7, 6],
+    [2, 3, 4, 5, 6, 7],
+    [6, 4, 2, 3, 7, 5],
+    [5, 3, 7, 6, 2, 4],
+    [4, 2, 5, 6, 7, 3],
+    [3, 6, 4, 5, 2, 7],
+    [2, 5, 6, 7, 3, 4],
+];
+
+/// `mapper249.cpp` `scrambleBankOrder`: each set bit of `value` found in `source` moves to the
+/// position `target` holds at the same index; the others stay.
+fn scramble_bits_249(value: i32, source: &[u8], target: &[u8]) -> i32 {
+    let mut result = 0;
+    for bit in 0..8u8 {
+        if value & (1 << bit) != 0 {
+            let to = source
+                .iter()
+                .position(|&b| b == bit)
+                .map_or(bit, |index| target[index]);
+            result |= 1 << to;
+        }
+    }
+    result
 }
+
 
 impl Mapper for Mmc3Clone {
     /// The windows, none while 45's menu switch floats the ROM (`floats_45`).

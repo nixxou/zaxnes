@@ -380,6 +380,7 @@ impl LatchKind {
             Self::M57
                 | Self::M59
                 | Self::M63
+                | Self::M213
                 | Self::M204
                 | Self::M212
                 | Self::M221
@@ -674,10 +675,19 @@ impl LatchMulti {
                 Some(pick(a & 0x08 != 0, H, V))
             }
             // `Mapper213.h:15-18`, 32 KiB pages.
+            // NintendulatorNRS `mapper213.cpp` (EJ-3003/820428-C, lot 10j audit; Mesen2's
+            // `Mapper213.h` reads 58's layout): A3 set a 16 KiB bank mirrored twice, clear a
+            // 32 KiB bank of A2-A7; the 8 KiB CHR bank and the 16 KiB bank are `A >> 1` with A0
+            // as their bit 0; A1 the mirroring.
             LatchKind::M213 => {
-                self.banks.map_chr_8k((a >> 3) & 0x07);
-                self.banks.map_prg_32k((a >> 1) & 0x03);
-                None
+                let bank = ((a >> 1) & !1) | (a & 1);
+                if a & 0x08 != 0 {
+                    self.prg_16k(bank, bank);
+                } else {
+                    self.banks.map_prg_32k(a >> 2);
+                }
+                self.banks.map_chr_8k(bank);
+                Some(pick(a & 0x02 != 0, H, V))
             }
             // `Mapper214.h:15-19`.
             LatchKind::M214 => {

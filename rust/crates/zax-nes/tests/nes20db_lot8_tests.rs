@@ -2145,3 +2145,36 @@ fn mapper_68_1_reads_the_subboard_rom_inside_its_licence_window() {
     assert_eq!(6, core.read_memory(0x8100), "D3 set: internal bank 3");
     assert_eq!(7, core.read_memory(0xA100));
 }
+
+/// 213 is NintendulatorNRS's EJ-3003/820428-C (`mapper213.cpp`): A3 picks NROM-128 over a 16 KiB
+/// bank of `A >> 1` with A0 as bit 0, else a 32 KiB bank of A2-A7; CHR follows the same bank;
+/// A1 the mirroring (lot 10j audit).
+#[test]
+fn mapper_213_follows_the_ej_3003() {
+    let mut core = MapperRom::new(213).prg(16).chr(64).load();
+    assert_eq!(V, core.mirroring());
+    core.mapper_write(0x8000 | 0x0D, 0x00); // A3, A2, A0: 16 KiB bank (6 & !1) | 1 = 7
+    assert_eq!([14, 15, 14, 15], core.prg_windows());
+    assert_eq!([56, 57, 58, 59, 60, 61, 62, 63], core.chr_windows());
+    core.mapper_write(0x8000 | 0x06, 0x00); // A2, A1: 32 KiB bank 1, horizontal
+    assert_eq!([4, 5, 6, 7], core.prg_windows());
+    assert_eq!(H, core.mirroring());
+}
+
+/// 249 follows NintendulatorNRS's `mapper249.cpp` (lot 10j audit): `reg` at `$5000-$5FFF`,
+/// power-on 2, picks one of four PRG and eight CHR bit orders. Order 2 moves PRG bit 1 to bit 3,
+/// order 1 bit 1 to bit 2; order 0 is the identity.
+#[test]
+fn mapper_249_follows_the_43_319() {
+    let mut core = MapperRom::new(249).prg(32).chr(256).load();
+    core.mmc3_bank(6, 2);
+    assert_eq!(
+        8,
+        core.prg_windows()[0],
+        "power-on order 2: bank 2 is bank 8"
+    );
+    core.mapper_write(0x5800, 0x01);
+    assert_eq!(4, core.prg_windows()[0], "order 1: bank 2 is bank 4");
+    core.mapper_write(0x5000, 0x00);
+    assert_eq!(2, core.prg_windows()[0], "order 0: the identity");
+}
