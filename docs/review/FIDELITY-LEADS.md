@@ -2455,6 +2455,18 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   consoles DMA their nametables from. Checked on the owner's MAME dumps: the Lexibook Compact Cyber
   Arcade, Console Colour, Cyber Arcade Pocket (sideways), Retro TV (HiRes), Seal 30-in-1,
   dreamGEAR DGUN-2561 and Jungle's Soft Zone Fusion menus draw.
+- **NS20** Lot 10j audit (2026-12-14): boards whose number nes20db and NintendulatorNRS read
+  differently from the Mesen2/FCEUX/nesdev source first followed here, each moved to NRS and
+  checked on nes20db's own dumps. 27 is the CC-21 (VRC4 pirate = 23.1); 83.2 pages 32 KiB of
+  PRG-NVRAM; 304 is the 09-034A; 217 is the GI 9549 address latch (Mesen's `MMC3_217` is the
+  SPC009, filed by nes20db under 215); 205 takes `mapper205.cpp`'s AND/OR; 219 is the A9746 of
+  `mapper219.cpp` (the nesdev reading parked as `board-219-a9461`); 266 selects a whole 32 KiB
+  bank (J31); 319 orders its PRG bits as `mapper319.cpp` and takes CHR A15 from the data latch;
+  283 starts on bank 0 with `$6000` = `$1F`/`$20` by PRG size; 68.1 reads the subboard ROM in
+  its licence window. **Open:** 283's 8 KiB misc-ROM variant (`SetPRG_Ptr4` from the misc
+  ROM) is not wired, no dump has one; an SPC009 image headered 217 and absent from the database
+  now runs the latch and would need its header fixed; 286's two failing nes20db dumps
+  (`16604E70`, `44B9ACF2`) and 518 `40A4C574` fail in NRS too.
 - **NS19** MMC3 power-on bank registers (lot 10j audit, 2026-12-14). The chip's R0-R7 are
   undefined at power-on; this core had them at 0 (R7 = 1), which left the CHR windows all on
   banks 0-1. NintendulatorNRS (`h_MMC3.cpp` `reset`), FCEUX (`MMC3RegReset`) and Mesen2
