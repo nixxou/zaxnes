@@ -2178,3 +2178,17 @@ fn mapper_249_follows_the_43_319() {
     core.mapper_write(0x5000, 0x00);
     assert_eq!(2, core.prg_windows()[0], "order 0: the identity");
 }
+
+/// 301 is NintendulatorNRS's K-3003 (`mapper301.cpp`): `$5000-$5FFF` D0-D1 the 128 KiB block
+/// (`reg << 3 & 0x18`) and D2 the mirroring, the `$8000-$FFFF` data latch the inner 16 KiB bank
+/// under bank 7 (lot 10j audit).
+#[test]
+fn mapper_301_follows_the_k_3003() {
+    let mut core = MapperRom::new(301).prg(64).chr(8).load();
+    assert_eq!([0, 1, 14, 15], core.prg_windows());
+    core.mapper_write(0x5000, 0x06);
+    assert_eq!([32, 33, 46, 47], core.prg_windows());
+    assert_eq!(H, core.mirroring());
+    core.mapper_write(0x8000, 0x03);
+    assert_eq!([38, 39, 46, 47], core.prg_windows());
+}

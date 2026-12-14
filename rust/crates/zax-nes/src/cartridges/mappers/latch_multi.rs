@@ -174,7 +174,7 @@ pub enum LatchKind {
     M349,
     /// 289, `Unlicensed/Bmc60311C.h` (BMC-60311C).
     M289,
-    /// 301, `Unlicensed/Bmc8157.h` (BMC-8157).
+    /// 301, NintendulatorNRS `mapper301.cpp` (K-3003), lot 10j audit.
     M301,
     /// 314, `Unlicensed/Bmc64in1NoRepeat.h`.
     M314,
@@ -1270,18 +1270,15 @@ impl LatchMulti {
                 Some(pick(mode & 0x08 != 0, H, V))
             }
             // `Bmc8157.h:22-44`, DIP switch 0 (so never its open-bus case).
+            // NintendulatorNRS `mapper301.cpp` (K-3003, lot 10j audit; Mesen2's `Bmc8157.h` is
+            // an address-latch board under the same number): `$5000-$5FFF` (`regs[0]`) D0-D1 the
+            // 128 KiB block and D2 the mirroring, the `$8000-$FFFF` data latch (`regs[1]`) the
+            // inner 16 KiB bank under a fixed bank 7, and `flag` the half RESET toggles.
             LatchKind::M301 => {
-                let inner0 = (a >> 2) & 0x07;
-                let inner1 = ((a >> 7) & 0x01) | ((a >> 8) & 0x02);
-                let outer = (((a >> 8) & 0x01) << 6) | (((a >> 5) & 0x03) << 3);
-                let base = match inner1 {
-                    0 => 0,
-                    1 => inner0,
-                    _ => 7,
-                };
-                self.prg_16k(outer | inner0, outer | base);
+                let base = (i32::from(self.flag) << 5) | ((r0 << 3) & 0x18);
+                self.prg_16k(base | (r1 & 0x07), base | 0x07);
                 self.banks.map_chr_8k(0);
-                Some(pick(a & 0x02 != 0, H, V))
+                Some(pick(r0 & 0x04 != 0, H, V))
             }
             // Lot 10j: NintendulatorNRS `mapper314.cpp` `sync`, over Mesen2's
             // `Bmc64in1NoRepeat.h`: `$5000` D0 is the bank's bit 7 and `$5001` D5 its bit 6 (the
@@ -1432,6 +1429,8 @@ impl LatchMulti {
     #[allow(clippy::too_many_lines)]
     fn latch(&mut self, address: u16, value: u8) {
         match self.kind {
+            // `mapper301.cpp`: `Latch::data`, no bus conflict.
+            LatchKind::M301 => self.regs[1] = value,
             // `Mapper57.h:36-40`.
             LatchKind::M57 => match address & 0x8800 {
                 0x8000 => self.regs[0] = value,
@@ -1886,6 +1885,14 @@ impl Mapper for LatchMulti {
                 self.flag = !self.flag;
                 let _ = self.map();
             }
+            // `mapper301.cpp` `reset`: RESET toggles the half and clears `reg` and the latch.
+            LatchKind::M301 => {
+                self.regs = [0; 8];
+                self.flag = !self.flag;
+                if let Some(mirroring) = self.map() {
+                    memory.set_mirroring(mirroring);
+                }
+            }
             // `mapper235.cpp` `reset`: RESET toggles between the multicart and the second chip's
             // game, and clears the latch.
             LatchKind::M235 if self.pages_16k & 8 != 0 => {
@@ -1926,6 +1933,14 @@ impl Mapper for LatchMulti {
             // `Bmc60311C.h:10`, `Hp898f.h:10` (registers from `$6000`) and
             // `Bmc64in1NoRepeat.h:13` (`$5000-$5003`).
             LatchKind::M314 => (0x5000..=0x5FFF).contains(&address),
+            // `mapper301.cpp` `writeReg`: `$5000-$5FFF`.
+            LatchKind::M301 if (0x5000..=0x5FFF).contains(&address) => {
+                self.regs[0] = value;
+                if let Some(mirroring) = self.map() {
+                    memory.set_mirroring(mirroring);
+                }
+                return true;
+            }
             // `Super40in1Ws.h:10-11` (`$6000-$6FFF`) and `DreamTech01.h:9-10` (`$5020`).
             LatchKind::M332 => (0x6000..=0x6FFF).contains(&address),
             LatchKind::M521 => address == 0x5020,
