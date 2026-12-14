@@ -86,8 +86,9 @@ fn mappers_n_134_takes_prg_a18_from_6001() {
     assert_eq!([0x23, 0x21, 0x3E, 0x3F], core.prg_windows());
 }
 
-/// `MMC3_196.h:20-34`: a write to `$6000-$6FFF` switches to one 32 KiB bank.
-#[cfg(feature = "board-196")]
+/// `MMC3_196.h:20-34`: a write to `$6000-$6FFF` switches to one 32 KiB bank (parked since the
+/// lot 10j audit, `board-196-mesen`).
+#[cfg(feature = "board-196-mesen")]
 #[test]
 fn mappers_n_196_switches_to_a_32_kib_bank() {
     let mut core = MapperRom::new(196).prg(16).chr(256).load();
