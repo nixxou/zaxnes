@@ -345,8 +345,11 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       PEC-586 (c8ff477a); UNIF table and database lookup from NRS, 42.2 KS-018 (e026aa15, NS26:
       *Green Beret* x5, *CK-001*). Every dump marked in the local list: 478 draw, the rest are
       input-dependent (Start, VS coin), the StudyBox BIOS alone (refused by design), or fail in
-      NRS too (176.1 FK-8008/Super Contra, 163 NJ010). Left: the owner's bootleg.games archives
-      (ggdjr/Yhc, 22 of the synthetic-only multicarts), deferred by the owner.
+      NRS too (176.1 FK-8008/Super Contra, 163 NJ010). The owner's five ggdjr archives (2023-09 to
+      2025-03, 26 dumps, all in nes20db): every menu draws and its first and second games start
+      (one menu takes A, not Start), boards 45, 52, 176, 178.15, 268, 380, 412, 434 (UNIF S-2009),
+      534 among them; 439 (UNIF DS-07), 445 and 472, until now checked on synthetic images only,
+      run their real dumps. No change needed.
 - [x] 10e, checks owed (2026-12-12): *Mega Man Remastered* (iNES 4, the database's 4.6) plays
       into its stages and pause screen, the same frames under Smart and Database first. The 28
       bench images not ok under both headers, each against NintendulatorNRS: expected for the
