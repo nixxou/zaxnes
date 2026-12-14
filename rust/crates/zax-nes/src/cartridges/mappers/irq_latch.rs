@@ -117,11 +117,18 @@ pub struct IrqLatch {
     /// Mapper 40 submapper 1 (lot NES20DB step 6): the multicart's outer register at
     /// `$C000-$DFFF` (`mapper040.cpp`), kept in `prg[5]`.
     outer_40: bool,
+    /// Mapper 42 submapper 2, the Kaiser KS-018 of *Green Beret* (lot 10k, NintendulatorNRS
+    /// `mapper042-2.h`): an N118 whose R5 (`prg[4]`, index in `reload`) pages `$6000` by
+    /// `R5 >> 1`, a fixed 32 KiB at `$8000`, 8 KiB of CHR-RAM, mirroring from `$4025` D3. No IRQ.
+    ks018: bool,
+    /// The KS-018's fixed 32 KiB bank: 4 for the unpadded 160 KiB image, 7 for one padded to
+    /// 256 KiB (`(ROM->INES_PRGSize & 0xF) ? 4 : 7`).
+    ks018_bank: i32,
 }
 
 impl IrqLatch {
     pub(crate) fn new(memory: &CartridgeMemory, kind: IrqLatchKind) -> Self {
-        Self {
+        let mut board = Self {
             banks: windows_for(memory),
             kind,
             prg: [0; 6],
@@ -137,6 +144,26 @@ impl IrqLatch {
             outer_40: kind == IrqLatchKind::M40
                 && memory.rom().header().is_nes20
                 && memory.rom().header().submapper == 1,
+            ks018: kind == IrqLatchKind::M42 && Self::is_ks018(memory),
+            ks018_bank: if (memory.rom().prg_rom().len() / 0x4000) & 0x0F != 0 { 4 } else { 7 },
+        };
+        if board.ks018 {
+            // `h_N118.cpp` `reset(RESET_HARD)`: R5 = 7.
+            board.prg[4] = 7;
+        }
+        board
+    }
+
+    /// `mapper042.cpp` `load`: submapper 2, or without a submapper 1-3 an image with no CHR-ROM
+    /// and more than 128 KiB of PRG (*Green Beret*'s 160 or 256 KiB; *Ai Senshi Nicole* has
+    /// CHR-ROM and *Mario Baby* 128 KiB).
+    fn is_ks018(memory: &CartridgeMemory) -> bool {
+        let header = memory.rom().header();
+        let submapper = if header.has_submapper() { header.submapper } else { 0 };
+        match submapper {
+            2 => true,
+            1 | 3 => false,
+            _ => memory.rom().chr_rom().is_empty() && memory.rom().prg_rom().len() > 0x2_0000,
         }
     }
 
@@ -165,6 +192,10 @@ impl IrqLatch {
             IrqLatchKind::M40 => [4, 5, p(0), 7],
             // `mapper304.cpp` `sync`: `SetPRG_ROM32(0x8, 0)`.
             IrqLatchKind::M304 => [0, 1, 2, 3],
+            IrqLatchKind::M42 if self.ks018 => {
+                let base = self.ks018_bank * 4;
+                [base, base + 1, base + 2, base + 3]
+            }
             // `Mapper42.h:15-18`.
             IrqLatchKind::M42 => [-4, -3, -2, -1],
             // `Mapper43.h:35-38`, `:21-22`.
@@ -194,6 +225,7 @@ impl IrqLatch {
                     self.banks.map_chr_1k(slot, i32::from(*bank));
                 }
             }
+            IrqLatchKind::M42 if self.ks018 => self.banks.map_chr_8k(0),
             IrqLatchKind::M42 => self.banks.map_chr_8k(i32::from(self.chr[0])),
             IrqLatchKind::M40 if self.outer_40 => self.banks.map_chr_8k(i32::from(self.prg[5] >> 1)),
             _ => self.banks.map_chr_8k(0),
@@ -204,6 +236,7 @@ impl IrqLatch {
     fn page_6000(&self) -> i32 {
         match self.kind {
             IrqLatchKind::M40 => 6,
+            IrqLatchKind::M42 if self.ks018 => i32::from((self.prg[4] >> 1) & 0x0F),
             IrqLatchKind::M42 => i32::from(self.prg[4] & 0x0F),
             IrqLatchKind::M43 => {
                 if self.prg[5] != 0 {
@@ -306,6 +339,26 @@ impl IrqLatch {
                     });
                 }
                 0xE000 => self.prg[0] = value,
+                _ => return address >= 0x8000,
+            },
+            // `mapper042-2.h`: the N118's `$8000`/`$8001` (index, data) and `$4025` D3.
+            IrqLatchKind::M42 if self.ks018 => match address {
+                0x4025 => {
+                    memory.set_mirroring(if value & 0x08 != 0 {
+                        NametableMirroring::Horizontal
+                    } else {
+                        NametableMirroring::Vertical
+                    });
+                    // `writeAPU` first: the FDS register is not the cart's alone.
+                    return false;
+                }
+                0x8000..=0x9FFF => {
+                    if address & 1 == 0 {
+                        self.reload = value;
+                    } else if self.reload & 0x07 == 5 {
+                        self.prg[4] = value;
+                    }
+                }
                 _ => return address >= 0x8000,
             },
             // `Mapper42.h:39-60`.
@@ -520,6 +573,8 @@ impl Mapper for IrqLatch {
             IrqLatchKind::M106 => self.prg[..4].fill(0xFF),
             // `Mapper117.h:17`: `SelectPrgPage4x(0, -4)`, the last 32 KiB.
             IrqLatchKind::M117 => self.prg[..4].copy_from_slice(&[0xFC, 0xFD, 0xFE, 0xFF]),
+            // `h_N118.cpp` `reset(RESET_HARD)`: R5 = 7.
+            IrqLatchKind::M42 if self.ks018 => self.prg[4] = 7,
             _ => {}
         }
         self.counter = 0;
@@ -550,6 +605,10 @@ impl Mapper for IrqLatch {
         }
         match self.kind {
             IrqLatchKind::M43 | IrqLatchKind::M50 | IrqLatchKind::M183 | IrqLatchKind::M304 => {
+                self.write(memory, address, value)
+            }
+            // The KS-018's mirroring at `$4025` (`mapper042-2.h` `writeMirroring`).
+            IrqLatchKind::M42 if self.ks018 && address == 0x4025 => {
                 self.write(memory, address, value)
             }
             _ => false,
@@ -602,6 +661,7 @@ impl Mapper for IrqLatch {
                 }
             }
             // `Mapper42.h:26-37`: the line follows the counter's top bits, set and cleared.
+            IrqLatchKind::M42 if self.ks018 => {}
             IrqLatchKind::M42 => {
                 if self.enabled {
                     self.counter += 1;

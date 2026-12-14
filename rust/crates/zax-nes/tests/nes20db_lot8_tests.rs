@@ -2167,6 +2167,11 @@ fn unif_176_and_215_take_the_nrs_submapper_heuristics() {
         (b"UNL-8237\0", 215, 1 << 19, 1 << 18, 0),
         // NintendulatorNRS `NES.cpp`: the Dongda PEC-586 board is 257.
         (b"PEC-586\0", 257, 1 << 17, 0, 0),
+        // NintendulatorNRS `NES.cpp` numbers over puNES's table (lot 10k).
+        (b"BMC-8157\0", 242, 1 << 19, 0, 0),
+        (b"MINDKIDS\0", 268, 1 << 20, 0, 1),
+        (b"BMC-STREETFIGTER-GAME4IN1\0", 49, 1 << 19, 1 << 18, 1),
+        (b"BMC-K-3057\0", 587, 1 << 19, 1 << 19, 0),
     ] {
         let mut core = zax_nes::NesCore::new();
         let load = core.load_rom(&unif(board, prg, chr), "unif.unf");
@@ -2215,6 +2220,30 @@ fn mapper_283_follows_the_gs_2004() {
     assert_eq!(0x1F, core.read_memory(0x6100), "320 KiB: page $1F at $6000");
     let core = MapperRom::new(283).prg(34).chr(8).load();
     assert_eq!(0x20, core.read_memory(0x6100), "272 KiB: page $20 at $6000");
+}
+
+/// 42.2 is the Kaiser KS-018 of *Green Beret* (NintendulatorNRS `mapper042-2.h`): a fixed 32 KiB
+/// (bank 4 of the 160 KiB image), the N118's R5 `>> 1` paging `$6000` from power-on 7, and
+/// mirroring at `$4025` D3 (lot 10k audit).
+#[test]
+fn mapper_42_2_is_the_ks_018() {
+    let mut core = MapperRom::new(42).submapper(2).prg(20).chr(0).load();
+    assert_eq!([16, 17, 18, 19], core.prg_windows());
+    assert_eq!(3, core.read_memory(0x6100), "R5 = 7 at power-on");
+    core.mapper_write(0x8000, 0x05);
+    core.mapper_write(0x8001, 0x2E);
+    assert_eq!(7, core.read_memory(0x6100), "R5 >> 1");
+    core.mapper_write(0x8001, 0x3E);
+    assert_eq!(15, core.read_memory(0x6100));
+    core.mapper_write(0x4025, 0x08);
+    assert_eq!(H, core.mirroring());
+    core.mapper_write(0x4025, 0x00);
+    assert_eq!(V, core.mirroring());
+    assert_eq!(
+        [16, 17, 18, 19],
+        core.prg_windows(),
+        "no PRG register at $8000"
+    );
 }
 
 /// 68.1 is *Nantettatte!! Baseball* (NintendulatorNRS `mapper068.cpp`): bank 7 fixed at `$C000`,

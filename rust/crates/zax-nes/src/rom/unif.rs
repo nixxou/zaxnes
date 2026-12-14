@@ -34,13 +34,13 @@ const BOARDS: &[(&str, i32, u8, bool, bool)] = &[
     ("AC08", 42, 0, false, false),
     ("LH09", 42, 0, false, false),
     ("SuperHIK8in1", 45, 0, false, false),
-    ("STREETFIGTER-GAME4IN1", 49, 0, false, false),
+    ("STREETFIGTER-GAME4IN1", 49, 1, false, false),
     ("A60AS", 51, 1, false, false),
     ("Supervision16in1", 53, 0, false, false),
     ("MARIO1-MALEE2", 55, 0, false, false),
     ("T3H53", 59, 0, false, false),
     ("D1038", 59, 0, false, false),
-    ("NTBROM", 68, 1, false, false),
+    ("NTBROM", 68, 1, false, true),
     ("SA-016-1M", 79, 0, false, false),
     ("VRC7", 85, 0, false, false),
     ("TEK90", 90, 0, false, false),
@@ -61,7 +61,7 @@ const BOARDS: &[(&str, i32, u8, bool, bool)] = &[
     ("SA-0037", 148, 0, false, false),
     ("SA-0036", 149, 0, false, false),
     ("Sachen-74LS374N", 150, 0, false, false),
-    ("FS304", 162, 0, false, false),
+    ("FS304", 162, 0, false, true),
     ("Super24in1SC03", 176, 0, false, false),
     ("WAIXING-FS005", 176, 0, false, false),
     ("FK23C", 176, 0, false, false),
@@ -98,12 +98,12 @@ const BOARDS: &[(&str, i32, u8, bool, bool)] = &[
     ("T-262", 265, 0, false, false),
     ("CITYFIGHT", 266, 0, false, false),
     ("COOLBOY", 268, 0, false, false),
-    ("MINDKIDS", 224, 1, false, false),
+    ("MINDKIDS", 268, 1, false, false),
     ("22026", 271, 0, false, false),
     ("80013-B", 274, 0, false, false),
     ("GS-2004", 283, 0, false, false),
     ("GS-2013", 283, 0, false, false),
-    ("DRIPGAME", 284, 0, false, false),
+    ("DRIPGAME", 284, 0, false, true),
     ("A65AS", 285, 0, false, false),
     ("BS-5", 286, 0, false, false),
     ("411120-C", 287, 0, false, false),
@@ -116,7 +116,7 @@ const BOARDS: &[(&str, i32, u8, bool, bool)] = &[
     ("TF1201", 298, 0, false, false),
     ("11160", 299, 0, false, false),
     ("190in1", 300, 0, false, false),
-    ("8157", 301, 0, false, false),
+    ("8157", 242, 0, false, false),
     ("KS7057", 302, 0, false, false),
     ("KS7017", 303, 0, false, false),
     ("SMB2J", 304, 0, false, false),
@@ -185,6 +185,37 @@ const BOARDS: &[(&str, i32, u8, bool, bool)] = &[
     ("82112C", 540, 0, false, false),
     ("CHINA_ER_SAN2", 532, 0, false, true),
     ("KONAMI-QTAI", 547, 0, false, false),
+    // Lot 10k: the UNIF names NintendulatorNRS `NES.cpp` numbers and puNES's table lacked.
+    ("RESET-TXROM", 313, 0, false, false),
+    ("8203", 583, 0, false, false),
+    ("820436-C", 579, 0, false, false),
+    ("820733C", 315, 0, false, false),
+    ("830561C", 377, 0, false, false),
+    ("830768C", 448, 0, false, false),
+    ("AB-G1L", 428, 0, false, false),
+    ("WELL-NO-DG450", 428, 0, false, false),
+    ("TF2740", 428, 0, false, false),
+    ("BS-110", 444, 0, false, false),
+    ("BS-N032", 61, 1, false, false),
+    ("DG574B", 445, 0, false, false),
+    ("DS-07", 439, 0, false, false),
+    ("K86B", 439, 0, false, false),
+    ("GF-401CD", 285, 1, false, false),
+    ("GN-23", 458, 0, false, false),
+    ("K-3102", 458, 0, false, false),
+    ("GOLDEN-16IN1-SPC001", 396, 0, false, false),
+    ("JY4M4", 537, 0, false, false),
+    ("JY88S", 411, 0, false, false),
+    ("K-3011-25", 498, 0, false, false),
+    ("K-3057", 587, 0, false, false),
+    ("KN-20", 577, 0, false, false),
+    ("TL-8042", 453, 0, false, false),
+    ("WX-KB4K", 134, 0, false, false),
+    ("Yhc-Axrom-Cart", 501, 0, false, false),
+    ("Yhc-Unrom-Cart", 500, 0, false, false),
+    ("Yhc-A/B/Uxrom-Cart", 502, 0, false, false),
+    ("KS7009", 486, 0, false, false),
+    ("LH53", 535, 0, false, false),
 ];
 
 /// Whether `image` is a UNIF image (`"UNIF"` and a version, then chunks from byte 32).
@@ -215,8 +246,33 @@ fn corrupt(message: String) -> RomLoadError {
     RomLoadError::new(RomLoadFailure::CorruptHeader, message)
 }
 
-/// `unif_MAPR`'s stripping, then the board's row.
-fn board(name: &[u8]) -> Option<(i32, u8, bool, bool)> {
+/// NintendulatorNRS `NES.cpp`'s memory for a board, where it is not the 8 KiB default: the
+/// row's name, NES 2.0 byte 10 (work RAM), byte 11 (CHR-RAM).
+const NRS_MEMORY: &[(&str, Option<u8>, Option<u8>)] = &[
+    ("WAIXING-FS005", Some(0x88), None),
+    ("Super24in1SC03", None, Some(0x07)),
+    ("COOLBOY", None, Some(0x0C)),
+    ("MINDKIDS", None, Some(0x0C)),
+    ("80013-B", None, Some(0x07)),
+    ("A65AS", None, Some(0x07)),
+    ("10-24-C-A1", None, Some(0x07)),
+    ("EDU2000", Some(0x09), None),
+    ("COOLGIRL", Some(0x09), Some(0x0C)),
+    ("SA-9602B", None, Some(0x09)),
+    ("KONAMI-QTAI", Some(0x77), Some(0x07)),
+];
+
+/// The name of the [`BOARDS`] row `name` matches, `""` for none.
+fn board_key(name: &[u8]) -> &'static str {
+    let text = stripped(name);
+    BOARDS
+        .iter()
+        .find(|row| row.0.eq_ignore_ascii_case(&text))
+        .map_or("", |row| row.0)
+}
+
+/// `unif_MAPR`'s stripping.
+fn stripped(name: &[u8]) -> String {
     let text: String = name
         .iter()
         .take_while(|byte| **byte != 0)
@@ -232,10 +288,15 @@ fn board(name: &[u8]) -> Option<(i32, u8, bool, bool)> {
             break;
         }
     }
-    let text = text.trim_end_matches(' ');
+    text.trim_end_matches(' ').to_owned()
+}
+
+/// `unif_MAPR`'s stripping, then the board's row.
+fn board(name: &[u8]) -> Option<(i32, u8, bool, bool)> {
+    let text = stripped(name);
     BOARDS
         .iter()
-        .find(|row| row.0.eq_ignore_ascii_case(text))
+        .find(|row| row.0.eq_ignore_ascii_case(&text))
         .map(|row| (row.1, row.2, row.3, row.4))
 }
 
@@ -319,6 +380,7 @@ pub(crate) fn to_nes20(image: &[u8]) -> Result<Vec<u8>, RomLoadError> {
         at = start + length;
     }
     let name = name.ok_or_else(|| corrupt("Corrupt UNIF image: no MAPR chunk.".to_owned()))?;
+    let mapper_name = board_key(&name);
     let Some((mut mapper, submapper, four_screen, forced_battery)) = board(&name) else {
         let shown: String = String::from_utf8_lossy(&name)
             .chars()
@@ -358,6 +420,8 @@ pub(crate) fn to_nes20(image: &[u8]) -> Result<Vec<u8>, RomLoadError> {
     };
     // `unif_MIRR`: 0 horizontal, 1 and 5 vertical, 4 four-screen; 2 and 3 (single-screen) have
     // no header bit, and those boards set their own.
+    // NintendulatorNRS forces the KN-20's mirroring to vertical (`RI.UNIF_Mirroring = 1`).
+    let mirroring = if mapper_name == "KN-20" { Some(1) } else { mirroring };
     let vertical = matches!(mirroring, Some(1 | 5));
     let four = four_screen || mirroring == Some(4);
     let mapper = usize::try_from(mapper).unwrap_or(0);
@@ -375,6 +439,15 @@ pub(crate) fn to_nes20(image: &[u8]) -> Result<Vec<u8>, RomLoadError> {
     // 8 KiB of work RAM (shift 7), battery-backed with `BATR`; 8 KiB of CHR-RAM without CHR.
     header[10] = if battery { 0x70 } else { 0x07 };
     header[11] = if chr.is_empty() { 0x07 } else { 0 };
+    // Lot 10k: the RAM sizes NintendulatorNRS `NES.cpp` gives these boards (bytes 10 and 11).
+    if let Some((_, ram, chr_ram)) = NRS_MEMORY.iter().find(|row| row.0 == mapper_name) {
+        if let Some(ram) = ram {
+            header[10] = *ram;
+        }
+        if let Some(chr_ram) = chr_ram {
+            header[11] = *chr_ram;
+        }
+    }
     // `unif_TVCI`: 0 NTSC, 1 PAL, 2 both.
     header[12] = region.min(2);
     header[14] = u8::from(!font.is_empty());

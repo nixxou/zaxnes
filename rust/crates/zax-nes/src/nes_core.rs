@@ -1190,8 +1190,14 @@ impl NesCore {
         // from the header. A NES 2.0 header follows the player's policy (lot NES20DB 10a).
         // Lot NES20DB step 1: a computer whose dumps carry a number this build gives another
         // board (BBK's 171) is refused by name rather than run as that board.
+        // Lot 10k: a UNIF file is looked up by the NES 2.0 image it was converted to, header and
+        // data CRC included; `crc` (the identity saves and states use) stays the file's own.
+        let converted = image.starts_with(b"UNIF").then(|| rom.raw().to_vec());
+        let (db_image, db_crc) = converted.as_deref().map_or((image, crc), |raw| {
+            (raw, crate::builtin_patches::data_crc(raw))
+        });
         if self.cartridge_db {
-            if let Some(message) = crate::rom::cartdb::unsupported_machine(crc) {
+            if let Some(message) = crate::rom::cartdb::unsupported_machine(db_crc) {
                 self.close_rom();
                 return RomLoadResult::fail(crate::rom::RomLoadFailure::UnsupportedMapper, message);
             }
@@ -1199,8 +1205,8 @@ impl NesCore {
         let note = if self.cartridge_db {
             match crate::rom::cartdb::corrected_header(
                 rom.header(),
-                image,
-                crc,
+                db_image,
+                db_crc,
                 self.nes20_policy,
             ) {
                 Some(correction) => {
@@ -1233,7 +1239,7 @@ impl NesCore {
 
         // The header's region, unless the dump is known to be of another one.
         let region =
-            crate::rom::region_exception(crc).unwrap_or_else(|| cartridge.rom().announced_region());
+            crate::rom::region_exception(db_crc).unwrap_or_else(|| cartridge.rom().announced_region());
         self.battery_ram_imported = false;
         self.builtin_patch = patched.as_ref().map(|patched| patched.name);
         self.rom_crc = Some(crc);
