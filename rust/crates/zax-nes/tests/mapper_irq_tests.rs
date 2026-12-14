@@ -1934,3 +1934,54 @@ fn the_tc0690_submapper_1_counts_one_line_more() {
     let b = tick_until_irq(&mut jetsons, 200_000);
     assert!(a > 0 && (110..=117).contains(&(b - a)), "{a} then {b}");
 }
+
+/// NES20DB submapper audit: mapper 222 is a VRC2 whose 1 KiB CHR registers take the whole byte,
+/// with the CTC-31's 74'161 pair as its IRQ, clocked every 128 CPU cycles (NintendulatorNRS
+/// `mapper222.cpp`, puNES `mapper_222.c`). `$F000` stops it, `$F001` loads it while stopped and
+/// acknowledges, `$F002` starts it; the line stays low until acknowledged.
+#[cfg(not(feature = "m222-a12-irq"))]
+#[test]
+fn the_222_counter_runs_on_the_cpu_clock() {
+    use zax_nes::cartridges::ChrFetch;
+    let mut core = MapperRom::new(222).chr(128).load();
+    core.mapper_write(0xB000, 0x5A);
+    core.mapper_write(0xB001, 0x03); // A0 high: lost.
+    core.mapper_write(0xB002, 0x21);
+    core.mapper_write(0xE006, 0x47); // A2 is not decoded: `$E002`.
+    let chr = |core: &mut NesCore, address| {
+        core.cartridge_mut()
+            .unwrap()
+            .ppu_read(address, ChrFetch::Background)
+    };
+    assert_eq!(0x5A, chr(&mut core, 0x0000));
+    assert_eq!(0x21, chr(&mut core, 0x0400));
+    assert_eq!(0x47, chr(&mut core, 0x1C00));
+
+    // Loaded while stopped, it does not count.
+    core.mapper_write(0xF000, 0x00);
+    core.mapper_write(0xF001, 0xEE);
+    assert_eq!(-1, tick_until_irq(&mut core, 1_000));
+    // Started, one step is left: the next rise of the prescaler's bit 6.
+    core.mapper_write(0xF002, 0x00);
+    let first = tick_until_irq(&mut core, 1_000);
+    assert!((1..=128).contains(&first), "{first}");
+    // The line holds until acknowledged; a load while running only acknowledges.
+    for _ in 0..1_000 {
+        core.bus_mut().tick();
+    }
+    assert!(irq(&core));
+    let state = core.save_state(true).unwrap();
+    core.mapper_write(0xF001, 0x00);
+    assert!(!irq(&core));
+    // From $FF, 256 steps; the prescaler held 0 while the line was low, so the first comes
+    // after 64 cycles.
+    let next = tick_until_irq(&mut core, 100_000);
+    assert!((64 + 255 * 128 - 2..=64 + 255 * 128 + 2).contains(&next), "{next}");
+
+    // A state keeps the model: still pending, then the same run after the acknowledge.
+    let mut restored = MapperRom::new(222).chr(128).load();
+    restored.try_load_state(&state, 0).unwrap();
+    assert!(irq(&restored));
+    restored.mapper_write(0xF001, 0x00);
+    assert_eq!(next, tick_until_irq(&mut restored, 100_000));
+}
