@@ -1357,6 +1357,16 @@ impl Cartridge {
     /// [`RomLoadFailure::UnsupportedMapper`] with an REQ-CORE-011 message when the mapper
     /// number is not implemented (REQ-CORE-102).
     pub fn create(rom: RomImage) -> Result<Self, RomLoadError> {
+        // Submapper audit: a Magic Card 4M file (12.1) runs as the copier holds it, its CHR in
+        // the PRG space (`RomImage::fold_magic_card_4m`).
+        #[cfg(feature = "board-ffe")]
+        let rom = {
+            let mut rom = rom;
+            if rom.mapper() == 12 && rom.header().is_nes20 && rom.header().submapper == 1 {
+                rom.fold_magic_card_4m();
+            }
+            rom
+        };
         let mapper = rom.mapper();
         if !registry::is_supported(mapper) && !registry::is_study_box(&rom) {
             // Q-001: the wording is ours; REQ-CORE-011 only requires the number to appear,

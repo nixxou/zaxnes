@@ -2660,6 +2660,13 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         // own register file -- §1.8 of `docs/review/UNL-census.md`'s reason for leaving mappers 6,
         // 8 and 17 out, and census §7.2 says so of this submapper by name. A dump of it is refused
         // with REQ-CORE-011's message rather than run as an MMC3A clone it is not (Q-164).
+        // Submapper audit (2026-12-14): the Magic Card 4M file runs on the Front Fareast board,
+        // NintendulatorNRS's `MapperInfo_012_1` being `mapper006.cpp`'s; the refusal stays for a
+        // build without that board.
+        #[cfg(feature = "board-ffe")]
+        12 if memory.rom().header().is_nes20 && memory.rom().header().submapper == 1 => {
+            Board::IrqBoard(IrqBoard::FrontFareast(Box::new(FrontFareast::new(memory, 12))))
+        }
         #[cfg(feature = "board-huang1")]
         12 if memory.rom().header().is_nes20 && memory.rom().header().submapper == 1 => {
             return None

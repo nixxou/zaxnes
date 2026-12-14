@@ -126,6 +126,31 @@ impl RomImage {
         Some(note)
     }
 
+    /// NES 2.0 mapper 12 submapper 1, a Front Fareast Magic Card 4M file (submapper audit,
+    /// NintendulatorNRS `mapper006.cpp` `load`): "Mapper 12 puts CHR data in the PRG address
+    /// space" -- the copier holds one 512 KiB DRAM, the file's CHR at `$40000` of it, and the
+    /// game copies its patterns into the 32 KiB of CHR-RAM itself. The banks are rebuilt that
+    /// way; [`Self::raw`] stays the file, so a savestate's ROM is the image the player opened
+    /// and this runs again when it is rebuilt. The CHR-RAM is the header's, 32 KiB when it gives
+    /// none.
+    #[cfg(feature = "board-ffe")]
+    pub(crate) fn fold_magic_card_4m(&mut self) {
+        const CHR_AT: usize = 0x4_0000;
+        if self.chr_rom.is_empty() || self.prg_rom.len() > CHR_AT {
+            return;
+        }
+        let mut prg = vec![0u8; (CHR_AT + self.chr_rom.len()).max(0x8_0000)];
+        prg[..self.prg_rom.len()].copy_from_slice(&self.prg_rom);
+        prg[CHR_AT..CHR_AT + self.chr_rom.len()].copy_from_slice(&self.chr_rom);
+        self.header.prg_rom_size = prg.len();
+        self.header.chr_rom_size = 0;
+        if self.header.chr_ram_size == 0 {
+            self.header.chr_ram_size = 0x8000;
+        }
+        self.prg_rom = prg;
+        self.chr_rom = Vec::new();
+    }
+
     /// Takes the header the cartridge database gives for this dump (lot CARTDB): the same PRG
     /// and CHR sizes — `cartdb::corrected_header` refuses an entry whose sizes differ — so the
     /// banks already split stay where they are, and only what the iNES 1.0 header could not say

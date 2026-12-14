@@ -189,7 +189,8 @@ fn req_core_100_every_required_mapper_is_registered() {
     // * 12, the Gouder SL-5020B: the same **Huang-1** ASIC `board-116` carries, on a PCB where it
     //   "functions exclusively as an MMC3A clone", with a GAL16V8 adding an outer CHR register at
     //   $4132 and a language-bit read at the same address -- behind `board-huang1` (MF-UNL-8
-    //   step 1, Q-164). Submapper 1, the Front Fareast Magic Card 4M, is refused at load;
+    //   step 1, Q-164). Submapper 1, the Front Fareast Magic Card 4M, runs on the Front Fareast
+    //   board (submapper audit);
     // * 14, the Gouder SL-1632 (`UNL-SL1632`): the same ASIC with a PAL that "moves the supervisor
     //   register address to $A131, **overlapping the MMC3 and VRC2 registers there**" -- two modes
     //   and no MMC1, and **three** independent CHR A18 bits over the unequal window groups
@@ -8306,24 +8307,42 @@ fn req_core_102_mapper_12_answers_a_read_of_4132_with_the_language_bit() {
 }
 
 /// Submapper 1 is the Front Fareast **Magic Card 4M**: "ROM images that have been extracted from
-/// disk images for the Front Fareast Magic Card 4M RAM cartridge", which need the Super Magic
-/// Card's own register file and a 512-byte trainer "initialized by `JSR`ing to $7003 before
-/// `JMP`ing to the game's reset vector".
+/// disk images for the Front Fareast Magic Card 4M RAM cartridge", which need the copier's own
+/// register file and a 512-byte trainer "initialized by `JSR`ing to $7003 before `JMP`ing to the
+/// game's reset vector".
 ///
-/// That is copier hardware, which is §1.8 of `docs/review/UNL-census.md`'s reason for leaving
-/// mappers 6, 8 and 17 out, and census §7.2 leaves this submapper out by name. A dump of it is
-/// refused with REQ-CORE-011's message rather than run as an MMC3A clone it is not (Q-164).
+/// Refused until the submapper audit (2026-12-14): it now runs on the Front Fareast board, as
+/// NintendulatorNRS runs it on `mapper006.cpp`, its CHR in the copier's PRG DRAM at `$40000`
+/// and 32 KiB of CHR-RAM; a build without `board-ffe` still refuses it (Q-164).
 #[cfg(feature = "board-huang1")]
 #[test]
-fn req_core_011_mapper_12_submapper_1_is_the_magic_card_4m_and_is_refused() {
+fn req_core_011_mapper_12_submapper_1_is_the_magic_card_4m() {
     let mut core = NesCore::new();
     let load = core.load_rom(
         &MapperRom::new(12).prg(16).chr(64).submapper(1).image(),
         "MagicCard4M.nes",
     );
-    assert!(!load.success);
-    assert!(load.error.unwrap().contains("12"));
-    assert!(!core.is_running());
+    if cfg!(feature = "board-ffe") {
+        assert!(load.success, "{:?}", load.error);
+        let cartridge = core.cartridge().unwrap();
+        assert_eq!(12, cartridge.mapper_number());
+        assert_eq!(0x8_0000, cartridge.rom().prg_rom().len());
+        assert!(cartridge.rom().chr_rom().is_empty());
+        assert_eq!(0x8000, cartridge.memory().chr_ram().len());
+        // The fixture's CHR byte is its 1 KiB bank number: bank 0 at $40000, bank 5 at $41400.
+        assert_eq!(0, cartridge.rom().prg_rom()[0x4_0000]);
+        assert_eq!(5, cartridge.rom().prg_rom()[0x4_1400]);
+        // `prg8K[3 - bank] = INES_PRGSize * 2 - bank - 1`: the file's last four 8 KiB pages,
+        // not the DRAM's, in the 4M mode the file starts in.
+        assert_eq!(
+            [12, 13, 14, 15],
+            [0x8100, 0xA100, 0xC100, 0xE100].map(|address| core.read_memory(address))
+        );
+    } else {
+        assert!(!load.success);
+        assert!(load.error.unwrap().contains("12"));
+        assert!(!core.is_running());
+    }
 
     // Submapper 0 and an iNES 1.0 image are both the SL-5020B.
     for rom in [
@@ -8348,8 +8367,8 @@ fn req_core_102_mapper_12_leaves_the_mmc3_numbers_alone() {
     assert_eq!(None, mmc3.cartridge().unwrap().try_cpu_peek(0x4132));
 
     // Submapper 1 of mapper 4 is the MMC6, whose PRG-RAM is 1 KiB; the same byte on a mapper-12
-    // image is the Magic Card 4M and refused, so the only mapper-12 board there is has the 8 KiB
-    // an MMC3 has.
+    // image is the Magic Card 4M on the copier's board, so the SL-5020B has the 8 KiB an MMC3
+    // has.
     let huang = MapperRom::new(12).prg(16).chr(64).submapper(2).load();
     assert_eq!(
         8 * 1024,

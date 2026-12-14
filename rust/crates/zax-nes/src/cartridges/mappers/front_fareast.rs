@@ -51,7 +51,7 @@ const STATE_MARKER: u32 = 0x3145_4646;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FrontFareast {
     banks: BankWindows,
-    /// The header's number, 6, 8 or 17.
+    /// The header's number, 6, 8, 12 (the Magic Card 4M, 12.1) or 17.
     number: i32,
     /// `$42FC-$42FF`: D5-D7 the 1M mode, D4 and A0 the mirroring, A1 the latch enable.
     mc1: u8,
@@ -130,10 +130,20 @@ impl FrontFareast {
         let vertical = memory.rom().header().mirroring == NametableMirroring::Vertical;
         self.mc1 = (self.start_mode(memory) << 5) | if vertical { 0x01 } else { 0x11 } | 0x02;
         self.lock_chr = false;
-        self.mc2 = if self.number == 17 { 0x00 } else { 0x03 };
+        // "4M Mode is initially set for Magic Card 4M files (mapper 12) and Super Magic Card
+        // files (mapper 17)."
+        self.mc2 = if matches!(self.number, 12 | 17) { 0x00 } else { 0x03 };
         self.smc = if self.number == 17 { 0x47 } else { 0x42 };
         self.latch = 0;
-        let pages = i32::try_from(memory.rom().prg_rom().len() / 0x2000).unwrap_or(4);
+        // `prg8K[3 - bank] = ROM->INES_PRGSize * 2 - bank - 1`: the file's own PRG count, which
+        // `load` leaves alone on a Magic Card 4M file whose CHR it moved behind the PRG.
+        let prg_len = if self.number == 12 {
+            crate::rom::InesHeader::try_parse(memory.rom().raw())
+                .map_or(memory.rom().prg_rom().len(), |header| header.prg_rom_size)
+        } else {
+            memory.rom().prg_rom().len()
+        };
+        let pages = i32::try_from(prg_len / 0x2000).unwrap_or(4);
         for (bank, page) in self.prg.iter_mut().enumerate() {
             *page = u8::try_from((pages - 4 + i32::try_from(bank).unwrap_or(0)).rem_euclid(256))
                 .unwrap_or(0);
