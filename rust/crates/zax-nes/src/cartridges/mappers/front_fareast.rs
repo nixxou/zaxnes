@@ -372,7 +372,7 @@ impl FrontFareast {
 impl Mapper for FrontFareast {
     /// A Magic Card image's trainer (any number but 17) is called at `$7003` before the game's
     /// reset vector: the copier's BIOS at `$5000` (NintendulatorNRS `mapper006.cpp` `reset`,
-    /// `SetPC(0x5000)`).
+    /// `SetPC(0x5000)`); a Super Magic Card one (17.0) at `$7000`.
     ///
     /// Not when `$7003` jumps out of the trainer: a Magic Card trainer's entry is its own code
     /// (49 Front Fareast images with trainers, all `$70xx`/`$71xx` or an `RTS`), while a trainer
@@ -384,7 +384,23 @@ impl Mapper for FrontFareast {
         let leaves_trainer = trainer.len() == 512
             && matches!(trainer[3], 0x20 | 0x4C)
             && !(0x70..=0x71).contains(&trainer[5]);
-        (self.number != 17 && trainer.len() == 512 && !leaves_trainer).then(|| super::BootProgram {
+        if trainer.len() != 512 {
+            return None;
+        }
+        if self.number == 17 {
+            // A Super Magic Card trainer is entered at its own start, `$7000` on 17.0
+            // (`SetPC(trainerAddr)`): *Mizushima Shinji no Daikoushien*'s [p1] image, which the
+            // database names 17.0 by its trainer, sets the copier's mode there (`$42FF`) and
+            // jumps to the reset vector; without it the screen stayed blank. The other
+            // submappers' pages at `$5C00+` are the BIOS scratch RAM, not here.
+            let header = memory.rom().header();
+            return (header.submapper == 0).then(|| super::BootProgram {
+                address: 0x7000,
+                init: 0x7000,
+                data: trainer.to_vec(),
+            });
+        }
+        (!leaves_trainer).then(|| super::BootProgram {
             address: 0x7000,
             init: 0x7003,
             data: trainer.to_vec(),

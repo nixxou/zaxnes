@@ -2424,3 +2424,19 @@ fn ffe_trainer_runs_only_when_its_entry_stays_in_it() {
     assert!(with_trainer([0x60, 0x06, 0x70]), "an RTS");
     assert!(!with_trainer([0x4C, 0xF0, 0xFE]), "a jump into the game");
 }
+
+/// A Super Magic Card trainer (17.0) is entered at `$7000` itself (NintendulatorNRS
+/// `SetPC(trainerAddr)`): Mizushima Shinji no Daikoushien [p1] sets the copier's mode there.
+#[cfg(feature = "board-ffe")]
+#[test]
+fn smc_trainer_is_entered_at_7000() {
+    let mut image = MapperRom::new(17).prg(8).image();
+    image[6] |= 4;
+    let mut trainer = vec![0u8; 512];
+    trainer[..3].copy_from_slice(&[0x6C, 0xFC, 0xFF]);
+    image.splice(16..16, trainer);
+    let mut core = zax_nes::NesCore::new();
+    assert!(core.load_rom(&image, "smc.nes").success);
+    let boot = core.cartridge().unwrap().boot_program().unwrap();
+    assert_eq!((0x7000, 0x7000), (boot.address, boot.init));
+}
