@@ -2080,6 +2080,18 @@ fn m242_0_takes_the_nrs_board() {
     );
 }
 
+/// Downloads bench: FK23C submapper 1 boots in outer bank `$7F`, and its extended MMC3 registers
+/// are masked like the others (NRS `getPRGBank`, `prgAND` `0xFF` in the 2 MiB mode): the BS
+/// Super Mario 4-in-1 sets `$5FF3` D1, puts its vector bank `$3D` in R9 and must land there.
+#[test]
+fn m176_1_extended_registers_mask_the_outer_bank() {
+    let mut core = MapperRom::new(176).prg(64).chr(512).submapper(1).load();
+    core.mapper_write(0x5FF3, 0x02);
+    core.mapper_write(0x8000, 0x09);
+    core.mapper_write(0x8001, 0x3D);
+    assert_eq!(0x3D, core.prg_windows()[3]);
+}
+
 /// Lot 10j audit: mapper 27 is the CC-21 (NintendulatorNRS `mapper027.cpp`, nes20db's 迷魂車 and
 /// Super Car), not the pirate VRC4 nes20db moved to 23.1: a `$8000-$FFFF` write latches its
 /// address, A0 the 4 KiB CHR bank of both halves and the one-screen nametable; PRG stays put.

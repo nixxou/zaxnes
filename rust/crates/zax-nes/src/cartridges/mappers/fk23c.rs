@@ -172,7 +172,14 @@ impl Fk23c {
         let swap = if self.invert_prg { 2 } else { 0 };
         match self.prg_mode {
             0..=2 => {
-                let (pages, outer) = if self.extended {
+                let (pages, outer) = if self.extended && self.boot_high {
+                    // `mapper176.cpp` `getPRGBank` on submapper 1 (FK-xxx, the boards that boot
+                    // in the last outer bank): the extended registers are masked like the others,
+                    // `0xFF` in the 2 MiB MMC3 mode, so the `$7F` outer bank does not leak into
+                    // them (the BS Super Mario and Nekketsu 4-in-1 jumped back to their stub).
+                    let inner = if self.prg_mode == 0 { 0xFF } else { 0x3F >> self.prg_mode };
+                    ([r(6), r(7), r(8), r(9)].map(|p| p & inner), (base << 1) & !inner)
+                } else if self.extended {
                     ([r(6), r(7), r(8), r(9)], base << 1)
                 } else {
                     // `getPRGBank`: the JX9003B's MMC3 mode reaches 2 MiB.
