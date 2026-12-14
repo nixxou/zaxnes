@@ -399,6 +399,11 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       and games run as in NRS (5e284c1f). 561/562 take a 512-byte iNES trainer as the
       Game Doctor's launch program, as NRS loads it: Falcom's 561.1 conversion now boots as
       in NRS (5b8104e7).
+      The No-Intro sweep (headered NES set, 7100 NES 2.0 images, read in place): 74 more
+      dumps, 49 new pairs, 34 more mappers. One divergence from NRS: 197.1-197.3 ran on the
+      197.0 layout. They now take NRS's `mapper197.cpp` windows and 197.3 its `$6000` outer
+      register: Super Fighter III (197.1) fights instead of garbage, the Mortal Kombat
+      medallion (197.2) is whole, the Super 2-in-1 menu (197.3) waits as in NRS.
 - [x] 10e, checks owed (2026-12-12): *Mega Man Remastered* (iNES 4, the database's 4.6) plays
       into its stages and pause screen, the same frames under Smart and Database first. The 28
       bench images not ok under both headers, each against NintendulatorNRS: expected for the
