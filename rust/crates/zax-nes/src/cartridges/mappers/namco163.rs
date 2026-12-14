@@ -6,7 +6,7 @@
 // bits is that file's as well. See THIRD-PARTY-NOTICES.md.
 
 use super::{windows_for, Mapper};
-use crate::apu::Namco163Audio;
+use crate::apu::{N163Gain, Namco163Audio};
 use crate::cartridges::{BankWindows, Cartridge, CartridgeMemory};
 use crate::state::{InvalidState, StateReader, StateWriter};
 use crate::NametableMirroring;
@@ -144,7 +144,11 @@ impl Namco163 {
             banks: windows_for(memory),
             mapper_number,
             variant: Self::variant_of(mapper_number, submapper),
-            audio: Namco163Audio::new(),
+            audio: Namco163Audio::with_gain(if mapper_number == 19 {
+                N163Gain::of_submapper(submapper)
+            } else {
+                N163Gain::Standard
+            }),
             irq_counter: 0,
             irq_pending: false,
             chr: [0; 8],

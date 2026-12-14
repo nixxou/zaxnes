@@ -47,6 +47,48 @@ pub(crate) struct Namco163Audio {
     /// Derived from the outputs above and from `$7F`, and serialised all the same -- see
     /// [`Self::save_state`] for the one reason why.
     level: i32,
+
+    /// The cartridge's output level against [`mixer::NAMCO163_TABLE`], from its NES 2.0
+    /// submapper (submapper audit, 2026-12-14). Derived from the header, kept by `reset`, and
+    /// not serialised (`level` is, already scaled).
+    gain: N163Gain,
+}
+
+/// What a mapper-19 board's resistors do to the chip's output, as the NES 2.0 submapper states
+/// it: nesdev's *NES 2.0 submappers* gives submapper 2 "no expansion sound", 3 "11.0-13.0 dB
+/// louder than NES APU" (the table's own 12 dB), 4 "16.0-17.0 dB" and 5 "18.0-19.5 dB".
+/// NintendulatorNRS `mapper019.cpp` (`submapperVolume`) is the reference for the steps: 34 for
+/// every other submapper, 0, 59 and 68 -- so the two louder bands are 59/34 (+4.8 dB, 16.8 dB)
+/// and exactly twice (+6.0 dB, 18.0 dB) the default level, each inside the page's band.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum N163Gain {
+    #[default]
+    Standard,
+    Silent,
+    Louder,
+    Loudest,
+}
+
+impl N163Gain {
+    /// The gain an image's NES 2.0 submapper names; `Standard` for iNES 1.0 and submappers 0,
+    /// 1 and 3.
+    pub(crate) const fn of_submapper(submapper: i32) -> Self {
+        match submapper {
+            2 => Self::Silent,
+            4 => Self::Louder,
+            5 => Self::Loudest,
+            _ => Self::Standard,
+        }
+    }
+
+    const fn apply(self, level: i32) -> i32 {
+        match self {
+            Self::Standard => level,
+            Self::Silent => 0,
+            Self::Louder => level * 59 / 34,
+            Self::Loudest => level * 2,
+        }
+    }
 }
 
 impl Namco163Audio {
@@ -79,12 +121,21 @@ impl Namco163Audio {
             current_channel: Self::CHANNELS - 1,
             channel_output: [0; Self::CHANNELS as usize],
             level: 0,
+            gain: N163Gain::Standard,
         }
     }
 
-    /// Back to the power-on state (REQ-CORE-004).
+    /// The chip on a board whose output level is `gain`.
+    pub(crate) fn with_gain(gain: N163Gain) -> Self {
+        Self {
+            gain,
+            ..Self::new()
+        }
+    }
+
+    /// Back to the power-on state (REQ-CORE-004), the board's level kept.
     pub fn reset(&mut self) {
-        *self = Self::new();
+        *self = Self::with_gain(self.gain);
     }
 
     /// `M` of REQ-CORE-073: the board's output in the mixer's integer units, a **positive**
@@ -322,6 +373,6 @@ impl Namco163Audio {
         // clamp is what makes the index provably in range and keeps a bounds check off this path
         // (the trap MF-4d step 2 met in `NesBus::write_internal`).
         let step = (sum / usize::from(count)).min(LEVEL_MAX);
-        self.level = mixer::NAMCO163_TABLE[step];
+        self.level = self.gain.apply(mixer::NAMCO163_TABLE[step]);
     }
 }

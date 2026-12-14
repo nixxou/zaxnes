@@ -43,7 +43,7 @@ use triangle_channel::TriangleChannel;
 
 pub use band_limited_resampler::HIGH_PASS_HZ;
 pub(crate) use mmc5_audio::Mmc5Audio;
-pub(crate) use namco163_audio::Namco163Audio;
+pub(crate) use namco163_audio::{N163Gain, Namco163Audio};
 pub(crate) use sunsoft5b_audio::Sunsoft5bAudio;
 pub(crate) use vrc6_audio::Vrc6Audio;
 pub(crate) use vrc7_audio::Vrc7Audio;
