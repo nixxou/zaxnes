@@ -2556,3 +2556,23 @@ fn m342_writable_flash_still_banks() {
     core.mapper_write(0x8001, 0x0D);
     assert_eq!(13, core.prg_windows()[0]);
 }
+
+/// 561: a 512-byte iNES trainer is the Game Doctor's launch program (NintendulatorNRS loads a
+/// trainer as the misc ROM), copied to `$7000` and entered at `$7003` from the `$0700` stub;
+/// without it Falcom's 561.1 image waited on a bank its trainer sets up.
+#[cfg(feature = "board-561")]
+#[test]
+fn m561_runs_an_ines_trainer() {
+    let mut image = MapperRom::new(561).prg(16).chr(8).image();
+    image[6] |= 0x04;
+    let mut trainer = vec![0u8; 512];
+    trainer[0x100] = 0x5A;
+    image.splice(16..16, trainer);
+    let mut core = zax_nes::NesCore::new();
+    assert!(core.load_rom(&image, "Mapper561.nes").success);
+    assert_eq!(0x5A, core.read_memory(0x7100));
+    assert_eq!(
+        [0x20, 0x03, 0x70],
+        std::array::from_fn::<u8, 3, _>(|i| core.read_memory(0x0700 + u16::try_from(i).unwrap()))
+    );
+}

@@ -426,7 +426,7 @@ impl IrqP {
         }
         // 562 boots from the misc ROM as 561 does.
         if kind == IrqPKind::M562 {
-            board.misc_561 = Self::misc_rom(memory);
+            board.misc_561 = Self::copier_program(memory);
         }
         // `map_init_560`: `reg = 1`.
         if kind == IrqPKind::M560 {
@@ -957,6 +957,17 @@ impl IrqP {
         }
     }
 
+    /// The Game Doctor's launch program: a 512-byte trainer, as NintendulatorNRS loads one in
+    /// place of the misc ROM (`NES.cpp`, "We treat it as a Misc ROM") and enters it at `$7003`,
+    /// else the misc ROM.
+    fn copier_program(memory: &CartridgeMemory) -> Vec<u8> {
+        let trainer = memory.rom().trainer();
+        if trainer.len() == 512 {
+            return trainer.to_vec();
+        }
+        Self::misc_rom(memory)
+    }
+
     /// The NES 2.0 misc ROM (the image past its announced ROMs), a copier's launch program.
     fn misc_rom(memory: &CartridgeMemory) -> Vec<u8> {
         let rom = memory.rom();
@@ -1066,11 +1077,7 @@ impl IrqP {
         chr[..chr_rom.len()].copy_from_slice(chr_rom);
         self.prg_561 = prg;
         self.chr_561 = chr;
-        self.misc_561 = rom
-            .raw()
-            .get(header.announced_size()..)
-            .unwrap_or_default()
-            .to_vec();
+        self.misc_561 = Self::copier_program(memory);
         let vertical = header.mirroring == NametableMirroring::Vertical;
         self.ext_561 = [
             0,
