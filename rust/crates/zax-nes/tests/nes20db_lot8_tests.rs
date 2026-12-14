@@ -2113,6 +2113,30 @@ fn mapper_319_follows_the_hp_898f() {
     assert_eq!(56, core.chr_windows()[0], "latch D0 sets it");
 }
 
+/// An iNES 1.0 PRG count of 0 is 256 (4 MiB), as in Mesen2 and NintendulatorNRS: the Dynavision
+/// *101 Games* (mapper 45) and *260-in-1* (235) dumps carry it (lot 10k audit).
+#[test]
+fn ines_1_0_prg_count_zero_is_4_mib() {
+    let mut image = vec![
+        0x4E, 0x45, 0x53, 0x1A, 0, 0, 0xD0, 0x20, 0, 0, 0, 0, 0, 0, 0, 0,
+    ];
+    image.resize(16 + 4 * 1024 * 1024, 0xEA);
+    let mut core = zax_nes::NesCore::new();
+    let load = core.load_rom(&image, "101.nes");
+    assert!(load.success, "{:?}", load.error);
+    assert_eq!(
+        4 * 1024 * 1024,
+        core.cartridge().unwrap().rom().header().prg_rom_size
+    );
+    image.truncate(16 + 1024 * 1024);
+    assert!(
+        !zax_nes::NesCore::new()
+            .load_rom(&image, "short.nes")
+            .success,
+        "a short file is truncated"
+    );
+}
+
 /// A UNIF FK23C image takes NintendulatorNRS's `mapper176.cpp` size heuristic, as NRS reads UNIF
 /// as iNES 1.0: 1 MiB PRG + 1 MiB CHR is submapper 1, which boots in the last outer bank (the
 /// CaH4e3 *4-in-1* FK23C8078/FK23C8244 carts); 512 KiB + 512 KiB stays 0 (lot 10k audit).

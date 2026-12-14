@@ -194,10 +194,12 @@ impl InesHeader {
                 nes20_rom_size(byte5, byte9 >> 4, 8 * 1024),
             )
         } else {
-            (
-                usize::from(byte4) * 16 * 1024,
-                usize::from(byte5) * 8 * 1024,
-            )
+            // Lot 10k: an iNES 1.0 PRG count of 0 means 256 (4 MiB), as in Mesen2
+            // (`NesHeader::GetPrgSize`, "0 is a special value and means 256") and
+            // NintendulatorNRS (`NES.cpp`, `if (RI.INES_PRGSize ==0) RI.INES_PRGSize =256`):
+            // the Dynavision *101 Games* and *260-in-1* dumps carry it.
+            let prg_units = if byte4 == 0 { 256 } else { usize::from(byte4) };
+            (prg_units * 16 * 1024, usize::from(byte5) * 8 * 1024)
         };
 
         let chr_ram = chr_ram_size(is_nes20, byte11, chr_size);
