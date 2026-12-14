@@ -338,9 +338,15 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       (44b0ff3e), 221.0 (e728c99f), 487/333 submapper 0 (518c157b). Harness false failures
       (sizes not multiple of 16/8 KiB, byte 13 missing, Start pulses) cleared 34 dumps. Failing
       in NRS too: 286 x2, 518 40A4C574. Submapper splits reviewed: 196.0 moved to NRS (5267f3b7),
-      40, 52, 235, 360, 399 equal, 63/340/438 kept (NS22). Left: the owner's bootleg.games
-      archives (ggdjr/Yhc, 22 of the synthetic-only multicarts), the CaH4e3 bench on the
-      current tree and its 23 old failures.
+      40, 52, 235, 360, 399 equal, 63/340/438 kept (NS22). CaH4e3 bench on the current tree
+      (497 dumps, 2026-12-14): 189 *Master Fighter II* (c49d1afb, NS23); UNIF FK23C submapper
+      heuristic and 215 (c1c9e698, 700a927f, NS24); FK23C iNES 1.0 memory from the database
+      (ea715d96, NS25); iNES PRG count 0 = 256 (c8a0fce8: *101 Games*, *260-in-1*); UNIF
+      PEC-586 (c8ff477a); UNIF table and database lookup from NRS, 42.2 KS-018 (e026aa15, NS26:
+      *Green Beret* x5, *CK-001*). Every dump marked in the local list: 478 draw, the rest are
+      input-dependent (Start, VS coin), the StudyBox BIOS alone (refused by design), or fail in
+      NRS too (176.1 FK-8008/Super Contra, 163 NJ010). Left: the owner's bootleg.games archives
+      (ggdjr/Yhc, 22 of the synthetic-only multicarts), deferred by the owner.
 - [x] 10e, checks owed (2026-12-12): *Mega Man Remastered* (iNES 4, the database's 4.6) plays
       into its stages and pause screen, the same frames under Smart and Database first. The 28
       bench images not ok under both headers, each against NintendulatorNRS: expected for the
