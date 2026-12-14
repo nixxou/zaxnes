@@ -616,6 +616,22 @@ fn from_entry(
         fixed.chr_ram_size = entry.chr_ram_kib * 1024;
     }
 
+    // Lot 10k: the FK23C's iNES 1.0 memory defaults (256 KiB CHR-RAM, 32 KiB work RAM) are
+    // Mesen2's "only used for iNES 1.0 files w/ no DB entry" (`Fk23C.h`). A dump the database
+    // knows takes the database's sizes instead, CHR-RAM beside CHR-ROM included, even when
+    // nothing else differs: otherwise the CHR-RAM the cart does not have is selected by `$5000`
+    // D5 and the screen goes blank (CaH4e3 *KT-A Super Game* `6063F4D5`).
+    if !nes20 && entry.mapper == 176 {
+        if header.chr_rom_size != 0 {
+            fixed.chr_ram_size = entry.chr_ram_kib * 1024;
+        }
+        changes.push(format!(
+            "FK23C memory from the database (CHR-RAM {} KiB, PRG-RAM {} KiB)",
+            fixed.chr_ram_size / 1024,
+            fixed.prg_ram_size / 1024
+        ));
+    }
+
     if entry.battery != header.has_battery && !(nes20 && header.has_battery) {
         changes.push(format!(
             "battery {} -> {}",
@@ -767,13 +783,28 @@ mod tests {
         );
     }
 
+    /// Lot 10k: an iNES 1.0 FK23C the database knows takes its memory sizes, not the board's
+    /// 256 KiB CHR-RAM default, even with nothing else to change (*KT-A Super Game*).
+    #[test]
+    fn a_known_ines_1_0_fk23c_takes_the_database_memory() {
+        let fixed = corrected_header(&ines1(64, 64, 176), &[], 0x6063_F4D5, Nes20Policy::Smart).unwrap();
+        assert_eq!((176, 0, 0, true), (
+            fixed.header.mapper,
+            fixed.header.submapper,
+            fixed.header.chr_ram_size,
+            fixed.header.is_nes20
+        ));
+    }
+
     /// Lot 10j: an iNES 1.0 header's mapper gives way to the database's, the iam8bit Mega Man 2
     /// (2 in its header) included, which plays on 30.3; Mesen's 65000 marker changes nothing.
     #[test]
     fn an_ines_1_0_mapper_mismatch_takes_the_database_board() {
         let fixed = corrected_header(&ines1(16, 0, 2), &[], 0x891C_14BC, Nes20Policy::Smart).unwrap();
         assert_eq!((30, 3), (fixed.header.mapper, fixed.header.submapper));
-        assert!(corrected_header(&ines1(32, 64, 176), &[], 0x104D_84DF, Nes20Policy::Smart).is_none());
+        // The same board keeps its number; since lot 10k an FK23C still takes the memory sizes.
+        let same = corrected_header(&ines1(32, 64, 176), &[], 0x104D_84DF, Nes20Policy::Smart).unwrap();
+        assert_eq!((176, 0), (same.header.mapper, same.header.chr_ram_size));
         // A measured exception keeps its header's board.
         assert!(HEADER_KEEPS.windows(2).all(|pair| pair[0] < pair[1]));
         let kept = corrected_header(&ines1(4, 4, 204), &[], 0xC0F0_D838, Nes20Policy::Smart);
