@@ -337,8 +337,10 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       images), 283 (3dda5805), 68.1 (740399ef), 213/249 (12c3868d), 301 (7c4eec69), 343.0
       (44b0ff3e), 221.0 (e728c99f), 487/333 submapper 0 (518c157b). Harness false failures
       (sizes not multiple of 16/8 KiB, byte 13 missing, Start pulses) cleared 34 dumps. Failing
-      in NRS too: 286 x2, 518 40A4C574. Left: submapper splits 52, 196, 399, 360, 438, 340;
-      the owner's bootleg.games archives (ggdjr/Yhc, 22 of the synthetic-only multicarts).
+      in NRS too: 286 x2, 518 40A4C574. Submapper splits reviewed: 196.0 moved to NRS (5267f3b7),
+      40, 52, 235, 360, 399 equal, 63/340/438 kept (NS22). Left: the owner's bootleg.games
+      archives (ggdjr/Yhc, 22 of the synthetic-only multicarts), the CaH4e3 bench on the
+      current tree and its 23 old failures.
 - [x] 10e, checks owed (2026-12-12): *Mega Man Remastered* (iNES 4, the database's 4.6) plays
       into its stages and pause screen, the same frames under Smart and Database first. The 28
       bench images not ok under both headers, each against NintendulatorNRS: expected for the

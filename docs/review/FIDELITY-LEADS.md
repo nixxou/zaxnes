@@ -2469,6 +2469,14 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   writes 0 to CPU RAM `$0100` at every reset in NRS, not reproduced here (the menu's own reset
   path is what the cart relies on; no dump at hand); 213, 249 and 301 moved to NRS too; 286's two failing nes20db dumps
   (`16604E70`, `44B9ACF2`) and 518 `40A4C574` fail in NRS too.
+- **NS22** Submapper-0 readings left on another source after the lot 10j audit (2026-12-14),
+  where NRS differs and no dump decides. 63 submapper 0 keeps Mesen2's `Bmc63.h`, which agrees
+  with `mapper063.cpp` except that A11 fixes the last 8 KiB bank (NRS ignores A11). 340 submapper
+  0 keeps puNES's `mapper_340.c`, which follows nesdev "NES 2.0 Mapper 340" (BMC-K-3036, 2020:
+  NROM-128 by A0 in the NROM mode, horizontal only for latch `$25` or A6), where NRS's
+  `mapper340.cpp` (K-3008/K-3032/K-3036/K-3055) has NROM-256 in the A5 mode and mirroring from
+  A2 there. 438 submapper 0 lacks NRS's open bus for A7 with DIP bit 0. Checked equal to NRS
+  on submapper 0: 40, 52, 235, 360, 399; moved to NRS: 196, 221, 333, 343, 487.
 - **NS21** *Tiny Toon Adventures 6*, J.Y. Company version (also on the JY-119 multicart): its
   intro lines ("Baabs is dreaming about becoming an actress…") show in BizHawk but not in most
   emulators, NintendulatorNRS included, which NewRisingSun attributes to the J.Y. ASIC's
