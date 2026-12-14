@@ -2504,6 +2504,11 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
     rest of the menu matches); the menu reads a Family BASIC keyboard (header device 35), which
     the core plugs only when the frontend asks. 440's DongDa menu also wants its keyboard.
   - 422.1 keeps puNES's PRG A21 (not inverted): no 4 MiB 422.1 dump to check NRS's reading.
+  - 342 COOLGIRL: puNES sends a `$8000-$FFFF` write to the flash alone while it is writable;
+    FCEUX (the board's author) and the menus need it at the mapper too, which we now follow.
+    NRS models no flash. The hardware's Verilog was not read.
+  - 561.1 Falcom conversion: the title logo is garbled here and in NRS alike after the
+    trainer fix; the game itself runs.
   - Hackset leads, same before and after the lot: *Konami Wai Wai World* hacks black at frame
     600 where NRS shows the title at 10 s; Fire Emblem's Chinese translation (iNES 14)
     garbled (NRS grey).

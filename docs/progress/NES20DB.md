@@ -391,6 +391,14 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       `mapper051.cpp` `sync1`, the 11-in-1 Ball Series games ran garbled (6442044a); 440 Sonic
       REC-9388 is new (cd75960b), its DongDa 5-in-1 menu boots. Left: 174 171-in-1 grey (grey in
       NRS too), 442 Golden Key 11-in-1 grey and 518 Subor v5.0 grey (both stop NRS).
+      The second sweep (owner's downloads, the NES/Famicom archives, MAME's NES software
+      lists converted outside their folder): 130 more dumps, 397 mappers covered, two fixed.
+      342 (COOLGIRL) lets a `$8000-$FFFF` write reach the mapper while the flash is writable,
+      as FCEUX's `COOLGIRL_WRITE` (by the board's author) does: four NotEthanHobbes multicarts
+      (3-in-1 Fruit Machine, 4-in-1, 6-in-1, a Shanghai 9-in-1) went grey, now their menus
+      and games run as in NRS (5e284c1f). 561/562 take a 512-byte iNES trainer as the
+      Game Doctor's launch program, as NRS loads it: Falcom's 561.1 conversion now boots as
+      in NRS (5b8104e7).
 - [x] 10e, checks owed (2026-12-12): *Mega Man Remastered* (iNES 4, the database's 4.6) plays
       into its stages and pause screen, the same frames under Smart and Database first. The 28
       bench images not ok under both headers, each against NintendulatorNRS: expected for the
