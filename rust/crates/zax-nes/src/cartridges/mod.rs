@@ -641,6 +641,10 @@ const fn nametable_pages_vary(mapper: i32) -> bool {
     )
 }
 
+/// Mapper 222 counts PPU A12 rises (Mesen2's model, the `m222-a12-irq` feature) rather than
+/// CPU cycles (NintendulatorNRS's, the default), which moves it between these lists.
+const M222_A12: bool = cfg!(feature = "m222-a12-irq");
+
 /// Whether `mapper`'s board moves on every CPU cycle; the numbers and the lot that added each are
 /// in the comment on the field in `Cartridge::create`.
 ///
@@ -845,7 +849,7 @@ const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
             | 394
             | 264
             | 298
-    )
+    ) || (!M222_A12 && mapper == 222)
 }
 
 /// Whether `mapper`'s board moves when the PPU puts an address on its bus during a read
@@ -1010,7 +1014,6 @@ const fn watches_ppu_reads(mapper: i32) -> bool {
             | 325
             | 191
             | 117
-            | 222
             // MAPPERS-P: mapper 556's MMC3 counter while that chip is in use (`ChipSwitch`).
             | 556
             // MAPPERS-P: mapper 351's MMC3 counter while that chip is in use (`ChipSwitch`).
@@ -1099,7 +1102,7 @@ const fn irq_p_a12_board(mapper: i32) -> bool {
             | 540
             | 342
             | 562
-    )
+    ) || (M222_A12 && mapper == 222)
 }
 
 /// The second of the two lists [`watches_ppu_reads`] documents: the boards that also move when
@@ -1198,7 +1201,6 @@ const fn watches_ppu_bus_without_read(mapper: i32) -> bool {
             | 325
             | 191
             | 117
-            | 222
             // MAPPERS-P: mapper 556's MMC3 counter while that chip is in use (`ChipSwitch`).
             | 556
             // MAPPERS-P: mapper 351's MMC3 counter while that chip is in use (`ChipSwitch`).
@@ -1286,7 +1288,7 @@ const fn nrs_mmc3_board(mapper: i32) -> bool {
             | 616
             | 618
             | 620
-    )
+    ) || (M222_A12 && mapper == 222)
 }
 
 const fn mmc3_p_board(mapper: i32) -> bool {
@@ -2971,7 +2973,7 @@ mod tests {
         for number in [
             // 217 is the GI 9549 address latch since the lot 10j audit and does not move.
             44, 45, 49, 52, 117, 165, 176, 198, 199, 254, 258, 333, 348, 366, 126, 134, 191,
-            196, 197, 205, 222, 224, 238, 245, 249, 250, 259, 287, 313, 325, 513, 260, 267, 291,
+            196, 197, 205, 224, 238, 245, 249, 250, 259, 287, 313, 325, 513, 260, 267, 291,
             315, 322, 327, 334, 339, 345, 361, 372, 377, 395, 399, 401, 410, 411, 420, 455, 456,
             457, 516, 393, 412, 629,
             // MAPPERS-P: 248 and 536 run the boards of 115 and 195 (`registry::board_number`).
@@ -3017,6 +3019,10 @@ mod tests {
         if Cartridge::is_supported(682) {
             // NES20DB step 8: 3872 is the same board (Rainbow v1.3).
             expected.extend_from_slice(&[682, 682, 3872, 3872]);
+        }
+        // 222 watches A12 only in Mesen2's model (`m222-a12-irq`).
+        if super::M222_A12 && Cartridge::is_supported(222) {
+            expected.extend_from_slice(&[222, 222]);
         }
         expected.sort_unstable();
         assert_eq!(
@@ -3090,6 +3096,10 @@ mod tests {
         }
         if Cartridge::is_supported(183) {
             expected.extend_from_slice(&[183, 183]);
+        }
+        // NES20DB submapper audit: 222's prescaler runs from power-on (`mapper222.cpp`).
+        if !super::M222_A12 && Cartridge::is_supported(222) {
+            expected.extend_from_slice(&[222, 222]);
         }
         // NES20DB step 8: 330 runs the 163.
         expected.extend_from_slice(&[330, 330]);

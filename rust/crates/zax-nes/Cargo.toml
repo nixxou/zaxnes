@@ -1010,6 +1010,15 @@ board-106 = ["board-irq-latch"]
 board-183 = ["board-irq-latch"]
 board-117 = ["board-irq-latch"]
 board-222 = ["board-irq-latch"]
+
+# Mapper 222's IRQ as Mesen2 models it (`Unlicensed/Mapper222.h`, also FCEUX's and BizHawk's
+# approach): a counter of PPU A12 rises from the value written to $F000 up to 240. **Off by
+# default** since the NES20DB submapper audit, which moved the board to NintendulatorNRS's model
+# (`mapper222.cpp`, and puNES's `mapper_222.c`): the CTC-31's 74'161 pair clocked every 128 CPU
+# cycles, $F000 stop / $F001 load and acknowledge / $F002 start, and CHR registers that take the
+# whole byte. Kept so the old behaviour can be compared; `cargo build -p zax-nes --features
+# m222-a12-irq` is the one flag that turns it on.
+m222-a12-irq = ["board-222"]
 board-ffe = []
 board-6 = ["board-ffe"]
 board-8 = ["board-ffe"]

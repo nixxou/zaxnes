@@ -35,7 +35,11 @@ pub enum IrqLatchKind {
     M117,
     /// 183, `Unlicensed/Mapper183.h` (*Shui Hu Zhuan* bootleg, a VRC4-like board).
     M183,
-    /// 222, `Unlicensed/Mapper222.h` (*Dragon Ninja* bootleg).
+    /// 222, the CTC-31 of the *Dragon Ninja* bootleg (222.1) and the 810343-C of *Super Bros. 8*
+    /// (222.2): a VRC2 whose CHR registers take a whole byte, and an IRQ from a 74'161 pair
+    /// clocked by the CPU (NintendulatorNRS `mapper222.cpp`, puNES `mapper_222.c`). The
+    /// `m222-a12-irq` feature brings back Mesen2's `Unlicensed/Mapper222.h` model, a counter of
+    /// PPU A12 rises up to 240.
     M222,
 }
 
@@ -91,7 +95,10 @@ impl IrqLatchKind {
 
     /// Whether the counter follows PPU A12 rather than the CPU clock.
     const fn counts_a12(self) -> bool {
-        matches!(self, Self::M117 | Self::M222)
+        #[cfg(feature = "m222-a12-irq")]
+        return matches!(self, Self::M117 | Self::M222);
+        #[cfg(not(feature = "m222-a12-irq"))]
+        matches!(self, Self::M117)
     }
 }
 
@@ -109,7 +116,8 @@ pub struct IrqLatch {
     scaler: u16,
     reload: u8,
     enabled: bool,
-    /// 117's second enable (`_irqEnabledAlt`), 183's one-cycle delay (`_needIrq`).
+    /// 117's second enable (`_irqEnabledAlt`), 183's one-cycle delay (`_needIrq`); on 222, set
+    /// in every state of the CPU-clocked model, so a state of the A12 one is told apart on load.
     second: bool,
     pending: bool,
     a12: A12Watcher,
@@ -152,6 +160,42 @@ impl IrqLatch {
             board.prg[4] = 7;
         }
         board
+    }
+
+    /// A 222 state from a build with Mesen2's A12 model: its counter, 1-239 while it ran, is the
+    /// lines counted toward 240, its CHR registers already whole bytes. The run goes on in this
+    /// model with as many 128-cycle steps left as the lines that were (a line is about 114 CPU
+    /// cycles), so the split of the frame it was saved in lands within a line of where it was.
+    #[cfg(not(feature = "m222-a12-irq"))]
+    fn load_a12_state(&mut self) {
+        self.second = true;
+        self.scaler = 0;
+        if self.counter == 0 {
+            self.enabled = false;
+            return;
+        }
+        let lines_left = 240u32.saturating_sub(u32::from(self.counter));
+        let wanted = (lines_left * 341 / 3 / 128).max(1);
+        self.counter = (0..=0xFFu16)
+            .min_by_key(|&start| Self::steps_222(start).abs_diff(wanted))
+            .unwrap_or(0);
+        self.enabled = true;
+    }
+
+    /// How many prescaler steps a 222 counter loaded with `start` takes to raise its IRQ.
+    #[cfg(not(feature = "m222-a12-irq"))]
+    fn steps_222(start: u16) -> u32 {
+        let (mut low, mut high) = (start & 0x0F, (start >> 4) & 0x0F);
+        for step in 1..=256 {
+            low = (low + 1) & 0x0F;
+            if low == 0x0F {
+                high = (high + 1) & 0x0F;
+                if high == 0x0F {
+                    return step;
+                }
+            }
+        }
+        u32::MAX
     }
 
     /// `mapper042.cpp` `load`: submapper 2, or without a submapper 1-3 an image with no CHR-ROM
@@ -498,7 +542,41 @@ impl IrqLatch {
                     }
                 }
             }
+            // `mapper222.cpp`: the VRC2 decodes A0/A1 only; a CHR write with A0 low also fills the
+            // high nibble (`trapCHRWrite`), so each 1 KiB register takes the whole byte, and one
+            // with A0 high is lost. `$F000` stops the counter, `$F001` loads it while stopped and
+            // acknowledges, `$F002` starts it.
+            #[cfg(not(feature = "m222-a12-irq"))]
+            IrqLatchKind::M222 => match address & 0xF000 {
+                0x8000 => self.prg[0] = value & 0x1F,
+                0x9000 => memory.set_mirroring(if value & 0x01 != 0 {
+                    NametableMirroring::Horizontal
+                } else {
+                    NametableMirroring::Vertical
+                }),
+                0xA000 => self.prg[1] = value & 0x1F,
+                0xB000..=0xE000 => {
+                    if address & 0x0001 == 0 {
+                        let slot = usize::from((address >> 12) - 0xB) * 2
+                            + usize::from((address >> 1) & 1);
+                        self.chr[slot] = value;
+                    }
+                }
+                0xF000 => match address & 0x0003 {
+                    0 => self.enabled = false,
+                    1 => {
+                        if !self.enabled {
+                            self.counter = u16::from(value);
+                        }
+                        self.pending = false;
+                    }
+                    2 => self.enabled = true,
+                    _ => {}
+                },
+                _ => return address >= 0x8000,
+            },
             // `Mapper222.h:30-48`, mask `$F003`.
+            #[cfg(feature = "m222-a12-irq")]
             IrqLatchKind::M222 => match address & 0xF003 {
                 0x8000 => self.prg[0] = value,
                 0x9000 => memory.set_mirroring(if value & 0x01 != 0 {
@@ -556,6 +634,10 @@ impl Mapper for IrqLatch {
         self.second = reader.read_bool()?;
         self.pending = reader.read_bool()?;
         self.a12.load_state(reader)?;
+        #[cfg(not(feature = "m222-a12-irq"))]
+        if self.kind == IrqLatchKind::M222 && !self.second {
+            self.load_a12_state();
+        }
         self.map();
         Ok(())
     }
@@ -575,6 +657,8 @@ impl Mapper for IrqLatch {
             IrqLatchKind::M117 => self.prg[..4].copy_from_slice(&[0xFC, 0xFD, 0xFE, 0xFF]),
             // `h_N118.cpp` `reset(RESET_HARD)`: R5 = 7.
             IrqLatchKind::M42 if self.ks018 => self.prg[4] = 7,
+            #[cfg(not(feature = "m222-a12-irq"))]
+            IrqLatchKind::M222 => self.second = true,
             _ => {}
         }
         self.counter = 0;
@@ -718,7 +802,28 @@ impl Mapper for IrqLatch {
                     }
                 }
             }
-            IrqLatchKind::M117 | IrqLatchKind::M222 | IrqLatchKind::M304 => {}
+            // `mapper222.cpp` `cpuCycle`: an 8-bit prescaler, held at 0 while the line is low,
+            // clocks the two 4-bit counters on each rise of its bit 6, every 128 cycles; the
+            // high one counts when the low one reaches 15, and the line goes low when it does.
+            #[cfg(not(feature = "m222-a12-irq"))]
+            IrqLatchKind::M222 => {
+                let previous = self.scaler;
+                self.scaler = if self.pending { 0 } else { (self.scaler + 1) & 0xFF };
+                if self.enabled && previous & 0x40 == 0 && self.scaler & 0x40 != 0 {
+                    let low = (self.counter & 0x0F) + 1;
+                    let mut high = (self.counter >> 4) & 0x0F;
+                    if low == 0x0F {
+                        high += 1;
+                        if high == 0x0F {
+                            self.pending = true;
+                        }
+                    }
+                    self.counter = ((high & 0x0F) << 4) | (low & 0x0F);
+                }
+            }
+            #[cfg(feature = "m222-a12-irq")]
+            IrqLatchKind::M222 => {}
+            IrqLatchKind::M117 | IrqLatchKind::M304 => {}
         }
     }
 
