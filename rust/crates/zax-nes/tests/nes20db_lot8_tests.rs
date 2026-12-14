@@ -2222,3 +2222,16 @@ fn mapper_221_0_follows_nintendulator_nrs() {
     core.mapper_write(0x8000 | 0x120, 0x00); // A8, A5: UNROM at outer 8
     assert_eq!([0x16, 0x17, 0x1E, 0x1F], core.prg_windows());
 }
+
+/// 196 submapper 0 follows NintendulatorNRS's `mapper196.cpp` (lot 10j audit): no register at
+/// `$6000`, and the chip's A0 is (A1 | A2 | A3) XOR A0: `$8003` is an index port, `$8002` a
+/// data port.
+#[test]
+fn mapper_196_0_follows_nintendulator_nrs() {
+    let mut core = MapperRom::new(196).prg(16).chr(256).load();
+    core.mapper_write(0x6000, 0x21);
+    assert_eq!([0, 1, 14, 15], core.prg_windows(), "no 32 KiB mode");
+    core.mapper_write(0x8003, 0x06); // (A1) XOR A0 = 0: index R6
+    core.mapper_write(0x8002, 0x03); // A1 alone: the data port
+    assert_eq!([3, 1, 14, 15], core.prg_windows());
+}

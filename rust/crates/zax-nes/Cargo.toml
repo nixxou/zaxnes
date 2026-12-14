@@ -1278,6 +1278,9 @@ board-219-a9461 = []
 # Parked (lot 10j audit): puNES's reset-based reading of 343 submapper 0, replaced by
 # NintendulatorNRS's `mapper343.cpp`. Off by default.
 board-343-punes = []
+# Parked (lot 10j audit): Mesen2's reading of 196 submapper 0 (32 KiB mode at $6000, OR
+# address scramble), replaced by NintendulatorNRS's `mapper196.cpp`. Off by default.
+board-196-mesen = []
 
 # NES 2.0 mapper 262, the Sachen **UNL-SHERO** (MF-UNL-12 step 1): an MMC3 clone with "both
 # CHR-ROM and 8 KiB of CHR-RAM, as well 4 KiB of additional VRAM for four-screen mirroring". One

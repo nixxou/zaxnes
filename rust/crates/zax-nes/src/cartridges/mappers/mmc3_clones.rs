@@ -869,7 +869,15 @@ impl Mmc3Clone {
                 let shift = if self.sub == 2 { 2 } else { 1 };
                 ((address & 0xFFFE) | ((address >> shift) & 0x01), value)
             }
-            // `MMC3_196.h:30-38`: A0 of the chip comes from A1, A2 or A3.
+            // `mapper196.cpp` `writeASIC` submapper 0 (lot 10j audit): the chip's A0 is A1, A2 or A3
+            // (any) XOR A0.
+            #[cfg(not(feature = "board-196-mesen"))]
+            Mmc3CloneKind::M196 => {
+                let any = u16::from(address & 0x0E != 0);
+                ((address & 0xFFFE) | (any ^ (address & 0x01)), value)
+            }
+            // `MMC3_196.h:30-38`: A0 of the chip comes from A1, A2 or A3 (parked).
+            #[cfg(feature = "board-196-mesen")]
             Mmc3CloneKind::M196 => {
                 let port = if address >= 0xC000 {
                     (address & 0xFFFE) | ((address >> 2) & 0x01) | ((address >> 3) & 0x01)
@@ -949,12 +957,15 @@ impl Mmc3Clone {
             Mmc3CloneKind::M196 if self.sub == 3 && (0x6000..=0x7FFF).contains(&address) => {
                 self.outer[1] = value;
             }
-            Mmc3CloneKind::M196 if self.sub != 0 => return None,
-            // `MMC3_196.h:13,30-34`.
-            Mmc3CloneKind::M196 if (0x6000..=0x6FFF).contains(&address) => {
+            // `mapper196.cpp`: only submapper 3 has a register there (lot 10j audit; Mesen2's
+            // `MMC3_196.h` gave submapper 0 a 32 KiB mode at `$6000-$6FFF`), parked as
+            // `board-196-mesen`.
+            #[cfg(feature = "board-196-mesen")]
+            Mmc3CloneKind::M196 if self.sub == 0 && (0x6000..=0x6FFF).contains(&address) => {
                 self.outer[0] = 1;
                 self.outer[1] = (value & 0x0F) | (value >> 4);
             }
+            Mmc3CloneKind::M196 => return None,
             // `MMC3_205.h:41-44`.
             Mmc3CloneKind::M205 if (0x6000..=0x7FFF).contains(&address) => {
                 self.outer[0] = value & 0x03;
