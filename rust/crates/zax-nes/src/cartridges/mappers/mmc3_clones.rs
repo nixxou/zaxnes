@@ -406,6 +406,11 @@ impl Mmc3Clone {
                 let mask = if r[0] & 0x02 != 0 { 0x0F } else { 0x1F };
                 ((i32::from(r[1] & 0x3F) << 1) & !mask) | (page & mask)
             }
+            // `mapper197.cpp` `sync3`: `syncPRG(reg & 0x08 ? 0x0F : 0x1F, reg << 4)`.
+            Mmc3CloneKind::M197 if self.sub == 3 => {
+                let reg = i32::from(r[0]);
+                (page & if reg & 0x08 != 0 { 0x0F } else { 0x1F }) | (reg << 4)
+            }
             // `MMC3_44.h:28-31`.
             Mmc3CloneKind::M44 => {
                 let block = i32::from(r[0]);
@@ -706,6 +711,31 @@ impl Mmc3Clone {
             }
             // `MMC3_197.h:9-21`: R0 drives 4 KiB and R2/R3 2 KiB each (mode 0), or R2 4 KiB and R0
             // both 2 KiB halves (mode 1).
+            // Submappers 1-3: `mapper197.cpp` `sync1`-`sync3` wire other 2 KiB MMC3 banks to the four
+            // windows (`getCHRBank`, 2 KiB units); 3 adds `$6000-$7FFF` D1 as CHR A18.
+            Mmc3CloneKind::M197 if self.sub != 0 => {
+                let select = self.mmc3.select();
+                let bank = |mut b: usize| {
+                    if select & 0x80 != 0 {
+                        b ^= 4;
+                    }
+                    let reg = |index: usize| i32::from(self.mmc3.bank_register(index));
+                    if b & 4 != 0 {
+                        reg(b - 2)
+                    } else {
+                        (reg(b >> 1) & !1) | i32::from(u8::from(b & 1 != 0))
+                    }
+                };
+                let slots: [usize; 4] = match self.sub {
+                    1 => [2, 3, 6, 7],
+                    2 => [0, 3, 4, 7],
+                    _ => [0, 1, 4, 5],
+                };
+                let high = if self.sub == 3 { (i32::from(self.outer[0]) << 7) & 0x100 } else { 0 };
+                chr = std::array::from_fn(|slot| {
+                    (((bank(slots[slot >> 1]) | high) << 1) | i32::try_from(slot & 1).unwrap_or(0))
+                });
+            }
             Mmc3CloneKind::M197 => {
                 let reg = |index: usize| i32::from(self.mmc3.bank_register(index)) << 1;
                 let (four, a, b) = if self.mmc3.select() & 0x80 == 0 {
@@ -966,6 +996,11 @@ impl Mmc3Clone {
                 self.outer[1] = (value & 0x0F) | (value >> 4);
             }
             Mmc3CloneKind::M196 => return None,
+            // `mapper197.cpp` submapper 3 `writeReg`: the AX5202P passes every `$6000-$7FFF`
+            // write on to the register as well.
+            Mmc3CloneKind::M197 if self.sub == 3 && (0x6000..=0x7FFF).contains(&address) => {
+                self.outer[0] = value;
+            }
             // `MMC3_205.h:41-44`.
             Mmc3CloneKind::M205 if (0x6000..=0x7FFF).contains(&address) => {
                 self.outer[0] = value & 0x03;

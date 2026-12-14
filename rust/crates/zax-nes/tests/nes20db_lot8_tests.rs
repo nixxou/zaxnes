@@ -2032,6 +2032,28 @@ fn mapper_304_is_the_09_034a() {
     assert_eq!(0xFF, core.read_memory(0x4030));
 }
 
+/// No-Intro sweep: 197.1 (Super Fighter III, FC-28 5027) wires R1, R4 and R5 to the 2 KiB windows
+/// (NintendulatorNRS `mapper197.cpp` `sync1`), and 197.3 latches an outer PRG/CHR register at
+/// `$6000-$7FFF` (`sync3`); 197.0 keeps Mesen2's layout.
+#[test]
+fn m197_submappers_follow_nintendulatornrs() {
+    let mut core = MapperRom::new(197).prg(32).chr(512).submapper(1).load();
+    for (index, value) in [(1, 0x10), (4, 0x20), (5, 0x31)] {
+        core.mapper_write(0x8000, index);
+        core.mapper_write(0x8001, value);
+    }
+    assert_eq!(
+        [0x20, 0x21, 0x22, 0x23, 0x40, 0x41, 0x62, 0x63],
+        core.chr_windows()
+    );
+    let mut core = MapperRom::new(197).prg(256).chr(512).submapper(3).load();
+    core.mapper_write(0x8000, 6);
+    core.mapper_write(0x8001, 0x13);
+    core.mapper_write(0x6000, 0x08);
+    assert_eq!(0x83, core.prg_windows()[0]);
+    assert_eq!(0x8F, core.prg_windows()[3]);
+}
+
 /// Lot 10j audit: mapper 27 is the CC-21 (NintendulatorNRS `mapper027.cpp`, nes20db's 迷魂車 and
 /// Super Car), not the pirate VRC4 nes20db moved to 23.1: a `$8000-$FFFF` write latches its
 /// address, A0 the 4 KiB CHR bank of both halves and the one-screen nametable; PRG stays put.
