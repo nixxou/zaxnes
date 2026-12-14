@@ -432,6 +432,8 @@ pub struct LatchMulti {
     submapper: u8,
     /// The NES 2.0 submapper of the image, 0 on an iNES 1.0 header (lot NES20DB step 6).
     sub: u8,
+    /// The header's mirroring, which 51.1's 16 KiB mode returns to (`iNES_SetMirroring`).
+    header_mirroring: NametableMirroring,
     /// The size of the PRG-ROM in 16 KiB pages, for 242's second chip (`mapper242.cpp`).
     pages_16k: i32,
     /// Whether CHR-RAM is write-protected now (`protectCHRRAM`, 227/242 submappers 1-3). Derived.
@@ -466,6 +468,7 @@ impl LatchMulti {
                 0
             },
             sub: u8::try_from(memory.rom().header().submapper).unwrap_or(0),
+            header_mirroring: memory.rom().header().mirroring,
             pages_16k: i32::try_from(pages_16k).unwrap_or(0),
             chr_protected: false,
             pad_mask: 0,
@@ -958,6 +961,22 @@ impl LatchMulti {
                 self.banks
                     .map_chr_8k(((r0 & 0xF0) >> 1) | ((r1 & 0x70) >> 4));
                 None
+            }
+            // 51.1 (the 11-in-1 Ball Series), NintendulatorNRS `mapper051.cpp` `sync1`: `regs[0]`
+            // the `$8000` register, `regs[1]` the `$6000` mode (D1 32 KiB, D4 horizontal);
+            // `$6000` shows 8 KiB bank `bank << 1 | $23`, the 16 KiB banks take the register's
+            // D0-D2, D4 and D5 apart. Mesen's `Bmc51.h` reading below scrambled its games.
+            LatchKind::M51 if self.sub == 1 => {
+                self.rom_6000 = Some((r0 << 1) | 0x23);
+                self.banks.map_chr_8k(0);
+                if r1 & 0x02 != 0 {
+                    self.banks.map_prg_32k(r0 >> 1);
+                    Some(pick(r1 & 0x10 != 0, H, V))
+                } else {
+                    let outer = ((r0 >> 2) & 0x10) | ((r0 >> 1) & 0x08);
+                    self.prg_16k(outer | (r0 & 7), outer | 7);
+                    Some(self.header_mirroring)
+                }
             }
             // `Bmc51.h:27-39`, 8 KiB pages; `regs[0]` the bank, `regs[1]` the mode (power-on 1).
             LatchKind::M51 => {
@@ -1470,6 +1489,14 @@ impl LatchMulti {
             // `ColorDreams46.h:31-37`: `$8000+` here, `$6000-$7FFF` in `intercept_cpu_write`;
             // `mapper301.cpp`: `Latch::data`, no bus conflict.
             LatchKind::M46 | LatchKind::M301 => self.regs[1] = value,
+            // `mapper051.cpp` `writeReg` (51.1): `$6000-$7FFF` the mode, `$8000-$FFFF` the bank.
+            LatchKind::M51 if self.sub == 1 => {
+                if (0x6000..=0x7FFF).contains(&address) {
+                    self.regs[1] = value;
+                } else {
+                    self.regs[0] = value;
+                }
+            }
             // `Bmc51.h:42-52`.
             LatchKind::M51 => {
                 if (0x6000..=0x7FFF).contains(&address) {
@@ -1723,6 +1750,8 @@ impl LatchMulti {
         match self.kind {
             LatchKind::M230 => self.flag = true,
             // `Bmc51.h:17-18`: "_mode = 1".
+            // `mapper051.cpp` `reset` (51.1): `reg[0] = 0x02`, the 32 KiB mode.
+            LatchKind::M51 if self.sub == 1 => self.regs[1] = 0x02,
             LatchKind::M51 => self.regs[1] = 1,
             // `Kaiser7016.h`: "_prgReg = 8".
             LatchKind::M306 => self.regs[0] = 8,

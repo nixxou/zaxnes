@@ -2522,3 +2522,23 @@ fn m560_has_work_ram() {
     assert_eq!(0x5A, core.read_memory(0x7000));
     assert_eq!(0xA5, core.read_memory(0x6001));
 }
+
+/// 51.1, the 11-in-1 Ball Series (NintendulatorNRS `mapper051.cpp` `sync1`): `$6000` the mode
+/// (power-on `$02`, 32 KiB), `$8000` the bank; in 16 KiB mode the register's D0-D2 with D4/D5
+/// as outer bits and `x7` fixed; `$6000` shows 8 KiB bank `bank << 1 | $23`.
+#[test]
+fn m51_1_follows_nrs_sync1() {
+    let mut core = MapperRom::new(51)
+        .submapper(1)
+        .prg(64)
+        .chr_ram(8 * 1024)
+        .load();
+    assert_eq!([0, 1, 2, 3], core.prg_windows(), "32 KiB bank 0");
+    assert_eq!(0x23, core.read_memory(0x6100), "$6000 shows bank $23");
+    core.mapper_write(0x8000, 0x04);
+    assert_eq!([8, 9, 10, 11], core.prg_windows(), "32 KiB bank 4 >> 1 = 2");
+    core.mapper_write(0x6000, 0x00);
+    // 16 KiB: bank 4 & 7 = 4 low, 7 high.
+    assert_eq!([8, 9, 14, 15], core.prg_windows());
+    assert_eq!(0x2B, core.read_memory(0x6100), "4 << 1 | $23");
+}
