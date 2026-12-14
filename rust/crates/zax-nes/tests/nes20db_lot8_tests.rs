@@ -2096,3 +2096,19 @@ fn mapper_219_follows_the_a9746() {
     core.mapper_write(0x8001, 0x20);
     assert_eq!(0x01, core.prg_windows()[1], "value D5 is bank D0");
 }
+
+/// 319 is NintendulatorNRS's HP-898F (`mapper319.cpp`): `$6004` D3-D4 (A15-A16) and D5 (A14)
+/// the 16 KiB bank, D6 a 32 KiB bank of D3-D4; `$6000` D4-D6 the CHR bank, D0 handing CHR A15
+/// to the `$8000-$FFFF` data latch (lot 10j audit).
+#[test]
+fn mapper_319_follows_the_hp_898f() {
+    let mut core = MapperRom::new(319).prg(16).chr(64).load();
+    core.mapper_write(0x6004, 0x28); // D5 and D3: 16 KiB bank 3
+    assert_eq!([6, 7, 6, 7], core.prg_windows());
+    core.mapper_write(0x6004, 0x50); // D6 and D4: 32 KiB bank 2
+    assert_eq!([8, 9, 10, 11], core.prg_windows());
+    core.mapper_write(0x6000, 0x31); // CHR 3, D0: A15 from the latch
+    assert_eq!(24, core.chr_windows()[0], "latch 0 clears bank bit 2");
+    core.mapper_write(0x8000, 0x01);
+    assert_eq!(56, core.chr_windows()[0], "latch D0 sets it");
+}

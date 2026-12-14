@@ -1291,13 +1291,22 @@ impl LatchMulti {
                 Some(pick(r0 & 0x20 != 0, H, V))
             }
             // `Hp898f.h:18-27`.
+            // NintendulatorNRS `mapper319.cpp` `sync` (lot 10j audit; Mesen2's `Hp898f.h` orders the
+            // PRG bits differently and has no data latch, and left nes20db's dumps black): `prg`
+            // D6 a 32 KiB bank of D3-D4, else a 16 KiB bank of D3-D4 (A15-A16) and D5 (A14);
+            // `chr` D0 lets the `$8000-$FFFF` data latch's D0 drive CHR A15.
             LatchKind::M319 => {
                 let r1 = i32::from(regs[1]);
-                let prg = (r1 >> 3) & 7;
-                let mask = (r1 >> 4) & 4;
+                if r1 & 0x40 != 0 {
+                    self.banks.map_prg_32k((r1 >> 3) & 3);
+                } else {
+                    let bank = ((r1 >> 2) & 6) | ((r1 >> 5) & 1);
+                    self.prg_16k(bank, bank);
+                }
+                let latch_mask = (r0 << 2) & 4;
+                let data = i32::from(regs[2]);
                 self.banks
-                    .map_chr_8k(((r0 >> 4) & 0x07) & !(((r0 & 0x01) << 2) | (r0 & 0x02)));
-                self.prg_16k(prg & !mask, prg | mask);
+                    .map_chr_8k(((r0 >> 4) & !latch_mask) | ((data << 2) & latch_mask));
                 Some(pick(r1 & 0x80 != 0, V, H))
             }
             // `Lh51.h:9-24`, 8 KiB pages: one register at `$8000`, pages 13-15 fixed.
@@ -1605,9 +1614,13 @@ impl LatchMulti {
                 }
             }
             // `Hp898f.h:29-34`: `(addr & $6000) == $6000`, A2 the register.
+            // `mapper319.cpp`: `$6000-$7FFF` A2 picks `chr` (0) or `prg` (1); `$8000-$FFFF` is
+            // `Latch::data`, no bus conflict.
             LatchKind::M319 => {
-                if address & 0x6000 == 0x6000 {
+                if address < 0x8000 {
                     self.regs[usize::from((address & 0x04) >> 2)] = value;
+                } else {
+                    self.regs[2] = value;
                 }
             }
             // `Lh51.h:18-27`.
