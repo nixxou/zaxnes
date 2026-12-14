@@ -2500,6 +2500,10 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
     swap `$C000`); only 191.1 has the register here. 6/8/12: a trainer whose `$7003` is a
     `JMP`/`JSR` out of `$7000-$71FF` is not run (Famicom Yakyuu Ban GoodSet, grey in NRS too).
     17 trainers on submappers 1+ (`$5C00+` pages of the BIOS scratch RAM) are not run.
+  - 560 HongYuan 8-in-1: the wavy line under the title is orange here and blue in NRS (the
+    rest of the menu matches); the menu reads a Family BASIC keyboard (header device 35), which
+    the core plugs only when the frontend asks. 440's DongDa menu also wants its keyboard.
+  - 422.1 keeps puNES's PRG A21 (not inverted): no 4 MiB 422.1 dump to check NRS's reading.
   - Hackset leads, same before and after the lot: *Konami Wai Wai World* hacks black at frame
     600 where NRS shows the title at 10 s; Fire Emblem's Chinese translation (iNES 14)
     garbled (NRS grey).

@@ -381,6 +381,16 @@ Everything found open while the lots ran, gathered on the owner's request. Same 
       The other differences are gains: 180 MMC3 hacks (129 Super Mario Bros. PL) draw their
       title where the old power-on banks gave a jumble (NS19), 196 x4, 2 x1, the 10e Magic
       Card trainers; Fire Emblem's Chinese translation (14) is garbled before and after.
+      Reference dumps (owner, 2026-12-14): one or two real dumps per mapper and submapper kept
+      outside the repository (Hackset, the archive benches, NotEthanHobbes' Bootleg Collection,
+      CaH4e3, VT dumps), 359 mappers. The 93 dumps new to us, run and checked against
+      NintendulatorNRS: 85 boot as there, four fixed. 422.0/534.0 PRG A21 is `$6000` D5
+      inverted, which only 4 MiB images see (*Power Games 111-in-1* and the GameStar Smart
+      Genius computer boot their menus, 6fa7af80); 560 maps its work RAM at `$6000`, where the
+      HongYuan 8-in-1 builds the menu it copies into the nametables (9ed6d93d); 51.1 follows
+      `mapper051.cpp` `sync1`, the 11-in-1 Ball Series games ran garbled (6442044a); 440 Sonic
+      REC-9388 is new (cd75960b), its DongDa 5-in-1 menu boots. Left: 174 171-in-1 grey (grey in
+      NRS too), 442 Golden Key 11-in-1 grey and 518 Subor v5.0 grey (both stop NRS).
 - [x] 10e, checks owed (2026-12-12): *Mega Man Remastered* (iNES 4, the database's 4.6) plays
       into its stages and pause screen, the same frames under Smart and Database first. The 28
       bench images not ok under both headers, each against NintendulatorNRS: expected for the
