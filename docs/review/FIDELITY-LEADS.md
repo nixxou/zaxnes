@@ -2469,6 +2469,14 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
   writes 0 to CPU RAM `$0100` at every reset in NRS, not reproduced here (the menu's own reset
   path is what the cart relies on; no dump at hand); 213, 249 and 301 moved to NRS too; 286's two failing nes20db dumps
   (`16604E70`, `44B9ACF2`) and 518 `40A4C574` fail in NRS too.
+- **NS24** UNIF images take NintendulatorNRS's iNES 1.0 submapper heuristics (lot 10k,
+  2026-12-14), as NRS reads UNIF as iNES 1.0 and has no database: `mapper176.cpp` (battery 2,
+  1 MiB + 1 MiB or 256 + 128 KiB 1, 8 MiB+ CHR-less 2, 4 MiB CHR-less 3) and `mapper215.cpp`
+  (2 MiB+ PRG 1). The CaH4e3 *4-in-1* FK23C8078 (`05A1F101`) and FK23C8244 (`20379331`) UNIF
+  images were black and now draw their menu; 14 other UNIF FK23C images pixel-identical.
+  **Open:** the other NRS iNES 1.0 heuristics (1, 6, 30, 74, 80, 83, 111, 119, 157, 210) have
+  no UNIF board name in our table; NRS also gives FK23C images of 2/8/16 MiB PRG a CHR-RAM size
+  (`NES.cpp`), not reproduced here.
 - **NS23** Mapper 189 follows NintendulatorNRS `mapper189.cpp` (lot 10k, 2026-12-14): bank
   `reg | reg >> 4`, power-on 3, written by `$4100-$5FFF` with A8 and by every `$6000-$7FFF`
   write (RAM always open, AX5202P type). *Master Fighter II* (`79D7624A`, CaH4e3 set) banks with
