@@ -2513,6 +2513,10 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
     the low 4 KiB, R0 split on the high half, where Mesen2 repeats R0). Both local 197.0 dumps
     look the same either way; 197.1-197.3 follow NRS.
   - 176.4 171-in-1 (Smart Genius, 4 MiB, nes20db AD82BBEA): grey screen here and in NRS alike.
+  - *War of Strike Mouse* (OneBus 256.2 extract from the Power Joy Supermax 60-in-1, D1564A8E):
+    its title screen is garbled text here (dev 9c3bdbfb identical, so not a lot regression)
+    where NRS draws the title art; Start reaches the play-mode menu in both. The bench's 232
+    other VT "no tiles" verdicts all draw their game (tile capture not filled by the VT PPU).
   - Hackset leads, same before and after the lot: *Konami Wai Wai World* hacks black at frame
     600 where NRS shows the title at 10 s; Fire Emblem's Chinese translation (iNES 14)
     garbled (NRS grey).
