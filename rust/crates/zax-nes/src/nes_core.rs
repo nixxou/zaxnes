@@ -3572,6 +3572,27 @@ impl NesCore {
         Self::STATE_VERSION
     }
 
+    /// Inserts the `EverDrive` N8 Pro's co-processor (lot EVERDRIVE) with `card` as its SD card,
+    /// the ROM shown at `rom_path` on it and its clock at `now` (seconds since 1970); `Off` takes
+    /// it out. Call after loading the ROM; a state loaded later restores the cart's own block.
+    pub fn set_everdrive(
+        &mut self,
+        mode: crate::everdrive::EverDriveMode,
+        card: Box<dyn crate::everdrive::sd::SdBackend>,
+        rom_path: &str,
+        now: u64,
+    ) {
+        let cart = (mode != crate::everdrive::EverDriveMode::Off)
+            .then(|| crate::everdrive::EverDrive::new(mode, card, rom_path, now));
+        self.bus.set_everdrive(cart);
+    }
+
+    /// The `EverDrive` N8 Pro's co-processor, when inserted (its trace, its USB log).
+    #[must_use]
+    pub fn everdrive(&self) -> Option<&crate::everdrive::EverDrive> {
+        self.bus.everdrive()
+    }
+
     /// Returns a self-contained state block, ROM image and ROM name included
     /// (REQ-CORE-090). `include_rom_image` false is for the in-memory rollback history of
     /// SPEC-07, which trades self-containment for size; such a block must never be written
@@ -3672,9 +3693,16 @@ impl NesCore {
         let filter = self.bus.apu().has_profile_filter();
         // Lot 10i: a switch word rides in the extended block (a state without one is unchanged).
         let switches = cartridge.memory().switches();
+        // Lot EVERDRIVE: the cart's block, once the game has talked to it.
+        let everdrive = self
+            .bus
+            .everdrive()
+            .filter(|cart| cart.armed().is_some())
+            .map(crate::everdrive::EverDrive::save_state);
+        let extended = edges || filter || switches.is_some() || everdrive.is_some();
         let mut writer = StateWriter::reusing(std::mem::take(buffer));
         writer.write_u32(Self::STATE_MAGIC);
-        writer.write_i32(match (wide.unlocked(), edges || filter || switches.is_some()) {
+        writer.write_i32(match (wide.unlocked(), extended) {
             (true, false) => Self::WIDE_STATE_VERSION,
             (false, false) => Self::STATE_VERSION,
             (true, true) => Self::EXTENDED_WIDE_STATE_VERSION,
@@ -3697,9 +3725,12 @@ impl NesCore {
         if wide.unlocked() {
             wide.save_state(&mut writer);
         }
-        if edges || filter || switches.is_some() {
+        if extended {
             writer.write_u8(
-                u8::from(edges) | (u8::from(filter) << 1) | (u8::from(switches.is_some()) << 2),
+                u8::from(edges)
+                    | (u8::from(filter) << 1)
+                    | (u8::from(switches.is_some()) << 2)
+                    | (u8::from(everdrive.is_some()) << 3),
             );
             if edges {
                 self.bus.ppu().save_edge_state(&mut writer);
@@ -3709,6 +3740,9 @@ impl NesCore {
             }
             if let Some(word) = switches {
                 writer.write_u32(word);
+            }
+            if let Some(block) = &everdrive {
+                writer.write_blob(block);
             }
         }
 
@@ -3788,12 +3822,19 @@ impl NesCore {
         // A console profile's filters and expansion signal (lot FIDPLUS-D1e), likewise.
         let filter = self.bus.apu().has_profile_filter();
         let switches = cartridge.memory().switches();
-        writer.write_u8(u8::from(filter) | (u8::from(switches.is_some()) << 1));
+        // Lot EVERDRIVE: the cart's FIFOs and pending work (run-ahead must stay exact).
+        let everdrive = self.bus.everdrive().map(crate::everdrive::EverDrive::save_state);
+        writer.write_u8(
+            u8::from(filter) | (u8::from(switches.is_some()) << 1) | (u8::from(everdrive.is_some()) << 2),
+        );
         if filter {
             self.bus.apu().save_profile_filter(&mut writer);
         }
         if let Some(word) = switches {
             writer.write_u32(word);
+        }
+        if let Some(block) = &everdrive {
+            writer.write_blob(block);
         }
 
         state.end(writer);
@@ -3859,6 +3900,13 @@ impl NesCore {
         if let Some(cartridge) = self.bus.cartridge_mut() {
             cartridge.memory_mut().set_switches(switches);
         }
+        if flags & 4 != 0 {
+            let block = reader.read_blob()?;
+            if let Some(cart) = self.bus.everdrive_mut() {
+                cart.load_state(&block)?;
+            }
+        }
+        self.bus.refresh_everdrive_reads();
 
         self.frame_count = frame_count;
         if region != self.region {
@@ -3900,6 +3948,7 @@ impl NesCore {
         unpatched_hack: bool,
     ) -> Result<Option<u32>, InvalidState> {
         let mut switches = None;
+        let mut everdrive = None;
         let wide = self.bus.ppu_mut().wide_mut();
         let wide_read = Self::is_wide_state_version(version) && !unpatched_hack;
         if wide_read {
@@ -3929,7 +3978,19 @@ impl NesCore {
             if flags & 4 != 0 {
                 switches = Some(reader.read_u32()?);
             }
+            if flags & 8 != 0 {
+                everdrive = Some(reader.read_blob()?);
+            }
         }
+        // Lot EVERDRIVE: a state without the cart's block leaves the cart as it was at power on;
+        // a block for a cart taken out since is dropped.
+        if let Some(cart) = self.bus.everdrive_mut() {
+            match everdrive {
+                Some(block) => cart.load_state(&block)?,
+                None => cart.forget_session(),
+            }
+        }
+        self.bus.refresh_everdrive_reads();
         Ok(switches)
     }
 

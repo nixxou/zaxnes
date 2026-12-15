@@ -33,7 +33,7 @@ spaces, control characters are refused; the final path is checked against the ca
 1. [x] Wrong-header fix committed on feat/nes20db (2bfebb8c), base of this branch.
 2. [x] Core module: registers, FIFOs, command parser, status, sys info, RTC.
 3. [x] SD jail + file commands (open/read/write/close/seek/info/dir/mkdir/del/copy/move/crc/avb).
-4. [ ] Bus hook (write `$40F0` cold path, read flag), option, savestate.
+4. [x] Bus hook (write `$40F0` cold path, read flag), option, savestate.
 5. [ ] Detection passes: dynamic over refroms + benches (log only), static over G:/ever (read only).
 6. [ ] Test ROM with the edio library (cc65 in G:/3DSen/tools/cc65), automated test.
 7. [ ] Former Dawn, 220.1 N8, Hoverboots.

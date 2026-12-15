@@ -17,8 +17,10 @@
 //! `registry.bin` beyond its first string are not published (`FIDELITY-LEADS.md`).
 
 pub mod sd;
+mod state;
 
 use std::collections::VecDeque;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use sd::{Entry, Fr, SdBackend, SdPath};
 
@@ -217,7 +219,67 @@ enum Deferred {
     },
 }
 
+/// The SD card, shared by every copy of the cart (the run-ahead's copies included: their writes go
+/// to explicit offsets, so running a frame again writes the same bytes again).
+#[derive(Clone)]
+struct Card(Arc<Mutex<Box<dyn SdBackend>>>);
+
+impl SdBackend for Card {
+    fn stat(&mut self, path: &SdPath) -> Result<Option<Entry>, Fr> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .stat(path)
+    }
+    fn list(&mut self, path: &SdPath) -> Result<Vec<Entry>, Fr> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .list(path)
+    }
+    fn read(&mut self, path: &SdPath, offset: u64, buf: &mut [u8]) -> Result<usize, Fr> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .read(path, offset, buf)
+    }
+    fn write(&mut self, path: &SdPath, offset: u64, data: &[u8]) -> Result<(), Fr> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .write(path, offset, data)
+    }
+    fn create(&mut self, path: &SdPath, truncate: bool) -> Result<(), Fr> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .create(path, truncate)
+    }
+    fn mkdir(&mut self, path: &SdPath) -> Result<(), Fr> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .mkdir(path)
+    }
+    fn remove(&mut self, path: &SdPath) -> Result<(), Fr> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(path)
+    }
+    fn rename(&mut self, from: &SdPath, to: &SdPath) -> Result<(), Fr> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .rename(from, to)
+    }
+    fn free(&mut self) -> u64 {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).free()
+    }
+}
+
 /// The cart.
+#[derive(Clone)]
 #[allow(clippy::struct_excessive_bools)] // Each flag is one of the cart's own status bits.
 pub struct EverDrive {
     mode: EverDriveMode,
@@ -236,7 +298,7 @@ pub struct EverDrive {
     status: u8,
     job: Option<Job>,
     deferred: Option<Deferred>,
-    card: Box<dyn SdBackend>,
+    card: Card,
     file: Option<OpenFile>,
     dir: Vec<Entry>,
     rom_path: String,
@@ -316,7 +378,7 @@ impl EverDrive {
             status: 0,
             job: None,
             deferred: None,
-            card,
+            card: Card(Arc::new(Mutex::new(card))),
             file: None,
             dir: Vec::new(),
             rom_path: rom_path.to_owned(),
@@ -930,7 +992,7 @@ impl EverDrive {
                         file.position = if file.write {
                             position
                         } else {
-                            position.min(file_size(file, self.card.as_mut()))
+                            position.min(file_size(file, &mut self.card))
                         };
                         Ok(())
                     }
@@ -975,7 +1037,7 @@ impl EverDrive {
             }
             CMD_F_AVB => {
                 let available = self.file.as_ref().map_or(0, |file| {
-                    file_size(file, self.card.as_mut()).saturating_sub(file.position)
+                    file_size(file, &mut self.card).saturating_sub(file.position)
                 });
                 self.push(&available.to_le_bytes());
             }
@@ -1055,7 +1117,7 @@ impl EverDrive {
             virtual_data: None,
         };
         if mode & FA_OPEN_APPEND == FA_OPEN_APPEND {
-            file.position = file_size(&file, self.card.as_mut());
+            file.position = file_size(&file, &mut self.card);
         }
         self.file = Some(file);
         Ok(())

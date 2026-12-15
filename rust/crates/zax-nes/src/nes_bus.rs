@@ -213,6 +213,12 @@ pub struct NesBus {
     vt_bus: bool,
     /// UMC's UM6578 (lot UM6578): the chip's RAM and DMA, `None` for every other game.
     um6578: Option<Box<um6578::Um6578Bus>>,
+    /// The `EverDrive` N8 Pro's co-processor (lot EVERDRIVE), `None` when its option is off.
+    everdrive: Option<Box<crate::everdrive::EverDrive>>,
+    /// Whether the cart takes the reads of `$40F0`, `$40F1` and `$40FF`: armed, or watching for
+    /// its poll. Tested first on the `$4020-$7FFF` reads; `false` for every game that never talks
+    /// to the cart.
+    everdrive_reads: bool,
     /// `deferred_ppu && !expansion_audio`: whether the APU may lag at all, kept as one flag so
     /// that the per-cycle catch-up tests it **instead of** `deferred_ppu` rather than on top of
     /// it. Everything the MMC5's audio needs sits on the other side of that single test, out of
@@ -307,6 +313,8 @@ impl NesBus {
             #[cfg(any(feature = "board-256", feature = "board-436"))]
             vt_bus: false,
             um6578: None,
+            everdrive: None,
+            everdrive_reads: false,
             apu_batching: false,
             fast_pending: 0,
             fast_left: 1,
@@ -689,6 +697,57 @@ impl NesBus {
     /// Detaches the cartridge and returns it.
     pub fn take_cartridge(&mut self) -> Option<Cartridge> {
         self.cartridge.take()
+    }
+
+    /// Inserts the `EverDrive` N8 Pro's co-processor, or takes it out (lot EVERDRIVE).
+    pub fn set_everdrive(&mut self, cart: Option<crate::everdrive::EverDrive>) {
+        self.everdrive = cart.map(Box::new);
+        self.everdrive_reads = self
+            .everdrive
+            .as_ref()
+            .is_some_and(|cart| cart.watches_reads());
+    }
+
+    /// The `EverDrive` N8 Pro's co-processor, when inserted.
+    #[must_use]
+    pub fn everdrive(&self) -> Option<&crate::everdrive::EverDrive> {
+        self.everdrive.as_deref()
+    }
+
+    /// The `EverDrive` N8 Pro's co-processor, mutably (savestates; call
+    /// [`NesBus::refresh_everdrive_reads`] after changing it).
+    pub fn everdrive_mut(&mut self) -> Option<&mut crate::everdrive::EverDrive> {
+        self.everdrive.as_deref_mut()
+    }
+
+    /// Whether the cart takes the reads, asked again after its state changed from outside.
+    pub fn refresh_everdrive_reads(&mut self) {
+        self.everdrive_reads = self
+            .everdrive
+            .as_ref()
+            .is_some_and(|cart| cart.watches_reads());
+    }
+
+    /// A CPU write to `$40F0-$40FF` with the cart inserted (lot EVERDRIVE), out of line.
+    #[cold]
+    #[inline(never)]
+    fn everdrive_write(&mut self, address: u16, value: u8) {
+        let cycles = self.cycles;
+        if let Some(cart) = self.everdrive.as_deref_mut() {
+            let mut memory = CartPi(self.cartridge.as_mut());
+            cart.write(address, value, cycles, &mut memory);
+            self.everdrive_reads = cart.watches_reads();
+        }
+    }
+
+    /// A CPU read of `$40F0-$40FF` once the cart watches them (lot EVERDRIVE), out of line.
+    #[cold]
+    #[inline(never)]
+    fn everdrive_read(&mut self, address: u16) -> Option<u8> {
+        let cycles = self.cycles;
+        let cart = self.everdrive.as_deref_mut()?;
+        let mut memory = CartPi(self.cartridge.as_mut());
+        cart.read(address, cycles, &mut memory)
     }
 
     /// Clears work RAM and the clock (part of power-on, REQ-CORE-004).
@@ -1595,6 +1654,12 @@ impl NesBus {
         }
 
         if address < 0x8000 {
+            // Lot EVERDRIVE: the cart's registers answer above the mapper (`everdrive.sv`).
+            if self.everdrive_reads && address & 0xFFF0 == 0x40F0 {
+                if let Some(value) = self.everdrive_read(address) {
+                    return value;
+                }
+            }
             if let Some(value) = self.read_wide_window(address) {
                 return value;
             }
@@ -1991,6 +2056,10 @@ impl NesBus {
         }
 
         self.sync_ppu_as::<K>();
+        // Lot EVERDRIVE: the cart sees the write; the mapper below sees it too, as on the cart.
+        if address & 0xFFF0 == 0x40F0 && self.everdrive.is_some() {
+            self.everdrive_write(address, value);
+        }
         // NES20DB step 8: the tape output of mappers 257 and 371, `$51xx` (`writeReg`).
         #[cfg(any(feature = "board-257", feature = "board-371"))]
         if self.machine_ports && address & 0xF700 == 0x5100 {
@@ -2504,6 +2573,60 @@ impl NesBus {
                 .cartridge
                 .as_ref()
                 .is_some_and(Cartridge::irq_asserted_as::<K>)
+    }
+}
+
+/// The cart's memory as the `EverDrive`'s MCU reaches it (lot EVERDRIVE): PRG read only (the
+/// image is ROM here, SDRAM on the cart: a lead), CHR-RAM, and the PRG-RAM as its battery RAM.
+struct CartPi<'a>(Option<&'a mut Cartridge>);
+
+impl crate::everdrive::CartMemory for CartPi<'_> {
+    fn pi_read(&mut self, address: u32) -> u8 {
+        use crate::everdrive::{ADDR_CHR, ADDR_SRM};
+        let Some(cartridge) = self.0.as_mut() else {
+            return 0xFF;
+        };
+        let memory = cartridge.memory_mut();
+        let offset = |base: u32| usize::try_from(address - base).unwrap_or(0);
+        if address < ADDR_CHR {
+            let prg = memory.rom().prg_rom();
+            return if prg.is_empty() { 0xFF } else { prg[offset(0) % prg.len()] };
+        }
+        if address < ADDR_SRM {
+            return memory.read_chr_direct(offset(ADDR_CHR));
+        }
+        let ram = memory.prg_ram();
+        if ram.is_empty() {
+            0xFF
+        } else {
+            ram[offset(ADDR_SRM) % ram.len()]
+        }
+    }
+
+    fn pi_write(&mut self, address: u32, value: u8) -> bool {
+        use crate::everdrive::{ADDR_CHR, ADDR_SRM};
+        let Some(cartridge) = self.0.as_mut() else {
+            return false;
+        };
+        let memory = cartridge.memory_mut();
+        let offset = |base: u32| usize::try_from(address - base).unwrap_or(0);
+        if address < ADDR_CHR {
+            return false;
+        }
+        if address < ADDR_SRM {
+            if !memory.rom().chr_rom().is_empty() || memory.chr_ram().is_empty() {
+                return false;
+            }
+            memory.write_chr_direct(offset(ADDR_CHR), value);
+            return true;
+        }
+        let ram = memory.prg_ram_mut();
+        if ram.is_empty() {
+            return false;
+        }
+        let length = ram.len();
+        ram[offset(ADDR_SRM) % length] = value;
+        true
     }
 }
 
