@@ -388,7 +388,7 @@ struct FramePipeline {
     /// Lot FRAME-BLEND: the palette entry of each pixel of `picture` and the palette it was
     /// shown with, kept with it ([`zax_nes::NesCore::pixel_entries`]; empty without them).
     entries: Vec<u8>,
-    entries_palette: [u8; 32],
+    entries_palette: [[u8; 32]; 2],
     worker: Option<CoreWorker>,
     /// An engine without a ROM that stands in `GameSession::core` while the real one is away.
     ///
@@ -2026,7 +2026,7 @@ impl GameSession {
     /// [`GameSession::copy_nes_picture`] copies and the palette it was shown with, when the core
     /// tags them (`NesCore::set_entry_tags`).
     #[must_use]
-    pub fn picture_entries(&self) -> Option<(&[u8], [u8; 32])> {
+    pub fn picture_entries(&self) -> Option<(&[u8], [[u8; 32]; 2])> {
         let entries = if self.shows_kept_picture() {
             (&self.pipeline.entries[..], self.pipeline.entries_palette)
         } else {

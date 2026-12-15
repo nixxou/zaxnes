@@ -613,6 +613,10 @@ pub struct Ppu2C02 {
     /// every frame. At the cold end, for the reason `frame_palette` gives.
     entry_tags: bool,
     pixel_entries: Vec<u8>,
+    /// The palettes of the last two frames whose entries were put back, the newest first: the
+    /// two halves a front end mixes, always of consecutive frames (a front end that draws two
+    /// frames at once would otherwise compare two of the same parity).
+    entry_palettes: [[u8; PALETTE_SIZE]; 2],
     /// The emphasis bits (PPUMASK 5-7) the frame being drawn started with, and the writes that
     /// changed them since, by first pixel reached (`emphasis.rs`, lot FIDPLUS-D2b). Not saved,
     /// like the picture they go with. Here at the cold end for the reason `frame_palette` gives.
@@ -778,6 +782,7 @@ impl Ppu2C02 {
             frame_palette: [0; PALETTE_SIZE],
             entry_tags: false,
             pixel_entries: Vec::new(),
+            entry_palettes: [[0; PALETTE_SIZE]; 2],
             frame_mask: 0,
             emphasis_start: 0,
             emphasis_log: Vec::new(),
@@ -2003,6 +2008,7 @@ impl Ppu2C02 {
     #[inline(never)]
     pub(crate) fn resolve_entry_tags(&mut self) {
         let grey = if (self.frame_mask & 0x01) != 0 { 0x30 } else { 0x3F };
+        self.entry_palettes = [self.frame_palette, self.entry_palettes[0]];
         self.pixel_entries.clear();
         self.pixel_entries.resize(self.pixels.len(), 0xFF);
         for (pixel, entry) in self.pixels.iter_mut().zip(self.pixel_entries.iter_mut()) {
@@ -2022,10 +2028,11 @@ impl Ppu2C02 {
         &self.pixel_entries
     }
 
-    /// The palette the last frame was shown with.
+    /// The palettes of the last frame and of the one before, as [`Self::resolve_entry_tags`]
+    /// kept them.
     #[must_use]
-    pub const fn frame_palette(&self) -> [u8; PALETTE_SIZE] {
-        self.frame_palette
+    pub const fn entry_palettes(&self) -> [[u8; PALETTE_SIZE]; 2] {
+        self.entry_palettes
     }
 
     /// The mask the colour of a pixel goes through: the greyscale bit's `$30` or the six bits of

@@ -338,12 +338,12 @@ impl NesCore {
     }
 
     /// Lot FRAME-BLEND: the palette entry of each pixel of the last frame (`0xFF` where not
-    /// known), and the palette it was shown with; the entries are empty without
-    /// [`Self::set_entry_tags`].
+    /// known), and the palettes of that frame and of the one before; the entries are empty
+    /// without [`Self::set_entry_tags`].
     #[must_use]
-    pub fn pixel_entries(&self) -> (&[u8], [u8; 32]) {
+    pub fn pixel_entries(&self) -> (&[u8], [[u8; 32]; 2]) {
         let ppu = self.bus.ppu();
-        (ppu.pixel_entries(), ppu.frame_palette())
+        (ppu.pixel_entries(), ppu.entry_palettes())
     }
 
     /// Whether resets reach the PPU's /RST pin, as on the front-loading NES: until the

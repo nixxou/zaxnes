@@ -120,42 +120,56 @@ impl FrameBlend {
         );
     }
 
-    /// The palette mix (owner request, 2026-12-15): the picture's pixels mixed with the colour
-    /// their palette **entry** had the frame before, not with the pixel the frame before. Former
-    /// Dawn alternates its sprite palette and nothing else (measured: no sprite pattern
-    /// alternates, the palette is written in the vertical blank only), so each pixel gets its
-    /// "ultimate colour palette" colour in its own frame, with no trail behind what moves.
+    /// The palette mix (owner request, 2026-12-15): a **sprite** pixel mixed with the colour its
+    /// palette entry had the frame before, and every other pixel with the same pixel the frame
+    /// before. Former Dawn's sprites keep their sub-palette and alternate the palette RAM
+    /// (measured: no sprite pattern alternates, the palette is written in the vertical blank
+    /// only), so a sprite gets its "ultimate colour palette" colour in its own frame, with no
+    /// trail behind it when it moves. Its background alternates the sub-palette of its tiles
+    /// instead (the board's attributes: a pixel drawn with entry `$0D` one frame, `$05` the
+    /// next, owner's savestate of the manor), so the partner of a background pixel is the pixel
+    /// itself the frame before, as in [`Self::apply`]; the background moves little.
     /// `entries` is the entry of each pixel (`0xFF` where none, [`zax_nes::NesCore::pixel_entries`])
-    /// and `palette` the frame's; a pixel is mixed only where its colour is still its entry's
-    /// (the overscan or a margin may have replaced it). Same arguments as [`Self::apply`].
+    /// and `palette` and `before` the palettes of the frame and of the one before it, kept by
+    /// the core so that they are always two consecutive frames; a sprite pixel is mixed by its
+    /// entry only where its colour is still its entry's (the overscan or a margin may have
+    /// replaced it). Same arguments as [`Self::apply`].
     pub fn apply_entries(
         &mut self,
         new_frame: bool,
         (indices, emphasis): (&[u8], &[u8]),
-        (entries, palette): (&[u8], [u8; 32]),
+        (entries, [palette, before]): (&[u8], [[u8; 32]; 2]),
         rgb: &mut Vec<u8>,
     ) {
-        self.current.clear();
-        self.previous.clear();
-        let before = match self.palettes {
-            Some((now, before)) if !new_frame && now == palette => before,
-            Some((now, _)) if new_frame => now,
-            _ => palette,
-        };
         self.palettes = Some((palette, before));
-        if indices.is_empty() || entries.len() != indices.len() || before == palette {
+        if indices.is_empty() || entries.len() != indices.len() {
+            self.current.clear();
+            self.previous.clear();
             return;
         }
+        if new_frame || self.current.len() != indices.len() * 3 {
+            std::mem::swap(&mut self.current, &mut self.previous);
+            colours_of(indices, emphasis, rgb, &mut self.current);
+        }
         let mut colours = std::mem::take(&mut self.scratch);
-        colours_of(indices, emphasis, rgb, &mut colours);
+        colours.clear();
+        colours.extend_from_slice(&self.current);
+        let frames = self.previous.len() == self.current.len();
         let with_emphasis = emphasis.len() == indices.len();
         for (at, (&index, &entry)) in indices.iter().zip(entries).enumerate() {
-            let Some(&old) = palette
-                .get(usize::from(entry))
-                .and_then(|&now| (now & 0x3F == index & 0x3F).then(|| &before[usize::from(entry)]))
-            else {
+            let by_entry =
+                (0x10..0x20).contains(&entry) && palette[usize::from(entry)] & 0x3F == index & 0x3F;
+            if !by_entry {
+                if frames {
+                    let pixel = &mut colours[at * 3..at * 3 + 3];
+                    let before = &self.previous[at * 3..at * 3 + 3];
+                    for (channel, &old) in pixel.iter_mut().zip(before) {
+                        *channel = mix(*channel, old);
+                    }
+                }
                 continue;
-            };
+            }
+            let old = before[usize::from(entry)];
             if old & 0x3F == index & 0x3F {
                 continue;
             }
@@ -301,16 +315,27 @@ mod tests {
         let entries = [0x11, 0x01, 0xFF, 0x11];
         let mut palette = [0u8; 32];
         palette[0x01] = 0x30;
+        let mut before = palette;
         for turn in 0..4 {
+            before = palette;
             palette[0x11] = if turn % 2 == 0 { 0x07 } else { 0x0F };
             let picture = [palette[0x11], 0x30, 0x21, 0x0D];
             rgb.clear();
-            blend.apply_entries(true, (&picture, &[]), (&entries, palette), &mut rgb);
+            blend.apply_entries(
+                true,
+                (&picture, &[]),
+                (&entries, [palette, before]),
+                &mut rgb,
+            );
         }
         let (one, two) = (nes_color(0x07), nes_color(0x0F));
         assert_eq!(
             &rgb[..3],
-            &[mixed(one.r, two.r), mixed(one.g, two.g), mixed(one.b, two.b)]
+            &[
+                mixed(one.r, two.r),
+                mixed(one.g, two.g),
+                mixed(one.b, two.b)
+            ]
         );
         let steady = nes_color(0x30);
         assert_eq!(&rgb[3..6], &[steady.r, steady.g, steady.b]);
@@ -322,7 +347,12 @@ mod tests {
         let first = rgb.clone();
         rgb.clear();
         let picture = [palette[0x11], 0x30, 0x21, 0x0D];
-        blend.apply_entries(false, (&picture, &[]), (&entries, palette), &mut rgb);
+        blend.apply_entries(
+            false,
+            (&picture, &[]),
+            (&entries, [palette, before]),
+            &mut rgb,
+        );
         assert_eq!(rgb, first);
     }
 
