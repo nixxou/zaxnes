@@ -9,6 +9,7 @@ pub mod cartridges;
 pub mod cartridge_switches;
 pub mod composite;
 pub mod cpu;
+pub mod everdrive;
 mod engine_impl;
 #[cfg(feature = "board-532")]
 mod ersan2_overlay;
