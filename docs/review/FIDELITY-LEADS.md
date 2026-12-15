@@ -2780,3 +2780,20 @@ The board follows NintendulatorNRS `mapper006.cpp` alone (lot NES20DB step 2).
 Frozen under both the dump's header and the database's: *Ganbare Goemon Gaiden* (Virtual Console,
 25.3), *Nantettatte!! Baseball* both editions (68.1, they need the subcartridge), *Dancing Blocks*
 (143), *Othello* rev0 (185.6), *Family Tennis* (Bung Game Doctor, 561.0). Each needs its own look.
+
+### G:/ever catalogue: frozen new pairs (2026-12-15)
+
+The 95 new mapper.submapper pairs taken from the ever set ran 102 of 114 images. Every frozen one
+traced to the image, not to the board:
+
+- *The Retrecreated Challenge* (header 248), *PR8 NES Drum Synth* PAL build (header 257) and the
+  YH805/YH807/YH808 8-in-1s (header 219.6) carry wrong NES 2.0 headers. With the header changed to
+  2, 1 and 289 (nes20db's YH806/YH807 [f1]) they run. Moved to `refroms/nes/bad`.
+- *SD Gundam - Gachapon Senshi 3* [p1][SM4019] (cartdb 17.3) is a Super Magic Card patch: it calls
+  the copier's BIOS at `$5F0C` and breaks on the empty byte. Lead: the copier BIOS routines, if a
+  dump of them turns up, would run these patched dumps.
+- *Former Dawn* demos (800, Mesen and N8 builds) write `EDN8/sysdata/registry.bin` to `$40F0` and
+  read `$40F1`/`$40F0` back: the EverDrive N8 Pro file API. Without it they show their error
+  screen and halt. NintendulatorNRS's mapper 800 maps `$4080-$40FF` as RAM, so it does not answer
+  either. Lead: an EverDrive N8 Pro file-API emulation (SD card in a host folder); the 220.1 N8
+  builds and 801 *Hoverboots* are the other users.
