@@ -33,7 +33,7 @@ Branch `feat/mxm` (worktree `wt-mxm`), started from `feat/everdrive` 289b323d on
    Rainbow's). Mapper 800 is the MXM-1 when the NES 2.0 header declares >= 256 KiB of WorkRAM and
    four-screen VRAM, the FlameCyclone multicart otherwise.
 2. [x] The N8 world transfer ("GDS"), below: the EverDrive hands an armed F_FRD to the board.
-3. [ ] Trace the registers each dump uses against nesgoemu's map; list the gaps that matter.
+3. [x] Trace the registers each dump uses against nesgoemu's map (below): over 3000 frames the three 800/801 demos read no register the port leaves unanswered, and write none it ignores but `$5120-$5125`.
 4. [x] 128 (Bad Apple, `mxm128.rs`) and 220.1 (`mxm0.rs`), both ported from nesgoemu.
 5. [ ] Savestates, run-ahead, tests, perf (callgrind, clean builds), FIDELITY-LEADS entries.
 
@@ -57,3 +57,11 @@ N8's upper 4 MiB of CHR memory (`$40_0000`), the `40` of `$509A`/`$509B`.
 
 The N8 build also writes `$5121`, `$5123`, `$5125` thousands of times; nesgoemu has nothing at
 `$51xx` but `$5116` (scanline). Next: what they are.
+
+## Register audit (dynamic, 3000 frames each, 2026-12-15)
+
+Unanswered reads: none, on the MesenMXM and N8 builds of Former Dawn and on Hover Boots. Ignored
+writes: only ``/``/`` (once each) and then `` x1024, `` x4096, `` x4096:
+an address set once per port and a table uploaded through it, at boot. That is the expansion
+audio's (one routine, bank 508), not yet emulated. Savestates round-trip on all five demos (240
+frames identical after a load).
