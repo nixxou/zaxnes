@@ -44,3 +44,4 @@ spaces, control characters are refused; the final path is checked against the ca
 - Former Dawn (`m800_6A927AE7`): own code at PRG `$3FD0E0`, no flush, sends `2B D4 CA 35` (file
   read) + 4-byte length 0x64, polls `$40F1` with a 0x8000 timeout, then its error screen.
   Reads `EDN8/sysdata/registry.bin` (path string at PRG `$3FD3B0`).
+- Former Dawn v4.8 (Mesen build, header 800): its path length counts the terminating zero (FatFs reads a C string, fixed). The file API then answers (registry opens, status 00 A5), but the game stores the reply at $8000/$8001 and reads it back: it expects RAM there after writing $5011=, $5012, $5013. NintendulatorNRS's 800 has its registers at $4020-, so this build's 800 is a later MXM than the one NRS describes (the developers keep MXM-0 in a private Mesen fork, nesdev t=23679). Blocked on the mapper, not on the cart.

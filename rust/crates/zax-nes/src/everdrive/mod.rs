@@ -736,6 +736,10 @@ impl EverDrive {
             match self.command(command, cycles) {
                 Some(used) => {
                     self.inbox.drain(..used);
+                    let status = self.status;
+                    self.note(format!(
+                        "command {command:#04X} ({used} bytes), status {status}"
+                    ));
                 }
                 None => return,
             }
@@ -1058,11 +1062,21 @@ impl EverDrive {
     }
 
     /// The parsed path of a string argument, the synthesised registry refused for changes.
-    fn path_of(raw: Result<Vec<u8>, ()>) -> Result<SdPath, Fr> {
-        match raw {
-            Ok(raw) => SdPath::parse(&raw),
+    fn path_of(&mut self, raw: Result<Vec<u8>, ()>) -> Result<SdPath, Fr> {
+        let parsed = match &raw {
+            // FatFs reads the path as a C string: a length that counts the terminating zero
+            // (Former Dawn's) ends at it.
+            Ok(raw) => SdPath::parse(raw.split(|&byte| byte == 0).next().unwrap_or(&[])),
             Err(()) => Err(Fr::InvalidName),
+        };
+        if parsed.is_err() {
+            let shown = raw.map_or_else(
+                |()| "a path too long".to_owned(),
+                |raw| String::from_utf8_lossy(&raw).escape_debug().to_string(),
+            );
+            self.note(format!("path refused: \"{shown}\""));
         }
+        parsed
     }
 
     fn is_registry(path: &SdPath) -> bool {
@@ -1079,7 +1093,7 @@ impl EverDrive {
 
     fn open(&mut self, raw: Result<Vec<u8>, ()>, mode: u8) -> Result<(), Fr> {
         self.file = None;
-        let path = Self::path_of(raw)?;
+        let path = self.path_of(raw)?;
         self.note(format!("open {} mode {mode:#04X}", path.display()));
         if Self::is_registry(&path) {
             if mode & (FA_WRITE | FA_CREATE_NEW | FA_CREATE_ALWAYS) != 0 {
@@ -1131,7 +1145,7 @@ impl EverDrive {
     }
 
     fn info(&mut self, raw: Result<Vec<u8>, ()>) -> Result<Entry, Fr> {
-        let path = Self::path_of(raw)?;
+        let path = self.path_of(raw)?;
         if Self::is_registry(&path) {
             return Ok(Entry {
                 name: "registry.bin".to_owned(),
@@ -1146,7 +1160,7 @@ impl EverDrive {
 
     fn dir_load(&mut self, raw: Result<Vec<u8>, ()>, options: u8) -> Result<(), Fr> {
         self.dir.clear();
-        let path = Self::path_of(raw)?;
+        let path = self.path_of(raw)?;
         self.note(format!("dir {}", path.display()));
         let mut entries = self.card.list(&path)?;
         if options & DIR_OPT_HIDESYS != 0 && path.is_root() {
@@ -1166,13 +1180,13 @@ impl EverDrive {
     }
 
     fn mkdir(&mut self, raw: Result<Vec<u8>, ()>) -> Result<(), Fr> {
-        let path = Self::path_of(raw)?;
+        let path = self.path_of(raw)?;
         self.note(format!("mkdir {}", path.display()));
         self.card.mkdir(&path)
     }
 
     fn delete(&mut self, raw: Result<Vec<u8>, ()>) -> Result<(), Fr> {
-        let path = Self::path_of(raw)?;
+        let path = self.path_of(raw)?;
         self.note(format!("delete {}", path.display()));
         if Self::is_registry(&path) {
             return Err(Fr::Denied);
@@ -1194,8 +1208,8 @@ impl EverDrive {
         mode: u8,
         moving: bool,
     ) -> Result<(), Fr> {
-        let source = Self::path_of(source)?;
-        let target = Self::path_of(target)?;
+        let source = self.path_of(source)?;
+        let target = self.path_of(target)?;
         self.note(format!(
             "{} {} -> {}",
             if moving { "move" } else { "copy" },

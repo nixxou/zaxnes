@@ -206,6 +206,28 @@ fn registry_holds_the_rom_path() {
 }
 
 #[test]
+fn a_length_that_counts_the_terminating_zero_is_a_c_string() {
+    // Former Dawn sends `EDN8/sysdata/registry.bin` with a length of 26, its zero included.
+    let mut game = Game::new(MemoryCard::new(1 << 20));
+    game.cmd(CMD_F_FOPN);
+    game.tx(&[FA_READ]);
+    game.tx(&26u16.to_le_bytes());
+    game.tx(b"EDN8/sysdata/registry.bin\0");
+    assert_eq!(game.status(), 0);
+    // Bytes after the zero are not part of the path, whatever they are.
+    game.cmd(CMD_F_FOPN);
+    game.tx(&[FA_WRITE | FA_CREATE_ALWAYS]);
+    game.tx(&8u16.to_le_bytes());
+    game.tx(b"ok\0../..");
+    assert_eq!(game.status(), 0);
+    assert!(game
+        .cart
+        .trace()
+        .iter()
+        .any(|line| line == "open /ok mode 0x0A"));
+}
+
+#[test]
 fn files_are_written_read_and_listed() {
     let mut card = MemoryCard::new(1 << 20);
     card.insert("EDN8/nesos.nes", b"NES\x1A0123456789");
