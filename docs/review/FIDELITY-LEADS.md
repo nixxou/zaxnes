@@ -2797,3 +2797,44 @@ traced to the image, not to the board:
   screen and halt. NintendulatorNRS's mapper 800 maps `$4080-$40FF` as RAM, so it does not answer
   either. Lead: an EverDrive N8 Pro file-API emulation (SD card in a host folder); the 220.1 N8
   builds and 801 *Hoverboots* are the other users.
+  **Done** (lots EVERDRIVE and MXM): the file API and the MXM boards; see the MXM section below.
+
+## Something Nerdy Studios' MXM boards: 800, 801, 128, 220.1 (lot MXM, 2026-12-15)
+
+Ported from nesgoemu (Apache-2.0, `retroenv/nesgoemu` `20300f0c`), whose author worked from the
+demos and the FPGA configurations of the N8 Pro releases. The developers say MXM-1 is still alpha
+and that the MesenMXM and N8 builds differ, so each lead names the build it was checked on.
+
+- **MX1 `$5010`/`$5020` modes**: stored, ignored. PRG stays five 8 KiB windows, CHR sixteen
+  512-byte windows (nesgoemu's choice; no demo was seen to rely on another size).
+- **MX2 `$5032` IRQ offset**: stored, unused by the comparator.
+- **MX3 `$50C2` copy destination**: stored; copies always go to WorkRAM.
+- **MX4 `$5000-$5005` and the `$5006` stream**: nesgoemu's fixed readback (`9F 00 17 14 17 14`,
+  `8C 00...` on 801) and a sparse snapshot stream, `$FF` elsewhere. Purpose unknown.
+- **MX5 the fetch detector**: 42 nametable reads a line, the first 33 the background's, three
+  identical reads ending a line, the NMI vector read ending the frame. This core's PPU puts a
+  nametable address on both sprite-slot garbage fetches (the 2C02 netlist's); nesgoemu reads the
+  second as an attribute "so the phase gate keeps the timing that the demo expects", and the port
+  rewrites it the same way (the second of two nametable reads in a row while name reads 32 to 39
+  are counted). Whether the FPGA counts by /RD, ALE or address is unknown.
+- **MX6 the 3D capture** does not see the substituted backgrounds (no `substitutes_background_tiles`).
+- **MX7 nametables** are four-screen console VRAM where no window is set (both headers say so).
+- **MX8 `$2005` capture**: the bus hands the register number, so writes to the mirrors count;
+  nesgoemu ignores them.
+- **MX9 expansion audio**: not emulated. `$5120/$5122/$5124` are written once, then `$5121` x1024,
+  `$5123` x4096 and `$5125` x4096 at boot (one routine, bank 508, in all three 800/801 builds):
+  an address and an upload per port. The itch.io comment speaks of a YM2610-like synthesis in the
+  FPGA. Lead: decode the uploads; the Hover Boots `mxm.rbf` is the reference.
+- **MX10 the N8 build's world transfer** (not in nesgoemu): `$5097` on, `$5098-$509B` = `00 00 40
+  40`, then per 4 KiB block `$5095 = 1`, an `F_FRD`, a wait for `$5096 == 0` and `$5098 == 0`
+  (error). Implemented as: an armed `F_FRD` goes to the board, not the CPU FIFO; the blocks land
+  in CHR memory at `$509A << 16 | $5099 << 8 | $5098` (`$40_0000`, above the 4 MiB CHR-ROM), one
+  after another; `$5096` and `$5098` read 0 (instant, no error). The destination is deduced, and
+  confirmed only by the bedroom drawing as in the MesenMXM build; `$509B` is not understood.
+- **MX11 128's PCM**: an IRQ every 1131 ticks of the N8's 50 MHz clock, 300 wide (nesgoemu's
+  simulation of `BAD_APPLE.RBF`); the game copies `$50B9` to `$4011`. Not checked by ear yet.
+- **MX12 128's background gate**: nesgoemu latches the tile only on the background fetch dots;
+  here every nametable read moves the latch (the garbage ones are followed by a real one before
+  any pattern read), and CPU `$2007` reads of the attribute table get the descriptor palette.
+- **220.1** counts 170 PPU reads a line; the CRT blend of the two palette phases is the display's
+  (the board alternates them; this core shows one per frame).
