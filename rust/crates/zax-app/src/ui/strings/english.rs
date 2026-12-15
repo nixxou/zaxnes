@@ -1177,7 +1177,8 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
         "The Blur Busters CRT beam simulator (Mark Rejhon and Timothy Lottes) after the shader in \
          use: on a display at 120 Hz or more, each frame is drawn over several refreshes as the \
          rolling beam of a tube, which cuts the motion blur of a flat screen. It needs vsync on, \
-         no variable refresh, and is best at 240 Hz or more with the display's own strobing off; \
+         no variable refresh and a display at a whole multiple of the game's rate (120, 180 or \
+         240 Hz; at 144 Hz it does nothing), and is best at 240 Hz or more with the display's own strobing off; \
          the picture is darker, as each line is lit only part of the time. Below twice the game's \
          rate it does nothing. Default: off.",
     ),

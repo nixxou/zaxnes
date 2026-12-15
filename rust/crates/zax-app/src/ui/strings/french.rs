@@ -1128,8 +1128,9 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
         "Le simulateur de faisceau CRT de Blur Busters (Mark Rejhon et Timothy Lottes) après le \
          shader choisi : sur un écran à 120 Hz ou plus, chaque image est dessinée sur plusieurs \
          rafraîchissements comme le balayage d'un tube, ce qui réduit le flou de mouvement d'un \
-         écran plat. Il faut la synchronisation verticale, pas de rafraîchissement variable, et \
-         c'est meilleur à 240 Hz ou plus avec le stroboscope de l'écran coupé ; l'image est plus \
+         écran plat. Il faut la synchronisation verticale, pas de rafraîchissement variable et un \
+         écran à un multiple entier de la cadence du jeu (120, 180 ou 240 Hz ; à 144 Hz il ne \
+         fait rien), et c'est meilleur à 240 Hz ou plus avec le stroboscope de l'écran coupé ; l'image est plus \
          sombre, chaque ligne n'étant allumée qu'une partie du temps. En dessous de deux fois la \
          cadence du jeu, il ne fait rien. Par défaut : désactivé.",
     ),
