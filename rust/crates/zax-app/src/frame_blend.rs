@@ -5,7 +5,7 @@
 //! alternate frames, colours the NES has not got made by the eye from the two. A CRT lights each
 //! spot for a flash a thousand times brighter than an LCD holds it, and the eye fuses the
 //! alternation; a panel shows each whole frame at a low level and the alternation is seen as a
-//! flicker. MesenMXM ships its frame blender on (the average of the last two frames) for that.
+//! flicker. `MesenMXM` ships its frame blender on (the average of the last two frames) for that.
 //!
 //! The three choices:
 //!
@@ -220,7 +220,13 @@ mod tests {
         let mut rgb = Vec::new();
         // A still picture: never mixed.
         for _ in 0..10 {
-            blend.apply(Mode::Auto, true, true, (&frame(256, 0x21, 0x21, 0), &[]), &mut rgb);
+            blend.apply(
+                Mode::Auto,
+                true,
+                true,
+                (&frame(256, 0x21, 0x21, 0), &[]),
+                &mut rgb,
+            );
             assert!(rgb.is_empty() && !blend.blending());
         }
         // Two colours alternating on 64 pixels: mixed from the fifth frame (three before to
@@ -230,7 +236,13 @@ mod tests {
             let b = if turn % 2 == 0 { 0x16 } else { 0x2A };
             // The application clears its colours every frame (the composite decoder's step).
             rgb.clear();
-            blend.apply(Mode::Auto, true, true, (&frame(256, 0x21, b, 64), &[]), &mut rgb);
+            blend.apply(
+                Mode::Auto,
+                true,
+                true,
+                (&frame(256, 0x21, b, 64), &[]),
+                &mut rgb,
+            );
             if blend.blending() && started.is_none() {
                 started = Some(turn);
             }
@@ -238,14 +250,27 @@ mod tests {
         assert_eq!(started, Some(4));
         let (one, two) = (nes_color(0x16), nes_color(0x2A));
         let mixed = |a: u8, b: u8| u8::try_from((u16::from(a) + u16::from(b)).div_ceil(2)).unwrap();
-        assert_eq!(&rgb[..3], &[mixed(one.r, two.r), mixed(one.g, two.g), mixed(one.b, two.b)]);
+        assert_eq!(
+            &rgb[..3],
+            &[
+                mixed(one.r, two.r),
+                mixed(one.g, two.g),
+                mixed(one.b, two.b)
+            ]
+        );
         // The still part keeps its colour.
         let still = nes_color(0x21);
         assert_eq!(&rgb[255 * 3..], &[still.r, still.g, still.b]);
         // The alternation stops: the blend holds half a second, then stops.
         for _ in 0..HOLD_FRAMES + 2 {
             rgb.clear();
-            blend.apply(Mode::Auto, true, true, (&frame(256, 0x21, 0x21, 0), &[]), &mut rgb);
+            blend.apply(
+                Mode::Auto,
+                true,
+                true,
+                (&frame(256, 0x21, 0x21, 0), &[]),
+                &mut rgb,
+            );
         }
         assert!(!blend.blending());
     }
@@ -254,11 +279,29 @@ mod tests {
     fn a_frame_drawn_twice_is_mixed_with_the_same_one_before() {
         let mut blend = FrameBlend::default();
         let mut rgb = Vec::new();
-        blend.apply(Mode::Always, false, true, (&frame(4, 0x30, 0x30, 0), &[]), &mut rgb);
-        blend.apply(Mode::Always, false, true, (&frame(4, 0x0F, 0x0F, 0), &[]), &mut rgb);
+        blend.apply(
+            Mode::Always,
+            false,
+            true,
+            (&frame(4, 0x30, 0x30, 0), &[]),
+            &mut rgb,
+        );
+        blend.apply(
+            Mode::Always,
+            false,
+            true,
+            (&frame(4, 0x0F, 0x0F, 0), &[]),
+            &mut rgb,
+        );
         let first = rgb.clone();
         rgb.clear();
-        blend.apply(Mode::Always, false, false, (&frame(4, 0x0F, 0x0F, 0), &[]), &mut rgb);
+        blend.apply(
+            Mode::Always,
+            false,
+            false,
+            (&frame(4, 0x0F, 0x0F, 0), &[]),
+            &mut rgb,
+        );
         assert_eq!(rgb, first);
     }
 
