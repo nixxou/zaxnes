@@ -45,3 +45,24 @@ spaces, control characters are refused; the final path is checked against the ca
   read) + 4-byte length 0x64, polls `$40F1` with a 0x8000 timeout, then its error screen.
   Reads `EDN8/sysdata/registry.bin` (path string at PRG `$3FD3B0`).
 - Former Dawn v4.8 (Mesen build, header 800): its path length counts the terminating zero (FatFs reads a C string, fixed). The file API then answers (registry opens, status 00 A5), but the game stores the reply at $8000/$8001 and reads it back: it expects RAM there after writing $5011=, $5012, $5013. NintendulatorNRS's 800 has its registers at $4020-, so this build's 800 is a later MXM than the one NRS describes (the developers keep MXM-0 in a private Mesen fork, nesdev t=23679). Blocked on the mapper, not on the cart.
+
+## The archive as the card (lot EVERDRIVE-ARCHIVE, 2026-12-15)
+
+A game loaded from a `.zip` or `.7z` sees the archive's folder holding it as the SD card,
+read-only, under the player's card (`systems/everdrive/sd`, or memory on a host without that
+folder), which takes every write: a file of the archive the game writes to is copied up first,
+so the archive is never changed. `ArchiveCard` in `everdrive/archive_card.rs`, fed by
+`rom_file::everdrive_source`. A file is decompressed when the game first opens it and kept (128
+MiB at most, oldest dropped first); nothing is read while the cart is not used, so a game that
+never talks to the EverDrive behaves exactly as before. The archive's names go through the same
+jail as the game's paths (an entry `../x` is not on the card); 64 MiB a file, 8192 files and the
+card quota at most; a file that inflates to another size than its directory says is refused. The
+archive's own files and folders cannot be deleted or renamed (`FR_DENIED`).
+
+Checked: Former Dawn N8 Pro on an archive card of its release's files against the same folder as
+a host card, 1500 frames, pixel-identical (scratch test). Unit tests: the jail, lazy reading,
+copy-up, the inflate check, a real zip through `everdrive_source`.
+
+On the web the release zip opens through the page's Open ROM. `?play=` with the studio's own
+address cannot work: its server sends no `Access-Control-Allow-Origin`, so the browser refuses
+the download, and the licence (all rights reserved) gives no right to host a copy.

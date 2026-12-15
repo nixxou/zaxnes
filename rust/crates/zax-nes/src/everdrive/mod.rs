@@ -16,6 +16,7 @@
 //! answers at once; the real one's timings, its error codes on edge cases and the format of
 //! `registry.bin` beyond its first string are not published (`FIDELITY-LEADS.md`).
 
+pub mod archive_card;
 pub mod sd;
 mod state;
 

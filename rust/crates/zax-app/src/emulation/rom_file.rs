@@ -396,6 +396,27 @@ impl<R: Read + Seek> Archive<R> {
         }
     }
 
+    /// The files (not the folders) with the size the archive's directory gives each, in its
+    /// order, without decompressing anything.
+    fn sizes(&mut self) -> Vec<(String, u64)> {
+        match self {
+            Self::Zip(archive) => (0..archive.len())
+                .filter_map(|index| {
+                    let file = archive.by_index_raw(index).ok()?;
+                    let name = file.name().to_owned();
+                    (!name.ends_with('/')).then(|| (name, file.size()))
+                })
+                .collect(),
+            Self::SevenZip(reader) => reader
+                .archive()
+                .files
+                .iter()
+                .filter(|entry| !entry.is_directory && entry.has_stream)
+                .map(|entry| (entry.name.clone(), entry.size))
+                .collect(),
+        }
+    }
+
     /// The files with a game's extension and the CRC-32 the archive keeps for each (none when
     /// it keeps none), without decompressing anything.
     fn games_with_crc(&mut self) -> Vec<(String, Option<u32>)> {
@@ -469,6 +490,53 @@ impl<R: Read + Seek> Archive<R> {
         }
         Ok(found)
     }
+}
+
+/// Lot EVERDRIVE-ARCHIVE: the archive a game came in, as the files of the `EverDrive`'s card. The
+/// archive is opened again for each file the game opens (once: the card keeps what it read), so
+/// nothing is held open while the game runs.
+pub struct ArchiveFiles {
+    path: PathBuf,
+    files: Vec<(String, u64)>,
+}
+
+impl zax_nes::everdrive::archive_card::ArchiveSource for ArchiveFiles {
+    fn files(&self) -> Vec<(String, u64)> {
+        self.files.clone()
+    }
+
+    fn load(&mut self, name: &str) -> Option<Vec<u8>> {
+        let mut archive = open_archive(&self.path).ok()??;
+        archive.read(&[name]).ok()?.into_iter().next().map(|(_, bytes)| bytes)
+    }
+}
+
+/// Lot EVERDRIVE-ARCHIVE: when the game at `path` comes out of an archive, that archive's files,
+/// the folder of the archive holding the game (`""` at its root) and the game's own file name:
+/// what the `EverDrive` shows as its card. `None` for a game that is not in an archive.
+#[must_use]
+pub fn everdrive_source(path: &Path) -> Option<(ArchiveFiles, String, String)> {
+    let (archive, wanted) = match archive_member(path) {
+        Some((archive, entry)) => (archive, Some(entry)),
+        None if is_archive(path) => (path.to_path_buf(), None),
+        None => return None,
+    };
+    let files = open_archive(&archive).ok()??.sizes();
+    let game = match wanted {
+        Some(entry) => files.iter().find(|(name, _)| *name == entry)?.0.clone(),
+        None => files
+            .iter()
+            .find(|(name, _)| GAME_EXTENSIONS.contains(&extension_of(name).as_str()))?
+            .0
+            .clone(),
+    };
+    let plain = game.replace('\\', "/");
+    let (folder, name) = plain
+        .rsplit_once('/')
+        .map_or((String::new(), plain.clone()), |(folder, name)| {
+            (folder.to_owned(), name.to_owned())
+        });
+    Some((ArchiveFiles { path: archive, files }, folder, name))
 }
 
 /// `name` without its extension.
@@ -728,6 +796,36 @@ mod tests {
             writer.write_all(bytes).expect("bytes");
         }
         writer.finish().expect("finish");
+    }
+
+    /// Lot EVERDRIVE-ARCHIVE: the folder of the archive holding the game is the card, read on
+    /// demand, and the game is named by its own file there.
+    #[test]
+    fn an_archive_s_files_are_the_everdrive_s_card() {
+        use zax_nes::everdrive::archive_card::ArchiveCard;
+        use zax_nes::everdrive::sd::{MemoryCard, SdBackend, SdPath};
+        let path = temp("Former Dawn N8.zip");
+        zip_of(
+            &path,
+            &[
+                ("x/readme.txt", b"outside"),
+                ("x/demo/former_dawn.nes", b"NES\x1arom"),
+                ("x/demo/worlds/map.chr", b"0123456789"),
+            ],
+        );
+        let (files, folder, game) = everdrive_source(&path).expect("an archive");
+        assert_eq!((folder.as_str(), game.as_str()), ("x/demo", "former_dawn.nes"));
+        let mut card = ArchiveCard::new(Box::new(files), &folder, Box::new(MemoryCard::new(1 << 20)));
+        let mut buf = [0; 3];
+        let map = SdPath::parse(b"/worlds/map.chr").expect("path");
+        assert_eq!(card.read(&map, 7, &mut buf), Ok(3));
+        assert_eq!(&buf, b"789");
+        assert_eq!(card.stat(&SdPath::parse(b"readme.txt").expect("path")), Ok(None));
+        // One game of an archive read as a folder names the same card.
+        let member = member_path(&path, "x/demo/former_dawn.nes");
+        assert_eq!(everdrive_source(&member).map(|(_, folder, _)| folder), Some(folder));
+        assert!(everdrive_source(&temp("bare.nes")).is_none());
+        let _ = fs::remove_file(&path);
     }
 
     /// Lot HD-PACK: an archive's HD packs go with its games by the rules of its other extra

@@ -1095,8 +1095,24 @@ impl EngineHandle {
     /// `emu.everdrive` (lot EVERDRIVE): the EverDrive N8 Pro on `sd`, after the load; the game's
     /// ROM is at `/<rom_name>` on the card. Zaxnes only. A card that cannot be opened leaves the
     /// cartridge without one.
-    pub fn set_everdrive(&mut self, mode: u8, sd: Option<&std::path::Path>, rom_name: &str) {
-        use zax_nes::everdrive::sd::{HostCard, DEFAULT_QUOTA};
+    ///
+    /// Lot EVERDRIVE-ARCHIVE: a game from an archive also sees `archive` (its files and the
+    /// folder holding the game) as the card, read-only, under `sd`, which takes the writes; the
+    /// ROM is then the game's own file of the archive. Without a folder `sd` (a host without one)
+    /// the writes go to memory.
+    pub fn set_everdrive(
+        &mut self,
+        mode: u8,
+        sd: Option<&std::path::Path>,
+        rom_name: &str,
+        archive: Option<(
+            Box<dyn zax_nes::everdrive::archive_card::ArchiveSource>,
+            String,
+            String,
+        )>,
+    ) {
+        use zax_nes::everdrive::archive_card::ArchiveCard;
+        use zax_nes::everdrive::sd::{HostCard, MemoryCard, SdBackend, DEFAULT_QUOTA};
         use zax_nes::everdrive::EverDriveMode;
         let mode = match mode {
             0 => return,
@@ -1106,17 +1122,26 @@ impl EngineHandle {
         let Some(core) = self.zaxnes_mut() else {
             return;
         };
-        let Some(card) = sd.and_then(|sd| HostCard::open(sd, DEFAULT_QUOTA).ok()) else {
-            return;
+        let host = sd.and_then(|sd| HostCard::open(sd, DEFAULT_QUOTA).ok());
+        let (card, rom_name): (Box<dyn SdBackend>, String) = match (archive, host) {
+            (Some((source, folder, game)), host) => {
+                let upper: Box<dyn SdBackend> = match host {
+                    Some(host) => Box::new(host),
+                    None => Box::new(MemoryCard::new(DEFAULT_QUOTA)),
+                };
+                (Box::new(ArchiveCard::new(source, &folder, upper)), game)
+            }
+            (None, Some(host)) => (Box::new(host), rom_name.to_owned()),
+            (None, None) => return,
         };
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |since| since.as_secs());
-        let name = std::path::Path::new(rom_name).file_name().map_or_else(
-            || rom_name.to_owned(),
+        let name = std::path::Path::new(&rom_name).file_name().map_or_else(
+            || rom_name.clone(),
             |name| name.to_string_lossy().into_owned(),
         );
-        core.set_everdrive(mode, Box::new(card), &format!("/{name}"), now);
+        core.set_everdrive(mode, card, &format!("/{name}"), now);
     }
 
     /// `emu.rainbow_network`: mapper 682's ESP may use the host's network; Zaxnes only.

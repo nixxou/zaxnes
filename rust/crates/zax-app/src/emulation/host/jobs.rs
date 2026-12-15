@@ -45,11 +45,26 @@ pub const LOADING_TIMEOUT_SECONDS: f64 = 10.0;
 /// (AMD-035, AMD-036).
 pub const LOADING_TIMED_OUT_MESSAGE: &str = "Loading timed out.";
 
+/// Lot EVERDRIVE-ARCHIVE: the archive the game at `rom_path` came in, as the `EverDrive`'s card.
+fn everdrive_archive(
+    rom_path: &str,
+) -> Option<(
+    Box<dyn zax_nes::everdrive::archive_card::ArchiveSource>,
+    String,
+    String,
+)> {
+    let (files, folder, game) = rom_file::everdrive_source(Path::new(rom_path))?;
+    Some((Box::new(files), folder, game))
+}
+
 /// A load in progress.
 pub(super) struct LoadJob {
     kind: LoadKind,
     game: Option<ResolvedGame>,
     rom: Option<RomData>,
+    /// The file the ROM was read from (lot EVERDRIVE-ARCHIVE: an archive's files become the
+    /// `EverDrive`'s card).
+    rom_path: String,
     slot_id: String,
     state: Option<SaveStateContent>,
     algorithm: RenderAlgorithm,
@@ -70,6 +85,7 @@ impl LoadJob {
             kind,
             game: None,
             rom: None,
+            rom_path: String::new(),
             slot_id: String::new(),
             state: None,
             algorithm: RenderAlgorithm::Greedy,
@@ -233,6 +249,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         let mut job = LoadJob::new(LoadKind::Launch);
         job.game = Some(game);
         job.rom = Some(rom);
+        job.rom_path = rom_path;
         self.begin_job(job);
     }
 
@@ -849,12 +866,16 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                     return Step::Failed(INVALID_ROM_MESSAGE.to_owned());
                 }
                 // Lot EVERDRIVE: the N8 Pro's SD card, attached once the cartridge exists.
-                let everdrive = self.settings.get(SettingId::EmuEverDrive).as_int();
+                // Lot EVERDRIVE-ARCHIVE: a game of an archive also sees the archive on the card.
+                let everdrive = u8::try_from(self.settings.get(SettingId::EmuEverDrive).as_int())
+                    .unwrap_or(1);
+                let archive = (everdrive != 0).then(|| everdrive_archive(&job.rom_path)).flatten();
                 if let Some(session) = self.session.as_mut() {
                     session.core_mut().set_everdrive(
-                        u8::try_from(everdrive).unwrap_or(1),
+                        everdrive,
                         crate::systems::everdrive_sd().as_deref(),
                         &rom.name,
+                        archive,
                     );
                 }
                 self.publish_cartridge_switches();
