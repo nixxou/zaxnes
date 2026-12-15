@@ -322,10 +322,10 @@ fn the_options_change_the_settings_of_the_host() {
     }
     tap(&mut harness, &mut handheld, PadButton::A);
     // A build without Vulkan has neither the rendering's row nor the shaders' page.
-    let rows = if cfg!(feature = "wgpu") { 8 } else { 6 };
+    let rows = if cfg!(feature = "wgpu") { 10 } else { 8 };
     for _ in 0..rows {
-        // its own advanced mode, the rendering, the scaling, the fill, the scanlines, the
-        // shaders, the pixel aspect, the HD pack, then the overscan
+        // its own advanced mode, the rendering, the scaling, the fill, the scanlines, the frame
+        // blend and the beam simulator (lot FRAME-BLEND), the shaders, the pixel aspect, the HD pack, then the overscan
         tap(&mut harness, &mut handheld, PadButton::Down);
     }
     // The overscan's own screen: the NTSC preset first (lot SCALING), then the NTSC top.

@@ -547,8 +547,9 @@ fn ro_3_every_console_setting_is_a_row_the_console_can_step() {
     // owner's request of 2026-11-19 `camera.frame_picture`, and of 2026-11-20
     // `emu.smooth_scroll_3d`. Lot SBS adds its three rows, lot HD-PACK `video.hd_pack_2d`,
     // lot BEZELS `video.bezel` and `video.bezel_rim`, lot SCALING `video.pixel_aspect` and the scaling's two, the bezel in 3D `video.bezel_3d` and the scanlines. Lot ROB adds the ten rows of the
-    // robot's room. Lot NES20DB 10a adds `emu.nes20_header`, lot EVERDRIVE `emu.everdrive`.
-    assert_eq!(131, advanced::ROW_SETTINGS.len());
+    // robot's room. Lot NES20DB 10a adds `emu.nes20_header`, lot EVERDRIVE `emu.everdrive`,
+    // lot FRAME-BLEND `video.frame_blend` and `video.crt_beam`.
+    assert_eq!(133, advanced::ROW_SETTINGS.len());
     assert!(advanced::ROW_SETTINGS.contains(&SettingId::EmuEngine));
     assert!(advanced::ROW_SETTINGS.contains(&SettingId::AudioClassicOutput));
     assert!(advanced::ROW_SETTINGS.contains(&SettingId::EmuSmoothScrollAhead));

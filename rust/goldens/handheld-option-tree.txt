@@ -44,6 +44,8 @@ options
       video.scaling
       video.scaling_fill_height
       video.scanlines
+      video.frame_blend
+      video.crt_beam
     [menu.video.render_shader]
       page.shaders
       video.shader_resolution
@@ -167,6 +169,7 @@ options
     emu.smooth_scroll_ahead
     emu.smooth_scroll_3d
     emu.rainbow_network
+    emu.everdrive
     emu.exact_rate
     emu.realtime_input
     emu.late_present

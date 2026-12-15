@@ -921,6 +921,8 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
         "Integer scaling: cut rows to fill the height",
     ),
     ("setting.video.scanlines", "Scanlines"),
+    ("setting.video.frame_blend", "Frame blend"),
+    ("setting.video.crt_beam", "CRT beam simulator"),
     ("setting.emu.builtin_patches", "Built-in ROM patches (at the next ROM load)"),
     ("setting.audio.volume", "Master volume"),
     ("setting.audio.bg_music", "Menu music"),
@@ -1159,6 +1161,25 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
          a little brighter, both less on a bright colour. Best with 3 screen rows or more per \
          console row, an integer scaling at best. Not in 3D. Can be set for one game. Default: \
          off.",
+    ),
+    (
+        "detail.video.frame_blend",
+        "Some games alternate two pictures every frame to make colours the NES has not got: on a \
+         CRT the eye fuses them, on a flat screen they flicker (Something Nerdy's Former Dawn). \
+         This mixes the frame shown with the one before, as the eye did. Auto mixes only on the \
+         boards whose games do it, and only while the alternation is seen: every other game is \
+         left exactly as it is. Always mixes every game's two last frames, as Mesen's frame \
+         blender (the sprites a game shows every other frame are mixed too). 2D picture only; a \
+         Famicom 3D System game is never mixed. Default: Auto.",
+    ),
+    (
+        "detail.video.crt_beam",
+        "The Blur Busters CRT beam simulator (Mark Rejhon and Timothy Lottes) after the shader in \
+         use: on a display at 120 Hz or more, each frame is drawn over several refreshes as the \
+         rolling beam of a tube, which cuts the motion blur of a flat screen. It needs vsync on, \
+         no variable refresh, and is best at 240 Hz or more with the display's own strobing off; \
+         the picture is darker, as each line is lit only part of the time. Below twice the game's \
+         rate it does nothing. Default: off.",
     ),
     (
         "detail.video.scaling_fill_height",

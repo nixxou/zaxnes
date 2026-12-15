@@ -20,3 +20,5 @@ presets/crt-royale-fast/crt-royale-fast-ntsc-rf-slotmask-nes.slangp
 # Left out ("!" and a file or folder): the licence of MAME's NTSC shader was non-commercial.
 !ntsc/mame-ntsc.slangp
 !ntsc/shaders/mame-ntsc
+# Lot FRAME-BLEND: the Blur Busters CRT beam simulator (MIT), video.crt_beam.
+subframe-bfi/crt-beam-simulator.slangp

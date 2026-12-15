@@ -1989,3 +1989,5 @@ scanlines/shaders/scanline.slang
 sharpen/shaders/fast-sharpen.slang
 sharpen/shaders/rcas.slang
 stock.slang
+subframe-bfi/crt-beam-simulator.slangp
+subframe-bfi/shaders/crt-beam-simulator.slang

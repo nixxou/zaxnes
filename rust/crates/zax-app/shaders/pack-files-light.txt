@@ -157,3 +157,5 @@ presets/crt-plus-signal/fakelottes-ntsc-composite.slangp
 scanlines/scanline.slangp
 scanlines/shaders/scanline.slang
 stock.slang
+subframe-bfi/crt-beam-simulator.slangp
+subframe-bfi/shaders/crt-beam-simulator.slang

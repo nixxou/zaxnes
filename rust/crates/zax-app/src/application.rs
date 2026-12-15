@@ -1494,6 +1494,19 @@ impl Running {
             .session()
             .map(|_| zax_settings::shader_slots::ShaderSlot::of(three_d, wide));
         let resolution = self.shader_resolution();
+        // Lot FRAME-BLEND: `video.crt_beam`, the refreshes of the display a game's frame lasts
+        // (2 at 120 Hz, 4 at 240 Hz), the beam simulator's subframes.
+        let beam = crate::crt_beam::subframes(
+            self.host.settings().get(SettingId::VideoCrtBeam).as_bool(),
+            self.host.display_rate,
+            self.host
+                .session()
+                .map_or(60, crate::game_session::GameSession::nominal_frame_rate),
+        );
+        self.state.beam_subframes = beam;
+        let beam_preset = (beam >= 2).then(|| {
+            crate::shader_pack::resolve(&self.host.paths().root, crate::crt_beam::PRESET)
+        });
         let Some(display) = self.window.wgpu_mut() else {
             self.host.shader_report = ShaderReport {
                 state: ShaderState::NoWgpu,
@@ -1571,7 +1584,18 @@ impl Running {
                 },
             ),
         };
+        // The beam simulator after the preset of the mode, or alone.
+        let request = match beam_preset {
+            Some(beam) => Some(crate::crt_beam::with_beam(
+                request,
+                &beam,
+                head_on.then(|| scene.picture_aspect()),
+                resolution,
+            )),
+            None => request,
+        };
         let shaders = display.shaders_mut();
+        shaders.set_subframes(beam.max(1));
         shaders.request(request.as_ref());
         if let Some(line) =
             shaders.update(usize::try_from(self.host.emulated_frames()).unwrap_or(0))
@@ -1735,7 +1759,9 @@ impl Running {
             self.host.state() == EmulationState::Running,
             emulated,
             self.state.last_render_size == (scene_width, scene_height),
-        ) && !self.state.picture_between;
+        ) && !self.state.picture_between
+            // Lot FRAME-BLEND: the beam simulator draws every refresh, a new frame or not.
+            && self.state.beam_subframes < 2;
         self.update_bezel(shader);
         Ok(ViewPlan {
             view_height,
@@ -3336,6 +3362,8 @@ struct RunState {
     /// Whether its playfield is drawn between two frames (the experimental 120 Hz scrolling):
     /// every display frame is then drawn, a new emulated frame or not.
     picture_between: bool,
+    /// Lot FRAME-BLEND: the beam simulator's subframes in force, below 2 without it.
+    beam_subframes: u32,
     /// The emulated frames of this display frame, and the scrolling debug log
     /// (`ZAXNES_SCROLL_LOG`, a file path): one line per display frame.
     emulated_now: u32,
@@ -3426,6 +3454,7 @@ impl RunState {
             hd_scale: 0,
             composite: zax_nes::composite::RowDecoder::default(),
             picture_between: false,
+            beam_subframes: 0,
             emulated_now: 0,
             edge_frames: [Vec::new(), Vec::new()],
             frame_time: 0.0,

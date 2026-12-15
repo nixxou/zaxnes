@@ -643,6 +643,8 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
         "Échelle entière : couper des lignes pour remplir la hauteur",
     ),
     ("setting.video.scanlines", "Scanlines"),
+    ("setting.video.frame_blend", "Fusion d'images"),
+    ("setting.video.crt_beam", "Simulateur de faisceau CRT"),
     ("setting.video.hd_pack_3d", "Pack HD en 3D"),
     ("setting.emu.builtin_patches", "Patchs de ROM intégrés (au prochain chargement)"),
     ("setting.emu.tv_mode", "Région vidéo"),
@@ -1108,6 +1110,28 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
          console assombrie et la moitié haute un peu éclaircie, moins sur une couleur claire. \
          Meilleures avec au moins 3 lignes d'écran par ligne de la console, au mieux en \
          échelle entière. Pas en 3D. Réglable pour un seul jeu. Par défaut : désactivées.",
+    ),
+    (
+        "detail.video.frame_blend",
+        "Certains jeux alternent deux images à chaque trame pour obtenir des couleurs que la NES \
+         n'a pas : sur un téléviseur cathodique l'œil les fond, sur un écran plat elles \
+         scintillent (Former Dawn de Something Nerdy). Cette option mélange l'image affichée avec \
+         la précédente, comme le faisait l'œil. Auto ne mélange que sur les cartes dont les jeux \
+         le font, et seulement tant que l'alternance est visible : tous les autres jeux restent \
+         exactement comme avant. Toujours mélange les deux dernières images de tous les jeux, \
+         comme le frame blender de Mesen (les sprites qu'un jeu montre une image sur deux sont \
+         mélangés aussi). Image 2D seulement ; un jeu Famicom 3D System n'est jamais mélangé. \
+         Par défaut : Auto.",
+    ),
+    (
+        "detail.video.crt_beam",
+        "Le simulateur de faisceau CRT de Blur Busters (Mark Rejhon et Timothy Lottes) après le \
+         shader choisi : sur un écran à 120 Hz ou plus, chaque image est dessinée sur plusieurs \
+         rafraîchissements comme le balayage d'un tube, ce qui réduit le flou de mouvement d'un \
+         écran plat. Il faut la synchronisation verticale, pas de rafraîchissement variable, et \
+         c'est meilleur à 240 Hz ou plus avec le stroboscope de l'écran coupé ; l'image est plus \
+         sombre, chaque ligne n'étant allumée qu'une partie du temps. En dessous de deux fois la \
+         cadence du jeu, il ne fait rien. Par défaut : désactivé.",
     ),
     (
         "detail.video.scaling_fill_height",

@@ -169,6 +169,8 @@ const PAGES: [Page; 10] = [
             s(Simple::Builtin(SettingId::VideoScaling)),
             a(Simple::Builtin(SettingId::VideoScalingFillHeight)),
             s(Simple::Builtin(SettingId::VideoScanlines)),
+            s(Simple::Builtin(SettingId::VideoFrameBlend)),
+            a(Simple::Builtin(SettingId::VideoCrtBeam)),
             s(Heading("menu.video.render_shader")),
             s(Simple::Shaders),
             a(Row(SettingId::VideoShaderResolution)),

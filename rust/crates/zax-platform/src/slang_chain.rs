@@ -194,6 +194,10 @@ pub struct SlangShaders {
     /// The frame count the shaders read (the emulated frames, so that an animated effect keeps
     /// the game's pace at 120 Hz).
     frame: usize,
+    /// Lot FRAME-BLEND: the refreshes a frame lasts (the beam simulator's `TotalSubFrames`), 1
+    /// for none, and the one drawn (`CurrentSubFrame`, from 1).
+    subframes: u32,
+    subframe: u32,
 }
 
 impl SlangShaders {
@@ -210,6 +214,8 @@ impl SlangShaders {
             refused: None,
             dropped: None,
             frame: 0,
+            subframes: 1,
+            subframe: 1,
         }
     }
 
@@ -336,8 +342,22 @@ impl SlangShaders {
     /// Takes a finished compilation, called once a frame before drawing with the emulated
     /// frame count: the line for the log when a preset was compiled or refused.
     pub fn update(&mut self, frame: usize) -> Option<String> {
+        // Lot FRAME-BLEND: the refresh of the frame drawn, counted from its first one. A frame
+        // drawn more often (a pause, a late frame) goes round again: the tube keeps scanning it.
+        self.subframe = if frame == self.frame {
+            self.subframe % self.subframes + 1
+        } else {
+            1
+        };
         self.frame = frame;
         self.dropped.take().or_else(|| self.poll())
+    }
+
+    /// Lot FRAME-BLEND: the refreshes of the display a frame lasts, for the beam simulator
+    /// (`TotalSubFrames`); 1, the default, passes no subframe at all.
+    pub fn set_subframes(&mut self, subframes: u32) {
+        self.subframes = subframes.max(1);
+        self.subframe = self.subframe.min(self.subframes);
     }
 
     /// Lot SBS: the preset asked for, which the second eye's chain asks for too.
@@ -429,6 +449,12 @@ impl SlangShaders {
             size: Size::new(width.max(1), height.max(1)),
         };
         let frame = self.frame;
+        // Lot FRAME-BLEND: the subframes only for the beam simulator; none otherwise, as before.
+        let options = (self.subframes > 1).then(|| librashader::runtime::wgpu::FrameOptions {
+            total_subframes: self.subframes,
+            current_subframe: self.subframe,
+            ..Default::default()
+        });
         let device = &self.device;
         let ((result, commands), error) = validated(device, || {
             let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -436,7 +462,7 @@ impl SlangShaders {
             });
             let result = active
                 .chain
-                .frame(input, &viewport, &mut encoder, frame, None);
+                .frame(input, &viewport, &mut encoder, frame, options.as_ref());
             (result, encoder.finish())
         });
         let problem = match (result, error) {
@@ -594,7 +620,12 @@ pub fn parse_combination(path: &Path) -> Result<librashader::presets::ShaderPres
     let mut combined = parse(parts.next().unwrap_or(path))?;
     for part in parts {
         let next = parse(part)?;
-        if let Some(last) = combined.passes.last_mut() {
+        // Lot FRAME-BLEND: the beam simulator draws at the window's size the picture the preset
+        // before it finished there (a CRT's mask), so that preset keeps its last pass's size.
+        let after_window = part
+            .file_name()
+            .is_some_and(|name| name == "crt-beam-simulator.slangp");
+        if let Some(last) = combined.passes.last_mut().filter(|_| !after_window) {
             let scaling = &mut last.meta.scaling;
             if scaling.valid
                 && (matches!(scaling.x.scale_type, ScaleType::Viewport)
