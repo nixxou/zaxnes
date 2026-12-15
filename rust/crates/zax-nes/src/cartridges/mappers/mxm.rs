@@ -1667,7 +1667,7 @@ impl Mapper for Mxm {
     /// One block of the N8 build's world transfer. **The destination is a guess** (MX10): the
     /// CHR memory at `$509A << 16 | $5099 << 8 | $5098`, the blocks one after another, the part
     /// above the CHR-ROM kept by the board.
-    fn file_stream(&mut self, memory: &mut CartridgeMemory, data: &[u8]) {
+    fn file_stream(&mut self, memory: &mut CartridgeMemory, _position: u64, data: &[u8]) {
         self.transfer_armed = false;
         let [low, middle, high, _] = self.transfer_target;
         let start = *self.transfer_offset.get_or_insert(

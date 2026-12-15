@@ -196,6 +196,8 @@ mod pic16c54;
 mod racermate;
 #[cfg(feature = "board-mxm")]
 mod mxm;
+#[cfg(feature = "board-mxm")]
+mod mxm128;
 #[cfg(feature = "board-682")]
 mod rainbow;
 #[cfg(feature = "board-682")]
@@ -448,6 +450,8 @@ pub use pec9588::Pec9588;
 pub use racermate::Racermate;
 #[cfg(feature = "board-mxm")]
 pub use mxm::Mxm;
+#[cfg(feature = "board-mxm")]
+pub use mxm128::Mxm128;
 #[cfg(feature = "board-682")]
 pub use rainbow::Rainbow;
 #[cfg(feature = "board-158")]
@@ -936,7 +940,7 @@ pub trait Mapper {
     }
 
     /// The bytes of that read (lot MXM).
-    fn file_stream(&mut self, _memory: &mut CartridgeMemory, _data: &[u8]) {}
+    fn file_stream(&mut self, _memory: &mut CartridgeMemory, _position: u64, _data: &[u8]) {}
 
     /// The frame's input word (`NesCore::run_frame`), once at the start of each frame, for a
     /// board with an input device of its own: mapper 188's microphone buttons (lot MAPPERS-N).

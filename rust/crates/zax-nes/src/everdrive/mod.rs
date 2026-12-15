@@ -51,7 +51,7 @@ pub trait CartMemory {
         false
     }
     /// The bytes of a file read the cart's mapper takes.
-    fn file_stream(&mut self, _data: &[u8]) {}
+    fn file_stream(&mut self, _position: u64, _data: &[u8]) {}
 }
 
 /// Size of each FIFO (`SIZE_FIFO`).
@@ -1323,9 +1323,10 @@ impl EverDrive {
             }
             Deferred::FileRead { length } => {
                 if memory.takes_file_stream() {
+                    let position = self.file.as_ref().map_or(0, |file| file.position);
                     let data = self.read_open_file(length);
                     self.note(format!("file read of {length} bytes taken by the mapper"));
-                    memory.file_stream(&data);
+                    memory.file_stream(position, &data);
                 } else {
                     self.push(&[0]);
                     self.job = Some(Job::FileOut {

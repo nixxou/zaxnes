@@ -2585,9 +2585,9 @@ impl crate::everdrive::CartMemory for CartPi<'_> {
         self.0.as_ref().is_some_and(|cartridge| cartridge.takes_file_stream())
     }
 
-    fn file_stream(&mut self, data: &[u8]) {
+    fn file_stream(&mut self, position: u64, data: &[u8]) {
         if let Some(cartridge) = self.0.as_mut() {
-            cartridge.file_stream(data);
+            cartridge.file_stream(position, data);
         }
     }
 

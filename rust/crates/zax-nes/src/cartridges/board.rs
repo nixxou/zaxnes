@@ -731,6 +731,8 @@ impl Mapper for Board {
             Board::IrqBoard(IrqBoard::Rainbow(board)) => board.nametable_write_offset(address),
             #[cfg(feature = "board-mxm")]
             Board::IrqBoard(IrqBoard::Mxm(board)) => board.nametable_write_offset(address),
+            #[cfg(feature = "board-mxm")]
+            Board::IrqBoard(IrqBoard::Mxm128(board)) => board.nametable_write_offset(address),
             _ => None,
         }
     }
@@ -829,18 +831,22 @@ impl Mapper for Board {
     /// The `MXM-1` alone; cold (one call per `EverDrive` file read).
     fn takes_file_stream(&self) -> bool {
         #[cfg(feature = "board-mxm")]
-        if let Board::IrqBoard(IrqBoard::Mxm(board)) = self {
-            return board.takes_file_stream();
+        match self {
+            Board::IrqBoard(IrqBoard::Mxm(board)) => return board.takes_file_stream(),
+            Board::IrqBoard(IrqBoard::Mxm128(board)) => return board.takes_file_stream(),
+            _ => {}
         }
         false
     }
 
-    fn file_stream(&mut self, memory: &mut CartridgeMemory, data: &[u8]) {
+    fn file_stream(&mut self, memory: &mut CartridgeMemory, position: u64, data: &[u8]) {
         #[cfg(feature = "board-mxm")]
-        if let Board::IrqBoard(IrqBoard::Mxm(board)) = self {
-            board.file_stream(memory, data);
+        match self {
+            Board::IrqBoard(IrqBoard::Mxm(board)) => return board.file_stream(memory, position, data),
+            Board::IrqBoard(IrqBoard::Mxm128(board)) => return board.file_stream(memory, position, data),
+            _ => {}
         }
-        let _ = (memory, data);
+        let _ = (memory, position, data);
     }
 
     #[cfg(feature = "board-365")]

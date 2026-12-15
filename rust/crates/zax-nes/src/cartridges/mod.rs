@@ -637,6 +637,8 @@ const fn nametable_pages_vary(mapper: i32) -> bool {
             | 800
             // Lot MXM: mapper 801, the MXM-1, as mapper 800.
             | 801
+            // Lot MXM: mapper 128, the Bad Apple MXM-1 (PCM timer, nametable latch).
+            | 128
             | 468
             // NES20DB step 8: 3872, Rainbow v1.3, the same board.
             | 3872
@@ -695,6 +697,8 @@ const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
             | 800
             // Lot MXM: mapper 801, the MXM-1, as mapper 800.
             | 801
+            // Lot MXM: mapper 128, the Bad Apple MXM-1 (PCM timer, nametable latch).
+            | 128
             | 468
             // NES20DB step 8: the LPC-10 voice boards of 177, 178 and 241 (`NrsSimple`).
             | 177
@@ -1067,6 +1071,7 @@ const fn watches_ppu_reads(mapper: i32) -> bool {
             | 800
             // Lot MXM: the MXM-1 answers every rendering fetch (`Mxm`).
             | 801
+            | 128
             // NES20DB step 8: 371 and 257 keep the last nametable address (or the A13 latch)
             // for their 1 bpp modes; 177 and 241's voice boards their CHR splits.
             | 371
@@ -2381,8 +2386,8 @@ impl Cartridge {
     }
 
     /// See [`Mapper::file_stream`] (lot MXM).
-    pub(crate) fn file_stream(&mut self, data: &[u8]) {
-        self.board.file_stream(&mut self.memory, data);
+    pub(crate) fn file_stream(&mut self, position: u64, data: &[u8]) {
+        self.board.file_stream(&mut self.memory, position, data);
     }
 
     /// Signals a write to PPUCTRL ($2000). MMC5 needs it: the sprite size decides whether

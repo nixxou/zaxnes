@@ -68,6 +68,8 @@ use super::NrsVrc24;
 use super::Racermate;
 #[cfg(feature = "board-mxm")]
 use super::Mxm;
+#[cfg(feature = "board-mxm")]
+use super::Mxm128;
 #[cfg(feature = "board-682")]
 use super::Rainbow;
 #[cfg(feature = "board-116")]
@@ -465,6 +467,9 @@ pub enum IrqBoard {
     /// Mappers 800 and 801, the MXM-1 (lot MXM).
     #[cfg(feature = "board-mxm")]
     Mxm(Box<Mxm>),
+    /// Mapper 128, the MXM-1 build of *Bad Apple* (lot MXM).
+    #[cfg(feature = "board-mxm")]
+    Mxm128(Box<Mxm128>),
     #[cfg(feature = "board-252")]
     Waixing252(Box<Waixing252>),
     #[cfg(feature = "board-253")]
@@ -577,6 +582,8 @@ macro_rules! inner {
             IrqBoard::Rainbow($b) => $body,
             #[cfg(feature = "board-mxm")]
             IrqBoard::Mxm($b) => $body,
+            #[cfg(feature = "board-mxm")]
+            IrqBoard::Mxm128($b) => $body,
             #[cfg(feature = "board-252")]
             IrqBoard::Waixing252($b) => $body,
             #[cfg(feature = "board-253")]
@@ -610,6 +617,8 @@ impl IrqBoard {
             Self::Rainbow(board) => board.read_nametable_from_vram(memory, address, vram),
             #[cfg(feature = "board-mxm")]
             Self::Mxm(board) => board.read_nametable_from_vram(memory, address, vram),
+            #[cfg(feature = "board-mxm")]
+            Self::Mxm128(board) => board.read_nametable_from_vram(memory, address, vram),
             _ => self.read_nametable(memory, address),
         }
     }
