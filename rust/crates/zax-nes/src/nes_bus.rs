@@ -2581,6 +2581,16 @@ impl NesBus {
 struct CartPi<'a>(Option<&'a mut Cartridge>);
 
 impl crate::everdrive::CartMemory for CartPi<'_> {
+    fn takes_file_stream(&mut self) -> bool {
+        self.0.as_ref().is_some_and(|cartridge| cartridge.takes_file_stream())
+    }
+
+    fn file_stream(&mut self, data: &[u8]) {
+        if let Some(cartridge) = self.0.as_mut() {
+            cartridge.file_stream(data);
+        }
+    }
+
     fn pi_read(&mut self, address: u32) -> u8 {
         use crate::everdrive::{ADDR_CHR, ADDR_SRM};
         let Some(cartridge) = self.0.as_mut() else {

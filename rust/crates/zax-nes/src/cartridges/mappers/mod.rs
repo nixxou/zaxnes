@@ -930,6 +930,14 @@ pub trait Mapper {
     /// One CPU cycle elapsed (`memory.cpu_cycle()` already incremented).
     fn on_cpu_cycle(&mut self, _memory: &mut CartridgeMemory) {}
 
+    /// Whether the board takes the EverDrive N8 Pro's next file read itself (lot MXM).
+    fn takes_file_stream(&self) -> bool {
+        false
+    }
+
+    /// The bytes of that read (lot MXM).
+    fn file_stream(&mut self, _memory: &mut CartridgeMemory, _data: &[u8]) {}
+
     /// The frame's input word (`NesCore::run_frame`), once at the start of each frame, for a
     /// board with an input device of its own: mapper 188's microphone buttons (lot MAPPERS-N).
     fn set_input_word(&mut self, _word: u16) {}

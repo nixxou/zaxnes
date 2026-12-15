@@ -20,19 +20,19 @@ Branch `feat/mxm` (worktree `wt-mxm`), started from `feat/everdrive` 289b323d on
 | File | Is | State |
 |---|---|---|
 | m800_6A927AE7 | Former Dawn v3.2 for MesenMXM (index label "v4.8" was wrong) | reaches the game |
-| m800_54EF47AC | Former Dawn v3.2 for the N8 Pro | title, then waits on the world transfer |
-| m800_9EE84603 | another 800 build, unidentified | to check |
+| m800_54EF47AC | Former Dawn v3.2 for the N8 Pro | loads its world from the SD card and plays |
+| m800_9EE84603 | the MesenMXM build with one CHR byte changed | as 6A927AE7 |
 | m801_AE6DD191 | Hover Boots demo | plays (title, flight over the map) |
 | m128_227DDDF2 | Bad Apple (N8 Pro) | 128 not ported yet |
 | HoT_SNS_n8_pro.nes | House of Truth 220.1, nesgoemu's target | 220.1 not ported yet |
-| m220_FE2118E1 | 40 KiB, not any of the three HoT releases | to identify |
+| m220_FE2118E1 | EZNSF "What A Terrible" [b1], an iNES 220 that is not an MXM at all | out of scope |
 
 ## Steps
 
 1. [x] Port 800/801 (`cartridges/mappers/mxm.rs`, feature `board-mxm`, an `IrqBoard` arm beside the
    Rainbow's). Mapper 800 is the MXM-1 when the NES 2.0 header declares >= 256 KiB of WorkRAM and
    four-screen VRAM, the FlameCyclone multicart otherwise.
-2. [ ] The N8 world transfer ("GDS"), below.
+2. [x] The N8 world transfer ("GDS"), below: the EverDrive hands an armed F_FRD to the board.
 3. [ ] Trace the registers each dump uses against nesgoemu's map; list the gaps that matter.
 4. [ ] 128 (Bad Apple, `$5095-$509B` transfers, PCM IRQ) and 220.1.
 5. [ ] Savestates, run-ahead, tests, perf (callgrind, clean builds), FIDELITY-LEADS entries.

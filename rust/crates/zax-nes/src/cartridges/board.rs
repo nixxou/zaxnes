@@ -826,6 +826,23 @@ impl Mapper for Board {
         dispatch!(self, b => b.on_cpu_cycle(memory));
     }
 
+    /// The `MXM-1` alone; cold (one call per `EverDrive` file read).
+    fn takes_file_stream(&self) -> bool {
+        #[cfg(feature = "board-mxm")]
+        if let Board::IrqBoard(IrqBoard::Mxm(board)) = self {
+            return board.takes_file_stream();
+        }
+        false
+    }
+
+    fn file_stream(&mut self, memory: &mut CartridgeMemory, data: &[u8]) {
+        #[cfg(feature = "board-mxm")]
+        if let Board::IrqBoard(IrqBoard::Mxm(board)) = self {
+            board.file_stream(memory, data);
+        }
+        let _ = (memory, data);
+    }
+
     #[cfg(feature = "board-365")]
     fn keyboard_row(&self) -> Option<u8> {
         dispatch!(self, b => b.keyboard_row())

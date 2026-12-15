@@ -2375,6 +2375,16 @@ impl Cartridge {
         K::board_mut(&mut self.board).on_ppu_address_bus(&mut self.memory, address, ppu_clock);
     }
 
+    /// See [`Mapper::takes_file_stream`] (lot MXM).
+    pub(crate) fn takes_file_stream(&self) -> bool {
+        self.board.takes_file_stream()
+    }
+
+    /// See [`Mapper::file_stream`] (lot MXM).
+    pub(crate) fn file_stream(&mut self, data: &[u8]) {
+        self.board.file_stream(&mut self.memory, data);
+    }
+
     /// Signals a write to PPUCTRL ($2000). MMC5 needs it: the sprite size decides whether
     /// its two CHR register sets are used separately (nesdev, "MMC5").
     pub fn on_ppu_control(&mut self, control: u8) {

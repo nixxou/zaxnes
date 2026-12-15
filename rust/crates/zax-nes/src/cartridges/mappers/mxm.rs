@@ -71,6 +71,8 @@ const METATILE_FALLBACK: usize = 0xB_A800;
 const METATILE_ANIMATION: usize = 0xC_0000;
 
 const REMAP_TABLE: usize = 1024;
+/// The most CHR memory the transfers may add above the ROM (the N8 Pro's 8 MiB in all).
+const CHR_EXTENSION_MAX: usize = 0x80_0000;
 
 /// 801's constants (`mapper0801_mxm1.go`).
 const PRG_BANK_MASK_801: u16 = 0x01FF;
@@ -207,6 +209,14 @@ pub struct Mxm {
 
     answer_address: u16,
     answer: Answer,
+
+    /// The N8 build's world transfer (`$5095-$509B`, MX10): on, armed for one block, the
+    /// destination bytes, where the next block lands, and the CHR memory above the ROM.
+    transfer_enabled: bool,
+    transfer_armed: bool,
+    transfer_target: [u8; 4],
+    transfer_offset: Option<usize>,
+    chr_extension: Vec<u8>,
 }
 
 const fn repeat_palette(palette: u8) -> u8 {
@@ -214,7 +224,7 @@ const fn repeat_palette(palette: u8) -> u8 {
 }
 
 const fn nametable_slot(address: u16) -> u8 {
-    ((address / NT_BANK as u16) & 0x03) as u8
+    ((address >> 10) & 0x03) as u8
 }
 
 fn set_bank_byte(bank: &mut u16, high: bool, value: u8) {
@@ -246,9 +256,11 @@ impl Mxm {
         let mxm801 = self.mxm801;
         let extra = std::mem::replace(&mut self.extra_ram, Box::new([0; EXTRA_RAM]));
         let table = std::mem::replace(&mut self.remap_table, Box::new([0; REMAP_TABLE]));
+        let chr_extension = std::mem::take(&mut self.chr_extension);
         *self = Self {
             extra_ram: extra,
             remap_table: table,
+            chr_extension,
             ..Self::blank(mxm801)
         };
         self.remap_table.fill(0);
@@ -359,6 +371,11 @@ impl Mxm {
             extra_ram: Box::new([0; EXTRA_RAM]),
             answer_address: 0,
             answer: Answer::None,
+            transfer_enabled: false,
+            transfer_armed: false,
+            transfer_target: [0; 4],
+            transfer_offset: None,
+            chr_extension: Vec::new(),
         }
     }
 
@@ -373,7 +390,7 @@ impl Mxm {
         match source {
             Source::None => 0,
             Source::Prg => memory.rom().prg_rom().len(),
-            Source::Chr => memory.rom().chr_rom().len(),
+            Source::Chr => memory.rom().chr_rom().len() + self.chr_extension.len(),
             Source::Ram => Self::ram_len(memory),
             Source::RamShort => memory.prg_ram().len(),
         }
@@ -384,7 +401,14 @@ impl Mxm {
         match source {
             Source::None => 0,
             Source::Prg => memory.rom().prg_rom()[offset],
-            Source::Chr => memory.rom().chr_rom()[offset],
+            Source::Chr => {
+                let rom = memory.rom().chr_rom();
+                if offset < rom.len() {
+                    rom[offset]
+                } else {
+                    self.chr_extension[offset - rom.len()]
+                }
+            }
             Source::Ram | Source::RamShort => {
                 let ram = memory.prg_ram();
                 if offset < ram.len() {
@@ -422,7 +446,13 @@ impl Mxm {
     }
 
     /// `writeWrapped` on a RAM window.
-    fn write_wrapped(&mut self, memory: &mut CartridgeMemory, window: Window, offset: usize, v: u8) {
+    fn write_wrapped(
+        &mut self,
+        memory: &mut CartridgeMemory,
+        window: Window,
+        offset: usize,
+        v: u8,
+    ) {
         let len = self.source_len(memory, window.source);
         if len > 0 && matches!(window.source, Source::Ram | Source::RamShort) {
             self.ram_set(memory, offset % len, v);
@@ -514,7 +544,11 @@ impl Mxm {
             return self.cpu_windows[slot];
         }
         Window {
-            source: if self.alt_ram { Source::Ram } else { Source::Prg },
+            source: if self.alt_ram {
+                Source::Ram
+            } else {
+                Source::Prg
+            },
             offset: usize::from(self.alt_bank) * PRG_BANK,
             writable: false,
         }
@@ -562,7 +596,12 @@ impl Mxm {
     fn write_cpu(&mut self, memory: &mut CartridgeMemory, address: u16, value: u8) {
         let window = self.cpu_windows[usize::from(address - 0x6000) / PRG_BANK];
         if window.writable {
-            self.write_wrapped(memory, window, window.offset + usize::from(address) % PRG_BANK, value);
+            self.write_wrapped(
+                memory,
+                window,
+                window.offset + usize::from(address) % PRG_BANK,
+                value,
+            );
         }
     }
 
@@ -640,6 +679,15 @@ impl Mxm {
                 }
                 0x5082 => self.read_inhibit = value,
                 0x5092 => set_bank_byte(&mut self.write_bank, true, value),
+                0x5095 => self.transfer_armed = self.transfer_enabled && value & 0x01 != 0,
+                0x5097 => {
+                    self.transfer_enabled = value & 0x01 != 0;
+                    self.transfer_armed &= self.transfer_enabled;
+                }
+                0x5098..=0x509B => {
+                    self.transfer_target[usize::from(address - 0x5098)] = value;
+                    self.transfer_offset = None;
+                }
                 0x5093 => set_bank_byte(&mut self.write_bank, false, value),
                 _ => {}
             },
@@ -772,7 +820,11 @@ impl Mxm {
             0x5011 | 0x5013 => {
                 let slot = self.chr_select;
                 if slot < 16 {
-                    let value = if address == 0x5011 { value & 0x3F } else { value };
+                    let value = if address == 0x5011 {
+                        value & 0x3F
+                    } else {
+                        value
+                    };
                     self.write_chr_bank(slot, address == 0x5011, value, false);
                 }
             }
@@ -834,9 +886,7 @@ impl Mxm {
                 Some(self.stream_value(cursor))
             }
             0x5007 => Some(self.stream_cursor),
-            0x501C => {
-                Some(self.prg_select | self.prg_flags[usize::from(self.prg_select)])
-            }
+            0x501C => Some(self.prg_select | self.prg_flags[usize::from(self.prg_select)]),
             0x5033 => {
                 if live {
                     self.irq_pending = false;
@@ -845,6 +895,8 @@ impl Mxm {
                 Some(self.irq_phase)
             }
             0x50B0 => Some(self.read_latch),
+            // The transfer is done at once: never busy, no error (MX10).
+            0x5096 | 0x5098 => Some(0),
             0x50E0 => {
                 if live {
                     self.remap_cursor = 0;
@@ -980,11 +1032,10 @@ impl Mxm {
         // core's PPU puts a nametable address there, as the 2C02 does (the netlist's two garbage
         // nametable fetches), so the same rewrite is made here: the second of two nametable reads
         // in a row while the sprite phase's name reads are being counted.
-        if nametable
-            && self.previous_nametable_read
-            && SPRITE_NAME_READS.contains(&self.name_reads)
+        if nametable && self.previous_nametable_read && SPRITE_NAME_READS.contains(&self.name_reads)
         {
-            address = 0x23C0 | (address & 0x0C00) | ((address >> 4) & 0x38) | ((address >> 2) & 0x07);
+            address =
+                0x23C0 | (address & 0x0C00) | ((address >> 4) & 0x38) | ((address >> 2) & 0x07);
             self.previous_nametable_read = false;
         } else {
             self.previous_nametable_read = nametable;
@@ -1017,11 +1068,13 @@ impl Mxm {
         if !self.sprite_second_plane {
             return self.mapped_vram(memory, address);
         }
-        let slot = usize::from(address) / CHR_BANK & 0x0F;
+        let slot = (usize::from(address) / CHR_BANK) & 0x0F;
         Answer::Value(self.read_wrapped(
             memory,
             Self::pattern_source(self.chr_ram[slot]),
-            usize::from(self.chr_banks[slot]) * CHR_BANK + PATTERN_PAGE + (usize::from(address) & (CHR_BANK - 1)),
+            usize::from(self.chr_banks[slot]) * CHR_BANK
+                + PATTERN_PAGE
+                + (usize::from(address) & (CHR_BANK - 1)),
             0,
         ))
     }
@@ -1129,8 +1182,8 @@ impl Mxm {
         if self.mxm801 && self.attribute_mode == ATTR_FINE_Y {
             base += usize::from(self.tile_fine_y) * DESCRIPTOR_BANK;
         }
-        let descriptor =
-            (u16::from(self.descriptor_byte(memory, base)) << 8) | u16::from(self.descriptor_byte(memory, base + 1));
+        let descriptor = (u16::from(self.descriptor_byte(memory, base)) << 8)
+            | u16::from(self.descriptor_byte(memory, base + 1));
         let address = if self.remap_enabled {
             (address & 0xFFF8) | u16::from(self.tile_fine_y)
         } else {
@@ -1420,6 +1473,14 @@ impl Mapper for Mxm {
         }
         writer.write_raw(&self.remap_table[..]);
         writer.write_raw(&self.extra_ram[..]);
+        writer.write_bool(self.transfer_enabled);
+        writer.write_bool(self.transfer_armed);
+        writer.write_raw(&self.transfer_target);
+        writer.write_u64(
+            self.transfer_offset
+                .map_or(u64::MAX, |offset| offset as u64),
+        );
+        writer.write_blob(&self.chr_extension);
     }
 
     #[allow(clippy::too_many_lines)] // The mirror of `save_registers`.
@@ -1530,7 +1591,11 @@ impl Mapper for Mxm {
                 2 => Source::Chr,
                 3 => Source::Ram,
                 4 => Source::RamShort,
-                _ => return Err(InvalidState::corrupt("MXM-1: unknown window or answer kind".to_string())),
+                _ => {
+                    return Err(InvalidState::corrupt(
+                        "MXM-1: unknown window or answer kind".to_string(),
+                    ))
+                }
             };
             window.offset = reader.read_usize()?;
             window.writable = reader.read_bool()?;
@@ -1539,12 +1604,30 @@ impl Mapper for Mxm {
             0 => Answer::None,
             1 => Answer::Value(reader.read_u16()?.to_le_bytes()[0]),
             2 => Answer::Ciram(reader.read_u16()? & 0x0FFF),
-            _ => return Err(InvalidState::corrupt("MXM-1: unknown window or answer kind".to_string())),
+            _ => {
+                return Err(InvalidState::corrupt(
+                    "MXM-1: unknown window or answer kind".to_string(),
+                ))
+            }
         };
         reader.read_into(&mut next.remap_table[..])?;
         reader.read_into(&mut next.extra_ram[..])?;
+        next.transfer_enabled = reader.read_bool()?;
+        next.transfer_armed = reader.read_bool()?;
+        reader.read_into(&mut next.transfer_target)?;
+        let offset = reader.read_u64()?;
+        next.transfer_offset =
+            (offset != u64::MAX).then(|| usize::try_from(offset).unwrap_or(usize::MAX));
+        next.chr_extension = reader.read_blob()?;
+        if next.chr_extension.len() > CHR_EXTENSION_MAX {
+            return Err(InvalidState::corrupt(
+                "MXM-1: CHR extension too large".to_string(),
+            ));
+        }
         if next.prg_select > 3 || next.chr_select > 0x3F || next.tile_table > 3 {
-            return Err(InvalidState::corrupt("MXM-1: register out of range".to_string()));
+            return Err(InvalidState::corrupt(
+                "MXM-1: register out of range".to_string(),
+            ));
         }
         *self = next;
         Ok(())
@@ -1575,6 +1658,34 @@ impl Mapper for Mxm {
 
     fn prg_ram_enabled(&self) -> bool {
         false
+    }
+
+    fn takes_file_stream(&self) -> bool {
+        self.transfer_armed
+    }
+
+    /// One block of the N8 build's world transfer. **The destination is a guess** (MX10): the
+    /// CHR memory at `$509A << 16 | $5099 << 8 | $5098`, the blocks one after another, the part
+    /// above the CHR-ROM kept by the board.
+    fn file_stream(&mut self, memory: &mut CartridgeMemory, data: &[u8]) {
+        self.transfer_armed = false;
+        let [low, middle, high, _] = self.transfer_target;
+        let start = *self.transfer_offset.get_or_insert(
+            (usize::from(high) << 16) | (usize::from(middle) << 8) | usize::from(low),
+        );
+        self.transfer_offset = Some(start + data.len());
+        let rom = memory.rom().chr_rom().len();
+        let Some(first) = start.checked_sub(rom) else {
+            return;
+        };
+        let end = (first + data.len()).min(CHR_EXTENSION_MAX);
+        if end <= first {
+            return;
+        }
+        if self.chr_extension.len() < end {
+            self.chr_extension.resize(end, 0);
+        }
+        self.chr_extension[first..end].copy_from_slice(&data[..end - first]);
     }
 
     fn rom_windows(&self, _memory: &CartridgeMemory) -> [usize; 4] {
@@ -1697,7 +1808,12 @@ impl Mapper for Mxm {
         }
         let window = self.ppu_windows[usize::from(address) / CHR_BANK];
         if window.writable {
-            self.write_wrapped(memory, window, window.offset + usize::from(address) % CHR_BANK, value);
+            self.write_wrapped(
+                memory,
+                window,
+                window.offset + usize::from(address) % CHR_BANK,
+                value,
+            );
         }
     }
 }

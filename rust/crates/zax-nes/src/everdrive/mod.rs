@@ -45,6 +45,13 @@ pub trait CartMemory {
     fn pi_read(&mut self, address: u32) -> u8;
     /// Writes `value` at `address`; `false` when that memory cannot be written here.
     fn pi_write(&mut self, address: u32, value: u8) -> bool;
+    /// Whether the cart's own FPGA mapper takes the next file read off the FIFO (the MXM-1's
+    /// transfers, `$5095-$509B`): the bytes go to it and the CPU sees none.
+    fn takes_file_stream(&mut self) -> bool {
+        false
+    }
+    /// The bytes of a file read the cart's mapper takes.
+    fn file_stream(&mut self, _data: &[u8]) {}
 }
 
 /// Size of each FIFO (`SIZE_FIFO`).
@@ -186,6 +193,8 @@ enum Job {
 /// `$40F0`, then the wait for the pending bit to clear).
 #[derive(Debug, Clone)]
 enum Deferred {
+    /// `CMD_F_FRD`, to the FIFO or to the cart's mapper.
+    FileRead { length: u32 },
     FileToMem {
         address: u32,
         length: u32,
@@ -703,6 +712,12 @@ impl EverDrive {
                 }
                 None => {}
             }
+            if let Some(Deferred::FileRead { length }) = self.deferred {
+                // No halt for a file read: it only waits for the cart's memory, here.
+                self.deferred = None;
+                self.run_deferred(Deferred::FileRead { length }, memory);
+                continue;
+            }
             if let Some(work) = self.deferred.take() {
                 // The halt byte (`ed_halt_exec` writes 0 to `$40F0`) starts the deferred work.
                 if self.inbox.pop_front().is_none() {
@@ -935,18 +950,16 @@ impl EverDrive {
             CMD_F_FRD => {
                 let length = args.u32()?;
                 if self.file.as_ref().is_some_and(|file| file.read) {
-                    self.push(&[0]);
-                    self.job = Some(Job::FileOut {
-                        remaining: u64::from(length),
-                    });
-                } else {
-                    let error = if self.file.is_some() {
-                        Fr::Denied
-                    } else {
-                        Fr::InvalidObject
-                    };
-                    self.push(&[error as u8]);
+                    // Decided once the cart's memory is at hand: the mapper may take it.
+                    self.deferred = Some(Deferred::FileRead { length });
+                    return Some(());
                 }
+                let error = if self.file.is_some() {
+                    Fr::Denied
+                } else {
+                    Fr::InvalidObject
+                };
+                self.push(&[error as u8]);
             }
             CMD_F_FWR => {
                 let length = args.u32()?;
@@ -1308,6 +1321,18 @@ impl EverDrive {
                 let value = crc32_update(crc, &data);
                 self.push(&value.to_le_bytes());
             }
+            Deferred::FileRead { length } => {
+                if memory.takes_file_stream() {
+                    let data = self.read_open_file(length);
+                    self.note(format!("file read of {length} bytes taken by the mapper"));
+                    memory.file_stream(&data);
+                } else {
+                    self.push(&[0]);
+                    self.job = Some(Job::FileOut {
+                        remaining: u64::from(length),
+                    });
+                }
+            }
             Deferred::FileToMem { address, length } => {
                 let result = self.file_to_memory(address, length, memory);
                 self.push_status(result);
@@ -1324,6 +1349,24 @@ impl EverDrive {
                 self.push_status(result);
             }
         }
+    }
+
+    /// `length` bytes of the open file from its position, zeros past its end, the position moved.
+    fn read_open_file(&mut self, length: u32) -> Vec<u8> {
+        let mut buffer = vec![0u8; usize::try_from(length).unwrap_or(0).min(MAX_INBOX)];
+        if let Some(file) = self.file.as_mut() {
+            let got = match &file.virtual_data {
+                Some(data) => {
+                    let start = usize::try_from(file.position).unwrap_or(usize::MAX).min(data.len());
+                    let count = buffer.len().min(data.len() - start);
+                    buffer[..count].copy_from_slice(&data[start..start + count]);
+                    count
+                }
+                None => self.card.read(&file.path, file.position, &mut buffer).unwrap_or(0),
+            };
+            file.position += got as u64;
+        }
+        buffer
     }
 
     fn file_to_memory(

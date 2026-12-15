@@ -150,6 +150,7 @@ impl EverDrive {
             Some(Deferred::MemOut { address, length }) => {
                 triple(&mut writer, 6, *address, *length, 0)
             }
+            Some(Deferred::FileRead { length }) => triple(&mut writer, 8, 0, *length, 0),
             Some(Deferred::MemIn { address, data }) => {
                 writer.write_u8(7);
                 writer.write_u32(*address);
@@ -285,6 +286,7 @@ impl EverDrive {
                     crc: third,
                 },
                 6 => Deferred::MemOut { address, length },
+                8 => Deferred::FileRead { length },
                 _ => return Err(bad()),
             })
         };
