@@ -64,6 +64,9 @@ pub struct FrameBlend {
     /// before, and the colours it builds the picture in.
     palettes: Option<([u8; 32], [u8; 32])>,
     scratch: Vec<u8>,
+    /// The entries of the frame shown and of the one before.
+    entries: Vec<u8>,
+    previous_entries: Vec<u8>,
 }
 
 impl FrameBlend {
@@ -150,15 +153,23 @@ impl FrameBlend {
         if new_frame || self.current.len() != indices.len() * 3 {
             std::mem::swap(&mut self.current, &mut self.previous);
             colours_of(indices, emphasis, rgb, &mut self.current);
+            std::mem::swap(&mut self.entries, &mut self.previous_entries);
+            self.entries.clear();
+            self.entries.extend_from_slice(entries);
         }
         let mut colours = std::mem::take(&mut self.scratch);
         colours.clear();
         colours.extend_from_slice(&self.current);
         let frames = self.previous.len() == self.current.len();
         let with_emphasis = emphasis.len() == indices.len();
+        // A sprite pixel drawn with another entry the frame before at the same place (some
+        // sprites alternate their sub-palette too, the owner's movie) is mixed with that pixel.
+        let previous_entries =
+            (self.previous_entries.len() == entries.len()).then_some(&self.previous_entries[..]);
         for (at, (&index, &entry)) in indices.iter().zip(entries).enumerate() {
-            let by_entry =
-                (0x10..0x20).contains(&entry) && palette[usize::from(entry)] & 0x3F == index & 0x3F;
+            let by_entry = (0x10..0x20).contains(&entry)
+                && palette[usize::from(entry)] & 0x3F == index & 0x3F
+                && previous_entries.is_none_or(|before| before[at] == entry);
             if !by_entry {
                 if frames {
                     let pixel = &mut colours[at * 3..at * 3 + 3];
