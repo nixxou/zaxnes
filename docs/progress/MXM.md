@@ -1,0 +1,59 @@
+# Lot MXM: Something Nerdy Studios' MXM-1 (mappers 800, 801) and relatives
+
+Branch `feat/mxm` (worktree `wt-mxm`), started from `feat/everdrive` 289b323d on 2026-12-15.
+
+## Sources
+
+- nesgoemu (`github.com/retroenv/nesgoemu`, Apache-2.0, commit `20300f0c`), cloned read-only in
+  `ext-tools/nesgoemu`: `pkg/mapper/mapperdb/mxm1` (800, 801, 128) and `mxm0` (220.1). Ported, not
+  copied; the module header says so.
+- Something Nerdy's own releases (owner's go-ahead), in `ext-tools/somethingnerdy-dl/<zip>/x`:
+  Former Dawn v3.2 for MesenMXM and for the N8 Pro, Hover Boots, Bad Apple, House of Truth (N8,
+  N8 Pro, PowerPak). The N8 zips carry the FPGA configurations: `mxm.rbf` (two builds),
+  `BAD_APPLE.RBF`, `220.RBF` (two), and the PowerPak's `MAPDC.MAP`.
+- The developer, on Discord (relayed by the owner): MXM-1 is still alpha; the MesenMXM and N8
+  builds differ (GDS was not working on the N8 when v3.2 shipped, so the Mesen build bakes more
+  into CHR-ROM; silhouette sprites and IRQ-free mid-frame palette swaps exist on the N8 only).
+
+## Dumps
+
+| File | Is | State |
+|---|---|---|
+| m800_6A927AE7 | Former Dawn v3.2 for MesenMXM (index label "v4.8" was wrong) | reaches the game |
+| m800_54EF47AC | Former Dawn v3.2 for the N8 Pro | title, then waits on the world transfer |
+| m800_9EE84603 | another 800 build, unidentified | to check |
+| m801_AE6DD191 | Hover Boots demo | plays (title, flight over the map) |
+| m128_227DDDF2 | Bad Apple (N8 Pro) | 128 not ported yet |
+| HoT_SNS_n8_pro.nes | House of Truth 220.1, nesgoemu's target | 220.1 not ported yet |
+| m220_FE2118E1 | 40 KiB, not any of the three HoT releases | to identify |
+
+## Steps
+
+1. [x] Port 800/801 (`cartridges/mappers/mxm.rs`, feature `board-mxm`, an `IrqBoard` arm beside the
+   Rainbow's). Mapper 800 is the MXM-1 when the NES 2.0 header declares >= 256 KiB of WorkRAM and
+   four-screen VRAM, the FlameCyclone multicart otherwise.
+2. [ ] The N8 world transfer ("GDS"), below.
+3. [ ] Trace the registers each dump uses against nesgoemu's map; list the gaps that matter.
+4. [ ] 128 (Bad Apple, `$5095-$509B` transfers, PCM IRQ) and 220.1.
+5. [ ] Savestates, run-ahead, tests, perf (callgrind, clean builds), FIDELITY-LEADS entries.
+
+## The N8 build's world transfer (from its code, bank `$1FE` at `$C000`)
+
+```
+$5097 = 1                      ; transfer on
+$5098, $5099, $509A, $509B = 00 00 40 40
+loop: $5095 = 1                ; arm one block
+      FIFO: 2B D4 CA 35 00 10 00 00   ; F_FRD, 4 KiB
+      wait until $5096 == 0    ; busy flag
+      $5098 != 0 -> error screen
+$5096 == 0, then $5097 = 0
+```
+
+nesgoemu's 128 has the same shape ($5097 enable, $5095 mode, $5096 status, the read diverted from
+the CPU FIFO into the board's memory). Where the 800's blocks land is open: the world files are
+in the MesenMXM build's 19 MiB CHR-ROM, but not as one contiguous copy (4 KiB blocks of
+`jekus_house_bedroom.chr` match at `$10E000`, `$110000`, `$152000`...). The working guess is the
+N8's upper 4 MiB of CHR memory (`$40_0000`), the `40` of `$509A`/`$509B`.
+
+The N8 build also writes `$5121`, `$5123`, `$5125` thousands of times; nesgoemu has nothing at
+`$51xx` but `$5116` (scanline). Next: what they are.
