@@ -35,7 +35,7 @@ spaces, control characters are refused; the final path is checked against the ca
 3. [x] SD jail + file commands (open/read/write/close/seek/info/dir/mkdir/del/copy/move/crc/avb).
 4. [x] Bus hook (write `$40F0` cold path, read flag), option, savestate.
 5. [ ] Detection passes: dynamic over refroms + benches (log only), static over G:/ever (read only).
-6. [ ] Test ROM with the edio library (cc65 in G:/3DSen/tools/cc65), automated test.
+6. [x] Test ROM with the edio library (cc65 in G:/3DSen/tools/cc65), automated test.
 7. [ ] Former Dawn, 220.1 N8, Hoverboots.
 8. [ ] App option + libretro, docs, perf (callgrind, clean builds).
 

@@ -89,6 +89,56 @@ fn a_state_taken_mid_session_restores_the_cart() {
     assert!(core.everdrive().unwrap().trace().len() > reference);
 }
 
+/// Zaxnes's own test ROM (`data/everdrive/src/edtest.s`): its results at `$0301-$0310`, `$03F0`
+/// = `$A5` once done, `$03F1` the count.
+const EDTEST: &[u8] = include_bytes!("data/everdrive/edtest.nes");
+
+fn run_edtest(card: Box<dyn zax_nes::everdrive::sd::SdBackend>) -> NesCore {
+    let mut core = NesCore::new();
+    assert!(core.load_rom(EDTEST, "edtest.nes").success);
+    core.set_everdrive(EverDriveMode::Auto, card, "/edtest.nes", 1_767_225_600);
+    for _ in 0..120 {
+        core.run_frame(0);
+        if core.read_memory(0x03F0) == 0xA5 {
+            break;
+        }
+    }
+    assert_eq!(core.read_memory(0x03F0), 0xA5, "{:?}", core.everdrive().map(|cart| cart.trace()));
+    core
+}
+
+fn assert_all_pass(core: &NesCore) {
+    let count = core.read_memory(0x03F1);
+    assert_eq!(count, 16);
+    let results: Vec<u8> = (1..=u16::from(count)).map(|n| core.read_memory(0x0300 + n)).collect();
+    assert!(
+        results.iter().all(|&result| result == 1),
+        "test results (1 pass, 2 fail): {results:?}\n{:?}",
+        core.everdrive().map(|cart| cart.trace())
+    );
+}
+
+#[test]
+fn the_test_rom_passes_on_a_memory_card() {
+    let core = run_edtest(Box::new(MemoryCard::new(1 << 20)));
+    assert_all_pass(&core);
+}
+
+#[test]
+fn the_test_rom_passes_on_a_host_folder_and_escapes_nothing() {
+    use zax_nes::everdrive::sd::HostCard;
+    let base = std::env::temp_dir().join(format!("zax-edtest-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let card = HostCard::open(&base.join("deep").join("sd"), 1 << 20).unwrap();
+    let core = run_edtest(Box::new(card));
+    assert_all_pass(&core);
+    // `zaxtest/../../evil.txt` and `C:/evil.txt` were refused: nothing beside the card.
+    assert!(!base.join("deep").join("evil.txt").exists());
+    assert!(!base.join("evil.txt").exists());
+    assert!(base.join("deep").join("sd").join("zaxtest").is_dir());
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 #[test]
 fn off_leaves_the_sample_without_a_cart() {
     let core = run(EverDriveMode::Off, MemoryCard::new(1 << 20), 60);
