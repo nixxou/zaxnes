@@ -475,6 +475,53 @@ fn corrected_header_with(
 ///   / VT32; its code arms the VT32's `$411E` opcode XOR and jams on a VT03.
 const SMART_EXCEPTIONS: [u32; 1] = [0x5C4D_8E5C];
 
+/// A dump no database knows whose NES 2.0 header names a wrong board, proven by running it.
+struct WrongHeader {
+    /// Data CRC-32.
+    crc: u32,
+    /// The mapper and submapper the faulty header carries: the fix applies only to exactly
+    /// this header, a dump re-headered by hand keeps its own choice.
+    wrong: (i32, i32),
+    /// The board the code needs.
+    right: (i32, i32),
+}
+
+/// The G:/ever catalogue's frozen pairs (2026-12-15, `FIDELITY-LEADS.md`): well-formed NES 2.0
+/// headers with a wrong mapper, which every policy but *ROM first* corrects. Sorted by CRC.
+///
+/// * `6A4F_5EE4`, `9641_EDCA` *8-in-1 (YH805)* and `[f1]`, `8334_05EE` *(YH808)*, `CE09_2D68`
+///   *(YH807)*: 219.6, black; nes20db gives the YH806/YH807 [f1] dumps 289, which runs them.
+/// * `9090_72EB` *The Retrecreated Challenge*: 248, crashes to `$FFFF`; its code is UNROM (2).
+/// * `B875_4B6A` *PR8 NES Drum Synth (PAL)*: byte 8 = 1 (an iNES 1.0 PRG-RAM count kept by a
+///   conversion) makes MMC1 into 257; every other PR8 build is mapper 1.
+const WRONG_HEADERS: [WrongHeader; 6] = [
+    WrongHeader { crc: 0x6A4F_5EE4, wrong: (219, 6), right: (289, 0) },
+    WrongHeader { crc: 0x8334_05EE, wrong: (219, 6), right: (289, 0) },
+    WrongHeader { crc: 0x9090_72EB, wrong: (248, 0), right: (2, 0) },
+    WrongHeader { crc: 0x9641_EDCA, wrong: (219, 6), right: (289, 0) },
+    WrongHeader { crc: 0xB875_4B6A, wrong: (257, 0), right: (1, 0) },
+    WrongHeader { crc: 0xCE09_2D68, wrong: (219, 6), right: (289, 0) },
+];
+
+/// The [`WRONG_HEADERS`] fix of `header`, whose data CRC is `crc`, when it carries exactly the
+/// recorded wrong board.
+fn wrong_header_fix(header: &InesHeader, crc: u32) -> Option<Correction> {
+    let at = WRONG_HEADERS.binary_search_by_key(&crc, |row| row.crc).ok()?;
+    let row = &WRONG_HEADERS[at];
+    if (header.mapper, header.submapper) != row.wrong {
+        return None;
+    }
+    let mut fixed = header.clone();
+    (fixed.mapper, fixed.submapper) = row.right;
+    Some(Correction {
+        header: fixed,
+        changes: vec![format!(
+            "wrong NES 2.0 header: mapper {}.{} -> {}.{}",
+            row.wrong.0, row.wrong.1, row.right.0, row.right.1
+        )],
+    })
+}
+
 /// What a NES 2.0 header takes under `policy`: under *Smart* the stale fields of an older
 /// database build, then the proven renumbering; under *Database first* every field the builds
 /// differ on, then the entry of the table as an iNES 1.0 header takes it, its board included,
@@ -488,6 +535,10 @@ fn nes20_correction(
 ) -> Option<Correction> {
     if policy == Nes20Policy::RomFirst {
         return None;
+    }
+    // No database knows these dumps, so nothing below would change them.
+    if let Some(fix) = wrong_header_fix(header, crc) {
+        return Some(fix);
     }
     // Lot 10j: the owner's recorded exceptions (2026-12-12): a dump whose NES 2.0 header the
     // stale rule cannot catch (written from a database build not on disk) but is proven wrong
@@ -710,6 +761,31 @@ fn shift_of(bytes: usize) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A wrong NES 2.0 header is fixed only for its CRC and its exact wrong board, never under
+    /// *ROM first*.
+    #[test]
+    fn a_recorded_wrong_nes_2_0_header_takes_the_right_board() {
+        assert!(WRONG_HEADERS.windows(2).all(|pair| pair[0].crc < pair[1].crc));
+        // PR8 NES Drum Synth (PAL), its own header bytes.
+        let bytes = [
+            b'N', b'E', b'S', 0x1A, 8, 0, 0x12, 0x08, 0x01, 0, 0x90, 0x07, 0, 0, 0, 0,
+        ];
+        let header = InesHeader::try_parse(&bytes).unwrap();
+        assert_eq!(header.mapper, 257);
+        for policy in [Nes20Policy::Smart, Nes20Policy::DatabaseFirst] {
+            let fixed = corrected_header(&header, &bytes, 0xB875_4B6A, policy).unwrap();
+            assert_eq!((fixed.header.mapper, fixed.header.submapper), (1, 0));
+            assert!(fixed.header.has_battery);
+        }
+        assert!(corrected_header(&header, &bytes, 0xB875_4B6A, Nes20Policy::RomFirst).is_none());
+        // Another CRC, or the same dump re-headered by hand, is left alone.
+        assert!(corrected_header(&header, &bytes, 0xB875_4B6B, Nes20Policy::Smart).is_none());
+        let mut by_hand = bytes;
+        by_hand[8] = 0x02;
+        let by_hand = InesHeader::try_parse(&by_hand).unwrap();
+        assert!(corrected_header(&by_hand, &bytes, 0xB875_4B6A, Nes20Policy::Smart).is_none());
+    }
 
     #[test]
     fn the_table_is_sorted() {
