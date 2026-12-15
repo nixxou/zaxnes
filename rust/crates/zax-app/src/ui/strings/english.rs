@@ -525,6 +525,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("setting.emu.oamaddr_bug", "OAMADDR defect (2C02G)"),
     ("setting.emu.oam_decay", "OAM decay"),
     ("setting.emu.rainbow_network", "Rainbow board network"),
+    ("setting.emu.everdrive", "EverDrive N8 Pro"),
     ("setting.emu.vs_dip_1", "VS. System DIP switch 1"),
     ("setting.emu.vs_dip_2", "VS. System DIP switch 2"),
     ("setting.emu.vs_dip_3", "VS. System DIP switch 3"),
@@ -1764,6 +1765,10 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     (
         "detail.emu.vs_dip_8",
         "Switch 8 of the eight DIP switches of a VS. System arcade cabinet. Each game gives them its own meaning: difficulty, lives, coins per credit, sometimes the language or a test mode; the game's manual or the operator's card lists them. Only for VS. System games. Takes effect at the next load, as on a cabinet, which reads them when it is switched on. Default: off.",
+    ),
+    (
+        "detail.emu.everdrive",
+        "Some homebrew games read and write files on the SD card of an EverDrive N8 Pro, the flash cartridge they were made for (Former Dawn loads its worlds this way, Bad Apple its video). Zaxnes plays that card, which is the folder systems/everdrive/sd of your Zaxnes data: put the game's files there as on the real card. A game can reach nothing outside that folder. Auto answers only a game that talks to the cartridge first; Always answers from power on; Off never. Takes effect at the next load. Default: Auto.",
     ),
     (
         "detail.emu.rainbow_network",

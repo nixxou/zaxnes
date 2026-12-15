@@ -400,11 +400,27 @@ pub fn folder_in(root: &Path, id: &str, media: Media) -> PathBuf {
 /// that cannot be created is left out: the program runs without it.
 pub fn create_folders(root: &Path) {
     let _ = SYSTEMS_ROOT.set(root.join(SYSTEMS_FOLDER));
+    let _ = std::fs::create_dir_all(
+        root.join(SYSTEMS_FOLDER)
+            .join(EVERDRIVE_SD[0])
+            .join(EVERDRIVE_SD[1]),
+    );
     for machine in MACHINES {
         for media in machine.media {
             let _ = std::fs::create_dir_all(folder_in(root, machine.id, *media));
         }
     }
+}
+
+/// The EverDrive N8 Pro's SD card (lot EVERDRIVE), `systems/everdrive/sd`.
+pub const EVERDRIVE_SD: [&str; 2] = ["everdrive", "sd"];
+
+/// [`EVERDRIVE_SD`] under the user data root, once that is known.
+#[must_use]
+pub fn everdrive_sd() -> Option<PathBuf> {
+    SYSTEMS_ROOT
+        .get()
+        .map(|systems| systems.join(EVERDRIVE_SD[0]).join(EVERDRIVE_SD[1]))
 }
 
 /// The folder `media` of the machine `id`, once the user data root is known.

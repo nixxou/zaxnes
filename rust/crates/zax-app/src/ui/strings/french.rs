@@ -658,6 +658,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("setting.emu.oamaddr_bug", "Défaut OAMADDR (2C02G)"),
     ("setting.emu.oam_decay", "Effacement de l'OAM"),
     ("setting.emu.rainbow_network", "Réseau de la carte Rainbow"),
+    ("setting.emu.everdrive", "EverDrive N8 Pro"),
     ("setting.emu.vs_dip_1", "DIP switch 1 du VS. System"),
     ("setting.emu.vs_dip_2", "DIP switch 2 du VS. System"),
     ("setting.emu.vs_dip_3", "DIP switch 3 du VS. System"),
@@ -1746,6 +1747,10 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     (
         "detail.emu.vs_dip_8",
         "Interrupteur 8 des huit DIP switches d'une borne d'arcade VS. System. Chaque jeu leur donne son propre sens : difficulté, nombre de vies, pièces par crédit, parfois la langue ou un mode de test ; le manuel du jeu ou la fiche de l'exploitant les liste. Seulement pour les jeux VS. System. Prend effet au prochain chargement, comme sur une borne, qui les lit à l'allumage. Par défaut : désactivé.",
+    ),
+    (
+        "detail.emu.everdrive",
+        "Quelques jeux homebrew lisent et écrivent des fichiers sur la carte SD d'un EverDrive N8 Pro, la cartouche flash pour laquelle ils ont été faits (Former Dawn y charge ses mondes, Bad Apple sa vidéo). Zaxnes joue cette carte : c'est le dossier systems/everdrive/sd de vos données Zaxnes, où mettre les fichiers du jeu comme sur la vraie carte. Un jeu ne peut rien atteindre hors de ce dossier. Auto ne répond qu'à un jeu qui s'adresse d'abord à la cartouche ; Toujours répond dès la mise sous tension ; Désactivé jamais. Prend effet au prochain chargement. Par défaut : Auto.",
     ),
     (
         "detail.emu.rainbow_network",

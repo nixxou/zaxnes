@@ -1119,6 +1119,7 @@ fn emulation(out: &mut Vec<SettingDescriptor>) {
     emulation_cartridge(out);
     cartridge_switches(out);
     emulation_rainbow(out);
+    emulation_everdrive(out);
     emulation_vs(out);
     emulation_power_on_ppu(out);
     out.push(
@@ -1364,6 +1365,27 @@ fn emulation_vs(out: &mut Vec<SettingDescriptor>) {
         )
         .with_domain(Domain::switch())
         .with_label("VS. System DIP switch 8"),
+    );
+}
+
+fn emulation_everdrive(out: &mut Vec<SettingDescriptor>) {
+    // Lot EVERDRIVE: the EverDrive N8 Pro's file API, on its SD card in `systems/everdrive/sd`.
+    // Auto answers from the game's first command only, so no other game sees a change.
+    out.push(
+        SettingDescriptor::new(
+            SettingId::EmuEverDrive,
+            SettingKind::Enum,
+            SettingValue::Enum(1),
+            SettingScope::User,
+            SettingEffect::NextRomLoad,
+            SettingTheme::Emulation,
+        )
+        .with_domain(Domain::choice(vec![
+            opt(0, "Off"),
+            opt(1, "Auto"),
+            opt(2, "Always"),
+        ]))
+        .with_label("EverDrive N8 Pro"),
     );
 }
 

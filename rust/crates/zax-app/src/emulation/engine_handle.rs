@@ -1092,6 +1092,33 @@ impl EngineHandle {
         Some((core.cartridge_switch_definition()?, core.cartridge_switches()?))
     }
 
+    /// `emu.everdrive` (lot EVERDRIVE): the EverDrive N8 Pro on `sd`, after the load; the game's
+    /// ROM is at `/<rom_name>` on the card. Zaxnes only. A card that cannot be opened leaves the
+    /// cartridge without one.
+    pub fn set_everdrive(&mut self, mode: u8, sd: Option<&std::path::Path>, rom_name: &str) {
+        use zax_nes::everdrive::sd::{HostCard, DEFAULT_QUOTA};
+        use zax_nes::everdrive::EverDriveMode;
+        let mode = match mode {
+            0 => return,
+            2 => EverDriveMode::Always,
+            _ => EverDriveMode::Auto,
+        };
+        let Some(core) = self.zaxnes_mut() else {
+            return;
+        };
+        let Some(card) = sd.and_then(|sd| HostCard::open(sd, DEFAULT_QUOTA).ok()) else {
+            return;
+        };
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| since.as_secs());
+        let name = std::path::Path::new(rom_name).file_name().map_or_else(
+            || rom_name.to_owned(),
+            |name| name.to_string_lossy().into_owned(),
+        );
+        core.set_everdrive(mode, Box::new(card), &format!("/{name}"), now);
+    }
+
     /// `emu.rainbow_network`: mapper 682's ESP may use the host's network; Zaxnes only.
     pub fn set_rainbow_network(&mut self, enabled: bool) {
         if let Some(core) = self.zaxnes_mut() {

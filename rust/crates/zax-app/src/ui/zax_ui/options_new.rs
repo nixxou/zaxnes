@@ -284,6 +284,7 @@ const PAGES: [Page; 10] = [
             a(Row(SettingId::EmuSmoothScroll3d)),
             a(Row(SettingId::EmuSmoothScrollView)),
             s(Row(SettingId::EmuRainbowNetwork)),
+            s(Row(SettingId::EmuEverDrive)),
             s(Simple::CartridgeSwitches),
             s(Row(SettingId::EmuExactRate)),
             s(Row(SettingId::EmuRealtimeInput)),

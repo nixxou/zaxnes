@@ -848,6 +848,15 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                 if !result.success {
                     return Step::Failed(INVALID_ROM_MESSAGE.to_owned());
                 }
+                // Lot EVERDRIVE: the N8 Pro's SD card, attached once the cartridge exists.
+                let everdrive = self.settings.get(SettingId::EmuEverDrive).as_int();
+                if let Some(session) = self.session.as_mut() {
+                    session.core_mut().set_everdrive(
+                        u8::try_from(everdrive).unwrap_or(1),
+                        crate::systems::everdrive_sd().as_deref(),
+                        &rom.name,
+                    );
+                }
                 self.publish_cartridge_switches();
                 self.apply_region_on_load(result.region, job.reload_profile, &game);
                 self.attach_battery(true);

@@ -164,6 +164,7 @@ setting_ids! {
     EmuOamaddrBug => "emu.oamaddr_bug",
     EmuOamDecay => "emu.oam_decay",
     EmuRainbowNetwork => "emu.rainbow_network",
+    EmuEverDrive => "emu.everdrive",
     EmuVsDip1 => "emu.vs_dip_1",
     EmuVsDip2 => "emu.vs_dip_2",
     EmuVsDip3 => "emu.vs_dip_3",
