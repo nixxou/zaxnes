@@ -4524,6 +4524,18 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
         host.settings().get(SettingId::VideoFrameBlend).as_int(),
     );
     let palette_mix = blend_mode == crate::frame_blend::Mode::Auto && two_dimensional;
+    // The palette mix runs on this game: an MXM board in Auto.
+    let mixing_board = palette_mix
+        && host
+            .session()
+            .and_then(|session| session.core().zaxnes())
+            .and_then(zax_nes::NesCore::cartridge)
+            .is_some_and(|cartridge| {
+                crate::frame_blend::board_dithers(
+                    cartridge.mapper_number(),
+                    cartridge.rom().header().submapper,
+                )
+            });
     #[allow(clippy::cast_precision_loss)] // 0..=240.
     let rows = if overscan.resize {
         (240 - overscan.top - overscan.bottom).max(1) as f32
@@ -4570,7 +4582,10 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
         .get(SettingId::EmuSmoothScrollAhead)
         .as_bool()
         && host.settings().get(SettingId::EmuRunAhead).as_int() >= 1
-        && host.display_rate > 61.0;
+        && host.display_rate > 61.0
+        // Lot FRAME-BLEND: not with the palette mix, which it would undo (its sprites drawn
+        // apart, unmixed; its widened picture no longer the core's, whose entries are known).
+        && !mixing_board;
     // Owner, 2026-11-28: the bare edge filled from the frame before whenever the smoothing is
     // on, not an option.
     let fill_edge = smooth_ahead;
@@ -4590,14 +4605,7 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
         session.core_mut().set_tracks_playfield_scroll(hd_scroll);
         session.core_mut().set_sprite_limit(sprite_limit);
         if let Some(core) = session.core_mut().zaxnes_mut() {
-            let tags = palette_mix
-                && core.cartridge().is_some_and(|cartridge| {
-                    crate::frame_blend::board_dithers(
-                        cartridge.mapper_number(),
-                        cartridge.rom().header().submapper,
-                    )
-                });
-            core.set_entry_tags(tags);
+            core.set_entry_tags(mixing_board);
         }
         session.core_mut().set_widescreen_margin(widescreen);
         session
