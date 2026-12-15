@@ -2714,15 +2714,23 @@ mod tests {
     /// mapper **552** is the first number in `SUPPORTED_MAPPERS` above 255, and without it the
     /// four sweeps below built a mapper-40 image for that number and failed on an unsupported
     /// mapper rather than on what they test.
+    ///
+    /// Mappers 128 and 220 are taken only in their MXM releases' shapes (lot MXM: the numbers are
+    /// other boards' elsewhere), *Bad Apple*'s 2 MiB of PRG and 256 KiB of CHR and *House of
+    /// Truth*'s 32 KiB and 24 KiB, so their images have those shapes and the sweeps still reach
+    /// their boards.
     fn image(mapper: i32, submapper: u8) -> Vec<u8> {
-        const PRG_16K_BANKS: u8 = 4;
-        const CHR_8K_BANKS: u8 = 2;
-        let prg = usize::from(PRG_16K_BANKS) * 16 * 1024;
-        let chr = usize::from(CHR_8K_BANKS) * 8 * 1024;
+        let (prg_banks, chr_banks): (u8, u8) = match mapper {
+            128 => (128, 32),
+            220 => (2, 3),
+            _ => (4, 2),
+        };
+        let prg = usize::from(prg_banks) * 16 * 1024;
+        let chr = usize::from(chr_banks) * 8 * 1024;
         let mut image = vec![0u8; 16 + prg + chr];
         image[..4].copy_from_slice(&[0x4E, 0x45, 0x53, 0x1A]);
-        image[4] = PRG_16K_BANKS;
-        image[5] = CHR_8K_BANKS;
+        image[4] = prg_banks;
+        image[5] = chr_banks;
         image[6] = u8::try_from(mapper & 0x0F).unwrap_or(0) << 4;
         image[7] = u8::try_from(mapper & 0xF0).unwrap_or(0) | 0x08; // NES 2.0, for the submapper.
         image[8] = (submapper << 4) | u8::try_from((mapper >> 8) & 0x0F).unwrap_or(0);
@@ -2741,6 +2749,12 @@ mod tests {
             .unwrap_or_else(|e| panic!("mapper {mapper}.{submapper}: {e:?}"));
         match Cartridge::create(rom) {
             Ok(cartridge) => Some(cartridge),
+            // Lot MXM: mapper 128 is *Bad Apple*'s board on submapper 0 alone and 220 *House of
+            // Truth*'s on submapper 1 alone; another submapper is refused as 268's codes are.
+            Err(error) if (mapper == 128 && submapper != 0) || (mapper == 220 && submapper != 1) => {
+                assert_eq!(error.failure, crate::rom::RomLoadFailure::UnsupportedMapper);
+                None
+            }
             Err(error) => {
                 assert_eq!(
                     (268, crate::rom::RomLoadFailure::UnsupportedMapper),
@@ -3013,7 +3027,11 @@ mod tests {
             // 495 and 497 (`NrsSimple`) are latched too but absent here: 495 moves on `$0FD8`-style
             // fetches the sweep does not make, 497 only once a game sets its register's D1.
             // NES20DB step 8: 800's line detection (`Flame800`) moves on every fetch.
-            800, // NES20DB step 8: 371's and 257's last nametable address.
+            800,
+            // Lot MXM: 801's fetch detector counts every fetch (`Mxm`). The sweep's 800 header has
+            // no WorkRAM, so 800 is the FlameCyclone board above, not the MXM-1.
+            801,
+            // NES20DB step 8: 371's and 257's last nametable address.
             371, 440, 257,
             // MAPPERS-P: 471 (an IRQ on every A12 rise), 442 (the 1 bpp latch of PPU A0/A9 on
             // A13's rise), 359 and 540 (A12 IRQ) in `IrqP`; 362 and 398 (the fetched CHR window)
@@ -3173,6 +3191,12 @@ mod tests {
             // NES20DB step 8: 3872 is the same board (Rainbow v1.3).
             expected.extend_from_slice(&[682, 682, 3872, 3872]);
         }
+        // Lot MXM: 801's IRQ-entry phase and its sound chip's divider run from power-on (`Mxm`).
+        if Cartridge::is_supported(801) {
+            expected.extend_from_slice(&[801, 801]);
+        }
+        moved.sort_unstable();
+        expected.sort_unstable();
         assert_eq!(
             moved,
             expected,

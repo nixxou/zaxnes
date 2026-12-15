@@ -257,7 +257,7 @@ fn req_core_100_every_required_mapper_is_registered() {
     let sachen8259 = cfg!(feature = "board-sachen8259");
     let huang1 = cfg!(feature = "board-huang1");
     let cony = cfg!(feature = "board-cony");
-    let additions: [(i32, bool); 580] = [
+    let additions: [(i32, bool); 583] = [
         (6, cfg!(feature = "board-6")),
         (8, cfg!(feature = "board-8")),
         (12, huang1),
@@ -353,6 +353,7 @@ fn req_core_100_every_required_mapper_is_registered() {
         (125, cfg!(feature = "board-125")),
         (126, cfg!(feature = "board-126")),
         (127, cfg!(feature = "board-127")),
+        (128, cfg!(feature = "board-mxm")),
         (132, jv001),
         (133, cfg!(feature = "board-133")),
         (134, cfg!(feature = "board-134")),
@@ -436,6 +437,7 @@ fn req_core_100_every_required_mapper_is_registered() {
         (217, cfg!(feature = "board-217")),
         (218, cfg!(feature = "board-218")),
         (219, cfg!(feature = "board-219")),
+        (220, cfg!(feature = "board-mxm")),
         (221, cfg!(feature = "board-221")),
         (222, cfg!(feature = "board-222")),
         (224, cfg!(feature = "board-224")),
@@ -838,6 +840,7 @@ fn req_core_100_every_required_mapper_is_registered() {
         (682, cfg!(feature = "board-682")),
         (767, cfg!(feature = "board-767")),
         (800, cfg!(feature = "board-800")),
+        (801, cfg!(feature = "board-mxm")),
         (3870, true),
         (3872, cfg!(feature = "board-682")),
     ];
@@ -4342,6 +4345,17 @@ fn req_core_004_a_reset_puts_the_mapper_back_to_its_power_on_banks() {
     }
 }
 
+/// The image the board sweeps build for `mapper`: the common shape, except for the numbers taken
+/// only in their MXM releases' shapes (lot MXM), *Bad Apple*'s 128 (2 MiB of PRG, 256 KiB of CHR,
+/// submapper 0) and *House of Truth*'s 220.1 (32 KiB and 24 KiB).
+fn sweep_rom(mapper: usize) -> MapperRom {
+    match mapper {
+        128 => MapperRom::new(128).prg(256).chr(256).submapper(0),
+        220 => MapperRom::new(220).prg(4).chr(24).submapper(1),
+        _ => MapperRom::new(mapper).prg(16).chr(32),
+    }
+}
+
 #[test]
 fn amd_061_a_reset_puts_every_board_but_mapper_28_back_to_its_power_on_state() {
     // AMD-061 §5 amends REQ-CORE-004's "mapper revenu dans son état initial" to exempt a board
@@ -4354,7 +4368,7 @@ fn amd_061_a_reset_puts_every_board_but_mapper_28_back_to_its_power_on_state() {
         }
 
         let mapper_number = usize::try_from(mapper).unwrap();
-        let mut core = MapperRom::new(mapper_number).prg(16).chr(32).load();
+        let mut core = sweep_rom(mapper_number).load();
         let power_on = (core.prg_windows(), core.chr_windows(), core.mirroring());
         for (address, value) in [
             (0x5000u16, 0x01u8),
@@ -4413,11 +4427,7 @@ fn amd_061_mapper_28_keeps_its_registers_across_a_reset() {
 fn req_core_090_the_mapper_state_survives_a_save_and_restore() {
     for &mapper in NesCore::SUPPORTED_MAPPERS {
         let mapper_number = usize::try_from(mapper).unwrap();
-        let mut core = MapperRom::new(mapper_number)
-            .prg(16)
-            .chr(32)
-            .battery()
-            .load();
+        let mut core = sweep_rom(mapper_number).battery().load();
 
         // Move whatever the board has: a few register writes, then some frames so that any
         // IRQ counter and latch has run.

@@ -422,6 +422,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     126,
     #[cfg(feature = "board-127")]
     127,
+    #[cfg(feature = "board-mxm")]
+    128,
     #[cfg(feature = "board-jv001")]
     132,
     #[cfg(feature = "board-133")]
@@ -595,6 +597,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     // The Kasheng A9461, an MMC3 clone with an extended banking mode (MF-UNL-11 step 3).
     #[cfg(feature = "board-219")]
     219,
+    #[cfg(feature = "board-mxm")]
+    220,
     #[cfg(feature = "board-221")]
     221,
     #[cfg(feature = "board-222")]
@@ -1408,10 +1412,6 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     800,
     #[cfg(feature = "board-mxm")]
     801,
-    #[cfg(feature = "board-mxm")]
-    128,
-    #[cfg(feature = "board-mxm")]
-    220,
     3870,
     #[cfg(feature = "board-682")]
     3872,
