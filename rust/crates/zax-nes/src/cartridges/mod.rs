@@ -1069,9 +1069,10 @@ const fn watches_ppu_reads(mapper: i32) -> bool {
             | 497
             // NES20DB step 8: 800 finds its lines from the nametable fetches (`Flame800`).
             | 800
-            // Lot MXM: the MXM-1 answers every rendering fetch (`Mxm`).
+            // Lot MXM: the MXM-1 answers every rendering fetch (`Mxm`), the MXM-0 counts them.
             | 801
             | 128
+            | 220
             // NES20DB step 8: 371 and 257 keep the last nametable address (or the A13 latch)
             // for their 1 bpp modes; 177 and 241's voice boards their CHR splits.
             | 371

@@ -733,6 +733,8 @@ impl Mapper for Board {
             Board::IrqBoard(IrqBoard::Mxm(board)) => board.nametable_write_offset(address),
             #[cfg(feature = "board-mxm")]
             Board::IrqBoard(IrqBoard::Mxm128(board)) => board.nametable_write_offset(address),
+            #[cfg(feature = "board-mxm")]
+            Board::IrqBoard(IrqBoard::Mxm0(board)) => board.nametable_write_offset(address),
             _ => None,
         }
     }
@@ -805,6 +807,8 @@ impl Mapper for Board {
             Board::IrqBoard(IrqBoard::Rainbow(board)) => board.snoop_cpu_bus_write(address, value),
             #[cfg(feature = "board-mxm")]
             Board::IrqBoard(IrqBoard::Mxm(board)) => board.snoop_cpu_bus_write(address, value),
+            #[cfg(feature = "board-mxm")]
+            Board::IrqBoard(IrqBoard::Mxm0(board)) => board.snoop_cpu_bus_write(address, value),
             _ => {}
         }
     }
@@ -1610,7 +1614,10 @@ impl BoardKind for Bit79Kind {
 #[cfg(feature = "board-mxm")]
 impl Board {
     pub(crate) fn is_mxm(&self) -> bool {
-        matches!(self, Board::IrqBoard(IrqBoard::Mxm(_)))
+        matches!(
+            self,
+            Board::IrqBoard(IrqBoard::Mxm(_) | IrqBoard::Mxm0(_))
+        )
     }
 }
 

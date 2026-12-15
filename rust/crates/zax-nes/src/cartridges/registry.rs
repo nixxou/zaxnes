@@ -94,7 +94,7 @@ use super::mappers::Pec9588;
 #[cfg(feature = "board-168")]
 use super::mappers::Racermate;
 #[cfg(feature = "board-mxm")]
-use super::mappers::{Mxm, Mxm128};
+use super::mappers::{Mxm, Mxm0, Mxm128};
 #[cfg(feature = "board-682")]
 use super::mappers::Rainbow;
 #[cfg(feature = "board-133")]
@@ -1410,6 +1410,8 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     801,
     #[cfg(feature = "board-mxm")]
     128,
+    #[cfg(feature = "board-mxm")]
+    220,
     3870,
     #[cfg(feature = "board-682")]
     3872,
@@ -3634,6 +3636,8 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         800 if Mxm::is_mxm800(memory) => Board::IrqBoard(IrqBoard::Mxm(Box::new(Mxm::new(memory, false)))),
         #[cfg(feature = "board-mxm")]
         128 if Mxm128::matches(memory) => Board::IrqBoard(IrqBoard::Mxm128(Box::new(Mxm128::new(memory)))),
+        #[cfg(feature = "board-mxm")]
+        220 if Mxm0::matches(memory) => Board::IrqBoard(IrqBoard::Mxm0(Box::new(Mxm0::new()))),
         #[cfg(feature = "board-mxm")]
         801 => Board::IrqBoard(IrqBoard::Mxm(Box::new(Mxm::new(memory, true)))),
         #[cfg(feature = "board-800")]

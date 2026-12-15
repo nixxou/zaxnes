@@ -135,13 +135,13 @@ impl Mxm128 {
             slot: FRAME_SLOTS,
             pcm_phase: PCM_WIDTH,
             pcm_sample: PCM_IDLE_SAMPLE,
-            ..self.clone_registers_cleared()
+            ..Self::cleared()
         };
         self.work.fill(0);
     }
 
     /// Every register at zero, `work` left empty (filled by the caller).
-    fn clone_registers_cleared(&self) -> Self {
+    fn cleared() -> Self {
         Self {
             work: Vec::new(),
             prg_low: 0,
@@ -485,7 +485,7 @@ impl Mapper for Mxm128 {
         if data.len() != MEDIA_BLOCK || position % MEDIA_BLOCK as u64 != 0 {
             return;
         }
-        let ring = (FRAME_SLOTS as u64) * FRAME_SIZE as u64;
+        let ring = u64::from(FRAME_SLOTS) * FRAME_SIZE as u64;
         let offset = usize::try_from(position % ring).unwrap_or(0);
         self.work[offset..offset + MEDIA_BLOCK].copy_from_slice(data);
     }

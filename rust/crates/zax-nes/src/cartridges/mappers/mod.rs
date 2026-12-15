@@ -197,6 +197,8 @@ mod racermate;
 #[cfg(feature = "board-mxm")]
 mod mxm;
 #[cfg(feature = "board-mxm")]
+mod mxm0;
+#[cfg(feature = "board-mxm")]
 mod mxm128;
 #[cfg(feature = "board-682")]
 mod rainbow;
@@ -450,6 +452,8 @@ pub use pec9588::Pec9588;
 pub use racermate::Racermate;
 #[cfg(feature = "board-mxm")]
 pub use mxm::Mxm;
+#[cfg(feature = "board-mxm")]
+pub use mxm0::Mxm0;
 #[cfg(feature = "board-mxm")]
 pub use mxm128::Mxm128;
 #[cfg(feature = "board-682")]

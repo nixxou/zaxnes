@@ -23,8 +23,8 @@ Branch `feat/mxm` (worktree `wt-mxm`), started from `feat/everdrive` 289b323d on
 | m800_54EF47AC | Former Dawn v3.2 for the N8 Pro | loads its world from the SD card and plays |
 | m800_9EE84603 | the MesenMXM build with one CHR byte changed | as 6A927AE7 |
 | m801_AE6DD191 | Hover Boots demo | plays (title, flight over the map) |
-| m128_227DDDF2 | Bad Apple (N8 Pro) | 128 not ported yet |
-| HoT_SNS_n8_pro.nes | House of Truth 220.1, nesgoemu's target | 220.1 not ported yet |
+| m128_227DDDF2 | Bad Apple (N8 Pro) | the video streams from the SD card (PCM to check by ear) |
+| HoT_SNS_n8_pro.nes | House of Truth 220.1, nesgoemu's target | the house draws; frame blending is the display's |
 | m220_FE2118E1 | EZNSF "What A Terrible" [b1], an iNES 220 that is not an MXM at all | out of scope |
 
 ## Steps
@@ -34,7 +34,7 @@ Branch `feat/mxm` (worktree `wt-mxm`), started from `feat/everdrive` 289b323d on
    four-screen VRAM, the FlameCyclone multicart otherwise.
 2. [x] The N8 world transfer ("GDS"), below: the EverDrive hands an armed F_FRD to the board.
 3. [ ] Trace the registers each dump uses against nesgoemu's map; list the gaps that matter.
-4. [ ] 128 (Bad Apple, `$5095-$509B` transfers, PCM IRQ) and 220.1.
+4. [x] 128 (Bad Apple, `mxm128.rs`) and 220.1 (`mxm0.rs`), both ported from nesgoemu.
 5. [ ] Savestates, run-ahead, tests, perf (callgrind, clean builds), FIDELITY-LEADS entries.
 
 ## The N8 build's world transfer (from its code, bank `$1FE` at `$C000`)
