@@ -4758,10 +4758,9 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
         // Auto on an MXM board mixes each pixel with its palette entry's other colour (the
         // entries the core tagged, see the core's options above); otherwise the frames.
         match session.picture_entries() {
-            Some(entries) if board_dithers && palette_mix => state.frame_blend.apply_entries(
-                state.emulated_now > 0,
+            Some(frames) if board_dithers && palette_mix => state.frame_blend.apply_entries(
                 (&state.picture, &state.picture_emphasis),
-                entries,
+                &frames,
                 &mut state.picture_rgb,
             ),
             _ => state.frame_blend.apply(

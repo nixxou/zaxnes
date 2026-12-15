@@ -617,6 +617,12 @@ pub struct Ppu2C02 {
     /// two halves a front end mixes, always of consecutive frames (a front end that draws two
     /// frames at once would otherwise compare two of the same parity).
     entry_palettes: [[u8; PALETTE_SIZE]; 2],
+    /// The picture and the entries of the frame before the last, kept by the same step: what a
+    /// pixel is mixed with when its entry cannot say (the background's tiles alternate their
+    /// sub-palette), always the frame just before whatever pace the front end draws at.
+    previous_pixels: Vec<u8>,
+    previous_entries: Vec<u8>,
+    kept_pixels: Vec<u8>,
     /// The emphasis bits (PPUMASK 5-7) the frame being drawn started with, and the writes that
     /// changed them since, by first pixel reached (`emphasis.rs`, lot FIDPLUS-D2b). Not saved,
     /// like the picture they go with. Here at the cold end for the reason `frame_palette` gives.
@@ -783,6 +789,9 @@ impl Ppu2C02 {
             entry_tags: false,
             pixel_entries: Vec::new(),
             entry_palettes: [[0; PALETTE_SIZE]; 2],
+            previous_pixels: Vec::new(),
+            previous_entries: Vec::new(),
+            kept_pixels: Vec::new(),
             frame_mask: 0,
             emphasis_start: 0,
             emphasis_log: Vec::new(),
@@ -1990,6 +1999,8 @@ impl Ppu2C02 {
             self.palette_marked = marked_palette(&self.palette, on);
             if !on {
                 self.pixel_entries = Vec::new();
+                self.previous_pixels = Vec::new();
+                self.previous_entries = Vec::new();
             }
         }
     }
@@ -2009,6 +2020,7 @@ impl Ppu2C02 {
     pub(crate) fn resolve_entry_tags(&mut self) {
         let grey = if (self.frame_mask & 0x01) != 0 { 0x30 } else { 0x3F };
         self.entry_palettes = [self.frame_palette, self.entry_palettes[0]];
+        std::mem::swap(&mut self.previous_entries, &mut self.pixel_entries);
         self.pixel_entries.clear();
         self.pixel_entries.resize(self.pixels.len(), 0xFF);
         for (pixel, entry) in self.pixels.iter_mut().zip(self.pixel_entries.iter_mut()) {
@@ -2018,6 +2030,17 @@ impl Ppu2C02 {
                 *pixel = (self.frame_palette[usize::from(index)] & grey) | (*pixel & OPAQUE_PIXEL);
             }
         }
+        // The picture this frame leaves for the next one's mix (`kept_pixels`, the next
+        // frame's `previous_pixels`).
+        std::mem::swap(&mut self.kept_pixels, &mut self.previous_pixels);
+        self.kept_pixels.clear();
+        self.kept_pixels.extend_from_slice(&self.pixels);
+    }
+
+    /// The picture of the frame before the last and its entries ([`Self::resolve_entry_tags`]).
+    #[must_use]
+    pub fn previous_entry_frame(&self) -> (&[u8], &[u8]) {
+        (&self.previous_pixels, &self.previous_entries)
     }
 
     /// The palette entry each pixel of the last frame was drawn with, `0xFF` where it is not

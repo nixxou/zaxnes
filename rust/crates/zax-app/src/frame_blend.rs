@@ -64,9 +64,6 @@ pub struct FrameBlend {
     /// before, and the colours it builds the picture in.
     palettes: Option<([u8; 32], [u8; 32])>,
     scratch: Vec<u8>,
-    /// The entries of the frame shown and of the one before.
-    entries: Vec<u8>,
-    previous_entries: Vec<u8>,
 }
 
 impl FrameBlend {
@@ -130,65 +127,55 @@ impl FrameBlend {
     /// only), so a sprite gets its "ultimate colour palette" colour in its own frame, with no
     /// trail behind it when it moves. Its background alternates the sub-palette of its tiles
     /// instead (the board's attributes: a pixel drawn with entry `$0D` one frame, `$05` the
-    /// next, owner's savestate of the manor), so the partner of a background pixel is the pixel
-    /// itself the frame before, as in [`Self::apply`]; the background moves little.
-    /// `entries` is the entry of each pixel (`0xFF` where none, [`zax_nes::NesCore::pixel_entries`])
-    /// and `palette` and `before` the palettes of the frame and of the one before it, kept by
-    /// the core so that they are always two consecutive frames; a sprite pixel is mixed by its
-    /// entry only where its colour is still its entry's (the overscan or a margin may have
-    /// replaced it). Same arguments as [`Self::apply`].
+    /// next, owner's savestate of the manor), and some sprites do too (owner's movie): a pixel
+    /// whose entry is not a sprite's, or changed since the frame before, is mixed with the same
+    /// pixel the frame before; the background moves little. Every frame in `frames` is the
+    /// core's, so the frame before is always the one just before, whatever pace the display
+    /// reads frames at (the owner still saw the background flicker at 120 Hz while the
+    /// application kept it). A sprite pixel is mixed by its entry only where its colour is
+    /// still its entry's (the overscan or a margin may have replaced it). `indices`, `emphasis`
+    /// and `rgb` as in [`Self::apply`].
     pub fn apply_entries(
         &mut self,
-        new_frame: bool,
         (indices, emphasis): (&[u8], &[u8]),
-        (entries, [palette, before]): (&[u8], [[u8; 32]; 2]),
+        frames: &EntryFrames<'_>,
         rgb: &mut Vec<u8>,
     ) {
+        let [palette, before] = frames.palettes;
         self.palettes = Some((palette, before));
-        if indices.is_empty() || entries.len() != indices.len() {
-            self.current.clear();
-            self.previous.clear();
+        self.current.clear();
+        self.previous.clear();
+        if indices.is_empty() || frames.entries.len() != indices.len() {
             return;
         }
-        if new_frame || self.current.len() != indices.len() * 3 {
-            std::mem::swap(&mut self.current, &mut self.previous);
-            colours_of(indices, emphasis, rgb, &mut self.current);
-            std::mem::swap(&mut self.entries, &mut self.previous_entries);
-            self.entries.clear();
-            self.entries.extend_from_slice(entries);
-        }
         let mut colours = std::mem::take(&mut self.scratch);
-        colours.clear();
-        colours.extend_from_slice(&self.current);
-        let frames = self.previous.len() == self.current.len();
+        colours_of(indices, emphasis, rgb, &mut colours);
         let with_emphasis = emphasis.len() == indices.len();
-        // A sprite pixel drawn with another entry the frame before at the same place (some
-        // sprites alternate their sub-palette too, the owner's movie) is mixed with that pixel.
-        let previous_entries =
-            (self.previous_entries.len() == entries.len()).then_some(&self.previous_entries[..]);
-        for (at, (&index, &entry)) in indices.iter().zip(entries).enumerate() {
+        let colour = |index: u8, at: usize| {
+            let index = usize::from(index & 0x3F);
+            match emphasis.get(at) {
+                Some(&bits) if with_emphasis && bits != 0 => nes_color_emphasized(index, bits),
+                _ => nes_color(index),
+            }
+        };
+        let previous = (frames.previous_picture.len() == indices.len()
+            && frames.previous_entries.len() == indices.len())
+        .then_some((frames.previous_picture, frames.previous_entries));
+        for (at, (&index, &entry)) in indices.iter().zip(frames.entries).enumerate() {
             let by_entry = (0x10..0x20).contains(&entry)
                 && palette[usize::from(entry)] & 0x3F == index & 0x3F
-                && previous_entries.is_none_or(|before| before[at] == entry);
-            if !by_entry {
-                if frames {
-                    let pixel = &mut colours[at * 3..at * 3 + 3];
-                    let before = &self.previous[at * 3..at * 3 + 3];
-                    for (channel, &old) in pixel.iter_mut().zip(before) {
-                        *channel = mix(*channel, old);
-                    }
-                }
+                && previous.is_none_or(|(_, entries)| entries[at] == entry);
+            let partner = if by_entry {
+                before[usize::from(entry)]
+            } else if let Some((picture, _)) = previous {
+                picture[at]
+            } else {
                 continue;
-            }
-            let old = before[usize::from(entry)];
-            if old & 0x3F == index & 0x3F {
-                continue;
-            }
-            let old = usize::from(old & 0x3F);
-            let partner = match emphasis.get(at) {
-                Some(&bits) if with_emphasis && bits != 0 => nes_color_emphasized(old, bits),
-                _ => nes_color(old),
             };
+            if partner & 0x3F == index & 0x3F {
+                continue;
+            }
+            let partner = colour(partner, at);
             let pixel = &mut colours[at * 3..at * 3 + 3];
             pixel[0] = mix(pixel[0], partner.r);
             pixel[1] = mix(pixel[1], partner.g);
@@ -198,6 +185,19 @@ impl FrameBlend {
         rgb.extend_from_slice(&colours);
         self.scratch = colours;
     }
+}
+
+/// Lot FRAME-BLEND: what the core keeps of the last two frames for [`FrameBlend::apply_entries`]
+/// (`zax_nes::NesCore::pixel_entries` and `previous_entry_frame`).
+#[derive(Debug, Clone, Copy)]
+pub struct EntryFrames<'a> {
+    /// The palette entry of each pixel of the frame shown, `0xFF` where none.
+    pub entries: &'a [u8],
+    /// The palettes of the frame shown and of the one before.
+    pub palettes: [[u8; 32]; 2],
+    /// The picture (colour indices) and the entries of the frame before.
+    pub previous_picture: &'a [u8],
+    pub previous_entries: &'a [u8],
 }
 
 /// The equal mix of two channels, rounded up.
@@ -320,51 +320,38 @@ mod tests {
     fn the_palette_mix_mixes_an_entry_with_its_colour_the_frame_before() {
         let mut blend = FrameBlend::default();
         let mut rgb = Vec::new();
-        // Pixel 0 drawn with entry 0x11, which alternates 0x07 / 0x0F; pixel 1 with entry 0x01,
-        // which stays 0x30; pixel 2 without an entry; pixel 3 tagged 0x11 but replaced by the
-        // overscan (its colour is not its entry's).
-        let entries = [0x11, 0x01, 0xFF, 0x11];
+        // Pixel 0: a sprite drawn with entry 0x11, which alternates 0x07 / 0x0F. Pixel 1: a
+        // background pixel whose tile alternates entries 0x05 (0x18) and 0x0D (0x17). Pixel 2:
+        // without an entry, steady. Pixel 3: tagged 0x11, replaced by the overscan.
         let mut palette = [0u8; 32];
-        palette[0x01] = 0x30;
         let mut before = palette;
-        for turn in 0..4 {
-            before = palette;
-            palette[0x11] = if turn % 2 == 0 { 0x07 } else { 0x0F };
-            let picture = [palette[0x11], 0x30, 0x21, 0x0D];
-            rgb.clear();
-            blend.apply_entries(
-                true,
-                (&picture, &[]),
-                (&entries, [palette, before]),
-                &mut rgb,
-            );
-        }
-        let (one, two) = (nes_color(0x07), nes_color(0x0F));
-        assert_eq!(
-            &rgb[..3],
-            &[
+        palette[0x11] = 0x07;
+        before[0x11] = 0x0F;
+        let picture = [0x07, 0x18, 0x21, 0x0D];
+        let entries = [0x11, 0x05, 0xFF, 0x11];
+        let previous_picture = [0x0F, 0x17, 0x21, 0x0D];
+        let previous_entries = [0x11, 0x0D, 0xFF, 0x11];
+        let frames = EntryFrames {
+            entries: &entries,
+            palettes: [palette, before],
+            previous_picture: &previous_picture,
+            previous_entries: &previous_entries,
+        };
+        blend.apply_entries((&picture, &[]), &frames, &mut rgb);
+        let pair = |a: u8, b: u8| {
+            let (one, two) = (nes_color(usize::from(a)), nes_color(usize::from(b)));
+            [
                 mixed(one.r, two.r),
                 mixed(one.g, two.g),
-                mixed(one.b, two.b)
+                mixed(one.b, two.b),
             ]
-        );
-        let steady = nes_color(0x30);
-        assert_eq!(&rgb[3..6], &[steady.r, steady.g, steady.b]);
+        };
+        assert_eq!(&rgb[..3], &pair(0x07, 0x0F));
+        assert_eq!(&rgb[3..6], &pair(0x18, 0x17));
         let plain = nes_color(0x21);
         assert_eq!(&rgb[6..9], &[plain.r, plain.g, plain.b]);
         let replaced = nes_color(0x0D);
         assert_eq!(&rgb[9..12], &[replaced.r, replaced.g, replaced.b]);
-        // A frame drawn twice keeps the same mix.
-        let first = rgb.clone();
-        rgb.clear();
-        let picture = [palette[0x11], 0x30, 0x21, 0x0D];
-        blend.apply_entries(
-            false,
-            (&picture, &[]),
-            (&entries, [palette, before]),
-            &mut rgb,
-        );
-        assert_eq!(rgb, first);
     }
 
     #[test]

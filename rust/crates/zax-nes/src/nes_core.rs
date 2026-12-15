@@ -346,6 +346,14 @@ impl NesCore {
         (ppu.pixel_entries(), ppu.entry_palettes())
     }
 
+    /// Lot FRAME-BLEND: the picture (colour indices) and the entries of the frame before the
+    /// last one, kept with [`Self::set_entry_tags`]: always the frame just before, whatever pace
+    /// the front end reads frames at.
+    #[must_use]
+    pub fn previous_entry_frame(&self) -> (&[u8], &[u8]) {
+        self.bus.ppu().previous_entry_frame()
+    }
+
     /// Whether resets reach the PPU's /RST pin, as on the front-loading NES: until the
     /// pre-render line after a reset the PPU ignores `$2000`, `$2001`, `$2005` and `$2006`, and
     /// the Reset button sends it back to its power-on position. Off by default: homebrew that

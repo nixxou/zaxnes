@@ -385,10 +385,8 @@ pub struct GameSession {
 /// and finishes the frame (tile capture, conversion, frame hooks) before anything else.
 #[derive(Default)]
 struct FramePipeline {
-    /// Lot FRAME-BLEND: the palette entry of each pixel of `picture` and the palette it was
-    /// shown with, kept with it ([`zax_nes::NesCore::pixel_entries`]; empty without them).
-    entries: Vec<u8>,
-    entries_palette: [[u8; 32]; 2],
+    /// Lot FRAME-BLEND: the palette entries of `picture` and the frame before, kept with it.
+    kept_entries: KeptEntries,
     worker: Option<CoreWorker>,
     /// An engine without a ROM that stands in `GameSession::core` while the real one is away.
     ///
@@ -1620,12 +1618,7 @@ impl GameSession {
         // kept the picture of the frame it captured).
         if self.pipeline.pending.is_none() {
             self.pipeline.picture_height = self.core.wide_picture_into(&mut self.pipeline.picture);
-            // `keep_entries`, written out: `worker` holds the pipeline here.
-            self.pipeline.entries.clear();
-            if let Some((entries, palette)) = self.core.zaxnes().map(NesCore::pixel_entries) {
-                self.pipeline.entries.extend_from_slice(entries);
-                self.pipeline.entries_palette = palette;
-            }
+            keep_entry_frames(&self.core, &mut self.pipeline.kept_entries);
             self.core
                 .wide_emphasis_into(&mut self.pipeline.picture_emphasis);
             self.pipeline.video_phase = self.core.video_phase();
@@ -2015,24 +2008,34 @@ impl GameSession {
 
     /// Lot FRAME-BLEND: keeps the palette entries of the picture just kept.
     fn keep_entries(&mut self) {
-        self.pipeline.entries.clear();
-        if let Some((entries, palette)) = self.core.zaxnes().map(NesCore::pixel_entries) {
-            self.pipeline.entries.extend_from_slice(entries);
-            self.pipeline.entries_palette = palette;
-        }
+        keep_entry_frames(&self.core, &mut self.pipeline.kept_entries);
     }
 
     /// Lot FRAME-BLEND: the palette entry of each pixel of the picture
     /// [`GameSession::copy_nes_picture`] copies and the palette it was shown with, when the core
     /// tags them (`NesCore::set_entry_tags`).
     #[must_use]
-    pub fn picture_entries(&self) -> Option<(&[u8], [[u8; 32]; 2])> {
-        let entries = if self.shows_kept_picture() {
-            (&self.pipeline.entries[..], self.pipeline.entries_palette)
+    pub fn picture_entries(&self) -> Option<crate::frame_blend::EntryFrames<'_>> {
+        let frames = if self.shows_kept_picture() {
+            let kept = &self.pipeline.kept_entries;
+            crate::frame_blend::EntryFrames {
+                entries: &kept.entries,
+                palettes: kept.palettes,
+                previous_picture: &kept.previous_picture,
+                previous_entries: &kept.previous_entries,
+            }
         } else {
-            self.core.zaxnes().map(NesCore::pixel_entries)?
+            let core = self.core.zaxnes()?;
+            let (entries, palettes) = core.pixel_entries();
+            let (previous_picture, previous_entries) = core.previous_entry_frame();
+            crate::frame_blend::EntryFrames {
+                entries,
+                palettes,
+                previous_picture,
+                previous_entries,
+            }
         };
-        (!entries.0.is_empty()).then_some(entries)
+        (!frames.entries.is_empty()).then_some(frames)
     }
 
     /// Whether the display reads the picture kept in the pipeline rather than the core's: while
@@ -2319,5 +2322,30 @@ mod tests {
             "function UpdateS() shape.Offset.z = 2 end",
             "function Update() Script:WriteMem(0x75A, 5) end",
         ])));
+    }
+}
+
+/// Lot FRAME-BLEND: the palette entries of the picture the pipeline keeps, and the frame before
+/// ([`crate::frame_blend::EntryFrames`]), copied from the core with it.
+#[derive(Debug, Default)]
+struct KeptEntries {
+    entries: Vec<u8>,
+    palettes: [[u8; 32]; 2],
+    previous_picture: Vec<u8>,
+    previous_entries: Vec<u8>,
+}
+
+/// Copies the core's [`KeptEntries`] into `kept`.
+fn keep_entry_frames(core: &crate::emulation::engine_handle::EngineHandle, kept: &mut KeptEntries) {
+    kept.entries.clear();
+    kept.previous_picture.clear();
+    kept.previous_entries.clear();
+    if let Some(core) = core.zaxnes() {
+        let (entries, palettes) = core.pixel_entries();
+        kept.entries.extend_from_slice(entries);
+        kept.palettes = palettes;
+        let (picture, previous) = core.previous_entry_frame();
+        kept.previous_picture.extend_from_slice(picture);
+        kept.previous_entries.extend_from_slice(previous);
     }
 }
