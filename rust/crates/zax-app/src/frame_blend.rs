@@ -228,6 +228,8 @@ mod tests {
         let mut started = None;
         for turn in 0..12 {
             let b = if turn % 2 == 0 { 0x16 } else { 0x2A };
+            // The application clears its colours every frame (the composite decoder's step).
+            rgb.clear();
             blend.apply(Mode::Auto, true, true, (&frame(256, 0x21, b, 64), &[]), &mut rgb);
             if blend.blending() && started.is_none() {
                 started = Some(turn);
@@ -242,6 +244,7 @@ mod tests {
         assert_eq!(&rgb[255 * 3..], &[still.r, still.g, still.b]);
         // The alternation stops: the blend holds half a second, then stops.
         for _ in 0..HOLD_FRAMES + 2 {
+            rgb.clear();
             blend.apply(Mode::Auto, true, true, (&frame(256, 0x21, 0x21, 0), &[]), &mut rgb);
         }
         assert!(!blend.blending());
