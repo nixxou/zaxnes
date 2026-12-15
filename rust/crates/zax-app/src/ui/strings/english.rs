@@ -1166,9 +1166,9 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
         "detail.video.frame_blend",
         "Some games alternate two pictures every frame to make colours the NES has not got: on a \
          CRT the eye fuses them, on a flat screen they flicker (Something Nerdy's Former Dawn). \
-         This mixes the frame shown with the one before, as the eye did. Auto mixes only on the \
-         boards whose games do it, and only while the alternation is seen: every other game is \
-         left exactly as it is. Always mixes every game's two last frames, as Mesen's frame \
+         This mixes the frame shown with the one before, as the eye did. Auto mixes every frame of \
+         the games on the boards that do it, as MesenMXM does: every other game is left exactly as \
+         it is. Always mixes every game's two last frames, as Mesen's frame \
          blender (the sprites a game shows every other frame are mixed too). 2D picture only; a \
          Famicom 3D System game is never mixed. Default: Auto.",
     ),

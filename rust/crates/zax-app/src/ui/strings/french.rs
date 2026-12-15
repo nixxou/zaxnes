@@ -1116,9 +1116,9 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
         "Certains jeux alternent deux images à chaque trame pour obtenir des couleurs que la NES \
          n'a pas : sur un téléviseur cathodique l'œil les fond, sur un écran plat elles \
          scintillent (Former Dawn de Something Nerdy). Cette option mélange l'image affichée avec \
-         la précédente, comme le faisait l'œil. Auto ne mélange que sur les cartes dont les jeux \
-         le font, et seulement tant que l'alternance est visible : tous les autres jeux restent \
-         exactement comme avant. Toujours mélange les deux dernières images de tous les jeux, \
+         la précédente, comme le faisait l'œil. Auto mélange toutes les images des jeux des \
+         cartes qui le font, comme MesenMXM : tous les autres jeux restent exactement comme \
+         avant. Toujours mélange les deux dernières images de tous les jeux, \
          comme le frame blender de Mesen (les sprites qu'un jeu montre une image sur deux sont \
          mélangés aussi). Image 2D seulement ; un jeu Famicom 3D System n'est jamais mélangé. \
          Par défaut : Auto.",
