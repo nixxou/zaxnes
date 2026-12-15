@@ -51,14 +51,16 @@ const fn is_attribute(address: u16) -> bool {
 }
 
 impl Mxm0 {
-    /// The release's layout, as nesgoemu checks it: NES 2.0 submapper 1, 32 KiB of PRG-ROM.
+    /// The N8 Pro release's layout: NES 2.0 submapper 1, 32 KiB of PRG-ROM, 24 KiB of CHR-ROM.
+    /// The N8 (non-Pro) and PowerPak build of the same game, 512 KiB of CHR-ROM, draws its tiles
+    /// another way and is left to no board (FIDELITY-LEADS MX13).
     #[must_use]
     pub(crate) fn matches(memory: &CartridgeMemory) -> bool {
         let header = memory.rom().header();
         header.is_nes20
             && header.submapper == 1
             && memory.rom().prg_rom().len() == 0x8000
-            && memory.rom().chr_rom().len() >= 0x6000
+            && memory.rom().chr_rom().len() == 0x6000
     }
 
     pub(crate) const fn new() -> Self {

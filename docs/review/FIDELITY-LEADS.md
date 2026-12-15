@@ -2837,4 +2837,4 @@ and that the MesenMXM and N8 builds differ, so each lead names the build it was 
   here every nametable read moves the latch (the garbage ones are followed by a real one before
   any pattern read), and CPU `$2007` reads of the attribute table get the descriptor palette.
 - **220.1** counts 170 PPU reads a line; the CRT blend of the two palette phases is the display's
-  (the board alternates them; this core shows one per frame).
+  (the board alternates them; this core shows one per frame).- **MX13 House of Truth for the EverDrive N8 (non-Pro) and the PowerPak** (220.1, `377BA01C`, 32 KiB`n  of PRG and 512 KiB of CHR; the two files are identical): another layout of the same scene. Its CHR`n  holds sixteen copies of a 16 KiB pattern area, then 256 KiB of four values only (ready-made`n  attribute bytes, by fine Y and phase, it seems); its code writes ``, ``, `` besides the`n  N8 Pro build's registers. Under the MXM-0 it draws garbage, so 220.1 is now taken only with the`n  N8 Pro's 24 KiB of CHR and this build stays refused. References: its `220.RBF` (N8) and`n  `MAPDC.MAP` (PowerPak).
