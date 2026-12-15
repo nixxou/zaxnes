@@ -119,3 +119,5 @@ rust/target-fceux/
 
 # Web build output (tools/web/build.sh)
 rust/target-web/
+# Lot EVERDRIVE: the free test ROMs of the EverDrive tests (krikzz's MIT sample, our own).
+!rust/crates/zax-nes/tests/data/everdrive/*.nes
