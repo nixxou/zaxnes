@@ -712,7 +712,7 @@ impl Mapper for Board {
             Board::Mmc5Ext(board) => board.read_nametable_from_vram(memory, address, vram),
             // MAPPERS-N: one arm, out of line, for every `IrqBoard` that serves its own tables
             // (284, 682), so that this dispatch keeps a single extra body whatever their number.
-            #[cfg(any(feature = "board-284", feature = "board-682"))]
+            #[cfg(any(feature = "board-284", feature = "board-682", feature = "board-mxm"))]
             Board::IrqBoard(board) => board.served_nametable(memory, address, vram),
             _ => self.read_nametable(memory, address),
         }
@@ -729,6 +729,8 @@ impl Mapper for Board {
             Board::IrqBoard(IrqBoard::Drip(board)) => board.nametable_write_offset(address),
             #[cfg(feature = "board-682")]
             Board::IrqBoard(IrqBoard::Rainbow(board)) => board.nametable_write_offset(address),
+            #[cfg(feature = "board-mxm")]
+            Board::IrqBoard(IrqBoard::Mxm(board)) => board.nametable_write_offset(address),
             _ => None,
         }
     }
@@ -794,10 +796,14 @@ impl Mapper for Board {
     }
 
     /// One arm, the Rainbow's: no other board snoops the console's bus.
-    #[cfg(feature = "board-682")]
+    #[cfg(any(feature = "board-682", feature = "board-mxm"))]
     fn snoop_cpu_bus_write(&mut self, address: u16, value: u8) {
-        if let Board::IrqBoard(IrqBoard::Rainbow(board)) = self {
-            board.snoop_cpu_bus_write(address, value);
+        match self {
+            #[cfg(feature = "board-682")]
+            Board::IrqBoard(IrqBoard::Rainbow(board)) => board.snoop_cpu_bus_write(address, value),
+            #[cfg(feature = "board-mxm")]
+            Board::IrqBoard(IrqBoard::Mxm(board)) => board.snoop_cpu_bus_write(address, value),
+            _ => {}
         }
     }
 
@@ -1574,5 +1580,20 @@ impl BoardKind for Bit79Kind {
             Board::IrqBoard(super::mappers::IrqBoard::Bit79(b)) => b,
             _ => unreachable!("the frame runs on Bit79Kind"),
         }
+    }
+}
+
+/// Lot MXM: whether the board is the MXM-1, which snoops the console bus as the Rainbow does.
+#[cfg(feature = "board-mxm")]
+impl Board {
+    pub(crate) fn is_mxm(&self) -> bool {
+        matches!(self, Board::IrqBoard(IrqBoard::Mxm(_)))
+    }
+}
+
+#[cfg(not(feature = "board-mxm"))]
+impl Board {
+    pub(crate) const fn is_mxm(&self) -> bool {
+        false
     }
 }

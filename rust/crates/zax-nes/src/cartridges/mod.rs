@@ -635,6 +635,8 @@ const fn nametable_pages_vary(mapper: i32) -> bool {
             | 542
             | 544
             | 800
+            // Lot MXM: mapper 801, the MXM-1, as mapper 800.
+            | 801
             | 468
             // NES20DB step 8: 3872, Rainbow v1.3, the same board.
             | 3872
@@ -691,6 +693,8 @@ const fn clocks_on_cpu_cycle(mapper: i32) -> bool {
             | 535
             | 469
             | 800
+            // Lot MXM: mapper 801, the MXM-1, as mapper 800.
+            | 801
             | 468
             // NES20DB step 8: the LPC-10 voice boards of 177, 178 and 241 (`NrsSimple`).
             | 177
@@ -1061,6 +1065,8 @@ const fn watches_ppu_reads(mapper: i32) -> bool {
             | 497
             // NES20DB step 8: 800 finds its lines from the nametable fetches (`Flame800`).
             | 800
+            // Lot MXM: the MXM-1 answers every rendering fetch (`Mxm`).
+            | 801
             // NES20DB step 8: 371 and 257 keep the last nametable address (or the A13 latch)
             // for their 1 bpp modes; 177 and 241's voice boards their CHR splits.
             | 371
@@ -2530,14 +2536,14 @@ impl Cartridge {
 
     /// Whether the board snoops the console's own bus (`$2003`/`$2004` writes, the `$4011` read):
     /// mapper 682 alone, asked once by `NesBus::attach`.
-    #[cfg(feature = "board-682")]
+    #[cfg(any(feature = "board-682", feature = "board-mxm"))]
     #[must_use]
     pub fn snoops_cpu_bus(&self) -> bool {
-        matches!(self.mapper_number(), 682 | 3872)
+        matches!(self.mapper_number(), 682 | 3872) || self.board.is_mxm()
     }
 
     /// See [`Mapper::snoop_cpu_bus_write`].
-    #[cfg(feature = "board-682")]
+    #[cfg(any(feature = "board-682", feature = "board-mxm"))]
     pub fn snoop_cpu_bus_write(&mut self, address: u16, value: u8) {
         self.board.snoop_cpu_bus_write(address, value);
     }

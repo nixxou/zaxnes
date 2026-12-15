@@ -194,6 +194,8 @@ mod pec9588;
 mod pic16c54;
 #[cfg(feature = "board-168")]
 mod racermate;
+#[cfg(feature = "board-mxm")]
+mod mxm;
 #[cfg(feature = "board-682")]
 mod rainbow;
 #[cfg(feature = "board-682")]
@@ -444,6 +446,8 @@ pub use oeka_kids::OekaKids;
 pub use pec9588::Pec9588;
 #[cfg(feature = "board-168")]
 pub use racermate::Racermate;
+#[cfg(feature = "board-mxm")]
+pub use mxm::Mxm;
 #[cfg(feature = "board-682")]
 pub use rainbow::Rainbow;
 #[cfg(feature = "board-158")]
@@ -809,7 +813,7 @@ pub trait Mapper {
     /// mapper 682 alone: the bus asks only when [`Cartridge::snoops_cpu_bus`] said so at attach.
     ///
     /// [`Cartridge::snoops_cpu_bus`]: crate::cartridges::Cartridge::snoops_cpu_bus
-    #[cfg(feature = "board-682")]
+    #[cfg(any(feature = "board-682", feature = "board-mxm"))]
     fn snoop_cpu_bus_write(&mut self, _address: u16, _value: u8) {}
 
     /// A CPU read of the 2A03's `$4011` the board answers, `None` for the open bus (mapper 682).

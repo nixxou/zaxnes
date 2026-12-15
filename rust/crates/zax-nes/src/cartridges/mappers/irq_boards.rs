@@ -66,6 +66,8 @@ use super::NrsSimple;
 use super::NrsVrc24;
 #[cfg(feature = "board-168")]
 use super::Racermate;
+#[cfg(feature = "board-mxm")]
+use super::Mxm;
 #[cfg(feature = "board-682")]
 use super::Rainbow;
 #[cfg(feature = "board-116")]
@@ -460,6 +462,9 @@ pub enum IrqBoard {
     /// Mapper 682, Broke Studio's Rainbow board (lot MAPPERS-N).
     #[cfg(feature = "board-682")]
     Rainbow(Box<Rainbow>),
+    /// Mappers 800 and 801, the MXM-1 (lot MXM).
+    #[cfg(feature = "board-mxm")]
+    Mxm(Box<Mxm>),
     #[cfg(feature = "board-252")]
     Waixing252(Box<Waixing252>),
     #[cfg(feature = "board-253")]
@@ -570,6 +575,8 @@ macro_rules! inner {
             IrqBoard::Drip($b) => $body,
             #[cfg(feature = "board-682")]
             IrqBoard::Rainbow($b) => $body,
+            #[cfg(feature = "board-mxm")]
+            IrqBoard::Mxm($b) => $body,
             #[cfg(feature = "board-252")]
             IrqBoard::Waixing252($b) => $body,
             #[cfg(feature = "board-253")]
@@ -588,7 +595,7 @@ impl IrqBoard {
     /// The nametable byte for [`Board::read_nametable_from_vram`]: the board's own answer for the
     /// two boards that serve their tables (284, 682), `read_nametable`'s for the others. **Out of
     /// line** so that the PPU's fetch path holds one call for them all (lot MAPPERS-N, callgrind).
-    #[cfg(any(feature = "board-284", feature = "board-682"))]
+    #[cfg(any(feature = "board-284", feature = "board-682", feature = "board-mxm"))]
     #[inline(never)]
     pub(crate) fn served_nametable(
         &self,
@@ -601,6 +608,8 @@ impl IrqBoard {
             Self::Drip(board) => board.read_nametable_from_vram(memory, address, vram),
             #[cfg(feature = "board-682")]
             Self::Rainbow(board) => board.read_nametable_from_vram(memory, address, vram),
+            #[cfg(feature = "board-mxm")]
+            Self::Mxm(board) => board.read_nametable_from_vram(memory, address, vram),
             _ => self.read_nametable(memory, address),
         }
     }
@@ -651,7 +660,8 @@ impl Mapper for IrqBoard {
         feature = "board-nrs-simple",
         feature = "board-vrc-p",
         feature = "board-413",
-        feature = "board-446"
+        feature = "board-446",
+        feature = "board-mxm"
     ))]
     #[inline(never)]
     fn rom_windows(&self, memory: &CartridgeMemory) -> [usize; 4] {
@@ -705,6 +715,7 @@ impl Mapper for IrqBoard {
         feature = "board-irq-latch",
         feature = "board-176",
         feature = "board-682",
+        feature = "board-mxm",
         feature = "board-irq-p"
     ))]
     fn prg_ram_enabled(&self) -> bool {
@@ -780,6 +791,7 @@ impl Mapper for IrqBoard {
         feature = "board-irq-latch",
         feature = "board-176",
         feature = "board-682",
+        feature = "board-mxm",
         feature = "board-ffe"
     ))]
     fn intercept_cpu_write(
@@ -809,6 +821,7 @@ impl Mapper for IrqBoard {
         feature = "board-jy-asic",
         feature = "board-284",
         feature = "board-682",
+        feature = "board-mxm",
         feature = "board-irq-p",
         feature = "board-chip-switch",
         feature = "board-mmc3-p",
@@ -925,6 +938,7 @@ impl Mapper for IrqBoard {
         feature = "board-529",
         feature = "board-284",
         feature = "board-682",
+        feature = "board-mxm",
         feature = "board-413",
         feature = "board-342",
         feature = "board-186",
@@ -946,6 +960,7 @@ impl Mapper for IrqBoard {
         feature = "board-529",
         feature = "board-284",
         feature = "board-682",
+        feature = "board-mxm",
         feature = "board-413",
         feature = "board-342",
         feature = "board-186",
@@ -1086,6 +1101,7 @@ impl Mapper for IrqBoard {
     /// Forwarded for mapper 682 alone: its nametables in CHR-RAM and FPGA RAM take `$2007` writes.
     #[cfg(any(
         feature = "board-682",
+        feature = "board-mxm",
         feature = "board-512",
         feature = "board-560",
         feature = "board-547",

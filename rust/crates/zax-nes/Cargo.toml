@@ -211,6 +211,7 @@ default = [
     "board-266",
     "board-284",
     "board-682",
+    "board-mxm",
     "board-355",
     "board-562",
     "board-342",
@@ -1093,6 +1094,8 @@ board-266 = []
 board-284 = ["board-mmc5-exattr-split"]
 # MAPPERS-N: Broke Studio's Rainbow board, its nametables on the MMC5's path (`Rainbow`).
 board-682 = ["board-mmc5-exattr-split"]
+# Mappers 800 (an MXM-1 header) and 801, Something Nerdy Studios' MXM-1 (lot MXM).
+board-mxm = ["board-mmc5-exattr-split"]
 board-265 = ["board-latch-multi"]
 board-283 = ["board-latch-multi"]
 board-285 = ["board-latch-multi"]

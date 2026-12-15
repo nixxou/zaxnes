@@ -195,7 +195,7 @@ pub struct NesBus {
     /// and answers a `$4011` read (Mesen2 `Rainbow.cpp`, `RegisterWriteHandler(0x2003, 0x2004)`
     /// and `RegisterReadHandler(0x4011)`). Settled at attach like `samples_console`; every other
     /// game pays this flag's test on a PPU register write.
-    #[cfg(feature = "board-682")]
+    #[cfg(any(feature = "board-682", feature = "board-mxm"))]
     snoops_cpu_bus: bool,
     /// NES20DB step 8: a BBK computer, which copies three PPU registers into its RAM.
     #[cfg(feature = "board-bbk")]
@@ -302,7 +302,7 @@ impl NesBus {
             vs_port: 0,
             #[cfg(any(feature = "board-143-open-bus", feature = "board-292"))]
             samples_console: false,
-            #[cfg(feature = "board-682")]
+            #[cfg(any(feature = "board-682", feature = "board-mxm"))]
             snoops_cpu_bus: false,
             #[cfg(feature = "board-bbk")]
             sees_ppu_writes: false,
@@ -599,7 +599,7 @@ impl NesBus {
                 .as_ref()
                 .is_some_and(|cartridge| matches!(cartridge.mapper_number(), 143 | 292));
         }
-        #[cfg(feature = "board-682")]
+        #[cfg(any(feature = "board-682", feature = "board-mxm"))]
         {
             self.snoops_cpu_bus = cartridge.as_ref().is_some_and(Cartridge::snoops_cpu_bus);
         }
@@ -1930,7 +1930,7 @@ impl NesBus {
                 self.ppu.wide_mut().write(register, value);
                 return;
             }
-            #[cfg(feature = "board-682")]
+            #[cfg(any(feature = "board-682", feature = "board-mxm"))]
             if self.snoops_cpu_bus {
                 if let Some(cartridge) = self.cartridge.as_mut() {
                     cartridge.snoop_cpu_bus_write(0x2000 | (address & 0x07), value);
