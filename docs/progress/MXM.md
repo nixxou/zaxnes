@@ -65,3 +65,9 @@ writes: only ``/``/`` (once each) and then `` x1024, `` x4096, `` x4096:
 an address set once per port and a table uploaded through it, at boot. That is the expansion
 audio's (one routine, bank 508), not yet emulated. Savestates round-trip on all five demos (240
 frames identical after a load).
+
+## Perf (callgrind, clean builds from `git archive`, 300 frames, 2026-12-15)
+
+`feat/everdrive` 289b323d against `feat/mxm` 8dfbe212, the PR-1 set: every ROM within
+-0.0006 % and +0.0011 % (m0), under the +0.02 % a board may cost. MMC5 0.0000 %, smb3 +0.0001 %,
+mm2 -0.0005 %.
