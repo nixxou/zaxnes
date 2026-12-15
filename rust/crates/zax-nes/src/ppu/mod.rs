@@ -114,6 +114,12 @@ pub const PIXEL_COLOR: u8 = 0x3F;
 /// PPU nothing at all ([`Ppu2C02::palette_marked`]).
 pub const OPAQUE_PIXEL: u8 = 0x40;
 
+/// Lot FRAME-BLEND: the bit of a byte of the picture that says its low five bits are the palette
+/// **entry** the pixel was drawn with, not its colour ([`Ppu2C02::set_entry_tags`]). Only while
+/// a front end asks for it, for a game that alternates its palette every frame (Something
+/// Nerdy's MXM games): the front end mixes the entry's two colours and puts the colour back.
+pub const ENTRY_TAG: u8 = 0x80;
+
 /// Width of the optional 2D image, in pixels (REQ-CORE-048).
 pub const SCREEN_WIDTH: usize = 256;
 
@@ -601,6 +607,12 @@ pub struct Ppu2C02 {
     /// the VS. System remap of one written byte.
     frame_palette: [u8; PALETTE_SIZE],
     frame_mask: u8,
+    /// Lot FRAME-BLEND: whether `palette_marked` holds the entries tagged with [`ENTRY_TAG`]
+    /// rather than their colours, and the entry of each pixel of the last frame once its colour
+    /// was put back (`0xFF` where none). Not in the state blob: the front end sets the flag
+    /// every frame. At the cold end, for the reason `frame_palette` gives.
+    entry_tags: bool,
+    pixel_entries: Vec<u8>,
     /// The emphasis bits (PPUMASK 5-7) the frame being drawn started with, and the writes that
     /// changed them since, by first pixel reached (`emphasis.rs`, lot FIDPLUS-D2b). Not saved,
     /// like the picture they go with. Here at the cold end for the reason `frame_palette` gives.
@@ -677,7 +689,7 @@ impl Ppu2C02 {
             oam2_overflowed: false,
             palette_raw: [0; PALETTE_SIZE],
             palette: [0; PALETTE_SIZE],
-            palette_marked: marked_palette(&[0; PALETTE_SIZE]),
+            palette_marked: marked_palette(&[0; PALETTE_SIZE], false),
             decay_stamp: [0; 8],
             timing: RegionTiming::default(),
             dot: 0,
@@ -764,6 +776,8 @@ impl Ppu2C02 {
             tinted_sprites: 0,
             margin_palette: None,
             frame_palette: [0; PALETTE_SIZE],
+            entry_tags: false,
+            pixel_entries: Vec::new(),
             frame_mask: 0,
             emphasis_start: 0,
             emphasis_log: Vec::new(),
@@ -1878,7 +1892,7 @@ impl Ppu2C02 {
         for index in 0..PALETTE_SIZE {
             self.palette[index] = lut[usize::from(self.palette_raw[index] & 0x3F)];
         }
-        self.palette_marked = marked_palette(&self.palette);
+        self.palette_marked = marked_palette(&self.palette, self.entry_tags);
     }
 
     /// The bits of a `$2002` read that are **not** the three flags: the PPU's own bus latch on a
@@ -1957,7 +1971,71 @@ impl Ppu2C02 {
         for index in 0..PALETTE_SIZE {
             self.palette[index] = self.shown_palette_entry(self.palette_raw[index]);
         }
-        self.palette_marked = marked_palette(&self.palette);
+        self.palette_marked = marked_palette(&self.palette, self.entry_tags);
+    }
+
+    /// Lot FRAME-BLEND: the pixels of the picture carry the palette entry they were drawn with
+    /// ([`ENTRY_TAG`] and the entry in the low five bits, the opacity bit kept) instead of its
+    /// colour. Changes nothing until it is turned on, and costs nothing per pixel then either:
+    /// the 32 bytes of `palette_marked` are rebuilt, and the pixels read them as always. The
+    /// greyscale bit of PPUMASK is not applied to a tagged picture (it would clear the entry).
+    pub fn set_entry_tags(&mut self, on: bool) {
+        if self.entry_tags != on {
+            self.entry_tags = on;
+            self.palette_marked = marked_palette(&self.palette, on);
+            if !on {
+                self.pixel_entries = Vec::new();
+            }
+        }
+    }
+
+    /// Whether the pixels carry their entries ([`Self::set_entry_tags`]).
+    #[must_use]
+    pub const fn entry_tags(&self) -> bool {
+        self.entry_tags
+    }
+
+    /// Lot FRAME-BLEND: once a frame, at its end, the colour of each tagged pixel put back from
+    /// the frame's palette (with its greyscale), and its entry kept in [`Self::pixel_entries`].
+    /// Everything that reads the picture afterwards (the 2D view, the states' thumbnails, a
+    /// movie's hashes) sees colours as always.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn resolve_entry_tags(&mut self) {
+        let grey = if (self.frame_mask & 0x01) != 0 { 0x30 } else { 0x3F };
+        self.pixel_entries.clear();
+        self.pixel_entries.resize(self.pixels.len(), 0xFF);
+        for (pixel, entry) in self.pixels.iter_mut().zip(self.pixel_entries.iter_mut()) {
+            if *pixel & ENTRY_TAG != 0 {
+                let index = *pixel & 0x1F;
+                *entry = index;
+                *pixel = (self.frame_palette[usize::from(index)] & grey) | (*pixel & OPAQUE_PIXEL);
+            }
+        }
+    }
+
+    /// The palette entry each pixel of the last frame was drawn with, `0xFF` where it is not
+    /// known (the backdrop with rendering off, a sprite drawn past the eight of a line); empty
+    /// without [`Self::set_entry_tags`].
+    #[must_use]
+    pub fn pixel_entries(&self) -> &[u8] {
+        &self.pixel_entries
+    }
+
+    /// The palette the last frame was shown with.
+    #[must_use]
+    pub const fn frame_palette(&self) -> [u8; PALETTE_SIZE] {
+        self.frame_palette
+    }
+
+    /// The mask the colour of a pixel goes through: the greyscale bit's `$30` or the six bits of
+    /// an entry, and the opacity bit; everything while the entries are tagged.
+    pub(super) const fn color_mask(&self) -> u8 {
+        if self.entry_tags {
+            0xFF
+        } else {
+            OPAQUE_PIXEL | if (self.mask & 0x01) != 0 { 0x30 } else { 0x3F }
+        }
     }
 
     /// Returns the 32 palette bytes of the batch, mirrors filled in (REQ-CORE-045).
@@ -4196,7 +4274,11 @@ impl Ppu2C02 {
         self.palette[index] = shown;
         // AMD-050 REQ-CORE-049: the shadow entry follows, here and not per pixel. A game writes
         // a handful of palette bytes a frame; the PPU reads 61 440 pixels.
-        self.palette_marked[index] = mark(index, shown);
+        self.palette_marked[index] = if self.entry_tags {
+            tag(index)
+        } else {
+            mark(index, shown)
+        };
     }
 
     /// Tells the cartridge which address the PPU is **reading**, so that an MMC3-style board can
@@ -4573,12 +4655,22 @@ const fn mark(index: usize, color: u8) -> u8 {
     }
 }
 
-/// [`Ppu2C02::palette_marked`] built from a palette.
-const fn marked_palette(palette: &[u8; PALETTE_SIZE]) -> [u8; PALETTE_SIZE] {
+/// Lot FRAME-BLEND: entry `index` tagged ([`ENTRY_TAG`], the entry, the opacity bit of [`mark`]).
+#[allow(clippy::cast_possible_truncation)] // 0..32.
+const fn tag(index: usize) -> u8 {
+    mark(index, ENTRY_TAG | (index as u8 & 0x1F))
+}
+
+/// [`Ppu2C02::palette_marked`] built from a palette, or the entries tagged with `tags`.
+const fn marked_palette(palette: &[u8; PALETTE_SIZE], tags: bool) -> [u8; PALETTE_SIZE] {
     let mut marked = [0u8; PALETTE_SIZE];
     let mut index = 0;
     while index < PALETTE_SIZE {
-        marked[index] = mark(index, palette[index]);
+        marked[index] = if tags {
+            tag(index)
+        } else {
+            mark(index, palette[index])
+        };
         index += 1;
     }
     marked

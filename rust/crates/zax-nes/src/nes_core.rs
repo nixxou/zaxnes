@@ -330,6 +330,22 @@ impl NesCore {
         self.bus.ppu_mut().set_palette_corruption(enabled);
     }
 
+    /// Lot FRAME-BLEND: the picture's pixels carry the palette entry they were drawn with
+    /// ([`crate::ppu::ENTRY_TAG`]) instead of its colour, for a front end that mixes a game's
+    /// alternating palette. See [`crate::ppu::Ppu2C02::set_entry_tags`].
+    pub fn set_entry_tags(&mut self, on: bool) {
+        self.bus.ppu_mut().set_entry_tags(on);
+    }
+
+    /// Lot FRAME-BLEND: the palette entry of each pixel of the last frame (`0xFF` where not
+    /// known), and the palette it was shown with; the entries are empty without
+    /// [`Self::set_entry_tags`].
+    #[must_use]
+    pub fn pixel_entries(&self) -> (&[u8], [u8; 32]) {
+        let ppu = self.bus.ppu();
+        (ppu.pixel_entries(), ppu.frame_palette())
+    }
+
     /// Whether resets reach the PPU's /RST pin, as on the front-loading NES: until the
     /// pre-render line after a reset the PPU ignores `$2000`, `$2001`, `$2005` and `$2006`, and
     /// the Reset button sends it back to its power-on position. Off by default: homebrew that
@@ -2087,6 +2103,11 @@ impl NesCore {
         self.fds_end_frame();
         #[cfg(feature = "board-bbk")]
         self.bbk_end_frame();
+        // Lot FRAME-BLEND: one boolean a frame for every game; the colours put back only for a
+        // front end that asked for the entries.
+        if self.bus.ppu().entry_tags() {
+            self.bus.ppu_mut().resolve_entry_tags();
+        }
         // **One `or` of three booleans per frame for every game that wants none of this**, and
         // the whole of the smooth scrolling behind it (lot KIRBY-MERGE step 4). The branch asked
         // the question per frame instead, and the question was expensive: `hack_option_on`
@@ -3431,6 +3452,13 @@ impl NesCore {
     #[must_use]
     pub fn tile_records(&self) -> &[TileRecord] {
         self.bus.ppu().tile_records()
+    }
+
+    /// Lot FRAME-BLEND: the 32 bytes of palette RAM as the game wrote them (6 bits each), read
+    /// without the side effects of `$2007`.
+    #[must_use]
+    pub fn palette_ram(&self) -> [u8; 32] {
+        self.bus.ppu().palette_colors().1
     }
 
     /// Sets the frame counter (REQ-CORE-006).

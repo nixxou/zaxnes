@@ -138,7 +138,7 @@ impl Ppu2C02 {
         };
 
         // PPUMASK and fine X cannot change inside a batch of dots.
-        let pixels = SpanPixels::of(self.mask, i32::from(self.fine_x));
+        let pixels = SpanPixels::of(self.mask, i32::from(self.fine_x), self.color_mask());
         #[allow(clippy::cast_sign_loss)] // Visible line, 0..240.
         let row = self.scanline as usize * SCREEN_WIDTH;
 
@@ -191,7 +191,7 @@ impl Ppu2C02 {
         count: i64,
         cart: Cart<'_, '_, K>,
     ) {
-        let pixels = SpanPixels::of(self.mask, i32::from(self.fine_x));
+        let pixels = SpanPixels::of(self.mask, i32::from(self.fine_x), self.color_mask());
         #[allow(clippy::cast_sign_loss)] // Visible line, 0..240.
         let row = self.scanline as usize * SCREEN_WIDTH;
 
@@ -1225,7 +1225,7 @@ impl Ppu2C02 {
         // The greyscale bit of PPUMASK is a video effect: it changes the image but neither
         // the tile records nor the palette handed to the engine (REQ-CORE-047). The mask keeps
         // bit 6, which is not a colour.
-        if (mask & 0x01) != 0 {
+        if (mask & 0x01) != 0 && !self.entry_tags {
             color &= 0x30 | OPAQUE_PIXEL;
         }
 
@@ -1253,13 +1253,13 @@ struct SpanPixels {
 }
 
 impl SpanPixels {
-    fn of(mask: u8, fine_x: i32) -> Self {
+    fn of(mask: u8, fine_x: i32, color_mask: u8) -> Self {
         Self {
             background: (mask & 0x08) != 0,
             background_left: (mask & 0x02) != 0,
             sprites: (mask & 0x10) != 0,
             sprites_left: (mask & 0x04) != 0,
-            color_mask: OPAQUE_PIXEL | if (mask & 0x01) != 0 { 0x30 } else { 0x3F },
+            color_mask,
             shift: 15 - (fine_x & 0x07),
         }
     }

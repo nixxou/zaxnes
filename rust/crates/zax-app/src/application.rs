@@ -4517,10 +4517,13 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
     // Owner, 2026-11-28: a slang preset drawing the 2D picture replaces them.
     let host_scanlines = host.settings().get(SettingId::VideoScanlines).as_bool()
         && !crate::ui::zax_ui::shader_draws_2d(host);
-    // Lot FRAME-BLEND: `video.frame_blend`.
+    // Lot FRAME-BLEND: `video.frame_blend`. Auto on an MXM board mixes the palette entries,
+    // which the core tags in 2D (the run-ahead's displayed frame included: its picture and its
+    // entries are read before the real frame is put back, and neither is in the state).
     let blend_mode = crate::frame_blend::Mode::from_setting(
         host.settings().get(SettingId::VideoFrameBlend).as_int(),
     );
+    let palette_mix = blend_mode == crate::frame_blend::Mode::Auto && two_dimensional;
     #[allow(clippy::cast_precision_loss)] // 0..=240.
     let rows = if overscan.resize {
         (240 - overscan.top - overscan.bottom).max(1) as f32
@@ -4586,6 +4589,16 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
         session.core_mut().set_smooth_scroll_ahead(smooth_ahead);
         session.core_mut().set_tracks_playfield_scroll(hd_scroll);
         session.core_mut().set_sprite_limit(sprite_limit);
+        if let Some(core) = session.core_mut().zaxnes_mut() {
+            let tags = palette_mix
+                && core.cartridge().is_some_and(|cartridge| {
+                    crate::frame_blend::board_dithers(
+                        cartridge.mapper_number(),
+                        cartridge.rom().header().submapper,
+                    )
+                });
+            core.set_entry_tags(tags);
+        }
         session.core_mut().set_widescreen_margin(widescreen);
         session
             .core_mut()
@@ -4734,13 +4747,23 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
                         cartridge.rom().header().submapper,
                     )
                 });
-        state.frame_blend.apply(
-            blend_mode,
-            board_dithers,
-            state.emulated_now > 0,
-            (&state.picture, &state.picture_emphasis),
-            &mut state.picture_rgb,
-        );
+        // Auto on an MXM board mixes each pixel with its palette entry's other colour (the
+        // entries the core tagged, see the core's options above); otherwise the frames.
+        match session.picture_entries() {
+            Some(entries) if board_dithers && palette_mix => state.frame_blend.apply_entries(
+                state.emulated_now > 0,
+                (&state.picture, &state.picture_emphasis),
+                entries,
+                &mut state.picture_rgb,
+            ),
+            _ => state.frame_blend.apply(
+                blend_mode,
+                board_dithers,
+                state.emulated_now > 0,
+                (&state.picture, &state.picture_emphasis),
+                &mut state.picture_rgb,
+            ),
+        }
         if hd_2d {
             draw_hd_picture(state, session, width);
         }

@@ -385,6 +385,10 @@ pub struct GameSession {
 /// and finishes the frame (tile capture, conversion, frame hooks) before anything else.
 #[derive(Default)]
 struct FramePipeline {
+    /// Lot FRAME-BLEND: the palette entry of each pixel of `picture` and the palette it was
+    /// shown with, kept with it ([`zax_nes::NesCore::pixel_entries`]; empty without them).
+    entries: Vec<u8>,
+    entries_palette: [u8; 32],
     worker: Option<CoreWorker>,
     /// An engine without a ROM that stands in `GameSession::core` while the real one is away.
     ///
@@ -1038,6 +1042,7 @@ impl GameSession {
         self.pipeline.pending = Some(captured);
         self.core.work_ram_into(&mut self.pipeline.memory.ram);
         self.pipeline.picture_height = self.core.wide_picture_into(&mut self.pipeline.picture);
+        self.keep_entries();
         self.core
             .wide_emphasis_into(&mut self.pipeline.picture_emphasis);
         self.pipeline.video_phase = self.core.video_phase();
@@ -1082,6 +1087,7 @@ impl GameSession {
                 self.pipeline.pending = Some(captured);
                 self.pipeline.picture_height =
                     self.core.wide_picture_into(&mut self.pipeline.picture);
+                self.keep_entries();
                 self.core
                     .wide_emphasis_into(&mut self.pipeline.picture_emphasis);
                 self.pipeline.video_phase = self.core.video_phase();
@@ -1614,6 +1620,12 @@ impl GameSession {
         // kept the picture of the frame it captured).
         if self.pipeline.pending.is_none() {
             self.pipeline.picture_height = self.core.wide_picture_into(&mut self.pipeline.picture);
+            // `keep_entries`, written out: `worker` holds the pipeline here.
+            self.pipeline.entries.clear();
+            if let Some((entries, palette)) = self.core.zaxnes().map(NesCore::pixel_entries) {
+                self.pipeline.entries.extend_from_slice(entries);
+                self.pipeline.entries_palette = palette;
+            }
             self.core
                 .wide_emphasis_into(&mut self.pipeline.picture_emphasis);
             self.pipeline.video_phase = self.core.video_phase();
@@ -2001,6 +2013,28 @@ impl GameSession {
         self.engine.two_dimensional_mode
     }
 
+    /// Lot FRAME-BLEND: keeps the palette entries of the picture just kept.
+    fn keep_entries(&mut self) {
+        self.pipeline.entries.clear();
+        if let Some((entries, palette)) = self.core.zaxnes().map(NesCore::pixel_entries) {
+            self.pipeline.entries.extend_from_slice(entries);
+            self.pipeline.entries_palette = palette;
+        }
+    }
+
+    /// Lot FRAME-BLEND: the palette entry of each pixel of the picture
+    /// [`GameSession::copy_nes_picture`] copies and the palette it was shown with, when the core
+    /// tags them (`NesCore::set_entry_tags`).
+    #[must_use]
+    pub fn picture_entries(&self) -> Option<(&[u8], [u8; 32])> {
+        let entries = if self.shows_kept_picture() {
+            (&self.pipeline.entries[..], self.pipeline.entries_palette)
+        } else {
+            self.core.zaxnes().map(NesCore::pixel_entries)?
+        };
+        (!entries.0.is_empty()).then_some(entries)
+    }
+
     /// Whether the display reads the picture kept in the pipeline rather than the core's: while
     /// a frame runs on the emulation thread or waits to be converted, and while a frame run in
     /// real-time slices is in progress (lot FIDPLUS-B).
@@ -2012,6 +2046,7 @@ impl GameSession {
     /// scrolling shift and motion, steady sprites) for the display.
     fn keep_picture(&mut self) {
         self.pipeline.picture_height = self.core.wide_picture_into(&mut self.pipeline.picture);
+        self.keep_entries();
         self.core
             .wide_emphasis_into(&mut self.pipeline.picture_emphasis);
         self.pipeline.video_phase = self.core.video_phase();

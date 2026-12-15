@@ -19,7 +19,7 @@
 //! So the group's eight pixels come from `n`, its fetches run in their own order, and the sprite
 //! evaluation, which looks at neither, runs its dots as before.
 
-use super::{Cart, Ppu2C02, OPAQUE_PIXEL, SCREEN_WIDTH};
+use super::{Cart, Ppu2C02, SCREEN_WIDTH};
 use crate::cartridges::{BoardKind, Cartridge};
 
 /// `SPREAD[b]`: the eight bits of `b` spread over the eight bytes of a `u64`, the leftmost pixel
@@ -142,7 +142,7 @@ impl Ppu2C02 {
 
         let background = (self.mask & 0x08) != 0;
         let sprites = (self.mask & 0x10) != 0;
-        let color_mask = OPAQUE_PIXEL | if (self.mask & 0x01) != 0 { 0x30 } else { 0x3F };
+        let color_mask = self.color_mask();
         let fine_x = u32::from(self.fine_x & 0x07);
         #[allow(clippy::cast_sign_loss)] // Visible line, 0..240.
         let row = self.scanline as usize * SCREEN_WIDTH;
