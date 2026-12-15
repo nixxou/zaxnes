@@ -1113,6 +1113,7 @@ fn emulation(out: &mut Vec<SettingDescriptor>) {
     video_rust_only(out);
     video_smooth_scroll(out);
     video_sprite_limit(out);
+    video_frame_blend(out);
     video_overscan(out);
     video_nes_palette(out);
     emulation_engine(out);
@@ -2965,6 +2966,45 @@ fn video_sprite_limit(out: &mut Vec<SettingDescriptor>) {
             opt(2, "Smart"),
         ]))
         .with_label("Remove sprite limit"),
+    );
+}
+
+/// `video.frame_blend` and `video.crt_beam` (lot FRAME-BLEND, Rust-only).
+fn video_frame_blend(out: &mut Vec<SettingDescriptor>) {
+    // Rust-only (owner request, 2026-12-15): a game that alternates two pictures every frame to
+    // make colours the NES has not got (Something Nerdy's MXM games) is shown as the eye saw it
+    // on a CRT, the two frames mixed. Auto mixes them only on the boards that do it, while the
+    // alternation is seen; Always mixes every game's two last frames, as Mesen's frame blender.
+    out.push(
+        SettingDescriptor::new(
+            SettingId::VideoFrameBlend,
+            SettingKind::Enum,
+            SettingValue::Enum(1),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Video,
+        )
+        .with_domain(Domain::choice(vec![
+            opt(0, "Disabled"),
+            opt(1, "Auto"),
+            opt(2, "Always"),
+        ]))
+        .with_label("Frame blend"),
+    );
+    // The Blur Busters CRT beam simulator (MIT, slang-shaders' subframe-bfi) after the shader in
+    // use: on a display at two refreshes or more a frame, each frame is drawn as the rolling
+    // beam of a tube. Off by default; without such a display it does nothing.
+    out.push(
+        SettingDescriptor::new(
+            SettingId::VideoCrtBeam,
+            SettingKind::Bool,
+            SettingValue::Bool(false),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Video,
+        )
+        .with_domain(Domain::switch())
+        .with_label("CRT beam simulator"),
     );
 }
 

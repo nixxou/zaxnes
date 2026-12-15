@@ -3326,6 +3326,8 @@ struct RunState {
     /// It decoded from the composite signal (`video.composite_signal`), three bytes a pixel;
     /// empty with the option off.
     picture_rgb: Vec<u8>,
+    /// Lot FRAME-BLEND: the frames `video.frame_blend` mixes.
+    frame_blend: crate::frame_blend::FrameBlend,
     /// Lot HD-PACK: the game's HD pack and the HD picture of the frame shown.
     hd: crate::hd_pack::HdPackState,
     /// The scale of `hd.picture` when this frame has one, 0 otherwise.
@@ -3419,6 +3421,7 @@ impl RunState {
             picture_height: 0,
             picture_emphasis: Vec::new(),
             picture_rgb: Vec::new(),
+            frame_blend: crate::frame_blend::FrameBlend::default(),
             hd: crate::hd_pack::HdPackState::default(),
             hd_scale: 0,
             composite: zax_nes::composite::RowDecoder::default(),
@@ -4485,6 +4488,10 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
     // Owner, 2026-11-28: a slang preset drawing the 2D picture replaces them.
     let host_scanlines = host.settings().get(SettingId::VideoScanlines).as_bool()
         && !crate::ui::zax_ui::shader_draws_2d(host);
+    // Lot FRAME-BLEND: `video.frame_blend`.
+    let blend_mode = crate::frame_blend::Mode::from_setting(
+        host.settings().get(SettingId::VideoFrameBlend).as_int(),
+    );
     #[allow(clippy::cast_precision_loss)] // 0..=240.
     let rows = if overscan.resize {
         (240 - overscan.top - overscan.bottom).max(1) as f32
@@ -4681,6 +4688,30 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
             width = state.picture.len() / state.picture_height.max(1);
         }
         colour_picture(state, session, width, composite);
+        // Lot FRAME-BLEND: a Famicom 3D System picture alternates the two eyes, never mixed.
+        let blend_mode = if session.stereo_eye().is_some() {
+            crate::frame_blend::Mode::Off
+        } else {
+            blend_mode
+        };
+        let board_dithers = blend_mode == crate::frame_blend::Mode::Auto
+            && session
+                .core()
+                .zaxnes()
+                .and_then(zax_nes::NesCore::cartridge)
+                .is_some_and(|cartridge| {
+                    crate::frame_blend::board_dithers(
+                        cartridge.mapper_number(),
+                        cartridge.rom().header().submapper,
+                    )
+                });
+        state.frame_blend.apply(
+            blend_mode,
+            board_dithers,
+            state.emulated_now > 0,
+            (&state.picture, &state.picture_emphasis),
+            &mut state.picture_rgb,
+        );
         if hd_2d {
             draw_hd_picture(state, session, width);
         }
@@ -4700,6 +4731,7 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
         }
     } else {
         state.eyes = [None, None];
+        state.frame_blend.clear();
         // The 3D scene framed on the game's picture for a slang preset leaves the same sides
         // out: the overscan's in Resize, none in Fit (the cut sides show the scene there).
         #[allow(clippy::cast_possible_truncation)] // A margin of 0..=128.

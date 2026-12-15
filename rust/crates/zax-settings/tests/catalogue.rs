@@ -83,7 +83,7 @@ fn the_enumeration_covers_the_tables_and_names_its_additions() {
     // §4), which only a build with the `fceux-core` feature offers but every build carries the key
     // of, so a `games.json` crosses between them. emu.cartridge_db and emu.power_on_ram: lot CARTDB. emu.nes20_header: lot NES20DB 10a.
     // emu.fast_core: lot FAST-1. ui.key_layout, ui.key_layout_applied, ui.escape_quits: lot KEYS.
-    // emu.everdrive: lot EVERDRIVE.
+    // emu.everdrive: lot EVERDRIVE. video.frame_blend, video.crt_beam: lot FRAME-BLEND.
     assert_eq!(
         additions,
         [
@@ -228,9 +228,11 @@ fn the_enumeration_covers_the_tables_and_names_its_additions() {
             "video.bezel_rim",
             "video.comb_filter",
             "video.composite_signal",
+            "video.crt_beam",
             "video.decoder_sharpness",
             "video.dynamic_resolution",
             "video.emphasis_3d",
+            "video.frame_blend",
             "video.frozen_dot_crawl",
             "video.half_rate_3d",
             "video.hd_pack_2d",

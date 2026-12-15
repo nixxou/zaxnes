@@ -289,6 +289,10 @@ setting_ids! {
     VideoScalingFillHeight => "video.scaling_fill_height",
     // (owner request, 2026-11-28) and scanlines over it, without a slang preset.
     VideoScanlines => "video.scanlines",
+    // Lot FRAME-BLEND: the two frames of a game's temporal dithering mixed as the eye did on a
+    // CRT (Off, Auto, Always), and the Blur Busters CRT beam simulator on fast displays.
+    VideoFrameBlend => "video.frame_blend",
+    VideoCrtBeam => "video.crt_beam",
     VideoSignalKind => "video.signal_kind",
     VideoTvModel => "video.tv_model",
     VideoDecoderSharpness => "video.decoder_sharpness",

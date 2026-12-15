@@ -19,6 +19,7 @@ pub mod demo_game;
 pub mod editor_mode;
 pub mod emulation;
 mod flags;
+pub mod frame_blend;
 pub mod frame_profiler;
 pub mod frame_rate_counter;
 pub mod game_session;
