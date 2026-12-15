@@ -120,6 +120,9 @@ pub const OPAQUE_PIXEL: u8 = 0x40;
 /// Nerdy's MXM games): the front end mixes the entry's two colours and puts the colour back.
 pub const ENTRY_TAG: u8 = 0x80;
 
+/// Lot FRAME-BLEND: the bands of 8 lines the background's shift is measured by.
+pub const ENTRY_BANDS: usize = 30;
+
 /// Width of the optional 2D image, in pixels (REQ-CORE-048).
 pub const SCREEN_WIDTH: usize = 256;
 
@@ -623,6 +626,18 @@ pub struct Ppu2C02 {
     previous_pixels: Vec<u8>,
     previous_entries: Vec<u8>,
     kept_pixels: Vec<u8>,
+    /// The background tiles of the last frame (their patterns and screen positions), and how far
+    /// the background moved since the frame before, by band of 8 lines.
+    entry_tiles: Vec<(u64, u64, i16, i16)>,
+    entry_shifts: [(i16, i16); ENTRY_BANDS],
+    /// The other half of each pixel's colour and of each palette entry: the last different
+    /// colour seen there in the last few frames (`0xFF` for none), and how many frames ago. A
+    /// game that lags a frame shows the same half twice; the partner then stays the other one
+    /// instead of becoming the same colour.
+    partner_pixels: Vec<u8>,
+    partner_pixel_ages: Vec<u8>,
+    partner_palette: [u8; PALETTE_SIZE],
+    partner_palette_ages: [u8; PALETTE_SIZE],
     /// The emphasis bits (PPUMASK 5-7) the frame being drawn started with, and the writes that
     /// changed them since, by first pixel reached (`emphasis.rs`, lot FIDPLUS-D2b). Not saved,
     /// like the picture they go with. Here at the cold end for the reason `frame_palette` gives.
@@ -792,6 +807,12 @@ impl Ppu2C02 {
             previous_pixels: Vec::new(),
             previous_entries: Vec::new(),
             kept_pixels: Vec::new(),
+            entry_tiles: Vec::new(),
+            entry_shifts: [(0, 0); ENTRY_BANDS],
+            partner_pixels: Vec::new(),
+            partner_pixel_ages: Vec::new(),
+            partner_palette: [0xFF; PALETTE_SIZE],
+            partner_palette_ages: [0; PALETTE_SIZE],
             frame_mask: 0,
             emphasis_start: 0,
             emphasis_log: Vec::new(),
@@ -2035,6 +2056,127 @@ impl Ppu2C02 {
         std::mem::swap(&mut self.kept_pixels, &mut self.previous_pixels);
         self.kept_pixels.clear();
         self.kept_pixels.extend_from_slice(&self.pixels);
+        self.measure_background_shift();
+        self.update_partners();
+    }
+
+    /// The frames a partner colour is kept for once the colour stopped alternating.
+    const PARTNER_FRAMES: u8 = 4;
+
+    /// Moves the partners of [`Self::partner_pixels`] and [`Self::partner_palette`] on by this
+    /// frame: a colour that differs from the frame before (the background read where it was
+    /// before its scroll) makes that one the partner; one that does not keeps the partner a few
+    /// frames, the lag of a game that did not swap its halves this frame.
+    fn update_partners(&mut self) {
+        let [now, before] = self.entry_palettes;
+        for entry in 0..PALETTE_SIZE {
+            if now[entry] & 0x3F != before[entry] & 0x3F {
+                self.partner_palette[entry] = before[entry] & 0x3F;
+                self.partner_palette_ages[entry] = 0;
+            } else if self.partner_palette_ages[entry] < Self::PARTNER_FRAMES {
+                self.partner_palette_ages[entry] += 1;
+            } else {
+                self.partner_palette[entry] = 0xFF;
+            }
+        }
+        let length = self.pixels.len();
+        if self.partner_pixels.len() != length {
+            self.partner_pixels = vec![0xFF; length];
+            self.partner_pixel_ages = vec![0; length];
+        }
+        let rows = length / SCREEN_WIDTH;
+        let previous = (self.previous_pixels.len() == length).then_some(&self.previous_pixels);
+        for at in 0..length {
+            let (x, y) = (at % SCREEN_WIDTH, at / SCREEN_WIDTH);
+            let (dx, dy) = self.entry_shifts[(y / 8).min(ENTRY_BANDS - 1)];
+            #[allow(clippy::cast_possible_wrap)] // Screen coordinates.
+            let from = (x as i32 - i32::from(dx), y as i32 - i32::from(dy));
+            #[allow(clippy::cast_sign_loss, clippy::cast_possible_wrap)] // Checked in range.
+            let before = previous.and_then(|picture| {
+                ((0..SCREEN_WIDTH as i32).contains(&from.0) && (0..rows as i32).contains(&from.1))
+                    .then(|| picture[from.1 as usize * SCREEN_WIDTH + from.0 as usize] & 0x3F)
+            });
+            let current = self.pixels[at] & 0x3F;
+            match before {
+                Some(colour) if colour != current => {
+                    self.partner_pixels[at] = colour;
+                    self.partner_pixel_ages[at] = 0;
+                }
+                _ if self.partner_pixel_ages[at] < Self::PARTNER_FRAMES
+                    && self.partner_pixels[at] != 0xFF
+                    && (dx, dy) == (0, 0) =>
+                {
+                    self.partner_pixel_ages[at] += 1;
+                }
+                _ => self.partner_pixels[at] = 0xFF,
+            }
+        }
+    }
+
+    /// The partner colour of each pixel and of each palette entry ([`Self::update_partners`]),
+    /// `0xFF` where none.
+    #[must_use]
+    pub fn entry_partners(&self) -> (&[u8], [u8; PALETTE_SIZE]) {
+        (&self.partner_pixels, self.partner_palette)
+    }
+
+    /// How far the background moved since the frame before, by band of 8 lines: a tile whose
+    /// pattern is the only one of its kind on screen in both frames is the same tile, and its
+    /// change of position is the scroll. The band takes the shift most of its tiles agree on,
+    /// else the screen's (a band of blank tiles), else none. A front end mixing a background
+    /// pixel with the frame before reads that frame where the pixel was then.
+    fn measure_background_shift(&mut self) {
+        use std::collections::HashMap;
+        let current: Vec<(u64, u64, i16, i16)> = self
+            .tile_records()
+            .iter()
+            .filter(|t| t.background && (t.plane0 | t.plane1) != 0)
+            .map(|t| (t.plane0, t.plane1, t.x, t.y))
+            .collect();
+        let unique = |tiles: &[(u64, u64, i16, i16)]| {
+            let mut count: HashMap<(u64, u64), (u32, i16, i16)> = HashMap::new();
+            for &(p0, p1, x, y) in tiles {
+                let slot = count.entry((p0, p1)).or_insert((0, x, y));
+                slot.0 += 1;
+            }
+            count
+        };
+        let before = unique(&self.entry_tiles);
+        let now = unique(&current);
+        let mut votes: [HashMap<(i16, i16), u32>; ENTRY_BANDS] = Default::default();
+        let mut all: HashMap<(i16, i16), u32> = HashMap::new();
+        for (pattern, &(n, x, y)) in &now {
+            let Some(&(m, x0, y0)) = before.get(pattern) else {
+                continue;
+            };
+            if n != 1 || m != 1 {
+                continue;
+            }
+            let shift = (x - x0, y - y0);
+            if shift.0.abs() > 64 || shift.1.abs() > 64 {
+                continue;
+            }
+            let band = usize::try_from(y.max(0) / 8).unwrap_or(0).min(ENTRY_BANDS - 1);
+            *votes[band].entry(shift).or_default() += 1;
+            *all.entry(shift).or_default() += 1;
+        }
+        let best = |map: &HashMap<(i16, i16), u32>| {
+            map.iter()
+                .max_by_key(|&(shift, &n)| (n, -(shift.0.abs() + shift.1.abs())))
+                .map(|(&shift, _)| shift)
+        };
+        let screen = best(&all).unwrap_or((0, 0));
+        for (band, map) in votes.iter().enumerate() {
+            self.entry_shifts[band] = best(map).unwrap_or(screen);
+        }
+        self.entry_tiles = current;
+    }
+
+    /// How far the background moved since the frame before, by band of 8 lines (see
+    /// [`Self::resolve_entry_tags`]).
+    #[must_use]
+    pub const fn entry_shifts(&self) -> [(i16, i16); ENTRY_BANDS] {
+        self.entry_shifts
     }
 
     /// The picture of the frame before the last and its entries ([`Self::resolve_entry_tags`]).

@@ -354,6 +354,21 @@ impl NesCore {
         self.bus.ppu().previous_entry_frame()
     }
 
+    /// Lot FRAME-BLEND: how far the background moved since the frame before, by band of 8
+    /// lines (x and y in pixels, positive towards the right and the bottom).
+    #[must_use]
+    pub fn background_shifts(&self) -> [(i16, i16); 30] {
+        self.bus.ppu().entry_shifts()
+    }
+
+    /// Lot FRAME-BLEND: the other half of each pixel's colour and of each palette entry, the
+    /// last different colour seen there in the last few frames (`0xFF` for none): what a pixel
+    /// is mixed with, a lag frame of the game included.
+    #[must_use]
+    pub fn entry_partners(&self) -> (&[u8], [u8; 32]) {
+        self.bus.ppu().entry_partners()
+    }
+
     /// Whether resets reach the PPU's /RST pin, as on the front-loading NES: until the
     /// pre-render line after a reset the PPU ignores `$2000`, `$2001`, `$2005` and `$2006`, and
     /// the Reset button sends it back to its power-on position. Off by default: homebrew that

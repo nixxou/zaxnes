@@ -64,6 +64,8 @@ pub struct FrameBlend {
     /// before, and the colours it builds the picture in.
     palettes: Option<([u8; 32], [u8; 32])>,
     scratch: Vec<u8>,
+    /// `ZAXNES_BLEND_LOG`'s counts, none without the variable.
+    diagnostic: Option<Box<Diagnostic>>,
 }
 
 impl FrameBlend {
@@ -143,10 +145,23 @@ impl FrameBlend {
     ) {
         let [palette, before] = frames.palettes;
         self.palettes = Some((palette, before));
+        let _ = before;
         self.current.clear();
         self.previous.clear();
         if indices.is_empty() || frames.entries.len() != indices.len() {
+            if let Some(diagnostic) = self.diagnostic() {
+                diagnostic.skipped += 1;
+                diagnostic.calls += 1;
+                diagnostic.report();
+            }
             return;
+        }
+        let mut kinds = self
+            .diagnostic()
+            .map(|diagnostic| std::mem::take(&mut diagnostic.kinds));
+        if let Some(kinds) = kinds.as_mut() {
+            kinds.clear();
+            kinds.resize(indices.len(), 2);
         }
         let mut colours = std::mem::take(&mut self.scratch);
         colours_of(indices, emphasis, rgb, &mut colours);
@@ -158,20 +173,42 @@ impl FrameBlend {
                 _ => nes_color(index),
             }
         };
-        let previous = (frames.previous_picture.len() == indices.len()
+        let previous = (frames.partner_pixels.len() == indices.len()
             && frames.previous_entries.len() == indices.len())
-        .then_some((frames.previous_picture, frames.previous_entries));
+        .then_some((frames.partner_pixels, frames.previous_entries));
         for (at, (&index, &entry)) in indices.iter().zip(frames.entries).enumerate() {
+            // A pixel the overscan left out (`HIDDEN_PIXEL`) is not drawn: nothing to mix.
+            if index == zax_render::interop::HIDDEN_PIXEL {
+                if let Some(kinds) = kinds.as_mut() {
+                    kinds[at] = 3;
+                }
+                continue;
+            }
             let by_entry = (0x10..0x20).contains(&entry)
                 && palette[usize::from(entry)] & 0x3F == index & 0x3F
                 && previous.is_none_or(|(_, entries)| entries[at] == entry);
             let partner = if by_entry {
-                before[usize::from(entry)]
-            } else if let Some((picture, _)) = previous {
-                picture[at]
+                frames.partner_palette[usize::from(entry)]
+            } else if let Some((partners, _)) = previous {
+                partners[at]
             } else {
                 continue;
             };
+            if partner == 0xFF {
+                continue;
+            }
+            if let Some(kinds) = kinds.as_mut() {
+                kinds[at] = u8::from(!by_entry);
+            }
+            if let Some(diagnostic) = self.diagnostic.as_mut() {
+                diagnostic.detail.resize(indices.len(), [0; 4]);
+                diagnostic.detail[at] = [
+                    index,
+                    partner,
+                    entry,
+                    previous.map_or(0xEE, |(_, entries)| entries[at]),
+                ];
+            }
             if partner & 0x3F == index & 0x3F {
                 continue;
             }
@@ -183,7 +220,105 @@ impl FrameBlend {
         }
         rgb.clear();
         rgb.extend_from_slice(&colours);
+        if let (Some(kinds), Some(diagnostic)) = (kinds, self.diagnostic()) {
+            diagnostic.kinds = kinds;
+            diagnostic.observe(&colours);
+        }
         self.scratch = colours;
+    }
+
+    /// The diagnostic of `ZAXNES_BLEND_LOG`, created the first time when the variable is set.
+    fn diagnostic(&mut self) -> Option<&mut Diagnostic> {
+        static WANTED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        if !*WANTED.get_or_init(|| std::env::var_os("ZAXNES_BLEND_LOG").is_some()) {
+            return None;
+        }
+        Some(self.diagnostic.get_or_insert_with(Box::default))
+    }
+}
+
+/// Lot FRAME-BLEND, `ZAXNES_BLEND_LOG` (a diagnostic for the owner's tests, off otherwise): every
+/// 120 calls of [`FrameBlend::apply_entries`], a log line with the pixels of the mixed picture
+/// that still alternate (a pixel back to its colour of two pictures ago, not to the last one's),
+/// by how they were mixed: by their palette entry, with the frame before, not at all.
+#[derive(Debug, Default)]
+struct Diagnostic {
+    calls: u32,
+    skipped: u32,
+    /// The last two different mixed pictures, the newest first.
+    shown: [Vec<u8>; 2],
+    pictures: u32,
+    kinds: Vec<u8>,
+    /// Per pixel: its index, its partner, its entry and the entry the frame before.
+    detail: Vec<[u8; 4]>,
+    sample: Option<String>,
+    alternating: [u64; 3],
+    worst: usize,
+}
+
+impl Diagnostic {
+    fn observe(&mut self, picture: &[u8]) {
+        self.calls += 1;
+        if picture != self.shown[0].as_slice() {
+            if self.shown[1].len() == picture.len() && self.shown[0].len() == picture.len() {
+                let mut count = 0;
+                for at in 0..picture.len() / 3 {
+                    let range = at * 3..at * 3 + 3;
+                    if self.kinds.get(at) != Some(&3)
+                        && picture[range.clone()] == self.shown[1][range.clone()]
+                        && picture[range.clone()] != self.shown[0][range]
+                    {
+                        count += 1;
+                        let kind = usize::from(self.kinds.get(at).copied().unwrap_or(2).min(2));
+                        self.alternating[kind] += 1;
+                        if self.sample.is_none() {
+                            if let Some(d) = self.detail.get(at) {
+                                self.sample = Some(format!(
+                                    "pixel ({}, {}) index {:02X} partner {:02X} entry {:02X} entry before {:02X}",
+                                    at % 256,
+                                    at / 256,
+                                    d[0],
+                                    d[1],
+                                    d[2],
+                                    d[3]
+                                ));
+                            }
+                        }
+                    }
+                }
+                self.worst = self.worst.max(count);
+            }
+            self.pictures += 1;
+            self.shown.swap(0, 1);
+            self.shown[0].clear();
+            self.shown[0].extend_from_slice(picture);
+        }
+        self.report();
+    }
+
+    fn report(&mut self) {
+        if self.calls < 120 {
+            return;
+        }
+        crate::app_log::line(&format!(
+            "frame blend: {} calls, {} new pictures, {} skipped (picture and entries of different sizes); \
+             alternating pixels by entry {}, with the frame before {}, unmixed {}; worst picture {}",
+            self.calls,
+            self.pictures,
+            self.skipped,
+            self.alternating[0],
+            self.alternating[1],
+            self.alternating[2],
+            self.worst
+        ));
+        if let Some(sample) = self.sample.take() {
+            crate::app_log::line(&format!("frame blend: {sample}"));
+        }
+        self.calls = 0;
+        self.skipped = 0;
+        self.pictures = 0;
+        self.alternating = [0; 3];
+        self.worst = 0;
     }
 }
 
@@ -195,9 +330,13 @@ pub struct EntryFrames<'a> {
     pub entries: &'a [u8],
     /// The palettes of the frame shown and of the one before.
     pub palettes: [[u8; 32]; 2],
-    /// The picture (colour indices) and the entries of the frame before.
-    pub previous_picture: &'a [u8],
+    /// The entries of the frame before.
     pub previous_entries: &'a [u8],
+    /// The other half of each pixel's colour and of each palette entry, `0xFF` for none
+    /// (`zax_nes::NesCore::entry_partners`: the last different colour of the last few frames,
+    /// the background read where it was before its scroll).
+    pub partner_pixels: &'a [u8],
+    pub partner_palette: [u8; 32],
 }
 
 /// The equal mix of two channels, rounded up.
@@ -331,11 +470,16 @@ mod tests {
         let entries = [0x11, 0x05, 0xFF, 0x11];
         let previous_picture = [0x0F, 0x17, 0x21, 0x0D];
         let previous_entries = [0x11, 0x0D, 0xFF, 0x11];
+        let mut partner_palette = [0xFF; 32];
+        partner_palette[0x11] = 0x0F;
+        let partner_pixels = [0xFF, 0x17, 0xFF, 0xFF];
+        let _ = previous_picture;
         let frames = EntryFrames {
             entries: &entries,
             palettes: [palette, before],
-            previous_picture: &previous_picture,
             previous_entries: &previous_entries,
+            partner_pixels: &partner_pixels,
+            partner_palette,
         };
         blend.apply_entries((&picture, &[]), &frames, &mut rgb);
         let pair = |a: u8, b: u8| {

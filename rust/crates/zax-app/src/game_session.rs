@@ -2021,18 +2021,21 @@ impl GameSession {
             crate::frame_blend::EntryFrames {
                 entries: &kept.entries,
                 palettes: kept.palettes,
-                previous_picture: &kept.previous_picture,
                 previous_entries: &kept.previous_entries,
+                partner_pixels: &kept.partner_pixels,
+                partner_palette: kept.partner_palette,
             }
         } else {
             let core = self.core.zaxnes()?;
             let (entries, palettes) = core.pixel_entries();
-            let (previous_picture, previous_entries) = core.previous_entry_frame();
+            let (_, previous_entries) = core.previous_entry_frame();
+            let (partner_pixels, partner_palette) = core.entry_partners();
             crate::frame_blend::EntryFrames {
                 entries,
                 palettes,
-                previous_picture,
                 previous_entries,
+                partner_pixels,
+                partner_palette,
             }
         };
         (!frames.entries.is_empty()).then_some(frames)
@@ -2331,21 +2334,24 @@ mod tests {
 struct KeptEntries {
     entries: Vec<u8>,
     palettes: [[u8; 32]; 2],
-    previous_picture: Vec<u8>,
     previous_entries: Vec<u8>,
+    partner_pixels: Vec<u8>,
+    partner_palette: [u8; 32],
 }
 
 /// Copies the core's [`KeptEntries`] into `kept`.
 fn keep_entry_frames(core: &crate::emulation::engine_handle::EngineHandle, kept: &mut KeptEntries) {
     kept.entries.clear();
-    kept.previous_picture.clear();
     kept.previous_entries.clear();
+    kept.partner_pixels.clear();
     if let Some(core) = core.zaxnes() {
         let (entries, palettes) = core.pixel_entries();
         kept.entries.extend_from_slice(entries);
         kept.palettes = palettes;
-        let (picture, previous) = core.previous_entry_frame();
-        kept.previous_picture.extend_from_slice(picture);
-        kept.previous_entries.extend_from_slice(previous);
+        kept.previous_entries
+            .extend_from_slice(core.previous_entry_frame().1);
+        let (partners, palette) = core.entry_partners();
+        kept.partner_pixels.extend_from_slice(partners);
+        kept.partner_palette = palette;
     }
 }
