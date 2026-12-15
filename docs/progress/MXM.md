@@ -71,3 +71,11 @@ frames identical after a load).
 `feat/everdrive` 289b323d against `feat/mxm` 8dfbe212, the PR-1 set: every ROM within
 -0.0006 % and +0.0011 % (m0), under the +0.02 % a board may cost. MMC5 0.0000 %, smb3 +0.0001 %,
 mm2 -0.0005 %.
+
+## Collisions (2026-12-15)
+
+`mxm_tests.rs` checks each release's header against the other users of its number: 800 against
+the FlameCyclone multicart of the cartridge database (`64201CFC`, no PRG-RAM), 128 against an old
+iNES 128 (T-262, now 265), 220.1 against the N8 build (MX13), an iNES 220 and a 220.0. Real dumps:
+Gyruss `D0FD4140` (an iNES 220 header) still goes to 302 through the database and plays. Counts:
+nes20db has one 800 (FlameCyclone), no 128/220/801; G:\ever has 1 x 128, 3 x 220, 3 x 800, 1 x 801.
