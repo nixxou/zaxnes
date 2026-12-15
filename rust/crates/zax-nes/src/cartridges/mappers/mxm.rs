@@ -21,9 +21,10 @@
 //! handed back by [`Mapper::ppu_peek`] (patterns) and [`Mapper::read_nametable_from_vram`]
 //! (nametables, which may come from console VRAM). The Rainbow (682) is built the same way.
 //!
-//! Not here: mapper 128 (*Bad Apple*, file streaming over the N8 FIFO) and the older MXM-0
-//! (220.1); expansion audio, which nesgoemu does not have either; the 3D tile capture of the
-//! substituted backgrounds.
+//! The expansion audio is [`MxmAudio`], reverse-engineered from MesenMXM since nesgoemu has
+//! none. Not here: mapper 128 (*Bad Apple*) and the older MXM-0 (220.1), which have their own
+//! modules; the 3D tile capture of the substituted backgrounds.
+use super::mxm_audio::MxmAudio;
 use super::{Mapper, NO_ROM_WINDOW};
 use crate::cartridges::{BankWindows, Cartridge, CartridgeMemory, ChrFetch, ChrView};
 use crate::state::{InvalidState, StateReader, StateWriter};
@@ -217,6 +218,9 @@ pub struct Mxm {
     transfer_target: [u8; 4],
     transfer_offset: Option<usize>,
     chr_extension: Vec<u8>,
+
+    /// The sound chip, kept across a reset like the RAM.
+    audio: MxmAudio,
 }
 
 const fn repeat_palette(palette: u8) -> u8 {
@@ -248,6 +252,7 @@ impl Mxm {
     pub(crate) fn new(memory: &CartridgeMemory, mxm801: bool) -> Self {
         let mut board = Self::blank(mxm801);
         board.reset_registers(memory);
+        board.audio = MxmAudio::new(memory.rom().header().region);
         board
     }
 
@@ -257,10 +262,12 @@ impl Mxm {
         let extra = std::mem::replace(&mut self.extra_ram, Box::new([0; EXTRA_RAM]));
         let table = std::mem::replace(&mut self.remap_table, Box::new([0; REMAP_TABLE]));
         let chr_extension = std::mem::take(&mut self.chr_extension);
+        let audio = std::mem::replace(&mut self.audio, MxmAudio::new(crate::NesRegion::Ntsc));
         *self = Self {
             extra_ram: extra,
             remap_table: table,
             chr_extension,
+            audio,
             ..Self::blank(mxm801)
         };
         self.remap_table.fill(0);
@@ -376,6 +383,7 @@ impl Mxm {
             transfer_target: [0; 4],
             transfer_offset: None,
             chr_extension: Vec::new(),
+            audio: MxmAudio::new(crate::NesRegion::Ntsc),
         }
     }
 
@@ -1481,6 +1489,7 @@ impl Mapper for Mxm {
                 .map_or(u64::MAX, |offset| offset as u64),
         );
         writer.write_blob(&self.chr_extension);
+        self.audio.save_state(writer);
     }
 
     #[allow(clippy::too_many_lines)] // The mirror of `save_registers`.
@@ -1619,6 +1628,7 @@ impl Mapper for Mxm {
         next.transfer_offset =
             (offset != u64::MAX).then(|| usize::try_from(offset).unwrap_or(usize::MAX));
         next.chr_extension = reader.read_blob()?;
+        next.audio.load_state(reader)?;
         if next.chr_extension.len() > CHR_EXTENSION_MAX {
             return Err(InvalidState::corrupt(
                 "MXM-1: CHR extension too large".to_string(),
@@ -1646,14 +1656,23 @@ impl Mapper for Mxm {
         None
     }
 
-    /// `ClockCPU`: the IRQ-entry phase and the read inhibit.
-    fn on_cpu_cycle(&mut self, _memory: &mut CartridgeMemory) {
+    /// `ClockCPU`: the IRQ-entry phase, the read inhibit and the sound chip.
+    fn on_cpu_cycle(&mut self, memory: &mut CartridgeMemory) {
+        self.audio.step_cpu_cycle(memory.rom().prg_rom());
         self.irq_phase = (self.irq_phase + 1) & 0x0F;
         if self.irq_pending && !self.previous_pending {
             self.irq_phase = 3;
         }
         self.previous_pending = self.irq_pending;
         self.read_inhibit = self.read_inhibit.saturating_sub(1);
+    }
+
+    /// `M` of REQ-CORE-073: the chip's output, which MesenMXM adds to its APU mix at unit
+    /// gain, in this mixer's units (MX16). **Bipolar**, unlike every other board's `M`: the chip
+    /// mixes signed samples about zero, so a silent chip is exactly 0 and the lower clip is
+    /// the only one that can bind, as for the others.
+    fn expansion_audio_output(&self) -> Option<i32> {
+        Some(self.audio.level())
     }
 
     fn prg_ram_enabled(&self) -> bool {
@@ -1718,6 +1737,7 @@ impl Mapper for Mxm {
         value: u8,
     ) -> bool {
         match address {
+            0x4200..=0x42FF | 0x5120..=0x5125 => self.audio.write(address, value),
             0x5000..=0x5FFF => self.write_register_value(memory, address, value),
             0x6000..=0xFFFF => self.write_cpu(memory, address, value),
             _ => return false,

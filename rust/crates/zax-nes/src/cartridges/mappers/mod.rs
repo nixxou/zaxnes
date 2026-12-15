@@ -197,6 +197,8 @@ mod racermate;
 #[cfg(feature = "board-mxm")]
 mod mxm;
 #[cfg(feature = "board-mxm")]
+mod mxm_audio;
+#[cfg(feature = "board-mxm")]
 mod mxm0;
 #[cfg(feature = "board-mxm")]
 mod mxm128;

@@ -61,10 +61,10 @@ The N8 build also writes `$5121`, `$5123`, `$5125` thousands of times; nesgoemu 
 ## Register audit (dynamic, 3000 frames each, 2026-12-15)
 
 Unanswered reads: none, on the MesenMXM and N8 builds of Former Dawn and on Hover Boots. Ignored
-writes: only ``/``/`` (once each) and then `` x1024, `` x4096, `` x4096:
-an address set once per port and a table uploaded through it, at boot. That is the expansion
-audio's (one routine, bank 508), not yet emulated. Savestates round-trip on all five demos (240
-frames identical after a load).
+writes: only `$5120`/`$5122`/`$5124` (once each) and then `$5121` x1024, `$5123` x4096, `$5125`
+x4096: an address set once per port and a table uploaded through it, at boot. That is the expansion
+audio's (one routine, bank 508), emulated since, see below. Savestates round-trip on all five demos
+(240 frames identical after a load).
 
 ## Perf (callgrind, clean builds from `git archive`, 300 frames, 2026-12-15)
 
@@ -79,3 +79,22 @@ the FlameCyclone multicart of the cartridge database (`64201CFC`, no PRG-RAM), 1
 iNES 128 (T-262, now 265), 220.1 against the N8 build (MX13), an iNES 220 and a 220.0. Real dumps:
 Gyruss `D0FD4140` (an iNES 220 header) still goes to 302 through the database and plays. Counts:
 nes20db has one 800 (FlameCyclone), no 128/220/801; G:\ever has 1 x 128, 3 x 220, 3 x 800, 1 x 801.
+
+## Expansion audio (2026-12-15)
+
+`mxm_audio.rs`, reverse-engineered from MesenMXM (`MXM1ExpansionAudio` in the Former Dawn v3.2
+`MesenCore.dll`, read with Ghidra; no code copied, the behaviour rewritten). Register map in the
+module's own note. `$4200-$42FF` and `$5120-$5125` go to the chip; it runs on every CPU cycle and
+outputs at 44 100 Hz. Checks:
+
+- Former Dawn (MesenMXM and N8 builds): 30 s from power-on, the chip's part alone (the difference
+  with a run where it is muted) is tonal (spectral flatness 0.15, harmonics at 37, 74, 148,
+  223 Hz), RMS 1 097 against the APU's 802, no clipped sample in the mix.
+- Savestate: pixels and audio identical over 240 frames after a load, Former Dawn and Hover Boots.
+- Hover Boots writes the init sequence (`$42FF=$83`, `$42FE=$70`) but no note in 30 s of
+  scripted Start presses: unverified (MX17).
+- Unit tests: register map, voice step and loop, output formula, delay settling, state round trip.
+
+Leads MX14-MX17 (interpolation phases against the blog's 2048-entry table, delay addressing,
+level, region). The blog ("Expansion Evolution") confirms 8 voices of 8-bit PCM (4 SFX, 4 music),
+44.1 kHz at most, windowed sinc and two echo buffers.

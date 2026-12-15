@@ -2837,4 +2837,33 @@ and that the MesenMXM and N8 builds differ, so each lead names the build it was 
   here every nametable read moves the latch (the garbage ones are followed by a real one before
   any pattern read), and CPU `$2007` reads of the attribute table get the descriptor palette.
 - **220.1** counts 170 PPU reads a line; the CRT blend of the two palette phases is the display's
-  (the board alternates them; this core shows one per frame).- **MX13 House of Truth for the EverDrive N8 (non-Pro) and the PowerPak** (220.1, `377BA01C`, 32 KiB`n  of PRG and 512 KiB of CHR; the two files are identical): another layout of the same scene. Its CHR`n  holds sixteen copies of a 16 KiB pattern area, then 256 KiB of four values only (ready-made`n  attribute bytes, by fine Y and phase, it seems); its code writes ``, ``, `` besides the`n  N8 Pro build's registers. Under the MXM-0 it draws garbage, so 220.1 is now taken only with the`n  N8 Pro's 24 KiB of CHR and this build stays refused. References: its `220.RBF` (N8) and`n  `MAPDC.MAP` (PowerPak).
+  (the board alternates them; this core shows one per frame).
+- **MX13 House of Truth for the EverDrive N8 (non-Pro) and the PowerPak** (220.1, `377BA01C`, 32 KiB
+  of PRG and 512 KiB of CHR; the two files are identical): another layout of the same scene. Its CHR
+  holds sixteen copies of a 16 KiB pattern area, then 256 KiB of four values only (ready-made
+  attribute bytes, by fine Y and phase, it seems); its code writes `$6003`, `$6005`, `$6006` besides
+  the N8 Pro build's registers. Under the MXM-0 it draws garbage, so 220.1 is now taken only with the
+  N8 Pro's 24 KiB of CHR and this build stays refused. References: its `220.RBF` (N8) and
+  `MAPDC.MAP` (PowerPak).
+- **MX14 MXM-1 audio is MesenMXM's, not the board's.** `mxm_audio.rs` follows the class
+  `MXM1ExpansionAudio` of the *Former Dawn* demo v3.2's `MesenCore.dll` line for line: eight voices
+  of signed 8-bit PCM read from PRG-ROM, voices 0-3 stepped four times and 4-7 once per output
+  sample, a two-phase seven-tap kernel (the 1 KiB the game uploads through `$5120/$5121`), two
+  delay lines with feedback, output at the CPU clock / 44 100. The studio's blog ("Expansion
+  Evolution", 2024) describes the hardware differently in places: a 2048-entry windowed-sinc table,
+  seven lobes, Hann window, which reads as more phases than the two MesenMXM uses, and an 11-bit
+  delta-sigma DAC. Only a capture of the N8 Pro FPGA build (`mxm.rbf`) or of a real cartridge can
+  say which interpolation the board does.
+- **MX15 the delay lines' addressing.** MesenMXM adds the base (`$42F2`/`$42F6` << 8) and the index
+  as signed 16-bit values into a 64 KiB buffer each, so a base of `$80` or more reads before the
+  buffer (into the other line or the kernel). Here the sum wraps inside the line's own 64 KiB. The
+  demos use base 0 and a length of `$2000`, where the two agree.
+- **MX16 the level.** MesenMXM adds the chip's output to its NES mix at unit gain (the VRC7's
+  channel, where the two APU pulses at full volume make 1 287). The level here keeps that ratio to
+  `PULSE_TABLE[30]`, so the chip sits against the APU as in MesenMXM; neither is measured on
+  hardware. The output is also **bipolar** (signed samples about zero), the one `M` of REQ-CORE-073
+  that is: a silent chip is exactly 0, and the lower clip is still the only one that can bind.
+- **MX17 region.** MesenMXM divides its own console's CPU clock (NTSC, PAL, Dendy); the board here
+  reads the header's region, so a dump forced to another region keeps the header's sound rate.
+  *Hover Boots* writes the chip's init sequence but triggered no note in 30 s of scripted input:
+  its sound is unverified.
