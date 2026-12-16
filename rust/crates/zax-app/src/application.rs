@@ -4772,6 +4772,11 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
             let phase = cartridge.and_then(zax_nes::cartridges::Cartridge::display_phase);
             if let Some(change) = state.dither_watch.update(phase, state.emulated_now) {
                 state.dither_notice = Some(change);
+                crate::app_log::line(&format!(
+                    "frame blend: palette mix {} (last looks, oldest first: {})",
+                    if change { "on" } else { "off" },
+                    state.dither_watch.history_text()
+                ));
             }
         } else if state.dither_watch.reset() {
             state.dither_notice = Some(false);
