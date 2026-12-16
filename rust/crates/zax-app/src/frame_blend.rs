@@ -547,7 +547,9 @@ mod tests {
         let previous_entries = [0x11, 0x0D, 0xFF, 0x11];
         let mut partner_palette = [0xFF; 32];
         partner_palette[0x11] = 0x0F;
-        let partner_pixels = [0xFF, 0x17, 0xFF, 0xFF];
+        // The core gives the sprite pixel its entry's colour in the other half (0x0F), the
+        // background pixel its paired pixel (0x17), nothing for the rest.
+        let partner_pixels = [0x0F, 0x17, 0xFF, 0xFF];
         let _ = previous_picture;
         let frames = EntryFrames {
             entries: &entries,
