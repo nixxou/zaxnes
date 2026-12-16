@@ -1798,7 +1798,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ),
     (
         "detail.emu.mxm_palette_mix",
-        "Something Nerdy's MXM boards (mappers 800 and 801, Former Dawn) let a game alternate two halves of its picture every frame for colours the NES has not got: on a CRT the eye fuses them, on a flat screen they flicker. While the board shows the game flipping its halves (8 frames in a row; 8 without a flip stop it, the few the game lags do not), the 2D picture shows the two mixed: each sprite pixel with the colour its palette entry has in the other half, each background pixel with the same spot of the scenery in the other half, so nothing shakes while the picture scrolls. Every other game is left as it is. The smooth scrolling from run-ahead is paused for these games meanwhile. 2D picture only. Default: on.",
+        "Something Nerdy's MXM boards (mappers 800 and 801, Former Dawn) let a game alternate two halves of its picture every frame for colours the NES has not got: on a CRT the eye fuses them, on a flat screen they flicker. While the board shows the game flipping its halves (8 frames in a row; 8 without a flip stop it, the few the game lags do not), the 2D picture shows the two mixed: each sprite pixel with the colour its palette entry has in the other half, each background pixel with the same spot of the scenery in the other half, so nothing shakes while the picture scrolls. Every other game is left as it is. The smooth scrolling from run-ahead works with it, sideways only. 2D picture only. Default: on.",
     ),
     (
         "detail.emu.rainbow_network",

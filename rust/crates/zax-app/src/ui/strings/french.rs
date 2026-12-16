@@ -1783,7 +1783,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ),
     (
         "detail.emu.mxm_palette_mix",
-        "Les cartes MXM de Something Nerdy (mappers 800 et 801, Former Dawn) permettent à un jeu d'alterner deux moitiés de son image à chaque trame pour obtenir des couleurs que la NES n'a pas : sur un téléviseur cathodique l'œil les fond, sur un écran plat elles scintillent. Tant que la carte montre le jeu en train d'alterner ses moitiés (8 trames de suite ; 8 sans bascule l'arrêtent), l'image 2D montre les deux mélangées : chaque pixel de sprite avec la couleur de son entrée de palette dans l'autre moitié, chaque pixel du décor avec le même point du décor dans l'autre moitié, si bien que rien ne tremble pendant les défilements. Tous les autres jeux restent tels quels. Le défilement fluide par run-ahead est suspendu pour ces jeux pendant ce temps. Image 2D seulement. Par défaut : activé.",
+        "Les cartes MXM de Something Nerdy (mappers 800 et 801, Former Dawn) permettent à un jeu d'alterner deux moitiés de son image à chaque trame pour obtenir des couleurs que la NES n'a pas : sur un téléviseur cathodique l'œil les fond, sur un écran plat elles scintillent. Tant que la carte montre le jeu en train d'alterner ses moitiés (8 trames de suite ; 8 sans bascule l'arrêtent), l'image 2D montre les deux mélangées : chaque pixel de sprite avec la couleur de son entrée de palette dans l'autre moitié, chaque pixel du décor avec le même point du décor dans l'autre moitié, si bien que rien ne tremble pendant les défilements. Tous les autres jeux restent tels quels. Le défilement fluide par run-ahead fonctionne avec lui, à l'horizontale seulement. Image 2D seulement. Par défaut : activé.",
     ),
     (
         "detail.emu.rainbow_network",
