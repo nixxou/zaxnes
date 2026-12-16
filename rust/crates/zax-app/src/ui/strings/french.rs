@@ -320,7 +320,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("setting.video.vsync", "Synchronisation verticale"),
     ("setting.video.render_method", "Méthode de rendu"),
     ("setting.video.res_scale", "Échelle de résolution"),
-    ("setting.video.anti_alias", "Anticrénelage"),
+    ("setting.video.anti_alias", "Anticrénelage (3D)"),
     ("setting.render.mesh_algo", "Algorithme de maillage"),
     ("setting.render.shadow", "Ombres"),
     // AMD-049 REQ-SCN-075, un réglage propre à Zaxnes : le backdrop que le script d'un profil
@@ -1220,8 +1220,9 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
          scène est rendue une seule fois et les contours sont cherchés dans la profondeur de \
          l'image, de sorte que les formes sont adoucies sans qu'une texture soit jamais touchée, \
          pour environ le tiers de la mémoire du MSAA 4×. Il laisse le contour de la barre d'état \
-         tel quel. Le coût des trois croît avec la résolution. Par défaut : MSAA 4× sur le bureau, \
-         Aucun sur une console portable.",
+         tel quel. Le coût des trois croît avec la résolution. Vue 3D uniquement : l'image 2D n'a \
+         pas d'arêtes obliques à adoucir, elle n'est donc jamais anticrénelée. Par défaut : MSAA 4× \
+         sur le bureau, Aucun sur une console portable.",
     ),
     (
         "detail.video.skip_frame",

@@ -4625,6 +4625,7 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
             .set_widescreen_vertical_margin(widescreen_y);
         session.set_strict_wide_edges(strict_edges);
     }
+    let anti_alias_setting = host.settings().get(SettingId::VideoAntiAlias).as_int();
     let (session, scene) = host.session_and_scene_mut();
     let Some(session) = session else {
         scene.two_dimensional_mode = false;
@@ -4651,6 +4652,14 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
     // (Q-037) adds the hot F11 toggle to the "2D Mode" profile of REQ-SCN-055: the host combines
     // the two, and nothing of the session is reloaded to switch.
     scene.two_dimensional_mode = two_dimensional;
+    // Owner, 2026-12-17: no anti-aliasing on the 2D picture. Multisampling only smooths the
+    // edges of triangles: on the picture's two it smoothed nothing and showed their shared edge,
+    // a diagonal line across a moving picture (Former Dawn with MegaBezel). The player's level
+    // stays the setting and is back in 3D.
+    let anti_alias = if two_dimensional { 0 } else { anti_alias_setting };
+    if scene.settings.anti_alias() != anti_alias {
+        scene.settings.set_anti_alias(anti_alias);
+    }
     if two_dimensional {
         state.picture_height =
             session.copy_nes_picture_layers(&mut state.picture, &mut scene.picture_overlay);
