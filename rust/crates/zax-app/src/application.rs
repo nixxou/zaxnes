@@ -3354,6 +3354,10 @@ struct RunState {
     picture_rgb: Vec<u8>,
     /// Lot FRAME-BLEND: the frames `video.frame_blend` mixes.
     frame_blend: crate::frame_blend::FrameBlend,
+    /// Whether the game alternates its two halves (`video.frame_blend` Auto), and the debug
+    /// notice of a change, shown the next frame.
+    dither_watch: crate::frame_blend::DitherWatch,
+    dither_notice: Option<bool>,
     /// Lot HD-PACK: the game's HD pack and the HD picture of the frame shown.
     hd: crate::hd_pack::HdPackState,
     /// The scale of `hd.picture` when this frame has one, 0 otherwise.
@@ -3450,6 +3454,8 @@ impl RunState {
             picture_emphasis: Vec::new(),
             picture_rgb: Vec::new(),
             frame_blend: crate::frame_blend::FrameBlend::default(),
+            dither_watch: crate::frame_blend::DitherWatch::default(),
+            dither_notice: None,
             hd: crate::hd_pack::HdPackState::default(),
             hd_scale: 0,
             composite: zax_nes::composite::RowDecoder::default(),
@@ -4480,6 +4486,15 @@ fn draw_hd_picture(state: &mut RunState, session: &GameSession, width: usize) {
 
 fn update_scene(host: &mut AppHost, state: &mut RunState) {
     let two_dimensional = host.showing_two_dimensional();
+    // Lot FRAME-BLEND (owner, 2026-12-16): a debug notice when the palette mix starts or stops.
+    if let Some(on) = state.dither_notice.take() {
+        let text = if on {
+            "Debug : Blend activ\u{e9}"
+        } else {
+            "Debug : Blend d\u{e9}sactiv\u{e9}"
+        };
+        host.show_notification(text, false);
+    }
     let composite = composite_options(host);
     tint_scene(host, state, two_dimensional);
     // How far into the emulated frame the display is, for the experimental 120 Hz scrolling.
@@ -4744,19 +4759,30 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
         } else {
             blend_mode
         };
-        let board_dithers = blend_mode == crate::frame_blend::Mode::Auto
-            && session
-                .core()
-                .zaxnes()
-                .and_then(zax_nes::NesCore::cartridge)
-                .is_some_and(|cartridge| {
-                    crate::frame_blend::board_dithers(
-                        cartridge.mapper_number(),
-                        cartridge.rom().header().submapper,
-                    )
-                });
+        let cartridge = session
+            .core()
+            .zaxnes()
+            .and_then(zax_nes::NesCore::cartridge);
+        let candidate = blend_mode == crate::frame_blend::Mode::Auto
+            && cartridge.is_some_and(|cartridge| {
+                crate::frame_blend::board_dithers(
+                    cartridge.mapper_number(),
+                    cartridge.rom().header().submapper,
+                )
+            });
+        // Owner, 2026-12-16: only while the game is seen alternating its two halves (the
+        // board's phase flipped 8 frames in a row), not on the board's number alone.
+        if candidate && palette_mix {
+            let phase = cartridge.and_then(zax_nes::cartridges::Cartridge::display_phase);
+            if let Some(change) = state.dither_watch.update(phase, state.emulated_now) {
+                state.dither_notice = Some(change);
+            }
+        } else if state.dither_watch.reset() {
+            state.dither_notice = Some(false);
+        }
+        let board_dithers = candidate && state.dither_watch.active();
         // Auto on an MXM board mixes each pixel with its palette entry's other colour (the
-        // entries the core tagged, see the core's options above); otherwise the frames.
+        // entries the core tagged, see the core's options above); otherwise nothing.
         match session.picture_entries() {
             Some(frames) if board_dithers && palette_mix => state.frame_blend.apply_entries(
                 (&state.picture, &state.picture_emphasis),
@@ -4791,6 +4817,9 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
     } else {
         state.eyes = [None, None];
         state.frame_blend.clear();
+        if state.dither_watch.reset() {
+            state.dither_notice = Some(false);
+        }
         // The 3D scene framed on the game's picture for a slang preset leaves the same sides
         // out: the overscan's in Resize, none in Fit (the cut sides show the scene there).
         #[allow(clippy::cast_possible_truncation)] // A margin of 0..=128.

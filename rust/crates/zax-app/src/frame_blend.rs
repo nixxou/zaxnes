@@ -54,6 +54,70 @@ pub const fn board_dithers(mapper: i32, submapper: i32) -> bool {
     matches!((mapper, submapper), (800 | 801, _) | (128, 0) | (220, 1))
 }
 
+/// The frames the board's phase must flip in a row before the palette mix starts (owner,
+/// 2026-12-16).
+pub const DITHER_CONFIRM: u8 = 8;
+/// The frames without a flip after which it stops: one frame the game lagged (the same half
+/// twice) does not stop it.
+pub const DITHER_RELEASE: u8 = 3;
+
+/// Lot FRAME-BLEND: whether the game alternates its two halves now, from the board's phase
+/// (`$5081` bit 1 on MXM-1, [`zax_nes::cartridges::Cartridge::display_phase`]). A board with no
+/// phase never starts the mix, nor a game that writes the register without flipping it every
+/// frame. Watched once per displayed frame on the real frame (the run-ahead's frame is put back
+/// before), `emulated` the frames emulated since the last look: an even count expects the same
+/// half.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct DitherWatch {
+    last: Option<bool>,
+    flips: u8,
+    holds: u8,
+    active: bool,
+}
+
+impl DitherWatch {
+    /// Takes the phase of the last emulated frame; returns whether the mix just started
+    /// (`Some(true)`) or stopped (`Some(false)`).
+    pub fn update(&mut self, phase: Option<bool>, emulated: u32) -> Option<bool> {
+        if emulated == 0 {
+            return None;
+        }
+        let flipped = match (self.last, phase) {
+            (Some(was), Some(now)) => (was != now) == (emulated % 2 == 1),
+            _ => false,
+        };
+        self.last = phase;
+        if flipped {
+            self.flips = self.flips.saturating_add(1);
+            self.holds = 0;
+        } else {
+            self.holds = self.holds.saturating_add(1);
+            self.flips = 0;
+        }
+        let was = self.active;
+        if phase.is_none() || self.holds >= DITHER_RELEASE {
+            self.active = false;
+        } else if self.flips >= DITHER_CONFIRM {
+            self.active = true;
+        }
+        (was != self.active).then_some(self.active)
+    }
+
+    /// Whether the mix runs.
+    #[must_use]
+    pub const fn active(&self) -> bool {
+        self.active
+    }
+
+    /// Forgets the game watched (another game, the mix not asked for); returns whether the mix
+    /// was running.
+    pub fn reset(&mut self) -> bool {
+        let was = self.active;
+        *self = Self::default();
+        was
+    }
+}
+
 /// The colours of the last two emulated frames.
 #[derive(Debug, Default)]
 pub struct FrameBlend {
@@ -503,5 +567,34 @@ mod tests {
         assert!(board_dithers(800, 0) && board_dithers(801, 3));
         assert!(board_dithers(128, 0) && board_dithers(220, 1));
         assert!(!board_dithers(128, 1) && !board_dithers(220, 0) && !board_dithers(4, 0));
+    }
+
+    #[test]
+    fn the_mix_starts_after_eight_flips_and_stops_after_three_holds() {
+        let mut watch = DitherWatch::default();
+        let mut half = false;
+        // The first look has nothing to compare with, then 7 flips: not yet.
+        for _ in 0..8 {
+            assert_eq!(watch.update(Some(half), 1), None);
+            half = !half;
+        }
+        assert!(!watch.active());
+        assert_eq!(watch.update(Some(half), 1), Some(true));
+        // A lagged frame (the same half twice) does not stop it, nor two emulated at once.
+        assert_eq!(watch.update(Some(half), 1), None);
+        assert_eq!(watch.update(Some(!half), 1), None);
+        assert_eq!(watch.update(Some(!half), 2), None);
+        assert_eq!(watch.update(Some(!half), 0), None);
+        assert!(watch.active());
+        // Three frames without a flip stop it.
+        assert_eq!(watch.update(Some(!half), 1), None);
+        assert_eq!(watch.update(Some(!half), 1), None);
+        assert_eq!(watch.update(Some(!half), 1), Some(false));
+        // A board without a phase never starts it.
+        let mut none = DitherWatch::default();
+        for _ in 0..20 {
+            assert_eq!(none.update(None, 1), None);
+        }
+        assert!(!watch.reset() && !none.reset());
     }
 }
