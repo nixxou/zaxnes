@@ -3358,6 +3358,9 @@ struct RunState {
     /// notice of a change, shown the next frame.
     dither_watch: crate::frame_blend::DitherWatch,
     dither_notice: Option<bool>,
+    /// The sprites the smooth scrolling draws apart, mixed by the palette mix (four bytes a
+    /// pixel), empty otherwise.
+    overlay_rgba: Vec<u8>,
     /// Lot HD-PACK: the game's HD pack and the HD picture of the frame shown.
     hd: crate::hd_pack::HdPackState,
     /// The scale of `hd.picture` when this frame has one, 0 otherwise.
@@ -3456,6 +3459,7 @@ impl RunState {
             frame_blend: crate::frame_blend::FrameBlend::default(),
             dither_watch: crate::frame_blend::DitherWatch::default(),
             dither_notice: None,
+            overlay_rgba: Vec::new(),
             hd: crate::hd_pack::HdPackState::default(),
             hd_scale: 0,
             composite: zax_nes::composite::RowDecoder::default(),
@@ -4594,13 +4598,12 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
         .get(SettingId::EmuSmoothScrollAhead)
         .as_bool()
         && host.settings().get(SettingId::EmuRunAhead).as_int() >= 1
-        && host.display_rate > 61.0
-        // Lot FRAME-BLEND: not with the palette mix, which it would undo (its sprites drawn
-        // apart, unmixed; its widened picture no longer the core's, whose entries are known).
-        && !mixing_board;
+        && host.display_rate > 61.0;
     // Owner, 2026-11-28: the bare edge filled from the frame before whenever the smoothing is
-    // on, not an option.
-    let fill_edge = smooth_ahead;
+    // on, not an option. Lot FRAME-BLEND: not while the palette mix runs, whose entries are the
+    // core's picture's: the edge would widen it, and the frame before is the other half (its
+    // strip would flicker); the few columns uncovered are left out, as without the option.
+    let fill_edge = smooth_ahead && !(mixing_board && state.dither_watch.active());
     let sprite_limit = match host
         .settings()
         .get(SettingId::VideoRemoveSpriteLimit)
@@ -4778,12 +4781,23 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
         }
         // The palette mix: each pixel mixed with its palette entry's other colour (the entries
         // the core tagged, see the core's options above); otherwise `video.frame_blend`.
+        // The sprites the smooth scrolling draws apart are mixed the same way, given to the
+        // renderer as direct colours.
+        state.overlay_rgba.clear();
         match session.picture_entries() {
-            Some(frames) if state.dither_watch.active() => state.frame_blend.apply_entries(
-                (&state.picture, &state.picture_emphasis),
-                &frames,
-                &mut state.picture_rgb,
-            ),
+            Some(frames) if state.dither_watch.active() => {
+                state.frame_blend.apply_entries(
+                    (&state.picture, &state.picture_emphasis),
+                    &frames,
+                    &scene.picture_overlay,
+                    &mut state.picture_rgb,
+                );
+                crate::frame_blend::mix_overlay(
+                    &scene.picture_overlay,
+                    &frames,
+                    &mut state.overlay_rgba,
+                );
+            }
             _ => state.frame_blend.apply(
                 blend_mode,
                 board_dithers,
@@ -4978,7 +4992,15 @@ fn render_scene(
                 generation: state.hd.generation,
             },
         ),
-        nes_overlay_hd: None,
+        // Lot FRAME-BLEND: the palette mix's sprites drawn apart, as direct colours (the HD
+        // pack's path at scale 1; an HD pack draws its sprites in the picture instead).
+        nes_overlay_hd: (!picture.is_empty() && !state.overlay_rgba.is_empty()).then_some(
+            zax_render::scene::HdPicture {
+                rgba: &state.overlay_rgba,
+                scale: 1,
+                generation: 0,
+            },
+        ),
     };
     if layout == StereoLayout::Off || scene.two_dimensional_mode {
         return draw_scene(

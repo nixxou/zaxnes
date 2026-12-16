@@ -126,6 +126,36 @@ impl DitherWatch {
     }
 }
 
+/// Lot FRAME-BLEND: the palette mix of the sprites the smooth scrolling draws apart
+/// (`SceneState::picture_overlay`, colour indices, `HIDDEN_PIXEL` where none): `rgba` receives
+/// them mixed with their partners in the core's other half, four bytes a pixel, ready for the
+/// renderer's direct-colour overlay. Empty when the overlay and the core's frame differ in size.
+pub fn mix_overlay(overlay: &[u8], frames: &EntryFrames<'_>, rgba: &mut Vec<u8>) {
+    rgba.clear();
+    if overlay.is_empty() || frames.partner_pixels.len() != overlay.len() {
+        return;
+    }
+    rgba.reserve(overlay.len() * 4);
+    for (&index, &partner) in overlay.iter().zip(frames.partner_pixels) {
+        if index == zax_render::interop::HIDDEN_PIXEL {
+            rgba.extend_from_slice(&[0; 4]);
+            continue;
+        }
+        let own = nes_color(usize::from(index & 0x3F));
+        if partner == 0xFF || partner & 0x3F == index & 0x3F {
+            rgba.extend_from_slice(&[own.r, own.g, own.b, 255]);
+            continue;
+        }
+        let other = nes_color(usize::from(partner & 0x3F));
+        rgba.extend_from_slice(&[
+            mix(own.r, other.r),
+            mix(own.g, other.g),
+            mix(own.b, other.b),
+            255,
+        ]);
+    }
+}
+
 /// The colours of the last two emulated frames.
 #[derive(Debug, Default)]
 pub struct FrameBlend {
@@ -213,6 +243,7 @@ impl FrameBlend {
         &mut self,
         (indices, emphasis): (&[u8], &[u8]),
         frames: &EntryFrames<'_>,
+        overlay: &[u8],
         rgb: &mut Vec<u8>,
     ) {
         let [palette, before] = frames.palettes;
@@ -254,6 +285,14 @@ impl FrameBlend {
                 if let Some(kinds) = kinds.as_mut() {
                     kinds[at] = 3;
                 }
+                continue;
+            }
+            // The smooth scrolling drew this pixel's sprite apart ([`mix_overlay`]): what is
+            // left here is the background under it, which the core's partner does not describe.
+            if overlay
+                .get(at)
+                .is_some_and(|&sprite| sprite != zax_render::interop::HIDDEN_PIXEL)
+            {
                 continue;
             }
             // A sprite pixel: its entry's colour in the other half where the core gives it (as
@@ -547,7 +586,9 @@ mod tests {
         let previous_entries = [0x11, 0x0D, 0xFF, 0x11];
         let mut partner_palette = [0xFF; 32];
         partner_palette[0x11] = 0x0F;
-        let partner_pixels = [0xFF, 0x17, 0xFF, 0xFF];
+        // The core gives the sprite pixel its entry's colour in the other half (0x0F), the
+        // background pixel its paired pixel (0x17), nothing for the rest.
+        let partner_pixels = [0x0F, 0x17, 0xFF, 0xFF];
         let _ = previous_picture;
         let frames = EntryFrames {
             entries: &entries,
@@ -556,7 +597,7 @@ mod tests {
             partner_pixels: &partner_pixels,
             partner_palette,
         };
-        blend.apply_entries((&picture, &[]), &frames, &mut rgb);
+        blend.apply_entries((&picture, &[]), &frames, &[], &mut rgb);
         let pair = |a: u8, b: u8| {
             let (one, two) = (nes_color(usize::from(a)), nes_color(usize::from(b)));
             [
