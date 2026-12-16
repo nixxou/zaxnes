@@ -629,6 +629,12 @@ pub struct Ppu2C02 {
     /// ([`crate::cartridges::Cartridge::display_phase`]), or by frame without one.
     phase_frames: [PhaseFrame; 2],
     entry_toggle: bool,
+    /// The palette the frame being drawn started with, and each palette write since: the first
+    /// pixel it reaches, the entry and its colour. A tagged pixel gets back the colour its entry
+    /// had when it was drawn, not at the frame's end (owner's dialogue: Former Dawn loads the text
+    /// box's palette at line 134, and the room above it took the box's blues).
+    palette_start: [u8; PALETTE_SIZE],
+    palette_log: Vec<(u32, u8, u8)>,
     /// How far the background moved since the last frame of the other half, by band of 8 lines.
     entry_shifts: [(i16, i16); ENTRY_BANDS],
     /// The other half of each pixel's colour and of each palette entry (`0xFF` for none): the
@@ -805,6 +811,8 @@ impl Ppu2C02 {
             previous_entries: Vec::new(),
             phase_frames: [PhaseFrame::default(), PhaseFrame::default()],
             entry_toggle: false,
+            palette_start: [0; PALETTE_SIZE],
+            palette_log: Vec::new(),
             entry_shifts: [(0, 0); ENTRY_BANDS],
             partner_pixels: Vec::new(),
             partner_palette: [0xFF; PALETTE_SIZE],
@@ -2013,6 +2021,8 @@ impl Ppu2C02 {
         if self.entry_tags != on {
             self.entry_tags = on;
             self.palette_marked = marked_palette(&self.palette, on);
+            self.palette_start = self.palette;
+            self.palette_log.clear();
             if !on {
                 self.pixel_entries = Vec::new();
                 self.previous_pixels = Vec::new();
@@ -2020,6 +2030,34 @@ impl Ppu2C02 {
                 self.phase_frames = [PhaseFrame::default(), PhaseFrame::default()];
                 self.partner_pixels = Vec::new();
             }
+        }
+    }
+
+    /// Lot FRAME-BLEND: a palette write while the pixels carry their entries, kept with the first
+    /// pixel of the picture it reaches (0 outside the visible lines: the next frame's start).
+    #[cold]
+    #[inline(never)]
+    fn log_palette_write(&mut self, index: usize, colour: u8) {
+        let line = self.scanline();
+        // The frame is resolved as the vertical blank starts: a write on the idle line 240 is
+        // still this frame's, after its last pixel; one in the blank or the pre-render line is
+        // the next frame's, before its first.
+        let at = if (0..240).contains(&line) {
+            let dot = usize::try_from(self.dot.clamp(1, 257) - 1).unwrap_or(0);
+            usize::try_from(line).unwrap_or(0) * SCREEN_WIDTH + dot
+        } else if line == 240 {
+            usize::MAX
+        } else {
+            0
+        };
+        // A frame writes its palette a few dozen times; a game that never ends its frames (or
+        // a front end that never resolves them) cannot grow this without bound.
+        if self.palette_log.len() < 1 << 16 {
+            self.palette_log.push((
+                u32::try_from(at).unwrap_or(u32::MAX),
+                u8::try_from(index).unwrap_or(0),
+                colour,
+            ));
         }
     }
 
@@ -2044,13 +2082,18 @@ impl Ppu2C02 {
     pub(crate) fn resolve_entry_tags(&mut self, phase: Option<bool>) {
         let grey = if (self.frame_mask & 0x01) != 0 { 0x30 } else { 0x3F };
         let palette = self.frame_palette;
+        let start = self.palette_start;
+        let log = std::mem::take(&mut self.palette_log);
+        self.palette_start = self.palette;
         self.pixel_entries.clear();
         self.pixel_entries.resize(self.pixels.len(), 0xFF);
-        for (pixel, entry) in self.pixels.iter_mut().zip(self.pixel_entries.iter_mut()) {
+        let mut walk = PaletteWalk::new(start, &log);
+        for (at, (pixel, entry)) in self.pixels.iter_mut().zip(self.pixel_entries.iter_mut()).enumerate() {
             if *pixel & ENTRY_TAG != 0 {
                 let index = *pixel & 0x1F;
                 *entry = index;
-                *pixel = (palette[usize::from(index)] & grey) | (*pixel & OPAQUE_PIXEL);
+                let colour = walk.at(at)[usize::from(index)];
+                *pixel = (colour & grey) | (*pixel & OPAQUE_PIXEL);
             }
         }
         let tiles: Vec<(u64, u64, i16, i16)> = self
@@ -2084,12 +2127,38 @@ impl Ppu2C02 {
                     background_shift(&tiles, &same.tiles),
                 )
             });
+            // A sprite pixel's partner is its entry's colour in the other half, as the palette
+            // stood at the same point of the picture (the game alternates the sprites' palette).
+            let mut other_walk = PaletteWalk::new(other.palette_start, &other.palette_log);
             for at in 0..length {
+                let now = self.pixels[at] & 0x3F;
+                let entry = self.pixel_entries[at];
+                if (0x10..0x20).contains(&entry) {
+                    // By entry only where the other half drew the same entry there; otherwise the
+                    // sprite is not the same in both halves (a shadow drawn every other frame) and
+                    // the two pictures are fused there as a tube would, which keeps the pair the
+                    // same in both frames: no flicker.
+                    // The other half's pixel is the one the background beside it is paired with
+                    // (by the scroll), so that both sides of the pair agree while the camera moves.
+                    let by_entry = other_walk.at(at)[usize::from(entry)];
+                    let colour = if other.entries.get(at) == Some(&entry) {
+                        by_entry
+                    } else {
+                        let (x, y) = (at % SCREEN_WIDTH, at / SCREEN_WIDTH);
+                        match to_other.locate(x, y, &self.entry_shifts) {
+                            Some(from) => other.pixels[from],
+                            None => continue,
+                        }
+                    } & 0x3F;
+                    if colour != now {
+                        self.partner_pixels[at] = colour;
+                    }
+                    continue;
+                }
                 let (x, y) = (at % SCREEN_WIDTH, at / SCREEN_WIDTH);
                 let Some(from) = to_other.locate(x, y, &self.entry_shifts) else {
                     continue;
                 };
-                let now = self.pixels[at] & 0x3F;
                 let colour = other.pixels[from] & 0x3F;
                 if colour == now {
                     continue;
@@ -2117,6 +2186,8 @@ impl Ppu2C02 {
         kept.pixels.clone_from(&self.pixels);
         kept.entries.clone_from(&self.pixel_entries);
         kept.palette = palette;
+        kept.palette_start = start;
+        kept.palette_log = log;
         kept.tiles = tiles;
         kept.scroll.clone_from(&self.line_scroll);
         kept.age = 0;
@@ -4404,6 +4475,9 @@ impl Ppu2C02 {
         // the shadow entry below is here.
         let shown = self.shown_palette_entry(written);
         self.palette[index] = shown;
+        if self.entry_tags {
+            self.log_palette_write(index, shown);
+        }
         // AMD-050 REQ-CORE-049: the shadow entry follows, here and not per pixel. A game writes
         // a handful of palette bytes a frame; the PPU reads 61 440 pixels.
         self.palette_marked[index] = if self.entry_tags {
@@ -4844,12 +4918,43 @@ impl LineMap {
     }
 }
 
+/// Lot FRAME-BLEND: the palette as it stood at each pixel of a frame, read in the picture's order
+/// from the frame's start palette and its writes ([`Ppu2C02::palette_log`]).
+struct PaletteWalk<'a> {
+    palette: [u8; PALETTE_SIZE],
+    log: &'a [(u32, u8, u8)],
+}
+
+impl<'a> PaletteWalk<'a> {
+    const fn new(start: [u8; PALETTE_SIZE], log: &'a [(u32, u8, u8)]) -> Self {
+        Self {
+            palette: start,
+            log,
+        }
+    }
+
+    /// The palette at pixel `at`; `at` never goes back.
+    fn at(&mut self, at: usize) -> &[u8; PALETTE_SIZE] {
+        while let Some(&(from, index, colour)) = self.log.first() {
+            if usize::try_from(from).unwrap_or(usize::MAX) > at {
+                break;
+            }
+            self.palette[usize::from(index) % PALETTE_SIZE] = colour;
+            self.log = &self.log[1..];
+        }
+        &self.palette
+    }
+}
+
 /// Lot FRAME-BLEND: the last frame of one of the two halves a game alternates.
 #[derive(Debug, Clone, Default)]
 struct PhaseFrame {
     pixels: Vec<u8>,
     entries: Vec<u8>,
     palette: [u8; PALETTE_SIZE],
+    /// The palette it started with and its writes ([`Ppu2C02::palette_log`]).
+    palette_start: [u8; PALETTE_SIZE],
+    palette_log: Vec<(u32, u8, u8)>,
     /// Its background tiles: patterns and screen positions.
     tiles: Vec<(u64, u64, i16, i16)>,
     /// The scroll each line was drawn with, on the 512 × 480 plane.

@@ -256,10 +256,13 @@ impl FrameBlend {
                 }
                 continue;
             }
-            let by_entry = (0x10..0x20).contains(&entry)
-                && palette[usize::from(entry)] & 0x3F == index & 0x3F
-                && previous.is_none_or(|(_, entries)| entries[at] == entry);
-            let partner = if by_entry {
+            // A sprite pixel: its entry's colour in the other half where the core gives it (as
+            // the palette stood at that point of the picture), else as the palette ended.
+            let by_entry = (0x10..0x20).contains(&entry);
+            let partner = if by_entry && previous.is_none() {
+                if palette[usize::from(entry)] & 0x3F != index & 0x3F {
+                    continue;
+                }
                 frames.partner_palette[usize::from(entry)]
             } else if let Some((partners, _)) = previous {
                 partners[at]
