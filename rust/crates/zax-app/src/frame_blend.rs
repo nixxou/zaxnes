@@ -65,9 +65,10 @@ pub const fn board_phases(mapper: i32) -> bool {
 /// The frames the board's phase must flip in a row before the palette mix starts (owner,
 /// 2026-12-16).
 pub const DITHER_CONFIRM: u8 = 8;
-/// The frames without a flip after which it stops: one frame the game lagged (the same half
-/// twice) does not stop it.
-pub const DITHER_RELEASE: u8 = 3;
+/// The frames without a flip after which it stops: the frames the game lags do not stop it
+/// (owner's log, 2026-12-16: Former Dawn holds one half 4 frames at a time while walking, the
+/// mix went off and on again). As long as the core's partner frame may be (`PARTNER_AGE`).
+pub const DITHER_RELEASE: u8 = 8;
 
 /// Lot FRAME-BLEND: whether the game alternates its two halves now, from the board's phase
 /// (`$5081` bit 1 on MXM-1, [`zax_nes::cartridges::Cartridge::display_phase`]). A board with no
@@ -81,6 +82,8 @@ pub struct DitherWatch {
     flips: u8,
     holds: u8,
     active: bool,
+    /// The last looks (phase, frames emulated), oldest first, for the log line of a change.
+    history: [(Option<bool>, u32); 12],
 }
 
 impl DitherWatch {
@@ -90,6 +93,8 @@ impl DitherWatch {
         if emulated == 0 {
             return None;
         }
+        self.history.rotate_left(1);
+        self.history[11] = (phase, emulated);
         let flipped = match (self.last, phase) {
             (Some(was), Some(now)) => (was != now) == (emulated % 2 == 1),
             _ => false,
@@ -115,6 +120,28 @@ impl DitherWatch {
     #[must_use]
     pub const fn active(&self) -> bool {
         self.active
+    }
+
+    /// The last looks as text, for the log: `1` and `0` the phase (`-` none), `xN` when N
+    /// frames were emulated at once.
+    #[must_use]
+    pub fn history_text(&self) -> String {
+        self.history
+            .iter()
+            .map(|(phase, emulated)| {
+                let half = match phase {
+                    Some(true) => "1",
+                    Some(false) => "0",
+                    None => "-",
+                };
+                if *emulated > 1 {
+                    format!("{half}x{emulated}")
+                } else {
+                    half.to_owned()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
     }
 
     /// Forgets the game watched (another game, the mix not asked for); returns whether the mix
@@ -622,7 +649,7 @@ mod tests {
     }
 
     #[test]
-    fn the_mix_starts_after_eight_flips_and_stops_after_three_holds() {
+    fn the_mix_starts_after_eight_flips_and_stops_after_eight_holds() {
         let mut watch = DitherWatch::default();
         let mut half = false;
         // The first look has nothing to compare with, then 7 flips: not yet.
@@ -638,9 +665,10 @@ mod tests {
         assert_eq!(watch.update(Some(!half), 2), None);
         assert_eq!(watch.update(Some(!half), 0), None);
         assert!(watch.active());
-        // Three frames without a flip stop it.
-        assert_eq!(watch.update(Some(!half), 1), None);
-        assert_eq!(watch.update(Some(!half), 1), None);
+        // Four frames the game lags do not stop it; eight without a flip do.
+        for _ in 0..7 {
+            assert_eq!(watch.update(Some(!half), 1), None);
+        }
         assert_eq!(watch.update(Some(!half), 1), Some(false));
         // A board without a phase never starts it.
         let mut none = DitherWatch::default();

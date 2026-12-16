@@ -320,7 +320,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("setting.video.vsync", "Synchronisation verticale"),
     ("setting.video.render_method", "Méthode de rendu"),
     ("setting.video.res_scale", "Échelle de résolution"),
-    ("setting.video.anti_alias", "Anticrénelage"),
+    ("setting.video.anti_alias", "Anticrénelage (3D)"),
     ("setting.render.mesh_algo", "Algorithme de maillage"),
     ("setting.render.shadow", "Ombres"),
     // AMD-049 REQ-SCN-075, un réglage propre à Zaxnes : le backdrop que le script d'un profil
@@ -1220,8 +1220,9 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
          scène est rendue une seule fois et les contours sont cherchés dans la profondeur de \
          l'image, de sorte que les formes sont adoucies sans qu'une texture soit jamais touchée, \
          pour environ le tiers de la mémoire du MSAA 4×. Il laisse le contour de la barre d'état \
-         tel quel. Le coût des trois croît avec la résolution. Par défaut : MSAA 4× sur le bureau, \
-         Aucun sur une console portable.",
+         tel quel. Le coût des trois croît avec la résolution. Vue 3D uniquement : l'image 2D n'a \
+         pas d'arêtes obliques à adoucir, elle n'est donc jamais anticrénelée. Par défaut : MSAA 4× \
+         sur le bureau, Aucun sur une console portable.",
     ),
     (
         "detail.video.skip_frame",
@@ -1782,7 +1783,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ),
     (
         "detail.emu.mxm_palette_mix",
-        "Les cartes MXM de Something Nerdy (mappers 800 et 801, Former Dawn) permettent à un jeu d'alterner deux moitiés de son image à chaque trame pour obtenir des couleurs que la NES n'a pas : sur un téléviseur cathodique l'œil les fond, sur un écran plat elles scintillent. Tant que la carte montre le jeu en train d'alterner ses moitiés (8 trames de suite ; 3 sans bascule l'arrêtent), l'image 2D montre les deux mélangées : chaque pixel de sprite avec la couleur de son entrée de palette dans l'autre moitié, chaque pixel du décor avec le même point du décor dans l'autre moitié, si bien que rien ne tremble pendant les défilements. Tous les autres jeux restent tels quels. Le défilement fluide par run-ahead est suspendu pour ces jeux pendant ce temps. Image 2D seulement. Par défaut : activé.",
+        "Les cartes MXM de Something Nerdy (mappers 800 et 801, Former Dawn) permettent à un jeu d'alterner deux moitiés de son image à chaque trame pour obtenir des couleurs que la NES n'a pas : sur un téléviseur cathodique l'œil les fond, sur un écran plat elles scintillent. Tant que la carte montre le jeu en train d'alterner ses moitiés (8 trames de suite ; 8 sans bascule l'arrêtent), l'image 2D montre les deux mélangées : chaque pixel de sprite avec la couleur de son entrée de palette dans l'autre moitié, chaque pixel du décor avec le même point du décor dans l'autre moitié, si bien que rien ne tremble pendant les défilements. Tous les autres jeux restent tels quels. Le défilement fluide par run-ahead est suspendu pour ces jeux pendant ce temps. Image 2D seulement. Par défaut : activé.",
     ),
     (
         "detail.emu.rainbow_network",

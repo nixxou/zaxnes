@@ -370,7 +370,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("setting.video.vsync", "Vertical synchronisation"),
     ("setting.video.render_method", "Render method"),
     ("setting.video.res_scale", "Resolution scale"),
-    ("setting.video.anti_alias", "Anti-aliasing"),
+    ("setting.video.anti_alias", "Anti-aliasing (3D)"),
     ("setting.render.mesh_algo", "Mesh algorithm"),
     ("setting.render.shadow", "Shadows"),
     // AMD-049 REQ-SCN-075, a setting of Zaxnes's own: the backdrop a profile's script puts behind
@@ -1266,8 +1266,9 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
          (depth) is a filter instead of extra samples: it draws the scene once and finds the edges \
          in the depth of the picture, so it smooths the shapes without ever touching a texture, and \
          it costs about a third of MSAA 4×'s memory. It leaves the status bar's own outline alone. \
-         The cost of all three grows with the resolution. Default: MSAA 4× on the desktop, None on \
-         a handheld.",
+         The cost of all three grows with the resolution. 3D view only: the 2D picture has no \
+         slanted edges to smooth, so it is never anti-aliased. Default: MSAA 4× on the desktop, \
+         None on a handheld.",
     ),
     (
         "detail.video.skip_frame",
@@ -1797,7 +1798,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ),
     (
         "detail.emu.mxm_palette_mix",
-        "Something Nerdy's MXM boards (mappers 800 and 801, Former Dawn) let a game alternate two halves of its picture every frame for colours the NES has not got: on a CRT the eye fuses them, on a flat screen they flicker. While the board shows the game flipping its halves (8 frames in a row; 3 without a flip stop it), the 2D picture shows the two mixed: each sprite pixel with the colour its palette entry has in the other half, each background pixel with the same spot of the scenery in the other half, so nothing shakes while the picture scrolls. Every other game is left as it is. The smooth scrolling from run-ahead is paused for these games meanwhile. 2D picture only. Default: on.",
+        "Something Nerdy's MXM boards (mappers 800 and 801, Former Dawn) let a game alternate two halves of its picture every frame for colours the NES has not got: on a CRT the eye fuses them, on a flat screen they flicker. While the board shows the game flipping its halves (8 frames in a row; 8 without a flip stop it, the few the game lags do not), the 2D picture shows the two mixed: each sprite pixel with the colour its palette entry has in the other half, each background pixel with the same spot of the scenery in the other half, so nothing shakes while the picture scrolls. Every other game is left as it is. The smooth scrolling from run-ahead is paused for these games meanwhile. 2D picture only. Default: on.",
     ),
     (
         "detail.emu.rainbow_network",
