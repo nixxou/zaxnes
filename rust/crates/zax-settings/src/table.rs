@@ -1388,6 +1388,20 @@ fn emulation_everdrive(out: &mut Vec<SettingDescriptor>) {
         ]))
         .with_label("EverDrive N8 Pro"),
     );
+    // Lot FRAME-BLEND (owner, 2026-12-16): Something Nerdy's MXM boards (mappers 800 and 801)
+    // alternate two halves of the picture every frame; while the board's phase is seen flipping,
+    // the 2D picture shows the two mixed by palette entry. On by default. Not exposed to Lua.
+    out.push(
+        SettingDescriptor::new(
+            SettingId::EmuMxmPaletteMix,
+            SettingKind::Bool,
+            SettingValue::Bool(true),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Emulation,
+        )
+        .with_label("MXM palette mix"),
+    );
 }
 
 fn emulation_rainbow(out: &mut Vec<SettingDescriptor>) {
@@ -2973,13 +2987,14 @@ fn video_sprite_limit(out: &mut Vec<SettingDescriptor>) {
 fn video_frame_blend(out: &mut Vec<SettingDescriptor>) {
     // Rust-only (owner request, 2026-12-15): a game that alternates two pictures every frame to
     // make colours the NES has not got (Something Nerdy's MXM games) is shown as the eye saw it
-    // on a CRT, the two frames mixed. Auto mixes them only on the boards that do it, while the
-    // alternation is seen; Always mixes every game's two last frames, as Mesen's frame blender.
+    // on a CRT, the two frames mixed. Auto mixes them only on the boards that do it; Always mixes
+    // every game's two last frames, as Mesen's frame blender. Off by default (owner, 2026-12-16):
+    // the MXM boards' own palette mix is `emu.mxm_palette_mix`.
     out.push(
         SettingDescriptor::new(
             SettingId::VideoFrameBlend,
             SettingKind::Enum,
-            SettingValue::Enum(1),
+            SettingValue::Enum(0),
             SettingScope::User,
             SettingEffect::Immediate,
             SettingTheme::Video,

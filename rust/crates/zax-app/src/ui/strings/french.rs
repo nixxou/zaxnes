@@ -661,6 +661,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("setting.emu.oam_decay", "Effacement de l'OAM"),
     ("setting.emu.rainbow_network", "Réseau de la carte Rainbow"),
     ("setting.emu.everdrive", "EverDrive N8 Pro"),
+    ("setting.emu.mxm_palette_mix", "Mélange de palette MXM"),
     ("setting.emu.vs_dip_1", "DIP switch 1 du VS. System"),
     ("setting.emu.vs_dip_2", "DIP switch 2 du VS. System"),
     ("setting.emu.vs_dip_3", "DIP switch 3 du VS. System"),
@@ -1120,8 +1121,10 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
          cartes qui le font, comme MesenMXM : tous les autres jeux restent exactement comme \
          avant. Toujours mélange les deux dernières images de tous les jeux, \
          comme le frame blender de Mesen (les sprites qu'un jeu montre une image sur deux sont \
-         mélangés aussi). Image 2D seulement ; un jeu Famicom 3D System n'est jamais mélangé. \
-         Par défaut : Auto.",
+         mélangés aussi). L'image tremble pendant les défilements ; sur les cartes MXM, le \
+         mélange de palette MXM (Émulation, avancé) les mélange sans ce défaut et passe avant \
+         tant qu'il est actif. Image 2D seulement ; un jeu Famicom 3D System n'est jamais \
+         mélangé. Par défaut : désactivé.",
     ),
     (
         "detail.video.crt_beam",
@@ -1776,6 +1779,10 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     (
         "detail.emu.everdrive",
         "Quelques jeux homebrew lisent et écrivent des fichiers sur la carte SD d'un EverDrive N8 Pro, la cartouche flash pour laquelle ils ont été faits (Former Dawn y charge ses mondes, Bad Apple sa vidéo). Zaxnes joue cette carte : c'est le dossier systems/everdrive/sd de vos données Zaxnes, où mettre les fichiers du jeu comme sur la vraie carte. Un jeu ne peut rien atteindre hors de ce dossier. Auto ne répond qu'à un jeu qui s'adresse d'abord à la cartouche ; Toujours répond dès la mise sous tension ; Désactivé jamais. Prend effet au prochain chargement. Par défaut : Auto.",
+    ),
+    (
+        "detail.emu.mxm_palette_mix",
+        "Les cartes MXM de Something Nerdy (mappers 800 et 801, Former Dawn) permettent à un jeu d'alterner deux moitiés de son image à chaque trame pour obtenir des couleurs que la NES n'a pas : sur un téléviseur cathodique l'œil les fond, sur un écran plat elles scintillent. Tant que la carte montre le jeu en train d'alterner ses moitiés (8 trames de suite ; 3 sans bascule l'arrêtent), l'image 2D montre les deux mélangées : chaque pixel de sprite avec la couleur de son entrée de palette dans l'autre moitié, chaque pixel du décor avec le même point du décor dans l'autre moitié, si bien que rien ne tremble pendant les défilements. Tous les autres jeux restent tels quels. Le défilement fluide par run-ahead est suspendu pour ces jeux pendant ce temps. Image 2D seulement. Par défaut : activé.",
     ),
     (
         "detail.emu.rainbow_network",

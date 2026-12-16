@@ -54,6 +54,14 @@ pub const fn board_dithers(mapper: i32, submapper: i32) -> bool {
     matches!((mapper, submapper), (800 | 801, _) | (128, 0) | (220, 1))
 }
 
+/// Whether the board numbered `mapper` tells which half of its picture a game drew
+/// ([`zax_nes::cartridges::Cartridge::display_phase`], `$5081` on MXM-1): the boards the palette
+/// mix (`emu.mxm_palette_mix`) watches.
+#[must_use]
+pub const fn board_phases(mapper: i32) -> bool {
+    matches!(mapper, 800 | 801)
+}
+
 /// The frames the board's phase must flip in a row before the palette mix starts (owner,
 /// 2026-12-16).
 pub const DITHER_CONFIRM: u8 = 8;

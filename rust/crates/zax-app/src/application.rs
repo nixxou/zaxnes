@@ -4532,25 +4532,22 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
     // Owner, 2026-11-28: a slang preset drawing the 2D picture replaces them.
     let host_scanlines = host.settings().get(SettingId::VideoScanlines).as_bool()
         && !crate::ui::zax_ui::shader_draws_2d(host);
-    // Lot FRAME-BLEND: `video.frame_blend`. Auto on an MXM board mixes the palette entries,
-    // which the core tags in 2D (the run-ahead's displayed frame included: its picture and its
-    // entries are read before the real frame is put back, and neither is in the state).
+    // Lot FRAME-BLEND: `video.frame_blend`, the frames mixed, and `emu.mxm_palette_mix`, an MXM
+    // board's two halves mixed by palette entry, which the core tags in 2D (the run-ahead's
+    // displayed frame included: its picture and its entries are read before the real frame is
+    // put back, and neither is in the state).
     let blend_mode = crate::frame_blend::Mode::from_setting(
         host.settings().get(SettingId::VideoFrameBlend).as_int(),
     );
-    let palette_mix = blend_mode == crate::frame_blend::Mode::Auto && two_dimensional;
-    // The palette mix runs on this game: an MXM board in Auto.
+    let palette_mix =
+        host.settings().get(SettingId::EmuMxmPaletteMix).as_bool() && two_dimensional;
+    // The palette mix watches this game: an MXM board with a phase.
     let mixing_board = palette_mix
         && host
             .session()
             .and_then(|session| session.core().zaxnes())
             .and_then(zax_nes::NesCore::cartridge)
-            .is_some_and(|cartridge| {
-                crate::frame_blend::board_dithers(
-                    cartridge.mapper_number(),
-                    cartridge.rom().header().submapper,
-                )
-            });
+            .is_some_and(|cartridge| crate::frame_blend::board_phases(cartridge.mapper_number()));
     #[allow(clippy::cast_precision_loss)] // 0..=240.
     let rows = if overscan.resize {
         (240 - overscan.top - overscan.bottom).max(1) as f32
@@ -4763,16 +4760,15 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
             .core()
             .zaxnes()
             .and_then(zax_nes::NesCore::cartridge);
-        let candidate = blend_mode == crate::frame_blend::Mode::Auto
-            && cartridge.is_some_and(|cartridge| {
-                crate::frame_blend::board_dithers(
-                    cartridge.mapper_number(),
-                    cartridge.rom().header().submapper,
-                )
-            });
-        // Owner, 2026-12-16: only while the game is seen alternating its two halves (the
-        // board's phase flipped 8 frames in a row), not on the board's number alone.
-        if candidate && palette_mix {
+        let board_dithers = cartridge.is_some_and(|cartridge| {
+            crate::frame_blend::board_dithers(
+                cartridge.mapper_number(),
+                cartridge.rom().header().submapper,
+            )
+        });
+        // Owner, 2026-12-16: the palette mix only while the game is seen alternating its two
+        // halves (the board's phase flipped 8 frames in a row), not on the board's number alone.
+        if mixing_board && session.stereo_eye().is_none() {
             let phase = cartridge.and_then(zax_nes::cartridges::Cartridge::display_phase);
             if let Some(change) = state.dither_watch.update(phase, state.emulated_now) {
                 state.dither_notice = Some(change);
@@ -4780,11 +4776,10 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
         } else if state.dither_watch.reset() {
             state.dither_notice = Some(false);
         }
-        let board_dithers = candidate && state.dither_watch.active();
-        // Auto on an MXM board mixes each pixel with its palette entry's other colour (the
-        // entries the core tagged, see the core's options above); otherwise nothing.
+        // The palette mix: each pixel mixed with its palette entry's other colour (the entries
+        // the core tagged, see the core's options above); otherwise `video.frame_blend`.
         match session.picture_entries() {
-            Some(frames) if board_dithers && palette_mix => state.frame_blend.apply_entries(
+            Some(frames) if state.dither_watch.active() => state.frame_blend.apply_entries(
                 (&state.picture, &state.picture_emphasis),
                 &frames,
                 &mut state.picture_rgb,

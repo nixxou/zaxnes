@@ -526,6 +526,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("setting.emu.oam_decay", "OAM decay"),
     ("setting.emu.rainbow_network", "Rainbow board network"),
     ("setting.emu.everdrive", "EverDrive N8 Pro"),
+    ("setting.emu.mxm_palette_mix", "MXM palette mix"),
     ("setting.emu.vs_dip_1", "VS. System DIP switch 1"),
     ("setting.emu.vs_dip_2", "VS. System DIP switch 2"),
     ("setting.emu.vs_dip_3", "VS. System DIP switch 3"),
@@ -1169,8 +1170,10 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
          This mixes the frame shown with the one before, as the eye did. Auto mixes every frame of \
          the games on the boards that do it, as MesenMXM does: every other game is left exactly as \
          it is. Always mixes every game's two last frames, as Mesen's frame \
-         blender (the sprites a game shows every other frame are mixed too). 2D picture only; a \
-         Famicom 3D System game is never mixed. Default: Auto.",
+         blender (the sprites a game shows every other frame are mixed too). The picture shakes \
+         while it scrolls; on the MXM boards the MXM palette mix (Emulation, advanced) mixes them \
+         without it and is used instead while it runs. 2D picture only; a Famicom 3D System game \
+         is never mixed. Default: off.",
     ),
     (
         "detail.video.crt_beam",
@@ -1791,6 +1794,10 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     (
         "detail.emu.everdrive",
         "Some homebrew games read and write files on the SD card of an EverDrive N8 Pro, the flash cartridge they were made for (Former Dawn loads its worlds this way, Bad Apple its video). Zaxnes plays that card, which is the folder systems/everdrive/sd of your Zaxnes data: put the game's files there as on the real card. A game can reach nothing outside that folder. Auto answers only a game that talks to the cartridge first; Always answers from power on; Off never. Takes effect at the next load. Default: Auto.",
+    ),
+    (
+        "detail.emu.mxm_palette_mix",
+        "Something Nerdy's MXM boards (mappers 800 and 801, Former Dawn) let a game alternate two halves of its picture every frame for colours the NES has not got: on a CRT the eye fuses them, on a flat screen they flicker. While the board shows the game flipping its halves (8 frames in a row; 3 without a flip stop it), the 2D picture shows the two mixed: each sprite pixel with the colour its palette entry has in the other half, each background pixel with the same spot of the scenery in the other half, so nothing shakes while the picture scrolls. Every other game is left as it is. The smooth scrolling from run-ahead is paused for these games meanwhile. 2D picture only. Default: on.",
     ),
     (
         "detail.emu.rainbow_network",

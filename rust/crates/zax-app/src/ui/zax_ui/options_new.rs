@@ -293,6 +293,7 @@ const PAGES: [Page; 10] = [
             a(Row(SettingId::EmuLatePresent)),
             a(Group(OptionsGroup::Region)),
             a(Heading("group.advanced")),
+            a(Row(SettingId::EmuMxmPaletteMix)),
             a(Row(SettingId::InputEmulatedMenuButton)),
             a(Row(SettingId::EmuCore)),
             a(Row(SettingId::EmuEngine)),

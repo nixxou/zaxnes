@@ -165,6 +165,8 @@ setting_ids! {
     EmuOamDecay => "emu.oam_decay",
     EmuRainbowNetwork => "emu.rainbow_network",
     EmuEverDrive => "emu.everdrive",
+    // Lot FRAME-BLEND (owner, 2026-12-16): the palette mix of the MXM boards' alternating halves.
+    EmuMxmPaletteMix => "emu.mxm_palette_mix",
     EmuVsDip1 => "emu.vs_dip_1",
     EmuVsDip2 => "emu.vs_dip_2",
     EmuVsDip3 => "emu.vs_dip_3",

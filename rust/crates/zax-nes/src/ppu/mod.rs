@@ -2072,42 +2072,33 @@ impl Ppu2C02 {
         if usable {
             self.entry_shifts = background_shift(&tiles, &other.tiles);
             let rows = length / SCREEN_WIDTH;
-            // The other half's line showing each line of the 480-line plane.
-            let mut line_of = vec![usize::MAX; 480];
-            for (line, scroll) in other.scroll.iter().enumerate() {
-                if let Some((_, y)) = scroll {
-                    let slot = &mut line_of[usize::from(*y) % 480];
-                    if *slot == usize::MAX {
-                        *slot = line;
-                    }
-                }
-            }
+            let to_other = LineMap::new(&self.line_scroll, &other.scroll, rows);
+            // The guard (owner, 2026-12-16): the last frame of this same half, two frames back,
+            // must show this pixel's colour where the same mapping puts it, or the mapping is
+            // wrong (a split screen, a scene cut, a fade, scenery that changed) and the pixel is
+            // left unmixed rather than mixed with something else.
+            let same = &self.phase_frames[mine];
+            let guard = (same.pixels.len() == length && same.age <= PARTNER_AGE).then(|| {
+                (
+                    LineMap::new(&self.line_scroll, &same.scroll, rows),
+                    background_shift(&tiles, &same.tiles),
+                )
+            });
             for at in 0..length {
                 let (x, y) = (at % SCREEN_WIDTH, at / SCREEN_WIDTH);
-                let by_scroll = self.line_scroll.get(y).copied().flatten().and_then(|(sx, sy)| {
-                    let from_y = line_of[usize::from(sy) % 480];
-                    let (ox, _) = other.scroll.get(from_y).copied().flatten()?;
-                    let from_x = (usize::from(sx) + x + 512 - usize::from(ox)) % 512;
-                    Some((from_x, from_y))
-                });
-                let (from_x, from_y) = if let Some(found) = by_scroll {
-                    found
-                } else {
-                    let (dx, dy) = self.entry_shifts[(y / 8).min(ENTRY_BANDS - 1)];
-                    let from_x = i64::try_from(x).unwrap_or(0) - i64::from(dx);
-                    let from_y = i64::try_from(y).unwrap_or(0) - i64::from(dy);
-                    let (Ok(from_x), Ok(from_y)) =
-                        (usize::try_from(from_x), usize::try_from(from_y))
-                    else {
-                        continue;
-                    };
-                    (from_x, from_y)
+                let Some(from) = to_other.locate(x, y, &self.entry_shifts) else {
+                    continue;
                 };
-                if from_x >= SCREEN_WIDTH || from_y >= rows {
+                let now = self.pixels[at] & 0x3F;
+                let colour = other.pixels[from] & 0x3F;
+                if colour == now {
                     continue;
                 }
-                let colour = other.pixels[from_y * SCREEN_WIDTH + from_x] & 0x3F;
-                if colour != self.pixels[at] & 0x3F {
+                let confirmed = guard.as_ref().is_some_and(|(map, shifts)| {
+                    map.locate(x, y, shifts)
+                        .is_some_and(|back| same.pixels[back] & 0x3F == now)
+                });
+                if confirmed {
                     self.partner_pixels[at] = colour;
                 }
             }
@@ -4804,6 +4795,54 @@ const fn tag(index: usize) -> u8 {
 
 /// Lot FRAME-BLEND: the frames of the other half a partner is taken from, at most.
 const PARTNER_AGE: u32 = 8;
+
+/// Lot FRAME-BLEND: the farthest, in screen lines, a line of the background is looked for in
+/// another frame (the game's 1-pixel camera jitter, a scrolling at a few lines a frame). Farther,
+/// a line showing the same part of the plane is another part of the screen (owner's dialogue:
+/// the text box reads the plane where the room above it is, and showed the room in the text).
+const MATCH_LINES: usize = 16;
+
+/// Lot FRAME-BLEND: where each line of a frame was shown in another one, by the scroll they
+/// were drawn with: for each line, the other frame's line and the plane's horizontal offset
+/// between the two, `None` without a match close enough.
+struct LineMap {
+    lines: Vec<Option<(usize, usize)>>,
+    rows: usize,
+}
+
+impl LineMap {
+    fn new(now: &[Option<(u16, u16)>], before: &[Option<(u16, u16)>], rows: usize) -> Self {
+        let lines = (0..rows)
+            .map(|y| {
+                let (sx, sy) = now.get(y).copied().flatten()?;
+                let low = y.saturating_sub(MATCH_LINES);
+                let high = (y + MATCH_LINES).min(rows.saturating_sub(1));
+                (low..=high)
+                    .filter_map(|line| {
+                        let (ox, oy) = before.get(line).copied().flatten()?;
+                        (usize::from(oy) % 480 == usize::from(sy) % 480).then_some((line, ox))
+                    })
+                    .min_by_key(|&(line, _)| line.abs_diff(y))
+                    .map(|(line, ox)| (line, (usize::from(sx) + 512 - usize::from(ox)) % 512))
+            })
+            .collect();
+        Self { lines, rows }
+    }
+
+    /// The index, in the other frame, of the pixel showing what pixel (`x`, `y`) shows: by the
+    /// lines' scroll, else by the band's `shifts`; `None` off the screen.
+    fn locate(&self, x: usize, y: usize, shifts: &[(i16, i16); ENTRY_BANDS]) -> Option<usize> {
+        let (from_x, from_y) = if let Some((line, offset)) = self.lines.get(y).copied().flatten() {
+            ((x + offset) % 512, line)
+        } else {
+            let (dx, dy) = shifts[(y / 8).min(ENTRY_BANDS - 1)];
+            let from_x = usize::try_from(i64::try_from(x).ok()? - i64::from(dx)).ok()?;
+            let from_y = usize::try_from(i64::try_from(y).ok()? - i64::from(dy)).ok()?;
+            (from_x, from_y)
+        };
+        (from_x < SCREEN_WIDTH && from_y < self.rows).then_some(from_y * SCREEN_WIDTH + from_x)
+    }
+}
 
 /// Lot FRAME-BLEND: the last frame of one of the two halves a game alternates.
 #[derive(Debug, Clone, Default)]
