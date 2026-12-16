@@ -1671,6 +1671,11 @@ impl Mapper for Mxm {
     /// gain, in this mixer's units (MX16). **Bipolar**, unlike every other board's `M`: the chip
     /// mixes signed samples about zero, so a silent chip is exactly 0 and the lower clip is
     /// the only one that can bind, as for the others.
+    fn display_phase(&self) -> Option<bool> {
+        // Former Dawn flips the sprites' second plane every frame, its two halves.
+        Some(self.sprite_second_plane)
+    }
+
     fn expansion_audio_output(&self) -> Option<i32> {
         Some(self.audio.level())
     }

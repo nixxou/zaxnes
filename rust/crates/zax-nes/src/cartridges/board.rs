@@ -404,6 +404,10 @@ impl Mapper for Board {
         dispatch!(self, b => b.boot_program(memory))
     }
 
+    fn display_phase(&self) -> Option<bool> {
+        dispatch!(self, b => b.display_phase())
+    }
+
     fn export_save_area(&self) -> Option<Vec<u8>> {
         dispatch!(self, b => b.export_save_area())
     }

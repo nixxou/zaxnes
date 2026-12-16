@@ -625,19 +625,16 @@ pub struct Ppu2C02 {
     /// sub-palette), always the frame just before whatever pace the front end draws at.
     previous_pixels: Vec<u8>,
     previous_entries: Vec<u8>,
-    kept_pixels: Vec<u8>,
-    /// The background tiles of the last frame (their patterns and screen positions), and how far
-    /// the background moved since the frame before, by band of 8 lines.
-    entry_tiles: Vec<(u64, u64, i16, i16)>,
+    /// The last frame of each of the two halves the game alternates, by the board's phase
+    /// ([`crate::cartridges::Cartridge::display_phase`]), or by frame without one.
+    phase_frames: [PhaseFrame; 2],
+    entry_toggle: bool,
+    /// How far the background moved since the last frame of the other half, by band of 8 lines.
     entry_shifts: [(i16, i16); ENTRY_BANDS],
-    /// The other half of each pixel's colour and of each palette entry: the last different
-    /// colour seen there in the last few frames (`0xFF` for none), and how many frames ago. A
-    /// game that lags a frame shows the same half twice; the partner then stays the other one
-    /// instead of becoming the same colour.
+    /// The other half of each pixel's colour and of each palette entry (`0xFF` for none): the
+    /// last frame of the other half, the background read where it was then.
     partner_pixels: Vec<u8>,
-    partner_pixel_ages: Vec<u8>,
     partner_palette: [u8; PALETTE_SIZE],
-    partner_palette_ages: [u8; PALETTE_SIZE],
     /// The emphasis bits (PPUMASK 5-7) the frame being drawn started with, and the writes that
     /// changed them since, by first pixel reached (`emphasis.rs`, lot FIDPLUS-D2b). Not saved,
     /// like the picture they go with. Here at the cold end for the reason `frame_palette` gives.
@@ -806,13 +803,11 @@ impl Ppu2C02 {
             entry_palettes: [[0; PALETTE_SIZE]; 2],
             previous_pixels: Vec::new(),
             previous_entries: Vec::new(),
-            kept_pixels: Vec::new(),
-            entry_tiles: Vec::new(),
+            phase_frames: [PhaseFrame::default(), PhaseFrame::default()],
+            entry_toggle: false,
             entry_shifts: [(0, 0); ENTRY_BANDS],
             partner_pixels: Vec::new(),
-            partner_pixel_ages: Vec::new(),
             partner_palette: [0xFF; PALETTE_SIZE],
-            partner_palette_ages: [0; PALETTE_SIZE],
             frame_mask: 0,
             emphasis_start: 0,
             emphasis_log: Vec::new(),
@@ -2022,6 +2017,8 @@ impl Ppu2C02 {
                 self.pixel_entries = Vec::new();
                 self.previous_pixels = Vec::new();
                 self.previous_entries = Vec::new();
+                self.phase_frames = [PhaseFrame::default(), PhaseFrame::default()];
+                self.partner_pixels = Vec::new();
             }
         }
     }
@@ -2036,150 +2033,122 @@ impl Ppu2C02 {
     /// the frame's palette (with its greyscale), and its entry kept in [`Self::pixel_entries`].
     /// Everything that reads the picture afterwards (the 2D view, the states' thumbnails, a
     /// movie's hashes) sees colours as always.
+    ///
+    /// Then the other half of each pixel ([`Self::entry_partners`]). `phase` is the half the
+    /// board says the game drew (`$5081` on MXM-1, which Former Dawn flips every frame); the
+    /// partner is the last frame of the other half, so a frame the game lagged (the same half
+    /// twice) still finds the other one, and the background is read where it was in that frame
+    /// (its scroll measured between the two). Without a phase, the halves are the frames in turn.
     #[cold]
     #[inline(never)]
-    pub(crate) fn resolve_entry_tags(&mut self) {
+    pub(crate) fn resolve_entry_tags(&mut self, phase: Option<bool>) {
         let grey = if (self.frame_mask & 0x01) != 0 { 0x30 } else { 0x3F };
-        self.entry_palettes = [self.frame_palette, self.entry_palettes[0]];
-        std::mem::swap(&mut self.previous_entries, &mut self.pixel_entries);
+        let palette = self.frame_palette;
         self.pixel_entries.clear();
         self.pixel_entries.resize(self.pixels.len(), 0xFF);
         for (pixel, entry) in self.pixels.iter_mut().zip(self.pixel_entries.iter_mut()) {
             if *pixel & ENTRY_TAG != 0 {
                 let index = *pixel & 0x1F;
                 *entry = index;
-                *pixel = (self.frame_palette[usize::from(index)] & grey) | (*pixel & OPAQUE_PIXEL);
+                *pixel = (palette[usize::from(index)] & grey) | (*pixel & OPAQUE_PIXEL);
             }
         }
-        // The picture this frame leaves for the next one's mix (`kept_pixels`, the next
-        // frame's `previous_pixels`).
-        std::mem::swap(&mut self.kept_pixels, &mut self.previous_pixels);
-        self.kept_pixels.clear();
-        self.kept_pixels.extend_from_slice(&self.pixels);
-        self.measure_background_shift();
-        self.update_partners();
-    }
-
-    /// The frames a partner colour is kept for once the colour stopped alternating.
-    const PARTNER_FRAMES: u8 = 4;
-
-    /// Moves the partners of [`Self::partner_pixels`] and [`Self::partner_palette`] on by this
-    /// frame: a colour that differs from the frame before (the background read where it was
-    /// before its scroll) makes that one the partner; one that does not keeps the partner a few
-    /// frames, the lag of a game that did not swap its halves this frame.
-    fn update_partners(&mut self) {
-        let [now, before] = self.entry_palettes;
-        for entry in 0..PALETTE_SIZE {
-            if now[entry] & 0x3F != before[entry] & 0x3F {
-                self.partner_palette[entry] = before[entry] & 0x3F;
-                self.partner_palette_ages[entry] = 0;
-            } else if self.partner_palette_ages[entry] < Self::PARTNER_FRAMES {
-                self.partner_palette_ages[entry] += 1;
-            } else {
-                self.partner_palette[entry] = 0xFF;
-            }
-        }
+        let tiles: Vec<(u64, u64, i16, i16)> = self
+            .tile_records()
+            .iter()
+            .filter(|t| t.background && (t.plane0 | t.plane1) != 0)
+            .map(|t| (t.plane0, t.plane1, t.x, t.y))
+            .collect();
+        let half = phase.unwrap_or_else(|| {
+            self.entry_toggle = !self.entry_toggle;
+            self.entry_toggle
+        });
+        let (mine, theirs) = if half { (1, 0) } else { (0, 1) };
         let length = self.pixels.len();
-        if self.partner_pixels.len() != length {
-            self.partner_pixels = vec![0xFF; length];
-            self.partner_pixel_ages = vec![0; length];
-        }
-        let rows = length / SCREEN_WIDTH;
-        let previous = (self.previous_pixels.len() == length).then_some(&self.previous_pixels);
-        for at in 0..length {
-            let (x, y) = (at % SCREEN_WIDTH, at / SCREEN_WIDTH);
-            let (dx, dy) = self.entry_shifts[(y / 8).min(ENTRY_BANDS - 1)];
-            #[allow(clippy::cast_possible_wrap)] // Screen coordinates.
-            let from = (x as i32 - i32::from(dx), y as i32 - i32::from(dy));
-            #[allow(clippy::cast_sign_loss, clippy::cast_possible_wrap)] // Checked in range.
-            let before = previous.and_then(|picture| {
-                ((0..SCREEN_WIDTH as i32).contains(&from.0) && (0..rows as i32).contains(&from.1))
-                    .then(|| picture[from.1 as usize * SCREEN_WIDTH + from.0 as usize] & 0x3F)
-            });
-            let current = self.pixels[at] & 0x3F;
-            match before {
-                Some(colour) if colour != current => {
-                    self.partner_pixels[at] = colour;
-                    self.partner_pixel_ages[at] = 0;
+        let other = &self.phase_frames[theirs];
+        let usable = other.pixels.len() == length && other.age <= PARTNER_AGE;
+        self.partner_pixels.clear();
+        self.partner_pixels.resize(length, 0xFF);
+        if usable {
+            self.entry_shifts = background_shift(&tiles, &other.tiles);
+            let rows = length / SCREEN_WIDTH;
+            // The other half's line showing each line of the 480-line plane.
+            let mut line_of = vec![usize::MAX; 480];
+            for (line, scroll) in other.scroll.iter().enumerate() {
+                if let Some((_, y)) = scroll {
+                    let slot = &mut line_of[usize::from(*y) % 480];
+                    if *slot == usize::MAX {
+                        *slot = line;
+                    }
                 }
-                _ if self.partner_pixel_ages[at] < Self::PARTNER_FRAMES
-                    && self.partner_pixels[at] != 0xFF
-                    && (dx, dy) == (0, 0) =>
-                {
-                    self.partner_pixel_ages[at] += 1;
-                }
-                _ => self.partner_pixels[at] = 0xFF,
             }
+            for at in 0..length {
+                let (x, y) = (at % SCREEN_WIDTH, at / SCREEN_WIDTH);
+                let by_scroll = self.line_scroll.get(y).copied().flatten().and_then(|(sx, sy)| {
+                    let from_y = line_of[usize::from(sy) % 480];
+                    let (ox, _) = other.scroll.get(from_y).copied().flatten()?;
+                    let from_x = (usize::from(sx) + x + 512 - usize::from(ox)) % 512;
+                    Some((from_x, from_y))
+                });
+                let (from_x, from_y) = if let Some(found) = by_scroll {
+                    found
+                } else {
+                    let (dx, dy) = self.entry_shifts[(y / 8).min(ENTRY_BANDS - 1)];
+                    let from_x = i64::try_from(x).unwrap_or(0) - i64::from(dx);
+                    let from_y = i64::try_from(y).unwrap_or(0) - i64::from(dy);
+                    let (Ok(from_x), Ok(from_y)) =
+                        (usize::try_from(from_x), usize::try_from(from_y))
+                    else {
+                        continue;
+                    };
+                    (from_x, from_y)
+                };
+                if from_x >= SCREEN_WIDTH || from_y >= rows {
+                    continue;
+                }
+                let colour = other.pixels[from_y * SCREEN_WIDTH + from_x] & 0x3F;
+                if colour != self.pixels[at] & 0x3F {
+                    self.partner_pixels[at] = colour;
+                }
+            }
+            self.partner_palette = other.palette.map(|colour| colour & 0x3F);
+            self.entry_palettes = [palette, other.palette];
+            self.previous_pixels.clone_from(&other.pixels);
+            self.previous_entries.clone_from(&other.entries);
+        } else {
+            self.entry_shifts = [(0, 0); ENTRY_BANDS];
+            self.partner_palette = [0xFF; PALETTE_SIZE];
+            self.entry_palettes = [palette, palette];
+            self.previous_pixels.clear();
+            self.previous_entries.clear();
         }
+        let kept = &mut self.phase_frames[mine];
+        kept.pixels.clone_from(&self.pixels);
+        kept.entries.clone_from(&self.pixel_entries);
+        kept.palette = palette;
+        kept.tiles = tiles;
+        kept.scroll.clone_from(&self.line_scroll);
+        kept.age = 0;
+        let other = &mut self.phase_frames[theirs];
+        other.age = other.age.saturating_add(1);
     }
 
-    /// The partner colour of each pixel and of each palette entry ([`Self::update_partners`]),
+    /// The partner colour of each pixel and of each palette entry ([`Self::resolve_entry_tags`]),
     /// `0xFF` where none.
     #[must_use]
     pub fn entry_partners(&self) -> (&[u8], [u8; PALETTE_SIZE]) {
         (&self.partner_pixels, self.partner_palette)
     }
 
-    /// How far the background moved since the frame before, by band of 8 lines: a tile whose
-    /// pattern is the only one of its kind on screen in both frames is the same tile, and its
-    /// change of position is the scroll. The band takes the shift most of its tiles agree on,
-    /// else the screen's (a band of blank tiles), else none. A front end mixing a background
-    /// pixel with the frame before reads that frame where the pixel was then.
-    fn measure_background_shift(&mut self) {
-        use std::collections::HashMap;
-        let current: Vec<(u64, u64, i16, i16)> = self
-            .tile_records()
-            .iter()
-            .filter(|t| t.background && (t.plane0 | t.plane1) != 0)
-            .map(|t| (t.plane0, t.plane1, t.x, t.y))
-            .collect();
-        let unique = |tiles: &[(u64, u64, i16, i16)]| {
-            let mut count: HashMap<(u64, u64), (u32, i16, i16)> = HashMap::new();
-            for &(p0, p1, x, y) in tiles {
-                let slot = count.entry((p0, p1)).or_insert((0, x, y));
-                slot.0 += 1;
-            }
-            count
-        };
-        let before = unique(&self.entry_tiles);
-        let now = unique(&current);
-        let mut votes: [HashMap<(i16, i16), u32>; ENTRY_BANDS] = Default::default();
-        let mut all: HashMap<(i16, i16), u32> = HashMap::new();
-        for (pattern, &(n, x, y)) in &now {
-            let Some(&(m, x0, y0)) = before.get(pattern) else {
-                continue;
-            };
-            if n != 1 || m != 1 {
-                continue;
-            }
-            let shift = (x - x0, y - y0);
-            if shift.0.abs() > 64 || shift.1.abs() > 64 {
-                continue;
-            }
-            let band = usize::try_from(y.max(0) / 8).unwrap_or(0).min(ENTRY_BANDS - 1);
-            *votes[band].entry(shift).or_default() += 1;
-            *all.entry(shift).or_default() += 1;
-        }
-        let best = |map: &HashMap<(i16, i16), u32>| {
-            map.iter()
-                .max_by_key(|&(shift, &n)| (n, -(shift.0.abs() + shift.1.abs())))
-                .map(|(&shift, _)| shift)
-        };
-        let screen = best(&all).unwrap_or((0, 0));
-        for (band, map) in votes.iter().enumerate() {
-            self.entry_shifts[band] = best(map).unwrap_or(screen);
-        }
-        self.entry_tiles = current;
-    }
-
-    /// How far the background moved since the frame before, by band of 8 lines (see
-    /// [`Self::resolve_entry_tags`]).
+    /// How far the background moved since the last frame of the other half, by band of 8 lines
+    /// (see [`Self::resolve_entry_tags`]).
     #[must_use]
     pub const fn entry_shifts(&self) -> [(i16, i16); ENTRY_BANDS] {
         self.entry_shifts
     }
 
-    /// The picture of the frame before the last and its entries ([`Self::resolve_entry_tags`]).
+    /// The picture and the entries of the last frame of the other half
+    /// ([`Self::resolve_entry_tags`]), empty without one.
     #[must_use]
     pub fn previous_entry_frame(&self) -> (&[u8], &[u8]) {
         (&self.previous_pixels, &self.previous_entries)
@@ -4831,6 +4800,71 @@ const fn mark(index: usize, color: u8) -> u8 {
 #[allow(clippy::cast_possible_truncation)] // 0..32.
 const fn tag(index: usize) -> u8 {
     mark(index, ENTRY_TAG | (index as u8 & 0x1F))
+}
+
+/// Lot FRAME-BLEND: the frames of the other half a partner is taken from, at most.
+const PARTNER_AGE: u32 = 8;
+
+/// Lot FRAME-BLEND: the last frame of one of the two halves a game alternates.
+#[derive(Debug, Clone, Default)]
+struct PhaseFrame {
+    pixels: Vec<u8>,
+    entries: Vec<u8>,
+    palette: [u8; PALETTE_SIZE],
+    /// Its background tiles: patterns and screen positions.
+    tiles: Vec<(u64, u64, i16, i16)>,
+    /// The scroll each line was drawn with, on the 512 × 480 plane.
+    scroll: Vec<Option<(u16, u16)>>,
+    /// The frames since.
+    age: u32,
+}
+
+/// Lot FRAME-BLEND: how far the background moved from `before` to `now` (their background
+/// tiles), by band of 8 lines: a tile whose pattern is the only one of its kind on screen in both
+/// is the same tile, and its change of position is the scroll. A band takes the shift most of its
+/// tiles agree on, else the screen's (a band of blank tiles), else none.
+fn background_shift(
+    now: &[(u64, u64, i16, i16)],
+    before: &[(u64, u64, i16, i16)],
+) -> [(i16, i16); ENTRY_BANDS] {
+    use std::collections::HashMap;
+    let unique = |tiles: &[(u64, u64, i16, i16)]| {
+        let mut count: HashMap<(u64, u64), (u32, i16, i16)> = HashMap::new();
+        for &(p0, p1, x, y) in tiles {
+            let slot = count.entry((p0, p1)).or_insert((0, x, y));
+            slot.0 += 1;
+        }
+        count
+    };
+    let (before, now) = (unique(before), unique(now));
+    let mut votes: [HashMap<(i16, i16), u32>; ENTRY_BANDS] = Default::default();
+    let mut all: HashMap<(i16, i16), u32> = HashMap::new();
+    for (pattern, &(n, x, y)) in &now {
+        let Some(&(m, x0, y0)) = before.get(pattern) else {
+            continue;
+        };
+        if n != 1 || m != 1 {
+            continue;
+        }
+        let shift = (x - x0, y - y0);
+        if shift.0.abs() > 64 || shift.1.abs() > 64 {
+            continue;
+        }
+        let band = usize::try_from(y.max(0) / 8).unwrap_or(0).min(ENTRY_BANDS - 1);
+        *votes[band].entry(shift).or_default() += 1;
+        *all.entry(shift).or_default() += 1;
+    }
+    let best = |map: &HashMap<(i16, i16), u32>| {
+        map.iter()
+            .max_by_key(|&(shift, &n)| (n, -(shift.0.abs() + shift.1.abs())))
+            .map(|(&shift, _)| shift)
+    };
+    let screen = best(&all).unwrap_or((0, 0));
+    let mut shifts = [(0, 0); ENTRY_BANDS];
+    for (band, map) in votes.iter().enumerate() {
+        shifts[band] = best(map).unwrap_or(screen);
+    }
+    shifts
 }
 
 /// [`Ppu2C02::palette_marked`] built from a palette, or the entries tagged with `tags`.

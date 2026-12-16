@@ -1537,6 +1537,12 @@ impl Ppu2C02 {
         self.wants_playfield_end = wanted;
     }
 
+    /// The scroll each line was drawn with ([`Self::set_tracks_line_scroll`]).
+    #[must_use]
+    pub fn line_scrolls(&self) -> &[Option<(u16, u16)>] {
+        &self.line_scroll
+    }
+
     /// Whether the frames to come keep the scroll of each line ([`Ppu2C02::playfield_scroll`]):
     /// nothing kept otherwise.
     pub fn set_tracks_line_scroll(&mut self, tracked: bool) {

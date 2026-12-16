@@ -975,6 +975,14 @@ pub trait Mapper {
         None
     }
 
+    /// Lot FRAME-BLEND: which of the two halves of its picture the game drew this frame, for a
+    /// board whose games alternate two pictures (Something Nerdy's MXM-1 flips `$5081` every
+    /// frame); `None` for every other board. Asked once a frame, and only while a front end
+    /// mixes the halves.
+    fn display_phase(&self) -> Option<bool> {
+        None
+    }
+
     /// The program a copier's BIOS would have loaded before the game starts, run at power-on
     /// only (lot MAPPERS-P, puNES `EXTCL_CPU_INIT_PC`); `None` for every board but the copier
     /// loaders, so a power-on asks once and does nothing more.

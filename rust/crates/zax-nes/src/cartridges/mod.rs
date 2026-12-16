@@ -1878,6 +1878,13 @@ impl Cartridge {
         self.board.expansion_audio_output()
     }
 
+    /// Lot FRAME-BLEND: the half of its picture the game drew this frame, on a board whose games
+    /// alternate two ([`super::cartridges::mappers::Mapper::display_phase`]).
+    #[must_use]
+    pub fn display_phase(&self) -> Option<bool> {
+        self.board.display_phase()
+    }
+
     /// Whether the board has expansion audio at all, asked once when the cartridge is attached
     /// so that the bus's cycle never pays for the question (REQ-CORE-075).
     #[must_use]

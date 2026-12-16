@@ -1161,6 +1161,10 @@ impl Mapper for IrqBoard {
         inner!(self, b => b.expansion_audio_output())
     }
 
+    fn display_phase(&self) -> Option<bool> {
+        inner!(self, b => b.display_phase())
+    }
+
     /// **`None` for the whole variant, which is the body the MMC5 already gives**, and MF-6b
     /// step 4 measured why it is not the forward it looks like it should be.
     ///

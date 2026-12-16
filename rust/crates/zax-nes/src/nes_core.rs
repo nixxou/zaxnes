@@ -113,6 +113,8 @@ pub struct NesCore {
     /// Lot HD-PACK: whether the host draws an HD pack, whose backgrounds with a scroll ratio
     /// follow the playfield's scroll ([`NesCore::playfield_origin`]): the lines' scroll is kept.
     hd_scroll: bool,
+    /// Lot FRAME-BLEND: the palette mix pairs the background of two frames by the lines' scroll.
+    entry_scroll: bool,
     /// Whether the game's own `smooth_scroll` aid is on, worked out when the options, the patch
     /// or the pack change ([`NesCore::refresh_patch_cache`]) and **never inside a frame**: the
     /// question costs a scan of `builtin_patches::patches()`, and `end_frame` asked it twice a
@@ -226,6 +228,7 @@ impl NesCore {
             report_age: None,
             smooth_ahead: false,
             hd_scroll: false,
+            entry_scroll: false,
             smooth_scroll_on: false,
             smooth_scroll_live: false,
             idle_loop: None,
@@ -335,6 +338,9 @@ impl NesCore {
     /// alternating palette. See [`crate::ppu::Ppu2C02::set_entry_tags`].
     pub fn set_entry_tags(&mut self, on: bool) {
         self.bus.ppu_mut().set_entry_tags(on);
+        self.entry_scroll = on;
+        let tracked = on || self.smooth_scroll_on || self.smooth_ahead || self.hd_scroll;
+        self.bus.ppu_mut().set_tracks_line_scroll(tracked);
     }
 
     /// Lot FRAME-BLEND: the palette entry of each pixel of the last frame (`0xFF` where not
@@ -359,6 +365,13 @@ impl NesCore {
     #[must_use]
     pub fn background_shifts(&self) -> [(i16, i16); 30] {
         self.bus.ppu().entry_shifts()
+    }
+
+    /// Lot FRAME-BLEND: the scroll each line of the last frame was drawn with, on the
+    /// 512 × 480 plane, while it is kept.
+    #[must_use]
+    pub fn line_scrolls(&self) -> &[Option<(u16, u16)>] {
+        self.bus.ppu().line_scrolls()
     }
 
     /// Lot FRAME-BLEND: the other half of each pixel's colour and of each palette entry, the
@@ -2129,7 +2142,11 @@ impl NesCore {
         // Lot FRAME-BLEND: one boolean a frame for every game; the colours put back only for a
         // front end that asked for the entries.
         if self.bus.ppu().entry_tags() {
-            self.bus.ppu_mut().resolve_entry_tags();
+            let phase = self
+                .bus
+                .cartridge()
+                .and_then(crate::cartridges::Cartridge::display_phase);
+            self.bus.ppu_mut().resolve_entry_tags(phase);
         }
         // **One `or` of three booleans per frame for every game that wants none of this**, and
         // the whole of the smooth scrolling behind it (lot KIRBY-MERGE step 4). The branch asked
@@ -2923,7 +2940,7 @@ impl NesCore {
         self.bus
             .ppu_mut()
             .set_wants_playfield_end(on && decoder.is_some());
-        let tracked = on || self.smooth_ahead || self.hd_scroll;
+        let tracked = on || self.smooth_ahead || self.hd_scroll || self.entry_scroll;
         self.bus.ppu_mut().set_tracks_line_scroll(tracked);
         if !on {
             self.camera_fraction = None;
@@ -3039,7 +3056,7 @@ impl NesCore {
     /// smooth scrolling keeps it), for [`NesCore::playfield_origin`]. Cheap to call each frame.
     pub fn set_tracks_playfield_scroll(&mut self, on: bool) {
         self.hd_scroll = on;
-        let tracked = on || self.smooth_scroll_on || self.smooth_ahead;
+        let tracked = on || self.smooth_scroll_on || self.smooth_ahead || self.entry_scroll;
         self.bus.ppu_mut().set_tracks_line_scroll(tracked);
     }
 
