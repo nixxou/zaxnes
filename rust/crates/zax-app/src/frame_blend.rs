@@ -441,10 +441,33 @@ pub struct EntryFrames<'a> {
     pub partner_palette: [u8; 32],
 }
 
-/// The equal mix of two channels, rounded up.
+/// The equal mix of two channels as the eye sees two frames shown in turn: the mean of their
+/// squares, `floor(sqrt((a² + b²) / 2))`, MesenMXM's `FrameBlenderFilter` (the filter that ships
+/// with Former Dawn). The plain mean `(a + b) / 2` mixes in gamma space and comes out darker,
+/// black over a colour most of all: an outline black on one half and brown on the other gave a
+/// dark band round the character that MesenMXM does not show (2026-12-17).
 fn mix(a: u8, b: u8) -> u8 {
-    u8::try_from((u16::from(a) + u16::from(b)).div_ceil(2)).unwrap_or(0xFF)
+    let squares = (u32::from(a) * u32::from(a) + u32::from(b) * u32::from(b)) >> 1;
+    ROOTS[usize::try_from(squares).unwrap_or(0)]
 }
+
+/// `ROOTS[n]` is `floor(sqrt(n))` for every `n` up to 255².
+static ROOTS: [u8; 65_026] = {
+    let mut table = [0u8; 65_026];
+    let mut root = 0usize;
+    let mut n = 0usize;
+    while n < table.len() {
+        if (root + 1) * (root + 1) <= n {
+            root += 1;
+        }
+        #[allow(clippy::cast_possible_truncation)]
+        {
+            table[n] = root as u8;
+        }
+        n += 1;
+    }
+    table
+};
 
 /// The colours of the picture into `out`: `rgb` when it has them, else the indices in the
 /// palette in force with their emphasis.
@@ -476,7 +499,22 @@ mod tests {
     }
 
     fn mixed(a: u8, b: u8) -> u8 {
-        u8::try_from((u16::from(a) + u16::from(b)).div_ceil(2)).unwrap()
+        let squares = (f64::from(a) * f64::from(a) + f64::from(b) * f64::from(b)) / 2.0;
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let root = squares.sqrt() as u8;
+        root
+    }
+
+    #[test]
+    fn the_mix_is_the_mean_of_squares() {
+        assert_eq!(mix(0, 0), 0);
+        assert_eq!(mix(255, 255), 255);
+        assert_eq!(mix(0, 0x46), 0x31);
+        for a in 0..=255u8 {
+            for b in 0..=255u8 {
+                assert_eq!(mix(a, b), mixed(a, b), "{a} {b}");
+            }
+        }
     }
 
     #[test]
