@@ -8,7 +8,7 @@ use zax_nes::builtin_patches::{self, BuiltinPatch, HackOption};
 use zax_settings::catalogue::{self, SettingId};
 use zax_settings::values::SettingValue;
 
-use super::hack_options::{is_on, with_option};
+use super::hack_options::{is_on_or, with_option};
 use super::{EmulationHost, GameView};
 use crate::emulation::emulation_state::EmulationState;
 use crate::emulation::game_catalog::GameCatalog;
@@ -341,7 +341,10 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         patch
             .options
             .iter()
-            .map(|option| (*option, is_on(stored.as_text(), patch.name, option)))
+            .map(|option| {
+                let on = is_on_or(stored.as_text(), patch.name, option.key, self.option_default(option));
+                (*option, on)
+            })
             .collect()
     }
 

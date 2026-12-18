@@ -84,7 +84,7 @@ fn the_enumeration_covers_the_tables_and_names_its_additions() {
     // of, so a `games.json` crosses between them. emu.cartridge_db and emu.power_on_ram: lot CARTDB. emu.nes20_header: lot NES20DB 10a.
     // emu.fast_core: lot FAST-1. ui.key_layout, ui.key_layout_applied, ui.escape_quits: lot KEYS.
     // emu.everdrive: lot EVERDRIVE. video.frame_blend, video.crt_beam, emu.mxm_flicker_fix: lot
-    // FRAME-BLEND. emu.mxm_fast: lot MXM-FAST.
+    // FRAME-BLEND. emu.mxm_fast: lot MXM-FAST. emu.smooth_scroll_hack: lot FD-SMOOTH.
     assert_eq!(
         additions,
         [
@@ -145,6 +145,7 @@ fn the_enumeration_covers_the_tables_and_names_its_additions() {
             "emu.realtime_input",
             "emu.smooth_scroll_3d",
             "emu.smooth_scroll_ahead",
+            "emu.smooth_scroll_hack",
             "emu.smooth_scroll_view",
             "emu.vs_dip_1",
             "emu.vs_dip_2",

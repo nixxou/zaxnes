@@ -506,6 +506,10 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
         "setting.emu.smooth_scroll_ahead",
         "Défilement lissé (interpolé par run-ahead)",
     ),
+    (
+        "setting.emu.smooth_scroll_hack",
+        "Défilement lissé : caméra du jeu quand un hack la lit",
+    ),
     ("setting.emu.smooth_scroll_3d", "Défilement lissé aussi en 3D"),
     (
         "setting.emu.smooth_scroll_view",
@@ -1663,6 +1667,10 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
          dont les scripts de profil écrivent dans la console est maintenu à 0 pendant qu'il tourne, \
          et la ligne l'indique à côté. Par défaut : 1 image sur le bureau, désactivé sur une \
          console portable.",
+    ),
+    (
+        "detail.emu.smooth_scroll_hack",
+        "Tant que le défilement lissé par run-ahead est actif, les jeux dont le hack lit la caméra dans leur mémoire (Kirby's Adventure, Former Dawn) la prennent là au lieu de la deviner d'après le défilement : plus stable, et exact à la fraction de pixel près. Cela active l'option « Défilement lissé (RAM du jeu) » de ces hacks ; ce que vous réglez pour un jeu dans son menu Hacks reste prioritaire. Par défaut : activé.",
     ),
     (
         "detail.emu.smooth_scroll_ahead",

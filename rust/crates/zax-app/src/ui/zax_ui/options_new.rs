@@ -283,6 +283,7 @@ const PAGES: [Page; 10] = [
             a(Row(SettingId::EmuGameSpeed)),
             s(Row(SettingId::EmuRunAhead)),
             s(Row(SettingId::EmuSmoothScrollAhead)),
+            s(Row(SettingId::EmuSmoothScrollHack)),
             a(Row(SettingId::EmuSmoothScroll3d)),
             a(Row(SettingId::EmuSmoothScrollView)),
             s(Row(SettingId::EmuRainbowNetwork)),

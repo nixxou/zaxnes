@@ -23,8 +23,25 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         let stored = self.settings.get(SettingId::EmuHackOptions);
         core.hack_options()
             .iter()
-            .map(|option| (*option, is_on(stored.as_text(), patch, option)))
+            .map(|option| {
+                let on = is_on_or(stored.as_text(), patch, option.key, self.option_default(option));
+                (*option, on)
+            })
             .collect()
+    }
+
+    /// The value of `option` where the player set it neither for the game nor for every pack:
+    /// its own default, but for a hack's `smooth_scroll`, on while the smooth scrolling from the
+    /// run-ahead and `emu.smooth_scroll_hack` are (lot FD-SMOOTH, owner, 2026-12-18).
+    #[must_use]
+    pub(super) fn option_default(&self, option: &HackOption) -> bool {
+        if option.key == SMOOTH_SCROLL
+            && self.settings.get(SettingId::EmuSmoothScrollHack).as_bool()
+            && self.settings.get(SettingId::EmuSmoothScrollAhead).as_bool()
+        {
+            return true;
+        }
+        option.default
     }
 
     /// The option bits for the options as they are (the low byte: `$500A`).
@@ -89,12 +106,21 @@ fn stored_value(stored: &str, patch: &str, key: &str) -> Option<bool> {
         .map(|(_, value)| value.trim() == "1")
 }
 
+/// The key of a hack's smooth scrolling from the game's RAM (Kirby, Former Dawn).
+const SMOOTH_SCROLL: &str = "smooth_scroll";
+
 /// Whether `option` of `patch` is on in the stored text: the player's choice for that patch,
 /// else the common default of the options window, else the pack's own default.
-pub(super) fn is_on(stored: &str, patch: &str, option: &HackOption) -> bool {
-    stored_value(stored, patch, option.key)
-        .or_else(|| stored_value(stored, COMMON, option.key))
-        .unwrap_or(option.default)
+#[cfg(test)]
+fn is_on(stored: &str, patch: &str, option: &HackOption) -> bool {
+    is_on_or(stored, patch, option.key, option.default)
+}
+
+/// The same with `default` standing for the pack's own default.
+pub(super) fn is_on_or(stored: &str, patch: &str, key: &str, default: bool) -> bool {
+    stored_value(stored, patch, key)
+        .or_else(|| stored_value(stored, COMMON, key))
+        .unwrap_or(default)
 }
 
 /// The common default of `key` in the stored text, when one was set.

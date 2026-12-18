@@ -340,6 +340,8 @@ const EMULATION: &[LayoutEntry] = &[
     // KIRBY-MERGE: the experimental smooth scrolling and its view, under the run-ahead, because
     // one of its frames is what the smoothing spends and neither does anything without it.
     LayoutEntry::Row(SettingId::EmuSmoothScrollAhead),
+    // Lot FD-SMOOTH: the game's own camera, where a hack reads it, while that smoothing is on.
+    LayoutEntry::Row(SettingId::EmuSmoothScrollHack),
     LayoutEntry::Row(SettingId::EmuSmoothScroll3d),
     LayoutEntry::Row(SettingId::EmuSmoothScrollView),
     LayoutEntry::Group(OptionsGroup::Region),
@@ -853,6 +855,9 @@ pub fn engine_reason(id: SettingId, model: &SettingsModel) -> Option<&'static st
         SettingId::EmuRunAhead
         | SettingId::EmuSmoothScrollAhead
         | SettingId::EmuSmoothScrollView => keys::HINT_FCEUX_NO_RUN_AHEAD,
+        SettingId::EmuSmoothScrollHack if !has(zax_core_api::Capability::HackPacks) => {
+            keys::HINT_FCEUX_NO_HACKS
+        }
         _ => return None,
     })
 }

@@ -789,6 +789,10 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
         "setting.emu.smooth_scroll_ahead",
         "Smooth scrolling (interpolated from run-ahead)",
     ),
+    (
+        "setting.emu.smooth_scroll_hack",
+        "Smooth scrolling: the game's camera where a hack reads it",
+    ),
     ("setting.emu.smooth_scroll_3d", "Smooth scrolling in 3D too"),
     (
         "setting.emu.smooth_scroll_view",
@@ -1683,6 +1687,10 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
          displayed frame — which is why a handheld has it off. A game whose profile scripts write \
          to the console is held at 0 while it runs, and the row says so beside it. Default: 1 frame \
          on the desktop, off on a handheld.",
+    ),
+    (
+        "detail.emu.smooth_scroll_hack",
+        "While the smooth scrolling from run-ahead is on, the games whose hack reads their camera in their memory (Kirby's Adventure, Former Dawn) take it from there instead of guessing it from the scroll: steadier, and exact to the fraction of a pixel. It turns on the \"Smooth scrolling (from game RAM)\" option of those hacks; what you set for one game in its Hacks menu still wins. Default: on.",
     ),
     (
         "detail.emu.smooth_scroll_ahead",

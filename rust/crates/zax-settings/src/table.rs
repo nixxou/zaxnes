@@ -2952,6 +2952,21 @@ fn video_smooth_scroll(out: &mut Vec<SettingDescriptor>) {
         )
         .with_label("Smooth scrolling (interpolated from run-ahead)"),
     );
+    // Lot FD-SMOOTH (owner, 2026-12-18, on by default): while the smooth scrolling from the
+    // run-ahead is on, the `smooth_scroll` option of a game's hack (Kirby, Former Dawn: its
+    // camera read from the game's RAM) is on too, unless the player set it for that game. Not
+    // exposed to Lua.
+    out.push(
+        SettingDescriptor::new(
+            SettingId::EmuSmoothScrollHack,
+            SettingKind::Bool,
+            SettingValue::Bool(true),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Emulation,
+        )
+        .with_label("Smooth scrolling: the game's camera where a hack reads it"),
+    );
     // Owner request, 2026-11-20: the smooth scrolling, from the run-ahead or a hack's camera,
     // slides the 3D scene's playfield too. Off by default, whatever the preset; it draws the 3D
     // at the display's rate. Not exposed to Lua.
