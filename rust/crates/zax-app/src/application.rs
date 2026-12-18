@@ -3361,6 +3361,9 @@ struct RunState {
     /// The sprites the smooth scrolling draws apart, mixed by the palette mix (four bytes a
     /// pixel), empty otherwise.
     overlay_rgba: Vec<u8>,
+    /// A new number each time `overlay_rgba` is made (the HD picture's `generation`): with the
+    /// same number, the GL renderer kept the first overlay it was sent, every frame after it.
+    overlay_generation: u64,
     /// Lot HD-PACK: the game's HD pack and the HD picture of the frame shown.
     hd: crate::hd_pack::HdPackState,
     /// The scale of `hd.picture` when this frame has one, 0 otherwise.
@@ -3460,6 +3463,7 @@ impl RunState {
             dither_watch: crate::frame_blend::DitherWatch::default(),
             dither_notice: None,
             overlay_rgba: Vec::new(),
+            overlay_generation: 0,
             hd: crate::hd_pack::HdPackState::default(),
             hd_scale: 0,
             composite: zax_nes::composite::RowDecoder::default(),
@@ -4818,6 +4822,7 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
                     &frames,
                     &mut state.overlay_rgba,
                 );
+                state.overlay_generation = state.overlay_generation.wrapping_add(1);
             }
             _ => state.frame_blend.apply(
                 blend_mode,
@@ -5019,7 +5024,7 @@ fn render_scene(
             zax_render::scene::HdPicture {
                 rgba: &state.overlay_rgba,
                 scale: 1,
-                generation: 0,
+                generation: state.overlay_generation,
             },
         ),
     };
