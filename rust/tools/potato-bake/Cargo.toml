@@ -1,0 +1,22 @@
+[package]
+name = "potato-bake"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+publish = false
+description = "Lot POTATO-GL: bakes a slang preset into GLSL ES 3.00 passes for the GL renderer (desktop tool, never shipped)"
+
+# A tool of its own, out of the Zaxnes workspace: it is run by hand, offline, to regenerate
+# crates/zax-platform/potato/.
+[workspace]
+
+[dependencies]
+librashader-presets = "0.12.1"
+librashader-pack = "0.12.1"
+librashader-preprocess = "0.12.1"
+librashader-common = "0.12.1"
+librashader-reflect = { version = "0.12.1", default-features = false, features = ["naga", "wgsl", "glslang-in", "naga-in", "serde"] }
+naga = { version = "30", features = ["glsl-out"] }
+image = { version = "0.25", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

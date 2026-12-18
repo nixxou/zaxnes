@@ -1,0 +1,3264 @@
+#version 300 es
+
+precision highp float;
+precision highp int;
+
+struct UBO {
+    mat4x4 MVP;
+    vec4 SourceSize;
+    vec4 OriginalSize;
+    vec4 OriginalFeedbackSize;
+    vec4 OutputSize;
+    vec4 FinalViewportSize;
+    vec4 DerezedPassSize;
+    int FrameDirection;
+    uint FrameCount;
+    float HSM_RESOLUTION_DEBUG_ON;
+    float HSM_SINDEN_BORDER_ON;
+    float HSM_SINDEN_BORDER_OPACITY;
+    float HSM_SINDEN_BORDER_BRIGHTNESS;
+    float HSM_SINDEN_AMBIENT_LIGHTING;
+    float HSM_SINDEN_BORDER_THICKNESS;
+    float HSM_SINDEN_BORDER_EMPTY_TUBE_COMPENSATION;
+    float HSM_CACHE_GRAPHICS_ON;
+    float HSM_CACHE_UPDATE_INDICATOR_MODE;
+    float HSM_GLOBAL_GRAPHICS_BRIGHTNESS;
+    float HSM_STATIC_LAYERS_GAMMA;
+    float HSM_AMBIENT_LIGHTING_OPACITY;
+    float HSM_AMBIENT1_OPACITY;
+    float HSM_AMBIENT2_OPACITY;
+    float HSM_AMBIENT_LIGHTING_SWAP_IMAGE_MODE;
+    float HSM_AMBIENT1_HUE;
+    float HSM_AMBIENT1_SATURATION;
+    float HSM_AMBIENT1_VALUE;
+    float HSM_AMBIENT1_CONTRAST;
+    float HSM_AMBIENT1_SCALE_KEEP_ASPECT;
+    float HSM_AMBIENT1_SCALE_INHERIT_MODE;
+    float HSM_AMBIENT1_SCALE;
+    float HSM_AMBIENT1_SCALE_X;
+    float HSM_AMBIENT1_ROTATE;
+    float HSM_AMBIENT1_MIRROR_HORZ;
+    float HSM_AMBIENT1_POS_INHERIT_MODE;
+    float HSM_AMBIENT1_POSITION_X;
+    float HSM_AMBIENT1_POSITION_Y;
+    float HSM_AMBIENT1_DITHERING_SAMPLES;
+    float HSM_AMBIENT2_HUE;
+    float HSM_AMBIENT2_SATURATION;
+    float HSM_AMBIENT2_VALUE;
+    float HSM_AMBIENT2_CONTRAST;
+    float HSM_AMBIENT2_SCALE_KEEP_ASPECT;
+    float HSM_AMBIENT2_SCALE_INHERIT_MODE;
+    float HSM_AMBIENT2_SCALE;
+    float HSM_AMBIENT2_SCALE_X;
+    float HSM_AMBIENT2_ROTATE;
+    float HSM_AMBIENT2_MIRROR_HORZ;
+    float HSM_AMBIENT2_POS_INHERIT_MODE;
+    float HSM_AMBIENT2_POSITION_X;
+    float HSM_AMBIENT2_POSITION_Y;
+    float HSM_VIEWPORT_ZOOM;
+    float HSM_VIEWPORT_POSITION_X;
+    float HSM_VIEWPORT_POSITION_Y;
+    float HSM_VIEWPORT_ZOOM_MASK;
+    float HSM_FLIP_VIEWPORT_VERTICAL;
+    float HSM_FLIP_VIEWPORT_HORIZONTAL;
+    float HSM_FLIP_CORE_VERTICAL;
+    float HSM_FLIP_CORE_HORIZONTAL;
+    float HSM_ROTATE_CORE_IMAGE;
+    float HSM_ASPECT_RATIO_ORIENTATION;
+    float HSM_ASPECT_RATIO_MODE;
+    float HSM_ASPECT_RATIO_EXPLICIT;
+    float HSM_INT_SCALE_MODE;
+    float HSM_INT_SCALE_MULTIPLE_OFFSET;
+    float HSM_INT_SCALE_MULTIPLE_OFFSET_LONG;
+    float HSM_INT_SCALE_MAX_HEIGHT;
+    float HSM_VERTICAL_PRESET;
+    float HSM_NON_INTEGER_SCALE;
+    float HSM_USE_PHYSICAL_SIZE_FOR_NON_INTEGER;
+    float HSM_PHYSICAL_MONITOR_ASPECT_RATIO;
+    float HSM_PHYSICAL_MONITOR_DIAGONAL_SIZE;
+    float HSM_PHYSICAL_SIM_TUBE_DIAGONAL_SIZE;
+    float HSM_USE_IMAGE_FOR_PLACEMENT;
+    float HSM_PLACEMENT_IMAGE_USE_HORIZONTAL;
+    float HSM_PLACEMENT_IMAGE_MODE;
+    float HSM_NON_INTEGER_SCALE_OFFSET;
+    float HSM_USE_SNAP_TO_CLOSEST_INT_SCALE;
+    float HSM_SNAP_TO_CLOSEST_INT_SCALE_TOLERANCE;
+    float HSM_SCREEN_POSITION_X;
+    float HSM_SCREEN_POSITION_Y;
+    float HSM_CROP_MODE;
+    float HSM_CROP_PERCENT_ZOOM;
+    float HSM_CROP_PERCENT_TOP;
+    float HSM_CROP_PERCENT_BOTTOM;
+    float HSM_CROP_PERCENT_LEFT;
+    float HSM_CROP_PERCENT_RIGHT;
+    float HSM_CROP_BLACK_THRESHOLD;
+    float HSM_SCANLINE_DIRECTION;
+    float HSM_CORE_RES_SAMPLING_MULT_SCANLINE_DIR;
+    float HSM_DOWNSAMPLE_BLUR_SCANLINE_DIR;
+    float HSM_CORE_RES_SAMPLING_MULT_OPPOSITE_DIR;
+    float HSM_DOWNSAMPLE_BLUR_OPPOSITE_DIR;
+    float HSM_CORE_RES_SAMPLING_SHIFT_OPPOSITE_DIR;
+    float HSM_INTERLACE_TRIGGER_RES;
+    float HSM_INTERLACE_MODE;
+    float HSM_INTERLACE_EFFECT_SMOOTHNESS_INTERS;
+    float HSM_INTERLACE_SCANLINE_EFFECT;
+    float iscans;
+    float vga_mode;
+    float hiscan;
+    float HSM_FAKE_SCANLINE_MODE;
+    float HSM_FAKE_SCANLINE_OPACITY;
+    float HSM_FAKE_SCANLINE_RES_MODE;
+    float HSM_FAKE_SCANLINE_RES;
+    float HSM_FAKE_SCANLINE_INT_SCALE;
+    float HSM_FAKE_SCANLINE_ROLL;
+    float HSM_FAKE_SCANLINE_CURVATURE;
+    float HSM_FAKE_SCANLINE_BRIGHTNESS_CUTOFF;
+    float HSM_DUALSCREEN_MODE;
+    float HSM_DUALSCREEN_CORE_IMAGE_SPLIT_MODE;
+    float HSM_DUALSCREEN_CORE_IMAGE_SWAP_SCREENS;
+    float HSM_DUALSCREEN_CORE_IMAGE_SPLIT_OFFSET;
+    float HSM_DUALSCREEN_VIEWPORT_SPLIT_LOCATION;
+    float HSM_DUALSCREEN_SHIFT_POSITION_WITH_SCALE;
+    float HSM_DUALSCREEN_POSITION_OFFSET_BETWEEN_SCREENS;
+    float HSM_2ND_SCREEN_ASPECT_RATIO_MODE;
+    float HSM_2ND_SCREEN_INDEPENDENT_SCALE;
+    float HSM_2ND_SCREEN_SCALE_OFFSET;
+    float HSM_2ND_SCREEN_POS_X;
+    float HSM_2ND_SCREEN_POS_Y;
+    float HSM_2ND_SCREEN_CROP_PERCENT_ZOOM;
+    float HSM_2ND_SCREEN_CROP_PERCENT_TOP;
+    float HSM_2ND_SCREEN_CROP_PERCENT_BOTTOM;
+    float HSM_2ND_SCREEN_CROP_PERCENT_LEFT;
+    float HSM_2ND_SCREEN_CROP_PERCENT_RIGHT;
+    float HSM_CURVATURE_MODE;
+    float HSM_CURVATURE_2D_SCALE_LONG_AXIS;
+    float HSM_CURVATURE_2D_SCALE_SHORT_AXIS;
+    float HSM_CURVATURE_3D_RADIUS;
+    float HSM_CURVATURE_3D_VIEW_DIST;
+    float HSM_CURVATURE_3D_TILT_ANGLE_X;
+    float HSM_CURVATURE_3D_TILT_ANGLE_Y;
+    float HSM_CRT_CURVATURE_SCALE;
+    float HSM_SIGNAL_NOISE_ON;
+    float HSM_SIGNAL_NOISE_AMOUNT;
+    float HSM_SIGNAL_NOISE_BLACK_LEVEL;
+    float HSM_SIGNAL_NOISE_SIZE_MODE;
+    float HSM_SIGNAL_NOISE_SIZE_MULT;
+    float HSM_SIGNAL_NOISE_TYPE;
+    float HSM_ANTI_FLICKER_ON;
+    float HSM_ANTI_FLICKER_THRESHOLD;
+    float HSM_AB_COMPARE_SHOW_MODE;
+    float HSM_AB_COMPARE_AREA;
+    float HSM_AB_COMPARE_FREEZE_CRT_TUBE;
+    float HSM_AB_COMPARE_FREEZE_GRAPHICS;
+    float HSM_AB_COMPARE_SPLIT_AREA;
+    float HSM_AB_COMPARE_SPLIT_POSITION;
+    float HSM_SHOW_PASS_INDEX;
+    float HSM_SHOW_PASS_ALPHA;
+    float HSM_SHOW_PASS_APPLY_SCREEN_COORD;
+    float HSM_SCREEN_VIGNETTE_ON;
+    float HSM_SCREEN_VIGNETTE_DUALSCREEN_VIS_MODE;
+    float HSM_SCREEN_VIGNETTE_STRENGTH;
+    float HSM_SCREEN_VIGNETTE_POWER;
+    float HSM_SCREEN_VIGNETTE_IN_REFLECTION;
+    float HSM_MONOCHROME_MODE;
+    float HSM_MONOCHROME_BRIGHTNESS;
+    float HSM_MONOCHROME_GAMMA;
+    float HSM_MONOCHROME_HUE_OFFSET;
+    float HSM_MONOCHROME_SATURATION;
+    float HSM_MONOCHROME_DUALSCREEN_VIS_MODE;
+    float HSM_SCREEN_REFLECTION_SCALE;
+    float HSM_SCREEN_REFLECTION_POS_X;
+    float HSM_SCREEN_REFLECTION_POS_Y;
+    float HSM_TUBE_DIFFUSE_MODE;
+    float HSM_TUBE_DIFFUSE_IMAGE_DUALSCREEN_VIS_MODE;
+    float HSM_TUBE_OPACITY;
+    float HSM_TUBE_DIFFUSE_IMAGE_AMOUNT;
+    float HSM_TUBE_DIFFUSE_IMAGE_HUE;
+    float HSM_TUBE_DIFFUSE_IMAGE_COLORIZE_ON;
+    float HSM_TUBE_DIFFUSE_IMAGE_SATURATION;
+    float HSM_TUBE_DIFFUSE_IMAGE_BRIGHTNESS;
+    float HSM_TUBE_DIFFUSE_IMAGE_GAMMA;
+    float HSM_TUBE_DIFFUSE_IMAGE_AMBIENT_LIGHTING;
+    float HSM_TUBE_DIFFUSE_IMAGE_AMBIENT2_LIGHTING;
+    float HSM_TUBE_DIFFUSE_IMAGE_SCALE;
+    float HSM_TUBE_DIFFUSE_IMAGE_SCALE_X;
+    float HSM_TUBE_DIFFUSE_IMAGE_ROTATION;
+    float HSM_TUBE_EMPTY_THICKNESS;
+    float HSM_TUBE_EMPTY_THICKNESS_X_SCALE;
+    float HSM_TUBE_DIFFUSE_FORCE_ASPECT;
+    float HSM_TUBE_EXPLICIT_ASPECT;
+    float HSM_SCREEN_CORNER_RADIUS_SCALE;
+    float HSM_TUBE_COLORED_GEL_IMAGE_ON;
+    float HSM_TUBE_COLORED_GEL_IMAGE_DUALSCREEN_VIS_MODE;
+    float HSM_TUBE_COLORED_GEL_IMAGE_MULTIPLY_AMOUNT;
+    float HSM_TUBE_COLORED_GEL_IMAGE_NORMAL_AMOUNT;
+    float HSM_TUBE_COLORED_GEL_IMAGE_NORMAL_BRIGHTNESS;
+    float HSM_TUBE_COLORED_GEL_IMAGE_NORMAL_VIGNETTE;
+    float HSM_TUBE_COLORED_GEL_IMAGE_TRANSPARENCY_THRESHOLD;
+    float HSM_TUBE_COLORED_GEL_IMAGE_ADDITIVE_AMOUNT;
+    float HSM_SHOW_CRT_ON_TOP_OF_COLORED_GEL;
+    float HSM_TUBE_SHADOW_IMAGE_ON;
+    float HSM_TUBE_SHADOW_IMAGE_OPACITY;
+    float HSM_TUBE_SHADOW_IMAGE_SCALE_X;
+    float HSM_TUBE_SHADOW_IMAGE_SCALE_Y;
+    float HSM_TUBE_SHADOW_IMAGE_POS_X;
+    float HSM_TUBE_SHADOW_IMAGE_POS_Y;
+    float HSM_TUBE_SHADOW_CURVATURE_SCALE;
+    float HSM_TUBE_COLORED_GEL_IMAGE_AMBIENT_LIGHTING;
+    float HSM_TUBE_COLORED_GEL_IMAGE_AMBIENT2_LIGHTING;
+    float HSM_TUBE_COLORED_GEL_IMAGE_FAKE_SCANLINE_AMOUNT;
+    float HSM_TUBE_COLORED_GEL_IMAGE_SCALE;
+    float HSM_TUBE_COLORED_GEL_IMAGE_FLIP_HORIZONTAL;
+    float HSM_TUBE_COLORED_GEL_IMAGE_FLIP_VERTICAL;
+    float HSM_TUBE_STATIC_REFLECTION_IMAGE_ON;
+    float HSM_TUBE_STATIC_REFLECTION_IMAGE_DUALSCREEN_VIS_MODE;
+    float HSM_TUBE_STATIC_REFLECTION_IMAGE_OPACITY;
+    float HSM_TUBE_STATIC_OPACITY_DIFFUSE_MULTIPLY;
+    float HSM_TUBE_STATIC_BLACK_LEVEL;
+    float HSM_TUBE_STATIC_AMBIENT_LIGHTING;
+    float HSM_TUBE_STATIC_AMBIENT2_LIGHTING;
+    float HSM_TUBE_STATIC_SCALE;
+    float HSM_TUBE_STATIC_SCALE_X;
+    float HSM_TUBE_STATIC_POS_X;
+    float HSM_TUBE_STATIC_POS_Y;
+    float HSM_TUBE_STATIC_SHADOW_OPACITY;
+    float HSM_TUBE_STATIC_DITHER_SAMPLES;
+    float HSM_TUBE_STATIC_DITHER_DISTANCE;
+    float HSM_TUBE_STATIC_DITHER_AMOUNT;
+    float HSM_CRT_BLEND_MODE;
+    float HSM_CRT_BLEND_AMOUNT;
+    float HSM_CRT_SCREEN_BLEND_MODE;
+    float HSM_GLOBAL_CORNER_RADIUS;
+    float HSM_TUBE_BLACK_EDGE_CORNER_RADIUS_SCALE;
+    float HSM_TUBE_BLACK_EDGE_SHARPNESS;
+    float HSM_TUBE_BLACK_EDGE_CURVATURE_SCALE;
+    float HSM_TUBE_BLACK_EDGE_THICKNESS;
+    float HSM_TUBE_BLACK_EDGE_THICKNESS_X_SCALE;
+    float HSM_BZL_USE_INDEPENDENT_SCALE;
+    float HSM_BZL_INDEPENDENT_SCALE;
+    float HSM_BZL_USE_INDEPENDENT_CURVATURE;
+    float HSM_BZL_INDEPENDENT_CURVATURE_SCALE_LONG_AXIS;
+    float HSM_BZL_INDEPENDENT_CURVATURE_SCALE_SHORT_AXIS;
+    float HSM_BZL_OPACITY;
+    float HSM_BZL_BLEND_MODE;
+    float HSM_BZL_WIDTH;
+    float HSM_BZL_HEIGHT;
+    float HSM_BZL_SCALE_OFFSET;
+    float HSM_BZL_INNER_CURVATURE_SCALE;
+    float HSM_BZL_INNER_CORNER_RADIUS_SCALE;
+    float HSM_BZL_OUTER_CURVATURE_SCALE;
+    float HSM_BZL_INNER_EDGE_THICKNESS;
+    float HSM_BZL_INNER_EDGE_SHARPNESS;
+    float HSM_BZL_OUTER_CORNER_RADIUS_SCALE;
+    float HSM_BZL_INNER_EDGE_SHADOW;
+    float HSM_BZL_COLOR_HUE;
+    float HSM_BZL_COLOR_SATURATION;
+    float HSM_BZL_COLOR_VALUE;
+    float HSM_BZL_NOISE;
+    float HSM_BZL_BRIGHTNESS;
+    float HSM_BZL_BRIGHTNESS_MULT_TOP;
+    float HSM_BZL_BRIGHTNESS_MULT_BOTTOM;
+    float HSM_BZL_BRIGHTNESS_MULT_SIDES;
+    float HSM_BZL_BRIGHTNESS_MULT_SIDE_LEFT;
+    float HSM_BZL_BRIGHTNESS_MULT_SIDE_RIGHT;
+    float HSM_BZL_HIGHLIGHT;
+    float HSM_BZL_INNER_EDGE_HIGHLIGHT;
+    float HSM_BZL_AMBIENT_LIGHTING_MULTIPLIER;
+    float HSM_BZL_AMBIENT2_LIGHTING_MULTIPLIER;
+    float HSM_FRM_USE_INDEPENDENT_COLOR;
+    float HSM_FRM_COLOR_HUE;
+    float HSM_FRM_COLOR_SATURATION;
+    float HSM_FRM_COLOR_VALUE;
+    float HSM_FRM_NOISE;
+    float HSM_FRM_OUTER_CURVATURE_SCALE;
+    float HSM_FRM_THICKNESS;
+    float HSM_FRM_THICKNESS_SCALE_X;
+    float HSM_FRM_OUTER_POS_Y;
+    float HSM_FRM_INNER_EDGE_THICKNESS;
+    float HSM_FRM_INNER_EDGE_HIGHLIGHT;
+    float HSM_FRM_OUTER_EDGE_THICKNESS;
+    float HSM_FRM_OUTER_EDGE_SHADING;
+    float HSM_FRM_OUTER_CORNER_RADIUS;
+    float HSM_BZL_OUTER_POSITION_Y;
+    float HSM_FRM_SHADOW_OPACITY;
+    float HSM_FRM_SHADOW_WIDTH;
+    float HSM_REFLECT_CORNER_FADE;
+    float HSM_REFLECT_CORNER_INNER_SPREAD;
+    float HSM_REFLECT_CORNER_OUTER_SPREAD;
+    float HSM_REFLECT_CORNER_ROTATION_OFFSET_TOP;
+    float HSM_REFLECT_CORNER_ROTATION_OFFSET_BOTTOM;
+    float HSM_REFLECT_CORNER_SPREAD_FALLOFF;
+    float HSM_REFLECT_CORNER_FADE_DISTANCE;
+    float HSM_REFLECT_GLOBAL_AMOUNT;
+    float HSM_REFLECT_GLOBAL_GAMMA_ADJUST;
+    float HSM_REFLECT_BEZEL_INNER_EDGE_AMOUNT;
+    float HSM_REFLECT_BEZEL_INNER_EDGE_FULLSCREEN_GLOW;
+    float HSM_REFLECT_FRAME_INNER_EDGE_AMOUNT;
+    float HSM_REFLECT_FRAME_INNER_EDGE_SHARPNESS;
+    float HSM_REFLECT_SHOW_TUBE_FX_AMOUNT;
+    float HSM_REFLECT_DIRECT_AMOUNT;
+    float HSM_REFLECT_DIFFUSED_AMOUNT;
+    float HSM_REFLECT_FULLSCREEN_GLOW;
+    float HSM_REFLECT_FULLSCREEN_GLOW_GAMMA;
+    float HSM_REFLECT_FADE_AMOUNT;
+    float HSM_REFLECT_RADIAL_FADE_WIDTH;
+    float HSM_REFLECT_RADIAL_FADE_HEIGHT;
+    float HSM_REFLECT_LATERAL_OUTER_FADE_POSITION;
+    float HSM_REFLECT_LATERAL_OUTER_FADE_DISTANCE;
+    float HSM_REFLECT_NOISE_AMOUNT;
+    float HSM_REFLECT_NOISE_SAMPLES;
+    float HSM_REFLECT_NOISE_SAMPLE_DISTANCE;
+    float HSM_REFLECT_BLUR_NUM_SAMPLES;
+    float HSM_REFLECT_BLUR_FALLOFF_DISTANCE;
+    float HSM_REFLECT_BLUR_MIN;
+    float HSM_REFLECT_BLUR_MAX;
+    float HSM_REFLECT_MASK_IMAGE_AMOUNT;
+    float HSM_REFLECT_MASK_FOLLOW_LAYER;
+    float HSM_REFLECT_MASK_FOLLOW_MODE;
+    float HSM_REFLECT_MASK_BRIGHTNESS;
+    float HSM_REFLECT_MASK_BLACK_LEVEL;
+    float HSM_REFLECT_MASK_MIPMAPPING_BLEND_BIAS;
+    float HSM_GLASS_BORDER_ON;
+    float HSM_REFLECT_VIGNETTE_AMOUNT;
+    float HSM_REFLECT_VIGNETTE_SIZE;
+    float HSM_POTATO_SHOW_BG_OVER_SCREEN;
+    float HSM_POTATO_COLORIZE_CRT_WITH_BG;
+    float HSM_POTATO_COLORIZE_BRIGHTNESS;
+    float HSM_STANDARD_DECAL_SCALE_WITH_FRAME;
+    float HSM_STANDARD_TOP_SCALE_WITH_FRAME;
+    float HSM_BG_LAYER_ORDER;
+    float HSM_VIEWPORT_VIGNETTE_LAYER_ORDER;
+    float HSM_CRT_LAYER_ORDER;
+    float HSM_DEVICE_LAYER_ORDER;
+    float HSM_DEVICELED_LAYER_ORDER;
+    float HSM_CAB_GLASS_LAYER_ORDER;
+    float HSM_DECAL_LAYER_ORDER;
+    float HSM_LED_LAYER_ORDER;
+    float HSM_TOP_LAYER_ORDER;
+    float HSM_CUTOUT_ASPECT_MODE;
+    float HSM_CUTOUT_EXPLICIT_ASPECT;
+    float HSM_CUTOUT_FOLLOW_LAYER;
+    float HSM_CUTOUT_FOLLOW_FULL_USES_ZOOM;
+    float HSM_CUTOUT_SCALE;
+    float HSM_CUTOUT_SCALE_X;
+    float HSM_CUTOUT_CORNER_RADIUS;
+    float HSM_CUTOUT_POS_X;
+    float HSM_CUTOUT_POS_Y;
+    float HSM_BG_OPACITY;
+    float HSM_BG_HUE;
+    float HSM_BG_COLORIZE_ON;
+    float HSM_BG_SATURATION;
+    float HSM_BG_BRIGHTNESS;
+    float HSM_BG_GAMMA;
+    float HSM_BG_AMBIENT_LIGHTING_MULTIPLIER;
+    float HSM_BG_AMBIENT2_LIGHTING_MULTIPLIER;
+    float HSM_BG_APPLY_AMBIENT_IN_ADD_MODE;
+    float HSM_BG_BLEND_MODE;
+    float HSM_BG_SOURCE_MATTE_TYPE;
+    float HSM_BG_MASK_MODE;
+    float HSM_BG_CUTOUT_MODE;
+    float HSM_BG_DUALSCREEN_VIS_MODE;
+    float HSM_BG_FOLLOW_LAYER;
+    float HSM_BG_FOLLOW_MODE;
+    float HSM_BG_FOLLOW_FULL_USES_ZOOM;
+    float HSM_BG_FILL_MODE;
+    float HSM_BG_SPLIT_PRESERVE_CENTER;
+    float HSM_BG_SPLIT_REPEAT_WIDTH;
+    float HSM_BG_SCALE;
+    float HSM_BG_SCALE_X;
+    float HSM_BG_POS_X;
+    float HSM_BG_POS_Y;
+    float HSM_BG_WRAP_MODE;
+    float HSM_BG_MIPMAPPING_BLEND_BIAS;
+    float HSM_VIEWPORT_VIGNETTE_OPACITY;
+    float HSM_VIEWPORT_VIGNETTE_MASK_MODE;
+    float HSM_VIEWPORT_VIGNETTE_CUTOUT_MODE;
+    float HSM_VIEWPORT_VIGNETTE_FOLLOW_LAYER;
+    float HSM_VIEWPORT_VIGNETTE_SCALE;
+    float HSM_VIEWPORT_VIGNETTE_SCALE_X;
+    float HSM_VIEWPORT_VIGNETTE_POS_X;
+    float HSM_VIEWPORT_VIGNETTE_POS_Y;
+    float HSM_LED_OPACITY;
+    float HSM_LED_HUE;
+    float HSM_LED_COLORIZE_ON;
+    float HSM_LED_SATURATION;
+    float HSM_LED_BRIGHTNESS;
+    float HSM_LED_GAMMA;
+    float HSM_LED_AMBIENT_LIGHTING_MULTIPLIER;
+    float HSM_LED_AMBIENT2_LIGHTING_MULTIPLIER;
+    float HSM_LED_APPLY_AMBIENT_IN_ADD_MODE;
+    float HSM_LED_BLEND_MODE;
+    float HSM_LED_SOURCE_MATTE_TYPE;
+    float HSM_LED_MASK_MODE;
+    float HSM_LED_CUTOUT_MODE;
+    float HSM_LED_DUALSCREEN_VIS_MODE;
+    float HSM_LED_FOLLOW_LAYER;
+    float HSM_LED_FOLLOW_MODE;
+    float HSM_LED_FOLLOW_FULL_USES_ZOOM;
+    float HSM_LED_FILL_MODE;
+    float HSM_LED_SPLIT_PRESERVE_CENTER;
+    float HSM_LED_SPLIT_REPEAT_WIDTH;
+    float HSM_LED_SCALE;
+    float HSM_LED_SCALE_X;
+    float HSM_LED_POS_X;
+    float HSM_LED_POS_Y;
+    float HSM_LED_MIPMAPPING_BLEND_BIAS;
+    float HSM_DEVICE_OPACITY;
+    float HSM_DEVICE_HUE;
+    float HSM_DEVICE_COLORIZE_ON;
+    float HSM_DEVICE_SATURATION;
+    float HSM_DEVICE_BRIGHTNESS;
+    float HSM_DEVICE_GAMMA;
+    float HSM_DEVICE_AMBIENT_LIGHTING_MULTIPLIER;
+    float HSM_DEVICE_AMBIENT2_LIGHTING_MULTIPLIER;
+    float HSM_DEVICE_APPLY_AMBIENT_IN_ADD_MODE;
+    float HSM_DEVICE_BLEND_MODE;
+    float HSM_DEVICE_SOURCE_MATTE_TYPE;
+    float HSM_DEVICE_MASK_MODE;
+    float HSM_DEVICE_CUTOUT_MODE;
+    float HSM_DEVICE_DUALSCREEN_VIS_MODE;
+    float HSM_DEVICE_FOLLOW_LAYER;
+    float HSM_DEVICE_FOLLOW_MODE;
+    float HSM_DEVICE_FOLLOW_FULL_USES_ZOOM;
+    float HSM_DEVICE_FILL_MODE;
+    float HSM_DEVICE_SPLIT_PRESERVE_CENTER;
+    float HSM_DEVICE_SPLIT_REPEAT_WIDTH;
+    float HSM_DEVICE_SCALE;
+    float HSM_DEVICE_SCALE_X;
+    float HSM_DEVICE_POS_X;
+    float HSM_DEVICE_POS_Y;
+    float HSM_DEVICE_MIPMAPPING_BLEND_BIAS;
+    float HSM_DEVICELED_OPACITY;
+    float HSM_DEVICELED_HUE;
+    float HSM_DEVICELED_COLORIZE_ON;
+    float HSM_DEVICELED_SATURATION;
+    float HSM_DEVICELED_BRIGHTNESS;
+    float HSM_DEVICELED_GAMMA;
+    float HSM_DEVICELED_AMBIENT_LIGHTING_MULTIPLIER;
+    float HSM_DEVICELED_AMBIENT2_LIGHTING_MULTIPLIER;
+    float HSM_DEVICELED_APPLY_AMBIENT_IN_ADD_MODE;
+    float HSM_DEVICELED_BLEND_MODE;
+    float HSM_DEVICELED_SOURCE_MATTE_TYPE;
+    float HSM_DEVICELED_MASK_MODE;
+    float HSM_DEVICELED_CUTOUT_MODE;
+    float HSM_DEVICELED_DUALSCREEN_VIS_MODE;
+    float HSM_DEVICELED_FOLLOW_LAYER;
+    float HSM_DEVICELED_FOLLOW_MODE;
+    float HSM_DEVICELED_FOLLOW_FULL_USES_ZOOM;
+    float HSM_DEVICELED_FILL_MODE;
+    float HSM_DEVICELED_SPLIT_PRESERVE_CENTER;
+    float HSM_DEVICELED_SPLIT_REPEAT_WIDTH;
+    float HSM_DEVICELED_SCALE;
+    float HSM_DEVICELED_SCALE_X;
+    float HSM_DEVICELED_POS_X;
+    float HSM_DEVICELED_POS_Y;
+    float HSM_DEVICELED_MIPMAPPING_BLEND_BIAS;
+    float HSM_FRM_OPACITY;
+    float HSM_FRM_BLEND_MODE;
+    float HSM_FRM_TEXTURE_OPACITY;
+    float HSM_FRM_TEXTURE_BLEND_MODE;
+    float HSM_DECAL_OPACITY;
+    float HSM_DECAL_HUE;
+    float HSM_DECAL_COLORIZE_ON;
+    float HSM_DECAL_SATURATION;
+    float HSM_DECAL_BRIGHTNESS;
+    float HSM_DECAL_GAMMA;
+    float HSM_DECAL_AMBIENT_LIGHTING_MULTIPLIER;
+    float HSM_DECAL_AMBIENT2_LIGHTING_MULTIPLIER;
+    float HSM_DECAL_APPLY_AMBIENT_IN_ADD_MODE;
+    float HSM_DECAL_BLEND_MODE;
+    float HSM_DECAL_SOURCE_MATTE_TYPE;
+    float HSM_DECAL_MASK_MODE;
+    float HSM_DECAL_CUTOUT_MODE;
+    float HSM_DECAL_DUALSCREEN_VIS_MODE;
+    float HSM_DECAL_FOLLOW_LAYER;
+    float HSM_DECAL_FOLLOW_MODE;
+    float HSM_DECAL_FOLLOW_FULL_USES_ZOOM;
+    float HSM_DECAL_FILL_MODE;
+    float HSM_DECAL_SPLIT_PRESERVE_CENTER;
+    float HSM_DECAL_SPLIT_REPEAT_WIDTH;
+    float HSM_DECAL_SCALE;
+    float HSM_DECAL_SCALE_X;
+    float HSM_DECAL_POS_X;
+    float HSM_DECAL_POS_Y;
+    float HSM_DECAL_MIPMAPPING_BLEND_BIAS;
+    float HSM_CAB_GLASS_OPACITY;
+    float HSM_CAB_GLASS_HUE;
+    float HSM_CAB_GLASS_COLORIZE_ON;
+    float HSM_CAB_GLASS_SATURATION;
+    float HSM_CAB_GLASS_BRIGHTNESS;
+    float HSM_CAB_GLASS_GAMMA;
+    float HSM_CAB_GLASS_AMBIENT_LIGHTING_MULTIPLIER;
+    float HSM_CAB_GLASS_AMBIENT2_LIGHTING_MULTIPLIER;
+    float HSM_CAB_GLASS_APPLY_AMBIENT_IN_ADD_MODE;
+    float HSM_CAB_GLASS_BLEND_MODE;
+    float HSM_CAB_GLASS_SOURCE_MATTE_TYPE;
+    float HSM_CAB_GLASS_MASK_MODE;
+    float HSM_CAB_GLASS_CUTOUT_MODE;
+    float HSM_CAB_GLASS_DUALSCREEN_VIS_MODE;
+    float HSM_CAB_GLASS_FOLLOW_LAYER;
+    float HSM_CAB_GLASS_FOLLOW_MODE;
+    float HSM_CAB_GLASS_FOLLOW_FULL_USES_ZOOM;
+    float HSM_CAB_GLASS_FILL_MODE;
+    float HSM_CAB_GLASS_SPLIT_PRESERVE_CENTER;
+    float HSM_CAB_GLASS_SPLIT_REPEAT_WIDTH;
+    float HSM_CAB_GLASS_SCALE;
+    float HSM_CAB_GLASS_SCALE_X;
+    float HSM_CAB_GLASS_POS_X;
+    float HSM_CAB_GLASS_POS_Y;
+    float HSM_CAB_GLASS_MIPMAPPING_BLEND_BIAS;
+    float HSM_TOP_OPACITY;
+    float HSM_TOP_HUE;
+    float HSM_TOP_COLORIZE_ON;
+    float HSM_TOP_SATURATION;
+    float HSM_TOP_BRIGHTNESS;
+    float HSM_TOP_GAMMA;
+    float HSM_TOP_AMBIENT_LIGHTING_MULTIPLIER;
+    float HSM_TOP_AMBIENT2_LIGHTING_MULTIPLIER;
+    float HSM_TOP_APPLY_AMBIENT_IN_ADD_MODE;
+    float HSM_TOP_BLEND_MODE;
+    float HSM_TOP_SOURCE_MATTE_TYPE;
+    float HSM_TOP_MASK_MODE;
+    float HSM_TOP_CUTOUT_MODE;
+    float HSM_TOP_DUALSCREEN_VIS_MODE;
+    float HSM_TOP_FOLLOW_LAYER;
+    float HSM_TOP_FOLLOW_MODE;
+    float HSM_TOP_FOLLOW_FULL_USES_ZOOM;
+    float HSM_TOP_FILL_MODE;
+    float HSM_TOP_SPLIT_PRESERVE_CENTER;
+    float HSM_TOP_SPLIT_REPEAT_WIDTH;
+    float HSM_TOP_SCALE;
+    float HSM_TOP_SCALE_X;
+    float HSM_TOP_POS_X;
+    float HSM_TOP_POS_Y;
+    float HSM_TOP_MIRROR_WRAP;
+    float HSM_TOP_MIPMAPPING_BLEND_BIAS;
+    float HSM_RENDER_SIMPLE_MODE;
+    float HSM_RENDER_SIMPLE_MASK_TYPE;
+    float HSM_LAYERING_DEBUG_MASK_MODE;
+    float HSM_INTRO_LOGO_BLEND_MODE;
+    float HSM_INTRO_LOGO_FLIP_VERTICAL;
+    float HSM_INTRO_NOISE_BLEND_MODE;
+    float HSM_INTRO_NOISE_HOLD;
+    float HSM_INTRO_NOISE_FADE_OUT;
+    float HSM_INTRO_SOLID_BLACK_HOLD;
+    float HSM_INTRO_SOLID_BLACK_FADE_OUT;
+    float HSM_INTRO_SOLID_COLOR_BLEND_MODE;
+    float HSM_INTRO_LOGO_OVER_SOLID_COLOR;
+    float HSM_INTRO_LOGO_PLACEMENT;
+    float HSM_INTRO_LOGO_HEIGHT;
+    float HSM_INTRO_LOGO_POS_X;
+    float HSM_INTRO_LOGO_POS_Y;
+    float HSM_INTRO_WHEN_TO_SHOW;
+    float HSM_INTRO_SPEED;
+    float HSM_INTRO_LOGO_WAIT;
+    float HSM_INTRO_LOGO_FADE_IN;
+    float HSM_INTRO_LOGO_HOLD;
+    float HSM_INTRO_LOGO_FADE_OUT;
+    float HSM_INTRO_SOLID_COLOR_HUE;
+    float HSM_INTRO_SOLID_COLOR_SAT;
+    float HSM_INTRO_SOLID_COLOR_VALUE;
+    float HSM_INTRO_SOLID_COLOR_HOLD;
+    float HSM_INTRO_SOLID_COLOR_FADE_OUT;
+    float GAMMA_INPUT;
+    float gamma_out;
+    float post_br;
+    float post_br_affect_black_level;
+    float m_glow;
+    float m_glow_low;
+    float m_glow_high;
+    float m_glow_dist;
+    float m_glow_mask;
+    float smask_mit;
+    float bmask;
+    float bmask1_;
+    float hmask1_;
+    float glow;
+    float bloom;
+    float mask_bloom;
+    float bloom_dist;
+    float halation;
+    float TATE;
+    float IOS;
+    float HSM_OVERSCAN_RASTER_BLOOM_ON;
+    float HSM_OVERSCAN_RASTER_BLOOM_MODE;
+    float HSM_OVERSCAN_RASTER_BLOOM_AMOUNT;
+    float HSM_OVERSCAN_RASTER_BLOOM_NEUTRAL_RANGE;
+    float HSM_OVERSCAN_RASTER_BLOOM_NEUTRAL_RANGE_CENTER;
+    float HSM_OVERSCAN_AMOUNT;
+    float HSM_OVERSCAN_X;
+    float HSM_OVERSCAN_Y;
+    float prescalex;
+    float c_shape;
+    float sborder;
+    float csize;
+    float bsize1_;
+    float warpX;
+    float warpY;
+    float gamma_c;
+    float brightboost;
+    float brightboost1_;
+    float clips;
+    float blendMode;
+    float gsl;
+    float scanline1_;
+    float scanline2_;
+    float beam_min;
+    float beam_max;
+    float tds;
+    float beam_size;
+    float vertmask;
+    float scans;
+    float scan_falloff;
+    float spike;
+    float ssharp;
+    float ring;
+    float no_scanlines;
+    float scangamma;
+    float rolling_scan;
+    float h_sharp;
+    float s_sharp;
+    float smart_ei;
+    float ei_limit;
+    float sth;
+    float barspeed;
+    float barintensity;
+    float bardir;
+    float shadowMask;
+    float maskstr;
+    float mcut;
+    float maskboost;
+    float masksize;
+    float mask_zoom;
+    float mzoom_sh;
+    float masksizeautothreshold;
+    float maskDark;
+    float maskLight;
+    float mask_gamma;
+    float slotmask;
+    float slotmask1_;
+    float slotwidth;
+    float double_slot;
+    float slotms;
+    float smoothmask;
+    float mshift;
+    float mask_layout;
+    float GDV_DECONVERGENCE_ON;
+    float decons;
+    float deconrr;
+    float deconrg;
+    float deconrb;
+    float deconrry;
+    float deconrgy;
+    float deconrby;
+    float deconsmooth;
+    float dctypex;
+    float dctypey;
+    float dcscalemode;
+    float GDV_NOISE_ON;
+    float addnoised;
+    float noisetype;
+    float noiseresd;
+    float noiseresd4kmult;
+    float g_grade_on;
+    float g_Dark_to_Dim;
+    float g_GCompress;
+    float wp_temperature;
+    float g_analog;
+    float g_digital;
+    float g_sfixes;
+    float g_MD_Pal;
+    float g_SMS_bl;
+    float g_CRT_br;
+    float g_CRT_bg;
+    float g_CRT_bb;
+    float g_CRT_rf;
+    float g_CRT_sl;
+    float g_satr;
+    float g_satg;
+    float g_satb;
+    float AS;
+    float asat;
+    float hcrt_h_size;
+    float hcrt_v_size;
+    float hcrt_h_cent;
+    float hcrt_v_cent;
+    float hcrt_pin_phase;
+    float hcrt_pin_amp;
+};
+float FOLLOW_MODE_SCALE_AND_POS = 0.0;
+
+float FOLLOW_MODE_EXACT = 0.0;
+
+float NEGATIVE_CROP_EXPAND_MULTIPLIER = 0.0;
+
+float MAX_NEGATIVE_CROP = 0.0;
+
+float DEFAULT_SCREEN_ASPECT = 0.0;
+
+float DEFAULT_BEZEL_ASPECT = 0.0;
+
+vec2 DEFAULT_SCREEN_SCALE = vec2(0.0);
+
+vec2 DEFAULT_BEZEL_SCALE = vec2(0.0);
+
+int INFOCACHE_MAX_INDEX = 0;
+
+bool CACHE_INFO_CHANGED = false;
+
+float CURRENT_FRAME_FROM_CACHE_INFO = 0.0;
+
+float TUBE_DIFFUSE_MASK = 0.0;
+
+float TUBE_MASK = 0.0;
+
+float BEZEL_MASK = 0.0;
+
+float INSIDE_BEZEL_MASK = 0.0;
+
+float OUTSIDE_TUBE_MASK_FOR_IMAGE = 0.0;
+
+float FRAME_MASK = 0.0;
+
+float FRAME_MASK_FOR_IMAGE = 0.0;
+
+float OUTSIDE_BEZEL_MASK = 0.0;
+
+float OUTSIDE_FRAME_MASK_FOR_IMAGE = 0.0;
+
+float OUTSIDE_FRAME_MASK = 0.0;
+
+float CUTOUT_MASK = 0.0;
+
+float SCREEN_INDEX = 0.0;
+
+float SCREEN_ASPECT = 0.0;
+
+vec2 SCREEN_SCALE = vec2(0.0);
+
+vec2 SCREEN_SCALE_WITH_ZOOM = vec2(0.0);
+
+vec2 SCREEN_POS_OFFSET = vec2(0.0);
+
+vec2 SCREEN_SCALE_2ND_SCREEN = vec2(0.0);
+
+vec2 SCREEN_POS_OFFSET_1ST_SCREEN = vec2(0.0);
+
+vec2 SCREEN_POS_OFFSET_2ND_SCREEN = vec2(0.0);
+
+vec2 VIEWPORT_SCALE = vec2(0.0);
+
+vec2 VIEWPORT_POS = vec2(0.0);
+
+vec2 TUBE_SCALE = vec2(0.0);
+
+vec2 TUBE_DIFFUSE_SCALE = vec2(0.0);
+
+float TUBE_DIFFUSE_ASPECT = 0.0;
+
+vec2 TUBE_DIFFUSE_SCALE_1ST_SCREEN = vec2(0.0);
+
+vec2 TUBE_DIFFUSE_SCALE_2ND_SCREEN = vec2(0.0);
+
+vec2 FRAME_SCALE = vec2(0.0);
+
+vec2 BEZEL_OUTSIDE_SCALE = vec2(0.0);
+
+vec2 BACKGROUND_SCALE = vec2(0.0);
+
+vec2 LED_SCALE = vec2(0.0);
+
+vec2 DEVICE_SCALE = vec2(0.0);
+
+vec2 DEVICELED_SCALE = vec2(0.0);
+
+vec2 DECAL_SCALE = vec2(0.0);
+
+vec2 CAB_GLASS_SCALE = vec2(0.0);
+
+vec2 TOP_IMAGE_SCALE = vec2(0.0);
+
+float AVERAGE_LUMA = 0.0;
+
+float USE_VERTICAL_SCANLINES = 0.0;
+
+float SAMPLING_SCANLINE_DIR_MULT = 0.0;
+
+float SAMPLING_OPPOSITE_DIR_MULT = 0.0;
+
+vec2 CORE_SIZE = vec2(0.0);
+
+vec2 ROTATED_CORE_ORIGINAL_SIZE = vec2(0.0);
+
+vec2 ROTATED_CORE_PREPPED_SIZE = vec2(0.0);
+
+vec2 ROTATED_DEREZED_SIZE = vec2(0.0);
+
+vec2 CROPPED_UNROTATED_SIZE = vec2(0.0);
+
+vec2 CROPPED_UNROTATED_SIZE_WITH_RES_MULT = vec2(0.0);
+
+vec2 CROPPED_ROTATED_SIZE = vec2(0.0);
+
+vec2 CROPPED_ROTATED_SIZE_WITH_RES_MULT = vec2(0.0);
+
+vec2 CROPPED_ROTATED_SIZE_WITH_RES_MULT_FEEDBACK = vec2(0.0);
+
+vec2 SAMPLE_AREA_START_PIXEL_COORD = vec2(0.0);
+
+vec2 SCREEN_SIZE = vec2(0.0);
+
+vec2 VIEWPORT_UNSCALED_COORD = vec2(0.0);
+
+vec2 SCREEN_COORD = vec2(0.0);
+
+vec2 TUBE_COORD = vec2(0.0);
+
+vec2 TUBE_DIFFUSE_COORD = vec2(0.0);
+
+vec2 TUBE_DIFFUSE_COORD_MIXED_POS = vec2(0.0);
+
+vec2 BEZEL_OUTSIDE_COORD = vec2(0.0);
+
+vec2 BACKGROUND_COORD = vec2(0.0);
+
+vec2 DEVICE_COORD = vec2(0.0);
+
+vec2 DEVICELED_COORD = vec2(0.0);
+
+vec2 LED_COORD = vec2(0.0);
+
+vec2 DECAL_COORD = vec2(0.0);
+
+vec2 CAB_GLASS_COORD = vec2(0.0);
+
+vec2 TOP_IMAGE_COORD = vec2(0.0);
+
+vec2 SCREEN_CURVED_COORD = vec2(0.0);
+
+vec2 TUBE_CURVED_COORD = vec2(0.0);
+
+vec2 TUBE_DIFFUSE_CURVED_COORD = vec2(0.0);
+
+vec2 BEZEL_OUTSIDE_CURVED_COORD = vec2(0.0);
+
+vec2 FRAME_OUTSIDE_CURVED_COORD = vec2(0.0);
+
+vec2 BACKGROUND_CURVED_COORD = vec2(0.0);
+
+vec2 LED_CURVED_COORD = vec2(0.0);
+
+vec2 DEVICE_CURVED_COORD = vec2(0.0);
+
+vec2 DEVICELED_CURVED_COORD = vec2(0.0);
+
+vec2 DECAL_CURVED_COORD = vec2(0.0);
+
+vec2 CAB_GLASS_CURVED_COORD = vec2(0.0);
+
+vec2 TOP_IMAGE_CURVED_COORD = vec2(0.0);
+
+float HSM_RESOLUTION_DEBUG_ON = 0.0;
+
+layout(std140) uniform UBO_block_0Fragment { UBO _group_0_binding_0_fs; };
+
+float HSM_GLOBAL_GRAPHICS_BRIGHTNESS = 0.0;
+
+float HSM_STATIC_LAYERS_GAMMA = 0.0;
+
+float HSM_AMBIENT_LIGHTING_OPACITY = 0.0;
+
+float HSM_AMBIENT1_OPACITY = 0.0;
+
+float HSM_AMBIENT2_OPACITY = 0.0;
+
+float HSM_AMBIENT_LIGHTING_SWAP_IMAGE_MODE = 0.0;
+
+float HSM_SINDEN_BORDER_ON = 0.0;
+
+float HSM_SINDEN_BORDER_BRIGHTNESS = 0.0;
+
+float HSM_SINDEN_BORDER_THICKNESS = 0.0;
+
+float HSM_SINDEN_BORDER_EMPTY_TUBE_COMPENSATION = 0.0;
+
+float HSM_VIEWPORT_ZOOM = 0.0;
+
+float HSM_VIEWPORT_ZOOM_MASK = 0.0;
+
+float HSM_VIEWPORT_POSITION_X = 0.0;
+
+float HSM_VIEWPORT_POSITION_Y = 0.0;
+
+float HSM_FLIP_VIEWPORT_VERTICAL = 0.0;
+
+float HSM_FLIP_VIEWPORT_HORIZONTAL = 0.0;
+
+float HSM_FLIP_CORE_VERTICAL = 0.0;
+
+float HSM_FLIP_CORE_HORIZONTAL = 0.0;
+
+float HSM_ROTATE_CORE_IMAGE = 0.0;
+
+float HSM_ASPECT_RATIO_ORIENTATION = 0.0;
+
+float HSM_ASPECT_RATIO_MODE = 0.0;
+
+float HSM_ASPECT_RATIO_EXPLICIT = 0.0;
+
+float HSM_VERTICAL_PRESET = 0.0;
+
+float HSM_INT_SCALE_MAX_HEIGHT = 0.0;
+
+float HSM_NON_INTEGER_SCALE = 0.0;
+
+float HSM_USE_PHYSICAL_SIZE_FOR_NON_INTEGER = 0.0;
+
+float HSM_PHYSICAL_MONITOR_ASPECT_RATIO = 0.0;
+
+float HSM_PHYSICAL_MONITOR_DIAGONAL_SIZE = 0.0;
+
+float HSM_PHYSICAL_SIM_TUBE_DIAGONAL_SIZE = 0.0;
+
+float HSM_USE_IMAGE_FOR_PLACEMENT = 0.0;
+
+float HSM_PLACEMENT_IMAGE_USE_HORIZONTAL = 0.0;
+
+float HSM_PLACEMENT_IMAGE_MODE = 0.0;
+
+float HSM_NON_INTEGER_SCALE_OFFSET = 0.0;
+
+float HSM_USE_SNAP_TO_CLOSEST_INT_SCALE = 0.0;
+
+float HSM_SNAP_TO_CLOSEST_INT_SCALE_TOLERANCE = 0.0;
+
+float HSM_SCREEN_POSITION_X = 0.0;
+
+float HSM_SCREEN_POSITION_Y = 0.0;
+
+float HSM_CROP_MODE = 0.0;
+
+float HSM_CROP_PERCENT_ZOOM = 0.0;
+
+float HSM_CROP_PERCENT_TOP = 0.0;
+
+float HSM_CROP_PERCENT_BOTTOM = 0.0;
+
+float HSM_CROP_PERCENT_LEFT = 0.0;
+
+float HSM_CROP_PERCENT_RIGHT = 0.0;
+
+float HSM_CROP_BLACK_THRESHOLD = 0.0;
+
+float HSM_CORE_RES_SAMPLING_MULT_SCANLINE_DIR = 0.0;
+
+float HSM_DOWNSAMPLE_BLUR_SCANLINE_DIR = 0.0;
+
+float HSM_CORE_RES_SAMPLING_MULT_OPPOSITE_DIR = 0.0;
+
+float HSM_DOWNSAMPLE_BLUR_OPPOSITE_DIR = 0.0;
+
+float HSM_SCANLINE_DIRECTION = 0.0;
+
+float HSM_USE_GEOM = 0.0;
+
+float HSM_CURVATURE_MODE = 0.0;
+
+float HSM_CURVATURE_3D_RADIUS = 0.0;
+
+float HSM_CURVATURE_3D_VIEW_DIST = 0.0;
+
+float HSM_CURVATURE_3D_TILT_ANGLE_X = 0.0;
+
+float HSM_CURVATURE_3D_TILT_ANGLE_Y = 0.0;
+
+float HSM_CRT_CURVATURE_SCALE = 0.0;
+
+float HSM_CACHE_GRAPHICS_ON = 0.0;
+
+float HSM_CACHE_UPDATE_INDICATOR_MODE = 0.0;
+
+float HSM_AB_COMPARE_SHOW_MODE = 0.0;
+
+float HSM_AB_COMPARE_AREA = 0.0;
+
+float HSM_AB_COMPARE_SPLIT_POSITION = 0.0;
+
+float HSM_AB_COMPARE_FREEZE_CRT_TUBE = 0.0;
+
+float HSM_AB_COMPARE_FREEZE_GRAPHICS = 0.0;
+
+float HSM_SHOW_PASS_INDEX = 0.0;
+
+float HSM_SHOW_PASS_APPLY_SCREEN_COORD = 0.0;
+
+float HSM_SHOW_PASS_ALPHA = 0.0;
+
+float HSM_SCREEN_VIGNETTE_DUALSCREEN_VIS_MODE = 0.0;
+
+float HSM_MONOCHROME_DUALSCREEN_VIS_MODE = 0.0;
+
+float HSM_TUBE_DIFFUSE_MODE = 0.0;
+
+float HSM_TUBE_DIFFUSE_IMAGE_AMOUNT = 0.0;
+
+float HSM_TUBE_DIFFUSE_IMAGE_DUALSCREEN_VIS_MODE = 0.0;
+
+float HSM_TUBE_DIFFUSE_IMAGE_COLORIZE_ON = 0.0;
+
+float HSM_TUBE_DIFFUSE_IMAGE_HUE = 0.0;
+
+float HSM_TUBE_DIFFUSE_IMAGE_SATURATION = 0.0;
+
+float HSM_TUBE_DIFFUSE_IMAGE_BRIGHTNESS = 0.0;
+
+float HSM_TUBE_DIFFUSE_IMAGE_GAMMA = 0.0;
+
+float HSM_TUBE_DIFFUSE_IMAGE_AMBIENT_LIGHTING = 0.0;
+
+float HSM_TUBE_DIFFUSE_IMAGE_AMBIENT2_LIGHTING = 0.0;
+
+float HSM_TUBE_DIFFUSE_IMAGE_SCALE = 0.0;
+
+float HSM_TUBE_DIFFUSE_IMAGE_SCALE_X = 0.0;
+
+float HSM_TUBE_DIFFUSE_IMAGE_ROTATION = 0.0;
+
+float HSM_TUBE_SHADOW_IMAGE_ON = 0.0;
+
+float HSM_TUBE_SHADOW_IMAGE_OPACITY = 0.0;
+
+float HSM_TUBE_SHADOW_IMAGE_POS_X = 0.0;
+
+float HSM_TUBE_SHADOW_IMAGE_POS_Y = 0.0;
+
+float HSM_TUBE_SHADOW_IMAGE_SCALE_X = 0.0;
+
+float HSM_TUBE_SHADOW_IMAGE_SCALE_Y = 0.0;
+
+float HSM_TUBE_SHADOW_CURVATURE_SCALE = 0.0;
+
+float HSM_TUBE_STATIC_REFLECTION_IMAGE_ON = 0.0;
+
+float HSM_TUBE_STATIC_REFLECTION_IMAGE_DUALSCREEN_VIS_MODE = 0.0;
+
+float HSM_TUBE_STATIC_REFLECTION_IMAGE_OPACITY = 0.0;
+
+float HSM_TUBE_STATIC_OPACITY_DIFFUSE_MULTIPLY = 0.0;
+
+float HSM_TUBE_STATIC_BLACK_LEVEL = 0.0;
+
+float HSM_TUBE_STATIC_AMBIENT_LIGHTING = 0.0;
+
+float HSM_TUBE_STATIC_AMBIENT2_LIGHTING = 0.0;
+
+float HSM_TUBE_STATIC_SCALE = 0.0;
+
+float HSM_TUBE_STATIC_SCALE_X = 0.0;
+
+float HSM_TUBE_STATIC_POS_X = 0.0;
+
+float HSM_TUBE_STATIC_POS_Y = 0.0;
+
+float HSM_TUBE_STATIC_SHADOW_OPACITY = 0.0;
+
+float HSM_TUBE_STATIC_DITHER_SAMPLES = 0.0;
+
+float HSM_TUBE_STATIC_DITHER_DISTANCE = 0.0;
+
+float HSM_TUBE_STATIC_DITHER_AMOUNT = 0.0;
+
+float HSM_TUBE_OPACITY = 0.0;
+
+float HSM_TUBE_COLORED_GEL_IMAGE_ON = 0.0;
+
+float HSM_TUBE_COLORED_GEL_IMAGE_SCALE = 0.0;
+
+float HSM_TUBE_COLORED_GEL_IMAGE_FLIP_HORIZONTAL = 0.0;
+
+float HSM_TUBE_COLORED_GEL_IMAGE_FLIP_VERTICAL = 0.0;
+
+float HSM_TUBE_COLORED_GEL_IMAGE_DUALSCREEN_VIS_MODE = 0.0;
+
+float HSM_TUBE_COLORED_GEL_IMAGE_MULTIPLY_AMOUNT = 0.0;
+
+float HSM_TUBE_COLORED_GEL_IMAGE_ADDITIVE_AMOUNT = 0.0;
+
+float HSM_TUBE_COLORED_GEL_IMAGE_NORMAL_AMOUNT = 0.0;
+
+float HSM_TUBE_COLORED_GEL_IMAGE_TRANSPARENCY_THRESHOLD = 0.0;
+
+float HSM_TUBE_COLORED_GEL_IMAGE_NORMAL_BRIGHTNESS = 0.0;
+
+float HSM_TUBE_COLORED_GEL_IMAGE_NORMAL_VIGNETTE = 0.0;
+
+float HSM_TUBE_COLORED_GEL_IMAGE_FAKE_SCANLINE_AMOUNT = 0.0;
+
+float HSM_TUBE_COLORED_GEL_IMAGE_AMBIENT_LIGHTING = 0.0;
+
+float HSM_TUBE_COLORED_GEL_IMAGE_AMBIENT2_LIGHTING = 0.0;
+
+float HSM_SHOW_CRT_ON_TOP_OF_COLORED_GEL = 0.0;
+
+float HSM_DUALSCREEN_MODE = 0.0;
+
+float HSM_DUALSCREEN_CORE_IMAGE_SPLIT_MODE = 0.0;
+
+float HSM_DUALSCREEN_CORE_IMAGE_SWAP_SCREENS = 0.0;
+
+float HSM_DUALSCREEN_CORE_IMAGE_SPLIT_OFFSET = 0.0;
+
+float HSM_DUALSCREEN_VIEWPORT_SPLIT_LOCATION = 0.0;
+
+float HSM_DUALSCREEN_SHIFT_POSITION_WITH_SCALE = 0.0;
+
+float HSM_DUALSCREEN_POSITION_OFFSET_BETWEEN_SCREENS = 0.0;
+
+float HSM_2ND_SCREEN_ASPECT_RATIO_MODE = 0.0;
+
+float HSM_2ND_SCREEN_INDEPENDENT_SCALE = 0.0;
+
+float HSM_2ND_SCREEN_SCALE_OFFSET = 0.0;
+
+float HSM_2ND_SCREEN_POS_X = 0.0;
+
+float HSM_2ND_SCREEN_POS_Y = 0.0;
+
+float HSM_2ND_SCREEN_CROP_PERCENT_ZOOM = 0.0;
+
+float HSM_2ND_SCREEN_CROP_PERCENT_TOP = 0.0;
+
+float HSM_2ND_SCREEN_CROP_PERCENT_BOTTOM = 0.0;
+
+float HSM_2ND_SCREEN_CROP_PERCENT_LEFT = 0.0;
+
+float HSM_2ND_SCREEN_CROP_PERCENT_RIGHT = 0.0;
+
+float HSM_SCREEN_REFLECTION_SCALE = 0.0;
+
+float HSM_SCREEN_REFLECTION_POS_X = 0.0;
+
+float HSM_SCREEN_REFLECTION_POS_Y = 0.0;
+
+float HSM_AMBIENT1_HUE = 0.0;
+
+float HSM_AMBIENT1_SATURATION = 0.0;
+
+float HSM_AMBIENT1_VALUE = 0.0;
+
+float HSM_AMBIENT1_CONTRAST = 0.0;
+
+float HSM_AMBIENT1_SCALE_KEEP_ASPECT = 0.0;
+
+float HSM_AMBIENT1_SCALE_INHERIT_MODE = 0.0;
+
+float HSM_AMBIENT1_SCALE = 0.0;
+
+float HSM_AMBIENT1_SCALE_X = 0.0;
+
+float HSM_AMBIENT1_ROTATE = 0.0;
+
+float HSM_AMBIENT1_MIRROR_HORZ = 0.0;
+
+float HSM_AMBIENT1_POS_INHERIT_MODE = 0.0;
+
+float HSM_AMBIENT1_POSITION_X = 0.0;
+
+float HSM_AMBIENT1_POSITION_Y = 0.0;
+
+float HSM_AMBIENT1_DITHERING_SAMPLES = 0.0;
+
+float HSM_AMBIENT2_HUE = 0.0;
+
+float HSM_AMBIENT2_SATURATION = 0.0;
+
+float HSM_AMBIENT2_VALUE = 0.0;
+
+float HSM_AMBIENT2_CONTRAST = 0.0;
+
+float HSM_AMBIENT2_SCALE_KEEP_ASPECT = 0.0;
+
+float HSM_AMBIENT2_SCALE_INHERIT_MODE = 0.0;
+
+float HSM_AMBIENT2_SCALE = 0.0;
+
+float HSM_AMBIENT2_SCALE_X = 0.0;
+
+float HSM_AMBIENT2_ROTATE = 0.0;
+
+float HSM_AMBIENT2_MIRROR_HORZ = 0.0;
+
+float HSM_AMBIENT2_POS_INHERIT_MODE = 0.0;
+
+float HSM_AMBIENT2_POSITION_X = 0.0;
+
+float HSM_AMBIENT2_POSITION_Y = 0.0;
+
+float HSM_BZL_OPACITY = 0.0;
+
+float HSM_BZL_BLEND_MODE = 0.0;
+
+float HSM_BZL_WIDTH = 0.0;
+
+float HSM_BZL_HEIGHT = 0.0;
+
+float HSM_BZL_INNER_CORNER_RADIUS_SCALE = 0.0;
+
+float HSM_CRT_SCREEN_BLEND_MODE = 0.0;
+
+float HSM_POTATO_SHOW_BG_OVER_SCREEN = 0.0;
+
+float HSM_BG_BLEND_MODE = 0.0;
+
+float HSM_POTATO_COLORIZE_CRT_WITH_BG = 0.0;
+
+float HSM_POTATO_COLORIZE_BRIGHTNESS = 0.0;
+
+float HSM_BG_OPACITY = 0.0;
+
+float HSM_BG_BRIGHTNESS = 0.0;
+
+float SOURCE_MATTE_PREMULTIPLIED = 0.0;
+
+float SOURCE_MATTE_WHITE = 0.0;
+
+float SOURCE_MATTE_NONE = 0.0;
+
+float BLEND_MODE_OFF = 0.0;
+
+float BLEND_MODE_NORMAL = 0.0;
+
+float BLEND_MODE_ADD = 0.0;
+
+float BLEND_MODE_MULTIPLY = 0.0;
+
+float CURVATURE_MODE_OFF = 0.0;
+
+float CURVATURE_MODE_2D = 0.0;
+
+float CURVATURE_MODE_2D_CYLINDER = 0.0;
+
+float CURVATURE_MODE_3D_1_ = 0.0;
+
+float CURVATURE_MODE_3D_2_ = 0.0;
+
+float CURVATURE_MODE_3D_CYLINDER = 0.0;
+
+vec2 vTexCoord_2 = vec2(0.0);
+
+uniform highp sampler2D _group_0_binding_2_fs;
+
+uniform highp sampler2D _group_0_binding_11_fs;
+
+vec4 FragColor = vec4(0.0);
+
+vec2 UNFLIPPED_VIEWPORT_COORD_1 = vec2(0.0);
+
+uniform highp sampler2D _group_0_binding_1_fs;
+
+uniform highp sampler2D _group_0_binding_7_fs;
+
+uniform highp sampler2D _group_0_binding_8_fs;
+
+smooth in vec2 _vs2fs_location0;
+smooth in vec2 _vs2fs_location7;
+layout(location = 0) out vec4 _fs2p_location0;
+
+vec4 HSM_ApplyGamma_u0028_vf4_u003b_f1_u003b(inout vec4 in_color, inout float in_gamma) {
+    vec3 out_color = vec3(0.0);
+    vec4 _e560 = in_color;
+    float _e562 = in_gamma;
+    out_color = pow(_e560.xyz, vec3((1.0 / _e562)));
+    vec3 _e566 = out_color;
+    float _e568 = in_color[3u];
+    return vec4(_e566.x, _e566.y, _e566.z, _e568);
+}
+
+vec4 HSM_Delinearize_u0028_vf4_u003b_f1_u003b(inout vec4 in_color_1, inout float in_gamma_1) {
+    vec4 param = vec4(0.0);
+    float param_1 = 0.0;
+    vec4 _e561 = in_color_1;
+    param = _e561;
+    float _e562 = in_gamma_1;
+    param_1 = _e562;
+    vec4 _e563 = HSM_ApplyGamma_u0028_vf4_u003b_f1_u003b(param, param_1);
+    return _e563;
+}
+
+float HSM_GetCornerMask_u0028_vf2_u003b_f1_u003b_f1_u003b_f1_u003b(inout vec2 in_coord, inout float screen_aspect, inout float corner_radius, inout float edge_sharpness) {
+    vec2 new_coord = vec2(0.0);
+    vec2 corner_distance = vec2(0.0);
+    float distance_ = 0.0;
+    vec2 _e564 = in_coord;
+    vec2 _e565 = in_coord;
+    float _e568 = screen_aspect;
+    new_coord = (min(_e564, (vec2(1.0, 1.0) - _e565)) * vec2(_e568, 1.0));
+    float _e571 = corner_radius;
+    float _e573 = edge_sharpness;
+    corner_distance = vec2(max((_e571 / 1000.0), ((1.0 - _e573) * 0.01)));
+    vec2 _e578 = corner_distance;
+    vec2 _e579 = new_coord;
+    vec2 _e580 = corner_distance;
+    new_coord = (_e578 - min(_e579, _e580));
+    vec2 _e583 = new_coord;
+    vec2 _e584 = new_coord;
+    distance_ = sqrt(dot(_e583, _e584));
+    float _e588 = corner_distance[0u];
+    float _e589 = distance_;
+    float _e591 = edge_sharpness;
+    return clamp(((_e588 - _e589) * ((_e591 * 500.0) + 100.0)), 0.0, 1.0);
+}
+
+vec4 HSM_Apply_Sinden_Lightgun_Border_u0028_vf4_u003b_vf2_u003b_f1_u003b_f1_u003b(inout vec4 in_rgba, inout vec2 in_tube_diffuse_curved_coord, inout float in_tube_diffuse_mask, inout float in_black_edge_corner_radius) {
+    float sinden_gun_mask = 0.0;
+    vec2 param_2 = vec2(0.0);
+    float param_3 = 0.0;
+    float param_4 = 0.0;
+    float param_5 = 0.0;
+    vec4 out_rgba = vec4(0.0);
+    vec3 base_rgb = vec3(0.0);
+    float _e568 = in_tube_diffuse_mask;
+    vec2 _e569 = in_tube_diffuse_curved_coord;
+    float _e572 = TUBE_DIFFUSE_ASPECT;
+    float _e574 = HSM_SINDEN_BORDER_THICKNESS;
+    float _e576 = HSM_SINDEN_BORDER_THICKNESS;
+    param_2 = (((_e569 - vec2(0.5)) * (vec2(1.0) + vec2(((1.0 / _e572) * _e574), _e576))) + vec2(0.5));
+    float _e583 = TUBE_DIFFUSE_ASPECT;
+    param_3 = _e583;
+    float _e584 = in_black_edge_corner_radius;
+    param_4 = _e584;
+    param_5 = 0.99;
+    float _e585 = HSM_GetCornerMask_u0028_vf2_u003b_f1_u003b_f1_u003b_f1_u003b(param_2, param_3, param_4, param_5);
+    sinden_gun_mask = (_e568 - _e585);
+    vec4 _e587 = in_rgba;
+    out_rgba = _e587;
+    base_rgb = vec3(1.0, 1.0, 1.0);
+    vec3 _e588 = base_rgb;
+    float _e589 = HSM_SINDEN_BORDER_BRIGHTNESS;
+    float _e591 = sinden_gun_mask;
+    float _e593 = sinden_gun_mask;
+    vec4 _e595 = out_rgba;
+    vec3 _e598 = (((_e588 * _e589) * _e591) + (_e595.xyz * (1.0 - _e593)));
+    out_rgba[0u] = _e598.x;
+    out_rgba[1u] = _e598.y;
+    out_rgba[2u] = _e598.z;
+    vec4 _e605 = out_rgba;
+    return _e605;
+}
+
+vec4 HSM_PreMultAlphaBlend_u0028_vf4_u003b_vf4_u003b(inout vec4 color_under, inout vec4 color_over) {
+    vec4 out_color_1 = vec4(0.0);
+    vec4 _e560 = color_over;
+    vec4 _e562 = color_under;
+    float _e565 = color_over[3u];
+    vec3 _e568 = (_e560.xyz + (_e562.xyz * (1.0 - _e565)));
+    float _e570 = color_under[3u];
+    float _e572 = color_over[3u];
+    out_color_1 = vec4(_e568.x, _e568.y, _e568.z, clamp((_e570 + _e572), 0.0, 1.0));
+    vec4 _e579 = out_color_1;
+    return _e579;
+}
+
+vec4 HSM_BlendModeLayerMix_u0028_vf4_u003b_vf4_u003b_f1_u003b_f1_u003b(inout vec4 color_under_1, inout vec4 color_over_1, inout float blend_mode, inout float layer_opacity) {
+    vec4 out_color_2 = vec4(0.0);
+    vec4 param_6 = vec4(0.0);
+    vec4 param_7 = vec4(0.0);
+    vec4 blend_color = vec4(0.0);
+    float _e565 = blend_mode;
+    if ((_e565 == 0.0)) {
+        vec4 _e567 = color_under_1;
+        return _e567;
+    }
+    float _e568 = blend_mode;
+    float _e569 = BLEND_MODE_OFF;
+    if ((_e568 == _e569)) {
+        vec4 _e571 = color_under_1;
+        return _e571;
+    }
+    float _e572 = layer_opacity;
+    float _e574 = color_over_1[3u];
+    color_over_1[3u] = (_e574 * _e572);
+    out_color_2 = vec4(0.0, 0.0, 0.0, 0.0);
+    float _e577 = blend_mode;
+    float _e578 = BLEND_MODE_NORMAL;
+    if ((_e577 == _e578)) {
+        float _e581 = color_over_1[3u];
+        vec4 _e582 = color_over_1;
+        vec3 _e584 = (_e582.xyz * _e581);
+        color_over_1[0u] = _e584.x;
+        color_over_1[1u] = _e584.y;
+        color_over_1[2u] = _e584.z;
+        vec4 _e591 = color_under_1;
+        param_6 = _e591;
+        vec4 _e592 = color_over_1;
+        param_7 = _e592;
+        vec4 _e593 = HSM_PreMultAlphaBlend_u0028_vf4_u003b_vf4_u003b(param_6, param_7);
+        out_color_2 = _e593;
+    } else {
+        vec4 _e594 = color_under_1;
+        blend_color = _e594;
+        float _e595 = blend_mode;
+        float _e596 = BLEND_MODE_ADD;
+        if ((_e595 == _e596)) {
+            vec4 _e598 = color_under_1;
+            vec4 _e600 = color_over_1;
+            vec3 _e602 = (_e598.xyz + _e600.xyz);
+            blend_color[0u] = _e602.x;
+            blend_color[1u] = _e602.y;
+            blend_color[2u] = _e602.z;
+        }
+        float _e609 = blend_mode;
+        float _e610 = BLEND_MODE_MULTIPLY;
+        if ((_e609 == _e610)) {
+            vec4 _e612 = color_under_1;
+            vec4 _e614 = color_over_1;
+            vec3 _e616 = (_e612.xyz * _e614.xyz);
+            blend_color[0u] = _e616.x;
+            blend_color[1u] = _e616.y;
+            blend_color[2u] = _e616.z;
+        }
+        vec4 _e623 = color_under_1;
+        vec4 _e625 = blend_color;
+        float _e628 = color_over_1[3u];
+        vec3 _e633 = clamp(mix(_e623.xyz, _e625.xyz, vec3(_e628)), vec3(0.0), vec3(1.0));
+        float _e635 = color_under_1[3u];
+        out_color_2 = vec4(_e633.x, _e633.y, _e633.z, _e635);
+    }
+    vec4 _e640 = out_color_2;
+    return _e640;
+}
+
+vec4 HSM_Linearize_u0028_vf4_u003b_f1_u003b(inout vec4 in_color_2, inout float encoded_gamma) {
+    vec4 param_8 = vec4(0.0);
+    float param_9 = 0.0;
+    float _e561 = encoded_gamma;
+    vec4 _e563 = in_color_2;
+    param_8 = _e563;
+    param_9 = (1.0 / _e561);
+    vec4 _e564 = HSM_ApplyGamma_u0028_vf4_u003b_f1_u003b(param_8, param_9);
+    return _e564;
+}
+
+vec2 HSM_GetMirrorWrappedCoord_u0028_vf2_u003b(inout vec2 in_coord_1) {
+    vec2 ctr_coord = vec2(0.0);
+    vec2 ctr_mirror_coord = vec2(0.0);
+    float mirror_x = 0.0;
+    float mirror_y = 0.0;
+    bool phi_2102_ = false;
+    vec2 _e562 = in_coord_1;
+    ctr_coord = (_e562 - vec2(0.5));
+    float _e566 = ctr_coord[0u];
+    bool _e568 = (abs(_e566) > 0.5);
+    phi_2102_ = _e568;
+    if (!(_e568)) {
+        float _e571 = ctr_coord[1u];
+        phi_2102_ = (abs(_e571) > 0.5);
+    }
+    bool _e575 = phi_2102_;
+    if (_e575) {
+        vec2 _e576 = ctr_coord;
+        float _e577 = HSM_SCREEN_REFLECTION_SCALE;
+        float _e582 = HSM_SCREEN_REFLECTION_POS_X;
+        float _e583 = HSM_SCREEN_REFLECTION_POS_Y;
+        in_coord_1 = (((_e576 / vec2(_e577)) + vec2(0.5)) + vec2(_e582, _e583));
+    }
+    vec2 _e586 = in_coord_1;
+    vec2 _e587 = vec2(2.0);
+    in_coord_1 = (_e586 - (floor((_e586 / _e587)) * _e587));
+    vec2 _e592 = in_coord_1;
+    ctr_mirror_coord = (_e592 - vec2(0.5));
+    float _e596 = ctr_mirror_coord[0u];
+    mirror_x = clamp((clamp((abs(_e596) - 0.5), 0.0, 1.0) * 100000.0), 0.0, 1.0);
+    float _e603 = ctr_mirror_coord[1u];
+    mirror_y = clamp((clamp((abs(_e603) - 0.5), 0.0, 1.0) * 100000.0), 0.0, 1.0);
+    float _e610 = ctr_mirror_coord[0u];
+    float _e611 = mirror_x;
+    float _e614 = ctr_mirror_coord[0u];
+    float _e618 = ctr_mirror_coord[0u];
+    ctr_mirror_coord[0u] = (_e610 - (((_e611 * 2.0) * sign(_e614)) * (abs(_e618) - 0.5)));
+    float _e625 = ctr_mirror_coord[1u];
+    float _e626 = mirror_y;
+    float _e629 = ctr_mirror_coord[1u];
+    float _e633 = ctr_mirror_coord[1u];
+    ctr_mirror_coord[1u] = (_e625 - (((_e626 * 2.0) * sign(_e629)) * (abs(_e633) - 0.5)));
+    vec2 _e639 = ctr_mirror_coord;
+    return (_e639 + vec2(0.5));
+}
+
+float HSM_GetScreenVignetteFactor_u0028_vf2_u003b(inout vec2 in_coord_2) {
+    vec2 vpos = vec2(0.0);
+    vec2 param_10 = vec2(0.0);
+    float vig = 0.0;
+    vec2 _e561 = in_coord_2;
+    param_10 = _e561;
+    vec2 _e562 = HSM_GetMirrorWrappedCoord_u0028_vf2_u003b(param_10);
+    vpos = _e562;
+    vec2 _e563 = vpos;
+    vpos = (((_e563 - vec2(0.5)) / vec2(1.01)) + vec2(0.5));
+    vec2 _e570 = vpos;
+    vec2 _e573 = vpos;
+    vpos = (_e573 * (vec2(1.0) - _e570));
+    float _e576 = vpos[0u];
+    float _e578 = vpos[1u];
+    float _e581 = _group_0_binding_0_fs.HSM_SCREEN_VIGNETTE_STRENGTH;
+    vig = (((_e576 * _e578) * (1.0 - (_e581 / 100.0))) * 50.0);
+    float _e586 = vig;
+    float _e588 = _group_0_binding_0_fs.HSM_SCREEN_VIGNETTE_POWER;
+    vig = min(pow(_e586, (_e588 / 100.0)), 1.0);
+    float _e592 = vig;
+    return _e592;
+}
+
+bool HSM_GetUseOnCurrentScreenIndex_u0028_f1_u003b(inout float dual_screen_vis_mode) {
+    float _e558 = dual_screen_vis_mode;
+    float _e560 = dual_screen_vis_mode;
+    float _e561 = SCREEN_INDEX;
+    return ((_e558 == 0.0) || (_e560 == _e561));
+}
+
+bool HSM_GetUseScreenVignette_u0028_() {
+    float param_11 = 0.0;
+    bool phi_2353_ = false;
+    float _e559 = _group_0_binding_0_fs.HSM_SCREEN_VIGNETTE_ON;
+    bool _e560 = (_e559 > 0.5);
+    phi_2353_ = _e560;
+    if (_e560) {
+        float _e561 = HSM_SCREEN_VIGNETTE_DUALSCREEN_VIS_MODE;
+        param_11 = _e561;
+        bool _e562 = HSM_GetUseOnCurrentScreenIndex_u0028_f1_u003b(param_11);
+        phi_2353_ = _e562;
+    }
+    bool _e564 = phi_2353_;
+    return _e564;
+}
+
+vec3 HSM_HSVtoRGB_u0028_vf3_u003b(inout vec3 c) {
+    vec4 K = vec4(0.0);
+    vec3 p = vec3(0.0);
+    K = vec4(1.0, 0.6666667, 0.33333334, 3.0);
+    vec3 _e560 = c;
+    vec4 _e562 = K;
+    vec4 _e567 = K;
+    p = abs(((fract((_e560.xxx + _e562.xyz)) * 6.0) - _e567.www));
+    float _e572 = c[2u];
+    vec4 _e573 = K;
+    vec3 _e575 = p;
+    vec4 _e576 = K;
+    float _e583 = c[1u];
+    return (mix(_e573.xxx, clamp((_e575 - _e576.xxx), vec3(0.0), vec3(1.0)), vec3(_e583)) * _e572);
+}
+
+vec3 HSM_RGBtoHSV_u0028_vf3_u003b(inout vec3 c_1) {
+    vec4 K_1 = vec4(0.0);
+    vec4 p_1 = vec4(0.0);
+    vec4 local = vec4(0.0);
+    vec4 q = vec4(0.0);
+    vec4 local_1 = vec4(0.0);
+    float d = 0.0;
+    float e = 0.0;
+    K_1 = vec4(0.0, -0.33333334, 0.6666667, -1.0);
+    float _e566 = c_1[1u];
+    float _e568 = c_1[2u];
+    if ((_e566 < _e568)) {
+        vec3 _e570 = c_1;
+        vec2 _e571 = _e570.zy;
+        vec4 _e572 = K_1;
+        vec2 _e573 = _e572.wz;
+        local = vec4(_e571.x, _e571.y, _e573.x, _e573.y);
+    } else {
+        vec3 _e579 = c_1;
+        vec2 _e580 = _e579.yz;
+        vec4 _e581 = K_1;
+        vec2 _e582 = _e581.xy;
+        local = vec4(_e580.x, _e580.y, _e582.x, _e582.y);
+    }
+    vec4 _e588 = local;
+    p_1 = _e588;
+    float _e590 = c_1[0u];
+    float _e592 = p_1[0u];
+    if ((_e590 < _e592)) {
+        vec4 _e594 = p_1;
+        vec3 _e595 = _e594.xyw;
+        float _e597 = c_1[0u];
+        local_1 = vec4(_e595.x, _e595.y, _e595.z, _e597);
+    } else {
+        float _e603 = c_1[0u];
+        vec4 _e604 = p_1;
+        vec3 _e605 = _e604.yzx;
+        local_1 = vec4(_e603, _e605.x, _e605.y, _e605.z);
+    }
+    vec4 _e610 = local_1;
+    q = _e610;
+    float _e612 = q[0u];
+    float _e614 = q[3u];
+    float _e616 = q[1u];
+    d = (_e612 - min(_e614, _e616));
+    e = 1e-10;
+    float _e620 = q[2u];
+    float _e622 = q[3u];
+    float _e624 = q[1u];
+    float _e626 = d;
+    float _e628 = e;
+    float _e633 = d;
+    float _e635 = q[0u];
+    float _e636 = e;
+    float _e640 = q[0u];
+    return vec3(abs((_e620 + ((_e622 - _e624) / ((6.0 * _e626) + _e628)))), (_e633 / (_e635 + _e636)), _e640);
+}
+
+vec4 HSM_ApplyMonochrome_u0028_vf4_u003b(inout vec4 in_color_3) {
+    vec4 out_color_3 = vec4(0.0);
+    float luma = 0.0;
+    vec3 mcolor = vec3(0.0);
+    vec3 mcolor_hsv = vec3(0.0);
+    vec3 param_12 = vec3(0.0);
+    vec3 param_13 = vec3(0.0);
+    bool phi_2418_ = false;
+    vec4 _e564 = in_color_3;
+    out_color_3 = _e564;
+    vec4 _e565 = out_color_3;
+    float _e568 = _group_0_binding_0_fs.HSM_MONOCHROME_GAMMA;
+    vec3 _e570 = pow(_e565.xyz, vec3(_e568));
+    out_color_3[0u] = _e570.x;
+    out_color_3[1u] = _e570.y;
+    out_color_3[2u] = _e570.z;
+    vec4 _e577 = out_color_3;
+    luma = dot(_e577.xyz, vec3(0.299, 0.587, 0.114));
+    float _e581 = _group_0_binding_0_fs.HSM_MONOCHROME_BRIGHTNESS;
+    float _e583 = luma;
+    luma = (_e583 * (_e581 / 100.0));
+    mcolor = vec3(1.0, 1.0, 1.0);
+    float _e586 = _group_0_binding_0_fs.HSM_MONOCHROME_MODE;
+    if ((_e586 > 1.5)) {
+        float _e589 = _group_0_binding_0_fs.HSM_MONOCHROME_MODE;
+        mcolor = mix(vec3(1.0, 0.749, 0.0), vec3(0.2549, 1.0, 0.0), bvec3((_e589 > 2.5)));
+    }
+    float _e594 = _group_0_binding_0_fs.HSM_MONOCHROME_HUE_OFFSET;
+    bool _e596 = ((_e594 / 360.0) != 0.0);
+    phi_2418_ = _e596;
+    if (!(_e596)) {
+        float _e599 = _group_0_binding_0_fs.HSM_MONOCHROME_SATURATION;
+        phi_2418_ = ((_e599 / 100.0) != 0.0);
+    }
+    bool _e603 = phi_2418_;
+    if (_e603) {
+        vec3 _e604 = mcolor;
+        param_12 = _e604;
+        vec3 _e605 = HSM_RGBtoHSV_u0028_vf3_u003b(param_12);
+        mcolor_hsv = _e605;
+        float _e607 = _group_0_binding_0_fs.HSM_MONOCHROME_HUE_OFFSET;
+        float _e610 = mcolor_hsv[0u];
+        mcolor_hsv[0u] = (_e610 + (_e607 / 360.0));
+        float _e614 = _group_0_binding_0_fs.HSM_MONOCHROME_SATURATION;
+        float _e617 = mcolor_hsv[1u];
+        mcolor_hsv[1u] = (_e617 * (_e614 / 100.0));
+        vec3 _e620 = mcolor_hsv;
+        param_13 = _e620;
+        vec3 _e621 = HSM_HSVtoRGB_u0028_vf3_u003b(param_13);
+        mcolor = _e621;
+    }
+    float _e622 = luma;
+    float _e624 = _group_0_binding_0_fs.HSM_MONOCHROME_GAMMA;
+    vec3 _e627 = mcolor;
+    vec3 _e628 = (_e627 * pow(_e622, (1.0 / _e624)));
+    out_color_3[0u] = _e628.x;
+    out_color_3[1u] = _e628.y;
+    out_color_3[2u] = _e628.z;
+    vec4 _e635 = out_color_3;
+    return _e635;
+}
+
+vec2 HSM_GetInverseScaledCoord_u0028_vf2_u003b_vf2_u003b(inout vec2 in_coord_3, inout vec2 in_scale) {
+    vec2 middle = vec2(0.0);
+    vec2 diff = vec2(0.0);
+    vec2 screen_inverse_scale = vec2(0.0);
+    vec2 scaled_coord = vec2(0.0);
+    middle = vec2(0.49999, 0.49999);
+    vec2 _e563 = in_coord_3;
+    vec2 _e564 = middle;
+    diff = (_e563 - _e564);
+    vec2 _e566 = in_scale;
+    screen_inverse_scale = (vec2(1.0) / _e566);
+    vec2 _e569 = middle;
+    vec2 _e570 = diff;
+    vec2 _e571 = screen_inverse_scale;
+    scaled_coord = (_e569 + (_e570 * _e571));
+    vec2 _e574 = scaled_coord;
+    return _e574;
+}
+
+vec2 HSM_GetCrtPiCurvedCoord_u0028_vf2_u003b_vf2_u003b(inout vec2 in_coord_4, inout vec2 in_curvature) {
+    vec2 barrelScale = vec2(0.0);
+    float rsq = 0.0;
+    float local_2 = 0.0;
+    vec2 _e562 = in_curvature;
+    in_curvature = (_e562 * 5.0);
+    vec2 _e564 = in_curvature;
+    barrelScale = (vec2(1.0) - (_e564 * 0.23));
+    vec2 _e568 = in_coord_4;
+    in_coord_4 = (_e568 - vec2(0.5, 0.5));
+    float _e571 = in_coord_4[0u];
+    float _e573 = in_coord_4[0u];
+    float _e575 = HSM_CURVATURE_MODE;
+    if ((_e575 == 2.0)) {
+        local_2 = 0.0;
+    } else {
+        float _e578 = in_coord_4[1u];
+        float _e580 = in_coord_4[1u];
+        local_2 = (_e578 * _e580);
+    }
+    float _e582 = local_2;
+    rsq = ((_e571 * _e573) + _e582);
+    vec2 _e584 = in_coord_4;
+    vec2 _e585 = in_curvature;
+    float _e586 = rsq;
+    vec2 _e589 = in_coord_4;
+    in_coord_4 = (_e589 + (_e584 * (_e585 * _e586)));
+    vec2 _e591 = barrelScale;
+    vec2 _e592 = in_coord_4;
+    in_coord_4 = (_e592 * _e591);
+    vec2 _e594 = in_coord_4;
+    in_coord_4 = (_e594 + vec2(0.5, 0.5));
+    vec2 _e596 = in_coord_4;
+    return _e596;
+}
+
+vec2 HSM_Get2DCurvedCoord_u0028_vf2_u003b_vf2_u003b(inout vec2 in_coord_5, inout vec2 curvature_values) {
+    vec2 ctr_curved_coord = vec2(0.0);
+    vec2 param_14 = vec2(0.0);
+    vec2 param_15 = vec2(0.0);
+    vec2 right_edge_curved_ctr_coord = vec2(0.0);
+    vec2 param_16 = vec2(0.0);
+    vec2 param_17 = vec2(0.0);
+    vec2 bottom_edge_curved_ctr_coord = vec2(0.0);
+    vec2 param_18 = vec2(0.0);
+    vec2 param_19 = vec2(0.0);
+    ctr_curved_coord = vec2(0.0, 0.0);
+    vec2 _e568 = in_coord_5;
+    param_14 = _e568;
+    vec2 _e569 = curvature_values;
+    param_15 = _e569;
+    vec2 _e570 = HSM_GetCrtPiCurvedCoord_u0028_vf2_u003b_vf2_u003b(param_14, param_15);
+    ctr_curved_coord = (_e570 - vec2(0.5));
+    param_16 = vec2(1.0, 0.5);
+    vec2 _e573 = curvature_values;
+    param_17 = _e573;
+    vec2 _e574 = HSM_GetCrtPiCurvedCoord_u0028_vf2_u003b_vf2_u003b(param_16, param_17);
+    right_edge_curved_ctr_coord = (_e574 - vec2(0.5));
+    float _e578 = ctr_curved_coord[0u];
+    float _e581 = right_edge_curved_ctr_coord[0u];
+    ctr_curved_coord[0u] = ((_e578 * 0.5) / _e581);
+    param_18 = vec2(0.5, 1.0);
+    vec2 _e584 = curvature_values;
+    param_19 = _e584;
+    vec2 _e585 = HSM_GetCrtPiCurvedCoord_u0028_vf2_u003b_vf2_u003b(param_18, param_19);
+    bottom_edge_curved_ctr_coord = (_e585 - vec2(0.5));
+    float _e589 = ctr_curved_coord[1u];
+    float _e592 = bottom_edge_curved_ctr_coord[1u];
+    ctr_curved_coord[1u] = ((_e589 * 0.5) / _e592);
+    vec2 _e595 = ctr_curved_coord;
+    return (_e595 + vec2(0.5));
+}
+
+vec2 HSM_GetCurvatureValues_u0028_f1_u003b(inout float screen_aspect_1) {
+    vec2 curvature_values_1 = vec2(0.0);
+    vec2 local_3 = vec2(0.0);
+    float _e560 = screen_aspect_1;
+    if ((_e560 < 1.0)) {
+        float _e563 = _group_0_binding_0_fs.HSM_CURVATURE_2D_SCALE_SHORT_AXIS;
+        float _e569 = _group_0_binding_0_fs.HSM_CURVATURE_2D_SCALE_LONG_AXIS;
+        local_3 = vec2(((((2.0 * _e563) / 100.0) * 2.0) / 100.0), (((_e569 / 100.0) * 3.0) / 100.0));
+    } else {
+        float _e575 = _group_0_binding_0_fs.HSM_CURVATURE_2D_SCALE_LONG_AXIS;
+        float _e580 = _group_0_binding_0_fs.HSM_CURVATURE_2D_SCALE_SHORT_AXIS;
+        local_3 = vec2((((_e575 / 100.0) * 3.0) / 100.0), ((((2.0 * _e580) / 100.0) * 2.0) / 100.0));
+    }
+    vec2 _e586 = local_3;
+    curvature_values_1 = _e586;
+    vec2 _e587 = curvature_values_1;
+    return _e587;
+}
+
+vec2 HSM_GetCurvedCoord_u0028_vf2_u003b_f1_u003b_f1_u003b(inout vec2 in_coord_6, inout float curvature_multiplier, inout float screen_aspect_2) {
+    float epsilon = 0.0;
+    vec2 adjusted_coord = vec2(0.0);
+    float tilt_angle_y = 0.0;
+    float tilt_angle_x = 0.0;
+    float pin_inner_edge = 0.0;
+    vec2 curved_coord = vec2(0.0);
+    vec2 curvature_values_2 = vec2(0.0);
+    float param_20 = 0.0;
+    vec2 param_21 = vec2(0.0);
+    vec2 param_22 = vec2(0.0);
+    float _e570 = HSM_CURVATURE_MODE;
+    float _e571 = CURVATURE_MODE_OFF;
+    if ((_e570 == _e571)) {
+        vec2 _e573 = in_coord_6;
+        return _e573;
+    }
+    epsilon = 0.002;
+    vec2 _e574 = in_coord_6;
+    adjusted_coord = _e574;
+    float _e575 = HSM_CURVATURE_3D_TILT_ANGLE_Y;
+    tilt_angle_y = _e575;
+    float _e576 = HSM_CURVATURE_3D_TILT_ANGLE_X;
+    tilt_angle_x = _e576;
+    pin_inner_edge = 0.0;
+    curved_coord = vec2(0.0, 0.0);
+    float _e577 = curvature_multiplier;
+    float _e578 = screen_aspect_2;
+    param_20 = _e578;
+    vec2 _e579 = HSM_GetCurvatureValues_u0028_f1_u003b(param_20);
+    curvature_values_2 = (_e579 * _e577);
+    vec2 _e581 = adjusted_coord;
+    param_21 = _e581;
+    vec2 _e582 = curvature_values_2;
+    param_22 = _e582;
+    vec2 _e583 = HSM_Get2DCurvedCoord_u0028_vf2_u003b_vf2_u003b(param_21, param_22);
+    curved_coord = _e583;
+    vec2 _e584 = curved_coord;
+    return _e584;
+}
+
+vec2 HSM_GetTubeCurvedCoord_u0028_vf2_u003b_f1_u003b_vf2_u003b_vf2_u003b_f1_u003b_f1_u003b(inout vec2 screen_coord, inout float curvature_scale, inout vec2 screen_scale, inout vec2 tube_scale, inout float screen_aspect_3, inout float apply_black_edge_offset) {
+    vec2 black_edge_scale_offset = vec2(0.0);
+    vec2 tube_curved_coord = vec2(0.0);
+    vec2 curvature_values_3 = vec2(0.0);
+    vec2 local_4 = vec2(0.0);
+    vec2 param_23 = vec2(0.0);
+    vec2 param_24 = vec2(0.0);
+    vec2 param_25 = vec2(0.0);
+    float param_26 = 0.0;
+    float param_27 = 0.0;
+    vec2 param_28 = vec2(0.0);
+    vec2 param_29 = vec2(0.0);
+    vec2 _e574 = tube_scale;
+    vec2 _e575 = screen_scale;
+    black_edge_scale_offset = (_e574 / _e575);
+    tube_curved_coord = vec2(0.5, 0.5);
+    float _e578 = _group_0_binding_0_fs.HSM_BZL_USE_INDEPENDENT_CURVATURE;
+    if ((_e578 == 1.0)) {
+        float _e580 = screen_aspect_3;
+        if ((_e580 < 1.0)) {
+            float _e583 = _group_0_binding_0_fs.HSM_BZL_INDEPENDENT_CURVATURE_SCALE_SHORT_AXIS;
+            float _e589 = _group_0_binding_0_fs.HSM_BZL_INDEPENDENT_CURVATURE_SCALE_LONG_AXIS;
+            local_4 = vec2(((((2.0 * _e583) / 100.0) * 2.0) / 100.0), (((_e589 / 100.0) * 3.0) / 100.0));
+        } else {
+            float _e595 = _group_0_binding_0_fs.HSM_BZL_INDEPENDENT_CURVATURE_SCALE_LONG_AXIS;
+            float _e600 = _group_0_binding_0_fs.HSM_BZL_INDEPENDENT_CURVATURE_SCALE_SHORT_AXIS;
+            local_4 = vec2((((_e595 / 100.0) * 3.0) / 100.0), ((((2.0 * _e600) / 100.0) * 2.0) / 100.0));
+        }
+        vec2 _e606 = local_4;
+        curvature_values_3 = _e606;
+        float _e607 = curvature_scale;
+        float _e609 = _group_0_binding_0_fs.HSM_BZL_INNER_CURVATURE_SCALE;
+        vec2 _e612 = curvature_values_3;
+        curvature_values_3 = (_e612 * ((_e607 * _e609) / 100.0));
+        vec2 _e614 = screen_coord;
+        param_23 = _e614;
+        vec2 _e615 = curvature_values_3;
+        param_24 = _e615;
+        vec2 _e616 = HSM_Get2DCurvedCoord_u0028_vf2_u003b_vf2_u003b(param_23, param_24);
+        tube_curved_coord = _e616;
+    } else {
+        float _e617 = curvature_scale;
+        float _e619 = _group_0_binding_0_fs.HSM_BZL_INNER_CURVATURE_SCALE;
+        vec2 _e622 = screen_coord;
+        param_25 = _e622;
+        param_26 = ((_e617 * _e619) / 100.0);
+        float _e623 = screen_aspect_3;
+        param_27 = _e623;
+        vec2 _e624 = HSM_GetCurvedCoord_u0028_vf2_u003b_f1_u003b_f1_u003b(param_25, param_26, param_27);
+        tube_curved_coord = _e624;
+    }
+    float _e625 = apply_black_edge_offset;
+    if ((_e625 == 1.0)) {
+        vec2 _e627 = tube_curved_coord;
+        param_28 = _e627;
+        vec2 _e628 = black_edge_scale_offset;
+        param_29 = _e628;
+        vec2 _e629 = HSM_GetInverseScaledCoord_u0028_vf2_u003b_vf2_u003b(param_28, param_29);
+        tube_curved_coord = _e629;
+    }
+    vec2 _e630 = tube_curved_coord;
+    return _e630;
+}
+
+vec4 HSM_GetPostCrtPreppedColorPotato_u0028_vf4_u003b_vf2_u003b_vf2_u003b_vf2_u003b_s21_u003b_s21_u003b(inout vec4 in_color_linear, inout vec2 VIEWPORT_COORD, inout vec2 VIEWPORT_COORD_TRANSFORMED, inout vec2 screen_curved_coord, highp sampler2D BackgroundImage, highp sampler2D BackgroundVertImage) {
+    vec2 tube_curved_coord_1 = vec2(0.0);
+    vec2 param_32 = vec2(0.0);
+    float param_33 = 0.0;
+    vec2 param_34 = vec2(0.0);
+    vec2 param_35 = vec2(0.0);
+    float param_36 = 0.0;
+    float param_37 = 0.0;
+    float bezel_corner_radius = 0.0;
+    vec2 param_38 = vec2(0.0);
+    float param_39 = 0.0;
+    float param_40 = 0.0;
+    float param_41 = 0.0;
+    float param_42 = 0.0;
+    vec4 param_43 = vec4(0.0);
+    vec4 out_color_4 = vec4(0.0);
+    vec2 mirrored_screen_coord = vec2(0.0);
+    vec2 param_44 = vec2(0.0);
+    float black_edge_corner_radius = 0.0;
+    float screen_mask = 0.0;
+    vec2 param_45 = vec2(0.0);
+    float param_46 = 0.0;
+    float param_47 = 0.0;
+    float param_48 = 0.0;
+    vec2 tube_diffuse_curved_coord = vec2(0.0);
+    vec2 param_49 = vec2(0.0);
+    float param_50 = 0.0;
+    vec2 param_51 = vec2(0.0);
+    vec2 param_52 = vec2(0.0);
+    float param_53 = 0.0;
+    float param_54 = 0.0;
+    float tube_diffuse_mask = 0.0;
+    vec2 param_55 = vec2(0.0);
+    float param_56 = 0.0;
+    float param_57 = 0.0;
+    float param_58 = 0.0;
+    float vignette_factor = 0.0;
+    vec2 param_59 = vec2(0.0);
+    vec2 bg_coord = vec2(0.0);
+    bool bg_use_vert_image = false;
+    vec2 bg_size = vec2(0.0);
+    ivec2 local_5 = ivec2(0);
+    vec4 bg_layer = vec4(0.0);
+    vec4 param_60 = vec4(0.0);
+    float param_61 = 0.0;
+    vec3 bg_gel = vec3(0.0);
+    vec4 param_62 = vec4(0.0);
+    vec4 param_63 = vec4(0.0);
+    float param_64 = 0.0;
+    float param_65 = 0.0;
+    vec4 param_66 = vec4(0.0);
+    vec4 param_67 = vec4(0.0);
+    float param_68 = 0.0;
+    float param_69 = 0.0;
+    vec4 param_70 = vec4(0.0);
+    vec2 param_71 = vec2(0.0);
+    float param_72 = 0.0;
+    float param_73 = 0.0;
+    bool phi_2540_ = false;
+    bool phi_2675_ = false;
+    vec2 _e622 = TUBE_DIFFUSE_COORD;
+    param_32 = _e622;
+    param_33 = 1.0;
+    vec2 _e623 = TUBE_DIFFUSE_SCALE;
+    param_34 = _e623;
+    vec2 _e624 = TUBE_SCALE;
+    param_35 = _e624;
+    float _e625 = TUBE_DIFFUSE_ASPECT;
+    param_36 = _e625;
+    param_37 = 1.0;
+    vec2 _e626 = HSM_GetTubeCurvedCoord_u0028_vf2_u003b_f1_u003b_vf2_u003b_vf2_u003b_f1_u003b_f1_u003b(param_32, param_33, param_34, param_35, param_36, param_37);
+    tube_curved_coord_1 = _e626;
+    float _e627 = HSM_BZL_INNER_CORNER_RADIUS_SCALE;
+    float _e629 = _group_0_binding_0_fs.HSM_GLOBAL_CORNER_RADIUS;
+    bezel_corner_radius = (_e627 * _e629);
+    vec2 _e631 = tube_curved_coord_1;
+    param_38 = _e631;
+    float _e632 = TUBE_DIFFUSE_ASPECT;
+    param_39 = _e632;
+    float _e633 = bezel_corner_radius;
+    param_40 = _e633;
+    param_41 = 0.99;
+    float _e634 = HSM_GetCornerMask_u0028_vf2_u003b_f1_u003b_f1_u003b_f1_u003b(param_38, param_39, param_40, param_41);
+    TUBE_MASK = _e634;
+    float _e636 = _group_0_binding_0_fs.HSM_MONOCHROME_MODE;
+    bool _e637 = (_e636 > 0.5);
+    phi_2540_ = _e637;
+    if (_e637) {
+        float _e638 = HSM_MONOCHROME_DUALSCREEN_VIS_MODE;
+        param_42 = _e638;
+        bool _e639 = HSM_GetUseOnCurrentScreenIndex_u0028_f1_u003b(param_42);
+        phi_2540_ = _e639;
+    }
+    bool _e641 = phi_2540_;
+    if (_e641) {
+        vec4 _e642 = in_color_linear;
+        param_43 = _e642;
+        vec4 _e643 = HSM_ApplyMonochrome_u0028_vf4_u003b(param_43);
+        in_color_linear = _e643;
+    }
+    vec4 _e644 = in_color_linear;
+    out_color_4 = _e644;
+    float _e646 = _group_0_binding_0_fs.post_br;
+    vec4 _e647 = out_color_4;
+    out_color_4 = (_e647 * _e646);
+    vec2 _e649 = screen_curved_coord;
+    param_44 = _e649;
+    vec2 _e650 = HSM_GetMirrorWrappedCoord_u0028_vf2_u003b(param_44);
+    mirrored_screen_coord = _e650;
+    float _e652 = _group_0_binding_0_fs.HSM_TUBE_BLACK_EDGE_CORNER_RADIUS_SCALE;
+    float _e655 = _group_0_binding_0_fs.HSM_GLOBAL_CORNER_RADIUS;
+    black_edge_corner_radius = ((_e652 / 100.0) * _e655);
+    vec2 _e657 = screen_curved_coord;
+    param_45 = (((_e657 - vec2(0.5)) * 0.999) + vec2(0.5));
+    float _e663 = SCREEN_ASPECT;
+    param_46 = _e663;
+    float _e664 = black_edge_corner_radius;
+    param_47 = _e664;
+    param_48 = 0.9;
+    float _e665 = HSM_GetCornerMask_u0028_vf2_u003b_f1_u003b_f1_u003b_f1_u003b(param_45, param_46, param_47, param_48);
+    screen_mask = _e665;
+    float _e667 = _group_0_binding_0_fs.HSM_TUBE_BLACK_EDGE_CURVATURE_SCALE;
+    vec2 _e669 = TUBE_DIFFUSE_COORD;
+    param_49 = _e669;
+    param_50 = (_e667 / 100.0);
+    vec2 _e670 = TUBE_DIFFUSE_SCALE;
+    param_51 = _e670;
+    vec2 _e671 = TUBE_SCALE;
+    param_52 = _e671;
+    float _e672 = TUBE_DIFFUSE_ASPECT;
+    param_53 = _e672;
+    param_54 = 0.0;
+    vec2 _e673 = HSM_GetTubeCurvedCoord_u0028_vf2_u003b_f1_u003b_vf2_u003b_vf2_u003b_f1_u003b_f1_u003b(param_49, param_50, param_51, param_52, param_53, param_54);
+    tube_diffuse_curved_coord = _e673;
+    vec2 _e674 = tube_diffuse_curved_coord;
+    param_55 = _e674;
+    float _e675 = TUBE_DIFFUSE_ASPECT;
+    param_56 = _e675;
+    float _e676 = black_edge_corner_radius;
+    param_57 = _e676;
+    param_58 = 0.99;
+    float _e677 = HSM_GetCornerMask_u0028_vf2_u003b_f1_u003b_f1_u003b_f1_u003b(param_55, param_56, param_57, param_58);
+    tube_diffuse_mask = _e677;
+    bool _e678 = HSM_GetUseScreenVignette_u0028_();
+    if (_e678) {
+        vec2 _e679 = mirrored_screen_coord;
+        param_59 = _e679;
+        float _e680 = HSM_GetScreenVignetteFactor_u0028_vf2_u003b(param_59);
+        vignette_factor = _e680;
+        float _e682 = _group_0_binding_0_fs.HSM_SCREEN_VIGNETTE_IN_REFLECTION;
+        if (((_e682 / 100.0) < 0.5)) {
+            float _e685 = screen_mask;
+            float _e686 = vignette_factor;
+            float _e688 = screen_mask;
+            vignette_factor = ((_e685 * _e686) + (1.0 - _e688));
+        }
+        float _e691 = vignette_factor;
+        vec4 _e692 = out_color_4;
+        vec3 _e694 = (_e692.xyz * _e691);
+        out_color_4[0u] = _e694.x;
+        out_color_4[1u] = _e694.y;
+        out_color_4[2u] = _e694.z;
+    }
+    float _e701 = screen_mask;
+    vec4 _e702 = out_color_4;
+    vec3 _e704 = (_e702.xyz * _e701);
+    out_color_4[0u] = _e704.x;
+    out_color_4[1u] = _e704.y;
+    out_color_4[2u] = _e704.z;
+    float _e711 = TUBE_MASK;
+    vec4 _e712 = out_color_4;
+    out_color_4 = (_e712 * _e711);
+    float _e714 = tube_diffuse_mask;
+    vec4 _e715 = out_color_4;
+    out_color_4 = (_e715 * _e714);
+    vec4 _e717 = out_color_4;
+    out_color_4 = clamp(_e717, vec4(0.0), vec4(1.0));
+    float _e721 = HSM_BG_OPACITY;
+    if ((_e721 > 0.0)) {
+        vec2 _e723 = VIEWPORT_COORD_TRANSFORMED;
+        bg_coord = _e723;
+        float _e724 = SCREEN_ASPECT;
+        bool _e725 = (_e724 < 1.0);
+        phi_2675_ = _e725;
+        if (_e725) {
+            phi_2675_ = (ivec2(uvec2(textureSize(BackgroundVertImage, 0).xy)).y > 16);
+        }
+        bool _e731 = phi_2675_;
+        bg_use_vert_image = (_e731 ? true : false);
+        bool _e733 = bg_use_vert_image;
+        if (_e733) {
+            local_5 = ivec2(uvec2(textureSize(BackgroundVertImage, 0).xy));
+        } else {
+            local_5 = ivec2(uvec2(textureSize(BackgroundImage, 0).xy));
+        }
+        ivec2 _e738 = local_5;
+        bg_size = vec2(_e738);
+        bg_layer = vec4(0.0, 0.0, 0.0, 0.0);
+        float _e741 = bg_size[1u];
+        if ((_e741 > 16.0)) {
+            float _e744 = bg_coord[0u];
+            float _e747 = bg_size[0u];
+            float _e749 = bg_size[1u];
+            float _e753 = _group_0_binding_0_fs.FinalViewportSize[0u];
+            float _e756 = _group_0_binding_0_fs.FinalViewportSize[1u];
+            bg_coord[0u] = (((_e744 - 0.5) / ((_e747 / _e749) / (_e753 / _e756))) + 0.5);
+            bool _e762 = bg_use_vert_image;
+            if (_e762) {
+                vec2 _e763 = bg_coord;
+                vec4 _e764 = texture(BackgroundVertImage, vec2(_e763));
+                bg_layer = _e764;
+            } else {
+                vec2 _e765 = bg_coord;
+                vec4 _e766 = texture(BackgroundImage, vec2(_e765));
+                bg_layer = _e766;
+            }
+            vec4 _e767 = bg_layer;
+            param_60 = _e767;
+            param_61 = 2.2;
+            vec4 _e768 = HSM_Linearize_u0028_vf4_u003b_f1_u003b(param_60, param_61);
+            bg_layer = _e768;
+            float _e769 = HSM_POTATO_COLORIZE_CRT_WITH_BG;
+            vec4 _e770 = bg_layer;
+            float _e773 = HSM_POTATO_COLORIZE_BRIGHTNESS;
+            float _e775 = HSM_POTATO_COLORIZE_CRT_WITH_BG;
+            bg_gel = (((_e770.xyz * _e769) * _e773) + vec3((1.0 - _e775)));
+            float _e779 = HSM_GLOBAL_GRAPHICS_BRIGHTNESS;
+            vec4 _e780 = bg_layer;
+            vec3 _e782 = (_e780.xyz * _e779);
+            bg_layer[0u] = _e782.x;
+            bg_layer[1u] = _e782.y;
+            bg_layer[2u] = _e782.z;
+            vec4 _e789 = bg_layer;
+            float _e791 = HSM_STATIC_LAYERS_GAMMA;
+            vec3 _e794 = pow(_e789.xyz, vec3((1.0 / _e791)));
+            bg_layer[0u] = _e794.x;
+            bg_layer[1u] = _e794.y;
+            bg_layer[2u] = _e794.z;
+            float _e801 = HSM_BG_BRIGHTNESS;
+            vec4 _e802 = bg_layer;
+            bg_layer = (_e802 * _e801);
+            float _e804 = HSM_POTATO_SHOW_BG_OVER_SCREEN;
+            if ((_e804 == 1.0)) {
+                vec3 _e806 = bg_gel;
+                vec4 _e807 = out_color_4;
+                vec3 _e809 = (_e807.xyz * _e806);
+                out_color_4[0u] = _e809.x;
+                out_color_4[1u] = _e809.y;
+                out_color_4[2u] = _e809.z;
+                vec4 _e816 = out_color_4;
+                param_62 = _e816;
+                vec4 _e817 = bg_layer;
+                param_63 = _e817;
+                float _e818 = HSM_BG_BLEND_MODE;
+                param_64 = _e818;
+                float _e819 = HSM_BG_OPACITY;
+                param_65 = _e819;
+                vec4 _e820 = HSM_BlendModeLayerMix_u0028_vf4_u003b_vf4_u003b_f1_u003b_f1_u003b(param_62, param_63, param_64, param_65);
+                out_color_4 = _e820;
+            } else {
+                float _e821 = HSM_BG_OPACITY;
+                vec4 _e822 = bg_layer;
+                vec3 _e824 = (_e822.xyz * _e821);
+                bg_layer[0u] = _e824.x;
+                bg_layer[1u] = _e824.y;
+                bg_layer[2u] = _e824.z;
+                vec4 _e831 = bg_layer;
+                param_66 = _e831;
+                vec4 _e832 = out_color_4;
+                param_67 = _e832;
+                float _e833 = HSM_CRT_SCREEN_BLEND_MODE;
+                param_68 = _e833;
+                param_69 = 1.0;
+                vec4 _e834 = HSM_BlendModeLayerMix_u0028_vf4_u003b_vf4_u003b_f1_u003b_f1_u003b(param_66, param_67, param_68, param_69);
+                out_color_4 = _e834;
+            }
+        }
+    }
+    float _e835 = HSM_SINDEN_BORDER_ON;
+    if ((_e835 > 0.5)) {
+        vec4 _e837 = out_color_4;
+        param_70 = _e837;
+        vec2 _e838 = tube_diffuse_curved_coord;
+        param_71 = _e838;
+        float _e839 = tube_diffuse_mask;
+        param_72 = _e839;
+        float _e840 = black_edge_corner_radius;
+        param_73 = _e840;
+        vec4 _e841 = HSM_Apply_Sinden_Lightgun_Border_u0028_vf4_u003b_vf2_u003b_f1_u003b_f1_u003b(param_70, param_71, param_72, param_73);
+        out_color_4 = _e841;
+    }
+    vec4 _e842 = out_color_4;
+    return _e842;
+}
+
+bool HHLP_IsOutsideCoordSpace_u0028_vf2_u003b(inout vec2 in_coord_7) {
+    bool phi_1444_ = false;
+    float _e559 = in_coord_7[0u];
+    bool _e562 = (abs((_e559 - 0.5)) > 0.501);
+    phi_1444_ = _e562;
+    if (!(_e562)) {
+        float _e565 = in_coord_7[1u];
+        phi_1444_ = (abs((_e565 - 0.5)) > 0.501);
+    }
+    bool _e570 = phi_1444_;
+    return _e570;
+}
+
+vec2 HSM_GetCoordWithPositionOffset_u0028_vf2_u003b_vf2_u003b(inout vec2 in_coord_8, inout vec2 position_offset) {
+    vec2 _e559 = in_coord_8;
+    vec2 _e560 = position_offset;
+    return (_e559 - _e560);
+}
+
+vec2 HSM_GetVTexCoordWithArgs_u0028_vf2_u003b_vf2_u003b_vf2_u003b(inout vec2 in_coord_9, inout vec2 in_scale_1, inout vec2 position_offset_1) {
+    vec2 param_74 = vec2(0.0);
+    vec2 param_75 = vec2(0.0);
+    vec2 param_76 = vec2(0.0);
+    vec2 param_77 = vec2(0.0);
+    vec2 _e564 = in_coord_9;
+    param_74 = _e564;
+    vec2 _e565 = position_offset_1;
+    param_75 = _e565;
+    vec2 _e566 = HSM_GetCoordWithPositionOffset_u0028_vf2_u003b_vf2_u003b(param_74, param_75);
+    param_76 = _e566;
+    vec2 _e567 = in_scale_1;
+    param_77 = _e567;
+    vec2 _e568 = HSM_GetInverseScaledCoord_u0028_vf2_u003b_vf2_u003b(param_76, param_77);
+    return _e568;
+}
+
+vec4 HSM_GetCacheSampleRange_u0028_f1_u003b_f1_u003b(inout float column_index, inout float row_index) {
+    float num_rows = 0.0;
+    float num_columns = 0.0;
+    float range_width = 0.0;
+    float range_height = 0.0;
+    float zero_based_row_index = 0.0;
+    float zero_based_column_index = 0.0;
+    vec4 out_sample_range = vec4(0.0);
+    num_rows = 8.0;
+    num_columns = 8.0;
+    float _e566 = num_columns;
+    range_width = (1.0 / _e566);
+    float _e568 = num_rows;
+    range_height = (1.0 / _e568);
+    float _e570 = row_index;
+    zero_based_row_index = (_e570 - 1.0);
+    float _e572 = column_index;
+    zero_based_column_index = (_e572 - 1.0);
+    out_sample_range = vec4(0.0, 0.0, 0.0, 0.0);
+    float _e574 = zero_based_column_index;
+    float _e575 = range_width;
+    out_sample_range[0u] = (_e574 * _e575);
+    float _e578 = zero_based_row_index;
+    float _e579 = range_height;
+    out_sample_range[1u] = (_e578 * _e579);
+    float _e583 = out_sample_range[0u];
+    float _e584 = range_width;
+    out_sample_range[2u] = (_e583 + _e584);
+    float _e588 = out_sample_range[1u];
+    float _e589 = range_height;
+    out_sample_range[3u] = (_e588 + _e589);
+    vec4 _e592 = out_sample_range;
+    return _e592;
+}
+
+vec2 HSM_GetCacheSampleCoord_u0028_f1_u003b_f1_u003b(inout float column_index_1, inout float row_index_1) {
+    float num_rows_1 = 0.0;
+    float num_columns_1 = 0.0;
+    float range_width_1 = 0.0;
+    float range_height_1 = 0.0;
+    vec4 sample_range = vec4(0.0);
+    float param_78 = 0.0;
+    float param_79 = 0.0;
+    num_rows_1 = 8.0;
+    num_columns_1 = 8.0;
+    float _e566 = num_columns_1;
+    range_width_1 = (1.0 / _e566);
+    float _e568 = num_rows_1;
+    range_height_1 = (1.0 / _e568);
+    float _e570 = column_index_1;
+    param_78 = _e570;
+    float _e571 = row_index_1;
+    param_79 = _e571;
+    vec4 _e572 = HSM_GetCacheSampleRange_u0028_f1_u003b_f1_u003b(param_78, param_79);
+    sample_range = _e572;
+    float _e574 = sample_range[0u];
+    float _e575 = range_width_1;
+    float _e579 = sample_range[1u];
+    float _e580 = range_height_1;
+    return vec2((_e574 + (_e575 / 2.0)), (_e579 + (_e580 / 2.0)));
+}
+
+float HSM_GetScreenIndex_u0028_vf2_u003b(inout vec2 viewport_coord) {
+    float out_index = 0.0;
+    float output_aspect = 0.0;
+    out_index = 1.0;
+    float _e562 = _group_0_binding_0_fs.FinalViewportSize[0u];
+    float _e565 = _group_0_binding_0_fs.FinalViewportSize[1u];
+    output_aspect = (_e562 / _e565);
+    float _e567 = HSM_DUALSCREEN_MODE;
+    if ((_e567 == 0.0)) {
+        out_index = 1.0;
+    }
+    float _e569 = HSM_DUALSCREEN_MODE;
+    if ((_e569 == 1.0)) {
+        float _e572 = viewport_coord[1u];
+        float _e573 = HSM_DUALSCREEN_VIEWPORT_SPLIT_LOCATION;
+        float _e574 = output_aspect;
+        out_index = float(((_e572 < (0.5 + (_e573 / _e574))) ? 1 : 2));
+    }
+    float _e580 = HSM_DUALSCREEN_MODE;
+    if ((_e580 == 2.0)) {
+        float _e583 = viewport_coord[0u];
+        float _e584 = HSM_DUALSCREEN_VIEWPORT_SPLIT_LOCATION;
+        float _e585 = output_aspect;
+        out_index = float(((_e583 < (0.5 + (_e584 / _e585))) ? 1 : 2));
+    }
+    float _e591 = out_index;
+    return _e591;
+}
+
+vec2 HSM_GetViewportCoordWithFlip_u0028_vf2_u003b(inout vec2 viewport_coord_1) {
+    vec2 out_coord = vec2(0.0);
+    vec2 _e559 = viewport_coord_1;
+    out_coord = _e559;
+    float _e560 = HSM_FLIP_VIEWPORT_VERTICAL;
+    if ((_e560 == -1.0)) {
+        float _e563 = out_coord[1u];
+        out_coord[1u] = (1.0 - _e563);
+    }
+    float _e566 = HSM_FLIP_VIEWPORT_HORIZONTAL;
+    if ((_e566 == -1.0)) {
+        float _e569 = out_coord[0u];
+        out_coord[0u] = (1.0 - _e569);
+    }
+    vec2 _e572 = out_coord;
+    return _e572;
+}
+
+vec2 HSM_GetViewportCoordWithZoomAndPan_u0028_vf2_u003b(inout vec2 viewport_coord_2) {
+    vec2 out_coord_1 = vec2(0.0);
+    vec2 param_80 = vec2(0.0);
+    vec2 _e560 = viewport_coord_2;
+    param_80 = _e560;
+    vec2 _e561 = HSM_GetViewportCoordWithFlip_u0028_vf2_u003b(param_80);
+    out_coord_1 = _e561;
+    vec2 _e562 = out_coord_1;
+    float _e565 = HSM_VIEWPORT_ZOOM;
+    out_coord_1 = (((_e562 - vec2(0.5)) / vec2(_e565)) + vec2(0.5));
+    float _e570 = HSM_VIEWPORT_POSITION_X;
+    float _e572 = out_coord_1[0u];
+    out_coord_1[0u] = (_e572 + _e570);
+    float _e575 = HSM_VIEWPORT_POSITION_Y;
+    float _e577 = out_coord_1[1u];
+    out_coord_1[1u] = (_e577 - _e575);
+    vec2 _e580 = out_coord_1;
+    return _e580;
+}
+
+vec4 HSM_UpdateGlobalScreenValuesFromCache_u0028_s21_u003b_vf2_u003b(highp sampler2D in_cache_pass, inout vec2 vTexCoord_1) {
+    float output_aspect_1 = 0.0;
+    vec2 flipped_viewport_coord = vec2(0.0);
+    vec2 param_82 = vec2(0.0);
+    vec2 param_83 = vec2(0.0);
+    vec2 sample_coord = vec2(0.0);
+    vec4 texture_sample = vec4(0.0);
+    float param_84 = 0.0;
+    float param_85 = 0.0;
+    float res_mult_size_sum = 0.0;
+    float res_mult_size2_sum = 0.0;
+    float param_86 = 0.0;
+    float param_87 = 0.0;
+    float param_88 = 0.0;
+    float param_89 = 0.0;
+    float param_90 = 0.0;
+    float param_91 = 0.0;
+    float param_92 = 0.0;
+    float param_93 = 0.0;
+    float param_94 = 0.0;
+    float param_95 = 0.0;
+    float param_96 = 0.0;
+    float param_97 = 0.0;
+    float param_98 = 0.0;
+    float param_99 = 0.0;
+    float param_100 = 0.0;
+    float param_101 = 0.0;
+    float param_102 = 0.0;
+    float param_103 = 0.0;
+    float param_104 = 0.0;
+    float param_105 = 0.0;
+    float param_106 = 0.0;
+    float param_107 = 0.0;
+    float param_108 = 0.0;
+    float param_109 = 0.0;
+    float param_110 = 0.0;
+    float param_111 = 0.0;
+    float param_112 = 0.0;
+    float param_113 = 0.0;
+    float param_114 = 0.0;
+    float param_115 = 0.0;
+    float param_116 = 0.0;
+    float param_117 = 0.0;
+    float param_118 = 0.0;
+    float param_119 = 0.0;
+    float param_120 = 0.0;
+    float param_121 = 0.0;
+    float param_122 = 0.0;
+    float param_123 = 0.0;
+    float param_124 = 0.0;
+    float param_125 = 0.0;
+    float param_126 = 0.0;
+    float param_127 = 0.0;
+    float param_128 = 0.0;
+    float param_129 = 0.0;
+    vec2 param_130 = vec2(0.0);
+    vec2 param_131 = vec2(0.0);
+    vec2 param_132 = vec2(0.0);
+    vec2 param_133 = vec2(0.0);
+    vec2 param_134 = vec2(0.0);
+    vec2 param_135 = vec2(0.0);
+    vec2 param_136 = vec2(0.0);
+    vec2 param_137 = vec2(0.0);
+    vec2 param_138 = vec2(0.0);
+    float _e625 = _group_0_binding_0_fs.FinalViewportSize[0u];
+    float _e628 = _group_0_binding_0_fs.FinalViewportSize[1u];
+    output_aspect_1 = (_e625 / _e628);
+    vec2 _e630 = vTexCoord_1;
+    param_82 = _e630;
+    vec2 _e631 = HSM_GetViewportCoordWithZoomAndPan_u0028_vf2_u003b(param_82);
+    flipped_viewport_coord = _e631;
+    vec2 _e632 = flipped_viewport_coord;
+    param_83 = _e632;
+    float _e633 = HSM_GetScreenIndex_u0028_vf2_u003b(param_83);
+    SCREEN_INDEX = _e633;
+    sample_coord = vec2(0.0, 0.0);
+    texture_sample = vec4(0.0, 0.0, 0.0, 0.0);
+    param_84 = 1.0;
+    param_85 = 1.0;
+    vec2 _e634 = HSM_GetCacheSampleCoord_u0028_f1_u003b_f1_u003b(param_84, param_85);
+    sample_coord = _e634;
+    vec2 _e635 = sample_coord;
+    vec4 _e636 = texture(in_cache_pass, vec2(_e635));
+    texture_sample = _e636;
+    float _e638 = texture_sample[3u];
+    AVERAGE_LUMA = _e638;
+    float _e640 = texture_sample[0u];
+    SAMPLING_SCANLINE_DIR_MULT = _e640;
+    float _e642 = texture_sample[1u];
+    SAMPLING_OPPOSITE_DIR_MULT = _e642;
+    res_mult_size_sum = 0.0;
+    res_mult_size2_sum = 0.0;
+    float _e643 = SCREEN_INDEX;
+    if ((_e643 == 1.0)) {
+        param_86 = 2.0;
+        param_87 = 1.0;
+        vec2 _e645 = HSM_GetCacheSampleCoord_u0028_f1_u003b_f1_u003b(param_86, param_87);
+        sample_coord = _e645;
+        vec2 _e646 = sample_coord;
+        vec4 _e647 = texture(in_cache_pass, vec2(_e646));
+        texture_sample = _e647;
+        float _e649 = texture_sample[0u];
+        SCREEN_ASPECT = _e649;
+        vec4 _e650 = texture_sample;
+        SCREEN_SCALE = _e650.zw;
+        param_88 = 3.0;
+        param_89 = 1.0;
+        vec2 _e652 = HSM_GetCacheSampleCoord_u0028_f1_u003b_f1_u003b(param_88, param_89);
+        sample_coord = _e652;
+        vec2 _e653 = sample_coord;
+        vec4 _e654 = texture(in_cache_pass, vec2(_e653));
+        texture_sample = _e654;
+        vec4 _e655 = texture_sample;
+        TUBE_SCALE = _e655.xy;
+        vec4 _e657 = texture_sample;
+        SCREEN_POS_OFFSET = _e657.zw;
+        param_90 = 3.0;
+        param_91 = 4.0;
+        vec2 _e659 = HSM_GetCacheSampleCoord_u0028_f1_u003b_f1_u003b(param_90, param_91);
+        sample_coord = _e659;
+        vec2 _e660 = sample_coord;
+        vec4 _e661 = texture(in_cache_pass, vec2(_e660));
+        texture_sample = _e661;
+        vec4 _e662 = texture_sample;
+        TUBE_DIFFUSE_SCALE = _e662.xy;
+        float _e665 = TUBE_DIFFUSE_SCALE[0u];
+        float _e667 = TUBE_DIFFUSE_SCALE[1u];
+        float _e669 = output_aspect_1;
+        TUBE_DIFFUSE_ASPECT = ((_e665 / _e667) * _e669);
+        param_92 = 4.0;
+        param_93 = 1.0;
+        vec2 _e671 = HSM_GetCacheSampleCoord_u0028_f1_u003b_f1_u003b(param_92, param_93);
+        sample_coord = _e671;
+        vec2 _e672 = sample_coord;
+        vec4 _e673 = texture(in_cache_pass, vec2(_e672));
+        texture_sample = _e673;
+        vec4 _e674 = texture_sample;
+        CROPPED_ROTATED_SIZE_WITH_RES_MULT = _e674.xy;
+        float _e677 = CROPPED_ROTATED_SIZE_WITH_RES_MULT[0u];
+        float _e679 = CROPPED_ROTATED_SIZE_WITH_RES_MULT[1u];
+        res_mult_size_sum = (_e677 + _e679);
+        vec4 _e681 = texture_sample;
+        ROTATED_CORE_PREPPED_SIZE = _e681.zw;
+        param_94 = 1.0;
+        param_95 = 2.0;
+        vec2 _e683 = HSM_GetCacheSampleCoord_u0028_f1_u003b_f1_u003b(param_94, param_95);
+        sample_coord = _e683;
+        vec2 _e684 = sample_coord;
+        vec4 _e685 = texture(in_cache_pass, vec2(_e684));
+        texture_sample = _e685;
+        vec4 _e686 = texture_sample;
+        CROPPED_ROTATED_SIZE = _e686.xy;
+        vec4 _e688 = texture_sample;
+        SAMPLE_AREA_START_PIXEL_COORD = _e688.zw;
+        param_96 = 4.0;
+        param_97 = 4.0;
+        vec2 _e690 = HSM_GetCacheSampleCoord_u0028_f1_u003b_f1_u003b(param_96, param_97);
+        sample_coord = _e690;
+        vec2 _e691 = sample_coord;
+        vec4 _e692 = texture(in_cache_pass, vec2(_e691));
+        texture_sample = _e692;
+        vec4 _e693 = texture_sample;
+        SCREEN_SIZE = _e693.xy;
+    }
+    float _e695 = SCREEN_INDEX;
+    if ((_e695 == 2.0)) {
+        param_98 = 2.0;
+        param_99 = 2.0;
+        vec2 _e697 = HSM_GetCacheSampleCoord_u0028_f1_u003b_f1_u003b(param_98, param_99);
+        sample_coord = _e697;
+        vec2 _e698 = sample_coord;
+        vec4 _e699 = texture(in_cache_pass, vec2(_e698));
+        texture_sample = _e699;
+        float _e701 = texture_sample[0u];
+        SCREEN_ASPECT = _e701;
+        vec4 _e702 = texture_sample;
+        SCREEN_SCALE = _e702.yz;
+        param_100 = 3.0;
+        param_101 = 2.0;
+        vec2 _e704 = HSM_GetCacheSampleCoord_u0028_f1_u003b_f1_u003b(param_100, param_101);
+        sample_coord = _e704;
+        vec2 _e705 = sample_coord;
+        vec4 _e706 = texture(in_cache_pass, vec2(_e705));
+        texture_sample = _e706;
+        vec4 _e707 = texture_sample;
+        TUBE_SCALE = _e707.xy;
+        vec4 _e709 = texture_sample;
+        SCREEN_POS_OFFSET = _e709.zw;
+        param_102 = 3.0;
+        param_103 = 4.0;
+        vec2 _e711 = HSM_GetCacheSampleCoord_u0028_f1_u003b_f1_u003b(param_102, param_103);
+        sample_coord = _e711;
+        vec2 _e712 = sample_coord;
+        vec4 _e713 = texture(in_cache_pass, vec2(_e712));
+        texture_sample = _e713;
+        vec4 _e714 = texture_sample;
+        TUBE_DIFFUSE_SCALE = _e714.zw;
+        float _e717 = TUBE_DIFFUSE_SCALE[0u];
+        float _e719 = TUBE_DIFFUSE_SCALE[1u];
+        float _e721 = output_aspect_1;
+        TUBE_DIFFUSE_ASPECT = ((_e717 / _e719) * _e721);
+        param_104 = 4.0;
+        param_105 = 2.0;
+        vec2 _e723 = HSM_GetCacheSampleCoord_u0028_f1_u003b_f1_u003b(param_104, param_105);
+        sample_coord = _e723;
+        vec2 _e724 = sample_coord;
+        vec4 _e725 = texture(in_cache_pass, vec2(_e724));
+        texture_sample = _e725;
+        vec4 _e726 = texture_sample;
+        CROPPED_ROTATED_SIZE_WITH_RES_MULT = _e726.xy;
+        float _e729 = CROPPED_ROTATED_SIZE_WITH_RES_MULT[0u];
+        float _e731 = CROPPED_ROTATED_SIZE_WITH_RES_MULT[1u];
+        res_mult_size2_sum = (_e729 + _e731);
+        param_106 = 1.0;
+        param_107 = 3.0;
+        vec2 _e733 = HSM_GetCacheSampleCoord_u0028_f1_u003b_f1_u003b(param_106, param_107);
+        sample_coord = _e733;
+        vec2 _e734 = sample_coord;
+        vec4 _e735 = texture(in_cache_pass, vec2(_e734));
+        texture_sample = _e735;
+        vec4 _e736 = texture_sample;
+        CROPPED_ROTATED_SIZE = _e736.xy;
+        vec4 _e738 = texture_sample;
+        SAMPLE_AREA_START_PIXEL_COORD = _e738.zw;
+        param_108 = 4.0;
+        param_109 = 4.0;
+        vec2 _e740 = HSM_GetCacheSampleCoord_u0028_f1_u003b_f1_u003b(param_108, param_109);
+        sample_coord = _e740;
+        vec2 _e741 = sample_coord;
+        vec4 _e742 = texture(in_cache_pass, vec2(_e741));
+        texture_sample = _e742;
+        vec4 _e743 = texture_sample;
+        SCREEN_SIZE = _e743.zw;
+    }
+    param_110 = 3.0;
+    param_111 = 1.0;
+    vec2 _e745 = HSM_GetCacheSampleCoord_u0028_f1_u003b_f1_u003b(param_110, param_111);
+    sample_coord = _e745;
+    vec2 _e746 = sample_coord;
+    vec4 _e747 = texture(in_cache_pass, vec2(_e746));
+    texture_sample = _e747;
+    vec4 _e748 = texture_sample;
+    SCREEN_POS_OFFSET_1ST_SCREEN = _e748.zw;
+    param_112 = 3.0;
+    param_113 = 4.0;
+    vec2 _e750 = HSM_GetCacheSampleCoord_u0028_f1_u003b_f1_u003b(param_112, param_113);
+    sample_coord = _e750;
+    vec2 _e751 = sample_coord;
+    vec4 _e752 = texture(in_cache_pass, vec2(_e751));
+    texture_sample = _e752;
+    vec4 _e753 = texture_sample;
+    TUBE_DIFFUSE_SCALE_1ST_SCREEN = _e753.xy;
+    param_114 = 3.0;
+    param_115 = 2.0;
+    vec2 _e755 = HSM_GetCacheSampleCoord_u0028_f1_u003b_f1_u003b(param_114, param_115);
+    sample_coord = _e755;
+    vec2 _e756 = sample_coord;
+    vec4 _e757 = texture(in_cache_pass, vec2(_e756));
+    texture_sample = _e757;
+    vec4 _e758 = texture_sample;
+    SCREEN_POS_OFFSET_2ND_SCREEN = _e758.zw;
+    param_116 = 3.0;
+    param_117 = 4.0;
+    vec2 _e760 = HSM_GetCacheSampleCoord_u0028_f1_u003b_f1_u003b(param_116, param_117);
+    sample_coord = _e760;
+    vec2 _e761 = sample_coord;
+    vec4 _e762 = texture(in_cache_pass, vec2(_e761));
+    texture_sample = _e762;
+    vec4 _e763 = texture_sample;
+    TUBE_DIFFUSE_SCALE_2ND_SCREEN = _e763.zw;
+    param_118 = 2.0;
+    param_119 = 3.0;
+    vec2 _e765 = HSM_GetCacheSampleCoord_u0028_f1_u003b_f1_u003b(param_118, param_119);
+    sample_coord = _e765;
+    vec2 _e766 = sample_coord;
+    vec4 _e767 = texture(in_cache_pass, vec2(_e766));
+    texture_sample = _e767;
+    vec4 _e768 = texture_sample;
+    CORE_SIZE = _e768.xy;
+    vec4 _e770 = texture_sample;
+    ROTATED_CORE_ORIGINAL_SIZE = _e770.zw;
+    param_120 = 3.0;
+    param_121 = 3.0;
+    vec2 _e772 = HSM_GetCacheSampleCoord_u0028_f1_u003b_f1_u003b(param_120, param_121);
+    sample_coord = _e772;
+    vec2 _e773 = sample_coord;
+    vec4 _e774 = texture(in_cache_pass, vec2(_e773));
+    texture_sample = _e774;
+    vec4 _e775 = texture_sample;
+    VIEWPORT_SCALE = _e775.xy;
+    vec4 _e777 = texture_sample;
+    VIEWPORT_POS = _e777.zw;
+    param_122 = 4.0;
+    param_123 = 3.0;
+    vec2 _e779 = HSM_GetCacheSampleCoord_u0028_f1_u003b_f1_u003b(param_122, param_123);
+    sample_coord = _e779;
+    vec2 _e780 = sample_coord;
+    vec4 _e781 = texture(in_cache_pass, vec2(_e780));
+    texture_sample = _e781;
+    vec4 _e782 = texture_sample;
+    SCREEN_SCALE_2ND_SCREEN = _e782.xy;
+    vec4 _e784 = texture_sample;
+    SCREEN_POS_OFFSET_2ND_SCREEN = _e784.zw;
+    param_124 = 1.0;
+    param_125 = 4.0;
+    vec2 _e786 = HSM_GetCacheSampleCoord_u0028_f1_u003b_f1_u003b(param_124, param_125);
+    sample_coord = _e786;
+    vec2 _e787 = sample_coord;
+    vec4 _e788 = texture(in_cache_pass, vec2(_e787));
+    texture_sample = _e788;
+    float _e790 = texture_sample[1u];
+    CURRENT_FRAME_FROM_CACHE_INFO = _e790;
+    vec4 _e791 = texture_sample;
+    ROTATED_DEREZED_SIZE = _e791.zw;
+    param_126 = 2.0;
+    param_127 = 4.0;
+    vec2 _e793 = HSM_GetCacheSampleCoord_u0028_f1_u003b_f1_u003b(param_126, param_127);
+    sample_coord = _e793;
+    vec2 _e794 = sample_coord;
+    vec4 _e795 = texture(in_cache_pass, vec2(_e794));
+    texture_sample = _e795;
+    float _e797 = texture_sample[0u];
+    NEGATIVE_CROP_EXPAND_MULTIPLIER = _e797;
+    float _e799 = texture_sample[1u];
+    MAX_NEGATIVE_CROP = _e799;
+    float _e801 = texture_sample[2u];
+    USE_VERTICAL_SCANLINES = _e801;
+    param_128 = 8.0;
+    param_129 = 8.0;
+    vec2 _e802 = HSM_GetCacheSampleCoord_u0028_f1_u003b_f1_u003b(param_128, param_129);
+    sample_coord = _e802;
+    vec2 _e803 = sample_coord;
+    vec4 _e804 = texture(in_cache_pass, vec2(_e803));
+    texture_sample = _e804;
+    float _e806 = texture_sample[0u];
+    CACHE_INFO_CHANGED = ((_e806 > 0.5) ? true : false);
+    vec2 _e809 = SCREEN_SCALE;
+    float _e810 = HSM_VIEWPORT_ZOOM;
+    SCREEN_SCALE_WITH_ZOOM = (_e809 * _e810);
+    vec2 _e812 = flipped_viewport_coord;
+    param_130 = _e812;
+    vec2 _e813 = SCREEN_SCALE;
+    param_131 = _e813;
+    vec2 _e814 = SCREEN_POS_OFFSET;
+    param_132 = _e814;
+    vec2 _e815 = HSM_GetVTexCoordWithArgs_u0028_vf2_u003b_vf2_u003b_vf2_u003b(param_130, param_131, param_132);
+    SCREEN_COORD = _e815;
+    vec2 _e816 = flipped_viewport_coord;
+    param_133 = _e816;
+    vec2 _e817 = TUBE_DIFFUSE_SCALE;
+    param_134 = _e817;
+    vec2 _e818 = SCREEN_POS_OFFSET;
+    param_135 = _e818;
+    vec2 _e819 = HSM_GetVTexCoordWithArgs_u0028_vf2_u003b_vf2_u003b_vf2_u003b(param_133, param_134, param_135);
+    TUBE_DIFFUSE_COORD = _e819;
+    vec2 _e820 = SCREEN_POS_OFFSET_1ST_SCREEN;
+    vec2 _e821 = SCREEN_POS_OFFSET_2ND_SCREEN;
+    vec2 _e825 = flipped_viewport_coord;
+    param_136 = _e825;
+    vec2 _e826 = TUBE_DIFFUSE_SCALE_1ST_SCREEN;
+    param_137 = _e826;
+    param_138 = ((_e820 + _e821) / vec2(2.0));
+    vec2 _e827 = HSM_GetVTexCoordWithArgs_u0028_vf2_u003b_vf2_u003b_vf2_u003b(param_136, param_137, param_138);
+    TUBE_DIFFUSE_COORD_MIXED_POS = _e827;
+    return vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+void main_1() {
+    float local_6 = 0.0;
+    vec2 viewportCoordTransformed = vec2(0.0);
+    vec2 param_139 = vec2(0.0);
+    vec2 param_140 = vec2(0.0);
+    vec2 param_141 = vec2(0.0);
+    vec4 feedback_color_test = vec4(0.0);
+    vec2 screen_curved_coord_1 = vec2(0.0);
+    vec2 param_142 = vec2(0.0);
+    float param_143 = 0.0;
+    float param_144 = 0.0;
+    vec4 param_145 = vec4(0.0);
+    vec2 param_146 = vec2(0.0);
+    vec2 param_147 = vec2(0.0);
+    vec2 param_148 = vec2(0.0);
+    vec4 param_149 = vec4(0.0);
+    float param_150 = 0.0;
+    bool phi_2851_ = false;
+    FOLLOW_MODE_SCALE_AND_POS = 0.0;
+    FOLLOW_MODE_EXACT = 1.0;
+    NEGATIVE_CROP_EXPAND_MULTIPLIER = 0.5;
+    MAX_NEGATIVE_CROP = 0.5;
+    DEFAULT_SCREEN_ASPECT = 1.3329918;
+    DEFAULT_BEZEL_ASPECT = 1.3227223;
+    DEFAULT_SCREEN_SCALE = vec2(0.0, 0.0);
+    DEFAULT_BEZEL_SCALE = vec2(0.0, 0.0);
+    INFOCACHE_MAX_INDEX = 4;
+    CACHE_INFO_CHANGED = false;
+    CURRENT_FRAME_FROM_CACHE_INFO = 0.0;
+    TUBE_DIFFUSE_MASK = 0.0;
+    TUBE_MASK = 0.0;
+    BEZEL_MASK = 0.0;
+    INSIDE_BEZEL_MASK = 0.0;
+    OUTSIDE_TUBE_MASK_FOR_IMAGE = 0.0;
+    FRAME_MASK = 0.0;
+    FRAME_MASK_FOR_IMAGE = 0.0;
+    OUTSIDE_BEZEL_MASK = 0.0;
+    OUTSIDE_FRAME_MASK_FOR_IMAGE = 0.0;
+    OUTSIDE_FRAME_MASK = 0.0;
+    CUTOUT_MASK = 0.0;
+    SCREEN_INDEX = 1.0;
+    SCREEN_ASPECT = 1.0;
+    SCREEN_SCALE = vec2(1.0, 1.0);
+    SCREEN_SCALE_WITH_ZOOM = vec2(1.0, 1.0);
+    SCREEN_POS_OFFSET = vec2(0.15, 0.15);
+    SCREEN_SCALE_2ND_SCREEN = vec2(1.0, 1.0);
+    SCREEN_POS_OFFSET_1ST_SCREEN = vec2(0.15, 0.15);
+    SCREEN_POS_OFFSET_2ND_SCREEN = vec2(0.15, 0.15);
+    VIEWPORT_SCALE = vec2(1.0, 1.0);
+    VIEWPORT_POS = vec2(1.0, 1.0);
+    TUBE_SCALE = vec2(1.0, 1.0);
+    TUBE_DIFFUSE_SCALE = vec2(1.0, 1.0);
+    TUBE_DIFFUSE_ASPECT = 1.0;
+    TUBE_DIFFUSE_SCALE_1ST_SCREEN = vec2(1.0, 1.0);
+    TUBE_DIFFUSE_SCALE_2ND_SCREEN = vec2(1.0, 1.0);
+    FRAME_SCALE = vec2(1.0, 1.0);
+    BEZEL_OUTSIDE_SCALE = vec2(0.5, 0.5);
+    BACKGROUND_SCALE = vec2(0.5, 0.5);
+    LED_SCALE = vec2(0.5, 0.5);
+    DEVICE_SCALE = vec2(0.5, 0.5);
+    DEVICELED_SCALE = vec2(0.5, 0.5);
+    DECAL_SCALE = vec2(0.5, 0.5);
+    CAB_GLASS_SCALE = vec2(0.5, 0.5);
+    TOP_IMAGE_SCALE = vec2(0.5, 0.5);
+    AVERAGE_LUMA = 0.0;
+    USE_VERTICAL_SCANLINES = 0.0;
+    SAMPLING_SCANLINE_DIR_MULT = 0.0;
+    SAMPLING_OPPOSITE_DIR_MULT = 0.0;
+    CORE_SIZE = vec2(1.0, 1.0);
+    ROTATED_CORE_ORIGINAL_SIZE = vec2(1.0, 1.0);
+    ROTATED_CORE_PREPPED_SIZE = vec2(1.0, 1.0);
+    ROTATED_DEREZED_SIZE = vec2(1.0, 1.0);
+    CROPPED_UNROTATED_SIZE = vec2(1.0, 1.0);
+    CROPPED_UNROTATED_SIZE_WITH_RES_MULT = vec2(1.0, 1.0);
+    CROPPED_ROTATED_SIZE = vec2(1.0, 1.0);
+    CROPPED_ROTATED_SIZE_WITH_RES_MULT = vec2(1.0, 1.0);
+    CROPPED_ROTATED_SIZE_WITH_RES_MULT_FEEDBACK = vec2(1.0, 1.0);
+    SAMPLE_AREA_START_PIXEL_COORD = vec2(1.0, 1.0);
+    SCREEN_SIZE = vec2(1.0, 1.0);
+    VIEWPORT_UNSCALED_COORD = vec2(0.5, 0.5);
+    SCREEN_COORD = vec2(0.5, 0.5);
+    TUBE_COORD = vec2(0.5, 0.5);
+    TUBE_DIFFUSE_COORD = vec2(0.5, 0.5);
+    TUBE_DIFFUSE_COORD_MIXED_POS = vec2(0.5, 0.5);
+    BEZEL_OUTSIDE_COORD = vec2(0.5, 0.5);
+    BACKGROUND_COORD = vec2(0.5, 0.5);
+    DEVICE_COORD = vec2(0.5, 0.5);
+    DEVICELED_COORD = vec2(0.5, 0.5);
+    LED_COORD = vec2(0.5, 0.5);
+    DECAL_COORD = vec2(0.5, 0.5);
+    CAB_GLASS_COORD = vec2(0.5, 0.5);
+    TOP_IMAGE_COORD = vec2(0.5, 0.5);
+    SCREEN_CURVED_COORD = vec2(0.5, 0.5);
+    TUBE_CURVED_COORD = vec2(0.5, 0.5);
+    TUBE_DIFFUSE_CURVED_COORD = vec2(0.5, 0.5);
+    BEZEL_OUTSIDE_CURVED_COORD = vec2(0.5, 0.5);
+    FRAME_OUTSIDE_CURVED_COORD = vec2(0.5, 0.5);
+    BACKGROUND_CURVED_COORD = vec2(0.5, 0.5);
+    LED_CURVED_COORD = vec2(0.5, 0.5);
+    DEVICE_CURVED_COORD = vec2(0.5, 0.5);
+    DEVICELED_CURVED_COORD = vec2(0.5, 0.5);
+    DECAL_CURVED_COORD = vec2(0.5, 0.5);
+    CAB_GLASS_CURVED_COORD = vec2(0.5, 0.5);
+    TOP_IMAGE_CURVED_COORD = vec2(0.5, 0.5);
+    float _e574 = _group_0_binding_0_fs.HSM_RESOLUTION_DEBUG_ON;
+    HSM_RESOLUTION_DEBUG_ON = _e574;
+    float _e576 = _group_0_binding_0_fs.HSM_GLOBAL_GRAPHICS_BRIGHTNESS;
+    HSM_GLOBAL_GRAPHICS_BRIGHTNESS = (_e576 / 100.0);
+    float _e579 = _group_0_binding_0_fs.HSM_STATIC_LAYERS_GAMMA;
+    HSM_STATIC_LAYERS_GAMMA = _e579;
+    float _e581 = _group_0_binding_0_fs.HSM_AMBIENT_LIGHTING_OPACITY;
+    HSM_AMBIENT_LIGHTING_OPACITY = (_e581 / 100.0);
+    float _e584 = _group_0_binding_0_fs.HSM_AMBIENT1_OPACITY;
+    float _e587 = _group_0_binding_0_fs.HSM_AMBIENT_LIGHTING_OPACITY;
+    HSM_AMBIENT1_OPACITY = (((_e584 / 100.0) * _e587) / 100.0);
+    float _e591 = _group_0_binding_0_fs.HSM_AMBIENT2_OPACITY;
+    float _e594 = _group_0_binding_0_fs.HSM_AMBIENT_LIGHTING_OPACITY;
+    HSM_AMBIENT2_OPACITY = (((_e591 / 100.0) * _e594) / 100.0);
+    float _e598 = _group_0_binding_0_fs.HSM_AMBIENT_LIGHTING_SWAP_IMAGE_MODE;
+    HSM_AMBIENT_LIGHTING_SWAP_IMAGE_MODE = _e598;
+    float _e600 = _group_0_binding_0_fs.HSM_SINDEN_BORDER_ON;
+    HSM_SINDEN_BORDER_ON = _e600;
+    float _e602 = _group_0_binding_0_fs.HSM_SINDEN_BORDER_BRIGHTNESS;
+    HSM_SINDEN_BORDER_BRIGHTNESS = (_e602 / 100.0);
+    float _e605 = _group_0_binding_0_fs.HSM_SINDEN_BORDER_THICKNESS;
+    HSM_SINDEN_BORDER_THICKNESS = (_e605 / 100.0);
+    float _e608 = _group_0_binding_0_fs.HSM_SINDEN_BORDER_EMPTY_TUBE_COMPENSATION;
+    HSM_SINDEN_BORDER_EMPTY_TUBE_COMPENSATION = _e608;
+    float _e610 = _group_0_binding_0_fs.HSM_VIEWPORT_ZOOM;
+    HSM_VIEWPORT_ZOOM = (_e610 / 100.0);
+    float _e613 = _group_0_binding_0_fs.HSM_VIEWPORT_ZOOM_MASK;
+    HSM_VIEWPORT_ZOOM_MASK = _e613;
+    float _e615 = _group_0_binding_0_fs.HSM_VIEWPORT_POSITION_X;
+    HSM_VIEWPORT_POSITION_X = ((-1.0 * _e615) / 1000.0);
+    float _e619 = _group_0_binding_0_fs.HSM_VIEWPORT_POSITION_Y;
+    HSM_VIEWPORT_POSITION_Y = ((-1.0 * _e619) / 1000.0);
+    float _e623 = _group_0_binding_0_fs.HSM_FLIP_VIEWPORT_VERTICAL;
+    HSM_FLIP_VIEWPORT_VERTICAL = -(((_e623 * 2.0) - 1.0));
+    float _e628 = _group_0_binding_0_fs.HSM_FLIP_VIEWPORT_HORIZONTAL;
+    HSM_FLIP_VIEWPORT_HORIZONTAL = -(((_e628 * 2.0) - 1.0));
+    float _e633 = _group_0_binding_0_fs.HSM_FLIP_CORE_VERTICAL;
+    HSM_FLIP_CORE_VERTICAL = -(((_e633 * 2.0) - 1.0));
+    float _e638 = _group_0_binding_0_fs.HSM_FLIP_CORE_HORIZONTAL;
+    HSM_FLIP_CORE_HORIZONTAL = -(((_e638 * 2.0) - 1.0));
+    float _e643 = _group_0_binding_0_fs.HSM_ROTATE_CORE_IMAGE;
+    HSM_ROTATE_CORE_IMAGE = _e643;
+    float _e645 = _group_0_binding_0_fs.HSM_ASPECT_RATIO_ORIENTATION;
+    HSM_ASPECT_RATIO_ORIENTATION = _e645;
+    float _e647 = _group_0_binding_0_fs.HSM_ASPECT_RATIO_MODE;
+    HSM_ASPECT_RATIO_MODE = _e647;
+    float _e649 = _group_0_binding_0_fs.HSM_ASPECT_RATIO_EXPLICIT;
+    HSM_ASPECT_RATIO_EXPLICIT = _e649;
+    float _e651 = _group_0_binding_0_fs.HSM_VERTICAL_PRESET;
+    HSM_VERTICAL_PRESET = _e651;
+    float _e653 = _group_0_binding_0_fs.HSM_INT_SCALE_MAX_HEIGHT;
+    HSM_INT_SCALE_MAX_HEIGHT = (_e653 / 100.0);
+    float _e656 = _group_0_binding_0_fs.HSM_NON_INTEGER_SCALE;
+    HSM_NON_INTEGER_SCALE = (_e656 / 100.0);
+    float _e659 = _group_0_binding_0_fs.HSM_USE_PHYSICAL_SIZE_FOR_NON_INTEGER;
+    HSM_USE_PHYSICAL_SIZE_FOR_NON_INTEGER = _e659;
+    float _e661 = _group_0_binding_0_fs.HSM_PHYSICAL_MONITOR_ASPECT_RATIO;
+    HSM_PHYSICAL_MONITOR_ASPECT_RATIO = _e661;
+    float _e663 = _group_0_binding_0_fs.HSM_PHYSICAL_MONITOR_DIAGONAL_SIZE;
+    HSM_PHYSICAL_MONITOR_DIAGONAL_SIZE = _e663;
+    float _e665 = _group_0_binding_0_fs.HSM_PHYSICAL_SIM_TUBE_DIAGONAL_SIZE;
+    HSM_PHYSICAL_SIM_TUBE_DIAGONAL_SIZE = _e665;
+    float _e667 = _group_0_binding_0_fs.HSM_USE_IMAGE_FOR_PLACEMENT;
+    HSM_USE_IMAGE_FOR_PLACEMENT = _e667;
+    float _e669 = _group_0_binding_0_fs.HSM_PLACEMENT_IMAGE_USE_HORIZONTAL;
+    HSM_PLACEMENT_IMAGE_USE_HORIZONTAL = _e669;
+    float _e671 = _group_0_binding_0_fs.HSM_PLACEMENT_IMAGE_MODE;
+    HSM_PLACEMENT_IMAGE_MODE = _e671;
+    float _e673 = _group_0_binding_0_fs.HSM_NON_INTEGER_SCALE_OFFSET;
+    HSM_NON_INTEGER_SCALE_OFFSET = (_e673 / 100.0);
+    float _e676 = _group_0_binding_0_fs.HSM_USE_SNAP_TO_CLOSEST_INT_SCALE;
+    HSM_USE_SNAP_TO_CLOSEST_INT_SCALE = _e676;
+    float _e677 = HSM_USE_SNAP_TO_CLOSEST_INT_SCALE;
+    if ((_e677 > 0.5)) {
+        float _e680 = _group_0_binding_0_fs.HSM_SNAP_TO_CLOSEST_INT_SCALE_TOLERANCE;
+        local_6 = (_e680 / 100.0);
+    } else {
+        local_6 = 0.0;
+    }
+    float _e682 = local_6;
+    HSM_SNAP_TO_CLOSEST_INT_SCALE_TOLERANCE = _e682;
+    float _e684 = _group_0_binding_0_fs.HSM_SCREEN_POSITION_X;
+    HSM_SCREEN_POSITION_X = (_e684 / 1000.0);
+    float _e687 = _group_0_binding_0_fs.HSM_SCREEN_POSITION_Y;
+    HSM_SCREEN_POSITION_Y = ((-1.0 * _e687) / 1000.0);
+    float _e691 = _group_0_binding_0_fs.HSM_CROP_MODE;
+    HSM_CROP_MODE = _e691;
+    float _e693 = _group_0_binding_0_fs.HSM_CROP_PERCENT_ZOOM;
+    HSM_CROP_PERCENT_ZOOM = (_e693 / 100.0);
+    float _e696 = _group_0_binding_0_fs.HSM_CROP_PERCENT_TOP;
+    HSM_CROP_PERCENT_TOP = (_e696 / 100.0);
+    float _e699 = _group_0_binding_0_fs.HSM_CROP_PERCENT_BOTTOM;
+    HSM_CROP_PERCENT_BOTTOM = (_e699 / 100.0);
+    float _e702 = _group_0_binding_0_fs.HSM_CROP_PERCENT_LEFT;
+    HSM_CROP_PERCENT_LEFT = (_e702 / 100.0);
+    float _e705 = _group_0_binding_0_fs.HSM_CROP_PERCENT_RIGHT;
+    HSM_CROP_PERCENT_RIGHT = (_e705 / 100.0);
+    float _e708 = _group_0_binding_0_fs.HSM_CROP_BLACK_THRESHOLD;
+    HSM_CROP_BLACK_THRESHOLD = (_e708 / 100.0);
+    float _e711 = _group_0_binding_0_fs.HSM_CORE_RES_SAMPLING_MULT_SCANLINE_DIR;
+    HSM_CORE_RES_SAMPLING_MULT_SCANLINE_DIR = (_e711 / 100.0);
+    float _e714 = _group_0_binding_0_fs.HSM_DOWNSAMPLE_BLUR_SCANLINE_DIR;
+    HSM_DOWNSAMPLE_BLUR_SCANLINE_DIR = (_e714 / 100.0);
+    float _e717 = _group_0_binding_0_fs.HSM_CORE_RES_SAMPLING_MULT_OPPOSITE_DIR;
+    HSM_CORE_RES_SAMPLING_MULT_OPPOSITE_DIR = (_e717 / 100.0);
+    float _e720 = _group_0_binding_0_fs.HSM_DOWNSAMPLE_BLUR_OPPOSITE_DIR;
+    HSM_DOWNSAMPLE_BLUR_OPPOSITE_DIR = (_e720 / 100.0);
+    float _e723 = _group_0_binding_0_fs.HSM_SCANLINE_DIRECTION;
+    HSM_SCANLINE_DIRECTION = _e723;
+    HSM_USE_GEOM = 0.0;
+    float _e725 = _group_0_binding_0_fs.HSM_CURVATURE_MODE;
+    HSM_CURVATURE_MODE = _e725;
+    float _e727 = _group_0_binding_0_fs.HSM_CURVATURE_3D_RADIUS;
+    HSM_CURVATURE_3D_RADIUS = (_e727 / 100.0);
+    float _e730 = _group_0_binding_0_fs.HSM_CURVATURE_3D_VIEW_DIST;
+    HSM_CURVATURE_3D_VIEW_DIST = (_e730 / 100.0);
+    float _e733 = _group_0_binding_0_fs.HSM_CURVATURE_3D_TILT_ANGLE_X;
+    HSM_CURVATURE_3D_TILT_ANGLE_X = (_e733 / 100.0);
+    float _e736 = _group_0_binding_0_fs.HSM_CURVATURE_3D_TILT_ANGLE_Y;
+    HSM_CURVATURE_3D_TILT_ANGLE_Y = (_e736 / 100.0);
+    float _e739 = _group_0_binding_0_fs.HSM_CRT_CURVATURE_SCALE;
+    HSM_CRT_CURVATURE_SCALE = (_e739 / 100.0);
+    float _e742 = _group_0_binding_0_fs.HSM_CACHE_GRAPHICS_ON;
+    HSM_CACHE_GRAPHICS_ON = _e742;
+    float _e744 = _group_0_binding_0_fs.HSM_CACHE_UPDATE_INDICATOR_MODE;
+    HSM_CACHE_UPDATE_INDICATOR_MODE = _e744;
+    float _e746 = _group_0_binding_0_fs.HSM_AB_COMPARE_SHOW_MODE;
+    HSM_AB_COMPARE_SHOW_MODE = _e746;
+    float _e748 = _group_0_binding_0_fs.HSM_AB_COMPARE_AREA;
+    HSM_AB_COMPARE_AREA = _e748;
+    float _e750 = _group_0_binding_0_fs.HSM_AB_COMPARE_SPLIT_POSITION;
+    HSM_AB_COMPARE_SPLIT_POSITION = (_e750 / 100.0);
+    float _e753 = _group_0_binding_0_fs.HSM_AB_COMPARE_FREEZE_CRT_TUBE;
+    HSM_AB_COMPARE_FREEZE_CRT_TUBE = _e753;
+    float _e755 = _group_0_binding_0_fs.HSM_AB_COMPARE_FREEZE_GRAPHICS;
+    HSM_AB_COMPARE_FREEZE_GRAPHICS = _e755;
+    float _e757 = _group_0_binding_0_fs.HSM_SHOW_PASS_INDEX;
+    HSM_SHOW_PASS_INDEX = _e757;
+    float _e759 = _group_0_binding_0_fs.HSM_SHOW_PASS_APPLY_SCREEN_COORD;
+    HSM_SHOW_PASS_APPLY_SCREEN_COORD = _e759;
+    float _e761 = _group_0_binding_0_fs.HSM_SHOW_PASS_ALPHA;
+    HSM_SHOW_PASS_ALPHA = _e761;
+    float _e763 = _group_0_binding_0_fs.HSM_SCREEN_VIGNETTE_DUALSCREEN_VIS_MODE;
+    HSM_SCREEN_VIGNETTE_DUALSCREEN_VIS_MODE = _e763;
+    float _e765 = _group_0_binding_0_fs.HSM_MONOCHROME_DUALSCREEN_VIS_MODE;
+    HSM_MONOCHROME_DUALSCREEN_VIS_MODE = _e765;
+    float _e767 = _group_0_binding_0_fs.HSM_TUBE_DIFFUSE_MODE;
+    HSM_TUBE_DIFFUSE_MODE = _e767;
+    float _e769 = _group_0_binding_0_fs.HSM_TUBE_DIFFUSE_IMAGE_AMOUNT;
+    HSM_TUBE_DIFFUSE_IMAGE_AMOUNT = (_e769 / 100.0);
+    float _e772 = _group_0_binding_0_fs.HSM_TUBE_DIFFUSE_IMAGE_DUALSCREEN_VIS_MODE;
+    HSM_TUBE_DIFFUSE_IMAGE_DUALSCREEN_VIS_MODE = _e772;
+    float _e774 = _group_0_binding_0_fs.HSM_TUBE_DIFFUSE_IMAGE_COLORIZE_ON;
+    HSM_TUBE_DIFFUSE_IMAGE_COLORIZE_ON = _e774;
+    float _e776 = _group_0_binding_0_fs.HSM_TUBE_DIFFUSE_IMAGE_HUE;
+    HSM_TUBE_DIFFUSE_IMAGE_HUE = (_e776 / 360.0);
+    float _e779 = _group_0_binding_0_fs.HSM_TUBE_DIFFUSE_IMAGE_SATURATION;
+    HSM_TUBE_DIFFUSE_IMAGE_SATURATION = (_e779 / 100.0);
+    float _e782 = _group_0_binding_0_fs.HSM_TUBE_DIFFUSE_IMAGE_BRIGHTNESS;
+    HSM_TUBE_DIFFUSE_IMAGE_BRIGHTNESS = (_e782 / 100.0);
+    float _e785 = _group_0_binding_0_fs.HSM_TUBE_DIFFUSE_IMAGE_GAMMA;
+    HSM_TUBE_DIFFUSE_IMAGE_GAMMA = _e785;
+    float _e787 = _group_0_binding_0_fs.HSM_TUBE_DIFFUSE_IMAGE_AMBIENT_LIGHTING;
+    HSM_TUBE_DIFFUSE_IMAGE_AMBIENT_LIGHTING = (_e787 / 100.0);
+    float _e790 = _group_0_binding_0_fs.HSM_TUBE_DIFFUSE_IMAGE_AMBIENT2_LIGHTING;
+    HSM_TUBE_DIFFUSE_IMAGE_AMBIENT2_LIGHTING = (_e790 / 100.0);
+    float _e793 = _group_0_binding_0_fs.HSM_TUBE_DIFFUSE_IMAGE_SCALE;
+    HSM_TUBE_DIFFUSE_IMAGE_SCALE = (_e793 / 100.0);
+    float _e796 = _group_0_binding_0_fs.HSM_TUBE_DIFFUSE_IMAGE_SCALE_X;
+    HSM_TUBE_DIFFUSE_IMAGE_SCALE_X = (_e796 / 100.0);
+    float _e799 = _group_0_binding_0_fs.HSM_TUBE_DIFFUSE_IMAGE_ROTATION;
+    HSM_TUBE_DIFFUSE_IMAGE_ROTATION = _e799;
+    float _e801 = _group_0_binding_0_fs.HSM_TUBE_SHADOW_IMAGE_ON;
+    HSM_TUBE_SHADOW_IMAGE_ON = _e801;
+    float _e803 = _group_0_binding_0_fs.HSM_TUBE_SHADOW_IMAGE_OPACITY;
+    HSM_TUBE_SHADOW_IMAGE_OPACITY = (_e803 / 100.0);
+    float _e806 = _group_0_binding_0_fs.HSM_TUBE_SHADOW_IMAGE_POS_X;
+    HSM_TUBE_SHADOW_IMAGE_POS_X = (_e806 / 100.0);
+    float _e809 = _group_0_binding_0_fs.HSM_TUBE_SHADOW_IMAGE_POS_Y;
+    HSM_TUBE_SHADOW_IMAGE_POS_Y = (_e809 / 100.0);
+    float _e812 = _group_0_binding_0_fs.HSM_TUBE_SHADOW_IMAGE_SCALE_X;
+    HSM_TUBE_SHADOW_IMAGE_SCALE_X = (_e812 / 100.0);
+    float _e815 = _group_0_binding_0_fs.HSM_TUBE_SHADOW_IMAGE_SCALE_Y;
+    HSM_TUBE_SHADOW_IMAGE_SCALE_Y = (_e815 / 100.0);
+    float _e818 = _group_0_binding_0_fs.HSM_TUBE_SHADOW_CURVATURE_SCALE;
+    HSM_TUBE_SHADOW_CURVATURE_SCALE = (_e818 / 100.0);
+    float _e821 = _group_0_binding_0_fs.HSM_TUBE_STATIC_REFLECTION_IMAGE_ON;
+    HSM_TUBE_STATIC_REFLECTION_IMAGE_ON = _e821;
+    float _e823 = _group_0_binding_0_fs.HSM_TUBE_STATIC_REFLECTION_IMAGE_DUALSCREEN_VIS_MODE;
+    HSM_TUBE_STATIC_REFLECTION_IMAGE_DUALSCREEN_VIS_MODE = _e823;
+    float _e825 = _group_0_binding_0_fs.HSM_TUBE_STATIC_REFLECTION_IMAGE_OPACITY;
+    HSM_TUBE_STATIC_REFLECTION_IMAGE_OPACITY = (_e825 / 100.0);
+    float _e828 = _group_0_binding_0_fs.HSM_TUBE_STATIC_OPACITY_DIFFUSE_MULTIPLY;
+    HSM_TUBE_STATIC_OPACITY_DIFFUSE_MULTIPLY = (_e828 / 100.0);
+    float _e831 = _group_0_binding_0_fs.HSM_TUBE_STATIC_BLACK_LEVEL;
+    HSM_TUBE_STATIC_BLACK_LEVEL = ((_e831 / 1000.0) + 1.0);
+    float _e835 = _group_0_binding_0_fs.HSM_TUBE_STATIC_AMBIENT_LIGHTING;
+    HSM_TUBE_STATIC_AMBIENT_LIGHTING = (_e835 / 100.0);
+    float _e838 = _group_0_binding_0_fs.HSM_TUBE_STATIC_AMBIENT2_LIGHTING;
+    HSM_TUBE_STATIC_AMBIENT2_LIGHTING = (_e838 / 100.0);
+    float _e841 = _group_0_binding_0_fs.HSM_TUBE_STATIC_SCALE;
+    HSM_TUBE_STATIC_SCALE = (_e841 / 100.0);
+    float _e844 = _group_0_binding_0_fs.HSM_TUBE_STATIC_SCALE_X;
+    HSM_TUBE_STATIC_SCALE_X = (_e844 / 100.0);
+    float _e847 = _group_0_binding_0_fs.HSM_TUBE_STATIC_POS_X;
+    HSM_TUBE_STATIC_POS_X = (_e847 / -1000.0);
+    float _e850 = _group_0_binding_0_fs.HSM_TUBE_STATIC_POS_Y;
+    HSM_TUBE_STATIC_POS_Y = (_e850 / 1000.0);
+    float _e853 = _group_0_binding_0_fs.HSM_TUBE_STATIC_SHADOW_OPACITY;
+    HSM_TUBE_STATIC_SHADOW_OPACITY = (_e853 / 100.0);
+    float _e856 = _group_0_binding_0_fs.HSM_TUBE_STATIC_DITHER_SAMPLES;
+    HSM_TUBE_STATIC_DITHER_SAMPLES = _e856;
+    float _e858 = _group_0_binding_0_fs.HSM_TUBE_STATIC_DITHER_DISTANCE;
+    HSM_TUBE_STATIC_DITHER_DISTANCE = _e858;
+    float _e860 = _group_0_binding_0_fs.HSM_TUBE_STATIC_DITHER_AMOUNT;
+    HSM_TUBE_STATIC_DITHER_AMOUNT = _e860;
+    float _e862 = _group_0_binding_0_fs.HSM_TUBE_OPACITY;
+    HSM_TUBE_OPACITY = (_e862 / 100.0);
+    float _e865 = _group_0_binding_0_fs.HSM_TUBE_COLORED_GEL_IMAGE_ON;
+    HSM_TUBE_COLORED_GEL_IMAGE_ON = _e865;
+    float _e867 = _group_0_binding_0_fs.HSM_TUBE_COLORED_GEL_IMAGE_SCALE;
+    HSM_TUBE_COLORED_GEL_IMAGE_SCALE = (_e867 / 100.0);
+    float _e870 = _group_0_binding_0_fs.HSM_TUBE_COLORED_GEL_IMAGE_FLIP_HORIZONTAL;
+    HSM_TUBE_COLORED_GEL_IMAGE_FLIP_HORIZONTAL = -(((_e870 * 2.0) - 1.0));
+    float _e875 = _group_0_binding_0_fs.HSM_TUBE_COLORED_GEL_IMAGE_FLIP_VERTICAL;
+    HSM_TUBE_COLORED_GEL_IMAGE_FLIP_VERTICAL = -(((_e875 * 2.0) - 1.0));
+    float _e880 = _group_0_binding_0_fs.HSM_TUBE_COLORED_GEL_IMAGE_DUALSCREEN_VIS_MODE;
+    HSM_TUBE_COLORED_GEL_IMAGE_DUALSCREEN_VIS_MODE = _e880;
+    float _e882 = _group_0_binding_0_fs.HSM_TUBE_COLORED_GEL_IMAGE_MULTIPLY_AMOUNT;
+    HSM_TUBE_COLORED_GEL_IMAGE_MULTIPLY_AMOUNT = (_e882 / 100.0);
+    float _e885 = _group_0_binding_0_fs.HSM_TUBE_COLORED_GEL_IMAGE_ADDITIVE_AMOUNT;
+    HSM_TUBE_COLORED_GEL_IMAGE_ADDITIVE_AMOUNT = (_e885 / 100.0);
+    float _e888 = _group_0_binding_0_fs.HSM_TUBE_COLORED_GEL_IMAGE_NORMAL_AMOUNT;
+    HSM_TUBE_COLORED_GEL_IMAGE_NORMAL_AMOUNT = (_e888 / 100.0);
+    float _e891 = _group_0_binding_0_fs.HSM_TUBE_COLORED_GEL_IMAGE_TRANSPARENCY_THRESHOLD;
+    HSM_TUBE_COLORED_GEL_IMAGE_TRANSPARENCY_THRESHOLD = (_e891 / 100.0);
+    float _e894 = _group_0_binding_0_fs.HSM_TUBE_COLORED_GEL_IMAGE_NORMAL_BRIGHTNESS;
+    HSM_TUBE_COLORED_GEL_IMAGE_NORMAL_BRIGHTNESS = (_e894 / 100.0);
+    float _e897 = _group_0_binding_0_fs.HSM_TUBE_COLORED_GEL_IMAGE_NORMAL_VIGNETTE;
+    HSM_TUBE_COLORED_GEL_IMAGE_NORMAL_VIGNETTE = (_e897 / 100.0);
+    float _e900 = _group_0_binding_0_fs.HSM_TUBE_COLORED_GEL_IMAGE_FAKE_SCANLINE_AMOUNT;
+    HSM_TUBE_COLORED_GEL_IMAGE_FAKE_SCANLINE_AMOUNT = (_e900 / 100.0);
+    float _e903 = _group_0_binding_0_fs.HSM_TUBE_COLORED_GEL_IMAGE_AMBIENT_LIGHTING;
+    HSM_TUBE_COLORED_GEL_IMAGE_AMBIENT_LIGHTING = (_e903 / 100.0);
+    float _e906 = _group_0_binding_0_fs.HSM_TUBE_COLORED_GEL_IMAGE_AMBIENT2_LIGHTING;
+    HSM_TUBE_COLORED_GEL_IMAGE_AMBIENT2_LIGHTING = (_e906 / 100.0);
+    HSM_SHOW_CRT_ON_TOP_OF_COLORED_GEL = 0.0;
+    float _e909 = _group_0_binding_0_fs.HSM_DUALSCREEN_MODE;
+    HSM_DUALSCREEN_MODE = _e909;
+    float _e911 = _group_0_binding_0_fs.HSM_DUALSCREEN_CORE_IMAGE_SPLIT_MODE;
+    HSM_DUALSCREEN_CORE_IMAGE_SPLIT_MODE = _e911;
+    float _e913 = _group_0_binding_0_fs.HSM_DUALSCREEN_CORE_IMAGE_SWAP_SCREENS;
+    HSM_DUALSCREEN_CORE_IMAGE_SWAP_SCREENS = _e913;
+    float _e915 = _group_0_binding_0_fs.HSM_DUALSCREEN_CORE_IMAGE_SPLIT_OFFSET;
+    HSM_DUALSCREEN_CORE_IMAGE_SPLIT_OFFSET = (_e915 / 1000.0);
+    float _e918 = _group_0_binding_0_fs.HSM_DUALSCREEN_VIEWPORT_SPLIT_LOCATION;
+    HSM_DUALSCREEN_VIEWPORT_SPLIT_LOCATION = (_e918 / 1000.0);
+    float _e921 = _group_0_binding_0_fs.HSM_DUALSCREEN_SHIFT_POSITION_WITH_SCALE;
+    HSM_DUALSCREEN_SHIFT_POSITION_WITH_SCALE = _e921;
+    float _e923 = _group_0_binding_0_fs.HSM_DUALSCREEN_POSITION_OFFSET_BETWEEN_SCREENS;
+    HSM_DUALSCREEN_POSITION_OFFSET_BETWEEN_SCREENS = (_e923 / 1000.0);
+    float _e926 = _group_0_binding_0_fs.HSM_2ND_SCREEN_ASPECT_RATIO_MODE;
+    HSM_2ND_SCREEN_ASPECT_RATIO_MODE = _e926;
+    float _e928 = _group_0_binding_0_fs.HSM_2ND_SCREEN_INDEPENDENT_SCALE;
+    HSM_2ND_SCREEN_INDEPENDENT_SCALE = _e928;
+    float _e930 = _group_0_binding_0_fs.HSM_2ND_SCREEN_SCALE_OFFSET;
+    HSM_2ND_SCREEN_SCALE_OFFSET = (_e930 / 100.0);
+    float _e933 = _group_0_binding_0_fs.HSM_2ND_SCREEN_POS_X;
+    HSM_2ND_SCREEN_POS_X = (_e933 / 1000.0);
+    float _e936 = _group_0_binding_0_fs.HSM_2ND_SCREEN_POS_Y;
+    HSM_2ND_SCREEN_POS_Y = (_e936 / 1000.0);
+    float _e939 = _group_0_binding_0_fs.HSM_2ND_SCREEN_CROP_PERCENT_ZOOM;
+    HSM_2ND_SCREEN_CROP_PERCENT_ZOOM = (_e939 / 100.0);
+    float _e942 = _group_0_binding_0_fs.HSM_2ND_SCREEN_CROP_PERCENT_TOP;
+    HSM_2ND_SCREEN_CROP_PERCENT_TOP = (_e942 / 100.0);
+    float _e945 = _group_0_binding_0_fs.HSM_2ND_SCREEN_CROP_PERCENT_BOTTOM;
+    HSM_2ND_SCREEN_CROP_PERCENT_BOTTOM = (_e945 / 100.0);
+    float _e948 = _group_0_binding_0_fs.HSM_2ND_SCREEN_CROP_PERCENT_LEFT;
+    HSM_2ND_SCREEN_CROP_PERCENT_LEFT = (_e948 / 100.0);
+    float _e951 = _group_0_binding_0_fs.HSM_2ND_SCREEN_CROP_PERCENT_RIGHT;
+    HSM_2ND_SCREEN_CROP_PERCENT_RIGHT = (_e951 / 100.0);
+    float _e954 = _group_0_binding_0_fs.HSM_SCREEN_REFLECTION_SCALE;
+    HSM_SCREEN_REFLECTION_SCALE = (_e954 / 100.0);
+    float _e957 = _group_0_binding_0_fs.HSM_SCREEN_REFLECTION_POS_X;
+    HSM_SCREEN_REFLECTION_POS_X = (_e957 / 600.0);
+    float _e960 = _group_0_binding_0_fs.HSM_SCREEN_REFLECTION_POS_Y;
+    HSM_SCREEN_REFLECTION_POS_Y = (_e960 / 600.0);
+    float _e963 = _group_0_binding_0_fs.HSM_AMBIENT1_HUE;
+    HSM_AMBIENT1_HUE = (_e963 / 360.0);
+    float _e966 = _group_0_binding_0_fs.HSM_AMBIENT1_SATURATION;
+    HSM_AMBIENT1_SATURATION = (_e966 / 100.0);
+    float _e969 = _group_0_binding_0_fs.HSM_AMBIENT1_VALUE;
+    HSM_AMBIENT1_VALUE = (_e969 / 100.0);
+    float _e972 = _group_0_binding_0_fs.HSM_AMBIENT1_CONTRAST;
+    HSM_AMBIENT1_CONTRAST = (_e972 / 100.0);
+    float _e975 = _group_0_binding_0_fs.HSM_AMBIENT1_SCALE_KEEP_ASPECT;
+    HSM_AMBIENT1_SCALE_KEEP_ASPECT = _e975;
+    float _e977 = _group_0_binding_0_fs.HSM_AMBIENT1_SCALE_INHERIT_MODE;
+    HSM_AMBIENT1_SCALE_INHERIT_MODE = _e977;
+    float _e979 = _group_0_binding_0_fs.HSM_AMBIENT1_SCALE;
+    HSM_AMBIENT1_SCALE = (_e979 / 100.0);
+    float _e982 = _group_0_binding_0_fs.HSM_AMBIENT1_SCALE_X;
+    HSM_AMBIENT1_SCALE_X = (_e982 / 100.0);
+    float _e985 = _group_0_binding_0_fs.HSM_AMBIENT1_ROTATE;
+    HSM_AMBIENT1_ROTATE = _e985;
+    float _e987 = _group_0_binding_0_fs.HSM_AMBIENT1_MIRROR_HORZ;
+    HSM_AMBIENT1_MIRROR_HORZ = _e987;
+    float _e989 = _group_0_binding_0_fs.HSM_AMBIENT1_POS_INHERIT_MODE;
+    HSM_AMBIENT1_POS_INHERIT_MODE = _e989;
+    float _e991 = _group_0_binding_0_fs.HSM_AMBIENT1_POSITION_X;
+    HSM_AMBIENT1_POSITION_X = (_e991 / -1000.0);
+    float _e994 = _group_0_binding_0_fs.HSM_AMBIENT1_POSITION_Y;
+    HSM_AMBIENT1_POSITION_Y = ((-1.0 * _e994) / -1000.0);
+    HSM_AMBIENT1_DITHERING_SAMPLES = 0.0;
+    float _e998 = _group_0_binding_0_fs.HSM_AMBIENT2_HUE;
+    HSM_AMBIENT2_HUE = (_e998 / 360.0);
+    float _e1001 = _group_0_binding_0_fs.HSM_AMBIENT2_SATURATION;
+    HSM_AMBIENT2_SATURATION = (_e1001 / 100.0);
+    float _e1004 = _group_0_binding_0_fs.HSM_AMBIENT2_VALUE;
+    HSM_AMBIENT2_VALUE = (_e1004 / 100.0);
+    float _e1007 = _group_0_binding_0_fs.HSM_AMBIENT2_CONTRAST;
+    HSM_AMBIENT2_CONTRAST = (_e1007 / 100.0);
+    float _e1010 = _group_0_binding_0_fs.HSM_AMBIENT2_SCALE_KEEP_ASPECT;
+    HSM_AMBIENT2_SCALE_KEEP_ASPECT = _e1010;
+    float _e1012 = _group_0_binding_0_fs.HSM_AMBIENT2_SCALE_INHERIT_MODE;
+    HSM_AMBIENT2_SCALE_INHERIT_MODE = _e1012;
+    float _e1014 = _group_0_binding_0_fs.HSM_AMBIENT2_SCALE;
+    HSM_AMBIENT2_SCALE = (_e1014 / 100.0);
+    float _e1017 = _group_0_binding_0_fs.HSM_AMBIENT2_SCALE_X;
+    HSM_AMBIENT2_SCALE_X = (_e1017 / 100.0);
+    float _e1020 = _group_0_binding_0_fs.HSM_AMBIENT2_ROTATE;
+    HSM_AMBIENT2_ROTATE = _e1020;
+    float _e1022 = _group_0_binding_0_fs.HSM_AMBIENT2_MIRROR_HORZ;
+    HSM_AMBIENT2_MIRROR_HORZ = _e1022;
+    float _e1024 = _group_0_binding_0_fs.HSM_AMBIENT2_POS_INHERIT_MODE;
+    HSM_AMBIENT2_POS_INHERIT_MODE = _e1024;
+    float _e1026 = _group_0_binding_0_fs.HSM_AMBIENT2_POSITION_X;
+    HSM_AMBIENT2_POSITION_X = (_e1026 / -1000.0);
+    float _e1029 = _group_0_binding_0_fs.HSM_AMBIENT2_POSITION_Y;
+    HSM_AMBIENT2_POSITION_Y = ((-1.0 * _e1029) / -1000.0);
+    float _e1033 = _group_0_binding_0_fs.HSM_BZL_OPACITY;
+    HSM_BZL_OPACITY = (_e1033 / 100.0);
+    float _e1036 = _group_0_binding_0_fs.HSM_BZL_BLEND_MODE;
+    HSM_BZL_BLEND_MODE = _e1036;
+    float _e1038 = _group_0_binding_0_fs.HSM_BZL_WIDTH;
+    HSM_BZL_WIDTH = (_e1038 * 0.0008624);
+    float _e1041 = _group_0_binding_0_fs.HSM_BZL_HEIGHT;
+    HSM_BZL_HEIGHT = (_e1041 * 0.0008732);
+    float _e1044 = _group_0_binding_0_fs.HSM_BZL_INNER_CORNER_RADIUS_SCALE;
+    HSM_BZL_INNER_CORNER_RADIUS_SCALE = (_e1044 / 100.0);
+    float _e1047 = _group_0_binding_0_fs.HSM_CRT_SCREEN_BLEND_MODE;
+    HSM_CRT_SCREEN_BLEND_MODE = _e1047;
+    float _e1049 = _group_0_binding_0_fs.HSM_POTATO_SHOW_BG_OVER_SCREEN;
+    HSM_POTATO_SHOW_BG_OVER_SCREEN = _e1049;
+    float _e1051 = _group_0_binding_0_fs.HSM_BG_BLEND_MODE;
+    HSM_BG_BLEND_MODE = _e1051;
+    float _e1053 = _group_0_binding_0_fs.HSM_POTATO_COLORIZE_CRT_WITH_BG;
+    HSM_POTATO_COLORIZE_CRT_WITH_BG = (_e1053 / 100.0);
+    float _e1056 = _group_0_binding_0_fs.HSM_POTATO_COLORIZE_BRIGHTNESS;
+    HSM_POTATO_COLORIZE_BRIGHTNESS = (_e1056 / 100.0);
+    float _e1059 = _group_0_binding_0_fs.HSM_BG_OPACITY;
+    HSM_BG_OPACITY = (_e1059 / 100.0);
+    float _e1062 = _group_0_binding_0_fs.HSM_BG_BRIGHTNESS;
+    HSM_BG_BRIGHTNESS = (_e1062 / 100.0);
+    SOURCE_MATTE_PREMULTIPLIED = 0.0;
+    SOURCE_MATTE_WHITE = 1.0;
+    SOURCE_MATTE_NONE = 2.0;
+    BLEND_MODE_OFF = 0.0;
+    BLEND_MODE_NORMAL = 1.0;
+    BLEND_MODE_ADD = 2.0;
+    BLEND_MODE_MULTIPLY = 3.0;
+    CURVATURE_MODE_OFF = 0.0;
+    CURVATURE_MODE_2D = 1.0;
+    CURVATURE_MODE_2D_CYLINDER = 2.0;
+    CURVATURE_MODE_3D_1_ = 3.0;
+    CURVATURE_MODE_3D_2_ = 4.0;
+    CURVATURE_MODE_3D_CYLINDER = 5.0;
+    vec2 _e1064 = vTexCoord_2;
+    param_139 = _e1064;
+    vec2 _e1065 = HSM_GetViewportCoordWithZoomAndPan_u0028_vf2_u003b(param_139);
+    viewportCoordTransformed = _e1065;
+    vec2 _e1066 = vTexCoord_2;
+    param_140 = _e1066;
+    vec4 _e1067 = HSM_UpdateGlobalScreenValuesFromCache_u0028_s21_u003b_vf2_u003b(_group_0_binding_2_fs, param_140);
+    vec2 _e1068 = SCREEN_COORD;
+    param_141 = _e1068;
+    bool _e1069 = HHLP_IsOutsideCoordSpace_u0028_vf2_u003b(param_141);
+    if (_e1069) {
+        vec4 _e1070 = texture(_group_0_binding_11_fs, vec2(vec2(0.0, 0.0)));
+        feedback_color_test = _e1070;
+        float _e1071 = HSM_CACHE_GRAPHICS_ON;
+        bool _e1072 = (_e1071 > 0.5);
+        phi_2851_ = _e1072;
+        if (_e1072) {
+            float _e1074 = feedback_color_test[3u];
+            phi_2851_ = (_e1074 < 0.0);
+        }
+        bool _e1077 = phi_2851_;
+        bool _e1078 = CACHE_INFO_CHANGED;
+        if ((_e1077 && !(_e1078))) {
+            vec2 _e1081 = UNFLIPPED_VIEWPORT_COORD_1;
+            vec4 _e1082 = texture(_group_0_binding_11_fs, vec2(_e1081));
+            FragColor = _e1082;
+            return;
+        }
+    }
+    vec2 _e1083 = UNFLIPPED_VIEWPORT_COORD_1;
+    vec4 _e1084 = texture(_group_0_binding_1_fs, vec2(_e1083));
+    FragColor = _e1084;
+    vec2 _e1085 = SCREEN_COORD;
+    param_142 = _e1085;
+    float _e1086 = HSM_CRT_CURVATURE_SCALE;
+    param_143 = _e1086;
+    float _e1087 = SCREEN_ASPECT;
+    param_144 = _e1087;
+    vec2 _e1088 = HSM_GetCurvedCoord_u0028_vf2_u003b_f1_u003b_f1_u003b(param_142, param_143, param_144);
+    screen_curved_coord_1 = _e1088;
+    vec4 _e1089 = FragColor;
+    param_145 = _e1089;
+    vec2 _e1090 = vTexCoord_2;
+    param_146 = _e1090;
+    vec2 _e1091 = viewportCoordTransformed;
+    param_147 = _e1091;
+    vec2 _e1092 = screen_curved_coord_1;
+    param_148 = _e1092;
+    vec4 _e1093 = HSM_GetPostCrtPreppedColorPotato_u0028_vf4_u003b_vf2_u003b_vf2_u003b_vf2_u003b_s21_u003b_s21_u003b(param_145, param_146, param_147, param_148, _group_0_binding_7_fs, _group_0_binding_8_fs);
+    FragColor = _e1093;
+    vec4 _e1094 = FragColor;
+    param_149 = _e1094;
+    param_150 = 2.2;
+    vec4 _e1095 = HSM_Delinearize_u0028_vf4_u003b_f1_u003b(param_149, param_150);
+    FragColor = _e1095;
+    return;
+}
+
+void main() {
+    vec2 vTexCoord = _vs2fs_location0;
+    vec2 UNFLIPPED_VIEWPORT_COORD = _vs2fs_location7;
+    vTexCoord_2 = vTexCoord;
+    UNFLIPPED_VIEWPORT_COORD_1 = UNFLIPPED_VIEWPORT_COORD;
+    main_1();
+    vec4 _e5 = FragColor;
+    _fs2p_location0 = _e5;
+    return;
+}
+
+// Baked by tools/potato-bake (lot POTATO-GL): do not edit.

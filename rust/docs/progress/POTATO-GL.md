@@ -63,3 +63,9 @@ naga gives each uniform block and each combined sampler, with the binding it sta
 ## Progress
 
 - 2026-12-19: worktree G:\3DSen\wt-potato (feat/potato-gl from dev de52505b). Plan written.
+- 2026-12-19: step 1 done. `tools/potato-bake` (own workspace, `cargo build --offline --release`,
+  target dir G:\3DSen\tgt-potato-bake) bakes all 14 passes: `crates/zax-platform/potato/`
+  (pass<N>.vert/.frag GLSL ES 3.00, chain.json 1 MB, the four LUTs; the frame's images left out).
+  Command: `potato-bake <slang-shaders>/bezel/Mega_Bezel/Presets/Base_CRT_Presets/Root_Presets/MBZ__5__POTATO__GDV.slangp crates/zax-platform/potato`.
+  Every pass's UBO is the whole Mega Bezel parameter set (hundreds of floats).
+- Next: step 2, the runner in zax-platform (`gl_potato.rs`): programs, framebuffers, semantics.
