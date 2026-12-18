@@ -37,7 +37,7 @@ impl ZaxUi {
             .begin();
         let mut changed = false;
         if window.is_some() {
-            if !hacks.is_capable() {
+            if !hacks.is_capable() && !hacks.is_host_hack() {
                 match hacks.other_rom_message() {
                     Some(message) => {
                         let _red = ui.push_style_color(StyleColor::Text, [1.0, 0.45, 0.35, 1.0]);

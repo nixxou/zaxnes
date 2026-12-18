@@ -96,6 +96,9 @@ pub struct HacksModel {
     own: GameOptions,
     /// The options of the patch, each with whether it is on.
     patch_options: Vec<(HackOption, bool)>,
+    /// Whether `patch` is a hack of the host (lot FD-SMOOTH, `builtin_patches::host_hack_for`):
+    /// the ROM untouched, no widescreen, its options aids of the core alone.
+    host_hack: bool,
     /// The rows shown.
     view: HacksView,
 }
@@ -113,12 +116,21 @@ impl HacksModel {
     ) -> Self {
         let name = RomEntry::new(rom.clone()).name;
         let patch = crc.and_then(builtin_patches::for_data_crc);
+        // Lot FD-SMOOTH: without a patch of the catalogue, a hack of the host made for the ROM.
+        let host = patch
+            .is_none()
+            .then(|| crc.and_then(builtin_patches::host_hack_for))
+            .flatten();
+        let patch = patch.or(host);
         let mut global = settings.clone();
         global.clear_session_layer();
         global.clear_game_values();
         global.drain_changes().for_each(drop);
-        let capable = crc.is_some_and(builtin_patches::widescreen_capable);
-        let other_rom = (!capable).then(|| other_rom_patch(None, &name)).flatten();
+        // A hack of the host widens nothing: not capable, and no other ROM's patch to force.
+        let capable = host.is_none() && crc.is_some_and(builtin_patches::widescreen_capable);
+        let other_rom = (!capable && host.is_none())
+            .then(|| other_rom_patch(None, &name))
+            .flatten();
         Self {
             rom,
             name,
@@ -135,6 +147,7 @@ impl HacksModel {
             global,
             own,
             patch_options: patch.or(other_rom).map(patch_options).unwrap_or_default(),
+            host_hack: host.is_some(),
             view: HacksView::All,
         }
     }
@@ -155,6 +168,10 @@ impl HacksModel {
     /// Whether option `index` of the patch is an aid of its hack pack (a component of its own).
     #[must_use]
     pub fn is_aid_option(&self, index: usize) -> bool {
+        // Every option of a hack of the host is an aid (lot FD-SMOOTH).
+        if self.host_hack {
+            return index < self.patch_options.len();
+        }
         match (self.patch(), self.patch_options.get(index)) {
             (Some(patch), Some((option, _))) => patch.is_aid(option.key),
             _ => false,
@@ -207,7 +224,7 @@ impl HacksModel {
             host.game_options(&rom.to_string_lossy()),
             |patch| host.patch_options(patch),
         );
-        if !hacks.capable {
+        if !hacks.capable && !hacks.host_hack {
             // Not by its CRC: by the signatures of a hack pack (another version of the game, a ROM
             // hack), the hooks finding the bytes they replace.
             if let Some((patch, _)) = image.as_deref().and_then(builtin_patches::pack_for) {
@@ -332,6 +349,12 @@ impl HacksModel {
         self.capable
     }
 
+    /// Whether the game's hack is a hack of the host (lot FD-SMOOTH): options only, no widescreen.
+    #[must_use]
+    pub const fn is_host_hack(&self) -> bool {
+        self.host_hack
+    }
+
     /// The built-in patch the game plays with: the one made for it, or the one forced on it.
     #[must_use]
     pub fn patch(&self) -> Option<&'static BuiltinPatch> {
@@ -361,6 +384,14 @@ impl HacksModel {
     #[must_use]
     pub fn rows(&self) -> Vec<HackRow> {
         let mut rows = Vec::new();
+        // Lot FD-SMOOTH: a hack of the host has its options alone, all aids: no widescreen.
+        if self.host_hack {
+            if self.view == HacksView::Widescreen {
+                return rows;
+            }
+            rows.extend((0..self.patch_options.len()).map(HackRow::PatchOption));
+            return rows;
+        }
         if !self.capable {
             if !self.forceable() {
                 // A hack pack that does not fit this ROM: only why.
@@ -765,6 +796,20 @@ mod tests {
     use super::*;
 
     const MEGA_MAN_2: u32 = 0x0FCF_C04D;
+
+    /// Lot FD-SMOOTH: Former Dawn's hack of the host shows its option in the hacks, as an aid,
+    /// and no widescreen.
+    #[test]
+    fn a_hack_of_the_host_shows_its_options_alone() {
+        let hacks = model(Some(0x6A92_7AE7), Vec::new()).with_view(HacksView::Aids);
+        assert!(hacks.is_host_hack());
+        assert!(!hacks.is_capable());
+        assert_eq!([HackRow::PatchOption(0)].as_slice(), hacks.rows().as_slice());
+        assert!(hacks.is_aid_option(0));
+        assert_eq!(hacks.patch().map(|patch| patch.name), Some("Former Dawn"));
+        let widescreen = model(Some(0x6A92_7AE7), Vec::new()).with_view(HacksView::Widescreen);
+        assert!(widescreen.rows().is_empty());
+    }
 
     fn model(crc: Option<u32>, own: GameOptions) -> HacksModel {
         HacksModel::new(
