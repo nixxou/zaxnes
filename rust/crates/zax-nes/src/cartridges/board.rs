@@ -982,6 +982,13 @@ pub trait BoardKind {
     /// in the RAM read and write is no code at all on every other path.
     const CART_RAM: bool = false;
 
+    /// Whether the PPU is caught up before the CPU reads the cartridge's `$5000-$5FFF` and its
+    /// NMI vector (lot MXM-FAST): `true` for [`MxmKind`] alone, whose board answers those reads
+    /// from state its PPU fetches move (the scanline, the IRQ phase) and whose NMI vector read
+    /// resets its fetch detector, so that the PPU may run behind the CPU on its path. No code on
+    /// any other path.
+    const SYNC_CART_READS: bool = false;
+
     /// The Bit-79 board, on [`Bit79Kind`]'s path; `None` on every other (NES20DB lot 10b).
     #[cfg(feature = "board-bit79")]
     #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
@@ -1032,6 +1039,7 @@ impl<K: BoardKind> BoardKind for Fid<K> {
     const VT: bool = K::VT;
     const BIT79: bool = K::BIT79;
     const CART_RAM: bool = K::CART_RAM;
+    const SYNC_CART_READS: bool = K::SYNC_CART_READS;
 
     #[cfg(feature = "board-405")]
     #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
@@ -1314,6 +1322,12 @@ macro_rules! with_board_kind {
                 $crate::cartridges::Board::IrqBoard(
                     $crate::cartridges::mappers::IrqBoard::Bit79(_),
                 ) => 11,
+                // Lot MXM-FAST: the MXM-1 only while `emu.mxm_fast` is on; off, it stays on the
+                // generic path, which is the reference.
+                #[cfg(feature = "board-mxm")]
+                $crate::cartridges::Board::IrqBoard(
+                    $crate::cartridges::mappers::IrqBoard::Mxm(b),
+                ) if b.is_fast() => 12,
                 _ => 0,
             };
         match entry {
@@ -1363,6 +1377,11 @@ macro_rules! with_board_kind {
             #[cfg(feature = "board-bit79")]
             11 => {
                 type $kind = $crate::cartridges::Bit79Kind;
+                $run
+            }
+            #[cfg(feature = "board-mxm")]
+            12 => {
+                type $kind = $crate::cartridges::MxmKind;
                 $run
             }
             _ => {
@@ -1610,6 +1629,43 @@ impl BoardKind for Bit79Kind {
         match board {
             Board::IrqBoard(super::mappers::IrqBoard::Bit79(b)) => b,
             _ => unreachable!("the frame runs on Bit79Kind"),
+        }
+    }
+}
+
+/// Lot MXM-FAST: the MXM-1's own path (mappers 800, 801), taken while `emu.mxm_fast` is on
+/// ([`super::mappers::Mxm::is_fast`]): the CPU, the PPU and the bus reach the board with no
+/// dispatch, its fetch hooks inlined. The board serves its nametables and watches the bus.
+#[cfg(feature = "board-mxm")]
+pub enum MxmKind {}
+
+#[cfg(feature = "board-mxm")]
+impl BoardKind for MxmKind {
+    type B = super::mappers::Mxm;
+
+    const SYNC_CART_READS: bool = true;
+
+    #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
+    #[inline(always)]
+    fn matches(board: &Board) -> bool {
+        matches!(board, Board::IrqBoard(IrqBoard::Mxm(b)) if b.is_fast())
+    }
+
+    #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
+    #[inline(always)]
+    fn board(board: &Board) -> &super::mappers::Mxm {
+        match board {
+            Board::IrqBoard(IrqBoard::Mxm(b)) => b,
+            _ => unreachable!("the frame runs on MxmKind"),
+        }
+    }
+
+    #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
+    #[inline(always)]
+    fn board_mut(board: &mut Board) -> &mut super::mappers::Mxm {
+        match board {
+            Board::IrqBoard(IrqBoard::Mxm(b)) => b,
+            _ => unreachable!("the frame runs on MxmKind"),
         }
     }
 }

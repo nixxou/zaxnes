@@ -1410,6 +1410,21 @@ fn emulation_everdrive(out: &mut Vec<SettingDescriptor>) {
         ]))
         .with_label("MXM flicker fix (mappers 800, 801)"),
     );
+    // Lot MXM-FAST (owner, 2026-12-18): the optimised paths of the MXM-1 board (mappers 800 and
+    // 801), which give the same picture, sound and states as the reference ones. Its own switch,
+    // not the fast core's: the mapper is still changing with the game's alpha, and the reference
+    // paths must stay one click away. On by default since nothing differs.
+    out.push(
+        SettingDescriptor::new(
+            SettingId::EmuMxmFast,
+            SettingKind::Bool,
+            SettingValue::Bool(true),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Emulation,
+        )
+        .with_label("MXM acceleration (mappers 800, 801)"),
+    );
 }
 
 fn emulation_rainbow(out: &mut Vec<SettingDescriptor>) {

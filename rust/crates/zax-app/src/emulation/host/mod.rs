@@ -1957,6 +1957,13 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                     session.core_mut().set_fast_core(on);
                 }
             }
+            // Lot MXM-FAST: the board's paths switch at once, its state being the same either way.
+            SettingId::EmuMxmFast => {
+                let on = self.settings.get(id).as_bool();
+                if let Some(session) = self.session.as_mut() {
+                    session.core_mut().set_mxm_fast(on);
+                }
+            }
             SettingId::EmuFidelityPlus => {
                 let on = self.settings.get(id).as_bool();
                 if let Some(session) = self.session.as_mut().filter(|session| session.has_rom()) {

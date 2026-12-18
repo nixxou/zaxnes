@@ -289,6 +289,8 @@ const PAGES: [Page; 10] = [
             s(Row(SettingId::EmuEverDrive)),
             // Owner, 2026-12-18: the fix of the MXM boards' flicker, here with the boards'.
             s(Row(SettingId::EmuMxmFlickerFix)),
+            // Owner, 2026-12-18: the MXM board's optimised paths, on their own switch.
+            s(Row(SettingId::EmuMxmFast)),
             s(Simple::CartridgeSwitches),
             s(Row(SettingId::EmuExactRate)),
             s(Row(SettingId::EmuRealtimeInput)),

@@ -1263,6 +1263,13 @@ impl EngineHandle {
         }
     }
 
+    /// `emu.mxm_fast` (lot MXM-FAST): the MXM-1 board's optimised paths, at once; Zaxnes only.
+    pub fn set_mxm_fast(&mut self, fast: bool) {
+        if let Some(core) = self.zaxnes_mut() {
+            core.set_mxm_fast(fast);
+        }
+    }
+
     /// `emu.oamaddr_write_corruption` (lot FIDELITY step 37); Zaxnes only.
     pub fn set_oamaddr_write_corruption(&mut self, enabled: bool) {
         if let Some(core) = self.zaxnes_mut() {

@@ -567,7 +567,7 @@ pub const CAMERA_ROWS: [OptionRow; 3] = [
 /// run-ahead's frames and does nothing without it. The debugging view that goes with it
 /// (`emu.smooth_scroll_view`) is **not** here: like `audio.latency_ms` it stays a desktop row,
 /// this screen being a short curated list.
-pub const EMULATION_ROWS: [OptionRow; 47] = [
+pub const EMULATION_ROWS: [OptionRow; 48] = [
     OptionRow::PageAdvanced,
     OptionRow::Setting(SettingId::EmuGameSpeed),
     OptionRow::Setting(SettingId::EmuRunAhead),
@@ -576,6 +576,7 @@ pub const EMULATION_ROWS: [OptionRow; 47] = [
     OptionRow::Setting(SettingId::EmuRainbowNetwork),
     OptionRow::Setting(SettingId::EmuEverDrive),
     OptionRow::Setting(SettingId::EmuMxmFlickerFix),
+    OptionRow::Setting(SettingId::EmuMxmFast),
     OptionRow::Setting(SettingId::EmuExactRate),
     OptionRow::Setting(SettingId::EmuRealtimeInput),
     OptionRow::Setting(SettingId::EmuLatePresent),

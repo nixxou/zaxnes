@@ -38,6 +38,8 @@ pub use board::OneBusKind;
 pub use board::Um6578Kind;
 #[cfg(feature = "board-bit79")]
 pub use board::Bit79Kind;
+#[cfg(feature = "board-mxm")]
+pub use board::MxmKind;
 #[cfg(feature = "board-cpu-ram")]
 pub use board::CartRamKind;
 pub(crate) use board::{has_fast_path, with_board_kind, with_fast_board_kind};
@@ -1583,6 +1585,18 @@ impl Cartridge {
         match &mut self.board {
             Board::Mmc3(board) => {
                 board.set_irq_revision_a(revision_a);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// `emu.mxm_fast`: the MXM-1 board's optimised paths (mappers 800, 801). `false` when the
+    /// board is no MXM-1.
+    pub(crate) fn set_mxm_fast(&mut self, fast: bool) -> bool {
+        match &mut self.board {
+            Board::IrqBoard(mappers::IrqBoard::Mxm(board)) => {
+                board.set_fast(fast);
                 true
             }
             _ => false,

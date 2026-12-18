@@ -221,6 +221,11 @@ pub struct Mxm {
 
     /// The sound chip, kept across a reset like the RAM.
     audio: MxmAudio,
+
+    /// `emu.mxm_fast`: the optimised paths, which must give the same bytes as the reference
+    /// ones (the identity test runs both). A host option, not a register: kept across a reset,
+    /// never saved.
+    fast: bool,
 }
 
 const fn repeat_palette(palette: u8) -> u8 {
@@ -263,11 +268,13 @@ impl Mxm {
         let table = std::mem::replace(&mut self.remap_table, Box::new([0; REMAP_TABLE]));
         let chr_extension = std::mem::take(&mut self.chr_extension);
         let audio = std::mem::replace(&mut self.audio, MxmAudio::new(crate::NesRegion::Ntsc));
+        let fast = self.fast;
         *self = Self {
             extra_ram: extra,
             remap_table: table,
             chr_extension,
             audio,
+            fast,
             ..Self::blank(mxm801)
         };
         self.remap_table.fill(0);
@@ -384,7 +391,19 @@ impl Mxm {
             transfer_offset: None,
             chr_extension: Vec::new(),
             audio: MxmAudio::new(crate::NesRegion::Ntsc),
+            fast: true,
         }
+    }
+
+    /// `emu.mxm_fast` (on by default): the optimised paths or the reference ones.
+    pub(crate) fn set_fast(&mut self, fast: bool) {
+        self.fast = fast;
+    }
+
+    /// Whether the optimised paths are on: the frame then runs on `MxmKind`.
+    #[must_use]
+    pub const fn is_fast(&self) -> bool {
+        self.fast
     }
 
     // ------------------------------------------------------------------ memories
@@ -436,6 +455,36 @@ impl Mxm {
         offset: usize,
         fallback: u8,
     ) -> u8 {
+        if self.fast {
+            return self.read_wrapped_fast(memory, source, offset, fallback);
+        }
+        let len = self.source_len(memory, source);
+        if len == 0 {
+            return fallback;
+        }
+        self.source_byte(memory, source, offset % len)
+    }
+
+    /// [`Self::read_wrapped`] without the division: an offset inside the source's first buffer
+    /// (the ROM, or the WorkRAM the header declares) is its own wrap, which is nearly every read;
+    /// the rest goes through the reference code.
+    #[inline]
+    fn read_wrapped_fast(
+        &self,
+        memory: &CartridgeMemory,
+        source: Source,
+        offset: usize,
+        fallback: u8,
+    ) -> u8 {
+        let first = match source {
+            Source::None => return fallback,
+            Source::Prg => memory.rom().prg_rom(),
+            Source::Chr => memory.rom().chr_rom(),
+            Source::Ram | Source::RamShort => memory.prg_ram(),
+        };
+        if let Some(&byte) = first.get(offset) {
+            return byte;
+        }
         let len = self.source_len(memory, source);
         if len == 0 {
             return fallback;
@@ -1064,7 +1113,14 @@ impl Mxm {
             return Answer::Value(0);
         }
 
-        let eligible = (self.name_reads + FETCH_OFFSET) % FETCH_PHASES < BACKGROUND_FETCHES;
+        let phase = self.name_reads + FETCH_OFFSET;
+        // The line's end resets the count, so it is nearly always below 42: no division then.
+        let phase = if self.fast && phase < FETCH_PHASES {
+            phase
+        } else {
+            phase % FETCH_PHASES
+        };
+        let eligible = phase < BACKGROUND_FETCHES;
         if eligible {
             if let Some(answer) = self.read_background(memory, address, mapped, y, name) {
                 return answer;
@@ -1651,9 +1707,29 @@ impl Mapper for Mxm {
         self.irq_line
     }
 
-    /// The scanline IRQ follows the PPU's fetches.
+    /// The scanline IRQ follows the PPU's fetches. On the reference path no bound is given
+    /// (`IrqBoard` answers `None` for every board it holds), so the PPU runs in step with the CPU.
+    ///
+    /// Lot MXM-FAST, `MxmKind`'s path alone: what the CPU side sees of the fetches — the IRQ
+    /// line, `irq_pending` which [`Mapper::on_cpu_cycle`] reads every cycle, and the registers
+    /// the bus catches the PPU up for (`BoardKind::SYNC_CART_READS`) — only moves at the line end
+    /// that brings the scanline counter to `irq_target`. Line ends come at least 340 dots apart
+    /// (three identical nametable reads, dots 337 to 340), so the ones before that one leave the
+    /// CPU's view as it is. The read inhibit, counted down by the CPU and read by every fetch,
+    /// keeps the PPU in step while it runs. A frame start puts the counter back to 0 without a
+    /// test, which can only bring the risky line end nearer: counted from 0 then.
     fn ppu_irq_horizon(&self) -> Option<i64> {
-        None
+        if !self.fast {
+            return None;
+        }
+        if self.read_inhibit != 0 {
+            return Some(0);
+        }
+        let mut safe = self.irq_target.wrapping_sub(self.scanline.wrapping_add(1));
+        if !self.in_frame {
+            safe = safe.min(self.irq_target.wrapping_sub(1));
+        }
+        Some((i64::from(safe) * 340 - 16).max(0))
     }
 
     /// `ClockCPU`: the IRQ-entry phase, the read inhibit and the sound chip.

@@ -367,6 +367,7 @@ const EMULATION: &[LayoutEntry] = &[
     LayoutEntry::Row(SettingId::EmuRainbowNetwork),
     LayoutEntry::Row(SettingId::EmuEverDrive),
     LayoutEntry::Row(SettingId::EmuMxmFlickerFix),
+    LayoutEntry::Row(SettingId::EmuMxmFast),
     LayoutEntry::Row(SettingId::EmuVsDip1),
     LayoutEntry::Row(SettingId::EmuVsDip2),
     LayoutEntry::Row(SettingId::EmuVsDip3),

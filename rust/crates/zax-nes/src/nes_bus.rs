@@ -1683,6 +1683,11 @@ impl NesBus {
             return value.unwrap_or_else(|| self.external_bus()) | 0x80;
         }
 
+        // Lot MXM-FAST: a constant, so only the MXM-1's own path holds this (see
+        // `BoardKind::SYNC_CART_READS`).
+        if K::SYNC_CART_READS && (address & 0xF000 == 0x5000 || address >= 0xFFFA) {
+            self.sync_ppu_as::<K>();
+        }
         // `match` and not `unwrap_or`: the external bus is a compare and a select, and asking for
         // it eagerly puts those on every read the cartridge *does* answer — the PRG-RAM of every
         // game with a battery.

@@ -171,6 +171,7 @@ options
     emu.rainbow_network
     emu.everdrive
     emu.mxm_flicker_fix
+    emu.mxm_fast
     emu.exact_rate
     emu.realtime_input
     emu.late_present

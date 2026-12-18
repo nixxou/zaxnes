@@ -168,6 +168,7 @@ setting_ids! {
     // Lot FRAME-BLEND (owner, 2026-12-16 and 2026-12-18): the fix of the flicker of the games of
     // Something Nerdy's boards that alternate two halves of their picture.
     EmuMxmFlickerFix => "emu.mxm_flicker_fix",
+    EmuMxmFast => "emu.mxm_fast",
     EmuVsDip1 => "emu.vs_dip_1",
     EmuVsDip2 => "emu.vs_dip_2",
     EmuVsDip3 => "emu.vs_dip_3",

@@ -129,6 +129,7 @@ struct ConsoleHardware {
     oamaddr_write_corruption: bool,
     mmc3_revision: zax_nes::Mmc3Revision,
     letterless_cpu: bool,
+    mxm_fast: bool,
 }
 
 impl ConsoleHardware {
@@ -138,6 +139,7 @@ impl ConsoleHardware {
         core.set_ppu_pre_g_revision(self.pre_g_revision);
         core.set_oamaddr_write_corruption(self.oamaddr_write_corruption);
         core.set_mmc3_revision(self.mmc3_revision);
+        core.set_mxm_fast(self.mxm_fast);
         core.set_letterless_cpu(self.letterless_cpu);
     }
 }
@@ -761,6 +763,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                 _ => zax_nes::Mmc3Revision::Cartridge,
             },
             letterless_cpu: self.settings.get(SettingId::EmuCpuRevision).as_int() == 1,
+            mxm_fast: self.settings.get(SettingId::EmuMxmFast).as_bool(),
         }
     }
 

@@ -527,6 +527,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("setting.emu.rainbow_network", "Rainbow board network"),
     ("setting.emu.everdrive", "EverDrive N8 Pro"),
     ("setting.emu.mxm_flicker_fix", "MXM flicker fix (mappers 800, 801)"),
+    ("setting.emu.mxm_fast", "MXM acceleration (mappers 800, 801)"),
     ("setting.emu.vs_dip_1", "VS. System DIP switch 1"),
     ("setting.emu.vs_dip_2", "VS. System DIP switch 2"),
     ("setting.emu.vs_dip_3", "VS. System DIP switch 3"),
@@ -1799,6 +1800,10 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     (
         "detail.emu.mxm_flicker_fix",
         "Something Nerdy's boards (MXM, mappers 800 and 801, Former Dawn; also 128.0 and 220.1) let a game alternate two halves of its picture every frame for colours the NES has not got: on a CRT the eye fuses them, on a flat screen they flicker. Only the games of these boards are touched; every other game is left as it is. Palette mix: while the board shows the game flipping its halves (8 frames in a row; 8 without a flip stop it, the few the game lags do not), the 2D picture shows the two mixed: each sprite pixel with the colour its palette entry has in the other half, each background pixel with the same spot of the scenery in the other half, so nothing shakes while the picture scrolls (on 128.0 and 220.1, which do not tell their halves, the frames are mixed). The smooth scrolling from run-ahead is paused for these games meanwhile. Frame blend: the last two frames mixed, as MesenMXM does; the picture shakes while it scrolls. Disabled: the flicker is shown. 2D picture only. Default: palette mix.",
+    ),
+    (
+        "detail.emu.mxm_fast",
+        "Runs Something Nerdy's MXM board (mappers 800 and 801, Former Dawn) through optimised code that gives exactly the same picture, sound and savestates as the reference code, only faster. Only the games of this board are touched. Off, the reference code is used: useful if a later version of the game or of the board shows a difference. Default: on.",
     ),
     (
         "detail.emu.rainbow_network",

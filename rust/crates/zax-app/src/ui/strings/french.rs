@@ -662,6 +662,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("setting.emu.rainbow_network", "Réseau de la carte Rainbow"),
     ("setting.emu.everdrive", "EverDrive N8 Pro"),
     ("setting.emu.mxm_flicker_fix", "Anti-scintillement MXM (mappers 800, 801)"),
+    ("setting.emu.mxm_fast", "Accélération MXM (mappers 800, 801)"),
     ("setting.emu.vs_dip_1", "DIP switch 1 du VS. System"),
     ("setting.emu.vs_dip_2", "DIP switch 2 du VS. System"),
     ("setting.emu.vs_dip_3", "DIP switch 3 du VS. System"),
@@ -1783,6 +1784,10 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     (
         "detail.emu.mxm_flicker_fix",
         "Les cartes de Something Nerdy (MXM, mappers 800 et 801, Former Dawn ; aussi 128.0 et 220.1) permettent à un jeu d'alterner deux moitiés de son image à chaque trame pour obtenir des couleurs que la NES n'a pas : sur un téléviseur cathodique l'œil les fond, sur un écran plat elles scintillent. Seuls les jeux de ces cartes sont touchés ; tous les autres restent tels quels. Mélange de palette : tant que la carte montre le jeu en train d'alterner ses moitiés (8 trames de suite ; 8 sans bascule l'arrêtent), l'image 2D montre les deux mélangées : chaque pixel de sprite avec la couleur de son entrée de palette dans l'autre moitié, chaque pixel du décor avec le même point du décor dans l'autre moitié, si bien que rien ne tremble pendant les défilements (sur 128.0 et 220.1, qui ne disent pas leurs moitiés, ce sont les images qui sont mélangées). Le défilement fluide par run-ahead est suspendu pour ces jeux pendant ce temps. Fusion d'images : les deux dernières images mélangées, comme MesenMXM ; l'image tremble pendant les défilements. Désactivé : le scintillement reste visible. Image 2D seulement. Par défaut : mélange de palette.",
+    ),
+    (
+        "detail.emu.mxm_fast",
+        "Fait tourner la carte MXM de Something Nerdy (mappers 800 et 801, Former Dawn) par un code optimisé qui donne exactement la même image, le même son et les mêmes sauvegardes d'état que le code de référence, seulement plus vite. Seuls les jeux de cette carte sont touchés. Désactivé, le code de référence est utilisé : utile si une version ultérieure du jeu ou de la carte montre une différence. Par défaut : activé.",
     ),
     (
         "detail.emu.rainbow_network",

@@ -59,6 +59,8 @@ pub struct NesCore {
     power_on_ppu_ram: crate::PowerOnPpuRam,
     /// The console model's MMC3 revision (lot FIDPLUS-C), applied when a ROM is loaded.
     mmc3_revision: crate::Mmc3Revision,
+    /// `emu.mxm_fast`: the MXM-1 board's optimised paths, applied when a ROM is loaded.
+    mxm_fast: bool,
     /// What a cartridge's battery-backed PRG-RAM holds at power-on when no save was imported
     /// (MAPPERS-N, owner 2026-11-15): seeded pseudo-random bytes by default, as a real SRAM's
     /// contents are undefined and Mesen2's `RamPowerOnState` defaults to `Random`
@@ -208,6 +210,7 @@ impl NesCore {
             power_on_ram: crate::PowerOnRam::Pattern,
             power_on_ppu_ram: crate::PowerOnPpuRam::Zero,
             mmc3_revision: crate::Mmc3Revision::Cartridge,
+            mxm_fast: true,
             power_on_battery_ram: crate::PowerOnRam::Random(Self::BATTERY_RAM_SEED),
             advanced_patches_enabled: false,
             rainbow_network: false,
@@ -301,6 +304,21 @@ impl NesCore {
     /// The console model's MMC3 revision (lot FIDPLUS-C): read when the next ROM is loaded.
     pub fn set_mmc3_revision(&mut self, revision: crate::Mmc3Revision) {
         self.mmc3_revision = revision;
+    }
+
+    /// `emu.mxm_fast` (on by default): the MXM-1 board's optimised paths (mappers 800, 801),
+    /// which give the same output as the reference ones. At once, and for the next ROM.
+    pub fn set_mxm_fast(&mut self, fast: bool) {
+        self.mxm_fast = fast;
+        if let Some(cartridge) = self.bus.cartridge_mut() {
+            cartridge.set_mxm_fast(fast);
+        }
+    }
+
+    /// Whether the MXM-1 board's optimised paths are on.
+    #[must_use]
+    pub const fn mxm_fast(&self) -> bool {
+        self.mxm_fast
     }
 
     /// Whether the PPU corrupts a row of OAM when the rendering is switched off inside a line and
@@ -1288,6 +1306,7 @@ impl NesCore {
                 cartridge.set_mmc3_irq_revision_a(false);
             }
         }
+        cartridge.set_mxm_fast(self.mxm_fast);
 
         // The header's region, unless the dump is known to be of another one.
         let region =
@@ -4142,6 +4161,8 @@ impl NesCore {
 
         let mut cartridge = Cartridge::create(rom)
             .map_err(|error| InvalidState::corrupt(format!("Corrupt savestate: {error}")))?;
+        // `emu.mxm_fast` is the host's, not the state's: the rebuilt board takes it again.
+        cartridge.set_mxm_fast(self.mxm_fast);
 
         // Everything is read into the live objects only once the header checks out, so that
         // a truncation leaves the core stopped rather than half-restored.
