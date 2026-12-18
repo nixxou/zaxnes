@@ -6,6 +6,7 @@ pub mod audio;
 pub mod console;
 pub mod framebuffer;
 mod gl_loader;
+pub mod gl_potato;
 pub mod icon;
 pub mod imgui_glyphs;
 pub mod imgui_renderer;

@@ -4509,6 +4509,8 @@ dependencies = [
  "png 0.17.16",
  "pollster",
  "sdl2",
+ "serde",
+ "serde_json",
  "thiserror 2.0.21",
  "wgpu",
  "windows-sys 0.61.2",

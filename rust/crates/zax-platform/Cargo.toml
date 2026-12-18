@@ -34,6 +34,9 @@ imgui = "0.12"
 image = { version = "0.25", default-features = false, optional = true }
 librashader = { version = "0.12", default-features = false, features = ["runtime-wgpu", "presets", "preprocess", "stable"], optional = true }
 png = "0.17"
+# Lot POTATO-GL: the baked chain's description (potato/chain.json).
+serde = { workspace = true }
+serde_json = { workspace = true }
 pollster = { version = "0.4", optional = true }
 sdl2 = "0.38"
 thiserror = "2"
