@@ -4532,15 +4532,19 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
     // Owner, 2026-11-28: a slang preset drawing the 2D picture replaces them.
     let host_scanlines = host.settings().get(SettingId::VideoScanlines).as_bool()
         && !crate::ui::zax_ui::shader_draws_2d(host);
-    // Lot FRAME-BLEND: `video.frame_blend`, the frames mixed, and `emu.mxm_palette_mix`, an MXM
-    // board's two halves mixed by palette entry, which the core tags in 2D (the run-ahead's
+    // Lot FRAME-BLEND: `video.frame_blend`, the frames mixed, and `emu.mxm_flicker_fix`, an MXM
+    // board's two halves mixed by palette entry (or its frames mixed), which the core tags in 2D (the run-ahead's
     // displayed frame included: its picture and its entries are read before the real frame is
     // put back, and neither is in the state).
-    let blend_mode = crate::frame_blend::Mode::from_setting(
-        host.settings().get(SettingId::VideoFrameBlend).as_int(),
+    // Owner, 2026-12-18: the fix of the boards that alternate halves is chosen in the Emulation
+    // tab (`emu.mxm_flicker_fix`), the frame blend of every game in the picture's.
+    let flicker_fix =
+        crate::frame_blend::FlickerFix::from_setting(host.settings().get(SettingId::EmuMxmFlickerFix).as_int());
+    let blend_mode = crate::frame_blend::Mode::of(
+        host.settings().get(SettingId::VideoFrameBlend).as_bool(),
+        flicker_fix,
     );
-    let palette_mix =
-        host.settings().get(SettingId::EmuMxmPaletteMix).as_bool() && two_dimensional;
+    let palette_mix = flicker_fix == crate::frame_blend::FlickerFix::PaletteMix && two_dimensional;
     // The palette mix watches this game: an MXM board with a phase.
     let mixing_board = palette_mix
         && host
@@ -4769,12 +4773,15 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
             .core()
             .zaxnes()
             .and_then(zax_nes::NesCore::cartridge);
-        let board_dithers = cartridge.is_some_and(|cartridge| {
-            crate::frame_blend::board_dithers(
-                cartridge.mapper_number(),
-                cartridge.rom().header().submapper,
-            )
-        });
+        // A board the palette mix watches is not frame-blended by the flicker fix: between its
+        // alternations the picture is left as it is (it would shake while scrolling).
+        let board_dithers = !mixing_board
+            && cartridge.is_some_and(|cartridge| {
+                crate::frame_blend::board_dithers(
+                    cartridge.mapper_number(),
+                    cartridge.rom().header().submapper,
+                )
+            });
         // Owner, 2026-12-16: the palette mix only while the game is seen alternating its two
         // halves (the board's phase flipped 8 frames in a row), not on the board's number alone.
         if mixing_board && session.stereo_eye().is_none() {

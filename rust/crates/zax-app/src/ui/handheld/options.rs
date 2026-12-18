@@ -575,7 +575,7 @@ pub const EMULATION_ROWS: [OptionRow; 47] = [
     OptionRow::Setting(SettingId::EmuSmoothScroll3d),
     OptionRow::Setting(SettingId::EmuRainbowNetwork),
     OptionRow::Setting(SettingId::EmuEverDrive),
-    OptionRow::Setting(SettingId::EmuMxmPaletteMix),
+    OptionRow::Setting(SettingId::EmuMxmFlickerFix),
     OptionRow::Setting(SettingId::EmuExactRate),
     OptionRow::Setting(SettingId::EmuRealtimeInput),
     OptionRow::Setting(SettingId::EmuLatePresent),

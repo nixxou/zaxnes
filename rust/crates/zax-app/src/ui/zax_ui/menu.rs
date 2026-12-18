@@ -604,7 +604,7 @@ fn draw_picture_2d(ui: &Ui, host: &mut AppHost) -> Option<Chosen> {
     }
     choice_submenu_enabled(ui, host, SettingId::VideoScaling, !shader);
     toggle(ui, host, SettingId::VideoScanlines, !shader);
-    choice_submenu(ui, host, SettingId::VideoFrameBlend);
+    toggle(ui, host, SettingId::VideoFrameBlend, true);
     toggle(ui, host, SettingId::VideoCrtBeam, true);
     ui.separator();
     heading(ui, &strings::get("menu.video.render_shader"));

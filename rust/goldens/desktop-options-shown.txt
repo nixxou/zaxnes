@@ -39,6 +39,7 @@ emu.oamaddr_bug
 emu.oam_decay
 emu.rainbow_network
 emu.everdrive
+emu.mxm_flicker_fix
 emu.vs_dip_1
 emu.vs_dip_2
 emu.vs_dip_3

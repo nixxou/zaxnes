@@ -19,9 +19,31 @@ NES has not got.
 - MesenMXM ships with `<VideoFilter>FrameBlender</VideoFilter>`, an equal mix of the last two
   frames.
 
+## Settings since 2026-12-18 (owner)
+
+The owner asked that the fix of the MXM flicker be chosen where the boards it acts on are named,
+in the Emulation tab. The settings are now:
+
+| Setting | Where | Kind | Values | Default |
+| --- | --- | --- | --- | --- |
+| `emu.mxm_flicker_fix`, "MXM flicker fix (mappers 800, 801)" | Emulation, simple row after EverDrive | Choice | Disabled / Palette mix / Frame blend | Palette mix |
+| `video.frame_blend`, "Frame blend (every game)" | NES picture > 2D picture, built in | Switch | off / on | off |
+
+- `emu.mxm_flicker_fix` replaces `emu.mxm_palette_mix` (on/off) and the Auto value of
+  `video.frame_blend`. Neither was released, so no migration is needed.
+- Palette mix: the palette mix on 800 and 801, while their phase is seen flipping. On 128.0 and
+  220.1, which tell no phase, the frames are mixed (the old Auto).
+- Frame blend: the old Auto, the last two frames mixed on 800, 801, 128.0 and 220.1.
+- `video.frame_blend` on: the old Always, every game's frames mixed. It takes precedence over the
+  fix's frame blend, not over the palette mix while it runs.
+- In the code, `frame_blend::Mode::of(every_game, fix)` gives Off / Auto / Always, and a board
+  the palette mix watches is left out of Auto.
+
+The section below describes the first version, three values with Auto the default.
+
 ## `video.frame_blend` (`crates/zax-app/src/frame_blend.rs`)
 
-The setting takes three values. Auto is the default.
+The setting took three values. Auto was the default.
 
 - **Off**: nothing is kept or compared.
 - **Auto**: works only on the boards whose games dither: 800, 801, 128.0 and 220.1

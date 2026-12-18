@@ -526,7 +526,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("setting.emu.oam_decay", "OAM decay"),
     ("setting.emu.rainbow_network", "Rainbow board network"),
     ("setting.emu.everdrive", "EverDrive N8 Pro"),
-    ("setting.emu.mxm_palette_mix", "MXM palette mix"),
+    ("setting.emu.mxm_flicker_fix", "MXM flicker fix (mappers 800, 801)"),
     ("setting.emu.vs_dip_1", "VS. System DIP switch 1"),
     ("setting.emu.vs_dip_2", "VS. System DIP switch 2"),
     ("setting.emu.vs_dip_3", "VS. System DIP switch 3"),
@@ -922,7 +922,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
         "Integer scaling: cut rows to fill the height",
     ),
     ("setting.video.scanlines", "Scanlines"),
-    ("setting.video.frame_blend", "Frame blend"),
+    ("setting.video.frame_blend", "Frame blend (every game)"),
     ("setting.video.crt_beam", "CRT beam simulator"),
     ("setting.emu.builtin_patches", "Built-in ROM patches (at the next ROM load)"),
     ("setting.audio.volume", "Master volume"),
@@ -1012,6 +1012,8 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("option.Portrait", "Portrait"),
     ("option.Always", "Always"),
     ("option.Disabled", "Disabled"),
+    ("option.Palette mix", "Palette mix"),
+    ("option.Frame blend", "Frame blend"),
     ("option.Smart", "Smart"),
     ("option.Every refresh", "Every refresh"),
     ("option.Every other refresh", "Every other refresh"),
@@ -1167,13 +1169,11 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
         "detail.video.frame_blend",
         "Some games alternate two pictures every frame to make colours the NES has not got: on a \
          CRT the eye fuses them, on a flat screen they flicker (Something Nerdy's Former Dawn). \
-         This mixes the frame shown with the one before, as the eye did. Auto mixes every frame of \
-         the games on the boards that do it, as MesenMXM does: every other game is left exactly as \
-         it is. Always mixes every game's two last frames, as Mesen's frame \
-         blender (the sprites a game shows every other frame are mixed too). The picture shakes \
-         while it scrolls; on the MXM boards the MXM palette mix (Emulation, advanced) mixes them \
-         without it and is used instead while it runs. 2D picture only; a Famicom 3D System game \
-         is never mixed. Default: off.",
+         On, this mixes every game's frame shown with the one before, as the eye did and as \
+         Mesen's frame blender does (the sprites a game shows every other frame are mixed too). \
+         The picture shakes while it scrolls. For the games of the boards that do it alone, \
+         choose the MXM flicker fix in the Emulation tab instead. 2D picture only; a Famicom 3D \
+         System game is never mixed. Default: off.",
     ),
     (
         "detail.video.crt_beam",
@@ -1797,8 +1797,8 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
         "Some homebrew games read and write files on the SD card of an EverDrive N8 Pro, the flash cartridge they were made for (Former Dawn loads its worlds this way, Bad Apple its video). Zaxnes plays that card, which is the folder systems/everdrive/sd of your Zaxnes data: put the game's files there as on the real card. A game can reach nothing outside that folder. Auto answers only a game that talks to the cartridge first; Always answers from power on; Off never. Takes effect at the next load. Default: Auto.",
     ),
     (
-        "detail.emu.mxm_palette_mix",
-        "Something Nerdy's MXM boards (mappers 800 and 801, Former Dawn) let a game alternate two halves of its picture every frame for colours the NES has not got: on a CRT the eye fuses them, on a flat screen they flicker. While the board shows the game flipping its halves (8 frames in a row; 8 without a flip stop it, the few the game lags do not), the 2D picture shows the two mixed: each sprite pixel with the colour its palette entry has in the other half, each background pixel with the same spot of the scenery in the other half, so nothing shakes while the picture scrolls. Every other game is left as it is. The smooth scrolling from run-ahead is paused for these games meanwhile. 2D picture only. Default: on.",
+        "detail.emu.mxm_flicker_fix",
+        "Something Nerdy's boards (MXM, mappers 800 and 801, Former Dawn; also 128.0 and 220.1) let a game alternate two halves of its picture every frame for colours the NES has not got: on a CRT the eye fuses them, on a flat screen they flicker. Only the games of these boards are touched; every other game is left as it is. Palette mix: while the board shows the game flipping its halves (8 frames in a row; 8 without a flip stop it, the few the game lags do not), the 2D picture shows the two mixed: each sprite pixel with the colour its palette entry has in the other half, each background pixel with the same spot of the scenery in the other half, so nothing shakes while the picture scrolls (on 128.0 and 220.1, which do not tell their halves, the frames are mixed). The smooth scrolling from run-ahead is paused for these games meanwhile. Frame blend: the last two frames mixed, as MesenMXM does; the picture shakes while it scrolls. Disabled: the flicker is shown. 2D picture only. Default: palette mix.",
     ),
     (
         "detail.emu.rainbow_network",

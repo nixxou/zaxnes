@@ -9,10 +9,12 @@
 //! alternation is seen as a flicker. `MesenMXM` ships its frame blender on (the average of the
 //! last two frames) for that.
 //!
-//! The three choices:
+//! The modes (owner, 2026-12-18: `video.frame_blend` is now an on/off for every game, and the
+//! boards' own fix `emu.mxm_flicker_fix`, in the Emulation tab, chooses between the palette mix
+//! and the frame blend, which is Auto):
 //!
 //! * Off: nothing runs.
-//! * Auto (the default): every frame of the games on the boards that do it (MXM, mappers 800,
+//! * Auto: every frame of the games on the boards that do it (MXM, mappers 800,
 //!   801, 128.0 and 220.1), as `MesenMXM` does. Every other game is left as it is, without a byte
 //!   kept: the board is asked once a frame. A first version mixed only while the alternation was
 //!   seen (A, B, A, B on the colour indices), and the owner saw it flicker again whenever the
@@ -27,7 +29,8 @@
 
 use zax_engine3d::palette::{nes_color, nes_color_emphasized};
 
-/// `video.frame_blend`.
+/// What the frames are mixed for: `video.frame_blend` (every game) and the frame blend of
+/// `emu.mxm_flicker_fix` (the boards that alternate halves).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     Off,
@@ -36,13 +39,39 @@ pub enum Mode {
 }
 
 impl Mode {
-    /// The mode of the setting's value (0 off, 1 auto, 2 always).
+    /// The mode of `video.frame_blend` (`every_game`) and of the flicker fix: every game's
+    /// frames, else the boards' when the fix blends (the palette mix blends the boards that tell
+    /// no phase, the caller leaving out those it watches), else none.
+    #[must_use]
+    pub const fn of(every_game: bool, fix: FlickerFix) -> Self {
+        match (every_game, fix) {
+            (true, _) => Self::Always,
+            (false, FlickerFix::Off) => Self::Off,
+            (false, FlickerFix::PaletteMix | FlickerFix::FrameBlend) => Self::Auto,
+        }
+    }
+}
+
+/// `emu.mxm_flicker_fix` (owner, 2026-12-18): the fix of the flicker of the boards whose games
+/// alternate two halves of their picture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FlickerFix {
+    Off,
+    /// The halves mixed by palette entry on the boards that tell their phase (800, 801), the
+    /// frames on the others.
+    PaletteMix,
+    /// The last two frames mixed.
+    FrameBlend,
+}
+
+impl FlickerFix {
+    /// The fix of the setting's value (0 off, 1 palette mix, 2 frame blend).
     #[must_use]
     pub const fn from_setting(value: i32) -> Self {
         match value {
             0 => Self::Off,
-            2 => Self::Always,
-            _ => Self::Auto,
+            2 => Self::FrameBlend,
+            _ => Self::PaletteMix,
         }
     }
 }
@@ -56,7 +85,7 @@ pub const fn board_dithers(mapper: i32, submapper: i32) -> bool {
 
 /// Whether the board numbered `mapper` tells which half of its picture a game drew
 /// ([`zax_nes::cartridges::Cartridge::display_phase`], `$5081` on MXM-1): the boards the palette
-/// mix (`emu.mxm_palette_mix`) watches.
+/// mix (`emu.mxm_flicker_fix`) watches.
 #[must_use]
 pub const fn board_phases(mapper: i32) -> bool {
     matches!(mapper, 800 | 801)
@@ -515,6 +544,19 @@ mod tests {
                 assert_eq!(mix(a, b), mixed(a, b), "{a} {b}");
             }
         }
+    }
+
+    #[test]
+    fn the_settings_choose_the_mode() {
+        assert_eq!(FlickerFix::from_setting(0), FlickerFix::Off);
+        assert_eq!(FlickerFix::from_setting(1), FlickerFix::PaletteMix);
+        assert_eq!(FlickerFix::from_setting(2), FlickerFix::FrameBlend);
+        for fix in [FlickerFix::Off, FlickerFix::PaletteMix, FlickerFix::FrameBlend] {
+            assert_eq!(Mode::of(true, fix), Mode::Always);
+        }
+        assert_eq!(Mode::of(false, FlickerFix::Off), Mode::Off);
+        assert_eq!(Mode::of(false, FlickerFix::PaletteMix), Mode::Auto);
+        assert_eq!(Mode::of(false, FlickerFix::FrameBlend), Mode::Auto);
     }
 
     #[test]

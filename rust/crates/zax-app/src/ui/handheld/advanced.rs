@@ -141,7 +141,7 @@ pub const ROW_SETTINGS: [SettingId; 134] = [
     SettingId::EmuOamDecay,
     SettingId::EmuRainbowNetwork,
     SettingId::EmuEverDrive,
-    SettingId::EmuMxmPaletteMix,
+    SettingId::EmuMxmFlickerFix,
     SettingId::EmuVsDip1,
     SettingId::EmuVsDip2,
     SettingId::EmuVsDip3,

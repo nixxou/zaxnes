@@ -643,7 +643,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
         "Échelle entière : couper des lignes pour remplir la hauteur",
     ),
     ("setting.video.scanlines", "Scanlines"),
-    ("setting.video.frame_blend", "Fusion d'images"),
+    ("setting.video.frame_blend", "Fusion d'images (tous les jeux)"),
     ("setting.video.crt_beam", "Simulateur de faisceau CRT"),
     ("setting.video.hd_pack_3d", "Pack HD en 3D"),
     ("setting.emu.builtin_patches", "Patchs de ROM intégrés (au prochain chargement)"),
@@ -661,7 +661,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("setting.emu.oam_decay", "Effacement de l'OAM"),
     ("setting.emu.rainbow_network", "Réseau de la carte Rainbow"),
     ("setting.emu.everdrive", "EverDrive N8 Pro"),
-    ("setting.emu.mxm_palette_mix", "Mélange de palette MXM"),
+    ("setting.emu.mxm_flicker_fix", "Anti-scintillement MXM (mappers 800, 801)"),
     ("setting.emu.vs_dip_1", "DIP switch 1 du VS. System"),
     ("setting.emu.vs_dip_2", "DIP switch 2 du VS. System"),
     ("setting.emu.vs_dip_3", "DIP switch 3 du VS. System"),
@@ -954,6 +954,8 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("option.Portrait", "Portrait"),
     ("option.Always", "Toujours"),
     ("option.Disabled", "Désactivé"),
+    ("option.Palette mix", "Mélange de palette"),
+    ("option.Frame blend", "Fusion d'images"),
     ("option.Smart", "Intelligent"),
     ("option.Every refresh", "À chaque rafraîchissement"),
     ("option.Every other refresh", "Un rafraîchissement sur deux"),
@@ -1116,15 +1118,12 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
         "detail.video.frame_blend",
         "Certains jeux alternent deux images à chaque trame pour obtenir des couleurs que la NES \
          n'a pas : sur un téléviseur cathodique l'œil les fond, sur un écran plat elles \
-         scintillent (Former Dawn de Something Nerdy). Cette option mélange l'image affichée avec \
-         la précédente, comme le faisait l'œil. Auto mélange toutes les images des jeux des \
-         cartes qui le font, comme MesenMXM : tous les autres jeux restent exactement comme \
-         avant. Toujours mélange les deux dernières images de tous les jeux, \
-         comme le frame blender de Mesen (les sprites qu'un jeu montre une image sur deux sont \
-         mélangés aussi). L'image tremble pendant les défilements ; sur les cartes MXM, le \
-         mélange de palette MXM (Émulation, avancé) les mélange sans ce défaut et passe avant \
-         tant qu'il est actif. Image 2D seulement ; un jeu Famicom 3D System n'est jamais \
-         mélangé. Par défaut : désactivé.",
+         scintillent (Former Dawn de Something Nerdy). Activée, cette option mélange l'image \
+         affichée de tous les jeux avec la précédente, comme le faisait l'œil et comme le frame \
+         blender de Mesen (les sprites qu'un jeu montre une image sur deux sont mélangés aussi). \
+         L'image tremble pendant les défilements. Pour les seuls jeux des cartes qui le font, \
+         choisissez plutôt l'anti-scintillement MXM dans l'onglet Émulation. Image 2D \
+         seulement ; un jeu Famicom 3D System n'est jamais mélangé. Par défaut : désactivée.",
     ),
     (
         "detail.video.crt_beam",
@@ -1782,8 +1781,8 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
         "Quelques jeux homebrew lisent et écrivent des fichiers sur la carte SD d'un EverDrive N8 Pro, la cartouche flash pour laquelle ils ont été faits (Former Dawn y charge ses mondes, Bad Apple sa vidéo). Zaxnes joue cette carte : c'est le dossier systems/everdrive/sd de vos données Zaxnes, où mettre les fichiers du jeu comme sur la vraie carte. Un jeu ne peut rien atteindre hors de ce dossier. Auto ne répond qu'à un jeu qui s'adresse d'abord à la cartouche ; Toujours répond dès la mise sous tension ; Désactivé jamais. Prend effet au prochain chargement. Par défaut : Auto.",
     ),
     (
-        "detail.emu.mxm_palette_mix",
-        "Les cartes MXM de Something Nerdy (mappers 800 et 801, Former Dawn) permettent à un jeu d'alterner deux moitiés de son image à chaque trame pour obtenir des couleurs que la NES n'a pas : sur un téléviseur cathodique l'œil les fond, sur un écran plat elles scintillent. Tant que la carte montre le jeu en train d'alterner ses moitiés (8 trames de suite ; 8 sans bascule l'arrêtent), l'image 2D montre les deux mélangées : chaque pixel de sprite avec la couleur de son entrée de palette dans l'autre moitié, chaque pixel du décor avec le même point du décor dans l'autre moitié, si bien que rien ne tremble pendant les défilements. Tous les autres jeux restent tels quels. Le défilement fluide par run-ahead est suspendu pour ces jeux pendant ce temps. Image 2D seulement. Par défaut : activé.",
+        "detail.emu.mxm_flicker_fix",
+        "Les cartes de Something Nerdy (MXM, mappers 800 et 801, Former Dawn ; aussi 128.0 et 220.1) permettent à un jeu d'alterner deux moitiés de son image à chaque trame pour obtenir des couleurs que la NES n'a pas : sur un téléviseur cathodique l'œil les fond, sur un écran plat elles scintillent. Seuls les jeux de ces cartes sont touchés ; tous les autres restent tels quels. Mélange de palette : tant que la carte montre le jeu en train d'alterner ses moitiés (8 trames de suite ; 8 sans bascule l'arrêtent), l'image 2D montre les deux mélangées : chaque pixel de sprite avec la couleur de son entrée de palette dans l'autre moitié, chaque pixel du décor avec le même point du décor dans l'autre moitié, si bien que rien ne tremble pendant les défilements (sur 128.0 et 220.1, qui ne disent pas leurs moitiés, ce sont les images qui sont mélangées). Le défilement fluide par run-ahead est suspendu pour ces jeux pendant ce temps. Fusion d'images : les deux dernières images mélangées, comme MesenMXM ; l'image tremble pendant les défilements. Désactivé : le scintillement reste visible. Image 2D seulement. Par défaut : mélange de palette.",
     ),
     (
         "detail.emu.rainbow_network",

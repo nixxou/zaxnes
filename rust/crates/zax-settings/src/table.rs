@@ -1388,19 +1388,27 @@ fn emulation_everdrive(out: &mut Vec<SettingDescriptor>) {
         ]))
         .with_label("EverDrive N8 Pro"),
     );
-    // Lot FRAME-BLEND (owner, 2026-12-16): Something Nerdy's MXM boards (mappers 800 and 801)
-    // alternate two halves of the picture every frame; while the board's phase is seen flipping,
-    // the 2D picture shows the two mixed by palette entry. On by default. Not exposed to Lua.
+    // Lot FRAME-BLEND (owner, 2026-12-16 and 2026-12-18): Something Nerdy's boards (mappers 800
+    // and 801, 128.0 and 220.1) let a game alternate two halves of its picture every frame; the
+    // fix of the flicker is chosen here, in the Emulation tab, as the boards it acts on. Palette
+    // mix (the default): on 800 and 801, while the board's phase is seen flipping, the 2D picture
+    // shows the two halves mixed by palette entry; on 128.0 and 220.1, which tell no phase, the
+    // frames mixed. Frame blend: the last two frames mixed on all of them. Not exposed to Lua.
     out.push(
         SettingDescriptor::new(
-            SettingId::EmuMxmPaletteMix,
-            SettingKind::Bool,
-            SettingValue::Bool(true),
+            SettingId::EmuMxmFlickerFix,
+            SettingKind::Enum,
+            SettingValue::Enum(1),
             SettingScope::User,
             SettingEffect::Immediate,
             SettingTheme::Emulation,
         )
-        .with_label("MXM palette mix"),
+        .with_domain(Domain::choice(vec![
+            opt(0, "Disabled"),
+            opt(1, "Palette mix"),
+            opt(2, "Frame blend"),
+        ]))
+        .with_label("MXM flicker fix (mappers 800, 801)"),
     );
 }
 
@@ -2987,24 +2995,19 @@ fn video_sprite_limit(out: &mut Vec<SettingDescriptor>) {
 fn video_frame_blend(out: &mut Vec<SettingDescriptor>) {
     // Rust-only (owner request, 2026-12-15): a game that alternates two pictures every frame to
     // make colours the NES has not got (Something Nerdy's MXM games) is shown as the eye saw it
-    // on a CRT, the two frames mixed. Auto mixes them only on the boards that do it; Always mixes
-    // every game's two last frames, as Mesen's frame blender. Off by default (owner, 2026-12-16):
-    // the MXM boards' own palette mix is `emu.mxm_palette_mix`.
+    // on a CRT, the two frames mixed: every game's two last frames, as Mesen's frame blender. Off
+    // by default. The fix of the boards that do it alone is `emu.mxm_flicker_fix` (owner,
+    // 2026-12-18: chosen in the Emulation tab, this one is for every game).
     out.push(
         SettingDescriptor::new(
             SettingId::VideoFrameBlend,
-            SettingKind::Enum,
-            SettingValue::Enum(0),
+            SettingKind::Bool,
+            SettingValue::Bool(false),
             SettingScope::User,
             SettingEffect::Immediate,
             SettingTheme::Video,
         )
-        .with_domain(Domain::choice(vec![
-            opt(0, "Disabled"),
-            opt(1, "Auto"),
-            opt(2, "Always"),
-        ]))
-        .with_label("Frame blend"),
+        .with_label("Frame blend (every game)"),
     );
     // The Blur Busters CRT beam simulator (MIT, slang-shaders' subframe-bfi) after the shader in
     // use: on a display at two refreshes or more a frame, each frame is drawn as the rolling
