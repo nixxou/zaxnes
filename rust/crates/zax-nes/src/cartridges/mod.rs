@@ -1918,6 +1918,12 @@ impl Cartridge {
         K::board(&self.board).ppu_irq_horizon()
     }
 
+    /// [`BoardKind::expansion_quiet`] for this cartridge's board (lot MXM-FAST).
+    #[must_use]
+    pub(crate) fn expansion_quiet_as<K: BoardKind>(&self) -> u32 {
+        K::expansion_quiet(&self.board)
+    }
+
     /// CPU cycles elapsed since power-on, as the cartridge sees them.
     ///
     /// Boards that time anything in CPU cycles read it: the MMC1 shift register ignores a

@@ -402,6 +402,14 @@ impl Mxm {
 
     /// Whether the optimised paths are on: the frame then runs on `MxmKind`.
     #[must_use]
+    /// [`crate::cartridges::BoardKind::expansion_quiet`] for this board (lot MXM-FAST): the APU,
+    /// caught up after a cycle, runs the next `n + 1` cycles in one batch with the `M` of the
+    /// last of them, so every cycle of the batch but the first must leave `M` as it is. With
+    /// `q` the cycles from the next one on that leave it unchanged, that is `q - 1` (or none).
+    pub(crate) const fn apu_quiet_cycles(&self) -> u32 {
+        self.audio.quiet_steps().saturating_sub(1)
+    }
+
     pub const fn is_fast(&self) -> bool {
         self.fast
     }
@@ -1743,15 +1751,15 @@ impl Mapper for Mxm {
         self.read_inhibit = self.read_inhibit.saturating_sub(1);
     }
 
-    /// `M` of REQ-CORE-073: the chip's output, which MesenMXM adds to its APU mix at unit
-    /// gain, in this mixer's units (MX16). **Bipolar**, unlike every other board's `M`: the chip
-    /// mixes signed samples about zero, so a silent chip is exactly 0 and the lower clip is
-    /// the only one that can bind, as for the others.
     fn display_phase(&self) -> Option<bool> {
         // Former Dawn flips the sprites' second plane every frame, its two halves.
         Some(self.sprite_second_plane)
     }
 
+    /// `M` of REQ-CORE-073: the chip's output, which MesenMXM adds to its APU mix at unit
+    /// gain, in this mixer's units (MX16). **Bipolar**, unlike every other board's `M`: the chip
+    /// mixes signed samples about zero, so a silent chip is exactly 0 and the lower clip is
+    /// the only one that can bind, as for the others.
     fn expansion_audio_output(&self) -> Option<i32> {
         Some(self.audio.level())
     }

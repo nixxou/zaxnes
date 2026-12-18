@@ -989,6 +989,21 @@ pub trait BoardKind {
     /// any other path.
     const SYNC_CART_READS: bool = false;
 
+    /// Whether the APU may lag on this kind's path although the board has expansion audio (lot
+    /// MXM-FAST): `true` for [`MxmKind`] alone, whose `M` only moves when its chip renders a
+    /// sample, so the APU can run in batches as long as [`BoardKind::expansion_quiet`] holds. No
+    /// code on any other path.
+    const BATCHES_EXPANSION_AUDIO: bool = false;
+
+    /// How many more cycles the APU may lag before it must be caught up because the board's `M`
+    /// may move (lot MXM-FAST): the CPU cycles after the next one whose board step leaves `M`
+    /// as it is. Read only where [`BoardKind::BATCHES_EXPANSION_AUDIO`] is set.
+    #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
+    #[inline(always)]
+    fn expansion_quiet(_board: &Board) -> u32 {
+        0
+    }
+
     /// The Bit-79 board, on [`Bit79Kind`]'s path; `None` on every other (NES20DB lot 10b).
     #[cfg(feature = "board-bit79")]
     #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
@@ -1040,6 +1055,13 @@ impl<K: BoardKind> BoardKind for Fid<K> {
     const BIT79: bool = K::BIT79;
     const CART_RAM: bool = K::CART_RAM;
     const SYNC_CART_READS: bool = K::SYNC_CART_READS;
+    const BATCHES_EXPANSION_AUDIO: bool = K::BATCHES_EXPANSION_AUDIO;
+
+    #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
+    #[inline(always)]
+    fn expansion_quiet(board: &Board) -> u32 {
+        K::expansion_quiet(board)
+    }
 
     #[cfg(feature = "board-405")]
     #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
@@ -1644,6 +1666,13 @@ impl BoardKind for MxmKind {
     type B = super::mappers::Mxm;
 
     const SYNC_CART_READS: bool = true;
+    const BATCHES_EXPANSION_AUDIO: bool = true;
+
+    #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
+    #[inline(always)]
+    fn expansion_quiet(board: &Board) -> u32 {
+        Self::board(board).apu_quiet_cycles()
+    }
 
     #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
     #[inline(always)]

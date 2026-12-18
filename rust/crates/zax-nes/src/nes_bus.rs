@@ -162,8 +162,9 @@ pub struct NesBus {
     apu_quiet: u32,
     /// Whether the cartridge has expansion audio, asked once in [`NesBus::attach`]. For such a
     /// board the APU is never let lag (`apu_quiet` stays 0) and its `M` is pushed in before the
-    /// cycle it belongs to is run (REQ-CORE-073, REQ-CORE-075). Only the MMC5 sets it; it is
-    /// never read on the per-cycle path, `apu_batching` standing in for it there.
+    /// cycle it belongs to is run (REQ-CORE-073, REQ-CORE-075), except on the MXM-1's own path
+    /// (lot MXM-FAST, [`BoardKind::BATCHES_EXPANSION_AUDIO`]), where it lags while `M` holds. It
+    /// is never read on the per-cycle path, `apu_batching` standing in for it there.
     expansion_audio: bool,
     /// Whether the cartridge is a mapper-99 board, the one board whose register is a `$4016`
     /// write, asked once in [`NesBus::attach`] beside `expansion_audio`. See
@@ -827,12 +828,38 @@ impl NesBus {
         }
         self.apu_lag += 1;
         if self.apu_lag > self.apu_quiet {
-            if K::FAST {
+            if K::BATCHES_EXPANSION_AUDIO {
+                self.catch_up_apu_expansion_as::<K>();
+            } else if K::FAST {
                 self.catch_up_apu_fast();
             } else {
                 self.catch_up_apu();
             }
         }
+    }
+
+    /// [`Self::catch_up_apu`] for a board whose expansion audio lets the APU lag (lot MXM-FAST,
+    /// [`BoardKind::BATCHES_EXPANSION_AUDIO`]): the board's `M` is pushed in, the cycles owed
+    /// run with it, and the APU may then lag as long as both it is quiet and `M` holds
+    /// ([`BoardKind::expansion_quiet`]), so every cycle of a batch is run with the `M` it would
+    /// have had run one by one. Outside [`NesBus::defer_ppu`] it runs on every cycle, as
+    /// [`Self::sync_apu`] does. Every access that syncs the APU still does, pushing `M` first.
+    fn catch_up_apu_expansion_as<K: BoardKind>(&mut self) {
+        if self.apu_lag > 0 {
+            self.push_expansion_audio();
+            self.apu.run_cpu_cycles(self.apu_lag);
+            self.apu_lag = 0;
+        }
+        self.apu_quiet = if self.deferred_ppu {
+            let board = self
+                .cartridge
+                .as_ref()
+                .map_or(0, Cartridge::expansion_quiet_as::<K>);
+            self.apu.quiet_cycles().min(board)
+        } else {
+            0
+        };
+        self.poll_dmc_dma();
     }
 
     /// Catches the PPU up before an access that may see or change it. The access itself

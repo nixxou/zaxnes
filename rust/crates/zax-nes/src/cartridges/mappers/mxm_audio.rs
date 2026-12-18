@@ -186,6 +186,13 @@ impl MxmAudio {
         -(i32::from(self.output) * PULSE_TABLE[PULSE_INDEX_MAX] / MESEN_PULSE_FULL)
     }
 
+    /// How many of the next CPU cycles leave [`Self::level`] as it is (lot MXM-FAST): the
+    /// output only moves on a cycle that renders a sample, and nothing but
+    /// [`Self::step_cpu_cycle`] moves the clock, so this is exact.
+    pub(crate) const fn quiet_steps(&self) -> u32 {
+        self.cpu_rate.saturating_sub(self.clock) / OUTPUT_RATE
+    }
+
     /// One CPU cycle.
     pub(crate) fn step_cpu_cycle(&mut self, prg: &[u8]) {
         self.clock += OUTPUT_RATE;
