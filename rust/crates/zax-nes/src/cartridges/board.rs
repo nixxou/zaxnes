@@ -1000,6 +1000,7 @@ pub trait BoardKind {
     /// as it is. Read only where [`BoardKind::BATCHES_EXPANSION_AUDIO`] is set.
     #[allow(clippy::inline_always)] // Lot CORE-2: the specialised paths rest on these being inlined.
     #[inline(always)]
+    #[must_use]
     fn expansion_quiet(_board: &Board) -> u32 {
         0
     }

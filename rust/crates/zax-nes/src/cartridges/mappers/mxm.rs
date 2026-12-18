@@ -410,6 +410,7 @@ impl Mxm {
         self.audio.quiet_steps().saturating_sub(1)
     }
 
+    #[must_use]
     pub const fn is_fast(&self) -> bool {
         self.fast
     }
