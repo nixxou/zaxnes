@@ -1928,6 +1928,50 @@ const KIRBY_OPTIONS: &[HackOption] = &[
     },
 ];
 
+/// Name of the Former Dawn hack of the host (lot FD-SMOOTH).
+pub const FORMER_DAWN: &str = "Former Dawn";
+
+/// The hacks of the host alone (lot FD-SMOOTH): no byte of the ROM changed, their options read
+/// by the core only. Kept apart from the catalogue, whose every entry patches the ROM or brings a
+/// hack pack; found by the ROM's data CRC ([`host_hack_for`]).
+static HOST_HACKS: [BuiltinPatch; 1] = [BuiltinPatch {
+    name: FORMER_DAWN,
+    game: "Former Dawn",
+    rom_name: "Former Dawn (demo v3.2, Mesen build)",
+    // The Mesen build of the demo (a Something Nerdy MXM board), NES 2.0 header excluded: the
+    // game's camera is read from its RAM (`wide_decode::former_dawn`).
+    source_crc: 0x6A92_7AE7,
+    bps: &[],
+    pack_file: "",
+    options: FORMER_DAWN_OPTIONS,
+    after_other_way_state: None,
+    advanced: false,
+    boot_window: None,
+    boot_window_keeps_prg_ram: false,
+    boot_zone: false,
+    zone_data: false,
+    idle_loop: None,
+}];
+
+/// The options of the Former Dawn hack: aids of the host only (bit 8 and up), the ROM untouched.
+const FORMER_DAWN_OPTIONS: &[HackOption] = &[
+    // The playfield shifted by the camera's fraction of a pixel, which the core works out from
+    // the game's camera and its three-frame step beat (the game moves 2 pixels in 3 frames).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 8,
+        default: false,
+    },
+];
+
+/// The hack of the host made for the ROM whose data CRC is `crc`, if any.
+#[must_use]
+pub fn host_hack_for(crc: u32) -> Option<&'static BuiltinPatch> {
+    HOST_HACKS.iter().find(|patch| patch.source_crc == crc)
+}
+
 /// The options of the Faxanadu pack: testing aids, off by default.
 const FAXANADU_OPTIONS: &[HackOption] = &[
     HackOption {
@@ -3337,6 +3381,22 @@ mod tests {
                 patch.pack_file
             );
         }
+    }
+
+    #[test]
+    fn a_hack_of_the_host_patches_nothing() {
+        for patch in &HOST_HACKS {
+            assert!(patch.bps.is_empty() && patch.pack_file.is_empty(), "{}", patch.name);
+            // Its options are the host's: none reaches the ROM's $500A.
+            assert!(patch.options.iter().all(|option| option.bit >= 8), "{}", patch.name);
+            assert!(
+                patches().iter().all(|other| other.source_crc != patch.source_crc),
+                "{}: a patch of the catalogue is made for its ROM too",
+                patch.name
+            );
+            assert!(crate::wide_decode::camera_for_rom(patch.source_crc).is_some());
+        }
+        assert_eq!(host_hack_for(0x6A92_7AE7).map(|patch| patch.name), Some(FORMER_DAWN));
     }
 
     #[test]

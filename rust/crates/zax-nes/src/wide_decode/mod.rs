@@ -19,6 +19,7 @@ mod castlevania;
 mod excitebike;
 mod faxanadu;
 mod ff1;
+mod former_dawn;
 pub mod guest;
 mod kirby;
 mod megaman;
@@ -250,6 +251,18 @@ pub trait MarginDecoder: Sync {
         None
     }
 
+    /// [`MarginDecoder::camera_position`] for a game that keeps no fraction of its camera and
+    /// moves it on a beat (Former Dawn: two pixels every three frames), which the decoder works
+    /// out from the camera's pixels at the two reads before this one (`previous`, the last
+    /// first), `None` where there was none. The camera's own reading by default.
+    fn camera_position_seen(
+        &self,
+        memory: &DecoderMemory<'_>,
+        _previous: [Option<i32>; 2],
+    ) -> Option<(i32, u8)> {
+        self.camera_position(memory)
+    }
+
     /// Whether the decoder also reads the strip of a few lines between the playfield's last
     /// row the PPU kept and a split under it (a status bar), which the PPU keeps no row of (it
     /// keeps a row on the line its fine Y scroll is 1): read on one tile row down with the row
@@ -265,6 +278,18 @@ pub trait MarginDecoder: Sync {
     /// most of its rows placed. 0 by default: every row placed gets its margins.
     fn minimum_rows(&self) -> usize {
         0
+    }
+}
+
+/// Lot FD-SMOOTH: the camera reader of an unpatched ROM whose data (iNES header excluded) has
+/// CRC-32 `crc`, for the smooth scrolling alone (`emu.smooth_scroll_ahead` takes the game's
+/// camera from it instead of guessing from the scroll): no margins, no widescreen, apart from
+/// [`for_rom`] so that a widened game's path stays as it was.
+#[must_use]
+pub fn camera_for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
+    match crc {
+        former_dawn::SOURCE_CRC => Some(&former_dawn::FormerDawn),
+        _ => None,
     }
 }
 

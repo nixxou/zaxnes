@@ -144,6 +144,13 @@ pub struct NesCore {
     /// The margin decoder of the ROM loaded, found by [`NesCore::find_margin_decoder`] when the
     /// ROM, the pack or `emu.builtin_patches` changes, and read by `end_frame` every frame.
     decoder: Option<&'static dyn crate::wide_decode::MarginDecoder>,
+    /// Lot FD-SMOOTH: the hack of the host made for the ROM ([`crate::builtin_patches::host_hack_for`]),
+    /// its options the core's alone; its camera reader ([`crate::wide_decode::camera_for_rom`]),
+    /// which its `smooth_scroll` option follows instead of the run-ahead's guess; and the camera's
+    /// pixels at the read before the last one (`camera_read` has the last).
+    host_hack: Option<&'static crate::builtin_patches::BuiltinPatch>,
+    camera_decoder: Option<&'static dyn crate::wide_decode::MarginDecoder>,
+    camera_before: Option<i32>,
     /// The sprites that move with the camera (Kirby, the camera on him), which the shift must
     /// leave where they are: their record indices in the picture just made, and their screen
     /// places; the camera's pixels the last picture showed, and every sprite's place there.
@@ -237,6 +244,9 @@ impl NesCore {
             fast_core: false,
             slice: None,
             decoder: None,
+            host_hack: None,
+            camera_decoder: None,
+            camera_before: None,
             steady_sprites: Vec::new(),
             steady_places: Vec::new(),
             shown_camera: None,
@@ -2892,8 +2902,15 @@ impl NesCore {
                 self.find_playfield_end(aid_decoder);
             }
         }
-        self.smooth_scroll(aid_decoder);
-        self.smooth_scroll_ahead();
+        // Lot FD-SMOOTH: a hack of the host (Former Dawn), its `smooth_scroll` option on, has the
+        // camera its reader finds in the game's RAM followed, the run-ahead's guess left aside.
+        let camera_aid = if aid_decoder.is_none() && self.smooth_scroll_on {
+            self.camera_decoder
+        } else {
+            None
+        };
+        self.smooth_scroll(aid_decoder.or(camera_aid), camera_aid.is_some());
+        self.smooth_scroll_ahead(camera_aid.is_some());
         // The frame that turns everything off has run; the next one need not come back here.
         self.smooth_scroll_live = self.smooth_scroll_on || self.smooth_ahead;
     }
@@ -2906,6 +2923,12 @@ impl NesCore {
     /// the five commercial games came from. This runs at every point an answer can move: a ROM
     /// loaded or closed, a pack installed, the options set, `emu.builtin_patches` turned.
     fn refresh_patch_cache(&mut self) {
+        self.host_hack = self
+            .rom_crc
+            .and_then(crate::builtin_patches::host_hack_for);
+        self.camera_decoder = self
+            .host_hack
+            .and_then(|patch| crate::wide_decode::camera_for_rom(patch.source_crc));
         let on = self.hack_option_on("smooth_scroll");
         if on && !self.smooth_scroll_on {
             self.smooth_scroll_live = true;
@@ -2923,6 +2946,7 @@ impl NesCore {
         self.builtin_patch
             .and_then(crate::builtin_patches::by_name)
             .or_else(|| self.pack.as_ref().map(|(patch, _)| *patch))
+            .or(self.host_hack)
     }
 
     /// Has `decoder` fill the margins of the frame just run from the game's memory.
@@ -2930,10 +2954,15 @@ impl NesCore {
     /// on, the picture just made is shown shifted left by the fraction of a pixel its camera was
     /// past its scroll (read after the frame before: the RAM is a frame ahead of the picture), down
     /// to the playfield's bottom ([`NesCore::picture_shift`]). Nothing read with the option off.
-    fn smooth_scroll(&mut self, decoder: Option<&dyn crate::wide_decode::MarginDecoder>) {
+    fn smooth_scroll(
+        &mut self,
+        decoder: Option<&dyn crate::wide_decode::MarginDecoder>,
+        camera_aid: bool,
+    ) {
         // An aid of the game's hack pack (in the Hacks), with or without its widescreen patch: the
         // camera its code reports, else the one a margin decoder reads. Worked out when the
-        // options change, not here: see `refresh_smooth_scroll`.
+        // options change, not here: see `refresh_smooth_scroll`. Or (lot FD-SMOOTH) the camera
+        // reader of a hack of the host, whose option is the same `smooth_scroll`.
         let on = self.smooth_scroll_on;
         self.picture_motion = None;
         let report = self.bus.ppu_mut().wide_mut().take_camera_report();
@@ -2945,6 +2974,7 @@ impl NesCore {
         if !on {
             self.camera_fraction = None;
             self.camera_read = None;
+            self.camera_before = None;
             self.report_age = None;
             self.picture_shift = None;
             self.steady_sprites.clear();
@@ -2981,26 +3011,35 @@ impl NesCore {
             self.camera_read
         } else {
             self.report_age = None;
+            let previous = [self.camera_read.map(|(pixels, _)| pixels), self.camera_before];
             let (ram, _, cartridge) = self.bus.decoder_parts();
             decoder.zip(cartridge).and_then(|(decoder, cartridge)| {
-                decoder.camera_position(&crate::wide_decode::DecoderMemory {
-                    ram,
-                    prg_ram: cartridge.memory().prg_ram(),
-                    prg_rom: cartridge.rom().prg_rom(),
-                    nametable: &|_| 0,
-                    nametable_written: &|_| 0,
-                })
+                decoder.camera_position_seen(
+                    &crate::wide_decode::DecoderMemory {
+                        ram,
+                        prg_ram: cartridge.memory().prg_ram(),
+                        prg_rom: cartridge.rom().prg_rom(),
+                        nametable: &|_| 0,
+                        nametable_written: &|_| 0,
+                    },
+                    previous,
+                )
             })
         };
         let Some((pixels, fraction)) = read else {
             self.camera_fraction = None;
             self.camera_read = None;
+            self.camera_before = None;
             return;
         };
+        self.camera_before = self.camera_read.map(|(last, _)| last);
         // A fraction that goes round 256 with the pixels still is no longer the camera's (Kirby
         // turning round, the camera at rest): its last value is kept until the pixels move, the
         // picture still rather than shaking.
+        // (Not for a camera reader, whose fraction is the beat's: Former Dawn's goes from 0 to
+        // two thirds with the pixels still on every step right, and is 0 at rest.)
         match self.camera_read {
+            _ if camera_aid => self.camera_decoupled = false,
             Some((last, _)) if last != pixels => self.camera_decoupled = false,
             Some((_, last)) if fraction.abs_diff(last) > 128 => self.camera_decoupled = true,
             None => self.camera_decoupled = false,
@@ -3082,9 +3121,10 @@ impl NesCore {
     /// frame's scroll, then slides to its own over the frame (the motion times the display's
     /// phase), the run-ahead's frame of latency spent on it. Without run-ahead, the same a frame
     /// late.
-    fn smooth_scroll_ahead(&mut self) {
-        // The game's own camera, when its hack reads it, comes first (owner request).
-        if !self.smooth_ahead || self.smooth_scroll_on {
+    fn smooth_scroll_ahead(&mut self, camera_aid: bool) {
+        // The game's own camera, when its hack reads it, comes first (owner request); so does
+        // a camera reader's (lot FD-SMOOTH).
+        if !self.smooth_ahead || self.smooth_scroll_on || camera_aid {
             self.last_scroll = None;
             return;
         }
@@ -3401,6 +3441,7 @@ impl NesCore {
     pub fn options_patch(&self) -> Option<&'static str> {
         self.builtin_patch
             .or_else(|| self.pack.as_ref().map(|(patch, _)| patch.name))
+            .or_else(|| self.host_hack.map(|patch| patch.name))
     }
 
     /// The options of the built-in patch applied to the ROM loaded (none without one).
@@ -3409,7 +3450,13 @@ impl NesCore {
         if let Some(patch) = self.builtin_patch.and_then(crate::builtin_patches::by_name) {
             return patch.options.to_vec();
         }
-        // Without the patch running, the options of a hack pack's aids (each turned on apart).
+        // Without the patch running, the options of a hack pack's aids (each turned on apart);
+        // else those of a hack of the host (lot FD-SMOOTH), the ROM untouched.
+        if self.pack.is_none() {
+            return self
+                .host_hack
+                .map_or_else(Vec::new, |patch| patch.options.to_vec());
+        }
         self.pack.as_ref().map_or_else(Vec::new, |(patch, pack)| {
             patch
                 .options
