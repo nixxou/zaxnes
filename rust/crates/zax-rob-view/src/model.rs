@@ -1,5 +1,5 @@
 //! The robot's 3D model (lot ROB): Robert's meshes (github.com/Aluminite/Robert, GPL-3.0, by
-//! Aluminite) as `rust/tools/rob/convert_robert.py` baked them into `assets/rob/`. Embedded in
+//! Aluminite) as `rust/tools/rob/convert_robert.py` baked them into this crate's `assets/`. Embedded in
 //! the binary, so every platform has it; replacing the look means replacing those files.
 
 use std::collections::HashMap;
@@ -134,9 +134,9 @@ impl Texture {
     pub const fn file(self) -> Option<&'static [u8]> {
         match self {
             Self::White | Self::Screen => None,
-            Self::Head => Some(include_bytes!("../../assets/rob/head.png")),
-            Self::Block => Some(include_bytes!("../../assets/rob/block.png")),
-            Self::Gyro => Some(include_bytes!("../../assets/rob/gyro.png")),
+            Self::Head => Some(include_bytes!("../assets/head.png")),
+            Self::Block => Some(include_bytes!("../assets/block.png")),
+            Self::Gyro => Some(include_bytes!("../assets/gyro.png")),
         }
     }
 }
@@ -291,7 +291,7 @@ impl Model {
     pub fn get() -> &'static Self {
         static MODEL: OnceLock<Model> = OnceLock::new();
         MODEL.get_or_init(|| {
-            Self::parse(include_str!("../../assets/rob/robot.json")).unwrap_or_else(|_| Self {
+            Self::parse(include_str!("../assets/robot.json")).unwrap_or_else(|_| Self {
                 nodes: HashMap::new(),
                 meshes: HashMap::new(),
             })
@@ -369,7 +369,7 @@ mod tests {
 
     #[test]
     fn the_embedded_model_holds_every_part_the_view_draws() {
-        let model = Model::parse(include_str!("../../assets/rob/robot.json")).unwrap();
+        let model = Model::parse(include_str!("../assets/robot.json")).unwrap();
         for path in [
             "Robot/BaseAndHead",
             "Robot/BaseAndHead/LED",

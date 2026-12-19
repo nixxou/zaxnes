@@ -1,0 +1,19 @@
+[package]
+name = "zax-rob-view"
+description = "The virtual R.O.B. drawn in software: its model, posed from zax_nes::rob, and the player's hand (application and libretro core)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+zax-core-api = { path = "../zax-core-api" }
+zax-engine3d = { path = "../zax-engine3d" }
+zax-nes = { path = "../zax-nes" }
+zax-render = { path = "../zax-render" }
+serde = { workspace = true }
+serde_json = { workspace = true }

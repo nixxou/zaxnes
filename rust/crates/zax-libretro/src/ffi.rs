@@ -1546,6 +1546,12 @@ pub extern "C" fn retro_run() {
         feed_accessories(&frontend, core);
         // LIBRETRO-PORTABLE L3: the expansion port's accessory, which may take pad buttons.
         crate::expansion::feed(core, &FrontendReads(&frontend), &mut word);
+        // LIBRETRO-PORTABLE L4: the pointer is the player's hand over R.O.B.'s panel.
+        if core.has_rob() {
+            use crate::expansion::Reads as _;
+            let reads = FrontendReads(&frontend);
+            core.set_rob_pointer(reads.pointer(), reads.click());
+        }
         follow_hd_pack(core);
         core.run(word);
         keep_storage(core, false);

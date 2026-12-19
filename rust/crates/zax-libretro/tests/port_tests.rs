@@ -459,6 +459,47 @@ fn the_expansion_accessories_of_the_game_database_are_plugged() {
     assert_eq!([1, 2, 3, 0], content[..4]);
 }
 
+/// Gyromite (World): R.O.B. with its gyro set in the game database.
+const GYROMITE: u32 = 0x023A_5A32;
+
+/// LIBRETRO-PORTABLE L4: R.O.B. stands in front of the screen for the games made for it, its
+/// picture on the right of the game's, three times the game's size; off, the game is alone.
+#[test]
+fn rob_is_drawn_beside_the_games_made_for_it() {
+    let mut gyromite = load(&rom_of_crc(GYROMITE));
+    assert!(gyromite.has_rob());
+    gyromite.run(0);
+    let (pixels, width, height) = gyromite.picture();
+    assert_eq!(720, height);
+    assert!(width > 768 + 300, "{width}");
+    assert_eq!((width * height) as usize, pixels.len());
+    // The game's picture three times its size on the left; the robot's room on the right.
+    let alone = Options {
+        rob: false,
+        ..plain()
+    };
+    let mut game = Core::load(&rom_of_crc(GYROMITE), "ports.nes", alone).unwrap();
+    game.run(0);
+    let (game_pixels, game_width, _) = game.picture();
+    let white = game_pixels[(120 * game_width + 128) as usize];
+    assert_eq!(white, pixels[(360 * width + 384) as usize]);
+    let right = &pixels[(360 * width + 768) as usize..((360 + 1) * width) as usize];
+    assert!(right.iter().any(|pixel| *pixel != white));
+    // The pointer over the panel shows the hand there.
+    gyromite.set_rob_pointer(Some((0.9, 0.5)), false);
+    gyromite.run(0);
+    assert_eq!((width, height), gyromite.picture_size());
+    let off = Options {
+        rob: false,
+        ..plain()
+    };
+    let _ = gyromite.set_options(off);
+    assert!(!gyromite.has_rob());
+    gyromite.run(0);
+    assert_eq!((256, 240), gyromite.picture_size());
+    assert!(!load(&rom()).has_rob());
+}
+
 /// The paddle's knob: the mouse turns it by its travel, the stick and L2 / R2 by steps, never
 /// past either end. The mat's buttons come from the `RetroPad`'s in their order.
 #[test]

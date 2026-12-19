@@ -10,9 +10,9 @@
 
 use std::sync::OnceLock;
 
-use zax_platform::ui_image::UiPicture;
+use crate::Picture;
 
-use super::model::Texture;
+use crate::model::Texture;
 
 /// The nearest distance in front of the eye that is drawn, in metres.
 const NEAR: f32 = 0.01;
@@ -139,7 +139,7 @@ pub fn render(
     width: usize,
     height: usize,
     screen: Option<&Image>,
-) -> UiPicture {
+) -> Picture {
     let width = width.max(1);
     let height = height.max(1);
     let samples = if width * height * 4 <= MOST_SAMPLES {
@@ -210,7 +210,7 @@ pub fn render(
             });
         }
     });
-    UiPicture {
+    Picture {
         width: u32::try_from(width).unwrap_or(0),
         height: u32::try_from(height).unwrap_or(0),
         rgba,

@@ -165,6 +165,11 @@ const CROSS: &str = "Cross";
 /// LIBRETRO-PORTABLE L3: the Famicom expansion port's accessories of the games made for them.
 const EXPANSION: &str = "zaxnes_expansion_accessories";
 
+/// LIBRETRO-PORTABLE L4: R.O.B., its room, its arm turned left for right.
+const ROB: &str = "zaxnes_rob";
+const ROB_ROOM: &str = "zaxnes_rob_room";
+const ROB_INVERT: &str = "zaxnes_rob_invert";
+
 /// Which loop runs the console.
 const CORE_VARIANT: &str = "zaxnes_core_variant";
 const VARIANTS: [&str; 3] = ["Standard", "Fidelity+", "Fast"];
@@ -430,7 +435,7 @@ fn placed(key: &str, category: &'static str) -> (&'static str, u8) {
         | "zaxnes_zapper_sight_1"
         | "zaxnes_zapper_sight_2" => ("emulation", 2),
         MXM_FLICKER => ("emulation", 6),
-        FOUR_PLAYERS | EXPANSION => ("emulation", 7),
+        FOUR_PLAYERS | EXPANSION | ROB | ROB_ROOM | ROB_INVERT => ("emulation", 7),
         SMOOTH => ("emulation", 3),
         SMOOTH_AHEAD => ("emulation", 4),
         SMOOTH_3D => ("emulation", 5),
@@ -960,6 +965,42 @@ pub fn declarations(hacks: &[HackOption]) -> Vec<Declaration> {
         )
         .switch(true),
     );
+    list.push(
+        Declaration::new(
+            ROB,
+            "R.O.B.",
+            "R.O.B.",
+            "emulation",
+            "The robot in front of the screen for the games made for it (Gyromite, Stack-Up), \
+             as the application's: it sees the screen's flashes and its trays press pad 2's A \
+             and B. It is drawn on the right of the picture (in 2D); the pointer (mouse or \
+             touch) is your hand there: click a fallen gyro or block, then the place to put it; \
+             drag to turn the view.",
+        )
+        .switch(true),
+    );
+    list.push(
+        Declaration::new(
+            ROB_ROOM,
+            "R.O.B. room",
+            "R.O.B. room",
+            "emulation",
+            "The robot's room: the floor, the walls and the television showing the game. Off, \
+             a plain dark floor (lighter to draw).",
+        )
+        .switch(true),
+    );
+    list.push(
+        Declaration::new(
+            ROB_INVERT,
+            "R.O.B. arm left for right",
+            "R.O.B. arm left for right",
+            "emulation",
+            "The robot's arm turns the other way for the same command, its table reflected with \
+             it, for a game or a habit that expects it so.",
+        )
+        .switch(false),
+    );
     for (port, key) in ZAPPER_AIM.iter().enumerate() {
         let label = format!("Zapper aim, port {}", port + 1);
         list.push(
@@ -1374,6 +1415,9 @@ fn read_explicit(value: &dyn Fn(&str) -> Option<String>, hacks: &[HackOption]) -
                 .unwrap_or_default()
         }),
         expansion_accessories: enabled(EXPANSION, defaults.expansion_accessories),
+        rob: enabled(ROB, defaults.rob),
+        rob_room: enabled(ROB_ROOM, defaults.rob_room),
+        rob_invert: enabled(ROB_INVERT, defaults.rob_invert),
         zapper_sight: ZAPPER_SIGHT.map(|key| {
             value(key)
                 .filter(|name| crate::sights::names().iter().any(|known| known == name))

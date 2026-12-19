@@ -43,6 +43,13 @@ frontends.
     `<game>.turbofile` and `<game>.battlebox`, as the application names them;
   - the microphone of the Famicom's second pad, for every game: pad 2's L3 (pad 1's for a
     game without a coin slot).
+  **R.O.B.** (option *R.O.B.*, on) stands in front of the screen for Gyromite and Stack-Up, as
+  in the application: it sees the screen's flashes and its trays press pad 2's A and B. In 2D
+  the picture shows the game on the left, three times its size, and the robot in its room on
+  the right (option *R.O.B. room*: off, a plain floor, lighter to draw; *R.O.B. arm left for
+  right*). The frontend's pointer (mouse or touch) is your hand over the robot: click a fallen
+  gyro or block, then the place to put it; drag to turn the view. A game that plays in 3D with
+  its profile keeps the robot working, but drawn only in 2D (renderer option "2D only").
   The option *Four players* plugs the adapter for players three and four, whose pads are ports
   3 and 4: Auto for the games the game database names one for (the Four Score, the Famicom's
   adapter), On for every game, Off never. The Zapper is the

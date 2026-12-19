@@ -60,3 +60,12 @@ Left out on purpose: the Wii Remote and its accessories (desktop hardware), the 
   Turbo File and Battle Box in `<save folder>/<game>.turbofile|.battlebox`, written every 30 s
   when changed and at unload. Barcode Battler left out: its code is typed or read by a camera,
   neither of which a core option can carry.
+- L4 done: crate `zax-rob-view` (the application's `rob/model.rs`, `rob/raster.rs`, the assets,
+  and the imgui-free part of `rob/view.rs`: `RobotView::render` and `RobotView::hand`); the
+  application keeps the imgui layer (`zax-app/src/rob/view.rs`: picture ids, the glove). The
+  core: options *R.O.B.*, *R.O.B. room*, *R.O.B. arm left for right*; the robot's pad 2 bits
+  before the frame, `end_frame` after; in 2D a 1236x720 picture (game x3, robot panel), the
+  pointer as the hand and a drag turning the view. Checked on Gyromite (`G:/3DSen/rob-roms`):
+  the title beside the robot, the robot moving on the game's flashes; 8.5 ms a frame with the
+  room. Not drawn in 3D (Gyromite has a 3dSen profile): left, the robot works without its
+  picture there.

@@ -187,7 +187,7 @@ The script keeps every node and pivot of Robert's scene and its accessories, so 
 exactly as before. Rebuild:
 
     python rust/tools/rob/convert_robert.py RobotScene.tscn <folder of its PNGs> <tmp>
-    python rust/tools/rob/build_robot.py <tmp>/robot.json rust/crates/zax-app/assets/rob/robot.json
+    python rust/tools/rob/build_robot.py <tmp>/robot.json rust/crates/zax-rob-view/assets/robot.json
 
 **Side-by-side check (owner rule: every change of the model):** set `ZAXNES_ROB_COMPARE` to another
 `robot.json` (for instance the one `convert_robert.py` writes) and the robot view is split, that

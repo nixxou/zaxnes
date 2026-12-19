@@ -6,8 +6,6 @@
 //! console: a savestate, a rewind or a reset of the console leaves it where it is, as they would
 //! leave the real one.
 
-pub mod model;
-pub mod raster;
 pub mod view;
 
 use zax_nes::rob::Accessory;
@@ -89,16 +87,5 @@ pub fn restore_state(rob: &mut zax_nes::rob::Rob, state: &serde_json::Value) -> 
     }
 }
 
-/// The share of the window's width the game keeps while the robot is shown: a 4:3 picture as
-/// tall as the view, but never more than this share, so that the robot keeps some room.
-const GAME_SHARE_MAX: f32 = 0.62;
-
-/// The width of the game's view, out of a view of `width` by `height`, when the robot is shown
-/// on its right.
-#[must_use]
-#[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)] // Screen sizes.
-pub fn game_width(width: i32, height: i32) -> i32 {
-    let four_three = (height as f32 * 4.0 / 3.0).round() as i32;
-    let most = (width as f32 * GAME_SHARE_MAX).round() as i32;
-    four_three.min(most).clamp(1, width.max(1))
-}
+/// The width of the game's view beside the robot (shared with the libretro core).
+pub use zax_rob_view::game_width;

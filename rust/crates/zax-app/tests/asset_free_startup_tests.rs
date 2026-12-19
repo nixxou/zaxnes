@@ -280,9 +280,9 @@ fn req_pub_002_the_repository_carries_no_asset_file() {
             } else if relative.starts_with("rust/profiles") {
                 // and the 3D profiles made for Zaxnes
                 profiles += 1;
-            } else if relative.starts_with("rust/crates/zax-app/assets/rob") {
+            } else if relative.starts_with("rust/crates/zax-rob-view/assets") {
                 // and the virtual R.O.B.'s three textures, from Robert (GPL-3.0, lot ROB),
-                // embedded in the executable
+                // embedded in the executable and the libretro core (lot LIBRETRO-PORTABLE L4)
                 robot += 1;
             } else if relative.starts_with("rust/crates/zax-platform/potato") {
                 // and the CRT television look's colour tables, from the Mega Bezel and guest(r)

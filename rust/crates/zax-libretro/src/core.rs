@@ -92,6 +92,13 @@ pub struct Options {
     /// LIBRETRO-PORTABLE L3: the Famicom expansion port's accessories of the games made for
     /// them (`crate::expansion`), plugged; off, those games have their pads.
     pub expansion_accessories: bool,
+    /// LIBRETRO-PORTABLE L4: R.O.B. in front of the screen for the games made for it (Gyromite,
+    /// Stack-Up), drawn on the right of the 2D picture.
+    pub rob: bool,
+    /// The robot's room (floor, walls, television); off, a plain dark floor.
+    pub rob_room: bool,
+    /// The robot's arm turns left for right (the application's `video.rob_invert_turn`).
+    pub rob_invert: bool,
     /// LIBRETRO-PORTABLE L2: the sight of each port's Zapper, a file of the `crosshairs` folder
     /// (`crate::sights`); empty for the cross.
     pub zapper_sight: [String; 2],
@@ -151,6 +158,9 @@ impl Default for Options {
             stick_dead_zone: 0.15,
             zapper_sight: [String::new(), String::new()],
             expansion_accessories: true,
+            rob: true,
+            rob_room: true,
+            rob_invert: false,
             optimized_lua: false,
             extra_percent: 0,
             strict_edges: false,
@@ -261,6 +271,16 @@ pub struct Core {
     knob: f32,
     /// LIBRETRO-PORTABLE L1: where each port's stick sight is, 0 to 1 across and down.
     stick_sights: [[f32; 2]; 2],
+    /// LIBRETRO-PORTABLE L4: R.O.B. and its set, while the game stands it in front of the
+    /// screen; its view (camera, hand); the picture shown with it (the game's on the left, the
+    /// robot's on the right) and its size; where the pointer went down, for a drag.
+    rob: Option<(zax_ports::RobSet, zax_nes::rob::Rob)>,
+    rob_view: zax_rob_view::view::RobotView,
+    rob_frame: Vec<u32>,
+    rob_size: (u32, u32),
+    rob_pointer: Option<([f32; 2], bool)>,
+    rob_view_pressed: bool,
+    rob_drag: Option<[f32; 2]>,
 }
 
 impl Core {
@@ -335,6 +355,13 @@ impl Core {
             previous_frame: Vec::new(),
             knob: 0.5,
             stick_sights: [[0.5, 0.5]; 2],
+            rob: None,
+            rob_view: zax_rob_view::view::RobotView::default(),
+            rob_frame: Vec::new(),
+            rob_size: (0, 0),
+            rob_pointer: None,
+            rob_view_pressed: false,
+            rob_drag: None,
         };
         core.dithering_board = core.nes.cartridge().is_some_and(|cartridge| {
             board_dithers(cartridge.mapper_number(), cartridge.rom().header().submapper)
@@ -449,7 +476,8 @@ impl Core {
         }
         let before = (self.margin(), self.options.overscan);
         let replug = options.four_players != self.options.four_players
-            || options.expansion_accessories != self.options.expansion_accessories;
+            || options.expansion_accessories != self.options.expansion_accessories
+            || options.rob != self.options.rob;
         self.options = options;
         if replug {
             self.apply_ports();
@@ -796,6 +824,13 @@ impl Core {
     }
 
     pub fn run(&mut self, input: u16) {
+        // LIBRETRO-PORTABLE L4: what R.O.B.'s trays press on pad 2, then the frame it sees.
+        let input = input | self.rob.as_ref().map_or(0, |(_, rob)| rob.pad_two_bits());
+        self.run_frames(input);
+        self.after_rob_frame();
+    }
+
+    fn run_frames(&mut self, input: u16) {
         self.fns.advance(&mut self.nes);
         // Lot CHEATS: the RAM codes before the frame, as every frame.
         for write in &self.ram_cheats {
@@ -1204,6 +1239,10 @@ impl Core {
     /// The last frame's picture, 0RGB a pixel, row after row, and its width and height.
     #[must_use]
     pub fn picture(&self) -> (&[u32], u32, u32) {
+        // LIBRETRO-PORTABLE L4: the game with R.O.B. on its right.
+        if self.rob_shown() && !self.rob_frame.is_empty() {
+            return (&self.rob_frame, self.rob_size.0, self.rob_size.1);
+        }
         if self.eyes_shown() {
             if self.options.sbs_famicom == 0 {
                 return (&self.eyes[0], self.width, self.height);
@@ -1226,6 +1265,9 @@ impl Core {
     /// the options in force, the one they ask for.
     #[must_use]
     pub fn picture_size(&self) -> (u32, u32) {
+        if self.rob_shown() && !self.rob_frame.is_empty() {
+            return self.rob_size;
+        }
         if self.famicom_side_by_side() {
             return (self.width * 2, self.height);
         }
@@ -1448,6 +1490,129 @@ impl Core {
             .filter(|&mapper| zax_nes::cartridges::Cartridge::is_untested(mapper))
     }
 
+    /// LIBRETRO-PORTABLE L4: whether R.O.B. stands in front of the screen.
+    #[must_use]
+    pub fn has_rob(&self) -> bool {
+        self.rob.is_some()
+    }
+
+    /// Whether the picture shows the robot on the right of the game: R.O.B. there, the game in
+    /// 2D (not the 120 Hz smooth scrolling, nor a Famicom 3D System picture).
+    fn rob_shown(&self) -> bool {
+        self.rob.is_some() && self.three_d.is_none() && !self.smooth() && !self.eyes_shown()
+    }
+
+    /// The robot's frame: it sees the picture the console has just shown, and the frame's time
+    /// goes by for it; then the picture with the robot on the right is made.
+    fn after_rob_frame(&mut self) {
+        #[allow(clippy::cast_possible_truncation)] // A frame's length.
+        let seconds = 1.0 / self.frames_per_second();
+        if let Some((_, rob)) = self.rob.as_mut() {
+            rob.end_frame(self.nes.ppu(), seconds);
+        }
+        if self.rob_shown() {
+            #[allow(clippy::cast_possible_truncation)] // A frame's length.
+            self.compose_rob(seconds as f32);
+        }
+    }
+
+    /// The game's picture `ROB_SCALE` times its size on the left, the robot drawn on the right
+    /// (`zax_rob_view`), a panel as tall as the game and a little wider than half of it, in
+    /// square pixels whatever the console's pixel shape.
+    fn compose_rob(&mut self, seconds: f32) {
+        const ROB_SCALE: u32 = 3;
+        let (width, height) = (self.width.max(1), self.height.max(1));
+        let (game_w, rows) = (width * ROB_SCALE, height * ROB_SCALE);
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_precision_loss)]
+        let panel_w = ((rows as f32 * 0.65 / self.pixel_aspect()).round() as u32).max(16);
+        let total = game_w + panel_w;
+        self.rob_view.set_options(zax_rob_view::view::RoomOptions {
+            room: self.options.rob_room,
+            tv: self.options.rob_room,
+            invert_turn: self.options.rob_invert,
+            ..zax_rob_view::view::RoomOptions::default()
+        });
+        let palette = self.nes.palette_ram();
+        let records = self.nes.tile_records().to_vec();
+        #[allow(clippy::cast_precision_loss)] // Picture sizes.
+        let panel = zax_rob_view::view::Panel {
+            min: [0.0, 0.0],
+            max: [panel_w as f32, rows as f32],
+        };
+        let Some((_, rob)) = self.rob.as_mut() else {
+            return;
+        };
+        let drawn = self.rob_view.render(
+            rob,
+            zax_rob_view::view::Screen {
+                records: &records,
+                palette: &palette,
+            },
+            panel,
+            1.0,
+            seconds,
+        );
+        // The hand: the frontend's pointer over the robot's panel picks a fallen gyro or block
+        // up and puts it back; a drag turns the view.
+        let hand = self.rob_pointer.and_then(|(at, down)| {
+            #[allow(clippy::cast_precision_loss)] // Picture sizes.
+            let point = [at[0] * total as f32 - game_w as f32, at[1] * rows as f32];
+            let was_down = self.rob_view_pressed;
+            self.rob_view_pressed = down;
+            let input = zax_rob_view::view::HandInput {
+                pointer: point,
+                inside: point[0] >= 0.0,
+                pressed: down && !was_down,
+                released: !down && was_down,
+            };
+            if down && was_down && point[0] >= 0.0 {
+                if let Some(last) = self.rob_drag {
+                    self.rob_view.orbit(point[0] - last[0], point[1] - last[1]);
+                }
+                self.rob_drag = Some(point);
+            } else {
+                self.rob_drag = down.then_some(point);
+            }
+            self.rob_view.hand(rob, &drawn.hand, input)
+        });
+        let mut frame = vec![0_u32; (total * rows) as usize];
+        for y in 0..rows {
+            let source = &self.frame[((y / ROB_SCALE) * width) as usize..][..width as usize];
+            let row = &mut frame[(y * total) as usize..][..total as usize];
+            for x in 0..game_w {
+                row[x as usize] = source[(x / ROB_SCALE) as usize];
+            }
+        }
+        for (shown, at, picture) in &drawn.pictures {
+            if *shown != zax_rob_view::view::Shown::Scene || !picture.is_whole() {
+                continue;
+            }
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Panel corners.
+            let (left, top) = (at.min[0] as u32, at.min[1] as u32);
+            for y in 0..picture.height.min(rows.saturating_sub(top)) {
+                for x in 0..picture.width.min(panel_w.saturating_sub(left)) {
+                    let at = ((y * picture.width + x) * 4) as usize;
+                    let [r, g, b, a] = [0, 1, 2, 3].map(|k| picture.rgba[at + k]);
+                    let out = &mut frame[((top + y) * total + game_w + left + x) as usize];
+                    *out = crate::sights::blend(0, [r, g, b, a]);
+                }
+            }
+        }
+        if let Some(hand) = hand {
+            #[allow(clippy::cast_possible_truncation)] // A point of the picture.
+            let at = (hand.at[0] as i32 + game_w as i32, hand.at[1] as i32);
+            draw_hand(&mut frame, (total, rows), at, hand.holding);
+        }
+        self.rob_frame = frame;
+        self.rob_size = (total, rows);
+    }
+
+    /// LIBRETRO-PORTABLE L4: where the frontend's pointer is on the picture (0 to 1 across and
+    /// down) and whether its button is held, for R.O.B.'s hand; none away from the picture.
+    pub fn set_rob_pointer(&mut self, pointer: Option<(f32, f32)>, down: bool) {
+        self.rob_pointer = pointer.map(|(x, y)| ([x, y], down));
+    }
+
     /// LIBRETRO-PORTABLE L3: the controller ports, to plug an accessory and give it what the
     /// player does.
     pub fn ports_mut(&mut self) -> &mut zax_nes::input::InputPorts {
@@ -1609,6 +1774,20 @@ impl Core {
             expansion == zax_gamedb::Expansion::HyperShot
                 && plan.devices()[1] == zax_ports::PortDevice::Zapper,
         );
+        // LIBRETRO-PORTABLE L4: R.O.B. with the set the game database names for the game, as
+        // the application's `zax_ports::rob` (the robot is in no port).
+        let set = zax_ports::rob(self.options.rob, &self.port_inputs());
+        if self.rob.as_ref().map(|(had, _)| *had) != set {
+            self.rob = set.map(|set| {
+                let accessory = match set {
+                    zax_ports::RobSet::Gyro => zax_nes::rob::Accessory::gyromite(),
+                    zax_ports::RobSet::Blocks => zax_nes::rob::Accessory::stack_up(),
+                };
+                (set, zax_nes::rob::Rob::new(accessory))
+            });
+            self.rob_frame.clear();
+            self.framed = false;
+        }
         // LIBRETRO-PORTABLE L3: the expansion port's accessories other than this game's are
         // unplugged (`crate::expansion::feed` plugs its own every frame).
         let own = self.expansion_accessory();
@@ -2030,6 +2209,38 @@ fn frames_match(
         }
     }
     total > 0 && same * 10 >= total * 9
+}
+
+/// LIBRETRO-PORTABLE L4: the player's hand over R.O.B.'s panel, a white glove pointing up, its
+/// fingertip at `at` of the 0RGB picture `frame` (`width` by `height`), and what it holds (the
+/// application's glove, `zax-app/src/rob/view.rs`, in pixels).
+fn draw_hand(frame: &mut [u32], (width, height): (u32, u32), at: (i32, i32), holding: Option<[f32; 4]>) {
+    let mut fill = |x0: i32, y0: i32, x1: i32, y1: i32, colour: u32| {
+        for y in (at.1 + y0).max(0)..(at.1 + y1).min(i32::try_from(height).unwrap_or(0)) {
+            for x in (at.0 + x0).max(0)..(at.0 + x1).min(i32::try_from(width).unwrap_or(0)) {
+                let index = usize::try_from(y).unwrap_or(0) * width as usize
+                    + usize::try_from(x).unwrap_or(0);
+                if let Some(pixel) = frame.get_mut(index) {
+                    *pixel = colour;
+                }
+            }
+        }
+    };
+    let (ink, white) = (0x000D_0D0D_u32, 0x00FA_FAF5_u32);
+    if let Some([r, g, b, _]) = holding {
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // 0 to 1, as bytes.
+        let byte = |value: f32| u32::from((value.clamp(0.0, 1.0) * 255.0).round() as u8);
+        fill(6, 11, 23, 29, ink);
+        fill(7, 12, 22, 28, (byte(r) << 16) | (byte(g) << 8) | byte(b));
+    }
+    // The finger, the palm and the cuff, each with its edge.
+    for (x0, y0, x1, y1) in [(-3, 0, 4, 14), (-4, 9, 15, 25), (-3, 24, 14, 30)] {
+        fill(x0 - 1, y0 - 1, x1 + 1, y1 + 1, ink);
+    }
+    for (x0, y0, x1, y1) in [(-3, 0, 4, 14), (-4, 9, 15, 25), (-3, 24, 14, 30)] {
+        fill(x0, y0, x1, y1, white);
+    }
+    fill(-3, 24, 14, 25, ink);
 }
 
 /// Whether the board numbered `mapper` (submapper `submapper`) is one whose games alternate two
