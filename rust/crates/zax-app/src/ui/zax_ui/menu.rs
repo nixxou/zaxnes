@@ -615,6 +615,7 @@ fn draw_picture_2d(ui: &Ui, host: &mut AppHost) -> Option<Chosen> {
         scanlines_submenu(ui, host, true);
         ui.separator();
         choice_submenu(ui, host, SettingId::VideoPixelAspect);
+    choice_submenu(ui, host, SettingId::SceneSkybox2d);
         draw_region_overscan(ui, host);
         toggle(ui, host, SettingId::VideoHdPack2d, true);
         return chosen;
@@ -689,6 +690,7 @@ fn draw_picture_2d(ui: &Ui, host: &mut AppHost) -> Option<Chosen> {
         note(ui, &strings::get("menu.video.beam_not_on_gl"));
     }
     choice_submenu(ui, host, SettingId::VideoPixelAspect);
+    choice_submenu(ui, host, SettingId::SceneSkybox2d);
     draw_region_overscan(ui, host);
     toggle(ui, host, SettingId::VideoHdPack2d, true);
     chosen

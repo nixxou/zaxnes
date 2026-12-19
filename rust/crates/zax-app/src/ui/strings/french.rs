@@ -652,6 +652,11 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ),
     ("setting.video.scanlines", "Scanlines"),
     ("setting.video.scanlines_shape", "Forme des scanlines"),
+    ("setting.scene.skybox_2d", "Fond en 2D"),
+    ("setting.scene.custom_bg_color_2d", "Couleur de fond en 2D"),
+    ("option.Same as in 3D", "Comme en 3D"),
+    ("option.NES background colour", "Couleur de fond de la NES"),
+    ("option.Own colour", "Couleur choisie"),
     ("option.Light lines", "Légères"),
     ("option.Sine", "Sinus"),
     ("option.Gaussian beam", "Faisceau gaussien"),
@@ -1131,6 +1136,17 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
          console assombrie et la moitié haute un peu éclaircie, moins sur une couleur claire. \
          Meilleures avec au moins 3 lignes d'écran par ligne de la console, au mieux en \
          échelle entière. Pas en 3D. Réglable pour un seul jeu. Par défaut : désactivées.",
+    ),
+    (
+        "detail.scene.skybox_2d",
+        "Ce qui entoure l'image 2D, à part du fond de la scène 3D : comme en 3D, la couleur de \
+         fond de la NES, ou la couleur choisie dessous (noire par défaut, ce qui va bien avec les \
+         scanlines). Par défaut : comme en 3D.",
+    ),
+    (
+        "detail.scene.custom_bg_color_2d",
+        "La couleur autour de l'image 2D quand Fond en 2D est sur Couleur choisie. Par défaut : \
+         noire.",
     ),
     (
         "detail.video.scanlines_shape",

@@ -179,6 +179,8 @@ const PAGES: [Page; 10] = [
             s(Row(SettingId::VideoPixelAspect)),
             s(Row(SettingId::VideoHdPack2d)),
             s(Group(OptionsGroup::Overscan)),
+            s(Row(SettingId::SceneSkybox2d)),
+            s(Row(SettingId::SceneCustomBgColor2d)),
             s(Heading("menu.video.bezels")),
             s(Row(SettingId::VideoBezel)),
             a(Simple::Builtin(SettingId::VideoBezelRim)),

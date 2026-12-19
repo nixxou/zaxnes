@@ -932,6 +932,11 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ),
     ("setting.video.scanlines", "Scanlines"),
     ("setting.video.scanlines_shape", "Scanline shape"),
+    ("setting.scene.skybox_2d", "Background in 2D"),
+    ("setting.scene.custom_bg_color_2d", "Background colour in 2D"),
+    ("option.Same as in 3D", "Same as in 3D"),
+    ("option.NES background colour", "NES background colour"),
+    ("option.Own colour", "Own colour"),
     ("option.Light lines", "Light"),
     ("option.Sine", "Sine"),
     ("option.Gaussian beam", "Gaussian beam"),
@@ -1182,6 +1187,16 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
          a little brighter, both less on a bright colour. Best with 3 screen rows or more per \
          console row, an integer scaling at best. Not in 3D. Can be set for one game. Default: \
          off.",
+    ),
+    (
+        "detail.scene.skybox_2d",
+        "What surrounds the 2D picture, apart from the 3D scene's background: the same as in 3D, \
+         the NES's background colour, or the colour chosen below (black by default, which suits \
+         the scanlines). Default: same as in 3D.",
+    ),
+    (
+        "detail.scene.custom_bg_color_2d",
+        "The colour around the 2D picture when Background in 2D is Own colour. Default: black.",
     ),
     (
         "detail.video.scanlines_shape",

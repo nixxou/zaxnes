@@ -172,7 +172,7 @@ pub const fn skybox_of(value: i32) -> SkyboxKind {
     }
 }
 
-fn color_of(model: &SettingsModel, id: SettingId) -> Rgb24 {
+pub(crate) fn color_of(model: &SettingsModel, id: SettingId) -> Rgb24 {
     let color = model.get(id).as_color();
     LuaColor::new(color.r, color.g, color.b, color.a).to_rgb24()
 }

@@ -116,6 +116,8 @@ video.sbs_3d
 video.sbs_3d_strength
 video.sbs_famicom_3d
 video.hd_pack_2d
+scene.skybox_2d
+scene.custom_bg_color_2d
 video.bezel
 video.bezel_3d
 video.bezel_rim

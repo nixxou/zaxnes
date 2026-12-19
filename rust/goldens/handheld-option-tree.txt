@@ -72,6 +72,7 @@ options
       video.overscan_pal_left
       video.overscan_pal_right
       video.overscan_mode
+      scene.skybox_2d
     [menu.video.bezels]
       video.bezel
       video.bezel_rim

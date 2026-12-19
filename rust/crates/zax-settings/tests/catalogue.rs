@@ -185,6 +185,9 @@ fn the_enumeration_covers_the_tables_and_names_its_additions() {
             // AMD-049 REQ-SCN-075: a setting of Zaxnes's own (divergence D) — the original
             // always lights the backdrop with the almost-matt model, so it has no such key.
             "render.backdrop_lighting",
+            // The 2D picture's own background (owner request, 2026-12-19).
+            "scene.custom_bg_color_2d",
+            "scene.skybox_2d",
             // The slang shaders of the wgpu renderer (owner request): four slots of six keys.
             "shader.2d.area",
             "shader.2d.frame",

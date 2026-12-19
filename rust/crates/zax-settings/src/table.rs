@@ -757,6 +757,36 @@ fn scene(out: &mut Vec<SettingDescriptor>) {
         .with_label("Background colour")
         .with_libretro(background_presets()),
     );
+    // Owner request, 2026-12-19: the 2D picture's own background, apart from the 3D scene's
+    // (light scanlines over a light background look poor, black suits them): the same as in
+    // 3D, the NES's background colour, or a colour of its own (black by default). Rust-only.
+    out.push(
+        SettingDescriptor::new(
+            SettingId::SceneSkybox2d,
+            SettingKind::Enum,
+            SettingValue::Enum(0),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Scene,
+        )
+        .with_domain(Domain::choice(vec![
+            opt(0, "Same as in 3D"),
+            opt(1, "NES background colour"),
+            opt(2, "Own colour"),
+        ]))
+        .with_label("Background in 2D"),
+    );
+    out.push(
+        SettingDescriptor::new(
+            SettingId::SceneCustomBgColor2d,
+            SettingKind::Color,
+            SettingValue::from(Color::BLACK),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Scene,
+        )
+        .with_label("Background colour in 2D"),
+    );
     out.push(
         SettingDescriptor::new(
             SettingId::SceneUseNesBgColor,

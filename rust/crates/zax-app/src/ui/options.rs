@@ -215,6 +215,8 @@ const DISPLAY: &[LayoutEntry] = &[
     LayoutEntry::Row(SettingId::VideoSbsFamicom3d),
     // Lot HD-PACK (owner request, 2026-11-26): the game's Mesen HD pack, with the video outputs.
     LayoutEntry::Row(SettingId::VideoHdPack2d),
+    LayoutEntry::Row(SettingId::SceneSkybox2d),
+    LayoutEntry::Row(SettingId::SceneCustomBgColor2d),
     // Lot BEZELS (owner request, 2026-11-27): the game's bezel around the picture.
     LayoutEntry::Row(SettingId::VideoBezel),
     LayoutEntry::Row(SettingId::VideoBezel3d),

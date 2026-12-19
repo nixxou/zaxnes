@@ -300,6 +300,8 @@ setting_ids! {
     VideoCrtBeam => "video.crt_beam",
     VideoPotato => "video.potato",
     VideoScanlinesShape => "video.scanlines_shape",
+    SceneSkybox2d => "scene.skybox_2d",
+    SceneCustomBgColor2d => "scene.custom_bg_color_2d",
     VideoSignalKind => "video.signal_kind",
     VideoTvModel => "video.tv_model",
     VideoDecoderSharpness => "video.decoder_sharpness",

@@ -372,6 +372,9 @@ pub struct EmulationHost<C: GameCatalog, V: GameView = NoView> {
     pub notifications: NotificationCenter,
     /// What the renderer does with the slang shaders, for the shaders window (Rust-only).
     pub shader_report: crate::ui::shader_panel::ShaderReport,
+    /// Owner, 2026-12-19: a background setting (2D or 3D) changed, so the frame loop works the
+    /// 2D picture's background out again (it does nothing a frame otherwise).
+    pub background_dirty: bool,
     /// The save slots of the game chosen (owner request: its ROM's files; none without a game).
     pub slots: SaveSlotIndex,
     /// The cheats of the game in play (lot CHEATS).
@@ -580,6 +583,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             screenshot_requested: false,
             notifications: NotificationCenter::new(),
             shader_report: crate::ui::shader_panel::ShaderReport::default(),
+            background_dirty: true,
             slots: SaveSlotIndex::new(),
             cheats: cheats::CheatState::default(),
             legacy_slots,
@@ -2040,6 +2044,15 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         // The fov, shadows, skybox, local camera and light follow the model into the scene
         // (REQ-SCN-009), whoever changed them.
         scene_script_bridge::apply_setting(id, &self.settings, &mut self.scene);
+        if matches!(
+            id,
+            SettingId::SceneSkybox
+                | SettingId::SceneCustomBgColor
+                | SettingId::SceneSkybox2d
+                | SettingId::SceneCustomBgColor2d
+        ) {
+            self.background_dirty = true;
+        }
         self.events.push(HostEvent::SettingChanged(id));
     }
 

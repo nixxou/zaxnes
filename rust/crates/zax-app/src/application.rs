@@ -3391,6 +3391,9 @@ struct RunState {
     /// notice of a change, shown the next frame.
     dither_watch: crate::frame_blend::DitherWatch,
     dither_notice: Option<bool>,
+    /// The 2D background last written (owner, 2026-12-19): whether the picture was 2D and the
+    /// scene's skybox and colour then, so that it is worked out again only on a change.
+    background_2d: Option<(bool, zax_render::scene::SkyboxKind, zax_engine3d::palette::Rgb24)>,
     /// The sprites the smooth scrolling draws apart, mixed by the palette mix (four bytes a
     /// pixel), empty otherwise.
     overlay_rgba: Vec<u8>,
@@ -3495,6 +3498,7 @@ impl RunState {
             frame_blend: crate::frame_blend::FrameBlend::default(),
             dither_watch: crate::frame_blend::DitherWatch::default(),
             dither_notice: None,
+            background_2d: None,
             overlay_rgba: Vec::new(),
             overlay_generation: 0,
             hd: crate::hd_pack::HdPackState::default(),
@@ -4525,6 +4529,32 @@ fn draw_hd_picture(state: &mut RunState, session: &GameSession, width: usize) {
     state.hd.drawn_from = Some((pack_id, frame, source));
 }
 
+/// Owner request, 2026-12-19: the 2D picture's own background (`scene.skybox_2d`,
+/// `scene.custom_bg_color_2d`), apart from the 3D scene's: while the picture is 2D and the
+/// setting is not "Same as in 3D", the scene's skybox and colour are this frame's 2D ones;
+/// otherwise the 3D settings', as the scene bridge sets them.
+fn background_of_2d(host: &mut AppHost, two_dimensional: bool) {
+    use crate::scene_script_bridge::{color_of, skybox_of};
+    use zax_render::scene::SkyboxKind;
+    let model = host.settings();
+    let own = if two_dimensional {
+        model.get(SettingId::SceneSkybox2d).as_int()
+    } else {
+        0
+    };
+    let (skybox, color) = match own {
+        1 => (SkyboxKind::Default, color_of(model, SettingId::SceneCustomBgColor)),
+        2 => (SkyboxKind::Color, color_of(model, SettingId::SceneCustomBgColor2d)),
+        _ => (
+            skybox_of(model.get(SettingId::SceneSkybox).as_int()),
+            color_of(model, SettingId::SceneCustomBgColor),
+        ),
+    };
+    let settings = &mut host.scene_mut().settings;
+    settings.skybox = skybox;
+    settings.custom_background_color = color;
+}
+
 fn update_scene(host: &mut AppHost, state: &mut RunState) {
     let two_dimensional = host.showing_two_dimensional();
     // Lot FRAME-BLEND (owner, 2026-12-16): a debug notice when the palette mix starts or stops.
@@ -4538,6 +4568,17 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
     }
     let composite = composite_options(host);
     tint_scene(host, state, two_dimensional);
+    // Only when the picture goes between 2D and 3D, a background setting changed, or someone
+    // else wrote the scene's background: nothing a frame otherwise.
+    let written = {
+        let settings = &host.scene().settings;
+        (two_dimensional, settings.skybox, settings.custom_background_color)
+    };
+    if std::mem::take(&mut host.background_dirty) || state.background_2d != Some(written) {
+        background_of_2d(host, two_dimensional);
+        let settings = &host.scene().settings;
+        state.background_2d = Some((two_dimensional, settings.skybox, settings.custom_background_color));
+    }
     // How far into the emulated frame the display is, for the experimental 120 Hz scrolling.
     let phase = host.pacer.phase_at(state.frame_time);
     let show_band = host
