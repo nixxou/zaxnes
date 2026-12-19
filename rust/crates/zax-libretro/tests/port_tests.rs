@@ -529,6 +529,34 @@ fn the_keyboard_games_get_their_keyboard_tape_and_mouse() {
     assert_eq!(None, load(&rom()).keyboard_devices().kind);
 }
 
+/// LIBRETRO-PORTABLE: every option the lot adds is declared to the frontend.
+#[test]
+fn the_lots_options_are_declared() {
+    let keys: Vec<String> = zax_libretro::options::declarations(&[])
+        .into_iter()
+        .map(|declaration| declaration.key)
+        .collect();
+    for key in [
+        "zaxnes_mxm_flicker_fix",
+        "zaxnes_four_players",
+        "zaxnes_zapper_aim_1",
+        "zaxnes_zapper_aim_2",
+        "zaxnes_zapper_stick_speed",
+        "zaxnes_zapper_stick_dead_zone",
+        "zaxnes_zapper_sight_1",
+        "zaxnes_zapper_sight_2",
+        "zaxnes_expansion_accessories",
+        "zaxnes_rob",
+        "zaxnes_rob_room",
+        "zaxnes_rob_invert",
+        "zaxnes_emu_mxm_fast",
+        "zaxnes_emu_rainbow_network",
+        "zaxnes_emu_everdrive",
+    ] {
+        assert!(keys.iter().any(|own| own == key), "{key}");
+    }
+}
+
 /// The paddle's knob: the mouse turns it by its travel, the stick and L2 / R2 by steps, never
 /// past either end. The mat's buttons come from the `RetroPad`'s in their order.
 #[test]

@@ -1919,6 +1919,18 @@ pub unsafe extern "C" fn retro_load_game(info: *const GameInfo) -> bool {
     }
     // LIBRETRO-PORTABLE L3: the Turbo File or Battle Box of the game, with its saved content.
     open_storage(&mut core, &name);
+    // LIBRETRO-PORTABLE L6: the EverDrive N8 Pro, its SD card the application's folder.
+    let sd = system_directory().map(|system| {
+        system
+            .join("Zaxnes")
+            .join("systems")
+            .join("everdrive")
+            .join("sd")
+    });
+    if let Some(sd) = &sd {
+        let _ = std::fs::create_dir_all(sd);
+    }
+    core.attach_everdrive(sd.as_deref(), &name);
     // Lot MAPPERS-U: a board written from NintendulatorNRS alone says so, as in the application.
     if let Some(mapper) = core.untested_mapper() {
         let text =

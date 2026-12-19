@@ -29,7 +29,7 @@ pub struct Machine {
 }
 
 /// The settings the core exposes, in the order of the application's tab.
-pub const SETTINGS: [SettingId; 29] = [
+pub const SETTINGS: [SettingId; 32] = [
     SettingId::EmuCartridgeDb,
     SettingId::EmuNes20Header,
     SettingId::EmuPowerOnRam,
@@ -59,6 +59,10 @@ pub const SETTINGS: [SettingId; 29] = [
     SettingId::EmuVsDip7,
     SettingId::EmuVsDip8,
     SettingId::AudioConsoleProfile,
+    // LIBRETRO-PORTABLE L6: the MXM-1's fast paths, mapper 682's network, the EverDrive N8 Pro.
+    SettingId::EmuMxmFast,
+    SettingId::EmuRainbowNetwork,
+    SettingId::EmuEverDrive,
 ];
 
 /// A seed for what a console draws at power-on (random RAM, random alignment): the clock, as
@@ -142,6 +146,8 @@ impl Machine {
         nes.set_oamaddr_write_corruption(self.on(SettingId::EmuOamaddrWriteCorruption));
         nes.set_oam_decay(self.on(SettingId::EmuOamDecay));
         nes.set_power_on_top(self.on(SettingId::EmuPowerOnTop));
+        nes.set_mxm_fast(self.on(SettingId::EmuMxmFast));
+        nes.set_rainbow_network(self.on(SettingId::EmuRainbowNetwork));
         let dips = [
             SettingId::EmuVsDip1,
             SettingId::EmuVsDip2,
@@ -159,6 +165,30 @@ impl Machine {
             .fold(0u8, |byte, (bit, _)| byte | (1 << bit));
         nes.set_vs_dip_switches(switches);
         self.apply_live(nes);
+    }
+
+    /// LIBRETRO-PORTABLE L6: the EverDrive N8 Pro (`emu.everdrive`), once the cartridge is
+    /// loaded: its SD card the folder `sd` (the application's `systems/everdrive/sd`), the game
+    /// `rom_name` at its root, as the application attaches it (`engine_handle.rs`, without the
+    /// archive card). Nothing without a folder, or with the setting off.
+    pub fn attach_everdrive(&self, nes: &mut NesCore, sd: Option<&std::path::Path>, rom_name: &str) {
+        use zax_nes::everdrive::sd::{HostCard, DEFAULT_QUOTA};
+        use zax_nes::everdrive::EverDriveMode;
+        let mode = match self.value(SettingId::EmuEverDrive) {
+            0 => return,
+            2 => EverDriveMode::Always,
+            _ => EverDriveMode::Auto,
+        };
+        let Some(card) = sd.and_then(|sd| HostCard::open(sd, DEFAULT_QUOTA).ok()) else {
+            return;
+        };
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| since.as_secs());
+        let name = std::path::Path::new(rom_name)
+            .file_name()
+            .map_or_else(|| rom_name.to_owned(), |name| name.to_string_lossy().into_owned());
+        nes.set_everdrive(mode, Box::new(card), &format!("/{name}"), now);
     }
 
     /// Puts in force what takes effect at once: the core variant and the sound profile.

@@ -175,7 +175,7 @@ const CORE_VARIANT: &str = "zaxnes_core_variant";
 const VARIANTS: [&str; 3] = ["Standard", "Fidelity+", "Fast"];
 
 /// A line of explanation for each console setting (the application's tooltips, shortened).
-const MACHINE_INFO: [(SettingId, &str); 21] = [
+const MACHINE_INFO: [(SettingId, &str); 24] = [
     (
         SettingId::EmuCartridgeDb,
         "Completes what an old iNES header cannot say (chip revision, save RAM, region) from a \
@@ -271,6 +271,22 @@ const MACHINE_INFO: [(SettingId, &str); 21] = [
         SettingId::AudioConsoleProfile,
         "The sound through the filters of one real console (measured by BeesNES); None keeps \
          the usual sound.",
+    ),
+    (
+        SettingId::EmuMxmFast,
+        "The fast paths of Something Nerdy's MXM-1 board (Former Dawn, Hover Boots): the same \
+         pictures and sounds, much less work for the processor.",
+    ),
+    (
+        SettingId::EmuRainbowNetwork,
+        "Lets the Rainbow board's ESP chip (mapper 682) use the network of this machine, for \
+         the games that play online.",
+    ),
+    (
+        SettingId::EmuEverDrive,
+        "The EverDrive N8 Pro around the game: its SD card is the folder \
+         Zaxnes/systems/everdrive/sd of the system folder, as in the application. Auto for the \
+         games that ask for it.",
     ),
 ];
 

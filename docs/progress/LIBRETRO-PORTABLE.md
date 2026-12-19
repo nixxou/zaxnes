@@ -76,3 +76,6 @@ Left out on purpose: the Wii Remote and its accessories (desktop hardware), the 
   computers' mice from the frontend's mouse. Not carried: tapes, floppies, BIOS files (the
   application's Systems window); no Family BASIC dump on disk to type on by eye, the tables'
   tests and a War Game (Family BASIC) image by CRC instead.
+- L6 done: `emu.mxm_fast`, `emu.rainbow_network`, `emu.everdrive` among the core's console
+  settings (`machine::SETTINGS`); the EverDrive's SD card `<system>/Zaxnes/systems/everdrive/sd`
+  (no archive card: the frontend loads one file). Test: every option of the lot declared.

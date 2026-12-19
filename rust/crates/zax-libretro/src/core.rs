@@ -1497,6 +1497,13 @@ impl Core {
             .filter(|&mapper| zax_nes::cartridges::Cartridge::is_untested(mapper))
     }
 
+    /// LIBRETRO-PORTABLE L6: the EverDrive N8 Pro of the option `emu.everdrive`, its SD card
+    /// the folder `sd`, the game `rom_name` on it.
+    pub fn attach_everdrive(&mut self, sd: Option<&std::path::Path>, rom_name: &str) {
+        let machine = self.options.machine.clone();
+        machine.attach_everdrive(&mut self.nes, sd, rom_name);
+    }
+
     /// Whether the game is a BBK computer (its PS/2 mouse).
     #[must_use]
     pub fn is_bbk(&self) -> bool {

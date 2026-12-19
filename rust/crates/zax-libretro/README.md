@@ -165,6 +165,7 @@ frame run ahead already takes the latency.
 | Region | Auto, NTSC, PAL, Dendy |
 | Sprite limit | 8 per line, Removed, Smart |
 | Four players | Auto, Off, On: the adapter for players three and four (ports 3 and 4) |
+| MXM acceleration, Rainbow board network, EverDrive N8 Pro | the application's Emulation settings; the EverDrive's SD card is `<system folder>/Zaxnes/systems/everdrive/sd` |
 | MXM flicker fix | enabled, disabled: the last two frames of Former Dawn, Hover Boots and the other games of Something Nerdy's MXM boards mixed, as a CRT showed their two alternating pictures |
 | Palette | the eleven palettes of the application |
 | Overscan top, bottom, left, right | 0 to 32 pixels left out; left and right without widescreen only |
