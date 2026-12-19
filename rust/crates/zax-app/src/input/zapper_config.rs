@@ -1053,6 +1053,15 @@ pub const MOST_CALIBRATION_MARGIN: f32 = 0.4;
 pub const SPEED_RANGE: (f32, f32) = (0.2, 4.0);
 
 impl ZapperConfig {
+    /// A Zapper whose sight the first pad's left stick moves, as a handheld starts with.
+    #[must_use]
+    pub fn stick_sight() -> Self {
+        Self {
+            mode: AimMode::StickRelative,
+            ..Self::default()
+        }
+    }
+
     /// The triggers in force: the player's for the mode's family, or its defaults.
     #[must_use]
     pub fn actions(&self) -> ZapperActions {

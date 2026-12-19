@@ -237,6 +237,7 @@ fn req_pub_002_the_repository_carries_no_asset_file() {
     let mut profiles = 0;
     let mut web_fonts = 0;
     let mut robot = 0;
+    let mut sights = 0;
     let mut potato = 0;
     for entry in WalkDir::new(repository)
         .into_iter()
@@ -284,6 +285,10 @@ fn req_pub_002_the_repository_carries_no_asset_file() {
                 // and the virtual R.O.B.'s three textures, from Robert (GPL-3.0, lot ROB),
                 // embedded in the executable and the libretro core (lot LIBRETRO-PORTABLE L4)
                 robot += 1;
+            } else if relative.starts_with("rust/crates/zax-ports/assets/sights") {
+                // and the players' default sights, drawn by rust/tools/sights/make_sights.py
+                // (lot LIBRETRO-PORTABLE)
+                sights += 1;
             } else if relative.starts_with("rust/crates/zax-platform/potato") {
                 // and the CRT television look's colour tables, from the Mega Bezel and guest(r)
                 // (GPL, lot POTATO-GL), embedded in the executable
@@ -317,6 +322,10 @@ fn req_pub_002_the_repository_carries_no_asset_file() {
         let notices = std::fs::read_to_string(repository.join("ASSETS-LICENSES.md")).unwrap();
         assert!(notices.contains("Robert"));
         assert!(notices.contains("gyro.png"));
+    }
+    if sights > 0 {
+        let notices = std::fs::read_to_string(repository.join("ASSETS-LICENSES.md")).unwrap();
+        assert!(notices.contains("rust/tools/sights/make_sights.py"));
     }
     if potato > 0 {
         let notices = std::fs::read_to_string(repository.join("ASSETS-LICENSES.md")).unwrap();

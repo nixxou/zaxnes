@@ -307,6 +307,24 @@ impl InputBindings {
             };
             replace_if_different(&mut self.gamepads[position].set, &bindings);
         }
+        // A Zapper still at a default of another device takes this one's.
+        let zapper = self.default_zapper();
+        for slot in ZapperSlot::ALL.into_iter().filter(|slot| slot.is_zapper()) {
+            let config = &self.zappers[slot.index()];
+            if *config != zapper && is_default_zapper(config) {
+                self.set_zapper(slot, zapper.clone());
+            }
+        }
+    }
+
+    /// What a Zapper starts with on this device: a handheld has no mouse, so its pad's stick
+    /// moves a sight (owner request); elsewhere the system pointer aims.
+    #[must_use]
+    pub fn default_zapper(&self) -> ZapperConfig {
+        match self.device {
+            DeviceDefaults::Handheld => ZapperConfig::stick_sight(),
+            _ => ZapperConfig::default(),
+        }
     }
 
     /// The default set of a `standard` pad (or an empty one) on this device. A device that
@@ -1224,9 +1242,21 @@ impl InputBindings {
         self.player_lights = DEFAULT_PLAYER_LIGHTS;
         self.free_light = DEFAULT_FREE_LIGHT;
         self.hotkey_button = HotkeyButton::default();
-        self.zappers = std::array::from_fn(|_| ZapperConfig::default());
+        let zapper = self.default_zapper();
+        self.zappers = std::array::from_fn(|index| {
+            if ZapperSlot::ALL[index].is_zapper() {
+                zapper.clone()
+            } else {
+                ZapperConfig::default()
+            }
+        });
         self.zappers_saved = false;
         self.gun_calibrations.clear();
         self.structure_revision += 1;
     }
+}
+
+/// Whether `config` is what some device starts a Zapper with.
+fn is_default_zapper(config: &ZapperConfig) -> bool {
+    *config == ZapperConfig::default() || *config == ZapperConfig::stick_sight()
 }

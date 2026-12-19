@@ -1012,6 +1012,26 @@ fn req_inp_048_bindings_are_global() {
 /// zoom on the shoulders, fast forward on R2, no rewind; X, Y and L2 stay free for the handheld
 /// interface.
 #[test]
+fn a_handheld_zapper_starts_with_the_stick_moving_a_sight() {
+    use zax_app::input::zapper_config::{AimMode, ZapperConfig, ZapperSlot};
+    let mut bindings = InputBindings::new();
+    // A Zapper saved at the former default moves; one the player set stays; the paddle keeps its own.
+    bindings.load_zapper(ZapperSlot::Main, ZapperConfig::default());
+    let mut chosen = ZapperConfig::default();
+    chosen.speed = 2.0;
+    bindings.load_zapper(ZapperSlot::Second, chosen.clone());
+    bindings.use_handheld_defaults();
+    let main = bindings.zapper(ZapperSlot::Main);
+    assert_eq!((AimMode::StickRelative, true), (main.mode, main.sight));
+    assert_eq!(&chosen, bindings.zapper(ZapperSlot::Second));
+    assert_eq!(AimMode::System, bindings.zapper(ZapperSlot::Paddle).mode);
+    // The desktop keeps the pointer.
+    let mut desktop = InputBindings::new();
+    desktop.use_desktop_console_defaults();
+    assert_eq!(AimMode::System, desktop.zapper(ZapperSlot::Main).mode);
+}
+
+#[test]
 fn a_handheld_pad_gets_the_handheld_defaults() {
     let mut bindings = InputBindings::new();
     bindings.use_handheld_defaults();
