@@ -82,7 +82,7 @@ Plan:
 | 548 | `mapper548.cpp` | 1 | Armanaの奇跡 (CTC-15).nes | |
 | 549 | `mapper549.cpp` | 1 | 迷宮寺院 Dabava (KS-7016B).nes | |
 | 553 | `mapper553.cpp` | 1 | 動動腦 1.nes | |
-| 135 | `mapper141.cpp` | 0 |  | |
+| 135 | `mapper141.cpp` | 0 |  | done, untested (lot MAPPERS-U: the 8259A of 141) |
 | 169 | `mapper169.cpp` | 0 | the owner's Yuxing dumps (`YX-*`, header 72) | done (`yuxing.rs`): YX-98, YX-D and YX-F boot to their menus with a 169 header; YX-98's WPS lists a disk's directory (`machine_probe`); the app types on its keyboard and has a floppy drive panel (Controls, keyboard section, `floppies` folder) |
 | 239 | `mapper239.cpp` | 0 |  | |
 | 257 | `mapper257.cpp` | 0 |  | |
@@ -198,17 +198,17 @@ Plan:
 | 627 | `mapper627.cpp` | 0 |  | |
 | 628 | `mapper628.cpp` | 0 |  | |
 | 629 | `mapper629.cpp` | 0 |  | |
-| 630 | `mapper630.cpp` | 0 |  | |
-| 631 | `mapper631.cpp` | 0 |  | |
-| 632 | `mapper632.cpp` | 0 |  | |
-| 633 | `mapper633.cpp` | 0 |  | |
-| 634 | `mapper634.cpp` | 0 |  | |
-| 635 | `mapper635.cpp` | 0 |  | |
+| 630 | `mapper630.cpp` | 0 |  | done, untested (lot MAPPERS-U, no dump) |
+| 631 | `mapper631.cpp` | 0 |  | done, untested (lot MAPPERS-U, no dump) |
+| 632 | `mapper632.cpp` | 0 |  | done, untested (lot MAPPERS-U, no dump) |
+| 633 | `mapper633.cpp` | 0 |  | done, untested (lot MAPPERS-U, no dump) |
+| 634 | `mapper634.cpp` | 0 |  | done, untested (lot MAPPERS-U, no dump) |
+| 635 | `mapper635.cpp` | 0 |  | done, untested (lot MAPPERS-U, no dump) |
 | 636 | `mapper636.cpp` | 0 |  | |
 | 637 | `mapper637.cpp` | 0 |  | |
-| 638 | `mapper638.cpp` | 0 |  | |
-| 639 | `mapper639.cpp` | 0 |  | |
-| 640 | `mapper640.cpp` | 0 |  | |
-| 761 | `mapper761.cpp` | 0 |  | |
+| 638 | `mapper638.cpp` | 0 |  | done, untested (lot MAPPERS-U, no dump) |
+| 639 | `mapper639.cpp` | 0 |  | done, untested (lot MAPPERS-U, no dump) |
+| 640 | `mapper640.cpp` | 0 |  | done, untested (lot MAPPERS-U, no dump) |
+| 761 | `mapper761.cpp` | 0 |  | left out (copier with a floppy drive and BIOS, preliminary in NRS) |
 | 767 | `mapper767.cpp` | 0 |  | |
 | 800 | `mapper800.cpp` | 0 |  | |

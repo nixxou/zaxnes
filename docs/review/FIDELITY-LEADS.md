@@ -2867,3 +2867,26 @@ and that the MesenMXM and N8 builds differ, so each lead names the build it was 
   reads the header's region, so a dump forced to another region keeps the header's sound rate.
   *Hover Boots* writes the chip's init sequence but triggered no note in 30 s of scripted input:
   its sound is unverified.
+
+## Boards with no known dump: 135, 630-635, 638-640 (lot MAPPERS-U, 2026-12-19)
+
+Written from NintendulatorNRS's files alone (2026-11-06 sources, read not copied), on by default and
+flagged untested (`Cartridge::is_untested`, a notice when such a game starts). No dump uses them in
+nes20db, the collections or `refroms/nes`, so the unit tests in `zax-nes/tests/mappers_u_tests.rs`
+check the bank formulas against the reference's and nothing has run on them.
+
+- **MU1 135 (TC-021A)** is the 8259A of mapper 141, as `mapper141.cpp` registers both numbers on one
+  code. Whether the real TC-021A wires its CHR as the 8259A is unknown.
+- **MU2 634 mirroring.** `mapper634.cpp`'s `sync` sets H/V from D0 and then `iNES_SetMirroring()`,
+  so the header's mirroring wins; kept as the reference has it, maybe a slip in it.
+- **MU3 630 D0.** `reg << 3` under the AND mask 0x0F makes the register's D0 count for nothing in
+  the 128 KiB mode; kept as the reference does.
+- **MU4 635** gives the board 8 KiB of work RAM whatever the header says (`SetPRG_RAM8(0x6, 0)`).
+- **MU5 RESET.** NintendulatorNRS resets every one of these boards on any reset (`Latch::resetHard`,
+  `MMC3::reset(RESET_HARD)`, `reg = 0`), which on a multicart returns to the menu. Here a soft reset
+  leaves the boards' registers alone, the build's rule for a connector without `/RESET`
+  (REQ-CORE-122: only a documented reset reaction overrides it); a dump that relies on the
+  reference's behaviour would come back to its game, not its menu. 640's scratch bytes are kept
+  over a soft reset in both.
+- **MU6 761 (Bung Master Face Changer) left out**: a copier with a 3.5" floppy controller, a BIOS
+  and a mapper number NintendulatorNRS itself calls preliminary; nothing to load without its BIOS.
