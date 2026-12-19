@@ -257,7 +257,7 @@ fn req_core_100_every_required_mapper_is_registered() {
     let sachen8259 = cfg!(feature = "board-sachen8259");
     let huang1 = cfg!(feature = "board-huang1");
     let cony = cfg!(feature = "board-cony");
-    let additions: [(i32, bool); 583] = [
+    let additions: [(i32, bool); 593] = [
         (6, cfg!(feature = "board-6")),
         (8, cfg!(feature = "board-8")),
         (12, huang1),
@@ -357,6 +357,8 @@ fn req_core_100_every_required_mapper_is_registered() {
         (132, jv001),
         (133, cfg!(feature = "board-133")),
         (134, cfg!(feature = "board-134")),
+        // Lot MAPPERS-U: the TC-021A, the 8259A on NintendulatorNRS.
+        (135, cfg!(feature = "board-135")),
         (136, jv001),
         (137, sachen8259),
         (138, sachen8259),
@@ -835,8 +837,17 @@ fn req_core_100_every_required_mapper_is_registered() {
         (627, cfg!(feature = "board-627")),
         (628, cfg!(feature = "board-628")),
         (629, cfg!(feature = "board-629")),
+        (630, cfg!(feature = "board-630")),
+        (631, cfg!(feature = "board-631")),
+        (632, cfg!(feature = "board-632")),
+        (633, cfg!(feature = "board-633")),
+        (634, cfg!(feature = "board-634")),
+        (635, cfg!(feature = "board-635")),
         (636, cfg!(feature = "board-636")),
         (637, cfg!(feature = "board-637")),
+        (638, cfg!(feature = "board-638")),
+        (639, cfg!(feature = "board-639")),
+        (640, cfg!(feature = "board-640")),
         (682, cfg!(feature = "board-682")),
         (767, cfg!(feature = "board-767")),
         (800, cfg!(feature = "board-800")),

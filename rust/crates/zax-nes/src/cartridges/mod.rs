@@ -574,6 +574,7 @@ const fn nametable_pages_vary(mapper: i32) -> bool {
             | 95
             | 111
             | 118
+            | 135
             | 137
             | 138
             | 139
@@ -1303,6 +1304,9 @@ const fn nrs_mmc3_board(mapper: i32) -> bool {
             | 616
             | 618
             | 620
+            // Lot MAPPERS-U: the MMC3 counter of the two untested NRS boards.
+            | 630
+            | 631
     ) || (M222_A12 && mapper == 222)
 }
 
@@ -1364,6 +1368,13 @@ impl Cartridge {
     #[must_use]
     pub fn is_supported(mapper: i32) -> bool {
         registry::is_supported(mapper)
+    }
+
+    /// Lot MAPPERS-U: whether `mapper`'s board was written from NintendulatorNRS alone, no known
+    /// dump having run on it yet.
+    #[must_use]
+    pub fn is_untested(mapper: i32) -> bool {
+        registry::is_untested(mapper)
     }
 
     /// Builds the cartridge of `rom`, already powered on, so that a caller which only wants
@@ -3072,6 +3083,9 @@ mod tests {
             // latches the last CHR window fetched.
             342,
             562,
+            // Lot MAPPERS-U: the MMC3 counters of the two untested NRS boards.
+            630,
+            631,
             // MAPPERS-P: 272 is latched too but absent here: its counter only moves once a game
             // enables it, and the sweep enables nothing.
         ] {

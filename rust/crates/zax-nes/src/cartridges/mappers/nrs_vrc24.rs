@@ -118,7 +118,7 @@ impl NrsVrc24 {
             565 => (false, 0x08, 0x04),
             450 | 563 => (false, 0x01, 0x02),
             448 | 520 | 571 => (true, 0x04, 0x08),
-            617 => (true, 0x05, 0x0A),
+            617 | 635 => (true, 0x05, 0x0A),
             544 => (true, 0x400, 0x800),
             _ => (true, 0x01, 0x02),
         };
@@ -143,7 +143,12 @@ impl NrsVrc24 {
             reg: 0,
             chr_window: 0,
             chr_rom: !memory.rom().chr_rom().is_empty(),
-            prg_ram_len: declared_prg_ram(header),
+            // `mapper635.cpp` `sync`: `SetPRG_RAM8(0x6, 0)`, 8 KiB of RAM whatever the header says.
+            prg_ram_len: if mapper == 635 {
+                declared_prg_ram(header).max(0x2000)
+            } else {
+                declared_prg_ram(header)
+            },
             prg_out: [0; 4],
             chr_out: [0; 8],
             chr_ram8: false,
@@ -309,6 +314,32 @@ impl NrsVrc24 {
                 }
                 self.sync_chr(ca, (r << 4) & !ca);
                 (self.a0, self.a1) = if r & 0x10 != 0 { (8, 4) } else { (4, 8) };
+            }
+            // Lot MAPPERS-U (owner request, 2026-12-19): no known dump, written from
+            // NintendulatorNRS and flagged untested (`registry::is_untested`).
+            // `mapper635.cpp` (19-in-1): 128 KiB games, game slot 7 the second half of the one
+            // 256 KiB game; the chip's PRG and CHR banks moved by `getPRGBank` / `getCHRBank`, and
+            // D5-D4 swap the chip's A0 and A1.
+            635 => {
+                let pa = if r & 0x0E == 0x04 { 0x07F } else { 0x00F };
+                let ca = if r & 0x0E == 0x00 { 0x3FF } else { 0x07F };
+                let po = (r << 3) & !pa;
+                let co = (r << 6) & !ca;
+                for slot in 0..4 {
+                    let result = self.chip_prg(slot);
+                    let bank = (result & 0x0F) | if result & 0x10 != 0 { 0x70 } else { 0x20 };
+                    self.prg_out[slot] = (bank & pa) | po;
+                }
+                for slot in 0..8 {
+                    let result = i32::from(self.chr[slot]);
+                    let bank = (result & 0x07F) | if result & 0x080 != 0 { 0x380 } else { 0 };
+                    self.chr_out[slot] = (bank & ca) | co;
+                }
+                (self.a0, self.a1) = if r & 0x20 != 0 && r & 0x10 == 0 {
+                    (0x0A, 0x05)
+                } else {
+                    (0x05, 0x0A)
+                };
             }
             // `mapper617.cpp`: `sync1` on submapper 1, `sync0` otherwise.
             617 => {
@@ -479,6 +510,8 @@ impl NrsVrc24 {
         match self.mapper {
             571 if self.sub != 2 && self.reg & 1 == 0 => self.reg = low,
             617 if self.reg & 0x08 == 0 => self.reg = low,
+            // `mapper635.cpp` `writeReg`: locked once D0 is set.
+            635 if self.reg & 0x01 == 0 => self.reg = low,
             448 => self.reg = low,
             _ => {}
         }

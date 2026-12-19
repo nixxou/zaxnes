@@ -116,6 +116,10 @@ impl NrsLatch {
         if self.mapper == 277 {
             self.data = 0x08;
         }
+        // `mapper634.cpp` `reset`.
+        if self.mapper == 634 {
+            self.data = 0x80;
+        }
     }
 
     fn prg8(&mut self, slot: u16, bank: i32) {
@@ -268,6 +272,45 @@ impl NrsLatch {
                 self.prg16(0xC, 7 | (r[0] << 3));
                 self.chr8(0);
                 self.mirror_hv(r[0] & 0x10 != 0);
+            }
+            // Lot MAPPERS-U (owner request, 2026-12-19): boards with no known dump, written from
+            // NintendulatorNRS and flagged untested (`registry::is_untested`).
+            // `mapper632.cpp` (FC-71).
+            632 => {
+                self.prg16(0x8, ((a >> 1) & !7) | (d & 7));
+                self.prg16(0xC, ((a >> 1) & !7) | 7);
+                self.chr8(0);
+                self.mirror(self.header_mirroring);
+            }
+            // `mapper633.cpp` (P012IN1).
+            633 => {
+                if d & 0x30 == 0x30 && d & 0x04 == 0 && d & 0x02 != 0 {
+                    self.prg16(0x8, ((d >> 1) & !7) | (d & 3));
+                    self.prg16(0xC, ((d >> 1) & !7) | 3);
+                } else {
+                    self.prg16(0x8, ((d >> 1) & !7) | (d & 7));
+                    self.prg16(0xC, ((d >> 1) & !7) | 7);
+                }
+                self.chr8(0);
+                self.mirror_hv(d & 0x20 != 0);
+            }
+            // `mapper634.cpp` (125): its `sync` sets H/V from D0, then the header's mirroring,
+            // which is the one that stays.
+            634 => {
+                if d & 0x80 != 0 {
+                    self.prg32(d >> 4);
+                } else {
+                    self.prg16(0x8, d >> 4);
+                    self.prg16(0xC, d >> 4);
+                }
+                self.chr8(d);
+                self.mirror(self.header_mirroring);
+            }
+            // `mapper639.cpp` (3933).
+            639 => {
+                self.prg32((a << 2) | ((d >> 4) & 0x03));
+                self.chr8((a << 2) | (d & 0x03));
+                self.mirror_hv(a & 0x04 != 0);
             }
             // `mapper363.cpp`.
             363 => {
@@ -1035,6 +1078,10 @@ impl NrsLatch {
             277 if self.data & 0x20 != 0 => return,
             // `mapper280.cpp` `trapLatchWrite`: A8 is kept, a reset-switched bit.
             280 => address = (self.addr & 0x100) | (address & !0x100),
+            // `mapper632.cpp` `trapLatchWrite`: the address on a rising edge of A6 only.
+            632 if !(self.addr & 0x40 == 0 && address & 0x40 != 0) => address = self.addr,
+            // `mapper639.cpp` `trapLatchWrite`: the address on a rising edge of A5 only.
+            639 if !(self.addr & 0x20 == 0 && address & 0x20 != 0) => address = self.addr,
             // `mapper363.cpp` `trapLatchWrite`: the address on a rising edge of A4 only.
             363 if !(self.addr & 0x10 == 0 && address & 0x10 != 0) => address = self.addr,
             // `mapper454.cpp` `writeLatch`: the UNROM mode takes D0-D2 alone.
@@ -1112,7 +1159,7 @@ impl NrsLatch {
                 value = (self.data & !0x07) | (self.rom_at(memory, address) & 0x07);
             }
             // `Latch::busConflictAND`.
-            378 | 493 | 549 | 590 | 592 => {
+            378 | 493 | 549 | 590 | 592 | 633 => {
                 value &= self.rom_at(memory, address);
             }
             // `mapper439.cpp` `writeLatch`: the data under `$7001`'s mask, the address kept.

@@ -929,6 +929,24 @@ impl NrsSimple {
                 self.banks.map_chr_8k(0);
                 self.mirroring = Some(Self::h_or_v(r[0] & 0x80 != 0));
             }
+            // Lot MAPPERS-U (owner request, 2026-12-19): no known dump, written from
+            // NintendulatorNRS and flagged untested (`registry::is_untested`).
+            // `mapper640.cpp` (N6-H/D+RAM): `reg[0]` the PRG bank, `reg[1]` the mode and the
+            // mirroring, `reg[2-5]` four bytes of RAM at `$5000-$5FFF`.
+            640 => {
+                if r[1] & 0x08 != 0 {
+                    if r[1] & 0x04 != 0 {
+                        self.nrom(r[0]);
+                    } else {
+                        self.banks.map_prg_32k(r[0] >> 1);
+                    }
+                } else {
+                    self.prg16(0, r[0]);
+                    self.prg16(2, r[0] | 7);
+                }
+                self.banks.map_chr_8k(0);
+                self.mirroring = Some(Self::h_or_v(r[1] & 0x01 != 0));
+            }
             // `mapper615.cpp`.
             615 => {
                 let prg = (r[0] & 0x34) | ((r[1] << 3) & 0x08);
@@ -1005,6 +1023,10 @@ impl NrsSimple {
                 self.reg[2] = value;
             }
             614 | 615 => self.reg[2] = value,
+            // `mapper640.cpp` `writeReg`: `$C000-$FFFF` D0-D2 of the PRG bank, else A8 picks the
+            // register.
+            640 if bank & 4 != 0 => self.reg[0] = (self.reg[0] & !0x07) | (value & 0x07),
+            640 => self.reg[usize::from((address >> 8) & 1)] = value,
             // `mapper326.cpp` `Write`: PRG at `$8000`/`$A000`/`$C000` with A4 clear, CHR on A4.
             326 => {
                 match address & 0xE010 {
@@ -1060,6 +1082,10 @@ impl NrsSimple {
                 && address & 0x0FFF & self.dip_select != 0 =>
             {
                 self.reg[usize::from(address & 3)] = value;
+            }
+            // `mapper640.cpp` `writeScratch`: four bytes of RAM over `$5000-$5FFF`.
+            640 if (0x5000..=0x5FFF).contains(&address) => {
+                self.reg[2 + usize::from(address & 3)] = value;
             }
             // `mapper604.cpp`: `$4016` (relayed by the bus) and `$5000-$57FF`.
             604 if address == 0x4016 => self.reg[4] = value,
@@ -1803,6 +1829,10 @@ impl Mapper for NrsSimple {
         if let (Some(adpcm), 0x5000..=0x57FF) = (self.adpcm.as_deref(), address) {
             return Some(Some(u8::from(!adpcm.ack()) << 2));
         }
+        // `mapper640.cpp` `readScratch`.
+        if self.mapper == 640 && (0x5000..0x6000).contains(&address) {
+            return Some(Some(self.reg[2 + usize::from(address & 3)]));
+        }
         if self.mapper != 595 || !(0x8000..0xC000).contains(&address) {
             return None;
         }
@@ -1860,6 +1890,10 @@ impl Mapper for NrsSimple {
         #[cfg(feature = "board-163")]
         if let (Some(adpcm), 0x5000..=0x57FF) = (self.adpcm.as_deref(), address) {
             return Some(Some(u8::from(!adpcm.ack()) << 2));
+        }
+        // `mapper640.cpp` `readScratch`.
+        if self.mapper == 640 && (0x5000..0x6000).contains(&address) {
+            return Some(Some(self.reg[2 + usize::from(address & 3)]));
         }
         if self.mapper != 595 || !(0x8000..0xC000).contains(&address) {
             return None;

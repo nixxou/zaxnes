@@ -430,6 +430,9 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     133,
     #[cfg(feature = "board-134")]
     134,
+    // Lot MAPPERS-U: 135, the TC-021A, is the 8259A on NintendulatorNRS (`mapper141.cpp`).
+    #[cfg(feature = "board-135")]
+    135,
     #[cfg(feature = "board-jv001")]
     136,
     // The four wirings of the Sachen 8259, which are **not** in letter order: 137 is the 8259D,
@@ -1400,10 +1403,30 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     628,
     #[cfg(feature = "board-629")]
     629,
+    // Lot MAPPERS-U (owner request, 2026-12-19): boards no known dump uses, from NintendulatorNRS,
+    // flagged by `is_untested`.
+    #[cfg(feature = "board-630")]
+    630,
+    #[cfg(feature = "board-631")]
+    631,
+    #[cfg(feature = "board-632")]
+    632,
+    #[cfg(feature = "board-633")]
+    633,
+    #[cfg(feature = "board-634")]
+    634,
+    #[cfg(feature = "board-635")]
+    635,
     #[cfg(feature = "board-636")]
     636,
     #[cfg(feature = "board-637")]
     637,
+    #[cfg(feature = "board-638")]
+    638,
+    #[cfg(feature = "board-639")]
+    639,
+    #[cfg(feature = "board-640")]
+    640,
     #[cfg(feature = "board-682")]
     682,
     #[cfg(feature = "board-767")]
@@ -1416,6 +1439,17 @@ pub const SUPPORTED_MAPPERS: &[i32] = &[
     #[cfg(feature = "board-682")]
     3872,
 ];
+
+/// Lot MAPPERS-U (owner request, 2026-12-19): the boards written from NintendulatorNRS alone, which
+/// no known dump uses, so that nothing has run on them yet: they are on, and the app says so when
+/// one is loaded.
+pub const UNTESTED_MAPPERS: &[i32] = &[135, 630, 631, 632, 633, 634, 635, 638, 639, 640];
+
+/// Whether `mapper`'s board was written without a dump to check it on ([`UNTESTED_MAPPERS`]).
+#[must_use]
+pub fn is_untested(mapper: i32) -> bool {
+    UNTESTED_MAPPERS.contains(&mapper)
+}
 
 /// Whether `mapper` is implemented.
 #[must_use]
@@ -2343,7 +2377,7 @@ pub(crate) fn board_memory_sizes(mapper: i32, header: &InesHeader) -> BoardMemor
         // board of *Q-Boy* "replaces CHR-ROM with 8 KiB of unbanked CHR-RAM", which only the dump
         // can say. So the dump decides, and `Sachen8259::new` reads which of the two it is.
         #[cfg(feature = "board-sachen8259")]
-        137 | 138 | 139 | 141 => BoardMemorySizes {
+        135 | 137 | 138 | 139 | 141 => BoardMemorySizes {
             prg_ram: Some(0),
             ..BoardMemorySizes::default()
         },
@@ -2865,7 +2899,7 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         // for all four, on the `Jv001` precedent; `Sachen8259`'s own note has the table and the
         // two places its two pages disagree (Q-160).
         #[cfg(feature = "board-sachen8259")]
-        137 | 138 | 139 | 141 => {
+        135 | 137 | 138 | 139 | 141 => {
             Board::DecodeBoard(DecodeBoard::Sachen8259(Sachen8259::new(memory, mapper)))
         }
         // MF-UNL-3 step 1: the AVE NINA-03/06 and the Sachen 3015 / SA-016, which nesdev's one
@@ -3393,6 +3427,15 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         627 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
         #[cfg(feature = "board-628")]
         628 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        // Lot MAPPERS-U: no known dump uses these boards (`is_untested`).
+        #[cfg(feature = "board-632")]
+        632 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-633")]
+        633 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-634")]
+        634 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
+        #[cfg(feature = "board-639")]
+        639 => Board::DecodeBoard(DecodeBoard::NrsLatch(NrsLatch::new(memory, mapper))),
         #[cfg(feature = "board-321")]
         321 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
         #[cfg(feature = "board-364")]
@@ -3489,6 +3532,10 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         618 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
         #[cfg(feature = "board-620")]
         620 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
+        #[cfg(feature = "board-630")]
+        630 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
+        #[cfg(feature = "board-631")]
+        631 => Board::IrqBoard(IrqBoard::NrsMmc3(Box::new(NrsMmc3::new(memory, mapper)))),
         #[cfg(feature = "board-273")]
         273 => Board::IrqBoard(IrqBoard::NrsVrc24(Box::new(NrsVrc24::new(memory, mapper)))),
         #[cfg(feature = "board-450")]
@@ -3505,6 +3552,8 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         571 => Board::IrqBoard(IrqBoard::NrsVrc24(Box::new(NrsVrc24::new(memory, mapper)))),
         #[cfg(feature = "board-617")]
         617 => Board::IrqBoard(IrqBoard::NrsVrc24(Box::new(NrsVrc24::new(memory, mapper)))),
+        #[cfg(feature = "board-635")]
+        635 => Board::IrqBoard(IrqBoard::NrsVrc24(Box::new(NrsVrc24::new(memory, mapper)))),
         #[cfg(feature = "board-461")]
         461 => Board::DecodeBoard(DecodeBoard::NrsMmc1(NrsMmc1::new(memory, mapper))),
         #[cfg(feature = "board-498")]
@@ -3518,6 +3567,8 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         // Lot NES20DB 10i: KL003, `mapper637.cpp`.
         #[cfg(feature = "board-637")]
         637 => Board::DecodeBoard(DecodeBoard::NrsMmc1(NrsMmc1::new(memory, mapper))),
+        #[cfg(feature = "board-638")]
+        638 => Board::DecodeBoard(DecodeBoard::NrsMmc1(NrsMmc1::new(memory, mapper))),
         // NES20DB lot 10h: Super Game Mega Type III, `mapper124.cpp`.
         #[cfg(feature = "board-124")]
         124 => Board::IrqBoard(IrqBoard::MegaType3(Box::new(super::mappers::MegaType3::new(
@@ -3577,6 +3628,11 @@ pub(crate) fn create_board(mapper: i32, memory: &CartridgeMemory) -> Option<Boar
         )))),
         #[cfg(feature = "board-609")]
         609 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
+            memory, mapper,
+        )))),
+        // Lot MAPPERS-U: no known dump uses this board (`is_untested`).
+        #[cfg(feature = "board-640")]
+        640 => Board::IrqBoard(IrqBoard::NrsSimple(Box::new(NrsSimple::new(
             memory, mapper,
         )))),
         #[cfg(feature = "board-614")]

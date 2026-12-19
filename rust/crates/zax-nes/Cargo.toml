@@ -351,6 +351,17 @@ default = [
     "board-626",
     "board-627",
     "board-628",
+    # Lot MAPPERS-U: boards with no known dump, from NintendulatorNRS (`registry::is_untested`).
+    "board-135",
+    "board-630",
+    "board-631",
+    "board-632",
+    "board-633",
+    "board-634",
+    "board-635",
+    "board-638",
+    "board-639",
+    "board-640",
     "board-494",
     "board-500",
     "board-501",
@@ -742,6 +753,19 @@ board-625 = ["board-nrs-latch"]
 board-626 = ["board-nrs-latch"]
 board-627 = ["board-nrs-latch"]
 board-628 = ["board-nrs-latch"]
+# Lot MAPPERS-U (owner request, 2026-12-19): boards no known dump uses, written from
+# NintendulatorNRS and flagged untested (`registry::is_untested`), on so that a dump that turns up
+# has a good chance of running.
+board-135 = ["board-sachen8259"]
+board-630 = ["board-nrs-mmc3"]
+board-631 = ["board-nrs-mmc3"]
+board-632 = ["board-nrs-latch"]
+board-633 = ["board-nrs-latch"]
+board-634 = ["board-nrs-latch"]
+board-635 = ["board-nrs-vrc24"]
+board-638 = ["board-nrs-mmc1"]
+board-639 = ["board-nrs-latch"]
+board-640 = ["board-nrs-simple"]
 board-494 = ["board-nrs-latch"]
 board-500 = ["board-nrs-latch"]
 board-501 = ["board-nrs-latch"]

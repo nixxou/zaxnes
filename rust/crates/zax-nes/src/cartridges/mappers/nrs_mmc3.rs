@@ -215,6 +215,12 @@ impl NrsMmc3 {
             373 if r[2] & 0x20 != 0 => gnrom(3),
             391 if r[0] & 0x20 != 0 => gnrom(if r[0] & 0x04 != 0 { 3 } else { 1 }),
             430 if r[0] & 0x08 != 0 => gnrom(3),
+            // Lot MAPPERS-U: `mapper630.cpp` `getPRGBank`, D3 the 32 KiB mode, D2 the 16 KiB one
+            // with D0 its half.
+            630 if r[0] & 0x08 != 0 => gnrom(3),
+            630 if r[0] & 0x04 != 0 => {
+                (self.mmc3_prg(bank & 1) & !3) | ((r[0] << 1) & 2) | (b & 1)
+            }
             441 if r[0] & 0x04 != 0 => {
                 let mask = if r[0] & 0x20 != 0 || self.sub != 3 {
                     3
@@ -451,6 +457,25 @@ impl NrsMmc3 {
                 }
             }
             // `mapper430.cpp`.
+            // Lot MAPPERS-U (owner request, 2026-12-19): boards with no known dump, written from
+            // NintendulatorNRS and flagged untested (`registry::is_untested`).
+            // `mapper630.cpp` (200-in-1): the register is the `$6000-$7FFF` write's address.
+            630 => {
+                self.sync_prg(0x0F, (r[0] << 3) & !0x0F);
+                self.sync_chr(0x7F, (r[0] << 6) & !0x7F);
+            }
+            // `mapper631.cpp` (YS4IN1).
+            631 => {
+                let ca = if r[0] & 0x10 != 0 {
+                    0xFF
+                } else if r[0] & 0x20 != 0 {
+                    0x3F
+                } else {
+                    0x7F
+                };
+                self.sync_prg(0x0F, ((r[0] >> 2) & 0x30) & !0x0F);
+                self.sync_chr(ca, (((r[0] << 7) & 0x180) | ((r[0] << 1) & 0x40)) & !ca);
+            }
             430 => {
                 self.sync_prg(0x0F, r[0] << 4);
                 if r[0] & 4 != 0 {
@@ -1110,7 +1135,8 @@ impl NrsMmc3 {
         let v = u16::from(value);
         let low = address & 0xFF;
         match self.mapper {
-            321 | 364 | 472 | 507 | 508 | 620 => self.reg[0] = v,
+            321 | 364 | 472 | 507 | 508 | 620 | 631 => self.reg[0] = v,
+            630 => self.reg[0] = low,
             // `mapper205.cpp` `writeReg`: with the solder pad closed, block 1 is block 3.
             205 => {
                 self.reg[0] = v;

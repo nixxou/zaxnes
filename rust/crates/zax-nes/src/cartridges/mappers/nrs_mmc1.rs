@@ -212,6 +212,13 @@ impl NrsMmc1 {
                 }
                 self.sync_chr(0x1F, o << 5);
             }
+            // Lot MAPPERS-U (owner request, 2026-12-19): no known dump, written from
+            // NintendulatorNRS and flagged untested (`registry::is_untested`).
+            // `mapper638.cpp` (ET-4337): the register a 32 KiB PRG bank and the outer CHR bank.
+            638 => {
+                self.banks.map_prg_32k(o);
+                self.sync_chr(0x07, o << 3);
+            }
             // `mapper621.cpp`: the chip alone.
             _ => {
                 self.sync_prg(0x0F, 0);
@@ -258,7 +265,7 @@ impl NrsMmc1 {
     fn write_wram_callback(&mut self, cycle: i64, address: u16, value: u8) {
         let low = address.to_le_bytes()[0];
         match self.mapper {
-            461 | 498 | 637 => self.outer = low,
+            461 | 498 | 637 | 638 => self.outer = low,
             499 if self.outer & 8 == 0 => self.outer = low,
             // `mapper621.cpp` `writeReg`: bit 7 the port's reset, else a register directly.
             621 => {

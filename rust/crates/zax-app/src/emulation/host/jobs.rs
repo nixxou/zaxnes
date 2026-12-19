@@ -897,6 +897,21 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                 // cabinet, the game database) are held before the Start hook, where the
                 // profile asks for its own.
                 self.begin_game_ports(job.different_game, true);
+                // Lot MAPPERS-U (owner request, 2026-12-19): a board written from
+                // NintendulatorNRS alone, which no dump had run on, says so when its game starts.
+                let mapper = self
+                    .session
+                    .as_ref()
+                    .and_then(|session| session.core().zaxnes())
+                    .and_then(zax_nes::NesCore::cartridge)
+                    .map(zax_nes::cartridges::Cartridge::mapper_number);
+                if let Some(mapper) =
+                    mapper.filter(|&mapper| zax_nes::cartridges::Cartridge::is_untested(mapper))
+                {
+                    let text = crate::ui::strings::get("notify.untested_board")
+                        .replace("{mapper}", &mapper.to_string());
+                    self.show_notification(&text, false);
+                }
                 if let Some(session) = self.session.as_mut() {
                     session.start(&mut self.settings, &mut self.scene);
                 }

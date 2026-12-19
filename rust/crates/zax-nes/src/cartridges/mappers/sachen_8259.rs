@@ -39,7 +39,8 @@ impl Sachen8259Wiring {
             138 => Self::B,
             139 => Self::C,
             137 => Self::D,
-            // 141, and the only number left.
+            // 141, and the only numbers left: 135, the TC-021A, is the same board on
+            // NintendulatorNRS (`mapper141.cpp`, lot MAPPERS-U).
             _ => Self::A,
         }
     }
