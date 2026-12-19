@@ -268,7 +268,6 @@ const NES_PICTURE: &[LayoutEntry] = &[
     LayoutEntry::Row(SettingId::VideoScalingFillHeight),
     LayoutEntry::Row(SettingId::VideoScanlines),
     LayoutEntry::Row(SettingId::VideoScanlinesShape),
-    LayoutEntry::Row(SettingId::VideoFrameBlend),
     LayoutEntry::Row(SettingId::VideoCrtBeam),
     LayoutEntry::Row(SettingId::VideoPotato),
     LayoutEntry::Group(OptionsGroup::Overscan),
@@ -499,7 +498,7 @@ pub enum TabEntry {
 /// The settings the window leaves out although they are user settings: the last browsed folder
 /// and the window rectangle are state, and the menu music no longer exists (AMD-024
 /// REQ-PUB-005).
-pub const EXCLUDED: [SettingId; 52] = [
+pub const EXCLUDED: [SettingId; 53] = [
     SettingId::UiLastBrowseDir,
     // Lot HD-PACK: the HD pack in 3D is not drawn yet; its row comes with it.
     SettingId::VideoHdPack3d,
@@ -568,6 +567,9 @@ pub const EXCLUDED: [SettingId; 52] = [
     // Lot BARCODE: the barcode camera, in the Controls window's Accessories tab.
     SettingId::InputBarcodeCamera,
     SettingId::InputBarcodeCameraDevice,
+    // Owner, 2026-12-19: the frame blend of every game is only another way to fix the MXM
+    // boards' flicker, `emu.mxm_flicker_fix`'s Frame blend; kept so that its files still load.
+    SettingId::VideoFrameBlend,
 ];
 
 /// The five curvature settings, in the order AMD-043 §6 and AMD-046 §3 give them: the three

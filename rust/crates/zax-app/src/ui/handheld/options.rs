@@ -519,7 +519,7 @@ pub const NES_PICTURE_ROWS: [OptionRow; 16] = [
 
 /// The 2D picture (owner request, 2026-11-28): its rendering, built in or a RetroArch shader,
 /// then what serves both, and the bezels.
-pub const PICTURE_2D_ROWS: [OptionRow; 33] = [
+pub const PICTURE_2D_ROWS: [OptionRow; 32] = [
     OptionRow::PageAdvanced,
     OptionRow::Render2d,
     OptionRow::Group("menu.video.render_builtin"),
@@ -527,7 +527,6 @@ pub const PICTURE_2D_ROWS: [OptionRow; 33] = [
     OptionRow::Setting(SettingId::VideoScalingFillHeight),
     OptionRow::Setting(SettingId::VideoScanlines),
     OptionRow::Setting(SettingId::VideoScanlinesShape),
-    OptionRow::Setting(SettingId::VideoFrameBlend),
     OptionRow::Setting(SettingId::VideoCrtBeam),
     OptionRow::Setting(SettingId::VideoPotato),
     OptionRow::Group("menu.video.render_shader"),

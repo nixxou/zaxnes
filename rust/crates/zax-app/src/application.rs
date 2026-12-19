@@ -4588,12 +4588,12 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
     // put back, and neither is in the state).
     // Owner, 2026-12-18: the fix of the boards that alternate halves is chosen in the Emulation
     // tab (`emu.mxm_flicker_fix`), the frame blend of every game in the picture's.
+    // Owner, 2026-12-19: the frame blend is only another way to fix the MXM boards' flicker
+    // (`emu.mxm_flicker_fix`'s Frame blend), so `video.frame_blend` is no longer shown nor read;
+    // the setting stays so that the files that carry it still load.
     let flicker_fix =
         crate::frame_blend::FlickerFix::from_setting(host.settings().get(SettingId::EmuMxmFlickerFix).as_int());
-    let blend_mode = crate::frame_blend::Mode::of(
-        host.settings().get(SettingId::VideoFrameBlend).as_bool(),
-        flicker_fix,
-    );
+    let blend_mode = crate::frame_blend::Mode::of(false, flicker_fix);
     let palette_mix = flicker_fix == crate::frame_blend::FlickerFix::PaletteMix && two_dimensional;
     // The palette mix watches this game: an MXM board with a phase.
     let mixing_board = palette_mix

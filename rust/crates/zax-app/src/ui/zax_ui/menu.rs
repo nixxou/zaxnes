@@ -684,7 +684,6 @@ fn draw_picture_2d(ui: &Ui, host: &mut AppHost) -> Option<Chosen> {
     }
     ui.separator();
     heading(ui, &strings::get("menu.video.for_both"));
-    toggle(ui, host, SettingId::VideoFrameBlend, true);
     toggle(ui, host, SettingId::VideoCrtBeam, !gl);
     if gl {
         note(ui, &strings::get("menu.video.beam_not_on_gl"));

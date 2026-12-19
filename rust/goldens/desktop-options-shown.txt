@@ -153,7 +153,6 @@ video.scaling
 video.scaling_fill_height
 video.scanlines
 video.scanlines_shape
-video.frame_blend
 video.crt_beam
 video.potato
 video.overscan_mode

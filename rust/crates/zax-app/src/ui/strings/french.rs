@@ -1133,17 +1133,6 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
          échelle entière. Pas en 3D. Réglable pour un seul jeu. Par défaut : désactivées.",
     ),
     (
-        "detail.video.frame_blend",
-        "Certains jeux alternent deux images à chaque trame pour obtenir des couleurs que la NES \
-         n'a pas : sur un téléviseur cathodique l'œil les fond, sur un écran plat elles \
-         scintillent (Former Dawn de Something Nerdy). Activée, cette option mélange l'image \
-         affichée de tous les jeux avec la précédente, comme le faisait l'œil et comme le frame \
-         blender de Mesen (les sprites qu'un jeu montre une image sur deux sont mélangés aussi). \
-         L'image tremble pendant les défilements. Pour les seuls jeux des cartes qui le font, \
-         choisissez plutôt l'anti-scintillement MXM dans l'onglet Émulation. Image 2D \
-         seulement ; un jeu Famicom 3D System n'est jamais mélangé. Par défaut : désactivée.",
-    ),
-    (
         "detail.video.scanlines_shape",
         "La forme des scanlines : légères (celles de la NES Classic Mini), un sinus, un faisceau \
          gaussien qui s'élargit sur les couleurs claires, des lignes dures, des lignes noires \

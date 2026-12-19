@@ -45,7 +45,6 @@ options
       video.scaling_fill_height
       video.scanlines
       video.scanlines_shape
-      video.frame_blend
       video.crt_beam
       video.potato
     [menu.video.render_shader]

@@ -1184,16 +1184,6 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
          off.",
     ),
     (
-        "detail.video.frame_blend",
-        "Some games alternate two pictures every frame to make colours the NES has not got: on a \
-         CRT the eye fuses them, on a flat screen they flicker (Something Nerdy's Former Dawn). \
-         On, this mixes every game's frame shown with the one before, as the eye did and as \
-         Mesen's frame blender does (the sprites a game shows every other frame are mixed too). \
-         The picture shakes while it scrolls. For the games of the boards that do it alone, \
-         choose the MXM flicker fix in the Emulation tab instead. 2D picture only; a Famicom 3D \
-         System game is never mixed. Default: off.",
-    ),
-    (
         "detail.video.scanlines_shape",
         "The shape of the scanlines: light (the NES Classic Mini's), a sine, a Gaussian beam that \
          widens on bright colours, hard lines, black lines as a line doubler draws them, or the \

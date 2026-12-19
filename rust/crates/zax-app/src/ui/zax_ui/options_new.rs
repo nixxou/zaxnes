@@ -170,7 +170,6 @@ const PAGES: [Page; 10] = [
             a(Simple::Builtin(SettingId::VideoScalingFillHeight)),
             s(Simple::Builtin(SettingId::VideoScanlines)),
             s(Simple::Builtin(SettingId::VideoScanlinesShape)),
-            s(Simple::Builtin(SettingId::VideoFrameBlend)),
             a(Simple::Builtin(SettingId::VideoCrtBeam)),
             a(Simple::Builtin(SettingId::VideoPotato)),
             s(Heading("menu.video.render_shader")),
@@ -660,7 +659,14 @@ impl ZaxUi {
                 Simple::Builtin(_) | Simple::Heading("menu.video.render_builtin") if shader => {
                     continue;
                 }
-                Simple::Heading("menu.video.render_shader") if !shader => continue,
+                // Owner, 2026-12-19: only the chosen rendering's own entries, as in the menu.
+                Simple::Heading("menu.video.render_shader")
+                | Simple::Shaders
+                | Simple::Row(SettingId::VideoShaderResolution)
+                    if !shader =>
+                {
+                    continue;
+                }
                 _ => {}
             }
             let _id = ui.push_id_usize(index);
