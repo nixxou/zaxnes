@@ -531,10 +531,11 @@ pub fn renderer_is_gl(host: &AppHost) -> bool {
     matches!(host.shader_report.state, ShaderState::NoWgpu)
 }
 
-/// Lot POTATO-GL: whether the CRT television look draws the 2D picture (`video.potato` on the
-/// OpenGL renderer), which replaces the scaling and the built-in scanlines.
+/// Lot POTATO-GL: whether the CRT television look draws the 2D picture (`video.potato` with the
+/// built-in rendering: the OpenGL renderer's own chain, the slang preset it comes from on the
+/// others), which replaces the scaling and the built-in scanlines.
 pub fn potato_draws_2d(host: &AppHost) -> bool {
-    renderer_is_gl(host) && host.settings().get(SettingId::VideoPotato).as_bool()
+    host.settings().get(SettingId::VideoPotato).as_bool() && !shader_draws_2d(host)
 }
 
 /// A greyed heading of a submenu.
@@ -685,10 +686,9 @@ fn draw_picture_2d(ui: &Ui, host: &mut AppHost) -> Option<Chosen> {
         if potato {
             note(ui, &strings::get("menu.video.replaced_by_potato"));
         }
-        toggle(ui, host, SettingId::VideoPotato, gl);
-        if !gl {
-            note(ui, &strings::get("menu.video.potato_gl_only"));
-        }
+        // Every renderer: the OpenGL one's own chain, the slang preset it comes from on the
+        // others (owner's Retroid in Vulkan, 2026-12-19).
+        toggle(ui, host, SettingId::VideoPotato, true);
     }
     ui.separator();
     heading(ui, &strings::get("menu.video.for_both"));

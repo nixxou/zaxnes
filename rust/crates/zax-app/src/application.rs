@@ -1546,8 +1546,9 @@ impl Running {
                     textures: Vec::new(),
                 })
             }
-            None => zax_settings::shader_slots::resolve(self.host.settings(), three_d, wide).map(
-                |choice| {
+            None => zax_settings::shader_slots::resolve(self.host.settings(), three_d, wide)
+                .or_else(|| potato_choice(self.host.settings(), head_on && !three_d, wide))
+                .map(|choice| {
                     // The 3D scene framed on the game's picture: drawn at its aspect, and placed
                     // in its rectangle by a preset that does not draw over the whole window.
                     let framed = three_d && choice.frames_picture;
@@ -1596,8 +1597,7 @@ impl Running {
                         resolution,
                         textures,
                     }
-                },
-            ),
+                }),
         };
         // The beam simulator after the preset of the mode, or alone.
         let request = match beam_preset {
@@ -3303,6 +3303,37 @@ pub fn migrate_former_zapper(
     let before = bindings.revision();
     bindings.set_zapper(ZapperSlot::Main, config);
     bindings.revision() != before
+}
+
+/// The Mega Bezel POTATO preset the OpenGL renderer's CRT television look was converted from.
+#[cfg(feature = "shaders")]
+const POTATO_SLANG_PRESET: &str =
+    "bezel/Mega_Bezel/Presets/Variations/Screen-Only/Default/_5__POTATO.slangp";
+
+/// Lot POTATO-GL: on a renderer with slang shaders, the CRT television look (`video.potato`) is
+/// the slang preset it comes from, with the OpenGL chain's parameters, while the built-in
+/// rendering draws the 2D picture head-on (`picture`) and no shader of the player's does (owner's
+/// Retroid in Vulkan, 2026-12-19: the look did nothing). The OpenGL renderer takes no slang
+/// preset: its own chain draws it.
+#[cfg(feature = "shaders")]
+fn potato_choice(
+    settings: &zax_settings::model::SettingsModel,
+    picture: bool,
+    wide: bool,
+) -> Option<zax_settings::shader_slots::ShaderChoice> {
+    (picture && settings.get(SettingId::VideoPotato).as_bool()).then(|| {
+        zax_settings::shader_slots::ShaderChoice {
+            slot: zax_settings::shader_slots::ShaderSlot::of(false, wide),
+            preset: POTATO_SLANG_PRESET.to_owned(),
+            lines: zax_settings::shader_slots::CONSOLE_LINES.unsigned_abs(),
+            parameters: crate::graphics::POTATO_PARAMETERS
+                .iter()
+                .map(|(name, value)| ((*name).to_owned(), *value))
+                .collect(),
+            fills_window: false,
+            frames_picture: true,
+        }
+    })
 }
 
 /// The scene renderer, with its linked programs kept in the user folder.

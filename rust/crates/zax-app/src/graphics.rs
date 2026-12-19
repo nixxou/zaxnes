@@ -342,7 +342,7 @@ pub struct PotatoState {
 /// 2026-12-19: the tube's edges stay in sight) with light corners; the curvature is the 2D one,
 /// at 30 % of its default on both axes.
 const POTATO_HEIGHT_PERCENT: f32 = 97.0;
-const POTATO_PARAMETERS: [(&str, f32); 5] = [
+pub const POTATO_PARAMETERS: [(&str, f32); 5] = [
     ("HSM_NON_INTEGER_SCALE", POTATO_HEIGHT_PERCENT),
     ("HSM_CURVATURE_2D_SCALE_LONG_AXIS", 30.0),
     ("HSM_CURVATURE_2D_SCALE_SHORT_AXIS", 30.0),
