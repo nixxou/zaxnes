@@ -12,6 +12,7 @@
 //! data CRC. What the list shows from here is provisional until the ROM is checked.
 
 pub mod barcodes;
+pub mod systems;
 
 /// One ROM image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

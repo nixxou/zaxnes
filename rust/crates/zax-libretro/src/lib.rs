@@ -9,6 +9,7 @@
 //! [`core`], [`options`], [`ports`], [`profiles`] and [`three_d`] are safe Rust; [`ffi`], the C interface, is the crate's only
 //! `unsafe` code.
 
+pub mod archive;
 pub mod core;
 pub mod expansion;
 #[allow(unsafe_code)]

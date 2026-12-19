@@ -1027,10 +1027,13 @@ pub fn declarations(hacks: &[HackOption]) -> Vec<Declaration> {
                 &label,
                 &label,
                 "emulation",
-                "What aims the Zapper of this port: the frontend's light gun (its mouse, a gun, \
+                "What aims the Zapper of this port: the frontend's light gun (in RetroArch the \
+                 mouse, left button the trigger, right button the shot off the screen; or a gun, \
                  a touch screen), or the left stick of a pad, absolute (the stick's place is the \
                  aim) or relative (the stick moves a sight that stays where it is left). With \
-                 a stick, R2 is the trigger and L2 the shot off the screen.",
+                 a stick, R2 is the trigger and L2 the shot off the screen. A lone Zapper reads \
+                 player 1's light gun whatever its port; two Zappers read each their port's (in \
+                 RetroArch, two mice: the raw input driver and a Mouse Index per port).",
             )
             .values(crate::ports::ZapperAim::ALL.map(|(name, _)| name)),
         );

@@ -30,6 +30,10 @@ zax-cheats = { path = "../zax-cheats" }
 zax-fns-server = { path = "../zax-fns-server" }
 zax-core-api = { path = "../zax-core-api" }
 glow = "0.16"
+# LIBRETRO-PORTABLE L9: archives read by the core (`block_extract`), as the application reads
+# them; the same versions as the workspace's other crates.
+zip = { version = "7.3.0", default-features = false, features = ["deflate"] }
+sevenz-rust2 = { version = "0.25.0", default-features = false }
 
 [dev-dependencies]
 png = "0.17"

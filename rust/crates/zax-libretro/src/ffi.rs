@@ -787,14 +787,19 @@ fn log_ports(core: &Core) {
 /// game's viewport, which is the picture the core shows (the sides the overscan options cut
 /// already left out, the 3D picture in 3D).
 fn aim_zappers(frontend: &Frontend, core: &mut Core, word: &mut u16) {
-    for (port, plugged) in core.zappers().into_iter().enumerate() {
+    let zappers = core.zappers();
+    for (port, plugged) in zappers.into_iter().enumerate() {
         if !plugged {
             continue;
         }
         let index = c_uint::try_from(port).unwrap_or(0);
+        // A lone Zapper (on port 2 for most games) is player one's: it reads the frontend's
+        // first light gun, which RetroArch takes from the first mouse; port 2's would read a
+        // second mouse (its Mouse Index 1), which a player with one mouse does not have.
+        let gun_index = if zappers == [true; 2] { index } else { 0 };
         let pulled = match core.options().zapper_aim[port] {
             crate::ports::ZapperAim::LightGun => {
-                let read = |id| pressed(frontend, index, DEVICE_LIGHTGUN, 0, id);
+                let read = |id| pressed(frontend, gun_index, DEVICE_LIGHTGUN, 0, id);
                 let gun = crate::ports::Gun {
                     x: read(LIGHTGUN_SCREEN_X),
                     y: read(LIGHTGUN_SCREEN_Y),
@@ -1444,8 +1449,17 @@ fn steer(frontend: &Frontend, core: &mut Core, seconds: f32) {
     let turn = (dead(axis(0)), dead(axis(1)));
     let button = |id| pressed(frontend, 0, DEVICE_JOYPAD, 0, id) != 0;
     let zoom = f32::from(i8::from(button(JOYPAD_L)) - i8::from(button(JOYPAD_R)));
+    // L2 is the shot off the screen of a Zapper aimed with pad 1's stick: the camera leaves it.
+    let zapper_l2 = core
+        .zappers()
+        .into_iter()
+        .zip(core.options().zapper_aim)
+        .any(|(plugged, aim)| {
+            plugged && matches!(aim, crate::ports::ZapperAim::Stick { pad: 0, .. })
+        });
+    let recall = button(JOYPAD_L2) && !zapper_l2;
     if let Some(three_d) = core.three_d_mut() {
-        match three_d.buttons(seconds, button(JOYPAD_Y), button(JOYPAD_L2)) {
+        match three_d.buttons(seconds, button(JOYPAD_Y), recall) {
             Some(CameraNews::Kept) => show(c"Camera kept"),
             Some(CameraNews::Restored) => show(c"Camera put back"),
             None => {}
@@ -2525,7 +2539,8 @@ mod tests {
 
         let frontend = frontend();
         let read = |gun: crate::ports::Gun| {
-            GUNS.lock().unwrap_or_else(PoisonError::into_inner)[1] = gun;
+            // The lone Zapper of port 2 reads player one's light gun (RetroArch's first mouse).
+            GUNS.lock().unwrap_or_else(PoisonError::into_inner)[0] = gun;
             let mut word = 0x00FF_u16;
             let aim = with_game(|core| {
                 aim_zappers(&frontend, core, &mut word);

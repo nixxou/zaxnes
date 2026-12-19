@@ -4463,6 +4463,7 @@ version = "0.7.0"
 dependencies = [
  "glow",
  "png 0.17.16",
+ "sevenz-rust2",
  "zax-cheats",
  "zax-core-api",
  "zax-engine3d",
@@ -4476,6 +4477,7 @@ dependencies = [
  "zax-rob-view",
  "zax-scripting",
  "zax-settings",
+ "zip",
 ]
 
 [[package]]
