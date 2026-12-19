@@ -3184,7 +3184,14 @@ impl NesCore {
             }
             let place = (record.x, record.y);
             self.sprite_places.push(place);
-            if band.contains(&i32::from(record.y)) && reference.contains(&place) {
+            // The shift is horizontal: a sprite moves with the camera when it keeps its column
+            // on screen, whatever it does up and down (owner, 2026-12-19: Mario gliding with the
+            // raccoon tail in Super Mario Bros. 3 drifts down a line a frame; held to his exact
+            // place, he was taken for the playfield's and slid with it, blurred at 120 Hz).
+            let keeps_column = reference.iter().any(|&(x, y)| {
+                x == place.0 && (i32::from(y) - i32::from(place.1)).abs() <= STEADY_DRIFT_LINES
+            });
+            if band.contains(&i32::from(record.y)) && keeps_column {
                 self.steady_sprites.push(record.index);
                 self.steady_places.push(place);
             }
@@ -4282,3 +4289,7 @@ enum IdleLoop {
 /// NMI when `$04` is not 0, looking for an `$FD` end the pattern's `$FF` never gives, and the NMIs
 /// pile up; with zeros the queue is empty and it reaches its menu, as in NintendulatorNRS.
 const ZERO_RAM_IMAGES: [u32; 4] = [0x2E52_F25C, 0x8930_7A5D, 0xBD01_8F0F, 0xF645_E23C];
+
+/// How many lines a sprite may move up or down from one frame to the next and still be one that
+/// moves with the camera, for the smooth scrolling (a glide, a jump's top, a bobbing animation).
+const STEADY_DRIFT_LINES: i32 = 16;
