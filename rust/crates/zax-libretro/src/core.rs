@@ -1417,6 +1417,16 @@ impl Core {
         )
     }
 
+    /// Lot MAPPERS-U: the game's mapper, when its board was written from `NintendulatorNRS`
+    /// alone and never ran a dump (the application says so when the game starts).
+    #[must_use]
+    pub fn untested_mapper(&self) -> Option<i32> {
+        self.nes
+            .cartridge()
+            .map(zax_nes::cartridges::Cartridge::mapper_number)
+            .filter(|&mapper| zax_nes::cartridges::Cartridge::is_untested(mapper))
+    }
+
     /// The paddle's knob turned and its button, as the frontend reports them this frame.
     pub fn feed_paddle(&mut self, input: crate::ports::PaddleInput) {
         self.knob = crate::ports::turn_knob(self.knob, input);

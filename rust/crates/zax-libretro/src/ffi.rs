@@ -90,6 +90,8 @@ const MEMORY_SYSTEM_RAM: c_uint = 2;
 const REGION_NTSC: c_uint = 0;
 const REGION_PAL: c_uint = 1;
 const LOG_INFO: c_uint = 1;
+/// `RETRO_LOG_WARN`.
+const LOG_WARN: c_uint = 2;
 const LOG_ERROR: c_uint = 3;
 /// The widest and tallest the 3D is drawn at.
 const MAX_3D: (c_uint, c_uint) = (3840, 2160);
@@ -1826,6 +1828,13 @@ pub unsafe extern "C" fn retro_load_game(info: *const GameInfo) -> bool {
     // Lot NES20DB 10i: the switches the options keep for the game, read from the power-on.
     if let Some(game) = core.switch_game() {
         core.set_switches(options::read_switches(&variable, game), true);
+    }
+    // Lot MAPPERS-U: a board written from NintendulatorNRS alone says so, as in the application.
+    if let Some(mapper) = core.untested_mapper() {
+        let text =
+            format!("Mapper {mapper}: board written from NintendulatorNRS, never tested on a real dump.");
+        log(LOG_WARN, &text);
+        show_text(&text, 6.0);
     }
     log(
         LOG_INFO,
