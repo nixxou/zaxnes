@@ -723,11 +723,14 @@ impl TouchPad {
     }
 
     /// Whether a Zapper of the game in play aims with the pointer, for this frame.
-    pub fn set_aims_zapper(&mut self, on: bool) {
+    pub const fn set_aims_zapper(&mut self, on: bool) {
         self.aims_zapper = on;
-        if !self.zapper_free() {
-            self.shot = None;
-        }
+    }
+
+    /// Whether the game in play has a Zapper on the touch screen, as last set.
+    #[must_use]
+    pub const fn aims_zapper(&self) -> bool {
+        self.aims_zapper
     }
 
     /// Fingers aim the Zapper: in game, a Zapper on the pointer, the fingers being a touch
@@ -747,9 +750,11 @@ impl TouchPad {
         }
     }
 
-    /// Where a finger went down to shoot since the last call.
+    /// Where a free finger went down since the last call, when a Zapper of the game in play is
+    /// on the touch screen now.
     pub fn take_shot(&mut self) -> Option<[f32; 2]> {
-        self.shot.take()
+        let shot = self.shot.take();
+        shot.filter(|_| self.zapper_free())
     }
 
     /// Whether the pad is on the screen now.
@@ -980,7 +985,9 @@ impl TouchPad {
                     .fingers
                     .last()
                     .is_some_and(|finger| finger.grip == Grip::Free);
-                if free && self.zapper_free() {
+                // Kept whatever the flags say now: the frame decides when it reads the pointer
+                // ([`TouchPad::take_shot`]).
+                if free {
                     self.shot = Some(at(x, y));
                 }
             }

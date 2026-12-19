@@ -411,7 +411,8 @@ impl ZapperAimer {
             target,
             trigger: any(&actions.trigger),
             offscreen: away || any(&actions.offscreen),
-            sight: config.sight && config.mode != AimMode::System,
+            // The touch screen draws none: the finger is on the spot (owner request).
+            sight: config.sight && !config.mode.is_pointer(),
         }
     }
 

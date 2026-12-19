@@ -1262,10 +1262,13 @@ impl InputBindings {
 fn is_default_zapper(config: &ZapperConfig) -> bool {
     // And the pointer without its sight, Android's default for a day before the touch screen
     // had its own mode.
-    let mut pointer_without_sight = ZapperConfig::default();
-    pointer_without_sight.sight = false;
+    let without_sight = |mut default: ZapperConfig| {
+        default.sight = false;
+        default
+    };
     *config == ZapperConfig::default()
         || *config == ZapperConfig::stick_sight()
         || *config == ZapperConfig::finger()
-        || *config == pointer_without_sight
+        || *config == without_sight(ZapperConfig::default())
+        || *config == without_sight(ZapperConfig::finger())
 }

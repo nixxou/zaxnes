@@ -1073,12 +1073,12 @@ impl ZapperConfig {
         }
     }
 
-    /// A Zapper the touch screen aims, without a sight drawn under the finger.
+    /// A Zapper the touch screen aims; it draws no sight under the finger, and a stick chosen
+    /// later shows its sight.
     #[must_use]
     pub fn finger() -> Self {
         Self {
             mode: AimMode::Touch,
-            sight: false,
             ..Self::default()
         }
     }

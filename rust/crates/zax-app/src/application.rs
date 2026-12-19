@@ -842,9 +842,6 @@ impl Running {
     fn pump_events(&mut self) -> bool {
         let mut closing = false;
         let (ui, input, host) = (&mut self.ui, &mut self.input, &mut self.host);
-        if zax_platform::input::touch::fingers_followed() {
-            input.begin_touch_frame();
-        }
         self.window.pump_events(|event| {
             ui.handle_event(event);
             input.handle_event(event);
@@ -1354,6 +1351,18 @@ impl Running {
         // d-pad alone.
         let zapper_ports = self.host.zapper_ports();
         self.source.zapper_ports = zapper_ports;
+        // A Zapper on the touch screen: a free finger aims it and pulls its trigger, decided
+        // just before the input is read.
+        if zax_platform::input::touch::fingers_followed() {
+            let bindings = self.source.bindings();
+            let finger_zapper = (0..2).any(|port| {
+                zapper_ports[port]
+                    && bindings.zapper_of_port(port, zapper_ports).mode
+                        == crate::input::zapper_config::AimMode::Touch
+            });
+            self.input.touch.set_aims_zapper(finger_zapper);
+            self.input.before_touch_sample();
+        }
         self.source.microphone_game = self.host.microphone_game();
         self.source.pachinko_game = self.host.expects_lever();
         self.source.paddle_game = self.host.has_paddle();
@@ -2086,15 +2095,6 @@ impl Running {
                 drawable,
                 pad_top,
             );
-            // A Zapper on the touch screen: a free finger aims it and pulls its trigger.
-            let ports = frame.host.zapper_ports();
-            let bindings = frame.input.bindings();
-            let finger_zapper = (0..2).any(|port| {
-                ports[port]
-                    && bindings.zapper_of_port(port, ports).mode
-                        == crate::input::zapper_config::AimMode::Touch
-            });
-            self.input.touch.set_aims_zapper(finger_zapper);
             let (taps, swipe) = (self.input.touch.take_taps(), self.input.touch.take_scroll());
             let point = self.input.touch.free_point();
             self.ui

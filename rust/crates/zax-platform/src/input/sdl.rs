@@ -666,10 +666,12 @@ impl SdlInput {
         })
     }
 
-    /// Once a frame, before its events: a Zapper on the pointer shoots where a finger went down
-    /// since the last frame, even if it was lifted already, and while one touches (the right
-    /// button, its trigger).
-    pub fn begin_touch_frame(&mut self) {
+    /// Once a frame, just before the frame reads the pointer: a Zapper on the touch screen
+    /// shoots where a finger went down since the last read, even if it was lifted already, and
+    /// while one touches (the right button, its trigger). Decided here, not as the events come:
+    /// a frame may pump its events several times, and whether the game has a Zapper on the
+    /// touch screen is only known for sure at this read.
+    pub fn before_touch_sample(&mut self) {
         if let Some(point) = self.touch.take_shot() {
             self.pointer.position = point;
             self.pointer.right = true;

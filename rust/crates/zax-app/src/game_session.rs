@@ -398,6 +398,10 @@ struct FramePipeline {
     prepared: Option<u16>,
     /// Whether the emulation thread holds the core.
     in_flight: bool,
+    /// The devices of the real core's ports while it is away: the stand-in has pads on both,
+    /// which made a Zapper game read as one without (owner's Retroid, 2026-12-19: the touch
+    /// shot one tap in ten, the stick's sight blinked and R2 ran the fast forward).
+    ports_away: [ControllerPortType; 2],
     /// The picture of the last finished frame, kept while the core is away.
     picture: Vec<u8>,
     /// Its rows.
@@ -1627,6 +1631,7 @@ impl GameSession {
             self.core
                 .split_steady_sprites(&mut self.pipeline.picture, &mut self.pipeline.overlay);
         }
+        self.pipeline.ports_away = [0, 1].map(|port| self.core.port_type(port).unwrap_or_default());
         let core = std::mem::replace(&mut self.core, spare);
         match worker.start(core, word, self.run_ahead) {
             Ok(()) => self.pipeline.in_flight = true,
@@ -1943,6 +1948,9 @@ impl GameSession {
     /// The device plugged into `port`.
     #[must_use]
     pub fn port_type(&self, port: usize) -> ControllerPortType {
+        if self.pipeline.in_flight {
+            return self.pipeline.ports_away.get(port).copied().unwrap_or_default();
+        }
         self.core.port_type(port).unwrap_or_default()
     }
 
