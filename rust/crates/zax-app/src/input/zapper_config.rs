@@ -1062,6 +1062,15 @@ impl ZapperConfig {
         }
     }
 
+    /// A Zapper the system pointer aims without a sight drawn: a finger on a touch screen.
+    #[must_use]
+    pub fn finger() -> Self {
+        Self {
+            sight: false,
+            ..Self::default()
+        }
+    }
+
     /// The triggers in force: the player's for the mode's family, or its defaults.
     #[must_use]
     pub fn actions(&self) -> ZapperActions {

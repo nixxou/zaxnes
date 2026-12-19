@@ -318,11 +318,13 @@ impl InputBindings {
     }
 
     /// What a Zapper starts with on this device: a handheld has no mouse, so its pad's stick
-    /// moves a sight (owner request); elsewhere the system pointer aims.
+    /// moves a sight (owner request); elsewhere the system pointer aims, a finger on Android
+    /// without a sight under it (owner request, 2026-12-19).
     #[must_use]
     pub fn default_zapper(&self) -> ZapperConfig {
         match self.device {
             DeviceDefaults::Handheld => ZapperConfig::stick_sight(),
+            DeviceDefaults::Android => ZapperConfig::finger(),
             _ => ZapperConfig::default(),
         }
     }
@@ -1258,5 +1260,7 @@ impl InputBindings {
 
 /// Whether `config` is what some device starts a Zapper with.
 fn is_default_zapper(config: &ZapperConfig) -> bool {
-    *config == ZapperConfig::default() || *config == ZapperConfig::stick_sight()
+    *config == ZapperConfig::default()
+        || *config == ZapperConfig::stick_sight()
+        || *config == ZapperConfig::finger()
 }

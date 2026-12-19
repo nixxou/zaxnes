@@ -1025,10 +1025,15 @@ fn a_handheld_zapper_starts_with_the_stick_moving_a_sight() {
     assert_eq!((AimMode::StickRelative, true), (main.mode, main.sight));
     assert_eq!(&chosen, bindings.zapper(ZapperSlot::Second));
     assert_eq!(AimMode::System, bindings.zapper(ZapperSlot::Paddle).mode);
-    // The desktop keeps the pointer.
+    // The desktop keeps the pointer with its sight; Android the finger, without one.
     let mut desktop = InputBindings::new();
     desktop.use_desktop_console_defaults();
-    assert_eq!(AimMode::System, desktop.zapper(ZapperSlot::Main).mode);
+    let main = desktop.zapper(ZapperSlot::Main);
+    assert_eq!((AimMode::System, true), (main.mode, main.sight));
+    let mut android = InputBindings::new();
+    android.use_android_defaults();
+    let main = android.zapper(ZapperSlot::Main);
+    assert_eq!((AimMode::System, false), (main.mode, main.sight));
 }
 
 #[test]
