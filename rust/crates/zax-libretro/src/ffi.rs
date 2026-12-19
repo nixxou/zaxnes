@@ -80,6 +80,18 @@ const JOYPAD_L2: c_uint = 12;
 const JOYPAD_R2: c_uint = 13;
 const JOYPAD_L3: c_uint = 14;
 const JOYPAD_R3: c_uint = 15;
+/// The keys of the camera (`RETROK_*`): the keypad, + and -.
+const RETROK_KP2: c_uint = 258;
+const RETROK_KP4: c_uint = 260;
+const RETROK_KP5: c_uint = 261;
+const RETROK_KP6: c_uint = 262;
+const RETROK_KP8: c_uint = 264;
+const RETROK_KP_MINUS: c_uint = 269;
+const RETROK_KP_PLUS: c_uint = 270;
+const RETROK_MINUS: c_uint = 45;
+const RETROK_EQUALS: c_uint = 61;
+const RETROK_PLUS: c_uint = 43;
+
 /// `RETRO_DEVICE_KEYBOARD`, read for the VS. System cabinet.
 const DEVICE_KEYBOARD: c_uint = 3;
 /// `RETROK_5`, `RETROK_6` and `RETROK_9`: coin 1, coin 2 and service, MAME's keys (and the
@@ -1581,11 +1593,24 @@ fn steer(frontend: &Frontend, core: &mut Core, seconds: f32) {
     let axis = |id| f32::from(pressed(frontend, 0, DEVICE_ANALOG, ANALOG_RIGHT, id)) / 32768.0;
     let dead = |value: f32| if value.abs() < 0.2 { 0.0 } else { value };
     let turn = (dead(axis(0)), dead(axis(1)));
+    // The keyboard too (owner request, 2026-12-19): the keypad turns and tilts the camera, its
+    // + and - (and the main keyboard's, which RetroArch leaves free: its keypad +/- are the
+    // volume) bring it nearer and farther, 5 the default view; not in a game typed on.
+    let typing = core.keyboard_devices().kind.is_some();
+    let key = |id: c_uint| !typing && pressed(frontend, 0, DEVICE_KEYBOARD, 0, id) != 0;
+    let keys = |minus: c_uint, plus: c_uint| f32::from(i8::from(key(plus)) - i8::from(key(minus)));
+    let turn = (
+        (turn.0 + keys(RETROK_KP4, RETROK_KP6)).clamp(-1.0, 1.0),
+        (turn.1 + keys(RETROK_KP8, RETROK_KP2)).clamp(-1.0, 1.0),
+    );
+    let nearer = key(RETROK_KP_PLUS) || key(RETROK_EQUALS) || key(RETROK_PLUS);
+    let farther = key(RETROK_KP_MINUS) || key(RETROK_MINUS);
+    let default_view_key = key(RETROK_KP5);
     // One function a button (owner decision, 2026-12-19): the accessory of the game keeps the
     // buttons of pad 1 it reads, the camera leaves them; the right stick always turns it.
     let taken = camera_buttons_taken(core);
     let button = |id| !taken.contains(&id) && pressed(frontend, 0, DEVICE_JOYPAD, 0, id) != 0;
-    let zoom = f32::from(i8::from(button(JOYPAD_L)) - i8::from(button(JOYPAD_R)));
+    let zoom = f32::from(i8::from(button(JOYPAD_L) || farther) - i8::from(button(JOYPAD_R) || nearer));
     let recall = button(JOYPAD_L2);
     if let Some(three_d) = core.three_d_mut() {
         match three_d.buttons(seconds, button(JOYPAD_Y), recall) {
@@ -1593,7 +1618,7 @@ fn steer(frontend: &Frontend, core: &mut Core, seconds: f32) {
             Some(CameraNews::Restored) => show(c"Camera put back"),
             None => {}
         }
-        if button(JOYPAD_X) {
+        if button(JOYPAD_X) || default_view_key {
             three_d.reset_view();
         }
         three_d.advance(seconds, turn, zoom);

@@ -133,6 +133,10 @@ only".
 | X (north) | the default view, where the profile puts the camera |
 | L2 | held, keeps the camera's angle and distance; pressed, puts them back |
 
+The keyboard steers the camera too (but in a game typed on): the keypad's 4 / 6 turn it, 8 / 2
+tilt it, 5 gives the default view; + and - (the keypad's or the main keyboard's: RetroArch's
+default hotkeys give the keypad's to the volume) bring it nearer and farther.
+
 One function a button: a game's accessory keeps the buttons of pad 1 it reads and the camera
 leaves them, the right stick still turning it. L2 goes to a Zapper aimed with pad 1's stick and
 to the Arkanoid paddle; L, R, X and Y to the Exciting Boxing controller.
