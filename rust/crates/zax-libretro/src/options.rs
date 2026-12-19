@@ -140,6 +140,10 @@ fn preset_value(preset: usize, id: SettingId) -> Option<i32> {
 /// A crosshair where a Zapper is aimed.
 const CROSSHAIR: &str = "zaxnes_zapper_crosshair";
 
+/// Release audit (2026-12-19): the flicker fix of the MXM boards' games, the application's
+/// `emu.mxm_flicker_fix` as its frame blend.
+const MXM_FLICKER: &str = "zaxnes_mxm_flicker_fix";
+
 /// Which loop runs the console.
 const CORE_VARIANT: &str = "zaxnes_core_variant";
 const VARIANTS: [&str; 3] = ["Standard", "Fidelity+", "Fast"];
@@ -397,6 +401,7 @@ fn placed(key: &str, category: &'static str) -> (&'static str, u8) {
         REGION => ("emulation", 0),
         CORE_VARIANT => ("emulation", 1),
         CROSSHAIR => ("emulation", 2),
+        MXM_FLICKER => ("emulation", 6),
         SMOOTH => ("emulation", 3),
         SMOOTH_AHEAD => ("emulation", 4),
         SMOOTH_3D => ("emulation", 5),
@@ -886,6 +891,19 @@ pub fn declarations(hacks: &[HackOption]) -> Vec<Declaration> {
         )
         .switch(true),
     );
+    list.push(
+        Declaration::new(
+            MXM_FLICKER,
+            "MXM flicker fix",
+            "MXM flicker fix",
+            "emulation",
+            "The games of Something Nerdy's MXM boards (Former Dawn, Hover Boots) draw two \
+             pictures on alternate frames, which a CRT blended: shown on a panel they flicker. \
+             On, the last two frames of those games are mixed (in 2D); the other games are \
+             left as they are.",
+        )
+        .switch(true),
+    );
     for id in machine::SETTINGS {
         if let Some(declaration) = catalogue_declaration(id, "emulation") {
             list.push(declaration);
@@ -1230,6 +1248,7 @@ fn read_explicit(value: &dyn Fn(&str) -> Option<String>, hacks: &[HackOption]) -
         }),
         machine: read_machine(value),
         zapper_crosshair: enabled(CROSSHAIR, defaults.zapper_crosshair),
+        mxm_flicker_fix: enabled(MXM_FLICKER, defaults.mxm_flicker_fix),
         picture: Picture {
             values: read_values(&picture::SETTINGS, value),
         },

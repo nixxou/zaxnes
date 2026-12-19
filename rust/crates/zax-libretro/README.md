@@ -115,6 +115,7 @@ frame run ahead already takes the latency.
 | Smooth scrolling of every game | enabled, disabled: a frame run ahead gives the motion |
 | Region | Auto, NTSC, PAL, Dendy |
 | Sprite limit | 8 per line, Removed, Smart |
+| MXM flicker fix | enabled, disabled: the last two frames of Former Dawn, Hover Boots and the other games of Something Nerdy's MXM boards mixed, as a CRT showed their two alternating pictures |
 | Palette | the eleven palettes of the application |
 | Overscan top, bottom, left, right | 0 to 32 pixels left out; left and right without widescreen only |
 | Hack: ... | the options of the game's hack, when it has some |

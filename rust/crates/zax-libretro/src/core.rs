@@ -77,6 +77,9 @@ pub struct Options {
     pub picture: crate::picture::Picture,
     /// A crosshair where a Zapper is aimed (2D).
     pub zapper_crosshair: bool,
+    /// `emu.mxm_flicker_fix` as its frame blend: the 2D frames of the games on the boards that
+    /// alternate two pictures (MXM) mixed with the one before.
+    pub mxm_flicker_fix: bool,
     /// The application's optimised Lua paths, `unsafe` code (at the next load).
     pub optimized_lua: bool,
     /// `video.widescreen_extra`: the share of the width, in percent, the margins grow by beyond
@@ -126,6 +129,7 @@ impl Default for Options {
             machine: crate::machine::Machine::default(),
             picture: crate::picture::Picture::default(),
             zapper_crosshair: true,
+            mxm_flicker_fix: true,
             optimized_lua: false,
             extra_percent: 0,
             strict_edges: false,
@@ -228,6 +232,10 @@ pub struct Core {
     ram_cheats: Vec<zax_cheats::RamWrite>,
     /// Lot FNS-MODEM: the Famicom Network System modem's connection.
     fns: crate::fns::FnsLink,
+    /// The flicker fix (`Options::mxm_flicker_fix`): whether the board alternates two pictures,
+    /// read at the load, and the 2D frame before, unmixed.
+    dithering_board: bool,
+    previous_frame: Vec<u32>,
 }
 
 impl Core {
@@ -298,7 +306,12 @@ impl Core {
             cheats: std::collections::BTreeMap::new(),
             ram_cheats: Vec::new(),
             fns: crate::fns::FnsLink::default(),
+            dithering_board: false,
+            previous_frame: Vec::new(),
         };
+        core.dithering_board = core.nes.cartridge().is_some_and(|cartridge| {
+            board_dithers(cartridge.mapper_number(), cartridge.rom().header().submapper)
+        });
         let aim = std::sync::Arc::clone(&core.aim);
         core.nes
             .set_zapper_position_source(Some(Box::new(move |port| {
@@ -788,8 +801,29 @@ impl Core {
         } else {
             self.make_picture();
             self.keep_eye();
+            self.blend_flicker();
         }
         self.make_sound();
+    }
+
+    /// The flicker fix of the MXM boards' games (`Options::mxm_flicker_fix`): the 2D frame mixed
+    /// half and half with the one before, as the application's frame blend and `MesenMXM`. Not
+    /// a Famicom 3D System picture (its alternation is the two eyes), nor a frame whose size
+    /// changed.
+    fn blend_flicker(&mut self) {
+        if !self.options.mxm_flicker_fix || !self.dithering_board || self.eyes_shown() {
+            self.previous_frame.clear();
+            return;
+        }
+        if self.previous_frame.len() == self.frame.len() {
+            for (shown, before) in self.frame.iter_mut().zip(self.previous_frame.iter_mut()) {
+                let now = *shown;
+                *shown = mix_pixels(now, *before);
+                *before = now;
+            }
+        } else {
+            self.previous_frame.clone_from(&self.frame);
+        }
     }
 
     /// Lot SBS: notes which eye the frame just run is for, and keeps a Famicom 3D System game's
@@ -1752,6 +1786,20 @@ fn frames_match(
     total > 0 && same * 10 >= total * 9
 }
 
+/// Whether the board numbered `mapper` (submapper `submapper`) is one whose games alternate two
+/// pictures, Something Nerdy's MXM boards: the application's `frame_blend::board_dithers`
+/// (the application crate is out of a core's reach), keep them the same.
+#[must_use]
+pub const fn board_dithers(mapper: i32, submapper: i32) -> bool {
+    matches!((mapper, submapper), (800 | 801, _) | (128, 0) | (220, 1))
+}
+
+/// The half and half mix of two 0RGB pixels, each channel rounded down.
+#[must_use]
+pub const fn mix_pixels(a: u32, b: u32) -> u32 {
+    (a & b) + (((a ^ b) & 0x00FE_FEFE) >> 1)
+}
+
 #[cfg(test)]
 mod tests {
     use super::Colours;
@@ -1775,5 +1823,19 @@ mod tests {
         assert_ne!(dark, plain[0x30]);
         // A plane not of the picture's size is no plane.
         assert!(!Colours::of(&emphasis, 4).emphasized());
+    }
+
+    /// The flicker fix mixes each channel half and half, and only the MXM boards ask for it.
+    #[test]
+    fn the_flicker_fix_mixes_the_mxm_boards_frames() {
+        assert_eq!(super::mix_pixels(0x00FF_0000, 0x0000_00FF), 0x007F_007F);
+        assert_eq!(super::mix_pixels(0x0012_3456, 0x0012_3456), 0x0012_3456);
+        assert_eq!(super::mix_pixels(0x00FF_FFFF, 0x00FF_FFFF), 0x00FF_FFFF);
+        assert!(super::board_dithers(800, 0));
+        assert!(super::board_dithers(801, 3));
+        assert!(super::board_dithers(128, 0));
+        assert!(!super::board_dithers(128, 1));
+        assert!(super::board_dithers(220, 1));
+        assert!(!super::board_dithers(4, 0));
     }
 }
