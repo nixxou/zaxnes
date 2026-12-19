@@ -168,7 +168,7 @@ pub fn plug(nes: &mut NesCore, devices: &KeyboardDevices, keys: u128) {
 }
 
 /// Lot UM6578: the PC keys as the UM6578's PS/2 keyboard sends them, by their set-1 scan code
-/// below `$80` (NintendulatorNRS sends DirectInput codes, which are set 1, without their
+/// below `$80` (`NintendulatorNRS` sends DirectInput codes, which are set 1, without their
 /// extended bit: the arrows are the keypad's).
 #[rustfmt::skip]
 pub const SET1_CODES: &[(Key, u8)] = &[

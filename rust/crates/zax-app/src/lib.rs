@@ -9,7 +9,8 @@ pub mod application;
 pub mod audio;
 #[cfg(feature = "camera")]
 pub mod barcode_camera;
-pub mod barcode_codes;
+/// Lot BARCODE: the known cards, in the game database shared with the libretro core.
+pub use zax_gamedb::barcodes as barcode_codes;
 pub mod bezels;
 pub mod bundled_profiles;
 pub mod cartridge_switch_context;

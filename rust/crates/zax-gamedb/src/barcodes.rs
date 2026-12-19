@@ -1,6 +1,6 @@
 //! Lot BARCODE (owner request, 2026-12-09): the known barcodes of the games that read cards, for
 //! the list beside the reader's window. Each game's list is a text file of
-//! `crates/zax-app/data/barcodes/`, one card a line: `code<TAB>name<TAB>what it gives`, `#` for a
+//! `crates/zax-gamedb/data/barcodes/`, one card a line: `code<TAB>name<TAB>what it gives`, `#` for a
 //! comment. A game is found by the data CRC of its ROM image (the game database's key).
 
 /// One known card.
@@ -33,6 +33,13 @@ const LISTS: &[(u32, &str)] = &[
     ),
 ];
 
+/// Whether `text` is the digits of a card: 13 or 8, or 12 or 7 with the check digit left
+/// out (`zax_nes::barcode::parse` makes the card of them).
+#[must_use]
+pub fn is_code(text: &str) -> bool {
+    matches!(text.len(), 7 | 8 | 12 | 13) && text.bytes().all(|byte| byte.is_ascii_digit())
+}
+
 /// Reads one list: the lines that hold a code, the comments and blank lines left out.
 #[must_use]
 pub fn parse(text: &str) -> Vec<KnownCode> {
@@ -42,7 +49,7 @@ pub fn parse(text: &str) -> Vec<KnownCode> {
         .filter_map(|line| {
             let mut fields = line.split('\t');
             let code = fields.next()?.trim();
-            zax_nes::barcode::parse(code)?;
+            is_code(code).then_some(())?;
             Some(KnownCode {
                 code: code.to_owned(),
                 name: fields.next().unwrap_or_default().trim().to_owned(),

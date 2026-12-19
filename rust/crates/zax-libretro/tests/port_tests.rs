@@ -901,3 +901,39 @@ fn two_zappers_aim_each_their_own() {
     assert_eq!(Some((0, 120)), core.zapper_aim(0));
     assert_eq!(Some((255, 0)), core.zapper_aim(1));
 }
+
+/// Barcode World (Japan): Epoch's Barcode Battler II on the expansion port.
+const BARCODE_WORLD: u32 = 0x48CA_0EE1;
+
+/// LIBRETRO-PORTABLE L8: a game that reads barcodes has the card option, its cards as values
+/// with their names, and a card is swiped through the Barcode Battler II; a game without a
+/// reader has neither.
+#[test]
+fn a_barcode_game_has_its_cards_and_takes_one() {
+    let mut core = Core::load(&rom_of_crc(BARCODE_WORLD), "ports.nes", plain()).unwrap();
+    assert!(core.reads_barcodes());
+    assert_eq!(Some(0), core.barcode_cards().map(<[_]>::len));
+    core.add_barcode_cards(zax_gamedb::barcodes::parse(
+        "4902370501236\tMy warrior\n4902370501236\tThe same code\n12345670\tA short card",
+    ));
+    let cards = core.barcode_cards().unwrap();
+    assert_eq!(2, cards.len());
+    let declared = zax_libretro::options::barcode_declarations(Some(cards));
+    let labels: Vec<Option<&str>> = declared[0]
+        .values
+        .iter()
+        .map(|(_, label)| label.as_deref())
+        .collect();
+    assert_eq!(
+        vec![None, Some("My warrior (4902370501236)"), Some("A short card (12345670)")],
+        labels
+    );
+    assert_eq!("None", declared[0].default);
+    assert!(core.swipe_barcode("4902370501236"));
+    assert!(!core.swipe_barcode("not a code"));
+
+    let duck_hunt = Core::load(&rom_of_crc(DUCK_HUNT), "ports.nes", plain()).unwrap();
+    assert!(!duck_hunt.reads_barcodes());
+    assert!(duck_hunt.barcode_cards().is_none());
+    assert!(zax_libretro::options::barcode_declarations(None).is_empty());
+}

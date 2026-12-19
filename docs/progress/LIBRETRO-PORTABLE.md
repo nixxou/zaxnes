@@ -108,3 +108,8 @@ la gestion quand on les package en zip, barcode battler, rob")
 - L7 done: R.O.B.'s panel right of the 3D (`Core::rob_panel_3d`, `ffi::draw_rob_panel`: a
   texture read through a framebuffer and blitted), not with side by side. Checked on Gyromite in
   RetroArch 1.22.2 glcore with its 3D profile.
+- L8 done: the card lists moved to `zax_gamedb::barcodes` (the application re-exports them as
+  `barcode_codes`); option *Barcode card* declared for a game that reads barcodes (its known
+  cards, then `<system>/Zaxnes/barcodes/<game>.tsv` or `<CRC>.tsv`), swiped when chosen and
+  with pad 1's R3, the Barcode Battler II plugged for Barcode World as the application does. No
+  camera reader (the frontend's camera interface is rarely offered).

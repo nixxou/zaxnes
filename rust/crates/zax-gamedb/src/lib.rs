@@ -11,6 +11,8 @@
 //! feature's own table (`cartdb`, `builtin_patches`, `fceux_validated`), all keyed by the same
 //! data CRC. What the list shows from here is provisional until the ROM is checked.
 
+pub mod barcodes;
+
 /// One ROM image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rom {

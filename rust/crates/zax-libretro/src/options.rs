@@ -453,7 +453,7 @@ fn placed(key: &str, category: &'static str) -> (&'static str, u8) {
         | "zaxnes_zapper_sight_1"
         | "zaxnes_zapper_sight_2" => ("emulation", 2),
         MXM_FLICKER => ("emulation", 6),
-        FOUR_PLAYERS | EXPANSION | ROB | ROB_ROOM | ROB_INVERT => ("emulation", 7),
+        FOUR_PLAYERS | EXPANSION | ROB | ROB_ROOM | ROB_INVERT | BARCODE => ("emulation", 7),
         SMOOTH => ("emulation", 3),
         SMOOTH_AHEAD => ("emulation", 4),
         SMOOTH_3D => ("emulation", 5),
@@ -1803,6 +1803,44 @@ pub fn switch_declarations(
             declaration
         })
         .collect()
+}
+
+/// LIBRETRO-PORTABLE L8: the option of the card swiped through the barcode reader of a game
+/// that has one (a Datach game, Barcode World's Barcode Battler II).
+pub const BARCODE: &str = "zaxnes_barcode_card";
+/// The value of no card.
+pub const NO_CARD: &str = "None";
+
+/// LIBRETRO-PORTABLE L8: the card option of a game that reads barcodes, its cards as values
+/// (the code, shown with the card's name); none for a game without a reader.
+#[must_use]
+pub fn barcode_declarations(cards: Option<&[zax_gamedb::barcodes::KnownCode]>) -> Vec<Declaration> {
+    let Some(cards) = cards else {
+        return Vec::new();
+    };
+    let mut declaration = Declaration::new(
+        BARCODE,
+        "Barcode card",
+        "Barcode card",
+        "emulation",
+        "The card swiped through the game's barcode reader: chosen here, it is swiped at once; \
+         R3 of pad 1 swipes it again. The game's known cards, then the player's own in \
+         Zaxnes/barcodes of the system folder, a file named as the game's file with .tsv for \
+         its extension (or the game's CRC, 8 hexadecimal digits): one card a line, its code \
+         (13 or 8 digits), a tab, its name.",
+    );
+    declaration.values = std::iter::once((NO_CARD.to_owned(), None))
+        .chain(cards.iter().map(|card| {
+            let label = if card.name.is_empty() {
+                card.code.clone()
+            } else {
+                format!("{} ({})", card.name, card.code)
+            };
+            (card.code.clone(), Some(label))
+        }))
+        .collect();
+    NO_CARD.clone_into(&mut declaration.default);
+    vec![declaration]
 }
 
 /// Lot NES20DB 10i: the switch word the options set for `game`, from its default where an

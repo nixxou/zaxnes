@@ -48,8 +48,8 @@ frontends.
   the picture shows the game on the left, three times its size, and the robot in its room on
   the right (option *R.O.B. room*: off, a plain floor, lighter to draw; *R.O.B. arm left for
   right*). The frontend's pointer (mouse or touch) is your hand over the robot: click a fallen
-  gyro or block, then the place to put it; drag to turn the view. A game that plays in 3D with
-  its profile keeps the robot working, but drawn only in 2D (renderer option "2D only").
+  gyro or block, then the place to put it; drag to turn the view. In 3D the robot's panel is
+  on the right of the 3D picture, the same way (not with the side by side picture).
   The **keyboards** of the Famicom and its computers (Family BASIC, Subor, Dongda PEC-586,
   Bit-79, the UM6578's and the Doctor PC Jr.'s PS/2 keyboards, the Yuxing computers') are the
   frontend's keyboard, laid out as in the application (a letter is the letter the key prints,
@@ -67,10 +67,16 @@ frontends.
   moves a sight that stays where it is left; *Zapper stick speed*), with a *dead zone*; R2 is
   then the trigger and L2 the shot off the screen, as in the application. The Bandai Hyper
   Shot of the games made for it (its Zapper on port 2) takes its buttons from pad 1.
-  The crosshair (option *Zapper crosshair*) is a cross, or for each port (*Zapper sight, port
-  1 / port 2*) one of your PNG pictures of `<RetroArch system folder>/Zaxnes/crosshairs`, as
+  The crosshair (option *Zapper crosshair*) is, for each port (*Zapper sight, port 1 / port
+  2*), the player's colour (red for player one, blue for player two: the files `player1.png`
+  and `player2.png`, written there once, which you can change; a lone Zapper is player one's),
+  the built-in cross, or one of your PNG pictures of `<RetroArch system folder>/Zaxnes/crosshairs`, as
   the application's `crosshairs` folder (up to 64 files, 512 pixels a side), drawn the size it
   has on a screen 720 lines high, in 2D and in 3D. Key mapping and hotkeys are the frontend's.
+  The **barcode readers** (the Datach's, Barcode World's Barcode Battler II) take the card of
+  the option *Barcode card*, swiped as soon as it is chosen, again with pad 1's R3: the game's
+  known cards, then yours in `<system folder>/Zaxnes/barcodes/<game file name>.tsv` (or the
+  game's CRC, `1A2B3C4D.tsv`), one card a line: its code, a tab, its name.
 - **Famicom Disk System** images (`.fds`, `.qd`), with the BIOS `disksys.rom` (8 KiB, which you
   supply) in the RetroArch system folder, or in `<system folder>/Zaxnes/systems/fds/bios` as the
   desktop program arranges it. The frontend's disk menu (Quick Menu > Disc Control)

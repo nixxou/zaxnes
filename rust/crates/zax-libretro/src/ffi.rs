@@ -388,6 +388,8 @@ thread_local! {
     /// LIBRETRO-PORTABLE L3: the file of the game's Turbo File or Battle Box, the content last
     /// written and the frames since.
     static STORAGE: RefCell<Option<(PathBuf, Vec<u8>, u32)>> = const { RefCell::new(None) };
+    /// LIBRETRO-PORTABLE L8: the card the option last swiped, and whether pad 1's R3 is held.
+    static BARCODE: RefCell<(String, bool)> = const { RefCell::new((String::new(), false)) };
     /// The 3D renderer, from the frontend's `context_reset` to its `context_destroy`.
     static GL: RefCell<Option<Gl>> = const { RefCell::new(None) };
 }
@@ -928,12 +930,15 @@ fn system_directory() -> Option<PathBuf> {
 fn declare_options(
     hacks: &[zax_nes::builtin_patches::HackOption],
     switches: Option<&zax_nes::cartridge_switches::SwitchGame>,
+    barcodes: Option<&[zax_gamedb::barcodes::KnownCode]>,
 ) {
     // LIBRETRO-PORTABLE L2: the players' sights, read once, are values of an option.
     crate::sights::ensure(system_directory().as_deref());
     let mut list = options::declarations(hacks);
     // Lot NES20DB 10i: the cartridge's switches, as the switch table names them.
     list.extend(options::switch_declarations(switches));
+    // LIBRETRO-PORTABLE L8: the cards of a game that reads barcodes.
+    list.extend(options::barcode_declarations(barcodes));
     let mut version: c_uint = 0;
     if environment(ENVIRONMENT_GET_CORE_OPTIONS_VERSION, &mut version)
         && version >= 2
@@ -1140,7 +1145,7 @@ pub extern "C" fn retro_set_environment(callback: Option<EnvironmentFn>) {
         .then_some(logging.log)
         .flatten();
     set_frontend(|frontend| frontend.log = log);
-    declare_options(&[], None);
+    declare_options(&[], None, None);
     declare_controllers();
 }
 
@@ -1232,13 +1237,19 @@ fn follow_options(core: &mut Core) {
     }
     let changed = core.set_options(read_options(&hack_list(core)));
     if changed.hack_options {
-        declare_options(&hack_list(core), core.switch_game());
+        declare_options(&hack_list(core), core.switch_game(), core.barcode_cards());
         let again = read_options(&hack_list(core));
         core.set_options(again);
     }
     // Lot NES20DB 10i: the board reads most switches at reset, which the player makes.
     if let Some(game) = core.switch_game() {
         core.set_switches(options::read_switches(&variable, game), false);
+    }
+    // LIBRETRO-PORTABLE L8: a card chosen is swiped at once.
+    if core.reads_barcodes() {
+        if let Some(card) = variable(options::BARCODE) {
+            swipe_card(core, &card, false);
+        }
     }
     if changed.timing {
         let mut av = av_info(Some(core));
@@ -1367,9 +1378,26 @@ const JOYPAD_B: c_uint = 0;
 /// port 2 (its mouse, its pad), and the pads of players three and four from ports 3 and 4
 /// while the game has their adapter. The paddle also turns with pad 1's left stick and its L2
 /// and R2, as the application's (one player plays Arkanoid with pad 1 alone).
+/// LIBRETRO-PORTABLE L8: pad 1's R3 swipes the chosen card again.
+fn swipe_card_again(frontend: &Frontend, core: &mut Core) {
+    if core.reads_barcodes() {
+        let held = pressed(frontend, 0, DEVICE_JOYPAD, 0, JOYPAD_R3) != 0;
+        let pressed_now = BARCODE.with(|barcode| {
+            let mut barcode = barcode.borrow_mut();
+            let edge = held && !barcode.1;
+            barcode.1 = held;
+            edge.then(|| barcode.0.clone())
+        });
+        if let Some(card) = pressed_now {
+            swipe_card(core, &card, true);
+        }
+    }
+}
+
 fn feed_accessories(frontend: &Frontend, core: &mut Core) {
     use zax_ports::{Accessory, Multitap};
     const PORT_TWO: c_uint = 1;
+    swipe_card_again(frontend, core);
     let mouse = |id| pressed(frontend, PORT_TWO, DEVICE_MOUSE, 0, id);
     match core.accessory() {
         Accessory::None => {}
@@ -1939,6 +1967,7 @@ fn start_three_d(core: &mut Core, name: &str, image: &[u8]) {
 ///
 /// `info` points to a `retro_game_info` whose data is `size` readable bytes.
 #[no_mangle]
+#[allow(clippy::too_many_lines)] // The frontend's entry point: its steps one after the other.
 pub unsafe extern "C" fn retro_load_game(info: *const GameInfo) -> bool {
     // SAFETY: the frontend passes a readable structure.
     let Some(info) = (unsafe { info.as_ref() }) else {
@@ -2008,7 +2037,9 @@ pub unsafe extern "C" fn retro_load_game(info: *const GameInfo) -> bool {
         declare_disk_control();
     }
     let hacks = hack_list(&core);
-    declare_options(&hacks, core.switch_game());
+    // LIBRETRO-PORTABLE L8: the player's own cards for the game, beside the built-in ones.
+    add_barcode_lists(&mut core, &name);
+    declare_options(&hacks, core.switch_game(), core.barcode_cards());
     core.set_options(read_options(&hacks));
     // Lot NES20DB 10i: the switches the options keep for the game, read from the power-on.
     if let Some(game) = core.switch_game() {
@@ -2118,6 +2149,55 @@ fn save_directory() -> Option<PathBuf> {
 /// LIBRETRO-PORTABLE L3: plugs the game's Turbo File or Battle Box with its file of the save
 /// folder (`<game>.turbofile`, `<game>.battlebox`, the application's names), a new one when
 /// there is none.
+/// LIBRETRO-PORTABLE L8: swipes the card `code` of the option when it is a new choice, or
+/// `again` (R3); no card swipes nothing. What came of it is shown.
+fn swipe_card(core: &mut Core, card: &str, again: bool) {
+    let new = BARCODE.with(|barcode| {
+        let mut barcode = barcode.borrow_mut();
+        let new = barcode.0 != card;
+        card.clone_into(&mut barcode.0);
+        new
+    });
+    if card == options::NO_CARD || card.is_empty() || !(new || again) {
+        return;
+    }
+    let name = core
+        .barcode_cards()
+        .and_then(|cards| cards.iter().find(|known| known.code == card))
+        .map_or_else(|| card.to_owned(), |known| known.name.clone());
+    if core.swipe_barcode(card) {
+        show_text(&format!("Card swiped: {name}"), 2.0);
+    } else {
+        show_text(&format!("The reader did not take the card {name}"), 3.0);
+    }
+}
+
+/// LIBRETRO-PORTABLE L8: the player's cards for the game, `<system>/Zaxnes/barcodes/<game>.tsv`
+/// or `<CRC>.tsv` (the folder made when missing), after the game's known ones.
+fn add_barcode_lists(core: &mut Core, name: &str) {
+    if !core.reads_barcodes() {
+        return;
+    }
+    let Some(system) = system_directory() else {
+        return;
+    };
+    let folder = system.join("Zaxnes").join("barcodes");
+    let _ = std::fs::create_dir_all(&folder);
+    let stem = std::path::Path::new(name)
+        .file_stem()
+        .map_or_else(String::new, |stem| stem.to_string_lossy().into_owned());
+    for file in [format!("{stem}.tsv"), format!("{:08X}.tsv", core.data_crc())] {
+        if let Ok(text) = std::fs::read_to_string(folder.join(&file)) {
+            let cards = zax_gamedb::barcodes::parse(&text);
+            log(LOG_INFO, &format!("{file}: {} cards", cards.len()));
+            core.add_barcode_cards(cards);
+        }
+    }
+    // A new game: the card the option holds is not swiped until the player picks one.
+    let held = variable(options::BARCODE).unwrap_or_default();
+    BARCODE.with(|barcode| barcode.borrow_mut().0 = held);
+}
+
 fn open_storage(core: &mut Core, name: &str) {
     let extension = match core.storage_accessory() {
         Some(zax_gamedb::Expansion::TurboFile) => "turbofile",

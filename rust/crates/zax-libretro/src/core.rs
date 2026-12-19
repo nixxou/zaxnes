@@ -278,6 +278,8 @@ pub struct Core {
     rob: Option<(zax_ports::RobSet, zax_nes::rob::Rob)>,
     rob_view: zax_rob_view::view::RobotView,
     rob_frame: Vec<u32>,
+    /// LIBRETRO-PORTABLE L8: the cards known for the game, built in then the player's.
+    barcode_cards: Vec<zax_gamedb::barcodes::KnownCode>,
     rob_size: (u32, u32),
     rob_pointer: Option<([f32; 2], bool)>,
     rob_view_pressed: bool,
@@ -362,6 +364,7 @@ impl Core {
             rob: None,
             rob_view: zax_rob_view::view::RobotView::default(),
             rob_frame: Vec::new(),
+            barcode_cards: zax_gamedb::barcodes::known(zax_nes::builtin_patches::data_crc(image)),
             rob_size: (0, 0),
             rob_pointer: None,
             rob_view_pressed: false,
@@ -626,6 +629,52 @@ impl Core {
     /// for it.
     fn widens(&self) -> bool {
         self.nes.options_patch().is_some() || self.nes.original_image().is_some()
+    }
+
+    /// LIBRETRO-PORTABLE L8: whether the game reads barcodes: a Datach game (the reader is in
+    /// its base unit) or Barcode World (Epoch's Barcode Battler II on the expansion port).
+    #[must_use]
+    pub fn reads_barcodes(&self) -> bool {
+        self.nes.reads_barcodes() || self.expects_barcode_battler()
+    }
+
+    /// The data CRC of the game's image, the game database's key.
+    #[must_use]
+    pub const fn data_crc(&self) -> u32 {
+        self.data_crc
+    }
+
+    fn expects_barcode_battler(&self) -> bool {
+        zax_gamedb::expansion(self.data_crc) == zax_gamedb::Expansion::BarcodeBattler
+    }
+
+    /// LIBRETRO-PORTABLE L8: the cards of a game that reads barcodes, none for another game.
+    #[must_use]
+    pub fn barcode_cards(&self) -> Option<&[zax_gamedb::barcodes::KnownCode]> {
+        self.reads_barcodes().then_some(self.barcode_cards.as_slice())
+    }
+
+    /// LIBRETRO-PORTABLE L8: the player's own cards for the game, after the known ones (a code
+    /// already there is left out).
+    pub fn add_barcode_cards(&mut self, cards: Vec<zax_gamedb::barcodes::KnownCode>) {
+        for card in cards {
+            if !self.barcode_cards.iter().any(|known| known.code == card.code) {
+                self.barcode_cards.push(card);
+            }
+        }
+    }
+
+    /// LIBRETRO-PORTABLE L8: swipes the card of `code` (8 or 13 digits, 7 or 12 with the check
+    /// digit added) through the game's reader, the Barcode Battler II plugged for Barcode World
+    /// as the application does; `false` for no code or no reader.
+    pub fn swipe_barcode(&mut self, code: &str) -> bool {
+        let Some(digits) = zax_nes::barcode::parse(code) else {
+            return false;
+        };
+        if self.expects_barcode_battler() {
+            self.nes.input_ports_mut().set_barcode_battler(true);
+        }
+        self.nes.swipe_barcode(&digits)
     }
 
     /// Lot NES20DB 10i: the switch settings of the game in play, `None` for a game the switch
