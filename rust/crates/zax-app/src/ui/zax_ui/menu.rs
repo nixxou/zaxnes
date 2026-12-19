@@ -611,11 +611,18 @@ fn draw_picture_2d(ui: &Ui, host: &mut AppHost) -> Option<Chosen> {
     let mut chosen = None;
     // Owner request, 2026-11-29: no RetroArch shader in a build without Vulkan.
     if !cfg!(feature = "wgpu") {
-        choice_submenu(ui, host, SettingId::VideoScaling);
-        scanlines_submenu(ui, host, true);
+        // Lot POTATO-GL: these builds draw with OpenGL only, so the CRT television look is
+        // always there (owner remark, 2026-12-19: the web build did not offer it).
+        let potato = potato_draws_2d(host);
+        choice_submenu_enabled(ui, host, SettingId::VideoScaling, !potato);
+        scanlines_submenu(ui, host, !potato);
+        if potato {
+            note(ui, &strings::get("menu.video.replaced_by_potato"));
+        }
+        toggle(ui, host, SettingId::VideoPotato, true);
         ui.separator();
         choice_submenu(ui, host, SettingId::VideoPixelAspect);
-    choice_submenu(ui, host, SettingId::SceneSkybox2d);
+        choice_submenu(ui, host, SettingId::SceneSkybox2d);
         draw_region_overscan(ui, host);
         toggle(ui, host, SettingId::VideoHdPack2d, true);
         return chosen;

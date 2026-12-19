@@ -2263,6 +2263,8 @@ pub fn needs_wgpu(row: OptionRow) -> bool {
             | OptionRow::Page(OptionsPage::Shaders)
             | OptionRow::Group("menu.video.render_shader")
             | OptionRow::Group("menu.video.render_builtin")
+            // The CRT beam simulator is a slang shader too (lot FRAME-BLEND).
+            | OptionRow::Setting(SettingId::VideoCrtBeam)
     )
 }
 

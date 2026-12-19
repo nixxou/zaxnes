@@ -321,8 +321,8 @@ fn the_options_change_the_settings_of_the_host() {
         tap(&mut harness, &mut handheld, PadButton::Down);
     }
     tap(&mut harness, &mut handheld, PadButton::A);
-    // A build without Vulkan has neither the rendering's row nor the shaders' page.
-    let rows = if cfg!(feature = "wgpu") { 11 } else { 9 };
+    // A build without Vulkan has neither the rendering's row, the shaders' page nor the beam simulator.
+    let rows = if cfg!(feature = "wgpu") { 11 } else { 8 };
     for _ in 0..rows {
         // its own advanced mode, the rendering, the scaling, the fill, the scanlines and their
         // shape (lot SCANLINES), the beam simulator (lot FRAME-BLEND; the frame blend left

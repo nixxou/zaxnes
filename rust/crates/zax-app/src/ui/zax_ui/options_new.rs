@@ -171,7 +171,7 @@ const PAGES: [Page; 10] = [
             s(Simple::Builtin(SettingId::VideoScanlines)),
             s(Simple::Builtin(SettingId::VideoScanlinesShape)),
             a(Simple::Builtin(SettingId::VideoCrtBeam)),
-            a(Simple::Builtin(SettingId::VideoPotato)),
+            s(Simple::Builtin(SettingId::VideoPotato)),
             s(Heading("menu.video.render_shader")),
             s(Simple::Shaders),
             a(Row(SettingId::VideoShaderResolution)),
@@ -653,6 +653,7 @@ impl ZaxUi {
                         | Simple::Shaders
                         | Simple::Heading("menu.video.render_builtin" | "menu.video.render_shader")
                         | Simple::Row(SettingId::VideoShaderResolution)
+                        | Simple::Builtin(SettingId::VideoCrtBeam)
                 )
             {
                 continue;
