@@ -64,6 +64,10 @@ fn check_row(row: &CoreGolden, image: &[u8], last_frame: u32) -> Result<(), Stri
     // default since lot FIDELITY step 27) starts it at the top of the picture, which only moves
     // the first frame's cycle count (27 392 instead of 29 783) and everything after it in time.
     machine.set_power_on_top(false);
+    // Nor did the C# reference read the cartridge table merged from nes20db (lot NES20DB),
+    // which gives blargg's `6-MMC6` NES 2.0 submapper 1 and `6-MMC3_alt` submapper 4: the
+    // goldens are the images as their iNES headers describe them.
+    machine.set_cartridge_db(false);
     let load = machine.load_rom(image, &name);
     if load.success != row.load_ok {
         return Err(format!(

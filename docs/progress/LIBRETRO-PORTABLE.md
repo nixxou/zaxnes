@@ -83,3 +83,7 @@ Left out on purpose: the Wii Remote and its accessories (desktop hardware), the 
   it lacked: the Zapper's sight picture, the Bandai Hyper Shot, the paddle's source, the Konami
   Hyper Shot plugged, and an *Other accessories* group (pachinko plugged and its lever, Oeka Kids
   tablet, microphone shake and voice, four players). Test in `handheld_controls_tests.rs`.
+- Full suite (workspace, `--no-fail-fast`): green after two test fixes older than this lot,
+  both from the NES20DB cartridge table: `mapper_rom_tests` (`6-MMC3_alt` is submapper 4, it
+  passes as the cartridge and fails forced to revision B) and `ppu_golden_tests` (the C# goldens
+  are taken without the table, 291/291).
