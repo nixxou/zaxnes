@@ -28,6 +28,21 @@ frontends.
   - the Super NES mouse is port 2's mouse, its two buttons;
   - the mat's twelve buttons are port 2's RetroPad: B, A, Y, X, L, R, Left, Right, Up, Down,
     Select, Start for buttons 1 to 12 (button 1 at the top left of side B, row after row).
+  The Famicom accessories of the expansion port, for the games the game database names them
+  for (option *Expansion port accessories*, on):
+  - the Konami Hyper Shot (Hyper Olympic, Hyper Sports): Run and Jump are the B and A of
+    pads 1 and 2;
+  - the pachinko controller: pad 1's R2, as deep as it is pressed;
+  - the Party Tap: the keys 1 to 6, or pad 2's B, A, Y, X, L, R;
+  - Exciting Boxing: pad 1's L, Right, Left, R (hooks and moves), Y, B, A, X (jabs, body,
+    straight);
+  - Jissen Mahjong: the keys A to N (tiles), right Shift (Select), Enter (Start), 1 to 5 (the
+    calls);
+  - the Oeka Kids tablet: the frontend's pointer (its mouse or a touch screen) is the pen;
+  - the Turbo File and the Battle Box: their content is kept in the save folder,
+    `<game>.turbofile` and `<game>.battlebox`, as the application names them;
+  - the microphone of the Famicom's second pad, for every game: pad 2's L3 (pad 1's for a
+    game without a coin slot).
   The option *Four players* plugs the adapter for players three and four, whose pads are ports
   3 and 4: Auto for the games the game database names one for (the Four Score, the Famicom's
   adapter), On for every game, Off never. The Zapper is the

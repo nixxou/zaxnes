@@ -10,6 +10,7 @@
 //! `unsafe` code.
 
 pub mod core;
+pub mod expansion;
 #[allow(unsafe_code)]
 pub mod ffi;
 pub mod fns;

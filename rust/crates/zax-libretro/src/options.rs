@@ -162,6 +162,9 @@ const STICK_DEAD_ZONES: [&str; 7] = ["15%", "0%", "5%", "10%", "20%", "30%", "40
 const ZAPPER_SIGHT: [&str; 2] = ["zaxnes_zapper_sight_1", "zaxnes_zapper_sight_2"];
 const CROSS: &str = "Cross";
 
+/// LIBRETRO-PORTABLE L3: the Famicom expansion port's accessories of the games made for them.
+const EXPANSION: &str = "zaxnes_expansion_accessories";
+
 /// Which loop runs the console.
 const CORE_VARIANT: &str = "zaxnes_core_variant";
 const VARIANTS: [&str; 3] = ["Standard", "Fidelity+", "Fast"];
@@ -427,7 +430,7 @@ fn placed(key: &str, category: &'static str) -> (&'static str, u8) {
         | "zaxnes_zapper_sight_1"
         | "zaxnes_zapper_sight_2" => ("emulation", 2),
         MXM_FLICKER => ("emulation", 6),
-        FOUR_PLAYERS => ("emulation", 7),
+        FOUR_PLAYERS | EXPANSION => ("emulation", 7),
         SMOOTH => ("emulation", 3),
         SMOOTH_AHEAD => ("emulation", 4),
         SMOOTH_3D => ("emulation", 5),
@@ -943,6 +946,20 @@ pub fn declarations(hacks: &[HackOption]) -> Vec<Declaration> {
         )
         .values(FOUR_PLAYER_CHOICES),
     );
+    list.push(
+        Declaration::new(
+            EXPANSION,
+            "Expansion port accessories",
+            "Expansion port accessories",
+            "emulation",
+            "The Famicom accessories of the games made for them, as the game database names \
+             them: the Konami Hyper Shot (pads 1 and 2's B and A), the pachinko controller \
+             (pad 1's R2), the Party Tap (keys 1 to 6 or pad 2), Exciting Boxing (pad 1), \
+             Jissen Mahjong (keys A to N, right Shift, Enter, 1 to 5), the Oeka Kids tablet \
+             (the pointer). Off, those games have their pads.",
+        )
+        .switch(true),
+    );
     for (port, key) in ZAPPER_AIM.iter().enumerate() {
         let label = format!("Zapper aim, port {}", port + 1);
         list.push(
@@ -1356,6 +1373,7 @@ fn read_explicit(value: &dyn Fn(&str) -> Option<String>, hacks: &[HackOption]) -
                 .and_then(|text| crate::ports::ZapperAim::parse(&text))
                 .unwrap_or_default()
         }),
+        expansion_accessories: enabled(EXPANSION, defaults.expansion_accessories),
         zapper_sight: ZAPPER_SIGHT.map(|key| {
             value(key)
                 .filter(|name| crate::sights::names().iter().any(|known| known == name))

@@ -362,6 +362,103 @@ fn a_players_sight_is_drawn_where_the_zapper_aims() {
     let _ = std::fs::remove_dir_all(&system);
 }
 
+/// Hyper Sports (Japan, rev1): the Konami Hyper Shot.
+const HYPER_SPORTS: u32 = 0x6AE7_62AE;
+/// Pachinko Daisakusen 2 (Japan): the pachinko controller.
+const PACHINKO: u32 = 0x44F9_2026;
+/// Oeka Kids: Anpanman to Oekaki Shiyou!! (Japan): the tablet.
+const OEKA_KIDS: u32 = 0x9D04_8EA4;
+/// Best Play Pro Yakyuu (Japan): the Turbo File.
+const BEST_PLAY: u32 = 0x3BBF_F3A6;
+
+/// What a test's frontend holds: keys, pad buttons, a pointer.
+#[derive(Default)]
+struct Held {
+    keys: Vec<u32>,
+    pads: Vec<(u32, u32)>,
+    pointer: Option<(f32, f32)>,
+    click: bool,
+}
+
+impl zax_libretro::expansion::Reads for Held {
+    fn pad(&self, port: u32, id: u32) -> bool {
+        self.pads.contains(&(port, id))
+    }
+    fn depth(&self, port: u32, id: u32) -> f32 {
+        f32::from(u8::from(self.pad(port, id)))
+    }
+    fn key(&self, id: u32) -> bool {
+        self.keys.contains(&id)
+    }
+    fn pointer(&self) -> Option<(f32, f32)> {
+        self.pointer
+    }
+    fn click(&self) -> bool {
+        self.click
+    }
+}
+
+/// LIBRETRO-PORTABLE L3: the expansion port's accessory of the game database is plugged and
+/// read; off, the game keeps its pads; the Turbo File keeps what is given.
+#[test]
+fn the_expansion_accessories_of_the_game_database_are_plugged() {
+    use zax_gamedb::Expansion;
+    use zax_libretro::expansion::{feed, pad};
+    let mut sports = load(&rom_of_crc(HYPER_SPORTS));
+    assert_eq!(Some(Expansion::KonamiHyperShot), sports.expansion_accessory());
+    // Pad 1's B (bit 1) is player one's Run, and leaves the pad.
+    let mut word = 0b10_u16;
+    feed(&mut sports, &Held::default(), &mut word);
+    assert_eq!(0, word);
+    assert_eq!(Some(0b0001), sports.ports_mut().konami_hyper_shot());
+    let off = Options {
+        expansion_accessories: false,
+        ..plain()
+    };
+    let _ = sports.set_options(off);
+    assert_eq!(None, sports.expansion_accessory());
+    assert_eq!(None, sports.ports_mut().konami_hyper_shot());
+    let mut word = 0b10_u16;
+    feed(&mut sports, &Held::default(), &mut word);
+    assert_eq!(0b10, word, "the pads keep their buttons");
+
+    let mut pachinko = load(&rom_of_crc(PACHINKO));
+    let held = Held {
+        pads: vec![(0, pad::R2)],
+        ..Held::default()
+    };
+    feed(&mut pachinko, &held, &mut 0);
+    assert_eq!(Some(99), pachinko.ports_mut().pachinko());
+
+    let mut tablet = load(&rom_of_crc(OEKA_KIDS));
+    tablet.run(0);
+    let held = Held {
+        pointer: Some((0.5, 0.75)),
+        click: true,
+        ..Held::default()
+    };
+    feed(&mut tablet, &held, &mut 0);
+    let pen = tablet.ports_mut().tablet().unwrap();
+    assert_eq!((128, 180), (pen.x, pen.y));
+    assert!(pen.touch && pen.click);
+
+    // The microphone: pad 2's L3.
+    let mut any = load(&rom());
+    let held = Held {
+        pads: vec![(1, pad::L3)],
+        ..Held::default()
+    };
+    feed(&mut any, &held, &mut 0);
+    assert!(any.ports_mut().microphone());
+
+    let mut turbo = load(&rom_of_crc(BEST_PLAY));
+    assert_eq!(Some(Expansion::TurboFile), turbo.storage_accessory());
+    turbo.plug_storage(&[1, 2, 3]);
+    let content = turbo.storage_content().unwrap();
+    assert_eq!(zax_nes::input::TURBO_FILE_BYTES, content.len());
+    assert_eq!([1, 2, 3, 0], content[..4]);
+}
+
 /// The paddle's knob: the mouse turns it by its travel, the stick and L2 / R2 by steps, never
 /// past either end. The mat's buttons come from the `RetroPad`'s in their order.
 #[test]

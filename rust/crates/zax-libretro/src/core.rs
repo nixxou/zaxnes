@@ -89,6 +89,9 @@ pub struct Options {
     pub stick_speed: f32,
     /// The stick's dead zone, 0 to 0.5.
     pub stick_dead_zone: f32,
+    /// LIBRETRO-PORTABLE L3: the Famicom expansion port's accessories of the games made for
+    /// them (`crate::expansion`), plugged; off, those games have their pads.
+    pub expansion_accessories: bool,
     /// LIBRETRO-PORTABLE L2: the sight of each port's Zapper, a file of the `crosshairs` folder
     /// (`crate::sights`); empty for the cross.
     pub zapper_sight: [String; 2],
@@ -147,6 +150,7 @@ impl Default for Options {
             stick_speed: 1.0,
             stick_dead_zone: 0.15,
             zapper_sight: [String::new(), String::new()],
+            expansion_accessories: true,
             optimized_lua: false,
             extra_percent: 0,
             strict_edges: false,
@@ -444,7 +448,8 @@ impl Core {
             }
         }
         let before = (self.margin(), self.options.overscan);
-        let replug = options.four_players != self.options.four_players;
+        let replug = options.four_players != self.options.four_players
+            || options.expansion_accessories != self.options.expansion_accessories;
         self.options = options;
         if replug {
             self.apply_ports();
@@ -1443,6 +1448,72 @@ impl Core {
             .filter(|&mapper| zax_nes::cartridges::Cartridge::is_untested(mapper))
     }
 
+    /// LIBRETRO-PORTABLE L3: the controller ports, to plug an accessory and give it what the
+    /// player does.
+    pub fn ports_mut(&mut self) -> &mut zax_nes::input::InputPorts {
+        self.nes.input_ports_mut()
+    }
+
+    /// LIBRETRO-PORTABLE L3: the expansion port's accessory of the game, as the game database
+    /// names it, while the option plugs them; none otherwise. The ones read elsewhere (the
+    /// Zappers, the paddle, the mats, the keypad, ABL Pinball, the keyboards) are none here.
+    #[must_use]
+    pub fn expansion_accessory(&self) -> Option<zax_gamedb::Expansion> {
+        use zax_gamedb::Expansion;
+        let expansion = zax_gamedb::expansion(self.data_crc);
+        (self.options.expansion_accessories
+            && matches!(
+                expansion,
+                Expansion::KonamiHyperShot
+                    | Expansion::Pachinko
+                    | Expansion::PartyTap
+                    | Expansion::ExcitingBoxing
+                    | Expansion::JissenMahjong
+                    | Expansion::OekaKids
+            ))
+        .then_some(expansion)
+    }
+
+    /// The console pixel under `point` of the picture shown (0 to 1 across and down), none
+    /// away from the picture.
+    #[must_use]
+    pub fn pixel_at(&self, point: Option<(f32, f32)>) -> Option<(i32, i32)> {
+        let position = self.position_of(point);
+        position
+            .is_on_screen()
+            .then_some((position.x, position.y))
+    }
+
+    /// LIBRETRO-PORTABLE L3: the game's Turbo File or Battle Box, which keep their content
+    /// between plays: whichever the game database names, none otherwise.
+    #[must_use]
+    pub fn storage_accessory(&self) -> Option<zax_gamedb::Expansion> {
+        use zax_gamedb::Expansion;
+        let expansion = zax_gamedb::expansion(self.data_crc);
+        matches!(expansion, Expansion::TurboFile | Expansion::BattleBox).then_some(expansion)
+    }
+
+    /// Plugs the game's Turbo File or Battle Box with `saved` (its file's content, empty for a
+    /// new one).
+    pub fn plug_storage(&mut self, saved: &[u8]) {
+        match self.storage_accessory() {
+            Some(zax_gamedb::Expansion::TurboFile) => self.ports_mut().set_turbo_file(Some(saved)),
+            Some(zax_gamedb::Expansion::BattleBox) => self.ports_mut().set_battle_box(Some(saved)),
+            _ => {}
+        }
+    }
+
+    /// The content of the game's Turbo File or Battle Box, to keep.
+    #[must_use]
+    pub fn storage_content(&self) -> Option<Vec<u8>> {
+        let ports = self.nes.bus().input();
+        match self.storage_accessory()? {
+            zax_gamedb::Expansion::TurboFile => ports.turbo_file().map(<[u8]>::to_vec),
+            zax_gamedb::Expansion::BattleBox => ports.battle_box(),
+            _ => None,
+        }
+    }
+
     /// LIBRETRO-PORTABLE L1: the sight of port `port`'s Zapper aimed with a stick, from the
     /// stick's axes this frame (-1 to 1, down positive), with the options' speed and dead zone:
     /// where it points, 0 to 1 across and down the picture shown.
@@ -1538,6 +1609,29 @@ impl Core {
             expansion == zax_gamedb::Expansion::HyperShot
                 && plan.devices()[1] == zax_ports::PortDevice::Zapper,
         );
+        // LIBRETRO-PORTABLE L3: the expansion port's accessories other than this game's are
+        // unplugged (`crate::expansion::feed` plugs its own every frame).
+        let own = self.expansion_accessory();
+        let ports = self.nes.input_ports_mut();
+        if own != Some(zax_gamedb::Expansion::KonamiHyperShot) {
+            ports.set_konami_hyper_shot(None);
+        }
+        if own != Some(zax_gamedb::Expansion::Pachinko) {
+            ports.set_pachinko(None);
+        }
+        if !matches!(
+            own,
+            Some(
+                zax_gamedb::Expansion::PartyTap
+                    | zax_gamedb::Expansion::ExcitingBoxing
+                    | zax_gamedb::Expansion::JissenMahjong
+            )
+        ) {
+            ports.set_button_box(None);
+        }
+        if own != Some(zax_gamedb::Expansion::OekaKids) {
+            ports.set_tablet(None);
+        }
         // Lot UM6578: City Patrolman's gun takes the light gun of port 2's aim and trigger.
         self.nes.set_city_patrolman(
             zax_gamedb::expansion(self.data_crc) == zax_gamedb::Expansion::CityPatrolman
@@ -1587,11 +1681,22 @@ impl Core {
     /// away from the screen. In 3D the aim goes through the camera to the picture's plane, as
     /// in the application.
     pub fn aim_zapper(&mut self, port: usize, point: Option<(f32, f32)>) {
-        let (left, top, width, height, full_width, rows) = self.shown_area;
-        let size = self.three_d_eye_size();
         if let Some(pointer) = self.pointers.get_mut(port) {
             *pointer = point;
         }
+        let position = self.position_of(point);
+        if let Ok(mut aims) = self.aim.lock() {
+            if let Some(aim) = aims.get_mut(port) {
+                *aim = position;
+            }
+        }
+    }
+
+    /// The console pixel `point` of the picture shown is, 0 to 1 across and down (through the
+    /// camera in 3D), or off the screen.
+    fn position_of(&self, point: Option<(f32, f32)>) -> ZapperPosition {
+        let (left, top, width, height, full_width, rows) = self.shown_area;
+        let size = self.three_d_eye_size();
         let sbs = self.sbs_3d() != 0;
         let position = match point.map(|point| if sbs { in_eye(point) } else { point }) {
             Some(point) if self.three_d.is_some() => self
@@ -1621,11 +1726,7 @@ impl Core {
             }
             _ => ZapperPosition::OFF_SCREEN,
         };
-        if let Ok(mut aims) = self.aim.lock() {
-            if let Some(aim) = aims.get_mut(port) {
-                *aim = position;
-            }
-        }
+        position
     }
 
     /// Where to draw a crosshair on the 3D picture: each Zapper's pointer, 0 to 1 across and

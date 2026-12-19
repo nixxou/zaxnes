@@ -55,3 +55,8 @@ Left out on purpose: the Wii Remote and its accessories (desktop hardware), the 
 - L2 done: `zax-libretro/src/sights.rs`, options *Zapper sight, port 1 / 2* (Cross or a PNG of
   `<system>/Zaxnes/crosshairs`, read when the options are first declared), alpha-blended in
   2D, opaque runs as scissored clears in 3D. Test with a generated PNG in `port_tests.rs`.
+- L3 done: `zax-libretro/src/expansion.rs` (Konami Hyper Shot, pachinko, Party Tap, Exciting
+  Boxing, Jissen Mahjong, Oeka Kids tablet, microphone), option *Expansion port accessories*;
+  Turbo File and Battle Box in `<save folder>/<game>.turbofile|.battlebox`, written every 30 s
+  when changed and at unload. Barcode Battler left out: its code is typed or read by a camera,
+  neither of which a core option can carry.

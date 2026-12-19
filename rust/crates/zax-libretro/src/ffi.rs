@@ -382,6 +382,9 @@ thread_local! {
     /// The game loaded. Boxed so that the memory handed out by [`retro_get_memory_data`] stays
     /// where it is until the game is unloaded.
     static GAME: RefCell<Option<Box<Core>>> = const { RefCell::new(None) };
+    /// LIBRETRO-PORTABLE L3: the file of the game's Turbo File or Battle Box, the content last
+    /// written and the frames since.
+    static STORAGE: RefCell<Option<(PathBuf, Vec<u8>, u32)>> = const { RefCell::new(None) };
     /// The 3D renderer, from the frontend's `context_reset` to its `context_destroy`.
     static GL: RefCell<Option<Gl>> = const { RefCell::new(None) };
 }
@@ -1541,8 +1544,11 @@ pub extern "C" fn retro_run() {
         feed_abl_pinball(&frontend, core);
         feed_fns_keypad(&frontend, core);
         feed_accessories(&frontend, core);
+        // LIBRETRO-PORTABLE L3: the expansion port's accessory, which may take pad buttons.
+        crate::expansion::feed(core, &FrontendReads(&frontend), &mut word);
         follow_hd_pack(core);
         core.run(word);
+        keep_storage(core, false);
         #[allow(clippy::cast_possible_truncation)] // A frame's length.
         let seconds = (1.0 / core.frames_per_second()) as f32;
         if core.is_three_d() {
@@ -1881,6 +1887,8 @@ pub unsafe extern "C" fn retro_load_game(info: *const GameInfo) -> bool {
     if let Some(game) = core.switch_game() {
         core.set_switches(options::read_switches(&variable, game), true);
     }
+    // LIBRETRO-PORTABLE L3: the Turbo File or Battle Box of the game, with its saved content.
+    open_storage(&mut core, &name);
     // Lot MAPPERS-U: a board written from NintendulatorNRS alone says so, as in the application.
     if let Some(mapper) = core.untested_mapper() {
         let text =
@@ -1951,8 +1959,119 @@ pub extern "C" fn retro_load_game_special(
     false
 }
 
+/// `RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY`.
+const ENVIRONMENT_GET_SAVE_DIRECTORY: c_uint = 31;
+/// The frames between two writes of a changed Turbo File or Battle Box (30 s, as the
+/// application's cartridge RAM).
+const STORAGE_FRAMES: u32 = 1800;
+
+/// The frontend's save folder, else its system folder.
+fn save_directory() -> Option<PathBuf> {
+    let mut folder: *const c_char = std::ptr::null();
+    if !environment(ENVIRONMENT_GET_SAVE_DIRECTORY, &mut folder) || folder.is_null() {
+        return system_directory();
+    }
+    // SAFETY: a NUL-terminated path the frontend keeps.
+    let folder = unsafe { CStr::from_ptr(folder) };
+    Some(PathBuf::from(folder.to_string_lossy().into_owned()))
+}
+
+/// LIBRETRO-PORTABLE L3: plugs the game's Turbo File or Battle Box with its file of the save
+/// folder (`<game>.turbofile`, `<game>.battlebox`, the application's names), a new one when
+/// there is none.
+fn open_storage(core: &mut Core, name: &str) {
+    let extension = match core.storage_accessory() {
+        Some(zax_gamedb::Expansion::TurboFile) => "turbofile",
+        Some(zax_gamedb::Expansion::BattleBox) => "battlebox",
+        _ => {
+            STORAGE.with(|storage| *storage.borrow_mut() = None);
+            return;
+        }
+    };
+    let Some(folder) = save_directory() else {
+        return;
+    };
+    let stem = std::path::Path::new(name)
+        .file_stem()
+        .map_or_else(|| "game".to_owned(), |stem| stem.to_string_lossy().into_owned());
+    let path = folder.join(format!("{stem}.{extension}"));
+    let saved = std::fs::read(&path).unwrap_or_default();
+    core.plug_storage(&saved);
+    log(LOG_INFO, &format!("{extension}: {}", path.display()));
+    let content = core.storage_content().unwrap_or_default();
+    STORAGE.with(|storage| *storage.borrow_mut() = Some((path, content, 0)));
+}
+
+/// Writes the Turbo File or Battle Box when its content changed: every [`STORAGE_FRAMES`]
+/// frames, or at once with `now`.
+fn keep_storage(core: &Core, now: bool) {
+    STORAGE.with(|storage| {
+        let mut storage = storage.borrow_mut();
+        let Some((path, written, frames)) = storage.as_mut() else {
+            return;
+        };
+        *frames += 1;
+        if !now && *frames < STORAGE_FRAMES {
+            return;
+        }
+        *frames = 0;
+        if let Some(content) = core.storage_content().filter(|content| content != written) {
+            match std::fs::write(&*path, &content) {
+                Ok(()) => *written = content,
+                Err(error) => log(LOG_ERROR, &format!("{}: {error}", path.display())),
+            }
+        }
+    });
+}
+
+/// The frontend's devices, as the expansion port's accessories read them (`crate::expansion`).
+struct FrontendReads<'a>(&'a Frontend);
+
+impl crate::expansion::Reads for FrontendReads<'_> {
+    fn pad(&self, port: u32, id: u32) -> bool {
+        pressed(self.0, port, DEVICE_JOYPAD, 0, id) != 0
+    }
+
+    fn depth(&self, port: u32, id: u32) -> f32 {
+        let depth = f32::from(pressed(self.0, port, DEVICE_ANALOG, ANALOG_BUTTON, id)) / 32767.0;
+        if depth > 0.0 {
+            depth.min(1.0)
+        } else {
+            f32::from(u8::from(self.pad(port, id)))
+        }
+    }
+
+    fn key(&self, id: u32) -> bool {
+        pressed(self.0, 0, DEVICE_KEYBOARD, 0, id) != 0
+    }
+
+    fn pointer(&self) -> Option<(f32, f32)> {
+        let read = |id| pressed(self.0, 0, DEVICE_POINTER, 0, id);
+        let along = |value: i16| ((f32::from(value) + 32767.0) / 65534.0).clamp(0.0, 1.0);
+        let (x, y) = (read(POINTER_X), read(POINTER_Y));
+        // A pointer outside the picture reads -0x8000 (`RETRO_DEVICE_ID_POINTER_IS_OFFSCREEN`
+        // is newer than some frontends).
+        (x != i16::MIN && y != i16::MIN && read(POINTER_IS_OFFSCREEN) == 0)
+            .then(|| (along(x), along(y)))
+    }
+
+    fn click(&self) -> bool {
+        pressed(self.0, 0, DEVICE_POINTER, 0, POINTER_PRESSED) != 0
+            || pressed(self.0, 0, DEVICE_MOUSE, 0, MOUSE_LEFT) != 0
+    }
+}
+
+/// `RETRO_DEVICE_POINTER` and its ids.
+const DEVICE_POINTER: c_uint = 6;
+const POINTER_X: c_uint = 0;
+const POINTER_Y: c_uint = 1;
+const POINTER_PRESSED: c_uint = 2;
+const POINTER_IS_OFFSCREEN: c_uint = 15;
+
 #[no_mangle]
 pub extern "C" fn retro_unload_game() {
+    let _ = with_game(|core| keep_storage(core, true));
+    STORAGE.with(|storage| *storage.borrow_mut() = None);
     GAME.with(|game| *game.borrow_mut() = None);
     MEMORY_MAP.with(|map| map.borrow_mut().clear());
 }
