@@ -128,6 +128,71 @@ vec3 zaxScanlineWeight(int shape, float p, vec3 t)
     return beam * gain;
 }
 
+// Lot SCANLINES (owner request, 2026-12-19): the phosphor mask of a television set (shapes 5 to
+// 10) at the screen pixel `px`, the picture `height` screen pixels high: an aperture grille (the
+// Sony PVMs), a shadow mask (the JVC TM-H1950CG) or a slot mask (the JVC D series, the Bang &
+// Olufsen, the AEG), with each set's density in TV lines (the screen types and resolutions of
+// the Sony Megatron presets). A triad is a whole number of screen pixels, about 3 for 600 TVL on
+// a 1080-pixel picture, so the pattern never beats against the screen; under 2 pixels there is
+// no mask. Two pixels draw magenta and green. Own formulas; part of the light the mask takes is
+// given back.
+vec3 zaxMask(int shape, vec2 px, float height)
+{
+    int type = shape == 7 ? 1 : (shape >= 8 ? 2 : 0);
+    float tvl = shape == 7 ? 800.0 : (shape == 10 ? 300.0 : 600.0);
+    float triad = floor(height * 1.67 / tvl + 0.5);
+    if (triad < 2.0)
+    {
+        return vec3(1.0);
+    }
+    float dim = type == 1 ? 0.4 : 0.45;
+    float x = floor(px.x);
+    float y = floor(px.y);
+    float column = floor(x / triad);
+    if (type == 1)
+    {
+        // The dots of a shadow mask: each row of triads shifted by half a triad.
+        float rowHeight = max(2.0, floor(triad * 0.67 + 0.5));
+        x += mod(floor(y / rowHeight), 2.0) * floor(triad * 0.5);
+    }
+    vec3 mask = vec3(dim);
+    float phase = mod(x, triad);
+    float average = (1.0 + 2.0 * dim) / 3.0;
+    if (triad == 2.0)
+    {
+        mask = phase < 1.0 ? vec3(1.0, dim, 1.0) : vec3(dim, 1.0, dim);
+        average = (2.0 + dim) / 3.0 * 0.5 + (1.0 + 2.0 * dim) / 3.0 * 0.5;
+    }
+    else
+    {
+        int channel = int(floor(phase * 3.0 / triad));
+        if (channel == 0)
+        {
+            mask.r = 1.0;
+        }
+        else if (channel == 1)
+        {
+            mask.g = 1.0;
+        }
+        else
+        {
+            mask.b = 1.0;
+        }
+    }
+    if (type == 2)
+    {
+        // The slots: one dark pixel row in each cell, every other column of triads shifted.
+        float cell = triad + 1.0;
+        float shifted = y + mod(column, 2.0) * floor(cell * 0.5);
+        if (mod(shifted, cell) < 1.0)
+        {
+            mask *= 0.5;
+        }
+        average *= (cell - 0.5) / cell;
+    }
+    return mask * mix(1.0, 1.0 / average, 0.75);
+}
+
 // Lot SCALING (owner request, 2026-11-28): the scanlines over the linear colour `c` of the 2D
 // picture at row `y` (texels), a screen pixel spanning `footprint` rows, as the NES Mini preset
 // draws them (its formula on the sRGB colour, intensity 0.15): the lower half of each console
@@ -161,6 +226,10 @@ vec3 zaxScanlines(vec3 c, float y, float footprint)
     {
         float at = y + footprint * (float(k) * 0.25 - 0.375);
         weight += zaxScanlineWeight(shape, fract(at), t);
+    }
+    if (shape >= 5)
+    {
+        weight *= zaxMask(shape, gl_FragCoord.xy, uTextureSize.y / max(footprint, 1e-5));
     }
     return clamp(c * weight * 0.25, 0.0, 1.0);
 }

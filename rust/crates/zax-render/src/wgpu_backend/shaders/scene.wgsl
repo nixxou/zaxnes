@@ -316,7 +316,8 @@ fn zax_lower_halves(a: f32, b: f32) -> f32 {
 // preset draws them; as `zaxScanlines` in scene.frag.
 // Lot SCANLINES: the other shapes (`modes2.w` bits 5 to 8, scene::SCANLINES_*), as
 // `zaxScanlines` in scene.frag.
-fn zax_scanlines(c: vec3<f32>, y: f32, footprint: f32, shape: i32) -> vec3<f32> {
+fn zax_scanlines(c: vec3<f32>, y: f32, footprint: f32, shape: i32, px: vec2<f32>,
+                 texture_height: f32) -> vec3<f32> {
     let t = zax_to_srgb3(c);
     if (shape == 4) {
         let dark = zax_lower_halves(y - 0.5 * footprint, y + 0.5 * footprint);
@@ -333,7 +334,76 @@ fn zax_scanlines(c: vec3<f32>, y: f32, footprint: f32, shape: i32) -> vec3<f32> 
         let at = y + footprint * (f32(k) * 0.25 - 0.375);
         weight = weight + zax_scanline_weight(shape, fract(at), t);
     }
+    if (shape >= 5) {
+        weight = weight * zax_mask(shape, px, texture_height / max(footprint, 1e-5));
+    }
     return clamp(c * weight * 0.25, vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+// Lot SCANLINES: the phosphor mask of a television set (shapes 5 to 10) at the screen pixel
+// `px`, the picture `height` screen pixels high, as `zaxMask` in scene.frag.
+fn zax_mask(shape: i32, px: vec2<f32>, height: f32) -> vec3<f32> {
+    var kind = 0;
+    if (shape == 7) {
+        kind = 1;
+    } else if (shape >= 8) {
+        kind = 2;
+    }
+    var tvl = 600.0;
+    if (shape == 7) {
+        tvl = 800.0;
+    } else if (shape == 10) {
+        tvl = 300.0;
+    }
+    let triad = floor(height * 1.67 / tvl + 0.5);
+    if (triad < 2.0) {
+        return vec3<f32>(1.0);
+    }
+    var dim = 0.45;
+    if (kind == 1) {
+        dim = 0.4;
+    }
+    var x = floor(px.x);
+    let y = floor(px.y);
+    let column = floor(x / triad);
+    if (kind == 1) {
+        let row_height = max(2.0, floor(triad * 0.67 + 0.5));
+        x = x + zax_fmod(floor(y / row_height), 2.0) * floor(triad * 0.5);
+    }
+    var mask = vec3<f32>(dim);
+    let phase = zax_fmod(x, triad);
+    var average = (1.0 + 2.0 * dim) / 3.0;
+    if (triad == 2.0) {
+        if (phase < 1.0) {
+            mask = vec3<f32>(1.0, dim, 1.0);
+        } else {
+            mask = vec3<f32>(dim, 1.0, dim);
+        }
+        average = (2.0 + dim) / 3.0 * 0.5 + (1.0 + 2.0 * dim) / 3.0 * 0.5;
+    } else {
+        let channel = i32(floor(phase * 3.0 / triad));
+        if (channel == 0) {
+            mask.r = 1.0;
+        } else if (channel == 1) {
+            mask.g = 1.0;
+        } else {
+            mask.b = 1.0;
+        }
+    }
+    if (kind == 2) {
+        let cell = triad + 1.0;
+        let shifted = y + zax_fmod(column, 2.0) * floor(cell * 0.5);
+        if (zax_fmod(shifted, cell) < 1.0) {
+            mask = mask * 0.5;
+        }
+        average = average * (cell - 0.5) / cell;
+    }
+    return mask * mix(1.0, 1.0 / average, 0.75);
+}
+
+// GLSL's `mod` (the sign of `b`), which WGSL's `%` is not for negative values.
+fn zax_fmod(a: f32, b: f32) -> f32 {
+    return a - b * floor(a / b);
 }
 
 // Lot SCANLINES: the weight of a shaped scanline at `p` (0 at the top of the console row, 1 at
@@ -487,7 +557,8 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
             if ((draw.modes2.w & 8) != 0) {
                 albedo = zax_to_srgb3(zax_scanlines(zax_to_linear3(direct.rgb), uv.y,
                                                     picture_footprint.y,
-                                                    (draw.modes2.w >> 5u) & 15));
+                                                    (draw.modes2.w >> 5u) & 15, in.position.xy,
+                                                    draw.texture.y));
             }
             texel_alpha = direct.a;
         }
