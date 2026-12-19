@@ -157,6 +157,11 @@ const STICK_SPEEDS: [&str; 8] = ["1", "0.25", "0.5", "0.75", "1.5", "2", "3", "4
 const STICK_DEAD_ZONE: &str = "zaxnes_zapper_stick_dead_zone";
 const STICK_DEAD_ZONES: [&str; 7] = ["15%", "0%", "5%", "10%", "20%", "30%", "40%"];
 
+/// LIBRETRO-PORTABLE L2: the sight of the Zapper of port 1 and of port 2: the cross, or a PNG
+/// file of `<system folder>/Zaxnes/crosshairs` (`crate::sights`).
+const ZAPPER_SIGHT: [&str; 2] = ["zaxnes_zapper_sight_1", "zaxnes_zapper_sight_2"];
+const CROSS: &str = "Cross";
+
 /// Which loop runs the console.
 const CORE_VARIANT: &str = "zaxnes_core_variant";
 const VARIANTS: [&str; 3] = ["Standard", "Fidelity+", "Fast"];
@@ -413,13 +418,16 @@ fn placed(key: &str, category: &'static str) -> (&'static str, u8) {
         _ if key.starts_with("zaxnes_video_") => ("signal", 0),
         REGION => ("emulation", 0),
         CORE_VARIANT => ("emulation", 1),
-        CROSSHAIR => ("emulation", 2),
+        // The Zapper's options together, in the order they are declared.
+        CROSSHAIR
+        | "zaxnes_zapper_aim_1"
+        | "zaxnes_zapper_aim_2"
+        | STICK_SPEED
+        | STICK_DEAD_ZONE
+        | "zaxnes_zapper_sight_1"
+        | "zaxnes_zapper_sight_2" => ("emulation", 2),
         MXM_FLICKER => ("emulation", 6),
         FOUR_PLAYERS => ("emulation", 7),
-        "zaxnes_zapper_aim_1" => ("emulation", 2),
-        "zaxnes_zapper_aim_2" => ("emulation", 2),
-        STICK_SPEED => ("emulation", 2),
-        STICK_DEAD_ZONE => ("emulation", 2),
         SMOOTH => ("emulation", 3),
         SMOOTH_AHEAD => ("emulation", 4),
         SMOOTH_3D => ("emulation", 5),
@@ -973,6 +981,25 @@ pub fn declarations(hacks: &[HackOption]) -> Vec<Declaration> {
         )
         .values(STICK_DEAD_ZONES),
     );
+    let sights: Vec<String> = std::iter::once(CROSS.to_owned())
+        .chain(crate::sights::names())
+        .collect();
+    for (port, key) in ZAPPER_SIGHT.iter().enumerate() {
+        let label = format!("Zapper sight, port {}", port + 1);
+        list.push(
+            Declaration::new(
+                key,
+                &label,
+                &label,
+                "emulation",
+                "What the Zapper crosshair of this port looks like: the cross, or one of the \
+                 PNG pictures of the folder Zaxnes/crosshairs of the system folder (as the \
+                 application's crosshairs folder; up to 512 pixels a side), drawn the size it \
+                 has on a screen 720 lines high. Pictures added there show at the next start.",
+            )
+            .values(sights.iter().map(String::as_str)),
+        );
+    }
     for id in machine::SETTINGS {
         if let Some(declaration) = catalogue_declaration(id, "emulation") {
             list.push(declaration);
@@ -1327,6 +1354,11 @@ fn read_explicit(value: &dyn Fn(&str) -> Option<String>, hacks: &[HackOption]) -
         zapper_aim: ZAPPER_AIM.map(|key| {
             value(key)
                 .and_then(|text| crate::ports::ZapperAim::parse(&text))
+                .unwrap_or_default()
+        }),
+        zapper_sight: ZAPPER_SIGHT.map(|key| {
+            value(key)
+                .filter(|name| crate::sights::names().iter().any(|known| known == name))
                 .unwrap_or_default()
         }),
         stick_speed: value(STICK_SPEED)

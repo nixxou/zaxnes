@@ -22,4 +22,5 @@ pub mod picture;
 pub mod ports;
 pub mod profiles;
 pub mod scene_settings;
+pub mod sights;
 pub mod three_d;

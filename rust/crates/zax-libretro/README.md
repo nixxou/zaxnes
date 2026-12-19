@@ -37,7 +37,11 @@ frontends.
   **absolute** (the stick's place is the aim, the middle at rest) or **relative** (the stick
   moves a sight that stays where it is left; *Zapper stick speed*), with a *dead zone*; R2 is
   then the trigger and L2 the shot off the screen, as in the application. The Bandai Hyper
-  Shot of the games made for it (its Zapper on port 2) takes its buttons from pad 1. Key mapping and hotkeys are the frontend's.
+  Shot of the games made for it (its Zapper on port 2) takes its buttons from pad 1.
+  The crosshair (option *Zapper crosshair*) is a cross, or for each port (*Zapper sight, port
+  1 / port 2*) one of your PNG pictures of `<RetroArch system folder>/Zaxnes/crosshairs`, as
+  the application's `crosshairs` folder (up to 64 files, 512 pixels a side), drawn the size it
+  has on a screen 720 lines high, in 2D and in 3D. Key mapping and hotkeys are the frontend's.
 - **Famicom Disk System** images (`.fds`, `.qd`), with the BIOS `disksys.rom` (8 KiB, which you
   supply) in the RetroArch system folder, or in `<system folder>/Zaxnes/systems/fds/bios` as the
   desktop program arranges it. The frontend's disk menu (Quick Menu > Disc Control)

@@ -923,6 +923,8 @@ fn declare_options(
     hacks: &[zax_nes::builtin_patches::HackOption],
     switches: Option<&zax_nes::cartridge_switches::SwitchGame>,
 ) {
+    // LIBRETRO-PORTABLE L2: the players' sights, read once, are values of an option.
+    crate::sights::ensure(system_directory().as_deref());
     let mut list = options::declarations(hacks);
     // Lot NES20DB 10i: the cartridge's switches, as the switch table names them.
     list.extend(options::switch_declarations(switches));
@@ -1438,7 +1440,7 @@ fn draw_three_d(frontend: &Frontend, core: &mut Core) -> bool {
     let id = unsafe { framebuffer() };
     let frontend_framebuffer =
         NonZeroU32::new(u32::try_from(id).unwrap_or(0)).map(glow::NativeFramebuffer);
-    let crosshairs = core.three_d_crosshairs();
+    let crosshairs = core.three_d_sights();
     let Some(three_d) = core.three_d_mut() else {
         return false;
     };
@@ -1634,7 +1636,11 @@ pub unsafe extern "C" fn retro_cheat_set(index: c_uint, enabled: bool, code: *co
 
 /// Draws a crosshair at each point (0 to 1 across and down) of the frontend's framebuffer, bound
 /// and declared top-left: a white cross with a black edge, its size following the height.
-fn draw_crosshairs(gl: &glow::Context, points: &[(f32, f32)], (width, height): (i32, i32)) {
+fn draw_crosshairs(
+    gl: &glow::Context,
+    points: &[(f32, f32, Option<std::sync::Arc<zax_hdpacks::image::Rgba>>)],
+    (width, height): (i32, i32),
+) {
     use glow::HasContext as _;
     if points.is_empty() {
         return;
@@ -1646,8 +1652,34 @@ fn draw_crosshairs(gl: &glow::Context, points: &[(f32, f32)], (width, height): (
         let scissor = gl.is_enabled(glow::SCISSOR_TEST);
         gl.enable(glow::SCISSOR_TEST);
         #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
-        for &(x, y) in points {
+        for (x, y, sight) in points {
             let (cx, cy) = ((x * width as f32) as i32, (y * height as f32) as i32);
+            // LIBRETRO-PORTABLE L2: the player's sight, its opaque pixels a rectangle a run of
+            // one colour (rows from the top, as the cross's: the framebuffer is declared so).
+            if let Some(sight) = sight {
+                let size = crate::sights::drawn_size(sight, u32::try_from(height).unwrap_or(720));
+                let (w, h) = (
+                    i32::try_from(size.0).unwrap_or(1),
+                    i32::try_from(size.1).unwrap_or(1),
+                );
+                for (rx, ry, length, [r, g, b]) in crate::sights::opaque_runs(sight, size) {
+                    let (rx, ry, length) = (
+                        i32::try_from(rx).unwrap_or(0),
+                        i32::try_from(ry).unwrap_or(0),
+                        i32::try_from(length).unwrap_or(0),
+                    );
+                    let top = cy - h / 2 + ry;
+                    gl.clear_color(
+                        f32::from(r) / 255.0,
+                        f32::from(g) / 255.0,
+                        f32::from(b) / 255.0,
+                        1.0,
+                    );
+                    gl.scissor(cx - w / 2 + rx, top, length, 1);
+                    gl.clear(glow::COLOR_BUFFER_BIT);
+                }
+                continue;
+            }
             // Arms from 2 to 6 units off the centre, 1 unit thick; the edge one unit around.
             let arms = [
                 (cx + 2 * unit, cy, 4 * unit, unit),

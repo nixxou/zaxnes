@@ -303,6 +303,65 @@ fn a_stick_aims_the_zapper_absolute_or_relative() {
     assert_eq!(last, core.stick_aim(0, StickAim::Relative, [0.0, 0.0]));
 }
 
+/// LIBRETRO-PORTABLE L2: a PNG of `<system>/Zaxnes/crosshairs` is a choice of the sight
+/// option, and the Zapper's crosshair is that picture, where the Zapper aims.
+#[test]
+fn a_players_sight_is_drawn_where_the_zapper_aims() {
+    let system = std::env::temp_dir().join(format!("zaxnes-sights-{}", std::process::id()));
+    let folder = system.join("Zaxnes").join("crosshairs");
+    std::fs::create_dir_all(&folder).unwrap();
+    // A red ring of 48 pixels, clear inside and out.
+    let side = 48_u32;
+    let mut rgba = vec![0_u8; (side * side * 4) as usize];
+    for y in 0..side {
+        for x in 0..side {
+            let (dx, dy) = (x as f32 - 23.5, y as f32 - 23.5);
+            let distance = dx.hypot(dy);
+            if (16.0..=23.0).contains(&distance) {
+                let at = ((y * side + x) * 4) as usize;
+                rgba[at..at + 4].copy_from_slice(&[255, 0, 0, 255]);
+            }
+        }
+    }
+    let mut bytes = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut bytes, side, side);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        encoder.write_header().unwrap().write_image_data(&rgba).unwrap();
+    }
+    std::fs::write(folder.join("ring.png"), bytes).unwrap();
+    zax_libretro::sights::ensure(Some(&system));
+    assert_eq!(vec!["ring.png".to_owned()], zax_libretro::sights::names());
+    let declared = zax_libretro::options::declarations(&[]);
+    let sight = declared
+        .iter()
+        .find(|declaration| declaration.key == "zaxnes_zapper_sight_2")
+        .unwrap();
+    let values: Vec<&str> = sight.values.iter().map(|(value, _)| value.as_str()).collect();
+    assert_eq!(vec!["Cross", "ring.png"], values);
+
+    let options = Options {
+        zapper_sight: [String::new(), "ring.png".to_owned()],
+        ..plain()
+    };
+    let mut core = Core::load(&rom_of_crc(DUCK_HUNT), "ports.nes", options).unwrap();
+    for _ in 0..4 {
+        core.aim_zapper(1, Some((0.5, 0.5)));
+        core.run(0);
+    }
+    let (pixels, width, _) = core.picture();
+    let red = pixels
+        .iter()
+        .filter(|pixel| **pixel & 0x00FF_FFFF == 0x00FF_0000)
+        .count();
+    // The ring is 16 pixels across on 240 lines: some tens of its pixels red, the middle not.
+    assert!(red > 20, "{red} red pixels");
+    let middle = pixels[(120 * width + 128) as usize];
+    assert_ne!(0x00FF_0000, middle & 0x00FF_FFFF);
+    let _ = std::fs::remove_dir_all(&system);
+}
+
 /// The paddle's knob: the mouse turns it by its travel, the stick and L2 / R2 by steps, never
 /// past either end. The mat's buttons come from the `RetroPad`'s in their order.
 #[test]

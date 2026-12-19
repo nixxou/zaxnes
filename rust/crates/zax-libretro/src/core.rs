@@ -89,6 +89,9 @@ pub struct Options {
     pub stick_speed: f32,
     /// The stick's dead zone, 0 to 0.5.
     pub stick_dead_zone: f32,
+    /// LIBRETRO-PORTABLE L2: the sight of each port's Zapper, a file of the `crosshairs` folder
+    /// (`crate::sights`); empty for the cross.
+    pub zapper_sight: [String; 2],
     /// The application's optimised Lua paths, `unsafe` code (at the next load).
     pub optimized_lua: bool,
     /// `video.widescreen_extra`: the share of the width, in percent, the margins grow by beyond
@@ -143,6 +146,7 @@ impl Default for Options {
             zapper_aim: [crate::ports::ZapperAim::LightGun; 2],
             stick_speed: 1.0,
             stick_dead_zone: 0.15,
+            zapper_sight: [String::new(), String::new()],
             optimized_lua: false,
             extra_percent: 0,
             strict_edges: false,
@@ -1628,20 +1632,34 @@ impl Core {
     /// down; none without the option or outside 3D.
     #[must_use]
     pub fn three_d_crosshairs(&self) -> Vec<(f32, f32)> {
+        self.three_d_sights()
+            .into_iter()
+            .map(|(x, y, _)| (x, y))
+            .collect()
+    }
+
+    /// [`Core::three_d_crosshairs`] with the sight of each (LIBRETRO-PORTABLE L2): the picture
+    /// of its port's Zapper, none for the cross.
+    #[must_use]
+    pub fn three_d_sights(&self) -> Vec<(f32, f32, Option<std::sync::Arc<zax_hdpacks::image::Rgba>>)> {
         if !self.options.zapper_crosshair || self.three_d.is_none() {
             return Vec::new();
         }
         let zappers = self.zappers();
         let points = (0..2)
             .filter(|&port| zappers[port])
-            .filter_map(|port| self.pointers[port]);
+            .filter_map(|port| {
+                self.pointers[port].map(|point| (point, crate::sights::picture(&self.options.zapper_sight[port])))
+            });
         if self.sbs_3d() == 0 {
-            return points.collect();
+            return points.map(|((x, y), sight)| (x, y, sight)).collect();
         }
         // Side by side: the crosshair in each eye, where the aim falls in it.
         points
-            .map(in_eye)
-            .flat_map(|(x, y)| [(x / 2.0, y), (0.5 + x / 2.0, y)])
+            .flat_map(|(point, sight)| {
+                let (x, y) = in_eye(point);
+                [(x / 2.0, y, sight.clone()), (0.5 + x / 2.0, y, sight)]
+            })
             .collect()
     }
 
@@ -1668,6 +1686,11 @@ impl Core {
             }
             let x = aim.x + margin - i32::try_from(left).unwrap_or(0);
             let y = aim.y + margin_y - i32::try_from(top).unwrap_or(0);
+            // LIBRETRO-PORTABLE L2: the player's sight, a picture of the `crosshairs` folder.
+            if let Some(sight) = crate::sights::picture(&self.options.zapper_sight[port]) {
+                crate::sights::draw(&mut self.frame, (w, h), &sight, (x, y));
+                continue;
+            }
             // A white cross with a black edge, 4 pixels each way, the centre left clear.
             for (dx, dy) in (-5_i32..=5).flat_map(|d| [(d, 0), (0, d)]) {
                 if dx.abs() + dy.abs() < 2 {

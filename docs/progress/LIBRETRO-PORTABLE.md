@@ -49,4 +49,9 @@ Left out on purpose: the Wii Remote and its accessories (desktop hardware), the 
 
 ## Progress
 
-(filled step by step)
+- L1 done (`fbfafe70`): options *Zapper aim, port 1 / 2* (light gun, pad 1 or 2 stick
+  absolute or relative), *Zapper stick speed*, *Zapper stick dead zone*; `zax_ports::aim` holds
+  the stick math the application uses too; the Bandai Hyper Shot plugged (`set_hyper_shot`).
+- L2 done: `zax-libretro/src/sights.rs`, options *Zapper sight, port 1 / 2* (Cross or a PNG of
+  `<system>/Zaxnes/crosshairs`, read when the options are first declared), alpha-blended in
+  2D, opaque runs as scissored clears in 3D. Test with a generated PNG in `port_tests.rs`.
