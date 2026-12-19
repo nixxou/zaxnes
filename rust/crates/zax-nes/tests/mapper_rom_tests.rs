@@ -3,7 +3,9 @@
 
 mod common;
 
-use common::{machine_with, run_legacy_rom, run_shell_rom, test_rom, RomRun};
+use common::{
+    machine_with, run_legacy_rom, run_shell_rom, run_shell_rom_configured, test_rom, RomRun,
+};
 use zax_nes::NesCore;
 
 fn describe(run: &RomRun) -> String {
@@ -72,13 +74,20 @@ fn req_core_114_mmc3_test_2_tests_1_to_5_pass() {
 
 #[test]
 fn req_core_114_mmc3_test_2_test_6_reports_the_revision_difference() {
-    // REQ-CORE-100 asks for the "revision B" counter and REQ-CORE-114 allows test 6, "MMC3
-    // alt", to fail: it checks the revision A rule. Failing it with code 2 is therefore the
-    // expected outcome, and is asserted so that a change of behaviour cannot pass unnoticed.
+    // Test 6, "MMC3 alt", checks the revision A rule. The cartridge table (nes20db, lot
+    // NES20DB) gives this image NES 2.0 submapper 4, the revision A counter, so as the
+    // cartridge it passes, as on Mesen.
     let Some(image) = test_rom("mmc3_test_2/rom_singles/6-MMC3_alt.nes") else {
         return;
     };
     let result = run_shell_rom(&image, 4000);
+    assert_eq!(0, result.code, "{}", describe(&result));
+    // With the console model's MMC3 forced to revision B (REQ-CORE-100's counter), it fails
+    // with code 2, asserted so that a change of behaviour cannot pass unnoticed.
+    let result = run_shell_rom_configured(&image, 4000, |core| {
+        core.set_mmc3_revision(zax_nes::Mmc3Revision::B);
+        assert!(core.load_rom(&image, "shell").success);
+    });
     assert_eq!(2, result.code, "{}", describe(&result));
     assert!(
         result.text.contains("reloading to 0"),
