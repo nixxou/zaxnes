@@ -784,16 +784,35 @@ fn aim_zappers(frontend: &Frontend, core: &mut Core, word: &mut u16) {
             continue;
         }
         let index = c_uint::try_from(port).unwrap_or(0);
-        let read = |id| pressed(frontend, index, DEVICE_LIGHTGUN, 0, id);
-        let gun = crate::ports::Gun {
-            x: read(LIGHTGUN_SCREEN_X),
-            y: read(LIGHTGUN_SCREEN_Y),
-            offscreen: read(LIGHTGUN_IS_OFFSCREEN) != 0,
-            trigger: read(LIGHTGUN_TRIGGER) != 0,
-            reload: read(LIGHTGUN_RELOAD) != 0,
+        let pulled = match core.options().zapper_aim[port] {
+            crate::ports::ZapperAim::LightGun => {
+                let read = |id| pressed(frontend, index, DEVICE_LIGHTGUN, 0, id);
+                let gun = crate::ports::Gun {
+                    x: read(LIGHTGUN_SCREEN_X),
+                    y: read(LIGHTGUN_SCREEN_Y),
+                    offscreen: read(LIGHTGUN_IS_OFFSCREEN) != 0,
+                    trigger: read(LIGHTGUN_TRIGGER) != 0,
+                    reload: read(LIGHTGUN_RELOAD) != 0,
+                };
+                core.aim_zapper(port, gun.point());
+                gun.pulls()
+            }
+            // LIBRETRO-PORTABLE L1: the left stick of the chosen pad, R2 the trigger, L2 the
+            // shot off the screen (the application's defaults of a stick).
+            crate::ports::ZapperAim::Stick { pad, aim } => {
+                let pad = c_uint::from(pad);
+                let axis = |id| {
+                    f32::from(pressed(frontend, pad, DEVICE_ANALOG, ANALOG_LEFT, id)) / 32767.0
+                };
+                let stick = [axis(ANALOG_X), axis(ANALOG_Y)];
+                let button = |id| pressed(frontend, pad, DEVICE_JOYPAD, 0, id) != 0;
+                let away = button(JOYPAD_L2);
+                let point = core.stick_aim(port, aim, stick);
+                core.aim_zapper(port, (!away).then_some(point));
+                button(JOYPAD_R2) || away
+            }
         };
-        core.aim_zapper(port, gun.point());
-        let byte = if gun.pulls() {
+        let byte = if pulled {
             ZAPPER_PRESSED
         } else {
             ZAPPER_RELEASED
@@ -1331,6 +1350,7 @@ const MOUSE_RIGHT: c_uint = 3;
 /// `RETRO_DEVICE_INDEX_ANALOG_LEFT` and its X axis.
 const ANALOG_LEFT: c_uint = 0;
 const ANALOG_X: c_uint = 0;
+const ANALOG_Y: c_uint = 1;
 /// `RETRO_DEVICE_ID_JOYPAD_A` and `_B`.
 const JOYPAD_A: c_uint = 8;
 const JOYPAD_B: c_uint = 0;

@@ -83,6 +83,12 @@ pub struct Options {
     /// The adapter for players three and four (the application's "Four players"): Auto for the
     /// games the game database names one for.
     pub four_players: zax_ports::FourPlayers,
+    /// LIBRETRO-PORTABLE L1: what aims the Zapper of each port.
+    pub zapper_aim: [crate::ports::ZapperAim; 2],
+    /// The heights of the picture a relative stick's sight crosses in a second, held all the way.
+    pub stick_speed: f32,
+    /// The stick's dead zone, 0 to 0.5.
+    pub stick_dead_zone: f32,
     /// The application's optimised Lua paths, `unsafe` code (at the next load).
     pub optimized_lua: bool,
     /// `video.widescreen_extra`: the share of the width, in percent, the margins grow by beyond
@@ -134,6 +140,9 @@ impl Default for Options {
             zapper_crosshair: true,
             mxm_flicker_fix: true,
             four_players: zax_ports::FourPlayers::Auto,
+            zapper_aim: [crate::ports::ZapperAim::LightGun; 2],
+            stick_speed: 1.0,
+            stick_dead_zone: 0.15,
             optimized_lua: false,
             extra_percent: 0,
             strict_edges: false,
@@ -242,6 +251,8 @@ pub struct Core {
     previous_frame: Vec<u32>,
     /// Where the Arkanoid paddle's knob is, 0 to 1 (release audit, 2026-12-19).
     knob: f32,
+    /// LIBRETRO-PORTABLE L1: where each port's stick sight is, 0 to 1 across and down.
+    stick_sights: [[f32; 2]; 2],
 }
 
 impl Core {
@@ -315,6 +326,7 @@ impl Core {
             dithering_board: false,
             previous_frame: Vec::new(),
             knob: 0.5,
+            stick_sights: [[0.5, 0.5]; 2],
         };
         core.dithering_board = core.nes.cartridge().is_some_and(|cartridge| {
             board_dithers(cartridge.mapper_number(), cartridge.rom().header().submapper)
@@ -1427,6 +1439,35 @@ impl Core {
             .filter(|&mapper| zax_nes::cartridges::Cartridge::is_untested(mapper))
     }
 
+    /// LIBRETRO-PORTABLE L1: the sight of port `port`'s Zapper aimed with a stick, from the
+    /// stick's axes this frame (-1 to 1, down positive), with the options' speed and dead zone:
+    /// where it points, 0 to 1 across and down the picture shown.
+    pub fn stick_aim(
+        &mut self,
+        port: usize,
+        aim: zax_ports::aim::StickAim,
+        stick: [f32; 2],
+    ) -> (f32, f32) {
+        let stick = zax_ports::aim::dead_zone(stick, self.options.stick_dead_zone);
+        let (width, height) = self.picture_size();
+        #[allow(clippy::cast_precision_loss)] // A picture's size.
+        let aspect = height as f32 / width.max(1) as f32;
+        #[allow(clippy::cast_possible_truncation)] // A frame's length.
+        let seconds = (1.0 / self.frames_per_second()) as f32;
+        let Some(sight) = self.stick_sights.get_mut(port) else {
+            return (0.5, 0.5);
+        };
+        *sight = zax_ports::aim::stick_sight(
+            aim,
+            *sight,
+            stick,
+            self.options.stick_speed,
+            seconds,
+            aspect,
+        );
+        (sight[0], sight[1])
+    }
+
     /// The paddle's knob turned and its button, as the frontend reports them this frame.
     pub fn feed_paddle(&mut self, input: crate::ports::PaddleInput) {
         self.knob = crate::ports::turn_knob(self.knob, input);
@@ -1486,6 +1527,13 @@ impl Core {
         self.nes.input_ports_mut().set_accessory(accessory);
         let multitap = self.multitap();
         self.nes.set_multitap(multitap);
+        // LIBRETRO-PORTABLE L1: the Bandai Hyper Shot of the games made for it, its Zapper on
+        // port 2; its buttons are pad 1's, as the application reads them with player one's.
+        let expansion = zax_gamedb::expansion(self.data_crc);
+        self.nes.set_hyper_shot(
+            expansion == zax_gamedb::Expansion::HyperShot
+                && plan.devices()[1] == zax_ports::PortDevice::Zapper,
+        );
         // Lot UM6578: City Patrolman's gun takes the light gun of port 2's aim and trigger.
         self.nes.set_city_patrolman(
             zax_gamedb::expansion(self.data_crc) == zax_gamedb::Expansion::CityPatrolman

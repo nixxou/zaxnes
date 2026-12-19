@@ -137,6 +137,65 @@ pub fn turn_knob(knob: f32, input: PaddleInput) -> f32 {
     knob.clamp(0.0, 1.0)
 }
 
+/// LIBRETRO-PORTABLE L1: what aims a port's Zapper, as the application's aim modes: the
+/// frontend's light gun (its mouse, a gun, a touch screen), or the left stick of pad 1 or pad 2,
+/// absolute or relative (`zax_ports::aim`). With a stick, R2 is the trigger and L2 the shot off
+/// the screen, the application's defaults.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ZapperAim {
+    #[default]
+    LightGun,
+    Stick {
+        /// The frontend's port whose pad aims: 0 for pad 1, 1 for pad 2.
+        pad: u8,
+        aim: zax_ports::aim::StickAim,
+    },
+}
+
+impl ZapperAim {
+    /// The choices, as the option lists them.
+    pub const ALL: [(&'static str, Self); 5] = [
+        ("Light gun", Self::LightGun),
+        (
+            "Pad 1 stick, absolute",
+            Self::Stick {
+                pad: 0,
+                aim: zax_ports::aim::StickAim::Absolute,
+            },
+        ),
+        (
+            "Pad 1 stick, relative",
+            Self::Stick {
+                pad: 0,
+                aim: zax_ports::aim::StickAim::Relative,
+            },
+        ),
+        (
+            "Pad 2 stick, absolute",
+            Self::Stick {
+                pad: 1,
+                aim: zax_ports::aim::StickAim::Absolute,
+            },
+        ),
+        (
+            "Pad 2 stick, relative",
+            Self::Stick {
+                pad: 1,
+                aim: zax_ports::aim::StickAim::Relative,
+            },
+        ),
+    ];
+
+    /// The choice named `text`, none for a name not of the list.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .find(|(name, _)| *name == text)
+            .map(|(_, aim)| *aim)
+    }
+}
+
 /// What the frontend's light gun reports for one frame (`RETRO_DEVICE_ID_LIGHTGUN_*`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Gun {

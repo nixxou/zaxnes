@@ -273,6 +273,36 @@ fn four_players_follow_the_option_and_the_game_database() {
     assert_eq!(Multitap::None, unknown.multitap());
 }
 
+/// LIBRETRO-PORTABLE L1: a stick aims the Zapper, absolute (its place is the aim, the middle at
+/// rest) or relative (it moves a sight that stays); the options name the choices.
+#[test]
+fn a_stick_aims_the_zapper_absolute_or_relative() {
+    use zax_libretro::ports::ZapperAim;
+    use zax_ports::aim::StickAim;
+    assert_eq!(Some(ZapperAim::LightGun), ZapperAim::parse("Light gun"));
+    assert_eq!(
+        Some(ZapperAim::Stick {
+            pad: 1,
+            aim: StickAim::Relative
+        }),
+        ZapperAim::parse("Pad 2 stick, relative")
+    );
+    assert_eq!(None, ZapperAim::parse("Wii Remote"));
+    let mut core = load(&rom_of_crc(DUCK_HUNT));
+    assert_eq!((0.5, 0.5), core.stick_aim(1, StickAim::Absolute, [0.0, 0.0]));
+    let (x, y) = core.stick_aim(1, StickAim::Absolute, [1.0, -1.0]);
+    assert!((x - 1.0).abs() < 1e-3 && y.abs() < 1e-3, "the top right corner");
+    // A stick inside the dead zone (15 % by default) aims the middle.
+    assert_eq!((0.5, 0.5), core.stick_aim(1, StickAim::Absolute, [0.1, 0.0]));
+    // Relative: held down, the sight goes down and stays there once the stick is let go.
+    let mut last = core.stick_aim(0, StickAim::Relative, [0.0, 0.0]);
+    for _ in 0..30 {
+        last = core.stick_aim(0, StickAim::Relative, [0.0, 1.0]);
+    }
+    assert!(last.1 > 0.9, "{last:?}");
+    assert_eq!(last, core.stick_aim(0, StickAim::Relative, [0.0, 0.0]));
+}
+
 /// The paddle's knob: the mouse turns it by its travel, the stick and L2 / R2 by steps, never
 /// past either end. The mat's buttons come from the `RetroPad`'s in their order.
 #[test]

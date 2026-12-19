@@ -33,7 +33,11 @@ frontends.
   adapter), On for every game, Off never. The Zapper is the
   frontend's light gun of that port (its mouse, a gun, a touch screen, as the frontend maps
   them): where it points on the picture, its trigger, and its reload button as a shot off the
-  screen. Key mapping and hotkeys are the frontend's.
+  screen. Or, with the options *Zapper aim, port 1 / port 2*, the left stick of pad 1 or pad 2,
+  **absolute** (the stick's place is the aim, the middle at rest) or **relative** (the stick
+  moves a sight that stays where it is left; *Zapper stick speed*), with a *dead zone*; R2 is
+  then the trigger and L2 the shot off the screen, as in the application. The Bandai Hyper
+  Shot of the games made for it (its Zapper on port 2) takes its buttons from pad 1. Key mapping and hotkeys are the frontend's.
 - **Famicom Disk System** images (`.fds`, `.qd`), with the BIOS `disksys.rom` (8 KiB, which you
   supply) in the RetroArch system folder, or in `<system folder>/Zaxnes/systems/fds/bios` as the
   desktop program arranges it. The frontend's disk menu (Quick Menu > Disc Control)

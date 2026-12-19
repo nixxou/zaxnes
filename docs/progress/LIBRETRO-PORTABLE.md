@@ -1,0 +1,52 @@
+# LIBRETRO-PORTABLE: what the application does that the libretro core and the console mode miss
+
+Owner request, 2026-12-19, before 0.7.0: the libretro core and the PortMaster build must not
+lag behind the application. Every accessory but the Wii Remote's, R.O.B., the players' sights,
+the stick aim (absolute and relative), and whatever else can be carried. Work on `dev`
+(`wt-release`), one commit a step.
+
+## Inventory (application against libretro core and console mode)
+
+| Feature | Application | Libretro before | Console mode before |
+|---|---|---|---|
+| Zapper aimed with the pointer / a light gun | yes | yes (frontend light gun) | yes |
+| Zapper aimed with a stick, absolute or relative | yes (`AimMode::StickAbsolute`, `StickRelative`, speed, dead zone) | no | yes |
+| Players' sights (PNG files of `crosshairs/`) | yes | no (a drawn cross) | no picture choice |
+| Bandai Hyper Shot buttons | yes | no | ? |
+| Arkanoid paddle, SNES mouse, mats | yes | yes since `faa99c12` | no tab |
+| Four players | yes | yes since `faa99c12` | ? |
+| Konami Hyper Shot | yes | no | no tab |
+| Pachinko, ABL Pinball | yes | ABL only | no tab |
+| Party Tap, Exciting Boxing, Jissen Mahjong | yes | no | no tab |
+| Oeka Kids tablet | yes | no | no |
+| Famicom microphone | yes | no | ? |
+| Turbo File, Battle Box (saved data) | yes | no | ? |
+| Barcode Battler | yes (typed code, camera) | no | ? |
+| Family BASIC keyboard, Data Recorder | yes | no | ? |
+| Subor / PEC-586 / Bit-79 / UM6578 keyboards and mice | yes | no | ? |
+| R.O.B. (Gyromite, Stack-Up) | yes (software raster beside the game) | no | ? |
+| FNS keypad, City Patrolman | yes | yes | yes |
+| Emulation settings `emu.mxm_fast`, `emu.everdrive`, `emu.rainbow_network` | yes | not offered | yes |
+
+Left out on purpose: the Wii Remote and its accessories (desktop hardware), the camera reader.
+
+## Steps
+
+1. **L1 gun aim**: per port, the Zapper's aim from the frontend's light gun (as now), or the
+   port's left stick, absolute or relative, with speed and dead zone options; trigger and
+   off-screen shot on the pad. The Bandai Hyper Shot's buttons.
+2. **L2 sights**: the PNG sights of `<system>/Zaxnes/crosshairs`, one chosen by option, drawn in
+   2D and 3D.
+3. **L3 expansion devices**: Konami Hyper Shot, pachinko, button boxes, Oeka Kids tablet,
+   microphone, Turbo File and Battle Box kept in the save folder.
+4. **L4 R.O.B.**: the robot's model and raster in a crate both use, its picture beside the
+   game's in the core.
+5. **L5 keyboards and computers**: the frontend's keyboard for the Famicom keyboards; their mice.
+6. **L6 settings**: the emulation settings the core does not offer yet.
+7. **H1 console mode**: the Controls screen's Accessories section with every tab the desktop
+   has (paddle, mouse, mat, Konami Hyper Shot, boxes, pachinko, tablet, microphone), the sight
+   picture.
+
+## Progress
+
+(filled step by step)

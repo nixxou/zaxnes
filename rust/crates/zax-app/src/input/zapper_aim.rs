@@ -896,35 +896,9 @@ fn target_of(sight: [f32; 2], zone: AimZone, frame: &AimFrame<'_>) -> AimTarget 
     }
 }
 
-/// The stick with its dead zone taken out: nothing inside it, then the rest stretched back to
-/// the full range, the direction kept.
-#[must_use]
-pub fn dead_zone(stick: [f32; 2], zone: f32) -> [f32; 2] {
-    let length = stick[0].hypot(stick[1]);
-    let zone = zone.clamp(0.0, 0.95);
-    if length <= zone || length <= f32::EPSILON {
-        return [0.0, 0.0];
-    }
-    let scaled = ((length - zone) / (1.0 - zone)).min(1.0);
-    [stick[0] / length * scaled, stick[1] / length * scaled]
-}
-
-/// The travel of a stick, which is round, stretched onto the square of the zone: held all the
-/// way in a diagonal it reaches the corner, where its two axes only read 0.7 each. A stick
-/// whose travel is already square stays within the zone.
-#[must_use]
-pub fn square_travel(stick: [f32; 2]) -> [f32; 2] {
-    let length = stick[0].hypot(stick[1]);
-    let longest = stick[0].abs().max(stick[1].abs());
-    if length <= f32::EPSILON || longest <= f32::EPSILON {
-        return [0.0, 0.0];
-    }
-    let stretch = length / longest;
-    [
-        (stick[0] * stretch).clamp(-1.0, 1.0),
-        (stick[1] * stretch).clamp(-1.0, 1.0),
-    ]
-}
+/// The stick's dead zone and its square travel, shared with the libretro core (lot
+/// LIBRETRO-PORTABLE L1).
+pub use zax_ports::aim::{dead_zone, square_travel};
 
 #[cfg(test)]
 mod tests {

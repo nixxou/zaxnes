@@ -149,6 +149,14 @@ const MXM_FLICKER: &str = "zaxnes_mxm_flicker_fix";
 const FOUR_PLAYERS: &str = "zaxnes_four_players";
 const FOUR_PLAYER_CHOICES: [&str; 3] = ["Auto", "Off", "On"];
 
+/// LIBRETRO-PORTABLE L1: what aims the Zapper of port 1 and of port 2
+/// (`ports::ZapperAim::ALL`), the speed of a relative stick's sight and the stick's dead zone.
+const ZAPPER_AIM: [&str; 2] = ["zaxnes_zapper_aim_1", "zaxnes_zapper_aim_2"];
+const STICK_SPEED: &str = "zaxnes_zapper_stick_speed";
+const STICK_SPEEDS: [&str; 8] = ["1", "0.25", "0.5", "0.75", "1.5", "2", "3", "4"];
+const STICK_DEAD_ZONE: &str = "zaxnes_zapper_stick_dead_zone";
+const STICK_DEAD_ZONES: [&str; 7] = ["15%", "0%", "5%", "10%", "20%", "30%", "40%"];
+
 /// Which loop runs the console.
 const CORE_VARIANT: &str = "zaxnes_core_variant";
 const VARIANTS: [&str; 3] = ["Standard", "Fidelity+", "Fast"];
@@ -408,6 +416,10 @@ fn placed(key: &str, category: &'static str) -> (&'static str, u8) {
         CROSSHAIR => ("emulation", 2),
         MXM_FLICKER => ("emulation", 6),
         FOUR_PLAYERS => ("emulation", 7),
+        "zaxnes_zapper_aim_1" => ("emulation", 2),
+        "zaxnes_zapper_aim_2" => ("emulation", 2),
+        STICK_SPEED => ("emulation", 2),
+        STICK_DEAD_ZONE => ("emulation", 2),
         SMOOTH => ("emulation", 3),
         SMOOTH_AHEAD => ("emulation", 4),
         SMOOTH_3D => ("emulation", 5),
@@ -923,6 +935,44 @@ pub fn declarations(hacks: &[HackOption]) -> Vec<Declaration> {
         )
         .values(FOUR_PLAYER_CHOICES),
     );
+    for (port, key) in ZAPPER_AIM.iter().enumerate() {
+        let label = format!("Zapper aim, port {}", port + 1);
+        list.push(
+            Declaration::new(
+                key,
+                &label,
+                &label,
+                "emulation",
+                "What aims the Zapper of this port: the frontend's light gun (its mouse, a gun, \
+                 a touch screen), or the left stick of a pad, absolute (the stick's place is the \
+                 aim) or relative (the stick moves a sight that stays where it is left). With \
+                 a stick, R2 is the trigger and L2 the shot off the screen.",
+            )
+            .values(crate::ports::ZapperAim::ALL.map(|(name, _)| name)),
+        );
+    }
+    list.push(
+        Declaration::new(
+            STICK_SPEED,
+            "Zapper stick speed",
+            "Zapper stick speed",
+            "emulation",
+            "How fast a relative stick moves the Zapper's sight: the heights of the picture it \
+             crosses in a second, the stick held all the way.",
+        )
+        .values(STICK_SPEEDS),
+    );
+    list.push(
+        Declaration::new(
+            STICK_DEAD_ZONE,
+            "Zapper stick dead zone",
+            "Zapper stick dead zone",
+            "emulation",
+            "The middle of the stick that aims nothing, for a stick that does not come back to \
+             the centre.",
+        )
+        .values(STICK_DEAD_ZONES),
+    );
     for id in machine::SETTINGS {
         if let Some(declaration) = catalogue_declaration(id, "emulation") {
             list.push(declaration);
@@ -1274,6 +1324,18 @@ fn read_explicit(value: &dyn Fn(&str) -> Option<String>, hacks: &[HackOption]) -
             Some("On") => zax_ports::FourPlayers::On,
             _ => defaults.four_players,
         },
+        zapper_aim: ZAPPER_AIM.map(|key| {
+            value(key)
+                .and_then(|text| crate::ports::ZapperAim::parse(&text))
+                .unwrap_or_default()
+        }),
+        stick_speed: value(STICK_SPEED)
+            .and_then(|text| text.parse::<f32>().ok())
+            .filter(|speed| (0.2..=4.0).contains(speed))
+            .unwrap_or(defaults.stick_speed),
+        stick_dead_zone: value(STICK_DEAD_ZONE)
+            .and_then(|text| text.trim_end_matches('%').parse::<f32>().ok())
+            .map_or(defaults.stick_dead_zone, |percent| (percent / 100.0).clamp(0.0, 0.5)),
         picture: Picture {
             values: read_values(&picture::SETTINGS, value),
         },

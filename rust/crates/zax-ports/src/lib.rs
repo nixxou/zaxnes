@@ -18,6 +18,8 @@
 //! Each port takes the first source that says something of it. Nothing here touches a core or
 //! a file: [`resolve`] is a function of [`PortInputs`], which the host fills.
 
+pub mod aim;
+
 use zax_core_api::ControllerPortType;
 use zax_gamedb::Expansion;
 pub use zax_nes::input::{Accessory, Multitap};
