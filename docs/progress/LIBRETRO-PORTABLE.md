@@ -69,3 +69,10 @@ Left out on purpose: the Wii Remote and its accessories (desktop hardware), the 
   the title beside the robot, the robot moving on the game's flashes; 8.5 ms a frame with the
   room. Not drawn in 3D (Gyromite has a 3dSen profile): left, the robot works without its
   picture there.
+- L5 done: `zax-ports/src/keys.rs` (the GLFW key codes without SDL) and `keyboards.rs` (moved
+  from `zax-app/src/input/family_keyboard.rs`, with the host's choice of keyboard, tape player
+  and mice as `devices_of` / `plug`); the application reads it through its SDL keyboard
+  (layout-aware letters), the core through `RETROK_*` (`zax-libretro/src/keyboard.rs`). The
+  computers' mice from the frontend's mouse. Not carried: tapes, floppies, BIOS files (the
+  application's Systems window); no Family BASIC dump on disk to type on by eye, the tables'
+  tests and a War Game (Family BASIC) image by CRC instead.

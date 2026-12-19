@@ -19,6 +19,8 @@
 //! a file: [`resolve`] is a function of [`PortInputs`], which the host fills.
 
 pub mod aim;
+pub mod keyboards;
+pub mod keys;
 
 use zax_core_api::ControllerPortType;
 use zax_gamedb::Expansion;

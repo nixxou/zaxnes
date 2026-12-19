@@ -198,6 +198,7 @@ pub enum ThreeDAspect {
 }
 
 /// The game in play.
+#[allow(clippy::struct_excessive_bools)] // States of the frame, each its own switch.
 pub struct Core {
     nes: NesCore,
     detected_region: NesRegion,
@@ -281,6 +282,9 @@ pub struct Core {
     rob_pointer: Option<([f32; 2], bool)>,
     rob_view_pressed: bool,
     rob_drag: Option<[f32; 2]>,
+    /// LIBRETRO-PORTABLE L5: the game's keyboard, tape player and computer mice
+    /// (`zax_ports::keyboards::devices_of`, as the application chooses them).
+    keyboard: zax_ports::keyboards::KeyboardDevices,
 }
 
 impl Core {
@@ -362,7 +366,10 @@ impl Core {
             rob_pointer: None,
             rob_view_pressed: false,
             rob_drag: None,
+            keyboard: zax_ports::keyboards::KeyboardDevices::default(),
         };
+        core.keyboard =
+            zax_ports::keyboards::devices_of(Some(&core.nes), Some(core.data_crc));
         core.dithering_board = core.nes.cartridge().is_some_and(|cartridge| {
             board_dithers(cartridge.mapper_number(), cartridge.rom().header().submapper)
         });
@@ -1490,6 +1497,40 @@ impl Core {
             .filter(|&mapper| zax_nes::cartridges::Cartridge::is_untested(mapper))
     }
 
+    /// Whether the game is a BBK computer (its PS/2 mouse).
+    #[must_use]
+    pub fn is_bbk(&self) -> bool {
+        self.nes.is_bbk()
+    }
+
+    /// LIBRETRO-PORTABLE L5: the game's keyboard devices.
+    #[must_use]
+    pub const fn keyboard_devices(&self) -> &zax_ports::keyboards::KeyboardDevices {
+        &self.keyboard
+    }
+
+    /// Plugs the game's keyboard devices and gives its keyboard the keys `keys` held (its own
+    /// numbering, `zax_ports::keyboards::keys_down_of`); nothing for a game without one.
+    pub fn feed_keyboard(&mut self, keys: u128) {
+        if crate::keyboard::any(&self.keyboard) {
+            zax_ports::keyboards::plug(&mut self.nes, &self.keyboard, keys);
+        }
+    }
+
+    /// The computers' mice moved by `dx`, `dy` with their buttons (bit 0 the left one): Subor's,
+    /// the BBK's PS/2 and the UM6578's, as the application moves them.
+    pub fn feed_computer_mouse(&mut self, dx: i32, dy: i32, buttons: u8) {
+        if self.keyboard.subor_mouse.is_some() {
+            self.nes.input_ports_mut().move_subor_mouse(dx, dy, buttons);
+        }
+        if self.nes.is_bbk() {
+            self.nes.input_ports_mut().move_ps2_mouse(dx, dy, buttons);
+        }
+        if self.keyboard.ps2.is_some() {
+            self.nes.move_um6578_mouse(dx, dy, buttons);
+        }
+    }
+
     /// LIBRETRO-PORTABLE L4: whether R.O.B. stands in front of the screen.
     #[must_use]
     pub fn has_rob(&self) -> bool {
@@ -1599,7 +1640,7 @@ impl Core {
             }
         }
         if let Some(hand) = hand {
-            #[allow(clippy::cast_possible_truncation)] // A point of the picture.
+            #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)] // A point of the picture.
             let at = (hand.at[0] as i32 + game_w as i32, hand.at[1] as i32);
             draw_hand(&mut frame, (total, rows), at, hand.holding);
         }

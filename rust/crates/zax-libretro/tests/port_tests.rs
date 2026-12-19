@@ -500,6 +500,35 @@ fn rob_is_drawn_beside_the_games_made_for_it() {
     assert!(!load(&rom()).has_rob());
 }
 
+/// War Game (Family BASIC conversion): the Family BASIC keyboard and its Data Recorder.
+const FAMILY_BASIC_GAME: u32 = 0x03C5_9C6C;
+/// Solitaire (Bravesoft): Subor's mouse, three bytes.
+const SUBOR_MOUSE_GAME: u32 = 0x0493_A8F6;
+
+/// LIBRETRO-PORTABLE L5: the keyboard devices the application gives a game, the libretro core
+/// gives it too; the frontend's keys are typed on its keyboard.
+#[test]
+fn the_keyboard_games_get_their_keyboard_tape_and_mouse() {
+    use zax_ports::keyboards::TypingKeyboard;
+    let mut basic = load(&rom_of_crc(FAMILY_BASIC_GAME));
+    let devices = *basic.keyboard_devices();
+    assert_eq!(Some(TypingKeyboard::Family), devices.kind);
+    assert_eq!(Some(zax_nes::input::TapeWiring::Family), devices.recorder);
+    let keys = zax_ports::keyboards::keys_down_of(
+        TypingKeyboard::Family,
+        &zax_libretro::keyboard::Frontend(|retrok| retrok == 97),
+    );
+    assert_eq!(1, keys.count_ones());
+    basic.feed_keyboard(keys);
+    basic.run(0);
+    let mouse = load(&rom_of_crc(SUBOR_MOUSE_GAME));
+    assert_eq!(
+        Some(zax_nes::input::SuborMouseProtocol::Bytes3x8),
+        mouse.keyboard_devices().subor_mouse
+    );
+    assert_eq!(None, load(&rom()).keyboard_devices().kind);
+}
+
 /// The paddle's knob: the mouse turns it by its travel, the stick and L2 / R2 by steps, never
 /// past either end. The mat's buttons come from the `RetroPad`'s in their order.
 #[test]

@@ -1546,6 +1546,30 @@ pub extern "C" fn retro_run() {
         feed_accessories(&frontend, core);
         // LIBRETRO-PORTABLE L3: the expansion port's accessory, which may take pad buttons.
         crate::expansion::feed(core, &FrontendReads(&frontend), &mut word);
+        // LIBRETRO-PORTABLE L5: the frontend's keyboard on the game's keyboard, its mouse as the
+        // computers' mice.
+        let devices = *core.keyboard_devices();
+        if crate::keyboard::any(&devices) {
+            let keys = devices.kind.map_or(0, |kind| {
+                zax_ports::keyboards::keys_down_of(
+                    kind,
+                    &crate::keyboard::Frontend(|retrok| {
+                        pressed(&frontend, 0, DEVICE_KEYBOARD, 0, retrok) != 0
+                    }),
+                )
+            });
+            core.feed_keyboard(keys);
+            if devices.subor_mouse.is_some() || devices.ps2.is_some() || core.is_bbk() {
+                let mouse = |id| pressed(&frontend, 0, DEVICE_MOUSE, 0, id);
+                let buttons =
+                    u8::from(mouse(MOUSE_LEFT) != 0) | (u8::from(mouse(MOUSE_RIGHT) != 0) << 1);
+                core.feed_computer_mouse(
+                    i32::from(mouse(MOUSE_X)),
+                    i32::from(mouse(MOUSE_Y)),
+                    buttons,
+                );
+            }
+        }
         // LIBRETRO-PORTABLE L4: the pointer is the player's hand over R.O.B.'s panel.
         if core.has_rob() {
             use crate::expansion::Reads as _;

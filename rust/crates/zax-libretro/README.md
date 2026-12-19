@@ -50,6 +50,13 @@ frontends.
   right*). The frontend's pointer (mouse or touch) is your hand over the robot: click a fallen
   gyro or block, then the place to put it; drag to turn the view. A game that plays in 3D with
   its profile keeps the robot working, but drawn only in 2D (renderer option "2D only").
+  The **keyboards** of the Famicom and its computers (Family BASIC, Subor, Dongda PEC-586,
+  Bit-79, the UM6578's and the Doctor PC Jr.'s PS/2 keyboards, the Yuxing computers') are the
+  frontend's keyboard, laid out as in the application (a letter is the letter the key prints,
+  the other keys by their place); in RetroArch turn the **Game Focus** on (Scroll Lock) so that
+  the keys reach the game. The computers' mice (Subor's, the BBK's and the UM6578's PS/2) are
+  the frontend's mouse. The Data Recorder is plugged for its games, without a tape: tapes,
+  floppies and the computers' BIOS remain the application's (Systems window).
   The option *Four players* plugs the adapter for players three and four, whose pads are ports
   3 and 4: Auto for the games the game database names one for (the Four Score, the Famicom's
   adapter), On for every game, Off never. The Zapper is the

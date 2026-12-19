@@ -12,53 +12,23 @@ use crate::user_data_paths::write_atomic;
 /// The extension of a tape file.
 pub const TAPE_EXTENSION: &str = "tape";
 
-/// The keyboard a game is typed on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TypingKeyboard {
-    /// The Family BASIC keyboard.
-    Family,
-    /// The Subor keyboard.
-    Subor,
-    /// The Dongda PEC-586 keyboard.
-    Pec586,
-    /// Lot UM6578: the UM6578's PS/2 keyboard (PC set-1 scan codes).
-    Um6578,
-    /// Lot MAPPERS-R: a Yuxing computer's keyboard (mapper 169), a 14 x 8 matrix the board reads.
-    Yuxing,
-    /// NES20DB lot 10b: the Bit-79's own keyboard, 10 rows read serially on `$4016` D1.
-    Bit79,
-    /// NES20DB lot 10c: the Doctor PC Jr.'s PS/2 keyboard (PC set-1 scan codes, sent as set 2).
-    DrPcJr,
-}
+/// The keyboard a game is typed on (`zax_ports::keyboards`, shared with the libretro core).
+pub use zax_ports::keyboards::TypingKeyboard;
 
 impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
-    /// The game's expansion device, as the game database names it.
-    fn keyboard_expansion(&self) -> Option<Expansion> {
-        self.session.as_ref()?;
-        if self.board_tape_wiring().is_some() {
-            return Some(Expansion::Pec586Keyboard);
-        }
-        // NES20DB lot 8: the Asder PC-95 (mapper 365) reads the Family BASIC keyboard through
-        // its own `$4906`.
-        if self
-            .session
-            .as_ref()
-            .and_then(|session| session.core().zaxnes())
-            .and_then(zax_nes::NesCore::cartridge)
-            .is_some_and(|cartridge| cartridge.mapper_number() == 365)
-        {
-            return Some(Expansion::FamilyKeyboard);
-        }
-        self.game_ports.crc.map(zax_gamedb::expansion)
+    /// The keyboard devices of the game in play (LIBRETRO-PORTABLE L5: chosen in
+    /// `zax_ports::keyboards::devices_of`, as the libretro core chooses them); none without a
+    /// session.
+    fn keyboard_devices(&self) -> zax_ports::keyboards::KeyboardDevices {
+        let Some(session) = self.session.as_ref() else {
+            return zax_ports::keyboards::KeyboardDevices::default();
+        };
+        zax_ports::keyboards::devices_of(session.core().zaxnes(), self.game_ports.crc)
     }
 
-    /// The tape lines of a PEC-586 whose board carries them (mappers 257 and 371, NES20DB lot
-    /// 8); its keyboard is the PEC-586's.
-    fn board_tape_wiring(&self) -> Option<zax_nes::input::TapeWiring> {
-        self.session
-            .as_ref()
-            .and_then(|session| session.core().zaxnes())
-            .and_then(zax_nes::NesCore::board_tape_wiring)
+    /// The game's expansion device, as the game database names it (or the board's own).
+    fn keyboard_expansion(&self) -> Option<Expansion> {
+        self.keyboard_devices().expansion
     }
 
     /// Whether the game in play is one made for the Family BASIC keyboard.
@@ -82,107 +52,25 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
 
     /// The lines of the game's tape player.
     fn tape_wiring(&self) -> Option<zax_nes::input::TapeWiring> {
-        use zax_nes::input::TapeWiring;
-        // NES20DB lot 10b: the Bit-79's tape port is the machine's own.
-        if self.is_bit79() {
-            return Some(TapeWiring::Bit79);
-        }
-        match self.keyboard_expansion()? {
-            Expansion::FamilyKeyboard | Expansion::DataRecorder => Some(TapeWiring::Family),
-            Expansion::Pec586Keyboard if self.board_tape_wiring().is_some() => {
-                self.board_tape_wiring()
-            }
-            Expansion::Pec586Keyboard => Some(TapeWiring::Pec586),
-            _ => None,
-        }
+        self.keyboard_devices().recorder
     }
 
     /// The keyboard of the game in play, if it has one.
     #[must_use]
     pub fn typing_keyboard(&self) -> Option<TypingKeyboard> {
-        if self
-            .session
-            .as_ref()
-            .and_then(|session| session.core().zaxnes())
-            .is_some_and(zax_nes::NesCore::has_yuxing_keyboard)
-        {
-            return Some(TypingKeyboard::Yuxing);
-        }
-        // NES20DB step 8: the BBK computers read the Subor keyboard (NintendulatorNRS
-        // `INPUT_BBK_KBD_MOUSE`).
-        if self
-            .session
-            .as_ref()
-            .and_then(|session| session.core().zaxnes())
-            .is_some_and(zax_nes::NesCore::is_bbk)
-        {
-            return Some(TypingKeyboard::Subor);
-        }
-        if self.is_sb2000() {
-            return Some(TypingKeyboard::Um6578);
-        }
-        if self.is_bit79() {
-            return Some(TypingKeyboard::Bit79);
-        }
-        if self
-            .session
-            .as_ref()
-            .and_then(|session| session.core().zaxnes())
-            .is_some_and(zax_nes::NesCore::is_drpcjr)
-        {
-            return Some(TypingKeyboard::DrPcJr);
-        }
-        match self.keyboard_expansion()? {
-            Expansion::FamilyKeyboard => Some(TypingKeyboard::Family),
-            Expansion::SuborKeyboard | Expansion::SuborMouse3x8 | Expansion::SuborMouse24 => {
-                Some(TypingKeyboard::Subor)
-            }
-            Expansion::Pec586Keyboard => Some(TypingKeyboard::Pec586),
-            Expansion::Um6578Keyboard => Some(TypingKeyboard::Um6578),
-            _ => None,
-        }
-    }
-
-    /// Whether the game in play is the Bit-79 computer (NES20DB lot 10b).
-    fn is_bit79(&self) -> bool {
-        self.session
-            .as_ref()
-            .and_then(|session| session.core().zaxnes())
-            .is_some_and(zax_nes::NesCore::is_bit79)
-    }
-
-    /// Whether the game in play is Subor's SB-2000 (mapper 602).
-    fn is_sb2000(&self) -> bool {
-        self.session
-            .as_ref()
-            .and_then(|session| session.core().zaxnes())
-            .is_some_and(zax_nes::NesCore::is_sb2000)
+        self.keyboard_devices().kind
     }
 
     /// Lot UM6578: the UM6578's PS/2 devices of the game in play, if it has some.
     #[must_use]
     pub fn um6578_ps2(&self) -> Option<zax_nes::cartridges::mappers::Um6578Ps2> {
-        use zax_nes::cartridges::mappers::Um6578Ps2;
-        // The SB-2000's keyboard and mouse come with the machine, whatever the database says.
-        if self.is_sb2000() {
-            return Some(Um6578Ps2::KeyboardAndMouse);
-        }
-        match self.keyboard_expansion()? {
-            Expansion::Um6578Mouse => Some(Um6578Ps2::Mouse),
-            Expansion::Um6578Keyboard => Some(Um6578Ps2::KeyboardAndMouse),
-            _ => None,
-        }
+        self.keyboard_devices().ps2
     }
 
     /// Subor's mouse of the game in play, if it has one, by its protocol.
     #[must_use]
     pub fn subor_mouse(&self) -> Option<zax_nes::input::SuborMouseProtocol> {
-        use zax_nes::input::SuborMouseProtocol;
-        match self.keyboard_expansion()? {
-            Expansion::SuborMouse3x8 => Some(SuborMouseProtocol::Bytes3x8),
-            Expansion::SuborMouse24 => Some(SuborMouseProtocol::Bits24),
-            _ => None,
-        }
+        self.keyboard_devices().subor_mouse
     }
 
     /// Whether the PC keyboard types on the game's keyboard now: a keyboard game, and the
@@ -211,10 +99,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
     /// `SuborKey::bits`).
     pub fn drive_keyboard_devices(&mut self, keys: u128) {
         self.apply_pending_medium();
-        let kind = self.typing_keyboard();
-        let recorder = self.tape_wiring();
-        let mouse = self.subor_mouse();
-        let ps2 = self.um6578_ps2();
+        let devices = self.keyboard_devices();
         let Some(core) = self
             .session
             .as_mut()
@@ -240,32 +125,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                 let _ = file.write_all(&printed);
             }
         }
-        core.plug_keyboard_devices(kind == Some(TypingKeyboard::Family), recorder);
-        core.set_um6578_ps2(ps2);
-        if kind == Some(TypingKeyboard::Um6578) {
-            core.set_um6578_keys(keys);
-        }
-        if kind == Some(TypingKeyboard::Yuxing) {
-            core.set_yuxing_keys(keys);
-        }
-        if kind == Some(TypingKeyboard::DrPcJr) {
-            core.set_drpcjr_keys(keys);
-        }
-        let ports = core.input_ports_mut();
-        ports.set_subor_keyboard(kind == Some(TypingKeyboard::Subor));
-        ports.set_subor_mouse(mouse);
-        ports.set_serial_keyboard(match kind {
-            Some(TypingKeyboard::Pec586) => Some(zax_nes::input::SerialKeyboardKind::Pec586),
-            Some(TypingKeyboard::Bit79) => Some(zax_nes::input::SerialKeyboardKind::Bit79),
-            _ => None,
-        });
-        match kind {
-            Some(TypingKeyboard::Family) => ports.set_family_keys(keys),
-            Some(TypingKeyboard::Subor) => ports.set_subor_keys(keys),
-            Some(TypingKeyboard::Pec586 | TypingKeyboard::Bit79) => ports.set_serial_keys(keys),
-            Some(TypingKeyboard::Um6578 | TypingKeyboard::Yuxing | TypingKeyboard::DrPcJr)
-            | None => {}
-        }
+        zax_ports::keyboards::plug(core, &devices, keys);
     }
 
     /// The folder of the tapes of the game in play's machine (lot SYSTEMS):
