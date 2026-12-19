@@ -4558,7 +4558,13 @@ fn background_of_2d(host: &mut AppHost, two_dimensional: bool) {
 fn update_scene(host: &mut AppHost, state: &mut RunState) {
     let two_dimensional = host.showing_two_dimensional();
     // Lot FRAME-BLEND (owner, 2026-12-16): a debug notice when the palette mix starts or stops.
-    if let Some(on) = state.dither_notice.take() {
+    // Owner, 2026-12-19: only with `ZAXNES_DEBUG_BLEND` set, for a release (the change is still
+    // in the log).
+    if let Some(on) = state
+        .dither_notice
+        .take()
+        .filter(|_| std::env::var_os("ZAXNES_DEBUG_BLEND").is_some())
+    {
         let text = if on {
             "Debug : Blend activ\u{e9}"
         } else {
