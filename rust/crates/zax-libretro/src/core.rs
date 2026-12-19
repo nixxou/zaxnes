@@ -1321,7 +1321,10 @@ impl Core {
     #[must_use]
     pub fn three_d_size(&self) -> (u32, u32) {
         let (width, height) = self.three_d_eye_size();
-        if self.sbs_3d() == 0 {
+        if self.rob_shown_3d() {
+            // LIBRETRO-PORTABLE L7: the robot's panel on the right.
+            (width + Self::rob_panel_width(height), height)
+        } else if self.sbs_3d() == 0 {
             (width, height)
         } else {
             (width * 2, height)
@@ -1332,7 +1335,11 @@ impl Core {
     /// in Full SBS (Half SBS lets the television squeeze each eye).
     #[must_use]
     pub fn three_d_aspect(&self) -> f32 {
-        let (width, height) = self.three_d_eye_size();
+        let (width, height) = if self.rob_shown_3d() {
+            self.three_d_size()
+        } else {
+            self.three_d_eye_size()
+        };
         #[allow(clippy::cast_precision_loss)] // Screen sizes.
         let ratio = width as f32 / height as f32;
         if self.sbs_3d() == 2 {
@@ -1497,7 +1504,7 @@ impl Core {
             .filter(|&mapper| zax_nes::cartridges::Cartridge::is_untested(mapper))
     }
 
-    /// LIBRETRO-PORTABLE L6: the EverDrive N8 Pro of the option `emu.everdrive`, its SD card
+    /// LIBRETRO-PORTABLE L6: the `EverDrive` N8 Pro of the option `emu.everdrive`, its SD card
     /// the folder `sd`, the game `rom_name` on it.
     pub fn attach_everdrive(&mut self, sd: Option<&std::path::Path>, rom_name: &str) {
         let machine = self.options.machine.clone();
@@ -1558,21 +1565,51 @@ impl Core {
         if let Some((_, rob)) = self.rob.as_mut() {
             rob.end_frame(self.nes.ppu(), seconds);
         }
+        #[allow(clippy::cast_possible_truncation)] // A frame's length.
         if self.rob_shown() {
-            #[allow(clippy::cast_possible_truncation)] // A frame's length.
-            self.compose_rob(seconds as f32);
+            self.compose_rob(seconds as f32, false);
+        } else if self.rob_shown_3d() {
+            self.compose_rob(seconds as f32, true);
         }
+    }
+
+    /// LIBRETRO-PORTABLE L7: whether the 3D picture has the robot's panel on its right (R.O.B.
+    /// there, the 3D drawn, one picture rather than two eyes side by side).
+    fn rob_shown_3d(&self) -> bool {
+        self.rob.is_some() && self.three_d.is_some() && self.options.sbs_3d == 0
+    }
+
+    /// The width of the robot's panel beside a game picture `rows` tall, a little wider than
+    /// half of it, in square pixels.
+    fn rob_panel_width(rows: u32) -> u32 {
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_precision_loss)]
+        ((rows as f32 * 0.65 / 2.0).round() as u32 * 2).max(16)
+    }
+
+    /// LIBRETRO-PORTABLE L7: the robot's panel drawn beside the 3D, 0RGB a pixel row after row
+    /// from the top, and its width and height; none without it.
+    #[must_use]
+    pub fn rob_panel_3d(&self) -> Option<(&[u32], u32, u32)> {
+        (self.rob_shown_3d() && !self.rob_frame.is_empty())
+            .then_some((self.rob_frame.as_slice(), self.rob_size.0, self.rob_size.1))
     }
 
     /// The game's picture `ROB_SCALE` times its size on the left, the robot drawn on the right
     /// (`zax_rob_view`), a panel as tall as the game and a little wider than half of it, in
-    /// square pixels whatever the console's pixel shape.
-    fn compose_rob(&mut self, seconds: f32) {
+    /// square pixels whatever the console's pixel shape. Beside the 3D (`beside_3d`), the panel
+    /// alone, as tall as the 3D, the 3D being drawn on the left by OpenGL.
+    fn compose_rob(&mut self, seconds: f32, beside_3d: bool) {
         const ROB_SCALE: u32 = 3;
         let (width, height) = (self.width.max(1), self.height.max(1));
-        let (game_w, rows) = (width * ROB_SCALE, height * ROB_SCALE);
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_precision_loss)]
-        let panel_w = ((rows as f32 * 0.65 / self.pixel_aspect()).round() as u32).max(16);
+        let (game_w, rows, panel_w) = if beside_3d {
+            let (eye_w, eye_h) = self.three_d_eye_size();
+            (eye_w, eye_h, Self::rob_panel_width(eye_h))
+        } else {
+            let rows = height * ROB_SCALE;
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_precision_loss)]
+            let panel_w = ((rows as f32 * 0.65 / self.pixel_aspect()).round() as u32).max(16);
+            (width * ROB_SCALE, rows, panel_w)
+        };
         let total = game_w + panel_w;
         self.rob_view.set_options(zax_rob_view::view::RoomOptions {
             room: self.options.rob_room,
@@ -1623,12 +1660,16 @@ impl Core {
             }
             self.rob_view.hand(rob, &drawn.hand, input)
         });
-        let mut frame = vec![0_u32; (total * rows) as usize];
-        for y in 0..rows {
-            let source = &self.frame[((y / ROB_SCALE) * width) as usize..][..width as usize];
-            let row = &mut frame[(y * total) as usize..][..total as usize];
-            for x in 0..game_w {
-                row[x as usize] = source[(x / ROB_SCALE) as usize];
+        // Beside the 3D the picture is the panel alone: its x 0 is the panel's left edge.
+        let (left_of_panel, stride) = if beside_3d { (0, panel_w) } else { (game_w, total) };
+        let mut frame = vec![0_u32; (stride * rows) as usize];
+        if !beside_3d {
+            for y in 0..rows {
+                let source = &self.frame[((y / ROB_SCALE) * width) as usize..][..width as usize];
+                let row = &mut frame[(y * total) as usize..][..total as usize];
+                for x in 0..game_w {
+                    row[x as usize] = source[(x / ROB_SCALE) as usize];
+                }
             }
         }
         for (shown, at, picture) in &drawn.pictures {
@@ -1641,18 +1682,18 @@ impl Core {
                 for x in 0..picture.width.min(panel_w.saturating_sub(left)) {
                     let at = ((y * picture.width + x) * 4) as usize;
                     let [r, g, b, a] = [0, 1, 2, 3].map(|k| picture.rgba[at + k]);
-                    let out = &mut frame[((top + y) * total + game_w + left + x) as usize];
+                    let out = &mut frame[((top + y) * stride + left_of_panel + left + x) as usize];
                     *out = crate::sights::blend(0, [r, g, b, a]);
                 }
             }
         }
         if let Some(hand) = hand {
             #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)] // A point of the picture.
-            let at = (hand.at[0] as i32 + game_w as i32, hand.at[1] as i32);
-            draw_hand(&mut frame, (total, rows), at, hand.holding);
+            let at = (hand.at[0] as i32 + left_of_panel as i32, hand.at[1] as i32);
+            draw_hand(&mut frame, (stride, rows), at, hand.holding);
         }
         self.rob_frame = frame;
-        self.rob_size = (total, rows);
+        self.rob_size = (stride, rows);
     }
 
     /// LIBRETRO-PORTABLE L4: where the frontend's pointer is on the picture (0 to 1 across and
@@ -1977,7 +2018,7 @@ impl Core {
         let points = (0..2)
             .filter(|&port| zappers[port])
             .filter_map(|port| {
-                self.pointers[port].map(|point| (point, crate::sights::picture(&self.options.zapper_sight[port])))
+                self.pointers[port].map(|point| (point, self.sight_of(port, zappers)))
             });
         if self.sbs_3d() == 0 {
             return points.map(|((x, y), sight)| (x, y, sight)).collect();
@@ -1989,6 +2030,13 @@ impl Core {
                 [(x / 2.0, y, sight.clone()), (0.5 + x / 2.0, y, sight)]
             })
             .collect()
+    }
+
+    /// The sight of the Zapper of `port`: its option's picture, the player's colour by default
+    /// (player one's for a lone Zapper, as the application's first Zapper), none for the cross.
+    fn sight_of(&self, port: usize, zappers: [bool; 2]) -> Option<std::sync::Arc<zax_hdpacks::image::Rgba>> {
+        let player = if zappers == [true; 2] { port } else { 0 };
+        crate::sights::picture_for(&self.options.zapper_sight[port], player)
     }
 
     /// Draws a crosshair where each Zapper is aimed, on the 2D picture just made.
@@ -2015,7 +2063,7 @@ impl Core {
             let x = aim.x + margin - i32::try_from(left).unwrap_or(0);
             let y = aim.y + margin_y - i32::try_from(top).unwrap_or(0);
             // LIBRETRO-PORTABLE L2: the player's sight, a picture of the `crosshairs` folder.
-            if let Some(sight) = crate::sights::picture(&self.options.zapper_sight[port]) {
+            if let Some(sight) = self.sight_of(port, zappers) {
                 crate::sights::draw(&mut self.frame, (w, h), &sight, (x, y));
                 continue;
             }

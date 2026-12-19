@@ -161,6 +161,8 @@ const STICK_DEAD_ZONES: [&str; 7] = ["15%", "0%", "5%", "10%", "20%", "30%", "40
 /// file of `<system folder>/Zaxnes/crosshairs` (`crate::sights`).
 const ZAPPER_SIGHT: [&str; 2] = ["zaxnes_zapper_sight_1", "zaxnes_zapper_sight_2"];
 const CROSS: &str = "Cross";
+/// The default sight: the player's colour (red, blue), the files `player1.png` / `player2.png`.
+const PLAYER_COLOUR: &str = "Player colour";
 
 /// LIBRETRO-PORTABLE L3: the Famicom expansion port's accessories of the games made for them.
 const EXPANSION: &str = "zaxnes_expansion_accessories";
@@ -1055,7 +1057,8 @@ pub fn declarations(hacks: &[HackOption]) -> Vec<Declaration> {
         )
         .values(STICK_DEAD_ZONES),
     );
-    let sights: Vec<String> = std::iter::once(CROSS.to_owned())
+    let sights: Vec<String> = [PLAYER_COLOUR.to_owned(), CROSS.to_owned()]
+        .into_iter()
         .chain(crate::sights::names())
         .collect();
     for (port, key) in ZAPPER_SIGHT.iter().enumerate() {
@@ -1066,7 +1069,8 @@ pub fn declarations(hacks: &[HackOption]) -> Vec<Declaration> {
                 &label,
                 &label,
                 "emulation",
-                "What the Zapper crosshair of this port looks like: the cross, or one of the \
+                "What the Zapper crosshair of this port looks like: the player's colour (the files \
+                 player1.png and player2.png, red and blue, which can be changed), the cross, or one of the \
                  PNG pictures of the folder Zaxnes/crosshairs of the system folder (as the \
                  application's crosshairs folder; up to 512 pixels a side), drawn the size it \
                  has on a screen 720 lines high. Pictures added there show at the next start.",
@@ -1435,9 +1439,15 @@ fn read_explicit(value: &dyn Fn(&str) -> Option<String>, hacks: &[HackOption]) -
         rob_room: enabled(ROB_ROOM, defaults.rob_room),
         rob_invert: enabled(ROB_INVERT, defaults.rob_invert),
         zapper_sight: ZAPPER_SIGHT.map(|key| {
-            value(key)
-                .filter(|name| crate::sights::names().iter().any(|known| known == name))
-                .unwrap_or_default()
+            value(key).map_or_else(String::new, |name| {
+                if name == CROSS {
+                    zax_ports::sights::BUILT_IN_CROSS.to_owned()
+                } else if crate::sights::names().contains(&name) {
+                    name
+                } else {
+                    String::new()
+                }
+            })
         }),
         stick_speed: value(STICK_SPEED)
             .and_then(|text| text.parse::<f32>().ok())

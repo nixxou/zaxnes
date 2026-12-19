@@ -1188,10 +1188,11 @@ impl ControlsScreen {
             RowId::IrSmoothing => config.ir_smoothing = !config.ir_smoothing,
             RowId::HyperShot => config.hyper_shot = !config.hyper_shot,
             RowId::Crosshair => {
-                // The built-in cross, then the folder's pictures by name.
+                // The player's colour, the built-in cross, then the folder's pictures by name.
                 let root = frame.host.paths().root.clone();
                 frame.host.crosshairs.ensure(&root);
-                let names: Vec<String> = std::iter::once(String::new())
+                let names: Vec<String> = [String::new(), zax_ports::sights::BUILT_IN_CROSS.to_owned()]
+                    .into_iter()
                     .chain(frame.host.crosshairs.all().iter().map(|sight| sight.name.clone()))
                     .collect();
                 let index = names
@@ -1727,11 +1728,7 @@ impl ControlsScreen {
         if matches!(slot, ZapperSlot::Main | ZapperSlot::Second) {
             entries.push(Entry::Row(
                 Row::new(RowId::Crosshair, text("controls.zapper.crosshair"))
-                    .choice(if config.crosshair.is_empty() {
-                        text("controls.zapper.crosshair.default")
-                    } else {
-                        config.crosshair.clone()
-                    })
+                    .choice(crate::ui::crosshairs::label(&config.crosshair))
                     .note(text_with(
                         "controls.zapper.crosshair.help",
                         &[&crate::ui::crosshairs::folder(&frame.host.paths().root)

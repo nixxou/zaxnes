@@ -2919,6 +2919,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("controls.zapper.zone.gun", "La zone vaut pour une souris qui déplace un viseur. Un pistolet qui rapporte un point de l'écran vise toujours l'écran."),
     ("controls.zapper.crosshair", "Image du viseur"),
     ("controls.zapper.crosshair.default", "Croix intégrée"),
+    ("controls.zapper.crosshair.player", "Couleur du joueur (player1.png, player2.png)"),
     ("controls.zapper.crosshair.title", "Choisir un viseur"),
     ("controls.zapper.crosshair.help", "Les fichiers PNG de {0} (512 pixels au plus, transparence gardée)."),
     ("controls.zapper.crosshair.none", "Aucune image dans le dossier : mettez-y des fichiers PNG, puis cherchez à nouveau."),

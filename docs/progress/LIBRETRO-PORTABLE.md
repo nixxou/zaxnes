@@ -87,3 +87,24 @@ Left out on purpose: the Wii Remote and its accessories (desktop hardware), the 
   both from the NES20DB cartridge table: `mapper_rom_tests` (`6-MMC3_alt` is submapper 4, it
   passes as the cartridge and fails forced to revision B) and `ppu_golden_tests` (the C# goldens
   are taken without the table, 291/291).
+
+## Second round (owner, 2026-12-19: "tu me gere les trucs manquant, les cassettes/disquettes/bios,
+la gestion quand on les package en zip, barcode battler, rob")
+
+- Checked in the owner's RetroArch 1.22.2 (glcore, core and config in `G:/tmp/ra-test`): Duck
+  Hunt, Zapper on port 2 from the database, PNG sight on the pointer.
+8. **L7 R.O.B. in 3D**: the robot's panel right of the 3D picture (a texture blitted into the
+   frontend's framebuffer), the hand on the pointer as in 2D.
+9. **L8 barcodes**: Datach and Barcode Battler; the built-in card lists and the player's own
+   lists, the card picked in the options, swiped by a button.
+10. **L9 systems**: BIOS, floppies and tapes in `<system>/Zaxnes/systems/<id>`, a floppy or a
+   tape opened as the content, RetroArch's disk control to change media, archives with their
+   media.
+- Sights by player (owner, 2026-12-19): red for player one, blue for player two, the files
+  `player1.png` / `player2.png` (`zax_ports::sights`, written into `crosshairs` when missing,
+  so the picture changes with the file); no name is the player's colour, `cross` the built-in
+  cross, in the application (Controls, console screen) and the core (option *Player colour*).
+  A lone Zapper is player one's.
+- L7 done: R.O.B.'s panel right of the 3D (`Core::rob_panel_3d`, `ffi::draw_rob_panel`: a
+  texture read through a framebuffer and blitted), not with side by side. Checked on Gyromite in
+  RetroArch 1.22.2 glcore with its 3D profile.

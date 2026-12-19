@@ -66,7 +66,8 @@ pub fn ensure(system: Option<&Path>) {
     if sights.is_none() {
         *sights = Some(system.map_or_else(Vec::new, |system| {
             let folder = system.join("Zaxnes").join("crosshairs");
-            let _ = std::fs::create_dir_all(&folder);
+            // The players' default sights, written once so that the player can change them.
+            zax_ports::sights::install_defaults(&folder);
             read_folder(&folder)
         }));
     }
@@ -95,6 +96,19 @@ pub fn picture(name: &str) -> Option<Arc<Rgba>> {
         .iter()
         .find(|sight| sight.name.eq_ignore_ascii_case(name))
         .map(|sight| Arc::clone(&sight.picture))
+}
+
+/// The sight the option value `name` asks for the Zapper of player `player` (0 the first):
+/// no name is the player's default sight (red, blue), the built-in cross none.
+#[must_use]
+pub fn picture_for(name: &str, player: usize) -> Option<Arc<Rgba>> {
+    if name == zax_ports::sights::BUILT_IN_CROSS {
+        None
+    } else if name.is_empty() {
+        picture(zax_ports::sights::default_file(player))
+    } else {
+        picture(name)
+    }
 }
 
 /// The size the sight `picture` is drawn at on a picture `lines` high, in its pixels: at least

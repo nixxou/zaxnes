@@ -2926,6 +2926,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("controls.zapper.zone.gun", "The zone is for a mouse that moves a sight. A gun that reports a point of the screen always aims at the screen."),
     ("controls.zapper.crosshair", "Sight picture"),
     ("controls.zapper.crosshair.default", "Built-in cross"),
+    ("controls.zapper.crosshair.player", "Player's colour (player1.png, player2.png)"),
     ("controls.zapper.crosshair.title", "Choose a sight"),
     ("controls.zapper.crosshair.help", "The PNG files of {0} (512 pixels at most, transparency kept)."),
     ("controls.zapper.crosshair.none", "No picture in the folder yet: put PNG files there, then look again."),

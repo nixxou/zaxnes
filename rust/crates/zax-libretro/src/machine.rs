@@ -167,7 +167,7 @@ impl Machine {
         self.apply_live(nes);
     }
 
-    /// LIBRETRO-PORTABLE L6: the EverDrive N8 Pro (`emu.everdrive`), once the cartridge is
+    /// LIBRETRO-PORTABLE L6: the `EverDrive` N8 Pro (`emu.everdrive`), once the cartridge is
     /// loaded: its SD card the folder `sd` (the application's `systems/everdrive/sd`), the game
     /// `rom_name` at its root, as the application attaches it (`engine_handle.rs`, without the
     /// archive card). Nothing without a folder, or with the setting off.

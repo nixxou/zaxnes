@@ -623,11 +623,12 @@ impl ImguiFrontend {
         self.pictures.extend(frame.host.crosshairs.take_updates());
         let ports = frame.host.zapper_ports();
         [0, 1].map(|port| {
-            let name = &frame.input.bindings().zapper_of_port(port, ports).crosshair;
+            let slot = crate::input::zapper_config::ZapperSlot::of_port(port, ports);
+            let name = &frame.input.bindings().zapper(slot).crosshair;
             frame
                 .host
                 .crosshairs
-                .find(name)
+                .find_for(name, slot.index())
                 .map(|sight| (sight.id, sight.size))
         })
     }

@@ -19,6 +19,19 @@ pub fn folder(root: &Path) -> PathBuf {
     root.join("crosshairs")
 }
 
+/// What the setting `name` of a sight is called for the player: the player's colour (no
+/// name), the built-in cross, or the file's name.
+#[must_use]
+pub fn label(name: &str) -> String {
+    if name.is_empty() {
+        crate::ui::strings::get("controls.zapper.crosshair.player")
+    } else if name == zax_ports::sights::BUILT_IN_CROSS {
+        crate::ui::strings::get("controls.zapper.crosshair.default")
+    } else {
+        name.to_owned()
+    }
+}
+
 /// One sight of the folder.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Crosshair {
@@ -51,7 +64,8 @@ impl CrosshairStore {
     pub fn scan(&mut self, root: &Path) {
         self.scanned = true;
         let folder = folder(root);
-        let _ = std::fs::create_dir_all(&folder);
+        // The players' default sights, written once so that the player can change them.
+        zax_ports::sights::install_defaults(&folder);
         let mut files: Vec<PathBuf> = std::fs::read_dir(&folder)
             .map(|entries| {
                 entries
@@ -120,6 +134,20 @@ impl CrosshairStore {
             .find(|sight| sight.name.eq_ignore_ascii_case(name))
     }
 
+    /// The sight the setting `name` of the Zapper `slot` (0 the first player's) asks for: no
+    /// name is the player's default sight (red, blue: `zax_ports::sights`), the built-in cross
+    /// none, as is a file that is gone.
+    #[must_use]
+    pub fn find_for(&self, name: &str, slot: usize) -> Option<&Crosshair> {
+        if name == zax_ports::sights::BUILT_IN_CROSS {
+            return None;
+        }
+        if name.is_empty() {
+            return self.find(zax_ports::sights::default_file(slot));
+        }
+        self.find(name)
+    }
+
     /// The changes of the sights' pictures since the last call.
     pub fn take_updates(&mut self) -> Vec<PictureUpdate> {
         std::mem::take(&mut self.updates)
@@ -173,12 +201,16 @@ mod tests {
         let mut store = CrosshairStore::default();
         store.ensure(&root);
         assert!(folder(&root).is_dir());
-        assert_eq!(0, store.all().len());
+        // The players' default sights, red then blue, and nothing else yet.
+        let names: Vec<&str> = store.all().iter().map(|sight| sight.name.as_str()).collect();
+        assert_eq!(vec!["player1.png", "player2.png"], names);
+        assert_eq!(Some("player2.png"), store.find_for("", 1).map(|sight| sight.name.as_str()));
+        assert!(store.find_for(zax_ports::sights::BUILT_IN_CROSS, 0).is_none());
         // Not a picture: left out without a word.
         let _ = std::fs::write(folder(&root).join("broken.png"), b"not a png");
         let _ = std::fs::write(folder(&root).join("notes.txt"), b"text");
         store.scan(&root);
-        assert_eq!(0, store.all().len());
+        assert_eq!(2, store.all().len());
         let _ = std::fs::remove_dir_all(&root);
     }
 }

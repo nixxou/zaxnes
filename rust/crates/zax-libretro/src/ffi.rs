@@ -304,6 +304,9 @@ struct Gl {
     renderer: SceneRenderer,
     context: Rc<glow::Context>,
     target: Option<OwnTarget>,
+    /// LIBRETRO-PORTABLE L7: the texture of R.O.B.'s panel and the framebuffer it is read
+    /// through, made the first time the robot stands beside the 3D.
+    rob_panel: Option<(glow::Texture, glow::Framebuffer)>,
 }
 
 /// The core's own framebuffer: the 3D is drawn there with OpenGL's bottom-left origin, then
@@ -1429,6 +1432,84 @@ fn steer(frontend: &Frontend, core: &mut Core, seconds: f32) {
     }
 }
 
+/// LIBRETRO-PORTABLE L7: R.O.B.'s panel (0RGB pixels, rows from the top) copied into the
+/// frontend's framebuffer on the right of the 3D, which is `left` pixels wide: through a texture
+/// read by a framebuffer of its own, as OpenGL's core profile draws no pixels directly. The
+/// frontend's framebuffer is declared top-left, as the panel's rows are: no flip.
+fn draw_rob_panel(
+    gl: &mut Gl,
+    frontend_framebuffer: Option<glow::NativeFramebuffer>,
+    (pixels, width, height): &(Vec<u32>, u32, u32),
+    left: i32,
+) {
+    use glow::HasContext as _;
+    let (w, h) = (
+        i32::try_from(*width).unwrap_or(0),
+        i32::try_from(*height).unwrap_or(0),
+    );
+    if w == 0 || h == 0 || pixels.len() < (*width as usize) * (*height as usize) {
+        return;
+    }
+    let context = &gl.context;
+    // SAFETY: OpenGL calls on the frontend's current context; the texture and framebuffer are
+    // this core's and are deleted with the context (`context_destroy`). The pixels are read
+    // while `pixels` lives, `width` x `height` of them as checked above.
+    unsafe {
+        if gl.rob_panel.is_none() {
+            let (Ok(texture), Ok(framebuffer)) =
+                (context.create_texture(), context.create_framebuffer())
+            else {
+                return;
+            };
+            gl.rob_panel = Some((texture, framebuffer));
+        }
+        let Some((texture, framebuffer)) = gl.rob_panel else {
+            return;
+        };
+        let bytes: Vec<u8> = pixels.iter().flat_map(|pixel| pixel.to_le_bytes()).collect();
+        let nearest = i32::try_from(glow::NEAREST).unwrap_or(0);
+        context.bind_texture(glow::TEXTURE_2D, Some(texture));
+        context.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MIN_FILTER, nearest);
+        context.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MAG_FILTER, nearest);
+        context.pixel_store_i32(glow::UNPACK_ALIGNMENT, 4);
+        // 0RGB little-endian: the bytes B, G, R, 0.
+        context.tex_image_2d(
+            glow::TEXTURE_2D,
+            0,
+            i32::try_from(glow::RGBA8).unwrap_or(0),
+            w,
+            h,
+            0,
+            glow::BGRA,
+            glow::UNSIGNED_BYTE,
+            glow::PixelUnpackData::Slice(Some(&bytes)),
+        );
+        context.bind_texture(glow::TEXTURE_2D, None);
+        context.bind_framebuffer(glow::READ_FRAMEBUFFER, Some(framebuffer));
+        context.framebuffer_texture_2d(
+            glow::READ_FRAMEBUFFER,
+            glow::COLOR_ATTACHMENT0,
+            glow::TEXTURE_2D,
+            Some(texture),
+            0,
+        );
+        context.bind_framebuffer(glow::DRAW_FRAMEBUFFER, frontend_framebuffer);
+        context.blit_framebuffer(
+            0,
+            0,
+            w,
+            h,
+            left,
+            0,
+            left + w,
+            h,
+            glow::COLOR_BUFFER_BIT,
+            glow::NEAREST,
+        );
+        context.bind_framebuffer(glow::FRAMEBUFFER, frontend_framebuffer);
+    }
+}
+
 /// Draws the 3D into the frontend's framebuffer and hands it over; false when there is no
 /// renderer yet (the frontend has not reset the context).
 fn draw_three_d(frontend: &Frontend, core: &mut Core) -> bool {
@@ -1444,6 +1525,9 @@ fn draw_three_d(frontend: &Frontend, core: &mut Core) -> bool {
     let frontend_framebuffer =
         NonZeroU32::new(u32::try_from(id).unwrap_or(0)).map(glow::NativeFramebuffer);
     let crosshairs = core.three_d_sights();
+    let rob_panel = core
+        .rob_panel_3d()
+        .map(|(pixels, width, height)| (pixels.to_vec(), width, height));
     let Some(three_d) = core.three_d_mut() else {
         return false;
     };
@@ -1509,8 +1593,12 @@ fn draw_three_d(frontend: &Frontend, core: &mut Core) -> bool {
                     .bind_framebuffer(glow::FRAMEBUFFER, frontend_framebuffer);
             }
         }
+        if let Some(panel) = &rob_panel {
+            draw_rob_panel(gl, frontend_framebuffer, panel, w);
+        }
+        // The sights over the 3D alone (not R.O.B.'s panel beside it).
         let full = (
-            i32::try_from(width).unwrap_or(w),
+            w * i32::try_from(eyes.len()).unwrap_or(1),
             i32::try_from(height).unwrap_or(h),
         );
         draw_crosshairs(&gl.context, &crosshairs, full);
@@ -1755,6 +1843,7 @@ extern "C" fn context_reset() {
                     renderer,
                     context: gl,
                     target: None,
+                    rob_panel: None,
                 });
             });
             log(LOG_INFO, "3D renderer ready");
@@ -1769,6 +1858,14 @@ extern "C" fn context_destroy() {
         if let Some(mut gl) = slot.borrow_mut().take() {
             if let Some(target) = gl.target.take() {
                 target.delete(&gl.context);
+            }
+            if let Some((texture, framebuffer)) = gl.rob_panel.take() {
+                use glow::HasContext as _;
+                // SAFETY: objects this core made on the context still current.
+                unsafe {
+                    gl.context.delete_framebuffer(framebuffer);
+                    gl.context.delete_texture(texture);
+                }
             }
         }
     });

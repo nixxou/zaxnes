@@ -332,14 +332,21 @@ fn a_players_sight_is_drawn_where_the_zapper_aims() {
     }
     std::fs::write(folder.join("ring.png"), bytes).unwrap();
     zax_libretro::sights::ensure(Some(&system));
-    assert_eq!(vec!["ring.png".to_owned()], zax_libretro::sights::names());
+    // The players' default sights are written beside it.
+    assert_eq!(
+        vec!["player1.png".to_owned(), "player2.png".to_owned(), "ring.png".to_owned()],
+        zax_libretro::sights::names()
+    );
     let declared = zax_libretro::options::declarations(&[]);
     let sight = declared
         .iter()
         .find(|declaration| declaration.key == "zaxnes_zapper_sight_2")
         .unwrap();
     let values: Vec<&str> = sight.values.iter().map(|(value, _)| value.as_str()).collect();
-    assert_eq!(vec!["Cross", "ring.png"], values);
+    assert_eq!(
+        vec!["Player colour", "Cross", "player1.png", "player2.png", "ring.png"],
+        values
+    );
 
     let options = Options {
         zapper_sight: [String::new(), "ring.png".to_owned()],
@@ -359,6 +366,29 @@ fn a_players_sight_is_drawn_where_the_zapper_aims() {
     assert!(red > 20, "{red} red pixels");
     let middle = pixels[(120 * width + 128) as usize];
     assert_ne!(0x00FF_0000, middle & 0x00FF_FFFF);
+
+    // The default, the player's colour: the lone Zapper is player one's, red.
+    // Against the built-in cross, which draws no red.
+    let reddish = |sight: &str| {
+        let options = Options {
+            zapper_sight: [sight.to_owned(), sight.to_owned()],
+            ..plain()
+        };
+        let mut core = Core::load(&rom_of_crc(DUCK_HUNT), "ports.nes", options).unwrap();
+        for _ in 0..4 {
+            core.aim_zapper(1, Some((0.5, 0.5)));
+            core.run(0);
+        }
+        let (pixels, _, _) = core.picture();
+        pixels
+            .iter()
+            .filter(|pixel| {
+                let [b, g, r, _] = pixel.to_le_bytes();
+                r > 200 && g < 90 && b < 90
+            })
+            .count()
+    };
+    assert!(reddish("") > reddish("cross") + 20);
     let _ = std::fs::remove_dir_all(&system);
 }
 

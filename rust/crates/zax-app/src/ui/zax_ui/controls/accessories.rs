@@ -720,11 +720,7 @@ fn draw_crosshair_choice(ui: &Ui, config: &mut ZapperConfig, frame: &mut UiFrame
         "{}###crosshairs",
         strings::get("controls.zapper.crosshair.title")
     );
-    let shown = if config.crosshair.is_empty() {
-        strings::get("controls.zapper.crosshair.default")
-    } else {
-        config.crosshair.clone()
-    };
+    let shown = crate::ui::crosshairs::label(&config.crosshair);
     let user_data = frame.host.paths().root.clone();
     {
         let _disabled = ui.begin_disabled(!config.sight);
@@ -747,13 +743,16 @@ fn draw_crosshair_choice(ui: &Ui, config: &mut ZapperConfig, frame: &mut UiFrame
                 &[&folder.display().to_string()],
             ));
             ui.spacing();
-            if ui
-                .selectable_config(strings::get("controls.zapper.crosshair.default"))
-                .selected(config.crosshair.is_empty())
-                .build()
-            {
-                config.crosshair.clear();
-                ui.close_current_popup();
+            // The player's colour (the default), then the cross drawn by the program.
+            for value in ["", zax_ports::sights::BUILT_IN_CROSS] {
+                if ui
+                    .selectable_config(crate::ui::crosshairs::label(value))
+                    .selected(config.crosshair == value)
+                    .build()
+                {
+                    value.clone_into(&mut config.crosshair);
+                    ui.close_current_popup();
+                }
             }
             ui.separator();
             let sights = frame.host.crosshairs.all().to_vec();

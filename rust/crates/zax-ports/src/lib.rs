@@ -21,6 +21,7 @@
 pub mod aim;
 pub mod keyboards;
 pub mod keys;
+pub mod sights;
 
 use zax_core_api::ControllerPortType;
 use zax_gamedb::Expansion;
