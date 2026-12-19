@@ -608,6 +608,47 @@ fn two_zappers_each_aim_and_fire_on_their_port() {
     assert_eq!([None, None], harness.host.zapper_sights().0);
 }
 
+/// A sight a stick moves stays still on the screen when the profile moves its offset (Duck Hunt
+/// sways its ducks): it sits where its pixel is drawn on the flat plane and aims from there.
+#[test]
+fn a_stick_sight_stays_still_while_the_profile_moves_its_offset() {
+    let mut harness = launched();
+    harness
+        .host
+        .session_mut()
+        .unwrap()
+        .set_port_type(1, ControllerPortType::Zapper);
+    let snapshot = |harness: &mut LoopHarness| {
+        let mut aims = [None, None];
+        aims[1] = Some(ZapperAim {
+            target: AimTarget::Pixel(ZapperPosition::new(128, 100)),
+            trigger: false,
+            offscreen: false,
+            sight: true,
+        });
+        let snapshot = InputSnapshot {
+            pointer_size: SIZE,
+            zapper_aims: aims,
+            ..InputSnapshot::EMPTY
+        };
+        harness.tick_snapshot(1.0 / 60.0, &snapshot);
+        harness.host.zapper_sights().0[1].unwrap()
+    };
+    let still = snapshot(&mut harness);
+    for offset in [[30.0, 0.0, 40.0], [-30.0, 20.0, 100.0]] {
+        harness
+            .host
+            .session_mut()
+            .unwrap()
+            .set_zapper_offset(zax_engine3d::vectors::Vec3::new(offset[0], offset[1], offset[2]));
+        let sight = snapshot(&mut harness);
+        assert!(
+            (sight[0] - still[0]).abs() < 0.01 && (sight[1] - still[1]).abs() < 0.01,
+            "{still:?} then {sight:?} at {offset:?}"
+        );
+    }
+}
+
 /// The Zapper of port 2 is the main one and port 1's the second; a Zapper alone on port 1 is
 /// the main one.
 #[test]

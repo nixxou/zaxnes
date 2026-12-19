@@ -1989,6 +1989,11 @@ impl GameSession {
         self.input.zapper_offset
     }
 
+    /// Sets the Zapper aim offset, as a profile's script does.
+    pub fn set_zapper_offset(&mut self, offset: Vec3) {
+        self.input.zapper_offset = offset;
+    }
+
     /// The list of tiles to draw for the published frame.
     pub fn build_draw_list(&mut self) -> &FrameDrawList {
         self.engine.build_draw_list()

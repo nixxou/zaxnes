@@ -2161,7 +2161,27 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                 offscreen: false,
                 sight: false,
             });
-            match aim.target {
+            // A sight a stick moves over the picture is held where its pixel is drawn on the
+            // flat plane, and aims from there as the pointer does: a profile that moves its offset
+            // (Duck Hunt sways its ducks) would carry a sight drawn through it along (owner's
+            // Duck Hunt in 3D, 2026-12-19: the sight moved by itself).
+            let target = match aim.target {
+                AimTarget::Pixel(position) if offset != zax_render::numerics::Vector3::ZERO => {
+                    #[allow(clippy::cast_precision_loss)] // 0 to 255
+                    let centre = [position.x as f32 + 0.5, position.y as f32 + 0.5];
+                    crate::input::zapper::pointer_of_pixel(
+                        &view,
+                        size,
+                        centre,
+                        zax_render::numerics::Vector3::ZERO,
+                        scene_scale,
+                        bend,
+                    )
+                    .map_or(aim.target, AimTarget::Pointer)
+                }
+                target => target,
+            };
+            match target {
                 AimTarget::Pointer(pointer) => {
                     self.zappers[port].update(
                         true,
