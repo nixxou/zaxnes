@@ -1240,6 +1240,15 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         })
     }
 
+    /// Brings the core home before the frame's input writes the accessories into it, as the
+    /// tick would (it then finds it home). Between two ticks the session holds a stand-in core
+    /// while the emulation thread runs the frame ([`EmulationHost::separate_core`], a handheld's
+    /// default): the R.O.B., the paddle, the mats, the keypads, the tablet or the mice written
+    /// then went to the stand-in.
+    pub fn bring_core_home(&mut self) {
+        self.take_core_back();
+    }
+
     /// Finishes the frame the emulation thread holds or that was prepared for it, if any.
     pub fn complete_frame_in_flight(&mut self) {
         if let Some(session) = self.session.as_mut() {

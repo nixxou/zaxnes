@@ -1319,6 +1319,9 @@ impl Running {
 
     #[allow(clippy::too_many_lines)] // the frame's input, step after step
     fn sample_input(&mut self, real: f32, width: i32, height: i32) -> InputSnapshot {
+        // The core comes back from the emulation thread before the accessories are written
+        // into it (the tick right after would take it back anyway).
+        self.host.bring_core_home();
         self.follow_key_layout();
         // Lot KEYBOARDS: in a Family BASIC game the keyboard types on the Famicom's (Scroll Lock
         // switches it): it then drives neither the players nor the shortcuts.
