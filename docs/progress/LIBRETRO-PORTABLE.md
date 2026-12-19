@@ -113,3 +113,8 @@ la gestion quand on les package en zip, barcode battler, rob")
   cards, then `<system>/Zaxnes/barcodes/<game>.tsv` or `<CRC>.tsv`), swiped when chosen and
   with pad 1's R3, the Barcode Battler II plugged for Barcode World as the application does. No
   camera reader (the frontend's camera interface is rarely offered).
+- Buttons (owner, 2026-12-19, "pas de perte grave, on part la dessus"): one function a button,
+  the game's accessory first (`ffi::camera_buttons_taken`: L2 for a Zapper on pad 1's stick and
+  the Arkanoid paddle, L/R/X/Y for Exciting Boxing; the camera keeps the right stick). No hotkey:
+  RetroArch keeps the Guide button. A lone Zapper reads player one's light gun (RetroArch gives
+  port 2's gun the second mouse, which a one-mouse player lacks).

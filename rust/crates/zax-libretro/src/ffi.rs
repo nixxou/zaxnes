@@ -1447,17 +1447,12 @@ fn steer(frontend: &Frontend, core: &mut Core, seconds: f32) {
     let axis = |id| f32::from(pressed(frontend, 0, DEVICE_ANALOG, ANALOG_RIGHT, id)) / 32768.0;
     let dead = |value: f32| if value.abs() < 0.2 { 0.0 } else { value };
     let turn = (dead(axis(0)), dead(axis(1)));
-    let button = |id| pressed(frontend, 0, DEVICE_JOYPAD, 0, id) != 0;
+    // One function a button (owner decision, 2026-12-19): the accessory of the game keeps the
+    // buttons of pad 1 it reads, the camera leaves them; the right stick always turns it.
+    let taken = camera_buttons_taken(core);
+    let button = |id| !taken.contains(&id) && pressed(frontend, 0, DEVICE_JOYPAD, 0, id) != 0;
     let zoom = f32::from(i8::from(button(JOYPAD_L)) - i8::from(button(JOYPAD_R)));
-    // L2 is the shot off the screen of a Zapper aimed with pad 1's stick: the camera leaves it.
-    let zapper_l2 = core
-        .zappers()
-        .into_iter()
-        .zip(core.options().zapper_aim)
-        .any(|(plugged, aim)| {
-            plugged && matches!(aim, crate::ports::ZapperAim::Stick { pad: 0, .. })
-        });
-    let recall = button(JOYPAD_L2) && !zapper_l2;
+    let recall = button(JOYPAD_L2);
     if let Some(three_d) = core.three_d_mut() {
         match three_d.buttons(seconds, button(JOYPAD_Y), recall) {
             Some(CameraNews::Kept) => show(c"Camera kept"),
@@ -1472,6 +1467,31 @@ fn steer(frontend: &Frontend, core: &mut Core, seconds: f32) {
             show_text(&text, shown);
         }
     }
+}
+
+/// The buttons of pad 1 the camera of the 3D leaves to the game's accessory: L2 to a Zapper
+/// aimed with pad 1's stick (its shot off the screen) and to the Arkanoid paddle (it turns the
+/// knob), L, R, X and Y to the Exciting Boxing controller.
+fn camera_buttons_taken(core: &Core) -> Vec<c_uint> {
+    let mut taken = Vec::new();
+    let zapper_on_pad_one = core
+        .zappers()
+        .into_iter()
+        .zip(core.options().zapper_aim)
+        .any(|(plugged, aim)| {
+            plugged && matches!(aim, crate::ports::ZapperAim::Stick { pad: 0, .. })
+        });
+    let paddle = matches!(
+        core.accessory(),
+        zax_ports::Accessory::VausNes | zax_ports::Accessory::VausFamicom
+    );
+    if zapper_on_pad_one || paddle {
+        taken.push(JOYPAD_L2);
+    }
+    if core.expansion_accessory() == Some(zax_gamedb::Expansion::ExcitingBoxing) {
+        taken.extend([JOYPAD_L, JOYPAD_R, JOYPAD_X, JOYPAD_Y]);
+    }
+    taken
 }
 
 /// LIBRETRO-PORTABLE L7: R.O.B.'s panel (0RGB pixels, rows from the top) copied into the

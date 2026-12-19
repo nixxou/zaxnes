@@ -124,6 +124,10 @@ only".
 | X (north) | the default view, where the profile puts the camera |
 | L2 | held, keeps the camera's angle and distance; pressed, puts them back |
 
+One function a button: a game's accessory keeps the buttons of pad 1 it reads and the camera
+leaves them, the right stick still turning it. L2 goes to a Zapper aimed with pad 1's stick and
+to the Arkanoid paddle; L, R, X and Y to the Exciting Boxing controller.
+
 In 2D seen head on the right stick pulls the picture, which gives way to the camera past a
 limit, as in the application. The settings a profile's scripts change while playing (the light,
 the field of view, the sky...) reach the picture at the next frame.
