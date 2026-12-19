@@ -53,7 +53,7 @@ Settings of the options window that have no `Setting` row in the console's tree,
 | `ui.show_fps`, `ui.profiler`, `audio.volume`, `video.signal_kind`, `achievements.*` | rows of their own, not `Setting` rows |
 | `emu.smooth_scroll_view` | a debug view |
 | `emu.core` | legacy |
-| `audio.latency_ms` | **left out**: could help a handheld that crackles; candidate for a later row |
+| `audio.latency_ms` | left out on purpose (AUDIO-1, owner request: the console screen is a short curated list) |
 
 ## Libretro core
 
@@ -88,6 +88,17 @@ Done:
 3. Not in the core, and left so for this release: the keyboards (Family BASIC, Subor...), the
    Data Recorder, R.O.B., the Konami Hyper Shot and the other Famicom expansion devices of the
    accessories lot, the Wiimote. They stay the application's.
+
+4. `91e05504`: the core says when a board of MAPPERS-U (written from NintendulatorNRS alone)
+   starts, as the application does (log and frontend message).
+
+## Other points
+
+- FRAME-BLEND: the notice of the palette mix turning on and off (Former Dawn) is shown only
+  with `ZAXNES_DEBUG_BLEND` set (`2dfa1e82`).
+- NintendulatorNRS, the reference of MAPPERS-U, is GPL-2 and was read, not copied, as for the
+  lots before it.
+- No changelog file in the repository: the release notes are written with the release.
 
 ## Versions
 
