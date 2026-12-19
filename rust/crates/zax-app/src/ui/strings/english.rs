@@ -3183,6 +3183,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("controls.handheld.detect", "Detect the axes"),
     ("controls.handheld.detect.help", "A, then push the stick to the right, then down. The value is the stick as it reads now."),
     ("controls.handheld.add_trigger", "{0}: add"),
+    ("controls.handheld.other_accessories", "Other accessories"),
     ("controls.handheld.trigger.help", "Two triggers at most for each action: a control of the pad, a key, a button of a gun."),
     ("controls.handheld.test.help", "The picture framed, the sight, a dot per shot. Menu, or View + Menu on a pad, leaves."),
     ("controls.handheld.column.help", "The pad type, or the connected pad, whose shortcuts are shown and changed."),

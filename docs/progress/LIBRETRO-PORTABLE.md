@@ -79,3 +79,7 @@ Left out on purpose: the Wii Remote and its accessories (desktop hardware), the 
 - L6 done: `emu.mxm_fast`, `emu.rainbow_network`, `emu.everdrive` among the core's console
   settings (`machine::SETTINGS`); the EverDrive's SD card `<system>/Zaxnes/systems/everdrive/sd`
   (no archive card: the frontend loads one file). Test: every option of the lot declared.
+- H1 done: the console screen's Accessories section has the rows the desktop's tabs had and
+  it lacked: the Zapper's sight picture, the Bandai Hyper Shot, the paddle's source, the Konami
+  Hyper Shot plugged, and an *Other accessories* group (pachinko plugged and its lever, Oeka Kids
+  tablet, microphone shake and voice, four players). Test in `handheld_controls_tests.rs`.

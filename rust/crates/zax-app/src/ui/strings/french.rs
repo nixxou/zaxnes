@@ -3176,6 +3176,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("controls.handheld.detect", "Détecter les axes"),
     ("controls.handheld.detect.help", "A, puis pousse le stick vers la droite, puis vers le bas. La valeur est le stick tel qu'il est lu maintenant."),
     ("controls.handheld.add_trigger", "{0} : ajouter"),
+    ("controls.handheld.other_accessories", "Autres accessoires"),
     ("controls.handheld.trigger.help", "Deux déclencheurs au plus par action : une commande du pad, une touche, un bouton de pistolet."),
     ("controls.handheld.test.help", "L'image cadrée, le viseur, un point par tir. Menu, ou View + Menu sur un pad, pour quitter."),
     ("controls.handheld.column.help", "Le type de manette, ou le pad branché, dont les raccourcis sont montrés et changés."),

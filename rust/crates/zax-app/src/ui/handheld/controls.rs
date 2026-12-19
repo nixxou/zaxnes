@@ -236,6 +236,25 @@ pub enum RowId {
     ResetTriggers,
     /// The aim test in full screen.
     AimTest,
+    /// LIBRETRO-PORTABLE H1 (owner request, 2026-12-19: the console mode as complete as the
+    /// desktop): the sight's picture, a PNG of the `crosshairs` folder or the built-in cross.
+    Crosshair,
+    /// The Bandai Hyper Shot in the game that asks for one (the main Zapper).
+    HyperShot,
+    /// What turns the Arkanoid paddle's knob.
+    PaddleSource,
+    /// The Konami Hyper Shot in the games made for it.
+    RunnerPlugged,
+    /// The pachinko controller in its games, and what pulls its lever.
+    PachinkoPlugged,
+    PachinkoLever,
+    /// The Oeka Kids tablet in its games.
+    Tablet,
+    /// The Famicom microphone: a shake of the pad, the machine's microphone.
+    MicShake,
+    MicVoice,
+    /// The adapter for four players.
+    FourPlayers,
     /// The Hotkey button of the pads.
     Hotkey,
     /// The pad whose shortcuts are shown.
@@ -1055,6 +1074,14 @@ impl ControlsScreen {
                 }
             }
             RowId::PassAdapter | RowId::PassEnabled => self.step_passthrough(id, forward, frame),
+            RowId::PaddleSource
+            | RowId::RunnerPlugged
+            | RowId::PachinkoPlugged
+            | RowId::PachinkoLever
+            | RowId::Tablet
+            | RowId::MicShake
+            | RowId::MicVoice
+            | RowId::FourPlayers => Self::step_accessory(id, forward, frame),
             _ => self.step_zapper(id, forward, frame),
         }
     }
@@ -1159,12 +1186,95 @@ impl ControlsScreen {
             }
             RowId::Sight => config.sight = !config.sight,
             RowId::IrSmoothing => config.ir_smoothing = !config.ir_smoothing,
+            RowId::HyperShot => config.hyper_shot = !config.hyper_shot,
+            RowId::Crosshair => {
+                // The built-in cross, then the folder's pictures by name.
+                let root = frame.host.paths().root.clone();
+                frame.host.crosshairs.ensure(&root);
+                let names: Vec<String> = std::iter::once(String::new())
+                    .chain(frame.host.crosshairs.all().iter().map(|sight| sight.name.clone()))
+                    .collect();
+                let index = names
+                    .iter()
+                    .position(|name| name.eq_ignore_ascii_case(&config.crosshair))
+                    .unwrap_or(0);
+                config
+                    .crosshair
+                    .clone_from(&names[stepped(index, names.len(), forward)]);
+            }
             _ => {}
         }
         if config != before {
             frame
                 .input
                 .edit(|bindings, _, _| bindings.set_zapper(slot, config));
+        }
+    }
+
+    /// LIBRETRO-PORTABLE H1: steps the rows of the accessories that are no Zapper slot, as the
+    /// desktop's tabs change them.
+    fn step_accessory(id: &RowId, forward: bool, frame: &mut UiFrame<'_>) {
+        use crate::input::pachinko::LeverSource;
+        use crate::input::paddle::KnobSource;
+        let bindings = frame.input.bindings();
+        match id {
+            RowId::PaddleSource => {
+                let mut paddle = bindings.paddle().clone();
+                let index = KnobSource::ALL
+                    .iter()
+                    .position(|source| *source == paddle.source)
+                    .unwrap_or(0);
+                paddle.source = KnobSource::ALL[stepped(index, KnobSource::ALL.len(), forward)];
+                frame.input.edit(|bindings, _, _| bindings.set_paddle(paddle));
+            }
+            RowId::RunnerPlugged => {
+                let plugged = !bindings.konami_hyper_shot();
+                frame
+                    .input
+                    .edit(|bindings, _, _| bindings.set_konami_hyper_shot(plugged));
+            }
+            RowId::PachinkoPlugged | RowId::PachinkoLever => {
+                let mut pachinko = bindings.pachinko();
+                if *id == RowId::PachinkoPlugged {
+                    pachinko.off = !pachinko.off;
+                } else {
+                    let index = LeverSource::ALL
+                        .iter()
+                        .position(|source| *source == pachinko.lever)
+                        .unwrap_or(0);
+                    pachinko.lever =
+                        LeverSource::ALL[stepped(index, LeverSource::ALL.len(), forward)];
+                }
+                frame.input.edit(|bindings, _, _| bindings.set_pachinko(pachinko));
+            }
+            RowId::Tablet => {
+                let plugged = !bindings.tablet();
+                frame.input.edit(|bindings, _, _| bindings.set_tablet(plugged));
+            }
+            RowId::MicShake | RowId::MicVoice => {
+                let mut microphone = *bindings.microphone();
+                if *id == RowId::MicShake {
+                    microphone.shake = !microphone.shake;
+                } else {
+                    microphone.voice = !microphone.voice;
+                }
+                frame
+                    .input
+                    .edit(|bindings, _, _| bindings.set_microphone(microphone));
+            }
+            RowId::FourPlayers => {
+                use crate::emulation::game_ports::FourPlayers;
+                let wish = bindings.four_players();
+                let index = FourPlayers::ALL
+                    .iter()
+                    .position(|choice| *choice == wish)
+                    .unwrap_or(0);
+                let wish = FourPlayers::ALL[stepped(index, FourPlayers::ALL.len(), forward)];
+                frame
+                    .input
+                    .edit(|bindings, _, _| bindings.set_four_players(wish));
+            }
+            _ => {}
         }
     }
 
@@ -1613,6 +1723,45 @@ impl ControlsScreen {
                 Row::new(RowId::Sight, text("controls.zapper.sight")).choice(on_off(config.sight)),
             ));
         }
+        // LIBRETRO-PORTABLE H1: what the desktop's tab of each slot adds.
+        if matches!(slot, ZapperSlot::Main | ZapperSlot::Second) {
+            entries.push(Entry::Row(
+                Row::new(RowId::Crosshair, text("controls.zapper.crosshair"))
+                    .choice(if config.crosshair.is_empty() {
+                        text("controls.zapper.crosshair.default")
+                    } else {
+                        config.crosshair.clone()
+                    })
+                    .note(text_with(
+                        "controls.zapper.crosshair.help",
+                        &[&crate::ui::crosshairs::folder(&frame.host.paths().root)
+                            .display()
+                            .to_string()],
+                    )),
+            ));
+        }
+        if slot == ZapperSlot::Main {
+            entries.push(Entry::Row(
+                Row::new(RowId::HyperShot, text("controls.zapper.hyper_shot"))
+                    .choice(on_off(config.hyper_shot))
+                    .note(text("controls.zapper.hyper_shot.help")),
+            ));
+        }
+        if slot == ZapperSlot::Paddle {
+            let source = bindings.paddle().source;
+            entries.push(Entry::Row(
+                Row::new(RowId::PaddleSource, text("controls.paddle.source"))
+                    .choice(text(&format!("controls.paddle.source.{}", source.key())))
+                    .note(text(&format!("controls.paddle.source.{}.help", source.key()))),
+            ));
+        }
+        if slot == ZapperSlot::KonamiHyperShot {
+            entries.push(Entry::Row(
+                Row::new(RowId::RunnerPlugged, text("controls.runner.plugged"))
+                    .choice(on_off(bindings.konami_hyper_shot()))
+                    .note(text("controls.runner.intro")),
+            ));
+        }
         entries.push(Entry::Group(text("controls.zapper.triggers")));
         let context = TagContext {
             pads: frame.input.pads(),
@@ -1655,10 +1804,46 @@ impl ControlsScreen {
                 .note(text("controls.handheld.test.help")),
         ));
         entries.push(Entry::Row(
-            Row::info(text("controls.zapper.feedback"), String::new())
-                .enabled(false)
-                .note(text("controls.accessories.later")),
+            Row::info(text("controls.zapper.feedback"), String::new()).enabled(false),
         ));
+        // LIBRETRO-PORTABLE H1: the accessories that are no slot of their own, as the desktop's
+        // tabs set them.
+        entries.push(Entry::Group(text("controls.handheld.other_accessories")));
+        let pachinko = bindings.pachinko();
+        let microphone = *bindings.microphone();
+        let four = bindings.four_players();
+        entries.extend(
+            [
+                Row::new(
+                    RowId::PachinkoPlugged,
+                    format!("{} \u{b7} {}", text("controls.pachinko"), text("controls.pachinko.plugged")),
+                )
+                .choice(on_off(!pachinko.off))
+                .note(text("controls.pachinko.intro")),
+                Row::new(
+                    RowId::PachinkoLever,
+                    format!("{} \u{b7} {}", text("controls.pachinko"), text("controls.pachinko.lever")),
+                )
+                .choice(text(&format!("controls.pachinko.lever.{}", pachinko.lever.key())))
+                .enabled(!pachinko.off),
+                Row::new(
+                    RowId::Tablet,
+                    format!("{} \u{b7} {}", text("controls.tablet"), text("controls.tablet.plugged")),
+                )
+                .choice(on_off(bindings.tablet()))
+                .note(text("controls.tablet.intro")),
+                Row::new(RowId::MicShake, text("controls.microphone.shake"))
+                    .choice(on_off(microphone.shake))
+                    .note(text("controls.microphone.intro")),
+                Row::new(RowId::MicVoice, text("controls.microphone.voice"))
+                    .choice(on_off(microphone.voice)),
+                Row::new(RowId::FourPlayers, text("controls.four_players"))
+                    .choice(text(&format!("controls.four_players.{}", four.key())))
+                    .note(text("controls.four_players.help")),
+            ]
+            .into_iter()
+            .map(Entry::Row),
+        );
         entries
     }
 

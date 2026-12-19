@@ -681,3 +681,42 @@ fn every_list_of_the_screen_draws_at_the_sizes_of_the_devices_in_both_languages(
         }
     }
 }
+
+#[test]
+fn the_other_accessories_are_set_from_the_console_screen_as_from_the_window() {
+    let (mut harness, mut handheld) = start();
+    let pad = FakeGamepad::new("Pad");
+    plug(&mut harness, &pad);
+    open(&mut harness, &mut handheld, ControlsSection::Accessories);
+    let ids: Vec<RowId> = rows(&mut harness, &mut handheld)
+        .iter()
+        .map(|row| row.id.clone())
+        .collect();
+    for id in [
+        RowId::Crosshair,
+        RowId::HyperShot,
+        RowId::PachinkoPlugged,
+        RowId::PachinkoLever,
+        RowId::Tablet,
+        RowId::MicShake,
+        RowId::MicVoice,
+        RowId::FourPlayers,
+    ] {
+        assert!(ids.contains(&id), "{id:?}");
+    }
+
+    let tablet = harness.input.bindings().tablet();
+    select(&mut harness, &mut handheld, &RowId::Tablet);
+    tap(&mut harness, &mut handheld, PadButton::A);
+    assert_eq!(!tablet, harness.input.bindings().tablet());
+
+    let wish = harness.input.bindings().four_players();
+    select(&mut harness, &mut handheld, &RowId::FourPlayers);
+    tap(&mut harness, &mut handheld, PadButton::Right);
+    assert_ne!(wish, harness.input.bindings().four_players());
+
+    let shake = harness.input.bindings().microphone().shake;
+    select(&mut harness, &mut handheld, &RowId::MicShake);
+    tap(&mut harness, &mut handheld, PadButton::A);
+    assert_eq!(!shake, harness.input.bindings().microphone().shake);
+}
