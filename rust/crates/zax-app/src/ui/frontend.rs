@@ -646,15 +646,15 @@ impl ImguiFrontend {
         // A menu entry clicked last frame.
         self.follow_console_request(frame.host);
         self.follow_roms_folder(frame.host);
-        let shown = self.console_shown();
-        let device = self.device;
-        let desktop_modal = self.ui.state.is_modal();
+        // The console interface over the game hides the sights; a handheld's game shows them.
+        let (shown, covered) = (self.console_shown(), self.console_shown() && self.is_modal());
+        let (device, desktop_modal) = (self.device, self.ui.state.is_modal());
         let (bezel, rob_panel) = (self.bezel_shown(), self.rob_panel());
         let sights = self.before_frame(frame);
         let ui = self.context.new_frame();
         // Under the windows: the bezel, then the Zappers' sights (lot CONTROLLER), then the
         // robot on the right of the game (lot ROB).
-        draw_under_windows(ui, bezel, frame.host, shown, sights);
+        draw_under_windows(ui, bezel, frame.host, covered, sights);
         draw_robot(ui, frame, rob_panel, &mut self.rob_view, &mut self.pictures);
         let mut open_console = false;
         let mut leave_console = false;
@@ -1079,8 +1079,8 @@ fn draw_under_windows(
 }
 
 /// Lot CONTROLLER: the sight of each Zapper that has one, where it aims: a white cross with a
-/// dark edge, its centre left clear, under the interface's windows; none under the console
-/// interface (`console`). A Zapper that has a picture of its own (`pictures`, by port: the
+/// dark edge, its centre left clear, under the interface's windows; none while the console
+/// interface covers the game (`console`), as a handheld's menus do. A Zapper that has a picture of its own (`pictures`, by port: the
 /// texture and its size) is drawn with it, centred on the aim.
 fn draw_zapper_sights(
     ui: &imgui::Ui,
