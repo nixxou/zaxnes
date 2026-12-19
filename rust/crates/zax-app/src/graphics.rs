@@ -427,6 +427,8 @@ impl Graphics {
     /// Lot POTATO-GL: turns the GL renderer's Mega Bezel POTATO on or off (`video.potato`);
     /// nothing on the wgpu renderer, whose slang presets are the real ones. Returns the problem
     /// the first time the chain cannot be made (it is then not tried again this run).
+    // Only the GL variant without the wgpu feature (the web build).
+    #[allow(irrefutable_let_patterns)]
     pub fn set_potato(&self, on: bool) -> Option<String> {
         let Self::Gl { gl, potato, .. } = self else {
             return None;
@@ -466,6 +468,8 @@ impl Graphics {
 
     /// Lot POTATO-GL: whether the next pictures go through the POTATO (the view's plan: 2D
     /// head-on, no stereo); the chain is kept either way.
+    // Only the GL variant without the wgpu feature (the web build).
+    #[allow(irrefutable_let_patterns)]
     pub fn set_potato_active(&self, active: bool) {
         if let Self::Gl { potato, .. } = self {
             potato.borrow_mut().active = active;
@@ -477,6 +481,8 @@ impl Graphics {
     /// A picture wider than the window's `viewport_aspect` (width over height), as a widescreen
     /// game draws it on purpose, is cut on both sides to the window's shape, as the plain
     /// picture is: the tube keeps its edges in sight (owner, 2026-12-19).
+    // Only the GL variant without the wgpu feature (the web build).
+    #[allow(irrefutable_let_patterns)]
     pub fn set_potato_aspect(&self, aspect: f32, viewport_aspect: f32) {
         if let Self::Gl { potato, .. } = self {
             if let Some(chain) = potato.borrow_mut().chain.as_mut() {

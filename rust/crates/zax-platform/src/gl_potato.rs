@@ -281,7 +281,7 @@ pub struct PotatoChain {
     fed_back: Vec<bool>,
     luts: Vec<(glow::Texture, bool, u32)>,
     vertex_array: glow::VertexArray,
-    _vertex_buffer: glow::Buffer,
+    vertex_buffer: glow::Buffer,
     parameters: HashMap<String, f32>,
     embedded: bool,
 }
@@ -293,6 +293,7 @@ impl PotatoChain {
     ///
     /// A pass that does not compile or link, a framebuffer format the context lacks, or a broken
     /// bake.
+    #[allow(clippy::too_many_lines)] // One pass after another, read from the bake.
     pub fn new(gl: Rc<glow::Context>) -> Result<Self, String> {
         let chain: ChainFile =
             serde_json::from_str(CHAIN).map_err(|error| format!("potato chain.json: {error}"))?;
@@ -432,7 +433,7 @@ impl PotatoChain {
             fed_back,
             luts,
             vertex_array,
-            _vertex_buffer: vertex_buffer,
+            vertex_buffer,
             parameters,
             embedded,
         })
@@ -495,6 +496,7 @@ impl PotatoChain {
         }
 
         // The framebuffers: one per pass but the last, and the last's own when it is read back.
+        #[allow(clippy::needless_range_loop)] // The outputs, the feedback and the passes alike.
         for index in 0..self.passes.len() {
             let wants = index != last || self.fed_back[index];
             let mipmaps = self.passes.get(index + 1).is_some_and(|next| next.mipmap_input);
@@ -570,6 +572,21 @@ impl PotatoChain {
                             ),
                             Input::Lut(n) => self.luts.get(n).map_or((None, false, glow::CLAMP_TO_EDGE), |(t, l, w)| (Some(*t), *l, *w)),
                         };
+                        // GLES 3.0 and WebGL2 filter a 32-bit float texture linearly only with
+                        // OES_texture_float_linear: without it the texture reads black. The one
+                        // pass that writes such a texture (the cache of the screen's placement)
+                        // is read at texel centres, so the nearest texel gives the same values.
+                        let float32 = match input {
+                            Input::Output(n) | Input::Feedback(n) => {
+                                self.passes.get(n).is_some_and(|p| p.internal_format == glow::RGBA32F)
+                            }
+                            Input::Source => index
+                                .checked_sub(1)
+                                .and_then(|before| self.passes.get(before))
+                                .is_some_and(|p| p.internal_format == glow::RGBA32F),
+                            _ => false,
+                        };
+                        let linear = linear && !(self.embedded && float32);
                         gl.active_texture(glow::TEXTURE0 + unit);
                         gl.bind_texture(glow::TEXTURE_2D, texture);
                         if texture.is_some() {
@@ -687,7 +704,7 @@ impl Drop for PotatoChain {
                 gl.delete_texture(*texture);
             }
             gl.delete_vertex_array(self.vertex_array);
-            gl.delete_buffer(self._vertex_buffer);
+            gl.delete_buffer(self.vertex_buffer);
         }
     }
 }
