@@ -524,9 +524,27 @@ pub fn shader_draws_2d(host: &AppHost) -> bool {
         && !matches!(host.shader_report.state, ShaderState::NoWgpu)
 }
 
+/// Whether the renderer has no slang shaders (the OpenGL one: the web build, Android, the GL
+/// backend), the one the CRT television look is made for.
+pub fn renderer_is_gl(host: &AppHost) -> bool {
+    use crate::ui::shader_panel::ShaderState;
+    matches!(host.shader_report.state, ShaderState::NoWgpu)
+}
+
+/// Lot POTATO-GL: whether the CRT television look draws the 2D picture (`video.potato` on the
+/// OpenGL renderer), which replaces the scaling and the built-in scanlines.
+pub fn potato_draws_2d(host: &AppHost) -> bool {
+    renderer_is_gl(host) && host.settings().get(SettingId::VideoPotato).as_bool()
+}
+
 /// A greyed heading of a submenu.
 fn heading(ui: &Ui, text: &str) {
     ui.text_disabled(text);
+}
+
+/// Owner, 2026-12-19: the burgundy line under an entry this renderer or mode cannot use.
+fn note(ui: &Ui, text: &str) {
+    ui.text_colored([0.78, 0.25, 0.32, 1.0], text);
 }
 
 /// A switch of the setting `id`, greyed unless `enabled`.
@@ -572,6 +590,7 @@ fn draw_picture_2d(ui: &Ui, host: &mut AppHost) -> Option<Chosen> {
         host.update_settings(|model| crate::ui::handheld::options::set_2d_rendering(model, false));
     }
     let available = shaders_available(host);
+    let gl = renderer_is_gl(host);
     if ui
         .menu_item_config(strings::get("menu.video.render_shader"))
         .selected(shader)
@@ -588,41 +607,47 @@ fn draw_picture_2d(ui: &Ui, host: &mut AppHost) -> Option<Chosen> {
             });
         }
     }
+    if gl {
+        note(ui, &strings::get("menu.video.shader_not_on_gl"));
+    }
+    // Owner, 2026-12-19: only the chosen rendering's own entries are shown.
     let shader = shader_draws_2d(host);
     ui.separator();
-    let builtin = strings::get("menu.video.render_builtin");
     if shader {
-        heading(
-            ui,
-            &format!(
-                "{builtin} {}",
-                strings::get("menu.video.replaced_by_shader")
-            ),
-        );
+        heading(ui, &strings::get("menu.video.render_shader"));
+        if ui.menu_item(strings::get("menu.video.choose_shader")) {
+            chosen = Some(Chosen::Ui(UiCommand::ShowShaders));
+        }
+        for command in [Command::NextShader, Command::PreviousShader] {
+            let item = MenuItem::of(command, None, CommandArgs::default());
+            if ui
+                .menu_item_config(&item.label)
+                .shortcut(&item.shortcut)
+                .build()
+            {
+                chosen = Some(Chosen::Host(command, CommandArgs::default()));
+            }
+        }
     } else {
-        heading(ui, &builtin);
-    }
-    choice_submenu_enabled(ui, host, SettingId::VideoScaling, !shader);
-    toggle(ui, host, SettingId::VideoScanlines, !shader);
-    toggle(ui, host, SettingId::VideoFrameBlend, true);
-    toggle(ui, host, SettingId::VideoCrtBeam, true);
-    ui.separator();
-    heading(ui, &strings::get("menu.video.render_shader"));
-    if ui.menu_item(strings::get("menu.video.choose_shader")) {
-        chosen = Some(Chosen::Ui(UiCommand::ShowShaders));
-    }
-    for command in [Command::NextShader, Command::PreviousShader] {
-        let item = MenuItem::of(command, None, CommandArgs::default());
-        if ui
-            .menu_item_config(&item.label)
-            .shortcut(&item.shortcut)
-            .build()
-        {
-            chosen = Some(Chosen::Host(command, CommandArgs::default()));
+        heading(ui, &strings::get("menu.video.render_builtin"));
+        let potato = potato_draws_2d(host);
+        choice_submenu_enabled(ui, host, SettingId::VideoScaling, !potato);
+        toggle(ui, host, SettingId::VideoScanlines, !potato);
+        if potato {
+            note(ui, &strings::get("menu.video.replaced_by_potato"));
+        }
+        toggle(ui, host, SettingId::VideoPotato, gl);
+        if !gl {
+            note(ui, &strings::get("menu.video.potato_gl_only"));
         }
     }
     ui.separator();
     heading(ui, &strings::get("menu.video.for_both"));
+    toggle(ui, host, SettingId::VideoFrameBlend, true);
+    toggle(ui, host, SettingId::VideoCrtBeam, !gl);
+    if gl {
+        note(ui, &strings::get("menu.video.beam_not_on_gl"));
+    }
     choice_submenu(ui, host, SettingId::VideoPixelAspect);
     draw_region_overscan(ui, host);
     toggle(ui, host, SettingId::VideoHdPack2d, true);

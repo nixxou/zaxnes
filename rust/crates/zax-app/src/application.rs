@@ -1743,11 +1743,37 @@ impl Running {
             }
             _ => (scene_width, scene_height),
         };
+        // Lot POTATO-GL: the GL renderer's Mega Bezel POTATO, in 2D head-on: like a slang preset,
+        // it reads the game picture at the console's own pixels and places it in the window.
+        let potato_wanted = self.host.settings().get(SettingId::VideoPotato).as_bool();
+        if let Some(problem) = self.graphics.set_potato(potato_wanted) {
+            log(&format!("Potato look unavailable: {problem}"));
+        }
+        let potato = self.graphics.potato_on()
+            && self.host.scene().two_dimensional_mode
+            && self.host.scene().picture_head_on
+            && self.stereo_layout() == StereoLayout::Off;
+        self.graphics.set_potato_active(potato);
+        if potato {
+            // The preset's explicit ratio (`HSM_ASPECT_RATIO_MODE` 1) is the picture's own: the
+            // console's pixels as `video.pixel_aspect` shapes them, a widescreen game wider.
+            let scene = self.host.scene();
+            let (picture_width, picture_height) = scene.picture_size();
+            let aspect = picture_width * scene.pixel_aspect.max(0.1) / picture_height.max(1.0);
+            #[allow(clippy::cast_precision_loss)]
+            let viewport_aspect = width.max(1) as f32 / view_height.max(1) as f32;
+            self.graphics.set_potato_aspect(aspect.clamp(0.5, 8.0), viewport_aspect);
+        }
+        let (scene_width, scene_height) = if potato {
+            render_scaling::picture_lines(self.host.scene().picture_size(), 240, view_height)
+        } else {
+            (scene_width, scene_height)
+        };
         let view = self
             .host
             .view_mut()
             .ok_or("the host has no view of the game")?;
-        if automatic {
+        if automatic && !potato {
             // The scale changes every few frames: the buffers keep the room of the whole view,
             // and the scene is drawn into part of them.
             view.resize_within(scene_width, scene_height, (width.max(1), view_height))?;
@@ -3109,7 +3135,14 @@ fn open_graphics(
     // The linked programs are kept in the user folder, where the next start finds them.
     let mut renderer = open_renderer(&gl, asset_root, paths)?;
     renderer.set_group_opaque_draws(group);
-    Ok((Graphics::Gl { gl, renderer }, SceneView::Gl(view)))
+    Ok((
+        Graphics::Gl {
+            gl,
+            renderer,
+            potato: std::cell::RefCell::default(),
+        },
+        SceneView::Gl(view),
+    ))
 }
 
 /// Opens the file copy of the log (Rust-only): in the user folder's `logs`, else next to the
@@ -4538,8 +4571,10 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
     );
     // `video.scanlines` (owner request, 2026-11-28).
     // Owner, 2026-11-28: a slang preset drawing the 2D picture replaces them.
+    // Lot POTATO-GL: so does the CRT television look, which has its own.
     let host_scanlines = host.settings().get(SettingId::VideoScanlines).as_bool()
-        && !crate::ui::zax_ui::shader_draws_2d(host);
+        && !crate::ui::zax_ui::shader_draws_2d(host)
+        && !(two_dimensional && crate::ui::zax_ui::potato_draws_2d(host));
     // Lot FRAME-BLEND: `video.frame_blend`, the frames mixed, and `emu.mxm_flicker_fix`, an MXM
     // board's two halves mixed by palette entry (or its frames mixed), which the core tags in 2D (the run-ahead's
     // displayed frame included: its picture and its entries are read before the real frame is

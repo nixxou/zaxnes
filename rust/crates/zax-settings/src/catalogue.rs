@@ -298,6 +298,7 @@ setting_ids! {
     // CRT (Off, Auto, Always), and the Blur Busters CRT beam simulator on fast displays.
     VideoFrameBlend => "video.frame_blend",
     VideoCrtBeam => "video.crt_beam",
+    VideoPotato => "video.potato",
     VideoSignalKind => "video.signal_kind",
     VideoTvModel => "video.tv_model",
     VideoDecoderSharpness => "video.decoder_sharpness",

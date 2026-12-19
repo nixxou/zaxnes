@@ -3054,6 +3054,21 @@ fn video_frame_blend(out: &mut Vec<SettingDescriptor>) {
         .with_domain(Domain::switch())
         .with_label("CRT beam simulator"),
     );
+    // Lot POTATO-GL (owner, 2026-12-19): the Mega Bezel's POTATO look (Guest's CRT, Dogway's
+    // grade) on the OpenGL renderer, which has no slang shaders (the web build, Android, the GL
+    // backend); no television frame, a very light curvature. 2D head-on only. Off by default.
+    out.push(
+        SettingDescriptor::new(
+            SettingId::VideoPotato,
+            SettingKind::Bool,
+            SettingValue::Bool(false),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Video,
+        )
+        .with_domain(Domain::switch())
+        .with_label("CRT television look (OpenGL)"),
+    );
 }
 
 /// The overscan values: 0 to 32 pixels, and with `global` the value that follows the

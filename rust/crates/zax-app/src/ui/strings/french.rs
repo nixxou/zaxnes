@@ -619,6 +619,10 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("menu.video.replaced_by_shader", "(remplacé par le shader)"),
     ("menu.video.shader_needs_wgpu", "(les shaders demandent Vulkan ou DirectX 12)"),
     ("menu.video.choose_shader", "Choisir un shader..."),
+    ("menu.video.shader_not_on_gl", "Non disponible en OpenGL : demande Vulkan ou DirectX 12"),
+    ("menu.video.potato_gl_only", "OpenGL seulement : en Vulkan, prendre le shader Mega Bezel"),
+    ("menu.video.replaced_by_potato", "Remplacés par le rendu téléviseur CRT"),
+    ("menu.video.beam_not_on_gl", "Non disponible en OpenGL : demande Vulkan ou DirectX 12"),
     ("menu.video.for_both", "Pour les deux"),
     (
         "menu.video.bezel_with_shader",
@@ -649,6 +653,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("setting.video.scanlines", "Scanlines"),
     ("setting.video.frame_blend", "Fusion d'images (tous les jeux)"),
     ("setting.video.crt_beam", "Simulateur de faisceau CRT"),
+    ("setting.video.potato", "Rendu téléviseur CRT (OpenGL)"),
     ("setting.video.hd_pack_3d", "Pack HD en 3D"),
     ("setting.emu.builtin_patches", "Patchs de ROM intégrés (au prochain chargement)"),
     ("setting.emu.tv_mode", "Région vidéo"),
@@ -1129,6 +1134,15 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
          L'image tremble pendant les défilements. Pour les seuls jeux des cartes qui le font, \
          choisissez plutôt l'anti-scintillement MXM dans l'onglet Émulation. Image 2D \
          seulement ; un jeu Famicom 3D System n'est jamais mélangé. Par défaut : désactivée.",
+    ),
+    (
+        "detail.video.potato",
+        "Un rendu de téléviseur CRT pour le moteur OpenGL (la version web, Android et le moteur \
+         OpenGL), tiré du préréglage POTATO du Mega Bezel (HyperspaceMadness, le shader CRT de \
+         Guest et l'étalonnage de Dogway) : masque de phosphore, lignes de balayage, halo, \
+         couleurs d'un vrai téléviseur et une courbure très légère, sans le cadre du téléviseur. \
+         En 2D de face seulement, et le réglage de shader n'est pas utilisé quand il est actif. \
+         Par défaut : désactivé.",
     ),
     (
         "detail.video.crt_beam",

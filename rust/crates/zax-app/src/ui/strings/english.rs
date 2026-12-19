@@ -899,6 +899,10 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("menu.video.replaced_by_shader", "(replaced by the shader)"),
     ("menu.video.shader_needs_wgpu", "(shaders need Vulkan or DirectX 12)"),
     ("menu.video.choose_shader", "Choose a shader..."),
+    ("menu.video.shader_not_on_gl", "Not available with OpenGL: needs Vulkan or DirectX 12"),
+    ("menu.video.potato_gl_only", "OpenGL only: with Vulkan, use the Mega Bezel shader"),
+    ("menu.video.replaced_by_potato", "Replaced by the CRT television look"),
+    ("menu.video.beam_not_on_gl", "Not available with OpenGL: needs Vulkan or DirectX 12"),
     ("menu.video.for_both", "Both"),
     (
         "menu.video.bezel_with_shader",
@@ -929,6 +933,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("setting.video.scanlines", "Scanlines"),
     ("setting.video.frame_blend", "Frame blend (every game)"),
     ("setting.video.crt_beam", "CRT beam simulator"),
+    ("setting.video.potato", "CRT television look (OpenGL)"),
     ("setting.emu.builtin_patches", "Built-in ROM patches (at the next ROM load)"),
     ("setting.audio.volume", "Master volume"),
     ("setting.audio.bg_music", "Menu music"),
@@ -1179,6 +1184,14 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
          The picture shakes while it scrolls. For the games of the boards that do it alone, \
          choose the MXM flicker fix in the Emulation tab instead. 2D picture only; a Famicom 3D \
          System game is never mixed. Default: off.",
+    ),
+    (
+        "detail.video.potato",
+        "A CRT television look for the OpenGL renderer (the web build, Android and the OpenGL \
+         backend), from the Mega Bezel's POTATO preset (HyperspaceMadness, Guest's CRT shader and \
+         Dogway's colour grade): phosphor mask, scanlines, glow, colour of a real set and a very \
+         light curvature, without the television frame. 2D head-on only, and the shader setting \
+         is not used while it is on. Default: off.",
     ),
     (
         "detail.video.crt_beam",

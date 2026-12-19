@@ -154,6 +154,7 @@ video.scaling_fill_height
 video.scanlines
 video.frame_blend
 video.crt_beam
+video.potato
 video.overscan_mode
 video.overscan_ntsc_bottom
 video.overscan_ntsc_left

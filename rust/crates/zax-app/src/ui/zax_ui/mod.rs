@@ -15,7 +15,7 @@ pub(crate) mod controls;
 mod dialogs;
 mod hacks;
 mod menu;
-pub use menu::shader_draws_2d;
+pub use menu::{potato_draws_2d, shader_draws_2d};
 mod movie_bar;
 mod options;
 mod options_new;

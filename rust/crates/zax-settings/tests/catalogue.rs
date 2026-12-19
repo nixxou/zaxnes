@@ -255,6 +255,7 @@ fn the_enumeration_covers_the_tables_and_names_its_additions() {
             "video.overscan_pal_top",
             "video.overscan_right",
             "video.overscan_top",
+            "video.potato",
             "video.pixel_aspect",
             "video.remove_sprite_limit",
             "video.rf_ghost",

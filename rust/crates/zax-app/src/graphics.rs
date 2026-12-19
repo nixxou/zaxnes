@@ -323,12 +323,41 @@ fn size(value: i32) -> u32 {
     u32::try_from(value).unwrap_or(1).max(1)
 }
 
+/// Lot POTATO-GL: the GL renderer's Mega Bezel POTATO look and what became of it.
+#[derive(Default)]
+pub struct PotatoState {
+    chain: Option<zax_platform::gl_potato::PotatoChain>,
+    /// Why the chain could not be made or failed: it is not tried again this run.
+    failed: Option<String>,
+    frame: u64,
+    /// Whether this frame's picture is one the POTATO draws (2D head-on, no stereo), as the
+    /// view's plan decided: the 3D picture is never put through it.
+    active: bool,
+}
+
+/// The parameters of the POTATO for Zaxnes (owner, 2026-12-19): no television frame and a very
+/// light curvature. The preset's own values hold for every other.
+/// The POTATO has no bezel, only its background layer (here a transparent picture), so "no frame"
+/// is the picture over nearly the whole height (its 83 % left room for the background; owner,
+/// 2026-12-19: the tube's edges stay in sight) with light corners; the curvature is the 2D one,
+/// at 30 % of its default on both axes.
+const POTATO_HEIGHT_PERCENT: f32 = 97.0;
+const POTATO_PARAMETERS: [(&str, f32); 5] = [
+    ("HSM_NON_INTEGER_SCALE", POTATO_HEIGHT_PERCENT),
+    ("HSM_CURVATURE_2D_SCALE_LONG_AXIS", 30.0),
+    ("HSM_CURVATURE_2D_SCALE_SHORT_AXIS", 30.0),
+    ("HSM_GLOBAL_CORNER_RADIUS", 6.0),
+    ("HSM_SCREEN_VIGNETTE_STRENGTH", 25.0),
+];
+
 /// The scene renderer of the run.
 #[allow(clippy::large_enum_variant)] // One per run, never moved around.
 pub enum Graphics {
     Gl {
         gl: Rc<glow::Context>,
         renderer: SceneRenderer,
+        /// Lot POTATO-GL: the Mega Bezel POTATO chain, made when `video.potato` turns on.
+        potato: std::cell::RefCell<PotatoState>,
     },
     #[cfg(feature = "wgpu")]
     Wgpu(Box<zax_render::wgpu_backend::WgpuSceneRenderer>),
@@ -390,6 +419,81 @@ impl Graphics {
     pub fn set_gpu_timing(&mut self, enabled: bool) -> bool {
         match self {
             Self::Gl { renderer, .. } => renderer.set_gpu_timing(enabled),
+            #[cfg(feature = "wgpu")]
+            Self::Wgpu(_) => false,
+        }
+    }
+
+    /// Lot POTATO-GL: turns the GL renderer's Mega Bezel POTATO on or off (`video.potato`);
+    /// nothing on the wgpu renderer, whose slang presets are the real ones. Returns the problem
+    /// the first time the chain cannot be made (it is then not tried again this run).
+    pub fn set_potato(&self, on: bool) -> Option<String> {
+        let Self::Gl { gl, potato, .. } = self else {
+            return None;
+        };
+        let mut state = potato.borrow_mut();
+        if !on {
+            state.chain = None;
+            return None;
+        }
+        if state.chain.is_some() || state.failed.is_some() {
+            return None;
+        }
+        match zax_platform::gl_potato::PotatoChain::new(Rc::clone(gl)) {
+            Ok(mut chain) => {
+                for (name, value) in POTATO_PARAMETERS {
+                    chain.set_parameter(name, value);
+                }
+                // Tuning aid: `ZAXNES_POTATO_PARAMS="NAME=value;..."` overrides any parameter.
+                if let Ok(list) = std::env::var("ZAXNES_POTATO_PARAMS") {
+                    for item in list.split(';') {
+                        if let Some((name, value)) = item.split_once('=') {
+                            if let Ok(value) = value.trim().parse::<f32>() {
+                                chain.set_parameter(name.trim(), value);
+                            }
+                        }
+                    }
+                }
+                state.chain = Some(chain);
+                None
+            }
+            Err(error) => {
+                state.failed = Some(error.clone());
+                Some(error)
+            }
+        }
+    }
+
+    /// Lot POTATO-GL: whether the next pictures go through the POTATO (the view's plan: 2D
+    /// head-on, no stereo); the chain is kept either way.
+    pub fn set_potato_active(&self, active: bool) {
+        if let Self::Gl { potato, .. } = self {
+            potato.borrow_mut().active = active;
+        }
+    }
+
+    /// Lot POTATO-GL: the shape of the picture the POTATO shows, its width over its height
+    /// (owner, 2026-12-19: a widescreen game keeps its width, not the preset's 4:3).
+    /// A picture wider than the window's `viewport_aspect` (width over height), as a widescreen
+    /// game draws it on purpose, is cut on both sides to the window's shape, as the plain
+    /// picture is: the tube keeps its edges in sight (owner, 2026-12-19).
+    pub fn set_potato_aspect(&self, aspect: f32, viewport_aspect: f32) {
+        if let Self::Gl { potato, .. } = self {
+            if let Some(chain) = potato.borrow_mut().chain.as_mut() {
+                let shown = aspect.min(viewport_aspect);
+                let side = 50.0 * (1.0 - shown / aspect);
+                chain.set_parameter("HSM_ASPECT_RATIO_EXPLICIT", shown);
+                chain.set_parameter("HSM_CROP_PERCENT_LEFT", side);
+                chain.set_parameter("HSM_CROP_PERCENT_RIGHT", side);
+            }
+        }
+    }
+
+    /// Whether the POTATO draws the picture (the GL renderer, `video.potato` on, the chain made).
+    #[must_use]
+    pub fn potato_on(&self) -> bool {
+        match self {
+            Self::Gl { potato, .. } => potato.borrow().chain.is_some(),
             #[cfg(feature = "wgpu")]
             Self::Wgpu(_) => false,
         }
@@ -470,8 +574,41 @@ impl Graphics {
         stereo: StereoPicture<'_>,
     ) {
         match self {
-            Self::Gl { gl, .. } => {
+            Self::Gl { gl, potato, .. } => {
                 framebuffer::begin_window_pass(gl, width, height);
+                // Lot POTATO-GL: the chain draws the picture into the scene's rectangle; a
+                // failure drops it for the run and the picture is copied as before.
+                let drawn = match (view, stereo.layout) {
+                    (Some(SceneView::Gl(view)), StereoLayout::Off) if potato.borrow().active => {
+                        let mut state = potato.borrow_mut();
+                        let frame = state.frame;
+                        state.frame = frame.wrapping_add(1);
+                        let game = stereo.game_width.unwrap_or(width);
+                        match (state.chain.as_mut(), view.color_texture()) {
+                            (Some(chain), Some(texture)) => {
+                                match chain.draw(
+                                    texture,
+                                    (view.width(), view.height()),
+                                    (0, view_bottom, game, view_height),
+                                    frame,
+                                ) {
+                                    Ok(()) => true,
+                                    Err(error) => {
+                                        state.chain = None;
+                                        state.failed = Some(error);
+                                        false
+                                    }
+                                }
+                            }
+                            _ => false,
+                        }
+                    }
+                    _ => false,
+                };
+                if drawn {
+                    ui.render();
+                    return;
+                }
                 if let Some(SceneView::Gl(view)) = view {
                     if let (StereoLayout::Off, Some(game)) = (stereo.layout, stereo.game_width) {
                         view.blit_into_window(0, view_bottom, game, view_height);

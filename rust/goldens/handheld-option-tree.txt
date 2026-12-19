@@ -46,6 +46,7 @@ options
       video.scanlines
       video.frame_blend
       video.crt_beam
+      video.potato
     [menu.video.render_shader]
       page.shaders
       video.shader_resolution

@@ -85,7 +85,7 @@ pub fn aspect_lines(aspect: f32, lines: u32, (view_width, view_height): (i32, i3
 /// The 2D picture of `size` console pixels (`Scene::picture_size`) for a preset that reads
 /// `lines` lines: 240 give the console's own pixels one for one, 480 twice as many, 0 the
 /// view's height; never more lines than the view has.
-#[cfg(feature = "shaders")]
+// Also the GL renderer's POTATO (lot POTATO-GL), every build.
 #[must_use]
 #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)] // view sizes < 2^24
 pub fn picture_lines(size: (f32, f32), lines: u32, view_height: i32) -> (i32, i32) {
@@ -108,7 +108,6 @@ pub fn picture_lines(size: (f32, f32), lines: u32, view_height: i32) -> (i32, i3
 }
 
 /// The lines of the console's picture.
-#[cfg(feature = "shaders")]
 const CONSOLE_LINES: f32 = 240.0;
 
 #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]

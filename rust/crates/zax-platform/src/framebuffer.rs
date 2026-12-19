@@ -59,6 +59,13 @@ impl OffscreenFramebuffer {
         self.height
     }
 
+    /// The colour texture the picture is drawn into (lot POTATO-GL: the chain's source). The
+    /// picture fills it only when its capacity is its size ([`Self::resize`]).
+    #[must_use]
+    pub const fn color_texture(&self) -> Option<glow::Texture> {
+        self.color_texture
+    }
+
     /// The framebuffer object's name, for the renderer's target.
     #[must_use]
     pub fn handle(&self) -> Option<NonZeroU32> {

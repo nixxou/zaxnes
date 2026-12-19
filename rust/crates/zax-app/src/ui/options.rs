@@ -269,6 +269,7 @@ const NES_PICTURE: &[LayoutEntry] = &[
     LayoutEntry::Row(SettingId::VideoScanlines),
     LayoutEntry::Row(SettingId::VideoFrameBlend),
     LayoutEntry::Row(SettingId::VideoCrtBeam),
+    LayoutEntry::Row(SettingId::VideoPotato),
     LayoutEntry::Group(OptionsGroup::Overscan),
     LayoutEntry::Row(SettingId::VideoOverscanMode),
     LayoutEntry::Compact(CompactRow::OverscanNtsc),
