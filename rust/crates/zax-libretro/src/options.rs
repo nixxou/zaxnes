@@ -144,6 +144,11 @@ const CROSSHAIR: &str = "zaxnes_zapper_crosshair";
 /// `emu.mxm_flicker_fix` as its frame blend.
 const MXM_FLICKER: &str = "zaxnes_mxm_flicker_fix";
 
+/// Release audit (2026-12-19): the adapter for players three and four (the application's
+/// "Four players"), its values in `zax_ports::FourPlayers`'s order.
+const FOUR_PLAYERS: &str = "zaxnes_four_players";
+const FOUR_PLAYER_CHOICES: [&str; 3] = ["Auto", "Off", "On"];
+
 /// Which loop runs the console.
 const CORE_VARIANT: &str = "zaxnes_core_variant";
 const VARIANTS: [&str; 3] = ["Standard", "Fidelity+", "Fast"];
@@ -402,6 +407,7 @@ fn placed(key: &str, category: &'static str) -> (&'static str, u8) {
         CORE_VARIANT => ("emulation", 1),
         CROSSHAIR => ("emulation", 2),
         MXM_FLICKER => ("emulation", 6),
+        FOUR_PLAYERS => ("emulation", 7),
         SMOOTH => ("emulation", 3),
         SMOOTH_AHEAD => ("emulation", 4),
         SMOOTH_3D => ("emulation", 5),
@@ -904,6 +910,19 @@ pub fn declarations(hacks: &[HackOption]) -> Vec<Declaration> {
         )
         .switch(true),
     );
+    list.push(
+        Declaration::new(
+            FOUR_PLAYERS,
+            "Four players",
+            "Four players",
+            "emulation",
+            "The adapter for players three and four, whose pads are those of ports 3 and 4: \
+             Auto plugs it for the games the game database names one for (the NES Four Score, \
+             the Famicom's adapter), On for every game, Off never. Not while port 1 or 2 holds \
+             anything but a pad.",
+        )
+        .values(FOUR_PLAYER_CHOICES),
+    );
     for id in machine::SETTINGS {
         if let Some(declaration) = catalogue_declaration(id, "emulation") {
             list.push(declaration);
@@ -1167,6 +1186,7 @@ pub fn read(value: &dyn Fn(&str) -> Option<String>, hacks: &[HackOption]) -> Opt
 }
 
 /// The options as the values give them, a preset aside.
+#[allow(clippy::too_many_lines)] // One field an option, in the order of `Options`.
 fn read_explicit(value: &dyn Fn(&str) -> Option<String>, hacks: &[HackOption]) -> Options {
     let defaults = Options::default();
     let enabled = |key: &str, default: bool| value(key).map_or(default, |text| text == "enabled");
@@ -1249,6 +1269,11 @@ fn read_explicit(value: &dyn Fn(&str) -> Option<String>, hacks: &[HackOption]) -
         machine: read_machine(value),
         zapper_crosshair: enabled(CROSSHAIR, defaults.zapper_crosshair),
         mxm_flicker_fix: enabled(MXM_FLICKER, defaults.mxm_flicker_fix),
+        four_players: match value(FOUR_PLAYERS).as_deref() {
+            Some("Off") => zax_ports::FourPlayers::Off,
+            Some("On") => zax_ports::FourPlayers::On,
+            _ => defaults.four_players,
+        },
         picture: Picture {
             values: read_values(&picture::SETTINGS, value),
         },

@@ -14,11 +14,23 @@ frontends.
 - The battery RAM (`.srm`), and **RetroAchievements**: the core declares its memory map (the
   console's 2 KiB at `$0000`, the cartridge's work RAM at `$6000`, battery or not, the Disk
   System's 32 KiB up to `$DFFF`) and that it supports achievements.
-- Sound at 48 kHz, two NES pads, the Zapper. Each port's device is chosen in the frontend
+- Sound at 48 kHz, two NES pads, the Zapper, the accessories of port 2 and four players. Each
+  port's device is chosen in the frontend
   (RetroArch: Quick Menu > Controls > Port N Controls > Device Type): **Auto** (the default),
-  **NES pad**, **Zapper**, **Nothing**. Auto follows the game: a VS. System cabinet's two
+  **NES pad**, **Zapper**, **Arkanoid paddle**, **SNES mouse**, **Power Pad / Family
+  Trainer**, **Nothing**. Auto follows the game: a VS. System cabinet's two
   sticks, then the game database (Duck Hunt and the other Zapper games get their Zapper on
-  port 2, Chiller two), then what a 3dSen profile asks, then two pads. The Zapper is the
+  port 2, Chiller two, Arkanoid its paddle, World Class Track Meet the Power Pad), then what a
+  3dSen profile asks, then two pads. An accessory is played on port 2, in the model the game
+  database names (the NES or the Famicom paddle, the Power Pad or the Family Trainer):
+  - the paddle's knob turns with port 2's mouse, or pad 1's (or port 2's) left stick and L2 /
+    R2; its button is the mouse's left button or port 2's A or B;
+  - the Super NES mouse is port 2's mouse, its two buttons;
+  - the mat's twelve buttons are port 2's RetroPad: B, A, Y, X, L, R, Left, Right, Up, Down,
+    Select, Start for buttons 1 to 12 (button 1 at the top left of side B, row after row).
+  The option *Four players* plugs the adapter for players three and four, whose pads are ports
+  3 and 4: Auto for the games the game database names one for (the Four Score, the Famicom's
+  adapter), On for every game, Off never. The Zapper is the
   frontend's light gun of that port (its mouse, a gun, a touch screen, as the frontend maps
   them): where it points on the picture, its trigger, and its reload button as a shot off the
   screen. Key mapping and hotkeys are the frontend's.
@@ -115,6 +127,7 @@ frame run ahead already takes the latency.
 | Smooth scrolling of every game | enabled, disabled: a frame run ahead gives the motion |
 | Region | Auto, NTSC, PAL, Dendy |
 | Sprite limit | 8 per line, Removed, Smart |
+| Four players | Auto, Off, On: the adapter for players three and four (ports 3 and 4) |
 | MXM flicker fix | enabled, disabled: the last two frames of Former Dawn, Hover Boots and the other games of Something Nerdy's MXM boards mixed, as a CRT showed their two alternating pictures |
 | Palette | the eleven palettes of the application |
 | Overscan top, bottom, left, right | 0 to 32 pixels left out; left and right without widescreen only |

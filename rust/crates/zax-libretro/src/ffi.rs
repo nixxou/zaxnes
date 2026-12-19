@@ -49,6 +49,8 @@ const HW_CONTEXT_OPENGL_CORE: c_uint = 3;
 const DEVICE_JOYPAD: c_uint = crate::ports::DEVICE_JOYPAD;
 /// `RETRO_DEVICE_LIGHTGUN`, the device class the Zapper is read from.
 const DEVICE_LIGHTGUN: c_uint = crate::ports::DEVICE_LIGHTGUN;
+/// `RETRO_DEVICE_MOUSE`, the device class the paddle and the Super NES mouse are read from.
+const DEVICE_MOUSE: c_uint = crate::ports::DEVICE_MOUSE;
 const ENVIRONMENT_SET_CONTROLLER_INFO: c_uint = 35;
 const ENVIRONMENT_SET_MEMORY_MAPS: c_uint = 0x24 | 0x1_0000;
 const ENVIRONMENT_SET_SUPPORT_ACHIEVEMENTS: c_uint = 0x2A | 0x1_0000;
@@ -689,16 +691,36 @@ static PORT_TYPES: PortTypes = PortTypes({
     types
 });
 
-/// Declares the two ports' devices: Auto (the game decides), a pad, the Zapper, nothing.
+/// The device types of ports 3 and 4 (`ports::EXTRA_PORT_DEVICES`), static as `PORT_TYPES`.
+struct ExtraPortTypes([ControllerDescription; crate::ports::EXTRA_PORT_DEVICES.len()]);
+// SAFETY: read-only data, pointers to static C strings.
+unsafe impl Sync for ExtraPortTypes {}
+static EXTRA_PORT_TYPES: ExtraPortTypes = ExtraPortTypes({
+    let (name, id) = crate::ports::EXTRA_PORT_DEVICES[0];
+    [ControllerDescription {
+        desc: name.as_ptr(),
+        id,
+    }]
+});
+
+/// Declares the ports' devices: on ports 1 and 2 Auto (the game decides), a pad, the Zapper,
+/// the accessories, nothing; on ports 3 and 4 the pads of players three and four.
 fn declare_controllers() {
-    #[allow(clippy::cast_possible_truncation)] // Four devices.
+    #[allow(clippy::cast_possible_truncation)] // Seven devices.
     let port = || ControllerInfo {
         types: PORT_TYPES.0.as_ptr(),
         num_types: PORT_TYPES.0.len() as c_uint,
     };
+    #[allow(clippy::cast_possible_truncation)] // One device.
+    let extra = || ControllerInfo {
+        types: EXTRA_PORT_TYPES.0.as_ptr(),
+        num_types: EXTRA_PORT_TYPES.0.len() as c_uint,
+    };
     let mut ports = [
         port(),
         port(),
+        extra(),
+        extra(),
         ControllerInfo {
             types: std::ptr::null(),
             num_types: 0,
@@ -1299,6 +1321,64 @@ fn feed_abl_pinball(frontend: &Frontend, core: &mut Core) {
     });
 }
 
+/// `RETRO_DEVICE_ID_MOUSE_*`.
+const MOUSE_X: c_uint = 0;
+const MOUSE_Y: c_uint = 1;
+const MOUSE_LEFT: c_uint = 2;
+const MOUSE_RIGHT: c_uint = 3;
+/// `RETRO_DEVICE_INDEX_ANALOG_LEFT` and its X axis.
+const ANALOG_LEFT: c_uint = 0;
+const ANALOG_X: c_uint = 0;
+/// `RETRO_DEVICE_ID_JOYPAD_A` and `_B`.
+const JOYPAD_A: c_uint = 8;
+const JOYPAD_B: c_uint = 0;
+
+/// Release audit (2026-12-19): the accessory of port 2, read from the frontend's devices of
+/// port 2 (its mouse, its pad), and the pads of players three and four from ports 3 and 4
+/// while the game has their adapter. The paddle also turns with pad 1's left stick and its L2
+/// and R2, as the application's (one player plays Arkanoid with pad 1 alone).
+fn feed_accessories(frontend: &Frontend, core: &mut Core) {
+    use zax_ports::{Accessory, Multitap};
+    const PORT_TWO: c_uint = 1;
+    let mouse = |id| pressed(frontend, PORT_TWO, DEVICE_MOUSE, 0, id);
+    match core.accessory() {
+        Accessory::None => {}
+        Accessory::VausNes | Accessory::VausFamicom => {
+            let pad = |port, id| pressed(frontend, port, DEVICE_JOYPAD, 0, id) != 0;
+            let stick = |port| pressed(frontend, port, DEVICE_ANALOG, ANALOG_LEFT, ANALOG_X);
+            let either = |id| pad(0, id) || pad(PORT_TWO, id);
+            let stick_x = if stick(PORT_TWO) == 0 { stick(0) } else { stick(PORT_TWO) };
+            core.feed_paddle(crate::ports::PaddleInput {
+                mouse_dx: mouse(MOUSE_X),
+                stick_x,
+                left: either(JOYPAD_L2),
+                right: either(JOYPAD_R2),
+                button: mouse(MOUSE_LEFT) != 0 || pad(PORT_TWO, JOYPAD_A) || pad(PORT_TWO, JOYPAD_B),
+            });
+        }
+        Accessory::SnesMouse => {
+            let buttons = u8::from(mouse(MOUSE_LEFT) != 0) | (u8::from(mouse(MOUSE_RIGHT) != 0) << 1);
+            core.feed_mouse(i32::from(mouse(MOUSE_X)), i32::from(mouse(MOUSE_Y)), buttons);
+        }
+        Accessory::PowerPad { .. } | Accessory::FamilyTrainer { .. } => {
+            core.feed_mat(crate::ports::mat_word(|id| {
+                pressed(frontend, PORT_TWO, DEVICE_JOYPAD, 0, id) != 0
+            }));
+        }
+    }
+    if core.multitap() != Multitap::None {
+        let mut word = 0_u16;
+        for (player, port) in [2, 3].into_iter().enumerate() {
+            for (bit, (id, _)) in PAD.iter().enumerate() {
+                if pressed(frontend, port, DEVICE_JOYPAD, 0, *id) != 0 {
+                    word |= 1 << (player * 8 + bit);
+                }
+            }
+        }
+        core.feed_extra_pads(word);
+    }
+}
+
 /// The camera controls of pad 1, applied to the 3D for one frame of `seconds`.
 fn steer(frontend: &Frontend, core: &mut Core, seconds: f32) {
     let axis = |id| f32::from(pressed(frontend, 0, DEVICE_ANALOG, ANALOG_RIGHT, id)) / 32768.0;
@@ -1436,6 +1516,7 @@ pub extern "C" fn retro_run() {
         feed_cabinet(&frontend, core);
         feed_abl_pinball(&frontend, core);
         feed_fns_keypad(&frontend, core);
+        feed_accessories(&frontend, core);
         follow_hd_pack(core);
         core.run(word);
         #[allow(clippy::cast_possible_truncation)] // A frame's length.
@@ -2009,15 +2090,20 @@ mod tests {
             ("Auto", 1),
             ("NES pad", 0x101),
             ("Zapper", 0x104),
+            ("Arkanoid paddle", 0x102),
+            ("SNES mouse", 0x202),
+            ("Power Pad / Family Trainer", 0x201),
             ("Nothing", 0),
         ]
         .into_iter()
         .map(|(name, id)| (name.to_owned(), id))
         .collect();
+        // Release audit (2026-12-19): ports 3 and 4 hold the pads of players three and four.
+        let extra = vec![("NES pad".to_owned(), 1)];
         assert_eq!(
-            vec![port.clone(), port],
+            vec![port.clone(), port, extra.clone(), extra],
             declared,
-            "two ports, then the end"
+            "four ports, then the end"
         );
 
         let core = Core::load(&looping_rom(), "ports.nes", Options::default());

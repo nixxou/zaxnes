@@ -71,6 +71,20 @@ Found missing before the release:
 2. **Accessories**: the game database can resolve port 2 to the Arkanoid paddle, the mouse or
    a mat, but the core only plugged pads and Zappers: the port read as a pad with nothing on
    it. Four players (Four Score, Hori) were not offered.
+Done:
+
+1. `9f82ca9a`: option *MXM flicker fix* (`zaxnes_mxm_flicker_fix`, on): the 2D frames of the
+   boards that alternate two pictures (800, 801, 128.0, 220.1) mixed with the one before, the
+   application's frame blend. Checked on the reference image of mapper 800 (Former Dawn): over
+   1200 frames each shown frame is the mix of the frame and the one before, 950 of them differ
+   from the one before.
+2. The accessories of port 2 (`zax_ports::accessory`, as the application): devices *Arkanoid
+   paddle* (mouse subclass 0), *SNES mouse* (mouse subclass 1), *Power Pad / Family Trainer*
+   (pad subclass 1), chosen by Auto from the game database too. The adapter for players three
+   and four (`zax_ports::multitap`), option *Four players* (Auto, Off, On), ports 3 and 4
+   declared. Tests in `port_tests.rs` (Arkanoid, World Class Track Meet, Gauntlet II by their
+   data CRC). Not tried in RetroArch (none on this machine).
+
 3. Not in the core, and left so for this release: the keyboards (Family BASIC, Subor...), the
    Data Recorder, R.O.B., the Konami Hyper Shot and the other Famicom expansion devices of the
    accessories lot, the Wiimote. They stay the application's.

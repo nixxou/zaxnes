@@ -80,6 +80,9 @@ pub struct Options {
     /// `emu.mxm_flicker_fix` as its frame blend: the 2D frames of the games on the boards that
     /// alternate two pictures (MXM) mixed with the one before.
     pub mxm_flicker_fix: bool,
+    /// The adapter for players three and four (the application's "Four players"): Auto for the
+    /// games the game database names one for.
+    pub four_players: zax_ports::FourPlayers,
     /// The application's optimised Lua paths, `unsafe` code (at the next load).
     pub optimized_lua: bool,
     /// `video.widescreen_extra`: the share of the width, in percent, the margins grow by beyond
@@ -130,6 +133,7 @@ impl Default for Options {
             picture: crate::picture::Picture::default(),
             zapper_crosshair: true,
             mxm_flicker_fix: true,
+            four_players: zax_ports::FourPlayers::Auto,
             optimized_lua: false,
             extra_percent: 0,
             strict_edges: false,
@@ -236,6 +240,8 @@ pub struct Core {
     /// read at the load, and the 2D frame before, unmixed.
     dithering_board: bool,
     previous_frame: Vec<u32>,
+    /// Where the Arkanoid paddle's knob is, 0 to 1 (release audit, 2026-12-19).
+    knob: f32,
 }
 
 impl Core {
@@ -308,6 +314,7 @@ impl Core {
             fns: crate::fns::FnsLink::default(),
             dithering_board: false,
             previous_frame: Vec::new(),
+            knob: 0.5,
         };
         core.dithering_board = core.nes.cartridge().is_some_and(|cartridge| {
             board_dithers(cartridge.mapper_number(), cartridge.rom().header().submapper)
@@ -421,7 +428,11 @@ impl Core {
             }
         }
         let before = (self.margin(), self.options.overscan);
+        let replug = options.four_players != self.options.four_players;
         self.options = options;
+        if replug {
+            self.apply_ports();
+        }
         let margin = self.margin();
         changed.geometry |= (margin, self.options.overscan) != before;
         if changed.geometry || changed.hack_options {
@@ -1385,7 +1396,54 @@ impl Core {
     /// cabinet, the game database, the 3dSen profile, two controllers.
     #[must_use]
     pub fn port_plan(&self) -> PortPlan {
-        zax_ports::resolve(&PortInputs {
+        zax_ports::resolve(&self.port_inputs())
+    }
+
+    /// The accessory port 2 holds (release audit, 2026-12-19): the paddle, the mouse or a mat
+    /// in the model the game database names, as the application's `zax_ports::accessory`.
+    #[must_use]
+    pub fn accessory(&self) -> zax_ports::Accessory {
+        zax_ports::accessory(&self.port_inputs(), &self.port_plan())
+    }
+
+    /// The adapter for players three and four of the game, as the option "Four players" and
+    /// the game database have it (`zax_ports::multitap`).
+    #[must_use]
+    pub fn multitap(&self) -> zax_ports::Multitap {
+        zax_ports::multitap(
+            self.options.four_players,
+            &self.port_inputs(),
+            &self.port_plan(),
+        )
+    }
+
+    /// The paddle's knob turned and its button, as the frontend reports them this frame.
+    pub fn feed_paddle(&mut self, input: crate::ports::PaddleInput) {
+        self.knob = crate::ports::turn_knob(self.knob, input);
+        self.nes
+            .input_ports_mut()
+            .set_paddle(self.knob, input.button);
+    }
+
+    /// The Super NES mouse moved by `dx`, `dy` and its buttons (bit 0 the left one).
+    pub fn feed_mouse(&mut self, dx: i32, dy: i32, buttons: u8) {
+        self.nes.input_ports_mut().move_mouse(dx, dy, buttons);
+    }
+
+    /// The mat's buttons held, button 1 in bit 0.
+    pub fn feed_mat(&mut self, buttons: u16) {
+        self.nes.input_ports_mut().set_mat(buttons);
+    }
+
+    /// The pads of players three (low byte) and four (high byte), in the NES pad's bit order.
+    pub fn feed_extra_pads(&mut self, word: u16) {
+        self.nes.input_ports_mut().set_extra_pads(word);
+    }
+
+    /// What the host gives the ports to resolve: the frontend's devices, the cabinet, the game
+    /// database, the profile.
+    fn port_inputs(&self) -> PortInputs {
+        PortInputs {
             player: GamePorts {
                 console: None,
                 ports: self.chosen,
@@ -1401,7 +1459,7 @@ impl Core {
             japanese: false,
             suggested: zax_gamedb::suggested_expansion(self.data_crc)
                 .and_then(zax_ports::port_two_device),
-        })
+        }
     }
 
     /// Plugs the devices of [`Core::port_plan`] into the console, and holds against the
@@ -1412,6 +1470,12 @@ impl Core {
             // Both ports exist: this cannot fail.
             let _ = self.nes.set_port_type(port, zax_ports::core_type(device));
         }
+        // Release audit (2026-12-19): the accessory of port 2 and the adapter for players three
+        // and four, as the application plugs them (`application.rs`, `engine_handle.rs`).
+        let accessory = self.accessory();
+        self.nes.input_ports_mut().set_accessory(accessory);
+        let multitap = self.multitap();
+        self.nes.set_multitap(multitap);
         // Lot UM6578: City Patrolman's gun takes the light gun of port 2's aim and trigger.
         self.nes.set_city_patrolman(
             zax_gamedb::expansion(self.data_crc) == zax_gamedb::Expansion::CityPatrolman

@@ -138,20 +138,44 @@ fn sources(core: &Core) -> [PortSource; 2] {
 
 // ------------------------------------------------------------------ what the core declares
 
-/// Each port offers Auto, a NES pad, the Zapper and nothing. Auto is the plain pad a frontend
-/// plugs by default; the Zapper is a subclass of the light gun, the NES pad one of the pad.
+/// Each port offers Auto, a NES pad, the Zapper, the accessories (release audit, 2026-12-19)
+/// and nothing. Auto is the plain pad a frontend plugs by default; the Zapper is a subclass of
+/// the light gun, the NES pad and the mat ones of the pad, the paddle and the mouse ones of the
+/// mouse.
 #[test]
-fn the_ports_offer_auto_a_pad_the_zapper_and_nothing() {
+fn the_ports_offer_auto_a_pad_the_zapper_the_accessories_and_nothing() {
     let names: Vec<&str> = ports::PORT_DEVICES
         .iter()
         .map(|(name, _)| name.to_str().unwrap())
         .collect();
-    assert_eq!(vec!["Auto", "NES pad", "Zapper", "Nothing"], names);
+    assert_eq!(
+        vec![
+            "Auto",
+            "NES pad",
+            "Zapper",
+            "Arkanoid paddle",
+            "SNES mouse",
+            "Power Pad / Family Trainer",
+            "Nothing"
+        ],
+        names
+    );
     let ids: Vec<u32> = ports::PORT_DEVICES.iter().map(|(_, id)| *id).collect();
     assert_eq!(
-        vec![DEVICE_AUTO, DEVICE_NES_PAD, DEVICE_ZAPPER, DEVICE_NONE],
+        vec![
+            DEVICE_AUTO,
+            DEVICE_NES_PAD,
+            DEVICE_ZAPPER,
+            ports::DEVICE_PADDLE,
+            ports::DEVICE_SNES_MOUSE,
+            ports::DEVICE_MAT,
+            DEVICE_NONE
+        ],
         ids
     );
+    assert_eq!(0x0102, ports::DEVICE_PADDLE);
+    assert_eq!(0x0202, ports::DEVICE_SNES_MOUSE);
+    assert_eq!(0x0201, ports::DEVICE_MAT);
     assert_eq!(
         DEVICE_JOYPAD, DEVICE_AUTO,
         "what a frontend plugs by default"
@@ -181,9 +205,113 @@ fn a_frontend_device_is_a_choice_and_auto_is_none() {
     assert_eq!(Some(PortDevice::Zapper), ports::choice_of(DEVICE_ZAPPER));
     assert_eq!(Some(PortDevice::Zapper), ports::choice_of(DEVICE_LIGHTGUN));
     assert_eq!(Some(PortDevice::Nothing), ports::choice_of(DEVICE_NONE));
-    // A device the core never declared (a mouse, an analog pad) leaves the port to the game.
-    assert_eq!(None, ports::choice_of(2));
+    assert_eq!(Some(PortDevice::Paddle), ports::choice_of(ports::DEVICE_PADDLE));
+    assert_eq!(Some(PortDevice::Mouse), ports::choice_of(ports::DEVICE_SNES_MOUSE));
+    assert_eq!(Some(PortDevice::Mat), ports::choice_of(ports::DEVICE_MAT));
+    // A plain mouse is the Super NES mouse; a device the core never declared (an analog pad)
+    // leaves the port to the game.
+    assert_eq!(Some(PortDevice::Mouse), ports::choice_of(2));
     assert_eq!(None, ports::choice_of(5));
+}
+
+// ------------------------------------------------------------------ the accessories
+
+/// Arkanoid (USA): the NES paddle on port 2 in the game database.
+const ARKANOID: u32 = 0x32FB_0583;
+/// Gauntlet II (USA): the Four Score.
+const GAUNTLET_II: u32 = 0x1B71_CCDB;
+/// World Class Track Meet (USA, rev0): the Power Pad, side B up.
+const TRACK_MEET: u32 = 0x5734_EB9E;
+
+/// Auto plugs the accessory the game database names, as the application does; the frontend's
+/// device puts another one, or a pad, in its place.
+#[test]
+fn auto_plugs_the_accessory_of_the_game_database() {
+    use zax_ports::Accessory;
+    let mut arkanoid = load(&rom_of_crc(ARKANOID));
+    assert_eq!(Accessory::VausNes, arkanoid.accessory());
+    assert_eq!(PortDevice::Paddle, arkanoid.port_plan().devices()[1]);
+    arkanoid.set_port_device(1, ports::choice_of(DEVICE_NES_PAD));
+    assert_eq!(Accessory::None, arkanoid.accessory());
+    arkanoid.set_port_device(1, ports::choice_of(ports::DEVICE_SNES_MOUSE));
+    assert_eq!(Accessory::SnesMouse, arkanoid.accessory());
+
+    let track = load(&rom_of_crc(TRACK_MEET));
+    assert_eq!(Accessory::PowerPad { side_b: true }, track.accessory());
+
+    let mut unknown = load(&rom());
+    assert_eq!(Accessory::None, unknown.accessory());
+    unknown.set_port_device(1, ports::choice_of(ports::DEVICE_MAT));
+    assert_eq!(Accessory::PowerPad { side_b: true }, unknown.accessory());
+    unknown.set_port_device(1, ports::choice_of(ports::DEVICE_PADDLE));
+    assert_eq!(Accessory::VausNes, unknown.accessory());
+}
+
+/// The adapter for players three and four: the game database's under Auto, every game's under
+/// On, none under Off, nor while a port holds anything but a pad.
+#[test]
+fn four_players_follow_the_option_and_the_game_database() {
+    use zax_ports::{FourPlayers, Multitap};
+    let mut gauntlet = load(&rom_of_crc(GAUNTLET_II));
+    assert_eq!(Multitap::FourScore, gauntlet.multitap());
+    let off = Options {
+        four_players: FourPlayers::Off,
+        ..plain()
+    };
+    let _ = gauntlet.set_options(off);
+    assert_eq!(Multitap::None, gauntlet.multitap());
+
+    let mut unknown = load(&rom());
+    assert_eq!(Multitap::None, unknown.multitap());
+    let on = Options {
+        four_players: FourPlayers::On,
+        ..plain()
+    };
+    let _ = unknown.set_options(on);
+    assert_eq!(Multitap::FourScore, unknown.multitap());
+    unknown.set_port_device(1, ports::choice_of(DEVICE_ZAPPER));
+    assert_eq!(Multitap::None, unknown.multitap());
+}
+
+/// The paddle's knob: the mouse turns it by its travel, the stick and L2 / R2 by steps, never
+/// past either end. The mat's buttons come from the `RetroPad`'s in their order.
+#[test]
+fn the_paddle_turns_and_the_mat_reads_the_pad() {
+    use zax_libretro::ports::{mat_word, turn_knob, PaddleInput, MAT_BUTTONS};
+    let still = PaddleInput::default();
+    assert!((turn_knob(0.5, still) - 0.5).abs() < 1e-6);
+    let mouse = PaddleInput {
+        mouse_dx: 32,
+        ..still
+    };
+    assert!((turn_knob(0.5, mouse) - 0.6).abs() < 1e-6);
+    let right = PaddleInput {
+        right: true,
+        ..still
+    };
+    assert!(turn_knob(0.5, right) > 0.5);
+    assert!((turn_knob(1.0, right) - 1.0).abs() < 1e-6);
+    let left = PaddleInput {
+        left: true,
+        ..still
+    };
+    assert!(turn_knob(0.0, left).abs() < 1e-6);
+    // A stick inside its dead zone turns nothing.
+    let drift = PaddleInput {
+        stick_x: 0x0800,
+        ..still
+    };
+    assert!((turn_knob(0.5, drift) - 0.5).abs() < 1e-6);
+
+    assert_eq!(0, mat_word(|_| false));
+    assert_eq!(0x0FFF, mat_word(|_| true));
+    // Button 1 is the RetroPad's B (id 0), button 12 its Start (id 3).
+    assert_eq!(1, mat_word(|id| id == 0));
+    assert_eq!(1 << 11, mat_word(|id| id == 3));
+    let mut ids = MAT_BUTTONS.to_vec();
+    ids.sort_unstable();
+    ids.dedup();
+    assert_eq!(12, ids.len(), "one RetroPad button a mat button");
 }
 
 // ------------------------------------------------------------------ the automatic choice
