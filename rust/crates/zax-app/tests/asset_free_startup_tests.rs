@@ -237,6 +237,7 @@ fn req_pub_002_the_repository_carries_no_asset_file() {
     let mut profiles = 0;
     let mut web_fonts = 0;
     let mut robot = 0;
+    let mut potato = 0;
     for entry in WalkDir::new(repository)
         .into_iter()
         .filter_entry(|entry| {
@@ -283,6 +284,10 @@ fn req_pub_002_the_repository_carries_no_asset_file() {
                 // and the virtual R.O.B.'s three textures, from Robert (GPL-3.0, lot ROB),
                 // embedded in the executable
                 robot += 1;
+            } else if relative.starts_with("rust/crates/zax-platform/potato") {
+                // and the CRT television look's colour tables, from the Mega Bezel and guest(r)
+                // (GPL, lot POTATO-GL), embedded in the executable
+                potato += 1;
             } else if relative.starts_with("rust/web/fonts") {
                 // and the web build's interface face (Roboto, Apache-2.0): a page cannot read the
                 // system's faces
@@ -312,6 +317,11 @@ fn req_pub_002_the_repository_carries_no_asset_file() {
         let notices = std::fs::read_to_string(repository.join("ASSETS-LICENSES.md")).unwrap();
         assert!(notices.contains("Robert"));
         assert!(notices.contains("gyro.png"));
+    }
+    if potato > 0 {
+        let notices = std::fs::read_to_string(repository.join("ASSETS-LICENSES.md")).unwrap();
+        assert!(notices.contains("rust/crates/zax-platform/potato/"));
+        assert!(notices.contains("Mega Bezel"));
     }
     if demo > 0 {
         let notices = std::fs::read_to_string(repository.join("ASSETS-LICENSES.md")).unwrap();
