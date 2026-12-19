@@ -433,18 +433,39 @@ impl ThreeD {
     pub fn aim(&self, point: (f32, f32), size: (u32, u32)) -> Option<zax_nes::ZapperPosition> {
         #[allow(clippy::cast_precision_loss)] // Screen sizes.
         let (width, height) = (size.0.max(1) as f32, size.1.max(1) as f32);
+        // The view the renderer draws the frame with (`Scene::frame_view`): the head-on 2D
+        // picture's in 2D (Y), else the camera's framed as the profile asks, through the
+        // projection of the pixel aspect (lot SCALING). The bare camera put the aim of the 2D
+        // picture, and of a framed 3D, beside the sight.
         let view = self
             .scene
-            .camera
-            .build_view(self.scene.view_clipping(), width / height);
+            .frame_view(self.scene.projection_aspect(width / height));
         zax_render::zapper::try_aim_bent(
             &view,
             [point.0 * width, point.1 * height],
             [width, height],
-            self.zapper_offset.into(),
+            self.aimed_offset().into(),
             1.0,
             self.scene.effective_bend(),
         )
+    }
+
+    /// Lot SCALING: the width of a console pixel over its height the scene is drawn with.
+    pub fn set_pixel_aspect(&mut self, aspect: f32) {
+        self.scene.pixel_aspect = aspect;
+    }
+
+    /// The profile's Zapper offset the aim takes: none for the flat 2D picture (Y), whose sprites
+    /// are not raised (owner's Duck Hunt, 2026-12-19: the shot fell 20 to 30 pixels off the duck
+    /// under the sight).
+    fn aimed_offset(&self) -> Vec3 {
+        // The whole offset: a profile moves it frame by frame onto the raised sprites (Duck
+        // Hunt's follows its ducks), which the flat picture does not show raised.
+        if self.scene.two_dimensional_mode {
+            Vec3::default()
+        } else {
+            self.zapper_offset
+        }
     }
 
     /// Y and L2 for a frame of `real_seconds`, as the application's handheld interface has them.

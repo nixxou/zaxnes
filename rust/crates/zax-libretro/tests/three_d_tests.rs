@@ -312,6 +312,25 @@ fn a_zapper_aims_through_the_camera_in_3d() {
         .expect("the bottom meets the picture");
     assert!(left.x < middle.x, "{left:?} {middle:?}");
     assert!(lower.y > middle.y, "{lower:?} {middle:?}");
+
+    // In 2D (Y), the picture head on: the aim goes through the view it is drawn with, the
+    // middle of the screen the middle of the picture (owner's Duck Hunt, 2026-12-19: through
+    // the 3D camera it fell beside the sight).
+    let frame = 1.0 / 60.0;
+    for held in [true, true, false] {
+        three_d.buttons(frame, held, false);
+    }
+    assert!(three_d.flat);
+    play(&mut core, 2, |_| 0);
+    let three_d = core.three_d_mut().expect("in 3D");
+    for _ in 0..60 {
+        three_d.advance(frame, (0.0, 0.0), 0.0);
+    }
+    let middle = three_d.aim((0.5, 0.5), size).expect("the middle meets the picture");
+    assert!(
+        (middle.x - 128).abs() <= 1 && (middle.y - 120).abs() <= 1,
+        "{middle:?}"
+    );
 }
 
 /// Lot SBS in the core (LIBRETRO-MORE): side by side, the frontend gets both eyes next to each
@@ -339,5 +358,70 @@ fn side_by_side_gives_the_frontend_both_eyes() {
             "layout {layout}"
         );
         assert_eq!(0.035, core.eye_fraction());
+    }
+}
+
+/// The Zapper aims at the pixel drawn under the sight whatever the shape of the console's
+/// pixels, in 3D and in 2D head on: each pixel placed on the screen as the renderer draws it
+/// (`Scene::frame_view`, the opposite way of the aim) is the pixel aimed at there (owner's Duck
+/// Hunt, 2026-12-19: the 2D picture was aimed through the 3D camera).
+#[test]
+fn the_zapper_aims_at_the_pixel_drawn_whatever_the_pixel_shape() {
+    // Where the 2D picture's pixel 220 is drawn, for each shape: the shape reaches the scene.
+    let mut drawn_edge = Vec::new();
+    for pixel_aspect in [0_u8, 1, 2] {
+        let options = Options {
+            pixel_aspect,
+            ..Options::default()
+        };
+        let Some(mut core) = three_d_with("FlappyZaxNes.nes", options) else {
+            return;
+        };
+        play(&mut core, 60, |_| 0);
+        let size = core.three_d_size();
+        let frame = 1.0 / 60.0;
+        for flat in [false, true] {
+            let three_d = core.three_d_mut().expect("in 3D");
+            if flat {
+                for held in [true, true, false] {
+                    three_d.buttons(frame, held, false);
+                }
+            }
+            play(&mut core, 30, |_| 0);
+            let three_d = core.three_d_mut().expect("in 3D");
+            let scene = three_d.scene();
+            #[allow(clippy::cast_precision_loss)]
+            let target = [size.0 as f32, size.1 as f32];
+            let view = scene.frame_view(scene.projection_aspect(target[0] / target[1]));
+            for pixel in [[40.5_f32, 60.5], [128.5, 120.5], [220.5, 200.5]] {
+                let Some(at) = zax_render::zapper::pointer_of_pixel(
+                    &view,
+                    target,
+                    pixel,
+                    zax_render::numerics::Vector3::ZERO,
+                    1.0,
+                    scene.effective_bend(),
+                ) else {
+                    continue;
+                };
+                let aimed = three_d
+                    .aim((at[0] / target[0], at[1] / target[1]), size)
+                    .expect("on the picture");
+                if flat && pixel[0] > 200.0 {
+                    drawn_edge.push((pixel_aspect, at[0]));
+                }
+                #[allow(clippy::cast_possible_truncation)]
+                let wanted = (pixel[0] as i32, pixel[1] as i32);
+                assert!(
+                    (aimed.x - wanted.0).abs() <= 1 && (aimed.y - wanted.1).abs() <= 1,
+                    "pixel aspect {pixel_aspect}, 2D {flat}: {pixel:?} drawn at {at:?} aims {aimed:?}"
+                );
+            }
+        }
+    }
+    assert_eq!(3, drawn_edge.len(), "{drawn_edge:?}");
+    if let [(_, auto), (_, ntsc), (_, square)] = drawn_edge[..] {
+        assert!((ntsc - square).abs() > 1.0, "8:7 is drawn wider than square: {drawn_edge:?}");
+        assert!((auto - ntsc).abs() < 0.5, "Auto is the NTSC console's 8:7: {drawn_edge:?}");
     }
 }

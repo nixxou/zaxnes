@@ -2058,6 +2058,17 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
 
     // ------------------------------------------------------------------ Zapper and hotkeys
 
+    /// The profile's Zapper offset the aim takes: none in 2D, whose sprites are not raised (a
+    /// profile moves the offset onto its raised sprites, Duck Hunt's onto its ducks; owner's
+    /// Duck Hunt in 2D, 2026-12-19, shot 20 to 30 pixels off the duck under the sight).
+    fn aimed_zapper_offset(&self, session: &crate::game_session::GameSession) -> zax_render::numerics::Vector3 {
+        if self.scene.two_dimensional_mode {
+            zax_render::numerics::Vector3::ZERO
+        } else {
+            session.zapper_offset().into()
+        }
+    }
+
     /// The NES pixel of the game in play under `pointer`, in a view of `size`, through the camera
     /// and the curvature, as a Zapper aims (the Oeka Kids tablet's pen). None outside a game or
     /// off the picture's plane.
@@ -2070,14 +2081,13 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             1.0
         };
         let scene = &self.scene;
-        let view = scene
-            .camera
-            .build_view(scene.view_clipping(), scene.projection_aspect(aspect));
+        // The view the frame is drawn with: the head-on 2D picture's in 2D, the framed camera's.
+        let view = scene.frame_view(scene.projection_aspect(aspect));
         zax_render::zapper::try_aim_bent(
             &view,
             pointer,
             size,
-            session.zapper_offset().into(),
+            self.aimed_zapper_offset(session),
             self.scene_scale,
             scene.effective_bend(),
         )
@@ -2096,14 +2106,13 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             1.0
         };
         let scene = &self.scene;
-        let view = scene
-            .camera
-            .build_view(scene.view_clipping(), scene.projection_aspect(aspect));
+        // The view the frame is drawn with: the head-on 2D picture's in 2D, the framed camera's.
+        let view = scene.frame_view(scene.projection_aspect(aspect));
         crate::input::zapper::pointer_of_pixel(
             &view,
             size,
             pixel,
-            session.zapper_offset().into(),
+            self.aimed_zapper_offset(session),
             self.scene_scale,
             self.scene.effective_bend(),
         )
@@ -2124,15 +2133,16 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         };
         let view = {
             let scene = &self.scene;
-            scene
-                .camera
-                .build_view(scene.view_clipping(), scene.projection_aspect(aspect))
+            // As the renderer draws the frame (`Scene::frame_view`): the head-on 2D picture's
+            // in 2D, the 3D camera's framed as the profile asks; the bare camera aimed beside
+            // the sight of a profiled game shown in 2D (owner's Duck Hunt, 2026-12-19).
+            scene.frame_view(scene.projection_aspect(aspect))
         };
         let offset = self
             .session
             .as_ref()
             .map_or(zax_render::numerics::Vector3::ZERO, |session| {
-                session.zapper_offset().into()
+                self.aimed_zapper_offset(session)
             });
         let scene_scale = self.scene_scale;
         // AMD-043 REQ-INP-124, with the exception AMD-046 REQ-SCN-074 adds: a flat 2D mode aims

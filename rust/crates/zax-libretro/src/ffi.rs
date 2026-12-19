@@ -899,6 +899,12 @@ fn aim_zappers(frontend: &Frontend, core: &mut Core, word: &mut u16) {
                     reload: read(LIGHTGUN_RELOAD) != 0,
                 };
                 core.aim_zapper(port, gun.point());
+                // A probe of the aim, for the owner's checks: with a file `debug-aim` in
+                // `<system>/Zaxnes`, each frame of a shot appends to `aim.log` where the pointer
+                // is, the console pixel it aims at and the sprites shown.
+                if gun.trigger {
+                    debug_aim(core, port, gun.point());
+                }
                 gun.pulls()
             }
             // LIBRETRO-PORTABLE L1: the left stick of the chosen pad, R2 the trigger, L2 the
@@ -2330,6 +2336,39 @@ fn save_directory() -> Option<PathBuf> {
 /// LIBRETRO-PORTABLE L3: plugs the game's Turbo File or Battle Box with its file of the save
 /// folder (`<game>.turbofile`, `<game>.battlebox`, the application's names), a new one when
 /// there is none.
+/// The aim probe (owner's checks, 2026-12-19): appends a line to `<system>/Zaxnes/aim.log`
+/// when `<system>/Zaxnes/debug-aim` exists. Off without that file, whatever else.
+fn debug_aim(core: &Core, port: usize, point: Option<(f32, f32)>) {
+    use std::io::Write as _;
+    let Some(folder) = system_directory().map(|system| system.join("Zaxnes")) else {
+        return;
+    };
+    if !folder.join("debug-aim").is_file() {
+        return;
+    }
+    let oam = core.oam();
+    let sprites: Vec<String> = oam
+        .chunks_exact(4)
+        .filter(|sprite| sprite[0] < 0xEF)
+        .map(|sprite| format!("{},{}", sprite[3], u16::from(sprite[0]) + 1))
+        .collect();
+    let line = format!(
+        "port {} 3d {} pointer {:?} -> pixel {:?} sprites {}\n",
+        port + 1,
+        core.is_three_d(),
+        point,
+        core.zapper_aim(port),
+        sprites.join(" ")
+    );
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(folder.join("aim.log"))
+    {
+        let _ = file.write_all(line.as_bytes());
+    }
+}
+
 /// LIBRETRO-PORTABLE L9: the content once unpacked: the game the core loads, under the name it
 /// loads it as, and the media that go with it.
 struct Unpacked {

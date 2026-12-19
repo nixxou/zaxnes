@@ -679,6 +679,12 @@ impl Core {
         self.nes.stop_tape()
     }
 
+    /// The sprite memory of the last frame (the aim probe).
+    #[must_use]
+    pub fn oam(&self) -> &[u8] {
+        self.nes.ppu().oam()
+    }
+
     /// The data CRC of the game's image, the game database's key.
     #[must_use]
     pub const fn data_crc(&self) -> u32 {
@@ -951,7 +957,11 @@ impl Core {
             return;
         }
         self.nes.run_frame(input);
+        // Lot SCALING, as the application: the scene is drawn and aimed at with the console's
+        // pixel shape (`Scene::pixel_aspect`), in 3D and in 2D head on.
+        let pixel_aspect = self.pixel_aspect();
         if let Some(three_d) = self.three_d.as_mut() {
+            three_d.set_pixel_aspect(pixel_aspect);
             let emphasis = if self.options.picture.emphasis_in_three_d() {
                 self.nes.wide_emphasis_into(&mut self.emphasis);
                 crate::picture::common_emphasis(&self.emphasis)
@@ -1058,7 +1068,9 @@ impl Core {
         let shift = self.nes.picture_shift();
         let motion = self.nes.picture_motion().unwrap_or(0.0);
         let steady = self.nes.steady_sprites().to_vec();
+        let pixel_aspect = self.pixel_aspect();
         if let Some(three_d) = self.three_d.as_mut() {
+            three_d.set_pixel_aspect(pixel_aspect);
             let emphasis = if self.options.picture.emphasis_in_three_d() {
                 self.nes.wide_emphasis_into(&mut self.emphasis);
                 crate::picture::common_emphasis(&self.emphasis)

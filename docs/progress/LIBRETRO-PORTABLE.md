@@ -128,3 +128,14 @@ la gestion quand on les package en zip, barcode battler, rob")
   Control, a tape (no Family BASIC dump on disk).
 - Note: RetroArch wrote 5 history entries into the owner's `G:/LB/.../content_history.lpl` before
   the test config got its own playlists (kept for the owner to decide).
+- Zapper in a profiled game's 2D (owner's Duck Hunt, 2026-12-19, "marche sur aucun hors du centre"):
+  two bugs, in the core and in the application. (1) The aim built its view from the bare 3D camera,
+  the renderer draws with `Scene::frame_view` (the head-on picture's view in 2D, the framed
+  camera in 3D): the aim now takes `frame_view` (core `three_d.rs`; app `update_zapper`,
+  `pixel_under`, `picture_point`). (2) The profile's Zapper offset (Duck Hunt's follows its ducks,
+  frame by frame, for the raised sprites) was added in 2D too: none in 2D now. Found with a probe
+  (`<system>/Zaxnes/debug-aim` makes the core append each shot to `aim.log`: pointer, pixel aimed,
+  sprites) and the owner's screenshot. Also: the core's 3D never took the pixel shape option
+  (`Scene::pixel_aspect`, which the application sets): set every frame now. Test
+  `the_zapper_aims_at_the_pixel_drawn_whatever_the_pixel_shape` (each pixel placed as drawn is the
+  pixel aimed at, 3D and 2D, the three shapes).
