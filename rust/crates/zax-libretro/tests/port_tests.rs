@@ -935,5 +935,5 @@ fn a_barcode_game_has_its_cards_and_takes_one() {
     let duck_hunt = Core::load(&rom_of_crc(DUCK_HUNT), "ports.nes", plain()).unwrap();
     assert!(!duck_hunt.reads_barcodes());
     assert!(duck_hunt.barcode_cards().is_none());
-    assert!(zax_libretro::options::barcode_declarations(None).is_empty());
+    assert_eq!(0, zax_libretro::options::barcode_declarations(None).len());
 }

@@ -55,8 +55,17 @@ frontends.
   frontend's keyboard, laid out as in the application (a letter is the letter the key prints,
   the other keys by their place); in RetroArch turn the **Game Focus** on (Scroll Lock) so that
   the keys reach the game. The computers' mice (Subor's, the BBK's and the UM6578's PS/2) are
-  the frontend's mouse. The Data Recorder is plugged for its games, without a tape: tapes,
-  floppies and the computers' BIOS remain the application's (Systems window).
+  the frontend's mouse. The **machines' media** follow the application's `systems` tree under
+  `<system folder>/Zaxnes/systems/<id>/bios|tapes|floppies` (created empty): a floppy image
+  (`.ima`, `.img`, `.ddi`) or a tape (`.tape`) opened as the content starts its machine from
+  the BIOS of its `bios` folder (the SB-2000, Yuxing, SB-97, BBK, Doctor PC Jr.; for a tape the
+  Family BASIC or PEC-586 cartridge, or the Bit-79's BIOS), then Quick Menu > Disc Control lists
+  the machine's media: the content, an archive's, the folder's. A floppy goes in the drive at
+  once and is written back when the machine wrote to it (out of an archive, to a copy in the
+  machine's `floppies` folder, which wins next time). A tape waits for `LOAD`, then Insert Disc
+  plays it; the last entry, *New recording*, records a tape written to the machine's `tapes`
+  folder when ejected. A `.zip` or `.7z` brings its game, or its first floppy or tape, with the
+  other media inside it; Study Box tapes (`.studybox`) need `StudyBox.bin`.
   The option *Four players* plugs the adapter for players three and four, whose pads are ports
   3 and 4: Auto for the games the game database names one for (the Four Score, the Famicom's
   adapter), On for every game, Off never. The Zapper is the

@@ -638,6 +638,47 @@ impl Core {
         self.nes.reads_barcodes() || self.expects_barcode_battler()
     }
 
+    /// LIBRETRO-PORTABLE L9: the machine whose media the disk menu lists (a computer's floppy
+    /// drive, a Data Recorder's tapes), none for another game.
+    #[must_use]
+    pub fn media_machine(&self) -> Option<(&'static str, crate::media::Kind)> {
+        crate::media::machine_of(&self.nes, self.keyboard_devices().recorder)
+    }
+
+    /// LIBRETRO-PORTABLE L9: puts the floppy image `bytes` in the computer's drive; the disk
+    /// that came out, with the machine's writes. `Err` for no drive or no floppy image.
+    ///
+    /// # Errors
+    /// The game has no floppy drive, or `bytes` are not a floppy image.
+    pub fn insert_floppy(
+        &mut self,
+        bytes: Vec<u8>,
+    ) -> Result<Option<zax_nes::cartridges::mappers::FloppyDisk>, String> {
+        self.nes
+            .insert_floppy(bytes, false)
+            .map_err(|_| "no floppy drive, or not a floppy image".to_owned())
+    }
+
+    /// LIBRETRO-PORTABLE L9: takes the floppy out of the drive, with the machine's writes.
+    pub fn eject_floppy(&mut self) -> Option<zax_nes::cartridges::mappers::FloppyDisk> {
+        self.nes.eject_floppy()
+    }
+
+    /// LIBRETRO-PORTABLE L9: plays the tape `samples` in the Data Recorder; `false` without one.
+    pub fn play_tape(&mut self, samples: &[u8]) -> bool {
+        self.nes.play_tape(samples)
+    }
+
+    /// LIBRETRO-PORTABLE L9: records a new tape; `false` without a Data Recorder.
+    pub fn record_tape(&mut self) -> bool {
+        self.nes.record_tape()
+    }
+
+    /// LIBRETRO-PORTABLE L9: stops the Data Recorder; a recording's samples.
+    pub fn stop_tape(&mut self) -> Option<Vec<u8>> {
+        self.nes.stop_tape()
+    }
+
     /// The data CRC of the game's image, the game database's key.
     #[must_use]
     pub const fn data_crc(&self) -> u32 {

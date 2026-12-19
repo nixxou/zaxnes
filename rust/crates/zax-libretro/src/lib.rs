@@ -19,6 +19,7 @@ pub mod hd_pack;
 pub mod keyboard;
 pub mod head_on_pull;
 pub mod machine;
+pub mod media;
 pub mod options;
 pub mod overscan;
 pub mod picture;

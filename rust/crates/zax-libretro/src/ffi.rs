@@ -41,6 +41,8 @@ const ENVIRONMENT_SET_SYSTEM_AV_INFO: c_uint = 32;
 const ENVIRONMENT_SET_GEOMETRY: c_uint = 37;
 const ENVIRONMENT_GET_CORE_OPTIONS_VERSION: c_uint = 52;
 const ENVIRONMENT_SET_CORE_OPTIONS_V2: c_uint = 67;
+/// `RETRO_ENVIRONMENT_SET_CONTENT_INFO_OVERRIDE`.
+const ENVIRONMENT_SET_CONTENT_INFO_OVERRIDE: c_uint = 65;
 /// `RETRO_NUM_CORE_OPTION_VALUES_MAX`: the values of an option, its closing null pair included.
 const OPTION_VALUES_MAX: usize = 128;
 
@@ -388,6 +390,8 @@ thread_local! {
     /// LIBRETRO-PORTABLE L3: the file of the game's Turbo File or Battle Box, the content last
     /// written and the frames since.
     static STORAGE: RefCell<Option<(PathBuf, Vec<u8>, u32)>> = const { RefCell::new(None) };
+    /// LIBRETRO-PORTABLE L9: the disk menu of a computer's floppies or a Data Recorder's tapes.
+    static SHELF: RefCell<Option<crate::media::Shelf>> = const { RefCell::new(None) };
     /// LIBRETRO-PORTABLE L8: the card the option last swiped, and whether pad 1's R3 is held.
     static BARCODE: RefCell<(String, bool)> = const { RefCell::new((String::new(), false)) };
     /// The 3D renderer, from the frontend's `context_reset` to its `context_destroy`.
@@ -515,6 +519,9 @@ fn tray() -> std::sync::MutexGuard<'static, (bool, usize)> {
 
 /// Opens the tray (the disk comes out) or closes it on the side chosen.
 unsafe extern "C" fn disk_set_eject_state(ejected: bool) -> bool {
+    if let Some(done) = with_shelf(|shelf, core| report(shelf.set_ejected(core, ejected))) {
+        return done;
+    }
     let side = {
         let mut tray = tray();
         tray.0 = ejected;
@@ -531,12 +538,18 @@ unsafe extern "C" fn disk_set_eject_state(ejected: bool) -> bool {
 }
 
 unsafe extern "C" fn disk_get_eject_state() -> bool {
+    if let Some(ejected) = with_shelf(|shelf, _| shelf.ejected) {
+        return ejected;
+    }
     tray().0
 }
 
 /// The side chosen while the tray is open or the disk is going in, else the one in the drive
 /// (the BIOS and the drive's automatic changes turn sides on their own).
 unsafe extern "C" fn disk_get_image_index() -> c_uint {
+    if let Some(chosen) = with_shelf(|shelf, _| shelf.chosen) {
+        return c_uint::try_from(chosen).unwrap_or(0);
+    }
     let (ejected, chosen) = *tray();
     let side = if ejected {
         chosen
@@ -554,6 +567,12 @@ unsafe extern "C" fn disk_set_image_index(index: c_uint) -> bool {
     let Ok(side) = usize::try_from(index) else {
         return false;
     };
+    if let Some(done) = with_shelf(|shelf, core| match shelf.choose(core, side) {
+        Ok(known) => known,
+        Err(message) => report(Err(message)),
+    }) {
+        return done;
+    }
     let sides = with_game(|core| core.disk_sides()).unwrap_or(0);
     if side >= sides {
         return false;
@@ -570,18 +589,58 @@ unsafe extern "C" fn disk_set_image_index(index: c_uint) -> bool {
 }
 
 unsafe extern "C" fn disk_get_num_images() -> c_uint {
+    if let Some(count) = with_shelf(|shelf, _| shelf.media.len()) {
+        return c_uint::try_from(count).unwrap_or(0);
+    }
     with_game(|core| core.disk_sides())
         .and_then(|sides| c_uint::try_from(sides).ok())
         .unwrap_or(0)
 }
 
-/// The sides come from the one image loaded: none is added or replaced.
-unsafe extern "C" fn disk_replace_image_index(_index: c_uint, _info: *const GameInfo) -> bool {
-    false
+/// A disk's sides come from the one image loaded: none is added or replaced. A machine's media
+/// take the file the frontend appends (LIBRETRO-PORTABLE L9).
+unsafe extern "C" fn disk_replace_image_index(index: c_uint, info: *const GameInfo) -> bool {
+    let Ok(index) = usize::try_from(index) else {
+        return false;
+    };
+    // SAFETY: the frontend passes a readable structure, or none.
+    let info = unsafe { info.as_ref() };
+    let file = info.and_then(|info| {
+        let path = (!info.path.is_null())
+            // SAFETY: a NUL-terminated path.
+            .then(|| PathBuf::from(unsafe { CStr::from_ptr(info.path) }.to_string_lossy().into_owned()))?;
+        let bytes = if info.data.is_null() {
+            std::fs::read(&path).ok()?
+        } else {
+            // SAFETY: `data` is `size` readable bytes for the call.
+            unsafe { std::slice::from_raw_parts(info.data.cast::<u8>(), info.size) }.to_vec()
+        };
+        Some((path, bytes))
+    });
+    with_shelf(|shelf, _| match &file {
+        Some((path, bytes)) => {
+            let name = path
+                .file_name()
+                .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+            shelf.replace(index, &name, bytes.clone(), Some(path))
+        }
+        // No file: the place is taken away, as `libretro.h` asks.
+        None if index < shelf.media.len() && !shelf.media[index].new_recording => {
+            shelf.media.remove(index);
+            shelf.chosen = shelf.chosen.min(shelf.media.len().saturating_sub(1));
+            true
+        }
+        None => false,
+    })
+    .unwrap_or(false)
 }
 
 unsafe extern "C" fn disk_add_image_index() -> bool {
-    false
+    with_shelf(|shelf, _| {
+        shelf.add();
+        true
+    })
+    .unwrap_or(false)
 }
 
 unsafe extern "C" fn disk_set_initial_image(_index: c_uint, _path: *const c_char) -> bool {
@@ -597,11 +656,21 @@ unsafe extern "C" fn disk_get_image_label(index: c_uint, label: *mut c_char, len
     if label.is_null() || len == 0 {
         return false;
     }
-    let text = format!(
-        "Disk {} side {}",
-        index / 2 + 1,
-        if index % 2 == 0 { 'A' } else { 'B' }
-    );
+    let shelf_label = with_shelf(|shelf, _| {
+        usize::try_from(index)
+            .ok()
+            .and_then(|index| shelf.label(index))
+            .map(str::to_owned)
+    });
+    let text = match shelf_label {
+        Some(Some(text)) => text,
+        Some(None) => return false,
+        None => format!(
+            "Disk {} side {}",
+            index / 2 + 1,
+            if index % 2 == 0 { 'A' } else { 'B' }
+        ),
+    };
     let bytes = text.as_bytes();
     let count = bytes.len().min(len - 1);
     // SAFETY: the frontend gives `len` writable bytes at `label`; `count + 1 <= len`.
@@ -610,6 +679,28 @@ unsafe extern "C" fn disk_get_image_label(index: c_uint, label: *mut c_char, len
         *label.add(count) = 0;
     }
     true
+}
+
+/// LIBRETRO-PORTABLE L9: runs `act` on the disk menu of the machine's media and the game,
+/// none when the game has no such menu.
+fn with_shelf<R>(act: impl FnOnce(&mut crate::media::Shelf, &mut Core) -> R) -> Option<R> {
+    SHELF.with(|shelf| {
+        let mut shelf = shelf.borrow_mut();
+        let shelf = shelf.as_mut()?;
+        with_game(|core| act(shelf, core))
+    })
+}
+
+/// What a medium's change came to: `true`, or `false` with the message shown.
+fn report(result: Result<(), String>) -> bool {
+    match result {
+        Ok(()) => true,
+        Err(message) => {
+            log(LOG_WARN, &message);
+            show_text(&message, 4.0);
+            false
+        }
+    }
 }
 
 /// Gives the frontend the disk menu, for a disk image: the extended interface when it has it.
@@ -1152,7 +1243,43 @@ pub extern "C" fn retro_set_environment(callback: Option<EnvironmentFn>) {
     set_frontend(|frontend| frontend.log = log);
     declare_options(&[], None, None);
     declare_controllers();
+    ask_archive_paths();
 }
+
+/// `struct retro_system_content_info_override`.
+#[repr(C)]
+struct ContentInfoOverride {
+    extensions: *const c_char,
+    need_fullpath: bool,
+    persistent_data: bool,
+}
+
+/// LIBRETRO-PORTABLE L9: the archives come as their path, the core reading them itself
+/// (`block_extract`): RetroArch 1.22 hands no archive over in memory to a core that blocks its
+/// extraction. The other contents still come in memory.
+fn ask_archive_paths() {
+    let mut overrides = ARCHIVE_PATHS.0.as_ptr();
+    let _ = environment_pointer(ENVIRONMENT_SET_CONTENT_INFO_OVERRIDE, &mut overrides);
+}
+
+/// The overrides `ask_archive_paths` gives, kept for as long as the frontend may read them.
+struct ArchivePaths([ContentInfoOverride; 2]);
+
+// SAFETY: two static C strings (or none) and booleans, never written.
+unsafe impl Sync for ArchivePaths {}
+
+static ARCHIVE_PATHS: ArchivePaths = ArchivePaths([
+    ContentInfoOverride {
+        extensions: c"zip|7z".as_ptr(),
+        need_fullpath: true,
+        persistent_data: false,
+    },
+    ContentInfoOverride {
+        extensions: std::ptr::null(),
+        need_fullpath: false,
+        persistent_data: false,
+    },
+]);
 
 #[no_mangle]
 pub extern "C" fn retro_set_video_refresh(callback: Option<VideoRefreshFn>) {
@@ -1195,9 +1322,10 @@ pub unsafe extern "C" fn retro_get_system_info(info: *mut SystemInfo) {
         *info = SystemInfo {
             library_name: c"Zaxnes".as_ptr(),
             library_version: concat!(env!("CARGO_PKG_VERSION"), "\0").as_ptr().cast(),
-            valid_extensions: c"nes|unf|unif|fds|qd".as_ptr(),
+            valid_extensions: c"nes|unf|unif|fds|qd|studybox|ima|img|ddi|tape|zip|7z".as_ptr(),
             need_fullpath: false,
-            block_extract: false,
+            // LIBRETRO-PORTABLE L9: the core reads its archives, their media with the game.
+            block_extract: true,
         };
     }
 }
@@ -2007,25 +2135,42 @@ pub unsafe extern "C" fn retro_load_game(info: *const GameInfo) -> bool {
     let Some(info) = (unsafe { info.as_ref() }) else {
         return false;
     };
-    if info.data.is_null() {
-        log(
-            LOG_ERROR,
-            "the ROM came without its data (need_fullpath is off)",
-        );
-        return false;
-    }
-    // SAFETY: `data` is `size` readable bytes for the call.
-    let image = unsafe { std::slice::from_raw_parts(info.data.cast::<u8>(), info.size) };
-    let name = if info.path.is_null() {
-        "game.nes".to_owned()
+    // LIBRETRO-PORTABLE L9: an archive comes as its path (`ask_archive_paths`): read here.
+    let read_here;
+    let image = if info.data.is_null() {
+        let path = (!info.path.is_null())
+            // SAFETY: a NUL-terminated path.
+            .then(|| PathBuf::from(unsafe { CStr::from_ptr(info.path) }.to_string_lossy().into_owned()));
+        if let Some(Ok(bytes)) = path.map(std::fs::read) {
+            read_here = bytes;
+            read_here.as_slice()
+        } else {
+            log(LOG_ERROR, "the content came without its data, and its file cannot be read");
+            return false;
+        }
     } else {
-        // SAFETY: a NUL-terminated path.
-        let path = unsafe { CStr::from_ptr(info.path) }.to_string_lossy();
-        std::path::Path::new(path.as_ref()).file_name().map_or_else(
-            || "game.nes".to_owned(),
-            |name| name.to_string_lossy().into_owned(),
-        )
+        // SAFETY: `data` is `size` readable bytes for the call.
+        unsafe { std::slice::from_raw_parts(info.data.cast::<u8>(), info.size) }
     };
+    let content_path = (!info.path.is_null())
+        // SAFETY: a NUL-terminated path.
+        .then(|| PathBuf::from(unsafe { CStr::from_ptr(info.path) }.to_string_lossy().into_owned()));
+    let name = content_path
+        .as_deref()
+        .and_then(std::path::Path::file_name)
+        .map_or_else(|| "game.nes".to_owned(), |name| name.to_string_lossy().into_owned());
+    // LIBRETRO-PORTABLE L9: an archive's game and media; a floppy or a tape started on its
+    // machine.
+    let unpacked = match unpack_content(image, &name, content_path.as_deref()) {
+        Ok(unpacked) => unpacked,
+        Err(message) => {
+            log(LOG_ERROR, &format!("{name}: {message}"));
+            show_text(&format!("{name}: {message}"), 8.0);
+            return false;
+        }
+    };
+    let image = unpacked.image.as_slice();
+    let name = unpacked.name.clone();
     let mut format = PIXEL_FORMAT_XRGB8888;
     if !environment(ENVIRONMENT_SET_PIXEL_FORMAT, &mut format) {
         log(LOG_ERROR, "the frontend refuses XRGB8888 pixels");
@@ -2070,6 +2215,8 @@ pub unsafe extern "C" fn retro_load_game(info: *const GameInfo) -> bool {
     if core.disk_sides() > 0 {
         declare_disk_control();
     }
+    // LIBRETRO-PORTABLE L9: a computer's floppies or a Data Recorder's tapes in the disk menu.
+    open_shelf(&mut core, &name, unpacked.first, unpacked.packed);
     let hacks = hack_list(&core);
     // LIBRETRO-PORTABLE L8: the player's own cards for the game, beside the built-in ones.
     add_barcode_lists(&mut core, &name);
@@ -2183,6 +2330,174 @@ fn save_directory() -> Option<PathBuf> {
 /// LIBRETRO-PORTABLE L3: plugs the game's Turbo File or Battle Box with its file of the save
 /// folder (`<game>.turbofile`, `<game>.battlebox`, the application's names), a new one when
 /// there is none.
+/// LIBRETRO-PORTABLE L9: the content once unpacked: the game the core loads, under the name it
+/// loads it as, and the media that go with it.
+struct Unpacked {
+    image: Vec<u8>,
+    name: String,
+    /// A floppy or a tape opened as the content, first in the disk menu.
+    first: Option<crate::media::Medium>,
+    /// An archive's floppies and tapes, by their names there.
+    packed: Vec<(String, Vec<u8>)>,
+}
+
+/// The extensions of a game, as the application's `GAME_EXTENSIONS`.
+const GAME_EXTENSIONS: [&str; 6] = ["nes", "unf", "unif", "fds", "qd", "studybox"];
+
+/// The lower-case extension of `name`.
+fn extension_of(name: &str) -> String {
+    std::path::Path::new(name)
+        .extension()
+        .map(|extension| extension.to_string_lossy().to_lowercase())
+        .unwrap_or_default()
+}
+
+/// The content `image` named `name` (from `path`): a `.zip` or `.7z` gives its first game (else
+/// its first floppy or tape) and its media, as the application reads one, named after the
+/// archive so that the saves follow it; a floppy or a tape starts its machine, whose BIOS or
+/// host cartridge is then the game (the application's `media_open.rs`); a Study Box tape gets
+/// its BIOS. The message says what is missing.
+fn unpack_content(image: &[u8], name: &str, path: Option<&std::path::Path>) -> Result<Unpacked, String> {
+    use crate::media::{self, Kind, Medium};
+    let system = system_directory();
+    if let Some(system) = &system {
+        media::create_folders(system);
+    }
+    let stem = std::path::Path::new(name)
+        .file_stem()
+        .map_or_else(|| "game".to_owned(), |stem| stem.to_string_lossy().into_owned());
+    let (bytes, entry, packed) = if crate::archive::is_archive(image) {
+        let mut files = crate::archive::read_all(image)?;
+        let game = files
+            .iter()
+            .position(|(file, _)| GAME_EXTENSIONS.contains(&extension_of(file).as_str()))
+            .or_else(|| files.iter().position(|(file, _)| media::kind_of(file).is_some()))
+            .ok_or_else(|| "the archive holds no game, floppy or tape".to_owned())?;
+        let (entry, bytes) = files.remove(game);
+        let packed = files
+            .into_iter()
+            .filter(|(file, _)| media::kind_of(file).is_some())
+            .collect();
+        (bytes, Some(entry), packed)
+    } else {
+        (image.to_vec(), None, Vec::new())
+    };
+    let label = entry
+        .as_deref()
+        .map_or_else(|| name.to_owned(), |entry| crate::archive::base_name(entry).to_owned());
+    if let Some(kind) = media::kind_of(&label) {
+        let system = system.ok_or_else(|| "the frontend gives no system folder".to_owned())?;
+        let machine = media::machine_for(&system, kind, &bytes)?;
+        let (start, _) = media::start_file(&system, machine).ok_or_else(|| {
+            format!("put {machine}'s start file in Zaxnes/systems/{machine}/bios of the system folder")
+        })?;
+        // A floppy is written back to its file, or out of an archive to a copy in the machine's
+        // folder, which wins over the archive's next time (the archive is never rewritten).
+        let (write_to, bytes) = match (kind, path) {
+            (Kind::Floppy, Some(path)) if entry.is_none() => (Some(media::writable_copy(path)), bytes),
+            (Kind::Floppy, _) => {
+                let copy = media::writable_copy(
+                    &media::folder(&system, machine, zax_gamedb::systems::Media::Floppies).join(&label),
+                );
+                let bytes = std::fs::read(&copy).unwrap_or(bytes);
+                (Some(copy), bytes)
+            }
+            (Kind::Tape, _) => (None, bytes),
+        };
+        log(LOG_INFO, &format!("{label}: started on {machine}"));
+        return Ok(Unpacked {
+            image: start,
+            name: format!("{stem}.nes"),
+            first: Some(Medium {
+                label,
+                bytes,
+                write_to,
+                new_recording: false,
+            }),
+            packed,
+        });
+    }
+    let kind = extension_of(&label);
+    let kind = if GAME_EXTENSIONS.contains(&kind.as_str()) {
+        kind
+    } else {
+        "nes".to_owned()
+    };
+    let image = if kind == "studybox" {
+        package_study_box(&bytes)?
+    } else {
+        bytes
+    };
+    Ok(Unpacked {
+        image,
+        name: if entry.is_some() {
+            format!("{stem}.{kind}")
+        } else {
+            name.to_owned()
+        },
+        first: None,
+        packed,
+    })
+}
+
+/// A Study Box tape with its BIOS `StudyBox.bin` (256 KiB, which the player supplies): in the
+/// system folder, else in `<system>/Zaxnes/systems/study-box/bios`.
+fn package_study_box(tape: &[u8]) -> Result<Vec<u8>, String> {
+    const BIOS: &str = "StudyBox.bin";
+    let system = system_directory().ok_or_else(|| "the frontend gives no system folder".to_owned())?;
+    let bios = std::fs::read(system.join(BIOS))
+        .or_else(|_| {
+            std::fs::read(crate::media::folder(
+                &system,
+                zax_gamedb::systems::STUDY_BOX,
+                zax_gamedb::systems::Media::Bios,
+            )
+            .join(BIOS))
+        })
+        .map_err(|_| {
+            format!("{BIOS} (256 KiB) is needed, in the system folder or in Zaxnes/systems/study-box/bios")
+        })?;
+    zax_nes::rom::package_study_box(tape, &bios)
+}
+
+/// LIBRETRO-PORTABLE L9: the disk menu of the machine the game runs (a computer's floppy drive,
+/// a Data Recorder): `first` (the content), the archive's `packed` media, then the machine's
+/// folder. A floppy opened as the content goes in the drive at once; a tape waits, the tray open,
+/// for the player to type LOAD and shut it (Disc Control).
+fn open_shelf(
+    core: &mut Core,
+    name: &str,
+    first: Option<crate::media::Medium>,
+    packed: Vec<(String, Vec<u8>)>,
+) {
+    use crate::media::{Kind, Shelf};
+    SHELF.with(|shelf| *shelf.borrow_mut() = None);
+    let Some((machine, kind)) = core.media_machine() else {
+        return;
+    };
+    let system = system_directory();
+    let opened = first.is_some();
+    let media = crate::media::shelf(system.as_deref(), machine, kind, first, packed);
+    let stem = std::path::Path::new(name)
+        .file_stem()
+        .map_or_else(|| "game".to_owned(), |stem| stem.to_string_lossy().into_owned());
+    let mut shelf = Shelf::new(machine, kind, media, &stem, system);
+    if opened && kind == Kind::Floppy {
+        let _ = report(shelf.set_ejected(core, false));
+    }
+    log(
+        LOG_INFO,
+        &format!("{machine}: {} media in the disk menu", shelf.media.len()),
+    );
+    if opened && kind == Kind::Tape {
+        show_text(
+            "Tape ready: type LOAD, then Quick Menu > Disc Control > Insert Disc",
+            8.0,
+        );
+    }
+    SHELF.with(|slot| *slot.borrow_mut() = Some(shelf));
+    declare_disk_control();
+}
 /// LIBRETRO-PORTABLE L8: swipes the card `code` of the option when it is a new choice, or
 /// `again` (R3); no card swipes nothing. What came of it is shown.
 fn swipe_card(core: &mut Core, card: &str, again: bool) {
@@ -2324,6 +2639,11 @@ const POINTER_IS_OFFSCREEN: c_uint = 15;
 #[no_mangle]
 pub extern "C" fn retro_unload_game() {
     let _ = with_game(|core| keep_storage(core, true));
+    // LIBRETRO-PORTABLE L9: the floppy written back, a recording kept.
+    if let Some(result) = with_shelf(crate::media::Shelf::close) {
+        let _ = report(result);
+    }
+    SHELF.with(|shelf| *shelf.borrow_mut() = None);
     STORAGE.with(|storage| *storage.borrow_mut() = None);
     GAME.with(|game| *game.borrow_mut() = None);
     MEMORY_MAP.with(|map| map.borrow_mut().clear());

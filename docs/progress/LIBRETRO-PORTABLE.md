@@ -118,3 +118,13 @@ la gestion quand on les package en zip, barcode battler, rob")
   the Arkanoid paddle, L/R/X/Y for Exciting Boxing; the camera keeps the right stick). No hotkey:
   RetroArch keeps the Guide button. A lone Zapper reads player one's light gun (RetroArch gives
   port 2's gun the second mouse, which a one-mouse player lacks).
+- L9 done: `zax_gamedb::systems` (the machines' table, re-exported by the application),
+  `zax-libretro/src/archive.rs` (zip / 7z, read by the core: `block_extract`, and archives come
+  as their path through `SET_CONTENT_INFO_OVERRIDE` because RetroArch 1.22 hands none over in
+  memory to a core that blocks their extraction), `media.rs` (machine of a medium, start file,
+  the disk menu `Shelf`: floppies written back, tapes played, *New recording*), Study Box. Checked
+  in RetroArch 1.22.2: `FBASIC.ima` boots Subor F-BASIC on the SB-2000 rev1 BIOS; a zip of two
+  floppies starts on the first, both in the disk menu. Not checked by hand: swapping in Disc
+  Control, a tape (no Family BASIC dump on disk).
+- Note: RetroArch wrote 5 history entries into the owner's `G:/LB/.../content_history.lpl` before
+  the test config got its own playlists (kept for the owner to decide).
