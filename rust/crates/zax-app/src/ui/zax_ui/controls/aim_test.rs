@@ -19,7 +19,7 @@ use super::ACCENT;
 use crate::input::zapper_aim::{
     uses_raw_devices, zone_rect, AimFrame, AimTarget, NoRawDevices, RawDevices,
 };
-use crate::input::zapper_config::{AimMode, ZapperConfig};
+use crate::input::zapper_config::ZapperConfig;
 use crate::ui::controls::accessories::{self, PICTURE};
 use crate::ui::controls::capture::zapper_name;
 use crate::ui::controls::ControlsModel;
@@ -317,7 +317,7 @@ fn draw_aim_test(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>) {
         "{}  \u{b7}  {}  \u{b7}  {}",
         zapper_name(slot),
         accessories::mode_name(config.mode),
-        if config.mode == AimMode::System {
+        if config.mode.is_pointer() {
             strings::get("controls.zapper.zone.window")
         } else {
             accessories::zone_name(config.zone)

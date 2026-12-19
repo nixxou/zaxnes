@@ -40,6 +40,7 @@ pub fn mode_name(mode: AimMode) -> String {
         AimMode::StickAbsolute => "controls.zapper.mode.stick_absolute",
         AimMode::StickRelative => "controls.zapper.mode.stick_relative",
         AimMode::WiiRemote => "controls.zapper.mode.wiiremote",
+        AimMode::Touch => "controls.zapper.mode.touch",
     })
 }
 
@@ -52,6 +53,7 @@ pub fn mode_help(mode: AimMode) -> String {
         AimMode::StickAbsolute => "controls.zapper.mode.stick_absolute.help",
         AimMode::StickRelative => "controls.zapper.mode.stick_relative.help",
         AimMode::WiiRemote => "controls.zapper.mode.wiiremote.help",
+        AimMode::Touch => "controls.zapper.mode.touch.help",
     })
 }
 
@@ -80,7 +82,7 @@ pub fn zone_help(zone: AimZone) -> String {
 #[must_use]
 pub const fn has_zone(mode: AimMode) -> bool {
     // The Wii Remote aims through the window, as a gun that reports a point of the screen.
-    !matches!(mode, AimMode::System | AimMode::WiiRemote)
+    !matches!(mode, AimMode::System | AimMode::Touch | AimMode::WiiRemote)
 }
 
 /// The name of an IR emitter layout.
@@ -388,6 +390,7 @@ pub fn device_tag(
     match &trigger.device {
         TriggerDevice::AimDevice => match config.mode {
             AimMode::System => text("controls.tag.mouse"),
+            AimMode::Touch => text("controls.tag.touch"),
             AimMode::Raw => raw_tag(&config.raw_device, context.raw),
             AimMode::StickAbsolute | AimMode::StickRelative | AimMode::WiiRemote => {
                 match &config.pad {

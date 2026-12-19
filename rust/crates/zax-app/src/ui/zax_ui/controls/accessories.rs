@@ -1285,7 +1285,7 @@ fn draw_zapper(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>, slot
     ui.text_disabled(accessories::mode_help(config.mode));
 
     match config.mode {
-        AimMode::System => {}
+        AimMode::System | AimMode::Touch => {}
         AimMode::Raw => draw_raw(
             ui,
             &mut config,
@@ -1333,10 +1333,12 @@ fn draw_zapper(ui: &Ui, model: &mut ControlsModel, frame: &mut UiFrame<'_>, slot
     }
     // The system pointer has its cursor; in full screen with the pointer hidden, the sight is
     // drawn in its place.
-    if config.mode == AimMode::System {
+    if config.mode.is_pointer() {
         ui.checkbox(strings::get("controls.zapper.sight"), &mut config.sight);
         draw_crosshair_choice(ui, &mut config, frame);
-        ui.text_disabled(strings::get("controls.zapper.sight.pointer"));
+        if config.mode == AimMode::System {
+            ui.text_disabled(strings::get("controls.zapper.sight.pointer"));
+        }
     }
     if slot.is_zapper() {
         draw_gun(ui, &mut config, slot);

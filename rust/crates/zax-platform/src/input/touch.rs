@@ -677,6 +677,12 @@ pub struct TouchPad {
     pad_top: Option<f32>,
     /// The device's vibrator, opened at the first vibration asked for.
     vibrator: Vibrator,
+    /// A Zapper of the game aims with the pointer: a free finger aims it and pulls its trigger
+    /// where it touches, rather than turning the camera (owner's Retroid, 2026-12-19).
+    aims_zapper: bool,
+    /// A free finger went down to shoot since the last [`TouchPad::take_shot`]: a tap quicker
+    /// than a frame still pulls the trigger once.
+    shot: Option<[f32; 2]>,
 }
 
 /// The finger the mouse stands for.
@@ -711,7 +717,39 @@ impl TouchPad {
             options: TouchOptions::default(),
             pad_top: None,
             vibrator: Vibrator::default(),
+            aims_zapper: false,
+            shot: None,
         }
+    }
+
+    /// Whether a Zapper of the game in play aims with the pointer, for this frame.
+    pub fn set_aims_zapper(&mut self, on: bool) {
+        self.aims_zapper = on;
+        if !self.zapper_free() {
+            self.shot = None;
+        }
+    }
+
+    /// Fingers aim the Zapper: in game, a Zapper on the pointer, the fingers being a touch
+    /// screen's (not the desktop's mouse trying the pad).
+    fn zapper_free(&self) -> bool {
+        self.playing && self.aims_zapper && self.drives_pointer()
+    }
+
+    /// The free finger aiming the Zapper, in drawable pixels: its trigger is held while it
+    /// touches.
+    #[must_use]
+    pub fn zapper_finger(&self) -> Option<[f32; 2]> {
+        if self.zapper_free() {
+            self.fingers.free_points().first().copied()
+        } else {
+            None
+        }
+    }
+
+    /// Where a finger went down to shoot since the last call.
+    pub fn take_shot(&mut self) -> Option<[f32; 2]> {
+        self.shot.take()
     }
 
     /// Whether the pad is on the screen now.
@@ -841,7 +879,7 @@ impl TouchPad {
 
     /// The camera follows free fingers in game, unless the shown pad locks it.
     fn camera_free(&self) -> bool {
-        self.playing && (!self.active() || !self.camera_locked)
+        self.playing && !self.zapper_free() && (!self.active() || !self.camera_locked)
     }
 
     /// One free finger turns the camera; two pinch its zoom.
@@ -935,7 +973,17 @@ impl TouchPad {
         match *event {
             Event::FingerDown {
                 finger_id, x, y, ..
-            } => self.fingers.down(pad, finger_id, at(x, y)),
+            } => {
+                self.fingers.down(pad, finger_id, at(x, y));
+                let free = self
+                    .fingers
+                    .fingers
+                    .last()
+                    .is_some_and(|finger| finger.grip == Grip::Free);
+                if free && self.zapper_free() {
+                    self.shot = Some(at(x, y));
+                }
+            }
             Event::FingerMotion {
                 finger_id, x, y, ..
             } => self.fingers.moved(finger_id, at(x, y)),

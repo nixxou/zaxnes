@@ -118,17 +118,27 @@ pub enum AimMode {
     StickRelative,
     /// A Wii Remote's IR camera, aimed at the emitters around the screen (lot WIIMOTE).
     WiiRemote,
+    /// The touch screen: a finger aims where it touches and holds the trigger while it does
+    /// (owner request, 2026-12-19). The system pointer underneath, which the finger moves.
+    Touch,
 }
 
 impl AimMode {
     /// Every mode, in the order the interface lists them.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::StickAbsolute,
         Self::StickRelative,
         Self::Raw,
         Self::WiiRemote,
+        Self::Touch,
         Self::System,
     ];
+
+    /// Whether the system pointer aims: the mouse, or a finger moving it.
+    #[must_use]
+    pub const fn is_pointer(self) -> bool {
+        matches!(self, Self::System | Self::Touch)
+    }
 
     /// The persisted name.
     #[must_use]
@@ -139,6 +149,7 @@ impl AimMode {
             Self::StickAbsolute => "stickAbsolute",
             Self::StickRelative => "stickRelative",
             Self::WiiRemote => "wiiRemote",
+            Self::Touch => "touch",
         }
     }
 
@@ -160,7 +171,7 @@ impl AimMode {
     #[must_use]
     pub const fn family(self) -> ModeFamily {
         match self {
-            Self::System => ModeFamily::Pointer,
+            Self::System | Self::Touch => ModeFamily::Pointer,
             Self::Raw => ModeFamily::Raw,
             Self::StickAbsolute | Self::StickRelative => ModeFamily::Stick,
             Self::WiiRemote => ModeFamily::Remote,
@@ -1062,10 +1073,11 @@ impl ZapperConfig {
         }
     }
 
-    /// A Zapper the system pointer aims without a sight drawn: a finger on a touch screen.
+    /// A Zapper the touch screen aims, without a sight drawn under the finger.
     #[must_use]
     pub fn finger() -> Self {
         Self {
+            mode: AimMode::Touch,
             sight: false,
             ..Self::default()
         }

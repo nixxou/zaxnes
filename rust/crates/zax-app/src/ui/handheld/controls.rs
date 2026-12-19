@@ -1601,7 +1601,7 @@ impl ControlsScreen {
             ),
         ];
         match config.mode {
-            AimMode::System => {}
+            AimMode::System | AimMode::Touch => {}
             AimMode::Raw => {
                 let (selected, choices) = accessories::raw_choices(&config, &raw);
                 let shown = choices

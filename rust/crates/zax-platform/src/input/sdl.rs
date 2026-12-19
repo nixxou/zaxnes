@@ -646,6 +646,8 @@ pub struct SdlInput {
     pub touch: super::touch::TouchPad,
     /// A finger of the touch pad holds the pointer's left button (it turns the camera).
     touch_drag: bool,
+    /// A finger holds the pointer's right button: the trigger of a Zapper on the pointer.
+    touch_shot: bool,
 }
 
 impl SdlInput {
@@ -660,7 +662,22 @@ impl SdlInput {
             gamepads: SdlGamepadHub::new(sdl.game_controller()?, sdl.joystick()?),
             touch: super::touch::TouchPad::new(!cfg!(target_os = "android")),
             touch_drag: false,
+            touch_shot: false,
         })
+    }
+
+    /// Once a frame, before its events: a Zapper on the pointer shoots where a finger went down
+    /// since the last frame, even if it was lifted already, and while one touches (the right
+    /// button, its trigger).
+    pub fn begin_touch_frame(&mut self) {
+        if let Some(point) = self.touch.take_shot() {
+            self.pointer.position = point;
+            self.pointer.right = true;
+            self.touch_shot = true;
+        } else if self.touch_shot && self.touch.zapper_finger().is_none() {
+            self.pointer.right = false;
+            self.touch_shot = false;
+        }
     }
 
     /// Updates the snapshots with one SDL event.
@@ -708,6 +725,11 @@ impl SdlInput {
     fn follow_touch_camera(&mut self) {
         if !self.touch.drives_pointer() {
             return;
+        }
+        if let Some(point) = self.touch.zapper_finger() {
+            self.pointer.position = point;
+            self.pointer.right = true;
+            self.touch_shot = true;
         }
         if let Some(point) = self.touch.camera_finger() {
             self.pointer.position = point;

@@ -660,7 +660,7 @@ fn owner_of(trigger: &TriggerBinding, config: &ZapperConfig) -> Owner {
         TriggerDevice::PlayerPad(player) => Owner::PlayerPad(*player),
         TriggerDevice::Pad(identity) => Owner::Pad(identity.clone()),
         TriggerDevice::AimDevice => match config.mode {
-            AimMode::System => Owner::SystemMouse,
+            AimMode::System | AimMode::Touch => Owner::SystemMouse,
             AimMode::Raw => Owner::Raw(config.raw_device.clone()),
             AimMode::StickAbsolute | AimMode::StickRelative | AimMode::WiiRemote => {
                 match &config.pad {
@@ -1896,7 +1896,7 @@ impl MouseView {
     /// this mouse.
     fn aims(&self, mode: AimMode, raw_device: &str) -> bool {
         match (self, mode) {
-            (Self::System, AimMode::System) => true,
+            (Self::System, AimMode::System | AimMode::Touch) => true,
             (Self::Raw(id), AimMode::Raw) => raw_device.is_empty() || raw_device == id,
             _ => false,
         }

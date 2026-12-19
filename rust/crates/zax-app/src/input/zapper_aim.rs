@@ -139,7 +139,7 @@ pub fn aim_device(
     raw: RawPresence<'_>,
 ) -> AimDevice {
     match config.mode {
-        AimMode::System => AimDevice::Pointer,
+        AimMode::System | AimMode::Touch => AimDevice::Pointer,
         AimMode::Raw if !raw.running => AimDevice::Missing,
         AimMode::Raw if config.raw_device.is_empty() => AimDevice::Raw(None),
         AimMode::Raw => match raw
@@ -391,7 +391,7 @@ impl ZapperAimer {
     ) -> ZapperAim {
         let port = port.min(1);
         let target = match config.mode {
-            AimMode::System => {
+            AimMode::System | AimMode::Touch => {
                 self.sights[port] = None;
                 AimTarget::Pointer(frame.pointer)
             }
@@ -828,7 +828,7 @@ fn trigger_held(
     };
     match &trigger.device {
         TriggerDevice::AimDevice => match config.mode {
-            AimMode::System => bit(frame.mouse_buttons),
+            AimMode::System | AimMode::Touch => bit(frame.mouse_buttons),
             AimMode::Raw => bit(raw.state(&config.raw_device).buttons),
             AimMode::StickAbsolute | AimMode::StickRelative | AimMode::WiiRemote => {
                 on_pad(aiming_pad(config, frame))

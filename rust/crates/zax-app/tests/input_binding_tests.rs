@@ -1033,7 +1033,7 @@ fn a_handheld_zapper_starts_with_the_stick_moving_a_sight() {
     let mut android = InputBindings::new();
     android.use_android_defaults();
     let main = android.zapper(ZapperSlot::Main);
-    assert_eq!((AimMode::System, false), (main.mode, main.sight));
+    assert_eq!((AimMode::Touch, false), (main.mode, main.sight));
 }
 
 #[test]

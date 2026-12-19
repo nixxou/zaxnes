@@ -352,7 +352,7 @@ pub fn trigger_of(
             TriggerBinding::new(device, TriggerControl::Mouse(*button))
         }
         Captured::Mouse(button) => {
-            let device = if config.mode == AimMode::System {
+            let device = if config.mode.is_pointer() {
                 TriggerDevice::AimDevice
             } else {
                 TriggerDevice::SystemMouse
@@ -425,7 +425,7 @@ pub fn sources_of(
             CaptureSources {
                 keyboard: KeyboardCapture::Keys,
                 pads: PadCapture::Any,
-                raw: mode != AimMode::System,
+                raw: !mode.is_pointer(),
                 mouse: true,
                 hotkey,
                 combinations: false,
