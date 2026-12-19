@@ -745,7 +745,10 @@ fn environment_pointer<T>(cmd: c_uint, data: &mut *const T) -> bool {
 /// it: the BIOS of the system folder, as RetroArch keeps BIOS, else of
 /// `<system>/Zaxnes/systems/fds/bios`, the desktop program's layout (lot SYSTEMS, whose folder is
 /// created here, empty, when missing); a message for the player when it is in neither.
-fn package_disk(image: &[u8], qd: bool) -> Result<Vec<u8>, String> {
+fn package_disk(image: &[u8], qd: bool, packed: &[(String, Vec<u8>)]) -> Result<Vec<u8>, String> {
+    if let Some(bios) = packed_bios(packed, FDS_BIOS) {
+        return zax_nes::rom::package_fds(image, &bios, qd);
+    }
     let system = system_directory();
     let machine_folder = system.as_ref().map(|folder| {
         folder
@@ -772,14 +775,52 @@ fn package_disk(image: &[u8], qd: bool) -> Result<Vec<u8>, String> {
 
 /// A Famicom Network System cartridge `image` with the adapter's kanji ROM, `LH5323M1.bin`
 /// from the system folder or from `<system>/Zaxnes/systems/fns/bios`; `None` without it.
-fn package_kanji(image: &[u8]) -> Option<Vec<u8>> {
+fn package_kanji(image: &[u8], packed: &[(String, Vec<u8>)]) -> Option<Vec<u8>> {
+    if let Some(kanji) = packed_bios(packed, KANJI_ROM) {
+        return zax_nes::rom::package_fns(image, &kanji);
+    }
     let system = system_directory()?;
     let machine_folder = system.join("Zaxnes").join("systems").join("fns").join("bios");
     let _ = std::fs::create_dir_all(&machine_folder);
     [system, machine_folder]
         .iter()
-        .find_map(|folder| std::fs::read(folder.join("LH5323M1.bin")).ok())
+        .find_map(|folder| std::fs::read(folder.join(KANJI_ROM)).ok())
         .and_then(|kanji| zax_nes::rom::package_fns(image, &kanji))
+}
+
+/// The Famicom Network System adapter's kanji ROM.
+const KANJI_ROM: &str = "LH5323M1.bin";
+
+/// Lot ZIP-BIOS: the BIOS `file` among the BIOS files `packed` with the content in its archive,
+/// which wins over the system folder's.
+fn packed_bios(packed: &[(String, Vec<u8>)], file: &str) -> Option<Vec<u8>> {
+    packed
+        .iter()
+        .find(|(name, _)| crate::archive::base_name(name).eq_ignore_ascii_case(file))
+        .map(|(_, bytes)| bytes.clone())
+}
+
+/// Whether the archive entry `name` is a BIOS a game of another kind reads, by its file name.
+fn is_named_bios(name: &str) -> bool {
+    let name = crate::archive::base_name(name);
+    [FDS_BIOS, "StudyBox.bin", KANJI_ROM]
+        .iter()
+        .any(|bios| name.eq_ignore_ascii_case(bios))
+}
+
+/// Whether `bytes`, named `name`, is a computer's BIOS the machine table knows (by its data, or
+/// by its name and size).
+fn is_machine_bios(name: &str, bytes: &[u8]) -> bool {
+    let data_crc = zax_nes::builtin_patches::data_crc(bytes);
+    let size = bytes.len() as u64;
+    zax_gamedb::systems::machine_of_bios(data_crc).is_some()
+        || zax_gamedb::systems::MACHINES.iter().any(|machine| {
+            machine.bios.iter().any(|bios| {
+                bios.data_crc.is_none()
+                    && bios.size == size
+                    && bios.file.eq_ignore_ascii_case(crate::archive::base_name(name))
+            })
+        })
 }
 
 /// The device types a port offers (`ports::PORT_DEVICES`). The frontend keeps a pointer to
@@ -2213,7 +2254,7 @@ pub unsafe extern "C" fn retro_load_game(info: *const GameInfo) -> bool {
         .map(|extension| extension.to_string_lossy().to_lowercase());
     let packaged;
     let image = match kind.as_deref() {
-        Some(kind @ ("fds" | "qd")) => match package_disk(image, kind == "qd") {
+        Some(kind @ ("fds" | "qd")) => match package_disk(image, kind == "qd", &unpacked.bioses) {
             Ok(disk) => {
                 packaged = disk;
                 packaged.as_slice()
@@ -2225,7 +2266,7 @@ pub unsafe extern "C" fn retro_load_game(info: *const GameInfo) -> bool {
         },
         // NES20DB step 6: a Famicom Network System cartridge with the adapter's kanji ROM
         // behind it when the player has one (blank glyphs without).
-        _ if zax_nes::rom::wants_kanji_rom(image) => match package_kanji(image) {
+        _ if zax_nes::rom::wants_kanji_rom(image) => match package_kanji(image, &unpacked.bioses) {
             Some(with_kanji) => {
                 packaged = with_kanji;
                 packaged.as_slice()
@@ -2403,6 +2444,8 @@ struct Unpacked {
     first: Option<crate::media::Medium>,
     /// An archive's floppies and tapes, by their names there.
     packed: Vec<(String, Vec<u8>)>,
+    /// Lot ZIP-BIOS: an archive's BIOS files (`disksys.rom`, `StudyBox.bin`, the kanji ROM).
+    bioses: Vec<(String, Vec<u8>)>,
 }
 
 /// The extensions of a game, as the application's `GAME_EXTENSIONS`.
@@ -2430,21 +2473,30 @@ fn unpack_content(image: &[u8], name: &str, path: Option<&std::path::Path>) -> R
     let stem = std::path::Path::new(name)
         .file_stem()
         .map_or_else(|| "game".to_owned(), |stem| stem.to_string_lossy().into_owned());
-    let (bytes, entry, packed) = if crate::archive::is_archive(image) {
+    let (bytes, entry, packed, bioses) = if crate::archive::is_archive(image) {
         let mut files = crate::archive::read_all(image)?;
+        // A game; else a computer's BIOS, which starts with the archive's media; else the first
+        // floppy or tape.
         let game = files
             .iter()
             .position(|(file, _)| GAME_EXTENSIONS.contains(&extension_of(file).as_str()))
+            .or_else(|| {
+                files.iter().position(|(file, bytes)| {
+                    media::kind_of(file).is_none() && !is_named_bios(file) && is_machine_bios(file, bytes)
+                })
+            })
             .or_else(|| files.iter().position(|(file, _)| media::kind_of(file).is_some()))
             .ok_or_else(|| "the archive holds no game, floppy or tape".to_owned())?;
         let (entry, bytes) = files.remove(game);
+        let (bioses, files): (Vec<_>, Vec<_>) =
+            files.into_iter().partition(|(file, _)| is_named_bios(file));
         let packed = files
             .into_iter()
             .filter(|(file, _)| media::kind_of(file).is_some())
             .collect();
-        (bytes, Some(entry), packed)
+        (bytes, Some(entry), packed, bioses)
     } else {
-        (image.to_vec(), None, Vec::new())
+        (image.to_vec(), None, Vec::new(), Vec::new())
     };
     let label = entry
         .as_deref()
@@ -2479,6 +2531,7 @@ fn unpack_content(image: &[u8], name: &str, path: Option<&std::path::Path>) -> R
                 new_recording: false,
             }),
             packed,
+            bioses,
         });
     }
     let kind = extension_of(&label);
@@ -2488,7 +2541,10 @@ fn unpack_content(image: &[u8], name: &str, path: Option<&std::path::Path>) -> R
         "nes".to_owned()
     };
     let image = if kind == "studybox" {
-        package_study_box(&bytes)?
+        package_study_box(&bytes, &bioses)?
+    } else if entry.is_some() && is_machine_bios(&label, &bytes) {
+        // A computer's BIOS packed with its media: as the core runs it.
+        media::bios_image(bytes)
     } else {
         bytes
     };
@@ -2501,13 +2557,17 @@ fn unpack_content(image: &[u8], name: &str, path: Option<&std::path::Path>) -> R
         },
         first: None,
         packed,
+        bioses,
     })
 }
 
 /// A Study Box tape with its BIOS `StudyBox.bin` (256 KiB, which the player supplies): in the
 /// system folder, else in `<system>/Zaxnes/systems/study-box/bios`.
-fn package_study_box(tape: &[u8]) -> Result<Vec<u8>, String> {
+fn package_study_box(tape: &[u8], packed: &[(String, Vec<u8>)]) -> Result<Vec<u8>, String> {
     const BIOS: &str = "StudyBox.bin";
+    if let Some(bios) = packed_bios(packed, BIOS) {
+        return zax_nes::rom::package_study_box(tape, &bios);
+    }
     let system = system_directory().ok_or_else(|| "the frontend gives no system folder".to_owned())?;
     let bios = std::fs::read(system.join(BIOS))
         .or_else(|_| {
@@ -2770,6 +2830,41 @@ mod tests {
             image.extend_from_slice(&side);
         }
         zax_nes::rom::package_fds(&image, &bios, false).unwrap_or_default()
+    }
+
+    /// Lot ZIP-BIOS: a disk image zipped with `disksys.rom` takes that BIOS, whatever the system
+    /// folder holds.
+    #[test]
+    fn a_zipped_disk_takes_the_bios_of_its_archive() {
+        use std::io::Write;
+        let mut bios = vec![0xA5; 0x2000];
+        bios[..3].copy_from_slice(&[0x4C, 0x00, 0xE0]);
+        let mut image = b"FDS\x1A\x01".to_vec();
+        image.resize(16, 0);
+        let mut side = vec![0u8; 65_500];
+        side[0] = 0x01;
+        side[1..15].copy_from_slice(b"*NINTENDO-HVC*");
+        image.extend_from_slice(&side);
+        let mut zipped = std::io::Cursor::new(Vec::new());
+        {
+            let mut writer = zip::ZipWriter::new(&mut zipped);
+            for (name, bytes) in [("Game.fds", &image), ("DISKSYS.ROM", &bios)] {
+                let started = writer.start_file(name, zip::write::SimpleFileOptions::default());
+                assert!(started.is_ok());
+                assert!(writer.write_all(bytes).is_ok());
+            }
+            assert!(writer.finish().is_ok());
+        }
+        let Ok(unpacked) = unpack_content(zipped.get_ref(), "Game.zip", None) else {
+            unreachable!("the archive unpacks");
+        };
+        assert_eq!("Game.fds", unpacked.name);
+        assert!(unpacked.packed.is_empty(), "the BIOS is no medium");
+        let packaged = package_disk(&unpacked.image, false, &unpacked.bioses);
+        assert_eq!(
+            packaged.ok(),
+            zax_nes::rom::package_fds(&image, &bios, false).ok()
+        );
     }
 
     /// The frontend's disk menu (lot LIBRETRO-MORE): four sides, labelled, the tray opened, a

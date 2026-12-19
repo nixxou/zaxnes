@@ -88,7 +88,10 @@ frontends.
   game's CRC, `1A2B3C4D.tsv`), one card a line: its code, a tab, its name.
 - **Famicom Disk System** images (`.fds`, `.qd`), with the BIOS `disksys.rom` (8 KiB, which you
   supply) in the RetroArch system folder, or in `<system folder>/Zaxnes/systems/fds/bios` as the
-  desktop program arranges it. The frontend's disk menu (Quick Menu > Disc Control)
+  desktop program arranges it, or in the same `.zip` / `.7z` as the image (which then wins; the
+  same goes for `StudyBox.bin` with a Study Box tape, the kanji ROM `LH5323M1.bin` with a Famicom
+  Network System cartridge, and a computer's BIOS with its floppies or tapes). The frontend's disk
+  menu (Quick Menu > Disc Control)
   opens the drive and turns the disk over: each side of a disk is one "disc", labelled
   "Disk 1 side A" and so on; the drive also changes sides by itself when a game asks for one.
 - **VS. System** games: the cabinet's DIP switches are core options; the coins and the service

@@ -173,13 +173,31 @@ pub fn read_games(archive: &Path, entries: &[&str]) -> Result<Vec<(String, RomDa
     let Some(mut opened) = open_archive(archive)? else {
         return Ok(Vec::new());
     };
-    let files = opened.read(entries)?;
+    // Lot ZIP-BIOS: the archive's BIOS files, read in the same pass, package its disks.
+    let names = opened.names();
+    let bioses: Vec<&str> = names
+        .iter()
+        .filter(|name| is_named_bios(name) && !entries.contains(&name.as_str()))
+        .map(String::as_str)
+        .collect();
+    let wanted: Vec<&str> = entries.iter().copied().chain(bioses.iter().copied()).collect();
+    let (packed, files): (Vec<_>, Vec<_>) = opened
+        .read(&wanted)?
+        .into_iter()
+        .partition(|(entry, _)| bioses.contains(&entry.as_str()));
+    let packed: Vec<PackedFile> = packed
+        .into_iter()
+        .map(|(entry, bytes)| PackedFile {
+            name: base_name(&entry).to_owned(),
+            bytes,
+        })
+        .collect();
     Ok(files
         .into_iter()
         .filter_map(|(entry, bytes)| {
             let kind = extension_of(&entry);
             let name = format!("{}.{kind}", stem_of(base_name(&entry)));
-            package(&kind, bytes, name, archive)
+            package(&kind, bytes, name, archive, &packed)
                 .ok()
                 .map(|rom| (entry, rom))
         })
@@ -241,7 +259,7 @@ pub fn read_content(path: &Path) -> Result<GameContent, String> {
         Some("rar") => return Err(RAR_UNSUPPORTED_MESSAGE.to_owned()),
         Some(kind @ ("studybox" | "fds" | "qd")) => {
             let bytes = fs::read(path).map_err(|error| error.to_string())?;
-            package(kind, bytes, file_name(path), path)?
+            package(kind, bytes, file_name(path), path, &[])?
         }
         _ => {
             let image = fs::read(path).map_err(|error| error.to_string())?;
@@ -254,7 +272,7 @@ pub fn read_content(path: &Path) -> Result<GameContent, String> {
                 return read_archive(path, Archive::seven_zip(Cursor::new(image))?, None);
             }
             // A Famicom Network System cartridge gets the kanji ROM as from an archive.
-            package("nes", image, file_name(path), path)?
+            package("nes", image, file_name(path), path, &[])?
         }
     };
     Ok(GameContent {
@@ -266,23 +284,37 @@ pub fn read_content(path: &Path) -> Result<GameContent, String> {
 }
 
 /// The game `bytes` of the kind `kind` (an extension), named `name`: a disk image or a tape is
-/// packaged with its BIOS, looked for from `beside` (the file, or the archive it came out of).
-fn package(kind: &str, bytes: Vec<u8>, name: String, beside: &Path) -> Result<RomData, String> {
+/// packaged with its BIOS, taken from `packed` (the BIOS files of its archive) else looked for
+/// from `beside` (the file, or the archive it came out of).
+fn package(
+    kind: &str,
+    bytes: Vec<u8>,
+    name: String,
+    beside: &Path,
+    packed: &[PackedFile],
+) -> Result<RomData, String> {
+    let find = |machine: &str, bios: &str| {
+        packed
+            .iter()
+            .find(|file| file.name.eq_ignore_ascii_case(bios))
+            .map(|file| file.bytes.clone())
+            .or_else(|| find_bios(beside, machine, bios))
+    };
     let image = match kind {
         "studybox" => {
-            let bios = find_bios(beside, crate::systems::STUDY_BOX, STUDY_BOX_BIOS)
+            let bios = find(crate::systems::STUDY_BOX, STUDY_BOX_BIOS)
                 .ok_or_else(|| STUDY_BOX_BIOS_MISSING_MESSAGE.to_owned())?;
             zax_nes::rom::package_study_box(&bytes, &bios)?
         }
         "fds" | "qd" => {
-            let bios = find_bios(beside, crate::systems::FDS, FDS_BIOS)
+            let bios = find(crate::systems::FDS, FDS_BIOS)
                 .ok_or_else(|| FDS_BIOS_MISSING_MESSAGE.to_owned())?;
             zax_nes::rom::package_fds(&bytes, &bios, kind == "qd")?
         }
         // NES20DB step 6: a Famicom Network System cartridge reads the adapter's kanji ROM; the
         // player's copy goes behind its ROMs when there is one (the glyphs are blank without).
         _ if zax_nes::rom::wants_kanji_rom(&bytes) => {
-            find_bios(beside, crate::systems::FNS, FNS_KANJI_ROM)
+            find(crate::systems::FNS, FNS_KANJI_ROM)
                 .and_then(|kanji| zax_nes::rom::package_fns(&bytes, &kanji))
                 .unwrap_or(bytes)
         }
@@ -306,6 +338,81 @@ fn bit79_image(bytes: Vec<u8>) -> Vec<u8> {
         }
     }
     bytes
+}
+
+/// Whether the archive entry `name` is a BIOS a game of another kind reads, by its file name:
+/// the Disk System's, the Study Box's or the Famicom Network System's kanji ROM (lot ZIP-BIOS).
+fn is_named_bios(name: &str) -> bool {
+    let name = base_name(name);
+    [FDS_BIOS, STUDY_BOX_BIOS, FNS_KANJI_ROM]
+        .iter()
+        .any(|bios| name.eq_ignore_ascii_case(bios))
+}
+
+/// The entry of the archive that is its game: `wanted`, else its first file with a game's
+/// extension, else a computer's BIOS (which starts with the archive's media), else the first file
+/// that is neither a profile, a pack, a medium nor a BIOS another game reads, read as a `.nes`
+/// (what the zip reader always did with its first entry).
+fn choose_game<R: Read + Seek>(
+    archive: &mut Archive<R>,
+    names: &[String],
+    wanted: Option<&str>,
+) -> Result<String, String> {
+    let extra = |name: &str| [PROFILE_EXTENSION, PACK_EXTENSION].contains(&extension_of(name).as_str());
+    wanted
+        .and_then(|entry| names.iter().find(|name| *name == entry))
+        .or_else(|| {
+            names
+                .iter()
+                .find(|name| GAME_EXTENSIONS.contains(&extension_of(name).as_str()))
+        })
+        .cloned()
+        .or_else(|| machine_bios_entry(archive, names))
+        .or_else(|| {
+            names
+                .iter()
+                .find(|name| {
+                    !extra(name)
+                        && !MEDIA_EXTENSIONS.contains(&extension_of(name).as_str())
+                        && !is_named_bios(name)
+                })
+                .or_else(|| names.iter().find(|name| !extra(name)))
+                .cloned()
+        })
+        .ok_or_else(|| UNCOMPRESSION_FAILED_MESSAGE.to_owned())
+}
+
+/// Lot ZIP-BIOS: in an archive with no game's extension, the entry that is a computer's BIOS
+/// (the machine table knows its data, or its name and size), which then starts with the
+/// archive's floppies and tapes; none when there is none.
+fn machine_bios_entry<R: Read + Seek>(archive: &mut Archive<R>, names: &[String]) -> Option<String> {
+    let candidates: Vec<&str> = names
+        .iter()
+        .filter(|name| {
+            let kind = extension_of(name);
+            ![PROFILE_EXTENSION, PACK_EXTENSION].contains(&kind.as_str())
+                && !MEDIA_EXTENSIONS.contains(&kind.as_str())
+                && !is_named_bios(name)
+        })
+        .map(String::as_str)
+        .collect();
+    if candidates.len() < 2 {
+        return None;
+    }
+    let files = archive.read(&candidates).ok()?;
+    files.into_iter().find_map(|(name, bytes)| {
+        let data_crc = zax_nes::builtin_patches::data_crc(&bytes);
+        let size = bytes.len() as u64;
+        let known = zax_gamedb::systems::machine_of_bios(data_crc).is_some()
+            || zax_gamedb::systems::MACHINES.iter().any(|machine| {
+                machine.bios.iter().any(|bios| {
+                    bios.data_crc.is_none()
+                        && bios.size == size
+                        && bios.file.eq_ignore_ascii_case(base_name(&name))
+                })
+            });
+        known.then_some(name)
+    })
 }
 
 /// The Famicom Network System adapter's kanji ROM, which the player supplies (NES20DB step 6).
@@ -681,22 +788,13 @@ fn read_archive<R: Read + Seek>(
             return Err(UNCOMPRESSION_FAILED_MESSAGE.to_owned());
         }
     }
-    let game = wanted
-        .and_then(|entry| names.iter().find(|name| *name == entry))
-        .or_else(|| {
-            names
-                .iter()
-                .find(|name| GAME_EXTENSIONS.contains(&extension_of(name).as_str()))
-        })
-        .or_else(|| {
-            // No game's extension: the first file that is neither a profile nor a pack, read as a
-            // `.nes` (what the zip reader always did with its first entry).
-            names.iter().find(|name| {
-                ![PROFILE_EXTENSION, PACK_EXTENSION].contains(&extension_of(name).as_str())
-            })
-        })
-        .cloned()
-        .ok_or_else(|| UNCOMPRESSION_FAILED_MESSAGE.to_owned())?;
+    let game = choose_game(&mut archive, &names, wanted)?;
+    // Lot ZIP-BIOS: a BIOS packed with the game (the Disk System's, the Study Box's, the kanji
+    // ROM) wins over the one beside the archive or in `systems/<id>/bios`.
+    let bioses: Vec<&String> = names
+        .iter()
+        .filter(|name| *name != &game && is_named_bios(name))
+        .collect();
     // The profiles and packs are read with the game, in the same pass (a solid 7z decodes in
     // order), and chosen once its region is known (owner request, `extras`).
     let extras: Vec<&String> = names
@@ -710,6 +808,7 @@ fn read_archive<R: Read + Seek>(
     let to_read: Vec<&str> = std::iter::once(game.as_str())
         .chain(extras.iter().map(|name| name.as_str()))
         .chain(media.iter().map(|name| name.as_str()))
+        .chain(bioses.iter().map(|name| name.as_str()))
         .collect();
     let mut files = archive.read(&to_read)?;
     let mut take = |name: &str| {
@@ -752,6 +851,10 @@ fn read_archive<R: Read + Seek>(
         .iter()
         .filter_map(|name| packed(Some((*name).clone())))
         .collect();
+    let packed_bios: Vec<PackedFile> = bioses
+        .iter()
+        .filter_map(|name| packed(Some((*name).clone())))
+        .collect();
     // The game takes the archive's name with its own kind: the saves and states of an archived
     // game are named after the archive, as they were; one game of several, after its entry.
     let stem = match wanted {
@@ -767,7 +870,7 @@ fn read_archive<R: Read + Seek>(
     } else {
         "nes".to_owned()
     };
-    let rom = package(&kind, bytes, format!("{stem}.{kind}"), path)?;
+    let rom = package(&kind, bytes, format!("{stem}.{kind}"), path, &packed_bios)?;
     Ok(GameContent {
         rom,
         profile,
@@ -980,6 +1083,29 @@ mod tests {
         let single = temp("Single.zip");
         zip_of(&single, &[("Game.nes", b"NES\x1arom")]);
         assert_eq!(None, several_games(&single));
+    }
+
+    /// Lot ZIP-BIOS: a disk image zipped with `disksys.rom` takes that BIOS, which no folder
+    /// holds; the BIOS is neither the game nor a medium.
+    #[test]
+    fn a_zipped_disk_takes_the_bios_of_its_archive() {
+        let mut bios = vec![0xA5; 0x2000];
+        bios[..3].copy_from_slice(&[0x4C, 0x00, 0xE0]);
+        let mut image = b"FDS\x1A\x01".to_vec();
+        image.resize(16, 0);
+        let mut side = vec![0u8; 65_500];
+        side[0] = 0x01;
+        side[1..15].copy_from_slice(b"*NINTENDO-HVC*");
+        image.extend_from_slice(&side);
+        let path = temp("Zipped Disk.zip");
+        zip_of(&path, &[("Disksys.rom", &bios), ("Game.fds", &image)]);
+        let content = read_content(&path).expect("content");
+        assert_eq!(content.rom.name, "Zipped Disk.fds");
+        assert_eq!(
+            Ok(content.rom.image),
+            zax_nes::rom::package_fds(&image, &bios, false)
+        );
+        assert_eq!(0, content.media.len());
     }
 
     #[test]
