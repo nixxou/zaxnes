@@ -36,6 +36,9 @@ And even without the 3D, it's a solid NES emulator:
   fast or accurate with one slider. ([details](#fast-or-accurate))
 - **Extra cores.** FCEUX, and a NesHawk-compatible core that plays BizHawk TAS movies (`.bk2`)
   in sync. ([details](#three-engines))
+- **Light guns and accessories.** The Zapper aims with the mouse, a stick, a touch screen or a Wii
+  Remote. A virtual R.O.B. plays next to the game, and most Famicom add-ons work, the keyboards
+  and the modem included. ([details](#and-the-rest))
 - **The usual extras.** Rewind, save states, run-ahead, RetroAchievements and RetroArch shaders.
   ([details](#and-the-rest))
 
@@ -217,8 +220,20 @@ Each game can run on one of three engines, picked in its options:
   built-in cheat database of 1958 games (or your own Mesen or libretro sheets), matched to the
   ROM by its No-Intro name,
   and a RAM search to find your own.
+- **Controllers**: one Controls window for pads, hotkeys and accessories. Zappers have a sight per
+  player and aim with the mouse, a light gun, a stick, the touch screen on Android or a Wii Remote
+  (native, no driver). The Power Pad, the Hyper Shots, the Arkanoid paddle, the Oeka Kids tablet,
+  the barcode readers and the other Famicom controllers are there too, and R.O.B. stands in 3D
+  next to Gyromite and Stack-Up.
+- **Famicom computers**: Family BASIC with its keyboard and tapes, the Subor machines and other
+  Famiclone computers with their floppies. Each machine's BIOS and media go in a `systems` folder.
+- **Famicom modem**: the Famicom Network System with a server of its own. Super Mario Club browses
+  nintendo.com, and JRA-PAT takes horse racing bets again.
+- **The picture**: a built-in CRT look on every renderer, scanline shapes, frame blending, pixel
+  aspect, scaling and overscan settings, and bezels from The Bezel Project.
 - A **console interface** made for the gamepad, on handhelds and on the desktop (F1), with a
   touch pad on Android.
+- The **RetroArch core** does what the app does, the Wii Remote aside.
 - Vulkan and DirectX 12 on the desktop, besides OpenGL. In Vulkan, ReShade can use the depth of
   the 3D scene.
 

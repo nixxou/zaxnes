@@ -540,8 +540,15 @@ impl Running {
 
     /// One displayed frame. Returns false once the application is to close.
     /// Logs the displayed and emulated frame rates every 5 seconds (the display's own rate
-    /// seen, for the smooth scrolling between frames).
+    /// seen, for the smooth scrolling between frames), only while the frame profiler is on:
+    /// nothing is written in a loop by default (owner request, 2026-12-20).
     fn log_rates(&mut self, emulated: u32) {
+        if self.profiler.is_none() {
+            // The window starts afresh when the profiler is turned on.
+            self.rate_count = (0, 0);
+            self.rate_since = Instant::now();
+            return;
+        }
         self.rate_count.0 += 1;
         self.rate_count.1 += emulated;
         let seconds = self.rate_since.elapsed().as_secs_f64();
