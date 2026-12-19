@@ -1647,9 +1647,10 @@ impl InputPorts {
         }
         if self.city_patrolman.is_some() {
             // The trigger pulled with the aim off the screen is the reload (the Zapper's "shot
-            // off the screen"), FIDELITY-LEADS UM5.
+            // off the screen"), FIDELITY-LEADS UM5. The Zapper's byte is what its port reads:
+            // bit 4 set while the trigger is released (`zax_render::zapper::RELEASED_BYTE`).
             let aim = self.zapper[1];
-            let held = self.port_byte(1) & 0x10 != 0;
+            let held = self.port_byte(1) & 0x10 == 0;
             let on_screen = aim.is_on_screen();
             if let Some(gun) = self.city_patrolman.as_mut() {
                 gun.write(value, cycle, || {

@@ -41,7 +41,8 @@ fn um6578_images_draw() {
                 core.input_ports_mut()
                     .set_zapper_position(1, zax_nes::input::ZapperPosition::new(x, y))
                     .unwrap();
-                if frame % 40 >= 34 {
+                // Port 2's Zapper byte reads 0x10 while the trigger is released.
+                if frame % 40 < 34 {
                     input |= 0x1000;
                 }
             }
