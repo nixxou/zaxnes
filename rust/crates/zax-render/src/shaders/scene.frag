@@ -72,6 +72,62 @@ float zaxLowerHalves(float a, float b)
     return (upTo - from) / max(b - a, 1e-5);
 }
 
+// Lot SCANLINES (owner request, 2026-12-19): the weight of a shaped scanline at `p` (0 at the
+// top of the console row, 1 at its bottom) over the sRGB colour `t`, applied to the linear
+// colour. Own formulas after the shapes of the slang shaders: 1 a sine of constant depth
+// (scanlines-sine-abs, zfast-crt), 2 a Gaussian beam wider on bright colours (crt-geom), 3 a
+// sharp exponential beam (crt-lottes's hard scan), 5 to 10 a television set: a beam whose width
+// goes from a dark to a bright value with the colour and whose edge is a cubic (the widths and
+// attacks of the Sony Megatron presets: PVM 20L4, PVM 2730, JVC TM-H1950CG, JVC D series,
+// Bang & Olufsen MX8000, AEG CTV 4800). Each gives back part of the light the gaps take.
+vec3 zaxScanlineWeight(int shape, float p, vec3 t)
+{
+    float f = p - 0.5;
+    if (shape == 1)
+    {
+        float s = sin(3.14159265 * p);
+        return vec3(mix(0.65, 1.0, s * s) / 0.825);
+    }
+    if (shape == 2)
+    {
+        vec3 sigma = mix(vec3(0.16), vec3(0.30), t);
+        return exp(-0.5 * (f * f) / (sigma * sigma)) * 1.5;
+    }
+    if (shape == 3)
+    {
+        return vec3(exp2(-14.0 * f * f) * 1.5);
+    }
+    vec3 tv = vec3(1.0, 1.1, 0.85);
+    if (shape == 5)
+    {
+        tv = vec3(0.25, 0.40, 0.15);
+    }
+    else if (shape == 6)
+    {
+        tv = vec3(0.55, 0.90, 0.13);
+    }
+    else if (shape == 7)
+    {
+        tv = vec3(0.20, 0.75, 1.00);
+    }
+    else if (shape == 8)
+    {
+        tv = vec3(0.20, 1.05, 0.30);
+    }
+    else if (shape == 9)
+    {
+        tv = vec3(0.65, 0.90, 0.50);
+    }
+    vec3 width = mix(vec3(tv.x), vec3(tv.y), t);
+    vec3 u = clamp(abs(f) * 2.0 / width, 0.0, 1.0);
+    vec3 a = tv.z * t;
+    vec3 v = 1.0 - u;
+    vec3 beam = v * v * v + 3.0 * v * v * u + 3.0 * v * u * u * a;
+    vec3 average = min(vec3(1.0), width * (2.0 + a) * 0.25);
+    vec3 gain = clamp(mix(vec3(1.0), 1.0 / average, 0.6), 1.0, 1.8);
+    return beam * gain;
+}
+
 // Lot SCALING (owner request, 2026-11-28): the scanlines over the linear colour `c` of the 2D
 // picture at row `y` (texels), a screen pixel spanning `footprint` rows, as the NES Mini preset
 // draws them (its formula on the sRGB colour, intensity 0.15): the lower half of each console
@@ -82,11 +138,31 @@ vec3 zaxScanlines(vec3 c, float y, float footprint)
     {
         return c;
     }
-    float dark = zaxLowerHalves(y - 0.5 * footprint, y + 0.5 * footprint);
+    // Lot SCANLINES (owner request, 2026-12-19): the shape in bits 5 to 8 (scene::SCANLINES_*).
+    int shape = (uPictureFilter >> 5) & 15;
     vec3 t = zaxToSrgb3(c);
-    vec3 high = (1.15 - 0.2 * t) * t;
-    vec3 low = (0.85 + 0.1 * t) * t;
-    return zaxToLinear3(clamp(mix(high, low, dark), 0.0, 1.0));
+    if (shape == 4)
+    {
+        // Black: the lower half of each console row nearly black, as the line doublers draw it.
+        float black = zaxLowerHalves(y - 0.5 * footprint, y + 0.5 * footprint);
+        return c * mix(1.0, 0.06, black);
+    }
+    if (shape < 1 || shape > 10)
+    {
+        float dark = zaxLowerHalves(y - 0.5 * footprint, y + 0.5 * footprint);
+        vec3 high = (1.15 - 0.2 * t) * t;
+        vec3 low = (0.85 + 0.1 * t) * t;
+        return zaxToLinear3(clamp(mix(high, low, dark), 0.0, 1.0));
+    }
+    // The beam shapes, sampled four times across the screen pixel so that they do not shimmer
+    // when a screen pixel spans a good share of a console row.
+    vec3 weight = vec3(0.0);
+    for (int k = 0; k < 4; k++)
+    {
+        float at = y + footprint * (float(k) * 0.25 - 0.375);
+        weight += zaxScanlineWeight(shape, fract(at), t);
+    }
+    return clamp(c * weight * 0.25, 0.0, 1.0);
 }
 
 // A texel of the direct texture, clamped to its edges.

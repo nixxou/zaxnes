@@ -267,6 +267,7 @@ const NES_PICTURE: &[LayoutEntry] = &[
     LayoutEntry::Row(SettingId::VideoScaling),
     LayoutEntry::Row(SettingId::VideoScalingFillHeight),
     LayoutEntry::Row(SettingId::VideoScanlines),
+    LayoutEntry::Row(SettingId::VideoScanlinesShape),
     LayoutEntry::Row(SettingId::VideoFrameBlend),
     LayoutEntry::Row(SettingId::VideoCrtBeam),
     LayoutEntry::Row(SettingId::VideoPotato),

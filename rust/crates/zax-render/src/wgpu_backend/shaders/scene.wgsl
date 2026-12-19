@@ -314,12 +314,63 @@ fn zax_lower_halves(a: f32, b: f32) -> f32 {
 
 // The scanlines over the linear colour `c` of the 2D picture (`modes2.w` bit 3), as the NES Mini
 // preset draws them; as `zaxScanlines` in scene.frag.
-fn zax_scanlines(c: vec3<f32>, y: f32, footprint: f32) -> vec3<f32> {
-    let dark = zax_lower_halves(y - 0.5 * footprint, y + 0.5 * footprint);
+// Lot SCANLINES: the other shapes (`modes2.w` bits 5 to 8, scene::SCANLINES_*), as
+// `zaxScanlines` in scene.frag.
+fn zax_scanlines(c: vec3<f32>, y: f32, footprint: f32, shape: i32) -> vec3<f32> {
     let t = zax_to_srgb3(c);
-    let high = (1.15 - 0.2 * t) * t;
-    let low = (0.85 + 0.1 * t) * t;
-    return zax_to_linear3(clamp(mix(high, low, vec3<f32>(dark)), vec3<f32>(0.0), vec3<f32>(1.0)));
+    if (shape == 4) {
+        let dark = zax_lower_halves(y - 0.5 * footprint, y + 0.5 * footprint);
+        return c * mix(1.0, 0.06, dark);
+    }
+    if (shape < 1 || shape > 10) {
+        let dark = zax_lower_halves(y - 0.5 * footprint, y + 0.5 * footprint);
+        let high = (1.15 - 0.2 * t) * t;
+        let low = (0.85 + 0.1 * t) * t;
+        return zax_to_linear3(clamp(mix(high, low, vec3<f32>(dark)), vec3<f32>(0.0), vec3<f32>(1.0)));
+    }
+    var weight = vec3<f32>(0.0);
+    for (var k = 0; k < 4; k = k + 1) {
+        let at = y + footprint * (f32(k) * 0.25 - 0.375);
+        weight = weight + zax_scanline_weight(shape, fract(at), t);
+    }
+    return clamp(c * weight * 0.25, vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+// Lot SCANLINES: the weight of a shaped scanline at `p` (0 at the top of the console row, 1 at
+// its bottom) over the sRGB colour `t`, as `zaxScanlineWeight` in scene.frag.
+fn zax_scanline_weight(shape: i32, p: f32, t: vec3<f32>) -> vec3<f32> {
+    let f = p - 0.5;
+    if (shape == 1) {
+        let s = sin(3.14159265 * p);
+        return vec3<f32>(mix(0.65, 1.0, s * s) / 0.825);
+    }
+    if (shape == 2) {
+        let sigma = mix(vec3<f32>(0.16), vec3<f32>(0.30), t);
+        return exp(-0.5 * (f * f) / (sigma * sigma)) * 1.5;
+    }
+    if (shape == 3) {
+        return vec3<f32>(exp2(-14.0 * f * f) * 1.5);
+    }
+    var tv = vec3<f32>(1.0, 1.1, 0.85);
+    if (shape == 5) {
+        tv = vec3<f32>(0.25, 0.40, 0.15);
+    } else if (shape == 6) {
+        tv = vec3<f32>(0.55, 0.90, 0.13);
+    } else if (shape == 7) {
+        tv = vec3<f32>(0.20, 0.75, 1.00);
+    } else if (shape == 8) {
+        tv = vec3<f32>(0.20, 1.05, 0.30);
+    } else if (shape == 9) {
+        tv = vec3<f32>(0.65, 0.90, 0.50);
+    }
+    let width = mix(vec3<f32>(tv.x), vec3<f32>(tv.y), t);
+    let u = clamp(abs(f) * 2.0 / width, vec3<f32>(0.0), vec3<f32>(1.0));
+    let a = tv.z * t;
+    let v = 1.0 - u;
+    let beam = v * v * v + 3.0 * v * v * u + 3.0 * v * u * u * a;
+    let average = min(vec3<f32>(1.0), width * (2.0 + a) * 0.25);
+    let gain = clamp(mix(vec3<f32>(1.0), 1.0 / average, 0.6), vec3<f32>(1.0), vec3<f32>(1.8));
+    return beam * gain;
 }
 
 // The Robidoux Soft cubic (a Mitchell-Netravali filter, B = 0.6796, C = 0.1602) at the distance
@@ -435,7 +486,8 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
             albedo = direct.rgb;
             if ((draw.modes2.w & 8) != 0) {
                 albedo = zax_to_srgb3(zax_scanlines(zax_to_linear3(direct.rgb), uv.y,
-                                                    picture_footprint.y));
+                                                    picture_footprint.y,
+                                                    (draw.modes2.w >> 5u) & 15));
             }
             texel_alpha = direct.a;
         }

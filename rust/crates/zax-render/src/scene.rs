@@ -294,11 +294,34 @@ pub const PICTURE_ROBIDOUX: i32 = 4;
 /// The code the scene shaders read for the 2D picture (`uPictureFilter`, `modes2.w`): the filter
 /// (`PICTURE_*`) in its 3 low bits, bit 3 the scanlines (owner request, 2026-11-28), bit 4 set:
 /// the picture drawn unlit, in the palette's colours (owner remark, 2026-11-28: lit by the
-/// scene's light it came out about 11 % darker than the backdrop around it).
+/// scene's light it came out about 11 % darker than the backdrop around it). Lot SCANLINES (owner
+/// request, 2026-12-19): `scanlines` is the shape (`SCANLINES_*`) when they are on, kept in bits
+/// 5 to 8.
 #[must_use]
-pub const fn picture_code(filter: i32, scanlines: bool) -> i32 {
-    (filter & 7) | if scanlines { 8 } else { 0 } | PICTURE_UNLIT
+pub const fn picture_code(filter: i32, scanlines: Option<i32>) -> i32 {
+    let lines = match scanlines {
+        Some(shape) => 8 | ((shape & 15) << 5),
+        None => 0,
+    };
+    (filter & 7) | lines | PICTURE_UNLIT
 }
+
+/// Lot SCANLINES: the scanline shapes of `video.scanlines_shape`, as the scene shaders read them.
+/// The NES Mini preset's light lines (the shape since 2026-11-28).
+pub const SCANLINES_LIGHT: i32 = 0;
+/// A sine over each console row, the same depth on every colour.
+pub const SCANLINES_SINE: i32 = 1;
+/// A Gaussian beam, wider on bright colours.
+pub const SCANLINES_GAUSSIAN: i32 = 2;
+/// A sharp beam with steep edges.
+pub const SCANLINES_HARD: i32 = 3;
+/// Every other screen line nearly black, as the line doublers draw them.
+pub const SCANLINES_BLACK: i32 = 4;
+/// The first of the television models (5 to 10): a beam whose width goes from a dark to a
+/// bright value with the colour.
+pub const SCANLINES_FIRST_SET: i32 = 5;
+/// The number of shapes.
+pub const SCANLINES_COUNT: i32 = 11;
 
 /// The bit of [`picture_code`] that draws the 2D picture unlit.
 pub const PICTURE_UNLIT: i32 = 16;

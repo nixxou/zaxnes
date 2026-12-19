@@ -931,6 +931,14 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
         "Integer scaling: cut rows to fill the height",
     ),
     ("setting.video.scanlines", "Scanlines"),
+    ("setting.video.scanlines_shape", "Scanline shape"),
+    ("option.Light lines", "Light"),
+    ("option.Sine", "Sine"),
+    ("option.Gaussian beam", "Gaussian beam"),
+    ("option.Hard lines", "Hard"),
+    ("option.Black lines", "Black"),
+    ("menu.video.scanlines_off", "Off"),
+    ("menu.video.scanlines_sets", "Television models"),
     ("setting.video.frame_blend", "Frame blend (every game)"),
     ("setting.video.crt_beam", "CRT beam simulator"),
     ("setting.video.potato", "CRT television look (OpenGL)"),
@@ -1184,6 +1192,14 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
          The picture shakes while it scrolls. For the games of the boards that do it alone, \
          choose the MXM flicker fix in the Emulation tab instead. 2D picture only; a Famicom 3D \
          System game is never mixed. Default: off.",
+    ),
+    (
+        "detail.video.scanlines_shape",
+        "The shape of the scanlines: light (the NES Classic Mini's), a sine, a Gaussian beam that \
+         widens on bright colours, hard lines, black lines as a line doubler draws them, or the \
+         beam of a television model (Sony PVM 20L4 and 2730, JVC TM-H1950CG and D series, Bang & \
+         Olufsen MX8000, AEG CTV 4800). The beam shapes need a few screen pixels a console row. \
+         Default: light.",
     ),
     (
         "detail.video.potato",

@@ -3447,6 +3447,33 @@ fn video_pixel_aspect(out: &mut Vec<SettingDescriptor>) {
         .with_domain(Domain::switch())
         .with_label("Scanlines"),
     );
+    // Lot SCANLINES (owner request, 2026-12-19): the shape the scanlines take when
+    // `video.scanlines` is on. Five generic shapes, then television models given by the width of
+    // the beam on dark and on bright colours (the values of the Sony Megatron presets).
+    out.push(
+        SettingDescriptor::new(
+            SettingId::VideoScanlinesShape,
+            SettingKind::Enum,
+            SettingValue::Enum(0),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Video,
+        )
+        .with_domain(Domain::choice(vec![
+            opt(0, "Light lines"),
+            opt(1, "Sine"),
+            opt(2, "Gaussian beam"),
+            opt(3, "Hard lines"),
+            opt(4, "Black lines"),
+            opt(5, "Sony PVM 20L4"),
+            opt(6, "Sony PVM 2730"),
+            opt(7, "JVC TM-H1950CG"),
+            opt(8, "JVC D series"),
+            opt(9, "Bang & Olufsen MX8000"),
+            opt(10, "AEG CTV 4800"),
+        ]))
+        .with_label("Scanline shape"),
+    );
 }
 
 fn video_signal(out: &mut Vec<SettingDescriptor>) {

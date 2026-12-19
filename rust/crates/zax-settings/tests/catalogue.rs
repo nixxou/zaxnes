@@ -85,7 +85,7 @@ fn the_enumeration_covers_the_tables_and_names_its_additions() {
     // emu.fast_core: lot FAST-1. ui.key_layout, ui.key_layout_applied, ui.escape_quits: lot KEYS.
     // emu.everdrive: lot EVERDRIVE. video.frame_blend, video.crt_beam, emu.mxm_flicker_fix: lot
     // FRAME-BLEND. emu.mxm_fast: lot MXM-FAST. emu.smooth_scroll_hack: lot FD-SMOOTH. video.potato:
-    // lot POTATO-GL.
+    // lot POTATO-GL. video.scanlines_shape: lot SCANLINES.
     assert_eq!(
         additions,
         [
@@ -277,6 +277,7 @@ fn the_enumeration_covers_the_tables_and_names_its_additions() {
             "video.scaling",
             "video.scaling_fill_height",
             "video.scanlines",
+            "video.scanlines_shape",
             "video.shader_resolution",
             "video.signal_kind",
             "video.tv_brightness",

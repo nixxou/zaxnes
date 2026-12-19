@@ -299,6 +299,7 @@ setting_ids! {
     VideoFrameBlend => "video.frame_blend",
     VideoCrtBeam => "video.crt_beam",
     VideoPotato => "video.potato",
+    VideoScanlinesShape => "video.scanlines_shape",
     VideoSignalKind => "video.signal_kind",
     VideoTvModel => "video.tv_model",
     VideoDecoderSharpness => "video.decoder_sharpness",

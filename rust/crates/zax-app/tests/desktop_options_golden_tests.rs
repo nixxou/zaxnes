@@ -550,8 +550,8 @@ fn ro_3_every_console_setting_is_a_row_the_console_can_step() {
     // robot's room. Lot NES20DB 10a adds `emu.nes20_header`, lot EVERDRIVE `emu.everdrive`,
     // lot FRAME-BLEND `video.frame_blend`, `video.crt_beam` and `emu.mxm_flicker_fix`, lot
     // MXM-FAST `emu.mxm_fast`, lot FD-SMOOTH `emu.smooth_scroll_hack`, lot POTATO-GL
-    // `video.potato`.
-    assert_eq!(137,advanced::ROW_SETTINGS.len());
+    // `video.potato`, lot SCANLINES `video.scanlines_shape`.
+    assert_eq!(138, advanced::ROW_SETTINGS.len());
     assert!(advanced::ROW_SETTINGS.contains(&SettingId::EmuEngine));
     assert!(advanced::ROW_SETTINGS.contains(&SettingId::AudioClassicOutput));
     assert!(advanced::ROW_SETTINGS.contains(&SettingId::EmuSmoothScrollAhead));

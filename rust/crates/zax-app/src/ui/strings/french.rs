@@ -651,6 +651,14 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
         "Échelle entière : couper des lignes pour remplir la hauteur",
     ),
     ("setting.video.scanlines", "Scanlines"),
+    ("setting.video.scanlines_shape", "Forme des scanlines"),
+    ("option.Light lines", "Légères"),
+    ("option.Sine", "Sinus"),
+    ("option.Gaussian beam", "Faisceau gaussien"),
+    ("option.Hard lines", "Dures"),
+    ("option.Black lines", "Noires"),
+    ("menu.video.scanlines_off", "Désactivées"),
+    ("menu.video.scanlines_sets", "Modèles de télé"),
     ("setting.video.frame_blend", "Fusion d'images (tous les jeux)"),
     ("setting.video.crt_beam", "Simulateur de faisceau CRT"),
     ("setting.video.potato", "Rendu téléviseur CRT (OpenGL)"),
@@ -1134,6 +1142,15 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
          L'image tremble pendant les défilements. Pour les seuls jeux des cartes qui le font, \
          choisissez plutôt l'anti-scintillement MXM dans l'onglet Émulation. Image 2D \
          seulement ; un jeu Famicom 3D System n'est jamais mélangé. Par défaut : désactivée.",
+    ),
+    (
+        "detail.video.scanlines_shape",
+        "La forme des scanlines : légères (celles de la NES Classic Mini), un sinus, un faisceau \
+         gaussien qui s'élargit sur les couleurs claires, des lignes dures, des lignes noires \
+         comme les doubleurs de lignes, ou le faisceau d'un modèle de télé (Sony PVM 20L4 et \
+         2730, JVC TM-H1950CG et série D, Bang & Olufsen MX8000, AEG CTV 4800). Les formes de \
+         faisceau demandent quelques pixels d'écran par ligne de la console. Par défaut : \
+         légères.",
     ),
     (
         "detail.video.potato",

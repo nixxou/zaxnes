@@ -302,7 +302,8 @@ const fn one_setting(id: SettingId) -> &'static [SettingId] {
         SettingId::VideoPixelAspect => &[SettingId::VideoPixelAspect],
         SettingId::VideoScaling => &[SettingId::VideoScaling],
         SettingId::VideoScalingFillHeight => &[SettingId::VideoScalingFillHeight],
-        SettingId::VideoScanlines => &[SettingId::VideoScanlines],
+        // Lot SCANLINES: the shape goes with them.
+        SettingId::VideoScanlines => &[SettingId::VideoScanlines, SettingId::VideoScanlinesShape],
         SettingId::VideoBezel => &[SettingId::VideoBezel],
         SettingId::VideoBezelRim => &[SettingId::VideoBezelRim],
         SettingId::VideoBezel3d => &[SettingId::VideoBezel3d],

@@ -4575,6 +4575,13 @@ fn update_scene(host: &mut AppHost, state: &mut RunState) {
     let host_scanlines = host.settings().get(SettingId::VideoScanlines).as_bool()
         && !crate::ui::zax_ui::shader_draws_2d(host)
         && !(two_dimensional && crate::ui::zax_ui::potato_draws_2d(host));
+    // Lot SCANLINES: their shape, `video.scanlines_shape`.
+    let host_scanlines = host_scanlines.then(|| {
+        host.settings()
+            .get(SettingId::VideoScanlinesShape)
+            .as_int()
+            .clamp(0, zax_render::scene::SCANLINES_COUNT - 1)
+    });
     // Lot FRAME-BLEND: `video.frame_blend`, the frames mixed, and `emu.mxm_flicker_fix`, an MXM
     // board's two halves mixed by palette entry (or its frames mixed), which the core tags in 2D (the run-ahead's
     // displayed frame included: its picture and its entries are read before the real frame is

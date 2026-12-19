@@ -169,6 +169,7 @@ const PAGES: [Page; 10] = [
             s(Simple::Builtin(SettingId::VideoScaling)),
             a(Simple::Builtin(SettingId::VideoScalingFillHeight)),
             s(Simple::Builtin(SettingId::VideoScanlines)),
+            s(Simple::Builtin(SettingId::VideoScanlinesShape)),
             s(Simple::Builtin(SettingId::VideoFrameBlend)),
             a(Simple::Builtin(SettingId::VideoCrtBeam)),
             a(Simple::Builtin(SettingId::VideoPotato)),

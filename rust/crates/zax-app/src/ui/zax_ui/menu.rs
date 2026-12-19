@@ -562,6 +562,47 @@ fn toggle(ui: &Ui, host: &mut AppHost, id: SettingId, enabled: bool) {
     }
 }
 
+/// Lot SCANLINES (owner request, 2026-12-19): the scanlines as one submenu, off or a shape
+/// (`video.scanlines` and `video.scanlines_shape`), the television models under a heading.
+fn scanlines_submenu(ui: &Ui, host: &mut AppHost, enabled: bool) {
+    use zax_settings::catalogue;
+    use zax_settings::values::SettingValue;
+
+    let on = host.settings().get(SettingId::VideoScanlines).as_bool();
+    let current = host.settings().get(SettingId::VideoScanlinesShape).as_int();
+    let label = crate::ui::text::label_of(catalogue::descriptor(SettingId::VideoScanlines));
+    let Some(_submenu) = ui.begin_menu_with_enabled(label, enabled) else {
+        return;
+    };
+    if ui
+        .menu_item_config(strings::get("menu.video.scanlines_off"))
+        .selected(!on)
+        .build()
+    {
+        host.update_settings(|model| model.set(SettingId::VideoScanlines, SettingValue::Bool(false)));
+    }
+    let descriptor = catalogue::descriptor(SettingId::VideoScanlinesShape);
+    for option in descriptor.domain().options().unwrap_or_default() {
+        #[allow(clippy::cast_possible_truncation)] // A few choices.
+        let value = option.value as i32;
+        if value == zax_render::scene::SCANLINES_FIRST_SET {
+            ui.separator();
+            heading(ui, &strings::get("menu.video.scanlines_sets"));
+        }
+        let label = crate::ui::text::label_of_option(&option.label);
+        if ui
+            .menu_item_config(&label)
+            .selected(on && value == current)
+            .build()
+        {
+            host.update_settings(|model| {
+                model.set(SettingId::VideoScanlines, SettingValue::Bool(true));
+                model.set(SettingId::VideoScanlinesShape, SettingValue::Enum(value));
+            });
+        }
+    }
+}
+
 /// The 2D picture (owner request, 2026-11-28): first how it is rendered, built in or by a
 /// RetroArch slang preset, each with its own settings (the other's greyed), then what serves
 /// both.
@@ -571,7 +612,7 @@ fn draw_picture_2d(ui: &Ui, host: &mut AppHost) -> Option<Chosen> {
     // Owner request, 2026-11-29: no RetroArch shader in a build without Vulkan.
     if !cfg!(feature = "wgpu") {
         choice_submenu(ui, host, SettingId::VideoScaling);
-        toggle(ui, host, SettingId::VideoScanlines, true);
+        scanlines_submenu(ui, host, true);
         ui.separator();
         choice_submenu(ui, host, SettingId::VideoPixelAspect);
         draw_region_overscan(ui, host);
@@ -632,7 +673,7 @@ fn draw_picture_2d(ui: &Ui, host: &mut AppHost) -> Option<Chosen> {
         heading(ui, &strings::get("menu.video.render_builtin"));
         let potato = potato_draws_2d(host);
         choice_submenu_enabled(ui, host, SettingId::VideoScaling, !potato);
-        toggle(ui, host, SettingId::VideoScanlines, !potato);
+        scanlines_submenu(ui, host, !potato);
         if potato {
             note(ui, &strings::get("menu.video.replaced_by_potato"));
         }
