@@ -345,6 +345,18 @@ lanceur, plateaux, supports, blocs) et l'arbre des pièces avec leurs pivots ; l
 lui-même est remplacé par celui que génère `rust/tools/rob/build_robot.py`. Robert est publié sous la
 GNU GPL v3, la licence de Zaxnes ; son auteur indique que tout le contenu du dépôt est de lui.
 
+### nesgoemu — (c) cornelk (retroenv) — licence Apache 2.0
+
+Les cartes de Something Nerdy Studios (lot MXM) sont **portées de nesgoemu**
+(<https://github.com/retroenv/nesgoemu>, commit `20300f0c`, dossier `pkg/mapper/mapperdb/`), la
+seule implémentation publique de ces cartes, que son auteur, cornelk, a reconstruites à partir des
+démos et des configurations FPGA livrées pour l'EverDrive N8 Pro : l'MXM-1 des mappers 800 et 801
+(*Former Dawn*, *Hover Boots*) dans `rust/crates/zax-nes/src/cartridges/mappers/mxm.rs`, le mapper
+128 (*Bad Apple*) dans `mxm128.rs` et l'MXM-0 du mapper 220.1 (*House of Truth*) dans `mxm0.rs`.
+Le plan des registres, la détection des lectures du PPU et les règles de substitution sont de
+lui ; chaque module le dit dans son en-tête. Le son de l'MXM-1, que nesgoemu n'a pas, est
+écrit à part (`mxm_audio.rs`). La licence Apache 2.0 est compatible avec la GPL v3 de Zaxnes.
+
 ## FCEUX — second moteur d'émulation, en option (non livré par défaut)
 
 ### FCEUX — (c) les auteurs de FCEUX — GNU GPL v2 ou ultérieure
