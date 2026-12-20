@@ -623,6 +623,11 @@ fn run_one_zaxnes(
             ),
         });
     }
+    // `ZAXNES_OAMADDR_WRITE_CORRUPTION=1`: the application's `emu.oamaddr_write_corruption`
+    // (lot FIDELITY step 37, off by default, on in the "Most faithful" preset).
+    core.set_oamaddr_write_corruption(
+        std::env::var("ZAXNES_OAMADDR_WRITE_CORRUPTION").is_ok_and(|value| value != "0"),
+    );
     // `ZAXNES_LETTERLESS_CPU=1`: the letterless RP2A03 (lot FIDPLUS-C).
     core.set_letterless_cpu(std::env::var("ZAXNES_LETTERLESS_CPU").is_ok_and(|value| value != "0"));
     // `ZAXNES_MMC3_REVISION=a|b`: the console model's MMC3 (lot FIDPLUS-C); the cartridge's

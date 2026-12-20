@@ -112,20 +112,16 @@ fn req_core_111_oam_dma_starts_at_the_current_oam_address() {
     assert_eq!(0xFF, oam[0x0F]);
 }
 
-/// A transfer a `$4014` write has only **asked** for does not survive a state load, because
-/// nothing of `NesBus::dma` is in the savestate format (REQ-CORE-090, REQ-CORE-091).
-///
-/// This pins a **divergence**, not a requirement: the write is a write cycle, so the transfer
-/// waits for the next read cycle, and the instruction boundary in between is a valid save point.
-/// `load_state` clears `dma`, so the state reloads as if the `STA $4014` had not run. The window,
-/// its scope and the three fields a fix would add behind a block version are in `Q-120`; a lot
-/// that fixes it should fail here, read the ticket, and replace this test with its opposite.
+/// The bus block alone does not carry a transfer a `$4014` write has only **asked** for: its
+/// format is unchanged, and `NesBus::load_state` clears `dma` (REQ-CORE-090, REQ-CORE-091).
+/// The pending DMA rides in the extended block of `NesCore`'s two states instead (Q-120, see
+/// `a_pending_oam_transfer_survives_both_states_of_the_core`).
 ///
 /// A transfer that is *running* genuinely cannot be caught: all 513 or 514 of its cycles happen
 /// inside one `CpuBus::read`.
 // Q-120
 #[test]
-fn req_core_091_a_pending_oam_transfer_is_dropped_by_a_state_load() {
+fn req_core_091_the_bus_block_alone_drops_a_pending_oam_transfer() {
     let (_, mut bus) = loaded_core(None);
     for i in 0..=255u8 {
         bus.poke(0x0200 + u16::from(i), 255 - i);
@@ -146,6 +142,48 @@ fn req_core_091_a_pending_oam_transfer_is_dropped_by_a_state_load() {
     bus.read(0x8000);
     assert_eq!(0, bus.cycle_count() - before - 1, "the request is gone");
     assert_eq!([0; 8], bus.ppu().oam()[..8], "and OAM was never written");
+}
+
+/// Q-120 fixed (owner request 2026-12-20: run-ahead lost `AccuracyCoin`'s `Implicit DMA Abort`):
+/// a transfer a `$4014` write has asked for, at an instruction boundary, is still there after a
+/// savestate (slots, rewind) or an in-memory state (run-ahead) is restored — the restore made
+/// over a machine that ran on without it, as run-ahead does.
+#[test]
+fn a_pending_oam_transfer_survives_both_states_of_the_core() {
+    use zax_nes::state::CoreState;
+    use zax_nes::NesCore;
+
+    for file in [true, false] {
+        let mut core = NesCore::new();
+        let image = common::minimal_rom(0x01, None, None);
+        assert!(core.load_rom(&image, "Minimal.nes").success);
+        for i in 0..=255u8 {
+            core.bus_mut().poke(0x0200 + u16::from(i), 255 - i);
+        }
+        core.bus_mut().write(0x4014, 0x02);
+
+        let mut state = CoreState::default();
+        let saved = if file {
+            core.save_state(false).unwrap()
+        } else {
+            core.capture_core_state(&mut state).unwrap();
+            Vec::new()
+        };
+        // The machine runs on: the transfer happens, then the state goes back.
+        core.bus_mut().read(0x8000);
+        if file {
+            core.try_load_state(&saved, 0).unwrap();
+        } else {
+            core.restore_core_state(&state).unwrap();
+        }
+
+        let before = core.bus().cycle_count();
+        core.bus_mut().read(0x8000);
+        let stolen = core.bus().cycle_count() - before - 1;
+        assert!(stolen == 513 || stolen == 514, "file {file}: {stolen} cycles");
+        assert_eq!(255, core.bus().ppu().oam()[0], "file {file}");
+        assert_eq!(254, core.bus().ppu().oam()[1], "file {file}");
+    }
 }
 
 /// Starts a DPCM sample at `rate` and takes its load fetch, so that the channel is playing and

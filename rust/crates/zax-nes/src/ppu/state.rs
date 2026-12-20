@@ -5,6 +5,62 @@ use super::Ppu2C02;
 use crate::state::{InvalidState, StateReader, StateWriter};
 
 impl Ppu2C02 {
+    /// What a switch of the rendering leaves pending (the OAM rows it marked, the high plane's
+    /// serial input, the sprite output units, the secondary OAM address it held back): whether
+    /// any of it is away from rest. A savestate carries [`Self::save_switch_state`] only then,
+    /// so a state with nothing pending is byte for byte the format of before (owner request
+    /// 2026-12-20: run-ahead lost `AccuracyCoin`'s `OAM Corruption` and `Misaligned OAM2
+    /// Address`, which straddle a frame boundary).
+    #[must_use]
+    pub(crate) fn has_switch_state(&self) -> bool {
+        self.oam_corrupt_rows != 0
+            || self.sprite_units.disturbed
+            || self.fetch_off_dot != -1
+            || self.fetch_line != -1
+            || self.oam2_overflowed
+            || self.serial_base != 0
+    }
+
+    /// The switch block (see [`Self::has_switch_state`]).
+    pub(crate) fn save_switch_state(&self, writer: &mut StateWriter) {
+        writer.write_u32(self.oam_corrupt_rows);
+        writer.write_i64(self.serial_since);
+        writer.write_u32(self.serial_base);
+        self.sprite_units.save(writer);
+        writer.write_i64(self.fetch_line);
+        writer.write_i32(self.fetch_missed);
+        writer.write_i32(self.fetch_off_dot);
+        writer.write_bool(self.oam2_overflowed);
+    }
+
+    /// Reads what [`Self::save_switch_state`] wrote, after the machine block.
+    ///
+    /// # Errors
+    /// [`InvalidState`] when the block is truncated.
+    pub(crate) fn load_switch_state(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
+        self.oam_corrupt_rows = reader.read_u32()?;
+        self.serial_since = reader.read_i64()?;
+        self.serial_base = reader.read_u32()?;
+        self.sprite_units.load(reader)?;
+        self.fetch_line = reader.read_i64()?;
+        self.fetch_missed = reader.read_i32()?;
+        self.fetch_off_dot = reader.read_i32()?;
+        self.oam2_overflowed = reader.read_bool()?;
+        Ok(())
+    }
+
+    /// The switch block at rest, as [`Ppu2C02::new`] leaves it.
+    fn clear_switch_state(&mut self) {
+        self.oam_corrupt_rows = 0;
+        self.serial_since = 0;
+        self.serial_base = 0;
+        self.sprite_units = super::sprite_hw::SpriteUnits::default();
+        self.fetch_line = -1;
+        self.fetch_missed = 0;
+        self.fetch_off_dot = -1;
+        self.oam2_overflowed = false;
+    }
+
     /// Appends the PPU state to `writer` (REQ-CORE-090).
     ///
     /// The block is the machine's half followed by the frame's half, in that order; a reader
@@ -97,6 +153,10 @@ impl Ppu2C02 {
         self.sprite_line_stale = true;
         self.last_data_write = (i64::MIN, 0);
         self.fid.edge_count = 0;
+        // What a switch of the rendering leaves starts from rest; a state that carries some
+        // reads it back after this block ([`Self::load_switch_state`]). A restore over a machine
+        // that had run on (run-ahead) no longer keeps that machine's.
+        self.clear_switch_state();
         reader.read_blob_into(&mut self.vram)?;
         reader.read_blob_into(&mut self.oam)?;
         reader.read_blob_into(&mut self.palette_raw)?;

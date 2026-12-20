@@ -2870,6 +2870,37 @@ impl NesBus {
         }
     }
 
+    /// Whether a DMA is pending at this save point (Q-120): a held DMC request
+    /// ([`DMA_DMC_WAIT`]), the window of a switch-off ([`DMA_DMC_GHOST`]), or an OAM transfer a
+    /// `$4014` write asked for. Only then does a state carry [`Self::save_dma_state`]'s block, so
+    /// a state without one is byte for byte the format of before.
+    #[must_use]
+    pub(crate) const fn has_pending_dma(&self) -> bool {
+        self.dma != 0
+    }
+
+    /// The pending DMA (Q-120, owner request 2026-12-20: run-ahead lost `AccuracyCoin`'s
+    /// `Implicit DMA Abort`): the units' state and the two cycles they wait for, absolute like
+    /// [`NesBus::cycles`], which the bus block carries.
+    pub(crate) fn save_dma_state(&self, writer: &mut StateWriter) {
+        writer.write_u8(self.dma);
+        writer.write_u8(self.dma_oam_page);
+        writer.write_i64(self.dmc_ready_cycle);
+        writer.write_i64(self.dmc_abort_cycle);
+    }
+
+    /// Reads what [`Self::save_dma_state`] wrote, after [`Self::load_state`] cleared it.
+    ///
+    /// # Errors
+    /// [`InvalidState`] when the block is truncated.
+    pub(crate) fn load_dma_state(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
+        self.dma = reader.read_u8()?;
+        self.dma_oam_page = reader.read_u8()?;
+        self.dmc_ready_cycle = reader.read_i64()?;
+        self.dmc_abort_cycle = reader.read_i64()?;
+        Ok(())
+    }
+
     /// Restores the bus state from `reader` (REQ-CORE-091).
     ///
     /// # Errors

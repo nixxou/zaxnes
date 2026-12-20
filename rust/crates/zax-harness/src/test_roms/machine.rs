@@ -55,7 +55,36 @@ impl TestMachine for NesCore {
     }
 
     fn run_frame(&mut self, input: u16) {
+        // `ZAXNES_STATE_ROUND_TRIP=ahead`: every frame as the application's run-ahead of one runs
+        // it (the real frame silent and unpainted, one frame in advance, the real state back).
+        let mode = std::env::var("ZAXNES_STATE_ROUND_TRIP");
+        if mode.as_deref() == Ok("ahead") {
+            NesCore::run_frame_ahead(self, input, 1);
+            NesCore::restore_real_frame(self);
+            return;
+        }
         NesCore::run_frame(self, input);
+        // `ZAXNES_STATE_ROUND_TRIP=core` (the in-memory state of run-ahead) or `file` (the
+        // savestate of the slots and the rewind): the machine is saved and restored after every
+        // frame, so a test ROM shows any state a frame boundary loses.
+        match mode.as_deref() {
+            Ok("core") => {
+                let mut state = zax_nes::state::CoreState::default();
+                if self.capture_core_state(&mut state).is_ok() {
+                    if let Err(error) = self.restore_core_state(&state) {
+                        eprintln!("ZAXNES_STATE_ROUND_TRIP: the in-memory state failed: {error:?}");
+                    }
+                }
+            }
+            Ok("file") => {
+                if let Ok(state) = self.save_state(false) {
+                    if let Err(error) = self.try_load_state(&state, 0) {
+                        eprintln!("ZAXNES_STATE_ROUND_TRIP: the savestate failed: {error:?}");
+                    }
+                }
+            }
+            _ => {}
+        }
     }
 
     fn soft_reset(&mut self) {

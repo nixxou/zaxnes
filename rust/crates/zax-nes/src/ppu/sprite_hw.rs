@@ -44,6 +44,41 @@ pub(super) struct SpriteUnits {
 }
 
 impl SpriteUnits {
+    /// Writes the units (the PPU's switch block, owner request 2026-12-20: run-ahead lost
+    /// `AccuracyCoin`'s `Misaligned OAM2 Address`).
+    pub(super) fn save(&self, writer: &mut crate::state::StateWriter) {
+        writer.write_bool(self.disturbed);
+        writer.write_bool(self.clean);
+        writer.write_i64(self.line_clock);
+        writer.write_i32(self.scanline);
+        writer.write_i32(self.dot);
+        for slot in 0..SPRITES_PER_LINE {
+            writer.write_u16(self.wait[slot]);
+            writer.write_u8(self.used[slot]);
+            writer.write_bool(self.halted[slot]);
+        }
+        writer.write_u8(self.reloaded);
+    }
+
+    /// Reads what [`Self::save`] wrote.
+    pub(super) fn load(
+        &mut self,
+        reader: &mut crate::state::StateReader,
+    ) -> Result<(), crate::state::InvalidState> {
+        self.disturbed = reader.read_bool()?;
+        self.clean = reader.read_bool()?;
+        self.line_clock = reader.read_i64()?;
+        self.scanline = reader.read_i32()?;
+        self.dot = reader.read_i32()?;
+        for slot in 0..SPRITES_PER_LINE {
+            self.wait[slot] = reader.read_u16()?;
+            self.used[slot] = reader.read_u8()?;
+            self.halted[slot] = reader.read_bool()?;
+        }
+        self.reloaded = reader.read_u8()?;
+        Ok(())
+    }
+
     /// One dot of a line, `visible` or not, of the picture (`renders`) or not.
     fn step(&mut self, visible: bool, renders: bool, dot: i32, enabled: bool, x: [u8; 8]) {
         if visible && (1..=256).contains(&dot) {

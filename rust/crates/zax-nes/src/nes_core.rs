@@ -3840,7 +3840,13 @@ impl NesCore {
             .everdrive()
             .filter(|cart| cart.armed().is_some())
             .map(crate::everdrive::EverDrive::save_state);
-        let extended = edges || filter || switches.is_some() || everdrive.is_some();
+        // Q-120: a DMA pending at the save point rides in the extended block too (a state taken
+        // with none is unchanged).
+        let dma = self.bus.has_pending_dma();
+        // And what a switch of the rendering left pending.
+        let ppu_pending = self.bus.ppu().has_switch_state();
+        let extended =
+            edges || filter || switches.is_some() || everdrive.is_some() || dma || ppu_pending;
         let mut writer = StateWriter::reusing(std::mem::take(buffer));
         writer.write_u32(Self::STATE_MAGIC);
         writer.write_i32(match (wide.unlocked(), extended) {
@@ -3871,7 +3877,9 @@ impl NesCore {
                 u8::from(edges)
                     | (u8::from(filter) << 1)
                     | (u8::from(switches.is_some()) << 2)
-                    | (u8::from(everdrive.is_some()) << 3),
+                    | (u8::from(everdrive.is_some()) << 3)
+                    | (u8::from(dma) << 4)
+                    | (u8::from(ppu_pending) << 5),
             );
             if edges {
                 self.bus.ppu().save_edge_state(&mut writer);
@@ -3884,6 +3892,12 @@ impl NesCore {
             }
             if let Some(block) = &everdrive {
                 writer.write_blob(block);
+            }
+            if dma {
+                self.bus.save_dma_state(&mut writer);
+            }
+            if ppu_pending {
+                self.bus.ppu().save_switch_state(&mut writer);
             }
         }
 
@@ -3965,8 +3979,15 @@ impl NesCore {
         let switches = cartridge.memory().switches();
         // Lot EVERDRIVE: the cart's FIFOs and pending work (run-ahead must stay exact).
         let everdrive = self.bus.everdrive().map(crate::everdrive::EverDrive::save_state);
+        // Q-120: a pending DMA (run-ahead crosses a frame boundary inside one every frame).
+        let dma = self.bus.has_pending_dma();
+        let ppu_pending = self.bus.ppu().has_switch_state();
         writer.write_u8(
-            u8::from(filter) | (u8::from(switches.is_some()) << 1) | (u8::from(everdrive.is_some()) << 2),
+            u8::from(filter)
+                | (u8::from(switches.is_some()) << 1)
+                | (u8::from(everdrive.is_some()) << 2)
+                | (u8::from(dma) << 3)
+                | (u8::from(ppu_pending) << 4),
         );
         if filter {
             self.bus.apu().save_profile_filter(&mut writer);
@@ -3976,6 +3997,12 @@ impl NesCore {
         }
         if let Some(block) = &everdrive {
             writer.write_blob(block);
+        }
+        if dma {
+            self.bus.save_dma_state(&mut writer);
+        }
+        if ppu_pending {
+            self.bus.ppu().save_switch_state(&mut writer);
         }
 
         state.end(writer);
@@ -4046,6 +4073,12 @@ impl NesCore {
             if let Some(cart) = self.bus.everdrive_mut() {
                 cart.load_state(&block)?;
             }
+        }
+        if flags & 8 != 0 {
+            self.bus.load_dma_state(&mut reader)?;
+        }
+        if flags & 16 != 0 {
+            self.bus.ppu_mut().load_switch_state(&mut reader)?;
         }
         self.bus.refresh_everdrive_reads();
 
@@ -4121,6 +4154,14 @@ impl NesCore {
             }
             if flags & 8 != 0 {
                 everdrive = Some(reader.read_blob()?);
+            }
+            // Q-120: the DMA pending at the save point; the bus block read before cleared it.
+            if flags & 16 != 0 {
+                self.bus.load_dma_state(reader)?;
+            }
+            // The switch block (`Ppu2C02::save_switch_state`), after the machine block cleared it.
+            if flags & 32 != 0 {
+                self.bus.ppu_mut().load_switch_state(reader)?;
             }
         }
         // Lot EVERDRIVE: a state without the cart's block leaves the cart as it was at power on;

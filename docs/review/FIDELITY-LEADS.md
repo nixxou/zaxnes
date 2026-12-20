@@ -2890,3 +2890,33 @@ check the bank formulas against the reference's and nothing has run on them.
   over a soft reset in both.
 - **MU6 761 (Bung Master Face Changer) left out**: a copier with a 3.5" floppy controller, a BIOS
   and a mapper number NintendulatorNRS itself calls preliminary; nothing to load without its BIOS.
+
+## States across a frame boundary: run-ahead, savestates, rewind (2026-12-20)
+
+Found by the owner's AccuracyCoin run of 0.7.0 with the default settings: 143/147 with run-ahead
+on, 147 with it off (0.6.1: 144). Every frame of run-ahead restores the in-memory state over a
+machine that ran one frame further, so anything a state leaves out shows up at a frame boundary.
+The harness reproduces it: `ZAXNES_STATE_ROUND_TRIP=ahead|core|file` on `test-roms` runs every
+frame through run-ahead, an in-memory state or a savestate.
+
+- **ST1 Pending DMA (Q-120), fixed.** `NesBus::dma` (a held DMC request, the window of a `$4015`
+  switch-off, a `$4014` transfer asked for), `dma_oam_page`, `dmc_ready_cycle` and
+  `dmc_abort_cycle` were cleared by every load. They now ride in the extended block of both states
+  (`NesBus::save_dma_state`, written only while a DMA is pending, so a state without one is the
+  format of before). Cost before: `Implicit DMA Abort`, `Sprite 0 Hit behavior` under run-ahead.
+- **ST2 What a switch of the rendering leaves, fixed.** `oam_corrupt_rows`, the high plane's serial
+  input (`serial_since`, `serial_base`), the sprite output units (`SpriteUnits`), the secondary
+  OAM address held back (`fetch_line`, `fetch_missed`, `fetch_off_dot`) and `oam2_overflowed` were
+  called "dropped by a load", but `load_machine_state` did not even clear them: a run-ahead restore
+  kept the values of the frame in advance. They are now cleared by every load and carried by
+  `Ppu2C02::save_switch_state` while any is away from rest. Cost before: `OAM Corruption` and
+  `Misaligned OAM2 Address` under run-ahead.
+- **ST3 Still transient by design**, checked with the two-machine probe (a plain machine and one
+  run as run-ahead, their `Debug` dumps compared at every frame): `read_buffer_clock` and
+  `last_data_write` (windows inside one instruction), `ppu_lag` and `ppu_deadline` (the batching's,
+  caught up at a boundary), `oam_row_refresh` and `oam_render_off` (stamped at a load, the decay off
+  by default), `vram_clock` and `video_phase` (picture properties), the audio queue (kept on
+  purpose, REQ-CORE-121). None changed AccuracyCoin under any of the three round trips.
+- **ST4 Preset "Most faithful"**: 145/147 in 0.6.1 and 0.7.0 alike, `Address $2004 behavior`
+  failing by design (`emu.oamaddr_write_corruption`, D4) and `$2007 read w/ rendering`, not
+  reproduced by the harness: left for a later look.
