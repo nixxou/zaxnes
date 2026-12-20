@@ -361,6 +361,37 @@ fn side_by_side_gives_the_frontend_both_eyes() {
     }
 }
 
+/// Issue #2 (Starman99x): a bezel shader made for 4:3 squashes the 3D unless the core gives a
+/// 4:3 picture. With the 3D shape at 4:3, the size and the shape the frontend is told stay 4:3
+/// whatever the resolution and the console's pixel shape (the lot SCALING's `pixel_aspect` is
+/// the 2D picture's, never the 3D's). `FlappyZaxNes` is widened, so "widescreen" is 16:9 on it.
+#[test]
+fn the_3d_stays_4_3_for_bezel_shaders() {
+    use zax_libretro::core::ThreeDAspect;
+    for shape in [ThreeDAspect::FourThree] {
+        for resolution in [(426, 240), (1280, 720), (1920, 1080)] {
+            for pixel_aspect in [0_u8, 1, 2] {
+                let options = Options {
+                    three_d_aspect: shape,
+                    resolution,
+                    pixel_aspect,
+                    ..Options::default()
+                };
+                let Some(core) = three_d_with("FlappyZaxNes.nes", options) else {
+                    return;
+                };
+                let (width, height) = core.three_d_size();
+                assert_eq!(resolution.1, height, "{shape:?} {resolution:?}");
+                #[allow(clippy::cast_precision_loss)] // Screen sizes.
+                let drawn = width as f32 / height as f32;
+                let case = format!("{shape:?} {resolution:?} pixel aspect {pixel_aspect}");
+                assert!((drawn - 4.0 / 3.0).abs() < 0.01, "{case}: {width}x{height}");
+                assert!((core.three_d_aspect() - 4.0 / 3.0).abs() < 0.01, "{case}");
+            }
+        }
+    }
+}
+
 /// The Zapper aims at the pixel drawn under the sight whatever the shape of the console's
 /// pixels, in 3D and in 2D head on: each pixel placed on the screen as the renderer draws it
 /// (`Scene::frame_view`, the opposite way of the aim) is the pixel aimed at there (owner's Duck
