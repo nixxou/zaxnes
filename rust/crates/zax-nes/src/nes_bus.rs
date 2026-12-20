@@ -1079,6 +1079,27 @@ impl NesBus {
         self.sync_apu();
     }
 
+    /// [`Self::defer_ppu`] for the Fidélité+ loop: the dots the PPU owes run through its edges
+    /// loop, so that a register effect an edge places after the access still lands
+    /// (FIDELITY-LEADS ST4).
+    pub fn defer_ppu_fidelity(&mut self) {
+        self.deferred_ppu = true;
+        self.apu_batching = !self.expansion_audio;
+        self.sync_ppu_as::<Fid<AnyBoard>>();
+        self.sync_apu();
+    }
+
+    /// [`Self::end_deferred_ppu`] for the Fidélité+ loop. A slice of a real-time frame ends on
+    /// any instruction: the standard catch-up there ran the owed dots without their edges and
+    /// dropped the `v += $1001` of a `$2007` read made during rendering (`AccuracyCoin`,
+    /// `$2007 read w/ rendering`, owner report 2026-12-20).
+    pub fn end_deferred_ppu_fidelity(&mut self) {
+        self.deferred_ppu = false;
+        self.apu_batching = false;
+        self.sync_ppu_as::<Fid<AnyBoard>>();
+        self.sync_apu();
+    }
+
     /// Runs the cycles the DMA units are owed, and the transfers they serve, in place of the
     /// cycle on which the CPU was about to read `read_address` (nesdev, "DMA"; REQ-CORE-113).
     ///

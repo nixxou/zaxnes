@@ -63,7 +63,18 @@ impl TestMachine for NesCore {
             NesCore::restore_real_frame(self);
             return;
         }
-        NesCore::run_frame(self, input);
+        // `ZAXNES_SLICE_CYCLES=n`: every frame in slices of `n` CPU cycles, as the application's
+        // real-time input runs it (`NesCore::run_frame_slice`), so a test ROM shows any state a
+        // slice boundary loses (FIDELITY-LEADS ST4).
+        let slice = std::env::var("ZAXNES_SLICE_CYCLES")
+            .ok()
+            .and_then(|value| value.parse::<i64>().ok())
+            .filter(|&cycles| cycles > 0);
+        if let Some(cycles) = slice {
+            while NesCore::run_frame_slice(self, input, self.cycle_count() + cycles).is_none() {}
+        } else {
+            NesCore::run_frame(self, input);
+        }
         // `ZAXNES_STATE_ROUND_TRIP=core` (the in-memory state of run-ahead) or `file` (the
         // savestate of the slots and the rewind): the machine is saved and restored after every
         // frame, so a test ROM shows any state a frame boundary loses.

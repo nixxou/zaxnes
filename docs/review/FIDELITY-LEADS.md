@@ -2918,5 +2918,18 @@ frame through run-ahead, an in-memory state or a savestate.
   by default), `vram_clock` and `video_phase` (picture properties), the audio queue (kept on
   purpose, REQ-CORE-121). None changed AccuracyCoin under any of the three round trips.
 - **ST4 Preset "Most faithful"**: 145/147 in 0.6.1 and 0.7.0 alike, `Address $2004 behavior`
-  failing by design (`emu.oamaddr_write_corruption`, D4) and `$2007 read w/ rendering`, not
-  reproduced by the harness: left for a later look.
+  failing by design (`emu.oamaddr_write_corruption`, D4) and `$2007 read w/ rendering` (error 2:
+  no sprite 0 hit, the `v += $1001` of a `$2007` read during rendering lost). **Fixed
+  2026-12-20.** Cause: Fidelity+ together with real-time input (`emu.realtime_input`, the
+  frame run in slices by `NesCore::run_frame_slice`). Each slice ended and began with
+  `end_deferred_ppu` / `defer_ppu`, whose catch-up runs the dots the PPU owes as `AnyBoard`,
+  through `run_dots_standard`: an effect the edges loop places a few dots after the access
+  (`Fid<K>`, `run_dots_with_edges`) was dropped when a slice boundary fell between the read
+  and its dot. The whole-frame Fidelity+ loop only catches up that way at vblank, which is why
+  the harness never saw it. Fix: `NesBus::defer_ppu_fidelity` / `end_deferred_ppu_fidelity`
+  catch up as `Fid<AnyBoard>`, used by both Fidelity+ loops. Harness reproduction:
+  `ZAXNES_SLICE_CYCLES=n` runs every frame in slices of `n` cycles. Before: 145 at 1000, 3000
+  and 7457 cycles with the preset's switches; at 1 cycle `$2007 Stress Test` and
+  `Advanced Background Evaluation / ALE + Read` fell too. After: 146 with OAMADDR write
+  corruption (the D4 failure alone), 147 without it at 1, 113 and 3000 cycles. The standard
+  core in slices was already 147.

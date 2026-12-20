@@ -1929,7 +1929,7 @@ impl NesCore {
             // edges count dots, not catch-ups. A Fidélité+ state loaded with the option off runs
             // this loop too while its edges are pending, posting none.
             self.bus.ppu_mut().set_fidelity_plus(self.fidelity_plus);
-            self.bus.defer_ppu();
+            self.bus.defer_ppu_fidelity();
             // A VS. System image takes the generic path, as in the standard frame (fix/vs-paths).
             let generic = (self.generic_path || self.bus.is_vs_image()) && !self.bus.has_own_path();
             loop {
@@ -1950,7 +1950,7 @@ impl NesCore {
                     break;
                 }
             }
-            self.bus.end_deferred_ppu();
+            self.bus.end_deferred_ppu_fidelity();
         } else if !(self.fast_core && self.run_fast_frame(idle_loop)) {
             self.run_standard_frame(idle_loop);
         }
@@ -2001,8 +2001,12 @@ impl NesCore {
         let fidelity = self.fidelity_plus || self.bus.ppu().edges_pending();
         if fidelity {
             self.bus.ppu_mut().set_fidelity_plus(self.fidelity_plus);
+            // FIDELITY-LEADS ST4: a slice stops on any instruction, its catch-ups run the
+            // owed dots through the edges loop.
+            self.bus.defer_ppu_fidelity();
+        } else {
+            self.bus.defer_ppu();
         }
-        self.bus.defer_ppu();
         // Lot REWRITE-UI: the fast core runs real-time slices too (the default host loop), its
         // counting held to the slice's end.
         let fast = self.fast_core
@@ -2047,7 +2051,11 @@ impl NesCore {
                 SliceOutcome::KindChanged => {}
             }
         };
-        self.bus.end_deferred_ppu();
+        if fidelity {
+            self.bus.end_deferred_ppu_fidelity();
+        } else {
+            self.bus.end_deferred_ppu();
+        }
         self.bus.set_fast_limit(i64::MAX);
         if !done {
             return None;
