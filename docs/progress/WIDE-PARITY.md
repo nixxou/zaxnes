@@ -22,7 +22,9 @@ their collisions (the game's are 8-bit), back into a slot when they come within 
 **previews** draw the enemies of the area's list not yet created, still, in the right margin.
 
 Done:
-- [x] Smooth scrolling from game RAM: **not needed** (owner: the plain 120 Hz is fine).
+- [ ] Smooth scrolling from game RAM: first judged not needed, then asked for (2026-12-21): aid
+      `smooth_scroll` (bit 3), hook on the gameplay loop's `JSR ScrollHandler` (`$B14C`), the
+      screen's left edge reported as the camera, Mario's x fraction when the screen moved with him.
 - [x] Option `margin_enemies` (bit 4, on): an on/off bit; off, every hook runs the game's own
       code, the reserve and the previews emptied. Committed (`20a683c3`, pack `1f47b1a`).
 - [x] Option `margin_freeze` (bit 5, off by default as Kirby): off, the list's single enemies
@@ -56,7 +58,7 @@ Next (owner's order):
       widescreen MMC5; the zone now holds 8 KiB of code, the extension at `$5000`-`$5FFF`
       (`zone_data: false`; NROM, CNROM and MMC3 leave it alone). Europe keeps its pack and flag
       until the end-of-game adaptation.
-- [ ] Attacks and collisions in the margins: option "Mario's attacks limited to 4:3" (Kirby's,
+- [x] Shells (`23dd626f`, pack `d781931`). [ ] Fireballs. Attacks and collisions in the margins: option "Mario's attacks limited to 4:3" (Kirby's,
       off by default); off, fireballs go on into the margins and hit the reserve's enemies, a
       kicked shell hits them, the margins' enemies bump into each other (our own 16-bit tests,
       the game's reactions).
@@ -66,7 +68,19 @@ Next (owner's order):
       drawn by its own routine, not through the pack's sprite hook, so it shows only once on the
       original screen. Audit each: Bowser's flame, Bullet Bill and Cheep Cheep frenzies, Lakitu
       coming in, Bowser's hammers...; draw them in the margins and make them at the wide view's
-      edge.
+      edge. Done: the water generator's Cheep Cheeps and the Bullet Bill frenzies (3 fish at most
+      kept), Bowser's flames (kept by the reserve, drawn by a hook in `ProcBowserFlame`), short
+      firebars created ahead (no angle jump). Left: Lakitu, the flying Cheep Cheeps of 2-3/7-3,
+      Bowser's hammers, long firebars (2 slots).
+- [x] Pause: the sprites' x high bytes kept and written again while paused (owner's movie mv8 of
+      2026-12-20: the margins' monsters came back on the screen).
+- [ ] Glitch at the top (owner's movie mv9, 2026-12-21, 3-1, frame 118, and "other fleeting
+      glitches, usually high up"): for one frame some cloud tops (lines ~25-32) show above the
+      status bar's split, in the left margin and in the 4:3 picture too (near TIME). The same frame
+      with hack options 19 (no `no_slowdown`) shows it as well in the harness, but the movie may
+      force its own options: not concluded. Leads: the split's timing on that frame (sprite 0 hit,
+      the overclock's stall lines), the decoder's rows above the split. Check the plain game
+      (no pack) from the same state.
 - [ ] Asleep enemies in grey (`margin_freeze_tint`, bit 6) for the previews.
 - [ ] End of the game: the other builds (Europe, Europe NTSC), the hack doc, the pack tests.
 

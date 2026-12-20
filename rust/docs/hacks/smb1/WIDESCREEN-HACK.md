@@ -160,7 +160,8 @@ Each is checked against the bytes it replaces; NOP (`$EA`) fill to the original 
 | `$C208` | `STA Enemy_ID,x / LDA #$01 / STA Enemy_Flag,x / JSR InitEnemyObject` (`ProcessEnemyData`, a single enemy) | `JSR wide_create` (a record created ahead takes the reserve's enemy, or nothing) |
 | `$E41B` | `LDA ($06),y / STA $03` (`BlockBufferCollision`) | `JSR wide_terrain` (an enemy's terrain past the game's 32 columns, from the host) |
 | `$C71B` | `LDY #$00 / SEC / SBC #$37` (`HandleGroupEnemies`) | `JSR wide_group` (a group created ahead is consumed without enemies) |
-| `$C5D8` | `STA Enemy_Y_Position,x` ... `STA Enemy_PageLoc,x` (`PutAtRightExtent`, 17 bytes) | `JSR wide_right_extent` (the water generator's Cheep Cheeps and a frenzy's Bullet Bills made 32 pixels past the wide view's right edge, the margin when wider; Bowser's flame and Lakitu at the screen's) |
+| `$C5D8` | `STA Enemy_Y_Position,x` ... `STA Enemy_PageLoc,x` (`PutAtRightExtent`, 17 bytes) | `JSR wide_right_extent` (the water generator's Cheep Cheeps, a frenzy's Bullet Bills and Bowser's flames made 32 pixels past the wide view's right edge, the margin when wider; Lakitu at the screen's) |
+| `$D26B` | `LDA Enemy_OffscreenBits` (`ProcBowserFlame`) | `JSR wide_flame_bits` (the flame's three sprites shown in the margins; the reserve keeps a flame, run by `ProcBowserFlame`, no collision off the screen) |
 | `$C6A1` | `LDA AreaType / BNE DoBulletBills` (`BulletBillCheepCheep`) | `JSR wide_frenzy` (the water generator waits while 3 of its Cheep Cheeps would hold the game's slots 0-2, those of the reserve past the screen's right edge counted) |
 
 Routines of the game the hack calls: `EraseEnemyObject $C998`, `GetEnemyOffscreenBits $F1AF`,
@@ -217,6 +218,7 @@ TargetCopy for runs of one value). `WIDE_SKIP=<hex addresses>` leaves hooks out,
   tested in 16 bits, and two that touch while closing in turn round as `EnemyTurnAround` turns
   them (closing in stands for the game's collision bits). Pairs on the screen stay the game's.
 * Fireballs do not hit the reserve's entries yet.
+* Paused, the game draws nothing: the sprites' x high bytes of the last frame drawn are kept (`$5800`, pack build) and written again each frame (`wide_pause_highs`), or the margins' sprites would come back on the screen.
 * The game keeps two screens of terrain in its block buffer: an enemy far in the left margin (with a
   very large margin) may meet the wrong terrain.
 * Groups' previews may be up to 15 pixels off where the game creates them.
@@ -396,6 +398,8 @@ WV_SLOT_A       = EXT + $740    ; the slots a shell's pair is run in, and how ea
 WV_SLOT_B       = EXT + $741    ; own slot, 1 a free one, 2 one borrowed
 WV_HOW_A        = EXT + $742
 WV_HOW_B        = EXT + $743
+WV_HI_KEPT      = EXT + $800    ; + 4 n (pack build): the x high byte of sprite n written this frame
+GAME_PAUSE      = $0776         ; GamePauseStatus: d0 paused
 WV_P_LEFT_N     = EXT + $5FB    ; a group's enemies left to create ahead
 ; The memo of the records created ahead (TK_COUNT places): the record's offset in the area's enemy
 ; list, the entry that holds its enemy + 1 (0: no longer in the reserve: dead, or taken by the
@@ -458,6 +462,7 @@ DRAW_LARGE_PLATFORM = $E5CF
 DRAW_SMALL_PLATFORM = $ED6D
 MOVE_SMALL_PLATFORM = $D61D
 PROC_FIREBAR    = $CD42
+PROC_BOWSER_FLAME = $D1F3     ; NOT CHECKED: to verify at the Europe adaptation
 .else
 ERASE_ENEMY     = $C998
 GET_OFFSCREEN_BITS = $F1AF
@@ -473,9 +478,17 @@ DRAW_LARGE_PLATFORM = $E5C8
 DRAW_SMALL_PLATFORM = $ED66
 MOVE_SMALL_PLATFORM = $D655
 PROC_FIREBAR    = $CD3C
+PROC_BOWSER_FLAME = $D1EB     ; ProcBowserFlame
 .endif
 
 ; The enemy variables a reserve entry keeps, per slot (each is an array indexed by the slot).
+.macro HIGH_STA offset              ; a sprite's x high byte (Y its OAM offset), kept for the pause
+    STA     WIDE_SPRHI+offset,y
+.ifdef PACK
+    STA     WV_HI_KEPT+offset,y
+.endif
+.endmacro
+
 .macro EACH_FIELD m
     m $0F, 0                    ; Enemy_Flag
     m $16, 1                    ; Enemy_ID
@@ -538,7 +551,35 @@ RES_INTERVAL_TIMER = RES + RES_COUNT * 17
 ; work): the extension's settings, then the game's routine.
 wide_frame:
     JSR     wide_settings
+    JSR     wide_pause_highs
     JMP     UPDATE_TOP_SCORE
+
+; The sprites' x high bytes go with each OAM DMA. Paused, the game draws nothing (its OAM stays):
+; those of the last frame drawn are written again; else the frame starts with none kept.
+wide_pause_highs:
+    LDY     #0
+    LDA     GAME_PAUSE
+    LSR
+    BCC     @clear
+@again:
+    LDA     WV_HI_KEPT,y
+    STA     WIDE_SPRHI,y
+    INY
+    INY
+    INY
+    INY
+    BNE     @again
+    RTS
+@clear:
+    LDA     #0
+@none:
+    STA     WV_HI_KEPT,y
+    INY
+    INY
+    INY
+    INY
+    BNE     @none
+    RTS
 .else
 ; NMI ($8082, in place of LDA Mirror_PPU_CTRL_REG1): the extension's settings for the frame.
 wide_nmi:
@@ -645,6 +686,56 @@ wide_in_reach:
     CLC
     RTS
 
+; C set when the reserve keeps an enemy of kind A that the game finds too far: its kinds, and
+; Bowser's flame ($15, made at the right edge, not a kind of the area's list: no preview).
+BOWSER_FLAME    = $15
+wide_kept:
+    CMP     #BOWSER_FLAME
+    BNE     @kinds
+    SEC
+    RTS
+@kinds:
+    JMP     wide_reserved
+
+; Bowser's flame's sprites (ProcBowserFlame, $D26B, in place of LDA Enemy_OffscreenBits; X the
+; slot, Y its OAM offset): its three sprites, 8 pixels apart, shown in the margins within the wide
+; view (their x high bytes to the extension), its horizontal offscreen bits left out.
+wide_flame_bits:
+    LDA     #$00
+    STA     WV_SHOWN
+    LDA     WV_ON
+    BEQ     @hidden
+    JSR     wide_in_view
+    BCC     @hidden
+    INC     WV_SHOWN
+    LDA     WV_T1
+    STA     WV_HI6
+    LDA     WV_T0
+    CLC
+    ADC     #$08
+    LDA     WV_T1
+    ADC     #$00
+    STA     WV_HI6+1
+    LDA     WV_T0
+    CLC
+    ADC     #$10
+    LDA     WV_T1
+    ADC     #$00
+    STA     WV_HI6+2
+    STA     WV_HI6+3
+    STA     WV_HI6+4
+    STA     WV_HI6+5
+    LDY     ENEMY_SPR_DATA,x
+    JSR     wide_put_high
+    LDY     ENEMY_SPR_DATA,x
+    LDA     ENEMY_OFFSCREEN
+    AND     #$F0
+    RTS
+@hidden:
+    LDY     ENEMY_SPR_DATA,x
+    LDA     ENEMY_OFFSCREEN
+    RTS
+
 ; ---------------------------------------------------------------------------- ;
 ; An enemy's sprites ($EB64, SprObjectOffscrChk, in place of LDX ObjectOffset / LDA
 ; Enemy_OffscreenBits). The game hides the sprite columns of an enemy off the screen. One within
@@ -748,7 +839,7 @@ wide_too_far:
     JMP     ERASE_ENEMY
 @within:
     LDA     ENEMY_ID,x
-    JSR     wide_reserved
+    JSR     wide_kept
     BCS     @free_entry
     JMP     ERASE_ENEMY
 @free_entry:
@@ -767,10 +858,10 @@ wide_too_far:
 ; ---------------------------------------------------------------------------- ;
 ; Objects the game makes at the screen's right edge (PutAtRightExtent, $C5D8, jumped to, in place
 ; of STA Enemy_Y_Position,x and the x 32 pixels past ScreenRight; A the y): the water generator's
-; Cheep Cheeps and the Bullet Bills of a frenzy, kinds the reserve keeps, are made 32 pixels past
-; the wide view's right edge instead (the margin when wider than 32), so that they come from
-; outside it as on the screen; the game finds them too far and gives them to the reserve. The
-; others (Bowser's flame, Lakitu) stay at the screen's edge.
+; Cheep Cheeps, the Bullet Bills of a frenzy and Bowser's flames, kinds the reserve keeps, are
+; made 32 pixels past the wide view's right edge instead (the margin when wider than 32), so that
+; they come from outside it as on the screen; the game finds them too far and gives them to the
+; reserve. Lakitu stays at the screen's edge.
 DO_BULLET_BILLS = $C6FD         ; DoBulletBills
 CHEEP_GREY      = $0A
 CHEEP_RED       = $0B
@@ -782,7 +873,7 @@ wide_right_extent:
     LDA     WV_ACTIVE
     BEQ     @put
     LDA     ENEMY_ID,x
-    JSR     wide_reserved
+    JSR     wide_kept
     BCC     @put
     LDA     WV_M
     CMP     #$20
@@ -1642,6 +1733,11 @@ wide_create:
 ; other enemies; X the slot.
 wide_run_enemy:
     LDA     ENEMY_ID,x
+    CMP     #BOWSER_FLAME
+    BNE     @not_flame
+    JSR     PROC_BOWSER_FLAME           ; moved and drawn, no collision off the screen
+    JMP     OFFSCREEN_BOUNDS
+@not_flame:
     CMP     #FIRST_FIREBAR
     BCC     @not_firebar
     CMP     #LAST_FIREBAR + 1
@@ -1694,17 +1790,17 @@ wide_run_small_platform:
 ; WV_HI6 to the extension for the six sprites at OAM offset Y.
 wide_put_high:
     LDA     WV_HI6
-    STA     WIDE_SPRHI,y
+    HIGH_STA 0
     LDA     WV_HI6+1
-    STA     WIDE_SPRHI+4,y
+    HIGH_STA 4
     LDA     WV_HI6+2
-    STA     WIDE_SPRHI+8,y
+    HIGH_STA 8
     LDA     WV_HI6+3
-    STA     WIDE_SPRHI+12,y
+    HIGH_STA 12
     LDA     WV_HI6+4
-    STA     WIDE_SPRHI+16,y
+    HIGH_STA 16
     LDA     WV_HI6+5
-    STA     WIDE_SPRHI+20,y
+    HIGH_STA 20
     RTS
 
 ; WV_HI6 for six sprites side by side from the object's x (WV_T0/T1), 8 pixels apart; with
@@ -1936,7 +2032,7 @@ wide_firebar_part:
 @positive:
     ADC     WV_T1
     STA     WV_T1
-    STA     WIDE_SPRHI,y
+    HIGH_STA 0
     BEQ     @on_screen
     LDA     #1
 @on_screen:
@@ -2798,6 +2894,8 @@ def hooks(sym):
     put(0xE41B, 'b1 06 85 03', jsr(sym['wide_terrain']))
     # Objects made at the screen's right edge: the reserve's kinds at the wide view's edge.
     put(0xC5D8, '95 cf ad 1d 07 18 69 20 95 87 ad 1b 07 69 00 95 6e', jsr(sym['wide_right_extent']))
+    # Bowser's flame's three sprites in the margins.
+    put(0xD26B, 'ad d1 03', jsr(sym['wide_flame_bits']))
     # The water generator's Cheep Cheeps: 3 at most with those the reserve holds.
     put(0xC6A1, 'ad 4e 07 d0 57', jsr(sym['wide_frenzy']))
     # The game's creation of a group: one created ahead is consumed without enemies.
@@ -2884,7 +2982,7 @@ EUROPE_ORIGINAL = {0xD6D2: '20 9e c9', 0xE60A: '20 fd f1',
                            'd0 15'}
 
 # The groups past the core: (World address).
-ENEMIES = {0xD6D2, 0xAEFE, 0xC208, 0xE41B, 0xC71B, 0xC5D8, 0xC6A1}
+ENEMIES = {0xD6D2, 0xAEFE, 0xC208, 0xE41B, 0xC71B, 0xC5D8, 0xC6A1, 0xD26B}
 LEVEL_SELECT = {0x826C, 0x829C}
 
 # The game's code the hack's code relies on, by group: (World address, length), checked by Zaxnes
