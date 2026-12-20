@@ -160,6 +160,8 @@ Each is checked against the bytes it replaces; NOP (`$EA`) fill to the original 
 | `$C208` | `STA Enemy_ID,x / LDA #$01 / STA Enemy_Flag,x / JSR InitEnemyObject` (`ProcessEnemyData`, a single enemy) | `JSR wide_create` (a record created ahead takes the reserve's enemy, or nothing) |
 | `$E41B` | `LDA ($06),y / STA $03` (`BlockBufferCollision`) | `JSR wide_terrain` (an enemy's terrain past the game's 32 columns, from the host) |
 | `$C71B` | `LDY #$00 / SEC / SBC #$37` (`HandleGroupEnemies`) | `JSR wide_group` (a group created ahead is consumed without enemies) |
+| `$C5D8` | `STA Enemy_Y_Position,x` ... `STA Enemy_PageLoc,x` (`PutAtRightExtent`, 17 bytes) | `JSR wide_right_extent` (the water generator's Cheep Cheeps and a frenzy's Bullet Bills made 32 pixels past the wide view's right edge, the margin when wider; Bowser's flame and Lakitu at the screen's) |
+| `$C6A1` | `LDA AreaType / BNE DoBulletBills` (`BulletBillCheepCheep`) | `JSR wide_frenzy` (the water generator waits while 3 of its Cheep Cheeps would hold the game's slots 0-2, those of the reserve past the screen's right edge counted) |
 
 Routines of the game the hack calls: `EraseEnemyObject $C998`, `GetEnemyOffscreenBits $F1AF`,
 `RelativeEnemyPosition $F152`, `EnemyGfxHandler $E87D`, `GetEnemyBoundBox $E243`,
@@ -178,7 +180,7 @@ Zaxnes writes their bits at `$500A` every frame (the game's hacks screen, "Advan
 | 1 | `invincible` | Invincible | off | a testing aid: no injury; falls and the timer still kill |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | `$5006 = 255`: no lag frame; with Zaxnes' yield (`idle_loop`), a frame that does not need it costs nothing more |
 | 4 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the reserve, the previews, the platforms and the firebars in the margins (Kirby's key and bit). Off: every hook runs the game's own code (sprites hidden off the screen, enemies erased 72 pixels past an edge, the firebars' own distance test), the reserve and the previews are emptied and their sprites hidden; only the decoder's background fills the margins. Read once a frame (`WV_ON $52CA`), it can change during play: the reserve starts again from the screen when it comes back on |
-| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | off | on: the previews as before (the list's enemies shown still until the game creates them). Off (Kirby's default): a single enemy of the area's list (a kind the reserve keeps among `$00`-`$14`, not the Spiny) entering the right margin is created ahead in a free entry of the reserve, as the game creates it (`InitEnemyObject` in a free or borrowed slot), and plays there; a memo of 10 places (`$52D0`-`$52ED`) notes its record. The game's own creation of that record (`$C208`) takes the reserve's enemy as it is, or creates nothing when it died or already took a slot by itself. A group (2 or 3 Goombas or Koopas, `$37`-`$3E`) is created ahead whole, each enemy in an entry where the game puts it (from the screen's right edge, 24 pixels apart), when the memo has a place and the reserve an entry for each; the game's creation of the group (`$C71B`) is then consumed without enemies, which take the game's slots on their own once within its range. Platforms and firebars stay previews |
+| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | off | on: the previews as before (the list's enemies shown still until the game creates them). Off (Kirby's default): a single enemy of the area's list (a kind the reserve keeps among `$00`-`$14`, not the Spiny) entering the right margin is created ahead in a free entry of the reserve, as the game creates it (`InitEnemyObject` in a free or borrowed slot), and plays there; a memo of 10 places (`$52D0`-`$52ED`) notes its record. The game's own creation of that record (`$C208`) takes the reserve's enemy as it is, or creates nothing when it died or already took a slot by itself. A group (2 or 3 Goombas or Koopas, `$37`-`$3E`) is created ahead whole, each enemy in an entry where the game puts it (from the screen's right edge, 24 pixels apart), when the memo has a place and the reserve an entry for each; the game's creation of the group (`$C71B`) is then consumed without enemies, which take the game's slots on their own once within its range. The short firebars (`$1B`-`$1E`) are created ahead too: they turn in the reserve and the game takes them at their angle (a reserve entry is kept up to 16 pixels past the wide view's right edge, for the 4 pixels a firebar's initialisation adds). Platforms and long firebars stay previews |
 | 7 | `mario_attacks_4_3` | Mario's attacks limited to 4:3 / Attaques de Mario limitées au 4:3 | off | on: a kicked shell hits the enemies within the game's own collisions only, as the original. Off (Kirby's default): during the bumps' pass (`wide_bump`), a kicked shell (state `$06` and over, d7) meeting an enemy the game leaves out puts both in slots (free ones, else slots 4 and 3 borrowed and given back) and calls the game's `ProcEnemyCollisions` (`$DAB4`) on them: the enemy is defeated as the game defeats it, with its points (`SetupFloateyNumber`, the shell's chain) |
 
 ## 6. Building
@@ -622,6 +624,27 @@ wide_in_view:
     CLC
     RTS
 
+; As wide_in_view, with 16 pixels past the wide view's right edge: a reserve entry made at the
+; edge and moved on by its initialisation (a firebar's 4 pixels) is kept.
+wide_in_reach:
+    JSR     wide_in_view
+    BCS     @in
+    LDA     WV_T1
+    CMP     #$01
+    BNE     @out
+    LDA     WV_T0
+    SEC
+    SBC     #16
+    BCC     @in
+    CMP     WV_M
+    BCS     @out
+@in:
+    SEC
+    RTS
+@out:
+    CLC
+    RTS
+
 ; ---------------------------------------------------------------------------- ;
 ; An enemy's sprites ($EB64, SprObjectOffscrChk, in place of LDX ObjectOffset / LDA
 ; Enemy_OffscreenBits). The game hides the sprite columns of an enemy off the screen. One within
@@ -707,7 +730,7 @@ wide_reserved:
 wide_too_far:
     LDA     WV_RUNNING
     BEQ     @game
-    JSR     wide_in_view                ; a reserve entry
+    JSR     wide_in_reach               ; a reserve entry
     BCC     @gone
     LDA     #1
     STA     WV_FAR
@@ -740,6 +763,90 @@ wide_too_far:
     JSR     wide_unlink                 ; no record of the memo points at it any more
     EACH_FIELD TO_ENTRY
     JMP     ERASE_ENEMY
+
+; ---------------------------------------------------------------------------- ;
+; Objects the game makes at the screen's right edge (PutAtRightExtent, $C5D8, jumped to, in place
+; of STA Enemy_Y_Position,x and the x 32 pixels past ScreenRight; A the y): the water generator's
+; Cheep Cheeps and the Bullet Bills of a frenzy, kinds the reserve keeps, are made 32 pixels past
+; the wide view's right edge instead (the margin when wider than 32), so that they come from
+; outside it as on the screen; the game finds them too far and gives them to the reserve. The
+; others (Bowser's flame, Lakitu) stay at the screen's edge.
+DO_BULLET_BILLS = $C6FD         ; DoBulletBills
+CHEEP_GREY      = $0A
+CHEEP_RED       = $0B
+
+wide_right_extent:
+    STA     ENEMY_Y,x
+    LDA     #$20
+    STA     WV_T0
+    LDA     WV_ACTIVE
+    BEQ     @put
+    LDA     ENEMY_ID,x
+    JSR     wide_reserved
+    BCC     @put
+    LDA     WV_M
+    CMP     #$20
+    BCC     @put
+    STA     WV_T0
+@put:
+    LDA     SCREEN_RIGHT_X
+    CLC
+    ADC     WV_T0
+    STA     ENEMY_X,x
+    LDA     SCREEN_RIGHT_PAGE
+    ADC     #0
+    STA     ENEMY_PAGE,x
+    RTS
+
+; The water generator (BulletBillCheepCheep, $C6A1, in place of LDA AreaType / BNE DoBulletBills,
+; X a free slot): the game makes its Cheep Cheeps in slots 0-2 only, each holding its slot while
+; it crosses the screen, so 3 at most. Those the reserve holds past the screen's right edge would
+; hold one: with them the generator waits as when the three slots are taken.
+wide_frenzy:
+    LDA     AREA_TYPE
+    BEQ     @water
+    PLA
+    PLA
+    JMP     DO_BULLET_BILLS
+@water:
+    LDA     WV_ACTIVE
+    BEQ     @go
+    LDA     #0
+    STA     WV_T0
+    LDY     #2
+@slot:
+    LDA     ENEMY_FLAG,y
+    BEQ     @slot_next
+    INC     WV_T0
+@slot_next:
+    DEY
+    BPL     @slot
+    LDY     #RES_COUNT - 1
+@entry:
+    LDA     RES_FLAG,y
+    BEQ     @entry_next
+    LDA     RES + RES_COUNT * 1,y       ; Enemy_ID
+    CMP     #CHEEP_GREY
+    BEQ     @cheep
+    CMP     #CHEEP_RED
+    BNE     @entry_next
+@cheep:
+    LDA     SCREEN_RIGHT_X              ; past the screen's right edge
+    CMP     RES + RES_COUNT * 6,y
+    LDA     SCREEN_RIGHT_PAGE
+    SBC     RES + RES_COUNT * 5,y
+    BCS     @entry_next
+    INC     WV_T0
+@entry_next:
+    DEY
+    BPL     @entry
+    LDA     WV_T0
+    CMP     #3
+    BCC     @go
+    PLA                                 ; no room: the generator leaves (ExF17)
+    PLA
+@go:
+    RTS
 
 ; The reserve's frame ($AEFE, start of GameEngine, in place of JSR ProcFireball_Bubble).
 wide_reserve:
@@ -2276,10 +2383,18 @@ wide_preview_one:
     RTS
 
 ; C set when kind A is created ahead: a kind the reserve keeps among the enemies ($00-$14), not the
-; Spiny ($12, whose initialisation starts a frenzy). The platforms and the firebars stay previews.
+; Spiny ($12, whose initialisation starts a frenzy), and the short firebars ($1B-$1E: they turn in
+; the reserve, the game takes them at their angle). The platforms stay previews.
 wide_ahead_kind:
     CMP     #$15
+    BCC     @enemy
+    CMP     #FIRST_FIREBAR
+    BCC     @no
+    CMP     #LAST_SHORT_FIREBAR + 1
     BCS     @no
+    SEC
+    RTS
+@enemy:
     CMP     #$12
     BEQ     @no
     JMP     wide_reserved
@@ -2435,9 +2550,13 @@ wide_make_ahead:
     STA     ENEMY_X,x
     LDA     #1
     STA     ENEMY_Y_HIGH,x
-    LDA     WV_P_Y                      ; the row's y: InitEnemyObject adds the 8 again
+    LDA     WV_P_Y                      ; the row's y: InitEnemyObject adds the 8 again to
+    LDY     WV_P_ID                     ; the enemies ($00-$14)
+    CPY     #$15
+    BCS     @y
     SEC
     SBC     #8
+@y:
     STA     ENEMY_Y,x
     LDA     WV_P_ID
     STA     ENEMY_ID,x
@@ -2677,6 +2796,10 @@ def hooks(sym):
     put(0xC208, '95 16 a9 01 95 0f 20 26 c2', jsr(sym['wide_create']))
     # An enemy's terrain past the columns the game holds: the host's (the extension's port).
     put(0xE41B, 'b1 06 85 03', jsr(sym['wide_terrain']))
+    # Objects made at the screen's right edge: the reserve's kinds at the wide view's edge.
+    put(0xC5D8, '95 cf ad 1d 07 18 69 20 95 87 ad 1b 07 69 00 95 6e', jsr(sym['wide_right_extent']))
+    # The water generator's Cheep Cheeps: 3 at most with those the reserve holds.
+    put(0xC6A1, 'ad 4e 07 d0 57', jsr(sym['wide_frenzy']))
     # The game's creation of a group: one created ahead is consumed without enemies.
     put(0xC71B, 'a0 00 38 e9 37', jsr(sym['wide_group']))
     # Options: the level selector on the title screen, invincibility.
@@ -2761,7 +2884,7 @@ EUROPE_ORIGINAL = {0xD6D2: '20 9e c9', 0xE60A: '20 fd f1',
                            'd0 15'}
 
 # The groups past the core: (World address).
-ENEMIES = {0xD6D2, 0xAEFE, 0xC208, 0xE41B, 0xC71B}
+ENEMIES = {0xD6D2, 0xAEFE, 0xC208, 0xE41B, 0xC71B, 0xC5D8, 0xC6A1}
 LEVEL_SELECT = {0x826C, 0x829C}
 
 # The game's code the hack's code relies on, by group: (World address, length), checked by Zaxnes
