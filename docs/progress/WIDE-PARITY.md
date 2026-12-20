@@ -47,6 +47,15 @@ Next (owner's order):
 - [x] Scenery in the host's terrain (owner's movie, 3-1: two Paratroopas sunk in "a block"): the
       game stores a metatile under `BlockBuffLowBounds` of its sub-palette as 0 (fences, white
       trees); `margin_terrain` now does the same.
+- [x] Bumps in the margins: a pass of the pack (`wide_bump`) every other frame tests in 16 bits the
+      pairs the game leaves out (an entry of the reserve, or a game enemy partly off the screen),
+      with the game's boxes worked out once a pass; two that touch while closing in turn round
+      (`EnemyTurnAround`'s rule). Checked by a probe (two Goombas put face to face left of the
+      screen: both turned at the meeting).
+- [x] Widescreen fantôme for the World pack (owner's choice A): the code outgrew the 4 KiB of
+      widescreen MMC5; the zone now holds 8 KiB of code, the extension at `$5000`-`$5FFF`
+      (`zone_data: false`; NROM, CNROM and MMC3 leave it alone). Europe keeps its pack and flag
+      until the end-of-game adaptation.
 - [ ] Attacks and collisions in the margins: option "Mario's attacks limited to 4:3" (Kirby's,
       off by default); off, fireballs go on into the margins and hit the reserve's enemies, a
       kicked shell hits them, the margins' enemies bump into each other (our own 16-bit tests,
@@ -60,6 +69,15 @@ Next (owner's order):
       edge.
 - [ ] Asleep enemies in grey (`margin_freeze_tint`, bit 6) for the previews.
 - [ ] End of the game: the other builds (Europe, Europe NTSC), the hack doc, the pack tests.
+
+Separate lead (not this lot, owner's test 2026-12-20): with a very wide picture (margin 296) the
+app slows (audio slow, the status bar shaking, the fps counter still at 120), without the slang
+shaders too. samply on the owner's run: 66 % of the main thread in one `glTexSubImage2D` of
+`NesPictureTexture::upload_with_colours`, nearly all of it the NVIDIA driver waiting in the kernel:
+the GPU (RTX 3050, 2560x1440 at 120 Hz, visual style 4 with SSR) does not keep up, and the
+emulation, on the same thread, waits with it. The core + pack + decoder is ~10 % (1.26 ms a frame on
+the owner's movie in the harness, no frame lost). Fix ideas: a ring of 2-3 picture textures (no
+implicit sync), emulation off the render thread.
 
 Open checks: pack tests and golden-core after the terrain port; perf on SMB1 and on a game
 without a hack.

@@ -470,8 +470,9 @@ const CATALOGUE: [BuiltinPatch; 70] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
-        zone_data: true,
+        // Widescreen fantôme (lot WIDE-PARITY): 8 KiB of code in the zone, the extension at
+        // $5000-$5FFF (the pack's code outgrew the 4 KiB of widescreen MMC5).
+        zone_data: false,
         // Everything runs in the NMI; the main loop is a JMP to itself.
         idle_loop: Some((0x8057, 0x8059)),
     },

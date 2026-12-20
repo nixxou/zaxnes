@@ -44,8 +44,9 @@ shared builder (`hackpack.py`): NROM, CNROM and MMC3 (ROM hacks of the same code
 hook a 16 KiB bank and a CPU address with the game's bytes it replaces, checked and applied by
 Zaxnes; the ROM keeps its size (no bank added, nothing moved or copied). `src/wide.s` is assembled
 with `-D PACK` for `$2000`: the zone fantôme, which Zaxnes shows to instruction fetches only from
-power-on, the extension unlocked; its registers and RAM are at `$3000`-`$3FFF` (widescreen MMC5:
-`$5000`-`$5FFF` stays the cartridge's), no window. The game's data reads at `$2000`-`$3FFF` reach
+power-on, the extension unlocked. The World's pack is a widescreen fantôme (lot WIDE-PARITY): the
+zone holds 8 KiB of code and the extension's registers and RAM stay at `$5000`-`$5FFF` (NROM, CNROM
+and MMC3 leave them alone), no window. The game's data reads at `$2000`-`$3FFF` reach
 the PPU, so the code reads no data of its own: the reserved kinds, the second page's groups and the
 worlds with an entrance area are tests (`wide_reserved`, `wide_entry_oam`, `wide_next_level`). The
 NMI's start is left alone: the settings are made from its call of `UpdateTopScore` (`$80ED`),
@@ -206,7 +207,13 @@ TargetCopy for runs of one value). `WIDE_SKIP=<hex addresses>` leaves hooks out,
   enemy is erased as the game does and a preview is not shown.
 * A reserve entry coming back within the game's range while the five slots are taken stays in the
   reserve: it does not touch Mario (rare).
-* Shells and fireballs do not hit the reserve's entries.
+* Bumps in the margins (`wide_bump`): every other frame, as the game's `EnemiesCollision` (not in
+  water areas), the enemies the game leaves out of its collisions (the reserve's, and its own
+  partly off the screen, `EnemyOffscrBitsMasked`) are gathered with their 16-bit boxes (the game's
+  `BoundBoxCtrlData`, `$E1FD`, worked out once a pass), each pair with one of them at least is
+  tested in 16 bits, and two that touch while closing in turn round as `EnemyTurnAround` turns
+  them (closing in stands for the game's collision bits). Pairs on the screen stay the game's.
+* Shells and fireballs do not hit the reserve's entries yet.
 * The game keeps two screens of terrain in its block buffer: an enemy far in the left margin (with a
   very large margin) may meet the wrong terrain.
 * Groups' previews may be up to 15 pixels off where the game creates them.
@@ -225,9 +232,10 @@ TargetCopy for runs of one value). `WIDE_SKIP=<hex addresses>` leaves hooks out,
 ;
 ; In a Zaxnes hack pack (-D PACK) the code is assembled for $2000 instead: the zone fantôme, which
 ; Zaxnes shows to instruction fetches only from power-on, the extension unlocked; the game's data
-; reads there still reach the PPU, so the code reads no data of its own (its lists are tests). Its
-; registers and RAM are at $3000-$3FFF, which the zone holds for its own instructions (widescreen
-; MMC5: $5000-$5FFF stays the cartridge's). The settings are made from the NMI's call of
+; reads there still reach the PPU, so the code reads no data of its own (its lists are tests).
+; Widescreen fantôme (lot WIDE-PARITY): the zone holds 8 KiB of code, the extension's registers
+; and RAM stay at $5000-$5FFF (the World's pack; NROM, CNROM and MMC3 leave $5000-$5FFF alone).
+; The settings are made from the NMI's call of
 ; UpdateTopScore, past its video work, instead of its start. Super Mario Bros. (Europe) (-D EUROPE)
 ; has most of its code from $C905 on 6 to 8 bytes later, and some 56 bytes earlier.
 
@@ -235,7 +243,8 @@ TargetCopy for runs of one value). `WIDE_SKIP=<hex addresses>` leaves hooks out,
 ; The widescreen extension (see Zaxnes, docs/WIDESCREEN-EXTENSION.md).
 
 .ifdef PACK
-EXT             = $3000         ; the extension's registers and RAM, in the zone fantôme
+EXT             = $5000         ; widescreen fantôme: the zone holds code only (8 KiB), the
+                                ; extension's registers and RAM stay at $5000-$5FFF
 .else
 EXT             = $5000
 .endif
@@ -288,6 +297,13 @@ ENEMY_PAGE      = $6E           ; + slot
 ENEMY_X         = $87           ; + slot
 ENEMY_SPR_ATTR  = $03C5
 ENEMY_FRAME_TIMER = $078A
+ENEMY_X_SPEED   = $58
+ENEMY_BOX_CTRL  = $049A
+ENEMY_MASKED    = $03D8         ; EnemyOffscrBitsMasked: partly off the screen, out of the game's
+                                ; enemy-to-enemy collisions
+FRAME_COUNTER   = $09
+AREA_TYPE       = $074E         ; 0: water
+BOX_DATA        = $E1FD         ; BoundBoxCtrlData (World): left, top, right, bottom per control
 ENEMY_INTERVAL_TIMER = $0796
 SHELL_CHAIN     = $0125
 ENEMY_REL_X     = $03AE         ; Enemy_Rel_XPos
@@ -349,6 +365,27 @@ WV_COL_LO       = EXT + $2CF    ; the world column an enemy's terrain is looked 
 WV_COL_HI       = EXT + $2EE
 WV_EDGE_LO      = EXT + $2EF    ; the column the game builds next (scratch)
 WV_P_GROUP      = EXT + $5FA    ; the group a preview is drawn in
+; The bumps of the margins (wide_bump): the enemies gathered, one place per enemy, OB_COUNT of them.
+OB_MAX          = ENEMY_SLOTS + RES_COUNT
+OB_COUNT        = EXT + $61F
+OB_SRC          = EXT + $620    ; 0-4 a game slot, 5 up an entry of the reserve (+ 5)
+OB_XL           = EXT + $630    ; its 16-bit x
+OB_XH           = EXT + $640
+OB_Y            = EXT + $650
+OB_BOX          = EXT + $660    ; its bounding box control x 4 (the offset in BOX_DATA)
+OB_OUT          = EXT + $670    ; non-zero: a pair with it is the hack's (an entry, or an enemy the
+                                ; game leaves out of its collisions: partly off the screen)
+OB_ST           = EXT + $680    ; its state
+OB_SPD          = EXT + $690    ; its horizontal speed
+OB_ID           = EXT + $6A0    ; its kind
+WV_BI           = EXT + $6B0    ; the pair at hand
+WV_BJ           = EXT + $6B1
+OB_LL           = EXT + $6C0    ; its box, worked out once a pass: left (16-bit), right, top, bottom
+OB_LH           = EXT + $6D0
+OB_RL           = EXT + $6E0
+OB_RH           = EXT + $6F0
+OB_T            = EXT + $700
+OB_B            = EXT + $710
 WV_P_LEFT_N     = EXT + $5FB    ; a group's enemies left to create ahead
 ; The memo of the records created ahead (TK_COUNT places): the record's offset in the area's enemy
 ; list, the entry that holds its enemy + 1 (0: no longer in the reserve: dead, or taken by the
@@ -780,8 +817,290 @@ wide_reserve:
 @done:
     LDA     #0
     STA     WV_RUNNING
+    JSR     wide_bump
     JSR     wide_previews
     JMP     PROC_FIREBALL_BUBBLE
+
+; ---------------------------------------------------------------------------- ;
+; The bumps of the margins. The game's enemy-to-enemy collisions (EnemiesCollision) compare 8-bit
+; screen boxes and leave out an enemy partly off the screen: in the margins enemies went through
+; each other. Every other frame as the game (not in water areas), the hack gathers the enemies the
+; game leaves out (the reserve's, and the game's own partly off the screen), tests each pair with
+; at least one of them in 16 bits with the game's boxes, and two that touch while closing in turn
+; round as the game's EnemyTurnAround turns them (closing in stands for the game's collision
+; bits: once per meeting). A pair with a shell (state $06 and up) is left to the next step.
+wide_bump:
+    LDA     FRAME_COUNTER
+    LSR
+    BCS     @odd
+    RTS
+@odd:
+    LDA     AREA_TYPE
+    BNE     @land
+    RTS
+@land:
+    LDX     #0
+    LDY     #0
+@slot:
+    LDA     ENEMY_FLAG,y
+    BEQ     @no_slot
+    LDA     ENEMY_Y_HIGH,y
+    CMP     #1
+    BNE     @no_slot
+    LDA     ENEMY_ID,y
+    JSR     wide_bump_kind
+    BCC     @no_slot
+    STA     OB_ID,x
+    TYA
+    STA     OB_SRC,x
+    LDA     ENEMY_X,y
+    STA     OB_XL,x
+    LDA     ENEMY_PAGE,y
+    STA     OB_XH,x
+    LDA     ENEMY_Y,y
+    STA     OB_Y,x
+    LDA     ENEMY_BOX_CTRL,y
+    ASL
+    ASL
+    STA     OB_BOX,x
+    LDA     ENEMY_STATE,y
+    STA     OB_ST,x
+    LDA     ENEMY_X_SPEED,y
+    STA     OB_SPD,x
+    LDA     ENEMY_MASKED,y
+    STA     OB_OUT,x
+    INX
+@no_slot:
+    INY
+    CPY     #ENEMY_SLOTS
+    BCC     @slot
+    LDY     #0
+@entry:
+    LDA     RES_FLAG,y
+    BEQ     @no_entry
+    LDA     RES + RES_COUNT * 8,y       ; Enemy_Y_HighPos
+    CMP     #1
+    BNE     @no_entry
+    LDA     RES + RES_COUNT * 1,y       ; Enemy_ID
+    JSR     wide_bump_kind
+    BCC     @no_entry
+    STA     OB_ID,x
+    TYA
+    CLC
+    ADC     #ENEMY_SLOTS
+    STA     OB_SRC,x
+    LDA     RES + RES_COUNT * 6,y       ; Enemy_X_Position
+    STA     OB_XL,x
+    LDA     RES + RES_COUNT * 5,y       ; Enemy_PageLoc
+    STA     OB_XH,x
+    LDA     RES + RES_COUNT * 9,y       ; Enemy_Y_Position
+    STA     OB_Y,x
+    LDA     RES + RES_COUNT * 15,y      ; Enemy_BoundBoxCtrl
+    ASL
+    ASL
+    STA     OB_BOX,x
+    LDA     RES + RES_COUNT * 2,y       ; Enemy_State
+    STA     OB_ST,x
+    LDA     RES + RES_COUNT * 4,y       ; Enemy_X_Speed
+    STA     OB_SPD,x
+    LDA     #1
+    STA     OB_OUT,x
+    INX
+@no_entry:
+    INY
+    CPY     #RES_COUNT
+    BCC     @entry
+    STX     OB_COUNT
+    CPX     #2
+    BCS     @boxes
+    RTS
+@boxes:
+    DEX                                 ; each box once (the pairs only compare)
+@box:
+    LDY     OB_BOX,x
+    LDA     OB_XL,x
+    CLC
+    ADC     BOX_DATA,y
+    STA     OB_LL,x
+    LDA     OB_XH,x
+    ADC     #0
+    STA     OB_LH,x
+    LDA     OB_XL,x
+    CLC
+    ADC     BOX_DATA+2,y
+    STA     OB_RL,x
+    LDA     OB_XH,x
+    ADC     #0
+    STA     OB_RH,x
+    LDA     OB_Y,x
+    CLC
+    ADC     BOX_DATA+1,y
+    STA     OB_T,x
+    LDA     OB_Y,x
+    CLC
+    ADC     BOX_DATA+3,y
+    STA     OB_B,x
+    DEX
+    BPL     @box
+@pairs:
+    LDX     #0
+@first:
+    STX     WV_BI
+    TXA
+    TAY
+@second:
+    INY
+    CPY     OB_COUNT
+    BCS     @next_first
+    STY     WV_BJ
+    LDA     OB_OUT,x                    ; both on the screen: the game's own
+    ORA     OB_OUT,y
+    BEQ     @next_second
+    LDA     OB_ST,x                     ; d5: leave them (as ProcEnemyCollisions)
+    ORA     OB_ST,y
+    AND     #$20
+    BNE     @next_second
+    LDA     OB_ST,x                     ; a shell: the next step
+    CMP     #$06
+    BCS     @next_second
+    LDA     OB_ST,y
+    CMP     #$06
+    BCS     @next_second
+    JSR     wide_boxes_meet
+    BCC     @next_second
+    JSR     wide_closing_in
+    BCC     @next_second
+    JSR     wide_turn                   ; X
+    LDX     WV_BJ
+    JSR     wide_turn                   ; Y's
+    LDX     WV_BI
+    LDY     WV_BJ
+@next_second:
+    LDX     WV_BI
+    LDY     WV_BJ
+    JMP     @second
+@next_first:
+    LDX     WV_BI
+    INX
+    CPX     OB_COUNT
+    BCC     @first
+    RTS
+
+; C set when kind A takes part in the game's enemy-to-enemy collisions (as EnemiesCollision:
+; below $15, not Lakitu, not a Piranha Plant); A kept.
+wide_bump_kind:
+    CMP     #$15
+    BCS     @no
+    CMP     #$11                        ; Lakitu
+    BEQ     @no
+    CMP     #$0D                        ; Piranha Plant
+    BEQ     @no
+    SEC
+    RTS
+@no:
+    CLC
+    RTS
+
+; C set when the boxes of gathered enemies X and Y overlap (X, Y kept).
+wide_boxes_meet:
+    LDA     OB_T,x                      ; the first's top <= the second's bottom
+    CMP     OB_B,y
+    BEQ     @y1
+    BCS     @no
+@y1:
+    LDA     OB_T,y                      ; the second's top <= the first's bottom
+    CMP     OB_B,x
+    BEQ     @y2
+    BCS     @no
+@y2:
+    SEC                                 ; the first's left <= the second's right
+    LDA     OB_RL,y
+    SBC     OB_LL,x
+    LDA     OB_RH,y
+    SBC     OB_LH,x
+    BMI     @no
+    SEC                                 ; the second's left <= the first's right
+    LDA     OB_RL,x
+    SBC     OB_LL,y
+    LDA     OB_RH,x
+    SBC     OB_LH,y
+    BMI     @no
+    SEC
+    RTS
+@no:
+    CLC
+    RTS
+
+; C set when gathered enemies WV_BI and WV_BJ close in: their relative speed carries the first
+; towards the second.
+wide_closing_in:
+    LDX     WV_BI
+    LDY     WV_BJ
+    LDA     OB_SPD,x                    ; the first's speed less the second's
+    SEC
+    SBC     OB_SPD,y
+    BEQ     @no
+    STA     WV_T2
+    SEC                                 ; the second's x less the first's
+    LDA     OB_XL,y
+    SBC     OB_XL,x
+    STA     WV_T3
+    LDA     OB_XH,y
+    SBC     OB_XH,x
+    BNE     @sign
+    LDA     WV_T3
+    BEQ     @yes                        ; the same x: either way
+    LDA     #0                          ; positive
+@sign:
+    EOR     WV_T2                       ; the same signs: closing in
+    BMI     @no
+@yes:
+    SEC
+    RTS
+@no:
+    CLC
+    RTS
+
+; Gathered enemy X turned round as EnemyTurnAround turns one (not a Piranha Plant, Lakitu or
+; Hammer Bro; a Spiny, a jumping green Paratroopa, or any kind below $07): its speed negated, its
+; direction inverted, in its slot or its entry.
+wide_turn:
+    LDA     OB_ID,x
+    CMP     #$12                        ; Spiny
+    BEQ     @turn
+    CMP     #$0E                        ; GreenParatroopaJump
+    BEQ     @turn
+    CMP     #$05                        ; Hammer Bro
+    BEQ     @no
+    CMP     #$07
+    BCS     @no
+@turn:
+    LDA     OB_SPD,x
+    EOR     #$FF
+    CLC
+    ADC     #1
+    STA     OB_SPD,x
+    LDA     OB_SRC,x
+    CMP     #ENEMY_SLOTS
+    BCS     @entry
+    TAY
+    LDA     OB_SPD,x
+    STA     ENEMY_X_SPEED,y
+    LDA     ENEMY_MOVING_DIR,y
+    EOR     #$03
+    STA     ENEMY_MOVING_DIR,y
+@no:
+    RTS
+@entry:
+    SEC
+    SBC     #ENEMY_SLOTS
+    TAY
+    LDA     OB_SPD,x
+    STA     RES + RES_COUNT * 4,y       ; Enemy_X_Speed
+    LDA     RES + RES_COUNT * 3,y       ; Enemy_MovingDir
+    EOR     #$03
+    STA     RES + RES_COUNT * 3,y
+    RTS
 
 ; The option off: the reserve emptied, its entries' and the previews' sprites hidden, the area
 ; forgotten (the reserve starts again from the screen when the option comes back on).
@@ -2042,7 +2361,7 @@ wide_injury:
 
 wide_end:
 .ifdef PACK
-.assert wide_end <= $3000, error, "widescreen code past the zone's code half"
+.assert wide_end <= $4000, error, "widescreen code past the zone fantôme"
 .else
 .assert wide_end <= $8000, error, "widescreen code past the window"
 .endif
@@ -2068,7 +2387,8 @@ With --pack, a Zaxnes hack pack, format 2, instead, written by Zaxnes' shared bu
 (tools/hackpack.py of Zaxnes, its folder in the environment variable ZAXNES_TOOLS): NROM, CNROM
 and MMC3 (ROM hacks of the same code on those), each hook a 16 KiB bank and a CPU address, the ROM
 keeping its size. src/wide.s is assembled with -D PACK for $2000: the zone fantôme, which Zaxnes
-shows to instruction fetches from power-on, the extension unlocked and at $3000-$3FFF; the
+shows to instruction fetches from power-on (widescreen fantôme: 8 KiB of code, the extension's
+registers and RAM at $5000-$5FFF); the
 settings are made from the NMI's call of UpdateTopScore instead of its start. The widescreen is
 in two groups, "core" (Base: the enemies' sprites, the platforms and the firebars in the margins)
 and "enemies" (Enemies in the margins: the reserve and the previews), each with checks of the
@@ -2169,7 +2489,7 @@ def wsl_path(path):
 
 
 PACK_START = 0x2000             # the pack's code: the zone fantôme
-PACK_SIZE = 0x1000              # its code half ($3000-$3FFF holds the extension)
+PACK_SIZE = 0x2000              # widescreen fantôme: the whole zone ($2000-$3FFF) holds code
 
 
 def assemble(defines=()):
