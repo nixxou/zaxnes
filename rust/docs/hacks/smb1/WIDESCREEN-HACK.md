@@ -134,7 +134,7 @@ off). A preview is drawn facing left, state 0 (1 for a red Koopa).
 `WV_COUNT $520B`, `WV_AREA $520C` (2), `WV_SCREEN $520E` (2), `WV_SAVE $5210` (23, a borrowed
 slot's enemy), `WV_T2 $5227`, `WV_HI6 $5228` (6, the high bytes of the object drawn last),
 `WV_T3 $522E`, `WV_FB_OFF $522F`, `WV_LEVEL $5230`, the previews' `WV_P_* $5231-$523F`, the reserve
-`RES $5240` (field f of entry e at `$5240 + 6 f + e`, 23 fields), the second sprite page
+`RES $5240` (field f of entry e at `$5240 + 6 f + e`, 23 fields), `WV_ON $52CA` (option bit 4 for the frame), the second sprite page
 `$5300-$54FF`. The code is at `$5800`-`$7FFF` (the window).
 
 ## 4. Hooks
@@ -173,6 +173,7 @@ Zaxnes writes their bits at `$500A` every frame (the game's hacks screen, "Advan
 | 0 | `level_select` | Level select (B on the title screen) / Sélecteur de niveau | off | a testing aid: B goes through the 32 levels (level 2 of worlds 1, 2, 4 and 7 starts past its entrance area) |
 | 1 | `invincible` | Invincible | off | a testing aid: no injury; falls and the timer still kill |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | `$5006 = 255`: no lag frame; with Zaxnes' yield (`idle_loop`), a frame that does not need it costs nothing more |
+| 4 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the reserve, the previews, the platforms and the firebars in the margins (Kirby's key and bit). Off: every hook runs the game's own code (sprites hidden off the screen, enemies erased 72 pixels past an edge, the firebars' own distance test), the reserve and the previews are emptied and their sprites hidden; only the decoder's background fills the margins. Read once a frame (`WV_ON $52CA`), it can change during play: the reserve starts again from the screen when it comes back on |
 
 ## 6. Building
 
@@ -296,6 +297,8 @@ DASH_TILE       = $28
 OPT_LEVEL_SELECT = $01          ; the title screen's B selects any level
 OPT_INVINCIBLE  = $02           ; a testing aid: Mario is never hurt
 OPT_NO_SLOWDOWN = $04           ; nearly a frame more of CPU time: the game never runs late
+OPT_MARGINS     = $10           ; the enemies, platforms and firebars in the margins (off: the game's
+                                ; own code at every hook, the reserve and the previews emptied)
 NO_SLOWDOWN_LINES = 255
 
 WV_HI6          = EXT + $228    ; 6 bytes: the high byte of the x of each sprite of the object drawn
@@ -316,6 +319,7 @@ WV_P_Y          = EXT + $23C
 WV_P_EX         = EXT + $23D
 WV_P_EPAGE      = EXT + $23E
 WV_P_N          = EXT + $23F
+WV_ON           = EXT + $2CA    ; OPT_MARGINS of this frame (past the reserve, RES + 6 x 23)
 
 SCREEN_RIGHT_PAGE = $071B       ; ScreenRight_PageLoc
 SCREEN_RIGHT_X  = $071D         ; ScreenRight_X_Pos
@@ -466,6 +470,9 @@ wide_settings:
     LDA     #NO_SLOWDOWN_LINES
 @overclock:
     STA     WIDE_OVERCLOCK
+    LDA     WIDE_OPTIONS                ; the enemies in the margins (option bit 4), for the frame
+    AND     #OPT_MARGINS
+    STA     WV_ON
     LDA     #$F8                        ; the second page's last 4 sprites, past the 10 groups,
     STA     EXTRA_OAM + 240             ; hidden (the extension's RAM starts at 0: each would
     STA     EXTRA_OAM + 244             ; show tile 0 at the screen's top left)
@@ -517,6 +524,8 @@ wide_enemy_sprites:
     LDX     OBJECT_OFFSET
     LDA     #$00
     STA     WV_SHOWN
+    LDA     WV_ON
+    BEQ     @hidden
     JSR     wide_in_view
     BCC     @hidden
     INC     WV_SHOWN
@@ -599,8 +608,11 @@ wide_too_far:
     STA     WV_FAR
     JMP     ERASE_ENEMY
 @game:
+    LDA     WV_ON                       ; the option off: erased as the game does
+    BEQ     @erase
     JSR     wide_in_view
     BCS     @within
+@erase:
     JMP     ERASE_ENEMY
 @within:
     LDA     ENEMY_ID,x
@@ -621,6 +633,10 @@ wide_too_far:
 
 ; The reserve's frame ($AEFE, start of GameEngine, in place of JSR ProcFireball_Bubble).
 wide_reserve:
+    LDA     WV_ON
+    BNE     @on
+    JMP     wide_reserve_off
+@on:
     JSR     wide_reserve_check
     LDA     #1
     STA     WV_RUNNING
@@ -705,6 +721,25 @@ wide_reserve:
     LDA     #0
     STA     WV_RUNNING
     JSR     wide_previews
+    JMP     PROC_FIREBALL_BUBBLE
+
+; The option off: the reserve emptied, its entries' and the previews' sprites hidden, the area
+; forgotten (the reserve starts again from the screen when the option comes back on).
+wide_reserve_off:
+    LDA     #0
+    STA     WV_P_COUNT
+    STA     WV_AREA
+    STA     WV_AREA+1
+    LDY     #RES_COUNT - 1
+@empty:
+    STA     RES_FLAG,y
+    DEY
+    BPL     @empty
+    LDY     #RES_COUNT + PREVIEW_COUNT - 1
+@hide:
+    JSR     wide_hide_entry
+    DEY
+    BPL     @hide
     JMP     PROC_FIREBALL_BUBBLE
 
 ; The game's frame of a normal enemy (RunNormalEnemies) without its collisions with Mario and the
@@ -810,6 +845,8 @@ wide_row_high:
 ; slot + 1): within the wide view, its six sprites get their high byte and none is hidden.
 wide_large_platform_bits:
     DEX
+    LDA     WV_ON
+    BEQ     @native
     JSR     wide_in_view
     BCC     @native
     LDA     #6
@@ -836,6 +873,8 @@ wide_small_platform_bits:
     STA     WV_SHOWN
     TYA
     PHA
+    LDA     WV_ON
+    BEQ     @native
     JSR     wide_in_view
     BCC     @native
     LDA     #3
@@ -866,6 +905,9 @@ wide_small_platform_bits:
 wide_firebar_bits:
     LDA     #0
     STA     WV_SHOWN
+    STA     WV_FB_OFF
+    LDA     WV_ON
+    BEQ     @native
     JSR     wide_firebar_near
     BCC     @native
     INC     WV_SHOWN
@@ -914,6 +956,8 @@ wide_firebar_near:
 ; The firebar's centre (ProcFirebar, $CD85, in place of LDA #$01 / STA $00; Y its OAM offset): the
 ; high byte of its sprite, whether it is off the screen.
 wide_firebar_center:
+    LDA     WV_ON                       ; the option off: the game's own instructions
+    BEQ     @native
     TXA
     PHA
     LDX     OBJECT_OFFSET
@@ -922,6 +966,7 @@ wide_firebar_center:
     JSR     wide_firebar_part
     PLA
     TAX
+@native:
     LDA     #$01
     STA     $00
     RTS
@@ -930,6 +975,22 @@ wide_firebar_center:
 ; centre; A its 8-bit x, Y its OAM offset): C clear when it shows (within the wide view).
 wide_firebar_ball:
     STA     WV_T2
+    LDA     WV_ON
+    BNE     @wide
+    LDA     WV_T2                       ; the option off: the game's test, its distance from the
+    CMP     ENEMY_REL_X                 ; centre under $59
+    BCS     @past
+    LDA     ENEMY_REL_X
+    SEC
+    SBC     WV_T2
+    JMP     @distance
+@past:
+    SEC
+    SBC     ENEMY_REL_X
+@distance:
+    CMP     #$59
+    RTS
+@wide:
     TXA
     PHA
     LDX     OBJECT_OFFSET
@@ -1713,6 +1774,9 @@ def pack(data, crc, out, ntsc=False):
                      'level select' if address in LEVEL_SELECT else 'core')
             groups[group].hook(*place(address), original, bytes(new))
     assert len(aid.hooks) == len(INVINCIBLE)
+    # Portable savestates (zax-nes portable_state_tests.rs): a state made with or without the
+    # hack goes on the same in the other mode.
+    pack.states(to_off=True, to_on=True)
     result = pack.build(data, 0x8000)
     open(out, 'wb').write(result)
     print(f'{out}: {len(result)} bytes ({used} of code, '

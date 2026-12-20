@@ -2334,6 +2334,16 @@ const SMB1_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
+    // The enemies, platforms and firebars in the margins: the reserve, the previews and their
+    // sprites there (Kirby's key and bit, so the common setting reaches them). Off, every hook
+    // runs the game's own code and only the background fills the margins.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 4,
+        default: true,
+    },
 ];
 
 /// The options of the Super Mario Bros. 3 packs: testing aids, off by default (components of
