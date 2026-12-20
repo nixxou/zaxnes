@@ -179,6 +179,7 @@ Zaxnes writes their bits at `$500A` every frame (the game's hacks screen, "Advan
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | `$5006 = 255`: no lag frame; with Zaxnes' yield (`idle_loop`), a frame that does not need it costs nothing more |
 | 4 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the reserve, the previews, the platforms and the firebars in the margins (Kirby's key and bit). Off: every hook runs the game's own code (sprites hidden off the screen, enemies erased 72 pixels past an edge, the firebars' own distance test), the reserve and the previews are emptied and their sprites hidden; only the decoder's background fills the margins. Read once a frame (`WV_ON $52CA`), it can change during play: the reserve starts again from the screen when it comes back on |
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | off | on: the previews as before (the list's enemies shown still until the game creates them). Off (Kirby's default): a single enemy of the area's list (a kind the reserve keeps among `$00`-`$14`, not the Spiny) entering the right margin is created ahead in a free entry of the reserve, as the game creates it (`InitEnemyObject` in a free or borrowed slot), and plays there; a memo of 10 places (`$52D0`-`$52ED`) notes its record. The game's own creation of that record (`$C208`) takes the reserve's enemy as it is, or creates nothing when it died or already took a slot by itself. A group (2 or 3 Goombas or Koopas, `$37`-`$3E`) is created ahead whole, each enemy in an entry where the game puts it (from the screen's right edge, 24 pixels apart), when the memo has a place and the reserve an entry for each; the game's creation of the group (`$C71B`) is then consumed without enemies, which take the game's slots on their own once within its range. Platforms and firebars stay previews |
+| 7 | `mario_attacks_4_3` | Mario's attacks limited to 4:3 / Attaques de Mario limitées au 4:3 | off | on: a kicked shell hits the enemies within the game's own collisions only, as the original. Off (Kirby's default): during the bumps' pass (`wide_bump`), a kicked shell (state `$06` and over, d7) meeting an enemy the game leaves out puts both in slots (free ones, else slots 4 and 3 borrowed and given back) and calls the game's `ProcEnemyCollisions` (`$DAB4`) on them: the enemy is defeated as the game defeats it, with its points (`SetupFloateyNumber`, the shell's chain) |
 
 ## 6. Building
 
@@ -213,7 +214,7 @@ TargetCopy for runs of one value). `WIDE_SKIP=<hex addresses>` leaves hooks out,
   `BoundBoxCtrlData`, `$E1FD`, worked out once a pass), each pair with one of them at least is
   tested in 16 bits, and two that touch while closing in turn round as `EnemyTurnAround` turns
   them (closing in stands for the game's collision bits). Pairs on the screen stay the game's.
-* Shells and fireballs do not hit the reserve's entries yet.
+* Fireballs do not hit the reserve's entries yet.
 * The game keeps two screens of terrain in its block buffer: an enemy far in the left margin (with a
   very large margin) may meet the wrong terrain.
 * Groups' previews may be up to 15 pixels off where the game creates them.
@@ -334,6 +335,8 @@ OPT_INVINCIBLE  = $02           ; a testing aid: Mario is never hurt
 OPT_NO_SLOWDOWN = $04           ; nearly a frame more of CPU time: the game never runs late
 OPT_MARGINS     = $10           ; the enemies, platforms and firebars in the margins (off: the game's
                                 ; own code at every hook, the reserve and the previews emptied)
+OPT_ATTACKS_4_3 = $80           ; Mario's attacks kept to the original screen (the shells: the game's
+                                ; own collisions only)
 OPT_FREEZE      = $20           ; the enemies of the right margin shown still (previews) instead of
                                 ; created ahead in the reserve, where they play
 NO_SLOWDOWN_LINES = 255
@@ -386,6 +389,11 @@ OB_RL           = EXT + $6E0
 OB_RH           = EXT + $6F0
 OB_T            = EXT + $700
 OB_B            = EXT + $710
+WV_SAVE2        = EXT + $720    ; a second borrowed slot's enemy (FIELDS bytes, to EXT + $736)
+WV_SLOT_A       = EXT + $740    ; the slots a shell's pair is run in, and how each was had: 0 its
+WV_SLOT_B       = EXT + $741    ; own slot, 1 a free one, 2 one borrowed
+WV_HOW_A        = EXT + $742
+WV_HOW_B        = EXT + $743
 WV_P_LEFT_N     = EXT + $5FB    ; a group's enemies left to create ahead
 ; The memo of the records created ahead (TK_COUNT places): the record's offset in the area's enemy
 ; list, the entry that holds its enemy + 1 (0: no longer in the reserve: dead, or taken by the
@@ -425,6 +433,7 @@ LAST_SMALL_PLATFORM = $2C
 NULL_JOYPAD     = $82BB         ; the title screen, after its world selection
 UPDATE_TOP_SCORE = $8F97
 PROC_FIREBALL_BUBBLE = $B624
+PROC_ENEMY_COLLISIONS = $DAB4   ; ProcEnemyCollisions (World): X the first enemy, Y and $01 the second
 INIT_ENEMY      = $C226         ; InitEnemyObject (the same in Europe's build)
 BLOCK_X_ADDER   = $E3B0         ; BlockBuffer_X_Adder (World)
 SPR_X           = $86           ; SprObject_X_Position, + object
@@ -508,6 +517,14 @@ RES_INTERVAL_TIMER = RES + RES_COUNT * 17
 .endmacro
 .macro FROM_SAVE address, field        ; WV_SAVE -> slot X
     LDA     WV_SAVE + field
+    STA     address,x
+.endmacro
+.macro TO_SAVE2 address, field         ; slot X -> WV_SAVE2
+    LDA     address,x
+    STA     WV_SAVE2 + field
+.endmacro
+.macro FROM_SAVE2 address, field       ; WV_SAVE2 -> slot X
+    LDA     WV_SAVE2 + field
     STA     address,x
 .endmacro
 
@@ -960,12 +977,12 @@ wide_bump:
     ORA     OB_ST,y
     AND     #$20
     BNE     @next_second
-    LDA     OB_ST,x                     ; a shell: the next step
+    LDA     OB_ST,x                     ; a shell (state $06 and up): the game's reaction
     CMP     #$06
-    BCS     @next_second
+    BCS     @shell
     LDA     OB_ST,y
     CMP     #$06
-    BCS     @next_second
+    BCS     @shell
     JSR     wide_boxes_meet
     BCC     @next_second
     JSR     wide_closing_in
@@ -979,11 +996,213 @@ wide_bump:
     LDX     WV_BI
     LDY     WV_BJ
     JMP     @second
+@shell:
+    LDA     WIDE_OPTIONS                ; Mario's attacks kept to 4:3: the game's own collisions
+    AND     #OPT_ATTACKS_4_3
+    BNE     @next_second
+    JSR     wide_boxes_meet
+    BCC     @next_second
+    JSR     wide_shell_hit
+    JMP     @next_second
 @next_first:
     LDX     WV_BI
     INX
     CPX     OB_COUNT
     BCC     @first
+    RTS
+
+; A shell's pair that touch (gathered enemies WV_BI and WV_BJ): the game's ProcEnemyCollisions with
+; both in slots, as EnemiesCollision runs it (the enemy killed, its points, the shell's chain). An
+; entry of the reserve is run in a free slot, else one borrowed (not its partner's), and goes back
+; to its entry; the floatey score shows at the first one's place held to the screen's edges.
+wide_shell_hit:
+    LDX     WV_BI
+    LDY     WV_BJ
+    LDA     OB_SRC,y                    ; the second's slot first (so the first's avoids it)
+    JSR     wide_pair_slot_b
+    LDX     WV_BI
+    LDA     OB_SRC,x
+    JSR     wide_pair_slot_a
+    ; The floatey score's x: the first's on the screen, held to 0-240.
+    LDX     WV_SLOT_A
+    SEC
+    LDA     ENEMY_X,x
+    SBC     SCREEN_X
+    TAY
+    LDA     ENEMY_PAGE,x
+    SBC     SCREEN_PAGE
+    BEQ     @on_screen
+    BMI     @left
+    LDY     #240
+    BNE     @on_screen
+@left:
+    LDY     #0
+@on_screen:
+    CPY     #241
+    BCC     @rel
+    LDY     #240
+@rel:
+    STY     ENEMY_REL_X
+    STX     OBJECT_OFFSET
+    LDY     WV_SLOT_B
+    STY     $01
+    JSR     PROC_ENEMY_COLLISIONS
+    ; Back: the entries to their entries, the slots as they were.
+    LDX     WV_BI
+    LDA     OB_SRC,x
+    LDX     WV_SLOT_A
+    LDY     WV_HOW_A
+    JSR     wide_pair_back_a
+    LDX     WV_BJ
+    LDA     OB_SRC,x
+    LDX     WV_SLOT_B
+    LDY     WV_HOW_B
+    JSR     wide_pair_back_b
+    ; Their states as they are now, for the next pairs.
+    LDX     WV_BI
+    LDY     WV_SLOT_A
+    LDA     ENEMY_STATE,y
+    JSR     wide_pair_state
+    LDX     WV_BJ
+    LDY     WV_SLOT_B
+    LDA     ENEMY_STATE,y
+    JMP     wide_pair_state
+
+; OB_ST of gathered enemy X: A, or its entry's state when it went back to one.
+wide_pair_state:
+    STA     OB_ST,x
+    LDA     OB_SRC,x
+    CMP     #ENEMY_SLOTS
+    BCC     @done
+    SEC
+    SBC     #ENEMY_SLOTS
+    TAY
+    LDA     RES + RES_COUNT * 2,y       ; Enemy_State
+    STA     OB_ST,x
+@done:
+    RTS
+
+; The slot for the pair's second (source A): its own, or for an entry a free slot, else slot 4
+; borrowed (set aside in WV_SAVE2), the entry run there.
+wide_pair_slot_b:
+    CMP     #ENEMY_SLOTS
+    BCS     @entry
+    STA     WV_SLOT_B
+    LDA     #0
+    STA     WV_HOW_B
+    RTS
+@entry:
+    SEC
+    SBC     #ENEMY_SLOTS
+    PHA
+    LDX     #ENEMY_SLOTS - 1
+@free:
+    LDA     ENEMY_FLAG,x
+    BNE     @near875
+    JMP     @found
+@near875:
+    DEX
+    BPL     @free
+    LDX     #ENEMY_SLOTS - 1
+    EACH_FIELD TO_SAVE2
+    LDA     #2
+    BNE     @how
+@found:
+    LDA     #1
+@how:
+    STA     WV_HOW_B
+    STX     WV_SLOT_B
+    PLA
+    TAY
+    EACH_FIELD TO_SLOT
+    RTS
+
+; The slot for the pair's first (source A): as wide_pair_slot_b, never the second's slot (a free
+; one, else slot 4 or 3 borrowed, set aside in WV_SAVE).
+wide_pair_slot_a:
+    CMP     #ENEMY_SLOTS
+    BCS     @entry
+    STA     WV_SLOT_A
+    LDA     #0
+    STA     WV_HOW_A
+    RTS
+@entry:
+    SEC
+    SBC     #ENEMY_SLOTS
+    PHA
+    LDX     #ENEMY_SLOTS - 1
+@free:
+    CPX     WV_SLOT_B
+    BEQ     @taken
+    LDA     ENEMY_FLAG,x
+    BNE     @near910
+    JMP     @found
+@near910:
+@taken:
+    DEX
+    BPL     @free
+    LDX     #ENEMY_SLOTS - 1
+    CPX     WV_SLOT_B
+    BNE     @borrow
+    DEX
+@borrow:
+    EACH_FIELD TO_SAVE
+    LDA     #2
+    BNE     @how
+@found:
+    LDA     #1
+@how:
+    STA     WV_HOW_A
+    STX     WV_SLOT_A
+    PLA
+    TAY
+    EACH_FIELD TO_SLOT
+    RTS
+
+; The pair's first back (source A, slot X, how Y): an entry's enemy back to its entry, the slot
+; restored (borrowed) or freed.
+wide_pair_back_a:
+    CPY     #0
+    BNE     @near936
+    JMP     @done
+@near936:
+    STY     WV_T4
+    SEC
+    SBC     #ENEMY_SLOTS
+    TAY
+    EACH_FIELD TO_ENTRY
+    LDA     WV_T4
+    CMP     #2
+    BEQ     @restore
+    LDA     #0
+    STA     ENEMY_FLAG,x
+    STA     ENEMY_STATE,x
+@done:
+    RTS
+@restore:
+    JMP     wide_restore_slot
+
+; The pair's second back, as wide_pair_back_a (its borrowed slot from WV_SAVE2).
+wide_pair_back_b:
+    CPY     #0
+    BNE     @near956
+    JMP     @done
+@near956:
+    STY     WV_T4
+    SEC
+    SBC     #ENEMY_SLOTS
+    TAY
+    EACH_FIELD TO_ENTRY
+    LDA     WV_T4
+    CMP     #2
+    BEQ     @restore
+    LDA     #0
+    STA     ENEMY_FLAG,x
+    STA     ENEMY_STATE,x
+@done:
+    RTS
+@restore:
+    EACH_FIELD FROM_SAVE2
     RTS
 
 ; C set when kind A takes part in the game's enemy-to-enemy collisions (as EnemiesCollision:

@@ -2355,6 +2355,16 @@ const SMB1_OPTIONS: &[HackOption] = &[
         bit: 5,
         default: false,
     },
+    // Mario's attacks (the shells he kicks) kept to the original screen as in the game: off (by
+    // default, as Kirby's), a shell hits the enemies of the margins too (the game's own reaction,
+    // its points and chain).
+    HackOption {
+        key: "mario_attacks_4_3",
+        label: "Mario's attacks limited to 4:3",
+        label_fr: "Attaques de Mario limitées au 4:3",
+        bit: 7,
+        default: false,
+    },
 ];
 
 /// The options of the Super Mario Bros. 3 packs: testing aids, off by default (components of
