@@ -1981,6 +1981,9 @@ impl NesBus {
             self.sync_ppu_as::<K>();
             if let Some(register) = self.zone_data_address(address) {
                 self.ppu.wide_mut().write(register, value);
+                if register == 0x500E {
+                    self.answer_terrain();
+                }
                 return;
             }
             #[cfg(any(feature = "board-682", feature = "board-mxm"))]
@@ -2152,6 +2155,9 @@ impl NesBus {
         if WideExtension::claims(address) && !self.ppu.wide().zone_data() {
             // The window only listens: the cartridge still gets the write.
             self.ppu.wide_mut().write(address, value);
+            if address == 0x500E {
+                self.answer_terrain();
+            }
         }
 
         if let Some(cartridge) = self.cartridge.as_mut() {
@@ -2284,6 +2290,29 @@ impl NesBus {
 
     /// A read of the widescreen extension's PRG window: the byte of PRG-ROM it shows there.
     /// CPU RAM, the PPU and the cartridge at once, for a margin decoder.
+    /// Lot WIDE-PARITY: answers a terrain request the ROM just made at the extension's
+    /// `$500E`, from the margin decoder and the memory as it is now (mid-frame).
+    #[cold]
+    #[inline(never)]
+    fn answer_terrain(&mut self) {
+        let Some((decoder, column)) = self.ppu.wide_mut().terrain_request() else {
+            return;
+        };
+        let answer = self.cartridge.as_ref().and_then(|cartridge| {
+            decoder.margin_terrain(
+                &crate::wide_decode::DecoderMemory {
+                    ram: &self.ram,
+                    prg_ram: cartridge.memory().prg_ram(),
+                    prg_rom: cartridge.rom().prg_rom(),
+                    nametable: &|_| 0,
+                    nametable_written: &|_| 0,
+                },
+                column,
+            )
+        });
+        self.ppu.wide_mut().answer_terrain(answer);
+    }
+
     pub(crate) fn decoder_parts(&mut self) -> (&[u8], &mut Ppu2C02, Option<&Cartridge>) {
         (&self.ram, &mut self.ppu, self.cartridge.as_ref())
     }

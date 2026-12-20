@@ -2965,6 +2965,9 @@ impl NesCore {
             .options_patch_of_the_rom()
             .and_then(|patch| patch.idle_loop);
         self.decoder = self.find_margin_decoder();
+        // Lot WIDE-PARITY: the extension's terrain port, for a decoder that knows its terrain.
+        let decoder = self.decoder;
+        self.bus.ppu_mut().wide_mut().set_terrain_decoder(decoder);
     }
 
     /// The built-in patch whose properties the frame path reads: the one applied, or the one

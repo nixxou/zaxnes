@@ -1,0 +1,61 @@
+# Lot WIDE-PARITY — widescreen games aligned on Kirby's features, and new games
+
+Owner goal (2026-12-20), for the release after 0.7.0: more widescreen games, and the existing
+ones brought to Kirby's feature set (enemies in the margins, asleep in the margins and in grey,
+the player's attacks reaching the margins or limited to 4:3, no slowdown, aids).
+
+Method (owner): one game at a time, **one ROM only** (the most common USA/World build); the
+other builds and regions are adapted at the very end. Each change is explained and validated by
+the owner before it is coded, then tested by the owner in the app (`--profile "2D Mode"`).
+
+Where: Zaxnes `feat/wide-parity` in `G:/3DSen/wt-wideparity` (from dev `bb4460f7`); the packs in
+`G:/3DSen/zaxnes_zxpksources/<game>wide` (private), copied with `tools/sync_to_zaxnes.py`.
+
+## Super Mario Bros. (World) — first game
+
+Reference disassembly: `zaxnes_zxpksources/smb1wide/disasm` (Xkeeper0/smb1, doppelganger's
+smbdis for asm6f, cloned 2026-12-20 with the owner's OK).
+
+How the pack works (before the lot): the game has 5 enemy slots; the pack keeps a **reserve** of
+6 entries (a second table) where enemies past the game's 72-pixel limit go on playing without
+their collisions (the game's are 8-bit), back into a slot when they come within the game's range;
+**previews** draw the enemies of the area's list not yet created, still, in the right margin.
+
+Done:
+- [x] Smooth scrolling from game RAM: **not needed** (owner: the plain 120 Hz is fine).
+- [x] Option `margin_enemies` (bit 4, on): an on/off bit; off, every hook runs the game's own
+      code, the reserve and the previews emptied. Committed (`20a683c3`, pack `1f47b1a`).
+- [x] Option `margin_freeze` (bit 5, off by default as Kirby): off, the list's single enemies
+      entering the right margin are **created ahead** in the reserve (the game's own creation and
+      `InitEnemyObject` in a free or borrowed slot), where they play; a memo of 10 places notes
+      their records, and the game's own creation (`ProcessEnemyData` `$C208`) takes the reserve's
+      enemy, or nothing when it died or already took a slot by itself. On: the previews as before.
+- [x] Terrain of the margins: the game keeps 32 columns of terrain (some 100 px past the screen's
+      right edge, 512 px behind); an enemy created past them met the terrain of 512 px before (a
+      Goomba sunk into a 1-2 brick column, owner's movie). The extension got a **terrain port**
+      (`$500D`/`$500E` W column, `$500F` R known, `$5010`-`$501C` R 13 metatiles; set up only for
+      a decoder with `provides_terrain`, behind a `Box`, not saved), answered by the bus from the
+      margin decoder (`margin_terrain`, the area parsed with the game's own parser); the pack's
+      hook on `BlockBufferCollision` (`$E41B`) sends an enemy's lookups past the game's columns
+      there. Checked in the harness at the movie's place (1-2, margin 128).
+
+Next (owner's order):
+- [ ] Groups (2-3 Goombas/Koopas, `$37`-`$3E`, `HandleGroupEnemies` `$C71B`): created ahead too,
+      the game's creation of a group already created consumed without enemies; reserve raised to
+      10 entries (all the second page) with the previews taking what is left.
+- [ ] Attacks and collisions in the margins: option "Mario's attacks limited to 4:3" (Kirby's,
+      off by default); off, fireballs go on into the margins and hit the reserve's enemies, a
+      kicked shell hits them, the margins' enemies bump into each other (our own 16-bit tests,
+      the game's reactions).
+- [ ] Objects the game makes at the screen's edge, not from the area's list (owner's note in the
+      movie of 2026-12-20, frame 112 of 1-4: Bowser's flame pops at the 4:3 edge). The game
+      places it 32 px past the right edge (`PutAtRightExtent`), invisible on the console; it is
+      drawn by its own routine, not through the pack's sprite hook, so it shows only once on the
+      original screen. Audit each: Bowser's flame, Bullet Bill and Cheep Cheep frenzies, Lakitu
+      coming in, Bowser's hammers...; draw them in the margins and make them at the wide view's
+      edge.
+- [ ] Asleep enemies in grey (`margin_freeze_tint`, bit 6) for the previews.
+- [ ] End of the game: the other builds (Europe, Europe NTSC), the hack doc, the pack tests.
+
+Open checks: pack tests and golden-core after the terrain port; perf on SMB1 and on a game
+without a hack.

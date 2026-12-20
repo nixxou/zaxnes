@@ -2344,6 +2344,16 @@ const SMB1_OPTIONS: &[HackOption] = &[
         bit: 4,
         default: true,
     },
+    // The enemies of the right margin: off (by default, as Kirby's), created ahead in the
+    // pack's reserve, where they play until the game's slots take them where the game would
+    // create them; on, shown still until the game creates them (the previews).
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis figés dans les marges",
+        bit: 5,
+        default: false,
+    },
 ];
 
 /// The options of the Super Mario Bros. 3 packs: testing aids, off by default (components of

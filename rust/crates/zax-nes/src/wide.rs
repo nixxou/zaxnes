@@ -58,6 +58,54 @@ const PAGED_SPRITES: u8 = 0x20;
 
 /// The sprite high bytes and flags of each of the eight CPU pages a ROM may build sprites in
 /// (`$5007` bit 5 with `$500C`). Boxed and allocated on first use: see
+/// Lot WIDE-PARITY: the terrain port of [`WideExtension::terrain`]. A ROM writes a world
+/// column to `$500D` (low byte) then `$500E` (high byte, which asks); the bus answers at once
+/// from the margin decoder ([`WideExtension::terrain_request`], [`WideExtension::answer_terrain`]):
+/// `$500F` reads 1 when the terrain is known, `$5010`-`$501C` its 13 metatiles.
+#[derive(Clone)]
+pub struct TerrainPort {
+    decoder: &'static dyn crate::wide_decode::MarginDecoder,
+    column_low: u8,
+    column: u16,
+    asked: bool,
+    known: bool,
+    metatiles: [u8; 13],
+}
+
+impl TerrainPort {
+    fn new(decoder: &'static dyn crate::wide_decode::MarginDecoder) -> Self {
+        Self {
+            decoder,
+            column_low: 0,
+            column: 0,
+            asked: false,
+            known: false,
+            metatiles: [0; 13],
+        }
+    }
+}
+
+impl std::fmt::Debug for TerrainPort {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("TerrainPort")
+            .field("column", &self.column)
+            .field("known", &self.known)
+            .field("metatiles", &self.metatiles)
+            .finish_non_exhaustive()
+    }
+}
+
+impl PartialEq for TerrainPort {
+    fn eq(&self, other: &Self) -> bool {
+        self.column == other.column
+            && self.known == other.known
+            && self.metatiles == other.metatiles
+    }
+}
+
+impl Eq for TerrainPort {}
+
 /// [`WideExtension::paged`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct PagedSprites {
@@ -194,6 +242,11 @@ pub struct WideExtension {
     /// state that only Kirby's pack ever touches has no business sitting in it for every game.
     /// `None` reads as all zeros, which is what the tables hold until a `$500C` write.
     paged: Option<Box<PagedSprites>>,
+    /// Lot WIDE-PARITY: the terrain port (`$500D`-`$501C`), set up only for a game whose margin
+    /// decoder knows its terrain ([`WideExtension::set_terrain_decoder`]); behind a `Box` for the
+    /// same reason as `paged`. Not saved: a ROM reads the answer right after its request, within
+    /// the frame.
+    terrain: Option<Box<TerrainPort>>,
     /// The page the ROM is building (`$500C`).
     built_page: u8,
     /// The second sprite page (`$5007` bit 2) latched at the last OAM DMA: 64 sprites in OAM
@@ -246,6 +299,7 @@ impl WideExtension {
             pending_flags: [0; 64],
             active_flags: [0; 64],
             paged: None,
+            terrain: None,
             built_page: 0,
             extra_oam: [0xFF; 256],
             extra_high: [0; 64],
@@ -461,8 +515,43 @@ impl WideExtension {
             host_options: self.host_options,
             decoded: self.decoded,
             code: std::mem::take(&mut self.code),
+            terrain: self
+                .terrain
+                .take()
+                .map(|port| Box::new(TerrainPort::new(port.decoder))),
             ..Self::new()
         };
+    }
+
+    /// Lot WIDE-PARITY: sets up the terrain port for `decoder` when it knows its game's terrain
+    /// ([`crate::wide_decode::MarginDecoder::provides_terrain`]), takes it away otherwise.
+    pub fn set_terrain_decoder(
+        &mut self,
+        decoder: Option<&'static dyn crate::wide_decode::MarginDecoder>,
+    ) {
+        self.terrain = decoder
+            .filter(|decoder| decoder.provides_terrain())
+            .map(|decoder| Box::new(TerrainPort::new(decoder)));
+    }
+
+    /// The decoder and world column of a terrain request the ROM just made (a `$500E` write),
+    /// once: the bus answers it with [`WideExtension::answer_terrain`].
+    pub fn terrain_request(
+        &mut self,
+    ) -> Option<(&'static dyn crate::wide_decode::MarginDecoder, u16)> {
+        let port = self.terrain.as_mut()?;
+        if !std::mem::take(&mut port.asked) {
+            return None;
+        }
+        Some((port.decoder, port.column))
+    }
+
+    /// The answer to the last terrain request: the column's metatiles, `None` when unknown.
+    pub fn answer_terrain(&mut self, metatiles: Option<[u8; 13]>) {
+        if let Some(port) = self.terrain.as_mut() {
+            port.known = metatiles.is_some();
+            port.metatiles = metatiles.unwrap_or([0; 13]);
+        }
     }
 
     /// Whether `address` is in the register window.
@@ -496,6 +585,11 @@ impl WideExtension {
             0x500A => Some(self.host_options),
             0x500B => Some(self.zone),
             0x500C => Some(self.built_page),
+            0x500F => self.terrain.as_ref().map(|port| u8::from(port.known)),
+            0x5010..=0x501C => self
+                .terrain
+                .as_ref()
+                .map(|port| port.metatiles[usize::from(address - 0x5010)]),
             FIRST_RAM..=LAST_REGISTER => {
                 self.scratch.get(usize::from(address - FIRST_RAM)).copied()
             }
@@ -524,6 +618,17 @@ impl WideExtension {
             0x5008 => self.window_bank = value,
             0x5009 => self.window_page = value,
             0x500B => self.zone = value,
+            0x500D => {
+                if let Some(port) = self.terrain.as_mut() {
+                    port.column_low = value;
+                }
+            }
+            0x500E => {
+                if let Some(port) = self.terrain.as_mut() {
+                    port.column = u16::from_le_bytes([port.column_low, value]);
+                    port.asked = true;
+                }
+            }
             0x500C => {
                 self.built_page = value;
                 let page = usize::from(value & 7);

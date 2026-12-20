@@ -156,6 +156,8 @@ Each is checked against the bytes it replaces; NOP (`$EA`) fill to the original 
 | `$CD85` | `LDA #$01 / STA $00` (the firebar's centre) | `JSR wide_firebar_center / NOP` |
 | `$CDD4` | the 26 bytes of the part's distance test (`CMP Enemy_Rel_XPos` ... `BNE SetVFbr`) | `JSR wide_firebar_ball / BCC $CDEE / LDA #$F8 / BNE $CE03` |
 | `$CE0D` | `LDA StarInvincibleTimer` (`FirebarCollision`) | `JSR wide_firebar_hurts` |
+| `$C208` | `STA Enemy_ID,x / LDA #$01 / STA Enemy_Flag,x / JSR InitEnemyObject` (`ProcessEnemyData`, a single enemy) | `JSR wide_create` (a record created ahead takes the reserve's enemy, or nothing) |
+| `$E41B` | `LDA ($06),y / STA $03` (`BlockBufferCollision`) | `JSR wide_terrain` (an enemy's terrain past the game's 32 columns, from the host) |
 
 Routines of the game the hack calls: `EraseEnemyObject $C998`, `GetEnemyOffscreenBits $F1AF`,
 `RelativeEnemyPosition $F152`, `EnemyGfxHandler $E87D`, `GetEnemyBoundBox $E243`,
@@ -174,6 +176,7 @@ Zaxnes writes their bits at `$500A` every frame (the game's hacks screen, "Advan
 | 1 | `invincible` | Invincible | off | a testing aid: no injury; falls and the timer still kill |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | `$5006 = 255`: no lag frame; with Zaxnes' yield (`idle_loop`), a frame that does not need it costs nothing more |
 | 4 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the reserve, the previews, the platforms and the firebars in the margins (Kirby's key and bit). Off: every hook runs the game's own code (sprites hidden off the screen, enemies erased 72 pixels past an edge, the firebars' own distance test), the reserve and the previews are emptied and their sprites hidden; only the decoder's background fills the margins. Read once a frame (`WV_ON $52CA`), it can change during play: the reserve starts again from the screen when it comes back on |
+| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | off | on: the previews as before (the list's enemies shown still until the game creates them). Off (Kirby's default): a single enemy of the area's list (a kind the reserve keeps among `$00`-`$14`, not the Spiny) entering the right margin is created ahead in a free entry of the reserve, as the game creates it (`InitEnemyObject` in a free or borrowed slot), and plays there; a memo of 10 places (`$52D0`-`$52ED`) notes its record. The game's own creation of that record (`$C208`) takes the reserve's enemy as it is, or creates nothing when it died or already took a slot by itself. Groups, platforms and firebars stay previews |
 
 ## 6. Building
 
@@ -191,6 +194,11 @@ TargetCopy for runs of one value). `WIDE_SKIP=<hex addresses>` leaves hooks out,
 
 ## 7. Limits
 
+* The terrain of the margins: the game keeps 32 columns of 16 pixels of terrain (some 100 pixels
+  past the screen's right edge, 512 behind). An enemy's lookups past them (`wide_terrain`) take the
+  area's terrain from Zaxnes through the extension's terrain port (`$500D`-`$501C`, its margin
+  decoder parsing the area with the game's own parser): the terrain as the area builds it, so a
+  brick Mario broke far behind (with a margin over some 144 pixels) is whole there for an enemy.
 * The reserve holds 6 entries and the previews 4 (the second page's 64 sprites); past that, an
   enemy is erased as the game does and a preview is not shown.
 * A reserve entry coming back within the game's range while the five slots are taken stays in the
@@ -236,6 +244,10 @@ WIDE_OVERCLOCK  = EXT + $006    ; extra scanlines of CPU time per frame
 WIDE_LAYOUT     = EXT + $007    ; bit 1 sprites free of the extents, 2 second page, 4 window to $7FFF
 WIDE_OPTIONS    = EXT + $00A    ; R: the options the player turned on
 WIDE_SPRHI      = EXT + $100    ; + 4 n: high byte of the x of sprite n, for the next OAM DMA
+WIDE_TERRAIN_LO = EXT + $00D    ; W: the terrain port's world column (16 pixels wide), low byte
+WIDE_TERRAIN_HI = EXT + $00E    ; W: its high byte, which asks the host
+WIDE_TERRAIN_OK = EXT + $00F    ; R: 1 when the host knows that column's terrain
+WIDE_TERRAIN    = EXT + $010    ; R: its 13 metatiles, from the top (EXT + $010 to EXT + $01C)
 
 MAX_MARGIN      = 248           ; the most the extension shows sprites in
 
@@ -271,6 +283,9 @@ ENEMY_STATE     = $1E
 ENEMY_PAGE      = $6E           ; + slot
 ENEMY_X         = $87           ; + slot
 ENEMY_SPR_ATTR  = $03C5
+ENEMY_FRAME_TIMER = $078A
+ENEMY_INTERVAL_TIMER = $0796
+SHELL_CHAIN     = $0125
 ENEMY_REL_X     = $03AE         ; Enemy_Rel_XPos
 ENEMY_OFFSCREEN = $03D1         ; Enemy_OffscreenBits: d0-d3 horizontal, d4-d7 vertical
 ENEMY_SPR_DATA  = $06E5         ; + slot: OAM offset of the enemy's six sprites
@@ -299,6 +314,8 @@ OPT_INVINCIBLE  = $02           ; a testing aid: Mario is never hurt
 OPT_NO_SLOWDOWN = $04           ; nearly a frame more of CPU time: the game never runs late
 OPT_MARGINS     = $10           ; the enemies, platforms and firebars in the margins (off: the game's
                                 ; own code at every hook, the reserve and the previews emptied)
+OPT_FREEZE      = $20           ; the enemies of the right margin shown still (previews) instead of
+                                ; created ahead in the reserve, where they play
 NO_SLOWDOWN_LINES = 255
 
 WV_HI6          = EXT + $228    ; 6 bytes: the high byte of the x of each sprite of the object drawn
@@ -320,6 +337,21 @@ WV_P_EX         = EXT + $23D
 WV_P_EPAGE      = EXT + $23E
 WV_P_N          = EXT + $23F
 WV_ON           = EXT + $2CA    ; OPT_MARGINS of this frame (past the reserve, RES + 6 x 23)
+WV_ACTIVE       = EXT + $2CB    ; non-zero: the margins on and not frozen, enemies created ahead
+WV_P_SINGLE     = EXT + $2CC    ; non-zero: the preview at hand is a single enemy's record
+WV_NEW          = EXT + $2CD    ; the entry an enemy is created ahead in
+WV_NEW_TK       = EXT + $2CE    ; and its place in the memo
+WV_COL_LO       = EXT + $2CF    ; the world column an enemy's terrain is looked up at
+WV_COL_HI       = EXT + $2EE
+WV_EDGE_LO      = EXT + $2EF    ; the column the game builds next (scratch)
+; The memo of the records created ahead (TK_COUNT places): the record's offset in the area's enemy
+; list, the entry that holds its enemy + 1 (0: no longer in the reserve: dead, or taken by the
+; game's slots on its own), the place in use. The game's own creation of a record of the memo
+; takes the reserve's enemy, or nothing.
+TK_COUNT        = 10
+WV_TK_OFF       = EXT + $2D0
+WV_TK_ENT       = EXT + $2DA
+WV_TK_USED      = EXT + $2E4
 
 SCREEN_RIGHT_PAGE = $071B       ; ScreenRight_PageLoc
 SCREEN_RIGHT_X  = $071D         ; ScreenRight_X_Pos
@@ -350,6 +382,13 @@ LAST_SMALL_PLATFORM = $2C
 NULL_JOYPAD     = $82BB         ; the title screen, after its world selection
 UPDATE_TOP_SCORE = $8F97
 PROC_FIREBALL_BUBBLE = $B624
+INIT_ENEMY      = $C226         ; InitEnemyObject (the same in Europe's build)
+BLOCK_X_ADDER   = $E3B0         ; BlockBuffer_X_Adder (World)
+SPR_X           = $86           ; SprObject_X_Position, + object
+SPR_PAGE        = $6D           ; SprObject_PageLoc, + object
+CURRENT_PAGE    = $0725         ; CurrentPageLoc: the column the area parser builds next
+CURRENT_COLUMN  = $0726         ; CurrentColumnPos
+INC_2B          = $C25E         ; Inc2B: the record consumed, X = ObjectOffset, RTS
 .ifdef EUROPE
 ERASE_ENEMY     = $C99E
 GET_OFFSCREEN_BITS = $F1B6
@@ -473,6 +512,16 @@ wide_settings:
     LDA     WIDE_OPTIONS                ; the enemies in the margins (option bit 4), for the frame
     AND     #OPT_MARGINS
     STA     WV_ON
+    LDA     WIDE_OPTIONS                ; created ahead: the margins on, not frozen (bit 5)
+    AND     #OPT_MARGINS | OPT_FREEZE
+    CMP     #OPT_MARGINS
+    BEQ     @active
+    LDA     #0
+    BEQ     @set_active
+@active:
+    LDA     #1
+@set_active:
+    STA     WV_ACTIVE
     LDA     #$F8                        ; the second page's last 4 sprites, past the 10 groups,
     STA     EXTRA_OAM + 240             ; hidden (the extension's RAM starts at 0: each would
     STA     EXTRA_OAM + 244             ; show tile 0 at the screen's top left)
@@ -628,6 +677,7 @@ wide_too_far:
     BPL     @find
     JMP     ERASE_ENEMY
 @store:
+    JSR     wide_unlink                 ; no record of the memo points at it any more
     EACH_FIELD TO_ENTRY
     JMP     ERASE_ENEMY
 
@@ -714,6 +764,10 @@ wide_reserve:
     STA     ENEMY_STATE,x
 @next:
     LDY     WV_ENTRY
+    LDA     RES_FLAG,y                  ; free (erased, or kept by the game's slot): the memo's
+    BNE     @held                       ; record no longer has its enemy here
+    JSR     wide_unlink
+@held:
     DEY
     BMI     @done
     JMP     @entry
@@ -740,7 +794,198 @@ wide_reserve_off:
     JSR     wide_hide_entry
     DEY
     BPL     @hide
+    JSR     wide_memo_clear
     JMP     PROC_FIREBALL_BUBBLE
+
+; The memo emptied (with the reserve).
+wide_memo_clear:
+    LDA     #0
+    LDY     #TK_COUNT - 1
+@clear:
+    STA     WV_TK_USED,y
+    DEY
+    BPL     @clear
+    RTS
+
+; The memo's place of the record at offset A: C set and Y the place when there is one; X kept.
+wide_memo_find:
+    STA     WV_T4
+    LDY     #TK_COUNT - 1
+@look:
+    LDA     WV_TK_USED,y
+    BEQ     @other
+    LDA     WV_TK_OFF,y
+    CMP     WV_T4
+    BEQ     @found
+@other:
+    DEY
+    BPL     @look
+    CLC
+    RTS
+@found:
+    SEC
+    RTS
+
+; Entry Y no longer holds the enemy of a record of the memo (X and Y kept).
+wide_unlink:
+    TXA
+    PHA
+    INY
+    STY     WV_T4
+    DEY
+    LDX     #TK_COUNT - 1
+@look:
+    LDA     WV_TK_ENT,x
+    CMP     WV_T4
+    BNE     @other
+    LDA     #0
+    STA     WV_TK_ENT,x
+@other:
+    DEX
+    BPL     @look
+    PLA
+    TAX
+    RTS
+
+; ---------------------------------------------------------------------------- ;
+; The terrain of the margins. The game keeps the terrain of 32 columns of 16 pixels in its block
+; buffer, the last ones its area parser built: up to some 100 pixels past the screen's right edge,
+; 512 pixels behind that. An enemy of the margins past them would meet the terrain of 512 pixels
+; before (it walks in the air, sinks into a wall). Its lookups there take the terrain from the host
+; instead, through the extension's terrain port: Zaxnes' margin decoder parses the whole area with
+; the game's own parser (the area's terrain as built, before Mario changed it).
+
+; BlockBufferCollision ($E41B, in place of LDA ($06),y / STA $03; X the object, Y = $02 the
+; metatile row x 16, $04 the offset in the adder tables): the content of the block, in $03 too.
+; Only an enemy (objects 1-5) past the columns the game holds goes to the host; Mario, his
+; fireballs and anything within those columns read the block buffer as the game does.
+wide_terrain:
+    LDA     WV_ON
+    BEQ     @game
+    CPX     #1
+    BCC     @game
+    CPX     #ENEMY_SLOTS + 1
+    BCS     @game
+    CPY     #$D0                        ; rows 0-12 only
+    BCS     @game
+    ; Its world column: (page, x + adder) / 16.
+    LDY     $04
+    LDA     BLOCK_X_ADDER,y
+    CLC
+    ADC     SPR_X,x
+    STA     WV_COL_LO
+    LDA     SPR_PAGE,x
+    ADC     #0
+    JSR     wide_column                 ; A page, WV_COL_LO x: the column in WV_COL_LO/HI
+    ; The game's own when 2 to 31 columns before the one the parser builds next.
+    LDA     CURRENT_COLUMN
+    AND     #$0F
+    STA     WV_EDGE_LO
+    LDA     CURRENT_PAGE
+    ASL
+    ASL
+    ASL
+    ASL
+    ORA     WV_EDGE_LO
+    SEC
+    SBC     WV_COL_LO
+    STA     WV_EDGE_LO                  ; the distance, low byte
+    PHP                                 ; its borrow, past the shifts
+    LDA     CURRENT_PAGE
+    LSR
+    LSR
+    LSR
+    LSR
+    PLP
+    SBC     WV_COL_HI
+    BNE     @host
+    LDA     WV_EDGE_LO
+    CMP     #2
+    BCC     @host
+    CMP     #32
+    BCC     @game
+@host:
+    LDA     WV_COL_LO
+    STA     WIDE_TERRAIN_LO
+    LDA     WV_COL_HI
+    STA     WIDE_TERRAIN_HI             ; asks: the host answers at once
+    LDA     WIDE_TERRAIN_OK
+    BEQ     @game
+    LDA     $02
+    LSR
+    LSR
+    LSR
+    LSR
+    TAY
+    LDA     WIDE_TERRAIN,y
+    STA     $03
+    RTS
+@game:
+    LDY     $02
+    LDA     ($06),y
+    STA     $03
+    RTS
+
+; The world column of x WV_COL_LO in page A, into WV_COL_LO (low byte) and WV_COL_HI.
+wide_column:
+    STA     WV_EDGE_LO
+    LSR
+    LSR
+    LSR
+    LSR
+    STA     WV_COL_HI
+    LDA     WV_COL_LO
+    LSR
+    LSR
+    LSR
+    LSR
+    STA     WV_COL_LO
+    LDA     WV_EDGE_LO
+    ASL
+    ASL
+    ASL
+    ASL
+    ORA     WV_COL_LO
+    STA     WV_COL_LO
+    RTS
+
+; The game's creation of a single enemy (ProcessEnemyData, $C208, in place of STA Enemy_ID,x /
+; LDA #$01 / STA Enemy_Flag,x / JSR InitEnemyObject; A the kind, X the free slot). A record the
+; reserve created ahead: its enemy, still in the reserve, comes into the slot as it is (its entry
+; freed), the record consumed as the game does; gone (dead, or already in a slot of its own), the
+; record is consumed and nothing created. Any other: the game's own creation.
+wide_create:
+    STA     ENEMY_ID,x
+    LDA     ENEMY_DATA_OFFSET
+    JSR     wide_memo_find
+    BCS     @ahead
+    LDA     #$01
+    STA     ENEMY_FLAG,x
+    JMP     INIT_ENEMY
+@ahead:
+    LDA     #0
+    STA     WV_TK_USED,y
+    LDA     WV_TK_ENT,y
+    BNE     @held
+    JMP     @gone
+@held:
+    TAY
+    DEY
+    EACH_FIELD TO_SLOT
+    LDA     #0
+    STA     RES_FLAG,y
+    TXA                                 ; its sprites of this frame out of the second page
+    PHA
+    JSR     wide_hide_entry
+    PLA
+    TAX
+    RTS                                 ; Enemy_Flag set: the game consumes the record
+@gone:
+    LDA     #0
+    STA     ENEMY_ID,x
+    PLA                                 ; the record consumed without an enemy: on to Inc2B
+    PLA                                 ; in place of the game's test of the flag
+    JMP     INC_2B
 
 ; The game's frame of a normal enemy (RunNormalEnemies) without its collisions with Mario and the
 ; other enemies; X the slot.
@@ -1160,6 +1405,7 @@ wide_reserve_check:
     SBC     WV_SCREEN
     BPL     @keep
 @clear:
+    JSR     wide_memo_clear
     LDA     #0
     LDY     #RES_COUNT - 1
 @empty:
@@ -1283,6 +1529,8 @@ wide_previews:
 
 ; The enemy (or group) of the record in WV_P_B0/B1 at WV_P_PAGE:WV_P_X.
 wide_preview_record:
+    LDA     #0
+    STA     WV_P_SINGLE
     LDA     WV_P_B1
     AND     #$3F
     CMP     #$37
@@ -1341,6 +1589,8 @@ wide_preview_record:
     LDA     #BUZZY_BEETLE
 @single_kind:
     STA     WV_P_ID
+    LDA     #1
+    STA     WV_P_SINGLE
     LDA     WV_P_B0                     ; row * 16, plus the 8 the game adds to enemies ($00-$14)
     ASL
     ASL
@@ -1362,6 +1612,22 @@ wide_preview_record:
 ; One enemy of kind WV_P_ID at WV_P_EPAGE:WV_P_EX, y WV_P_Y, drawn still in the next preview
 ; group of the second page (a kind the reserve keeps only).
 wide_preview_one:
+    LDA     WV_P_SINGLE
+    BEQ     @preview
+    LDA     WV_P_OFF                    ; created ahead already: the reserve draws it (or it is gone)
+    JSR     wide_memo_find
+    BCC     @not_ahead
+    RTS
+@not_ahead:
+    LDA     WV_ACTIVE
+    BEQ     @preview
+    LDA     WV_P_ID
+    JSR     wide_ahead_kind
+    BCC     @preview
+    JSR     wide_find_new
+    BCC     @preview
+    JMP     wide_create_ahead
+@preview:
     LDA     WV_P_COUNT
     CMP     #PREVIEW_COUNT
     BCS     @skip
@@ -1447,6 +1713,122 @@ wide_preview_one:
     STA     ENEMY_STATE,x
 @counted:
     INC     WV_P_COUNT
+    RTS
+
+; C set when kind A is created ahead: a kind the reserve keeps among the enemies ($00-$14), not the
+; Spiny ($12, whose initialisation starts a frenzy). The platforms and the firebars stay previews.
+wide_ahead_kind:
+    CMP     #$15
+    BCS     @no
+    CMP     #$12
+    BEQ     @no
+    JMP     wide_reserved
+@no:
+    CLC
+    RTS
+
+; A free entry of the reserve (WV_NEW) and a free place of the memo (WV_NEW_TK): C set when both.
+wide_find_new:
+    LDY     #RES_COUNT - 1
+@entry:
+    LDA     RES_FLAG,y
+    BEQ     @found_entry
+    DEY
+    BPL     @entry
+    CLC
+    RTS
+@found_entry:
+    STY     WV_NEW
+    LDY     #TK_COUNT - 1
+@place:
+    LDA     WV_TK_USED,y
+    BEQ     @found_place
+    DEY
+    BPL     @place
+    CLC
+    RTS
+@found_place:
+    STY     WV_NEW_TK
+    SEC
+    RTS
+
+; The enemy of the record at hand (WV_P_ID at WV_P_EPAGE:WV_P_EX, y WV_P_Y) created ahead, as the
+; game creates it (ProcessEnemyData then InitEnemyObject) in a free slot or slot 4 borrowed, drawn
+; this frame in its entry's group, then kept in entry WV_NEW, where it plays; the memo notes its
+; record.
+wide_create_ahead:
+    LDX     #ENEMY_SLOTS - 1
+@slot:
+    LDA     ENEMY_FLAG,x
+    BEQ     @free
+    DEX
+    BPL     @slot
+    LDX     #ENEMY_SLOTS - 1
+    JSR     wide_save_slot
+    LDA     #1
+    BNE     @borrowed
+@free:
+    LDA     #0
+@borrowed:
+    STA     WV_BORROW
+    STX     WV_SLOT
+    LDA     #0                          ; as EraseEnemyObject leaves a slot
+    STA     ENEMY_STATE,x
+    STA     ENEMY_INTERVAL_TIMER,x
+    STA     SHELL_CHAIN,x
+    STA     ENEMY_SPR_ATTR,x
+    STA     ENEMY_FRAME_TIMER,x
+    LDA     #2                          ; facing left, towards the screen
+    STA     ENEMY_MOVING_DIR,x
+    LDA     WV_P_EPAGE
+    STA     ENEMY_PAGE,x
+    LDA     WV_P_EX
+    STA     ENEMY_X,x
+    LDA     #1
+    STA     ENEMY_Y_HIGH,x
+    LDA     WV_P_Y                      ; the row's y: InitEnemyObject adds the 8 again
+    SEC
+    SBC     #8
+    STA     ENEMY_Y,x
+    LDA     WV_P_ID
+    STA     ENEMY_ID,x
+    LDA     #1
+    STA     ENEMY_FLAG,x
+    STX     OBJECT_OFFSET
+    JSR     INIT_ENEMY
+    LDX     WV_SLOT
+    LDA     ENEMY_FLAG,x                ; its initialisation took it back: nothing
+    BNE     @made
+    JMP     @back
+@made:
+    STX     OBJECT_OFFSET
+    JSR     GET_OFFSCREEN_BITS
+    JSR     RELATIVE_POSITION
+    JSR     ENEMY_GFX
+    LDX     WV_SLOT
+    LDY     WV_NEW
+    JSR     wide_entry_sprites
+    LDX     WV_SLOT
+    LDY     WV_NEW
+    EACH_FIELD TO_ENTRY
+    LDY     WV_NEW_TK
+    LDA     #1
+    STA     WV_TK_USED,y
+    LDA     WV_P_OFF
+    STA     WV_TK_OFF,y
+    LDA     WV_NEW
+    CLC
+    ADC     #1
+    STA     WV_TK_ENT,y
+@back:
+    LDX     WV_SLOT
+    LDA     WV_BORROW
+    BEQ     @release
+    JMP     wide_restore_slot
+@release:
+    LDA     #0
+    STA     ENEMY_FLAG,x
+    STA     ENEMY_STATE,x
     RTS
 
 ; The preview groups not used this frame hidden.
@@ -1631,6 +2013,10 @@ def hooks(sym):
     # The reserve: enemies too far for the game kept within the margins, run each frame.
     put(0xD6D2, '20 98 c9', jsr(sym['wide_too_far']))
     put(0xAEFE, '20 24 b6', jsr(sym['wide_reserve']))
+    # The game's creation of a single enemy: a record created ahead takes the reserve's enemy.
+    put(0xC208, '95 16 a9 01 95 0f 20 26 c2', jsr(sym['wide_create']))
+    # An enemy's terrain past the columns the game holds: the host's (the extension's port).
+    put(0xE41B, 'b1 06 85 03', jsr(sym['wide_terrain']))
     # Options: the level selector on the title screen, invincibility.
     put(0x826C, 'ae fc 07', jsr(sym['wide_select_on']))
     put(0x829C, 'ae 6b 07', jmp(sym['wide_next_level']))
@@ -1713,7 +2099,7 @@ EUROPE_ORIGINAL = {0xD6D2: '20 9e c9', 0xE60A: '20 fd f1',
                            'd0 15'}
 
 # The groups past the core: (World address).
-ENEMIES = {0xD6D2, 0xAEFE}
+ENEMIES = {0xD6D2, 0xAEFE, 0xC208, 0xE41B}
 LEVEL_SELECT = {0x826C, 0x829C}
 
 # The game's code the hack's code relies on, by group: (World address, length), checked by Zaxnes
@@ -1723,7 +2109,7 @@ LEVEL_SELECT = {0x826C, 0x829C}
 # wide_next_level goes on.
 CHECKS = {
     'core': [(0x8F97, 3), (0xF1F6, 3), (0xCDEE, 3), (0xCE03, 3)],
-    'enemies': [(0xB624, 3), (0xC998, 6), (0xF1AF, 3), (0xF152, 3), (0xE87D, 3), (0xE243, 3),
+    'enemies': [(0xC226, 3), (0xC25E, 3), (0xE3B0, 4), (0xB624, 3), (0xC998, 6), (0xF1AF, 3), (0xF152, 3), (0xE87D, 3), (0xE243, 3),
                 (0xDFC1, 3), (0xC905, 3), (0xD67A, 3), (0xC982, 3), (0xE5C8, 3), (0xED66, 3),
                 (0xD655, 3), (0xCD3C, 3)],
     'level select': [(0x82BB, 3)],

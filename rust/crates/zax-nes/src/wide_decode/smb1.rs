@@ -175,6 +175,30 @@ impl MarginDecoder for SuperMarioBros {
         }
         true
     }
+
+    fn provides_terrain(&self) -> bool {
+        true
+    }
+
+    /// The 13 metatiles the area parser gives world column `column` (16 pixels wide, from page
+    /// 0), as the game's block buffer holds them once it has built the column: the area's own,
+    /// before Mario changed anything there (a brick broken, a block used). `None` off the area,
+    /// on a screen that is not an area being played, or when the area could not be parsed.
+    fn margin_terrain(&self, memory: &DecoderMemory<'_>, column: u16) -> Option<[u8; 13]> {
+        if memory.ram(OPER_MODE) > 1 || memory.ram(OPER_MODE_TASK) != PLAYING {
+            return None;
+        }
+        let key = [
+            memory.ram(AREA_DATA_LOW),
+            memory.ram(AREA_DATA_HIGH),
+            memory.ram(AREA_TYPE),
+        ];
+        let mut cached = AREA.lock().ok()?;
+        if cached.as_ref().is_none_or(|area| area.key != key) {
+            *cached = Some(parse(memory, key));
+        }
+        cached.as_ref()?.columns.get(usize::from(column)).copied()
+    }
 }
 
 /// Runs the game's area parser over the area in play, from page 0, in a sandbox.

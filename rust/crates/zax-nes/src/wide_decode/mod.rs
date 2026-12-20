@@ -279,6 +279,22 @@ pub trait MarginDecoder: Sync {
     fn minimum_rows(&self) -> usize {
         0
     }
+
+    /// Lot WIDE-PARITY: whether the decoder answers [`MarginDecoder::margin_terrain`], so that
+    /// the extension's terrain port is set up for its game only. `false` by default.
+    fn provides_terrain(&self) -> bool {
+        false
+    }
+
+    /// Lot WIDE-PARITY: the game's own terrain of world column `column` of the area in play, as
+    /// the game would hold it in its collision memory once it has built that column (for Super
+    /// Mario Bros., the 13 metatiles of a 16-pixel column), for a hack whose objects live in the
+    /// margins past what the game has built (the extension's terrain port, `$500D`-`$501C`).
+    /// Read from `memory` at the moment of the request, mid-frame. `None`, as by default, when
+    /// the decoder does not know it.
+    fn margin_terrain(&self, _memory: &DecoderMemory<'_>, _column: u16) -> Option<[u8; 13]> {
+        None
+    }
 }
 
 /// Lot FD-SMOOTH: the camera reader of an unpatched ROM whose data (iNES header excluded) has

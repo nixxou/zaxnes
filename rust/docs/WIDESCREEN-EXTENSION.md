@@ -146,6 +146,10 @@ until then.
 | `$5006` | R/W | overclock: extra CPU time each frame, in scanlines (power-on 0) |
 | `$5007` | R/W | bit 0: four separate nametables; bit 1: sprites free of the extents; bit 2: second sprite page; bit 3: sprite high bytes kept from one page to the next; bit 5: sprite high bytes and flags kept per sprite page, see `$500C` (power-on 0) |
 | `$500C` | R/W | with `$5007` bit 5: the CPU page of the sprite page the ROM builds (`$02` for `$0200`); a write clears that page's high bytes and flags, which `$5100`-`$51FF` then write, and an OAM DMA takes those of its source page. The ROM writes them as it builds the page, nothing in the NMI (whose time a game counts) |
+| `$500D` | W | terrain port (lot WIDE-PARITY): the world column asked, low byte. Only for a game whose margin decoder knows its terrain (Super Mario Bros.); for any other the port does not exist (reads as the cartridge's) |
+| `$500E` | W | terrain port: the world column's high byte; the write asks, and the core answers at once from the margin decoder and the memory as it is then (mid-frame) |
+| `$500F` | R | terrain port: 1 when the column's terrain is known, 0 otherwise |
+| `$5010`-`$501C` | R | terrain port: the column's terrain as the game would hold it (Super Mario Bros.: 13 metatiles of a 16-pixel column, from the top of the playfield). Not saved in states: a ROM reads it right after its request |
 | `$5008` | R/W | PRG window: bit 7 on, bits 0-6 the 16 KiB PRG-ROM bank shown at `$5800`-`$5FFF` |
 | `$5009` | R/W | PRG window: first 256-byte page of that bank it shows |
 | `$500A` | R | the options of the ROM's built-in patch the player turned on, one bit each (see 7) |
