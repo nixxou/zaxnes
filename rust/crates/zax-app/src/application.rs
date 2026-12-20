@@ -334,6 +334,7 @@ impl Running {
         let paths = resolve_user_data(options);
         let (store, mut model) = load_settings(options, &paths);
         let demo_rom = install_demo_game(&paths, &model);
+        let coin_rom = install_accuracy_coin(&paths, &model);
         install_bundled_profiles(&paths);
         // Web build: which profiles are the program's own, not the player's.
         let shipped: Vec<&str> = std::iter::once(crate::demo_game::PROFILE_NAME)
@@ -453,6 +454,11 @@ impl Running {
             tile_cache: !options.no_tile_cache,
         };
         let mut host = build_host(parts);
+        // Web build: the test cartridge plays on the "Faithful" preset's emulation, written once
+        // with the ROM (the player's own changes to it are kept after).
+        if let Some(rom) = coin_rom {
+            host.set_game_options(&rom.to_string_lossy(), crate::accuracy_coin::options());
+        }
         // REQ-UI-213: a value the command line could not use is logged, never refused.
         for notice in &options.notices {
             log(notice);
@@ -2991,17 +2997,7 @@ fn install_bundled_profiles(paths: &UserDataPaths) {
 /// `FlappyZaxNes` into the ROM folder of the options (or the user data's `roms`) and the user's
 /// profiles, when this version is not there yet; the path of its ROM when it was written now.
 fn install_demo_game(paths: &UserDataPaths, model: &SettingsModel) -> Option<PathBuf> {
-    let folder = model
-        .get(SettingId::UiRomsFolder)
-        .as_text()
-        .trim()
-        .to_owned();
-    let roms = if folder.is_empty() {
-        paths.root.join("roms")
-    } else {
-        PathBuf::from(folder)
-    };
-    match demo_game::install(paths, &roms) {
+    match demo_game::install(paths, &roms_folder(paths, model)) {
         Ok(rom) => {
             if let Some(rom) = &rom {
                 log(&format!("FlappyZaxNes installed: '{}'.", rom.display()));
@@ -3010,6 +3006,40 @@ fn install_demo_game(paths: &UserDataPaths, model: &SettingsModel) -> Option<Pat
         }
         Err(error) => {
             log(&format!("FlappyZaxNes could not be installed: {error}"));
+            None
+        }
+    }
+}
+
+/// The ROM folder of the options, or the user data's `roms`.
+fn roms_folder(paths: &UserDataPaths, model: &SettingsModel) -> PathBuf {
+    let folder = model
+        .get(SettingId::UiRomsFolder)
+        .as_text()
+        .trim()
+        .to_owned();
+    if folder.is_empty() {
+        paths.root.join("roms")
+    } else {
+        PathBuf::from(folder)
+    }
+}
+
+/// Web build only (owner request, 2026-12-20): `AccuracyCoin` into the ROM folder, when this
+/// version is not there yet; the path of its ROM when it was written now, for its options.
+fn install_accuracy_coin(paths: &UserDataPaths, model: &SettingsModel) -> Option<PathBuf> {
+    if !cfg!(target_os = "emscripten") {
+        return None;
+    }
+    match crate::accuracy_coin::install(paths, &roms_folder(paths, model)) {
+        Ok(rom) => {
+            if let Some(rom) = &rom {
+                log(&format!("AccuracyCoin installed: '{}'.", rom.display()));
+            }
+            rom
+        }
+        Err(error) => {
+            log(&format!("AccuracyCoin could not be installed: {error}"));
             None
         }
     }

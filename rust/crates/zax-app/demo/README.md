@@ -17,3 +17,10 @@ FlappyZaxNes is © 2026 Nixxou, after *Flappy NES* © 2025 filipemd
 
 Building the ROM: `ca65 -g src/<file>.s -t nes` for each file, then
 `ld65 src/*.o -o FlappyZaxNes.nes -t nes -Ln build.lbl`.
+
+## AccuracyCoin (web version only)
+
+`AccuracyCoin.nes` is the accuracy test cartridge by Chris Siebert
+(<https://github.com/100thCoin/AccuracyCoin>), unmodified, under the MIT licence
+(`AccuracyCoin-LICENSE.txt`). The web build writes it into the ROM folder at start-up with
+options of its own, the emulation of the "Faithful" preset (`src/accuracy_coin.rs`).

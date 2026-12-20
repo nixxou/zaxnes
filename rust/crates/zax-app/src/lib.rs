@@ -16,6 +16,7 @@ pub mod bundled_profiles;
 pub mod cartridge_switch_context;
 pub mod cheat_database;
 pub mod core_worker;
+pub mod accuracy_coin;
 pub mod crt_beam;
 pub mod demo_game;
 pub mod editor_mode;
