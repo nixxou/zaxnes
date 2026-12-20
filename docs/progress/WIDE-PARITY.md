@@ -40,9 +40,13 @@ Done:
       there. Checked in the harness at the movie's place (1-2, margin 128).
 
 Next (owner's order):
-- [ ] Groups (2-3 Goombas/Koopas, `$37`-`$3E`, `HandleGroupEnemies` `$C71B`): created ahead too,
-      the game's creation of a group already created consumed without enemies; reserve raised to
-      10 entries (all the second page) with the previews taking what is left.
+- [x] Groups (2-3 Goombas/Koopas, `$37`-`$3E`): created ahead whole (an entry each, where the
+      game puts them), the game's creation (`HandleGroupEnemies` `$C71B`) consumed without enemies;
+      the reserve raised to 10 entries (moved to `EXT + $500`, the whole second page), a preview
+      taking the group of an entry left free that frame. Checked by a probe on 1-1 (no duplicate).
+- [x] Scenery in the host's terrain (owner's movie, 3-1: two Paratroopas sunk in "a block"): the
+      game stores a metatile under `BlockBuffLowBounds` of its sub-palette as 0 (fences, white
+      trees); `margin_terrain` now does the same.
 - [ ] Attacks and collisions in the margins: option "Mario's attacks limited to 4:3" (Kirby's,
       off by default); off, fireballs go on into the margins and hit the reserve's enemies, a
       kicked shell hits them, the margins' enemies bump into each other (our own 16-bit tests,

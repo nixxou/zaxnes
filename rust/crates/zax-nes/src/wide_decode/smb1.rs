@@ -68,6 +68,10 @@ const OPER_MODE_TASK: u16 = 0x0772;
 /// tile with the sky).
 const PLAYING: u8 = 3;
 
+/// `BlockBuffLowBounds`: per sub-palette, the first metatile the game keeps in its block buffer;
+/// those under it are scenery, stored as 0.
+const BLOCK_BUFFER_LOW_BOUNDS: [u8; 4] = [0x10, 0x51, 0x88, 0xC0];
+
 /// Metatile columns parsed: 32 pages.
 const COLUMNS: usize = 512;
 /// Metatile rows of a column.
@@ -197,7 +201,15 @@ impl MarginDecoder for SuperMarioBros {
         if cached.as_ref().is_none_or(|area| area.key != key) {
             *cached = Some(parse(memory, key));
         }
-        cached.as_ref()?.columns.get(usize::from(column)).copied()
+        let mut metatiles = *cached.as_ref()?.columns.get(usize::from(column))?;
+        // What the game stores (`RendBBuf`, in `AreaParserCore`): a metatile under the bound of its
+        // sub-palette (`BlockBuffLowBounds`) is scenery, stored as 0 (nothing to stand on).
+        for metatile in &mut metatiles {
+            if *metatile < BLOCK_BUFFER_LOW_BOUNDS[usize::from(*metatile >> 6)] {
+                *metatile = 0;
+            }
+        }
+        Some(metatiles)
     }
 }
 
