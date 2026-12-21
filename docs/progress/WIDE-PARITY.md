@@ -73,7 +73,9 @@ Next (owner's order):
       edge. Done: the water generator's Cheep Cheeps and the Bullet Bill frenzies (3 fish at most
       kept), Bowser's flames (kept by the reserve, drawn by a hook in `ProcBowserFlame`), short
       firebars created ahead (no angle jump). Lakitu coming back (made at the wide edge, kept in
-      his game slot within the view). Left: Bowser's hammers, long firebars (2 slots), Lakitu's
+      his game slot within the view). Long firebars made ahead in the game's slots (four free at
+      least; probe: a list fed in the extension's RAM, one firebar only, at 356 from the start).
+      Left: Bowser's hammers, Lakitu's
       first coming from the area's list (at the game's range). The flying Cheep Cheeps of 2-3/7-3
       stay as they are (owner: they come from below, their place is fine).
 - [x] Pause: the sprites' x high bytes kept and written again while paused (owner's movie mv8 of

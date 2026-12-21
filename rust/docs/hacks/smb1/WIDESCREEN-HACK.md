@@ -187,7 +187,7 @@ Zaxnes writes their bits at `$500A` every frame (the game's hacks screen, "Advan
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | `$5006 = 255`: no lag frame; with Zaxnes' yield (`idle_loop`), a frame that does not need it costs nothing more |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | an aid of its own (with or without the widescreen): after the game's `ScrollHandler`, the screen's left edge is reported to Zaxnes as the camera of the next picture, with Mario's x fraction (`SprObject_X_MoveForce`, `$0400`) when the screen moved as far as he did, else none; Zaxnes slides the playfield. Other modes (pipes, the walk at the end of a level, the title) are not smoothed |
 | 4 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the reserve, the previews, the platforms and the firebars in the margins (Kirby's key and bit). Off: every hook runs the game's own code (sprites hidden off the screen, enemies erased 72 pixels past an edge, the firebars' own distance test), the reserve and the previews are emptied and their sprites hidden; only the decoder's background fills the margins. Read once a frame (`WV_ON $52CA`), it can change during play: the reserve starts again from the screen when it comes back on |
-| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | off | on: the previews as before (the list's enemies shown still until the game creates them). Off (Kirby's default): a single enemy of the area's list (a kind the reserve keeps among `$00`-`$14`, not the Spiny) entering the right margin is created ahead in a free entry of the reserve, as the game creates it (`InitEnemyObject` in a free or borrowed slot), and plays there; a memo of 10 places (`$52D0`-`$52ED`) notes its record. The game's own creation of that record (`$C208`) takes the reserve's enemy as it is, or creates nothing when it died or already took a slot by itself. A group (2 or 3 Goombas or Koopas, `$37`-`$3E`) is created ahead whole, each enemy in an entry where the game puts it (from the screen's right edge, 24 pixels apart), when the memo has a place and the reserve an entry for each; the game's creation of the group (`$C71B`) is then consumed without enemies, which take the game's slots on their own once within its range. The short firebars (`$1B`-`$1E`) are created ahead too: they turn in the reserve and the game takes them at their angle (a reserve entry is kept up to 16 pixels past the wide view's right edge, for the 4 pixels a firebar's initialisation adds). Platforms and long firebars stay previews |
+| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | off | on: the previews as before (the list's enemies shown still until the game creates them). Off (Kirby's default): a single enemy of the area's list (a kind the reserve keeps among `$00`-`$14`, not the Spiny) entering the right margin is created ahead in a free entry of the reserve, as the game creates it (`InitEnemyObject` in a free or borrowed slot), and plays there; a memo of 10 places (`$52D0`-`$52ED`) notes its record. The game's own creation of that record (`$C208`) takes the reserve's enemy as it is, or creates nothing when it died or already took a slot by itself. A group (2 or 3 Goombas or Koopas, `$37`-`$3E`) is created ahead whole, each enemy in an entry where the game puts it (from the screen's right edge, 24 pixels apart), when the memo has a place and the reserve an entry for each; the game's creation of the group (`$C71B`) is then consumed without enemies, which take the game's slots on their own once within its range. The short firebars (`$1B`-`$1E`) are created ahead too: they turn in the reserve and the game takes them at their angle (a reserve entry is kept up to 16 pixels past the wide view's right edge, for the 4 pixels a firebar's initialisation adds). Long firebars (`$1F`-`$22`, two of the game's slots) are made ahead in the game's own slots when four are free at least, the memo consuming their record, and kept there within the wide view. Platforms stay previews |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | off | the enemies shown still in the right margin (the previews) drawn in grey: their sprites of the second page flagged (`$5401 + 4n` bit 0, `WV_TINT`) |
 | 7 | `mario_attacks_4_3` | Mario's attacks limited to 4:3 / Attaques de Mario limitées au 4:3 | off | on: a kicked shell hits the enemies within the game's own collisions only, as the original. Off (Kirby's default): during the bumps' pass (`wide_bump`), a kicked shell (state `$06` and over, d7) meeting an enemy the game leaves out puts both in slots (free ones, else slots 4 and 3 borrowed and given back) and calls the game's `ProcEnemyCollisions` (`$DAB4`) on them: the enemy is defeated as the game defeats it, with its points (`SetupFloateyNumber`, the shell's chain). Mario's fireballs go on within the wide view (their vertical offscreen bits only), drawn there with their explosion; off the screen the game's 8-bit test is left out, and a pass every other frame (`wide_fireballs`) tests each flying fireball in 16 bits against the enemies the game leaves out (the reserve's, those partly off the screen; all of them for a fireball off the screen), the kinds `FireballEnemyCollision` tests, a hit running the game's `HandleEnemyFBallCol` with the enemy in a slot. On: fireballs and shells as the original |
 | 8 | `margin_edge_spawns` | Edge spawns at the widescreen edge / Apparitions au bord de l'écran élargi | on | an aid (bit 8, the ROM's bits all taken; a common option, meant for every widescreen hack): the hooks `$C5D8` and `$C6A1` applied, the objects the game makes at its screen's edge (the water generator's Cheep Cheeps, a frenzy's Bullet Bills, Bowser's flames, Lakitu coming back) made at the wide view's edge, the generator's Cheep Cheeps 3 at most with those the reserve holds. Off: the game's place, 32 pixels past the 4:3 edge, inside the margin (the original rhythm) |
@@ -909,6 +909,12 @@ wide_too_far:
     BNE     @not_lakitu
     RTS
 @not_lakitu:
+    CMP     #LAST_SHORT_FIREBAR + 1     ; a long firebar too (two slots, made ahead there)
+    BCC     @not_long
+    CMP     #LAST_FIREBAR + 1
+    BCS     @not_long
+    RTS
+@not_long:
     JSR     wide_kept
     BCS     @free_entry
     JMP     ERASE_ENEMY
@@ -2849,6 +2855,12 @@ wide_preview_one:
     LDA     WV_ACTIVE
     BEQ     @preview
     LDA     WV_P_ID
+    CMP     #LAST_SHORT_FIREBAR + 1
+    BCC     @not_long
+    CMP     #LAST_FIREBAR + 1
+    BCS     @not_long
+    JMP     wide_long_firebar
+@not_long:
     JSR     wide_ahead_kind
     BCC     @preview
     JSR     wide_find_place
@@ -3165,6 +3177,54 @@ wide_slot_back:
     LDA     #0
     STA     ENEMY_FLAG,x
     STA     ENEMY_STATE,x
+    RTS
+
+; A long firebar ($1F-$22, two of the game's slots: InitLongFirebar duplicates it) entering the
+; wide view: made ahead in the game's slots, as the game makes it, when four slots are free at
+; least (two left for the other enemies) and the memo has a place; the game's own creation of
+; its record then consumes it without one (wide_create). It turns there, drawn by the firebars'
+; hooks, kept within the wide view (wide_too_far). Else nothing: the game makes it at its range.
+wide_long_firebar:
+    JSR     wide_find_place
+    BCC     @no
+    LDA     #0
+    STA     WV_T4
+    LDX     #ENEMY_SLOTS - 1
+@count:
+    LDA     ENEMY_FLAG,x
+    BNE     @taken
+    INC     WV_T4
+    STX     WV_SLOT
+@taken:
+    DEX
+    BPL     @count
+    LDA     WV_T4
+    CMP     #4
+    BCC     @no
+    LDX     WV_SLOT
+    LDA     #0
+    STA     ENEMY_STATE,x
+    STA     ENEMY_INTERVAL_TIMER,x
+    STA     SHELL_CHAIN,x
+    STA     ENEMY_SPR_ATTR,x
+    STA     ENEMY_FRAME_TIMER,x
+    LDA     WV_P_EPAGE
+    STA     ENEMY_PAGE,x
+    LDA     WV_P_EX
+    STA     ENEMY_X,x
+    LDA     #1
+    STA     ENEMY_Y_HIGH,x
+    LDA     WV_P_Y
+    STA     ENEMY_Y,x
+    LDA     WV_P_ID
+    STA     ENEMY_ID,x
+    LDA     #1
+    STA     ENEMY_FLAG,x
+    STX     OBJECT_OFFSET
+    JSR     INIT_ENEMY
+    LDA     #0                          ; in the memo without an entry: the game's slots hold it
+    JSR     wide_memo_note_a
+@no:
     RTS
 
 ; The previews' groups are those of free entries, hidden at the start of the frame by the
