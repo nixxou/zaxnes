@@ -2549,6 +2549,14 @@ impl BuiltinPatch {
 
 /// The options of the Super Mario Bros. 2 (USA) widescreen patch.
 const SMB2_OPTIONS: &[HackOption] = &[
+    // A testing aid, a component of the pack: the player is never hurt (falling still kills).
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
     // Nearly a frame more of CPU time a frame, so that the game never runs late (Kirby's key and
     // bit, so the common setting reaches it).
     HackOption {
