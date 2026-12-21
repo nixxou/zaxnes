@@ -120,3 +120,45 @@ implicit sync), emulation off the render thread.
 
 Open checks: pack tests and golden-core after the terrain port; perf on SMB1 and on a game
 without a hack.
+
+## Super Mario Bros. 2 (USA) — proposal (2026-12-21)
+
+Reference disassembly: `zaxnes_zxpksources/smb2wide/disasm` (Xkeeper0/smb2, asm6f, owner's request).
+First ROM: Super Mario Bros. 2 (USA) (PRG0, data CRC `57AC67AF`, the disassembly's default build);
+Rev 1 (`CA594ACE`) and Europe at the end. MMC3, no status bar (the life meter is sprites).
+
+What the engine gives (read in the disassembly):
+- **Background:** the whole area decoded in PRG-RAM, `DecodedLevelData` `$6000`, pages of `$F0`
+  bytes (15 rows of 16 metatiles, row first), 10 pages (`DecodedLevelPageStart`, page 10 the
+  subspace's `SubAreaTileLayout`). A metatile `t` is four CHR tiles at `TileQuads[t >> 6] + 4 (t & $3F)`
+  in the fixed bank (`$E000`, top-left, bottom-left, top-right, bottom-right), sub-palette `t >> 6`.
+  Horizontal areas put the pages side by side, vertical areas stack them (`IsHorizontalLevel`).
+- **Coordinates are 16-bit everywhere**, collisions included (`CheckObjectCollision`, world
+  coordinates; vertical areas wrap horizontally). Unlike SMB1, enemies in the margins collide with
+  each other, with the player and with what he throws through the game's own code.
+- **Spawning:** a 16-pixel column at the screen's left edge + `$118` (moving right) or - `$20`
+  (moving left) (`CheckObjectHorizontalSpawnBoundaries`, `SpawnBoundaryOffsets`), into enemy slots
+  0-4 (`LDX #$04`); a raw enemy record's bit 7 marks it live. Despawn 48 pixels past the screen's
+  edges (`HandleEnemyScreenBounds`), every other frame per slot.
+- **Drawing:** `SpriteTempScreenX` = `ObjectXLo - ScreenBoundaryLeftLo` (8-bit), offscreen flags in
+  `byte_RAM_EE` (per 8-pixel column) and `byte_RAM_EF`; bosses and a few enemies draw by their own
+  routines (eight more `STA SpriteTempScreenX`).
+
+Proposed steps (each explained and validated before coding, as SMB1):
+1. **Margin decoder** (Rust, `wide_decode/smb2.rs`, as SMB3's): horizontal areas from the pages,
+   backdrop past the area's first and last page; **vertical areas: the margins show the other side
+   of the same area** (the game wraps there); subspace and jars, title, character select, bonus
+   chance and transitions left to the nametables by the decoder's self-check (rows whose centre
+   does not match the tile map). Margins only, no hack pack: playable as is.
+2. **Sprites in the margins** (hack pack, widescreen fantôme): the screen x worked out in 16 bits in
+   `RenderSprite`, the high bytes at `$5100 + 4n`, the offscreen flags only past the wide view;
+   then the own-routine draws (Clawgrip, Wart, Tryclyde, Mouser, Birdo...).
+3. **Enemies in the margins:** spawn column and despawn bounds moved to the wide view's edges
+   (`margin_enemies`); with 5 slots, measure first how often a wider window runs out of slots, and
+   add a reserve as SMB1's only if it does. `margin_freeze` (off) / previews and the grey tint
+   (`margin_freeze_tint`) from the raw enemy data; `margin_edge_spawns` for the generators
+   (Shy Guy jars, Phanto, Albatoss, Pidgit...).
+4. **Kirby's common options:** `no_slowdown`, `invincible`, `level_select`, `smooth_scroll`
+   (camera report), attacks limited to 4:3 (thrown vegetables, shells, bombs: the game's 16-bit
+   collisions reach the margins by themselves, the option keeps them to 4:3).
+5. Rev 1, then Europe, by signature.
