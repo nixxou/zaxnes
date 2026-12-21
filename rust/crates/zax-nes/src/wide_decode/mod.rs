@@ -390,6 +390,7 @@ pub fn for_patch(patch: &str) -> Option<&'static dyn MarginDecoder> {
         crate::builtin_patches::NG3_USA | crate::builtin_patches::NG3_JAPAN => {
             Some(&ng3::NinjaGaiden3)
         }
+        crate::builtin_patches::SMB2_USA => Some(&smb2::SuperMarioBros2),
         crate::builtin_patches::SMB3_USA => Some(&smb3::USA),
         crate::builtin_patches::KIRBY_USA_REV1
         | crate::builtin_patches::KIRBY_USA

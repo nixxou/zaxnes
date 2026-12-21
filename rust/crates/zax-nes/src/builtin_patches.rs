@@ -158,6 +158,8 @@ pub const FAXANADU_EUROPE_NTSC: &str = "Faxanadu (Europe) (NTSC) aids";
 pub const FAXANADU_JAPAN: &str = "Faxanadu (Japan) aids";
 /// Name of the `FlappyZaxNes` widescreen patch.
 pub const FLAPPYZAXNES: &str = "FlappyZaxNes widescreen";
+/// Name of the Super Mario Bros. 2 (USA) widescreen patch (advanced mode).
+pub const SMB2_USA: &str = "Super Mario Bros. 2 (USA) widescreen";
 /// Name of the Super Mario Bros. 3 (USA) (Rev 1) widescreen patch (advanced mode).
 pub const SMB3_USA: &str = "Super Mario Bros. 3 (USA) (Rev 1) widescreen";
 /// Name of the Super Mario Bros. 3 (Japan) (Rev 1) widescreen patch (advanced mode).
@@ -245,7 +247,7 @@ pub const ROCKMAN6_JAPAN: &str = "Rockman 6 (Japan) widescreen";
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 70] = [
+const CATALOGUE: [BuiltinPatch; 71] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -475,6 +477,29 @@ const CATALOGUE: [BuiltinPatch; 70] = [
         zone_data: false,
         // Everything runs in the NMI; the main loop is a JMP to itself.
         idle_loop: Some((0x8057, 0x8059)),
+    },
+    BuiltinPatch {
+        name: SMB2_USA,
+        game: "Super Mario Bros. 2",
+        rom_name: "Super Mario Bros. 2 (USA)",
+        source_crc: 0x57AC_67AF,
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, its hooks checked
+        // and applied by the core (`smb2wide`, `tools/build.py --pack`); the margin decoder
+        // draws the background.
+        bps: &[],
+        pack_file: "smb2-usa-widescreen.zxpk",
+        options: SMB2_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the objects.
+        advanced: true,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen fantôme: 8 KiB of code in the zone, the extension at $5000-$5FFF.
+        zone_data: false,
+        // The frame's wait (WaitForNMILoop, LDA NMIWaitFlag / BPL).
+        idle_loop: Some((0xEABD, 0xEAC0)),
     },
     BuiltinPatch {
         name: SMB1_EUROPE,
@@ -2522,6 +2547,28 @@ impl BuiltinPatch {
     }
 }
 
+/// The options of the Super Mario Bros. 2 (USA) widescreen patch.
+const SMB2_OPTIONS: &[HackOption] = &[
+    // Nearly a frame more of CPU time a frame, so that the game never runs late (Kirby's key and
+    // bit, so the common setting reaches it).
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Pas de ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The enemies spawned and despawned as far as the wide view's edges, where they play (the
+    // game's collisions are 16-bit); off, the game's own bounds (Kirby's key and bit).
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 4,
+        default: true,
+    },
+];
+
 /// The options several packs share, whose default the application's options window and the
 /// libretro core's options set for all of them (lot REWRITE-UI, owner, 2026-11-18): each key
 /// with the value the packs give it.
@@ -3221,7 +3268,10 @@ mod tests {
             for_game_name("Super Mario Bros. (Europe)").map(|patch| patch.name),
             Some(SMB1_WORLD)
         );
-        assert!(for_game_name("Super Mario Bros. 2 (USA)").is_none());
+        assert_eq!(
+            for_game_name("Super Mario Bros. 2 (USA)").map(|patch| patch.name),
+            Some(SMB2_USA)
+        );
         assert_eq!(
             for_game_name("Castlevania (Europe)").map(|patch| patch.game),
             Some("Castlevania")
