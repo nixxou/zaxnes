@@ -2379,7 +2379,8 @@ const SMB1_OPTIONS: &[HackOption] = &[
     // The objects the game makes at its screen's edge (the water generator's Cheep Cheeps, a
     // frenzy's Bullet Bills, Bowser's flames) made at the wide picture's edge, so that they come
     // from outside it (off: the game's place, 32 pixels past the 4:3 edge, inside the margin).
-    // Bit 8: an aid only (the hooks `$C5D8` and `$C6A1` applied or not), the ROM's bits all taken.
+    // Bit 8, read at `$501D` (the ROM's eight bits of `$500A` all taken): a widescreen option,
+    // its hooks (`$C5D8`, `$C6A1`) among the enemies of the margins, the code choosing.
     HackOption {
         key: "margin_edge_spawns",
         label: "Edge spawns at the widescreen edge",
@@ -2545,8 +2546,8 @@ pub struct HackOption {
     /// Its label in English and in French.
     pub label: &'static str,
     pub label_fr: &'static str,
-    /// Its bit: 0-7 the bit of `$500A` the ROM reads; 8-15 an aid's only (a component of the
-    /// pack, its hooks applied or not), which the ROM never sees.
+    /// Its bit: 0-7 the bit of `$500A` the ROM reads, 8-15 the bit of `$501D`; an aid's (a
+    /// component of the pack, its hooks applied or not) any of them.
     pub bit: u8,
     /// Whether it is on until the player says otherwise.
     pub default: bool,

@@ -218,7 +218,7 @@ pub struct WideExtension {
     /// Margin the host offers above and below, in pixels, a multiple of 8 (0 = off).
     host_vertical_margin: i32,
     /// The options of the ROM's built-in patch the player turned on (`$500A`).
-    host_options: u8,
+    host_options: u16,
     /// How many bytes of [`UNLOCK`] have been written in a row.
     unlock_progress: u8,
     unlocked: bool,
@@ -342,8 +342,8 @@ impl WideExtension {
     }
 
     /// Sets the options of the ROM's built-in patch the player turned on, which the ROM reads at
-    /// `$500A` (one bit each, see `builtin_patches::HackOption`).
-    pub fn set_host_options(&mut self, options: u8) {
+    /// `$500A` (bits 0-7) and `$501D` (bits 8-15), one bit each (see `builtin_patches::HackOption`).
+    pub fn set_host_options(&mut self, options: u16) {
         self.host_options = options;
     }
 
@@ -585,7 +585,7 @@ impl WideExtension {
             0x5007 => Some(self.layout),
             0x5008 => Some(self.window_bank),
             0x5009 => Some(self.window_page),
-            0x500A => Some(self.host_options),
+            0x500A => Some(self.host_options.to_le_bytes()[0]),
             0x500B => Some(self.zone),
             0x500C => Some(self.built_page),
             0x500F => self.terrain.as_ref().map(|port| u8::from(port.known)),
@@ -593,6 +593,7 @@ impl WideExtension {
                 .terrain
                 .as_ref()
                 .map(|port| port.metatiles[usize::from(address - 0x5010)]),
+            0x501D => Some(self.host_options.to_le_bytes()[1]),
             FIRST_RAM..=LAST_REGISTER => {
                 self.scratch.get(usize::from(address - FIRST_RAM)).copied()
             }

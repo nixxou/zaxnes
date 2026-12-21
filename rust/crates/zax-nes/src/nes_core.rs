@@ -3378,10 +3378,10 @@ impl NesCore {
     }
 
     /// Sets the options of the built-in patch the player turned on, one bit each as the patch's
-    /// `options` say; the ROM reads the low byte at `$500A` (bits 8-15: aids only).
+    /// `options` say; the ROM reads the low byte at `$500A` and the high one at `$501D` (a bit
+    /// of a pack's component, an aid, applies its hooks or not).
     pub fn set_hack_options(&mut self, options: u16) {
-        let [rom_bits, _] = options.to_le_bytes();
-        self.bus.ppu_mut().wide_mut().set_host_options(rom_bits);
+        self.bus.ppu_mut().wide_mut().set_host_options(options);
         self.host_options = options;
         self.sync_aids();
         // One of the bits just written may be the `smooth_scroll` aid's; the frame path reads

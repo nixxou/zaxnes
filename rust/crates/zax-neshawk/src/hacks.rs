@@ -154,7 +154,7 @@ impl Hacks {
         wide.ext.set_host_margin(self.host_margin);
         wide.ext.set_host_vertical_margin(self.host_vertical_margin);
         wide.ext
-            .set_host_options(self.host_options.to_le_bytes()[0]);
+            .set_host_options(self.host_options);
         // `NesCore::install_pack` and `boot_patch_window`: the pack's code while its widescreen
         // runs, the window and the zone the patch boots with.
         let running = match (&self.pack, self.applied) {
@@ -187,7 +187,7 @@ impl Hacks {
             wide.ext.set_host_margin(self.host_margin);
             wide.ext.set_host_vertical_margin(self.host_vertical_margin);
             wide.ext
-                .set_host_options(self.host_options.to_le_bytes()[0]);
+                .set_host_options(self.host_options);
         }
     }
 
