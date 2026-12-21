@@ -90,7 +90,7 @@ Next (owner's order):
 - [x] Bowser drawn in two pieces for a few frames as he appears (owner's movie mv11): the game
       makes him with `$DF` in his direction (facing right) until the next sixteenth frame; with
       the margins on he is made facing left (`$02`) at once.
-- [ ] Asleep enemies in grey (`margin_freeze_tint`, bit 6) for the previews.
+- [x] Asleep enemies in grey (`margin_freeze_tint`, bit 6) for the previews (second page flags).
 - [x] Europe and Europe NTSC (2026-12-21): every hook, check and routine of the World's found in
       Europe's code by signature (the bytes around it, ROM operands left out); the constants that
       stayed outside the `.ifdef EUROPE` block (`BOX_DATA`, `INIT_ENEMY` at `$C22C` and not `$C226`,
@@ -101,6 +101,13 @@ Next (owner's order):
       first points identical after the switch, then the divergence the margins' enemies make.
 - [ ] Left: Bowser's hammers in the margins, Lakitu's first coming (the area's list), golden-core
       and perf measures.
+
+Open (owner's test 2026-12-21): the status bar's white text slides right and comes back in a loop
+in the app, only with the margins' enemies awake (not with `margin_freeze`). Not reproduced in the
+core: the owner's seven movies and a 2-1 run (margins 155 and 296, both settings) give no lag frame
+and a status bar scroll of 0 on every line of every frame; the app emulates at 60 frames a second,
+1.4 ms a frame. Waiting for a movie or state of the exact place. Next idea asked by the owner: more
+than the game's 5 enemy slots.
 
 Separate lead (not this lot, owner's test 2026-12-20): with a very wide picture (margin 296) the
 app slows (audio slow, the status bar shaking, the fps counter still at 120), without the slang
