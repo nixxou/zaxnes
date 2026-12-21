@@ -162,6 +162,8 @@ Each is checked against the bytes it replaces; NOP (`$EA`) fill to the original 
 | `$C71B` | `LDY #$00 / SEC / SBC #$37` (`HandleGroupEnemies`) | `JSR wide_group` (a group created ahead is consumed without enemies) |
 | `$C5D8` | `STA Enemy_Y_Position,x` ... `STA Enemy_PageLoc,x` (`PutAtRightExtent`, 17 bytes) | `JSR wide_right_extent` (aid `margin_edge_spawns`: the water generator's Cheep Cheeps, a frenzy's Bullet Bills and Bowser's flames made 32 pixels past the wide view's right edge, the margin when wider; Lakitu at the screen's) |
 | `$D26B` | `LDA Enemy_OffscreenBits` (`ProcBowserFlame`) | `JSR wide_flame_bits` (the flame's three sprites shown in the margins; the reserve keeps a flame, run by `ProcBowserFlame`, no collision off the screen) |
+| `$B6E1` | `LDA FBall_OffscreenBits / AND #$CC / BNE EraseFB / JSR FireballEnemyCollision / JMP DrawFireball` (`FireballObjCore`) | `JMP wide_fireball` (a fireball kept and drawn within the wide view, the game's 8-bit test only on the screen) |
+| `$B6F6` | `JMP DrawExplosion_Fireball` | `JMP wide_fb_explosion` (its four sprites in the margins) |
 | `$8144` | `LDA GamePauseStatus` (after `Sprite0Clr`) | `JSR wide_pause_highs` (paused: the sprites' x high bytes of the last frame drawn written again) |
 | `$C55C` | `LDA #$DF / STA BowserFireBreathTimer / STA Enemy_MovingDir,x` (`InitBowser`) | `JSR wide_bowser_init` (Bowser facing left at once with the margins on) |
 | `$B14C` | `JSR ScrollHandler` (`PlayerCtrlRoutine`) | `JSR wide_smooth` (aid `smooth_scroll`: the camera of the next picture reported, `$57F0`-`$57F3`) |
@@ -186,7 +188,7 @@ Zaxnes writes their bits at `$500A` every frame (the game's hacks screen, "Advan
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | an aid of its own (with or without the widescreen): after the game's `ScrollHandler`, the screen's left edge is reported to Zaxnes as the camera of the next picture, with Mario's x fraction (`SprObject_X_MoveForce`, `$0400`) when the screen moved as far as he did, else none; Zaxnes slides the playfield. Other modes (pipes, the walk at the end of a level, the title) are not smoothed |
 | 4 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the reserve, the previews, the platforms and the firebars in the margins (Kirby's key and bit). Off: every hook runs the game's own code (sprites hidden off the screen, enemies erased 72 pixels past an edge, the firebars' own distance test), the reserve and the previews are emptied and their sprites hidden; only the decoder's background fills the margins. Read once a frame (`WV_ON $52CA`), it can change during play: the reserve starts again from the screen when it comes back on |
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | off | on: the previews as before (the list's enemies shown still until the game creates them). Off (Kirby's default): a single enemy of the area's list (a kind the reserve keeps among `$00`-`$14`, not the Spiny) entering the right margin is created ahead in a free entry of the reserve, as the game creates it (`InitEnemyObject` in a free or borrowed slot), and plays there; a memo of 10 places (`$52D0`-`$52ED`) notes its record. The game's own creation of that record (`$C208`) takes the reserve's enemy as it is, or creates nothing when it died or already took a slot by itself. A group (2 or 3 Goombas or Koopas, `$37`-`$3E`) is created ahead whole, each enemy in an entry where the game puts it (from the screen's right edge, 24 pixels apart), when the memo has a place and the reserve an entry for each; the game's creation of the group (`$C71B`) is then consumed without enemies, which take the game's slots on their own once within its range. The short firebars (`$1B`-`$1E`) are created ahead too: they turn in the reserve and the game takes them at their angle (a reserve entry is kept up to 16 pixels past the wide view's right edge, for the 4 pixels a firebar's initialisation adds). Platforms and long firebars stay previews |
-| 7 | `mario_attacks_4_3` | Mario's attacks limited to 4:3 / Attaques de Mario limitées au 4:3 | off | on: a kicked shell hits the enemies within the game's own collisions only, as the original. Off (Kirby's default): during the bumps' pass (`wide_bump`), a kicked shell (state `$06` and over, d7) meeting an enemy the game leaves out puts both in slots (free ones, else slots 4 and 3 borrowed and given back) and calls the game's `ProcEnemyCollisions` (`$DAB4`) on them: the enemy is defeated as the game defeats it, with its points (`SetupFloateyNumber`, the shell's chain) |
+| 7 | `mario_attacks_4_3` | Mario's attacks limited to 4:3 / Attaques de Mario limitées au 4:3 | off | on: a kicked shell hits the enemies within the game's own collisions only, as the original. Off (Kirby's default): during the bumps' pass (`wide_bump`), a kicked shell (state `$06` and over, d7) meeting an enemy the game leaves out puts both in slots (free ones, else slots 4 and 3 borrowed and given back) and calls the game's `ProcEnemyCollisions` (`$DAB4`) on them: the enemy is defeated as the game defeats it, with its points (`SetupFloateyNumber`, the shell's chain). Mario's fireballs go on within the wide view (their vertical offscreen bits only), drawn there with their explosion; off the screen the game's 8-bit test is left out, and a pass every other frame (`wide_fireballs`) tests each flying fireball in 16 bits against the enemies the game leaves out (the reserve's, those partly off the screen; all of them for a fireball off the screen), the kinds `FireballEnemyCollision` tests, a hit running the game's `HandleEnemyFBallCol` with the enemy in a slot. On: fireballs and shells as the original |
 | 8 | `margin_edge_spawns` | Edge spawns at the widescreen edge / Apparitions au bord de l'écran élargi | on | an aid (bit 8, the ROM's bits all taken; a common option, meant for every widescreen hack): the hooks `$C5D8` and `$C6A1` applied, the objects the game makes at its screen's edge (the water generator's Cheep Cheeps, a frenzy's Bullet Bills, Bowser's flames) made at the wide view's edge, the generator's Cheep Cheeps 3 at most with those the reserve holds. Off: the game's place, 32 pixels past the 4:3 edge, inside the margin (the original rhythm) |
 
 ## 6. Building
@@ -222,7 +224,6 @@ TargetCopy for runs of one value). `WIDE_SKIP=<hex addresses>` leaves hooks out,
   `BoundBoxCtrlData`, `$E1FD`, worked out once a pass), each pair with one of them at least is
   tested in 16 bits, and two that touch while closing in turn round as `EnemyTurnAround` turns
   them (closing in stands for the game's collision bits). Pairs on the screen stay the game's.
-* Fireballs do not hit the reserve's entries yet.
 * Paused, the game draws nothing: each sprite's x high byte is kept with the game's `FrameCounter` (`$5800`, `$5900`, pack build), and those of the last frame drawn are written again each paused frame (`wide_pause_highs`, `$8144`, in the NMI's free time after `Sprite0Clr`; four tags a frame cleared in turn while playing), or the margins' sprites would come back on the screen. Work done earlier in the NMI delays the status bar's split (lines 32-40 drawn with its scroll).
 * Bowser is made facing left with the margins on (`$C55C`, `wide_bowser_init`): the game leaves `$DF` in his direction until `BowserControl` sets `$02`, bit 0 drawing him facing right, his rear on his left, for a few frames (unseen past the screen's edge).
 * The game keeps two screens of terrain in its block buffer: an enemy far in the left margin (with a
@@ -411,6 +412,28 @@ GAME_PAUSE      = $0776         ; GamePauseStatus: d0 paused
 REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling ($57F0-$57F7)
 PLAYER_X_SCROLL = $06FF         ; Player_X_Scroll: how far Mario moved this frame (the scroll's force)
 SCROLL_AMOUNT   = $0775         ; ScrollAmount: how far the screen moved this frame
+FIREBALL_STATE  = $24           ; + fireball (0-1): 0 none, 1 flying, d7 exploding
+FB_X            = $8D
+FB_PAGE         = $74
+FB_Y            = $D5
+FB_BOX_CTRL     = $04A0
+FB_SPR_DATA     = $06F1
+FB_OFFSCREEN    = $03D2         ; FBall_OffscreenBits: d0-d3 across, d4-d7 down
+ALT_SPR_DATA    = $06EC         ; + fireball: its explosion's four sprites
+FLOATEY_X       = $0117         ; FloateyNum_X_Pos, + slot
+ENEMY_MASKED_OFF = $03D8        ; EnemyOffscrBitsMasked, + slot
+WV_FB_T0        = EXT + $745    ; the fireball at hand's x on the screen (16 bits)
+WV_FB_T1        = EXT + $746
+WV_FB_I         = EXT + $747    ; the fireball the pass tests
+WV_FB_LL        = EXT + $748    ; its box: left (16 bits), right, top, bottom
+WV_FB_LH        = EXT + $749
+WV_FB_RL        = EXT + $74A
+WV_FB_RH        = EXT + $74B
+WV_FB_T         = EXT + $74C
+WV_FB_B         = EXT + $74D
+WV_FB_SRC       = EXT + $74E    ; the enemy hit: 0-4 a slot, 5 up an entry (+ 5)
+WV_FB_W0        = EXT + $74F    ; scratch of the fireballs' pass (16 bits)
+WV_FB_W1        = EXT + $750
 PLAYER_X_FORCE  = $0400         ; SprObject_X_MoveForce (Mario): the fraction of his x (MoveObjectHorizontally)
 WV_P_LEFT_N     = EXT + $5FB    ; a group's enemies left to create ahead
 ; The memo of the records created ahead (TK_COUNT places): the record's offset in the area's enemy
@@ -476,6 +499,10 @@ MOVE_SMALL_PLATFORM = $D61D
 PROC_FIREBAR    = $CD42
 PROC_BOWSER_FLAME = $D1F3     ; NOT CHECKED: to verify at the Europe adaptation
 SCROLL_HANDLER  = $AF93       ; NOT CHECKED: to verify at the Europe adaptation
+FIREBALL_ENEMY_COLLISION = $D6D9 ; NOT CHECKED: to verify at the Europe adaptation
+DRAW_FIREBALL   = $ECDE         ; NOT CHECKED
+DRAW_FB_EXPLOSION = $ED09       ; NOT CHECKED
+HANDLE_FB_HIT   = $D73E         ; NOT CHECKED
 .else
 ERASE_ENEMY     = $C998
 GET_OFFSCREEN_BITS = $F1AF
@@ -493,6 +520,10 @@ MOVE_SMALL_PLATFORM = $D655
 PROC_FIREBAR    = $CD3C
 PROC_BOWSER_FLAME = $D1EB     ; ProcBowserFlame
 SCROLL_HANDLER  = $AF93       ; ScrollHandler
+FIREBALL_ENEMY_COLLISION = $D6D9 ; FireballEnemyCollision
+DRAW_FIREBALL   = $ECDE         ; DrawFireball
+DRAW_FB_EXPLOSION = $ED09       ; DrawExplosion_Fireball
+HANDLE_FB_HIT   = $D73E         ; HandleEnemyFBallCol
 .endif
 
 ; The enemy variables a reserve entry keeps, per slot (each is an array indexed by the slot).
@@ -1011,6 +1042,353 @@ wide_bowser_init:
     STA     ENEMY_MOVING_DIR,x
     RTS
 
+; ---------------------------------------------------------------------------- ;
+; Mario's fireballs in the margins, unless his attacks are limited to 4:3. The game erases a
+; fireball as soon as it leaves the screen (FBall_OffscreenBits & $CC) and tests it against the
+; enemies with 8-bit screen coordinates. Within the wide view it goes on (its vertical bits only),
+; is drawn there (its sprite's high byte), and off the screen the game's 8-bit test is left out
+; (it would hit an enemy on the screen at the wrapped x): wide_fireballs tests it in 16 bits.
+
+; C set when the margins take Mario's attacks.
+wide_attacks_wide:
+    LDA     WV_ON
+    BEQ     @no
+    LDA     WIDE_OPTIONS
+    AND     #OPT_ATTACKS_4_3
+    BNE     @no
+    SEC
+    RTS
+@no:
+    CLC
+    RTS
+
+; Fireball X's x on the screen in WV_FB_T0/T1; C set within the wide view.
+wide_fb_in_view:
+    SEC
+    LDA     FB_X,x
+    SBC     SCREEN_X
+    STA     WV_FB_T0
+    LDA     FB_PAGE,x
+    SBC     SCREEN_PAGE
+    STA     WV_FB_T1
+    BEQ     @in
+    CMP     #$01
+    BEQ     @right
+    CMP     #$FF
+    BNE     @out
+    LDA     WV_FB_T0                    ; left: x + 8 + M >= 0
+    CLC
+    ADC     #8
+    BCS     @in
+    ADC     WV_M
+    RTS
+@right:
+    LDA     WV_FB_T0
+    CMP     WV_M
+    BCS     @out
+@in:
+    SEC
+    RTS
+@out:
+    CLC
+    RTS
+
+; FireballObjCore's end ($B6E1, jumped to, in place of LDA FBall_OffscreenBits / AND #$CC / BNE
+; EraseFB / JSR FireballEnemyCollision / JMP DrawFireball; X the fireball).
+wide_fireball:
+    LDA     #0
+    STA     WV_FB_T1
+    JSR     wide_attacks_wide
+    BCC     @game
+    JSR     wide_fb_in_view
+    BCC     @game
+    LDA     FB_OFFSCREEN                ; within the wide view: its vertical bits only
+    AND     #$C0
+    BNE     @erase
+    LDA     WV_FB_T1                    ; off the screen: no 8-bit test
+    BNE     @draw
+    JSR     FIREBALL_ENEMY_COLLISION
+@draw:
+    JSR     DRAW_FIREBALL
+    LDY     FB_SPR_DATA,x
+    LDA     WV_FB_T1
+    HIGH_STA 0
+    RTS
+@game:
+    LDA     FB_OFFSCREEN
+    AND     #$CC
+    BNE     @erase
+    JSR     FIREBALL_ENEMY_COLLISION
+    JMP     DRAW_FIREBALL
+@erase:
+    LDA     #0
+    STA     FIREBALL_STATE,x
+    RTS
+
+; A fireball's explosion ($B6F6, jumped to, in place of JMP DrawExplosion_Fireball): its four
+; sprites (x - 4 and x + 4) shown in the margins.
+wide_fb_explosion:
+    JSR     DRAW_FB_EXPLOSION
+    JSR     wide_attacks_wide
+    BCC     @done
+    LDX     OBJECT_OFFSET
+    JSR     wide_fb_in_view
+    BCC     @done
+    LDY     ALT_SPR_DATA,x
+    LDA     WV_FB_T0
+    SEC
+    SBC     #4
+    LDA     WV_FB_T1
+    SBC     #0
+    HIGH_STA 0
+    HIGH_STA 4
+    LDA     WV_FB_T0
+    CLC
+    ADC     #4
+    LDA     WV_FB_T1
+    ADC     #0
+    HIGH_STA 8
+    HIGH_STA 12
+@done:
+    RTS
+
+; The fireballs' 16-bit pass (each odd frame, the game's own test running on even ones): each
+; flying fireball against the enemies the game leaves out (all of them for a fireball off the
+; screen; else those of the reserve and those partly off the screen, EnemyOffscrBitsMasked), the
+; kinds the game tests (FireballEnemyCollision: not $24-$2A, not a defeated Goomba, not d5). A hit
+; runs the game's HandleEnemyFBallCol with the enemy in a slot (an entry's in a free or borrowed
+; one, given back), its floatey score held to the screen's edges.
+wide_fireballs:
+    JSR     wide_attacks_wide
+    BCS     @on
+    RTS
+@on:
+    LDA     FRAME_COUNTER
+    LSR
+    BCS     @odd
+    RTS
+@odd:
+    LDX     #1
+@fireball:
+    STX     WV_FB_I
+    LDA     FIREBALL_STATE,x
+    CMP     #1
+    BNE     @next_fireball
+    JSR     wide_fb_in_view
+    BCC     @next_fireball
+    JSR     wide_fb_box
+    JSR     wide_fb_enemies
+@next_fireball:
+    LDX     WV_FB_I
+    DEX
+    BPL     @fireball
+    RTS
+
+; Fireball X's 16-bit box.
+wide_fb_box:
+    LDA     FB_BOX_CTRL,x
+    ASL
+    ASL
+    TAY
+    LDA     FB_X,x
+    CLC
+    ADC     BOX_DATA,y
+    STA     WV_FB_LL
+    LDA     FB_PAGE,x
+    ADC     #0
+    STA     WV_FB_LH
+    LDA     FB_X,x
+    CLC
+    ADC     BOX_DATA+2,y
+    STA     WV_FB_RL
+    LDA     FB_PAGE,x
+    ADC     #0
+    STA     WV_FB_RH
+    LDA     FB_Y,x
+    CLC
+    ADC     BOX_DATA+1,y
+    STA     WV_FB_T
+    LDA     FB_Y,x
+    CLC
+    ADC     BOX_DATA+3,y
+    STA     WV_FB_B
+    RTS
+
+; C set when kind A (state in WV_T3) is one a fireball hits.
+wide_fb_kind:
+    CMP     #$24
+    BCC     @goomba
+    CMP     #$2B
+    BCC     @no
+@goomba:
+    CMP     #GOOMBA
+    BNE     @yes
+    LDA     WV_T3
+    CMP     #$02
+    BCS     @no
+@yes:
+    SEC
+    RTS
+@no:
+    CLC
+    RTS
+
+; The enemies against the fireball's box: the game's slots, then the reserve's entries.
+wide_fb_enemies:
+    LDX     #ENEMY_SLOTS - 1
+@slot:
+    LDA     ENEMY_FLAG,x
+    BEQ     @next_slot
+    LDA     ENEMY_Y_HIGH,x
+    CMP     #1
+    BNE     @next_slot
+    LDA     ENEMY_STATE,x
+    STA     WV_T3
+    AND     #$20
+    BNE     @next_slot
+    LDA     WV_FB_T1                    ; the fireball on the screen: the game tests those it sees
+    BNE     @test_slot
+    LDA     ENEMY_MASKED_OFF,x
+    BEQ     @next_slot
+@test_slot:
+    LDA     ENEMY_ID,x
+    JSR     wide_fb_kind
+    BCC     @next_slot
+    LDA     ENEMY_BOX_CTRL,x
+    STA     WV_T4
+    LDA     ENEMY_X,x
+    STA     WV_T0
+    LDA     ENEMY_PAGE,x
+    STA     WV_T1
+    LDA     ENEMY_Y,x
+    STA     WV_T2
+    JSR     wide_fb_meets
+    BCC     @next_slot
+    STX     WV_FB_SRC
+    JMP     wide_fb_hit
+@next_slot:
+    DEX
+    BPL     @slot
+    LDX     #RES_COUNT - 1
+@entry:
+    LDA     RES_FLAG,x
+    BEQ     @next_entry
+    LDA     RES + RES_COUNT * 8,x       ; Enemy_Y_HighPos
+    CMP     #1
+    BNE     @next_entry
+    LDA     RES + RES_COUNT * 2,x       ; Enemy_State
+    STA     WV_T3
+    AND     #$20
+    BNE     @next_entry
+    LDA     RES + RES_COUNT * 1,x       ; Enemy_ID
+    JSR     wide_fb_kind
+    BCC     @next_entry
+    LDA     RES + RES_COUNT * 15,x      ; Enemy_BoundBoxCtrl
+    STA     WV_T4
+    LDA     RES + RES_COUNT * 6,x
+    STA     WV_T0
+    LDA     RES + RES_COUNT * 5,x
+    STA     WV_T1
+    LDA     RES + RES_COUNT * 9,x
+    STA     WV_T2
+    JSR     wide_fb_meets
+    BCC     @next_entry
+    TXA
+    CLC
+    ADC     #ENEMY_SLOTS
+    STA     WV_FB_SRC
+    JMP     wide_fb_hit
+@next_entry:
+    DEX
+    BPL     @entry
+    RTS
+
+; C set when the enemy at WV_T1:WV_T0, y WV_T2, box control WV_T4 meets the fireball's box; X kept.
+wide_fb_meets:
+    LDA     WV_T4
+    ASL
+    ASL
+    TAY
+    ; enemy left <= fireball right
+    LDA     WV_T0
+    CLC
+    ADC     BOX_DATA,y
+    STA     WV_FB_W0
+    LDA     WV_T1
+    ADC     #0
+    STA     WV_FB_W1
+    LDA     WV_FB_RL
+    CMP     WV_FB_W0
+    LDA     WV_FB_RH
+    SBC     WV_FB_W1
+    BCC     @no
+    ; fireball left <= enemy right
+    LDA     WV_T0
+    CLC
+    ADC     BOX_DATA+2,y
+    STA     WV_FB_W0
+    LDA     WV_T1
+    ADC     #0
+    STA     WV_FB_W1
+    LDA     WV_FB_W0
+    CMP     WV_FB_LL
+    LDA     WV_FB_W1
+    SBC     WV_FB_LH
+    BCC     @no
+    ; enemy top <= fireball bottom, fireball top <= enemy bottom
+    LDA     WV_T2
+    CLC
+    ADC     BOX_DATA+1,y
+    CMP     WV_FB_B
+    BEQ     @top_ok
+    BCS     @no
+@top_ok:
+    LDA     WV_T2
+    CLC
+    ADC     BOX_DATA+3,y
+    CMP     WV_FB_T
+    BCC     @no
+    SEC
+    RTS
+@no:
+    CLC
+    RTS
+
+; The fireball WV_FB_I hits the enemy WV_FB_SRC: as FireballEnemyCollision does (the fireball's
+; d7 set, HandleEnemyFBallCol with $01 the enemy's slot), an entry run in a slot and given back.
+wide_fb_hit:
+    LDA     WV_FB_SRC
+    JSR     wide_pair_slot_b
+    LDX     WV_FB_I
+    LDA     #$80
+    STA     FIREBALL_STATE,x
+    STX     OBJECT_OFFSET
+    LDX     WV_SLOT_B
+    STX     $01
+    JSR     HANDLE_FB_HIT
+    ; The floatey score at the enemy's place held to the screen's edges.
+    LDX     WV_SLOT_B
+    SEC
+    LDA     ENEMY_X,x
+    SBC     SCREEN_X
+    TAY
+    LDA     ENEMY_PAGE,x
+    SBC     SCREEN_PAGE
+    BEQ     @back
+    BMI     @left
+    LDY     #240
+    BNE     @held
+@left:
+    LDY     #0
+@held:
+    TYA
+    STA     FLOATEY_X,x
+@back:
+    LDA     WV_FB_SRC
+    LDX     WV_SLOT_B
+    LDY     WV_HOW_B
+    JMP     wide_pair_back_b
+
 ; The reserve's frame ($AEFE, start of GameEngine, in place of JSR ProcFireball_Bubble).
 wide_reserve:
     LDA     WV_ON
@@ -1105,6 +1483,7 @@ wide_reserve:
     LDA     #0
     STA     WV_RUNNING
     JSR     wide_bump
+    JSR     wide_fireballs
     JSR     wide_previews
     JMP     PROC_FIREBALL_BUBBLE
 
@@ -2970,6 +3349,9 @@ def hooks(sym):
     put(0xC5D8, '95 cf ad 1d 07 18 69 20 95 87 ad 1b 07 69 00 95 6e', jsr(sym['wide_right_extent']))
     # Bowser made facing left with the margins on (the game's $DF faces right for a few frames).
     put(0xC55C, 'a9 df 8d 90 07 95 46', jsr(sym['wide_bowser_init']))
+    # Mario's fireballs in the margins (unless his attacks are limited to 4:3).
+    put(0xB6E1, 'ad d2 03 29 cc d0 06 20 d9 d6 4c de ec', jmp(sym['wide_fireball']))
+    put(0xB6F6, '4c 09 ed', jmp(sym['wide_fb_explosion']))
     # Bowser's flame's three sprites in the margins.
     put(0xD26B, 'ad d1 03', jsr(sym['wide_flame_bits']))
     # The water generator's Cheep Cheeps: 3 at most with those the reserve holds.
@@ -3060,7 +3442,7 @@ EUROPE_ORIGINAL = {0xD6D2: '20 9e c9', 0xE60A: '20 fd f1',
                            'd0 15'}
 
 # The groups past the core: (World address).
-ENEMIES = {0xD6D2, 0xAEFE, 0xC208, 0xE41B, 0xC71B, 0xD26B, 0xC55C}
+ENEMIES = {0xD6D2, 0xAEFE, 0xC208, 0xE41B, 0xC71B, 0xD26B, 0xC55C, 0xB6E1, 0xB6F6}
 EDGE_SPAWNS = {0xC5D8, 0xC6A1}
 LEVEL_SELECT = {0x826C, 0x829C}
 SMOOTH = {0xB14C}

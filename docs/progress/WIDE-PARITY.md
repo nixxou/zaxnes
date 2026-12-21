@@ -58,7 +58,9 @@ Next (owner's order):
       widescreen MMC5; the zone now holds 8 KiB of code, the extension at `$5000`-`$5FFF`
       (`zone_data: false`; NROM, CNROM and MMC3 leave it alone). Europe keeps its pack and flag
       until the end-of-game adaptation.
-- [x] Shells (`23dd626f`, pack `d781931`). [ ] Fireballs. Attacks and collisions in the margins: option "Mario's attacks limited to 4:3" (Kirby's,
+- [x] Shells (`23dd626f`, pack `d781931`). [x] Fireballs (kept and drawn within the wide view, a
+      16-bit pass against the enemies the game leaves out, `HandleEnemyFBallCol`; probe: a Goomba
+      in the right margin hit at x 332, +100; with the 4:3 option, erased at 248 as the original). Attacks and collisions in the margins: option "Mario's attacks limited to 4:3" (Kirby's,
       off by default); off, fireballs go on into the margins and hit the reserve's enemies, a
       kicked shell hits them, the margins' enemies bump into each other (our own 16-bit tests,
       the game's reactions).
