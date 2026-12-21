@@ -100,7 +100,7 @@ previews in grey, the flags byte of `$5101 + 4n`, kept with the high bytes at `$
 With `margin_enemies` off the enemies show where they show on the original screen and there are
 no previews. The doors and the item are drawn within the margins too; the game keeps them to its
 own test (it removes a door its test does not show when it builds a room on that door's
-nametable). Samus' shots and bombs (objects `$D0` up) have their `onScreen` byte from the test of
+nametable). Samus' shots and bombs (objects `$D0`, `$E0`, `$F0`: the weapon projectile slots, bombs included, in the m1disasm's `constants_ram.asm`, `disasm/`) have their `onScreen` byte from the test of
 the margins: the game removes a shot whose byte is clear, so they fly on within the margins and
 hit the enemies there (where the margin shows the room the other nametable holds; elsewhere
 nowhere, as an enemy), unless `samus_attacks_4_3`. Samus and the other objects keep the original
@@ -163,7 +163,7 @@ game has not built are previews). Zaxnes writes their bits at `$500A` every fram
 | 0 | `level_select` | Level select (hold a direction at START: ...) / Sélecteur de niveau (...) | off | a testing aid: a new game starts in the area a direction held at START picks: up Norfair, right Kraid, left Tourian, down Ridley (none: Brinstar) |
 | 1 | `invincible` | Invincible | off | a testing aid: Samus takes no damage (her knockback stays) |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock instead of 64 |
-| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | an aid: at the main loop's wait, in play while the screen scrolls across, the camera reported at `$57F0`-`$57F3` (status `$03` last): the screen's left room on the map (`$50`, less one scrolling right past 0) and the scroll `$FD`; when the screen moved as far as Samus, its fraction is hers (`$0311`) |
+| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | an aid: at the main loop's wait, in play while the screen scrolls across, the camera reported at `$57F0`-`$57F3` (status `$03` last): the screen's left room on the map (`$50`, less one scrolling right past 0) and the scroll `$FD`; when the screen moved as far as Samus, its fraction is hers (`$0311`, `SamusSubPixelX` in the disassembly) |
 | 4 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the enemies shown, living and previewed within the margins; off, the original screen's, no previews |
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | **on** | a room's enemy asleep in a margin until it reaches the original screen (the hack's behaviour from the start); off, awake within the margins |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | off | the asleep enemies and the previews drawn in grey |
