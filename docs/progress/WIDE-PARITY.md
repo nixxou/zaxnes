@@ -162,3 +162,24 @@ Proposed steps (each explained and validated before coding, as SMB1):
    (camera report), attacks limited to 4:3 (thrown vegetables, shells, bombs: the game's 16-bit
    collisions reach the margins by themselves, the option keeps them to 4:3).
 5. Rev 1, then Europe, by signature.
+
+### SMB2 (USA) — done (2026-12-21, owner: "Fait tout")
+
+All five steps of the proposal, the PRG0 first, then the Rev 1 (`-D REV1`, places found by the
+bytes around them). Hack doc: `docs/hacks/smb2/WIDESCREEN-HACK.md`.
+- [x] Margin decoder (`wide_decode/smb2.rs`): the tile map matches the nametables 896/896 on 1-1;
+      vertical areas wrap in the margins.
+- [x] Sprites in the margins (SetSpriteTiles' x high bytes from the object's 16-bit x, the column
+      clipping widened, the objects that place their own sprites).
+- [x] Enemies at the wide view's edges (spawn column, area start, despawn bounds), the game's own
+      column read too (a slot lent when the five are taken); option `margin_enemies`.
+- [x] Reserve (option `margin_reserve`, bit 9 at `$501D` bit 1, on, owner's request): 8 more
+      enemies, run one at a time in a free slot 5-8 inside the game's own loop body.
+- [x] `margin_freeze` (asleep until the game's column, drawn not run), `margin_freeze_tint` (grey,
+      `$5101 + 4n`), `margin_edge_spawns` (Albatoss and Beezo swarms), `smb2_attacks_4_3`.
+- [x] Aids: `invincible`, `smooth_scroll` (camera report, steady 2.25 px steps running), plus
+      `no_slowdown`.
+- [x] Portable states (survey): both builds.
+Open: the bosses' own drawing routines in the margins (their rooms are one screen: not seen
+yet), Phanto, Wart's vegetable thrower, the title cards' margins (the backdrop colour), a run of
+the whole game in the app (owner), golden-core and perf.

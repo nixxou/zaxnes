@@ -2587,6 +2587,15 @@ const SMB2_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
+    // An aid, a component of the pack: the camera of each picture reported (the screen's left
+    // edge, the player's fraction when the screen moved with him), Kirby's key and bit.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
     // The enemies spawned and despawned as far as the wide view's edges, where they play (the
     // game's collisions are 16-bit); off, the game's own bounds (Kirby's key and bit).
     HackOption {
