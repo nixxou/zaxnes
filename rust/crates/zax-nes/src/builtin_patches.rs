@@ -2609,6 +2609,16 @@ const SMB2_OPTIONS: &[HackOption] = &[
         bit: 8,
         default: true,
     },
+    // Extra slots for the margins' enemies: past the game's five spawning slots, kept in the
+    // pack's reserve and run one at a time in a free slot of the game's other four; read at
+    // `$501D`. Off, an enemy the wide column finds no slot for is made where the game makes it.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra slots for the margins' enemies",
+        label_fr: "Cases en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
 ];
 
 /// The options several packs share, whose default the application's options window and the
