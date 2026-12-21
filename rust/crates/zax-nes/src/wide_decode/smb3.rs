@@ -28,8 +28,8 @@
 //! past its frame. A vertical level is not decoded.
 //!
 //! The decoder checks itself against the PPU: a row whose centre does not show what the tile map
-//! gives (the title, a transition) is left to the nametables. Column 0, which the game hides
-//! because it holds the column drawn next, and the last 3 columns of the centre, whose colours
+//! gives (the title, a transition) is left to the nametables. Columns 0 and 1, which hold the
+//! 16-pixel column the game draws next (it hides the first 8 pixels only), and the last 3 columns of the centre, whose colours
 //! the attributes written for that column change, are redrawn from the tile map too.
 
 use super::{resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
@@ -101,6 +101,12 @@ const MIDDLE_LINE: i32 = 96;
 
 /// The centre's rightmost columns redrawn from the tile map.
 const RIGHT_COLUMNS: i32 = 3;
+
+/// The centre's leftmost columns redrawn from the tile map: the game draws a 16-pixel block
+/// column ahead of the right edge, two nametable columns, the same as the screen's first two
+/// with horizontal mirroring. The second shows past the 8 pixels the game hides (a stripe of the
+/// incoming column at the 4:3 left edge, owner's movie on 1-1, 2026-12-21).
+const LEFT_COLUMNS: i32 = 2;
 
 /// Screen columns whose tiles are checked against the nametables.
 const CHECKED: [i32; 4] = [3, 11, 19, 27];
@@ -268,6 +274,10 @@ impl MarginDecoder for SuperMarioBros3 {
         // The game hides its left 8 pixels: with horizontal mirroring, the column it draws
         // ahead of the right edge is the same nametable column as the one at the left edge.
         true
+    }
+
+    fn redrawn_left_columns(&self) -> i32 {
+        LEFT_COLUMNS
     }
 
     fn redrawn_right_columns(&self) -> i32 {
