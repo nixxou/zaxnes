@@ -52,14 +52,18 @@ and no window. The pack leaves the game's NMI alone: the extension's settings ar
 of `wide_frame_end`, at the end of the frame's work. The widescreen is in three groups: "core"
 (Base: the objects' visibility and sprites, their high bytes, the special objects made only from
 the original screen), "enemies" (Enemies in the margins, needing it: created and deleted as far out
-as the margin) and "mario" (Mario in the margins, needing it: his limit on the screen, the edges of
+as the margin; the enemies the pass ahead made asleep, and grey, with those options; the Spike
+Cheeps and Parabeetles made at the wide view's edges with that one) and "mario" (Mario in the margins, needing it: his limit on the screen, the edges of
 a screen that scrolls by itself, the crush test), with checks of the game's code the hack relies
 on: Object_DetermineHorzVis's width from the object's group, the loop `wide_horz_vis` stands for
 and the widths it reads (`$D79E`, `$D7BD`, `$D792` of bank 0); the look-ahead tables and the start
 of Level_ObjectsSpawnByScroll, where `wide_spawn_ahead` goes on, and the deletion limits (`$B832`,
-`$B847` of bank 5, `$D3CC`); where `wide_player_limit` and `wide_ascroll_edge` go on (`$B1D2`,
+`$B847` of bank 5, `$D3CC`), Object_DoNormal and Object_DoHaltedAction, where `wide_normal` goes
+(`$D50E`, `$D520`); where `wide_player_limit` and `wide_ascroll_edge` go on (`$B1D2`,
 `$B1FC`, `$B208` of bank 8, `$BCCA`-`$BCF3` of bank 9). The testing aids are components of their
-own without code, on with or without the widescreen: "level_select" makes the title's dead test of
+own, on with or without the widescreen: "smooth_scroll" (the camera reported from the game's RAM,
+`GraphicsBuf_Prep_And_WaitVSync`'s `LDA #1 / STA $1C` at `$96F3` of bank 30, 15 bytes earlier in
+Japan and 7 in Europe, made `JSR wide_smooth`; its code is the window's), and, without code, "level_select" makes the title's dead test of
 the second controller's A+B (`$AC35` of bank 24) `LDA $18 / AND #$40 / BEQ / LDA #7 / STA $DE` (B:
 the debug menu), "invincible" the hurt test's `ORA $7CFF` (`$D9E4` of bank 0) `ORA #1`. Over the
 1077 ROMs of the game tried, 910 take a whole pack (the European translations and the Dutch one
@@ -152,6 +156,10 @@ Each is checked against the bytes it replaces; NOP (`$EA`) fill to the original 
 | 5 | `$B838` | `LDA $FD / CLC / ADC $B832,Y / AND #$F0 / STA $05 / LDA $12 / ADC $B834,Y` | `JSR wide_spawn_ahead / JMP $B847` |
 | 0 | `$D40F` | `LDA $FD / CLC / ADC $D3CC,Y` | `JSR wide_delete_low` |
 | 0 | `$D41E` | `ADC $D3D2,Y` | `JSR wide_delete_high` |
+| 0 | `$D507` | `LDA $CE / BEQ / JMP $D520` (ObjState_Normal) | `JMP wide_normal` |
+| 5 | `$BD7F` | `LDA $12 / ADC #0 / STA $76,X` (LevelEvent_SpikeCheep) | `JSR wide_edge_x` |
+| 5 | `$BDDB` | `LDA $12 / ADC #0 / STA $76,X` (LevelEvent_Parabeetles) | `JSR wide_edge_x` |
+| 30 | `$96F3` | `LDA #1 / STA $1C` (the pack's component "smooth_scroll" only) | `JSR wide_smooth` |
 | 8 | `$B1CE` | `LDA $AB / LDY $BD` | `JMP wide_player_limit` |
 | 9 | `$BCC0` | `LDA $AB / CMP #16 / BCC / CMP #224 / BCC` | `JMP wide_ascroll_edge` |
 | 8 | `$A45A` | `LDA $AB / CMP #$F8` | `JSR wide_crushed` |
@@ -165,13 +173,19 @@ Banks 0, 3, 4 and 5 are those the game maps (at `$C000` or `$A000`) while the ro
 ## 5. Options
 
 The options the player can turn on or off (the game's hacks screen, with the advanced mode on);
-Zaxnes writes their bits at `$500A` every frame, the hack reads them there.
+Zaxnes writes their bits at `$500A` (bits 0-7) and `$501D` (bits 8-15) every frame, the hack
+reads them there; an aid of the pack (a component) is applied or not instead.
 
 | Bit | Key | Label | Default | Effect |
 |---|---|---|---|---|
 | 0 | `level_select` | Level select (B on the 1P/2P menu) / Sélecteur de niveau (B sur le menu 1P/2P) | off | a testing aid: B on the title screen's menu opens the game's own debug menu (title state 7, no way in left in the game): Up and Down choose the world (a cursor at the left, world 1 at the top), Start goes to its map in the game's debug mode (no time limit, Select changes the suit, the inventory full of P-Wings) |
 | 1 | `invincible` | Invincible | off | a testing aid: the game's unused debug invincibility (`$7CFF`, which its damage routine tests) set every frame; falling and the timer still kill |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock: the game never runs late |
+| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | an aid, a component of the pack: once the frame's work is done, the camera of the picture coming (`$FD`, `$12`) reported at `$57F0`-`$57F3` (status `$03` last) in a level that scrolls across; when the screen moved as far as Mario, its fraction is his (`$074D`) |
+| 4 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the enemies created and deleted as far out as the margin; off, the game's own limits (and the options below do nothing) |
+| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | off | an enemy the pass ahead made (in slots 0-4) only does what the game has it do while the gameplay is halted (Player_HaltGame set around its halted action: most draw themselves and stand still) until it comes into the game's own window (-32 to 272 of the screen) or within 64 pixels of Mario; then it wakes for good |
+| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | off | the asleep enemies' sprites drawn in grey (`$5101 + 4n` bit 0) |
+| 8 | `margin_edge_spawns` | Edge spawns at the widescreen edge / Apparitions au bord de l'écran élargi | on | the Spike Cheeps and Parabeetles the level events make at the screen's left or right edge made at the wide view's (the margin rounded up to 16 pixels further out) |
 
 The options live in Zaxnes (`rust/crates/zax-nes/src/builtin_patches.rs`, `CATALOGUE`); all 0 is
 the hack with the game's slowdowns.
@@ -189,7 +203,7 @@ python -I tools/make_doc.py WIDESCREEN-HACK.md
 128 bytes) and the WINDOW segment (`$5800`, 2 KiB), checks that both places are still `$FF`, writes
 the code and the hooks, `build/smb3wide.nes` and the BPS patch (`tools/make_bps.py`, SourceRead /
 TargetRead only). `WIDE_SKIP=<hex addresses>` leaves hooks out; `WIDE_DEFINES=LAG_TRACE` builds the
-lag counters (`$57F0` lag frames, `$57F2` NMIs, 16-bit), for measuring only.
+lag counters (`$57E0` lag frames, `$57E2` NMIs, 16-bit), for measuring only.
 
 ## 7. Limits
 
@@ -203,6 +217,9 @@ lag counters (`$57F0` lag frames, `$57F2` NMIs, 16-bit), for measuring only.
 * Sprites an object writes itself outside its block and outside the game's two sprite writers get
   no high byte from it: they show 256 pixels away while it is in a margin (none met besides the
   troopas' head and wing, which are handled).
+* An asleep enemy whose halted action does nothing (a few kinds the game leaves undrawn while it
+  halts) is not seen until it wakes; one whose normal routine does not test Player_HaltGame runs
+  as awake.
 * The vertical levels (four pipe mazes) get no margins from the decoder.
 * Mario goes into the right margin only; the left edge still pushes him where the screen scrolls by
   itself (the game's crush test needs it). Objects that look at Mario's 8-bit sprite x (a few turn
@@ -257,8 +274,12 @@ WIDE_OVERCLOCK  = EXT + $006    ; extra scanlines of CPU time per frame
 WIDE_LAYOUT     = EXT + $007    ; bit 1: sprites free of the extents
 WIDE_WINDOW     = EXT + $008    ; bit 7 on, bits 0-6 the 16 KiB bank shown at $5800
 WIDE_PAGE       = EXT + $009    ; its first 256-byte page
-WIDE_OPTIONS    = EXT + $00A    ; R: the options the player turned on
-WIDE_SPRHI      = EXT + $100    ; + 4 n: high byte of the x of sprite n, for the next OAM DMA
+WIDE_OPTIONS    = EXT + $00A    ; R: the options the player turned on (bits 0-7)
+WIDE_OPTIONS_HI = EXT + $01D    ; R: and bits 8-15
+WIDE_SPRHI      = EXT + $100    ; + 4 n: high byte of the x of sprite n, for the next OAM DMA;
+                                ; + 4 n + 1: its flags (bit 0: drawn in the asleep tint, grey)
+REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling (+1 x, +2 x high, +3
+                                ; its fraction, status $03 last)
 
 HACK_BANK       = 12            ; the 16 KiB bank of the window's code
 HACK_PAGE       = $36           ; and its first page
@@ -283,16 +304,31 @@ WV_RIGHT_LO     = EXT + $20D    ; how far right of the screen's left edge Mario 
 WV_RIGHT_HI     = EXT + $20E
 WV_END_LO       = EXT + $218    ; the same, as the game allows it at the end of the level
 WV_END_HI       = EXT + $219
+WV_ME16_LO      = EXT + $21A    ; the margin the enemies are created and deleted in (WV_M16, or 0
+WV_ME16_HI      = EXT + $21B    ; with the option "Enemies in the margins" off)
+WV_CAM_PREV     = EXT + $21C    ; the smooth scrolling: the camera's x last frame
+WV_PX_PREV      = EXT + $21D    ; and Mario's
+WV_FREEZE       = EXT + $21E    ; non-zero: the margins on and the enemies created ahead asleep
+WV_TINT_ON      = EXT + $21F    ; non-zero: the asleep enemies drawn in grey
+WV_ASLEEP       = EXT + $220    ; + slot (0-4): its enemy is asleep (created by the pass ahead)
+WV_STATE_SAVE   = EXT + $228    ; + slot (0-4): its state before the pass ahead
+WV_EDGE         = EXT + $22D    ; non-zero: the margins on and the edge spawns at the wide edges
 WV_OWNER        = EXT + $240    ; + sprite (66 bytes): 1 + the slot of the object that drew it
 .ifdef LAG_TRACE
-WV_LAG          = EXT + $7F0    ; 2 bytes: NMIs that found the game still busy (a trace build)
-WV_NMI          = EXT + $7F2    ; 2 bytes: NMIs
+WV_LAG          = EXT + $7E0    ; 2 bytes: NMIs that found the game still busy (a trace build)
+WV_NMI          = EXT + $7E2    ; 2 bytes: NMIs
 .endif
 
 ; The patch's options ($500A).
 OPT_LEVEL_SELECT = $01          ; a testing aid: B on the 1P/2P menu opens the game's debug menu
 OPT_INVINCIBLE  = $02           ; a testing aid: Mario is never hurt (pits still kill)
 OPT_NO_SLOWDOWN = $04           ; nearly a frame more of CPU time: the game never runs late
+OPT_MARGINS     = $10           ; the enemies in the margins: created and deleted as far out as the
+                                ; margin (off: the game's own limits)
+OPT_FREEZE      = $20           ; the enemies created ahead asleep until the game's own window
+OPT_TINT        = $40           ; the asleep enemies drawn in grey
+OPT_HI_EDGE     = $01           ; (bits 8-15) the enemies the game makes at the screen's edges
+                                ; made at the wide view's
 NO_SLOWDOWN_LINES = 255
 
 ; The game.
@@ -317,6 +353,10 @@ SPR_RAM_OFFSETS = $C401         ; bank 0: the sprite blocks the objects take in 
 OBJECT_SLOTS    = 8
 SPRITE_COUNT    = 64
 SLOT_INDEX_BACKUP = $CD         ; the object being run
+PLAYER_HALT_GAME = $CE          ; non-zero: the gameplay halted (the objects only drawn)
+OBJECT_DO_NORMAL = $D50E        ; bank 0: the object's normal routine
+OBJECT_DO_HALTED = $D520        ; bank 0: its action while the gameplay is halted
+LEVEL_SLOTS     = 5             ; the slots of the level's objects (0-4)
 TEMP_VAR5       = $04
 OBJECT_SPRITES  = 6
 OBJECT_WIDTHS   = $D792         ; bank 0 (at $C000 while objects run): column x offsets
@@ -431,6 +471,37 @@ wide_settings:
     LDA     #$00
     ROL     A
     STA     WV_M16_HI
+    LDA     WIDE_OPTIONS                ; the enemies in the margins (option bit 4)
+    AND     #OPT_MARGINS
+    BEQ     @no_enemies
+    LDA     WV_M16_LO
+    STA     WV_ME16_LO
+    LDA     WV_M16_HI
+    STA     WV_ME16_HI
+    JMP     @enemies
+@no_enemies:
+    STA     WV_ME16_LO
+    STA     WV_ME16_HI
+@enemies:
+    LDA     #$00                        ; the options that need the enemies in the margins
+    STA     WV_FREEZE
+    STA     WV_TINT_ON
+    STA     WV_EDGE
+    LDA     WV_ME16_LO
+    ORA     WV_ME16_HI
+    BEQ     @needs_margins
+    LDA     WIDE_OPTIONS
+    AND     #OPT_FREEZE
+    STA     WV_FREEZE
+    BEQ     @no_tint
+    LDA     WIDE_OPTIONS
+    AND     #OPT_TINT
+    STA     WV_TINT_ON
+@no_tint:
+    LDA     WIDE_OPTIONS_HI
+    AND     #OPT_HI_EDGE
+    STA     WV_EDGE
+@needs_margins:
     LDA     #$00                        ; no nametable columns: the decoder draws the background
     STA     WIDE_LEFT
     STA     WIDE_RIGHT
@@ -524,6 +595,14 @@ wide_frame_end:
     BPL     @forget
     JMP     @done
 @level:
+    LDX     #LEVEL_SLOTS - 1            ; an empty slot's enemy no longer asleep
+@empty:
+    LDA     OBJECTS_STATE,x
+    BNE     @kept
+    STA     WV_ASLEEP,x
+@kept:
+    DEX
+    BPL     @empty
     LDX     #OBJECT_SLOTS - 1
 @object:
     JSR     wide_estimate
@@ -544,6 +623,7 @@ wide_frame_end:
     STA     WV_COUNT
 @sprite:
     JSR     wide_sprite_high
+    JSR     wide_tint
     INY
     INY
     INY
@@ -597,6 +677,7 @@ wide_frame_end:
     JSR     wide_estimate
     BCC     @owned_next
     JSR     wide_sprite_high
+    JSR     wide_tint
 @owned_next:
     DEY
     DEY
@@ -610,6 +691,20 @@ wide_frame_end:
     LDA     GRAPHICS_QUEUE
     ASL     A
     TAY
+    RTS
+
+; The grey of the asleep enemies (option margin_freeze_tint): the sprite at Sprite_RAM + Y,
+; object X's, drawn in the asleep tint when that enemy is asleep.
+wide_tint:
+    CPX     #LEVEL_SLOTS
+    BCS     @done
+    LDA     WV_ASLEEP,x
+    BEQ     @done
+    LDA     WV_TINT_ON
+    BEQ     @done
+    LDA     #$01
+    STA     WIDE_SPRHI + 1,y
+@done:
     RTS
 
 ; Object X's x on the screen + 8, 16-bit, into WV_EST; C clear when it is not in a normal state.
@@ -700,12 +795,29 @@ wide_own_two:
 ; ahead alone, which starts that much further where an area starts, would never meet the objects
 ; in between (an end-of-level card right after a pipe). One already created is not created again.
 wide_spawn_twice:
-    LDA     WV_M16_LO                   ; no margin: the game's pass alone
-    ORA     WV_M16_HI
+    LDA     WV_ME16_LO                   ; no margin: the game's pass alone
+    ORA     WV_ME16_HI
     BEQ     @own
+    LDX     #LEVEL_SLOTS - 1            ; the states before the pass ahead
+@save:
+    LDA     OBJECTS_STATE,x
+    STA     WV_STATE_SAVE,x
+    DEX
+    BPL     @save
     LDA     #$01
     STA     WV_AHEAD
     JSR     LEVEL_OBJECTS_SPAWN_BY_SCROLL
+    LDX     #LEVEL_SLOTS - 1            ; an enemy it made: asleep (option margin_freeze)
+@mark:
+    LDA     WV_STATE_SAVE,x
+    BNE     @marked
+    LDA     OBJECTS_STATE,x
+    BEQ     @marked
+    LDA     WV_FREEZE
+    STA     WV_ASLEEP,x
+@marked:
+    DEX
+    BPL     @mark
 @own:
     LDA     #$00
     STA     WV_AHEAD
@@ -736,18 +848,18 @@ wide_spawn_ahead:
     BNE     @left
     LDA     WV_T0
     CLC
-    ADC     WV_M16_LO
+    ADC     WV_ME16_LO
     STA     WV_T0
     LDA     WV_T1
-    ADC     WV_M16_HI
+    ADC     WV_ME16_HI
     JMP     @column
 @left:
     LDA     WV_T0
     SEC
-    SBC     WV_M16_LO
+    SBC     WV_ME16_LO
     STA     WV_T0
     LDA     WV_T1
-    SBC     WV_M16_HI
+    SBC     WV_ME16_HI
 @column:
     STA     WV_T1
 @column_low:
@@ -775,18 +887,18 @@ wide_delete_low:
     BCS     @left
     LDA     WV_T0
     CLC
-    ADC     WV_M16_LO
+    ADC     WV_ME16_LO
     STA     WV_T0
     LDA     WV_DEL_HI
-    ADC     WV_M16_HI
+    ADC     WV_ME16_HI
     JMP     @limit
 @left:
     LDA     WV_T0
     SEC
-    SBC     WV_M16_LO
+    SBC     WV_ME16_LO
     STA     WV_T0
     LDA     WV_DEL_HI
-    SBC     WV_M16_HI
+    SBC     WV_ME16_HI
 @limit:
     STA     WV_DEL_HI
     LDA     WV_T0
@@ -1110,6 +1222,148 @@ wide_crushed:
     CLC
     RTS
 
+; ---------------------------------------------------------------------------- ;
+; The enemies of the margins asleep (option margin_freeze; ObjState_Normal, $D507, in place of
+; LDA Player_HaltGame / BEQ Object_DoNormal / JMP Object_DoHaltedAction). An enemy the pass
+; ahead made (wide_spawn_twice) does only what the game has it do while the gameplay is halted
+; (most draw themselves and stand still) until it comes into the game's own window, where the
+; game would have made it (-32 to 272 of the screen), or near Mario (64 pixels). Then it wakes
+; and goes on as the game's.
+wide_normal:
+    LDA     PLAYER_HALT_GAME
+    BNE     @halted
+    CPX     #LEVEL_SLOTS
+    BCS     @normal
+    LDA     WV_ASLEEP,x
+    BEQ     @normal
+    LDA     WV_FREEZE
+    BEQ     @wake
+    LDA     OBJECTS_X,x                 ; within the game's window: awake
+    SEC
+    SBC     HORZ_SCROLL
+    STA     WV_T0
+    LDA     OBJECTS_XHI,x
+    SBC     HORZ_SCROLL_HI
+    BEQ     @wake
+    CMP     #$01
+    BEQ     @right
+    CMP     #$FF
+    BNE     @near
+    LDA     WV_T0
+    CMP     #$E0
+    BCS     @wake
+    BCC     @near
+@right:
+    LDA     WV_T0
+    CMP     #$10
+    BCC     @wake
+@near:
+    LDA     OBJECTS_X,x                 ; near Mario: awake
+    SEC
+    SBC     PLAYER_X
+    STA     WV_T0
+    LDA     OBJECTS_XHI,x
+    SBC     PLAYER_XHI
+    BEQ     @near_right
+    CMP     #$FF
+    BNE     @asleep
+    LDA     WV_T0
+    CMP     #$C0
+    BCS     @wake
+    BCC     @asleep
+@near_right:
+    LDA     WV_T0
+    CMP     #$40
+    BCC     @wake
+@asleep:
+    LDA     #$01
+    STA     PLAYER_HALT_GAME
+    JSR     OBJECT_DO_HALTED
+    LDA     #$00
+    STA     PLAYER_HALT_GAME
+    RTS
+@wake:
+    LDA     #$00
+    STA     WV_ASLEEP,x
+@normal:
+    JMP     OBJECT_DO_NORMAL
+@halted:
+    JMP     OBJECT_DO_HALTED
+
+; ---------------------------------------------------------------------------- ;
+; The enemies the game makes at the screen's edges (option margin_edge_spawns): the Spike Cheeps
+; (LevelEvent_SpikeCheep, $BD7F of bank 5) and the Parabeetles ($BDDB), in place of LDA
+; Horz_Scroll_Hi / ADC #0 / STA Objects_XHi,X (the carry of the ADD of the edge's x before; Y 0
+; the left edge, 1 the right one, kept): made that much further out, at the wide view's edge.
+wide_edge_x:
+    LDA     HORZ_SCROLL_HI
+    ADC     #$00
+    STA     OBJECTS_XHI,x
+    LDA     WV_EDGE
+    BEQ     @done
+    CPY     #$00
+    BNE     @right
+    LDA     OBJECTS_X,x
+    SEC
+    SBC     WV_ME16_LO
+    STA     OBJECTS_X,x
+    LDA     OBJECTS_XHI,x
+    SBC     WV_ME16_HI
+    STA     OBJECTS_XHI,x
+    RTS
+@right:
+    LDA     OBJECTS_X,x
+    CLC
+    ADC     WV_ME16_LO
+    STA     OBJECTS_X,x
+    LDA     OBJECTS_XHI,x
+    ADC     WV_ME16_HI
+    STA     OBJECTS_XHI,x
+@done:
+    RTS
+
+; ---------------------------------------------------------------------------- ;
+; Smooth scrolling (the aid smooth_scroll, option bit 3, a component of its own;
+; GraphicsBuf_Prep_And_WaitVSync, $96F3 of bank 30, in place of LDA #1 / STA VBlank_TickEn, the
+; frame's work done): the camera of the picture coming, Horz_Scroll, reported to Zaxnes (status
+; $57F0 last) in a level that scrolls across. The game scrolls by whole pixels; when the screen
+; moved as far as Mario, its fraction is his (Player_XVelFrac, his x's).
+wide_smooth:
+    LDA     LEVEL_TILESET
+    BEQ     @done
+    LDA     LEVEL_VERTICAL
+    BNE     @done
+    LDA     HORZ_SCROLL
+    STA     REPORT + 1
+    LDA     HORZ_SCROLL_HI
+    STA     REPORT + 2
+    LDA     HORZ_SCROLL                 ; the screen's move this frame
+    SEC
+    SBC     WV_CAM_PREV
+    BEQ     @still
+    STA     WV_T0
+    LDA     PLAYER_X                    ; Mario's
+    SEC
+    SBC     WV_PX_PREV
+    CMP     WV_T0
+    BNE     @still
+    LDA     PLAYER_XVEL_FRAC
+    JMP     @fraction
+@still:
+    LDA     #$00
+@fraction:
+    STA     REPORT + 3
+    LDA     #$03
+    STA     REPORT
+    LDA     HORZ_SCROLL
+    STA     WV_CAM_PREV
+    LDA     PLAYER_X
+    STA     WV_PX_PREV
+@done:
+    LDA     #$01
+    STA     VBLANK_TICK_EN
+    RTS
+
 wide_end:
 .ifdef PACK
 .assert wide_end <= $3000, error, "widescreen code past the zone's code half"
@@ -1223,6 +1477,13 @@ def hooks(sym, pack=False):
     # ... and deleted that much further (Object_DeleteOffScreen).
     put(0, 0xD40F, 'a5 fd 18 79 cc d3', jsr(sym['wide_delete_low']))
     put(0, 0xD41E, '79 d2 d3', jsr(sym['wide_delete_high']))
+    # The enemies the pass ahead made asleep until the game's window (ObjState_Normal; option
+    # margin_freeze).
+    put(0, 0xD507, 'a5 ce f0 03 4c 20 d5', jmp(sym['wide_normal']))
+    # The Spike Cheeps and Parabeetles made at the wide view's edges (LevelEvent_SpikeCheep,
+    # LevelEvent_Parabeetles; option margin_edge_spawns).
+    put(5, 0xBD7F, 'a5 12 69 00 95 76', jsr(sym['wide_edge_x']))
+    put(5, 0xBDDB, 'a5 12 69 00 95 76', jsr(sym['wide_edge_x']))
     # The special objects an object creates: only from the original screen.
     put(0, 0xC454, '20 54 dd', jsr(sym['wide_original_offscreen']))
     put(3, 0xB0C1, '20 54 dd', jsr(sym['wide_original_offscreen']))
@@ -1298,17 +1559,18 @@ def assemble(pack=False, extra=()):
 BUILDS = {
     SOURCE_CRC: ('Super Mario Bros. 3 (USA) (Rev 1)', 'ntsc', (), (), {}),
     JAPAN_REV1: ('Super Mario Bros. 3 (Japan) (Rev 1)', 'ntsc', ('JAPAN',),
-                 ((30, 0x96E5, 0x96E9, -15), (8, 0xB1CE, 0xB214, -23)),
+                 ((30, 0x96E5, 0x96F7, -15), (8, 0xB1CE, 0xB214, -23)),
                  {(0, 0xC454): '20 15 dd', (3, 0xB0C1): '20 15 dd'}),
     JAPAN: ('Super Mario Bros. 3 (Japan)', 'ntsc', ('JAPAN',),
-            ((30, 0x96E5, 0x96E9, -15), (8, 0xB1CE, 0xB214, -23), (24, 0xAC35, 0xAC42, -39)),
+            ((30, 0x96E5, 0x96F7, -15), (8, 0xB1CE, 0xB214, -23), (24, 0xAC35, 0xAC42, -39)),
             {(0, 0xC454): '20 15 dd', (3, 0xB0C1): '20 15 dd'}),
     EUROPE: ('Super Mario Bros. 3 (Europe)', 'pal', ('EUROPE',),
-             ((30, 0x96E5, 0x96E9, -7), (8, 0xB1CE, 0xB214, -7)), {}),
+             ((30, 0x96E5, 0x96F7, -7), (8, 0xB1CE, 0xB214, -7)), {}),
 }
 
 # The hooks of the groups past the core: (8 KiB bank, address).
-ENEMIES = {(5, 0xB838), (5, 0xB884), (5, 0xB82E), (0, 0xD40F), (0, 0xD41E)}
+ENEMIES = {(5, 0xB838), (5, 0xB884), (5, 0xB82E), (0, 0xD40F), (0, 0xD41E), (0, 0xD507),
+           (5, 0xBD7F), (5, 0xBDDB)}
 MARIO = {(8, 0xB1CE), (9, 0xBCC0), (8, 0xA45A)}
 
 # The game's code and data the hack's code relies on, by group: (8 KiB bank, address, length),
@@ -1320,7 +1582,7 @@ MARIO = {(8, 0xB1CE), (9, 0xBCC0), (8, 0xA45A)}
 # game's limit, its velocity cut, what follows) and wide_ascroll_edge (the edges' code).
 CHECKS = {
     'core': [(0, 0xD79E, 13), (0, 0xD7BD, 0x26), (0, 0xD792, 12)],
-    'enemies': [(5, 0xB832, 6), (5, 0xB847, 4), (0, 0xD3CC, 12)],
+    'enemies': [(5, 0xB832, 6), (5, 0xB847, 4), (0, 0xD3CC, 12), (0, 0xD50E, 8), (0, 0xD520, 6)],
     'mario': [(8, 0xB1D2, 10), (8, 0xB1FC, 12), (8, 0xB208, 3), (9, 0xBCCA, 0x2A)],
 }
 
@@ -1374,9 +1636,19 @@ def pack(data, crc, out, ntsc=False):
         group = ('enemies' if (bank, address) in ENEMIES else
                  'mario' if (bank, address) in MARIO else 'core')
         groups[group].hook(*place(bank, address), original, new)
+    # The aid "Smooth scrolling" (option bit 3), a component of its own: the camera reported once
+    # the frame's work is done (GraphicsBuf_Prep_And_WaitVSync's LDA #1 / STA VBlank_TickEn).
+    smooth = pack.component('smooth_scroll').group('smooth_scroll',
+                                                   label='Smooth scrolling (from game RAM)',
+                                                   label_fr='Défilement lissé (RAM du jeu)')
+    smooth.hook(*place(30, 0x96F3), bytes.fromhex('a9 01 85 1c'),
+                jsr(sym['wide_smooth']) + bytes([NOP]))
     for key, (bank, address, original, new) in (('level_select', LEVEL_SELECT),
                                                 ('invincible', INVINCIBLE)):
         pack.component(key).group(key).hook(*place(bank, address), original, new)
+    # Portable savestates (zax-nes portable_state_tests.rs): a state made with or without the
+    # hack goes on the same in the other mode.
+    pack.states(to_off=True, to_on=True)
     result = pack.build(data, PRG_SIZE)
     open(out, 'wb').write(result)
     print(f'{out}: {len(result)} bytes ({used} of code, '

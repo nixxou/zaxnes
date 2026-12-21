@@ -2482,6 +2482,40 @@ const SMB3_OPTIONS: &[HackOption] = &[
         bit: 4,
         default: true,
     },
+    // The camera reported from the game's RAM, with Mario's fraction when the screen follows him
+    // (a component of the pack of its own).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The enemies the pass ahead made asleep (the game's halted action: drawn, not run) until
+    // they come into the game's own window or near Mario: off by default, as Kirby's.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis figés dans les marges",
+        bit: 5,
+        default: false,
+    },
+    // The asleep enemies drawn in grey (the console page's flags, `$5101 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: false,
+    },
+    // The Spike Cheeps and Parabeetles made at the wide view's edges; read at `$501D`.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Edge spawns at the widescreen edge",
+        label_fr: "Apparitions au bord de l'écran élargi",
+        bit: 8,
+        default: true,
+    },
 ];
 
 /// The options of both Mega Man 4 patches, the same hack built for each, and of the Mega Man 5 and 6
