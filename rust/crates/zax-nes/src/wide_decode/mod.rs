@@ -33,6 +33,7 @@ mod metalforce;
 mod metroid;
 mod ng3;
 mod smb1;
+mod smb2;
 mod smb3;
 mod zelda2;
 
@@ -325,6 +326,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
             Some(&adventure_island::JAPAN)
         }
         ng3::SOURCE_CRC | ng3::SOURCE_CRC_JAPAN => Some(&ng3::NinjaGaiden3),
+        smb2::SOURCE_CRC | smb2::SOURCE_CRC_REV1 => Some(&smb2::SuperMarioBros2),
         smb3::SOURCE_CRC => Some(&smb3::USA),
         smb3::SOURCE_CRC_JAPAN | smb3::SOURCE_CRC_JAPAN_REV1 => Some(&smb3::JAPAN),
         smb3::SOURCE_CRC_EUROPE => Some(&smb3::EUROPE),
