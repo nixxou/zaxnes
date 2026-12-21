@@ -2575,6 +2575,40 @@ const SMB2_OPTIONS: &[HackOption] = &[
         bit: 4,
         default: true,
     },
+    // The enemies of the right margin, created past the game's own column, asleep there (drawn,
+    // not run) until it reaches them: off by default, as Kirby's.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis figés dans les marges",
+        bit: 5,
+        default: false,
+    },
+    // The asleep enemies drawn in grey (the console page's flags, `$5101 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: false,
+    },
+    // What the player throws kept to the game's own bounds (48 pixels past the screen's edges):
+    // off by default, as Kirby's, a vegetable reaches the margins' enemies.
+    HackOption {
+        key: "smb2_attacks_4_3",
+        label: "Throws limited to 4:3",
+        label_fr: "Lancers limités au 4:3",
+        bit: 7,
+        default: false,
+    },
+    // The swarms' enemies (Albatoss, Beezo) made at the wide view's edges; read at `$501D`.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Edge spawns at the widescreen edge",
+        label_fr: "Apparitions au bord de l'écran élargi",
+        bit: 8,
+        default: true,
+    },
 ];
 
 /// The options several packs share, whose default the application's options window and the
