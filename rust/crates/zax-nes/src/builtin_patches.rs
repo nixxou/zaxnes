@@ -160,6 +160,8 @@ pub const FAXANADU_JAPAN: &str = "Faxanadu (Japan) aids";
 pub const FLAPPYZAXNES: &str = "FlappyZaxNes widescreen";
 /// Name of the Super Mario Bros. 2 (USA) widescreen patch (advanced mode).
 pub const SMB2_USA: &str = "Super Mario Bros. 2 (USA) widescreen";
+/// Name of the Super Mario Bros. 2 (USA) (Rev 1) widescreen patch (advanced mode).
+pub const SMB2_USA_REV1: &str = "Super Mario Bros. 2 (USA) (Rev 1) widescreen";
 /// Name of the Super Mario Bros. 3 (USA) (Rev 1) widescreen patch (advanced mode).
 pub const SMB3_USA: &str = "Super Mario Bros. 3 (USA) (Rev 1) widescreen";
 /// Name of the Super Mario Bros. 3 (Japan) (Rev 1) widescreen patch (advanced mode).
@@ -247,7 +249,7 @@ pub const ROCKMAN6_JAPAN: &str = "Rockman 6 (Japan) widescreen";
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 71] = [
+const CATALOGUE: [BuiltinPatch; 72] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -500,6 +502,25 @@ const CATALOGUE: [BuiltinPatch; 71] = [
         zone_data: false,
         // The frame's wait (WaitForNMILoop, LDA NMIWaitFlag / BPL).
         idle_loop: Some((0xEABD, 0xEAC0)),
+    },
+    BuiltinPatch {
+        name: SMB2_USA_REV1,
+        game: "Super Mario Bros. 2",
+        rom_name: "Super Mario Bros. 2 (USA) (Rev 1)",
+        source_crc: 0xCA59_4ACE,
+        // The PRG0 hack built for the Rev 1's code (`smb2wide`, -D REV1: some of its code a few
+        // bytes later; the same RAM).
+        bps: &[],
+        pack_file: "smb2-usa-rev1-widescreen.zxpk",
+        options: SMB2_OPTIONS,
+        after_other_way_state: None,
+        advanced: true,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: false,
+        // The frame's wait (WaitForNMILoop), 6 bytes later than the PRG0's.
+        idle_loop: Some((0xEAC3, 0xEAC6)),
     },
     BuiltinPatch {
         name: SMB1_EUROPE,
