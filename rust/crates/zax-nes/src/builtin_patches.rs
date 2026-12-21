@@ -2473,6 +2473,15 @@ const SMB3_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
+    // The enemies created and deleted as far out as the margin (Kirby's key and bit); off, the
+    // game's own limits.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 4,
+        default: true,
+    },
 ];
 
 /// The options of both Mega Man 4 patches, the same hack built for each, and of the Mega Man 5 and 6
