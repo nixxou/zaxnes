@@ -207,3 +207,24 @@ licence: read only, kept out of git in `smb3wide/disasm/`). Hack doc:
       configs; frames with the five slots busy 265/374 → 0/34 at 128/248.
 - [x] Portable states (survey): no change (Europe's 2-pixel differences were there before).
 Open: a run of the game in the app (owner), golden-core and perf.
+
+## Metroid — parity (2026-12-21, owner: "au travail pour metroid")
+
+The existing pack (USA, Europe) had enemies living, asleep and previewed in the margins, doors and
+their twins, level select and invincibility. Added, no new hook (all in the hack's routines):
+- [x] `margin_enemies` (bit 4, on): off, enemies show where the original screen shows them, no
+      previews (1-1 of Brinstar: no sprite off the screen).
+- [x] `margin_freeze` (bit 5, **on** here, the hack's behaviour so far) / `margin_freeze_tint`
+      (bit 6, off): asleep enemies and previews in grey (flags kept with the high bytes at
+      `$5401 + 4n`); 5 grey sprites at most on the first corridor.
+- [x] `smooth_scroll` aid (bit 3, in code: the core hook at the main loop's wait): camera = the
+      screen's left room × 256 + scroll, fraction from Samus' `$0311`: steady 1.5 px steps.
+- [x] Samus' shots and bombs (objects `$D0` up) live within the margins (their `onScreen` from
+      the margins' test) and `samus_attacks_4_3` (bit 7, off). Long beam: shots to x 383 at
+      margin 128 (255 with 4:3); an enemy held at x 300 is hit only without 4:3.
+- [x] Edge spawns and reserve: nothing to work on (no edge generators; a room's enemies come
+      with the room).
+- [x] Portable states survey: the same as the pack before (the hack's off-screen enemies already
+      differ from the game).
+Open: a run in the app (owner); shots into a margin that shows a room no nametable holds stop at
+the screen's edge (no walls known there).

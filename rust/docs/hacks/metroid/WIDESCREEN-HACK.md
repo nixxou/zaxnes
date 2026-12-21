@@ -20,7 +20,7 @@ the original's on the original screen).
 |---|---|
 | Source ROM | *Metroid (USA)*, MMC1 (SNROM), 128 KiB PRG (8 banks of 16 KiB, bank 7 fixed at `$C000`), CHR-RAM, 8 KiB PRG-RAM |
 | Source data (iNES header excluded) | CRC-32 `70080810` |
-| Target data | CRC-32 `EC5FE12E` (the hack's version in savestate headers; `tools/build.py` prints it) |
+| Target data | CRC-32 `8B7C98EB` (the hack's version in savestate headers; `tools/build.py` prints it) |
 | Changes | PRG grown to 256 KiB (16 banks): the game's banks 0-7 where they were, the hack's code as bank 8, banks 9-14 of `$FF`, the fixed bank copied to bank 15 (Zaxnes' MMC1 fixes bank 15 modulo the bank count); hooks in banks 0-5 and 7 (both copies of the fixed bank) |
 | Patch | `metroid-usa-widescreen.bps` (built by `tools/build.py`, kept in the private sources repository, not published), made against the data without header; the fixed bank's copy is SourceCopy, no game data in the patch |
 
@@ -94,10 +94,17 @@ the other objects are drawn by `ObjDrawFrame` (`$DE4A`), which keeps the test's 
 An enemy updates when it shows on the original screen (it then wakes), or within the margins
 awake: what enemies fire (offsets `$60` up) is always awake. Asleep in a margin, a room's enemy
 shows but its routine does not run: it neither moves nor attacks until it reaches the original
-screen; awake, it stays awake. The doors and the item are drawn within the margins too; the game
-keeps them to its own test (it removes a door its test does not show when it builds a room on
-that door's nametable). Samus, her shots and the other objects keep the original test: a shot
-leaving the original screen is removed as in the original.
+screen; awake, it stays awake (option `margin_freeze`, on by default here; off, a room's enemy is
+awake within the margins from the start; `margin_freeze_tint` draws the asleep ones and the
+previews in grey, the flags byte of `$5101 + 4n`, kept with the high bytes at `$5401 + 4n`).
+With `margin_enemies` off the enemies show where they show on the original screen and there are
+no previews. The doors and the item are drawn within the margins too; the game keeps them to its
+own test (it removes a door its test does not show when it builds a room on that door's
+nametable). Samus' shots and bombs (objects `$D0` up) have their `onScreen` byte from the test of
+the margins: the game removes a shot whose byte is clear, so they fly on within the margins and
+hit the enemies there (where the margin shows the room the other nametable holds; elsewhere
+nowhere, as an enemy), unless `samus_attacks_4_3`. Samus and the other objects keep the original
+test.
 
 Only the two rooms the game keeps in PRG-RAM have enemies: the margins may show other rooms (a
 neighbour the screen does not reach yet, a room behind a door), drawn by the decoder, empty.
@@ -119,7 +126,7 @@ hidden: the decoder draws the background), `$5007 = $0A` (sprites free of the ex
 Variables (extension RAM): `WV_M $5200`, `WV_ORIG $5201` and `WV_WIDE $5202` (the last position
 test: on the original screen, within the margins), `WV_VALID $5203` / `WV_BASEL`, `WV_BASEH
 $5204/$5205` (the 16-bit screen x of the object being drawn), `WV_ASLEEP $5206` (the last enemy
-test), `WV_NT_X $5210-$5211` and `WV_NT_Y $5212-$5213` (by nametable: the map position of the room the game built there last), `WV_T0`, `WV_T1 $5214/$5215`, `WV_TWIN $5216` (a door's twin being drawn), `WV_TWIN_SIDE $5217`, `WV_CNTRL $5218` (the door's `$6B`), `WV_PREVIEW $5219` (a preview being drawn), `WV_PREV_XL/XH/Y $521A-$521C` (its place), `WV_CX/CY $521D/$521E` (the room previewed), `WV_OXL/OXH/OYL/OYH $5220-$5223` (its corner on the screen), `WV_PTRL/H $5224/$5225`, `WV_PTYPE/PPOS $5226/$5227` (the entry read), `WV_FRESH $5228` (1 + the nametable built last), `WV_SPAWNED $5229`, `WV_PSAVE $5230-$524F` (slot `$50` set aside), `WV_HI_BUF $5400 + OAM offset`, `WV_SLEEP $5300 + slot offset`, `WV_SEEN $5302 + slot offset` (on the original screen at its last drawing), `WV_STYPE $5301 + slot offset`.
+test), `WV_NT_X $5210-$5211` and `WV_NT_Y $5212-$5213` (by nametable: the map position of the room the game built there last), `WV_T0`, `WV_T1 $5214/$5215`, `WV_TWIN $5216` (a door's twin being drawn), `WV_TWIN_SIDE $5217`, `WV_CNTRL $5218` (the door's `$6B`), `WV_PREVIEW $5219` (a preview being drawn), `WV_PREV_XL/XH/Y $521A-$521C` (its place), `WV_CX/CY $521D/$521E` (the room previewed), `WV_OXL/OXH/OYL/OYH $5220-$5223` (its corner on the screen), `WV_PTRL/H $5224/$5225`, `WV_PTYPE/PPOS $5226/$5227` (the entry read), `WV_FRESH $5228` (1 + the nametable built last), `WV_SPAWNED $5229`, `WV_PSAVE $5230-$524F` (slot `$50` set aside), `WV_HI_BUF $5400 + OAM offset`, `WV_SLEEP $5300 + slot offset`, `WV_SEEN $5302 + slot offset` (on the original screen at its last drawing), `WV_STYPE $5301 + slot offset`, `WV_ME/FREEZE_ON/TINT_ON/TINT $522A-$522D` and `WV_SHOTS $522E` (the options this frame, the tint while drawn), `WV_CAM_PREV $522F` / `WV_PX_PREV $5250` (the smooth scrolling's last scroll and Samus' x).
 
 ## 4. Hooks
 
@@ -147,13 +154,20 @@ the fixed bank (`$C000-$FFFF`) are written into both its copies (7 and 15).
 ## 5. Options
 
 The options the player can turn on or off (the game's hacks screen, with the advanced mode on);
-Zaxnes writes their bits at `$500A` every frame, the hack reads them there (`WIDE_OPTIONS`).
+Edge spawns and a reserve, the other options of Kirby's set, have nothing to work on here: no
+enemy is made at the screen's edges, and a room's enemies are placed with the room (the rooms the
+game has not built are previews). Zaxnes writes their bits at `$500A` every frame, the hack reads them there (`WIDE_OPTIONS`).
 
 | Bit | Key | Label | Default | Effect |
 |---|---|---|---|---|
 | 0 | `level_select` | Level select (hold a direction at START: ...) / Sélecteur de niveau (...) | off | a testing aid: a new game starts in the area a direction held at START picks: up Norfair, right Kraid, left Tourian, down Ridley (none: Brinstar) |
 | 1 | `invincible` | Invincible | off | a testing aid: Samus takes no damage (her knockback stays) |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock instead of 64 |
+| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | an aid: at the main loop's wait, in play while the screen scrolls across, the camera reported at `$57F0`-`$57F3` (status `$03` last): the screen's left room on the map (`$50`, less one scrolling right past 0) and the scroll `$FD`; when the screen moved as far as Samus, its fraction is hers (`$0311`) |
+| 4 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the enemies shown, living and previewed within the margins; off, the original screen's, no previews |
+| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | **on** | a room's enemy asleep in a margin until it reaches the original screen (the hack's behaviour from the start); off, awake within the margins |
+| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | off | the asleep enemies and the previews drawn in grey |
+| 7 | `samus_attacks_4_3` | Samus' attacks limited to 4:3 / Attaques de Samus limitées au 4:3 | off | her shots and bombs kept to the original screen's test (removed when they leave it); off, they live within the margins |
 
 The options live in Zaxnes (`rust/crates/zax-nes/src/builtin_patches.rs`, `CATALOGUE`); the ROM does
 not depend on them being set.
@@ -248,6 +262,16 @@ WIDE_SPRHI      = EXT + $100    ; + 4 n: high byte of the x of sprite n, for the
 OPT_LEVEL_SELECT = $01         ; a testing aid: a new game in the area a direction held picks
 OPT_INVINCIBLE  = $02           ; a testing aid: Samus takes no damage
 OPT_NO_SLOWDOWN = $04           ; nearly a frame more of CPU time: the game never runs late
+OPT_SMOOTH      = $08           ; an aid: the camera across reported to Zaxnes
+OPT_MARGINS     = $10           ; the enemies (and the previews) within the margins (off: the
+                                ; original screen's)
+OPT_FREEZE      = $20           ; a room's enemy asleep in a margin until the original screen
+OPT_TINT        = $40           ; the asleep enemies and the previews drawn in grey
+OPT_ATTACKS_4_3 = $80           ; Samus' shots kept to the original screen
+REPORT          = EXT + $7F0    ; the camera report (+1 x, +2 x high, +3 its fraction, status $03
+                                ; last)
+SAMUS_X         = $030E         ; Samus' x (object 0) and its fraction
+SAMUS_X_FRAC    = $0311
 
 MAX_MARGIN      = 248           ; the most the decoder is asked for
 MAX_SPRITE_MARGIN = 128         ; the most enemies show in: the two nametables, 512 pixels, are
@@ -288,7 +312,15 @@ WV_PTYPE        = EXT + $226    ; the enemy entry read: type, position
 WV_PPOS         = EXT + $227
 WV_FRESH        = EXT + $228    ; 1 + the nametable the game built a room on last
 WV_SPAWNED      = EXT + $229    ; non-zero when the game placed a room's enemy this frame
-WV_HI_BUF       = EXT + $400    ; + 4 n: the high byte of sprite n, as the frame writes them
+WV_HI_BUF       = EXT + $400    ; + 4 n: the high byte of sprite n, as the frame writes them;
+                                ; + 4 n + 1: its flags (bit 0: the asleep tint)
+WV_ME           = EXT + $22A    ; non-zero: the enemies within the margins (option)
+WV_FREEZE_ON    = EXT + $22B    ; non-zero: a room's enemy asleep in a margin (option)
+WV_TINT_ON      = EXT + $22C    ; non-zero: the asleep enemies in grey (option)
+WV_CAM_PREV     = EXT + $22F    ; the smooth scrolling: the scroll last frame
+WV_PX_PREV      = EXT + $250    ; and Samus' x
+WV_SHOTS        = EXT + $22E    ; non-zero: Samus' shots live within the margins
+WV_TINT         = EXT + $22D    ; non-zero while an asleep enemy or a preview is drawn
 WV_PSAVE        = EXT + $230    ; slot $50 set aside (32 bytes)
 WV_SLEEP        = EXT + $300    ; + enemy slot offset: 1 asleep (placed by its room, not yet on
                                 ; the original screen)
@@ -324,6 +356,7 @@ TWIN_DISTANCE   = 32            ; a door's twin: from x $10 to $F0 of the room a
 OBJ_ON_SCREEN   = $030B         ; + object offset: it shows (the game's test)
 POWER_UP_DRAW   = $40           ; object offsets: the item being drawn, the doors
 FIRST_DOOR      = $80
+FIRST_SHOT      = $D0           ; object offsets $D0 up: Samus' shots and bombs
 LAST_DOOR       = $B0
 JOY1_STATUS     = $14           ; the buttons held
 BANK_SWITCH     = $24           ; the PRG bank to switch to, plus one
@@ -399,6 +432,24 @@ wide_frame:
     LDA     #OVERCLOCK_LINES
 @overclock:
     STA     WIDE_OVERCLOCK
+    LDA     WIDE_OPTIONS                ; the options the enemies' code reads
+    AND     #OPT_MARGINS
+    STA     WV_ME
+    LDA     WIDE_OPTIONS
+    AND     #OPT_FREEZE
+    STA     WV_FREEZE_ON
+    LDA     WIDE_OPTIONS
+    AND     #OPT_TINT
+    STA     WV_TINT_ON
+    LDA     WIDE_OPTIONS                ; Samus' shots within the margins, unless kept to 4:3
+    AND     #OPT_ATTACKS_4_3
+    EOR     #OPT_ATTACKS_4_3
+    STA     WV_SHOTS
+    LDA     WIDE_OPTIONS                ; smooth scrolling (the aid, option bit 3)
+    AND     #OPT_SMOOTH
+    BEQ     @reported
+    JSR     wide_report
+@reported:
     LDA     GAME_MODE                   ; out of play the sprites have no high bytes
     BEQ     @done
     JSR     clear_high_bytes
@@ -723,6 +774,8 @@ wide_awake:
     BEQ     @done
     CPY     #PROJECTILES
     BCS     @awake
+    LDA     WV_FREEZE_ON                ; no sleeping (option margin_freeze off)
+    BEQ     @awake
     LDA     WV_SLEEP,Y
     BEQ     @awake
     LDA     WV_STYPE,Y                  ; the slot holds another enemy now: awake
@@ -745,6 +798,7 @@ wide_enemy_draw:
     JSR     wide_visible
     LDA     WV_PREVIEW                  ; a preview: drawn, nothing of the game's touched
     BNE     @go
+    JSR     enemy_margins
     JSR     wide_awake
     ASL
     STA     TEMP_08
@@ -767,14 +821,19 @@ wide_enemy_draw:
 ; game skips its routine).
 wide_enemy_check:
     JSR     wide_visible
+    JSR     enemy_margins
     JSR     wide_awake
     BNE     @updates
     LDA     WV_ASLEEP
     BEQ     @hidden
     LDX     PAGE_INDEX
     JSR     EN_RESTING_ANIM
+    LDA     WV_TINT_ON
+    STA     WV_TINT
     LDX     PAGE_INDEX
     JSR     EN_DRAW_NO_MOVE
+    LDA     #$00
+    STA     WV_TINT
 @hidden:
     LDX     PAGE_INDEX
     LDA     #$00
@@ -783,6 +842,15 @@ wide_enemy_check:
     RTS
 @updates:
     LDX     #$01
+    RTS
+
+; With the option margin_enemies off, an enemy shows where it shows on the original screen only.
+enemy_margins:
+    LDA     WV_ME
+    BNE     @done
+    LDA     WV_ORIG
+    STA     WV_WIDE
+@done:
     RTS
 
 ; An object's drawing (ObjDrawFrame, $DED2, in place of JSR IsObjectVisible, then the game's own
@@ -794,6 +862,12 @@ wide_object_draw:
     LDX     PAGE_INDEX
     LDY     WV_TWIN                     ; a door's twin is not the game's: its door's onScreen
     BNE     @twin                       ; stays
+    CPX     #FIRST_SHOT                 ; Samus' shots: shown, kept and hitting within the
+    BCC     @game                       ; margins (the game removes one off its screen)
+    LDY     WV_SHOTS
+    BEQ     @game
+    LDA     WV_WIDE
+@game:
     STA     OBJ_ON_SCREEN,X
     TAY                                 ; Z: the game's test
     BNE     @draw
@@ -892,6 +966,8 @@ wide_draw_door:
 wide_previews:
     LDA     WV_M
     BEQ     @done
+    LDA     WV_ME
+    BEQ     @done
     LDA     SCROLL_DIR
     AND     #$02
     BEQ     @shaft
@@ -953,6 +1029,8 @@ wide_previews:
 @copy:
     LDA     WV_HI_BUF,X
     STA     WIDE_SPRHI,X
+    LDA     WV_HI_BUF + 1,X
+    STA     WIDE_SPRHI + 1,X
     INX
     INX
     INX
@@ -1336,6 +1414,19 @@ wide_sprite_x:
     TYA
 @store:
     STA     WV_HI_BUF,X
+    LDA     WV_TINT                     ; an asleep enemy's or a preview's: grey
+    BNE     @grey
+    LDA     WV_PREVIEW
+    BEQ     @flags
+    LDA     WV_TINT_ON
+    BEQ     @flags
+@grey:
+    LDA     #$01
+    BNE     @flags_set
+@flags:
+    LDA     #$00
+@flags_set:
+    STA     WV_HI_BUF + 1,X
     RTS
 
 ; The end of an object's drawing (ClearObjectCntrl, $DF2D, in place of LDA #$00 / STA $6B).
@@ -1390,6 +1481,56 @@ wide_new_game:
 @area:
     STY     IN_AREA
     JMP     AREA_START
+
+; ---------------------------------------------------------------------------- ;
+; Smooth scrolling (the aid smooth_scroll, option bit 3; at the main loop's wait, the frame's
+; work done): the camera across of the picture coming, the screen's left room on the map and the
+; scroll in it, reported to Zaxnes (status $57F0 last: across, whole pixels), in play while the
+; screen scrolls across. The scroll follows Samus by whole pixels; when the screen moved as far
+; as she did, its fraction is hers ($0311).
+wide_report:
+    LDA     GAME_MODE
+    BNE     @done
+    LDA     SCROLL_DIR
+    AND     #$02
+    BEQ     @done
+    LDA     MAP_X                       ; the screen's left room (other_side's)
+    STA     WV_T0
+    LDA     SCROLL_DIR
+    CMP     #SCROLLING_RIGHT
+    BNE     @left_room
+    LDA     SCROLL_X
+    BEQ     @left_room
+    DEC     WV_T0
+@left_room:
+    LDA     SCROLL_X
+    STA     REPORT + 1
+    LDA     WV_T0
+    STA     REPORT + 2
+    LDA     SCROLL_X                    ; the screen's move this frame
+    SEC
+    SBC     WV_CAM_PREV
+    BEQ     @still
+    STA     WV_T1
+    LDA     SAMUS_X                     ; Samus'
+    SEC
+    SBC     WV_PX_PREV
+    CMP     WV_T1
+    BNE     @still
+    LDA     SAMUS_X_FRAC
+    JMP     @fraction
+@still:
+    LDA     #$00
+@fraction:
+    STA     REPORT + 3
+    LDA     #$03
+    STA     REPORT
+    LDA     SCROLL_X
+    STA     WV_CAM_PREV
+    LDA     SAMUS_X
+    STA     WV_PX_PREV
+@done:
+    RTS
 
 wide_end:
 .ifdef PACK
@@ -1604,6 +1745,9 @@ def pack(data, crc, out):
         assert data[at:at + len(original)] == original, f'${address:04X}: not the expected bytes'
         group = next((g for g, hooked in GROUPS.items() if address in hooked), 'core')
         groups[group].hook(*pack_place(at, address), original, bytes(new))
+    # Portable savestates (zax-nes portable_state_tests.rs): a state made with or without the
+    # hack goes on the same in the other mode.
+    pack.states(to_off=True, to_on=True)
     result = pack.build(data, PRG_SIZE)
     open(out, 'wb').write(result)
     print(f'{out}: {len(result)} bytes ({used} of code, '

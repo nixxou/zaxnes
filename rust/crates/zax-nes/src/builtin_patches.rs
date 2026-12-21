@@ -2247,6 +2247,49 @@ const METROID_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
+    // The camera across reported from the game's RAM (the screen's left room and the scroll).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The enemies shown, living and previewed within the margins; off, the original screen's.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 4,
+        default: true,
+    },
+    // A room's enemy asleep in a margin (drawn in its resting pose, not run) until it reaches the
+    // original screen: on by default here, the hack's behaviour from the start (owner: the game
+    // stays the original's on the original screen).
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis figés dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The asleep enemies and the previews drawn in grey (`$5101 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: false,
+    },
+    // Samus' shots kept to the original screen, as in the game: off by default, they fly on
+    // within the margins (the game's own test of the margins) and hit the enemies there.
+    HackOption {
+        key: "samus_attacks_4_3",
+        label: "Samus' attacks limited to 4:3",
+        label_fr: "Attaques de Samus limitées au 4:3",
+        bit: 7,
+        default: false,
+    },
 ];
 
 /// The options of the Final Fantasy packs: the overclock.
