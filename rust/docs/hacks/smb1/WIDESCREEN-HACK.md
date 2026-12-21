@@ -163,14 +163,14 @@ Each is checked against the bytes it replaces; NOP (`$EA`) fill to the original 
 | `$C208` | `STA Enemy_ID,x / LDA #$01 / STA Enemy_Flag,x / JSR InitEnemyObject` (`ProcessEnemyData`, a single enemy) | `JSR wide_create` (a record created ahead takes the reserve's enemy, or nothing) |
 | `$E41B` | `LDA ($06),y / STA $03` (`BlockBufferCollision`) | `JSR wide_terrain` (an enemy's terrain past the game's 32 columns, from the host) |
 | `$C71B` | `LDY #$00 / SEC / SBC #$37` (`HandleGroupEnemies`) | `JSR wide_group` (a group created ahead is consumed without enemies) |
-| `$C5D8` | `STA Enemy_Y_Position,x` ... `STA Enemy_PageLoc,x` (`PutAtRightExtent`, 17 bytes) | `JSR wide_right_extent` (aid `margin_edge_spawns`: the water generator's Cheep Cheeps, a frenzy's Bullet Bills and Bowser's flames and Lakitu coming back made 32 pixels past the wide view's right edge, the margin when wider; Lakitu stays in his game slot within the wide view, the game looking for him in its slots) |
+| `$C5D8` | `STA Enemy_Y_Position,x` ... `STA Enemy_PageLoc,x` (`PutAtRightExtent`, 17 bytes) | `JSR wide_right_extent` (option `margin_edge_spawns`, bit 8 at `$501D`: the water generator's Cheep Cheeps, a frenzy's Bullet Bills and Bowser's flames and Lakitu coming back made 32 pixels past the wide view's right edge, the margin when wider; Lakitu stays in his game slot within the wide view, the game looking for him in its slots) |
 | `$D26B` | `LDA Enemy_OffscreenBits` (`ProcBowserFlame`) | `JSR wide_flame_bits` (the flame's three sprites shown in the margins; the reserve keeps a flame, run by `ProcBowserFlame`, no collision off the screen) |
 | `$B6E1` | `LDA FBall_OffscreenBits / AND #$CC / BNE EraseFB / JSR FireballEnemyCollision / JMP DrawFireball` (`FireballObjCore`) | `JMP wide_fireball` (a fireball kept and drawn within the wide view, the game's 8-bit test only on the screen) |
 | `$B6F6` | `JMP DrawExplosion_Fireball` | `JMP wide_fb_explosion` (its four sprites in the margins) |
 | `$8144` | `LDA GamePauseStatus` (after `Sprite0Clr`) | `JSR wide_pause_highs` (paused: the sprites' x high bytes of the last frame drawn written again) |
 | `$C55C` | `LDA #$DF / STA BowserFireBreathTimer / STA Enemy_MovingDir,x` (`InitBowser`) | `JSR wide_bowser_init` (Bowser facing left at once with the margins on) |
 | `$B14C` | `JSR ScrollHandler` (`PlayerCtrlRoutine`) | `JSR wide_smooth` (aid `smooth_scroll`: the camera of the next picture reported, `$57F0`-`$57F3`) |
-| `$C6A1` | `LDA AreaType / BNE DoBulletBills` (`BulletBillCheepCheep`) | `JSR wide_frenzy` (aid `margin_edge_spawns`: the water generator waits while 3 of its Cheep Cheeps would hold the game's slots 0-2, those of the reserve past the screen's right edge counted) |
+| `$C6A1` | `LDA AreaType / BNE DoBulletBills` (`BulletBillCheepCheep`) | `JSR wide_frenzy` (option `margin_edge_spawns`: the water generator waits while 3 of its Cheep Cheeps would hold the game's slots 0-2, those of the reserve past the screen's right edge counted) |
 
 Routines of the game the hack calls: `EraseEnemyObject $C998`, `GetEnemyOffscreenBits $F1AF`,
 `RelativeEnemyPosition $F152`, `EnemyGfxHandler $E87D`, `GetEnemyBoundBox $E243`,
@@ -181,7 +181,7 @@ Routines of the game the hack calls: `EraseEnemyObject $C998`, `GetEnemyOffscree
 
 ## 5. Options
 
-Zaxnes writes their bits at `$500A` every frame (the game's hacks screen, "Advanced mode" on).
+Zaxnes writes their bits at `$500A` (bits 0-7) and `$501D` (bits 8-15) every frame (the game's hacks screen, "Advanced mode" on).
 
 | Bit | Key | Label | Default | Effect |
 |---|---|---|---|---|
@@ -193,7 +193,7 @@ Zaxnes writes their bits at `$500A` every frame (the game's hacks screen, "Advan
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | off | on: the previews as before (the list's enemies shown still until the game creates them). Off (Kirby's default): a single enemy of the area's list (a kind the reserve keeps among `$00`-`$14`, not the Spiny) entering the right margin is created ahead in a free entry of the reserve, as the game creates it (`InitEnemyObject` in a free or borrowed slot), and plays there; a memo of 10 places (`$52D0`-`$52ED`) notes its record. The game's own creation of that record (`$C208`) takes the reserve's enemy as it is, or creates nothing when it died or already took a slot by itself. A group (2 or 3 Goombas or Koopas, `$37`-`$3E`) is created ahead whole, each enemy in an entry where the game puts it (from the screen's right edge, 24 pixels apart), when the memo has a place and the reserve an entry for each; the game's creation of the group (`$C71B`) is then consumed without enemies, which take the game's slots on their own once within its range. The short firebars (`$1B`-`$1E`) are created ahead too: they turn in the reserve and the game takes them at their angle (a reserve entry is kept up to 16 pixels past the wide view's right edge, for the 4 pixels a firebar's initialisation adds). Long firebars (`$1F`-`$22`, two of the game's slots) are made ahead in the game's own slots when four are free at least, the memo consuming their record, and kept there within the wide view. Platforms stay previews |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | off | the enemies shown still in the right margin (the previews) drawn in grey: their sprites of the second page flagged (`$5401 + 4n` bit 0, `WV_TINT`) |
 | 7 | `mario_attacks_4_3` | Mario's attacks limited to 4:3 / Attaques de Mario limitées au 4:3 | off | on: a kicked shell hits the enemies within the game's own collisions only, as the original. Off (Kirby's default): during the bumps' pass (`wide_bump`), a kicked shell (state `$06` and over, d7) meeting an enemy the game leaves out puts both in slots (free ones, else slots 4 and 3 borrowed and given back) and calls the game's `ProcEnemyCollisions` (`$DAB4`) on them: the enemy is defeated as the game defeats it, with its points (`SetupFloateyNumber`, the shell's chain). Mario's fireballs go on within the wide view (their vertical offscreen bits only), drawn there with their explosion; off the screen the game's 8-bit test is left out, and a pass every other frame (`wide_fireballs`) tests each flying fireball in 16 bits against the enemies the game leaves out (the reserve's, those partly off the screen; all of them for a fireball off the screen), the kinds `FireballEnemyCollision` tests, a hit running the game's `HandleEnemyFBallCol` with the enemy in a slot. On: fireballs and shells as the original |
-| 8 | `margin_edge_spawns` | Edge spawns at the widescreen edge / Apparitions au bord de l'écran élargi | on | an aid (bit 8, the ROM's bits all taken; a common option, meant for every widescreen hack): the hooks `$C5D8` and `$C6A1` applied, the objects the game makes at its screen's edge (the water generator's Cheep Cheeps, a frenzy's Bullet Bills, Bowser's flames, Lakitu coming back) made at the wide view's edge, the generator's Cheep Cheeps 3 at most with those the reserve holds. Off: the game's place, 32 pixels past the 4:3 edge, inside the margin (the original rhythm) |
+| 8 | `margin_edge_spawns` | Edge spawns at the widescreen edge / Apparitions au bord de l'écran élargi | on | a widescreen option, read at `$501D` bit 0 (the eight bits of `$500A` all taken), and a common one (its default set for every widescreen hack in the Widescreen page): the hooks `$C5D8` and `$C6A1` belong to the enemies of the margins and their code chooses; on, the objects the game makes at its screen's edge (the water generator's Cheep Cheeps, a frenzy's Bullet Bills, Bowser's flames, Lakitu coming back) made at the wide view's edge, the generator's Cheep Cheeps 3 at most with those the reserve holds. Off: the game's place, 32 pixels past the 4:3 edge, inside the margin (the original rhythm) |
 
 ## 6. Building
 
@@ -271,6 +271,7 @@ WIDE_RIGHT      = EXT + $005    ; and right of it
 WIDE_OVERCLOCK  = EXT + $006    ; extra scanlines of CPU time per frame
 WIDE_LAYOUT     = EXT + $007    ; bit 1 sprites free of the extents, 2 second page, 4 window to $7FFF
 WIDE_OPTIONS    = EXT + $00A    ; R: the options the player turned on
+WIDE_OPTIONS_HI = EXT + $01D    ; R: their bits 8-15 (bit 8: edge spawns at the wide view's edge)
 WIDE_SPRHI      = EXT + $100    ; + 4 n: high byte of the x of sprite n, for the next OAM DMA
 WIDE_TERRAIN_LO = EXT + $00D    ; W: the terrain port's world column (16 pixels wide), low byte
 WIDE_TERRAIN_HI = EXT + $00E    ; W: its high byte, which asks the host
@@ -944,7 +945,8 @@ wide_too_far:
     JMP     ERASE_ENEMY
 
 ; ---------------------------------------------------------------------------- ;
-; Objects the game makes at the screen's right edge (PutAtRightExtent, $C5D8, jumped to, in place
+; Objects the game makes at the screen's right edge (with the common option "edge spawns", bit 8 at
+; $501D; PutAtRightExtent, $C5D8, jumped to, in place
 ; of STA Enemy_Y_Position,x and the x 32 pixels past ScreenRight; A the y): the water generator's
 ; Cheep Cheeps, the Bullet Bills of a frenzy and Bowser's flames, kinds the reserve keeps, are
 ; made 32 pixels past the wide view's right edge instead (the margin when wider than 32), so that
@@ -958,6 +960,9 @@ wide_right_extent:
     STA     ENEMY_Y,x
     LDA     #$20
     STA     WV_T0
+    LDA     WIDE_OPTIONS_HI             ; the common option "edge spawns" (bit 8): off, the game's
+    LSR     A                           ; place
+    BCC     @put
     LDA     WV_ACTIVE
     BEQ     @put
     LDA     ENEMY_ID,x
@@ -991,6 +996,9 @@ wide_frenzy:
     PLA
     JMP     DO_BULLET_BILLS
 @water:
+    LDA     WIDE_OPTIONS_HI             ; edge spawns off (bit 8): the game's own count
+    LSR     A
+    BCC     @go
     LDA     WV_ACTIVE
     BEQ     @go
     LDA     #0
@@ -3587,12 +3595,6 @@ def pack(data, crc, out, ntsc=False):
         # widescreen (its code in the zone, its hooks its own).
         'level select': pack.component('level_select').group(
             'level_select', label='Level select', label_fr='Sélecteur de niveau'),
-        # The common option "Edge spawns at the widescreen edge" (bit 8, an aid): the objects the
-        # game makes at its screen's edge made at the wide view's edge; its code does so only
-        # with the margins on.
-        'edge spawns': pack.component('margin_edge_spawns').group(
-            'margin_edge_spawns', label='Edge spawns at the widescreen edge',
-            label_fr="Apparitions au bord de l'écran élargi"),
         'smooth': pack.component('smooth_scroll').group(
             'smooth_scroll', label='Smooth scrolling (from game RAM)',
             label_fr='Défilement lissé (RAM du jeu)'),
@@ -3611,7 +3613,9 @@ def pack(data, crc, out, ntsc=False):
             group = ('enemies' if address in ENEMIES else
                      'level select' if address in LEVEL_SELECT else
                      'smooth' if address in SMOOTH else
-                     'edge spawns' if address in EDGE_SPAWNS else 'core')
+                     # The common option "Edge spawns at the widescreen edge" (bit 8, read at
+                     # $501D): hooked with the enemies of the margins, the code choosing.
+                     'enemies' if address in EDGE_SPAWNS else 'core')
             groups[group].hook(*place(address), original, bytes(new))
     assert len(aid.hooks) == len(INVINCIBLE)
     # Portable savestates (zax-nes portable_state_tests.rs): a state made with or without the
