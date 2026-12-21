@@ -398,6 +398,7 @@ impl NesHawkEngine {
             margin: self.wide_frame.margin,
             left_column_shown: self.left_column_shown,
             tinted: self.wide_frame.tinted,
+            tinted_extra: self.wide_frame.tinted_extra,
             decoded: self.decoded,
         }
         .compose(out)

@@ -28,6 +28,8 @@ pub struct WideFrameView<'a> {
     pub left_column_shown: bool,
     /// The sprites in the "asleep" tint, one bit per OAM number.
     pub tinted: u64,
+    /// The same for the extension's second page (records 128 and up).
+    pub tinted_extra: u64,
     /// What the margin decoder added: its palette and the centre columns it redraws.
     pub decoded: crate::wide_decode::Decoded,
 }
@@ -64,8 +66,12 @@ const fn sprite_priority(index: i32) -> i32 {
 
 impl WideFrameView<'_> {
     fn tinted(&self, record: &TileRecord) -> bool {
-        record.index < 128
-            && u32::try_from(record.index % 64).is_ok_and(|n| self.tinted & (1 << n) != 0)
+        let mask = if record.index >= 128 {
+            self.tinted_extra
+        } else {
+            self.tinted
+        };
+        record.index < 192 && u32::try_from(record.index % 64).is_ok_and(|n| mask & (1 << n) != 0)
     }
 
     /// `Ppu2C02::entry_colour`, with the opacity bit of AMD-050 REQ-CORE-049.

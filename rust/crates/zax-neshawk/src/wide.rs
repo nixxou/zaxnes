@@ -71,6 +71,8 @@ pub struct WideFrame {
     pub visible_rows: zax_core_api::VisibleRows,
     /// The sprites drawn in the "asleep" tint, one bit per OAM number.
     pub tinted: u64,
+    /// The same for the extension's second page.
+    pub tinted_extra: u64,
 }
 
 impl Default for WideFrame {
@@ -79,6 +81,7 @@ impl Default for WideFrame {
             margin: 0,
             visible_rows: zax_core_api::STANDARD_ROWS,
             tinted: 0,
+            tinted_extra: 0,
         }
     }
 }
@@ -265,6 +268,7 @@ impl crate::nes::Nes {
             margin,
             visible_rows: [(-half, 256 + half); 30],
             tinted: 0,
+            tinted_extra: 0,
         };
     }
 }

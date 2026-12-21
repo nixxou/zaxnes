@@ -188,6 +188,7 @@ Zaxnes writes their bits at `$500A` every frame (the game's hacks screen, "Advan
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | an aid of its own (with or without the widescreen): after the game's `ScrollHandler`, the screen's left edge is reported to Zaxnes as the camera of the next picture, with Mario's x fraction (`SprObject_X_MoveForce`, `$0400`) when the screen moved as far as he did, else none; Zaxnes slides the playfield. Other modes (pipes, the walk at the end of a level, the title) are not smoothed |
 | 4 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the reserve, the previews, the platforms and the firebars in the margins (Kirby's key and bit). Off: every hook runs the game's own code (sprites hidden off the screen, enemies erased 72 pixels past an edge, the firebars' own distance test), the reserve and the previews are emptied and their sprites hidden; only the decoder's background fills the margins. Read once a frame (`WV_ON $52CA`), it can change during play: the reserve starts again from the screen when it comes back on |
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | off | on: the previews as before (the list's enemies shown still until the game creates them). Off (Kirby's default): a single enemy of the area's list (a kind the reserve keeps among `$00`-`$14`, not the Spiny) entering the right margin is created ahead in a free entry of the reserve, as the game creates it (`InitEnemyObject` in a free or borrowed slot), and plays there; a memo of 10 places (`$52D0`-`$52ED`) notes its record. The game's own creation of that record (`$C208`) takes the reserve's enemy as it is, or creates nothing when it died or already took a slot by itself. A group (2 or 3 Goombas or Koopas, `$37`-`$3E`) is created ahead whole, each enemy in an entry where the game puts it (from the screen's right edge, 24 pixels apart), when the memo has a place and the reserve an entry for each; the game's creation of the group (`$C71B`) is then consumed without enemies, which take the game's slots on their own once within its range. The short firebars (`$1B`-`$1E`) are created ahead too: they turn in the reserve and the game takes them at their angle (a reserve entry is kept up to 16 pixels past the wide view's right edge, for the 4 pixels a firebar's initialisation adds). Platforms and long firebars stay previews |
+| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | off | the enemies shown still in the right margin (the previews) drawn in grey: their sprites of the second page flagged (`$5401 + 4n` bit 0, `WV_TINT`) |
 | 7 | `mario_attacks_4_3` | Mario's attacks limited to 4:3 / Attaques de Mario limitées au 4:3 | off | on: a kicked shell hits the enemies within the game's own collisions only, as the original. Off (Kirby's default): during the bumps' pass (`wide_bump`), a kicked shell (state `$06` and over, d7) meeting an enemy the game leaves out puts both in slots (free ones, else slots 4 and 3 borrowed and given back) and calls the game's `ProcEnemyCollisions` (`$DAB4`) on them: the enemy is defeated as the game defeats it, with its points (`SetupFloateyNumber`, the shell's chain). Mario's fireballs go on within the wide view (their vertical offscreen bits only), drawn there with their explosion; off the screen the game's 8-bit test is left out, and a pass every other frame (`wide_fireballs`) tests each flying fireball in 16 bits against the enemies the game leaves out (the reserve's, those partly off the screen; all of them for a fireball off the screen), the kinds `FireballEnemyCollision` tests, a hit running the game's `HandleEnemyFBallCol` with the enemy in a slot. On: fireballs and shells as the original |
 | 8 | `margin_edge_spawns` | Edge spawns at the widescreen edge / Apparitions au bord de l'écran élargi | on | an aid (bit 8, the ROM's bits all taken; a common option, meant for every widescreen hack): the hooks `$C5D8` and `$C6A1` applied, the objects the game makes at its screen's edge (the water generator's Cheep Cheeps, a frenzy's Bullet Bills, Bowser's flames, Lakitu coming back) made at the wide view's edge, the generator's Cheep Cheeps 3 at most with those the reserve holds. Off: the game's place, 32 pixels past the 4:3 edge, inside the margin (the original rhythm) |
 
@@ -348,6 +349,7 @@ OPT_MARGINS     = $10           ; the enemies, platforms and firebars in the mar
                                 ; own code at every hook, the reserve and the previews emptied)
 OPT_ATTACKS_4_3 = $80           ; Mario's attacks kept to the original screen (the shells: the game's
                                 ; own collisions only)
+OPT_TINT        = $40           ; the asleep enemies (the previews) drawn in grey
 OPT_FREEZE      = $20           ; the enemies of the right margin shown still (previews) instead of
                                 ; created ahead in the reserve, where they play
 NO_SLOWDOWN_LINES = 255
@@ -434,6 +436,7 @@ WV_FB_B         = EXT + $74D
 WV_FB_SRC       = EXT + $74E    ; the enemy hit: 0-4 a slot, 5 up an entry (+ 5)
 WV_FB_W0        = EXT + $74F    ; scratch of the fireballs' pass (16 bits)
 WV_FB_W1        = EXT + $750
+WV_TINT         = EXT + $751    ; the flags of the sprites wide_entry_sprites copies (1: grey)
 PLAYER_X_FORCE  = $0400         ; SprObject_X_MoveForce (Mario): the fraction of his x (MoveObjectHorizontally)
 WV_P_LEFT_N     = EXT + $5FB    ; a group's enemies left to create ahead
 ; The memo of the records created ahead (TK_COUNT places): the record's offset in the area's enemy
@@ -2556,6 +2559,8 @@ wide_entry_sprites:
     LDA     WV_HI6,y
 @hidden:
     STA     EXTRA_HIGH,x
+    LDA     WV_TINT                     ; its flags: bit 0 the "asleep" tint
+    STA     EXTRA_HIGH+1,x
     INX
     INX
     INX
@@ -2921,10 +2926,17 @@ wide_preview_one:
     JMP     @drawn_copy
 @enemy:
     JSR     ENEMY_GFX
+    LDA     WIDE_OPTIONS                ; an asleep enemy: grey with the option
+    AND     #OPT_TINT
+    BEQ     @drawn_copy
+    LDA     #1
+    STA     WV_TINT
 @drawn_copy:
     LDY     WV_P_GROUP
     LDX     WV_SLOT
     JSR     wide_entry_sprites
+    LDA     #0
+    STA     WV_TINT
     LDX     WV_SLOT
     LDA     WV_BORROW
     BEQ     @release

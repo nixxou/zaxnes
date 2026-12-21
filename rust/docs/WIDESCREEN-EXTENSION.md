@@ -156,7 +156,7 @@ until then.
 | `$500B` | R/W | execution zone: bit 7 on, bit 6 its data at `$3000`-`$3FFF`, bits 0-5 the page of the hack pack's code shown at `$2800`-`$3FFF` (`$2FFF` with bit 6) (below) |
 | `$5100`-`$51FF` | W | high byte of the x of sprite *n* = (address & `$FF`) / 4 |
 | `$5300`-`$53FF` | RAM | with `$5007` bit 2: a second page of 64 sprites, OAM format |
-| `$5400`-`$54FF` | RAM | with `$5007` bit 2: high byte of the x of its sprite *n* at `$5400 + 4n` |
+| `$5400`-`$54FF` | RAM | with `$5007` bit 2: high byte of the x of its sprite *n* at `$5400 + 4n`; its flags at `$5401 + 4n` (bit 0: drawn in the "asleep" tint, grey, as `$5101 + 4n` for the console's page) |
 | `$5200`-`$5FFF` | R/W | 3.5 KiB of RAM (power-on 0); `$5800`-`$5FFF` reads the PRG window instead while it is on |
 | `$57F0`-`$57F7` | RAM | the camera report of a hack's smooth scrolling (below), read and cleared by the core after each frame |
 

@@ -157,7 +157,8 @@ pub const MAX_MARGIN: i32 = 512;
 const NAMETABLE_MARGIN: i32 = 128;
 
 /// The second sprite page in the extension's RAM (`$5007` bit 2), and the high bytes of its
-/// sprites' x (sprite n at `EXTRA_HIGH + 4n`).
+/// sprites' x (sprite n at `EXTRA_HIGH + 4n`; its flags at `EXTRA_HIGH + 4n + 1`, bit 0 the "asleep"
+/// tint, as `$5101 + 4n` for the console's page).
 const EXTRA_OAM: u16 = 0x5300;
 
 /// The camera report of a hack's smooth scrolling, in the window's RAM: a status byte the code
@@ -253,6 +254,7 @@ pub struct WideExtension {
     /// format, then the high bytes of their x. Not saved: the next DMA latches it again.
     extra_oam: [u8; 256],
     extra_high: [u8; 64],
+    extra_flags: [u8; 64],
     /// RAM at `$5200`-`$5FFF`.
     scratch: Vec<u8>,
     /// Overclock register: extra scanlines of CPU time per frame.
@@ -303,6 +305,7 @@ impl WideExtension {
             built_page: 0,
             extra_oam: [0xFF; 256],
             extra_high: [0; 64],
+            extra_flags: [0; 64],
             scratch: vec![0; RAM_SIZE],
             overclock: 0,
             layout: 0,
@@ -748,8 +751,12 @@ impl WideExtension {
             for (n, byte) in self.extra_high.iter_mut().enumerate() {
                 *byte = self.scratch.get(high + (4 * n)).copied().unwrap_or(0);
             }
+            for (n, byte) in self.extra_flags.iter_mut().enumerate() {
+                *byte = self.scratch.get(high + (4 * n) + 1).copied().unwrap_or(0);
+            }
         } else {
             self.extra_oam = [0xFF; 256];
+            self.extra_flags = [0; 64];
         }
     }
 
@@ -757,6 +764,17 @@ impl WideExtension {
     #[must_use]
     pub const fn extra_oam(&self) -> &[u8; 256] {
         &self.extra_oam
+    }
+
+    /// Whether sprite `sprite` (0..64) of the second page is drawn in the "asleep" tint
+    /// (`EXTRA_HIGH + 4n + 1` bit 0), as [`WideExtension::sprite_tinted`] for the console's page.
+    #[must_use]
+    pub fn extra_sprite_tinted(&self, sprite: usize) -> bool {
+        self.rom_margin() > 0
+            && self
+                .extra_flags
+                .get(sprite)
+                .is_some_and(|flags| flags & 1 != 0)
     }
 
     /// The screen x of sprite `sprite` (0..64) of the second page, whose x byte is `low`.
@@ -1008,6 +1026,21 @@ mod tests {
         assert_eq!(wide.sprite_x(5, 0xF0), -16);
         wide.latch_sprites(2);
         assert_eq!(wide.sprite_x(5, 0xF0), 0xF0);
+    }
+
+    #[test]
+    fn second_page_flags_tint_its_sprites_from_the_next_dma() {
+        let mut wide = unlocked(88);
+        wide.write(0x5003, 88);
+        wide.write(0x5007, 0x04);
+        wide.write(EXTRA_HIGH + 4 * 3 + 1, 1);
+        assert!(!wide.extra_sprite_tinted(3));
+        wide.latch_sprites(2);
+        assert!(wide.extra_sprite_tinted(3));
+        assert!(!wide.extra_sprite_tinted(2));
+        wide.write(EXTRA_HIGH + 4 * 3 + 1, 0);
+        wide.latch_sprites(2);
+        assert!(!wide.extra_sprite_tinted(3));
     }
 
     #[test]

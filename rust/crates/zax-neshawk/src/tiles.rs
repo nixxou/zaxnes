@@ -457,6 +457,9 @@ impl Nes {
         let xs: Vec<i32> = (0..64)
             .map(|n| wide.ext.extra_sprite_x(n, oam[(n * 4) + 3]))
             .collect();
+        let tinted = (0..64usize)
+            .filter(|&n| wide.ext.extra_sprite_tinted(n))
+            .fold(0u64, |mask, n| mask | (1 << n));
         for n in 0..64usize {
             let top = i32::from(oam[n * 4]) + 1;
             if top >= VISIBLE_SCANLINES || top / 8 != band {
@@ -478,6 +481,9 @@ impl Nes {
                 (attribute & 0x20) != 0,
                 attribute & 0x03,
             );
+        }
+        if let Some(wide) = self.b.wide.as_deref_mut() {
+            wide.frame.tinted_extra |= tinted;
         }
     }
 

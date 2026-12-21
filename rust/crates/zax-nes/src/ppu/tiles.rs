@@ -119,6 +119,7 @@ impl Ppu2C02 {
         self.frame_margin = self.wide.margin();
         self.frame_vertical_margin = self.wide.vertical_margin();
         self.tinted_sprites = 0;
+        self.tinted_extra = 0;
         self.tiles
             .set_extra_area(self.frame_margin / 8, self.frame_vertical_margin / 8);
         #[allow(clippy::cast_possible_truncation)] // At most 128.
@@ -870,8 +871,13 @@ impl Ppu2C02 {
 
     /// Whether sprite record `record` is one of the frame's sprites in the "asleep" tint.
     fn tinted(&self, record: &TileRecord) -> bool {
-        u32::try_from(record.index % 64).is_ok_and(|n| self.tinted_sprites & (1 << n) != 0)
-            && record.index < 128
+        let mask = if record.index >= 128 {
+            self.tinted_extra
+        } else {
+            self.tinted_sprites
+        };
+        u32::try_from(record.index % 64).is_ok_and(|n| mask & (1 << n) != 0)
+            && record.index < 192
     }
 
     /// The wide picture's palette entry of pixel `pixel` of sprite record `record`: its own, or
@@ -1258,6 +1264,9 @@ impl Ppu2C02 {
             let x = self.wide.extra_sprite_x(n, oam[(n * 4) + 3]);
             if x + 8 <= visible_low || x >= visible_high {
                 continue;
+            }
+            if self.wide.extra_sprite_tinted(n) {
+                self.tinted_extra |= 1 << n;
             }
             let sprite = SpriteAttributes {
                 #[allow(clippy::cast_possible_truncation)] // -32768..32767 by construction.

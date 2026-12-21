@@ -2365,6 +2365,15 @@ const SMB1_OPTIONS: &[HackOption] = &[
         bit: 5,
         default: false,
     },
+    // The asleep enemies (the previews of the right margin) drawn in grey, Kirby's key and bit:
+    // their sprites of the second page flagged (`$5401 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: false,
+    },
     // The objects the game makes at its screen's edge (the water generator's Cheep Cheeps, a
     // frenzy's Bullet Bills, Bowser's flames) made at the wide picture's edge, so that they come
     // from outside it (off: the game's place, 32 pixels past the 4:3 edge, inside the margin).
