@@ -91,7 +91,16 @@ Next (owner's order):
       makes him with `$DF` in his direction (facing right) until the next sixteenth frame; with
       the margins on he is made facing left (`$02`) at once.
 - [ ] Asleep enemies in grey (`margin_freeze_tint`, bit 6) for the previews.
-- [ ] End of the game: the other builds (Europe, Europe NTSC), the hack doc, the pack tests.
+- [x] Europe and Europe NTSC (2026-12-21): every hook, check and routine of the World's found in
+      Europe's code by signature (the bytes around it, ROM operands left out); the constants that
+      stayed outside the `.ifdef EUROPE` block (`BOX_DATA`, `INIT_ENEMY` at `$C22C` and not `$C226`,
+      `INC_2B`, `PROC_ENEMY_COLLISIONS`, `BLOCK_X_ADDER`, `DO_BULLET_BILLS`) moved into it; both
+      entries widescreen fantôme. Probes on the Europe ROM: fireballs hit in the margin, Lakitu at
+      the wide edge, the split at 32-33. The World pack rebuilt byte-identical.
+- [x] Portable states (`portable_pack_survey_tests`, World and Europe): no load refused, the
+      first points identical after the switch, then the divergence the margins' enemies make.
+- [ ] Left: Bowser's hammers in the margins, Lakitu's first coming (the area's list), golden-core
+      and perf measures.
 
 Separate lead (not this lot, owner's test 2026-12-20): with a very wide picture (margin 296) the
 app slows (audio slow, the status bar shaking, the fps counter still at 120), without the slang

@@ -39,7 +39,10 @@ with `ZAXNES_TOOLS` set to Zaxnes' `rust/tools`; `docs/HACK-PACKS.md`, `WIDESCRE
 PlayChoice-10 ROM's data is the World's) and `smb1-europe-widescreen.zxpk` (`-D EUROPE`: most of
 its code from `$C905` on 6 to 8 bytes later, `OffscreenBoundsCheck` and `MoveSmallPlatform` 56
 bytes earlier, the same RAM; PAL), with `smb1-europe-ntsc-widescreen.zxpk`, the same for the ROMs
-of the European code whose header says NTSC (`--ntsc`). The packs are format 2, written by Zaxnes'
+of the European code whose header says NTSC (`--ntsc`). The European places of the hooks, of
+the checked code and of the game's routines were found by signature from the World's (the bytes
+around them, the ROM operands left out), `EUROPE_PLACES` and the `.ifdef EUROPE` block of
+`wide.s`; Europe's `ProcBowserFlame` moves faster (PAL). The packs are format 2, written by Zaxnes'
 shared builder (`hackpack.py`): NROM, CNROM and MMC3 (ROM hacks of the same code on those), each
 hook a 16 KiB bank and a CPU address with the game's bytes it replaces, checked and applied by
 Zaxnes; the ROM keeps its size (no bank added, nothing moved or copied). `src/wide.s` is assembled
@@ -316,7 +319,6 @@ ENEMY_MASKED    = $03D8         ; EnemyOffscrBitsMasked: partly off the screen, 
                                 ; enemy-to-enemy collisions
 FRAME_COUNTER   = $09
 AREA_TYPE       = $074E         ; 0: water
-BOX_DATA        = $E1FD         ; BoundBoxCtrlData (World): left, top, right, bottom per control
 ENEMY_INTERVAL_TIMER = $0796
 SHELL_CHAIN     = $0125
 ENEMY_REL_X     = $03AE         ; Enemy_Rel_XPos
@@ -477,14 +479,12 @@ LAST_SMALL_PLATFORM = $2C
 NULL_JOYPAD     = $82BB         ; the title screen, after its world selection
 UPDATE_TOP_SCORE = $8F97
 PROC_FIREBALL_BUBBLE = $B624
-PROC_ENEMY_COLLISIONS = $DAB4   ; ProcEnemyCollisions (World): X the first enemy, Y and $01 the second
-INIT_ENEMY      = $C226         ; InitEnemyObject (the same in Europe's build)
-BLOCK_X_ADDER   = $E3B0         ; BlockBuffer_X_Adder (World)
 SPR_X           = $86           ; SprObject_X_Position, + object
 SPR_PAGE        = $6D           ; SprObject_PageLoc, + object
 CURRENT_PAGE    = $0725         ; CurrentPageLoc: the column the area parser builds next
 CURRENT_COLUMN  = $0726         ; CurrentColumnPos
-INC_2B          = $C25E         ; Inc2B: the record consumed, X = ObjectOffset, RTS
+; The game's routines and tables: Europe's places (found by signature from the World's), then the
+; World's.
 .ifdef EUROPE
 ERASE_ENEMY     = $C99E
 GET_OFFSCREEN_BITS = $F1B6
@@ -500,12 +500,18 @@ DRAW_LARGE_PLATFORM = $E5CF
 DRAW_SMALL_PLATFORM = $ED6D
 MOVE_SMALL_PLATFORM = $D61D
 PROC_FIREBAR    = $CD42
-PROC_BOWSER_FLAME = $D1F3     ; NOT CHECKED: to verify at the Europe adaptation
-SCROLL_HANDLER  = $AF93       ; NOT CHECKED: to verify at the Europe adaptation
-FIREBALL_ENEMY_COLLISION = $D6D9 ; NOT CHECKED: to verify at the Europe adaptation
-DRAW_FIREBALL   = $ECDE         ; NOT CHECKED
-DRAW_FB_EXPLOSION = $ED09       ; NOT CHECKED
-HANDLE_FB_HIT   = $D73E         ; NOT CHECKED
+PROC_BOWSER_FLAME = $D1B3     ; its speeds PAL's ($70/$90)
+SCROLL_HANDLER  = $AF93
+FIREBALL_ENEMY_COLLISION = $D6D9
+DRAW_FIREBALL   = $ECE5
+DRAW_FB_EXPLOSION = $ED10
+HANDLE_FB_HIT   = $D73E
+BOX_DATA        = $E205
+PROC_ENEMY_COLLISIONS = $DAB6
+INIT_ENEMY      = $C22C
+BLOCK_X_ADDER   = $E3B8
+INC_2B          = $C264
+DO_BULLET_BILLS = $C703
 .else
 ERASE_ENEMY     = $C998
 GET_OFFSCREEN_BITS = $F1AF
@@ -527,6 +533,12 @@ FIREBALL_ENEMY_COLLISION = $D6D9 ; FireballEnemyCollision
 DRAW_FIREBALL   = $ECDE         ; DrawFireball
 DRAW_FB_EXPLOSION = $ED09       ; DrawExplosion_Fireball
 HANDLE_FB_HIT   = $D73E         ; HandleEnemyFBallCol
+BOX_DATA        = $E1FD         ; BoundBoxCtrlData: left, top, right, bottom per control
+PROC_ENEMY_COLLISIONS = $DAB4         ; ProcEnemyCollisions: X the first enemy, Y and $01 the second
+INIT_ENEMY      = $C226         ; InitEnemyObject
+BLOCK_X_ADDER   = $E3B0         ; BlockBuffer_X_Adder
+INC_2B          = $C25E         ; Inc2B: the record consumed, X = ObjectOffset, RTS
+DO_BULLET_BILLS = $C6FD         ; DoBulletBills
 .endif
 
 ; The enemy variables a reserve entry keeps, per slot (each is an array indexed by the slot).
@@ -939,7 +951,6 @@ wide_too_far:
 ; they come from outside it as on the screen; the game finds them too far and gives them to the
 ; reserve. Lakitu comes back there too: he stays in his game slot within the wide view (the game
 ; looks for him in its slots), drawn by the enemies' sprite hook.
-DO_BULLET_BILLS = $C6FD         ; DoBulletBills
 CHEEP_GREY      = $0A
 CHEEP_RED       = $0B
 
@@ -3516,11 +3527,16 @@ EUROPE_PLACES = {
     0xF1AF: 0xF1B6, 0xF152: 0xF159, 0xE87D: 0xE884, 0xE243: 0xE24B, 0xDFC1: 0xDFC9,
     0xC905: 0xC90B, 0xD67A: 0xD642, 0xF1F6: 0xF1FD, 0xC982: 0xC988, 0xE5C8: 0xE5CF,
     0xED66: 0xED6D, 0xD655: 0xD61D, 0xCD3C: 0xCD42, 0xCDEE: 0xCDF4, 0xCE03: 0xCE09,
+    # Found by signature from the World's (lot WIDE-PARITY, 2026-12-21).
+    0xC208: 0xC20E, 0xC226: 0xC22C, 0xC25E: 0xC264, 0xC55C: 0xC562, 0xC5D8: 0xC5DE,
+    0xC6A1: 0xC6A7, 0xC71B: 0xC721, 0xD26B: 0xD233, 0xE3B0: 0xE3B8, 0xE41B: 0xE423,
 }
 # Its hooks whose bytes differ (a JSR's or a JMP's target moved): the World's bytes, then its own.
 EUROPE_ORIGINAL = {0xD6D2: '20 9e c9', 0xE60A: '20 fd f1',
                    0xCDD4: 'cd ae 03 b0 09 ad ae 03 38 e5 06 4c ec cd 38 ed ae 03 c9 59 90 04 a9 f8 '
-                           'd0 15'}
+                           'd0 15',
+                   0xB6E1: 'ad d2 03 29 cc d0 06 20 d9 d6 4c e5 ec', 0xB6F6: '4c 10 ed',
+                   0xC208: '95 16 a9 01 95 0f 20 2c c2'}
 
 # The groups past the core: (World address).
 ENEMIES = {0xD6D2, 0xAEFE, 0xC208, 0xE41B, 0xC71B, 0xD26B, 0xC55C, 0xB6E1, 0xB6F6}
