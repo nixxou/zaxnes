@@ -111,6 +111,13 @@ const LEFT_COLUMNS: i32 = 2;
 /// Screen columns whose tiles are checked against the nametables.
 const CHECKED: [i32; 4] = [3, 11, 19, 27];
 
+/// Screen columns near the edges, which text written over the playfield leaves alone (the
+/// course clear's two lines, owner's movie on 1-1, 2026-12-21: their rows rejected, the margins
+/// showed the nametables' sky as bars): a row whose centre differs at the middle checks but
+/// shows the tile map at all of these is the level's, its margins decoded. Not columns 0-1 or
+/// 29-31, which hold the column drawn next and its attributes.
+const EDGE_CHECKED: [i32; 3] = [2, 3, 28];
+
 /// One level as the decoder reads it this frame.
 struct Level<'a> {
     tiles: &'a [u8],
@@ -192,7 +199,8 @@ fn map_last_screen(tiles: &[u8]) -> i32 {
 impl Level<'_> {
     /// Whether the PPU shows the tile map at `row` (level tile row `tile_row`, level tile column
     /// `first` at its left edge), checked at a few columns of the centre; one may lag behind a
-    /// block the game has just changed.
+    /// block the game has just changed. Or at the columns near its edges, all of them, for a row
+    /// the game wrote text on.
     fn shows(
         &self,
         memory: &DecoderMemory<'_>,
@@ -200,14 +208,12 @@ impl Level<'_> {
         first: i32,
         tile_row: i32,
     ) -> bool {
-        let differing = CHECKED
-            .iter()
-            .filter(|&&column| {
-                self.tile_at(first + column, tile_row).map(|(tile, _)| tile)
-                    != Some((memory.nametable)(nametable_address(row, column)))
-            })
-            .count();
-        differing <= 1
+        let differs = |column: i32| {
+            self.tile_at(first + column, tile_row).map(|(tile, _)| tile)
+                != Some((memory.nametable)(nametable_address(row, column)))
+        };
+        CHECKED.iter().filter(|&&column| differs(column)).count() <= 1
+            || EDGE_CHECKED.iter().all(|&column| !differs(column))
     }
 }
 
