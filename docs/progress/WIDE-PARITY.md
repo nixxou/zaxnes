@@ -72,8 +72,10 @@ Next (owner's order):
       coming in, Bowser's hammers...; draw them in the margins and make them at the wide view's
       edge. Done: the water generator's Cheep Cheeps and the Bullet Bill frenzies (3 fish at most
       kept), Bowser's flames (kept by the reserve, drawn by a hook in `ProcBowserFlame`), short
-      firebars created ahead (no angle jump). Left: Lakitu, the flying Cheep Cheeps of 2-3/7-3,
-      Bowser's hammers, long firebars (2 slots).
+      firebars created ahead (no angle jump). Lakitu coming back (made at the wide edge, kept in
+      his game slot within the view). Left: Bowser's hammers, long firebars (2 slots), Lakitu's
+      first coming from the area's list (at the game's range). The flying Cheep Cheeps of 2-3/7-3
+      stay as they are (owner: they come from below, their place is fine).
 - [x] Pause: the sprites' x high bytes kept and written again while paused (owner's movie mv8 of
       2026-12-20: the margins' monsters came back on the screen).
 - [x] Glitch at the top (owner's movies mv9, mv10, 2026-12-21: cloud bits above the status bar
