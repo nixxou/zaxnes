@@ -186,7 +186,10 @@
   const STATE = '/zaxnes-web/state';
   // The ROMs shipped with the program (installed into ROMS by the program itself, once per
   // version: DEMO_MARKER says it was).
-  const BUNDLED = [{ title: 'FlappyZaxNes', file: 'FlappyZaxNes.nes', noteKey: 'demo' }];
+  const BUNDLED = [
+    { title: 'FlappyZaxNes', file: 'FlappyZaxNes.nes', noteKey: 'demo' },
+    { title: 'AccuracyCoin', file: 'AccuracyCoin.nes', noteKey: 'accuracy' },
+  ];
   const DEMO_MARKER = DATA + '/demo-game.txt';
   const ROM_FILE = /\.(nes|fds|unf|unif|zip|7z)$/i;
   // What the profile import takes: profiles, 3dSen's bundle, or an archive holding it (the
@@ -199,7 +202,7 @@
   const TEXT = {
     fr: {
       barRom: 'Ouvrir une ROM…', barProfile: 'Profils 3D…', barStorage: 'Stockage…',
-      romTitle: 'Ouvrir une ROM', romBundled: 'Incluses', romMine: 'Vos ROMs', demo: 'démo 3D',
+      romTitle: 'Ouvrir une ROM', romBundled: 'Incluses', romMine: 'Vos ROMs', demo: 'démo 3D', accuracy: 'test de précision, émulation fidèle',
       romNone: 'Aucune pour l’instant : les ROMs que vous ouvrez ou importez restent ici.',
       romComputer: 'Depuis votre ordinateur', romDrop: 'Déposez un fichier ici (.nes, .fds, .unf, .zip, .7z)',
       romBrowse: 'Jouer un fichier…', romImport: 'Importer…', fromUrl: 'Depuis une adresse', download: 'Télécharger',
@@ -237,7 +240,7 @@
     },
     en: {
       barRom: 'Open a ROM…', barProfile: '3D profiles…', barStorage: 'Storage…',
-      romTitle: 'Open a ROM', romBundled: 'Included', romMine: 'Your ROMs', demo: '3D demo',
+      romTitle: 'Open a ROM', romBundled: 'Included', romMine: 'Your ROMs', demo: '3D demo', accuracy: 'accuracy test, faithful emulation',
       romNone: 'None yet: the ROMs you open or import stay here.',
       romComputer: 'From your computer', romDrop: 'Drop a file here (.nes, .fds, .unf, .zip, .7z)',
       romBrowse: 'Play a file…', romImport: 'Import…', fromUrl: 'From an address', download: 'Download',
