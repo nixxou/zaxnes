@@ -12,9 +12,9 @@
 //! bottom left, bottom right), the four tables' pointers at `TileQuadPointersLo`/`Hi` of the fixed
 //! bank (`$F7E9`, the same in both builds), and its sub-palette is `t >> 6`.
 //!
-//! A vertical area is one page wide and the game wraps it there: what is past the screen's right
-//! edge is its left edge. The margins show the screen's own columns, from the nametables, on the
-//! same row.
+//! A vertical area is one page wide, the screen's own width: nothing is beside it, and the margins
+//! show nothing (the backdrop) rather than the area again (owner, 2026-12-21: repeating the shaft
+//! across the width makes no sense).
 //!
 //! The decoder checks itself against the PPU: a row whose centre does not show what the tile map
 //! gives (the title, the character select, a jar or subspace, the bonus chance, a transition)
@@ -131,18 +131,8 @@ impl MarginDecoder for SuperMarioBros2 {
         out: &mut Vec<DecodedTile>,
     ) -> bool {
         if memory.ram(IS_HORIZONTAL) == 0 {
-            // A vertical area wraps: the margins are the screen's own columns.
-            if row.fine_x != 0 || row.coarse_x() != 0 {
-                return false;
-            }
-            for column in columns {
-                let (tile, palette) = nametable_tile(memory, *row, column.rem_euclid(32));
-                out.push(DecodedTile {
-                    column,
-                    tile,
-                    palette,
-                });
-            }
+            // A vertical area is the screen's width: nothing beside it.
+            let _ = columns;
             return true;
         }
         let Some(area) = Area::of(memory) else {
@@ -167,19 +157,6 @@ impl MarginDecoder for SuperMarioBros2 {
         }
         true
     }
-}
-
-/// The tile and sub-palette the nametables hold at screen column `column` of `row`.
-fn nametable_tile(memory: &DecoderMemory<'_>, row: BackgroundRow, column: i32) -> (u8, u8) {
-    let address = nametable_address(row, column);
-    let tile = (memory.nametable)(address);
-    let table = address & 0x2C00;
-    let tile_column = address & 0x1F;
-    let tile_row = (address >> 5) & 0x1F;
-    let attribute =
-        (memory.nametable)(table | 0x03C0 | ((tile_row >> 2) << 3) | (tile_column >> 2));
-    let shift = ((tile_row & 2) << 1) | (tile_column & 2);
-    (tile, (attribute >> shift) & 3)
 }
 
 /// The nametable address of screen column `column` (0 = the left edge) of `row`, on the plane

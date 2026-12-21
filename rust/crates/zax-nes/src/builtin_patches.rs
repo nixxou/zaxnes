@@ -2711,6 +2711,15 @@ impl BuiltinPatch {
 
 /// The options of the Super Mario Bros. 2 (USA) widescreen patch.
 const SMB2_OPTIONS: &[HackOption] = &[
+    // A testing aid (a component of the pack): Select on the character select screen goes on
+    // to the next level (after 7-2, 1-1), the world box showing it.
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select on the character screen: next level)",
+        label_fr: "Sélecteur de niveau (Select sur l'écran des personnages : niveau suivant)",
+        bit: 0,
+        default: false,
+    },
     // A testing aid, a component of the pack: the player is never hurt (falling still kills).
     HackOption {
         key: "invincible",

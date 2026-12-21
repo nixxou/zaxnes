@@ -17,8 +17,9 @@ CHR tiles at `TileQuads[t >> 6] + 4 (t & $3F)` (top left, top right, bottom left
 its pointers at `TileQuadPointersLo`/`Hi` (`$F7E9` of the fixed bank, both builds), its
 sub-palette `t >> 6`. Past the area's first and last pages the margins are the backdrop.
 
-A vertical area is one page wide and wraps: the margins show the screen's own columns, from the
-nametables, on the same row (the left margin is the right of the screen and the other way round).
+A vertical area (`$EC` zero) is one page wide, the screen's own width: nothing is beside it, so
+its margins are the backdrop (owner, 2026-12-21: repeating the shaft across the width made no
+sense). The screens out of an area with `$EC` zero (the title, the character select) get the same.
 
 The decoder checks itself against the PPU: a row whose centre does not show the tile map (the
 title, the character select, a jar, subspace, the bonus chance, a title card, a transition) is
@@ -66,6 +67,7 @@ own bounds moved out.
 
 | Bit | Key | Label | Default | |
 |---|---|---|---|---|
+| 0 | `level_select` | Level select (Select on the character screen: next level) | off | an aid, a component of the pack (below) |
 | 1 | `invincible` | Invincible | off | an aid |
 | 2 | `no_slowdown` | No slowdown | on | 255 lines of overclock a frame |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) | off | an aid |
@@ -75,6 +77,22 @@ own bounds moved out.
 | 7 | `smb2_attacks_4_3` | Throws limited to 4:3 | off | what the player threw (`ObjectProjectileTimer` set) despawned at the game's own bounds |
 | 8 | `margin_edge_spawns` | Edge spawns at the widescreen edge | on | read at `$501D` bit 0 |
 | 9 | `margin_reserve` | Extra slots for the margins' enemies | on | read at `$501D` bit 1 |
+
+## The level select (`level_select`)
+
+A component of its own, its code in the zone with the rest. On the character select screen
+(`CharacterSelectMenuLoop`, `$E3A5`: `LDA Player1JoypadPress / AND #$80` becomes `JSR
+wide_char_select / NOP`), Select goes on to the next level, 1-1 after 7-2: `CurrentLevel` (`$0531`)
+and its `_Init` (`$04E7`), `CurrentWorld` (`$0635`) worked out from `WorldStartingLevel` (`$E012`),
+the area reset as for a level's start (`InitializeSomeLevelStuff`, `$E1FA`). "WORLD x LEVEL y" is
+written on row 8 above PLEASE SELECT (`$2108`) through the game's PPU buffer at `$0301`, with an NMI
+waited for (`WaitForNMI_TurnOnPPU`, `$EAA7`, Rev 1 `$EAAD`): the loop writes that buffer again
+before its own NMI. It is written when the screen comes up (its setup's `JSR $FE6E`, the CHR banks,
+at `$E232`, becomes `JSR wide_select_entry`, which sets the flag) and after each Select. The
+screen's font has a Z at `$F3`, where the title card's has its dash: the text spells LEVEL out. The
+places are the same in both builds; the pack checks `WorldStartingLevel` and the two routines.
+The code writes the text with immediates: the zone's code reads no data of its own (a data read at
+`$2000`-`$3FFF` reaches the PPU).
 
 ## The reserve (`margin_reserve`)
 
