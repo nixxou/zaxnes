@@ -59,9 +59,13 @@ own bounds moved out.
 
 * `invincible` (bit 1): `DamagePlayer`'s test of `DamageInvulnTime` made `LDA #$01` (`$B9FA` of
   bank 1, `$BABF` of bank 0); falling still kills.
-* `smooth_scroll` (bit 3): the gameplay NMI's `JSR ChangeCHRBanks` (`$EBA8`): the camera of the
-  picture coming reported at `$57F0`, the player's fraction when the screen moved as far as he did;
-  nothing in a vertical area or on a late frame.
+* `smooth_scroll` (bit 3): `WaitForNMI`'s `LDA #$00 / STA NMIWaitFlag` (`$EAB9`, Rev 1 `$EABF`),
+  the game's frame done, in the gameplay: the camera the next NMI scrolls to reported at `$57F0`
+  (reported from the NMI it was one picture late, a jerk at every wrap of the subpixel), with the player's fraction while the screen follows him (its
+  left at his x - `$78`). `ApplyPlayerPhysics` adds the speed's magnitude to `PlayerXSubpixel`
+  whichever way he goes: going left (his last way, kept while he stands) the camera is one pixel
+  less plus 1 - the subpixel, else it jerked by 2 pixels every few frames. No fraction at the area's
+  left edge; nothing in a vertical area or on a late frame.
 
 ## Options
 
