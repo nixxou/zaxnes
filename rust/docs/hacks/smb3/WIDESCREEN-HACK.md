@@ -53,7 +53,8 @@ of `wide_frame_end`, at the end of the frame's work. The widescreen is in three 
 (Base: the objects' visibility and sprites, their high bytes, the special objects made only from
 the original screen), "enemies" (Enemies in the margins, needing it: created and deleted as far out
 as the margin; the enemies the pass ahead made asleep, and grey, with those options; the Spike
-Cheeps and Parabeetles made at the wide view's edges with that one) and "mario" (Mario in the margins, needing it: his limit on the screen, the edges of
+Cheeps and Parabeetles made at the wide view's edges with that one; a slot kept free for the
+game's own column with that one) and "mario" (Mario in the margins, needing it: his limit on the screen, the edges of
 a screen that scrolls by itself, the crush test, his fireballs and hammers to the wide view's
 edges), with checks of the game's code the hack relies
 on: Object_DetermineHorzVis's width from the object's group, the loop `wide_horz_vis` stands for
@@ -159,6 +160,7 @@ Each is checked against the bytes it replaces; NOP (`$EA`) fill to the original 
 | 5 | `$B838` | `LDA $FD / CLC / ADC $B832,Y / AND #$F0 / STA $05 / LDA $12 / ADC $B834,Y` | `JSR wide_spawn_ahead / JMP $B847` |
 | 0 | `$D40F` | `LDA $FD / CLC / ADC $D3CC,Y` | `JSR wide_delete_low` |
 | 0 | `$D41E` | `ADC $D3D2,Y` | `JSR wide_delete_high` |
+| 5 | `$B911` | `LDX #4 / LDA $0661,X / BEQ / DEX / BPL / JMP $B956` (the slot of a level's object) | `JSR wide_spawn_slot / BCC / JMP $B91E / JMP $B956` |
 | 0 | `$D507` | `LDA $CE / BEQ / JMP $D520` (ObjState_Normal) | `JMP wide_normal` |
 | 5 | `$BD7F` | `LDA $12 / ADC #0 / STA $76,X` (LevelEvent_SpikeCheep) | `JSR wide_edge_x` |
 | 5 | `$BDDB` | `LDA $12 / ADC #0 / STA $76,X` (LevelEvent_Parabeetles) | `JSR wide_edge_x` |
@@ -198,6 +200,7 @@ reads them there; an aid of the pack (a component) is applied or not instead.
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | off | the asleep enemies' sprites drawn in grey (`$5101 + 4n` bit 0) |
 | 7 | `mario_attacks_4_3` | Mario's attacks limited to 4:3 / Attaques de Mario limitées au 4:3 | off | Mario's fireballs and hammers kept to the game's screen (removed 8 pixels short of the left edge or 11 of the right one); off, they go on to 8 - M and 244 + M, drawn there, meeting the tiles and hitting the enemies there (the tests in 16 bits, a high byte per projectile at EXT + `$22E`) |
 | 8 | `margin_edge_spawns` | Edge spawns at the widescreen edge / Apparitions au bord de l'écran élargi | on | the Spike Cheeps and Parabeetles the level events make at the screen's left or right edge made at the wide view's (the margin rounded up to 16 pixels further out) |
+| 9 | `margin_reserve` | A slot kept for the game's enemies / Une case gardée pour les ennemis du jeu | on | the pass ahead takes one of the game's five slots for the level's enemies only when two are free: an enemy of the game's own column always finds one, as in the game (no extra slots as SMB2's: an SMB3 object's state spans too many tables, some for slots 0-4 only). In 1-1, at margins 128 and 248, all five busy on 265 and 374 of 2400 frames without it, 0 and 34 with it |
 
 The options live in Zaxnes (`rust/crates/zax-nes/src/builtin_patches.rs`, `CATALOGUE`); all 0 is
 the hack with the game's slowdowns.
@@ -226,7 +229,7 @@ lag counters (`$57E0` lag frames, `$57E2` NMIs, 16-bit), for measuring only.
   original game; the level events the list holds (Cheep Cheep waves and the like) start that much
   earlier too. The game has 5 slots for the level's enemies; one that finds none free when its
   column comes is not created, as in the original game, which happens a little more often with
-  more enemies alive.
+  more enemies alive; the option margin_reserve keeps one of them for the game's own column.
 * Sprites an object writes itself outside its block and outside the game's two sprite writers get
   no high byte from it: they show 256 pixels away while it is in a margin (none met besides the
   troopas' head and wing, which are handled).
@@ -327,6 +330,7 @@ WV_ASLEEP       = EXT + $220    ; + slot (0-4): its enemy is asleep (created by 
 WV_STATE_SAVE   = EXT + $228    ; + slot (0-4): its state before the pass ahead
 WV_EDGE         = EXT + $22D    ; non-zero: the margins on and the edge spawns at the wide edges
 WV_PROJ_HI      = EXT + $22E    ; + projectile (2): the high byte of Mario's fireball's or hammer's x
+WV_KEEP         = EXT + $232    ; non-zero: the pass ahead leaves a slot free (option)
 WV_MP           = EXT + $230    ; the margin Mario's projectiles go to (0: the game's screen)
 WV_PDHI         = EXT + $231    ; the projectile at hand: high byte of its x on the screen + 4
 WV_OWNER        = EXT + $240    ; + sprite (66 bytes): 1 + the slot of the object that drew it
@@ -346,6 +350,7 @@ OPT_TINT        = $40           ; the asleep enemies drawn in grey
 OPT_ATTACKS_4_3 = $80           ; Mario's fireballs and hammers kept to the game's screen
 OPT_HI_EDGE     = $01           ; (bits 8-15) the enemies the game makes at the screen's edges
                                 ; made at the wide view's
+OPT_HI_KEEP     = $02           ; a slot kept free for the enemies of the game's own column
 NO_SLOWDOWN_LINES = 255
 
 ; The game.
@@ -522,7 +527,10 @@ wide_settings:
     LDA     WIDE_OPTIONS_HI
     AND     #OPT_HI_EDGE
     STA     WV_EDGE
+    LDA     WIDE_OPTIONS_HI
+    AND     #OPT_HI_KEEP
 @needs_margins:
+    STA     WV_KEEP
     LDA     #$00                        ; Mario's projectiles: the margin, unless kept to 4:3 or in
     LDY     LEVEL_VERTICAL              ; a vertical level
     BNE     @projectiles
@@ -1591,6 +1599,45 @@ wide_proj_poof:
     DEY
     RTS
 
+; ---------------------------------------------------------------------------- ;
+; The slot a level's object is created in (Level_ObjectsSpawnByScroll, PRG005_B911, in place of
+; its search of slots 4 to 0, which goes on at PRG005_B91E with X or gives up, the object left for
+; later): the same, but during the pass ahead, with the option margin_reserve, only when two
+; slots are free, so that the enemies of the game's own column always find one, as in the game.
+; C set and X the slot when there is one.
+wide_spawn_slot:
+    LDA     #$00
+    STA     WV_T0
+    LDX     #LEVEL_SLOTS - 1            ; how many are free
+@count:
+    LDA     OBJECTS_STATE,x
+    BNE     @busy
+    INC     WV_T0
+@busy:
+    DEX
+    BPL     @count
+    LDA     WV_T0
+    BEQ     @none
+    CMP     #$02
+    BCS     @find
+    LDA     WV_AHEAD                    ; one only: the game's pass, or the option off
+    BEQ     @find
+    LDA     WV_KEEP
+    BNE     @none
+@find:
+    LDX     #LEVEL_SLOTS - 1
+@slot:
+    LDA     OBJECTS_STATE,x
+    BEQ     @found
+    DEX
+    BPL     @slot
+@none:
+    CLC
+    RTS
+@found:
+    SEC
+    RTS
+
 wide_end:
 .ifdef PACK
 .assert wide_end <= $3000, error, "widescreen code past the zone's code half"
@@ -1704,6 +1751,10 @@ def hooks(sym, pack=False):
     # ... and deleted that much further (Object_DeleteOffScreen).
     put(0, 0xD40F, 'a5 fd 18 79 cc d3', jsr(sym['wide_delete_low']))
     put(0, 0xD41E, '79 d2 d3', jsr(sym['wide_delete_high']))
+    # The slot an object of the level gets: during the pass ahead, one left free for the game's
+    # column (PRG005_B911's search; option margin_reserve).
+    put(5, 0xB911, 'a2 04 bd 61 06 f0 06 ca 10 f8 4c 56 b9',
+        jsr(sym['wide_spawn_slot']) + bytes([0x90, 0x03]) + jmp(0xB91E) + jmp(0xB956))
     # The enemies the pass ahead made asleep until the game's window (ObjState_Normal; option
     # margin_freeze).
     put(0, 0xD507, 'a5 ce f0 03 4c 20 d5', jmp(sym['wide_normal']))
@@ -1809,7 +1860,7 @@ BUILDS = {
 
 # The hooks of the groups past the core: (8 KiB bank, address).
 ENEMIES = {(5, 0xB838), (5, 0xB884), (5, 0xB82E), (0, 0xD40F), (0, 0xD41E), (0, 0xD507),
-           (5, 0xBD7F), (5, 0xBDDB)}
+           (5, 0xBD7F), (5, 0xBDDB), (5, 0xB911)}
 MARIO = {(8, 0xB1CE), (9, 0xBCC0), (8, 0xA45A), (7, 0xA2C7), (7, 0xA3AD), (7, 0xA3C0), (7, 0xA3DB),
          (7, 0xA48C), (7, 0xA50D), (7, 0xA6A1), (7, 0xA730)}
 
@@ -1822,7 +1873,8 @@ MARIO = {(8, 0xB1CE), (9, 0xBCC0), (8, 0xA45A), (7, 0xA2C7), (7, 0xA3AD), (7, 0x
 # game's limit, its velocity cut, what follows) and wide_ascroll_edge (the edges' code).
 CHECKS = {
     'core': [(0, 0xD79E, 13), (0, 0xD7BD, 0x26), (0, 0xD792, 12)],
-    'enemies': [(5, 0xB832, 6), (5, 0xB847, 4), (0, 0xD3CC, 12), (0, 0xD50E, 8), (0, 0xD520, 6)],
+    'enemies': [(5, 0xB832, 6), (5, 0xB847, 4), (0, 0xD3CC, 12), (0, 0xD50E, 8), (0, 0xD520, 6),
+                (5, 0xB91E, 2), (5, 0xB956, 1)],
     'mario': [(8, 0xB1D2, 10), (8, 0xB1FC, 12), (8, 0xB208, 3), (9, 0xBCCA, 0x2A),
               (7, 0xA3E8, 2), (7, 0xA3F0, 4), (7, 0xA6A7, 5), (7, 0xA513, 2)],
 }

@@ -2525,6 +2525,16 @@ const SMB3_OPTIONS: &[HackOption] = &[
         bit: 8,
         default: true,
     },
+    // The game's five slots for the level's enemies: the wide view's column takes one only when
+    // two are free, so that an enemy of the game's own column always finds one, as in the game
+    // (no extra slots: an object's state spans too many tables); read at `$501D`.
+    HackOption {
+        key: "margin_reserve",
+        label: "A slot kept for the game's enemies",
+        label_fr: "Une case gardée pour les ennemis du jeu",
+        bit: 9,
+        default: true,
+    },
 ];
 
 /// The options of both Mega Man 4 patches, the same hack built for each, and of the Mega Man 5 and 6

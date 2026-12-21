@@ -183,3 +183,27 @@ bytes around them). Hack doc: `docs/hacks/smb2/WIDESCREEN-HACK.md`.
 Open: the bosses' own drawing routines in the margins (their rooms are one screen: not seen
 yet), Phanto, Wart's vegetable thrower, the title cards' margins (the backdrop colour), a run of
 the whole game in the app (owner), golden-core and perf.
+
+## Super Mario Bros. 3 — parity (2026-12-21, owner: "Fait smb3")
+
+The existing pack (5 builds: USA Rev 1, Japan, Japan Rev 1, Europe, Europe NTSC) brought to
+Kirby's options. Study: the captainsouthbird/smb3 disassembly (downloaded with the owner's OK, no
+licence: read only, kept out of git in `smb3wide/disasm/`). Hack doc:
+`docs/hacks/smb3/WIDESCREEN-HACK.md`.
+- [x] `margin_enemies` (bit 4, on): created and deleted as far as the margin, or the game's limits.
+- [x] `margin_freeze` / `margin_freeze_tint` (bits 5-6, off): an enemy the pass ahead made runs its
+      halted action (Player_HaltGame set around it: drawn, standing) until the game's window
+      (-32 to 272) or 64 px from Mario; grey through `$5101 + 4n`. 1-1: asleep at rel 304-385,
+      woken by 259, 6 tinted sprites each.
+- [x] `margin_edge_spawns` (bit 8, on): Spike Cheeps and Parabeetles at the wide edges (1-1 with
+      the Parabeetle event forced: 0/255 off, -127/382 on at margin 128).
+- [x] `smooth_scroll` aid (component): camera reported at the end of the frame's work with
+      Mario's fraction (`$074D`) when the screen follows him.
+- [x] Mario's fireballs and hammers to the margins (16-bit x per projectile, removal at 8 - M /
+      244 + M, sprites' high bytes, tile and hit tests in 16 bits) and `mario_attacks_4_3` (bit 7,
+      off). A goomba at x = 300 is killed at 269 with the margins, at 235 with 4:3.
+- [x] `margin_reserve` (bit 9, on): no extra slots (an object's state spans too many tables), the
+      pass ahead takes a slot only when two are free. 1-1: every enemy of the plain run made in all
+      configs; frames with the five slots busy 265/374 → 0/34 at 128/248.
+- [x] Portable states (survey): no change (Europe's 2-pixel differences were there before).
+Open: a run of the game in the app (owner), golden-core and perf.
