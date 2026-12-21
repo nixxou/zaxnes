@@ -19,7 +19,7 @@ which live and show in the margins, and the options.
 |---|---|
 | Source ROMs | *Castlevania (USA)* and *Castlevania (USA) (Rev 1)*, UNROM (mapper 2), 128 KiB PRG (8 banks of 16 KiB, bank 7 fixed at `$C000`-`$FFFF`, the others switched at `$8000`), 8 KiB CHR-RAM |
 | Source data (iNES header excluded) | base build CRC-32 `0AC1AA8F`, Rev 1 CRC-32 `B668C7FC` |
-| Target data | base build CRC-32 `BCA66AEF`, Rev 1 CRC-32 `17A19A8D` (the hack's version in savestate headers; `tools/build.py` prints it) |
+| Target data | Rev 1 CRC-32 `2506F8EC` (the hack's version in savestate headers; `tools/build.py` prints it for each build) |
 | Changes | 2 KiB of code at PRG offset `$15F00`-`$166FF` (bank 5 from its page `$1F`, `$FF` fill in both builds), hooks in banks 0, 6 and 7; size and layout unchanged |
 | Patches | `castlevania-usa-widescreen.bps` (built by `tools/build.py`, kept in the private sources repository, not published) and `castlevania-usa-rev1-widescreen.bps`, made against the data without header |
 
@@ -39,7 +39,8 @@ The ROM keeps its size and layout: a state made without the hack restores with i
 --pack <out.zxpk> [--ntsc]`, with `ZAXNES_TOOLS` set to Zaxnes' `rust/tools`; `docs/HACK-PACKS.md`,
 `WIDESCREEN-EXTENSION.md` 7.1). The packs are format 2, written by Zaxnes' shared builder
 (`hackpack.py`): UxROM, each hook a 16 KiB bank and a CPU address. The widescreen is in four
-groups: "core" (Base), and, each needing it, "edge spawns", "platforms" and "copies" (the four
+groups: "core" (Base), and, each needing it, "edge spawns", "platforms", "attacks" (Simon's
+weapons in the margins) and "copies" (the four
 places an object takes its parent's x: a ROM hack that put something else at one of them, The Holy
 Relics, takes the rest). Checks (`CHECKS`) hold the game's code the hack's code relies on: the
 state dispatch's start, the routine moving an object by the scroll, the reads of the rooms'
@@ -190,6 +191,14 @@ the fixed bank; banks 0 and 6 are those the game maps at `$8000` while the routi
 | 7 | `$E02B`, `$ECFF`, `$ED6E` | `$E050`, `$ED23`, `$ED92` | `LDA $038C,X / STA $038C,Y` | `JSR wide_copy_x` |
 | 7 | `$EFC5` | `$EFE9` | `LDA $038C,Y / STA $038C,X` | `JSR wide_copy_x_back` |
 | 7 | `$DD2B` | `$DD50` | `LDA $0300,X / ORA #$80 / STA $0300,X` | `JSR wide_edge_hide` |
+| 7 | `$E4BC` | `$E4E0` | `LDA $0300,X` (the hit tests' gate, a BEQ after) | `JSR wide_hit_gate` |
+| 7 | `$E4E6` | `$E50A` | `LDA $5C / BEQ` (to the whip's test) | `JSR wide_whip_gate / NOP` |
+| 7 | `$E617` | `$E63B` | `LDA $038C,Y / SEC / SBC $038C,X / BCS / EOR #$FF / ADC #1` (a weapon's distance) | `JSR wide_weapon_dist` |
+| 7 | `$E696` | `$E6BA` | `NOP / LDA $046C` (Simon's contact) | `JSR wide_contact_gate / NOP` |
+
+The last four are the group "attacks" (Europe `$E4EC`, `$E516`, `$E647`, `$E6C6`; Japan `$E53E`,
+`$E567`, `$E698`, `$E717`; PlayChoice-10 by the base build's layout, `$E4D5`, `$E4FF`, `$E630`,
+`$E6AF`, not checked against a ROM).
 
 The spawners' loop returns to the next spawner through an `RTS` after it pushes a word read from
 the table at `$F3F9` (data, not code): the hack puts its own address minus one there, and
@@ -200,13 +209,22 @@ the table at `$F3F9` (data, not code): the hack puts its own address minus one t
 ## 5. Options
 
 The options the player can turn on or off (the game's hacks screen, with the advanced mode on);
-Zaxnes writes their bits at `$500A` every frame, the hack reads them there.
+Zaxnes writes their bits at `$500A` (bits 0-7) and `$501D` (bits 8-15) every frame, the hack
+reads them there.
 
 | Bit | Key | Label | Default | Effect |
 |---|---|---|---|---|
 | 0 | `level_select` | Level select (Select: next stage) / Sélecteur de niveau (Select : stage suivant) | off | a testing aid: Select in a stage (state `$05`, `$F4` clear) goes on to the next stage (after the last, stage 18, the first), as a routine the base build keeps unused does (`$CF61`): the state that begins a stage (`$06`) with the graphics of the stage's block (`$C861`, then `$FCFF`; Rev 1 `$C8B0`, `$FD23`), and the life that state takes given back |
 | 1 | `invincible` | Invincible | off | a testing aid: a hit takes nothing from Simon's health (`wide_damage`); pits still kill |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock instead of none: the game never runs late (no lag frame) |
+| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | an aid: after the state dispatch, while playing, the camera `$2F:$2E` reported at `$57F0`-`$57F2` (status `$01` last; Simon walks by whole pixels: no fraction). Stage 1: the report is the scroll the PPU draws the next picture with, frame for frame |
+| 4 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the objects followed in 16 bits and kept as far as the margins; off, the game's bounds (`wide_bounds` and the terrain the game's, the 9-bit objects removed 64 pixels past an edge), the margins still showing what the game keeps there |
+| 7 | `simon_attacks_4_3` | Simon's attacks limited to 4:3 / Attaques de Simon limitées au 4:3 | off | Simon's weapons hit nothing past an edge (the hack's behaviour so far); off, an object past an edge (flags `$01`) goes to the weapons' test alone, their distance across in 16 bits from both 9-bit x, never to the whip's test or Simon's contact (its 8-bit x would be 256 pixels off). Stage 1, daggers thrown running right: a candle at x 284 burnt, none with the option |
+| 8 | `margin_edge_spawns` | Edge spawns at the widescreen edge / Apparitions au bord de l'écran élargi | on | the spawners' enemies made at an edge place put the objects' margin further out (`$501D` bit 0; needs `margin_enemies`) |
+
+There is no `margin_freeze`: Castlevania makes no enemy ahead of the screen that the margins would
+show early (the margins hold the objects leaving the screen and those its spawners make at the
+edges, which come in on their own), and the spawners keep the game's slots, so no reserve either.
 
 The options live in Zaxnes (`rust/crates/zax-nes/src/builtin_patches.rs`, `CASTLEVANIA_OPTIONS`,
 shared by both patches); all 0 is the hack with the game's slowdowns.
@@ -239,7 +257,8 @@ of `$FF` as a TargetCopy). `WIDE_SKIP=<hex addresses>` leaves hooks out, for tes
   spawner's own place (a panther on its ledge) appears where the game puts it.
 * An enemy past an edge walks on the edge's ground, not on the ground under it in the margin (the
   terrain ring holds nothing past what the game has drawn), until it comes onto the screen.
-* Nothing in a margin touches Simon or his weapons, and an enemy in a margin does not shoot.
+* Nothing in a margin touches Simon or his whip, and an enemy in a margin does not shoot; his
+  thrown weapons do hit there (unless `simon_attacks_4_3`).
 * The cross keeps the game's bounds; it reaches an edge only at the end of a room.
 * Objects outside the room (past its ends, where the game still keeps some) are not drawn.
 * No vertical margin (the decoder draws the sides only).
@@ -285,7 +304,10 @@ WIDE_LEFT       = EXT + $004         ; nametable columns shown left of the scree
 WIDE_RIGHT      = EXT + $005         ; and right of it
 WIDE_OVERCLOCK  = EXT + $006         ; extra scanlines of CPU time per frame
 WIDE_LAYOUT     = EXT + $007         ; bit 1: sprites free of the extents
-WIDE_OPTIONS    = EXT + $00A         ; R: the options the player turned on
+WIDE_OPTIONS    = EXT + $00A         ; R: the options the player turned on (bits 0-7)
+WIDE_OPTIONS_HI = EXT + $01D         ; R: and bits 8-15
+REPORT          = EXT + $7F0         ; the camera report of the smooth scrolling (+1 x, +2 x
+                                     ; high, status $01 last)
 WIDE_SPRHI      = EXT + $100         ; + 4 n: high byte of the x of sprite n, for the next OAM DMA
 
 MAX_MARGIN      = 248           ; the most the extension shows sprites in
@@ -304,6 +326,12 @@ WV_END          = EXT + $207         ; the room's end, in screens
 WV_FAR          = EXT + $208         ; the 9-bit objects' margin: max(MO, 64)
 WV_FARL         = EXT + $209         ; and 256 - it
 WV_SPX          = EXT + $20A         ; the x of the spawner being run
+WV_ME           = EXT + $20B         ; non-zero: the objects live in the margins (option)
+WV_EDGE         = EXT + $20C         ; non-zero: the spawners' enemies come from the margins
+WV_ATT          = EXT + $20D         ; non-zero: Simon's weapons hit in the margins (option)
+WV_MHIT         = EXT + $20E         ; non-zero: the object tested for hits is in a margin
+WV_HO           = EXT + $20F         ; the high bytes of the object's and the weapon's 16-bit x
+WV_HW           = EXT + $210
 ; Per object slot: the 16-bit screen x of an object the game removes at the edges of the screen,
 ; followed from frame to frame, and the frame it was last followed.
 WX_LO           = EXT + $220
@@ -314,6 +342,10 @@ WX_SEEN         = EXT + $260
 OPT_LEVEL_SELECT = $01          ; Select in a stage: the next stage
 OPT_INVINCIBLE  = $02           ; Simon never hurt (pits still kill)
 OPT_NO_SLOWDOWN = $04           ; 255 lines of overclock: no lag frame
+OPT_SMOOTH      = $08           ; an aid: the camera reported to Zaxnes
+OPT_MARGINS     = $10           ; the objects live in the margins (off: the game's bounds)
+OPT_ATTACKS_4_3 = $80           ; Simon's weapons kept to the original screen
+OPT_HI_EDGE     = $01           ; (bits 8-15) the spawners' enemies come from the margins
 
 ; ---------------------------------------------------------------------------- ;
 ; The game.
@@ -328,6 +360,7 @@ ROOM_LENGTHS    = $FC1B
 LOAD_BLOCK      = $FD8E
 BLOCK_OF_STAGE  = $C8D4
 DAMAGE_TABLE    = $E7C3
+WHIP_TEST       = $E56E
 .elseif .defined(PC10)
 ; Castlevania (PlayChoice-10): the base build's data banks, its code banks rebuilt (the state
 ; dispatch $24 further, most routines from $D000 on $19 further), the same RAM.
@@ -337,6 +370,7 @@ SPAWNER_NEXT    = $F372
 ROOM_LENGTHS    = $FBA5
 LOAD_BLOCK      = $FD18
 BLOCK_OF_STAGE  = $C885
+WHIP_TEST       = $E506
 .elseif .defined(EUROPE)
 ; Castlevania (Europe): the USA builds' data banks, its code banks rebuilt (as the Rev 1's, most
 ; routines $0C further), the same RAM.
@@ -346,6 +380,7 @@ SPAWNER_NEXT    = $F389
 ROOM_LENGTHS    = $FBB7
 LOAD_BLOCK      = $FD2A
 BLOCK_OF_STAGE  = $C8B0
+WHIP_TEST       = $E51D
 .elseif .defined(REV1)
 DISPATCH        = $C1E4         ; the game's state dispatch, called by the NMI
 MOVE_SCROLL     = $EACB         ; an object's x moved by the scroll of the frame
@@ -353,6 +388,7 @@ SPAWNER_NEXT    = $F37D         ; the spawners' loop, on to the next one
 ROOM_LENGTHS    = $FBB0         ; per stage: the camera's last screen in its rooms 0 and 1
 LOAD_BLOCK      = $FD23         ; loads the graphics of block A
 BLOCK_OF_STAGE  = $C8B0         ; the block of each stage
+WHIP_TEST       = $E511         ; the test of the whip against an object
 .else
 DISPATCH        = $C1A1
 MOVE_SCROLL     = $EAA7
@@ -360,7 +396,10 @@ SPAWNER_NEXT    = $F359
 ROOM_LENGTHS    = $FB8C
 LOAD_BLOCK      = $FCFF
 BLOCK_OF_STAGE  = $C861
+WHIP_TEST       = $E4ED
 .endif
+WHIP_ACTIVE     = $5C           ; non-zero: no whip test this frame (the game goes to the weapons)
+ACTION_TYPE     = $046C
 
 ; An object slot ($00-$1B): its x is 9-bit, bit 0 of its flags the high bit (x 256-511 is off
 ; the screen: the game keeps its objects alive from 64 pixels left of the screen to 64 right of
@@ -421,7 +460,12 @@ wide_frame:
 .ifndef ZONE_DATA
         JSR level_select
 .endif
+        LDA WIDE_OPTIONS        ; smooth scrolling (the aid, option bit 3): the dispatch, then
+        AND #OPT_SMOOTH         ; the camera it left
+        BNE :+
         JMP DISPATCH
+:       JSR DISPATCH
+        JMP wide_report
 
 .ifdef ZONE_DATA
 ; The state dispatch's start (in place of INC $1A / LDA STATE).
@@ -521,6 +565,31 @@ wide_settings:
         SEC
         SBC WV_FAR
         STA WV_FARL
+        ; The options that need a margin: the objects in the margins (off, the game's bounds and
+        ; its 64 pixels), the spawners' enemies from the margins, the weapons there.
+        LDA #0
+        STA WV_ME
+        STA WV_EDGE
+        STA WV_ATT
+        LDA WV_M
+        BEQ @options
+        LDA WIDE_OPTIONS
+        AND #OPT_ATTACKS_4_3
+        EOR #OPT_ATTACKS_4_3
+        STA WV_ATT
+        LDA WIDE_OPTIONS
+        AND #OPT_MARGINS
+        STA WV_ME
+        BNE :+
+        LDA #64
+        STA WV_FAR
+        LDA #$C0
+        STA WV_FARL
+        BNE @options
+:       LDA WIDE_OPTIONS_HI
+        AND #OPT_HI_EDGE
+        STA WV_EDGE
+@options:
         ; The room's end: a screen past the camera's last (the high nibble of the stage's length
         ; for room 0, the low one for room 1, as the game reads it at $CFF0).
         LDX STAGE
@@ -639,7 +708,7 @@ wide_sprite_x:
 ; the game's other objects.
 
 wide_bounds:
-        LDA WV_M
+        LDA WV_ME
         BEQ @game
         ; The cross keeps the game's bounds: it only reaches an edge at the end of a room, where the
         ; margin past it is outside the room, and it turns back there (Simon stays in the middle
@@ -737,7 +806,7 @@ wide_follow:
 
 wide_terrain_x:
         PHA
-        LDA WV_M
+        LDA WV_ME
         BNE @wide
         PLA
         CLC
@@ -802,7 +871,7 @@ wide_before_spawner:
         RTS
 
 wide_after_spawner:
-        LDA WV_M
+        LDA WV_EDGE
         BEQ @done
         LDX NEW_SLOT
         BMI @done
@@ -860,6 +929,8 @@ wide_edge_hide:
 ; it touches nothing there, as the objects of the margins touch nothing.
 
 wide_weapon_hits:
+        LDA WV_ATT              ; the weapons hit in the margins: the game's test, its distance
+        BNE :+                  ; in 16 bits (wide_weapon_dist)
         LDA OBJ_FLAGS,Y
         AND #$01
         BEQ :+
@@ -868,6 +939,122 @@ wide_weapon_hits:
 :       LDA OBJ_KIND,Y
 :       CMP #6
         RTS
+
+; Simon's weapons against an object of the margins (unless the option simon_attacks_4_3). The game tests an object for hits (whip, weapons, then Simon's contact) only
+; when its flags are 0, on the screen: one past an edge (flags 1) is let in to the weapons' test
+; alone, its 8-bit x meaningless to the whip's and Simon's tests (256 pixels away).
+
+; The object's flags (in place of LDA OBJ_FLAGS,X, a BEQ to the tests after): Z set to test it.
+wide_hit_gate:
+        LDA #0
+        STA WV_MHIT
+        LDA OBJ_FLAGS,X
+        BEQ @rts
+        CMP #$01
+        BNE @rts
+        LDA WV_ATT
+        BEQ @off
+        LDA #1
+        STA WV_MHIT
+        LDA #0
+        RTS
+@off:   LDA #1
+@rts:   RTS
+
+; The whip's test (in place of LDA WHIP_ACTIVE / BEQ WHIP_TEST; a JMP to the weapons' test
+; follows): not for an object of the margins.
+wide_whip_gate:
+        LDA WV_MHIT
+        BNE @weapons
+        LDA WHIP_ACTIVE
+        BNE @weapons
+        PLA
+        PLA
+        JMP WHIP_TEST
+@weapons:
+        RTS
+
+; Simon's contact (in place of NOP / LDA ACTION_TYPE, after the weapons): not for an object of the
+; margins (the routine returns).
+wide_contact_gate:
+        LDA WV_MHIT
+        BEQ @game
+        LDA #0
+        STA WV_MHIT
+        PLA
+        PLA
+        RTS
+@game:  LDA ACTION_TYPE
+        RTS
+
+; A weapon's distance across to the object (in place of LDA OBJ_X,Y / SEC / SBC OBJ_X,X / BCS / EOR
+; #$FF / ADC #1; Y the weapon, X the object, a CMP with the reach follows): from both 16-bit x
+; (the 9-bit x, bit 0 of the flags: 256 + x right of the screen below 128, x - 256 left of it), the
+; difference's size, $FF from 256 on.
+wide_weapon_dist:
+        LDA OBJ_FLAGS,X
+        JSR x_high_x
+        STA WV_HO
+        LDA OBJ_FLAGS,Y
+        JSR x_high_y
+        STA WV_HW
+        LDA OBJ_X,Y
+        SEC
+        SBC OBJ_X,X
+        STA WV_T
+        LDA WV_HW               ; the difference's high byte, with the low one's borrow
+        SBC WV_HO
+        BEQ @positive
+        CMP #$FF
+        BNE @far
+        LDA WV_T                ; negative: -256 to -1
+        BEQ @far
+        EOR #$FF
+        CLC
+        ADC #1
+        RTS
+@positive:
+        LDA WV_T
+        RTS
+@far:   LDA #$FF
+        RTS
+
+; The high byte of slot Y's (x_high_y) or slot X's (x_high_x) 16-bit x, A its flags.
+x_high_y:
+        AND #$01
+        BEQ @rts
+        LDA OBJ_X,Y
+        BMI @left
+        LDA #$01
+        RTS
+@left:  LDA #$FF
+@rts:   RTS
+
+x_high_x:
+        AND #$01
+        BEQ @rts
+        LDA OBJ_X,X
+        BMI @left
+        LDA #$01
+        RTS
+@left:  LDA #$FF
+@rts:   RTS
+
+; ---------------------------------------------------------------------------- ;
+; Smooth scrolling (the aid smooth_scroll, option bit 3; after the state dispatch, the frame's
+; work done): the camera of the frame coming, the room's x of the screen's left edge, reported to
+; Zaxnes (status $57F0 last: across, whole pixels: Simon walks by whole pixels), while playing.
+wide_report:
+        LDA STATE
+        CMP #STATE_PLAYING
+        BNE @done
+        LDA CAMERA_LO
+        STA REPORT + 1
+        LDA CAMERA_HI
+        STA REPORT + 2
+        LDA #$01
+        STA REPORT
+@done:  RTS
 
 ; ---------------------------------------------------------------------------- ;
 ; The objects the game keeps in 9 bits (its check after their routine, $EAB9: Medusa heads, bats,
@@ -1084,14 +1271,14 @@ def hooks(build, sym):
         put(7, 0xE734, '38 e5 4b 85 45', jsr(sym['wide_damage']))
         fixed = {'bounds': (0xEA0C, '20 a7 ea'), 'terrain': 0xEC11, 'hide': 0xDD2B,
                  'spawner': 0xF3AF, 'spawner_return': (0xF3F9, '58 f3'),
-                 'weapon': 0xE5D6, 'hide9': 0xEAD1, 'far9': 0xEAD9,
+                 'weapon': 0xE5D6, 'attacks': (0xE4BC, 0xE4E6, 0xE617, 0xE696), 'hide9': 0xEAD1, 'far9': 0xEAD9,
                  'copies': (0xE02B, 0xECFF, 0xED6E), 'copy_back': 0xEFC5}
     elif build == REV1:
         put(7, 0xC0A4, '20 e4 c1', jsr(sym['wide_frame']))
         put(7, 0xE758, '38 e5 4b 85 45', jsr(sym['wide_damage']))
         fixed = {'bounds': (0xEA30, '20 cb ea'), 'terrain': 0xEC35, 'hide': 0xDD50,
                  'spawner': 0xF3D3, 'spawner_return': (0xF41D, '7c f3'),
-                 'weapon': 0xE5FA, 'hide9': 0xEAF5, 'far9': 0xEAFD,
+                 'weapon': 0xE5FA, 'attacks': (0xE4E0, 0xE50A, 0xE63B, 0xE6BA), 'hide9': 0xEAF5, 'far9': 0xEAFD,
                  'copies': (0xE050, 0xED23, 0xED92), 'copy_back': 0xEFE9}
     elif build == PC10:
         # PlayChoice-10: the base build's code rebuilt (the NMI's start and the state dispatch
@@ -1100,7 +1287,7 @@ def hooks(build, sym):
         put(7, 0xE74D, '38 e5 4b 85 45', jsr(sym['wide_damage']))
         fixed = {'bounds': (0xEA25, '20 c0 ea'), 'terrain': 0xEC2A, 'hide': 0xDD44,
                  'spawner': 0xF3C8, 'spawner_return': (0xF412, '71 f3'),
-                 'weapon': 0xE5EF, 'hide9': 0xEAEA, 'far9': 0xEAF2,
+                 'weapon': 0xE5EF, 'attacks': (0xE4D5, 0xE4FF, 0xE630, 0xE6AF), 'hide9': 0xEAEA, 'far9': 0xEAF2,
                  'copies': (0xE044, 0xED18, 0xED87), 'copy_back': 0xEFDE}
     elif build == JAPAN:
         # Japan: its own build of the code; a hit's damage from a table (SEC / SBC $E7C3,Y /
@@ -1109,7 +1296,7 @@ def hooks(build, sym):
         put(7, 0xE7BC, '38 f9 c3 e7 85 45', jsr(sym['wide_damage']))
         fixed = {'bounds': (0xEA9D, '20 38 eb'), 'terrain': 0xECA2, 'hide': 0xDDAB,
                  'spawner': 0xF440, 'spawner_return': (0xF48A, 'e9 f3'),
-                 'weapon': 0xE657, 'hide9': 0xEB62, 'far9': 0xEB6A,
+                 'weapon': 0xE657, 'attacks': (0xE53E, 0xE567, 0xE698, 0xE717), 'hide9': 0xEB62, 'far9': 0xEB6A,
                  'copies': (0xE0AB, 0xED90, 0xEDFF), 'copy_back': 0xF056}
     else:
         # Europe: the Rev 1's code, most of it $0C further.
@@ -1117,7 +1304,7 @@ def hooks(build, sym):
         put(7, 0xE764, '38 e5 4b 85 45', jsr(sym['wide_damage']))
         fixed = {'bounds': (0xEA3C, '20 d7 ea'), 'terrain': 0xEC41, 'hide': 0xDD5B,
                  'spawner': 0xF3DF, 'spawner_return': (0xF429, '88 f3'),
-                 'weapon': 0xE606, 'hide9': 0xEB01, 'far9': 0xEB09,
+                 'weapon': 0xE606, 'attacks': (0xE4EC, 0xE516, 0xE647, 0xE6C6), 'hide9': 0xEB01, 'far9': 0xEB09,
                  'copies': (0xE05B, 0xED2F, 0xED9E), 'copy_back': 0xEFF5}
     # The pack's level select, an aid of its own: the state dispatch's start (INC $1A / LDA $18,
     # the same in every build).
@@ -1139,6 +1326,16 @@ def hooks(build, sym):
     put(7, address, word, bytes([target & 0xFF, target >> 8]), 'edge spawns')
     # Simon's weapons: one past an edge touches nothing (LDA $0584,Y / CMP #6).
     put(7, fixed['weapon'], 'b9 84 05 c9 06', jsr(sym['wide_weapon_hits']))
+    # The weapons hit the objects of the margins (unless the option simon_attacks_4_3): such an
+    # object let in to the hit tests (its flags, LDA $0300,X before a BEQ), the whip's test
+    # (LDA $5C / BEQ) and Simon's contact (NOP / LDA $046C) not for it, the weapons' distance
+    # across in 16 bits (LDA $038C,Y / SEC / SBC $038C,X / BCS / EOR #$FF / ADC #1). A group of
+    # its own (PlayChoice-10's places are the base build's layout, not checked against a ROM).
+    gate, whip, dist, contact = fixed['attacks']
+    put(7, gate, 'bd 00 03', jsr(sym['wide_hit_gate']), 'attacks')
+    put(7, whip, 'a5 5c f0 03', jsr(sym['wide_whip_gate']), 'attacks')
+    put(7, dist, 'b9 8c 03 38 fd 8c 03 b0 04 49 ff 69 01', jsr(sym['wide_weapon_dist']), 'attacks')
+    put(7, contact, 'ea ad 6c 04', jsr(sym['wide_contact_gate']), 'attacks')
     # The objects the game keeps in 9 bits: not hidden near the edges, and kept as far as the
     # margins (CPY #$40 / BCC / CPY #$C0 / BCS $EAD6, base build).
     put(7, fixed['hide9'], 'a9 80 9d 00 03', jsr(sym['wide_hide_near_edge']))
@@ -1255,6 +1452,9 @@ def pack(data, crc, window, sym, out, ntsc=False):
                                       label_fr='Plateformes mobiles'),
         'copies': widescreen.group('copies', requires=['core'], label='Objects born in the margins',
                                    label_fr='Objets nés dans les marges'),
+        'attacks': widescreen.group('attacks', requires=['core'],
+                                    label="Simon's weapons in the margins",
+                                    label_fr='Armes de Simon dans les marges'),
         # An aid: a component of its own, applied while its option is on, with or without the
         # widescreen (its code in the zone, its hook its own).
         'level select': pack.component('level_select').group(
@@ -1283,6 +1483,9 @@ def pack(data, crc, window, sym, out, ntsc=False):
     used = (len(window.rstrip(b'\xff')) + 0xFF) & ~0xFF
     pack.name = game + (' (NTSC)' if ntsc and REGION[crc] != 'ntsc' else '') + ' widescreen'
     pack.code = window[:used]
+    # Portable savestates (zax-nes portable_state_tests.rs): a state made with or without the
+    # hack goes on the same in the other mode.
+    pack.states(to_off=True, to_on=True)
     result = pack.build(data, 0x20000)
     open(out, 'wb').write(result)
     print(f'{out}: {len(result)} bytes ({used} of code, {len(core.hooks)} hooks), '

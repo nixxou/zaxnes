@@ -228,3 +228,20 @@ their twins, level select and invincibility. Added, no new hook (all in the hack
       differ from the game).
 Open: a run in the app (owner); shots into a margin that shows a room no nametable holds stop at
 the screen's edge (no walls known there).
+
+## Castlevania — parity (2026-12-21, owner: "Castlevania"; "un disassembly est impératif")
+
+Studied from the labelled disassembly of the Rev 1 (cvclean.asm.txt, josephstevenspgh, owner's
+OK), now committed in the hacks repo with SMB3's and Metroid's (owner: every game's disassembly in
+its hack folder; WORKFLOW.md). Five packs rebuilt (PlayChoice-10: no ROM here, unchanged).
+- [x] `margin_enemies` (bit 4, on): off, the game's bounds (objects not followed, terrain and
+      the 9-bit 64 pixels as the game).
+- [x] `margin_edge_spawns` (bit 8, on): the spawners' push to the margins' edges (it was always
+      on).
+- [x] `simon_attacks_4_3` (bit 7, off): new group "attacks" (4 hooks per build): an object past an
+      edge goes to the weapons' test alone (no whip, no Simon contact), the distance in 16 bits.
+      Stage 1, daggers: a candle at x 284 burnt; none with the option or with the margins off.
+- [x] `smooth_scroll` aid (bit 3): camera `$2F:$2E` after the dispatch = the scroll the PPU draws,
+      frame for frame.
+- [x] No freeze/reserve: nothing made ahead of the screen; the spawners keep the game's slots.
+- [x] Survey: as before today (Japan's idle=0 at 900 already there).

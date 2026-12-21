@@ -2628,6 +2628,42 @@ const CASTLEVANIA_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
+    // The camera reported from the game's RAM ($2F:$2E, after the frame's work).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The objects followed and kept as far as the margins (Kirby's key); off, the game's bounds
+    // (64 pixels past the edges for the 9-bit ones), the margins still showing what it keeps.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 4,
+        default: true,
+    },
+    // Simon's weapons kept from the margins, as before this option: off by default, a dagger or
+    // an axe hits the enemies there (the game's test, its distance in 16 bits; never the whip or
+    // Simon's contact).
+    HackOption {
+        key: "simon_attacks_4_3",
+        label: "Simon's attacks limited to 4:3",
+        label_fr: "Attaques de Simon limitées au 4:3",
+        bit: 7,
+        default: false,
+    },
+    // The spawners' enemies (zombies, bats, Medusa heads...) made at the margins' edges instead of
+    // the screen's; read at `$501D`.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Edge spawns at the widescreen edge",
+        label_fr: "Apparitions au bord de l'écran élargi",
+        bit: 8,
+        default: true,
+    },
 ];
 
 impl BuiltinPatch {
