@@ -54,13 +54,16 @@ of `wide_frame_end`, at the end of the frame's work. The widescreen is in three 
 the original screen), "enemies" (Enemies in the margins, needing it: created and deleted as far out
 as the margin; the enemies the pass ahead made asleep, and grey, with those options; the Spike
 Cheeps and Parabeetles made at the wide view's edges with that one) and "mario" (Mario in the margins, needing it: his limit on the screen, the edges of
-a screen that scrolls by itself, the crush test), with checks of the game's code the hack relies
+a screen that scrolls by itself, the crush test, his fireballs and hammers to the wide view's
+edges), with checks of the game's code the hack relies
 on: Object_DetermineHorzVis's width from the object's group, the loop `wide_horz_vis` stands for
 and the widths it reads (`$D79E`, `$D7BD`, `$D792` of bank 0); the look-ahead tables and the start
 of Level_ObjectsSpawnByScroll, where `wide_spawn_ahead` goes on, and the deletion limits (`$B832`,
 `$B847` of bank 5, `$D3CC`), Object_DoNormal and Object_DoHaltedAction, where `wide_normal` goes
 (`$D50E`, `$D520`); where `wide_player_limit` and `wide_ascroll_edge` go on (`$B1D2`,
-`$B1FC`, `$B208` of bank 8, `$BCCA`-`$BCF3` of bank 9). The testing aids are components of their
+`$B1FC`, `$B208` of bank 8, `$BCCA`-`$BCF3` of bank 9), and the projectiles' code the hooks of bank 7
+go on with (its BGE and `ADC #-8 / STA $0D` after the removal test, the hit test's width compare,
+the tile fetch after the screen's high byte; bank 7 is 4 bytes earlier in both Japanese builds). The testing aids are components of their
 own, on with or without the widescreen: "smooth_scroll" (the camera reported from the game's RAM,
 `GraphicsBuf_Prep_And_WaitVSync`'s `LDA #1 / STA $1C` at `$96F3` of bank 30, 15 bytes earlier in
 Japan and 7 in Europe, made `JSR wide_smooth`; its code is the window's), and, without code, "level_select" makes the title's dead test of
@@ -160,6 +163,14 @@ Each is checked against the bytes it replaces; NOP (`$EA`) fill to the original 
 | 5 | `$BD7F` | `LDA $12 / ADC #0 / STA $76,X` (LevelEvent_SpikeCheep) | `JSR wide_edge_x` |
 | 5 | `$BDDB` | `LDA $12 / ADC #0 / STA $76,X` (LevelEvent_Parabeetles) | `JSR wide_edge_x` |
 | 30 | `$96F3` | `LDA #1 / STA $1C` (the pack's component "smooth_scroll" only) | `JSR wide_smooth` |
+| 7 | `$A2C7` | `LDA $90 / ADD #4 / STA $7CE5,X` (a projectile thrown) | `JSR wide_proj_spawn` |
+| 7 | `$A3AD` | `ADC $7CE5,X / STA $7CE5,X` (the hammer's move) | `JSR wide_proj_hammer` |
+| 7 | `$A3C0` | `LDA $7CE5,X / ADD $7CE9,X / STA $7CE5,X` (the fireball's) | `JSR wide_proj_fire` |
+| 7 | `$A3DB` | `LDA $7CE5,X / SUB $FD / STA $01 / ADD #11 / CMP #19` (kept or removed) | `JSR wide_proj_common` |
+| 7 | `$A48C` | `STA $0202,Y` (its sprite's attributes) | `JSR wide_proj_sprite` |
+| 7 | `$A50D` | `LDA $12 / ADC #0` (the screen of the tile it meets) | `JSR wide_proj_world` |
+| 7 | `$A6A1` | `LDA $0D / SUB $AC,Y` (the enemy it hits) | `JSR wide_proj_hitx` |
+| 7 | `$A730` | `ADD #8 / STA $0207,Y` (its poof's right sprite) | `JSR wide_proj_poof` |
 | 8 | `$B1CE` | `LDA $AB / LDY $BD` | `JMP wide_player_limit` |
 | 9 | `$BCC0` | `LDA $AB / CMP #16 / BCC / CMP #224 / BCC` | `JMP wide_ascroll_edge` |
 | 8 | `$A45A` | `LDA $AB / CMP #$F8` | `JSR wide_crushed` |
@@ -185,6 +196,7 @@ reads them there; an aid of the pack (a component) is applied or not instead.
 | 4 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the enemies created and deleted as far out as the margin; off, the game's own limits (and the options below do nothing) |
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | off | an enemy the pass ahead made (in slots 0-4) only does what the game has it do while the gameplay is halted (Player_HaltGame set around its halted action: most draw themselves and stand still) until it comes into the game's own window (-32 to 272 of the screen) or within 64 pixels of Mario; then it wakes for good |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | off | the asleep enemies' sprites drawn in grey (`$5101 + 4n` bit 0) |
+| 7 | `mario_attacks_4_3` | Mario's attacks limited to 4:3 / Attaques de Mario limitées au 4:3 | off | Mario's fireballs and hammers kept to the game's screen (removed 8 pixels short of the left edge or 11 of the right one); off, they go on to 8 - M and 244 + M, drawn there, meeting the tiles and hitting the enemies there (the tests in 16 bits, a high byte per projectile at EXT + `$22E`) |
 | 8 | `margin_edge_spawns` | Edge spawns at the widescreen edge / Apparitions au bord de l'écran élargi | on | the Spike Cheeps and Parabeetles the level events make at the screen's left or right edge made at the wide view's (the margin rounded up to 16 pixels further out) |
 
 The options live in Zaxnes (`rust/crates/zax-nes/src/builtin_patches.rs`, `CATALOGUE`); all 0 is
@@ -207,8 +219,9 @@ lag counters (`$57E0` lag frames, `$57E2` NMIs, 16-bit), for measuring only.
 
 ## 7. Limits
 
-* Special objects (hammers, fireballs...) still vanish at the original edges, and the objects of
-  the margins throw none.
+* The enemies' special objects (hammers, fireballs...) still vanish at the original edges, and the
+  objects of the margins throw none; Mario's fireballs and hammers go to the margins (an
+  up-right diagonal scroller's wrap moves them on 8 bits only, as the game).
 * Objects are created as far ahead as the margin: they start moving that much earlier than in the
   original game; the level events the list holds (Cheep Cheep waves and the like) start that much
   earlier too. The game has 5 slots for the level's enemies; one that finds none free when its
@@ -313,6 +326,9 @@ WV_TINT_ON      = EXT + $21F    ; non-zero: the asleep enemies drawn in grey
 WV_ASLEEP       = EXT + $220    ; + slot (0-4): its enemy is asleep (created by the pass ahead)
 WV_STATE_SAVE   = EXT + $228    ; + slot (0-4): its state before the pass ahead
 WV_EDGE         = EXT + $22D    ; non-zero: the margins on and the edge spawns at the wide edges
+WV_PROJ_HI      = EXT + $22E    ; + projectile (2): the high byte of Mario's fireball's or hammer's x
+WV_MP           = EXT + $230    ; the margin Mario's projectiles go to (0: the game's screen)
+WV_PDHI         = EXT + $231    ; the projectile at hand: high byte of its x on the screen + 4
 WV_OWNER        = EXT + $240    ; + sprite (66 bytes): 1 + the slot of the object that drew it
 .ifdef LAG_TRACE
 WV_LAG          = EXT + $7E0    ; 2 bytes: NMIs that found the game still busy (a trace build)
@@ -327,6 +343,7 @@ OPT_MARGINS     = $10           ; the enemies in the margins: created and delete
                                 ; margin (off: the game's own limits)
 OPT_FREEZE      = $20           ; the enemies created ahead asleep until the game's own window
 OPT_TINT        = $40           ; the asleep enemies drawn in grey
+OPT_ATTACKS_4_3 = $80           ; Mario's fireballs and hammers kept to the game's screen
 OPT_HI_EDGE     = $01           ; (bits 8-15) the enemies the game makes at the screen's edges
                                 ; made at the wide view's
 NO_SLOWDOWN_LINES = 255
@@ -386,6 +403,10 @@ PLAYER_LIMIT_DONE = $B208       ; and what follows it
 .endif
 LEVEL_ASCRL_HVEL = $7A0E        ; the screen's own horizontal speed while it scrolls by itself
 PLAYER_XVEL_FRAC = $074D
+PLAYER_PROJ_X   = $7CE5         ; + projectile (2): its x, 8-bit
+PLAYER_PROJ_XVEL = $7CE9        ; + projectile: its x velocity (the fireball's whole pixels)
+TEMP_VAR2       = $01
+TEMP_VAR14      = $0D
 ASCROLL_PRESSED = $BCCA         ; bank 9 (AScroll_MovePlayer): Mario against an edge
 ASCROLL_FREE    = $BCE0         ; not against one
 ASCROLL_ON      = $BCF1         ; after the edges
@@ -502,6 +523,18 @@ wide_settings:
     AND     #OPT_HI_EDGE
     STA     WV_EDGE
 @needs_margins:
+    LDA     #$00                        ; Mario's projectiles: the margin, unless kept to 4:3 or in
+    LDY     LEVEL_VERTICAL              ; a vertical level
+    BNE     @projectiles
+    LDA     WIDE_OPTIONS
+    AND     #OPT_ATTACKS_4_3
+    BNE     @game_projectiles
+    LDA     WV_M
+    JMP     @projectiles
+@game_projectiles:
+    LDA     #$00
+@projectiles:
+    STA     WV_MP
     LDA     #$00                        ; no nametable columns: the decoder draws the background
     STA     WIDE_LEFT
     STA     WIDE_RIGHT
@@ -735,7 +768,8 @@ wide_estimate:
 wide_sprite_high:
     LDA     SPRITE_RAM,y
     CMP     #$F0
-    BCS     @hidden
+    BCS     wide_sprite_high_done
+wide_sprite_high_any:                   ; the same, the sprite's y not looked at
     LDA     SPRITE_RAM + 3,y            ; x - estimate, 8-bit signed
     SEC
     SBC     WV_EST_LO
@@ -752,7 +786,7 @@ wide_sprite_high:
     LDA     WV_EST_HI
     ADC     WV_T1
     STA     WIDE_SPRHI,y
-@hidden:
+wide_sprite_high_done:
     RTS
 
 ; ---------------------------------------------------------------------------- ;
@@ -1364,6 +1398,199 @@ wide_smooth:
     STA     VBLANK_TICK_EN
     RTS
 
+; ---------------------------------------------------------------------------- ;
+; Mario's fireballs and hammers (bank 7, the two projectile slots, X the slot). The game keeps
+; their x on 8 bits, relative to the screen, and removes one near either edge: here each gets a
+; high byte (WV_PROJ_HI), kept as the game moves it, and goes on to the wide view's edges, where
+; it is drawn (its sprite's high byte), meets the level's tiles and hits the enemies there, as
+; the game's tests in 16 bits. With the option mario_attacks_4_3, and in a vertical level, the
+; game's screen (the 16-bit tests still keep a projectile from hitting an enemy of the margins).
+
+; Thrown (PRG007_A2C7, in place of LDA Player_X / ADD #4 / STA PlayerProj_X,X): Mario's x + 4.
+wide_proj_spawn:
+    LDA     PLAYER_X
+    CLC
+    ADC     #$04
+    STA     PLAYER_PROJ_X,x
+    LDA     PLAYER_XHI
+    ADC     #$00
+    STA     WV_PROJ_HI,x
+    RTS
+
+; The hammer's move (PRG007_A3AD, in place of ADC PlayerProj_X,X / STA PlayerProj_X,X; A the
+; whole pixels, sign extended to 8 bits, the carry the fraction's).
+wide_proj_hammer:
+    STA     WV_T0
+    ADC     PLAYER_PROJ_X,x
+    STA     PLAYER_PROJ_X,x
+    LDA     #$00
+    BIT     WV_T0
+    BPL     @right
+    LDA     #$FF
+@right:
+    ADC     WV_PROJ_HI,x
+    STA     WV_PROJ_HI,x
+    RTS
+
+; The fireball's move (PRG007_A3C0, in place of LDA PlayerProj_X,X / ADD PlayerProj_XVel,X /
+; STA PlayerProj_X,X).
+wide_proj_fire:
+    LDA     PLAYER_PROJ_XVEL,x
+    STA     WV_T0
+    CLC
+    ADC     PLAYER_PROJ_X,x
+    STA     PLAYER_PROJ_X,x
+    LDA     #$00
+    BIT     WV_T0
+    BPL     @right
+    LDA     #$FF
+@right:
+    ADC     WV_PROJ_HI,x
+    STA     WV_PROJ_HI,x
+    RTS
+
+; Kept or removed (PRG007_A3DB, in place of LDA PlayerProj_X,X / SUB Horz_Scroll / STA Temp_Var2 /
+; ADD #11 / CMP #19, which a BGE to the drawing follows; the game removes it 8 pixels short of the
+; left edge or 11 short of the right one). Temp_Var2 gets its x on the screen, WV_EST that x on 16
+; bits (for its sprites' high bytes), WV_PDHI the high byte of x + 4 (the x the game tests with).
+; Kept within 8 - M to 244 + M (C set, A the game's x + 11).
+wide_proj_common:
+    LDA     PLAYER_PROJ_X,x
+    SEC
+    SBC     HORZ_SCROLL
+    STA     TEMP_VAR2
+    STA     WV_EST_LO
+    LDA     WV_PROJ_HI,x
+    SBC     HORZ_SCROLL_HI
+    STA     WV_EST_HI
+    LDA     TEMP_VAR2
+    CLC
+    ADC     #$04
+    LDA     WV_EST_HI
+    ADC     #$00
+    STA     WV_PDHI
+    LDA     WV_MP
+    BNE     @wide
+    LDA     TEMP_VAR2                   ; the game's test
+    CLC
+    ADC     #11
+    CMP     #19
+    RTS
+@wide:
+    LDA     WV_EST_LO                   ; x + M - 8, 16-bit: negative, removed
+    CLC
+    ADC     WV_MP
+    STA     WV_T0
+    LDA     WV_EST_HI
+    ADC     #$00
+    STA     WV_T1
+    LDA     WV_T0
+    SEC
+    SBC     #$08
+    STA     WV_T0
+    LDA     WV_T1
+    SBC     #$00
+    BMI     @removed
+    STA     WV_T1
+    LDA     WV_MP                       ; and past 236 + 2 M
+    ASL     A
+    STA     WV_DEL_HI
+    LDA     #$00
+    ROL     A
+    STA     WV_SAVE_X
+    LDA     WV_DEL_HI
+    CLC
+    ADC     #237
+    STA     WV_DEL_HI
+    LDA     WV_SAVE_X
+    ADC     #$00
+    STA     WV_SAVE_X
+    LDA     WV_T0
+    CMP     WV_DEL_HI
+    LDA     WV_T1
+    SBC     WV_SAVE_X
+    BCS     @removed
+    LDA     TEMP_VAR2
+    CLC
+    ADC     #11
+    SEC
+    RTS
+@removed:
+    CLC
+    RTS
+
+; Its sprite (PRG007_A48C, in place of STA Sprite_RAM + 2,Y; the carry, hammer or fireball, kept):
+; the high byte of its x.
+wide_proj_sprite:
+    PHP
+    STA     SPRITE_RAM + 2,y
+    JSR     wide_sprite_high_any
+    PLP
+    RTS
+
+; The tile it meets (Fireball_DetectWorld, PRG007_A50D, in place of LDA Horz_Scroll_Hi / ADC #0;
+; the carry of Temp_Var14 + Horz_Scroll): the screen of the level its x is in, 0-15.
+wide_proj_world:
+    LDA     HORZ_SCROLL_HI
+    ADC     WV_PDHI
+    BPL     @level
+    LDA     #$00
+@level:
+    CMP     #$10
+    BCC     @done
+    LDA     #$0F
+@done:
+    RTS
+
+; An enemy it hits (PlayerProj_HitObject, PRG007_A6A1, in place of LDA Temp_Var14 / SUB
+; Objects_SpriteX,Y; Y the object, a CMP with the box's width follows): the difference of their
+; x on 16 bits; $FF when it is not within 256 pixels.
+wide_proj_hitx:
+    LDA     OBJECTS_X,y
+    SEC
+    SBC     HORZ_SCROLL
+    STA     WV_T0
+    LDA     OBJECTS_XHI,y
+    SBC     HORZ_SCROLL_HI
+    STA     WV_T1
+    LDA     TEMP_VAR14
+    SEC
+    SBC     WV_T0
+    STA     WV_T0
+    LDA     WV_PDHI
+    SBC     WV_T1
+    BNE     @far
+    LDA     WV_T0
+    RTS
+@far:
+    LDA     #$FF
+    RTS
+
+; Its poof (PRG007_A730, in place of ADD #8 / STA Sprite_RAM + 7,Y; the left sprite's x written):
+; both sprites' high bytes.
+wide_proj_poof:
+    CLC
+    ADC     #$08
+    STA     SPRITE_RAM + 7,y
+    LDA     PLAYER_PROJ_X,x
+    SEC
+    SBC     HORZ_SCROLL
+    STA     WV_EST_LO
+    LDA     WV_PROJ_HI,x
+    SBC     HORZ_SCROLL_HI
+    STA     WV_EST_HI
+    JSR     wide_sprite_high_any
+    INY
+    INY
+    INY
+    INY
+    JSR     wide_sprite_high_any
+    DEY
+    DEY
+    DEY
+    DEY
+    RTS
+
 wide_end:
 .ifdef PACK
 .assert wide_end <= $3000, error, "widescreen code past the zone's code half"
@@ -1493,6 +1720,16 @@ def hooks(sym, pack=False):
     # ... and where the screen scrolls by itself (AScroll_MovePlayer); crushed only off the left.
     put(9, 0xBCC0, 'a5 ab c9 10 90 04 c9 e0 90 16', jmp(sym['wide_ascroll_edge']))
     put(8, 0xA45A, 'a5 ab c9 f8', jsr(sym['wide_crushed']))
+    # Mario's fireballs and hammers to the wide view's edges: their x's high byte when thrown and
+    # moved, kept or removed, drawn, the tile they meet, the enemy they hit, the poof (bank 7).
+    put(7, 0xA2C7, 'a5 90 18 69 04 9d e5 7c', jsr(sym['wide_proj_spawn']))
+    put(7, 0xA3AD, '7d e5 7c 9d e5 7c', jsr(sym['wide_proj_hammer']))
+    put(7, 0xA3C0, 'bd e5 7c 18 7d e9 7c 9d e5 7c', jsr(sym['wide_proj_fire']))
+    put(7, 0xA3DB, 'bd e5 7c 38 e5 fd 85 01 18 69 0b c9 13', jsr(sym['wide_proj_common']))
+    put(7, 0xA48C, '99 02 02', jsr(sym['wide_proj_sprite']))
+    put(7, 0xA50D, 'a5 12 69 00', jsr(sym['wide_proj_world']))
+    put(7, 0xA6A1, 'a5 0d 38 f9 ac 00', jsr(sym['wide_proj_hitx']))
+    put(7, 0xA730, '18 69 08 99 07 02', jsr(sym['wide_proj_poof']))
     if not pack:
         # Options: the level select on the title screen (Title_Do1P2PMenu).
         put(24, 0xAC35, 'a5 f8 29 c0 c9 c0 d0 05 ea ea ea ea ea',
@@ -1559,10 +1796,12 @@ def assemble(pack=False, extra=()):
 BUILDS = {
     SOURCE_CRC: ('Super Mario Bros. 3 (USA) (Rev 1)', 'ntsc', (), (), {}),
     JAPAN_REV1: ('Super Mario Bros. 3 (Japan) (Rev 1)', 'ntsc', ('JAPAN',),
-                 ((30, 0x96E5, 0x96F7, -15), (8, 0xB1CE, 0xB214, -23)),
+                 ((30, 0x96E5, 0x96F7, -15), (8, 0xB1CE, 0xB214, -23),
+                  (7, 0xA000, 0xC000, -4)),
                  {(0, 0xC454): '20 15 dd', (3, 0xB0C1): '20 15 dd'}),
     JAPAN: ('Super Mario Bros. 3 (Japan)', 'ntsc', ('JAPAN',),
-            ((30, 0x96E5, 0x96F7, -15), (8, 0xB1CE, 0xB214, -23), (24, 0xAC35, 0xAC42, -39)),
+            ((30, 0x96E5, 0x96F7, -15), (8, 0xB1CE, 0xB214, -23), (24, 0xAC35, 0xAC42, -39),
+             (7, 0xA000, 0xC000, -4)),
             {(0, 0xC454): '20 15 dd', (3, 0xB0C1): '20 15 dd'}),
     EUROPE: ('Super Mario Bros. 3 (Europe)', 'pal', ('EUROPE',),
              ((30, 0x96E5, 0x96F7, -7), (8, 0xB1CE, 0xB214, -7)), {}),
@@ -1571,7 +1810,8 @@ BUILDS = {
 # The hooks of the groups past the core: (8 KiB bank, address).
 ENEMIES = {(5, 0xB838), (5, 0xB884), (5, 0xB82E), (0, 0xD40F), (0, 0xD41E), (0, 0xD507),
            (5, 0xBD7F), (5, 0xBDDB)}
-MARIO = {(8, 0xB1CE), (9, 0xBCC0), (8, 0xA45A)}
+MARIO = {(8, 0xB1CE), (9, 0xBCC0), (8, 0xA45A), (7, 0xA2C7), (7, 0xA3AD), (7, 0xA3C0), (7, 0xA3DB),
+         (7, 0xA48C), (7, 0xA50D), (7, 0xA6A1), (7, 0xA730)}
 
 # The game's code and data the hack's code relies on, by group: (8 KiB bank, address, length),
 # checked by Zaxnes to be the reference ROM's bytes. Core: Object_DetermineHorzVis's width from
@@ -1583,7 +1823,8 @@ MARIO = {(8, 0xB1CE), (9, 0xBCC0), (8, 0xA45A)}
 CHECKS = {
     'core': [(0, 0xD79E, 13), (0, 0xD7BD, 0x26), (0, 0xD792, 12)],
     'enemies': [(5, 0xB832, 6), (5, 0xB847, 4), (0, 0xD3CC, 12), (0, 0xD50E, 8), (0, 0xD520, 6)],
-    'mario': [(8, 0xB1D2, 10), (8, 0xB1FC, 12), (8, 0xB208, 3), (9, 0xBCCA, 0x2A)],
+    'mario': [(8, 0xB1D2, 10), (8, 0xB1FC, 12), (8, 0xB208, 3), (9, 0xBCCA, 0x2A),
+              (7, 0xA3E8, 2), (7, 0xA3F0, 4), (7, 0xA6A7, 5), (7, 0xA513, 2)],
 }
 
 # The aids, without code: (8 KiB bank, address, the game's bytes, the new ones).

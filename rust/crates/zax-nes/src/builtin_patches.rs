@@ -2508,6 +2508,15 @@ const SMB3_OPTIONS: &[HackOption] = &[
         bit: 6,
         default: false,
     },
+    // Mario's fireballs and hammers kept to the game's screen, as in the game: off by default (as
+    // SMB1's key), they fly to the wide view's edges and hit the margins' enemies.
+    HackOption {
+        key: "mario_attacks_4_3",
+        label: "Mario's attacks limited to 4:3",
+        label_fr: "Attaques de Mario limitées au 4:3",
+        bit: 7,
+        default: false,
+    },
     // The Spike Cheeps and Parabeetles made at the wide view's edges; read at `$501D`.
     HackOption {
         key: "margin_edge_spawns",
