@@ -2335,6 +2335,16 @@ const SMB1_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
+    // The playfield slid by the camera the pack reports (`wide_smooth`, after the game's
+    // ScrollHandler), Kirby's key and bit: the left edge of the screen, Mario's x fraction when
+    // the screen moved with him.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
     // The enemies, platforms and firebars in the margins: the reserve, the previews and their
     // sprites there (Kirby's key and bit, so the common setting reaches them). Off, every hook
     // runs the game's own code and only the background fills the margins.
@@ -2354,6 +2364,17 @@ const SMB1_OPTIONS: &[HackOption] = &[
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: false,
+    },
+    // The objects the game makes at its screen's edge (the water generator's Cheep Cheeps, a
+    // frenzy's Bullet Bills, Bowser's flames) made at the wide picture's edge, so that they come
+    // from outside it (off: the game's place, 32 pixels past the 4:3 edge, inside the margin).
+    // Bit 8: an aid only (the hooks `$C5D8` and `$C6A1` applied or not), the ROM's bits all taken.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Edge spawns at the widescreen edge",
+        label_fr: "Apparitions au bord de l'écran élargi",
+        bit: 8,
+        default: true,
     },
     // Mario's attacks (the shells he kicks) kept to the original screen as in the game: off (by
     // default, as Kirby's), a shell hits the enemies of the margins too (the game's own reaction,
@@ -2492,7 +2513,7 @@ impl BuiltinPatch {
 /// The options several packs share, whose default the application's options window and the
 /// libretro core's options set for all of them (lot REWRITE-UI, owner, 2026-11-18): each key
 /// with the value the packs give it.
-pub const COMMON_OPTIONS: [(&str, bool); 6] = [
+pub const COMMON_OPTIONS: [(&str, bool); 7] = [
     ("no_slowdown", true),
     ("invincible", false),
     ("level_select", false),
@@ -2500,6 +2521,9 @@ pub const COMMON_OPTIONS: [(&str, bool); 6] = [
     ("margin_enemies", true),
     ("margin_freeze", false),
     ("margin_freeze_tint", false),
+    // The objects a game makes at its screen's edge made at the wide picture's edge (owner,
+    // 2026-12-21: for every widescreen hack, as each one gets it).
+    ("margin_edge_spawns", true),
 ];
 
 /// An option of a built-in patch: bit `bit` of the extension's `$500A`, which the ROM reads.

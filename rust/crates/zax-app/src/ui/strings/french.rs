@@ -855,6 +855,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("options.new.hack.margin_enemies", "Ennemis dans les marges"),
     ("options.new.hack.margin_freeze", "Ennemis figés dans les marges"),
     ("options.new.hack.margin_freeze_tint", "Ennemis figés en gris"),
+    ("options.new.hack.margin_edge_spawns", "Apparitions au bord de l'écran élargi"),
     ("options.new.widescreen_line", "Valeurs par défaut des jeux ayant un patch écran large ; les choix faits pour un jeu dans sa fenêtre passent avant."),
     ("options.preset.fastest.name", "Rapidité max"),
     ("options.preset.fastest.summary", "Pour les consoles portables et les machines modestes. La même console, avec beaucoup moins de calcul : les images et les sons ne changent pas."),

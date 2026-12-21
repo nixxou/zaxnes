@@ -22,9 +22,9 @@ their collisions (the game's are 8-bit), back into a slot when they come within 
 **previews** draw the enemies of the area's list not yet created, still, in the right margin.
 
 Done:
-- [ ] Smooth scrolling from game RAM: first judged not needed, then asked for (2026-12-21): aid
+- [x] Smooth scrolling from game RAM: first judged not needed, then asked for (2026-12-21): aid
       `smooth_scroll` (bit 3), hook on the gameplay loop's `JSR ScrollHandler` (`$B14C`), the
-      screen's left edge reported as the camera, Mario's x fraction when the screen moved with him.
+      screen's left edge reported as the camera, Mario's x fraction when the screen moved with him (`SprObject_X_MoveForce`, `$0400`: an even 2.5 px a frame running; owner: "c'est bien").
 - [x] Option `margin_enemies` (bit 4, on): an on/off bit; off, every hook runs the game's own
       code, the reserve and the previews emptied. Committed (`20a683c3`, pack `1f47b1a`).
 - [x] Option `margin_freeze` (bit 5, off by default as Kirby): off, the list's single enemies
@@ -74,13 +74,16 @@ Next (owner's order):
       Bowser's hammers, long firebars (2 slots).
 - [x] Pause: the sprites' x high bytes kept and written again while paused (owner's movie mv8 of
       2026-12-20: the margins' monsters came back on the screen).
-- [ ] Glitch at the top (owner's movie mv9, 2026-12-21, 3-1, frame 118, and "other fleeting
-      glitches, usually high up"): for one frame some cloud tops (lines ~25-32) show above the
-      status bar's split, in the left margin and in the 4:3 picture too (near TIME). The same frame
-      with hack options 19 (no `no_slowdown`) shows it as well in the harness, but the movie may
-      force its own options: not concluded. Leads: the split's timing on that frame (sprite 0 hit,
-      the overclock's stall lines), the decoder's rows above the split. Check the plain game
-      (no pack) from the same state.
+- [x] Glitch at the top (owner's movies mv9, mv10, 2026-12-21: cloud bits above the status bar
+      and cut clouds in the margins, "fleeting glitches high up"): the pause fix's loop over the
+      64 sprites ran in the NMI before the status bar's split, which then fell on lines 34-41 on
+      about 20 % of frames (the plain game: 32-33 always), lines 32-40 drawn with the bar's
+      scroll. Now tagged with the game's FrameCounter and written again only while paused, in the
+      free time after `Sprite0Clr`: 32-33 again on every frame, the margins' clouds those the
+      game draws there later.
+- [x] Bowser drawn in two pieces for a few frames as he appears (owner's movie mv11): the game
+      makes him with `$DF` in his direction (facing right) until the next sixteenth frame; with
+      the margins on he is made facing left (`$02`) at once.
 - [ ] Asleep enemies in grey (`margin_freeze_tint`, bit 6) for the previews.
 - [ ] End of the game: the other builds (Europe, Europe NTSC), the hack doc, the pack tests.
 

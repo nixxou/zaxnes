@@ -266,7 +266,7 @@ impl OptionsPage {
 
 /// *Widescreen & Hacks*, the advanced mode's page: the defaults of every game with a widescreen
 /// patch (a game's own choices, in its hacks screen, come first).
-pub const WIDESCREEN_ROWS: [OptionRow; 12] = [
+pub const WIDESCREEN_ROWS: [OptionRow; 13] = [
     OptionRow::Choice(SettingId::VideoWidescreen),
     OptionRow::Choice(SettingId::VideoWidescreenExtra),
     OptionRow::Switch(SettingId::VideoWidescreenAdvanced),
@@ -276,6 +276,7 @@ pub const WIDESCREEN_ROWS: [OptionRow; 12] = [
     OptionRow::HackDefault("margin_enemies"),
     OptionRow::HackDefault("margin_freeze"),
     OptionRow::HackDefault("margin_freeze_tint"),
+    OptionRow::HackDefault("margin_edge_spawns"),
     OptionRow::Setting(SettingId::VideoWidescreenStrictEdges),
     OptionRow::Switch(SettingId::EmuBuiltinPatches),
     OptionRow::Reset,

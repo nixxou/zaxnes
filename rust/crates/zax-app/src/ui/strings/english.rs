@@ -698,6 +698,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("options.new.hack.margin_enemies", "Enemies in the margins"),
     ("options.new.hack.margin_freeze", "Enemies asleep in the margins"),
     ("options.new.hack.margin_freeze_tint", "Asleep enemies in grey"),
+    ("options.new.hack.margin_edge_spawns", "Edge spawns at the widescreen edge"),
     ("options.new.widescreen_line", "Defaults of the games with a widescreen patch; the choices made for a game in its own window come first."),
     ("options.preset.fastest.name", "Fastest"),
     ("options.preset.fastest.summary", "For handhelds and modest machines. The same console with far less work: the pictures and sounds do not change."),

@@ -241,6 +241,7 @@ const PAGES: [Page; 10] = [
             a(Simple::HackDefault("margin_enemies")),
             a(Simple::HackDefault("margin_freeze")),
             a(Simple::HackDefault("margin_freeze_tint")),
+            a(Simple::HackDefault("margin_edge_spawns")),
             a(Row(SettingId::VideoWidescreenStrictEdges)),
             a(Row(SettingId::EmuBuiltinPatches)),
             s(Simple::GameHacks),

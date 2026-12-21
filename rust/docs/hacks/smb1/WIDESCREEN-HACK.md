@@ -160,9 +160,12 @@ Each is checked against the bytes it replaces; NOP (`$EA`) fill to the original 
 | `$C208` | `STA Enemy_ID,x / LDA #$01 / STA Enemy_Flag,x / JSR InitEnemyObject` (`ProcessEnemyData`, a single enemy) | `JSR wide_create` (a record created ahead takes the reserve's enemy, or nothing) |
 | `$E41B` | `LDA ($06),y / STA $03` (`BlockBufferCollision`) | `JSR wide_terrain` (an enemy's terrain past the game's 32 columns, from the host) |
 | `$C71B` | `LDY #$00 / SEC / SBC #$37` (`HandleGroupEnemies`) | `JSR wide_group` (a group created ahead is consumed without enemies) |
-| `$C5D8` | `STA Enemy_Y_Position,x` ... `STA Enemy_PageLoc,x` (`PutAtRightExtent`, 17 bytes) | `JSR wide_right_extent` (the water generator's Cheep Cheeps, a frenzy's Bullet Bills and Bowser's flames made 32 pixels past the wide view's right edge, the margin when wider; Lakitu at the screen's) |
+| `$C5D8` | `STA Enemy_Y_Position,x` ... `STA Enemy_PageLoc,x` (`PutAtRightExtent`, 17 bytes) | `JSR wide_right_extent` (aid `margin_edge_spawns`: the water generator's Cheep Cheeps, a frenzy's Bullet Bills and Bowser's flames made 32 pixels past the wide view's right edge, the margin when wider; Lakitu at the screen's) |
 | `$D26B` | `LDA Enemy_OffscreenBits` (`ProcBowserFlame`) | `JSR wide_flame_bits` (the flame's three sprites shown in the margins; the reserve keeps a flame, run by `ProcBowserFlame`, no collision off the screen) |
-| `$C6A1` | `LDA AreaType / BNE DoBulletBills` (`BulletBillCheepCheep`) | `JSR wide_frenzy` (the water generator waits while 3 of its Cheep Cheeps would hold the game's slots 0-2, those of the reserve past the screen's right edge counted) |
+| `$8144` | `LDA GamePauseStatus` (after `Sprite0Clr`) | `JSR wide_pause_highs` (paused: the sprites' x high bytes of the last frame drawn written again) |
+| `$C55C` | `LDA #$DF / STA BowserFireBreathTimer / STA Enemy_MovingDir,x` (`InitBowser`) | `JSR wide_bowser_init` (Bowser facing left at once with the margins on) |
+| `$B14C` | `JSR ScrollHandler` (`PlayerCtrlRoutine`) | `JSR wide_smooth` (aid `smooth_scroll`: the camera of the next picture reported, `$57F0`-`$57F3`) |
+| `$C6A1` | `LDA AreaType / BNE DoBulletBills` (`BulletBillCheepCheep`) | `JSR wide_frenzy` (aid `margin_edge_spawns`: the water generator waits while 3 of its Cheep Cheeps would hold the game's slots 0-2, those of the reserve past the screen's right edge counted) |
 
 Routines of the game the hack calls: `EraseEnemyObject $C998`, `GetEnemyOffscreenBits $F1AF`,
 `RelativeEnemyPosition $F152`, `EnemyGfxHandler $E87D`, `GetEnemyBoundBox $E243`,
@@ -180,9 +183,11 @@ Zaxnes writes their bits at `$500A` every frame (the game's hacks screen, "Advan
 | 0 | `level_select` | Level select (B on the title screen) / Sélecteur de niveau | off | a testing aid: B goes through the 32 levels (level 2 of worlds 1, 2, 4 and 7 starts past its entrance area) |
 | 1 | `invincible` | Invincible | off | a testing aid: no injury; falls and the timer still kill |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | `$5006 = 255`: no lag frame; with Zaxnes' yield (`idle_loop`), a frame that does not need it costs nothing more |
+| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | an aid of its own (with or without the widescreen): after the game's `ScrollHandler`, the screen's left edge is reported to Zaxnes as the camera of the next picture, with Mario's x fraction (`SprObject_X_MoveForce`, `$0400`) when the screen moved as far as he did, else none; Zaxnes slides the playfield. Other modes (pipes, the walk at the end of a level, the title) are not smoothed |
 | 4 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the reserve, the previews, the platforms and the firebars in the margins (Kirby's key and bit). Off: every hook runs the game's own code (sprites hidden off the screen, enemies erased 72 pixels past an edge, the firebars' own distance test), the reserve and the previews are emptied and their sprites hidden; only the decoder's background fills the margins. Read once a frame (`WV_ON $52CA`), it can change during play: the reserve starts again from the screen when it comes back on |
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | off | on: the previews as before (the list's enemies shown still until the game creates them). Off (Kirby's default): a single enemy of the area's list (a kind the reserve keeps among `$00`-`$14`, not the Spiny) entering the right margin is created ahead in a free entry of the reserve, as the game creates it (`InitEnemyObject` in a free or borrowed slot), and plays there; a memo of 10 places (`$52D0`-`$52ED`) notes its record. The game's own creation of that record (`$C208`) takes the reserve's enemy as it is, or creates nothing when it died or already took a slot by itself. A group (2 or 3 Goombas or Koopas, `$37`-`$3E`) is created ahead whole, each enemy in an entry where the game puts it (from the screen's right edge, 24 pixels apart), when the memo has a place and the reserve an entry for each; the game's creation of the group (`$C71B`) is then consumed without enemies, which take the game's slots on their own once within its range. The short firebars (`$1B`-`$1E`) are created ahead too: they turn in the reserve and the game takes them at their angle (a reserve entry is kept up to 16 pixels past the wide view's right edge, for the 4 pixels a firebar's initialisation adds). Platforms and long firebars stay previews |
 | 7 | `mario_attacks_4_3` | Mario's attacks limited to 4:3 / Attaques de Mario limitées au 4:3 | off | on: a kicked shell hits the enemies within the game's own collisions only, as the original. Off (Kirby's default): during the bumps' pass (`wide_bump`), a kicked shell (state `$06` and over, d7) meeting an enemy the game leaves out puts both in slots (free ones, else slots 4 and 3 borrowed and given back) and calls the game's `ProcEnemyCollisions` (`$DAB4`) on them: the enemy is defeated as the game defeats it, with its points (`SetupFloateyNumber`, the shell's chain) |
+| 8 | `margin_edge_spawns` | Edge spawns at the widescreen edge / Apparitions au bord de l'écran élargi | on | an aid (bit 8, the ROM's bits all taken; a common option, meant for every widescreen hack): the hooks `$C5D8` and `$C6A1` applied, the objects the game makes at its screen's edge (the water generator's Cheep Cheeps, a frenzy's Bullet Bills, Bowser's flames) made at the wide view's edge, the generator's Cheep Cheeps 3 at most with those the reserve holds. Off: the game's place, 32 pixels past the 4:3 edge, inside the margin (the original rhythm) |
 
 ## 6. Building
 
@@ -218,7 +223,8 @@ TargetCopy for runs of one value). `WIDE_SKIP=<hex addresses>` leaves hooks out,
   tested in 16 bits, and two that touch while closing in turn round as `EnemyTurnAround` turns
   them (closing in stands for the game's collision bits). Pairs on the screen stay the game's.
 * Fireballs do not hit the reserve's entries yet.
-* Paused, the game draws nothing: the sprites' x high bytes of the last frame drawn are kept (`$5800`, pack build) and written again each frame (`wide_pause_highs`), or the margins' sprites would come back on the screen.
+* Paused, the game draws nothing: each sprite's x high byte is kept with the game's `FrameCounter` (`$5800`, `$5900`, pack build), and those of the last frame drawn are written again each paused frame (`wide_pause_highs`, `$8144`, in the NMI's free time after `Sprite0Clr`; four tags a frame cleared in turn while playing), or the margins' sprites would come back on the screen. Work done earlier in the NMI delays the status bar's split (lines 32-40 drawn with its scroll).
+* Bowser is made facing left with the margins on (`$C55C`, `wide_bowser_init`): the game leaves `$DF` in his direction until `BowserControl` sets `$02`, bit 0 drawing him facing right, his rear on his left, for a few frames (unseen past the screen's edge).
 * The game keeps two screens of terrain in its block buffer: an enemy far in the left margin (with a
   very large margin) may meet the wrong terrain.
 * Groups' previews may be up to 15 pixels off where the game creates them.
@@ -398,8 +404,14 @@ WV_SLOT_A       = EXT + $740    ; the slots a shell's pair is run in, and how ea
 WV_SLOT_B       = EXT + $741    ; own slot, 1 a free one, 2 one borrowed
 WV_HOW_A        = EXT + $742
 WV_HOW_B        = EXT + $743
-WV_HI_KEPT      = EXT + $800    ; + 4 n (pack build): the x high byte of sprite n written this frame
+WV_HI_KEPT      = EXT + $800    ; + 4 n (pack build): the x high byte last written for sprite n
+WV_HI_FRAME     = EXT + $900    ; + 4 n: the game's FrameCounter when it was written
+WV_HI_SWEEP     = EXT + $744    ; the next tags the sweep clears
 GAME_PAUSE      = $0776         ; GamePauseStatus: d0 paused
+REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling ($57F0-$57F7)
+PLAYER_X_SCROLL = $06FF         ; Player_X_Scroll: how far Mario moved this frame (the scroll's force)
+SCROLL_AMOUNT   = $0775         ; ScrollAmount: how far the screen moved this frame
+PLAYER_X_FORCE  = $0400         ; SprObject_X_MoveForce (Mario): the fraction of his x (MoveObjectHorizontally)
 WV_P_LEFT_N     = EXT + $5FB    ; a group's enemies left to create ahead
 ; The memo of the records created ahead (TK_COUNT places): the record's offset in the area's enemy
 ; list, the entry that holds its enemy + 1 (0: no longer in the reserve: dead, or taken by the
@@ -463,6 +475,7 @@ DRAW_SMALL_PLATFORM = $ED6D
 MOVE_SMALL_PLATFORM = $D61D
 PROC_FIREBAR    = $CD42
 PROC_BOWSER_FLAME = $D1F3     ; NOT CHECKED: to verify at the Europe adaptation
+SCROLL_HANDLER  = $AF93       ; NOT CHECKED: to verify at the Europe adaptation
 .else
 ERASE_ENEMY     = $C998
 GET_OFFSCREEN_BITS = $F1AF
@@ -479,6 +492,7 @@ DRAW_SMALL_PLATFORM = $ED66
 MOVE_SMALL_PLATFORM = $D655
 PROC_FIREBAR    = $CD3C
 PROC_BOWSER_FLAME = $D1EB     ; ProcBowserFlame
+SCROLL_HANDLER  = $AF93       ; ScrollHandler
 .endif
 
 ; The enemy variables a reserve entry keeps, per slot (each is an array indexed by the slot).
@@ -486,6 +500,10 @@ PROC_BOWSER_FLAME = $D1EB     ; ProcBowserFlame
     STA     WIDE_SPRHI+offset,y
 .ifdef PACK
     STA     WV_HI_KEPT+offset,y
+    PHA
+    LDA     FRAME_COUNTER
+    STA     WV_HI_FRAME+offset,y
+    PLA
 .endif
 .endmacro
 
@@ -551,34 +569,47 @@ RES_INTERVAL_TIMER = RES + RES_COUNT * 17
 ; work): the extension's settings, then the game's routine.
 wide_frame:
     JSR     wide_settings
-    JSR     wide_pause_highs
     JMP     UPDATE_TOP_SCORE
 
-; The sprites' x high bytes go with each OAM DMA. Paused, the game draws nothing (its OAM stays):
-; those of the last frame drawn are written again; else the frame starts with none kept.
+; The sprites' x high bytes go with each OAM DMA. Paused, the game draws nothing (its OAM stays,
+; its FrameCounter too): those written while it drew its last frame (their tag that FrameCounter)
+; are written again. Done in the NMI's free time before the status bar's split ($8144, after
+; Sprite0Clr, in place of LDA GamePauseStatus); playing, four tags a frame are cleared in turn, so
+; that a tag 256 frames old does not come back. (Done before the split, a loop over the 64 delayed
+; it: lines 32-40 drawn with the bar's scroll.)
 wide_pause_highs:
-    LDY     #0
     LDA     GAME_PAUSE
     LSR
-    BCC     @clear
+    BCC     @sweep
+    LDY     #0
 @again:
+    LDA     WV_HI_FRAME,y
+    CMP     FRAME_COUNTER
+    BNE     @next
     LDA     WV_HI_KEPT,y
     STA     WIDE_SPRHI,y
+@next:
     INY
     INY
     INY
     INY
     BNE     @again
+    LDA     GAME_PAUSE
     RTS
-@clear:
-    LDA     #0
-@none:
-    STA     WV_HI_KEPT,y
-    INY
-    INY
-    INY
-    INY
-    BNE     @none
+@sweep:
+    LDY     WV_HI_SWEEP
+    LDA     FRAME_COUNTER
+    CLC
+    ADC     #$80                        ; a tag no recent frame has
+    STA     WV_HI_FRAME,y
+    STA     WV_HI_FRAME+4,y
+    STA     WV_HI_FRAME+8,y
+    STA     WV_HI_FRAME+12,y
+    TYA
+    CLC
+    ADC     #16
+    STA     WV_HI_SWEEP
+    LDA     GAME_PAUSE
     RTS
 .else
 ; NMI ($8082, in place of LDA Mirror_PPU_CTRL_REG1): the extension's settings for the frame.
@@ -937,6 +968,47 @@ wide_frenzy:
     PLA                                 ; no room: the generator leaves (ExF17)
     PLA
 @go:
+    RTS
+
+; ---------------------------------------------------------------------------- ;
+; Smooth scrolling (the aid smooth_scroll, option bit 3; PlayerCtrlRoutine, $B14C, in place of JSR
+; ScrollHandler): the screen moved, its left edge is the camera of the next picture, reported to
+; Zaxnes (status $57F0 last). The game scrolls by whole pixels, Mario's own; when the screen moved
+; with him (as far as he did), its fraction is his, else none. Other modes (pipes, the walk at the
+; end of a level, the title) do not report: Zaxnes does not smooth them.
+wide_smooth:
+    JSR     SCROLL_HANDLER
+    LDA     SCREEN_X
+    STA     REPORT + 1
+    LDA     SCREEN_PAGE
+    STA     REPORT + 2
+    LDA     #0
+    LDY     SCROLL_AMOUNT
+    BEQ     @fraction
+    CPY     PLAYER_X_SCROLL
+    BNE     @fraction
+    LDA     PLAYER_X_FORCE
+@fraction:
+    STA     REPORT + 3
+    LDA     #$03                        ; across, its fraction
+    STA     REPORT
+    RTS
+
+; Bowser's creation (InitBowser, $C55C, in place of LDA #$DF / STA BowserFireBreathTimer / STA
+; Enemy_MovingDir,x): the game also leaves $DF in his direction, bit 0 facing right, his rear drawn
+; on his left, until BowserControl sets $02 (facing left) on the next sixteenth frame; only the
+; drawing reads that bit. Unseen past the screen's edge, it shows in the margins: with them on, he
+; is made facing left at once.
+BOWSER_FIRE_TIMER = $0790       ; BowserFireBreathTimer
+
+wide_bowser_init:
+    LDA     #$DF
+    STA     BOWSER_FIRE_TIMER
+    LDY     WV_ON
+    BEQ     @game
+    LDA     #$02
+@game:
+    STA     ENEMY_MOVING_DIR,x
     RTS
 
 ; The reserve's frame ($AEFE, start of GameEngine, in place of JSR ProcFireball_Bubble).
@@ -2883,6 +2955,8 @@ def hooks(sym):
     else:
         # NMI: the extension's settings for the frame (LDA Mirror_PPU_CTRL_REG1 done there).
         put(0x8082, 'ad 78 07', jsr(sym['wide_nmi']))
+    # The sprites' high bytes kept for the pause, in the free time before the status bar's split.
+    put(0x8144, 'ad 76 07', jsr(sym['wide_pause_highs']))
     # An enemy's sprites: shown in the margins (SprObjectOffscrChk).
     put(0xEB64, 'a6 08 ad d1 03', jsr(sym['wide_enemy_sprites']))
     # The reserve: enemies too far for the game kept within the margins, run each frame.
@@ -2894,12 +2968,16 @@ def hooks(sym):
     put(0xE41B, 'b1 06 85 03', jsr(sym['wide_terrain']))
     # Objects made at the screen's right edge: the reserve's kinds at the wide view's edge.
     put(0xC5D8, '95 cf ad 1d 07 18 69 20 95 87 ad 1b 07 69 00 95 6e', jsr(sym['wide_right_extent']))
+    # Bowser made facing left with the margins on (the game's $DF faces right for a few frames).
+    put(0xC55C, 'a9 df 8d 90 07 95 46', jsr(sym['wide_bowser_init']))
     # Bowser's flame's three sprites in the margins.
     put(0xD26B, 'ad d1 03', jsr(sym['wide_flame_bits']))
     # The water generator's Cheep Cheeps: 3 at most with those the reserve holds.
     put(0xC6A1, 'ad 4e 07 d0 57', jsr(sym['wide_frenzy']))
     # The game's creation of a group: one created ahead is consumed without enemies.
     put(0xC71B, 'a0 00 38 e9 37', jsr(sym['wide_group']))
+    # Smooth scrolling: the camera of the next picture reported after the game's scroll.
+    put(0xB14C, '20 93 af', jsr(sym['wide_smooth']))
     # Options: the level selector on the title screen, invincibility.
     put(0x826C, 'ae fc 07', jsr(sym['wide_select_on']))
     put(0x829C, 'ae 6b 07', jmp(sym['wide_next_level']))
@@ -2982,20 +3060,23 @@ EUROPE_ORIGINAL = {0xD6D2: '20 9e c9', 0xE60A: '20 fd f1',
                            'd0 15'}
 
 # The groups past the core: (World address).
-ENEMIES = {0xD6D2, 0xAEFE, 0xC208, 0xE41B, 0xC71B, 0xC5D8, 0xC6A1, 0xD26B}
+ENEMIES = {0xD6D2, 0xAEFE, 0xC208, 0xE41B, 0xC71B, 0xD26B, 0xC55C}
+EDGE_SPAWNS = {0xC5D8, 0xC6A1}
 LEVEL_SELECT = {0x826C, 0x829C}
+SMOOTH = {0xB14C}
 
 # The game's code the hack's code relies on, by group: (World address, length), checked by Zaxnes
 # to be the reference ROM's bytes. Core: UpdateTopScore (where wide_frame goes on), GetXOffscreenBits
 # (a large platform off the wide view), where the firebar hook's branches go. Enemies: the routines
 # a reserve entry and a preview run through, and where wide_reserve goes on. Level select: where
-# wide_next_level goes on.
+# wide_next_level goes on. Smooth scrolling: ScrollHandler, which wide_smooth calls.
 CHECKS = {
     'core': [(0x8F97, 3), (0xF1F6, 3), (0xCDEE, 3), (0xCE03, 3)],
     'enemies': [(0xC226, 3), (0xC25E, 3), (0xE3B0, 4), (0xB624, 3), (0xC998, 6), (0xF1AF, 3), (0xF152, 3), (0xE87D, 3), (0xE243, 3),
                 (0xDFC1, 3), (0xC905, 3), (0xD67A, 3), (0xC982, 3), (0xE5C8, 3), (0xED66, 3),
                 (0xD655, 3), (0xCD3C, 3)],
     'level select': [(0x82BB, 3)],
+    'smooth': [(0xAF93, 3)],
 }
 
 
@@ -3027,6 +3108,15 @@ def pack(data, crc, out, ntsc=False):
         # widescreen (its code in the zone, its hooks its own).
         'level select': pack.component('level_select').group(
             'level_select', label='Level select', label_fr='Sélecteur de niveau'),
+        # The common option "Edge spawns at the widescreen edge" (bit 8, an aid): the objects the
+        # game makes at its screen's edge made at the wide view's edge; its code does so only
+        # with the margins on.
+        'edge spawns': pack.component('margin_edge_spawns').group(
+            'margin_edge_spawns', label='Edge spawns at the widescreen edge',
+            label_fr="Apparitions au bord de l'écran élargi"),
+        'smooth': pack.component('smooth_scroll').group(
+            'smooth_scroll', label='Smooth scrolling (from game RAM)',
+            label_fr='Défilement lissé (RAM du jeu)'),
     }
     for group, checks in CHECKS.items():
         for address, length in checks:
@@ -3040,7 +3130,9 @@ def pack(data, crc, out, ntsc=False):
             aid.hook(*place(address), original, INVINCIBLE[address])
         else:
             group = ('enemies' if address in ENEMIES else
-                     'level select' if address in LEVEL_SELECT else 'core')
+                     'level select' if address in LEVEL_SELECT else
+                     'smooth' if address in SMOOTH else
+                     'edge spawns' if address in EDGE_SPAWNS else 'core')
             groups[group].hook(*place(address), original, bytes(new))
     assert len(aid.hooks) == len(INVINCIBLE)
     # Portable savestates (zax-nes portable_state_tests.rs): a state made with or without the
