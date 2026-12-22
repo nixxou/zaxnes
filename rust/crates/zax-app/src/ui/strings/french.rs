@@ -500,7 +500,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("setting.video.widescreen_extra", "Largeur supplémentaire de l'écran large"),
     (
         "setting.video.widescreen_strict_edges",
-        "Écran large : attendre les objets entiers aux bords dessinés",
+        "Écran large en 3D : attendre les objets entiers aux bords dessinés",
     ),
     (
         "setting.emu.smooth_scroll_ahead",
@@ -508,7 +508,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ),
     (
         "setting.emu.smooth_scroll_hack",
-        "Défilement lissé : caméra du jeu quand un hack la lit",
+        "Défilement lissé par la caméra du jeu (hacks qui l'ont)",
     ),
     ("setting.emu.smooth_scroll_3d", "Défilement lissé aussi en 3D"),
     (
@@ -856,7 +856,14 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("options.new.hack.margin_freeze", "Ennemis figés dans les marges"),
     ("options.new.hack.margin_freeze_tint", "Ennemis figés en gris"),
     ("options.new.hack.margin_edge_spawns", "Apparitions au bord de l'écran élargi"),
-    ("options.new.widescreen_line", "Valeurs par défaut des jeux ayant un patch écran large ; les choix faits pour un jeu dans sa fenêtre passent avant."),
+    ("options.new.hack.attacks_4_3", "Attaques limitées au 4:3"),
+    ("options.new.hack.margin_freeze_slotless", "Ennemis figés sans case"),
+    ("options.new.hack.margin_reserve", "Place en plus pour les ennemis des marges"),
+    ("options.new.section.widescreen", "Écran large"),
+    ("options.new.section.hacks", "Hacks"),
+    ("options.new.hacks_line", "Aides de test : elles marchent avec ou sans l'écran large."),
+    ("options.new.essentials.smooth_hack", "Hack : défilement lissé par la caméra du jeu, si disponible"),
+    ("options.new.widescreen_line", "Réglages par défaut de tous les jeux : une option ne s'applique qu'à un jeu dont le hack la propose, et ce que vous réglez pour un jeu dans sa fenêtre passe avant."),
     ("options.preset.fastest.name", "Rapidité max"),
     ("options.preset.fastest.summary", "Pour les consoles portables et les machines modestes. La même console, avec beaucoup moins de calcul : les images et les sons ne changent pas."),
     ("options.preset.fastest.acts", "Cœur rapide (2,5 à 3,5 fois moins de calcul sur les cartes courantes)\nLua optimisé et expérimental\nPas d'anticipation (run-ahead 0)\nScripts en parallèle du dessin (Auto)\nRésolution automatique, pas d'ombres\nRattrapage : seule la dernière image en retard passe en 3D\n3D en pause quand la 2D est affichée\nStyle Classique"),
@@ -1707,7 +1714,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ),
     (
         "detail.emu.smooth_scroll_hack",
-        "Tant que le défilement lissé par run-ahead est actif, les jeux dont le hack lit la caméra dans leur mémoire (Kirby's Adventure, Former Dawn) la prennent là au lieu de la deviner d'après le défilement : plus stable, et exact à la fraction de pixel près. Cela active l'option « Défilement lissé (RAM du jeu) » de ces hacks ; ce que vous réglez pour un jeu dans son menu Hacks reste prioritaire. Par défaut : activé.",
+        "Les jeux dont le hack lit la caméra dans leur mémoire (Kirby's Adventure, Former Dawn, les Mario, Metroid, Castlevania) défilent en douceur grâce à elle sur un écran plus rapide que la console : stable, et exact à la fraction de pixel près. Il ne demande ni run-ahead ni son défilement lissé. C'est la valeur par défaut de l'option « Défilement lissé (RAM du jeu) » de ces hacks ; ce que vous réglez pour un jeu dans son menu Hacks reste prioritaire. Par défaut : activé.",
     ),
     (
         "detail.emu.smooth_scroll_ahead",

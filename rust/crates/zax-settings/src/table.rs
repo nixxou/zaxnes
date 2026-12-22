@@ -2956,7 +2956,7 @@ fn video_rust_only(out: &mut Vec<SettingDescriptor>) {
             SettingEffect::Immediate,
             SettingTheme::Video,
         )
-        .with_label("Widescreen: wait for whole objects at the drawn edges"),
+        .with_label("Widescreen in 3D: wait for whole objects at the drawn edges"),
     );
 }
 

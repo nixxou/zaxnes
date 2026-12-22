@@ -30,16 +30,14 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             .collect()
     }
 
-    /// The value of `option` where the player set it neither for the game nor for every pack:
-    /// its own default, but for a hack's `smooth_scroll`, on while the smooth scrolling from the
-    /// run-ahead and `emu.smooth_scroll_hack` are (lot FD-SMOOTH, owner, 2026-12-18).
+    /// The value of `option` where the player set it for the game: its own default, but for a
+    /// hack's `smooth_scroll`, `emu.smooth_scroll_hack` alone (owner request, 2026-12-22: the
+    /// hack's smooth scrolling reads the game's camera and needs nothing of the run-ahead's, so
+    /// turning that one off no longer turns the hack's off).
     #[must_use]
     pub(super) fn option_default(&self, option: &HackOption) -> bool {
-        if option.key == SMOOTH_SCROLL
-            && self.settings.get(SettingId::EmuSmoothScrollHack).as_bool()
-            && self.settings.get(SettingId::EmuSmoothScrollAhead).as_bool()
-        {
-            return true;
+        if option.key == SMOOTH_SCROLL {
+            return self.settings.get(SettingId::EmuSmoothScrollHack).as_bool();
         }
         option.default
     }
@@ -119,8 +117,39 @@ fn is_on(stored: &str, patch: &str, option: &HackOption) -> bool {
 /// The same with `default` standing for the pack's own default.
 pub(super) fn is_on_or(stored: &str, patch: &str, key: &str, default: bool) -> bool {
     stored_value(stored, patch, key)
-        .or_else(|| stored_value(stored, COMMON, key))
+        .or_else(|| stored_value(stored, COMMON, common_key(key)))
         .unwrap_or(default)
+}
+
+/// The common default a pack option follows: its own key, but one for every game's
+/// `<hero>_attacks_4_3` (owner request, 2026-12-22).
+fn common_key(key: &str) -> &str {
+    if key.ends_with(ATTACKS_4_3) {
+        ATTACKS_4_3
+    } else {
+        key
+    }
+}
+
+/// The common key of the games' `<hero>_attacks_4_3` options.
+const ATTACKS_4_3: &str = "attacks_4_3";
+
+/// The common defaults the desktop options window offers besides [`COMMON_OPTIONS`]
+/// (owner request, 2026-12-22), with the default of the packs that have them.
+const DESKTOP_COMMON: [(&str, bool); 3] = [
+    (ATTACKS_4_3, false),
+    ("margin_freeze_slotless", true),
+    ("margin_reserve", true),
+];
+
+/// The default of the packs for the common option `key`; none for a key with no common default.
+#[must_use]
+pub fn common_default(key: &str) -> Option<bool> {
+    COMMON_OPTIONS
+        .iter()
+        .chain(DESKTOP_COMMON.iter())
+        .find(|&&(common, _)| common == key)
+        .map(|&(_, default)| default)
 }
 
 /// The common default of `key` in the stored text, when one was set.

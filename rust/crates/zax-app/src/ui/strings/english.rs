@@ -699,7 +699,14 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("options.new.hack.margin_freeze", "Enemies asleep in the margins"),
     ("options.new.hack.margin_freeze_tint", "Asleep enemies in grey"),
     ("options.new.hack.margin_edge_spawns", "Edge spawns at the widescreen edge"),
-    ("options.new.widescreen_line", "Defaults of the games with a widescreen patch; the choices made for a game in its own window come first."),
+    ("options.new.hack.attacks_4_3", "Attacks limited to 4:3"),
+    ("options.new.hack.margin_freeze_slotless", "Asleep enemies take no slot"),
+    ("options.new.hack.margin_reserve", "Extra room for the margins' enemies"),
+    ("options.new.section.widescreen", "Widescreen"),
+    ("options.new.section.hacks", "Hacks"),
+    ("options.new.hacks_line", "Testing aids: they work with or without the widescreen."),
+    ("options.new.essentials.smooth_hack", "Hack: smooth scrolling from the game's camera, if available"),
+    ("options.new.widescreen_line", "Defaults for every game: an option applies only to a game whose hack offers it, and what you set for a game in its own window comes first."),
     ("options.preset.fastest.name", "Fastest"),
     ("options.preset.fastest.summary", "For handhelds and modest machines. The same console with far less work: the pictures and sounds do not change."),
     ("options.preset.fastest.acts", "Fast core (2.5 to 3.5 times less work on the common boards)\nOptimised and experimental Lua\nNo run-ahead\nScripts beside the drawing (Auto)\nAutomatic resolution, no shadows\nCatch-up: only the last late frame is turned into 3D\n3D paused while the 2D is shown\nClassic style"),
@@ -783,7 +790,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("setting.video.widescreen_extra", "Widescreen extra width"),
     (
         "setting.video.widescreen_strict_edges",
-        "Widescreen: wait for whole objects at the drawn edges",
+        "Widescreen in 3D: wait for whole objects at the drawn edges",
     ),
     ("setting.video.remove_sprite_limit", "Remove the limit of 8 sprites per line"),
     (
@@ -792,7 +799,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ),
     (
         "setting.emu.smooth_scroll_hack",
-        "Smooth scrolling: the game's camera where a hack reads it",
+        "Smooth scrolling from the game's camera (hacks that have it)",
     ),
     ("setting.emu.smooth_scroll_3d", "Smooth scrolling in 3D too"),
     (
@@ -1725,7 +1732,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ),
     (
         "detail.emu.smooth_scroll_hack",
-        "While the smooth scrolling from run-ahead is on, the games whose hack reads their camera in their memory (Kirby's Adventure, Former Dawn) take it from there instead of guessing it from the scroll: steadier, and exact to the fraction of a pixel. It turns on the \"Smooth scrolling (from game RAM)\" option of those hacks; what you set for one game in its Hacks menu still wins. Default: on.",
+        "The games whose hack reads their camera in their memory (Kirby's Adventure, Former Dawn, the Mario games, Metroid, Castlevania) scroll smoothly from it on a display faster than the console: steady, and exact to the fraction of a pixel. It needs neither run-ahead nor its smooth scrolling. It is the default of the \"Smooth scrolling (from game RAM)\" option of those hacks; what you set for one game in its Hacks menu still wins. Default: on.",
     ),
     (
         "detail.emu.smooth_scroll_ahead",

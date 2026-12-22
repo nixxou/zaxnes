@@ -45,9 +45,6 @@ enum Simple {
     Folder(SettingId),
     /// The buttons that open the widescreen and the hacks of the game in play.
     GameHacks,
-    /// The widescreen of every game by default: a check box, and the ratio beside it in the
-    /// advanced mode.
-    WidescreenDefault,
     /// The 2D picture's rendering: built in or a RetroArch shader (owner request, 2026-11-28).
     Render2d,
     /// A setting of the built-in rendering of the 2D picture, greyed while a RetroArch shader
@@ -55,8 +52,9 @@ enum Simple {
     Builtin(SettingId),
     /// The button that downloads every bezel (or stops it).
     DownloadBezels,
-    /// The common default of a hack pack option (`hack_options::COMMON_OPTIONS`).
-    HackDefault(&'static str),
+    /// The defaults of every game's widescreen and hacks, in two parts, each option under the
+    /// one it needs (owner request, 2026-12-22).
+    WidescreenPage,
     /// The video signal: off (the palette), composite, S-Video or RF, one list over
     /// `video.composite_signal` and `video.signal_kind` (lot REWRITE-UI).
     Signal,
@@ -231,21 +229,9 @@ const PAGES: [Page; 10] = [
         key: "widescreen",
         tab: OptionsTab::NesPicture,
         title: Some("options.new.tab.widescreen"),
-        entries: &[
-            s(Simple::WidescreenDefault),
-            a(Row(SettingId::VideoWidescreenExtra)),
-            a(Row(SettingId::VideoWidescreenAdvanced)),
-            a(Simple::HackDefault("no_slowdown")),
-            a(Simple::HackDefault("invincible")),
-            a(Simple::HackDefault("level_select")),
-            a(Simple::HackDefault("margin_enemies")),
-            a(Simple::HackDefault("margin_freeze")),
-            a(Simple::HackDefault("margin_freeze_tint")),
-            a(Simple::HackDefault("margin_edge_spawns")),
-            a(Row(SettingId::VideoWidescreenStrictEdges)),
-            a(Row(SettingId::EmuBuiltinPatches)),
-            s(Simple::GameHacks),
-        ],
+        // Owner request, 2026-12-22: no advanced mode here; a part for the widescreen, each of
+        // its options under the one it needs, and a part for the hacks (the aids).
+        entries: &[s(Simple::WidescreenPage), s(Simple::GameHacks)],
     },
     // The 3D render takes the light and the camera, which are the 3D scene's alone.
     Page {
@@ -264,6 +250,8 @@ const PAGES: [Page; 10] = [
             a(Row(SettingId::RenderStyleSsrQuality)),
             s(Group(OptionsGroup::Geometry)),
             a(Row(SettingId::RenderMeshAlgo)),
+            // Owner, 2026-12-22: a 3D matter, moved here from the widescreen page.
+            a(Row(SettingId::VideoWidescreenStrictEdges)),
             s(Heading("options.tab.light")),
             s(Row(SettingId::LightIntensity)),
             s(Row(SettingId::RenderShadow)),
@@ -287,7 +275,6 @@ const PAGES: [Page; 10] = [
             a(Row(SettingId::EmuGameSpeed)),
             s(Row(SettingId::EmuRunAhead)),
             s(Row(SettingId::EmuSmoothScrollAhead)),
-            s(Row(SettingId::EmuSmoothScrollHack)),
             a(Row(SettingId::EmuSmoothScroll3d)),
             a(Row(SettingId::EmuSmoothScrollView)),
             s(Row(SettingId::EmuRainbowNetwork)),
@@ -469,7 +456,10 @@ impl ZaxUi {
             }
             match entry.item {
                 Simple::Row(id) | Simple::Folder(id) | Simple::Builtin(id) => ids.push(id),
-                Simple::WidescreenDefault => ids.push(SettingId::VideoWidescreen),
+                Simple::WidescreenPage => ids.extend([
+                    SettingId::VideoWidescreen,
+                    SettingId::EmuSmoothScrollHack,
+                ]),
                 Simple::Signal => {
                     ids.extend([SettingId::VideoCompositeSignal, SettingId::VideoSignalKind]);
                 }
@@ -499,7 +489,6 @@ impl ZaxUi {
                 // choices: the Default button takes out the common ones only.
                 Simple::Shaders
                 | Simple::GameHacks
-                | Simple::HackDefault(_)
                 | Simple::TvNeutral
                 | Simple::DownloadBezels
                 | Simple::CartridgeSwitches
@@ -541,7 +530,8 @@ impl ZaxUi {
     /// Whether the page shows common hack defaults in the mode in force.
     fn shows_hack_defaults(page: &Page, advanced: bool) -> bool {
         page.entries.iter().any(|entry| {
-            (advanced || !entry.advanced) && matches!(entry.item, Simple::HackDefault(_))
+            (advanced || !entry.advanced)
+                && matches!(entry.item, Simple::WidescreenPage)
         })
     }
 
@@ -595,13 +585,10 @@ impl ZaxUi {
         }
     }
 
-    /// The common default of a hack pack option, for every pack that has it.
-    fn draw_hack_default(ui: &Ui, host: &mut AppHost, key: &'static str) {
-        let Some(&(_, pack_default)) = hack_options::COMMON_OPTIONS
-            .iter()
-            .find(|&&(common, _)| common == key)
-        else {
-            return;
+    /// The common default of a hack pack option, for every pack that has it; whether it is on.
+    fn draw_hack_default(ui: &Ui, host: &mut AppHost, key: &'static str) -> bool {
+        let Some(pack_default) = hack_options::common_default(key) else {
+            return false;
         };
         let stored = host.settings().get(SettingId::EmuHackOptions);
         let mut on = hack_options::common_value(stored.as_text(), key).unwrap_or(pack_default);
@@ -612,6 +599,54 @@ impl ZaxUi {
             });
             play(host, UiSound::Confirm);
         }
+        on
+    }
+
+    /// The defaults of every game's widescreen and hacks (owner request, 2026-12-22): the
+    /// widescreen, the margins' enemies under it and their own options under them, then the
+    /// widescreen's other options; then the hacks, which work with or without the widescreen.
+    /// An option is greyed while the one it needs is off.
+    fn draw_widescreen_page(
+        ui: &Ui,
+        host: &mut AppHost,
+        run_ahead_forced: bool,
+        fceux_validation: crate::emulation::fceux_validated::Status,
+    ) {
+        ui.text_wrapped(strings::get("options.new.widescreen_line"));
+        ui.spacing();
+        ui.text_colored(ACCENT, strings::get("options.new.section.widescreen"));
+        Self::draw_widescreen_default(ui, host, true);
+        let wide = host.settings().get(SettingId::VideoWidescreen).as_int() != 0;
+        ui.indent();
+        {
+            let _off = ui.begin_disabled(!wide);
+            let enemies = Self::draw_hack_default(ui, host, "margin_enemies");
+            ui.indent();
+            {
+                let _off = ui.begin_disabled(!enemies);
+                Self::draw_hack_default(ui, host, "attacks_4_3");
+                let asleep = Self::draw_hack_default(ui, host, "margin_freeze");
+                ui.indent();
+                {
+                    let _off = ui.begin_disabled(!asleep);
+                    Self::draw_hack_default(ui, host, "margin_freeze_tint");
+                    Self::draw_hack_default(ui, host, "margin_freeze_slotless");
+                }
+                ui.unindent();
+            }
+            ui.unindent();
+            Self::draw_hack_default(ui, host, "margin_edge_spawns");
+            Self::draw_hack_default(ui, host, "margin_reserve");
+            Self::draw_hack_default(ui, host, "no_slowdown");
+        }
+        ui.unindent();
+        ui.spacing();
+        ui.text_colored(ACCENT, strings::get("options.new.section.hacks"));
+        ui.text_disabled(strings::get("options.new.hacks_line"));
+        Self::draw_hack_default(ui, host, "invincible");
+        Self::draw_hack_default(ui, host, "level_select");
+        let row = options::row_of(SettingId::EmuSmoothScrollHack);
+        super::options::draw_row(ui, host, &row, run_ahead_forced, fceux_validation);
     }
 
     /// The buttons that open the widescreen and the hacks of the game in play (its own hacks
@@ -699,7 +734,7 @@ impl ZaxUi {
         host: &mut AppHost,
         tab: OptionsTab,
         item: Simple,
-        advanced: bool,
+        _advanced: bool,
         shader: bool,
     ) {
         let run_ahead_forced = host
@@ -711,9 +746,6 @@ impl ZaxUi {
                 Simple::All => self.draw_tab_entries(ui, host, tab),
                 Simple::GameHacks => self.draw_game_hacks(ui, host),
                 Simple::CartridgeSwitches => draw_cartridge_switches(ui, host),
-                Simple::WidescreenDefault => {
-                    Self::draw_widescreen_default(ui, host, advanced);
-                }
                 Simple::Render2d => self.draw_render_2d(ui, host, shader),
                 Simple::Builtin(id) => {
                     {
@@ -743,7 +775,9 @@ impl ZaxUi {
                         play(host, UiSound::Confirm);
                     }
                 }
-                Simple::HackDefault(key) => Self::draw_hack_default(ui, host, key),
+                Simple::WidescreenPage => {
+                    Self::draw_widescreen_page(ui, host, run_ahead_forced, fceux_validation);
+                }
                 Simple::Signal => Self::draw_signal(ui, host),
                 Simple::Heading(key) => {
                     ui.spacing();
@@ -966,6 +1000,21 @@ impl ZaxUi {
                 ui.same_line();
                 ui.text_colored(LATER, note);
             }
+            // Owner request, 2026-12-22: the hacks' own smooth scrolling on the same line, the
+            // setting of the Widescreen & Hacks page's hacks part.
+            if id == SettingId::EmuSmoothScrollAhead {
+                ui.same_line_with_spacing(0.0, 24.0);
+                let mut on = host.settings().get(SettingId::EmuSmoothScrollHack).as_bool();
+                if ui.checkbox(strings::get("options.new.essentials.smooth_hack"), &mut on) {
+                    host.update_settings(|model| {
+                        model.set(SettingId::EmuSmoothScrollHack, SettingValue::Bool(on));
+                    });
+                    play(host, UiSound::Confirm);
+                }
+                if ui.is_item_hovered() {
+                    ui.tooltip_text(strings::get("detail.emu.smooth_scroll_hack"));
+                }
+            }
         }
     }
 }
@@ -1018,6 +1067,7 @@ mod tests {
                         placed.extend([SettingId::VideoCompositeSignal, SettingId::VideoSignalKind])
                     }
                     Simple::Group(group) => placed.extend(group_ids(page.tab, group)),
+                    Simple::WidescreenPage => placed.push(SettingId::EmuSmoothScrollHack),
                     Simple::All => placed.extend(
                         LAYOUT
                             .iter()
