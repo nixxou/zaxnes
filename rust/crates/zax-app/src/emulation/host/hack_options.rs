@@ -224,4 +224,21 @@ mod tests {
         assert_eq!(stored, "P/enemies=1");
         assert!(is_on(&stored, "Q", &OPTION), "the pack's default again");
     }
+
+    /// Every pack follows the common defaults of the options window: no pack gives a common
+    /// option another default than the window shows (owner, 2026-12-22).
+    #[test]
+    fn packs_follow_the_common_defaults() {
+        for patch in zax_nes::builtin_patches::catalogue() {
+            for option in patch.options {
+                if let Some(common) = common_default(common_key(option.key)) {
+                    assert_eq!(
+                        option.default, common,
+                        "{} gives {} another default than the options window",
+                        patch.name, option.key
+                    );
+                }
+            }
+        }
+    }
 }

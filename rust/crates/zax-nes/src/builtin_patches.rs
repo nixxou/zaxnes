@@ -2264,14 +2264,14 @@ const METROID_OPTIONS: &[HackOption] = &[
         default: true,
     },
     // A room's enemy asleep in a margin (drawn in its resting pose, not run) until it reaches the
-    // original screen: on by default here, the hack's behaviour from the start (owner: the game
-    // stays the original's on the original screen).
+    // original screen: off by default, as the common default of the options window, which every
+    // pack follows (owner, 2026-12-22).
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The asleep enemies and the previews drawn in grey (`$5101 + 4n` bit 0).
     HackOption {
@@ -2422,15 +2422,16 @@ const NG3_OPTIONS: &[HackOption] = &[
         label_fr: "Attaques de Ryu limitées au 4:3",
         bit: 6,
         default: false,
-    },    // The objects outside the original screen dormant, as the hack always had them: on by
-    // default here (as Metroid's); off, they live in the margins, their collisions with the
-    // background read from the area's layout.
+    },
+    // The objects outside the original screen dormant: off by default, as the common default of
+    // the options window, which every pack follows (owner, 2026-12-22); off, they live in the
+    // margins, their collisions with the background read from the area's layout.
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 7,
-        default: true,
+        default: false,
     },
 ];
 
