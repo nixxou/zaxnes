@@ -2508,11 +2508,15 @@ fn reimplementation_extras(out: &mut Vec<SettingDescriptor>) {
     // latency below 60 ms — but the cause of the pops is a main thread that occasionally takes
     // longer than the buffer, and that depends on the machine and on the 3D scene. Not exposed
     // to Lua: it is a property of the output, not of the game.
+    // The web version: 120 ms (owner, 2026-12-22). The browser runs SDL's audio callback on the
+    // thread that emulates and draws, so one long frame (a draw, a window moved to another
+    // screen, Chrome's garbage collector) empties a 60 ms buffer; 120 ms covers one or two late
+    // frames and stays under what the core's ring holds (about 138 ms at 48 kHz).
     out.push(
         SettingDescriptor::new(
             SettingId::AudioLatencyMs,
             SettingKind::Int,
-            SettingValue::Int(60),
+            SettingValue::Int(if cfg!(target_os = "emscripten") { 120 } else { 60 }),
             SettingScope::User,
             SettingEffect::Immediate,
             SettingTheme::Audio,
