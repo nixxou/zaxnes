@@ -262,6 +262,27 @@ listing with the hack's names in disasm/linear. Both packs (USA, Japan) rebuilt 
       area's layout (the game's ring holds the screen only). Test builds: FORCE_LAYOUT gives the
       game's RAM byte for byte over 6000 frames (areas 4, 5, 10, 11, 16, both builds);
       FORCE_TRANSLATE at margin 0 the same but for 15 frames (an object leaving by x -2).
-- [x] Edge spawns and reserve: nothing more to do (the list's enemies already appear at the wide
-      edge; the second list is previewed).
-Open: a run in the app (owner); CPU time of awake enemies with "No slowdown" off not measured.
+- [x] Edge spawns: nothing more to do (the list's enemies already appear at the wide edge).
+- [x] Every pack follows the common hack defaults (owner, 2026-12-22): `margin_freeze` off for
+      NG3 and Metroid as everywhere, a test checks no pack gives a common option another default.
+- [x] Reserve (owner: "on peut pas avoir des vrais ennemis dans les marges au lieu d'aperçus ?";
+      previews stay with the enemies asleep): with the objects awake, the second list's entries are
+      made ahead in the hack's RAM (4 at most), each run through a free slot of 16-23 every frame,
+      given to the game when it makes the entry (`$80F1`) or when it reaches the screen.
+- [x] Hole in the floor (owner's run, two recordings): the slots' arrays start at `$037E`, not
+      `$0366` (the ring of collisions ends at `$037D`); the reserve wrote a stale ring byte back.
+      Found with random play (12000 frames x 6 seeds) and a local per-instruction write watch;
+      fixed, ring = layout on every play frame, asleep RAM = the previous pack's.
+Owner validated NG3 in the app (2026-12-22). Open: CPU time of awake enemies with "No slowdown"
+off not measured; the reserve's objects are not hit by Ryu's attacks until they are in a slot.
+
+## Metroid — Zero Lag study (2026-12-22, owner validated Metroid in the app)
+
+jslepicka/metroid-zero-lag (read on GitHub, nothing downloaded): faster per-frame routines, rooms
+drawn ahead into spare buffers, CHR in RLE; its ROM moves the routines our hooks rely on. Measured
+here (12000 frames of Brinstar, a lag frame = `$2D` unchanged in play): original 31 (30 at room
+changes), pack at 64 lines 137, pack with "No slowdown" 13 (12 at room changes, never 2 in a row).
+Kept: the remaining lag is the room entry (about 74500 cycles, more than a frame + 255 lines); a
+host "overclock until the idle loop" mode would remove it without touching the ROM (proposed, not
+done). Its step-by-step equivalence testing (original and patch compared per game step, not per
+frame) is worth borrowing for our parity probes with the overclock on.
