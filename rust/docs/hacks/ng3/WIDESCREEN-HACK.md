@@ -79,7 +79,8 @@ screen (high byte 0), and a slot that was free (the object loop's test and store
 | sideways move (bank 4 `$99DA`, `$99FA`, ending `PHP / JMP $9A45`) | removed when the 8-bit add carries | removed when the 16-bit x leaves `[LO, HI)` |
 | enemy list, right edge (bank 4 `$827E`) | entry Y appears when its column is `$D1 + $86` (the one past the right edge), at x `$88` (`$FF`) | up to K = M / 16 columns earlier, at x `$88` + 16 x the columns early (in the right margin); once its slot (`(Y & 3) \| 4`) holds no object on the original screen |
 | enemy list, left edge (bank 4 `$8293`) | when its column is `$D1 + 1`, at x `$87` (0) | the same to the left |
-| object loop, behaviour (`$CDB3`) and background (`$CDB0`) | for slots 4-7 and 16-23 | skipped while the object is outside the original screen (dormant: drawn, moved by its speed and the scroll) |
+| object loop, behaviour (`$CDB3`) and background (`$CDB0`) | for slots 4-7 and 16-23 | with "Enemies asleep in the margins" (on by default), skipped while the object is outside the original screen (dormant: drawn, moved by its speed and the scroll); off, or once Ryu hit it there, run there (below) |
+| background collision's two reads of the ring (bank 4 `$8AE6`, `$8B12`: `JSR $9055`) | the ring of collisions at `$0300`, which holds the screen and a column more | a probe past the original screen reads the area's layout and its block's collision bytes instead (`wide_tile`, below) |
 | collisions (bank 5 `$A050`, `$A12C`, `$A1DB`, `$A234`, `$A2CA`: `LDA $0516,X`) | 8-bit x differences | an object outside the original screen is put 128 pixels from Ryu: nothing touches it |
 | sprites (bank 4 `$81E6`, `$8222`) | x = 8-bit x + offset, a sprite whose add carries skipped, an object flipped at x < 8 skipped | 16-bit x, shown within `[-M - 8, 256 + M)`, high byte to `$5100` + OAM offset |
 | second list (bank 4 `$807B`: lanterns, items and enemies) | entry Y is made (slots 16-23) at screen x 16 x its low nibble when the camera column is its column (going right) or its column - 1 (going left) | the same; before, an entry of the right edge (x 224-240, going right) or of the left edge (x 0-16, going left) within the next K columns is shown still in the margin where it will be made (the hack's own list, below) |
@@ -182,6 +183,7 @@ Zaxnes writes their bits at `$500A` every frame, the hack reads them there (`WID
 | 4 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off (the common default of the hacks' smooth scrolling, on, applies) | a component of its own: the main loop's wait (`$CD1F`, `JSR $9A87`; Japanese `$CCE9`, `JSR $9A77`) becomes `JSR wide_smooth`, which reports the camera (`$DC:$DB` across and its fraction `$DA`, in 256ths: the camera moves 1.5 pixels a frame) to Zaxnes at `$57F1`-`$57F3`, status `$57F0` = 3, then waits: the frame's logic done, the camera is the next picture's. Checked: the camera reported is the scroll the PPU draws, picture after picture (none late) |
 | 5 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | off | the sprites of a dormant object (slots 4-7 and 16-23 outside the original screen) and of the second list's previews get flag bit 0 at `$5101 + 4n`: Zaxnes draws them in the asleep tint (`wide_sprite_origin` notes the object, `wide_sprite_x` writes the flag) |
 | 6 | `ryu_attacks_4_3` | Ryu's attacks limited to 4:3 / Attaques de Ryu limitées au 4:3 | off | off: the collisions of Ryu's attacks (bank 5 `$A050`, `$A12C`: his slots 0-2; `$A1DB`, `$A234`: his weapons, slots 8-10) see the target's x from its attacker, the two objects' 16-bit x apart (`wide_hit_x0`, `wide_hit_x8`: the attacker's 8-bit x plus the distance when within 128 pixels, else 128 away), so a weapon flying in a margin, or his sword at the screen's edge, hits what is there; an object hit in a margin (`$A07D`, `$A210`: `JSR $A083`; `$A15F`, an item) is woken (`WAKE`, per slot, cleared when the slot is free): its behaviour and background collision run there. An enemy's contact with Ryu (`$A2CA`) still ignores the margins. On: the original screen only, as before. Checked: Ryu at x 8 attacking left hits an enemy at x -17 with the option off, never with it on |
+| 7 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | on (the hack's behaviour from the start, as Metroid's) | off: the objects outside the original screen live there (section 5.1) |
 
 **Testing aids** (both packs, each at its build's own places). *Invincible*: the two damage routines of bank 5 take 0 from Ryu's life (`$A7`) instead
 of the damage (`$A2AB` `SBC #$06` becomes `SBC #$00`, a hazard; `$A30A` `SBC $03DE,X` becomes
@@ -198,6 +200,41 @@ takes 3 (`$A29B`), its contact damage at `$A2FA`, the main loop's call at `$CD4D
 before when `$64` bit 7 is set), so the next checkpoint is read from the table of stretches
 (`$A65A`, bank 6, the same 14 areas), + 1 in that case.
 
+## 5.1 Awake objects in the margins
+
+With "Enemies asleep in the margins" off (bit 7 clear), an object of slots 4-7 or 16-23 outside the
+original screen lives there as on the screen; so does one Ryu hit there (`WAKE`). Two things of
+the game know only the screen, and the hack stands in for them.
+
+**Behaviours** compare 8-bit x: Ryu's, the screen's edges. `wide_translated` runs the behaviour
+with the object and Ryu put on the screen the same distance apart, around x 128 (Ryu at
+`128 - d / 2`, the object `d` further; `d` the object's 16-bit x minus Ryu's, at most 240 either
+way), then adds the object's move to its 16-bit x, puts Ryu back, and moves the objects the
+behaviour made (slots 16-23 that were free before: its shots) by the same offset. Checked with a
+test build translating the objects on the screen too (`WIDE_DEFINES=FORCE_TRANSLATE`), margin 0:
+the RAM of 6000 frames through areas 4, 5, 10, 11 and 16 the normal pack's but for 15 frames, an
+object leaving by x -2 that the game's 8-bit x sees at 254.
+
+**Background collisions** come from a ring of 126 bytes at `$0300`: 9 columns of 32 pixels (the
+screen and one more) of 14 rows of 16 pixels, a nibble per 16 pixels across, which the column
+fill writes from the area's layout as the camera goes (`$9055` reads it: column
+`(x + $DB) / 32` placed by the tables `$9095` and `$90A5`, row by `$90B5`; `$9055` and `$90AD`
+in the Japanese build). Past the screen, `wide_tile` reads what the fill would have written:
+the area's 16-bit x (the probe's offset from the object added to its 16-bit screen x, plus the
+camera `$DC:$DB`), its column of 32 pixels (clamped to the area's first and last), the ring's
+row as the game finds it (`$90B5`, rows 12 and 13 empty), the block of the layout at the area's
+start (bank 1 `$B960`/`$B990` + area) + 6 x column + row / 2 (banks 0 and 1), and its collision
+byte at `($4E)` + 2 x block + row & 1 (bank 3), the left 16 pixels in the high nibble. Banks are
+mapped with the game's own routines (`$C000`, `$C00F`, which write `$1D`/`$1E` first: the NMI
+puts the same banks back after the sound's) and put back with `$25` and the fill's pointer `$4B`;
+the area's start and length are kept once per area. Checked with a test build reading the
+layout on the screen too (`WIDE_DEFINES=FORCE_LAYOUT`): the RAM of 6000 frames through areas 4,
+5, 10, 11 and 16 the normal pack's byte for byte, both builds. The IRQ's other mode (`$2D` bit 7,
+`JMP $8003`) never runs in play (checked, 8000 frames).
+
+What stays as before: an awake enemy's contact with Ryu still ignores the margins (Ryu is on the
+screen); the second list's previews are drawn still; the tint is for dormant objects only.
+
 ## 6. Building
 
 Requirements: cc65 (ca65, ld65; run through WSL when not on the PATH), Python 3, the source ROM.
@@ -213,7 +250,7 @@ for testing.
 
 ## 7. Limits
 
-* A dormant object does not behave: an enemy waits in the margin until it comes onto the screen,
+* With the objects asleep (the default), a dormant object does not behave: an enemy waits in the margin until it comes onto the screen,
   and one that walks off the screen goes on at its speed, its behaviour still, until it leaves the
   margin. A spawner of the list in a margin makes nothing until it is on the screen, so the
   enemies it makes still appear at the original edge.
@@ -279,6 +316,7 @@ WIDE_OPTIONS    = EXT + $00A    ; R: the options the player turned on (bit 0: en
                                 ; the dormant objects in grey)
 OPT_TINT        = $20
 OPT_ATTACKS_4_3 = $40           ; Ryu's attacks kept to the original screen
+OPT_FREEZE      = $80           ; the objects outside the original screen dormant (else awake)
 REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling (+1 x, +2 x high,
                                 ; +3 its fraction; the status $03 last)
 WIDE_SPRHI      = EXT + $100    ; W: + 4 n: high byte of the x of sprite n
@@ -339,12 +377,38 @@ WV_DL           = EXT + $2F4    ; the target's x minus the attacker's, signed 16
 WV_DH           = EXT + $2F5
 WAKE            = EXT + $300    ; per slot: non-zero once Ryu hit the object in a margin (its
                                 ; behaviour runs there until the slot is free again)
+WV_AWAKE        = EXT + $318    ; non-zero: the objects outside the original screen run (option)
+WV_SX           = EXT + $319    ; a translated behaviour: Ryu's x before it,
+WV_TX           = EXT + $31A    ; the object's x it saw,
+WV_OFL          = EXT + $31B    ; and the 16-bit x minus that x
+WV_OFH          = EXT + $31C
+WV_SHOTS        = EXT + $31D    ; slots 16-23 in use before it (bit n: slot 16 + n)
+WV_AREA         = EXT + $31E    ; the area whose layout is cached, plus 1 (0: none)
+WV_STL          = EXT + $31F    ; its first column's address (banks 0-1 at $8000)
+WV_STH          = EXT + $320
+WV_COLS         = EXT + $321    ; its columns of 32 pixels
+WV_WL           = EXT + $322    ; a probe of the background: its x (screen, then area), 16-bit
+WV_WH           = EXT + $323
+WV_COLL         = EXT + $324    ; its column of 32 pixels
+WV_COLH         = EXT + $325
+WV_ROW          = EXT + $326    ; its row of the game's collision ring (0-13)
+WV_HALF         = EXT + $327    ; bit 4 of its x: the right 16 pixels of the column
+WV_PY           = EXT + $328    ; its y
+WV_PX           = EXT + $329    ; its 8-bit x
+WV_SV1D         = EXT + $32A    ; the game's banks and pointer, kept while the layout is read
+WV_SV1E         = EXT + $32B
+WV_SV25         = EXT + $32C
+WV_SV4B         = EXT + $32D
+WV_SV4C         = EXT + $32E
+WV_BYTE         = EXT + $32F
 
 ; The game.
 .ifdef JAPAN
 ORIGINAL_RESET  = $CC90
 WAIT_NMI        = $9A77         ; bank 4: the wait for the NMI
 HIT             = $A073         ; bank 5: Ryu's attack hits object X
+TILE_AT         = $904D         ; bank 4: Y = the collision of the ring at screen x A, y Y
+ROW_TABLE       = $90AD         ; bank 4: the ring's row of each 16 pixels down
 BEHAVIOUR       = $CDC7         ; runs the behaviour of object X
 BG_COLLISION    = $8AB4         ; bank 4: object X against the background
 FREE_SLOT       = $8DDF         ; bank 4: X = a free slot of 16-23, N set when none
@@ -353,12 +417,26 @@ MAKE_OBJECT     = $8E6E         ; bank 4: makes object Y in slot X (X = $45 afte
 ORIGINAL_RESET  = $CCC6
 WAIT_NMI        = $9A87
 HIT             = $A083
+TILE_AT         = $9055
+ROW_TABLE       = $90B5
 BEHAVIOUR       = $CDFD
 BG_COLLISION    = $8ABC
 FREE_SLOT       = $8DE7
 MAKE_OBJECT     = $8E76
 .endif
 SELECT_A000     = $C00F         ; maps PRG bank A at $A000
+SELECT_8000     = $C000         ; maps PRG bank A at $8000
+BANK_8000       = $1D           ; the banks the game has mapped at $8000 and $A000 (the NMI puts
+BANK_A000       = $1E           ; them back after the sound's)
+LAYOUT_PTR      = $4B           ; the column fill's pointer (main loop only)
+COLLISIONS      = $4E           ; pointer: the collision bytes of each 32 x 32 block (bank 3 at
+                                ; $A000), two a block (its top and bottom 16 rows), a nibble each
+                                ; 16 pixels across
+AREA_START_LO   = $B960         ; bank 1 at $A000: each area's first column, low and high bytes
+AREA_START_HI   = $B990
+AREA_SCREENS    = $A1B0         ; bank 6 at $A000: each area's last screen in the low nibble
+VSCROLL_FINE    = $DF           ; the vertical scroll the ring's rows follow
+VSCROLL_ROW     = $E0
 BANK_4_END      = $8000         ; bank 4's entry that maps bank 5 at $A000 back, then returns
 ENTRY_BIT       = $C279         ; $80 >> n, n = 0-7
 SLOT_BYTES      = $0366         ; the first per-slot array; the others every 24 bytes
@@ -498,6 +576,13 @@ wide_nmi:
     AND      #OPT_ATTACKS_4_3
     EOR      #OPT_ATTACKS_4_3
     STA      WV_REACH
+    LDA      WV_MOBJ                    ; the objects outside the screen awake (option bit 7
+    BEQ      @asleep                    ; off), objects living in the margins
+    LDA      WIDE_OPTIONS
+    AND      #OPT_FREEZE
+    EOR      #OPT_FREEZE
+@asleep:
+    STA      WV_AWAKE
     LDA      WIDE_OPTIONS               ; no slowdown (option bit 2): nearly a frame more
     AND      #$04
     BEQ      @overclock
@@ -598,25 +683,357 @@ wide_behaviour:
     CPX      #$08
     BCS      @run
 @check:
-    LDA      WAKE,x                     ; hit in a margin: its behaviour runs there
-    BNE      @run
+.ifdef FORCE_TRANSLATE
+    CPX      #$04                       ; a test build: on the screen too
+    BCC      @force_run
     JSR      wide_hi
-    BNE      @rts
+    JMP      wide_translated
+@force_run:
+.endif
+    JSR      wide_hi
+    BEQ      @run                       ; on the screen
+    LDA      WAKE,x                     ; outside it: awake (the option, or hit there), its
+    ORA      WV_AWAKE                   ; behaviour run as it sees it from Ryu
+    BEQ      @rts
+    JMP      wide_translated
 @run:
     JMP      BEHAVIOUR
 @rts:
     RTS
 
+; The behaviour of object X outside the original screen. The game's behaviours compare 8-bit x
+; (Ryu's, the screen's): for the time of the behaviour, the object and Ryu are put on the screen
+; the same distance apart (at most 240 pixels, around x 128), then the object's move is added to
+; its 16-bit x, Ryu put back, and the objects the behaviour made (shots, slots 16-23) moved by the
+; same offset to where they belong.
+wide_translated:
+    LDA      RYU_X
+    STA      WV_SX
+    SEC                                 ; d = the object's 16-bit x - Ryu's
+    LDA      WX_LO,x
+    SBC      RYU_X
+    STA      WV_DL
+    LDA      WX_HI,x
+    SBC      #$00
+    STA      WV_DH
+    BMI      @left
+    BNE      @right_far                 ; d >= 256
+    LDA      WV_DL
+    CMP      #241
+    BCC      @placed
+@right_far:
+    LDA      #240
+    STA      WV_DL
+    LDA      #$00
+    STA      WV_DH
+    BEQ      @placed
+@left:
+    CMP      #$FF
+    BNE      @left_far                  ; d < -256
+    LDA      WV_DL
+    CMP      #$10                       ; -240
+    BCS      @placed
+@left_far:
+    LDA      #$10
+    STA      WV_DL
+    LDA      #$FF
+    STA      WV_DH
+@placed:
+    LDA      WV_DH                      ; Ryu at 128 - d / 2, the object d further
+    CMP      #$80
+    LDA      WV_DL
+    ROR      A
+    STA      WV_T0
+    SEC
+    LDA      #$80
+    SBC      WV_T0
+    STA      RYU_X
+    CLC
+    ADC      WV_DL
+    STA      OBJ_X,x
+    STA      WV_TX
+    SEC                                 ; the offset back: 16-bit x - translated x
+    LDA      WX_LO,x
+    SBC      WV_TX
+    STA      WV_OFL
+    LDA      WX_HI,x
+    SBC      #$00
+    STA      WV_OFH
+    LDA      #$00                       ; the shots' slots in use before
+    STA      WV_SHOTS
+    LDY      #23
+@before:
+    LDA      OBJ_ACTIVE,y
+    ASL      A
+    ROL      WV_SHOTS
+    DEY
+    CPY      #16
+    BCS      @before
+    JSR      BEHAVIOUR
+    LDX      SLOT
+    CLC                                 ; its move, on its 16-bit x
+    LDA      OBJ_X,x
+    ADC      WV_OFL
+    STA      WX_LO,x
+    STA      OBJ_X,x
+    LDA      #$00
+    ADC      WV_OFH
+    STA      WX_HI,x
+    LDA      #$01
+    STA      WX_ACT,x
+    LDA      WV_SX
+    STA      RYU_X
+    LDY      #23                        ; the objects it made
+@after:
+    ASL      WV_SHOTS                   ; slot 23 first, as they were noted
+    BCS      @next                      ; already in use
+    LDA      OBJ_ACTIVE,y
+    BPL      @next
+    CLC
+    LDA      OBJ_X,y
+    ADC      WV_OFL
+    STA      OBJ_X,y
+    STA      WX_LO,y
+    LDA      #$00
+    ADC      WV_OFH
+    STA      WX_HI,y
+    LDA      #$01
+    STA      WX_ACT,y
+@next:
+    DEY
+    CPY      #16
+    BCS      @after
+    RTS
+
 ; The object loop's collision with the background ($CDB0, in place of JSR $8ABC, slots 4-7 and
 ; 16-23): skipped as the behaviour is.
 wide_background:
-    LDA      WAKE,x
-    BNE      @run
     JSR      wide_hi
-    BNE      @rts
+    BEQ      @run
+    LDA      WAKE,x
+    ORA      WV_AWAKE
+    BEQ      @rts
 @run:
-    JMP      BG_COLLISION
+    JMP      BG_COLLISION               ; outside the screen, wide_tile reads its tiles
 @rts:
+    RTS
+
+; ---------------------------------------------------------------------------- ;
+; A tile of the background under object X (bank 4 $8AE6 and $8B12, the object's collision with
+; the background, in place of JSR $9055): A its screen x, the object's x and a width, Y its y;
+; Y = the collision nibble back, X lost (the caller reads its slot again). The game keeps the
+; collisions of the screen and a column more only (the ring at $0300, 9 columns of 32 pixels): a
+; probe past the original screen reads the area's layout (banks 0-1) and the collision bytes of
+; its block (bank 3) instead, as the column fill that writes the ring does.
+wide_tile:
+    STA      WV_PX
+    STY      WV_PY
+    LDA      WV_MOBJ
+    BEQ      @game
+    JSR      wide_hi
+    SEC                                 ; the probe's screen x, 16-bit: the object's plus the
+    LDA      WV_PX                      ; probe's offset from it (signed)
+    SBC      OBJ_X,x
+    STA      WV_T2
+    LDY      #$00
+    AND      #$80
+    BEQ      @positive
+    DEY
+@positive:
+    CLC
+    LDA      WX_LO,x
+    ADC      WV_T2
+    STA      WV_WL
+    TYA
+    ADC      WX_HI,x
+    STA      WV_WH
+.ifdef FORCE_LAYOUT
+    JMP      @wide                      ; a test build: the layout on the screen too
+.endif
+    BNE      @wide
+@game:
+    LDA      WV_PX
+    LDY      WV_PY
+    JMP      TILE_AT
+@wide:
+    CLC                                 ; the area's x
+    LDA      WV_WL
+    ADC      CAMERA_X
+    STA      WV_WL
+    LDA      WV_WH
+    ADC      CAMERA_X + 1
+    STA      WV_WH
+    BPL      @column
+    LDA      #$00                       ; before the area: its first column
+    STA      WV_WL
+    STA      WV_WH
+@column:
+    LDA      WV_WL
+    AND      #$10
+    STA      WV_HALF
+    LDA      WV_WH
+    STA      WV_COLH
+    LDA      WV_WL
+    LDY      #5
+@shift:
+    LSR      WV_COLH
+    ROR      A
+    DEY
+    BNE      @shift
+    STA      WV_COLL
+    LDA      WV_PY                      ; the row, as the game finds it
+    SEC
+    SBC      #$30
+    CLC
+    ADC      VSCROLL_FINE
+    ROR      A
+    LSR      A
+    LSR      A
+    LSR      A
+    CLC
+    ADC      VSCROLL_ROW
+    TAX
+    LDA      ROW_TABLE,x
+    CMP      #12                        ; past the six blocks: nothing
+    BCS      @empty
+    STA      WV_ROW
+    JSR      wide_collision_byte
+    LDX      WV_HALF                    ; the left 16 pixels in the high nibble
+    BNE      @low
+    LSR      A
+    LSR      A
+    LSR      A
+    LSR      A
+    TAY
+    RTS
+@low:
+    AND      #$0F
+    TAY
+    RTS
+@empty:
+    LDY      #$00
+    RTS
+
+; The collision byte of row WV_ROW of column WV_COL: the game's banks mapped for it and put back.
+wide_collision_byte:
+    LDA      BANK_8000
+    STA      WV_SV1D
+    LDA      BANK_A000
+    STA      WV_SV1E
+    LDA      BANK_SELECT
+    STA      WV_SV25
+    LDA      LAYOUT_PTR
+    STA      WV_SV4B
+    LDA      LAYOUT_PTR + 1
+    STA      WV_SV4C
+    LDX      AREA                       ; the area's start and length, once
+    INX
+    CPX      WV_AREA
+    BEQ      @cached
+    STX      WV_AREA
+    DEX
+    LDA      #$01
+    JSR      SELECT_A000
+    LDA      AREA_START_LO,x
+    STA      WV_STL
+    LDA      AREA_START_HI,x
+    STA      WV_STH
+    LDA      #$06
+    JSR      SELECT_A000
+    LDX      AREA
+    LDA      AREA_SCREENS,x
+    AND      #$0F
+    CLC
+    ADC      #$01
+    ASL      A
+    ASL      A
+    ASL      A
+    STA      WV_COLS
+@cached:
+    LDA      WV_COLH                    ; past the area's end: its last column
+    BNE      @last
+    LDA      WV_COLL
+    CMP      WV_COLS
+    BCC      @in
+@last:
+    LDA      #$00
+    STA      WV_COLH
+    LDX      WV_COLS
+    DEX
+    STX      WV_COLL
+@in:
+    LDA      WV_COLL                    ; the block's address: start + 6 column + row / 2
+    ASL      A
+    STA      WV_T0
+    LDA      WV_COLH
+    ROL      A
+    STA      WV_T1                      ; 2 column
+    LDA      WV_T0
+    ASL      A
+    STA      WV_T2
+    LDA      WV_T1
+    ROL      A                          ; 4 column, high byte in A
+    TAY
+    CLC
+    LDA      WV_T2
+    ADC      WV_T0
+    STA      LAYOUT_PTR
+    TYA
+    ADC      WV_T1
+    STA      LAYOUT_PTR + 1
+    LDA      WV_ROW
+    LSR      A
+    CLC
+    ADC      LAYOUT_PTR
+    STA      LAYOUT_PTR
+    LDA      LAYOUT_PTR + 1
+    ADC      #$00
+    STA      LAYOUT_PTR + 1
+    CLC
+    LDA      LAYOUT_PTR
+    ADC      WV_STL
+    STA      LAYOUT_PTR
+    LDA      LAYOUT_PTR + 1
+    ADC      WV_STH
+    STA      LAYOUT_PTR + 1
+    LDA      #$00                       ; banks 0 and 1: the layouts
+    JSR      SELECT_8000
+    LDA      #$01
+    JSR      SELECT_A000
+    LDY      #$00
+    LDA      (LAYOUT_PTR),y             ; the block
+    ASL      A                          ; its two bytes, the bottom one for an odd row
+    STA      WV_T0
+    LDA      #$00
+    ROL      A
+    STA      WV_T1
+    LDA      WV_ROW
+    AND      #$01
+    ORA      WV_T0
+    TAY
+    LDA      #$03                       ; bank 3: the collision bytes
+    JSR      SELECT_A000
+    LDA      WV_T1
+    BEQ      @read
+    INC      COLLISIONS + 1
+@read:
+    LDA      (COLLISIONS),y
+    STA      WV_BYTE
+    LDA      WV_T1
+    BEQ      @back
+    DEC      COLLISIONS + 1
+@back:
+    LDA      WV_SV1D                    ; the game's banks back
+    JSR      SELECT_8000
+    LDA      WV_SV1E
+    JSR      SELECT_A000
+    LDA      WV_SV25
+    STA      BANK_SELECT
+    LDA      WV_SV4B
+    STA      LAYOUT_PTR
+    LDA      WV_SV4C
+    STA      LAYOUT_PTR + 1
+    LDA      WV_BYTE
     RTS
 
 ; ---------------------------------------------------------------------------- ;
@@ -662,6 +1079,9 @@ wide_sprite_origin:
     CPX      #$04
     BCC      @awake
 @dormant:
+    LDA      WAKE,x                     ; awake (the option, or hit there): drawn as it is
+    ORA      WV_AWAKE
+    BNE      @awake
     LDA      WV_TINT_ON
     .byte    $2C                        ; BIT abs: skips the LDA #0
 @awake:
@@ -1510,6 +1930,10 @@ def hooks(sym, pack=False):
     put(5, 0xA07D, '20 83 a0', jsr(sym['wide_hit']))
     put(5, 0xA210, '20 83 a0', jsr(sym['wide_hit']))
     put(5, 0xA15F, 'bc de 03', jsr(sym['wide_item_hit']))
+    # Bank 4: an object's collision with the background reads the area's layout past the
+    # original screen (the game's ring of collisions holds the screen only).
+    put(4, 0x8AE6, '20 55 90', jsr(sym['wide_tile']))
+    put(4, 0x8B12, '20 55 90', jsr(sym['wide_tile']))
     return out
 
 
@@ -1563,10 +1987,12 @@ JAPAN_PLACES = {
     0xCDFD: 0xCDC7, 0x8ABC: 0x8AB4, 0x99F6: 0x99E6, 0x9A07: 0x99F7, 0xA050: 0xA040,
     0xA12C: 0xA11C, 0xA1DB: 0xA1CB, 0xA234: 0xA224, 0xA2CA: 0xA2BA,
     0x8DE7: 0x8DDF, 0x8E76: 0x8E6E, 0xA07D: 0xA06D, 0xA210: 0xA200, 0xA15F: 0xA14F,
+    0x8AE6: 0x8ADE, 0x8B12: 0x8B0A,
 }
 # Its hooks whose bytes differ (a JSR's or a JMP's target moved).
 JAPAN_ORIGINAL = {0xCDB0: '20 b4 8a', 0xCDB3: '20 c7 cd', 0x99F6: '08 4c 35 9a',
-                  0x9A07: '08 4c 35 9a', 0xA07D: '20 73 a0', 0xA210: '20 73 a0'}
+                  0x9A07: '08 4c 35 9a', 0xA07D: '20 73 a0', 0xA210: '20 73 a0',
+                  0x8AE6: '20 4d 90', 0x8B12: '20 4d 90'}
 
 # The enemies group: the area's enemy list and the second list's objects shown before they are
 # made (bank 4).
@@ -1612,7 +2038,8 @@ def pack(data, crc, out):
     sys.path.insert(0, tools)
     import hackpack
     japan = crc == JAPAN
-    code, sym = assemble(['PACK'] + (['JAPAN'] if japan else []))
+    extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
+    code, sym = assemble(['PACK'] + (['JAPAN'] if japan else []) + extra)
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
 
     def place(bank, address):
