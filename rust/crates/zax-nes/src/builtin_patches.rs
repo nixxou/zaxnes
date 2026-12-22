@@ -2414,6 +2414,15 @@ const NG3_OPTIONS: &[HackOption] = &[
         bit: 5,
         default: false,
     },
+    // Ryu's sword and weapons kept to the original screen, as in the game: off by default, they
+    // hit what is in the margins (an object hit there wakes).
+    HackOption {
+        key: "ryu_attacks_4_3",
+        label: "Ryu's attacks limited to 4:3",
+        label_fr: "Attaques de Ryu limitées au 4:3",
+        bit: 6,
+        default: false,
+    },
 ];
 
 /// The options of the Super Mario Bros. packs: testing aids, off by default, and the overclock.

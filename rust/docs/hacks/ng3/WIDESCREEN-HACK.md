@@ -181,6 +181,7 @@ Zaxnes writes their bits at `$500A` every frame, the hack reads them there (`WID
 | 3 | `invincible` | Invincible | off | a component of its own: Ryu's life does not go down (pits and the timer still kill) |
 | 4 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off (the common default of the hacks' smooth scrolling, on, applies) | a component of its own: the main loop's wait (`$CD1F`, `JSR $9A87`; Japanese `$CCE9`, `JSR $9A77`) becomes `JSR wide_smooth`, which reports the camera (`$DC:$DB` across and its fraction `$DA`, in 256ths: the camera moves 1.5 pixels a frame) to Zaxnes at `$57F1`-`$57F3`, status `$57F0` = 3, then waits: the frame's logic done, the camera is the next picture's. Checked: the camera reported is the scroll the PPU draws, picture after picture (none late) |
 | 5 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | off | the sprites of a dormant object (slots 4-7 and 16-23 outside the original screen) and of the second list's previews get flag bit 0 at `$5101 + 4n`: Zaxnes draws them in the asleep tint (`wide_sprite_origin` notes the object, `wide_sprite_x` writes the flag) |
+| 6 | `ryu_attacks_4_3` | Ryu's attacks limited to 4:3 / Attaques de Ryu limitées au 4:3 | off | off: the collisions of Ryu's attacks (bank 5 `$A050`, `$A12C`: his slots 0-2; `$A1DB`, `$A234`: his weapons, slots 8-10) see the target's x from its attacker, the two objects' 16-bit x apart (`wide_hit_x0`, `wide_hit_x8`: the attacker's 8-bit x plus the distance when within 128 pixels, else 128 away), so a weapon flying in a margin, or his sword at the screen's edge, hits what is there; an object hit in a margin (`$A07D`, `$A210`: `JSR $A083`; `$A15F`, an item) is woken (`WAKE`, per slot, cleared when the slot is free): its behaviour and background collision run there. An enemy's contact with Ryu (`$A2CA`) still ignores the margins. On: the original screen only, as before. Checked: Ryu at x 8 attacking left hits an enemy at x -17 with the option off, never with it on |
 
 **Testing aids** (both packs, each at its build's own places). *Invincible*: the two damage routines of bank 5 take 0 from Ryu's life (`$A7`) instead
 of the damage (`$A2AB` `SBC #$06` becomes `SBC #$00`, a hazard; `$A30A` `SBC $03DE,X` becomes
@@ -277,6 +278,7 @@ WIDE_OPTIONS    = EXT + $00A    ; R: the options the player turned on (bit 0: en
                                 ; margins, bit 2: no slowdown, bit 4: smooth scrolling, bit 5:
                                 ; the dormant objects in grey)
 OPT_TINT        = $20
+OPT_ATTACKS_4_3 = $40           ; Ryu's attacks kept to the original screen
 REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling (+1 x, +2 x high,
                                 ; +3 its fraction; the status $03 last)
 WIDE_SPRHI      = EXT + $100    ; W: + 4 n: high byte of the x of sprite n
@@ -331,11 +333,18 @@ SC_COLUMNS      = EXT + $2C0    ; a free slot's bytes while an object is made in
 SC_ZP           = EXT + $2E0    ; and the zero page bytes the making uses
 WV_TINT_ON      = EXT + $2F0    ; non-zero: the dormant objects in grey (option)
 WV_TINT         = EXT + $2F1    ; non-zero while a dormant object or a preview is drawn
+WV_REACH        = EXT + $2F2    ; non-zero: Ryu's attacks reach the margins (the option off)
+WV_ATK          = EXT + $2F3    ; the attacker's slot of a collision
+WV_DL           = EXT + $2F4    ; the target's x minus the attacker's, signed 16-bit
+WV_DH           = EXT + $2F5
+WAKE            = EXT + $300    ; per slot: non-zero once Ryu hit the object in a margin (its
+                                ; behaviour runs there until the slot is free again)
 
 ; The game.
 .ifdef JAPAN
 ORIGINAL_RESET  = $CC90
 WAIT_NMI        = $9A77         ; bank 4: the wait for the NMI
+HIT             = $A073         ; bank 5: Ryu's attack hits object X
 BEHAVIOUR       = $CDC7         ; runs the behaviour of object X
 BG_COLLISION    = $8AB4         ; bank 4: object X against the background
 FREE_SLOT       = $8DDF         ; bank 4: X = a free slot of 16-23, N set when none
@@ -343,6 +352,7 @@ MAKE_OBJECT     = $8E6E         ; bank 4: makes object Y in slot X (X = $45 afte
 .else
 ORIGINAL_RESET  = $CCC6
 WAIT_NMI        = $9A87
+HIT             = $A083
 BEHAVIOUR       = $CDFD
 BG_COLLISION    = $8ABC
 FREE_SLOT       = $8DE7
@@ -356,6 +366,7 @@ OBJ_SPRITE      = $03C6         ; the object's picture
 OBJ_ATTR        = $04CE         ; its attributes (bit 2: hidden, bit 6: flipped)
 OBJ_Y           = $058E
 OBJ_ENTRY       = $043E         ; the list entry that made it
+OBJ_KIND        = $03DE         ; its kind (an item's: what it gives)
 SCROLL_LEFT     = $6A           ; bit 7: the camera goes left (the lists are read that way)
 CAMERA_LOW      = $DB           ; camera x, low byte
 LIST2_INDEX     = $70           ; the second list's next entry
@@ -483,6 +494,10 @@ wide_nmi:
     LDA      WIDE_OPTIONS               ; the dormant objects in grey (option bit 5)
     AND      #OPT_TINT
     STA      WV_TINT_ON
+    LDA      WIDE_OPTIONS               ; Ryu's attacks into the margins (option bit 6 off)
+    AND      #OPT_ATTACKS_4_3
+    EOR      #OPT_ATTACKS_4_3
+    STA      WV_REACH
     LDA      WIDE_OPTIONS               ; no slowdown (option bit 2): nearly a frame more
     AND      #$04
     BEQ      @overclock
@@ -557,6 +572,7 @@ wide_slot_head:
     BMI      @rts
     LDA      #$00
     STA      WX_ACT,x
+    STA      WAKE,x
     LDA      OBJ_ACTIVE,x
 @rts:
     RTS
@@ -569,6 +585,7 @@ wide_slot_store:
     BMI      @rts
     LDA      #$00
     STA      WX_ACT,x
+    STA      WAKE,x
 @rts:
     RTS
 
@@ -581,6 +598,8 @@ wide_behaviour:
     CPX      #$08
     BCS      @run
 @check:
+    LDA      WAKE,x                     ; hit in a margin: its behaviour runs there
+    BNE      @run
     JSR      wide_hi
     BNE      @rts
 @run:
@@ -591,8 +610,11 @@ wide_behaviour:
 ; The object loop's collision with the background ($CDB0, in place of JSR $8ABC, slots 4-7 and
 ; 16-23): skipped as the behaviour is.
 wide_background:
+    LDA      WAKE,x
+    BNE      @run
     JSR      wide_hi
     BNE      @rts
+@run:
     JMP      BG_COLLISION
 @rts:
     RTS
@@ -734,6 +756,95 @@ wide_collision_x:
 @away:
     LDA      RYU_X
     EOR      #$80
+    RTS
+
+; The collisions of Ryu's attacks (bank 5 $A050 and $A12C: his slots 0-2 at Y; $A1DB and $A234:
+; his weapons, slots 8-10, at Y + 8; in place of LDA $0516,X): with the option on (the attacks
+; into the margins), the x of target X as the game's 8-bit compare sees it from its attacker, the
+; two objects' 16-bit x apart: a weapon flying in a margin hits what is there, and the target is
+; woken when it is hit (wide_hit). Otherwise wide_collision_x. The carry is kept.
+wide_hit_x0:
+    STY      WV_ATK
+    JMP      wide_hit_x
+wide_hit_x8:
+    PHA
+    TYA
+    CLC
+    ADC      #$08
+    STA      WV_ATK
+    PLA
+wide_hit_x:
+    PHP
+    LDA      WV_REACH
+    BEQ      @plain
+    LDA      WV_MOBJ
+    BEQ      @plain
+    JSR      wide_hi                    ; the target's 16-bit x
+    LDA      WX_LO,x
+    STA      WV_DL
+    LDA      WX_HI,x
+    STA      WV_DH
+    STX      WV_T2
+    LDX      WV_ATK                     ; minus the attacker's
+    JSR      wide_hi
+    SEC
+    LDA      WV_DL
+    SBC      WX_LO,x
+    STA      WV_DL
+    LDA      WV_DH
+    SBC      WX_HI,x
+    STA      WV_DH
+    LDA      OBJ_X,x
+    LDX      WV_T2
+    LDY      WV_DH                      ; within 128 pixels: the attacker's x + the distance
+    BEQ      @positive
+    INY
+    BNE      @far
+    BIT      WV_DL
+    BPL      @far
+    BMI      @near
+@positive:
+    BIT      WV_DL
+    BMI      @far
+@near:
+    CLC
+    ADC      WV_DL
+    JMP      @done
+@far:
+    EOR      #$80
+@done:
+    LDY      WV_ATK                     ; Y back as the game had it
+    CPY      #$08
+    BCC      @y
+    PHA
+    TYA
+    SBC      #$08                       ; carry set
+    TAY
+    PLA
+@y:
+    PLP
+    RTS
+@plain:
+    PLP
+    JMP      wide_collision_x
+
+; Ryu hit object X (bank 5 $A07D and $A210, in place of JSR $A083; $A15F, an item, in place of
+; LDY $03DE,X): an object hit in a margin is woken, its behaviour run there from now on.
+wide_hit:
+    JSR      wide_wake
+    JMP      HIT
+wide_item_hit:
+    JSR      wide_wake
+    LDY      OBJ_KIND,x
+    RTS
+wide_wake:
+    PHA
+    JSR      wide_hi
+    BEQ      @rts
+    LDA      #$01
+    STA      WAKE,x
+@rts:
+    PLA
     RTS
 
 ; ---------------------------------------------------------------------------- ;
@@ -1388,9 +1499,17 @@ def hooks(sym, pack=False):
     put(4, 0x807B, 'a9 06 20 0f c0', jsr(sym['wide_list2']))
     put(4, 0x819A, 'a9 01 20 0f c0', jsr(sym['wide_draw_begin']))
     put(4, 0x81BA, '4c 00 80', jmp(sym['wide_draw_end']))
-    # Bank 5: the collisions.
-    for address in (0xA050, 0xA12C, 0xA1DB, 0xA234, 0xA2CA):
-        put(5, address, 'bd 16 05', jsr(sym['wide_collision_x']))
+    # Bank 5: the collisions. Ryu's attacks (his slots, then his weapons') reach the margins
+    # with the option; an enemy's contact with Ryu does not.
+    put(5, 0xA050, 'bd 16 05', jsr(sym['wide_hit_x0']))
+    put(5, 0xA12C, 'bd 16 05', jsr(sym['wide_hit_x0']))
+    put(5, 0xA1DB, 'bd 16 05', jsr(sym['wide_hit_x8']))
+    put(5, 0xA234, 'bd 16 05', jsr(sym['wide_hit_x8']))
+    put(5, 0xA2CA, 'bd 16 05', jsr(sym['wide_collision_x']))
+    # Bank 5: an object Ryu hits in a margin is woken.
+    put(5, 0xA07D, '20 83 a0', jsr(sym['wide_hit']))
+    put(5, 0xA210, '20 83 a0', jsr(sym['wide_hit']))
+    put(5, 0xA15F, 'bc de 03', jsr(sym['wide_item_hit']))
     return out
 
 
@@ -1443,11 +1562,11 @@ JAPAN_PLACES = {
     0xC7A2: 0xC7AB, 0xCD90: 0xCD5A, 0xCDB8: 0xCD82, 0xCDB3: 0xCD7D, 0xCDB0: 0xCD7A,
     0xCDFD: 0xCDC7, 0x8ABC: 0x8AB4, 0x99F6: 0x99E6, 0x9A07: 0x99F7, 0xA050: 0xA040,
     0xA12C: 0xA11C, 0xA1DB: 0xA1CB, 0xA234: 0xA224, 0xA2CA: 0xA2BA,
-    0x8DE7: 0x8DDF, 0x8E76: 0x8E6E,
+    0x8DE7: 0x8DDF, 0x8E76: 0x8E6E, 0xA07D: 0xA06D, 0xA210: 0xA200, 0xA15F: 0xA14F,
 }
 # Its hooks whose bytes differ (a JSR's or a JMP's target moved).
 JAPAN_ORIGINAL = {0xCDB0: '20 b4 8a', 0xCDB3: '20 c7 cd', 0x99F6: '08 4c 35 9a',
-                  0x9A07: '08 4c 35 9a'}
+                  0x9A07: '08 4c 35 9a', 0xA07D: '20 73 a0', 0xA210: '20 73 a0'}
 
 # The enemies group: the area's enemy list and the second list's objects shown before they are
 # made (bank 4).
