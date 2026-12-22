@@ -957,6 +957,21 @@ impl EngineHandle {
         self.zaxnes()?.state_fits_builtin_patches(data, offset)
     }
 
+    /// Whether a restore of the savestate block at `offset` of `data` puts the built-in patch on
+    /// its ROM, as the patches are set; `None` on an engine without them or for a block it
+    /// cannot read.
+    #[must_use]
+    pub fn state_patched_on_restore(&self, data: &[u8], offset: usize) -> Option<bool> {
+        self.zaxnes()?.state_patched_on_restore(data, offset)
+    }
+
+    /// See [`NesCore::put_right_aids_state`]; nothing on an engine without the patches.
+    pub fn put_right_aids_state(&mut self, patch: &'static zax_nes::builtin_patches::BuiltinPatch) {
+        if let Some(core) = self.zaxnes_mut() {
+            core.put_right_aids_state(patch);
+        }
+    }
+
     /// The cartridge's CHR-RAM, which a "3dh" profile's tiles are looked for in (AMD-062
     /// REQ-PROF-080); empty on an engine that does not lend it.
     #[must_use]

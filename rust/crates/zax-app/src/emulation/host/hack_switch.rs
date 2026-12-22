@@ -39,9 +39,19 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         // screen whether it fits them tells whether that changed for this game.
         session.core_mut().set_builtin_patches(wanted.0);
         session.core_mut().set_advanced_patches(wanted.1);
-        let switch = session.core().state_fits_builtin_patches(&state, 0) == Some(false);
+        // The hack itself, not the format of the state: a ROM running only aids opens the
+        // widescreen extension too, so its states look like the hack's (owner report
+        // 2026-12-22: SMB3's widescreen did not come back while playing with the smooth scroll).
+        let patched_now = session.core().builtin_patch().is_some();
+        let switch = session
+            .core()
+            .state_patched_on_restore(&state, 0)
+            .is_some_and(|patched| patched != patched_now);
         let patch = NesCore::state_builtin_patch(&state, 0).filter(|_| switch);
-        let to_off = NesCore::state_uses_widescreen(&state, 0) == Some(true);
+        let to_off = patched_now;
+        // A state of the unpatched ROM in the extension's format (aids running): the restore
+        // does not see it was made the other way, and is put right here.
+        let aids_state = !to_off && NesCore::state_uses_widescreen(&state, 0) == Some(true);
         let carried = patch.is_some_and(|patch| {
             let states = patch.states();
             if to_off {
@@ -61,6 +71,9 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         if let Err(error) = session.restore_core(&state) {
             self.log(&format!("hack switch refused: {error}"));
             return;
+        }
+        if aids_state {
+            session.core_mut().put_right_aids_state(patch);
         }
         for (port, kind) in ports.into_iter().enumerate() {
             if let Ok(kind) = kind {

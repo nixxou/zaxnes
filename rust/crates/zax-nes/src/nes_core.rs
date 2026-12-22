@@ -574,6 +574,19 @@ impl NesCore {
     #[must_use]
     pub fn state_fits_builtin_patches(&self, data: &[u8], offset: usize) -> Option<bool> {
         let wide = Self::state_uses_widescreen(data, offset)?;
+        Some(wide == self.state_patched_on_restore(data, offset)?)
+    }
+
+    /// Whether a restore of the state block at `offset` in `data` puts the built-in patch on its
+    /// ROM, with the patches as they are set: the block carries the image of a ROM a patch is
+    /// made for and the patches let it apply. `None` when `data` holds no readable block there.
+    ///
+    /// Unlike the format of the block ([`Self::state_uses_widescreen`]), this tells the hack
+    /// itself: a ROM running only aids opens the extension too (owner report 2026-12-22, the
+    /// widescreen of SMB3 did not come back while playing with the smooth scroll on).
+    #[must_use]
+    pub fn state_patched_on_restore(&self, data: &[u8], offset: usize) -> Option<bool> {
+        Self::state_uses_widescreen(data, offset)?;
         let mut reader = StateReader::new(data, offset).ok()?;
         reader.read_u32().ok()?;
         reader.read_i32().ok()?;
@@ -584,7 +597,15 @@ impl NesCore {
         let patchable = has_rom_image
             && crate::builtin_patches::patch_for(&rom)
                 .is_some_and(|patch| !patch.advanced || self.advanced_patches_enabled);
-        Some(wide == (patchable && self.builtin_patches_enabled))
+        Some(patchable && self.builtin_patches_enabled)
+    }
+
+    /// Puts right the state just restored onto the patched ROM when it was made on the unpatched
+    /// one with aids running: its format looks like the hack's, so the restore did not see it was
+    /// made the other way (see [`Self::state_patched_on_restore`]). The host calls it after a
+    /// switch of the widescreen while playing.
+    pub fn put_right_aids_state(&mut self, patch: &'static crate::builtin_patches::BuiltinPatch) {
+        self.put_right_other_way_state(Some(patch), false);
     }
 
     /// The built-in patch made for the ROM image the state block at `offset` in `data` carries,
