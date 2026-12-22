@@ -2578,6 +2578,16 @@ const SMB3_OPTIONS: &[HackOption] = &[
         bit: 9,
         default: true,
     },
+    // With margin_freeze: the asleep enemies take none of the game's five slots, a frozen picture
+    // in the second sprite page until the game's own column, where it is given back to the game
+    // (made there if the game finds a slot, as in the game; else it disappears). Read at `$501D`.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot",
+        label_fr: "Ennemis figés sans case",
+        bit: 10,
+        default: true,
+    },
 ];
 
 /// The options of both Mega Man 4 patches, the same hack built for each, and of the Mega Man 5 and 6

@@ -116,7 +116,7 @@ out the 8-pixel columns marked off the screen in `Objects_SprHVis` (`$0651 + slo
 | sprite block of an object (`Objects_HandleScrollAndUpdate`, `$C9BC`, bank 0) | `Object_SprRAM = SprRamOffsets[slot + Counter_7to0]`; a troopa then adds 8 to it and draws its head tip and wing in the two sprites below | the same, also kept in `WV_SPR_BASE` (`wide_spr_base`) |
 | end of the frame's work (`GraphicsBuf_Prep_And_WaitVSync`, `$96E5`, bank 30; the next NMI's OAM DMA follows) | | the high byte of the x of each of the six sprites of every object in a normal state: the instance of its 8-bit x nearest the object's screen x + 8, to `$5100 + OAM offset` (`wide_frame_end`; not on the world map). The six from `WV_SPR_BASE` when `Object_SprRAM` is it or 8 more, else from `Object_SprRAM`; then every sprite `WV_OWNER` names, from its object (the end-of-level card draws in a block of its own), the table cleared as it is read |
 | sprite writers (`Object_Draw16x16Sprite`, `$D680`, two 8 x 16 sprites from `Sprite_RAM + Y`; `Object_Draw24x16Sprite`, `$D6C7`, three) | | the object being drawn (`SlotIndexBackup`) noted in `WV_OWNER` for those sprites (`wide_own2`, `wide_own3`) |
-| creation as the screen scrolls (`Level_ObjectsSpawnByScroll`, called at `$B82E`, bank 5) | the level's objects are created when the column 16 pixels past the right edge (scrolling right) or 32 past the left one is exactly on them | run twice (`wide_spawn_twice`): first a pass ahead, `M16` further (`wide_spawn_ahead`, `$B838`), which creates the objects not created yet in the columns it went past since the frame before (`wide_swept`, `wide_spawn_test`, `$B884`), the column alone when the screen turned round; when the camera moved further than 32 pixels (an area's start, a pipe), between the game's column and that one, as what an area starts with in between (an end-of-level card after a pipe) would otherwise never meet a column that starts past it. Before 2026-12-21 the whole band was taken every frame: the screen turning, an enemy was made at once inside the margin (a Goomba 46-50 pixels into the left one, owner's movie). Then the game's own pass, as the game. An enemy the pass ahead finds no slot for (all five busy but the one kept, `margin_reserve`) is made by the game's own pass at its column, 16 or 32 pixels past the screen's edge: it shows up inside the margin. An object already created is not created again |
+| creation as the screen scrolls (`Level_ObjectsSpawnByScroll`, called at `$B82E`, bank 5) | the level's objects are created when the column 16 pixels past the right edge (scrolling right) or 32 past the left one is exactly on them | run twice (`wide_spawn_twice`): first a pass ahead, `M16` further (`wide_spawn_ahead`, `$B838`), which creates any object not created yet between the game's column and that one (`wide_spawn_test`, `$B884`): what an area starts with in between (an end-of-level card after a pipe) would otherwise never meet a column that starts past it; then the game's own pass, as the game. An object already created is not created again |
 | deletion off the screen (`Object_DeleteOffScreen`, `$D40F` and `$D41E`, bank 0) | an object off the screen goes past `+$120`/`-$30` (`+$180`/`-$80`, `+$140`/`-$50` for some) of the camera | `M16` further (`wide_delete_low`, `wide_delete_high`): one created there would otherwise go at once. An object within the wide view has no column off the screen, so the game's test does not even start |
 | creation of a special object by an object (`SpecialObj_FindEmptyAbort`, `$C454`; the Lava Lotus, `$B0C1`; the Hammer Bro, `$A5E6`) | none while the object is off the screen | the same with the original screen (`wide_original_offscreen`, `wide_original_hoffscreen`): special objects (hammers, fireballs, boomerangs) have an 8-bit x relative to the screen, one thrown from a margin would show and hit 256 pixels away |
 
@@ -201,6 +201,7 @@ reads them there; an aid of the pack (a component) is applied or not instead.
 | 7 | `mario_attacks_4_3` | Mario's attacks limited to 4:3 / Attaques de Mario limitées au 4:3 | off | Mario's fireballs and hammers kept to the game's screen (removed 8 pixels short of the left edge or 11 of the right one); off, they go on to 8 - M and 244 + M, drawn there, meeting the tiles and hitting the enemies there (the tests in 16 bits, a high byte per projectile at EXT + `$22E`) |
 | 8 | `margin_edge_spawns` | Edge spawns at the widescreen edge / Apparitions au bord de l'écran élargi | on | the Spike Cheeps and Parabeetles the level events make at the screen's left or right edge made at the wide view's (the margin rounded up to 16 pixels further out) |
 | 9 | `margin_reserve` | A slot kept for the game's enemies / Une case gardée pour les ennemis du jeu | on | the pass ahead takes one of the game's five slots for the level's enemies only when two are free: an enemy of the game's own column always finds one, as in the game (no extra slots as SMB2's: an SMB3 object's state spans too many tables, some for slots 0-4 only). In 1-1, at margins 128 and 248, all five busy on 265 and 374 of 2400 frames without it, 0 and 34 with it |
+| 10 | `margin_freeze_slotless` | Asleep enemies take no slot / Ennemis figés sans case | on | with margin_freeze, an enemy the pass ahead finds (troopas, Paratroopas, Goombas, Paragoombas, Buzzy Beetles, Spinies, the big ones, the Bros, the Piranhas, Dry Bones) is put in none of the game's five slots but in the reserve (EXT + `$500`, 8 entries: its x, y and index in the level's list, as PRG005_B91E would put them in a slot; the object marked made). It is drawn frozen in the second sprite page (`$5007` bit 2, EXT + `$300`), from its kind's picture (8 kept, by id, EXT + `$540`); a kind with none yet is made in a slot once (two being free), drawn asleep there whole, its six sprites taken as the picture and the slot freed. At the game's window (its look-ahead columns, -32 to 272 of the screen) the entry is given back: no longer marked made, the game's own pass makes it at its column, as in the game, if a slot is free (else it is gone, as at the game's column); past the margin + 32 it is given back too. Mario and his attacks go through a frozen enemy. In 1-1 (probe_reserve), margins 64 and 128: every entry made by the game the frame it was given back |
 
 The options live in Zaxnes (`rust/crates/zax-nes/src/builtin_patches.rs`, `CATALOGUE`); all 0 is
 the hack with the game's slowdowns.
@@ -230,6 +231,9 @@ lag counters (`$57E0` lag frames, `$57E2` NMIs, 16-bit), for measuring only.
   earlier too. The game has 5 slots for the level's enemies; one that finds none free when its
   column comes is not created, as in the original game, which happens a little more often with
   more enemies alive; the option margin_reserve keeps one of them for the game's own column.
+  With margin_freeze_slotless, the asleep enemies take no slot at all; one given back at the
+  game's column with no slot free there disappears from the margin (the game would not have
+  made it either).
 * Sprites an object writes itself outside its block and outside the game's two sprite writers get
   no high byte from it: they show 256 pixels away while it is in a margin (none met besides the
   troopas' head and wing, which are handled).
@@ -331,9 +335,43 @@ WV_STATE_SAVE   = EXT + $228    ; + slot (0-4): its state before the pass ahead
 WV_EDGE         = EXT + $22D    ; non-zero: the margins on and the edge spawns at the wide edges
 WV_PROJ_HI      = EXT + $22E    ; + projectile (2): the high byte of Mario's fireball's or hammer's x
 WV_KEEP         = EXT + $232    ; non-zero: the pass ahead leaves a slot free (option)
+WV_LAST_LO      = EXT + $233    ; the pass ahead's column last frame (16-bit)
+WV_LAST_HI      = EXT + $234
+WV_LAST_DIR     = EXT + $235    ; and the way the screen moved then (Scroll_LastDir)
+WV_D_LO         = EXT + $236    ; scratch: how far the camera moved
+WV_D_HI         = EXT + $237
+WV_CAMLAST_LO   = EXT + $238    ; the camera's x at the pass ahead last frame (16-bit)
+WV_CAMLAST_HI   = EXT + $239
 WV_MP           = EXT + $230    ; the margin Mario's projectiles go to (0: the game's screen)
 WV_PDHI         = EXT + $231    ; the projectile at hand: high byte of its x on the screen + 4
 WV_OWNER        = EXT + $240    ; + sprite (66 bytes): 1 + the slot of the object that drew it
+EXTRA_OAM       = EXT + $300    ; the second sprite page: the reserve's frozen pictures
+EXTRA_HI        = EXT + $400    ; + 4 n: high byte of their x; + 4 n + 1: flags (bit 0 grey)
+; The reserve (option margin_freeze_slotless): enemies of the margins asleep in none of the game's
+; slots, a frozen picture each until the game's own column, where they are given back to it.
+RS_COUNT        = 8
+RS_USED         = EXT + $500    ; + entry: non-zero in use
+RS_XLO          = EXT + $508    ; + entry: its x (16-bit)
+RS_XHI          = EXT + $510
+RS_YLO          = EXT + $518    ; + entry: its y (16-bit)
+RS_YHI          = EXT + $520
+RS_IDX          = EXT + $528    ; + entry: its index in the level's objects
+RS_PIC          = EXT + $530    ; + entry: its picture (PC_), $FF none
+PC_COUNT        = 8             ; the pictures of the asleep enemies, by object id
+PC_ID           = EXT + $540    ; + picture: the id it is of, 0 none
+PC_NEXT         = EXT + $548    ; the picture the next new id takes
+PC_SPR          = EXT + $550    ; + picture * 24: six sprites, dy (x80 none), tile, attributes, dx
+WV_BORROW       = EXT + $610    ; + slot (0-4): an asleep enemy there for its picture, frames it has
+WV_SLOTLESS     = EXT + $618    ; non-zero: the option on (with margin_freeze)
+WV_R0           = EXT + $619    ; scratch of the reserve
+WV_R1           = EXT + $61A
+WV_R2           = EXT + $61B
+WV_R3           = EXT + $61C
+WV_R4           = EXT + $61D
+WV_R5           = EXT + $61E
+WV_R6           = EXT + $61F
+WV_RN           = EXT + $620    ; the next sprite of the second page
+WV_RE           = EXT + $621    ; the entry at hand
 .ifdef LAG_TRACE
 WV_LAG          = EXT + $7E0    ; 2 bytes: NMIs that found the game still busy (a trace build)
 WV_NMI          = EXT + $7E2    ; 2 bytes: NMIs
@@ -351,6 +389,7 @@ OPT_ATTACKS_4_3 = $80           ; Mario's fireballs and hammers kept to the game
 OPT_HI_EDGE     = $01           ; (bits 8-15) the enemies the game makes at the screen's edges
                                 ; made at the wide view's
 OPT_HI_KEEP     = $02           ; a slot kept free for the enemies of the game's own column
+OPT_HI_SLOTLESS = $04           ; the asleep enemies in none of the game's slots (with OPT_FREEZE)
 NO_SLOWDOWN_LINES = 255
 
 ; The game.
@@ -410,6 +449,7 @@ LEVEL_ASCRL_HVEL = $7A0E        ; the screen's own horizontal speed while it scr
 PLAYER_XVEL_FRAC = $074D
 PLAYER_PROJ_X   = $7CE5         ; + projectile (2): its x, 8-bit
 PLAYER_PROJ_XVEL = $7CE9        ; + projectile: its x velocity (the fireball's whole pixels)
+TEMP_VAR1       = $00
 TEMP_VAR2       = $01
 TEMP_VAR14      = $0D
 ASCROLL_PRESSED = $BCCA         ; bank 9 (AScroll_MovePlayer): Mario against an edge
@@ -421,6 +461,15 @@ TITLE_STATE     = $DE
 TITLE_DEBUG_MENU = $07          ; its state with no way in left in the game
 PLAYER_DEBUG_NO_HIT = $7CFF     ; the game's unused debug invincibility, cleared at each level
 LEVEL_OBJECTS_SPAWN_BY_SCROLL = $B836 ; bank 5
+SPAWN_NEXT      = $B863         ; bank 5: its next object of the list (X its index, Y its column)
+LEVEL_OBJECTS   = $7B40         ; the level's objects, 3 bytes each: id, column, row
+LEVEL_OBJECTS_SPAWNED = $7B10   ; + object: bit 7 while it is made
+LEVEL_OBJECT_ID = $0671         ; + slot
+OBJECTS_SPAWN_IDX = $0659       ; + slot: the index of the level's object it was made from
+OBJECTS_YHI     = $88           ; + slot
+OBJECTS_Y       = $A3           ; + slot
+LEVEL_VERT_SCROLL_HI = $0542
+LEVEL_VERT_SCROLL = $0543
 LOSBS_LOOK_AHEAD = $B832        ; bank 5 (at $A000 while objects spawn): 16 and -32, low
 LOSBS_LOOK_AHEAD_HI = $B834     ; and high
 DELETE_RANGE_LO = $D3CC         ; bank 0: the deletion limits, right (even) and left (odd)
@@ -513,6 +562,7 @@ wide_settings:
     STA     WV_FREEZE
     STA     WV_TINT_ON
     STA     WV_EDGE
+    STA     WV_SLOTLESS
     LDA     WV_ME16_LO
     ORA     WV_ME16_HI
     BEQ     @needs_margins
@@ -527,6 +577,12 @@ wide_settings:
     LDA     WIDE_OPTIONS_HI
     AND     #OPT_HI_EDGE
     STA     WV_EDGE
+    LDA     WV_FREEZE                   ; the reserve: with the enemies asleep only
+    BEQ     @slotless_off
+    LDA     WIDE_OPTIONS_HI
+    AND     #OPT_HI_SLOTLESS
+@slotless_off:
+    STA     WV_SLOTLESS
     LDA     WIDE_OPTIONS_HI
     AND     #OPT_HI_KEEP
 @needs_margins:
@@ -546,7 +602,11 @@ wide_settings:
     LDA     #$00                        ; no nametable columns: the decoder draws the background
     STA     WIDE_LEFT
     STA     WIDE_RIGHT
-    LDA     #$02                        ; sprites free of those extents
+    LDA     #$02                        ; sprites free of those extents, and with the reserve
+    LDY     WV_SLOTLESS                 ; the second sprite page
+    BEQ     @layout
+    LDA     #$06
+@layout:
     STA     WIDE_LAYOUT
     LDA     WIDE_OPTIONS                ; no slowdown (option bit 2)
     AND     #OPT_NO_SLOWDOWN
@@ -641,6 +701,7 @@ wide_frame_end:
     LDA     OBJECTS_STATE,x
     BNE     @kept
     STA     WV_ASLEEP,x
+    STA     WV_BORROW,x
 @kept:
     DEX
     BPL     @empty
@@ -726,7 +787,9 @@ wide_frame_end:
     DEY
     CPY     #$FC
     BNE     @owned
+    JSR     wide_borrowed
 @done:
+    JSR     wide_reserve_frame
     PLA
     TAX
     LDA     GRAPHICS_QUEUE
@@ -857,9 +920,19 @@ wide_spawn_twice:
     BEQ     @marked
     LDA     WV_FREEZE
     STA     WV_ASLEEP,x
+    LDA     #$00                        ; with the reserve, there for its picture only
+    STA     WV_BORROW,x
+    LDA     WV_SLOTLESS
+    BEQ     @marked
+    LDA     LEVEL_OBJECT_ID,x
+    JSR     wide_slotless_id
+    BCC     @marked
+    LDA     #$01
+    STA     WV_BORROW,x
 @marked:
     DEX
     BPL     @mark
+    JSR     wide_reserve_back
 @own:
     LDA     #$00
     STA     WV_AHEAD
@@ -904,11 +977,81 @@ wide_spawn_ahead:
     SBC     WV_ME16_HI
 @column:
     STA     WV_T1
+    JSR     wide_swept
 @column_low:
     LDA     WV_T0
     AND     #$F0
     STA     TEMP_VAR6
     LDA     WV_T1
+    RTS
+
+; The columns the pass ahead covers this frame (from wide_spawn_ahead, Y Scroll_LastDir, its
+; column in WV_T0/T1): those it went past since the frame before, as the game's own column does,
+; so that an object comes in from the wide view's edge. Turned round, the column alone. The
+; camera moved further than 32 pixels (an area's start, a pipe), from the game's column on, as before, which
+; makes what an area starts with between the two. Before (owner's movie on 1-1, 2026-12-21), the
+; whole band between the game's column and the margin's was taken every frame: the screen turning
+; left, a Goomba was made at once 50 pixels into the left margin. WV_ORIG gets the band's end on
+; the side of the game's column (left out of it).
+wide_swept:
+    LDA     HORZ_SCROLL                 ; how far the camera moved since the frame before
+    SEC
+    SBC     WV_CAMLAST_LO
+    STA     WV_D_LO
+    LDA     HORZ_SCROLL_HI
+    SBC     WV_CAMLAST_HI
+    STA     WV_D_HI
+    LDA     HORZ_SCROLL
+    STA     WV_CAMLAST_LO
+    LDA     HORZ_SCROLL_HI
+    STA     WV_CAMLAST_HI
+    LDA     WV_D_HI
+    BEQ     @forward                    ; 0 to 255
+    CMP     #$FF
+    BNE     @store                      ; far: the game's column on
+    LDA     WV_D_LO                     ; back at most 32
+    CMP     #$E0
+    BCC     @store
+    BCS     @near
+@forward:
+    LDA     WV_D_LO                     ; on at most 32
+    CMP     #$21
+    BCS     @store
+@near:
+    TYA
+    CMP     WV_LAST_DIR
+    BNE     @turned
+    LDA     WV_LAST_LO                  ; on the same way: past last frame's column
+    STA     WV_ORIG_LO
+    LDA     WV_LAST_HI
+    STA     WV_ORIG_HI
+    JMP     @store
+@turned:
+    LDA     WV_T0                       ; turned round: the column alone (one before it)
+    AND     #$F0
+    CPY     #$00
+    BNE     @turned_left
+    SEC
+    SBC     #$10
+    STA     WV_ORIG_LO
+    LDA     WV_T1
+    SBC     #$00
+    STA     WV_ORIG_HI
+    JMP     @store
+@turned_left:
+    CLC
+    ADC     #$10
+    STA     WV_ORIG_LO
+    LDA     WV_T1
+    ADC     #$00
+    STA     WV_ORIG_HI
+@store:
+    LDA     WV_T0
+    AND     #$F0
+    STA     WV_LAST_LO
+    LDA     WV_T1
+    STA     WV_LAST_HI
+    STY     WV_LAST_DIR
     RTS
 
 ; ---------------------------------------------------------------------------- ;
@@ -1606,6 +1749,65 @@ wide_proj_poof:
 ; slots are free, so that the enemies of the game's own column always find one, as in the game.
 ; C set and X the slot when there is one.
 wide_spawn_slot:
+    LDA     WV_AHEAD                    ; the pass ahead with the reserve: an enemy it knows goes
+    BEQ     @slots                      ; there, the picture of its kind at hand, or none when
+    LDA     WV_SLOTLESS                 ; fewer than two slots are free (else it is made in one,
+    BEQ     @slots                      ; for its picture, and taken out of it once drawn)
+    LDA     LEVEL_OBJECTS - 1,y
+    JSR     wide_slotless_id
+    BCC     @slots
+    LDA     LEVEL_OBJECTS - 1,y
+    JSR     wide_pic_find
+    BCS     @reserve
+    LDA     #$00
+    STA     WV_T0
+    LDX     #LEVEL_SLOTS - 1
+@free:
+    LDA     OBJECTS_STATE,x
+    BNE     @free_next
+    INC     WV_T0
+@free_next:
+    DEX
+    BPL     @free
+    LDA     WV_T0
+    CMP     #$02
+    BCS     @find
+    LDX     #$FF
+@reserve:
+    STX     WV_R0                       ; the picture
+    JSR     wide_reserve_free
+    BCC     @none                       ; the reserve full: left to the game
+    LDA     TEMP_VAR1
+    STA     RS_XLO,x
+    LDA     TEMP_VAR7
+    STA     RS_XHI,x
+    LDA     LEVEL_OBJECTS + 1,y         ; the row: y = row * 16
+    PHA
+    LSR     A
+    LSR     A
+    LSR     A
+    LSR     A
+    STA     RS_YHI,x
+    PLA
+    ASL     A
+    ASL     A
+    ASL     A
+    ASL     A
+    STA     RS_YLO,x
+    LDA     WV_R0
+    STA     RS_PIC,x
+    LDA     TEMP_VAR2
+    STA     RS_IDX,x
+    LDA     #$01
+    STA     RS_USED,x
+    LDX     TEMP_VAR2                   ; made, for the game
+    LDA     LEVEL_OBJECTS_SPAWNED,x
+    ORA     #$80
+    STA     LEVEL_OBJECTS_SPAWNED,x
+    PLA                                 ; and on to the list's next object: no slot was taken
+    PLA
+    JMP     SPAWN_NEXT
+@slots:
     LDA     #$00
     STA     WV_T0
     LDX     #LEVEL_SLOTS - 1            ; how many are free
@@ -1636,6 +1838,500 @@ wide_spawn_slot:
     RTS
 @found:
     SEC
+    RTS
+
+;; ---------------------------------------------------------------------------- ;
+; The reserve (option margin_freeze_slotless, with margin_freeze). The pass ahead puts an enemy it
+; knows (wide_slotless_id) in none of the game's five slots: only its x, y and index in the
+; level's list are noted, as the game would put them in a slot (PRG005_B91E), and the object is
+; marked made. Each frame it is drawn frozen in the second sprite page, from the picture of its
+; kind; when none was taken yet, the enemy is made in a slot as before (two being free), drawn
+; there asleep two frames, its sprites taken as its kind's picture, and the slot freed. Once it
+; comes to the game's own window (-32 to 272 of the screen), it is given back to the game: no
+; longer marked made, the game's own column makes it, as in the game, if a slot is free there
+; (else it is gone, as it would be at the game's column). Out past the margin it is given back
+; too. Mario and his attacks go through a frozen enemy: the game has none there.
+
+; Whether the reserve takes an object of id A (the walking, hopping and flying enemies, the
+; Bros, the Piranhas): C set. X and Y kept.
+wide_slotless_id:
+    CMP     #$6C                        ; the troopas to the Paragoomba
+    BCC     @low
+    CMP     #$74
+    BCC     @yes
+    CMP     #$7A                        ; the big troopas and Goomba
+    BCC     @no
+    CMP     #$7D
+    BCC     @yes
+    CMP     #$7E                        ; the big hopper
+    BEQ     @yes
+    CMP     #$80                        ; the flying green Paratroopa, the Hammer and Boomerang Bros
+    BCC     @no
+    CMP     #$83
+    BCC     @yes
+    CMP     #$86                        ; the Sledge and Fire Bros
+    BCC     @no
+    CMP     #$88
+    BCC     @yes
+    CMP     #$A0                        ; the Piranhas
+    BCC     @no
+    CMP     #$A8
+    RTS                                 ; C clear below $A8
+@low:
+    CMP     #$3F                        ; Dry Bones
+    BEQ     @yes
+@no:
+    CLC
+    RTS
+@yes:
+    SEC
+    RTS
+
+; The picture of id A: C set and X it. Y kept.
+wide_pic_find:
+    LDX     #PC_COUNT - 1
+@find:
+    CMP     PC_ID,x
+    BEQ     @found
+    DEX
+    BPL     @find
+    CLC
+    RTS
+@found:
+    SEC
+    RTS
+
+; A free entry of the reserve: C set and X it. Y kept.
+wide_reserve_free:
+    LDX     #RS_COUNT - 1
+@find:
+    LDA     RS_USED,x
+    BEQ     @found
+    DEX
+    BPL     @find
+    CLC
+    RTS
+@found:
+    SEC
+    RTS
+
+; Entry X given back to the game: its object no longer marked made, the entry free.
+wide_reserve_drop:
+    LDA     #$00
+    STA     RS_USED,x
+    LDY     RS_IDX,x
+    LDA     LEVEL_OBJECTS_SPAWNED,y
+    AND     #$7F
+    STA     LEVEL_OBJECTS_SPAWNED,y
+    RTS
+
+; The entries given back to the game (wide_spawn_twice, before the game's own pass): those within
+; its window, from its left look-ahead column to its right one (the screen's x - 32 and + 272,
+; rounded down to 16, as Level_ObjectsSpawnByScroll), or further than 32 pixels past the
+; margin's. WV_R0/R1 the right column, R2/R3 the left one, R4/R5 the entry's, R6 scratch.
+wide_reserve_back:
+    LDA     HORZ_SCROLL
+    CLC
+    ADC     #$10
+    AND     #$F0
+    STA     WV_R0
+    LDA     HORZ_SCROLL_HI
+    ADC     #$01
+    STA     WV_R1
+    LDA     HORZ_SCROLL
+    SEC
+    SBC     #$20
+    AND     #$F0
+    STA     WV_R2
+    LDA     HORZ_SCROLL_HI
+    SBC     #$00
+    STA     WV_R3
+    LDX     #RS_COUNT - 1
+@entry:
+    LDA     RS_USED,x
+    BEQ     @next
+    LDA     RS_XLO,x
+    AND     #$F0
+    STA     WV_R4
+    LDA     RS_XHI,x
+    STA     WV_R5
+    LDA     WV_R0                       ; past the right column?
+    CMP     WV_R4
+    LDA     WV_R1
+    SBC     WV_R5
+    BCC     @right
+    LDA     WV_R4                       ; short of the left one?
+    CMP     WV_R2
+    LDA     WV_R5
+    SBC     WV_R3
+    BCC     @left
+@back:
+    JSR     wide_reserve_drop
+    JMP     @next
+@right:
+    LDA     WV_R4                       ; how far past it, beyond the margin + 32: back
+    SEC
+    SBC     WV_R0
+    STA     WV_R6
+    LDA     WV_R5
+    SBC     WV_R1
+    JMP     @far
+@left:
+    LDA     WV_R2
+    SEC
+    SBC     WV_R4
+    STA     WV_R6
+    LDA     WV_R3
+    SBC     WV_R5
+@far:
+    STA     WV_T1                       ; the distance (R6, T1) >= the margin + 32: far
+    LDA     WV_ME16_LO
+    CLC
+    ADC     #$20
+    STA     WV_T0
+    LDA     WV_ME16_HI
+    ADC     #$00
+    PHA
+    LDA     WV_R6
+    CMP     WV_T0
+    PLA
+    STA     WV_T0
+    LDA     WV_T1
+    SBC     WV_T0
+    BCS     @back
+@next:
+    DEX
+    BPL     @entry
+    RTS
+
+; The sprite block of object X this frame into Y (as wide_frame_end takes it).
+wide_block:
+    LDA     OBJECT_SPR_RAM,x
+    SEC
+    SBC     WV_SPR_BASE,x
+    BEQ     @given
+    CMP     #$08
+    BEQ     @given
+    LDA     OBJECT_SPR_RAM,x
+    TAY
+    RTS
+@given:
+    LDY     WV_SPR_BASE,x
+    RTS
+
+; The enemies in a slot for their picture only (wide_frame_end): once drawn asleep two frames,
+; their sprites become their kind's picture, the enemy goes to the reserve and its slot is freed
+; (still marked made). Awake meanwhile (Mario near), it stays the game's.
+wide_borrowed:
+    LDA     WV_SLOTLESS
+    BNE     @on
+    RTS
+@on:
+    LDX     #LEVEL_SLOTS - 1
+@slot:
+    LDA     WV_BORROW,x
+    BNE     @n1
+    JMP     @next
+@n1:
+    LDA     WV_ASLEEP,x
+    BNE     @asleep
+    STA     WV_BORROW,x
+    BNE     @n2
+    JMP     @next
+@n2:
+@asleep:
+    LDA     OBJECTS_STATE,x
+    CMP     #$02
+    BCS     @n3
+    JMP     @next
+@n3:
+    LDA     OBJECTS_SPR_HVIS,x          ; drawn whole: none of its columns off the wide view (it
+    BEQ     @whole                      ; comes in from past it), and a sprite of its block shown
+    JMP     @next
+@whole:
+    JSR     wide_block
+    LDA     #OBJECT_SPRITES
+    STA     WV_R0
+@drawn:
+    LDA     SPRITE_RAM,y
+    CMP     #$F0
+    BCC     @shown
+    INY
+    INY
+    INY
+    INY
+    DEC     WV_R0
+    BNE     @drawn
+    BNE     @n4
+    JMP     @next
+@n4:
+@shown:
+    INC     WV_BORROW,x
+    LDA     WV_BORROW,x
+    CMP     #$03
+    BCS     @n5
+    JMP     @next
+@n5:
+    STX     WV_RE
+    JSR     wide_reserve_free
+    BCC     @kept                       ; the reserve full: it stays in its slot
+    STX     WV_R6
+    LDX     WV_RE
+    JSR     wide_pic_take               ; X the picture
+    TXA
+    LDX     WV_R6
+    STA     RS_PIC,x
+    LDY     WV_RE
+    LDA     OBJECTS_X,y
+    STA     RS_XLO,x
+    LDA     OBJECTS_XHI,y
+    STA     RS_XHI,x
+    LDA     OBJECTS_Y,y
+    STA     RS_YLO,x
+    LDA     OBJECTS_YHI,y
+    STA     RS_YHI,x
+    LDA     OBJECTS_SPAWN_IDX,y
+    STA     RS_IDX,x
+    LDA     #$01
+    STA     RS_USED,x
+    LDX     WV_RE
+    LDA     #$00                        ; the slot freed
+    STA     OBJECTS_STATE,x
+    STA     WV_ASLEEP,x
+    STA     WV_BORROW,x
+    BNE     @n6
+    JMP     @next
+@n6:
+@kept:
+    LDX     WV_RE
+    LDA     #$00
+    STA     WV_BORROW,x
+@next:
+    DEX
+    BMI     @off
+    JMP     @slot
+@off:
+    RTS
+
+; The picture of object X's kind taken from its sprites this frame: X gets the picture. Its id's
+; own, or the next one in turn (the entries that showed that one then show none).
+wide_pic_take:
+    LDA     LEVEL_OBJECT_ID,x
+    STX     WV_R5
+    JSR     wide_pic_find
+    BCS     @have
+    LDX     PC_NEXT                     ; a new one
+    INX
+    CPX     #PC_COUNT
+    BCC     @new
+    LDX     #$00
+@new:
+    STX     PC_NEXT
+    STA     PC_ID,x
+    LDY     #RS_COUNT - 1               ; the entries that showed what it was
+@unlink:
+    TXA
+    CMP     RS_PIC,y
+    BNE     @unlinked
+    LDA     #$FF
+    STA     RS_PIC,y
+@unlinked:
+    DEY
+    BPL     @unlink
+@have:
+    STX     WV_R4                       ; the picture
+    TXA                                 ; its first byte: picture * 24
+    ASL     A
+    ASL     A
+    ASL     A
+    STA     WV_R3
+    ASL     A
+    CLC
+    ADC     WV_R3
+    STA     WV_R3
+    LDX     WV_R5
+    LDA     OBJECTS_Y,x                 ; the object's y and x on the screen, as it draws
+    SEC
+    SBC     LEVEL_VERT_SCROLL
+    STA     WV_R1
+    LDA     OBJECTS_X,x
+    SEC
+    SBC     HORZ_SCROLL
+    STA     WV_R2
+    JSR     wide_block
+    LDA     #OBJECT_SPRITES
+    STA     WV_R0
+    LDX     WV_R3
+@sprite:
+    LDA     SPRITE_RAM,y
+    CMP     #$F0
+    BCC     @shown
+    LDA     #$80
+    BNE     @dy
+@shown:
+    SEC
+    SBC     WV_R1
+@dy:
+    STA     PC_SPR,x
+    LDA     SPRITE_RAM + 1,y
+    STA     PC_SPR + 1,x
+    LDA     SPRITE_RAM + 2,y
+    STA     PC_SPR + 2,x
+    LDA     SPRITE_RAM + 3,y
+    SEC
+    SBC     WV_R2
+    STA     PC_SPR + 3,x
+    INY
+    INY
+    INY
+    INY
+    INX
+    INX
+    INX
+    INX
+    DEC     WV_R0
+    BNE     @sprite
+    LDX     WV_R4
+    RTS
+
+; The reserve each frame (wide_frame_end): the entries the game no longer marks made dropped (a
+; level started again), all of them off the option or on the world map; the others drawn frozen
+; in the second sprite page, grey with margin_freeze_tint. The page's other sprites hidden.
+wide_reserve_frame:
+    LDA     #$00
+    STA     WV_RN
+    LDA     WV_SLOTLESS
+    BEQ     @clear
+    LDA     WV_M
+    BEQ     @clear
+    LDA     LEVEL_TILESET
+    BNE     @entries
+@clear:
+    LDX     #RS_COUNT - 1
+    LDA     #$00
+@clear_entry:
+    STA     RS_USED,x
+    DEX
+    BPL     @clear_entry
+    JMP     @hide
+@entries:
+    LDX     #RS_COUNT - 1
+@entry:
+    LDA     RS_USED,x
+    BEQ     @next
+    LDY     RS_IDX,x
+    LDA     LEVEL_OBJECTS_SPAWNED,y
+    BMI     @valid
+    LDA     #$00
+    STA     RS_USED,x
+    BEQ     @next
+@valid:
+    LDA     RS_PIC,x
+    CMP     #PC_COUNT
+    BCS     @next
+    STX     WV_RE
+    JSR     wide_reserve_draw
+    LDX     WV_RE
+@next:
+    DEX
+    BPL     @entry
+@hide:
+    LDY     WV_RN
+@hide_sprite:
+    LDA     #$F8
+    STA     EXTRA_OAM,y
+    LDA     #$00
+    STA     EXTRA_HI + 1,y
+    INY
+    INY
+    INY
+    INY
+    BNE     @hide_sprite
+    RTS
+
+; Entry X drawn from its picture: each sprite at the entry's place on the screen plus its offsets,
+; those off the screen's rows left out.
+wide_reserve_draw:
+    LDA     RS_PIC,x                    ; picture * 24
+    ASL     A
+    ASL     A
+    ASL     A
+    STA     WV_R3
+    ASL     A
+    CLC
+    ADC     WV_R3
+    STA     WV_R3
+    LDA     RS_YLO,x                    ; its y on the screen, 16-bit
+    SEC
+    SBC     LEVEL_VERT_SCROLL
+    STA     WV_R1
+    LDA     RS_YHI,x
+    SBC     LEVEL_VERT_SCROLL_HI
+    STA     WV_R2
+    LDA     RS_XLO,x                    ; its x on the screen, 16-bit
+    SEC
+    SBC     HORZ_SCROLL
+    STA     WV_R4
+    LDA     RS_XHI,x
+    SBC     HORZ_SCROLL_HI
+    STA     WV_R5
+    LDA     #OBJECT_SPRITES
+    STA     WV_R0
+    LDX     WV_R3
+@sprite:
+    LDA     PC_SPR,x
+    CMP     #$80
+    BEQ     @skip
+    LDY     #$00                        ; y = the entry's + dy, on the screen's rows only
+    ORA     #$00
+    BPL     @dy_pos
+    DEY
+@dy_pos:
+    STY     WV_R6
+    CLC
+    ADC     WV_R1
+    STA     WV_T0
+    LDA     WV_R2
+    ADC     WV_R6
+    BNE     @skip
+    LDA     WV_T0
+    CMP     #$F0
+    BCS     @skip
+    LDY     WV_RN                       ; (8 entries of 6 sprites: the page never full)
+    LDA     WV_T0
+    STA     EXTRA_OAM,y
+    LDA     PC_SPR + 1,x
+    STA     EXTRA_OAM + 1,y
+    LDA     PC_SPR + 2,x
+    STA     EXTRA_OAM + 2,y
+    LDA     #$00                        ; x = the entry's + dx
+    STA     WV_R6
+    LDA     PC_SPR + 3,x
+    BPL     @dx_pos
+    DEC     WV_R6
+@dx_pos:
+    CLC
+    ADC     WV_R4
+    STA     EXTRA_OAM + 3,y
+    LDA     WV_R5
+    ADC     WV_R6
+    STA     EXTRA_HI,y
+    LDA     WV_TINT_ON
+    BEQ     @flags
+    LDA     #$01
+@flags:
+    STA     EXTRA_HI + 1,y
+    TYA
+    CLC
+    ADC     #$04
+    STA     WV_RN
+@skip:
+    INX
+    INX
+    INX
+    INX
+    DEC     WV_R0
+    BNE     @sprite
     RTS
 
 wide_end:

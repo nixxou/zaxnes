@@ -1245,8 +1245,9 @@ impl Ppu2C02 {
         self.capture_extra_sprites(band, sprite_table, cart);
     }
 
-    /// The sprites of the extension's second page whose band starts in `band` (8 x 8 only),
-    /// after the console's 64: indices 128 and up, so below them all.
+    /// The sprites of the extension's second page whose band starts in `band`, after the
+    /// console's 64: indices 128 and up, so below them all. They take the console's sprite size:
+    /// 8 x 16 (PPUCTRL bit 5) draws each as the console does, both halves under the same index.
     fn capture_extra_sprites<K: BoardKind>(
         &mut self,
         band: i32,
@@ -1281,7 +1282,20 @@ impl Ppu2C02 {
             #[allow(clippy::cast_possible_wrap, clippy::cast_possible_truncation)] // n < 64.
             let index = 128 + n as i32;
             let tile = u16::from(oam[(n * 4) + 1]);
-            self.emit_sprite(index, top, sprite_table + (tile * 16), &sprite, cart);
+            if (self.control & 0x20) == 0 {
+                self.emit_sprite(index, top, sprite_table + (tile * 16), &sprite, cart);
+                continue;
+            }
+            let tall_table: u16 = if (tile & 1) != 0 { 0x1000 } else { 0x0000 };
+            let (upper, lower) = if sprite.mirror_v {
+                (tile | 1, tile & 0xFE)
+            } else {
+                (tile & 0xFE, tile | 1)
+            };
+            self.emit_sprite(index, top, tall_table + (upper * 16), &sprite, cart);
+            if i32::from(top) + 8 < VISIBLE_SCANLINES {
+                self.emit_sprite(index, top + 8, tall_table + (lower * 16), &sprite, cart);
+            }
         }
     }
 
