@@ -2422,6 +2422,15 @@ const NG3_OPTIONS: &[HackOption] = &[
         label_fr: "Attaques de Ryu limitées au 4:3",
         bit: 6,
         default: false,
+    },    // The objects outside the original screen dormant, as the hack always had them: on by
+    // default here (as Metroid's); off, they live in the margins, their collisions with the
+    // background read from the area's layout.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis figés dans les marges",
+        bit: 7,
+        default: true,
     },
 ];
 
