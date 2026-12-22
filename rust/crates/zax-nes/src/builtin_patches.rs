@@ -2368,7 +2368,7 @@ const EXCITEBIKE_OPTIONS: &[HackOption] = &[
 /// testing aids, off by default, components of their own (at each build's own places).
 const NG3_OPTIONS: &[HackOption] = &[
     HackOption {
-        key: "enemies_in_margins",
+        key: "margin_enemies",
         label: "Enemies in the margins",
         label_fr: "Ennemis dans les marges",
         bit: 0,
@@ -2396,6 +2396,22 @@ const NG3_OPTIONS: &[HackOption] = &[
         label: "Invincible",
         label_fr: "Invincible",
         bit: 3,
+        default: false,
+    },
+    // The camera ($DC:$DB and its fraction $DA) reported at the main loop's wait (WIDE-PARITY).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 4,
+        default: false,
+    },
+    // The dormant objects of the margins, and the previews, drawn in grey (`$5101 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 5,
         default: false,
     },
 ];

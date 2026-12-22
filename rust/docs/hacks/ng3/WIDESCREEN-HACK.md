@@ -169,15 +169,18 @@ Each is checked against the bytes it replaces; NOP (`$EA`) fill to the original 
 
 ## 5. Options
 
-The options the player can turn on or off (the game's hacks screen, with the advanced mode on);
+The options the player can turn on or off (the game's hacks screen; their defaults for every
+game in the options' Widescreen & Hacks page);
 Zaxnes writes their bits at `$500A` every frame, the hack reads them there (`WIDE_OPTIONS`).
 
 | Bit | Key | Label | Default | Effect |
 |---|---|---|---|---|
-| 0 | `enemies_in_margins` | Enemies in the margins / Ennemis dans les marges | on | off, M = 0 for the objects: they appear and go at the original edges, and the second list's are not shown before (the background of the margins and the 16-bit sprites stay) |
+| 0 | `margin_enemies` (`enemies_in_margins` until 2026-12-22) | Enemies in the margins / Ennemis dans les marges | on | off, M = 0 for the objects: they appear and go at the original edges, and the second list's are not shown before (the background of the margins and the 16-bit sprites stay) |
 | 1 | `level_select` | Level select (Select: next checkpoint) / Sélecteur de niveau (Select : point de reprise suivant) | off | a component of its own (with or without the advanced mode): Select during play goes on from the next checkpoint |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock instead of 64: the game never runs late (no lag frame) |
 | 3 | `invincible` | Invincible | off | a component of its own: Ryu's life does not go down (pits and the timer still kill) |
+| 4 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off (the common default of the hacks' smooth scrolling, on, applies) | a component of its own: the main loop's wait (`$CD1F`, `JSR $9A87`; Japanese `$CCE9`, `JSR $9A77`) becomes `JSR wide_smooth`, which reports the camera (`$DC:$DB` across and its fraction `$DA`, in 256ths: the camera moves 1.5 pixels a frame) to Zaxnes at `$57F1`-`$57F3`, status `$57F0` = 3, then waits: the frame's logic done, the camera is the next picture's. Checked: the camera reported is the scroll the PPU draws, picture after picture (none late) |
+| 5 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | off | the sprites of a dormant object (slots 4-7 and 16-23 outside the original screen) and of the second list's previews get flag bit 0 at `$5101 + 4n`: Zaxnes draws them in the asleep tint (`wide_sprite_origin` notes the object, `wide_sprite_x` writes the flag) |
 
 **Testing aids** (both packs, each at its build's own places). *Invincible*: the two damage routines of bank 5 take 0 from Ryu's life (`$A7`) instead
 of the damage (`$A2AB` `SBC #$06` becomes `SBC #$00`, a hazard; `$A30A` `SBC $03DE,X` becomes
@@ -271,7 +274,11 @@ WIDE_RIGHT      = EXT + $005
 WIDE_OVERCLOCK  = EXT + $006    ; W: extra CPU time each frame, in scanlines
 WIDE_LAYOUT     = EXT + $007    ; W: bit 1, sprites free of the background extents
 WIDE_OPTIONS    = EXT + $00A    ; R: the options the player turned on (bit 0: enemies in the
-                                ; margins, bit 2: no slowdown)
+                                ; margins, bit 2: no slowdown, bit 4: smooth scrolling, bit 5:
+                                ; the dormant objects in grey)
+OPT_TINT        = $20
+REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling (+1 x, +2 x high,
+                                ; +3 its fraction; the status $03 last)
 WIDE_SPRHI      = EXT + $100    ; W: + 4 n: high byte of the x of sprite n
 
 MAX_MARGIN      = 248           ; the widest margin the extension's 8-bit registers carry
@@ -322,16 +329,20 @@ WV_SXH          = EXT + $2BD
 SLOT_COLUMNS    = 27            ; the per-slot arrays, every 24 bytes from $0366
 SC_COLUMNS      = EXT + $2C0    ; a free slot's bytes while an object is made in it
 SC_ZP           = EXT + $2E0    ; and the zero page bytes the making uses
+WV_TINT_ON      = EXT + $2F0    ; non-zero: the dormant objects in grey (option)
+WV_TINT         = EXT + $2F1    ; non-zero while a dormant object or a preview is drawn
 
 ; The game.
 .ifdef JAPAN
 ORIGINAL_RESET  = $CC90
+WAIT_NMI        = $9A77         ; bank 4: the wait for the NMI
 BEHAVIOUR       = $CDC7         ; runs the behaviour of object X
 BG_COLLISION    = $8AB4         ; bank 4: object X against the background
 FREE_SLOT       = $8DDF         ; bank 4: X = a free slot of 16-23, N set when none
 MAKE_OBJECT     = $8E6E         ; bank 4: makes object Y in slot X (X = $45 after, Y = the slot)
 .else
 ORIGINAL_RESET  = $CCC6
+WAIT_NMI        = $9A87
 BEHAVIOUR       = $CDFD
 BG_COLLISION    = $8ABC
 FREE_SLOT       = $8DE7
@@ -380,6 +391,7 @@ OBJ_XFRAC       = $04FE
 CAMERA_COLUMN   = $D1           ; camera x / 16
 SPAWN_AHEAD     = $86           ; the list's right edge, in columns past the camera ($10)
 CAMERA_FRAC     = $DA
+CAMERA_X        = $DB           ; the camera x, low byte ($DC high)
 LIST_COLUMNS    = $8E           ; pointer: the column of each entry of the area's enemy list
 SPR_FLAGS       = $FC           ; sprite builder: the object's attributes (bit 6: flipped)
 SPR_ORIGIN      = $FD           ; sprite builder: the object's x (minus 8 when flipped)
@@ -468,6 +480,9 @@ wide_nmi:
     STA      WIDE_RIGHT
     LDA      #$02                       ; sprites free of the extents
     STA      WIDE_LAYOUT
+    LDA      WIDE_OPTIONS               ; the dormant objects in grey (option bit 5)
+    AND      #OPT_TINT
+    STA      WV_TINT_ON
     LDA      WIDE_OPTIONS               ; no slowdown (option bit 2): nearly a frame more
     AND      #$04
     BEQ      @overclock
@@ -617,6 +632,19 @@ wide_moved:
 wide_sprite_origin:
     JSR      wide_hi
     STA      WV_OH
+    BEQ      @awake                     ; on the screen: drawn as it is
+    CPX      #$10                       ; outside it, slots 4-7 and 16-23 are dormant (and the
+    BCS      @dormant                   ; previews, drawn through 16-23)
+    CPX      #$08
+    BCS      @awake
+    CPX      #$04
+    BCC      @awake
+@dormant:
+    LDA      WV_TINT_ON
+    .byte    $2C                        ; BIT abs: skips the LDA #0
+@awake:
+    LDA      #$00
+    STA      WV_TINT
     LDA      OBJ_X,x
     BIT      SPR_FLAGS
     BVC      @done
@@ -683,6 +711,11 @@ wide_sprite_x:
     STA      OAM_X,x
     LDA      WV_T1
     STA      WIDE_SPRHI,x
+    LDA      WV_TINT                    ; a dormant object's sprite: grey ($5101 + 4n bit 0)
+    BEQ      @plain
+    LDA      #$01
+    STA      WIDE_SPRHI + 1,x
+@plain:
     LDA      #$00
     RTS
 @hide:
@@ -1222,6 +1255,21 @@ wide_level_select:
     JMP      $826F
 .endif
 
+; ---------------------------------------------------------------------------- ;
+; Smooth scrolling (the aid smooth_scroll, option bit 4; the main loop's wait, $CD1F, in place of
+; JSR $9A87: the frame's logic done, the camera is the one the next picture shows): the camera
+; across and its fraction reported to Zaxnes, then the wait.
+wide_smooth:
+    LDA      CAMERA_X
+    STA      REPORT + 1
+    LDA      CAMERA_X + 1
+    STA      REPORT + 2
+    LDA      CAMERA_FRAC
+    STA      REPORT + 3
+    LDA      #$03
+    STA      REPORT
+    JMP      WAIT_NMI
+
 wide_end:
 .ifdef PACK
 .assert wide_end <= $3000, error, "widescreen code past the zone's code half"
@@ -1416,6 +1464,8 @@ INVINCIBLE = {
     True: [(5, 0xA29B, 'e9 03', 'e9 00'), (5, 0xA2FA, 'fd de 03', 'e9 00')],
 }
 LEVEL_SELECT_HOOK = {False: 0xCD83, True: 0xCD4D}
+SMOOTH_HOOK = {False: 0xCD1F, True: 0xCCE9}
+SMOOTH_ORIGINAL = {False: '20 87 9a', True: '20 77 9a'}
 LEVEL_SELECT_CHECKS = {
     False: [(None, 0xCB55, 27), (None, 0xCB8E, 25), (6, 0xA330, 48), (4, 0x826F, 3)],
     True: [(None, 0xCB61, 27), (None, 0xCB9A, 17), (6, 0xA65A, 14), (4, 0x826F, 3)],
@@ -1482,6 +1532,14 @@ def pack(data, crc, out):
     for bank, address, length in LEVEL_SELECT_CHECKS[japan]:
         select.check(*own(bank, address), length)
     select.hook(*own(None, LEVEL_SELECT_HOOK[japan]), '20 6f 82', jsr(sym['wide_level_select']))
+    # Smooth scrolling: the main loop's wait reports the camera first (each build's own wait).
+    smooth = pack.component('smooth_scroll').group('smooth_scroll',
+                                                   label='Smooth scrolling (from game RAM)',
+                                                   label_fr='Défilement lissé (RAM du jeu)')
+    smooth.hook(*own(None, SMOOTH_HOOK[japan]), SMOOTH_ORIGINAL[japan], jsr(sym['wide_smooth']))
+    # Portable savestates (zax-nes portable_state_tests.rs): a state made with or without the
+    # hack goes on the same in the other mode.
+    pack.states(to_off=True, to_on=True)
     result = pack.build(data, 0x20000)
     open(out, 'wb').write(result)
     print(f'{out}: {len(result)} bytes ({used} of code, '
