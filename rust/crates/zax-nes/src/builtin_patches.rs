@@ -2433,6 +2433,16 @@ const NG3_OPTIONS: &[HackOption] = &[
         bit: 7,
         default: false,
     },
+    // With the objects awake, the second list's objects made ahead in the hack's reserve (its
+    // own RAM, not the game's slots) where they live; off, shown still there (the previews) until
+    // the game makes them; read at `$501D` bit 1.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra slots for the margins' enemies",
+        label_fr: "Cases en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
 ];
 
 /// The options of the Super Mario Bros. packs: testing aids, off by default, and the overclock.
