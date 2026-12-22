@@ -245,3 +245,23 @@ its hack folder; WORKFLOW.md). Five packs rebuilt (PlayChoice-10: no ROM here, u
       frame for frame.
 - [x] No freeze/reserve: nothing made ahead of the screen; the spawners keep the game's slots.
 - [x] Survey: as before today (Japan's idle=0 at 900 already there).
+
+## Ninja Gaiden III — parity (2026-12-22, owner: "toi tu t'occupes de ninja gaiden 3")
+
+Disassembly: the owner's ca65 one from G:\LB (byte-identical rebuild), in ng3wide/disasm, a linear
+listing with the hack's names in disasm/linear. Both packs (USA, Japan) rebuilt each step.
+- [x] Option key `margin_enemies` (bit 0, was `enemies_in_margins`): follows the common default.
+- [x] `smooth_scroll` aid (bit 4, component of its own): camera `$DC:$DB.$DA` at the main loop's
+      wait; the camera reported is the scroll the PPU draws, picture for picture (none late).
+- [x] `margin_freeze_tint` (bit 5): dormant objects and previews grey (18 sprites at most).
+- [x] `ryu_attacks_4_3` (bit 6, off): the four collisions of Ryu's attacks (sword slots 0-2,
+      weapons 8-10) in 16 bits from the attacker; an object hit in a margin wakes. Forced test: Ryu
+      at x 8 hits an enemy at x -17 with the option off, never on.
+- [x] `margin_freeze` (bit 7, on, the hack's old behaviour, like Metroid's): off, awake objects in
+      the margins: behaviours from Ryu's distance (translated), background collisions read from the
+      area's layout (the game's ring holds the screen only). Test builds: FORCE_LAYOUT gives the
+      game's RAM byte for byte over 6000 frames (areas 4, 5, 10, 11, 16, both builds);
+      FORCE_TRANSLATE at margin 0 the same but for 15 frames (an object leaving by x -2).
+- [x] Edge spawns and reserve: nothing more to do (the list's enemies already appear at the wide
+      edge; the second list is previewed).
+Open: a run in the app (owner); CPU time of awake enemies with "No slowdown" off not measured.
