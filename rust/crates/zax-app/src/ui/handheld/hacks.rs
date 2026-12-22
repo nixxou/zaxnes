@@ -811,11 +811,19 @@ mod tests {
         assert!(widescreen.rows().is_empty());
     }
 
+    /// The settings these tests start from: the widescreen off for every game, so that a game's
+    /// own value shows (the default is on since 2026-12-22).
+    fn widescreen_off() -> SettingsModel {
+        let mut settings = SettingsModel::new();
+        settings.set(SettingId::VideoWidescreen, SettingValue::Enum(0));
+        settings
+    }
+
     fn model(crc: Option<u32>, own: GameOptions) -> HacksModel {
         HacksModel::new(
             PathBuf::from("/roms/Game.nes"),
             crc,
-            &SettingsModel::new(),
+            &widescreen_off(),
             own,
             |patch| {
                 patch
@@ -832,7 +840,7 @@ mod tests {
         let hacks = HacksModel::new(
             PathBuf::from("/roms/Zelda II - The Adventure of Link (Japan).nes"),
             Some(0x0123_ABCD),
-            &SettingsModel::new(),
+            &widescreen_off(),
             Vec::new(),
             |_| Vec::new(),
         );
@@ -858,7 +866,7 @@ mod tests {
         let mut hacks = HacksModel::new(
             PathBuf::from("/roms/Zelda II - The Adventure of Link (Japan).nes"),
             Some(0x0123_ABCD),
-            &SettingsModel::new(),
+            &widescreen_off(),
             Vec::new(),
             |_| Vec::new(),
         );
@@ -946,7 +954,7 @@ mod tests {
     }
 
     #[test]
-    fn the_widescreen_is_off_by_default_and_turns_on_with_the_automatic_ratio() {
+    fn the_widescreen_off_for_every_game_turns_on_with_the_automatic_ratio() {
         let mut hacks = model(Some(MEGA_MAN_2), Vec::new());
         assert_eq!(
             [

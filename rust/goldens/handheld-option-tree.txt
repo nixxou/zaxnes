@@ -117,6 +117,7 @@ options
     row.hack_default.margin_enemies
     row.hack_default.margin_freeze
     row.hack_default.margin_freeze_tint
+    row.hack_default.margin_edge_spawns
     video.widescreen_strict_edges
     emu.builtin_patches
     row.reset
