@@ -1498,7 +1498,7 @@ const CATALOGUE: [BuiltinPatch; 72] = [
         // signatures.
         bps: &[],
         pack_file: "megaman5-usa-widescreen.zxpk",
-        options: MEGAMAN4_OPTIONS,
+        options: MEGAMAN56_OPTIONS,
         after_other_way_state: None,
         // The margin decoder alone widens the game; the patch adds the enemies.
         advanced: true,
@@ -1520,7 +1520,7 @@ const CATALOGUE: [BuiltinPatch; 72] = [
         // 2 bytes earlier from $C100; the same RAM and stage data), PAL.
         bps: &[],
         pack_file: "megaman5-europe-widescreen.zxpk",
-        options: MEGAMAN4_OPTIONS,
+        options: MEGAMAN56_OPTIONS,
         after_other_way_state: None,
         advanced: true,
         // The pack's code runs in the execution zone, open from power-on.
@@ -1542,7 +1542,7 @@ const CATALOGUE: [BuiltinPatch; 72] = [
         // "Invincible" a component of its own (`mm6wide`, `tools/build.py --pack`).
         bps: &[],
         pack_file: "megaman6-usa-widescreen.zxpk",
-        options: MEGAMAN4_OPTIONS,
+        options: MEGAMAN56_OPTIONS,
         after_other_way_state: None,
         // The margin decoder alone widens the game; the patch adds the enemies.
         advanced: true,
@@ -1564,7 +1564,7 @@ const CATALOGUE: [BuiltinPatch; 72] = [
         // bytes later from $D0D9 to $FA8A; the same RAM and stage data).
         bps: &[],
         pack_file: "rockman6-japan-widescreen.zxpk",
-        options: MEGAMAN4_OPTIONS,
+        options: MEGAMAN56_OPTIONS,
         after_other_way_state: None,
         advanced: true,
         // The pack's code runs in the execution zone, open from power-on.
@@ -2674,6 +2674,69 @@ const SMB3_OPTIONS: &[HackOption] = &[
 /// The options of both Mega Man 4 patches, the same hack built for each, and of the Mega Man 5 and 6
 /// ones: a testing aid, off by default, and the overclock.
 const MEGAMAN4_OPTIONS: &[HackOption] = &[
+    // The common margin options: enemies (and Mega Man's weapons) in the margins (WIDE-PARITY).
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // No damage from an enemy's touch (pits and spikes still kill).
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time ($5006 = 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($F9:$FC, Mega Man's fraction $0318) reported at the main loop's wait ($C7C6),
+    // a component of its own (WIDE-PARITY).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // An enemy that spawns in a margin dormant (drawn, not run) until it reaches the original
+    // screen, as the hack always had it; off (the common default), it lives there at once.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis figés dans les marges",
+        bit: 5,
+        default: false,
+    },
+    // The dormant enemies drawn in grey (`$5101 + 4n` / `$5401 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: false,
+    },
+    // Mega Man's weapons kept to the original screen, as in the game: off by default, they fly
+    // on into the margins and hit the enemies there (Mega Man's touch never).
+    HackOption {
+        key: "megaman_attacks_4_3",
+        label: "Mega Man's attacks limited to 4:3",
+        label_fr: "Attaques de Mega Man limitées au 4:3",
+        bit: 7,
+        default: false,
+    },
+];
+
+/// Mega Man 5 and 6 before their parity work: the aids and the overclock.
+const MEGAMAN56_OPTIONS: &[HackOption] = &[
     // No damage from an enemy's touch (pits and spikes still kill).
     HackOption {
         key: "invincible",
