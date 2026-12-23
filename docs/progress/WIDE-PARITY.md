@@ -286,3 +286,21 @@ Kept: the remaining lag is the room entry (about 74500 cycles, more than a frame
 host "overclock until the idle loop" mode would remove it without touching the ROM (proposed, not
 done). Its step-by-step equivalence testing (original and patch compared per game step, not per
 frame) is worth borrowing for our parity probes with the overclock on.
+
+## Mega Man 1-6 (2026-12-23)
+
+Mega Man 2 first, then 1, 3, 4, 5, 6 by one agent each; the same option bits everywhere: 0
+`margin_enemies`, 1 invincible, 2 no slowdown, 3 `smooth_scroll` (a component of its own, works
+with the widescreen off), 5 `margin_freeze` (off), 6 `margin_freeze_tint`, 7
+`megaman_attacks_4_3`; Mega Man 6 also bit 9 `margin_reserve` (awake: the farthest margin enemy
+parked when a spawn finds the 14 slots full). The camera report checked through
+`picture_camera()` for each game, widescreen on and off.
+- [x] Ghost platforms (owner's two Bubble Man recordings): Mega Man 2 put Mega Man on an object
+      from an 8-bit x distance (bank 14 `$8D23`, Items `$8D8A`): a platform 256 px away in the right
+      margin was under him (he stood on nothing) and it fell on its own. Fixed, and checked in
+      every game: Mega Man 3 `$FA53` (solid objects) and Mega Man 6 `$F726` (shared hit test, a
+      negative 16-bit distance used by its low byte) fixed too; 1, 4, 5 already 16-bit.
+- [x] Other 8-bit distances widened per game (distance to Mega Man, aim, homing, pairs); the
+      ones left are listed in each doc's limits.
+Open: with "No slowdown" off the games lag more than before (awake enemies); owner tests in the
+app pending for all six.
