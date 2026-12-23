@@ -2170,6 +2170,14 @@ const MEGAMAN3_OPTIONS: &[HackOption] = &[
 
 /// The options of the Mega Man packs.
 const MEGAMAN1_OPTIONS: &[HackOption] = &[
+    // The common margin options: enemies (and Mega Man's weapons) in the margins (WIDE-PARITY).
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
     // A testing aid: no damage (pits and spikes still kill).
     HackOption {
         key: "invincible",
@@ -2185,6 +2193,41 @@ const MEGAMAN1_OPTIONS: &[HackOption] = &[
         label_fr: "Sans ralentissements",
         bit: 2,
         default: true,
+    },
+    // The camera ($1B:$1A, Mega Man's fraction $04A0) reported at the main loop's wait (bank 5
+    // $91C9), a component of its own (WIDE-PARITY).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // An enemy that spawns in a margin dormant (drawn, not run) until it reaches the original
+    // screen, as the hack always had it; off (the common default), it lives there at once.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis figés dans les marges",
+        bit: 5,
+        default: false,
+    },
+    // The dormant enemies drawn in grey (`$5101 + 4n` / `$5401 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: false,
+    },
+    // Mega Man's weapons kept to the original screen, as in the game: off by default, they fly
+    // on into the margins and hit the enemies there (Mega Man's touch never).
+    HackOption {
+        key: "megaman_attacks_4_3",
+        label: "Mega Man's attacks limited to 4:3",
+        label_fr: "Attaques de Mega Man limitées au 4:3",
+        bit: 7,
+        default: false,
     },
 ];
 
