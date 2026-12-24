@@ -109,8 +109,8 @@ what both the side view's window and the world map's ring always keep drawn. Wit
 Zelda II margin decoder, the margins can be wider than that (the decoder reads the level data
 itself); the hack's own logic stays within 112.
 
-Projectiles are deliberately not shown in the margins: the game destroys them at the edge of the
-original screen.
+Projectiles were first kept out of the margins (the game destroys them at the edge of the
+original screen); the pack lets the outdoor areas' ones live there (5.6).
 
 ---
 
@@ -244,13 +244,26 @@ the game logic never knows.
 
 ### 5.3 Sprite high bytes
 
-`wide_sprites`, each side-view frame with a margin: for each active enemy slot (`$B6,x != 0`,
-x = 5..0) with screen x `E = ($3C,x:$4E,x) - ($072A:$072C)`, when E's high byte is `$FF` or `1`,
-or 0 with the low byte below `$20` or at least `$E0` (objects near an edge), the six sprites at
-`$0200 + $91,x` each get, at `$5100 + offset`, the high byte of `E + signed(L - E_low)` (`L` the
-sprite's OAM x; sprites with OAM y at least `$F0` are skipped). The same for each projectile
-(`$87,x != 0`, x from `$42,x:$54,x`, two sprites at `$97,x`). Sprites of objects wholly on screen
-keep high byte 0 (the extension resets the page at each OAM DMA).
+The game gives each enemy slot six sprites for the frame, at `$0200 + $91,x` (`$91,x` turned
+round from frame to frame, `LD58F`), but not every enemy draws there (the Horsehead draws at
+`$0250` whatever its slot; an 8-tile enemy moves `$91,x` on), and other objects draw inside a
+slot's sprites (a boss's life bar). The pack (`z2pack`) therefore works the high bytes out as the
+enemy loop runs each slot (`wr_enemy_body`), for a slot whose enemy is near or past an edge (its
+screen x `E = ($3C,x:$4E,x) - ($072A:$072C)` with a high byte `$FF` or `1`, or 0 with the low byte
+below `$28` or at least `$D8`): before it runs, `wr_sprites_mark` sets the OAM y of every hidden
+sprite (y `$F0` and over) of the enemies' part of the page (`$0250`-`$02DF`) to `$F7`, keeping
+what was there; after, `wr_sprites_placed` gives each sprite the slot made visible, within 64
+pixels of its x, the high byte of `E + signed(L - E_low)` (`L` the sprite's OAM x) at `$5100 +
+offset` (and the grey flag at `$5101 + offset` for an asleep enemy), and puts the untouched ones
+back. Sprites of objects wholly on screen keep high byte 0 (the extension resets the page at each
+OAM DMA). At the end of the frame, `wide_sprites` does the same from their positions for each
+projectile (`$87,x != 0`, x from `$42,x:$54,x`, two sprites at `$97,x`) and Link's flying blade
+and flame (`$48,x:$5A,x`, one sprite at `$9D,x`).
+
+(The fork's `wide_sprites` gave the six sprites at `$91,x` the high bytes of the slot's enemy:
+an owner's movie, `mv6`, showed the Horsehead's head popping in on the 4:3 screen while the
+Horsehead waited at x 360, and the boss's life bar and the boss jumping 256 pixels when the
+slot of a locked door past the edge held their sprites that frame.)
 
 ### 5.4 Spawns
 
@@ -359,10 +372,9 @@ Not done, and why:
 * `level_select`: an open world with saved progress, no levels to choose.
 * `margin_reserve`, `margin_freeze_slotless`: six enemy slots, filled only from the level list
   when one is free; nothing is made ahead of the game, so there is nothing to keep outside them.
-* Enemies' projectiles in the margins: the game destroys them at the screen's edge (as before).
-* Things that come from above or at a set moment: the desert's falling rocks and the bubbles
-  are projectiles placed on the 4:3 screen; the dripping columns' Bots start at their drip; the
-  elevators are never asleep. Nothing spawns early.
+* Things that come from above or at a set moment: the bubbles are projectiles placed on the 4:3
+  screen; the dripping columns' Bots start at their drip; the elevators are never asleep.
+  Nothing spawns early.
 * 8-bit distances: an enemy touches nothing until it is wholly on the screen (`$C8`/`$C9`), so
   no contact (platforms included) is ever made from an 8-bit x across a margin. The game already
   runs enemies up to 96 pixels off the screen with its 8-bit screen x (`$CD`); with
@@ -371,6 +383,30 @@ Not done, and why:
 * **Edge spawns** (`margin_edge_spawns`): a Moby generator put in the field (probe `probe_edge`,
   margin 112) makes its Mobys at screen x 320 and -64 with the option on, at the game's 208 and
   48 with it off (as without a margin); made at an edge, they are never asleep.
+
+Fixes from the owner's play test (three movies, margin 128, options 493):
+
+* **North Castle's torches** (`mv4` f195: the left one vanished as it crossed the 4:3 edge):
+  `Chandeliers_in_North_Castle` (bank 0) hides a torch whose x is off the screen (`LDA #$01 /
+  SBC $072A / BEQ` at `$8115` and `$8130`); those 5 bytes become `JSR wr_torch_left` /
+  `JSR wr_torch_right` + 2 `NOP`, which keep it shown while within the wide view and give its two
+  sprites (`$0250`/`$0254`, `$0258`/`$025C`) their high byte. Replayed: the left torch goes on at
+  x -2, -9, -15...
+* **The desert's rocks** (`mv5` f56: the leftmost red rock appeared at the 4:3 edge): the rock
+  generator (`bank7_Desert_Rocks_initialization_routine`) makes its rocks, projectiles, at the
+  scroll + 12 or + 244 (`$DC45`), and the outdoor areas' projectiles end once a column leaves the
+  screen. Now (group "enemies") their common end in banks 1 and 2 (`LDA $CA / AND #$FC` at bank 1
+  `$9702`, bank 2 `$9668`) becomes `JSR wr_proj_out` + `NOP`: a projectile past an edge lives on
+  within the wide view, drawn by the bank's own display routine (bank 1 `$9718`, bank 2 `$967E`,
+  the contacts left out: it touches nothing there) and gone past it; and (group "edge spawns",
+  option `margin_edge_spawns`) the rocks' placement at `$DC6F` (17 bytes, `LDA $072C / ADC
+  $DC45,x / STA $54,y / LDA $072A / ADC #0 / STA $42,y`) becomes `JSR wr_rock_x / JMP $DC80`: the
+  game's place moved out by the margin. Replayed: rocks made at -99 and -98 (13 and 14 with the
+  edge spawns off), drawn in the margin. The palaces' projectiles (banks 4 and 5) still end at
+  the screen's edge.
+* **The Horsehead and the life bar** (`mv6` f163, f401, f475): the sprite high bytes, 5.3.
+  Replayed: no sprite of the Horsehead on the 4:3 screen before he reaches it (f230), the bar at
+  x 16 on every picture, the boss never jumping.
 
 Open: on a frame the game runs late (no "No slowdown", or no margin), the camera reported is one
 picture ahead of the one drawn.

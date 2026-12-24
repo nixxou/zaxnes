@@ -326,5 +326,9 @@ Hack doc section 5.6; probes in `z2wide/probes/zz_z2_probe.rs` (states made from
       1.5 px steps, widescreen on and off.
 - [x] Portable states survey (Zelda II packs): no change (all zeros).
 - Skipped: `level_select` (open world), `margin_reserve`/`slotless` (6 slots, nothing made
-  ahead), enemies' projectiles in the margins (the game ends them at the edge).
-Open: an owner run in the app.
+  ahead).
+- [x] Owner's play test (mv4-mv6, 2026-12-24): North Castle's torches kept in the margins; the
+      desert's rocks made at the wide edges and living there (outdoor projectiles, banks 1-2);
+      sprite high bytes only for the sprites a slot really wrote (the Horsehead popping in, the
+      boss and its life bar jumping 256 px). Replayed: all four gone.
+Open: the palaces' projectiles still end at the screen's edge.
