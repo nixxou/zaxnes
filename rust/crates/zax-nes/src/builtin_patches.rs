@@ -220,6 +220,8 @@ pub const MEGAMAN1_USA: &str = "Mega Man (USA) widescreen";
 pub const MEGAMAN1_EUROPE: &str = "Mega Man (Europe) widescreen";
 /// Name of the same patch for an NTSC ROM of the European code (advanced mode).
 pub const MEGAMAN1_EUROPE_NTSC: &str = "Mega Man (Europe) (NTSC) widescreen";
+/// Name of the Ghosts'n Goblins (USA) widescreen patch (advanced mode).
+pub const GHOSTSNGOBLINS_USA: &str = "Ghosts'n Goblins (USA) widescreen";
 /// Name of the Mega Man 3 (USA) widescreen patch (advanced mode).
 pub const MEGAMAN3_USA: &str = "Mega Man 3 (USA) widescreen";
 /// Name of the Rockman 3 (Japan) widescreen patch (advanced mode).
@@ -249,7 +251,7 @@ pub const ROCKMAN6_JAPAN: &str = "Rockman 6 (Japan) widescreen";
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 72] = [
+const CATALOGUE: [BuiltinPatch; 73] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -2000,6 +2002,31 @@ const CATALOGUE: [BuiltinPatch; 72] = [
         zone_data: false,
         idle_loop: None,
     },
+    BuiltinPatch {
+        name: GHOSTSNGOBLINS_USA,
+        game: "Ghosts'n Goblins",
+        rom_name: "Ghosts'n Goblins (USA)",
+        source_crc: 0xB4E4_879E,
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
+        // and applied by the core in two groups (the sprites, the enemies in the margins);
+        // "Invincible" and "Smooth scrolling" components of their own (`ghostsngoblinswide`,
+        // `tools/build.py --pack`).
+        bps: &[],
+        pack_file: "ghostsngoblins-usa-widescreen.zxpk",
+        options: GHOSTSNGOBLINS_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the objects.
+        advanced: true,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The task scheduler's wait for the next round: LDA $4E / CMP $CD / BCC, until the NMI
+        // has counted $CD frames (3: the game runs every third frame).
+        idle_loop: Some((0xC39C, 0xC3A1)),
+    },
 ];
 
 /// The options of the Kirby's Adventure pack.
@@ -2366,6 +2393,88 @@ const MEGAMAN1_OPTIONS: &[HackOption] = &[
         label: "Mega Man's attacks limited to 4:3",
         label_fr: "Attaques de Mega Man limitées au 4:3",
         bit: 7,
+        default: true,
+    },
+];
+
+/// The options of the Ghosts'n Goblins pack (the same bits as the Mega Man packs').
+const GHOSTSNGOBLINS_OPTIONS: &[HackOption] = &[
+    // The common margin options: the enemies show and act in the margins, as they do hidden
+    // off the screen in the game (WIDE-NEW-GHOSTSNGOBLINS).
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // A testing aid: Arthur is never hit (pits and the timer still kill).
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time ($5006 = 255).
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($65:$64, its fraction $63) reported by the camera task, a component of its
+    // own.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // An object of the stage's list made ahead in the margin asleep (drawn, not run) until the
+    // game would have made it or the original screen reaches it.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis figés dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The asleep objects drawn in grey (`$5101 + 4n` bit 0, per sprite page).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: true,
+    },
+    // Arthur's weapons kept to the original screen, as in the game; off, they fly on into the
+    // margins and hit the enemies there.
+    HackOption {
+        key: "arthur_attacks_4_3",
+        label: "Arthur's attacks limited to 4:3",
+        label_fr: "Attaques d'Arthur limitées au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The flyers the game sends from past the screen's left edge sent from past the wide
+    // picture's.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Edge spawns at the widescreen edge",
+        label_fr: "Apparitions au bord de l'écran élargi",
+        bit: 8,
+        default: true,
+    },
+    // An object of the stage's list made ahead only while three of the sixteen enemy slots are
+    // free (the generators keep theirs).
+    HackOption {
+        key: "margin_reserve",
+        label: "A slot kept for the game's enemies",
+        label_fr: "Une case gardée pour les ennemis du jeu",
+        bit: 9,
         default: true,
     },
 ];

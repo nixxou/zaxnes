@@ -20,6 +20,7 @@ mod excitebike;
 mod faxanadu;
 mod ff1;
 mod former_dawn;
+mod ghostsngoblins;
 pub mod guest;
 mod kirby;
 mod megaman;
@@ -361,6 +362,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         | faxanadu::SOURCE_CRC_REV1
         | faxanadu::SOURCE_CRC_EUROPE
         | faxanadu::SOURCE_CRC_JAPAN => Some(&faxanadu::Faxanadu),
+        ghostsngoblins::SOURCE_CRC => Some(&ghostsngoblins::GhostsNGoblins),
         _ => None,
     }
 }
@@ -447,6 +449,7 @@ pub fn for_patch(patch: &str) -> Option<&'static dyn MarginDecoder> {
         crate::builtin_patches::METROID_USA | crate::builtin_patches::METROID_EUROPE => {
             Some(&metroid::Metroid)
         }
+        crate::builtin_patches::GHOSTSNGOBLINS_USA => Some(&ghostsngoblins::GhostsNGoblins),
         _ => None,
     }
 }
