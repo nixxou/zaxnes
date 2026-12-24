@@ -320,11 +320,11 @@ Hack doc section 5.6; probes in `z2wide/probes/zz_z2_probe.rs` (states made from
 - [x] `link_attacks_4_3` (bit 7, on): off, the flying blade/flame flies to 358 at margin 112 and
       kills the Bot at 272 and the Bit at 320 (game's hit routine, 16-bit placement); on, gone at
       246, no hit.
-- [x] `margin_edge_spawns` (bit 8, on): the existing edge spawns behind the option (checked in
-      the code only).
+- [x] `margin_edge_spawns` (bit 8, on): the existing edge spawns behind the option; a Moby
+      generator put in the field makes its Mobys at 320/-64 on, 208/48 off.
 - [x] `smooth_scroll` (bit 3, component, hook `$D545`): picture camera = drawn scroll + steady
       1.5 px steps, widescreen on and off.
 - [x] Portable states survey (Zelda II packs): no change (all zeros).
 - Skipped: `level_select` (open world), `margin_reserve`/`slotless` (6 slots, nothing made
   ahead), enemies' projectiles in the margins (the game ends them at the edge).
-Open: an owner run in the app; edge spawns not seen in a probe (no generator area state).
+Open: an owner run in the app.

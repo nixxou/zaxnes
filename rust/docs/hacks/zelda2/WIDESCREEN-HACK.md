@@ -323,7 +323,8 @@ The USA pack has the options of the other widescreen packs (bits of `$500A`, `$5
   screen) instead of `LD5DA`: it is drawn, not run. On the 4:3 screen once, it is awake for good.
   Never asleep: codes 0-2 (fairy, red jar, locked door), the elevator (`$13`) and every code
   whose display routine (`$6E65 + 2 * code`, the area's table in RAM) is none or the area banks'
-  shared `RTS` (`$95AD`): the generators, which must go on making their enemies. A field
+  shared `RTS` (`$95AD`): the generators, which must go on making their enemies; and no one in
+  the towns (area bank `$0769 = 3`), whose people walk in from the margins. A field
   encounter (`z2_battle` in the probes): the five Bits and Bots placed at -64, -32, 272, 320 and
   400 sleep, wake as the screen reaches them, and an asleep one never moves (0 moves in 600
   frames walking).
@@ -367,8 +368,12 @@ Not done, and why:
   runs enemies up to 96 pixels off the screen with its 8-bit screen x (`$CD`); with
   `margin_freeze` off they run up to `M + 48` off it, the same way.
 
-Open: the edge spawns' option was checked in the code only (no generator in the probes' areas);
-lag frames without "No slowdown" (the game's own) report a camera one picture ahead.
+* **Edge spawns** (`margin_edge_spawns`): a Moby generator put in the field (probe `probe_edge`,
+  margin 112) makes its Mobys at screen x 320 and -64 with the option on, at the game's 208 and
+  48 with it off (as without a margin); made at an edge, they are never asleep.
+
+Open: on a frame the game runs late (no "No slowdown", or no margin), the camera reported is one
+picture ahead of the one drawn.
 
 ---
 
