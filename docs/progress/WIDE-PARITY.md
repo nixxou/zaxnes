@@ -482,3 +482,15 @@ slowdown. Option bits: 0-2 as before, 3 `smooth_scroll`, 4 `margin_enemies`, 5 `
 Skipped: `margin_freeze_slotless` (a sleeping enemy is the game's object in its slot).
 Survey of portable states: better than the pack before (no difference from 1800 on).
 Open: owner test in the app.
+
+## Nova the Squirrel (feat/wp-nova)
+
+Stopped at the first step: there is no widescreen hack to extend. The built-in pack
+(`builtin_patches.rs` NOVA_THE_SQUIRREL, `patches/nova-the-squirrel.zxpk`, built by
+`novawide/build_pack.py`) holds two hook-only components without code: `invincible`
+(HurtPlayer `$D939` made an RTS) and `level_select` (two BEQ on LevelAvailable at bank 14
+`$A0C2`/`$A0EC` made NOPs). `novawide/disasm` is a byte-identical rebuild with a widescreen plan
+in HANDOFF.md (camera `$00`, scroll `$D901`) that was never started; no `src/wide.s`, no wide
+code in `wide*.rs`. The margin options (`margin_enemies`, `margin_freeze`, tint, attacks 4:3,
+edge spawns, reserve) need a widescreen hack first; `no_slowdown` and `smooth_scroll` would be
+new code work too. Nothing changed in the pack.
