@@ -204,6 +204,8 @@ pub const FINAL_FANTASY_JAPAN: &str = "Final Fantasy (Japan) widescreen";
 pub const METALFORCE_KOREA: &str = "Metal Force (Korea) widescreen";
 /// Name of the Blaster Master (USA) widescreen patch (advanced mode).
 pub const BLASTERMASTER_USA: &str = "Blaster Master (USA) widescreen";
+/// Name of the DuckTales 2 (USA) widescreen patch (advanced mode).
+pub const DUCKTALES2_USA: &str = "DuckTales 2 (USA) widescreen";
 /// Name of the Chou-Wakusei Senki `MetaFight` (Japan) widescreen patch (advanced mode).
 pub const BLASTERMASTER_JAPAN: &str = "Chou-Wakusei Senki MetaFight (Japan) widescreen";
 /// Name of the Blaster Master (Europe) widescreen patch (advanced mode).
@@ -249,7 +251,7 @@ pub const ROCKMAN6_JAPAN: &str = "Rockman 6 (Japan) widescreen";
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 72] = [
+const CATALOGUE: [BuiltinPatch; 73] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -2000,6 +2002,30 @@ const CATALOGUE: [BuiltinPatch; 72] = [
         zone_data: false,
         idle_loop: None,
     },
+    BuiltinPatch {
+        name: DUCKTALES2_USA,
+        game: "DuckTales 2",
+        rom_name: "DuckTales 2 (USA)",
+        source_crc: 0x73C7_FCF4,
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
+        // and applied by the core in three groups (the sprites, the enemies in the margins, the
+        // flyers made at the wide edge); the smooth scrolling a component of its own
+        // (`ducktales2wide`, `tools/build.py --pack`).
+        bps: &[],
+        pack_file: "ducktales2-usa-widescreen.zxpk",
+        options: DUCKTALES2_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the enemies.
+        advanced: true,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The frame's wait: LDA $88 / BNE, until the NMI clears it.
+        idle_loop: Some((0xC055, 0xC058)),
+    },
 ];
 
 /// The options of the Kirby's Adventure pack.
@@ -2366,6 +2392,70 @@ const MEGAMAN1_OPTIONS: &[HackOption] = &[
         label: "Mega Man's attacks limited to 4:3",
         label_fr: "Attaques de Mega Man limitées au 4:3",
         bit: 7,
+        default: true,
+    },
+];
+
+/// The options of the DuckTales 2 (USA) patch (lot WIDE-NEW, the common keys and bits).
+const DUCKTALES2_OPTIONS: &[HackOption] = &[
+    // The objects spawn, live and go as far as the margins (off: the original's edges).
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // Nearly a frame more of CPU time ($5006 = 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($18:$17, Scrooge's fraction $95) reported at the gameplay loop's frame
+    // ($C250), a component of its own.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // An enemy of the list that spawns in a margin asleep (its frame undone) until it comes
+    // into the original's window.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis figés dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The asleep enemies drawn in grey (`$5101 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: true,
+    },
+    // The flyers the game makes just past the screen's edge made past the margin (`$501D`
+    // bit 0).
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Edge spawns at the widescreen edge",
+        label_fr: "Apparitions au bord de l'écran élargi",
+        bit: 8,
+        default: true,
+    },
+    // An enemy of the list spawning in a margin takes a slot only while two are free (`$501D`
+    // bit 1); the original's strip still spawns it at the screen's edge.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra slots for the margins' enemies",
+        label_fr: "Cases en plus pour les ennemis des marges",
+        bit: 9,
         default: true,
     },
 ];
