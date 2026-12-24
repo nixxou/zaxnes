@@ -22,7 +22,7 @@
 //! | Akumajou Dracula (Japan) | the same | the USA hack's pack built for the Japanese code (`cvwide`, `tools/build.py --pack`), in the execution zone |
 //! | Adventure Island (USA), Classic (Europe), Takahashi Meijin no Bouken-jima (Japan) and Kiddy Sun in Fantasia (Asia) | widescreen sprites and objects, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in groups (the sprites, the ghosts and the objects alive in the margins, the previews, the three aids: level select, invincible, smooth scrolling), the ROM keeping its size; the European one the same for PAL, the Japanese one built for its code, the Asian one the Japanese one but for its NMI's place, without the level selector (`aiwide`, `tools/build.py --pack`) |
 //! | Excitebike (Japan, USA), and (Europe) | widescreen riders, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the settings; the riders in the margins, made and removed at the wide edges, asleep past the game's places), the smooth scrolling a component of its own, the ROM keeping its size; the European one the same for PAL (`excitebikewide`, `tools/build.py --pack`) |
-//! | Final Fantasy (USA), and (Japan) | widescreen people and vehicles, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the people and vehicles), the ROM keeping its size; the Japanese one for its code, which its Rev 1 takes (`ff1wide`, `tools/build.py --pack`) |
+//! | Final Fantasy (USA), and (Japan) | widescreen people and vehicles, advanced mode (the margin decoder alone draws the background); the smooth scrolling's camera report (aid) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the people and vehicles), the ROM keeping its size; the Japanese one for its code, which its Rev 1 takes (`ff1wide`, `tools/build.py --pack`) |
 //! | Metal Force (Korea) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies), the ROM keeping its size; "Invincible" a component of its own, with or without the advanced mode (`metalforcewide`, `tools/build.py --pack`) |
 //! | Blaster Master (USA), (Europe) and Chou-Wakusei Senki MetaFight (Japan) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in groups (the sprites, the enemies, the two aids), the ROM keeping its size; the Japanese and European ones built for their code, without the level selector, the European one PAL with an NTSC twin (`blastermasterwide`, `tools/build.py --pack`) |
 //! | Metroid (USA), and (Europe) | widescreen enemies, doors and items, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in groups (the sprites, the enemies, the doors and items, the previews, the two aids), the ROM keeping its size; the European one the same for PAL (`metroidwide`, `tools/build.py --pack`) |
@@ -2503,7 +2503,7 @@ const METROID_OPTIONS: &[HackOption] = &[
     },
 ];
 
-/// The options of the Final Fantasy packs: the overclock.
+/// The options of the Final Fantasy packs: the overclock and the smooth scrolling.
 const FINAL_FANTASY_OPTIONS: &[HackOption] = &[
     // Nearly a frame more of CPU time ($5006 = 255): no lag frames.
     HackOption {
@@ -2512,6 +2512,16 @@ const FINAL_FANTASY_OPTIONS: &[HackOption] = &[
         label_fr: "Sans ralentissements",
         bit: 0,
         default: true,
+    },
+    // The camera of the world map ($27:$35 across, $28:$36 down) and of a standard map
+    // ($29:$35, $2A:$36) reported at the map loops' waits for the NMI ($C0D7, $C8B6), a
+    // component of its own (WIDE-PARITY); whole pixels, the game has no fraction.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
     },
 ];
 

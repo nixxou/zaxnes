@@ -10,7 +10,8 @@ unpacks the world map from PRG-ROM and reads the standard maps (towns, castles, 
 PRG-RAM (see [`../../WIDESCREEN-EXTENSION.md`](../../WIDESCREEN-EXTENSION.md), section 4), and
 widens the unpatched game on its own. The hack is the game's **advanced mode**: the people of the
 standard maps and the vehicles, the bridge and the canal of the world map, which the game leaves
-out past the edges of the screen, show in the margins.
+out past the edges of the screen, show in the margins. A component of its own, with or without the
+widescreen, reports the map's camera for the smooth scrolling.
 
 ---
 
@@ -20,8 +21,8 @@ out past the edges of the screen, show in the margins.
 |---|---|
 | Source ROM | *Final Fantasy (USA)*, MMC1 (mapper 1), 256 KiB PRG (16 banks of 16 KiB, bank 15 fixed at `$C000`-`$FFFF`, the others switched at `$8000`), 8 KiB CHR-RAM, 8 KiB battery PRG-RAM |
 | Source data (iNES header excluded) | CRC-32 `CEBD2A31` |
-| Target data | CRC-32 `86DBFACC` (the hack's version in savestate headers; `tools/build.py` prints it) |
-| Changes | 2 KiB of code at PRG offset `$1B000`-`$1B7FF` (bank 6 from its page `$30`, zeros in the game), four hooks in the fixed bank; size and layout unchanged |
+| Target data | CRC-32 `D3A3FC40` (the hack's version in savestate headers; `tools/build.py` prints it) |
+| Changes | 2 KiB of code at PRG offset `$1B000`-`$1B7FF` (bank 6 from its page `$30`, zeros in the game), six hooks in the fixed bank; size and layout unchanged |
 | Patch | `final-fantasy-usa-widescreen.bps` (built by `tools/build.py`, kept in the private sources repository, not published), made against the data without header |
 
 The ROM keeps its size and layout: a state made without the hack restores with it as it is, and
@@ -34,7 +35,7 @@ with `ZAXNES_TOOLS` set to Zaxnes' `rust/tools`; `docs/HACK-PACKS.md`, `WIDESCRE
 7.1), both from this source: `final-fantasy-usa-widescreen.zxpk` and
 `final-fantasy-japan-widescreen.zxpk` for Final Fantasy (Japan) (data CRC-32 `466EFDC2`), which its
 Rev 1 takes: the same code and RAM, the fixed bank's sprite code `$8F` bytes later and its wait for
-the NMI `$33` later, the world map in the same banks. The packs are format 2, written by Zaxnes'
+the NMI `$33` later (the standard map loop's wait 2 bytes later, the world map loop's at the same place), the world map in the same banks. The packs are format 2, written by Zaxnes'
 shared builder (`hackpack.py`): NTSC, MMC1, each hook a 16 KiB bank and a CPU address with the
 game's bytes it replaces, checked and applied by Zaxnes; the ROM keeps its size (nothing written in
 its free space). `src/wide.s` is assembled with `-D PACK` for `$2000`: the zone fantôme, which
@@ -43,7 +44,8 @@ RAM are at `$3000`-`$3FFF` (widescreen MMC5: `$5000`-`$5FFF` stays the cartridge
 The code reads no data of its own (the game's data reads at `$2000`-`$3FFF` reach the PPU: the
 `LDA $2002` of the wait still reads the PPU's status). The widescreen is in two groups: "core"
 (Base: the settings, the sprites' high bytes) and "people" (People and vehicles in the margins,
-needing it), with checks of the game's code the hack relies on: where the sprite builder goes on,
+needing it), and the component `smooth_scroll` (the camera reported, section 5) applies with or
+without them, with checks of the game's code the hack relies on: where the sprite builder goes on,
 and where a person and a vehicle, shown or not, go on. Over a pool of 137 ROMs of the game (the
 USA, Japanese, beta and Virtual Console dumps, the French translations, the ROM hacks that are not
 combined with a translation), 125 take a whole pack; the others are ROM hacks that move the wait
@@ -122,10 +124,12 @@ with `NOP`:
 | `$E316` | `A5 40 9D 03 02` (`LDA $40` / `STA $0203,X`) | `JSR wide_sprite_x`, 2 `NOP` |
 | `$E70D` | `BD 06 6F 38 E5 35 29 0F 85 10 BD 04 6F E5 29 29 3F C9 10 B0 0A 0A 0A 0A 0A 05 10 C9 F8 90 02` (the person's x and its bounds) | `JSR wide_person_x`, `BCC $E72E` (`90 1C`, to the game's `STA $40`), 26 `NOP` down to the game's `SEC` / `RTS` at `$E72C` |
 | `$E3F4` | `8A 38 E5 27 C9 10 B0 11 0A 0A 0A 0A 38 E5 35 90 08 C9 F8 B0 04` (the vehicle's x and its bounds) | `JSR wide_vehicle_x`, `BCS $E40D` (`B0 14`, to the game's `SEC` / `RTS`), 16 `NOP` down to the game's `STA $40` at `$E409` |
+| `$C0D7` | `20 00 FE` (the world map loop's `JSR $FE00`, its wait for the NMI) | `JSR wide_smooth_world` (component `smooth_scroll`) |
+| `$C8B6` | `20 00 FE` (a standard map loop's) | `JSR wide_smooth_standard` (component `smooth_scroll`) |
 
 The new code, at `$5800` through the window (its labels as `ld65` places them): `wide_frame`
 `$5800`, `wide_sprite_x` `$5823`, `wide_person_x` `$5847`, `wide_vehicle_x` `$5861`, `place`
-`$586D`. `wide_person_x` and `wide_vehicle_x` work out the distance in tiles (signed) and the
+`$586D`, `wide_smooth_world` `$58BB`, `wide_smooth_standard` `$58F2`. `wide_person_x` and `wide_vehicle_x` work out the distance in tiles (signed) and the
 pixels past it as the game does, `place` the 16-bit x and the bounds; carry clear and A the low
 byte when shown.
 
@@ -136,6 +140,35 @@ byte when shown.
 | Bit (`$500A`) | Key | Default | Effect |
 |---|---|---|---|
 | 0 | `no_slowdown` | on | 255 lines of overclock (`$5006`); the yield ends it at the game's wait (`$FEBB`) |
+| 3 | `smooth_scroll` | off (the player's smooth-scrolling setting) | the camera reported to Zaxnes at the map loops' waits (a component of its own, with or without the widescreen) |
+
+**Smooth scrolling.** The game moves the map by whole pixels: the move's speed `$34` (1 on foot and in the canoe,
+2 by ship, 4 by airship: `$D077`-`$D087`) is added to the fine scroll `$35`/`$36` in the NMI, just after the scroll is
+written (`$C36C`-`$C41A` for the world map, `$CD1B` and on for a standard map), the tile
+(`$27`/`$28` on the world map, `$29`/`$2A` on a standard map) moved on when the fine scroll comes
+round. At the loop's wait for the NMI (`$C0D7` the world map's, `$C8B6` a standard map's) the RAM
+holds the scroll the NMI writes for the next picture: `wide_smooth_world` and
+`wide_smooth_standard` report the camera there (`$57F0`: x = 16 tile + fine across, y the same
+down, status `$05`, no fraction), then go to the game's wait (`JMP $FE00`), which returns to the
+loop. Menus, battles, dialogue and the title report nothing (their loops wait elsewhere). Checked
+headless (probe kept with the hack's sources): walking 1200 frames on the world map, 590 reported
+pictures, 1200 frames in Coneria from two entries, 1082 and 1199: the camera reported is the scroll
+the PPU draws, picture for picture, at a margin of 128 and of 0 (the widescreen off), none with the
+option off; the only difference, one picture as a door's change of screen starts (the map loop
+stops, the camera held two pictures as for a late frame).
+
+**What the reference games' options become here** (lot WIDE-PARITY). Final Fantasy has no enemies
+on its maps (the battles come at random and take a screen of their own, which the margins leave
+blank) and no attacks outside battles, so `margin_enemies`, `margin_freeze`,
+`margin_freeze_tint`, `margin_edge_spawns`, `margin_reserve`, `margin_freeze_slotless` and the
+`<hero>_attacks_4_3` option have nothing to work on. What stands for them is already there: the
+people of a standard map are all in the game's 15 slots for the whole map and the game moves one
+of them a frame wherever they are (`$E50A`, the test `$E630` reads the map, the party and the
+other people, never the screen), so in the margins they are awake by the game's own rule and none
+is made at an edge; the vehicles, the bridge and the canal stand still. Both are drawn in the
+margins by the group "People and vehicles in the margins", which the hacks window turns off.
+There is no level to select, and an invincible party would be a cheat on the battle engine rather
+than a testing aid (the cheats of the app do that); neither is added.
 
 Measured with a temporary trace of the waits at `$FEA8` (not part of the hack): 600 frames of
 walking in Coneria with its people, 600 on the world map and 600 of a battle, at a margin of 0 or
@@ -149,7 +182,7 @@ keeps a heavier scene smooth. Core time, power-on to the world map then 600 fram
 
 ```
 python -I tools/build.py "Final Fantasy (USA).nes" final-fantasy-usa-widescreen.bps
-python -I tools/make_doc.py <zaxnes_zxpksources>/docs/hacks/ff1/WIDESCREEN-HACK.md
+python -I tools/make_doc.py <zaxnes>/rust/docs/hacks/ff1/WIDESCREEN-HACK.md
 ```
 
 `build.py` assembles `src/wide.s` with ca65/ld65 (through WSL when they are not on the PATH) into
@@ -157,7 +190,7 @@ the 2 KiB `WINDOW` segment at `$5800` (fill `$00`, so the bank's unused zeros st
 ROM's data CRC-32, checks that the space is all zeros and each hook's original bytes, and writes
 `build/final-fantasy-usa.nes` and the BPS patch. `make_bps.py` writes the patch with SourceRead
 wherever the target keeps the source's byte and TargetRead for the hack's bytes only: no data of
-the game travels in it. `make_doc.py` writes this document's appendices from the sources.
+the game travels in it. `make_doc.py` writes this document from `tools/doc_body.md` and the sources.
 
 ---
 
@@ -166,6 +199,8 @@ the game travels in it. `make_doc.py` writes this document's appendices from the
 * The people above and below the screen stay hidden (8-bit sprite y).
 * The game decides who is drawn as it does on the screen: a person in a room (`$6F01` bit 7)
   shows only from inside it, the others only from outside.
+* The smooth scrolling has no fraction to give (the game moves by whole pixels): it lets the
+  picture slide between two pictures on a display faster than 60 Hz; at 60 Hz nothing changes.
 * The black sweep of a change of screen (the game blanks one line after the other, moving down
   2 lines a frame) covers the original screen only: the margins keep the map until the new
   screen is drawn.
@@ -199,6 +234,12 @@ the game travels in it. `make_doc.py` writes this document's appendices from the
 ; Once a frame, as the game waits for the NMI, the hack writes the extension's settings and the
 ; overclock of the option "No slowdown".
 ;
+; Smooth scrolling (the component smooth_scroll, option bit 3, with or without the widescreen):
+; the waits of the world map's loop and of a standard map's report the camera to Zaxnes, across
+; and down, in pixels of the map. The game moves the map by whole pixels (the speed $34 added to
+; the fine scroll in the NMI, after it wrote the scroll), so the camera has no fraction; at the
+; wait, the RAM holds the scroll the NMI will write for the next picture.
+;
 ; The ROM keeps its size and layout: a state of the unpatched game restores into the patched one.
 
 ; ---------------------------------------------------------------------------- ;
@@ -217,6 +258,9 @@ WIDE_OVERCLOCK  = EXT + $006    ; extra scanlines of CPU time per frame
 WIDE_LAYOUT     = EXT + $007    ; bit 1: sprites free of the extents
 WIDE_OPTIONS    = EXT + $00A    ; R: the options the player turned on
 WIDE_SPRHI      = EXT + $100    ; + 4 n: high byte of the x of sprite n, for the next OAM DMA
+REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling: status last (bit 0
+                                ; across, bit 2 down), +1 x low, +2 x high, +4 y low, +5 y high
+REPORT_XY       = $05
 
 ; Extension RAM (EXT + $200 to EXT + $7FF).
 WV_XHI          = EXT + $200    ; the high byte of the x of the next sprite drawn ($E301), 0 after
@@ -224,6 +268,7 @@ WV_T            = EXT + $201    ; scratch
 
 ; The options ($500A).
 OPT_NO_SLOWDOWN = $01           ; 255 lines of overclock: no lag frame
+OPT_SMOOTH      = $08           ; smooth scrolling: the camera reported at the map loops' waits
 
 ; ---------------------------------------------------------------------------- ;
 ; The game.
@@ -232,9 +277,13 @@ SPR_X           = $40           ; the x and y of the 16 x 16 sprite $E301 draws
 SCRATCH         = $10
 OAM             = $0200
 
-WORLD_SCROLL_X  = $27           ; the world map's camera, in tiles of 16 pixels
-STANDARD_SCROLL_X = $29         ; a standard map's
+WORLD_SCROLL_X  = $27           ; the world map's camera, in tiles of 16 pixels (256 across)
+WORLD_SCROLL_Y  = $28           ; and down
+STANDARD_SCROLL_X = $29         ; a standard map's (64 across, 64 down)
+STANDARD_SCROLL_Y = $2A
 FINE_X          = $35           ; the camera's x within its tile
+FINE_Y          = $36           ; and its y
+WAIT_FOR_NMI    = $FE00         ; the game's wait for the NMI (JMP $FEA8)
 
 ; A standard map's people: 15 slots of 16 bytes.
 OBJ_TILE_X      = $6F04         ; the tile they are drawn at
@@ -370,6 +419,47 @@ show:   pla
         rts
 .endproc
 
+; Smooth scrolling: the world map's loop ($C0D7) and a standard map's ($C8B6) wait for the NMI
+; (JSR $FE00): the camera reported first, then the game's wait, which returns to the loop (the NMI
+; returns to the wait's caller). A alone is used: the loops' X and Y are kept.
+.macro report_axis tile, fine, low, high
+        lda tile                ; the pixels: 16 tile + fine
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta high
+        lda tile
+        asl a
+        asl a
+        asl a
+        asl a
+        ora fine
+        sta low
+.endmacro
+
+.proc wide_smooth_world
+        lda WIDE_OPTIONS
+        and #OPT_SMOOTH
+        beq :+
+        report_axis WORLD_SCROLL_X, FINE_X, REPORT + 1, REPORT + 2
+        report_axis WORLD_SCROLL_Y, FINE_Y, REPORT + 4, REPORT + 5
+        lda #REPORT_XY
+        sta REPORT
+:       jmp WAIT_FOR_NMI
+.endproc
+
+.proc wide_smooth_standard
+        lda WIDE_OPTIONS
+        and #OPT_SMOOTH
+        beq :+
+        report_axis STANDARD_SCROLL_X, FINE_X, REPORT + 1, REPORT + 2
+        report_axis STANDARD_SCROLL_Y, FINE_Y, REPORT + 4, REPORT + 5
+        lda #REPORT_XY
+        sta REPORT
+:       jmp WAIT_FOR_NMI
+.endproc
+
 wide_end:
 .ifdef PACK
 .assert wide_end <= $3000, error, "widescreen code past the zone's code half"
@@ -397,7 +487,8 @@ With --pack, a Zaxnes hack pack, format 2, instead, written by Zaxnes' shared bu
 (tools/hackpack.py of Zaxnes, its folder in the environment variable ZAXNES_TOOLS): NTSC, MMC1,
 each hook a 16 KiB bank and a CPU address, the widescreen in two groups ("core", Base: the
 settings and the sprites' high bytes; "people", needing it: the people and the vehicles in the
-margins) with checks of the game's code the hack relies on; the WINDOW segment, assembled with
+margins), and the component smooth_scroll (the camera reported at the map loops' waits, with or
+without the widescreen), with checks of the game's code the hack relies on; the WINDOW segment, assembled with
 PACK for $2000 (the zone fantôme, which Zaxnes shows to instruction fetches from power-on), is the
 pack's code; the hooks, each with the game's bytes it replaces, checked by Zaxnes before it
 applies them. Nothing goes in the game's free space and the ROM keeps its size. Final Fantasy
@@ -478,6 +569,10 @@ def hooks(sym):
     # STA $40 ($E409), not shown to SEC / RTS ($E40D).
     put(FIXED_BANK, 0xE3F4, '8a 38 e5 27 c9 10 b0 11 0a 0a 0a 0a 38 e5 35 90 08 c9 f8 b0 04',
         jsr(sym['wide_vehicle_x']) + branch(BCS, 0xE3F7, 0xE40D))
+    # Smooth scrolling: the world map's and a standard map's loops wait for the NMI with the
+    # camera reported first (JSR $FE00).
+    put(FIXED_BANK, 0xC0D7, '20 00 fe', jsr(sym['wide_smooth_world']))
+    put(FIXED_BANK, 0xC8B6, '20 00 fe', jsr(sym['wide_smooth_standard']))
     return out
 
 
@@ -532,12 +627,14 @@ def pack_place(offset, address):
 
 # Where Final Fantasy (Japan) and its Rev 1 have the USA's places the pack hooks or checks (the
 # same instructions and RAM): the fixed bank's sprite code $8F bytes later, the wait for the NMI
-# $33 later.
-JAPAN_PLACES = {0xFEA8: 0xFEDB, 0xE316: 0xE3A5, 0xE31B: 0xE3AA, 0xE70D: 0xE79C, 0xE3F4: 0xE483,
+# $33 later; the standard map loop's wait 2 bytes later, the world map's at the same place.
+JAPAN_PLACES = {0xC0D7: 0xC0D7, 0xC8B6: 0xC8B8, 0xFEA8: 0xFEDB, 0xE316: 0xE3A5, 0xE31B: 0xE3AA, 0xE70D: 0xE79C, 0xE3F4: 0xE483,
                 0xE72E: 0xE7BD, 0xE72C: 0xE7BB, 0xE409: 0xE498, 0xE40D: 0xE49C}
 
 # The people group: a standard map's people and the world map's vehicles.
 PEOPLE = {0xE70D, 0xE3F4}
+# The component smooth_scroll (the option of the same name, with or without the widescreen).
+SMOOTH = {0xC0D7, 0xC8B6}
 
 # The game's code the hack's code relies on, by group: (address, length) in the fixed bank,
 # checked by Zaxnes to be the reference ROM's bytes. Core: where the sprite builder goes on.
@@ -577,10 +674,17 @@ def pack(data, crc, out):
     for group, checks in CHECKS.items():
         for address, length in checks:
             groups[group].check(*place(address)[1], length)
+    groups['smooth_scroll'] = pack.component('smooth_scroll').group(
+        'smooth_scroll', label='Smooth scrolling (from game RAM)',
+        label_fr='Défilement lissé (RAM du jeu)')
     for bank, address, original, new in hooks(sym):
         at, where = place(address)
         assert data[at:at + len(original)] == original, f'${address:04X}: not the expected bytes'
-        groups['people' if address in PEOPLE else 'core'].hook(*where, bytes(original), bytes(new))
+        group = 'people' if address in PEOPLE else 'smooth_scroll' if address in SMOOTH else 'core'
+        groups[group].hook(*where, bytes(original), bytes(new))
+    # Portable savestates (zax-nes portable_state_tests.rs): a state made with or without the
+    # hack goes on the same in the other mode.
+    pack.states(to_off=True, to_on=True)
     result = pack.build(data, PRG_SIZE)
     open(out, 'wb').write(result)
     print(f'{out}: {len(result)} bytes ({used} of code, '

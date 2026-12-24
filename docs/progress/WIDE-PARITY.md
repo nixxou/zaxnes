@@ -412,3 +412,21 @@ infinite money; the widescreen is the margin decoder's (neighbouring rooms). Hac
       assemble the same 830 bytes of code. (USA) gets its own options list `FAXANADU_USA_OPTIONS`.
 Open: the hack doc to copy into zaxnes_zxpksources/docs/hacks/faxanadu (coordinator); owner test
 in the app (120 Hz display for the smooth scrolling).
+
+## Final Fantasy (USA) — parity (2026-12-24)
+
+Studied from the pack's disassembly (`ff1wide/disasm`, byte-identical rebuild). The pack (USA,
+Japan for its code) already drew the people of the standard maps and the world map's vehicles,
+bridge and canal in the margins, with `no_slowdown`. Hack doc: `docs/hacks/ff1/WIDESCREEN-HACK.md`.
+- [x] `smooth_scroll` aid (bit 3, a component of its own): the world map loop's wait (`$C0D7`) and
+      a standard map loop's (`$C8B6`, Japan `$C8B8`) report the camera (`$27`/`$28` or `$29`/`$2A`
+      tiles x 16 + `$35`/`$36`), x and y, no fraction (the game moves by whole pixels: 1, 2 by
+      ship, 4 by airship). Probe: the camera reported = the scroll the PPU draws on every picture
+      (world 590, Coneria 1082 and 1199 pictures), margin 128 and 0, none with the option off; one
+      picture held at a door's change of screen.
+- [x] Not applicable, stated in the doc: enemies (none on the maps, battles at random on a screen
+      of their own), freeze/tint (the game moves every person wherever they are: awake by its own
+      rule), edge spawns and reserve (the 15 people are loaded with the map), attacks 4:3 (no
+      attacks outside battles), level select (no levels), invincible (a cheat on the battle
+      engine, not a testing aid).
+- [x] Survey of portable states: unchanged (USA 0 differences, Japan as before).
