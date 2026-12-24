@@ -30,7 +30,12 @@ impl MarginDecoder for JackieChan {
     ) -> bool {
         // The game stops drawing columns (`$EA` bit 6: a bonus stage's endless sky, the end of a
         // section's map): what the two nametables hold repeats, as a wider screen would show it.
-        if memory.ram(0x00EA) & 0x40 != 0 && memory.ram(0x00AB) & 0x80 == 0 {
+        // A section of one screen (a boss's room) draws no columns either: its margins stay
+        // empty, past the section's ends.
+        if memory.ram(0x00EA) & 0x40 != 0
+            && memory.ram(0x00AB) & 0x80 == 0
+            && memory.ram(0x0078) != 0
+        {
             // The section's rows only (not a status bar under them).
             let tile_row = i32::from(row.coarse_y());
             let rows = i32::from(memory.ram(0x005A)) * 4;
