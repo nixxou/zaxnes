@@ -138,7 +138,43 @@ enum RowSpec {
     },
 }
 
+/// Ends the value of a row that draws a gear at its far right (the widescreen row, owner
+/// 2026-12-24): a click on the gear opens the widescreen's settings ([`ZoneAction::Settings`]).
+pub const GEAR: &str = "\u{2699}";
+
 impl Painter<'_> {
+    /// The room the gear of a row takes at its right end.
+    fn gear_room(&self) -> f32 {
+        self.metrics.font * 1.6
+    }
+
+    /// The gear of a row whose right end is `x1`, `top` and `height` its band: drawn, and its
+    /// zone recorded over the row's own.
+    fn gear(&self, x1: f32, top: f32, height: f32, colour: [f32; 4]) {
+        let room = self.gear_room();
+        let centre = [x1 - room * 0.5, top + self.metrics.row * 0.5];
+        let r = self.metrics.font * 0.42;
+        for tooth in 0..8 {
+            #[allow(clippy::cast_precision_loss)] // eight teeth
+            let angle = tooth as f32 * std::f32::consts::FRAC_PI_4;
+            let (sin, cos) = angle.sin_cos();
+            self.list
+                .add_line(
+                    [centre[0] + cos * r * 0.6, centre[1] + sin * r * 0.6],
+                    [centre[0] + cos * r * 1.05, centre[1] + sin * r * 1.05],
+                    colour,
+                )
+                .thickness(r * 0.42)
+                .build();
+        }
+        self.list
+            .add_circle(centre, r * 0.62, colour)
+            .thickness(r * 0.36)
+            .num_segments(20)
+            .build();
+        self.zone([x1 - room, top], [x1, top + height], ZoneAction::Settings);
+    }
+
     fn zone(&self, min: [f32; 2], max: [f32; 2], action: ZoneAction) {
         self.zones.borrow_mut().push(Zone { min, max, action });
     }
@@ -285,9 +321,13 @@ impl Painter<'_> {
                 right,
                 ..
             } => {
+                let (right, room) = match right.strip_suffix(GEAR) {
+                    Some(text) => (text, self.gear_room()),
+                    None => (right.as_str(), 0.0),
+                };
                 let span = (
                     self.metrics.padding * 0.5,
-                    self.size[0] - self.metrics.padding * 0.5,
+                    self.size[0] - self.metrics.padding * 0.5 - room,
                 );
                 self.row_height(self.wraps(left, badges, right, span))
             }
@@ -384,6 +424,13 @@ impl Painter<'_> {
         x1: f32,
     ) {
         let metrics = &self.metrics;
+        // The widescreen row ends with its gear: the texts stop before it.
+        let (right, gear) = match right.0.strip_suffix(GEAR) {
+            Some(text) => ((text, right.1), true),
+            None => (right, false),
+        };
+        let x_end = x1;
+        let x1 = if gear { x1 - self.gear_room() } else { x1 };
         let top = self.row_top(slot);
         let x0 = metrics.padding * 0.5 + self.inset.get();
         // Owner request: a value that does not fit beside its label goes under it.
@@ -394,7 +441,7 @@ impl Painter<'_> {
         }
         if selected {
             self.list
-                .add_rect([x0, top], [x1, top + height], focus)
+                .add_rect([x0, top], [x_end, top + height], focus)
                 .filled(true)
                 .rounding(metrics.padding * 0.4)
                 .build();
@@ -423,13 +470,16 @@ impl Painter<'_> {
         let value = right.0.starts_with('<').then_some((right_x, value_end));
         self.zone(
             [x0, top],
-            [x1, top + height],
+            [x_end, top + height],
             ZoneAction::Row {
                 rank: (self.rank_base.get() + slot).saturating_sub(self.titles.get()),
                 selected,
                 value,
             },
         );
+        if gear {
+            self.gear(x_end, top, height, main);
+        }
         let mut clip_to = if right.0.is_empty() || wrapped {
             x1
         } else {
@@ -1495,9 +1545,14 @@ impl HandheldUi {
             .skip(first)
         {
             let selected = index == self.overlay.selected_index();
-            let value = self.overlay_value(*item, frame);
+            let full = self.overlay_value(*item, frame);
+            // The widescreen row ends with its gear: the value stops before it.
+            let (value, room) = match full.strip_suffix(GEAR) {
+                Some(text) => (text.to_owned(), painter.gear_room()),
+                None => (full.clone(), 0.0),
+            };
             // Owner request: a value that does not fit beside its label goes under it.
-            let wrapped = Self::overlay_wraps(painter, *item, &value, left, width);
+            let wrapped = Self::overlay_wraps(painter, *item, &full, left, width);
             let height = painter.row_height(wrapped);
             if selected {
                 painter
@@ -1516,7 +1571,7 @@ impl HandheldUi {
                 (left + metrics.padding * 2.5, y + painter.wrap_step())
             } else {
                 (
-                    left + width - metrics.padding * 1.5 - painter.width(&value),
+                    left + width - metrics.padding * 1.5 - room - painter.width(&value),
                     y,
                 )
             };
@@ -1535,6 +1590,14 @@ impl HandheldUi {
                 },
             );
             let colour = if selected { ON_FOCUS } else { TEXT };
+            if room > 0.0 {
+                painter.gear(
+                    left + width - metrics.padding,
+                    row_top,
+                    height,
+                    if selected { ON_FOCUS } else { DIM },
+                );
+            }
             painter.text(
                 left + metrics.padding * 1.5,
                 y,
@@ -1563,11 +1626,15 @@ impl HandheldUi {
         width: f32,
     ) -> bool {
         let padding = painter.metrics.padding;
+        let (value, room) = match value.strip_suffix(GEAR) {
+            Some(text) => (text, painter.gear_room()),
+            None => (value, 0.0),
+        };
         painter.wraps(
             &Self::overlay_label(item),
             &[],
             value,
-            (left + padding, left + width - padding * 0.5),
+            (left + padding, left + width - padding * 0.5 - room),
         )
     }
 
@@ -1619,7 +1686,7 @@ impl HandheldUi {
                 let settings = frame.host.settings();
                 let on = settings.get(SettingId::VideoWidescreen).as_int() != 0;
                 format!(
-                    "{} - {}",
+                    "{} - {}{GEAR}",
                     strings::get(if on { keys::HACK_ON } else { keys::HACK_OFF }),
                     strings::get(keys::HANDHELD_HOLD_FOR_SETTINGS)
                 )
@@ -2369,7 +2436,7 @@ fn zaxnes_row_text(row: GameRow, model: &zax_settings::model::SettingsModel) -> 
     let value = if !crate::ui::options::engine_has(model, capability) {
         strings::get(keys::HANDHELD_ZAXNES_ONLY)
     } else if row == GameRow::Widescreen {
-        strings::get(keys::HANDHELD_HOLD_FOR_SETTINGS)
+        format!("{}{GEAR}", strings::get(keys::HANDHELD_HOLD_FOR_SETTINGS))
     } else {
         ">".to_owned()
     };

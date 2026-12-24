@@ -70,6 +70,9 @@ pub enum ZoneAction {
     FilterField,
     /// The button that empties the filter.
     FilterClear,
+    /// The gear at the end of the widescreen row (owner, 2026-12-24): a click opens the
+    /// widescreen's settings, what a hold of A does on the pad.
+    Settings,
 }
 
 /// A place of the screen a click reaches.
@@ -205,7 +208,10 @@ pub fn presses(zones: &[Zone], pointer: &PointerInput, focus: Option<usize>) -> 
         }
         // The scrollbar scrolls and the filter's field types (`HandheldUi::update_pointer`):
         // they press nothing.
-        ZoneAction::Scrollbar { .. } | ZoneAction::FilterField | ZoneAction::FilterClear => {}
+        ZoneAction::Scrollbar { .. }
+        | ZoneAction::FilterField
+        | ZoneAction::FilterClear
+        | ZoneAction::Settings => {}
     }
     out
 }

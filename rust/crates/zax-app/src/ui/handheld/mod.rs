@@ -979,6 +979,34 @@ impl HandheldUi {
         host.enqueue(Command::Quit, CommandArgs::default());
     }
 
+    /// The gear of the widescreen row clicked (owner, 2026-12-24): its settings, from the
+    /// in-game menu or the game's options, as a hold of A opens them.
+    fn open_widescreen_settings(&mut self, host: &mut AppHost) {
+        let (rom, title) = match self.screen {
+            Screen::Overlay if draw::playing_with_hacks(host) => {
+                let Some(rom) = host.current_rom_path().map(PathBuf::from) else {
+                    return;
+                };
+                (rom, host.current_game_title().map(str::to_owned))
+            }
+            Screen::GameOptions => {
+                let Some(rom) = self
+                    .game_options
+                    .as_ref()
+                    .map(|options| options.rom().clone())
+                else {
+                    return;
+                };
+                let title = self.profile_title_of(&rom);
+                (rom, title)
+            }
+            _ => return,
+        };
+        let return_to = self.screen;
+        self.widescreen_hold = None;
+        self.open_hacks(&rom, title.as_deref(), return_to, host, HacksView::Widescreen);
+    }
+
     /// Starts a press of the widescreen button `button` for the game in `rom`.
     fn hold_widescreen(
         &mut self,
@@ -1078,6 +1106,10 @@ impl HandheldUi {
                 }
                 Some(pointer::ZoneAction::FilterClear) => {
                     self.clear_filter();
+                    return false;
+                }
+                Some(pointer::ZoneAction::Settings) => {
+                    self.open_widescreen_settings(frame.host);
                     return false;
                 }
                 _ => self.stop_filter(),
