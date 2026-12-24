@@ -19,6 +19,7 @@ mod castlevania;
 mod excitebike;
 mod faxanadu;
 mod ff1;
+mod journeytosilius;
 mod former_dawn;
 pub mod guest;
 mod kirby;
@@ -355,6 +356,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         megaman5::SOURCE_CRC_EUROPE => Some(&megaman5::MEGAMAN5_EUROPE),
         megaman6::SOURCE_CRC | megaman6::SOURCE_CRC_JAPAN => Some(&megaman6::MegaMan6),
         metroid::SOURCE_CRC | metroid::SOURCE_CRC_EUROPE => Some(&metroid::Metroid),
+        journeytosilius::SOURCE_CRC => Some(&journeytosilius::JourneyToSilius),
         kirby::SOURCE_CRC => Some(&kirby::Kirby),
         crc if kirby::OTHER_CRCS.contains(&crc) => Some(&kirby::Kirby),
         faxanadu::SOURCE_CRC
