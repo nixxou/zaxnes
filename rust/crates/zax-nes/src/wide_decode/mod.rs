@@ -18,6 +18,7 @@ mod blastermaster;
 mod castlevania;
 mod excitebike;
 mod faxanadu;
+mod felix;
 mod ff1;
 mod former_dawn;
 pub mod guest;
@@ -207,6 +208,15 @@ pub trait MarginDecoder: Sync {
         false
     }
 
+    /// Whether, without a vertical margin, `decode_extra_row` is also asked for the side margins
+    /// of the screen's first row when the PPU kept none of it (a fine Y scroll past 1, the row's
+    /// line with fine Y 1 above the screen): a game that scrolls vertically with no status bar on
+    /// top (Felix the Cat), whose top lines had empty margins. The row's centre stays the PPU's.
+    /// Off by default.
+    fn fills_first_row_margins(&self) -> bool {
+        false
+    }
+
     /// Whether the screen's top and bottom 8 lines stay hidden with a vertical margin when the
     /// host hides them without one (`video.overscan_*`): for a game whose vertical margin the
     /// decoder leaves empty, and which draws rows there a piece at a time (Mega Man, scrolling
@@ -340,6 +350,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
             Some(&ff1::FinalFantasy)
         }
         metalforce::SOURCE_CRC => Some(&metalforce::MetalForce),
+        felix::SOURCE_CRC => Some(&felix::Felix),
         blastermaster::SOURCE_CRC => Some(&blastermaster::USA),
         blastermaster::SOURCE_CRC_JAPAN => Some(&blastermaster::JAPAN),
         blastermaster::SOURCE_CRC_EUROPE => Some(&blastermaster::EUROPE),
@@ -390,6 +401,7 @@ pub fn for_patch(patch: &str) -> Option<&'static dyn MarginDecoder> {
         crate::builtin_patches::NG3_USA | crate::builtin_patches::NG3_JAPAN => {
             Some(&ng3::NinjaGaiden3)
         }
+        crate::builtin_patches::FELIX_USA => Some(&felix::Felix),
         crate::builtin_patches::SMB2_USA | crate::builtin_patches::SMB2_USA_REV1 => {
             Some(&smb2::SuperMarioBros2)
         }
