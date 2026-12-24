@@ -1102,8 +1102,8 @@ const CATALOGUE: [BuiltinPatch; 72] = [
         source_crc: 0xEC6D_910E,
         // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
         // and applied by the core in two groups (the sprites, the enemies in the margins); the ROM
-        // keeps its size. "Invincible" a component of its own (the level selector needs the
-        // hack's code: it stays with the widescreen; `metalforcewide`, `tools/build.py --pack`).
+        // keeps its size. "Invincible", the level select and the smooth scrolling components of
+        // their own (`metalforcewide`, `tools/build.py --pack`).
         bps: &[],
         pack_file: "metalforce-korea-widescreen.zxpk",
         options: &[
@@ -1129,6 +1129,64 @@ const CATALOGUE: [BuiltinPatch; 72] = [
                 label: "No slowdown",
                 label_fr: "Sans ralentissements",
                 bit: 2,
+                default: true,
+            },
+            // The camera ($35:$34 plus the shake $3A) reported after the game's frame, a
+            // component of its own (WIDE-PARITY).
+            HackOption {
+                key: "smooth_scroll",
+                label: "Smooth scrolling (from game RAM)",
+                label_fr: "Défilement lissé (RAM du jeu)",
+                bit: 3,
+                default: false,
+            },
+            // The common margin options: enemies spawn, live and show in the margins; asleep
+            // there (drawn, not run) until the original spawn window, in grey.
+            HackOption {
+                key: "margin_enemies",
+                label: "Enemies in the margins",
+                label_fr: "Ennemis dans les marges",
+                bit: 4,
+                default: true,
+            },
+            HackOption {
+                key: "margin_freeze",
+                label: "Enemies asleep in the margins",
+                label_fr: "Ennemis figés dans les marges",
+                bit: 5,
+                default: true,
+            },
+            HackOption {
+                key: "margin_freeze_tint",
+                label: "Asleep enemies in grey",
+                label_fr: "Ennemis figés en gris",
+                bit: 6,
+                default: true,
+            },
+            // The shots kept to the original screen, as in the game; off, the player's (and the
+            // enemies') live within the wide view and hit the enemies of the margins.
+            HackOption {
+                key: "player_attacks_4_3",
+                label: "Player's attacks limited to 4:3",
+                label_fr: "Attaques du joueur limitées au 4:3",
+                bit: 7,
+                default: true,
+            },
+            // The flyers set off at the wide view's edge, as the original's at its screen's.
+            HackOption {
+                key: "margin_edge_spawns",
+                label: "Edge spawns at the widescreen edge",
+                label_fr: "Apparitions au bord de l'écran élargi",
+                bit: 8,
+                default: true,
+            },
+            // A spawn in a margin leaves one of the six enemy slots free, and waits for one
+            // when it cannot, so the enemies the original screen needs always find theirs.
+            HackOption {
+                key: "margin_reserve",
+                label: "A slot kept for the game's enemies",
+                label_fr: "Une case gardée pour les ennemis du jeu",
+                bit: 9,
                 default: true,
             },
         ],
