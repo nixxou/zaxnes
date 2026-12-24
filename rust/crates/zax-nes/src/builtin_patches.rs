@@ -2294,7 +2294,8 @@ const MEGAMAN2_OPTIONS: &[HackOption] = &[
     },
 ];
 
-/// The options of the Blaster Master (USA) pack: testing aids, off by default, and the overclock.
+/// The options of the Blaster Master (USA) pack: testing aids, off by default, the overclock and
+/// the common margin options.
 const BLASTERMASTER_OPTIONS: &[HackOption] = &[
     // Testing aids: a new game starts with the game's own area select (up / down, Start); no
     // damage (the player only).
@@ -2318,6 +2319,66 @@ const BLASTERMASTER_OPTIONS: &[HackOption] = &[
         label: "No slowdown",
         label_fr: "Sans ralentissements",
         bit: 2,
+        default: true,
+    },
+    // The camera ($1D:$1C, sixteenths of a pixel) reported at the game loop's frame wait
+    // ($C3D5), a component of its own (WIDE-PARITY).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The common margin options: the enemies live and show in the margins (asleep there until
+    // they reach the original screen, as the hack always had them, in grey).
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 4,
+        default: true,
+    },
+    // Off, an enemy that comes out in a margin is awake at once (its terrain read from the
+    // area's map, its aim at the player in 16 bits).
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis figés dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: true,
+    },
+    // Jason's shots kept to the original screen, as in the game; off, they fly on into the
+    // margins and hit the enemies there.
+    HackOption {
+        key: "jason_attacks_4_3",
+        label: "Jason's attacks limited to 4:3",
+        label_fr: "Attaques de Jason limitées au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The insects the generators make at the screen's edge made at the wide picture's.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Edge spawns at the widescreen edge",
+        label_fr: "Apparitions au bord de l'écran élargi",
+        bit: 8,
+        default: true,
+    },
+    // An enemy of the list past the game's spawn window takes one of the ten slots only when two
+    // are free: the game marks an entry it finds no slot for as made.
+    HackOption {
+        key: "margin_reserve",
+        label: "A slot kept for the game's enemies",
+        label_fr: "Une case gardée pour les ennemis du jeu",
+        bit: 9,
         default: true,
     },
 ];

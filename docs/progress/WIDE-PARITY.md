@@ -304,3 +304,24 @@ parked when a spawn finds the 14 slots full). The camera report checked through
       ones left are listed in each doc's limits.
 Open: with "No slowdown" off the games lag more than before (awake enemies); owner tests in the
 app pending for all six.
+
+## Blaster Master (USA) — parity (2026-12-24)
+
+Branch `feat/wp-blastermaster`; pack sources `zaxnes_zxpksources/blastermasterwide` (disassembly in
+its `disasm`, local probes in its `probes`). USA only; Japan and Europe rebuilt, behaviour as before
+(the new code assembled out of their builds, their options unchanged).
+- [x] `margin_enemies` (bit 4, on), `margin_freeze` (bit 5, on: the hack's old behaviour; off, the
+      enemies come out awake), `margin_freeze_tint` (bit 6, on: `$5101 + 4n` bit 0 on the asleep
+      enemies' sprites), `jason_attacks_4_3` (bit 7, on), `margin_edge_spawns` (bit 8, on: the
+      insects of the side view's generators `$A29E`, the overhead view's `$B50B`),
+      `margin_reserve` (bit 9, on), `smooth_scroll` (bit 3, a component of its own, `$C3D5`).
+- [x] Ghost hits: the game's hit boxes (`$7C + 3 slot`, `$D7A0`, tests `$D6CD`/`$D71F`) are 8-bit
+      screen x; an enemy at x 440 took the shots at 179 (old pack, probe). Now 16-bit.
+- [x] Left margin bug: the position test's right bound was unsigned, nothing showed in the left
+      margin past (M - w/2) before the screen. Fixed.
+- [x] Terrain window: the ring `$0500` holds 17 columns; an awake object in a margin reads the
+      map's cells (decoded from the area's tables, cached) written around it for its routine.
+- [x] Aim: an awake enemy in a margin sees the player's box x at their 16-bit distance (held to
+      -128..127) while it runs.
+Open: lag with No slowdown on in crowded places (26 frames over 6000 of area 1, the old pack 0),
+the owner's run in the app.
