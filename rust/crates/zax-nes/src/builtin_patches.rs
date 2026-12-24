@@ -20,7 +20,7 @@
 //! | Castlevania (USA), and its Rev 1 | widescreen objects and enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the extension's execution zone at `$2000` (`boot_zone`), the hooks checked and applied by the core, the ROM keeping its size; "Invincible" a component of its own, with or without the advanced mode; one source for both builds (`cvwide`, `tools/build.py --pack`) |
 //! | Castlevania (Europe) | the same, PAL | the USA hack's pack built for the European code (`cvwide`, `tools/build.py --pack`), in the execution zone |
 //! | Akumajou Dracula (Japan) | the same | the USA hack's pack built for the Japanese code (`cvwide`, `tools/build.py --pack`), in the execution zone |
-//! | Adventure Island (USA), Classic (Europe), Takahashi Meijin no Bouken-jima (Japan) and Kiddy Sun in Fantasia (Asia) | widescreen sprites and objects, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in groups (the sprites, the ghosts, the previews, the two aids), the ROM keeping its size; the European one the same for PAL, the Japanese one built for its code, the Asian one the Japanese one but for its NMI's place, without the level selector (`aiwide`, `tools/build.py --pack`) |
+//! | Adventure Island (USA), Classic (Europe), Takahashi Meijin no Bouken-jima (Japan) and Kiddy Sun in Fantasia (Asia) | widescreen sprites and objects, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in groups (the sprites, the ghosts and the objects alive in the margins, the previews, the three aids: level select, invincible, smooth scrolling), the ROM keeping its size; the European one the same for PAL, the Japanese one built for its code, the Asian one the Japanese one but for its NMI's place, without the level selector (`aiwide`, `tools/build.py --pack`) |
 //! | Excitebike (Japan, USA), and (Europe) | widescreen riders, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the settings, the riders in the margins), the ROM keeping its size; the European one the same for PAL (`excitebikewide`, `tools/build.py --pack`) |
 //! | Final Fantasy (USA), and (Japan) | widescreen people and vehicles, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the people and vehicles), the ROM keeping its size; the Japanese one for its code, which its Rev 1 takes (`ff1wide`, `tools/build.py --pack`) |
 //! | Metal Force (Korea) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies), the ROM keeping its size; "Invincible" a component of its own, with or without the advanced mode (`metalforcewide`, `tools/build.py --pack`) |
@@ -866,8 +866,9 @@ const CATALOGUE: [BuiltinPatch; 72] = [
         rom_name: "Adventure Island (USA)",
         source_crc: 0xF8A7_13BE,
         // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
-        // and applied by the core in groups (the sprites, the ghosts, the previews, and the two
-        // aids, which need the hack's code; `aiwide`, `tools/build.py --pack`).
+        // and applied by the core in groups (the sprites, the ghosts and the objects alive in the
+        // margins, the previews, and the three aids, which need the hack's code; `aiwide`,
+        // `tools/build.py --pack`).
         bps: &[],
         pack_file: "adventure-island-usa-widescreen.zxpk",
         options: ADVENTURE_ISLAND_OPTIONS,
@@ -2426,7 +2427,8 @@ const FINAL_FANTASY_OPTIONS: &[HackOption] = &[
     },
 ];
 
-/// The options of the Adventure Island packs: testing aids, off by default, and the overclock.
+/// The options of the Adventure Island packs: testing aids, off by default, the overclock, the
+/// smooth scrolling and the margins' options.
 const ADVENTURE_ISLAND_OPTIONS: &[HackOption] = &[
     // Testing aids: Select on the title screen goes through every round; no injury from
     // the enemies (falls, the water and hunger still kill).
@@ -2452,9 +2454,55 @@ const ADVENTURE_ISLAND_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
+    // The camera (the screen's left edge $3A:$06, Higgins' fraction $0574 while the screen
+    // follows him) reported at the main loop's wait ($80D7), a component of its own
+    // (WIDE-PARITY).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The objects shown, living and previewed within the margins; off, the original screen's.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 4,
+        default: true,
+    },
+    // The objects of the round's lists shown still (previews) in the right margin until the game
+    // creates them, as the hack always had it; off, the game creates them at the wide view's
+    // edge and they live there.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis figés dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The previews drawn in grey (`$5401 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: true,
+    },
+    // Higgins' axes and fires as far as the game takes them; off, they reach the wide view's
+    // edges and hit the enemies of the left margin.
+    HackOption {
+        key: "higgins_attacks_4_3",
+        label: "Higgins' attacks limited to 4:3",
+        label_fr: "Attaques de Higgins limitées au 4:3",
+        bit: 7,
+        default: true,
+    },
 ];
 
-/// The options of the Kiddy Sun in Fantasia pack: its title screen is its own (no level selector).
+/// The options of the Kiddy Sun in Fantasia pack: its title screen is its own (no level selector);
+/// the rest as the other Adventure Island packs.
 const ADVENTURE_ISLAND_KIDDY_SUN_OPTIONS: &[HackOption] = &[
     // A testing aid: no injury from the enemies (falls, the water and hunger still kill).
     HackOption {
@@ -2470,6 +2518,51 @@ const ADVENTURE_ISLAND_KIDDY_SUN_OPTIONS: &[HackOption] = &[
         label: "No slowdown",
         label_fr: "Sans ralentissements",
         bit: 2,
+        default: true,
+    },
+    // The camera (the screen's left edge $3A:$06, Higgins' fraction $0574 while the screen
+    // follows him) reported at the main loop's wait ($80D7), a component of its own
+    // (WIDE-PARITY).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The objects shown, living and previewed within the margins; off, the original screen's.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 4,
+        default: true,
+    },
+    // The objects of the round's lists shown still (previews) in the right margin until the game
+    // creates them, as the hack always had it; off, the game creates them at the wide view's
+    // edge and they live there.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis figés dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The previews drawn in grey (`$5401 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: true,
+    },
+    // Higgins' axes and fires as far as the game takes them; off, they reach the wide view's
+    // edges and hit the enemies of the left margin.
+    HackOption {
+        key: "higgins_attacks_4_3",
+        label: "Higgins' attacks limited to 4:3",
+        label_fr: "Attaques de Higgins limitées au 4:3",
+        bit: 7,
         default: true,
     },
 ];

@@ -304,3 +304,36 @@ parked when a spawn finds the 14 slots full). The camera report checked through
       ones left are listed in each doc's limits.
 Open: with "No slowdown" off the games lag more than before (awake enemies); owner tests in the
 app pending for all six.
+
+## Adventure Island (USA) — parity (2026-12-24, feat/wp-ai)
+
+Studied from the pack's disassembly (`aiwide/disasm/bank_FF.asm`). The existing pack had the
+sprites in the margins, ghosts (objects past the left edge kept moving, touching nothing), the
+previews of the lists' objects in the right margin, level select, invincible, no slowdown. Same
+bits as the other games: 3 `smooth_scroll`, 4 `margin_enemies`, 5 `margin_freeze`, 6
+`margin_freeze_tint`, 7 `higgins_attacks_4_3`.
+- [x] `margin_enemies` (on): off, the objects' margin is 0 (no ghost, no preview, sprites on the
+      original screen only).
+- [x] `margin_freeze` (on, the hack's old behaviour: previews); off, the game's creation reaches
+      M + 32 past the right edge from the main loop with two slots free (kinds $38 up, the
+      platforms, at the game's 64: a cloud platform asks for its tiles as it is made), the right
+      removal moved to 256 + M + 48 (400 at least), the ground past the game's five parts
+      worked out from the round's sections (hook in sub_C1EA). Checked: creation y the same as
+      the game's for the same entries (rounds 1-1 to 2-4, 151/155, the rest moving kinds).
+- [x] `margin_freeze_tint` (on): previews grey (`$3401 + 4n`); the title's digits cleared.
+- [x] `higgins_attacks_4_3` (on): an axe is no ghost (fix: a ghost axe counted in the game's two
+      and kept Higgins from throwing); off, axes ghost in the left margin and hit ghosts (the
+      game's test then), live to 256 + M + 16 on the right, the ones in a margin not counted.
+      Probe: two ghost snails at x -43 and -37 killed by ghost fires with the option off.
+- [x] `smooth_scroll` (component, bit 3): camera $3A:$06 at the main loop's wait ($80D7),
+      fraction $0574 when the screen moved with Higgins (x = 96): steady 2.28 px steps running.
+- [x] Edge spawns, reserve: none to do (every enemy comes from the lists; the checkpoint sign
+      at 272 - (scroll & 127) is no enemy; the boss at its room's place).
+- [x] M = 0 and the default options: the game RAM of a 3000-frame run equal to the previous
+      pack's but for 27 frames inside the round-start loops (the hooks' cycles), converging.
+- [x] Portable states survey (USA, Europe, Japan, Kiddy Sun): the same figures as the previous
+      packs (Kiddy Sun's already noisy before).
+- [x] Hack doc: `aiwide/tools/doc_body.md` now (make_doc.py writes body + sources, as mm2wide);
+      regenerated here, to be copied to `zaxnes_zxpksources/docs/hacks/adventure_island`.
+Open: a run in the app (owner); the harness PNG does not show the grey tint (the core does: 14
+grey sprites at most in 1-1 at M = 248).
