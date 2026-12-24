@@ -2426,7 +2426,8 @@ const FINAL_FANTASY_OPTIONS: &[HackOption] = &[
     },
 ];
 
-/// The options of the Adventure Island packs: testing aids, off by default, and the overclock.
+/// The options of the Adventure Island packs: testing aids, off by default, the overclock, the
+/// smooth scrolling and the margins' options.
 const ADVENTURE_ISLAND_OPTIONS: &[HackOption] = &[
     // Testing aids: Select on the title screen goes through every round; no injury from
     // the enemies (falls, the water and hunger still kill).
@@ -2452,9 +2453,55 @@ const ADVENTURE_ISLAND_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
+    // The camera (the screen's left edge $3A:$06, Higgins' fraction $0574 while the screen
+    // follows him) reported at the main loop's wait ($80D7), a component of its own
+    // (WIDE-PARITY).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The objects shown, living and previewed within the margins; off, the original screen's.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 4,
+        default: true,
+    },
+    // The objects of the round's lists shown still (previews) in the right margin until the game
+    // creates them, as the hack always had it; off, the game creates them at the wide view's
+    // edge and they live there.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis figés dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The previews drawn in grey (`$5401 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: true,
+    },
+    // Higgins' axes and fires as far as the game takes them; off, they reach the wide view's
+    // edges and hit the enemies of the left margin.
+    HackOption {
+        key: "higgins_attacks_4_3",
+        label: "Higgins' attacks limited to 4:3",
+        label_fr: "Attaques de Higgins limitées au 4:3",
+        bit: 7,
+        default: true,
+    },
 ];
 
-/// The options of the Kiddy Sun in Fantasia pack: its title screen is its own (no level selector).
+/// The options of the Kiddy Sun in Fantasia pack: its title screen is its own (no level selector);
+/// the rest as the other Adventure Island packs.
 const ADVENTURE_ISLAND_KIDDY_SUN_OPTIONS: &[HackOption] = &[
     // A testing aid: no injury from the enemies (falls, the water and hunger still kill).
     HackOption {
@@ -2470,6 +2517,51 @@ const ADVENTURE_ISLAND_KIDDY_SUN_OPTIONS: &[HackOption] = &[
         label: "No slowdown",
         label_fr: "Sans ralentissements",
         bit: 2,
+        default: true,
+    },
+    // The camera (the screen's left edge $3A:$06, Higgins' fraction $0574 while the screen
+    // follows him) reported at the main loop's wait ($80D7), a component of its own
+    // (WIDE-PARITY).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The objects shown, living and previewed within the margins; off, the original screen's.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 4,
+        default: true,
+    },
+    // The objects of the round's lists shown still (previews) in the right margin until the game
+    // creates them, as the hack always had it; off, the game creates them at the wide view's
+    // edge and they live there.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis figés dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The previews drawn in grey (`$5401 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: true,
+    },
+    // Higgins' axes and fires as far as the game takes them; off, they reach the wide view's
+    // edges and hit the enemies of the left margin.
+    HackOption {
+        key: "higgins_attacks_4_3",
+        label: "Higgins' attacks limited to 4:3",
+        label_fr: "Attaques de Higgins limitées au 4:3",
+        bit: 7,
         default: true,
     },
 ];
