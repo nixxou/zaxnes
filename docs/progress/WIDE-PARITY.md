@@ -331,3 +331,9 @@ bits as the other games: 3 `smooth_scroll`, 4 `margin_enemies`, 5 `margin_freeze
       at 272 - (scroll & 127) is no enemy; the boss at its room's place).
 - [x] M = 0 and the default options: the game RAM of a 3000-frame run equal to the previous
       pack's but for 27 frames inside the round-start loops (the hooks' cycles), converging.
+- [x] Portable states survey (USA, Europe, Japan, Kiddy Sun): the same figures as the previous
+      packs (Kiddy Sun's already noisy before).
+- [x] Hack doc: `aiwide/tools/doc_body.md` now (make_doc.py writes body + sources, as mm2wide);
+      regenerated here, to be copied to `zaxnes_zxpksources/docs/hacks/adventure_island`.
+Open: a run in the app (owner); the harness PNG does not show the grey tint (the core does: 14
+grey sprites at most in 1-1 at M = 248).

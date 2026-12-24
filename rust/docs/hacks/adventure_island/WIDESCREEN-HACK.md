@@ -9,7 +9,9 @@ The background of the margins is not the hack's work: Zaxnes' Adventure Island m
 the round out from its tables in PRG-ROM (see
 [`../../WIDESCREEN-EXTENSION.md`](../../WIDESCREEN-EXTENSION.md), section 4). In the **simple**
 mode the ROM is not patched at all and the decoder alone widens the game; the advanced mode adds
-this patch: the sprites and objects of the margins, the previews of the objects to come, and the
+this patch: the sprites and objects of the margins, the previews of the objects to come (or, with
+the option "Enemies asleep in the margins" off, the objects themselves, made ahead and alive in the
+right margin), Higgins' attacks in the margins, the camera for the smooth scrolling, and the
 options.
 
 ---
@@ -20,7 +22,7 @@ options.
 |---|---|
 | Source ROM | *Adventure Island (USA)*, CNROM (mapper 3), 32 KiB PRG, 32 KiB CHR |
 | Source data (iNES header excluded) | CRC-32 `F8A713BE` (the dump the [disassembly](https://github.com/cyneprepou4uk/NES-Games-Disassembly/tree/main/Adventure%20Island) rebuilds, SHA-1 of the iNES file `22EE75B8...`) |
-| Target data | CRC-32 `7DE620F4` (the hack's version in savestate headers; `tools/build.py` prints it), 80 KiB: the game's 32 KiB of PRG, a 16 KiB PRG bank added, the 32 KiB of CHR |
+| Target data | CRC-32 `68334011` (the hack's version in savestate headers; `tools/build.py` prints it), 80 KiB: the game's 32 KiB of PRG, a 16 KiB PRG bank added, the 32 KiB of CHR |
 | Changes | hooks in the game's PRG (same size as what they replace); the new code in the added bank |
 | Patch | `adventure-island-usa-widescreen.bps` (built by `tools/build.py`, kept in the private sources repository, not published), made against the data without header; the CHR-ROM, moved after the new bank, is copied from the player's ROM (BPS SourceCopy), so the patch carries only the hack's bytes |
 | Zaxnes declaration | `builtin_patches.rs`: `advanced: true` (applied only in the advanced mode), `boot_window: Some((0x82, 0x00))`, `idle_loop: Some((0xB759, 0xB75C))` |
@@ -52,12 +54,15 @@ shows to instruction fetches only from power-on, the extension unlocked; its reg
 and the second sprite page are at `$3000`-`$3FFF` (widescreen MMC5: `$5000`-`$5FFF` stays the
 cartridge's), no window (`$5007` = `$06`). The code reads no data of its own (the game's data
 reads at `$2000`-`$3FFF` reach the PPU). The widescreen is in groups: "core" (Base: the settings,
-the sprites in the margins), "enemies" (the ghosts in the left margin), "previews" (the objects
-ahead), and the two testing aids, "level select" and "invincible", which need the hack's code;
-each but the core needs it. Checks of the game's code the hack relies on go with them: where the
-sprite loop goes on and the single sprites' tiles; the objects' handler a ghost runs and where the
-left test and the slot search go on; the routines a preview's creation runs through and the
-ground's rises; the title screen's wait. The margin decoder reads the Japanese build's tables at
+the sprites in the margins), "enemies" (the ghosts in the left margin, the objects made ahead and
+alive in the right margin, their ground past the game's five parts, the right edge, the axes'
+count), "previews" (the objects ahead, still), and three components of their own, "level select",
+"invincible" and "smooth_scroll" (the camera report), applied while their option is on, with or
+without the widescreen. Checks of the game's code the hack relies on go with them: where the
+sprite loop goes on and the single sprites' tiles; the objects' handler a ghost runs, where the
+left test and the slot search go on, the rest of the collision test, the ground's part, its rises
+and its pits' bounds, the lists' reader; the routines a preview's creation runs through and the
+ground's rises and pits; the title screen's wait; the main loop's wait. The margin decoder reads the Japanese build's tables at
 their places. Over the 97 ROMs of the game in a GoodNES-style set (the USA, European, Japanese
 and Asian dumps, translations and ROM hacks), 75 take a whole pack and 14 all but the level
 selector (the ROM hacks that rework the title screen); the others are the ROM hacks that put the
@@ -90,10 +95,20 @@ edge (`$8EA7`).
 | title screen (`$AE51`) | Start begins; Select only sets the demo's timer again | with the option "Level select": Select goes through the 32 rounds, shown under "PUSH START" in the second sprite page (two digits, area and round) |
 | new game (`$8078`) | area 0, round 0 | the round selected, with the option on (not in the demo); the second page hidden |
 | an enemy's touch (`$C04D`) | kills (or takes the skateboard, or the fairy protects) | with the option "Invincible": no effect, as if the player were dead already; falls, the water and hunger still kill |
+| the right edge (`$8EB4`) | removes an object at x >= 400 | the same; with the objects alive in the margins, at x >= 256 + M + 48 (400 at least), and an axe with Higgins' attacks in the margins at 256 + M + 16 (400 at least) |
+| the axes counted (`$87EB`, the throw) | Higgins throws while fewer than two axes (kind `$42`) are on | an axe in a margin (a ghost, or at x >= 400) does not count |
+| the creation's reach (`$8C71`) and the new object's x (`$8CD6`) | an entry is made once the screen's left edge + 64 reaches it, at x = 256 + its distance (320 at most) | from the main loop, with the objects alive in the margins and two slots free (or ghosts), the reach is M + 32 (64 at least), x = 256 + reach - distance; kinds `$38` and up keep the game's 64 |
+| the ground (`sub_C1EA`, `$C1EA`) | knows 5 parts of 128 pixels; past them it reads other variables | with the objects alive in the margins, parts 5-7 are worked out from the round's sections (y, pit, `$3E`), as for the previews |
+| the main loop's wait (`$80D7`) | | with the option "Smooth scrolling": the camera reported (below) |
 
-M is the margin of the frame (`WV_M`, at most 248). With M = 0 every routine does what the code it
-replaces does: the game runs the same (checked: the same inputs on the original ROM and on the hack
-without margins leave the same RAM, but for the stack's unused bytes).
+M is the margin of the frame (`WV_M`, at most 248); the objects use `WV_MO`, M with the option
+"Enemies in the margins" on, 0 with it off (no ghost, no preview, no object made ahead, every
+sprite where the original screen shows it). With M = 0 every routine does what the code it
+replaces does: the game runs the same (checked: the same inputs on the original ROM and on the
+hack without margins leave the same RAM, but for the stack's unused bytes; the hooks' cycles can
+put a round's start, which runs for several frames, a frame later without "No slowdown": with the
+default options a 3000-frame run's RAM is the previous pack's on every frame but 27 inside the
+round-start loops, and the same after them).
 
 **Why ghosts.** The game's own objects keep their exact behaviour: the hack changes nothing of what
 they do on the screen. An object the game would have removed at the left edge only shows, still
@@ -107,9 +122,43 @@ a few frames behind after a few thousand frames (the frames it takes longer, wit
 
 **The right margin.** Objects are created 64 pixels past the screen (x = 320) and live up to
 x = 400: within a margin of 64 pixels they show, moving, before they reach the screen, as the game
-runs them. Past it, the **previews** show each object still where the game will create it, from
-the edge of the view on; the game's own object takes its place, at the same place, the frame the
-game creates it.
+runs them. Past it, with the option "Enemies asleep in the margins" on (the default), the
+**previews** show each object still where the game will create it, from the edge of the view on,
+grey with "Asleep enemies in grey" (the second page's flags, `$5401 + 4n` bit 0); the game's own
+object takes its place, at the same place, the frame the game creates it.
+
+**Alive in the margins** (the option "Enemies asleep in the margins" off). From the main loop the
+game's own creation reaches M + 32 past the screen's right edge instead of 64, while two slots are
+free (or ghosts): each entry of the lists is made there by the game, with its kind's setup, and
+lives in the margin, as the game runs it. With fewer free slots the entry waits for the game's
+reach (and its preview shows it meanwhile). The kinds `$38` and up (the platforms and the kinds with
+extra bytes) are made at the game's reach: a cloud platform asks the game to draw its tiles as it
+is made, at the column the game draws next, which is the place only for an object made at 320
+(the hack reads the next entry's kind with the game's routine, the list's state put back). The
+objects then go on to 256 + M + 48 (the game removes them at 400). The game knows the ground for 5
+parts of 128 pixels ((left edge | 128) + x) / 128; past them its lookup (`sub_C1EA`) reads other
+variables: for parts 5-7 the hack works the ground out from the round's sections as the previews
+do (the shape's y, slopes and steps, the pits of shape 1 and of shapes 7-15 between the game's
+bounds `$C24D`/`$C256`, and `$3E`). Checked: an object made ahead gets the y the game gives the same
+entry at 320 (rounds 1-1 to 2-4, 151 of 155 entries; the four others kinds that move from their
+setup on). The game's triggers (a bat dropping, a spider, a cobra) test that the object is on the
+screen (x high byte 0) before they look at Higgins: made ahead, they wait there. What moves by
+itself (a rolling rock, a bird) is under way earlier and meets Higgins elsewhere than in the
+original.
+
+**Higgins' attacks.** His axes and fires (kind `$42`) fall as they fly and seldom pass 320. With
+"Higgins' attacks limited to 4:3" on (the default) they go as far as the game takes them: to x =
+400 on the right, where the game lets them hit what it has created off the screen, and to the left
+edge, where an axe goes (it is no ghost: a ghost axe would be counted among the game's two and keep
+Higgins from throwing). Off, an axe in the left margin goes on as a ghost and hits the ghosts there
+(the game's own collision test then, the hit's sound kept), on the right it lives to 256 + M + 16
+(400 at least); an axe in a margin is not counted. Checked: thrown left in 1-1 at M = 248, fires
+reach x = -136 (-8 with the option on) and kill two ghost snails at x = -43 and -37.
+
+**Smooth scrolling.** With its option, the main loop's wait reports the camera to Zaxnes (the
+extension's `$57F0`-`$57F3`): the screen's left edge `$3A:$06`, and, when it moved this frame with
+Higgins (he stays at x = 96 as the screen follows him), his x fraction `$0574`. Running in 1-1 the
+camera moves by 2.28 pixels every frame, picture for picture.
 
 **Previews.** The game reads its three object lists (`$7C`/`$7D` + list, bits `$0546`/`$0547`, the
 next entry's position `$0540`/`$0541`, the lists 0, 2 and 4) one entry at a time as the screen
@@ -146,9 +195,13 @@ set up: no ghost, the second page hidden), `WV_GHOST_RUN $5206` (a ghost's behav
 (their sprites being captured), `$5209`-`$520F` and `$5220`-`$523F` the frame's work, `$5240`-`$5277`
 their cache (8 entries: in use, seen, the list and position, y, sprites), `$5278`-`$5287` more work,
 `$52C0`-`$52D3` the borrowed slot, `$52E0`-`$52EC` the drawing's variables, `$5500`-`$55B7` the
-lists read ahead, `$5600`-`$56FF` the kept sprites (32 bytes an entry). The second sprite page holds
-the title's two digits (`$5300`-`$5307`) or the previews. The code is at `$5800`-`$7FFF` (the
-window).
+lists read ahead, `$5600`-`$56FF` the kept sprites (32 bytes an entry). `WV_MO $5288` the objects' margin,
+`WV_LIVE $5289` (`$80`: objects alive in the margins), `WV_REACH $528A` (2 bytes) the creation's
+reach, `WV_AHEAD $528C` (the main loop's creation runs), `WV_ATK $528D` (the axes reach the
+margins), `WV_GHOST_HIT $528E`, `WV_TINT $528F` (the previews' flags), `WV_CAM_PREV $5290` (the
+camera's last report), `WV_GR_PIT $5291`, `WV_SAVE_Y $5292`; `$57F0`-`$57F3` the camera report.
+The second sprite page holds the title's two digits (`$5300`-`$5307`) or the previews. The code is
+at `$5800`-`$7FFF` (the window). In a pack, the same at `$3000`-`$3FFF` (`$3200` for `$5200`).
 
 ## 4. Hooks
 
@@ -171,6 +224,12 @@ Each is checked against the bytes it replaces; NOP (`$EA`) fill to the original 
 | `$AE51` | `CMP #$10 / BNE $AE8F` (title screen) | `JSR wide_title_button` |
 | `$8078` | `LDA #0 / STA $37 / STA $38` (new game) | `JSR wide_start_level` |
 | `$C04D` | `LDA $72 / ORA $70` (an enemy's touch) | `JSR wide_injury` |
+| `$8EB4` | the 14 bytes of "x >= 400" (`LDA $0594,X / ... / BCC $8EC5`) | `JSR wide_right_gone / BCC $8EC5` |
+| `$87EB` | `LDA $0564,X / CMP #$42` (the axes counted) | `JSR wide_weapon_count` |
+| `$8C71` | the 13 bytes of `$02-$03` = left edge + 64 | `JSR wide_reach` |
+| `$8CD6` | the 19 bytes of "distance under 64: x = 320 - distance" | `JSR wide_spawn_x / BCS $8CF5` |
+| `$C1EA` | `JSR sub_C1D9` (`sub_C1EA`, the ground's part) | `JSR wide_ground_part` |
+| `$80D7` | `JSR sub_B755` (the main loop's wait) | `JSR wide_smooth` |
 
 A routine that gives up what the game was doing (an object or a sprite left out, no collision, the
 title's Select) drops its return address and goes where the game's branch went (`$C3A3`, `$C4C8`,
@@ -185,7 +244,18 @@ Zaxnes writes their bits at `$500A` every frame (the game's hacks screen, "Advan
 | 0 | `level_select` | Level select (Select on the title screen) / Sélecteur de niveau (Select sur l'écran titre) | off | a testing aid: Select goes through the 32 rounds (shown "area round" under "PUSH START"), Start begins there |
 | 1 | `invincible` | Invincible | off | a testing aid: an enemy's touch does nothing; falls, the water and hunger still kill |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | `$5006 = 255`: no lag frame; with Zaxnes' yield (`idle_loop`), a frame that does not need it costs nothing more |
+| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off (Zaxnes' `emu.smooth_scroll_hack`) | a component of its own, with or without the widescreen: the camera reported at the main loop's wait |
+| 4 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | off, the objects show where the original screen shows them: no ghost, no preview, nothing made ahead |
+| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | on | the previews (still) in the right margin; off, the objects made at the wide view's edge, alive there |
+| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the previews grey |
+| 7 | `higgins_attacks_4_3` | Higgins' attacks limited to 4:3 / Attaques de Higgins limitées au 4:3 | on | the axes as far as the game takes them; off, to the wide view's edges, hitting the ghosts of the left margin |
 
+The defaults are the common ones of every pack (the options window's). Not offered, with the
+reason: `margin_edge_spawns` (the game makes nothing at the screen's edge: every enemy comes from
+the round's lists, the checkpoint sign `$8BDD` is no enemy and the boss `$99DE` appears in its
+room), `margin_reserve` and `margin_freeze_slotless` (an object made ahead takes a free slot or a
+ghost's, and the entry waits for the game's own reach when fewer than two are free: no entry is
+lost).
 With the movies of Zaxnes (Tools menu, `.zmv`), the level selector and invincibility make a round
 quick to reach and to go through when looking for what shows wrong in the margins.
 
@@ -207,7 +277,14 @@ TargetCopy for runs of one value). `WIDE_SKIP=<hex addresses>` leaves hooks out,
 ## 7. Limits
 
 * A preview is still: the object as created, its first picture; it moves from the frame the game
-  creates it.
+  creates it (or, with the objects alive in the margins, from the frame it is made ahead).
+* Alive in the margins, an object that moves by itself (a rolling rock, a bird, a fish) is under
+  way earlier than in the original and meets Higgins elsewhere; the platforms and the kinds with
+  extra bytes are made where the game makes them (previews before). Past part 7 (more than 640
+  pixels from the screen's left part) the game's own lookup is used, as the original's objects
+  past 385 already did.
+* Higgins' axes fall as they fly: thrown on the ground they land before x = 320; the option on the
+  attacks shows mostly to the left.
 * No preview without a free slot to create it in (all 15 taken: the object shows from x = 320),
   nor for the checkpoint signs (`$8BDD`, not in the lists).
 * The previews cost a little CPU time each frame, more the frame one is created or an entry read.
@@ -250,7 +327,15 @@ TargetCopy for runs of one value). `WIDE_SKIP=<hex addresses>` leaves hooks out,
 ;    ghost until it leaves the view: it goes on moving, but touches nothing, creates no object and
 ;    makes no sound, so the game is the original's; a new object takes a ghost's slot when no slot
 ;    is free;
-;  * options: the level selector (Select on the title screen), invincibility, no slowdown.
+;  * objects created ahead and alive in the right margin with the option margin_freeze off (the
+;    game's creation reaches the wide view's edge, the ground past the game's five parts worked
+;    out from the round's sections); on (the default), the previews show them still, in grey with
+;    margin_freeze_tint;
+;  * Higgins' axes and fires reach the wide view's edges and hit the ghosts with the option
+;    higgins_attacks_4_3 off; on (the default) they go as far as the game takes them;
+;  * margin_enemies off: the objects show where the original screen shows them;
+;  * options: the level selector (Select on the title screen), invincibility, no slowdown, the
+;    camera reported for the smooth scrolling.
 ;
 ; With a margin of 0 every routine does what the code it replaces does.
 
@@ -272,7 +357,9 @@ WIDE_LAYOUT     = EXT + $007    ; bit 1 sprites free of the extents, 2 second pa
 WIDE_OPTIONS    = EXT + $00A    ; R: the options the player turned on
 WIDE_SPRHI      = EXT + $100    ; + 4 n: high byte of the x of sprite n, for the next OAM DMA
 EXTRA_OAM       = EXT + $300    ; the second sprite page (the title's level, the previews)
-EXTRA_HI        = EXT + $400    ; + 4 n: high byte of the x of its sprite n
+EXTRA_HI        = EXT + $400    ; + 4 n: high byte of the x of its sprite n (+ 1: bit 0 grey)
+REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling (+1 x, +2 x high,
+                                ; +3 its fraction; the status last)
 
 MAX_MARGIN      = 248           ; the most the extension shows sprites in
 
@@ -335,6 +422,16 @@ WV_GR_B3        = EXT + $285
 WV_GR_Y         = EXT + $286    ; the ground's y at the object's x, and its GROUND_Y
 WV_GR_3E        = EXT + $287
 PV_SPR          = EXT + $600    ; + 32 x entry + 4 x sprite: y - PV_Y, tile, attributes, x - its x
+WV_MO           = EXT + $288    ; the margin objects show and live in: WV_M, 0 with margin_enemies off
+WV_LIVE         = EXT + $289    ; $80: objects created ahead, alive in the margins (margin_freeze off)
+WV_REACH        = EXT + $28A    ; 2 bytes: how far past the right edge the game creates an object
+WV_AHEAD        = EXT + $28C    ; non-zero while the main loop's creation runs
+WV_ATK          = EXT + $28D    ; non-zero: the axes reach the margins (higgins_attacks_4_3 off)
+WV_GHOST_HIT    = EXT + $28E    ; a weapon hit a ghost during its behaviour: its sound is kept
+WV_TINT         = EXT + $28F    ; the previews' sprite flags (1: grey)
+WV_CAM_PREV     = EXT + $290    ; the smooth scrolling: the camera x of the last report
+WV_GR_PIT       = EXT + $291    ; the far ground's pit flag (sub_C1EA's C)
+WV_SAVE_Y       = EXT + $292
 
 ; The lists read ahead: per list (L = 0-2), its state the last time it was read and the state the
 ; reading went on from (the shadow), and up to LC_MAX entries read (index 4 L + j).
@@ -411,6 +508,9 @@ OBJ_STATE       = $0554         ; + slot: 0 free
 OBJ_X_LO        = $0584
 OBJ_X_HI        = $0594
 OBJ_WIDTH       = $0614         ; + slot, collisions
+OBJ_ID          = $0564         ; + slot: the object's kind
+PLR_X_FRAC      = $0574         ; the player's x fraction
+WEAPON_ID       = $42           ; Higgins' axes and fires
 
 ; Routines and places of the game.
 .ifdef JAPAN
@@ -424,6 +524,11 @@ GROUND_RISE     = $BEDD         ; + 3 bits of a section's 2nd byte: the ground's
 SPRITE_SKIP     = $C462         ; the sprite loop's next sprite, this one left out
 ONE_SPRITE_END  = $C33D
 TITLE_WAIT      = $AE76         ; the title screen's wait, its demo timer set again
+GROUND_PART     = $C173         ; the ground's part (0-4) of the screen x $00-$01, x within it in $00
+FRAME_WAIT      = $B6E9         ; the main loop's wait for the NMI
+COLLIDE_REST    = $BF93         ; sub_BFF2 past its first instructions (A the widths' sum)
+HOLE_START      = $C1E7         ; per part shape 7-15: where its pit starts and ends in the part
+HOLE_END        = $C1F0
 .else
 OBJECT_HANDLER  = $929E
 SPAWN_OBJECTS   = $8C45
@@ -435,12 +540,22 @@ GROUND_RISE     = $BF43
 SPRITE_SKIP     = $C4C8
 ONE_SPRITE_END  = $C3A3
 TITLE_WAIT      = $AE8F
+GROUND_PART     = $C1D9
+FRAME_WAIT      = $B755
+COLLIDE_REST    = $BFF9
+HOLE_START      = $C24D
+HOLE_END        = $C256
 .endif
 
 ; The options (WIDE_OPTIONS).
 OPT_LEVEL_SELECT = $01
 OPT_INVINCIBLE  = $02
 OPT_NO_SLOWDOWN = $04
+OPT_SMOOTH      = $08
+OPT_ENEMIES     = $10
+OPT_FREEZE      = $20
+OPT_TINT        = $40
+OPT_ATTACKS_4_3 = $80
 NO_SLOWDOWN_LINES = 255
 
 ; The layout: sprites free of the extents, the second sprite page; in the BPS build the window on
@@ -474,6 +589,7 @@ wide_nmi:
 @margin:
     STA     WV_M
     STA     WIDE_REQ
+    JSR     wide_frame_options
     LDA     #$00                        ; no nametable columns: the decoder draws the background
     STA     WIDE_LEFT
     STA     WIDE_RIGHT
@@ -487,6 +603,42 @@ wide_nmi:
     STA     WIDE_OVERCLOCK
     LDA     #$00
     STA     $2003
+    RTS
+
+; The frame's settings from the options: the objects' margin (0 with margin_enemies off), objects
+; alive in the margins (margin_freeze off), the axes in the margins (higgins_attacks_4_3 off), the
+; previews' tint.
+wide_frame_options:
+    LDX     #$00
+    LDA     WIDE_OPTIONS
+    AND     #OPT_ENEMIES
+    BEQ     @margin
+    LDX     WV_M
+@margin:
+    STX     WV_MO
+    LDY     #$00
+    LDX     #$00
+    LDA     WV_MO
+    BEQ     @live
+    LDA     WIDE_OPTIONS
+    AND     #OPT_FREEZE
+    BNE     @attacks
+    LDY     #$80
+@attacks:
+    LDA     WIDE_OPTIONS
+    AND     #OPT_ATTACKS_4_3
+    BNE     @live
+    INX
+@live:
+    STY     WV_LIVE
+    STX     WV_ATK
+    LDX     #$00
+    LDA     WIDE_OPTIONS
+    AND     #OPT_TINT
+    BEQ     @tint
+    INX
+@tint:
+    STX     WV_TINT
     RTS
 
 ; The extension's RAM at power-on: no ghost, the second page hidden.
@@ -549,17 +701,17 @@ wide_x_shown:
     BEQ     @right
     CMP     #$FF
     BNE     @hidden
-    LDA     WV_M
+    LDA     WV_MO
     BEQ     @hidden
     TYA
     CLC
     ADC     #$08
     BCS     @shown
-    ADC     WV_M
+    ADC     WV_MO
     BCS     @shown
     BCC     @hidden
 @right:
-    CPY     WV_M
+    CPY     WV_MO
     BCC     @shown
 @hidden:
     CLC
@@ -585,12 +737,12 @@ wide_object_shown:
     CLC
     ADC     #GHOST_REACH
     BCS     @shown
-    ADC     WV_M
+    ADC     WV_MO
     BCS     @shown
     BCC     @hidden
 @right:
     LDA     SPRITE_X_LO
-    CMP     WV_M
+    CMP     WV_MO
     BCC     @shown
 @hidden:
     PLA                                 ; out of sub_C301
@@ -751,8 +903,14 @@ wide_left_gone:
     CLC
     RTS
 @left:
-    LDA     WV_M                        ; past the left edge: x + 32 + M >= 0 keeps it, a ghost
+    LDA     WV_MO                       ; past the left edge: x + 32 + M >= 0 keeps it, a ghost
     BEQ     @gone
+    LDA     OBJ_ID,x                    ; an axe only with higgins_attacks_4_3 off (one going on
+    CMP     #WEAPON_ID                  ; in the margin would keep Higgins from throwing)
+    BNE     @kept
+    LDA     WV_ATK
+    BEQ     @gone
+@kept:
     LDA     OBJ_X_HI,x
     BEQ     @ghost
     CMP     #$FF
@@ -761,7 +919,7 @@ wide_left_gone:
     CLC
     ADC     #GHOST_REACH
     BCS     @ghost
-    ADC     WV_M
+    ADC     WV_MO
     BCC     @gone
 @ghost:
     LDA     #$01
@@ -782,27 +940,123 @@ wide_handler:
     STA     WV_GHOST_RUN
     LDA     SOUND
     STA     WV_SOUND
+    LDA     #$00
+    STA     WV_GHOST_HIT
     JSR     OBJECT_HANDLER
+    LDA     WV_GHOST_HIT                ; a ghost an axe hit keeps the sound of its hit
+    BNE     @heard
     LDA     WV_SOUND
     STA     SOUND
+@heard:
     LDA     #$00
     STA     WV_GHOST_RUN
     RTS
 
 ; Two objects' collision (sub_BFF2, in place of LDA $0614,X / CLC / ADC $0614,Y): none with a
-; ghost.
+; ghost, but for an axe's with higgins_attacks_4_3 off (the game's test then, its hit noted).
 wide_collision:
     LDA     WV_GHOST,x
     ORA     WV_GHOST,y
-    BNE     @none
+    BNE     @ghost
+@game:
     LDA     OBJ_WIDTH,x
     CLC
     ADC     OBJ_WIDTH,y
     RTS
-@none:
-    PLA                                 ; out of sub_BFF2: no collision
+@ghost:
+    PLA                                 ; out of sub_BFF2, to its caller
     PLA
+    LDA     WV_ATK
+    BEQ     @none
+    LDA     OBJ_ID,x
+    CMP     #WEAPON_ID
+    BEQ     @axe
+    LDA     OBJ_ID,y
+    CMP     #WEAPON_ID
+    BNE     @none
+@axe:
+    LDA     OBJ_WIDTH,x                 ; the rest of sub_BFF2
     CLC
+    ADC     OBJ_WIDTH,y
+    JSR     COLLIDE_REST
+    BCC     @none
+    LDA     #$01
+    STA     WV_GHOST_HIT
+    SEC
+    RTS
+@none:
+    CLC
+    RTS
+
+; The right edge ($8EB4, in place of the game's x >= 400 test, after the left one; C set when the
+; object goes): the game's test, as far as the wide view with the objects alive in the margins,
+; and for an axe with higgins_attacks_4_3 off.
+RIGHT_LIVE      = 48            ; how far past the view objects alive in the margins go on
+RIGHT_AXE       = 16            ; and the axes
+wide_right_gone:
+    LDA     OBJ_X_HI,x
+    BMI     @kept
+    BEQ     @kept
+    LDA     #RIGHT_LIVE
+    BIT     WV_LIVE
+    BMI     @wide
+    LDA     OBJ_ID,x
+    CMP     #WEAPON_ID
+    BNE     @game
+    LDA     WV_ATK
+    BEQ     @game
+    LDA     #RIGHT_AXE
+@wide:
+    CLC                                 ; the limit: 256 + M + A, 400 at least
+    ADC     WV_MO
+    STA     WV_T0
+    LDA     #$01
+    ADC     #$00
+    STA     WV_T1
+    LDA     WV_T0
+    CMP     #<400
+    LDA     WV_T1
+    SBC     #>400
+    BCS     @limit
+    LDA     #<400
+    STA     WV_T0
+    LDA     #>400
+    STA     WV_T1
+@limit:
+    LDA     OBJ_X_LO,x                  ; C set when x >= the limit
+    CMP     WV_T0
+    LDA     OBJ_X_HI,x
+    SBC     WV_T1
+    RTS
+@game:
+    LDA     OBJ_X_LO,x                  ; x high byte 1 and up: x low >= $90 goes
+    CMP     #$90
+    RTS
+@kept:
+    CLC
+    RTS
+
+; How many axes there are ($87EB, in place of LDA $0564,X / CMP #$42; Z set for one that counts):
+; Higgins throws while fewer than two are on; one in a margin does not count.
+wide_weapon_count:
+    LDA     OBJ_ID,x
+    CMP     #WEAPON_ID
+    BNE     @done
+    LDA     WV_GHOST,x
+    BNE     @not
+    LDA     OBJ_X_HI,x
+    BMI     @counts
+    BEQ     @counts
+    CMP     #$01
+    BNE     @not
+    LDA     OBJ_X_LO,x
+    CMP     #$90
+    BCS     @not
+@counts:
+    LDA     #WEAPON_ID
+@not:
+    CMP     #WEAPON_ID
+@done:
     RTS
 
 ; A new object's slot (sub_8DB4, $8DB6, in place of its search): a free one, or else a ghost's;
@@ -854,6 +1108,160 @@ wide_clear_ghosts:
     JMP     wide_hide_page              ; no preview either
 
 ; ---------------------------------------------------------------------------- ;
+; Objects alive in the margins (margin_freeze off). The game creates an entry of the round's lists
+; once the screen's left edge + 64 reaches its position, at x = 256 + its distance (320 at most).
+; From the main loop, with two slots free, the reach is the wide view's edge (M + 32) instead: the
+; object is made there by the game and lives in the margin. Its ground, past the five parts of
+; 128 pixels the game knows, is worked out from the round's sections (wide_ground_far).
+
+; The reach ($8C71, in place of $02-$03 = the screen's left edge + 64; X the list).
+wide_reach:
+    LDA     #$40
+    STA     WV_REACH
+    LDA     #$00
+    STA     WV_REACH+1
+    LDA     WV_AHEAD
+    BEQ     @set
+    BIT     WV_LIVE
+    BPL     @set
+    LDA     DEATH                       ; not while the player dies
+    BNE     @set
+    LDY     #$0F                        ; two slots free (or ghosts)
+    LDA     #$00
+    STA     WV_T0
+@slot:
+    LDA     OBJ_STATE,y
+    BEQ     @free
+    LDA     WV_GHOST,y
+    BEQ     @busy
+@free:
+    INC     WV_T0
+@busy:
+    DEY
+    BNE     @slot
+    LDA     WV_T0
+    CMP     #$02
+    BCC     @set
+    JSR     wide_peek_kind              ; the platforms and the kinds with extra bytes ($38 up)
+    CMP     #FIRST_SPECIAL              ; are made where the game makes them: a cloud platform
+    BCS     @set                        ; asks for its tiles as it is made
+    LDA     WV_MO                       ; M + 32, 64 at least
+    CLC
+    ADC     #PV_REACH
+    STA     WV_T0
+    LDA     #$00
+    ADC     #$00
+    STA     WV_T1
+    BNE     @far
+    LDA     WV_T0
+    CMP     #$40
+    BCC     @set
+@far:
+    LDA     WV_T0
+    STA     WV_REACH
+    LDA     WV_T1
+    STA     WV_REACH+1
+@set:
+    LDA     SCROLL_LO
+    CLC
+    ADC     WV_REACH
+    STA     $02
+    LDA     SCROLL_HI
+    ADC     WV_REACH+1
+    STA     $03
+    RTS
+
+; The kind of list X's next entry (6 bits), read with the game's routine, the list's state and
+; $00-$01 put back.
+FIRST_SPECIAL   = $38
+wide_peek_kind:
+    LDA     $00
+    PHA
+    LDA     $01
+    PHA
+    LDA     LIST_PTR,x
+    PHA
+    LDA     LIST_PTR+1,x
+    PHA
+    LDA     LIST_BITS_LEFT,x
+    PHA
+    LDA     LIST_BITS,x
+    PHA
+    LDY     #$06
+    JSR     READ_LIST
+    PLA
+    STA     LIST_BITS,x
+    PLA
+    STA     LIST_BITS_LEFT,x
+    PLA
+    STA     LIST_PTR+1,x
+    PLA
+    STA     LIST_PTR,x
+    LDY     $00
+    PLA
+    STA     $01
+    PLA
+    STA     $00
+    TYA
+    RTS
+
+; The new object's x ($8CD6, in place of "the distance's high byte not 0 or its low byte past 64:
+; not now; else x = 320 - the distance"; A the high byte, $00 the low byte): x = 256 + reach -
+; distance, $84-$85 and $00-$01. C set when it is not created now.
+wide_spawn_x:
+    STA     WV_T1
+    LDA     WV_REACH
+    SEC
+    SBC     $00
+    STA     WV_T0
+    LDA     WV_REACH+1
+    SBC     WV_T1
+    BCC     @not
+    ADC     #$00                        ; C set: + 1
+    STA     NEW_X_HI
+    STA     $01
+    LDA     WV_T0
+    STA     NEW_X_LO
+    STA     $00
+    CLC
+    RTS
+@not:
+    SEC
+    RTS
+
+; The ground (sub_C1EA, $C1EA, in place of JSR sub_C1D9: A the part of 128 pixels of the screen x
+; $00-$01, $00 twice the x within it): the game knows parts 0-4; with the objects alive in the
+; margins, parts 5-7 are worked out (A the ground's y, C a pit, GROUND_Y, out of sub_C1EA).
+wide_ground_part:
+    JSR     GROUND_PART
+    CMP     #$05
+    BCC     @game
+    BIT     WV_LIVE
+    BPL     @game
+    CMP     #$08
+    BCS     @game
+    PHA
+    STY     WV_SAVE_Y
+    LDA     $00
+    LSR
+    STA     WV_GR_POS
+    PLA
+    PHA
+    JSR     wide_ground_far
+    LDY     WV_SAVE_Y
+    PLA
+    BCC     @game
+    PLA                                 ; out of sub_C1EA
+    PLA
+    LDA     WV_GR_3E
+    STA     GROUND_Y
+    LDA     WV_GR_PIT
+    LSR
+    LDA     WV_GR_Y
+@game:
+    RTS
+
+; ---------------------------------------------------------------------------- ;
 ; Previews. The game creates an object when the screen comes 64 pixels near its entry in the
 ; round's three object lists ($8C5A): at x = 320, on to 400 past a margin of 64. Before that, its
 ; preview shows it still where it will be created. The lists are read ahead as the game reads them
@@ -870,15 +1278,22 @@ DRAWING_VARS    = 13            ; sub_C301's variables, $58-$64
 ; entries due this frame still in the lists, shown once more; the game draws their objects from
 ; the next frame on), then the game's creation. Off, it costs a few tests.
 wide_spawn:
-    LDA     WV_M                        ; the objects show from 320 on: nothing to preview within it
+    JSR     @previews
+    LDA     #$01                        ; the game's creation, which reaches the wide view's edge
+    STA     WV_AHEAD                    ; with the objects alive in the margins
+    JSR     SPAWN_OBJECTS
+    LDA     #$00
+    STA     WV_AHEAD
+    RTS
+@previews:
+    LDA     WV_MO                       ; the objects show from 320 on: nothing to preview within it
     CMP     #64 + 8
     BCC     @off
     LDA     SCROLL_HI                   ; the game creates nothing there either
     BMI     @off
     LDA     DEATH                       ; nor while the player dies and the round starts again
     BNE     @off                        ; (the screen run fast from the checkpoint)
-    JSR     wide_previews
-    JMP     SPAWN_OBJECTS
+    JMP     wide_previews
 @off:
     LDA     WV_PV_LAST                  ; the previews shown hidden
     BEQ     @spawn
@@ -890,9 +1305,9 @@ wide_spawn:
     STA     PV_SEEN,x
     DEX
     BPL     @unseen
-    JSR     wide_pv_end
+    JMP     wide_pv_end
 @spawn:
-    JMP     SPAWN_OBJECTS
+    RTS
 
 wide_previews:
     LDA     #$00
@@ -904,7 +1319,7 @@ wide_previews:
     STA     PV_SEEN,x
     DEX
     BPL     @unseen
-    LDA     WV_M                        ; M + 32
+    LDA     WV_MO                       ; M + 32
     CLC
     ADC     #PV_REACH
     STA     WV_PV_LIMIT
@@ -1408,6 +1823,8 @@ wide_pv_entry:
     STA     EXTRA_OAM+3,y
     LDA     WV_PV_SX+1
     STA     EXTRA_HI,y
+    LDA     WV_TINT                     ; asleep: grey with margin_freeze_tint
+    STA     EXTRA_HI+1,y
     TYA
     CLC
     ADC     #$04
@@ -1469,11 +1886,19 @@ wide_pv_ground:
     SEC
     RTS
 @far:
+    LSR     WV_GR_POS                   ; x within the part
+    JSR     wide_ground_far
+    RTS
+
+; The ground in part A (5-7) at x WV_GR_POS (0-127) within it, as sub_C1EA would give it had the
+; game loaded that part: the round's sections on from part 4 (part n: section SECTION - 3 + n), the
+; ground's y in WV_GR_Y, GROUND_Y's in WV_GR_3E, WV_GR_PIT 1 in a pit. C clear when it is past the
+; round's end or too far.
+wide_ground_far:
     CMP     #$08
     BCS     @cannot
     STA     WV_GR_K
-    LSR     WV_GR_POS                   ; x within the part
-    LDA     GROUND_PART_Y+4             ; part 4, and on (part n: section SECTION - 3 + n)
+    LDA     GROUND_PART_Y+4
     STA     WV_GR_H
     LDA     SECTION
     CLC
@@ -1515,20 +1940,23 @@ wide_pv_ground:
     LDA     WV_GR_B3                    ; as sub_C1EA
     AND     #$F0
     STA     WV_GR_3E
+    LDA     #$00
+    STA     WV_GR_PIT
     LDA     WV_GR_POS
     LSR
     LSR
     STA     WV_T0                       ; x / 4 for the slopes
     LDA     WV_GR_B3
     AND     #$0F
+    BEQ     @flat
+    CMP     #$01
+    BEQ     @pit
     CMP     #$02
     BEQ     @down
     CMP     #$03
     BEQ     @up
-    CMP     #$04
-    BCC     @flat
     CMP     #$07
-    BCS     @flat
+    BCS     @hole
     TAY                                 ; 4-6: a step at 64
     LDA     WV_GR_POS
     CMP     #$40
@@ -1543,6 +1971,16 @@ wide_pv_ground:
     STA     WV_GR_Y
     SEC
     RTS
+@hole:
+    TAY                                 ; 7-15: a pit between the game's two bounds
+    LDA     WV_GR_POS
+    CMP     HOLE_START-7,y
+    BCC     @flat
+    CMP     HOLE_END-7,y
+    BCS     @flat
+@pit:
+    INC     WV_GR_PIT
+    BNE     @flat
 @down:
     LDA     WV_GR_H
     SEC
@@ -1778,6 +2216,11 @@ wide_show_level:
     STA     EXTRA_OAM+3
     LDA     #$84
     STA     EXTRA_OAM+7
+    LDA     #$00                        ; on the screen, not grey
+    STA     EXTRA_HI
+    STA     EXTRA_HI+1
+    STA     EXTRA_HI+4
+    STA     EXTRA_HI+5
     RTS
 
 ; A new game ($8078, in place of LDA #0 / STA area / STA round): the round selected, with the
@@ -1817,6 +2260,39 @@ wide_injury:
     ORA     FLAG_70
 @done:
     RTS
+
+; ---------------------------------------------------------------------------- ;
+; Smooth scrolling (the component smooth_scroll, option bit 3; applied with or without the
+; widescreen): the main loop's wait ($80D7, in place of JSR $B755, the frame's work done) reports
+; the camera (the screen's left edge $3A:$06) to Zaxnes during a round; when the screen moved with
+; Higgins (he stays at x = 96 then), its fraction is his ($0574).
+wide_smooth:
+    LDA     WIDE_OPTIONS
+    AND     #OPT_SMOOTH
+    BEQ     @done
+    LDA     SCROLL_HI
+    BMI     @done
+    STA     REPORT + 2
+    LDA     SCROLL_LO
+    STA     REPORT + 1
+    CMP     WV_CAM_PREV
+    BEQ     @still
+    STA     WV_CAM_PREV
+    LDA     OBJ_X_HI
+    BNE     @still
+    LDA     OBJ_X_LO
+    CMP     #$60
+    BNE     @still
+    LDA     PLR_X_FRAC
+    JMP     @fraction
+@still:
+    LDA     #$00
+@fraction:
+    STA     REPORT + 3
+    LDA     #$03
+    STA     REPORT
+@done:
+    JMP     FRAME_WAIT
 
 wide_end:
 .ifdef PACK
@@ -1878,6 +2354,7 @@ PACK_SIZE = 0x1000
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+BCC = 0x90
 BCS = 0xB0
 NOP = 0xEA
 RTS = 0x60
@@ -1923,12 +2400,25 @@ def hooks(sym):
         jsr(sym['wide_find_slot']) + branch(BCS, 0x8DB9, 0x8DBF) + bytes([RTS]))
     put(0x9534, '9d 54 05 60', jmp(sym['wide_object_state']))
     put(0x8C41, '8e 36 05', jsr(sym['wide_clear_ghosts']))
+    # The right edge (x >= 400) as far as the wide view for the objects alive in the margins and
+    # the axes reaching them; the axes counted without those in the margins.
+    put(0x8EB4, 'bd 94 05 30 0c f0 0a bd 84 05 c9 90 90 03',
+        jsr(sym['wide_right_gone']) + branch(BCC, 0x8EB7, 0x8EC5))
+    put(0x87EB, 'bd 64 05 c9 42', jsr(sym['wide_weapon_count']))
+    # Objects alive in the margins (margin_freeze off): the game's creation reaching the wide
+    # view's edge, the ground past the game's five parts.
+    put(0x8C71, 'a5 06 18 69 40 85 02 a5 3a 69 00 85 03', jsr(sym['wide_reach']))
+    put(0x8CD6, 'd0 1d a9 40 38 e5 00 90 16 85 84 85 00 a9 01 85 85 85 01',
+        jsr(sym['wide_spawn_x']) + branch(BCS, 0x8CD9, 0x8CF5))
+    put(0xC1EA, '20 d9 c1', jsr(sym['wide_ground_part']))
     # Previews: the objects of the round's lists, drawn still where the game will create them.
     put(0x80EC, '20 45 8c', jsr(sym['wide_spawn']))
     # Options: the level selector on the title screen, invincibility.
     put(0xAE51, 'c9 10 d0 3a', jsr(sym['wide_title_button']))
     put(0x8078, 'a9 00 85 37 85 38', jsr(sym['wide_start_level']))
     put(0xC04D, 'a5 72 05 70', jsr(sym['wide_injury']))
+    # Smooth scrolling: the camera reported at the main loop's wait.
+    put(0x80D7, '20 55 b7', jsr(sym['wide_smooth']))
     return out
 
 
@@ -1985,32 +2475,42 @@ JAPAN_PLACES = {
     0xC4C8: 0xC462, 0xC3A3: 0xC33D, 0x9F93: 0x9F8E, 0x929E: 0x9299, 0x8EC2: 0x8EBD,
     0x8DBF: 0x8DBA, 0x8C45: 0x8C40, 0x8D74: 0x8D6F, 0x91EE: 0x91E9, 0xC1AD: 0xC147,
     0xBF43: 0xBEDD, 0xAE8F: 0xAE76,
+    0x8EB4: 0x8EAF, 0x87EB: 0x87E6, 0x8C71: 0x8C6C, 0x8CD6: 0x8CD1, 0xC1EA: 0xC184,
+    0x80D7: 0x80D2, 0xBFF9: 0xBF93, 0xC24D: 0xC1E7, 0xC256: 0xC1F0, 0xC1D9: 0xC173,
+    0xB755: 0xB6E9,
 }
 # Its hooks whose bytes differ (a JSR's target moved).
-JAPAN_ORIGINAL = {0x8E8E: '20 99 92', 0x80EC: '20 40 8c'}
+JAPAN_ORIGINAL = {0x8E8E: '20 99 92', 0x80EC: '20 40 8c', 0xC1EA: '20 73 c1', 0x80D7: '20 e9 b6'}
 # Kiddy Sun in Fantasia (Asia): the Japanese places but its NMI's; its title screen is its own (no
 # level selector).
 KIDDY_PLACES = {**JAPAN_PLACES, 0xB717: 0xB6A9}
 
 # The groups past the core: (address of the hook).
 GROUPS = {
-    'enemies': {0x8EA7, 0x8E8E, 0xBFF2, 0x8DB6, 0x9534, 0x8C41},
+    'enemies': {0x8EA7, 0x8E8E, 0xBFF2, 0x8DB6, 0x9534, 0x8C41, 0x8EB4, 0x87EB, 0x8C71, 0x8CD6,
+                0xC1EA},
     'previews': {0x80EC},
     'level select': {0xAE51, 0x8078},
     'invincible': {0xC04D},
+    'smooth_scroll': {0x80D7},
 }
 
 # The game's code the hack's code relies on, by group: (address, length), checked by Zaxnes to be
 # the reference ROM's bytes. Core: where the sprite loop goes on for a sprite left out and after a
 # single sprite, the single sprites' tiles. Enemies: the objects' handler a ghost runs, where the
-# left test and the free slot's search go on. Previews: the routines a preview's creation runs
-# through (the lists, a creation, the drawing, the ground) and the ground's rises. Level select:
-# the title screen's wait.
+# left test and the free slot's search go on, the rest of the collision test, the ground's part,
+# its rises and the pits' bounds (the ground past the game's parts), the lists' reader (a kind
+# peeked at). Previews: the routines a
+# preview's creation runs through (the lists, a creation, the drawing, the ground), the ground's
+# rises and the pits' bounds. Level select: the title screen's wait. Smooth scrolling: the wait.
 CHECKS = {
     'core': [(0xC4C8, 3), (0xC3A3, 3), (0x9F93, 3)],
-    'enemies': [(0x929E, 3), (0x8EC2, 3), (0x8DBF, 3)],
-    'previews': [(0x8C45, 3), (0x8D74, 3), (0x8DBF, 3), (0x91EE, 3), (0xC1AD, 3), (0xBF43, 8)],
+    'enemies': [(0x929E, 3), (0x8EC2, 3), (0x8DBF, 3), (0xBFF9, 3), (0xC1D9, 3), (0xBF43, 8),
+                (0xC24D, 18), (0x8D74, 3)],
+    'previews': [(0x8C45, 3), (0x8D74, 3), (0x8DBF, 3), (0x91EE, 3), (0xC1AD, 3), (0xBF43, 8),
+                 (0xC24D, 18)],
     'level select': [(0xAE8F, 3)],
+    'smooth_scroll': [(0xB755, 3)],
 }
 
 
@@ -2044,6 +2544,9 @@ def pack(data, crc, out):
             'level_select', label='Level select', label_fr='Sélecteur de niveau'),
         'invincible': pack.component('invincible').group('invincible', label='Invincible',
                                                          label_fr='Invincible'),
+        'smooth_scroll': pack.component('smooth_scroll').group(
+            'smooth_scroll', label='Smooth scrolling (from game RAM)',
+            label_fr='Défilement lissé (RAM du jeu)'),
     }
 
     def place(address):
@@ -2064,6 +2567,9 @@ def pack(data, crc, out):
         offset = (places[address] if japan else address) - 0x8000
         assert data[offset:offset + len(original)] == original, f'${address:04X}: not the expected bytes'
         groups[group].hook(*place(address), original, bytes(new))
+    # Portable savestates (zax-nes portable_state_tests.rs): a state made with or without the
+    # hack goes on the same in the other mode.
+    pack.states(to_off=True, to_on=True)
     result = pack.build(data, PRG_SIZE)
     open(out, 'wb').write(result)
     print(f'{out}: {len(result)} bytes ({used} of code, '
