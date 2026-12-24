@@ -21,7 +21,7 @@
 //! | Castlevania (Europe) | the same, PAL | the USA hack's pack built for the European code (`cvwide`, `tools/build.py --pack`), in the execution zone |
 //! | Akumajou Dracula (Japan) | the same | the USA hack's pack built for the Japanese code (`cvwide`, `tools/build.py --pack`), in the execution zone |
 //! | Adventure Island (USA), Classic (Europe), Takahashi Meijin no Bouken-jima (Japan) and Kiddy Sun in Fantasia (Asia) | widescreen sprites and objects, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in groups (the sprites, the ghosts, the previews, the two aids), the ROM keeping its size; the European one the same for PAL, the Japanese one built for its code, the Asian one the Japanese one but for its NMI's place, without the level selector (`aiwide`, `tools/build.py --pack`) |
-//! | Excitebike (Japan, USA), and (Europe) | widescreen riders, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the settings, the riders in the margins), the ROM keeping its size; the European one the same for PAL (`excitebikewide`, `tools/build.py --pack`) |
+//! | Excitebike (Japan, USA), and (Europe) | widescreen riders, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the settings; the riders in the margins, made and removed at the wide edges, asleep past the game's places), the smooth scrolling a component of its own, the ROM keeping its size; the European one the same for PAL (`excitebikewide`, `tools/build.py --pack`) |
 //! | Final Fantasy (USA), and (Japan) | widescreen people and vehicles, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the people and vehicles), the ROM keeping its size; the Japanese one for its code, which its Rev 1 takes (`ff1wide`, `tools/build.py --pack`) |
 //! | Metal Force (Korea) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies), the ROM keeping its size; "Invincible" a component of its own, with or without the advanced mode (`metalforcewide`, `tools/build.py --pack`) |
 //! | Blaster Master (USA), (Europe) and Chou-Wakusei Senki MetaFight (Japan) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in groups (the sprites, the enemies, the two aids), the ROM keeping its size; the Japanese and European ones built for their code, without the level selector, the European one PAL with an NTSC twin (`blastermasterwide`, `tools/build.py --pack`) |
@@ -954,8 +954,8 @@ const CATALOGUE: [BuiltinPatch; 72] = [
         rom_name: "Excitebike (Japan, USA) (En)",
         source_crc: 0x49AE_B3A6,
         // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
-        // and applied by the core in two groups (the settings, the riders in the margins); the
-        // game's 16 KiB as they are (NROM mirrors them; `excitebikewide`, `tools/build.py
+        // and applied by the core in two groups (the settings, the riders in the margins) and the
+        // smooth scrolling's component; the game's 16 KiB as they are (NROM mirrors them; `excitebikewide`, `tools/build.py
         // --pack`).
         bps: &[],
         pack_file: "excitebike-widescreen.zxpk",
@@ -978,8 +978,8 @@ const CATALOGUE: [BuiltinPatch; 72] = [
         game: "Excitebike",
         rom_name: "Excitebike (Europe)",
         source_crc: 0x8A0C_7337,
-        // The same pack for PAL: the European code is the same at the same places (a table of
-        // speeds differs).
+        // The same pack for PAL: the European code is the same at the same places, but its race
+        // loop calls the riders' drawing six bytes earlier (the pack's hook there).
         bps: &[],
         pack_file: "excitebike-europe-widescreen.zxpk",
         options: EXCITEBIKE_OPTIONS,
@@ -2474,14 +2474,61 @@ const ADVENTURE_ISLAND_KIDDY_SUN_OPTIONS: &[HackOption] = &[
     },
 ];
 
-/// The options of the Excitebike packs: the overclock.
+/// The options of the Excitebike packs: the riders (the game's rivals, its only "enemies") in the
+/// margins, made at the wide edges, asleep and grey past the game's own places, the overclock and
+/// the smooth scrolling (WIDE-PARITY). The player never leaves the original screen and hits
+/// nothing: no `<hero>_attacks_4_3`; no damage nor lives, a track select of its own: no
+/// `invincible` nor `level_select`; 3 rival slots, nothing kept outside them: no reserve.
 const EXCITEBIKE_OPTIONS: &[HackOption] = &[
+    // Off, the riders hide past the screen and the game makes and removes them at its places.
+    HackOption {
+        key: "margin_enemies",
+        label: "Riders in the margins",
+        label_fr: "Pilotes dans les marges",
+        bit: 0,
+        default: true,
+    },
     // Nearly a frame more of CPU time ($5006 = 255): no lag frames.
     HackOption {
         key: "no_slowdown",
         label: "No slowdown",
         label_fr: "Sans ralentissements",
         bit: 2,
+        default: true,
+    },
+    // The camera ($4D:$12, the player's fraction $0394) reported at the race's camera move
+    // ($DA3B), a component of its own.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // A rider past the game's own places (made at a wide edge, or gone on past where the game
+    // removes it) drawn, not run, its state held, until it comes back between them.
+    HackOption {
+        key: "margin_freeze",
+        label: "Riders asleep in the margins",
+        label_fr: "Pilotes figés dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The asleep riders drawn in grey (`$5101 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep riders in grey",
+        label_fr: "Pilotes figés en gris",
+        bit: 6,
+        default: true,
+    },
+    // The riders the game makes 96 pixels left of the screen or 64 right of it made at the wide
+    // view's edges when those are farther; read at `$501D`.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Edge spawns at the widescreen edge",
+        label_fr: "Apparitions au bord de l'écran élargi",
+        bit: 8,
         default: true,
     },
 ];
