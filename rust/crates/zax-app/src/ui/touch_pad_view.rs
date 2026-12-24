@@ -18,6 +18,9 @@ pub fn draw(ui: &Ui, view: &TouchPadView) {
         draw_dpad(&list, layout.dpad, view);
         circle_button(ui, &list, layout.a, "A", view.is_pressed(TouchControl::A));
         circle_button(ui, &list, layout.b, "B", view.is_pressed(TouchControl::B));
+        if let Some(ab) = layout.ab {
+            circle_button(ui, &list, ab, "A+B", view.is_pressed(TouchControl::AB));
+        }
     }
     circle_button(
         ui,

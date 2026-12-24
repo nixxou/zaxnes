@@ -159,6 +159,7 @@ fn the_enumeration_covers_the_tables_and_names_its_additions() {
             // Lot BARCODE: the reader's camera.
             "input.barcode_camera",
             "input.barcode_camera_device",
+            "input.touch_ab",
             "input.touch_extra",
             "input.touch_haptic_buttons",
             "input.touch_haptic_dpad",

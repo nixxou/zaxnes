@@ -193,8 +193,9 @@ pub enum PadScope {
     Pad(String),
 }
 
-/// The eight NES buttons, in the order of the table.
-pub const NES_BUTTONS: [InputAction; 8] = [
+/// The NES buttons, in the order of the table, and A and B together (issue #4, bound to nothing
+/// by default).
+pub const NES_BUTTONS: [InputAction; 9] = [
     InputAction::UP,
     InputAction::DOWN,
     InputAction::LEFT,
@@ -203,6 +204,7 @@ pub const NES_BUTTONS: [InputAction; 8] = [
     InputAction::B,
     InputAction::SELECT,
     InputAction::START,
+    crate::input::input_action::AB,
 ];
 
 /// One line of the NES buttons table.

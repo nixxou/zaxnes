@@ -333,6 +333,7 @@ setting_ids! {
     InputTouchHapticDpad => "input.touch_haptic_dpad",
     InputTouchHapticButtons => "input.touch_haptic_buttons",
     InputTouchExtra => "input.touch_extra",
+    InputTouchAb => "input.touch_ab",
     UiOrientation => "ui.orientation",
     UiSortOption => "ui.sort_option",
     UiKeyLayout => "ui.key_layout",

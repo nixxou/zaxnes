@@ -1983,6 +1983,20 @@ fn touch(out: &mut Vec<SettingDescriptor>) {
         .with_domain(Domain::choice(vec![opt(0, "Off"), opt(1, "On")]))
         .with_label("Rewind and fast forward"),
     );
+    // Rust-only (issue #4, owner request 2026-12-24): a button of the pad above A pressing A and B
+    // together. Off by default.
+    out.push(
+        SettingDescriptor::new(
+            SettingId::InputTouchAb,
+            SettingKind::Enum,
+            SettingValue::Enum(0),
+            SettingScope::User,
+            SettingEffect::Immediate,
+            SettingTheme::Input,
+        )
+        .with_domain(Domain::choice(vec![opt(0, "Off"), opt(1, "On")]))
+        .with_label("A+B button"),
+    );
     // Rust-only (owner request, Android): the screen's orientation, as the device is held by
     // default. In portrait the game takes the top of the screen and the pad the bottom.
     out.push(

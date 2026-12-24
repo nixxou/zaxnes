@@ -4241,6 +4241,7 @@ fn touch_options(
         haptic_dpad: settings.get(SettingId::InputTouchHapticDpad).as_int(),
         haptic_buttons: settings.get(SettingId::InputTouchHapticButtons).as_int(),
         extra: settings.get(SettingId::InputTouchExtra).as_int() != 0,
+        ab: settings.get(SettingId::InputTouchAb).as_int() != 0,
     }
 }
 

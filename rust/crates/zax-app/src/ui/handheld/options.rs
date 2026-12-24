@@ -335,13 +335,14 @@ pub const TOUCH_ROWS: [OptionRow; 21] = [
 ];
 
 /// The rows of the touch screen's page (owner request): the pad, its size, its vibrations and its
-/// rewind and fast-forward buttons.
-pub const TOUCH_SCREEN_ROWS: [OptionRow; 6] = [
+/// rewind and fast-forward buttons, its A+B button.
+pub const TOUCH_SCREEN_ROWS: [OptionRow; 7] = [
     OptionRow::TouchPad,
     OptionRow::Choice(SettingId::InputTouchScale),
     OptionRow::Choice(SettingId::InputTouchHapticDpad),
     OptionRow::Choice(SettingId::InputTouchHapticButtons),
     OptionRow::Choice(SettingId::InputTouchExtra),
+    OptionRow::Choice(SettingId::InputTouchAb),
     OptionRow::Reset,
 ];
 

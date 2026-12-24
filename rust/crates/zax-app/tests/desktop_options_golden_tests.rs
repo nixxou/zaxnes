@@ -148,6 +148,7 @@ fn ro_1_the_excluded_list_is_unchanged() {
             SettingId::InputTouchHapticDpad,
             SettingId::InputTouchHapticButtons,
             SettingId::InputTouchExtra,
+            SettingId::InputTouchAb,
             SettingId::UiOrientation,
             SettingId::UiLibraryView,
             SettingId::VideoMsaa20,

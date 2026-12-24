@@ -107,6 +107,8 @@ pub struct TouchOptions {
     pub haptic_buttons: i32,
     /// The rewind and fast-forward buttons are shown (`input.touch_extra`).
     pub extra: bool,
+    /// The A+B button is shown above A (`input.touch_ab`, issue #4).
+    pub ab: bool,
 }
 
 impl Default for TouchOptions {
@@ -116,6 +118,7 @@ impl Default for TouchOptions {
             haptic_dpad: 0,
             haptic_buttons: 0,
             extra: true,
+            ab: false,
         }
     }
 }
@@ -142,10 +145,12 @@ pub enum TouchControl {
     Rewind,
     /// Fast forward while held, twice or three times faster after a double or triple press.
     FastForward,
+    /// A and B together (issue #4): a finger on it presses both; no button of its own.
+    AB,
 }
 
 /// How many controls the pad has.
-const CONTROLS: usize = 14;
+const CONTROLS: usize = 15;
 
 impl TouchControl {
     /// The controls, in the order of [`TouchPad::pressed`].
@@ -164,6 +169,7 @@ impl TouchControl {
         Self::Lock,
         Self::Rewind,
         Self::FastForward,
+        Self::AB,
     ];
 
     const fn index(self) -> usize {
@@ -186,7 +192,7 @@ impl TouchControl {
             Self::Menu => B::SDL_CONTROLLER_BUTTON_GUIDE,
             Self::Flat => B::SDL_CONTROLLER_BUTTON_Y,
             Self::Recenter => B::SDL_CONTROLLER_BUTTON_X,
-            Self::Lock | Self::Rewind | Self::FastForward => return None,
+            Self::Lock | Self::Rewind | Self::FastForward | Self::AB => return None,
         })
     }
 }
@@ -263,6 +269,8 @@ pub struct TouchLayout {
     /// along the top of the band in portrait; none when `input.touch_extra` is off.
     pub rewind: Option<Circle>,
     pub forward: Option<Circle>,
+    /// The A+B button, above A (issue #4); none when `input.touch_ab` is off.
+    pub ab: Option<Circle>,
 }
 
 /// How far from its drawing a button still takes a finger, as a factor of its radius.
@@ -329,6 +337,10 @@ impl TouchLayout {
             forward: Some(Circle {
                 center: [unit * 0.2, unit * 0.2],
                 radius: unit * 0.045,
+            }),
+            ab: Some(Circle {
+                center: [width - unit * 0.13, height - unit * 0.5],
+                radius: button,
             }),
         }
     }
@@ -401,6 +413,14 @@ impl TouchLayout {
                 center: [width - unit * 0.19, corner],
                 radius: little,
             }),
+            // Above A, kept under the band's top row.
+            ab: Some(Circle {
+                center: [
+                    width - unit * 0.11,
+                    (middle - unit * 0.29).max(corner + little + button * 1.4),
+                ],
+                radius: button,
+            }),
         }
     }
 
@@ -412,6 +432,12 @@ impl TouchLayout {
             forward: None,
             ..self
         }
+    }
+
+    /// This layout without the A+B button.
+    #[must_use]
+    pub const fn without_ab(self) -> Self {
+        Self { ab: None, ..self }
     }
 
     /// This layout without what a gamepad already has (the cross, B and A, Select and Start):
@@ -433,6 +459,7 @@ impl TouchLayout {
             b: gone,
             select: none,
             start: none,
+            ab: None,
             ..self
         }
     }
@@ -473,6 +500,7 @@ impl TouchLayout {
             recenter: base.recenter.scaled_from(top_left, scale),
             rewind: base.rewind.map(top_corner),
             forward: base.forward.map(top_corner),
+            ab: base.ab.map(|circle| circle.scaled_from(bottom_right, scale)),
         }
     }
 
@@ -502,6 +530,8 @@ impl TouchLayout {
             Some(TouchControl::A)
         } else if self.b.contains(point, BUTTON_REACH) {
             Some(TouchControl::B)
+        } else if self.ab.is_some_and(|circle| circle.contains(point, BUTTON_REACH)) {
+            Some(TouchControl::AB)
         } else if self.select.contains(point, margin * 0.4) {
             Some(TouchControl::Select)
         } else if self.start.contains(point, margin * 0.4) {
@@ -624,6 +654,11 @@ impl Fingers {
                 Grip::Buttons => {
                     if let Some(control) = layout.button_at(finger.point) {
                         pressed[control.index()] = true;
+                        // The A+B button presses both buttons of the controller.
+                        if control == TouchControl::AB {
+                            pressed[TouchControl::A.index()] = true;
+                            pressed[TouchControl::B.index()] = true;
+                        }
                     }
                 }
                 Grip::Free => {}
@@ -961,6 +996,9 @@ impl TouchPad {
             if !self.options.extra {
                 self.layout = self.layout.without_extra();
             }
+            if !self.options.ab {
+                self.layout = self.layout.without_ab();
+            }
         }
         self.follow_visibility();
     }
@@ -1223,6 +1261,26 @@ mod tests {
 
     fn layout() -> TouchLayout {
         TouchLayout::for_view(1920.0, 1080.0)
+    }
+
+    /// The A+B button (issue #4) presses both buttons, and is gone when the option is off.
+    #[test]
+    fn the_a_plus_b_button_presses_both() {
+        let layout = layout();
+        let ab = layout.ab.expect("in the layout");
+        assert!(ab.center[1] < layout.a.center[1], "above A");
+        assert_eq!(Some(TouchControl::AB), layout.button_at(ab.center));
+        assert_eq!(Some(TouchControl::A), layout.button_at(layout.a.center));
+        let mut fingers = Fingers::default();
+        fingers.down(Some(&layout), 1, ab.center);
+        let pressed = fingers.pressed(&layout);
+        assert!(pressed[TouchControl::A.index()] && pressed[TouchControl::B.index()]);
+        let bare = layout.without_ab();
+        assert_eq!(None, bare.button_at(ab.center));
+        let portrait = TouchLayout::for_portrait(1080.0, 1920.0, 1000.0);
+        let ab = portrait.ab.expect("in the portrait layout");
+        assert_eq!(Some(TouchControl::AB), portrait.button_at(ab.center));
+        assert!(ab.center[1] < portrait.a.center[1]);
     }
 
     #[test]

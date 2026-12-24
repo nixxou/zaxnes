@@ -90,9 +90,16 @@ pub const ALL: [InputAction; COUNT] = [
     InputAction::MICROPHONE,
 ];
 
-/// The persisted name of a single action, or the empty string for anything else.
+/// A and B together (issue #4): one control pressing both buttons. Not a bit of its own, so
+/// not in [`ALL`]; bound to nothing by default.
+pub const AB: InputAction = InputAction::from_bits(InputAction::A.bits() | InputAction::B.bits());
+
+/// The persisted name of a single action or of [`AB`], or the empty string for anything else.
 #[must_use]
 pub fn name_of(action: InputAction) -> &'static str {
+    if action == AB {
+        return "AB";
+    }
     const NAMES: [&str; COUNT] = [
         "Left",
         "Right",
@@ -130,6 +137,9 @@ pub fn parse(name: &str) -> Option<InputAction> {
     if name.trim().is_empty() {
         return None;
     }
+    if name.eq_ignore_ascii_case("AB") {
+        return Some(AB);
+    }
     ALL.iter()
         .copied()
         .find(|action| name_of(*action).eq_ignore_ascii_case(name))
@@ -158,4 +168,18 @@ pub fn to_camera_actions(mask: InputAction) -> CameraAction {
         }
     }
     actions
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A+B (issue #4) is kept by its own name and presses both buttons of the controller.
+    #[test]
+    fn a_plus_b_has_a_name_and_presses_both_buttons() {
+        assert_eq!("AB", name_of(AB));
+        assert_eq!(Some(AB), parse("ab"));
+        assert_eq!(0x03, controller_byte(AB));
+        assert!(!ALL.contains(&AB), "not a bit of its own");
+    }
 }
