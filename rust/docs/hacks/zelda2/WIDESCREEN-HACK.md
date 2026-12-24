@@ -294,7 +294,86 @@ enemies as they are. The pack adds (all of it only with a margin):
   head made past the margin would be placed anew every frame.
 
 The collision rule stays the game's: an enemy in the margins touches nothing until it is on the
-original screen.
+original screen (Link's blade and flame excepted, with `link_attacks_4_3` off: 5.6).
+
+### 5.6 The pack's options (USA, lot WIDE-PARITY)
+
+The USA pack has the options of the other widescreen packs (bits of `$500A`, `$501D` for bits
+8-15; the European and MMC5 packs keep their two aids and their old behaviour, built with
+`-D LEGACY_OPTIONS`). `wide_frame` copies them each frame to `WV_OPTS`/`WV_OPTS_HI`, and sets
+`WV_EM`, the margin the enemies' code uses (`WV_M`, or 0 with `margin_enemies` off); every hook of
+5.2-5.5 tests `WV_EM` where it tested `WV_M`.
+
+| Bit | Key | Default | What it does |
+|---|---|---|---|
+| 0 | `margin_enemies` | on | off: the enemies spawn, live and show where the original screen has them (the background still widens) |
+| 1 | `invincible` | off | the testing aid (README of `z2pack`) |
+| 2 | `no_slowdown` | on | 255 lines of extra CPU time instead of 48 in the side view |
+| 3 | `smooth_scroll` | off | the camera report (below), a component of its own |
+| 5 | `margin_freeze` | on | enemies of the level list asleep in the margins until they reach the 4:3 screen |
+| 6 | `margin_freeze_tint` | on | the asleep enemies drawn grey |
+| 7 | `link_attacks_4_3` | on | Link's flying blade and flame kept to the 4:3 screen; off, they reach and hit in the margins |
+| 8 | `margin_edge_spawns` | on | the enemies made at an edge come in from past the margin (5.5); off, from the screen's edge |
+
+* **Asleep enemies** (`wr_enemy_body`, `wr_sleep_test`). A slot the level list may fill is marked
+  new (`WV_WOKE,x = 0` in `wr_spawncol_body`, which both the per-frame spawn and the room loader
+  call for an empty slot `$10`); an enemy made at an edge (`wr_edge_spawn`) is marked awake. While
+  a new enemy (`$B6,x = 1`) is off the 4:3 screen (its screen x, 16 bits, below -15 or past 255),
+  the enemy loop calls `LDE40` (column test, display, then the game's removal far from the
+  screen) instead of `LD5DA`: it is drawn, not run. On the 4:3 screen once, it is awake for good.
+  Never asleep: codes 0-2 (fairy, red jar, locked door), the elevator (`$13`) and every code
+  whose display routine (`$6E65 + 2 * code`, the area's table in RAM) is none or the area banks'
+  shared `RTS` (`$95AD`): the generators, which must go on making their enemies; and no one in
+  the towns (area bank `$0769 = 3`), whose people walk in from the margins. A field
+  encounter (`z2_battle` in the probes): the five Bits and Bots placed at -64, -32, 272, 320 and
+  400 sleep, wake as the screen reaches them, and an asleep one never moves (0 moves in 600
+  frames walking).
+* **Grey** (`wide_sprites`): the six sprites of a slot that ran asleep this frame
+  (`WV_ASLEEP,x`) get bit 0 of their flags (`$5101 + 4n`) with their high bytes. Checked: 6 grey
+  sprites at most in the field, none with the option off, none with `margin_enemies` off.
+* **Link's attacks in the margins** (`link_attacks_4_3` off; group "attacks", needs
+  "enemies"). The game removes the flying blade and the flame as soon as one of their columns
+  leaves the screen (bank 0 `$98B5`, `LDA $CB / AND #$FC`): that becomes `JSR wr_blade_out`,
+  which keeps them while their 16-bit screen x is in `-M .. 248 + M`; their sprite (`$0200 +
+  $9D,x`) gets its high byte in `wide_sprites`. The enemies past an edge go to the game's removal
+  test without any contact (`LDE54`, `LDA $C9 / AND #$FC`): that becomes `JSR wr_offhits`, which
+  first tests such an enemy against each live blade with the game's own hit routine `LE694`
+  (damage, death, experience, the blade's end) and recoil `LE38C`, the enemy's box put at
+  `$CD = $80` and the blade's x set from the two 16-bit x (`wr_blade_box`, `WV_BLADE_MODE`); a
+  hit wakes the enemy. `LE4BC`, the blade's box for the game's own tests, is replaced whole by
+  `wr_blade_box` (`JMP`): a blade past an edge is put 128 pixels from the tested enemy, so its
+  8-bit screen x never wraps onto an enemy of the screen. Checked (probe `probe_flame`, a flame
+  fired right in the field, margin 112): it flies to screen x 358 and kills the Bot at 272 and
+  the Bit at 320 (asleep or awake); with the option on, or without a margin, it is gone at 246
+  and hits nothing. Link's sword itself never reaches past the screen (he is always on it).
+* **Smooth scrolling** (`smooth_scroll`, component of its own, with or without the
+  widescreen): the side view's frame ends with `JMP L99E6` at `$D545` (bank 7); that becomes
+  `JMP wide_smooth`, which writes `$072A:$072C` (the scroll the next picture's split sets, from
+  `$FD`) to the camera report, with Link's x fraction (`$03D6`) when the screen moved as far as
+  he did. Checked: walking, the picture's camera is the scroll the PPU drew plus a steady 1.5 px
+  step (fractions .188 / .688), widescreen on and off; no report with the option off. The world
+  map scrolls one pixel a frame by itself: not reported.
+
+Not done, and why:
+
+* `level_select`: an open world with saved progress, no levels to choose.
+* `margin_reserve`, `margin_freeze_slotless`: six enemy slots, filled only from the level list
+  when one is free; nothing is made ahead of the game, so there is nothing to keep outside them.
+* Enemies' projectiles in the margins: the game destroys them at the screen's edge (as before).
+* Things that come from above or at a set moment: the desert's falling rocks and the bubbles
+  are projectiles placed on the 4:3 screen; the dripping columns' Bots start at their drip; the
+  elevators are never asleep. Nothing spawns early.
+* 8-bit distances: an enemy touches nothing until it is wholly on the screen (`$C8`/`$C9`), so
+  no contact (platforms included) is ever made from an 8-bit x across a margin. The game already
+  runs enemies up to 96 pixels off the screen with its 8-bit screen x (`$CD`); with
+  `margin_freeze` off they run up to `M + 48` off it, the same way.
+
+* **Edge spawns** (`margin_edge_spawns`): a Moby generator put in the field (probe `probe_edge`,
+  margin 112) makes its Mobys at screen x 320 and -64 with the option on, at the game's 208 and
+  48 with it off (as without a margin); made at an edge, they are never asleep.
+
+Open: on a frame the game runs late (no "No slowdown", or no margin), the camera reported is one
+picture ahead of the one drawn.
 
 ---
 
