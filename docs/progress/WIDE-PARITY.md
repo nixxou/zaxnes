@@ -323,5 +323,6 @@ its `disasm`, local probes in its `probes`). USA only; Japan and Europe rebuilt,
       map's cells (decoded from the area's tables, cached) written around it for its routine.
 - [x] Aim: an awake enemy in a margin sees the player's box x at their 16-bit distance (held to
       -128..127) while it runs.
-Open: lag with No slowdown on in crowded places (26 frames over 6000 of area 1, the old pack 0),
-the owner's run in the app.
+- [x] `margin_reserve`: slots full 724 / 2388 frames of 6000 at margins 128 / 248 before, 86 / 460 after; list enemies seen on the 4:3 screen 21 / 19 (14 without).
+Open: lag with No slowdown on in crowded places (29 frames over 6000 of area 1, the old pack 0),
+the overhead view not played headless (the area select did not take the probe's inputs), the owner's run in the app.

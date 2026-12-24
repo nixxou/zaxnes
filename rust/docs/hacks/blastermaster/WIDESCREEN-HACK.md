@@ -117,8 +117,8 @@ CPU time: 64 lines of overclock (`$5006`) pay for the hack's work and the enemie
 right, before 2026-12-24): the original runs late 13 frames; the hack with 64 lines 18; with "No
 slowdown" none. Since the enemies of both margins live (the left one was empty), with their
 terrain window and aim: over 6000 frames of area 1 at a 128-pixel margin (right, jumping, firing),
-"No slowdown" on, 26 late frames with the defaults, 91 with the enemies awake and the shots in
-the margins, 1 with the enemies off (the pack before: 0).
+"No slowdown" on, 29 late frames with the defaults, 93 with the enemies awake and the shots in
+the margins, 1 with the enemies off (the pack before: 0; without the terrain window 11 and 1).
 
 ## 3. The extension
 
