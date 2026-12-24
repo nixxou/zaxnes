@@ -30,6 +30,7 @@
 //! | Mega Man 5 (USA), and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; Rockman 5 (Japan) by its signatures, the European build's own pack, PAL; "Invincible" a component of its own, with or without the advanced mode (`mm5wide`, `tools/build.py --pack`) |
 //! | Mega Man 6 (USA), and Rockman 6 (Japan) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; the Japanese build's own pack; "Invincible" a component of its own, with or without the advanced mode (`mm6wide`, `tools/build.py --pack`) |
 //! | Mega Man 3 (USA), Rockman 3 (Japan), (Europe) and its Rev 1 | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; a pack per build, the European ones PAL with NTSC twins; "Invincible" a component of its own, with or without the advanced mode (`mm3wide`, `tools/build.py --pack`) |
+//! | Chip 'n Dale Rescue Rangers (USA) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; "Invincible" and "Smooth scrolling" components of their own, with or without the advanced mode (`chipndalewide`, `tools/build.py --pack`) |
 //! | Mega Man (USA), and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; Rockman (Japan) and the conversions by its signatures; the European build's pack, PAL, and the same as NTSC; "Invincible" a component of its own, with or without the advanced mode (`mm1wide`, `tools/build.py --pack`) |
 //! | Faxanadu (USA), (Europe) and (Japan) | testing aids only (the margin decoder alone widens the game) | a hack pack (`crate::hack_pack`) of three components: "Invincible" (the routine taking the HP returns at once), the level select (a new game starts at the temple the buttons held at START pick, with a rank and an outfit made for that town) and "Infinite money" (the shops always find gold enough, the purse full); (USA) two more, "Smooth scrolling" (the camera reported at the frame's wait) and "No slowdown" (255 lines of overclock); their code in the zone fantôme, the ROM keeping its size; (USA) Rev 1 and the translations by the (USA) pack's signatures, the European and Japanese builds' own packs, the European one PAL with an NTSC twin (`faxanaduwide`, `tools/build_pack.py`) |
 //! | JRA-PAT (Japan) | English translation (Famicom Network System) | a hack pack (`crate::hack_pack`) of one component, "English translation" (on by default): the PRG-ROM bytes the translation changes, checked and applied by the core, taken off when the option is off; no code; the cartridge packaged with the kanji ROM by its signatures (`jrapaten`, `tools/build.py --pack`) |
@@ -214,6 +215,8 @@ pub const BLASTERMASTER_EUROPE_NTSC: &str = "Blaster Master (Europe) (NTSC) wide
 pub const METROID_USA: &str = "Metroid (USA) widescreen";
 /// Name of the Metroid (Europe) widescreen patch (advanced mode).
 pub const METROID_EUROPE: &str = "Metroid (Europe) widescreen";
+/// Name of the Chip 'n Dale Rescue Rangers (USA) widescreen patch (advanced mode).
+pub const CHIPNDALE_USA: &str = "Chip 'n Dale Rescue Rangers (USA) widescreen";
 /// Name of the Mega Man (USA) widescreen patch (advanced mode).
 pub const MEGAMAN1_USA: &str = "Mega Man (USA) widescreen";
 /// Name of the Mega Man (Europe) widescreen patch (advanced mode).
@@ -249,7 +252,7 @@ pub const ROCKMAN6_JAPAN: &str = "Rockman 6 (Japan) widescreen";
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 72] = [
+const CATALOGUE: [BuiltinPatch; 73] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -1339,6 +1342,30 @@ const CATALOGUE: [BuiltinPatch; 72] = [
         idle_loop: Some((0xC0CB, 0xC0D2)),
     },
     BuiltinPatch {
+        name: CHIPNDALE_USA,
+        game: "Chip 'n Dale Rescue Rangers",
+        rom_name: "Chip 'n Dale Rescue Rangers (USA)",
+        source_crc: 0x8BF2_9CB6,
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
+        // and applied by the core in two groups (the sprites, the enemies in the margins);
+        // "Invincible" and "Smooth scrolling" components of their own (`chipndalewide`,
+        // `tools/build.py --pack`).
+        bps: &[],
+        pack_file: "chipndale-usa-widescreen.zxpk",
+        options: CHIPNDALE_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the enemies.
+        advanced: true,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The task scheduler's idle pass: no task ready, JMP back to its start.
+        idle_loop: Some((0xFEA3, 0xFEA5)),
+    },
+    BuiltinPatch {
         name: MEGAMAN1_USA,
         game: "Mega Man",
         rom_name: "Mega Man (USA)",
@@ -2303,6 +2330,81 @@ const MEGAMAN3_OPTIONS: &[HackOption] = &[
         label: "Mega Man's attacks limited to 4:3",
         label_fr: "Attaques de Mega Man limitées au 4:3",
         bit: 7,
+        default: true,
+    },
+];
+
+/// The options of the Chip 'n Dale Rescue Rangers (USA) widescreen patch (the common keys, bits
+/// and defaults of the other packs).
+const CHIPNDALE_OPTIONS: &[HackOption] = &[
+    // A testing aid, a component of the pack: no damage from enemies or hurting tiles (falling
+    // still kills).
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time ($3006 = 255): the game never runs late.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // An aid, a component of the pack: the camera across reported at the main loop's wait, with
+    // Chip's x fraction when the screen moved with him.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The zone's enemies spawned, shown and living as far as the wide view's edges; off, the
+    // original screen's edges (the background of the margins stays).
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 4,
+        default: true,
+    },
+    // An enemy that spawns in a margin asleep there (drawn, its routine not run) until it comes
+    // onto the original screen.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis figés dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The asleep enemies drawn in grey (`$5101 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: true,
+    },
+    // The thrown crates (and the other things the rangers throw) kept to the original screen,
+    // as in the game; off, they fly on into the margins and hit the enemies there.
+    HackOption {
+        key: "chip_attacks_4_3",
+        label: "Throws limited to 4:3",
+        label_fr: "Lancers limités au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The flyers the game sends back in at the screen's right edge come in at the wide view's
+    // edge; read at `$501D`.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Edge spawns at the widescreen edge",
+        label_fr: "Apparitions au bord de l'écran élargi",
+        bit: 8,
         default: true,
     },
 ];
