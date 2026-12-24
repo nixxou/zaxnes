@@ -1,4 +1,4 @@
-//! Jackie Chan's Action Kung Fu (USA): the margins of a horizontal section, decoded from its map
+//! Jackie Chan's Action Kung Fu (USA), (Europe) and Jackie Chan (Japan): the margins of a horizontal section, decoded from its map
 //! in PRG-ROM.
 //!
 //! A section's map lives in the 8 KiB bank `$87` (the level's, which the game maps at `$8000`
@@ -14,6 +14,9 @@ use super::{megaman, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
 /// CRC-32 of the ROM's data, iNES header excluded.
 pub const SOURCE_CRC: u32 = 0x45A4_1784;
+/// The same for Jackie Chan's Action Kung Fu (Europe) and Jackie Chan (Japan): the same RAM.
+pub const SOURCE_CRC_EUROPE: u32 = 0x7AE5_C002;
+pub const SOURCE_CRC_JAPAN: u32 = 0x5928_0BEC;
 
 const BANK_SIZE: usize = 0x2000;
 

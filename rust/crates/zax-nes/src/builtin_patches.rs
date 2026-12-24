@@ -249,10 +249,14 @@ pub const ROCKMAN6_JAPAN: &str = "Rockman 6 (Japan) widescreen";
 
 /// Name of the Jackie Chan's Action Kung Fu (USA) widescreen patch.
 pub const JACKIECHAN_USA: &str = "Jackie Chan's Action Kung Fu (USA) widescreen";
+/// Name of the Jackie Chan's Action Kung Fu (Europe) widescreen patch (advanced mode).
+pub const JACKIECHAN_EUROPE: &str = "Jackie Chan's Action Kung Fu (Europe) widescreen";
+/// Name of the Jackie Chan (Japan) widescreen patch (advanced mode).
+pub const JACKIECHAN_JAPAN: &str = "Jackie Chan (Japan) widescreen";
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 73] = [
+const CATALOGUE: [BuiltinPatch; 75] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -2013,6 +2017,49 @@ const CATALOGUE: [BuiltinPatch; 73] = [
         // `tools/build.py --pack`).
         bps: &[],
         pack_file: "jackiechan-usa-widescreen.zxpk",
+        options: JACKIECHAN_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the objects.
+        advanced: true,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop's wait: LDA $5B / BEQ (the NMI sets $5B).
+        idle_loop: Some((0xE090, 0xE093)),
+    },
+    BuiltinPatch {
+        name: JACKIECHAN_EUROPE,
+        game: "Jackie Chan's Action Kung Fu",
+        rom_name: "Jackie Chan's Action Kung Fu (Europe)",
+        source_crc: 0x7AE5_C002,
+        // The USA hack's pack built from the European ROM, PAL: the same code at the same places
+        // (`jackiechanwide`, `tools/build.py --pack`).
+        bps: &[],
+        pack_file: "jackiechan-europe-widescreen.zxpk",
+        options: JACKIECHAN_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the objects.
+        advanced: true,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop's wait: LDA $5B / BEQ (the NMI sets $5B).
+        idle_loop: Some((0xE090, 0xE093)),
+    },
+    BuiltinPatch {
+        name: JACKIECHAN_JAPAN,
+        game: "Jackie Chan's Action Kung Fu",
+        rom_name: "Jackie Chan (Japan)",
+        source_crc: 0x5928_0BEC,
+        // The USA hack built for the Japanese code (`jackiechanwide`, `tools/build.py --pack`:
+        // the same code and RAM, bank 11's scroll from $B400 on 21 bytes earlier, the damage 9
+        // bytes later, the enemies' making from $F400 on 9 earlier).
+        bps: &[],
+        pack_file: "jackiechan-japan-widescreen.zxpk",
         options: JACKIECHAN_OPTIONS,
         after_other_way_state: None,
         // The margin decoder alone widens the game; the patch adds the objects.

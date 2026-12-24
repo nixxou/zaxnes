@@ -25,6 +25,14 @@ edges (asleep there until where the game would have made them, in grey), Jackie'
 | Zaxnes declaration | `builtin_patches.rs` `JACKIECHAN_USA`: `advanced: true`, `boot_zone: true`, `zone_data: true` (widescreen MMC5), `idle_loop: Some((0xE090, 0xE093))` (the main loop's wait, `LDA $5B / BEQ`) |
 | Disassembly | the owner's byte-identical ca65 disassembly, in the private sources repository (`jackiechanwide/disasm`, `SOURCE.txt`; `assemble.py` rebuilds the ROM) |
 
+**Other builds.** All from this source, `tools/build.py <rom> --pack <out>` taking the build by
+its CRC: `jackiechan-europe-widescreen.zxpk` for *Jackie Chan's Action Kung Fu (Europe)* (data
+CRC-32 `7AE5C002`, PAL): the USA's code at the same places, every hook and check found byte for byte,
+the same pack built from the European ROM for PAL; `jackiechan-japan-widescreen.zxpk` for *Jackie
+Chan (Japan)* (`59280BEC`): the same code and RAM, some of it moved, only jump targets differing
+(`JAPAN_PLACES`: bank 11's scroll from `$B400` on 21 bytes earlier, the damage 9 bytes later, the
+enemies' making from `$F400` on 9 earlier). The margin decoder reads all three the same way.
+
 `src/wide.s` is assembled with `-D PACK` for `$2000`: the zone fantôme, which Zaxnes shows to
 instruction fetches only from power-on, the extension unlocked; its registers and RAM are at
 `$3000`-`$3FFF` (widescreen MMC5: `$5000`-`$5FFF` stays the cartridge's), no window. The code reads
@@ -993,7 +1001,8 @@ wide_end:
 ```python
 """Builds the Jackie Chan's Action Kung Fu (USA) widescreen hack pack.
 
-Usage: python -I tools/build.py <Jackie Chan's Action Kung Fu (USA).nes> --pack <out.zxpk>
+Usage: python -I tools/build.py <Jackie Chan's Action Kung Fu (USA), (Europe) or Jackie Chan (Japan)
+       .nes> --pack <out.zxpk>
 
 A Zaxnes hack pack, format 2, written by Zaxnes' shared builder (tools/hackpack.py of Zaxnes, its
 folder in the environment variable ZAXNES_TOOLS): NTSC, MMC3, each hook a 16 KiB bank and a CPU
@@ -1005,6 +1014,9 @@ src/wide.s is assembled with PACK for $2000, the zone fantôme, which Zaxnes sho
 fetches from power-on, the extension unlocked (its registers and RAM at $3000). Nothing goes in
 the game's free space and the ROM keeps its size. WIDE_DEFINES (comma separated) adds ca65
 defines, e.g. OVERCLOCK_LINES=0,NO_SLOWDOWN_LINES=0 to compare with the game.
+
+Jackie Chan's Action Kung Fu (Europe) has the USA's code at the same places: the same pack, PAL.
+Jackie Chan (Japan) has the same code and RAM, some of it moved (JAPAN_PLACES): its own pack.
 """
 
 import os
@@ -1014,6 +1026,15 @@ import sys
 import zlib
 
 SOURCE_CRC = 0x45A41784
+EUROPE = 0x7AE5C002             # Jackie Chan's Action Kung Fu (Europe), PAL
+JAPAN = 0x59280BEC              # Jackie Chan (Japan)
+NAMES = {SOURCE_CRC: "Jackie Chan's Action Kung Fu (USA)",
+         EUROPE: "Jackie Chan's Action Kung Fu (Europe)", JAPAN: 'Jackie Chan (Japan)'}
+# Where Jackie Chan (Japan) has the USA's places the pack hooks or checks (the same instructions
+# and RAM, only jump targets moved): bank 11's scroll from $B400 on 21 bytes earlier, the damage
+# 9 bytes later, the enemies' making from $F400 on 9 earlier.
+JAPAN_PLACES = {0xB490: 0xB47B, 0xDBE7: 0xDBF0, 0xF42D: 0xF424, 0xF4C9: 0xF4C0, 0xF695: 0xF68C,
+                0xB7CA: 0xB7B5, 0xB801: 0xB7EC}
 BANK_SIZE = 0x2000
 PACK_START = 0x2000
 PACK_SIZE = 0x1000
@@ -1126,7 +1147,7 @@ def assemble(defines=()):
     return code, sym
 
 
-def pack(data, out):
+def pack(data, crc, out):
     tools = os.environ.get('ZAXNES_TOOLS')
     if not tools or not os.path.isfile(os.path.join(tools, 'hackpack.py')):
         sys.exit('ZAXNES_TOOLS: the rust/tools folder of Zaxnes (its hackpack.py) is needed')
@@ -1136,11 +1157,17 @@ def pack(data, out):
     code, sym = assemble(['PACK'] + extra)
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
 
+    japan = crc == JAPAN
+
+    def moved(address):
+        return JAPAN_PLACES.get(address, address) if japan else address
+
     def place(bank, address):
+        address = moved(address)
         return pack_place(offset_of(bank, address), address)
 
-    pack = hackpack.Pack("Jackie Chan's Action Kung Fu (USA) widescreen", code[:used],
-                         region='ntsc', mappers=(4,))
+    pack = hackpack.Pack(NAMES[crc] + ' widescreen', code[:used],
+                         region='pal' if crc == EUROPE else 'ntsc', mappers=(4,))
     widescreen = pack.component('widescreen')
     groups = {
         'core': widescreen.group('core', label='Base', label_fr='Base'),
@@ -1151,13 +1178,15 @@ def pack(data, out):
         for bank, address, length in checks:
             groups[group].check(*place(bank, address), length)
     for bank, address, original, new in hooks(sym):
-        at = offset_of(bank, address)
+        at = offset_of(bank, moved(address))
         assert data[at:at + len(original)] == original, f'${address:04X}: not the expected bytes'
         group = 'enemies' if address in ENEMIES else 'core'
         groups[group].hook(*place(bank, address), bytes(original), bytes(new))
     aid = pack.component('invincible').group('invincible', label='Invincible',
                                              label_fr='Invincible')
     for bank, address, original, new in INVINCIBLE:
+        at = offset_of(bank, moved(address))
+        assert data[at:at + 2] == bytes.fromhex(original), f'${address:04X}: not the expected bytes'
         aid.hook(*place(bank, address), original, bytes.fromhex(new))
     smooth = pack.component('smooth_scroll').group('smooth_scroll',
                                                    label='Smooth scrolling (from game RAM)',
@@ -1175,9 +1204,10 @@ def main():
     image = open(sys.argv[1], 'rb').read()
     header = 16 if image[:4] == b'NES\x1a' else 0
     data = image[header:]
-    assert zlib.crc32(data) == SOURCE_CRC, "not Jackie Chan's Action Kung Fu (USA)"
+    crc = zlib.crc32(data)
+    assert crc in NAMES, "not Jackie Chan's Action Kung Fu (USA), (Europe) or Jackie Chan (Japan)"
     assert len(sys.argv) > 3 and sys.argv[2] == '--pack', __doc__
-    pack(data, sys.argv[3])
+    pack(data, crc, sys.argv[3])
 
 
 if __name__ == '__main__':
