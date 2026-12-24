@@ -330,4 +330,5 @@ slowdown. Option bits: 0-2 as before, 3 `smooth_scroll`, 4 `margin_enemies`, 5 `
       the PPU draws on every play frame; no fraction (whole-pixel moves).
 - [x] Edge timing: things that come from above come with the game's vertical rows (unchanged).
 Skipped: `margin_freeze_slotless` (a sleeping enemy is the game's object in its slot).
-Open: owner test in the app; portable-state survey.
+Survey of portable states: better than the pack before (no difference from 1800 on).
+Open: owner test in the app.

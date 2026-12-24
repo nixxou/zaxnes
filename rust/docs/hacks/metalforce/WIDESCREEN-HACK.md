@@ -109,7 +109,9 @@ reach x 382 at 128 with the attacks out of 4:3, 255 with them limited; no sprite
 with "Enemies in the margins" off; a flyer set off at x 187 at margin 0 is set off at 315 at 128,
 at 187 with the edge spawns off; the camera report the scroll the PPU draws on 894 of 900 frames
 (the others a death's black frames); at 248 pixels an entry the original makes (mission 1, entry
-54) was lost without the reserve, made with it.
+54) was lost without the reserve, made with it; with the attacks out of 4:3, sleeping enemies at
+x 328 to 386 woken by the player's shots (none with them limited). Portable states (survey, states
+at 900, 1800, 3000 frames): no load refused; no difference from 1800 on either way.
 
 CPU time: 64 lines of overclock (`$5006`) pay for the hack's work and the enemies of the margins;
 255 with the option "No slowdown". Measured over 1800 frames of play (missions 1, 3 and 6, holding
