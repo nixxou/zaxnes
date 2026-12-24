@@ -112,6 +112,11 @@ pub struct ImguiFrontend {
     /// the scrollbar of the console's lists.
     touch_point: Option<[f32; 2]>,
     touch_was_down: bool,
+    /// A free finger resting on the screen of the console: past [`LONG_PRESS_SECONDS`] still,
+    /// it clicks where it is and holds what it pressed until it lifts (owner, web page).
+    touch_hold: Option<TouchHold>,
+    /// The mouse pressed A on a row of the console and its button is still down.
+    mouse_holds_a: bool,
     /// How far fingers slid down off the pad, in pixels, not yet turned into rows (Rust-only).
     swipe: f32,
     /// The system's keyboard is up for the console's keyboard screen (Android, Rust-only).
@@ -255,6 +260,8 @@ impl ImguiFrontend {
             taps: Vec::new(),
             touch_point: None,
             touch_was_down: false,
+            touch_hold: None,
+            mouse_holds_a: false,
             swipe: 0.0,
             system_typing: false,
             last_key_down: None,
@@ -670,7 +677,11 @@ impl ImguiFrontend {
                     // The mouse of the desktop (owner request), but not through a menu of the
                     // bar over it.
                     if !device && !self.ui.menu_engaged() {
-                        handheld.update_pointer(&pointer_input(ui), frame);
+                        let pressed_a = handheld.update_pointer(&pointer_input(ui), frame);
+                        self.mouse_holds_a = (self.mouse_holds_a || pressed_a)
+                            && ui.is_mouse_down(imgui::MouseButton::Left);
+                    } else {
+                        self.mouse_holds_a = false;
                     }
                     // A tap of a touch screen is a click (Rust-only, owner request): the rows,
                     // and the hints of the buttons the touch pad does not have.
@@ -690,6 +701,8 @@ impl ImguiFrontend {
                             || self.touch_was_down
                             || self.swipe != 0.0);
                     if device || web_touch {
+                        #[allow(clippy::cast_precision_loss)] // a window's height
+                        let slop = sizes.drawable.1 as f32 * 0.03;
                         touch_on_console(
                             handheld,
                             frame,
@@ -697,8 +710,14 @@ impl ImguiFrontend {
                             &mut self.swipe,
                             self.touch_point,
                             &mut self.touch_was_down,
+                            &mut self.touch_hold,
+                            slop,
                         );
+                    } else {
+                        self.touch_hold = None;
                     }
+                    let finger = self.touch_hold.is_some_and(|hold| hold.holds_a);
+                    handheld.set_pointer_holds_a(self.mouse_holds_a || finger);
                 }
                 handheld.draw(ui, frame);
                 self.pictures.extend(handheld.take_picture_updates());
@@ -961,30 +980,96 @@ impl ImguiFrontend {
     }
 }
 
+/// How long a free finger rests still on the console's screen before it clicks there: a press
+/// held, for the rows a hold acts on (the widescreen button, Exit), where a tap clicks only as
+/// the finger lifts (owner, web page, 2026-12-24).
+const LONG_PRESS_SECONDS: f32 = 0.25;
+
+/// A free finger down on the console's screen, followed for its long press.
+#[derive(Debug, Clone, Copy)]
+struct TouchHold {
+    /// Where it went down, in drawable pixels.
+    start: [f32; 2],
+    /// How long it has been down.
+    held: f32,
+    /// It slid away or grabbed the scrollbar: no long press.
+    moved: bool,
+    /// It clicked already: its lift taps nothing.
+    clicked: bool,
+    /// Its click pressed A, held while it stays down.
+    holds_a: bool,
+}
+
 /// The fingers on the screen of a handheld, over the console's screens: a finger on a list's
 /// scrollbar drags it (owner request), one sliding over a menu scrolls it — a row per row's
-/// height, the list following the finger (Rust-only, owner request) — and a tap is a click.
+/// height, the list following the finger (Rust-only, owner request) — a tap is a click, and a
+/// finger resting still clicks and holds what it pressed (`hold`).
+#[allow(clippy::too_many_arguments)]
 fn touch_on_console(
     handheld: &mut HandheldUi,
     frame: &mut UiFrame<'_>,
-    taps: Vec<[f32; 2]>,
+    mut taps: Vec<[f32; 2]>,
     swipe: &mut f32,
     point: Option<[f32; 2]>,
     was_down: &mut bool,
+    hold: &mut Option<TouchHold>,
+    slop: f32,
 ) {
-    if finger_on_scrollbar(handheld, frame, point, was_down) {
+    let on_bar = finger_on_scrollbar(handheld, frame, point, was_down);
+    if on_bar {
         // The finger dragging the scrollbar does not slide the list as well.
         *swipe = 0.0;
+    }
+    // The long press: the finger's own lift taps nothing once it clicked.
+    match (point, hold.as_mut()) {
+        (Some(at), Some(down)) => {
+            down.held += frame.real_seconds;
+            let [dx, dy] = [at[0] - down.start[0], at[1] - down.start[1]];
+            down.moved |= on_bar || dx.hypot(dy) > slop;
+        }
+        (Some(at), None) => {
+            *hold = Some(TouchHold {
+                start: at,
+                held: 0.0,
+                moved: on_bar,
+                clicked: false,
+                holds_a: false,
+            });
+        }
+        (None, Some(down)) => {
+            if down.clicked {
+                let start = down.start;
+                taps.retain(|tap| (tap[0] - start[0]).hypot(tap[1] - start[1]) > slop);
+            }
+            *hold = None;
+        }
+        (None, None) => {}
     }
     let row = handheld.row_height().max(1.0);
     let rows = (*swipe / row).trunc();
     *swipe -= rows * row;
     if rows != 0.0 {
+        if let Some(down) = hold.as_mut() {
+            down.moved = true;
+        }
         let input = PointerInput {
             wheel: rows,
             ..Default::default()
         };
         handheld.update_pointer(&input, frame);
+    }
+    if let Some(down) = hold
+        .as_mut()
+        .filter(|down| !down.moved && !down.clicked && down.held >= LONG_PRESS_SECONDS)
+    {
+        down.clicked = true;
+        let input = PointerInput {
+            position: down.start,
+            clicked: true,
+            button: super::handheld::pointer::Hold::Down,
+            ..Default::default()
+        };
+        down.holds_a = handheld.update_pointer(&input, frame);
     }
     for tap in taps {
         let input = PointerInput {

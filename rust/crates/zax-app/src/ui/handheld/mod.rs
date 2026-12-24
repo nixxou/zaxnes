@@ -154,6 +154,9 @@ pub struct HandheldUi {
     /// The seconds the in-game menu's Exit has been held (owner request, 2026-11-29: released,
     /// it quits; held, the program restarts).
     exit_hold: Option<f32>,
+    /// A finger or the mouse that pressed A on a row and stays down: A held for the holds of
+    /// the widescreen button and of Exit, as a pad's A would be (owner, web page, 2026-12-24).
+    pointer_holds_a: bool,
     /// Where the hacks go back to: the list, the game's options or the in-game menu.
     hacks_return: Screen,
     /// The Controls screen (lot CONTROLLER, P6).
@@ -302,6 +305,7 @@ impl HandheldUi {
             cheats: None,
             widescreen_hold: None,
             exit_hold: None,
+            pointer_holds_a: false,
             hacks_return: Screen::Home,
             overscan: OverscanModel::new(false),
             controls: ControlsScreen::default(),
@@ -928,7 +932,7 @@ impl HandheldUi {
         let Some(mut hold) = self.widescreen_hold.take() else {
             return;
         };
-        if pad.is_held(hold.button) {
+        if pad.is_held(hold.button) || self.pointer_holds_a {
             hold.held += seconds;
             if hold.held >= WIDESCREEN_HOLD_SECONDS {
                 self.open_hacks(
@@ -962,7 +966,7 @@ impl HandheldUi {
         let Some(held) = self.exit_hold.take() else {
             return;
         };
-        if pad.is_held(PadButton::A) {
+        if pad.is_held(PadButton::A) || self.pointer_holds_a {
             let held = held + seconds;
             if held >= RESTART_HOLD_SECONDS {
                 crate::restart::request();
@@ -993,11 +997,11 @@ impl HandheldUi {
     }
 
     /// The mouse of the desktop's console mode (owner request): what it did over the screen
-    /// drawn last frame, as presses of the pad. Nothing in game.
-    pub fn update_pointer(&mut self, input: &PointerInput, frame: &mut UiFrame<'_>) {
+    /// drawn last frame, as presses of the pad. Nothing in game. Whether it pressed A.
+    pub fn update_pointer(&mut self, input: &PointerInput, frame: &mut UiFrame<'_>) -> bool {
         if self.screen == Screen::InGame && frame.host.pending_confirmation().is_none() {
             self.scroll.dragging = false;
-            return;
+            return false;
         }
         // The scrollbar of the list (owner request): grabbed, it scrolls the list as long as it
         // is held, and selects nothing; let go, it presses nothing either.
@@ -1015,13 +1019,13 @@ impl HandheldUi {
             {
                 self.scroll.first = Some(first);
             }
-            return;
+            return false;
         }
         if input.button == pointer::Hold::Pressed {
             if let Some(bar) = bar.filter(|bar| bar.contains(input.position)) {
                 self.scroll.dragging = true;
                 self.scroll.first = pointer::scrolled_first(&bar, input.position[1]);
-                return;
+                return false;
             }
         }
         // The wheel and a finger's slide scroll the list too, without moving its selection.
@@ -1070,11 +1074,11 @@ impl HandheldUi {
             match hit {
                 Some(pointer::ZoneAction::FilterField) => {
                     self.start_filter();
-                    return;
+                    return false;
                 }
                 Some(pointer::ZoneAction::FilterClear) => {
                     self.clear_filter();
-                    return;
+                    return false;
                 }
                 _ => self.stop_filter(),
             }
@@ -1084,12 +1088,20 @@ impl HandheldUi {
         // row clicked stays under the pointer for the click that launches it, where a press
         // of the pad would bring the list back round its new selection.
         let kept = pointer::kept_first(&self.zones.borrow(), &input);
+        let pressed_a = presses.contains(&PadButton::A);
         for button in presses {
             self.press(button, frame);
         }
         if kept.is_some() {
             self.scroll.first = kept;
         }
+        pressed_a
+    }
+
+    /// Whether a finger or the mouse that pressed A on a row is still down: the holds of the
+    /// widescreen button and of Exit count it as A held.
+    pub const fn set_pointer_holds_a(&mut self, held: bool) {
+        self.pointer_holds_a = held;
     }
 
     /// Whether the pointer holds the scrollbar of a list: a finger doing so does not swipe.
