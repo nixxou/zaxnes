@@ -40,6 +40,9 @@ pub const SOURCE_CRC: u32 = 0x2CAA_E01C;
 
 const CAMERA_HIGH: u16 = 0x00B7;
 const CAMERA_LOW: u16 = 0x00B9;
+/// The farthest the camera goes in the stage (`$EC9A`).
+const MAX_CAMERA_HIGH: u16 = 0x00BB;
+const MAX_CAMERA_LOW: u16 = 0x00BD;
 const RIGHT_LOW: u16 = 0x0300;
 const RIGHT_HIGH: u16 = 0x0301;
 const LEFT_LOW: u16 = 0x0302;
@@ -200,9 +203,13 @@ impl Felix {
 
     /// The metatiles of world column `column`: the ring's while it holds it, else decoded.
     fn column(memory: &DecoderMemory<'_>, column: i32) -> Option<[u8; ROWS]> {
-        if column < 0 {
-            return None;
-        }
+        // Past the stage's ends (left of x 0, right of the farthest camera's screen) the
+        // margins repeat its first or last column (the game decodes a column left of 0 as
+        // column 0): no hole beside a stage that goes on, a closed room framed.
+        let farthest = Self::word(memory, MAX_CAMERA_LOW, MAX_CAMERA_HIGH).max(0);
+        // (The screen shows the world from the camera's x to 248 pixels on, past the hidden
+        // first column.)
+        let column = column.clamp(0, ((farthest + 248) >> 4) - 1);
         if Self::in_ring(memory, column) {
             let start = RING + 32 * usize::try_from(column & 31).ok()?;
             let mut out = [0u8; ROWS];
@@ -267,9 +274,6 @@ impl Felix {
         let mut cache: Option<(i32, Option<[u8; ROWS]>)> = None;
         for column in columns {
             let world = first + column;
-            if world < 0 {
-                continue;
-            }
             let metatile_column = world >> 1;
             let metatiles = match cache {
                 Some((c, m)) if c == metatile_column => m,

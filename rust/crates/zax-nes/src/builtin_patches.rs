@@ -2065,6 +2065,25 @@ const FELIX_OPTIONS: &[HackOption] = &[
         bit: 3,
         default: false,
     },
+    // The stage map's objects of the columns past the game's window, within the wide view, made
+    // ahead (the game's own spawn) asleep: drawn, not run, touching nothing, woken where the
+    // game would make them; off, they appear where the game makes them (its window, some 96
+    // pixels past the screen: past it the game keeps no terrain they could live on).
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis fig?s dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The enemies asleep in the margins drawn in grey (`$3101 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis fig?s en gris",
+        bit: 6,
+        default: true,
+    },
 ];
 
 /// The options of the Kirby's Adventure pack.
