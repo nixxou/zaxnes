@@ -304,3 +304,30 @@ parked when a spawn finds the 14 slots full). The camera report checked through
       ones left are listed in each doc's limits.
 Open: with "No slowdown" off the games lag more than before (awake enemies); owner tests in the
 app pending for all six.
+
+## Metal Force (Korea) — parity (2026-12-24)
+
+Disassembly: `metalforcewide/disasm` (the owner's byte-identical one); the pack's places read
+there and in a plain listing of banks 13-15. The existing pack had enemies spawning, asleep (by
+screen x) and living in the margins, flyers at the wide edge, level select, invincibility and no
+slowdown. Option bits: 0-2 as before, 3 `smooth_scroll`, 4 `margin_enemies`, 5 `margin_freeze`,
+6 `margin_freeze_tint`, 7 `player_attacks_4_3`, 8 `margin_edge_spawns`, 9 `margin_reserve`.
+- [x] `margin_enemies` (on): off, the objects keep the game's window (no sprite off the screen
+      over 1500 frames of missions 1, 3, 6), the background stays wide.
+- [x] `margin_freeze` (on): asleep until the entry's list column reaches the original spawn window
+      (`$3C - 2` to `$3C + 18`): woken the very frame the original makes it (probe: every entry of
+      missions 1 and 3 at 128 and 248); off, awake at once, kept as far as they spawn.
+- [x] `margin_freeze_tint` (on): grey through `$5101 + 4n` (forward and backward OAM order), set
+      per enemy in the game's drawing loop (bank 14); up to 18 grey sprites at 128, none at 0.
+- [x] `player_attacks_4_3` (on): off, the player's shots go to x 382 at 128 (255 on) and hit the
+      margins' enemies through the game's own 16-bit test; a sleeping one touched wakes; the
+      enemies' shots live in the wide view too. The aim (`$A30C`) widened to 16 bits.
+- [x] `margin_edge_spawns` (on): the flyers' move to the wide edge (it was always on): set off at
+      315 instead of 187 at 128.
+- [x] `margin_reserve` (on): a spawn in a margin needs two of the six slots, else waits (8 places)
+      and is made when it can; at 248 an entry lost without it is made.
+- [x] `smooth_scroll` (component, hook after the game's frame `$EAEC`): `$35:$34 + $3A`, the scroll
+      the PPU draws on every play frame; no fraction (whole-pixel moves).
+- [x] Edge timing: things that come from above come with the game's vertical rows (unchanged).
+Skipped: `margin_freeze_slotless` (a sleeping enemy is the game's object in its slot).
+Open: owner test in the app; portable-state survey.
