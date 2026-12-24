@@ -214,6 +214,8 @@ pub const BLASTERMASTER_EUROPE_NTSC: &str = "Blaster Master (Europe) (NTSC) wide
 pub const METROID_USA: &str = "Metroid (USA) widescreen";
 /// Name of the Metroid (Europe) widescreen patch (advanced mode).
 pub const METROID_EUROPE: &str = "Metroid (Europe) widescreen";
+/// Name of the Contra (USA) widescreen patch.
+pub const CONTRA_USA: &str = "Contra (USA) widescreen";
 /// Name of the Mega Man (USA) widescreen patch (advanced mode).
 pub const MEGAMAN1_USA: &str = "Mega Man (USA) widescreen";
 /// Name of the Mega Man (Europe) widescreen patch (advanced mode).
@@ -249,7 +251,7 @@ pub const ROCKMAN6_JAPAN: &str = "Rockman 6 (Japan) widescreen";
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 72] = [
+const CATALOGUE: [BuiltinPatch; 73] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -2000,6 +2002,28 @@ const CATALOGUE: [BuiltinPatch; 72] = [
         zone_data: false,
         idle_loop: None,
     },
+    BuiltinPatch {
+        name: CONTRA_USA,
+        game: "Contra",
+        rom_name: "Contra (USA)",
+        source_crc: 0xF603_5030,
+        // A hack pack (`contrawide`, `tools/build.py --pack`): the code in the zone fantôme, the
+        // hooks checked and applied by the core, in two groups (the sprites, the enemies in the
+        // margins); "Invincible" and "Smooth scrolling" components of their own. No margin
+        // decoder: the game's two nametables hold the level 128 pixels each side of the screen.
+        bps: &[],
+        pack_file: "contra-usa-widescreen.zxpk",
+        options: CONTRA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop (the game runs in its NMI): LDA $1A / ADC $34 / STA $34 / JMP.
+        idle_loop: Some((0xC057, 0xC05D)),
+    },
 ];
 
 /// The options of the Kirby's Adventure pack.
@@ -2303,6 +2327,86 @@ const MEGAMAN3_OPTIONS: &[HackOption] = &[
         label: "Mega Man's attacks limited to 4:3",
         label_fr: "Attaques de Mega Man limitées au 4:3",
         bit: 7,
+        default: true,
+    },
+];
+
+/// The options of the Contra pack (`contrawide`): the common margin options, the players' shots
+/// kept to 4:3, the aids.
+const CONTRA_OPTIONS: &[HackOption] = &[
+    // The enemies in the margins: their 16-bit x, the level's list read ahead of the scroll, the
+    // game's removal at the wide view's edges.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // A testing aid: an enemy's touch or bullet kills no more (pits still do).
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time ($5006 = 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($64:$65) reported after the frame's logic ($C0A0), a component of its own.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // An enemy of the level's list made in the right margin asleep (drawn, not run) until it
+    // reaches the original screen.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis figés dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The asleep enemies drawn in grey (`$5101 + 4n` / `$5401 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: true,
+    },
+    // The players' shots kept to the original screen, as in the game.
+    HackOption {
+        key: "contra_attacks_4_3",
+        label: "The players' shots limited to 4:3",
+        label_fr: "Tirs des joueurs limités au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The soldiers the game runs in from the screen's edges come from the wide view's edges.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Edge spawns at the widescreen edge",
+        label_fr: "Apparitions au bord de l'écran élargi",
+        bit: 8,
+        default: true,
+    },
+    // An enemy of the list made in a margin only while it leaves two of the 16 slots free, else
+    // made later, where the game makes it.
+    HackOption {
+        key: "margin_reserve",
+        label: "Slots kept for the screen's enemies",
+        label_fr: "Cases gardées pour les ennemis de l'écran",
+        bit: 9,
         default: true,
     },
 ];
