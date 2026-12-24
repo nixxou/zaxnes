@@ -132,6 +132,8 @@ pub const SMB1_EUROPE_NTSC: &str = "Super Mario Bros. (Europe) (NTSC) widescreen
 pub const NG3_USA: &str = "Ninja Gaiden III (USA) widescreen";
 /// Name of the Ninja Ryuuken Den III (Japan) widescreen patch (advanced mode).
 pub const NG3_JAPAN: &str = "Ninja Ryuuken Den III (Japan) widescreen";
+/// Name of the Shadow of the Ninja (USA) widescreen patch (advanced mode).
+pub const SHADOW_OF_THE_NINJA_USA: &str = "Shadow of the Ninja (USA) widescreen";
 /// Name of the Nova the Squirrel pack (testing aids only, no widescreen yet).
 pub const NOVA_THE_SQUIRREL: &str = "Nova the Squirrel";
 /// Name of the Kirby's Adventure (USA) (Rev 1) pack: the widescreen's "No slowdown" (the margins
@@ -249,7 +251,7 @@ pub const ROCKMAN6_JAPAN: &str = "Rockman 6 (Japan) widescreen";
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 72] = [
+const CATALOGUE: [BuiltinPatch; 73] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -666,6 +668,29 @@ const CATALOGUE: [BuiltinPatch; 72] = [
         zone_data: true,
         // The frame's wait in bank 4: BIT $15 / BPL (the NMI sets $15).
         idle_loop: Some((0x9A77, 0x9A7A)),
+    },
+    BuiltinPatch {
+        name: SHADOW_OF_THE_NINJA_USA,
+        game: "Shadow of the Ninja",
+        rom_name: "Shadow of the Ninja (USA)",
+        source_crc: 0xDDD9_0C39,
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
+        // and applied by the core (the sprites, the enemies' zones and the objects' bounds in the
+        // margins); the ROM keeps its size (`shadowoftheninjawide`, `tools/build.py --pack`).
+        bps: &[],
+        pack_file: "shadow-of-the-ninja-usa-widescreen.zxpk",
+        options: SHADOW_OF_THE_NINJA_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the objects.
+        advanced: true,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop's wait for the NMI: LDA $C8 / CMP #$FF / BEQ (the NMI clears $C8).
+        idle_loop: Some((0xE109, 0xE10D)),
     },
     BuiltinPatch {
         name: SMB3_USA,
@@ -2907,6 +2932,76 @@ const NG3_OPTIONS: &[HackOption] = &[
     // With the objects awake, the second list's objects made ahead in the hack's reserve (its
     // own RAM, not the game's slots) where they live; off, shown still there (the previews) until
     // the game makes them; read at `$501D` bit 1.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra slots for the margins' enemies",
+        label_fr: "Cases en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+];
+
+/// The options of the Shadow of the Ninja (USA) pack (lot WIDE-NEW): Kirby's margin options and
+/// the aids, the same bits as the Mega Man packs where they have them.
+const SHADOW_OF_THE_NINJA_OPTIONS: &[HackOption] = &[
+    // Off: the objects keep the game's window (the background stays wide).
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // 255 lines of overclock instead of 64 ($5006): no lag frame.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($37:$36, 16ths of a pixel) reported as the frame's scroll is made from it.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // An enemy outside the game's own window (64 pixels each side of the screen) drawn only, its
+    // behaviour and collisions waiting for it to come in, where the game would have made it.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis figés dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The asleep enemies drawn in grey (`$5101 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: true,
+    },
+    // The ninja's attacks kept to the original screen, as in the game.
+    HackOption {
+        key: "ninja_attacks_4_3",
+        label: "The ninja's attacks limited to 4:3",
+        label_fr: "Attaques du ninja limitées au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The stage's enemies made 64 pixels past the wide view's edges instead of the screen's.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Edge spawns at the widescreen edge",
+        label_fr: "Apparitions au bord de l'écran élargi",
+        bit: 8,
+        default: true,
+    },
+    // An enemy made in a margin needs two free slots: one stays for the game's own.
     HackOption {
         key: "margin_reserve",
         label: "Extra slots for the margins' enemies",

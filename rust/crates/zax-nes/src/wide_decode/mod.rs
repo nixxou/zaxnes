@@ -32,6 +32,7 @@ mod megaman6;
 mod metalforce;
 mod metroid;
 mod ng3;
+mod shadow_of_the_ninja;
 mod smb1;
 mod smb2;
 mod smb3;
@@ -357,6 +358,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         metroid::SOURCE_CRC | metroid::SOURCE_CRC_EUROPE => Some(&metroid::Metroid),
         kirby::SOURCE_CRC => Some(&kirby::Kirby),
         crc if kirby::OTHER_CRCS.contains(&crc) => Some(&kirby::Kirby),
+        shadow_of_the_ninja::SOURCE_CRC => Some(&shadow_of_the_ninja::ShadowOfTheNinja),
         faxanadu::SOURCE_CRC
         | faxanadu::SOURCE_CRC_REV1
         | faxanadu::SOURCE_CRC_EUROPE
@@ -389,6 +391,9 @@ pub fn for_patch(patch: &str) -> Option<&'static dyn MarginDecoder> {
         }
         crate::builtin_patches::NG3_USA | crate::builtin_patches::NG3_JAPAN => {
             Some(&ng3::NinjaGaiden3)
+        }
+        crate::builtin_patches::SHADOW_OF_THE_NINJA_USA => {
+            Some(&shadow_of_the_ninja::ShadowOfTheNinja)
         }
         crate::builtin_patches::SMB2_USA | crate::builtin_patches::SMB2_USA_REV1 => {
             Some(&smb2::SuperMarioBros2)
