@@ -304,3 +304,27 @@ parked when a spawn finds the 14 slots full). The camera report checked through
       ones left are listed in each doc's limits.
 Open: with "No slowdown" off the games lag more than before (awake enemies); owner tests in the
 app pending for all six.
+
+## Zelda II (USA) — parity (2026-12-24)
+
+Studied from the FiendsOfTheElements disassembly in `z2wide/src` (the game's source); the pack is
+built from `z2pack` (`src/wide.s`, `tools/build.py`). USA only: the European and MMC5 packs are
+rebuilt from the same source with `-D LEGACY_OPTIONS` (their old behaviour, their two aids).
+Hack doc section 5.6; probes in `z2wide/probes/zz_z2_probe.rs` (states made from power-on).
+- [x] `margin_enemies` (bit 0, on): `WV_EM` (the enemies' margin) 0 when off; no sprite past an
+      edge in the field with it off.
+- [x] `margin_freeze` (bit 5, on) / `margin_freeze_tint` (bit 6, on): the level list's enemies
+      drawn through `LDE40`, not run, until on the 4:3 screen; generators, items, doors and
+      elevators never asleep. Field encounter: 5 Bits/Bots asleep at -64..400, 0 moves asleep in
+      600 frames, 6 grey sprites at most.
+- [x] `link_attacks_4_3` (bit 7, on): off, the flying blade/flame flies to 358 at margin 112 and
+      kills the Bot at 272 and the Bit at 320 (game's hit routine, 16-bit placement); on, gone at
+      246, no hit.
+- [x] `margin_edge_spawns` (bit 8, on): the existing edge spawns behind the option (checked in
+      the code only).
+- [x] `smooth_scroll` (bit 3, component, hook `$D545`): picture camera = drawn scroll + steady
+      1.5 px steps, widescreen on and off.
+- [x] Portable states survey (Zelda II packs): no change (all zeros).
+- Skipped: `level_select` (open world), `margin_reserve`/`slotless` (6 slots, nothing made
+  ahead), enemies' projectiles in the margins (the game ends them at the edge).
+Open: an owner run in the app; edge spawns not seen in a probe (no generator area state).

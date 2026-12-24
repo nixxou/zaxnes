@@ -260,6 +260,15 @@ const CATALOGUE: [BuiltinPatch; 72] = [
         bps: include_bytes!("../patches/zelda2-usa-widescreen.zxpk"),
         pack_file: "",
         options: &[
+            // The common margin options (WIDE-PARITY): off, the side view's enemies show and
+            // spawn where the original screen has them (the background still widens).
+            HackOption {
+                key: "margin_enemies",
+                label: "Enemies in the margins",
+                label_fr: "Ennemis dans les marges",
+                bit: 0,
+                default: true,
+            },
             // A testing aid, a component of its own (with or without the widescreen): no hit
             // hurts Link (pits and lava still kill).
             HackOption {
@@ -276,6 +285,50 @@ const CATALOGUE: [BuiltinPatch; 72] = [
                 label: "No slowdown",
                 label_fr: "Sans ralentissements",
                 bit: 2,
+                default: true,
+            },
+            // The side view's scroll ($072A:$072C, Link's fraction $03D6) reported when its frame
+            // is done ($D545), a component of its own (WIDE-PARITY).
+            HackOption {
+                key: "smooth_scroll",
+                label: "Smooth scrolling (from game RAM)",
+                label_fr: "Défilement lissé (RAM du jeu)",
+                bit: 3,
+                default: false,
+            },
+            // An enemy of the level list in a margin drawn but not run until it reaches the
+            // original screen (the generators, items and elevators always run).
+            HackOption {
+                key: "margin_freeze",
+                label: "Enemies asleep in the margins",
+                label_fr: "Ennemis figés dans les marges",
+                bit: 5,
+                default: true,
+            },
+            // The asleep enemies drawn in grey (`$5101 + 4n` bit 0).
+            HackOption {
+                key: "margin_freeze_tint",
+                label: "Asleep enemies in grey",
+                label_fr: "Ennemis figés en gris",
+                bit: 6,
+                default: true,
+            },
+            // Link's flying blade and flame kept to the original screen, as in the game; off,
+            // they fly on into the margins and hit the enemies there.
+            HackOption {
+                key: "link_attacks_4_3",
+                label: "Link's attacks limited to 4:3",
+                label_fr: "Attaques de Link limitées au 4:3",
+                bit: 7,
+                default: true,
+            },
+            // The enemies the game makes at an edge of the screen (Mobys, Moblins, Tinsuits, Mau
+            // and Ra heads) come in from the wide picture's edge; off, from the screen's.
+            HackOption {
+                key: "margin_edge_spawns",
+                label: "Edge spawns at the widescreen edge",
+                label_fr: "Apparitions au bord de l'écran élargi",
+                bit: 8,
                 default: true,
             },
         ],
