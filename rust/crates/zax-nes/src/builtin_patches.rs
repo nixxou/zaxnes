@@ -2980,6 +2980,15 @@ const BATMAN_OPTIONS: &[HackOption] = &[
         bit: 3,
         default: false,
     },
+    // A testing aid, a component of its own: Start in the pause (Select) ends it and goes on
+    // to the next area.
+    HackOption {
+        key: "level_select",
+        label: "Level select (pause, then Start: next area)",
+        label_fr: "Sélecteur de niveau (pause, puis Start : zone suivante)",
+        bit: 4,
+        default: false,
+    },
     // An enemy of the list outside the original window (64 pixels past the 4:3 screen) drawn,
     // not run, until it comes back within it.
     HackOption {
