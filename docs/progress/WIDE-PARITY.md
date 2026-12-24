@@ -359,3 +359,30 @@ its `disasm`, local probes in its `probes`). USA only; Japan and Europe rebuilt,
 - [x] `margin_reserve`: slots full 724 / 2388 frames of 6000 at margins 128 / 248 before, 86 / 460 after; list enemies seen on the 4:3 screen 21 / 19 (14 without).
 Open: lag with No slowdown on in crowded places (29 frames over 6000 of area 1, the old pack 0),
 the overhead view not played headless (the area select did not take the probe's inputs), the owner's run in the app.
+
+## Excitebike (Japan, USA) — parity (2026-12-24)
+
+Branch `feat/wp-excitebike` (worktree `wt-wp-excitebike`); pack sources `excitebikewide` (not
+committed there, the coordinator commits). Studied from `excitebikewide/disasm/prg.asm`. The game
+has riders, not enemies: 3 rival slots (rider 0 the player), made at x -96 (from behind, speed 4)
+or 320 (ahead, speed 0) and kept from -112 to 367, the track they ride a ring of 64 columns in RAM
+known from about -100 to 408. Both packs (USA, Europe: its race loop calls the drawing six bytes
+earlier, `$C9ED`) rebuilt each step.
+- [x] `margin_enemies` (bit 0, on): the riders in the margins (the pack had them always), now an
+      option; off, the game's hiding and places (probe: made at -96 / 320, kept within -113 / 373).
+- [x] Removal past the wide view (with `margin_enemies`): page 0 below max(min($90, 216-M), 8),
+      page 2 from max($70, min(M+$30, $F8)) (the page never wraps: $FF or 3 would be the screen).
+- [x] `margin_edge_spawns` (bit 8, on): riders made at the wide edges when farther than the game's
+      places (-M-24 down to -232, 256+M up to 464), the track column moved as far.
+- [x] `margin_freeze` (bit 5, on) / `margin_freeze_tint` (bit 6, on): a rider past the game's
+      places (made at a wide edge, or gone past the game's removal) asleep: its 45 tables held
+      (restored before each draw), only moved at its speed; wakes between the game's places. Grey
+      through `$5101 + 4n` (9 sprites a rider).
+- [x] `smooth_scroll` (bit 3, component): the 512-pixel scroll in 16 bits, the player's fraction
+      `$0394`, after the race's camera move; probe: reported = drawn on every race frame.
+- [x] Not applicable: `<hero>_attacks_4_3` (the player never leaves the screen; riders collide
+      only on the screen's page), `invincible` (no damage), `level_select` (its own track select),
+      `margin_reserve` / `margin_freeze_slotless` (3 slots, nothing waiting).
+- [x] Portable states survey: no load refused, pictures the same.
+Open: the finish-piece rider (`$DBC4`) pops at the game's place; past a margin of 208 riders are
+made/removed inside the view; owner test in the app.
