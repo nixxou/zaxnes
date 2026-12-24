@@ -501,3 +501,5 @@ new code work too. Nothing changed in the pack.
       sprite high bytes only for the sprites a slot really wrote (the Horsehead popping in, the
       boss and its life bar jumping 256 px). Replayed: all four gone.
 Open: the palaces' projectiles still end at the screen's edge.
+
+2026-12-24: Zelda II (USA) validated by the owner in the app after the movie fixes (torches, desert rocks, outdoor projectiles, per-slot sprite high bytes). Open: palace projectiles still end at the 4:3 edge.
