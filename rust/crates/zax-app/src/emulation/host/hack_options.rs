@@ -118,6 +118,9 @@ fn is_on(stored: &str, patch: &str, option: &HackOption) -> bool {
 pub(super) fn is_on_or(stored: &str, patch: &str, key: &str, default: bool) -> bool {
     stored_value(stored, patch, key)
         .or_else(|| stored_value(stored, COMMON, common_key(key)))
+        // An option repeated from pack to pack follows the options window's common default
+        // first, its pack's own default only where there is none (owner, 2026-12-24).
+        .or_else(|| common_default(common_key(key)))
         .unwrap_or(default)
 }
 
@@ -137,7 +140,7 @@ const ATTACKS_4_3: &str = "attacks_4_3";
 /// The common defaults the desktop options window offers besides [`COMMON_OPTIONS`]
 /// (owner request, 2026-12-22), with the default of the packs that have them.
 const DESKTOP_COMMON: [(&str, bool); 3] = [
-    (ATTACKS_4_3, false),
+    (ATTACKS_4_3, true),
     ("margin_freeze_slotless", true),
     ("margin_reserve", true),
 ];

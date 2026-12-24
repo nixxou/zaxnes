@@ -165,9 +165,9 @@ game has not built are previews). Zaxnes writes their bits at `$500A` every fram
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock instead of 64 |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | an aid: at the main loop's wait, in play while the screen scrolls across, the camera reported at `$57F0`-`$57F3` (status `$03` last): the screen's left room on the map (`$50`, less one scrolling right past 0) and the scroll `$FD`; when the screen moved as far as Samus, its fraction is hers (`$0311`, `SamusSubPixelX` in the disassembly) |
 | 4 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the enemies shown, living and previewed within the margins; off, the original screen's, no previews |
-| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | **on** | a room's enemy asleep in a margin until it reaches the original screen (the hack's behaviour from the start); off, awake within the margins |
-| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | off | the asleep enemies and the previews drawn in grey |
-| 7 | `samus_attacks_4_3` | Samus' attacks limited to 4:3 / Attaques de Samus limitées au 4:3 | off | her shots and bombs kept to the original screen's test (removed when they leave it); off, they live within the margins |
+| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | **on** (the common default) | a room's enemy asleep in a margin until it reaches the original screen (the hack's behaviour from the start); off, awake within the margins |
+| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | **on** (the common default) | the asleep enemies and the previews drawn in grey |
+| 7 | `samus_attacks_4_3` | Samus' attacks limited to 4:3 / Attaques de Samus limitées au 4:3 | **on** (the common default) | her shots and bombs kept to the original screen's test (removed when they leave it); off, they live within the margins |
 
 The options live in Zaxnes (`rust/crates/zax-nes/src/builtin_patches.rs`, `CATALOGUE`); the ROM does
 not depend on them being set.

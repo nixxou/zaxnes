@@ -1946,7 +1946,7 @@ const KIRBY_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: false,
+        default: true,
     },
     // The enemies asleep in the margins drawn in grey.
     HackOption {
@@ -1954,7 +1954,7 @@ const KIRBY_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: false,
+        default: true,
     },
     // Kirby and what he throws (star, puffs: slots 0 to 8) drawn and kept on the original
     // screen only, as in the game: his attacks do not reach the margins.
@@ -1963,7 +1963,7 @@ const KIRBY_OPTIONS: &[HackOption] = &[
         label: "Kirby's attacks limited to 4:3",
         label_fr: "Attaques de Kirby limitées au 4:3",
         bit: 7,
-        default: false,
+        default: true,
     },
     // Experimental (owner request), in the Hacks: the playfield shifted by the camera's
     // fraction of a pixel, which the pack's code reports (`report_camera`), the sprites that move
@@ -2147,7 +2147,7 @@ const MEGAMAN3_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: false,
+        default: true,
     },
     // The dormant enemies drawn in grey (`$5101 + 4n` / `$5401 + 4n` bit 0).
     HackOption {
@@ -2155,7 +2155,7 @@ const MEGAMAN3_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: false,
+        default: true,
     },
     // Mega Man's weapons kept to the original screen, as in the game: off by default, they fly
     // on into the margins and hit the enemies there (Mega Man's touch never).
@@ -2164,7 +2164,7 @@ const MEGAMAN3_OPTIONS: &[HackOption] = &[
         label: "Mega Man's attacks limited to 4:3",
         label_fr: "Attaques de Mega Man limitées au 4:3",
         bit: 7,
-        default: false,
+        default: true,
     },
 ];
 
@@ -2210,7 +2210,7 @@ const MEGAMAN1_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: false,
+        default: true,
     },
     // The dormant enemies drawn in grey (`$5101 + 4n` / `$5401 + 4n` bit 0).
     HackOption {
@@ -2218,7 +2218,7 @@ const MEGAMAN1_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: false,
+        default: true,
     },
     // Mega Man's weapons kept to the original screen, as in the game: off by default, they fly
     // on into the margins and hit the enemies there (Mega Man's touch never).
@@ -2227,7 +2227,7 @@ const MEGAMAN1_OPTIONS: &[HackOption] = &[
         label: "Mega Man's attacks limited to 4:3",
         label_fr: "Attaques de Mega Man limitées au 4:3",
         bit: 7,
-        default: false,
+        default: true,
     },
 ];
 
@@ -2273,7 +2273,7 @@ const MEGAMAN2_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: false,
+        default: true,
     },
     // The dormant enemies drawn in grey (`$5101 + 4n` / `$5401 + 4n` bit 0).
     HackOption {
@@ -2281,7 +2281,7 @@ const MEGAMAN2_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: false,
+        default: true,
     },
     // Mega Man's weapons kept to the original screen, as in the game: off by default, they fly
     // on into the margins and hit the enemies there (Mega Man's touch never).
@@ -2290,7 +2290,7 @@ const MEGAMAN2_OPTIONS: &[HackOption] = &[
         label: "Mega Man's attacks limited to 4:3",
         label_fr: "Attaques de Mega Man limitées au 4:3",
         bit: 7,
-        default: false,
+        default: true,
     },
 ];
 
@@ -2393,7 +2393,7 @@ const METROID_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: false,
+        default: true,
     },
     // The asleep enemies and the previews drawn in grey (`$5101 + 4n` bit 0).
     HackOption {
@@ -2401,7 +2401,7 @@ const METROID_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: false,
+        default: true,
     },
     // Samus' shots kept to the original screen, as in the game: off by default, they fly on
     // within the margins (the game's own test of the margins) and hit the enemies there.
@@ -2410,7 +2410,7 @@ const METROID_OPTIONS: &[HackOption] = &[
         label: "Samus' attacks limited to 4:3",
         label_fr: "Attaques de Samus limitées au 4:3",
         bit: 7,
-        default: false,
+        default: true,
     },
 ];
 
@@ -2534,7 +2534,7 @@ const NG3_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 5,
-        default: false,
+        default: true,
     },
     // Ryu's sword and weapons kept to the original screen, as in the game: off by default, they
     // hit what is in the margins (an object hit there wakes).
@@ -2543,7 +2543,7 @@ const NG3_OPTIONS: &[HackOption] = &[
         label: "Ryu's attacks limited to 4:3",
         label_fr: "Attaques de Ryu limitées au 4:3",
         bit: 6,
-        default: false,
+        default: true,
     },
     // The objects outside the original screen dormant: off by default, as the common default of
     // the options window, which every pack follows (owner, 2026-12-22); off, they live in the
@@ -2553,7 +2553,7 @@ const NG3_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 7,
-        default: false,
+        default: true,
     },
     // With the objects awake, the second list's objects made ahead in the hack's reserve (its
     // own RAM, not the game's slots) where they live; off, shown still there (the previews) until
@@ -2621,7 +2621,7 @@ const SMB1_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: false,
+        default: true,
     },
     // The asleep enemies (the previews of the right margin) drawn in grey, Kirby's key and bit:
     // their sprites of the second page flagged (`$5401 + 4n` bit 0).
@@ -2630,7 +2630,7 @@ const SMB1_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: false,
+        default: true,
     },
     // The objects the game makes at its screen's edge (the water generator's Cheep Cheeps, a
     // frenzy's Bullet Bills, Bowser's flames) made at the wide picture's edge, so that they come
@@ -2652,7 +2652,7 @@ const SMB1_OPTIONS: &[HackOption] = &[
         label: "Mario's attacks limited to 4:3",
         label_fr: "Attaques de Mario limitées au 4:3",
         bit: 7,
-        default: false,
+        default: true,
     },
 ];
 
@@ -2708,7 +2708,7 @@ const SMB3_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: false,
+        default: true,
     },
     // The asleep enemies drawn in grey (the console page's flags, `$5101 + 4n` bit 0).
     HackOption {
@@ -2716,7 +2716,7 @@ const SMB3_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: false,
+        default: true,
     },
     // Mario's fireballs and hammers kept to the game's screen, as in the game: off by default (as
     // SMB1's key), they fly to the wide view's edges and hit the margins' enemies.
@@ -2725,7 +2725,7 @@ const SMB3_OPTIONS: &[HackOption] = &[
         label: "Mario's attacks limited to 4:3",
         label_fr: "Attaques de Mario limitées au 4:3",
         bit: 7,
-        default: false,
+        default: true,
     },
     // The Spike Cheeps and Parabeetles made at the wide view's edges; read at `$501D`.
     HackOption {
@@ -2800,7 +2800,7 @@ const MEGAMAN4_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: false,
+        default: true,
     },
     // The dormant enemies drawn in grey (`$5101 + 4n` / `$5401 + 4n` bit 0).
     HackOption {
@@ -2808,7 +2808,7 @@ const MEGAMAN4_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: false,
+        default: true,
     },
     // Mega Man's weapons kept to the original screen, as in the game: off by default, they fly
     // on into the margins and hit the enemies there (Mega Man's touch never).
@@ -2817,7 +2817,7 @@ const MEGAMAN4_OPTIONS: &[HackOption] = &[
         label: "Mega Man's attacks limited to 4:3",
         label_fr: "Attaques de Mega Man limitées au 4:3",
         bit: 7,
-        default: false,
+        default: true,
     },
 ];
 
@@ -2863,7 +2863,7 @@ const MEGAMAN5_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: false,
+        default: true,
     },
     // The dormant enemies drawn in grey (`$5101 + 4n` / `$5401 + 4n` bit 0).
     HackOption {
@@ -2871,7 +2871,7 @@ const MEGAMAN5_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: false,
+        default: true,
     },
     // Mega Man's weapons kept to the original screen, as in the game: off by default, they fly
     // on into the margins and hit the enemies there (Mega Man's touch never).
@@ -2880,7 +2880,7 @@ const MEGAMAN5_OPTIONS: &[HackOption] = &[
         label: "Mega Man's attacks limited to 4:3",
         label_fr: "Attaques de Mega Man limitées au 4:3",
         bit: 7,
-        default: false,
+        default: true,
     },
 ];
 
@@ -2926,7 +2926,7 @@ const MEGAMAN6_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: false,
+        default: true,
     },
     // The dormant enemies drawn in grey (`$5101 + 4n` / `$5401 + 4n` bit 0).
     HackOption {
@@ -2934,7 +2934,7 @@ const MEGAMAN6_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: false,
+        default: true,
     },
     // Mega Man's weapons kept to the original screen, as in the game: off by default, they fly
     // on into the margins and hit the enemies there (Mega Man's touch never).
@@ -2943,7 +2943,7 @@ const MEGAMAN6_OPTIONS: &[HackOption] = &[
         label: "Mega Man's attacks limited to 4:3",
         label_fr: "Attaques de Mega Man limitées au 4:3",
         bit: 7,
-        default: false,
+        default: true,
     },
     // The reserve (8 entries out of the game's slots): asleep enemies wait there; awake, the
     // farthest margin enemy sleeps there when a spawn finds the 14 slots full. Read at `$501D`
@@ -3009,7 +3009,7 @@ const CASTLEVANIA_OPTIONS: &[HackOption] = &[
         label: "Simon's attacks limited to 4:3",
         label_fr: "Attaques de Simon limitées au 4:3",
         bit: 7,
-        default: false,
+        default: true,
     },
     // The spawners' enemies (zombies, bats, Medusa heads...) made at the margins' edges instead of
     // the screen's; read at `$501D`.
@@ -3118,7 +3118,7 @@ const SMB2_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: false,
+        default: true,
     },
     // The asleep enemies drawn in grey (the console page's flags, `$5101 + 4n` bit 0).
     HackOption {
@@ -3126,7 +3126,7 @@ const SMB2_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: false,
+        default: true,
     },
     // What the player throws kept to the game's own bounds (48 pixels past the screen's edges):
     // off by default, as Kirby's, a vegetable reaches the margins' enemies.
@@ -3135,7 +3135,7 @@ const SMB2_OPTIONS: &[HackOption] = &[
         label: "Throws limited to 4:3",
         label_fr: "Lancers limités au 4:3",
         bit: 7,
-        default: false,
+        default: true,
     },
     // The swarms' enemies (Albatoss, Beezo) made at the wide view's edges; read at `$501D`.
     HackOption {
@@ -3166,8 +3166,8 @@ pub const COMMON_OPTIONS: [(&str, bool); 7] = [
     ("level_select", false),
     // Kirby's margin behaviour, meant for other games too (owner, 2026-11-18).
     ("margin_enemies", true),
-    ("margin_freeze", false),
-    ("margin_freeze_tint", false),
+    ("margin_freeze", true),
+    ("margin_freeze_tint", true),
     // The objects a game makes at its screen's edge made at the wide picture's edge (owner,
     // 2026-12-21: for every widescreen hack, as each one gets it).
     ("margin_edge_spawns", true),

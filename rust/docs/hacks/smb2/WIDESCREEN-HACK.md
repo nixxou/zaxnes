@@ -76,8 +76,8 @@ own bounds moved out.
 | 2 | `no_slowdown` | No slowdown | on | 255 lines of overclock a frame |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) | off | an aid |
 | 4 | `margin_enemies` | Enemies in the margins | on | off: the game's own bounds at every hook |
-| 5 | `margin_freeze` | Enemies asleep in the margins | off | an enemy of the area's records made past the game's own column sleeps (drawn, its timers running) until that column reaches it |
-| 6 | `margin_freeze_tint` | Asleep enemies in grey | off | |
+| 5 | `margin_freeze` | Enemies asleep in the margins | **on** (the common default) | an enemy of the area's records made past the game's own column sleeps (drawn, its timers running) until that column reaches it |
+| 6 | `margin_freeze_tint` | Asleep enemies in grey | **on** (the common default) | |
 | 7 | `smb2_attacks_4_3` | Throws limited to 4:3 | off | what the player threw (`ObjectProjectileTimer` set) despawned at the game's own bounds |
 | 8 | `margin_edge_spawns` | Edge spawns at the widescreen edge | on | read at `$501D` bit 0 |
 | 9 | `margin_reserve` | Extra slots for the margins' enemies | on | read at `$501D` bit 1 |
