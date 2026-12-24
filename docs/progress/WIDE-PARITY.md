@@ -386,3 +386,29 @@ earlier, `$C9ED`) rebuilt each step.
 - [x] Portable states survey: no load refused, pictures the same.
 Open: the finish-piece rider (`$DBC4`) pops at the game's place; past a margin of 208 riders are
 made/removed inside the view; owner test in the app.
+
+## Faxanadu (USA) — parity (2026-12-24)
+
+Disassembly: `faxanaduwide/disasm` (byte-identical rebuild). The pack (`tools/build_pack.py`, a
+small Python assembler, code in the execution zone) had only aids: level select, invincible,
+infinite money; the widescreen is the margin decoder's (neighbouring rooms). Hack doc (new):
+`rust/docs/hacks/faxanadu/WIDESCREEN-HACK.md`, from `tools/doc_body.md` + `tools/make_doc.py`.
+- [x] `smooth_scroll` (bit 3, component, (USA) only): the frame's wait `$CA25` reports `$0D:$0C`
+      (the slides carry/borrow into `$0D`: one 16-bit camera). The slides are 4 px a frame, which
+      the core's motion filter (`< 4.0`) dropped as a jump: now `<= 4.0` (nes_core.rs). Probe:
+      `picture_camera()` mod 512 = the scroll the PPU drew on every frame of a slide, 256 frames
+      of 4 px motion on the walk, margin 128 and 0; Rev 1 the same.
+- [x] `no_slowdown` (bit 4, on, component, (USA) only): the NMI's `LDA #0 / STA $2003` (`$C9A8`)
+      calls code writing `$5006` = 255. No NMI-skip lag measured on the walk, but the multi-frame
+      work speeds up (area entry slide 5 frames instead of 10, the first room slide 17 frames
+      sooner).
+- [x] States: on->off, off->on and on->on at a slide, 30 frames, RAM identical; the pack survey
+      (ZAXNES_PACK_ROMS, Faxanadu) all 0.
+- [x] Skipped (doc 3.3): every enemy option (`margin_enemies`, `margin_freeze`, `_tint`,
+      `margin_reserve`, `_slotless`), attacks to 4:3, edge spawns, 8-bit distances: the game is
+      one room of 256 px at a time; objects turn round at its edges (bank 14 `$8427`), are made
+      from the room's list where they stand (`$C205`), the margins' rooms are made only on entry.
+- Europe and Japan packs unchanged (no ROMs here to check the two new places); their builds still
+      assemble the same 830 bytes of code. (USA) gets its own options list `FAXANADU_USA_OPTIONS`.
+Open: the hack doc to copy into zaxnes_zxpksources/docs/hacks/faxanadu (coordinator); owner test
+in the app (120 Hz display for the smooth scrolling).

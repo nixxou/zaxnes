@@ -3101,7 +3101,8 @@ impl NesCore {
             self.camera_fraction = Some(fraction);
         }
         // Where the next picture will show it: the motion between the two, a jump (a door, a
-        // room changed) left out.
+        // room changed) left out. 4 pixels a frame is still a scroll: Faxanadu slides from a
+        // room to the next at exactly that pace.
         let next = self
             .camera_fraction
             .map(|fraction| f64::from(pixels) + f64::from(fraction) / 256.0);
@@ -3110,7 +3111,7 @@ impl NesCore {
             self.picture_motion = shown
                 .zip(next)
                 .map(|(shown, next)| (next - shown) as f32)
-                .filter(|motion| motion.abs() < 4.0);
+                .filter(|motion| motion.abs() <= 4.0);
         }
     }
 
