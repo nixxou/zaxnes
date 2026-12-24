@@ -16,8 +16,13 @@
 //! of the nametables, which the game scrolls with vertical mirroring (two side by side). The
 //! camera is `$DA:$DB` across (screen, pixel) and `$D8:$D9` down (screen, pixel of 240).
 //!
+//! The area played is the run of screens of the camera's map row the game scrolls through: the
+//! scroll flags of each screen (`$C02A/$C02B[$E8]`, laid out as the map; bit 1, no scroll left of
+//! that screen, bit 0, none right of it) stop it, as the game's scroll stops (bank 4 `$8BE0`).
+//! The areas with a boss (`$E103[$88 / 2]` bit 7) keep their camera's screen.
+//!
 //! A row whose centre shows the map (see [`MATCHING`]) is decoded; a margin column the nametables
-//! still hold for that place is taken from them. Past the map's sides the margins show the
+//! still hold for that place is taken from them. Past the area's sides the margins show the
 //! backdrop. Any other row (title, cut scenes, the screens between stages) is left to the
 //! nametables, which the hack keeps narrow there.
 
@@ -40,12 +45,19 @@ const CAMERA_Y_SCREEN: u16 = 0x00D8;
 const CAMERA_Y: u16 = 0x00D9;
 /// The game mode: 0 while a stage is played (the NMI's own path).
 const MODE: u16 = 0x003D;
+/// The area played, an even index (`$E8` = `$DF1C[$88 / 2]`).
+const AREA: u16 = 0x0088;
+/// The fixed bank's flags by area (`$88 / 2`): bit 7, no enemy list (a boss's area).
+const AREA_FLAGS: u16 = 0xE103;
+/// Areas the table holds.
+const AREAS: u8 = 18;
 
 /// The fixed bank's tables, by stage (two bytes each): the block definitions, the screens'
 /// blocks, their attributes.
 const BLOCK_DEFINITIONS: u16 = 0xC404;
 const SCREEN_BLOCKS: u16 = 0xC422;
 const SCREEN_ATTRIBUTES: u16 = 0xC208;
+const SCROLL_FLAGS: u16 = 0xC02A;
 /// The last stage index the tables hold (an even index, 0 to 28).
 const LAST_STAGE: u8 = 28;
 /// PRG banks of 8 KiB, the fixed ones last.
@@ -72,6 +84,9 @@ struct Stage<'a> {
     definitions: u16,
     blocks: u16,
     attributes: u16,
+    flags: u16,
+    /// A boss's area: the camera's screen only.
+    boss: bool,
 }
 
 impl<'a> Stage<'a> {
@@ -100,6 +115,13 @@ impl<'a> Stage<'a> {
             definitions: fixed_word(BLOCK_DEFINITIONS)?,
             blocks: fixed_word(SCREEN_BLOCKS)?,
             attributes: fixed_word(SCREEN_ATTRIBUTES)?,
+            flags: fixed_word(SCROLL_FLAGS)?,
+            boss: {
+                let area = memory.ram(AREA) >> 1;
+                area >= AREAS
+                    || rom.get(FIXED + usize::from(AREA_FLAGS - 0xC000) + usize::from(area))? & 0x80
+                        != 0
+            },
         })
     }
 
@@ -112,6 +134,30 @@ impl<'a> Stage<'a> {
             _ => return None,
         };
         self.rom.get(at).copied()
+    }
+
+    /// The first and last screen across of the area of map row `screen_y` the camera's screen
+    /// `screen_x` is in.
+    fn extent(&self, screen_x: i32, screen_y: i32) -> (i32, i32) {
+        let screen_x = screen_x.clamp(0, SCREENS_ACROSS - 1);
+        if self.boss {
+            return (screen_x, screen_x);
+        }
+        let flags = |x: i32| {
+            u16::try_from(screen_y * SCREENS_ACROSS + x)
+                .ok()
+                .and_then(|offset| self.read(self.flags.wrapping_add(offset), self.stage_bank))
+                .unwrap_or(3)
+        };
+        let mut first = screen_x;
+        while first > 0 && flags(first) & 2 == 0 && flags(first - 1) & 1 == 0 {
+            first -= 1;
+        }
+        let mut last = screen_x;
+        while last < SCREENS_ACROSS - 1 && flags(last) & 1 == 0 && flags(last + 1) & 2 == 0 {
+            last += 1;
+        }
+        (first, last)
     }
 
     /// CHR tile and sub-palette of world tile column `column`, world tile row `row`; `None`
@@ -173,6 +219,9 @@ impl MarginDecoder for Batman {
         // shows (the playfield's 240 lines are the nametable's 30 rows, wrapped).
         let top = camera_y >> 3;
         let world_row = top + (nametable_row - top).rem_euclid(ROWS);
+        let (first_screen, last_screen) =
+            stage.extent((camera_x + 128) >> 8, world_row.div_euclid(ROWS));
+        let area = first_screen * 32..(last_screen + 1) * 32;
         let matching = (0..32)
             .filter(|&column| {
                 stage
@@ -185,6 +234,9 @@ impl MarginDecoder for Batman {
         }
         for column in columns {
             let world = first + column;
+            if !area.contains(&world) {
+                continue;
+            }
             let decoded = if column_is_current(memory, &stage, *row, column, world, world_row) {
                 Some(nametable_tile(memory, *row, column))
             } else {
@@ -287,6 +339,9 @@ mod tests {
         }
         // Screen 2's attribute byte of row 1 (tile rows 4-7), column 5: BL quadrant 2.
         rom[9 * BANK + 0x1000 + 2 * 64 + 8 + 5] = 0b0010_0000;
+        // Map row 1's scroll flags: screens 1-3 an area (no scroll left of 1, right of 3).
+        rom[fixed(0xC340) + 9] = 2;
+        rom[fixed(0xC340) + 11] = 1;
         let stage = Stage {
             rom: &rom,
             map: 0xC300,
@@ -295,11 +350,18 @@ mod tests {
             definitions: 0xA000,
             blocks: 0xA800,
             attributes: 0xB000,
+            flags: 0xC340,
+            boss: false,
         };
         // World tile column 32 + 21 (block column 5, its second tile), row 30 + 7 (block row 3,
         // its bottom row).
         assert_eq!(stage.tile_at(53, 37), Some((0x75, 2)));
         assert_eq!(stage.tile_at(-1, 37), None, "left of the map");
         assert_eq!(stage.tile_at(8 * 32, 37), None, "right of the map");
+        assert_eq!(stage.extent(2, 1), (1, 3));
+        assert_eq!(stage.extent(0, 1), (0, 0), "screen 0 stops left of itself, and right");
+        assert_eq!(stage.extent(5, 1), (4, 7));
+        let stage = Stage { boss: true, ..stage };
+        assert_eq!(stage.extent(2, 1), (2, 2), "a boss's area: its screen");
     }
 }
