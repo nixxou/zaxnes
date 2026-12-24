@@ -494,3 +494,10 @@ in HANDOFF.md (camera `$00`, scroll `$D901`) that was never started; no `src/wid
 code in `wide*.rs`. The margin options (`margin_enemies`, `margin_freeze`, tint, attacks 4:3,
 edge spawns, reserve) need a widescreen hack first; `no_slowdown` and `smooth_scroll` would be
 new code work too. Nothing changed in the pack.
+
+  ahead).
+- [x] Owner's play test (mv4-mv6, 2026-12-24): North Castle's torches kept in the margins; the
+      desert's rocks made at the wide edges and living there (outdoor projectiles, banks 1-2);
+      sprite high bytes only for the sprites a slot really wrote (the Horsehead popping in, the
+      boss and its life bar jumping 256 px). Replayed: all four gone.
+Open: the palaces' projectiles still end at the screen's edge.
