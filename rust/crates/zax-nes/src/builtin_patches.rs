@@ -248,10 +248,12 @@ pub const MEGAMAN6_USA: &str = "Mega Man 6 (USA) widescreen";
 pub const ROCKMAN6_JAPAN: &str = "Rockman 6 (Japan) widescreen";
 /// Name of the Felix the Cat (USA) widescreen patch (advanced mode).
 pub const FELIX_USA: &str = "Felix the Cat (USA) widescreen";
+/// Name of the Felix the Cat (Europe) widescreen patch (advanced mode).
+pub const FELIX_EUROPE: &str = "Felix the Cat (Europe) widescreen";
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 73] = [
+const CATALOGUE: [BuiltinPatch; 74] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -2024,6 +2026,27 @@ const CATALOGUE: [BuiltinPatch; 73] = [
         // Widescreen MMC5: the extension at $3000-$3FFF of the zone fant?me.
         zone_data: true,
         // The main loop's wait for the NMI: LDA $29 / BPL (the NMI sets bit 7).
+        idle_loop: Some((0xC17B, 0xC17E)),
+    },
+    BuiltinPatch {
+        name: FELIX_EUROPE,
+        game: "Felix the Cat",
+        rom_name: "Felix the Cat (Europe)",
+        source_crc: 0xFBD4_8274,
+        // The USA hack built for the European code (`felixthecatwide`, -D EUROPE: the same code
+        // and RAM, its fixed bank's code moved by 3 then 11 bytes); a PAL pack.
+        bps: &[],
+        pack_file: "felix-europe-widescreen.zxpk",
+        options: FELIX_OPTIONS,
+        after_other_way_state: None,
+        advanced: true,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fant?me.
+        zone_data: true,
+        // The same wait, at the same place.
         idle_loop: Some((0xC17B, 0xC17E)),
     },
 ];

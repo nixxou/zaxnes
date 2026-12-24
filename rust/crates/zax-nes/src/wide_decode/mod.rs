@@ -350,7 +350,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
             Some(&ff1::FinalFantasy)
         }
         metalforce::SOURCE_CRC => Some(&metalforce::MetalForce),
-        felix::SOURCE_CRC => Some(&felix::Felix),
+        felix::SOURCE_CRC | felix::SOURCE_CRC_EUROPE => Some(&felix::Felix),
         blastermaster::SOURCE_CRC => Some(&blastermaster::USA),
         blastermaster::SOURCE_CRC_JAPAN => Some(&blastermaster::JAPAN),
         blastermaster::SOURCE_CRC_EUROPE => Some(&blastermaster::EUROPE),
@@ -401,7 +401,9 @@ pub fn for_patch(patch: &str) -> Option<&'static dyn MarginDecoder> {
         crate::builtin_patches::NG3_USA | crate::builtin_patches::NG3_JAPAN => {
             Some(&ng3::NinjaGaiden3)
         }
-        crate::builtin_patches::FELIX_USA => Some(&felix::Felix),
+        crate::builtin_patches::FELIX_USA | crate::builtin_patches::FELIX_EUROPE => {
+            Some(&felix::Felix)
+        }
         crate::builtin_patches::SMB2_USA | crate::builtin_patches::SMB2_USA_REV1 => {
             Some(&smb2::SuperMarioBros2)
         }

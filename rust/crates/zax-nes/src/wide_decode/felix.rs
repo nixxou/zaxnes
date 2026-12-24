@@ -1,5 +1,6 @@
-//! Felix the Cat (USA): the margins of a stage, read from the column ring the game keeps in
-//! PRG-RAM, and past it decoded from the stage's columns in PRG-ROM as the game decodes them.
+//! Felix the Cat (USA) and (Europe): the margins of a stage, read from the column ring the game
+//! keeps in PRG-RAM, and past it decoded from the stage's columns in PRG-ROM as the game decodes
+//! them. Both builds keep the same RAM and stage format (the European fixed bank's code moved).
 //!
 //! What the game keeps (`felixthecatwide/disasm`, fixed bank):
 //!
@@ -26,7 +27,13 @@
 //!   `$B7:$B9` minus 8, so nametable x `n` holds world x `n` modulo 256.
 //!
 //! A row whose centre shows the ring (three of four columns checked) is decoded; the title, the
-//! map, the status bar and the transitions are left to the nametables.
+//! map, the status bar and the transitions are left to the nametables. Past the stage's ends
+//! (left of x 0, right of the farthest camera `$BB:$BD`'s screen) the margins repeat its first or
+//! last column, as the game decodes a column left of 0 as column 0: no hole beside a stage that
+//! goes on, a closed room (the bonus rooms) framed by its walls. Without a vertical margin the
+//! screen's first row also gets its margins when the PPU kept none of it
+//! ([`MarginDecoder::fills_first_row_margins`]: the game scrolls vertically, no status bar on
+//! top).
 
 use super::{
     resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder, MaskingSprites,
@@ -37,6 +44,9 @@ pub struct Felix;
 
 /// CRC-32 of the ROM's data, iNES header excluded: (USA).
 pub const SOURCE_CRC: u32 = 0x2CAA_E01C;
+/// The same of (Europe): the same RAM and stage format, its fixed bank's code moved (by 3 bytes
+/// from `$C9xx`, then by 11).
+pub const SOURCE_CRC_EUROPE: u32 = 0xFBD4_8274;
 
 const CAMERA_HIGH: u16 = 0x00B7;
 const CAMERA_LOW: u16 = 0x00B9;
@@ -62,8 +72,9 @@ const OVERLAY_ROWS: usize = 0x0C00;
 const OVERLAY_TILES: usize = 0x0D00;
 const OVERLAY_INDEX: usize = 0x1000;
 
-/// The fixed bank's run table offsets (`$F061`) and the runs (`$A617`, the stage's second bank).
-const RUN_STARTS: usize = 0x1_F061;
+/// The starts of the four runs of the table (`$F061` of the fixed bank, `$F056` in the European
+/// build: the same bytes) and the runs (`$A617`, in the stage's second bank, in both builds).
+const RUN_STARTS: [u8; 4] = [0x00, 0x18, 0x30, 0x48];
 const RUNS: u16 = 0xA617;
 
 /// The sprites hiding the screen's last column: 12 of 8 x 16 down the playfield, at x 248.
@@ -161,7 +172,7 @@ impl Felix {
                     n += 1;
                 }
             } else {
-                let start = *memory.prg_rom.get(RUN_STARTS + usize::from(byte & 3))?;
+                let start = RUN_STARTS[usize::from(byte & 3)];
                 let length = Self::rom(memory, data)?;
                 data = data.wrapping_add(1);
                 let end = start.wrapping_add(length);
