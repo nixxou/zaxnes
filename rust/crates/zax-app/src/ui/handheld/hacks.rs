@@ -935,7 +935,8 @@ mod tests {
         );
         hacks.step(HackRow::Advanced, 1);
         assert!(!hacks.advanced_on());
-        // "Invincible" is a component of the pack of its own; the others are of the mode.
+        // "Invincible" and the smooth scrolling are components of the pack of their own; the
+        // others are of the mode.
         let options: Vec<_> = hacks
             .rows()
             .into_iter()
@@ -944,7 +945,7 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(["invincible"].as_slice(), options.as_slice());
+        assert_eq!(["invincible", "smooth_scroll"].as_slice(), options.as_slice());
     }
 
     #[test]
@@ -965,6 +966,10 @@ mod tests {
                 HackRow::PatchOption(0),
                 HackRow::PatchOption(1),
                 HackRow::PatchOption(2),
+                HackRow::PatchOption(3),
+                HackRow::PatchOption(4),
+                HackRow::PatchOption(5),
+                HackRow::PatchOption(6),
                 HackRow::Compatibility,
             ]
             .as_slice(),
@@ -1026,7 +1031,7 @@ mod tests {
         assert_eq!(1, hacks.selected_index());
         assert_eq!(None, hacks.handle(PadButton::Up));
         assert_eq!(None, hacks.handle(PadButton::Up));
-        assert_eq!(7, hacks.selected_index(), "wraps round");
+        assert_eq!(11, hacks.selected_index(), "wraps round");
         // The compatibility row: A shows the detail, A or B goes back to the rows.
         assert_eq!(None, hacks.handle(PadButton::A));
         assert!(hacks.compat_open());
