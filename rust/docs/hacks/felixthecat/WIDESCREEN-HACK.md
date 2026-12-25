@@ -1619,11 +1619,22 @@ reserve_check:
     CPY      #$40
     BCC      @keep
 @empty:
-    LDX      #RS_MAX - 1
-    LDA      #$00
+    LDX      #RS_MAX - 1                ; each entry dropped, its cell free again (the game makes
+    LDA      #$00                       ; it again)
     STA      WV_RSANY
 @clear:
+    LDA      RS_USED,x
+    BEQ      @none
+    LDA      #$00
     STA      RS_USED,x
+    LDY      RS_CELL,x
+    LDA      CELL_KIND,y
+    AND      #$7F
+    STA      CELL_KIND,y
+    LDA      CELL_ROW,y
+    AND      #$BF
+    STA      CELL_ROW,y
+@none:
     DEX
     BPL      @clear
 @keep:
