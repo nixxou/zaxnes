@@ -75,11 +75,28 @@ from `$B490`). The game makes no second object of an entry alive (`$05B0,X`, `$F
 `$FD`-`$FF` are the section's events (the scroll's end, a lock). **The hack makes the entry
 K = M / 32 columns ahead** (M pixels farther), through the game's own routine with `$B0`/`$B2`
 and `$C3` moved K columns, then moves the new object's x by 32 K. It leaves the events alone,
-stays within the section (its last screen `$78`), and with `margin_reserve` needs two free enemy
-slots, so that the game's own making at the screen's edge always finds one. A memo of 8 places
+stays within the section (its last screen `$78`), and needs two free enemy slots, so that the
+game's own making at the screen's edge always finds one (with `margin_reserve`, the reserve
+below takes it instead). A memo of 24 places
 holds the entries made ahead with their column: when the game's edge reaches that column, an
 entry made ahead that died (killed in a margin) is not made again; one that left the bounds
 leaves the memo (the game may make it again, as the original would). A new section clears it.
+
+**The reserve** (`margin_reserve`, with margins): 16 extra objects in the extension's RAM
+(`$3300`-`$330F` in use; `$3400 + 16 k + n`: field k of entry n, the column of `$0600`-`$06F0`,
+`$0740`-`$0790`, `$01A0`, `$01B0`, `$01C0`, `$05B0` and the hack's `AHEAD`, `MADE`, `MADE_C`), so
+that the enemies made ahead never take the game's nine slots. The pass ahead makes its entry with
+one free slot (none: slot 7 lent, its object kept aside with `$83`/`$84`), then moves it to the
+reserve and frees the slot. Each entry takes its turn in slot 7 lent: the scroll's moves (bank 11
+`$B4AD`, the far call to `$C474`, and `$D660`; `wide_scroll`, the move `$C4DD`/`$C52D`/`$C57B`/
+`$C5CC` by `$06`), the enemies' routine (bank 8's far call table at `$8009`, `wide_ai`: the game's
+loop over slots 15-7, then the loop entered at `$802F` for slot 7 alone), woken and kept to the
+bounds as the slots' objects are; and the sprite builder's end (`$C33B`, `wide_spr_more`: drawn
+by `$C353` in slot 7). Woken (within 16 pixels of the screen) with two enemy slots free, it goes
+to one of them: the game's object from then on. The free slot search's end (`$F6B1`, `wide_dup`)
+also finds an entry alive in the reserve, so the game's own making at the screen's edge does not
+make it twice. The reserve is emptied out of play and when the camera jumps 64 pixels or more (a
+death, a new section). Off: the two-slots rule alone.
 
 **Asleep.** With `margin_freeze` an enemy made ahead runs no behaviour (bank 8's enemy loop at
 `$8033`) once it has its first picture, until it comes within 16 pixels of the screen
@@ -104,7 +121,11 @@ memo is for), `WV_SVB $3210`, `WV_SVB2 $3211`, `WV_SVC3 $3212`, `WV_SV00/01 $321
 `WV_T0/T1 $3215-$3216`, `WV_DIR $3217`, `WV_MEMO_I $3218`, `WV_C $3219`, `WV_ATK $321A`;
 per slot: `AHEAD $3220` (made ahead, not yet where the game makes it), `BEFORE $3240` (flags
 before a making), `MADE $3250` / `MADE_C $3260` (its entry and column); the memo `MEMO_E $3230`
-and `MEMO_C $3238`; `$37F0`-`$37F7` the camera report.
+and `MEMO_C $3238` now `$3310` / `$3328` (24 places); the reserve: `RS_USED $3300`, `RS_F $3400`,
+`WV_RES $3270`, `WV_INRES $3271`, `WV_RI $3272` (the entry at hand), `WV_LENT $3273`,
+`WV_S83/S84 $3274-$3275`, `WV_PCL/PCH $3276-$3277` (the last camera), `WV_HAND $3278`,
+`WV_DY $3279`, `WV_RSANY $327A`, `WV_DA $327B`, `WV_SAVE7 $3340` (slot 7's column while lent);
+`$37F0`-`$37F7` the camera report.
 
 ## 4. Hooks
 
@@ -120,12 +141,18 @@ Each is checked against the bytes it replaces; NOP (`$EA`) fill to the original 
 | enemies | bank 11 `$B490` | `JSR $A03F` (the list's enemies at the edge) | `JSR wide_spawn` |
 | enemies | bank 8 `$8033` | `LDA $0650,X` (the enemies' behaviours) | `JSR wide_ai_gate` |
 | invincible | `$DBE7` | `LDA #$FF` (the damage: life - 1) | `LDA #$00` |
+| enemies | bank 11 `$B4AD` | `JSR $A062` (the scroll's far call to `$C474`) | `JSR wide_scroll_far` |
+| enemies | `$D660` | `JSR $C474` (a 4-pixel push of the objects) | `JSR wide_scroll` |
+| enemies | bank 8 `$8009` | `$8026` (the enemies' routine in the far call table) | `wide_ai` |
+| enemies | `$C33B` | `LDX $0F / LDY $17` (the sprite builder's end) | `JMP wide_spr_more` |
+| enemies | `$F6B1` | `LDX $15 / RTS` (the free slot search's end) | `JMP wide_dup` |
 | smooth_scroll | `$E099` | `JSR $CEB7` (the frame's logic) | `JSR wide_smooth` |
 
 Checks: core, the removal `$C603`, where the sprite builder goes on (`$C44C`), the objects' scroll
 moves (`$C4DD`, `$C52D`); enemies, bank 11's `$A03F` and the dispatch `$C003`, the routine making
 an entry (`$F42D`, `$F4C9`), the free slot search `$F695`, the column steps the pass ahead copies
-(bank 11 `$B7CA`, `$B801`).
+(bank 11 `$B7CA`, `$B801`), the scroll's moves `$C474`-`$C5FB`, bank 8's enemy loop `$8026`-`$805A`,
+the sprite builder's slot and end (`$C31E`, `$C33F`).
 
 ## 5. Options
 
@@ -141,7 +168,7 @@ Zaxnes writes their bits at `$300A` (bits 8-15 at `$301D`) every frame.
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | on | the enemies made ahead asleep until where the game makes them; off, alive at once |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the asleep enemies grey |
 | 7 | `jackie_attacks_4_3` | Jackie's attacks limited to 4:3 / Attaques de Jackie limitées au 4:3 | on | Jackie's objects (slots 1-6) keep the game's bounds (-64, 320); off, the wide ones |
-| 9 | `margin_reserve` | Extra slots for the margins' enemies / Cases en plus pour les ennemis des marges | on | the pass ahead takes a slot only when two of the nine are free |
+| 9 | `margin_reserve` | Extra slots for the margins' enemies / Cases en plus pour les ennemis des marges | on | the reserve: 16 extra objects for the enemies made ahead; off, they take the game's slots while two of the nine are free |
 
 The defaults are the common ones of every pack. Not offered, with the reason:
 `margin_edge_spawns` (every enemy comes from the section's list, which the pass ahead already makes
@@ -161,9 +188,16 @@ python -I tools/make_doc.py <zaxnes_zxpksources>/docs/hacks/jackiechan/WIDESCREE
 `WIDE_DEFINES=OVERCLOCK_LINES=0,NO_SLOWDOWN_LINES=0` builds a pack without overclock, to compare
 with the game (with a margin of 0 every routine does what the code it replaces does: 3000 frames of
 play give the game's RAM but for 19 frames of scratch bytes at section loads, converging).
+`WIDE_DEFINES=KEEP_RESERVE` never hands an entry of the reserve to the game (probes: the reserve's
+own run of the enemies; stage 1 at margin 248, their behaviours and moves as in slots). Stage 1 at
+margin 248 (4000 frames, walking right): the enemies alive as before (6 at most, 2.75 on average,
+2.86 asleep), the nine slots never all taken there; the reserve holds up to 5 entries asleep.
 
 ## 7. Limits
 
+* An entry of the reserve touches nothing and is not hit (the game's collisions go over its slots):
+  it is in the reserve in the margins, and on the screen only while fewer than two enemy slots
+  are free (the original would not have made it at all).
 * Vertical sections (falling through a shaft) are one screen wide: their margins are empty, and
   the objects keep the game's bounds there.
 * An enemy alive in a margin moves and acts earlier than in the original (with the enemies awake);
@@ -243,7 +277,7 @@ MAX_MARGIN      = 248           ; the widest margin the extension's 8-bit regist
 OVERCLOCK_LINES = 32            ; pays for the hack's work and the margins' enemies
 NO_SLOWDOWN_LINES = 255         ; with the option "No slowdown": the game never runs late
 .endif
-MEMO            = 8             ; entries made ahead the game has not reached yet, at most
+MEMO            = 24            ; entries made ahead the game has not reached yet, at most
 
 ; Variables in the extension's RAM.
 WV_M            = EXT + $200    ; margin of this frame
@@ -271,14 +305,32 @@ WV_DIR          = EXT + $217    ; 0: the screen scrolls right, 1: left
 WV_MEMO_I       = EXT + $218    ; the memo's next place
 AHEAD           = EXT + $220    ; per slot: non-zero while an enemy made ahead is not yet where
                                 ; the game would have made it
-MEMO_E          = EXT + $230    ; the memo: entries made ahead (0: a free place),
-MEMO_C          = EXT + $238    ; and the list's column they were made from (low byte)
+MEMO_E          = EXT + $310    ; the memo: entries made ahead (0: a free place),
+MEMO_C          = EXT + $328    ; and the list's column they were made from (low byte)
 WV_C            = EXT + $219    ; a list's column (low byte)
 WV_ATK          = EXT + $21A    ; bit 7: Jackie's objects keep the game's bounds (attacks 4:3)
 WV_PXP          = EXT + $21B    ; the smooth scrolling: Jackie's screen x at the last report
 MADE            = EXT + $250    ; per slot: non-zero for an enemy made ahead (its entry),
 MADE_C          = EXT + $260    ; and its column
 BEFORE          = EXT + $240    ; per slot: its flags before a making
+; The reserve (option margin_reserve, with margins): the enemies made ahead kept here, not in the
+; game's nine enemy slots; each frame each takes its turn in slot 7, lent to it.
+RS_MAX          = 16
+RS_USED         = EXT + $300    ; per entry: non-zero in use
+RS_F            = EXT + $400    ; field k of entry n at + 16 k + n: the object's column
+WV_RES          = EXT + $270    ; non-zero: the reserve on
+WV_INRES        = EXT + $271    ; non-zero: the enemies' loop runs an entry of the reserve
+WV_RI           = EXT + $272    ; the entry at hand
+WV_LENT         = EXT + $273    ; non-zero: slot 7 lent, its own object in WV_SAVE7
+WV_S83          = EXT + $274    ; $83, $84 kept while slot 7 is lent
+WV_S84          = EXT + $275
+WV_PCL          = EXT + $276    ; the camera of the last frame (the reserve emptied on a jump)
+WV_PCH          = EXT + $277
+WV_HAND         = EXT + $278    ; a free slot for an entry handed to the game
+WV_RSANY        = EXT + $27A    ; non-zero: an entry went in since the last emptying
+WV_DA           = EXT + $27B    ; A kept through the free slot search's end
+WV_DY           = EXT + $279    ; Y kept through the free slot search's end (its caller reads it)
+WV_SAVE7        = EXT + $340    ; slot 7's column while lent ($340-$35C)
 
 ; The game.
 OBJ_TO_OAM      = $C2C6         ; the objects' sprites, each frame
@@ -286,6 +338,16 @@ FRAME_LOGIC     = $CEB7         ; the frame's logic (the main loop's state machi
 REMOVE          = $C603         ; removes object X (it left the bounds)
 SPRITE_NEXT     = $C44C         ; the sprite builder after a sprite's x
 SPAWN           = $A03F         ; bank 11 at $A000: the list's enemies at the scrolling edge
+SCROLL_FAR      = $A062         ; bank 11: the far call to $C474 the scrolling makes
+SCROLL_OBJECTS  = $C474         ; the scroll's moves of every object ($06 the direction, $07 by)
+MOVE_LEFT       = $C4DD         ; one object's moves ($C474's, X the slot)
+MOVE_RIGHT      = $C52D
+MOVE_DOWN       = $C57B
+MOVE_UP         = $C5CC
+AI_SLOT         = $802F         ; bank 8: the enemies' loop from slot X down (to slot 7)
+AI_ROUTINE      = $8026         ; bank 8: the enemies' routine (its far call's entry)
+SPRITE_OBJECT   = $C353
+SPRITE_END      = $C33F
 OBJ_FLAGS       = $0600         ; per slot: bit 0 scrolls with the screen, bit 6 x + 256,
                                 ; bit 7 x - 256 (bits 4, 5: y), 0 a free slot
 OBJ_X           = $0610
@@ -387,13 +449,19 @@ wide_frame:
     AND      #OPT_ATTACKS_4_3
 @attacks:
     STA      WV_ATK
-    LDA      #$01                       ; slots a pass ahead needs free
-    STA      WV_NEED
+    LDA      #$02                       ; slots a pass ahead needs free: two, one kept for the
+    STA      WV_NEED                    ; game's own making (with the reserve: made through it)
+    LDA      WV_MOBJ
+    BEQ      @reserve
     LDA      WIDE_OPTIONS_HI
     AND      #OPT_HI_RESERVE
-    BEQ      @need
-    INC      WV_NEED
-@need:
+@reserve:
+    STA      WV_RES
+    ORA      WV_RSANY                   ; off and empty: nothing to do
+    BEQ      @kept_out
+    JSR      reserve_check
+@kept_out:
+
     ; An enemy made ahead wakes within 16 pixels of the screen: x in [-16, 272).
     LDX      #$0F
 @slot:
@@ -645,6 +713,7 @@ wide_spawn:
     CMP      WV_SECH
     BEQ      @same
 @section:
+    JSR      reserve_clear
     LDA      LIST
     STA      WV_SECL
     LDA      LIST + 1
@@ -822,8 +891,20 @@ make_ahead:
     INX
     CPX      #$10
     BNE      @free
+    LDA      WV_RES                     ; the reserve with room: one free slot, else slot 7 lent
+    BEQ      @rule
+    STY      WV_T1
+    JSR      reserve_room
+    LDY      WV_T1
+    BCC      @rule
+    CPY      #$01
+    BCS      @go
+    JSR      lend_empty
+    JMP      @go
+@rule:
     CPY      WV_NEED
     BCC      @out
+@go:
     LDA      COLUMN_R                   ; the game's columns K further
     STA      WV_SVB
     LDA      COLUMN_L
@@ -933,7 +1014,12 @@ make_ahead:
     LDA      WV_C
     STA      MEMO_C,Y
     STY      WV_MEMO_I
+    JSR      to_reserve                 ; with the reserve: out of the game's slots
 @done:
+    LDA      WV_LENT
+    BEQ      @kept
+    JSR      back_seven
+@kept:
     RTS
 @restore:
     LDA      WV_SVB
@@ -946,6 +1032,703 @@ make_ahead:
     STA      $00
     LDA      WV_SV01
     STA      $01
+    RTS
+
+; ---------------------------------------------------------------------------------------------
+; The reserve. Emptied while it is off, out of play, in a vertical section or when the camera
+; jumps (a death, a new section).
+reserve_check:
+    LDA      WV_RES
+    BEQ      @empty
+    LDA      GAME_STATE
+    CMP      #$02
+    BNE      @empty
+    SEC
+    LDA      CAMERA_X
+    SBC      WV_PCL
+    TAY
+    LDA      CAMERA_SCREEN
+    SBC      WV_PCH
+    BEQ      @small
+    CMP      #$FF
+    BNE      @empty
+    CPY      #$C0
+    BCS      @keep
+    BCC      @empty
+@small:
+    CPY      #$40
+    BCC      @keep
+@empty:
+    JSR      reserve_clear
+@keep:
+    LDA      CAMERA_X
+    STA      WV_PCL
+    LDA      CAMERA_SCREEN
+    STA      WV_PCH
+    RTS
+
+reserve_clear:
+    LDA      WV_RSANY                   ; nothing to empty: the game's time as it was
+    BEQ      @rts
+    LDX      #RS_MAX - 1
+    LDA      #$00
+    STA      WV_RSANY
+@clear:
+    STA      RS_USED,x
+    DEX
+    BPL      @clear
+@rts:
+    RTS
+
+; Entry WV_RI (Y) into slot X, slot X into it.
+copy_in:
+    LDY      WV_RI
+    LDA      RS_F + 0,y
+    STA      $0600,x
+    LDA      RS_F + 16,y
+    STA      $0610,x
+    LDA      RS_F + 32,y
+    STA      $0620,x
+    LDA      RS_F + 48,y
+    STA      $0630,x
+    LDA      RS_F + 64,y
+    STA      $0640,x
+    LDA      RS_F + 80,y
+    STA      $0650,x
+    LDA      RS_F + 96,y
+    STA      $0660,x
+    LDA      RS_F + 112,y
+    STA      $0670,x
+    LDA      RS_F + 128,y
+    STA      $0680,x
+    LDA      RS_F + 144,y
+    STA      $0690,x
+    LDA      RS_F + 160,y
+    STA      $06A0,x
+    LDA      RS_F + 176,y
+    STA      $06B0,x
+    LDA      RS_F + 192,y
+    STA      $06C0,x
+    LDA      RS_F + 208,y
+    STA      $06D0,x
+    LDA      RS_F + 224,y
+    STA      $06E0,x
+    LDA      RS_F + 240,y
+    STA      $06F0,x
+    LDA      RS_F + 256,y
+    STA      $0740,x
+    LDA      RS_F + 272,y
+    STA      $0750,x
+    LDA      RS_F + 288,y
+    STA      $0760,x
+    LDA      RS_F + 304,y
+    STA      $0770,x
+    LDA      RS_F + 320,y
+    STA      $0780,x
+    LDA      RS_F + 336,y
+    STA      $0790,x
+    LDA      RS_F + 352,y
+    STA      $01A0,x
+    LDA      RS_F + 368,y
+    STA      $01B0,x
+    LDA      RS_F + 384,y
+    STA      $01C0,x
+    LDA      RS_F + 400,y
+    STA      $05B0,x
+    LDA      RS_F + 416,y
+    STA      AHEAD,x
+    LDA      RS_F + 432,y
+    STA      MADE,x
+    LDA      RS_F + 448,y
+    STA      MADE_C,x
+    RTS
+
+copy_out:
+    LDY      WV_RI
+    LDA      $0600,x
+    STA      RS_F + 0,y
+    LDA      $0610,x
+    STA      RS_F + 16,y
+    LDA      $0620,x
+    STA      RS_F + 32,y
+    LDA      $0630,x
+    STA      RS_F + 48,y
+    LDA      $0640,x
+    STA      RS_F + 64,y
+    LDA      $0650,x
+    STA      RS_F + 80,y
+    LDA      $0660,x
+    STA      RS_F + 96,y
+    LDA      $0670,x
+    STA      RS_F + 112,y
+    LDA      $0680,x
+    STA      RS_F + 128,y
+    LDA      $0690,x
+    STA      RS_F + 144,y
+    LDA      $06A0,x
+    STA      RS_F + 160,y
+    LDA      $06B0,x
+    STA      RS_F + 176,y
+    LDA      $06C0,x
+    STA      RS_F + 192,y
+    LDA      $06D0,x
+    STA      RS_F + 208,y
+    LDA      $06E0,x
+    STA      RS_F + 224,y
+    LDA      $06F0,x
+    STA      RS_F + 240,y
+    LDA      $0740,x
+    STA      RS_F + 256,y
+    LDA      $0750,x
+    STA      RS_F + 272,y
+    LDA      $0760,x
+    STA      RS_F + 288,y
+    LDA      $0770,x
+    STA      RS_F + 304,y
+    LDA      $0780,x
+    STA      RS_F + 320,y
+    LDA      $0790,x
+    STA      RS_F + 336,y
+    LDA      $01A0,x
+    STA      RS_F + 352,y
+    LDA      $01B0,x
+    STA      RS_F + 368,y
+    LDA      $01C0,x
+    STA      RS_F + 384,y
+    LDA      $05B0,x
+    STA      RS_F + 400,y
+    LDA      AHEAD,x
+    STA      RS_F + 416,y
+    LDA      MADE,x
+    STA      RS_F + 432,y
+    LDA      MADE_C,x
+    STA      RS_F + 448,y
+    RTS
+
+; Slot X emptied (its column and the hack's records).
+slot_clear:
+    LDA      #$00
+    STA      $0600,x
+    STA      $0610,x
+    STA      $0620,x
+    STA      $0630,x
+    STA      $0640,x
+    STA      $0650,x
+    STA      $0660,x
+    STA      $0670,x
+    STA      $0680,x
+    STA      $0690,x
+    STA      $06A0,x
+    STA      $06B0,x
+    STA      $06C0,x
+    STA      $06D0,x
+    STA      $06E0,x
+    STA      $06F0,x
+    STA      $0740,x
+    STA      $0750,x
+    STA      $0760,x
+    STA      $0770,x
+    STA      $0780,x
+    STA      $0790,x
+    STA      $01A0,x
+    STA      $01B0,x
+    STA      $01C0,x
+    STA      $05B0,x
+    STA      AHEAD,x
+    STA      MADE,x
+    STA      MADE_C,x
+    RTS
+
+; Slot 7 lent: its object kept aside (and $83, $84), entry WV_RI put in; given back.
+lend_seven:
+    LDA      $0600 + 7
+    STA      WV_SAVE7 + 0
+    LDA      $0610 + 7
+    STA      WV_SAVE7 + 1
+    LDA      $0620 + 7
+    STA      WV_SAVE7 + 2
+    LDA      $0630 + 7
+    STA      WV_SAVE7 + 3
+    LDA      $0640 + 7
+    STA      WV_SAVE7 + 4
+    LDA      $0650 + 7
+    STA      WV_SAVE7 + 5
+    LDA      $0660 + 7
+    STA      WV_SAVE7 + 6
+    LDA      $0670 + 7
+    STA      WV_SAVE7 + 7
+    LDA      $0680 + 7
+    STA      WV_SAVE7 + 8
+    LDA      $0690 + 7
+    STA      WV_SAVE7 + 9
+    LDA      $06A0 + 7
+    STA      WV_SAVE7 + 10
+    LDA      $06B0 + 7
+    STA      WV_SAVE7 + 11
+    LDA      $06C0 + 7
+    STA      WV_SAVE7 + 12
+    LDA      $06D0 + 7
+    STA      WV_SAVE7 + 13
+    LDA      $06E0 + 7
+    STA      WV_SAVE7 + 14
+    LDA      $06F0 + 7
+    STA      WV_SAVE7 + 15
+    LDA      $0740 + 7
+    STA      WV_SAVE7 + 16
+    LDA      $0750 + 7
+    STA      WV_SAVE7 + 17
+    LDA      $0760 + 7
+    STA      WV_SAVE7 + 18
+    LDA      $0770 + 7
+    STA      WV_SAVE7 + 19
+    LDA      $0780 + 7
+    STA      WV_SAVE7 + 20
+    LDA      $0790 + 7
+    STA      WV_SAVE7 + 21
+    LDA      $01A0 + 7
+    STA      WV_SAVE7 + 22
+    LDA      $01B0 + 7
+    STA      WV_SAVE7 + 23
+    LDA      $01C0 + 7
+    STA      WV_SAVE7 + 24
+    LDA      $05B0 + 7
+    STA      WV_SAVE7 + 25
+    LDA      AHEAD + 7
+    STA      WV_SAVE7 + 26
+    LDA      MADE + 7
+    STA      WV_SAVE7 + 27
+    LDA      MADE_C + 7
+    STA      WV_SAVE7 + 28
+    LDA      $83
+    STA      WV_S83
+    LDA      $84
+    STA      WV_S84
+    LDA      #$01
+    STA      WV_LENT
+    LDX      #$07
+    JMP      copy_in
+
+back_seven:
+    LDA      WV_SAVE7 + 0
+    STA      $0600 + 7
+    LDA      WV_SAVE7 + 1
+    STA      $0610 + 7
+    LDA      WV_SAVE7 + 2
+    STA      $0620 + 7
+    LDA      WV_SAVE7 + 3
+    STA      $0630 + 7
+    LDA      WV_SAVE7 + 4
+    STA      $0640 + 7
+    LDA      WV_SAVE7 + 5
+    STA      $0650 + 7
+    LDA      WV_SAVE7 + 6
+    STA      $0660 + 7
+    LDA      WV_SAVE7 + 7
+    STA      $0670 + 7
+    LDA      WV_SAVE7 + 8
+    STA      $0680 + 7
+    LDA      WV_SAVE7 + 9
+    STA      $0690 + 7
+    LDA      WV_SAVE7 + 10
+    STA      $06A0 + 7
+    LDA      WV_SAVE7 + 11
+    STA      $06B0 + 7
+    LDA      WV_SAVE7 + 12
+    STA      $06C0 + 7
+    LDA      WV_SAVE7 + 13
+    STA      $06D0 + 7
+    LDA      WV_SAVE7 + 14
+    STA      $06E0 + 7
+    LDA      WV_SAVE7 + 15
+    STA      $06F0 + 7
+    LDA      WV_SAVE7 + 16
+    STA      $0740 + 7
+    LDA      WV_SAVE7 + 17
+    STA      $0750 + 7
+    LDA      WV_SAVE7 + 18
+    STA      $0760 + 7
+    LDA      WV_SAVE7 + 19
+    STA      $0770 + 7
+    LDA      WV_SAVE7 + 20
+    STA      $0780 + 7
+    LDA      WV_SAVE7 + 21
+    STA      $0790 + 7
+    LDA      WV_SAVE7 + 22
+    STA      $01A0 + 7
+    LDA      WV_SAVE7 + 23
+    STA      $01B0 + 7
+    LDA      WV_SAVE7 + 24
+    STA      $01C0 + 7
+    LDA      WV_SAVE7 + 25
+    STA      $05B0 + 7
+    LDA      WV_SAVE7 + 26
+    STA      AHEAD + 7
+    LDA      WV_SAVE7 + 27
+    STA      MADE + 7
+    LDA      WV_SAVE7 + 28
+    STA      MADE_C + 7
+    LDA      WV_S83
+    STA      $83
+    LDA      WV_S84
+    STA      $84
+    LDA      #$00
+    STA      WV_LENT
+    RTS
+
+; After a turn in slot 7: gone (removed: the entry free), else back into the entry.
+turn_end:
+    LDX      #$07
+    LDA      OBJ_FLAGS,x
+    BNE      @alive
+    LDY      WV_RI
+    STA      RS_USED,y
+    JMP      back_seven
+@alive:
+    JSR      copy_out
+    JMP      back_seven
+
+; Slot 7 lent empty, for a making (its object, $83 and $84 kept aside).
+lend_empty:
+    LDA      #$00
+    STA      WV_RI
+    JSR      lend_seven
+    LDX      #$07
+    JSR      slot_clear
+    LDX      #$07
+    RTS
+
+; C set when the reserve has room.
+reserve_room:
+    LDX      #RS_MAX - 1
+@look:
+    LDA      RS_USED,x
+    BEQ      @yes
+    DEX
+    BPL      @look
+    CLC
+    RTS
+@yes:
+    SEC
+    RTS
+
+; Object X woken within 16 pixels of the screen, x in [-16, 272) (as wide_frame wakes a slot's).
+wake_check:
+    LDA      AHEAD,x
+    BEQ      @no
+    LDA      OBJ_FLAGS,x
+    ASL      A
+    BMI      @right
+    BCC      @wake
+    LDA      OBJ_X,x
+    CMP      #$F0
+    BCS      @wake
+    RTS
+@right:
+    LDA      OBJ_X,x
+    CMP      #$10
+    BCS      @no
+@wake:
+    LDA      #$00
+    STA      AHEAD,x
+@no:
+    RTS
+
+; Object X past the bounds by its own move: removed as the scrolling would (as wide_frame does).
+limit_check:
+    LDA      OBJ_FLAGS,x
+    LSR      A
+    BCC      @kept
+    AND      #$04
+    BNE      @kept
+    LDA      OBJ_FLAGS,x
+    BPL      @plus
+    LDA      OBJ_X,x
+    JMP      wide_left_bound
+@plus:
+    ASL      A
+    BPL      @kept
+    LDA      OBJ_X,x
+    JMP      wide_right_bound
+@kept:
+    RTS
+
+; ---------------------------------------------------------------------------------------------
+; The scroll's moves of the objects: the game's, then each entry of the reserve in slot 7 moved
+; the same way (its removal past the bounds the game's). The scrolling calls them through bank
+; 11's far call ($B4AD, in place of JSR $A062); a 4-pixel push through $D660 (JSR $C474).
+wide_scroll_far:
+    JSR      SCROLL_FAR
+    JMP      reserve_scroll
+wide_scroll:
+    JSR      SCROLL_OBJECTS
+reserve_scroll:
+    PHA
+    LDA      WV_RES
+    BEQ      @done
+    LDA      #$00
+    STA      WV_RI
+@entry:
+    LDY      WV_RI
+    LDA      RS_USED,y
+    BEQ      @next
+    JSR      lend_seven
+    LDX      #$07
+    LDA      OBJ_FLAGS,x
+    LSR      A
+    BCC      @still
+    JSR      scroll_one
+@still:
+    JSR      turn_end
+@next:
+    INC      WV_RI
+    LDA      WV_RI
+    CMP      #RS_MAX
+    BCC      @entry
+@done:
+    PLA
+    RTS
+
+; Object X moved as $C474 moves one, by the direction $06 and the distance $07.
+scroll_one:
+    LDA      SCROLL_DIR
+    LSR      A
+    BCC      @right
+    JMP      MOVE_LEFT
+@right:
+    LSR      A
+    BCC      @down
+    JMP      MOVE_RIGHT
+@down:
+    LSR      A
+    BCC      @up
+    JMP      MOVE_DOWN
+@up:
+    JMP      MOVE_UP
+
+; ---------------------------------------------------------------------------------------------
+; The enemies' routine (bank 8 $8026, through its far call's table at $8009): the game's loop
+; over slots 15-7, then each entry of the reserve runs in slot 7 (the loop entered for that slot
+; alone), woken and kept to the bounds as the game's in wide_frame; woken with two slots free,
+; it goes to one: the game's own.
+wide_ai:
+    JSR      AI_ROUTINE
+    LDA      WV_INRES
+    BNE      @rts
+    LDA      WV_RES
+    BEQ      @rts
+    LDA      #$01
+    STA      WV_INRES
+    LDA      #$00
+    STA      WV_RI
+@entry:
+    LDY      WV_RI
+    LDA      RS_USED,y
+    BEQ      @next
+    JSR      lend_seven
+    JSR      ai_seven
+    LDX      #$07
+    LDA      OBJ_FLAGS,x
+    BEQ      @gone
+    JSR      wake_check
+    JSR      limit_check
+    LDX      #$07
+    LDA      OBJ_FLAGS,x
+    BEQ      @gone
+    LDA      AHEAD,x
+    BNE      @gone
+    JSR      two_free
+    BCC      @gone
+    LDY      WV_RI                      ; to slot WV_HAND: the game's object from then on
+    LDA      #$00
+    STA      RS_USED,y
+    LDX      WV_HAND
+    JSR      copy_out_seven
+    JSR      back_seven
+    JMP      @next
+@gone:
+    JSR      turn_end
+@next:
+    INC      WV_RI
+    LDA      WV_RI
+    CMP      #RS_MAX
+    BCC      @entry
+    LDA      #$00
+    STA      WV_INRES
+    LDX      #$06                       ; as the loop leaves it
+@rts:
+    RTS
+
+ai_seven:
+    LDX      #$07
+    JMP      AI_SLOT
+
+; Slot 7's column into slot X (a hand-over).
+copy_out_seven:
+    LDA      $0600 + 7
+    STA      $0600,x
+    LDA      $0610 + 7
+    STA      $0610,x
+    LDA      $0620 + 7
+    STA      $0620,x
+    LDA      $0630 + 7
+    STA      $0630,x
+    LDA      $0640 + 7
+    STA      $0640,x
+    LDA      $0650 + 7
+    STA      $0650,x
+    LDA      $0660 + 7
+    STA      $0660,x
+    LDA      $0670 + 7
+    STA      $0670,x
+    LDA      $0680 + 7
+    STA      $0680,x
+    LDA      $0690 + 7
+    STA      $0690,x
+    LDA      $06A0 + 7
+    STA      $06A0,x
+    LDA      $06B0 + 7
+    STA      $06B0,x
+    LDA      $06C0 + 7
+    STA      $06C0,x
+    LDA      $06D0 + 7
+    STA      $06D0,x
+    LDA      $06E0 + 7
+    STA      $06E0,x
+    LDA      $06F0 + 7
+    STA      $06F0,x
+    LDA      $0740 + 7
+    STA      $0740,x
+    LDA      $0750 + 7
+    STA      $0750,x
+    LDA      $0760 + 7
+    STA      $0760,x
+    LDA      $0770 + 7
+    STA      $0770,x
+    LDA      $0780 + 7
+    STA      $0780,x
+    LDA      $0790 + 7
+    STA      $0790,x
+    LDA      $01A0 + 7
+    STA      $01A0,x
+    LDA      $01B0 + 7
+    STA      $01B0,x
+    LDA      $01C0 + 7
+    STA      $01C0,x
+    LDA      $05B0 + 7
+    STA      $05B0,x
+    LDA      AHEAD + 7
+    STA      AHEAD,x
+    LDA      MADE + 7
+    STA      MADE,x
+    LDA      MADE_C + 7
+    STA      MADE_C,x
+    RTS
+
+; Carry set, WV_HAND a free enemy slot (8-15), when two of them are free.
+two_free:
+    LDY      #$00
+    LDX      #$0F
+@look:
+    LDA      OBJ_FLAGS,x
+    BNE      @used
+    STX      WV_HAND
+    INY
+@used:
+    DEX
+    CPX      #$07
+    BNE      @look
+.ifdef KEEP_RESERVE
+    CPY      #$0A                       ; probes: never handed over, the reserve's own run
+.else
+    CPY      #$02
+.endif
+    RTS
+
+; ---------------------------------------------------------------------------------------------
+; The objects' sprites, past the last slot ($C33B, in place of LDX $0F / LDY $17): each entry
+; of the reserve drawn in slot 7 lent, as the builder draws a slot, then the builder's end.
+wide_spr_more:
+    LDA      WV_RES
+    BEQ      @done
+    LDA      #$00
+    STA      WV_RI
+@entry:
+    LDY      WV_RI
+    LDA      RS_USED,y
+    BEQ      @next
+    JSR      lend_seven
+    LDX      #$07
+    LDA      OBJ_FLAGS,x
+    STA      $02
+    ASL      A
+    ASL      A
+    STA      $00
+    AND      #$0C
+    CMP      #$0C
+    BNE      @hidden
+    JSR      SPRITE_OBJECT
+@hidden:
+    JSR      back_seven
+@next:
+    INC      WV_RI
+    LDA      WV_RI
+    CMP      #RS_MAX
+    BCC      @entry
+@done:
+    LDX      $0F
+    LDY      $17
+    JMP      SPRITE_END
+
+; ---------------------------------------------------------------------------------------------
+; The free slot search's end ($F6B1, in place of LDX $15 / RTS: $13 the entry): an entry alive in
+; the reserve is alive, none made (X = 0).
+wide_dup:
+    STA      WV_DA                      ; A, Y as the search leaves them (its caller reads them)
+    LDA      WV_RES
+    BEQ      @free
+    STY      WV_DY
+    LDY      #RS_MAX - 1
+@look:
+    LDA      RS_USED,y
+    BEQ      @next
+    LDA      RS_F + 400,y
+    CMP      $13
+    BEQ      @alive
+@next:
+    DEY
+    BPL      @look
+    LDY      WV_DY
+@free:
+    LDA      WV_DA
+    LDX      $15
+    RTS
+@alive:
+    LDY      WV_DY
+    LDA      $13                        ; as the game's own find leaves A
+    LDX      #$00
+    RTS
+
+; An enemy made ahead (slot X, by make_ahead) into the reserve, while it has room (C set).
+to_reserve:
+    LDA      WV_RES
+    BEQ      @no
+    LDY      #RS_MAX - 1
+@room:
+    LDA      RS_USED,y
+    BEQ      @put
+    DEY
+    BPL      @room
+@no:
+    CLC
+    RTS
+@put:
+    STY      WV_RI
+    LDA      #$01
+    STA      RS_USED,y
+    STA      WV_RSANY
+    JSR      copy_out
+    JSR      slot_clear
+    SEC
     RTS
 
 ; ---------------------------------------------------------------------------------------------
@@ -1142,7 +1925,8 @@ NAMES = {SOURCE_CRC: "Jackie Chan's Action Kung Fu (USA)",
 # and RAM, only jump targets moved): bank 11's scroll from $B400 on 21 bytes earlier, the damage
 # 9 bytes later, the enemies' making from $F400 on 9 earlier.
 JAPAN_PLACES = {0xF251: 0xF248, 0xB490: 0xB47B, 0xDBE7: 0xDBF0, 0xF42D: 0xF424, 0xF4C9: 0xF4C0, 0xF695: 0xF68C,
-                0xB7CA: 0xB7B5, 0xB801: 0xB7EC}
+                0xB7CA: 0xB7B5, 0xB801: 0xB7EC, 0xD660: 0xD679, 0xF6B1: 0xF6A8,
+                0xB4AD: 0xB498}
 BANK_SIZE = 0x2000
 PACK_START = 0x2000
 PACK_SIZE = 0x1000
@@ -1188,11 +1972,18 @@ def hooks(sym):
     put(11, 0xB490, '20 3f a0', jsr(sym['wide_spawn']))
     # Bank 8: the enemies' behaviours (an asleep one has none).
     put(8, 0x8033, 'bd 50 06', jsr(sym['wide_ai_gate']))
+    # The reserve (margin_reserve): the scroll's moves, the enemies' loop's end, the sprite
+    # builder past the last slot, and the free slot search (an entry alive in the reserve).
+    put(11, 0xB4AD, '20 62 a0', jsr(sym['wide_scroll_far']))
+    put(None, 0xD660, '20 74 c4', jsr(sym['wide_scroll']))
+    put(8, 0x8009, '26 80', bytes([sym['wide_ai'] & 0xFF, sym['wide_ai'] >> 8]))
+    put(None, 0xC33B, 'a6 0f a4 17', jmp(sym['wide_spr_more']))
+    put(None, 0xF6B1, 'a6 15 60', jmp(sym['wide_dup']))
     return out
 
 
 # The enemies group: the list's enemies made ahead and asleep.
-ENEMIES = {0xB490, 0x8033}
+ENEMIES = {0xB490, 0x8033, 0xB4AD, 0xD660, 0x8009, 0xC33B, 0xF6B1}
 
 # The game's code the hack relies on: (bank, address, length). Core: the removal it jumps to,
 # where the sprite builder goes on, the scroll's moves of the objects it hooks. Enemies: the
@@ -1201,7 +1992,9 @@ ENEMIES = {0xB490, 0x8033}
 CHECKS = {
     'core': [(None, 0xC603, 3), (None, 0xC44C, 3), (None, 0xC4DD, 0x2C), (None, 0xC52D, 0x2C)],
     'enemies': [(11, 0xA03F, 5), (None, 0xC003, 3), (None, 0xF42D, 0x9C), (None, 0xF4C9, 0x77),
-                (None, 0xF695, 0x1F), (11, 0xB7CA, 0x37), (11, 0xB801, 0x3D)],
+                (None, 0xF695, 0x1C), (11, 0xB7CA, 0x37), (11, 0xB801, 0x3D),
+                (None, 0xC474, 0x4D), (8, 0x802F, 0x2C), (None, 0xC31E, 0x1D), (None, 0xC33F, 0x14), (8, 0x8026, 0x09),
+                (None, 0xC57B, 0x30), (None, 0xC5CC, 0x30)],
 }
 
 # The aids, components of their own: no damage (the damage routine adds 0 to the life instead
