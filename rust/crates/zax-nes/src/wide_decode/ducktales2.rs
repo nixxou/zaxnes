@@ -64,9 +64,10 @@ const SCREEN_HEIGHT: i32 = 240;
 /// Tile rows of a screen.
 const SCREEN_ROWS: i32 = 30;
 
-/// The columns of a row [`DuckTales2::decode_row`] lets differ from the layout (the column the
-/// game draws next, an object drawn into the background).
-const MISSES: u32 = 3;
+/// The columns of a row [`DuckTales2::decode_row`] lets differ from the layout (of the 28 it
+/// compares: the column the game draws next, the blocks and chests the game draws into the
+/// background over the layout, four blocks taking 8); past that the row is not the level's.
+const MISSES: u32 = 12;
 
 impl MarginDecoder for DuckTales2 {
     fn decode_row(
