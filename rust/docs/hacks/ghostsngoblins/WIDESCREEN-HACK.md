@@ -56,7 +56,7 @@ address with the game's bytes it replaces, checked and applied by Zaxnes; the RO
 The widescreen is in two groups: "core" (Base: the sprites, their 16-bit x) and "enemies" (Enemies
 in the margins, needing it), with checks of the game's code the hack's own repeats or relies on
 (section 4). "Invincible" is a component of its own, without code; so is "Smooth scrolling"
-(`smooth_scroll`, its code in the zone). Portable savestates: a state made with the pack loads
+(`smooth_scroll`, its code in the zone), and so is the level select (`level_select`). Portable savestates: a state made with the pack loads
 without it and the other way round (the states section of the pack).
 
 ## 2. What the game does, and what changes
@@ -144,6 +144,7 @@ the fixed bank (`$C000-$FFFF`).
 | enemies | bank 4 `$9CDE` | `JSR $9CEA` | `JSR wide_think` |
 | enemies | bank 2 `$86E9` | `LDA $8718,X / CLC / ADC $64 / STA $05AF,Y / LDA $65 / ADC $8719,X / STA $0583,Y` | `JSR wide_edge_spawn / JMP $86FA` |
 | smooth_scroll | `$E745` | `LDA $64 / STA $3D` | `JSR wide_smooth` |
+| level_select | `$D3ED` (Europe `$D3EB`, Makaimura `$D3D7`) | `JSR $D57C` (Europe `$D585`, Makaimura `$D566`) | `JSR wide_select` |
 | invincible | `$F5E8` | `LDA $04F0 / ORA #$01 / STA $04F0` | `SEC / RTS` |
 | invincible | bank 4 `$B795`, `$B905` | `LDA $04F0` | `RTS` |
 
@@ -164,6 +165,7 @@ Zaxnes writes their bits at `$500A` (bits 0-7) and `$501D` (8-15) every frame.
 | 1 | `invincible` | Invincible | off | a testing aid: Arthur is never hit (pits and the timer still kill) |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock instead of 64 |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | a component of its own (with or without the widescreen): the camera reported by the camera task |
+| 4 | `level_select` | Level select (Select: next stage) / Sélecteur de niveau (Select : niveau suivant) | off | a component of its own (with or without the widescreen): Select pressed in a stage (either pad) sets `$BF` as the key does; the game's own end of the stage follows (`$D436`), then the next half of the stage (`$C2`, 14 in all) |
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | on | an object of the stage's list made ahead in the margin sleeps until the game would have made it (or the original screen reaches it); off, it acts at once. The generators' enemies are never asleep: the game makes and runs them off the screen itself |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the asleep objects' sprites flagged (bit 0 at `$5101 + 4n`): Zaxnes draws them grey |
 | 7 | `arthur_attacks_4_3` | Arthur's attacks limited to 4:3 / Attaques d'Arthur limitées au 4:3 | on | off: his weapons fly on into the margins (to 256 + M) and hit the enemies there (the game's own hit test, in world x) |
@@ -297,6 +299,7 @@ WV_Y            = EXT + $20F    ; Y kept
 WV_HI           = EXT + $210    ; the x high byte of the list entry being drawn
 WV_TINT         = EXT + $211    ; its sprites' flags
 WV_PAGE_T       = EXT + $212    ; the sprite page laid out this time ($02 or $03)
+WV_SELECT       = EXT + $213    ; level select: Select as held last frame (either pad)
 OVERFLOW        = EXT + $300    ; the sprites past a page's 64 (OAM format; $5300, unused here)
 OVERFLOW_PAGE   = >OVERFLOW
 WV_OVHB         = EXT + $400    ; their high bytes and flags
@@ -330,6 +333,10 @@ FLYER_TABLE     = $8718         ; bank 2: offsets of the flyers' generator (Maka
 .endif
 .ifndef OBJECT_ROUTINE
 OBJECT_ROUTINE  = $9CEA         ; bank 4: JMP ($0026), an object's routine (Makaimura: $9CF2)
+.endif
+.ifndef STAGE_STEP
+STAGE_STEP      = $D57C         ; the stage loop's call the level select follows (Europe $D585,
+                                ; Makaimura $D566)
 .endif
 
 .segment "CODE"
@@ -1210,6 +1217,25 @@ wide_smooth:
     STA     SCROLL_X
     RTS
 
+; ---------------------------------------------------------------------------- ;
+; Level select (the component level_select): the stage loop's JSR STAGE_STEP ($D3ED), then Select
+; pressed (on either pad) ends the stage: $BF set, as when Arthur takes the key, and the game's own
+; end of the stage follows ($D436), then the next one. A alone is used.
+wide_select:
+    JSR     STAGE_STEP
+    LDA     $42
+    ORA     $44
+    AND     #$20
+    CMP     WV_SELECT
+    STA     WV_SELECT
+    BEQ     @done
+    CMP     #$20
+    BNE     @done
+    LDA     #$01
+    STA     $BF
+@done:
+    RTS
+
 wide_end:
 .assert wide_end <= $3000, error, "widescreen code past the zone's code half"
 ```
@@ -1240,7 +1266,8 @@ checked and applied by Zaxnes; the ROM keeps its size. The widescreen is in two 
 the wide edge), with checks of the game's code the hack's own repeats or relies on (CHECKS).
 "Invincible" is a component of its own, without code (the three places Arthur is hit return
 at once), applied by Zaxnes while the option is on, with or without the widescreen; so is
-"smooth_scroll" (the camera task's scroll write: the camera reported, its code in the zone).
+"smooth_scroll" (the camera task's scroll write: the camera reported, its code in the zone) and
+"level_select" (the stage loop's call at $D3ED: Select ends the stage, $BF set).
 """
 
 import os
@@ -1257,20 +1284,21 @@ NAMES = {SOURCE_CRC: "Ghosts'n Goblins (USA)", EUROPE_CRC: "Ghost'n Goblins (Eur
 # Places the signature search does not find in a build (their bytes around changed): the USA
 # place, the build's.
 MOVES = {
-    EUROPE_CRC: {(2, 0x86B6): 0x86B6},
-    JAPAN_CRC: {(4, 0x9CDE): 0x9CE6, (2, 0x86E9): 0x86E3, (2, 0x86B6): 0x86B0,
+    EUROPE_CRC: {(2, 0x86B6): 0x86B6, (7, 0xD3ED): 0xD3EB},
+    JAPAN_CRC: {(7, 0xD3ED): 0xD3D7, (4, 0x9CDE): 0x9CE6, (2, 0x86E9): 0x86E3, (2, 0x86B6): 0x86B0,
                 (2, 0x86FA): 0x86F4, (4, 0x9CC8): 0x9CD0, (4, 0x9CE1): 0x9CE9},
 }
 # The original bytes of a hook in a build where an operand differs from the USA's.
 ORIGINALS = {
-    JAPAN_CRC: {(4, 0x9CDE): '20 f2 9c',
+    EUROPE_CRC: {(7, 0xD3ED): '20 85 d5'},
+    JAPAN_CRC: {(7, 0xD3ED): '20 66 d5', (4, 0x9CDE): '20 f2 9c',
                 (2, 0x86E9): 'bd 12 87 18 65 64 99 af 05 a5 65 7d 13 87 99 83 05'},
 }
 # The code's constants of a build (ca65 -D).
 DEFINES = {
     SOURCE_CRC: {},
-    EUROPE_CRC: {},
-    JAPAN_CRC: {'OBJECT_ROUTINE': 0x9CF2, 'FLYER_TABLE': 0x8712},
+    EUROPE_CRC: {'STAGE_STEP': 0xD585},
+    JAPAN_CRC: {'OBJECT_ROUTINE': 0x9CF2, 'FLYER_TABLE': 0x8712, 'STAGE_STEP': 0xD566},
 }
 BANK_SIZE = 0x4000
 PRG_BANKS = 8
@@ -1324,6 +1352,8 @@ def hooks(sym, place=lambda bank, address: address):
     # The flyers' generator: from past the wide view's left edge.
     put('enemies', 2, 0x86E9, 'bd 18 87 18 65 64 99 af 05 a5 65 7d 19 87 99 83 05',
         jsr(sym['wide_edge_spawn']) + jmp(place(2, 0x86E9) + 17))
+    # Level select (a component of its own): the stage loop's call, then Select ends the stage.
+    put('level_select', FIXED, 0xD3ED, '20 7c d5', jsr(sym['wide_select']))
     # Smooth scrolling (a component of its own): the camera task's scroll write.
     put('smooth_scroll', FIXED, 0xE745, 'a5 64 85 3d', jsr(sym['wide_smooth']))
     # Invincible (a component of its own, no code): where Arthur is hit, back at once (the
@@ -1445,6 +1475,9 @@ def pack(data, out, crc=SOURCE_CRC, ntsc=False):
     aids = {
         'invincible': result.component('invincible').group('invincible', label='Invincible',
                                                             label_fr='Invincible'),
+        'level_select': result.component('level_select').group(
+            'level_select', label='Level select (Select: next stage)',
+            label_fr='Sélecteur de niveau (Select : niveau suivant)'),
         'smooth_scroll': result.component('smooth_scroll').group(
             'smooth_scroll', label='Smooth scrolling (from game RAM)',
             label_fr='Défilement lissé (RAM du jeu)'),

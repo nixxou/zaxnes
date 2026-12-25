@@ -3457,6 +3457,15 @@ const GHOSTSNGOBLINS_OPTIONS: &[HackOption] = &[
         bit: 1,
         default: false,
     },
+    // A testing aid: Select in a stage ends it ($BF, as when Arthur takes the key); the game's
+    // own end of the stage follows, then the next one.
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select: next stage)",
+        label_fr: "Sélecteur de niveau (Select : niveau suivant)",
+        bit: 4,
+        default: false,
+    },
     // Nearly a frame more of CPU time ($5006 = 255).
     HackOption {
         key: "no_slowdown",
