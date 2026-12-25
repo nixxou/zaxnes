@@ -76,7 +76,7 @@ from `$6D` on alternate frames (`$6B`), the HUD at sprites 1-5 written directly.
 | pair `$E2BA`, single `$E772`, metasprite loops (`JSR $F20F` at `$F1F7`, `JSR $F30E` at `$F209`) | x = the 12-bit page:x, drawn within [0, 256) | the page sign-extended: a signed 16-bit x, drawn within [-M - 7, 256 + M), its high byte written to `$3100 + 4n` (and the grey flag to `$3101 + 4n`); with M = 0 the original (the pair: both sprites or none, the second at (x + 8) & 255) |
 | object window `$C9E6` (`ADC #$10 / CMP #$30 / BCS remove / LSR / LSR / TAY`) | removed past 64 px from the original edges | kept as far as 64 px past the wide view's edges (`wide_column`); past the original window the object takes the edge column's code and is **asleep** |
 | object loop: draw `$C997`, behaviour `$C99A` | | asleep (`margin_freeze`): drawn, in grey with `margin_freeze_tint`, its behaviour (and so its hit tests) skipped: it stands still in the margin until the camera brings it back into the game's window |
-| enemy list: cell test `$AE8B` (`JSR $8059`) | the band 64 px around the screen | an entry past an original edge is tested M pixels nearer (`wide_spawn`): the band is 64 px around the wide view, an entry in the margins is not made where the player sees it |
+| enemy list: cell test `$AE8B` (`JSR $8059`) | the band 64 px around the screen | an entry past an original edge is tested M pixels nearer (`wide_spawn`): the band is 64 px around the wide view, an entry in the margins is not made where the player sees it; when that cell is no band, the entry's own cell (the original's band): an entry still to be made there (`$0560` = 1) is one the wide band never saw, a part of the stage begun with it already in a margin (a breakable wall was never made, so never broken) |
 | enemy list: the group read `$AE30` | the group of the camera centre's screen | the groups of the screens left and right of it too (`wide_groups`), whose entries now come in while the camera is still in that screen |
 | wrapping objects, bank 3 `$A19A` | past the left edge to x + 272, past 272 to the left edge | with `margin_edge_spawns`: the wide view's edges (`wide_wrap`), the object's behaviour noted so that it never sleeps |
 | player's shots, bank 13 `$B5AE` | removed past the screen's sides | with `shatterhand_attacks_4_3` off: kept within [-M - 16, 256 + M) (`wide_attack`) |
@@ -170,7 +170,7 @@ Not applicable: `margin_freeze_slotless` (an asleep object is in a slot or in th
 **The reserve** (`margin_reserve`, with the objects' margin): 16 extra objects in the extension's
 RAM (`$3240`-`$324F` in use; `$3300 + 16 k + n` field k of entry n: `$0600`-`$06F0`, `$A0`-`$D0`,
 `WSLEEP`). Bank 9 `$AEAB` (the list's making of an entry, in place of `TYA / PHA / LDX #$0B`,
-`wide_make`): an entry of a margin finding fewer than two free slots is made by the game's own
+`wide_make`): an entry of a margin (past the original's band, 64 px each side of the original screen, where the game makes entries itself) finding fewer than two free slots is made by the game's own
 `$AED4` in slot 11 lent (its live flag `$0560` set as the game sets it) and moved to the reserve;
 else the game's search (its loop at `$AEAF`). The object loop's end (`$C981`, in place of `DEX /
 BPL / RTS`, `wide_loop`): each entry takes its turn in a free slot, or slot 11 lent, through the
@@ -652,7 +652,11 @@ wide_behave:
 ; ---------------------------------------------------------------------------- ;
 ; The stage's enemy list (bank 9 $AE8B, in place of JSR $8059): the entry's cell, its x moved by M
 ; towards the screen when it is past an original edge, so that the band where entries are made is
-; 64 pixels around the wide view; $90-$91 put back (the entry is made there).
+; 64 pixels around the wide view; $90-$91 put back (the entry is made there). When that cell is no
+; band, the entry's own cell: the band of the original. An entry still to be made there ($0560 = 1:
+; the stage start sets every entry to 1, a kill to 0) is one the wide band never saw, a part of the
+; stage begun with it already in a margin (the breakable walls are such entries, never made
+; otherwise); an entry whose object went too far from the wide view comes back through its band.
 wide_spawn:
     LDA      WV_SHL
     ORA      WV_SHH
@@ -670,7 +674,7 @@ wide_spawn:
     SBC      CAMERA_X + 1
     BMI      @left
     CMP      #$10                       ; past the right edge (256 pixels)
-    BCC      @test
+    BCC      @own
     SEC
     LDA      $90
     SBC      WV_SHL
@@ -689,6 +693,16 @@ wide_spawn:
     STA      $91
 @test:
     JSR      SPAWN_CELL
+    BMI      @back
+    BNE      @made                      ; a band of the wide view
+@back:
+    LDA      WV_S0
+    STA      $90
+    LDA      WV_S1
+    STA      $91
+@own:
+    JMP      SPAWN_CELL                 ; the entry's own cell, as the game's
+@made:
     PHA
     LDA      WV_S0
     STA      $90
@@ -1384,12 +1398,14 @@ wide_make:
     PHA
     LDA      WV_RES
     BEQ      @game
-    SEC                                 ; in a margin ($91:$90, 12.4)?
+    SEC                                 ; past the original's band ($91:$90, 12.4)?
     LDA      $90
     SBC      CAMERA_X
     LDA      $91
     SBC      CAMERA_X + 1
-    CMP      #$10
+    CLC                                 ; the band: 64 pixels each side of the original screen,
+    ADC      #$04                       ; where the game makes entries itself
+    CMP      #$18
     BCC      @game
     LDY      #$00                       ; free slots, up to 2
     LDX      #LAST_SLOT
