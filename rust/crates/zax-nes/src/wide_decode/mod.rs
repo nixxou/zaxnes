@@ -24,6 +24,7 @@ mod faxanadu;
 mod felix;
 mod ff1;
 mod former_dawn;
+mod ghostsngoblins;
 pub mod guest;
 mod jackiechan;
 mod kirby;
@@ -384,6 +385,9 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         jackiechan::SOURCE_CRC | jackiechan::SOURCE_CRC_EUROPE | jackiechan::SOURCE_CRC_JAPAN => {
             Some(&jackiechan::JackieChan)
         }
+        ghostsngoblins::SOURCE_CRC
+        | ghostsngoblins::SOURCE_CRC_EUROPE
+        | ghostsngoblins::SOURCE_CRC_JAPAN => Some(&ghostsngoblins::GhostsNGoblins),
         _ => None,
     }
 }
@@ -489,6 +493,10 @@ pub fn for_patch(patch: &str) -> Option<&'static dyn MarginDecoder> {
         crate::builtin_patches::JACKIECHAN_USA
         | crate::builtin_patches::JACKIECHAN_EUROPE
         | crate::builtin_patches::JACKIECHAN_JAPAN => Some(&jackiechan::JackieChan),
+        crate::builtin_patches::GHOSTSNGOBLINS_USA
+        | crate::builtin_patches::GHOSTSNGOBLINS_EUROPE
+        | crate::builtin_patches::GHOSTSNGOBLINS_EUROPE_NTSC
+        | crate::builtin_patches::MAKAIMURA_JAPAN => Some(&ghostsngoblins::GhostsNGoblins),
         _ => None,
     }
 }
