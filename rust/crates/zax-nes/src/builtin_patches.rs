@@ -4338,6 +4338,15 @@ const NG3_OPTIONS: &[HackOption] = &[
 /// The options of the Shadow of the Ninja (USA) pack (lot WIDE-NEW): Kirby's margin options and
 /// the aids, the same bits as the Mega Man packs where they have them.
 const SHADOW_OF_THE_NINJA_OPTIONS: &[HackOption] = &[
+    // A testing aid: Select in the pause starts the next part of the game ($40 + 1, its first
+    // state as a password starts it).
+    HackOption {
+        key: "level_select",
+        label: "Level select (pause, then Select: next part)",
+        label_fr: "Sélecteur de niveau (pause, puis Select : partie suivante)",
+        bit: 4,
+        default: false,
+    },
     // Off: the objects keep the game's window (the background stays wide).
     HackOption {
         key: "margin_enemies",

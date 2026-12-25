@@ -32,8 +32,8 @@ the ROM keeps its size. `src/wide.s` is assembled for `$2000`: the zone fantôme
 shows to instruction fetches only, from power-on, the extension unlocked (no reset hook); its
 registers and RAM are at `$3000`-`$3FFF` (widescreen MMC5: `$5000`-`$5FFF` stays the
 cartridge's). The code reads no data of its own (the game's data reads at `$2000`-`$3FFF` reach
-the PPU). Components: `widescreen` (one group, "Base"), and the aids `invincible` and
-`smooth_scroll`, each applied while its option is on, with or without the widescreen.
+the PPU). Components: `widescreen` (one group, "Base"), and the aids `invincible`,
+`smooth_scroll` and `level_select`, each applied while its option is on, with or without the widescreen.
 
 ## 2. The margins: the margin decoder
 
@@ -134,14 +134,14 @@ common ones of the options' Widescreen & Hacks page); Zaxnes writes their bits a
 | 1 | `invincible` | Invincible | off | a component of its own: an enemy's contact (bank 12 `$AC67`, `SBC $9D`), a hit (bank 14 `$9CD6`, `SBC $CC`) and a hazard (bank 4 `$B6F6`, `SBC #8`) take 0 from the ninja's life (`$06F0`); falling past the screen's bottom still costs 4 |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock instead of 64 |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off (the common default of the hacks' smooth scrolling applies) | a component of its own: the play's scroll (`$FF33`, `JSR $A03A`) becomes `JSR wide_smooth`, which makes the scroll then reports the camera it was made from (`$37:$36` / 16, its fraction `($36 & 15) x 16`) at `$37F1`-`$37F3`, status 3: the next picture's. Checked: the camera reported is the scroll the PPU draws on every play frame (1040 frames, margin 128 and 0) |
+| 4 | `level_select` | Level select (pause, then Select: next part) / Sélecteur de niveau (pause, puis Select : partie suivante) | off | a component of its own: the pause's wait for Start (`$E0F1`, Japan `$E0F3`, `LDA $04 / AND #$10`); Select there ends the pause and starts the next part: `$40` + 1 (the last, 18, stays), its first state `$02` from the table a password start reads (`$F963`, Europe `$F918`, Japan `$EBEA`) |
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | on | section 3 |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the asleep enemies' sprites flagged grey |
 | 7 | `ninja_attacks_4_3` | The ninja's attacks limited to 4:3 / Attaques du ninja limitées au 4:3 | on | off: the ninjas' attacks hit an awake enemy wherever it is |
 | 8 | `margin_edge_spawns` | Edge spawns at the widescreen edge / Apparitions au bord de l'écran élargi | on | the list's enemies made 64 pixels past the wide view instead of the screen |
 | 9 | `margin_reserve` | Extra slots for the margins' enemies / Cases en plus pour les ennemis des marges | on | a spawn past the game's ring needs two free slots |
 
-Not done: `level_select` (the stage's scripts and cards would have to be followed),
-`margin_freeze_slotless` (an asleep enemy is the game's own, in its slot).
+Not done: `margin_freeze_slotless` (an asleep enemy is the game's own, in its slot).
 
 ## 6. Building
 
@@ -289,6 +289,9 @@ ORIGINAL_FRAME  = $E5B8         ; the main loop's dispatch of the game's state (
 DRAW_ENEMY      = $8826         ; bank 14: draws enemy X from $65-$68
 HIT_P1          = $A19D         ; bank 12: the first player's attack against enemy X
 HIT_P2          = $A319         ; and the second's
+.ifndef PART_STATES
+PART_STATES     = $F963         ; the first state ($02) of each part ($40), as a password starts it
+.endif
 .ifndef ZONES
 ZONES           = $F024         ; 12 x 12 zones of 64 pixels around the screen
 .endif
@@ -1224,6 +1227,31 @@ wide_smooth:
     STA      REPORT
     RTS
 
+; ---------------------------------------------------------------------------- ;
+; Level select (the component level_select): the pause's wait for Start ($E0F1, Japan $E0F3, in
+; place of LDA $04 / AND #$10). Select in the pause ends it and starts the next part ($40 + 1, its
+; first state from PART_STATES, as a password starts a part; the last part stays the last).
+LAST_PART       = 18
+
+wide_pause:
+    LDA      $04
+    AND      #$20      ; Select (Start is $10)
+    BEQ      @plain
+    LDY      $40
+    CPY      #LAST_PART
+    BCS      @start
+    INY
+    STY      $40
+@start:
+    LDA      PART_STATES,y
+    STA      $02
+    LDA      #$10
+    RTS
+@plain:
+    LDA      $04
+    AND      #$10
+    RTS
+
 wide_end:
 .assert wide_end <= $3000, error, "widescreen code past the zone's code half"
 ```
@@ -1268,10 +1296,10 @@ BUILDS = {
     JAPAN: ('Yami no Shigotonin Kage (Japan)', 'ntsc', {
         (15, 0xE0D6): 0xE0D8, (14, 0x8FAB): 0x8F50, (14, 0x90AF): 0x9054, (14, 0x90E1): 0x9086,
         (14, 0x9CD2): 0x9C73, (12, 0xAC63): 0xAC5F, (15, 0xFF33): 0xFF3F, (15, 0xF024): 0xF228,
-        (15, 0xE5B8): 0xE5BA}),
+        (15, 0xE5B8): 0xE5BA, (15, 0xE0F1): 0xE0F3, (15, 0xF963): 0xEBEA}),
     EUROPE: ('Blue Shadow (Europe)', 'pal', {
         (14, 0x8FAB): 0x8FC6, (14, 0x90AF): 0x90CA, (14, 0x90E1): 0x90FC, (14, 0x9CD2): 0x9CED,
-        (15, 0xFF33): 0xFEED, (15, 0xF024): 0xF033, (15, 0xE5B8): 0xE5B5}),
+        (15, 0xFF33): 0xFEED, (15, 0xF024): 0xF033, (15, 0xE5B8): 0xE5B5, (15, 0xF963): 0xF918}),
 }
 BANK_SIZE = 0x2000              # MMC3: 8 KiB PRG banks
 PACK_START = 0x2000             # the pack's code: the zone fantôme, below the extension at $3000
@@ -1402,7 +1430,11 @@ def pack(data, crc, out):
     extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
     # The build's own places of the game's routines and table the code calls or reads.
     places = [f'ORIGINAL_FRAME={target(data, 15, moved.get((15, 0xE0D6), 0xE0D6))}',
-              f'ZONES={moved.get((15, 0xF024), 0xF024)}']
+              f'ZONES={moved.get((15, 0xF024), 0xF024)}',
+              f'PART_STATES={moved.get((15, 0xF963), 0xF963)}']
+    # The table of the parts' first states the password start reads (LDY $40 / LDA table,Y).
+    at = offset_of(15, moved.get((15, 0xF963), 0xF963))
+    assert data[at:at + 8] == bytes.fromhex('01 0a 0d 12 45 48 4b 4e'), 'the parts\' states'
     assert target(data, 15, moved.get((15, 0xE0D6), 0xE0D6)) == moved.get((15, 0xE5B8), 0xE5B8)
     assert target(data, 15, moved.get((15, 0xFF33), 0xFF33)) == 0xA03A
     code, sym = assemble(places + extra)
@@ -1420,6 +1452,12 @@ def pack(data, crc, out):
     for bank, address, original, new in INVINCIBLE:
         aid.hook(*pack_place(bank, moved.get((bank, address), address)), original,
                  bytes.fromhex(new))
+    # Level select: the pause's wait for Start (bank 15 $E0F1); Select there starts the next part.
+    select = result.component('level_select').group(
+        'level_select', label='Level select (pause, then Select: next part)',
+        label_fr='Sélecteur de niveau (pause, puis Select : partie suivante)')
+    select.hook(*pack_place(15, moved.get((15, 0xE0F1), 0xE0F1)), 'a5 04 29 10',
+                jsr(sym['wide_pause']))
     # Smooth scrolling: the camera the frame's scroll is made from, reported (bank 15 $FF33).
     smooth = result.component('smooth_scroll').group('smooth_scroll',
                                                      label='Smooth scrolling (from game RAM)',
