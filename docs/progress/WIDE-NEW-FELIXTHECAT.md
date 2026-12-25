@@ -38,6 +38,7 @@ the Cat (USA), MMC3, data CRC-32 `2CAAE01C`; then (Europe) `FBD48274`. Hack doc:
   later from the stage's start on (one lag frame of the hooks' cycles there).
 - Stages 1-24 (`$33` poked): margins right on every kind seen; bonus room framed.
 - Smooth scrolling: `picture_camera()` steady 2.08 px a frame running.
+- Portable states survey (USA): no load refused, idle loop found; zax-nes tests green (-j 2).
 
 ## Open
 

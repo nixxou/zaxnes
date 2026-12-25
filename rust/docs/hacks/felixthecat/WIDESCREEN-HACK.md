@@ -179,6 +179,9 @@ earlier further on; banks 2 and 12 the same), its hooks whose `JSR` moved given 
   unpatched game's but for one frame of lag at the stage's start (the hooks' cycles), the same
   RAM a frame later from then on.
 * Made ahead (margin 248, 1-1): previews asleep and grey, woken at the window, each cell made once.
+* Portable states (`portable_pack_survey_tests`, the USA ROM, states at 900, 1800 and 3000
+  frames): no load refused either way, the idle loop found at once; then the divergence the
+  overclock and the objects made ahead make.
 * Felix the Cat (Europe) [!]: its own pack; boots, plays, objects drawn and made ahead in the
   margins. The USA translations and hacks of a GoodNES-style set (Brazilian, French, Polish,
   Russian, Spanish, Greek, brightness and no-dim hacks, the unlicensed re-titlings on mapper 4)
