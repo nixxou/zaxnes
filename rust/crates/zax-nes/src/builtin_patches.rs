@@ -25,6 +25,7 @@
 //! | Final Fantasy (USA), and (Japan) | widescreen people and vehicles, advanced mode (the margin decoder alone draws the background); the smooth scrolling's camera report (aid) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the people and vehicles), the ROM keeping its size; the Japanese one for its code, which its Rev 1 takes (`ff1wide`, `tools/build.py --pack`) |
 //! | Metal Force (Korea) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies), the ROM keeping its size; "Invincible" a component of its own, with or without the advanced mode (`metalforcewide`, `tools/build.py --pack`) |
 //! | Blaster Master (USA), (Europe) and Chou-Wakusei Senki MetaFight (Japan) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in groups (the sprites, the enemies, the two aids), the ROM keeping its size; the Japanese and European ones built for their code, without the level selector, the European one PAL with an NTSC twin (`blastermasterwide`, `tools/build.py --pack`) |
+//! | DuckTales 2 (USA), (Europe), (France), (Germany) and (Japan) | widescreen enemies, advanced mode (the margin decoder alone draws the background, read from the level's layout in PRG-ROM) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in groups (the sprites, the enemies in the margins, the edge flyers), the ROM keeping its size; "Smooth scrolling" and "Invincible" components of their own; the earlier builds (10 object slots) their own packs, the European ones PAL (`ducktales2wide`, `tools/build.py --pack`) |
 //! | Metroid (USA), and (Europe) | widescreen enemies, doors and items, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in groups (the sprites, the enemies, the doors and items, the previews, the two aids), the ROM keeping its size; the European one the same for PAL (`metroidwide`, `tools/build.py --pack`) |
 //! | Mega Man 4 (USA), its Rev 1, and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; one pack for both USA builds and Rockman 4 (Japan), the same built from the European ROM, PAL; "Invincible" a component of its own, with or without the advanced mode (`mm4wide`, `tools/build.py --pack`) |
 //! | Mega Man 5 (USA), and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; Rockman 5 (Japan) by its signatures, the European build's own pack, PAL; "Invincible" a component of its own, with or without the advanced mode (`mm5wide`, `tools/build.py --pack`) |
@@ -205,6 +206,13 @@ pub const FINAL_FANTASY_JAPAN: &str = "Final Fantasy (Japan) widescreen";
 pub const METALFORCE_KOREA: &str = "Metal Force (Korea) widescreen";
 /// Name of the Blaster Master (USA) widescreen patch (advanced mode).
 pub const BLASTERMASTER_USA: &str = "Blaster Master (USA) widescreen";
+/// Name of the DuckTales 2 (USA) widescreen patch (advanced mode).
+pub const DUCKTALES2_USA: &str = "DuckTales 2 (USA) widescreen";
+/// Names of the DuckTales 2 (Europe), (France), (Germany) and (Japan) widescreen patches.
+pub const DUCKTALES2_EUROPE: &str = "DuckTales 2 (Europe) widescreen";
+pub const DUCKTALES2_FRANCE: &str = "DuckTales 2 (France) widescreen";
+pub const DUCKTALES2_GERMANY: &str = "DuckTales 2 (Germany) widescreen";
+pub const DUCKTALES2_JAPAN: &str = "DuckTales 2 (Japan) widescreen";
 /// Name of the Chou-Wakusei Senki `MetaFight` (Japan) widescreen patch (advanced mode).
 pub const BLASTERMASTER_JAPAN: &str = "Chou-Wakusei Senki MetaFight (Japan) widescreen";
 /// Name of the Blaster Master (Europe) widescreen patch (advanced mode).
@@ -263,7 +271,7 @@ pub const JACKIECHAN_JAPAN: &str = "Jackie Chan (Japan) widescreen";
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 78] = [
+const CATALOGUE: [BuiltinPatch; 83] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -2139,6 +2147,114 @@ const CATALOGUE: [BuiltinPatch; 78] = [
         zone_data: true,
         idle_loop: Some((0xC057, 0xC05D)),
     },
+    BuiltinPatch {
+        name: DUCKTALES2_USA,
+        game: "DuckTales 2",
+        rom_name: "DuckTales 2 (USA)",
+        source_crc: 0x73C7_FCF4,
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
+        // and applied by the core in three groups (the sprites, the enemies in the margins, the
+        // flyers made at the wide edge); the smooth scrolling a component of its own
+        // (`ducktales2wide`, `tools/build.py --pack`).
+        bps: &[],
+        pack_file: "ducktales2-usa-widescreen.zxpk",
+        options: DUCKTALES2_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the enemies.
+        advanced: true,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The frame's wait: LDA $88 / BNE, until the NMI clears it.
+        idle_loop: Some((0xC055, 0xC058)),
+    },
+    BuiltinPatch {
+        name: DUCKTALES2_EUROPE,
+        game: "DuckTales 2",
+        rom_name: "DuckTales 2 (Europe)",
+        source_crc: 0x096D_8364,
+        // The USA hack built for this build's code (`ducktales2wide`, `tools/build.py --pack`: its
+        // places found by the bytes around them, -D SLOTS10: 10 object slots, their fields 10
+        // bytes apart), PAL.
+        bps: &[],
+        pack_file: "ducktales2-europe-widescreen.zxpk",
+        options: DUCKTALES2_OPTIONS,
+        after_other_way_state: None,
+        advanced: true,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The frame's wait, at the same place.
+        idle_loop: Some((0xC055, 0xC058)),
+    },
+    BuiltinPatch {
+        name: DUCKTALES2_FRANCE,
+        game: "DuckTales 2",
+        rom_name: "DuckTales 2 (France)",
+        source_crc: 0x30C5_E6CF,
+        // The USA hack built for this build's code (`ducktales2wide`, `tools/build.py --pack`: its
+        // places found by the bytes around them, -D SLOTS10: 10 object slots, their fields 10
+        // bytes apart), PAL.
+        bps: &[],
+        pack_file: "ducktales2-france-widescreen.zxpk",
+        options: DUCKTALES2_OPTIONS,
+        after_other_way_state: None,
+        advanced: true,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The frame's wait, at the same place.
+        idle_loop: Some((0xC055, 0xC058)),
+    },
+    BuiltinPatch {
+        name: DUCKTALES2_GERMANY,
+        game: "DuckTales 2",
+        rom_name: "DuckTales 2 (Germany)",
+        source_crc: 0x0D14_285A,
+        // The USA hack built for this build's code (`ducktales2wide`, `tools/build.py --pack`: its
+        // places found by the bytes around them, -D SLOTS10: 10 object slots, their fields 10
+        // bytes apart), PAL.
+        bps: &[],
+        pack_file: "ducktales2-germany-widescreen.zxpk",
+        options: DUCKTALES2_OPTIONS,
+        after_other_way_state: None,
+        advanced: true,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The frame's wait, at the same place.
+        idle_loop: Some((0xC055, 0xC058)),
+    },
+    BuiltinPatch {
+        name: DUCKTALES2_JAPAN,
+        game: "DuckTales 2",
+        rom_name: "DuckTales 2 (Japan)",
+        source_crc: 0xEDDC_C468,
+        // The USA hack built for this build's code (`ducktales2wide`, `tools/build.py --pack`: its
+        // places found by the bytes around them, -D SLOTS10: 10 object slots, their fields 10
+        // bytes apart).
+        bps: &[],
+        pack_file: "ducktales2-japan-widescreen.zxpk",
+        options: DUCKTALES2_OPTIONS,
+        after_other_way_state: None,
+        advanced: true,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The frame's wait, at the same place.
+        idle_loop: Some((0xC055, 0xC058)),
+    },
 ];
 
 /// The options of the Kirby's Adventure pack.
@@ -2585,6 +2701,88 @@ const MEGAMAN1_OPTIONS: &[HackOption] = &[
         label: "Mega Man's attacks limited to 4:3",
         label_fr: "Attaques de Mega Man limitées au 4:3",
         bit: 7,
+        default: true,
+    },
+];
+
+/// The options of the DuckTales 2 (USA) patch (lot WIDE-NEW, the common keys and bits).
+const DUCKTALES2_OPTIONS: &[HackOption] = &[
+    // The objects spawn, live and go as far as the margins (off: the original's edges).
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // A testing aid: no damage (the damage routine `$F211` returns at once; pits still kill), a
+    // component of its own.
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time ($5006 = 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($18:$17, Scrooge's fraction $95) reported at the gameplay loop's frame
+    // ($C250), a component of its own.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // An enemy of the list that spawns in a margin asleep (its frame undone) until it comes
+    // into the original's window.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis figés dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The asleep enemies drawn in grey (`$5101 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: true,
+    },
+    // What Scrooge sends flying with his cane (rocks, chests: types `$8D` up, away from their
+    // place) removed at the original's edges, as in the game; off, it flies on into the margins.
+    HackOption {
+        key: "scrooge_attacks_4_3",
+        label: "Scrooge's attacks limited to 4:3",
+        label_fr: "Attaques de Picsou limitées au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The flyers the game makes just past the screen's edge made past the margin (`$501D`
+    // bit 0).
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Edge spawns at the widescreen edge",
+        label_fr: "Apparitions au bord de l'écran élargi",
+        bit: 8,
+        default: true,
+    },
+    // An enemy of the list spawning in a margin takes a slot only while two are free (`$501D`
+    // bit 1); the original's strip still spawns it at the screen's edge.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra slots for the margins' enemies",
+        label_fr: "Cases en plus pour les ennemis des marges",
+        bit: 9,
         default: true,
     },
 ];
