@@ -236,8 +236,9 @@ is the game's object in its slot).
 * The overclock removes lag frames, so a replay of the original's inputs may drift; the game's
   random number (the main loop, `$34`) runs as many times as there is time left, so the hack's
   cycles change it anyway.
-* The end of a level (the scroll's last slide to the boss) is checked by its logic only: the
-  scripted runs of the probes did not reach a boss.
+* The end of a level was checked on the first level with the camera put two screens before the
+  boss's (the probes' scripted play does not get past every ledge): the scroll's last slide to
+  `$0C00`, the right extent shrinking to 0 with it, the boss's screen with the level on its left.
 
 ### A. `src/wide.s`
 

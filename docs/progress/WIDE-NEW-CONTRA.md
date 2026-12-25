@@ -64,6 +64,10 @@ Steps:
         original screen: `ENEMY_HOOK` test);
       - Contra (Japan) and Contra (World) (Ja): VRC2 (mapper 23) with CHR-ROM and other code: not
         done (a port of its own).
-Open: an owner run in the app; the end of a level (the scroll's last slide, the boss) checked by
-logic only (the probes' scripted play did not reach a boss); enemies awake in a margin decide from
-the game's 8-bit x (a turret left behind may fire away from the players).
+- [x] End of a level (camera put on screen 10 of level 1 at its load): the scroll slides to `$0C00`
+      and stops, the right extent 0 there, the left 96; the boss's screen drawn.
+- [x] Portable states survey (`ZAXNES_PACK_ROMS`, USA and Probotector): no load refused, the idle
+      loop reached; the pictures and RAM diverge as the margins' enemies make them.
+- [x] `margin_enemies` off, and margin 0: no enemy outside 0-255, none asleep, the same run.
+Open: an owner run in the app; enemies awake in a margin decide from the game's 8-bit x (a turret
+left behind may fire away from the players).
