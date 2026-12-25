@@ -24,6 +24,7 @@ mod excitebike;
 mod faxanadu;
 mod felix;
 mod ff1;
+mod journeytosilius;
 mod former_dawn;
 mod ghostsngoblins;
 pub mod guest;
@@ -379,6 +380,9 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         | chipndale::SOURCE_CRC_EUROPE
         | chipndale::SOURCE_CRC_JAPAN
         | chipndale::SOURCE_CRC_WORLD => Some(&chipndale::ChipNDale),
+        journeytosilius::SOURCE_CRC
+        | journeytosilius::SOURCE_CRC_EUROPE
+        | journeytosilius::SOURCE_CRC_JAPAN => Some(&journeytosilius::JourneyToSilius),
         kirby::SOURCE_CRC => Some(&kirby::Kirby),
         crc if kirby::OTHER_CRCS.contains(&crc) => Some(&kirby::Kirby),
         ducktales::SOURCE_CRC | ducktales::SOURCE_CRC_EUROPE => Some(&ducktales::USA),
@@ -464,6 +468,9 @@ pub fn for_patch(patch: &str) -> Option<&'static dyn MarginDecoder> {
         | crate::builtin_patches::FAXANADU_EUROPE
         | crate::builtin_patches::FAXANADU_EUROPE_NTSC
         | crate::builtin_patches::FAXANADU_JAPAN => Some(&faxanadu::Faxanadu),
+        crate::builtin_patches::JOURNEYTOSILIUS_USA
+        | crate::builtin_patches::JOURNEYTOSILIUS_EUROPE
+        | crate::builtin_patches::RAFWORLD_JAPAN => Some(&journeytosilius::JourneyToSilius),
         crate::builtin_patches::BLASTERMASTER_USA => Some(&blastermaster::USA),
         crate::builtin_patches::DUCKTALES2_USA
         | crate::builtin_patches::DUCKTALES2_EUROPE
