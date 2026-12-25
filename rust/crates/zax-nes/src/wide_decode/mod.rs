@@ -41,6 +41,7 @@ mod metalforce;
 mod metroid;
 mod ng3;
 mod shatterhand;
+mod shadow_of_the_ninja;
 mod smb1;
 mod smb2;
 mod smb3;
@@ -391,6 +392,11 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         crc if kirby::OTHER_CRCS.contains(&crc) => Some(&kirby::Kirby),
         ducktales::SOURCE_CRC | ducktales::SOURCE_CRC_EUROPE => Some(&ducktales::USA),
         ducktales::SOURCE_CRC_JAPAN => Some(&ducktales::JAPAN),
+        shadow_of_the_ninja::SOURCE_CRC | shadow_of_the_ninja::SOURCE_CRC_VC => {
+            Some(&shadow_of_the_ninja::USA)
+        }
+        shadow_of_the_ninja::SOURCE_CRC_JAPAN => Some(&shadow_of_the_ninja::JAPAN),
+        shadow_of_the_ninja::SOURCE_CRC_EUROPE => Some(&shadow_of_the_ninja::EUROPE),
         faxanadu::SOURCE_CRC
         | faxanadu::SOURCE_CRC_REV1
         | faxanadu::SOURCE_CRC_EUROPE
@@ -440,6 +446,9 @@ pub fn for_patch(patch: &str) -> Option<&'static dyn MarginDecoder> {
         crate::builtin_patches::SHATTERHAND_USA => Some(&shatterhand::USA),
         crate::builtin_patches::SHATTERHAND_EUROPE => Some(&shatterhand::EUROPE),
         crate::builtin_patches::SOLBRAIN_JAPAN => Some(&shatterhand::JAPAN),
+        crate::builtin_patches::SHADOW_OF_THE_NINJA_USA => Some(&shadow_of_the_ninja::USA),
+        crate::builtin_patches::YAMI_NO_SHIGOTONIN_KAGE_JAPAN => Some(&shadow_of_the_ninja::JAPAN),
+        crate::builtin_patches::BLUE_SHADOW_EUROPE => Some(&shadow_of_the_ninja::EUROPE),
         crate::builtin_patches::SMB2_USA | crate::builtin_patches::SMB2_USA_REV1 => {
             Some(&smb2::SuperMarioBros2)
         }
