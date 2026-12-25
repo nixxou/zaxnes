@@ -100,7 +100,9 @@ hack's tables are set up again when it finds them unset (a state made without it
 | enemy loop (`$E624`) | each enemy's routine, then its touches | `wide_enemies`: the same, each enemy's 16-bit x worked out before and after its routine; an enemy asleep in a margin moved by the scroll only; no touch outside the original screen (the shots' with them in the margins, moved, below) |
 | new enemy (`$EE47`) | routine 1 | the same; its 16-bit x starts at its maker's (an enemy's routine making it: its bullet, its part) or on the screen; awake |
 | common movers' removal (`$E84D`, `$E872`, `$E8C2`) | past x 8 (and 256, wrapped) | past the wide view's edges: `x < 8 - M` or `x >= 256 + M` |
-| level's list (bank 2 `$B43B`) | read at the camera, from `$82` | `wide_spawn` (horizontal levels): read at the camera + `D` (the margin, no farther than the scroll's end), from its own place; the enemy made at its true place `240 - (camera - its x)`, 16-bit; one made in the right margin sleeps there with `margin_freeze`; with `margin_reserve` it is made only while two slots stay free, else when it can (at the same true place). The waterfall's list as the game reads it |
+| level's list (bank 2 `$B43B`) | read at the camera, from `$82` | `wide_spawn` (horizontal levels): read at the camera + `D` (the margin, no farther than the scroll's end), from its own place; the enemy made at its true place `240 - (camera - its x)`, 16-bit; one made in the right margin sleeps there with `margin_freeze`; it takes a slot only while two stay free for the game's own: with `margin_reserve` the rest go to the reserve (made in slot 15 lent, then moved there), off the entry waits until they fit (at the same true place). The waterfall's list as the game reads it |
+| enemy loop's end (`wide_enemies`) | | each entry of the reserve runs as the loop runs a slot (`wide_enemy`): in a free slot, where it stays, the game's from then on, once on the original screen; or, none free, in slot 15 lent (its own object kept aside and put back). Emptied when a level starts (`wide_level`) |
+| drawing loop's end (`wide_obj_next`) | | the reserve's entries drawn as object 25 (slot 15's sprite, y, x, attributes, high byte and sleep lent), after the game's objects |
 | level start (`$CE75`) | | the list's own place reset |
 | soldiers (`$CF00`, bank 2 `$B60D`, `$B632`, `$B735`, `$B725`, `$B784`) | from x 10 or 250 | from `10 - M` or `250 + M` (`margin_edge_spawns`), the ground looked for there, the side kept |
 | background lookup (`$E0BD`) | the screen x in the ring | in an enemy's routine, for a soldier coming in, for a shot: the x nearest to its 16-bit x, the ring's half it falls on |
@@ -171,7 +173,10 @@ shots), the drawn object's 16-bit x `WV_OL`/`WV_OH` and tint, the second page's 
 the list's own place `WV_VS`/`WV_V82` and lead `WV_D`/`WV_VP`, the soldiers' x tried and found
 (16-bit), the scroll's end `WV_LASTS`, the moved touch's state, `WV_MAGIC`. Tables: `PL`/`PH`/`DORM`
 (`$3500`/`$3510`/`$3520` + enemy slot), `BL`/`BH` (`$3530`/`$3540` + shot), `OBJ2H` (`$3550` + n: the
-high byte of the shot drawn as object 2 + n), `SHOT_SAVE` (`$3560`).
+high byte of the shot drawn as object 2 + n), `SHOT_SAVE` (`$3560`). The reserve: `WV_RSANY`
+`$322A`, `WV_RN`, `WV_RSLOT`, `WV_RY`, `WV_RMODE` (`$322B`-`$322E`), `RS_USED` (`$3240` + entry),
+`RS_F` (`$3800 + 16 k + n`: field k of entry n, the slot's 24 bytes `$030A`, `$0324`, `$033E`,
+`$0358`, `$04B8`-`$05E8` by 16, then `PL`, `PH`, `DORM`), `KEEP` (`$39C0`: slot 15's while lent).
 
 ---
 
@@ -225,7 +230,7 @@ Zaxnes writes their bits at `$500A` (bits 0-7) and `$501D` (bits 8-15) every fra
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the sleeping enemies' sprites flagged grey |
 | 7 | `contra_attacks_4_3` | The players' shots limited to 4:3 / Tirs des joueurs limités au 4:3 | on | off: the shots fly on into the margins and hit the enemies there |
 | 8 | `margin_edge_spawns` | Edge spawns at the widescreen edge / Apparitions au bord de l'écran élargi | on | the soldiers come in from the wide view's edges |
-| 9 | `margin_reserve` | Slots kept for the screen's enemies / Cases gardées pour les ennemis de l'écran | on | an enemy of the list made in a margin only while it leaves two of the 16 slots free |
+| 9 | `margin_reserve` | Extra slots for the margins' enemies / Cases en plus pour les ennemis des marges | on | an enemy of the list made in a margin past the two slots kept for the game's own goes to a reserve of 16 more enemies; off, it waits until it leaves two of the 16 slots free |
 
 Not here: `margin_freeze_slotless` (an asleep enemy
 is the game's object in its slot).
@@ -248,6 +253,12 @@ is the game's object in its slot).
   shots kept to 4:3 nothing touches it there.
 * The players' shots created and moved past 255 in the same frame are taken as on the screen (the
   game removes them there anyway with the shots kept to 4:3).
+* The reserve (`margin_reserve`): the scripted run of the first level never takes more than 15
+  slots, so it is not needed there; a test build counting 8 slots only (`-D FEW_SLOTS`) uses it on
+  519 frames of 6000 (up to 3 entries), its entries asleep in grey in the right margin, moved by
+  the scroll, handed to a slot on the original screen. Against the previous pack (the random
+  number pinned), option off and margin 0 differ from the frame a pad read lands a frame apart (the
+  check of the reserve, 7 cycles a frame): timing only.
 * The overclock removes lag frames, so a replay of the original's inputs may drift; the game's
   random number (the main loop, `$34`) runs as many times as there is time left, so the hack's
   cycles change it anyway.
@@ -330,13 +341,14 @@ OPT_TINT        = $40           ; the sleeping enemies in grey
 OPT_ATTACKS_4_3 = $80           ; the players' shots kept to the original screen (bit 7: the
                                 ; settings test it with BPL)
 OPT2_EDGE       = $01           ; (bit 8) the soldiers run in from the wide view's edges
-OPT2_RESERVE    = $02           ; (bit 9) an enemy made in a margin waits for free slots
+OPT2_RESERVE    = $02           ; (bit 9) extra slots for the margins' enemies (the reserve)
 
 MAX_MARGIN      = 248           ; the most the extension shows (the background past the 128
                                 ; pixels the game's nametables hold is the core's decoder's)
 MAX_ENEMIES     = 128           ; the most the enemies live in: the game's background lookups
                                 ; hold the level that far from the screen (its nametables)
 RESERVE_FREE    = 2             ; the slots an enemy made in a margin leaves free
+LENT_SLOT       = $0F           ; the slot the reserve lends
 OVERCLOCK_LINES = 64
 NO_SLOWDOWN_LINES = 255
 
@@ -367,7 +379,7 @@ WV_GENL         = EXT + $215    ; the soldier generator's x being tried, 16-bit
 WV_GENH         = EXT + $216
 WV_7BL          = EXT + $217    ; the soldier generator's x found ($7B), 16-bit
 WV_7BH          = EXT + $218
-WV_RESERVE_ON   = EXT + $219    ; non-zero: an enemy made in a margin leaves slots free
+WV_RESERVE_ON   = EXT + $219    ; non-zero: the reserve (margin_reserve)
 WV_MSHOT        = EXT + $21A    ; the margin the players' shots live in (0: kept to 4:3)
 WV_SHOTS_OUT    = EXT + $21B    ; non-zero: a shot is outside the original screen this frame
 WV_TRANS        = EXT + $21C    ; non-zero: an enemy's touch by the shots, moved to x 128
@@ -379,6 +391,14 @@ WV_LASTS        = EXT + $228    ; the screen the scroll stops at, 0 its pixel: t
 WV_MAGIC        = EXT + $229    ; MAGIC once the tables below are set up (a state made without
                                 ; the hack has them at 0)
 MAGIC           = $C5
+WV_RSANY        = EXT + $22A    ; non-zero: the reserve holds an entry
+WV_RN           = EXT + $22B    ; the reserve's entry at hand
+WV_RSLOT        = EXT + $22C    ; the slot it runs in
+WV_RY           = EXT + $22D    ; Y kept
+WV_RMODE        = EXT + $22E    ; non-zero: the list's entries at hand may go to the reserve
+RS_USED         = EXT + $240    ; the reserve: 16 entries, non-zero in use
+RS_F            = EXT + $800    ; + 16 k + n: field k of entry n (the slot's 24 bytes, then PL, PH, DORM)
+KEEP            = EXT + $9C0    ; slot 15's fields while lent
 
 PL              = EXT + $500    ; + slot: an enemy's 16-bit screen x
 PH              = EXT + $510
@@ -422,6 +442,7 @@ STATE_MACHINE   = $C23B         ; the frame's logic
 BANK            = $C139         ; maps bank Y
 DRAW_NEXT       = $AEB3         ; bank 1: the drawing loop's next object
 DRAW_FILL       = $AED5         ; bank 1: the console's sprites left hidden
+DRAW_OBJECT     = $AEE3         ; bank 1: an object's sprites, A its sprite
 .ifdef EUROPE
 ENEMY_HOOK      = $E627
 DISPATCH        = $E65C
@@ -687,6 +708,10 @@ wide_enemies:
 @next:
     DEX
     BPL     @loop
+    LDA     WV_RSANY                    ; the reserve's turns (nothing while it is empty)
+    BEQ     @done
+    JMP     reserve_turns
+@done:
     RTS
 
 ; One enemy's frame, X its slot.
@@ -869,9 +894,9 @@ wide_spawn:
     ROL     A
     AND     #$03
     STA     $09
-    LDA     WV_RESERVE_ON               ; made in a margin (lead - distance past >= 16): only
-    BEQ     @one                        ; with slots left free, else it waits
-    LDA     WV_D
+    LDA     #$00                        ; made in a margin (lead - distance past >= 16): only
+    STA     WV_RMODE                    ; with slots left free for the game's own, else it waits
+    LDA     WV_D                        ; or, with margin_reserve, the rest goes to the reserve
     SEC
     SBC     $0E
     BCC     @one
@@ -887,6 +912,16 @@ wide_spawn:
 @taken:
     DEX
     BPL     @count
+.ifdef FEW_SLOTS
+    LDA     WV_T2                       ; (a test build: 8 slots for the reserve's choice)
+    SEC
+    SBC     #$08
+    BCS     :+
+    LDA     #$00
+:   STA     WV_T2
+.endif
+    LDA     WV_RESERVE_ON
+    BNE     @reserve_room
     LDA     $09                         ; those it takes, and those it leaves free
     CLC
     ADC     #1 + RESERVE_FREE
@@ -894,10 +929,33 @@ wide_spawn:
     BEQ     @one
     BCC     @one
     RTS
+@reserve_room:
+    JSR     reserve_free                ; the slots past the two kept, and the reserve's room
+    LDA     WV_T2
+    SEC
+    SBC     #RESERVE_FREE
+    BCS     :+
+    LDA     #$00
+:   CLC
+    ADC     WV_T1
+    CMP     $09
+    BEQ     @wait
+    BCC     @wait
+    INC     WV_RMODE
+    JMP     @one
+@wait:
+    RTS
 @one:
     INY
     LDA     ($0A),y
     STA     $0C
+    LDA     WV_RMODE                    ; the reserve's turn: two slots left free
+    BEQ     @slot
+    LDA     WV_T2
+    CMP     #RESERVE_FREE + 1
+    BCC     @to_reserve
+    DEC     WV_T2
+@slot:
     JSR     FREE_SLOT
     BEQ     @found
     LDA     $0F
@@ -905,6 +963,24 @@ wide_spawn:
     BCC     @skip
     JSR     SOLDIER_SLOT
 @found:
+    JSR     wide_make
+@skip:
+    DEC     $09
+    BPL     @one
+    INY
+    STY     WV_V82
+@rts:
+    RTS
+@to_reserve:
+    JSR     keep_save
+    LDX     #LENT_SLOT
+    JSR     wide_make
+    JSR     reserve_take
+    JMP     @skip
+
+; The list's entry made in slot X ($08 its type, $0C its y and attributes, $0E its distance past,
+; WV_D the lead). Y kept.
+wide_make:
     LDA     $08
     STA     ENEMY_TYPE,x
     JSR     INIT_ENEMY
@@ -929,19 +1005,15 @@ wide_spawn:
     LDA     WV_T1
     ADC     #$00
     STA     PH,x
-    BEQ     @skip                       ; in a margin: asleep, with the option
+    BEQ     @rts                        ; in a margin: asleep, with the option
     LDA     WV_FREEZE_ON
     STA     DORM,x
-@skip:
-    DEC     $09
-    BPL     @one
-    INY
-    STY     WV_V82
 @rts:
     RTS
 
 ; A level starts ($CE75, in place of JSR $DB9D): the list's read from its first screen.
 wide_level:
+    JSR     reserve_clear
     LDA     #$00
     STA     WV_VS
     STA     WV_V82
@@ -1300,6 +1372,480 @@ wide_touch_shots:
     RTS
 
 ; ---------------------------------------------------------------------------- ;
+; The reserve (margin_reserve, option bit 9): 16 enemies more, kept in the extension's RAM (RS_F)
+; for the list's enemies made in a margin while fewer than three slots are free (two kept for the
+; game's own). Such an enemy is made in slot 15 lent (the game's own object there kept aside and put
+; back) and moved to the reserve. Each frame, after the enemy loop, an entry runs as the loop runs a
+; slot (wide_enemy): in a free slot, where it stays, the game's from then on, once on the original
+; screen; or, none free, in slot 15 lent. The drawing loop draws the reserve's entries after the
+; game's objects (as object 25, slot 15's sprite fields lent). Emptied when a level starts. With
+; margin_reserve off, a margin of 0 or margin_enemies off, nothing of it runs.
+
+; Slot 15's fields kept aside (KEEP), and put back.
+keep_save:
+    LDA     $030A + LENT_SLOT
+    STA     KEEP + 0
+    LDA     ENEMY_Y + LENT_SLOT
+    STA     KEEP + 1
+    LDA     ENEMY_X + LENT_SLOT
+    STA     KEEP + 2
+    LDA     $0358 + LENT_SLOT
+    STA     KEEP + 3
+    LDA     ENEMY_ROUTINE + LENT_SLOT
+    STA     KEEP + 4
+    LDA     $04C8 + LENT_SLOT
+    STA     KEEP + 5
+    LDA     $04D8 + LENT_SLOT
+    STA     KEEP + 6
+    LDA     $04E8 + LENT_SLOT
+    STA     KEEP + 7
+    LDA     $04F8 + LENT_SLOT
+    STA     KEEP + 8
+    LDA     $0508 + LENT_SLOT
+    STA     KEEP + 9
+    LDA     $0518 + LENT_SLOT
+    STA     KEEP + 10
+    LDA     ENEMY_TYPE + LENT_SLOT
+    STA     KEEP + 11
+    LDA     $0538 + LENT_SLOT
+    STA     KEEP + 12
+    LDA     $0548 + LENT_SLOT
+    STA     KEEP + 13
+    LDA     $0558 + LENT_SLOT
+    STA     KEEP + 14
+    LDA     $0568 + LENT_SLOT
+    STA     KEEP + 15
+    LDA     $0578 + LENT_SLOT
+    STA     KEEP + 16
+    LDA     $0588 + LENT_SLOT
+    STA     KEEP + 17
+    LDA     ENEMY_FLAGS + LENT_SLOT
+    STA     KEEP + 18
+    LDA     ENEMY_ATTR + LENT_SLOT
+    STA     KEEP + 19
+    LDA     $05B8 + LENT_SLOT
+    STA     KEEP + 20
+    LDA     $05C8 + LENT_SLOT
+    STA     KEEP + 21
+    LDA     $05D8 + LENT_SLOT
+    STA     KEEP + 22
+    LDA     $05E8 + LENT_SLOT
+    STA     KEEP + 23
+    LDA     PL + LENT_SLOT
+    STA     KEEP + 24
+    LDA     PH + LENT_SLOT
+    STA     KEEP + 25
+    LDA     DORM + LENT_SLOT
+    STA     KEEP + 26
+    RTS
+
+keep_restore:
+    LDA     KEEP + 0
+    STA     $030A + LENT_SLOT
+    LDA     KEEP + 1
+    STA     ENEMY_Y + LENT_SLOT
+    LDA     KEEP + 2
+    STA     ENEMY_X + LENT_SLOT
+    LDA     KEEP + 3
+    STA     $0358 + LENT_SLOT
+    LDA     KEEP + 4
+    STA     ENEMY_ROUTINE + LENT_SLOT
+    LDA     KEEP + 5
+    STA     $04C8 + LENT_SLOT
+    LDA     KEEP + 6
+    STA     $04D8 + LENT_SLOT
+    LDA     KEEP + 7
+    STA     $04E8 + LENT_SLOT
+    LDA     KEEP + 8
+    STA     $04F8 + LENT_SLOT
+    LDA     KEEP + 9
+    STA     $0508 + LENT_SLOT
+    LDA     KEEP + 10
+    STA     $0518 + LENT_SLOT
+    LDA     KEEP + 11
+    STA     ENEMY_TYPE + LENT_SLOT
+    LDA     KEEP + 12
+    STA     $0538 + LENT_SLOT
+    LDA     KEEP + 13
+    STA     $0548 + LENT_SLOT
+    LDA     KEEP + 14
+    STA     $0558 + LENT_SLOT
+    LDA     KEEP + 15
+    STA     $0568 + LENT_SLOT
+    LDA     KEEP + 16
+    STA     $0578 + LENT_SLOT
+    LDA     KEEP + 17
+    STA     $0588 + LENT_SLOT
+    LDA     KEEP + 18
+    STA     ENEMY_FLAGS + LENT_SLOT
+    LDA     KEEP + 19
+    STA     ENEMY_ATTR + LENT_SLOT
+    LDA     KEEP + 20
+    STA     $05B8 + LENT_SLOT
+    LDA     KEEP + 21
+    STA     $05C8 + LENT_SLOT
+    LDA     KEEP + 22
+    STA     $05D8 + LENT_SLOT
+    LDA     KEEP + 23
+    STA     $05E8 + LENT_SLOT
+    LDA     KEEP + 24
+    STA     PL + LENT_SLOT
+    LDA     KEEP + 25
+    STA     PH + LENT_SLOT
+    LDA     KEEP + 26
+    STA     DORM + LENT_SLOT
+    RTS
+
+; The enemy made in slot 15 lent into a free entry of the reserve (wide_spawn made sure of one);
+; slot 15's own put back. Y kept.
+reserve_take:
+    STY     WV_RY
+    LDY     #$00
+@find:
+    LDA     RS_USED,y
+    BEQ     @found
+    INY
+    CPY     #$10
+    BNE     @find
+    JMP     @back
+@found:
+    LDA     #$01
+    STA     RS_USED,y
+    STA     WV_RSANY
+    LDX     #LENT_SLOT
+    LDA     $030A,x
+    STA     RS_F + 0,y
+    LDA     ENEMY_Y,x
+    STA     RS_F + 16,y
+    LDA     ENEMY_X,x
+    STA     RS_F + 32,y
+    LDA     $0358,x
+    STA     RS_F + 48,y
+    LDA     ENEMY_ROUTINE,x
+    STA     RS_F + 64,y
+    LDA     $04C8,x
+    STA     RS_F + 80,y
+    LDA     $04D8,x
+    STA     RS_F + 96,y
+    LDA     $04E8,x
+    STA     RS_F + 112,y
+    LDA     $04F8,x
+    STA     RS_F + 128,y
+    LDA     $0508,x
+    STA     RS_F + 144,y
+    LDA     $0518,x
+    STA     RS_F + 160,y
+    LDA     ENEMY_TYPE,x
+    STA     RS_F + 176,y
+    LDA     $0538,x
+    STA     RS_F + 192,y
+    LDA     $0548,x
+    STA     RS_F + 208,y
+    LDA     $0558,x
+    STA     RS_F + 224,y
+    LDA     $0568,x
+    STA     RS_F + 240,y
+    LDA     $0578,x
+    STA     RS_F + 256,y
+    LDA     $0588,x
+    STA     RS_F + 272,y
+    LDA     ENEMY_FLAGS,x
+    STA     RS_F + 288,y
+    LDA     ENEMY_ATTR,x
+    STA     RS_F + 304,y
+    LDA     $05B8,x
+    STA     RS_F + 320,y
+    LDA     $05C8,x
+    STA     RS_F + 336,y
+    LDA     $05D8,x
+    STA     RS_F + 352,y
+    LDA     $05E8,x
+    STA     RS_F + 368,y
+    LDA     PL,x
+    STA     RS_F + 384,y
+    LDA     PH,x
+    STA     RS_F + 400,y
+    LDA     DORM,x
+    STA     RS_F + 416,y
+@back:
+    JSR     keep_restore
+    LDY     WV_RY
+    RTS
+
+; The reserve's free entries into WV_T1.
+reserve_free:
+    LDA     #$00
+    STA     WV_T1
+    LDX     #$0F
+@entry:
+    LDA     RS_USED,x
+    BNE     @used
+    INC     WV_T1
+@used:
+    DEX
+    BPL     @entry
+    RTS
+
+reserve_clear:
+    LDA     #$00
+    LDX     #$0F
+@entry:
+    STA     RS_USED,x
+    DEX
+    BPL     @entry
+    STA     WV_RSANY
+    RTS
+
+; The reserve's turns, after the enemy loop.
+reserve_turns:
+    LDA     #$00
+    STA     WV_RN
+@turn:
+    LDX     WV_RN
+    LDA     RS_USED,x
+    BEQ     @next
+    JSR     reserve_turn
+@next:
+    INC     WV_RN
+    LDA     WV_RN
+    CMP     #$10
+    BNE     @turn
+    LDA     #$00                        ; any left
+    LDX     #$0F
+@any:
+    ORA     RS_USED,x
+    DEX
+    BPL     @any
+    STA     WV_RSANY
+    RTS
+
+; Entry WV_RN's turn: in a free slot (staying there once on the original screen), or in slot 15
+; lent.
+reserve_turn:
+    LDX     #$0F
+@find:
+.ifdef FEW_SLOTS
+    CPX     #$08
+    BCS     @taken
+.endif
+    LDA     ENEMY_ROUTINE,x
+    BEQ     @free
+@taken:
+    DEX
+    BPL     @find
+    JSR     keep_save
+    LDX     #LENT_SLOT
+    JSR     reserve_run
+    JSR     reserve_store
+    JMP     keep_restore
+@free:
+    JSR     reserve_run
+    LDX     WV_RSLOT
+    LDA     ENEMY_ROUTINE,x
+    BEQ     @gone
+    LDA     PH,x                        ; on the original screen: the game's
+    BNE     @keep
+@gone:
+    LDX     WV_RN
+    LDA     #$00
+    STA     RS_USED,x
+    RTS
+@keep:
+    JSR     reserve_store
+    LDX     WV_RSLOT
+    LDA     #$00
+    STA     ENEMY_ROUTINE,x
+    RTS
+
+; Entry WV_RN into slot X, then its frame as the enemy loop has it.
+reserve_run:
+    STX     WV_RSLOT
+    LDY     WV_RN
+    LDA     RS_F + 0,y
+    STA     $030A,x
+    LDA     RS_F + 16,y
+    STA     ENEMY_Y,x
+    LDA     RS_F + 32,y
+    STA     ENEMY_X,x
+    LDA     RS_F + 48,y
+    STA     $0358,x
+    LDA     RS_F + 64,y
+    STA     ENEMY_ROUTINE,x
+    LDA     RS_F + 80,y
+    STA     $04C8,x
+    LDA     RS_F + 96,y
+    STA     $04D8,x
+    LDA     RS_F + 112,y
+    STA     $04E8,x
+    LDA     RS_F + 128,y
+    STA     $04F8,x
+    LDA     RS_F + 144,y
+    STA     $0508,x
+    LDA     RS_F + 160,y
+    STA     $0518,x
+    LDA     RS_F + 176,y
+    STA     ENEMY_TYPE,x
+    LDA     RS_F + 192,y
+    STA     $0538,x
+    LDA     RS_F + 208,y
+    STA     $0548,x
+    LDA     RS_F + 224,y
+    STA     $0558,x
+    LDA     RS_F + 240,y
+    STA     $0568,x
+    LDA     RS_F + 256,y
+    STA     $0578,x
+    LDA     RS_F + 272,y
+    STA     $0588,x
+    LDA     RS_F + 288,y
+    STA     ENEMY_FLAGS,x
+    LDA     RS_F + 304,y
+    STA     ENEMY_ATTR,x
+    LDA     RS_F + 320,y
+    STA     $05B8,x
+    LDA     RS_F + 336,y
+    STA     $05C8,x
+    LDA     RS_F + 352,y
+    STA     $05D8,x
+    LDA     RS_F + 368,y
+    STA     $05E8,x
+    LDA     RS_F + 384,y
+    STA     PL,x
+    LDA     RS_F + 400,y
+    STA     PH,x
+    LDA     RS_F + 416,y
+    STA     DORM,x
+    STX     SLOT
+    JMP     wide_enemy
+
+; Slot WV_RSLOT back into entry WV_RN, or the entry freed when the enemy is gone.
+reserve_store:
+    LDX     WV_RSLOT
+    LDY     WV_RN
+    LDA     ENEMY_ROUTINE,x
+    BNE     @alive
+    STA     RS_USED,y
+    RTS
+@alive:
+    LDA     $030A,x
+    STA     RS_F + 0,y
+    LDA     ENEMY_Y,x
+    STA     RS_F + 16,y
+    LDA     ENEMY_X,x
+    STA     RS_F + 32,y
+    LDA     $0358,x
+    STA     RS_F + 48,y
+    LDA     ENEMY_ROUTINE,x
+    STA     RS_F + 64,y
+    LDA     $04C8,x
+    STA     RS_F + 80,y
+    LDA     $04D8,x
+    STA     RS_F + 96,y
+    LDA     $04E8,x
+    STA     RS_F + 112,y
+    LDA     $04F8,x
+    STA     RS_F + 128,y
+    LDA     $0508,x
+    STA     RS_F + 144,y
+    LDA     $0518,x
+    STA     RS_F + 160,y
+    LDA     ENEMY_TYPE,x
+    STA     RS_F + 176,y
+    LDA     $0538,x
+    STA     RS_F + 192,y
+    LDA     $0548,x
+    STA     RS_F + 208,y
+    LDA     $0558,x
+    STA     RS_F + 224,y
+    LDA     $0568,x
+    STA     RS_F + 240,y
+    LDA     $0578,x
+    STA     RS_F + 256,y
+    LDA     $0588,x
+    STA     RS_F + 272,y
+    LDA     ENEMY_FLAGS,x
+    STA     RS_F + 288,y
+    LDA     ENEMY_ATTR,x
+    STA     RS_F + 304,y
+    LDA     $05B8,x
+    STA     RS_F + 320,y
+    LDA     $05C8,x
+    STA     RS_F + 336,y
+    LDA     $05D8,x
+    STA     RS_F + 352,y
+    LDA     $05E8,x
+    STA     RS_F + 368,y
+    LDA     PL,x
+    STA     RS_F + 384,y
+    LDA     PH,x
+    STA     RS_F + 400,y
+    LDA     DORM,x
+    STA     RS_F + 416,y
+    RTS
+
+; The drawing loop's end: the reserve's entries drawn as object 25 (slot 15's sprite fields, its
+; high byte and sleep lent), after the game's objects.
+reserve_draw:
+    LDA     $030A + LENT_SLOT
+    STA     KEEP + 0
+    LDA     ENEMY_Y + LENT_SLOT
+    STA     KEEP + 1
+    LDA     ENEMY_X + LENT_SLOT
+    STA     KEEP + 2
+    LDA     $0358 + LENT_SLOT
+    STA     KEEP + 3
+    LDA     PH + LENT_SLOT
+    STA     KEEP + 25
+    LDA     DORM + LENT_SLOT
+    STA     KEEP + 26
+    LDA     #$00
+    STA     WV_RN
+@entry:
+    LDY     WV_RN
+    LDA     RS_USED,y
+    BEQ     @next
+    LDA     RS_F + 0,y
+    STA     $030A + LENT_SLOT
+    LDA     RS_F + 16,y
+    STA     ENEMY_Y + LENT_SLOT
+    LDA     RS_F + 32,y
+    STA     ENEMY_X + LENT_SLOT
+    LDA     RS_F + 48,y
+    STA     $0358 + LENT_SLOT
+    LDA     RS_F + 400,y
+    STA     PH + LENT_SLOT
+    LDA     RS_F + 416,y
+    STA     DORM + LENT_SLOT
+    LDX     #$19
+    STX     OBJ_INDEX
+    LDA     $0300,x
+    BEQ     @next
+    LDY     $034E,x
+    STY     $00
+    LDY     $031A,x
+    STY     $01
+    JSR     wide_obj
+    JSR     DRAW_OBJECT
+@next:
+    INC     WV_RN
+    LDA     WV_RN
+    CMP     #$10
+    BNE     @entry
+    LDA     KEEP + 0
+    STA     $030A + LENT_SLOT
+    LDA     KEEP + 1
+    STA     ENEMY_Y + LENT_SLOT
+    LDA     KEEP + 2
+    STA     ENEMY_X + LENT_SLOT
+    LDA     KEEP + 3
+    STA     $0358 + LENT_SLOT
+    LDA     KEEP + 25
+    STA     PH + LENT_SLOT
+    LDA     KEEP + 26
+    STA     DORM + LENT_SLOT
+    RTS
+
+; ---------------------------------------------------------------------------- ;
 ; The sprites (bank 1). The drawing's start ($AE9D, in place of LDA $35 / CLC / ADC #$4C): every
 ; enemy's 16-bit x brought up to date, the second page hidden.
 wide_draw_start:
@@ -1498,6 +2044,10 @@ wide_obj_next:
     BMI     @end
     JMP     DRAW_NEXT
 @end:
+    LDA     WV_RSANY                    ; the reserve's entries
+    BEQ     @fill
+    JSR     reserve_draw
+@fill:
     LDY     SPRITE_LEFT
     BMI     @rts
     JMP     DRAW_FILL
@@ -1679,7 +2229,7 @@ EUROPE_PLACES = {
 # set up, the game's loop the hack's repeats, the level's list read (its table and the code
 # before and after the hook), the soldiers' generator around its hooks, the background lookup.
 CHECKS = {
-    'core': [(1, 0xAEB3, 0x11), (1, 0xAED5, 0x0E), (1, 0xB025, 0x0B)],
+    'core': [(1, 0xAEB3, 0x11), (1, 0xAED5, 0x0E), (1, 0xB025, 0x0B), (1, 0xAEE3, 0x08)],
     'enemies': [(FIXED, 0xE659, 0x22), (FIXED, 0xE61E, 0x06), (FIXED, 0xE629, 0x30),
                 (FIXED, 0xE1D9, 0x08), (FIXED, 0xE345, 0x0E), (FIXED, 0xE809, 0x0B),
                 (FIXED, 0xEDCE, 0x18), (FIXED, 0xEE4C, 0x41), (2, 0xB419, 0x22),
@@ -1736,7 +2286,8 @@ def pack(data, out, europe=False, ntsc=False):
         sys.exit('ZAXNES_TOOLS: the rust/tools folder of Zaxnes (its hackpack.py) is needed')
     sys.path.insert(0, tools)
     import hackpack
-    code, sym = assemble(['EUROPE'] if europe else [])
+    code, sym = assemble((['EUROPE'] if europe else [])
+                         + [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d])
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
     if europe:
         name = 'Probotector (Europe)' + (' (NTSC)' if ntsc else '')

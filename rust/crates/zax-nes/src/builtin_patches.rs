@@ -3399,12 +3399,13 @@ const CONTRA_OPTIONS: &[HackOption] = &[
         bit: 8,
         default: true,
     },
-    // An enemy of the list made in a margin only while it leaves two of the 16 slots free, else
-    // made later, where the game makes it.
+    // Extra slots for the enemies of the margins: an enemy of the list made in a margin past the
+    // two of the 16 slots kept for the game's own runs from 16 more in the extension's RAM; off,
+    // it is made only while it leaves two free, else later, where the game makes it.
     HackOption {
         key: "margin_reserve",
-        label: "Slots kept for the screen's enemies",
-        label_fr: "Cases gardées pour les ennemis de l'écran",
+        label: "Extra slots for the margins' enemies",
+        label_fr: "Cases en plus pour les ennemis des marges",
         bit: 9,
         default: true,
     },
