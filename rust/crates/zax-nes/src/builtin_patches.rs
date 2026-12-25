@@ -4526,6 +4526,15 @@ const JACKIECHAN_OPTIONS: &[HackOption] = &[
         bit: 1,
         default: false,
     },
+    // A testing aid: Select in the pause goes to the next scene, as the game's end of a scene
+    // does ($C5 + 1, the scene's load).
+    HackOption {
+        key: "level_select",
+        label: "Level select (pause, then Select: next scene)",
+        label_fr: "Sélecteur de niveau (pause, puis Select : scène suivante)",
+        bit: 4,
+        default: false,
+    },
     // Nearly a frame more of CPU time ($3006 = 255): no lag frames.
     HackOption {
         key: "no_slowdown",

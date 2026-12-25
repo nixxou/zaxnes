@@ -137,6 +137,7 @@ Zaxnes writes their bits at `$300A` (bits 8-15 at `$301D`) every frame.
 | 1 | `invincible` | Invincible | off | a component: the damage routine takes nothing from the life `$0702`; pits still kill |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | `$3006 = 255` (32 lines off, for the hack's work): no lag frame; with Zaxnes' yield (`idle_loop`), a frame that does not need it costs nothing more |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | a component: after the frame's logic, while playing (`$71 = 2`) a horizontal section, the camera `$7A:$62` reported, and the status bar's top (`$5A` x 32) under a section of fewer than 8 rows; whole pixels |
+| 4 | `level_select` | Level select (pause, then Select: next scene) / Sélecteur de niveau (pause, puis Select : scène suivante) | off | a component: the pause's test of Start (`$F251`, Japan `$F248`, `LDA $65 / AND #$10`); Select in the pause (`$6A` set) does what the game's end of a scene does (bank 10 `$9EFF`): `$073A`-`$073F` and `$07ED` cleared, `$C5` + 1 past the scenes it skips (`$0D`, `$15`, `$17`), `$070C` the same, `$0707` 2 (1 and `$0702` 6 for the scenes `$02`, `$0A`, `$0E`, `$11`, `$18`), `$0708` and `$72` 0, `$71` 3 (the scene's load); then the pause ends. Scene `$1D` is the last: it stays |
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | on | the enemies made ahead asleep until where the game makes them; off, alive at once |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the asleep enemies grey |
 | 7 | `jackie_attacks_4_3` | Jackie's attacks limited to 4:3 / Attaques de Jackie limitées au 4:3 | on | Jackie's objects (slots 1-6) keep the game's bounds (-64, 320); off, the wide ones |
@@ -145,8 +146,7 @@ Zaxnes writes their bits at `$300A` (bits 8-15 at `$301D`) every frame.
 The defaults are the common ones of every pack. Not offered, with the reason:
 `margin_edge_spawns` (every enemy comes from the section's list, which the pass ahead already makes
 at the wide edges; no other object is made at the screen's edge), `margin_freeze_slotless` (an
-asleep enemy is the game's object in its slot), `level_select` (not done: the game's scenes are
-the table `$DFA3`, `$C5` the scene, but going to another one needs the death's restart path).
+asleep enemy is the game's object in its slot).
 
 ## 6. Building
 
@@ -993,6 +993,71 @@ wide_smooth:
 @none:
     RTS
 
+; ---------------------------------------------------------------------------- ;
+; Level select (the component level_select): the pause's test of Start ($F251, Japan $F248, in
+; place of LDA $65 / AND #$10). Select in the pause ($6A set) goes to the next scene as the game's
+; end of a scene does (bank 10 $9EFF: its counters cleared, $C5 + 1 past the scenes it skips, the
+; scene's set-up $0707, the state $71 to the scene's load) and ends the pause (A as Start's).
+LAST_SCENE      = $1D
+
+wide_pause:
+    LDA     $6A
+    BEQ     @plain
+    LDA     $65
+    AND     #$20
+    BEQ     @plain
+    LDX     $C5
+    CPX     #LAST_SCENE
+    BCS     @unpause
+    LDY     #$05
+    LDA     #$00
+@clear:
+    STA     $073A,y
+    DEY
+    BPL     @clear
+    STA     $07ED
+    INX
+    CPX     #$15
+    BNE     :+
+    INX
+:   CPX     #$17
+    BNE     :+
+    INX
+:   CPX     #$0D
+    BNE     :+
+    INX
+:   STX     $C5
+    STX     $070C
+    LDA     #$02
+    CPX     #$02
+    BEQ     @boss
+    CPX     #$18
+    BEQ     @boss
+    CPX     #$0A
+    BEQ     @boss
+    CPX     #$11
+    BEQ     @boss
+    CPX     #$0E
+    BNE     @set
+@boss:
+    LDA     #$06
+    STA     $0702
+    LDA     #$01
+@set:
+    STA     $0707
+    LDA     #$00
+    STA     $0708
+    STA     $72
+    LDA     #$03
+    STA     $71
+@unpause:
+    LDA     #$10
+    RTS
+@plain:
+    LDA     $65
+    AND     #$10
+    RTS
+
 wide_end:
 ```
 
@@ -1033,7 +1098,7 @@ NAMES = {SOURCE_CRC: "Jackie Chan's Action Kung Fu (USA)",
 # Where Jackie Chan (Japan) has the USA's places the pack hooks or checks (the same instructions
 # and RAM, only jump targets moved): bank 11's scroll from $B400 on 21 bytes earlier, the damage
 # 9 bytes later, the enemies' making from $F400 on 9 earlier.
-JAPAN_PLACES = {0xB490: 0xB47B, 0xDBE7: 0xDBF0, 0xF42D: 0xF424, 0xF4C9: 0xF4C0, 0xF695: 0xF68C,
+JAPAN_PLACES = {0xF251: 0xF248, 0xB490: 0xB47B, 0xDBE7: 0xDBF0, 0xF42D: 0xF424, 0xF4C9: 0xF4C0, 0xF695: 0xF68C,
                 0xB7CA: 0xB7B5, 0xB801: 0xB7EC}
 BANK_SIZE = 0x2000
 PACK_START = 0x2000
@@ -1188,6 +1253,13 @@ def pack(data, crc, out):
         at = offset_of(bank, moved(address))
         assert data[at:at + 2] == bytes.fromhex(original), f'${address:04X}: not the expected bytes'
         aid.hook(*place(bank, address), original, bytes.fromhex(new))
+    # Level select: the pause's test of Start; Select in the pause goes to the next scene.
+    at = offset_of(None, moved(0xF251))
+    assert data[at:at + 4] == bytes.fromhex('a5 65 29 10'), 'the pause\'s test of Start'
+    pack.component('level_select').group(
+        'level_select', label='Level select (pause, then Select: next scene)',
+        label_fr='Sélecteur de niveau (pause, puis Select : scène suivante)').hook(
+        *place(None, 0xF251), 'a5 65 29 10', jsr(sym['wide_pause']))
     smooth = pack.component('smooth_scroll').group('smooth_scroll',
                                                    label='Smooth scrolling (from game RAM)',
                                                    label_fr='Défilement lissé (RAM du jeu)')
