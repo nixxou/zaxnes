@@ -319,7 +319,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         megaman2::SOURCE_CRC | megaman2::SOURCE_CRC_EUROPE | megaman2::SOURCE_CRC_JAPAN => {
             Some(&megaman2::MegaMan2)
         }
-        ducktales2::SOURCE_CRC => Some(&ducktales2::DuckTales2),
+        crc if ducktales2::CRCS.contains(&crc) => Some(&ducktales2::DuckTales2),
         smb1::SOURCE_CRC | smb1::SOURCE_CRC_EUROPE => Some(&smb1::SuperMarioBros),
         adventure_island::SOURCE_CRC | adventure_island::SOURCE_CRC_EUROPE => {
             Some(&adventure_island::USA)
@@ -424,7 +424,11 @@ pub fn for_patch(patch: &str) -> Option<&'static dyn MarginDecoder> {
         | crate::builtin_patches::FAXANADU_EUROPE_NTSC
         | crate::builtin_patches::FAXANADU_JAPAN => Some(&faxanadu::Faxanadu),
         crate::builtin_patches::BLASTERMASTER_USA => Some(&blastermaster::USA),
-        crate::builtin_patches::DUCKTALES2_USA => Some(&ducktales2::DuckTales2),
+        crate::builtin_patches::DUCKTALES2_USA
+        | crate::builtin_patches::DUCKTALES2_EUROPE
+        | crate::builtin_patches::DUCKTALES2_FRANCE
+        | crate::builtin_patches::DUCKTALES2_GERMANY
+        | crate::builtin_patches::DUCKTALES2_JAPAN => Some(&ducktales2::DuckTales2),
         crate::builtin_patches::BLASTERMASTER_JAPAN => Some(&blastermaster::JAPAN),
         crate::builtin_patches::BLASTERMASTER_EUROPE
         | crate::builtin_patches::BLASTERMASTER_EUROPE_NTSC => Some(&blastermaster::EUROPE),

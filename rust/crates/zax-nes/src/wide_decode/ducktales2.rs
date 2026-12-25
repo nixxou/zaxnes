@@ -27,6 +27,17 @@ pub struct DuckTales2;
 /// CRC-32 of the ROM's data, iNES header excluded.
 pub const SOURCE_CRC: u32 = 0x73C7_FCF4;
 
+/// The builds the decoder reads (the same level format and pointers in RAM): (USA), (Europe),
+/// (France), (Germany), (Japan), and the Disney Afternoon Collection's (World).
+pub const CRCS: [u32; 6] = [
+    SOURCE_CRC,
+    0x096D_8364,
+    0x30C5_E6CF,
+    0x0D14_285A,
+    0xEDDC_C468,
+    0x5708_5979,
+];
+
 const CAMERA_X: u16 = 0x0017;
 const CAMERA_X_HIGH: u16 = 0x0018;
 const CAMERA_Y: u16 = 0x001A;

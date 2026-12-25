@@ -37,7 +37,7 @@ identical to the ROM; `disasm/build.py` rebuilds them the same.
 - **Edge flyers:** bank 6 `$93ED` (an object at screen x 76-179 sends one from camera + 268 or
   camera - 12, by Scrooge's facing), `$AC9F` (camera + 264).
 
-## Step 2-3 — the widescreen and the common options (in progress)
+## Step 2-3 — the widescreen and the common options
 
 - [x] Margin decoder (`wide_decode/ducktales2.rs`): 1406 of 1406 playfield tiles of the
       nametables matched on the first screen of the Niagara level (Python check from the probe's
@@ -49,3 +49,46 @@ identical to the ROM; `disasm/build.py` rebuilds them the same.
       Probe (Niagara, margin 128, walking right): enemies made at 316-391 asleep and grey (38
       sprites at most), awake on reaching the original's window; off, the original's places
       (made at 257-264).
+- [x] `invincible` (bit 1, component, no code: the damage routine `$F211` returns at once;
+      probe: HP `$CF` stays `$30` over 30000 frames of random play) and `scrooge_attacks_4_3`
+      (bit 7, on): a thing of type `$8D` up (rocks, chests) away from its home place keeps the
+      original's window. Probe: such an object moved to screen x 300 is removed with the option
+      (or with `margin_enemies` off), kept without it.
+- [x] `smooth_scroll` (bit 3): `picture_camera()` = the scroll the PPU drew on 400 of 400 frames
+      of a walk, margin 128 and 0; none reported with the option off.
+- [x] Options and bits: 0 `margin_enemies` (on), 1 `invincible` (off), 2 `no_slowdown` (on),
+      3 `smooth_scroll` (off), 5 `margin_freeze` (on), 6 `margin_freeze_tint` (on),
+      7 `scrooge_attacks_4_3` (on), 8 `margin_edge_spawns` (on), 9 `margin_reserve` (on): the
+      common defaults. Not done: `level_select` (the game's map already picks the level),
+      `margin_freeze_slotless` (a sleeping enemy is the game's object in its slot).
+
+## Step 4 — catalogue, packs, doc
+
+- [x] `DUCKTALES2_USA` (`ducktales2-usa-widescreen.zxpk`), hack doc
+      `docs/hacks/ducktales2/WIDESCREEN-HACK.md` (from `tools/doc_body.md`, `tools/make_doc.py`).
+- [x] `cargo test -p zax-nes` green (2005 passed) with the USA entry.
+
+## Step 5 — the other builds (Hackset, [!]/[!!] first)
+
+| Build | Data CRC | Status |
+|---|---|---|
+| (Europe) [!] | `096D8364` | own pack, PAL: boots, margins drawn, enemies made asleep in the margins (probe) |
+| (France) [!!] | `30C5E6CF` | own pack, PAL: the same |
+| (Germany) [!!] | `0D14285A` | own pack, PAL: the same |
+| (Japan) [!!] | `EDDCC468` | own pack: the same (its GoodSet patched copy `B624C4D8` takes it by signatures) |
+| (World) (Unl) [!!] (Disney Afternoon Collection) | `57085979` | the USA pack by its signatures: the same |
+| (USA) Spanish translation, sprite fix | | the USA pack by its signatures |
+| (Europe) (Beta) [!!] | `89EC53C8` | not taken (its code differs where the hack hooks) |
+| UNROM to MMC3 conversion | `B224E622` | not taken (its bank switch rewritten: the core check at `$D391` fails) |
+| DuckTales 2 Deluxe | `F825B2A3` | not taken (PRG grown to 256 KiB) |
+
+The builds before the USA one have 10 object slots (fields 10 bytes apart, the RAM after them
+`$72` lower) and their code moved by a few bytes: `ducktales2wide/tools/port.py` finds every
+place, `build.py` assembles with `-D SLOTS10`.
+
+## Open
+
+- The vertical scrolls between screens were not reached by the probes (random play and the
+  walk never left the first screen row); the decoder places each row by the camera's line.
+- A sleeping enemy's frame is run and undone: side effects outside its fields stay.
+- Owner test in the app.
