@@ -3301,6 +3301,14 @@ const CHIPNDALE_OPTIONS: &[HackOption] = &[
         label_fr: "Apparitions au bord de l'écran élargi",
         bit: 8,
         default: true,
+    },    // The reserve: 16 extra objects for the margins' enemies when the game's slots run short
+    // (read at `$501D`).
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra slots for the margins' enemies",
+        label_fr: "Cases en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
     },
 ];
 

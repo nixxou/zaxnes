@@ -148,7 +148,26 @@ on the side it scrolls to).
 - Bank 6 `$959C` (behaviour `$0A`, a flyer that leaves the screen and comes back in at x = camera +
   240, line `$14`): `wide_edge_right` brings it back at camera + 240 + M with `margin_edge_spawns`.
 
-### 3.4 Terrain past the screen (enemies)
+
+### 3.4 The reserve (enemies, `margin_reserve`)
+
+16 extra objects in the extension's RAM (`$3280`-`$328F` in use; `$3300 + 16 k + n` field k of
+entry n: `$0400`-`$05F0`, then the hack's marks `$3220`-`$3270`), so that the margins' enemies never
+take the game's 10 slots (15-6) its own spawns at the screen's edge need. Bank 4 `$8118` (the
+spawn's search of a free slot, `JMP wide_free`): an entry of a margin finding fewer than two free
+slots is made by the game in slot 15 lent (its object kept aside) and moved to the reserve after
+`wide_spawned`, slot 15 given back; bank 4 `$80FA` (the search of a live object of the entry, in
+place of `LDX #$0F / TYA`) also finds one in the reserve. After the game's objects' routines (the
+gameplay loop's `JSR $8000` of bank 6 at `$C7F5`) each entry takes its turn in slot 15 (lent when
+not free): bank 6 `$8004` with `$4D` 15, its routine and the rangers' touch for that slot alone; on
+the original screen with a free slot of 14-6 it goes there, the game's object from then on. After
+the game's screen test (the `JSR $8000` of bank 5 at `$C837`) each entry gets its own (`$802F` with
+`$96` 15: its sprites, its removal past the margins). Emptied on a camera jump of 64 pixels or more
+or another screen row. Zone A at margin 248 (4000 frames walking right and jumping, invincible):
+17 enemies alive at once (10 before, the game's slots), 7.4 on average (4.5), Europe 7.3 (4.5);
+off and at margin 0, CPU RAM equal to the previous pack's on every frame.
+
+### 3.5 Terrain past the screen (enemies)
 
 - `$EBC0` (in place of `LDA $03 / AND #$01`, the ring's index): `wide_terrain`, for a point on the
   camera's screen, or with a margin of 0, goes on to the game's ring read; past the screen it reads
@@ -159,7 +178,7 @@ on the side it scrolls to).
   pixels away). What objects write into the ring (a crate stack's solid tiles, a door) is not seen
   there.
 
-### 3.5 Aids (components of their own)
+### 3.6 Aids (components of their own)
 
 - `smooth_scroll`, `$C845` (in place of the main loop's `JSR $FF04`): `wide_smooth` reports the
   camera across (`$37F1`/`$37F2`), with Chip's x fraction (`$0470`) when the screen moved with him
@@ -170,7 +189,7 @@ on the side it scrolls to).
   pit still kills.
 - `no_slowdown`: 255 lines of overclock instead of 64 (the settings, no hook).
 
-### 3.6 Options
+### 3.7 Options
 
 | Key | Bit | Default | |
 |---|---|---|---|
@@ -183,9 +202,9 @@ on the side it scrolls to).
 | `margin_freeze_tint` | 6 | on | the asleep ones in grey |
 | `chip_attacks_4_3` | 7 | on | the thrown crates kept to the original screen |
 | `margin_edge_spawns` | 8 (`$301D` bit 0) | on | behaviour `$0A`'s re-entry at the wide edge |
+| `margin_reserve` | 9 (`$301D` bit 1) | on | the reserve (3.4): 16 extra objects for the margins' enemies; off, the game's 10 slots alone (an entry finding none is passed, as in the game) |
 
-Not provided: `margin_reserve` and
-`margin_freeze_slotless` (11 enemy slots, the list's enemies made into them only: nothing waits).
+Not provided: `margin_freeze_slotless` (the list's enemies made into slots, or the reserve, only).
 
 With a margin of 0 every hook does what the code it replaces does (the overclock aside).
 
@@ -214,6 +233,9 @@ With a margin of 0 every hook does what the code it replaces does (the overclock
   widened; their rooms are one screen.
 - An enemy's 8-bit screen-x tests in its routine (bank 6 `$86A2` waits until under x 209, others)
   alias past 256 as in the game past the screen's right edge.
+- An object of the reserve touches nothing but the rangers (its turn runs their touch test) and is
+  not hit by a thrown crate (the crates' test goes over the slots): it is in the margins, or on
+  the original screen only while no slot of 14-6 is free.
 - The level start's spawn index (bank 4 `$8040`) is the game's: an entry left of the camera at a
   zone's start is not made in the left margin.
 - Cost: the sprites' clear goes over the 64 high bytes (about 1000 cycles a frame, twice that
@@ -277,6 +299,7 @@ OPT_FREEZE      = $20           ; enemies that spawn in a margin sleep there
 OPT_TINT        = $40           ; the sleeping enemies in grey
 OPT_ATTACKS_4_3 = $80           ; the thrown crates kept to the original screen
 OPT2_EDGE       = $01           ; (bit 8) the edge spawns at the wide view's edge
+OPT2_RESERVE    = $02           ; (bit 9) the reserve: extra objects for the margins' enemies
 
 MAX_MARGIN      = 248           ; the most the extension shows sprites in
 .ifdef PARITY
@@ -316,6 +339,25 @@ WV_ASLEEPB      = EXT + $240    ; + slot: its behaviour and type when it fell as
 WV_ASLEEPT      = EXT + $250
 WV_FAR          = EXT + $260    ; + slot: the game moved it 256 pixels left to be rid of it
 WV_CLASSM       = EXT + $270    ; + slot: the margin it lives in, this frame
+; The reserve (margin_reserve): RS_MAX objects past the game's slots. Field k of entry n at
+; RS_F + 16 k + n: k 0-31 the slot's $0400-$05F0, 32-37 the hack's marks above.
+RS_MAX          = 16
+RS_FIELDS       = 38
+RS_USED         = EXT + $280    ; + entry: non-zero in use
+WV_RES          = EXT + $290    ; non-zero: the reserve on (with the enemies' margin)
+WV_RI           = EXT + $291    ; the entry at hand
+WV_LENT         = EXT + $292    ; non-zero: slot 15 lent, its object in WV_SAVE
+WV_TORES        = EXT + $293    ; non-zero: the spawn at hand goes to the reserve
+WV_PCL          = EXT + $294    ; the camera of the last frame (across, down): the reserve
+WV_PCH          = EXT + $295    ; emptied on a jump
+WV_PROW         = EXT + $296
+WV_RSANY        = EXT + $297    ; non-zero: an entry went in since the last emptying
+WV_HAND         = EXT + $298
+WV_SV4D         = EXT + $299    ; the routines' loop's and the screen test's indexes, kept
+WV_SV96         = EXT + $29A
+WV_SY           = EXT + $29B
+RS_F            = EXT + $300    ; 38 fields x 16 ($3300-$355F)
+WV_SAVE         = EXT + $560    ; slot 15's 38 fields while lent
 
 ; The game.
 OAM             = $0200
@@ -336,6 +378,9 @@ OBJ_STATUS      = $04D0         ; + slot: bit 7 alive, bits 0-3 its routine's st
 OBJ_BEHAV       = $04E0         ; + slot: its behaviour (routine)
 OBJ_X           = $04F0         ; + slot: its x, pixel and screen column
 OBJ_XH          = $0500
+ROUTINE_ONE     = $8004         ; bank 6: the routines' loop at slot $4D (X), on to slot 16
+SCREEN_ONE      = $802F         ; bank 5: one object's screen test and sprites (X, $96)
+SPAWN_INTO      = $8125         ; bank 4: an entry made into slot X (Y the entry)
 
 ; The game's routines.
 BANK_SWITCH     = $FF53         ; maps PRG bank A at $8000 (keeps it in $F1)
@@ -405,7 +450,7 @@ wide_settings:
     LDA     #OVERCLOCK_LINES
 @overclock:
     STA     WIDE_OVERCLOCK
-    RTS
+    JMP     reserve_check
 
 ; The sprites' clear ($C229, in place of LDA #$F8 / STA $0200,X ... RTS; X the first sprite the
 ; frame's objects take): the settings, once a frame, the game's sprites from X hidden, every high
@@ -683,6 +728,9 @@ wide_spawn_x:
 ; the enemy asleep when it spawned off the original screen (option margin_freeze), and not sent
 ; away.
 wide_spawned:
+    JSR     wide_spawned_marks
+    JMP     reserve_made
+wide_spawned_marks:
     JSR     $F31D
     LDA     #$00
     STA     WV_FAR,x
@@ -976,6 +1024,359 @@ wide_select:
     AND     #$10
     RTS
 
+; ---------------------------------------------------------------------------- ;
+; The reserve (margin_reserve, with the enemies' margin): objects past the game's 11 enemy slots,
+; so that the margins' enemies never take the slots the game's own spawns at the screen's edge
+; need. An entry of a margin finding fewer than two free slots is made by the game in slot 15
+; lent and kept in the reserve. Each frame each entry takes its turn in slot 15 (lent when not
+; free): its routine and the rangers' touch (bank 6 $8004 for that slot alone), then its screen
+; test and sprites (bank 5 $802F); on the original screen with a free slot it goes there.
+
+.macro RS_FIELD k, op
+.if k < 32
+    op      $040F + 16 * k
+.else
+    op      WV_RELHI + 15 + 16 * (k - 32)
+.endif
+.endmacro
+
+; Emptied while it is off, when the camera jumps 64 pixels or more across or changes its screen
+; row. From wide_settings (X kept for the sprites' clear).
+reserve_check:
+    LDA     WV_MOBJ
+    BEQ     @off
+    LDA     WIDE_OPTIONS2
+    AND     #OPT2_RESERVE
+@off:
+    STA     WV_RES
+    ORA     WV_RSANY
+    BEQ     @rts
+    STX     WV_SAVEX
+    LDA     WV_RES
+    BEQ     @empty
+    LDA     $FB
+    CMP     WV_PROW
+    BNE     @empty
+    SEC
+    LDA     CAM_LO
+    SBC     WV_PCL
+    TAY
+    LDA     CAM_HI
+    SBC     WV_PCH
+    BEQ     @small
+    CMP     #$FF
+    BNE     @empty
+    CPY     #$C0
+    BCS     @keep
+    BCC     @empty
+@small:
+    CPY     #$40
+    BCC     @keep
+@empty:
+    LDX     #RS_MAX - 1
+    LDA     #$00
+    STA     WV_RSANY
+@clear:
+    STA     RS_USED,x
+    DEX
+    BPL     @clear
+@keep:
+    LDA     CAM_LO
+    STA     WV_PCL
+    LDA     CAM_HI
+    STA     WV_PCH
+    LDA     $FB
+    STA     WV_PROW
+    LDX     WV_SAVEX
+@rts:
+    RTS
+
+; C set, Y a free entry, when the reserve is on with room.
+reserve_room:
+    LDA     WV_RES
+    BEQ     @none
+    LDY     #RS_MAX - 1
+@look:
+    LDA     RS_USED,y
+    BEQ     @yes
+    DEY
+    BPL     @look
+@none:
+    CLC
+    RTS
+@yes:
+    SEC
+    RTS
+
+; Slot 15 into entry WV_RI, entry WV_RI into slot 15.
+copy_out:
+    LDY     WV_RI
+.repeat RS_FIELDS, k
+    RS_FIELD k, LDA
+    STA     RS_F + 16 * k,y
+.endrepeat
+    RTS
+
+copy_in:
+    LDY     WV_RI
+.repeat RS_FIELDS, k
+    LDA     RS_F + 16 * k,y
+    RS_FIELD k, STA
+.endrepeat
+    RTS
+
+; Slot 15 lent: its object kept aside (the slot free), given back.
+lend_fifteen:
+    LDA     WV_LENT
+    BEQ     @lend
+    RTS
+@lend:
+.repeat RS_FIELDS, k
+    RS_FIELD k, LDA
+    STA     WV_SAVE + k
+.endrepeat
+    LDA     #$00
+    STA     OBJ_STATUS + 15
+    LDA     #$01
+    STA     WV_LENT
+    RTS
+
+back_fifteen:
+    LDA     WV_LENT
+    BNE     @back
+    RTS
+@back:
+.repeat RS_FIELDS, k
+    LDA     WV_SAVE + k
+    RS_FIELD k, STA
+.endrepeat
+    LDA     #$00
+    STA     WV_LENT
+    RTS
+
+; The spawn's search of a live object of the entry (bank 4 $80FA, in place of LDX #$0F / TYA):
+; an entry alive in the reserve is alive, nothing made (out of $80FA).
+wide_dup:
+    LDA     WV_RES
+    BEQ     @game
+    LDX     #RS_MAX - 1
+@look:
+    LDA     RS_USED,x
+    BEQ     @next
+    TYA
+    CMP     RS_F + 16 * $19,x           ; its $0590 (the list entry)
+    BEQ     @alive
+@next:
+    DEX
+    BPL     @look
+@game:
+    LDX     #$0F
+    TYA
+    RTS
+@alive:
+    PLA
+    PLA
+    RTS
+
+; The spawn's free slot (bank 4 $8118, in place of the search of slots 15-6, JMP here): an entry
+; of a margin with fewer than two free slots goes to the reserve when it has room (slot 15 lent);
+; else the game's search (none: out of $80FA).
+wide_free:
+    LDA     WV_RES
+    BEQ     @game
+    SEC                                 ; in a margin? ($01:$00 its x)
+    LDA     $00
+    SBC     CAM_LO
+    LDA     $01
+    SBC     CAM_HI
+    BEQ     @game
+    LDA     #$00
+    STA     WV_T0
+    LDX     #$0F
+@count:
+    LDA     OBJ_STATUS,x
+    BMI     @taken
+    INC     WV_T0
+@taken:
+    DEX
+    CPX     #$05
+    BNE     @count
+    LDA     WV_T0
+    CMP     #$02
+    BCS     @game
+    STY     WV_SY
+    JSR     reserve_room
+    LDY     WV_SY
+    BCC     @game
+    JSR     lend_fifteen
+    LDA     #$01
+    STA     WV_TORES
+    LDX     #$0F
+    JMP     SPAWN_INTO
+@game:
+    LDX     #$0F
+@look:
+    LDA     OBJ_STATUS,x
+    BPL     @free
+    DEX
+    CPX     #$05
+    BNE     @look
+    RTS
+@free:
+    JMP     SPAWN_INTO
+
+; After wide_spawned: an entry made for the reserve goes there, slot 15 given back.
+reserve_made:
+    LDA     WV_TORES
+    BEQ     @rts
+    LDA     #$00
+    STA     WV_TORES
+    JSR     reserve_room
+    STY     WV_RI
+    LDA     #$01
+    STA     RS_USED,y
+    STA     WV_RSANY
+    JSR     copy_out
+    LDA     #$00
+    STA     OBJ_STATUS + 15
+    JSR     back_fifteen
+    LDX     #$0F
+@rts:
+    RTS
+
+; One entry's turn in slot 15 (lent when it is not free): copied in.
+turn_begin:
+    LDA     OBJ_STATUS + 15
+    BPL     @free
+    JSR     lend_fifteen
+@free:
+    JMP     copy_in
+
+; After a turn: gone (the entry free), else back into it; slot 15 as it was.
+turn_end:
+    LDA     OBJ_STATUS + 15
+    BMI     @alive
+    LDY     WV_RI
+    LDA     #$00
+    STA     RS_USED,y
+    BEQ     @slot
+@alive:
+    JSR     copy_out
+@slot:
+    LDA     #$00
+    STA     OBJ_STATUS + 15
+    JMP     back_fifteen
+
+; The objects' routines (the gameplay loop's JSR $8000 of bank 6, $C7F5): the game's, then each
+; entry's routine and touch in slot 15; on the original screen with a free slot it stays in one.
+wide_routines:
+    JSR     $8000
+    LDA     WV_RES
+    BNE     @on
+    RTS
+@on:
+    LDA     $4D
+    STA     WV_SV4D
+    LDA     #$00
+    STA     WV_RI
+@entry:
+    LDY     WV_RI
+    LDA     RS_USED,y
+    BEQ     @next
+    JSR     turn_begin
+    LDX     #$0F
+    STX     $4D
+    JSR     ROUTINE_ONE
+    LDA     OBJ_STATUS + 15
+    BPL     @end
+    SEC                                 ; on the original screen?
+    LDA     OBJ_X + 15
+    SBC     CAM_LO
+    LDA     OBJ_XH + 15
+    SBC     CAM_HI
+    BNE     @end
+    LDA     WV_LENT
+    BEQ     @stays
+    LDX     #$0E                        ; a free slot of 14-6
+@free:
+    LDA     OBJ_STATUS,x
+    BPL     @hand
+    DEX
+    CPX     #$05
+    BNE     @free
+    BEQ     @end
+@hand:
+    STX     WV_HAND
+    JSR     copy_out
+    LDX     WV_HAND
+    JSR     entry_to
+@stays:
+    LDY     WV_RI
+    LDA     #$00
+    STA     RS_USED,y
+    LDA     WV_LENT
+    BEQ     @next
+    JSR     back_fifteen
+    JMP     @next
+@end:
+    JSR     turn_end
+@next:
+    INC     WV_RI
+    LDA     WV_RI
+    CMP     #RS_MAX
+    BCS     @done
+    JMP     @entry
+@done:
+    LDA     WV_SV4D
+    STA     $4D
+    RTS
+
+; Entry WV_RI into slot X.
+entry_to:
+    LDY     WV_RI
+.repeat RS_FIELDS, k
+    LDA     RS_F + 16 * k,y
+.if k < 32
+    STA     $0400 + 16 * k,x
+.else
+    STA     WV_RELHI + 16 * (k - 32),x
+.endif
+.endrepeat
+    RTS
+
+; The objects' screen test and sprites (the gameplay loop's JSR $8000 of bank 5, $C837): the
+; game's, then each entry's in slot 15 (removed past the margins as the game removes one).
+wide_screen:
+    JSR     $8000
+    LDA     WV_RES
+    BNE     @on
+    RTS
+@on:
+    LDA     $96
+    STA     WV_SV96
+    LDA     #$00
+    STA     WV_RI
+@entry:
+    LDY     WV_RI
+    LDA     RS_USED,y
+    BEQ     @next
+    JSR     turn_begin
+    LDX     #$0F
+    STX     $96
+    LDA     OBJ_STATUS + 15
+    BPL     @end
+    JSR     SCREEN_ONE
+@end:
+    JSR     turn_end
+@next:
+    INC     WV_RI
+    LDA     WV_RI
+    CMP     #RS_MAX
+    BCC     @entry
+    LDA     WV_SV96
+    STA     $96
+    RTS
+
 wide_end:
 .assert wide_end <= $3000, error, "widescreen code past the zone's code half"
 ```
@@ -1076,6 +1477,12 @@ def hooks(sym):
     put('enemies', 4, 0x80D8, 'b1 72 85 00 38 e5 fc b1 74 85 01 e5 fd d0 12',
         jsr(sym['wide_spawn_x']) + branch(BNE, 0x80DB, 0x80F9))
     put('enemies', 4, 0x818F, '20 1d f3', jsr(sym['wide_spawned']))
+    # The reserve (margin_reserve): the spawn's search of a live object and of a free slot, the
+    # objects' routines and screen test (the gameplay loop's calls of banks 6 and 5).
+    put('enemies', 4, 0x80FA, 'a2 0f 98', jsr(sym['wide_dup']))
+    put('enemies', 4, 0x8118, 'a2 0f bd d0 04 10 06 ca e0 05 d0 f6 60', jmp(sym['wide_free']))
+    put('enemies', FIXED, 0xC7F5, '20 00 80', jsr(sym['wide_routines']))
+    put('enemies', FIXED, 0xC837, '20 00 80', jsr(sym['wide_screen']))
     # The objects' routines: an asleep enemy's not run.
     put('enemies', 6, 0x8004, 'bd d0 04 10 79', jsr(sym['wide_awake']) + branch(BCS, 0x8007, 0x8082))
     # The terrain past the camera's screen, from the map.
@@ -1102,7 +1509,7 @@ def hooks(sym):
 CHECKS = {
     'core': [(5, 0x807A, 0x40)],
     'enemies': [(FIXED, 0xEBC4, 0x36), (FIXED, 0xFF53, 0x1D), (FIXED, 0xF31D, 0x0B),
-                (FIXED, 0xF977, 0x7B)],
+                (FIXED, 0xF977, 0x7B), (6, 0x8009, 0x85), (5, 0x802F, 0x0A), (4, 0x8125, 0x6A)],
 }
 
 
