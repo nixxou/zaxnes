@@ -66,22 +66,38 @@ byte, the caller skips the sprite when it is not 0).
   the high byte of its x (`$3100 + 4n`), inside the margin M;
 * gives the extension a fresh sprite page as the game starts building one (`$FACD`: `$300C` =
   `$02`, `$3007` bit 5), so a frame the game runs late keeps the high bytes of the page it shows;
-* with "Enemies asleep in the margins" (and a margin), makes the stage map's objects of the columns
-  past the game's window, within the wide view, ahead: the game's own spawn of a column (`$F114`,
+* with the margins' objects (and a margin), makes the stage map's objects of the columns past the
+  game's window, within the wide view, ahead: the game's own spawn of a column (`$F114`,
   facing as on that side, `$EF79`/`$EFA7`), two columns a frame at most, on the side the camera
-  goes, while 3 enemy slots are free at least (the game's own spawns keep room). Those objects are
-  **asleep**: drawn, not run (the object loop skips them, `$E130`), touching nothing (the collision
+  goes, while 3 enemy slots are free at least (the game's own spawns keep room). With "Enemies
+  asleep in the margins" those objects are **asleep**: drawn, not run (the object loop skips them, `$E130`), touching nothing (the collision
   pass of Felix and his attack skips them, bank 12 `$8ADD`), in grey with "Asleep enemies in grey"
   (`$3101 + 4n` bit 0). One is woken when the game's window holds it: where and when the game would
   have spawned it (its spawn sees the cell alive and leaves it), the game's own object from then
   on. One past the wide view (16 pixels of slack) is removed, its cell free again (`$7900` bit 7,
-  `$7800` bit 6 cleared), as when nothing made it;
+  `$7800` bit 6 cleared), as when nothing made it. Without it they are awake from the start, the
+  game's own objects;
+* keeps the awake objects to the wider of the game's window and the wide view (16 pixels of
+  slack): the removal test (`$E035`) removes one only outside both, as the game does past its
+  window (`$E054`);
+* reads the terrain of an object past the ring: its tile test (`$F284`, `$F251`'s read of the
+  ring) takes the ring's metatile while the ring holds the column (12 units of reach past the
+  cursors `$0300`, `$0302`), else the column decoded from the stage as `$EFB8` decodes it (the
+  margin decoder's rules, below: the column's bytes, the pairs, the runs of `$A617`, the overlay,
+  the stage's ends), with the stage's banks mapped for the read (`$2B` set to `$3A`, the game's
+  mapping `$C90C`, then the game's banks back). The decoded columns go to a cache of 8 (24
+  metatiles each, `$3400`), emptied when the stage changes (`$0304`, `$0305`, `$3A`, `$C4`), a
+  column dropped once the ring holds it (the game changes the ring's cells: a block hit, an
+  animation), decoded afresh when it leaves the ring as the game decodes it. Checked equal to the
+  ring on every column the ring took after its decoding (106 columns, 42 158 checks over three
+  stages; the only differences the ring's own changes). Felix's own test (`$F296`) is left: he is
+  always on the screen;
 * sets the margin, the extents (0: the decoder draws the margins), sprites free of the extents and
   the overclock at the end of each NMI (`$C13A`).
 
 Awake objects are the game's: within its window they live exactly as in the original, seen in the
-margins. Nothing is awake past the window: the game keeps no terrain there (its ring), and its
-tile tests (`$F251`, `$F296`) read the ring at x modulo 512.
+margins; past it (the margins wider than some 96 pixels) they walk on the terrain the hack decodes
+for them.
 
 **The margin decoder** reads the ring for the columns it holds and, past them, decodes the stage's
 columns from PRG-ROM exactly as `$EFB8` does: the pointer at `($0304) + 2 c'` (`c'` the column in
@@ -128,9 +144,12 @@ PPU kept none of it (`fills_first_row_margins`, new: a fine Y scroll past 1).
 | bank 2 `$8085`, `$80D5` | `JSR $812A` | `JSR wide_spr_x` | a sprite in the margin kept, with its high byte and flags |
 | `$DFF8` (aid) | `LDA $03CD` | `LDA #$01` | "Invincible": the contact's "already hurt" test always true |
 | `$F8DD` (aid) | `JSR $C175` | `JSR wide_smooth` | "Smooth scrolling": the camera reported, then the wait |
+| `$E035` | `LDA $00 / SEC` | `JMP wide_gone` | an object removed only outside both the game's window and the wide view (`$E054`) |
+| `$F284` | `STA $00 / LDA ($00),Y` | `JSR wide_cell` | an object's terrain past the ring decoded from the stage |
 
 Checks (the game's code the hack's code runs or relies on): bank 2 `$812A` (36 bytes) and `$8160`
-(64), `$C9C8` (7), `$C175` (14), `$E156` (41), `$F114` (212), `$F0E5` (47), bank 12 `$8AE0` (5).
+(64), `$C9C8` (7), `$C175` (14), `$E156` (41), `$F114` (212), `$F0E5` (47), bank 12 `$8AE0` (5),
+`$E054` (29), `$C90C` (46).
 
 ## 5. Options
 
@@ -143,7 +162,7 @@ The common keys and bits (`FELIX_OPTIONS`): the defaults are the common ones.
 | `no_slowdown` | 2 | on | 255 lines of overclock (`$3006`), ended at the main loop's wait (`idle_loop` `$C17B`-`$C17E`) |
 | `smooth_scroll` | 3 | off | a component: the camera `$B7:$B9` reported at the gameplay loop's wait, with Felix's x fraction `$062C` when the camera follows him (steady 2.08 px steps running) |
 | `level_select` | 4 | off | a component: the pads' read ends (`$C9A1`, Europe `$C9A4`, `STA $00 / RTS`); Select pressed in a stage (`$28` 4 or 5) holds `$03B7`, the game's "stage over", set each frame until the stage (`$33`) changes: the game's own end of the stage follows (`$FA20`, the time bonus), then the next one |
-| `margin_freeze` | 5 | on | the stage map's objects past the game's window made ahead, asleep, woken where the game makes them; off, they appear where the game makes them (its window, some 96 pixels past the screen) |
+| `margin_freeze` | 5 | on | the stage map's objects made ahead past the game's window asleep, woken where the game makes them; off, awake from the start |
 | `margin_freeze_tint` | 6 | on | the asleep ones in grey |
 
 Not applicable, on purpose:
@@ -168,7 +187,9 @@ Not applicable, on purpose:
 with `ZAXNES_TOOLS` set to Zaxnes' `rust/tools` (its `hackpack.py`) and ca65/ld65 on the PATH or
 in WSL. The European build (`-D EUROPE`) is the same code and RAM, its fixed bank's places moved
 (found by their bytes, the operands into the fixed bank left out: 3 bytes later around `$C9xx`, 11
-earlier further on; banks 2 and 12 the same), its hooks whose `JSR` moved given their own bytes.
+earlier further on; banks 2 and 12 the same: the terrain read's `$F284`, `$E035`, `$E054` and
+`$C90C` are `$F279`, `$E02A`, `$E049` and `$C90F`), its hooks whose `JSR` moved given their own
+bytes.
 
 ## 7. Checks and other builds
 
@@ -190,9 +211,9 @@ earlier further on; banks 2 and 12 the same), its hooks whose `JSR` moved given 
 
 ## 8. Limits
 
-* Nothing is awake past the game's window (some 96 pixels past each edge): with a margin wider than
-  that, the map's objects there wait asleep (with `margin_freeze`) or appear at the window (without
-  it), and the objects the game removes there vanish there.
+* An awake object's own reckoning may still use the game's 8-bit distances or the screen's
+  edges (its turn, its aim): past the game's window it walks on the decoded terrain, its behaviour
+  the game's.
 * The asleep objects show their first animation frame (the spawn state's), not run.
 * Sprites keep the game's vertical test (32 pixels above and below the screen): objects in a
   vertical margin are not drawn.
@@ -293,6 +314,38 @@ WV_SKIP         = EXT + $225    ; level select: non-zero, the stage being skippe
 WV_SKIP_STAGE   = EXT + $226
 WV_SAVE         = EXT + $230    ; $00-$07 and $0392, kept around the game's spawn ($230-$238)
 SLEEP           = EXT + $240    ; per slot: 1 asleep (made ahead), $80 free before a spawn
+WV_DOZE         = EXT + $258    ; 1: the objects made ahead sleep (margin_freeze), 0: awake
+; The terrain read of the objects past the game's ring (wide_cell): a column of 16 pixels decoded
+; from the stage as the game decodes it, into a cache of 8 columns (24 metatiles each).
+WV_CL           = EXT + $260    ; the column (16 pixels), 16-bit
+WV_CH           = EXT + $261
+WV_ROW          = EXT + $262    ; the caller's Y (the metatile row) and X (its object)
+WV_X            = EXT + $263
+WV_S0           = EXT + $264    ; $00, $01 kept
+WV_S1           = EXT + $265
+WV_BANKS        = EXT + $266    ; the banks the game had mapped ($2B)
+WV_UNL          = EXT + $267    ; the column in units (8 pixels)
+WV_UNH          = EXT + $268
+WV_DL           = EXT + $269    ; the column's bytes
+WV_DH           = EXT + $26A
+WV_CN           = EXT + $26B    ; metatiles written
+WV_GUARD        = EXT + $26C    ; bytes read (the decoder's guard of 64)
+WV_CNT          = EXT + $26D    ; a pair's count
+WV_TILE         = EXT + $26E    ; and its metatile
+WV_END          = EXT + $26F    ; a run's end
+WV_I            = EXT + $270    ; a run's index, an overlay's entry
+WV_OVL          = EXT + $271    ; bit 7 clear: the column has an overlay
+WV_SLOT         = EXT + $272    ; the cache's slot (its offset, 24 n)
+WV_NEXTS        = EXT + $273    ; the next slot to fill (0-7)
+WV_KEY          = EXT + $274    ; the stage the cache is for: $0304, $0305, $3A, $C4 ($274-$277)
+WV_CKL          = EXT + $280    ; per slot: its column, low and high, and non-zero when filled
+WV_CKH          = EXT + $288
+WV_CV           = EXT + $290
+CACHE           = EXT + $400    ; the 8 columns, 24 metatiles each ($400-$4BF)
+WV_RFL          = EXT + $298    ; the ring's columns for sure, first and last, 16-bit
+WV_RFH          = EXT + $299
+WV_RLL          = EXT + $29A
+WV_RLH          = EXT + $29B
 
 ; The game.
 OAM_X           = $0203         ; the sprite page's x bytes, + 4 n
@@ -324,6 +377,30 @@ SELECT_BANK2    = $C9C8         ; maps banks 2 and 3 at $8000
 .endif
 WAIT_NMI        = $C175         ; the main loop's wait for the NMI
 FELIX_OFFSET    = $70           ; the camera follows Felix 112 pixels in
+.ifdef EUROPE
+MAP_BANKS       = $C90F         ; maps the 8 KiB banks $2B and $2B + 1 at $8000 and $A000
+GONE_REMOVE     = $E049         ; the removal test's "outside the window"
+.else
+MAP_BANKS       = $C90C
+GONE_REMOVE     = $E054
+.endif
+MAP_BANK        = $2B           ; the banks mapped at $8000 ($A000 the next)
+STAGE_BANK      = $3A           ; the stage's banks (bit 7 aside)
+CURSOR_RIGHT    = $0300         ; the ring's cursors (units), 16-bit
+CURSOR_LEFT     = $0302
+COLUMN_POINTERS = $0304         ; the stage's column pointers (per unit, 2 bytes)
+PAIRS           = $CE           ; the pairs count, metatile
+LAST_COLUMN     = $C4           ; the last column's unit, high then low ($C4, $C5)
+REPEATED_COLUMN = $C2           ; the unit decoded past it, high then low ($C2, $C3)
+OVERLAY_BASE    = $E2           ; the overlay map's place, 16-bit
+FARTHEST_HIGH   = $BB           ; the farthest camera of the stage
+FARTHEST_LOW    = $BD
+RUNS            = $A617         ; the runs of the table (the stage's second bank)
+OVERLAY_INDEX   = $7000         ; PRG-RAM: per 2 units, the overlay's first entry
+OVERLAY_ROWS    = $6C00         ; an entry's row (bit 7: the last)
+OVERLAY_TILES   = $6D00         ; and its metatile
+RING_REACH      = 12            ; units past the cursors the ring holds for sure
+ROWS            = 24            ; metatiles of a column
 
 .segment "CODE"
 .org $2000
@@ -358,12 +435,14 @@ wide_nmi:
     LDA      #$01
     SBC      WV_RH
     STA      WV_LH
-    LDA      WV_M                       ; objects made ahead (option bit 5) in a margin
-    BEQ      @ahead
-    LDA      WIDE_OPTIONS
+    LDA      WV_M                       ; the map's objects made ahead in a margin; asleep
+    STA      WV_AHEAD                   ; with option bit 5, else awake (their terrain read
+    LDA      WIDE_OPTIONS               ; past the ring, wide_cell)
     AND      #OPT_FREEZE
-@ahead:
-    STA      WV_AHEAD
+    BEQ      @doze
+    LDA      #$01
+@doze:
+    STA      WV_DOZE
     LDA      WIDE_OPTIONS               ; the asleep ones in grey (option bit 6)
     AND      #OPT_TINT
     BEQ      @tint
@@ -400,6 +479,9 @@ wide_page:
     LDA      SPAWN_SIDE
     STA      WV_SAVE + 8
     JSR      wide_view
+.ifndef NOTRIM                          ; (NOTRIM: a probe build, the cache checked against the ring)
+    JSR      cache_trim
+.endif
     JSR      wide_sleepers
     LDA      WV_AHEAD
     BEQ      @done
@@ -767,11 +849,11 @@ spawn_column:
 @check:
     LDA      SLEEP,x
     BPL      @next
-    LDA      OBJ_STATE,x                ; taken by the spawn: asleep
-    BEQ      @free
-    LDA      #$01
+    LDA      OBJ_STATE,x                ; taken by the spawn: asleep (or awake, without
+    BEQ      @free                      ; margin_freeze)
+    LDA      WV_DOZE
     STA      SLEEP,x
-    BNE      @next
+    JMP      @next
 @free:
     STA      SLEEP,x
     INC      WV_FREE
@@ -928,6 +1010,505 @@ wide_select:
 @done:
     RTS
 
+; ---------------------------------------------------------------------------- ;
+; The removal test of an object ($E035, in place of LDA $00 / SEC, $00:$01 its unit): outside
+; the game's window or the wide view, the wider of the two (with the margins' objects), removed
+; as the game removes one past its window ($E054); else kept (A = 0, as the game's RTS).
+wide_gone:
+    LDA      WV_M
+    BEQ      @game
+    SEC                                 ; left of both the window and the wide view: removed
+    LDA      $00
+    SBC      WINDOW_LEFT
+    LDA      $01
+    SBC      WINDOW_LEFT + 1
+    BPL      @inside_left
+    SEC
+    LDA      $00
+    SBC      WV_WLL
+    LDA      $01
+    SBC      WV_WLH
+    BMI      @gone
+@inside_left:
+    SEC                                 ; right of both: removed
+    LDA      WINDOW_RIGHT
+    SBC      $00
+    LDA      WINDOW_RIGHT + 1
+    SBC      $01
+    BPL      @kept
+    SEC
+    LDA      WV_WRL
+    SBC      $00
+    LDA      WV_WRH
+    SBC      $01
+    BMI      @gone
+@kept:
+    LDA      #$00
+    RTS
+@game:                                  ; the game's own test
+    LDA      $00
+    SEC
+    SBC      WINDOW_LEFT
+    LDA      $01
+    SBC      WINDOW_LEFT + 1
+    AND      #$50
+    BNE      @gone
+    LDA      WINDOW_RIGHT
+    SEC
+    SBC      $00
+    LDA      WINDOW_RIGHT + 1
+    SBC      $01
+    AND      #$80
+    BNE      @gone
+    RTS
+@gone:
+    JMP      GONE_REMOVE
+
+; ---------------------------------------------------------------------------- ;
+; An object's terrain test ($F284, in place of STA $00 / LDA ($00),Y; $04:$05 its x, Y the
+; metatile row, ($00) its column in the ring): the ring's metatile while the ring holds the
+; column (the game's own), else the column decoded from the stage (wide_column), as the game
+; would have decoded it into the ring. X kept.
+wide_cell:
+    STA      $00
+    LDA      WV_M
+    BEQ      @ring
+    LDA      $04                        ; the column: x / 16
+    STA      WV_CL
+    LDA      $05
+    CMP      #$80
+    ROR      A
+    ROR      WV_CL
+    CMP      #$80
+    ROR      A
+    ROR      WV_CL
+    CMP      #$80
+    ROR      A
+    ROR      WV_CL
+    CMP      #$80
+    ROR      A
+    ROR      WV_CL
+    STA      WV_CH
+    JSR      ring_window
+    SEC                                 ; left of the ring's first column: decoded
+    LDA      WV_CL
+    SBC      WV_RFL
+    LDA      WV_CH
+    SBC      WV_RFH
+    BMI      @decode
+    SEC                                 ; right of its last one: decoded
+    LDA      WV_RLL
+    SBC      WV_CL
+    LDA      WV_RLH
+    SBC      WV_CH
+    BMI      @decode
+@ring:
+    LDA      ($00),y
+    RTS
+@decode:
+    STY      WV_ROW
+    STX      WV_X
+    LDA      $00
+    STA      WV_S0
+    LDA      $01
+    STA      WV_S1
+    JSR      wide_column
+    LDA      WV_S0
+    STA      $00
+    LDA      WV_S1
+    STA      $01
+    LDX      WV_X
+    LDY      WV_ROW
+    BCS      @ring                      ; not decoded: the ring's, as the game reads it
+    CPY      #ROWS
+    BCS      @empty
+    TYA
+    CLC
+    ADC      WV_SLOT
+    TAY
+    LDA      CACHE,y
+    LDY      WV_ROW
+    RTS
+@empty:
+    LDA      #$00
+    RTS
+
+
+; The columns (16 pixels) the ring holds for sure: [WV_RF, WV_RL], from the cursors with 12
+; units of reach (the decoder's).
+ring_window:
+    SEC
+    LDA      CURSOR_LEFT
+    SBC      #RING_REACH
+    STA      WV_RFL
+    LDA      CURSOR_LEFT + 1
+    SBC      #$00
+    CMP      #$80
+    ROR      A
+    ROR      WV_RFL
+    STA      WV_RFH
+    CLC
+    LDA      CURSOR_RIGHT
+    ADC      #RING_REACH
+    STA      WV_RLL
+    LDA      CURSOR_RIGHT + 1
+    ADC      #$00
+    CMP      #$80
+    ROR      A
+    ROR      WV_RLL
+    STA      WV_RLH
+    RTS
+
+; Each frame (wide_page): the cached columns the ring holds now dropped, the ring the game's say
+; on them (it changes its cells: a block hit); one out of it again is decoded afresh, as the game
+; decodes it.
+cache_trim:
+    JSR      ring_window
+    LDX      #$07
+@slot:
+    LDA      WV_CV,x
+    BEQ      @next
+    SEC
+    LDA      WV_CKL,x
+    SBC      WV_RFL
+    LDA      WV_CKH,x
+    SBC      WV_RFH
+    BMI      @next
+    SEC
+    LDA      WV_RLL
+    SBC      WV_CKL,x
+    LDA      WV_RLH
+    SBC      WV_CKH,x
+    BMI      @next
+    LDA      #$00
+    STA      WV_CV,x
+@next:
+    DEX
+    BPL      @slot
+    RTS
+
+; The column WV_CL:WV_CH's 24 metatiles, from the cache or decoded into it: WV_SLOT its offset,
+; C clear; C set when it cannot be read. Uses $00, $01.
+wide_column:
+    LDA      COLUMN_POINTERS            ; another stage: the cache emptied
+    CMP      WV_KEY
+    BNE      @flush
+    LDA      COLUMN_POINTERS + 1
+    CMP      WV_KEY + 1
+    BNE      @flush
+    LDA      STAGE_BANK
+    CMP      WV_KEY + 2
+    BNE      @flush
+    LDA      LAST_COLUMN
+    CMP      WV_KEY + 3
+    BEQ      @kept
+@flush:
+    LDA      COLUMN_POINTERS
+    STA      WV_KEY
+    LDA      COLUMN_POINTERS + 1
+    STA      WV_KEY + 1
+    LDA      STAGE_BANK
+    STA      WV_KEY + 2
+    LDA      LAST_COLUMN
+    STA      WV_KEY + 3
+    LDX      #$07
+    LDA      #$00
+@clear:
+    STA      WV_CV,x
+    DEX
+    BPL      @clear
+@kept:
+    LDA      WV_CH                      ; past the stage's ends: its first or last column, as
+    BPL      @not_left                  ; the decoder frames it
+    LDA      #$00
+    STA      WV_CL
+    STA      WV_CH
+@not_left:
+    CLC                                 ; the last: (farthest + 248) / 16 - 1
+    LDA      FARTHEST_LOW
+    ADC      #248
+    STA      WV_UNL
+    LDA      FARTHEST_HIGH
+    ADC      #$00
+    LSR      A
+    ROR      WV_UNL
+    LSR      A
+    ROR      WV_UNL
+    LSR      A
+    ROR      WV_UNL
+    LSR      A
+    ROR      WV_UNL
+    STA      WV_UNH
+    LDA      WV_UNL
+    BNE      @low
+    DEC      WV_UNH
+@low:
+    DEC      WV_UNL
+    SEC
+    LDA      WV_UNL
+    SBC      WV_CL
+    LDA      WV_UNH
+    SBC      WV_CH
+    BPL      @find
+    LDA      WV_UNL
+    STA      WV_CL
+    LDA      WV_UNH
+    STA      WV_CH
+@find:
+    LDX      #$07
+@look:
+    LDA      WV_CV,x
+    BEQ      @miss
+    LDA      WV_CKL,x
+    CMP      WV_CL
+    BNE      @miss
+    LDA      WV_CKH,x
+    CMP      WV_CH
+    BEQ      @hit
+@miss:
+    DEX
+    BPL      @look
+    LDX      WV_NEXTS                   ; a new slot, in turn
+    INX
+    TXA
+    AND      #$07
+    STA      WV_NEXTS
+    TAX
+    LDA      #$00
+    STA      WV_CV,x
+    JSR      slot_offset
+    LDA      MAP_BANK                   ; the stage's banks mapped for the read
+    STA      WV_BANKS
+    LDA      STAGE_BANK
+    AND      #$7F
+    STA      MAP_BANK
+    JSR      MAP_BANKS
+    JSR      decode_column
+    PHP
+    LDA      WV_BANKS                   ; the game's banks back
+    STA      MAP_BANK
+    JSR      MAP_BANKS
+    PLP
+    BCS      @fail
+    LDX      WV_NEXTS
+    LDA      WV_CL
+    STA      WV_CKL,x
+    LDA      WV_CH
+    STA      WV_CKH,x
+    LDA      #$01
+    STA      WV_CV,x
+    CLC
+    RTS
+@hit:
+    JSR      slot_offset
+    CLC
+@fail:
+    RTS
+
+; WV_SLOT = 24 X.
+slot_offset:
+    TXA
+    ASL      A
+    ASL      A
+    ASL      A
+    STA      WV_SLOT
+    ASL      A
+    CLC
+    ADC      WV_SLOT
+    STA      WV_SLOT
+    RTS
+
+; The column's bytes as $EFB8 decodes them, into CACHE + WV_SLOT (the stage's banks mapped);
+; C set when the column's pointer is not in the banks or its bytes run past 64.
+decode_column:
+    LDA      WV_CL                      ; the unit: 2 c
+    ASL      A
+    STA      WV_UNL
+    LDA      WV_CH
+    ROL      A
+    STA      WV_UNH
+    CMP      LAST_COLUMN                ; the game's own test ($F071): past the last, the
+    BCC      @unit                      ; repeated column
+    LDA      WV_UNL
+    CMP      LAST_COLUMN + 1
+    BCC      @unit
+    LDA      REPEATED_COLUMN + 1
+    STA      WV_UNL
+    LDA      REPEATED_COLUMN
+    STA      WV_UNH
+@unit:
+    CLC                                 ; its pointer
+    LDA      COLUMN_POINTERS
+    ADC      WV_UNL
+    STA      $00
+    LDA      COLUMN_POINTERS + 1
+    ADC      WV_UNH
+    STA      $01
+    BMI      @in_rom
+    SEC
+    RTS
+@in_rom:
+    LDY      #$00
+    LDA      ($00),y
+    STA      WV_DL
+    INY
+    LDA      ($00),y
+    STA      WV_OVL                     ; bit 7 clear: an overlay too
+    ORA      #$80
+    AND      #$BF
+    STA      WV_DH
+    LDA      #$00
+    STA      WV_CN
+    STA      WV_GUARD
+@byte:
+    LDA      WV_CN
+    CMP      #ROWS
+    BCC      @more
+    JMP      @overlay
+@more:
+    INC      WV_GUARD
+    LDA      WV_GUARD
+    CMP      #65
+    BCC      @read
+    SEC
+    RTS
+@read:
+    JSR      next_byte
+    CMP      #$80
+    BCS      @packed
+    JSR      put_metatile
+    JMP      @byte
+@packed:
+    CMP      #$FC                       ; a run of the table: the column's first byte only
+    BCC      @pair
+    LDY      WV_GUARD
+    CPY      #$01
+    BEQ      @run
+@pair:
+    AND      #$7F                       ; a pair: count, metatile at ($CE) + 2 (b & $7F)
+    ASL      A
+    CLC
+    ADC      PAIRS
+    STA      $00
+    LDA      PAIRS + 1
+    ADC      #$00
+    STA      $01
+    LDY      #$00
+    LDA      ($00),y
+    STA      WV_CNT
+    INY
+    LDA      ($00),y
+    STA      WV_TILE
+@repeat:
+    LDA      WV_TILE                    ; at least once (DEY / BNE: 0 is 256)
+    JSR      put_metatile
+    DEC      WV_CNT
+    BNE      @repeat
+    JMP      @byte
+@run:
+    AND      #$03                       ; a run: the table from $00, $18, $30 or $48 (24 times
+    ASL      A                          ; b & 3, worked out: a table of the zone reads the PPU),
+    ASL      A                          ; the next byte its length
+    ASL      A
+    STA      WV_I
+    ASL      A
+    CLC
+    ADC      WV_I
+    STA      WV_I
+    JSR      next_byte
+    STA      WV_CNT
+    CLC
+    ADC      WV_I
+    STA      WV_END
+    LDA      WV_CNT
+    BNE      @run_loop
+    LDY      WV_I                       ; the game writes one byte before it tests the end
+    LDA      RUNS,y
+    JSR      put_metatile
+    JMP      @byte
+@run_loop:
+    LDA      WV_I
+    CMP      WV_END
+    BCC      @run_put
+    JMP      @byte
+@run_put:
+    TAY
+    LDA      RUNS,y
+    JSR      put_metatile
+    INC      WV_I
+    JMP      @run_loop
+@overlay:
+    LDA      WV_OVL                     ; the overlay ($F088): entries from ($7000 + (map + u) / 2)
+    BMI      @done
+    CLC
+    LDA      OVERLAY_BASE
+    ADC      WV_UNL
+    STA      $00
+    LDA      OVERLAY_BASE + 1
+    ADC      WV_UNH
+    LSR      A
+    ROR      $00
+    AND      #$07
+    ORA      #>OVERLAY_INDEX
+    STA      $01
+    LDY      #$00
+    LDA      ($00),y
+    STA      WV_I
+    LDA      #$00
+    STA      WV_CNT                     ; 256 entries at most
+@entry:
+    LDY      WV_I
+    LDA      OVERLAY_ROWS,y
+    PHA
+    AND      #$1F
+    CMP      #ROWS
+    BCS      @skip
+    CLC
+    ADC      WV_SLOT
+    TAX
+    LDA      OVERLAY_TILES,y
+    STA      CACHE,x
+@skip:
+    PLA
+    BMI      @done
+    INC      WV_I
+    DEC      WV_CNT
+    BNE      @entry
+@done:
+    CLC
+    RTS
+
+; The column's next byte (WV_DL:WV_DH), in A.
+next_byte:
+    LDA      WV_DL
+    STA      $00
+    LDA      WV_DH
+    STA      $01
+    LDY      #$00
+    LDA      ($00),y
+    INC      WV_DL
+    BNE      @same
+    INC      WV_DH
+@same:
+    RTS
+
+; A metatile into the column's next row (none past the 24th).
+put_metatile:
+    LDY      WV_CN
+    CPY      #ROWS
+    BCS      @past
+    PHA
+    TYA
+    CLC
+    ADC      WV_SLOT
+    TAX
+    PLA
+    STA      CACHE,x
+@past:
+    INC      WV_CN
+    RTS
+
+
 wide_end:
 .assert wide_end <= $3000, error, "widescreen code past the zone's code half"
 ```
@@ -1022,6 +1603,11 @@ def hooks(sym):
     put(None, 0xE130, '20 56 e1', jsr(sym['wide_dispatch']))
     # Bank 12: the collision pass's target (LDA $0616,X): an asleep object is none.
     put(12, 0x8ADD, 'bd 16 06', jsr(sym['wide_target']))
+    # The removal test of an object (LDA $00 / SEC, its unit): the wider of the game's window and
+    # the wide view.
+    put(None, 0xE035, 'a5 00 38', jmp(sym['wide_gone']))
+    # An object's terrain test (STA $00 / LDA ($00),Y): past the ring, the column decoded.
+    put(None, 0xF284, '85 00 b1 00', jsr(sym['wide_cell']))
     return out
 
 
@@ -1031,7 +1617,9 @@ def hooks(sym):
 CHECKS = [(2, 0x812A, 0x24), (2, 0x8160, 0x40), (None, 0xC9C8, 7), (None, 0xC175, 14),
           # The object run the loop goes on to, the map's spawn of a column the objects made
           # ahead come from (and the cell lookup it calls), the collision pass's next test.
-          (None, 0xE156, 0x29), (None, 0xF114, 0xD4), (None, 0xF0E5, 0x2F), (12, 0x8AE0, 5)]
+          (None, 0xE156, 0x29), (None, 0xF114, 0xD4), (None, 0xF0E5, 0x2F), (12, 0x8AE0, 5),
+          # The removal the wider test goes on to, the banks' mapping the terrain read uses.
+          (None, 0xE054, 0x1D), (None, 0xC90C, 0x2E)]
 
 # The testing aid: Felix never hurt by a touch (the contact's test of $03CD, which a hit sets to
 # $FF, reads 1: the game's "already hurt"). Pits and the timer still take a life.
@@ -1082,6 +1670,7 @@ def assemble(defines=()):
 EUROPE_PLACES = {
     0xFACD: 0xFAC2, 0xE130: 0xE125, 0xC9C8: 0xC9CB, 0xE156: 0xE14B, 0xF114: 0xF109,
     0xF0E5: 0xF0DA, 0xDFF8: 0xDFED, 0xF8DD: 0xF8D2, 0xC9A1: 0xC9A4,
+    0xE035: 0xE02A, 0xF284: 0xF279, 0xE054: 0xE049, 0xC90C: 0xC90F,
 }
 # Its hooks whose bytes differ (a JSR's target moved).
 EUROPE_ORIGINAL = {0xFACD: '20 cb c9', 0xE130: '20 4b e1'}

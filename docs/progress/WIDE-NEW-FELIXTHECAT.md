@@ -44,5 +44,9 @@ the Cat (USA), MMC3, data CRC-32 `2CAAE01C`; then (Europe) `FBD48274`. Hack doc:
 
 - Owner test in the app; the grey tint is not shown by the harness picture (the core flags it:
   `sprite_tinted`).
-- Objects past the game's window cannot live awake (no terrain there): with a margin past ~96 px
-  they wait asleep or appear at the window.
+- ~~Objects past the game's window cannot live awake~~ (2026-12-25): the hack decodes the terrain
+  of an object past the ring from the stage (`$F284`, a cache of 8 columns, checked equal to the
+  ring on 106 columns), keeps awake objects to the wider of the game's window and the wide view
+  (`$E035`), and makes the map's objects ahead awake without `margin_freeze`. Margin 0: the game's
+  state equal to the previous pack's on 8000 frames (only scratch bytes and the stack differ, the
+  NMI landing elsewhere).
