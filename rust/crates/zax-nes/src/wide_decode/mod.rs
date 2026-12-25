@@ -40,6 +40,7 @@ mod megaman6;
 mod metalforce;
 mod metroid;
 mod ng3;
+mod shatterhand;
 mod smb1;
 mod smb2;
 mod smb3;
@@ -346,6 +347,9 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         ng3::SOURCE_CRC | ng3::SOURCE_CRC_JAPAN => Some(&ng3::NinjaGaiden3),
         batman::SOURCE_CRC | batman::SOURCE_CRC_EUROPE => Some(&batman::USA),
         batman::SOURCE_CRC_JAPAN => Some(&batman::JAPAN),
+        shatterhand::SOURCE_CRC => Some(&shatterhand::USA),
+        shatterhand::SOURCE_CRC_EUROPE => Some(&shatterhand::EUROPE),
+        shatterhand::SOURCE_CRC_JAPAN => Some(&shatterhand::JAPAN),
         smb2::SOURCE_CRC | smb2::SOURCE_CRC_REV1 => Some(&smb2::SuperMarioBros2),
         smb3::SOURCE_CRC => Some(&smb3::USA),
         smb3::SOURCE_CRC_JAPAN | smb3::SOURCE_CRC_JAPAN_REV1 => Some(&smb3::JAPAN),
@@ -433,6 +437,9 @@ pub fn for_patch(patch: &str) -> Option<&'static dyn MarginDecoder> {
         crate::builtin_patches::FELIX_USA | crate::builtin_patches::FELIX_EUROPE => {
             Some(&felix::Felix)
         }
+        crate::builtin_patches::SHATTERHAND_USA => Some(&shatterhand::USA),
+        crate::builtin_patches::SHATTERHAND_EUROPE => Some(&shatterhand::EUROPE),
+        crate::builtin_patches::SOLBRAIN_JAPAN => Some(&shatterhand::JAPAN),
         crate::builtin_patches::SMB2_USA | crate::builtin_patches::SMB2_USA_REV1 => {
             Some(&smb2::SuperMarioBros2)
         }
