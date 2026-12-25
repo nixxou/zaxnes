@@ -134,6 +134,10 @@ pub const NG3_USA: &str = "Ninja Gaiden III (USA) widescreen";
 pub const NG3_JAPAN: &str = "Ninja Ryuuken Den III (Japan) widescreen";
 /// Shatterhand (USA): a hack pack (lot WIDE-NEW, `shatterhandwide`).
 pub const SHATTERHAND_USA: &str = "Shatterhand (USA) widescreen";
+/// Shatterhand (Europe), PAL: the USA hack built for its code.
+pub const SHATTERHAND_EUROPE: &str = "Shatterhand (Europe) widescreen";
+/// Tokkyuu Shirei Solbrain (Japan): the USA hack built for its code.
+pub const SOLBRAIN_JAPAN: &str = "Tokkyuu Shirei Solbrain (Japan) widescreen";
 /// Name of the Nova the Squirrel pack (testing aids only, no widescreen yet).
 pub const NOVA_THE_SQUIRREL: &str = "Nova the Squirrel";
 /// Name of the Kirby's Adventure (USA) (Rev 1) pack: the widescreen's "No slowdown" (the margins
@@ -251,7 +255,7 @@ pub const ROCKMAN6_JAPAN: &str = "Rockman 6 (Japan) widescreen";
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 73] = [
+const CATALOGUE: [BuiltinPatch; 75] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -692,6 +696,50 @@ const CATALOGUE: [BuiltinPatch; 73] = [
         zone_data: true,
         // The frame's wait: LDA $0F / CMP #$FF / BEQ (the NMI sets $0F).
         idle_loop: Some((0xFF79, 0xFF7E)),
+    },
+    BuiltinPatch {
+        name: SHATTERHAND_EUROPE,
+        game: "Shatterhand",
+        rom_name: "Shatterhand (Europe)",
+        source_crc: 0x348D_3FF1,
+        // The USA hack built for the European (PAL) code (`shatterhandwide`, -D EUROPE: the
+        // same code and RAM, its places moved, `tools/build.py` PLACES); a PAL pack.
+        bps: &[],
+        pack_file: "shatterhand-europe-widescreen.zxpk",
+        options: SHATTERHAND_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the objects.
+        advanced: true,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The frame's wait: LDA $0F / CMP #$FF / BEQ (the NMI sets $0F).
+        idle_loop: Some((0xFF90, 0xFF95)),
+    },
+    BuiltinPatch {
+        name: SOLBRAIN_JAPAN,
+        game: "Shatterhand",
+        rom_name: "Tokkyuu Shirei Solbrain (Japan)",
+        source_crc: 0xB701_29F4,
+        // The USA hack built for the Japanese code (`shatterhandwide`, -D JAPAN: the same code and
+        // RAM, its places moved, `tools/build.py` PLACES).
+        bps: &[],
+        pack_file: "solbrain-japan-widescreen.zxpk",
+        options: SHATTERHAND_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the objects.
+        advanced: true,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The frame's wait: LDA $0F / CMP #$FF / BEQ (the NMI sets $0F).
+        idle_loop: Some((0xFAC0, 0xFAC5)),
     },
     BuiltinPatch {
         name: SMB3_USA,

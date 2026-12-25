@@ -1,4 +1,6 @@
-//! Shatterhand (USA): the margins of a stage, decoded from its map in PRG-ROM.
+//! Shatterhand (USA), Shatterhand (Europe) and Tokkyuu Shirei Solbrain (Japan): the margins of a
+//! stage, decoded from its map in PRG-ROM (the same map format and RAM in the three builds, their
+//! stage bank table at their own places).
 //!
 //! The game draws its stages (`$ECF4`, `$EE1E`, fixed bank) from the stage's two PRG banks, mapped
 //! at `$8000-$BFFF` (bank `$C4D6 + stage` at `$8000`, the next one at `$A000`; the stage is `$55`).
@@ -24,11 +26,30 @@
 
 use super::{resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
-/// The decoder.
-pub struct Shatterhand;
+/// The decoder of one build: where its fixed bank keeps each stage's first PRG bank.
+pub struct Shatterhand {
+    stage_banks: usize,
+}
 
 /// CRC-32 of the ROM's data, iNES header excluded.
 pub const SOURCE_CRC: u32 = 0xAA20_F73D;
+/// Shatterhand (Europe) (PAL).
+pub const SOURCE_CRC_EUROPE: u32 = 0x348D_3FF1;
+/// Tokkyuu Shirei Solbrain (Japan).
+pub const SOURCE_CRC_JAPAN: u32 = 0xB701_29F4;
+
+/// Shatterhand (USA): the stage bank table at `$C4D6`.
+pub const USA: Shatterhand = Shatterhand {
+    stage_banks: 14 * 0x2000 + 0x04D6,
+};
+/// Shatterhand (Europe): at `$C4D8`.
+pub const EUROPE: Shatterhand = Shatterhand {
+    stage_banks: 14 * 0x2000 + 0x04D8,
+};
+/// Tokkyuu Shirei Solbrain (Japan): at `$C965`.
+pub const JAPAN: Shatterhand = Shatterhand {
+    stage_banks: 14 * 0x2000 + 0x0965,
+};
 
 const STAGE: u16 = 0x0055;
 const CAMERA_X: u16 = 0x0030;
@@ -44,8 +65,6 @@ const SWAPS: u16 = 0x0018;
 const MAP: u16 = 0x001E;
 /// A bit per metatile: set, a metatile with bit 5 of its attribute shows its swap.
 const SWAP_FLAGS: u16 = 0x0540;
-/// The fixed bank's table of each stage's first PRG bank (`$C4D6`, bank 14 at `$C000`).
-const STAGE_BANKS: usize = 14 * 0x2000 + 0x04D6;
 const STAGES: u8 = 20;
 const BANK: usize = 0x2000;
 /// Tile rows of the nametable ring.
@@ -70,12 +89,12 @@ struct Stage<'a> {
 }
 
 impl<'a> Stage<'a> {
-    fn of(memory: &DecoderMemory<'a>) -> Option<Self> {
+    fn of(memory: &DecoderMemory<'a>, stage_banks: usize) -> Option<Self> {
         let stage = memory.ram(STAGE);
         if stage >= STAGES {
             return None;
         }
-        let bank = usize::from(*memory.prg_rom.get(STAGE_BANKS + usize::from(stage))?);
+        let bank = usize::from(*memory.prg_rom.get(stage_banks + usize::from(stage))?);
         let banks = memory.prg_rom.get(bank * BANK..(bank + 2) * BANK)?;
         let pointer = |at: u16| {
             let address = u16::from(memory.ram(at)) | (u16::from(memory.ram(at + 1)) << 8);
@@ -138,7 +157,7 @@ impl MarginDecoder for Shatterhand {
         columns: &mut dyn Iterator<Item = i32>,
         out: &mut Vec<DecodedTile>,
     ) -> bool {
-        let Some(stage) = Stage::of(memory) else {
+        let Some(stage) = Stage::of(memory, self.stage_banks) else {
             return false;
         };
         let Some(placement) = place(memory, row) else {
