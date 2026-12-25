@@ -33,3 +33,23 @@ Branch `feat/wn-batman` (worktree `C:/zaxbuild/wt-wn-batman`, from dev); pack so
 - [x] Parity with the margins off (margin 0, options 61 and 60): CPU RAM equal to the plain
       game's on 2000 frames of play but for the sprite builder's scratch bytes ($02, $05, $08,
       $26: its column loop goes on past the right edge).
+- [x] Level select aid (bit 4): Start in the pause (Select) ends it with `$CF` = `$40`, the main
+      loop's end then loads the next area (probe: areas 0 -> 2 -> 4).
+- [x] Smooth scrolling (bit 3, component, `$DD86`): the camera reported equals the scroll the PPU
+      draws on 399 of 400 frames of stage 1 (the first, before any report).
+- [x] The sprite builder's end without margins exactly the game's: the game reads its scratch
+      `$02` later (bank 7 `$998E`, the weapons' flags `$04F1-$04F3`), which the first version's
+      longer column loop changed. Parity at margin 0 (options 60): CPU RAM equal to the plain
+      game's for 1923 frames of play, then the timing of a frame near its limit differs (the
+      hooks' cycles), as with every pack.
+- [x] 5. Other builds (Hackset, `[!]`/`[!!]` first): Europe (`D0F70E36`, PAL: the USA's code at
+      the same places but bank 15 and a few tables) gets its own pack
+      `batman-europe-widescreen.zxpk` (region PAL); its dumps with an NTSC header take the USA
+      pack by signatures. Batman (Japan) (`4D7859A9`, Sunsoft FME-7, mapper 69): the same code but
+      its main loop 4 bytes later and the area flags at `$E0F3`: pack
+      `batman-japan-widescreen.zxpk` (`-D JAPAN`) and the decoder's JAPAN variant. Translations
+      (French, German, Chinese tested) take the USA pack by signatures. Beta 2 (`CB8F9AB7`): its
+      main loop moved, the widescreen group refused, the margins' background only. Beta 1
+      (`816AD178`): another build entirely, nothing. Checked by `probe_variants` (boot, stage 1,
+      a walk right at margin 128): every pack applied draws the margins (14378 pixels) and up to
+      18 sprites in them.

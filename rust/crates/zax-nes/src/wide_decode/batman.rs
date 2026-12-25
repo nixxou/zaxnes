@@ -1,4 +1,4 @@
-//! Batman - The Video Game (USA): the margins of a stage, decoded from its map in PRG-ROM.
+//! Batman - The Video Game (USA), and (Europe): the margins of a stage, decoded from its map in PRG-ROM.
 //!
 //! The game draws its stages through bank 4 (`$8009`, a column of 30 tiles; `$8533`, the
 //! attributes), from the data its fixed bank's tables give for the stage `$E8` (an even index):
@@ -19,7 +19,8 @@
 //! The area played is the run of screens of the camera's map row the game scrolls through: the
 //! scroll flags of each screen (`$C02A/$C02B[$E8]`, laid out as the map; bit 1, no scroll left of
 //! that screen, bit 0, none right of it) stop it, as the game's scroll stops (bank 4 `$8BE0`).
-//! The areas with a boss (`$E103[$88 / 2]` bit 7) keep their camera's screen.
+//! The areas with a boss (`$E103[$88 / 2]` bit 7; Batman (Japan), the same code on Sunsoft's
+//! FME-7: `$E0F3`) keep their camera's screen.
 //!
 //! A row whose centre shows the map (see [`MATCHING`]) is decoded; a margin column the nametables
 //! still hold for that place is taken from them. Past the area's sides the margins show the
@@ -28,11 +29,24 @@
 
 use super::{resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
-/// The decoder.
-pub struct Batman;
+/// The decoder, by build: where its fixed bank keeps the areas' flags.
+pub struct Batman {
+    area_flags: u16,
+}
+
+/// The decoder of the USA and European builds.
+pub const USA: Batman = Batman { area_flags: 0xE103 };
+/// The decoder of Batman (Japan) (Sunsoft FME-7): the same stage tables and RAM, its main loop's
+/// area flags 16 bytes earlier.
+pub const JAPAN: Batman = Batman { area_flags: 0xE0F3 };
 
 /// CRC-32 of the ROM's data, iNES header excluded.
 pub const SOURCE_CRC: u32 = 0x13C6_617E;
+/// The same of Batman - The Video Game (Europe): the USA's stage tables and RAM (the two builds
+/// differ in bank 15 and a few tables of banks 3, 12 and 13, none of them the decoder's).
+pub const SOURCE_CRC_EUROPE: u32 = 0xD0F7_0E36;
+/// The same of Batman (Japan).
+pub const SOURCE_CRC_JAPAN: u32 = 0x4D78_59A9;
 
 const STAGE: u16 = 0x00E8;
 const MAP_LOW: u16 = 0x00B0;
@@ -47,8 +61,6 @@ const CAMERA_Y: u16 = 0x00D9;
 const MODE: u16 = 0x003D;
 /// The area played, an even index (`$E8` = `$DF1C[$88 / 2]`).
 const AREA: u16 = 0x0088;
-/// The fixed bank's flags by area (`$88 / 2`): bit 7, no enemy list (a boss's area).
-const AREA_FLAGS: u16 = 0xE103;
 /// Areas the table holds.
 const AREAS: u8 = 18;
 
@@ -90,7 +102,9 @@ struct Stage<'a> {
 }
 
 impl<'a> Stage<'a> {
-    fn of(memory: &DecoderMemory<'a>) -> Option<Self> {
+    /// `area_flags`: the fixed bank's flags by area (`$88 / 2`): bit 7, no enemy list (a boss's
+    /// area).
+    fn of(memory: &DecoderMemory<'a>, area_flags: u16) -> Option<Self> {
         if memory.ram(MODE) != 0 {
             return None;
         }
@@ -119,7 +133,7 @@ impl<'a> Stage<'a> {
             boss: {
                 let area = memory.ram(AREA) >> 1;
                 area >= AREAS
-                    || rom.get(FIXED + usize::from(AREA_FLAGS - 0xC000) + usize::from(area))? & 0x80
+                    || rom.get(FIXED + usize::from(area_flags.checked_sub(0xC000)?) + usize::from(area))? & 0x80
                         != 0
             },
         })
@@ -209,7 +223,7 @@ impl MarginDecoder for Batman {
         if nametable_row >= ROWS {
             return false;
         }
-        let Some(stage) = Stage::of(memory) else {
+        let Some(stage) = Stage::of(memory, self.area_flags) else {
             return false;
         };
         let camera_x = (i32::from(memory.ram(CAMERA_X_SCREEN)) << 8) | i32::from(memory.ram(CAMERA_X));

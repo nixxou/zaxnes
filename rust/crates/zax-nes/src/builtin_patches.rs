@@ -16,7 +16,7 @@
 //! | Mega Man 2 (Europe), Rockman 2 (Japan) | the same | the USA hack's pack built from the European ROM (PAL) and for the Japanese code (`mm2wide`, `tools/build.py --pack`), in the execution zone |
 //! | Super Mario Bros. (World), and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in three groups (the sprites, the enemies in the margins, the level select), the ROM keeping its size; the European one PAL with an NTSC twin; "Invincible" a component of its own, with or without the advanced mode (`smb1wide`, `tools/build.py --pack`) |
 //! | Ninja Gaiden III - The Ancient Ship of Doom (USA), and Ninja Ryuuken Den III (Japan) | widescreen objects, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the objects in the margins; the enemy list's, with the second list's objects shown before they are made), the ROM keeping its size (`ng3wide`, `tools/build.py --pack`) |
-//! | Batman - The Video Game (USA) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; "Invincible" and the smooth scrolling components of their own (`batmanwide`, `tools/build.py --pack`) |
+//! | Batman - The Video Game (USA), (Europe), and Batman (Japan) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; the European one the same for PAL, the Japanese one (Sunsoft FME-7) built for its main loop; the aids (invincible, level select, smooth scrolling) components of their own (`batmanwide`, `tools/build.py --pack`) |
 //! | Super Mario Bros. 3 (USA) (Rev 1), (Japan), its Rev 1, and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in three groups (the objects' sprites, the enemies in the margins, Mario in the margins), the ROM keeping its size; a pack per build whose code moved, the European one PAL with an NTSC twin; the level select and "Invincible" components of their own, without code (`smb3wide`, `tools/build.py --pack`) |
 //! | Castlevania (USA), and its Rev 1 | widescreen objects and enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the extension's execution zone at `$2000` (`boot_zone`), the hooks checked and applied by the core, the ROM keeping its size; "Invincible" a component of its own, with or without the advanced mode; one source for both builds (`cvwide`, `tools/build.py --pack`) |
 //! | Castlevania (Europe) | the same, PAL | the USA hack's pack built for the European code (`cvwide`, `tools/build.py --pack`), in the execution zone |
@@ -135,6 +135,10 @@ pub const NG3_USA: &str = "Ninja Gaiden III (USA) widescreen";
 pub const NG3_JAPAN: &str = "Ninja Ryuuken Den III (Japan) widescreen";
 /// Name of the Batman - The Video Game (USA) widescreen patch (advanced mode).
 pub const BATMAN_USA: &str = "Batman - The Video Game (USA) widescreen";
+/// Name of the Batman - The Video Game (Europe) widescreen patch (advanced mode).
+pub const BATMAN_EUROPE: &str = "Batman - The Video Game (Europe) widescreen";
+/// Name of the Batman (Japan) widescreen patch (advanced mode).
+pub const BATMAN_JAPAN: &str = "Batman (Japan) widescreen";
 /// Name of the Nova the Squirrel pack (testing aids only, no widescreen yet).
 pub const NOVA_THE_SQUIRREL: &str = "Nova the Squirrel";
 /// Name of the Kirby's Adventure (USA) (Rev 1) pack: the widescreen's "No slowdown" (the margins
@@ -252,7 +256,7 @@ pub const ROCKMAN6_JAPAN: &str = "Rockman 6 (Japan) widescreen";
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 73] = [
+const CATALOGUE: [BuiltinPatch; 75] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -692,6 +696,52 @@ const CATALOGUE: [BuiltinPatch; 73] = [
         // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop's wait for the NMI ($C47C): LDA $F0 / BMI (the NMI clears bit 7).
+        idle_loop: Some((0xC482, 0xC485)),
+    },
+    BuiltinPatch {
+        name: BATMAN_EUROPE,
+        game: "Batman",
+        rom_name: "Batman - The Video Game (Europe)",
+        source_crc: 0xD0F7_0E36,
+        // The USA hack built from the European ROM, PAL: the same code at the same places (the
+        // two differ in bank 15, the NMI and the sound, and a few tables). A European dump whose
+        // header says NTSC takes the USA pack by its signatures (`batmanwide`, `tools/build.py
+        // --pack`).
+        bps: &[],
+        pack_file: "batman-europe-widescreen.zxpk",
+        options: BATMAN_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the objects.
+        advanced: true,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop's wait for the NMI ($C47C), as the USA build's.
+        idle_loop: Some((0xC482, 0xC485)),
+    },
+    BuiltinPatch {
+        name: BATMAN_JAPAN,
+        game: "Batman",
+        rom_name: "Batman (Japan)",
+        source_crc: 0x4D78_59A9,
+        // The USA hack built for the Japanese code (`batmanwide`, -D JAPAN): Sunsoft's FME-7
+        // (mapper 69), the same code and RAM but for the main loop, 4 bytes later.
+        bps: &[],
+        pack_file: "batman-japan-widescreen.zxpk",
+        options: BATMAN_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the objects.
+        advanced: true,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop's wait for the NMI ($C47C), as the USA build's.
         idle_loop: Some((0xC482, 0xC485)),
     },
     BuiltinPatch {
