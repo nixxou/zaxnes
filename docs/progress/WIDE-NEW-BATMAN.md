@@ -53,3 +53,11 @@ Branch `feat/wn-batman` (worktree `C:/zaxbuild/wt-wn-batman`, from dev); pack so
       (`816AD178`): another build entirely, nothing. Checked by `probe_variants` (boot, stage 1,
       a walk right at margin 128): every pack applied draws the margins (14378 pixels) and up to
       18 sprites in them.
+- [x] 4. Catalogue entries (USA, Europe PAL, Japan), packs in `zaxnes_zxpksources/packs/`
+      (`batman-usa-widescreen.zxpk` CRC `1AE13E37`, `batman-europe-widescreen.zxpk` `10F9A4FB`,
+      `batman-japan-widescreen.zxpk` `B24DEA16`) copied to `patches/`; hack doc from
+      `batmanwide/tools/doc_body.md` (`tools/make_doc.py`) copied to `rust/docs/hacks/batman/`;
+      a row in WIDESCREEN-EXTENSION.md's decoder table.
+
+Open: the owner's run in the app; vertical margins (the enemy list's window down is the game's);
+the Batarang's and the enemies' own 8-bit distances; `margin_edge_spawns` not found to apply.

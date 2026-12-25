@@ -133,7 +133,9 @@ impl<'a> Stage<'a> {
             boss: {
                 let area = memory.ram(AREA) >> 1;
                 area >= AREAS
-                    || rom.get(FIXED + usize::from(area_flags.checked_sub(0xC000)?) + usize::from(area))? & 0x80
+                    || rom.get(
+                        FIXED + usize::from(area_flags.checked_sub(0xC000)?) + usize::from(area),
+                    )? & 0x80
                         != 0
             },
         })
@@ -184,7 +186,8 @@ impl<'a> Stage<'a> {
         }
         let offset = |value: i32| u16::try_from(value).ok();
         let screen = self.read(
-            self.map.wrapping_add(offset(screen_y * SCREENS_ACROSS + screen_x)?),
+            self.map
+                .wrapping_add(offset(screen_y * SCREENS_ACROSS + screen_x)?),
             self.stage_bank,
         )?;
         let screen = u16::from(screen);
@@ -226,8 +229,10 @@ impl MarginDecoder for Batman {
         let Some(stage) = Stage::of(memory, self.area_flags) else {
             return false;
         };
-        let camera_x = (i32::from(memory.ram(CAMERA_X_SCREEN)) << 8) | i32::from(memory.ram(CAMERA_X));
-        let camera_y = i32::from(memory.ram(CAMERA_Y_SCREEN)) * 240 + i32::from(memory.ram(CAMERA_Y));
+        let camera_x =
+            (i32::from(memory.ram(CAMERA_X_SCREEN)) << 8) | i32::from(memory.ram(CAMERA_X));
+        let camera_y =
+            i32::from(memory.ram(CAMERA_Y_SCREEN)) * 240 + i32::from(memory.ram(CAMERA_Y));
         let first = resolve_ring(row.ring_x(), 512, camera_x) >> 3;
         // The world row the nametable row stands for: the one within the screen the camera
         // shows (the playfield's 240 lines are the nametable's 30 rows, wrapped).
@@ -240,7 +245,9 @@ impl MarginDecoder for Batman {
             .filter(|&column| {
                 stage
                     .tile_at(first + column, world_row)
-                    .is_some_and(|(tile, _)| (memory.nametable)(nametable_address(*row, column)) == tile)
+                    .is_some_and(|(tile, _)| {
+                        (memory.nametable)(nametable_address(*row, column)) == tile
+                    })
             })
             .count();
         if matching < MATCHING {
@@ -373,9 +380,16 @@ mod tests {
         assert_eq!(stage.tile_at(-1, 37), None, "left of the map");
         assert_eq!(stage.tile_at(8 * 32, 37), None, "right of the map");
         assert_eq!(stage.extent(2, 1), (1, 3));
-        assert_eq!(stage.extent(0, 1), (0, 0), "screen 0 stops left of itself, and right");
+        assert_eq!(
+            stage.extent(0, 1),
+            (0, 0),
+            "screen 0 stops left of itself, and right"
+        );
         assert_eq!(stage.extent(5, 1), (4, 7));
-        let stage = Stage { boss: true, ..stage };
+        let stage = Stage {
+            boss: true,
+            ..stage
+        };
         assert_eq!(stage.extent(2, 1), (2, 2), "a boss's area: its screen");
     }
 }
