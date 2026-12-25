@@ -18,9 +18,11 @@
 //! The camera is `$FD:$FC` across (screen column and pixel) and `$FB:$FA` down (screen row and
 //! line, 0-239); the PPU's plane is two nametables side by side, the vertical scroll the line
 //! itself. A margin shows the cells the camera's own row of cells joins across (flags), so the
-//! screen of another passage, which the camera never shows from there, stays empty.
+//! screen of another passage, which the camera never shows from there, stays empty. A margin's
+//! column the nametables still hold for that very place (the ring of two screens) shows what the
+//! game drew there, a crate taken away included.
 
-use super::megaman::nametable_address;
+use super::megaman::{column_is_current, nametable_address, nametable_tile};
 use super::{resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
 /// The decoder.
@@ -28,6 +30,12 @@ pub struct ChipNDale;
 
 /// CRC-32 of the ROM's data, iNES header excluded.
 pub const SOURCE_CRC: u32 = 0x8BF2_9CB6;
+/// CRC-32 of Chip 'n Dale Rescue Rangers (Europe)'s data: the same code and map format.
+pub const SOURCE_CRC_EUROPE: u32 = 0x84F7_FC31;
+/// CRC-32 of Chip to Dale no Daisakusen (Japan)'s data: the same code and map format.
+pub const SOURCE_CRC_JAPAN: u32 = 0xD923_EB5B;
+/// CRC-32 of the Disney Afternoon Collection's ROM (World): the USA's, 31 bytes apart.
+pub const SOURCE_CRC_WORLD: u32 = 0x9E8A_45B7;
 
 const ZONE: u16 = 0x0031;
 const GRID: u16 = 0x0032;
@@ -204,12 +212,29 @@ impl MarginDecoder for ChipNDale {
         let grid_row = tile_row.div_euclid(30);
         let first = zone.camera_x >> 8;
         let last = (zone.camera_x + 255) >> 8;
+        // The world tile row each of the nametables' 30 rows shows on the camera's screen.
+        let top = zone.camera_y - (zone.camera_y % 240);
+        let line = zone.camera_y % 240;
+        let nametable_row = |tile_row: i32| {
+            let y = tile_row * 8;
+            (top + y + if y + 7 < line { 240 } else { 0 }) >> 3
+        };
+        let layout_at = |world: i32, tile_row: i32| zone.tile_at(world, nametable_row(tile_row));
         for column in columns {
             let world = first_column + column;
             if !zone.shown(world >> 5, grid_row, first, last) {
                 continue;
             }
-            if let Some((tile, palette)) = zone.tile_at(world, tile_row) {
+            // A column the nametables hold for this very place shows what the game drew there
+            // (a crate taken away, a block broken); its colours are the map's.
+            let layout = zone.tile_at(world, tile_row);
+            let decoded = if column_is_current(memory, *row, column, world, &layout_at) {
+                let (tile, palette) = nametable_tile(memory, *row, column);
+                Some((tile, layout.map_or(palette, |(_, palette)| palette)))
+            } else {
+                layout
+            };
+            if let Some((tile, palette)) = decoded {
                 out.push(DecodedTile {
                     column,
                     tile,

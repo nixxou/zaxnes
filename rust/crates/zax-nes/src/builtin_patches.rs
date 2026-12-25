@@ -30,7 +30,7 @@
 //! | Mega Man 5 (USA), and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; Rockman 5 (Japan) by its signatures, the European build's own pack, PAL; "Invincible" a component of its own, with or without the advanced mode (`mm5wide`, `tools/build.py --pack`) |
 //! | Mega Man 6 (USA), and Rockman 6 (Japan) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; the Japanese build's own pack; "Invincible" a component of its own, with or without the advanced mode (`mm6wide`, `tools/build.py --pack`) |
 //! | Mega Man 3 (USA), Rockman 3 (Japan), (Europe) and its Rev 1 | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; a pack per build, the European ones PAL with NTSC twins; "Invincible" a component of its own, with or without the advanced mode (`mm3wide`, `tools/build.py --pack`) |
-//! | Chip 'n Dale Rescue Rangers (USA) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; "Invincible" and "Smooth scrolling" components of their own, with or without the advanced mode (`chipndalewide`, `tools/build.py --pack`) |
+//! | Chip 'n Dale Rescue Rangers (USA), and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; "Invincible" and "Smooth scrolling" components of their own, with or without the advanced mode; Chip to Dale no Daisakusen (Japan) and the Disney Afternoon Collection's ROM by its signatures, the European build's own pack, PAL (`chipndalewide`, `tools/build.py --pack`) |
 //! | Mega Man (USA), and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; Rockman (Japan) and the conversions by its signatures; the European build's pack, PAL, and the same as NTSC; "Invincible" a component of its own, with or without the advanced mode (`mm1wide`, `tools/build.py --pack`) |
 //! | Faxanadu (USA), (Europe) and (Japan) | testing aids only (the margin decoder alone widens the game) | a hack pack (`crate::hack_pack`) of three components: "Invincible" (the routine taking the HP returns at once), the level select (a new game starts at the temple the buttons held at START pick, with a rank and an outfit made for that town) and "Infinite money" (the shops always find gold enough, the purse full); (USA) two more, "Smooth scrolling" (the camera reported at the frame's wait) and "No slowdown" (255 lines of overclock); their code in the zone fantôme, the ROM keeping its size; (USA) Rev 1 and the translations by the (USA) pack's signatures, the European and Japanese builds' own packs, the European one PAL with an NTSC twin (`faxanaduwide`, `tools/build_pack.py`) |
 //! | JRA-PAT (Japan) | English translation (Famicom Network System) | a hack pack (`crate::hack_pack`) of one component, "English translation" (on by default): the PRG-ROM bytes the translation changes, checked and applied by the core, taken off when the option is off; no code; the cartridge packaged with the kanji ROM by its signatures (`jrapaten`, `tools/build.py --pack`) |
@@ -217,6 +217,8 @@ pub const METROID_USA: &str = "Metroid (USA) widescreen";
 pub const METROID_EUROPE: &str = "Metroid (Europe) widescreen";
 /// Name of the Chip 'n Dale Rescue Rangers (USA) widescreen patch (advanced mode).
 pub const CHIPNDALE_USA: &str = "Chip 'n Dale Rescue Rangers (USA) widescreen";
+/// Name of the Chip 'n Dale Rescue Rangers (Europe) widescreen patch (advanced mode).
+pub const CHIPNDALE_EUROPE: &str = "Chip 'n Dale Rescue Rangers (Europe) widescreen";
 /// Name of the Mega Man (USA) widescreen patch (advanced mode).
 pub const MEGAMAN1_USA: &str = "Mega Man (USA) widescreen";
 /// Name of the Mega Man (Europe) widescreen patch (advanced mode).
@@ -252,7 +254,7 @@ pub const ROCKMAN6_JAPAN: &str = "Rockman 6 (Japan) widescreen";
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 73] = [
+const CATALOGUE: [BuiltinPatch; 74] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -1349,9 +1351,32 @@ const CATALOGUE: [BuiltinPatch; 73] = [
         // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
         // and applied by the core in two groups (the sprites, the enemies in the margins);
         // "Invincible" and "Smooth scrolling" components of their own (`chipndalewide`,
-        // `tools/build.py --pack`).
+        // `tools/build.py --pack`). Chip to Dale no Daisakusen (Japan) and the Disney Afternoon
+        // Collection's ROM (World), the same code, take it by its signatures.
         bps: &[],
         pack_file: "chipndale-usa-widescreen.zxpk",
+        options: CHIPNDALE_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the enemies.
+        advanced: true,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The task scheduler's idle pass: no task ready, JMP back to its start.
+        idle_loop: Some((0xFEA3, 0xFEA5)),
+    },
+    BuiltinPatch {
+        name: CHIPNDALE_EUROPE,
+        game: "Chip 'n Dale Rescue Rangers",
+        rom_name: "Chip 'n Dale Rescue Rangers (Europe)",
+        source_crc: 0x84F7_FC31,
+        // The USA hack built for the European ROM, PAL: the same code at the same places (its
+        // banks differ in data only; `chipndalewide`, `tools/build.py --pack`).
+        bps: &[],
+        pack_file: "chipndale-europe-widescreen.zxpk",
         options: CHIPNDALE_OPTIONS,
         after_other_way_state: None,
         // The margin decoder alone widens the game; the patch adds the enemies.

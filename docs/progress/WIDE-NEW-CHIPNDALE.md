@@ -35,3 +35,32 @@ Rangers (USA), data CRC `8BF29CB6` (MMC1, 128 KiB PRG, 128 KiB CHR); the other b
       shown and removed within the margins, list spawns at the wide edges, asleep enemies, the
       terrain past the screen from the map, crates thrown into the margins, a flyer's edge
       re-entry, smooth scrolling and invincibility components.
+- [x] Margins' columns the nametables still hold for that place come from them (a crate taken
+      away does not come back in the left margin), `megaman::column_is_current` shared.
+- [x] A crate thrown at an asleep enemy wakes it (`$F977` from `wide_awake`), its routine takes
+      the hit.
+- [x] Options (common keys, bits and defaults): 1 `invincible` (off), 2 `no_slowdown` (on), 3
+      `smooth_scroll` (off, component), 4 `margin_enemies`, 5 `margin_freeze`, 6
+      `margin_freeze_tint`, 7 `chip_attacks_4_3`, 8 `margin_edge_spawns` (all on).
+- [x] Hack doc `rust/docs/hacks/chipndale/WIDESCREEN-HACK.md` (from `tools/doc_body.md`,
+      `tools/make_doc.py`).
+
+## Checks (probes `chipndalewide/probes/zz_cnd_probe.rs`, headless)
+
+- Zones 0-10 loaded (zone forced through a death, `$37`): every right margin decoded from the map.
+- Zone A: the robot dog made asleep at x 328 (camera 0), awake at once without `margin_freeze`,
+  landing at screen x 281 on the map's ground (y `$B0`, the screen's).
+- A crate thrown at a dog held at x 299: knocked out at crate x 272 with `chip_attacks_4_3` off,
+  no hit with it on.
+- `margin_enemies` off: no sprite off the original screen; `invincible`: no hurt state in the same
+  run that gets 21 frames of it without.
+- `smooth_scroll`: the report is the next picture's camera, walking in steady 1.797 px steps.
+- RAM parity at margin 0 against the plain game: not reached frame for frame (the hooks' cycles,
+  about 1900 a frame in the sprites' clear, shift the task scheduler's frames in the long loops
+  of a zone's start, and the inputs then fall elsewhere); the code paths are the game's with M 0.
+
+## Open
+
+- Vertical scrolling not played through (the probes could not drive the camera up a shaft).
+- The second sprite page is not used: past 64 sprites the game's own flicker.
+- Bosses' own sprite routines not widened.
