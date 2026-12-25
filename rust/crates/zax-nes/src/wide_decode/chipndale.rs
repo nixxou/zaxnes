@@ -1,0 +1,292 @@
+//! Chip 'n Dale Rescue Rangers (USA): the margins of a zone, decoded from its map in PRG-ROM.
+//!
+//! A zone is a grid of screens of 256 x 240 pixels, `W` screens wide (`$2E`), as the game's own
+//! column and row drawers (`$DBEC`, `$DD53`, fixed bank) read it:
+//!
+//! * the grid's bytes start at the pointer `$32` (the fixed bank): screen `S` of cell
+//!   `row * W + column`, 0 for none; the pointer `$34` gives each cell's flags, bit 6 "the camera
+//!   may scroll right into this cell", bit 5 "it may scroll left out of it" (bit 7 is the vertical
+//!   join);
+//! * screen `S` is laid out as 64 bytes at `$8000 + 64 (S - 1)` of PRG bank 0 (bank 1 when the
+//!   zone's tile bank `$36` is 6 or more): 8 rows of 8 blocks of 32 x 32 pixels, row first (the
+//!   eighth row only half shown);
+//! * block `b` is four metatiles of 16 x 16 pixels at `$B6E0 + 4 b` of bank `$36` (top left, top
+//!   right, bottom left, bottom right); metatile `m` is CHR tiles `$BAE0 + m` (top left), `$BBE0
+//!   + m` (top right), `$BCE0 + m` (bottom left), `$BDE0 + m` (bottom right), its sub-palette the
+//!   low two bits of `$BEE0 + m`.
+//!
+//! The camera is `$FD:$FC` across (screen column and pixel) and `$FB:$FA` down (screen row and
+//! line, 0-239); the PPU's plane is two nametables side by side, the vertical scroll the line
+//! itself. A margin shows the cells the camera's own row of cells joins across (flags), so the
+//! screen of another passage, which the camera never shows from there, stays empty. A margin's
+//! column the nametables still hold for that very place (the ring of two screens) shows what the
+//! game drew there, a crate taken away included.
+
+use super::megaman::{column_is_current, nametable_address, nametable_tile};
+use super::{resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
+
+/// The decoder.
+pub struct ChipNDale;
+
+/// CRC-32 of the ROM's data, iNES header excluded.
+pub const SOURCE_CRC: u32 = 0x8BF2_9CB6;
+/// CRC-32 of Chip 'n Dale Rescue Rangers (Europe)'s data: the same code and map format.
+pub const SOURCE_CRC_EUROPE: u32 = 0x84F7_FC31;
+/// CRC-32 of Chip to Dale no Daisakusen (Japan)'s data: the same code and map format.
+pub const SOURCE_CRC_JAPAN: u32 = 0xD923_EB5B;
+/// CRC-32 of the Disney Afternoon Collection's ROM (World): the USA's, 31 bytes apart.
+pub const SOURCE_CRC_WORLD: u32 = 0x9E8A_45B7;
+
+const ZONE: u16 = 0x0031;
+const GRID: u16 = 0x0032;
+const FLAGS: u16 = 0x0034;
+const TILE_BANK: u16 = 0x0036;
+const WIDTH: u16 = 0x002E;
+const CAMERA_X: u16 = 0x00FC;
+const CAMERA_SCREEN_X: u16 = 0x00FD;
+const CAMERA_Y: u16 = 0x00FA;
+const CAMERA_SCREEN_Y: u16 = 0x00FB;
+
+const BANK_SIZE: usize = 0x4000;
+const FIXED_BANK: usize = 7;
+const BLOCKS: usize = 0x36E0;
+const TILES: [usize; 4] = [0x3AE0, 0x3BE0, 0x3CE0, 0x3DE0];
+const PALETTES: usize = 0x3EE0;
+/// The zones' maps (`$E287` and up hold 15 entries; the last ones are the ending's).
+const ZONES: u8 = 15;
+
+/// Screen columns whose tiles are checked against the nametables.
+const CHECKED: [i32; 4] = [3, 11, 19, 27];
+
+/// What the decoder reads of a frame: the zone's map and camera.
+struct Zone<'a> {
+    rom: &'a [u8],
+    grid: usize,
+    flags: usize,
+    width: i32,
+    layouts: &'a [u8],
+    tiles: &'a [u8],
+    camera_x: i32,
+    camera_y: i32,
+}
+
+impl<'a> Zone<'a> {
+    fn read(memory: &DecoderMemory<'a>) -> Option<Self> {
+        if memory.ram(ZONE) >= ZONES {
+            return None;
+        }
+        let pointer = |at: u16| u16::from(memory.ram(at)) | (u16::from(memory.ram(at + 1)) << 8);
+        let fixed = |address: u16| -> Option<usize> {
+            let offset = usize::from(address.checked_sub(0xC000)?);
+            Some((FIXED_BANK * BANK_SIZE) + offset)
+        };
+        let rom = memory.prg_rom;
+        let grid = fixed(pointer(GRID))?;
+        let flags = fixed(pointer(FLAGS))?;
+        let bank = usize::from(memory.ram(TILE_BANK));
+        let layout_bank = usize::from(bank >= 6);
+        let layouts = rom.get(layout_bank * BANK_SIZE..(layout_bank + 1) * BANK_SIZE)?;
+        let tiles = rom.get(bank * BANK_SIZE..(bank + 1) * BANK_SIZE)?;
+        let width = i32::from(memory.ram(WIDTH));
+        if width == 0 {
+            return None;
+        }
+        let camera_x =
+            (i32::from(memory.ram(CAMERA_SCREEN_X)) << 8) | i32::from(memory.ram(CAMERA_X));
+        let camera_y =
+            (i32::from(memory.ram(CAMERA_SCREEN_Y)) * 240) + i32::from(memory.ram(CAMERA_Y));
+        Some(Self {
+            rom,
+            grid,
+            flags,
+            width,
+            layouts,
+            tiles,
+            camera_x,
+            camera_y,
+        })
+    }
+
+    /// The cell at grid column `column`, grid row `row`, if on the map.
+    fn cell(&self, column: i32, row: i32) -> Option<usize> {
+        if column < 0 || column >= self.width || row < 0 {
+            return None;
+        }
+        usize::try_from((row * self.width) + column).ok()
+    }
+
+    fn screen(&self, cell: usize) -> u8 {
+        self.rom.get(self.grid + cell).copied().unwrap_or(0)
+    }
+
+    fn flags(&self, cell: usize) -> u8 {
+        self.rom.get(self.flags + cell).copied().unwrap_or(0)
+    }
+
+    /// Whether the cells of columns `column` and `column + 1` of grid row `row` are one passage
+    /// (the camera may scroll between them).
+    fn joined(&self, column: i32, row: i32) -> bool {
+        match (self.cell(column, row), self.cell(column + 1, row)) {
+            (Some(left), Some(right)) => {
+                self.screen(left) != 0 && self.screen(right) != 0 && self.flags(right) & 0x60 != 0
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether grid column `column` of grid row `row` belongs to the passage the camera shows on
+    /// that row (screen columns `first..=last` of the camera).
+    fn shown(&self, column: i32, row: i32, first: i32, last: i32) -> bool {
+        if (first..=last).contains(&column) {
+            return true;
+        }
+        if column < first {
+            (column..first).all(|c| self.joined(c, row))
+        } else {
+            (last..column).all(|c| self.joined(c, row))
+        }
+    }
+
+    /// CHR tile and sub-palette at world tile column `column`, world tile row `tile_row` (30 to a
+    /// screen row), `None` off the map.
+    fn tile_at(&self, column: i32, tile_row: i32) -> Option<(u8, u8)> {
+        if column < 0 || tile_row < 0 {
+            return None;
+        }
+        let cell = self.cell(column >> 5, tile_row / 30)?;
+        let screen = usize::from(self.screen(cell));
+        if screen == 0 {
+            return None;
+        }
+        let x = column & 31;
+        let y = tile_row % 30;
+        let layout = 64 * (screen - 1);
+        #[allow(clippy::cast_sign_loss)] // 0..8 each.
+        let block_at = layout + (((y >> 2) * 8) + (x >> 2)) as usize;
+        let block = usize::from(*self.layouts.get(block_at)?);
+        #[allow(clippy::cast_sign_loss)] // One bit each.
+        let quarter = (((y >> 1) & 1) * 2 + ((x >> 1) & 1)) as usize;
+        let metatile = usize::from(*self.tiles.get(BLOCKS + (4 * block) + quarter)?);
+        #[allow(clippy::cast_sign_loss)] // One bit each.
+        let corner = ((y & 1) * 2 + (x & 1)) as usize;
+        let tile = *self.tiles.get(TILES[corner] + metatile)?;
+        let palette = *self.tiles.get(PALETTES + metatile)? & 3;
+        Some((tile, palette))
+    }
+}
+
+impl MarginDecoder for ChipNDale {
+    fn decode_row(
+        &self,
+        memory: &DecoderMemory<'_>,
+        row: &BackgroundRow,
+        columns: &mut dyn Iterator<Item = i32>,
+        out: &mut Vec<DecodedTile>,
+    ) -> bool {
+        let coarse_y = i32::from(row.coarse_y());
+        if coarse_y >= 30 {
+            return false;
+        }
+        let Some(zone) = Zone::read(memory) else {
+            return false;
+        };
+        // The row's place: across, the instance of its pixel on the plane of two nametables
+        // nearest the camera; down, its tile row among the 30 of a screen row nearest the
+        // camera's line plus the row's.
+        let left = resolve_ring(row.ring_x(), 512, zone.camera_x);
+        let first_column = left >> 3;
+        let estimate = zone.camera_y + row.line - 4;
+        let world_y = resolve_ring(coarse_y * 8, 240, estimate);
+        let tile_row = world_y.div_euclid(8);
+        let matching = CHECKED
+            .iter()
+            .filter(|&&column| {
+                zone.tile_at(first_column + column, tile_row).is_some_and(|(tile, _)| {
+                    (memory.nametable)(nametable_address(*row, column)) == tile
+                })
+            })
+            .count();
+        if matching + 1 < CHECKED.len() {
+            return false;
+        }
+        let grid_row = tile_row.div_euclid(30);
+        let first = zone.camera_x >> 8;
+        let last = (zone.camera_x + 255) >> 8;
+        // The world tile row each of the nametables' 30 rows shows on the camera's screen.
+        let top = zone.camera_y - (zone.camera_y % 240);
+        let line = zone.camera_y % 240;
+        let nametable_row = |tile_row: i32| {
+            let y = tile_row * 8;
+            (top + y + if y + 7 < line { 240 } else { 0 }) >> 3
+        };
+        let layout_at = |world: i32, tile_row: i32| zone.tile_at(world, nametable_row(tile_row));
+        for column in columns {
+            let world = first_column + column;
+            if !zone.shown(world >> 5, grid_row, first, last) {
+                continue;
+            }
+            // A column the nametables hold for this very place shows what the game drew there
+            // (a crate taken away, a block broken); its colours are the map's.
+            let layout = zone.tile_at(world, tile_row);
+            let decoded = if column_is_current(memory, *row, column, world, &layout_at) {
+                let (tile, palette) = nametable_tile(memory, *row, column);
+                Some((tile, layout.map_or(palette, |(_, palette)| palette)))
+            } else {
+                layout
+            };
+            if let Some((tile, palette)) = decoded {
+                out.push(DecodedTile {
+                    column,
+                    tile,
+                    palette,
+                });
+            }
+        }
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn zone<'a>(rom: &'a [u8], layouts: &'a [u8], tiles: &'a [u8]) -> Zone<'a> {
+        Zone {
+            rom,
+            grid: 0,
+            flags: 16,
+            width: 3,
+            layouts,
+            tiles,
+            camera_x: 256,
+            camera_y: 0,
+        }
+    }
+
+    #[test]
+    fn tiles_go_through_screens_blocks_and_metatiles() {
+        // Grid: one row of three screens, 0 (none), 1, 2; flags: 2 joins 1.
+        let mut rom = vec![0u8; 32];
+        rom[1] = 1;
+        rom[2] = 2;
+        rom[16 + 2] = 0x40;
+        let mut layouts = vec![0u8; 128];
+        // Screen 2, block row 1, block column 3: block 5.
+        layouts[64 + 8 + 3] = 5;
+        let mut tiles = vec![0u8; BANK_SIZE];
+        // Block 5's bottom right metatile: 9.
+        tiles[BLOCKS + 20 + 3] = 9;
+        tiles[TILES[3] + 9] = 0x77;
+        tiles[TILES[0] + 9] = 0x44;
+        tiles[PALETTES + 9] = 0xF2;
+        let zone = zone(&rom, &layouts, &tiles);
+        // World column 64 + 12 + 3 (screen 2, block column 3, right half, right tile), row 4 + 3.
+        assert_eq!(zone.tile_at(64 + 15, 7), Some((0x77, 2)));
+        assert_eq!(zone.tile_at(64 + 14, 6), Some((0x44, 2)));
+        assert_eq!(zone.tile_at(5, 0), None);
+        assert!(zone.joined(1, 0));
+        assert!(!zone.joined(0, 0));
+        assert!(zone.shown(2, 0, 1, 1));
+        assert!(!zone.shown(0, 0, 1, 1));
+    }
+}

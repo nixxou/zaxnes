@@ -105,7 +105,7 @@ pub(super) fn decode_layer(
 /// Whether screen column `column` of the nametables (on the plane of two) holds world tile column
 /// `world`, not an older column of the ring: its rows that differ from the layout were all written
 /// after every row that matches it, and enough rows match.
-fn column_is_current(
+pub(super) fn column_is_current(
     memory: &DecoderMemory<'_>,
     row: BackgroundRow,
     column: i32,
@@ -133,7 +133,7 @@ fn column_is_current(
 }
 
 /// The tile and sub-palette the nametables hold at screen column `column` of `row`.
-fn nametable_tile(memory: &DecoderMemory<'_>, row: BackgroundRow, column: i32) -> (u8, u8) {
+pub(super) fn nametable_tile(memory: &DecoderMemory<'_>, row: BackgroundRow, column: i32) -> (u8, u8) {
     let address = nametable_address(row, column);
     let tile = (memory.nametable)(address);
     let table = address & 0x2C00;

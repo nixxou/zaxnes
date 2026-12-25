@@ -19,6 +19,7 @@ mod blastermaster;
 mod castlevania;
 mod ducktales2;
 mod ducktales;
+mod chipndale;
 mod excitebike;
 mod faxanadu;
 mod felix;
@@ -374,6 +375,10 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         megaman5::SOURCE_CRC_EUROPE => Some(&megaman5::MEGAMAN5_EUROPE),
         megaman6::SOURCE_CRC | megaman6::SOURCE_CRC_JAPAN => Some(&megaman6::MegaMan6),
         metroid::SOURCE_CRC | metroid::SOURCE_CRC_EUROPE => Some(&metroid::Metroid),
+        chipndale::SOURCE_CRC
+        | chipndale::SOURCE_CRC_EUROPE
+        | chipndale::SOURCE_CRC_JAPAN
+        | chipndale::SOURCE_CRC_WORLD => Some(&chipndale::ChipNDale),
         kirby::SOURCE_CRC => Some(&kirby::Kirby),
         crc if kirby::OTHER_CRCS.contains(&crc) => Some(&kirby::Kirby),
         ducktales::SOURCE_CRC | ducktales::SOURCE_CRC_EUROPE => Some(&ducktales::USA),
@@ -468,6 +473,9 @@ pub fn for_patch(patch: &str) -> Option<&'static dyn MarginDecoder> {
         crate::builtin_patches::BLASTERMASTER_JAPAN => Some(&blastermaster::JAPAN),
         crate::builtin_patches::BLASTERMASTER_EUROPE
         | crate::builtin_patches::BLASTERMASTER_EUROPE_NTSC => Some(&blastermaster::EUROPE),
+        crate::builtin_patches::CHIPNDALE_USA | crate::builtin_patches::CHIPNDALE_EUROPE => {
+            Some(&chipndale::ChipNDale)
+        }
         crate::builtin_patches::MEGAMAN1_USA
         | crate::builtin_patches::MEGAMAN1_EUROPE
         | crate::builtin_patches::MEGAMAN1_EUROPE_NTSC => Some(&megaman1::MegaMan1),
