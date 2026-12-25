@@ -28,8 +28,42 @@ Steps:
       second page. Probe (level 1, invincible, holding right and fire): the list's enemies made
       at 256-368 at the start, asleep, waking on the original screen; soldiers from 379 and -117
       at margin 128; the level played to the boss.
-- [ ] 3. Common options (in progress): `margin_enemies` (0), `invincible` (1, component),
-      `no_slowdown` (2), `smooth_scroll` (3, component), `margin_freeze` (5), `margin_freeze_tint`
-      (6), `contra_attacks_4_3` (7), `margin_edge_spawns` (8), `margin_reserve` (9).
-- [ ] 4. Catalogue entry (done: `CONTRA_USA`, `contra-usa-widescreen.zxpk`), hack doc, tests.
-- [ ] 5. Other builds (Japan, Europe Probotector, PlayChoice-10, revisions).
+- [x] 3. Common options (bits as the other packs): `margin_enemies` (0, on), `invincible` (1, off,
+      component: the death call `$E2C9` NOPed), `no_slowdown` (2, on: 255 lines, else 64),
+      `smooth_scroll` (3, off, component: `$64:$65` reported after the logic; probe: reported =
+      drawn scroll on 624/624 frames at margin 128 and 622/622 at 0, none with the option off),
+      `margin_freeze` (5, on) and `margin_freeze_tint` (6, on): the list's enemies made in the right
+      margin asleep until the original screen, grey; `contra_attacks_4_3` (7, on): off, the players'
+      shots with a 16-bit x, removed at the wide edges, the enemies' touch by them moved to x 128
+      (probe: 2 of the 3 soldiers coming in at 317-347 killed in the margin, none with it on);
+      `margin_edge_spawns` (8, on): the soldiers' generator at 10 - M / 250 + M, its ground looked
+      for there; `margin_reserve` (9, on): a margin spawn leaves two slots free, else waits (made
+      later at its true place). Not done: `level_select` (none in the game),
+      `margin_freeze_slotless`.
+- [x] Lag (probe_lag, 4000 frames of level 1, invincible): original 0 of 3220 play frames; pack at
+      margin 0: 0; margin 128, 64 lines: 14; with "No slowdown": 0; freeze and 4:3 shots off: 9.
+- [x] Levels 2-8 run (level forced at load): margins hidden on the base levels and the waterfall,
+      enemies in the margins on the snow field, energy zone and hangar; the camera stops where the
+      original's does with the same inputs (the probe's simple play).
+- [x] Background extents: 96 on the left, 112 on the right (the game's attribute columns, written
+      with the columns 384 pixels ahead, take the colours of the leftmost 32 pixels of a 128 margin;
+      seen on Probotector), 0 left of the level's start and right of the scroll's end ($58 kept).
+- [x] 4. Catalogue entries `CONTRA_USA`, `PROBOTECTOR_EUROPE`, `PROBOTECTOR_EUROPE_NTSC` (options
+      `CONTRA_OPTIONS`), packs `contra-usa-widescreen.zxpk`, `probotector-europe-widescreen.zxpk`,
+      `probotector-europe-ntsc-widescreen.zxpk`; hack doc `rust/docs/hacks/contra/WIDESCREEN-HACK.md`
+      (source `contrawide/tools/doc_body.md`, `tools/make_doc.py`); `cargo test -p zax-nes` green.
+- [x] 5. Other builds (Hackset, `Probotector.7z`):
+      - Contra (World) (Anniversary Collection) `755B7D59`, Contra (World) (Konami Collector's
+        Series) `7708B286`: the USA pack by its signatures (only bank 2 text and three data bytes
+        differ), same run as the USA's;
+      - Probotector (Europe) `B13F00D4`, PAL: its own pack (-D EUROPE, every place found by the bytes
+        around it, the code compared: only address operands differ); runs with enemies in the
+        margins (probe and picture);
+      - PlayChoice-10 (GoodSet dump only, `zz_`): its fixed bank's code moved from `$E9ED`: the
+        enemies group refused by its checks, the Base alone (the hack then keeps the enemies to the
+        original screen: `ENEMY_HOOK` test);
+      - Contra (Japan) and Contra (World) (Ja): VRC2 (mapper 23) with CHR-ROM and other code: not
+        done (a port of its own).
+Open: an owner run in the app; the end of a level (the scroll's last slide, the boss) checked by
+logic only (the probes' scripted play did not reach a boss); enemies awake in a margin decide from
+the game's 8-bit x (a turret left behind may fire away from the players).
