@@ -88,11 +88,16 @@ replaces does, the sprites only being widened.
 Checked (probes, `probes/zz_sh_probe.rs`):
 
 - M = 0, every option at its default, a build without overclock: 600 frames of stage 1 from a state
-  of the plain game, the RAM and the OAM the original's on every frame.
+  of the plain game, the RAM and the OAM the original's on every frame (the three builds).
 - Stage 1 (4200 frames of scripted play: walking right, punching, jumping), margins 128, 200 and
   248, objects asleep and awake: the player goes through to the vertical shaft in each; objects
   made in the right margin (asleep up to x 441 at M = 128), drawn there, up to 8 sprites in the
   margins at once; the stage select and the second stage reached.
+- Invincible: the life (`$05C5`) stays 8 over 4000 frames of play (8 down to 5 without); smooth
+  scrolling: Zaxnes' picture camera is the camera the picture was drawn with, in steady steps of
+  1.375 pixels walking.
+- Portable states (`portable_pack_survey_tests`, the three builds): no load refused either way,
+  the pictures the same after the switch.
 - A first build made the band out of the wide view without the neighbouring groups: at M = 248 the
   tower (behaviour 1) that blocks the way at x 848 was never made, and the player was stuck behind
   its background; with the groups it is made and punched through.

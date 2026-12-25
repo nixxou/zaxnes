@@ -34,14 +34,35 @@ CHR. The other builds (Europe, Japan's Tokkyuu Shirei Solbrain) at the end.
       common ones. No reserve/slotless (an asleep object is the game's own in its slot).
 - [x] 4. Catalogue `SHATTERHAND_USA`, `patches/shatterhand-usa-widescreen.zxpk`, hack doc
       `docs/hacks/shatterhand/WIDESCREEN-HACK.md` (from `tools/doc_body.md`, `tools/make_doc.py`).
-- [ ] 5. Other builds: Europe (PAL, `348D3FF1`) and Tokkyuu Shirei Solbrain (Japan, `B70129F4`)
-      relocated by signature (`tools/relocate.py`), packs built; checks in the core pending.
+- [x] 5. Other builds (Hackset, `[!]`/`[!!]` dumps): Europe (PAL, `348D3FF1`,
+      `shatterhand-europe-widescreen.zxpk`, a PAL pack) and Tokkyuu Shirei Solbrain (Japan,
+      `B70129F4`, `solbrain-japan-widescreen.zxpk`): the same code, -D EUROPE / -D JAPAN, places
+      found by signature (`tools/relocate.py`, ROM-address operands masked), checked against the
+      USA code at build time (but the Japanese bank switch `$C92C` and OAM reset `$C72D`, their
+      own code). The decoder per build (stage bank table `$C4D6` / `$C4D8` / `$C965`). Checked:
+      both boot to stage 1 with margins and objects in the margins; M = 0 parity (no-overclock
+      build) 600 frames from a plain state, RAM + OAM identical; portable states survey: no load
+      refused, pictures identical (Japan at 900: 28 frames later, the margins' enemies). The USA
+      translations of the Hackset (Spanish, Arabic) take the USA pack by its signatures and play;
+      the USA beta (`15A1CBB0`, other code) takes none: not adapted.
+
+Packs (pack CRC-32): USA `CF4B86C2`, Europe `D7C137E8`, Japan `7224B185`.
+
+Checks done: M = 0 RAM + OAM parity (USA, Europe, Japan); stage 1 at margins 128 / 200 / 248,
+objects asleep and awake, through to the vertical shaft; the second stage reached from the stage
+select; invincible (life `$05C5` stays 8 over 4000 frames, 8 -> 5 without); smooth scrolling
+(`picture_camera()` the drawn camera, steady 1.375 px steps walking); `cargo test -p zax-nes`
+green.
+
+Open: the player's `$0700` shots and the wrapping objects (bank 3 `$A19A`) checked by code only
+(not met in the probes' play); bank 13 `$A792` (an object pinned to a screen edge) keeps the
+original edge; the stage select / cut scenes keep the nametables' margins; owner test in the app.
 
 ## The game (study)
 
 - Coordinates are 12.4 fixed point everywhere: camera `$31:$30` (x), `$33:$32` (y); player
-  `$81:$80`, `$83:$82`; objects `$B0,X:$A0,X` and `$D0,X:$C0,X`, 12 slots (0-11), `$0600,X` bit 7
-  in use (bit 6: never removed, bits 0-5 its spawn entry), `$0650` behaviour, `$0660`/`$0670` its
+  `$81:$80`, `$83:$82`; objects `$B0,X:$A0,X` and `$D0,X:$C0,X`, 12 slots (0-11), `$0600,X`
+  non-zero in use (bit 6: never removed, bits 0-5 its spawn entry), `$0650` behaviour, `$0660`/`$0670` its
   picture, `$0680` facing, `$06E0` age.
 - Object loop `$C97C` (fixed): per slot, `$C9A3` places it (`$5C`-`$5F` = position minus the camera
   in 12.4) and removes it outside a 12 x 12 grid of 64-pixel cells around the camera (table
