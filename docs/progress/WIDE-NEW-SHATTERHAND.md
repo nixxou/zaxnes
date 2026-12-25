@@ -20,10 +20,22 @@ CHR. The other builds (Europe, Japan's Tokkyuu Shirei Solbrain) at the end.
       `$16` attribute: palette in bits 6-7, bit 5 + flag `$0540` a swapped metatile `$18`), banks
       `$C4D6 + $55`. Nametables: a ring of 64 x 30 tiles (world tile row mod 30). Checked: 768/768
       tiles of the screen match at stage 1; margins cut at the camera bounds `$38`-`$3B`.
-- [ ] 2b. Pack: sprites in the margins, objects kept/spawned in the margins.
-- [ ] 3. Common options.
-- [ ] 4. Catalogue, pack, doc, tests.
-- [ ] 5. Other builds.
+- [x] 2b. Pack (`shatterhandwide`, `tools/build.py --pack`, code in the zone fantôme, widescreen
+      MMC5): every sprite routine widened to a signed 16-bit x with its high byte (pair `$E2BA`,
+      single `$E772`, metasprite loops `$F1F7`/`$F209`); the object window (`$C9E6`) kept 64 px
+      past the wide view; the stage's enemy list (bank 9 `$AE8B` cell test moved by M, `$AE30`
+      the neighbouring screens' groups read too: without them an entry of the next screen was never
+      made at M = 248, a tower the player must break, stuck behind it); the player's shots (bank 13
+      `$B5AE`); wrapping objects (bank 3 `$A19A`). M = 0: 600 frames from a plain state, RAM + OAM
+      the original's every frame (a build without overclock).
+- [x] 3. Options (Mega Man's bits): 0 `margin_enemies`, 1 `invincible` (bank 8 `$83B0` `SBC $9D` ->
+      `SBC #0`), 2 `no_slowdown`, 3 `smooth_scroll` (component, `$FE79`), 5 `margin_freeze`, 6
+      `margin_freeze_tint`, 7 `shatterhand_attacks_4_3`, 8 `margin_edge_spawns`; defaults = the
+      common ones. No reserve/slotless (an asleep object is the game's own in its slot).
+- [x] 4. Catalogue `SHATTERHAND_USA`, `patches/shatterhand-usa-widescreen.zxpk`, hack doc
+      `docs/hacks/shatterhand/WIDESCREEN-HACK.md` (from `tools/doc_body.md`, `tools/make_doc.py`).
+- [ ] 5. Other builds: Europe (PAL, `348D3FF1`) and Tokkyuu Shirei Solbrain (Japan, `B70129F4`)
+      relocated by signature (`tools/relocate.py`), packs built; checks in the core pending.
 
 ## The game (study)
 

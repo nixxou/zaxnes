@@ -132,6 +132,8 @@ pub const SMB1_EUROPE_NTSC: &str = "Super Mario Bros. (Europe) (NTSC) widescreen
 pub const NG3_USA: &str = "Ninja Gaiden III (USA) widescreen";
 /// Name of the Ninja Ryuuken Den III (Japan) widescreen patch (advanced mode).
 pub const NG3_JAPAN: &str = "Ninja Ryuuken Den III (Japan) widescreen";
+/// Shatterhand (USA): a hack pack (lot WIDE-NEW, `shatterhandwide`).
+pub const SHATTERHAND_USA: &str = "Shatterhand (USA) widescreen";
 /// Name of the Nova the Squirrel pack (testing aids only, no widescreen yet).
 pub const NOVA_THE_SQUIRREL: &str = "Nova the Squirrel";
 /// Name of the Kirby's Adventure (USA) (Rev 1) pack: the widescreen's "No slowdown" (the margins
@@ -249,7 +251,7 @@ pub const ROCKMAN6_JAPAN: &str = "Rockman 6 (Japan) widescreen";
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 72] = [
+const CATALOGUE: [BuiltinPatch; 73] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -666,6 +668,30 @@ const CATALOGUE: [BuiltinPatch; 72] = [
         zone_data: true,
         // The frame's wait in bank 4: BIT $15 / BPL (the NMI sets $15).
         idle_loop: Some((0x9A77, 0x9A7A)),
+    },
+    BuiltinPatch {
+        name: SHATTERHAND_USA,
+        game: "Shatterhand",
+        rom_name: "Shatterhand (USA)",
+        source_crc: 0xAA20_F73D,
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
+        // and applied by the core in two groups (the sprites in the margins, the objects kept,
+        // asleep and made there); the ROM keeps its size (`shatterhandwide`, `tools/build.py
+        // --pack`).
+        bps: &[],
+        pack_file: "shatterhand-usa-widescreen.zxpk",
+        options: SHATTERHAND_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the objects.
+        advanced: true,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The frame's wait: LDA $0F / CMP #$FF / BEQ (the NMI sets $0F).
+        idle_loop: Some((0xFF79, 0xFF7E)),
     },
     BuiltinPatch {
         name: SMB3_USA,
@@ -3302,6 +3328,81 @@ const MEGAMAN6_OPTIONS: &[HackOption] = &[
         label: "Extra slots for the margins' enemies",
         label_fr: "Cases en plus pour les ennemis des marges",
         bit: 9,
+        default: true,
+    },
+];
+
+/// The options of the Shatterhand pack (lot WIDE-NEW): the common margin options, the aids and
+/// the overclock, on Mega Man's bits.
+const SHATTERHAND_OPTIONS: &[HackOption] = &[
+    // The objects kept as far as 64 pixels past the wide view's edges, the stage's enemies made
+    // around it (off: the game's window, 64 pixels past the original edges).
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // No damage from an enemy (bank 8 $83B0: the hit takes 0 from the life $05C5; pits still
+    // kill).
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time ($5006 = 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($31:$30, 12.4: pixels and the fraction) reported at the main loop's wait
+    // ($FE79), a component of its own.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // An object past the game's window (64 pixels past an original edge) asleep: drawn, its
+    // behaviour skipped, until it is back in the window; off, it lives in the margins.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis figés dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The asleep objects drawn in grey (`$3101 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: true,
+    },
+    // The player's shots (the `$0700` objects) removed at the original screen's sides, as in the
+    // game; off, they fly on through the margins and hit what is awake there.
+    HackOption {
+        key: "shatterhand_attacks_4_3",
+        label: "Shatterhand's attacks limited to 4:3",
+        label_fr: "Attaques de Shatterhand limitées au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The objects that wrap round the screen (bank 3 `$A19A`: past one side, back on the other)
+    // wrap round the wide view, awake; read at `$501D` bit 0.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Edge spawns at the widescreen edge",
+        label_fr: "Apparitions au bord de l'écran élargi",
+        bit: 8,
         default: true,
     },
 ];
