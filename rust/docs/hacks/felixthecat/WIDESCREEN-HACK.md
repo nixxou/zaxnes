@@ -142,6 +142,7 @@ The common keys and bits (`FELIX_OPTIONS`): the defaults are the common ones.
 | `invincible` | 1 | off | testing aid (a component): no damage from a touch; pits and the timer still take a life |
 | `no_slowdown` | 2 | on | 255 lines of overclock (`$3006`), ended at the main loop's wait (`idle_loop` `$C17B`-`$C17E`) |
 | `smooth_scroll` | 3 | off | a component: the camera `$B7:$B9` reported at the gameplay loop's wait, with Felix's x fraction `$062C` when the camera follows him (steady 2.08 px steps running) |
+| `level_select` | 4 | off | a component: the pads' read ends (`$C9A1`, Europe `$C9A4`, `STA $00 / RTS`); Select pressed in a stage (`$28` 4 or 5) holds `$03B7`, the game's "stage over", set each frame until the stage (`$33`) changes: the game's own end of the stage follows (`$FA20`, the time bonus), then the next one |
 | `margin_freeze` | 5 | on | the stage map's objects past the game's window made ahead, asleep, woken where the game makes them; off, they appear where the game makes them (its window, some 96 pixels past the screen) |
 | `margin_freeze_tint` | 6 | on | the asleep ones in grey |
 
@@ -158,7 +159,6 @@ Not applicable, on purpose:
   ahead).
 * **`margin_reserve`, `margin_freeze_slotless`.** The game's 12 enemy slots are enough: the
   objects made ahead take slots only while 3 are free, so the game's own spawns are never refused.
-* **`level_select`.** Not done (a testing aid for later: `$33` is the stage, 0-24).
 
 ## 6. Building
 
@@ -289,6 +289,8 @@ WV_CRL          = EXT + $221    ; the cursors: the right side's next column (uni
 WV_CRH          = EXT + $222
 WV_CLL          = EXT + $223    ; and the left side's
 WV_CLH          = EXT + $224
+WV_SKIP         = EXT + $225    ; level select: non-zero, the stage being skipped is WV_SKIP_STAGE
+WV_SKIP_STAGE   = EXT + $226
 WV_SAVE         = EXT + $230    ; $00-$07 and $0392, kept around the game's spawn ($230-$238)
 SLEEP           = EXT + $240    ; per slot: 1 asleep (made ahead), $80 free before a spawn
 
@@ -893,6 +895,39 @@ wide_smooth:
     STY      REPORT
     JMP      WAIT_NMI
 
+; ---------------------------------------------------------------------------- ;
+; Level select (the component level_select): the pads' read ends ($C9A1, in place of STA $00 /
+; RTS). Select pressed in a stage ($28 = 4 or 5) ends it: $03B7, the game's "stage over", held set
+; each frame until the stage changes ($33); the game's own end of the stage follows ($FA20), then
+; the next one.
+wide_select:
+    STA      $00
+    LDA      $2E                        ; Select pressed this frame
+    AND      #$04
+    BEQ      @armed
+    LDA      $28                        ; in a stage: 4 or 5
+    AND      #$FE
+    CMP      #$04
+    BNE      @armed
+    LDA      $33
+    STA      WV_SKIP_STAGE
+    LDA      #$01
+    STA      WV_SKIP
+@armed:
+    LDA      WV_SKIP
+    BEQ      @done
+    LDA      $33
+    CMP      WV_SKIP_STAGE
+    BEQ      @hold
+    LDA      #$00                       ; the next stage has started
+    STA      WV_SKIP
+    RTS
+@hold:
+    LDA      #$01
+    STA      $03B7
+@done:
+    RTS
+
 wide_end:
 .assert wide_end <= $3000, error, "widescreen code past the zone's code half"
 ```
@@ -935,6 +970,10 @@ BCC = 0x90
 
 def jsr(target):
     return bytes([0x20, target & 0xFF, target >> 8])
+
+
+def jmp(target):
+    return bytes([0x4C, target & 0xFF, target >> 8])
 
 
 def branch(opcode, at, target):
@@ -997,6 +1036,8 @@ CHECKS = [(2, 0x812A, 0x24), (2, 0x8160, 0x40), (None, 0xC9C8, 7), (None, 0xC175
 # The testing aid: Felix never hurt by a touch (the contact's test of $03CD, which a hit sets to
 # $FF, reads 1: the game's "already hurt"). Pits and the timer still take a life.
 INVINCIBLE = [(None, 0xDFF8, 'ad cd 03', 'a9 01 ea')]
+# Level select: the pads' read ends (STA $00 / RTS) on the level select's check.
+LEVEL_SELECT = (None, 0xC9A1, '85 00 60')
 # Smooth scrolling: the gameplay loop's wait reports the camera first.
 SMOOTH = (None, 0xF8DD, '20 75 c1')
 
@@ -1040,7 +1081,7 @@ def assemble(defines=()):
 # $C9xx, 11 bytes earlier further on; banks 2 and 12 the same.
 EUROPE_PLACES = {
     0xFACD: 0xFAC2, 0xE130: 0xE125, 0xC9C8: 0xC9CB, 0xE156: 0xE14B, 0xF114: 0xF109,
-    0xF0E5: 0xF0DA, 0xDFF8: 0xDFED, 0xF8DD: 0xF8D2,
+    0xF0E5: 0xF0DA, 0xDFF8: 0xDFED, 0xF8DD: 0xF8D2, 0xC9A1: 0xC9A4,
 }
 # Its hooks whose bytes differ (a JSR's target moved).
 EUROPE_ORIGINAL = {0xFACD: '20 cb c9', 0xE130: '20 4b e1'}
@@ -1080,6 +1121,11 @@ def pack(data, out):
                                                label_fr='Invincible')
     for bank, address, original, new in INVINCIBLE:
         aid.hook(*place(bank, address), original, bytes.fromhex(new))
+    select = result.component('level_select').group(
+        'level_select', label='Level select (Select: next stage)',
+        label_fr='Sélecteur de niveau (Select : niveau suivant)')
+    bank, address, original = LEVEL_SELECT
+    select.hook(*place(bank, address), original, jmp(sym['wide_select']))
     smooth = result.component('smooth_scroll').group('smooth_scroll',
                                                      label='Smooth scrolling (from game RAM)',
                                                      label_fr='Défilement lissé (RAM du jeu)')
