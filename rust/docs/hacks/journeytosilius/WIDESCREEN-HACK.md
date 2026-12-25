@@ -84,7 +84,7 @@ facing), in the first free slot; they are made some 32 pixels past the edge, wai
 |---|---|---|
 | `$C117` (frame's wait) | `JSR $C8B2` | `wide_frame`: the margin (at most 248, a multiple of 8), the options, the enemies' and shots' margins, the spawn push, the overclock (64 lines, 255 with no_slowdown), then the wait |
 | `$CD88` (an object's place) | the whole routine | `wide_position`: the same, the screen x also kept in 16 bits; an enemy's band moved out by its margin (in the margin, then waiting 95 / 96 pixels past it, removed past that); an object awake in a margin as on the screen, its `$16` held to the screen's edge (0 or 255) for the game's 8-bit tests |
-| `$E47F` (its sprites) | the whole routine | `wide_draw`: each sprite's x in 16 bits from the object's (plus what its routine moved `$16` by since its place), drawn within the screen or, an object of the margins, within the margins; its high byte and grey flag in a shadow of OAM; an enemy's sprite set kept for its sleep |
+| `$E47F` (its sprites) | the whole routine | `wide_draw`: each sprite's x in 16 bits from the object's (plus what its routine moved `$16` by since its place), drawn within the screen or, an object of the margins, within the margins (a sprite of a margin only before OAM's last 16 places, kept for the original screen and the gauges); its high byte and grey flag in a shadow of OAM; an enemy's sprite set kept for its sleep |
 | `$C0E3` (the frame's sprites) | `JSR $C302` | `wide_oam_start`: the same, the shadow cleared (unless paused) |
 | `$C10D` (the frame's sprites done) | `JSR $C283` | `wide_oam_end`: the game's flicker (the order reversed every other frame) moving the shadow with the sprites, the rest hidden, the high bytes and flags to the extension (`$3100 + 4n`) |
 | `$C4AE` (a shot's routine) | `JSR $C4DE` | `wide_dispatch_shot`: the object at hand is a shot, awake |
@@ -225,6 +225,7 @@ MAX_MARGIN      = 248           ; the most the extension shows sprites in
 OVERCLOCK_LINES = 64            ; pays for the hack's work and the enemies of the margins
 NO_SLOWDOWN_LINES = 255
 WIDE_LAYOUT_SET = $02           ; sprites free of the extents
+MARGIN_OAM_END  = $C0           ; the sprites of the margins go before this OAM offset
 
 ; Variables in the extension's RAM (EXT + $200 on).
 WV_M            = EXT + $200    ; margin of this frame
@@ -987,6 +988,11 @@ wide_draw:
     EOR     #$80
 @hi:
     BMI     @skip
+    LDA     WV_CH                       ; a sprite of a margin leaves OAM's last 16 places to
+    BEQ     @store                      ; the original screen's (and the gauges drawn last)
+    CPX     #MARGIN_OAM_END
+    BCS     @skip
+@store:
     LDA     $03
     STA     OAM,X
     LDA     ($00),Y
