@@ -136,7 +136,7 @@ Zaxnes writes their bits at `$300A` (bits 8-15 at `$301D`) every frame.
 | 0 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | off, the objects as the original: the game's bounds, sprites on the screen only, nothing made ahead |
 | 1 | `invincible` | Invincible | off | a component: the damage routine takes nothing from the life `$0702`; pits still kill |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | `$3006 = 255` (32 lines off, for the hack's work): no lag frame; with Zaxnes' yield (`idle_loop`), a frame that does not need it costs nothing more |
-| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | a component: after the frame's logic, while playing (`$71 = 2`) a horizontal section, the camera `$7A:$62` reported, and the status bar's top (`$5A` x 32) under a section of fewer than 8 rows; whole pixels |
+| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | a component: after the frame's logic, while playing (`$71 = 2`) a horizontal section, the camera `$7A:$62` reported, and the status bar's top (`$5A` x 32) under a section of fewer than 8 rows; the fraction is Jackie's sub-pixel (`$8C` / 32, behind him when he walks left, `$8F`) while he keeps his place on the screen (`$0610`), so the camera glides at his speed (1.5 px a frame walking) |
 | 4 | `level_select` | Level select (pause, then Select: next scene) / Sélecteur de niveau (pause, puis Select : scène suivante) | off | a component: the pause's test of Start (`$F251`, Japan `$F248`, `LDA $65 / AND #$10`); Select in the pause (`$6A` set) does what the game's end of a scene does (bank 10 `$9EFF`): `$073A`-`$073F` and `$07ED` cleared, `$C5` + 1 past the scenes it skips (`$0D`, `$15`, `$17`), `$070C` the same, `$0707` 2 (1 and `$0702` 6 for the scenes `$02`, `$0A`, `$0E`, `$11`, `$18`), `$0708` and `$72` 0, `$71` 3 (the scene's load); then the pause ends. Scene `$1D` is the last: it stays |
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | on | the enemies made ahead asleep until where the game makes them; off, alive at once |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the asleep enemies grey |
@@ -275,6 +275,7 @@ MEMO_E          = EXT + $230    ; the memo: entries made ahead (0: a free place)
 MEMO_C          = EXT + $238    ; and the list's column they were made from (low byte)
 WV_C            = EXT + $219    ; a list's column (low byte)
 WV_ATK          = EXT + $21A    ; bit 7: Jackie's objects keep the game's bounds (attacks 4:3)
+WV_PXP          = EXT + $21B    ; the smooth scrolling: Jackie's screen x at the last report
 MADE            = EXT + $250    ; per slot: non-zero for an enemy made ahead (its entry),
 MADE_C          = EXT + $260    ; and its column
 BEFORE          = EXT + $240    ; per slot: its flags before a making
@@ -302,6 +303,9 @@ SCROLL_DIR      = $06           ; while the screen scrolls: bit 6 across, bit 1 
 NEW_CAMERA_X    = $08
 GAME_STATE      = $71           ; 2 while playing
 MAP_ROWS        = $5A
+SPEED_FRAC      = $8C           ; Jackie's sub-pixel accumulator (32ths, $EBA4)
+JACKIE_SCREEN_X = $0610         ; his x on the screen
+JACKIE_DIR      = $8F           ; 0: he walks right, 1: left
 
 .segment "CODE"
 
@@ -975,6 +979,7 @@ wide_smooth:
     STA      REPORT + 1
     LDA      CAMERA_SCREEN
     STA      REPORT + 2
+    JSR      wide_fraction
     LDA      MAP_ROWS                   ; the status bar under 6 rows of 32 pixels
     CMP      #$08
     BCS      @across
@@ -984,13 +989,51 @@ wide_smooth:
     ASL      A
     ASL      A
     STA      REPORT + 7
-    LDA      #$11
+    LDA      #$10
     BNE      @report
 @across:
-    LDA      #$01
+    LDA      #$00
 @report:
+    ORA      WV_T0                      ; across, with its fraction when there is one
     STA      REPORT
 @none:
+    RTS
+
+; The fraction of the camera across: the camera follows Jackie, whose x is its pixels plus
+; $8C / 32 (the game's accumulator of his speed, $EBA4), the fraction behind him when he walks
+; left ($8F). Taken while Jackie keeps his place on the screen ($0610), the camera following
+; him or both still; when he walks in a still screen (a wall, the section's end, his own
+; space) the camera shows its whole pixel. Out: WV_T0 the status's across bits.
+wide_fraction:
+    LDX      JACKIE_SCREEN_X
+    LDA      #$01
+    STA      WV_T0
+    CPX      WV_PXP
+    STX      WV_PXP
+    BNE      @whole
+    LDA      SPEED_FRAC
+    AND      #$1F
+    BEQ      @whole
+    ASL      A
+    ASL      A
+    ASL      A
+    LDX      JACKIE_DIR
+    BEQ      @right
+    EOR      #$FF                       ; left: the camera's pixel less the fraction
+    CLC
+    ADC      #$01
+    PHA
+    LDA      REPORT + 1
+    BNE      @low
+    DEC      REPORT + 2
+@low:
+    DEC      REPORT + 1
+    PLA
+@right:
+    STA      REPORT + 3
+    LDA      #$03
+    STA      WV_T0
+@whole:
     RTS
 
 ; ---------------------------------------------------------------------------- ;
