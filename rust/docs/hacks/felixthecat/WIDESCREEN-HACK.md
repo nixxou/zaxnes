@@ -164,6 +164,7 @@ The common keys and bits (`FELIX_OPTIONS`): the defaults are the common ones.
 | `level_select` | 4 | off | a component: the pads' read ends (`$C9A1`, Europe `$C9A4`, `STA $00 / RTS`); Select pressed in a stage (`$28` 4 or 5) holds `$03B7`, the game's "stage over", set each frame until the stage (`$33`) changes: the game's own end of the stage follows (`$FA20`, the time bonus), then the next one |
 | `margin_freeze` | 5 | on | the stage map's objects made ahead past the game's window asleep, woken where the game makes them; off, awake from the start |
 | `margin_freeze_tint` | 6 | on | the asleep ones in grey |
+| `margin_reserve` | 9 (`$301D` bit 1) | on | the reserve: the objects made ahead kept in 16 extra objects, the game's 12 enemy slots left to its own spawns; off, they take slots while 3 are free |
 
 Not applicable, on purpose:
 
@@ -176,8 +177,23 @@ Not applicable, on purpose:
   others from their parent's place (`$A07C`); the two it places from the camera do so at fixed
   offsets of its own (bank 12 `$886E`, on the screen; the fixed bank's `$CA98`, slot 5, two pages
   ahead).
-* **`margin_reserve`, `margin_freeze_slotless`.** The game's 12 enemy slots are enough: the
-  objects made ahead take slots only while 3 are free, so the game's own spawns are never refused.
+* **The reserve (`margin_reserve`).** 16 extra objects in the extension's RAM (`$32A0`-`$32AF` in
+  use; `$3500 + 16 k + n` field k of entry n: the slot's 22 fields `$0600 + 22 k`, then its sleep
+  mark). The objects the pass ahead makes (`spawn_column`, slot 21 lent when none is free) go to
+  the reserve while it has room, their slots free again, so they never take the game's slots; the
+  pass ahead goes on while the reserve has room (else while 3 slots are free, as without it).
+  Each frame an entry awake runs its behaviour in a free enemy slot or slot 21 lent (after the
+  object loop, `$E144`, in place of `LDA #0 / STA $0420`), and each gets its animation step and
+  its sprites there (bank 2 `$8022`, `$8062`, at the sprite builder's end `$FB04`/`$FB0A`, in place
+  of `JMP $E1DD`). Once the game's window holds it, it goes to a free slot, awake: the game's own
+  object (its cell stays alive, so the game's spawn leaves it). Past the wide view it is removed,
+  its cell free again. Emptied on a camera jump of 64 pixels or more. An entry touches nothing
+  (the collision pass goes over the slots). Stage 1 at margin 248 (6000 frames walking right and
+  jumping): the same objects alive as without it (7 at most, 5.8 on average: the stage never
+  takes 10 slots), up to 2 of them in the reserve; off and at margin 0, CPU RAM equal to the
+  previous pack's on every frame.
+* **`margin_freeze_slotless`.** Not provided: an asleep object made ahead is in a slot or in the
+  reserve.
 
 ## 6. Building
 
@@ -268,6 +284,8 @@ OPT_ENEMIES     = $01           ; bit 0: the objects in the margins
 OPT_NO_SLOWDOWN = $04           ; bit 2: nearly a frame more of CPU time
 OPT_FREEZE      = $20           ; bit 5: the map's objects past the window made ahead, asleep
 OPT_TINT        = $40           ; bit 6: the asleep ones in grey
+WIDE_OPTIONS_HI = EXT + $01D    ; R: the options' bits 8-15
+OPT_HI_RESERVE  = $02           ; bit 9: the reserve, extra objects for the margins' enemies
 WIDE_PAGE       = EXT + $00C    ; W: the CPU page of the sprite page the game builds
 WIDE_SPRHI      = EXT + $100    ; W: + 4 n: high byte of the x of sprite n, + 4 n + 1 its flags
 REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
@@ -346,6 +364,26 @@ WV_RFL          = EXT + $298    ; the ring's columns for sure, first and last, 1
 WV_RFH          = EXT + $299
 WV_RLL          = EXT + $29A
 WV_RLH          = EXT + $29B
+; The reserve (margin_reserve): RS_MAX objects made ahead past the game's slots. Field k of
+; entry n at RS_F + 16 k + n: k 0-21 the slot's $0600 + 22 k, 22 its SLEEP.
+RS_MAX          = 16
+RS_FIELDS       = 23
+RS_USED         = EXT + $2A0    ; + entry: non-zero in use
+WV_RES          = EXT + $2B0    ; non-zero: the reserve on (with the objects made ahead)
+WV_RI           = EXT + $2B1    ; the entry at hand
+WV_LENT         = EXT + $2B2    ; non-zero: slot 21 lent, its object in WV_KEEP
+WV_RSLOT        = EXT + $2B3    ; the slot an entry runs in
+WV_RSANY        = EXT + $2B4    ; non-zero: an entry went in since the last emptying
+WV_RPCL         = EXT + $2B5    ; the camera of the last frame (the reserve emptied on a jump)
+WV_RPCH         = EXT + $2B6
+WV_RX           = EXT + $2B7    ; X kept
+RS_F            = EXT + $500    ; 23 fields x 16 ($3500-$366F)
+WV_KEEP         = EXT + $670    ; slot 21's 23 fields while lent
+RS_X_LO         = RS_F + 16 * 3 ; an entry's x ($0642, $0658), its cell ($071E), asleep
+RS_X_HI         = RS_F + 16 * 4
+RS_CELL         = RS_F + 16 * 14
+RS_SLEEP        = RS_F + 16 * 22
+LAST_SLOT       = SLOTS - 1
 
 ; The game.
 OAM_X           = $0203         ; the sprite page's x bytes, + 4 n
@@ -366,14 +404,18 @@ SCREEN_X_LO     = $04           ; sprite builder: the object's screen x (minus 8
 SCREEN_X_HI     = $05
 SPRITE_X        = $812A         ; bank 2: a sprite's x into OAM_X,x, A = its high byte
 PLACE_OBJECT    = $8160         ; bank 2: an object's screen place, or its caller dropped
+ANIMATE_ONE     = $8022         ; bank 2: object X's animation step
+DRAW_ONE        = $8062         ; bank 2: object X's sprites
 .ifdef EUROPE
 SPAWN_COLUMN    = $F109         ; (Europe: the fixed bank's code 3 bytes later around $C9xx, 11
 RUN_OBJECT      = $E14B         ; earlier further on; the same RAM)
 SELECT_BANK2    = $C9CB
+SPRITES_END     = $E1D2
 .else
 SPAWN_COLUMN    = $F114         ; the map's objects of the column $01:$00 (units), facing $02/$03
 RUN_OBJECT      = $E156         ; runs object X's behaviour
 SELECT_BANK2    = $C9C8         ; maps banks 2 and 3 at $8000
+SPRITES_END     = $E1DD         ; the sprite page's rest hidden (bank 2's $814E)
 .endif
 WAIT_NMI        = $C175         ; the main loop's wait for the NMI
 FELIX_OFFSET    = $70           ; the camera follows Felix 112 pixels in
@@ -482,7 +524,9 @@ wide_page:
 .ifndef NOTRIM                          ; (NOTRIM: a probe build, the cache checked against the ring)
     JSR      cache_trim
 .endif
+    JSR      reserve_check
     JSR      wide_sleepers
+    JSR      reserve_tend
     LDA      WV_AHEAD
     BEQ      @done
     JSR      wide_ahead
@@ -712,8 +756,7 @@ wide_ahead:
     BMI      @rightdone
     LDA      WV_N
     BEQ      @rightdone
-    LDA      WV_FREE
-    CMP      #MIN_FREE
+    JSR      may_make
     BCC      @rightdone
     JSR      spawn_column
     DEC      WV_N
@@ -789,8 +832,7 @@ wide_ahead:
     BMI      @leftdone
     LDA      WV_N
     BEQ      @leftdone
-    LDA      WV_FREE
-    CMP      #MIN_FREE
+    JSR      may_make
     BCC      @leftdone
     JSR      spawn_column
     DEC      WV_N
@@ -812,6 +854,12 @@ wide_ahead:
 ; The game's spawn of the map's column at unit U (its free slots marked first, those it takes
 ; then asleep), facing as the game's spawn on that side ($EF79, $EFA7).
 spawn_column:
+    LDA      WV_RES                     ; the reserve on and no slot free: slot 21 lent
+    BEQ      @marks
+    LDA      WV_FREE
+    BNE      @marks
+    JSR      lend_last
+@marks:
     LDX      #FIRST_ENEMY
 @mark:
     LDA      OBJ_STATE,x
@@ -850,10 +898,13 @@ spawn_column:
     LDA      SLEEP,x
     BPL      @next
     LDA      OBJ_STATE,x                ; taken by the spawn: asleep (or awake, without
-    BEQ      @free                      ; margin_freeze)
+    BEQ      @free                      ; margin_freeze); into the reserve with it on
     LDA      WV_DOZE
     STA      SLEEP,x
-    JMP      @next
+    JSR      to_reserve
+    BCC      @next
+    LDA      #$00
+    JMP      @free
 @free:
     STA      SLEEP,x
     INC      WV_FREE
@@ -861,6 +912,11 @@ spawn_column:
     INX
     CPX      #SLOTS
     BCC      @check
+    LDA      WV_LENT                    ; slot 21 given back: not free
+    BEQ      @rts
+    DEC      WV_FREE
+    JMP      back_last
+@rts:
     RTS
 
 ; ---------------------------------------------------------------------------- ;
@@ -1509,6 +1565,323 @@ put_metatile:
     RTS
 
 
+; ---------------------------------------------------------------------------- ;
+; The reserve (margin_reserve, with the objects made ahead): the map's objects made ahead go to
+; extra objects past the game's 12 enemy slots, so that they never take the slots the game's own
+; spawns need (without it they wait for 3 free). Each frame each entry awake runs its behaviour
+; in a free slot, or slot 21 lent (after the game's object loop), and each gets its animation
+; step and sprites there (at the sprite builder's end); once the game's window holds it, it goes
+; to a free slot (the game's own object from then on, as an asleep one wakes); past the wide view
+; it is removed, its cell free again.
+
+.macro RS_FIELD k, op
+.if k < 22
+    op      $0600 + 22 * k + LAST_SLOT
+.else
+    op      SLEEP + LAST_SLOT
+.endif
+.endmacro
+
+; C set when the pass ahead may make a column: MIN_FREE slots free, or the reserve with room.
+may_make:
+    LDA      WV_FREE
+    CMP      #MIN_FREE
+    BCS      @rts
+    JSR      reserve_room
+@rts:
+    RTS
+
+; Emptied while it is off and when the camera jumps 64 pixels or more (a death, a stage).
+reserve_check:
+    LDA      WV_AHEAD
+    BEQ      @off
+    LDA      WIDE_OPTIONS_HI
+    AND      #OPT_HI_RESERVE
+@off:
+    STA      WV_RES
+    ORA      WV_RSANY
+    BEQ      @rts
+    LDA      WV_RES
+    BEQ      @empty
+    SEC
+    LDA      CAMERA_LOW
+    SBC      WV_RPCL
+    TAY
+    LDA      CAMERA_HIGH
+    SBC      WV_RPCH
+    BEQ      @small
+    CMP      #$FF
+    BNE      @empty
+    CPY      #$C0
+    BCS      @keep
+    BCC      @empty
+@small:
+    CPY      #$40
+    BCC      @keep
+@empty:
+    LDX      #RS_MAX - 1
+    LDA      #$00
+    STA      WV_RSANY
+@clear:
+    STA      RS_USED,x
+    DEX
+    BPL      @clear
+@keep:
+    LDA      CAMERA_LOW
+    STA      WV_RPCL
+    LDA      CAMERA_HIGH
+    STA      WV_RPCH
+@rts:
+    RTS
+
+; C set, Y a free entry, when the reserve is on with room.
+reserve_room:
+    LDA      WV_RES
+    BEQ      @none
+    LDY      #RS_MAX - 1
+@look:
+    LDA      RS_USED,y
+    BEQ      @yes
+    DEY
+    BPL      @look
+@none:
+    CLC
+    RTS
+@yes:
+    SEC
+    RTS
+
+; Slot X into entry WV_RI, entry WV_RI into slot X (X kept).
+copy_out:
+    LDY      WV_RI
+.repeat 22, k
+    LDA      $0600 + 22 * k,x
+    STA      RS_F + 16 * k,y
+.endrepeat
+    LDA      SLEEP,x
+    STA      RS_SLEEP,y
+    RTS
+
+copy_in:
+    LDY      WV_RI
+.repeat 22, k
+    LDA      RS_F + 16 * k,y
+    STA      $0600 + 22 * k,x
+.endrepeat
+    LDA      RS_SLEEP,y
+    STA      SLEEP,x
+    RTS
+
+; Slot 21 lent (its object kept aside, the slot free), given back.
+lend_last:
+    LDA      WV_LENT
+    BEQ      @lend
+    RTS
+@lend:
+.repeat RS_FIELDS, k
+    RS_FIELD k, LDA
+    STA      WV_KEEP + k
+.endrepeat
+    LDA      #$00
+    STA      OBJ_STATE + LAST_SLOT
+    STA      SLEEP + LAST_SLOT
+    LDA      #$01
+    STA      WV_LENT
+    RTS
+
+back_last:
+    LDA      WV_LENT
+    BNE      @back
+    RTS
+@back:
+.repeat RS_FIELDS, k
+    LDA      WV_KEEP + k
+    RS_FIELD k, STA
+.endrepeat
+    LDA      #$00
+    STA      WV_LENT
+    RTS
+
+; Object X, made ahead, into the reserve while it has room (C set), its slot free (X kept).
+to_reserve:
+    JSR      reserve_room
+    BCC      @rts
+    STY      WV_RI
+    LDA      #$01
+    STA      RS_USED,y
+    STA      WV_RSANY
+    JSR      copy_out
+    LDA      #$00
+    STA      OBJ_STATE,x
+    STA      SLEEP,x
+    SEC
+@rts:
+    RTS
+
+; Each entry: once the game's window holds it, to a free slot (awake, the game's object); past
+; the wide view (or no objects made ahead), removed and its cell free again. WV_FREE kept.
+reserve_tend:
+    LDA      WV_RSANY
+    BNE      @go
+    RTS
+@go:
+    LDX      #RS_MAX - 1
+@entry:
+    LDA      RS_USED,x
+    BNE      @used
+    JMP      @next
+@used:
+    LDA      WV_AHEAD
+    BEQ      @remove
+    LDA      RS_X_LO,x                  ; its unit
+    STA      WV_T
+    LDA      RS_X_HI,x
+    JSR      units
+    STA      WV_UH
+    LDA      WV_T
+    STA      WV_UL
+    SEC                                 ; within the game's window?
+    SBC      WINDOW_LEFT
+    LDA      WV_UH
+    SBC      WINDOW_LEFT + 1
+    BMI      @outside
+    SEC
+    LDA      WINDOW_RIGHT
+    SBC      WV_UL
+    LDA      WINDOW_RIGHT + 1
+    SBC      WV_UH
+    BMI      @outside
+    LDA      WV_FREE                    ; to a free slot
+    BEQ      @next
+    STX      WV_RI
+    LDX      #FIRST_ENEMY
+@free:
+    LDA      OBJ_STATE,x
+    BEQ      @hand
+    INX
+    CPX      #SLOTS
+    BCC      @free
+    LDX      WV_RI
+    JMP      @next
+@hand:
+    JSR      copy_in
+    LDA      #$00
+    STA      SLEEP,x
+    DEC      WV_FREE
+    LDX      WV_RI
+    STA      RS_USED,x
+    JMP      @next
+@outside:
+    SEC                                 ; past the wide view: removed
+    LDA      WV_UL
+    SBC      WV_WLL
+    LDA      WV_UH
+    SBC      WV_WLH
+    BMI      @remove
+    SEC
+    LDA      WV_WRL
+    SBC      WV_UL
+    LDA      WV_WRH
+    SBC      WV_UH
+    BPL      @next
+@remove:
+    LDA      #$00
+    STA      RS_USED,x
+    LDY      RS_CELL,x
+    LDA      CELL_KIND,y
+    AND      #$7F
+    STA      CELL_KIND,y
+    LDA      CELL_ROW,y
+    AND      #$BF
+    STA      CELL_ROW,y
+@next:
+    DEX
+    BMI      @done
+    JMP      @entry
+@done:
+    RTS
+
+; X a free enemy slot, else slot 21 lent: where entry WV_RI takes its turn (copied in).
+turn_begin:
+    LDX      #FIRST_ENEMY
+@look:
+    LDA      OBJ_STATE,x
+    BEQ      @free
+    INX
+    CPX      #SLOTS
+    BCC      @look
+    JSR      lend_last
+    LDX      #LAST_SLOT
+@free:
+    STX      WV_RSLOT
+    JMP      copy_in
+
+; After a turn: gone (the entry free), else back into it; the slot free again, slot 21 back.
+turn_end:
+    LDX      WV_RSLOT
+    LDA      OBJ_STATE,x
+    BNE      @alive
+    LDY      WV_RI
+    STA      RS_USED,y
+    BEQ      @slot
+@alive:
+    JSR      copy_out
+@slot:
+    LDA      #$00
+    STA      OBJ_STATE,x
+    STA      SLEEP,x
+    JMP      back_last
+
+; The object loop's end ($E144, in place of LDA #0 / STA $0420): each entry awake runs its
+; behaviour in its slot; then the game's code (A = 0).
+wide_run:
+    LDA      WV_RSANY
+    BEQ      @end
+    LDA      #$00
+    STA      WV_RI
+@entry:
+    LDY      WV_RI
+    LDA      RS_USED,y
+    BEQ      @next
+    LDA      RS_SLEEP,y
+    BNE      @next
+    JSR      turn_begin
+    JSR      RUN_OBJECT
+    JSR      turn_end
+@next:
+    INC      WV_RI
+    LDA      WV_RI
+    CMP      #RS_MAX
+    BCC      @entry
+@end:
+    LDA      #$00
+    STA      $0420
+    RTS
+
+; The sprite builder's end ($FB04, $FB0A, in place of JMP $E1DD; bank 2 mapped): each entry's
+; animation step and sprites in its slot, then the game's.
+wide_spr_end:
+    LDA      WV_RSANY
+    BEQ      @end
+    LDA      #$00
+    STA      WV_RI
+@entry:
+    LDY      WV_RI
+    LDA      RS_USED,y
+    BEQ      @next
+    JSR      turn_begin
+    JSR      ANIMATE_ONE
+    LDX      WV_RSLOT
+    JSR      DRAW_ONE
+    JSR      turn_end
+@next:
+    INC      WV_RI
+    LDA      WV_RI
+    CMP      #RS_MAX
+    BCC      @entry
+@end:
+    JMP      SPRITES_END
+
 wide_end:
 .assert wide_end <= $3000, error, "widescreen code past the zone's code half"
 ```
@@ -1601,6 +1974,11 @@ def hooks(sym):
     put(2, 0x80D5, '20 2a 81', jsr(sym['wide_spr_x']))
     # The object loop of the enemies' slots (JSR $E156): an asleep object is not run.
     put(None, 0xE130, '20 56 e1', jsr(sym['wide_dispatch']))
+    # The reserve (margin_reserve): its entries' behaviours after the object loop, their
+    # animation and sprites at the sprite builder's end.
+    put(None, 0xE144, 'a9 00 8d 20 04', jsr(sym['wide_run']))
+    put(None, 0xFB04, '4c dd e1', jmp(sym['wide_spr_end']))
+    put(None, 0xFB0A, '4c dd e1', jmp(sym['wide_spr_end']))
     # Bank 12: the collision pass's target (LDA $0616,X): an asleep object is none.
     put(12, 0x8ADD, 'bd 16 06', jsr(sym['wide_target']))
     # The removal test of an object (LDA $00 / SEC, its unit): the wider of the game's window and
@@ -1619,7 +1997,9 @@ CHECKS = [(2, 0x812A, 0x24), (2, 0x8160, 0x40), (None, 0xC9C8, 7), (None, 0xC175
           # ahead come from (and the cell lookup it calls), the collision pass's next test.
           (None, 0xE156, 0x29), (None, 0xF114, 0xD4), (None, 0xF0E5, 0x2F), (12, 0x8AE0, 5),
           # The removal the wider test goes on to, the banks' mapping the terrain read uses.
-          (None, 0xE054, 0x1D), (None, 0xC90C, 0x2E)]
+          (None, 0xE054, 0x1D), (None, 0xC90C, 0x2E),
+          # The reserve: the animation step and sprites of one object, the sprite page's end.
+          (2, 0x8022, 0x40), (2, 0x8062, 0x0F), (2, 0x814E, 0x12), (None, 0xE1DD, 6)]
 
 # The testing aid: Felix never hurt by a touch (the contact's test of $03CD, which a hit sets to
 # $FF, reads 1: the game's "already hurt"). Pits and the timer still take a life.
@@ -1671,9 +2051,10 @@ EUROPE_PLACES = {
     0xFACD: 0xFAC2, 0xE130: 0xE125, 0xC9C8: 0xC9CB, 0xE156: 0xE14B, 0xF114: 0xF109,
     0xF0E5: 0xF0DA, 0xDFF8: 0xDFED, 0xF8DD: 0xF8D2, 0xC9A1: 0xC9A4,
     0xE035: 0xE02A, 0xF284: 0xF279, 0xE054: 0xE049, 0xC90C: 0xC90F,
+    0xE144: 0xE139, 0xFB04: 0xFAF9, 0xFB0A: 0xFAFF, 0xE1DD: 0xE1D2,
 }
 # Its hooks whose bytes differ (a JSR's target moved).
-EUROPE_ORIGINAL = {0xFACD: '20 cb c9', 0xE130: '20 4b e1'}
+EUROPE_ORIGINAL = {0xFACD: '20 cb c9', 0xE130: '20 4b e1', 0xFB04: '4c d2 e1', 0xFB0A: '4c d2 e1'}
 
 
 def pack(data, out):

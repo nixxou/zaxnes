@@ -382,6 +382,15 @@ const FELIX_OPTIONS: &[HackOption] = &[
         bit: 6,
         default: true,
     },
+    // The reserve: the objects made ahead kept in 16 extra objects, the game's slots left to its
+    // own spawns (read at `$501D`).
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra slots for the margins' enemies",
+        label_fr: "Cases en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
 ];
 
 /// Name of the Jackie Chan's Action Kung Fu (USA) widescreen patch.
