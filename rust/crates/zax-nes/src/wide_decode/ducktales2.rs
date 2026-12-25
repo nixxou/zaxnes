@@ -14,6 +14,12 @@
 //! * metatile `m` is CHR tiles `($55)[m]`, `($57)[m]`, `($59)[m]`, `($5B)[m]` (top left, top
 //!   right, bottom left, bottom right), its sub-palette bits `2 (m & 3)` of `($5D)[m >> 2]`.
 //!
+//! "DuckTales 2 Deluxe" (a hack, its PRG grown to 256 KiB, `F825B2A3`) takes the USA pack by its
+//! signatures and changes the format (its code at `$C925` and `$CA57`): 12 rows of screens down;
+//! room `8 r + s + 1` for screen `s` of row `r` (no room table); the room's bytes in bank
+//! `7 + ($C8)` (`$D39C`), the offset within that one bank. The rest is the USA's: the offsets'
+//! base at `$8000` and the metatile and tile tables in bank 4, the pointers at `$4B`.
+//!
 //! The nametables hold a room's line `y` at tile row `y / 8` (30 rows), the screens side by side
 //! (vertical mirroring). The status bar covers the picture's top 48 lines (rows 0-5 of the left
 //! nametable): the playfield at line `l` shows world line camera + `l`. A row whose columns do
@@ -50,6 +56,10 @@ const BANK_SIZE: usize = 0x4000;
 const LEVEL_BANK: usize = 4;
 const SCREENS_ACROSS: i32 = 8;
 const SCREENS_DOWN: i32 = 6;
+/// DuckTales 2 Deluxe: its screens down, and the RAM byte its level's bank is 7 plus.
+const DELUXE_SCREENS_DOWN: i32 = 12;
+const DELUXE_BANK: u16 = 0x00C8;
+const DELUXE_PRG: usize = 0x4_0000;
 const SCREEN_HEIGHT: i32 = 240;
 /// Tile rows of a screen.
 const SCREEN_ROWS: i32 = 30;
@@ -142,6 +152,17 @@ struct Level<'a> {
     /// Banks 4 and 5, end to end.
     banks: &'a [u8],
     pointers: [u16; 10],
+    /// DuckTales 2 Deluxe: the bank its rooms' bytes are in.
+    deluxe: Option<&'a [u8]>,
+}
+
+/// DuckTales 2 Deluxe's code: its PRG of 256 KiB, and in its fixed bank the room read of
+/// `$C92D` (`CMP #$0C`, 12 rows) and `$C935` (`CLC` / `ADC #$01`: the room from the grid).
+fn is_deluxe(prg_rom: &[u8]) -> bool {
+    let fixed = DELUXE_PRG - BANK_SIZE;
+    prg_rom.len() == DELUXE_PRG
+        && prg_rom.get(fixed + 0x092C..fixed + 0x0938)
+            == Some(&[0xC9, 0x0C, 0xB0, 0x0A, 0x0A, 0x0A, 0x0A, 0x05, 0x0B, 0x18, 0x69, 0x01][..])
 }
 
 impl<'a> Level<'a> {
@@ -157,7 +178,17 @@ impl<'a> Level<'a> {
                 return None;
             }
         }
-        Some(Self { banks, pointers })
+        let deluxe = if is_deluxe(memory.prg_rom) {
+            let bank = 7 + usize::from(memory.ram(DELUXE_BANK));
+            Some(memory.prg_rom.get(bank * BANK_SIZE..(bank + 1) * BANK_SIZE)?)
+        } else {
+            None
+        };
+        Some(Self {
+            banks,
+            pointers,
+            deluxe,
+        })
     }
 
     /// A byte of bank 4 at its CPU address `address` plus `index`.
@@ -176,24 +207,33 @@ impl<'a> Level<'a> {
         }
         let screen = x >> 5;
         let screen_row = y / SCREEN_ROWS;
-        if screen >= SCREENS_ACROSS || screen_row >= SCREENS_DOWN {
+        let down = if self.deluxe.is_some() {
+            DELUXE_SCREENS_DOWN
+        } else {
+            SCREENS_DOWN
+        };
+        if screen >= SCREENS_ACROSS || screen_row >= down {
             return None;
         }
         let line = (y % SCREEN_ROWS) << 3;
         let pixel = (x & 31) << 3;
-        let room = self.bank4(
-            self.pointers[0],
-            usize::try_from(screen_row * SCREENS_ACROSS + screen).ok()?,
-        )?;
+        let index = screen_row * SCREENS_ACROSS + screen;
+        let room = match self.deluxe {
+            Some(_) => u8::try_from(index + 1).ok()?,
+            None => self.bank4(self.pointers[0], usize::try_from(index).ok()?)?,
+        };
         if room == 0 {
             return None;
         }
         let base = u16::from(self.bank4(0x8000, 0)?) | (u16::from(self.bank4(0x8001, 0)?) << 8);
         let offset = base.wrapping_add(u16::from(room) << 6);
         let structure = usize::try_from(((line >> 2) & 0x38) | (pixel >> 5)).ok()?;
-        let block = *self
-            .banks
-            .get(usize::from(offset & 0x7FFF) + structure)?;
+        let block = match self.deluxe {
+            Some(bank) => *bank.get(usize::from(offset & 0x3FFF) + structure)?,
+            None => *self
+                .banks
+                .get(usize::from(offset & 0x7FFF) + structure)?,
+        };
         let quarter = usize::try_from(((pixel >> 4) & 1) | ((line >> 3) & 2)).ok()?;
         let metatile = self.bank4(self.pointers[1 + quarter], usize::from(block))?;
         let corner = usize::try_from(((x & 1) | ((y & 1) << 1)) & 3).ok()?;
@@ -227,6 +267,7 @@ mod tests {
         let level = Level {
             banks: &banks,
             pointers,
+            deluxe: None,
         };
         // World tile column 32 + 8 + 2 + 2 (pixel 80 of screen 1: structure 2, right half),
         // world tile row 30 + 4 + 2 + 1 (line 56 of row 1: structure row 1, lower half, its
@@ -234,5 +275,29 @@ mod tests {
         assert_eq!(level.tile(32 + 10, 30 + 7), Some((0x42, 3)));
         assert_eq!(level.tile(32 + 10, 7), None, "row 0 has no room there");
         assert_eq!(level.tile(-1, 0), None);
+    }
+
+    #[test]
+    fn deluxe_rooms_come_from_the_grid_and_their_bank() {
+        let mut banks = vec![0u8; 2 * BANK_SIZE];
+        banks[0] = 0x00;
+        banks[1] = 0x02;
+        let pointers = [
+            0x8100, 0x9000, 0x9100, 0x9200, 0x9300, 0x9400, 0x9500, 0x9600, 0x9700, 0x9800,
+        ];
+        // Screen 1 of row 8 (past the original's 6 rows): room 8 * 8 + 1 + 1 = 66, its bytes at
+        // $0200 + 66 * 64 of the level's own bank; structure 7, as above.
+        let mut bank = vec![0u8; BANK_SIZE];
+        bank[(0x0200 + 66 * 64 + 8 + 2) & 0x3FFF] = 7;
+        banks[0x1300 + 7] = 5;
+        banks[0x1600 + 5] = 0x42;
+        banks[0x1800 + 1] = 0b0000_1100;
+        let level = Level {
+            banks: &banks,
+            pointers,
+            deluxe: Some(&bank),
+        };
+        assert_eq!(level.tile(32 + 10, 8 * 30 + 7), Some((0x42, 3)));
+        assert_eq!(level.tile(32 + 10, 12 * 30), None, "12 rows down");
     }
 }

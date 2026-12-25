@@ -35,9 +35,11 @@ match unique; `tools/build.py` takes the build's own bytes there as the hooks' o
 the hooks' jumps and the routines `src/wide.s` calls, and assembles it with `-D SLOTS10`. The bank
 switch is checked up to its write only (`$D391`, 7 bytes): the UNROM to MMC3 conversion writes its
 register otherwise and takes the USA pack. Not taken: the (Europe) (Beta) (its code otherwise).
-"DuckTales 2 Deluxe" (its PRG grown to 256 KiB) takes the USA pack by its signatures, but its
-levels are not where the decoder reads them: its margins stay empty (the decoder's check of the
-nametables refuses the rows), the objects' sprites showing there.
+"DuckTales 2 Deluxe" (a hack, its PRG grown to 256 KiB, `F825B2A3`) takes the USA pack by its
+signatures. Its levels have their own format, which Zaxnes' decoder reads too (it knows the hack
+by its size and its room read at `$C92D`): 12 rows of screens down, room `8 r + s + 1` for
+screen `s` of row `r` (no room table), the rooms' bytes in bank `7 + ($C8)`; the offsets' base
+and the tables stay the USA's (bank 4).
 
 **Hack pack.** Zaxnes ships this hack as a hack pack, format 2, written by Zaxnes' shared builder
 (`hackpack.py`; `python -I tools/build.py <rom> --pack <out.zxpk>`, with `ZAXNES_TOOLS` set to
