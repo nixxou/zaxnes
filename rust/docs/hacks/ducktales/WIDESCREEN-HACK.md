@@ -22,7 +22,7 @@ the camera reported to Zaxnes for its smooth scrolling.
 | Source ROM | *DuckTales (USA)*, UxROM (mapper 2), 128 KiB PRG (8 banks of 16 KiB, bank 7 fixed at `$C000`), CHR-RAM, vertical mirroring |
 | Source data (iNES header excluded) | CRC-32 `EFB09075` |
 | Pack | `ducktales-usa-widescreen.zxpk` (format 2, `tools/build.py <rom> --pack <out>`), pack CRC `C0B6CF61` |
-| Other builds | *DuckTales (Europe)* (data CRC `D029F841`, PAL): `ducktales-europe-widescreen.zxpk`, and the same as NTSC (`--ntsc`) `ducktales-europe-ntsc-widescreen.zxpk`, for the ROMs of that code whose header says NTSC; the USA translations, ROM hacks and *DuckTales (World)* (The Disney Afternoon Collection, `45C33A1B`) take the USA pack by its signatures |
+| Other builds | *DuckTales (Europe)* (data CRC `D029F841`, PAL): `ducktales-europe-widescreen.zxpk`, and the same as NTSC (`--ntsc`) `ducktales-europe-ntsc-widescreen.zxpk`, for the ROMs of that code whose header says NTSC; *Wanpaku Duck Yume Bouken (Japan)* (`DCB7C0A1`): `ducktales-japan-widescreen.zxpk`; the USA translations, ROM hacks and *DuckTales (World)* (The Disney Afternoon Collection, `45C33A1B`) take the USA pack by its signatures |
 | Changes | hooks in banks 5, 6 and 7 (the fixed bank), checked and applied by Zaxnes; the ROM keeps its size; the code (about 1.6 KiB) in the zone fantôme |
 
 **Hack pack.** Written by Zaxnes' shared builder (`hackpack.py`, `ZAXNES_TOOLS` set to Zaxnes'
@@ -181,6 +181,17 @@ CRCs). Checked: the Europe ROM, the Spanish, French and Polish translations, the
 and the Disney Afternoon Collection's build take their pack (objects in the margins, the margins
 decoded).
 
+The Japanese build, *Wanpaku Duck Yume Bouken*, is the same engine with its fixed bank's code
+moved (15577 bytes differ) and its own screens in bank 4. Its pack is assembled with `-D JAPAN`
+(the sprite clear `$C274`, the bank switch `$FFD4`, the free slot search `$F706`) and placed by
+`JAPAN_PLACES` (`tools/build.py`): the gameplay loop's sprite clears `$DA6E` and `$DAD9` and its
+wait `$DB38`, the terrain lookup `$D3F3`, the distances `$F722`, `$D27C`, `$D2EB`, `$F3A8`,
+`$F2CB`, `$F334`, the hurt call `$EA2F` (`JSR $EA6B`), bank 6's slot call (`JSR $F706`); the
+checks at the same moved places (`$D38E`, `$C7EE`); banks 5 and 6 where the USA's are (bank 5's
+sprite set-up differs only in its tables' operands). The decoder takes its grid tables at `$CE95`,
+`$CE9F`, `$CFBD`, `$CFC7`. Checked as the USA's (the probes above): objects in the margins, the
+margins decoded, invincibility, smooth scrolling, the attacks' option, portable states.
+
 ## 8. Limits
 
 * During a vertical transition the objects are the game's (it clears them) and the margins show the
@@ -195,12 +206,7 @@ decoded).
 * With the margins, more objects live at once: the slots are full more often (the reserve keeps the
   entries; the edge spawner, one at a time, waits for its enemy to go).
 * The overclock removes lag frames, so a replay of the original's inputs may drift.
-* *Wanpaku Duck Yume Bouken (Japan)* (`DCB7C0A1`) is another build: its fixed bank's code moved
-  (15577 bytes differ: the bank switch at `$FFD4`, the free slot search at `$F706`, the sprite
-  clear at `$C274`, the gameplay loop's calls at `$DA6E`, `$DAD9`, `$DB38`, the terrain lookup at
-  `$D3F3`, the distances at `$D27C`, `$D2EB`, `$F3A8`, `$F722`, `$F2CB`, `$F334`, the hurt call at
-  `$EA2F`) and its level data too (bank 4's screens, the grid tables at `$CE95` up): it needs a
-  port of its own and takes no pack (it keeps the plain widescreen from the nametables).
+* The betas and the other ROM hacks of the archive were not tried.
 
 ---
 
@@ -326,11 +332,17 @@ LIST_XHI        = $60           ; pointers to the level list's x high and low by
 LIST_XLO        = $62
 SCAN_DIRECTION  = $4B           ; the list scan's direction: bit 0 right, bit 1 left
 
-; The game's routines.
+; The game's routines (-D JAPAN: Wanpaku Duck Yume Bouken, its fixed bank's code moved).
+.ifdef JAPAN
+CLEAR_OAM       = $C274
+SWITCH_BANK     = $FFD4
+FREE_SLOT       = $F706
+.else
 CLEAR_OAM       = $C267         ; hides the sprites of the page
 SWITCH_BANK     = $FFDE         ; A: the bank mapped at $8000 (kept in $E7)
-FRAME_WAIT      = $FFAC         ; the task's wait for the next frame
 FREE_SLOT       = $F7BE         ; X: a free slot of 1-15, carry set when none
+.endif
+FRAME_WAIT      = $FFAC         ; the task's wait for the next frame
 SPAWN_FAILED    = $AF64         ; bank 6: the spawn's test of the slot (BCS: none)
 SCAN_RIGHT_DONE = $AF15         ; bank 6: the scan right's end, the left cursor's turn
 SCAN_LEFT_DONE  = $AEDC         ; bank 6: the scan left's end, the right cursor's turn
@@ -1222,7 +1234,8 @@ wide_end:
 ```python
 """Builds the DuckTales (USA) widescreen hack pack.
 
-Usage: python -I tools/build.py <DuckTales (USA).nes or (Europe)> --pack <out.zxpk> [--ntsc]
+Usage: python -I tools/build.py <DuckTales (USA).nes, (Europe) or Wanpaku Duck Yume Bouken (Japan)>
+           --pack <out.zxpk> [--ntsc]
 
 src/wide.s is assembled (ca65 + ld65, run through WSL when not on the PATH) for $2000, the zone
 fantôme Zaxnes shows to instruction fetches only from power-on (the code reads no data of its
@@ -1238,7 +1251,9 @@ of their own, applied while their option is on, with or without the widescreen.
 From the European ROM, its pack (PAL; with --ntsc the same pack for the ROMs of that code whose
 header says NTSC): the same code and the same places but five in the fixed bank (`europe_place`:
 the gameplay loop's three calls 20 bytes earlier, the hurt routine's 20 bytes earlier, calling
-$EB4A).
+$EB4A). From the Japanese ROM (Wanpaku Duck Yume Bouken), its pack: -D JAPAN (three routines the
+code calls elsewhere) and its own places (`JAPAN_PLACES`): the same engine, its fixed bank's code
+moved.
 """
 
 import os
@@ -1249,6 +1264,7 @@ import zlib
 
 SOURCE_CRC = 0xEFB09075
 EUROPE_CRC = 0xD029F841         # DuckTales (Europe): five fixed-bank places moved; a pack, PAL
+JAPAN_CRC = 0xDCB7C0A1          # Wanpaku Duck Yume Bouken (Japan): the fixed bank's code moved
 BANK_SIZE = 0x4000
 PRG_BANKS = 8
 PRG_SIZE = PRG_BANKS * BANK_SIZE
@@ -1283,13 +1299,44 @@ def europe_place(bank, address, original):
     return address, original
 
 
-def hooks(sym, europe=False):
-    """The patches: (group, bank, address, original bytes, new bytes); bank 7 is the fixed one."""
+# Wanpaku Duck Yume Bouken (Japan): the places that moved, (bank, USA address): (its address, its
+# original bytes when they differ). Found by the bytes around each place; the code there is the
+# USA's but its operands.
+JAPAN_PLACES = {
+    (FIXED, 0xDBC7): (0xDAD9, '20 74 c2'), (FIXED, 0xDB57): (0xDA6E, '20 74 c2'),
+    (6, 0xAF61): (0xAF61, '20 06 f7'), (FIXED, 0xD3B5): (0xD3F3, None),
+    (FIXED, 0xF7DA): (0xF722, None), (FIXED, 0xD23E): (0xD27C, None),
+    (FIXED, 0xD2AD): (0xD2EB, None), (FIXED, 0xF460): (0xF3A8, None),
+    (FIXED, 0xF383): (0xF2CB, None), (FIXED, 0xF3EC): (0xF334, None),
+    (FIXED, 0xEB22): (0xEA2F, '20 6b ea'), (FIXED, 0xDC26): (0xDB38, None),
+    # Checks.
+    (FIXED, 0xC267): (0xC274, None), (FIXED, 0xFFDE): (0xFFD4, None),
+    (FIXED, 0xF7BE): (0xF706, None), (FIXED, 0xD350): (0xD38E, None),
+    (FIXED, 0xC7B0): (0xC7EE, None),
+}
+
+
+def japan_place(bank, address, original):
+    """Wanpaku Duck Yume Bouken (Japan): the place of a USA hook or check."""
+    moved, bytes_there = JAPAN_PLACES.get((bank, address), (address, None))
+    return moved, bytes_there or original
+
+
+def place_for(build):
+    return {'europe': europe_place, 'japan': japan_place}.get(
+        build, lambda bank, address, original: (address, original))
+
+
+def hooks(sym, build='usa'):
+    """The patches: (group, bank, address, original bytes, new bytes); bank 7 is the fixed one.
+    `new` may be a function of the hook's address in the build (a JMP past the replaced code)."""
     out = []
+    place = place_for(build)
 
     def put(group, bank, address, original, new):
-        if europe:
-            address, original = europe_place(bank, address, original)
+        address, original = place(bank, address, original)
+        if callable(new):
+            new = new(address)
         out.append((group, bank, address, bytes.fromhex(original), bytes(new)))
 
     # Sprites: the cull's screen x (BEQ $8106, the object on the screen, else the game's test at
@@ -1312,10 +1359,11 @@ def hooks(sym, europe=False):
     put('enemies', FIXED, 0xF7DA, 'ad 20 07', jmp(sym['wide_dist_player']))
     for address in (0xD23E, 0xD2AD, 0xF460):
         put('enemies', FIXED, address, DIST_PLAYER,
-            jsr(sym['wide_dist_player']) + jmp(address + 21))
+            lambda at: jsr(sym['wide_dist_player']) + jmp(at + 21))
     for address in (0xF383, 0xF3EC):
-        put('enemies', FIXED, address, DIST_ZP, jsr(sym['wide_dist_zp']) + jmp(address + 19))
-    put('enemies', 6, 0x80FB, DIST_ZP, jsr(sym['wide_dist_hit']) + jmp(0x80FB + 19))
+        put('enemies', FIXED, address, DIST_ZP,
+            lambda at: jsr(sym['wide_dist_zp']) + jmp(at + 19))
+    put('enemies', 6, 0x80FB, DIST_ZP, lambda at: jsr(sym['wide_dist_hit']) + jmp(at + 19))
     # Invincibility: the hurt state's loss of a hit point ($EB5E) left out.
     put('invincible', FIXED, 0xEB22, '20 5e eb', bytes([0xEA, 0xEA, 0xEA]))
     # The gameplay loop's wait: the camera reported (smooth scrolling).
@@ -1378,10 +1426,12 @@ def pack(data, out, crc=SOURCE_CRC, ntsc=False):
         sys.exit('ZAXNES_TOOLS: the rust/tools folder of Zaxnes (its hackpack.py) is needed')
     sys.path.insert(0, tools)
     import hackpack
-    code, sym = assemble()
+    build = {EUROPE_CRC: 'europe', JAPAN_CRC: 'japan'}.get(crc, 'usa')
+    code, sym = assemble(['JAPAN'] if build == 'japan' else [])
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
-    europe = crc == EUROPE_CRC
-    name = 'DuckTales (Europe)' + (' (NTSC)' if ntsc else '') if europe else 'DuckTales (USA)'
+    europe = build == 'europe'
+    name = {'europe': 'DuckTales (Europe)' + (' (NTSC)' if ntsc else ''),
+            'japan': 'Wanpaku Duck Yume Bouken (Japan)'}.get(build, 'DuckTales (USA)')
     result = hackpack.Pack(f'{name} widescreen', code[:used],
                            region='pal' if europe and not ntsc else 'ntsc', mappers=(2,))
     widescreen = result.component('widescreen')
@@ -1395,10 +1445,11 @@ def pack(data, out, crc=SOURCE_CRC, ntsc=False):
             'smooth_scroll', label='Smooth scrolling (from game RAM)',
             label_fr='Défilement lissé (RAM du jeu)'),
     }
+    place = place_for(build)
     for group, checks in CHECKS.items():
         for bank, address, length in checks:
-            groups[group].check(bank, address, length)
-    for group, bank, address, original, new in hooks(sym, europe):
+            groups[group].check(bank, place(bank, address, '')[0], length)
+    for group, bank, address, original, new in hooks(sym, build):
         groups[group].hook(bank, address, original, new)
     # Portable savestates (zax-nes portable_state_tests.rs): a state made with or without the
     # hack goes on the same in the other mode.
@@ -1416,7 +1467,7 @@ def main():
     header = 16 if image[:4] == b'NES\x1a' else 0
     data = bytes(image[header:])
     crc = zlib.crc32(data)
-    assert crc in (SOURCE_CRC, EUROPE_CRC), 'not DuckTales (USA) or (Europe)'
+    assert crc in (SOURCE_CRC, EUROPE_CRC, JAPAN_CRC), 'not DuckTales (USA), (Europe) or (Japan)'
     pack(data, sys.argv[3], crc, '--ntsc' in sys.argv[4:])
 
 

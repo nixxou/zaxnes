@@ -90,8 +90,17 @@ Hackset archive `DuckTales.7z` (metadata `DuckTales.json`): 30 dumps.
 - **DuckTales (Europe) [!]** `D029F841`, PAL: same code but five fixed-bank places (the gameplay
   loop's calls and the hurt call 20 bytes earlier), same level data: its own pack (PAL) and an NTSC
   twin, the same decoder.
-- **Wanpaku Duck Yume Bouken (Japan) [!!]** `DCB7C0A1`: another build (15577 bytes of the fixed
-  bank differ, the bank switch, the sprite set-up, the terrain lookup and the level tables moved or
-  changed, bank 4's screens differ): needs a port of its own (places and decoder). Not done.
+- **Wanpaku Duck Yume Bouken (Japan) [!!]** `DCB7C0A1`: the same engine, its fixed bank's code
+  moved (15577 bytes) and its own screens: its own pack (`-D JAPAN`: `$C274`, `$FFD4`, `$F706`;
+  `JAPAN_PLACES` in `tools/build.py`, each place found by the bytes around it) and the decoder with
+  its grid tables at `$CE95`/`$CE9F`/`$CFBD`/`$CFC7` (`ducktales::JAPAN`). Checked as the USA's.
 - The USA translations, the control fix hack and DuckTales (World) (The Disney Afternoon
   Collection, `45C33A1B`, 31 bytes of bank 5): every hook and check of the USA pack matches.
+- All checked with probes (`ducktaleswide/probes/zz_dt_probe.rs`, `probe_builds`): each takes its
+  pack, objects in the margins (33-47 sprites at once), margins decoded; Europe and Japan also
+  invincibility, smooth scrolling and the attacks' option; portable states survey on the three packs.
+- Not tried: the two USA betas, the Japanese beta, the other ROM hacks of the archive.
+
+Packs (pack CRC): `ducktales-usa-widescreen.zxpk` `C0B6CF61`, `ducktales-europe-widescreen.zxpk`
+`B67D24F6`, `ducktales-europe-ntsc-widescreen.zxpk` `0BA6ECD8`, `ducktales-japan-widescreen.zxpk`
+`8A7BE909`.

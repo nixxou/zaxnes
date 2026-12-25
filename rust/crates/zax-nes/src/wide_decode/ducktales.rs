@@ -1,4 +1,5 @@
-//! `DuckTales` (USA), and (Europe): the margins of a level, decoded from its layout in PRG-ROM.
+//! `DuckTales` (USA), (Europe), and Wanpaku Duck Yume Bouken (Japan): the margins of a level,
+//! decoded from its layout in PRG-ROM.
 //!
 //! A level is a grid of screens (`$CE57,X` rows, `$CE61,X` screens a row, the grid at the
 //! pointer `$CF7F/$CF89,X` of the fixed bank, `X` the level `$F6`; `$FF` no screen). Screen `s`
@@ -26,13 +27,37 @@
 
 use super::{megaman, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
-/// The decoder.
-pub struct DuckTales;
+/// The decoder of a build: where its fixed bank keeps the levels' grid tables.
+pub struct DuckTales {
+    /// The grid's rows, screens a row, and the pointer's low and high bytes, by level.
+    grid_rows: u16,
+    grid_width: u16,
+    grid_low: u16,
+    grid_high: u16,
+}
+
+/// `DuckTales` (USA), and (Europe).
+pub const USA: DuckTales = DuckTales {
+    grid_rows: 0xCE57,
+    grid_width: 0xCE61,
+    grid_low: 0xCF7F,
+    grid_high: 0xCF89,
+};
+
+/// Wanpaku Duck Yume Bouken (Japan): the same layout, the tables moved (`$C7EE` reads them).
+pub const JAPAN: DuckTales = DuckTales {
+    grid_rows: 0xCE95,
+    grid_width: 0xCE9F,
+    grid_low: 0xCFBD,
+    grid_high: 0xCFC7,
+};
 
 /// CRC-32 of the ROM's data, iNES header excluded.
 pub const SOURCE_CRC: u32 = 0xEFB0_9075;
 /// CRC-32 of `DuckTales` (Europe)'s data: the same levels, grid and tables.
 pub const SOURCE_CRC_EUROPE: u32 = 0xD029_F841;
+/// CRC-32 of Wanpaku Duck Yume Bouken (Japan)'s data.
+pub const SOURCE_CRC_JAPAN: u32 = 0xDCB7_C0A1;
 
 const LEVEL: u16 = 0x00F6;
 const TILESET: u16 = 0x00F7;
@@ -48,10 +73,6 @@ const BANK_SIZE: usize = 0x4000;
 const SCREENS_BANK: usize = 4;
 const FIXED_BANK: usize = 7;
 const LEVELS: u8 = 10;
-const GRID_ROWS: u16 = 0xCE57;
-const GRID_WIDTH: u16 = 0xCE61;
-const GRID_LOW: u16 = 0xCF7F;
-const GRID_HIGH: u16 = 0xCF89;
 const SCREEN_SIZE: usize = 72;
 const METATILES: usize = 0x3300;
 const TILES: [usize; 4] = [0x3B00, 0x3C00, 0x3D00, 0x3E00];
@@ -88,7 +109,7 @@ impl MarginDecoder for DuckTales {
         let row_played = memory.ram(ROW);
         let decode =
             |grid_row: u8, columns: &mut dyn Iterator<Item = i32>, out: &mut Vec<DecodedTile>| {
-                Level::read(memory, grid_row).is_some_and(|level| {
+                Level::read(self, memory, grid_row).is_some_and(|level| {
                     megaman::decode_row(
                         memory,
                         *row,
@@ -125,7 +146,7 @@ struct Level<'a> {
 }
 
 impl<'a> Level<'a> {
-    fn read(memory: &DecoderMemory<'a>, row: u8) -> Option<Self> {
+    fn read(build: &DuckTales, memory: &DecoderMemory<'a>, row: u8) -> Option<Self> {
         let level = memory.ram(LEVEL);
         if level >= LEVELS {
             return None;
@@ -134,13 +155,13 @@ impl<'a> Level<'a> {
             .prg_rom
             .get(FIXED_BANK * BANK_SIZE..(FIXED_BANK + 1) * BANK_SIZE)?;
         let at = |address: u16| fixed.get(usize::from(address - 0xC000)).copied();
-        let rows = at(GRID_ROWS + u16::from(level))?;
-        let width = at(GRID_WIDTH + u16::from(level))?;
+        let rows = at(build.grid_rows + u16::from(level))?;
+        let width = at(build.grid_width + u16::from(level))?;
         if row >= rows || width == 0 {
             return None;
         }
-        let grid = usize::from(at(GRID_LOW + u16::from(level))?)
-            | (usize::from(at(GRID_HIGH + u16::from(level))?) << 8);
+        let grid = usize::from(at(build.grid_low + u16::from(level))?)
+            | (usize::from(at(build.grid_high + u16::from(level))?) << 8);
         let start = grid.checked_sub(0xC000)? + usize::from(row) * usize::from(width);
         let screens = fixed.get(start..start + usize::from(width))?;
         Some(Self {
