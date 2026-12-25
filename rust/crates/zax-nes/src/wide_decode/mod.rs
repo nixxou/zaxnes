@@ -21,6 +21,7 @@ mod faxanadu;
 mod ff1;
 mod former_dawn;
 pub mod guest;
+mod jackiechan;
 mod kirby;
 mod megaman;
 mod megaman1;
@@ -361,6 +362,9 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         | faxanadu::SOURCE_CRC_REV1
         | faxanadu::SOURCE_CRC_EUROPE
         | faxanadu::SOURCE_CRC_JAPAN => Some(&faxanadu::Faxanadu),
+        jackiechan::SOURCE_CRC | jackiechan::SOURCE_CRC_EUROPE | jackiechan::SOURCE_CRC_JAPAN => {
+            Some(&jackiechan::JackieChan)
+        }
         _ => None,
     }
 }
@@ -447,6 +451,9 @@ pub fn for_patch(patch: &str) -> Option<&'static dyn MarginDecoder> {
         crate::builtin_patches::METROID_USA | crate::builtin_patches::METROID_EUROPE => {
             Some(&metroid::Metroid)
         }
+        crate::builtin_patches::JACKIECHAN_USA
+        | crate::builtin_patches::JACKIECHAN_EUROPE
+        | crate::builtin_patches::JACKIECHAN_JAPAN => Some(&jackiechan::JackieChan),
         _ => None,
     }
 }

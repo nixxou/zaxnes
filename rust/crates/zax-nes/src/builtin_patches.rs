@@ -247,9 +247,16 @@ pub const MEGAMAN6_USA: &str = "Mega Man 6 (USA) widescreen";
 /// Name of the Rockman 6 (Japan) widescreen patch (advanced mode).
 pub const ROCKMAN6_JAPAN: &str = "Rockman 6 (Japan) widescreen";
 
+/// Name of the Jackie Chan's Action Kung Fu (USA) widescreen patch.
+pub const JACKIECHAN_USA: &str = "Jackie Chan's Action Kung Fu (USA) widescreen";
+/// Name of the Jackie Chan's Action Kung Fu (Europe) widescreen patch (advanced mode).
+pub const JACKIECHAN_EUROPE: &str = "Jackie Chan's Action Kung Fu (Europe) widescreen";
+/// Name of the Jackie Chan (Japan) widescreen patch (advanced mode).
+pub const JACKIECHAN_JAPAN: &str = "Jackie Chan (Japan) widescreen";
+
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 72] = [
+const CATALOGUE: [BuiltinPatch; 75] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -2000,6 +2007,71 @@ const CATALOGUE: [BuiltinPatch; 72] = [
         zone_data: false,
         idle_loop: None,
     },
+    BuiltinPatch {
+        name: JACKIECHAN_USA,
+        game: "Jackie Chan's Action Kung Fu",
+        rom_name: "Jackie Chan's Action Kung Fu (USA)",
+        source_crc: 0x45A4_1784,
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme (widescreen MMC5),
+        // the hooks checked and applied by the core; the ROM keeps its size (`jackiechanwide`,
+        // `tools/build.py --pack`).
+        bps: &[],
+        pack_file: "jackiechan-usa-widescreen.zxpk",
+        options: JACKIECHAN_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the objects.
+        advanced: true,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop's wait: LDA $5B / BEQ (the NMI sets $5B).
+        idle_loop: Some((0xE090, 0xE093)),
+    },
+    BuiltinPatch {
+        name: JACKIECHAN_EUROPE,
+        game: "Jackie Chan's Action Kung Fu",
+        rom_name: "Jackie Chan's Action Kung Fu (Europe)",
+        source_crc: 0x7AE5_C002,
+        // The USA hack's pack built from the European ROM, PAL: the same code at the same places
+        // (`jackiechanwide`, `tools/build.py --pack`).
+        bps: &[],
+        pack_file: "jackiechan-europe-widescreen.zxpk",
+        options: JACKIECHAN_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the objects.
+        advanced: true,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop's wait: LDA $5B / BEQ (the NMI sets $5B).
+        idle_loop: Some((0xE090, 0xE093)),
+    },
+    BuiltinPatch {
+        name: JACKIECHAN_JAPAN,
+        game: "Jackie Chan's Action Kung Fu",
+        rom_name: "Jackie Chan (Japan)",
+        source_crc: 0x5928_0BEC,
+        // The USA hack built for the Japanese code (`jackiechanwide`, `tools/build.py --pack`:
+        // the same code and RAM, bank 11's scroll from $B400 on 21 bytes earlier, the damage 9
+        // bytes later, the enemies' making from $F400 on 9 earlier).
+        bps: &[],
+        pack_file: "jackiechan-japan-widescreen.zxpk",
+        options: JACKIECHAN_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the objects.
+        advanced: true,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop's wait: LDA $5B / BEQ (the NMI sets $5B).
+        idle_loop: Some((0xE090, 0xE093)),
+    },
 ];
 
 /// The options of the Kirby's Adventure pack.
@@ -2907,6 +2979,75 @@ const NG3_OPTIONS: &[HackOption] = &[
     // With the objects awake, the second list's objects made ahead in the hack's reserve (its
     // own RAM, not the game's slots) where they live; off, shown still there (the previews) until
     // the game makes them; read at `$501D` bit 1.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra slots for the margins' enemies",
+        label_fr: "Cases en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+];
+
+/// The options of the Jackie Chan's Action Kung Fu pack, the bits of the other packs.
+const JACKIECHAN_OPTIONS: &[HackOption] = &[
+    // The objects in the margins: the game's removal bounds 64 pixels past the wide view, the
+    // section's enemies made at its edges; off, the objects as the original.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // No damage (the damage routine adds 0 to the life; pits still kill).
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time ($3006 = 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($7A:$62) reported after the frame's logic (WIDE-PARITY).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The enemies made ahead asleep (drawn, not run) until where the game would make them.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis figés dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The asleep enemies drawn in grey (`$3101 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: true,
+    },
+    // Jackie's attacks kept to the original screen, as in the game.
+    HackOption {
+        key: "jackie_attacks_4_3",
+        label: "Jackie's attacks limited to 4:3",
+        label_fr: "Attaques de Jackie limitées au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The pass ahead takes a slot only when two of the nine enemy slots are free (`$301D` bit 1).
     HackOption {
         key: "margin_reserve",
         label: "Extra slots for the margins' enemies",
