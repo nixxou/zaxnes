@@ -22,7 +22,7 @@ original screen (a free slot gets it); emptied on an area change or a death.
 | Game | Enemy slots | Fields (to confirm) | State |
 |---|---|---|---|
 | Batman | 6 of the list (1-6) | `$0500`-`$05F0` (16 x 16) + `$04F4` (the creation `$8CCC` writes those; `$0400`-`$0480` are banks 2-4, not objects); active bits `$A4`/`$A5`; `$AF` drifts in the game itself (shots), not a count to trust | DONE: reserve of 14 (17 bytes each, `$3400`): made through slot 6 lent (`$8CB5`/`$8D25`), run after the object loop (`$DD89`, `$80B4` with `$1D`/`$1E` = 0), drawn after `$CA20` (`$DD9D`, slot 6 lent, `$EC` = 0), handed to the game by the list's own entry or at the original window with 2 slots free; emptied on `$88` change or a camera jump. 6000 frames at margin 248: 8-9 alive at once (6 before), mean 4.8 (2.6-3.3), awake or asleep; margin 0 and option off: RAM equal to the previous pack (5000 frames). Pitfalls met: 32-byte entries overflow Y past 8 entries; the wide window reaches M + 95 past the screen (16-bit test) |
-| Jackie Chan | 9 (7-15) | | |
+| Jackie Chan | 9 (7-15) | candidates (count of `,X`/`,Y` uses): `$0600`-`$06F0` (16 x 16), `$0740`-`$0790` (6), `$05B0`-`$05F0` (5) - to confirm which are per slot; pass ahead + memo of 8 already in `wide.s` | next |
 | Chip 'n Dale | 11 (6-15) | | |
 | Felix | 12 (10-21) | | |
 | Shatterhand | 12 (0-11) | | |
@@ -36,3 +36,5 @@ original screen (a free slot gets it); emptied on an area change or a death.
 Label to change once done: "Extra slots for the margins' enemies / Cases en plus pour les ennemis
 des marges" everywhere (today Contra says "Slots kept for the screen's enemies", GnG and SMB3 "A
 slot kept for the game's enemies").
+
+Probe kept outside the repo: C:/zaxbuild/tmp-widenew/zz_probe_reserve.rs (probe_run, probe_batman_count, probe_ram_hash; needs the contra accessors patch).
