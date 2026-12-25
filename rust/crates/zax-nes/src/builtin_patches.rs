@@ -268,6 +268,68 @@ pub const MEGAMAN5_EUROPE: &str = "Mega Man 5 (Europe) widescreen";
 pub const MEGAMAN6_USA: &str = "Mega Man 6 (USA) widescreen";
 /// Name of the Rockman 6 (Japan) widescreen patch (advanced mode).
 pub const ROCKMAN6_JAPAN: &str = "Rockman 6 (Japan) widescreen";
+/// Name of the Felix the Cat (USA) widescreen patch (advanced mode).
+pub const FELIX_USA: &str = "Felix the Cat (USA) widescreen";
+/// Name of the Felix the Cat (Europe) widescreen patch (advanced mode).
+pub const FELIX_EUROPE: &str = "Felix the Cat (Europe) widescreen";
+
+/// The options of the Felix the Cat pack: the objects in the margins, the overclock, a testing
+/// aid and the smooth scrolling, components of their own.
+const FELIX_OPTIONS: &[HackOption] = &[
+    // The objects of the game's window (it runs them some 96 pixels past each edge of the
+    // screen) drawn in the margins; off, the sprites stay on the original screen.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // No damage from a touch (pits and the timer still take a life).
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time ($5006 = 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($B7:$B9, Felix's x fraction $062C when it follows him) reported at the
+    // gameplay loop's wait (WIDE-PARITY).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D?filement liss? (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The stage map's objects of the columns past the game's window, within the wide view, made
+    // ahead (the game's own spawn) asleep: drawn, not run, touching nothing, woken where the
+    // game would make them; off, they appear where the game makes them (its window, some 96
+    // pixels past the screen: past it the game keeps no terrain they could live on).
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis fig?s dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The enemies asleep in the margins drawn in grey (`$3101 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis fig?s en gris",
+        bit: 6,
+        default: true,
+    },
+];
 
 /// Name of the Jackie Chan's Action Kung Fu (USA) widescreen patch.
 pub const JACKIECHAN_USA: &str = "Jackie Chan's Action Kung Fu (USA) widescreen";
@@ -278,7 +340,7 @@ pub const JACKIECHAN_JAPAN: &str = "Jackie Chan (Japan) widescreen";
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 86] = [
+const CATALOGUE: [BuiltinPatch; 88] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -2331,6 +2393,51 @@ const CATALOGUE: [BuiltinPatch; 86] = [
         zone_data: true,
         // The main loop's wait for the NMI ($C47C), as the USA build's.
         idle_loop: Some((0xC482, 0xC485)),
+    },
+    BuiltinPatch {
+        name: FELIX_USA,
+        game: "Felix the Cat",
+        rom_name: "Felix the Cat (USA)",
+        source_crc: 0x2CAA_E01C,
+        // A hack pack (`felixthecatwide`, `tools/build.py --pack`): the code in the zone
+        // fant?me, the hooks checked and applied by the core (the objects' sprites in the
+        // margins, the settings at the NMI's end); "Invincible" and the smooth scrolling
+        // components of their own. The margins are the margin decoder's.
+        bps: &[],
+        pack_file: "felix-usa-widescreen.zxpk",
+        options: FELIX_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the objects.
+        advanced: true,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fant?me.
+        zone_data: true,
+        // The main loop's wait for the NMI: LDA $29 / BPL (the NMI sets bit 7).
+        idle_loop: Some((0xC17B, 0xC17E)),
+    },
+    BuiltinPatch {
+        name: FELIX_EUROPE,
+        game: "Felix the Cat",
+        rom_name: "Felix the Cat (Europe)",
+        source_crc: 0xFBD4_8274,
+        // The USA hack built for the European code (`felixthecatwide`, -D EUROPE: the same code
+        // and RAM, its fixed bank's code moved by 3 then 11 bytes); a PAL pack.
+        bps: &[],
+        pack_file: "felix-europe-widescreen.zxpk",
+        options: FELIX_OPTIONS,
+        after_other_way_state: None,
+        advanced: true,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fant?me.
+        zone_data: true,
+        // The same wait, at the same place.
+        idle_loop: Some((0xC17B, 0xC17E)),
     },
 ];
 

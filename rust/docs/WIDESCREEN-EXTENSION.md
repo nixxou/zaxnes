@@ -409,6 +409,14 @@ How the core uses it (`NesCore::run_frame`, then `Ppu2C02::decode_margins`):
    game whose attribute bytes for the row coming in at one edge also colour the next row, still
    on the screen.
 
+   Without a vertical margin, a decoder whose `fills_first_row_margins()` is true (default
+   false; Felix the Cat) is still asked, through `decode_extra_row`, for the side margins of the
+   row above the first captured one when that row starts above the screen (its line with fine Y 1
+   above line 0: a fine Y scroll past 1 leaves the PPU no row of it), and the screen's columns 0
+   and 31 of it (the masked and the redrawn columns); its centre stays the PPU's. Without it a
+   game that scrolls vertically with no status bar on top showed a band of empty margins over its
+   first lines.
+
 4. A decoder whose `redrawn_right_columns()` is `n` (default 0) is also asked for the screen
    columns `32 - n` to 31 of each row, and those columns' nametable records of a decoded row are
    replaced. The wide picture composes the centre of that band from the records from
@@ -482,6 +490,7 @@ Decoders run only while the built-in patches are on for the game in play (see 7)
 | Mega Man 5 (USA) (data CRC-32 `3EDCF7E8`), Rockman 5 (Japan) (`FDDF2135`) and (Europe) (`A4DCF72E`, its per-screen table 2 bytes earlier), unpatched and with their built-in patches | the stage layout in PRG-ROM, within the section being played | `megaman5.rs` (Mega Man 3's `Layout`), see below |
 | Mega Man 6 (USA) (data CRC-32 `988798A8`) and Rockman 6 (Japan) (`2D664D99`), unpatched and with their built-in patches | the stage map in PRG-ROM through the pointers the game keeps in RAM, within the part of the stage the camera may show | `megaman6.rs`, see below |
 | Metroid (USA) (data CRC-32 `70080810`) and (Europe) (`7751588D`, its tables at the same places), unpatched and with their built-in patches | the world map's rooms around the screen: the two the game keeps in PRG-RAM, the others built from the area's data as the game does; vertical margin, overscan | `metroid.rs`, see below |
+| Felix the Cat (USA) (data CRC-32 `2CAAE01C`) and (Europe) (`FBD48274`, the same RAM and stage format), unpatched and with their built-in patches | the stage's columns: the game's ring in PRG-RAM, past it decoded from PRG-ROM as the game does; the stage above the screen in a vertical margin | `felix.rs`, see its module and `docs/hacks/felixthecat` |
 
 Mega Man 2: a stage lives in PRG bank `$2A & 7` (`$2A` the stage), as the game's collision lookup
 (`$CBC3`) and column drawer (`$C96B`) read it. Screen `s` is 64 bytes at `$8500 + 64 s`, 8 columns
