@@ -46,6 +46,8 @@ Man 5 (USA) one, an advanced mode as well
 ([`hacks/megaman5/WIDESCREEN-HACK.md`](hacks/megaman5/WIDESCREEN-HACK.md)), and the Mega
 Man 6 (USA) one, an advanced mode as well
 ([`hacks/megaman6/WIDESCREEN-HACK.md`](hacks/megaman6/WIDESCREEN-HACK.md)), and the
+Ghosts'n Goblins (USA) one, built for Europe and Makaimura (Japan) too, an advanced mode as well
+([`hacks/ghostsngoblins/WIDESCREEN-HACK.md`](hacks/ghostsngoblins/WIDESCREEN-HACK.md)), and the
 Metroid (USA) one, an advanced mode as well
 ([`hacks/metroid/WIDESCREEN-HACK.md`](hacks/metroid/WIDESCREEN-HACK.md)).
 
@@ -481,6 +483,7 @@ Decoders run only while the built-in patches are on for the game in play (see 7)
 | Mega Man 5 (USA) (data CRC-32 `3EDCF7E8`), Rockman 5 (Japan) (`FDDF2135`) and (Europe) (`A4DCF72E`, its per-screen table 2 bytes earlier), unpatched and with their built-in patches | the stage layout in PRG-ROM, within the section being played | `megaman5.rs` (Mega Man 3's `Layout`), see below |
 | Mega Man 6 (USA) (data CRC-32 `988798A8`) and Rockman 6 (Japan) (`2D664D99`), unpatched and with their built-in patches | the stage map in PRG-ROM through the pointers the game keeps in RAM, within the part of the stage the camera may show | `megaman6.rs`, see below |
 | Metroid (USA) (data CRC-32 `70080810`) and (Europe) (`7751588D`, its tables at the same places), unpatched and with their built-in patches | the world map's rooms around the screen: the two the game keeps in PRG-RAM, the others built from the area's data as the game does; vertical margin, overscan | `metroid.rs`, see below |
+| Ghosts'n Goblins (USA) (data CRC-32 `B4E4879E`), Ghost'n Goblins (Europe) (`9369A2F8`) and Makaimura (Japan) (`BF3635CF`, the same lookups and tables), unpatched and with their built-in patches | the stage's map in PRG-ROM, its grid of screens and the camera across and down | `ghostsngoblins.rs`, see below |
 
 Mega Man 2: a stage lives in PRG bank `$2A & 7` (`$2A` the stage), as the game's collision lookup
 (`$CBC3`) and column drawer (`$C96B`) read it. Screen `s` is 64 bytes at `$8500 + 64 s`, 8 columns
@@ -494,6 +497,17 @@ margin column the nametables still hold for that place (the rows written in the 
 common frame all show the layout's tiles) is taken from the nametables, with what objects drew
 into the background since (Air Man's cloud devils, Bubble Man's lantern fish, ...); any other
 column comes from the layout.
+
+Ghosts'n Goblins: a stage lives in PRG bank `$C8`, as the game's own column and row drawers
+(`$E76F`, `$E849`) and terrain lookups (`$E945`) read it: a grid of screens of 256 x 240 pixels,
+`$EB30 + 2 $CF` wide (fixed bank; `$CF` the map), the screen at grid column `X`, row `Y` being
+number `($95)[W Y + X]`; screen `s` is 240 bytes at the bank's word `$800E` + 240 `s` (15 rows of
+16 metatiles, row first), metatile `m` four tiles at the word `$8010` + 4 `m` (top left, top
+right, bottom left, bottom right), its sub-palette the low two bits of byte `m` at the word
+`$8012`. The camera is `$65:$64` across, `$68:$67` down (`$67` 0-239 within the screen row): the
+screens' 240 lines are the nametables' 30 rows, so a nametable row is placed in the world from the
+camera's row. Mega Man's rules otherwise (`megaman.rs`): a row whose centre does not show the map at
+three of four columns is left to the nametables; a current nametable column is taken as drawn.
 
 **The sandbox** (`wide_decode/guest.rs`): a decoder can run a game's own routines on a `Cpu6502`
 over a copy of the console RAM and the PRG-ROM (`$8000-$FFFF`, a fixed 32 KiB image, NROM). Writes

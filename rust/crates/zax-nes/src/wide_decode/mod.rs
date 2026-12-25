@@ -362,7 +362,9 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         | faxanadu::SOURCE_CRC_REV1
         | faxanadu::SOURCE_CRC_EUROPE
         | faxanadu::SOURCE_CRC_JAPAN => Some(&faxanadu::Faxanadu),
-        ghostsngoblins::SOURCE_CRC => Some(&ghostsngoblins::GhostsNGoblins),
+        ghostsngoblins::SOURCE_CRC
+        | ghostsngoblins::SOURCE_CRC_EUROPE
+        | ghostsngoblins::SOURCE_CRC_JAPAN => Some(&ghostsngoblins::GhostsNGoblins),
         _ => None,
     }
 }
@@ -449,7 +451,10 @@ pub fn for_patch(patch: &str) -> Option<&'static dyn MarginDecoder> {
         crate::builtin_patches::METROID_USA | crate::builtin_patches::METROID_EUROPE => {
             Some(&metroid::Metroid)
         }
-        crate::builtin_patches::GHOSTSNGOBLINS_USA => Some(&ghostsngoblins::GhostsNGoblins),
+        crate::builtin_patches::GHOSTSNGOBLINS_USA
+        | crate::builtin_patches::GHOSTSNGOBLINS_EUROPE
+        | crate::builtin_patches::GHOSTSNGOBLINS_EUROPE_NTSC
+        | crate::builtin_patches::MAKAIMURA_JAPAN => Some(&ghostsngoblins::GhostsNGoblins),
         _ => None,
     }
 }

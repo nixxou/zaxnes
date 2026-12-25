@@ -1,4 +1,6 @@
-//! Ghosts'n Goblins (USA): the margins of a stage, decoded from its map in PRG-ROM.
+//! Ghosts'n Goblins (USA), Ghost'n Goblins (Europe) and Makaimura (Japan): the margins of a
+//! stage, decoded from its map in PRG-ROM (the three builds share the lookups, the RAM and the
+//! width table at the same places).
 //!
 //! The game draws its background from the stage's map as its own column and row drawers
 //! (`$E76F`, `$E849`, fixed bank) and its terrain lookups (`$E945`) read it, in PRG bank `$C8`:
@@ -26,6 +28,10 @@ pub struct GhostsNGoblins;
 
 /// CRC-32 of the ROM's data, iNES header excluded.
 pub const SOURCE_CRC: u32 = 0xB4E4_879E;
+/// CRC-32 of Ghost'n Goblins (Europe)'s data: the same lookups, RAM and width table.
+pub const SOURCE_CRC_EUROPE: u32 = 0x9369_A2F8;
+/// CRC-32 of Makaimura (Japan)'s data: the same lookups, RAM and width table.
+pub const SOURCE_CRC_JAPAN: u32 = 0xBF36_35CF;
 
 const BANK: u16 = 0x00C8;
 const MAP: u16 = 0x00CF;
@@ -147,7 +153,12 @@ mod tests {
         bank[0x1000 + 480 + (3 << 4) + 5] = 7;
         bank[0x2000 + 28..0x2000 + 32].copy_from_slice(&[0x11, 0x12, 0x13, 0x14]);
         bank[0x2400 + 7] = 0xFE;
-        let stage = Stage { bank: &bank, grid: 0x8100, width: 3, camera_row: 30 };
+        let stage = Stage {
+            bank: &bank,
+            grid: 0x8100,
+            width: 3,
+            camera_row: 30,
+        };
         // World column 32 + 10, row 30 + 6 (nametable row 6): top left.
         assert_eq!(stage.tile_at(42, 6), Some((0x11, 2)));
         assert_eq!(stage.tile_at(43, 7), Some((0x14, 2)));
