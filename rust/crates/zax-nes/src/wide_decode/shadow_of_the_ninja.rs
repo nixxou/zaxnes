@@ -22,11 +22,33 @@
 
 use super::{resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
-/// The decoder.
-pub struct ShadowOfTheNinja;
+/// The decoder of one build: where its table of the stages' banks is.
+pub struct ShadowOfTheNinja {
+    /// Offset in PRG-ROM of the byte per stage `$F44A` maps at `$C000`.
+    stage_banks: usize,
+}
+
+/// Shadow of the Ninja (USA), and its Virtual Console dump (the same code).
+pub static USA: ShadowOfTheNinja = ShadowOfTheNinja {
+    stage_banks: 15 * 0x2000 + 0x1470,
+};
+/// Yami no Shigotonin Kage (Japan): the same tables and RAM, the stages' banks at `$F691`.
+pub static JAPAN: ShadowOfTheNinja = ShadowOfTheNinja {
+    stage_banks: 15 * 0x2000 + 0x1691,
+};
+/// Blue Shadow (Europe): the same, the stages' banks at `$F47F`.
+pub static EUROPE: ShadowOfTheNinja = ShadowOfTheNinja {
+    stage_banks: 15 * 0x2000 + 0x147F,
+};
 
 /// CRC-32 of the ROM's data, iNES header excluded.
 pub const SOURCE_CRC: u32 = 0xDDD9_0C39;
+/// The same of the USA and Europe Virtual Console dump: the USA's code but for one byte.
+pub const SOURCE_CRC_VC: u32 = 0x29A1_2BEA;
+/// Yami no Shigotonin Kage (Japan).
+pub const SOURCE_CRC_JAPAN: u32 = 0x9897_7591;
+/// Blue Shadow (Europe).
+pub const SOURCE_CRC_EUROPE: u32 = 0xC92B_814B;
 
 const GAME_STATE: u16 = 0x0002;
 const CAMERA_X: u16 = 0x0036;
@@ -39,8 +61,6 @@ const CAMERA_X_MIN: u16 = 0x0026;
 const CAMERA_X_MAX: u16 = 0x0028;
 
 const STAGE: u16 = 0x0040;
-/// The stage's bank of tables, seen at `$C000` (`$F44A`): a byte per stage at `$F470` of bank 15.
-const STAGE_BANKS: usize = 15 * 0x2000 + 0x1470;
 const STAGES: u8 = 16;
 const TABLE_WINDOW: u16 = 0xC000;
 const BANK_SIZE: usize = 0x2000;
@@ -62,13 +82,13 @@ fn word(memory: &DecoderMemory<'_>, at: u16) -> u16 {
 }
 
 impl<'a> Stage<'a> {
-    fn of(memory: &DecoderMemory<'a>) -> Option<Self> {
+    fn of(memory: &DecoderMemory<'a>, stage_banks: usize) -> Option<Self> {
         let rom = memory.prg_rom;
         let stage = memory.ram(STAGE);
         if stage >= STAGES {
             return None;
         }
-        let bank = usize::from(*rom.get(STAGE_BANKS + usize::from(stage))?) * BANK_SIZE;
+        let bank = usize::from(*rom.get(stage_banks + usize::from(stage))?) * BANK_SIZE;
         let table = |at: u16| {
             let address = word(memory, at);
             (TABLE_WINDOW..TABLE_WINDOW + 0x2000)
@@ -120,7 +140,7 @@ impl MarginDecoder for ShadowOfTheNinja {
         if memory.ram(GAME_STATE) != 0 || row.coarse_y() >= 30 {
             return false;
         }
-        let Some(stage) = Stage::of(memory) else {
+        let Some(stage) = Stage::of(memory, self.stage_banks) else {
             return false;
         };
         let camera_x = i32::from(word(memory, CAMERA_X) >> 4);

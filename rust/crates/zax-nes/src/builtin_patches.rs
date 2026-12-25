@@ -16,6 +16,7 @@
 //! | Mega Man 2 (Europe), Rockman 2 (Japan) | the same | the USA hack's pack built from the European ROM (PAL) and for the Japanese code (`mm2wide`, `tools/build.py --pack`), in the execution zone |
 //! | Super Mario Bros. (World), and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in three groups (the sprites, the enemies in the margins, the level select), the ROM keeping its size; the European one PAL with an NTSC twin; "Invincible" a component of its own, with or without the advanced mode (`smb1wide`, `tools/build.py --pack`) |
 //! | Ninja Gaiden III - The Ancient Ship of Doom (USA), and Ninja Ryuuken Den III (Japan) | widescreen objects, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the objects in the margins; the enemy list's, with the second list's objects shown before they are made), the ROM keeping its size (`ng3wide`, `tools/build.py --pack`) |
+//! | Shadow of the Ninja (USA), Yami no Shigotonin Kage (Japan) and Blue Shadow (Europe) | widescreen enemies and objects, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in groups (the sprites, the enemies and the objects in the margins, the ninjas' attacks), "Invincible" and the smooth scrolling components of their own, the ROM keeping its size; the Japanese and European ones built for their code, the European one PAL (`shadowoftheninjawide`, `tools/build.py --pack`) |
 //! | Super Mario Bros. 3 (USA) (Rev 1), (Japan), its Rev 1, and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in three groups (the objects' sprites, the enemies in the margins, Mario in the margins), the ROM keeping its size; a pack per build whose code moved, the European one PAL with an NTSC twin; the level select and "Invincible" components of their own, without code (`smb3wide`, `tools/build.py --pack`) |
 //! | Castlevania (USA), and its Rev 1 | widescreen objects and enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the extension's execution zone at `$2000` (`boot_zone`), the hooks checked and applied by the core, the ROM keeping its size; "Invincible" a component of its own, with or without the advanced mode; one source for both builds (`cvwide`, `tools/build.py --pack`) |
 //! | Castlevania (Europe) | the same, PAL | the USA hack's pack built for the European code (`cvwide`, `tools/build.py --pack`), in the execution zone |
@@ -134,6 +135,10 @@ pub const NG3_USA: &str = "Ninja Gaiden III (USA) widescreen";
 pub const NG3_JAPAN: &str = "Ninja Ryuuken Den III (Japan) widescreen";
 /// Name of the Shadow of the Ninja (USA) widescreen patch (advanced mode).
 pub const SHADOW_OF_THE_NINJA_USA: &str = "Shadow of the Ninja (USA) widescreen";
+/// Name of the Yami no Shigotonin Kage (Japan) widescreen patch (advanced mode).
+pub const YAMI_NO_SHIGOTONIN_KAGE_JAPAN: &str = "Yami no Shigotonin Kage (Japan) widescreen";
+/// Name of the Blue Shadow (Europe) widescreen patch (advanced mode, PAL).
+pub const BLUE_SHADOW_EUROPE: &str = "Blue Shadow (Europe) widescreen";
 /// Name of the Nova the Squirrel pack (testing aids only, no widescreen yet).
 pub const NOVA_THE_SQUIRREL: &str = "Nova the Squirrel";
 /// Name of the Kirby's Adventure (USA) (Rev 1) pack: the widescreen's "No slowdown" (the margins
@@ -251,7 +256,7 @@ pub const ROCKMAN6_JAPAN: &str = "Rockman 6 (Japan) widescreen";
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 73] = [
+const CATALOGUE: [BuiltinPatch; 75] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -679,6 +684,50 @@ const CATALOGUE: [BuiltinPatch; 73] = [
         // margins); the ROM keeps its size (`shadowoftheninjawide`, `tools/build.py --pack`).
         bps: &[],
         pack_file: "shadow-of-the-ninja-usa-widescreen.zxpk",
+        options: SHADOW_OF_THE_NINJA_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the objects.
+        advanced: true,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop's wait for the NMI: LDA $C8 / CMP #$FF / BEQ (the NMI clears $C8).
+        idle_loop: Some((0xE109, 0xE10D)),
+    },
+    BuiltinPatch {
+        name: YAMI_NO_SHIGOTONIN_KAGE_JAPAN,
+        game: "Shadow of the Ninja",
+        rom_name: "Yami no Shigotonin Kage (Japan)",
+        source_crc: 0x9897_7591,
+        // The USA hack's pack built for the Japanese code: the same routines, some moved (the
+        // frame's dispatch, the enemies' loop, the stages' tables).
+        bps: &[],
+        pack_file: "yami-no-shigotonin-kage-japan-widescreen.zxpk",
+        options: SHADOW_OF_THE_NINJA_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the objects.
+        advanced: true,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop's wait for the NMI, two bytes later than the USA's.
+        idle_loop: Some((0xE10B, 0xE10F)),
+    },
+    BuiltinPatch {
+        name: BLUE_SHADOW_EUROPE,
+        game: "Shadow of the Ninja",
+        rom_name: "Blue Shadow (Europe)",
+        source_crc: 0xC92B_814B,
+        // The USA hack's pack built for the European code, PAL: the same routines, some moved
+        // (the enemies' loop, the zones' table, the stages' tables).
+        bps: &[],
+        pack_file: "blue-shadow-europe-widescreen.zxpk",
         options: SHADOW_OF_THE_NINJA_OPTIONS,
         after_other_way_state: None,
         // The margin decoder alone widens the game; the patch adds the objects.
