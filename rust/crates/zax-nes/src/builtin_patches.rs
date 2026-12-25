@@ -3956,12 +3956,13 @@ const JOURNEYTOSILIUS_OPTIONS: &[HackOption] = &[
         bit: 8,
         default: true,
     },
-    // A column of the lists past the screen's edge spawns only when a slot stays free for the
-    // game's own.
+    // Extra slots for the enemies of the margins: an enemy of the lists that finds no slot left
+    // (one kept free for the game's own) runs from 16 more in the extension's RAM; off, a column
+    // past the screen's edge spawns only when a slot stays free for the game's own.
     HackOption {
         key: "margin_reserve",
-        label: "A slot kept for the game's enemies",
-        label_fr: "Une case gardée pour les ennemis du jeu",
+        label: "Extra slots for the margins' enemies",
+        label_fr: "Cases en plus pour les ennemis des marges",
         bit: 9,
         default: true,
     },

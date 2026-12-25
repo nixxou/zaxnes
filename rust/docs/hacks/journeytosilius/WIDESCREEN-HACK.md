@@ -85,14 +85,16 @@ facing), in the first free slot; they are made some 32 pixels past the edge, wai
 | `$C117` (frame's wait) | `JSR $C8B2` | `wide_frame`: the margin (at most 248, a multiple of 8), the options, the enemies' and shots' margins, the spawn push, the overclock (64 lines, 255 with no_slowdown), then the wait |
 | `$CD88` (an object's place) | the whole routine | `wide_position`: the same, the screen x also kept in 16 bits; an enemy's band moved out by its margin (in the margin, then waiting 95 / 96 pixels past it, removed past that); an object awake in a margin as on the screen, its `$16` held to the screen's edge (0 or 255) for the game's 8-bit tests |
 | `$E47F` (its sprites) | the whole routine | `wide_draw`: each sprite's x in 16 bits from the object's (plus what its routine moved `$16` by since its place), drawn within the screen or, an object of the margins, within the margins (a sprite of a margin only before OAM's last 16 places, kept for the original screen and the gauges); its high byte and grey flag in a shadow of OAM; an enemy's sprite set kept for its sleep |
-| `$C0E3` (the frame's sprites) | `JSR $C302` | `wide_oam_start`: the same, the shadow cleared (unless paused) |
+| `$C0E3` (the frame's sprites) | `JSR $C302` | `wide_oam_start`: the same, the shadow cleared (unless paused), then the reserve's turns while it holds an entry (`reserve_turns`, below) |
 | `$C10D` (the frame's sprites done) | `JSR $C283` | `wide_oam_end`: the game's flicker (the order reversed every other frame) moving the shadow with the sprites, the rest hidden, the high bytes and flags to the extension (`$3100 + 4n`) |
 | `$C4AE` (a shot's routine) | `JSR $C4DE` | `wide_dispatch_shot`: the object at hand is a shot, awake |
 | `$C4BF` (an enemy's routine) | `JSR $C4DE` | `wide_dispatch`: an enemy in a margin with margin_freeze, its look known (its first frame there runs), sleeps: drawn with its last sprite set (grey with margin_freeze_tint), not run, until it reaches the original screen or a shot of Jay's touches it (it wakes for good) |
 | `$E75E`, `$E7B6`, `$E8A2`, bank 6 `$AD55`, `$ADAF` | `JSR $E72A` | `wide_box_shot`: the collision test's x half in 16 bits against the shot of slot X (its place's x while its `$0306` is the one the place gave it) |
 | `$E80B` | `JSR $E72A` | `wide_box_jay`: the same against Jay |
 | `$E8DE` (Jay on an object) | `LDA $0171` | `wide_platform`: no platform awake in a margin |
-| bank 2 `$9020`-`$902D` | the column at the screen's edge, `JMP $9052` | `wide_spawn`: the lists read at the wide picture's edge, `ceil(M / 16)` columns past the game's; the columns between caught up once each way (at a level's start, and as the camera goes); with margin_reserve a column past the game's waits while its entries would leave no slot free |
+| bank 2 `$9020`-`$902D` | the column at the screen's edge, `JMP $9052` | `wide_spawn`: the lists read at the wide picture's edge, `ceil(M / 16)` columns past the game's; the columns between caught up once each way (at a level's start, and as the camera goes); a column past the game's waits while its entries would leave no slot free for the game's own (with margin_reserve: no slot and no entry of the reserve) |
+| bank 2 `$90C0` (a list entry's slot search) | the whole loop | `wide_free`: with margin_reserve, an entry of a column past the game's takes a slot only while two are free (the last kept for the game's own entries), one of the game's own column the last free slot; past that it goes to the reserve (`reserve_add`) |
+| `$DDFD` (the tables cleared: a stage's start, a life's) | `JSR $CE32` | `wide_clear`: the reserve emptied too |
 | `$C0FB` (smooth_scroll) | `JSR $C5C4` | `wide_smooth`: the camera reported (`$37F0`: x and y in pixels, their fractions, from `$30:$31`, `$32:$33`; 240 pixels a screen down) |
 | `$EA36` (invincible) | `LDA $B0 / SEC / SBC $00` | `wide_hurt`: the life kept |
 | bank 6 `$AD35`, `$A332` (invincible) | a boss's damage, touch | `wide_hurt_3`, `wide_lose_2`: the life kept |
@@ -105,7 +107,9 @@ is the plain game's, OAM included.
 
 Core: the frame's wait `$C8B2`, the sprites' start `$C302`, an object's routine `$C4DE`, the
 drawing's entry `$E46C`, the collision test's y half `$E738` (fixed bank); the spawn list of a
-column `$9052` and the sprite sets' pointers `$8082`/`$8182` (bank 2). Smooth scrolling: `$C5C4`.
+column `$9052` and the sprite sets' pointers `$8082`/`$8182` (bank 2); for the reserve, a slot's copies
+in and out `$E356`/`$E407` and the tables' clearing `$CE32` (fixed bank), the slot's filling `$90CF`
+(bank 2). Smooth scrolling: `$C5C4`.
 
 ## 4. Options
 
@@ -120,7 +124,7 @@ column `$9052` and the sprite sets' pointers `$8082`/`$8182` (bank 2). Smooth sc
 | `margin_freeze_tint` | 6 | on | the asleep enemies drawn in grey |
 | `jay_attacks_4_3` | 7 | on | Jay's shots keep to the original screen, as in the game; off, they fly on into the margins and hit (and wake) the enemies there |
 | `margin_edge_spawns` | 8 | on | the spawn lists read at the wide picture's edge instead of the screen's |
-| `margin_reserve` | 9 | on | a column of the lists past the screen's edge spawns only when a slot stays free for the game's own |
+| `margin_reserve` | 9 | on | extra slots for the margins' enemies: 16 more in the extension's RAM (the reserve); off, a column of the lists past the screen's edge spawns only when a slot stays free for the game's own |
 
 ## 5. The extension's RAM
 
@@ -128,7 +132,9 @@ column `$9052` and the sprite sets' pointers `$8082`/`$8182` (bank 2). Smooth sc
 drawing's bounds, the spawn lists' last columns); `$3300 + n` / `$3400 + n` the shadow of the
 sprites' high bytes and flags by OAM offset; `$3500 + slot` (enemies) and `$3600 + slot` (shots)
 per slot: the sleeping look (sprite set, type), the woken mark, the 16-bit place and the `$16` it
-gave.
+gave. `$3230`-`$3239` the reserve's variables, `$3240 + n` its entries in use, `$3260`-`$326F` the
+object at hand kept across its turns, `$3800 + 16 k + n` field k of entry n (0-15 the slot's 16
+bytes, 16-21 its `$3500` bytes), `$3980` slot 15 kept while lent.
 
 ## 6. Verification (headless, Zaxnes' core)
 
@@ -146,7 +152,30 @@ gave.
   margins drawn); five ROM hacks and translations of the USA build (font change, Spanish, Brazilian,
   Arabic, Journey to Silius Plus) take the USA pack by its signatures and play.
 
-## 7. Limits
+## 7. The reserve (margin_reserve)
+
+The game's 16 enemy slots fill only in its busiest places; the lists read ahead for the margins take
+slots sooner. With margin_reserve on, an entry that finds no slot left (a column past the game's:
+fewer than two free, the last kept for the game's own entries; the game's own column: none) goes to
+the reserve, 16 more enemies in the extension's RAM. Each frame, at the start of the frame's sprites
+(not paused) and before the game's objects, each entry runs as the game's loop runs a slot
+(`$C4B7`-`$C4D2`: copied in, `wide_dispatch` and the game's routine, its hit flash, copied out): in
+a free slot, where it stays, the game's from then on, once it is on the original screen; or, none
+free, in slot 15 lent, its own object kept aside and put back. The reserve is emptied on a jump of
+the camera of 64 pixels or more (a stage's rebasing of the coordinates included) and when the game
+clears its tables (`$DDFD`). Off, the rule above (a column waits while its entries would leave no
+slot free) keeps the game's own entries their slot. With a margin of 0 or margin_enemies off nothing
+of it runs.
+
+Measured (stage 1, margin 248, scripted run right): the game's slots never all taken (15 at most,
+4.39 alive on average, the same with the option on or off: the reserve is not needed there); a test
+build of 8 slots (`-D FEW_SLOTS`) uses the reserve on 4788 of 6000 frames (up to 7 entries, 16
+enemies at once), its entries drawn asleep in the margins and handed to free slots on the screen.
+Option off and margin 0 against the previous pack: a few frames differ by a byte (the code's timing),
+and once in the European build a frame runs late (the reserve's test, 7 cycles a frame) and the
+scripted run drifts from there.
+
+## 8. Limits
 
 - Objects of a screen the room does not open to (beside a shaft) are still drawn in the margins,
   over the backdrop the decoder leaves there.
@@ -218,7 +247,7 @@ OPT_FREEZE      = $20           ; the enemies asleep in the margins until they r
 OPT_TINT        = $40           ; the asleep enemies drawn in grey
 OPT_ATTACKS_4_3 = $80           ; Jay's shots kept to the original screen, as in the game
 OPT_EDGE_SPAWNS = $01           ; (bits 8-15) the spawn lists read at the wide picture's edge
-OPT_RESERVE     = $02           ; a column past the screen's edge spawns only with a slot to spare
+OPT_RESERVE     = $02           ; extra slots for the margins' enemies (the reserve)
 
 MAX_MARGIN      = 248           ; the most the extension shows sprites in
 OVERCLOCK_LINES = 64            ; pays for the hack's work and the enemies of the margins
@@ -275,6 +304,20 @@ WV_SL           = EXT + $22C    ; the object at hand's
 WV_SH8          = EXT + $22D
 WV_YS           = EXT + $22E    ; the sleeping enemy's screen y
 WV_SELECT       = EXT + $22F    ; level select: Select as held at the last pause test
+WV_MREAD        = EXT + $230    ; non-zero: the spawn list read is a column past the game's
+WV_FS           = EXT + $231    ; the first free slot (offset)
+WV_RSANY        = EXT + $232    ; non-zero: the reserve holds an entry
+WV_RSCX         = EXT + $233    ; the camera at the reserve's last look (emptied on a jump)
+WV_RSCY         = EXT + $234
+WV_RN           = EXT + $235    ; the reserve's entry at hand
+WV_RT0          = EXT + $236    ; scratch
+WV_RSLOT        = EXT + $237    ; the slot it runs in (offset)
+WV_S168         = EXT + $238    ; the game's $0168, $0169 kept across the reserve's turns
+WV_S169         = EXT + $239
+RS_USED         = EXT + $240    ; the reserve: 16 entries, non-zero in use
+WV_ZP           = EXT + $260    ; the object at hand ($10-$1F) kept across the reserve's turns
+RS_F            = EXT + $800    ; + 16 k + n: field k of entry n (0-15 the $0400 slot, 16-21 WV_DEF4-WV_S4)
+KEEP            = EXT + $980    ; slot 15 ($04F0, 16 bytes, then $35F0, 6) while lent
 WV_SH           = EXT + $300    ; + OAM offset: the sprite's x high byte (the shadow of
 WV_SF           = EXT + $400    ; WIDE_SPRHI, moved with the game's flicker) and its flags
 WV_DEF4         = EXT + $500    ; + slot offset of table $0400: its last look (sprite set)
@@ -324,6 +367,9 @@ DRAW            = $E49F
 BOX_Y           = $E76B
 FRAME_HUD       = $C5DC
 PADS_PRESSED    = $C886
+COPY_IN         = $E389
+COPY_OUT        = $E43A
+CLEAR_TABLES    = $CE65
 .else
 FRAME_WAIT      = $C8B2         ; the frame's wait
 OAM_START       = $C302         ; the frame's sprites start (and the pause)
@@ -332,7 +378,11 @@ DRAW            = $E46C         ; an object's sprites, A its sprite set
 BOX_Y           = $E738         ; the collision test's y half
 FRAME_HUD       = $C5C4         ; a routine of the frame, after the camera moved
 PADS_PRESSED    = $C86E         ; the buttons pressed this frame (the pause's test)
+COPY_IN         = $E356         ; an enemy's slot X copied to $10-$1F (Y kept at $0169)
+COPY_OUT        = $E407         ; and back
+CLEAR_TABLES    = $CE32         ; the object tables cleared (a stage's start, a life's)
 .endif
+SPAWN_INTO      = $90CF         ; bank 2: a list entry (at ($0D),Y) into the free slot X
 SPAWN_COLUMN    = $9052         ; bank 2: the spawn list of column $00 (row $02)
 SPRITE_SETS     = $8082         ; bank 2: the sprite sets' pointers (and $8182 past $7F)
 SPRITE_SETS_HI  = $8182
@@ -1060,6 +1110,9 @@ wide_oam_start:
     INX
     INX
     BNE     @clear
+    LDA     WV_RSANY                    ; the reserve's turns (nothing while it is empty)
+    BEQ     @kept
+    JMP     reserve_turns
 @kept:
     RTS
 
@@ -1326,15 +1379,14 @@ wide_spawn:
     DEC     WV_CC
     JMP     @left_column
 
-; The list of column WV_CC read (the game's $9052): carry set when it waits instead (a column past
-; the game's, with margin_reserve, whose entries would leave no slot free).
+; The list of column WV_CC read (the game's $9052): carry set when it waits instead. A column past
+; the game's takes slots only while one stays free for the game's own entries: with margin_reserve
+; off it waits while its entries would leave none; on, its entries past that go to the reserve
+; (wide_free), and it waits only while the reserve too is short of room.
 wide_spawn_column:
     LDA     WV_CC
     CMP     WV_C0
-    BEQ     @read
-    LDA     WV_OPTS_HI
-    AND     #OPT_RESERVE
-    BEQ     @read
+    BEQ     @game
     JSR     wide_column_entries
     LDA     WV_N
     BEQ     @read
@@ -1350,13 +1402,36 @@ wide_spawn_column:
     ADC     #$10
     TAX
     BNE     @slot
+    LDA     WV_OPTS_HI
+    AND     #OPT_RESERVE
+    BEQ     @rule
+    LDX     #$0F                        ; and the reserve's free entries
+@entry:
+    LDA     RS_USED,X
+    BNE     @used
+    INC     WV_F
+@used:
+    DEX
+    BPL     @entry
+@rule:
     LDA     WV_N
     CMP     WV_F
     BCC     @read                       ; N < F: one left free
     SEC
     RTS
 @read:
+    LDA     #$01                        ; a column past the game's
+    STA     WV_MREAD
     LDA     WV_CC
+    STA     $00
+    LDA     #$00
+    STA     $0C
+    JSR     SPAWN_COLUMN
+    LDA     #$00
+    STA     WV_MREAD
+    CLC
+    RTS
+@game:
     STA     $00
     LDA     #$00
     STA     $0C
@@ -1414,6 +1489,363 @@ wide_column_entries:
     BNE     @entry
 @done:
     RTS
+
+; ---------------------------------------------------------------------------- ;
+; The reserve (margin_reserve, option bit 9): 16 enemies more, kept in the extension's RAM (RS_F)
+; when the game's 16 slots of table $0400 are short. An entry of the spawn lists finds no slot left
+; (a column past the game's: fewer than two free, one kept for the game's own entries; the game's
+; own column: none) and goes to the reserve. Each frame, at the start of the frame's sprites and
+; before the game's own objects, an entry runs in a free slot (and stays in it, the game's from
+; then on, once on the original screen) or, none free, in slot 15 lent (its own object kept aside
+; and put back). The reserve is emptied on a jump of the camera of 64 pixels or more and when the
+; game clears its tables (a stage's start, a life's). With margin_reserve off, a margin of 0 or
+; margin_enemies off, nothing of it runs.
+
+; The list entry's slot search (bank 2 $90C0, the whole loop; ($0D),Y the entry's x).
+wide_free:
+    LDA     WV_ME
+    BEQ     @game
+    LDA     WV_OPTS_HI
+    AND     #OPT_RESERVE
+    BEQ     @game
+    LDX     #$00                        ; the free slots, the first
+    STX     WV_F
+@count:
+.ifdef FEW_SLOTS
+    CPX     #$80                        ; (a test build: the reserve with 8 slots only)
+    BCS     @taken
+.endif
+    LDA     $0409,X
+    BNE     @taken
+    LDA     WV_F
+    BNE     @counted
+    STX     WV_FS
+@counted:
+    INC     WV_F
+@taken:
+    TXA
+    CLC
+    ADC     #$10
+    TAX
+    BNE     @count
+    LDA     WV_F
+    BEQ     @reserve
+    CMP     #$02
+    BCS     @slot
+    LDA     WV_MREAD
+    BNE     @reserve                    ; the last free slot is the game's
+@slot:
+    LDX     WV_FS
+    JMP     SPAWN_INTO
+@reserve:
+    JSR     reserve_add
+    BCC     @done
+    LDA     WV_F                        ; the reserve full: a slot if one is free
+    BNE     @slot
+@done:
+    RTS
+@game:
+    LDX     #$00
+@search:
+    LDA     $0409,X
+    BEQ     @into
+    TXA
+    CLC
+    ADC     #$10
+    TAX
+    BNE     @search
+    RTS
+@into:
+    JMP     SPAWN_INTO
+
+; The entry at ($0D),Y into a free entry of the reserve, as $90CF puts it in a slot (its other
+; fields 0): carry set when the reserve is full.
+reserve_add:
+    LDX     #$00
+@find:
+    LDA     RS_USED,X
+    BEQ     @found
+    INX
+    CPX     #$10
+    BNE     @find
+    SEC
+    RTS
+@found:
+    LDA     #$01
+    STA     RS_USED,X
+    LDA     #$00
+.repeat 22, K
+    STA     RS_F + 16 * K,X
+.endrepeat
+    LDA     ($0D),Y
+    STA     RS_F + 16 * 0,X
+    INY
+    LDA     ($0D),Y
+    STA     RS_F + 16 * 2,X
+    INY
+    LDA     ($0D),Y
+    AND     #$7F
+    STA     RS_F + 16 * 8,X
+    LDA     ($0D),Y
+    BPL     @plain
+    LDA     #$83
+    BNE     @flags
+@plain:
+    LDA     #$81
+@flags:
+    STA     RS_F + 16 * 9,X
+    LDA     WV_RSANY
+    BNE     @any
+    LDA     CAM_XH                      ; the camera its entries go with
+    STA     WV_RSCX
+    LDA     CAM_YH
+    STA     WV_RSCY
+    LDA     #$01
+    STA     WV_RSANY
+@any:
+    CLC
+    RTS
+
+; The tables cleared ($DDFD, in place of JSR $CE32): the reserve too.
+wide_clear:
+    LDA     WV_RSANY
+    BEQ     @game
+    JSR     reserve_clear
+@game:
+    JMP     CLEAR_TABLES
+
+reserve_clear:
+    LDA     #$00
+    LDX     #$0F
+@entry:
+    STA     RS_USED,X
+    DEX
+    BPL     @entry
+    STA     WV_RSANY
+    RTS
+
+; The reserve's turns, at the start of the frame's sprites (wide_oam_start, the game not paused),
+; before the game's objects run.
+reserve_turns:
+    LDA     CAM_XH                      ; a jump of the camera (64 pixels): emptied
+    SEC
+    SBC     WV_RSCX
+    CLC
+    ADC     #$04
+    CMP     #$09
+    BCS     @empty
+    LDA     CAM_YH
+    SEC
+    SBC     WV_RSCY
+    CLC
+    ADC     #$04
+    CMP     #$09
+    BCS     @empty
+    LDA     CAM_XH
+    STA     WV_RSCX
+    LDA     CAM_YH
+    STA     WV_RSCY
+    LDX     #$0F                        ; the game's object at hand kept
+@keep:
+    LDA     $10,X
+    STA     WV_ZP,X
+    DEX
+    BPL     @keep
+    LDA     SLOT
+    STA     WV_S168
+    LDA     SLOT + 1
+    STA     WV_S169
+    LDA     #$00
+    STA     WV_RN
+@turn:
+    LDX     WV_RN
+    LDA     RS_USED,X
+    BEQ     @next
+    JSR     reserve_turn
+@next:
+    INC     WV_RN
+    LDA     WV_RN
+    CMP     #$10
+    BNE     @turn
+    LDA     #$00                        ; any left
+    LDX     #$0F
+@any:
+    ORA     RS_USED,X
+    DEX
+    BPL     @any
+    STA     WV_RSANY
+    LDX     #$0F
+@back:
+    LDA     WV_ZP,X
+    STA     $10,X
+    DEX
+    BPL     @back
+    LDA     WV_S168
+    STA     SLOT
+    LDA     WV_S169
+    STA     SLOT + 1
+    RTS
+@empty:
+    JMP     reserve_clear
+
+; Entry WV_RN's turn: in a free slot (staying there once on the original screen), or in slot 15
+; lent.
+reserve_turn:
+    LDX     #$00
+@find:
+.ifdef FEW_SLOTS
+    CPX     #$80
+    BCS     @lend
+.endif
+    LDA     $0409,X
+    BEQ     @free
+    TXA
+    CLC
+    ADC     #$10
+    TAX
+    BNE     @find
+@lend:
+    LDX     #$F0                        ; slot 15 lent
+    STX     WV_RSLOT
+@save:
+    LDA     $0400,X
+    STA     KEEP - $F0,X
+    INX
+    BNE     @save
+    LDX     #$05
+@save_wide:
+    LDA     WV_DEF4 + $F0,X
+    STA     KEEP + 16,X
+    DEX
+    BPL     @save_wide
+    JSR     reserve_load
+    JSR     reserve_run
+    JSR     reserve_store
+    LDX     #$F0
+@restore:
+    LDA     KEEP - $F0,X
+    STA     $0400,X
+    INX
+    BNE     @restore
+    LDX     #$05
+@restore_wide:
+    LDA     KEEP + 16,X
+    STA     WV_DEF4 + $F0,X
+    DEX
+    BPL     @restore_wide
+    RTS
+@free:
+    STX     WV_RSLOT
+    JSR     reserve_load
+    JSR     reserve_run
+    LDX     WV_RSLOT
+    LDA     $0409,X
+    BEQ     @gone
+    JSR     wide_px                     ; on the original screen: the game's
+    LDA     WV_PH
+    BNE     @keep
+@gone:
+    LDX     WV_RN
+    LDA     #$00
+    STA     RS_USED,X
+    RTS
+@keep:
+    JSR     reserve_store
+    LDX     WV_RSLOT
+    LDA     #$00
+    STA     $0409,X
+    RTS
+
+; Entry WV_RN into slot WV_RSLOT (its 16 bytes, its WV_DEF4-WV_S4).
+reserve_load:
+    LDA     #$10
+    STA     WV_RT0
+    LDY     WV_RN
+    LDX     WV_RSLOT
+@field:
+    LDA     RS_F,Y
+    STA     $0400,X
+    INX
+    TYA
+    CLC
+    ADC     #$10
+    TAY
+    DEC     WV_RT0
+    BNE     @field
+    LDA     #$06
+    STA     WV_RT0
+    LDX     WV_RSLOT
+@wide:
+    LDA     RS_F + $100,Y
+    STA     WV_DEF4,X
+    INX
+    TYA
+    CLC
+    ADC     #$10
+    TAY
+    DEC     WV_RT0
+    BNE     @wide
+    RTS
+
+; Slot WV_RSLOT back into entry WV_RN, or the entry freed when the object is gone.
+reserve_store:
+    LDX     WV_RSLOT
+    LDA     $0409,X
+    BNE     @alive
+    LDX     WV_RN
+    STA     RS_USED,X
+    RTS
+@alive:
+    LDA     #$10
+    STA     WV_RT0
+    LDY     WV_RN
+@field:
+    LDA     $0400,X
+    STA     RS_F,Y
+    INX
+    TYA
+    CLC
+    ADC     #$10
+    TAY
+    DEC     WV_RT0
+    BNE     @field
+    LDA     #$06
+    STA     WV_RT0
+    LDX     WV_RSLOT
+@wide:
+    LDA     WV_DEF4,X
+    STA     RS_F + $100,Y
+    INX
+    TYA
+    CLC
+    ADC     #$10
+    TAY
+    DEC     WV_RT0
+    BNE     @wide
+    RTS
+
+; Slot WV_RSLOT's turn, as the game's loop has it ($C4B7-$C4D2; Y its loop count, 15 - slot).
+reserve_run:
+    LDA     WV_RSLOT
+    LSR
+    LSR
+    LSR
+    LSR
+    EOR     #$0F
+    TAY
+    LDX     WV_RSLOT
+    JSR     COPY_IN
+    JSR     wide_dispatch
+    LDA     OBJ_FLAGS
+    AND     #$10
+    BEQ     @flash
+    DEC     OBJ_TIMER
+    BNE     @flash
+    LDA     OBJ_FLAGS
+    AND     #$EF
+    STA     OBJ_FLAGS
+@flash:
+    JMP     COPY_OUT
 
 ; ---------------------------------------------------------------------------- ;
 ; The smooth scrolling (option bit 3, a component of its own: $C0FB, in place of JSR $C5C4, after
@@ -1629,6 +2061,10 @@ def hooks(sym):
     put('core', 7, 0xE8DE, 'ad 71 01', jsr(sym['wide_platform']))
     # The spawn lists across, read at the wide picture's edge.
     put('core', 2, 0x9020, 'a5 34 30 07 a5 00 18 69 10 85 00 4c 52 90', jmp(sym['wide_spawn']))
+    # The reserve (margin_reserve): a list entry's slot search, the tables cleared (its turns run
+    # in wide_oam_start).
+    put('core', 2, 0x90C0, 'a2 00 bd 09 04', jmp(sym['wide_free']))
+    put('core', 7, 0xDDFD, '20 32 ce', jsr(sym['wide_clear']))
     # The smooth scrolling: the camera reported after the frame's move.
     put('smooth scroll', 7, 0xC0FB, '20 c4 c5', jsr(sym['wide_smooth']))
     # Level select (a component): the pause's read of the buttons; Select ends the stage ($DB).
@@ -1646,7 +2082,8 @@ def hooks(sym):
 # test's y half, the spawn list of a column (bank 2) and the sprite sets' pointers (bank 2).
 CHECKS = {
     'core': [(7, 0xC8B2, 3), (7, 0xC302, 3), (7, 0xC4DE, 3), (7, 0xE46C, 3), (7, 0xE738, 3),
-             (2, 0x9052, 5), (2, 0x8082, 4), (2, 0x8182, 4)],
+             (2, 0x9052, 5), (2, 0x8082, 4), (2, 0x8182, 4),
+             (7, 0xE356, 3), (7, 0xE407, 3), (7, 0xCE32, 3), (2, 0x90CF, 3)],
     'smooth scroll': [(7, 0xC5C4, 3)],
 }
 
@@ -1661,7 +2098,9 @@ PLACES = {
                (7, 0xE80B): (7, 0xE83E), (7, 0xE8DE): (7, 0xE911), (7, 0xC0FB): (7, 0xC100),
                (7, 0xEA36): (7, 0xEA69), (7, 0xC8B2): (7, 0xC8CA), (7, 0xC302): (7, 0xC31A),
                (7, 0xC4DE): (7, 0xC4F6), (7, 0xE46C): (7, 0xE49F), (7, 0xE738): (7, 0xE76B),
-               (7, 0xC5C4): (7, 0xC5DC), (7, 0xC1E2): (7, 0xC1FA)},
+               (7, 0xC5C4): (7, 0xC5DC), (7, 0xC1E2): (7, 0xC1FA),
+               (7, 0xDDFD): (7, 0xDE30),
+               (7, 0xE356): (7, 0xE389), (7, 0xE407): (7, 0xE43A), (7, 0xCE32): (7, 0xCE65)},
 }
 
 
