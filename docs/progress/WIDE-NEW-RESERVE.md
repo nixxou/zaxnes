@@ -1,0 +1,38 @@
+# WIDE-NEW: extra slots for the margins' enemies (`margin_reserve`)
+
+Owner, 2026-12-25: behind the option only (off: today's behaviour, the rule that leaves slots for
+the game's own entries). `margin_reserve` ("Extra slots for the margins' enemies") must mean a
+complementary table that raises the number of objects, as SMB1/SMB2/NG3 do, and the margins'
+enemies must not be limited by the game's slots.
+
+Today (judge round) none of the 11 new packs has extra slots: `margin_reserve` only keeps N of the
+game's slots free for its own spawns (Contra, Jackie Chan, DuckTales 1/2, Batman: 2; GnG, Felix: 3;
+JTS: 1; Shadow of the Ninja: 2); Chip 'n Dale and Shatterhand have no rule. Only DuckTales 1 was
+measured (3000 frames of the Amazon at margin 248: 17 entries without a slot before its rule, 0
+after).
+
+The model (NG3 `docs/hacks/ng3`, "The reserve"): objects past the game's slots kept in the
+extension's RAM; each frame each takes its turn of the object loop through a free slot (its bytes
+put in, the game's routine run, its bytes kept back, the slot's own put back); with no free slot it
+only follows the scroll; handed to the game when the game makes its entry or when it reaches the
+original screen (a free slot gets it); emptied on an area change or a death.
+
+## Per game (to do one at a time, measured before and after)
+
+| Game | Enemy slots | Fields (to confirm) | State |
+|---|---|---|---|
+| Batman | 6 of the list (1-6) | `$0500`-`$05F0` (16 x 16) + `$04F4` (the creation `$8CCC` writes those; `$0400`-`$0480` are banks 2-4, not objects); active bits `$A4`/`$A5`; `$AF` drifts in the game itself (shots), not a count to trust | DONE: reserve of 14 (17 bytes each, `$3400`): made through slot 6 lent (`$8CB5`/`$8D25`), run after the object loop (`$DD89`, `$80B4` with `$1D`/`$1E` = 0), drawn after `$CA20` (`$DD9D`, slot 6 lent, `$EC` = 0), handed to the game by the list's own entry or at the original window with 2 slots free; emptied on `$88` change or a camera jump. 6000 frames at margin 248: 8-9 alive at once (6 before), mean 4.8 (2.6-3.3), awake or asleep; margin 0 and option off: RAM equal to the previous pack (5000 frames). Pitfalls met: 32-byte entries overflow Y past 8 entries; the wide window reaches M + 95 past the screen (16-bit test) |
+| Jackie Chan | 9 (7-15) | | |
+| Chip 'n Dale | 11 (6-15) | | |
+| Felix | 12 (10-21) | | |
+| Shatterhand | 12 (0-11) | | |
+| Contra | 16 | | |
+| DuckTales | 16 | | |
+| DuckTales 2 | 16 (10 Europe/Japan) | | |
+| Ghosts'n Goblins | 16 | | |
+| Journey to Silius | 16 | | |
+| Shadow of the Ninja | 8 (8-15) | | |
+
+Label to change once done: "Extra slots for the margins' enemies / Cases en plus pour les ennemis
+des marges" everywhere (today Contra says "Slots kept for the screen's enemies", GnG and SMB3 "A
+slot kept for the game's enemies").
