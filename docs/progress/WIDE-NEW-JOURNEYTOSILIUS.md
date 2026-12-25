@@ -53,3 +53,30 @@ Bits: 1 `invincible`, 2 `no_slowdown`, 3 `smooth_scroll` (component), 4 `margin_
   found once by its bytes (`probes/find_places.py`); pack `-D EUROPE`.
 - Raf World (Japan) [!!] `9EFF96D2`: banks 6-7 and every place identical to the USA's (banks 1-2
   differ in data: title, sprites); the USA's pack built from its ROM.
+- [x] Europe and Raf World packs: the same enemies and places as the USA's over 3000 scripted
+      frames, the margins drawn (stage 1 Europe, stage 3 Raf World pictures).
+- [x] Five ROM hacks / translations of the USA build (font change, Spanish, Brazilian, Arabic,
+      Journey to Silius Plus) take the USA pack by its signatures and play.
+- [x] Portable states survey (USA, Europe, Raf World): no load refused; the divergence is the
+      margins' enemies'.
+
+## Step 4 — catalogue, packs, tests
+
+- [x] Entries `JOURNEYTOSILIUS_USA`, `JOURNEYTOSILIUS_EUROPE` (PAL), `RAFWORLD_JAPAN`; packs
+      `journeytosilius-usa-widescreen.zxpk`, `journeytosilius-europe-widescreen.zxpk`,
+      `rafworld-japan-widescreen.zxpk`; hack doc `rust/docs/hacks/journeytosilius/WIDESCREEN-HACK.md`
+      (from `tools/doc_body.md`, `tools/make_doc.py`).
+- [x] `cargo test --release -p zax-nes`: all green (90 test binaries); clippy: nothing new.
+- [x] OAM: at margin 248 the sprites of the margins filled OAM (52 frames of 3000, the gauges
+      overwritten); they now stop 16 places before its end (2 frames, as the plain game).
+
+## Open
+
+- Objects of screens the room does not open to (beside stage 2's shaft) are drawn over the
+  margins' backdrop.
+- Scrolling down or up the lists are the game's (rows at the screen's edges): the neighbouring
+  screens' enemies come only when the camera goes across. No vertical margin.
+- An awake enemy of a margin sees its screen x held to the edge for its own 8-bit AI tests.
+- The beam drawn sprite by sprite (bank 6 `$B011`) keeps the original screen.
+- Invincible does not cover the pits. No level select (the game has none).
+- Owner test in the app pending.
