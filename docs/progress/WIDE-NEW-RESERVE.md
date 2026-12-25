@@ -28,7 +28,7 @@ original screen (a free slot gets it); emptied on an area change or a death.
 | Shatterhand | 12 (0-11) | | |
 | Contra | 16 | | |
 | DuckTales | 15 (1-15) | DONE (packs 94635ed): 16 entries, 34 fields (`$0600`-`$07F0`, SHX, DORMANT); made in slot 15 lent (`wide_slot` + `$AED5`/`$AF0E` wrappers; `wide_wait` pops one more level), dup `$AF4F`, AI after `$DB78` (own dispatch by kind, `$4A` = slot), sprites after `$DBCF`/`$DB5F` (`$80BE`, `$96`), hand-over on the original screen to a free slot or a swap with the farthest off-screen object; the slot rules now unconditional. Amazon m248: 23 max / 15.5 mean (15 / 9.9); off = old pack RAM every frame; m0 1 frame. Pitfall: `reserve_room` clobbered Y (the entry) | DONE |
-| DuckTales 2 | 16 (10 Europe/Japan) | | |
+| DuckTales 2 | 16 (10 Europe/Japan) | DONE: 16 entries, 19 fields + DORMANT; made in the last slot lent (`wide_gate` + `wide_spawned`), dup `$F493`, turns at the object loop's end inside `wide_next` (covers the 4 callers of `$F221`; call-site hooks failed to port to France/Germany/Japan). 10-slot builds reach the USA counts (12 / 7.94); off and m0: 1 frame | DONE |
 | Ghosts'n Goblins | 16 | | |
 | Journey to Silius | 16 | | |
 | Shadow of the Ninja | 8 (8-15) | | |
