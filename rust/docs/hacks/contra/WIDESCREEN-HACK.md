@@ -4,9 +4,10 @@ This document describes completely the hack pack Zaxnes ships for *Contra (USA)*
 The appendices hold the new code and the build script, which writes every hook after checking the
 bytes it replaces: with them the pack can be rebuilt identically.
 
-The background of the margins needs no decoder: the game draws the level's columns 384 pixels
-ahead of its camera into its two nametables (a ring of 512 pixels), so the nametables hold the
-level from 128 pixels left of the screen to 128 pixels right of it, which Zaxnes captures. The hack
+The background of the margins is decoded by Zaxnes from the level's screens in PRG-ROM
+(`wide_decode/contra.rs`, below), up to 248 pixels each side. The game draws the level's columns
+384 pixels ahead of its camera into its two nametables (a ring of 512 pixels); the decoder keeps
+the columns they still hold for their place as the game drew them (a bridge blown up). The hack
 does the rest: it asks for those margins where they are the level, and it brings the objects there
 (the enemies with a 16-bit screen x, the level's list read ahead of the scroll, the soldiers coming
 in from the wide view's edges, the players' shots with the option `contra_attacks_4_3` off).
@@ -131,13 +132,24 @@ enemy moved to x 128 and every shot by as much (a shot farther than 127 pixels p
 away, which the game's test refuses), then put back; what the touch makes (an explosion, an item) is
 moved back too.
 
-**Margin.** `M = min($5002, 128)` (what the nametables hold); the background's extents are `M` but
-0 off the horizontal levels being played (the title, the screens between levels, the base levels,
-the waterfall), left of the level's start (`min(M, camera)`), right of the scroll's end; 96 at most
-on the left (the columns the game draws next, 384 pixels ahead, take the place of those 128 pixels
-behind, and their attribute column, 32 pixels wide, the colours of those up to 96 behind) and 112
-on the right (the attribute column of the last columns drawn comes up to 15 pixels after them). The
-sprites show within `[-M, 256 + M)` whatever the extents (`$5007` bit 1).
+**Margin.** `M = min($5002, 248)`; the background's extents are `M` but 0 off the horizontal levels
+being played (the title, the screens between levels, the base levels, the waterfall), left of the
+level's start (`min(M, camera)`), right of the scroll's end. The sprites show within `[-M, 256 + M)`
+whatever the extents (`$5007` bit 1). The enemies live within `min(M, 128)` of the screen (the
+margins' enemies, the soldiers at the wide edges): their background lookups read the nametables,
+which hold the level that far.
+
+**The decoder** (`wide_decode/contra.rs`, by the ROM's data CRC and by the patch's name). The
+level's header in RAM points at its table of screens (`$42`, bank 2) and at its super-tiles and
+their attribute bytes (`$44`, `$46`, bank 3); a screen is 8 x 7 super-tiles of 32 x 32 pixels, row
+first, packed as the screen loader `$E15B` unpacks them (a byte under `$80` a super-tile, `$80 + n`
+the next byte `n` times, `$F0 + r` the screen's row `r` again); a super-tile is 16 tiles, row first,
+its rows the nametable's attribute rows 0-6. The camera is `$64`/`$65`, the last screen one past
+`$58` (`$FF` once the scroll has stopped: the camera's screen). A row is decoded when a quarter of
+the centre shows the level (a bridge blowing up redraws up to 16 columns of its rows); a margin
+column the nametables hold for its place, as the game drew it, is taken from them; behind the
+screen past them, a bridge of the first level (super-tiles `$03`, `$29`, `$37`) is drawn blown up,
+as the game redraws it (nothing but the edges of the banks): the game does not scroll back.
 
 **The group "enemies" applied or not.** A ROM whose code differs where the enemies' hooks or checks
 are takes the Base group alone: `wide_settings` reads the enemy loop's place (`$E624`) and keeps the
@@ -221,8 +233,10 @@ is the game's object in its slot).
 
 ## 7. Limits
 
-* Margins of 128 pixels at most (96 of background on the left, 112 on the right): what the
-  game's nametables hold with their colours. No decoder reads the level past them.
+* Margins of 248 pixels at most. The enemies live 128 pixels past the screen at most: one further
+  out is removed (its sprite with it) though the background goes on.
+* A bridge left whole behind the screen (its enemy gone before it blew up all the way) shows blown
+  up in the left margin past what the nametables hold.
 * The base levels (corridors and their screens) and the waterfall keep the original's width of
   play: their margins are the backdrop (sprites can still show there).
 * An enemy awake in a margin decides from the game's 8-bit view of where it is: a turret left
@@ -251,11 +265,13 @@ is the game's object in its slot).
 ; $3000-$3FFF for its own instructions: widescreen MMC5). The game reaches it through hooks in its
 ; own code (tools/build.py), each checked by Zaxnes against the bytes it replaces.
 ;
-; The background of the margins needs nothing: the game draws its columns 128 pixels ahead of the
-; screen's right edge, and its two nametables (a ring of 512 pixels) still hold the 128 pixels left
-; of the screen, so the margins up to 128 pixels are the level as the game drew it. The hack asks
-; for 128 at most and hides what is not the level (left of its start, the vertical level, the
-; base levels, the title and the screens between levels: the extents at 0).
+; The background of the margins is the core's decoder's (zax-nes wide_decode/contra.rs): it reads
+; the level's screens and super-tiles from PRG-ROM, and keeps the columns the game's two nametables
+; still hold for their place (128 pixels ahead of the screen's right edge, about as many left of
+; it) as the game drew them. The hack asks for 248 at most and hides what is not the level (left of
+; its start, right of the scroll's end, the vertical level, the base levels, the title and the
+; screens between levels: the extents at 0). The enemies live 128 pixels past the screen at most:
+; their background lookups read the nametables.
 ;
 ; The objects (contra/HANDOFF.md of the disassembly maps the game):
 ;
@@ -315,12 +331,10 @@ OPT_ATTACKS_4_3 = $80           ; the players' shots kept to the original screen
 OPT2_EDGE       = $01           ; (bit 8) the soldiers run in from the wide view's edges
 OPT2_RESERVE    = $02           ; (bit 9) an enemy made in a margin waits for free slots
 
-MAX_MARGIN      = 128           ; what the game's two nametables hold of the level
-MAX_LEFT        = 96            ; left of the screen: the columns the game draws next (384 pixels
-                                ; ahead) take the place of those 128 pixels behind, their colours
-                                ; (an attribute column, 32 pixels) those up to 96 behind
-MAX_RIGHT       = 112           ; right of it: the attribute column of the last columns drawn
-                                ; comes up to 15 pixels after them
+MAX_MARGIN      = 248           ; the most the extension shows (the background past the 128
+                                ; pixels the game's nametables hold is the core's decoder's)
+MAX_ENEMIES     = 128           ; the most the enemies live in: the game's background lookups
+                                ; hold the level that far from the screen (its nametables)
 RESERVE_FREE    = 2             ; the slots an enemy made in a margin leaves free
 OVERCLOCK_LINES = 64
 NO_SLOWDOWN_LINES = 255
@@ -510,10 +524,6 @@ wide_settings:
 @right_full:
     LDA     WV_M
 @right_set:
-    CMP     #MAX_RIGHT + 1
-    BCC     @right_store
-    LDA     #MAX_RIGHT
-@right_store:
     STA     WIDE_RIGHT
 @left_start:
     LDA     SCREEN                      ; left of the level's start: nothing
@@ -524,10 +534,6 @@ wide_settings:
 @left:
     LDA     WV_M
 @left_set:
-    CMP     #MAX_LEFT + 1
-    BCC     @left_store
-    LDA     #MAX_LEFT
-@left_store:
     STA     WIDE_LEFT
     LDA     WIDE_OPTIONS                ; the enemies in the margins
     AND     #OPT_ENEMIES
@@ -536,11 +542,15 @@ wide_settings:
     CMP     #$4C                        ; there: a ROM whose code differs takes the sprites only)
     BNE     @options
     LDA     WV_M
+    CMP     #MAX_ENEMIES + 1
+    BCC     @enemies
+    LDA     #MAX_ENEMIES
+@enemies:
     STA     WV_MOBJ
     LDA     WIDE_OPTIONS2
     AND     #OPT2_EDGE
     BEQ     @options
-    LDA     WV_M
+    LDA     WV_MOBJ
     STA     WV_MEDGE
 @options:
     LDA     WV_MOBJ                     ; the players' shots in the margins, unless kept to 4:3

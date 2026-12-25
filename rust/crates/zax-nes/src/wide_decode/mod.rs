@@ -20,6 +20,7 @@ mod castlevania;
 mod ducktales2;
 mod ducktales;
 mod chipndale;
+mod contra;
 mod excitebike;
 mod faxanadu;
 mod felix;
@@ -404,6 +405,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         jackiechan::SOURCE_CRC | jackiechan::SOURCE_CRC_EUROPE | jackiechan::SOURCE_CRC_JAPAN => {
             Some(&jackiechan::JackieChan)
         }
+        contra::SOURCE_CRC | contra::SOURCE_CRC_EUROPE => Some(&contra::Contra),
         ghostsngoblins::SOURCE_CRC
         | ghostsngoblins::SOURCE_CRC_EUROPE
         | ghostsngoblins::SOURCE_CRC_JAPAN => Some(&ghostsngoblins::GhostsNGoblins),
@@ -443,6 +445,9 @@ pub fn for_patch(patch: &str) -> Option<&'static dyn MarginDecoder> {
         crate::builtin_patches::FELIX_USA | crate::builtin_patches::FELIX_EUROPE => {
             Some(&felix::Felix)
         }
+        crate::builtin_patches::CONTRA_USA
+        | crate::builtin_patches::PROBOTECTOR_EUROPE
+        | crate::builtin_patches::PROBOTECTOR_EUROPE_NTSC => Some(&contra::Contra),
         crate::builtin_patches::SHATTERHAND_USA => Some(&shatterhand::USA),
         crate::builtin_patches::SHATTERHAND_EUROPE => Some(&shatterhand::EUROPE),
         crate::builtin_patches::SOLBRAIN_JAPAN => Some(&shatterhand::JAPAN),
