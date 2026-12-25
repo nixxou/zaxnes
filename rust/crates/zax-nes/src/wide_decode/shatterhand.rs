@@ -63,7 +63,9 @@ const SCREENS: u16 = 0x0014;
 const ATTRIBUTES: u16 = 0x0016;
 const SWAPS: u16 = 0x0018;
 const MAP: u16 = 0x001E;
-/// A bit per metatile: set, a metatile with bit 5 of its attribute shows its swap.
+/// A bit per metatile, the highest bit first (`$CC95`: `$80` for the first metatile of each byte):
+/// set, a metatile with bit 5 of its attribute shows its swap; the stage start sets them all
+/// (`$E4AF`), a break clears its metatile's.
 const SWAP_FLAGS: u16 = 0x0540;
 const STAGES: u8 = 20;
 const BANK: usize = 0x2000;
@@ -139,7 +141,7 @@ impl<'a> Stage<'a> {
         let mut metatile = self.byte(self.blocks + usize::from(block) * 4 + (mx & 1) * 2 + (my & 1))?;
         let mut attribute = self.byte(self.attributes + usize::from(metatile))?;
         if attribute & 0x20 != 0
-            && self.flags[usize::from(metatile >> 3)] & (1 << (metatile & 7)) != 0
+            && self.flags[usize::from(metatile >> 3)] & (0x80 >> (metatile & 7)) != 0
         {
             metatile = self.byte(self.swaps + usize::from(metatile))?;
             attribute = self.byte(self.attributes + usize::from(metatile))?;
@@ -323,7 +325,7 @@ mod tests {
         assert_eq!(stage.tile_at(32 + 22, 14), Some((0x40, 2)));
         // Metatile 11 (top right) without its flag: its own tiles (0), with it: metatile 12's.
         assert_eq!(stage.tile_at(32 + 22, 12), Some((0, 0)));
-        stage.flags[1] = 1 << 3;
+        stage.flags[1] = 0x80 >> 3;
         assert_eq!(stage.tile_at(32 + 22, 12), Some((0x40, 2)));
         assert_eq!(stage.tile_at(-1, 0), None);
     }
