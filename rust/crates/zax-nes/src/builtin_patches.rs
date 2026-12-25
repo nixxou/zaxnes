@@ -215,9 +215,9 @@ pub const BLASTERMASTER_EUROPE_NTSC: &str = "Blaster Master (Europe) (NTSC) wide
 pub const METROID_USA: &str = "Metroid (USA) widescreen";
 /// Name of the Metroid (Europe) widescreen patch (advanced mode).
 pub const METROID_EUROPE: &str = "Metroid (Europe) widescreen";
-/// Name of the DuckTales (USA) widescreen patch (advanced mode).
+/// Name of the `DuckTales` (USA) widescreen patch (advanced mode).
 pub const DUCKTALES_USA: &str = "DuckTales (USA) widescreen";
-/// Name of the DuckTales (Europe) widescreen patch (advanced mode).
+/// Name of the `DuckTales` (Europe) widescreen patch (advanced mode).
 pub const DUCKTALES_EUROPE: &str = "DuckTales (Europe) widescreen";
 /// Name of the same patch for an NTSC ROM of the European code (advanced mode).
 pub const DUCKTALES_EUROPE_NTSC: &str = "DuckTales (Europe) (NTSC) widescreen";
@@ -2441,7 +2441,7 @@ const MEGAMAN1_OPTIONS: &[HackOption] = &[
     },
 ];
 
-/// The options of the DuckTales pack (the Mega Man packs' bits).
+/// The options of the `DuckTales` pack (the Mega Man packs' bits).
 const DUCKTALES_OPTIONS: &[HackOption] = &[
     // The common margin options: the level's objects (and Scrooge's thrown rocks) in the margins.
     HackOption {
