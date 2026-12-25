@@ -93,8 +93,27 @@ Off, the enemies outside the window behave there as on the screen (their behavio
 each entry of the screen under the camera's centre, and makes it in a free slot of 8-15 (12-15
 while `$64` bit 3 is set) when the test says the ring (1). With the edge spawns, an entry from the
 wide view's ring to the game's own is in the ring: one that finds no free slot is tried again
-further in, until the game's own ring. With `margin_reserve` (on), an entry past the game's ring
-needs two free slots (one stays for the game's own enemies), else it waits for the next test.
+further in, until the game's own ring. An entry past the game's ring needs two free slots (one
+stays for the game's own enemies), else it waits for the next test; with `margin_reserve` (on) it
+goes to the reserve instead.
+
+**The reserve** (`margin_reserve`, with the objects' margin): 16 extra enemies in the extension's
+RAM (`$3240`-`$324F` in use; `$3300 + 16 k + n` field k of entry n: the slot's `$0600 + 16 k`, k
+0-31). The zone test (`wide_spawn_zone`) sends an entry past the game's ring that finds fewer than
+two free slots to it; bank 6 `$D000` (the list's making, in place of `TYA / PHA / LDX #$08`,
+`wide_make`) makes it in slot 15 lent as the game makes one (its list mark `$0540` set, its place,
+`$D047`'s fields) and keeps it in the reserve; else the game's search (its loop at `$D004`). The
+enemy loop's call (bank 15 `$FF3E`, Europe `$FEF8`, Japan `$FF4A`, `wide_enemies`): after the game's
+loop each entry takes its step in a free slot of 8-15 or slot 15 lent (the loop's own `$8FA6`,
+Europe `$8FC1`, Japan `$8F4B`: its zone, asleep outside the game's window, its behaviour, its
+drawing); removed past the wide view as the game removes one (its mark cleared); on the original
+screen in a free slot it stays there, the game's enemy. Emptied (the entries' marks cleared, the
+list makes them again) when the camera jumps 64 pixels or more across or changes its row down.
+With nothing in it, it costs no time. Checked on 1-1 at margin 248 (walking right, attacking and
+jumping): the slots ran short only on the game's own ring there, so the counts are the game's (8
+at most); a probe build sending every entry past the ring to it (`RESERVE_BELOW=9`) shows its
+enemies acting and drawn; off and at margin 0, CPU RAM as the previous pack's but for 10 single
+frames of 6000 (timing).
 
 Checked (local probes, `probes/zz_sotn_probe.rs`): from the same state at 1-1's start, inputs held,
 the pack at M = 0 (and at M = 128 with the enemies in the margins off, the sprite page left
@@ -139,9 +158,9 @@ common ones of the options' Widescreen & Hacks page); Zaxnes writes their bits a
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the asleep enemies' sprites flagged grey |
 | 7 | `ninja_attacks_4_3` | The ninja's attacks limited to 4:3 / Attaques du ninja limitées au 4:3 | on | off: the ninjas' attacks hit an awake enemy wherever it is |
 | 8 | `margin_edge_spawns` | Edge spawns at the widescreen edge / Apparitions au bord de l'écran élargi | on | the list's enemies made 64 pixels past the wide view instead of the screen |
-| 9 | `margin_reserve` | Extra slots for the margins' enemies / Cases en plus pour les ennemis des marges | on | a spawn past the game's ring needs two free slots |
+| 9 | `margin_reserve` | Extra slots for the margins' enemies / Cases en plus pour les ennemis des marges | on | the reserve: 16 extra enemies for the spawns past the game's ring; off, such a spawn needs two free slots |
 
-Not done: `margin_freeze_slotless` (an asleep enemy is the game's own, in its slot).
+Not done: `margin_freeze_slotless` (an asleep enemy is in a slot or in the reserve).
 
 ## 6. Building
 
@@ -237,7 +256,7 @@ OPT_TINT        = $40           ; and in grey
 OPT_ATTACKS_4_3 = $80           ; the ninja's attacks kept to the original screen
 WIDE_OPTIONS_HI = EXT + $01D    ; R: the options' bits 8-15
 OPT_HI_EDGE     = $01           ; (bit 8) the enemies made at the wide view's edges
-OPT_HI_RESERVE  = $02           ; (bit 9) a spawn in a margin leaves a slot free
+OPT_HI_RESERVE  = $02           ; (bit 9) the reserve: extra objects for the margins' enemies
 WIDE_SPRHI      = EXT + $100    ; W: + 4 n: high byte of the x of sprite n; + 4 n + 1, its flags
 REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
 
@@ -257,7 +276,7 @@ WV_FREEZE       = EXT + $205    ; non-zero: the enemies outside the game's windo
 WV_TINTON       = EXT + $206    ; non-zero: asleep enemies in grey
 WV_TINT         = EXT + $207    ; non-zero while an asleep enemy is drawn
 WV_REACH        = EXT + $208    ; non-zero: the ninja's attacks reach the margins
-WV_RESERVE      = EXT + $209    ; non-zero: a spawn in a margin leaves a slot free
+WV_RESERVE      = EXT + $209    ; non-zero: the reserve on (option, with the objects' margin)
 WV_BXL          = EXT + $20A    ; the sprite origin: x + M, y (signed 16-bit pixels)
 WV_BXH          = EXT + $20B
 WV_BYL          = EXT + $20C
@@ -279,6 +298,24 @@ WV_OHIL         = EXT + $21B
 WV_OHIH         = EXT + $21C
 WV_RING         = EXT + $21D    ; the zone's ring column: 1 the game's own, 0 past it
 WV_ROW          = EXT + $21E    ; the zone table's row (12 x the game's row)
+; The reserve (margin_reserve): RS_MAX enemies past the game's 8 slots. Field k of entry n at
+; RS_F + 16 k + n: the slot's $0600 + 16 k (k 0-31).
+RS_MAX          = 16
+.ifndef RESERVE_BELOW
+RESERVE_BELOW   = 2             ; free slots under which a spawn past the game's ring waits
+.endif                          ; (probes: 9, every such spawn to the reserve)
+RS_USED         = EXT + $240    ; + entry: non-zero in use
+WV_RI           = EXT + $250    ; the entry at hand
+WV_LENT         = EXT + $251    ; non-zero: slot 15 lent, its enemy in WV_KEEP
+WV_RSLOT        = EXT + $252    ; the slot an entry runs in
+WV_RSANY        = EXT + $253    ; non-zero: an entry went in since the last emptying
+WV_TORES        = EXT + $254    ; non-zero: the list's entry at hand goes to the reserve
+WV_RPCH         = EXT + $255    ; the camera of the last frame (across, down: high bytes, 16 px)
+WV_RPCY         = EXT + $256
+WV_RSX          = EXT + $257
+WV_RSY          = EXT + $258
+RS_F            = EXT + $300    ; 32 fields x 16 ($3300-$34FF)
+WV_KEEP         = EXT + $500    ; slot 15's 32 fields while lent
 
 ; The game.
 ; The places of the USA build; tools/build.py gives the Japanese and European builds' own (-D, the
@@ -295,6 +332,15 @@ PART_STATES     = $F963         ; the first state ($02) of each part ($40), as a
 .ifndef ZONES
 ZONES           = $F024         ; 12 x 12 zones of 64 pixels around the screen
 .endif
+.ifndef ENEMY_LOOP
+ENEMY_LOOP      = $8F88         ; bank 14: the enemy loop over slots 15-8
+.endif
+.ifndef ENEMY_ONE
+ENEMY_ONE       = $8FA6         ; bank 14: enemy X's step (zone, behaviour, drawing)
+.endif
+SPAWN_LOOP      = $D004         ; bank 6: the list's search of a free slot (X)
+SPAWN_INIT      = $D047         ; bank 6: an enemy made in slot X, the rest of its fields
+SPAWN_DONE      = $D044         ; bank 6: the making's end (PLA / TAY / RTS)
 ENEMY_ENTRIES   = $0540         ; per entry of the stage's list: bit 7 made
 SCROLL_CAMERA   = $A03A         ; bank 4: the scroll of the picture from the camera
 CAMERA_X        = $36           ; 16-bit, 16ths of a pixel
@@ -371,9 +417,13 @@ wide_frame:
     AND      #OPT_ATTACKS_4_3
     EOR      #OPT_ATTACKS_4_3
     STA      WV_REACH
+    LDA      WV_MOBJ                    ; the reserve: the option, with the objects' margin
+    BEQ      @reserve
     LDA      WIDE_OPTIONS_HI
     AND      #OPT_HI_RESERVE
+@reserve:
     STA      WV_RESERVE
+    JSR      reserve_check
     LDA      #$00
     STA      WV_TINT
     STA      WIDE_LEFT                  ; the nametables hidden: the decoder draws the margins
@@ -1025,11 +1075,15 @@ wide_spawn_zone:
     BNE      @done
     LDX      WV_RING                    ; the game's own ring: as the game
     BNE      @done
-    LDX      WV_RESERVE                 ; past it, with the reserve: two free slots
-    BEQ      @done
-    JSR      wide_free_slots
-    CMP      #$02
+    JSR      wide_free_slots            ; past it: two free slots (one kept for the game's own
+    CMP      #RESERVE_BELOW             ; enemies), else the reserve when it has room
     BCS      @made
+    JSR      reserve_room
+    BCC      @wait
+    LDA      #$01
+    STA      WV_TORES
+    RTS
+@wait:
     LDA      #$00                       ; not now: tried again next time
     RTS
 @made:
@@ -1252,6 +1306,237 @@ wide_pause:
     AND      #$10
     RTS
 
+; ---------------------------------------------------------------------------- ;
+; The reserve (margin_reserve, with the objects' margin): enemies past the game's 8 slots, so that
+; the margins' enemies never take the slots the game's own enemies need. An entry past the game's
+; ring finding fewer than two free slots is made by the game in slot 15 lent and kept in the
+; reserve (its list entry marked made, $0540, as the game marks it). After the enemy loop each
+; entry takes its step in a free slot of 8-15, or slot 15 lent (the loop's own step: its zone,
+; asleep outside the game's window, its behaviour, its drawing); on the original screen in a
+; free slot it stays there, the game's enemy.
+
+; Emptied while it is off and when the camera jumps 64 pixels or more across or down (a death, a
+; room): the entries' list marks cleared, so that the list makes them again. From wide_frame.
+reserve_check:
+    LDA      WV_RSANY                   ; nothing in it: nothing to do (the game's time as it was)
+    BEQ      @rts
+    STX      WV_RSX                     ; X and Y kept (the game's dispatch keeps them)
+    STY      WV_RSY
+    LDA      WV_RESERVE
+    BEQ      @empty
+    LDA      CAMERA_Y + 1
+    CMP      WV_RPCY
+    BNE      @empty
+    SEC
+    LDA      CAMERA_X + 1               ; 16ths of a pixel: 64 pixels are 4 in the high byte
+    SBC      WV_RPCH
+    CLC
+    ADC      #$03
+    CMP      #$07
+    BCC      @keep
+@empty:
+    LDX      #RS_MAX - 1
+    LDA      #$00
+    STA      WV_RSANY
+@clear:
+    LDA      RS_USED,x
+    BEQ      @none
+    LDA      #$00
+    STA      RS_USED,x
+    LDY      RS_F + 16 * 16,x           ; its $0700: its list entry
+    LDA      ENEMY_ENTRIES,y
+    AND      #$7F
+    STA      ENEMY_ENTRIES,y
+@none:
+    DEX
+    BPL      @clear
+@keep:
+    LDA      CAMERA_X + 1
+    STA      WV_RPCH
+    LDA      CAMERA_Y + 1
+    STA      WV_RPCY
+    LDX      WV_RSX
+    LDY      WV_RSY
+@rts:
+    RTS
+
+; C set, Y a free entry, when the reserve is on with room.
+reserve_room:
+    LDA      WV_RESERVE
+    BEQ      @none
+    LDY      #RS_MAX - 1
+@look:
+    LDA      RS_USED,y
+    BEQ      @yes
+    DEY
+    BPL      @look
+@none:
+    CLC
+    RTS
+@yes:
+    SEC
+    RTS
+
+; Slot X into entry WV_RI, entry WV_RI into slot X (X kept).
+copy_out:
+    LDY      WV_RI
+.repeat 32, k
+    LDA      $0600 + 16 * k,x
+    STA      RS_F + 16 * k,y
+.endrepeat
+    RTS
+
+copy_in:
+    LDY      WV_RI
+.repeat 32, k
+    LDA      RS_F + 16 * k,y
+    STA      $0600 + 16 * k,x
+.endrepeat
+    RTS
+
+; Slot 15 lent (its enemy kept aside, the slot free), given back.
+lend_last:
+    LDA      WV_LENT
+    BEQ      @lend
+    RTS
+@lend:
+.repeat 32, k
+    LDA      $060F + 16 * k
+    STA      WV_KEEP + k
+.endrepeat
+    LDA      #$00
+    STA      $070F
+    LDA      #$01
+    STA      WV_LENT
+    RTS
+
+back_last:
+    LDA      WV_LENT
+    BNE      @back
+    RTS
+@back:
+.repeat 32, k
+    LDA      WV_KEEP + k
+    STA      $060F + 16 * k
+.endrepeat
+    LDA      #$00
+    STA      WV_LENT
+    RTS
+
+; The list's making of an entry (bank 6 $D000, in place of TYA / PHA / LDX #$08): one the zone
+; test sent to the reserve is made in slot 15 lent (when its mark lets the game make it), as the
+; game makes it, then kept in the reserve; else the game's search (its loop at $D004).
+wide_make:
+    TYA
+    PHA
+    LDA      WV_TORES
+    BNE      @reserve
+    LDX      #$08
+    JMP      SPAWN_LOOP
+@reserve:
+    LDA      #$00
+    STA      WV_TORES
+    LDY      $9C
+    LDA      ENEMY_ENTRIES,y
+    BEQ      @done
+    BMI      @done
+    ORA      #$80
+    STA      ENEMY_ENTRIES,y
+    JSR      lend_last
+    LDX      #$0F
+    TYA
+    STA      $0700,x
+    LDA      $90
+    STA      $0710,x
+    LDA      $91
+    STA      $0720,x
+    LDA      $92
+    STA      $0730,x
+    LDA      $93
+    STA      $0740,x
+    JSR      SPAWN_INIT
+    LDA      WV_RSANY                   ; the reserve's first entry: the camera it starts from
+    BNE      @kept
+    LDA      CAMERA_X + 1
+    STA      WV_RPCH
+    LDA      CAMERA_Y + 1
+    STA      WV_RPCY
+@kept:
+    JSR      reserve_room
+    STY      WV_RI
+    LDA      #$01
+    STA      RS_USED,y
+    STA      WV_RSANY
+    LDX      #$0F
+    JSR      copy_out
+    LDA      #$00
+    STA      $070F
+    JSR      back_last
+@done:
+    JMP      SPAWN_DONE
+
+; The enemy loop (bank 15 $FF3E, in place of JSR $8F88): the game's, then each entry's step.
+wide_enemies:
+    JSR      ENEMY_LOOP
+    LDA      WV_RSANY
+    BNE      @go
+    RTS
+@go:
+    LDA      #$00
+    STA      WV_RI
+@entry:
+    LDY      WV_RI
+    LDA      RS_USED,y
+    BEQ      @next
+    LDX      #$0F                       ; a free slot of 8-15, else slot 15 lent
+@look:
+    LDA      $0700,x
+    BEQ      @free
+    DEX
+    CPX      #$08
+    BCS      @look
+    JSR      lend_last
+    LDX      #$0F
+@free:
+    STX      WV_RSLOT
+    JSR      copy_in
+    JSR      ENEMY_ONE
+    LDX      WV_RSLOT
+    LDA      $0700,x
+    BEQ      @gone                      ; removed (its list mark cleared by the game)
+    SEC                                 ; on the original screen?
+    LDA      $0710,x
+    SBC      CAMERA_X
+    LDA      $0720,x
+    SBC      CAMERA_X + 1
+    CMP      #$10
+    BCS      @back
+    LDA      WV_LENT
+    BNE      @back
+    LDY      WV_RI                      ; it stays in its free slot, the game's
+    LDA      #$00
+    STA      RS_USED,y
+    BEQ      @next
+@gone:
+    LDY      WV_RI
+    STA      RS_USED,y
+    BEQ      @slot
+@back:
+    JSR      copy_out
+@slot:
+    LDX      WV_RSLOT
+    LDA      #$00
+    STA      $0700,x
+    JSR      back_last
+@next:
+    INC      WV_RI
+    LDA      WV_RI
+    CMP      #RS_MAX
+    BCS      @done
+    JMP      @entry
+@done:
+    RTS
+
 wide_end:
 .assert wide_end <= $3000, error, "widescreen code past the zone's code half"
 ```
@@ -1296,10 +1581,12 @@ BUILDS = {
     JAPAN: ('Yami no Shigotonin Kage (Japan)', 'ntsc', {
         (15, 0xE0D6): 0xE0D8, (14, 0x8FAB): 0x8F50, (14, 0x90AF): 0x9054, (14, 0x90E1): 0x9086,
         (14, 0x9CD2): 0x9C73, (12, 0xAC63): 0xAC5F, (15, 0xFF33): 0xFF3F, (15, 0xF024): 0xF228,
-        (15, 0xE5B8): 0xE5BA, (15, 0xE0F1): 0xE0F3, (15, 0xF963): 0xEBEA}),
+        (15, 0xE5B8): 0xE5BA, (15, 0xE0F1): 0xE0F3, (15, 0xF963): 0xEBEA,
+        (15, 0xFF3E): 0xFF4A, (14, 0x8F88): 0x8F2D, (14, 0x8FA6): 0x8F4B}),
     EUROPE: ('Blue Shadow (Europe)', 'pal', {
         (14, 0x8FAB): 0x8FC6, (14, 0x90AF): 0x90CA, (14, 0x90E1): 0x90FC, (14, 0x9CD2): 0x9CED,
-        (15, 0xFF33): 0xFEED, (15, 0xF024): 0xF033, (15, 0xE5B8): 0xE5B5, (15, 0xF963): 0xF918}),
+        (15, 0xFF33): 0xFEED, (15, 0xF024): 0xF033, (15, 0xE5B8): 0xE5B5, (15, 0xF963): 0xF918,
+        (15, 0xFF3E): 0xFEF8, (14, 0x8F88): 0x8FA3, (14, 0x8FA6): 0x8FC1}),
 }
 BANK_SIZE = 0x2000              # MMC3: 8 KiB PRG banks
 PACK_START = 0x2000             # the pack's code: the zone fantôme, below the extension at $3000
@@ -1356,6 +1643,9 @@ def hooks(sym, data, moved):
     # The enemy loop's zone of an enemy (bank 14), the list's spawn test (bank 6 at $C000).
     put(14, 0x8FAB, '20 bf ef', jsr(sym['wide_enemy_zone']))
     put(6, 0xCFF1, '20 8a ef', jsr(sym['wide_spawn_zone']))
+    # The reserve (margin_reserve): the list's making of an entry (bank 6), the enemy loop's call.
+    put(6, 0xD000, '98 48 a2 08', jmp(sym['wide_make']))
+    put(15, 0xFF3E, '20 88 8f', jsr(sym['wide_enemies']))
     # Bank 4 at $A000: the bounds of the objects of slots 0-7 and of the effects.
     put(4, 0xB001, 'bd 10 07', jmp(sym['wide_obj_bounds']))
     put(4, 0xB54F, '38 bd 01', jmp(sym['wide_fx_bounds']))
@@ -1369,7 +1659,7 @@ def hooks(sym, data, moved):
 # drawing (bank 14 $8826) the asleep enemies get, the zone table (bank 15 $F024), the scroll the
 # smooth scrolling's hook calls (bank 4 $A03A).
 CHECKS = [(14, 0x8826, 0x20), (15, 0xF024, 144), (15, 0xE5B8, 3), (12, 0xA19D, 8),
-          (12, 0xA319, 8)]
+          (12, 0xA319, 8), (6, 0xD004, 0x43), (6, 0xD047, 0x10), (14, 0x8FA6, 5)]
 
 # Invincible: the three damage routines take 0 from the ninja's life ($06F0,X) instead of the
 # damage: an enemy's contact (bank 12 $AC67, SBC $9D), a hit (bank 14 $9CD6, SBC $CC), a hazard
@@ -1431,7 +1721,8 @@ def pack(data, crc, out):
     # The build's own places of the game's routines and table the code calls or reads.
     places = [f'ORIGINAL_FRAME={target(data, 15, moved.get((15, 0xE0D6), 0xE0D6))}',
               f'ZONES={moved.get((15, 0xF024), 0xF024)}',
-              f'PART_STATES={moved.get((15, 0xF963), 0xF963)}']
+              f'PART_STATES={moved.get((15, 0xF963), 0xF963)}',
+              f'ENEMY_LOOP={moved.get((14, 0x8F88), 0x8F88)}', f'ENEMY_ONE={moved.get((14, 0x8FA6), 0x8FA6)}']
     # The table of the parts' first states the password start reads (LDY $40 / LDA table,Y).
     at = offset_of(15, moved.get((15, 0xF963), 0xF963))
     assert data[at:at + 8] == bytes.fromhex('01 0a 0d 12 45 48 4b 4e'), 'the parts\' states'

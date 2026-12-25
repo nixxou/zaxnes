@@ -31,7 +31,7 @@ original screen (a free slot gets it); emptied on an area change or a death.
 | DuckTales 2 | 16 (10 Europe/Japan) | DONE: 16 entries, 19 fields + DORMANT; made in the last slot lent (`wide_gate` + `wide_spawned`), dup `$F493`, turns at the object loop's end inside `wide_next` (covers the 4 callers of `$F221`; call-site hooks failed to port to France/Germany/Japan). 10-slot builds reach the USA counts (12 / 7.94); off and m0: 1 frame | DONE |
 | Ghosts'n Goblins | 16 | | |
 | Journey to Silius | 16 | | |
-| Shadow of the Ninja | 8 (8-15) | | |
+| Shadow of the Ninja | 8 (8-15) | DONE: 16 entries, 32 fields; zone test sends past-ring entries with <2 free to it (`WV_TORES`), making `$D000` (TYA/PHA/LDX, loop at `$D004`), turns after the enemy loop's call `$FF3E` through `$8FA6`; marks `$0540`. reserve_check costs nothing while empty (else PAL timing shifted the run). 1-1 never needs it (counts as the game); forced probe build OK; off/m0 RAM as before but 10 timing frames | DONE |
 
 Label to change once done: "Extra slots for the margins' enemies / Cases en plus pour les ennemis
 des marges" everywhere (today Contra says "Slots kept for the screen's enemies", GnG and SMB3 "A
