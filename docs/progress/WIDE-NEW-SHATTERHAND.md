@@ -52,10 +52,12 @@ Checks done: M = 0 RAM + OAM parity (USA, Europe, Japan); stage 1 at margins 128
 objects asleep and awake, through to the vertical shaft; the second stage reached from the stage
 select; invincible (life `$05C5` stays 8 over 4000 frames, 8 -> 5 without); smooth scrolling
 (`picture_camera()` the drawn camera, steady 1.375 px steps walking); `cargo test -p zax-nes`
-green.
+green (whole suite, after the three builds); zax-app `packs_follow_the_common_defaults` green
+(`--features bundled`, the demo files copied from another worktree, ignored by git).
 
-Open: the player's `$0700` shots and the wrapping objects (bank 3 `$A19A`) checked by code only
-(not met in the probes' play); bank 13 `$A792` (an object pinned to a screen edge) keeps the
+Open: the satellite robot (summoned in a probe by `$05C4 = $15`, a combination of three letters)
+is a `$0700` object drawn beside the player; shots of the `$0700` table leaving the screen and the
+wrapping objects (bank 3 `$A19A`) not met in the probes' play: checked by code only; bank 13 `$A792` (an object pinned to a screen edge) keeps the
 original edge; the stage select / cut scenes keep the nametables' margins; owner test in the app.
 
 ## The game (study)
