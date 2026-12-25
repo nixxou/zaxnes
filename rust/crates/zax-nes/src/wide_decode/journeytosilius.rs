@@ -53,6 +53,9 @@ const LAST_INNER_LINE: i32 = 232;
 /// Of the screen's 32 columns, how many must show the map's tile for a row to be the map's.
 const MATCHING_COLUMNS: usize = 28;
 
+/// The pixels of a screen the camera may show of its neighbour while it scrolls the other way.
+const ALIGNMENT: i32 = 7;
+
 const WAY_RIGHT: u8 = 0x01;
 const WAY_LEFT: u8 = 0x02;
 const TRANSITION: u8 = 0x0F;
@@ -127,8 +130,10 @@ impl<'a> Level<'a> {
     /// camera's screens and those they reach through the ways out.
     fn room(&self, y: i32) -> (i32, i32) {
         let sy = y.div_euclid(SCREEN_HEIGHT);
-        let first = self.camera_x.div_euclid(SCREEN_WIDTH);
-        let last = (self.camera_x + SCREEN_WIDTH - 1).div_euclid(SCREEN_WIDTH);
+        // A screen counts as shown from 8 of its pixels on: scrolling down or up, the camera
+        // stands up to 7 pixels into a screen (bank 6 `$8251`, the camera's x within a tile).
+        let first = (self.camera_x + ALIGNMENT).div_euclid(SCREEN_WIDTH);
+        let last = (self.camera_x + SCREEN_WIDTH - 1 - ALIGNMENT).div_euclid(SCREEN_WIDTH);
         let open = |x: i32, way: u8| {
             self.ways(x, sy)
                 .is_some_and(|ways| ways != TRANSITION && ways & way != 0)

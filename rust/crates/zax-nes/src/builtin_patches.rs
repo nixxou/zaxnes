@@ -25,6 +25,7 @@
 //! | Final Fantasy (USA), and (Japan) | widescreen people and vehicles, advanced mode (the margin decoder alone draws the background); the smooth scrolling's camera report (aid) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the people and vehicles), the ROM keeping its size; the Japanese one for its code, which its Rev 1 takes (`ff1wide`, `tools/build.py --pack`) |
 //! | Metal Force (Korea) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies), the ROM keeping its size; "Invincible" a component of its own, with or without the advanced mode (`metalforcewide`, `tools/build.py --pack`) |
 //! | Blaster Master (USA), (Europe) and Chou-Wakusei Senki MetaFight (Japan) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in groups (the sprites, the enemies, the two aids), the ROM keeping its size; the Japanese and European ones built for their code, without the level selector, the European one PAL with an NTSC twin (`blastermasterwide`, `tools/build.py --pack`) |
+//! | Journey to Silius (USA) | widescreen enemies, shots and spawns, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), the hooks checked and applied by the core (the objects' places and sprites, the enemies of the margins, the spawn lists, the collisions in 16 bits), "Invincible" and the smooth scrolling components of their own, the ROM keeping its size (`journeytosiliuswide`, `tools/build.py --pack`) |
 //! | Metroid (USA), and (Europe) | widescreen enemies, doors and items, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in groups (the sprites, the enemies, the doors and items, the previews, the two aids), the ROM keeping its size; the European one the same for PAL (`metroidwide`, `tools/build.py --pack`) |
 //! | Mega Man 4 (USA), its Rev 1, and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; one pack for both USA builds and Rockman 4 (Japan), the same built from the European ROM, PAL; "Invincible" a component of its own, with or without the advanced mode (`mm4wide`, `tools/build.py --pack`) |
 //! | Mega Man 5 (USA), and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; Rockman 5 (Japan) by its signatures, the European build's own pack, PAL; "Invincible" a component of its own, with or without the advanced mode (`mm5wide`, `tools/build.py --pack`) |
@@ -210,6 +211,8 @@ pub const BLASTERMASTER_JAPAN: &str = "Chou-Wakusei Senki MetaFight (Japan) wide
 pub const BLASTERMASTER_EUROPE: &str = "Blaster Master (Europe) widescreen";
 /// Name of the same patch for an NTSC ROM of the European code (advanced mode).
 pub const BLASTERMASTER_EUROPE_NTSC: &str = "Blaster Master (Europe) (NTSC) widescreen";
+/// Name of the Journey to Silius (USA) widescreen patch (advanced mode).
+pub const JOURNEYTOSILIUS_USA: &str = "Journey to Silius (USA) widescreen";
 /// Name of the Metroid (USA) widescreen patch (advanced mode).
 pub const METROID_USA: &str = "Metroid (USA) widescreen";
 /// Name of the Metroid (Europe) widescreen patch (advanced mode).
@@ -249,7 +252,7 @@ pub const ROCKMAN6_JAPAN: &str = "Rockman 6 (Japan) widescreen";
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 72] = [
+const CATALOGUE: [BuiltinPatch; 73] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -1292,6 +1295,29 @@ const CATALOGUE: [BuiltinPatch; 72] = [
         zone_data: true,
         // The frame's wait: BIT $12 / BMI, until the NMI clears it.
         idle_loop: Some((0xF66E, 0xF671)),
+    },
+    BuiltinPatch {
+        name: JOURNEYTOSILIUS_USA,
+        game: "Journey to Silius",
+        rom_name: "Journey to Silius (USA)",
+        source_crc: 0xE2C4_EDCE,
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
+        // and applied by the core (the widescreen in one group, the two aids components of their
+        // own; `journeytosiliuswide`, `tools/build.py --pack`).
+        bps: &[],
+        pack_file: "journeytosilius-usa-widescreen.zxpk",
+        options: JOURNEYTOSILIUS_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the objects.
+        advanced: true,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The frame's wait: LDA $F9 / BNE, until the NMI clears it.
+        idle_loop: Some((0xC8B6, 0xC8B9)),
     },
     BuiltinPatch {
         name: METROID_USA,
@@ -2513,6 +2539,86 @@ const BLASTERMASTER_OPTIONS: &[HackOption] = &[
     },
     // An enemy of the list past the game's spawn window takes one of the ten slots only when two
     // are free: the game marks an entry it finds no slot for as made.
+    HackOption {
+        key: "margin_reserve",
+        label: "A slot kept for the game's enemies",
+        label_fr: "Une case gardée pour les ennemis du jeu",
+        bit: 9,
+        default: true,
+    },
+];
+
+/// The options of the Journey to Silius (USA) pack: a testing aid, off by default, the overclock
+/// and the common margin options.
+const JOURNEYTOSILIUS_OPTIONS: &[HackOption] = &[
+    // A testing aid: Jay takes no damage (enemies, bosses, spikes; not the pits).
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time ($5006 = 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($30:$31 across, $32:$33 down, sixteenths of a pixel) reported after the frame's
+    // camera move ($C0FB), a component of its own.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The common margin options: the enemies live and show in the margins, asleep there until
+    // they reach the original screen, in grey.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 4,
+        default: true,
+    },
+    // Off, an enemy in a margin is awake, its screen x held to the screen's edge for its AI.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis figés dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: true,
+    },
+    // Jay's shots kept to the original screen, as in the game; off, they fly on into the margins
+    // and hit (and wake) the enemies there.
+    HackOption {
+        key: "jay_attacks_4_3",
+        label: "Jay's attacks limited to 4:3",
+        label_fr: "Attaques de Jay limitées au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The spawn lists read at the wide picture's edge instead of the screen's.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Edge spawns at the widescreen edge",
+        label_fr: "Apparitions au bord de l'écran élargi",
+        bit: 8,
+        default: true,
+    },
+    // A column of the lists past the screen's edge spawns only when a slot stays free for the
+    // game's own.
     HackOption {
         key: "margin_reserve",
         label: "A slot kept for the game's enemies",

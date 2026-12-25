@@ -423,6 +423,9 @@ pub fn for_patch(patch: &str) -> Option<&'static dyn MarginDecoder> {
         | crate::builtin_patches::FAXANADU_EUROPE
         | crate::builtin_patches::FAXANADU_EUROPE_NTSC
         | crate::builtin_patches::FAXANADU_JAPAN => Some(&faxanadu::Faxanadu),
+        crate::builtin_patches::JOURNEYTOSILIUS_USA => {
+            Some(&journeytosilius::JourneyToSilius)
+        }
         crate::builtin_patches::BLASTERMASTER_USA => Some(&blastermaster::USA),
         crate::builtin_patches::BLASTERMASTER_JAPAN => Some(&blastermaster::JAPAN),
         crate::builtin_patches::BLASTERMASTER_EUROPE
