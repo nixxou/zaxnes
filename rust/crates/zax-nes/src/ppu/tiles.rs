@@ -965,33 +965,7 @@ impl Ppu2C02 {
         let extra = self.frame_margin / 8;
         let row_width = 33 + (2 * extra);
         if margin_y == 0 {
-            // Without a vertical margin, a decoder may still fill the side margins of the
-            // screen's first row when the PPU kept none of it (a fine Y scroll past 1: the row's
-            // line with fine Y 1 is above the screen), its centre staying the PPU's (Felix the
-            // Cat, which scrolls vertically without a status bar on top).
-            if decoder.fills_first_row_margins() && first.1.y > 0 {
-                let stacked =
-                    (i32::from(first.1.row.nametable_y()) * 30 + i32::from(first.1.row.coarse_y())
-                        - 1)
-                    .rem_euclid(60);
-                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // 0..60.
-                let (table, coarse_y) = ((stacked / 30) as u16, (stacked % 30) as u16);
-                let row = BackgroundRow {
-                    line: first.1.row.line - 8,
-                    v: (first.1.row.v & !0x0BE0) | (table << 11) | (coarse_y << 5),
-                    fine_x: first.1.row.fine_x,
-                };
-                let last_column = 32 + extra - i32::from(row.fine_x == 0);
-                tiles.clear();
-                if decoder.decode_extra_row(
-                    memory,
-                    &row,
-                    &mut (-extra..=0).chain(31..=last_column),
-                    tiles,
-                ) {
-                    self.push_decoded(tiles, first.1, first.1.y - 8, None, cart, records);
-                }
-            }
+            self.decode_first_row_margins(decoder, memory, cart, tiles, records, first.1, extra);
             return (edge_rows, lines);
         }
         // Lines from the screen's edge to the margin's: down to -margin_y above, up to
@@ -1076,6 +1050,43 @@ impl Ppu2C02 {
             );
         }
         found
+    }
+
+    /// Without a vertical margin, a decoder may still fill the side margins of the screen's first
+    /// row when the PPU kept none of it (a fine Y scroll past 1: the row's line with fine Y 1 is
+    /// above the screen), its centre staying the PPU's but for the masked and the redrawn columns
+    /// (`MarginDecoder::fills_first_row_margins`: Felix the Cat, which scrolls vertically without a
+    /// status bar on top). `first` is the frame's first captured row, `extra` the margin's columns.
+    #[allow(clippy::too_many_arguments)]
+    fn decode_first_row_margins(
+        &self,
+        decoder: &dyn MarginDecoder,
+        memory: &DecoderMemory<'_>,
+        cart: Option<&Cartridge>,
+        tiles: &mut Vec<DecodedTile>,
+        records: &mut Vec<TileRecord>,
+        first: &CapturedRow,
+        extra: i32,
+    ) {
+        if !decoder.fills_first_row_margins() || first.y <= 0 {
+            return;
+        }
+        let stacked =
+            (i32::from(first.row.nametable_y()) * 30 + i32::from(first.row.coarse_y()) - 1)
+                .rem_euclid(60);
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // 0..60.
+        let (table, coarse_y) = ((stacked / 30) as u16, (stacked % 30) as u16);
+        let row = BackgroundRow {
+            line: first.row.line - 8,
+            v: (first.row.v & !0x0BE0) | (table << 11) | (coarse_y << 5),
+            fine_x: first.row.fine_x,
+        };
+        let last_column = 32 + extra - i32::from(row.fine_x == 0);
+        tiles.clear();
+        if decoder.decode_extra_row(memory, &row, &mut (-extra..=0).chain(31..=last_column), tiles)
+        {
+            self.push_decoded(tiles, first, first.y - 8, None, cart, records);
+        }
     }
 
     /// The captured rows next to the edge rows, starting or ending within `overscan_lines` of

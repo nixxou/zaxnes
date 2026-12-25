@@ -81,8 +81,9 @@ const RUNS: u16 = 0xA617;
 const MASKING_SPRITES: u16 = 12;
 const MASK_X: u8 = 248;
 
-/// Metatile rows of a column.
+/// Metatile rows of a column, and its tile rows.
 const ROWS: usize = 24;
+const STAGE_TILE_ROWS: i32 = 48;
 /// Plane tile row of stage tile row 0.
 const FIRST_ROW: i32 = 12;
 /// How far past the ring's cursors (8-pixel units) the game has decoded: 14 on the far side of
@@ -134,7 +135,8 @@ impl Felix {
                 memory.ram(REPEATED_COLUMN),
             ]));
         }
-        let base = u16::from_le_bytes([memory.ram(COLUMN_POINTERS), memory.ram(COLUMN_POINTERS + 1)]);
+        let base =
+            u16::from_le_bytes([memory.ram(COLUMN_POINTERS), memory.ram(COLUMN_POINTERS + 1)]);
         let entry = base.wrapping_add(u16::try_from(unit).ok()?);
         if entry < 0x8000 {
             return None;
@@ -194,7 +196,10 @@ impl Felix {
             }
         }
         if overlay {
-            let map = i32::from(u16::from_le_bytes([memory.ram(OVERLAY_BASE), memory.ram(OVERLAY_BASE + 1)]));
+            let map = i32::from(u16::from_le_bytes([
+                memory.ram(OVERLAY_BASE),
+                memory.ram(OVERLAY_BASE + 1),
+            ]));
             let offset = usize::try_from((map + unit) >> 1).ok()? & 0x7FF;
             let mut index = usize::from(Self::prg_ram(memory, OVERLAY_INDEX + offset));
             for _ in 0..256 {
@@ -235,7 +240,12 @@ impl Felix {
 
     /// Tile and sub-palette of stage tile row `row` of world tile column `tile_column`, from the
     /// column's metatiles.
-    fn tile(memory: &DecoderMemory<'_>, metatiles: &[u8; ROWS], tile_column: i32, row: i32) -> (u8, u8) {
+    fn tile(
+        memory: &DecoderMemory<'_>,
+        metatiles: &[u8; ROWS],
+        tile_column: i32,
+        row: i32,
+    ) -> (u8, u8) {
         let metatile = usize::from(metatiles[usize::try_from(row >> 1).unwrap_or(0)] & 0x7F);
         let quarter = (usize::from(row & 1 != 0) << 8) | (usize::from(tile_column & 1 != 0) << 7);
         let tile = Self::prg_ram(memory, TILES + quarter + metatile);
@@ -250,13 +260,13 @@ impl Felix {
     /// pixels).
     fn decode(
         memory: &DecoderMemory<'_>,
-        row: &BackgroundRow,
+        row: BackgroundRow,
         columns: &mut dyn Iterator<Item = i32>,
         out: &mut Vec<DecodedTile>,
     ) -> bool {
         let plane_row = i32::from(row.nametable_y()) * 30 + i32::from(row.coarse_y());
         let stage_row = plane_row - FIRST_ROW;
-        if !(0..2 * ROWS as i32).contains(&stage_row) {
+        if !(0..STAGE_TILE_ROWS).contains(&stage_row) {
             return false;
         }
         // The world x of the screen's left edge: the PPU's scroll modulo 256, the camera (the
@@ -264,8 +274,7 @@ impl Felix {
         let ring = row.ring_x() & 0xFF;
         let left = resolve_ring(ring, 256, Self::camera(memory) - 8);
         let first = left >> 3;
-        let base =
-            0x2000 | (u16::from(row.nametable_y()) << 11) | (u16::from(row.coarse_y()) << 5);
+        let base = 0x2000 | (u16::from(row.nametable_y()) << 11) | (u16::from(row.coarse_y()) << 5);
         let mut matching = 0;
         for k in [2, 10, 20, 29] {
             let world = first + k;
@@ -315,7 +324,7 @@ impl MarginDecoder for Felix {
         columns: &mut dyn Iterator<Item = i32>,
         out: &mut Vec<DecodedTile>,
     ) -> bool {
-        Self::decode(memory, row, columns, out)
+        Self::decode(memory, *row, columns, out)
     }
 
     /// The stage above the screen (below it is the status bar), and the screen's first row when
@@ -327,10 +336,16 @@ impl MarginDecoder for Felix {
         columns: &mut dyn Iterator<Item = i32>,
         out: &mut Vec<DecodedTile>,
     ) -> bool {
-        Self::decode(memory, row, columns, out)
+        Self::decode(memory, *row, columns, out)
     }
 
     fn fills_first_row_margins(&self) -> bool {
+        true
+    }
+
+    /// With a vertical margin, the rows above cover it whole whatever the fine Y scroll (below
+    /// the screen is the status bar, which the decoder leaves).
+    fn covers_overscan(&self) -> bool {
         true
     }
 
@@ -338,7 +353,9 @@ impl MarginDecoder for Felix {
     /// screen wide) under 8 x 16 sprites at x 248, the first ones of its sprite page.
     fn masking_sprites(&self, memory: &DecoderMemory<'_>) -> Option<MaskingSprites> {
         let page = |n: u16| memory.ram(0x0200 + 4 * n + 3);
-        let count = (0..MASKING_SPRITES).take_while(|&n| page(n) == MASK_X).count();
+        let count = (0..MASKING_SPRITES)
+            .take_while(|&n| page(n) == MASK_X)
+            .count();
         (count > 0).then(|| MaskingSprites {
             x: i16::from(MASK_X),
             first: 0,
@@ -360,5 +377,48 @@ impl MarginDecoder for Felix {
 
     fn camera_position(&self, memory: &DecoderMemory<'_>) -> Option<(i32, u8)> {
         Some((Self::camera(memory), 0))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_column_decodes_as_the_game_decodes_it() {
+        // Stage banks 0 ($8000) and 1 ($A000): the pointer of column 0 at $8100, its bytes at
+        // $8200: a run of the table (start $18, 2 long), a metatile, a pair (20 times $07), a
+        // metatile; the pairs at $8300, the runs at $A617.
+        let mut rom = vec![0u8; 0x2_0000];
+        rom[0x0100..0x0102].copy_from_slice(&[0x00, 0x82]);
+        rom[0x0200..0x0205].copy_from_slice(&[0xFD, 0x02, 0x05, 0x81, 0x09]);
+        rom[0x0302..0x0304].copy_from_slice(&[20, 0x07]);
+        rom[0x2000 + 0x0617 + 0x18..0x2000 + 0x0617 + 0x1A].copy_from_slice(&[0x11, 0x12]);
+        let mut ram = vec![0u8; 0x800];
+        ram[usize::from(STAGE_BANK)] = 0;
+        ram[usize::from(COLUMN_POINTERS)..usize::from(COLUMN_POINTERS) + 2]
+            .copy_from_slice(&[0x00, 0x81]);
+        ram[usize::from(PAIRS)..usize::from(PAIRS) + 2].copy_from_slice(&[0x00, 0x83]);
+        ram[usize::from(LAST_COLUMN)..usize::from(LAST_COLUMN) + 2].copy_from_slice(&[0xFF, 0xFF]);
+        // The ring far from column 0, the stage long.
+        ram[usize::from(RIGHT_LOW)..usize::from(RIGHT_LOW) + 4]
+            .copy_from_slice(&[0x00, 0x02, 0xE0, 0x01]);
+        ram[usize::from(MAX_CAMERA_HIGH)] = 0x10;
+        let prg_ram = vec![0u8; 0x2000];
+        let nametable = |_: u16| 0u8;
+        let written = |_: u16| 0u32;
+        let memory = DecoderMemory {
+            ram: &ram,
+            prg_ram: &prg_ram,
+            prg_rom: &rom,
+            nametable: &nametable,
+            nametable_written: &written,
+        };
+        let mut expected = [0x07u8; ROWS];
+        expected[..3].copy_from_slice(&[0x11, 0x12, 0x05]);
+        expected[ROWS - 1] = 0x09;
+        assert_eq!(Felix::column(&memory, 0), Some(expected));
+        // Left of the stage: its first column again.
+        assert_eq!(Felix::column(&memory, -3), Some(expected));
     }
 }
