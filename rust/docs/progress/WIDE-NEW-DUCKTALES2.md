@@ -79,8 +79,8 @@ identical to the ROM; `disasm/build.py` rebuilds them the same.
 | (World) (Unl) [!!] (Disney Afternoon Collection) | `57085979` | the USA pack by its signatures: the same |
 | (USA) Spanish translation, sprite fix | | the USA pack by its signatures |
 | (Europe) (Beta) [!!] | `89EC53C8` | not taken (its code differs where the hack hooks) |
-| UNROM to MMC3 conversion | `B224E622` | not taken (its bank switch rewritten: the core check at `$D391` fails) |
-| DuckTales 2 Deluxe | `F825B2A3` | not taken (PRG grown to 256 KiB) |
+| UNROM to MMC3 conversion | `B224E622` | the USA pack by its signatures (the bank switch checked up to its write only, 7 bytes: the conversion writes its register otherwise) |
+| DuckTales 2 Deluxe | `F825B2A3` | takes the USA pack by its signatures, but its levels are elsewhere in its 256 KiB: the decoder refuses its rows, the margins stay empty |
 
 The builds before the USA one have 10 object slots (fields 10 bytes apart, the RAM after them
 `$72` lower) and their code moved by a few bytes: `ducktales2wide/tools/port.py` finds every

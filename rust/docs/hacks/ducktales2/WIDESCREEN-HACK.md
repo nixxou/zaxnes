@@ -21,9 +21,9 @@ Zaxnes for its smooth scrolling and the invincibility.
 |---|---|
 | Source ROM | *DuckTales 2 (USA)*, UxROM (mapper 2), 128 KiB PRG (8 banks of 16 KiB, bank 7 fixed at `$C000`), CHR-RAM, vertical mirroring |
 | Source data (iNES header excluded) | CRC-32 `73C7FCF4` |
-| Pack | `ducktales2-usa-widescreen.zxpk` (pack CRC-32 `7C040368`, `tools/build.py` prints it) |
+| Pack | `ducktales2-usa-widescreen.zxpk` (pack CRC-32 `E207B7C2`, `tools/build.py` prints it) |
 | Changes | hooks in bank 6 and the fixed bank 7, the ROM keeping its size; the code in the extension's zone fantôme |
-| Other builds | their own packs from the same source: (Europe) `096D8364`, (France) `30C5E6CF`, (Germany) `0D14285A` (PAL), (Japan) `EDDCC468`; the Disney Afternoon Collection's (World) (Unl) `57085979`, the Spanish translation and the sprite fix take the USA pack by its signatures |
+| Other builds | their own packs from the same source: (Europe) `096D8364`, (France) `30C5E6CF`, (Germany) `0D14285A` (PAL), (Japan) `EDDCC468`; the Disney Afternoon Collection's (World) (Unl) `57085979`, the Spanish translation, the sprite fix and the UNROM to MMC3 conversion take the USA pack by its signatures |
 
 **The other builds.** The builds before the USA one (Europe, France, Germany, Japan) have 10 object
 slots instead of 16: an object's 19 fields 10 bytes apart (`$03FE + 10 k`), the RAM after them
@@ -32,9 +32,12 @@ text and tables: Europe -26, France -26/-10, Germany -26/-11, Japan -28/-3, bank
 in the European ones). `tools/port.py` finds each place by the bytes from it on (opcodes, RAM
 operands through that layout, relative branches; immediates and ROM addresses left out), each
 match unique; `tools/build.py` takes the build's own bytes there as the hooks' originals, maps
-the hooks' jumps and the routines `src/wide.s` calls, and assembles it with `-D SLOTS10`. Not
-taken: the (Europe) (Beta) (its code otherwise), the UNROM to MMC3 conversion (its bank switch
-rewritten), "DuckTales 2 Deluxe" (its PRG grown to 256 KiB).
+the hooks' jumps and the routines `src/wide.s` calls, and assembles it with `-D SLOTS10`. The bank
+switch is checked up to its write only (`$D391`, 7 bytes): the UNROM to MMC3 conversion writes its
+register otherwise and takes the USA pack. Not taken: the (Europe) (Beta) (its code otherwise).
+"DuckTales 2 Deluxe" (its PRG grown to 256 KiB) takes the USA pack by its signatures, but its
+levels are not where the decoder reads them: its margins stay empty (the decoder's check of the
+nametables refuses the rows), the objects' sprites showing there.
 
 **Hack pack.** Zaxnes ships this hack as a hack pack, format 2, written by Zaxnes' shared builder
 (`hackpack.py`; `python -I tools/build.py <rom> --pack <out.zxpk>`, with `ZAXNES_TOOLS` set to
@@ -938,10 +941,11 @@ BUILDS = {
 
 # The game's code the hack's code relies on, by group: (bank, address, length), checked by Zaxnes
 # to be the reference ROM's bytes. Core: the metasprite routine around its test (the x and y it
-# worked out, the skip, the OAM offset) and the bank switch. Enemies: the routines the hack calls
+# worked out, the skip, the OAM offset) and the bank switch up to its write (an MMC3
+# conversion writes its register otherwise). Enemies: the routines the hack calls
 # (a free slot, a list column, the list's scan) and the object loop around its hooks.
 CHECKS = {
-    'core': [(FIXED, 0xD14B, 0x2D), (FIXED, 0xD17E, 0x25), (FIXED, 0xD391, 0x10)],
+    'core': [(FIXED, 0xD14B, 0x2D), (FIXED, 0xD17E, 0x25), (FIXED, 0xD391, 0x07)],
     'enemies': [(FIXED, 0xF33A, 0x0E), (FIXED, 0xF416, 0x1A), (FIXED, 0xF430, 0x8C),
                 (FIXED, 0xF25D, 0x07), (FIXED, 0xF27A, 0x18), (FIXED, 0xF2A0, 0x2E),
                 (FIXED, 0xF350, 0x45), (6, 0x8E88, 0x10), (6, 0x8EA7, 0x0D)],
