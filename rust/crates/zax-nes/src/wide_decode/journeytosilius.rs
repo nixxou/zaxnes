@@ -89,7 +89,8 @@ impl<'a> Level<'a> {
                 .checked_sub(0x8000)
                 .filter(|offset| *offset < BANK_SIZE)
         };
-        let camera_x = i32::from(memory.ram(CAMERA_X)) << 4 | i32::from(memory.ram(CAMERA_X + 1)) >> 4;
+        let camera_x =
+            i32::from(memory.ram(CAMERA_X)) << 4 | i32::from(memory.ram(CAMERA_X + 1)) >> 4;
         let row = i32::from(memory.ram(CAMERA_Y));
         let camera_y = (row >> 4) * SCREEN_HEIGHT
             + (row & 15) * 16
