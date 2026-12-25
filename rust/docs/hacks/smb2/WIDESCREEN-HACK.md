@@ -79,7 +79,7 @@ own bounds moved out.
 | 5 | `margin_freeze` | Enemies asleep in the margins | **on** (the common default) | an enemy of the area's records made past the game's own column sleeps (drawn, its timers running) until that column reaches it |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey | **on** (the common default) | |
 | 7 | `smb2_attacks_4_3` | Throws limited to 4:3 | off | what the player threw (`ObjectProjectileTimer` set) despawned at the game's own bounds |
-| 8 | `margin_edge_spawns` | Edge spawns at the widescreen edge | on | read at `$501D` bit 0 |
+| 8 | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge | on | read at `$501D` bit 0 |
 | 9 | `margin_reserve` | Extra slots for the margins' enemies | on | read at `$501D` bit 1 |
 
 ## The level select (`level_select`)

@@ -187,7 +187,7 @@ there (`WIDE_OPTIONS`, `WIDE_OPTIONS2`). They follow the common defaults of ever
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | on | an enemy made in a margin sleeps until the original makes it; off, it lives there at once |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the sleeping enemies' sprites in grey (flag bit 0) |
 | 7 | `player_attacks_4_3` | Player's attacks limited to 4:3 / Attaques du joueur limitées au 4:3 | on | off: the shots live within the wide view and hit the enemies there |
-| 8 | `margin_edge_spawns` | Edge spawns at the widescreen edge / Apparitions au bord de l'écran élargi | on | the flyers set off at the wide view's edge; off, where the game puts them |
+| 8 | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge / Générateurs d'ennemis repoussés au bord de l'écran élargi | on | the flyers set off at the wide view's edge; off, where the game puts them |
 | 9 | `margin_reserve` | A slot kept for the game's enemies / Une case gardée pour les ennemis du jeu | on | a spawn in a margin needs two free slots, else waits |
 
 The options live in Zaxnes (`rust/crates/zax-nes/src/builtin_patches.rs`, `CATALOGUE`); the ROM does

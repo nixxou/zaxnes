@@ -157,7 +157,7 @@ common ones of the options' Widescreen & Hacks page); Zaxnes writes their bits a
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | on | section 3 |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the asleep enemies' sprites flagged grey |
 | 7 | `ninja_attacks_4_3` | The ninja's attacks limited to 4:3 / Attaques du ninja limitées au 4:3 | on | off: the ninjas' attacks hit an awake enemy wherever it is |
-| 8 | `margin_edge_spawns` | Edge spawns at the widescreen edge / Apparitions au bord de l'écran élargi | on | the list's enemies made 64 pixels past the wide view instead of the screen |
+| 8 | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge / Générateurs d'ennemis repoussés au bord de l'écran élargi | on | the list's enemies made 64 pixels past the wide view instead of the screen |
 | 9 | `margin_reserve` | Extra slots for the margins' enemies / Cases en plus pour les ennemis des marges | on | the reserve: 16 extra enemies for the spawns past the game's ring; off, such a spawn needs two free slots |
 
 Not done: `margin_freeze_slotless` (an asleep enemy is in a slot or in the reserve).

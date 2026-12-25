@@ -162,7 +162,7 @@ Zaxnes writes their bits at `$300A` (bits 8-15 at `$301D`) every frame, the hack
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | on | on: an object past the game's window asleep (drawn, not run); off: it lives in the margins (its behaviour and hit tests run, in world coordinates) |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the asleep objects' sprites get flag bit 0 (`$3101 + 4n`): drawn grey |
 | 7 | `shatterhand_attacks_4_3` | Shatterhand's attacks limited to 4:3 / Attaques de Shatterhand limitées au 4:3 | on | off: the player's shots (`$0700` objects) fly on through the margins |
-| 8 (`$301D` bit 0) | `margin_edge_spawns` | Edge spawns at the widescreen edge / Apparitions au bord de l'écran élargi | on | the objects that wrap round the screen wrap round the wide view, awake |
+| 8 (`$301D` bit 0) | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge / Générateurs d'ennemis repoussés au bord de l'écran élargi | on | the objects that wrap round the screen wrap round the wide view, awake |
 | 9 (`$301D` bit 1) | `margin_reserve` | Extra slots for the margins' enemies / Cases en plus pour les ennemis des marges | on | the reserve: 16 extra objects for the margins' enemies when fewer than two of the 12 slots are free; off, the game's slots alone |
 
 Not applicable: `margin_freeze_slotless` (an asleep object is in a slot or in the reserve).

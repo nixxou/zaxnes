@@ -698,7 +698,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("options.new.hack.margin_enemies", "Enemies in the margins"),
     ("options.new.hack.margin_freeze", "Enemies asleep in the margins"),
     ("options.new.hack.margin_freeze_tint", "Asleep enemies in grey"),
-    ("options.new.hack.margin_edge_spawns", "Edge spawns at the widescreen edge"),
+    ("options.new.hack.margin_edge_spawns", "Enemy generators pushed to the widescreen edge"),
     ("options.new.hack.attacks_4_3", "Attacks limited to 4:3"),
     ("options.new.hack.margin_freeze_slotless", "Asleep enemies take no slot"),
     ("options.new.hack.margin_reserve", "Extra room for the margins' enemies"),

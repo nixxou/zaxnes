@@ -855,7 +855,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("options.new.hack.margin_enemies", "Ennemis dans les marges"),
     ("options.new.hack.margin_freeze", "Ennemis figés dans les marges"),
     ("options.new.hack.margin_freeze_tint", "Ennemis figés en gris"),
-    ("options.new.hack.margin_edge_spawns", "Apparitions au bord de l'écran élargi"),
+    ("options.new.hack.margin_edge_spawns", "Générateurs d'ennemis repoussés au bord de l'écran élargi"),
     ("options.new.hack.attacks_4_3", "Attaques limitées au 4:3"),
     ("options.new.hack.margin_freeze_slotless", "Ennemis figés sans case"),
     ("options.new.hack.margin_reserve", "Place en plus pour les ennemis des marges"),

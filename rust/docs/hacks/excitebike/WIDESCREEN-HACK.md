@@ -159,7 +159,7 @@ Zaxnes writes their bits at `$500A` every frame (the game's hacks screen, "Advan
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the camera reported to Zaxnes (`$57F0`-`$57F3`), a component of its own |
 | 5 | `margin_freeze` | Riders asleep in the margins / Pilotes figés dans les marges | on | a rider past the game's places drawn, not run, until it comes back between them |
 | 6 | `margin_freeze_tint` | Asleep riders in grey / Pilotes figés en gris | on | their sprites drawn in the extension's grey tint |
-| 8 (`$501D` bit 0) | `margin_edge_spawns` | Edge spawns at the widescreen edge / Apparitions au bord de l'écran élargi | on | the riders made at the wide view's edges when those are farther than the game's places |
+| 8 (`$501D` bit 0) | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge / Générateurs d'ennemis repoussés au bord de l'écran élargi | on | the riders made at the wide view's edges when those are farther than the game's places |
 
 The options of the other widescreen hacks that do not apply here: the player's attacks limited to
 4:3 (`<hero>_attacks_4_3`): the player's bike never leaves the original screen (the camera follows

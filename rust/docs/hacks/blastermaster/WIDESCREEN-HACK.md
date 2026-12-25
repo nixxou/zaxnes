@@ -190,7 +190,7 @@ Zaxnes writes their bits at `$500A` every frame, the hack reads them there (`WID
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | on | off, an enemy that comes out in a margin is awake at once (terrain window, aim) |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the asleep enemies' sprites grey (`$5101 + 4n` bit 0) |
 | 7 | `jason_attacks_4_3` | Jason's attacks limited to 4:3 / Attaques de Jason limitées au 4:3 | on | off, the shots (slots 1-7) live in the margins and hit the enemies there |
-| 8 | `margin_edge_spawns` | Edge spawns at the widescreen edge / Apparitions au bord de l'écran élargi | on | the generators' insects made 16 pixels in from the wide picture's edges |
+| 8 | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge / Générateurs d'ennemis repoussés au bord de l'écran élargi | on | the generators' insects made 16 pixels in from the wide picture's edges |
 | 9 | `margin_reserve` | A slot kept for the game's enemies / Une case gardée pour les ennemis du jeu | on | the list's slots kept for the entries of the game's window (see `$CAD5`) |
 
 The Japanese and European packs have bits 1 and 2 only.

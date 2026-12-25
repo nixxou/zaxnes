@@ -479,8 +479,8 @@ const CATALOGUE: [BuiltinPatch; 107] = [
             // and Ra heads) come in from the wide picture's edge; off, from the screen's.
             HackOption {
                 key: "margin_edge_spawns",
-                label: "Edge spawns at the widescreen edge",
-                label_fr: "Apparitions au bord de l'écran élargi",
+                label: "Enemy generators pushed to the widescreen edge",
+                label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
                 bit: 8,
                 default: true,
             },
@@ -1328,8 +1328,8 @@ const CATALOGUE: [BuiltinPatch; 107] = [
             // The flyers set off at the wide view's edge, as the original's at its screen's.
             HackOption {
                 key: "margin_edge_spawns",
-                label: "Edge spawns at the widescreen edge",
-                label_fr: "Apparitions au bord de l'écran élargi",
+                label: "Enemy generators pushed to the widescreen edge",
+                label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
                 bit: 8,
                 default: true,
             },
@@ -3306,8 +3306,8 @@ const CHIPNDALE_OPTIONS: &[HackOption] = &[
     // edge; read at `$501D`.
     HackOption {
         key: "margin_edge_spawns",
-        label: "Edge spawns at the widescreen edge",
-        label_fr: "Apparitions au bord de l'écran élargi",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },    // The reserve: 16 extra objects for the margins' enemies when the game's slots run short
@@ -3394,8 +3394,8 @@ const CONTRA_OPTIONS: &[HackOption] = &[
     // The soldiers the game runs in from the screen's edges come from the wide view's edges.
     HackOption {
         key: "margin_edge_spawns",
-        label: "Edge spawns at the widescreen edge",
-        label_fr: "Apparitions au bord de l'écran élargi",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -3549,8 +3549,8 @@ const GHOSTSNGOBLINS_OPTIONS: &[HackOption] = &[
     // picture's.
     HackOption {
         key: "margin_edge_spawns",
-        label: "Edge spawns at the widescreen edge",
-        label_fr: "Apparitions au bord de l'écran élargi",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -3630,8 +3630,8 @@ const DUCKTALES_OPTIONS: &[HackOption] = &[
     // The edge spawner's birds and bees made at the wide view's edges (`$501D` bit 0).
     HackOption {
         key: "margin_edge_spawns",
-        label: "Edge spawns at the widescreen edge",
-        label_fr: "Apparitions au bord de l'écran élargi",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -3712,8 +3712,8 @@ const DUCKTALES2_OPTIONS: &[HackOption] = &[
     // bit 0).
     HackOption {
         key: "margin_edge_spawns",
-        label: "Edge spawns at the widescreen edge",
-        label_fr: "Apparitions au bord de l'écran élargi",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -3864,8 +3864,8 @@ const BLASTERMASTER_OPTIONS: &[HackOption] = &[
     // The insects the generators make at the screen's edge made at the wide picture's.
     HackOption {
         key: "margin_edge_spawns",
-        label: "Edge spawns at the widescreen edge",
-        label_fr: "Apparitions au bord de l'écran élargi",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -3953,8 +3953,8 @@ const JOURNEYTOSILIUS_OPTIONS: &[HackOption] = &[
     // The spawn lists read at the wide picture's edge instead of the screen's.
     HackOption {
         key: "margin_edge_spawns",
-        label: "Edge spawns at the widescreen edge",
-        label_fr: "Apparitions au bord de l'écran élargi",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -4276,8 +4276,8 @@ const EXCITEBIKE_OPTIONS: &[HackOption] = &[
     // view's edges when those are farther; read at `$501D`.
     HackOption {
         key: "margin_edge_spawns",
-        label: "Edge spawns at the widescreen edge",
-        label_fr: "Apparitions au bord de l'écran élargi",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -4437,8 +4437,8 @@ const SHADOW_OF_THE_NINJA_OPTIONS: &[HackOption] = &[
     // The stage's enemies made 64 pixels past the wide view's edges instead of the screen's.
     HackOption {
         key: "margin_edge_spawns",
-        label: "Edge spawns at the widescreen edge",
-        label_fr: "Apparitions au bord de l'écran élargi",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -4686,8 +4686,8 @@ const SMB1_OPTIONS: &[HackOption] = &[
     // its hooks (`$C5D8`, `$C6A1`) among the enemies of the margins, the code choosing.
     HackOption {
         key: "margin_edge_spawns",
-        label: "Edge spawns at the widescreen edge",
-        label_fr: "Apparitions au bord de l'écran élargi",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -4777,8 +4777,8 @@ const SMB3_OPTIONS: &[HackOption] = &[
     // The Spike Cheeps and Parabeetles made at the wide view's edges; read at `$501D`.
     HackOption {
         key: "margin_edge_spawns",
-        label: "Edge spawns at the widescreen edge",
-        label_fr: "Apparitions au bord de l'écran élargi",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -5081,8 +5081,8 @@ const SHATTERHAND_OPTIONS: &[HackOption] = &[
     // wrap round the wide view, awake; read at `$501D` bit 0.
     HackOption {
         key: "margin_edge_spawns",
-        label: "Edge spawns at the widescreen edge",
-        label_fr: "Apparitions au bord de l'écran élargi",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -5155,8 +5155,8 @@ const CASTLEVANIA_OPTIONS: &[HackOption] = &[
     // the screen's; read at `$501D`.
     HackOption {
         key: "margin_edge_spawns",
-        label: "Edge spawns at the widescreen edge",
-        label_fr: "Apparitions au bord de l'écran élargi",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -5280,8 +5280,8 @@ const SMB2_OPTIONS: &[HackOption] = &[
     // The swarms' enemies (Albatoss, Beezo) made at the wide view's edges; read at `$501D`.
     HackOption {
         key: "margin_edge_spawns",
-        label: "Edge spawns at the widescreen edge",
-        label_fr: "Apparitions au bord de l'écran élargi",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },

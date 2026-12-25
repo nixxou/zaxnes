@@ -1346,8 +1346,8 @@ def pack(data, out, crc=SOURCE_CRC):
         'enemies': widescreen.group('enemies', requires=['core'], label='Enemies in the margins',
                                     label_fr='Ennemis dans les marges'),
         'edge': widescreen.group('edge spawns', requires=['enemies'],
-                                 label='Edge spawns at the widescreen edge',
-                                 label_fr="Apparitions au bord de l'écran élargi"),
+                                 label='Enemy generators pushed to the widescreen edge',
+                                 label_fr="Générateurs d'ennemis repoussés au bord de l'écran élargi"),
     }
 
     def original(bank, address, usa_bytes):

@@ -229,7 +229,7 @@ Zaxnes writes their bits at `$500A` (bits 0-7) and `$501D` (bits 8-15) every fra
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | on | an enemy the list makes in the right margin sleeps there until the original screen |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the sleeping enemies' sprites flagged grey |
 | 7 | `contra_attacks_4_3` | The players' shots limited to 4:3 / Tirs des joueurs limités au 4:3 | on | off: the shots fly on into the margins and hit the enemies there |
-| 8 | `margin_edge_spawns` | Edge spawns at the widescreen edge / Apparitions au bord de l'écran élargi | on | the soldiers come in from the wide view's edges |
+| 8 | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge / Générateurs d'ennemis repoussés au bord de l'écran élargi | on | the soldiers come in from the wide view's edges |
 | 9 | `margin_reserve` | Extra slots for the margins' enemies / Cases en plus pour les ennemis des marges | on | an enemy of the list made in a margin past the two slots kept for the game's own goes to a reserve of 16 more enemies; off, it waits until it leaves two of the 16 slots free |
 
 Not here: `margin_freeze_slotless` (an asleep enemy
