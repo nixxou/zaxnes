@@ -16,6 +16,7 @@
 //! | Mega Man 2 (Europe), Rockman 2 (Japan) | the same | the USA hack's pack built from the European ROM (PAL) and for the Japanese code (`mm2wide`, `tools/build.py --pack`), in the execution zone |
 //! | Super Mario Bros. (World), and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in three groups (the sprites, the enemies in the margins, the level select), the ROM keeping its size; the European one PAL with an NTSC twin; "Invincible" a component of its own, with or without the advanced mode (`smb1wide`, `tools/build.py --pack`) |
 //! | Ninja Gaiden III - The Ancient Ship of Doom (USA), and Ninja Ryuuken Den III (Japan) | widescreen objects, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the objects in the margins; the enemy list's, with the second list's objects shown before they are made), the ROM keeping its size (`ng3wide`, `tools/build.py --pack`) |
+//! | Batman - The Video Game (USA), (Europe), and Batman (Japan) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; the European one the same for PAL, the Japanese one (Sunsoft FME-7) built for its main loop; the aids (invincible, level select, smooth scrolling) components of their own (`batmanwide`, `tools/build.py --pack`) |
 //! | Super Mario Bros. 3 (USA) (Rev 1), (Japan), its Rev 1, and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in three groups (the objects' sprites, the enemies in the margins, Mario in the margins), the ROM keeping its size; a pack per build whose code moved, the European one PAL with an NTSC twin; the level select and "Invincible" components of their own, without code (`smb3wide`, `tools/build.py --pack`) |
 //! | Castlevania (USA), and its Rev 1 | widescreen objects and enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the extension's execution zone at `$2000` (`boot_zone`), the hooks checked and applied by the core, the ROM keeping its size; "Invincible" a component of its own, with or without the advanced mode; one source for both builds (`cvwide`, `tools/build.py --pack`) |
 //! | Castlevania (Europe) | the same, PAL | the USA hack's pack built for the European code (`cvwide`, `tools/build.py --pack`), in the execution zone |
@@ -134,6 +135,12 @@ pub const SMB1_EUROPE_NTSC: &str = "Super Mario Bros. (Europe) (NTSC) widescreen
 pub const NG3_USA: &str = "Ninja Gaiden III (USA) widescreen";
 /// Name of the Ninja Ryuuken Den III (Japan) widescreen patch (advanced mode).
 pub const NG3_JAPAN: &str = "Ninja Ryuuken Den III (Japan) widescreen";
+/// Name of the Batman - The Video Game (USA) widescreen patch (advanced mode).
+pub const BATMAN_USA: &str = "Batman - The Video Game (USA) widescreen";
+/// Name of the Batman - The Video Game (Europe) widescreen patch (advanced mode).
+pub const BATMAN_EUROPE: &str = "Batman - The Video Game (Europe) widescreen";
+/// Name of the Batman (Japan) widescreen patch (advanced mode).
+pub const BATMAN_JAPAN: &str = "Batman (Japan) widescreen";
 /// Name of the Nova the Squirrel pack (testing aids only, no widescreen yet).
 pub const NOVA_THE_SQUIRREL: &str = "Nova the Squirrel";
 /// Name of the Kirby's Adventure (USA) (Rev 1) pack: the widescreen's "No slowdown" (the margins
@@ -271,7 +278,7 @@ pub const JACKIECHAN_JAPAN: &str = "Jackie Chan (Japan) widescreen";
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 83] = [
+const CATALOGUE: [BuiltinPatch; 86] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -2255,6 +2262,76 @@ const CATALOGUE: [BuiltinPatch; 83] = [
         // The frame's wait, at the same place.
         idle_loop: Some((0xC055, 0xC058)),
     },
+    BuiltinPatch {
+        name: BATMAN_USA,
+        game: "Batman",
+        rom_name: "Batman - The Video Game (USA)",
+        source_crc: 0x13C6_617E,
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
+        // and applied by the core in two groups (the objects' sprites, the enemy list's window
+        // and the enemies asleep in the margins), the aids components of their own; the ROM keeps
+        // its size (`batmanwide`, `tools/build.py --pack`).
+        bps: &[],
+        pack_file: "batman-usa-widescreen.zxpk",
+        options: BATMAN_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the objects.
+        advanced: true,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop's wait for the NMI ($C47C): LDA $F0 / BMI (the NMI clears bit 7).
+        idle_loop: Some((0xC482, 0xC485)),
+    },
+    BuiltinPatch {
+        name: BATMAN_EUROPE,
+        game: "Batman",
+        rom_name: "Batman - The Video Game (Europe)",
+        source_crc: 0xD0F7_0E36,
+        // The USA hack built from the European ROM, PAL: the same code at the same places (the
+        // two differ in bank 15, the NMI and the sound, and a few tables). A European dump whose
+        // header says NTSC takes the USA pack by its signatures (`batmanwide`, `tools/build.py
+        // --pack`).
+        bps: &[],
+        pack_file: "batman-europe-widescreen.zxpk",
+        options: BATMAN_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the objects.
+        advanced: true,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop's wait for the NMI ($C47C), as the USA build's.
+        idle_loop: Some((0xC482, 0xC485)),
+    },
+    BuiltinPatch {
+        name: BATMAN_JAPAN,
+        game: "Batman",
+        rom_name: "Batman (Japan)",
+        source_crc: 0x4D78_59A9,
+        // The USA hack built for the Japanese code (`batmanwide`, -D JAPAN): Sunsoft's FME-7
+        // (mapper 69), the same code and RAM but for the main loop, 4 bytes later.
+        bps: &[],
+        pack_file: "batman-japan-widescreen.zxpk",
+        options: BATMAN_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the objects.
+        advanced: true,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop's wait for the NMI ($C47C), as the USA build's.
+        idle_loop: Some((0xC482, 0xC485)),
+    },
 ];
 
 /// The options of the Kirby's Adventure pack.
@@ -3324,6 +3401,90 @@ const NG3_OPTIONS: &[HackOption] = &[
     // With the objects awake, the second list's objects made ahead in the hack's reserve (its
     // own RAM, not the game's slots) where they live; off, shown still there (the previews) until
     // the game makes them; read at `$501D` bit 1.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra slots for the margins' enemies",
+        label_fr: "Cases en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+];
+
+/// The options of the Batman - The Video Game pack (lot WIDE-NEW-BATMAN): the common margin
+/// options, the overclock, and two aids, components of their own.
+const BATMAN_OPTIONS: &[HackOption] = &[
+    // Off, the objects show and live where the original screen has them (the background still
+    // widens).
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // A testing aid, a component of its own: no hit takes Batman's life (pits still kill).
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time ($5006 = 255, ended at the main loop's wait); off, the
+    // hack's 32 lines.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($DA:$DB) reported once the scroll is done ($DD86), a component of its own.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // A testing aid, a component of its own: Start in the pause (Select) ends it and goes on
+    // to the next area.
+    HackOption {
+        key: "level_select",
+        label: "Level select (pause, then Start: next area)",
+        label_fr: "Sélecteur de niveau (pause, puis Start : zone suivante)",
+        bit: 4,
+        default: false,
+    },
+    // An enemy of the list outside the original window (64 pixels past the 4:3 screen) drawn,
+    // not run, until it comes back within it.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis figés dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The asleep enemies drawn in grey (`$5101 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: true,
+    },
+    // Batman's weapons kept to the original screen, as in the game; off, they fly on into the
+    // margins.
+    HackOption {
+        key: "batman_attacks_4_3",
+        label: "Batman's attacks limited to 4:3",
+        label_fr: "Attaques de Batman limitées au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // An entry of the enemy list made in a margin only while two of the six enemy slots are free,
+    // so that the margins never take the last one from an enemy of the original window; read at
+    // `$501D` bit 1.
     HackOption {
         key: "margin_reserve",
         label: "Extra slots for the margins' enemies",

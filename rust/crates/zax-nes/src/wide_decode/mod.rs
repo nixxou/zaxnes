@@ -14,6 +14,7 @@
 //! on (see [`crate::builtin_patches`]).
 
 mod adventure_island;
+mod batman;
 mod blastermaster;
 mod castlevania;
 mod ducktales2;
@@ -329,6 +330,8 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
             Some(&adventure_island::JAPAN)
         }
         ng3::SOURCE_CRC | ng3::SOURCE_CRC_JAPAN => Some(&ng3::NinjaGaiden3),
+        batman::SOURCE_CRC | batman::SOURCE_CRC_EUROPE => Some(&batman::USA),
+        batman::SOURCE_CRC_JAPAN => Some(&batman::JAPAN),
         smb2::SOURCE_CRC | smb2::SOURCE_CRC_REV1 => Some(&smb2::SuperMarioBros2),
         smb3::SOURCE_CRC => Some(&smb3::USA),
         smb3::SOURCE_CRC_JAPAN | smb3::SOURCE_CRC_JAPAN_REV1 => Some(&smb3::JAPAN),
@@ -396,6 +399,10 @@ pub fn for_patch(patch: &str) -> Option<&'static dyn MarginDecoder> {
         crate::builtin_patches::NG3_USA | crate::builtin_patches::NG3_JAPAN => {
             Some(&ng3::NinjaGaiden3)
         }
+        crate::builtin_patches::BATMAN_USA | crate::builtin_patches::BATMAN_EUROPE => {
+            Some(&batman::USA)
+        }
+        crate::builtin_patches::BATMAN_JAPAN => Some(&batman::JAPAN),
         crate::builtin_patches::SMB2_USA | crate::builtin_patches::SMB2_USA_REV1 => {
             Some(&smb2::SuperMarioBros2)
         }
