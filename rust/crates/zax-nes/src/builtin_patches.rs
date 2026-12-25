@@ -5083,6 +5083,15 @@ const SHATTERHAND_OPTIONS: &[HackOption] = &[
         bit: 8,
         default: true,
     },
+    // The reserve: 16 extra objects for the margins' enemies when the game's 12 slots run short
+    // (read at `$501D`).
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra slots for the margins' enemies",
+        label_fr: "Cases en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
 ];
 
 /// The options of both Castlevania patches, the same hack built for each: testing aids, off by

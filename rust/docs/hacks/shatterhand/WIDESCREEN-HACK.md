@@ -163,9 +163,24 @@ Zaxnes writes their bits at `$300A` (bits 8-15 at `$301D`) every frame, the hack
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the asleep objects' sprites get flag bit 0 (`$3101 + 4n`): drawn grey |
 | 7 | `shatterhand_attacks_4_3` | Shatterhand's attacks limited to 4:3 / Attaques de Shatterhand limitées au 4:3 | on | off: the player's shots (`$0700` objects) fly on through the margins |
 | 8 (`$301D` bit 0) | `margin_edge_spawns` | Edge spawns at the widescreen edge / Apparitions au bord de l'écran élargi | on | the objects that wrap round the screen wrap round the wide view, awake |
+| 9 (`$301D` bit 1) | `margin_reserve` | Extra slots for the margins' enemies / Cases en plus pour les ennemis des marges | on | the reserve: 16 extra objects for the margins' enemies when fewer than two of the 12 slots are free; off, the game's slots alone |
 
-Not applicable: `margin_reserve` and `margin_freeze_slotless` (an asleep object is the game's own
-in its slot; the list's entries wait in the list, not in slots).
+Not applicable: `margin_freeze_slotless` (an asleep object is in a slot or in the reserve).
+
+**The reserve** (`margin_reserve`, with the objects' margin): 16 extra objects in the extension's
+RAM (`$3240`-`$324F` in use; `$3300 + 16 k + n` field k of entry n: `$0600`-`$06F0`, `$A0`-`$D0`,
+`WSLEEP`). Bank 9 `$AEAB` (the list's making of an entry, in place of `TYA / PHA / LDX #$0B`,
+`wide_make`): an entry of a margin finding fewer than two free slots is made by the game's own
+`$AED4` in slot 11 lent (its live flag `$0560` set as the game sets it) and moved to the reserve;
+else the game's search (its loop at `$AEAF`). The object loop's end (`$C981`, in place of `DEX /
+BPL / RTS`, `wide_loop`): each entry takes its turn in a free slot, or slot 11 lent, through the
+loop's own routine `$C985` (placed or removed past the window, which clears its live flag; drawn;
+its behaviour, asleep as the game's); on the original screen in a free slot it stays there, the
+game's object. Emptied (the entries' live flags cleared, the list makes them again) when the
+camera jumps 64 pixels or more or changes its row. Stage 1 at margin 248 (walking right,
+punching and jumping, invincible): with the enemies asleep 8 objects at once (7 before), 3.2 on
+average (2.6); awake, the slots never run short there; off and at margin 0, CPU RAM equal to the
+previous pack's on every frame.
 
 ## 6. Limits
 
@@ -248,6 +263,7 @@ OPT_TINT        = $40           ; margin_freeze_tint
 OPT_ATTACKS_4_3 = $80           ; shatterhand_attacks_4_3
 WIDE_OPTIONS_HI = EXT + $01D    ; R: the options' bits 8-15
 OPT_HI_EDGE     = $01           ; margin_edge_spawns (bit 8)
+OPT_HI_RESERVE  = $02           ; margin_reserve (bit 9): extra objects for the margins' enemies
 REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
 WIDE_SPRHI      = EXT + $100    ; W: + 4 n: high byte of the x of sprite n; + 4 n + 1 its flags
 
@@ -290,6 +306,23 @@ WV_EDGE         = EXT + $21D    ; the wrapping objects' margin in 16-pixel units
 WRAPK           = EXT + $21E    ; the behaviours ($0650) seen wrapping, 4, $00 none
 WV_G            = EXT + $222    ; the screen of the camera's centre ($05EB), kept
 WSLEEP          = EXT + $230    ; per slot (0-11): non-zero when outside the original window
+; The reserve (margin_reserve): RS_MAX objects past the game's 12 slots. Field k of entry n at
+; RS_F + 16 k + n: k 0-15 the slot's $0600-$06F0, 16-19 its $A0-$D0, 20 its WSLEEP.
+RS_MAX          = 16
+RS_FIELDS       = 21
+RS_USED         = EXT + $240    ; + entry: non-zero in use
+WV_RES          = EXT + $250    ; non-zero: the reserve on (with the objects' margin)
+WV_RI           = EXT + $251    ; the entry at hand
+WV_LENT         = EXT + $252    ; non-zero: slot 11 lent, its object in WV_KEEP
+WV_RSLOT        = EXT + $253    ; the slot an entry runs in
+WV_RSANY        = EXT + $254    ; non-zero: an entry went in since the last emptying
+WV_RPCL         = EXT + $255    ; the camera of the last frame (across, down's high byte)
+WV_RPCH         = EXT + $256
+WV_RPCY         = EXT + $257
+WV_RE           = EXT + $258    ; the list entry at hand
+RS_F            = EXT + $300    ; 21 fields x 16 ($3300-$344F)
+WV_KEEP         = EXT + $450    ; slot 11's 21 fields while lent
+LAST_SLOT       = 11
 
 ; The game.
 OAM             = $0200
@@ -299,6 +332,25 @@ SPR_COUNT       = $6A           ; sprites placed by the metasprites this frame
 SPR_FRAME       = $6B           ; odd: forward from SPR_FWD, even: backward from SPR_BWD
 SPR_FWD         = $6C
 SPR_BWD         = $6D
+.if .defined(EUROPE)
+OBJECT_ONE      = $C985
+OBJECT_NEXT     = $C97E
+SEARCH_ON       = $AEB7
+MAKE_ENTRY      = $AEDC
+MAKE_DONE       = $AED9
+.elseif .defined(JAPAN)
+OBJECT_ONE      = $CE26
+OBJECT_NEXT     = $CE1F
+SEARCH_ON       = $AEFB
+MAKE_ENTRY      = $AF20
+MAKE_DONE       = $AF1D
+.else
+OBJECT_ONE      = $C985         ; object X: placed or removed, drawn, its behaviour
+OBJECT_NEXT     = $C97E         ; the object loop's next slot (X)
+SEARCH_ON       = $AEAF         ; bank 9: the free slot search's loop (LDA $0600,X)
+MAKE_ENTRY      = $AED4         ; bank 9: entry A made in slot X (from $90-$93, $9C, $9D)
+MAKE_DONE       = $AED1         ; bank 9: the search's end (PLA / TAY / RTS)
+.endif
 .if .defined(EUROPE)
 SELECT_BANKS    = $C49F
 DRAW_OBJECT     = $CA85
@@ -490,6 +542,7 @@ wide_frame:
     CLC
     ADC      #OVERCLOCK_LINES
     STA      WIDE_OVERCLOCK
+    JSR      reserve_check
     LDA      #$00                       ; the game's own: logic done, wait for the NMI
     STA      $01
     LDA      #$FF
@@ -1176,6 +1229,278 @@ wide_pause:
     AND     #$10
     RTS
 
+; ---------------------------------------------------------------------------- ;
+; The reserve (margin_reserve, with the objects' margin): objects past the game's 12 slots, so
+; that the margins' enemies never take the slots the game's own entries at the screen's edge
+; need. An entry of a margin finding fewer than two free slots is made by the game in slot 11
+; lent and kept in the reserve. After the object loop each entry takes its turn in a free slot,
+; or slot 11 lent: the loop's own routine for that slot (placed or removed past the window,
+; drawn, its behaviour); on the original screen with a free slot it stays there, the game's
+; object. The live flag of its entry ($0560) stays set while it lives, as for a slot's object.
+
+.macro RS_FIELD k, op
+.if k < 16
+    op      $0600 + 16 * k + LAST_SLOT
+.elseif k < 20
+    op      $A0 + 16 * (k - 16) + LAST_SLOT
+.else
+    op      WSLEEP + LAST_SLOT
+.endif
+.endmacro
+
+; Emptied while it is off and when the camera jumps 64 pixels or more (a death, a room): each
+; entry's live flag cleared, so that the list makes it again. From wide_frame.
+reserve_check:
+    LDA      WV_MOBJ
+    BEQ      @off
+    LDA      WIDE_OPTIONS_HI
+    AND      #OPT_HI_RESERVE
+@off:
+    STA      WV_RES
+    ORA      WV_RSANY
+    BEQ      @rts
+    LDA      WV_RES
+    BEQ      @empty
+    LDA      CAMERA_X + 3
+    CMP      WV_RPCY
+    BNE      @empty
+    SEC                                 ; 12.4: 64 pixels are $0400
+    LDA      CAMERA_X
+    SBC      WV_RPCL
+    LDA      CAMERA_X + 1
+    SBC      WV_RPCH
+    CLC
+    ADC      #$04
+    CMP      #$09
+    BCC      @keep
+@empty:
+    LDX      #RS_MAX - 1
+    LDA      #$00
+    STA      WV_RSANY
+@clear:
+    LDA      RS_USED,x
+    BEQ      @none
+    LDA      #$00
+    STA      RS_USED,x
+    LDA      RS_F,x                     ; its $0600: bits 0-5 its entry
+    AND      #$3F
+    TAY
+    LDA      $0560,y
+    AND      #$7F
+    STA      $0560,y
+@none:
+    DEX
+    BPL      @clear
+@keep:
+    LDA      CAMERA_X
+    STA      WV_RPCL
+    LDA      CAMERA_X + 1
+    STA      WV_RPCH
+    LDA      CAMERA_X + 3
+    STA      WV_RPCY
+@rts:
+    RTS
+
+; C set, Y a free entry, when the reserve is on with room.
+reserve_room:
+    LDA      WV_RES
+    BEQ      @none
+    LDY      #RS_MAX - 1
+@look:
+    LDA      RS_USED,y
+    BEQ      @yes
+    DEY
+    BPL      @look
+@none:
+    CLC
+    RTS
+@yes:
+    SEC
+    RTS
+
+; Slot X into entry WV_RI, entry WV_RI into slot X (X kept).
+copy_out:
+    LDY      WV_RI
+.repeat 16, k
+    LDA      $0600 + 16 * k,x
+    STA      RS_F + 16 * k,y
+.endrepeat
+.repeat 4, k
+    LDA      $A0 + 16 * k,x
+    STA      RS_F + 16 * (16 + k),y
+.endrepeat
+    LDA      WSLEEP,x
+    STA      RS_F + 16 * 20,y
+    RTS
+
+copy_in:
+    LDY      WV_RI
+.repeat 16, k
+    LDA      RS_F + 16 * k,y
+    STA      $0600 + 16 * k,x
+.endrepeat
+.repeat 4, k
+    LDA      RS_F + 16 * (16 + k),y
+    STA      $A0 + 16 * k,x
+.endrepeat
+    LDA      RS_F + 16 * 20,y
+    STA      WSLEEP,x
+    RTS
+
+; Slot 11 lent (its object kept aside, the slot free), given back.
+lend_last:
+    LDA      WV_LENT
+    BEQ      @lend
+    RTS
+@lend:
+.repeat RS_FIELDS, k
+    RS_FIELD k, LDA
+    STA      WV_KEEP + k
+.endrepeat
+    LDA      #$00
+    STA      OBJ_FLAGS + LAST_SLOT
+    LDA      #$01
+    STA      WV_LENT
+    RTS
+
+back_last:
+    LDA      WV_LENT
+    BNE      @back
+    RTS
+@back:
+.repeat RS_FIELDS, k
+    LDA      WV_KEEP + k
+    RS_FIELD k, STA
+.endrepeat
+    LDA      #$00
+    STA      WV_LENT
+    RTS
+
+; The list's making of an entry (bank 9 $AEAB, in place of TYA / PHA / LDX #$0B): an entry of a
+; margin with fewer than two free slots is made in slot 11 lent and kept in the reserve (when its
+; live flag lets the game make it); else the game's search (its loop at $AEAF).
+wide_make:
+    TYA
+    PHA
+    LDA      WV_RES
+    BEQ      @game
+    SEC                                 ; in a margin ($91:$90, 12.4)?
+    LDA      $90
+    SBC      CAMERA_X
+    LDA      $91
+    SBC      CAMERA_X + 1
+    CMP      #$10
+    BCC      @game
+    LDY      #$00                       ; free slots, up to 2
+    LDX      #LAST_SLOT
+@count:
+    LDA      OBJ_FLAGS,x
+    BNE      @used
+    INY
+    CPY      #$02
+    BCS      @game
+@used:
+    DEX
+    BPL      @count
+    LDA      $9C                        ; the entry: may the game make it?
+    AND      #$3F
+    STA      WV_RE
+    TAY
+    LDA      $0560,y
+    BEQ      @done
+    BMI      @done
+    JSR      reserve_room
+    BCC      @game
+    STY      WV_RI
+    LDY      WV_RE
+    LDA      $0560,y
+    ORA      #$80
+    STA      $0560,y
+    JSR      lend_last
+    LDX      #LAST_SLOT
+    LDA      WV_RE
+    JSR      MAKE_ENTRY
+    LDY      WV_RI
+    LDA      #$01
+    STA      RS_USED,y
+    STA      WV_RSANY
+    LDX      #LAST_SLOT
+    JSR      copy_out
+    LDA      #$00
+    STA      OBJ_FLAGS + LAST_SLOT
+    JSR      back_last
+@done:
+    JMP      MAKE_DONE
+@game:
+    LDX      #LAST_SLOT
+    JMP      SEARCH_ON
+
+; The object loop's end ($C981, in place of DEX / BPL / RTS): the next slot as the game's; past
+; slot 0, each entry's turn.
+wide_loop:
+    DEX
+    BMI      @reserve
+    JMP      OBJECT_NEXT
+@reserve:
+    LDA      WV_RSANY
+    BNE      @go
+    RTS
+@go:
+    LDA      #$00
+    STA      WV_RI
+@entry:
+    LDY      WV_RI
+    LDA      RS_USED,y
+    BEQ      @next
+    LDX      #LAST_SLOT                 ; a free slot, else slot 11 lent
+@look:
+    LDA      OBJ_FLAGS,x
+    BEQ      @free
+    DEX
+    BPL      @look
+    JSR      lend_last
+    LDX      #LAST_SLOT
+@free:
+    STX      WV_RSLOT
+    JSR      copy_in
+    JSR      OBJECT_ONE
+    LDX      WV_RSLOT
+    LDA      OBJ_FLAGS,x
+    BEQ      @gone                      ; removed (its live flag cleared by the game)
+    SEC                                 ; on the original screen?
+    LDA      $A0,x
+    SBC      CAMERA_X
+    LDA      $B0,x
+    SBC      CAMERA_X + 1
+    CMP      #$10
+    BCS      @back
+    LDA      WV_LENT
+    BNE      @back                      ; slot 11 lent: no free slot for it
+    LDY      WV_RI                      ; it stays in its free slot, the game's
+    LDA      #$00
+    STA      RS_USED,y
+    BEQ      @next
+@gone:
+    LDY      WV_RI
+    STA      RS_USED,y
+    BEQ      @slot
+@back:
+    JSR      copy_out
+@slot:
+    LDX      WV_RSLOT
+    LDA      #$00
+    STA      OBJ_FLAGS,x
+    JSR      back_last
+@next:
+    INC      WV_RI
+    LDA      WV_RI
+    CMP      #RS_MAX
+    BCS      @done
+    JMP      @entry
+@done:
+    LDX      #$FF
+    RTS
+
 wide_end:
 .assert wide_end <= $3000, error, "widescreen code past the zone's code"
 ```
@@ -1251,13 +1576,15 @@ def offset_of(bank, address):
 PLACES = {
     EUROPE: {0xFF18: 0xFF2F, 0xFF71: 0xFF88, 0xE2BA: 0xE2D7, 0xE772: 0xE78F, 0xF1F7: 0xF214, 0xF209: 0xF226,
              0xAE8B: 0xAE93, 0xAE30: 0xAE38, 0xA19A: 0xA197, 0xFE79: 0xFE90, 0xF1FA: 0xF217,
-             0xF20C: 0xF229, 0xC310: 0xC314, 0xC49D: 0xC49F, 0xA1AF: 0xA1AC, 0xAE35: 0xAE3D},
+             0xF20C: 0xF229, 0xC310: 0xC314, 0xC49D: 0xC49F, 0xA1AF: 0xA1AC, 0xAE35: 0xAE3D,
+             0xAEAB: 0xAEB3, 0xAEAF: 0xAEB7, 0xAED1: 0xAED9, 0xAED4: 0xAEDC},
     JAPAN: {0xFF18: 0xFA5F, 0xFF71: 0xFAB8, 0xE2BA: 0xE58D, 0xE772: 0xEA45, 0xF1F7: 0xF4CA, 0xF209: 0xF4DC,
             0xC9E6: 0xCE87, 0xC997: 0xCE38, 0xC99A: 0xCE3B, 0xAE8B: 0xAED7, 0xAE30: 0xAE7C,
             0xA19A: 0xA174, 0xB5AE: 0xB5A2, 0xFE79: 0xF9C0, 0xF1FA: 0xF4CD, 0xF20C: 0xF4DF,
             0xC310: 0xC72D, 0xCA24: 0xCEC5, 0xCA85: 0xCF26, 0xC49D: 0xC92C, 0x81A9: 0x819D,
             0xC9D3: 0xCE74, 0xA1AF: 0xA189, 0xAE35: 0xAE81, 0xB5B3: 0xB5A7, 0xB5C8: 0xB5BC,
-            0xC9E9: 0xCE8A, 0xB5B1: 0xB5A5},
+            0xC9E9: 0xCE8A, 0xB5B1: 0xB5A5, 0xC981: 0xCE22, 0xC97C: 0xCE1D, 0xC985: 0xCE26,
+            0xAEAB: 0xAEF7, 0xAEAF: 0xAEFB, 0xAED1: 0xAF1D, 0xAED4: 0xAF20},
 }
 # Checks whose code differs past its start in a build: the Japanese OAM reset hides the sprites
 # with another loop (its first 30 bytes, the rotation of the sprites' start, are the USA's).
@@ -1298,6 +1625,9 @@ def hooks(sym, moved=lambda address: address):
     put('enemies', None, 0xC99A, 'a9 02 20 9d c4 4c 04 80', jmp(sym['wide_behave']))
     # Bank 9: the stage's enemy list, the cell test of an entry.
     put('enemies', 9, 0xAE8B, '20 59 80', jsr(sym['wide_spawn']))
+    # The reserve (margin_reserve): the list's search of a free slot, the object loop's end.
+    put('enemies', 9, 0xAEAB, '98 48 a2 0b', jmp(sym['wide_make']))
+    put('enemies', None, 0xC981, 'ca 10 fa 60', jmp(sym['wide_loop']))
     put('enemies', 9, 0xAE30, 'a9 00 8d ec 05', jsr(sym['wide_groups']))
     # Bank 3: objects that wrap round the screen (margin_edge_spawns).
     put('enemies', 3, 0xA19A, '38 b5 b0 e5 31 90 08 c9 11 90 0a a9 ff d0 02 a9 11 65 31 95 b0',
@@ -1316,7 +1646,8 @@ CHECKS = {
     'core': [(None, 0xF1FA, 3), (None, 0xF20C, 3), (None, 0xC310, 0x56)],
     'enemies': [(None, 0xCA24, 0x16), (None, 0xCA85, 0x53), (None, 0xC49D, 0x1A),
                 (2, 0x8004, 3), (2, 0x81A9, 0x1A), (8, 0x8059, 0x3D), (8, 0x8096, 0x48),
-                (None, 0xC9D3, 0x13), (3, 0xA1AF, 3), (9, 0xAE35, 0x75)],
+                (None, 0xC9D3, 0x13), (3, 0xA1AF, 3), (9, 0xAE35, 0x75),
+                (None, 0xC985, 0x12), (9, 0xAEAF, 0x22), (9, 0xAED4, 0x13)],
     'attacks': [(13, 0xB5B3, 0x1B)],
 }
 
