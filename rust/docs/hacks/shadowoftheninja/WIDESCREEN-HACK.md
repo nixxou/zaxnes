@@ -72,7 +72,7 @@ the camera's follow and the columns and rows the scroll needs.
 | sprite builder's loops (bank 14 `$85EA`, `$85FC`: `JSR $8602`, `JSR $86C6`) | a picture's origin is its place minus the camera, 12-bit pixels; each sprite's 8-bit x (origin + offset) kept when it does not carry, the screen only | `wide_spr_fwd`, `wide_spr_bwd`: the same loops (forward from `$8E`, backward from `$8F`, the frame's rotation), each sprite's 16-bit x kept within `[-M, 256 + M)`, its high byte at `$3100` + its OAM offset; an asleep enemy's flagged grey (`$3101` + 4 n) |
 | one-sprite and two-sprite pictures (bank 14 `$8399`, `$8427`) | drawn when the 12-bit place's high nibble is 0 (on the screen) | `wide_single`, `wide_double`: within the wide view, high bytes written |
 | an enemy's zone (bank 14 `$8FAB`, `JSR $EFBF`) | the 12 x 12 table `$F024` of 64-pixel zones around the screen: kept within 64 pixels of the screen, removed past (its list entry freed, `$0540`) | `wide_enemy_zone`: the margin counts as the screen, the zones past it move out by M: kept within 64 pixels of the wide view; asleep outside the game's own window (option, below) |
-| the list's spawn test (bank 6 `$CFF1`, `JSR $EF8A`) | an entry is made in the ring 64 pixels wide around the screen | `wide_spawn_zone`: made from the ring 64 pixels past the wide view's edges to the game's own ring (option `margin_edge_spawns`; off: the game's ring), the rest as the game |
+| the list's spawn test (bank 6 `$CFF1`, `JSR $EF8A`) | an entry is made in the ring 64 pixels wide around the screen | `wide_spawn_zone`: made from the ring 64 pixels past the wide view's edges to the game's own ring (with `margin_enemies`; off: the game's ring), the rest as the game |
 | the objects of slots 0-7 (bank 4 `$B001`) and the effects (bank 4 `$B54F`) | removed when their place leaves the screen across (`[0, 256)`) | removed when it leaves `[-M, 256 + M)`; their y test as the game's |
 | the ninjas' attacks on an enemy (bank 14 `$90AF`, `$90E1`: `JSR $A19D`, `JSR $A319`) | the boxes in 16-bit places | with `ninja_attacks_4_3` (on), only an enemy within the game's own window (64 pixels each side of the screen) |
 
@@ -157,7 +157,6 @@ common ones of the options' Widescreen & Hacks page); Zaxnes writes their bits a
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | on | section 3 |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the asleep enemies' sprites flagged grey |
 | 7 | `ninja_attacks_4_3` | The ninja's attacks limited to 4:3 / Attaques du ninja limitées au 4:3 | on | off: the ninjas' attacks hit an awake enemy wherever it is |
-| 8 | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge / Générateurs d'ennemis repoussés au bord de l'écran élargi | on | the list's enemies made 64 pixels past the wide view instead of the screen |
 | 9 | `margin_reserve` | Extra slots for the margins' enemies / Cases en plus pour les ennemis des marges | on | the reserve: 16 extra enemies for the spawns past the game's ring; off, such a spawn needs two free slots |
 
 Not done: `margin_freeze_slotless` (an asleep enemy is in a slot or in the reserve).
@@ -255,7 +254,6 @@ OPT_FREEZE      = $20           ; the enemies outside the game's window asleep
 OPT_TINT        = $40           ; and in grey
 OPT_ATTACKS_4_3 = $80           ; the ninja's attacks kept to the original screen
 WIDE_OPTIONS_HI = EXT + $01D    ; R: the options' bits 8-15
-OPT_HI_EDGE     = $01           ; (bit 8) the enemies made at the wide view's edges
 OPT_HI_RESERVE  = $02           ; (bit 9) the reserve: extra objects for the margins' enemies
 WIDE_SPRHI      = EXT + $100    ; W: + 4 n: high byte of the x of sprite n; + 4 n + 1, its flags
 REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
@@ -398,11 +396,7 @@ wide_frame:
     LDA      WV_T0
     ADC      #$10
     STA      WV_OHIH
-    LDA      WIDE_OPTIONS_HI            ; the enemies made past the margins (option bit 8)
-    AND      #OPT_HI_EDGE
-    BEQ      @spawn
-    LDA      WV_MOBJ
-@spawn:
+    LDA      WV_MOBJ                    ; the enemies made past the margins (margin_enemies)
     STA      WV_MSPAWN
     LDA      WV_MOBJ                    ; asleep in the margins (option bit 5)
     BEQ      @freeze

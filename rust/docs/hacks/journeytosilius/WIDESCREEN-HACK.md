@@ -123,7 +123,6 @@ in and out `$E356`/`$E407` and the tables' clearing `$CE32` (fixed bank), the sl
 | `margin_freeze` | 5 | on | an enemy in a margin sleeps until it reaches the original screen; off, it is awake there |
 | `margin_freeze_tint` | 6 | on | the asleep enemies drawn in grey |
 | `jay_attacks_4_3` | 7 | on | Jay's shots keep to the original screen, as in the game; off, they fly on into the margins and hit (and wake) the enemies there |
-| `margin_edge_spawns` | 8 | on | the spawn lists read at the wide picture's edge instead of the screen's |
 | `margin_reserve` | 9 | on | extra slots for the margins' enemies: 16 more in the extension's RAM (the reserve); off, a column of the lists past the screen's edge spawns only when a slot stays free for the game's own |
 
 ## 5. The extension's RAM
@@ -139,7 +138,7 @@ bytes, 16-21 its `$3500` bytes), `$3980` slot 15 kept while lent.
 ## 6. Verification (headless, Zaxnes' core)
 
 - Margin 128 and 248, stage 1 played to its vertical shaft: enemies made at 256 + M + 30 (414 at 128,
-  542 at 248) with margin_edge_spawns, 286 without; kept from -224 to 479 at 128; up to 24 grey
+  542 at 248) with the spawn lists read at the wide edge, 286 without (an earlier option, since part of margin_enemies); kept from -224 to 479 at 128; up to 24 grey
   sprites; no crash over 6000 frames with every option set (asleep, awake, no margin enemies).
 - `jay_attacks_4_3` off: Jay's shots from -128 to 383 at margin 128 (0-255 on), enemies in the
   right margin hit (their flash) and woken.
@@ -211,7 +210,7 @@ scripted run drifts from there.
 ;    margin; one in a margin sleeps there (margin_freeze), drawn as it last looked, in grey
 ;    (margin_freeze_tint), until it reaches the original screen or a shot of Jay's hits it;
 ;    awake (margin_freeze off) it runs with its screen x held to the screen's edge for its AI;
-;  * the game's spawn lists are read at the wide picture's edge (margin_edge_spawns) instead of
+;  * the game's spawn lists are read at the wide picture's edge (with margin_enemies) instead of
 ;    the screen's, the columns between caught up, a column past the screen's edge taking slots
 ;    only when one stays free for the game's own (margin_reserve);
 ;  * Jay's shots ($0300 slots 10-15) keep to the original screen (jay_attacks_4_3) or fly on
@@ -246,7 +245,6 @@ OPT_ENEMIES     = $10           ; the enemies live and show in the margins
 OPT_FREEZE      = $20           ; the enemies asleep in the margins until they reach the screen
 OPT_TINT        = $40           ; the asleep enemies drawn in grey
 OPT_ATTACKS_4_3 = $80           ; Jay's shots kept to the original screen, as in the game
-OPT_EDGE_SPAWNS = $01           ; (bits 8-15) the spawn lists read at the wide picture's edge
 OPT_RESERVE     = $02           ; extra slots for the margins' enemies (the reserve)
 
 MAX_MARGIN      = 248           ; the most the extension shows sprites in
@@ -426,11 +424,6 @@ wide_frame:
     LSR
     LSR
     STA     WV_KE
-    LDA     WV_OPTS_HI
-    AND     #OPT_EDGE_SPAWNS
-    BNE     @edges
-    STA     WV_KE
-@edges:
     LDA     #$00
     STA     WIDE_LEFT
     STA     WIDE_RIGHT

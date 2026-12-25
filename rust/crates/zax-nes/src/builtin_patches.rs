@@ -3950,14 +3950,6 @@ const JOURNEYTOSILIUS_OPTIONS: &[HackOption] = &[
         bit: 7,
         default: true,
     },
-    // The spawn lists read at the wide picture's edge instead of the screen's.
-    HackOption {
-        key: "margin_edge_spawns",
-        label: "Enemy generators pushed to the widescreen edge",
-        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
-        bit: 8,
-        default: true,
-    },
     // Extra slots for the enemies of the margins: an enemy of the lists that finds no slot left
     // (one kept free for the game's own) runs from 16 more in the extension's RAM; off, a column
     // past the screen's edge spawns only when a slot stays free for the game's own.
@@ -4432,14 +4424,6 @@ const SHADOW_OF_THE_NINJA_OPTIONS: &[HackOption] = &[
         label: "The ninja's attacks limited to 4:3",
         label_fr: "Attaques du ninja limitées au 4:3",
         bit: 7,
-        default: true,
-    },
-    // The stage's enemies made 64 pixels past the wide view's edges instead of the screen's.
-    HackOption {
-        key: "margin_edge_spawns",
-        label: "Enemy generators pushed to the widescreen edge",
-        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
-        bit: 8,
         default: true,
     },
     // An enemy made in a margin needs two free slots: one stays for the game's own.
