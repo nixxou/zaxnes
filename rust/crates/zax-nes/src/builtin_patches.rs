@@ -31,7 +31,7 @@
 //! | Mega Man 6 (USA), and Rockman 6 (Japan) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; the Japanese build's own pack; "Invincible" a component of its own, with or without the advanced mode (`mm6wide`, `tools/build.py --pack`) |
 //! | Mega Man 3 (USA), Rockman 3 (Japan), (Europe) and its Rev 1 | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; a pack per build, the European ones PAL with NTSC twins; "Invincible" a component of its own, with or without the advanced mode (`mm3wide`, `tools/build.py --pack`) |
 //! | Mega Man (USA), and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; Rockman (Japan) and the conversions by its signatures; the European build's pack, PAL, and the same as NTSC; "Invincible" a component of its own, with or without the advanced mode (`mm1wide`, `tools/build.py --pack`) |
-//! | DuckTales (USA) | widescreen objects, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the objects in the margins), the ROM keeping its size; "Invincible" and the smooth scrolling components of their own, with or without the advanced mode (`ducktaleswide`, `tools/build.py --pack`) |
+//! | DuckTales (USA), and (Europe) | widescreen objects, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the objects in the margins), the ROM keeping its size; the European build's pack, PAL, and the same as NTSC; the USA translations and The Disney Afternoon Collection's build by the USA pack's signatures; "Invincible" and the smooth scrolling components of their own, with or without the advanced mode (`ducktaleswide`, `tools/build.py --pack`) |
 //! | Faxanadu (USA), (Europe) and (Japan) | testing aids only (the margin decoder alone widens the game) | a hack pack (`crate::hack_pack`) of three components: "Invincible" (the routine taking the HP returns at once), the level select (a new game starts at the temple the buttons held at START pick, with a rank and an outfit made for that town) and "Infinite money" (the shops always find gold enough, the purse full); (USA) two more, "Smooth scrolling" (the camera reported at the frame's wait) and "No slowdown" (255 lines of overclock); their code in the zone fantôme, the ROM keeping its size; (USA) Rev 1 and the translations by the (USA) pack's signatures, the European and Japanese builds' own packs, the European one PAL with an NTSC twin (`faxanaduwide`, `tools/build_pack.py`) |
 //! | JRA-PAT (Japan) | English translation (Famicom Network System) | a hack pack (`crate::hack_pack`) of one component, "English translation" (on by default): the PRG-ROM bytes the translation changes, checked and applied by the core, taken off when the option is off; no code; the cartridge packaged with the kanji ROM by its signatures (`jrapaten`, `tools/build.py --pack`) |
 //! | Super Mario Club (Japan) | English translation (Famicom Network System) | a hack pack of two components, "English translation" and "Fast connection" (both on by default): the PRG-ROM bytes the translation changes, the kanji ROM's button glyphs written as text; two bytes of the "Connecting" animation's script; no code; the cartridge packaged with the kanji ROM by its signatures (`smcen`, `tools/build.py --pack`) |
@@ -217,6 +217,10 @@ pub const METROID_USA: &str = "Metroid (USA) widescreen";
 pub const METROID_EUROPE: &str = "Metroid (Europe) widescreen";
 /// Name of the DuckTales (USA) widescreen patch (advanced mode).
 pub const DUCKTALES_USA: &str = "DuckTales (USA) widescreen";
+/// Name of the DuckTales (Europe) widescreen patch (advanced mode).
+pub const DUCKTALES_EUROPE: &str = "DuckTales (Europe) widescreen";
+/// Name of the same patch for an NTSC ROM of the European code (advanced mode).
+pub const DUCKTALES_EUROPE_NTSC: &str = "DuckTales (Europe) (NTSC) widescreen";
 /// Name of the Mega Man (USA) widescreen patch (advanced mode).
 pub const MEGAMAN1_USA: &str = "Mega Man (USA) widescreen";
 /// Name of the Mega Man (Europe) widescreen patch (advanced mode).
@@ -252,7 +256,7 @@ pub const ROCKMAN6_JAPAN: &str = "Rockman 6 (Japan) widescreen";
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 73] = [
+const CATALOGUE: [BuiltinPatch; 75] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -2025,6 +2029,46 @@ const CATALOGUE: [BuiltinPatch; 73] = [
         // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The task scheduler's wait for a task the NMI made ready ($FF38-$FF4B).
+        idle_loop: Some((0xFF38, 0xFF4D)),
+    },
+    BuiltinPatch {
+        name: DUCKTALES_EUROPE,
+        game: "DuckTales",
+        rom_name: "DuckTales (Europe)",
+        source_crc: 0xD029_F841,
+        // The USA hack built for the European code (`ducktaleswide`, `tools/build.py --pack`:
+        // the same code, five fixed-bank places 20 bytes earlier), PAL.
+        bps: &[],
+        pack_file: "ducktales-europe-widescreen.zxpk",
+        options: DUCKTALES_OPTIONS,
+        after_other_way_state: None,
+        advanced: true,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The task scheduler's wait, at the same place.
+        idle_loop: Some((0xFF38, 0xFF4D)),
+    },
+    BuiltinPatch {
+        name: DUCKTALES_EUROPE_NTSC,
+        game: "DuckTales",
+        rom_name: "DuckTales (Europe)",
+        // The European build's CRC, its PAL entry above taking it first: this one is for the
+        // ROMs of the European code whose header says NTSC, taken by their signatures.
+        source_crc: 0xD029_F841,
+        // The European pack as an NTSC one (`ducktaleswide`, `tools/build.py --pack <out> --ntsc`).
+        bps: &[],
+        pack_file: "ducktales-europe-ntsc-widescreen.zxpk",
+        options: DUCKTALES_OPTIONS,
+        after_other_way_state: None,
+        advanced: true,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
         idle_loop: Some((0xFF38, 0xFF4D)),
     },
 ];

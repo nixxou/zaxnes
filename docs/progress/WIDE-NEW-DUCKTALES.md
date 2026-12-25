@@ -42,3 +42,56 @@ its guesses are wrong (below), the findings here are from the code and traces.
   made at camera + 248 or camera + 8.
 - **Distances:** player/object and object/object tests take the low byte of a 16-bit difference
   (`$D23E`, `$D2AD`, `$F383`, `$F3EC`, `$F460`, bank 6 `$80FB`): aliases past 256 pixels.
+
+## Step 2 — the widescreen (done)
+
+- Margin decoder `wide_decode/ducktales.rs`: the grid row's screens either side, nothing past the
+  row's ends (black, the backdrop); the status bar's rows go on with its blank tile; during a
+  vertical transition each row takes the grid row (played or a neighbour) whose layout it shows.
+  Checked on the five lands (Amazon, Transylvania, Himalayas, Moon; African Mines needs the key).
+- Hack pack (`ducktaleswide/src/wide.s`, `tools/build.py`), code in the zone fantôme at `$2000`
+  (widescreen MMC5, extension at `$3000`), about 1.6 KiB:
+  - cull (bank 5 `$80C5`): objects kept and drawn within `[-M, 256 + M)`, removed 64 pixels past
+    the margins; the sprite loop (bank 5 `$81DD`) rewritten: 16-bit x, high bytes and flags, the
+    second sprite page when the 64 are full; the frame's sprite clear (`$DBC7`, `$DB57`) makes the
+    extension's settings and clears the pages;
+  - spawn window (bank 6 `$AEA5`) widened by M; the edge spawner (`$B14F`) at the wide edges;
+  - terrain (`$D3B5`): a point off the original screen read from the level's layout (banks 4 and
+    `$F7`), the game's map holding only the two screens of the ring; the rebuilt map equals
+    `$0580` on the ring's screens (64/64);
+  - distances in 16 bits, saturated (`$F7DA`, `$D23E`, `$D2AD`, `$F460`, `$F383`, `$F3EC`,
+    bank 6 `$80FB`).
+- Vertical scrolling: the game has transitions only (a screen scrolled in a loop, `$C976`); the
+  margins follow the rows (above); no vertical margin (left empty).
+
+## Step 3 — the common options (done)
+
+Bits as the Mega Man packs: 0 `margin_enemies`, 1 `invincible` (component: `$EB22` the hit point
+loss left out), 2 `no_slowdown`, 3 `smooth_scroll` (component: `$DC26`, camera `$F3:$F2`,
+Scrooge's fraction `$0670`; probe: steady 1.5 px steps), 5 `margin_freeze` (enemies only: contact
+flags `$07D0` bits 4-6; wake on the original screen or when hit), 6 `margin_freeze_tint`,
+7 `scrooge_attacks_4_3` (kind `$09`, the blocks his cane sends flying; probe: a gorilla at x 475
+hit at margin 248 with it off, never with it on), 8 `margin_edge_spawns` (probe: the gorilla at
+376 at margin 128), 9 `margin_reserve` (bank 6 `$AF61`: an entry in a margin waits for two free
+slots, the scan stopping at it; one reaching the screen takes the farthest slot behind; probe:
+3000 frames, entries lost 0 at margins 0 / 96 / 248, 22 at 248 without it). Defaults = the common
+ones. `level_select`: none (the game's own land select).
+
+## Step 4 — catalogue, pack, doc
+
+- Catalogue: `DUCKTALES_USA` (`ducktales-usa-widescreen.zxpk`), `DUCKTALES_OPTIONS`, idle loop
+  `$FF38`-`$FF4D` (the task scheduler's wait). Hack doc `rust/docs/hacks/ducktales/WIDESCREEN-HACK.md`
+  (from `ducktaleswide/tools/doc_body.md`, `tools/make_doc.py`).
+- Portable states survey (`ZAXNES_PACK_ROMS`): loads both ways, the idle loop reached.
+
+## Step 5 — other builds
+
+Hackset archive `DuckTales.7z` (metadata `DuckTales.json`): 30 dumps.
+- **DuckTales (Europe) [!]** `D029F841`, PAL: same code but five fixed-bank places (the gameplay
+  loop's calls and the hurt call 20 bytes earlier), same level data: its own pack (PAL) and an NTSC
+  twin, the same decoder.
+- **Wanpaku Duck Yume Bouken (Japan) [!!]** `DCB7C0A1`: another build (15577 bytes of the fixed
+  bank differ, the bank switch, the sprite set-up, the terrain lookup and the level tables moved or
+  changed, bank 4's screens differ): needs a port of its own (places and decoder). Not done.
+- The USA translations, the control fix hack and DuckTales (World) (The Disney Afternoon
+  Collection, `45C33A1B`, 31 bytes of bank 5): every hook and check of the USA pack matches.

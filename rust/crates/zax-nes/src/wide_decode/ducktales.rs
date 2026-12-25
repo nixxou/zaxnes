@@ -1,4 +1,4 @@
-//! DuckTales (USA): the margins of a level, decoded from its layout in PRG-ROM.
+//! DuckTales (USA), and (Europe): the margins of a level, decoded from its layout in PRG-ROM.
 //!
 //! A level is a grid of screens (`$CE57,X` rows, `$CE61,X` screens a row, the grid at the
 //! pointer `$CF7F/$CF89,X` of the fixed bank, `X` the level `$F6`; `$FF` no screen). Screen `s`
@@ -19,8 +19,10 @@
 //! margins show the screens either side within the row, nothing past it. The status bar is the
 //! top six rows of the first nametable, shown unscrolled above the playfield's split: its margins
 //! go on with its blank tile. During a vertical transition (`$E9` set: the game scrolls to the row
-//! above or below in a loop of its own) and on the screens that are not a level's (the title,
-//! the land select, the shop) the margins are left to the nametables.
+//! above or below in a loop of its own, the nametables holding rows of both screens) each row
+//! takes the grid row (the one played, `$F1`, or a neighbour) whose layout it shows. On the screens
+//! that are not a level's (the title, the land select, the shop) the margins are left to the
+//! nametables.
 
 use super::{megaman, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
@@ -29,6 +31,8 @@ pub struct DuckTales;
 
 /// CRC-32 of the ROM's data, iNES header excluded.
 pub const SOURCE_CRC: u32 = 0xEFB0_9075;
+/// CRC-32 of DuckTales (Europe)'s data: the same levels, grid and tables.
+pub const SOURCE_CRC_EUROPE: u32 = 0xD029_F841;
 
 const LEVEL: u16 = 0x00F6;
 const TILESET: u16 = 0x00F7;
@@ -80,22 +84,30 @@ impl MarginDecoder for DuckTales {
             }));
             return true;
         }
-        if memory.ram(TRANSITION) != 0 {
-            return false;
-        }
-        let Some(level) = Level::read(memory) else {
-            return false;
-        };
         let camera = (i32::from(memory.ram(CAMERA_HIGH)) << 8) | i32::from(memory.ram(CAMERA_LOW));
-        megaman::decode_row(
-            memory,
-            *row,
-            columns,
-            out,
-            camera,
-            0..level.width * 32,
-            &|world, tile_row| level.tile_at(memory.prg_rom, world, tile_row),
-        )
+        let row_played = memory.ram(ROW);
+        let decode = |grid_row: u8, columns: &mut dyn Iterator<Item = i32>, out: &mut Vec<DecodedTile>| {
+            Level::read(memory, grid_row).is_some_and(|level| {
+                megaman::decode_row(
+                    memory,
+                    *row,
+                    columns,
+                    out,
+                    camera,
+                    0..level.width * 32,
+                    &|world, tile_row| level.tile_at(memory.prg_rom, world, tile_row),
+                )
+            })
+        };
+        if memory.ram(TRANSITION) == 0 {
+            return decode(row_played, columns, out);
+        }
+        // During a vertical transition the nametables hold rows of both screens, the one left
+        // and the one coming: each row takes the grid row whose layout it shows.
+        let columns: Vec<i32> = columns.collect();
+        [row_played, row_played.wrapping_sub(1), row_played.wrapping_add(1)]
+            .into_iter()
+            .any(|grid_row| decode(grid_row, &mut columns.iter().copied(), out))
     }
 }
 
@@ -108,7 +120,7 @@ struct Level<'a> {
 }
 
 impl<'a> Level<'a> {
-    fn read(memory: &DecoderMemory<'a>) -> Option<Self> {
+    fn read(memory: &DecoderMemory<'a>, row: u8) -> Option<Self> {
         let level = memory.ram(LEVEL);
         if level >= LEVELS {
             return None;
@@ -119,7 +131,6 @@ impl<'a> Level<'a> {
         let at = |address: u16| fixed.get(usize::from(address - 0xC000)).copied();
         let rows = at(GRID_ROWS + u16::from(level))?;
         let width = at(GRID_WIDTH + u16::from(level))?;
-        let row = memory.ram(ROW);
         if row >= rows || width == 0 {
             return None;
         }
