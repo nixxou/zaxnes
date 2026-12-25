@@ -177,13 +177,14 @@ on the side it scrolls to).
 | `invincible` | 1 | off | component |
 | `no_slowdown` | 2 | on | overclock 255 lines |
 | `smooth_scroll` | 3 | off | component |
+| `level_select` | 0 | off | component: the main loop's test of Start (`$C77B`, `LDA $14 / AND #$10`); Select in the pause (`$98` set) sets `$6D` to 1, the boss's fall's countdown: the game's own end of a zone follows (`$C879`: the zone marked done in `$38`/`$39`, its scene, the map), and the pause ends (Select cleared from `$14` that frame, which the loop would take for its own use at `$C79C`) |
 | `margin_enemies` | 4 | on | off: every object keeps the original screen's bounds, spawns at its edges |
 | `margin_freeze` | 5 | on | enemies made in a margin asleep until the original screen |
 | `margin_freeze_tint` | 6 | on | the asleep ones in grey |
 | `chip_attacks_4_3` | 7 | on | the thrown crates kept to the original screen |
 | `margin_edge_spawns` | 8 (`$301D` bit 0) | on | behaviour `$0A`'s re-entry at the wide edge |
 
-Not provided: `level_select` (the game has its zone map), `margin_reserve` and
+Not provided: `margin_reserve` and
 `margin_freeze_slotless` (11 enemy slots, the list's enemies made into them only: nothing waits).
 
 With a margin of 0 every hook does what the code it replaces does (the overclock aside).
@@ -952,6 +953,29 @@ wide_smooth:
     STA     WV_PX_PREV
     JMP     FRAME_WAIT
 
+; ---------------------------------------------------------------------------- ;
+; Level select (the component level_select): the main loop's test of Start ($C77B, in place of
+; LDA $14 / AND #$10). Select in the pause ($98 set) ends the zone as its boss's fall does ($6D
+; at 1: the game's own end of a zone at $C879, the zone marked done, its scene, the map) and ends
+; the pause (A as Start's).
+wide_select:
+    LDA     $98
+    BEQ     @plain
+    LDA     $14
+    AND     #$20
+    BEQ     @plain
+    LDA     #$01
+    STA     $6D
+    LDA     $14                         ; Select taken: the loop's own use of it ($C79C, $8900)
+    AND     #$DF                        ; does not see it this frame
+    STA     $14
+    LDA     #$10
+    RTS
+@plain:
+    LDA     $14
+    AND     #$10
+    RTS
+
 wide_end:
 .assert wide_end <= $3000, error, "widescreen code past the zone's code half"
 ```
@@ -1061,6 +1085,8 @@ def hooks(sym):
         jsr(sym['wide_edge_right']))
     # The main loop's wait: the camera reported (smooth scrolling, a component of its own).
     put('smooth_scroll', FIXED, 0xC845, '20 04 ff', jsr(sym['wide_smooth']))
+    # Level select: the main loop's test of Start; Select in the pause ends the zone ($6D).
+    put('level_select', FIXED, 0xC77B, 'a5 14 29 10', jsr(sym['wide_select']))
     # Invincibility: an enemy's touch, the hurting tiles (falling still kills).
     put('invincible', 6, 0x8046, 'a9 09 99 54 00', jmp(0x8082))
     put('invincible', FIXED, 0xC961, 'a9 09 95 54 4c 5e d0', jmp(0xC968))
@@ -1137,6 +1163,9 @@ def pack(data, out, europe=False):
             label_fr='Défilement lissé (RAM du jeu)'),
         'invincible': pack.component('invincible').group('invincible', label='Invincible',
                                                          label_fr='Invincible'),
+        'level_select': pack.component('level_select').group(
+            'level_select', label='Level select (pause, then Select: the zone ends)',
+            label_fr='Sélecteur de niveau (pause, puis Select : fin de la zone)'),
     }
     for group, checks in CHECKS.items():
         for bank, address, length in checks:

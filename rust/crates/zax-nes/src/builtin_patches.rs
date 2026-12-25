@@ -3223,6 +3223,15 @@ const MEGAMAN3_OPTIONS: &[HackOption] = &[
 /// The options of the Chip 'n Dale Rescue Rangers (USA) widescreen patch (the common keys, bits
 /// and defaults of the other packs).
 const CHIPNDALE_OPTIONS: &[HackOption] = &[
+    // A testing aid: Select in the pause ends the zone as its boss's fall does ($6D); the zone
+    // is marked done, its scene and the map follow.
+    HackOption {
+        key: "level_select",
+        label: "Level select (pause, then Select: the zone ends)",
+        label_fr: "Sélecteur de niveau (pause, puis Select : fin de la zone)",
+        bit: 0,
+        default: false,
+    },
     // A testing aid, a component of the pack: no damage from enemies or hurting tiles (falling
     // still kills).
     HackOption {
