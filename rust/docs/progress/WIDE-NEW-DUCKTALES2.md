@@ -66,7 +66,7 @@ identical to the ROM; `disasm/build.py` rebuilds them the same.
 
 - [x] `DUCKTALES2_USA` (`ducktales2-usa-widescreen.zxpk`), hack doc
       `docs/hacks/ducktales2/WIDESCREEN-HACK.md` (from `tools/doc_body.md`, `tools/make_doc.py`).
-- [x] `cargo test -p zax-nes` green (2005 passed) with the USA entry.
+- [x] `cargo test -p zax-nes` green (2005 passed) with the five entries.
 
 ## Step 5 — the other builds (Hackset, [!]/[!!] first)
 
