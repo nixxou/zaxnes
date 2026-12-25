@@ -220,13 +220,14 @@ Zaxnes writes their bits at `$500A` (bits 0-7) and `$501D` (bits 8-15) every fra
 | 1 | `invincible` | Invincible | off | a testing aid: an enemy's touch or bullet kills no more (pits still do) |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock instead of 64 |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | a component of its own: the camera reported after the logic (`$C0A0`) |
+| 4 | `level_select` | Level select (pause, then Select: next level) / Sélecteur de niveau (pause, puis Select : niveau suivant) | off | a component of its own: Select in the pause (`$D059`, Europe `$D05B`, in place of `LDA $F5` / `AND #$10`) ends it and sets `$3B` as the boss's fall does; the game's own end of the level follows, then the next level (`$CF4D`) |
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | on | an enemy the list makes in the right margin sleeps there until the original screen |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the sleeping enemies' sprites flagged grey |
 | 7 | `contra_attacks_4_3` | The players' shots limited to 4:3 / Tirs des joueurs limités au 4:3 | on | off: the shots fly on into the margins and hit the enemies there |
 | 8 | `margin_edge_spawns` | Edge spawns at the widescreen edge / Apparitions au bord de l'écran élargi | on | the soldiers come in from the wide view's edges |
 | 9 | `margin_reserve` | Slots kept for the screen's enemies / Cases gardées pour les ennemis de l'écran | on | an enemy of the list made in a margin only while it leaves two of the 16 slots free |
 
-Not here: `level_select` (the game has none to build on), `margin_freeze_slotless` (an asleep enemy
+Not here: `margin_freeze_slotless` (an asleep enemy
 is the game's object in its slot).
 
 ---
@@ -1526,6 +1527,23 @@ wide_smooth:
     LDY     #$01
     JMP     BANK
 
+; ---------------------------------------------------------------------------- ;
+; Level select (aid, the pause's wait for Start at $D059, in place of LDA $F5 / AND #$10): Select
+; in the pause ends it and the level ($3B set, as when its boss falls): the game's own end of the
+; level follows, then the next level.
+wide_pause:
+    LDA     $F5
+    AND     #$20
+    BEQ     @plain
+    LDA     #$01
+    STA     $3B
+    LDA     #$10
+    RTS
+@plain:
+    LDA     $F5
+    AND     #$10
+    RTS
+
 wide_end:
 .assert wide_end <= $3000, error, "widescreen code past the zone's code half"
 ```
@@ -1546,8 +1564,8 @@ Usage: python -I tools/build.py <Contra (USA).nes or Probotector (Europe).nes> -
    size. The widescreen is in two groups: "core" (Base: the settings and the sprites, their 16-bit
    x and the second page) and "enemies" (Enemies in the margins, needing it: their 16-bit x, the
    list read ahead, their sleep, the soldiers at the wide edges, their removal and touch), with
-   checks of the game's code the hack's code calls or repeats (CHECKS). "invincible" and
-   "smooth_scroll" are components of their own.
+   checks of the game's code the hack's code calls or repeats (CHECKS). "invincible",
+   "level_select" and "smooth_scroll" are components of their own.
 
 From Probotector (Europe), its pack (-D EUROPE), PAL; with --ntsc the same pack for the ROMs of that
 code whose header says NTSC. Its code is the USA's with other addresses (its fixed bank's routines
@@ -1629,6 +1647,8 @@ def hooks(sym):
     put('enemies', FIXED, 0xD3AA, 'bd c8 03 99 36 03', jsr(sym['wide_shot_copy']))
     # Invincibility (a component): the players' death from an enemy's touch or bullet.
     put('invincible', FIXED, 0xE2C9, '20 4a d5', bytes([0xEA, 0xEA, 0xEA]))
+    # Level select (a component): Select in the pause ends the level (`$3B`, the boss's fall).
+    put('level_select', FIXED, 0xD059, 'a5 f5 29 10', jsr(sym['wide_pause']) + bytes([0xEA]))
     # Smooth scrolling (a component): the camera reported after the frame's logic.
     put('smooth_scroll', FIXED, 0xC0A0, 'a0 01 20 39 c1', jsr(sym['wide_smooth']))
     return out
@@ -1640,7 +1660,7 @@ EUROPE_PLACES = {
     (FIXED, 0xE624): 0xE627, (FIXED, 0xEE47): 0xEE4C, (FIXED, 0xE84D): 0xE850,
     (FIXED, 0xE872): 0xE875, (FIXED, 0xE8C2): 0xE8C5, (FIXED, 0xCE75): 0xCE74,
     (FIXED, 0xCF00): 0xCEFF, (FIXED, 0xE0BD): 0xE0C0, (FIXED, 0xD388): 0xD38B,
-    (FIXED, 0xD3AA): 0xD3AD, (FIXED, 0xE2C9): 0xE2CC,
+    (FIXED, 0xD3AA): 0xD3AD, (FIXED, 0xE2C9): 0xE2CC, (FIXED, 0xD059): 0xD05B,
     (2, 0xB43B): 0xB416, (2, 0xB60D): 0xB5E8, (2, 0xB632): 0xB60D, (2, 0xB735): 0xB710,
     (2, 0xB725): 0xB700, (2, 0xB784): 0xB75F, (6, 0xBBD2): 0xBB93,
     # The checks.
@@ -1669,6 +1689,8 @@ CHECKS = {
 
 COMPONENTS = {
     'invincible': ('Invincible', 'Invincible'),
+    'level_select': ('Level select (pause, then Select: next level)',
+                     'Sélecteur de niveau (pause, puis Select : niveau suivant)'),
     'smooth_scroll': ('Smooth scrolling (from game RAM)', 'Défilement lissé (RAM du jeu)'),
 }
 
