@@ -27,7 +27,7 @@ original screen (a free slot gets it); emptied on an area change or a death.
 | Felix | 12 (10-21) | | |
 | Shatterhand | 12 (0-11) | | |
 | Contra | 16 | | |
-| DuckTales | 16 | | |
+| DuckTales | 15 (1-15) | DONE (packs 94635ed): 16 entries, 34 fields (`$0600`-`$07F0`, SHX, DORMANT); made in slot 15 lent (`wide_slot` + `$AED5`/`$AF0E` wrappers; `wide_wait` pops one more level), dup `$AF4F`, AI after `$DB78` (own dispatch by kind, `$4A` = slot), sprites after `$DBCF`/`$DB5F` (`$80BE`, `$96`), hand-over on the original screen to a free slot or a swap with the farthest off-screen object; the slot rules now unconditional. Amazon m248: 23 max / 15.5 mean (15 / 9.9); off = old pack RAM every frame; m0 1 frame. Pitfall: `reserve_room` clobbered Y (the entry) | DONE |
 | DuckTales 2 | 16 (10 Europe/Japan) | | |
 | Ghosts'n Goblins | 16 | | |
 | Journey to Silius | 16 | | |
