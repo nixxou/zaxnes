@@ -359,7 +359,7 @@ const FELIX_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "D?filement liss? (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -370,7 +370,7 @@ const FELIX_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis fig?s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
@@ -378,7 +378,7 @@ const FELIX_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis fig?s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },

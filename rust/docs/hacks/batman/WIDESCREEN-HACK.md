@@ -120,7 +120,7 @@ M is the host's margin (at most 248), K = (M + 31) / 32 columns of 32 pixels.
 | `margin_enemies` | 0 | on | the objects live and show in the margins; off, the game's edges (the background still widens) |
 | `invincible` | 1 | off | aid: the five `DEC $B7` (Batman's life) made NOPs: background hazards (bank 4 `$9426`, `$944F`, `$9B0A`), contacts and shots (bank 7 `$9A10`), bank 8 `$9E31` |
 | `no_slowdown` | 2 | on | 255 lines of overclock instead of 32 |
-| `smooth_scroll` | 3 | off | aid: the camera `$DA:$DB` reported (`$37F1`-`$37F2`, status 1) at `$DD86`, once the scroll is done; no fraction (the camera moves by whole pixels) |
+| `smooth_scroll` | 3 | off | aid: the camera `$DA:$DB` reported (`$37F1`-`$37F2`, status 1, 3 with the fraction `$37F3`) at `$DD86`, once the scroll is done; the camera is Batman's x (`$D4:$D5`) rounded to the pixel, so the fraction is `$D5` XOR `$80` (the gap plus half a pixel: the picture half a pixel behind, gliding at his 1.31 px a frame), while his rounded distance to the camera stays that of the frame before; else whole pixels |
 | `level_select` | 4 | off | aid: Start in the pause (Select) ends it and sends Batman on to the next area (`$CF` = `$40`, the main loop's end `$DE5D`) |
 | `margin_freeze` | 5 | on | the enemies outside the original window asleep |
 | `margin_freeze_tint` | 6 | on | the asleep enemies in grey |
@@ -229,6 +229,7 @@ WV_T0           = EXT + $207    ; scratch
 WV_T1           = EXT + $208
 WV_REACH        = EXT + $209    ; non-zero: Batman's weapons fly into the margins (option off)
 WV_PREV         = EXT + $20C    ; the wide window of the frame before ($A0-$A3 of the wide pass)
+WV_GAP          = EXT + $210    ; the smooth scrolling: Batman's rounded distance to the camera
 WSEEN           = EXT + $220    ; per slot: 0 until the object has run once since it was made
 WSLEEP          = EXT + $230    ; per slot: non-zero while the object is asleep (drawn grey)
 
@@ -252,6 +253,8 @@ ACTIVE_LO       = $A4           ; a bit per slot in use (0-7, then 8-12 in $A5)
 ACTIVE_HI       = $A5
 CAMERA_X_HI     = $DA
 CAMERA_X_LO     = $DB
+BATMAN_X        = $D4           ; Batman's x (pixel), with its 256ths: the camera follows it
+BATMAN_X_FRAC   = $D5
 CAMERA_Y_HI     = $D8
 CAMERA_Y_LO     = $D9
 WIN_LEFT        = $1D           ; the enemy list's window across: screen << 4 | column of 32
@@ -699,7 +702,29 @@ wide_smooth:
     STA      REPORT + 1
     LDA      CAMERA_X_HI
     STA      REPORT + 2
+    ; The camera follows Batman's x ($D4:$D5, pixels and 256ths) rounded to the pixel, at a
+    ; distance that depends on which way he walks: the gap to the camera's pixel is within half
+    ; a pixel, which the fraction XOR a half gives as a forward shift (the playfield slides
+    ; forward only, so the picture sits half a pixel behind and glides at his speed). Taken
+    ; while the rounded distance stays that of the frame before (the camera following him, or
+    ; both still); when he walks in a still screen the camera shows its whole pixel.
+    LDA      BATMAN_X_FRAC
+    CMP      #$80                       ; C: his x rounds up
+    LDA      BATMAN_X
+    ADC      #$00
+    SEC
+    SBC      CAMERA_X_LO                ; the rounded distance
+    CMP      WV_GAP
+    STA      WV_GAP
+    BNE      @whole
+    LDA      BATMAN_X_FRAC
+    EOR      #$80
+    STA      REPORT + 3
+    LDA      #$03
+    BNE      @report
+@whole:
     LDA      #$01
+@report:
     STA      REPORT
     JMP      BANKS_C_D
 
