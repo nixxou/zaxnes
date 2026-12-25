@@ -111,6 +111,7 @@ column `$9052` and the sprite sets' pointers `$8082`/`$8182` (bank 2). Smooth sc
 
 | Key | Bit | Default | What it does |
 |---|---|---|---|
+| `level_select` | 0 | off | testing aid (a component of its own: also without the widescreen): the game pauses on Select or Start; Select in the pause, seen at the pause's read of the buttons (`$C1E2`, Europe `$C1FA`, `JSR $C86E`, held `$0162` bit 5 against its last read), sets `$DB`, the game's "stage cleared" (`$C21F`): the next stage follows |
 | `invincible` | 1 | off | testing aid: Jay takes no damage (enemies, bosses, spikes); the pits still kill (held there, Jay would fall for ever) |
 | `no_slowdown` | 2 | on | the extension's overclock at 255 lines: no lag frames |
 | `smooth_scroll` | 3 | off | the camera reported for Zaxnes' smooth scrolling (a component of its own: also without the widescreen) |
@@ -120,8 +121,6 @@ column `$9052` and the sprite sets' pointers `$8082`/`$8182` (bank 2). Smooth sc
 | `jay_attacks_4_3` | 7 | on | Jay's shots keep to the original screen, as in the game; off, they fly on into the margins and hit (and wake) the enemies there |
 | `margin_edge_spawns` | 8 | on | the spawn lists read at the wide picture's edge instead of the screen's |
 | `margin_reserve` | 9 | on | a column of the lists past the screen's edge spawns only when a slot stays free for the game's own |
-
-No level select: the game has none to reuse.
 
 ## 5. The extension's RAM
 
@@ -275,6 +274,7 @@ WV_OH           = EXT + $22B
 WV_SL           = EXT + $22C    ; the object at hand's
 WV_SH8          = EXT + $22D
 WV_YS           = EXT + $22E    ; the sleeping enemy's screen y
+WV_SELECT       = EXT + $22F    ; level select: Select as held at the last pause test
 WV_SH           = EXT + $300    ; + OAM offset: the sprite's x high byte (the shadow of
 WV_SF           = EXT + $400    ; WIDE_SPRHI, moved with the game's flicker) and its flags
 WV_DEF4         = EXT + $500    ; + slot offset of table $0400: its last look (sprite set)
@@ -323,6 +323,7 @@ DISPATCH        = $C4F6
 DRAW            = $E49F
 BOX_Y           = $E76B
 FRAME_HUD       = $C5DC
+PADS_PRESSED    = $C886
 .else
 FRAME_WAIT      = $C8B2         ; the frame's wait
 OAM_START       = $C302         ; the frame's sprites start (and the pause)
@@ -330,6 +331,7 @@ DISPATCH        = $C4DE         ; an object's routine, by its type
 DRAW            = $E46C         ; an object's sprites, A its sprite set
 BOX_Y           = $E738         ; the collision test's y half
 FRAME_HUD       = $C5C4         ; a routine of the frame, after the camera moved
+PADS_PRESSED    = $C86E         ; the buttons pressed this frame (the pause's test)
 .endif
 SPAWN_COLUMN    = $9052         ; bank 2: the spawn list of column $00 (row $02)
 SPRITE_SETS     = $8082         ; bank 2: the sprite sets' pointers (and $8182 past $7F)
@@ -1523,6 +1525,24 @@ wide_lose_2:
 @kept:
     RTS
 
+; ---------------------------------------------------------------------------- ;
+; Level select (the component level_select): the pause's read of the buttons pressed ($C1E2,
+; Europe $C1FA, in place of JSR PADS_PRESSED). The game pauses on Select (or Start); Select in the
+; pause ends it, and the hack, seeing it pressed there, sets $DB, the game's "stage cleared"
+; ($C21F): the next stage follows. The game's routine is run last, its A kept.
+wide_select:
+    LDA     $0162                       ; Select held now and not at the last test (the NMI reads
+    AND     #$20                        ; the pads: a lag frame would lose a one-frame press)
+    CMP     WV_SELECT
+    STA     WV_SELECT
+    BEQ     @plain
+    CMP     #$20
+    BNE     @plain
+    LDA     #$01
+    STA     $DB
+@plain:
+    JMP     PADS_PRESSED
+
 wide_end:
 ```
 
@@ -1545,9 +1565,9 @@ differ in data only: the title, the sprites), its pack the USA's built from its 
 2. Writes a Zaxnes hack pack, format 2, with Zaxnes' shared builder (tools/hackpack.py of Zaxnes,
    its folder in the environment variable ZAXNES_TOOLS): NTSC, MMC1, the widescreen in one group
    ("core": the objects' places, their sprites, the enemies of the margins, the spawn lists, the
-   collisions) with checks of the game's code the hack relies on; the aids "invincible" and
-   "smooth_scroll" components of their own (their code in the zone, applied while their option is
-   on, with or without the widescreen). The hooks are places in the PRG-ROM, the ROM keeping its
+   collisions) with checks of the game's code the hack relies on; the aids "invincible",
+   "smooth_scroll" and "level_select" components of their own (their code in the zone, applied
+   while their option is on, with or without the widescreen). The hooks are places in the PRG-ROM, the ROM keeping its
    size; each is checked against the bytes it replaces.
 
 WIDE_DEFINES=<names, comma-separated> assembles the pack with those defines too (test builds).
@@ -1611,6 +1631,8 @@ def hooks(sym):
     put('core', 2, 0x9020, 'a5 34 30 07 a5 00 18 69 10 85 00 4c 52 90', jmp(sym['wide_spawn']))
     # The smooth scrolling: the camera reported after the frame's move.
     put('smooth scroll', 7, 0xC0FB, '20 c4 c5', jsr(sym['wide_smooth']))
+    # Level select (a component): the pause's read of the buttons; Select ends the stage ($DB).
+    put('level select', 7, 0xC1E2, '20 6e c8', jsr(sym['wide_select']))
     # Invincibility: damage (spikes included), a boss's damage and touch. Not the pits ($CFA9: a
     # tile that kills at once): held there, Jay would fall for ever.
     put('invincible', 7, 0xEA36, 'a5 b0 38 e5 00', jsr(sym['wide_hurt']))
@@ -1639,7 +1661,7 @@ PLACES = {
                (7, 0xE80B): (7, 0xE83E), (7, 0xE8DE): (7, 0xE911), (7, 0xC0FB): (7, 0xC100),
                (7, 0xEA36): (7, 0xEA69), (7, 0xC8B2): (7, 0xC8CA), (7, 0xC302): (7, 0xC31A),
                (7, 0xC4DE): (7, 0xC4F6), (7, 0xE46C): (7, 0xE49F), (7, 0xE738): (7, 0xE76B),
-               (7, 0xC5C4): (7, 0xC5DC)},
+               (7, 0xC5C4): (7, 0xC5DC), (7, 0xC1E2): (7, 0xC1FA)},
 }
 
 
@@ -1701,7 +1723,9 @@ def pack(data, crc, out):
     groups = {'core': widescreen.group('core', label='Base', label_fr='Base')}
     for group, label, label_fr in (('invincible', 'Invincible', 'Invincible'),
                                    ('smooth scroll', 'Smooth scrolling (from game RAM)',
-                                    'Défilement lissé (RAM du jeu)')):
+                                    'Défilement lissé (RAM du jeu)'),
+                                   ('level select', 'Level select (pause, then Select: next stage)',
+                                    'Sélecteur de niveau (pause, puis Select : niveau suivant)')):
         key = group.replace(' ', '_')
         groups[group] = pack.component(key).group(key, label=label, label_fr=label_fr)
     places = PLACES.get(build, {})

@@ -3855,6 +3855,15 @@ const BLASTERMASTER_OPTIONS: &[HackOption] = &[
 /// The options of the Journey to Silius (USA) pack: a testing aid, off by default, the overclock
 /// and the common margin options.
 const JOURNEYTOSILIUS_OPTIONS: &[HackOption] = &[
+    // A testing aid: Select in the pause (the game pauses on Select or Start) ends the stage
+    // ($DB, the game's "stage cleared"); the next stage follows.
+    HackOption {
+        key: "level_select",
+        label: "Level select (pause, then Select: next stage)",
+        label_fr: "Sélecteur de niveau (pause, puis Select : niveau suivant)",
+        bit: 0,
+        default: false,
+    },
     // A testing aid: Jay takes no damage (enemies, bosses, spikes; not the pits).
     HackOption {
         key: "invincible",
