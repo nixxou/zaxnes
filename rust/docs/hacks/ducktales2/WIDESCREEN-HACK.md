@@ -21,7 +21,7 @@ Zaxnes for its smooth scrolling and the invincibility.
 |---|---|
 | Source ROM | *DuckTales 2 (USA)*, UxROM (mapper 2), 128 KiB PRG (8 banks of 16 KiB, bank 7 fixed at `$C000`), CHR-RAM, vertical mirroring |
 | Source data (iNES header excluded) | CRC-32 `73C7FCF4` |
-| Pack | `ducktales2-usa-widescreen.zxpk` (pack CRC-32 `E207B7C2`, `tools/build.py` prints it) |
+| Pack | `ducktales2-usa-widescreen.zxpk` (pack CRC-32 `2FA0FD68`, `tools/build.py` prints it) |
 | Changes | hooks in bank 6 and the fixed bank 7, the ROM keeping its size; the code in the extension's zone fantôme |
 | Other builds | their own packs from the same source: (Europe) `096D8364`, (France) `30C5E6CF`, (Germany) `0D14285A` (PAL), (Japan) `EDDCC468`; the Disney Afternoon Collection's (World) (Unl) `57085979`, the Spanish translation, the sprite fix and the UNROM to MMC3 conversion take the USA pack by its signatures |
 
@@ -102,7 +102,8 @@ M is the margin the host offers, at most 248; the objects' margin is M with `mar
 | the list's strips (`$F395`, `$F3B7`) | 16 pixels past the edge moved towards | the same strip past the margin first (flagged for the reserve), then the game's |
 | a room's start (`$F3EF`, `$F401`) | `[camera - 16, camera + 272)` | `[camera - 16 - M, camera + 272 + M)` |
 | a list entry made (`$F4BC`) | its entry kept | with `margin_freeze`, it sleeps when made outside the original's window |
-| a slot asked for (`$F348`) | the first free one | refused to an object a sleeping one makes; with `margin_reserve`, refused to a list entry past the margin while fewer than two slots are free |
+| a slot asked for (`$F348`) | the first free one | refused to an object a sleeping one makes; refused to a list entry past the margin while fewer than two slots are free (with `margin_reserve` and room in the reserve: the last slot lent instead, the entry made there for the reserve) |
+| the reserve (`margin_reserve`) | none | 16 extra objects in the extension's RAM (`$3260`-`$326F` in use; `$3300 + 16 k + n` field k of entry n: the slot's 19 fields, then `WV_DORMANT`). An entry made for it leaves the last slot at `$F4BC` (the slot given back); the list's search of a live object of an entry (`$F493`, in place of `LDY $07 / LDA ($00),Y`) also finds one in the reserve. At the object loop's end (`wide_next`) each entry runs in the last slot (lent when not free): the loop from `$F25D` for that slot alone (its window test, its frame, its sprites, asleep as the game's); within the original's window with a free slot it goes there, the game's object. Emptied on another screen row or a camera jump of 64 pixels or more |
 | the dispatch (`$F29B`) and the next slot (`$F292`) | the object's frame | a sleeping one wakes in the original's window; until then, once started (state past 0), its frame is run and undone (its 19 fields written back), its sprites flagged grey with `margin_freeze_tint` |
 | distance to Scrooge (bank 6 `$8E98`) | the low byte of the difference (aliases past 255) | 255 when 256 or more away |
 | edge flyers (bank 6 `$93F1`, `$9401`, `$AC9F`) | camera + 268 / - 12 / + 264 | with `margin_edge_spawns`, M further (left: not before the level) |
@@ -121,12 +122,17 @@ M is the margin the host offers, at most 248; the objects' margin is M with `mar
 | `margin_freeze_tint` | 6 | on | asleep enemies in grey |
 | `scrooge_attacks_4_3` | 7 | on | what Scrooge sends flying removed at the original's edges |
 | `margin_edge_spawns` | 8 | on | the edge flyers from the margin's edge |
-| `margin_reserve` | 9 | on | a margin spawn leaves a slot free |
+| `margin_reserve` | 9 | on | the reserve: 16 extra objects for the margins' enemies; off, a margin spawn leaves a slot free |
 
 ## 5. Limits
 
 - The vertical scrolls between screens: the decoder follows the camera's line (each row placed
   by the camera and its tile row), the objects stop there as in the game; no vertical margin.
+- An object of the reserve touches nothing and is not hit (the game's collisions go over its
+  slots): it is in the reserve in the margins, and in the original's window only while no slot is
+  free. Checked on the first level at margin 248 (3000 frames walking right): the 10-slot builds
+  reach the USA's 16-slot counts (12 objects at most, 7.94 on average; 10 and 7.57 without the
+  reserve); off and at margin 0, CPU RAM as the previous pack's but for one frame (timing).
 - A sleeping enemy's frame is run and undone: what it changes outside its own fields (a sound, a
   shared counter) is not undone; the objects it would make are refused.
 - Other 8-bit distances of the enemies' behaviours than `$8E88` are left as they are.
@@ -198,7 +204,7 @@ OPT_FREEZE      = $20           ; enemies that spawn in a margin sleep there
 OPT_TINT        = $40           ; the sleeping enemies in grey
 OPT_ATTACKS_4_3 = $80           ; Scrooge's attacks kept to the original screen
 OPT2_EDGE       = $01           ; ($501D) margin_edge_spawns: the edge flyers past the margin
-OPT2_RESERVE    = $02           ; ($501D) margin_reserve: a margin spawn leaves a slot free
+OPT2_RESERVE    = $02           ; ($501D) margin_reserve: the reserve, extra objects for the margins
 
 MAX_MARGIN      = 248           ; the most the extension shows sprites in
 OVERCLOCK_LINES = 64            ; pays for the hack's work and the enemies of the margins
@@ -219,13 +225,32 @@ WV_FROZEN       = EXT + $20A    ; non-zero: the object at hand runs a frame that
 WV_SPRFLAG      = EXT + $20B    ; the flags of the sprites being placed (bit 0: grey)
 WV_WIDESCAN     = EXT + $20C    ; non-zero: the list's strip past the margin is being scanned
 WV_EDGE_ON      = EXT + $20D    ; non-zero: the edge flyers past the margin (option)
-WV_RESERVE_ON   = EXT + $20E    ; non-zero: a margin spawn leaves a slot free (option)
+WV_RESERVE_ON   = EXT + $20E    ; non-zero: the reserve on (option, with the objects' margin)
 WV_CAM_PREV     = EXT + $20F    ; the smooth scrolling: the camera x and Scrooge's last frame
 WV_PX_PREV      = EXT + $210
 WV_EDGE_D       = EXT + $211    ; an edge flyer's distance past the screen
 WV_ATTACKS_4_3  = EXT + $212    ; non-zero: what Scrooge sends flying kept to the original (option)
 WV_DORMANT      = EXT + $220    ; + slot: the list entry of an enemy asleep, $FF awake
 WV_SNAP         = EXT + $240    ; the fields of the object running a frame that is undone
+; The reserve (margin_reserve): RS_MAX objects past the game's slots, field k of entry n at
+; RS_F + 16 k + n (k 0-18 the slot's fields, 19 WV_DORMANT).
+RS_MAX          = 16
+RS_USED         = EXT + $260    ; + entry: non-zero in use
+WV_RI           = EXT + $270    ; the entry at hand
+WV_LENT         = EXT + $271    ; non-zero: the last slot lent, its object in WV_SAVE
+WV_TORES        = EXT + $272    ; non-zero: the list entry at hand goes to the reserve
+WV_PCL          = EXT + $273    ; the camera of the last frame (x, y's screen row): the reserve
+WV_PCH          = EXT + $274    ; emptied on a jump
+WV_PROW         = EXT + $275
+WV_RSANY        = EXT + $276    ; non-zero: an entry went in since the last emptying
+WV_HAND         = EXT + $277    ; a free slot for an entry handed to the game
+WV_SVX          = EXT + $278    ; X, Y and the loop's slot kept
+WV_SVY          = EXT + $279
+WV_SVSLOT       = EXT + $27A
+WV_INRES        = EXT + $27B    ; non-zero: the reserve's turns are running
+RS_F            = EXT + $300    ; 20 fields x 16 ($3300-$343F)
+WV_SAVE         = EXT + $440    ; the last slot's 20 fields while lent
+LAST            = SLOTS - 1     ; the slot an entry runs in (the object loop's last)
 
 ; The game.
 CAM_LO          = $17           ; the camera's x: pixel and screen
@@ -260,6 +285,8 @@ FREE_SLOT       = $F33A         ; finds a slot of type A (0: a free one): carry 
 COLUMN          = $F416         ; $0B:$0A into a list column (x / 8; 0 before, $FE past the level)
 LIST_SCAN       = $F430         ; spawns the list's entries of columns [$04, $05) of row Y
 FRAME           = $C000         ; the gameplay loop's frame (its wait included)
+LOOP_SLOT       = $F25D         ; the object loop from slot $B1 on (its test, its dispatch)
+LIST_NEXT       = $F4C1         ; the list scan's next entry
 .endif
 
 .segment "CODE"
@@ -322,7 +349,11 @@ wide_settings:
     LDA     #OVERCLOCK_LINES
 @overclock:
     STA     WIDE_OVERCLOCK
-    RTS
+    LDA     WV_MOBJ                     ; the reserve: the option with the objects' margin
+    BNE     @reserve
+    STA     WV_RESERVE_ON
+@reserve:
+    JMP     reserve_check
 
 ; The sprites' clear ($D204, in place of STX $89 / LDA #$F0: the frame's sprites from offset X
 ; on): the settings, once a frame or so, then the game's.
@@ -586,10 +617,29 @@ wide_spawned:
     BCC     @awake
     LDA     LIST_ENTRY
     STA     WV_DORMANT,x
-    RTS
+    JMP     @reserve
 @awake:
     LDA     #$FF
     STA     WV_DORMANT,x
+@reserve:
+    LDA     WV_TORES                    ; made for the reserve: into it, the last slot given back
+    BEQ     @rts
+    LDA     #$00
+    STA     WV_TORES
+    STY     WV_SVY
+    JSR     reserve_room
+    STY     WV_RI
+    LDA     #$01
+    STA     RS_USED,y
+    STA     WV_RSANY
+    LDX     #LAST
+    JSR     copy_out
+    LDA     #$00
+    STA     OBJ_TYPE + LAST
+    JSR     back_last
+    LDY     WV_SVY
+    LDX     #LAST
+@rts:
     RTS
 
 ; A slot asked for ($F348, in place of LDA #0 / JSR $F33A): refused (carry set, back to the
@@ -599,8 +649,6 @@ wide_gate:
     LDA     WV_FROZEN
     BNE     @refuse
     LDA     WV_WIDESCAN
-    BEQ     @game
-    LDA     WV_RESERVE_ON
     BEQ     @game
     STX     WV_T0
     STY     WV_T1                       ; Y: the type to spawn
@@ -615,6 +663,16 @@ wide_gate:
 @next:
     DEX
     BPL     @count
+    JSR     reserve_room                ; the reserve with room: made in the last slot lent,
+    BCC     @none                       ; then kept in the reserve (wide_spawned)
+    JSR     lend_last
+    LDA     #$01
+    STA     WV_TORES
+    LDX     WV_T0
+    LDY     WV_T1
+    LDA     #$00
+    JMP     FREE_SLOT
+@none:
     LDX     WV_T0
     LDY     WV_T1
 @refuse:
@@ -676,6 +734,17 @@ wide_next:
     BNE     @undo
 @next:
     INC     SLOT
+    LDA     SLOT
+    CMP     #SLOTS
+    BCS     @end
+    RTS
+@end:
+    LDA     WV_RESERVE_ON               ; the loop's end: the reserve's turns (not in one)
+    BEQ     @done
+    LDA     WV_INRES
+    BNE     @done
+    JSR     reserve_turns
+@done:
     LDA     SLOT
     CMP     #SLOTS
     RTS
@@ -813,6 +882,239 @@ wide_smooth:
     STA     WV_PX_PREV
     JMP     FRAME
 
+; ---------------------------------------------------------------------------- ;
+; The reserve (margin_reserve, with the objects' margin): objects past the game's slots, so that
+; the margins' enemies never take the slots the game's own spawns need. A list entry past the
+; margin finding fewer than two free slots is made by the game in the last slot lent and kept in
+; the reserve. After the game's object loop each entry takes its turn in the last slot (lent when
+; it is not free): the loop for that slot alone (its window test, its frame and sprites); within
+; the original's window with a free slot it goes there, the game's object from then on.
+
+; Emptied while it is off, when the camera jumps 64 pixels or more across, or to another screen
+; row (a room, a death). From wide_settings, every frame (X and Y kept).
+reserve_check:
+    LDA     WV_RESERVE_ON
+    ORA     WV_RSANY
+    BEQ     @rts
+    STX     WV_SVX
+    STY     WV_SVY
+    LDA     WV_RESERVE_ON
+    BEQ     @empty
+    LDA     CAM_Y_LO + 1
+    CMP     WV_PROW
+    BNE     @empty
+    SEC
+    LDA     CAM_LO
+    SBC     WV_PCL
+    TAY
+    LDA     CAM_HI
+    SBC     WV_PCH
+    BEQ     @small
+    CMP     #$FF
+    BNE     @empty
+    CPY     #$C0
+    BCS     @keep
+    BCC     @empty
+@small:
+    CPY     #$40
+    BCC     @keep
+@empty:
+    LDX     #RS_MAX - 1
+    LDA     #$00
+    STA     WV_RSANY
+@clear:
+    STA     RS_USED,x
+    DEX
+    BPL     @clear
+@keep:
+    LDA     CAM_LO
+    STA     WV_PCL
+    LDA     CAM_HI
+    STA     WV_PCH
+    LDA     CAM_Y_LO + 1
+    STA     WV_PROW
+    LDX     WV_SVX
+    LDY     WV_SVY
+@rts:
+    RTS
+
+; C set, Y a free entry, when the reserve is on with room.
+reserve_room:
+    LDA     WV_RESERVE_ON
+    BEQ     @none
+    LDY     #RS_MAX - 1
+@look:
+    LDA     RS_USED,y
+    BEQ     @yes
+    DEY
+    BPL     @look
+@none:
+    CLC
+    RTS
+@yes:
+    SEC
+    RTS
+
+; Slot X into entry WV_RI, entry WV_RI into slot X.
+copy_out:
+    LDY     WV_RI
+.repeat FIELDS, k
+    LDA     OBJ_TYPE + k * SLOTS,x
+    STA     RS_F + 16 * k,y
+.endrepeat
+    LDA     WV_DORMANT,x
+    STA     RS_F + 16 * FIELDS,y
+    RTS
+
+copy_in:
+    LDY     WV_RI
+.repeat FIELDS, k
+    LDA     RS_F + 16 * k,y
+    STA     OBJ_TYPE + k * SLOTS,x
+.endrepeat
+    LDA     RS_F + 16 * FIELDS,y
+    STA     WV_DORMANT,x
+    RTS
+
+; The last slot lent: its object kept aside (the slot free), given back.
+lend_last:
+    LDA     WV_LENT
+    BEQ     @lend
+    RTS
+@lend:
+.repeat FIELDS, k
+    LDA     OBJ_TYPE + k * SLOTS + LAST
+    STA     WV_SAVE + k
+.endrepeat
+    LDA     WV_DORMANT + LAST
+    STA     WV_SAVE + FIELDS
+    LDA     #$00
+    STA     OBJ_TYPE + LAST
+    LDA     #$01
+    STA     WV_LENT
+    RTS
+
+back_last:
+    LDA     WV_LENT
+    BNE     @back
+    RTS
+@back:
+.repeat FIELDS, k
+    LDA     WV_SAVE + k
+    STA     OBJ_TYPE + k * SLOTS + LAST
+.endrepeat
+    LDA     WV_SAVE + FIELDS
+    STA     WV_DORMANT + LAST
+    LDA     #$00
+    STA     WV_LENT
+    RTS
+
+; The list's search of a live object of the entry ($F493, in place of LDY $07 / LDA ($00),Y,
+; after it): an entry alive in the reserve is alive, not made again (on to $F4C1).
+wide_dup:
+    LDA     WV_RESERVE_ON
+    BEQ     @game
+    LDX     #RS_MAX - 1
+@look:
+    LDA     RS_USED,x
+    BEQ     @next
+    LDA     RS_F + 16 * 2,x             ; its list entry
+    CMP     LIST_ENTRY
+    BEQ     @alive
+@next:
+    DEX
+    BPL     @look
+@game:
+    LDY     $07
+    LDA     ($00),y
+    RTS
+@alive:
+    PLA
+    PLA
+    JMP     LIST_NEXT
+
+; The object loop's end (from wide_next): each entry of the reserve in the last slot, the object
+; loop for that slot alone; within the original's window with a free slot it stays in one.
+reserve_turns:
+    LDA     #$01
+    STA     WV_INRES
+    LDA     SLOT
+    STA     WV_SVSLOT
+    LDA     #$00
+    STA     WV_RI
+@entry:
+    LDY     WV_RI
+    LDA     RS_USED,y
+    BEQ     @next
+    LDA     OBJ_TYPE + LAST
+    BEQ     @free
+    JSR     lend_last
+@free:
+    LDX     #LAST
+    JSR     copy_in
+    LDA     #LAST
+    STA     SLOT
+    JSR     LOOP_SLOT
+    LDX     #LAST
+    LDA     OBJ_TYPE,x
+    BEQ     @gone                       ; removed or done: the entry free
+    JSR     wide_original
+    BCS     @back                       ; outside the original's window
+    LDA     WV_LENT
+    BEQ     @stays                      ; in a free slot already
+    JSR     free_other
+    BCC     @back
+    LDX     #LAST                       ; the last slot's column into slot WV_HAND
+    JSR     copy_out
+    LDX     WV_HAND
+    JSR     copy_in
+@stays:
+    LDY     WV_RI
+    LDA     #$00
+    STA     RS_USED,y
+    LDA     WV_LENT
+    BEQ     @next
+    JSR     back_last
+    JMP     @next
+@gone:
+    LDY     WV_RI
+    STA     RS_USED,y
+    JMP     @slot
+@back:
+    LDX     #LAST
+    JSR     copy_out
+@slot:
+    LDA     #$00
+    STA     OBJ_TYPE + LAST
+    JSR     back_last
+@next:
+    INC     WV_RI
+    LDA     WV_RI
+    CMP     #RS_MAX
+    BCS     @done
+    JMP     @entry
+@done:
+    LDA     WV_SVSLOT
+    STA     SLOT
+    LDA     #$00
+    STA     WV_INRES
+    RTS
+
+; C set, WV_HAND a free slot but the last, when there is one.
+free_other:
+    LDX     #LAST - 1
+@look:
+    LDA     OBJ_TYPE,x
+    BEQ     @free
+    DEX
+    BPL     @look
+    CLC
+    RTS
+@free:
+    STX     WV_HAND
+    SEC
+    RTS
+
 wide_end:
 .assert wide_end <= $3000, error, "widescreen code past the zone's code half"
 ```
@@ -913,6 +1215,9 @@ def hooks(sym, m=lambda bank, address: address):
     put('enemies', FIXED, 0xF348, 'a9 00 20 3a f3', jsr(sym['wide_gate']))
     put('enemies', FIXED, 0xF29B, 'a9 05 20 91 d3', jsr(sym['wide_think']))
     put('enemies', FIXED, 0xF292, 'e6 b1 a5 b1 c9 10', jsr(sym['wide_next']))
+    # The reserve (margin_reserve): the list's search of a live object (its turns at the object
+    # loop's end, wide_next).
+    put('enemies', FIXED, 0xF493, 'a4 07 b1 00', jsr(sym['wide_dup']))
     # An object's distance across to Scrooge (bank 6).
     put('enemies', 6, 0x8E98, '38 a5 0a e5 96 85 0a a5 0b e5 97 85 0b 10 08',
         jsr(sym['wide_distance']) + branch(BPL, at(0x8E98, 6) + 3, at(0x8EAF, 6))
@@ -928,6 +1233,7 @@ def hooks(sym, m=lambda bank, address: address):
 
 # The game's routines src/wide.s calls, by its names (fixed bank), found in each build.
 ROUTINES = {'SELECT_BANK': 0xD391, 'FREE_SLOT': 0xF33A, 'COLUMN': 0xF416, 'LIST_SCAN': 0xF430,
+            'LOOP_SLOT': 0xF25D, 'LIST_NEXT': 0xF4C1,
             'FRAME': 0xC000}
 
 # The builds: data CRC-32, region, pack name and file.
@@ -948,7 +1254,8 @@ BUILDS = {
 # (a free slot, a list column, the list's scan) and the object loop around its hooks.
 CHECKS = {
     'core': [(FIXED, 0xD14B, 0x2D), (FIXED, 0xD17E, 0x25), (FIXED, 0xD391, 0x07)],
-    'enemies': [(FIXED, 0xF33A, 0x0E), (FIXED, 0xF416, 0x1A), (FIXED, 0xF430, 0x8C),
+    'enemies': [(FIXED, 0xF33A, 0x0E), (FIXED, 0xF416, 0x1A), (FIXED, 0xF430, 0x63), (FIXED, 0xF497, 0x25),
+                (FIXED, 0xF221, 0x3C),
                 (FIXED, 0xF25D, 0x07), (FIXED, 0xF27A, 0x18), (FIXED, 0xF2A0, 0x2E),
                 (FIXED, 0xF350, 0x45), (6, 0x8E88, 0x10), (6, 0x8EA7, 0x0D)],
     'edge': [(6, 0x93BF, 0x2E), (6, 0x940E, 0x15), (6, 0xACAC, 0x10)],
