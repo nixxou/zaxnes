@@ -14,10 +14,11 @@
 //!
 //! The camera is `$37:$36` across and `$39:$38` down, in 16ths of a pixel; the nametables hold
 //! the world y modulo 240 (one nametable down: the game never uses the vertical nametable bit).
-//! A row whose centre shows what the map gives (20 of 32 columns) is decoded, past the camera's
-//! limits too (`$27:$26`-`$29:$28`): the map's screens there (the sea before the ship of 1-1)
-//! read better than the stage's edge repeated. Any other row (the stage's intro, a cut scene)
-//! keeps the nametables.
+//! A row whose centre shows what the map gives (20 of 32 columns) is decoded within the part of
+//! the stage the camera may show (its limits `$27:$26`-`$29:$28`, the right one the screen's left
+//! edge, which the stage's scripts move): past it the map holds another part of the stage (the end
+//! of the first part left of the second), so the margins show the backdrop there. Any other row
+//! (the stage's intro, a cut scene) keeps the nametables.
 
 use super::{resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
@@ -34,6 +35,8 @@ const PIECES: u16 = 0x0030;
 const BLOCKS: u16 = 0x0032;
 const SCREENS: u16 = 0x0034;
 const MAP: u16 = 0x005C;
+const CAMERA_X_MIN: u16 = 0x0026;
+const CAMERA_X_MAX: u16 = 0x0028;
 
 const STAGE: u16 = 0x0040;
 /// The stage's bank of tables, seen at `$C000` (`$F44A`): a byte per stage at `$F470` of bank 15.
@@ -145,8 +148,15 @@ impl MarginDecoder for ShadowOfTheNinja {
         else {
             return false;
         };
+        // The stage's part the camera may show: past it the map holds another part of the stage
+        // (the end of 1-1 left of 1-2), which the game never shows there.
+        let shown_from = i32::from(word(memory, CAMERA_X_MIN) >> 4) >> 3;
+        let shown_to = (i32::from(word(memory, CAMERA_X_MAX) >> 4) >> 3) + 32;
         for column in columns {
             let world = first + column;
+            if !(shown_from..shown_to).contains(&world) {
+                continue;
+            }
             if let Some((tile, palette)) = stage.tile_at(world, tile_row) {
                 out.push(DecodedTile {
                     column,

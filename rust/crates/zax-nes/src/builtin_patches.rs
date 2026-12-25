@@ -2952,6 +2952,15 @@ const SHADOW_OF_THE_NINJA_OPTIONS: &[HackOption] = &[
         bit: 0,
         default: true,
     },
+    // A component of its own: the damage routines take nothing from the ninja's life (falling
+    // past the screen still costs some).
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
     // 255 lines of overclock instead of 64 ($5006): no lag frame.
     HackOption {
         key: "no_slowdown",
