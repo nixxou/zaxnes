@@ -158,13 +158,14 @@ Zaxnes writes their bits at `$300A` (bits 8-15 at `$301D`) every frame, the hack
 | 1 | `invincible` | Invincible | off | a component of its own: an enemy's hit takes nothing from the life `$05C5` (bank 8 `$83B0`); pits still kill |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock instead of 64 |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off (the hacks' common default applies) | a component of its own: the main loop's wait (`$FE79`) reports the camera to Zaxnes, `$31:$30 >> 4` in pixels at `$37F1`/`$37F2`, its fraction (`$30 << 4`, 256ths) at `$37F3`, status 3, then waits |
+| 4 | `level_select` | Level select (pause, then Select: stage select) / Sélecteur de niveau (pause, puis Select : choix du stage) | off | a component of its own: the pause's wait for Start (`$FF18`, Europe `$FF2F`, Japan `$FA5F`, `LDA $04 / AND #$10`); Select there ends the pause and sets `$02` to `$16`, the state after a stage (its room `$55` made non-zero when 0, which that state takes for "a stage played"): the stage select follows, any stage picked with the pad and Start |
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | on | on: an object past the game's window asleep (drawn, not run); off: it lives in the margins (its behaviour and hit tests run, in world coordinates) |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the asleep objects' sprites get flag bit 0 (`$3101 + 4n`): drawn grey |
 | 7 | `shatterhand_attacks_4_3` | Shatterhand's attacks limited to 4:3 / Attaques de Shatterhand limitées au 4:3 | on | off: the player's shots (`$0700` objects) fly on through the margins |
 | 8 (`$301D` bit 0) | `margin_edge_spawns` | Edge spawns at the widescreen edge / Apparitions au bord de l'écran élargi | on | the objects that wrap round the screen wrap round the wide view, awake |
 
 Not applicable: `margin_reserve` and `margin_freeze_slotless` (an asleep object is the game's own
-in its slot; the list's entries wait in the list, not in slots), `level_select` (not done).
+in its slot; the list's entries wait in the list, not in slots).
 
 ## 6. Limits
 
@@ -1152,6 +1153,29 @@ wide_smooth:
     STA      REPORT
     JMP      WAIT_FRAME
 
+; ---------------------------------------------------------------------------- ;
+; Level select (the component level_select): the pause's wait for Start ($FF18, Europe $FF2F,
+; Japan $FA5F, in place of LDA $04 / AND #$10). Select in the pause ends it and sends the game to
+; its stage select ($02 = $16, as after a stage; its room $55 made non-zero, which that state
+; takes for "a stage played").
+wide_pause:
+    LDA     $04
+    AND     #$20
+    BEQ     @plain
+    LDA     $55
+    BNE     @played
+    LDA     #$01
+    STA     $55
+@played:
+    LDA     #$16
+    STA     $02
+    LDA     #$10
+    RTS
+@plain:
+    LDA     $04
+    AND     #$10
+    RTS
+
 wide_end:
 .assert wide_end <= $3000, error, "widescreen code past the zone's code"
 ```
@@ -1225,10 +1249,10 @@ def offset_of(bank, address):
 # Where the other builds have the USA places (tools/relocate.py: the USA code from each place on,
 # its ROM-address operands left out, found once in the same kind of bank). Unlisted: the same.
 PLACES = {
-    EUROPE: {0xFF71: 0xFF88, 0xE2BA: 0xE2D7, 0xE772: 0xE78F, 0xF1F7: 0xF214, 0xF209: 0xF226,
+    EUROPE: {0xFF18: 0xFF2F, 0xFF71: 0xFF88, 0xE2BA: 0xE2D7, 0xE772: 0xE78F, 0xF1F7: 0xF214, 0xF209: 0xF226,
              0xAE8B: 0xAE93, 0xAE30: 0xAE38, 0xA19A: 0xA197, 0xFE79: 0xFE90, 0xF1FA: 0xF217,
              0xF20C: 0xF229, 0xC310: 0xC314, 0xC49D: 0xC49F, 0xA1AF: 0xA1AC, 0xAE35: 0xAE3D},
-    JAPAN: {0xFF71: 0xFAB8, 0xE2BA: 0xE58D, 0xE772: 0xEA45, 0xF1F7: 0xF4CA, 0xF209: 0xF4DC,
+    JAPAN: {0xFF18: 0xFA5F, 0xFF71: 0xFAB8, 0xE2BA: 0xE58D, 0xE772: 0xEA45, 0xF1F7: 0xF4CA, 0xF209: 0xF4DC,
             0xC9E6: 0xCE87, 0xC997: 0xCE38, 0xC99A: 0xCE3B, 0xAE8B: 0xAED7, 0xAE30: 0xAE7C,
             0xA19A: 0xA174, 0xB5AE: 0xB5A2, 0xFE79: 0xF9C0, 0xF1FA: 0xF4CD, 0xF20C: 0xF4DF,
             0xC310: 0xC72D, 0xCA24: 0xCEC5, 0xCA85: 0xCF26, 0xC49D: 0xC92C, 0x81A9: 0x819D,
@@ -1403,6 +1427,13 @@ def pack(data, crc, out):
     result.component('invincible').group('invincible', label='Invincible',
                                           label_fr='Invincible').hook(
         *place(8, at), 'e5 9d', bytes.fromhex('e9 00'))
+    # Level select: the pause's wait for Start; Select sends the game to its stage select.
+    at = own(None, 0xFF18, 4)
+    assert data[offset_of(None, at):offset_of(None, at) + 4] == bytes.fromhex('a5 04 29 10')
+    result.component('level_select').group(
+        'level_select', label='Level select (pause, then Select: stage select)',
+        label_fr='Sélecteur de niveau (pause, puis Select : choix du stage)').hook(
+        *place(None, at), 'a5 04 29 10', jsr(sym['wide_pause']))
     # Smooth scrolling: the main loop's wait reports the camera first.
     at = own(None, 0xFE79, 3)
     smooth = result.component('smooth_scroll').group('smooth_scroll',

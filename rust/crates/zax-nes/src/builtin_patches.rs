@@ -4978,6 +4978,15 @@ const SHATTERHAND_OPTIONS: &[HackOption] = &[
         bit: 1,
         default: false,
     },
+    // A testing aid: Select in the pause sends the game to its stage select, as after a stage
+    // ($02 = $16); any stage can be picked there.
+    HackOption {
+        key: "level_select",
+        label: "Level select (pause, then Select: stage select)",
+        label_fr: "Sélecteur de niveau (pause, puis Select : choix du stage)",
+        bit: 4,
+        default: false,
+    },
     // Nearly a frame more of CPU time ($5006 = 255): no lag frames.
     HackOption {
         key: "no_slowdown",
