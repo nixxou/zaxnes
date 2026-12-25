@@ -18,6 +18,7 @@ mod batman;
 mod blastermaster;
 mod castlevania;
 mod ducktales2;
+mod ducktales;
 mod excitebike;
 mod faxanadu;
 mod felix;
@@ -374,6 +375,8 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         metroid::SOURCE_CRC | metroid::SOURCE_CRC_EUROPE => Some(&metroid::Metroid),
         kirby::SOURCE_CRC => Some(&kirby::Kirby),
         crc if kirby::OTHER_CRCS.contains(&crc) => Some(&kirby::Kirby),
+        ducktales::SOURCE_CRC | ducktales::SOURCE_CRC_EUROPE => Some(&ducktales::USA),
+        ducktales::SOURCE_CRC_JAPAN => Some(&ducktales::JAPAN),
         faxanadu::SOURCE_CRC
         | faxanadu::SOURCE_CRC_REV1
         | faxanadu::SOURCE_CRC_EUROPE
@@ -444,6 +447,10 @@ pub fn for_patch(patch: &str) -> Option<&'static dyn MarginDecoder> {
             Some(&ff1::FinalFantasy)
         }
         crate::builtin_patches::METALFORCE_KOREA => Some(&metalforce::MetalForce),
+        crate::builtin_patches::DUCKTALES_USA
+        | crate::builtin_patches::DUCKTALES_EUROPE
+        | crate::builtin_patches::DUCKTALES_EUROPE_NTSC => Some(&ducktales::USA),
+        crate::builtin_patches::DUCKTALES_JAPAN => Some(&ducktales::JAPAN),
         crate::builtin_patches::FAXANADU_USA
         | crate::builtin_patches::FAXANADU_EUROPE
         | crate::builtin_patches::FAXANADU_EUROPE_NTSC
