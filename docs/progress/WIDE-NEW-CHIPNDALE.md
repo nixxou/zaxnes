@@ -59,6 +59,23 @@ Rangers (USA), data CRC `8BF29CB6` (MMC1, 128 KiB PRG, 128 KiB CHR); the other b
   about 1900 a frame in the sprites' clear, shift the task scheduler's frames in the long loops
   of a zone's start, and the inputs then fall elsewhere); the code paths are the game's with M 0.
 
+## Other builds (Hackset, checked at the end)
+
+Hook bytes, checks and the code around them compared with the USA ROM, then booted headless with
+the packs (zone A, margin 128):
+
+- (Europe) `84F7FC31` [!], PAL: the same code at the same places (banks 0-6 differ in data, bank 4
+  `$8000`-`$803E` its spawn lists' pointers): its own pack `chipndale-europe-widescreen.zxpk`,
+  catalogue entry `CHIPNDALE_EUROPE`; boots, the dog made asleep in the right margin as on the USA.
+- Chip to Dale no Daisakusen (Japan) `D923EB5B` [!!] and the Disney Afternoon Collection's ROM
+  (World) `9E8A45B7` [!!] (the USA's but 31 bytes of bank 2), NTSC: the USA pack by its
+  signatures (whole pack); boot and play as the USA.
+- USA translations (Spanish Darkc checked: bank 2 text only) take the USA pack by signatures.
+- (Europe) (Beta) `24C5EF30` [!!], NTSC: other code (banks 6 and 7 moved): the widescreen's core
+  hooks of bank 6 are not there, so only the two aids (invincible, smooth scroll: their places are
+  the same code) and the decoder apply; the game in its simple mode (margins drawn, objects 4:3).
+- The margin decoder alone (`for_rom`) knows USA, Europe, Japan and World.
+
 ## Open
 
 - Vertical scrolling not played through (the probes could not drive the camera up a shaft).
