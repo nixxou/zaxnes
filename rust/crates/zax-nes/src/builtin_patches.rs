@@ -3553,12 +3553,13 @@ const GHOSTSNGOBLINS_OPTIONS: &[HackOption] = &[
         bit: 8,
         default: true,
     },
-    // An object of the stage's list made ahead only while three of the sixteen enemy slots are
-    // free (the generators keep theirs).
+    // Extra slots for the enemies of the margins: an object of the stage's list made ahead with
+    // fewer than three of the sixteen enemy slots free runs from 16 more in the extension's RAM;
+    // off, it is made only while three are free (the generators keep theirs).
     HackOption {
         key: "margin_reserve",
-        label: "A slot kept for the game's enemies",
-        label_fr: "Une case gardée pour les ennemis du jeu",
+        label: "Extra slots for the margins' enemies",
+        label_fr: "Cases en plus pour les ennemis des marges",
         bit: 9,
         default: true,
     },

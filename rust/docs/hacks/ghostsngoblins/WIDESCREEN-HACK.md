@@ -93,8 +93,10 @@ The camera is `$65:$64` across (fraction `$63`), `$68:$67` down (`$67` 0-239 wit
 | the "on the screen" test (`$F0A3`, its end `$F0B0`) | world - camera on the screen across (high byte 0) and down | across, `[-M, 256 + M)` for the enemies and what they throw (slots 1-16, 20-21; M = 0 with `margin_enemies` off), for Arthur's weapons (17-19) unless `arthur_attacks_4_3`; the original screen for Arthur and the others |
 | the distances to Arthur from screen x (bank 4 `$9E20`, `$A444`, `$B268`, `$B786`, `$B8F6`: `LDA $0554,X / SEC / SBC $0554`, then a test of the distance: touching Arthur, being near him) | 8-bit: an enemy 256 pixels away is at 0 | the 16-bit distance held to -128..127 |
 | screen x against the screen's edges or Arthur's (bank 4 `$A3F0`, `$A8C5`, `$A8D1`, `$AFA1`, `$AFAF`, `$B077`, `$B4D1`, `$B66D`, `$BD8B`, `$BD97`; `$DF70`, `$DF80`: `LDA $0554,X`) | the low byte | the 16-bit x held to 0..255 (0 left of the screen, 255 right of it) |
-| the stage's list (`$D5CB`) | the entry made when Arthur's screen reaches its own | also when its x comes within the wide view's right edge (camera + 255 + M), with `margin_reserve` only while three enemy slots are free; with `margin_freeze` the object so made ahead sleeps (below) |
-| the list's object made (`$D6EE`, `INC $C1 / RTS`) | | one made ahead noted asleep, with the screen the original makes it at |
+| the stage's list (`$D5CB`) | the entry made when Arthur's screen reaches its own | also when its x comes within the wide view's right edge (camera + 255 + M), only while three enemy slots are free or, with `margin_reserve`, into the reserve (made in slot 16 lent, below); with `margin_freeze` the object so made ahead sleeps (below) |
+| the list's object made (`$D6EE`, `INC $C1 / RTS`) | | one made ahead noted asleep, with the screen the original makes it at; one made into the reserve moved there from slot 16, slot 16's own object put back |
+| the free enemy slot search (`$DA18`) | the first of slots 1-16 free | the same; for the list's object made into the reserve (called from its makers, `$D6xx`-`$D7xx`), slot 16 lent, its own object kept aside |
+| the object loop's task (`$F36E`, `JSR $9CC8`) | slots 1-21 run | then each entry of the reserve runs as the loop runs a slot (its routine through `wide_think`, then `$F181`): in a free enemy slot, where it stays, the game's from then on, once on the original screen; or, none free, in slot 16 lent. The sprite builder lists the reserve's shown entries after the game's objects (20 at most, as the game). The reserve is emptied on a jump of the camera of 64 pixels or more (a life lost, a stage's start; nothing of it is drawn past such a jump the loop has not seen yet) |
 | an object's routine (bank 4 `$9CDE`, `JSR $9CEA`) | run | an object asleep (once its routine has shown it: they are made hidden) skips it until Arthur reaches the screen the original makes it at, the original screen reaches it, or it is past the wide view; drawn grey with `margin_freeze_tint` |
 | the flyers' generator (bank 2 `$86E9`, maps 4 and 5) | flyers made at camera + an offset, some 48 or 64 pixels left of the screen | with `margin_edge_spawns`, those left of the screen M pixels further left |
 | the camera task (`$E745`, `LDA $64 / STA $3D`; component `smooth_scroll`) | the scroll for the NMI | the camera `$65:$64` and its fraction `$63` reported at `$37F0`-`$37F3` (status `$03` last), then the game's write |
@@ -124,7 +126,13 @@ bytes and flags); per slot: `WV_SXL $3220`, `WV_SXH $3240`
 (the screen x `$F181` worked out), `WV_SLEEP $3260`, `WV_STYPE $3280` (the type it was made with: a
 slot another object took since is awake), `WV_SPAGE $32A0` (the screen Arthur makes it at in the
 original); `WV_HB2 $3500`, `WV_HB3 $3600` (the high bytes and flags of the sprites of pages `$0200`
-and `$0300`, + 4 n), `WV_LHI $3700`, `WV_LTINT $3760` (per entry of the builder's list).
+and `$0300`, + 4 n), `WV_LHI $3700`, `WV_LTINT $3760` (per entry of the builder's list). The
+reserve: `WV_TORES $3214` (the list's object at hand goes to it), `WV_LENT $3215` (slot 16 lent),
+`WV_RSANY $3216`, `WV_RSCL`/`WV_RSCH $3217`/`$3218` (the camera at its last look), `WV_RN $3219`,
+`WV_RSLOT $321B`; `RS_USED $32C0 + n`; `RS_F $3800 + 16 k + n`, field k of entry n (the slot's 18
+bytes `$04F0`, `$0509`, `$0522`, `$053B`, `$0554`, `$056D`, `$0583`, `$0599`, `$05AF`, `$05C5`,
+`$05DB`, `$05F1`, `$0607`, `$061D`, `$0631`, `$0647`, `$065D`, `$066E`, then its `WV_SXL`, `WV_SXH`,
+`WV_SLEEP`, `WV_STYPE`, `WV_SPAGE`); `KEEP $3980` (slot 16's while lent).
 
 ## 4. Hooks
 
@@ -142,6 +150,8 @@ the fixed bank (`$C000-$FFFF`).
 | enemies | `$D5CB` | `LDA ($26),Y / CMP $0583` | `JSR wide_list_due` |
 | enemies | `$D6EE` | `INC $C1 / RTS` | `JMP wide_listed` |
 | enemies | bank 4 `$9CDE` | `JSR $9CEA` | `JSR wide_think` |
+| enemies | `$DA18` | `LDY #$01 / LDA $04F0,Y` (the whole routine) | `JMP wide_slot` |
+| enemies | `$F36E` (Makaimura: `JSR $9CD0`) | `JSR $9CC8` | `JSR wide_objects` |
 | enemies | bank 2 `$86E9` | `LDA $8718,X / CLC / ADC $64 / STA $05AF,Y / LDA $65 / ADC $8719,X / STA $0583,Y` | `JSR wide_edge_spawn / JMP $86FA` |
 | smooth_scroll | `$E745` | `LDA $64 / STA $3D` | `JSR wide_smooth` |
 | level_select | `$D3ED` (Europe `$D3EB`, Makaimura `$D3D7`) | `JSR $D57C` (Europe `$D585`, Makaimura `$D566`) | `JSR wide_select` |
@@ -170,7 +180,7 @@ Zaxnes writes their bits at `$500A` (bits 0-7) and `$501D` (8-15) every frame.
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the asleep objects' sprites flagged (bit 0 at `$5101 + 4n`): Zaxnes draws them grey |
 | 7 | `arthur_attacks_4_3` | Arthur's attacks limited to 4:3 / Attaques d'Arthur limitées au 4:3 | on | off: his weapons fly on into the margins (to 256 + M) and hit the enemies there (the game's own hit test, in world x) |
 | 8 | `margin_edge_spawns` | Edge spawns at the widescreen edge / Apparitions au bord de l'écran élargi | on | the flyers sent from past the screen's left edge sent from past the wide view's |
-| 9 | `margin_reserve` | A slot kept for the game's enemies / Une case gardée pour les ennemis du jeu | on | an object of the stage's list made ahead only while three of the sixteen enemy slots are free |
+| 9 | `margin_reserve` | Extra slots for the margins' enemies / Cases en plus pour les ennemis des marges | on | an object of the stage's list made ahead with fewer than three of the sixteen enemy slots free goes to a reserve of 16 more enemies (section 2); off, it waits until three are free |
 
 ## 6. Building
 
@@ -201,6 +211,12 @@ python -I tools/make_doc.py <zaxnes_zxpksources>/docs/hacks/ghostsngoblins/WIDES
   make their enemies around Arthur (zombies rising from the ground, crows...), where the game puts
   them, which the margins now show.
 * A margin past the stage's map (left of its first screen, right of its last) shows the backdrop.
+* The reserve (`margin_reserve`): measured over 6000 scripted frames of the first stage (USA,
+  margin 248), it holds up to 2 entries on 629 frames, 16 enemies at once (14 without), drawn asleep
+  in grey in the right margin; option off, the list waits as before (the same counts as the
+  previous pack, 46 frames of 6000 differing by a sprite byte, timing); margin 0: RAM equal on every
+  frame. The game's other makers (zombies from the ground, flyers, the enemies' shots) keep the
+  game's 16 slots.
 * The overclock removes lag frames, so a replay of the original's inputs frame for frame may drift
   from the original.
 
@@ -236,8 +252,9 @@ python -I tools/make_doc.py <zaxnes_zxpksources>/docs/hacks/ghostsngoblins/WIDES
 ;    256 pixels away no longer touches Arthur), and an object's screen x against the screen's
 ;    edges held to 0..255;
 ;  * the stage's list of placed objects ($D596: each made when Arthur reaches the screen before
-;    its own) also made when it comes within the wide view's right edge (margin_enemies; with
-;    margin_reserve only while three enemy slots are free); with margin_freeze such an object is
+;    its own) also made when it comes within the wide view's right edge (margin_enemies; only
+;    while three enemy slots are free, or, with margin_reserve, into a reserve of 16 enemies more
+;    in the extension's RAM); with margin_freeze such an object is
 ;    asleep (drawn, its routine not run; grey with margin_freeze_tint) until the original would
 ;    have made it, or the original screen reaches it;
 ;  * the flying enemies the game sends from past the screen's left edge ($86B6) come from past
@@ -268,7 +285,7 @@ OPT_FREEZE      = $20           ; objects made ahead in the margins asleep there
 OPT_TINT        = $40           ; the asleep ones in grey
 OPT_ATTACKS_4_3 = $80           ; Arthur's weapons kept to the original screen
 OPT2_EDGE       = $01           ; bit 8: the flyers sent from the wide view's edge
-OPT2_RESERVE    = $02           ; bit 9: objects made ahead only while three slots are free
+OPT2_RESERVE    = $02           ; bit 9: extra slots for the margins' enemies (the reserve)
 
 MAX_MARGIN      = 248
 OVERCLOCK_LINES = 64
@@ -278,6 +295,7 @@ LAST_WEAPON     = $13           ; Arthur's weapons: slots 17-19
 LAST_THROWN     = $15           ; what the enemies throw: slots 20-21
 SLOTS           = $19           ; 25 slots
 FIRST_SCREEN_SLOT = $16         ; slots 22-24: placed on the screen by the game
+LENT_SLOT       = $10           ; the enemy slot the reserve lends (16)
 
 ; Variables in the extension's RAM.
 WV_M            = EXT + $200    ; the margin of this frame
@@ -300,6 +318,16 @@ WV_HI           = EXT + $210    ; the x high byte of the list entry being drawn
 WV_TINT         = EXT + $211    ; its sprites' flags
 WV_PAGE_T       = EXT + $212    ; the sprite page laid out this time ($02 or $03)
 WV_SELECT       = EXT + $213    ; level select: Select as held last frame (either pad)
+WV_TORES        = EXT + $214    ; non-zero: the list's object at hand goes to the reserve
+WV_LENT         = EXT + $215    ; non-zero: slot 16 lent to it
+WV_RSANY        = EXT + $216    ; non-zero: the reserve holds an entry
+WV_RSCL         = EXT + $217    ; the camera at the reserve's last look (emptied on a jump)
+WV_RSCH         = EXT + $218
+WV_RN           = EXT + $219    ; the reserve's entry at hand
+WV_RSLOT        = EXT + $21B    ; the slot it runs in
+RS_USED         = EXT + $2C0    ; the reserve: 16 entries, non-zero in use
+RS_F            = EXT + $800    ; + 16 k + n: field k of entry n (the slot's 18 bytes, then its 5 of WV_SXL-WV_SPAGE)
+KEEP            = EXT + $980    ; slot 16's fields while lent
 OVERFLOW        = EXT + $300    ; the sprites past a page's 64 (OAM format; $5300, unused here)
 OVERFLOW_PAGE   = >OVERFLOW
 WV_OVHB         = EXT + $400    ; their high bytes and flags
@@ -334,6 +362,10 @@ FLYER_TABLE     = $8718         ; bank 2: offsets of the flyers' generator (Maka
 .ifndef OBJECT_ROUTINE
 OBJECT_ROUTINE  = $9CEA         ; bank 4: JMP ($0026), an object's routine (Makaimura: $9CF2)
 .endif
+.ifndef OBJECT_LOOP
+OBJECT_LOOP     = $9CC8         ; bank 4: the object loop (slots 1-21) (Makaimura: $9CD0)
+.endif
+SCREEN_X_ROUTINE = $F181        ; an object's screen x (the object loop's second call)
 .ifndef STAGE_STEP
 STAGE_STEP      = $D57C         ; the stage loop's call the level select follows (Europe $D585,
                                 ; Makaimura $D566)
@@ -554,9 +586,9 @@ wide_list_due:
     LDA     WV_MOBJ
     BEQ     @later
     STA     WV_T0
-    LDA     WV_RESERVE_ON               ; three free enemy slots at least
-    BEQ     @edge
-    LDA     #$00
+    LDA     #$00                        ; three free enemy slots at least, or the reserve
+    STA     WV_TORES
+    STA     WV_T3
     STA     WV_T1
     STX     WV_X
     LDX     #LAST_ENEMY
@@ -566,10 +598,17 @@ wide_list_due:
     INC     WV_T1
 :   DEX
     BNE     @count
-    LDX     WV_X
     LDA     WV_T1
     CMP     #$03
-    BCC     @later
+    BCS     @slots
+    LDA     WV_RESERVE_ON
+    BEQ     @short
+    JSR     reserve_room
+    BCS     @short
+    LDA     #$01
+    STA     WV_T3
+@slots:
+    LDX     WV_X
 @edge:
     CLC                                 ; the wide view's right edge: camera + 255 + M
     LDA     CAM_LO
@@ -596,9 +635,13 @@ wide_list_due:
     BCC     @later
     LDA     #$01
     STA     WV_EARLY
+    LDA     WV_T3
+    STA     WV_TORES
 @made:
     LDA     #$00
     RTS
+@short:
+    LDX     WV_X
 @later:
     LDY     #$00
     LDA     #$01
@@ -626,7 +669,11 @@ wide_listed:
 @next:
     LDA     #$00
     STA     WV_EARLY
-    INC     $C1
+    STA     WV_TORES
+    LDA     WV_LENT                     ; made in slot 16 lent: to the reserve
+    BEQ     :+
+    JSR     reserve_take
+:   INC     $C1
     RTS
 
 ; The object loop (bank 4 $9CDE, in place of JSR $9CEA, object X's routine): an object asleep
@@ -671,6 +718,601 @@ wide_think:
     STA     WV_SLEEP,x
 @run:
     JMP     OBJECT_ROUTINE
+
+; ---------------------------------------------------------------------------- ;
+; The reserve (margin_reserve, option bit 9): 16 enemies more, kept in the extension's RAM (RS_F)
+; when the stage's list makes one ahead with fewer than three enemy slots free. That one is made in
+; slot 16 lent (the game's own object there kept aside and put back) and moved to the reserve.
+; Each frame, after the game's object loop (its task, $F36E), an entry runs as the loop runs a slot
+; (its routine through wide_think, then $F181), in a free enemy slot (staying there, the game's from
+; then on, once on the original screen) or, none free, in slot 16 lent; the sprite builder lists
+; the shown ones after the game's objects. The reserve is emptied on a jump of the camera of 64
+; pixels or more (a life lost, a stage's start). With
+; margin_reserve off, a margin of 0 or margin_enemies off, nothing of it runs.
+
+; The game's free enemy slot search ($DA18, the whole routine): a list's object made ahead into the
+; reserve (WV_TORES, called from the list's makers at $D6xx-$D7xx) gets slot 16 lent.
+wide_slot:
+    LDA     WV_TORES
+    BEQ     @game
+    TSX
+    LDA     $0102,x
+    CMP     #$D6
+    BCC     @game
+    CMP     #$D8
+    BCS     @game
+    JMP     slot_lend
+@game:
+    LDY     #$01
+@search:
+    LDA     OBJ_STATUS,y
+    BEQ     @free
+    INY
+    CPY     #LAST_ENEMY + 1
+    BNE     @search
+    SEC
+    RTS
+@free:
+    CLC
+    RTS
+
+; Slot 16 lent to the list's object made into the reserve (its own kept).
+slot_lend:
+    LDA     OBJ_STATUS + LENT_SLOT
+    STA     KEEP + 0
+    LDA     OBJ_SY + LENT_SLOT
+    STA     KEEP + 1
+    LDA     OBJ_TILE + LENT_SLOT
+    STA     KEEP + 2
+    LDA     OBJ_ATTR + LENT_SLOT
+    STA     KEEP + 3
+    LDA     OBJ_SX + LENT_SLOT
+    STA     KEEP + 4
+    LDA     $056D + LENT_SLOT
+    STA     KEEP + 5
+    LDA     OBJ_XHI + LENT_SLOT
+    STA     KEEP + 6
+    LDA     $0599 + LENT_SLOT
+    STA     KEEP + 7
+    LDA     OBJ_XLO + LENT_SLOT
+    STA     KEEP + 8
+    LDA     $05C5 + LENT_SLOT
+    STA     KEEP + 9
+    LDA     $05DB + LENT_SLOT
+    STA     KEEP + 10
+    LDA     $05F1 + LENT_SLOT
+    STA     KEEP + 11
+    LDA     $0607 + LENT_SLOT
+    STA     KEEP + 12
+    LDA     $061D + LENT_SLOT
+    STA     KEEP + 13
+    LDA     OBJ_TYPE + LENT_SLOT
+    STA     KEEP + 14
+    LDA     $0647 + LENT_SLOT
+    STA     KEEP + 15
+    LDA     $065D + LENT_SLOT
+    STA     KEEP + 16
+    LDA     $066E + LENT_SLOT
+    STA     KEEP + 17
+    LDA     WV_SXL + LENT_SLOT
+    STA     KEEP + 18
+    LDA     WV_SXH + LENT_SLOT
+    STA     KEEP + 19
+    LDA     WV_SLEEP + LENT_SLOT
+    STA     KEEP + 20
+    LDA     WV_STYPE + LENT_SLOT
+    STA     KEEP + 21
+    LDA     WV_SPAGE + LENT_SLOT
+    STA     KEEP + 22
+    LDA     #$01
+    STA     WV_LENT
+    LDY     #LENT_SLOT
+    CLC
+    RTS
+
+; The object made in slot 16 lent into a free entry of the reserve, slot 16's own put back.
+reserve_take:
+    LDX     #$00
+@find:
+    LDA     RS_USED,x
+    BEQ     @found
+    INX
+    CPX     #$10
+    BNE     @find
+    JMP     @back                       ; (wide_list_due made sure of one)
+@found:
+    LDA     #$01
+    STA     RS_USED,x
+    TXA
+    TAY
+    LDX     #LENT_SLOT
+    LDA     OBJ_STATUS,x
+    STA     RS_F + 0,y
+    LDA     OBJ_SY,x
+    STA     RS_F + 16,y
+    LDA     OBJ_TILE,x
+    STA     RS_F + 32,y
+    LDA     OBJ_ATTR,x
+    STA     RS_F + 48,y
+    LDA     OBJ_SX,x
+    STA     RS_F + 64,y
+    LDA     $056D,x
+    STA     RS_F + 80,y
+    LDA     OBJ_XHI,x
+    STA     RS_F + 96,y
+    LDA     $0599,x
+    STA     RS_F + 112,y
+    LDA     OBJ_XLO,x
+    STA     RS_F + 128,y
+    LDA     $05C5,x
+    STA     RS_F + 144,y
+    LDA     $05DB,x
+    STA     RS_F + 160,y
+    LDA     $05F1,x
+    STA     RS_F + 176,y
+    LDA     $0607,x
+    STA     RS_F + 192,y
+    LDA     $061D,x
+    STA     RS_F + 208,y
+    LDA     OBJ_TYPE,x
+    STA     RS_F + 224,y
+    LDA     $0647,x
+    STA     RS_F + 240,y
+    LDA     $065D,x
+    STA     RS_F + 256,y
+    LDA     $066E,x
+    STA     RS_F + 272,y
+    LDA     WV_SXL,x
+    STA     RS_F + 288,y
+    LDA     WV_SXH,x
+    STA     RS_F + 304,y
+    LDA     WV_SLEEP,x
+    STA     RS_F + 320,y
+    LDA     WV_STYPE,x
+    STA     RS_F + 336,y
+    LDA     WV_SPAGE,x
+    STA     RS_F + 352,y
+    LDA     WV_RSANY
+    BNE     @back
+    LDA     CAM_LO                      ; the camera its entries go with
+    STA     WV_RSCL
+    LDA     CAM_HI
+    STA     WV_RSCH
+    LDA     #$01
+    STA     WV_RSANY
+@back:
+    LDA     KEEP + 0
+    STA     OBJ_STATUS + LENT_SLOT
+    LDA     KEEP + 1
+    STA     OBJ_SY + LENT_SLOT
+    LDA     KEEP + 2
+    STA     OBJ_TILE + LENT_SLOT
+    LDA     KEEP + 3
+    STA     OBJ_ATTR + LENT_SLOT
+    LDA     KEEP + 4
+    STA     OBJ_SX + LENT_SLOT
+    LDA     KEEP + 5
+    STA     $056D + LENT_SLOT
+    LDA     KEEP + 6
+    STA     OBJ_XHI + LENT_SLOT
+    LDA     KEEP + 7
+    STA     $0599 + LENT_SLOT
+    LDA     KEEP + 8
+    STA     OBJ_XLO + LENT_SLOT
+    LDA     KEEP + 9
+    STA     $05C5 + LENT_SLOT
+    LDA     KEEP + 10
+    STA     $05DB + LENT_SLOT
+    LDA     KEEP + 11
+    STA     $05F1 + LENT_SLOT
+    LDA     KEEP + 12
+    STA     $0607 + LENT_SLOT
+    LDA     KEEP + 13
+    STA     $061D + LENT_SLOT
+    LDA     KEEP + 14
+    STA     OBJ_TYPE + LENT_SLOT
+    LDA     KEEP + 15
+    STA     $0647 + LENT_SLOT
+    LDA     KEEP + 16
+    STA     $065D + LENT_SLOT
+    LDA     KEEP + 17
+    STA     $066E + LENT_SLOT
+    LDA     KEEP + 18
+    STA     WV_SXL + LENT_SLOT
+    LDA     KEEP + 19
+    STA     WV_SXH + LENT_SLOT
+    LDA     KEEP + 20
+    STA     WV_SLEEP + LENT_SLOT
+    LDA     KEEP + 21
+    STA     WV_STYPE + LENT_SLOT
+    LDA     KEEP + 22
+    STA     WV_SPAGE + LENT_SLOT
+    LDA     #$00
+    STA     WV_LENT
+    RTS
+
+; Carry clear when the reserve has a free entry.
+reserve_room:
+    LDX     #$0F
+@entry:
+    LDA     RS_USED,x
+    BEQ     @room
+    DEX
+    BPL     @entry
+    SEC
+    RTS
+@room:
+    CLC
+    RTS
+
+; Carry clear while the camera is within 64 pixels of the reserve's last look.
+reserve_steady:
+    SEC
+    LDA     CAM_LO
+    SBC     WV_RSCL
+    STA     WV_T0
+    LDA     CAM_HI
+    SBC     WV_RSCH
+    BEQ     @ahead
+    CMP     #$FF
+    BNE     @jump
+    LDA     WV_T0
+    CMP     #$C1
+    BCC     @jump
+    CLC
+    RTS
+@ahead:
+    LDA     WV_T0
+    CMP     #$40
+    RTS
+@jump:
+    SEC
+    RTS
+
+reserve_clear:
+    LDA     #$00
+    LDX     #$0F
+@entry:
+    STA     RS_USED,x
+    DEX
+    BPL     @entry
+    STA     WV_RSANY
+    RTS
+
+; The object loop's task ($F36E, in place of JSR $9CC8, bank 4 shown): the game's loop, then the
+; reserve's turns (nothing while it is empty).
+wide_objects:
+    JSR     OBJECT_LOOP
+    LDA     WV_RSANY
+    BNE     @turns
+    RTS
+@turns:
+    JSR     reserve_steady              ; a jump of the camera (64 pixels): emptied
+    BCS     @empty
+@steady:
+    LDA     CAM_LO
+    STA     WV_RSCL
+    LDA     CAM_HI
+    STA     WV_RSCH
+    LDA     #$00
+    STA     WV_RN
+@turn:
+    LDX     WV_RN
+    LDA     RS_USED,x
+    BEQ     @next
+    JSR     reserve_turn
+@next:
+    INC     WV_RN
+    LDA     WV_RN
+    CMP     #$10
+    BNE     @turn
+    LDA     #$00                        ; any left
+    LDX     #$0F
+@any:
+    ORA     RS_USED,x
+    DEX
+    BPL     @any
+    STA     WV_RSANY
+    RTS
+@empty:
+    JMP     reserve_clear
+
+; Entry WV_RN's turn: in a free enemy slot (staying there once on the original screen), or in slot
+; 16 lent.
+reserve_turn:
+    LDX     #$01
+@find:
+    LDA     OBJ_STATUS,x
+    BNE     @taken
+    JMP     @free
+@taken:
+    INX
+    CPX     #LAST_ENEMY + 1
+    BNE     @find
+    LDA     OBJ_STATUS + LENT_SLOT
+    STA     KEEP + 0
+    LDA     OBJ_SY + LENT_SLOT
+    STA     KEEP + 1
+    LDA     OBJ_TILE + LENT_SLOT
+    STA     KEEP + 2
+    LDA     OBJ_ATTR + LENT_SLOT
+    STA     KEEP + 3
+    LDA     OBJ_SX + LENT_SLOT
+    STA     KEEP + 4
+    LDA     $056D + LENT_SLOT
+    STA     KEEP + 5
+    LDA     OBJ_XHI + LENT_SLOT
+    STA     KEEP + 6
+    LDA     $0599 + LENT_SLOT
+    STA     KEEP + 7
+    LDA     OBJ_XLO + LENT_SLOT
+    STA     KEEP + 8
+    LDA     $05C5 + LENT_SLOT
+    STA     KEEP + 9
+    LDA     $05DB + LENT_SLOT
+    STA     KEEP + 10
+    LDA     $05F1 + LENT_SLOT
+    STA     KEEP + 11
+    LDA     $0607 + LENT_SLOT
+    STA     KEEP + 12
+    LDA     $061D + LENT_SLOT
+    STA     KEEP + 13
+    LDA     OBJ_TYPE + LENT_SLOT
+    STA     KEEP + 14
+    LDA     $0647 + LENT_SLOT
+    STA     KEEP + 15
+    LDA     $065D + LENT_SLOT
+    STA     KEEP + 16
+    LDA     $066E + LENT_SLOT
+    STA     KEEP + 17
+    LDA     WV_SXL + LENT_SLOT
+    STA     KEEP + 18
+    LDA     WV_SXH + LENT_SLOT
+    STA     KEEP + 19
+    LDA     WV_SLEEP + LENT_SLOT
+    STA     KEEP + 20
+    LDA     WV_STYPE + LENT_SLOT
+    STA     KEEP + 21
+    LDA     WV_SPAGE + LENT_SLOT
+    STA     KEEP + 22
+    LDX     #LENT_SLOT
+    STX     WV_RSLOT
+    JSR     reserve_run
+    JSR     reserve_store
+    LDA     KEEP + 0
+    STA     OBJ_STATUS + LENT_SLOT
+    LDA     KEEP + 1
+    STA     OBJ_SY + LENT_SLOT
+    LDA     KEEP + 2
+    STA     OBJ_TILE + LENT_SLOT
+    LDA     KEEP + 3
+    STA     OBJ_ATTR + LENT_SLOT
+    LDA     KEEP + 4
+    STA     OBJ_SX + LENT_SLOT
+    LDA     KEEP + 5
+    STA     $056D + LENT_SLOT
+    LDA     KEEP + 6
+    STA     OBJ_XHI + LENT_SLOT
+    LDA     KEEP + 7
+    STA     $0599 + LENT_SLOT
+    LDA     KEEP + 8
+    STA     OBJ_XLO + LENT_SLOT
+    LDA     KEEP + 9
+    STA     $05C5 + LENT_SLOT
+    LDA     KEEP + 10
+    STA     $05DB + LENT_SLOT
+    LDA     KEEP + 11
+    STA     $05F1 + LENT_SLOT
+    LDA     KEEP + 12
+    STA     $0607 + LENT_SLOT
+    LDA     KEEP + 13
+    STA     $061D + LENT_SLOT
+    LDA     KEEP + 14
+    STA     OBJ_TYPE + LENT_SLOT
+    LDA     KEEP + 15
+    STA     $0647 + LENT_SLOT
+    LDA     KEEP + 16
+    STA     $065D + LENT_SLOT
+    LDA     KEEP + 17
+    STA     $066E + LENT_SLOT
+    LDA     KEEP + 18
+    STA     WV_SXL + LENT_SLOT
+    LDA     KEEP + 19
+    STA     WV_SXH + LENT_SLOT
+    LDA     KEEP + 20
+    STA     WV_SLEEP + LENT_SLOT
+    LDA     KEEP + 21
+    STA     WV_STYPE + LENT_SLOT
+    LDA     KEEP + 22
+    STA     WV_SPAGE + LENT_SLOT
+    RTS
+@free:
+    STX     WV_RSLOT
+    JSR     reserve_run
+    LDX     WV_RSLOT
+    LDA     OBJ_STATUS,x
+    BEQ     @gone
+    LDA     WV_SXH,x                    ; on the original screen: the game's
+    BNE     @keep
+    LDA     OBJ_SX,x
+    CMP     WV_SXL,x
+    BNE     @keep
+@gone:
+    LDX     WV_RN
+    LDA     #$00
+    STA     RS_USED,x
+    RTS
+@keep:
+    JSR     reserve_store
+    LDX     WV_RSLOT
+    LDA     #$00
+    STA     OBJ_STATUS,x
+    RTS
+
+; Entry WV_RN into slot WV_RSLOT, then its turn as the game's loop has it ($9CCA-$9CE3).
+reserve_run:
+    LDY     WV_RN
+    LDX     WV_RSLOT
+    LDA     RS_F + 0,y
+    STA     OBJ_STATUS,x
+    LDA     RS_F + 16,y
+    STA     OBJ_SY,x
+    LDA     RS_F + 32,y
+    STA     OBJ_TILE,x
+    LDA     RS_F + 48,y
+    STA     OBJ_ATTR,x
+    LDA     RS_F + 64,y
+    STA     OBJ_SX,x
+    LDA     RS_F + 80,y
+    STA     $056D,x
+    LDA     RS_F + 96,y
+    STA     OBJ_XHI,x
+    LDA     RS_F + 112,y
+    STA     $0599,x
+    LDA     RS_F + 128,y
+    STA     OBJ_XLO,x
+    LDA     RS_F + 144,y
+    STA     $05C5,x
+    LDA     RS_F + 160,y
+    STA     $05DB,x
+    LDA     RS_F + 176,y
+    STA     $05F1,x
+    LDA     RS_F + 192,y
+    STA     $0607,x
+    LDA     RS_F + 208,y
+    STA     $061D,x
+    LDA     RS_F + 224,y
+    STA     OBJ_TYPE,x
+    LDA     RS_F + 240,y
+    STA     $0647,x
+    LDA     RS_F + 256,y
+    STA     $065D,x
+    LDA     RS_F + 272,y
+    STA     $066E,x
+    LDA     RS_F + 288,y
+    STA     WV_SXL,x
+    LDA     RS_F + 304,y
+    STA     WV_SXH,x
+    LDA     RS_F + 320,y
+    STA     WV_SLEEP,x
+    LDA     RS_F + 336,y
+    STA     WV_STYPE,x
+    LDA     RS_F + 352,y
+    STA     WV_SPAGE,x
+    LDA     OBJ_TYPE,x
+    ASL
+    TAY
+    LDA     OBJECT_ROUTINE + 3,y
+    STA     $26
+    LDA     OBJECT_ROUTINE + 4,y
+    STA     $27
+    JSR     wide_think
+    JMP     SCREEN_X_ROUTINE
+
+; Slot WV_RSLOT back into entry WV_RN, or the entry freed when the object is gone.
+reserve_store:
+    LDX     WV_RSLOT
+    LDY     WV_RN
+    LDA     OBJ_STATUS,x
+    BNE     @alive
+    STA     RS_USED,y
+    RTS
+@alive:
+    LDA     OBJ_STATUS,x
+    STA     RS_F + 0,y
+    LDA     OBJ_SY,x
+    STA     RS_F + 16,y
+    LDA     OBJ_TILE,x
+    STA     RS_F + 32,y
+    LDA     OBJ_ATTR,x
+    STA     RS_F + 48,y
+    LDA     OBJ_SX,x
+    STA     RS_F + 64,y
+    LDA     $056D,x
+    STA     RS_F + 80,y
+    LDA     OBJ_XHI,x
+    STA     RS_F + 96,y
+    LDA     $0599,x
+    STA     RS_F + 112,y
+    LDA     OBJ_XLO,x
+    STA     RS_F + 128,y
+    LDA     $05C5,x
+    STA     RS_F + 144,y
+    LDA     $05DB,x
+    STA     RS_F + 160,y
+    LDA     $05F1,x
+    STA     RS_F + 176,y
+    LDA     $0607,x
+    STA     RS_F + 192,y
+    LDA     $061D,x
+    STA     RS_F + 208,y
+    LDA     OBJ_TYPE,x
+    STA     RS_F + 224,y
+    LDA     $0647,x
+    STA     RS_F + 240,y
+    LDA     $065D,x
+    STA     RS_F + 256,y
+    LDA     $066E,x
+    STA     RS_F + 272,y
+    LDA     WV_SXL,x
+    STA     RS_F + 288,y
+    LDA     WV_SXH,x
+    STA     RS_F + 304,y
+    LDA     WV_SLEEP,x
+    STA     RS_F + 320,y
+    LDA     WV_STYPE,x
+    STA     RS_F + 336,y
+    LDA     WV_SPAGE,x
+    STA     RS_F + 352,y
+    RTS
+
+; The sprite builder's list: the reserve's shown entries after the game's objects (Y the list's
+; offset; carry set when the list is full).
+reserve_list:
+    LDX     #$00
+@entry:
+    LDA     RS_USED,x
+    BEQ     @next
+    LDA     RS_F + 0,x                  ; its status: shown
+    BPL     @next
+    LDA     RS_F + 16,x
+    STA     LIST,y
+    LDA     RS_F + 32,x
+    STA     LIST + 1,y
+    LDA     RS_F + 48,x
+    STA     LIST + 2,y
+    LDA     RS_F + 64,x
+    STA     LIST + 3,y
+    LDA     #$00                        ; its x high byte: the 16-bit x's while the low byte is it
+    STA     WV_T0
+    LDA     RS_F + 64,x
+    CMP     RS_F + 16 * 18,x
+    BNE     @high
+    LDA     RS_F + 16 * 19,x
+    STA     WV_T0
+@high:
+    LDA     WV_T0
+    STA     WV_LHI,y
+    LDA     WV_TINT_ON                  ; grey: asleep, with the option
+    BEQ     @tint
+    LDA     RS_F + 16 * 20,x
+    BEQ     @tint
+    LDA     #$01
+@tint:
+    STA     WV_LTINT,y
+    INY
+    INY
+    INY
+    INY
+    CPY     #$50
+    BCS     @full
+@next:
+    INX
+    CPX     #$10
+    BNE     @entry
+    CLC
+@full:
+    RTS
 
 ; ---------------------------------------------------------------------------- ;
 ; The flyers' generator (bank 2 $86E9, in place of x = camera + the table's offset, X its
@@ -754,6 +1396,11 @@ wide_oam:
     INX
     CPX     #SLOTS
     BNE     @list
+    LDA     WV_RSANY                    ; the reserve's shown entries (not past a jump of the
+    BEQ     @end                        ; camera the object loop has not seen yet)
+    JSR     reserve_steady              ; (Y kept)
+    BCS     @end
+    JSR     reserve_list
 @end:
     LDX     #$04
     LDA     #$FF
@@ -1286,19 +1933,20 @@ NAMES = {SOURCE_CRC: "Ghosts'n Goblins (USA)", EUROPE_CRC: "Ghost'n Goblins (Eur
 MOVES = {
     EUROPE_CRC: {(2, 0x86B6): 0x86B6, (7, 0xD3ED): 0xD3EB},
     JAPAN_CRC: {(7, 0xD3ED): 0xD3D7, (4, 0x9CDE): 0x9CE6, (2, 0x86E9): 0x86E3, (2, 0x86B6): 0x86B0,
-                (2, 0x86FA): 0x86F4, (4, 0x9CC8): 0x9CD0, (4, 0x9CE1): 0x9CE9},
+                (2, 0x86FA): 0x86F4, (4, 0x9CC8): 0x9CD0, (4, 0x9CE1): 0x9CE9, (7, 0xF36E): 0xF36E},
 }
 # The original bytes of a hook in a build where an operand differs from the USA's.
 ORIGINALS = {
     EUROPE_CRC: {(7, 0xD3ED): '20 85 d5'},
-    JAPAN_CRC: {(7, 0xD3ED): '20 66 d5', (4, 0x9CDE): '20 f2 9c',
+    JAPAN_CRC: {(7, 0xD3ED): '20 66 d5', (4, 0x9CDE): '20 f2 9c', (7, 0xF36E): '20 d0 9c',
                 (2, 0x86E9): 'bd 12 87 18 65 64 99 af 05 a5 65 7d 13 87 99 83 05'},
 }
 # The code's constants of a build (ca65 -D).
 DEFINES = {
     SOURCE_CRC: {},
     EUROPE_CRC: {'STAGE_STEP': 0xD585},
-    JAPAN_CRC: {'OBJECT_ROUTINE': 0x9CF2, 'FLYER_TABLE': 0x8712, 'STAGE_STEP': 0xD566},
+    JAPAN_CRC: {'OBJECT_ROUTINE': 0x9CF2, 'FLYER_TABLE': 0x8712, 'STAGE_STEP': 0xD566,
+                'OBJECT_LOOP': 0x9CD0},
 }
 BANK_SIZE = 0x4000
 PRG_BANKS = 8
@@ -1349,6 +1997,9 @@ def hooks(sym, place=lambda bank, address: address):
     put('enemies', FIXED, 0xD5CB, 'b1 26 cd 83 05', jsr(sym['wide_list_due']))
     put('enemies', FIXED, 0xD6EE, 'e6 c1 60', jmp(sym['wide_listed']))
     put('enemies', 4, 0x9CDE, '20 ea 9c', jsr(sym['wide_think']))
+    # The reserve (margin_reserve): the free enemy slot search, the object loop's task.
+    put('enemies', FIXED, 0xDA18, 'a0 01 b9 f0 04', jmp(sym['wide_slot']))
+    put('enemies', FIXED, 0xF36E, '20 c8 9c', jsr(sym['wide_objects']))
     # The flyers' generator: from past the wide view's left edge.
     put('enemies', 2, 0x86E9, 'bd 18 87 18 65 64 99 af 05 a5 65 7d 19 87 99 83 05',
         jsr(sym['wide_edge_spawn']) + jmp(place(2, 0x86E9) + 17))
@@ -1376,7 +2027,7 @@ CHECKS = {
              (FIXED, 0xF181, 0x1C), (FIXED, 0xFA2E, 0x1E)],
     'enemies': [(FIXED, 0xF0A3, 0x0D), (4, 0x9CC8, 0x16), (4, 0x9CE1, 0x0C),
                 (FIXED, 0xD596, 0x35), (FIXED, 0xD6C9, 0x25), (2, 0x86B6, 0x33),
-                (2, 0x86FA, 0x1E)],
+                (2, 0x86FA, 0x1E), (FIXED, 0xDA1D, 0x0B)],
 }
 
 
