@@ -356,7 +356,9 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         megaman5::SOURCE_CRC_EUROPE => Some(&megaman5::MEGAMAN5_EUROPE),
         megaman6::SOURCE_CRC | megaman6::SOURCE_CRC_JAPAN => Some(&megaman6::MegaMan6),
         metroid::SOURCE_CRC | metroid::SOURCE_CRC_EUROPE => Some(&metroid::Metroid),
-        journeytosilius::SOURCE_CRC => Some(&journeytosilius::JourneyToSilius),
+        journeytosilius::SOURCE_CRC
+        | journeytosilius::SOURCE_CRC_EUROPE
+        | journeytosilius::SOURCE_CRC_JAPAN => Some(&journeytosilius::JourneyToSilius),
         kirby::SOURCE_CRC => Some(&kirby::Kirby),
         crc if kirby::OTHER_CRCS.contains(&crc) => Some(&kirby::Kirby),
         faxanadu::SOURCE_CRC
@@ -423,9 +425,9 @@ pub fn for_patch(patch: &str) -> Option<&'static dyn MarginDecoder> {
         | crate::builtin_patches::FAXANADU_EUROPE
         | crate::builtin_patches::FAXANADU_EUROPE_NTSC
         | crate::builtin_patches::FAXANADU_JAPAN => Some(&faxanadu::Faxanadu),
-        crate::builtin_patches::JOURNEYTOSILIUS_USA => {
-            Some(&journeytosilius::JourneyToSilius)
-        }
+        crate::builtin_patches::JOURNEYTOSILIUS_USA
+        | crate::builtin_patches::JOURNEYTOSILIUS_EUROPE
+        | crate::builtin_patches::RAFWORLD_JAPAN => Some(&journeytosilius::JourneyToSilius),
         crate::builtin_patches::BLASTERMASTER_USA => Some(&blastermaster::USA),
         crate::builtin_patches::BLASTERMASTER_JAPAN => Some(&blastermaster::JAPAN),
         crate::builtin_patches::BLASTERMASTER_EUROPE

@@ -26,6 +26,7 @@
 //! | Metal Force (Korea) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies), the ROM keeping its size; "Invincible" a component of its own, with or without the advanced mode (`metalforcewide`, `tools/build.py --pack`) |
 //! | Blaster Master (USA), (Europe) and Chou-Wakusei Senki MetaFight (Japan) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in groups (the sprites, the enemies, the two aids), the ROM keeping its size; the Japanese and European ones built for their code, without the level selector, the European one PAL with an NTSC twin (`blastermasterwide`, `tools/build.py --pack`) |
 //! | Journey to Silius (USA) | widescreen enemies, shots and spawns, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), the hooks checked and applied by the core (the objects' places and sprites, the enemies of the margins, the spawn lists, the collisions in 16 bits), "Invincible" and the smooth scrolling components of their own, the ROM keeping its size (`journeytosiliuswide`, `tools/build.py --pack`) |
+//! | Journey to Silius (Europe), and Raf World (Japan) | the same | the USA hack's pack built for the European code (`-D EUROPE`, PAL) and from the Japanese ROM (the USA's code at the USA's places) (`journeytosiliuswide`, `tools/build.py --pack`) |
 //! | Metroid (USA), and (Europe) | widescreen enemies, doors and items, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in groups (the sprites, the enemies, the doors and items, the previews, the two aids), the ROM keeping its size; the European one the same for PAL (`metroidwide`, `tools/build.py --pack`) |
 //! | Mega Man 4 (USA), its Rev 1, and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; one pack for both USA builds and Rockman 4 (Japan), the same built from the European ROM, PAL; "Invincible" a component of its own, with or without the advanced mode (`mm4wide`, `tools/build.py --pack`) |
 //! | Mega Man 5 (USA), and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; Rockman 5 (Japan) by its signatures, the European build's own pack, PAL; "Invincible" a component of its own, with or without the advanced mode (`mm5wide`, `tools/build.py --pack`) |
@@ -213,6 +214,10 @@ pub const BLASTERMASTER_EUROPE: &str = "Blaster Master (Europe) widescreen";
 pub const BLASTERMASTER_EUROPE_NTSC: &str = "Blaster Master (Europe) (NTSC) widescreen";
 /// Name of the Journey to Silius (USA) widescreen patch (advanced mode).
 pub const JOURNEYTOSILIUS_USA: &str = "Journey to Silius (USA) widescreen";
+/// Name of the Journey to Silius (Europe) widescreen patch (advanced mode).
+pub const JOURNEYTOSILIUS_EUROPE: &str = "Journey to Silius (Europe) widescreen";
+/// Name of the Raf World (Japan) widescreen patch (advanced mode).
+pub const RAFWORLD_JAPAN: &str = "Raf World (Japan) widescreen";
 /// Name of the Metroid (USA) widescreen patch (advanced mode).
 pub const METROID_USA: &str = "Metroid (USA) widescreen";
 /// Name of the Metroid (Europe) widescreen patch (advanced mode).
@@ -252,7 +257,7 @@ pub const ROCKMAN6_JAPAN: &str = "Rockman 6 (Japan) widescreen";
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 73] = [
+const CATALOGUE: [BuiltinPatch; 75] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -1306,6 +1311,50 @@ const CATALOGUE: [BuiltinPatch; 73] = [
         // own; `journeytosiliuswide`, `tools/build.py --pack`).
         bps: &[],
         pack_file: "journeytosilius-usa-widescreen.zxpk",
+        options: JOURNEYTOSILIUS_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the objects.
+        advanced: true,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The frame's wait: LDA $F9 / BNE, until the NMI clears it.
+        idle_loop: Some((0xC8B6, 0xC8B9)),
+    },
+    BuiltinPatch {
+        name: JOURNEYTOSILIUS_EUROPE,
+        game: "Journey to Silius",
+        rom_name: "Journey to Silius (Europe)",
+        source_crc: 0xAB67_1224,
+        // The USA hack built for the European code (`journeytosiliuswide`, -D EUROPE: the same
+        // RAM and routines, the fixed bank laid out otherwise), PAL.
+        bps: &[],
+        pack_file: "journeytosilius-europe-widescreen.zxpk",
+        options: JOURNEYTOSILIUS_OPTIONS,
+        after_other_way_state: None,
+        // The margin decoder alone widens the game; the patch adds the objects.
+        advanced: true,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The frame's wait: LDA $F9 / BNE, until the NMI clears it.
+        idle_loop: Some((0xC8CE, 0xC8D1)),
+    },
+    BuiltinPatch {
+        name: RAFWORLD_JAPAN,
+        game: "Journey to Silius",
+        rom_name: "Raf World (Japan)",
+        source_crc: 0x9EFF_96D2,
+        // The USA hack built from the Japanese ROM (`journeytosiliuswide`: the USA's code at the
+        // USA's places, the title and sprites otherwise).
+        bps: &[],
+        pack_file: "rafworld-japan-widescreen.zxpk",
         options: JOURNEYTOSILIUS_OPTIONS,
         after_other_way_state: None,
         // The margin decoder alone widens the game; the patch adds the objects.

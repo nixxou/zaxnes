@@ -23,6 +23,14 @@ The study was made on the owner's disassembly of the ROM (`journeytosiliuswide/d
 | Source data (iNES header excluded) | CRC-32 `E2C4EDCE` |
 | Pack | `journeytosilius-usa-widescreen.zxpk` (`tools/build.py <rom> --pack <out>`, with `ZAXNES_TOOLS` set to Zaxnes' `rust/tools`), format 2, Zaxnes' shared builder (`hackpack.py`): NTSC, MMC1; the ROM keeps its size, nothing moved |
 
+Two more packs come from the same source: `journeytosilius-europe-widescreen.zxpk` for Journey to
+Silius (Europe) (data CRC-32 `AB671224`, PAL; `-D EUROPE`): the USA's code and RAM, its fixed bank
+laid out otherwise (the same routines 24 to 51 bytes on; its banks 4-5, the sound, and a few
+hundred bytes of bank 6 differ), the places found by their bytes (`probes/find_places.py`, one
+match each, `PLACES` in `tools/build.py`); `rafworld-japan-widescreen.zxpk` for Raf World (Japan)
+(`9EFF96D2`): the USA's code at the USA's places, its banks 1 and 2 differing in data only (the
+title and story, the sprites), the USA's pack built from its ROM.
+
 The code (`src/wide.s`) is assembled for `$2000`: the zone fantôme, which Zaxnes shows to
 instruction fetches only, from power-on, the extension unlocked; its registers and RAM are at
 `$3000`-`$3FFF` (widescreen MMC5: `$5000`-`$5FFF` stays the cartridge's). The game's data reads at
@@ -134,6 +142,10 @@ gave.
   (1454 frames, 1.4 px steps with their fractions).
 - Stages 2-5 entered (the stage poked at the start): the decoder draws them; scrolling down (stage
   2's shaft) the margins show only the screens the shaft opens to.
+- The other builds (Hackset dumps): Journey to Silius (Europe) [!] and Raf World (Japan) [!!] take
+  their packs and play as the USA's (the same enemies and places over 3000 scripted frames, the
+  margins drawn); five ROM hacks and translations of the USA build (font change, Spanish, Brazilian,
+  Arabic, Journey to Silius Plus) take the USA pack by its signatures and play.
 
 ## 7. Limits
 
@@ -300,15 +312,27 @@ LIFE            = $B0
 LISTS           = $46           ; the spawn lists' pointers, per screen
 OAM             = $0200
 
+; The fixed bank's routines the code calls: Journey to Silius (Europe) (-D EUROPE) has the USA's
+; code and RAM, its fixed bank laid out otherwise (the same routines 24 to 51 bytes on); Raf World
+; (Japan) has the USA's code at the USA's places.
+.ifdef EUROPE
+FRAME_WAIT      = $C8CA
+OAM_START       = $C31A
+DISPATCH        = $C4F6
+DRAW            = $E49F
+BOX_Y           = $E76B
+FRAME_HUD       = $C5DC
+.else
 FRAME_WAIT      = $C8B2         ; the frame's wait
 OAM_START       = $C302         ; the frame's sprites start (and the pause)
 DISPATCH        = $C4DE         ; an object's routine, by its type
 DRAW            = $E46C         ; an object's sprites, A its sprite set
 BOX_Y           = $E738         ; the collision test's y half
+FRAME_HUD       = $C5C4         ; a routine of the frame, after the camera moved
+.endif
 SPAWN_COLUMN    = $9052         ; bank 2: the spawn list of column $00 (row $02)
 SPRITE_SETS     = $8082         ; bank 2: the sprite sets' pointers (and $8182 past $7F)
 SPRITE_SETS_HI  = $8182
-FRAME_HUD       = $C5C4         ; a routine of the frame, after the camera moved
 
 .segment "CODE"
 .org $2000
@@ -1499,9 +1523,15 @@ wide_end:
 ### B. `tools/build.py`
 
 ```python
-"""Builds the Journey to Silius (USA) widescreen hack pack (advanced mode).
+"""Builds the Journey to Silius widescreen hack pack (advanced mode).
 
 Usage: python -I tools/build.py "<Journey to Silius (USA).nes>" --pack <out.zxpk>
+       python -I tools/build.py "<Journey to Silius (Europe).nes>" --pack <out.zxpk>
+       python -I tools/build.py "<Raf World (Japan).nes>" --pack <out.zxpk>
+
+Journey to Silius (Europe) (-D EUROPE, PAL) has the USA's code and RAM, its fixed bank laid out
+otherwise (PLACES); Raf World (Japan) has the USA's code at the USA's places (its banks 1 and 2
+differ in data only: the title, the sprites), its pack the USA's built from its ROM.
 
 1. Assembles src/wide.s (ca65 + ld65, run through WSL when not on the PATH) for $2000: the zone
    fantome, which Zaxnes shows to instruction fetches from power-on, the extension unlocked (its
@@ -1524,6 +1554,8 @@ import sys
 import zlib
 
 SOURCE_CRC = 0xE2C4EDCE
+EUROPE = 0xAB671224             # Journey to Silius (Europe)
+JAPAN = 0x9EFF96D2              # Raf World (Japan)
 BANK_SIZE = 0x4000
 PRG_BANKS = 8
 PRG_SIZE = PRG_BANKS * BANK_SIZE
@@ -1591,6 +1623,20 @@ CHECKS = {
 }
 
 
+# Where Journey to Silius (Europe) has the USA's places the pack hooks or checks: (bank, address)
+# of the USA's, then its (found by tools' probes/find_places.py: the bytes around, the operands of
+# the addresses of $8000 up left out; one match each). The places not listed are the same.
+PLACES = {
+    'europe': {(7, 0xC117): (7, 0xC11C), (7, 0xCD88): (7, 0xCDBB), (7, 0xE47F): (7, 0xE4B2),
+               (7, 0xC10D): (7, 0xC112), (7, 0xC4AE): (7, 0xC4C6), (7, 0xC4BF): (7, 0xC4D7),
+               (7, 0xE75E): (7, 0xE791), (7, 0xE7B6): (7, 0xE7E9), (7, 0xE8A2): (7, 0xE8D5),
+               (7, 0xE80B): (7, 0xE83E), (7, 0xE8DE): (7, 0xE911), (7, 0xC0FB): (7, 0xC100),
+               (7, 0xEA36): (7, 0xEA69), (7, 0xC8B2): (7, 0xC8CA), (7, 0xC302): (7, 0xC31A),
+               (7, 0xC4DE): (7, 0xC4F6), (7, 0xE46C): (7, 0xE49F), (7, 0xE738): (7, 0xE76B),
+               (7, 0xC5C4): (7, 0xC5DC)},
+}
+
+
 def tool(name):
     return [name] if shutil.which(name) else ['wsl', '-e', name]
 
@@ -1630,17 +1676,21 @@ def offset(bank, address):
     return bank * BANK_SIZE + (address & 0x3FFF)
 
 
-def pack(data, out):
+def pack(data, crc, out):
     tools = os.environ.get('ZAXNES_TOOLS')
     if not tools or not os.path.isfile(os.path.join(tools, 'hackpack.py')):
         sys.exit('ZAXNES_TOOLS: the rust/tools folder of Zaxnes (its hackpack.py) is needed')
     sys.path.insert(0, tools)
     import hackpack
-    defines = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
+    build = {EUROPE: 'europe', JAPAN: 'japan'}.get(crc)
+    defines = (['EUROPE'] if build == 'europe' else []) + [
+        d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
     code, sym = assemble(defines)
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
-    pack = hackpack.Pack('Journey to Silius (USA) widescreen', code[:used], region='ntsc',
-                         mappers=(1,))
+    name = {'europe': 'Journey to Silius (Europe)', 'japan': 'Raf World (Japan)'}.get(
+        build, 'Journey to Silius (USA)')
+    pack = hackpack.Pack(name + ' widescreen', code[:used],
+                         region='pal' if build == 'europe' else 'ntsc', mappers=(1,))
     widescreen = pack.component('widescreen')
     groups = {'core': widescreen.group('core', label='Base', label_fr='Base')}
     for group, label, label_fr in (('invincible', 'Invincible', 'Invincible'),
@@ -1648,12 +1698,18 @@ def pack(data, out):
                                     'Défilement lissé (RAM du jeu)')):
         key = group.replace(' ', '_')
         groups[group] = pack.component(key).group(key, label=label, label_fr=label_fr)
+    places = PLACES.get(build, {})
     for group, checks in CHECKS.items():
         for bank, address, length in checks:
-            groups[group].check(bank, address, length)
+            groups[group].check(*places.get((bank, address), (bank, address)), length)
     for group, bank, address, original, new in hooks(sym):
+        bank, address = places.get((bank, address), (bank, address))
         at = offset(bank, address)
-        assert data[at:at + len(original)] == original, f'${address:04X}: not the expected bytes'
+        theirs = data[at:at + len(original)]
+        if original[0] in (0x20, 0x4C) and len(original) == 3:
+            # A JSR or JMP: the target moves with the build's layout.
+            original = original[:1] + theirs[1:]
+        assert theirs == original, f'${address:04X}: not the expected bytes'
         groups[group].hook(bank, address, original, new)
     # Portable savestates (zax-nes portable_state_tests.rs): a state made with or without the
     # hack goes on the same in the other mode.
@@ -1669,9 +1725,10 @@ def main():
     image = open(sys.argv[1], 'rb').read()
     header = 16 if image[:4] == b'NES\x1a' else 0
     data = bytes(image[header:header + PRG_SIZE + CHR_SIZE])
-    assert zlib.crc32(data) == SOURCE_CRC, 'not Journey to Silius (USA)'
+    crc = zlib.crc32(data)
+    assert crc in (SOURCE_CRC, EUROPE, JAPAN), 'not a known build of Journey to Silius'
     if len(sys.argv) > 3 and sys.argv[2] == '--pack':
-        pack(data, sys.argv[3])
+        pack(data, crc, sys.argv[3])
         return
     sys.exit(__doc__)
 

@@ -1,4 +1,5 @@
-//! Journey to Silius (USA): the margins of a level, decoded from its map in PRG-ROM.
+//! Journey to Silius (USA), (Europe) and Raf World (Japan): the margins of a level, decoded from
+//! its map in PRG-ROM (the three builds have the same RAM and level data).
 //!
 //! A level is a grid of screens of 256 x 240 pixels, 16 across and 16 down at most, laid out in
 //! four levels as the game's column and row drawer (`$D363`) reads them through the pointers its
@@ -31,6 +32,9 @@ pub struct JourneyToSilius;
 
 /// CRC-32 of the ROM's data, iNES header excluded.
 pub const SOURCE_CRC: u32 = 0xE2C4_EDCE;
+/// The same of Journey to Silius (Europe) and of Raf World (Japan).
+pub const SOURCE_CRC_EUROPE: u32 = 0xAB67_1224;
+pub const SOURCE_CRC_JAPAN: u32 = 0x9EFF_96D2;
 
 const BANK: u16 = 0x00D8;
 const SCREENS: u16 = 0x003A;
