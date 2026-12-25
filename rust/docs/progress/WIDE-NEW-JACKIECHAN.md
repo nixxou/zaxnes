@@ -36,3 +36,34 @@ First ROM: Jackie Chan's Action Kung Fu (USA), data CRC-32 `45A41784` (file `6F3
       vertical sections left blank). Hack pack: sprites with their 16-bit x, removal bounds
       64 px past the wide view, list enemies made K = M / 32 columns ahead (memo of the entries
       made ahead, by entry and column), objects that moved past the bounds by themselves removed.
+- [x] Step 3: options (the other packs' bits and the common defaults): 0 `margin_enemies` (on),
+      1 `invincible` (off, component: `$DBE7 LDA #$FF` -> `#$00`), 2 `no_slowdown` (on, 255 lines;
+      32 without), 3 `smooth_scroll` (off, component: `$7A:$62` after the frame's logic, the status
+      bar's top `$5A x 32`), 5 `margin_freeze` (on: an enemy made ahead runs no behaviour, once it
+      has a picture, until x in [-16, 272)), 6 `margin_freeze_tint` (on, `$3101 + 4n`),
+      7 `jackie_attacks_4_3` (on: slots 1-6 keep the game's bounds), 9 `margin_reserve` (on: the
+      pass ahead needs two free enemy slots). Not offered: `margin_edge_spawns` (nothing but the
+      list is made at the edge), `margin_freeze_slotless`, `level_select` (not done).
+      Probes: grey sprites 4-5 on the first corridor; `picture_camera()` follows the camera; an
+      enemy put over Jackie in page + 256 neither hits nor is hit (page 0: both); invincible keeps
+      the life at 6; 9000 frames, 43 entries made in every configuration, frames with the 9 slots
+      busy 0 / 49 at margins 128 / 248 with the reserve (76 / 238 without).
+- [x] Margin 0, no overclock (`WIDE_DEFINES=OVERCLOCK_LINES=0,NO_SLOWDOWN_LINES=0`): 3000 frames,
+      the game's RAM but 19 frames of scratch bytes at section loads.
+- [x] Step 4: catalogue `JACKIECHAN_USA` (`jackiechan-usa-widescreen.zxpk`), hack doc
+      `docs/hacks/jackiechan/WIDESCREEN-HACK.md` (from `tools/doc_body.md`, `make_doc.py`).
+- [x] Step 5, the Hackset's 20 ROMs of the game: Europe [!] (`7AE5C002`, PAL) the USA's code at the
+      same places: `JACKIECHAN_EUROPE`, the same pack built for PAL; Japan [!!] (`59280BEC`) the
+      same code and RAM with moved jump targets: `JACKIECHAN_JAPAN` (`JAPAN_PLACES` in build.py).
+      `pack_for` over the 20: all take a pack (the Russian translation of the European build, NTSC,
+      the USA pack by its signatures; the French/Spanish/Chinese translations and the Japanese
+      t1-t5 theirs); three ROM hacks (super_bros_10, brave_boy, hulk_unl) without the enemies
+      group (their spawn code differs). All 20 play to the second section with the margins'
+      enemies (1600 frames, scripted). Portable states survey: 0 differences from 1800 on.
+
+## Open / limits
+
+- Vertical sections are one screen wide: empty margins (and the game's bounds there).
+- Jackie's special attacks (Up + B, `$0706`) not followed into the margins.
+- `level_select` not done (scenes `$DFA3`, `$C5`; the restart path at `$DB82`).
+- Owner test in the app pending.
