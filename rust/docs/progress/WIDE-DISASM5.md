@@ -1,34 +1,50 @@
 # Widescreen from GitHub disassemblies: Dragon Warrior, Crystalis, Double Dragon II
 
 Owner request 2026-12-26: Super C, Crystalis, Dragon Warrior, Double Dragon II and Metal Gear, from
-their disassemblies (downloads approved). Branch `feat/wide-new`, not merged.
+their disassemblies (downloads approved). Then (same day) every point of
+`zaxnes_zxpksources/REQUIREMENTS.md` for the three games done: things in the margins, the
+reserve where it applies, invincible, level select, smooth scrolling, no slowdown, every build.
+Branch `feat/wide-new`, not merged.
 
-| Game | State | Decoder | Pack (zaxnes_zxpksources) |
+| Game | Decoder | Pack (zaxnes_zxpksources) | Builds |
 |---|---|---|---|
-| Dragon Warrior (USA), Rev 1 | done | `wide_decode/dragonwarrior.rs` | `dragonwarriorwide` |
-| Crystalis (USA) | done | `wide_decode/crystalis.rs` | `crystaliswide` |
-| Double Dragon II (USA) | done | `wide_decode/dd2.rs` | `dd2wide` |
-| Super C | blocked: no ROM on the machine | | |
-| Metal Gear | not doable: only an MSX2 (Z80) disassembly exists | | |
+| Dragon Warrior | `wide_decode/dragonwarrior.rs` | `dragonwarriorwide` | USA, Rev 1 (one pack) |
+| Crystalis | `wide_decode/crystalis.rs` | `crystaliswide` | USA, USA/Europe SNK 40th (one pack) |
+| Double Dragon II | `wide_decode/dd2.rs` | `dd2wide` | USA, Rev 1 (one pack), Europe (PAL pack), Japan (own pack) |
+| Super C | | | blocked: no ROM on the machine |
+| Metal Gear | | | not doable: only an MSX2 (Z80) disassembly exists |
 
-All three games' margins come from the game's own map data (their nametables are one screen
-wide or kept around the player, so the plain ring would repeat the screen). Each decoder checks
-its rows against the centre and keeps empty margins where the game shows something else.
+## Per game (REQUIREMENTS.md points 1-4)
+
+| | Dragon Warrior | Crystalis | Double Dragon II |
+|---|---|---|---|
+| Margins from the game's data | yes | yes (camera screen down signed since this round) | yes |
+| Things in the margins (`margin_enemies`, bit 0) | the people of towns and castles (the fights are random) | the area's objects, drawn; a killed one comes back out of the wide view | every object (enemies walk off the screen); thrown things removed past the margin |
+| Asleep / tint / edge spawns | not applicable: nothing made ahead | not applicable: objects act off the screen in the original, the respawn is the only generator (moved) | not applicable: enemies come from the mission's lists |
+| Reserve | not applicable: all people made at the map's start | not applicable: one slot per spawn | not applicable: two enemies by design, all drawn |
+| Attacks into the margins | not applicable: fights on their own screen | stays 4:3: collisions are 8-bit screen coordinates between drawn objects (margin objects out of them, as off the original screen) | not applicable: the players stay on the screen |
+| Invincible (bit 1) | hits, swamp, barriers | monsters, swamp, poison | hits to the players |
+| No slowdown (bit 2) | yes | yes | yes |
+| Smooth scrolling (bit 3) | player x at DoMMC1 | the NMI's camera copy | camera at the scroll copy |
+| Level select (bit 4) | field Select: overworld by the next town | hold Left/Right + Select: previous/next town | Select on the title: next starting mission |
 
 ## Checks run
 
-- Dragon Warrior: model against the nametables on the overworld (960 of 960), in the throne room
-  and a town; walked with M = 128.
-- Crystalis: Leaf (area 2) and the Valley of Wind (area 3) against the nametables, attributes of
-  Leaf; walked; title margins plain; margin 0 against no pack after 300 frames: RAM, PRG-RAM and
-  nametables the same but `$01E8` (stack, the hook's return address).
-- Double Dragon II: mission 1 against the nametables (24 playfield rows, 762 of 768 attribute
-  quarters); fought and walked right; margin 0 against no pack: RAM, PRG-RAM, nametables the same.
+- Parity: margin 0 against no pack, RAM/PRG-RAM/nametables the same but the stack (Crystalis,
+  DD2); people/objects on against off: the centre of the picture the same.
+- Crystalis: an object in the right margin drawn at its place; monster on the hero: 20 of 48 life
+  without invincible, none with; Right+Select: Brynmaer, Left+Select: Leaf.
+- DD2: an enemy walking off the right edge drawn in the margin; 1500 frames of the first fight: no
+  loss with invincible (79 to 49 without; a first version killed the player: the borrow flag,
+  fixed); 3 Select on the title: Undersea Base. Rev 1, Europe and Japan started into mission 1.
+- Dragon Warrior: people in the right margin entering Brecconary; the hit's `SBC PlyrDamage` read
+  as `SBC #$00`; Select: overworld by Brecconary then Garinham, walked on (a first version left a
+  bad return address: crash, fixed with the command window's return).
+- Tests: builtin/wide/pack 88, app hack_options 3, clippy no new warning.
 
 ## Left
 
-- Crystalis: the swapped screens (`$62F0`) were not seen in play (no flagged screen reached);
-  the decoder reads them as `$9AA1` of bank `$0D` does.
-- Double Dragon II: vertical sections not reached in play (the plane's rows follow the game's
-  `sub_C1D9`); no margin enemies (the game's enemies come in waves on the screen).
-- Other builds: Dragon Quest (Japan), Crystalis and Double Dragon II of other regions, at the end.
+- Other builds not done: Crystalis Beta (prototype), God Slayer (Japan: 76k bytes differ, hooks
+  moved), Dragon Quest (Japan: other layout). Each needs its own port (hooks and decoder data).
+- Crystalis: swapped screens (`$62F0`) not seen in play; DD2: vertical sections not reached.
+- Owner's play test of the three games.
