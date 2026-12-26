@@ -57,14 +57,52 @@ rebuilds the ROM's four PRG banks byte for byte and names its RAM, routines and 
   (the title, the name screen) keeps empty margins. The game's windows sit over the centre only;
   the margins show the map under them.
 - **The frame's settings** (`wide_nmi`, `$FEE0` in place of `JSR DoMMC1`): the margin asked for
-  (the host's, whole tiles), then the game's MMC1 programming. The extents stay as Zaxnes powers
-  them on.
+  (the host's, whole tiles), the people's margin (below), the CPU time (`no_slowdown`), then the
+  game's call. The extents stay as Zaxnes powers them on.
+- **The people in the margins** (`margin_enemies`, labelled "People in the margins": the maps'
+  only moving things are the people of the towns and castles, the fights are random). They move
+  wherever they are (DoSprites, bank 0 `$B76F`: two of them each time, on or off the screen); the
+  game draws those whose x less the player's, plus 128, has a high byte of 0 (`NPCXScreenCord`
+  `$BA52`, the person at `$B913`, each of its four sprites at `$B983`). The hack:
+  - `wide_people_start` (`$B8F4`, in place of `LDX #$00 / LDA #$10`): the high bytes of the last
+    frame cleared;
+  - `wide_person` (`$B913`, in place of `LDA $3F / ADC #$00` before the `BEQ` to the y test): a
+    person with any of it in a margin is drawn; any other as the game's test (a person half past
+    the right edge);
+  - `wide_person_sprite` (`$B983`, in place of `LDA $3F / ADC #$00` before the `BNE` that skips the
+    sprite): a sprite in a margin is placed;
+  - `wide_person_x` (`$B99D`, in place of `LDA $42 / STA $0203,X`): its x stored with its high byte
+    (the second sprite page's, `$3100 + 4n`).
+
+  The game's logic is untouched (the people's moves, their tests of windows and of covered areas
+  are the original's). Not here, for this game: asleep people, edge spawns, extra slots (the
+  maps' people are all made when the map is entered, 20 at most), the player's attacks (the
+  fights are on their own screen).
+- **Invincible** (component `invincible`): an enemy's hit (`PlayerHit` `$ED29`, `SBC PlyrDamage`),
+  the swamp (`$CDDF`, `SBC #$02`) and the barriers (`$CE44`, `SBC #$0F`) take nothing (`SBC
+  #$00`); the message still says the damage.
+- **Smooth scrolling** (component `smooth_scroll`): DoMMC1's first instruction (`$FDF4`, in place
+  of `INC $FFDF`, the MMC1's reset), which the NMI calls each frame: the player's x in pixels
+  (`$91:$90`; the camera is the player's less 120) reported across.
+- **Level select** (component `level_select`): the field's Start test (`$CAA2`, in place of
+  `LDA $47 / AND #$08`): Select pressed there takes the player to the overworld by the next place
+  (Tantagel, Brecconary, Garinham, Kol, Rimuldar, Hauksness, Cantlin, Charlock), the way the Return
+  spell and the Wyvern wing go (their tail at `$DB14`, its change of map ending with an `RTS` to
+  `$CADF` as after the command window). The game's flags are not changed: a place reached early is
+  as the game has it then (the Rainbow Bridge to Charlock is not built by it).
 
 ## 4. Options and aids
 
-None: the hack only widens the view. With a margin of 0 the game is the original: `wide_nmi`
-only sets the extension's register before the game's call.
+| Key | Bit | Default | What it does |
+|---|---|---|---|
+| `margin_enemies` | 0 | on | the people of the towns and castles drawn in the margins |
+| `invincible` | 1 | off | no hit points lost to enemies, the swamp or the barriers |
+| `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
+| `smooth_scroll` | 3 | off | the player's x reported to Zaxnes for the smooth scrolling |
+| `level_select` | 4 | off | in the field, Select: the overworld by the next place |
 
+With a margin of 0, or `margin_enemies` off, the game is the original: the people's drawing is
+the game's.
 ## 5. Checks
 
 - The decoder's model against the nametables (the game's own drawing): in the throne room and on
@@ -75,6 +113,13 @@ only sets the extension's register before the game's call.
 - The throne room: the margins show the castle's boundary block.
 - Dragon Warrior (USA) (Rev 1), data CRC `2545214C`: its bank 0 differs in 2 bytes (``), its text bank
   more, the map data, the tables and the fixed bank are the same: it takes the same pack and decoder.
+- The people (M = 128): outside Brecconary walked right into the town: people drawn in the right
+  margin, the centre the same as with the people off; the game's RAM the same but the sprite page
+  and DoSprites' scratch bytes (`$22`, `$35`, `$40`-`$41`, the sprite index `$4E`).
+- Invincible: the hit's `SBC PlyrDamage` read as `SBC #$00` with the option, `SBC $00` without.
+- Level select: Select outside Brecconary: the overworld by Brecconary (48, 41), then Garinham
+  (2, 2); walked on after each.
+- The Rev 1: every hook's bytes at the same places as PRG0's.
 
 ### A. `src/wide.s`
 
@@ -88,18 +133,54 @@ only sets the extension's register before the game's call.
 ;
 ; The margins are not the nametables': Zaxnes' decoder for this game
 ; (rust/crates/zax-nes/src/wide_decode/dragonwarrior.rs) builds the blocks around the screen from
-; the game's own map data, as its GetBlockID does. The hack's code only asks for the margin; the
-; extents stay as Zaxnes powers them on.
+; the game's own map data, as its GetBlockID does.
+;
+; The people of the towns and castles (the game's NPCs, the only things on its maps: its fights
+; are random) move wherever they are (DoSprites, bank 0 $B76F); the game draws those whose x
+; less the player's, plus 128, has a high byte of 0 ($B913, then each sprite at $B983). Here
+; (margin_enemies) one in a margin is drawn there, its sprites with their high byte (the second
+; sprite page's).
 
 EXT             = $3000
 WIDE_HOST       = EXT + $002    ; R: margin the host offers on each side
 WIDE_REQ        = EXT + $003    ; W: margin asked for
+WIDE_OVERCLOCK  = EXT + $006    ; W: extra CPU time each frame, in scanlines
+WIDE_OPTIONS    = EXT + $00A    ; R: the options' bits 0-7
+OPT_ENEMIES     = $01           ; margin_enemies (the people)
+OPT_NO_SLOWDOWN = $04           ; no_slowdown
+WIDE_SPRHI      = EXT + $100    ; W: + 4 n: high byte of the x of sprite n
+REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
+
+; The hack's RAM (the extension's, $3200 up).
+WV_M            = EXT + $200    ; the margin in use
+WV_MO           = EXT + $201    ; the people's margin (0: the game's screen alone)
+WV_LOL          = EXT + $202    ; 256 - M: a sprite left of the screen is shown from it
+WV_H            = EXT + $203    ; the high byte of the sprite being placed
+WV_DIRTY        = EXT + $204    ; a sprite's high byte was set (cleared at the next build)
+WV_LEFT         = EXT + $205    ; a person left of the screen is drawn from this x + 7
+WV_RIGHT        = EXT + $206    ; one right of it below this x + 7
+WV_PAD          = EXT + $207    ; the buttons of the last frame (the level select)
+WV_TOWN         = EXT + $208    ; the level select's place, 0-7
 
 .ifndef MAX_MARGIN
 MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
 .endif
 
+; The game.
 DO_MMC1         = $FDF4         ; the NMI's MMC1 programming
+NPC_X_LO        = $3E           ; a person's x less the player's, plus 128 ($3F its high byte)
+NPC_X_HI        = $3F
+SPRITE_X        = $42           ; the person's sprite's x
+OAM             = $0200
+CHAR_X_PIXELS   = $90           ; the player's x in pixels ($91 its high byte), y $92-$93
+JOYPAD          = $47           ; the buttons held
+IN_SELECT       = $04
+MAP_NUMBER      = $45
+CHAR_X          = $3A           ; the player's block on the map
+CHAR_Y          = $3B
+CHAR_X_COPY     = $8E
+CHAR_Y_COPY     = $8F
+RETURN_TAIL     = $DB14         ; the Return spell's and the Wyvern wing's way to the overworld
 
 .segment "CODE"
 .org $2000
@@ -113,7 +194,240 @@ wide_nmi:
 @margin:
     AND      #$F8
     STA      WIDE_REQ
+    STA      WV_M
+    EOR      #$FF                   ; 256 - M (0 when M is 0: no margin)
+    CLC
+    ADC      #$01
+    STA      WV_LOL
+    ; The people's margin (margin_enemies): a person (16 pixels wide, its x + 7 tested) drawn
+    ; while any of it is in a margin.
+    LDA      #$00
+    STA      WV_MO
+    LDA      WV_M
+    BEQ      @people_set
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ENEMIES
+    BEQ      @people_set
+    LDA      WV_M
+    STA      WV_MO
+    CLC
+    ADC      #$07
+    BCC      @right
+    LDA      #$FF
+@right:
+    STA      WV_RIGHT
+    LDA      WV_LOL
+    SEC
+    SBC      #$09
+    BCS      @left
+    LDA      #$00
+@left:
+    STA      WV_LEFT
+@people_set:
+    LDA      WIDE_OPTIONS
+    AND      #OPT_NO_SLOWDOWN
+    BEQ      @normal
+    LDA      #$FF
+    BNE      @clock
+@normal:
+    LDA      #$00
+@clock:
+    STA      WIDE_OVERCLOCK
     JMP      DO_MMC1
+
+; Smooth scrolling (the component smooth_scroll): DoMMC1's start ($FDF4, in place of INC $FFDF,
+; the MMC1's reset), which the NMI calls each frame: the player's x in pixels ($91:$90, the
+; camera's less 120) reported.
+wide_smooth:
+    LDA      CHAR_X_PIXELS
+    STA      REPORT + 1
+    LDA      CHAR_X_PIXELS + 1
+    STA      REPORT + 2
+    LDA      #$01
+    STA      REPORT
+    INC      $FFDF
+    RTS
+
+; The people's sprites' start (bank 0 $B8F4, in place of LDX #$00 / LDA #$10): the high bytes
+; of the last frame cleared.
+wide_people_start:
+    LDA      WV_DIRTY
+    BEQ      @clean
+    LDX      #$00
+    TXA
+@clear:
+    STA      WIDE_SPRHI,X
+    INX
+    INX
+    INX
+    INX
+    BNE      @clear
+    STA      WV_DIRTY
+@clean:
+    LDX      #$00
+    LDA      #$10
+    RTS
+
+; A person drawn (bank 0 $B913, in place of LDA $3F / ADC #$00 before the BEQ to the y test; the
+; carry the low byte's): Z set, drawn; else A is the high byte, for the game's own test of a
+; person half past the right edge.
+wide_person:
+    LDA      NPC_X_HI
+    ADC      #$00
+    BEQ      @done
+    STA      WV_H
+    LDA      WV_MO
+    BEQ      @game
+    LDA      WV_H
+    CMP      #$01
+    BEQ      @rightm
+    CMP      #$FF
+    BNE      @game
+    LDA      NPC_X_LO
+    CMP      WV_LEFT
+    BCS      @drawn
+    BCC      @game
+@rightm:
+    LDA      NPC_X_LO
+    CMP      WV_RIGHT
+    BCS      @game
+@drawn:
+    LDA      #$00
+@done:
+    RTS
+@game:
+    LDA      WV_H
+    RTS
+
+; A person's sprite (bank 0 $B983, in place of LDA $3F / ADC #$00 before the BNE that skips it;
+; the carry the low byte's, $42): Z set, it is placed. X and Y are the game's.
+wide_person_sprite:
+    LDA      NPC_X_HI
+    ADC      #$00
+    STA      WV_H
+    BEQ      @done
+    LDA      WV_MO
+    BEQ      @skip
+    LDA      WV_H
+    CMP      #$01
+    BEQ      @rightm
+    CMP      #$FF
+    BNE      @skip
+    LDA      SPRITE_X                ; the left margin: from 256 - M
+    CMP      WV_LOL
+    BCS      @placed
+    BCC      @skip
+@rightm:
+    LDA      SPRITE_X                ; the right margin: below M
+    CMP      WV_M
+    BCS      @skip
+@placed:
+    LDA      #$00
+@done:
+    RTS
+@skip:
+    LDA      #$01
+    RTS
+
+; The sprite's x stored (bank 0 $B99D, in place of LDA $42 / STA $0203,X): its high byte too.
+wide_person_x:
+    LDA      WV_H
+    STA      WIDE_SPRHI,X
+    BEQ      @low
+    STA      WV_DIRTY
+@low:
+    LDA      SPRITE_X
+    STA      OAM + 3,X
+    RTS
+
+; Level select (the component level_select): the field's input check (bank 3 $CAA2, in place of
+; LDA $47 / AND #$08, the Start test). Select pressed there takes the player to the overworld by
+; the next place (Tantagel, Brecconary, Garinham, Kol, Rimuldar, Hauksness, Cantlin, Charlock),
+; the way the Return spell and the Wyvern wing go (their tail at $DB14).
+wide_level:
+    LDA      JOYPAD
+    TAY
+    EOR      WV_PAD
+    STY      WV_PAD
+    AND      JOYPAD
+    AND      #IN_SELECT
+    BEQ      @start
+    PLA                             ; the change of map ends with an RTS: to $CADF, as after the
+    PLA                             ; command window that the Wyvern wing is used from (then
+    LDA      #$CA                  ; JMP JoypadCheckLoop)
+    PHA
+    LDA      #$DE
+    PHA
+    LDX      WV_TOWN
+    INX
+    CPX      #8
+    BCC      @town
+    LDX      #$00
+@town:
+    STX      WV_TOWN
+    LDA      #$01                   ; MAP_OVERWORLD
+    STA      MAP_NUMBER
+    JSR      wide_place             ; X: the place's block, Y its row
+    STX      CHAR_X
+    STX      CHAR_X_COPY
+    STX      CHAR_X_PIXELS
+    STY      CHAR_Y
+    STY      CHAR_Y_COPY
+    STY      CHAR_X_PIXELS + 2
+    JMP      RETURN_TAIL
+@start:
+    LDA      JOYPAD
+    AND      #$08                   ; IN_START
+    RTS
+
+; The places by the overworld's blocks (X: the place, 0-7, in X and Y out). (Immediates: a table
+; here would read the PPU.)
+wide_place:
+    TXA
+    BNE      @brecconary
+    LDX      #$2A                   ; beside Tantagel, where the Return spell puts the player
+    LDY      #$2B
+    RTS
+@brecconary:
+    CMP      #$01
+    BNE      @garinham
+    LDX      #$30
+    LDY      #$29
+    RTS
+@garinham:
+    CMP      #$02
+    BNE      @kol
+    LDX      #$02
+    LDY      #$02
+    RTS
+@kol:
+    CMP      #$03
+    BNE      @rimuldar
+    LDX      #$68
+    LDY      #$0A
+    RTS
+@rimuldar:
+    CMP      #$04
+    BNE      @hauksness
+    LDX      #$66
+    LDY      #$48
+    RTS
+@hauksness:
+    CMP      #$05
+    BNE      @cantlin
+    LDX      #$19
+    LDY      #$59
+    RTS
+@cantlin:
+    CMP      #$06
+    BNE      @charlock
+    LDX      #$49
+    LDY      #$66
+    RTS
+@charlock:
+    LDX      #$30
+    LDY      #$30
+    RTS
 
 wide_end:
 ```
@@ -144,11 +458,38 @@ PRG_BANKS = 4
 # the fixed bank. The NMI's MMC1 programming (JSR DoMMC1): the frame's settings.
 HOOKS = [
     (0xFEE0, '20 f4 fd', lambda s: jsr(s['wide_nmi'])),
+    # The people in the margins (margin_enemies, its bit read by the code), DoSprites (bank 0):
+    # the people's sprites' start, a person drawn, each sprite placed, its x stored.
+    ((0, 0xB8F4), 'a2 00 a9 10', lambda s: jsr(s['wide_people_start'])),
+    ((0, 0xB913), 'a5 3f 69 00 f0 10',
+     lambda s: jsr(s['wide_person']) + branch(0xF0, 0xB916, 0xB929)),
+    ((0, 0xB983), 'a5 3f 69 00 d0 37',
+     lambda s: jsr(s['wide_person_sprite']) + branch(0xD0, 0xB986, 0xB9C0)),
+    ((0, 0xB99D), 'a5 42 9d 03 02', lambda s: jsr(s['wide_person_x'])),
 ]
-# The game's code the hack relies on: (place, length): DoMMC1, which the hook goes on to.
-CHECKS = [(0xFDF4, 0x06)]
+# The game's code the hack relies on: (place, length): DoMMC1 after its first instruction (the
+# smooth scrolling's hook), the game's tests after each hook.
+CHECKS = [(0xFDF7, 0x03), ((0, 0xB8F8), 0x02), ((0, 0xB919), 0x0D), ((0, 0xB989), 0x04),
+          ((0, 0xB9C0), 0x03)]
 # The aids: (component, label, label_fr, hooks).
-AIDS = []
+AIDS = [
+    # Invincible: an enemy's hit (PlayerHit, LDA HitPoints / SEC / SBC PlyrDamage), the swamp
+    # (SBC #$02) and the barrier (SBC #$0F) take nothing; the message still says the damage.
+    ('invincible', 'Invincible', 'Invincible', [
+        (0xED29, 'a5 c5 38 e5 00', 'a5 c5 38 e9 00'),
+        (0xCDDF, 'a5 c5 38 e9 02', 'a5 c5 38 e9 00'),
+        (0xCE44, 'a5 c5 38 e9 0f', 'a5 c5 38 e9 00'),
+    ]),
+    # Smooth scrolling: DoMMC1's first instruction (INC $FFDF), which the NMI calls each frame.
+    ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'D\u00e9filement liss\u00e9 (RAM du jeu)', [
+        (0xFDF4, 'ee df ff', lambda s: jsr(s['wide_smooth'])),
+    ]),
+    # Level select: the field's Start test (LDA $47 / AND #$08): Select there, the next place.
+    ('level_select', 'Level select (in the field, Select: by the next town on the overworld)',
+     'S\u00e9lecteur de niveau (sur le terrain, Select : pr\u00e8s de la ville suivante, carte du monde)', [
+         (0xCAA2, 'a5 47 29 08', lambda s: jsr(s['wide_level'])),
+     ]),
+]
 
 # ---------------------------------------------------------------------------------------------
 # The builder (the same for the games of bank-switched PRG in 16 KiB banks, the last one fixed at

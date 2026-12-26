@@ -857,6 +857,50 @@ pub const AKUMAJOU_DENSETSU_JAPAN: &str = "Akumajou Densetsu (Japan) widescreen"
 pub const DRAGON_WARRIOR_USA: &str = "Dragon Warrior (USA) widescreen";
 
 const DRAGON_WARRIOR_USA_OPTIONS: &[HackOption] = &[
+    // The people of the towns and castles (the maps' only moving things: the fights are random)
+    // drawn in the margins, where they walk in the original too (DoSprites, bank 0). Off: the
+    // original screen.
+    HackOption {
+        key: "margin_enemies",
+        label: "People in the margins",
+        label_fr: "Habitants dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An enemy's hit (PlayerHit, $ED29), the swamp ($CDDF) and the barriers ($CE44) take
+    // no hit points.
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The player's x in pixels ($91:) reported each frame (DoMMC1, $FDF4).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // Select in the field: to the overworld by the next place (Tantagel, Brecconary, Garinham,
+    // Kol, Rimuldar, Hauksness, Cantlin, Charlock), the Wyvern wing's way ($CAA2, $DB14).
+    HackOption {
+        key: "level_select",
+        label: "Level select (in the field, Select: by the next town on the overworld)",
+        label_fr: "S\u{e9}lecteur de niveau (sur le terrain, Select : pr\u{e8}s de la ville suivante, carte du monde)",
+        bit: 4,
+        default: false,
+    },
 ];
 
 /// Name of the Dragon Warrior (USA) (Rev 1) widescreen patch.
