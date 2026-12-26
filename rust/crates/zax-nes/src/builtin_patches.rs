@@ -660,6 +660,15 @@ const GOONIES_JAPAN_OPTIONS: &[HackOption] = &[
         bit: 3,
         default: false,
     },
+    // The NMI's read of the pads ($8101): in play, Select puts the camera on the next stage's
+    // first screen (the game's table $D7CC) and enters it as a door does ($CA43).
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select: next stage)",
+        label_fr: "Sélecteur de niveau (Select : niveau suivant)",
+        bit: 4,
+        default: false,
+    },
 ];
 
 /// Name of the Castlevania II - Simon's Quest (USA) widescreen patch.

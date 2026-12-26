@@ -75,9 +75,14 @@ kicking, the RAM equal to the previous pack's at each of 60 frames but the main 
 own run against the unpatched game diverges the same way from frame 2900 (the task index moves
 the random numbers).
 
-There is no level select in this version: the game goes from one stage to the next through its
-doors and keys, the stage `$A3` following from the camera's screen (`$CA93`, `$D7CC`), with no
-entry of its own to start a stage from.
+Level select (component `level_select`): the game goes from one stage to the next through its
+doors and keys, the stage `$A3` following from the camera's screen (`$CA93`: the table `$D7CC`,
+pairs of screens [first, end) for each stage, `$FE` between stages, `$FF` its end). The NMI's read
+of the pads (`$8101`, in place of `JSR $837D`) is followed, in play (`$00` = 5), by a test of
+Select pressed (`$05` bit 5, eaten): the camera is put on the next stage's first screen (`$80`,
+`$81` = 0; past the last stage, the first) and the screen entered through the game's own entry
+(`$CA43`, the way its doors take: the zone, the list, the stage worked out again). The player keeps
+his place on the screen; the game's flags (keys, Goonies freed) are not changed.
 
 ## 4. Options
 
@@ -87,6 +92,7 @@ entry of its own to start a stage from.
 | 1 | `invincible` | Invincible / Invincible | off | the life's losses skipped, its gains kept (`$BE40`: `BMI` to the change's end) |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 more scanlines of CPU time |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the scroll `$80` bit 0 : `$18` reported before the NMI's game logic (`$8104`) |
+| 4 | `level_select` | Level select (Select: next stage) / Sélecteur de niveau (Select : niveau suivant) | off | in play, Select enters the next stage's first screen (`$8101`, the game's entry `$CA43`) |
 
 Not offered for this game, with the reason:
 
@@ -99,6 +105,8 @@ Not offered for this game, with the reason:
 
 - Options: each bit's code is named above. Checked in play: invincible kept the life full over
   3000 frames among the rats (without it the life fell to 5).
+- Level select: from stage 1, Select four times: `$A3` 2, 3, 4, 5, the
+  camera on screens `$0D`, `$19`, `$24`, `$33`, each stage drawn with the player on its ground.
 - Objects: the hack moves no spawn test (the list's window is the game's), so every object the
   game makes is still made; only the removal band on the other page is widened, with the option.
   Checked in play at M = 88: the rats walking out of the first room's right edge drawn in the
@@ -410,6 +418,58 @@ wide_far:
 @kept:
     RTS
 
+; Level select (the component level_select): the NMI's read of the pads ($8101, in place of
+; JSR $837D). In play ($00 = 5), Select pressed ($05 bit 5) puts the camera on the first screen
+; of the next stage and enters it through the game's own entry of a screen ($CA43: its doors'
+; way, the zone, the list, the stage $A3 worked out again from the screen). The stages are the
+; game's table at $D7CC (pairs of screens [first, end) a stage, $FE between stages, $FF its end;
+; stage n is the n-th run), read from the ROM; past the last stage, the first. The game's flags
+; (keys, Goonies freed) are not changed.
+WV_STAGE        = EXT + $2F0    ; the stage being looked for in the table
+wide_level:
+    JSR      $837D                  ; the game's read of the pads
+    LDA      $00
+    CMP      #$05
+    BNE      @done
+    LDA      $05
+    AND      #$20
+    BEQ      @done
+    LDA      $05                    ; Select eaten
+    AND      #$DF
+    STA      $05
+    LDA      $A3
+    CLC
+    ADC      #$01
+    STA      WV_STAGE
+@again:
+    LDY      #$FF                   ; walk the table: X the stage of the pair at Y
+    LDX      #$00
+@next:
+    INY
+    LDA      $D7CC,Y
+    CMP      #$FF
+    BEQ      @wrap
+    CMP      #$FE
+    BNE      @pair
+    INX
+    JMP      @next
+@pair:
+    CPX      WV_STAGE
+    BEQ      @found
+    INY                             ; skip the pair's end
+    JMP      @next
+@wrap:
+    LDA      #$01                   ; past the last stage: the first
+    STA      WV_STAGE
+    JMP      @again
+@found:
+    STA      $80                    ; the stage's first screen
+    LDA      #$00
+    STA      $81
+    JSR      $CA43
+@done:
+    RTS
+
 wide_end:
 ```
 
@@ -459,6 +519,11 @@ AIDS = [
     # Smooth scrolling: the NMI's game logic (JSR $8158).
     ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'Défilement lissé (RAM du jeu)', [
         (0x8104, '20 58 81', lambda s: jsr(s['wide_smooth'])),
+    ]),
+    # Level select: the NMI's read of the pads (JSR $837D): in play, Select goes to the next
+    # stage's first screen through the game's own entry of a screen ($CA43, as its doors do).
+    ('level_select', 'Level select (Select: next stage)', 'S\u00e9lecteur de niveau (Select : niveau suivant)', [
+        (0x8101, '20 7d 83', lambda s: jsr(s['wide_level'])),
     ]),
 ]
 
