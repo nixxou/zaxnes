@@ -113,6 +113,11 @@ nametables the same after a played run).
   (without the option: 79 to 49).
 - Level select: three Select on the title, then Start: the game starts at the Undersea Base
   (`$0422` = 3).
+- The other builds: the USA Rev 1 (the USA pack: the same code where the hack hooks and checks),
+  Europe (a PAL pack of the same code, `dd2-europe-widescreen.zxpk`) and Japan (Sou Setsu Ryuu II,
+  `dd2-japan-widescreen.zxpk`: the thrown things' removal at bank 5 `$A433`): each started from
+  power-on into mission 1, the margins drawn; the decoder is the USA one for all (the same mission
+  and screen tables).
 
 ### A. `src/wide.s`
 
@@ -411,6 +416,17 @@ size. The margins are the decoder's (Zaxnes, wide_decode/dd2.rs), from the game'
 
 NAME = 'Double Dragon II: The Revenge (USA) widescreen'
 SOURCE_CRC = 0x13C774DD         # Double Dragon II - The Revenge (USA), data without the header
+# The other builds: (name, region, places moved from the USA's). The Rev 1 has the USA's code where
+# the hack hooks and checks (the same pack); the European build (PAL) too, in a PAL pack; the
+# Japanese one (Sou Setsu Ryuu II) has the thrown things' removal where the disassembly has it.
+BUILDS = {
+    0x13C774DD: (NAME, 'ntsc', {}),
+    0x8A640AEF: (NAME, 'ntsc', {}),
+    0xAEB2D754: ('Double Dragon II: The Revenge (Europe) widescreen', 'pal', {}),
+    0xA66596D9: ('Sou Setsu Ryuu II: The Revenge (Japan) widescreen', 'ntsc',
+                 {(0x05, 0xA319): (0x05, 0xA433), (0x05, 0xA322): (0x05, 0xA43C)}),
+}
+BUILD = BUILDS[SOURCE_CRC]       # set by main() for the build being made
 MAPPERS = (4,)
 PRG_BANKS = 8                   # of 16 KiB
 FIXED = 0x0F                    # the fixed 8 KiB bank, at $E000
@@ -421,7 +437,8 @@ FIXED = 0x0F                    # the fixed 8 KiB bank, at $E000
 HOOKS = [
     (0xEC1E, '20 a0 d0', lambda s: jsr(s['wide_nmi'])),
     # The objects in the margins (margin_enemies, its bit read by the code): a sprite's x in the
-    # sprites' build, the sprite page's reversal, the thrown things' removal (bank 5; the USA build\n    # has it at $A319, the disassembly's $A433).
+    # sprites' build, the sprite page's reversal, the thrown things' removal (bank 5; the USA build
+    # has it at $A319, the disassembly's $A433).
     (0xEAAF, 'a5 20 ed d1 00 30 61 d0 5f a5 1f 9d 03 02',
      lambda s: jsr(s['wide_spx']) + bytes([0xB0, 0x63]) + jmp(0xEABD)),
     ((0x0E, 0xD0E2), 'a9 20 85 19', lambda s: jsr(s['wide_reverse'])),
@@ -547,20 +564,22 @@ def pack(data, out):
     extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
     code, sym = assemble(extra)
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
-    result = hackpack.Pack(NAME, code[:used], region='ntsc', mappers=MAPPERS)
+    name, region, moved = BUILD
+    result = hackpack.Pack(name, code[:used], region=region, mappers=MAPPERS)
 
     def hook(group, place, original, new):
         original = bytes.fromhex(original)
         new = new_bytes(new, sym)
         new = new + bytes([NOP]) * (len(original) - len(new))
         assert len(new) == len(original), place
+        place = moved.get(place, place)
         at = offset_of(place)
         assert data[at:at + len(original)] == original, f'{place}: not the expected bytes'
         group.hook(*pack_place(place), original, new)
 
     core = result.component('widescreen').group('core', label='Base', label_fr='Base')
     for place, length in CHECKS:
-        core.check(*pack_place(place), length)
+        core.check(*pack_place(moved.get(place, place)), length)
     for place, original, new in HOOKS:
         hook(core, place, original, new)
     for component, label, label_fr, places in AIDS:
@@ -580,7 +599,10 @@ def main():
     image = open(sys.argv[1], 'rb').read()
     header = 16 if image[:4] == b'NES\x1a' else 0
     data = image[header:]
-    assert zlib.crc32(data) == SOURCE_CRC, f'not {NAME[:-11]}'
+    global BUILD
+    crc = zlib.crc32(data)
+    assert crc in BUILDS, f'not a known build of {NAME[:-17]}'
+    BUILD = BUILDS[crc]
     if len(sys.argv) > 3 and sys.argv[2] == '--pack':
         pack(data, sys.argv[3])
         return

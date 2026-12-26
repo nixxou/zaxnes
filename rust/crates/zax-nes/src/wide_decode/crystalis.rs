@@ -33,6 +33,9 @@ pub static CRYSTALIS: Crystalis = Crystalis;
 
 /// CRC-32 of the USA build's data (PRG-ROM and CHR-ROM, iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x1335_CB05;
+/// CRC-32 of the USA and Europe build of the SNK 40th Anniversary Collection: one byte differs, in
+/// bank $17, nowhere the decoder reads.
+pub const SOURCE_CRC_USA_EUROPE: u32 = 0xBBE3_93DB;
 
 const AREA: u16 = 0x006C;
 const CAMERA_X: u16 = 0x07D8;

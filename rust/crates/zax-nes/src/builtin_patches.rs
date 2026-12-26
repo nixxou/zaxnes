@@ -945,13 +945,13 @@ const CRYSTALIS_USA_OPTIONS: &[HackOption] = &[
         bit: 3,
         default: false,
     },
-    // In play, Select held with Left or Right: the previous or next town (Leaf, Brynmaer, Oak,
+    // In play, Left or Right held and Select pressed: the previous or next town (Leaf, Brynmaer, Oak,
     // Nadare's, Portoa, Amazones, Joel, Zombie Town, Swan, Shyron, Goa, Sahara), entered by the
     // game's own area change ($CAB6).
     HackOption {
         key: "level_select",
-        label: "Level select (in play: Select + Left / Right, previous / next town)",
-        label_fr: "S\u{e9}lecteur de niveau (en jeu : Select + gauche / droite, ville pr\u{e9}c\u{e9}dente / suivante)",
+        label: "Level select (in play: hold Left / Right, press Select: previous / next town)",
+        label_fr: "S\u{e9}lecteur de niveau (en jeu : gauche / droite maintenu, Select : ville pr\u{e9}c\u{e9}dente / suivante)",
         bit: 4,
         default: false,
     },
@@ -1008,9 +1008,21 @@ const DD2_USA_OPTIONS: &[HackOption] = &[
     },
 ];
 
+/// Name of the Double Dragon II: The Revenge (USA) (Rev 1) widescreen patch.
+pub const DD2_USA_REV1: &str = "Double Dragon II: The Revenge (USA) (Rev 1) widescreen";
+
+/// Name of the Double Dragon II: The Revenge (Europe) widescreen patch.
+pub const DD2_EUROPE: &str = "Double Dragon II: The Revenge (Europe) widescreen";
+
+/// Name of the Sou Setsu Ryuu II: The Revenge (Japan) widescreen patch.
+pub const DD2_JAPAN: &str = "Sou Setsu Ryuu II: The Revenge (Japan) widescreen";
+
+/// Name of the Crystalis (USA, Europe) (SNK 40th Anniversary Collection) widescreen patch.
+pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Anniversary Collection) widescreen";
+
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 131] = [
+const CATALOGUE: [BuiltinPatch; 135] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4030,6 +4042,27 @@ const CATALOGUE: [BuiltinPatch; 131] = [
         idle_loop: Some((0xC900, 0xC904)),
     },
     BuiltinPatch {
+        name: CRYSTALIS_USA_EUROPE,
+        game: "Crystalis",
+        rom_name: "Crystalis (USA, Europe) (SNK 40th Anniversary Collection)",
+        source_crc: 0xBBE3_93DB,
+        // The USA pack: one byte of this build differs (bank $17), nowhere the hack or the
+        // decoder reads.
+        bps: &[],
+        pack_file: "crystalis-widescreen.zxpk",
+        options: CRYSTALIS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // The extension at $3000-$3FFF of the zone fantome.
+        zone_data: true,
+        // The main loop: the wait for the NMI ($C900-$C903).
+        idle_loop: Some((0xC900, 0xC904)),
+    },
+    BuiltinPatch {
         name: DD2_USA,
         game: "Double Dragon II: The Revenge",
         rom_name: "Double Dragon II - The Revenge (USA)",
@@ -4039,6 +4072,69 @@ const CATALOGUE: [BuiltinPatch; 131] = [
         // decoder's (`wide_decode/dd2.rs`: every mission's screens from the game's screen data).
         bps: &[],
         pack_file: "dd2-widescreen.zxpk",
+        options: DD2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // The extension at $3000-$3FFF of the zone fantome.
+        zone_data: true,
+        // The mission's main loop: the wait for its second NMI ($EDD9-$EDDE).
+        idle_loop: Some((0xEDD9, 0xEDDF)),
+    },
+    BuiltinPatch {
+        name: DD2_USA_REV1,
+        game: "Double Dragon II: The Revenge",
+        rom_name: "Double Dragon II - The Revenge (USA) (Rev 1)",
+        source_crc: 0x8A64_0AEF,
+        // The USA pack: this revision has the same code where the hack hooks and checks, and
+        // the same mission and screen tables the decoder reads.
+        bps: &[],
+        pack_file: "dd2-widescreen.zxpk",
+        options: DD2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // The extension at $3000-$3FFF of the zone fantome.
+        zone_data: true,
+        // The mission's main loop: the wait for its second NMI ($EDD9-$EDDE).
+        idle_loop: Some((0xEDD9, 0xEDDF)),
+    },
+    BuiltinPatch {
+        name: DD2_EUROPE,
+        game: "Double Dragon II: The Revenge",
+        rom_name: "Double Dragon II - The Revenge (Europe)",
+        source_crc: 0xAEB2_D754,
+        // A PAL pack of the USA code (`tools/build.py`, its BUILDS): the same places hooked and
+        // checked; the decoder the USA one.
+        bps: &[],
+        pack_file: "dd2-europe-widescreen.zxpk",
+        options: DD2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // The extension at $3000-$3FFF of the zone fantome.
+        zone_data: true,
+        // The mission's main loop: the wait for its second NMI ($EDD9-$EDDE).
+        idle_loop: Some((0xEDD9, 0xEDDF)),
+    },
+    BuiltinPatch {
+        name: DD2_JAPAN,
+        game: "Double Dragon II: The Revenge",
+        rom_name: "Sou Setsu Ryuu II - The Revenge (Japan)",
+        source_crc: 0xA665_96D9,
+        // Its own pack (`tools/build.py`, its BUILDS): the thrown things' removal at $A433 of
+        // bank 5 (the disassembly's place), the rest the USA's; the decoder the USA one.
+        bps: &[],
+        pack_file: "dd2-japan-widescreen.zxpk",
         options: DD2_USA_OPTIONS,
         after_other_way_state: None,
         advanced: false,

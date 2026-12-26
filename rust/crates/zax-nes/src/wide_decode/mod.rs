@@ -380,8 +380,10 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         dragonwarrior::SOURCE_CRC | dragonwarrior::SOURCE_CRC_REV1 => {
             Some(&dragonwarrior::DRAGON_WARRIOR)
         }
-        crystalis::SOURCE_CRC => Some(&crystalis::CRYSTALIS),
-        dd2::SOURCE_CRC => Some(&dd2::DOUBLE_DRAGON_2),
+        crystalis::SOURCE_CRC | crystalis::SOURCE_CRC_USA_EUROPE => Some(&crystalis::CRYSTALIS),
+        dd2::SOURCE_CRC | dd2::SOURCE_CRC_REV1 | dd2::SOURCE_CRC_EUROPE | dd2::SOURCE_CRC_JAPAN => {
+            Some(&dd2::DOUBLE_DRAGON_2)
+        }
         zelda1::SOURCE_CRC
         | zelda1::SOURCE_CRC_REV1
         | zelda1::SOURCE_CRC_COLLECTORS

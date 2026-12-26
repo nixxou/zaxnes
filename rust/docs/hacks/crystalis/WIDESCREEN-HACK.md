@@ -133,6 +133,8 @@ nametables the same after a played run, but for the hooks' return addresses on t
   and Select there: Leaf; the menu stays shut.
 - The camera's screen down is signed (`$FF` above an area's first screen, Brynmaer): the decoder
   reads it so.
+- Crystalis (USA, Europe) (SNK 40th Anniversary Collection): one byte differs from the USA build
+  (bank `$17`), nowhere the hack or the decoder reads: the USA pack; started with every hook found.
 
 ### A. `src/wide.s`
 
@@ -587,7 +589,7 @@ AIDS = [
     ]),
     # Level select: the playing frame's test of Select (LDA $4B / AND #$20, bank $1E).
     ('level_select', 'Level select (in play: hold Left / Right, press Select: previous / next town)',
-     'Sélecteur de niveau (en jeu : Select + gauche / droite, ville précédente / suivante)', [
+     'Sélecteur de niveau (en jeu : gauche / droite maintenu, Select : ville précédente / suivante)', [
          ((0x1E, 0xCBB4), 'a5 4b 29 20', lambda s: jsr(s['wide_level'])),
      ]),
 ]

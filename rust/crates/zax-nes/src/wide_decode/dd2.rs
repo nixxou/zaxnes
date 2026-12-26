@@ -26,6 +26,12 @@ pub static DOUBLE_DRAGON_2: DoubleDragon2 = DoubleDragon2;
 
 /// CRC-32 of the USA build's data (PRG-ROM and CHR-ROM, iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x13C7_74DD;
+/// CRC-32 of the USA Rev 1's data: the same mission and screen tables.
+pub const SOURCE_CRC_REV1: u32 = 0x8A64_0AEF;
+/// CRC-32 of the European build's data (PAL): the same mission and screen tables.
+pub const SOURCE_CRC_EUROPE: u32 = 0xAEB2_D754;
+/// CRC-32 of the Japanese build's data (Sou Setsu Ryuu II): the same mission and screen tables.
+pub const SOURCE_CRC_JAPAN: u32 = 0xA665_96D9;
 
 const MISSION: u16 = 0x0422;
 const CAMERA_X: u16 = 0x00D0;
