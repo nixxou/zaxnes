@@ -85,3 +85,18 @@ Method:
   other page inside the margin, kind/ai from tbl_92DA/9282 by script, anim from a cache of the
   kind's first drawn anim; skipped in the object loop (hook FDF3 -> FE73), grey, removed when its
   spawner reaches the screen page (before the script runs: original timing kept).
+- CV3 A3 facts (round 3): horizontal rooms keep spawners on the other page (sub_83CD drops only
+  in vertical rooms, 8401); 6 spawner slots = 6 columns of 64 px, [-64-k, 320-k) around the
+  screen (k = cam & 63; load sub_80FC: slot = col mod 6, template tbl_A03F: script, x, y, cfg,
+  delay). Scripts test 07E0 (page) and make nothing off page. Object loop FDEB-FE7E: FE03 scroll
+  shift B906, FE0B JSR B1FB, AI, move, anim, FE73 B730 (not drawn + removal: kinds 90+ and
+  B806=0 removed at once on page 1). Sprite engine bank 1A 8001: per slot anim 0400, flags 0470,
+  spr_A 0454 (to 00), y, x (to 01/02), sub_8079 reads type 048C, anim, facing 04A8.
+- CV3 A3 plan: slotless previews. Spawner hook (fixed FE8B JSR 84EA): after the handler, list
+  previews = spawners on the other page inside the margin (+ room data columns past the loaded
+  window), kind tbl_92DA[script], positional scripts only (not the edge-table ones). Builder hook
+  bank 1A 8041 (LDX 04 / LDY 07): draw each preview through sub_8079 on a borrowed empty slot
+  (anim 0, restored after), grey via WIDE_SPRHI+1 bit 0. Anim/type/facing/palette per kind from a
+  cache filled in wide_vis by real objects (EXT 3400/3500/3600/3800). Gameplay untouched: the
+  real spawner's script runs as in the original. A6: previews take no slot (slotless inherent);
+  margin_reserve = objects kept past the game's 48-px band removed when no enemy slot is free.
