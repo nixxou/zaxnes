@@ -496,9 +496,49 @@ const CITYCONNECTION_USA_OPTIONS: &[HackOption] = &[
     },
 ];
 
+/// Name of the Gradius (USA) widescreen patch.
+pub const GRADIUS_USA: &str = "Gradius (USA) widescreen";
+
+const GRADIUS_USA_OPTIONS: &[HackOption] = &[
+    // No death from a touch (an object, a shot, the terrain): it goes on as when the shield
+    // takes it, the shield kept.
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time ($5006 = 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($3F:$3E) and its fraction ($3D) reported at the NMI's end.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // A testing aid: Select puts the camera at the stage's end, its boss counted as beaten;
+    // the game's end of the stage follows, then the next one.
+    HackOption {
+        key: "level_select",
+        label: "None",
+        label_fr: "None",
+        bit: 4,
+        default: false,
+    },
+];
+
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 109] = [
+const CATALOGUE: [BuiltinPatch; 110] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -3064,6 +3104,30 @@ const CATALOGUE: [BuiltinPatch; 109] = [
         zone_data: true,
         // The main loop's wait for the NMI: LDA $63 / AND #$1E... BEQ (the NMI runs the game).
         idle_loop: Some((0xD149, 0xD16E)),
+    },
+    BuiltinPatch {
+        name: GRADIUS_USA,
+        game: "Gradius",
+        rom_name: "Gradius (USA)",
+        source_crc: 0x350D_835E,
+        // A hack pack (`gradiuswide`, `tools/build.py --pack`): the code in the zone fantôme,
+        // the hooks checked and applied by the core (the frame's settings, the aids). The margins
+        // are the margin decoder's (`wide_decode/gradius.rs`: the right one from the nametables, the
+        // left one from what the screen showed); 120 pixels a side, the columns the game draws
+        // ahead. The objects stay on the original screen.
+        bps: &[],
+        pack_file: "gradius-widescreen.zxpk",
+        options: GRADIUS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop: JMP $8067 (the game runs in the NMI).
+        idle_loop: Some((0x8067, 0x806A)),
     },
 ];
 

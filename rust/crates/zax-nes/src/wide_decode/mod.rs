@@ -28,7 +28,9 @@ mod ff1;
 mod journeytosilius;
 mod former_dawn;
 mod ghostsngoblins;
+mod gradius;
 pub mod guest;
+mod history;
 mod jackiechan;
 mod kirby;
 mod kungfu;
@@ -391,6 +393,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         | journeytosilius::SOURCE_CRC_EUROPE
         | journeytosilius::SOURCE_CRC_JAPAN => Some(&journeytosilius::JourneyToSilius),
         kungfu::SOURCE_CRC => Some(&kungfu::KungFu),
+        gradius::SOURCE_CRC => Some(&gradius::GRADIUS),
         kirby::SOURCE_CRC => Some(&kirby::Kirby),
         crc if kirby::OTHER_CRCS.contains(&crc) => Some(&kirby::Kirby),
         ducktales::SOURCE_CRC | ducktales::SOURCE_CRC_EUROPE => Some(&ducktales::USA),

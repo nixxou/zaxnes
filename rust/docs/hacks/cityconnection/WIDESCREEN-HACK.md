@@ -46,9 +46,9 @@ The margins are the nametables' ring (the extension's 128 pixels a side). The ob
 original screen: their 8-bit positions are moved by each kind's code (about forty places), not
 widened in this version.
 
-With M = 0 the hack changes nothing but the settings' cycles: 2000 frames driving and throwing,
-the RAM equal to the unpatched game's for 1150 frames, then a frame shifted by those cycles in the
-NMI (the game runs there; timing only).
+With M = 0 and the options off the hack changes nothing: 2000 frames driving and throwing, the
+RAM equal to the unpatched game's at each of 40 frames (with `no_slowdown`, on by default, the lag
+frames the game has go, and the runs part).
 
 ## 4. Options
 
