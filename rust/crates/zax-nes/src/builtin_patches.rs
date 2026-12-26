@@ -725,6 +725,15 @@ const CASTLEVANIA2_USA_OPTIONS: &[HackOption] = &[
         bit: 4,
         default: false,
     },
+    // An object made at a wide edge only with two enemy slots (6-17) free, and kept past the
+    // game's 64 pixels only while one is: the margins never take the last slot.
+    HackOption {
+        key: "margin_reserve",
+        label: "The margins' enemies never take the last free slot",
+        label_fr: "Les ennemis des marges ne prennent jamais la dernière case libre",
+        bit: 9,
+        default: true,
+    },
 ];
 
 /// Name of the Legacy of the Wizard (USA) widescreen patch.
