@@ -635,9 +635,39 @@ const CASTLEVANIA2_USA_OPTIONS: &[HackOption] = &[
     },
 ];
 
+/// Name of the Legacy of the Wizard (USA) widescreen patch.
+pub const LEGACY_OF_THE_WIZARD_USA: &str = "Legacy of the Wizard (USA) widescreen";
+
+const LEGACY_OF_THE_WIZARD_USA_OPTIONS: &[HackOption] = &[
+    // No life lost ($E7CE, $E7DB return at once).
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time ($5006 = 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The scroll ($1D : $1C) reported at the NMI's scroll.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+];
+
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 113] = [
+const CATALOGUE: [BuiltinPatch; 114] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -3296,6 +3326,29 @@ const CATALOGUE: [BuiltinPatch; 113] = [
         zone_data: true,
         // The main loop: the wait for the NMI ($C03C-$C03E).
         idle_loop: Some((0xC03C, 0xC03F)),
+    },
+    BuiltinPatch {
+        name: LEGACY_OF_THE_WIZARD_USA,
+        game: "Legacy of the Wizard",
+        rom_name: "Legacy of the Wizard (USA)",
+        source_crc: 0xF181_C021,
+        // A hack pack (`legacyofthewizardwide`, `tools/build.py --pack`): the code in the zone
+        // fantôme, the hooks checked and applied by the core (the frame's settings, the aids). The
+        // margins are the margin decoder's (`wide_decode/lotw.rs`: the room's map the game keeps in
+        // RAM). The objects stay on the original screen.
+        bps: &[],
+        pack_file: "legacyofthewizard-widescreen.zxpk",
+        options: LEGACY_OF_THE_WIZARD_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop's wait for the NMI ($C158-$C15B).
+        idle_loop: Some((0xC158, 0xC15C)),
     },
 ];
 
