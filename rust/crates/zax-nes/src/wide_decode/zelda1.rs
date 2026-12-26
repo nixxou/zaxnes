@@ -24,9 +24,10 @@
 //! As the camera goes from one screen to the next, the ring of two nametables holds both, either
 //! way round, and the screen up or down is drawn row by row: so for each row the decoder tries
 //! the room in play and those around it at the row's place on the ring, and keeps the one whose
-//! tiles the centre shows; a row nothing matches (the title, a cave, the status bar) is left to
-//! the nametables. The margins show the screens left and right of that one in the same row of
-//! the grid, nothing past the grid's edges.
+//! tiles the centre shows. The margins show the screens left and right of that one in the same row
+//! of the grid, nothing past the grid's edges; a row nothing matches (the status bar, the title, a
+//! dungeon, a cave, the menu) keeps empty margins: the other nametable holds another screen or a
+//! copy of the status bar there.
 
 use std::sync::Mutex;
 
@@ -75,14 +76,12 @@ impl MarginDecoder for Zelda1 {
         columns: &mut dyn Iterator<Item = i32>,
         out: &mut Vec<DecodedTile>,
     ) -> bool {
-        // The playfield's rows outside the overworld (a dungeon, a cave, the menu) keep empty
-        // margins: the other nametable holds another screen there.
-        let playfield = (PLAYFIELD_TOP..PLAYFIELD_TOP + 22).contains(&i32::from(row.coarse_y()));
+        // Outside the overworld (a dungeon, a cave, the menu) the margins stay empty.
         if memory.ram(LEVEL) != 0 {
-            return playfield;
+            return true;
         }
         let Ok(mut cache) = self.cache.lock() else {
-            return false;
+            return true;
         };
         let world = World { memory };
         let room = memory.ram(ROOM);
@@ -148,10 +147,10 @@ impl MarginDecoder for Zelda1 {
             }
         }
         let Some((matching, edge, grid_y, tile_row)) = best else {
-            return playfield;
+            return true;
         };
         if matching < CENTRE_MATCHES {
-            return playfield;
+            return true;
         }
         for column in columns {
             if let Some((tile, palette)) =

@@ -797,9 +797,32 @@ const CASTLEVANIA3_USA_OPTIONS: &[HackOption] = &[
     },
 ];
 
+/// Name of the Legend of Zelda, The (USA) widescreen patch.
+pub const ZELDA1_USA: &str = "The Legend of Zelda (USA) widescreen";
+
+const ZELDA1_USA_OPTIONS: &[HackOption] = &[
+    // A hit deals no damage: Link_BeHarmed's PRG-RAM copy ($7B5B) patched while the NMI's update
+    // runs ($E570), its bytes the game's again before it ends; the push back stays.
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 0,
+        default: false,
+    },
+    // Nearly a frame more of CPU time ($5006 = 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 1,
+        default: true,
+    },
+];
+
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 115] = [
+const CATALOGUE: [BuiltinPatch; 116] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -3505,6 +3528,29 @@ const CATALOGUE: [BuiltinPatch; 115] = [
         zone_data: true,
         // The main loop: the random value stirred while the NMI runs the frame ($E047-$E052).
         idle_loop: Some((0xE047, 0xE053)),
+    },
+    BuiltinPatch {
+        name: ZELDA1_USA,
+        game: "The Legend of Zelda",
+        rom_name: "Legend of Zelda, The (USA)",
+        source_crc: 0x3FE2_72FB,
+        // A hack pack (`zelda1wide`, `tools/build.py --pack`): the code in the zone fantôme, the
+        // hook checked and applied by the core (the frame's settings, the aids). The margins are the
+        // margin decoder's (`wide_decode/zelda1.rs`: the overworld's screens around the one shown,
+        // from the game's room data); the dungeons, caves and menus show none.
+        bps: &[],
+        pack_file: "zelda1-widescreen.zxpk",
+        options: ZELDA1_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop: the wait for the NMI ($E45B-$E45D).
+        idle_loop: Some((0xE45B, 0xE45E)),
     },
 ];
 
@@ -6251,7 +6297,15 @@ pub fn for_data_crc(crc: u32) -> Option<&'static BuiltinPatch> {
 /// Adventure of Link (Europe)" is Zelda II's, "Mega Man 3" is no one's).
 #[must_use]
 pub fn for_game_name(name: &str) -> Option<&'static BuiltinPatch> {
-    let wanted = words(name);
+    let mut wanted = words(name);
+    // A title whose article comes after it, as No-Intro writes them ("Legend of Zelda, The").
+    if let Some(at) = name.find(", The").filter(|&at| !name[..at].contains('(')) {
+        let title = words(&name[..at]).len();
+        if wanted.get(title).is_some_and(|word| word == "the") {
+            let article = wanted.remove(title);
+            wanted.insert(0, article);
+        }
+    }
     // The longest game that names it, and not one whose number goes on ("Super Mario Bros. 3"
     // is not "Super Mario Bros.", "Castlevania II" not "Castlevania"); of a game's several
     // builds, the first listed (`max_by_key` keeps the last of equals: the list reversed).
@@ -6593,7 +6647,10 @@ mod tests {
         );
         assert!(for_game_name("Final Fantasy II (Japan)").is_none());
         assert!(for_game_name("Final Fantasy III (Japan)").is_none());
-        assert!(for_game_name("Legend of Zelda, The (USA)").is_none());
+        assert_eq!(
+            for_game_name("Legend of Zelda, The (USA)").map(|patch| patch.name),
+            Some(ZELDA1_USA)
+        );
         assert!(for_game_name("").is_none());
     }
 
