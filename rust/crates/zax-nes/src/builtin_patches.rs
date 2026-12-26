@@ -649,6 +649,15 @@ const CASTLEVANIA2_USA_OPTIONS: &[HackOption] = &[
 pub const LEGACY_OF_THE_WIZARD_USA: &str = "Legacy of the Wizard (USA) widescreen";
 
 const LEGACY_OF_THE_WIZARD_USA_OPTIONS: &[HackOption] = &[
+    // The objects (made with the room, living in all of it) drawn in the margins: their x on 16
+    // bits at the game's draw ($C30D); off, the original screen's 16 columns.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
     // No life lost ($E7CE, $E7DB return at once).
     HackOption {
         key: "invincible",
@@ -3345,7 +3354,7 @@ const CATALOGUE: [BuiltinPatch; 114] = [
         // A hack pack (`legacyofthewizardwide`, `tools/build.py --pack`): the code in the zone
         // fantôme, the hooks checked and applied by the core (the frame's settings, the aids). The
         // margins are the margin decoder's (`wide_decode/lotw.rs`: the room's map the game keeps in
-        // RAM). The objects stay on the original screen.
+        // RAM). The room's objects are drawn in the margins (`margin_enemies`).
         bps: &[],
         pack_file: "legacyofthewizard-widescreen.zxpk",
         options: LEGACY_OF_THE_WIZARD_USA_OPTIONS,

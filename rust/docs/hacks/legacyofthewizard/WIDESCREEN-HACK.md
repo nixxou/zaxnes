@@ -37,16 +37,26 @@ The background of the margins is the emulator's Legacy of the Wizard margin deco
 
 | Place | The game's | The hack's |
 |---|---|---|
-| `$D351` (`JSR $D41D`) | the NMI's end: the banks restored | `wide_nmi`: the frame's settings (margin up to 248), then the banks |
+| `$D351` (`JSR $D41D`) | the NMI's end: the banks restored | `wide_nmi`: the frame's settings (margin up to 248, the objects' range, 24 lines of overclock for their draw), then the banks |
+| `$C30D` (`LDA $040C,Y`) | an object's two sprites: x = (column - camera's) x 16 + fine, the object hidden past 16 columns, its right sprite from x `$EF` | `wide_obj`: with `margin_enemies` the same x on 16 bits, the object drawn from K = (M + 31) / 16 columns past each edge, each sprite with the high byte of its x, one past [-(M + 7), 256 + M) hidden; off, the game's code (the high bytes 0) |
 
 The margins are the decoder's: rows 0-23 from the room's map in RAM, as the game would draw them
 (each row only when most of its centre shows the map), nothing past the room's ends; the status
 bar's margins, and those of screens that are not a room (the house, the menus), stay empty: the
 ring holds only 16 pixels past the screen's edges.
 
-The objects stay on the original screen.
+The objects (16 of 16 bytes at `$0400`: monsters, their fireballs, the treasures) are all made with
+the room (its loader, bank `$0D`) and live in all of it (`$F628` runs them wherever the camera is);
+only their draw (`$C2DB`) keeps them to the screen's 16 metatile columns. So `margin_enemies` is a
+draw: no spawn test moves, nothing is made ahead or asleep (no `margin_edge_spawns`,
+`margin_freeze` or `margin_reserve`), and the collisions are room coordinates as before (the
+player's sword and magic, the monsters' contact: no `attacks_4_3`). Checked: with the option on at
+margin 248, the same 2600 frames give the game's RAM equal to the unpatched game's but for the OAM
+page and the draw's temporary `$08` (the 24 lines of overclock cover the longer draw: without
+them a frame was lost after 1750 frames); in the dungeon's first room, monsters shown in the right
+margin with the option, none without it.
 
-With M = 0 and the options off the hack changes nothing: 2600 frames from power-on, through the
+With M = 0, or at margin 248, and the options off the hack changes nothing: 2600 frames from power-on, through the
 house and its menus, the walk outside and the climb down into the dungeon, the RAM equal to the
 unpatched game's at each of 52 frames.
 
@@ -57,6 +67,7 @@ There is no level select: the game is one dungeon of rooms joined by ladders and
 
 | Bit | Key | Label | Default | What it does |
 |---|---|---|---|---|
+| 0 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the room's objects drawn in the margins (`$C30D`) |
 | 1 | `invincible` | Invincible / Invincible | off | the life's losses return at once (`$E7CE`: `CLC`, `$E7DB`: `SEC`, as when life is left) |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 more scanlines of CPU time |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the scroll `$1D` : `$1C` reported at the NMI's scroll (`$D357`) |
@@ -65,7 +76,7 @@ There is no level select: the game is one dungeon of rooms joined by ladders and
 
 - Options: each bit's code is named above. Checked in play: in the dungeon's first room, among
   its creatures for 6000 frames, the life stayed at 97 with invincible (without it it fell to 46).
-- Objects: the hack does not move the game's spawn tests.
+- Objects: the hack does not move the game's spawn tests (the room's loader makes them all).
 - The decoder reads the map (`$0500`), the metatile table's address (`$79`) and the camera
   (`$7C`, `$7B`, placed against each row's own scroll) as the game writes them. Checked against
   the nametables: outside the house at three camera places across the 1024 pixels (every tile of
@@ -85,7 +96,8 @@ There is no level select: the game is one dungeon of rooms joined by ladders and
 ; A room is 64 metatiles across; the game keeps its map in RAM ($0500) and draws a metatile
 ; column only 16 pixels past the edge it scrolls toward. The margin decoder
 ; (wide_decode/lotw.rs) draws the margins from that map, past the room's ends nothing, the status
-; bar's empty. The objects stay on the original screen in this version.
+; bar's empty. The room's objects (made with it, living in all of it) are drawn in the margins
+; at the game's draw ($C30D, option margin_enemies).
 
 EXT             = $3000
 WIDE_HOST       = EXT + $002    ; R: margin the host offers on each side
@@ -94,8 +106,32 @@ WIDE_LEFT       = EXT + $004    ; W: background extents
 WIDE_RIGHT      = EXT + $005
 WIDE_OVERCLOCK  = EXT + $006    ; W: extra CPU time each frame, in scanlines
 WIDE_OPTIONS    = EXT + $00A    ; R: the options' bits 0-7
+OPT_ENEMIES     = $01           ; margin_enemies
 OPT_NO_SLOWDOWN = $04           ; no_slowdown
+WIDE_SPRHI      = EXT + $100    ; W: + 4 n: high byte of the x of sprite n; + 4 n + 1 its flags
 REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
+
+WV_M            = EXT + $200    ; margin of this frame
+WV_MOBJ         = EXT + $201    ; margin the objects are drawn in (0: margin_enemies off)
+WV_K            = EXT + $202    ; metatile columns past each edge an object is drawn from
+WV_KW           = EXT + $203    ; 16 + 2 K: the columns the drawn objects span
+WV_D            = EXT + $204    ; the object's column - the camera's
+WV_XH           = EXT + $205    ; the high byte of its x
+WV_LOL          = EXT + $206    ; the drawn range [-(M + 8), 256 + M), signed 16-bit
+WV_LOH          = EXT + $207
+WV_HIL          = EXT + $208    ; (its high byte always 1)
+
+; The objects (16 of 16 bytes at $0400 + Y): $0401 kind, $040C fine x, $040D column, $040E y,
+; $040F a shake of kind 1. The camera: $7C column, $7B fine.
+OBJ_KIND        = $0401
+OBJ_FINE        = $040C
+OBJ_COLUMN      = $040D
+OBJ_Y           = $040E
+OBJ_SHAKE       = $040F
+CAM_FINE        = $7B
+CAM_COLUMN      = $7C
+DRAW_REST       = $C310         ; the game's draw of an object, past its first instruction
+DRAW_HIDDEN     = $C35A         ; its end: both sprites hidden
 
 .ifndef MAX_MARGIN
 MAX_MARGIN      = 248
@@ -104,6 +140,7 @@ MAX_MARGIN      = 248
 OVERCLOCK_LINES = 0
 NO_SLOWDOWN_LINES = 255
 .endif
+OBJECT_LINES    = 24            ; the objects' draw in the margins, 16 objects
 
 ; The game.
 SCROLL          = $1C           ; the scroll x, $1D its bit 8 (the nametable)
@@ -123,15 +160,51 @@ wide_nmi:
 @margin:
     AND      #$F8
     STA      WIDE_REQ
+    STA      WV_M
     LDA      #$FF
     STA      WIDE_LEFT
     STA      WIDE_RIGHT
+    ; The objects' margin: with margin_enemies, the margin; K = (M + 31) / 16 columns past
+    ; each edge, the drawn range [-(M + 7), 256 + M).
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ENEMIES
+    BEQ      @objects
+    LDA      WV_M
+@objects:
+    STA      WV_MOBJ
+    CLC
+    ADC      #31
+    ROR      A                          ; the carry in: M + 31 up to 279
+    LSR      A
+    LSR      A
+    LSR      A
+    STA      WV_K
+    ASL      A
+    CLC
+    ADC      #16
+    STA      WV_KW
+    LDA      WV_MOBJ                    ; -(M + 7): a sprite showing one pixel at least
+    CLC
+    ADC      #$07
+    EOR      #$FF
+    CLC
+    ADC      #$01
+    STA      WV_LOL
+    LDA      #$FF
+    STA      WV_LOH
+    LDA      WV_MOBJ
+    STA      WV_HIL
     LDA      WIDE_OPTIONS
     AND      #OPT_NO_SLOWDOWN
     BEQ      @normal
     LDA      #NO_SLOWDOWN_LINES
     BNE      @clock
 @normal:
+    LDA      WV_MOBJ                    ; the objects' 16-bit draw: 24 lines more
+    BEQ      @plain
+    LDA      #OVERCLOCK_LINES + OBJECT_LINES
+    BNE      @clock
+@plain:
     LDA      #OVERCLOCK_LINES
 @clock:
     STA      WIDE_OVERCLOCK
@@ -150,6 +223,123 @@ wide_smooth:
     LDA      #$03
     STA      REPORT
     JMP      SCROLL_SET
+
+; ---------------------------------------------------------------------------- ;
+; An object's two sprites ($C30D, in place of LDA $040C,Y; Y the object, X its OAM bytes). The
+; game: x = (column - camera's) * 16 + fine, the object hidden past 16 columns (256 pixels),
+; its right sprite hidden from x $EF. Here, with the objects' margin, the same x on 16 bits: the
+; object drawn from K columns past each edge, each sprite with the high byte of its x, one
+; past [-(M + 7), 256 + M) hidden. The objects all live in the room (made at its load), so
+; nothing else changes. Off: the game's code, the sprites' high bytes 0.
+wide_obj:
+    LDA      WV_MOBJ
+    BNE      @wide
+    STA      WIDE_SPRHI,x
+    STA      WIDE_SPRHI + 4,x
+    LDA      OBJ_FINE,y
+    JMP      DRAW_REST
+@wide:
+    LDA      OBJ_FINE,y
+    SEC
+    SBC      CAM_FINE
+    AND      #$0F
+    STA      $08
+    LDA      OBJ_COLUMN,y
+    SBC      CAM_COLUMN
+    STA      WV_D
+    CLC                                 ; -K <= d < 16 + K
+    ADC      WV_K
+    CMP      WV_KW
+    BCC      @drawn
+    JMP      DRAW_HIDDEN
+@drawn:
+    LDA      WV_D                       ; x = d * 16 + fine
+    ASL      A
+    ASL      A
+    ASL      A
+    ASL      A
+    ORA      $08
+    STA      $08
+    LDA      WV_D
+    CMP      #$80
+    ROR      A
+    CMP      #$80
+    ROR      A
+    CMP      #$80
+    ROR      A
+    CMP      #$80
+    ROR      A
+    STA      WV_XH
+    LDA      OBJ_KIND,y                 ; kind 1's shake, as the game adds it
+    CMP      #$01
+    BNE      @shaken
+    LDA      OBJ_SHAKE,y
+    BEQ      @shaken
+    CLC
+    ADC      $08
+    STA      $08
+    BCC      @carried
+    INC      WV_XH
+@carried:
+    LDA      #$00
+    STA      OBJ_SHAKE,y
+@shaken:
+    LDA      OBJ_Y,y                    ; the game's y
+    CLC
+    ADC      #$2B
+    STA      $0200,x
+    STA      $0204,x
+    LDA      #$00
+    STA      WIDE_SPRHI + 1,x
+    STA      WIDE_SPRHI + 5,x
+    LDA      $08                        ; the left sprite
+    STA      $0203,x
+    LDA      WV_XH
+    STA      WIDE_SPRHI,x
+    JSR      in_drawn
+    BCS      @left
+    LDA      #$EF
+    STA      $0200,x
+@left:
+    LDA      $08                        ; the right sprite, 8 pixels on
+    CLC
+    ADC      #$08
+    STA      $08
+    STA      $0207,x
+    LDA      WV_XH
+    ADC      #$00
+    STA      WV_XH
+    STA      WIDE_SPRHI + 4,x
+    JSR      in_drawn
+    BCS      @right
+    LDA      #$EF
+    STA      $0204,x
+@right:
+    RTS
+
+; Whether x WV_XH:$08 is in the drawn range [-(M + 7), 256 + M): C set.
+in_drawn:
+    LDA      $08
+    CMP      WV_LOL
+    LDA      WV_XH
+    SBC      WV_LOH
+    BVC      @lo
+    EOR      #$80
+@lo:
+    BMI      @out
+    LDA      $08
+    CMP      WV_HIL
+    LDA      WV_XH
+    SBC      #$01
+    BVC      @hi
+    EOR      #$80
+@hi:
+    BPL      @out
+    SEC
+    RTS
+@out:
+    CLC
+    RTS
 
 wide_end:
 ```
@@ -179,10 +369,12 @@ PRG_BANKS = 8
 # the fixed bank. The NMI's end (JSR $D41D): the frame's settings.
 HOOKS = [
     (0xD351, '20 1d d4', lambda s: jsr(s['wide_nmi'])),
+    # An object's two sprites: their x on 16 bits, drawn in the margins.
+    (0xC30D, 'b9 0c 04', lambda s: jmp(s['wide_obj'])),
 ]
 # The game's code the hack's code relies on: (place, length): the banks' restore and the scroll
-# the hooks go on to, the life's losses' callers' targets.
-CHECKS = [(0xD41D, 0x06), (0xD36E, 0x06), (0xE7D0, 0x0B), (0xE7DD, 0x13)]
+# the hooks go on to, the life's losses' callers' targets, the object's draw the hook goes on to.
+CHECKS = [(0xD41D, 0x06), (0xD36E, 0x06), (0xE7D0, 0x0B), (0xE7DD, 0x13), (0xC310, 0x53)]
 # The aids: (component, label, label_fr, hooks).
 AIDS = [
     # Invincible: the life's two losses return at once, the player alive (a point, $E7CE: CLC as
