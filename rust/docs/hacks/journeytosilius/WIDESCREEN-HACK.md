@@ -118,7 +118,7 @@ in and out `$E356`/`$E407` and the tables' clearing `$CE32` (fixed bank), the sl
 | `level_select` | 0 | off | testing aid (a component of its own: also without the widescreen): the game pauses on Select or Start; Select in the pause, seen at the pause's read of the buttons (`$C1E2`, Europe `$C1FA`, `JSR $C86E`, held `$0162` bit 5 against its last read), sets `$DB`, the game's "stage cleared" (`$C21F`): the next stage follows |
 | `invincible` | 1 | off | testing aid: Jay takes no damage (enemies, bosses, spikes); the pits still kill (held there, Jay would fall for ever) |
 | `no_slowdown` | 2 | on | the extension's overclock at 255 lines: no lag frames |
-| `smooth_scroll` | 3 | off | the camera reported for Zaxnes' smooth scrolling (a component of its own: also without the widescreen) |
+| `smooth_scroll` | 3 | off | the camera reported for Zaxnes' smooth scrolling (a component of its own: also without the widescreen). Checked 2026-12-26 (probe `SMOOTHLOG`, stage 1 walking right, 2400 frames): on the 522 frames the camera moved (margin 128 and 0) the camera reported across is the playfield's scroll the PPU drew, 0 pixels off, lag 0: the next picture's; y is reported at the same place (not measured by the probe, which reads x) |
 | `margin_enemies` | 4 | on | the enemies (and their shots) live and show in the margins; off, the game's bounds |
 | `margin_freeze` | 5 | on | an enemy in a margin sleeps until it reaches the original screen; off, it is awake there |
 | `margin_freeze_tint` | 6 | on | the asleep enemies drawn in grey |
