@@ -47,7 +47,17 @@ mansions scroll across (checked in play, below).
 | bank 0 `$AC1A` (`LDX $04` / `LDY $07`) | the draw's end | `wide_draw_end`: the base back on the screen |
 | bank 1 `$806D` (`SEC` / `SBC $53` / `STA $01` / `LDA $00` / `SBC $54`) | the area's list: an entry's x against the camera, on its page or not | `wide_listx`: with `margin_enemies` the window is the wide view [-M, 256 + M) |
 | bank 1 `$80A4` (`LDA $01` / `CMP #$FC` / `BCS` / `CMP #$04` / `BCC`) | an entry made at an edge of the screen (x < 4 or >= 252) | `wide_listedge`: off the screen's page, at the wide view's edges; on it, the game's edges |
-| bank 1 `$8168` (`LDA $01` / `STA $0348,X`) | the made object's x | `wide_place`: on the other page, its status's page bit set |
+| bank 1 `$8168` (`LDA $01` / `STA $0348,X`) | the made object's x | `wide_place`: on the other page, its status's page bit set; with `margin_freeze` noted asleep |
+| bank 1 `$8036` (`LDX #$00` / `LDY #$FC`) | the list's pass | `wide_pass`: the previews noted anew |
+| bank 1 `$81AA` (`LDA $03C6,X` / `AND #$42` / `BNE`) | the enemies' loop: an object hidden down skipped | `wide_run`: also one asleep (once started) |
+| bank 1 `$88E3` (`LDA $03C6,X`) | the whip's test of an enemy: status 0 | `wide_hit`: with `simon_attacks_4_3` off, also one hidden across within 128 pixels |
+| bank 1 `$8986` (`LDA $03C6,X`) | a sub-weapon's own test: status 0 | `wide_shot`: the same for the weapon |
+| bank 1 `$89D4` (`LDA $03C6,Y`) | a sub-weapon's test of an enemy | `wide_target`: the same, both x on 9 bits |
+| bank 1 `$9645` (`LDA $03C6,X`) | kind `$0D` sends only on the screen | `wide_gen`: with `margin_edge_spawns`, in the wide view, two slots free |
+| bank 1 `$8493` (`LDA $03C6,Y`) | kind `$0E`'s part made only on the screen | `wide_gen_y`: with `margin_enemies`, in the wide view |
+| bank 1 `$849A`, `$9653` (`JSR` / `JMP $DE7B`) | the sent object placed on its sender | `wide_child`: also its sender's page and hidden bits |
+| `$E18C`, `$E195`, `$E1AA` (`LDA $03D8,X` / `AND #$02`) | an object kept to the screen (bit 1) removed past [12, 252) and when the scroll takes it across | `wide_bound`: one on the other page follows the others' rules (page toggled, the band) |
+| bank 0 `$AC1A` (the draw's end) | | `wide_previews`: the asleep pictures drawn through the game's `$AADC` |
 
 The margins are the ring's, 88 pixels a side (the block drawn ahead), limited to the area in the
 game (`$2C` = 3) when the area kept is the one `$70` points to: the left extent is the camera's x
@@ -67,9 +77,10 @@ a margin up to 88 and the objects kept within M + 32 pixels (120), the other pag
 the right side ([0, 120)) and the left ([136, 256)) never meet.
 
 - With `margin_enemies` an object hidden only across is drawn in the wide view, each sprite with
-  the high byte of its x. It waits there as it waits past the edge in the game (its status is
-  not 0): with `margin_freeze_tint` its sprites are grey. It cannot be hit nor touch Simon (the
-  game's own status tests), so no attacks option.
+  the high byte of its x. The game runs every enemy's routine but one hidden down (the enemies'
+  loop, bank 1 `$819E`, tests `$03C6` with `#$42`): an object past an edge walks and acts there
+  as in the game, out of the touches and the hits (their status tests); it does not shoot (the
+  shooters test status 0). It is not grey: only the asleep are.
 - The area's list (bank 1 `$8036`, sorted by x) makes an object when its x - the camera's is on
   the screen's page and at an edge (4 pixels), or anywhere on it when the area is entered
   (`$3C`). With `margin_enemies` the page is the wide view and its edges the wide ones, the
@@ -77,12 +88,47 @@ the right side ([0, 120)) and the left ([136, 256)) never meet.
   edges as the game makes it (REVIEW point 2: a zombie of Jova at x 192 is never taken past a
   wide edge by the camera, which stops at the town's ends; without that rule it was never made).
   Measured at night in Jova, 2000 frames: the same 8 zombies made as the game makes them.
-- No reserve: the area's list makes few objects at once (2 in Jova at night, 12 enemy slots);
-  not measured in the busiest mansions.
+- The slot kept (`margin_reserve`, default on): an entry is made at a wide edge only while two
+  enemy slots (6-17, kind `$03B4` 0) are free, else it waits and the game makes it at the
+  screen's edge as its own; an object past the game's 64 pixels (x in [64, 192) on the other
+  page) is kept only while one is free. So the margins never take the last slot the game's own
+  list needs. Measured at night in Jova (3000 frames walking right, left, right): 13 objects made
+  with and without the option (the slots never all taken there).
 
-Checked in play at margin 88: the townsfolk and the zombies drawn in both margins with the option
-(none without it), grey with the tint (same state, 20 frames, with and without the tint); removed
-120 pixels past the edges.
+### Asleep, previews, attacks, generators
+
+- Asleep (`margin_freeze`, default on): an object the list makes at a wide edge (on the other
+  page, ahead of the game) is noted asleep (`$3220` + slot). The enemies' loop skips its routine
+  (`wide_run`) once started (its first pass, `$03D8` 0, sets its look), until it reaches the
+  screen's page (where the game makes it) or is hit (`$04F8`); it still moves with the scroll
+  and is removed past the band. With `margin_freeze_tint` it is grey. Checked at night in Jova
+  (options `$03E5`): a zombie made at frame 177 at x 343 (the wide edge at margin 88) stays at
+  its world x (its screen x falls as the camera's rises) until frame 260, then walks to Simon.
+- Pictures (`margin_freeze_slotless`, default on, with `margin_freeze`): the list makes nothing
+  ahead. Each pass (`$8036`) notes the entries in the margins whose kind the game would make
+  there (its rules `$80F2`-`$815B`: the towns' enemies at night, the townsfolk by day, kind `$BC`
+  without `$42`), at most 8; at the draw's end each is drawn, still, facing the screen, from the
+  picture and palette last drawn of its kind in this area (`$3500`, `$3580`, learned anew at each
+  area's load), through the game's `$AADC`, when its sprites fit (`$07`). An entry a slot holds
+  (`$0432`) is not drawn. The game makes each at its own edge, in its own slot: the objects made
+  are the game's. Checked at night in Jova (options `$07E5`, 3000 frames walking right, left,
+  right): every zombie made at x 3, 251 or 254, the game's edges; the pictures drawn grey at the
+  wide edge.
+- Attacks (`simon_attacks_4_3`, default on): on, the game's rule (status 0); the whip's shots
+  past the edge are also kept to the game's band (64 pixels) and not drawn in the margins. Off,
+  the whip (`$11`) and the sub-weapons hit an enemy hidden only across (bits 0 and 7) when both
+  x, on 9 bits, are within 128 pixels (the game's 8-bit distance is then the true one); the
+  weapons fly and are drawn in the margins. In play the dagger lives 32 frames (64 pixels) and
+  Simon stays near the centre while the camera scrolls, so the reach is mostly the 8-pixel
+  edges the game hides and the areas' ends.
+- Generators (`margin_edge_spawns`, default on): kind `$0D` sends a `$0C` every 64 frames, only
+  on the screen (`$9645`). With the option, also hidden only across in the wide view while two
+  enemy slots are free (with `margin_reserve`); the `$0C` gets its sender's page and hidden bits
+  (`wide_child`). The `$0C` is kept to the screen by the game (`$03D8` bit 1: removed past
+  [12, 252)): on the other page it follows the others' rules (`wide_bound`). Checked with a
+  `$0D` placed at x 304 in Jova, Simon still: with the option a `$0C` made at frame 69 at x 257
+  and drawn in the right margin for 113 frames; without it none until the screen. Kind `$0E`'s
+  part (`$1A`, `$8493`) is made in the wide view with `margin_enemies` (a part of the enemy).
 
 With M = 0, or at margin 88 and the options off, the game plays the same, with one timing difference (checked: only `$2E` differs for the first 350 frames, then what follows from it): the main loop
 adds to its random number `$2E` each pass while it waits for the NMI, and the hook's few cycles
@@ -108,12 +154,14 @@ is as walked to.
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 more scanlines of CPU time |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the scroll `$53`, its nametable `$54` bit 0, reported as the main loop sets it for the next NMI (`$D2F5`, `LDA $53 / STA $FD`); from the NMI it was one picture late |
 | 4 | `level_select` | Level select (hold Left / Right, press Select: previous / next town) / Sélecteur de niveau (gauche / droite maintenu, Select : ville précédente / suivante) | off | the play's Select test (`$D332`): with Left or Right held, the previous or next town |
-| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the objects waiting in the margins drawn in grey |
+| 5 | `margin_freeze` | Enemies asleep in the margins (made ahead, woken at the screen's edge) / Ennemis figés dans les marges (créés en avance, réveillés au bord de l'écran) | on | `wide_place`, `wide_run`: the objects made at a wide edge asleep until the screen's page or a hit |
+| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the asleep and their pictures drawn in grey |
+| 7 | `simon_attacks_4_3` | Simon's attacks limited to 4:3 / Attaques de Simon limitées au 4:3 | on | off: `wide_hit`, `wide_shot`, `wide_target`, the weapons' band and draw |
+| 8 | `margin_edge_spawns` | Enemy generators also send in the margins / Les générateurs d'ennemis envoient aussi dans les marges | on | `wide_gen`: kind `$0D` sends in the wide view |
+| 9 | `margin_reserve` | The margins' enemies never take the last free slot / Les ennemis des marges ne prennent jamais la dernière case libre | on | made at a wide edge only with two enemy slots free, kept past the game's 64 pixels only while one is |
+| 10 | `margin_freeze_slotless` | Asleep enemies take no slot (pictures until the screen's edge) / Ennemis figés sans case (images jusqu'au bord de l'écran) | on | `wide_listedge`, `wide_note`, `wide_previews`: nothing made ahead, pictures in the margins |
 
-Not offered for this game, with the reason:
-
-- `margin_freeze`: an object made at the wide view's edge waits there by the game's own rule (an object past the edge does not run, its status not 0), which is not an option; its grey is `margin_freeze_tint`.
-- `margin_freeze_slotless`: that object waits in its game slot, as one past the edge does in the original; the area's list makes few at once (2 in Jova at night, 12 enemy slots), so no send is short of a slot (section 3).
+Every common option applies to this game; none is left out.
 
 ## 5. Checks (REVIEW.md)
 
@@ -164,7 +212,16 @@ REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
 WV_AREA         = $3400         ; the kept area: its header's address (2 bytes), its screens across
 WV_ACROSS       = WV_AREA + 2
 OPT_ENEMIES     = $01           ; margin_enemies
+OPT_FREEZE      = $20           ; margin_freeze: the objects made ahead in a margin asleep
 OPT_TINT        = $40           ; margin_freeze_tint
+OPT_ATTACKS_4_3 = $80           ; simon_attacks_4_3: the whip and the sub-weapons kept to 4:3
+WIDE_OPTIONS_HI = EXT + $01D    ; R: the options' bits 8-15
+OPT2_EDGE       = $01           ; (bit 8) margin_edge_spawns: the generators send in the margins
+OPT2_RESERVE    = $02           ; (bit 9) margin_reserve: the margins never take the last slot
+OPT2_SLOTLESS   = $04           ; (bit 10) margin_freeze_slotless: the asleep are pictures
+OBJ_KIND        = $03B4         ; an object's kind (0: the slot is free)
+ENEMY_FIRST     = $06           ; the enemies' slots, 6-17
+ENEMY_LAST      = $11
 WIDE_SPRHI      = EXT + $100    ; W: + 4 n: high byte of the x of sprite n; + 4 n + 1 its flags
 WV_M            = EXT + $200    ; margin of this frame
 WV_MOBJ         = EXT + $201    ; the objects' margin (0: margin_enemies off)
@@ -179,6 +236,29 @@ WV_DIRTY        = EXT + $209    ; a sprite's high byte was set (cleared at the n
 WV_XPAGE        = EXT + $20A    ; the list's entry: on the other page
 WV_XEDGE        = EXT + $20B    ; the list's entry: at the wide view's edge
 WV_TINT         = EXT + $20C    ; the object being drawn waits in a margin: its sprites in grey
+WV_FREE         = EXT + $20D    ; the free enemy slots counted (at most 2)
+WV_SAVEY        = EXT + $20E    ; Y kept while they are counted
+WV_AL           = EXT + $210    ; an attack's x (low, high) and its target's, for the reach test
+WV_AH           = EXT + $211
+WV_TL           = EXT + $212
+WV_TH           = EXT + $213
+WV_SAVEX        = EXT + $214
+WV_PVI          = EXT + $215    ; the preview being drawn
+WV_PVN          = EXT + $216    ; the previews noted by the list's last pass
+WV_PVCNT        = EXT + $217
+WV_SLEEP        = EXT + $220    ; + slot (0-17): made ahead in a margin, asleep (margin_freeze)
+PV_MAX          = 8
+WV_PVIDX        = EXT + $240    ; + n: a preview's list entry, its column, row and kind
+WV_PVCOL        = EXT + $248
+WV_PVROW        = EXT + $250
+WV_PVKIND       = EXT + $258
+LOOK_POSE       = $3500         ; + kind: the picture last drawn of that kind in this area
+LOOK_ATTR       = $3580         ; + kind: its palette
+LOOK_SEEN       = $3600         ; + kind: 1 when one was drawn in this area
+OBJ_POSE        = $0300
+OBJ_ATTR        = $0312
+OBJ_LIST        = $0432         ; the list entry an object was made from
+OBJ_HURT        = $04F8         ; the hit's timer (not 0: just hit)
 OBJECT_LINES    = 24
 
 ; The objects (parallel arrays by object X, 0 the player): $0348 x, $0324 y (the disassembly's
@@ -320,6 +400,15 @@ wide_area:
     LDY      #$00
     LDA      (AREA),Y
     STA      WV_ACROSS
+    ; A new area: no preview noted, the looks learned again (its sprite set may differ).
+    LDA      #$00
+    STA      WV_PVN
+    LDY      #$7F
+@look:
+    STA      LOOK_SEEN,y
+    DEY
+    BPL      @look
+    LDY      #$00
     LDA      AREA_SET
     ASL      A
     RTS
@@ -350,15 +439,69 @@ wide_smooth:
 ; The removal across ($E20B, in place of LDA $0348,X / CMP #$40 / BCC / CMP #$C0 / BCS, a BCC
 ; to $E1D9 after the call): C set to remove (x in [FLO, FHI) on the other page).
 wide_far:
+    CPX      #ENEMY_FIRST
+    BCS      @band
+    JSR      wide_reach_on              ; the player's weapons: the game's band with attacks 4:3
+    BCC      @band
+    LDA      OBJ_X,x
+    CMP      #$40
+    BCC      @keep
+    CMP      #$C0
+    BCS      @keep
+    SEC
+    RTS
+@band:
     LDA      OBJ_X,x
     CMP      WV_FLO
-    BCC      @keep
+    BCC      @kept
     CMP      WV_FHI
+    BCS      @kept
+    SEC
+    RTS
+@kept:
+    CPX      #ENEMY_FIRST
+    BCC      @keep
+    ; Kept past the game's 64 pixels (x in [64, 192) on the other page) only while an enemy slot
+    ; is free (margin_reserve): the margins never take the last slot the game's own list needs.
+    CMP      #$40
+    BCC      @keep
+    CMP      #$C0
     BCS      @keep
+    JSR      wide_free_slots
+    BNE      @keep
     SEC
     RTS
 @keep:
     CLC
+    RTS
+
+; The free enemy slots (6-17, kind 0), with margin_reserve: Z set when none, A the count (at
+; most 2); without the option A is 2 (Z clear). X and Y kept (Y is the list's index).
+wide_free_slots:
+    LDA      WIDE_OPTIONS_HI
+    AND      #OPT2_RESERVE
+    BEQ      @plenty
+    STY      WV_SAVEY
+    LDY      #ENEMY_LAST
+    LDA      #$00
+    STA      WV_FREE
+@slot:
+    LDA      OBJ_KIND,y
+    BNE      @taken
+    INC      WV_FREE
+    LDA      WV_FREE
+    CMP      #$02
+    BCS      @count
+@taken:
+    DEY
+    CPY      #ENEMY_FIRST
+    BCS      @slot
+@count:
+    LDY      WV_SAVEY
+    LDA      WV_FREE
+    RTS
+@plenty:
+    LDA      #$02
     RTS
 
 ; The draw loop's start (bank 0 $ABC5, in place of LDA #$00 / STA $15): the high bytes set last
@@ -393,9 +536,27 @@ wide_draw_start:
 ; base's high byte kept for its sprites.
 wide_vis:
     LDA      OBJ_STATUS,x
-    BEQ      @screen
+    BNE      @off
+    CPX      #ENEMY_FIRST               ; on the screen: an enemy's look learned for previews
+    BCC      @screen
+    LDA      OBJ_KIND,x
+    AND      #$7F
+    TAY
+    LDA      OBJ_POSE,x
+    STA      LOOK_POSE,y
+    LDA      OBJ_ATTR,x
+    STA      LOOK_ATTR,y
+    LDA      #$01
+    STA      LOOK_SEEN,y
+    BNE      @screen
+@off:
     LDA      WV_MOBJ
     BEQ      @skip
+    CPX      #ENEMY_FIRST
+    BCS      @enemy
+    JSR      wide_reach_on              ; the player's weapons past the edge: not drawn with
+    BCS      @skip                      ; attacks 4:3 (they hit nothing there)
+@enemy:
     LDA      OBJ_STATUS,x
     AND      #$7E
     BNE      @skip
@@ -418,8 +579,8 @@ wide_vis:
     LDA      #$00
 @base:
     STA      WV_BASEH
-    LDA      OBJ_STATUS,x               ; out of the screen's status it waits (the game runs
-    BEQ      @tint                      ; only the objects of status 0): grey with the option
+    JSR      wide_asleep                ; asleep in a margin: grey with the option
+    BEQ      @tint
     LDA      WIDE_OPTIONS
     AND      #OPT_TINT
     BEQ      @tint
@@ -542,8 +703,19 @@ wide_listedge:
     BEQ      @game
     LDA      WV_XPAGE
     BEQ      @game
+    JSR      wide_slotless              ; asleep as pictures: noted, never made here
+    BCS      @made
+    JMP      wide_note
+@made:
     LDA      WV_XEDGE
-    CMP      #$01
+    BEQ      @wait
+    ; Made at a wide edge only with two slots free (margin_reserve): one stays for the game's
+    ; own; else the entry waits and the game makes it at the screen's edge.
+    JSR      wide_free_slots
+    CMP      #$02
+    RTS
+@wait:
+    CLC
     RTS
 @game:
     LDA      $01
@@ -560,6 +732,8 @@ wide_listedge:
 ; The made object's x (bank 1 $8168, in place of LDA $01 / STA $0348,X): on the other page, its
 ; status's page bit set.
 wide_place:
+    LDA      #$00
+    STA      WV_SLEEP,x
     LDA      $01
     STA      OBJ_X,x
     LDA      WV_MOBJ
@@ -569,11 +743,17 @@ wide_place:
     LDA      OBJ_STATUS,x
     ORA      #$01
     STA      OBJ_STATUS,x
+    LDA      WIDE_OPTIONS               ; made ahead: asleep until it reaches the screen's page
+    AND      #OPT_FREEZE                ; (where the game makes it), or is hit (margin_freeze)
+    BEQ      @done
+    STA      WV_SLEEP,x
 @done:
     RTS
 
-; The loop's end (bank 0 $AC1A, in place of LDX $04 / LDY $07): the base back on the screen.
+; The loop's end (bank 0 $AC1A, in place of LDX $04 / LDY $07): the previews, then the base back
+; on the screen.
 wide_draw_end:
+    JSR      wide_previews
     LDA      #$00
     STA      WV_BASEH
     STA      WV_TINT
@@ -632,6 +812,522 @@ wide_level:
 @done:
     RTS
 
+; ---------------------------------------------------------------------------- ;
+; Asleep enemies (margin_freeze): an object the area's list makes on the other page, ahead of
+; where the game makes it, does not run until it reaches the screen's page or is hit. It still
+; moves with the scroll and is removed past the band as the game's are.
+
+; The enemies' loop's test (bank 1 $81AA, in place of LDA $03C6,X / AND #$42; the BNE to $81C7
+; after it, Z clear to skip the object's routine): the game skips one hidden down; here also one
+; asleep.
+wide_run:
+    LDA      WV_SLEEP,x
+    BEQ      @game
+    LDA      $03D8,x                    ; not started yet (its routine's first pass sets its
+    BEQ      @game                      ; look, $03D8 0 once $E08C cleared bit 3): run it once
+    JSR      wide_freeze_on
+    BCS      @wake                      ; margin_freeze off: awake
+    LDA      OBJ_HURT,x                 ; hit: awake
+    BNE      @wake
+    LDA      OBJ_STATUS,x
+    LSR      A
+    BCC      @wake                      ; on the screen's page, where the game makes it
+    LDA      #$01
+    RTS
+@wake:
+    LDA      #$00
+    STA      WV_SLEEP,x
+@game:
+    LDA      OBJ_STATUS,x
+    AND      #$42
+    RTS
+
+; Z clear when object X is asleep: noted asleep, still on the other page, margin_freeze on.
+wide_asleep:
+    LDA      WV_SLEEP,x
+    BEQ      @no
+    LDA      OBJ_STATUS,x
+    AND      #$01
+    BEQ      @no
+    JSR      wide_freeze_on
+    BCS      @no
+    LDA      #$01
+    RTS
+@no:
+    LDA      #$00
+    RTS
+
+; C clear when margin_freeze is on (with the objects' margin).
+wide_freeze_on:
+    LDA      WV_MOBJ
+    BEQ      @off
+    LDA      WIDE_OPTIONS
+    AND      #OPT_FREEZE
+    BEQ      @off
+    CLC
+    RTS
+@off:
+    SEC
+    RTS
+
+; ---------------------------------------------------------------------------- ;
+; The player's attacks (simon_attacks_4_3 off): the whip and the sub-weapons hit the objects in
+; the margins. The game tests the distances on 8 bits, against objects of status 0 only; an
+; object hidden only across (status bits 0 and 7) is let in when its 9-bit x is within 128
+; pixels of the attack, so the game's 8-bit distance is the true one.
+
+; C clear when the attacks reach the margins (the objects' margin, simon_attacks_4_3 off).
+wide_reach_on:
+    LDA      WV_MOBJ
+    BEQ      @off
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ATTACKS_4_3
+    BNE      @off
+    CLC
+    RTS
+@off:
+    SEC
+    RTS
+
+; The high byte of an x from its status (A) and its low byte (WV_TL): 0 on the screen's page,
+; $FF left of it (low byte 128 and up), 1 right of it. Into WV_TH.
+wide_high:
+    LSR      A
+    LDA      #$00
+    BCC      @set
+    LDA      WV_TL
+    BMI      @left
+    LDA      #$01
+    BNE      @set
+@left:
+    LDA      #$FF
+@set:
+    STA      WV_TH
+    RTS
+
+; C clear when WV_AH:WV_AL - WV_TH:WV_TL is within (-128, 128).
+wide_near:
+    LDA      WV_AL
+    SEC
+    SBC      WV_TL
+    STA      WV_TL
+    LDA      WV_AH
+    SBC      WV_TH
+    BEQ      @positive
+    CMP      #$FF
+    BNE      @far
+    LDA      WV_TL
+    CMP      #$81
+    BCC      @far
+    CLC
+    RTS
+@positive:
+    LDA      WV_TL
+    BMI      @far
+    CLC
+    RTS
+@far:
+    SEC
+    RTS
+
+; The whip's test of an enemy (bank 1 $88E3, in place of LDA $03C6,X; the BNE after it kept: Z
+; set to test it). The whip's x is $11, on the screen.
+wide_hit:
+    LDA      OBJ_STATUS,x
+    BEQ      @done
+    AND      #$7E
+    BNE      @no
+    JSR      wide_reach_on
+    BCS      @no
+    LDA      $11
+    STA      WV_AL
+    LDA      #$00
+    STA      WV_AH
+    LDA      OBJ_X,x
+    STA      WV_TL
+    LDA      OBJ_STATUS,x
+    JSR      wide_high
+    JSR      wide_near
+    BCS      @no
+    LDA      #$00
+    RTS
+@no:
+    LDA      #$01
+@done:
+    RTS
+
+; A sub-weapon's own test (bank 1 $8986, in place of LDA $03C6,X; the BEQ after it kept: Z set
+; to test it against the enemies): the game's, status 0; here also one hidden only across.
+wide_shot:
+    LDA      OBJ_STATUS,x
+    BEQ      @done
+    AND      #$7E
+    BNE      @done
+    JSR      wide_reach_on
+    BCS      @no
+    LDA      #$00
+    RTS
+@no:
+    LDA      #$01
+@done:
+    RTS
+
+; A sub-weapon X against an enemy Y (bank 1 $89D4, in place of LDA $03C6,Y; the BNE after it
+; kept: Z set to test it). The game's: the enemy's status 0 (the weapon's is, then).
+wide_target:
+    LDA      OBJ_STATUS,y
+    ORA      OBJ_STATUS,x
+    BNE      @wide
+    RTS
+@wide:
+    JSR      wide_reach_on
+    BCS      @game
+    LDA      OBJ_STATUS,y
+    AND      #$7E
+    BNE      @done
+    LDA      OBJ_X,x
+    STA      WV_TL
+    STA      WV_AL
+    LDA      OBJ_STATUS,x
+    JSR      wide_high
+    LDA      WV_TH
+    STA      WV_AH
+    LDA      OBJ_X,y
+    STA      WV_TL
+    LDA      OBJ_STATUS,y
+    JSR      wide_high
+    JSR      wide_near
+    BCS      @no
+    LDA      #$00
+    RTS
+@no:
+    LDA      #$01
+    RTS
+@game:
+    LDA      OBJ_STATUS,y
+@done:
+    RTS
+
+; ---------------------------------------------------------------------------- ;
+; The generators (margin_edge_spawns): the objects that send others on a timer (kind $0D sends
+; a $0C every 64 frames, $9645; kind $0E a $1A, $8493) send only while on the screen (status
+; 0). Here also inside the wide view, hidden only across, while two enemy slots are free with
+; margin_reserve; what they send is on their page.
+
+; The generator X's test (bank 1 $9645, in place of LDA $03C6,X; the BNE after it kept: Z set
+; to send).
+wide_gen:
+    LDA      #$00                       ; a generator: margin_edge_spawns
+    STA      WV_T1
+wide_gen_any:
+    LDA      OBJ_STATUS,x
+    BEQ      @done
+    AND      #$7E
+    BNE      @done
+    LDA      WV_MOBJ
+    BEQ      @no
+    LDA      WV_T1
+    BNE      @view
+    LDA      WIDE_OPTIONS_HI
+    AND      #OPT2_EDGE
+    BEQ      @no
+@view:
+    LDA      OBJ_STATUS,x
+    LSR      A
+    BCC      @slots                     ; hidden on the screen's page: in the view
+    LDA      OBJ_X,x
+    BMI      @left
+    CMP      WV_MOBJ                    ; right: x < 256 + M
+    BCS      @no
+    BCC      @slots
+@left:
+    CLC                                 ; left: x >= -M
+    ADC      WV_MOBJ
+    BCC      @no
+@slots:
+    JSR      wide_free_slots
+    CMP      #$02
+    BCC      @no
+    LDA      #$00
+    RTS
+@no:
+    LDA      #$01
+@done:
+    RTS
+
+; Kind $0E's part (kind $1A, bank 1 $8493, in place of LDA $03C6,Y; Y the $0E): made only
+; on the screen by the game, then kept on its owner's page (its status copied each frame,
+; $850A). Here also in the wide view, with margin_enemies: a part of the enemy, not a generator.
+wide_gen_y:
+    STX      WV_SAVEX
+    LDA      #$01
+    STA      WV_T1
+    TYA
+    TAX
+    JSR      wide_gen_any
+    PHP
+    LDX      WV_SAVEX
+    PLP
+    RTS
+
+; What a generator sends (bank 1 $849A and $9653, in place of JSR / JMP $DE7B: A the kind, X
+; the new slot, Y the generator): the game's (its kind, x and y), then the generator's page and
+; hidden bits.
+wide_child:
+    JSR      $DE7B
+    LDA      #$00
+    STA      WV_SLEEP,x
+    LDA      WV_MOBJ
+    BEQ      @done
+    LDA      OBJ_STATUS,y
+    AND      #$81
+    BEQ      @done
+    ORA      OBJ_STATUS,x
+    STA      OBJ_STATUS,x
+@done:
+    RTS
+
+; The objects kept to the screen (their $03D8 bit 1: what the generators send, the shots): the
+; game removes one past [12, 252) on the screen's page, or when the scroll takes it across. One
+; on the other page (sent there by a generator in a margin) follows the others' rules instead:
+; its page toggled at each wrap, kept within the band (bank fixed $E18C, $E195, $E1AA, in place
+; of LDA $03D8,X / AND #$02: Z set for the others' path).
+wide_bound:
+    LDA      $03D8,x
+    AND      #$02
+    BEQ      @done
+    LDA      WV_MOBJ
+    BEQ      @kept
+    LDA      OBJ_STATUS,x
+    AND      #$01
+    BEQ      @kept
+    LDA      #$00
+    RTS
+@kept:
+    LDA      #$02
+@done:
+    RTS
+
+; ---------------------------------------------------------------------------- ;
+; Asleep as pictures (margin_freeze_slotless): the list's entries in the margins are not made
+; ahead (the game makes them at the screen's edge, in its own slots); each is drawn where it
+; waits, still, as the picture last drawn of its kind in this area, facing the screen.
+
+; C clear when the asleep are pictures (the objects' margin, margin_freeze and the option).
+wide_slotless:
+    LDA      WIDE_OPTIONS
+    AND      #OPT_FREEZE
+    BEQ      @no
+    LDA      WIDE_OPTIONS_HI
+    AND      #OPT2_SLOTLESS
+    BEQ      @no
+    CLC
+    RTS
+@no:
+    SEC
+    RTS
+
+; The list's pass (bank 1 $8036, in place of LDX #$00 / LDY #$FC): its previews noted anew.
+wide_pass:
+    LDA      #$00
+    STA      WV_PVN
+    LDX      #$00
+    LDY      #$FC
+    RTS
+
+; An entry of the list in a margin (from wide_listedge, its JSR's return on the stack; X the
+; entry's number, Y its offset): noted when the game would make its kind here (its day and
+; night rules, $8100-$815B), then the next entry ($8185) as for one not made.
+wide_note:
+    STX      WV_SAVEX
+    STY      WV_SAVEY
+    INY
+    INY
+    LDA      ($3D),y                    ; its kind
+    STA      WV_TL
+    CMP      #$BC
+    BNE      @kind
+    LDA      $42
+    BNE      @skip
+@kind:
+    LDA      WV_TL
+    BMI      @people
+    LDA      AREA_SET
+    BNE      @made
+    LDA      WV_TL
+    CMP      #$27
+    BEQ      @made
+    LDA      $82                        ; the towns' enemies: at night
+    BNE      @made
+    BEQ      @skip
+@people:
+    LDA      AREA_SET
+    BNE      @made
+    LDA      WV_TL
+    CMP      #$A4
+    BEQ      @made
+    LDA      $82                        ; the townsfolk: by day
+    BNE      @skip
+@made:
+    LDX      WV_PVN
+    CPX      #PV_MAX
+    BCS      @skip
+    LDA      WV_TL
+    AND      #$7F
+    STA      WV_PVKIND,x
+    LDA      WV_SAVEX
+    STA      WV_PVIDX,x
+    LDY      WV_SAVEY
+    LDA      ($3D),y
+    STA      WV_PVCOL,x
+    INY
+    LDA      ($3D),y
+    STA      WV_PVROW,x
+    INC      WV_PVN
+@skip:
+    LDX      WV_SAVEX
+    LDY      WV_SAVEY
+    PLA
+    PLA
+    JMP      $8185
+
+; The previews drawn (bank 0, from wide_draw_end, before the unused sprites are hidden; $04 the
+; next sprite, $07 the sprites left): an entry already made (a slot's list entry) is not drawn,
+; nor one now on the screen's page or out of the wide view, nor a kind not drawn yet in this
+; area; nor when its sprites do not fit.
+wide_previews:
+    LDA      WV_PVN
+    BEQ      @none
+    LDA      WV_MOBJ
+    BEQ      @none
+    JSR      wide_slotless
+    BCC      @start
+@none:
+    RTS
+@start:
+    LDX      #$00
+@entry:
+    STX      WV_PVI
+    LDA      WV_PVIDX,x
+    STA      WV_TL
+    LDY      #ENEMY_LAST
+@slot:
+    LDA      OBJ_KIND,y
+    BEQ      @free
+    LDA      OBJ_LIST,y
+    CMP      WV_TL
+    BEQ      @next_far
+@free:
+    DEY
+    CPY      #ENEMY_FIRST
+    BCS      @slot
+    LDY      WV_PVKIND,x
+    LDA      LOOK_SEEN,y
+    BNE      @seen
+@next_far:
+    JMP      @next
+@seen:
+    ; x: the column's pixel - the camera, 16 bits.
+    LDA      WV_PVCOL,x
+    LSR      A
+    LSR      A
+    LSR      A
+    LSR      A
+    STA      WV_TH
+    LDA      WV_PVCOL,x
+    ASL      A
+    ASL      A
+    ASL      A
+    ASL      A
+    SEC
+    SBC      CAMERA
+    STA      $02
+    LDA      WV_TH
+    SBC      CAMERA_SCREEN
+    CMP      #$01
+    BEQ      @right
+    CMP      #$FF
+    BNE      @next_far
+    LDA      $02                        ; left: x >= -M, facing right
+    CLC
+    ADC      WV_MOBJ
+    BCC      @next_far
+    LDA      #$FF
+    STA      WV_BASEH
+    LDA      #$01
+    BNE      @facing
+@right:
+    LDA      $02                        ; right: x < 256 + M, facing left
+    CMP      WV_MOBJ
+    BCS      @next_far
+    LDA      #$01
+    STA      WV_BASEH
+    LDA      #$00
+@facing:
+    STA      $10
+    ; y: the row's pixel - the camera's, on the screen.
+    LDA      WV_PVROW,x
+    LSR      A
+    LSR      A
+    LSR      A
+    LSR      A
+    STA      WV_TH
+    LDA      WV_PVROW,x
+    ASL      A
+    ASL      A
+    ASL      A
+    ASL      A
+    SEC
+    SBC      $8C
+    STA      $01
+    LDA      WV_TH
+    SBC      $8D
+    BNE      @next
+    LDA      LOOK_ATTR,y
+    STA      $00
+    LDA      LOOK_POSE,y
+    ASL      A
+    TAY
+    BCS      @high
+    LDA      $AC30,y
+    STA      $08
+    LDA      $AC31,y
+    BNE      @picture
+@high:
+    LDA      $AD30,y
+    STA      $08
+    LDA      $AD31,y
+@picture:
+    STA      $09
+    LDY      #$00
+    LDA      ($08),y
+    AND      #$7F
+    STA      WV_PVCNT
+    LDA      $07
+    BMI      @next
+    CMP      WV_PVCNT
+    BCC      @next
+    LDA      #$00
+    STA      $17
+    LDA      WIDE_OPTIONS
+    AND      #OPT_TINT
+    BEQ      @tint
+    LDA      #$01
+@tint:
+    STA      WV_TINT
+    JSR      $AADC
+@next:
+    LDX      WV_PVI
+    INX
+    CPX      WV_PVN
+    BCS      @done
+    JMP      @entry
+@done:
+    LDA      #$00
+    STA      WV_BASEH
+    STA      WV_TINT
+    RTS
+
 wide_end:
 ```
 
@@ -676,11 +1372,31 @@ HOOKS = [
     ((1, 0x80A4), 'a5 01 c9 fc b0 15 c9 04 90 11',
      lambda s: jsr(s['wide_listedge']) + branch(0xB0, 0x80A7, 0x80BF)),
     ((1, 0x8168), 'a5 01 9d 48 03', lambda s: jsr(s['wide_place'])),
+    # The list's pass: its previews noted anew (margin_freeze_slotless).
+    ((1, 0x8036), 'a2 00 a0 fc', lambda s: jsr(s['wide_pass'])),
+    # The enemies' loop: an asleep object's routine skipped (margin_freeze).
+    ((1, 0x81AA), 'bd c6 03 29 42 d0 16',
+     lambda s: jsr(s['wide_run']) + branch(0xD0, 0x81AD, 0x81C7)),
+    # The player's attacks into the margins (simon_attacks_4_3 off): the whip's test of an
+    # enemy, a sub-weapon's own test and its test of an enemy.
+    ((1, 0x88E3), 'bd c6 03', lambda s: jsr(s['wide_hit'])),
+    ((1, 0x8986), 'bd c6 03', lambda s: jsr(s['wide_shot'])),
+    ((1, 0x89D4), 'b9 c6 03', lambda s: jsr(s['wide_target'])),
+    # The generators in the wide view (margin_edge_spawns): kind $0D's and $0E's tests, and
+    # what they send on their page.
+    ((1, 0x9645), 'bd c6 03', lambda s: jsr(s['wide_gen'])),
+    ((1, 0x8493), 'b9 c6 03', lambda s: jsr(s['wide_gen_y'])),
+    ((1, 0x849A), '20 7b de', lambda s: jsr(s['wide_child'])),
+    ((1, 0x9653), '4c 7b de', lambda s: jmp(s['wide_child'])),
+    # The objects kept to the screen ($03D8 bit 1) on the other page: the others' rules there.
+    (0xE18C, 'bd d8 03 29 02', lambda s: jsr(s['wide_bound'])),
+    (0xE195, 'bd d8 03 29 02', lambda s: jsr(s['wide_bound'])),
+    (0xE1AA, 'bd d8 03 29 02', lambda s: jsr(s['wide_bound'])),
 ]
 # The game's code the hack's code relies on: (place, length): the sound and the frame step the
 # hooks go on to, the area's load and the size's read ($D418).
 CHECKS = [(0xC0FB, 0x06), (0xC453, 0x06), (0xD187, 0x26), (0xD418, 0x10),
-          (0xE1C3, 0x48), ((0, 0xAB46), 0x4D), ((0, 0xABC9), 0x3E), ((0, 0xAC1E), 0x12)]
+          (0xE1C3, 0x48), (0xE19E, 0x0C), (0xE1AF, 0x05), ((0, 0xAADC), 0x64), ((0, 0xAB93), 0x32), ((1, 0x8185), 0x08), ((0, 0xAB46), 0x4D), ((0, 0xABC9), 0x3E), ((0, 0xAC1E), 0x12)]
 # The aids: (component, label, label_fr, hooks).
 AIDS = [
     # Invincible: the life's loss ($D356, after STA $08 at $D354, or called alone by the enemies'

@@ -708,12 +708,41 @@ const CASTLEVANIA2_USA_OPTIONS: &[HackOption] = &[
         bit: 3,
         default: false,
     },
-    // The objects waiting in the margins (the game runs only those on the screen) in grey.
+    // The objects the area's list makes ahead, at the wide view's edges, asleep: their routine
+    // not run (bank 1 $81AA) until they reach the screen's page, where the game makes them, or
+    // are hit; still moved with the scroll. Off, they act at once.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins (made ahead, woken at the screen's edge)",
+        label_fr: "Ennemis figés dans les marges (créés en avance, réveillés au bord de l'écran)",
+        bit: 5,
+        default: true,
+    },
+    // The asleep enemies (and their pictures) drawn in grey.
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
+        default: true,
+    },
+    // On, the whip and the sub-weapons hit only what the game lets them hit (on the screen,
+    // not at its 8-pixel edges); off, also the enemies hidden at the edges and in the margins,
+    // their distance tested on 16 bits (bank 1 $88E3, $8986, $89D4).
+    HackOption {
+        key: "simon_attacks_4_3",
+        label: "Simon's attacks limited to 4:3",
+        label_fr: "Attaques de Simon limitées au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The generators (kind $0D: one more every 64 frames) send in the wide view, what they send
+    // on their page; off, only on the screen, as the game.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators also send in the margins",
+        label_fr: "Les générateurs d'ennemis envoient aussi dans les marges",
+        bit: 8,
         default: true,
     },
     // The play's test of Select for the menu ($D332): with Left or Right held, the previous or
@@ -732,6 +761,16 @@ const CASTLEVANIA2_USA_OPTIONS: &[HackOption] = &[
         label: "The margins' enemies never take the last free slot",
         label_fr: "Les ennemis des marges ne prennent jamais la dernière case libre",
         bit: 9,
+        default: true,
+    },
+    // With margin_freeze, the asleep enemies are pictures, not objects: the area's list makes
+    // nothing ahead (the game makes each at the screen's edge, in its own slot), and each entry
+    // waiting in a margin is drawn there, still, as the last picture of its kind in this area.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until the screen's edge)",
+        label_fr: "Ennemis figés sans case (images jusqu'au bord de l'écran)",
+        bit: 10,
         default: true,
     },
 ];
