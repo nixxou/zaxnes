@@ -51,16 +51,22 @@ Method:
    ahead, nothing drawn), Shadow of the Ninja 381 0 off, Journey to Silius 522 0 off (x; y from
    the same place), Jackie Chan 650 constant +256, Felix 261 constant -248.
 
+7. **Second round by four agents** (owner: "fais aussi Kage et LotW, et mesure les autres"):
+   - Legend of Kage, smooth: one picture late. The NMI writes the PPU's scroll from `$0109` first
+     and moves `$0109` after (`$8AEE`). Now reported at that store: 0 off, k = +0 (828/828).
+   - Crystalis, smooth: one picture late. Now reported at the main loop's end (bank `$1E`
+     `$C919`): 0 off, k = +0 (208/208 right, 106/106 left).
+   - Measured right, no change: DD2, Contra, DuckTales 1 and 2, Chip 'n Dale.
+   - The Japanese Kage pack (`yami-no-shigotonin-kage-japan`) is Shadow of the Ninja's Japanese
+     build, measured with it.
+
 ## Left
 
-- **Legend of Kage**: smooth scrolling one picture late. The NMI applies the scroll itself
-  (`$8AD8`, speed `$CD`), so at the report the next picture's value does not exist yet. Fix: report
-  from the main loop's end the scroll plus the speed the next NMI applies (and the nametable bit).
 - **Kung Fu**: not measurable with the probe (its playfield band is below a fixed status bar; the
   probe's `playfield_origin` returned the bar's 0). By the code's order (the split's scroll
   written before the state machine moves `$12`), the report at the NMI's end is the next
   picture's.
-- **Not measured** (the states at hand did not scroll): Crystalis, DD2, and the WIDE-NEW games.
-  Each needs a state that walks and a `SMOOTHLOG` run.
+- The vertical report (`REPORT + 4`) of Journey to Silius and Jackie Chan is not measured: the
+  probe logs x only. It is written at the same place as their x, which is right.
 - Chip 'n Dale and Journey to Silius keep `level_select` on bit 0 and `margin_enemies` on bit 4
   (keys right).
