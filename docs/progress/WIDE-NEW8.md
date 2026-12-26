@@ -45,3 +45,10 @@ the edge becomes a stand-in (picture with its last move, drawn into free OAM ent
 slot is freed, so the sends stay the game's (cats 22/22, heavies 10/10 against the game). No
 edge spawns: early sends lost objects. Option off equals the old pack at M 0 and 128.
 This replaces the earlier note (a084fd5d) that said the hack could not track the side.
+The Legend of Kage, stand-ins (packs c15d271, Zaxnes 4b894936): a ninja past the game's
+removal point (a margin, or x from $F8) has its slot shown empty to the game's send attempt
+($AC69) every frame, its 8 fields kept; if the game sends, the old ninja goes on as a stand-in
+(drawn by wide_kstand at $BF5A with its state's picture and facing, dropped at M + 16 pixels or
+back on screen) and the new ninja takes the slot, else the fields are restored. So the game
+sends as many ninjas as without the margins. Seen at M 128: a stand-in at x 367 after a send
+into its slot. Option off: same timing-only $0E/$0F divergence as the first version.
