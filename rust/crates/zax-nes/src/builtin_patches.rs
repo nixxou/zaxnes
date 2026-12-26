@@ -4666,6 +4666,16 @@ const CHIPNDALE_OPTIONS: &[HackOption] = &[
         bit: 9,
         default: true,
     },
+    // Where the map has no screen (the shaft of zone A alone on its row, a zone's ends), the
+    // margin goes on with the blocks of the screen the camera shows; off, those places stay
+    // black. Read by the margin decoder alone (`crate::wide_decode::MARGIN_FILL_BIT`).
+    HackOption {
+        key: "margin_fill",
+        label: "Fill the margins where the map has nothing",
+        label_fr: "Remplir les marges là où la carte n'a rien",
+        bit: crate::wide_decode::MARGIN_FILL_BIT,
+        default: true,
+    },
 ];
 
 /// The options of the Contra pack (`contrawide`): the common margin options, the players' shots

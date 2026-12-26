@@ -347,6 +347,12 @@ impl WideExtension {
         self.host_options = options;
     }
 
+    /// The host options the pack was given ([`Self::set_host_options`]).
+    #[must_use]
+    pub const fn host_options(&self) -> u16 {
+        self.host_options
+    }
+
     /// Tells the extension a margin decoder fills the margins of this game.
     pub fn set_decoded(&mut self, decoded: bool) {
         self.decoded = decoded;

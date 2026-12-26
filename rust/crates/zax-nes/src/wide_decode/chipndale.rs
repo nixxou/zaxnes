@@ -20,10 +20,16 @@
 //! itself. A margin shows the cells the camera's own row of cells joins across (flags), so the
 //! screen of another passage, which the camera never shows from there, stays empty. A margin's
 //! column the nametables still hold for that very place (the ring of two screens) shows what the
-//! game drew there, a crate taken away included.
+//! game drew there, a crate taken away included. Where the map has no screen at all (a cell of
+//! screen 0, or off the grid) the margin goes on with the block that fills most of that row of
+//! blocks on the screen the camera shows: the game's backdrop colour is black, its sky a block
+//! (zone A's shaft, alone on its row of the map, had black squares beside it). Those fillers
+//! follow the pack's `margin_fill` option.
 
 use super::megaman::{column_is_current, nametable_address, nametable_tile};
-use super::{resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
+use super::{
+    resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder, FILLER_TILE,
+};
 
 /// The decoder.
 pub struct ChipNDale;
@@ -150,6 +156,43 @@ impl<'a> Zone<'a> {
         }
     }
 
+    /// Whether the map holds a screen at world tile column `column`, world tile row `tile_row`:
+    /// a cell off the grid or of screen 0 has nothing, the game never draws there.
+    fn has_screen(&self, column: i32, tile_row: i32) -> bool {
+        if column < 0 || tile_row < 0 {
+            return false;
+        }
+        self.cell(column >> 5, tile_row / 30)
+            .is_some_and(|cell| self.screen(cell) != 0)
+    }
+
+    /// The block that fills most of row `block_row` (0-7) of screen `screen`'s blocks (the
+    /// lowest of the most frequent ones).
+    fn filler_block(&self, screen: u8, block_row: usize) -> Option<u8> {
+        let layout = 64 * usize::from(screen.checked_sub(1)?) + (8 * block_row);
+        let blocks = self.layouts.get(layout..layout + 8)?;
+        let mut counts = [0u8; 256];
+        for &block in blocks {
+            counts[usize::from(block)] += 1;
+        }
+        let best = blocks.iter().max_by_key(|&&block| {
+            (counts[usize::from(block)], std::cmp::Reverse(block))
+        })?;
+        Some(*best)
+    }
+
+    /// CHR tile and sub-palette of block `block` at tile `x`, `y` of its screen (0-31, 0-29).
+    fn block_tile(&self, block: u8, x: i32, y: i32) -> Option<(u8, u8)> {
+        #[allow(clippy::cast_sign_loss)] // One bit each.
+        let quarter = (((y >> 1) & 1) * 2 + ((x >> 1) & 1)) as usize;
+        let metatile = usize::from(*self.tiles.get(BLOCKS + (4 * usize::from(block)) + quarter)?);
+        #[allow(clippy::cast_sign_loss)] // One bit each.
+        let corner = ((y & 1) * 2 + (x & 1)) as usize;
+        let tile = *self.tiles.get(TILES[corner] + metatile)?;
+        let palette = *self.tiles.get(PALETTES + metatile)? & 3;
+        Some((tile, palette))
+    }
+
     /// CHR tile and sub-palette at world tile column `column`, world tile row `tile_row` (30 to a
     /// screen row), `None` off the map.
     fn tile_at(&self, column: i32, tile_row: i32) -> Option<(u8, u8)> {
@@ -166,15 +209,7 @@ impl<'a> Zone<'a> {
         let layout = 64 * (screen - 1);
         #[allow(clippy::cast_sign_loss)] // 0..8 each.
         let block_at = layout + (((y >> 2) * 8) + (x >> 2)) as usize;
-        let block = usize::from(*self.layouts.get(block_at)?);
-        #[allow(clippy::cast_sign_loss)] // One bit each.
-        let quarter = (((y >> 1) & 1) * 2 + ((x >> 1) & 1)) as usize;
-        let metatile = usize::from(*self.tiles.get(BLOCKS + (4 * block) + quarter)?);
-        #[allow(clippy::cast_sign_loss)] // One bit each.
-        let corner = ((y & 1) * 2 + (x & 1)) as usize;
-        let tile = *self.tiles.get(TILES[corner] + metatile)?;
-        let palette = *self.tiles.get(PALETTES + metatile)? & 3;
-        Some((tile, palette))
+        self.block_tile(*self.layouts.get(block_at)?, x, y)
     }
 }
 
@@ -222,8 +257,32 @@ impl MarginDecoder for ChipNDale {
             (top + y + if y + 7 < line { 240 } else { 0 }) >> 3
         };
         let layout_at = |world: i32, tile_row: i32| zone.tile_at(world, nametable_row(tile_row));
+        // For the places the map has no screen for, the block that fills most of this row of
+        // blocks on the screen the camera shows: sky beside the sky, the fence beside the fence,
+        // the pavement beside the pavement.
+        #[allow(clippy::cast_sign_loss)] // 0..8.
+        let block_row = (tile_row.rem_euclid(30) >> 2) as usize;
+        let filler = (first..=last)
+            .filter_map(|column| zone.cell(column, grid_row))
+            .map(|cell| zone.screen(cell))
+            .find(|&screen| screen != 0)
+            .and_then(|screen| zone.filler_block(screen, block_row));
         for column in columns {
             let world = first_column + column;
+            // No screen there (Chip climbing the shaft of zone A, alone on its row of the map):
+            // the camera's screen's filler block goes on, not a black hole.
+            if !zone.has_screen(world, tile_row) {
+                let (x, y) = (world & 31, tile_row.rem_euclid(30));
+                if let Some((tile, palette)) = filler.and_then(|block| zone.block_tile(block, x, y))
+                {
+                    out.push(DecodedTile {
+                        column,
+                        tile,
+                        palette: palette | FILLER_TILE,
+                    });
+                }
+                continue;
+            }
             if !zone.shown(world >> 5, grid_row, first, last) {
                 continue;
             }
@@ -290,5 +349,13 @@ mod tests {
         assert!(!zone.joined(0, 0));
         assert!(zone.shown(2, 0, 1, 1));
         assert!(!zone.shown(0, 0, 1, 1));
+        // Screen 0 and off the grid: nothing there.
+        assert!(!zone.has_screen(5, 0));
+        assert!(!zone.has_screen(-1, 0));
+        assert!(!zone.has_screen(96, 0));
+        assert!(zone.has_screen(64 + 15, 7));
+        // Screen 2's block row 1 is all block 0 but one block 5: block 0 fills it.
+        assert_eq!(zone.filler_block(2, 1), Some(0));
+        assert_eq!(zone.filler_block(0, 1), None);
     }
 }

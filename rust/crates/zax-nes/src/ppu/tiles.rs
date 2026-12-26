@@ -446,6 +446,7 @@ impl Ppu2C02 {
         // Sub-palettes 4-7 are the decoder's margin palette's, when it has one.
         let palette_mask = if self.margin_palette.is_some() { 7 } else { 3 };
         let mut decoded_above = None;
+        let host_options = self.wide.host_options();
         let row_ends = self.row_ends();
         self.playfield_end = None;
         let strips = decoder.decodes_split_strips();
@@ -499,7 +500,7 @@ impl Ppu2C02 {
                 column,
                 tile,
                 palette,
-            } in &tiles
+            } in tiles.iter().filter(|tile| tile.kept(host_options))
             {
                 let (plane0, plane1) = self.read_row_planes(captured, tile, cart);
                 #[allow(clippy::cast_possible_truncation)] // -519..768.
@@ -1155,11 +1156,12 @@ impl Ppu2C02 {
         records: &mut Vec<TileRecord>,
     ) {
         let fine_x = i32::from(from.row.fine_x);
+        let host_options = self.wide.host_options();
         for &DecodedTile {
             column,
             tile,
             palette,
-        } in tiles
+        } in tiles.iter().filter(|tile| tile.kept(host_options))
         {
             let (plane0, plane1) = self.read_row_planes(from, tile, cart);
             #[allow(clippy::cast_possible_truncation)] // -519..768.
