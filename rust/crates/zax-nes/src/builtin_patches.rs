@@ -707,6 +707,15 @@ const CASTLEVANIA2_USA_OPTIONS: &[HackOption] = &[
         bit: 6,
         default: true,
     },
+    // The play's test of Select for the menu ($D332): with Left or Right held, the previous or
+    // next of the seven towns ($50 0-6), through the game's change of area ($2C = $0A).
+    HackOption {
+        key: "level_select",
+        label: "Level select (hold Left / Right, press Select: previous / next town)",
+        label_fr: "Sélecteur de niveau (gauche / droite maintenu, Select : ville précédente / suivante)",
+        bit: 4,
+        default: false,
+    },
 ];
 
 /// Name of the Legacy of the Wizard (USA) widescreen patch.
@@ -760,6 +769,16 @@ const CASTLEVANIA3_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies in the margins",
         label_fr: "Ennemis dans les marges",
         bit: 0,
+        default: true,
+    },
+    // The spawners that send their enemies in at the screen's edges (x 8 and 248, bank $14)
+    // send them from E pixels farther (E = the margin, 104 at most), on the other page; the
+    // kinds the game removes at once there stay at its edges. Needs margin_enemies.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
+        bit: 8,
         default: true,
     },
     // The damage a hit deals ($8263 of bank $1C) is none; pits and crushers stay deadly.

@@ -103,10 +103,23 @@ it, its behaviour the game's. Still not drawn for the game, it touches nothing u
 on the screen. In a room that scrolls down bit 0 is the page down: there the objects stay the
 game's.
 
-The enemies are made where the game makes them: a generator makes its objects once it is on the
-screen's page, some at the screen's edge (the ravens of the forest, x 240). As the generators
-drop off on the other page and each kind places its objects in its own way, no option moves them
-to the wide view's edges.
+### The edge spawns
+
+| Place | The game's | The hack's |
+|---|---|---|
+| bank `$14` `$85F6`, `$866C`, `$8696`, `$86DF` (`LDA tbl_85E4,Y`), `$883F`, `$88A7`, `$89A6`, `$8A4E` (`LDA tbl_8882,Y`), `$8900` (`LDA tbl_891D,Y`) | a spawner's x at a screen's edge (8 or 248) | `wide_edge_85e4`, `_8882`, `_891d`: the same value and flags, the edge's x noted |
+| bank `$14` `$8E05` (`LDA $00` / `STA $0438,X` in `sub_8DFF`) | the made object's x | `wide_spawn`: with `margin_edge_spawns`, an object made at the noted edge's x moved E pixels out, on the other page (bit 0 of `$0470,X`) |
+
+The enemies come from the 6 spawners; a spawner makes its objects only while on the screen's
+page. Most place them at the spawner's own place; those that send an enemy in from a side of the
+screen (the zombies of the towns, the bats, the fish, the ravens of the forest) take its x from
+three tables of two edges, x 8 and 248, then make it with `sub_8DFF`. With `margin_edge_spawns`
+(default on, needing `margin_enemies`) such an enemy is made E pixels farther out, E = M at most
+72, on the other page: the game keeps it there (its band, above), the margins show it, and it
+comes in as from the screen's edge, touching nothing until it is on the screen. 72 keeps the 56
+pixels the game leaves an object past the edge before its band (`MO` 120 less 48). The kinds the
+game removes at once on the other page (`$40`-`$48`, `$4B`, `$51`: `tbl_B806` 0; `$90` up) stay
+at the game's edges, so none is lost.
 
 ## 4. Options and aids
 
@@ -117,6 +130,21 @@ to the wide view's edges.
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | `$5006` = 255 in `wide_nmi`: nearly a frame more of CPU time |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) | off | `$E098` (`LDA $56` / `STA $6F`): `wide_smooth`, the camera `$57:$56` and its fraction `$58` reported as the frame's copy is made |
 | 4 | `level_select` | Level select (title: Select, room menu) | off | `$E3BE` (`LDA $F8` / `AND #$30`): `wide_title`; on the title Select, which there does what Start does, opens the game's debug menu (A and B change the number, Select moves, Start plays), the lives set to 2 as a new game sets them |
+| 8 | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge / Générateurs d'ennemis repoussés au bord de l'écran élargi | on | the enemies the spawners send in at the screen's edges sent from E pixels farther (bank `$14`, nine table reads and `$8E05`); needs `margin_enemies` |
+
+Not offered for this game, with the reason:
+
+- `margin_freeze` and its tint: the objects the game keeps on the other page are already out of
+  play there (not drawn, they touch nothing, bank 9 `$B73E`); those of the margins are those, and
+  the edge spawns come in that way.
+- `<hero>_attacks_4_3`: the game keeps every object past the edge out of its collisions (bit 7,
+  not drawn), the player's whip and sub-weapons included; reaching the margins would need the
+  collision tests run on those objects with their 9-bit x, a test the game does not make. Left to
+  4:3, as the original.
+- `margin_reserve` and `margin_freeze_slotless`: the edge spawns are as many with the push as
+  without (room 8-1, 1200 frames walking right at M = 128: 13 against 12 of kind `$58`, 8 and 8 of
+  `$4A`); the objects keep their slots no longer than the game's band allows, and no spawner was
+  seen short of a slot.
 
 With every option off or a margin of 0 the game is the original: `wide_nmi` only sets the
 extension's registers before the game's sound, and the objects' hooks compute what the game
@@ -129,6 +157,10 @@ does (the band [`$31`, `$D0`), the skip, the sprites' x).
   `margin_enemies`, no stray sprite.
 - The objects (M = 128): an enemy kept and drawn into the left margin up to 100 pixels out (the
   forest's ravens, room 2-1-0), the candles and braziers in both margins.
+- The edge spawns (M = 128, every group, sections 0-2, walking right then left, 1500 frames
+  each): pushed in 18 of 90 runs (groups 5, 6, 8, 9, A, C, E; up to 26 in room 8-1-0); room
+  8-1-0: a fish of kind `$4A` made 64 pixels into the left margin and flying in, drawn there;
+  the counts of the edge kinds equal with and without the option (above).
 - Made as many: the enemies made walking right, left and right again in 6 rooms (2-1-0, 0-0-0,
   3-1-0, 6-0-1, 7-0-0, 4-0-0), the same counts by kind with `margin_enemies` on and off (11, 0,
   4, 14, 43, 36).
@@ -167,6 +199,8 @@ WIDE_OVERCLOCK  = EXT + $006    ; W: extra CPU time each frame, in scanlines
 WIDE_OPTIONS    = EXT + $00A    ; R: the options' bits 0-7
 OPT_ENEMIES     = $01           ; margin_enemies
 OPT_NO_SLOWDOWN = $04           ; no_slowdown
+WIDE_OPTIONS_HI = EXT + $01D    ; R: the options' bits 8-15
+OPT2_EDGE       = $01           ; (bit 8) margin_edge_spawns
 WIDE_SPRHI      = EXT + $100    ; W: + 4 n: high byte of the x of sprite n; + 4 n + 1 its flags
 REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
 
@@ -180,6 +214,22 @@ WV_BASEH        = EXT + $205    ; the high byte of the x of the object being dra
 WV_DIRTY        = EXT + $206    ; a sprite's high byte was set (cleared at the next draw)
 WV_T            = EXT + $207    ; a sprite's x, low byte
 WV_H            = EXT + $208    ; its high byte
+WV_EDGE         = EXT + $209    ; the edge spawns' push E (0: the game's edges)
+WV_EDGEP        = EXT + $20A    ; non-zero: an edge spawner just read its edge's x
+WV_EDGEX        = EXT + $20B    ; that x ($08 the left edge, $F8 the right one)
+WV_PUSHES       = EXT + $20C    ; the edge spawns pushed out so far (a count for the checks)
+EDGE_CAP        = 72            ; E at most MO's cap (120) less the game's own slack of 48 pixels
+SPAWN_X         = $00           ; the spawning object's x (sub_8DE7 and the edge tables)
+SPAWN_ID        = $03           ; its kind
+.ifdef JAPAN
+EDGE_TBL_A      = $85DE         ; Akumajou Densetsu's three edge tables (bank $14)
+EDGE_TBL_B      = $8863
+EDGE_TBL_C      = $88F7
+.else
+EDGE_TBL_A      = $85E4         ; tbl_85E4, tbl_8882, tbl_891D (bank $14)
+EDGE_TBL_B      = $8882
+EDGE_TBL_C      = $891D
+.endif
 OBJ_MARGIN_CAP  = 120           ; 9 bits hold the screen and 2 x 128: a band of 16 pixels kept
 OBJECT_LINES    = 8             ; the time the objects' extra code takes
 
@@ -252,6 +302,8 @@ wide_nmi:
     ; an edge (the game: 48), at most 120; the band [MO, 256 - MO) removed.
     LDA      #$00
     STA      WV_MO
+    STA      WV_EDGE
+    STA      WV_EDGEP
     LDA      WV_M
     BEQ      @objects_set
     LDA      ROOM_KIND               ; a room that scrolls down: bit 0 is the page down
@@ -274,6 +326,18 @@ wide_nmi:
     CLC
     ADC      #$01
     STA      WV_FHI
+    ; The edge spawns (margin_edge_spawns, needing the objects): a spawner that sends its
+    ; enemies in from the screen's edge (x 8 or 248) sends them from E pixels farther, in the
+    ; margin, E = M at most 72: the object keeps the 56 pixels the game leaves it before its band.
+    LDA      WIDE_OPTIONS_HI
+    AND      #OPT2_EDGE
+    BEQ      @objects_set
+    LDA      WV_M
+    CMP      #EDGE_CAP
+    BCC      @edge
+    LDA      #EDGE_CAP
+@edge:
+    STA      WV_EDGE
 @objects_set:
     LDA      WIDE_OPTIONS
     AND      #OPT_NO_SLOWDOWN
@@ -462,6 +526,77 @@ wide_sx:
     STA      OAM,X
     RTS
 
+; The edge spawns (margin_edge_spawns). The spawners of bank $14 that send an enemy in from an
+; edge of the screen read its x from one of three tables of two edges, x 8 and 248 (tbl_85E4
+; at $85F6, $866C, $8696, $86DF; tbl_8882 at $883F, $88A7, $89A6, $8A4E; tbl_891D at $8900),
+; then make the object with sub_8DFF ($8E05: its x from $00, its kind from $03). The table's
+; read (in place of LDA tbl,Y: the same value, its flags kept) notes the edge's x; the making
+; then moves an object of that x E pixels out, on the other page (bit 0 of its flags), where
+; the game keeps it and the margins show it, moving in as from the screen's edge. Kinds the game
+; removes at once on the other page stay at the game's edge: $40-$48, $4B, $51 (tbl_B806 0) and
+; $90 up.
+wide_edge_85e4:
+    LDA      #$01
+    STA      WV_EDGEP
+    LDA      EDGE_TBL_A,Y
+    STA      WV_EDGEX
+    RTS
+wide_edge_8882:
+    LDA      #$01
+    STA      WV_EDGEP
+    LDA      EDGE_TBL_B,Y
+    STA      WV_EDGEX
+    RTS
+wide_edge_891d:
+    LDA      #$01
+    STA      WV_EDGEP
+    LDA      EDGE_TBL_C,Y
+    STA      WV_EDGEX
+    RTS
+
+; The object's making (sub_8DFF $8E05, in place of LDA $00 / STA $0438,X): its x, pushed out
+; for an edge spawn.
+wide_spawn:
+    LDA      SPAWN_X
+    STA      OBJ_X,X
+    LDA      WV_EDGEP
+    BEQ      @done
+    LDA      #$00
+    STA      WV_EDGEP
+    LDA      WV_EDGE
+    BEQ      @done
+    LDA      SPAWN_X
+    CMP      WV_EDGEX
+    BNE      @done
+    LDA      SPAWN_ID               ; the kinds the game removes at once on the other page
+    CMP      #$90
+    BCS      @done
+    CMP      #$40
+    BCC      @push
+    CMP      #$49
+    BCC      @done
+    CMP      #$4B
+    BEQ      @done
+    CMP      #$51
+    BEQ      @done
+@push:
+    LDA      SPAWN_X
+    BMI      @right
+    SEC                             ; the left edge: x 8 - E, on the other page
+    SBC      WV_EDGE
+    JMP      @page
+@right:
+    CLC                             ; the right edge: x 248 + E, past the page
+    ADC      WV_EDGE
+@page:
+    STA      OBJ_X,X
+    LDA      OBJ_FLAGS,X
+    ORA      #$01
+    STA      OBJ_FLAGS,X
+    INC      WV_PUSHES
+@done:
+    RTS
+
 wide_end:
 ```
 
@@ -514,8 +649,17 @@ JAPAN_PLACES = {
     (0x09, 0xB7EE): (0x16, 0x8203), (0x09, 0xB7F7): (0x16, 0x820C),
     (0x1C, 0x8263): (0x1C, 0x8259),
     **{(0x1A, a): (0x1A, a - 9) for a in (0x800A, 0x8026, 0x802B, 0x80CE, 0x80DA, 0x812A, 0x8139)},
+    # The spawners of bank $14 (found by their code, the operands into the bank left out).
+    **{(0x14, a): (0x14, b) for a, b in ((0x85F6, 0x85F0), (0x866C, 0x8666), (0x8696, 0x8690),
+       (0x86DF, 0x86C0), (0x883F, 0x8820), (0x88A7, 0x8888), (0x89A6, 0x8969), (0x8A4E, 0x8A04),
+       (0x8900, 0x88DA), (0x8E05, 0x8D7C), (0x8E0A, 0x8D81), (0x85E4, 0x85DE), (0x8882, 0x8863),
+       (0x891D, 0x88F7))},
 }
-JAPAN_ORIGINAL = {0xE0A0: '20 38 e2', 0xE098: 'a5 53 85 6c'}
+JAPAN_ORIGINAL = {0xE0A0: '20 38 e2', 0xE098: 'a5 53 85 6c',
+                  # the edge tables' reads, the tables moved
+                  **{(0x14, a): 'b9 de 85' for a in (0x85F6, 0x866C, 0x8696, 0x86DF)},
+                  **{(0x14, a): 'b9 63 88' for a in (0x883F, 0x88A7, 0x89A6, 0x8A4E)},
+                  (0x14, 0x8900): 'b9 f7 88'}
 JAPAN_ON = False                # set by main() for Akumajou Densetsu
 
 
@@ -541,10 +685,17 @@ HOOKS = [
      lambda s: jsr(s['wide_sxl']) + jmp(cpu(0x80DA))),
     ((0x1A, 0x812A), 'a9 f8 38 f1 0a 30 18 18 65 02 b0 18 9d 03 02',
      lambda s: jsr(s['wide_sxr']) + jmp(cpu(0x8139))),
+    # The edge spawns (margin_edge_spawns, its bit read by the code): the spawners' reads of an
+    # edge's x (bank $14: tbl_85E4, tbl_8882, tbl_891D), the object's making (sub_8DFF).
+    *[((0x14, a), 'b9 e4 85', lambda s: jsr(s['wide_edge_85e4'])) for a in (0x85F6, 0x866C, 0x8696, 0x86DF)],
+    *[((0x14, a), 'b9 82 88', lambda s: jsr(s['wide_edge_8882'])) for a in (0x883F, 0x88A7, 0x89A6, 0x8A4E)],
+    ((0x14, 0x8900), 'b9 1d 89', lambda s: jsr(s['wide_edge_891d'])),
+    ((0x14, 0x8E05), 'a5 00 9d 38 04', lambda s: jsr(s['wide_spawn']) + bytes([NOP, NOP])),
 ]
 # The game's code the hack's code relies on: (place, length): the sound update the hook goes on
 # to, the band's RTS, the sprites' build after the x (both facings) and after the object test.
-CHECKS = [(0xE24E, 0x06), ((0x09, 0xB7F7), 0x01), ((0x1A, 0x80DA), 0x10), ((0x1A, 0x8139), 0x10),
+CHECKS = [(0xE24E, 0x06), ((0x14, 0x85E4), 2), ((0x14, 0x8882), 2), ((0x14, 0x891D), 4),
+          ((0x14, 0x8E0A), 0x10), ((0x09, 0xB7F7), 0x01), ((0x1A, 0x80DA), 0x10), ((0x1A, 0x8139), 0x10),
           ((0x1A, 0x802B), 0x12)]
 # The aids: (component, label, label_fr, hooks).
 AIDS = [

@@ -89,8 +89,15 @@ adds to its random number `$2E` each pass while it waits for the NMI, and the ho
 change how many passes a frame has; the random sequence differs from the first frames on, as a
 console's would with another power-on timing. Every other byte follows from it.
 
-There is no level select: the game is a world of towns, roads and mansions joined by its paths,
-without stages to step through.
+Level select (component `level_select`): the game is a world of towns, roads and mansions joined
+by its paths, without stages; the aid is a town warp, as Crystalis'. In play, Left or Right held
+and Select pressed (the play's test of Select for its menu, `$D332`, in place of `LDA $F5 /
+AND #$20`; `$F5` the new presses, `$F7` the held buttons) goes to the previous or the next of the
+seven towns (`$30` = 0, `$50` = 0-6: Jova, Veros, Aljiba, Alba, Ondol, Doina, Yomi) through the
+game's own change of area, as a door's way out does (`$D126`: `$51` = 0, `$89` = `$FF`, `$8E` = 0,
+`$2C` = `$0A`), Select eaten; outside a town Right goes to Jova and Left to Yomi. Select alone is
+the game's own (`$26` = 2). The game's flags (items, the day) are not changed: a town reached early
+is as walked to.
 
 ## 4. Options
 
@@ -100,16 +107,21 @@ without stages to step through.
 | 1 | `invincible` | Invincible / Invincible | off | the life's loss returns at once (`$D356`): the enemies, their shots, the marshes |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 more scanlines of CPU time |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the scroll `$FF` bit 0 : `$FD` reported at the NMI's frame step (`$C07C`) |
+| 4 | `level_select` | Level select (hold Left / Right, press Select: previous / next town) / Sélecteur de niveau (gauche / droite maintenu, Select : ville précédente / suivante) | off | the play's Select test (`$D332`): with Left or Right held, the previous or next town |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the objects waiting in the margins drawn in grey |
 
 Not offered for this game, with the reason:
 
-- `margin_freeze_slotless`: nothing is made ahead; an object waiting in a margin is the game's own, in its slot, as it waits past the edge in the original.
+- `margin_freeze`: an object made at the wide view's edge waits there by the game's own rule (an object past the edge does not run, its status not 0), which is not an option; its grey is `margin_freeze_tint`.
+- `margin_freeze_slotless`: that object waits in its game slot, as one past the edge does in the original; the area's list makes few at once (2 in Jova at night, 12 enemy slots), so no send is short of a slot (section 3).
 
 ## 5. Checks (REVIEW.md)
 
 - Options: each bit's code is named above. Checked in play: at night in Jova, walking among the
-  zombies for 7000 frames, the life stayed full with invincible (without it Simon died).
+  zombies for 7000 frames, the life stayed full with invincible (without it Simon died). Level
+  select from Jova: Right + Select Veros (`$50` 1), Left + Select Jova, Left + Select Yomi (6, the
+  wrap), Right + Select Jova; Select alone sets the game's menu (`$26` = 2) with and without the
+  aid.
 - Objects: the area's list makes its objects at the wide view's edges and still at the screen's
   for an entry on the screen's page; at the area's entry, all of the wide view (`$3C`). Checked:
   the zombies of Jova at night all made.
@@ -566,6 +578,57 @@ wide_draw_end:
     LDY      $07
     RTS
 
+; Level select (the component level_select): the play's test of Select for the menu ($D332, in
+; place of LDA $F5 / AND #$20; its BEQ kept: Z set, no menu). With Left or Right held ($F7)
+; when Select is pressed ($F5), the previous or the next of the seven towns ($30 = 0, $50 = 0-6:
+; Jova, Veros, Aljiba, Alba, Ondol, Doina, Yomi), through the game's own change of area: $51 = 0,
+; $89 = $FF, $8E = 0, $2C = $0A, as a door's way out does ($D126); Select is eaten. Outside a
+; town, Right goes to Jova and Left to Yomi. Select alone is the game's menu.
+wide_level:
+    LDA      $F5
+    AND      #$20
+    BEQ      @done                  ; no Select: Z set, the game's way
+    LDA      $F7
+    AND      #$03                   ; Right (bit 0) or Left (bit 1) held
+    BNE      @warp
+    LDA      #$20                   ; Select alone: the game's menu (Z clear)
+    RTS
+@warp:
+    LSR      A                      ; carry: Right held
+    LDA      $30
+    BNE      @outside
+    LDA      $50
+    BCC      @previous
+    CLC
+    ADC      #$01
+    CMP      #$07
+    BCC      @go
+    LDA      #$00
+    BEQ      @go
+@previous:
+    SEC
+    SBC      #$01
+    BCS      @go
+    LDA      #$06
+    BNE      @go
+@outside:
+    LDA      #$00                   ; Right: Jova
+    BCS      @go
+    LDA      #$06                   ; Left: Yomi
+@go:
+    STA      $50
+    LDA      #$00
+    STA      $30
+    STA      $51
+    STA      $8E
+    LDA      #$FF
+    STA      $89
+    LDA      #$0A
+    STA      $2C
+    LDA      #$00                   ; Z set: no menu
+@done:
+    RTS
+
 wide_end:
 ```
 
@@ -625,6 +688,13 @@ AIDS = [
     # Smooth scrolling: the NMI's frame step (JSR $C453).
     ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'Défilement lissé (RAM du jeu)', [
         (0xC07C, '20 53 c4', lambda s: jsr(s['wide_smooth'])),
+    ]),
+    # Level select (a world of towns joined by roads: a town warp, as Crystalis'): the play's
+    # test of Select for the menu (LDA $F5 / AND #$20 at $D332): with Left or Right held, the
+    # previous or next of the seven towns, through the game's own change of area ($2C = $0A).
+    ('level_select', 'Level select (hold Left / Right, press Select: previous / next town)',
+     'Sélecteur de niveau (gauche / droite maintenu, Select : ville précédente / suivante)', [
+        (0xD332, 'a5 f5 29 20', lambda s: jsr(s['wide_level']) + bytes([NOP])),
     ]),
 ]
 
