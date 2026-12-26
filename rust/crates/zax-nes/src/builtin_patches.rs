@@ -457,9 +457,48 @@ const KUNGFU_OPTIONS: &[HackOption] = &[
     },
 ];
 
+/// Name of the City Connection (USA) widescreen patch.
+pub const CITYCONNECTION_USA: &str = "City Connection (USA) widescreen";
+
+const CITYCONNECTION_USA_OPTIONS: &[HackOption] = &[
+    // No death from a cat or a police car.
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time ($5006 = 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The scroll ($25:$24) reported at the NMI's end.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // A testing aid: Select ends the stage as painting its last road does; the next stage
+    // follows.
+    HackOption {
+        key: "level_select",
+        label: "None",
+        label_fr: "None",
+        bit: 4,
+        default: false,
+    },
+];
+
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 108] = [
+const CATALOGUE: [BuiltinPatch; 109] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -3001,6 +3040,30 @@ const CATALOGUE: [BuiltinPatch; 108] = [
         zone_data: true,
         // The main loop: JMP $82D3 (the game runs in the NMI).
         idle_loop: Some((0x82D3, 0x82D6)),
+    },
+    BuiltinPatch {
+        name: CITYCONNECTION_USA,
+        game: "City Connection",
+        rom_name: "City Connection (USA)",
+        source_crc: 0xAE86_66B4,
+        // A hack pack (`cityconnectionwide`, `tools/build.py --pack`): the code in the zone fantôme,
+        // the hooks checked and applied by the core (the frame's settings, the aids); the margins from
+        // the nametables (the highway in a ring of two, kept up to date by the game: 128 pixels a
+        // side). The cars, cats and balloons stay on the original screen (8-bit positions moved by
+        // each kind's own code).
+        bps: &[],
+        pack_file: "cityconnection-widescreen.zxpk",
+        options: CITYCONNECTION_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop's wait for the NMI: LDA $63 / AND #$1E... BEQ (the NMI runs the game).
+        idle_loop: Some((0xD149, 0xD16E)),
     },
 ];
 
