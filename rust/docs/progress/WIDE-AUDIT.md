@@ -37,6 +37,13 @@ Method:
    | Gradius | one early | the last NMI's camera reported | 0 off |
 
    City Connection: 0 off already. Zaxnes acb1921c, packs 75c63c2.
+6. **Legacy of the Wizard**: the level select, a warp (`level_select`, bit 4): Left or Right
+   held + Select in play gives the previous or next of twelve places (the home, the entrance,
+   ten rooms), at the play state's Select test (`$D475`), through the game's room entry `$D895`
+   (a door's, `$D5F3`: the room `$47` `$48`, the player `$44` `$45`). Smooth scrolling measured
+   on states made from power-on (before the house, and in the dungeon's room (1, 3)): one picture
+   late at the NMI's scroll (`$D357`), moved to the main loop's last call (`$C0C3`): 0 off, best
+   k = +0, margin 128 and 0.
 
 ## Left
 
@@ -47,9 +54,7 @@ Method:
   probe's `playfield_origin` returned the bar's 0). By the code's order (the split's scroll
   written before the state machine moves `$12`), the report at the NMI's end is the next
   picture's.
-- **Not measured** (the states at hand did not scroll): Legacy of the Wizard, Crystalis, DD2,
-  and the WIDE-NEW games. Each needs a state that walks and a `SMOOTHLOG` run.
-- **Legacy of the Wizard level select**: a room warp. The room's index and the game's room load
-  (bank `$0D`, `$88FE` sets the home) are not yet found.
+- **Not measured** (the states at hand did not scroll): Crystalis, DD2, and the WIDE-NEW games.
+  Each needs a state that walks and a `SMOOTHLOG` run.
 - Chip 'n Dale and Journey to Silius keep `level_select` on bit 0 and `margin_enemies` on bit 4
   (keys right).

@@ -756,12 +756,22 @@ const LEGACY_OF_THE_WIZARD_USA_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
-    // The scroll ($1D : $1C) reported at the NMI's scroll.
+    // The scroll ($1D : $1C) of the frame's camera reported at the main loop's last call ($C0C3).
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
         label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
+        default: false,
+    },
+    // The play state's test of Select for the item selector ($D475): with Left or Right held,
+    // the previous or next of twelve places (the home, the dungeon's entrance, ten rooms), through
+    // the game's room entry ($D895, a door's).
+    HackOption {
+        key: "level_select",
+        label: "Level select (hold Left / Right, press Select: previous / next place)",
+        label_fr: "Sélecteur de niveau (gauche / droite maintenu, Select : lieu précédent / suivant)",
+        bit: 4,
         default: false,
     },
 ];
