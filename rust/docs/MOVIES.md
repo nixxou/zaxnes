@@ -33,6 +33,17 @@ from the menu.
 * Recording while a movie plays takes the game over from the frame on screen.
 * Notes can be written while recording or playing; the notes written on a played movie are
   written back to its file when it stops.
+* **Drawings** (owner request, 2026-12-26, to circle a problem in red): while the game is paused
+  the pens show at the left of the window (the hand, red, blue, black, white, undo, clear). In a
+  movie being recorded or played, what is drawn on the frame on screen is attached to that frame
+  when the game leaves it (resumed, a frame step, a seek, the movie stopped), with a **picture of
+  the view as the player saw it**, the strokes over it (PNG, at the window's size, the windows of
+  the interface left out). A note (Ctrl+M) takes the strokes drawn on its frame and the picture
+  along. Without a movie the strokes are wiped when the game resumes (the editor mode keeps them
+  for the MCP server); F8 screenshots include them.
+* A played movie **stops (paused) on every frame holding a note or a drawing** as it plays,
+  shows the drawings and says the notes; the movie bar marks those frames with yellow ticks. A
+  seek goes through them without stopping.
 * A movie being recorded is saved when it stops, and also when the game stops, is reset, or is
   reloaded (switching the built-in hack).
 * Files: `<user data>/movies/<rom>.mv<n>` (Windows: `%LOCALAPPDATA%\Zaxnes\movies`), named after
@@ -65,11 +76,11 @@ Little-endian throughout.
 | Field | Size | Contents |
 |---|---|---|
 | signature | 8 | `ZAXMOVIE` |
-| version | u32 | 1 |
+| version | u32 | 2 (version 1, without drawings or pictures, is still read) |
 | header | u32 length + bytes | JSON, UTF-8 (below) |
 | start state | u32 length + bytes | a core state block with its ROM image (`NesCore::save_state(true)`) |
 | inputs | u32 length + bytes | the input word of each frame, u16 (`run_frame`'s word: port 1 in the low byte, port 2 or the Zapper byte in the high one) |
-| notes | u32 length + bytes | u32 count, then for each: frame (u32), abandoned (u8, 1 = the recording went back before it afterwards), text (u32 length + UTF-8) |
+| notes | u32 length + bytes | u32 count, then for each: frame (u32), abandoned (u8, 1 = the recording went back before it afterwards), text (u32 length + UTF-8, empty for a drawing alone), then in version 2 the drawing (u32 length + bytes: u32 count of strokes, each a pen u8 (0 red, 1 blue, 2 black, 3 white), a u32 count of points and the points as two u16, x then y, 0 to 65535 across the view from its top left corner) and the picture (u32 length + a PNG file, empty for none) |
 
 Header fields, for people and tools (free form; readers ignore what they do not know):
 
@@ -77,6 +88,8 @@ Header fields, for people and tools (free form; readers ignore what they do not 
 |---|---|
 | `game` | the game's title |
 | `romSha1` | fingerprint of the original ROM |
+| `romFile` | the ROM's file name |
+| `romCrc32`, `romDataCrc32` | CRC-32 of the ROM file, and of its PRG and CHR data (the file without its header); added to a played movie's header when its notes are written back |
 | `hackName`, `hackVersion` | the built-in patch and its version (target CRC-32), or null |
 | `hackOptions` | the patch's option bits (`$500A`) when recording stopped |
 | `widescreenMargin` | the horizontal margin the host offered, in pixels |
@@ -90,7 +103,9 @@ zax-harness render --rom <rom.nes> --movie <file.zmv> --run <frame> --out <dir> 
 
 restores the start state, sets the movie's hack options (`--hack-options <bits>` overrides them)
 and, without `--widescreen`, its margin; feeds the movie's inputs for its frames (`--press`
-beyond them); prints the notes with their frames. `--run`, `--poke` and `--press` count frames
+beyond them); prints the notes with their frames, their strokes and the size of their picture;
+with the environment variable `ZAXNES_MOVIE_PICTURES=<dir>` it writes each picture there
+(`mark<n>-f<frame>.png`). `--run`, `--poke` and `--press` count frames
 from the movie's start; `--run 0` runs none (to read the start state with `--dump-mem`). The
 outputs are those of any run: `<game>.png` (3D view), `<game>-2d.png` (the 2D view, as wide as the
 margins make it), `--dump-mem`, `--dump-frame`, `--png-nes`, `--save-state`.

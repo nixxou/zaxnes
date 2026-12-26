@@ -3,7 +3,9 @@
 //! are the host's (`emulation::annotations`), so that the MCP server shows them in its
 //! `screenshot`.
 //!
-//! The tool box lies at the left of the window while a game runs with the editor (`--mcp`). With
+//! The tool box lies at the left of the window while a game runs with the editor (`--mcp`), and
+//! while a game is paused (owner request, 2026-12-26): drawn in a movie, the strokes are attached
+//! to the frame on screen with a picture of the view (`emulation::movie_marks`). With
 //! a pen in hand a transparent window covers the view and takes the pointer, so a drag draws
 //! instead of turning the camera; the hand gives the pointer back to the camera.
 
@@ -20,18 +22,19 @@ const BUTTON: f32 = 26.0;
 /// Draws the strokes over the view, the tool box, and with a pen in hand the canvas that takes
 /// the drags.
 pub(super) fn draw_pens(ui: &Ui, host: &mut AppHost) {
-    if !host.annotations().enabled {
-        return;
-    }
     let [width, height] = ui.io().display_size;
     if width <= 0.0 || height <= 0.0 {
         return;
     }
-    if host.annotations().pen.is_some() {
+    // The strokes of a played movie's marks show even when the pens are not offered.
+    let offered = host.pens_offered();
+    if offered && host.annotations().pen.is_some() {
         canvas(ui, host, [width, height]);
     }
     draw_strokes(ui, host, [width, height]);
-    tool_box(ui, host, height);
+    if offered {
+        tool_box(ui, host, height);
+    }
 }
 
 /// The transparent window over the view that turns drags into strokes.
@@ -71,7 +74,7 @@ fn canvas(ui: &Ui, host: &mut AppHost, size: [f32; 2]) {
 fn draw_strokes(ui: &Ui, host: &AppHost, [width, height]: [f32; 2]) {
     let list = ui.get_background_draw_list();
     let thickness = (width.max(height) / 400.0).max(1.5) * 2.0;
-    for stroke in host.annotations().strokes() {
+    for stroke in host.annotations().all_strokes() {
         let [r, g, b] = stroke.pen.rgb();
         let color = [
             f32::from(r) / 255.0,
@@ -129,8 +132,11 @@ fn tool_box(ui: &Ui, host: &mut AppHost, height: f32) {
         }
     }
     ui.separator();
-    view_buttons(ui, host);
-    ui.separator();
+    // The views are the editor's.
+    if host.annotations().enabled {
+        view_buttons(ui, host);
+        ui.separator();
+    }
     if ui.button_with_size("<##undo", [BUTTON, BUTTON]) {
         host.annotations_mut().undo();
     }

@@ -1394,6 +1394,26 @@ impl GameSession {
         self.movie.as_mut()?.annotate(frame_count, text)
     }
 
+    /// Writes on the frame of the core's frame count `frame_count` of the movie a note (may be
+    /// empty), the strokes drawn over it and the picture the player saw (a PNG); returns that
+    /// frame.
+    pub fn mark_movie(
+        &mut self,
+        frame_count: i64,
+        text: &str,
+        strokes: Vec<zax_nes::movie::MovieStroke>,
+        picture: Vec<u8>,
+    ) -> Option<u32> {
+        self.movie
+            .as_mut()?
+            .mark(frame_count, text, strokes, picture)
+    }
+
+    /// The movie, to complete its header before it is written back.
+    pub const fn movie_mut(&mut self) -> Option<&mut MovieRun> {
+        self.movie.as_mut()
+    }
+
     /// Runs the `Start` hooks, once.
     pub fn start(&mut self, model: &mut SettingsModel, scene: &mut SceneState) {
         if self.started {

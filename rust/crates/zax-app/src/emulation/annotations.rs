@@ -64,6 +64,52 @@ pub struct Stroke {
     pub points: Vec<[f32; 2]>,
 }
 
+impl Pen {
+    /// The pen's number in a movie file.
+    #[must_use]
+    pub const fn number(self) -> u8 {
+        match self {
+            Self::Red => 0,
+            Self::Blue => 1,
+            Self::Black => 2,
+            Self::White => 3,
+        }
+    }
+
+    /// The pen of a movie file's number (an unknown one draws red).
+    #[must_use]
+    pub const fn from_number(number: u8) -> Self {
+        match number {
+            1 => Self::Blue,
+            2 => Self::Black,
+            3 => Self::White,
+            _ => Self::Red,
+        }
+    }
+}
+
+impl Stroke {
+    /// The stroke in a movie's terms: points 0 to 65535 across the view.
+    #[must_use]
+    pub fn to_movie(&self) -> zax_nes::movie::MovieStroke {
+        let scale = |value: f32| (value.clamp(0.0, 1.0) * 65535.0).round() as u16;
+        zax_nes::movie::MovieStroke {
+            pen: self.pen.number(),
+            points: self.points.iter().map(|&[x, y]| [scale(x), scale(y)]).collect(),
+        }
+    }
+
+    /// A movie's stroke.
+    #[must_use]
+    pub fn from_movie(stroke: &zax_nes::movie::MovieStroke) -> Self {
+        let unscale = |value: u16| f32::from(value) / 65535.0;
+        Self {
+            pen: Pen::from_number(stroke.pen),
+            points: stroke.points.iter().map(|&[x, y]| [unscale(x), unscale(y)]).collect(),
+        }
+    }
+}
+
 /// The strokes drawn over the view, and the pen in hand.
 #[derive(Debug, Clone, Default)]
 pub struct Annotations {
@@ -74,6 +120,11 @@ pub struct Annotations {
     strokes: Vec<Stroke>,
     /// The stroke being drawn, while the button is held.
     current: Option<Stroke>,
+    /// The strokes of the movie's marks on the frame on screen: shown, never attached again.
+    shown: Vec<Stroke>,
+    /// Counts the changes of the player's own strokes, so that a picture taken of them is known
+    /// to be the latest.
+    changes: u64,
 }
 
 /// Points closer than this to the previous one (in view coordinates) are not kept.
@@ -89,6 +140,35 @@ impl Annotations {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.strokes.is_empty() && self.current.is_none()
+    }
+
+    /// The strokes of the movie shown first, then the player's own.
+    pub fn all_strokes(&self) -> impl Iterator<Item = &Stroke> {
+        self.shown.iter().chain(self.strokes())
+    }
+
+    /// Whether a stroke is being drawn.
+    #[must_use]
+    pub const fn drawing(&self) -> bool {
+        self.current.is_some()
+    }
+
+    /// The count of changes of the player's own strokes.
+    #[must_use]
+    pub const fn changes(&self) -> u64 {
+        self.changes
+    }
+
+    /// Shows the strokes of the movie's marks on the frame on screen (none: wipes them).
+    pub fn set_shown(&mut self, strokes: Vec<Stroke>) {
+        self.shown = strokes;
+    }
+
+    /// The player's finished strokes, in the movie's terms, and wipes them.
+    pub fn take_for_movie(&mut self) -> Vec<zax_nes::movie::MovieStroke> {
+        let strokes: Vec<_> = self.strokes.iter().map(Stroke::to_movie).collect();
+        self.clear();
+        strokes
     }
 
     /// Starts a stroke with the pen in hand at `point`; nothing without a pen.
@@ -119,18 +199,24 @@ impl Annotations {
     pub fn end(&mut self) {
         if let Some(stroke) = self.current.take() {
             self.strokes.push(stroke);
+            self.changes += 1;
         }
     }
 
     /// Takes back the last stroke.
     pub fn undo(&mut self) {
         self.current = None;
-        self.strokes.pop();
+        if self.strokes.pop().is_some() {
+            self.changes += 1;
+        }
     }
 
     /// Wipes every stroke.
     pub fn clear(&mut self) {
         self.current = None;
+        if !self.strokes.is_empty() {
+            self.changes += 1;
+        }
         self.strokes.clear();
     }
 
@@ -165,7 +251,7 @@ impl Annotations {
     pub fn draw_into(&self, rgb: &mut [u8], width: u32, height: u32) {
         let radius = (width.max(height) as f32 / 400.0).max(1.5);
         let (w, h) = (width as f32, height as f32);
-        for stroke in self.strokes() {
+        for stroke in self.all_strokes() {
             let color = stroke.pen.rgb();
             let to_pixels = |[x, y]: [f32; 2]| [x * w, y * h];
             let mut points = stroke.points.iter().map(|&p| to_pixels(p));
@@ -282,6 +368,23 @@ mod tests {
         assert_eq!(pixel(12, 25), Pen::Red.rgb());
         assert_eq!(pixel(50, 5), [128, 128, 128]);
         assert_eq!(pixel(2, 25), [128, 128, 128]);
+    }
+
+    #[test]
+    fn strokes_go_to_the_movie_and_back() {
+        let mut annotations = drawn();
+        let before = annotations.changes();
+        let movie = annotations.take_for_movie();
+        assert!(annotations.is_empty());
+        assert!(annotations.changes() > before);
+        assert_eq!(movie[0].pen, 0);
+        assert_eq!(movie[0].points[1], [58982, 32768]);
+        let back = Stroke::from_movie(&movie[0]);
+        assert_eq!(back.pen, Pen::Red);
+        assert!((back.points[1][0] - 0.9).abs() < 0.0001);
+        annotations.set_shown(vec![back]);
+        assert!(annotations.is_empty());
+        assert_eq!(annotations.all_strokes().count(), 1);
     }
 
     #[test]
