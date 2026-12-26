@@ -70,7 +70,8 @@ impl MarginDecoder for Crystalis {
         };
         let camera_x = i32::from(memory.ram(CAMERA_X)) | (i32::from(memory.ram(CAMERA_X + 1)) << 8);
         let camera_y =
-            i32::from(memory.ram(CAMERA_Y)) + i32::from(memory.ram(CAMERA_Y + 1)) * 240;
+            // Its screen is signed: $FF above the area's first (a short area shown lower).
+            i32::from(memory.ram(CAMERA_Y)) + i32::from(i8::from_le_bytes([memory.ram(CAMERA_Y + 1)])) * 240;
         // The row's tile row in the area, the nearest to the camera's with its nametable row.
         let expected = (camera_y + row.line) >> 3;
         let tile_row = expected

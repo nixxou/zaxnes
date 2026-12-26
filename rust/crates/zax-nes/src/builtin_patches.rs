@@ -866,6 +866,51 @@ pub const DRAGON_WARRIOR_USA_REV1: &str = "Dragon Warrior (USA) (Rev 1) widescre
 pub const CRYSTALIS_USA: &str = "Crystalis (USA) widescreen";
 
 const CRYSTALIS_USA_OPTIONS: &[HackOption] = &[
+    // The area's objects (all made at its start, kept off the screen) drawn in the margins with
+    // 16-bit sprite x; they stay out of the collisions there, as off the original screen; a
+    // killed one comes back only out of the wide view ($E113). Off: the original screen.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // A monster's hit skips the damage (bank $1A $9403, the game's own level-$11 skip);
+    // the swamp and the poison take nothing ($EF95). The knockback stays.
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The NMI's copy of the camera ($07D9:) reported ($F40A).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // In play, Select held with Left or Right: the previous or next town (Leaf, Brynmaer, Oak,
+    // Nadare's, Portoa, Amazones, Joel, Zombie Town, Swan, Shyron, Goa, Sahara), entered by the
+    // game's own area change ($CAB6).
+    HackOption {
+        key: "level_select",
+        label: "Level select (in play: Select + Left / Right, previous / next town)",
+        label_fr: "S\u{e9}lecteur de niveau (en jeu : Select + gauche / droite, ville pr\u{e9}c\u{e9}dente / suivante)",
+        bit: 4,
+        default: false,
+    },
 ];
 
 /// Name of the Double Dragon II: The Revenge (USA) widescreen patch.

@@ -58,13 +58,62 @@ project's, which rebuilds the ROM bank by bank (16 KiB PRG banks, the fixed code
   Past the area's edges there is nothing: the margins show the backdrop, as do the houses' single
   screens. The masked leftmost column is decoded too (the status bar's is the backdrop).
 - **The frame's settings** (`wide_nmi`, `$F417` in place of `JSR $F6AD`): the margin asked for
-  (the host's, whole tiles), then the game's call. The extents stay as Zaxnes powers them on.
+  (the host's, whole tiles), the objects' margin (below), the CPU time (`no_slowdown`), then the
+  game's call. The extents stay as Zaxnes powers them on.
+- **The objects in the margins** (`margin_enemies`). The game makes every object of an area's
+  spawn list when the area is entered (slots `$0D`-`$1C`, one each) and keeps them all: off the
+  screen they still move, they are only not drawn. The sprites' build (bank `$1C`, `$8036`) draws
+  an object whose x less the camera's has a high byte of 0 and marks the others not drawn (bit 7
+  of `$0380,X`), which also keeps them out of the collisions (bank `$1A` `$95FA` and `$A8C5`:
+  screen coordinates of 8 bits, objects not drawn skipped). The hack:
+  - `wide_vis` (`$8041`, in place of `LDA $90,X / SBC $03` before the `BNE`): an object whose
+    high byte is `$FF` with its x from `256 - M - 32`, or 1 with its x below `M + 32`, is drawn,
+    while 16 sprites at least are left for the screen's objects (the sprite page's index below
+    `$C0`);
+  - `wide_flag` (`$806D`, in place of `LDA $0380,X / AND #$7F / STA $0380,X`): such an object
+    stays marked not drawn, out of the collisions as the original's off the screen; it acts as
+    the original's;
+  - `wide_sxn` and `wide_sxf` (`$8337` and `$838D`, in place of `CLC / ADC $12 / STA $0203,X /
+    ROR A / EOR` of the sprite's offset, before its `BMI`): a sprite's x on 16 bits, its high byte
+    to the second sprite page (`$3100 + 4n`); a sprite in no margin is not written, as the game's
+    past the screen's edge;
+  - `wide_draw_start` (`$801A`, in place of `DEC $07FF`): the high bytes of the last frame
+    cleared;
+  - `wide_respawn` (`$E113`, in place of `JSR $E12B`): a killed object comes back every 16 frames
+    at its spawn place when that place is off the screen (`$E0B8`); the test is the wide view's,
+    so nothing appears in a margin. It comes back once its place leaves the wide view.
+
+  Not here, for this game: asleep enemies (nothing is made ahead, the game's objects act off the
+  screen already), edge spawns (no generators: the respawn is the one above), extra slots (every
+  spawn has its own slot from the area's start: the margins make no new object), the hero's
+  attacks into the margins (the collisions are of 8-bit screen coordinates between drawn objects;
+  an object in a margin stays out of them as in the original).
+- **Invincible** (component `invincible`): a monster's hit (bank `$1A` `$9403`, `LDA $0421 /
+  CMP #$11` before a `BEQ`) skips the damage as the game does for a hero of level `$11`
+  (`LDA #$11 / CMP #$11`); the swamp's and the poison's loss (`$EF95`, `SBC #$04`) is none
+  (`SBC #$00`). The knockback stays the game's.
+- **Smooth scrolling** (component `smooth_scroll`): the NMI's call after its copy of the camera
+  (`$F40A`, in place of `JSR $C67D`) reports that copy across (`$07D9:$07D8`; the game moves its
+  camera by whole pixels).
+- **Level select** (component `level_select`): the playing frame's test of Select, which opens
+  the game's menu (`$CBB4`, in place of `LDA $4B / AND #$20`): Left or Right held when Select is
+  pressed takes the hero to the previous or next town (Leaf, Brynmaer, Oak, Nadare's, Portoa,
+  Amazones, Joel, Zombie Town, Swan, Shyron, Goa, Sahara), entrance 0, by the game's own change of
+  area (`$6C`, `$6D`, the mode `$41` = 1, as an exit does at `$EB55`); the menu stays shut. The
+  game's story flags are not changed: a town reached early is as the game has it then.
 
 ## 4. Options and aids
 
-None: the hack only widens the view. With a margin of 0 the game is the original: `wide_nmi`
-only sets the extension's register before the game's call.
+| Key | Bit | Default | What it does |
+|---|---|---|---|
+| `margin_enemies` | 0 | on | the area's objects drawn in the margins; a killed one comes back out of the wide view |
+| `invincible` | 1 | off | no damage from monsters, the swamp or the poison |
+| `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
+| `smooth_scroll` | 3 | off | the camera reported to Zaxnes for the smooth scrolling |
+| `level_select` | 4 | off | in play, Left or Right held and Select pressed: the previous or next town |
 
+With a margin of 0, or `margin_enemies` off, the game is the original (RAM, PRG-RAM and
+nametables the same after a played run, but for the hooks' return addresses on the stack).
 ## 5. Checks
 
 - The model against the nametables (the game's own drawing): Leaf (area 2, 2 x 2 screens) and the
@@ -73,6 +122,17 @@ only sets the extension's register before the game's call.
 - Played (M = 128): Leaf walked up and right, the Valley of Wind walked up and left: the margins
   go on from the centre, mountains, forests, the village's houses and walls; past Leaf's right
   edge the backdrop. The title keeps plain margins.
+- The objects (M = 128): an object of the Valley of Wind put in the right margin (slot `$19`)
+  drawn there at its place; the centre the same as without the hack but for the masked column and
+  one line where a margin sprite takes one of the eight of the line; margin 0 against no pack
+  after a played run: RAM, PRG-RAM and nametables the same but the stack; with the objects on,
+  the game's RAM the same but the sprite page and the screen x (`$05C0`) of objects not drawn,
+  which the game reads only for drawn ones.
+- Invincible: a monster put on the hero takes 20 of 48 life points without, none with.
+- Level select: Right held and Select from the Valley of Wind: Brynmaer (area `$18`); Left held
+  and Select there: Leaf; the menu stays shut.
+- The camera's screen down is signed (`$FF` above an area's first screen, Brynmaer): the decoder
+  reads it so.
 
 ### A. `src/wide.s`
 
@@ -87,18 +147,75 @@ only sets the extension's register before the game's call.
 ; The margins are not the nametables': the game scrolls one nametable 32 tiles wide (horizontal
 ; mirroring), so they would repeat the screen. Zaxnes' decoder for this game
 ; (rust/crates/zax-nes/src/wide_decode/crystalis.rs) builds them from the game's own map data:
-; the area's screens, their metatiles, the tileset's tiles and palettes. The hack's code only asks
-; for the margin; the extents stay as Zaxnes powers them on.
+; the area's screens, their metatiles, the tileset's tiles and palettes.
+;
+; The objects. The game makes every object of an area's spawn list when the area is entered (the
+; slots $0D-$1C, one each) and keeps them all, on the screen or not: those off the screen still
+; move, they are only not drawn. The sprites' build (bank $1C, $8036) tells an object on the
+; screen by the high byte of its x less the camera's ($90,X - $03 = 0) and marks the others not
+; drawn (bit 7 of $0380,X), which also keeps them out of the collisions (bank $1A, $95FA and
+; $A8C5: screen coordinates of 8 bits, objects not drawn skipped). Here (margin_enemies) an
+; object in a margin is drawn there, with its sprites' x on 16 bits (the second sprite page's
+; high bytes), and stays marked not drawn: it acts and collides as the original's off the
+; screen. A killed object comes back every 16 frames at its spawn place when that place is off
+; the screen ($E0B8, test $E12B); the test is the wide view's here, so nothing appears in a
+; margin.
 
 EXT             = $3000
 WIDE_HOST       = EXT + $002    ; R: margin the host offers on each side
 WIDE_REQ        = EXT + $003    ; W: margin asked for
+WIDE_OVERCLOCK  = EXT + $006    ; W: extra CPU time each frame, in scanlines
+WIDE_OPTIONS    = EXT + $00A    ; R: the options' bits 0-7
+OPT_ENEMIES     = $01           ; margin_enemies
+OPT_NO_SLOWDOWN = $04           ; no_slowdown
+WIDE_SPRHI      = EXT + $100    ; W: + 4 n: high byte of the x of sprite n; + 4 n + 1 its flags
+REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
+
+; The hack's RAM (the extension's, $3200 up).
+WV_M            = EXT + $200    ; the margin in use
+WV_MO           = EXT + $201    ; the objects' margin (0: the game's screen alone)
+WV_LOL          = EXT + $202    ; 256 - M: a sprite left of the screen is shown from it
+WV_BASEH        = EXT + $203    ; the high byte of the x of the object being drawn
+WV_DIRTY        = EXT + $204    ; a sprite's high byte was set (cleared at the next build)
+WV_T            = EXT + $205    ; a sprite's x, low byte
+WV_H            = EXT + $206    ; its high byte
+WV_LEFT         = EXT + $207    ; an object left of the screen is drawn from this x (256 - M - 32)
+WV_RIGHT        = EXT + $208    ; one right of it below this x (M + 32)
+WV_TOWN         = EXT + $20A    ; the level select's town, 0-11
+OBJECT_LINES    = 8             ; the time the objects' extra code takes
+OAM_KEPT        = $C0           ; an object in a margin is drawn only while 16 sprites are left
 
 .ifndef MAX_MARGIN
 MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
 .endif
 
+; The game.
 FRAME_END       = $F6AD         ; the NMI's last call
+NMI_AFTER_COPY  = $C67D         ; the NMI's call after its copy of the camera
+ON_SCREEN       = $E12B         ; the game's test of an object on the screen (carry clear)
+CAMERA_X        = $02           ; the camera, $03:$02 across, $05:$04 down
+CAMERA_XH       = $03
+CAMERA_Y        = $04
+CAMERA_YH       = $05
+FRAME_CAMERA    = $07D8         ; the NMI's copy of the camera for the frame ($07D9 its high byte)
+OBJ_XL          = $70           ; an object's x, + $20 its high byte
+OBJ_XH          = $90
+OBJ_YL          = $B0
+OBJ_YH          = $D0
+OBJ_FLAGS       = $0380         ; bit 7: not drawn
+DRAW_X          = $12           ; the drawn object's x on the screen
+SPRITE_DATA     = $15           ; the drawn object's sprite list (a pointer)
+FLIPPED_OFFSET  = $1C           ; the offset of a sprite of an object facing the other way
+OAM_INDEX       = $10           ; the sprite page's next entry while the sprites are built
+OAM             = $0200
+MODE            = $41           ; 8: playing, 1: an area to load
+AREA            = $6C           ; the area to load, $6D its entrance
+ENTRANCE        = $6D
+PAD_HELD        = $43           ; the buttons held
+PAD_NEW         = $4B           ; the buttons pressed this frame (the cross: and its repeat)
+BTN_SELECT      = $20
+BTN_LEFT        = $02
+BTN_RIGHT       = $01
 
 .segment "CODE"
 .org $2000
@@ -112,7 +229,301 @@ wide_nmi:
 @margin:
     AND      #$F8
     STA      WIDE_REQ
+    STA      WV_M
+    EOR      #$FF                   ; 256 - M (0 when M is 0: no margin)
+    CLC
+    ADC      #$01
+    STA      WV_LOL
+    ; The objects' margin (margin_enemies): drawn up to 32 pixels past the margin (their sprites
+    ; reach that far from their x), its sprites cut at the margin's edge.
+    LDA      #$00
+    STA      WV_MO
+    LDA      WV_M
+    BEQ      @objects_set
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ENEMIES
+    BEQ      @objects_set
+    LDA      WV_M
+    STA      WV_MO
+    CLC
+    ADC      #32
+    BCC      @right
+    LDA      #$FF
+@right:
+    STA      WV_RIGHT
+    LDA      WV_LOL
+    SEC
+    SBC      #32
+    BCS      @left
+    LDA      #$00
+@left:
+    STA      WV_LEFT
+@objects_set:
+    LDA      WIDE_OPTIONS
+    AND      #OPT_NO_SLOWDOWN
+    BEQ      @normal
+    LDA      #$FF
+    BNE      @clock
+@normal:
+    LDA      #$00
+    LDX      WV_MO
+    BEQ      @clock
+    LDA      #OBJECT_LINES
+@clock:
+    STA      WIDE_OVERCLOCK
     JMP      FRAME_END
+
+; Smooth scrolling (the component smooth_scroll): the NMI's call after its copy of the camera
+; for the frame ($F40A, in place of JSR $C67D): that copy (across, $07D9:$07D8; the game moves
+; its camera by whole pixels) reported.
+wide_smooth:
+    LDA      FRAME_CAMERA
+    STA      REPORT + 1
+    LDA      FRAME_CAMERA + 1
+    STA      REPORT + 2
+    LDA      #$01
+    STA      REPORT
+    JMP      NMI_AFTER_COPY
+
+; Level select (the component level_select): the playing frame's test of Select, which opens the
+; game's menu ($CBB4, in place of LDA $4B / AND #$20; Z set: no menu). Left or Right held when
+; Select is pressed takes the hero to the previous or next town instead, by the game's own way
+; to another area (the area at $6C, its entrance 0 at $6D, the mode 1 that loads it, as an exit
+; does at $EB55); the menu stays shut.
+wide_level:
+    LDA      PAD_NEW
+    AND      #BTN_SELECT
+    BEQ      @done
+    LDA      PAD_HELD
+    AND      #(BTN_LEFT | BTN_RIGHT)
+    BEQ      @menu
+    LDX      WV_TOWN
+    AND      #BTN_RIGHT
+    BEQ      @previous
+    INX
+    CPX      #12
+    BCC      @town
+    LDX      #$00
+    BEQ      @town
+@previous:
+    DEX
+    BPL      @town
+    LDX      #11
+@town:
+    STX      WV_TOWN
+    JSR      wide_town              ; A: the town's area
+    STA      AREA
+    LDA      #$00
+    STA      ENTRANCE
+    LDA      #$01
+    STA      MODE
+    LDA      #$00                   ; Z set: no menu
+@done:
+    RTS
+@menu:
+    LDA      #BTN_SELECT            ; Z clear: the game's menu
+    RTS
+
+; The towns, in the game's order (X: 0-11): Leaf, Brynmaer, Oak, Nadare's, Portoa, Amazones,
+; Joel, Zombie Town, Swan, Shyron, Goa, Sahara. (Immediates: a table here would read the PPU.)
+wide_town:
+    LDA      #$02
+    DEX
+    BMI      @done
+    LDA      #$18
+    DEX
+    BMI      @done
+    LDA      #$1C
+    DEX
+    BMI      @done
+    LDA      #$D5
+    DEX
+    BMI      @done
+    LDA      #$50
+    DEX
+    BMI      @done
+    LDA      #$1B
+    DEX
+    BMI      @done
+    LDA      #$71
+    DEX
+    BMI      @done
+    LDA      #$65
+    DEX
+    BMI      @done
+    LDA      #$72
+    DEX
+    BMI      @done
+    LDA      #$8C
+    DEX
+    BMI      @done
+    LDA      #$8E
+    DEX
+    BMI      @done
+    LDA      #$93
+@done:
+    RTS
+
+; A killed object's return ($E113, in place of JSR $E12B): carry clear, its spawn place is in
+; view and it does not come back this time. The view is the wide one.
+wide_respawn:
+    LDA      WV_MO
+    BNE      @wide
+    JMP      ON_SCREEN
+@wide:
+    LDA      OBJ_XL,X
+    SEC
+    SBC      CAMERA_X
+    TAY
+    LDA      OBJ_XH,X
+    SBC      CAMERA_XH
+    BEQ      @down
+    CMP      #$FF
+    BEQ      @leftside
+    CMP      #$01
+    BNE      @out
+    CPY      WV_RIGHT
+    BCS      @out
+    BCC      @down
+@leftside:
+    CPY      WV_LEFT
+    BCC      @out
+@down:
+    LDA      OBJ_YL,X               ; the game's test down
+    CMP      CAMERA_Y
+    LDA      OBJ_YH,X
+    SBC      CAMERA_YH
+    BNE      @out
+    CLC
+    RTS
+@out:
+    SEC
+    RTS
+
+; The sprites' build's start (bank $1C $801A, in place of DEC $07FF): the sprites' high bytes of
+; the last frame cleared.
+wide_draw_start:
+    DEC      $07FF
+    LDA      WV_DIRTY
+    BEQ      @clean
+    LDX      #$00
+    TXA
+@clear:
+    STA      WIDE_SPRHI,X
+    INX
+    INX
+    INX
+    INX
+    BNE      @clear
+    STA      WV_DIRTY
+@clean:
+    RTS
+
+; An object drawn (bank $1C $8041, in place of LDA $90,X / SBC $03; the BNE after it): Z set,
+; it is drawn. Y holds its x on the screen, low byte (kept); the carry is the low byte's.
+wide_vis:
+    LDA      OBJ_XH,X
+    SBC      CAMERA_XH
+    BEQ      @screen
+    STA      WV_H
+    LDA      WV_MO
+    BEQ      @not
+    LDA      OAM_INDEX              ; the sprites left for the screen's objects
+    CMP      #OAM_KEPT
+    BCS      @not
+    LDA      WV_H
+    CMP      #$01
+    BEQ      @right
+    CMP      #$FF
+    BNE      @not
+    CPY      WV_LEFT
+    BCC      @not
+    BCS      @base
+@right:
+    CPY      WV_RIGHT
+    BCS      @not
+@base:
+    STA      WV_BASEH
+    LDA      #$00                   ; Z set: drawn
+    RTS
+@screen:
+    STA      WV_BASEH               ; 0
+    RTS
+@not:
+    LDA      #$01                   ; Z clear: not drawn
+    RTS
+
+; The object's flags when it is drawn (bank $1C $806D, in place of LDA $0380,X / AND #$7F /
+; STA $0380,X): one in a margin stays marked not drawn (bit 7), out of the collisions as the
+; original's off the screen; A as the game's (bit 7 clear).
+wide_flag:
+    LDA      OBJ_FLAGS,X
+    AND      #$7F
+    LDY      WV_BASEH
+    BEQ      @store
+    ORA      #$80
+@store:
+    STA      OBJ_FLAGS,X
+    AND      #$7F
+    RTS
+
+; A sprite's x (bank $1C $8337, in place of CLC / ADC $12 / STA $0203,X / ROR A / EOR ($15),Y;
+; the BMI after it): the object's x plus the sprite's signed offset (A), on 16 bits. N set: the
+; sprite is not shown.
+wide_sxn:
+    JMP      wide_sx
+
+; The same, the object facing the other way ($838D, in place of CLC / ADC $12 / STA $0203,X /
+; ROR A / EOR $1C): the offset is $1C.
+wide_sxf:
+    LDA      FLIPPED_OFFSET
+wide_sx:
+    CMP      #$80                  ; the offset's sign (the flags are the game's CMP's)
+    BCS      @negative
+    CLC
+    ADC      DRAW_X
+    STA      WV_T
+    LDA      WV_BASEH
+    ADC      #$00
+    JMP      @place
+@negative:
+    CLC
+    ADC      DRAW_X
+    STA      WV_T
+    LDA      WV_BASEH
+    ADC      #$FF
+@place:
+    BEQ      @screen
+    STA      WV_H
+    LDA      WV_M
+    BEQ      @hide
+    LDA      WV_H
+    CMP      #$01
+    BEQ      @rightm
+    CMP      #$FF
+    BNE      @hide
+    LDA      WV_T                    ; the left margin: from 256 - M
+    CMP      WV_LOL
+    BCC      @hide
+    LDA      #$FF
+    BNE      @high
+@rightm:
+    LDA      WV_T                    ; the right margin: below M
+    CMP      WV_M
+    BCS      @hide
+    LDA      #$01
+@high:
+    STA      WIDE_SPRHI,X
+    LDA      #$01
+    STA      WV_DIRTY
+@screen:
+    LDA      WV_T
+    STA      OAM + 3,X
+    LDA      #$00                   ; N clear: shown
+    RTS
+@hide:
+    LDA      #$80                   ; N set: not shown
+    RTS
 
 wide_end:
 ```
@@ -147,11 +558,39 @@ FIXED = 0x1F                    # the fixed 8 KiB bank, at $E000
 # settings.
 HOOKS = [
     (0xF417, '20 ad f6', lambda s: jsr(s['wide_nmi'])),
+    # The objects in the margins (margin_enemies, its bit read by the code): a killed object's
+    # return tested against the wide view; the sprites' build (bank $1C): its start, an object
+    # drawn, its flags kept "not drawn" in a margin, a sprite's x (both facings).
+    (0xE113, '20 2b e1', lambda s: jsr(s['wide_respawn'])),
+    ((0x1C, 0x801A), 'ce ff 07', lambda s: jsr(s['wide_draw_start'])),
+    ((0x1C, 0x8041), 'b5 90 e5 03 d0 53', lambda s: jsr(s['wide_vis']) + bytes([0xD0, 0x54])),
+    ((0x1C, 0x806D), 'bd 80 03 29 7f 9d 80 03', lambda s: jsr(s['wide_flag']) + jmp(0x8075)),
+    ((0x1C, 0x8337), '18 65 12 9d 03 02 6a 51 15', lambda s: jsr(s['wide_sxn']) + jmp(0x8340)),
+    ((0x1C, 0x838D), '18 65 12 9d 03 02 6a 45 1c', lambda s: jsr(s['wide_sxf']) + jmp(0x8396)),
 ]
-# The game's code the hack relies on: (place, length): the routine the hook goes on to.
-CHECKS = [(0xF6AD, 0x04)]
+# The game's code the hack relies on: (place, length): the routine the NMI's hook goes on to,
+# the game's on-screen test and what follows its call, the sprites' build after each hook.
+CHECKS = [(0xF6AD, 0x04), (0xE12B, 0x19), (0xE116, 0x08), ((0x1C, 0x8047), 0x08),
+          ((0x1C, 0x8075), 0x06), ((0x1C, 0x8340), 0x03), ((0x1C, 0x8396), 0x03)]
 # The aids: (component, label, label_fr, hooks).
-AIDS = []
+AIDS = [
+    # Invincible: a monster's hit (bank $1A $9403) skips the damage as the game does for a hero
+    # of level $11 (LDA #$11 / CMP #$11 for LDA $0421 / CMP #$11); the swamp's and the poison's
+    # loss ($EF95, SBC #$04) is none. The knockback stays the game's.
+    ('invincible', 'Invincible', 'Invincible', [
+        ((0x1A, 0x9403), 'ad 21 04 c9 11', 'a9 11 c9 11 ea'),
+        (0xEF95, '38 e9 04', '38 e9 00'),
+    ]),
+    # Smooth scrolling: the NMI's call after its copy of the camera for the frame (JSR $C67D).
+    ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'Défilement lissé (RAM du jeu)', [
+        (0xF40A, '20 7d c6', lambda s: jsr(s['wide_smooth'])),
+    ]),
+    # Level select: the playing frame's test of Select (LDA $4B / AND #$20, bank $1E).
+    ('level_select', 'Level select (in play: hold Left / Right, press Select: previous / next town)',
+     'Sélecteur de niveau (en jeu : Select + gauche / droite, ville précédente / suivante)', [
+         ((0x1E, 0xCBB4), 'a5 4b 29 20', lambda s: jsr(s['wide_level'])),
+     ]),
+]
 
 # ---------------------------------------------------------------------------------------------
 # The builder (MMC3: places in 8 KiB banks, the pack's in 16 KiB ones).
