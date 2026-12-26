@@ -145,7 +145,10 @@ impl MarginDecoder for Castlevania3 {
         let Some(room) = Room::of(self, memory) else {
             return false;
         };
-        let first_column = resolve_ring(row.ring_x(), 512, room.camera) >> 3;
+        // The PPU's x on the plane of two nametables is the camera plus a multiple of 256 (a room
+        // may start on either nametable: camera + 256 there, a tie on a ring of 512), so the
+        // ring is the screen's.
+        let first_column = resolve_ring(row.ring_x(), 256, room.camera) >> 3;
         // What the PPU shows in the centre must be what the map gives, give or take the blocks
         // the game redraws itself (a column it holds for its place).
         let matching = (0..32)
