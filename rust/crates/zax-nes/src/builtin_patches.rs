@@ -550,6 +550,24 @@ const GRADIUS_USA_OPTIONS: &[HackOption] = &[
 pub const LEGEND_OF_KAGE_USA: &str = "The Legend of Kage (USA) widescreen";
 
 const LEGEND_OF_KAGE_USA_OPTIONS: &[HackOption] = &[
+    // The ninjas past the screen's edges kept (each one's x given a high byte) until M + 16
+    // pixels out and drawn in the margins; off, removed past the screen's edge as in the game.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // The ninjas the game sends in at the screen's edges (x 3 and 245) sent in at the wide
+    // view's; needs margin_enemies.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
+        bit: 8,
+        default: true,
+    },
     // The player's hit ($9B58: the enemies, their blades and shots) ends at once.
     HackOption {
         key: "invincible",
@@ -3311,7 +3329,8 @@ const CATALOGUE: [BuiltinPatch; 114] = [
         // A hack pack (`legendofkagewide`, `tools/build.py --pack`): the code in the zone fantôme,
         // the hooks checked and applied by the core (the frame's settings, the aids). The margins
         // are the margin decoder's (`wide_decode/kage.rs`: the forest's horizontal stretches from the
-        // map in PRG-ROM, the rest from the nametables). The objects stay on the original screen.
+        // map in PRG-ROM, the rest from the nametables). The ninjas get a high byte to their x
+        // and live in the margins (margin_enemies, margin_edge_spawns).
         bps: &[],
         pack_file: "legendofkage-widescreen.zxpk",
         options: LEGEND_OF_KAGE_USA_OPTIONS,
