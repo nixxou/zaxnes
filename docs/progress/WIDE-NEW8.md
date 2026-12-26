@@ -23,3 +23,10 @@ Probe: `rust/crates/zax-nes/tests/zz_new.rs` (local, never committed) with the a
 `finish_game.sh`).
 
 Parity checks run with `OPTS=0`: `no_slowdown` (on by default) removes the game's own lag frames.
+
+## Second pass: enemies in the margins (owner, 2026-12-26 morning)
+
+Owner: go further than the background: spawns in the margins, an optional reserve where needed.
+One game at a time, measured before and after, REVIEW.md each.
+
+- Kung Fu: DONE (packs 8da3e7e, Zaxnes 8d52e82d). The spawner waited on its last enemy until page 1: sent in M further out it held new spawns back (4166 of 5700 frames instead of 341); now over once in the wide view. margin_reserve (bit 9): walkers sent in at the wide edge wait in 8 entries outside the 4 slots, walk by the game's routine in slot 3 lent, handed over at the game's entry point; enemies on the screen back to the original level (1.10/1.50/1.46/1.60 vs 1.17/1.54/1.46/1.57, without it down to 1.37). No freeze or attacks option: the game keeps hits, contact and knives to page 1 itself. M = 0 and margin 128 options off: RAM equal (stack excepted).
