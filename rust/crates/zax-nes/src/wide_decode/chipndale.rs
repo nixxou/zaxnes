@@ -55,8 +55,11 @@ const PALETTES: usize = 0x3EE0;
 /// The zones' maps (`$E287` and up hold 15 entries; the last ones are the ending's).
 const ZONES: u8 = 15;
 
-/// Screen columns whose tiles are checked against the nametables.
-const CHECKED: [i32; 4] = [3, 11, 19, 27];
+/// The screen's columns, checked against the nametables: a row is the map's when three quarters
+/// of them show it. A few may not: a crate or an apple taken away is drawn over with what lies
+/// behind it, the map keeping it (at the start of zone A, Chip had taken three: two of four
+/// checked columns differed, the row was refused and its margins left to the stale ring).
+const CHECKED_COLUMNS: i32 = 32;
 
 /// What the decoder reads of a frame: the zone's map and camera.
 struct Zone<'a> {
@@ -198,15 +201,14 @@ impl MarginDecoder for ChipNDale {
         let estimate = zone.camera_y + row.line - 4;
         let world_y = resolve_ring(coarse_y * 8, 240, estimate);
         let tile_row = world_y.div_euclid(8);
-        let matching = CHECKED
-            .iter()
-            .filter(|&&column| {
+        let matching = (0..CHECKED_COLUMNS)
+            .filter(|&column| {
                 zone.tile_at(first_column + column, tile_row).is_some_and(|(tile, _)| {
                     (memory.nametable)(nametable_address(*row, column)) == tile
                 })
             })
             .count();
-        if matching + 1 < CHECKED.len() {
+        if i32::try_from(matching).unwrap_or(0) * 4 < CHECKED_COLUMNS * 3 {
             return false;
         }
         let grid_row = tile_row.div_euclid(30);
