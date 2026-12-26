@@ -619,6 +619,15 @@ const GOONIES_JAPAN_OPTIONS: &[HackOption] = &[
 pub const CASTLEVANIA2_USA: &str = "Castlevania II: Simon's Quest (USA) widescreen";
 
 const CASTLEVANIA2_USA_OPTIONS: &[HackOption] = &[
+    // The objects across the screen's edge kept within M + 32 pixels, drawn in the margins, the
+    // area's list making them at the wide view's edges; off, the game's 64 pixels.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
     // No life lost ($D356 returns at once): the enemies, their shots, the marshes.
     HackOption {
         key: "invincible",
@@ -642,6 +651,14 @@ const CASTLEVANIA2_USA_OPTIONS: &[HackOption] = &[
         label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
+    },
+    // The objects waiting in the margins (the game runs only those on the screen) in grey.
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: true,
     },
 ];
 

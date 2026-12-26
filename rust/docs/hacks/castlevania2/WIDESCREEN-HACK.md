@@ -17,7 +17,7 @@ mansions scroll across (checked in play, below).
 | Source ROM | *Castlevania II - Simon's Quest (USA)*, MMC1, 128 KiB PRG, 128 KiB CHR-ROM |
 | Source data (iNES header excluded) | CRC-32 `C471E42D` |
 | Pack | `castlevania2-widescreen.zxpk` (format 2, NTSC, MMC1) |
-| Changes | new code in the zone fantôme (`$2000`, widescreen MMC5: the extension's registers and RAM at `$3000`-`$3FFF`), hooks in the fixed bank; nothing in the game's free space, the ROM keeps its size |
+| Changes | new code in the zone fantôme (`$2000`, widescreen MMC5: the extension's registers and RAM at `$3000`-`$3FFF`), hooks in the fixed bank and banks 0 and 1; nothing in the game's free space, the ROM keeps its size |
 
 ## 2. The game
 
@@ -40,15 +40,51 @@ mansions scroll across (checked in play, below).
 |---|---|---|
 | `$C079` (`JSR $C0FB`) | the NMI's sound | `wide_nmi`: the frame's settings (margin up to 88, the extents), then the sound |
 | `$D1AD` (`LDA $30` / `ASL A`) | the area's load, `$70` just set | `wide_area`: the header's address and its screens across kept, then the game's two instructions |
+| `$E20B` (`LDA $0348,X` / `CMP #$40` / `BCC` / `CMP #$C0` / `BCS`) | an object on the other page in [64, 192) removed (64 pixels past an edge) | `wide_far`: with `margin_enemies` the band [M + 32, 224 - M): kept within M + 32 pixels |
+| bank 0 `$ABC5` (`LDA #$00` / `STA $15`) | the objects' draw: its start | `wide_draw_start`: the sprites' high bytes and flags of the last frame cleared |
+| bank 0 `$AC07` (`LDA $03C6,X`) | an object drawn when its status is 0 | `wide_vis`: also one hidden only across (status bits 0, 7) inside the wide view; its x's high byte, its tint |
+| bank 0 `$AB40` (`CLC` / `ADC $02` / `STA $0203,X`) | a sprite's x | `wide_sx`: the same, its high byte (the object's plus the signed offset's carry) and flags; past [-(M + 7), 256 + M) hidden |
+| bank 0 `$AC1A` (`LDX $04` / `LDY $07`) | the draw's end | `wide_draw_end`: the base back on the screen |
+| bank 1 `$806D` (`SEC` / `SBC $53` / `STA $01` / `LDA $00` / `SBC $54`) | the area's list: an entry's x against the camera, on its page or not | `wide_listx`: with `margin_enemies` the window is the wide view [-M, 256 + M) |
+| bank 1 `$80A4` (`LDA $01` / `CMP #$FC` / `BCS` / `CMP #$04` / `BCC`) | an entry made at an edge of the screen (x < 4 or >= 252) | `wide_listedge`: off the screen's page, at the wide view's edges; on it, the game's edges |
+| bank 1 `$8168` (`LDA $01` / `STA $0348,X`) | the made object's x | `wide_place`: on the other page, its status's page bit set |
 
 The margins are the ring's, 88 pixels a side (the block drawn ahead), limited to the area in the
 game (`$2C` = 3) when the area kept is the one `$70` points to: the left extent is the camera's x
 in its first screen (else the whole margin), the right one 256 − `$53` when the next screen is the
 area's last, 0 in the last one. Outside the game no margin is shown.
 
-The objects stay on the original screen.
+### The objects
 
-With M = 0 and the options off the game plays the same, with one timing difference: the main loop
+The objects are parallel arrays by object (0 the player, 6-17 the enemies): `$0348` the x and
+`$0324` the y (the disassembly's names are swapped: the draw puts `$0324` in the OAM's y), `$03C6`
+their status: bit 0 the x's other page, toggled at each wrap (`$E1C3`), bit 7 hidden across
+(x < 8 or >= 248 on the screen's page), bits 1 and 6 the same down. On the other page the game
+keeps an object within 64 pixels of an edge (`$E204`) and removes it further; it draws, and runs
+the AI, the touches and the whip's hits of, only the objects of status 0 (`$AC07`, bank 1
+`$8667`, `$88E3`, the AI's `LDA $03C6,X` / `BNE`). So the page bit is a ninth bit of the x: with
+a margin up to 88 and the objects kept within M + 32 pixels (120), the other page's low bytes of
+the right side ([0, 120)) and the left ([136, 256)) never meet.
+
+- With `margin_enemies` an object hidden only across is drawn in the wide view, each sprite with
+  the high byte of its x. It waits there as it waits past the edge in the game (its status is
+  not 0): with `margin_freeze_tint` its sprites are grey. It cannot be hit nor touch Simon (the
+  game's own status tests), so no attacks option.
+- The area's list (bank 1 `$8036`, sorted by x) makes an object when its x - the camera's is on
+  the screen's page and at an edge (4 pixels), or anywhere on it when the area is entered
+  (`$3C`). With `margin_enemies` the page is the wide view and its edges the wide ones, the
+  object made on the other page; an entry on the screen's page is still made at the screen's
+  edges as the game makes it (REVIEW point 2: a zombie of Jova at x 192 is never taken past a
+  wide edge by the camera, which stops at the town's ends; without that rule it was never made).
+  Measured at night in Jova, 2000 frames: the same 8 zombies made as the game makes them.
+- No reserve: the area's list makes few objects at once (2 in Jova at night, 12 enemy slots);
+  not measured in the busiest mansions.
+
+Checked in play at margin 88: the townsfolk and the zombies drawn in both margins with the option
+(none without it), grey with the tint (same state, 20 frames, with and without the tint); removed
+120 pixels past the edges.
+
+With M = 0, or at margin 88 and the options off, the game plays the same, with one timing difference (checked: only `$2E` differs for the first 350 frames, then what follows from it): the main loop
 adds to its random number `$2E` each pass while it waits for the NMI, and the hook's few cycles
 change how many passes a frame has; the random sequence differs from the first frames on, as a
 console's would with another power-on timing. Every other byte follows from it.
@@ -60,15 +96,19 @@ without stages to step through.
 
 | Bit | Key | Label | Default | What it does |
 |---|---|---|---|---|
+| 0 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the objects kept within M + 32 pixels of the edges, drawn in the margins, the area's list making them at the wide view's edges |
 | 1 | `invincible` | Invincible / Invincible | off | the life's loss returns at once (`$D356`): the enemies, their shots, the marshes |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 more scanlines of CPU time |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the scroll `$FF` bit 0 : `$FD` reported at the NMI's frame step (`$C07C`) |
+| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the objects waiting in the margins drawn in grey |
 
 ## 5. Checks (REVIEW.md)
 
 - Options: each bit's code is named above. Checked in play: at night in Jova, walking among the
   zombies for 7000 frames, the life stayed full with invincible (without it Simon died).
-- Objects: the hack does not move the game's spawn tests.
+- Objects: the area's list makes its objects at the wide view's edges and still at the screen's
+  for an entry on the screen's page; at the area's entry, all of the wide view (`$3C`). Checked:
+  the zombies of Jova at night all made.
 - The margins checked against the screen: each margin column of 475 frames walking Jova's four
   screens right then left, compared with what the screen showed there later: 6518 equal, 20
   differing, the bottom row of the columns of the first two frames after entering the town (the
@@ -90,6 +130,11 @@ without stages to step through.
 ; the ring of two nametables. The margins are the ring's, 88 pixels a side, limited to the area:
 ; its size is kept when the game loads the area's header ($D1AD, bank 2 mapped), with the
 ; header's address, so that another area's is never used.
+;
+; The objects (option margin_enemies): their status's page bit is a ninth bit of their x; they
+; are kept within M + 32 pixels of the edges, drawn in the margins (where they wait, as the game
+; has them wait past the edges: grey with margin_freeze_tint), and the area's list makes them at
+; the wide view's edges.
 
 EXT             = $3000
 WIDE_HOST       = EXT + $002    ; R: margin the host offers on each side
@@ -102,6 +147,30 @@ OPT_NO_SLOWDOWN = $04           ; no_slowdown
 REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
 WV_AREA         = $3400         ; the kept area: its header's address (2 bytes), its screens across
 WV_ACROSS       = WV_AREA + 2
+OPT_ENEMIES     = $01           ; margin_enemies
+OPT_TINT        = $40           ; margin_freeze_tint
+WIDE_SPRHI      = EXT + $100    ; W: + 4 n: high byte of the x of sprite n; + 4 n + 1 its flags
+WV_M            = EXT + $200    ; margin of this frame
+WV_MOBJ         = EXT + $201    ; the objects' margin (0: margin_enemies off)
+WV_FLO          = EXT + $202    ; the other page's band an object is removed in [FLO, FHI)
+WV_FHI          = EXT + $203
+WV_LOL          = EXT + $204    ; the drawn range [-(M + 7), 256 + M): its low end (high $FF)
+WV_HIL          = EXT + $205    ; its high end (high 1)
+WV_BASEH        = EXT + $206    ; the high byte of the x of the object being drawn
+WV_T0           = EXT + $207
+WV_T1           = EXT + $208
+WV_DIRTY        = EXT + $209    ; a sprite's high byte was set (cleared at the next draw)
+WV_XPAGE        = EXT + $20A    ; the list's entry: on the other page
+WV_XEDGE        = EXT + $20B    ; the list's entry: at the wide view's edge
+WV_TINT         = EXT + $20C    ; the object being drawn waits in a margin: its sprites in grey
+OBJECT_LINES    = 24
+
+; The objects (parallel arrays by object X, 0 the player): $0348 x, $0324 y (the disassembly's
+; names are swapped), $03C6 status: bit 0 the x's other page (toggled at each wrap, $E1C3),
+; bit 7 hidden across (x < 8 or >= 248), bits 1 and 6 the same down.
+OBJ_X           = $0348
+OBJ_STATUS      = $03C6
+OAM             = $0200
 
 .ifndef MAX_MARGIN
 MAX_MARGIN      = 88            ; the block drawn ahead: 88 pixels past the edge at least
@@ -134,6 +203,39 @@ wide_nmi:
 @margin:
     AND      #$F8
     STA      WIDE_REQ
+    STA      WV_M
+    ; The objects' margin (margin_enemies): kept on the other page within M + 32 pixels of an
+    ; edge (the game: 64), the band [M + 32, 224 - M) removed; drawn in [-(M + 7), 256 + M).
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ENEMIES
+    BEQ      @objects
+    LDA      WV_M
+@objects:
+    STA      WV_MOBJ
+    BEQ      @band_game
+    CLC
+    ADC      #32
+    STA      WV_FLO
+    LDA      #224
+    SEC
+    SBC      WV_MOBJ
+    STA      WV_FHI
+    JMP      @band_set
+@band_game:
+    LDA      #$40
+    STA      WV_FLO
+    LDA      #$C0
+    STA      WV_FHI
+@band_set:
+    LDA      WV_MOBJ
+    CLC
+    ADC      #$07
+    EOR      #$FF
+    CLC
+    ADC      #$01
+    STA      WV_LOL
+    LDA      WV_MOBJ
+    STA      WV_HIL
     LDA      #$00
     STA      WIDE_LEFT
     STA      WIDE_RIGHT
@@ -182,6 +284,11 @@ wide_nmi:
     LDA      #NO_SLOWDOWN_LINES
     BNE      @clock
 @normal:
+    LDA      WV_MOBJ                ; the objects' draw: 24 lines more
+    BEQ      @plain
+    LDA      #OVERCLOCK_LINES + OBJECT_LINES
+    BNE      @clock
+@plain:
     LDA      #OVERCLOCK_LINES
 @clock:
     STA      WIDE_OVERCLOCK
@@ -215,6 +322,246 @@ wide_smooth:
     STA      REPORT
     JMP      FRAME
 
+; ---------------------------------------------------------------------------- ;
+; The objects in the margins (margin_enemies). The game keeps an object across the screen's
+; edge on the other page within 64 pixels and draws only those whose status is 0 (on the
+; screen's page, not hidden). Here it keeps them within M + 32 pixels and draws those hidden
+; only across (status bits 0 and 7) in the margins, their sprites with the high bytes of their x.
+
+; The removal across ($E20B, in place of LDA $0348,X / CMP #$40 / BCC / CMP #$C0 / BCS, a BCC
+; to $E1D9 after the call): C set to remove (x in [FLO, FHI) on the other page).
+wide_far:
+    LDA      OBJ_X,x
+    CMP      WV_FLO
+    BCC      @keep
+    CMP      WV_FHI
+    BCS      @keep
+    SEC
+    RTS
+@keep:
+    CLC
+    RTS
+
+; The draw loop's start (bank 0 $ABC5, in place of LDA #$00 / STA $15): the high bytes set last
+; frame cleared, the player's base on the screen.
+wide_draw_start:
+    LDA      WV_DIRTY
+    BEQ      @clean
+    TXA
+    PHA
+    LDX      #$00
+    TXA
+@sprite:
+    STA      WIDE_SPRHI,x
+    STA      WIDE_SPRHI + 1,x
+    INX
+    INX
+    INX
+    INX
+    BNE      @sprite
+    STA      WV_DIRTY
+    PLA
+    TAX
+@clean:
+    LDA      #$00
+    STA      WV_BASEH
+    STA      WV_TINT
+    STA      $15
+    RTS
+
+; The loop's object test (bank 0 $AC07, in place of LDA $03C6,X; the BNE after it kept): Z set to
+; draw. The game: status 0. Here also an object hidden only across within the wide view, its
+; base's high byte kept for its sprites.
+wide_vis:
+    LDA      OBJ_STATUS,x
+    BEQ      @screen
+    LDA      WV_MOBJ
+    BEQ      @skip
+    LDA      OBJ_STATUS,x
+    AND      #$7E
+    BNE      @skip
+    LDA      OBJ_STATUS,x
+    LSR      A
+    BCC      @screen                    ; hidden on the screen's page (x < 8 or >= 248)
+    LDA      OBJ_X,x                    ; the other page: past the right edge below 128
+    BMI      @left
+    CMP      WV_HIL
+    BCS      @skip
+    LDA      #$01
+    BNE      @base
+@left:
+    CLC
+    ADC      WV_MOBJ
+    BCC      @skip
+    LDA      #$FF
+    BNE      @base
+@screen:
+    LDA      #$00
+@base:
+    STA      WV_BASEH
+    LDA      OBJ_STATUS,x               ; out of the screen's status it waits (the game runs
+    BEQ      @tint                      ; only the objects of status 0): grey with the option
+    LDA      WIDE_OPTIONS
+    AND      #OPT_TINT
+    BEQ      @tint
+    LDA      #$01
+@tint:
+    STA      WV_TINT
+    LDA      #$00
+    RTS
+@skip:
+    LDA      #$01
+    RTS
+
+; A sprite's x (bank 0 $AB40, in place of CLC / ADC $02 / STA $0203,X; A its signed offset):
+; the game's x, its high byte the object's plus the offset's carry; past the drawn range hidden.
+wide_sx:
+    STA      WV_T0
+    CLC
+    ADC      $02
+    STA      OAM + 3,x
+    LDA      WV_MOBJ
+    BEQ      @done
+    LDA      WV_BASEH
+    ADC      #$00
+    STA      WV_T1
+    LDA      WV_T0
+    BPL      @positive
+    DEC      WV_T1
+@positive:
+    LDA      WV_TINT
+    STA      WIDE_SPRHI + 1,x
+    BEQ      @plain
+    STA      WV_DIRTY
+@plain:
+    LDA      WV_T1
+    STA      WIDE_SPRHI,x
+    BEQ      @done
+    STA      WV_DIRTY
+    CMP      #$01
+    BEQ      @right
+    CMP      #$FF
+    BNE      @hide
+    LDA      OAM + 3,x                  ; left: x >= -(M + 7)
+    CMP      WV_LOL
+    BCS      @done
+    BCC      @hide
+@right:
+    LDA      OAM + 3,x                  ; right: x < 256 + M
+    CMP      WV_HIL
+    BCC      @done
+@hide:
+    LDA      #$F4
+    STA      OAM,x
+@done:
+    RTS
+
+; The area's objects (bank 1 $8036): its list, sorted by x, makes an object when its x - the
+; camera's is on the screen's page and at an edge (x < 4 or >= 252), or anywhere on that page
+; when the area is entered ($3C). Here, with the objects' margin, the page is the wide view
+; [-M, 256 + M) and the edges its own, the object made on the other page past the screen's.
+
+; The entry's x against the camera (bank 1 $806D, in place of SEC / SBC $53 / STA $01 / LDA $00 /
+; SBC $54; A the x's low byte, $00 its high): $01 its x on the screen's page; A 0 inside the
+; window, negative left of it, positive past it (the game's BEQ / BMI after it kept).
+wide_listx:
+    SEC
+    SBC      CAMERA
+    STA      $01
+    LDA      $00
+    SBC      CAMERA_SCREEN
+    STA      WV_T0                      ; (Y, the list's index, kept)
+    LDA      WV_MOBJ
+    BEQ      @game
+    LDA      #$00
+    STA      WV_XPAGE
+    STA      WV_XEDGE
+    LDA      WV_T0
+    BEQ      @done                      ; the screen's page (no wide edge there)
+    CMP      #$01
+    BEQ      @right
+    CMP      #$FF
+    BNE      @game                      ; further: the sign as the game's
+    LDA      $01                        ; left: x >= 256 - M
+    CLC
+    ADC      WV_MOBJ
+    BCC      @left_out
+    CMP      #$04                       ; x + M < 4: the wide edge
+    BCS      @in
+    INC      WV_XEDGE
+    BNE      @in
+@left_out:
+    LDA      #$FF
+    RTS
+@right:
+    LDA      $01                        ; right: x < M
+    CMP      WV_MOBJ
+    BCS      @right_out
+    CLC
+    ADC      #$04
+    CMP      WV_MOBJ                    ; x + 4 >= M: the wide edge
+    BCC      @in
+    INC      WV_XEDGE
+@in:
+    INC      WV_XPAGE
+    LDA      #$00
+@done:
+    RTS
+@game:
+    LDA      WV_T0
+    RTS
+@right_out:
+    LDA      #$01
+    RTS
+
+; The edge test across (bank 1 $80A4, in place of LDA $01 / CMP #$FC / BCS / CMP #$04 / BCC, a
+; BCS to $80BF after the call): C set at an edge. With the objects' margin, the wide view's
+; edges, and the screen's as the game's for an entry on the screen's page: an entry the camera
+; never takes past a wide edge (the area's ends) is still made where the game makes it.
+wide_listedge:
+    LDA      WV_MOBJ
+    BEQ      @game
+    LDA      WV_XPAGE
+    BEQ      @game
+    LDA      WV_XEDGE
+    CMP      #$01
+    RTS
+@game:
+    LDA      $01
+    CMP      #$FC
+    BCS      @edge
+    CMP      #$04
+    BCC      @edge
+    CLC
+    RTS
+@edge:
+    SEC
+    RTS
+
+; The made object's x (bank 1 $8168, in place of LDA $01 / STA $0348,X): on the other page, its
+; status's page bit set.
+wide_place:
+    LDA      $01
+    STA      OBJ_X,x
+    LDA      WV_MOBJ
+    BEQ      @done
+    LDA      WV_XPAGE
+    BEQ      @done
+    LDA      OBJ_STATUS,x
+    ORA      #$01
+    STA      OBJ_STATUS,x
+@done:
+    RTS
+
+; The loop's end (bank 0 $AC1A, in place of LDX $04 / LDY $07): the base back on the screen.
+wide_draw_end:
+    LDA      #$00
+    STA      WV_BASEH
+    STA      WV_TINT
+    LDX      $04
+    LDY      $07
+    RTS
+
 wide_end:
 ```
 
@@ -245,10 +592,25 @@ PRG_BANKS = 8
 HOOKS = [
     (0xC079, '20 fb c0', lambda s: jsr(s['wide_nmi'])),
     (0xD1AD, 'a5 30 0a', lambda s: jsr(s['wide_area'])),
+    # The objects in the margins: the removal band across, the draw loop's start, object test
+    # and end (bank 0), a sprite's x (bank 0).
+    (0xE20B, 'bd 48 03 c9 40 90 c7 c9 c0 b0 c3',
+     lambda s: jsr(s['wide_far']) + branch(0x90, 0xE20E, 0xE1D9)),
+    ((0, 0xABC5), 'a9 00 85 15', lambda s: jsr(s['wide_draw_start'])),
+    ((0, 0xAC07), 'bd c6 03', lambda s: jsr(s['wide_vis'])),
+    ((0, 0xAC1A), 'a6 04 a4 07', lambda s: jsr(s['wide_draw_end'])),
+    ((0, 0xAB40), '18 65 02 9d 03 02', lambda s: jsr(s['wide_sx'])),
+    # The area's objects made at the wide view's edges (bank 1): the entry's x against the
+    # camera, the edge test, the made object's page.
+    ((1, 0x806D), '38 e5 53 85 01 a5 00 e5 54', lambda s: jsr(s['wide_listx'])),
+    ((1, 0x80A4), 'a5 01 c9 fc b0 15 c9 04 90 11',
+     lambda s: jsr(s['wide_listedge']) + branch(0xB0, 0x80A7, 0x80BF)),
+    ((1, 0x8168), 'a5 01 9d 48 03', lambda s: jsr(s['wide_place'])),
 ]
 # The game's code the hack's code relies on: (place, length): the sound and the frame step the
 # hooks go on to, the area's load and the size's read ($D418).
-CHECKS = [(0xC0FB, 0x06), (0xC453, 0x06), (0xD187, 0x26), (0xD418, 0x10)]
+CHECKS = [(0xC0FB, 0x06), (0xC453, 0x06), (0xD187, 0x26), (0xD418, 0x10),
+          (0xE1C3, 0x48), ((0, 0xAB46), 0x4D), ((0, 0xABC9), 0x3E), ((0, 0xAC1E), 0x12)]
 # The aids: (component, label, label_fr, hooks).
 AIDS = [
     # Invincible: the life's loss ($D356, after STA $08 at $D354, or called alone by the enemies'
