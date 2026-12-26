@@ -60,8 +60,33 @@ With M = 0, or at margin 248, and the options off the hack changes nothing: 2600
 house and its menus, the walk outside and the climb down into the dungeon, the RAM equal to the
 unpatched game's at each of 52 frames.
 
-There is no level select: the game is one dungeon of rooms joined by ladders and doors, its goals
-(the four crowns, the dragon) reached in any order.
+The level select is a warp, as Crystalis' and Castlevania II's: the game is one dungeon of 4 x 16
+rooms (the room's column `$47`, its row `$48`, row `$10` the home's) joined by ladders and doors,
+its goals (the four crowns, the dragon) reached in any order. In play, Left or Right held and Select
+pressed gives the previous or next of twelve places: the home (before the house's door), the
+dungeon's entrance (where the way down from the home lands), then ten rooms over the dungeon's 16
+rows, among them the rooms the game's own warp doors lead to (each room's header, bytes `$0C`-`$0F`,
+read by `$D5F3`), the player put on a floor of the room:
+
+| Place | Room (column, row) | Player (`$44`, `$45`) |
+|---|---|---|
+| 0 | the home (3, `$10`) | `$3C`, `$A0` |
+| 1 | the entrance (0, 0) | `$01`, `$70` |
+| 2-11 | (1, 1), (3, 1), (1, 3), (3, 3), (0, 5), (3, 5), (2, 9), (3, `$0C`), (0, `$0D`), (1, `$0F`) | `$37` `$30`, `$27` `$50`, `$12` `$A0`, `$31` `$80`, `$22` `$50`, `$20` `$90`, `$38` `$80`, `$1E` `$A0`, `$05` `$40`, `$20` `$30` |
+
+- The hook (`$D475`, in place of `LDA $20` / `AND #$20`) is the play state's (`$D42B`) test of Select;
+  `$20` is the pads held (A B Select Start Up Down Left Right, bits 7-0). Select alone keeps the
+  game's own use, the item selector (`$D55A`, Left / Right move its cursor): the warp needs a
+  direction held, and the press is edge-detected (Select held at the last test, `$3211`), so one
+  press gives one place. Start (`$E00F`, the pause) and the input lock (`$46`) are tested before.
+- The warp enters the room through the game's own room entry, as a door does (`$D5F3`): the room
+  `$47` `$48`, the player `$44` `$45`, the camera `$7C` = `$44` - 8 within 0-`$30`, `$43` = `$7B` = 0,
+  then `$D895` (the fade, the room's load and objects, its drawing, the fade back). The hook's
+  return is dropped as the door's way drops its caller's (`$DD3D`), so `$D895`'s `RTS` goes back to
+  the main loop (`$C0A1`). The jump counters `$4E` `$4F` are cleared as the game's landing does
+  (`$D54E`).
+- The game's flags are not changed: the items, crowns, keys, gold and the family member are those
+  the player has; a room reached early is as walked to.
 
 ## 4. Options
 
@@ -70,7 +95,8 @@ There is no level select: the game is one dungeon of rooms joined by ladders and
 | 0 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the room's objects drawn in the margins (`$C30D`) |
 | 1 | `invincible` | Invincible / Invincible | off | the life's losses return at once (`$E7CE`: `CLC`, `$E7DB`: `SEC`, as when life is left) |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 more scanlines of CPU time |
-| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the scroll `$1D` : `$1C` reported at the NMI's scroll (`$D357`) |
+| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the scroll `$1D` : `$1C` of the frame's camera reported at the main loop's last call (`$C0C3`) |
+| 4 | `level_select` | Level select (hold Left / Right, press Select: previous / next place) / Sélecteur de niveau (gauche / droite maintenu, Select : lieu précédent / suivant) | off | the warp at the play state's Select test (`$D475`), through the room entry `$D895` |
 
 Not offered for this game, with the reason:
 
@@ -86,6 +112,19 @@ Not offered for this game, with the reason:
   the nametables: outside the house at three camera places across the 1024 pixels (every tile of
   the screen's 32 columns and 24 rows, 768 of 768, and every sub-palette, 384 of 384, equal to the
   decoding).
+- Level select: each of the twelve places reached from the dungeon's entrance with Right held and
+  Select pressed, 12 presses, 300 frames apart, at margin 0 and at margin 128 with
+  `margin_enemies`: the room `$47` `$48` and the player as listed, the player standing (`$45`
+  unchanged 140 frames after), then walking left and right (`$44` moves), the game running on
+  (pictures of each room). Left + Select from the first place gives the last. Select alone, the
+  option on or off, opens the game's item selector: the same RAM 300 frames after. A warp in the
+  middle of a jump, from the home, lands in the entrance standing.
+- Smooth scrolling, measured with the probe's `SMOOTHLOG` (`smoothan.py`, `smoothlag.py`): reported
+  at the NMI's scroll (`$D357`) it was one picture late (best lag k = -1, the offsets +1 walking
+  left and -1 walking right, 1218 frames of 1220 moving); reported at the main loop's last call
+  (`$C0C3`), the offsets 0 on every moving frame and best k = +0: before the house (from power-on,
+  700 frames left then 700 right, 1220 moving frames) and in the dungeon (room (1, 3), 464 moving
+  frames), at margin 128 and at margin 0.
 
 ### A. `src/wide.s`
 
@@ -150,7 +189,7 @@ OBJECT_LINES    = 24            ; the objects' draw in the margins, 16 objects
 SCROLL          = $1C           ; the scroll x, $1D its bit 8 (the nametable)
 SCROLL_HI       = $1D
 BANKS           = $D41D         ; the NMI's banks restored
-SCROLL_SET      = $D36E         ; the NMI's PPU registers and scroll
+FRAME_END       = $C135         ; the main loop's drawing and wait for the NMI
 
 .segment "CODE"
 .org $2000
@@ -214,8 +253,11 @@ wide_nmi:
     STA      WIDE_OVERCLOCK
     JMP      BANKS
 
-; Smooth scrolling (the component smooth_scroll): the NMI's scroll ($D357, in place of
-; JSR $D36E): the scroll the frame shows ($1D : $1C, whole pixels) reported.
+; Smooth scrolling (the component smooth_scroll): the main loop's last call ($C0C3, in place of
+; JSR $C135: the new column's or row's drawing, then the wait for the NMI), the camera of the
+; frame's work done ($C15D, $C1C7: $1D : $1C, whole pixels) reported: the scroll the next
+; picture is drawn with. (Reported at the NMI's scroll, $D357, it was one picture late: the
+; NMI writes the playfield's scroll after the status bar's split, for the picture being drawn.)
 wide_smooth:
     LDA      SCROLL
     STA      REPORT + 1
@@ -226,7 +268,7 @@ wide_smooth:
     STA      REPORT + 3
     LDA      #$03
     STA      REPORT
-    JMP      SCROLL_SET
+    JMP      FRAME_END
 
 ; ---------------------------------------------------------------------------- ;
 ; An object's two sprites ($C30D, in place of LDA $040C,Y; Y the object, X its OAM bytes). The
@@ -345,6 +387,115 @@ in_drawn:
     CLC
     RTS
 
+; ---------------------------------------------------------------------------- ;
+; Level select (the component level_select): a warp. The game is one dungeon of 4 x 16 rooms
+; (the room's column $47, its row $48; row $10 the home's) joined by ladders and doors, its goals
+; reached in any order, so the aid is a warp, as Crystalis' and Castlevania II's: in play, Left or
+; Right held and Select pressed gives the previous or next of PLACES places. At $D475 (in place of
+; LDA $20 / AND #$20, the play state's test of Select, $D42B): Select alone keeps the game's own
+; use (its item selector, $D55A: Left / Right move the cursor). The warp enters the room through
+; the game's own room entry, as a door does ($D5F3: the room $47 $48, the player $44 $45, the
+; camera $7C = $44 - 8 within 0-$30, $43 = $7B = 0, then $D895: the fade, the room's load, its
+; objects, its drawing and the fade back), the hook's return dropped as the door's way drops its
+; caller's ($DD3D: $D895's RTS goes back to the main loop). The jump counters are cleared as the
+; game's landing does ($D54E). The game's flags (items, crowns, keys) are not changed.
+WV_PLACE        = EXT + $210    ; the warp's place, 0 to PLACES - 1
+WV_SELPREV      = EXT + $211    ; Select held at the last test (the press edge)
+OPT_LEVEL       = $10           ; level_select
+BUTTONS         = $20           ; the pads, held: A B Select Start Up Down Left Right (bit 7-0)
+ROOM_COLUMN     = $47
+ROOM_ROW        = $48
+PLAYER_FINE     = $43
+PLAYER_X        = $44
+PLAYER_Y        = $45
+JUMP_COUNT      = $4E
+JUMP_FALL       = $4F
+ROOM_ENTRY      = $D895         ; the game's room entry (a door's, $D5F3; the way out, $D866)
+
+.macro place pn, pcol, prow, px, py
+    CPX      #pn
+    BNE      :+
+    LDA      #pcol
+    STA      ROOM_COLUMN
+    LDA      #prow
+    STA      ROOM_ROW
+    LDA      #px
+    STA      PLAYER_X
+    LDA      #py
+    STA      PLAYER_Y
+  .if px < 8
+    LDA      #0
+  .elseif px > $38
+    LDA      #$30
+  .else
+    LDA      #px - 8
+  .endif
+    STA      CAM_COLUMN
+    JMP      warp_go
+:
+.endmacro
+
+wide_warp:
+    LDA      WIDE_OPTIONS
+    AND      #OPT_LEVEL
+    BEQ      @game
+    LDA      BUTTONS
+    AND      #$20
+    BNE      @select
+    STA      WV_SELPREV                 ; Select released
+@game:
+    LDA      BUTTONS                    ; the game's test
+    AND      #$20
+    RTS
+@select:
+    LDX      WV_SELPREV
+    STA      WV_SELPREV
+    BNE      @game                      ; held since an earlier frame
+    LDA      BUTTONS
+    AND      #$03
+    BEQ      @game                      ; Select alone: the game's item selector
+    LSR      A                          ; C: Right
+    LDX      WV_PLACE
+    BCC      @previous
+    INX
+    CPX      #PLACES
+    BCC      @chosen
+    LDX      #0
+    BEQ      @chosen
+@previous:
+    DEX
+    CPX      #PLACES
+    BCC      @chosen
+    LDX      #PLACES - 1
+@chosen:
+    STX      WV_PLACE
+    PLA                                 ; the hook's return dropped: $D895 returns to the
+    PLA                                 ; main loop, as a door's entry does
+    ; The places, top to bottom: the home (before the house's door, where the player comes out),
+    ; the dungeon's entrance (where the way down from the home lands, $D883), then ten rooms over
+    ; the dungeon's 16 rows (among them the rooms the game's own warp doors lead to, the room
+    ; headers' bytes $0C-$0F that $D5F3 reads), the player on a floor of the room.
+    place    0, $03, $10, $3C, $A0
+    place    1, $00, $00, $01, $70
+    place    2, $01, $01, $37, $30
+    place    3, $03, $01, $27, $50
+    place    4, $01, $03, $12, $A0
+    place    5, $03, $03, $31, $80
+    place    6, $00, $05, $22, $50
+    place    7, $03, $05, $20, $90
+    place    8, $02, $09, $38, $80
+    place    9, $03, $0C, $1E, $A0
+    place    10, $00, $0D, $05, $40
+    place    11, $01, $0F, $20, $30
+PLACES = 12
+warp_go:
+    LDA      #$00
+    STA      PLAYER_FINE
+    STA      CAM_FINE
+    STA      JUMP_COUNT
+    STA      JUMP_FALL
+    JMP      ROOM_ENTRY
+
 wide_end:
 ```
 
@@ -376,9 +527,12 @@ HOOKS = [
     # An object's two sprites: their x on 16 bits, drawn in the margins.
     (0xC30D, 'b9 0c 04', lambda s: jmp(s['wide_obj'])),
 ]
-# The game's code the hack's code relies on: (place, length): the banks' restore and the scroll
-# the hooks go on to, the life's losses' callers' targets, the object's draw the hook goes on to.
-CHECKS = [(0xD41D, 0x06), (0xD36E, 0x06), (0xE7D0, 0x0B), (0xE7DD, 0x13), (0xC310, 0x53)]
+# The game's code the hack's code relies on: (place, length): the banks' restore and the main
+# loop's drawing and wait the hooks go on to, the life's losses' callers' targets, the object's
+# draw the hook goes on to, the play state's Select test after the warp's hook and the room entry
+# the warp goes to.
+CHECKS = [(0xD41D, 0x06), (0xC135, 0x28), (0xE7D0, 0x0B), (0xE7DD, 0x13), (0xC310, 0x53),
+          (0xD479, 0x05), (0xD895, 0x1A)]
 # The aids: (component, label, label_fr, hooks).
 AIDS = [
     # Invincible: the life's two losses return at once, the player alive (a point, $E7CE: CLC as
@@ -387,9 +541,15 @@ AIDS = [
         (0xE7CE, 'a5 58', '18 60'),
         (0xE7DB, '85 08', '38 60'),
     ]),
-    # Smooth scrolling: the NMI's scroll (JSR $D36E).
+    # Smooth scrolling: the main loop's last call (JSR $C135), the frame's camera done.
     ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'Défilement lissé (RAM du jeu)', [
-        (0xD357, '20 6e d3', lambda s: jsr(s['wide_smooth'])),
+        (0xC0C3, '20 35 c1', lambda s: jsr(s['wide_smooth'])),
+    ]),
+    # Level select: a warp, Left or Right held and Select pressed in play (the play state's test
+    # of Select, LDA $20 / AND #$20), through the game's room entry ($D895, a door's).
+    ('level_select', 'Level select (hold Left / Right, press Select: previous / next place)',
+     'Sélecteur de niveau (gauche / droite maintenu, Select : lieu précédent / suivant)', [
+        (0xD475, 'a5 20 29 20', lambda s: jsr(s['wide_warp'])),
     ]),
 ]
 
