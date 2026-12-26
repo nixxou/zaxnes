@@ -5,32 +5,51 @@ Method:
 
 - the catalogue's options of each USA entry (`builtin_patches.rs`), compared with the common keys
   and bits of REQUIREMENTS part A;
-- each hack doc searched for a written reason for each key it lacks.
+- each hack doc searched for a written reason for each key it lacks;
+- the smooth scrolling's timing measured (below).
 
-"Gap" = no option and no written reason. "Doc only" = the feature does not apply, but the reason
-is not written. "Feature" = the feature applies and is missing.
+## Done (owner: "fait tout dans cet ordre")
 
-| Game | Lacking, no written reason | Kind |
-|---|---|---|
-| Zelda 1 | margin enemies, smooth scrolling, level select, reserve; bits not common (invincible 0, no_slowdown 1) | owner 2026-12-26: "Zelda 1 c'est particulier" (one-screen rooms, the scroll only between rooms): write the reasons, no forced features |
-| Castlevania III | edge spawns (6 generators exist), freeze, attacks 4:3, reserve, slotless | feature: edge spawns, attacks; others to study |
-| Gradius | attacks 4:3 (the ship's shots), edge spawns (the flyers' sends), freeze, slotless | feature: attacks, edge spawns |
-| City Connection | attacks 4:3 (the cans), freeze, reserve, slotless | feature: attacks; doc: one slot per kind |
-| Legend of Kage | attacks 4:3 (shurikens), freeze, reserve, slotless | to study (shurikens "never leave the screen") |
-| Goonies | level select (stages exist, `$A3`), freeze, attacks 4:3, reserve, slotless | feature: level select; others to study |
-| Castlevania II | level select (a town warp, as Crystalis), slotless | feature: town warp; doc: slotless |
-| Legacy of the Wizard | level select (a room warp), slotless | to study; doc: slotless |
-| Felix the Cat | attacks 4:3, edge spawns, slotless | to study |
-| Kung Fu | attacks 4:3 (melee only?), slotless | doc |
-| Journey to Silius | edge spawns, slotless | doc |
-| Ghosts 'n Goblins | slotless | doc |
-| DuckTales, DuckTales 2 | slotless; level select (owner: native stage select enough, not written) | doc |
-| Contra, Chip 'n Dale, Batman, Shatterhand, Shadow of the Ninja, Jackie Chan | none | ok |
-| Dragon Warrior, Crystalis, DD2 | none (reasons written this lot) | ok |
+1. **Written reasons** for every option a game cannot have:
+   - Zelda 1 (owner: "Zelda 1 c'est particulier"; its bits made the common ones, 1 and 2);
+   - Ghosts 'n Goblins, Journey to Silius, Kung Fu, DuckTales 1 and 2;
+   - Castlevania II, Legacy of the Wizard;
+   - City Connection, Kage, Goonies, Gradius, Felix.
 
-Other points:
+   Zaxnes 9935274f / 48d5cc58, packs 13c5fa7 / abdc680.
+2. **Castlevania III edge spawns** (`margin_edge_spawns`, bit 8): the spawners' edge tables
+   (bank `$14`) and `sub_8DFF`, E = M at most 72, three builds (Japan's places found by their
+   code). The kinds the game removes at once on the other page are left at the edge. Measured: as
+   many edge spawns with as without. Zaxnes 2486f883, packs daa7366.
+3. **Castlevania II town warp** (`level_select`): Left or Right held + Select, the seven towns,
+   through the game's change of area (`$2C` = `$0A`). Same commits.
+4. **Goonies level select**: in play Select enters the next stage's first screen (the table
+   `$D7CC`, the game's entry `$CA43`). Zaxnes f5376e68, packs e147b4b.
+5. **Smooth scrolling timing**, measured with the probe's `SMOOTHLOG` (the reported camera of
+   each picture against the PPU's playfield scroll; checked on SMB1 first, 0 off):
 
-- Chip 'n Dale and Journey to Silius have `level_select` on bit 0 and `margin_enemies` on bit 4
-  (keys right, bits not the common ones).
-- Smooth scrolling not yet checked for the one-picture lag (`picture_camera` against the PPU
-  scroll) on the WIDE-NEW8 games, CV3, Zelda 1 and the three of WIDE-DISASM5.
+   | Game | Before | Fix | After |
+   |---|---|---|---|
+   | CV3 | one picture late | reported after the main script (`$E0B1`, EU `$E0D6`, JP `$E0CA`) | 0 off |
+   | CV2 | one late | reported where the main loop sets the scroll (`$D2F5`) | 0 off |
+   | Goonies | one late | the NMI's logic run first, then the report | 0 off |
+   | Dragon Warrior | one late | `ScrollX` reported at WaitForNMI (`$FF74`) | 0 off |
+   | Gradius | one early | the last NMI's camera reported | 0 off |
+
+   City Connection: 0 off already. Zaxnes acb1921c, packs 75c63c2.
+
+## Left
+
+- **Legend of Kage**: smooth scrolling one picture late. The NMI applies the scroll itself
+  (`$8AD8`, speed `$CD`), so at the report the next picture's value does not exist yet. Fix: report
+  from the main loop's end the scroll plus the speed the next NMI applies (and the nametable bit).
+- **Kung Fu**: not measurable with the probe (its playfield band is below a fixed status bar; the
+  probe's `playfield_origin` returned the bar's 0). By the code's order (the split's scroll
+  written before the state machine moves `$12`), the report at the NMI's end is the next
+  picture's.
+- **Not measured** (the states at hand did not scroll): Legacy of the Wizard, Crystalis, DD2,
+  and the WIDE-NEW games. Each needs a state that walks and a `SMOOTHLOG` run.
+- **Legacy of the Wizard level select**: a room warp. The room's index and the game's room load
+  (bank `$0D`, `$88FE` sets the home) are not yet found.
+- Chip 'n Dale and Journey to Silius keep `level_select` on bit 0 and `margin_enemies` on bit 4
+  (keys right).
