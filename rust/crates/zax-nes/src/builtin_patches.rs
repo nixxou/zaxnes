@@ -489,8 +489,8 @@ const CITYCONNECTION_USA_OPTIONS: &[HackOption] = &[
     // follows.
     HackOption {
         key: "level_select",
-        label: "None",
-        label_fr: "None",
+        label: "Level select (Select: next stage)",
+        label_fr: "Sélecteur de niveau (Select : niveau suivant)",
         bit: 4,
         default: false,
     },
@@ -529,8 +529,8 @@ const GRADIUS_USA_OPTIONS: &[HackOption] = &[
     // the game's end of the stage follows, then the next one.
     HackOption {
         key: "level_select",
-        label: "None",
-        label_fr: "None",
+        label: "Level select (Select: next stage)",
+        label_fr: "Sélecteur de niveau (Select : niveau suivant)",
         bit: 4,
         default: false,
     },
@@ -568,16 +568,46 @@ const LEGEND_OF_KAGE_USA_OPTIONS: &[HackOption] = &[
     // ($D1 = $FF); the next one follows.
     HackOption {
         key: "level_select",
-        label: "None",
-        label_fr: "None",
+        label: "Level select (Select: next stage)",
+        label_fr: "Sélecteur de niveau (Select : niveau suivant)",
         bit: 4,
+        default: false,
+    },
+];
+
+/// Name of the Goonies (Japan) widescreen patch.
+pub const GOONIES_JAPAN: &str = "The Goonies (Japan) widescreen";
+
+const GOONIES_JAPAN_OPTIONS: &[HackOption] = &[
+    // The life's losses ($BE36, $9F bit 7) skipped, its gains kept.
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time ($5006 = 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The scroll ($80 bit 0 : $18) reported before the NMI's game logic.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
         default: false,
     },
 ];
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 111] = [
+const CATALOGUE: [BuiltinPatch; 112] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -3190,6 +3220,29 @@ const CATALOGUE: [BuiltinPatch; 111] = [
         zone_data: true,
         // The main loop: the end of a stretch, the pause, the random numbers ($817A-$818E).
         idle_loop: Some((0x817A, 0x818F)),
+    },
+    BuiltinPatch {
+        name: GOONIES_JAPAN,
+        game: "The Goonies",
+        rom_name: "Goonies (Japan)",
+        source_crc: 0xE6DF_6616,
+        // A hack pack (`goonieswide`, `tools/build.py --pack`): the code in the zone fantôme,
+        // the hooks checked and applied by the core (the frame's settings, the aids). The margins
+        // come from the nametables' ring, limited to the room. The objects stay on the original
+        // screen.
+        bps: &[],
+        pack_file: "goonies-widescreen.zxpk",
+        options: GOONIES_JAPAN_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop: the wait for the NMI ($8076-$8079).
+        idle_loop: Some((0x8076, 0x807A)),
     },
 ];
 
