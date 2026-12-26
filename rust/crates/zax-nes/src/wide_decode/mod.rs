@@ -31,6 +31,7 @@ mod ghostsngoblins;
 mod gradius;
 pub mod guest;
 mod history;
+mod kage;
 mod jackiechan;
 mod kirby;
 mod kungfu;
@@ -394,6 +395,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         | journeytosilius::SOURCE_CRC_JAPAN => Some(&journeytosilius::JourneyToSilius),
         kungfu::SOURCE_CRC => Some(&kungfu::KungFu),
         gradius::SOURCE_CRC => Some(&gradius::GRADIUS),
+        kage::SOURCE_CRC => Some(&kage::Kage),
         kirby::SOURCE_CRC => Some(&kirby::Kirby),
         crc if kirby::OTHER_CRCS.contains(&crc) => Some(&kirby::Kirby),
         ducktales::SOURCE_CRC | ducktales::SOURCE_CRC_EUROPE => Some(&ducktales::USA),

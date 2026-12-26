@@ -536,9 +536,48 @@ const GRADIUS_USA_OPTIONS: &[HackOption] = &[
     },
 ];
 
+/// Name of the Legend of Kage, The (USA) widescreen patch.
+pub const LEGEND_OF_KAGE_USA: &str = "The Legend of Kage (USA) widescreen";
+
+const LEGEND_OF_KAGE_USA_OPTIONS: &[HackOption] = &[
+    // The player's hit ($9B58: the enemies, their blades and shots) ends at once.
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time ($5006 = 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The scroll ($0106 bit 0 : $0109) reported at the end of the NMI's commit.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // A testing aid: Select in play ends the stretch as the game's own end of it does
+    // ($D1 = $FF); the next one follows.
+    HackOption {
+        key: "level_select",
+        label: "None",
+        label_fr: "None",
+        bit: 4,
+        default: false,
+    },
+];
+
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 110] = [
+const CATALOGUE: [BuiltinPatch; 111] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -3128,6 +3167,29 @@ const CATALOGUE: [BuiltinPatch; 110] = [
         zone_data: true,
         // The main loop: JMP $8067 (the game runs in the NMI).
         idle_loop: Some((0x8067, 0x806A)),
+    },
+    BuiltinPatch {
+        name: LEGEND_OF_KAGE_USA,
+        game: "The Legend of Kage",
+        rom_name: "Legend of Kage, The (USA)",
+        source_crc: 0xBBED_6E6E,
+        // A hack pack (`legendofkagewide`, `tools/build.py --pack`): the code in the zone fantôme,
+        // the hooks checked and applied by the core (the frame's settings, the aids). The margins
+        // are the margin decoder's (`wide_decode/kage.rs`: the forest's horizontal stretches from the
+        // map in PRG-ROM, the rest from the nametables). The objects stay on the original screen.
+        bps: &[],
+        pack_file: "legendofkage-widescreen.zxpk",
+        options: LEGEND_OF_KAGE_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop: the end of a stretch, the pause, the random numbers ($817A-$818E).
+        idle_loop: Some((0x817A, 0x818F)),
     },
 ];
 
