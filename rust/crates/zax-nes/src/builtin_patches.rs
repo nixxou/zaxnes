@@ -510,6 +510,16 @@ const CITYCONNECTION_USA_OPTIONS: &[HackOption] = &[
 pub const GRADIUS_USA: &str = "Gradius (USA) widescreen";
 
 const GRADIUS_USA_OPTIONS: &[HackOption] = &[
+    // The enemies leaving the screen's left edge kept (a reserve of 8 out of the game's slots,
+    // each run by its own handler) until M + 16 pixels out and drawn in the left margin; off,
+    // removed at the edge as in the game.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
     // No death from a touch (an object, a shot, the terrain): it goes on as when the shield
     // takes it, the shield kept.
     HackOption {
@@ -3306,7 +3316,7 @@ const CATALOGUE: [BuiltinPatch; 114] = [
         // the hooks checked and applied by the core (the frame's settings, the aids). The margins
         // are the margin decoder's (`wide_decode/gradius.rs`: the right one from the nametables, the
         // left one from what the screen showed); 120 pixels a side, the columns the game draws
-        // ahead. The objects stay on the original screen.
+        // ahead. The enemies leaving the left edge go on in the left margin (margin_enemies).
         bps: &[],
         pack_file: "gradius-widescreen.zxpk",
         options: GRADIUS_USA_OPTIONS,

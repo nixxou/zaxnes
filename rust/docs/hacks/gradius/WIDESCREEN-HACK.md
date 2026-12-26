@@ -32,12 +32,27 @@ byte-identical disassembly (`gradiuswide/disasm`, its `HANDOFF.md` and `ram.inc`
   rows 27-29, after a sprite 0 split (`$8BC3`).
 - A touch that kills (`$C1B8` an object, `$C247` an enemy's shot, `$C28C` an option's, `$C2B5`
   the terrain) first spends the shield `$46`, else goes to `$C1D6` (the player's death).
+- The objects are 32 (tables by object: `$0120` the picture, `$0180` the attributes, `$0320` y,
+  `$0360` x; the disassembly's names swap x and y: the draw `$8B10`/`$8AAC` puts `$0320 + n` in
+  the sprites' y). The enemies are objects 12 to 21 (10 slots, 21 tables at `$0100`-`$04E0` + 12
+  + slot, and two by slot, `$0460` and `$0496`, as `$A527` clears them); `$030C` is the handler
+  (0: free). Their x is a screen x with a fraction (`$038C`), no high byte. The sends (`$A2C0`)
+  take a free slot and place the enemy at a screen x from the stage's list when the camera
+  reaches it. Each frame `$ADAB` runs each slot's handler (`$ADE5`, about 48 of them); most end
+  at `$AEDD`: half a pixel left with the scroll, and below 8 the enemy is removed (`$AEF8`). The
+  shots' hits on the enemies are tested in the shots' update (`$BFE2`, `$C000`), the enemies'
+  fire in `$BBB7` (skipped while `$5D` is set).
 
 ## 3. The hack
 
 | Place | The game's | The hack's |
 |---|---|---|
-| `$80A1` (`JSR $ED02`) | the NMI's music | `wide_nmi`: the frame's settings (margin up to 120), then the music |
+| `$80A1` (`JSR $ED02`) | the NMI's music | `wide_nmi`: the frame's settings (margin up to 120, the enemies' option in flight; out of flight the reserve emptied; 16 more scanlines and 8 per entry with `margin_enemies`), then the music |
+| `$AEF1` (`LDA $036C,X` / `CMP #$08`; its `BCS` kept) | the common end's removal below 8 | `wide_gtail`: off, the game's. On, an enemy below 8 goes to a free reserve entry (its 23 fields) and the game's removal then frees its slot; over an entry's run nothing is removed; reserve full: the game's removal |
+| `$ADB3` (`LDX #$09` / `STX $A8`) | the enemies' update | `wide_greserve`: each entry run first by its own handler in a lent slot (9, its own fields kept and put back), its x seen as 0 once past the edge, the player's x `$80`, `$5D` set (no fire); its move (the x now less the x seen) added to its x and high byte; dropped past M + 16 pixels or when its handler frees it, given back to a free slot if it comes back past x 8; then the game's two instructions |
+| `$8B10` (`LDA #$3E` / `STA $9F`) | the sprites' build | `wide_gdraw_start`: the high bytes of the last frame cleared, then the game's two instructions |
+| `$8B8D` (`LDA $19` / `CMP #$04`) | the objects' draw's end | `wide_gdraw`: each entry drawn by the game's builder (picture, attributes, y and x, its high byte), then the game's two instructions |
+| `$8AE6` (`CLC` / `LDA ($A0),Y` / `BMI` / `ADC $9A` / `BCS`; the `BCS` to the dropped sprite kept) | a sprite's x | `wide_gx`: off, the game's (a positive offset past 255 drops the sprite, a negative one wraps). On, the sprite's high byte at `$3100` + 4n (the object's, plus the carry, less the offset's sign); dropped out of the wide view only |
 
 The margins are the decoder's: the right one from the nametables (the columns ahead), the left one
 from what the screen showed (`history.rs`: each frame the screen's tiles recorded by world column
@@ -45,15 +60,29 @@ and nametable row, the stage `$19` the record's key). The status bar's margins a
 outside the gameplay state the nametables are shown as they are. 120 pixels: the right margin ends
 before the columns the game is still writing.
 
-The objects (16-bit x, removed past the screen's left edge) stay on the original screen.
+### The enemies in the left margin
+
+With `margin_enemies` (default on) an enemy that leaves the screen's left edge goes on in the left
+margin: the ground turrets and hatches scroll away with the terrain, the flyers go on by their own
+handlers, until M + 16 pixels past the edge. They wait in a reserve of 8 entries, out of the game's
+10 slots, so the game's sends find the slots they always found: with the option the game plays the
+same (3000 frames flying and firing at M = 120, the RAM equal to the run without it but the draw's
+own bytes, `$9E`, `$9F` and the sprites). In the margin an enemy cannot touch the player, be hit by
+his shots (tested on the game's slots only) or fire; it is the game's again if it comes back on the
+screen. Reserve full, the game removes the enemy as it does. The right margin shows no enemy before
+the game sends it: the stage scrolls half a pixel a frame, so sending the enemies M pixels early
+would put each one some 4 seconds ahead of its formation and of the terrain's; the game's timing is
+kept. Objects partly past an edge have their sprites there drawn in the margin, not dropped.
 
 With M = 0 and the options off the hack changes nothing: 2000 frames flying and firing, the RAM
-equal to the unpatched game's at each of 40 frames.
+equal to the unpatched game's at each of 40 frames; with `margin_enemies` off the new hooks take the
+game's paths: 3000 frames at M = 0 and at M = 120, the RAM equal to the previous pack's.
 
 ## 4. Options
 
 | Bit | Key | Label | Default | What it does |
 |---|---|---|---|---|
+| 0 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the enemies leaving the left edge go on in the left margin (the reserve, `$AEF1`, `$ADB3`), drawn with their high bytes (`$8B10`, `$8B8D`, `$8AE6`) |
 | 1 | `invincible` | Invincible / Invincible | off | each killing touch goes on as when the shield takes it, the shield kept (`$C1BF`, `$C24B`, `$C290`, `$C2C1`) |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 more scanlines of CPU time |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the camera `$3F:$3E` and its fraction `$3D` reported at the NMI's last step (`$80B0`) |
@@ -62,7 +91,10 @@ equal to the unpatched game's at each of 40 frames.
 ## 5. Checks (REVIEW.md)
 
 - Options: each bit's code is named above.
-- Objects: the hack does not move the game's spawn tests.
+- Objects: the hack does not move the game's spawn tests, and the reserve takes no slot of the
+  game's: every enemy the game makes is still made (the RAM equal with and without the option).
+  Checked at M = 120: the ceiling turrets of stage 1 drawn in the left margin after leaving the
+  screen, three entries at once, dropped past 136 pixels.
 - The decoder reads `$00` (the state), `$19` (the stage, the record's key), `$3F:$3E` (the camera,
   placed against each row's own scroll) as the game writes them; checked in play: the left margin
   shows the terrain that scrolled off the screen, the right one the terrain coming, through stage 1
@@ -84,8 +116,8 @@ equal to the unpatched game's at each of 40 frames.
 ; nametables; the game draws each column some 144 pixels past the screen's right edge. The
 ; margin decoder (wide_decode/gradius.rs) draws the right margin from the nametables and the left
 ; one from what the screen showed; the margin asked for is 120 pixels, which the columns ahead
-; always cover. The objects (16-bit x, removed past the screen's left edge) stay on the original
-; screen in this version.
+; always cover. The enemies leaving the screen's left edge go on in the left margin through a
+; reserve out of the game's slots (margin_enemies, below).
 
 EXT             = $3000
 WIDE_HOST       = EXT + $002    ; R: margin the host offers on each side
@@ -102,6 +134,47 @@ MAX_MARGIN      = 120           ; the columns ahead: 144 pixels past the screen'
 OVERCLOCK_LINES = 0
 NO_SLOWDOWN_LINES = 255
 .endif
+.ifndef OBJECT_LINES
+OBJECT_LINES    = 16            ; the sprites' high bytes
+ENTRY_LINES     = 8             ; each reserve entry's run
+.endif
+
+OPT_MARGIN_ENEMIES = $01        ; margin_enemies
+WIDE_SPRHI      = EXT + $100    ; W: sprite n's x high byte at $3100 + 4n, taken at the next DMA
+
+; The hack's RAM (the extension's, $3200 up).
+WV_M            = EXT + $200    ; the margin in use
+WV_ON           = EXT + $201    ; the enemies in the left margin (margin_enemies and a margin)
+WV_BASEH        = EXT + $202    ; the drawn object's x high byte (0 but for a reserve entry)
+WV_T0           = EXT + $203
+WV_LENDING      = EXT + $204    ; nonzero over a reserve entry's run
+WV_ENTRY        = EXT + $205    ; the entry run
+WV_VIEW         = EXT + $206    ; the x its run sees
+WV_LO           = EXT + $207    ; its x before the run
+WV_PX           = EXT + $208    ; the player's x kept over the run
+WV_FIRE         = EXT + $209    ; $5D kept over it
+WV_COUNT        = EXT + $20A    ; the entries in use
+WV_DIRTY        = EXT + $20B    ; high bytes written since the last clear
+WV_FAR          = EXT + $20C    ; M + 16: an entry further out is dropped
+
+; The reserve: enemies that left the screen's left edge, out of the game's 10 slots. Entry e's
+; field f at RES + 8 * f + e.
+RES_N           = 8
+RES             = EXT + $400
+RES_HI          = EXT + $4C0    ; the entry's x high byte (0 or $FF)
+RES_USED        = EXT + $4C8
+SAVE            = EXT + $4D0    ; the lent slot's own fields over a run (23)
+LENT            = 9             ; the slot a reserve entry runs in
+
+; The game's enemies (10 slots; the disassembly's x and y names are swapped: the draw puts
+; $0320+n in the sprites' y and $0360+n in their x).
+STATE           = $030C         ; 0: free
+ENEMY_X         = $036C
+PLAYER_X        = $0360
+FIRE_BLOCK      = $5D           ; nonzero: no enemy fire
+SLOT            = $A8           ; the enemy the handlers run for
+ENEMY_UPDATE    = $ADE5
+BUILD           = $8AAC         ; an object's sprites: A its picture, $99 y, $9A x, $9E attributes
 
 ; The game.
 CAMERA_FRAC     = $3D           ; the camera's fraction (256ths), $3E:$3F the camera
@@ -123,15 +196,53 @@ wide_nmi:
 @margin:
     AND      #$F8
     STA      WIDE_REQ
+    STA      WV_M
+    CLC
+    ADC      #$10
+    STA      WV_FAR
     LDA      #$FF
     STA      WIDE_LEFT
     STA      WIDE_RIGHT
+    ; The enemies in the margins: margin_enemies, a margin, in flight ($1B = $8x).
+    LDA      #$00
+    STA      WV_ON
+    LDA      WV_M
+    BEQ      @objects_off
+    LDA      SUBSTATE
+    AND      #$F0
+    CMP      #$80
+    BNE      @objects_off
+    LDA      WIDE_OPTIONS
+    AND      #OPT_MARGIN_ENEMIES
+    STA      WV_ON
+    BNE      @objects_set
+@objects_off:
+    LDX      #RES_N - 1             ; off or out of flight: the reserve emptied
+    LDA      #$00
+@empty:
+    STA      RES_USED,X
+    DEX
+    BPL      @empty
+    STA      WV_COUNT
+@objects_set:
     LDA      WIDE_OPTIONS
     AND      #OPT_NO_SLOWDOWN
     BEQ      @normal
     LDA      #NO_SLOWDOWN_LINES
     BNE      @clock
 @normal:
+    LDA      WV_ON
+    BEQ      @plain
+    LDA      #OVERCLOCK_LINES + OBJECT_LINES
+    LDX      WV_COUNT
+    BEQ      @clock
+@lines:
+    CLC
+    ADC      #ENTRY_LINES
+    DEX
+    BNE      @lines
+    BEQ      @clock
+@plain:
     LDA      #OVERCLOCK_LINES
 @clock:
     STA      WIDE_OVERCLOCK
@@ -169,6 +280,343 @@ wide_select:
     AND      SUBSTATE
     RTS
 
+; The enemies in the left margin (margin_enemies). An enemy's x ($036C + n, 10 slots) is a screen
+; x; the handlers' common end ($AEDD) moves it half a pixel left with the scroll and removes it
+; once x is below 8. Here an enemy leaving there goes to the reserve (its 23 fields, out of the
+; game's slots, so no send waits for a slot); each frame each entry is run by its own handler in
+; a lent slot (9), its x seen as 0 once past the edge, the player's x far right and the enemies'
+; fire blocked, its move then added to its x and high byte; it is dropped M + 16 pixels past the
+; edge, or when its handler ends it, and given back to a free slot if it comes back on the screen.
+
+.macro FIELDS m
+    m $010C, 0
+    m $012C, 1                      ; the picture
+    m $014C, 2
+    m $016C, 3
+    m $018C, 4                      ; the attributes
+    m $030C, 5                      ; the handler (0: free)
+    m $032C, 6                      ; y
+    m $034C, 7
+    m $036C, 8                      ; x
+    m $038C, 9                      ; x's fraction
+    m $03AC, 10
+    m $03BC, 11
+    m $03EC, 12
+    m $040C, 13
+    m $042C, 14
+    m $044C, 15
+    m $046C, 16
+    m $048C, 17
+    m $04AC, 18
+    m $04CC, 19
+    m $04EC, 20
+    m $0460, 21                     ; (the two tables by slot, not by object: $A527)
+    m $0496, 22
+.endmacro
+F_PICTURE       = 1
+F_ATTR          = 4
+F_STATE         = 5
+F_Y             = 6
+F_X             = 8
+
+.macro F_TAKE addr, fld         ; slot X -> entry Y
+    LDA      addr,x
+    STA      RES + 8 * fld,y
+.endmacro
+.macro F_GIVE addr, fld         ; entry Y -> slot X
+    LDA      RES + 8 * fld,y
+    STA      addr,x
+.endmacro
+.macro F_LEND addr, fld         ; the lent slot's own kept, entry Y put in
+    LDA      addr + LENT
+    STA      SAVE + fld
+    LDA      RES + 8 * fld,y
+    STA      addr + LENT
+.endmacro
+.macro F_BACK addr, fld         ; entry Y kept back, the lent slot's own put back
+    LDA      addr + LENT
+    STA      RES + 8 * fld,y
+    LDA      SAVE + fld
+    STA      addr + LENT
+.endmacro
+.macro F_REST addr, fld         ; the lent slot's own put back
+    LDA      SAVE + fld
+    STA      addr + LENT
+.endmacro
+
+reserve_take_fields:
+    FIELDS   F_TAKE
+    RTS
+reserve_give_fields:
+    FIELDS   F_GIVE
+    RTS
+reserve_lend:
+    FIELDS   F_LEND
+    RTS
+reserve_back:
+    FIELDS   F_BACK
+    RTS
+reserve_restore:
+    FIELDS   F_REST
+    RTS
+
+; The common end's removal ($AEF1, in place of LDA $036C,X; CMP #$08; its BCS to the end
+; follows: carry set kept). Off: the game's. On, an enemy below 8 goes to a free entry (the
+; game's removal then frees its slot); over an entry's run nothing is removed (the run's end
+; decides); with the reserve full the game's removal.
+wide_gtail:
+    LDA      ENEMY_X,X
+    CMP      #$08
+    BCS      @rts
+    LDY      WV_LENDING
+    BNE      @kept
+    LDY      WV_ON
+    BEQ      @removed
+    LDY      #RES_N - 1
+@find:
+    LDA      RES_USED,Y
+    BEQ      @found
+    DEY
+    BPL      @find
+@removed:
+    CLC
+@rts:
+    RTS
+@found:
+    JSR      reserve_take_fields
+    LDA      #$01
+    STA      RES_USED,Y
+    LDA      #$00
+    STA      RES_HI,Y
+    CLC                             ; the game's removal frees the slot
+    RTS
+@kept:
+    SEC
+    RTS
+
+; The enemies' update ($ADB3, in place of LDX #$09 / STX $A8): the reserve's entries run first,
+; then the game's slots.
+wide_greserve:
+    LDA      WV_ON
+    BNE      @run
+    JMP      @game
+@run:
+    LDA      #$00
+    STA      WV_COUNT
+    LDY      #RES_N - 1
+@entry:
+    STY      WV_ENTRY
+    LDA      RES_USED,Y
+    BNE      @used
+    JMP      @next
+@used:
+    INC      WV_COUNT
+    JSR      reserve_lend
+    LDY      WV_ENTRY
+    LDA      ENEMY_X + LENT
+    STA      WV_LO
+    LDA      RES_HI,Y
+    BEQ      @seen                  ; still on the screen's page: its x
+    LDA      #$00                   ; past the left edge: at it
+    STA      ENEMY_X + LENT
+@seen:
+    LDA      ENEMY_X + LENT
+    STA      WV_VIEW
+    LDA      PLAYER_X
+    STA      WV_PX
+    LDA      #$80                   ; the player to the right, far
+    STA      PLAYER_X
+    LDA      FIRE_BLOCK
+    STA      WV_FIRE
+    LDA      #$01
+    STA      FIRE_BLOCK
+    STA      WV_LENDING
+    LDA      SLOT
+    PHA
+    LDX      #LENT
+    STX      SLOT
+    JSR      ENEMY_UPDATE
+    PLA
+    STA      SLOT
+    LDA      #$00
+    STA      WV_LENDING
+    LDA      WV_PX
+    STA      PLAYER_X
+    LDA      WV_FIRE
+    STA      FIRE_BLOCK
+    LDY      WV_ENTRY
+    LDA      STATE + LENT
+    BEQ      @drop                  ; its handler ended it
+    ; The move: the x now less the x seen, added to the whole x.
+    LDA      ENEMY_X + LENT
+    SEC
+    SBC      WV_VIEW
+    STA      WV_T0
+    LDX      #$00
+    BIT      WV_T0
+    BPL      @add
+    DEX
+@add:
+    LDA      WV_LO
+    CLC
+    ADC      WV_T0
+    STA      ENEMY_X + LENT
+    TXA
+    ADC      RES_HI,Y
+    STA      RES_HI,Y
+    BEQ      @on_page
+    CMP      #$FF
+    BNE      @drop                  ; (far right or left: out)
+    LDA      #$00                   ; left: -x at most M + 16
+    SEC
+    SBC      ENEMY_X + LENT
+    CMP      WV_FAR
+    BCS      @drop
+    BCC      @keep
+@on_page:
+    LDA      ENEMY_X + LENT
+    CMP      #$08
+    BCC      @keep                  ; still at the edge
+    ; Back on the screen: to a free slot, else kept.
+    LDX      #LENT - 1
+@slot:
+    LDA      STATE,X
+    BEQ      @back
+    DEX
+    BPL      @slot
+@keep:
+    JSR      reserve_back
+    JMP      @next
+@back:
+    ; The entry, its x now in the lent slot, kept back and given to slot X.
+    JSR      reserve_back
+    LDY      WV_ENTRY
+    JSR      reserve_give_fields
+@drop:
+    JSR      reserve_restore
+    LDY      WV_ENTRY
+    LDA      #$00
+    STA      RES_USED,Y
+@next:
+    LDY      WV_ENTRY
+    DEY
+    BMI      @game
+    JMP      @entry
+@game:
+    LDX      #$09
+    STX      SLOT
+    RTS
+
+; The sprites' build ($8B10, in place of LDA #$3E / STA $9F): the high bytes of the last frame
+; cleared (the game's other sprite writers leave them), then the game's two instructions.
+wide_gdraw_start:
+    LDA      WV_ON
+    ORA      WV_DIRTY
+    BEQ      @go
+    LDX      #$00
+    TXA
+@clear:
+    STA      WIDE_SPRHI,X
+    INX
+    INX
+    INX
+    INX
+    BNE      @clear
+    LDA      WV_ON
+    STA      WV_DIRTY
+@go:
+    LDA      #$3E
+    STA      $9F
+    RTS
+
+; The objects' draw's end ($8B8D, in place of LDA $19 / CMP #$04): the reserve's entries drawn
+; by the game's builder, each with its high byte, then the game's two instructions.
+wide_gdraw:
+    LDA      WV_ON
+    BEQ      @go
+    LDY      #RES_N - 1
+@entry:
+    LDA      RES_USED,Y
+    BEQ      @next
+    LDA      RES + 8 * F_PICTURE,Y
+    BEQ      @next
+    STY      WV_ENTRY
+    LDA      RES + 8 * F_Y,Y
+    STA      $99
+    LDA      RES + 8 * F_X,Y
+    STA      $9A
+    LDA      RES + 8 * F_ATTR,Y
+    STA      $9E
+    LDA      RES_HI,Y
+    STA      WV_BASEH
+    LDA      RES + 8 * F_PICTURE,Y
+    JSR      BUILD
+    LDA      #$00
+    STA      WV_BASEH
+    LDY      WV_ENTRY
+@next:
+    DEY
+    BPL      @entry
+@go:
+    LDA      $19
+    CMP      #$04
+    RTS
+
+; The builder's x ($8AE6, in place of CLC; LDA ($A0),Y; BMI; ADC $9A; BCS; the BCS to the
+; dropped sprite follows; X the sprite's place in the OAM page). Off: the game's (a positive
+; offset past 255 drops the sprite, a negative one wraps). On: the sprite's high byte, the
+; object's plus the add's carry less the offset's sign, at $3100 + 4n; out of the wide view the
+; sprite is dropped.
+wide_gx:
+    LDA      ($A0),Y
+    STA      WV_T0
+    CLC
+    ADC      $9A
+    PHA
+    LDA      WV_ON
+    BNE      @wide
+    STA      WIDE_SPRHI,X           ; (0)
+    PLA
+    BIT      WV_T0
+    BPL      @rts                   ; (the add's carry: dropped)
+    CLC
+@rts:
+    RTS
+@wide:
+    LDA      WV_BASEH
+    ADC      #$00
+    BIT      WV_T0
+    BPL      @sign
+    SEC
+    SBC      #$01
+@sign:
+    STA      WIDE_SPRHI,X
+    CMP      #$00
+    BEQ      @in
+    CMP      #$01
+    BEQ      @right
+    CMP      #$FF
+    BNE      @drop
+    PLA                             ; left: 256 - M at least
+    PHA
+    CLC
+    ADC      WV_M
+    BCS      @in
+    BCC      @drop
+@right:
+    PLA                             ; right: below M
+    PHA
+    CMP      WV_M
+    BCC      @in
+@drop:
+    PLA
+    SEC
+    RTS
+@in:
+    PLA
+    CLC
+    RTS
+
 wide_end:
 ```
 
@@ -196,10 +644,23 @@ MAPPERS = (3,)
 # (JSR $ED02): the frame's settings.
 HOOKS = [
     (0x80A1, '20 02 ed', lambda s: jsr(s['wide_nmi'])),
+    # The enemies in the left margin (margin_enemies, its bit read by the code): the handlers'
+    # common end's removal below 8 (LDA $036C,X; CMP #$08; BCS), the enemies' update's start
+    # (LDX #$09; STX $A8), the sprites' build's start (LDA #$3E; STA $9F), the objects' draw's
+    # end (LDA $19; CMP #$04), the builder's x (CLC; LDA ($A0),Y; BMI; ADC $9A; BCS).
+    (0xAEF1, 'bd 6c 03 c9 08 b0 11',
+     lambda s: jsr(s['wide_gtail']) + branch(0xB0, 0xAEF4, 0xAF09)),
+    (0xADB3, 'a2 09 86 a8', lambda s: jsr(s['wide_greserve'])),
+    (0x8B10, 'a9 3e 85 9f', lambda s: jsr(s['wide_gdraw_start'])),
+    (0x8B8D, 'a5 19 c9 04', lambda s: jsr(s['wide_gdraw'])),
+    (0x8AE6, '18 b1 a0 30 18 65 9a b0 0c',
+     lambda s: jsr(s['wide_gx']) + branch(0xB0, 0x8AE9, 0x8AFB)),
 ]
 # The game's code the hack's code relies on: (address, length): the music and the NMI's end the
-# hooks go on to, the stage's end test after the level select, the stage ends' table.
-CHECKS = [(0xED02, 0x06), (0x8641, 0x06), (0x96A9, 0x06), (0x96CF, 0x1D)]
+# hooks go on to, the stage's end test after the level select, the stage ends' table, the
+# common end's removal, the enemies' loop and update, the builder and its stores.
+CHECKS = [(0xED02, 0x06), (0x8641, 0x06), (0x96A9, 0x06), (0x96CF, 0x1D), (0xAEF8, 0x11),
+          (0xADB7, 0x0A), (0xADE5, 0x06), (0x8AAC, 0x3A), (0x8B91, 0x02)]
 # The aids: (component, label, label_fr, hooks).
 AIDS = [
     # Invincible: each touch that kills (an object $C1BF, an enemy's shot $C24B, an option's
