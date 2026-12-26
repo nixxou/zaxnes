@@ -471,6 +471,16 @@ const KUNGFU_OPTIONS: &[HackOption] = &[
 pub const CITYCONNECTION_USA: &str = "City Connection (USA) widescreen";
 
 const CITYCONNECTION_USA_OPTIONS: &[HackOption] = &[
+    // The objects past the screen's edges kept (a high byte to each one's x) and drawn in the
+    // margins until M + 16 pixels out, or until the game sends a new one into the slot (then
+    // they go on as pictures); off, removed at the edge as in the game.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
     // No death from a cat or a police car.
     HackOption {
         key: "invincible",
@@ -3291,8 +3301,8 @@ const CATALOGUE: [BuiltinPatch; 114] = [
         // A hack pack (`cityconnectionwide`, `tools/build.py --pack`): the code in the zone fantôme,
         // the hooks checked and applied by the core (the frame's settings, the aids); the margins from
         // the nametables (the highway in a ring of two, kept up to date by the game: 128 pixels a
-        // side). The cars, cats and balloons stay on the original screen (8-bit positions moved by
-        // each kind's own code).
+        // side). The cars, cats and balloons get a high byte to their x and go on in the margins
+        // (margin_enemies).
         bps: &[],
         pack_file: "cityconnection-widescreen.zxpk",
         options: CITYCONNECTION_USA_OPTIONS,

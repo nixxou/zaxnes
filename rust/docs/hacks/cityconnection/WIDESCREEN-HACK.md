@@ -32,6 +32,17 @@ code: the bank 0 calls it).
   cells painted in between).
 - The objects (cars, cats, balloons, the oil cans: `$0600` page, screen positions) are moved by
   each kind's own code, by the car's speed `$2E`, and removed at the screen's edges.
+  Each object is an OAM-like entry `$0600 + n` (y, flags with bit 7 in play, x), copied each frame
+  to the OAM page `$0700` as its sprites (the copies add their offsets to the x). The kinds: the
+  heavy enemies of the fixed bank (`$18`, `$60`, `$80`, `$98`, 6 sprites), the balloons (`$30`,
+  `$38`, 2 sprites; `$B0`, 4), the cats (`$58`, `$5C`, 1), the oil (`$C0`, 4), the police car
+  (`$D0`, 4); the car is `$40`, its cans `$78`/`$7C`. Each kind has one slot: it sends an object
+  only when the slot is free (`LDA $0601,X` / `BMI` at `$9612`, `$970B`, `$9888`, `$9967`,
+  `$9A75`, `$9AE4`, `$9B46`, `$DD29`), at a screen edge (x `$EC`/`$04`, `$EF`/`$01`, the side the car
+  drives toward), and removes it once x is from `$F0` (from `$F8` for the cats), before moving
+  it (`$965A`, `$97A3`, `$98DD`, `$99B3`, `$9B1B`, `$9B73`). The touches are against the car at
+  x `$80` (`$969B`). The NMI swaps OAM blocks for the flicker after the frame's draw (`$86AE`,
+  `$28`: `$40` swaps `$0740`-`$077F` with `$0780`-`$07BF`) and swaps them back at its start (`$8691`).
 - Death: the touch tests `$969B` of a cat (`$979E`), a police car (`$98F8`) and the fixed bank's
   enemies (`$DBD9`) lead to `$951D` / `$97C7` (state `$63` 4 or 2). The stage is won when every
   road is painted (`$85F5`: `$A7`/`$A8` all set, `$63` = 8).
@@ -40,20 +51,36 @@ code: the bank 0 calls it).
 
 | Place | The game's | The hack's |
 |---|---|---|
-| `$83E6` (`JSR $8249`) | the NMI's frame count | `wide_nmi`: the frame's settings (margin up to 128, the ring), then the count |
+| `$83E6` (`JSR $8249`) | the NMI's frame count | `wide_nmi`: the frame's settings (margin up to 128, the ring, the objects' option, 32 more scanlines with it; off, the stand-ins dropped), then the count |
+| `$83F2` (`JSR $9032`) | the player's move, before the objects' updates | `wide_pre`: the stand-ins' last OAM entries hidden; each followed object past an edge (its high byte not 0) or within 2 of an edge is shown to the game at x `$01` or `$EF`, so the game neither removes it nor finds it near the car; then the player's move |
+| `$8423` (`JSR $86AE`) | the OAM's shuffle | `wide_post`: each object's move (the x now less the x shown) added to its whole x; removed past M + 16 pixels; its sprites put at their whole x (each sprite's offset kept), their high bytes kept by OAM entry and hidden out of the wide view; the stand-ins moved and drawn into free OAM entries; the shuffle; the high bytes written in the shuffled order. In a frame without the objects' updates (the car's death, the stage's end) the objects in the margins are removed and the stand-ins dropped |
+| `$9612`, `$970B`, `$9888`, `$9967`, `$9A75`, `$9AE4`, `$9B46`, `$DD29` (`LDA $0601,X`; the `BMI` kept) | a kind's test of its slot before a send | `wide_slot`: an object the game would have removed by now (past an edge, or from x `$F0`, or below 2) goes on as a stand-in (its picture and last move) and its slot is freed as the game had it; then the game's load |
 
-The margins are the nametables' ring (the extension's 128 pixels a side). The objects stay on the
-original screen: their 8-bit positions are moved by each kind's code (about forty places), not
-widened in this version.
+The margins are the nametables' ring (the extension's 128 pixels a side).
+
+### The objects in the margins
+
+With `margin_enemies` (default on) each object's x has a high byte: an object past an edge goes on
+in the margin as the game's own, moved by its kind's code (the scroll, its own way), until M + 16
+pixels out. In the margin the car (at x `$80`) and its cans never reach it. Each kind having one
+slot, an object kept there would keep the game from sending the next one; so when the game comes to
+send one into that slot, the object it would already have removed becomes a stand-in: its picture
+goes on with its last move, out of the game, and the game sends its object as it does. Every send
+is made: 3000 frames driving at M = 128 (22 and 22 cats, 10, 10 and 10 heavy enemies, against 22,
+22, 9, 10 and 9 without the option: the frames differ a little as the game's timing does). The
+objects are sent at the screen's edges as in the game: sending them at the wide view's would keep
+each slot taken longer than the game does and lose sends (measured: 39 of 73).
 
 With M = 0 and the options off the hack changes nothing: 2000 frames driving and throwing, the
 RAM equal to the unpatched game's at each of 40 frames (with `no_slowdown`, on by default, the lag
-frames the game has go, and the runs part).
+frames the game has go, and the runs part). With `margin_enemies` off the new hooks take the game's
+paths: 3000 frames at M = 0 and at M = 128, the RAM equal to the previous pack's.
 
 ## 4. Options
 
 | Bit | Key | Label | Default | What it does |
 |---|---|---|---|---|
+| 0 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the objects past the edges kept with a high byte and drawn in the margins, stand-ins when the game reuses the slot (`$83F2`, `$8423`, the eight slot tests) |
 | 1 | `invincible` | Invincible / Invincible | off | the three killers' touch tests skipped (`$979E`, `$98F8`, `$DBD9` jump past them) |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 more scanlines of CPU time |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the scroll `$25:$24` reported at the NMI's end (`$8426`) |
@@ -61,8 +88,11 @@ frames the game has go, and the runs part).
 
 ## 5. Checks (REVIEW.md)
 
-- Options: each bit's code is named above; no option for objects in the margins (not done).
-- Objects: the hack does not move the game's spawn tests, so every object is made as in the game.
+- Options: each bit's code is named above; no `margin_edge_spawns` (it would lose sends, above).
+- Objects: the hack does not move the game's send places, and the slot tests free the slots the
+  game would have freed: every object is made as in the game (counted above). Checked in play at
+  M = 128: police cars and cats drawn in the right margin at their whole x, a cat's stand-in going
+  on in the left margin after the game sent the next cat, nothing drawn without the option.
 - No decoder reads the game's RAM.
 
 ## Appendices
@@ -81,7 +111,8 @@ frames the game has go, and the runs part).
 ; the game draws the next nametable whole when the scroll crosses into it and keeps every column
 ; up to date (the roads painted as the car drives on them), so the margins are the ring itself
 ; (the extension's 128 pixels a side). The score is sprites. The objects keep 8-bit screen
-; positions, moved by each kind's own code: they stay on the original screen.
+; positions, moved by each kind's own code; with margin_enemies each gets a high byte and goes
+; on in the margins (below).
 
 EXT             = $3000
 WIDE_HOST       = EXT + $002    ; R: margin the host offers on each side
@@ -98,6 +129,57 @@ MAX_MARGIN      = 128           ; the nametables' ring: 512 pixels
 OVERCLOCK_LINES = 0
 NO_SLOWDOWN_LINES = 255
 .endif
+.ifndef OBJECT_LINES
+OBJECT_LINES    = 32            ; the objects' two passes and the high bytes
+.endif
+
+OPT_MARGIN_ENEMIES = $01        ; margin_enemies
+WIDE_SPRHI      = EXT + $100    ; W: sprite n's x high byte at $3100 + 4n, taken at the next DMA
+
+; The hack's RAM (the extension's, $3200 up).
+WV_M            = EXT + $200    ; the margin in use
+WV_ON           = EXT + $201    ; the objects in the margins (margin_enemies and a margin)
+WV_PRE          = EXT + $203    ; the first pass ran this frame
+WV_FAR          = EXT + $204    ; M + 16: further out an object is removed
+WV_N            = EXT + $205    ; the object's sprites
+WV_T0           = EXT + $206
+WV_T2           = EXT + $207
+WV_LO           = EXT + $208    ; the object's whole x being worked out
+WV_T1           = EXT + $209
+WV_DIRTY        = EXT + $20A    ; high bytes written since the last clear
+WV_E           = EXT + $20B    ; a stand-in's index
+WV_K           = EXT + $20C    ; its sprite's
+WV_OP          = EXT + $20D    ; the free OAM entry search's place
+WV_USEDN       = EXT + $20E    ; the OAM entries the stand-ins took last frame
+WV_HI           = EXT + $210    ; 11 objects: the x's high byte (signed)
+WV_ACT          = EXT + $220    ; 11: followed (in play at the last pass)
+WV_VIEW         = EXT + $230    ; 11: the x the game's update saw
+WV_LOS          = EXT + $240    ; 11: the x's low byte before the update
+WV_DELTA        = EXT + $250    ; 11: the last update's move
+WV_USED         = EXT + $260    ; 48: those OAM entries
+SHADOW          = EXT + $300    ; the high byte of the sprite at OAM byte n, before the shuffle
+
+; The stand-ins: an object the game would have removed (past an edge) whose slot the game sends
+; a new object into goes on as a picture, its last move each frame. Stand-in e's sprite k at
+; + e + 8 * k.
+SI_N            = 8
+SI_USED         = EXT + $400
+SI_LO           = EXT + $408
+SI_HI           = EXT + $410
+SI_D            = EXT + $418
+SI_COUNT        = EXT + $420    ; its sprites
+SI_SY           = EXT + $430    ; 6 x 8: y
+SI_ST           = EXT + $460    ; tile
+SI_SA           = EXT + $490    ; attributes
+SI_SO           = EXT + $4C0    ; x offset from the object's x
+
+OBJ_Y           = $0600         ; the objects (OAM-like entries copied to the OAM page $0700)
+OBJ_FLAGS       = $0601         ; bit 7: in play
+OBJ_X           = $0603
+OAM             = $0700
+OAM_SHUFFLE     = $86AE         ; the OAM's blocks swapped for the flicker ($28: $40 or $80)
+SHUFFLE         = $28
+PLAYER_MOVE     = $9032
 
 ; The game.
 SCROLL          = $24           ; the playfield's scroll, $25 bit 0 its nametable
@@ -121,9 +203,29 @@ wide_nmi:
 @margin:
     AND      #$F8
     STA      WIDE_REQ
+    STA      WV_M
+    CLC
+    ADC      #$10
+    STA      WV_FAR
     LDA      #$FF
     STA      WIDE_LEFT
     STA      WIDE_RIGHT
+    LDA      #$00
+    STA      WV_ON
+    LDA      WV_M
+    BEQ      @objects_off
+    LDA      WIDE_OPTIONS
+    AND      #OPT_MARGIN_ENEMIES
+    STA      WV_ON
+    BNE      @objects_set
+@objects_off:
+    LDX      #SI_N - 1              ; off: the stand-ins dropped
+    LDA      #$00
+@si_clear:
+    STA      SI_USED,X
+    DEX
+    BPL      @si_clear
+@objects_set:
     LDA      WIDE_OPTIONS
     AND      #OPT_NO_SLOWDOWN
     BEQ      @normal
@@ -131,6 +233,10 @@ wide_nmi:
     BNE      @clock
 @normal:
     LDA      #OVERCLOCK_LINES
+    LDX      WV_ON
+    BEQ      @clock
+    CLC
+    ADC      #OBJECT_LINES
 @clock:
     STA      WIDE_OVERCLOCK
     JMP      FRAME_COUNT
@@ -169,6 +275,593 @@ wide_smooth:
     STA      REPORT
     JMP      FRAME_END
 
+; The objects in the margins (margin_enemies). Each object is an OAM-like entry at $0600 + n (y,
+; flags with bit 7 in play, x), moved by its kind's own code with the car's speed, made at an edge
+; (x $EC/$04, $EF/$01) and removed once x is from $F0 or $F8, then copied to the OAM page $0700 as
+; its sprites. Here each object followed has a high byte to its x. A first pass, before the
+; updates, shows the game each object past an edge (or within 2 of 256 where the game removes
+; it) at x $01 or $EF, so the game neither removes it nor finds it near the car ($80); a second
+; one, before the OAM's shuffle, adds each update's move to the whole x, removes the objects M + 16
+; pixels past the wide view's edges, and puts each object's sprites at their whole x with their
+; high bytes; the high bytes follow the shuffle.
+
+.macro OBJECTS m
+    m $18, 0, 6                     ; the heavy enemies (the fixed bank's), 6 sprites
+    m $30, 1, 2                     ; the second balloons, 2
+    m $38, 2, 2
+    m $58, 3, 1                     ; the cats, 1
+    m $5C, 4, 1
+    m $60, 5, 6
+    m $80, 6, 6
+    m $98, 7, 6
+    m $B0, 8, 4                     ; the balloon, 4
+    m $C0, 9, 4                     ; the oil, 4
+    m $D0, 10, 4                    ; the police car, 4
+.endmacro
+.macro DO_PRE base, i, n
+    LDX      #base
+    LDY      #i
+    JSR      obj_pre
+.endmacro
+.macro DO_POST base, i, n
+    LDX      #base
+    LDY      #i
+    LDA      #n
+    STA      WV_N
+    JSR      obj_post
+.endmacro
+.macro DO_DROP base, i, n
+    LDX      #base
+    LDY      #i
+    LDA      #n
+    STA      WV_N
+    JSR      obj_drop_margin
+.endmacro
+
+; The first pass (the player's move, $83F2, in place of JSR $9032), then the player's move.
+wide_pre:
+    LDA      WV_ON
+    BEQ      @go
+    JSR      standin_hide_old
+    OBJECTS  DO_PRE
+    LDA      #$01
+    STA      WV_PRE
+@go:
+    JMP      PLAYER_MOVE
+
+; X the object, Y its index.
+obj_pre:
+    LDA      OBJ_FLAGS,X
+    BPL      @off
+    LDA      OBJ_Y,X
+    CMP      #$F0
+    BCS      @off
+    LDA      WV_ACT,Y
+    BNE      @followed
+    LDA      #$01                   ; in play since a frame without the passes: followed
+    STA      WV_ACT,Y
+    LDA      #$00
+    STA      WV_HI,Y
+@followed:
+    LDA      OBJ_X,X
+    STA      WV_LOS,Y
+    LDA      WV_HI,Y
+    BEQ      @page0
+    BMI      @left
+@right:
+    LDA      #$EF
+    BNE      @view
+@left:
+    LDA      #$01
+    BNE      @view
+@page0:
+    LDA      OBJ_X,X
+    CMP      #$02
+    BCC      @left
+    CMP      #$EF
+    BCS      @right
+@view:
+    STA      WV_VIEW,Y
+    STA      OBJ_X,X
+    RTS
+@off:
+    LDA      #$00
+    STA      WV_ACT,Y
+    STA      WV_HI,Y
+    RTS
+
+; The second pass (the OAM's shuffle, $8423, in place of JSR $86AE): the objects' whole x and
+; sprites, the shuffle, then the high bytes in the shuffled order.
+wide_post:
+    LDA      WV_ON
+    BNE      @on
+    JSR      standin_hide_old
+    LDA      WV_DIRTY
+    BEQ      @plain
+    LDX      #$00                   ; off since: the high bytes cleared once
+    TXA
+    STA      WV_DIRTY
+@clear:
+    STA      WIDE_SPRHI,X
+    INX
+    INX
+    INX
+    INX
+    BNE      @clear
+@plain:
+    JMP      OAM_SHUFFLE
+@on:
+    LDA      WV_PRE
+    BEQ      @drop
+    JMP      @passes
+@drop:
+    OBJECTS  DO_DROP                ; no first pass (the car's death, the stage's end): the
+    JSR      standin_hide_old       ; objects in the margins removed, the stand-ins dropped
+    LDX      #SI_N - 1
+    LDA      #$00
+@si_drop:
+    STA      SI_USED,X
+    DEX
+    BPL      @si_drop
+    JMP      @shuffle
+@passes:
+    OBJECTS  DO_POST
+    JSR      standin_run
+@shuffle:
+    LDA      #$00
+    STA      WV_PRE
+    LDA      #$01
+    STA      WV_DIRTY
+    JSR      OAM_SHUFFLE
+    ; The high bytes: OAM bytes $40-$7F and $80-$BF swapped when the shuffle's $28 is $40.
+    LDX      #$00
+@write:
+    TXA
+    LDY      SHUFFLE
+    CPY      #$40
+    BNE      @same
+    CPX      #$40
+    BCC      @same
+    CPX      #$C0
+    BCS      @same
+    EOR      #$C0
+@same:
+    TAY
+    LDA      SHADOW,Y
+    STA      WIDE_SPRHI,X
+    INX
+    INX
+    INX
+    INX
+    BNE      @write
+    RTS
+
+; X the object, Y its index, WV_N its sprites.
+obj_post:
+    LDA      OBJ_FLAGS,X
+    BPL      @gone
+    LDA      OBJ_Y,X
+    CMP      #$F0
+    BCS      @gone
+    LDA      WV_ACT,Y
+    BNE      @moved
+    ; Made in this frame's update: at the game's x.
+    LDA      #$01
+    STA      WV_ACT,Y
+    LDA      OBJ_X,X
+    STA      WV_VIEW,Y              ; (its sprites were drawn from it)
+    STA      WV_LO
+    LDA      #$00
+    STA      WV_T1
+    STA      WV_DELTA,Y
+    JMP      @place
+@gone:
+    LDA      #$00
+    STA      WV_ACT,Y
+    STA      WV_HI,Y
+    JMP      sprites_clear
+@moved:
+    LDA      OBJ_X,X                ; the move: the x now less the x seen
+    SEC
+    SBC      WV_VIEW,Y
+    STA      WV_DELTA,Y
+    JSR      signed
+    LDA      WV_LOS,Y
+    CLC
+    ADC      WV_T0
+    STA      WV_LO
+    LDA      WV_HI,Y
+    ADC      WV_T2
+    STA      WV_T1
+@place:
+    ; Kept within M + 16 pixels past each edge of the screen.
+    LDA      WV_T1
+    BEQ      @keep
+    CMP      #$01
+    BEQ      @right
+    CMP      #$FF
+    BNE      @remove
+    LDA      WV_LO                  ; left: 256 - (M + 16) at least
+    CLC
+    ADC      WV_FAR
+    BCS      @keep
+    BCC      @remove
+@right:
+    LDA      WV_LO
+    CMP      WV_FAR
+    BCC      @keep
+@remove:
+    LDA      #$00
+    STA      WV_ACT,Y
+    STA      WV_HI,Y
+    JMP      obj_remove
+@keep:
+    LDA      WV_T1
+    STA      WV_HI,Y
+    LDA      WV_LO
+    STA      OBJ_X,X
+    ; Its sprites: each x less the x seen is its offset, put at the whole x.
+@sprite:
+    LDA      OAM + 3,X
+    SEC
+    SBC      WV_VIEW,Y
+    JSR      signed
+    LDA      WV_LO
+    CLC
+    ADC      WV_T0
+    STA      OAM + 3,X
+    PHA
+    LDA      WV_T1
+    ADC      WV_T2
+    STA      SHADOW,X
+    BEQ      @in
+    CMP      #$01
+    BEQ      @in_right
+    CMP      #$FF
+    BNE      @hide
+    PLA                             ; left: 256 - M at least
+    PHA
+    CLC
+    ADC      WV_M
+    BCS      @in
+    BCC      @hide
+@in_right:
+    PLA                             ; right: below M
+    PHA
+    CMP      WV_M
+    BCC      @in
+@hide:
+    LDA      #$F8
+    STA      OAM,X
+    LDA      #$00
+    STA      SHADOW,X
+@in:
+    PLA
+    INX
+    INX
+    INX
+    INX
+    DEC      WV_N
+    BNE      @sprite
+    RTS
+
+; A = an 8-bit signed difference: WV_T0 it, WV_T2 its sign ($00/$FF).
+signed:
+    STA      WV_T0
+    LDA      #$00
+    BIT      WV_T0
+    BPL      @pos
+    LDA      #$FF
+@pos:
+    STA      WV_T2
+    RTS
+
+; The object removed as the game removes them (y $F8, not in play), its sprites hidden.
+obj_remove:
+    LDA      #$F8
+    STA      OBJ_Y,X
+    LDA      #$00
+    STA      OBJ_FLAGS,X
+@hide:
+    LDA      #$F8
+    STA      OAM,X
+    LDA      #$00
+    STA      SHADOW,X
+    INX
+    INX
+    INX
+    INX
+    DEC      WV_N
+    BNE      @hide
+    RTS
+
+; The object's sprites' high bytes cleared.
+sprites_clear:
+    LDA      #$00
+@clear:
+    STA      SHADOW,X
+    INX
+    INX
+    INX
+    INX
+    DEC      WV_N
+    BNE      @clear
+    RTS
+
+; Without the first pass: an object in a margin removed, the others' high bytes cleared.
+obj_drop_margin:
+    LDA      WV_ACT,Y
+    BEQ      @clear
+    LDA      WV_HI,Y
+    BEQ      @clear
+    LDA      #$00
+    STA      WV_ACT,Y
+    STA      WV_HI,Y
+    JMP      obj_remove
+@clear:
+    JMP      sprites_clear
+
+; A kind's test of its slot before a send ($9612 cats, $970B and $9888 balloons, $9967 oil,
+; $9A75, $9AE4 and $9B46 the police, $DD29 the heavy ones; in place of LDA $0601,X; the BMI that
+; skips the send follows). An object the game would have removed by now (past an edge, or from
+; x $F0 where the game removes it) gives the slot back as the game had it: it goes on as a
+; stand-in and the slot is free for the send.
+wide_slot:
+    LDA      WV_ON
+    BEQ      @game
+    JSR      obj_find
+    BMI      @game                  ; (not followed)
+    LDA      WV_ACT,Y
+    BEQ      @game
+    LDA      WV_HI,Y
+    BNE      @past
+    LDA      WV_LOS,Y
+    CMP      #$F0
+    BCS      @past
+    CMP      #$02
+    BCS      @game
+@past:
+    JSR      standin_take
+    LDA      #$00
+    STA      WV_ACT,Y
+    STA      WV_HI,Y
+    JSR      obj_remove
+    LDX      WV_T1                  ; (the object, kept by obj_find)
+@game:
+    LDA      OBJ_FLAGS,X
+    RTS
+
+; X an object: Y its index ($FF and N set when not followed), WV_N its sprites, WV_T1 X.
+.macro FIND base, i, n
+.local next
+    CPX      #base
+    BNE      next
+    LDY      #i
+    LDA      #n
+    STA      WV_N
+    LDA      #$00
+    RTS
+next:
+.endmacro
+obj_find:
+    STX      WV_T1
+    OBJECTS  FIND
+    LDY      #$FF
+    RTS
+
+; The object X (index Y, WV_N sprites) to a free stand-in, its last picture and move.
+standin_take:
+    STY      WV_K
+    LDY      #SI_N - 1
+@find:
+    LDA      SI_USED,Y
+    BEQ      @found
+    DEY
+    BPL      @find
+    LDY      WV_K                   ; none free: removed as in the game
+    RTS
+@found:
+    STY      WV_E
+    LDA      #$01
+    STA      SI_USED,Y
+    LDA      WV_N
+    STA      SI_COUNT,Y
+    LDY      WV_K
+    LDA      WV_LOS,Y
+    STA      WV_LO
+    LDA      WV_HI,Y
+    STA      WV_T2
+    LDA      WV_DELTA,Y
+    LDY      WV_E
+    STA      SI_D,Y
+    LDA      WV_LO
+    STA      SI_LO,Y
+    LDA      WV_T2
+    STA      SI_HI,Y
+    ; Its sprites as the last frame drew them (the x less the object's).
+    LDA      WV_N
+    STA      WV_T0
+@sprite:
+    LDA      OAM,X
+    STA      SI_SY,Y
+    LDA      OAM + 1,X
+    STA      SI_ST,Y
+    LDA      OAM + 2,X
+    STA      SI_SA,Y
+    LDA      OAM + 3,X
+    SEC
+    SBC      WV_LO
+    STA      SI_SO,Y
+    TYA
+    CLC
+    ADC      #$08
+    TAY
+    INX
+    INX
+    INX
+    INX
+    DEC      WV_T0
+    BNE      @sprite
+    LDX      WV_T1
+    LDY      WV_K
+    RTS
+
+; The OAM entries the stand-ins took last frame hidden (before the game draws again).
+standin_hide_old:
+    LDX      WV_USEDN
+    BEQ      @done
+@hide:
+    LDY      WV_USED - 1,X
+    LDA      #$F8
+    STA      OAM,Y
+    LDA      #$00
+    STA      SHADOW,Y
+    DEX
+    BNE      @hide
+    STX      WV_USEDN
+@done:
+    RTS
+
+; Each stand-in moved by its last move and drawn into free OAM entries; dropped past M + 16.
+standin_run:
+    LDA      #$FC
+    STA      WV_OP
+    LDA      #$00
+    STA      WV_USEDN
+    LDY      #SI_N - 1
+@entry:
+    STY      WV_E
+    LDA      SI_USED,Y
+    BNE      @used
+    JMP      @next
+@used:
+    LDA      SI_D,Y
+    JSR      signed
+    LDY      WV_E
+    LDA      SI_LO,Y
+    CLC
+    ADC      WV_T0
+    STA      SI_LO,Y
+    STA      WV_LO
+    LDA      SI_HI,Y
+    ADC      WV_T2
+    STA      SI_HI,Y
+    STA      WV_T1
+    BEQ      @on_screen
+    CMP      #$01
+    BEQ      @right
+    CMP      #$FF
+    BNE      @drop
+    LDA      WV_LO
+    CLC
+    ADC      WV_FAR
+    BCS      @draw
+    BCC      @drop
+@right:
+    LDA      WV_LO
+    CMP      WV_FAR
+    BCC      @draw
+@drop:
+    LDA      #$00
+    STA      SI_USED,Y
+    JMP      @next
+@on_screen:
+    LDA      WV_LO                  ; back past the screen's own band: dropped
+    CMP      #$F0
+    BCS      @draw
+    CMP      #$02
+    BCC      @draw
+    BCS      @drop
+@draw:
+    LDA      SI_COUNT,Y
+    STA      WV_N
+    TYA
+    STA      WV_K                   ; the sprite's index: e + 8 k
+@sprite:
+    LDY      WV_K
+    LDA      SI_SY,Y
+    CMP      #$F0
+    BCS      @sprite_next           ; (hidden in its picture)
+    ; A free OAM entry, from the end of the page.
+    LDX      WV_OP
+@free:
+    LDA      OAM,X
+    CMP      #$F0
+    BCS      @take
+    DEX
+    DEX
+    DEX
+    DEX
+    CPX      #$18
+    BCS      @free
+    JMP      @next                  ; none left: the rest not drawn
+@take:
+    LDA      SI_SO,Y
+    JSR      signed
+    LDY      WV_K
+    LDA      WV_LO
+    CLC
+    ADC      WV_T0
+    STA      OAM + 3,X
+    PHA
+    LDA      WV_T1
+    ADC      WV_T2
+    STA      SHADOW,X
+    BEQ      @in
+    CMP      #$01
+    BEQ      @in_right
+    CMP      #$FF
+    BNE      @out
+    PLA
+    PHA
+    CLC
+    ADC      WV_M
+    BCS      @in
+    BCC      @out
+@in_right:
+    PLA
+    PHA
+    CMP      WV_M
+    BCC      @in
+@out:
+    PLA
+    LDA      #$00
+    STA      SHADOW,X
+    JMP      @sprite_next
+@in:
+    PLA
+    LDA      SI_SY,Y
+    STA      OAM,X
+    LDA      SI_ST,Y
+    STA      OAM + 1,X
+    LDA      SI_SA,Y
+    STA      OAM + 2,X
+    TXA
+    LDX      WV_USEDN
+    STA      WV_USED,X
+    INC      WV_USEDN
+    TAX
+    DEX
+    DEX
+    DEX
+    DEX
+    STX      WV_OP
+@sprite_next:
+    LDA      WV_K
+    CLC
+    ADC      #$08
+    STA      WV_K
+    DEC      WV_N
+    BEQ      @next
+    JMP      @sprite
+@next:
+    LDY      WV_E
+    DEY
+    BMI      @done
+    JMP      @entry
+@done:
+    RTS
+
 wide_end:
 ```
 
@@ -196,7 +889,14 @@ MAPPERS = (3,)
 # (JSR $8249): the frame's settings.
 HOOKS = [
     (0x83E6, '20 49 82', lambda s: jsr(s['wide_nmi'])),
-]
+    # The objects in the margins (margin_enemies, its bit read by the code): the first pass
+    # before the objects' updates (the player's move, JSR $9032), the second before the OAM's
+    # shuffle (JSR $86AE), each kind's test of its slot before a send (LDA $0601,X; the BMI
+    # kept): the cats, the balloons, the oil, the police, the heavy ones.
+    (0x83F2, '20 32 90', lambda s: jsr(s['wide_pre'])),
+    (0x8423, '20 ae 86', lambda s: jsr(s['wide_post'])),
+] + [(a, 'bd 01 06', lambda s: jsr(s['wide_slot']))
+     for a in (0x9612, 0x970B, 0x9888, 0x9967, 0x9A75, 0x9AE4, 0x9B46, 0xDD29)]
 # The game's code the hack's code relies on: (address, length): the frame count, the stage's
 # end check and its end, the frame's end.
 CHECKS = [(0x8249, 0x08), (0x85F5, 0x10), (0x862E, 0x0C), (0x85AB, 0x08)]
