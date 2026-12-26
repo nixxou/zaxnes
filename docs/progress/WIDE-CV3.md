@@ -33,3 +33,15 @@ ROM: the Hackset's `Castlevania III-DC [USA][!!].nes` (SHA-1 F91281D5..., the di
 `cv3survey.py` + `cv3sheets.py` (all rooms), `cv3count.py` / `cv3birth.py` (enemies made), the probe
 `zz_new.rs` gained POKE (one-shot writes), FM2 (movie input; the walkthrough movies desync) and
 RAMFILL.
+
+## Other builds (2026-12-26)
+
+- World, USA Virtual Console: the USA pack. Europe and its VC: castlevania3-europe-widescreen.zxpk
+  (PAL; fixed bank moved: camera copy $E0A9, sound $E273 called at $E0B1, title $E3E3, idle $E058;
+  bank 9 band +8). 164e2ea1.
+- Akumajou Densetsu (VRC6): akumajou-densetsu-widescreen.zxpk (ddc3f0dc, packs 7713836). Same
+  rooms and engine; places in JAPAN_PLACES (band bank $16 $8203, sprites bank $1A -9, damage
+  $1C:$8259), zero page via -D JAPAN (group $34-$36, lives $37, map $4D, camera $53-$55, copy
+  $6C, blocks $5A/$5C, kind $65), group table holds VRC6 16 KiB banks. Decoder statics USA/JAPAN.
+- Checked: Europe and Japan room 2-1-0 margins + margin enemies, level select (script 7), invincible
+  (USA/Europe life $3C kept $40; Japan $4A kept $40).

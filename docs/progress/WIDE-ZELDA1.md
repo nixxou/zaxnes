@@ -33,4 +33,14 @@ Branch `feat/wide-new`, worktree `wt-widenew`. Pack sources: `zaxnes_zxpksources
 
 - During a scroll up or down a row being drawn may show empty margins for a frame.
 - Dungeons have no margins (each room is one screen; nothing to show beside it but walls).
-- Other builds (PRG1, Japan FDS/ROM, Europe): at the very end.
+
+## Other builds (2026-12-26, 67421806 / packs 67af366)
+
+- USA Rev 1, Collector's Edition, GameCube Edition: the USA pack (same code at the hooks/checks).
+- Europe and Europe Rev 1: zelda1-europe-widescreen.zxpk (PAL, DriveAudio at $9810).
+- Japan (Zelda no Densetsu 1, 1994 cartridge): zelda1-japan-widescreen.zxpk; its frame runs in the
+  main loop after the NMI's signal ($F0, wait $E463): sound call $E473, update call $E4BF.
+- Decoder registered for every CRC; margins now empty outside GameMode 3-7 (a cleared screen
+  could match a room).
+- Checked from power-on (new game, name registered) on Rev 1, Europe, Japan: margins, invincible
+  (Japan off: Link dies), off parity Europe exact, Japan exact but 4 stack bytes below SP.
