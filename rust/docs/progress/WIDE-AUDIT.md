@@ -100,3 +100,11 @@ Method:
   cache filled in wide_vis by real objects (EXT 3400/3500/3600/3800). Gameplay untouched: the
   real spawner's script runs as in the original. A6: previews take no slot (slotless inherent);
   margin_reserve = objects kept past the game's 48-px band removed when no enemy slot is free.
+- Castlevania II now offers every common option (margin_freeze with slotless pictures,
+  simon_attacks_4_3, margin_edge_spawns, margin_reserve, margin_freeze_slotless): merged from
+  feat/wide-cv2 (2106c053, 753af0b3; packs feat/cv2-wide 8d5c1d7, 493977b). Details in
+  [WIDE-CV2.md](WIDE-CV2.md).
+- CV3 after the owner's five Akumajou movies: candles shown ahead, previews at the game's place,
+  Japanese kinds 16 lower, rooms that scroll down (empty margins, smooth scroll reported down),
+  edge kinds (zombie, Medusa head, bat) pushed out, facing and aim on the other page, decoder ring
+  of 256 (ca602c24, 8d0e7421; packs 61f1c2e, c5413af).
