@@ -752,6 +752,16 @@ const LEGACY_OF_THE_WIZARD_USA_OPTIONS: &[HackOption] = &[
 pub const CASTLEVANIA3_USA: &str = "Castlevania III: Dracula's Curse (USA) widescreen";
 
 const CASTLEVANIA3_USA_OPTIONS: &[HackOption] = &[
+    // The objects past the screen's edges (the game keeps them on the other page up to 48
+    // pixels out) drawn in the margins and kept until M + 48 pixels out (120 at most); off, the
+    // original screen.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
     // The damage a hit deals ($8263 of bank $1C) is none; pits and crushers stay deadly.
     HackOption {
         key: "invincible",
