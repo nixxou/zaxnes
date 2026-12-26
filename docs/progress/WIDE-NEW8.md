@@ -13,7 +13,7 @@ hand one after the other on `feat/wide-new` (no agents: credits, and C: holds on
 | Gradius | CNROM `350D835E` | DONE: packs 8e58248, Zaxnes 21a3201d; decoder (left margin from `history.rs`), objects 4:3; M = 0 options off RAM equal |
 | The Legend of Kage | CNROM `BBED6E6E` | DONE: packs f9c7c8b, Zaxnes d85292d9; decoder (forest and castle maps), objects 4:3; M = 0: idle-loop random numbers differ (timing only) |
 | The Goonies | mapper 87 `E6DF6616` | DONE: packs f1f7f2d, Zaxnes e3827516; ring margins (88) limited to the zone, objects 4:3, no level select (stages go through doors); M = 0: only the main loop's task index `$0D` |
-| Legacy of the Wizard | MMC3 `F181C021` | next |
+| Legacy of the Wizard | MMC3 `F181C021` | DONE: packs 610a793, Zaxnes 243db8f6; decoder (the room's map in RAM $0500), objects 4:3, no level select (one dungeon); M = 0 options off RAM equal |
 | Castlevania II | MMC1 `C471E42D` | DONE: packs 17d6812, Zaxnes b8dc8a04; ring margins (88) limited to the area (size kept at the area's load), objects 4:3, no level select (open world); M = 0: idle-loop random number only. The handoff's "fixed rooms" is wrong: areas scroll across |
 | Elevator Action | NROM `2AC87283` (vertical scroll only) | |
 
