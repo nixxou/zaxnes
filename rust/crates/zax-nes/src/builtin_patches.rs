@@ -455,6 +455,16 @@ const KUNGFU_OPTIONS: &[HackOption] = &[
         bit: 8,
         default: true,
     },
+    // The reserve: walkers sent in at the wide view's edge wait outside the game's four slots
+    // (8 entries) until they reach the place the game sends them in at; needs
+    // margin_edge_spawns.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra slots for the margins' enemies",
+        label_fr: "Cases en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
 ];
 
 /// Name of the City Connection (USA) widescreen patch.
