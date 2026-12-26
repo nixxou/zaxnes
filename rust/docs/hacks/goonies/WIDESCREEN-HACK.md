@@ -88,6 +88,13 @@ entry of its own to start a stage from.
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 more scanlines of CPU time |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the scroll `$80` bit 0 : `$18` reported before the NMI's game logic (`$8104`) |
 
+Not offered for this game, with the reason:
+
+- `margin_freeze` and its tint: nothing is made ahead (the list's window is not moved); the objects in the margins are the game's own, running as they do off the screen.
+- `<hero>_attacks_4_3`: the objects in the margins are those the game itself keeps off the screen and tests as it does there; the hack moves no attack and no hit test, so the attacks reach what they reach in the original.
+- `margin_edge_spawns`: there are no generators at the screen's edges (section 2).
+- `margin_reserve` and `margin_freeze_slotless`: the objects are made as in the original and kept 32 pixels longer at most (120 at M = 88); the doors and items of the list are placed as the game places them, and no send waits for a slot.
+
 ## 5. Checks (REVIEW.md)
 
 - Options: each bit's code is named above. Checked in play: invincible kept the life full over

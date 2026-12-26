@@ -88,6 +88,13 @@ game's paths: 3000 frames at M = 0 and at M = 120, the RAM equal to the previous
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the camera `$3F:$3E` and its fraction `$3D` reported at the NMI's last step (`$80B0`) |
 | 4 | `level_select` | Level select (Select: next stage) / Sélecteur de niveau (Select : niveau suivant) | off | Select while flying sets `$1B` bit 4 (`$96A5`): the next stage, as after a boss |
 
+Not offered for this game, with the reason:
+
+- `margin_freeze` and its tint: nothing is made ahead (the right margin shows no enemy before the game sends it, section 3), so nothing sleeps.
+- `<hero>_attacks_4_3`: the margins' enemies are in the left margin only, behind the ship, which fires right; the right margin holds none to hit. Nothing to choose.
+- `margin_edge_spawns`: the enemies come from the stage's list at the game's times; sending them M pixels early would put them some 4 seconds ahead of their formation (section 3).
+- `margin_reserve` and `margin_freeze_slotless`: the reserve of 8 is part of `margin_enemies` and never takes a game slot (section 3): the left margin's enemies live outside the game's slots.
+
 ## 5. Checks (REVIEW.md)
 
 - Options: each bit's code is named above.

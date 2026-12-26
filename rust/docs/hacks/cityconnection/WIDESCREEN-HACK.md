@@ -86,6 +86,13 @@ paths: 3000 frames at M = 0 and at M = 128, the RAM equal to the previous pack's
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the scroll `$25:$24` reported at the NMI's end (`$8426`) |
 | 4 | `level_select` | Level select (Select: next stage) / Sélecteur de niveau (Select : niveau suivant) | off | Select while driving ends the stage as painting the last road does (`$840A`) |
 
+Not offered for this game, with the reason:
+
+- `margin_freeze` and its tint: nothing is made ahead; every object is sent at the screen's edge when its kind's slot is free, so none waits in a margin.
+- `<hero>_attacks_4_3`: the car stays at x `$80` and its cans are removed at the screen's edges, as in the original. Cans flying on would need their own 16-bit x and a hit test against the objects followed in the margins (which the game sees at x `$01`/`$EF`) and the stand-ins (out of the game): a hit test the game does not have. Left to 4:3, as the original.
+- `margin_edge_spawns`: the sends at the wide edges lose sends (measured: 39 of 73, section 3), each kind having one slot.
+- `margin_reserve` and `margin_freeze_slotless`: each kind has one slot by the game's design, and the stand-ins already free it as the game would (section 3): every send is made, the margins take no slot.
+
 ## 5. Checks (REVIEW.md)
 
 - Options: each bit's code is named above; no `margin_edge_spawns` (it would lose sends, above).

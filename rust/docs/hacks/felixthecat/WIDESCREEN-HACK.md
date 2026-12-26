@@ -195,6 +195,10 @@ Not applicable, on purpose:
 * **`margin_freeze_slotless`.** Not provided: an asleep object made ahead is in a slot or in the
   reserve.
 
+Not offered for this game, with the reason:
+
+- `margin_freeze_slotless`: the objects made ahead take a game slot only while 3 enemy slots are free at least (section 3), so the game's own spawns always find room; a picture without a slot would bring nothing more.
+
 ## 6. Building
 
     python -I tools/build.py "<Felix the Cat (USA).nes>" --pack build/felix-usa-widescreen.zxpk

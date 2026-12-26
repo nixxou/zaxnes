@@ -106,6 +106,12 @@ stores, a few cycles more), so the same holds against the previous pack.
 | 4 | `level_select` | Level select (Select: next stage) / Sélecteur de niveau (Select : niveau suivant) | off | Select in play ends the stretch as the game's own end does (`$81AF`: `$D1` = `$FF`, `$52` = 0); the next one follows |
 | 8 | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge / Générateurs d'ennemis repoussés au bord de l'écran élargi | on | the ninjas sent in at the screen's edges (x 3, 245) sent in at the wide view's (`$B039`, `$B041`); needs `margin_enemies` |
 
+Not offered for this game, with the reason:
+
+- `margin_freeze` and its tint: nothing is made ahead; a ninja sent in at the wide edge walks in awake, and in a margin it cannot touch the player nor throw at him (the game sees him half a screen away).
+- `<hero>_attacks_4_3`: the sword reaches only what is next to Kage, and the game removes his shurikens at the screen's edges. Shurikens flying on would need a 16-bit x and a hit test against the ninjas of the margins, whom the game sees at the screen's edge: left to 4:3, as the original.
+- `margin_reserve` and `margin_freeze_slotless`: the stand-ins (section 3) free a ninja's slot whenever the game sends into it, so the margins take no slot from the game's sends.
+
 ## 5. Checks (REVIEW.md)
 
 - Options: each bit's code is named above. Checked in play: invincible kept the lives over 3000
