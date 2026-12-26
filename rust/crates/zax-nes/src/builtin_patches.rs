@@ -748,9 +748,48 @@ const LEGACY_OF_THE_WIZARD_USA_OPTIONS: &[HackOption] = &[
     },
 ];
 
+/// Name of the Castlevania III - Dracula's Curse (USA) widescreen patch.
+pub const CASTLEVANIA3_USA: &str = "Castlevania III: Dracula's Curse (USA) widescreen";
+
+const CASTLEVANIA3_USA_OPTIONS: &[HackOption] = &[
+    // The damage a hit deals ($8263 of bank $1C) is none; pits and crushers stay deadly.
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time ($5006 = 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($57:$56, fraction $58) reported at the NMI's copy of it ($E098).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // A testing aid: Select on the title (there the same as Start) opens the game's own debug menu
+    // (the room group, section, room and character; A and B change, Select moves, Start plays).
+    HackOption {
+        key: "level_select",
+        label: "Level select (title: Select, room menu)",
+        label_fr: "Sélecteur de niveau (titre : Select, menu des salles)",
+        bit: 4,
+        default: false,
+    },
+];
+
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 114] = [
+const CATALOGUE: [BuiltinPatch; 115] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -3433,6 +3472,29 @@ const CATALOGUE: [BuiltinPatch; 114] = [
         zone_data: true,
         // The main loop's wait for the NMI ($C158-$C15B).
         idle_loop: Some((0xC158, 0xC15C)),
+    },
+    BuiltinPatch {
+        name: CASTLEVANIA3_USA,
+        game: "Castlevania III: Dracula's Curse",
+        rom_name: "Castlevania III - Dracula's Curse (USA)",
+        source_crc: 0xED24_65BE,
+        // A hack pack (`cv3wide`, `tools/build.py --pack`): the code in the zone fantôme, the
+        // hooks checked and applied by the core (the frame's settings, the aids). The margins are the
+        // margin decoder's (`wide_decode/castlevania3.rs`: the room's map the game keeps in RAM); a
+        // room that scrolls down shows none.
+        bps: &[],
+        pack_file: "castlevania3-widescreen.zxpk",
+        options: CASTLEVANIA3_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop: the random value stirred while the NMI runs the frame ($E047-$E052).
+        idle_loop: Some((0xE047, 0xE053)),
     },
 ];
 
@@ -6504,7 +6566,10 @@ mod tests {
             for_game_name("Castlevania II - Simon's Quest (USA)").map(|patch| patch.name),
             Some(CASTLEVANIA2_USA)
         );
-        assert!(for_game_name("Castlevania III - Dracula's Curse (USA)").is_none());
+        assert_eq!(
+            for_game_name("Castlevania III - Dracula's Curse (USA)").map(|patch| patch.name),
+            Some(CASTLEVANIA3_USA)
+        );
         assert_eq!(
             Some(ADVENTURE_ISLAND_USA),
             for_game_name("Adventure Island (Europe)").map(|patch| patch.name)
