@@ -853,9 +853,18 @@ pub const CASTLEVANIA3_EUROPE_VC: &str = "Castlevania III: Dracula's Curse (Euro
 /// Name of the Akumajou Densetsu (Japan) widescreen patch.
 pub const AKUMAJOU_DENSETSU_JAPAN: &str = "Akumajou Densetsu (Japan) widescreen";
 
+/// Name of the Dragon Warrior (USA) widescreen patch.
+pub const DRAGON_WARRIOR_USA: &str = "Dragon Warrior (USA) widescreen";
+
+const DRAGON_WARRIOR_USA_OPTIONS: &[HackOption] = &[
+];
+
+/// Name of the Dragon Warrior (USA) (Rev 1) widescreen patch.
+pub const DRAGON_WARRIOR_USA_REV1: &str = "Dragon Warrior (USA) (Rev 1) widescreen";
+
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 127] = [
+const CATALOGUE: [BuiltinPatch; 129] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -3808,6 +3817,49 @@ const CATALOGUE: [BuiltinPatch; 127] = [
         zone_data: true,
         // The main loop: the wait for the NMI's signal ($E463-$E466).
         idle_loop: Some((0xE463, 0xE467)),
+    },
+    BuiltinPatch {
+        name: DRAGON_WARRIOR_USA,
+        game: "Dragon Warrior",
+        rom_name: "Dragon Warrior (USA)",
+        source_crc: 0x3B3F_88F0,
+        // A hack pack (`dragonwarriorwide`, `tools/build.py --pack`): the code in the zone fantôme, the
+        // hook checked and applied by the core (the frame's margin). The margins are the margin
+        // decoder's (`wide_decode/dragonwarrior.rs`: every map's blocks from the game's map data).
+        bps: &[],
+        pack_file: "dragonwarrior-widescreen.zxpk",
+        options: DRAGON_WARRIOR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop: the wait for the NMI ($FF78-$FF7B).
+        idle_loop: Some((0xFF78, 0xFF7C)),
+    },
+    BuiltinPatch {
+        name: DRAGON_WARRIOR_USA_REV1,
+        game: "Dragon Warrior",
+        rom_name: "Dragon Warrior (USA) (Rev 1)",
+        source_crc: 0x2545_214C,
+        // The USA pack: this revision has the same code and map data where the hack and the
+        // decoder read them.
+        bps: &[],
+        pack_file: "dragonwarrior-widescreen.zxpk",
+        options: DRAGON_WARRIOR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop: the wait for the NMI ($FF78-$FF7B).
+        idle_loop: Some((0xFF78, 0xFF7C)),
     },
 ];
 

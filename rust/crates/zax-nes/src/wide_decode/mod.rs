@@ -18,6 +18,7 @@ mod batman;
 mod blastermaster;
 mod castlevania;
 mod castlevania3;
+mod dragonwarrior;
 mod ducktales2;
 mod ducktales;
 mod chipndale;
@@ -374,6 +375,9 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         | castlevania3::SOURCE_CRC_EUROPE
         | castlevania3::SOURCE_CRC_EUROPE_VC => Some(&castlevania3::USA),
         castlevania3::SOURCE_CRC_JAPAN => Some(&castlevania3::JAPAN),
+        dragonwarrior::SOURCE_CRC | dragonwarrior::SOURCE_CRC_REV1 => {
+            Some(&dragonwarrior::DRAGON_WARRIOR)
+        }
         zelda1::SOURCE_CRC
         | zelda1::SOURCE_CRC_REV1
         | zelda1::SOURCE_CRC_COLLECTORS
