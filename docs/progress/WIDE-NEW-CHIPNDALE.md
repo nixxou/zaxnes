@@ -81,3 +81,17 @@ the packs (zone A, margin 128):
 - Vertical scrolling not played through (the probes could not drive the camera up a shaft).
 - The second sprite page is not used: past 64 sprites the game's own flicker.
 - Bosses' own sprite routines not widened.
+
+## 2026-12-26/27: owner movies mv2 and mv3 (fix/chipndale-margins)
+
+- mv2 (zone A, the shaft): the black squares beside it are cells of screen 0, the shaft being
+  alone on its row of the map (row 4: `00 00 00 00 00 07 00`). The game's backdrop is black, its
+  sky block 1 (metatile 3, tile `$11`). The decoder now fills a place with no screen with the
+  block that fills most of that row of blocks on the camera's screen; option `margin_fill`
+  (host bit 11, `MARGIN_FILL_BIT`, on; fillers carry `FILLER_TILE`, dropped by the composers of
+  zax-nes and NesHawk while it is off). Zone A's start (off the grid on the left) gets the
+  fence/sky/pavement rows.
+- mv3 (ghost pole columns at the right edge, f394-f422): not reproduced. The app's own replay
+  and the harness's show the wall at the same camera; the app logs "movie explorer: its
+  checkpoint differs from the session's own" on the replay: some state is outside the savestate.
+  Open; suspect a rollback or state load during the recording (owner asked).

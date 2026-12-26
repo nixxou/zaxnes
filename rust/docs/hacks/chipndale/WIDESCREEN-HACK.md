@@ -7,7 +7,15 @@ new code and the build script, which writes every hook after checking the bytes 
 The background of the margins is not the hack's work: the emulator's Chip 'n Dale margin decoder
 (`rust/crates/zax-nes/src/wide_decode/chipndale.rs`) reads the zone's map in PRG-ROM (see
 [`../../WIDESCREEN-EXTENSION.md`](../../WIDESCREEN-EXTENSION.md), section 4); it widens the game
-on its own, the simple mode. The hack does the objects: the zone's enemies spawn, show and live in
+on its own, the simple mode. A row of the screen is taken for the map's when three quarters of
+its 32 columns show the map's tiles: a crate or an apple taken away is drawn over with the wall
+behind it while the map keeps it, so a few columns may differ (with 4 columns checked, three such
+places at the start of zone A refused the row, and its margins showed the ring's stale columns:
+black bars under the windows, owner's movie of 2026-12-26). Where the map has no screen at all
+(a cell of screen 0 or off the grid: zone A's shaft stands alone on its row of the map, a zone's
+ends), the decoder goes on with the block that fills most of that row of blocks on the screen
+the camera shows (sky, fence, pavement): the game's backdrop colour is black and its sky a block,
+so these places were black squares (owner's movie of 2026-12-26). Option `margin_fill`. The hack does the objects: the zone's enemies spawn, show and live in
 the margins (asleep there until the original screen reaches them, with the option
 `margin_freeze`), the crates the rangers throw fly on into the margins and hit the enemies there
 (unless `chip_attacks_4_3`), and, as components of their own, the camera reported to Zaxnes for
@@ -203,6 +211,7 @@ off and at margin 0, CPU RAM equal to the previous pack's on every frame.
 | `chip_attacks_4_3` | 7 | on | the thrown crates kept to the original screen |
 | `margin_edge_spawns` | 8 (`$301D` bit 0) | on | behaviour `$0A`'s re-entry at the wide edge |
 | `margin_reserve` | 9 (`$301D` bit 1) | on | the reserve (3.4): 16 extra objects for the margins' enemies; off, the game's 10 slots alone (an entry finding none is passed, as in the game) |
+| `margin_fill` | 11 (host only, the ROM does not read it) | on | the margin decoder fills the places the map has no screen for with the camera's screen's blocks; off, they stay black |
 
 Not provided: `margin_freeze_slotless` (the list's enemies made into slots, or the reserve, only).
 
