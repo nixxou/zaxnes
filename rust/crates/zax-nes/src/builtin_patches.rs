@@ -833,6 +833,32 @@ const CASTLEVANIA3_USA_OPTIONS: &[HackOption] = &[
         bit: 4,
         default: false,
     },
+    // The spawners in the margins (on the other page, where their scripts make nothing) and the
+    // room's columns past the loaded ones shown as still pictures of the enemy each will make,
+    // taking no slot; the real one is made by the game's script once on the screen.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins (spawners shown ahead)",
+        label_fr: "Ennemis figés dans les marges (générateurs montrés en avance)",
+        bit: 5,
+        default: true,
+    },
+    // Those pictures in grey.
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: true,
+    },
+    // An object kept past the game's 48 pixels only while an enemy slot (1-12) is free.
+    HackOption {
+        key: "margin_reserve",
+        label: "The margins' enemies never take the last free slot",
+        label_fr: "Les ennemis des marges ne prennent jamais la dernière case libre",
+        bit: 9,
+        default: true,
+    },
 ];
 
 /// Name of the Legend of Zelda, The (USA) widescreen patch.
