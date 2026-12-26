@@ -24,12 +24,18 @@ code: the bank 0 calls it).
 - The game runs in the NMI (`$838D`): OAM DMA from `$0700`, then the player, its cans, the
   enemies, the stage's end check (`$85F5`), the camera (`$9C69`), the score (sprites), the sound.
   The main loop (`$D149`) waits on the state `$63`.
-- The highway scrolls across the ring of two nametables (vertical mirroring, 512 pixels; scroll
-  `$25:$24`, `$25` bit 0 the nametable). When the scroll crosses into a nametable the game draws
-  the next one whole (two frames), and every road cell the car paints is written at once (`$3D`
-  to `$3E`): the ring always holds the world around the screen, painted state included (checked:
-  the ring's left 128 pixels against what the screen showed 128 pixels earlier, equal but for the
-  cells painted in between).
+- The city scrolls across the ring of two nametables (vertical mirroring, 512 pixels; scroll
+  `$25:$24`, `$25` bit 0 the nametable), drawn once when the stage starts. The four highways
+  (nametable rows 9, 15, 21, 27, `$9F41`) are not part of it: the stage is 4 rows of 128 cells in
+  RAM (`$0300`, `$0380`, `$0400`, `$0480`, laid out by `$A160` from the stage's runs of road `$3D`
+  and gap `$40`, `$D984`), and each frame the game writes the 33 cells from `$64` into the highway
+  rows of the screen's columns only (`$9E95`, two highways a frame, from the column `$24 / 8`
+  rounded, `$9F11`), each gap cell first given the city's tile under it (`$9FAB`, from the
+  highway rows of the ring as the stage started, kept at `$0500 + 64 h` by `$9F51`). `$64` steps
+  a cell every 4 pixels of scroll when the car is fast (`$9D0A`): the highways run twice as fast
+  as the city. So the ring off the screen holds no highway ahead and, behind, highways left where
+  they were written, at the wrong place (the owner's movie of 2026-12-26: nothing in the right
+  margin); the margins' highways come from the stage (section 3).
 - The objects (cars, cats, balloons, the oil cans: `$0600` page, screen positions) are moved by
   each kind's own code, by the car's speed `$2E`, and removed at the screen's edges.
   Each object is an OAM-like entry `$0600 + n` (y, flags with bit 7 in play, x), copied each frame
@@ -56,7 +62,38 @@ code: the bank 0 calls it).
 | `$8423` (`JSR $86AE`) | the OAM's shuffle | `wide_post`: each object's move (the x now less the x shown) added to its whole x; removed past M + 16 pixels; its sprites put at their whole x (each sprite's offset kept), their high bytes kept by OAM entry and hidden out of the wide view; the stand-ins moved and drawn into free OAM entries; the shuffle; the high bytes written in the shuffled order. In a frame without the objects' updates (the car's death, the stage's end) the objects in the margins are removed and the stand-ins dropped |
 | `$9612`, `$970B`, `$9888`, `$9967`, `$9A75`, `$9AE4`, `$9B46`, `$DD29` (`LDA $0601,X`; the `BMI` kept) | a kind's test of its slot before a send | `wide_slot`: an object the game would have removed by now (past an edge, or from x `$F0`, or below 2) goes on as a stand-in (its picture and last move) and its slot is freed as the game had it; then the game's load |
 
-The margins are the nametables' ring (the extension's 128 pixels a side).
+The margins: the city is the nametables' ring (the extension's 128 pixels a side); the four
+highway rows come from the stage in RAM, through the decoder `wide_decode/cityconnection.rs` of
+Zaxnes: at each margin column the cell the game would write there (a road cell as it is, painted
+or not; a gap, the city's tile of that ring column, `$0500 + 64 h`), the offset between the
+ring's columns and the stage's cells taken from the row's centre (the one, near `$64` against
+`$24`, for which every centre column but 2 is what the game writes: RAM is read after the frame,
+the game writes each highway every other frame, and a painted cell reaches the screen a frame
+before or after RAM). A row whose centre matches no offset (the title, the "1 PLAYER" screen, the
+frames the stage is drawn again after a death) is left to the nametables. Checked over 3000
+frames of driving both ways: every highway row of play decoded.
+
+### The heavy enemies past the left edge
+
+The game removes a heavy enemy from x below 8 (`$DBBD`), the others past x 0. The first pass now
+shows a heavy enemy past the left edge at x 8 (the others at 1, as before), and takes one below 8
+as past the edge in the slot test (below 2 for the others): before, a heavy enemy shown at 1 was
+removed by the game at once and never went on in the left margin.
+
+### The oil cans (`clarice_attacks_4_3`)
+
+On (default) the cans are removed at the screen's edges as in the game. Off, the two cans (`$78`,
+`$7C`, one sprite each) are followed as the other objects (a high byte to their x, shown at the
+edge to the game, removed M + 16 pixels out), so they fly on into the margins. The game's only
+targets for a can are the heavy enemies (`$DBCB`/`$DBD2`: `JSR $969D` with Y = `$78`, `$7C`); that
+test now takes the whole x of both (`wide_canhit`, the game's y within 8 and x within 16), so a
+can in a margin hits the enemy there, and, the objects in the margins being on, an enemy the game
+is shown at an edge is no longer hit by a can near that edge. A heavy enemy past an edge goes on
+as a stand-in (its slot test runs every frame); a can touching such a stand-in (same test) does
+what the game does when a can hits a heavy enemy (`$DC10`: the can removed `$9505`, its sound
+`$A60A` 2, 40 points `$A244`) and the stand-in goes. The car still throws only with both cans
+gone (`$93FC`): a can flying in a margin delays the next throw, as a shot that flies on does in
+other games.
 
 ### The objects in the margins
 
@@ -85,22 +122,27 @@ paths: 3000 frames at M = 0 and at M = 128, the RAM equal to the previous pack's
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 more scanlines of CPU time |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the scroll `$25:$24` reported at the NMI's end (`$8426`) |
 | 4 | `level_select` | Level select (Select: next stage) / Sélecteur de niveau (Select : niveau suivant) | off | Select while driving ends the stage as painting the last road does (`$840A`) |
+| 7 | `clarice_attacks_4_3` | Oil cans limited to 4:3 / Bidons d'huile limités au 4:3 | on | off: the cans followed into the margins, the heavy enemies' can test on the whole x, the stand-ins hit (`$DBCD`, `$DBD4`, `wide_post`) |
 
 Not offered for this game, with the reason:
 
-- `margin_freeze` and its tint: nothing is made ahead; every object is sent at the screen's edge when its kind's slot is free, so none waits in a margin.
-- `<hero>_attacks_4_3`: the car stays at x `$80` and its cans are removed at the screen's edges, as in the original. Cans flying on would need their own 16-bit x and a hit test against the objects followed in the margins (which the game sees at x `$01`/`$EF`) and the stand-ins (out of the game): a hit test the game does not have. Left to 4:3, as the original.
-- `margin_edge_spawns`: the sends at the wide edges lose sends (measured: 39 of 73, section 3), each kind having one slot.
+- `margin_freeze` and its tint: nothing is made ahead; every object is sent at the screen's edge when its kind's slot is free, so none waits in a margin (as Kung Fu's walkers).
+- `margin_edge_spawns`: the game's sends are generators (each kind sends at the screen's edge on its own timers), but each kind has one slot: a send made at the wide view's edge keeps its slot while it crosses the margin and the kind's next send waits. Measured: 39 of 73 sends lost (section 3). Making the margins' sends a reserve of their own would mean running each kind's code (the chases, the jumps from road to road) outside its slot.
 - `margin_reserve` and `margin_freeze_slotless`: each kind has one slot by the game's design, and the stand-ins already free it as the game would (section 3): every send is made, the margins take no slot.
 
 ## 5. Checks (REVIEW.md)
 
 - Options: each bit's code is named above; no `margin_edge_spawns` (it would lose sends, above).
+- Margins: the highways of both margins from the stage (decoder), checked over 3000 frames of
+  driving both ways; the city from the ring.
+- Cans (`clarice_attacks_4_3` off): 1800 frames at M = 128, the cans flying to x 399 and -144 and
+  hitting a heavy enemy at the left edge; on, none past the screen.
 - Objects: the hack does not move the game's send places, and the slot tests free the slots the
   game would have freed: every object is made as in the game (counted above). Checked in play at
   M = 128: police cars and cats drawn in the right margin at their whole x, a cat's stand-in going
   on in the left margin after the game sent the next cat, nothing drawn without the option.
-- No decoder reads the game's RAM.
+- The decoder reads the stage as the game writes it (`$0300`, `$0500`, `$64`, `$24`, `$25`) and
+  checks every highway row against the centre.
 
 ## Appendices
 
@@ -114,10 +156,10 @@ Not offered for this game, with the reason:
 ; reads no data of its own (immediates and the extension's RAM). Its registers and RAM are at
 ; $3000-$3FFF. Talks to the Zaxnes widescreen extension (rust/docs/WIDESCREEN-EXTENSION.md).
 ;
-; The highway scrolls across the ring of two nametables (vertical mirroring, 512 pixels, $25:$24):
-; the game draws the next nametable whole when the scroll crosses into it and keeps every column
-; up to date (the roads painted as the car drives on them), so the margins are the ring itself
-; (the extension's 128 pixels a side). The score is sprites. The objects keep 8-bit screen
+; The city scrolls across the ring of two nametables (vertical mirroring, 512 pixels, $25:$24),
+; the extension's 128 pixels a side; the four highways the game writes only on the screen's columns,
+; from the stage in RAM, so Zaxnes' decoder (wide_decode/cityconnection.rs) draws them in the
+; margins from that stage. The score is sprites. The objects keep 8-bit screen
 ; positions, moved by each kind's own code; with margin_enemies each gets a high byte and goes
 ; on in the margins (below).
 
@@ -141,11 +183,14 @@ OBJECT_LINES    = 32            ; the objects' two passes and the high bytes
 .endif
 
 OPT_MARGIN_ENEMIES = $01        ; margin_enemies
+OPT_ATTACKS_4_3 = $80           ; clarice_attacks_4_3: the cans removed at the screen's edges
+COLLIDE         = $969D         ; the game's touch test of X and Y (C clear: a touch)
 WIDE_SPRHI      = EXT + $100    ; W: sprite n's x high byte at $3100 + 4n, taken at the next DMA
 
 ; The hack's RAM (the extension's, $3200 up).
 WV_M            = EXT + $200    ; the margin in use
 WV_ON           = EXT + $201    ; the objects in the margins (margin_enemies and a margin)
+WV_CANS         = EXT + $202    ; the cans followed too (WV_ON, clarice_attacks_4_3 off)
 WV_PRE          = EXT + $203    ; the first pass ran this frame
 WV_FAR          = EXT + $204    ; M + 16: further out an object is removed
 WV_N            = EXT + $205    ; the object's sprites
@@ -158,12 +203,23 @@ WV_E           = EXT + $20B    ; a stand-in's index
 WV_K           = EXT + $20C    ; its sprite's
 WV_OP          = EXT + $20D    ; the free OAM entry search's place
 WV_USEDN       = EXT + $20E    ; the OAM entries the stand-ins took last frame
-WV_HI           = EXT + $210    ; 11 objects: the x's high byte (signed)
-WV_ACT          = EXT + $220    ; 11: followed (in play at the last pass)
-WV_VIEW         = EXT + $230    ; 11: the x the game's update saw
-WV_LOS          = EXT + $240    ; 11: the x's low byte before the update
-WV_DELTA        = EXT + $250    ; 11: the last update's move
+WV_HI           = EXT + $210    ; 13 objects: the x's high byte (signed)
+WV_ACT          = EXT + $220    ; 13: followed (in play at the last pass)
+WV_VIEW         = EXT + $230    ; 13: the x the game's update saw
+WV_LOS          = EXT + $240    ; 13: the x's low byte before the update
+WV_DELTA        = EXT + $250    ; 13: the last update's move
 WV_USED         = EXT + $260    ; 48: those OAM entries
+; The cans' touch test against the heavy enemies, in whole x.
+WV_CX           = EXT + $290    ; the heavy enemy
+WV_CY           = EXT + $291    ; the can
+WV_AL           = EXT + $292    ; the heavy enemy's whole x
+WV_AH           = EXT + $293
+WV_WL           = EXT + $294    ; whole_x's result
+WV_WH           = EXT + $295
+WV_DL           = EXT + $296    ; the distance
+WV_DH           = EXT + $297
+WV_LEFT_VIEW    = EXT + $298    ; the x an object past the left edge is shown at
+WV_LEFT_GONE    = EXT + $299    ; below it the game removes the object
 SHADOW          = EXT + $300    ; the high byte of the sprite at OAM byte n, before the shuffle
 
 ; The stand-ins: an object the game would have removed (past an edge) whose slot the game sends
@@ -179,6 +235,8 @@ SI_SY           = EXT + $430    ; 6 x 8: y
 SI_ST           = EXT + $460    ; tile
 SI_SA           = EXT + $490    ; attributes
 SI_SO           = EXT + $4C0    ; x offset from the object's x
+SI_OY           = EXT + $4F0    ; the object's y
+SI_KIND         = EXT + $4F8    ; the object's index (the heavy enemies 0, 5, 6, 7)
 
 OBJ_Y           = $0600         ; the objects (OAM-like entries copied to the OAM page $0700)
 OBJ_FLAGS       = $0601         ; bit 7: in play
@@ -196,6 +254,9 @@ PADS_BEFORE     = $1F           ; the last frame's
 FRAME_COUNT     = $8249
 STAGE_CHECK     = $85F5
 STAGE_SOUND     = $A5CC
+CAN_GONE        = $9505         ; a can removed (X the can)
+SOUND           = $A60A         ; Y the sound
+SCORE_ADD       = $A244         ; A the points
 FRAME_END       = $85AB
 
 .segment "CODE"
@@ -233,6 +294,16 @@ wide_nmi:
     DEX
     BPL      @si_clear
 @objects_set:
+    LDA      #$00
+    STA      WV_CANS
+    LDA      WV_ON
+    BEQ      @cans_set
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ATTACKS_4_3
+    BNE      @cans_set
+    LDA      #$01
+    STA      WV_CANS
+@cans_set:
     LDA      WIDE_OPTIONS
     AND      #OPT_NO_SLOWDOWN
     BEQ      @normal
@@ -305,6 +376,14 @@ wide_smooth:
     m $C0, 9, 4                     ; the oil, 4
     m $D0, 10, 4                    ; the police car, 4
 .endmacro
+; The car's cans (1 sprite each), followed with clarice_attacks_4_3 off.
+.macro CANS m
+    m $78, 11, 1
+    m $7C, 12, 1
+.endmacro
+; Y the index: where the left edge is for that kind. The game removes the heavy enemies (0, 5,
+; 6, 7) from x below 8 ($DBBD), shown at 8; the others go on to x 0 and are removed past it
+; (from $F0), shown at 1, those below 2 taken as past.
 .macro DO_PRE base, i, n
     LDX      #base
     LDY      #i
@@ -331,6 +410,10 @@ wide_pre:
     BEQ      @go
     JSR      standin_hide_old
     OBJECTS  DO_PRE
+    LDA      WV_CANS
+    BEQ      @cans_done
+    CANS     DO_PRE
+@cans_done:
     LDA      #$01
     STA      WV_PRE
 @go:
@@ -350,6 +433,7 @@ obj_pre:
     LDA      #$00
     STA      WV_HI,Y
 @followed:
+    JSR      left_view
     LDA      OBJ_X,X
     STA      WV_LOS,Y
     LDA      WV_HI,Y
@@ -359,11 +443,11 @@ obj_pre:
     LDA      #$EF
     BNE      @view
 @left:
-    LDA      #$01
+    LDA      WV_LEFT_VIEW
     BNE      @view
 @page0:
     LDA      OBJ_X,X
-    CMP      #$02
+    CMP      WV_LEFT_GONE           ; where the game would remove it: shown at the edge
     BCC      @left
     CMP      #$EF
     BCS      @right
@@ -403,6 +487,7 @@ wide_post:
     JMP      @passes
 @drop:
     OBJECTS  DO_DROP                ; no first pass (the car's death, the stage's end): the
+    CANS     DO_DROP
     JSR      standin_hide_old       ; objects in the margins removed, the stand-ins dropped
     LDX      #SI_N - 1
     LDA      #$00
@@ -413,6 +498,19 @@ wide_post:
     JMP      @shuffle
 @passes:
     OBJECTS  DO_POST
+    LDA      WV_CANS
+    BNE      @cans_post
+    CANS     DO_DROP                ; not followed: one left in a margin removed
+    JMP      @cans_done
+@cans_post:
+    CANS     DO_POST
+    LDX      #$78
+    LDY      #11
+    JSR      can_standins
+    LDX      #$7C
+    LDY      #12
+    JSR      can_standins
+@cans_done:
     JSR      standin_run
 @shuffle:
     LDA      #$00
@@ -622,10 +720,11 @@ wide_slot:
     BEQ      @game
     LDA      WV_HI,Y
     BNE      @past
+    JSR      left_view
     LDA      WV_LOS,Y
     CMP      #$F0
     BCS      @past
-    CMP      #$02
+    CMP      WV_LEFT_GONE
     BCS      @game
 @past:
     JSR      standin_take
@@ -671,6 +770,10 @@ standin_take:
     STY      WV_E
     LDA      #$01
     STA      SI_USED,Y
+    LDA      WV_K
+    STA      SI_KIND,Y
+    LDA      OBJ_Y,X
+    STA      SI_OY,Y
     LDA      WV_N
     STA      SI_COUNT,Y
     LDY      WV_K
@@ -869,6 +972,195 @@ standin_run:
 @done:
     RTS
 
+; The heavy enemies' touch test with a can ($DBCD with Y = $78, $DBD4 with $7C; in place of
+; JSR $969D): with the objects in the margins, the game's test (y within 8, x within 16) on the
+; whole x of both, so that a can flying in a margin hits what is there and an enemy the game is
+; shown at an edge is not hit by a can near that edge. X and Y kept; C clear: a touch.
+wide_canhit:
+    LDA      WV_ON
+    BNE      @wide
+    JMP      COLLIDE
+@wide:
+    LDA      OBJ_Y,Y
+    SEC
+    SBC      OBJ_Y,X
+    BCS      @y
+    EOR      #$FF
+@y:
+    CMP      #$08
+    BCS      @done                  ; C set: no touch
+    STX      WV_CX
+    STY      WV_CY
+    JSR      whole_x
+    LDA      WV_WL
+    STA      WV_AL
+    LDA      WV_WH
+    STA      WV_AH
+    LDX      WV_CY
+    JSR      whole_x
+    LDX      WV_CX
+    LDY      WV_CY
+    LDA      WV_WL                  ; the can less the enemy, as the game's
+    SEC
+    SBC      WV_AL
+    STA      WV_DL
+    LDA      WV_WH
+    SBC      WV_AH
+    BPL      @abs
+    EOR      #$FF
+    STA      WV_DH
+    LDA      WV_DL
+    EOR      #$FF
+    CLC
+    ADC      #$01
+    STA      WV_DL
+    LDA      WV_DH
+    ADC      #$00
+@abs:
+    BNE      @far
+    LDA      WV_DL
+    CMP      #$10                   ; C set: no touch
+    RTS
+@far:
+    SEC
+@done:
+    RTS
+
+; X an object: its whole x in WV_WL/WV_WH (its x the game sees, for one not followed); Y lost.
+.macro INDEX base, i, n
+.local next
+    CPX      #base
+    BNE      next
+    LDY      #i
+    RTS
+next:
+.endmacro
+obj_index:
+    OBJECTS  INDEX
+    CANS     INDEX
+    LDY      #$FF
+    RTS
+whole_x:
+    JSR      obj_index
+    CPY      #$FF
+    BEQ      @plain
+    LDA      WV_ACT,Y
+    BEQ      @plain
+    LDA      OBJ_X,X                ; the x seen and its move since
+    SEC
+    SBC      WV_VIEW,Y
+    JSR      signed
+    LDA      WV_LOS,Y
+    CLC
+    ADC      WV_T0
+    STA      WV_WL
+    LDA      WV_HI,Y
+    ADC      WV_T2
+    STA      WV_WH
+    RTS
+@plain:
+    LDA      OBJ_X,X
+    STA      WV_WL
+    LDA      #$00
+    STA      WV_WH
+    RTS
+
+; A can (X, index Y) against the heavy enemies' stand-ins (those the game would have removed past
+; an edge, going on as pictures): the game's touch test (y within 8, x within 16, whole x) and,
+; on a touch, what the game does when a can hits a heavy enemy ($DC10: the can removed, its sound,
+; 40 points), the stand-in gone.
+can_standins:
+    LDA      OBJ_FLAGS,X
+    BPL      @none
+    STX      WV_CX
+    STY      WV_CY
+    LDA      OBJ_X,X
+    STA      WV_AL
+    LDA      #$00
+    STA      WV_AH
+    LDA      WV_ACT,Y
+    BEQ      @look
+    LDA      WV_HI,Y
+    STA      WV_AH
+@look:
+    LDY      #SI_N - 1
+@entry:
+    LDA      SI_USED,Y
+    BEQ      @next
+    LDA      SI_KIND,Y
+    BEQ      @heavy
+    CMP      #$05
+    BCC      @next
+    CMP      #$08
+    BCS      @next
+@heavy:
+    LDA      OBJ_Y,X
+    SEC
+    SBC      SI_OY,Y
+    BCS      @y
+    EOR      #$FF
+@y:
+    CMP      #$08
+    BCS      @next
+    LDA      WV_AL
+    SEC
+    SBC      SI_LO,Y
+    STA      WV_DL
+    LDA      WV_AH
+    SBC      SI_HI,Y
+    BPL      @abs
+    EOR      #$FF
+    STA      WV_DH
+    LDA      WV_DL
+    EOR      #$FF
+    CLC
+    ADC      #$01
+    STA      WV_DL
+    LDA      WV_DH
+    ADC      #$00
+@abs:
+    BNE      @next
+    LDA      WV_DL
+    CMP      #$10
+    BCC      @touch
+@next:
+    DEY
+    BPL      @entry
+@none:
+    RTS
+@touch:
+    LDA      #$00
+    STA      SI_USED,Y
+    LDY      WV_CY
+    STA      WV_ACT,Y
+    STA      WV_HI,Y
+    STA      SHADOW,X
+    LDA      #$F8
+    STA      OAM,X
+    JSR      CAN_GONE
+    LDY      #$02
+    JSR      SOUND
+    LDA      #$04
+    JMP      SCORE_ADD
+
+; Y an object's index: where the left edge is for that kind (WV_LEFT_VIEW, WV_LEFT_GONE). X, Y kept.
+left_view:
+    LDA      #$01
+    STA      WV_LEFT_VIEW
+    LDA      #$02
+    CPY      #$00
+    BEQ      @heavy
+    CPY      #$05
+    BCC      @set
+    CPY      #$08
+    BCS      @set
+@heavy:
+    LDA      #$08
+    STA      WV_LEFT_VIEW
+@set:
+    STA      WV_LEFT_GONE
+    RTS
+
 wide_end:
 ```
 
@@ -903,10 +1195,15 @@ HOOKS = [
     (0x83F2, '20 32 90', lambda s: jsr(s['wide_pre'])),
     (0x8423, '20 ae 86', lambda s: jsr(s['wide_post'])),
 ] + [(a, 'bd 01 06', lambda s: jsr(s['wide_slot']))
-     for a in (0x9612, 0x970B, 0x9888, 0x9967, 0x9A75, 0x9AE4, 0x9B46, 0xDD29)]
+     for a in (0x9612, 0x970B, 0x9888, 0x9967, 0x9A75, 0x9AE4, 0x9B46, 0xDD29)] + [
+    # The heavy enemies' touch tests with the two cans (JSR $969D, Y = $78 then $7C): on the
+    # whole x of both (the cans followed into the margins with clarice_attacks_4_3 off).
+    (a, '20 9d 96', lambda s: jsr(s['wide_canhit'])) for a in (0xDBCD, 0xDBD4)]
 # The game's code the hack's code relies on: (address, length): the frame count, the stage's
-# end check and its end, the frame's end.
-CHECKS = [(0x8249, 0x08), (0x85F5, 0x10), (0x862E, 0x0C), (0x85AB, 0x08)]
+# end check and its end, the frame's end, the touch test of X and Y, what a can's hit of a heavy
+# enemy does (the can removed, its sound, the points; $DC10).
+CHECKS = [(0x8249, 0x08), (0x85F5, 0x10), (0x862E, 0x0C), (0x85AB, 0x08), (0x969D, 0x1D),
+          (0x9505, 0x0B), (0xA60A, 0x0F), (0xA244, 0x08), (0xDC10, 0x1B)]
 # The aids: (component, label, label_fr, hooks).
 AIDS = [
     # Invincible: the touches of the three killers (a cat $979E, a police car $98F8, the fixed
