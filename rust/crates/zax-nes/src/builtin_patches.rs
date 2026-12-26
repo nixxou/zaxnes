@@ -868,9 +868,15 @@ pub const CRYSTALIS_USA: &str = "Crystalis (USA) widescreen";
 const CRYSTALIS_USA_OPTIONS: &[HackOption] = &[
 ];
 
+/// Name of the Double Dragon II: The Revenge (USA) widescreen patch.
+pub const DD2_USA: &str = "Double Dragon II: The Revenge (USA) widescreen";
+
+const DD2_USA_OPTIONS: &[HackOption] = &[
+];
+
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 130] = [
+const CATALOGUE: [BuiltinPatch; 131] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -3888,6 +3894,28 @@ const CATALOGUE: [BuiltinPatch; 130] = [
         zone_data: true,
         // The main loop: the wait for the NMI ($C900-$C903).
         idle_loop: Some((0xC900, 0xC904)),
+    },
+    BuiltinPatch {
+        name: DD2_USA,
+        game: "Double Dragon II: The Revenge",
+        rom_name: "Double Dragon II - The Revenge (USA)",
+        source_crc: 0x13C7_74DD,
+        // A hack pack (`dd2wide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hook checked and applied by the core (the frame's margin). The margins are the margin
+        // decoder's (`wide_decode/dd2.rs`: every mission's screens from the game's screen data).
+        bps: &[],
+        pack_file: "dd2-widescreen.zxpk",
+        options: DD2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // The extension at $3000-$3FFF of the zone fantome.
+        zone_data: true,
+        // The mission's main loop: the wait for its second NMI ($EDD9-$EDDE).
+        idle_loop: Some((0xEDD9, 0xEDDF)),
     },
 ];
 
