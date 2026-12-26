@@ -3644,10 +3644,11 @@ const CATALOGUE: [BuiltinPatch; 135] = [
         rom_name: "City Connection (USA)",
         source_crc: 0xAE86_66B4,
         // A hack pack (`cityconnectionwide`, `tools/build.py --pack`): the code in the zone fantôme,
-        // the hooks checked and applied by the core (the frame's settings, the aids); the margins from
-        // the nametables (the highway in a ring of two, kept up to date by the game: 128 pixels a
-        // side). The cars, cats and balloons get a high byte to their x and go on in the margins
-        // (margin_enemies).
+        // the hooks checked and applied by the core (the frame's settings, the aids); the city of the
+        // margins from the ring of two nametables (128 pixels a side), its four highways from the
+        // stage the game keeps in RAM (`wide_decode::cityconnection`: the game writes only the
+        // screen's cells, the highways running twice as fast as the city). The cars, cats and
+        // balloons get a high byte to their x and go on in the margins (margin_enemies).
         bps: &[],
         pack_file: "cityconnection-widescreen.zxpk",
         options: CITYCONNECTION_USA_OPTIONS,
