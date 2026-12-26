@@ -605,9 +605,39 @@ const GOONIES_JAPAN_OPTIONS: &[HackOption] = &[
     },
 ];
 
+/// Name of the Castlevania II - Simon's Quest (USA) widescreen patch.
+pub const CASTLEVANIA2_USA: &str = "Castlevania II: Simon's Quest (USA) widescreen";
+
+const CASTLEVANIA2_USA_OPTIONS: &[HackOption] = &[
+    // No life lost ($D356 returns at once): the enemies, their shots, the marshes.
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time ($5006 = 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The scroll ($FF bit 0 : $FD) reported at the NMI's frame step.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+];
+
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 112] = [
+const CATALOGUE: [BuiltinPatch; 113] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -3243,6 +3273,29 @@ const CATALOGUE: [BuiltinPatch; 112] = [
         zone_data: true,
         // The main loop: the wait for the NMI ($8076-$8079).
         idle_loop: Some((0x8076, 0x807A)),
+    },
+    BuiltinPatch {
+        name: CASTLEVANIA2_USA,
+        game: "Castlevania II: Simon's Quest",
+        rom_name: "Castlevania II - Simon's Quest (USA)",
+        source_crc: 0xC471_E42D,
+        // A hack pack (`castlevania2wide`, `tools/build.py --pack`): the code in the zone fantôme,
+        // the hooks checked and applied by the core (the frame's settings, the area's size kept, the
+        // aids). The margins come from the nametables' ring, limited to the area. The objects stay
+        // on the original screen.
+        bps: &[],
+        pack_file: "castlevania2-widescreen.zxpk",
+        options: CASTLEVANIA2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop: the wait for the NMI ($C03C-$C03E).
+        idle_loop: Some((0xC03C, 0xC03F)),
     },
 ];
 
@@ -6310,7 +6363,10 @@ mod tests {
             for_game_name("Castlevania (Europe)").map(|patch| patch.game),
             Some("Castlevania")
         );
-        assert!(for_game_name("Castlevania II - Simon's Quest (USA)").is_none());
+        assert_eq!(
+            for_game_name("Castlevania II - Simon's Quest (USA)").map(|patch| patch.name),
+            Some(CASTLEVANIA2_USA)
+        );
         assert!(for_game_name("Castlevania III - Dracula's Curse (USA)").is_none());
         assert_eq!(
             Some(ADVENTURE_ISLAND_USA),
