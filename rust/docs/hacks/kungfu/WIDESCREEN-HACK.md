@@ -126,6 +126,11 @@ each of 60 frames, at margin 0 with every option off and at margin 128 with ever
 | 8 | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge / Générateurs d'ennemis repoussés au bord de l'écran élargi | on | the enemies the game sends in at the edges (its generators, by timer) sent in at the wide view's; with `margin_enemies` |
 | 9 | `margin_reserve` | Extra slots for the margins' enemies / Cases en plus pour les ennemis des marges | on | the walkers sent in at the wide view's edge wait in 8 entries outside the game's 4 slots until they reach the place the game sends them in at; with `margin_edge_spawns` |
 
+Not offered for this game, with the reason:
+
+- `<hero>_attacks_4_3`: the game's own code keeps the player's hits and the knives to page 1 objects (`$C226`, `$C957`), so the attacks never reach the margins; nothing to choose.
+- `margin_freeze` and `margin_freeze_slotless`: nothing is made ahead, every enemy comes by timer at an edge, so no enemy sleeps.
+
 ## 5. Checks (REVIEW.md)
 
 - Options: each bit's code is named above; the game's enemies all come from its timed generators

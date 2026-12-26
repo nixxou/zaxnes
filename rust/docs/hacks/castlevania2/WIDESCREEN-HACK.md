@@ -102,6 +102,10 @@ without stages to step through.
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the scroll `$FF` bit 0 : `$FD` reported at the NMI's frame step (`$C07C`) |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the objects waiting in the margins drawn in grey |
 
+Not offered for this game, with the reason:
+
+- `margin_freeze_slotless`: nothing is made ahead; an object waiting in a margin is the game's own, in its slot, as it waits past the edge in the original.
+
 ## 5. Checks (REVIEW.md)
 
 - Options: each bit's code is named above. Checked in play: at night in Jova, walking among the

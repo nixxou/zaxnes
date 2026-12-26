@@ -807,7 +807,7 @@ const ZELDA1_USA_OPTIONS: &[HackOption] = &[
         key: "invincible",
         label: "Invincible",
         label_fr: "Invincible",
-        bit: 0,
+        bit: 1,
         default: false,
     },
     // Nearly a frame more of CPU time ($5006 = 255): no lag frames.
@@ -815,7 +815,7 @@ const ZELDA1_USA_OPTIONS: &[HackOption] = &[
         key: "no_slowdown",
         label: "No slowdown",
         label_fr: "Sans ralentissements",
-        bit: 1,
+        bit: 2,
         default: true,
     },
 ];

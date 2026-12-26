@@ -124,6 +124,11 @@ M is the margin the host offers, at most 248; the objects' margin is M with `mar
 | `margin_edge_spawns` | 8 | on | the edge flyers from the margin's edge |
 | `margin_reserve` | 9 | on | the reserve: 16 extra objects for the margins' enemies; off, a margin spawn leaves a slot free |
 
+Not offered for this game, with the reason:
+
+- `level_select`: the game has its own stage select (the level map after the title); the owner judged it enough (2026-12-25).
+- `margin_freeze_slotless`: an asleep enemy is the game's object in its slot, or an entry of the reserve when none is free; a picture without a slot would be a second reserve.
+
 ## 5. Limits
 
 - The vertical scrolls between screens: the decoder follows the camera's line (each row placed
@@ -1346,8 +1351,8 @@ def pack(data, out, crc=SOURCE_CRC):
         'enemies': widescreen.group('enemies', requires=['core'], label='Enemies in the margins',
                                     label_fr='Ennemis dans les marges'),
         'edge': widescreen.group('edge spawns', requires=['enemies'],
-                                 label='Enemy generators pushed to the widescreen edge',
-                                 label_fr="Générateurs d'ennemis repoussés au bord de l'écran élargi"),
+                                 label='Edge spawns at the widescreen edge',
+                                 label_fr="Apparitions au bord de l'écran élargi"),
     }
 
     def original(bank, address, usa_bytes):

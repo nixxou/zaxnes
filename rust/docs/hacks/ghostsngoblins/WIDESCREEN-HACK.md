@@ -182,6 +182,10 @@ Zaxnes writes their bits at `$500A` (bits 0-7) and `$501D` (8-15) every frame.
 | 8 | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge / Générateurs d'ennemis repoussés au bord de l'écran élargi | on | the flyers sent from past the screen's left edge sent from past the wide view's |
 | 9 | `margin_reserve` | Extra slots for the margins' enemies / Cases en plus pour les ennemis des marges | on | an object of the stage's list made ahead with fewer than three of the sixteen enemy slots free goes to a reserve of 16 more enemies (section 2); off, it waits until three are free |
 
+Not offered for this game, with the reason:
+
+- `margin_freeze_slotless`: an asleep enemy is the game's object in its slot, and when no slot is free the reserve (`margin_reserve`) holds it; a picture without a slot would be a second reserve.
+
 ## 6. Building
 
 Requirements: cc65 (ca65, ld65; run through WSL when not on the PATH), Python 3, the source ROM,

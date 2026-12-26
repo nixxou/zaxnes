@@ -166,6 +166,11 @@ Zaxnes writes their bits at `$500A` (0-7) and `$501D` (8-15) every frame.
 | 8 | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge / Générateurs d'ennemis repoussés au bord de l'écran élargi | on | the edge spawner's enemy made at the wide view's edges |
 | 9 | `margin_reserve` | Extra slots for the margins' enemies / Cases en plus pour les ennemis des marges | on | the reserve of section 3: 16 extra objects for the margins' entries; off, the slot rules alone (the margins' entries wait for room; an entry reaching the screen takes the farthest one behind) |
 
+Not offered for this game, with the reason:
+
+- `level_select`: the game has its own stage select (the level map after the title); the owner judged it enough (2026-12-25).
+- `margin_freeze_slotless`: an asleep enemy is the game's object in its slot, or an entry of the reserve when none is free; a picture without a slot would be a second reserve.
+
 ## 6. Checked (probes, `probes/zz_dt_probe.rs`)
 
 * The decoder: a screen decoded from the layout equals the nametables (rows 6-29; rows 0-5 hold the

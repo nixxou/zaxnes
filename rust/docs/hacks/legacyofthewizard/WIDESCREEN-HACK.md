@@ -72,6 +72,10 @@ There is no level select: the game is one dungeon of rooms joined by ladders and
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 more scanlines of CPU time |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the scroll `$1D` : `$1C` reported at the NMI's scroll (`$D357`) |
 
+Not offered for this game, with the reason:
+
+- `margin_freeze_slotless`: nothing is made ahead or asleep; the monsters are the room's, in their slots, as in the original.
+
 ## 5. Checks (REVIEW.md)
 
 - Options: each bit's code is named above. Checked in play: in the dungeon's first room, among

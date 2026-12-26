@@ -125,6 +125,11 @@ in and out `$E356`/`$E407` and the tables' clearing `$CE32` (fixed bank), the sl
 | `jay_attacks_4_3` | 7 | on | Jay's shots keep to the original screen, as in the game; off, they fly on into the margins and hit (and wake) the enemies there |
 | `margin_reserve` | 9 | on | extra slots for the margins' enemies: 16 more in the extension's RAM (the reserve); off, a column of the lists past the screen's edge spawns only when a slot stays free for the game's own |
 
+Not offered for this game, with the reason:
+
+- `margin_edge_spawns`: no generator makes enemies at the screen's edge; every enemy comes from the column spawn lists (bank 2 `$9052`), which the hack already reads at the wide edge.
+- `margin_freeze_slotless`: the reserve's entries already sleep in the margins without a game slot (section 7), handed to a free slot only on the original screen.
+
 ## 5. The extension's RAM
 
 `$3200`-`$322E` the hack's variables (margins, options, the object at hand's 16-bit place, the

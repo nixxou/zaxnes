@@ -76,8 +76,25 @@ ROM byte for byte and names its RAM, its routines and its data.
 
 | Bit | Key | Label | Default | Places |
 |---|---|---|---|---|
-| 0 | `invincible` | Invincible | off | `$E570`, Japan `$E4BF` (`JSR UpdateMode`): `wide_update`; a hit deals no damage (the push back and the sound stay the game's) |
-| 1 | `no_slowdown` | No slowdown / Sans ralentissements | on | `$5006` = 255 in `wide_nmi`: nearly a frame more of CPU time |
+| 1 | `invincible` | Invincible | off | `$E570`, Japan `$E4BF` (`JSR UpdateMode`): `wide_update`; a hit deals no damage (the push back and the sound stay the game's) |
+| 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | `$5006` = 255 in `wide_nmi`: nearly a frame more of CPU time |
+
+The bits are the common ones of every widescreen pack (1 invincible, 2 no slowdown; until
+2026-12-26 they were 0 and 1).
+
+Not here, for this game (owner's word 2026-12-26: "Zelda 1 c'est particulier"):
+
+- Enemies in the margins, asleep enemies, edge spawns, the reserve and the slotless sleepers:
+  the monsters belong to the room in play, made when its screen is reached and the scroll has
+  ended (each room a few fixed slots). The neighbouring rooms the margins show hold nobody until
+  Link walks in, so nothing lives or waits there. No generator makes monsters at the screen's
+  edge.
+- Link's attacks limited to 4:3: the sword beam and the arrows end at the room's edge, which is
+  the screen's; past it there is nothing to hit.
+- Smooth scrolling: the picture moves only while Link changes screen, by whole pixels each frame
+  and no fraction; the rest of the time it is still.
+- Level select: the game is one world, its levels entered by walking into them; there are no
+  stages to step through.
 
 With every option off or a margin of 0 the game is the original: `wide_nmi` only sets the
 extension's registers before the game's sound.
@@ -122,7 +139,7 @@ WIDE_HOST       = EXT + $002    ; R: margin the host offers on each side
 WIDE_REQ        = EXT + $003    ; W: margin asked for
 WIDE_OVERCLOCK  = EXT + $006    ; W: extra CPU time each frame, in scanlines
 WIDE_OPTIONS    = EXT + $00A    ; R: the options' bits 0-7
-OPT_NO_SLOWDOWN = $02           ; no_slowdown
+OPT_NO_SLOWDOWN = $04           ; no_slowdown (the common bit 2)
 
 .ifndef MAX_MARGIN
 MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
