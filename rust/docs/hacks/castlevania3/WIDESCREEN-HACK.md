@@ -16,7 +16,8 @@ reads the room maps (`tools/genTilemap.py`).
 |---|---|
 | Source ROM | *Castlevania III - Dracula's Curse (USA)*, MMC5, 256 KiB PRG, 128 KiB CHR-ROM |
 | Source data (iNES header excluded) | CRC-32 `ED2465BE` (file SHA-1 `F91281D5D9CC26BCF6FB4DE2F5BE086BC633D49B`) |
-| Pack | `castlevania3-widescreen.zxpk` (format 2, NTSC, MMC5) |
+| Packs | `castlevania3-widescreen.zxpk` (NTSC), `castlevania3-europe-widescreen.zxpk` (PAL); format 2, MMC5 |
+| Other builds | World `3095A71C` and the USA's Virtual Console release `E7015A29` (the USA pack: the same code where the hack hooks and checks it); Europe `671F23A8` and its Virtual Console release `04C2DC72` (the Europe pack). |
 | Changes | new code in the zone fantôme (`$2000`, widescreen MMC5: the extension's registers and RAM at `$3000`-`$3FFF`), hooks in the fixed bank (`$1F`, at `$E000`) and in banks `$09`, `$1A` and `$1C`; nothing in the game's free space, the ROM keeps its size |
 
 ## 2. The game
@@ -59,6 +60,11 @@ reads the room maps (`tools/genTilemap.py`).
   (`$8401`).
 - The game holds a debug menu (script 7, `$E543`) that no button reaches: it sets the room
   group, section, room and character, and starts there.
+
+- **The European build** (PAL) has the same code but for its fixed bank and bank 9: its NMI adds a
+  PAL step, so the frame's camera copy is `$E0A9`, the sound `JSR $E273` at `$E0B1`, the title's wait
+  `$E3E3`, the main loop `$E058`; bank 9's band is 8 bytes on (`$B7F6`). `tools/build.py` takes these places
+  for it (`EUROPE_PLACES`) and the code the sound's address (`-D EUROPE`).
 
 ## 3. The hack
 
@@ -118,6 +124,8 @@ does (the band [`$31`, `$D0`), the skip, the sprites' x).
 - Made as many: the enemies made walking right, left and right again in 6 rooms (2-1-0, 0-0-0,
   3-1-0, 6-0-1, 7-0-0, 4-0-0), the same counts by kind with `margin_enemies` on and off (11, 0,
   4, 14, 43, 36).
+- The European build: room 2-1-0 through the debug menu with `margin_enemies` (the margins and a
+  raven drawn in the left margin), the room menu from the title with `level_select` (as the USA's).
 - The aids: the room menu from the title (Select), then the room chosen; invincibility and the
   smooth scrolling's report read in the code.
 - Off: the RAM is not compared frame by frame against the base pack, the random value `$1F`
@@ -191,7 +199,11 @@ PRESSED         = $F8           ; the buttons pressed this frame
 HELD            = $FA           ; the buttons held
 BTN_START       = $10
 BTN_SELECT      = $20
+.ifdef EUROPE
+SOUND           = $E273         ; the NMI's sound update (the European build's)
+.else
 SOUND           = $E24E         ; the NMI's sound update
+.endif
 
 .segment "CODE"
 .org $2000
@@ -435,7 +447,11 @@ wide_end:
 ```python
 """Builds the Castlevania III: Dracula's Curse (USA) widescreen hack pack.
 
-Usage: python -I tools/build.py <Castlevania III - Dracula's Curse (USA).nes> --pack <out.zxpk>
+Usage: python -I tools/build.py <Castlevania III - Dracula's Curse (USA) or (Europe).nes>
+       --pack <out.zxpk>
+
+The European build (PAL) gets its own pack: the same code, its moved places (EUROPE_PLACES), the
+sound's address passed to the code (-D EUROPE).
 
 A Zaxnes hack pack, format 2, written by Zaxnes' shared builder (tools/hackpack.py of Zaxnes, its
 folder in the environment variable ZAXNES_TOOLS): NTSC, MMC5 (256 KiB of PRG in mode 2: 16 KiB at
@@ -451,6 +467,18 @@ game's free space and the ROM keeps its size.
 
 NAME = 'Castlevania III: Dracula\'s Curse (USA) widescreen'
 SOURCE_CRC = 0xED2465BE         # Castlevania III - Dracula's Curse (USA), data without the header
+EUROPE = 0x671F23A8             # Castlevania III - Dracula's Curse (Europe), PAL
+# Where the European build has the USA's places the pack hooks or checks (8 KiB bank, address):
+# its fixed bank's NMI moved by 17 bytes (a PAL step added), its code after it by 37; bank 9's
+# band by 8. Banks $1A and $1C are the USA's.
+EUROPE_PLACES = {
+    (0x1F, 0xE0A0): (0x1F, 0xE0B1), (0x1F, 0xE098): (0x1F, 0xE0A9),
+    (0x1F, 0xE24E): (0x1F, 0xE273), (0x1F, 0xE3BE): (0x1F, 0xE3E3),
+    (0x09, 0xB7EE): (0x09, 0xB7F6), (0x09, 0xB7F7): (0x09, 0xB7FF),
+}
+# The European bytes where they are not the USA's: the NMI's call of its moved sound.
+EUROPE_ORIGINAL = {0xE0A0: '20 73 e2'}
+EUROPE_ON = False               # set by main() for the European build
 MAPPERS = (5,)
 PRG_BANKS = 16                  # of 16 KiB
 FIXED = 0x1F                    # the fixed 8 KiB bank, at $E000
@@ -528,9 +556,9 @@ def branch(opcode, at, target):
 def bank8k(place):
     """A place as (8 KiB bank, CPU address): a CPU address alone is of the fixed bank."""
     if isinstance(place, tuple):
-        return place
+        return EUROPE_PLACES.get(place, place) if EUROPE_ON else place
     assert place >= 0xE000, hex(place)
-    return FIXED, place
+    return EUROPE_PLACES.get((FIXED, place), (FIXED, place)) if EUROPE_ON else (FIXED, place)
 
 
 def pack_place(place):
@@ -594,11 +622,14 @@ def pack(data, out):
     sys.path.insert(0, tools)
     import hackpack
     extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
-    code, sym = assemble(extra)
+    code, sym = assemble((['EUROPE'] if EUROPE_ON else []) + extra)
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
-    result = hackpack.Pack(NAME, code[:used], region='ntsc', mappers=MAPPERS)
+    name = NAME.replace('(USA)', '(Europe)') if EUROPE_ON else NAME
+    result = hackpack.Pack(name, code[:used], region='pal' if EUROPE_ON else 'ntsc', mappers=MAPPERS)
 
     def hook(group, place, original, new):
+        if EUROPE_ON and place in EUROPE_ORIGINAL:
+            original = EUROPE_ORIGINAL[place]
         original = bytes.fromhex(original)
         new = new_bytes(new, sym)
         new = new + bytes([NOP]) * (len(original) - len(new))
@@ -629,7 +660,9 @@ def main():
     image = open(sys.argv[1], 'rb').read()
     header = 16 if image[:4] == b'NES\x1a' else 0
     data = image[header:]
-    assert zlib.crc32(data) == SOURCE_CRC, f'not {NAME[:-11]}'
+    global EUROPE_ON
+    assert zlib.crc32(data) in (SOURCE_CRC, EUROPE), f'not {NAME[:-11]} or its European build'
+    EUROPE_ON = zlib.crc32(data) == EUROPE
     if len(sys.argv) > 3 and sys.argv[2] == '--pack':
         pack(data, sys.argv[3])
         return

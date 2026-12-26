@@ -368,7 +368,11 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         castlevania::SOURCE_CRC_EUROPE => Some(&castlevania::EUROPE),
         castlevania::SOURCE_CRC_JAPAN => Some(&castlevania::JAPAN),
         castlevania::SOURCE_CRC_PC10 => Some(&castlevania::PC10),
-        castlevania3::SOURCE_CRC => Some(&castlevania3::Castlevania3),
+        castlevania3::SOURCE_CRC
+        | castlevania3::SOURCE_CRC_WORLD
+        | castlevania3::SOURCE_CRC_USA_VC
+        | castlevania3::SOURCE_CRC_EUROPE
+        | castlevania3::SOURCE_CRC_EUROPE_VC => Some(&castlevania3::Castlevania3),
         zelda1::SOURCE_CRC
         | zelda1::SOURCE_CRC_REV1
         | zelda1::SOURCE_CRC_COLLECTORS

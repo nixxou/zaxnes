@@ -838,9 +838,21 @@ pub const ZELDA1_EUROPE_REV1: &str = "The Legend of Zelda (Europe) (Rev 1) wides
 /// Name of the Zelda no Densetsu 1 - The Hyrule Fantasy (Japan) widescreen patch.
 pub const ZELDA1_JAPAN: &str = "Zelda no Densetsu 1 (Japan) widescreen";
 
+/// Name of the Castlevania III - Dracula's Curse (World) widescreen patch.
+pub const CASTLEVANIA3_WORLD: &str = "Castlevania III: Dracula's Curse (World) widescreen";
+
+/// Name of the Castlevania III - Dracula's Curse (USA) (Virtual Console) widescreen patch.
+pub const CASTLEVANIA3_USA_VC: &str = "Castlevania III: Dracula's Curse (USA) (Virtual Console) widescreen";
+
+/// Name of the Castlevania III - Dracula's Curse (Europe) widescreen patch.
+pub const CASTLEVANIA3_EUROPE: &str = "Castlevania III: Dracula's Curse (Europe) widescreen";
+
+/// Name of the Castlevania III - Dracula's Curse (Europe) (Virtual Console) widescreen patch.
+pub const CASTLEVANIA3_EUROPE_VC: &str = "Castlevania III: Dracula's Curse (Europe) (Virtual Console) widescreen";
+
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 122] = [
+const CATALOGUE: [BuiltinPatch; 126] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -3546,6 +3558,87 @@ const CATALOGUE: [BuiltinPatch; 122] = [
         zone_data: true,
         // The main loop: the random value stirred while the NMI runs the frame ($E047-$E052).
         idle_loop: Some((0xE047, 0xE053)),
+    },
+    BuiltinPatch {
+        name: CASTLEVANIA3_WORLD,
+        game: "Castlevania III: Dracula's Curse",
+        rom_name: "Castlevania III - Dracula's Curse (World)",
+        source_crc: 0x3095_A71C,
+        // The USA pack: this build has the same code where the hack hooks and checks it.
+        bps: &[],
+        pack_file: "castlevania3-widescreen.zxpk",
+        options: CASTLEVANIA3_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop: the random value stirred while the NMI runs the frame ($E047-$E052).
+        idle_loop: Some((0xE047, 0xE053)),
+    },
+    BuiltinPatch {
+        name: CASTLEVANIA3_USA_VC,
+        game: "Castlevania III: Dracula's Curse",
+        rom_name: "Castlevania III - Dracula's Curse (USA) (Virtual Console)",
+        source_crc: 0xE701_5A29,
+        // The USA pack: this release has the same code where the hack hooks and checks it.
+        bps: &[],
+        pack_file: "castlevania3-widescreen.zxpk",
+        options: CASTLEVANIA3_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop: the random value stirred while the NMI runs the frame ($E047-$E052).
+        idle_loop: Some((0xE047, 0xE053)),
+    },
+    BuiltinPatch {
+        name: CASTLEVANIA3_EUROPE,
+        game: "Castlevania III: Dracula's Curse",
+        rom_name: "Castlevania III - Dracula's Curse (Europe)",
+        source_crc: 0x671F_23A8,
+        // The USA hack built for the European code (`cv3wide`, `tools/build.py`, -D EUROPE: the
+        // fixed bank's code and bank 9's band moved, the rest the USA's); a PAL pack.
+        bps: &[],
+        pack_file: "castlevania3-europe-widescreen.zxpk",
+        options: CASTLEVANIA3_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop: the random value stirred while the NMI runs the frame ($E058-$E063).
+        idle_loop: Some((0xE058, 0xE064)),
+    },
+    BuiltinPatch {
+        name: CASTLEVANIA3_EUROPE_VC,
+        game: "Castlevania III: Dracula's Curse",
+        rom_name: "Castlevania III - Dracula's Curse (Europe) (Virtual Console)",
+        source_crc: 0x04C2_DC72,
+        // The Europe pack: this release has the same code where the hack hooks and checks it.
+        bps: &[],
+        pack_file: "castlevania3-europe-widescreen.zxpk",
+        options: CASTLEVANIA3_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop: the random value stirred while the NMI runs the frame ($E058-$E063).
+        idle_loop: Some((0xE058, 0xE064)),
     },
     BuiltinPatch {
         name: ZELDA1_USA,

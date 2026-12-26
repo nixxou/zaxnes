@@ -28,6 +28,12 @@ pub struct Castlevania3;
 
 /// CRC-32 of the USA build's data (PRG-ROM and CHR-ROM, iNES header excluded).
 pub const SOURCE_CRC: u32 = 0xED24_65BE;
+/// The other builds of MMC5, their rooms at the same places: World, the USA's Virtual Console
+/// release, Europe and its Virtual Console release.
+pub const SOURCE_CRC_WORLD: u32 = 0x3095_A71C;
+pub const SOURCE_CRC_USA_VC: u32 = 0xE701_5A29;
+pub const SOURCE_CRC_EUROPE: u32 = 0x671F_23A8;
+pub const SOURCE_CRC_EUROPE_VC: u32 = 0x04C2_DC72;
 
 const GROUP: u16 = 0x0032;
 const SECTION: u16 = 0x0033;
