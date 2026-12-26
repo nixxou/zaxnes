@@ -176,7 +176,11 @@ Not offered for this game, with the reason:
 * The decoder: a screen decoded from the layout equals the nametables (rows 6-29; rows 0-5 hold the
   status bar); the collision map rebuilt from the layout equals `$0580` on the ring's screens
   (64/64). Rows during a vertical transition take the grid row they show.
-* Smooth scrolling: the picture camera steps 1.5 pixels a frame on Scrooge's walk.
+* Smooth scrolling: the picture camera steps 1.5 pixels a frame on Scrooge's walk. Timing
+  measured on 2026-12-26 (the probe's `SMOOTHLOG`, the reported camera of each picture against the
+  PPU's playfield scroll; the Amazon from power-on, Right held and jumping, 3600 frames): 0 off on
+  1166 of 1166 moving frames, best lag k = +0 (1162 of 1166), at margin 128 and 0: the report at
+  the gameplay loop's wait is the right picture's.
 * Invincible: four hits, no hit point lost, no death (without it, a death on the same run).
 * A block sent flying right at margin 248 hits a gorilla at x 475 with the attacks in the margins,
   and is removed at once (no hit) with them kept to 4:3.

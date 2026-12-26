@@ -235,6 +235,11 @@ Zaxnes writes their bits at `$500A` (bits 0-7) and `$501D` (bits 8-15) every fra
 Not here: `margin_freeze_slotless` (an asleep enemy
 is the game's object in its slot).
 
+The smooth scrolling's timing, measured on 2026-12-26 (the probe's `SMOOTHLOG`, the reported
+camera of each picture against the PPU's playfield scroll; the first level from power-on, Right
+held, 1800 frames): 0 off on 635 of 635 moving frames, best lag k = +0 (635 of 635), at margin 128
+and 0: the report after the logic (`$C0A0`) is the right picture's.
+
 ---
 
 ## 7. Limits
@@ -299,6 +304,9 @@ is the game's object in its slot).
 ;    the enemy made in the right margin; with the option margin_freeze it sleeps there (drawn, its
 ;    first frame run, not moved but by the scroll) until it reaches the original screen, in grey
 ;    with margin_freeze_tint;
+;    an enemy made in a margin takes a slot only while two stay free for the game's own: past
+;    that it waits, or, with margin_reserve, goes to a reserve of 16 enemies more in the
+;    extension's RAM (below);
 ;  * the soldiers the game runs in from the screen's edges (bank 2 $B523) come from the wide view's
 ;    edges (option margin_edge_spawns), the ground found there;
 ;  * an enemy's look at the background (the ring of 512 pixels, $E0BB) reads the place of its

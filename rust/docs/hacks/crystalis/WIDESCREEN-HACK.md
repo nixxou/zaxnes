@@ -92,9 +92,13 @@ project's, which rebuilds the ROM bank by bank (16 KiB PRG banks, the fixed code
   CMP #$11` before a `BEQ`) skips the damage as the game does for a hero of level `$11`
   (`LDA #$11 / CMP #$11`); the swamp's and the poison's loss (`$EF95`, `SBC #$04`) is none
   (`SBC #$00`). The knockback stays the game's.
-- **Smooth scrolling** (component `smooth_scroll`): the NMI's call after its copy of the camera
-  (`$F40A`, in place of `JSR $C67D`) reports that copy across (`$07D9:$07D8`; the game moves its
-  camera by whole pixels).
+- **Smooth scrolling** (component `smooth_scroll`): the main loop's end of its frame (bank `$1E`
+  `$C919`, in place of `LDA #$00 / STA $09`, the flag that lets the next NMI copy the camera)
+  reports the camera that NMI will copy for its picture across (`$03:$02`, or the object's
+  `$A3:$83` in the modes `$51` = 7 and 9, as the NMI does at `$F3EC`; the game moves its camera
+  by whole pixels), then clears the flag as the game does. A lag frame reports nothing. Reported
+  first at the NMI's copy (`$F40A`), it was one picture late: Zaxnes reads the report at the
+  frame's end, for the next picture, and that NMI had already begun the picture it copied for.
 - **Level select** (component `level_select`): the playing frame's test of Select, which opens
   the game's menu (`$CBB4`, in place of `LDA $4B / AND #$20`): Left or Right held when Select is
   pressed takes the hero to the previous or next town (Leaf, Brynmaer, Oak, Nadare's, Portoa,
@@ -131,6 +135,12 @@ nametables the same after a played run, but for the hooks' return addresses on t
 - Invincible: a monster put on the hero takes 20 of 48 life points without, none with.
 - Level select: Right held and Select from the Valley of Wind: Brynmaer (area `$18`); Left held
   and Select there: Leaf; the menu stays shut.
+- Smooth scrolling (the probe's `SMOOTHLOG`, the reported camera of each picture against the
+  PPU's playfield scroll, walking right then left in two areas): at the NMI's copy one picture
+  late (offsets -2 / -1 moving right at 1.5 pixels a frame, +2 moving left; best lag k = -1, 208
+  of 208); at the main loop's end 0 off on 208 of 208 moving frames walking right, 106 of 106
+  walking left, best k = +0, at margin 128 and 0. The game the same with the option on and off
+  (RAM, PRG-RAM and nametables after 600 frames).
 - The camera's screen down is signed (`$FF` above an area's first screen, Brynmaer): the decoder
   reads it so.
 - Crystalis (USA, Europe) (SNK 40th Anniversary Collection): one byte differs from the USA build
@@ -193,13 +203,14 @@ MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
 
 ; The game.
 FRAME_END       = $F6AD         ; the NMI's last call
-NMI_AFTER_COPY  = $C67D         ; the NMI's call after its copy of the camera
+FRAME_DONE      = $09           ; 0: the main loop's frame is done, the NMI copies the camera
+NMI_MODE        = $51           ; in the modes 7 and 9 the NMI copies the object's x instead
+OBJECT_CAM      = $83           ; that object's x, + $20 its high byte
 ON_SCREEN       = $E12B         ; the game's test of an object on the screen (carry clear)
 CAMERA_X        = $02           ; the camera, $03:$02 across, $05:$04 down
 CAMERA_XH       = $03
 CAMERA_Y        = $04
 CAMERA_YH       = $05
-FRAME_CAMERA    = $07D8         ; the NMI's copy of the camera for the frame ($07D9 its high byte)
 OBJ_XL          = $70           ; an object's x, + $20 its high byte
 OBJ_XH          = $90
 OBJ_YL          = $B0
@@ -275,17 +286,35 @@ wide_nmi:
     STA      WIDE_OVERCLOCK
     JMP      FRAME_END
 
-; Smooth scrolling (the component smooth_scroll): the NMI's call after its copy of the camera
-; for the frame ($F40A, in place of JSR $C67D): that copy (across, $07D9:$07D8; the game moves
-; its camera by whole pixels) reported.
+; Smooth scrolling (the component smooth_scroll): the main loop's end of its frame ($C919, in
+; place of LDA #$00 / STA $09, the flag that lets the next NMI copy the camera): the camera the
+; next NMI copies for its picture reported (across, $03:$02, or the object's $A3:$83 in the
+; modes 7 and 9, as the NMI does at $F3EC; the game moves its camera by whole pixels). Reported
+; at the NMI's copy ($F40A) it was one picture late: Zaxnes reads the report when the frame
+; ends, for the next picture, which that NMI has already begun. A lag frame reports nothing,
+; its NMI copying nothing. Ends with A = 0, Z set, $09 = 0, as the game's two instructions.
 wide_smooth:
-    LDA      FRAME_CAMERA
+    LDA      NMI_MODE
+    CMP      #$09
+    BEQ      @object
+    CMP      #$07
+    BEQ      @object
+    LDA      CAMERA_X
     STA      REPORT + 1
-    LDA      FRAME_CAMERA + 1
+    LDA      CAMERA_XH
     STA      REPORT + 2
+    JMP      @done
+@object:
+    LDA      OBJECT_CAM
+    STA      REPORT + 1
+    LDA      OBJECT_CAM + $20
+    STA      REPORT + 2
+@done:
     LDA      #$01
     STA      REPORT
-    JMP      NMI_AFTER_COPY
+    LDA      #$00
+    STA      FRAME_DONE
+    RTS
 
 ; Level select (the component level_select): the playing frame's test of Select, which opens the
 ; game's menu ($CBB4, in place of LDA $4B / AND #$20; Z set: no menu). Left or Right held when
@@ -583,9 +612,10 @@ AIDS = [
         ((0x1A, 0x9403), 'ad 21 04 c9 11', 'a9 11 c9 11 ea'),
         (0xEF95, '38 e9 04', '38 e9 00'),
     ]),
-    # Smooth scrolling: the NMI's call after its copy of the camera for the frame (JSR $C67D).
+    # Smooth scrolling: the main loop's end of its frame (LDA #$00 / STA $09, bank $1E), the
+    # camera the next NMI copies reported (at the NMI's copy, $F40A, it was one picture late).
     ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'Défilement lissé (RAM du jeu)', [
-        (0xF40A, '20 7d c6', lambda s: jsr(s['wide_smooth'])),
+        ((0x1E, 0xC919), 'a9 00 85 09', lambda s: jsr(s['wide_smooth']) + bytes([NOP])),
     ]),
     # Level select: the playing frame's test of Select (LDA $4B / AND #$20, bank $1E).
     ('level_select', 'Level select (in play: hold Left / Right, press Select: previous / next town)',

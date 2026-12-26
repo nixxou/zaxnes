@@ -117,7 +117,7 @@ M is the margin the host offers, at most 248; the objects' margin is M with `mar
 | `margin_enemies` | 0 | on | enemies spawn, live and go as far as the margins |
 | `invincible` | 1 | off | no damage (component) |
 | `no_slowdown` | 2 | on | 255 lines of overclock |
-| `smooth_scroll` | 3 | off | the camera reported (component) |
+| `smooth_scroll` | 3 | off | the camera reported (component); timing checked, below |
 | `margin_freeze` | 5 | on | an enemy made in a margin asleep there |
 | `margin_freeze_tint` | 6 | on | asleep enemies in grey |
 | `scrooge_attacks_4_3` | 7 | on | what Scrooge sends flying removed at the original's edges |
@@ -128,6 +128,11 @@ Not offered for this game, with the reason:
 
 - `level_select`: the game has its own stage select (the level map after the title); the owner judged it enough (2026-12-25).
 - `margin_freeze_slotless`: an asleep enemy is the game's object in its slot, or an entry of the reserve when none is free; a picture without a slot would be a second reserve.
+
+The smooth scrolling's timing, measured on 2026-12-26 (the probe's `SMOOTHLOG`, the reported
+camera of each picture against the PPU's playfield scroll; Niagara from power-on, Right held and
+jumping, 3600 frames): 0 off on 1025 of 1025 moving frames, best lag k = +0 (1023 of 1025), at
+margin 128 and 0: the report at the gameplay loop's frame is the right picture's.
 
 ## 5. Limits
 
