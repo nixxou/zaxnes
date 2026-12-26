@@ -12,8 +12,8 @@ hand one after the other on `feat/wide-new` (no agents: credits, and C: holds on
 | City Connection | CNROM `AE8666B4` | DONE: packs 3b0de22, Zaxnes 4abc8a2d; ring margins, objects 4:3; M = 0 options off RAM equal |
 | Gradius | CNROM `350D835E` | DONE: packs 8e58248, Zaxnes 21a3201d; decoder (left margin from `history.rs`), objects 4:3; M = 0 options off RAM equal |
 | The Legend of Kage | CNROM `BBED6E6E` | DONE: packs f9c7c8b, Zaxnes d85292d9; decoder (forest and castle maps), objects 4:3; M = 0: idle-loop random numbers differ (timing only) |
-| The Goonies | mapper 87 `E6DF6616` | next |
-| Legacy of the Wizard | MMC3 `F181C021` | |
+| The Goonies | mapper 87 `E6DF6616` | DONE: packs f1f7f2d, Zaxnes e3827516; ring margins (88) limited to the zone, objects 4:3, no level select (stages go through doors); M = 0: only the main loop's task index `$0D` |
+| Legacy of the Wizard | MMC3 `F181C021` | next |
 | Castlevania II | MMC1 `C471E42D` | |
 | Elevator Action | NROM `2AC87283` (vertical scroll only) | |
 
