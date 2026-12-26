@@ -49,13 +49,55 @@ its bytes).
   a row too little of which shows the screen (the status bar, the title, a still screen) keeps
   empty margins. Past the mission's screens the margins show the backdrop.
 - **The frame's settings** (`wide_nmi`, `$EC1E` in place of `JSR $D0A0`): the margin asked for
-  (the host's, whole tiles), then the game's call. The extents stay as Zaxnes powers them on.
+  (the host's, whole tiles), the objects' margin and the thrown things' removal (below), the CPU
+  time (`no_slowdown`), then the game's call. The extents stay as Zaxnes powers them on.
+- **The objects in the margins** (`margin_enemies`). The objects (players 0-1, enemies 2-3,
+  weapons and thrown things 4-6, effects 7-8) have x on 16 bits (`$77,X`, `$80,X`) and the game
+  keeps them off the screen: enemies walk out of it and back (seen up to 281 pixels from the
+  camera). The sprites' build (`sub_E7A2`, fixed bank) places each sprite at the object's x plus
+  its offset less the camera, on 16 bits, and leaves out those whose high byte is not 0
+  (`$EAB4`). The hack:
+  - `wide_spx` (`$EAAF`, in place of `LDA $20 / SBC $D1 / BMI / BNE / LDA $1F / STA $0203,X`): a
+    sprite whose high byte is `$FF` with its x from `256 - M`, or 1 with its x below `M`, is
+    placed in that margin with its high byte (the second sprite page's, `$3100 + 4n`, and a copy
+    at `$3400 + 4n`); the others as the game's;
+  - `wide_reverse` (`$D0E2`, in place of `LDA #$20 / STA $19`): when objects crowd the game
+    reverses the sprite page (entry n with 63 - n, `sub_D0A0`); the high bytes are swapped the same
+    way first;
+  - `wide_band` (bank 5 `$A319`; `$A433` in the Japanese disassembly; in place of `LDA $29 / SEC
+    / SBC #$60 / LDA $2A / SBC #$00`): a weapon or a thrown thing is removed 96 pixels past the
+    margin instead of past the screen, so none vanishes in a margin.
+
+  The game's logic is untouched: the collisions and the enemies' moves are of the 16-bit
+  positions already, as in the original. Not here, for this game: asleep enemies (nothing is made
+  ahead: an enemy acts off the screen in the original too), edge spawns (no generators: the
+  enemies come from the mission's lists), extra slots (two enemies at once by the game's design,
+  both drawn wherever they are), the players' attacks into the margins (the players stay on the
+  screen, the camera bounds them).
+- **Invincible** (component `invincible`): a hit's and a decrease's damage (bank 5 `$AEAC` and
+  `$AEC8`, `LDA $041E,X / SEC / SBC $2B`) is none for a player (objects 0 and 1); the pits, the
+  water and the falls stay deadly.
+- **Smooth scrolling** (component `smooth_scroll`): where the frame's scroll is copied for the
+  NMI (`$D9C3`, in place of `LDA $E7 / STA $0662`) the camera across (`$D1:$D0`) is reported.
+- **Level select** (component `level_select`): the title's wait for Start, A or B (`$F006`, in
+  place of `LDA $E0 / AND #$D0`): Select moves the starting mission on, through the game's ten
+  checkpoints (Into the Turf, At the Heliport, Battle in the Chopper, Undersea Base, Forest of
+  Death, Mansion of Terror, Trap Room, The Double Illusion, Final Confrontation parts 1 and 2); a
+  new game (`$EE31`, in place of `LDA #$00 / STA $0422`) starts there. A continue keeps the
+  game's checkpoint.
 
 ## 4. Options and aids
 
-None: the hack only widens the view. With a margin of 0 the game is the original: `wide_nmi`
-only sets the extension's register before the game's call.
+| Key | Bit | Default | What it does |
+|---|---|---|---|
+| `margin_enemies` | 0 | on | the objects off the screen drawn in the margins; thrown things removed past the margin |
+| `invincible` | 1 | off | no damage to the players from hits |
+| `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
+| `smooth_scroll` | 3 | off | the camera reported to Zaxnes for the smooth scrolling |
+| `level_select` | 4 | off | Select on the title: the next starting mission |
 
+With a margin of 0, or `margin_enemies` off, the game is the original (RAM, PRG-RAM and
+nametables the same after a played run).
 ## 5. Checks
 
 - The model against the nametables (the game's own drawing), mission 1 at camera x `$E8`: every
@@ -63,6 +105,14 @@ only sets the extension's register before the game's call.
   the column the game was drawing).
 - Played (M = 128): mission 1 walked right while fighting, the camera from `$E8` to `$FF`: the
   margins show the screen before and the one after, the buildings, the fence, the rooftop.
+- The objects (M = 128): mission 1 walked right, an enemy that walks out of the screen to the
+  right drawn in the right margin; the centre of the picture the same as without the hack, the
+  game's RAM the same but the sprite page; margin 0 against no pack: RAM, PRG-RAM and nametables
+  the same.
+- Invincible: standing in mission 1's first fight for 1500 frames, the life 79 without loss
+  (without the option: 79 to 49).
+- Level select: three Select on the title, then Start: the game starts at the Undersea Base
+  (`$0422` = 3).
 
 ### A. `src/wide.s`
 
@@ -77,18 +127,58 @@ only sets the extension's register before the game's call.
 ; The margins are not the nametables': the game scrolls a plane one nametable wide (horizontal
 ; mirroring), so they would repeat the screen. Zaxnes' decoder for this game
 ; (rust/crates/zax-nes/src/wide_decode/dd2.rs) builds them from the game's own screen data: the
-; mission's screens, their rows of tiles and their attribute bytes. The hack's code only asks
-; for the margin; the extents stay as Zaxnes powers them on.
+; mission's screens, their rows of tiles and their attribute bytes.
+;
+; The objects (players 0-1, enemies 2-3, weapons and thrown things 4-6, effects 7-8) have x on
+; 16 bits ($77,X low, $80,X high) and the game keeps them off the screen: enemies walk out of it
+; and back. The sprites' build ($E7A2, fixed bank) places each sprite at the object's x plus its
+; offset less the camera, on 16 bits, and leaves out those whose high byte is not 0 ($EAB4).
+; Here (margin_enemies) a sprite in a margin is placed there with its high byte (the second
+; sprite page's); the game's reversal of the sprite page when objects crowd ($D0E2) takes the
+; high bytes along. The weapons and the thrown things are removed 96 pixels past the screen
+; ($A319 of bank 5; $A433 in the disassembly); here past the margin.
 
 EXT             = $3000
 WIDE_HOST       = EXT + $002    ; R: margin the host offers on each side
 WIDE_REQ        = EXT + $003    ; W: margin asked for
+WIDE_OVERCLOCK  = EXT + $006    ; W: extra CPU time each frame, in scanlines
+WIDE_OPTIONS    = EXT + $00A    ; R: the options' bits 0-7
+OPT_ENEMIES     = $01           ; margin_enemies
+OPT_NO_SLOWDOWN = $04           ; no_slowdown
+WIDE_SPRHI      = EXT + $100    ; W: + 4 n: high byte of the x of sprite n
+REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
+
+; The hack's RAM (the extension's, $3200 up).
+WV_M            = EXT + $200    ; the margin in use
+WV_MO           = EXT + $201    ; the objects' margin (0: the game's screen alone)
+WV_LOL          = EXT + $202    ; 256 - M: a sprite left of the screen is shown from it
+WV_BANDL        = EXT + $203    ; the thrown things' removal past the screen: 96 + the margin
+WV_BANDH        = EXT + $204
+WV_START        = EXT + $205    ; the level select's starting mission, 0-9
+WV_HIGH         = EXT + $400    ; a copy of the sprites' high bytes (+ 4 n), the page reversal's
+OBJECT_LINES    = 4             ; the time the objects' extra code takes
 
 .ifndef MAX_MARGIN
 MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
 .endif
 
+; The game.
 FRAME_END       = $D0A0         ; the NMI's last call
+CAMERA_X        = $D0           ; the camera, $D1:$D0 across
+CAMERA_XH       = $D1
+SPR_X           = $1F           ; a sprite's x less the camera's, low byte ($20 its high byte)
+SPR_XH          = $20
+OAM             = $0200
+BAND_LO         = $29           ; the distance of a thrown thing past the screen ($2A its high)
+BAND_HI         = $2A
+SCROLL_X        = $E7           ; the frame's scroll across, copied for the NMI at $D9B9
+SCROLL_X_NMI    = $0662
+BUTTONS_NEW     = $E0           ; the buttons pressed this frame
+BTN_SELECT      = $20
+BTNS_START      = $D0           ; Start, A, B: the title's start
+MISSION         = $0422
+HP              = $041E         ; the life of an object ($041E,X)
+DAMAGE          = $2B
 
 .segment "CODE"
 .org $2000
@@ -102,7 +192,200 @@ wide_nmi:
 @margin:
     AND      #$F8
     STA      WIDE_REQ
+    STA      WV_M
+    EOR      #$FF                   ; 256 - M (0 when M is 0: no margin)
+    CLC
+    ADC      #$01
+    STA      WV_LOL
+    ; The objects' margin (margin_enemies) and the thrown things' removal past it.
+    LDA      #$00
+    STA      WV_MO
+    STA      WV_BANDH
+    LDA      #$60
+    STA      WV_BANDL
+    LDA      WV_M
+    BEQ      @objects_set
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ENEMIES
+    BEQ      @objects_set
+    LDA      WV_M
+    STA      WV_MO
+    CLC
+    ADC      #$60
+    STA      WV_BANDL
+    LDA      #$00
+    ADC      #$00
+    STA      WV_BANDH
+@objects_set:
+    LDA      WIDE_OPTIONS
+    AND      #OPT_NO_SLOWDOWN
+    BEQ      @normal
+    LDA      #$FF
+    BNE      @clock
+@normal:
+    LDA      #$00
+    LDX      WV_MO
+    BEQ      @clock
+    LDA      #OBJECT_LINES
+@clock:
+    STA      WIDE_OVERCLOCK
     JMP      FRAME_END
+
+; A sprite's x ($EAAF, in place of LDA $20 / SBC $D1 / BMI / BNE / LDA $1F / STA $0203,X): the
+; carry the low byte's. Carry set: the sprite is left out (the game's $EB17); clear: placed.
+wide_spx:
+    LDA      SPR_XH
+    SBC      CAMERA_XH
+    BEQ      @screen
+    LDY      WV_MO
+    BEQ      @out
+    CMP      #$01
+    BEQ      @right
+    CMP      #$FF
+    BNE      @out
+    LDA      SPR_X                  ; the left margin: from 256 - M
+    CMP      WV_LOL
+    BCC      @out
+    LDA      #$FF
+    BNE      @high
+@right:
+    LDA      SPR_X                  ; the right margin: below M
+    CMP      WV_M
+    BCS      @out
+    LDA      #$01
+    BNE      @high
+@screen:
+    LDA      #$00
+@high:
+    STA      WIDE_SPRHI,X
+    STA      WV_HIGH,X
+    LDA      SPR_X
+    STA      OAM + 3,X
+    CLC
+    RTS
+@out:
+    SEC
+    RTS
+
+; The sprite page's reversal ($D0E2, in place of LDA #$20 / STA $19; the game swaps entry n with
+; 63 - n): the high bytes swapped the same way.
+wide_reverse:
+    LDX      #$00
+    LDY      #$FC
+@swap:
+    LDA      WV_HIGH,X
+    PHA
+    LDA      WV_HIGH,Y
+    STA      WV_HIGH,X
+    STA      WIDE_SPRHI,X
+    PLA
+    STA      WV_HIGH,Y
+    STA      WIDE_SPRHI,Y
+    INX
+    INX
+    INX
+    INX
+    DEY
+    DEY
+    DEY
+    DEY
+    BMI      @swap                  ; 32 pairs: Y from $FC down to $80
+    LDA      #$20
+    STA      $19
+    LDX      #$00                   ; as the game's loop sets them
+    LDY      #$FC
+    RTS
+
+; A thrown thing's distance past the screen ($A319 of bank 5, in place of LDA $29 / SEC /
+; SBC #$60 / LDA $2A / SBC #$00; the BCC after it): carry set, it is removed.
+wide_band:
+    LDA      BAND_LO
+    SEC
+    SBC      WV_BANDL
+    LDA      BAND_HI
+    SBC      WV_BANDH
+    RTS
+
+; Invincible (the component invincible): a hit's and a decrease's damage ($AEAC and $AEC8 of
+; bank 5, in place of LDA $041E,X / SEC / SBC $2B): none for a player (objects 0 and 1).
+wide_hit:
+    LDA      HP,X
+    CPX      #$02
+    BCC      @player
+    SEC
+    SBC      DAMAGE
+    RTS
+@player:
+    SEC                             ; no borrow: the life kept
+    RTS
+
+; Smooth scrolling (the component smooth_scroll): the frame's scroll copied for the NMI ($D9C3,
+; in place of LDA $E7 / STA $0662): the camera across ($D1:$D0) reported with it.
+wide_smooth:
+    LDA      CAMERA_X
+    STA      REPORT + 1
+    LDA      CAMERA_XH
+    STA      REPORT + 2
+    LDA      #$01
+    STA      REPORT
+    LDA      SCROLL_X
+    STA      SCROLL_X_NMI
+    RTS
+
+; Level select (the component level_select). The title's wait for Start, A or B ($F006, in place
+; of LDA $E0 / AND #$D0): Select there moves the starting mission on (Into the Turf, At the
+; Heliport, Battle in the Chopper, Undersea Base, Forest of Death, Mansion of Terror, Trap Room,
+; The Double Illusion, Final Confrontation parts 1 and 2: the game's own checkpoints).
+wide_title:
+    LDA      BUTTONS_NEW
+    AND      #BTN_SELECT
+    BEQ      @wait
+    LDX      WV_START
+    INX
+    CPX      #10
+    BCC      @next
+    LDX      #$00
+@next:
+    STX      WV_START
+@wait:
+    LDA      BUTTONS_NEW
+    AND      #BTNS_START
+    RTS
+
+; A new game's first mission ($EE31, in place of LDA #$00 / STA $0422): the one chosen.
+wide_start:
+    LDX      WV_START
+    LDA      #$00
+    DEX
+    BMI      @set
+    LDA      #$01
+    DEX
+    BMI      @set
+    LDA      #$02
+    DEX
+    BMI      @set
+    LDA      #$03
+    DEX
+    BMI      @set
+    LDA      #$05
+    DEX
+    BMI      @set
+    LDA      #$06
+    DEX
+    BMI      @set
+    LDA      #$07
+    DEX
+    BMI      @set
+    LDA      #$0C
+    DEX
+    BMI      @set
+    LDA      #$0D
+    DEX
+    BMI      @set
+    LDA      #$0E
+@set:
+    STA      MISSION
+    RTS
 
 wide_end:
 ```
@@ -137,11 +420,37 @@ FIXED = 0x0F                    # the fixed 8 KiB bank, at $E000
 # settings.
 HOOKS = [
     (0xEC1E, '20 a0 d0', lambda s: jsr(s['wide_nmi'])),
+    # The objects in the margins (margin_enemies, its bit read by the code): a sprite's x in the
+    # sprites' build, the sprite page's reversal, the thrown things' removal (bank 5; the USA build\n    # has it at $A319, the disassembly's $A433).
+    (0xEAAF, 'a5 20 ed d1 00 30 61 d0 5f a5 1f 9d 03 02',
+     lambda s: jsr(s['wide_spx']) + bytes([0xB0, 0x63]) + jmp(0xEABD)),
+    ((0x0E, 0xD0E2), 'a9 20 85 19', lambda s: jsr(s['wide_reverse'])),
+    ((0x05, 0xA319), 'a5 29 38 e9 60 a5 2a e9 00', lambda s: jsr(s['wide_band'])),
 ]
-# The game's code the hack relies on: (place, length): the routine the hook goes on to.
-CHECKS = [((0x0E, 0xD0A0), 0x04)]
+# The game's code the hack relies on: (place, length): the routine the NMI's hook goes on to,
+# the sprites' build after the x and its "left out", the reversal's loop, the removal's BCC.
+CHECKS = [((0x0E, 0xD0A0), 0x04), (0xEABD, 0x08), (0xEB17, 0x02), ((0x0E, 0xD0E6), 0x08),
+          ((0x05, 0xA322), 0x02)]
 # The aids: (component, label, label_fr, hooks).
-AIDS = []
+AIDS = [
+    # Invincible: a hit's and a decrease's damage (bank 5, LDA $041E,X / SEC / SBC $2B) is none
+    # for a player; the pits, the water and the fall's deaths stay the game's.
+    ('invincible', 'Invincible', 'Invincible', [
+        ((0x05, 0xAEAC), 'bd 1e 04 38 e5 2b', lambda s: jsr(s['wide_hit'])),
+        ((0x05, 0xAEC8), 'bd 1e 04 38 e5 2b', lambda s: jsr(s['wide_hit'])),
+    ]),
+    # Smooth scrolling: the frame's scroll copied for the NMI (LDA $E7 / STA $0662).
+    ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'D\u00e9filement liss\u00e9 (RAM du jeu)', [
+        ((0x0E, 0xD9C3), 'a5 e7 8d 62 06', lambda s: jsr(s['wide_smooth'])),
+    ]),
+    # Level select: the title's wait for Start (LDA $E0 / AND #$D0) and a new game's first
+    # mission (LDA #$00 / STA $0422).
+    ('level_select', 'Level select (Select on the title: next starting mission)',
+     'S\u00e9lecteur de niveau (Select sur le titre : mission de d\u00e9part suivante)', [
+         (0xF006, 'a5 e0 29 d0', lambda s: jsr(s['wide_title'])),
+         (0xEE31, 'a9 00 8d 22 04', lambda s: jsr(s['wide_start'])),
+     ]),
+]
 
 # ---------------------------------------------------------------------------------------------
 # The builder (MMC3: places in 8 KiB banks, the pack's in 16 KiB ones).

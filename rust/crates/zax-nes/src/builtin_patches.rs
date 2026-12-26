@@ -917,6 +917,51 @@ const CRYSTALIS_USA_OPTIONS: &[HackOption] = &[
 pub const DD2_USA: &str = "Double Dragon II: The Revenge (USA) widescreen";
 
 const DD2_USA_OPTIONS: &[HackOption] = &[
+    // The objects past the screen (the game keeps them, enemies walk out and back) drawn in the
+    // margins with 16-bit sprite x ($EAAF, the page reversal $D0E2 taking the high bytes
+    // along); the thrown things removed past the margin instead of 96 pixels out. Off: the
+    // original screen.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // A hit and a decrease deal a player no damage (bank 5 $AEAC, $AEC8); pits, water and
+    // falls stay deadly.
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($D1:) reported where the frame's scroll is copied for the NMI ($D9C3).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // Select on the title moves the starting mission on (the game's ten checkpoints); a new game
+    // starts there ($F006, $EE31).
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select on the title: next starting mission)",
+        label_fr: "S\u{e9}lecteur de niveau (Select sur le titre : mission de d\u{e9}part suivante)",
+        bit: 4,
+        default: false,
+    },
 ];
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
