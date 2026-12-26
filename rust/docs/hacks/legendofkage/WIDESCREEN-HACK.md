@@ -50,7 +50,8 @@ The background of the margins is the emulator's Kage margin decoder
 | Place | The game's | The hack's |
 |---|---|---|
 | `$890E` (`LDA #$07` / `STA $C6`) | the NMI's busy flag | `wide_nmi`: the frame's settings (margin up to 248, the ninjas' options and band, 16 more scanlines with `margin_enemies`), then the flag |
-| `$942B` (`JSR $AC69`) | a ninja's update | `wide_ninja`: off, the game's. On, a ninja on the screen is updated as it is; one in a margin is updated with its x at the edge it is past (`$00` left, `$FF` right), the player's x put half a screen the other way (`$7F`, `$80`: on the same side, far) and the player's shurikens out of play (their y `$F0`), all put back after; its move (the update's x less the one it saw: its walk and the scroll's shift) is added to its x and high byte; past M + 16 pixels out it is removed (y `$F8`). A ninja sent in by the update takes the place the send gave |
+| `$942B` (`JSR $AC69`) | a ninja's update | `wide_ninja`: off, the game's. On, a ninja on the screen is updated as it is; one in a margin is updated with its x at the edge it is past (`$00` left, `$FF` right), the player's x put half a screen the other way (`$7F`, `$80`: on the same side, far) and the player's shurikens out of play (their y `$F0`), all put back after; its move (the update's x less the one it saw: its walk and the scroll's shift) is added to its x and high byte; past M + 16 pixels out it is removed (y `$F8`). A ninja sent in by the update takes the place the send gave. A ninja past the game's removal point (a margin, or from x `$F8`) first has its slot shown empty to the update (its 8 fields kept): the game's send attempt runs as it would there; if it sends, the old ninja becomes a stand-in and the slot is the new one's, else the fields are put back and the ninja's update follows |
+| `$BF5A` (`LDX $01` / `LDA $83`) | the ninjas' draw's end | `wide_kstand`: each stand-in moved by its last move and drawn by the builder as the game draws a ninja (its state's picture, its facing), its high byte given; dropped past M + 16 pixels or back on the screen; then the game's two instructions |
 | `$AC89` (`LDA $B7` / `CMP #$F8`) | the removal past `$F8` after the scroll's shift | `wide_far`: on, never (the update's end does it); off, the game's |
 | `$B039`, `$B041` (`LDA #$03` / `#$F5`, `STA $8C,X`) | a ninja sent in at an edge | `wide_spawn_left` / `_right`: the game's x; with `margin_edge_spawns`, the wide view's edge instead (3 − M, 245 + M) |
 | `$BF4A` (`JSR $B99C`) | a ninja's draw | `wide_ndraw`: the builder given the ninja's high byte, 0 again after |
@@ -74,6 +75,13 @@ game sends in at an edge come in at the wide view's edge and walk in through the
 items and the other objects (removed past 256 pixels from the camera, `$9AD1`) stay on the
 original screen; with the option their sprites past an edge are drawn in the margin, not dropped.
 
+The game sends a ninja only into an empty slot, and it empties a slot once its ninja is past the
+screen's edge. A ninja kept in a margin would keep its slot, so the game would send fewer ninjas;
+so each frame a ninja past the game's removal point has its slot shown empty to the game's send
+attempt, which runs as in the game: when the game sends, the ninja kept in the margin goes on as a
+stand-in (a picture with its last move, out of the game) and the new ninja takes the slot. The
+sends are the game's, at its times.
+
 A ninja sent in at an edge the scroll is leaving is removed before it reaches the screen, as the
 game's is at the screen's edge (3 pixels past it): no ninja the game makes is lost. Checked at
 M = 128 walking left then right through the forest (4000 frames): ninjas drawn in the left and
@@ -91,7 +99,7 @@ stores, a few cycles more), so the same holds against the previous pack.
 
 | Bit | Key | Label | Default | What it does |
 |---|---|---|---|---|
-| 0 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the ninjas' high bytes, kept until M + 16 pixels out and drawn in the margins (`$942B`, `$AC89`, `$BF4A`, `$BA22`, `$B777`) |
+| 0 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the ninjas' high bytes, kept until M + 16 pixels out and drawn in the margins, stand-ins when the game sends into their slot (`$942B`, `$AC89`, `$BF4A`, `$BA22`, `$B777`, `$BF5A`) |
 | 1 | `invincible` | Invincible / Invincible | off | the player's hit (`$9B58`) ends at once |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 more scanlines of CPU time |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the scroll `$0106` bit 0 : `$0109` reported at the end of the NMI's commit (`$A4CA`) |
@@ -104,7 +112,9 @@ stores, a few cycles more), so the same holds against the previous pack.
   frames among the enemies; Select went from the forest to the wall, the climb and the castle.
 - Objects: with `margin_edge_spawns` the edge sends move to the wide view's edges; a ninja sent
   in there is made as the game makes it (same slot, state and facing), only its x moved; the
-  tree sends are the game's. None is lost (above).
+  tree sends are the game's. None is lost (above): the slots past the game's removal point are
+  offered to its send attempt every frame. Checked at M = 128: a stand-in drawn at x 367 in the
+  right margin after the game sent the next ninja into its slot.
 - The decoder reads `$2C` (the stretch), `$C2` (the screen), `$30` (the castle's floor) and
   `$2E:$56` (the camera, placed against each row's own scroll) as the game writes them. Checked
   against the nametables: walking the whole forest (77 frames compared, every row of both
@@ -158,6 +168,20 @@ WV_PLAYER       = EXT + $20C    ; the player's x kept over a margin ninja's upda
 WV_DIRTY        = EXT + $20D    ; high bytes written since the last clear
 WV_HI           = EXT + $210    ; 3 slots: each ninja's x high byte (signed; 0 on the screen)
 WV_SHURIKENS    = EXT + $218    ; 8: the player's shurikens' y kept over it
+WV_DELTA        = EXT + $220    ; 3: each ninja's last move
+WV_SAVE         = EXT + $228    ; 8: a ninja's fields kept over its slot's send attempt
+WV_E            = EXT + $230    ; a stand-in's index
+
+; The stand-ins: a ninja past the game's removal point whose slot the game sends a new ninja into
+; goes on as a picture (its last state, facing and move).
+SI_N            = 4
+SI_USED         = EXT + $240
+SI_LO           = EXT + $244
+SI_HI           = EXT + $248
+SI_D            = EXT + $24C
+SI_Y            = EXT + $250
+SI_STATE        = EXT + $254        ; $89: its picture
+SI_FACE         = EXT + $258        ; $95: its attributes
 
 .ifndef OBJECT_LINES
 OBJECT_LINES    = 16            ; the time the ninjas' extra code takes
@@ -299,6 +323,17 @@ wide_ninja:
     CMP      #$E8
     BCS      @out
     INC      WV_WAS                 ; in play
+    ; Past the game's removal point (a margin, or from x $F8): the game would have the slot
+    ; empty, so it tries its send there first.
+    LDA      WV_HI,X
+    BNE      @past
+    LDA      NINJA_X,X
+    CMP      #$F8
+    BCC      @out
+@past:
+    JSR      ninja_try_send
+    BCC      @out
+    RTS                             ; (sent: the slot is the new ninja's)
 @out:
     LDA      NINJA_X,X
     STA      WV_LO
@@ -363,6 +398,7 @@ wide_ninja:
     SEC
     SBC      WV_VIEW
     STA      WV_T0
+    STA      WV_DELTA,X
     LDY      #$00
     BIT      WV_T0
     BPL      @add
@@ -408,6 +444,185 @@ wide_ninja:
     STA      NINJA_Y,X
     LDA      #$00
     STA      WV_HI,X
+    RTS
+
+; A ninja past the game's removal point (slot X): its slot shown empty to the game's update (its
+; send attempt, as the game would make it there); sent, the ninja goes on as a stand-in and the
+; new one takes the slot (carry set); not sent, its fields back (carry clear).
+.macro NFIELDS m
+    m $86, 0
+    m $89, 1                        ; the state: its picture
+    m $8C, 2                        ; x
+    m $8F, 3                        ; y
+    m $92, 4
+    m $95, 5                        ; the facing: its attributes
+    m $98, 6
+    m $9B, 7
+.endmacro
+.macro N_KEEP addr, fld
+    LDA      addr,x
+    STA      WV_SAVE + fld
+.endmacro
+.macro N_BACK addr, fld
+    LDA      WV_SAVE + fld
+    STA      addr,x
+.endmacro
+ninja_try_send:
+    NFIELDS  N_KEEP
+    LDA      #$F0
+    STA      NINJA_Y,X
+    LDA      #$00
+    STA      WV_NEW
+    JSR      NINJA_UPDATE
+    LDA      NINJA_Y,X
+    CMP      #$E8
+    BCC      @sent
+    NFIELDS  N_BACK
+    CLC
+    RTS
+@sent:
+    ; The old ninja to a free stand-in (none free: gone, as in the game).
+    LDY      #SI_N - 1
+@find:
+    LDA      SI_USED,Y
+    BEQ      @found
+    DEY
+    BPL      @find
+    BMI      @new
+@found:
+    LDA      #$01
+    STA      SI_USED,Y
+    LDA      WV_SAVE + 2
+    STA      SI_LO,Y
+    LDA      WV_HI,X
+    STA      SI_HI,Y
+    LDA      WV_DELTA,X
+    STA      SI_D,Y
+    LDA      WV_SAVE + 3
+    STA      SI_Y,Y
+    LDA      WV_SAVE + 1
+    STA      SI_STATE,Y
+    LDA      WV_SAVE + 5
+    STA      SI_FACE,Y
+@new:
+    LDA      WV_NEW                 ; the new ninja's place (the send's)
+    STA      WV_HI,X
+    BEQ      @done
+    LDA      WV_NEWLO
+    STA      NINJA_X,X
+@done:
+    SEC
+    RTS
+
+; The ninjas' draw's end ($BF5A, in place of LDX $01; LDA $83): each stand-in moved by its last
+; move and drawn as the game draws a ninja (BF1D-BF4A), its high byte given; dropped past M + 16
+; pixels or back on the screen; then the game's two instructions.
+wide_kstand:
+    LDA      WV_ON
+    BNE      @run
+    LDX      #SI_N - 1              ; off: dropped
+@off:
+    STA      SI_USED,X
+    DEX
+    BPL      @off
+    JMP      @go
+@run:
+    LDY      #SI_N - 1
+@entry:
+    STY      WV_E
+    LDA      SI_USED,Y
+    BNE      @used
+    JMP      @next
+@used:
+    LDA      SI_D,Y
+    STA      WV_T0
+    LDX      #$00
+    BIT      WV_T0
+    BPL      @add
+    DEX
+@add:
+    LDA      SI_LO,Y
+    CLC
+    ADC      WV_T0
+    STA      SI_LO,Y
+    TXA
+    ADC      SI_HI,Y
+    STA      SI_HI,Y
+    BNE      @paged
+    LDA      SI_LO,Y                ; on the screen's page: drawn from $F8 (where the game
+    CMP      #$F8                   ; removes it), else back on the screen: gone
+    BCS      @draw
+    BCC      @drop
+@paged:
+    BMI      @left
+    SEC                             ; right: (hi:lo) - 256 below M + 16
+    SBC      #$01
+    CMP      WV_FAR_HI
+    BCC      @draw
+    BNE      @drop
+    LDA      SI_LO,Y
+    CMP      WV_FAR_LO
+    BCC      @draw
+    BCS      @drop
+@left:
+    LDA      #$00                   ; left: -(hi:lo) at most M + 16
+    SEC
+    SBC      SI_LO,Y
+    STA      WV_T0
+    LDA      #$00
+    SBC      SI_HI,Y
+    CMP      WV_FAR_HI
+    BCC      @draw
+    BNE      @drop
+    LDA      WV_T0
+    CMP      WV_FAR_LO
+    BCC      @draw
+    BEQ      @draw
+@drop:
+    LDA      #$00
+    STA      SI_USED,Y
+    JMP      @next
+@draw:
+    LDA      SI_Y,Y
+    STA      $7C
+    LDA      SI_STATE,Y             ; its picture, as $BF1D-$BF3C
+    PHA
+    AND      #$E0
+    JSR      $AC40
+    TAY
+    LDA      $C160,Y
+    STA      $04
+    LDA      $C161,Y
+    STA      $05
+    PLA
+    AND      #$1F
+    ASL      A
+    TAY
+    LDA      ($04),Y
+    STA      $03
+    INY
+    LDA      ($04),Y
+    STA      $04
+    LDY      WV_E
+    LDA      SI_FACE,Y
+    STA      $07
+    LDA      SI_LO,Y
+    STA      DRAW_X
+    LDA      SI_HI,Y
+    STA      WV_BASEH
+    LDX      $01
+    JSR      BUILDER
+    STX      $01
+    LDA      #$00
+    STA      WV_BASEH
+@next:
+    LDY      WV_E
+    DEY
+    BMI      @go
+    JMP      @entry
+@go:
+    LDX      $01
+    LDA      $83
     RTS
 
 ; The game's removal past $F8 after the scroll's shift ($AC89, in place of LDA $B7; CMP #$F8;
@@ -577,6 +792,8 @@ HOOKS = [
     (0xBA22, '18 65 7b c9 f9 b0 08',
      lambda s: jsr(s['wide_kx']) + branch(0xB0, 0xBA25, 0xBA31)),
     (0xB777, 'a2 3c a9 00', lambda s: jsr(s['wide_draw_start'])),
+    # The ninjas' draw's end (LDX $01; LDA $83): the stand-ins drawn.
+    (0xBF5A, 'a6 01 a5 83', lambda s: jsr(s['wide_kstand'])),
 ]
 # The game's code the hack's code relies on: (address, length): the enemies' update the NMI's
 # commit goes on to, the main loop's wait for the buttons released and its end of a stretch,
