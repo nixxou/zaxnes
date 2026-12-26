@@ -113,6 +113,12 @@ nametables the same after a played run).
   (without the option: 79 to 49).
 - Level select: three Select on the title, then Start: the game starts at the Undersea Base
   (`$0422` = 3).
+- Smooth scrolling's timing (2026-12-26; the probe's `SMOOTHLOG`, the reported camera of each
+  picture against the PPU's playfield scroll; mission 1 from power-on, Right held and punching,
+  invincible, 5000 frames): 0 off on 362 moving frames (117 of them a whole screen apart, the
+  nametable bit against the camera's page: a constant offset, harmless), best lag k = +0 (360 of
+  362), at margin 128 and 0: the report at the frame's copy of the scroll (`$D9C3`) is the right
+  picture's.
 - The other builds: the USA Rev 1 (the USA pack: the same code where the hack hooks and checks),
   Europe (a PAL pack of the same code, `dd2-europe-widescreen.zxpk`) and Japan (Sou Setsu Ryuu II,
   `dd2-japan-widescreen.zxpk`: the thrown things' removal at bank 5 `$A433`): each started from

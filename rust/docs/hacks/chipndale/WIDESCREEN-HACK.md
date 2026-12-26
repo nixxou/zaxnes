@@ -219,7 +219,11 @@ With a margin of 0 every hook does what the code it replaces does (the overclock
   dog knocked out, behaviour `$1C`), no hit with it on (the crate's bit 7 cleared at 256).
 - `margin_enemies` off: no sprite outside the original screen.
 - `invincible`: walking into the dog, no hurt state (21 frames of state 9 without it).
-- `smooth_scroll`: the reported camera is the next picture's, steady steps.
+- `smooth_scroll`: the reported camera is the next picture's, steady steps. Measured on
+  2026-12-26 (the probe's `SMOOTHLOG`, the reported camera of each picture against the PPU's
+  playfield scroll; zone A from power-on, Right held and jumping, 2700 frames): 0 off on 862 of
+  862 moving frames, best lag k = +0 (860 of 860), at margin 128 and 0: the report at the main
+  loop's wait is the right picture's.
 
 ## 5. Limits and open points
 
