@@ -81,9 +81,12 @@ rebuilds the ROM's four PRG banks byte for byte and names its RAM, routines and 
 - **Invincible** (component `invincible`): an enemy's hit (`PlayerHit` `$ED29`, `SBC PlyrDamage`),
   the swamp (`$CDDF`, `SBC #$02`) and the barriers (`$CE44`, `SBC #$0F`) take nothing (`SBC
   #$00`); the message still says the damage.
-- **Smooth scrolling** (component `smooth_scroll`): DoMMC1's first instruction (`$FDF4`, in place
-  of `INC $FFDF`, the MMC1's reset), which the NMI calls each frame: the player's x in pixels
-  (`$91:$90`; the camera is the player's less 120) reported across.
+- **Smooth scrolling** (component `smooth_scroll`): WaitForNMI's start (`$FF74`, in place of
+  `LDA #$01 / STA NMIStatus`), the frame's work done: the scroll the next NMI writes to the PPU
+  (`$FED6`: `ScrollX` `$05`, its nametable `ActiveNmTbl` `$06`) reported across. (First made from
+  the player's x at DoMMC1, `$91:$90`: one picture late, the scroll moving a frame before the
+  player's pixel position. Checked on the overworld walking right: the camera reported is the
+  PPU's scroll of the next picture on each of the 48 frames it moved.)
 - **Level select** (component `level_select`): the field's Start test (`$CAA2`, in place of
   `LDA $47 / AND #$08`): Select pressed there takes the player to the overworld by the next place
   (Tantagel, Brecconary, Garinham, Kol, Rimuldar, Hauksness, Cantlin, Charlock), the way the Return
@@ -98,7 +101,7 @@ rebuilds the ROM's four PRG banks byte for byte and names its RAM, routines and 
 | `margin_enemies` | 0 | on | the people of the towns and castles drawn in the margins |
 | `invincible` | 1 | off | no hit points lost to enemies, the swamp or the barriers |
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
-| `smooth_scroll` | 3 | off | the player's x reported to Zaxnes for the smooth scrolling |
+| `smooth_scroll` | 3 | off | the scroll the next NMI writes (`$05`, `$06` bit 0) reported at WaitForNMI (`$FF74`) |
 | `level_select` | 4 | off | in the field, Select: the overworld by the next place |
 
 With a margin of 0, or `margin_enemies` off, the game is the original: the people's drawing is
@@ -235,17 +238,20 @@ wide_nmi:
     STA      WIDE_OVERCLOCK
     JMP      DO_MMC1
 
-; Smooth scrolling (the component smooth_scroll): DoMMC1's start ($FDF4, in place of INC $FFDF,
-; the MMC1's reset), which the NMI calls each frame: the player's x in pixels ($91:$90, the
-; camera's less 120) reported.
+; Smooth scrolling (the component smooth_scroll): WaitForNMI's start ($FF74, in place of
+; LDA #$01 / STA NMIStatus), the frame's work done: the scroll the next NMI writes to the PPU
+; ($FED6: ScrollX $05, the nametable ActiveNmTbl $06) reported, whole pixels. (Reported at
+; DoMMC1 from the player's x, $91:$90, it was one picture late: the scroll moves a frame before
+; the player's pixel position.)
 wide_smooth:
-    LDA      CHAR_X_PIXELS
+    LDA      $05
     STA      REPORT + 1
-    LDA      CHAR_X_PIXELS + 1
+    LDA      $06
+    AND      #$01
     STA      REPORT + 2
     LDA      #$01
     STA      REPORT
-    INC      $FFDF
+    STA      $02                    ; the game's NMIStatus = 1
     RTS
 
 ; The people's sprites' start (bank 0 $B8F4, in place of LDX #$00 / LDA #$10): the high bytes
@@ -480,9 +486,10 @@ AIDS = [
         (0xCDDF, 'a5 c5 38 e9 02', 'a5 c5 38 e9 00'),
         (0xCE44, 'a5 c5 38 e9 0f', 'a5 c5 38 e9 00'),
     ]),
-    # Smooth scrolling: DoMMC1's first instruction (INC $FFDF), which the NMI calls each frame.
+    # Smooth scrolling: WaitForNMI's start (LDA #$01 / STA NMIStatus), the frame's work done: the
+    # scroll the next NMI writes to the PPU.
     ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'D\u00e9filement liss\u00e9 (RAM du jeu)', [
-        (0xFDF4, 'ee df ff', lambda s: jsr(s['wide_smooth'])),
+        (0xFF74, 'a9 01 85 02', lambda s: jsr(s['wide_smooth']) + bytes([NOP])),
     ]),
     # Level select: the field's Start test (LDA $47 / AND #$08): Select there, the next place.
     ('level_select', 'Level select (in the field, Select: by the next town on the overworld)',

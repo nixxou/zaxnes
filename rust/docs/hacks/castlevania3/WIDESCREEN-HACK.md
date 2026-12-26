@@ -128,7 +128,7 @@ at the game's edges, so none is lost.
 | 0 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the objects on the other page kept within M + 48 pixels (120 at most) and drawn in the margins (bank 9 `$B7EE`, bank `$1A` `$800A`, `$8026`, `$80CE`, `$812A`) |
 | 1 | `invincible` | Invincible | off | bank `$1C` `$8263` (`LDA $054E` becomes `LDA #$00` / `RTS`): a hit deals no damage; its knockback, the pits and the crushers stay the game's |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | `$5006` = 255 in `wide_nmi`: nearly a frame more of CPU time |
-| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) | off | `$E098` (`LDA $56` / `STA $6F`): `wide_smooth`, the camera `$57:$56` and its fraction `$58` reported as the frame's copy is made |
+| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) | off | `$E0B1` (`LDA #$00` / `JSR $ED14`, the NMI's last call; Europe `$E0D6`, Japan `$E0CA`): `wide_smooth`, the camera `$57:$56` and its fraction `$58` reported once the main script has moved it for the next picture (at the NMI's copy, `$E098`, it was one picture late: the PPU's scroll of the frame is written before) |
 | 4 | `level_select` | Level select (title: Select, room menu) | off | `$E3BE` (`LDA $F8` / `AND #$30`): `wide_title`; on the title Select, which there does what Start does, opens the game's debug menu (A and B change the number, Select moves, Start plays), the lives set to 2 as a new game sets them |
 | 8 | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge / Générateurs d'ennemis repoussés au bord de l'écran élargi | on | the enemies the spawners send in at the screen's edges sent from E pixels farther (bank `$14`, nine table reads and `$8E05`); needs `margin_enemies` |
 
@@ -157,6 +157,9 @@ does (the band [`$31`, `$D0`), the skip, the sprites' x).
   `margin_enemies`, no stray sprite.
 - The objects (M = 128): an enemy kept and drawn into the left margin up to 100 pixels out (the
   forest's ravens, room 2-1-0), the candles and braziers in both margins.
+- Smooth scrolling: stage 1 walking right, 1200 frames: on the 512 frames the camera moved, the
+  camera reported is the playfield's scroll the PPU drew (0 pixels off; one picture late before
+  the fix, at `$E098`).
 - The edge spawns (M = 128, every group, sections 0-2, walking right then left, 1500 frames
   each): pushed in 18 of 90 runs (groups 5, 6, 8, 9, A, C, E; up to 26 in room 8-1-0); room
   8-1-0: a fish of kind `$4A` made 64 pixels into the left margin and flying in, drawn there;
@@ -277,6 +280,13 @@ SOUND           = $E273         ; the NMI's sound update (the European build's)
 .else
 SOUND           = $E24E         ; the NMI's sound update
 .endif
+.ifdef JAPAN
+BUFFER_BYTE     = $EC72         ; the NMI's last call (a byte to the PPU buffer)
+.elseif .defined(EUROPE)
+BUFFER_BYTE     = $ED3C
+.else
+BUFFER_BYTE     = $ED14
+.endif
 
 .segment "CODE"
 .org $2000
@@ -354,11 +364,13 @@ wide_nmi:
     STA      WIDE_OVERCLOCK
     JMP      SOUND
 
-; Smooth scrolling (the component smooth_scroll): the NMI's copy of the camera for the frame
-; ($E098, in place of LDA $56 / STA $6F): the camera ($57:$56 and its fraction $58) reported.
+; Smooth scrolling (the component smooth_scroll): the NMI's last call, after the main script
+; has moved the camera for the next picture ($E0B1, in place of LDA #$00 / JSR $ED14): the
+; camera ($57:$56 and its fraction $58) reported, then the game's call. (Reported at the NMI's
+; copy of the camera, $E098, it was one picture late: the PPU's scroll of this frame was written
+; before that copy.)
 wide_smooth:
     LDA      CAMERA_LOW
-    STA      CAMERA_COPY
     STA      REPORT + 1
     LDA      CAMERA_HIGH
     STA      REPORT + 2
@@ -366,7 +378,8 @@ wide_smooth:
     STA      REPORT + 3
     LDA      #$03
     STA      REPORT
-    RTS
+    LDA      #$00
+    JMP      BUFFER_BYTE
 
 ; Level select (the component level_select): the title's wait for Start or Select ($E3BE, in
 ; place of LDA $F8 / AND #$30). Select, which there does what Start does, opens the game's own
@@ -630,12 +643,12 @@ EUROPE = 0x671F23A8             # Castlevania III - Dracula's Curse (Europe), PA
 # its fixed bank's NMI moved by 17 bytes (a PAL step added), its code after it by 37; bank 9's
 # band by 8. Banks $1A and $1C are the USA's.
 EUROPE_PLACES = {
-    (0x1F, 0xE0A0): (0x1F, 0xE0B1), (0x1F, 0xE098): (0x1F, 0xE0A9),
+    (0x1F, 0xE0A0): (0x1F, 0xE0B1), (0x1F, 0xE098): (0x1F, 0xE0A9), (0x1F, 0xE0B1): (0x1F, 0xE0D6),
     (0x1F, 0xE24E): (0x1F, 0xE273), (0x1F, 0xE3BE): (0x1F, 0xE3E3),
     (0x09, 0xB7EE): (0x09, 0xB7F6), (0x09, 0xB7F7): (0x09, 0xB7FF),
 }
 # The European bytes where they are not the USA's: the NMI's call of its moved sound.
-EUROPE_ORIGINAL = {0xE0A0: '20 73 e2'}
+EUROPE_ORIGINAL = {0xE0A0: '20 73 e2', 0xE0B1: 'a9 00 20 3c ed'}
 EUROPE_ON = False               # set by main() for the European build
 
 JAPAN = 0xE349AF38              # Akumajou Densetsu (Japan), VRC6, NTSC
@@ -644,7 +657,7 @@ JAPAN = 0xE349AF38              # Akumajou Densetsu (Japan), VRC6, NTSC
 # band in bank $16, the sprites' build (bank $1A, at $8000) 9 bytes back, the damage (bank $1C)
 # 10 back; its zero page moved too (src/wide.s, -D JAPAN).
 JAPAN_PLACES = {
-    (0x1F, 0xE0A0): (0x1F, 0xE0B9), (0x1F, 0xE098): (0x1F, 0xE0B1),
+    (0x1F, 0xE0A0): (0x1F, 0xE0B9), (0x1F, 0xE098): (0x1F, 0xE0B1), (0x1F, 0xE0B1): (0x1F, 0xE0CA),
     (0x1F, 0xE24E): (0x1F, 0xE238), (0x1F, 0xE3BE): (0x1F, 0xE39F),
     (0x09, 0xB7EE): (0x16, 0x8203), (0x09, 0xB7F7): (0x16, 0x820C),
     (0x1C, 0x8263): (0x1C, 0x8259),
@@ -655,7 +668,7 @@ JAPAN_PLACES = {
        (0x8900, 0x88DA), (0x8E05, 0x8D7C), (0x8E0A, 0x8D81), (0x85E4, 0x85DE), (0x8882, 0x8863),
        (0x891D, 0x88F7))},
 }
-JAPAN_ORIGINAL = {0xE0A0: '20 38 e2', 0xE098: 'a5 53 85 6c',
+JAPAN_ORIGINAL = {0xE0A0: '20 38 e2', 0xE098: 'a5 53 85 6c', 0xE0B1: 'a9 00 20 72 ec',
                   # the edge tables' reads, the tables moved
                   **{(0x14, a): 'b9 de 85' for a in (0x85F6, 0x866C, 0x8696, 0x86DF)},
                   **{(0x14, a): 'b9 63 88' for a in (0x883F, 0x88A7, 0x89A6, 0x8A4E)},
@@ -704,9 +717,10 @@ AIDS = [
     ('invincible', 'Invincible', 'Invincible', [
         ((0x1C, 0x8263), 'ad 4e 05', 'a9 00 60'),
     ]),
-    # Smooth scrolling: the NMI's copy of the camera for the frame (LDA $56 / STA $6F).
+    # Smooth scrolling: the NMI's last call, after the main script moved the camera (LDA #$00 /
+    # JSR $ED14).
     ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'Défilement lissé (RAM du jeu)', [
-        (0xE098, 'a5 56 85 6f', lambda s: jsr(s['wide_smooth'])),
+        (0xE0B1, 'a9 00 20 14 ed', lambda s: jsr(s['wide_smooth']) + bytes([NOP, NOP])),
     ]),
     # Level select: the title's wait for Start or Select (LDA $F8 / AND #$30): Select opens the
     # game's debug menu.

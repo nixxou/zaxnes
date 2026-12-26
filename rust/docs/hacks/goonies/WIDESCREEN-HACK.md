@@ -91,7 +91,7 @@ his place on the screen; the game's flags (keys, Goonies freed) are not changed.
 | 0 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the objects past the screen's edges drawn in the margins the zone shows, kept until M + 32 pixels out, 16 more scanlines for the draw (`$8997`, `$8A2F`, `$A5DC`) |
 | 1 | `invincible` | Invincible / Invincible | off | the life's losses skipped, its gains kept (`$BE40`: `BMI` to the change's end) |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 more scanlines of CPU time |
-| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the scroll `$80` bit 0 : `$18` reported before the NMI's game logic (`$8104`) |
+| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the scroll `$80` bit 0 : `$18` reported after the NMI's game logic (`$8104`, the logic run first); before it, it was one picture late |
 | 4 | `level_select` | Level select (Select: next stage) / Sélecteur de niveau (Select : niveau suivant) | off | in play, Select enters the next stage's first screen (`$8101`, the game's entry `$CA43`) |
 
 Not offered for this game, with the reason:
@@ -302,8 +302,10 @@ wide_nmi:
     JMP      SOUND
 
 ; Smooth scrolling (the component smooth_scroll): the NMI's game logic ($8104, in place of
-; JSR $8158): the scroll the frame shows ($80 bit 0 : $18, whole pixels) reported.
+; JSR $8158), run first: then the scroll it set for the next picture ($80 bit 0 : $18, whole
+; pixels) reported. (Reported before the logic it was one picture late.)
 wide_smooth:
+    JSR      LOGIC
     LDA      SCROLL
     STA      REPORT + 1
     LDA      SCREEN
@@ -313,7 +315,7 @@ wide_smooth:
     STA      REPORT + 3
     LDA      #$03
     STA      REPORT
-    JMP      LOGIC
+    RTS
 
 ; The objects in the margins (margin_enemies). An object off the screen is kept on the other page
 ; ($0410 bit 0, x its place on that page: past the right edge below 128, before the left one from

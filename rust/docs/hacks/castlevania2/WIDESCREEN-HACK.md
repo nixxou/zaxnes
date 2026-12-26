@@ -106,7 +106,7 @@ is as walked to.
 | 0 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the objects kept within M + 32 pixels of the edges, drawn in the margins, the area's list making them at the wide view's edges |
 | 1 | `invincible` | Invincible / Invincible | off | the life's loss returns at once (`$D356`): the enemies, their shots, the marshes |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 more scanlines of CPU time |
-| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the scroll `$FF` bit 0 : `$FD` reported at the NMI's frame step (`$C07C`) |
+| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the scroll `$53`, its nametable `$54` bit 0, reported as the main loop sets it for the next NMI (`$D2F5`, `LDA $53 / STA $FD`); from the NMI it was one picture late |
 | 4 | `level_select` | Level select (hold Left / Right, press Select: previous / next town) / Sélecteur de niveau (gauche / droite maintenu, Select : ville précédente / suivante) | off | the play's Select test (`$D332`): with Left or Right held, the previous or next town |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the objects waiting in the margins drawn in grey |
 
@@ -324,19 +324,22 @@ wide_area:
     ASL      A
     RTS
 
-; Smooth scrolling (the component smooth_scroll): the NMI's frame step ($C07C, in place of
-; JSR $C453): the scroll the frame shows ($FF bit 0 : $FD, whole pixels) reported.
+; Smooth scrolling (the component smooth_scroll): the main loop's scroll for the next NMI
+; ($D2F5, in place of LDA $53 / STA $FD): the scroll ($53, its nametable $54 bit 0) reported as
+; it is set, then the game's store. (Reported in the NMI, from $FD, it was one picture late:
+; the NMI writes $FD before the main loop moves it for the next picture.)
 wide_smooth:
-    LDA      SCROLL
-    STA      REPORT + 1
-    LDA      PPUCTRL_COPY
+    LDA      $54
     AND      #$01
     STA      REPORT + 2
     LDA      #$00
     STA      REPORT + 3
     LDA      #$03
     STA      REPORT
-    JMP      FRAME
+    LDA      $53
+    STA      REPORT + 1
+    STA      SCROLL
+    RTS
 
 ; ---------------------------------------------------------------------------- ;
 ; The objects in the margins (margin_enemies). The game keeps an object across the screen's
@@ -687,7 +690,7 @@ AIDS = [
     ]),
     # Smooth scrolling: the NMI's frame step (JSR $C453).
     ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'Défilement lissé (RAM du jeu)', [
-        (0xC07C, '20 53 c4', lambda s: jsr(s['wide_smooth'])),
+        (0xD2F5, 'a5 53 85 fd', lambda s: jsr(s['wide_smooth']) + bytes([NOP])),
     ]),
     # Level select (a world of towns joined by roads: a town warp, as Crystalis'): the play's
     # test of Select for the menu (LDA $F5 / AND #$20 at $D332): with Left or Right held, the

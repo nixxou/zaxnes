@@ -85,7 +85,7 @@ game's paths: 3000 frames at M = 0 and at M = 120, the RAM equal to the previous
 | 0 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the enemies leaving the left edge go on in the left margin (the reserve, `$AEF1`, `$ADB3`), drawn with their high bytes (`$8B10`, `$8B8D`, `$8AE6`) |
 | 1 | `invincible` | Invincible / Invincible | off | each killing touch goes on as when the shield takes it, the shield kept (`$C1BF`, `$C24B`, `$C290`, `$C2C1`) |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 more scanlines of CPU time |
-| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the camera `$3F:$3E` and its fraction `$3D` reported at the NMI's last step (`$80B0`) |
+| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the camera `$3F:$3E` and its fraction `$3D` of the last NMI reported at the NMI's last step (`$80B0`): the camera held there is the next frame's, reported as it is it was one picture early |
 | 4 | `level_select` | Level select (Select: next stage) / Sélecteur de niveau (Select : niveau suivant) | off | Select while flying sets `$1B` bit 4 (`$96A5`): the next stage, as after a boss |
 
 Not offered for this game, with the reason:
@@ -256,16 +256,33 @@ wide_nmi:
     JMP      MUSIC
 
 ; Smooth scrolling (the component smooth_scroll): the NMI's last step ($80B0, in place of JSR
-; $8641): the camera ($3F:$3E) and its fraction ($3D) reported.
+; $8641). The camera ($3F:$3E, its fraction $3D) the game holds there is the next frame's: the
+; picture that frame shows is drawn with the scroll of the one before. So the camera kept from
+; the last NMI is reported, and this one kept (reported as it is, it was one picture early).
+WV_SMX          = EXT + $2F0    ; the camera kept from the last NMI: x low, high, fraction
+WV_SMH          = EXT + $2F1
+WV_SMF          = EXT + $2F2
+WV_SMOK         = EXT + $2F3    ; non-zero: kept
 wide_smooth:
-    LDA      CAMERA
+    LDA      WV_SMOK
+    BEQ      @keep
+    LDA      WV_SMX
     STA      REPORT + 1
-    LDA      CAMERA + 1
+    LDA      WV_SMH
     STA      REPORT + 2
-    LDA      CAMERA_FRAC
+    LDA      WV_SMF
     STA      REPORT + 3
     LDA      #$03
     STA      REPORT
+@keep:
+    LDA      CAMERA
+    STA      WV_SMX
+    LDA      CAMERA + 1
+    STA      WV_SMH
+    LDA      CAMERA_FRAC
+    STA      WV_SMF
+    LDA      #$01
+    STA      WV_SMOK
     JMP      NMI_END
 
 ; Level select (the component level_select): the gameplay state's test of the next stage ($96A5,
