@@ -102,7 +102,7 @@ stores, a few cycles more), so the same holds against the previous pack.
 | 0 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the ninjas' high bytes, kept until M + 16 pixels out and drawn in the margins, stand-ins when the game sends into their slot (`$942B`, `$AC89`, `$BF4A`, `$BA22`, `$B777`, `$BF5A`) |
 | 1 | `invincible` | Invincible / Invincible | off | the player's hit (`$9B58`) ends at once |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 more scanlines of CPU time |
-| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the scroll `$0106` bit 0 : `$0109` reported at the end of the NMI's commit (`$A4CA`) |
+| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the scroll of the next picture, `$0106` bit 0 : `$0109`, reported where the NMI's play branch stores it (`$8AEE`, after the PPU's scroll is written and moved by the speed `$CD`); not reported outside play |
 | 4 | `level_select` | Level select (Select: next stage) / Sélecteur de niveau (Select : niveau suivant) | off | Select in play ends the stretch as the game's own end does (`$81AF`: `$D1` = `$FF`, `$52` = 0); the next one follows |
 | 8 | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge / Générateurs d'ennemis repoussés au bord de l'écran élargi | on | the ninjas sent in at the screen's edges (x 3, 245) sent in at the wide view's (`$B039`, `$B041`); needs `margin_enemies` |
 
@@ -125,6 +125,14 @@ Not offered for this game, with the reason:
   `$2E:$56` (the camera, placed against each row's own scroll) as the game writes them. Checked
   against the nametables: walking the whole forest (77 frames compared, every row of both
   nametables equal to the decoding) and through two castle floors (tiles and palettes equal).
+- Smooth scrolling: the report against the picture (`SMOOTHLOG`, `smoothan.py`, `smoothlag.py`).
+  The first report, at the NMI's commit's end (`$A4CA`), was one picture late (offset +2 walking
+  left at 2 pixels a frame, best lag k = -1, 1177/1177 frames): the NMI writes the PPU's scroll,
+  then moves `$0109` for the next picture. Reported at that store (`$8AEE`): offset 0 on every
+  moving frame, best k = +0, walking left (830/830 frames at M = 128, 927/927 at M = 0), left
+  and right in turns (978/978) and jumping (1004/1004). Off, the RAM is the previous pack's at
+  M = 128 and M = 0 (1800 frames traced); on, the ninjas' sends follow the idle-loop RNG
+  (`$0E/$0F`) stirred by the NMI's few cycles more, as with the previous report.
 
 ### A. `src/wide.s`
 
@@ -219,7 +227,6 @@ FACING          = $52
 STAGE_END       = $D1           ; nonzero: the main loop ends the stretch ($81B2)
 SCROLL          = $0109         ; the scroll x
 PPUCTRL_COPY    = $0106         ; bit 0 the nametable across
-ENEMIES         = $C7F4         ; the enemies' update, the NMI's commit's end
 WAIT_RELEASE    = $81A5         ; the main loop's wait for Select and Start released
 
 .segment "CODE"
@@ -274,10 +281,13 @@ wide_nmi:
     STA      DMA_PAGE
     RTS
 
-; Smooth scrolling (the component smooth_scroll): the end of the NMI's commit ($A4CA, in place
-; of JMP $C7F4): the scroll ($0106 bit 0 : $0109, whole pixels) reported.
+; Smooth scrolling (the component smooth_scroll): the store of the next scroll in the NMI's play
+; branch ($8AEE, in place of STA $0109). The NMI writes the PPU's scroll first ($A4C7, from
+; $A16D), then moves $0109 by the speed $CD for the next picture: the value stored here is the
+; scroll of the picture the next frame shows, reported ($0106 bit 0 : $0109, whole pixels; the
+; play never sets bit 0, the ring is one screen across).
 wide_smooth:
-    LDA      SCROLL
+    STA      SCROLL
     STA      REPORT + 1
     LDA      PPUCTRL_COPY
     AND      #$01
@@ -286,7 +296,7 @@ wide_smooth:
     STA      REPORT + 3
     LDA      #$03
     STA      REPORT
-    JMP      ENEMIES
+    RTS                             ; ($8AF1 reloads A and the flags)
 
 ; Level select (the component level_select): the main loop's Select ($81AF, in place of JMP
 ; $81A5). In play (the player standing, no transition) Select ends the stretch as the game's own
@@ -801,10 +811,11 @@ HOOKS = [
     # The ninjas' draw's end (LDX $01; LDA $83): the stand-ins drawn.
     (0xBF5A, 'a6 01 a5 83', lambda s: jsr(s['wide_kstand'])),
 ]
-# The game's code the hack's code relies on: (address, length): the enemies' update the NMI's
-# commit goes on to, the main loop's wait for the buttons released and its end of a stretch,
-# the ninjas' update and the builder, the removal's store, the dropped sprite's path.
-CHECKS = [(0xC7F4, 0x03), (0x81A5, 0x0D), (0x817A, 0x04), (0x81B2, 0x09), (0xAC69, 0x06),
+# The game's code the hack's code relies on: (address, length): the NMI's play branch that
+# moves the scroll by the speed (its store hooked by the smooth scrolling; the next instruction
+# reloads A), the main loop's wait for the buttons released and its end of a stretch, the ninjas'
+# update and the builder, the removal's store, the dropped sprite's path.
+CHECKS = [(0x8AD8, 0x16), (0x8AF1, 0x02),(0x81A5, 0x0D), (0x817A, 0x04), (0x81B2, 0x09), (0xAC69, 0x06),
           (0xB99C, 0x06), (0xAC8D, 0x08), (0xBA29, 0x0C)]
 # The aids: (component, label, label_fr, hooks).
 AIDS = [
@@ -817,9 +828,10 @@ AIDS = [
      'Sélecteur de niveau (Select : niveau suivant)', [
          (0x81AF, '4c a5 81', lambda s: jmp(s['wide_select'])),
      ]),
-    # Smooth scrolling: the end of the NMI's commit (JMP $C7F4).
+    # Smooth scrolling: the NMI's store of the next picture's scroll (STA $0109), after the
+    # PPU's scroll is written.
     ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'Défilement lissé (RAM du jeu)', [
-        (0xA4CA, '4c f4 c7', lambda s: jmp(s['wide_smooth'])),
+        (0x8AEE, '8d 09 01', lambda s: jsr(s['wide_smooth'])),
     ]),
 ]
 
