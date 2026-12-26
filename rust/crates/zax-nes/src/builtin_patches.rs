@@ -589,6 +589,15 @@ const LEGEND_OF_KAGE_USA_OPTIONS: &[HackOption] = &[
 pub const GOONIES_JAPAN: &str = "The Goonies (Japan) widescreen";
 
 const GOONIES_JAPAN_OPTIONS: &[HackOption] = &[
+    // The objects past the screen's edges (the game keeps them up to 64 pixels out) drawn in
+    // the margins the room shows and kept until M + 32 pixels out; off, the original screen.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
     // The life's losses ($BE36, $9F bit 7) skipped, its gains kept.
     HackOption {
         key: "invincible",
@@ -3324,8 +3333,8 @@ const CATALOGUE: [BuiltinPatch; 114] = [
         source_crc: 0xE6DF_6616,
         // A hack pack (`goonieswide`, `tools/build.py --pack`): the code in the zone fantôme,
         // the hooks checked and applied by the core (the frame's settings, the aids). The margins
-        // come from the nametables' ring, limited to the room. The objects stay on the original
-        // screen.
+        // come from the nametables' ring, limited to the room; the objects past the screen's
+        // edges are drawn in them (margin_enemies).
         bps: &[],
         pack_file: "goonies-widescreen.zxpk",
         options: GOONIES_JAPAN_OPTIONS,
