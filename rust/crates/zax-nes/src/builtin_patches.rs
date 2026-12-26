@@ -862,9 +862,15 @@ const DRAGON_WARRIOR_USA_OPTIONS: &[HackOption] = &[
 /// Name of the Dragon Warrior (USA) (Rev 1) widescreen patch.
 pub const DRAGON_WARRIOR_USA_REV1: &str = "Dragon Warrior (USA) (Rev 1) widescreen";
 
+/// Name of the Crystalis (USA) widescreen patch.
+pub const CRYSTALIS_USA: &str = "Crystalis (USA) widescreen";
+
+const CRYSTALIS_USA_OPTIONS: &[HackOption] = &[
+];
+
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 129] = [
+const CATALOGUE: [BuiltinPatch; 130] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -3860,6 +3866,28 @@ const CATALOGUE: [BuiltinPatch; 129] = [
         zone_data: true,
         // The main loop: the wait for the NMI ($FF78-$FF7B).
         idle_loop: Some((0xFF78, 0xFF7C)),
+    },
+    BuiltinPatch {
+        name: CRYSTALIS_USA,
+        game: "Crystalis",
+        rom_name: "Crystalis (USA)",
+        source_crc: 0x1335_CB05,
+        // A hack pack (`crystaliswide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hook checked and applied by the core (the frame's margin). The margins are the margin
+        // decoder's (`wide_decode/crystalis.rs`: every area's screens from the game's map data).
+        bps: &[],
+        pack_file: "crystalis-widescreen.zxpk",
+        options: CRYSTALIS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // The extension at $3000-$3FFF of the zone fantome.
+        zone_data: true,
+        // The main loop: the wait for the NMI ($C900-$C903).
+        idle_loop: Some((0xC900, 0xC904)),
     },
 ];
 

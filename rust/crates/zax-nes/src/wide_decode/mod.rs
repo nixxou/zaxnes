@@ -23,6 +23,7 @@ mod ducktales2;
 mod ducktales;
 mod chipndale;
 mod contra;
+mod crystalis;
 mod excitebike;
 mod faxanadu;
 mod felix;
@@ -378,6 +379,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         dragonwarrior::SOURCE_CRC | dragonwarrior::SOURCE_CRC_REV1 => {
             Some(&dragonwarrior::DRAGON_WARRIOR)
         }
+        crystalis::SOURCE_CRC => Some(&crystalis::CRYSTALIS),
         zelda1::SOURCE_CRC
         | zelda1::SOURCE_CRC_REV1
         | zelda1::SOURCE_CRC_COLLECTORS
