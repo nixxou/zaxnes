@@ -38,6 +38,12 @@ Method:
 
    City Connection: 0 off already. Zaxnes acb1921c, packs 75c63c2.
 
+   Measured right already (no change, check lines in their docs; margin 128 and 0, lag 0):
+   Batman 773 moving frames 0 off, Ghosts 'n Goblins 328 (3 px every third frame) 0 off,
+   Shatterhand 373 play frames 0 off (64 frames of the black screen before the stage select one
+   ahead, nothing drawn), Shadow of the Ninja 381 0 off, Journey to Silius 522 0 off (x; y from
+   the same place), Jackie Chan 650 constant +256, Felix 261 constant -248.
+
 ## Left
 
 - **Legend of Kage**: smooth scrolling one picture late. The NMI applies the scroll itself
