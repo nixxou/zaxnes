@@ -1,4 +1,4 @@
-//! The Legend of Zelda (USA): the margins of the overworld, its neighbour screens decoded from the
+//! The Legend of Zelda (its USA, European and Japanese builds): the margins of the overworld, its neighbour screens decoded from the
 //! game's own room data.
 //!
 //! The overworld is a grid of 16 x 8 screens (room `$EB` = 16 y + x, level `$10` = 0). The game
@@ -38,16 +38,25 @@ pub struct Zelda1 {
     cache: Mutex<Vec<Room>>,
 }
 
-/// The decoder of The Legend of Zelda (USA).
+/// The decoder of The Legend of Zelda.
 pub static ZELDA1: Zelda1 = Zelda1 {
     cache: Mutex::new(Vec::new()),
 };
 
-/// CRC-32 of the USA build's data (PRG-ROM, iNES header excluded).
+/// CRC-32 of the USA build's data (PRG-ROM, iNES header excluded), PRG0.
 pub const SOURCE_CRC: u32 = 0x3FE2_72FB;
+/// The other builds, the same room data at the same places: USA Rev 1, Collector's Edition,
+/// GameCube Edition, Europe, Europe Rev 1, Japan (Zelda no Densetsu 1, the 1994 cartridge).
+pub const SOURCE_CRC_REV1: u32 = 0xEAF7_ED72;
+pub const SOURCE_CRC_COLLECTORS: u32 = 0x3454_0318;
+pub const SOURCE_CRC_GAMECUBE: u32 = 0x46E0_D37D;
+pub const SOURCE_CRC_EUROPE: u32 = 0xED7F_5555;
+pub const SOURCE_CRC_EUROPE_REV1: u32 = 0xD44B_412E;
+pub const SOURCE_CRC_JAPAN: u32 = 0x7AE0_BF3C;
 
 const LEVEL: u16 = 0x0010;
 const ROOM: u16 = 0x00EB;
+const GAME_MODE: u16 = 0x0012;
 
 const BANK_SIZE: usize = 0x4000;
 const LAYOUT_BANK: usize = 5;
@@ -76,8 +85,10 @@ impl MarginDecoder for Zelda1 {
         columns: &mut dyn Iterator<Item = i32>,
         out: &mut Vec<DecodedTile>,
     ) -> bool {
-        // Outside the overworld (a dungeon, a cave, the menu) the margins stay empty.
-        if memory.ram(LEVEL) != 0 {
+        // Outside the overworld's play (a dungeon, a cave, the menus, the title, a screen being
+        // cleared) the margins stay empty: modes 3-7, the curtain, the entry, the play, the leaving
+        // and the scroll.
+        if memory.ram(LEVEL) != 0 || !(3..=7).contains(&memory.ram(GAME_MODE)) {
             return true;
         }
         let Ok(mut cache) = self.cache.lock() else {

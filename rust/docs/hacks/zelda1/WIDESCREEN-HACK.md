@@ -1,8 +1,9 @@
-# The Legend of Zelda (USA): the widescreen hack
+# The Legend of Zelda: the widescreen hack
 
-This document describes completely the modification of *The Legend of Zelda (USA)* that Zaxnes
-ships as a built-in hack pack. The appendices hold the new code and the build script, which writes
-every hook after checking the bytes it replaces.
+This document describes completely the modification of *The Legend of Zelda* that Zaxnes ships as
+built-in hack packs, one for the USA build (also taken by its revisions and editions), one for the
+European build, one for the Japanese cartridge. The appendices hold the new code and the build
+script, which writes every hook after checking the bytes it replaces.
 
 Studied from the disassembly in `zelda1wide/disasm` (`SOURCE.txt`): aldonunez's, which rebuilds the
 ROM byte for byte and names its RAM, its routines and its data.
@@ -15,8 +16,10 @@ ROM byte for byte and names its RAM, its routines and its data.
 |---|---|
 | Source ROM | *Legend of Zelda, The (USA)* (PRG0), MMC1, 128 KiB PRG, CHR-RAM, 8 KiB battery PRG-RAM |
 | Source data (iNES header excluded) | CRC-32 `3FE272FB` |
-| Pack | `zelda1-widescreen.zxpk` (format 2, NTSC, MMC1) |
+| Packs | `zelda1-widescreen.zxpk` (NTSC), `zelda1-europe-widescreen.zxpk` (PAL), `zelda1-japan-widescreen.zxpk` (NTSC); format 2, MMC1 |
 | Changes | new code in the zone fantôme (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), hooks in the fixed bank (7, at `$C000`); nothing in the game's free space, the ROM keeps its size |
+
+| Other builds | USA Rev 1 `EAF7ED72`, Collector's Edition `34540318`, GameCube Edition `46E0D37D` (the USA pack); Europe `ED7F5555` and its Rev 1 `D44B412E` (the Europe pack); *Zelda no Densetsu 1 - The Hyrule Fantasy (Japan)*, the 1994 cartridge, `7AE0BF3C` (the Japan pack) |
 
 ## 2. The game
 
@@ -40,6 +43,14 @@ ROM byte for byte and names its RAM, its routines and its data.
   sound, the damage (`$0D:$0E`) halved for each ring (`$7B5B`, `LDY InvRing`), taken from the
   partial heart and the hearts, Link dying when none is left.
 
+- **The builds.** The revisions and editions of the USA build have the same code where the hack
+  hooks and checks it. The European build calls its sound at `JSR $9810`. The Japanese cartridge
+  runs its frame in the main loop once the NMI has set `$F0` (the wait at `$E463`): there the
+  sound is `JSR DriveAudio` at `$E473` and the update `JSR UpdateMode` (`JSR $EB70`) at `$E4BF`. All
+  of them copy bank 1's code to the same place and keep the room data at the same addresses: the
+  decoder serves them all. `tools/build.py` picks the build by its CRC and passes the two calls'
+  targets to the code (`DRIVE_AUDIO`, `UPDATE_MODE`).
+
 ## 3. The hack
 
 - **The margins** are not the nametables': Zaxnes' margin decoder for this game
@@ -50,22 +61,22 @@ ROM byte for byte and names its RAM, its routines and its data.
   neighbours, so the margins follow the scrolling from one screen to the next, across and down.
   Past the grid's edges, in the status bar, in the dungeons, the caves and the menus the margins
   stay empty.
-- **The frame's settings** (`wide_nmi`, `$E561` in place of `JSR DriveAudio`): the margin asked
-  for (the host's, whole tiles), the overclock (`no_slowdown`), then the game's sound. The
-  extents stay as Zaxnes powers them on, the decoder limiting what it shows.
-- **Invincible** (`wide_update`, `$E570` in place of `JSR UpdateMode`, only with the aid on):
-  `Link_BeHarmed` runs from PRG-RAM, so a hook in the ROM would never be seen once the game has
-  copied its code. For the update's time only, the copy's `LDY InvRing` (`$7B5B`) becomes
-  `JSR wide_harm`, which makes the damage 0 and reads the ring's level as the game does (the
-  `BEQ` after it kept); the game's three bytes are written back as soon as the update returns,
-  before the NMI ends. A savestate is made at the game's wait, after the NMI: it never holds the
-  hack's bytes, nor does the battery file.
+- **The frame's settings** (`wide_nmi`, in place of `JSR DriveAudio`: `$E561`, Japan `$E473`):
+  the margin asked for (the host's, whole tiles), the overclock (`no_slowdown`), then the game's
+  sound. The extents stay as Zaxnes powers them on, the decoder limiting what it shows.
+- **Invincible** (`wide_update`, in place of `JSR UpdateMode`: `$E570`, Japan `$E4BF`; only with
+  the aid on): `Link_BeHarmed` runs from PRG-RAM, so a hook in the ROM would never be seen once
+  the game has copied its code. For the update's time only, the copy's `LDY InvRing` (`$7B5B`)
+  becomes `JSR wide_harm`, which makes the damage 0 and reads the ring's level as the game does
+  (the `BEQ` after it kept); the game's three bytes are written back as soon as the update
+  returns. A savestate is made at the game's wait, after the frame: it never holds the hack's
+  bytes, nor does the battery file.
 
 ## 4. Options and aids
 
 | Bit | Key | Label | Default | Places |
 |---|---|---|---|---|
-| 0 | `invincible` | Invincible | off | `$E570` (`JSR UpdateMode`): `wide_update`; a hit deals no damage (the push back and the sound stay the game's) |
+| 0 | `invincible` | Invincible | off | `$E570`, Japan `$E4BF` (`JSR UpdateMode`): `wide_update`; a hit deals no damage (the push back and the sound stay the game's) |
 | 1 | `no_slowdown` | No slowdown / Sans ralentissements | on | `$5006` = 255 in `wide_nmi`: nearly a frame more of CPU time |
 
 With every option off or a margin of 0 the game is the original: `wide_nmi` only sets the
@@ -82,6 +93,11 @@ extension's registers before the game's sound.
   game's at every frame's end.
 - Off: the RAM and PRG-RAM the same as the game without the pack at frames 800 and 1600 of that
   walk, with a margin of 0 and of 128 and every option off.
+- The other builds (USA Rev 1, Europe, Japan): a new game started from power-on (the title, a
+  name registered, its file chosen), then the same walk for 3000 frames: the margins of the start
+  and the screen above, the hearts full with `invincible` (off, Link dies in the Japanese build);
+  off, Europe's RAM and PRG-RAM the same as the game's at frames 1000 and 2000, Japan's the same but
+  for 4 stack bytes below the stack pointer (the hook's call), no state of the game.
 
 ### A. `src/wide.s`
 
@@ -116,7 +132,15 @@ NO_SLOWDOWN_LINES = 255
 .endif
 
 ; The game.
-DRIVE_AUDIO     = $9825         ; bank 0, mapped by the NMI just before
+; The builds' places (tools/build.py passes them for each build): the frame's sound, JSR
+; DriveAudio (USA and Japan $9825, Europe $9810), and its update, JSR UpdateMode (USA and Europe
+; $EB30, Japan $EB70).
+.ifndef DRIVE_AUDIO
+DRIVE_AUDIO     = $9825         ; bank 0, mapped by the game just before
+.endif
+.ifndef UPDATE_MODE
+UPDATE_MODE     = $EB30
+.endif
 DAMAGE_LOW      = $0E           ; Link_BeHarmed's damage: [0E] low, [0D] high
 DAMAGE_HIGH     = $0D
 INV_RING        = $0662
@@ -124,7 +148,8 @@ INV_RING        = $0662
 .segment "CODE"
 .org $2000
 
-; The NMI's sound ($E561, in place of JSR DriveAudio; bank 0 mapped): the settings of the frame.
+; The frame's sound (in place of JSR DriveAudio: USA and Europe $E561 in the NMI, Japan $E473 in
+; the main loop after the NMI's signal; bank 0 mapped): the settings of the frame.
 wide_nmi:
     LDA      WIDE_HOST
     CMP      #MAX_MARGIN
@@ -143,11 +168,10 @@ wide_nmi:
 
 ; Invincible (the component invincible). Link_BeHarmed is in the code the game copies from PRG
 ; bank 1 ($A500) to PRG-RAM ($6C90) at power-on, so its bytes are patched in PRG-RAM, and only
-; while the frame's update runs (the NMI's JSR UpdateMode, $E570): the game's bytes are back
-; before the NMI returns, so a savestate (made at the game's wait) and the battery file never
+; while the frame's update runs (JSR UpdateMode: $E570 in the NMI, Japan $E4BF in the main loop):
+; the game's bytes are back before it returns, so a savestate (made at the game's wait) and the battery file never
 ; hold them. In place of LDY InvRing ($7B5B, the BEQ after it kept): the damage made 0, so that no
 ; heart is lost, the push back and the sound kept; the ring's level read as the game does.
-UPDATE_MODE     = $EB30
 HARM_RING       = $7B5B         ; LDY InvRing in Link_BeHarmed's PRG-RAM copy
 
 wide_update:
@@ -179,43 +203,71 @@ wide_end:
 ### B. `tools/build.py`
 
 ```python
-"""Builds The Legend of Zelda (USA) widescreen hack pack.
+"""Builds The Legend of Zelda widescreen hack packs: USA, Europe, Japan.
 
-Usage: python -I tools/build.py <Legend of Zelda, The (USA).nes> --pack <out.zxpk>
+Usage: python -I tools/build.py <Legend of Zelda, The (USA|Europe) or Zelda no Densetsu 1 (Japan).nes>
+       --pack <out.zxpk>
 
 A Zaxnes hack pack, format 2, written by Zaxnes' shared builder (tools/hackpack.py of Zaxnes, its
-folder in the environment variable ZAXNES_TOOLS): NTSC, MMC1 (8 banks of 16 KiB, the last fixed at
+folder in the environment variable ZAXNES_TOOLS): MMC1 (8 banks of 16 KiB, the last fixed at
 $C000), each hook a 16 KiB bank and a CPU address with the game's bytes it replaces, checked by
 Zaxnes before it applies them, with checks of the game's code the hack relies on. src/wide.s is
 assembled (ca65 + ld65, run through WSL when not on the PATH) for $2000: the zone fantome, which
 Zaxnes shows to instruction fetches from power-on, the extension unlocked, its registers and RAM
 at $3000-$3FFF. Nothing goes in the game's free space and the ROM keeps its size. The margins are
 the decoder's (Zaxnes, wide_decode/zelda1.rs), from the game's room data.
+
+One pack a build: the USA's (NTSC; its Rev 1, Collector's Edition and GameCube Edition have the
+same code where the hack hooks and checks it, and take it), Europe's (PAL; its Rev 1 takes it),
+Japan's (the 1994 cartridge, NTSC: its frame runs in the main loop after the NMI's signal, the
+same calls at other places).
 """
 
-NAME = 'The Legend of Zelda (USA) widescreen'
-SOURCE_CRC = 0x3FE272FB         # Legend of Zelda, The (USA), PRG0, data without the header
 MAPPERS = (1,)
 PRG_BANKS = 8
 
-# The widescreen's patches: (place, the game's bytes, the new bytes); a place is a CPU address of
-# the fixed bank. The NMI's sound (JSR DriveAudio, bank 0 just mapped): the frame's settings.
-HOOKS = [
-    (0xE561, '20 25 98', lambda s: jsr(s['wide_nmi'])),
-]
-# The game's code the hack relies on: (place, length): the sound the hook goes on to (bank 0),
-# the update, Link_BeHarmed's LDY InvRing / BEQ (bank 1, copied to $7B5B).
-CHECKS = [((0, 0x9825), 0x06), (0xEB30, 0x06), ((1, 0xB3CB), 0x05)]
-# The aids: (component, label, label_fr, hooks).
-AIDS = [
-    # Invincible: Link_BeHarmed runs from the game's PRG-RAM copy of bank 1's code; the NMI's
-    # update (JSR UpdateMode) is wrapped so that its LDY InvRing calls the hack's code for that
-    # time only, the damage made 0 there (no heart lost, the push back kept).
-    ('invincible', 'Invincible', 'Invincible', [
-        (0xE570, '20 30 eb', lambda s: jsr(s['wide_update'])),
-    ]),
-]
+# The builds: data CRC (header excluded) -> name, region, the places of JSR DriveAudio and
+# JSR UpdateMode (fixed bank), their targets, the place of the code's copy to PRG-RAM (bank 1).
+BUILDS = {
+    0x3FE272FB: dict(name='The Legend of Zelda (USA) widescreen', region='ntsc',
+                     audio=0xE561, drive_audio=0x9825, update=0xE570, update_mode=0xEB30,
+                     copy=0x8D00),
+    0xED7F5555: dict(name='The Legend of Zelda (Europe) widescreen', region='pal',
+                     audio=0xE561, drive_audio=0x9810, update=0xE570, update_mode=0xEB30,
+                     copy=0x8D00),
+    0x7AE0BF3C: dict(name='Zelda no Densetsu 1 (Japan) widescreen', region='ntsc',
+                     audio=0xE473, drive_audio=0x9825, update=0xE4BF, update_mode=0xEB70,
+                     copy=0x8D07),
+}
+BUILD = None                    # set by main()
 
+
+def le(word):
+    return f'{word & 0xFF:02x} {word >> 8:02x}'
+
+
+def hooks():
+    """The widescreen's patches: (place, the game's bytes, the new bytes); a place is a CPU address
+    of the fixed bank. The frame's sound (JSR DriveAudio, bank 0 just mapped): its settings."""
+    return [(BUILD['audio'], '20 ' + le(BUILD['drive_audio']), lambda s: jsr(s['wide_nmi']))]
+
+
+def checks():
+    """The game's code the hack relies on: (place, length): the sound the hook goes on to (bank
+    0), the update, the copy of bank 1's code from $A500 to $6C90 (bank 1), Link_BeHarmed's
+    LDY InvRing / BEQ (bank 1 $B3CB, copied to $7B5B)."""
+    return [((0, BUILD['drive_audio']), 0x06), (BUILD['update_mode'], 0x06),
+            ((1, BUILD['copy']), 0x10), ((1, 0xB3CB), 0x05)]
+
+
+def aids():
+    """The aids: (component, label, label_fr, hooks). Invincible: Link_BeHarmed runs from the
+    game's PRG-RAM copy of bank 1's code; the update (JSR UpdateMode) is wrapped so that its
+    LDY InvRing calls the hack's code for that time only, the damage made 0 there (no heart lost,
+    the push back kept)."""
+    return [('invincible', 'Invincible', 'Invincible', [
+        (BUILD['update'], '20 ' + le(BUILD['update_mode']), lambda s: jsr(s['wide_update'])),
+    ])]
 
 # ---------------------------------------------------------------------------------------------
 # The builder (the same for the games of bank-switched PRG in 16 KiB banks, the last one fixed at
@@ -311,9 +363,10 @@ def pack(data, out):
     sys.path.insert(0, tools)
     import hackpack
     extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
-    code, sym = assemble(extra)
+    code, sym = assemble([f'DRIVE_AUDIO=${BUILD["drive_audio"]:04X}',
+                          f'UPDATE_MODE=${BUILD["update_mode"]:04X}'] + extra)
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
-    result = hackpack.Pack(NAME, code[:used], region='ntsc', mappers=MAPPERS)
+    result = hackpack.Pack(BUILD['name'], code[:used], region=BUILD['region'], mappers=MAPPERS)
 
     def hook(group, address, original, new):
         original = bytes.fromhex(original)
@@ -325,11 +378,11 @@ def pack(data, out):
         group.hook(*pack_place(address), original, new)
 
     core = result.component('widescreen').group('core', label='Base', label_fr='Base')
-    for address, length in CHECKS:
+    for address, length in checks():
         core.check(*pack_place(address), length)
-    for address, original, new in HOOKS:
+    for address, original, new in hooks():
         hook(core, address, original, new)
-    for component, label, label_fr, places in AIDS:
+    for component, label, label_fr, places in aids():
         group = result.component(component).group(component, label=label, label_fr=label_fr)
         for address, original, new in places:
             hook(group, address, original, new)
@@ -346,7 +399,9 @@ def main():
     image = open(sys.argv[1], 'rb').read()
     header = 16 if image[:4] == b'NES\x1a' else 0
     data = image[header:]
-    assert zlib.crc32(data) == SOURCE_CRC, f'not {NAME[:-11]}'
+    global BUILD
+    BUILD = BUILDS.get(zlib.crc32(data))
+    assert BUILD, 'not a Legend of Zelda build this hack knows'
     if len(sys.argv) > 3 and sys.argv[2] == '--pack':
         pack(data, sys.argv[3])
         return

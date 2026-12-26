@@ -820,9 +820,27 @@ const ZELDA1_USA_OPTIONS: &[HackOption] = &[
     },
 ];
 
+/// Name of the Legend of Zelda, The (USA) (Rev 1) widescreen patch.
+pub const ZELDA1_USA_REV1: &str = "The Legend of Zelda (USA) (Rev 1) widescreen";
+
+/// Name of the Legend of Zelda, The (USA) (Collector's Edition) widescreen patch.
+pub const ZELDA1_USA_COLLECTORS: &str = "The Legend of Zelda (USA) (Collector's Edition) widescreen";
+
+/// Name of the Legend of Zelda, The (USA) (Rev 1) (GameCube Edition) widescreen patch.
+pub const ZELDA1_USA_GAMECUBE: &str = "The Legend of Zelda (USA) (GameCube Edition) widescreen";
+
+/// Name of the Legend of Zelda, The (Europe) widescreen patch.
+pub const ZELDA1_EUROPE: &str = "The Legend of Zelda (Europe) widescreen";
+
+/// Name of the Legend of Zelda, The (Europe) (Rev 1) widescreen patch.
+pub const ZELDA1_EUROPE_REV1: &str = "The Legend of Zelda (Europe) (Rev 1) widescreen";
+
+/// Name of the Zelda no Densetsu 1 - The Hyrule Fantasy (Japan) widescreen patch.
+pub const ZELDA1_JAPAN: &str = "Zelda no Densetsu 1 (Japan) widescreen";
+
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 116] = [
+const CATALOGUE: [BuiltinPatch; 122] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -3551,6 +3569,128 @@ const CATALOGUE: [BuiltinPatch; 116] = [
         zone_data: true,
         // The main loop: the wait for the NMI ($E45B-$E45D).
         idle_loop: Some((0xE45B, 0xE45E)),
+    },
+    BuiltinPatch {
+        name: ZELDA1_USA_REV1,
+        game: "The Legend of Zelda",
+        rom_name: "Legend of Zelda, The (USA) (Rev 1)",
+        source_crc: 0xEAF7_ED72,
+        // The USA pack: this revision has the same code where the hack hooks and checks it.
+        bps: &[],
+        pack_file: "zelda1-widescreen.zxpk",
+        options: ZELDA1_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop: the wait for the NMI ($E45B-$E45D).
+        idle_loop: Some((0xE45B, 0xE45E)),
+    },
+    BuiltinPatch {
+        name: ZELDA1_USA_COLLECTORS,
+        game: "The Legend of Zelda",
+        rom_name: "Legend of Zelda, The (USA) (Collector's Edition)",
+        source_crc: 0x3454_0318,
+        // The USA pack: this edition has the same code where the hack hooks and checks it.
+        bps: &[],
+        pack_file: "zelda1-widescreen.zxpk",
+        options: ZELDA1_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop: the wait for the NMI ($E45B-$E45D).
+        idle_loop: Some((0xE45B, 0xE45E)),
+    },
+    BuiltinPatch {
+        name: ZELDA1_USA_GAMECUBE,
+        game: "The Legend of Zelda",
+        rom_name: "Legend of Zelda, The (USA) (Rev 1) (GameCube Edition)",
+        source_crc: 0x46E0_D37D,
+        // The USA pack: this edition has the same code where the hack hooks and checks it.
+        bps: &[],
+        pack_file: "zelda1-widescreen.zxpk",
+        options: ZELDA1_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop: the wait for the NMI ($E45B-$E45D).
+        idle_loop: Some((0xE45B, 0xE45E)),
+    },
+    BuiltinPatch {
+        name: ZELDA1_EUROPE,
+        game: "The Legend of Zelda",
+        rom_name: "Legend of Zelda, The (Europe)",
+        source_crc: 0xED7F_5555,
+        // The USA hack built for the European code (`zelda1wide`, `tools/build.py`: the game's
+        // sound at another address; a PAL pack).
+        bps: &[],
+        pack_file: "zelda1-europe-widescreen.zxpk",
+        options: ZELDA1_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop: the wait for the NMI ($E45B-$E45D).
+        idle_loop: Some((0xE45B, 0xE45E)),
+    },
+    BuiltinPatch {
+        name: ZELDA1_EUROPE_REV1,
+        game: "The Legend of Zelda",
+        rom_name: "Legend of Zelda, The (Europe) (Rev 1)",
+        source_crc: 0xD44B_412E,
+        // The Europe pack: this revision has the same code where the hack hooks and checks it.
+        bps: &[],
+        pack_file: "zelda1-europe-widescreen.zxpk",
+        options: ZELDA1_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop: the wait for the NMI ($E45B-$E45D).
+        idle_loop: Some((0xE45B, 0xE45E)),
+    },
+    BuiltinPatch {
+        name: ZELDA1_JAPAN,
+        game: "Zelda no Densetsu 1",
+        rom_name: "Zelda no Densetsu 1 - The Hyrule Fantasy (Japan)",
+        source_crc: 0x7AE0_BF3C,
+        // The USA hack built for the 1994 cartridge (`zelda1wide`, `tools/build.py`): its frame
+        // runs in the main loop after the NMI's signal, the same calls at other places.
+        bps: &[],
+        pack_file: "zelda1-japan-widescreen.zxpk",
+        options: ZELDA1_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop: the wait for the NMI's signal ($E463-$E466).
+        idle_loop: Some((0xE463, 0xE467)),
     },
 ];
 
