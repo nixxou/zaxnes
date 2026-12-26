@@ -400,9 +400,66 @@ pub const JACKIECHAN_EUROPE: &str = "Jackie Chan's Action Kung Fu (Europe) wides
 /// Name of the Jackie Chan (Japan) widescreen patch (advanced mode).
 pub const JACKIECHAN_JAPAN: &str = "Jackie Chan (Japan) widescreen";
 
+/// Name of the Kung Fu (Japan, USA) widescreen patch.
+pub const KUNGFU: &str = "Kung Fu (Japan, USA) widescreen";
+
+const KUNGFU_OPTIONS: &[HackOption] = &[
+    // The objects 40 pixels past the wide view kept and drawn in the margins; off, the original
+    // screen's window (40 pixels past its edges).
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // No damage to the player (the timer still takes a life).
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time ($5006 = 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The playfield's scroll ($65:$12) reported at the NMI's end.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // A testing aid: Select out of the pause ends the floor as the game's end of a floor does
+    // (the next floor, the fifth followed by the first).
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select: next floor)",
+        label_fr: "Sélecteur de niveau (Select : étage suivant)",
+        bit: 4,
+        default: false,
+    },
+    // The enemies the game sends in at the screen's edges (10 pixels past them) sent in at the
+    // wide view's; needs margin_enemies.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
+        bit: 8,
+        default: true,
+    },
+];
+
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 107] = [
+const CATALOGUE: [BuiltinPatch; 108] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -2921,6 +2978,29 @@ const CATALOGUE: [BuiltinPatch; 107] = [
         zone_data: true,
         // The main loop's wait for the NMI: LDA $C8 / CMP #$FF / BEQ (the NMI clears $C8).
         idle_loop: Some((0xE109, 0xE10D)),
+    },
+    BuiltinPatch {
+        name: KUNGFU,
+        game: "Kung Fu",
+        rom_name: "Kung Fu (Japan, USA)",
+        source_crc: 0xD5C6_4257,
+        // A hack pack (`kungfuwide`, `tools/build.py --pack`): the code in the zone fantôme,
+        // the hooks checked and applied by the core (the objects drawn and kept in the margins,
+        // the enemies coming in at the wide view's edges); the margins from the nametables (the
+        // floors are one pattern in a ring of two nametables: 128 pixels a side).
+        bps: &[],
+        pack_file: "kungfu-widescreen.zxpk",
+        options: KUNGFU_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop: JMP $82D3 (the game runs in the NMI).
+        idle_loop: Some((0x82D3, 0x82D6)),
     },
 ];
 
