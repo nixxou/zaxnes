@@ -70,3 +70,18 @@ Method:
   probe logs x only. It is written at the same place as their x, which is right.
 - Chip 'n Dale and Journey to Silius keep `level_select` on bit 0 and `margin_enemies` on bit 4
   (keys right).
+
+## Round 3 (2026-12-26, owner: CV3/CV2 incomplete, Chip movie)
+
+- Chip 'n Dale: owner's movie (black bars in both margins, zone A start). Cause: decoder row check
+  on 4 columns, 2 on taken crates (game draws the wall, map keeps the crate): row refused, margins
+  fell back to the stale ring. Fixed: 3/4 of 32 columns (06040986, doc bc1b5d5). Other decoders
+  (SMB1-3, MM, AI, FF1, Excitebike, MetalForce) use the same 4-column check: lead only.
+- Partial packs found: CV3 (A3 asleep, A6 reserve), CV2 (A6 not measured in mansions, lavender
+  column in owner's screenshot to check), Goonies (A3: "list window not moved" is a choice).
+- CV3 A3 design (in progress): spawner loop FDEB-FE7E fixed bank (objects 1-12), spawners
+  handler bank 14 84EA (JSR 8505 per spawner), scripts check 07E0 page and return off page.
+  Plan: previews = an asleep object made in a free slot (>= 2 free: one kept) at a spawner on the
+  other page inside the margin, kind/ai from tbl_92DA/9282 by script, anim from a cache of the
+  kind's first drawn anim; skipped in the object loop (hook FDF3 -> FE73), grey, removed when its
+  spawner reaches the screen page (before the script runs: original timing kept).
