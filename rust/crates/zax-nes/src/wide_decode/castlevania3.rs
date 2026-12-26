@@ -21,7 +21,9 @@
 //! A margin column the nametables still hold for its place, as the game drew it, is taken from
 //! them (the game redraws some blocks: broken walls, crumbling floors). The decoder checks itself
 //! against the PPU: a row whose centre does not show what the map gives (the title, a
-//! transition, the status bar) is left to the nametables.
+//! transition) is left to the nametables. In a room (`$18` 4 or 5) the status bar and a room
+//! that scrolls down have empty margins: there is nothing past their edges, and the nametables
+//! would repeat them.
 
 use super::{resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
@@ -44,6 +46,7 @@ struct Ram {
     tiles: u16,
     palettes: u16,
     room_kind: u16,
+    script: u16,
 }
 
 /// The MMC5 builds (USA, World, Europe, Virtual Console): the table holds a `$5115` value.
@@ -58,6 +61,7 @@ pub static USA: Castlevania3 = Castlevania3 {
         tiles: 0x005D,
         palettes: 0x005F,
         room_kind: 0x0068,
+        script: 0x0018,
     },
     bank_8k: |value| usize::from(value & 0x7E),
 };
@@ -76,6 +80,7 @@ pub static JAPAN: Castlevania3 = Castlevania3 {
         tiles: 0x005A,
         palettes: 0x005C,
         room_kind: 0x0065,
+        script: 0x0018,
     },
     bank_8k: |value| usize::from(value & 0x3F) * 2,
 };
@@ -92,6 +97,11 @@ pub const SOURCE_CRC_EUROPE_VC: u32 = 0x04C2_DC72;
 pub const SOURCE_CRC_JAPAN: u32 = 0xE349_AF38;
 /// `$68` bit 7: the room scrolls down.
 const VERTICAL: u8 = 0x80;
+/// The main script `$18` (both builds): 4 the game in a room, 5 Trevor's death (the room still
+/// shown). Elsewhere (title, name entry, map, credits) the decoder leaves the rows it does not
+/// decode to the nametables.
+const SCRIPT_GAMEPLAY: u8 = 4;
+const SCRIPT_DEATH: u8 = 5;
 
 /// The fixed bank's table of the room groups' 16 KiB (`$C94B` of 8 KiB bank `$1E`).
 const GROUP_BANKS: usize = 0x1E * 0x2000 + 0x094B;
@@ -118,7 +128,18 @@ impl MarginDecoder for Castlevania3 {
         out: &mut Vec<DecodedTile>,
     ) -> bool {
         let coarse_y = i32::from(row.coarse_y());
-        if !(PLAYFIELD_TOP..MAP_TOP + 4 * BLOCK_ROWS).contains(&coarse_y) {
+        let in_room = matches!(memory.ram(self.ram.script), SCRIPT_GAMEPLAY | SCRIPT_DEATH);
+        if in_room && memory.ram(self.ram.room_kind) & VERTICAL != 0 {
+            // A room that scrolls down is a screen wide: nothing in its margins, on any of the
+            // nametable rows it scrolls through, nor beside its status bar (the nametables
+            // would repeat the screen).
+            return true;
+        }
+        if coarse_y < PLAYFIELD_TOP {
+            // The status bar: nothing past its edges (the nametables would repeat it).
+            return in_room;
+        }
+        if coarse_y >= MAP_TOP + 4 * BLOCK_ROWS {
             return false;
         }
         let Some(room) = Room::of(self, memory) else {
