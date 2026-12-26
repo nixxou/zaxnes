@@ -1,4 +1,6 @@
-//! Castlevania III: Dracula's Curse (USA): the margins of a room, decoded from its map in PRG-ROM.
+//! Castlevania III: Dracula's Curse and Akumajou Densetsu: the margins of a room, decoded from its
+//! map in PRG-ROM. The addresses below are the USA build's; the Japanese one (VRC6) keeps the same
+//! data at the same places of its PRG, its zero page moved (`JAPAN`).
 //!
 //! The game (MMC5, PRG mode 2) keeps what it needs to draw the room in RAM, as its column drawer
 //! (`$CFCB` of the fixed bank `$1E`) reads it:
@@ -23,8 +25,60 @@
 
 use super::{resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
-/// The decoder (the USA build).
-pub struct Castlevania3;
+/// The decoder: where its build keeps the room in RAM, and how its group table names a bank.
+pub struct Castlevania3 {
+    ram: Ram,
+    /// The 8 KiB bank of a group table's value.
+    bank_8k: fn(u8) -> usize,
+}
+
+/// The zero page the decoder reads: the room group, section and room, the map, the camera, the
+/// blocks' tiles and attributes, the room's kind.
+struct Ram {
+    group: u16,
+    section: u16,
+    room: u16,
+    room_map: u16,
+    camera_low: u16,
+    camera_high: u16,
+    tiles: u16,
+    palettes: u16,
+    room_kind: u16,
+}
+
+/// The MMC5 builds (USA, World, Europe, Virtual Console): the table holds a `$5115` value.
+pub static USA: Castlevania3 = Castlevania3 {
+    ram: Ram {
+        group: 0x0032,
+        section: 0x0033,
+        room: 0x0034,
+        room_map: 0x0050,
+        camera_low: 0x0056,
+        camera_high: 0x0057,
+        tiles: 0x005D,
+        palettes: 0x005F,
+        room_kind: 0x0068,
+    },
+    bank_8k: |value| usize::from(value & 0x7E),
+};
+
+/// *Akumajou Densetsu* (Japan, VRC6): the same rooms at the same places of the same banks, its
+/// zero page moved (the group 2 on, the map, camera and kind 3 back), the table holding the
+/// VRC6 16 KiB bank.
+pub static JAPAN: Castlevania3 = Castlevania3 {
+    ram: Ram {
+        group: 0x0034,
+        section: 0x0035,
+        room: 0x0036,
+        room_map: 0x004D,
+        camera_low: 0x0053,
+        camera_high: 0x0054,
+        tiles: 0x005A,
+        palettes: 0x005C,
+        room_kind: 0x0065,
+    },
+    bank_8k: |value| usize::from(value & 0x3F) * 2,
+};
 
 /// CRC-32 of the USA build's data (PRG-ROM and CHR-ROM, iNES header excluded).
 pub const SOURCE_CRC: u32 = 0xED24_65BE;
@@ -34,16 +88,8 @@ pub const SOURCE_CRC_WORLD: u32 = 0x3095_A71C;
 pub const SOURCE_CRC_USA_VC: u32 = 0xE701_5A29;
 pub const SOURCE_CRC_EUROPE: u32 = 0x671F_23A8;
 pub const SOURCE_CRC_EUROPE_VC: u32 = 0x04C2_DC72;
-
-const GROUP: u16 = 0x0032;
-const SECTION: u16 = 0x0033;
-const ROOM: u16 = 0x0034;
-const ROOM_MAP: u16 = 0x0050;
-const CAMERA_LOW: u16 = 0x0056;
-const CAMERA_HIGH: u16 = 0x0057;
-const TILES: u16 = 0x005D;
-const PALETTES: u16 = 0x005F;
-const ROOM_KIND: u16 = 0x0068;
+/// *Akumajou Densetsu* (Japan), VRC6.
+pub const SOURCE_CRC_JAPAN: u32 = 0xE349_AF38;
 /// `$68` bit 7: the room scrolls down.
 const VERTICAL: u8 = 0x80;
 
@@ -75,7 +121,7 @@ impl MarginDecoder for Castlevania3 {
         if !(PLAYFIELD_TOP..MAP_TOP + 4 * BLOCK_ROWS).contains(&coarse_y) {
             return false;
         }
-        let Some(room) = Room::of(memory) else {
+        let Some(room) = Room::of(self, memory) else {
             return false;
         };
         let first_column = resolve_ring(row.ring_x(), 512, room.camera) >> 3;
@@ -172,21 +218,22 @@ struct Room<'a> {
 }
 
 impl<'a> Room<'a> {
-    fn of(memory: &DecoderMemory<'a>) -> Option<Self> {
-        if memory.ram(ROOM_KIND) & VERTICAL != 0 {
+    fn of(decoder: &Castlevania3, memory: &DecoderMemory<'a>) -> Option<Self> {
+        let ram = &decoder.ram;
+        if memory.ram(ram.room_kind) & VERTICAL != 0 {
             return None;
         }
-        let group = usize::from(memory.ram(GROUP));
+        let group = usize::from(memory.ram(ram.group));
         if group >= GROUPS {
             return None;
         }
-        let entry = match (group, memory.ram(SECTION), memory.ram(ROOM)) {
+        let entry = match (group, memory.ram(ram.section), memory.ram(ram.room)) {
             (0x0D, 0, 0 | 1) => 2,
             (0x0D, 2, 2) | (0x0D, 3, 0) => 5,
             (0x0E, 0, 1) => 1,
             _ => group,
         };
-        let bank = usize::from(*memory.prg_rom.get(GROUP_BANKS + entry)? & 0x7E);
+        let bank = (decoder.bank_8k)(*memory.prg_rom.get(GROUP_BANKS + entry)?);
         let window = memory
             .prg_rom
             .get(bank * BANK_8K..bank * BANK_8K + WINDOW)?;
@@ -195,14 +242,15 @@ impl<'a> Room<'a> {
                 .checked_sub(0x8000)
                 .filter(|&at| at < WINDOW)
         };
-        let map = pointer(ROOM_MAP)?;
+        let map = pointer(ram.room_map)?;
         let screens = i32::from(*window.get(map)?) + 1;
         Some(Self {
             window,
             map,
-            tiles: pointer(TILES)?,
-            palettes: pointer(PALETTES)?,
-            camera: (i32::from(memory.ram(CAMERA_HIGH)) << 8) | i32::from(memory.ram(CAMERA_LOW)),
+            tiles: pointer(ram.tiles)?,
+            palettes: pointer(ram.palettes)?,
+            camera: (i32::from(memory.ram(ram.camera_high)) << 8)
+                | i32::from(memory.ram(ram.camera_low)),
             end: screens * 32,
         })
     }

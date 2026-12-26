@@ -16,8 +16,8 @@ reads the room maps (`tools/genTilemap.py`).
 |---|---|
 | Source ROM | *Castlevania III - Dracula's Curse (USA)*, MMC5, 256 KiB PRG, 128 KiB CHR-ROM |
 | Source data (iNES header excluded) | CRC-32 `ED2465BE` (file SHA-1 `F91281D5D9CC26BCF6FB4DE2F5BE086BC633D49B`) |
-| Packs | `castlevania3-widescreen.zxpk` (NTSC), `castlevania3-europe-widescreen.zxpk` (PAL); format 2, MMC5 |
-| Other builds | World `3095A71C` and the USA's Virtual Console release `E7015A29` (the USA pack: the same code where the hack hooks and checks it); Europe `671F23A8` and its Virtual Console release `04C2DC72` (the Europe pack). |
+| Packs | `castlevania3-widescreen.zxpk` (NTSC), `castlevania3-europe-widescreen.zxpk` (PAL), `akumajou-densetsu-widescreen.zxpk` (*Akumajou Densetsu*, Japan, VRC6, NTSC); format 2 |
+| Other builds | World `3095A71C` and the USA's Virtual Console release `E7015A29` (the USA pack: the same code where the hack hooks and checks it); Europe `671F23A8` and its Virtual Console release `04C2DC72` (the Europe pack); *Akumajou Densetsu* (Japan) `E349AF38` (its own pack) |
 | Changes | new code in the zone fantôme (`$2000`, widescreen MMC5: the extension's registers and RAM at `$3000`-`$3FFF`), hooks in the fixed bank (`$1F`, at `$E000`) and in banks `$09`, `$1A` and `$1C`; nothing in the game's free space, the ROM keeps its size |
 
 ## 2. The game
@@ -65,6 +65,14 @@ reads the room maps (`tools/genTilemap.py`).
   PAL step, so the frame's camera copy is `$E0A9`, the sound `JSR $E273` at `$E0B1`, the title's wait
   `$E3E3`, the main loop `$E058`; bank 9's band is 8 bytes on (`$B7F6`). `tools/build.py` takes these places
   for it (`EUROPE_PLACES`) and the code the sound's address (`-D EUROPE`).
+- **Akumajou Densetsu** (Japan) is the same engine on VRC6 (16 KiB at `$8000`, 8 KiB at `$C000`, the last
+  8 KiB fixed), with the same rooms at the same places of the same PRG banks. Its fixed bank's code
+  moved (the camera copy `$E0B1`, the sound `JSR $E238` at `$E0B9`, the title's wait `$E39F`, the main
+  loop `$E04B`), the band is in bank `$16` (`$8203`), the sprites' build 9 bytes back in bank `$1A` and the
+  damage 10 back (bank `$1C` `$8259`); part of its zero page moved: the room group, section and room
+  `$34`-`$36`, the lives `$37`, the map `$4D`, the camera `$53`-`$55` and its copy `$6C`, the blocks `$5A`/`$5C`,
+  the room's kind `$65`. The group table at `$C94B` holds the VRC6 16 KiB bank. `tools/build.py` takes
+  its places (`JAPAN_PLACES`), `src/wide.s` its zero page (`-D JAPAN`), the decoder its RAM (`JAPAN`).
 
 ## 3. The hack
 
@@ -126,8 +134,11 @@ does (the band [`$31`, `$D0`), the skip, the sprites' x).
   4, 14, 43, 36).
 - The European build: room 2-1-0 through the debug menu with `margin_enemies` (the margins and a
   raven drawn in the left margin), the room menu from the title with `level_select` (as the USA's).
-- The aids: the room menu from the title (Select), then the room chosen; invincibility and the
-  smooth scrolling's report read in the code.
+- Akumajou Densetsu: room 2-1-0 through the debug menu (``-``), the margins and the ravens drawn in
+  the left margin; the room menu from the title; invincible: the life stays `` (`` without).
+- Invincible (USA, Europe): the same walk in room 2-1-0, the life `` stays `` (``, `` without).
+- The aids: the room menu from the title (Select), then the room chosen; the smooth scrolling's
+  report read in the code.
 - Off: the RAM is not compared frame by frame against the base pack, the random value `$1F`
   being stirred by the main loop while it waits for the NMI (each cycle the hooks add moves it);
   without a margin the hooks' paths are the game's instructions.
@@ -183,12 +194,22 @@ NO_SLOWDOWN_LINES = 255
 ; The game.
 SCRIPT          = $18           ; the main script: 0 the title, 7 the debug menu
 SUBSCRIPT       = $19
+.ifdef JAPAN
+; Akumajou Densetsu (VRC6): the same engine, part of its zero page moved.
+LIVES           = $37
+CAMERA_LOW      = $53
+CAMERA_HIGH     = $54
+CAMERA_FRACTION = $55
+CAMERA_COPY     = $6C
+ROOM_KIND       = $65
+.else
 LIVES           = $35
 CAMERA_LOW      = $56           ; the camera in the room, $57 its screen
 CAMERA_HIGH     = $57
 CAMERA_FRACTION = $58
 CAMERA_COPY     = $6F           ; the frame's copy of $56
 ROOM_KIND       = $68           ; bit 7: the room scrolls down
+.endif
 OBJ_FLAGS       = $0470         ; bit 0: the x's other page; bit 7: not drawn; bit 3: hidden
 OBJ_X           = $0438
 DRAW_X          = $02           ; the drawn object's x
@@ -199,7 +220,9 @@ PRESSED         = $F8           ; the buttons pressed this frame
 HELD            = $FA           ; the buttons held
 BTN_START       = $10
 BTN_SELECT      = $20
-.ifdef EUROPE
+.ifdef JAPAN
+SOUND           = $E238         ; the NMI's sound update (Akumajou Densetsu's)
+.elseif .defined(EUROPE)
 SOUND           = $E273         ; the NMI's sound update (the European build's)
 .else
 SOUND           = $E24E         ; the NMI's sound update
@@ -479,6 +502,26 @@ EUROPE_PLACES = {
 # The European bytes where they are not the USA's: the NMI's call of its moved sound.
 EUROPE_ORIGINAL = {0xE0A0: '20 73 e2'}
 EUROPE_ON = False               # set by main() for the European build
+
+JAPAN = 0xE349AF38              # Akumajou Densetsu (Japan), VRC6, NTSC
+# Where Akumajou Densetsu has the USA's places (8 KiB bank, address): the same engine on VRC6
+# (16 KiB at $8000, 8 KiB at $C000, the last 8 KiB fixed), its fixed bank's code moved, the
+# band in bank $16, the sprites' build (bank $1A, at $8000) 9 bytes back, the damage (bank $1C)
+# 10 back; its zero page moved too (src/wide.s, -D JAPAN).
+JAPAN_PLACES = {
+    (0x1F, 0xE0A0): (0x1F, 0xE0B9), (0x1F, 0xE098): (0x1F, 0xE0B1),
+    (0x1F, 0xE24E): (0x1F, 0xE238), (0x1F, 0xE3BE): (0x1F, 0xE39F),
+    (0x09, 0xB7EE): (0x16, 0x8203), (0x09, 0xB7F7): (0x16, 0x820C),
+    (0x1C, 0x8263): (0x1C, 0x8259),
+    **{(0x1A, a): (0x1A, a - 9) for a in (0x800A, 0x8026, 0x802B, 0x80CE, 0x80DA, 0x812A, 0x8139)},
+}
+JAPAN_ORIGINAL = {0xE0A0: '20 38 e2', 0xE098: 'a5 53 85 6c'}
+JAPAN_ON = False                # set by main() for Akumajou Densetsu
+
+
+def cpu(address):
+    """A CPU address of the sprites' build (bank $1A at $8000) in the build being made."""
+    return address - 9 if JAPAN_ON and 0x8000 <= address < 0xA000 else address
 MAPPERS = (5,)
 PRG_BANKS = 16                  # of 16 KiB
 FIXED = 0x1F                    # the fixed 8 KiB bank, at $E000
@@ -493,11 +536,11 @@ HOOKS = [
     ((0x09, 0xB7EE), 'bd 38 04 c9 d0 b0 03 c9 31', lambda s: jsr(s['wide_band'])),
     ((0x1A, 0x800A), 'a9 00 85 05', lambda s: jsr(s['wide_draw_start'])),
     ((0x1A, 0x8026), 'bd 70 04 30 12',
-     lambda s: jsr(s['wide_vis']) + branch(0x30, 0x8029, 0x803D)),
+     lambda s: jsr(s['wide_vis']) + branch(0x30, cpu(0x8029), cpu(0x803D))),
     ((0x1A, 0x80CE), 'b1 0a 30 18 18 65 02 b0 18 9d 03 02',
-     lambda s: jsr(s['wide_sxl']) + jmp(0x80DA)),
+     lambda s: jsr(s['wide_sxl']) + jmp(cpu(0x80DA))),
     ((0x1A, 0x812A), 'a9 f8 38 f1 0a 30 18 18 65 02 b0 18 9d 03 02',
-     lambda s: jsr(s['wide_sxr']) + jmp(0x8139)),
+     lambda s: jsr(s['wide_sxr']) + jmp(cpu(0x8139))),
 ]
 # The game's code the hack's code relies on: (place, length): the sound update the hook goes on
 # to, the band's RTS, the sprites' build after the x (both facings) and after the object test.
@@ -555,10 +598,14 @@ def branch(opcode, at, target):
 
 def bank8k(place):
     """A place as (8 KiB bank, CPU address): a CPU address alone is of the fixed bank."""
-    if isinstance(place, tuple):
-        return EUROPE_PLACES.get(place, place) if EUROPE_ON else place
-    assert place >= 0xE000, hex(place)
-    return EUROPE_PLACES.get((FIXED, place), (FIXED, place)) if EUROPE_ON else (FIXED, place)
+    if not isinstance(place, tuple):
+        assert place >= 0xE000, hex(place)
+        place = (FIXED, place)
+    if EUROPE_ON:
+        return EUROPE_PLACES.get(place, place)
+    if JAPAN_ON:
+        return JAPAN_PLACES.get(place, place)
+    return place
 
 
 def pack_place(place):
@@ -622,14 +669,20 @@ def pack(data, out):
     sys.path.insert(0, tools)
     import hackpack
     extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
-    code, sym = assemble((['EUROPE'] if EUROPE_ON else []) + extra)
+    code, sym = assemble((['EUROPE'] if EUROPE_ON else []) + (['JAPAN'] if JAPAN_ON else [])
+                         + extra)
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
     name = NAME.replace('(USA)', '(Europe)') if EUROPE_ON else NAME
-    result = hackpack.Pack(name, code[:used], region='pal' if EUROPE_ON else 'ntsc', mappers=MAPPERS)
+    if JAPAN_ON:
+        name = 'Akumajou Densetsu (Japan) widescreen'
+    result = hackpack.Pack(name, code[:used], region='pal' if EUROPE_ON else 'ntsc',
+                           mappers=(24,) if JAPAN_ON else MAPPERS)
 
     def hook(group, place, original, new):
         if EUROPE_ON and place in EUROPE_ORIGINAL:
             original = EUROPE_ORIGINAL[place]
+        if JAPAN_ON and place in JAPAN_ORIGINAL:
+            original = JAPAN_ORIGINAL[place]
         original = bytes.fromhex(original)
         new = new_bytes(new, sym)
         new = new + bytes([NOP]) * (len(original) - len(new))
@@ -660,9 +713,10 @@ def main():
     image = open(sys.argv[1], 'rb').read()
     header = 16 if image[:4] == b'NES\x1a' else 0
     data = image[header:]
-    global EUROPE_ON
-    assert zlib.crc32(data) in (SOURCE_CRC, EUROPE), f'not {NAME[:-11]} or its European build'
+    global EUROPE_ON, JAPAN_ON
+    assert zlib.crc32(data) in (SOURCE_CRC, EUROPE, JAPAN), f'not {NAME[:-11]}, its European build or Akumajou Densetsu'
     EUROPE_ON = zlib.crc32(data) == EUROPE
+    JAPAN_ON = zlib.crc32(data) == JAPAN
     if len(sys.argv) > 3 and sys.argv[2] == '--pack':
         pack(data, sys.argv[3])
         return

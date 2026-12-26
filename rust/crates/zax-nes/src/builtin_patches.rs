@@ -850,9 +850,12 @@ pub const CASTLEVANIA3_EUROPE: &str = "Castlevania III: Dracula's Curse (Europe)
 /// Name of the Castlevania III - Dracula's Curse (Europe) (Virtual Console) widescreen patch.
 pub const CASTLEVANIA3_EUROPE_VC: &str = "Castlevania III: Dracula's Curse (Europe) (Virtual Console) widescreen";
 
+/// Name of the Akumajou Densetsu (Japan) widescreen patch.
+pub const AKUMAJOU_DENSETSU_JAPAN: &str = "Akumajou Densetsu (Japan) widescreen";
+
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 126] = [
+const CATALOGUE: [BuiltinPatch; 127] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -3639,6 +3642,27 @@ const CATALOGUE: [BuiltinPatch; 126] = [
         zone_data: true,
         // The main loop: the random value stirred while the NMI runs the frame ($E058-$E063).
         idle_loop: Some((0xE058, 0xE064)),
+    },
+    BuiltinPatch {
+        name: AKUMAJOU_DENSETSU_JAPAN,
+        game: "Akumajou Densetsu",
+        rom_name: "Akumajou Densetsu (Japan)",
+        source_crc: 0xE349_AF38,
+        // The USA hack built for the VRC6 build (`cv3wide`, `tools/build.py`, -D JAPAN: the same
+        // engine, its code and zero page moved, JAPAN_PLACES).
+        bps: &[],
+        pack_file: "akumajou-densetsu-widescreen.zxpk",
+        options: CASTLEVANIA3_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // The main loop: the random value stirred while the NMI runs the frame ($E04B-$E056).
+        idle_loop: Some((0xE04B, 0xE057)),
     },
     BuiltinPatch {
         name: ZELDA1_USA,
