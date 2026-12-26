@@ -514,6 +514,15 @@ const CITYCONNECTION_USA_OPTIONS: &[HackOption] = &[
         bit: 4,
         default: false,
     },
+    // On, the car's oil cans are removed at the screen's edges as in the game; off, they fly on
+    // into the margins and hit the enemies there (the heavy enemies' touch test on the whole x).
+    HackOption {
+        key: "clarice_attacks_4_3",
+        label: "Oil cans limited to 4:3",
+        label_fr: "Bidons d'huile limités au 4:3",
+        bit: 7,
+        default: true,
+    },
 ];
 
 /// Name of the Gradius (USA) widescreen patch.
