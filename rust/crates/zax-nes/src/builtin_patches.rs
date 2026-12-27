@@ -6200,7 +6200,8 @@ const CATALOGUE: [BuiltinPatch; 241] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        zone_data: true,
+        // Widescreen fantome: more than 4 KiB of code shown, the extension at $5000-$5FFF.
+        zone_data: false,
         idle_loop: Some((0xFF28, 0xFF2B)),
     },
     BuiltinPatch {
@@ -6221,7 +6222,8 @@ const CATALOGUE: [BuiltinPatch; 241] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        zone_data: true,
+        // Widescreen fantome: more than 4 KiB of code shown, the extension at $5000-$5FFF.
+        zone_data: false,
         idle_loop: Some((0xFF28, 0xFF2B)),
     },
 ];
