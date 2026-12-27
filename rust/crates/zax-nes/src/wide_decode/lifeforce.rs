@@ -23,6 +23,10 @@ pub static LIFE_FORCE: LifeForce = LifeForce { history: History::new() };
 /// CRC-32 of the ROM's data, iNES header excluded.
 pub const SOURCE_CRC: u32 = 0xC4BC_85A2;
 
+/// The other builds with the same engine and RAM (the decoder reads only RAM and the nametables):
+/// Rev 1, Europe's Virtual Console build, Europe.
+pub const OTHER_CRCS: [u32; 3] = [0x4061_D767, 0xD1DF_88C6, 0x7002_FE8D];
+
 const STATE: u16 = 0x0018;
 const GAMEPLAY: u8 = 5;
 const STAGE: u16 = 0x0030;
