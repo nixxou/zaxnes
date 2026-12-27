@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 249] = [
+const CATALOGUE: [BuiltinPatch; 250] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -6261,6 +6261,27 @@ const CATALOGUE: [BuiltinPatch; 249] = [
         idle_loop: Some((0xC303, 0xC308)),
     },
     BuiltinPatch {
+        name: GREMLINS2_USA_BETA,
+        game: "Gremlins 2 - The New Batch",
+        rom_name: "Gremlins 2 - The New Batch (USA) (Beta)",
+        source_crc: 0xDCEC_4A59,
+        // The USA pack for the beta (`BUILDS` in `tools/build.py`, `-D BETA`): the same program
+        // reworked in places (47 % of the USA's 16-byte code windows found as they are, its
+        // fixed bank's $C000 code 43 %), every place of the hack found by its code's context; its
+        // own main loop, a sprite page without the full flag. It waits for the NMI at $C2EA (JSR
+        // $C1AD, the random number stirred, / LDA $F0 / BMI).
+        bps: &[],
+        pack_file: "gremlins2-beta-widescreen.zxpk",
+        options: GREMLINS2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC2EA, 0xC2EF)),
+    },
+    BuiltinPatch {
         name: TMNT_USA,
         game: "Teenage Mutant Ninja Turtles",
         rom_name: "Teenage Mutant Ninja Turtles (USA)",
@@ -7524,6 +7545,9 @@ pub const GREMLINS2_EUROPE_BETA: &str = "Gremlins 2: The New Batch (Europe) (Bet
 
 /// Name of the Gremlin 2: Shinshu Tanjou (Japan) widescreen patch.
 pub const GREMLINS2_JAPAN: &str = "Gremlin 2: Shinshu Tanjou (Japan) widescreen";
+
+/// Name of the Gremlins 2: The New Batch (USA) (Beta) widescreen patch.
+pub const GREMLINS2_USA_BETA: &str = "Gremlins 2: The New Batch (USA) (Beta) widescreen";
 
 const GREMLINS2_USA_OPTIONS: &[HackOption] = &[
     // The stage list's entries of the margins' columns made, moving and drawn there (up to 160
@@ -11945,6 +11969,7 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         GREMLINS2_EUROPE,
         GREMLINS2_EUROPE_BETA,
         GREMLINS2_JAPAN,
+        GREMLINS2_USA_BETA,
         DRAGONWARRIOR4_USA,
         DRAGONQUEST4_JAPAN,
         DRAGONQUEST4_JAPAN_REV1,
