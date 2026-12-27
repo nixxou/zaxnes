@@ -27,6 +27,11 @@ NMI (`$E0C5`) goes to the mode menu on `$F7 & $F5 & $20` (Select). The probe's i
 | A12 | builds | Japan (`6DCE4B23`): the USA pack by signatures, run into mission 1. Europe (`A1A0C13F`, PAL) and Europe VC (`6F7649BD`, NTSC header): the USA code moved, `-D EUROPE` + `EUROPE_PLACES`, packs `doubledragon-europe(-vc)-widescreen.zxpk`; Europe checked (margins, objects, level select, invincible, smooth, parity 6000 frames), VC into mission 1. Japan Beta (`41462D21`): code different everywhere (83648 bytes, the stage tables too): not done yet, a port of its own. PlayChoice-10 GoodSet dump: hooks found, not in the game database |
 | A13 | disasm, doc, probes | done (`doubledragonwide/disasm/zaxnes-local`, `probes/`, accessors patch) |
 
+## Not done
+
+- The animated tiles ($0446 records: doors, belts, $CD29) show their ROM frame in the margins
+  until they scroll onto the screen (the decoder reads the stage's screens only).
+
 ## Not checked
 
 - The vertical sections (mission 1's end, mission 4): not reached by the probe's play.

@@ -212,6 +212,16 @@ included).
 - A PlayChoice-10 dump of the USA build (a GoodSet file, not in the game database) has every hook
   and check; it has no catalogue entry.
 
+Every enemy the original makes is still made: the lists' entries are made by free slots, not by
+the view, so the margins move no spawn. An enemy the original removes 64 pixels past the edge lives
+on in a margin until it is beaten or leaves the wide band; the list's next entry, made when a slot
+frees, comes then (later, never lost).
+
+Not done: the animated tiles. The game animates some tiles of a stage (its `$0446` records, 14 at
+most, bank 1 tables `$B662`-`$B715`: doors that open, belts; `$CD29`, written only where the camera
+sees them). The decoder draws a margin from the stage's screens, so an animated place shows its
+ROM frame there (a door that opened shows closed) until it scrolls onto the screen.
+
 Not checked in the probe: the vertical sections (mission 1's end, mission 4's climbs: the
 decoder places rows by the camera's y, the report gives y), a weapon thrown by Billy, the grey of
 the tint (the probe's picture shows none even when every margin sprite is flagged, while the
