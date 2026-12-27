@@ -57,6 +57,15 @@ with our own ca65/ld65 and its labels) and `supercwide/disasm/cyneprepou4uk`.
       their true place; FL_PART (no victim) and FL_TRACK/FL_PARTS (not moved) split.
 - [x] Code page 1 ($500B = $C1) for the once-a-level routines; lines 120 / 205 / 250.
 
+## Judge round 3 (fixed)
+
+- [x] Probotector II black screen: its IRQ's clear_pattern_tbls ($FFA0) left $8000 on a CHR register,
+      an IRQ inside the NMI's bank switch then switched the wrong register; the component (Europe
+      build only) restores $25 into $8000 at $FFCA. Levels 1, 3, 4, 8 at 7F3 / 7F7 / 763 3000 frames
+      without a stall; parity still exact.
+- [x] Lines: 130 none in the margins (USA level 8 margin 0 lagged 8 at 120), 230 margins' enemies for
+      Probotector II (its 50 Hz frames do more).
+
 ## Choices made
 
 - Enemies in the margins only in the horizontal levels (1, 3, 4, 8): the vertical and overhead
