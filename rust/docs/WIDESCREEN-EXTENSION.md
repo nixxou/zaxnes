@@ -157,8 +157,10 @@ until then.
 | `$500A` | R | the options of the ROM's built-in patch the player turned on, one bit each (see 7) |
 | `$501D` | R | the same options' bits 8-15 (a patch with more than eight options; power-on: as the host set them) |
 | `$501E` | W | with `$5007` bit 6, from the zone: the machine runs that many CPU cycles now, the time of the game's code a hook stands in for (below) |
+| `$5023` | W | with `$5007` bit 6, from the zone: as `$501E`, but write cycles of the game's code (a store's last cycle, a push): no DMA unit starts on them, one that wants the bus waits for the next read (lot WAG-POWERBLADE) |
 | `$501F` | W | with `$5007` bit 6, from the zone: bit 0, the hold kept through the game's code until cleared (the game's routines a hack runs for things the original game does not have) |
 | `$5020` | W | with `$5007` bit 6, from the zone: CPU cycles the machine stays held once the zone is left (a hook's own cycles over the code it stands in for) |
+| `$5021`-`$5022` | R | the machine's CPU cycle count, the held cycles not counted: low byte at `$5021`, whose read latches the high byte for `$5022` (from the zone at `$3021`-`$3022` with `$500B` bit 6, at `$5021`-`$5022` without); a pack measures the game code it runs for objects the original does not have and owes that time back with `$5020` (Power Blade, lot WAG-POWERBLADE). The latch rides in a state's hold block when it is not 0 |
 | `$500B` | R/W | execution zone: bit 7 on, bit 6 its data at `$3000`-`$3FFF`, bits 0-5 the page of the hack pack's code shown at `$2800`-`$3FFF` (`$2FFF` with bit 6) (below) |
 | `$5100`-`$51FF` | W | high byte of the x of sprite *n* = (address & `$FF`) / 4 |
 | `$5300`-`$53FF` | RAM | with `$5007` bit 2: a second page of 64 sprites, OAM format |
@@ -221,7 +223,11 @@ Details:
   zone (`take_stall_cycle(zone_instruction)`); an overclock in progress goes on after it. The last
   cycle of an `RTS`, its dummy read of the return address, is the `RTS`'s own
   (`CpuBus::read_return_address`): a return from the zone into the game is held whole, a return
-  into the zone is the game's. A hook so takes none of the game's frame time: the game keeps its
+  into the zone is the game's. An NMI's or an IRQ's entry taken while the program counter is in
+  the zone is the game's time too (`CpuBus::read_interrupt_dummy`, the two dummy reads of its
+  entry): the zone's instruction is over, no hold is taken, a hold in progress ends there and
+  pays what it owes, and the seven cycles run the machine as the original's entry from the game's
+  own code would. It is stateless: the program counter's address alone decides. A hook so takes none of the game's frame time: the game keeps its
   own lag frames, and its idle loop its count. What the hook stands in for, it gives back: a
   `$501E` write runs the machine that many cycles at once (the game's instructions the patch
   replaced, less the patch's own JSR), a `$5020` write holds the machine that many cycles more
@@ -229,9 +235,16 @@ Details:
   the hold through the game's routines the hack runs for objects of its own (the original game
   never runs them). A DMA unit's stolen cycles always run the machine (`dma_steal`), and one that
   wants the bus during a `$501E` charge takes it there. The board's own clocks stand still too
-  through a hold and its debt (`Cartridge::step_held_cpu_cycle`: an FME-7's IRQ counter of CPU
-  cycles, expansion audio), the cycle still counted for a board that tells writes apart by it
-  (MMC1); the overclock's cycles at line 240 stay the board's time. Not saved in states (a state is made
+  through a hold and its debt (`WideExtension::take_stall` tells `StallCycle::Timeless` from an
+  overclock cycle, `Cartridge::step_held_cpu_cycle`: an FME-7's IRQ counter of CPU cycles,
+  expansion audio, as for Gremlin 2's Japanese FME-7 build), the cycle still counted in
+  `memory.cpu_cycle` for a board that tells writes apart by it (MMC1); the overclock's cycles at
+  line 240 stay the board's time. Five boards still time something from `memory.cpu_cycle` and so
+  see a hold's cycles: `bandai_fcg` (its EEPROM port), `mega_type3` (the coin window),
+  `nrs_mmc1`, `nrs_mmc3` and `misc_n`; none has a pack yet. The stall branch of
+  `NesBus::tick_as` is out of line (`stalled_cycle_as`, `#[cold]`): a game with no stall pays
+  its test alone. The debt's cycles still to run, and the `$5022` latch, ride in a state's hold
+  block (flags in its first byte, which an earlier build wrote as a `bool`). Not saved in states (a state is made
   between frames, never in a hold); a state with the stall at `HOLD` loads with no stall. Cost:
   the hold is the stall's own test, made on the overclock's cold branch; the `RTS` read is the
   fetch it was.
