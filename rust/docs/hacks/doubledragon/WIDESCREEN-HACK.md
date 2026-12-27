@@ -1,0 +1,931 @@
+# Double Dragon (USA): the widescreen hack
+
+This document describes completely the modification of *Double Dragon (USA)* that Zaxnes ships
+as a built-in hack pack. The appendices hold the new code and the build script, which writes every
+hook after checking the bytes it replaces.
+
+Studied from the disassembly in `doubledragonwide/disasm/zaxnes-local` (`SOURCE.txt`): a local
+project of the USA build that rebuilds it byte for byte. Its `HANDOFF.md` was checked at run time
+and is wrong in three places (the objects' x and y are swapped, `$8AAA` is not the sprites' sort,
+`$EDC9` is not the enemies' script); this document gives the corrected facts.
+
+---
+
+## 1. Identity
+
+| | |
+|---|---|
+| Source ROM | *Double Dragon (USA)*, MMC1, 128 KiB PRG, 128 KiB CHR-ROM |
+| Source data (iNES header excluded) | CRC-32 `0F1CC048` |
+| Pack | `doubledragon-widescreen.zxpk` (format 2, NTSC, MMC1) |
+| Other build | *Double Dragon - Sou Setsu Ryuu (Japan)* (`6DCE4B23`): the same pack by its signatures (4 bytes of the PRG differ, none where the hack hooks or checks) |
+| Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), hooks in the fixed bank and in banks 4 and 6; nothing in the game's free space, the ROM keeps its size |
+
+## 2. The game
+
+- **MMC1**, 16 KiB banks: the fixed bank 7 at `$C000`. Bank 6 (the objects' logic) is at `$8000`
+  while the objects run, bank 4 for the collisions (`$FC17`/`$FC09`), bank 0 for the column
+  builder.
+- **The title** waits for Select, not Start: the logo's loop (`$E212`) only waits, and the NMI
+  (`$E0C5`) reads the pad (`$FD3D`: `$F5` new presses, `$F7` held; A `$80`, B `$40`, Select `$20`,
+  Start `$10`) and goes to the mode menu (`$E21A`) on Select. The menu (`$E2C6`) moves its cursor
+  with Select and starts with Start (`$E311`).
+- **The frame.** The main loop (`$E57C`-`$E665`) runs the objects every second frame (`$0502`
+  even: collisions, the enemies' distance sort `$8AAA`, the objects `$D080`, the camera `$E92A`,
+  the scroll's limits `$EAE6`) and builds the sprites on the other (`$E608`, `$FAB1`); it waits
+  for the NMI at `$E656` (`LDA $0107 / BNE`). The play NMI (`$FF16` to `$E0FF` while `$0100` =
+  `$C0`) copies the sprites (`$E104`), uploads the VRAM buffer (`$CB9E`) and writes the scroll
+  (`$EC6D`, at `$E136`, or `$E147` on a frame the main loop has not finished).
+- **The camera** is `$DB`-`$DE` (x, then y; y counts up from the stage's bottom); the PPU's scroll
+  is the camera less `$39` (`$EC08`, on the frame the sprites are built). The camera is bounded by
+  the section's box (`$0507`-`$050E`: x min, x max, y min, y max; the next section's at
+  `$050F`), set from the sections' records (bank 6 `$9982`); a section's enemies must be beaten
+  before the box opens.
+- **The stage's screens.** A stage is mission `$3D`, area `$3E`; its index `$3D` x 8 + `$3E` x 2
+  reads three tables of the fixed bank (`$C991`): `$C000` the stage's grid of screens (8 a row),
+  `$C01E` the 16 KiB PRG bank of its screens, `$C03C` its CHR banks per screen (right after the
+  grid: the grid's size is the distance). A screen's byte is an offset into the bank's table at
+  `$8000`: its 30 rows' addresses (bottom row first), then its 64 attribute bytes, a nametable's
+  layout (`$CA03`). The game scrolls a plane of two nametables one above the other (horizontal
+  mirroring): the world's row y at the ring row y mod 60, ring row 0 at `$2BA0`, 29 at `$2800`,
+  30 at `$23A0`, 59 at `$2000` (`$C127`/`$C163`), the columns and rows queued in `$0528` and
+  uploaded by the NMI. The status bar is drawn under a raster split (`$EC79`, sprite 0).
+- **The objects** are 8 slots, each field a table of 8 from `$4A`: the state `$4A` (bit 7 alive,
+  bits 5-6 the class: 0 a player, `$20` an enemy, `$40` a weapon, `$60` an item), x on 16 bits in
+  world pixels (`$5A` low, `$62` high), the depth `$72`/`$7A`, the action `$03A8`, the life
+  `$03B4`. The collisions take 16-bit distances (bank 4 `$ABFC`, a distance past 255 counted 255).
+- **The sprites** are built in the fixed bank (`$F89E`): each sprite at the object's x less the
+  camera plus `$39` plus its offset, on 16 bits (`$05:$04`), left out (`$FA31`) when its x is below
+  4, its y below `$2B` or a high byte is not 0 (`$FA1F`); the OAM is filled from `$02FC` down
+  (`$0503`).
+- **The band.** `$8BEE` (bank 6) tells whether an object is within 192 pixels of the screen's
+  middle (`[camera - 64, camera + 320)`): the removal of the enemies and items past it (`$8BD2`,
+  `$8BE5`), and some waiting enemies' triggers.
+- **The enemies** come from the sections' lists (bank 6 `$91EC`, `$924C`): each entry, as an enemy
+  slot frees (`$041E` the entries left), is made at its list's world x and waits (action 3,
+  `$86A4`) until a trigger of its type wakes it: its screen x below the entry's threshold
+  (`$8856`), the band test, or the player's distance. Many stand drawn (frame 2) while they wait,
+  where they were made: past the screen in the original. No code makes enemies at the screen's
+  edge: there are no generators.
+- **The weapons** (class `$40`): one held keeps its holder in `$039E` (`$A8F3`), `$FF` once let go
+  or thrown (`$D9E9`); one in flight is removed at the screen's edges (`$DE00`: x at or below the
+  camera, or past camera + 256).
+- **The damage**: a hit's (bank 4 `$AA6F`, `LDA $03B4,X ... SBC $03D0,X`) and the other path's
+  (bank 6 `$B5B1`, `SBC $2D`), both on the life `$03B4`. No debug or invincibility flag was found
+  in the title, menu and play code read; no stage select either (the menu has the story game for
+  one or two players and the versus game).
+- **A new game**: the menu clears the players' records (`$06AB` player 1, `$06B7` player 2: the
+  mission, the area, the lives...; `$E2A4`), the versus game puts its arena there (`$E335`), and
+  the record is loaded when a mission starts (`$F467`).
+
+## 3. The hack
+
+- **The margins** are Zaxnes' margin decoder for this game
+  (`rust/crates/zax-nes/src/wide_decode/doubledragon.rs`): every tile of the margins from the
+  stage's screens as the game builds its columns (`$C805`, `$CA03`: the grid, the screen's rows
+  and attribute bytes). A row is placed by its nametable row against the camera, and checked
+  against the centre: a row of which fewer than 6 of its 32 columns show the stage (the status
+  bar, the title, the "Mission" cards, the menu) keeps empty margins. Past the stage's grid the
+  margins are empty. The game hides the leftmost 8 pixels and draws the next column there: the
+  decoder draws that column too.
+- **The frame's settings** (`wide_nmi`, `$E136` and `$E147` in place of `JSR $EC6D`): the margin
+  asked for (248), the objects' margin OM (the host's margin, at most 248, whole tiles; 0 with
+  `margin_enemies` off), the CPU time, the sprites' high bytes kept per page (`$5007` bit 5); then
+  the game's scroll write. A only: the NMI's X and Y are the game's.
+- **The objects in the margins** (`margin_enemies`). The game keeps its objects on 16-bit x's and
+  off the screen. The hack:
+  - `wide_spr_start` (`$E608`, in place of `JSR $FAB1`): the sprite page declared at `$500C` (its
+    high bytes and tints cleared), then the game's build;
+  - `wide_hidden` (`$FA31`, the build's "left out", in place of `LDA #$F8 / STA $0200,X / BNE`):
+    a sprite the game leaves out is placed (`$FA38`) when its x falls in a margin (high byte `$FF`
+    from 256 - OM, or 1 below OM; its y passing the game's tests), its high byte written at
+    `$3100` + its OAM offset; the others left out as the game's. The sprites the game places cost
+    nothing more;
+  - `wide_band` (bank 6 `$8C1D`, in place of `BNE / LDA $25 / CMP #$C0 / BCS`): the removal band
+    is 192 + OM pixels from the screen's middle; an object within 192 pixels is in it whatever OM,
+    at the game's cost. The removal is told from the triggers by its call's return address on the
+    stack (`$8BE7`, the `JSR $8BEE` at `$8BE5`). In the wide band, a distance of 256 or more leaves
+    `$25` at `$FF`: a waiting enemy's type reads its bit 7 as "128 pixels or more" (`$877C`, D22);
+  - `wide_fly` (`$DE00`, in place of `LDA $62,X / BMI`): a weapon in flight is removed OM past the
+    screen's edges (as the game, x at or below the camera less OM, or past camera + 256 + OM; the
+    game's scratch `$15`/`$16` left as it leaves them): one an enemy throws from a margin flies on,
+    instead of vanishing at once.
+
+  The game's logic is untouched: the collisions and the enemies' moves are of the 16-bit positions
+  already, as in the original (a scan of banks 4-7 found no 8-bit compare of two objects' x).
+  Checked with objects put in each margin (x -60 and 300, camera 0): both drawn at their places.
+- **Asleep enemies** (`margin_freeze`, on; tint `margin_freeze_tint`, on). A section's waiting
+  enemy stands where its list made it until its trigger: past the screen in the original, in a
+  margin here. With `margin_freeze` on, the triggers stay the game's: the enemy is asleep in the
+  margin until the original wakes it (the band test's 192, `wide_band`; the screen x threshold,
+  `wide_trigger`, bank 6 `$8863`), and its sprites are greyed with the tint (`sprite_tint`: an
+  enemy, action 3, its sprite in a margin; `$3101` + its offset, bit 0). With it off, both
+  triggers move out by OM and the enemy wakes as soon as the wide view reaches it. Checked in
+  mission 3 at margin 248: the forest's first waiting enemy (x 400, frame 2) stays asleep there with
+  the option on until the camera brings it within the game's band; with it off it walks in at
+  once. A hit wakes an enemy as in the game (its state changes).
+- **Billy's attacks** (`billy_attacks_4_3`, on). Billy cannot leave the screen (the camera follows
+  him within the section's box); his reach into the margins is the weapons he throws. `wide_owner`
+  (`$D9B7`, in place of `LDY $039E,X / CPY #$FF`) marks a held weapon by its holder's class while
+  it is held; the mark stays once it is thrown. On: a weapon a player threw is removed at the
+  screen's edges, as in the original (`wide_fly` with no margin for it). Off: it flies on into the
+  margins (OM past the edges) and hits the enemies there (the collisions are 16-bit).
+- **CPU time.** With `no_slowdown` off the hack asks for no overclock: measured 2400 frames from
+  power-on with the same inputs (the menu, mission 1 fought), the frame counter `$0501` is `$F0`
+  as the original's at margin 0 and at margin 128 with the enemies; with 1 line it is ahead (fewer
+  lag frames than the original: 2 lines `$F2`, 4 `$F5`, 8 `$FB`). Zaxnes ends the overclock at the
+  main loop's wait (`$E656`). The hooks were written so that at margin 0 they cost no lag frame:
+  the sprites at the build's "left out" path only, the band's test taking the game's path for any
+  object within 192 pixels.
+- **No slowdown** (component `no_slowdown`, on): the play NMI's sprite copy (`$E104`,
+  `JSR $FE14`) becomes `JSR wide_clock`: overclock 255 first; `wide_nmi` then leaves it.
+- **Smooth scrolling** (component `smooth_scroll`): the main loop's scroll of the next picture
+  (`$E5F3`, `JSR $EC08`, the frame the sprites are built) keeps the camera as the PPU will be
+  scrolled to it (x less `$39`; y as 0 less `$DD:$DE`, the world's y counting up); the main loop's
+  wait for the NMI (`$E651`, `LDA #$01 / STA $0107`) reports it each frame of play (x and y,
+  status 5). The camera moves by whole pixels: no fraction.
+- **Invincible** (component `invincible`): `wide_hit` (bank 4 `$AA6F`) and `wide_hit_y` (bank 6
+  `$B5B1`) give a player (class 0) his life unchanged and an enemy the game's damage. The falls
+  (missions 2 to 4) stay deadly: the label says so.
+- **Level select** (component `level_select`): on the mode menu, Right moves the starting mission
+  on (1, 2, 3, 4, then 1) and Left back (`wide_menu`, `$E2C9`, in place of `LDA $F7 / AND $F5 /
+  AND #$20`, the game's Select test kept); Start then starts the story game there: `wide_start`
+  (`$E32F`, in place of `DEC $33 / LDA $32 / BEQ`) writes the mission into both players' records,
+  the area 0, as the menu's start of a game (the versus game keeps its arena). Billy's moves are
+  those of a new game.
+
+**Not here, for this game:**
+
+- *Edge spawns* (`margin_edge_spawns`): the game has no generators. Every enemy comes from a
+  section's list (bank 6 `$91EC`), at the list's world x, and waits for its trigger (`$86A4`); no
+  code makes an enemy at the screen's edge. The triggers are the lists' read-ahead of this game:
+  `margin_enemies` and `margin_freeze` cover them.
+- *The reserve* (`margin_reserve`) and *slotless sleepers* (`margin_freeze_slotless`): the number
+  of enemies is the game's. A section's entries are made one by one as an enemy slot frees, not
+  when the view reaches them (`$91EC`: the entries left, `$041E`, and a free slot, `$0427` bit 7),
+  so the wide view makes no entry earlier and none ever waits for a slot because of the margins;
+  an asleep enemy holds the slot the original gives it at the same moment.
+
+## 4. Options and aids
+
+| Key | Bit | Default | What it does |
+|---|---|---|---|
+| `margin_enemies` | 0 | on | the objects off the screen drawn in the margins, removed past the margin, the weapons in flight too |
+| `invincible` | 1 | off | no damage to the players from hits (falls still kill) |
+| `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
+| `smooth_scroll` | 3 | off | the camera reported to Zaxnes for the smooth scrolling |
+| `level_select` | 4 | off | Right / Left on the mode menu: the starting mission |
+| `margin_freeze` | 5 | on | the waiting enemies keep the game's triggers: asleep in the margins until the original wakes them |
+| `margin_freeze_tint` | 6 | on | those asleep enemies in grey |
+| `billy_attacks_4_3` | 7 | on | the weapons Billy throws removed at the 4:3 edge |
+
+With a margin of 0, or `margin_enemies` off, the game is the original: from power-on with the
+same inputs (the menu, mission 1 fought and walked, 6000 frames), RAM identical to the ROM without
+the pack at margin 0 and at margin 128 with the options off, not one byte apart (the stack
+included).
+
+## 5. Checks
+
+- The model against the nametables (the game's own drawing), mission 1 at camera x `$76`: 31 of
+  32 tiles of each of the 24 playfield rows the same (the column the game was drawing), the
+  attributes of 30 to 32 of 32; the status bar's rows 0 of 32 (kept empty by the self-check).
+- Played (M = 128): mission 1 walked right, the margins show the street before and after;
+  missions 2, 3 and 4 started through the level select, their right margins drawn; the "Mission"
+  card and the title plain.
+- Objects (M = 128): two enemies put at x -60 and 300 (camera 0) drawn there; the forest's waiting
+  enemy asleep (see 3).
+- Invincible: mission 1 from power-on, standing among the first enemies 16000 frames: the life `$40`
+  and the 2 lives kept (without the option: `$40` to `$0F` by frame 3000, a life lost by 4000).
+- Level select: one, two and three Rights on the menu, then Start: `$3D` = 1, 2, 3 in play
+  (missions 2, 3 and 4).
+- Smooth scrolling (the probe's `SMOOTHLOG`, mission 1 from its start, Right held, 2700 frames):
+  127 moving frames, the reported camera equal to the PPU's playfield scroll on 126 (the other a
+  whole nametable apart: a constant offset), at margin 128 and at margin 0.
+- Parity: see 4.
+
+Not checked in the probe: the vertical sections (mission 1's end, mission 4's climbs: the
+decoder places rows by the camera's y, the report gives y), a weapon thrown by Billy, the grey of
+the tint (the probe's picture shows none even when every margin sprite is flagged, while the
+flags are written: a probe matter, to see in the app).
+
+### A. `src/wide.s`
+
+```asm
+; Double Dragon (USA) widescreen hack: the code the patched places call.
+;
+; Assembled for $2000: the zone fantome, which Zaxnes shows to instruction fetches only from
+; power-on, the extension unlocked; the game's data reads there still reach the PPU, so the code
+; reads no data of its own (immediates and the extension's RAM). Its registers and RAM are at
+; $3000-$3FFF. Talks to the Zaxnes widescreen extension (rust/docs/WIDESCREEN-EXTENSION.md).
+;
+; The margins are the decoder's (rust/crates/zax-nes/src/wide_decode/doubledragon.rs): the
+; stage's screens, from the game's own screen data.
+;
+; MMC1, 16 KiB banks: the fixed bank 7 at $C000; bank 6 (the objects' logic) at $8000 while the
+; objects run, bank 4 for the collisions. The play NMI ($E0FF) ends with JSR $EC6D (the scroll's
+; write), at $E136 or, on a frame the main loop has not finished, $E147: the frame's settings
+; are made there. The main loop runs the objects every second frame ($0502 even) and builds the
+; sprites on the other ($E608); it waits for the NMI at $E656.
+
+EXT             = $3000
+WIDE_HOST       = EXT + $002    ; R: the margin the host offers
+WIDE_REQ        = EXT + $003    ; W: margin asked for
+WIDE_OVERCLOCK  = EXT + $006    ; W: extra CPU time each frame, in scanlines
+WIDE_LAYOUT     = EXT + $007    ; bit 5: the sprites' high bytes kept per sprite page
+WIDE_OPTIONS    = EXT + $00A    ; R: the options' bits 0-7
+WIDE_PAGE       = EXT + $00C    ; W: the sprite page built (its high bytes cleared)
+WIDE_OPTIONS_HI = EXT + $01D    ; R: the options' bits 8-15
+WIDE_SPRHI      = EXT + $100    ; W: sprite n's high byte of x at +4n
+REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
+
+OPT_ENEMIES     = $01           ; bit 0: margin_enemies
+OPT_NO_SLOWDOWN = $04           ; bit 2: no_slowdown
+OPT_ATTACKS_4_3 = $80           ; bit 7: billy_attacks_4_3
+OPT_FREEZE      = $20           ; bit 5: margin_freeze
+OPT_TINT        = $40           ; bit 6: margin_freeze_tint
+
+.ifndef MAX_MARGIN
+MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
+.endif
+OM_MAX          = 248           ; the objects' margin: the sprites' high bytes $FF and 1 cover it,
+                                ; the bands are worked out on 16 bits
+.ifndef HACK_LINES
+HACK_LINES      = 0             ; with the objects' margin: none needed (see the doc's measure)
+.endif
+.ifndef HACK_LINES_0
+HACK_LINES_0    = 0             ; without the objects' margin: none (the measure: the frame counter
+                                ; $0501 the original's over 2400 frames, 1 line gains one frame)
+.endif
+
+; Hack RAM (EXT + $200 up).
+WV_OM           = EXT + $200    ; the objects' margin of this frame (0: the original)
+WV_LO           = EXT + $201    ; scratch
+WV_HI           = EXT + $202
+WV_A            = EXT + $203
+WV_B            = EXT + $204
+WV_START        = EXT + $205    ; level select: the starting mission (0-3)
+WV_CAM          = EXT + $206    ; smooth scrolling: the camera of the next picture, x then y
+WV_CAMOK        = EXT + $20A    ; 1 once kept
+WV_OMLEFT       = EXT + $20B    ; 256 - OM: the left margin's first sprite x
+WV_X            = EXT + $20D    ; the band test's object, kept
+WV_PLAYERW      = EXT + $210    ; per object (8): 1 for a weapon a player held last
+
+; The game.
+SCROLL_TASK     = $EC6D         ; the NMI's scroll write
+SPRITE_BUILD    = $FAB1         ; the sprites' build of the frame (the objects' list by depth)
+SCROLL_SET      = $EC08         ; the main loop's scroll of the next picture from the camera
+SPRITE_PAGE     = $02
+CAMERA_X        = $DB           ; the camera: x low, high; y low, high (y counts up)
+CAMERA_X_HIGH   = $DC
+CAMERA_Y        = $DD
+CAMERA_Y_HIGH   = $DE
+SCROLL_SHIFT    = $39           ; the PPU's scroll is the camera less this
+OBJ_STATE       = $4A           ; per object (8): b7 alive, b5-b6 the class (0: a player)
+OBJ_X           = $5A           ; x low, then high at $62 (world pixels)
+OBJ_XHI         = $62
+OBJ_LAST_X      = $037E         ; the x of the last frame, high at $0386
+OBJ_LAST_XHI    = $0386
+OBJ_ACTION      = $03A8         ; the object's action (bits 0-6; 3: an enemy waiting for its trigger)
+OBJ_LIFE        = $03B4
+OBJ_DAMAGE      = $03D0
+WEAPON_OWNER    = $039E         ; a weapon's holder (the object that threw it)
+PAD_HELD        = $F7           ; A $80, B $40, Select $20, Start $10, Up 8, Down 4, Left 2, Right 1
+PAD_PRESSED     = $F5
+MISSION         = $3D
+AREA            = $3E
+VERSUS          = $32           ; the two players' game (B)
+
+.segment "CODE"
+.org $2000
+
+; ---------------------------------------------------------------------------------------------
+; The frame's settings ($E136 and $E147, in place of JSR $EC6D): the margin asked for, the
+; objects' margin OM (the host's, at most OM_MAX; 0 with margin_enemies off), the CPU time, the
+; sprites' high bytes kept per page; then the game's scroll write.
+wide_nmi:
+    LDA      #MAX_MARGIN
+    STA      WIDE_REQ
+    LDA      WIDE_OPTIONS           ; (A only: the NMI's X and Y are the game's)
+    AND      #OPT_ENEMIES
+    BEQ      :+
+    LDA      WIDE_HOST
+    CMP      #OM_MAX
+    BCC      :+
+    LDA      #OM_MAX
+:   AND      #$F8
+    STA      WV_OM
+    EOR      #$FF
+    CLC
+    ADC      #$01
+    STA      WV_OMLEFT
+    LDA      WIDE_OPTIONS
+    AND      #OPT_NO_SLOWDOWN
+    BNE      @clocked               ; no_slowdown: its component writes 255
+    LDA      WV_OM
+    BEQ      :+
+    LDA      #HACK_LINES
+    BNE      :++
+:   LDA      #HACK_LINES_0
+:   STA      WIDE_OVERCLOCK
+@clocked:
+    LDA      #$20
+    STA      WIDE_LAYOUT
+    JMP      SCROLL_TASK
+
+; ---------------------------------------------------------------------------------------------
+; Enemies in the margins (margin_enemies).
+;
+; The game keeps an object's x on 16 bits, in world pixels ($5A low, $62 high), and keeps its
+; objects off the screen: an enemy is removed only past 192 pixels from the screen's middle
+; (bank 6 $8BEE: [camera - 64, camera + 320)), the collisions take 16-bit distances (bank 4
+; $ABFC, a distance past 255 counted 255). The sprites' build (fixed bank $F89E) places each
+; sprite at the object's x less the camera plus its offset, on 16 bits ($05:$04), and leaves
+; out those whose high byte is not 0 or whose x is below 4 ($FA1F). The hack draws the sprites
+; that fall in a margin, moves the removal band out by OM, and gives the weapons in flight the
+; margins too (their removal at the screen's edges, $DE00).
+
+; The sprites' build starts ($E608, in place of JSR $FAB1): the sprite page declared (its high
+; bytes cleared), then the game's build.
+wide_spr_start:
+    LDA      #SPRITE_PAGE
+    STA      WIDE_PAGE
+    JMP      SPRITE_BUILD
+
+; A sprite the game leaves out ($FA31, in place of LDA #$F8 / STA $0200,X / BNE $FA5A; reached
+; from the tests of $FA1F: x below 4, y below $2B, a high byte not 0): placed at $FA38 when it
+; falls in a margin, its high byte and tint written (X: its OAM offset, the game's $0503; the
+; page's high bytes and tints are cleared at the build's start, so the sprites the game places
+; on the screen cost nothing more). With OM 0, the game's left out.
+wide_hidden:
+    LDA      WV_OM
+    BEQ      @out
+    LDA      $06                    ; the game's y tests
+    CMP      #$2B
+    BCC      @out
+    LDA      $07
+    BNE      @out
+    LDA      $04                    ; the sprite's x: ($05:$04) - 4, the low byte the game writes
+    SEC
+    SBC      #$04
+    STA      WV_LO
+    LDA      $05
+    SBC      #$00
+    BEQ      @place                 ; on the screen (x 252-255): high byte 0
+    CMP      #$01
+    BEQ      @right
+    CMP      #$FF
+    BNE      @out
+    LDA      WV_LO                  ; the left margin: x from 256 - OM
+    CMP      WV_OMLEFT
+    BCC      @out
+    LDA      #$FF
+    BNE      @margin
+@right:
+    LDA      WV_LO                  ; the right margin: x below OM
+    CMP      WV_OM
+    BCS      @out
+    LDA      #$01
+@margin:
+    STA      WIDE_SPRHI,X
+    JSR      sprite_tint
+@place:
+    JMP      $FA38
+@out:
+    LDA      #$F8
+    STA      $0200,X
+    JMP      $FA5A
+
+; The band test (bank 6 $8C1D, in place of BNE / LDA $25 / CMP #$C0 / BCS, its flags those of
+; the high byte): the object's distance to the screen's middle is A:$25 (high, low); out of the
+; band (carry set) from 192 + B. B is OM for the removal (bank 6 $8BE5, its JSR's return $8BE7
+; on the stack under this hook's) and for the waiting enemies' triggers with margin_freeze off;
+; 0 for the triggers with it on (they wake where the game wakes them). An object within 192
+; pixels is in the band whatever B: the game's cost.
+wide_band:
+    BNE      @far
+    LDA      $25
+    CMP      #$C0
+    BCS      :+
+    RTS
+:   LDA      #$00                   ; the high byte 0, the low one past 192
+@far:
+    STA      WV_HI
+    LDA      WV_OM
+    BNE      @wide
+    SEC                             ; OM 0: out, as the game's
+    RTS
+@wide:
+    STX      WV_X
+    TSX
+    LDA      $0104,X                ; the band test's caller
+    CMP      #$8B
+    BNE      @trigger
+    LDA      $0103,X
+    CMP      #$E7
+    BNE      @trigger
+    LDA      WV_OM                  ; the removal
+    JMP      :+
+@trigger:
+    JSR      trigger_margin
+:   LDX      WV_X
+    CLC
+    ADC      #$C0
+    STA      WV_A
+    LDA      #$00
+    ADC      #$00
+    STA      WV_B
+    LDA      $25
+    CMP      WV_A
+    LDA      WV_HI
+    SBC      WV_B
+    BCS      :+
+    LDA      WV_HI                  ; in the band 256 or more away: $25 saturated (the
+    BEQ      :+                     ; game reads its bit 7 as 128 or more, bank 6 $877C)
+    LDA      #$FF
+    STA      $25
+    CLC
+:   RTS
+
+; ---------------------------------------------------------------------------------------------
+; Asleep enemies (margin_freeze and its tint, their bits read by the code).
+;
+; A section's enemies are made from its list (bank 6 $91EC) as slots free, each at its list's
+; world x, and most wait there (their state 3, bank 6 $86A4, by the list's entry type) until a
+; trigger of the screen wakes them: their screen x below the entry's threshold ($8856), or the
+; band test of $8BEE. Waiting, many stand drawn (frame 2) where they were made: past the screen
+; in the original, in the margins here. With margin_freeze on, they keep the game's triggers:
+; asleep in the margins until the original wakes them (greyed with the tint); off, the triggers
+; move out by OM and they wake as soon as the wide view reaches them.
+
+; B of the triggers: 0 with margin_freeze on, OM off.
+trigger_margin:
+    LDA      WIDE_OPTIONS
+    AND      #OPT_FREEZE
+    BNE      :+
+    LDA      WV_OM
+    RTS
+:   LDA      #$00
+    RTS
+
+; The trigger by the screen x (bank 6 $8863, in place of BNE / LDA $15 / CMP $03CC,X / BCS): the
+; enemy's x less the camera is A:$15, 0 or more; not yet (carry set) from its threshold + B.
+wide_trigger:
+    STA      WV_HI
+    JSR      trigger_margin
+    CLC
+    ADC      $03CC,X
+    STA      WV_A
+    LDA      #$00
+    ADC      #$00
+    STA      WV_B
+    LDA      $15
+    CMP      WV_A
+    LDA      WV_HI
+    SBC      WV_B
+    RTS
+
+; The tint of the sprite being placed in a margin: grey (1) when its
+; object ($49) is an enemy still waiting (state 3) and margin_freeze and its tint are on.
+sprite_tint:
+    LDA      WIDE_OPTIONS
+    AND      #(OPT_FREEZE | OPT_TINT)
+    CMP      #(OPT_FREEZE | OPT_TINT)
+    BNE      @none
+    LDY      $49
+    LDA      OBJ_STATE,Y
+    AND      #$60
+    CMP      #$20
+    BNE      @none
+    LDA      OBJ_ACTION,Y
+    AND      #$7F
+    CMP      #$03
+    BNE      @none
+    LDA      #$01
+    BNE      :+
+@none:
+    LDA      #$00
+:   STA      WIDE_SPRHI + 1,X
+    RTS
+
+; A weapon in flight's removal at the screen's edges ($DE00, in place of LDA $62,X / BMI): the
+; game removes it at x <= camera or x > camera + 256 ($DDFB); the hack from OMW past them, OMW
+; being OM, or 0 for a weapon Billy threw while billy_attacks_4_3 is on (as the original).
+wide_fly:
+    LDA      OBJ_XHI,X
+    BMI      @remove
+    JSR      weapon_margin
+    STA      WV_LO
+    LDA      CAMERA_X               ; the game's scratch, as it leaves it: the camera + 256
+    STA      $15
+    LDA      CAMERA_X_HIGH
+    CLC
+    ADC      #$01
+    STA      $16
+    LDA      $15                    ; past the right: camera + 256 + OMW - x < 0
+    CLC
+    ADC      WV_LO
+    STA      WV_A
+    LDA      $16
+    ADC      #$00
+    STA      WV_B
+    LDA      WV_A
+    SEC
+    SBC      OBJ_X,X
+    LDA      WV_B
+    SBC      OBJ_XHI,X
+    BCC      @remove
+    LDA      CAMERA_X               ; past the left: camera - OMW - x >= 0 (none below 0)
+    SEC
+    SBC      WV_LO
+    STA      WV_A
+    LDA      CAMERA_X_HIGH
+    SBC      #$00
+    BCC      @keep
+    STA      WV_B
+    LDA      WV_A
+    SEC
+    SBC      OBJ_X,X
+    LDA      WV_B
+    SBC      OBJ_XHI,X
+    BCS      @remove
+@keep:
+    RTS
+@remove:
+    JMP      $DDFB
+
+; A weapon's holder kept ($D9B7, in place of LDY $039E,X / CPY #$FF, its BEQ kept): while it is
+; held (the holder at $039E,X; $FF once let go or thrown, $D9E9), whether that holder is a player
+; (class 0). A thrown weapon keeps the mark of the hand that threw it.
+wide_owner:
+    LDY      WEAPON_OWNER,X
+    CPY      #$FF
+    BEQ      :++
+    LDA      OBJ_STATE,Y
+    AND      #$60
+    BEQ      :+
+    LDA      #$FF                   ; an enemy's: 0
+:   CLC
+    ADC      #$01
+    STA      WV_PLAYERW,X
+    CPY      #$FF                   ; the game's compare (Y not $FF: Z clear)
+:   RTS
+
+; OMW of weapon X: OM, or 0 when a player threw it (wide_owner's mark) and billy_attacks_4_3 is
+; on. Keeps X.
+weapon_margin:
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ATTACKS_4_3
+    BEQ      @om
+    LDA      WV_PLAYERW,X
+    BEQ      @om
+    LDA      #$00
+    RTS
+@om:
+    LDA      WV_OM
+    RTS
+
+; ---------------------------------------------------------------------------------------------
+; The aids (components: their code runs only while their option is on).
+
+; No slowdown: the play NMI's first call ($E104, in place of JSR $FE14, the sprites' DMA):
+; nearly a frame more of CPU time (overclock 255).
+wide_clock:
+    LDA      #$FF
+    STA      WIDE_OVERCLOCK
+    JMP      $FE14
+
+; Invincible: a hit's damage (bank 4 $AA6F, LDA $03B4,X / BEQ / SEC / SBC $03D0,X / BCS /
+; LDA #0, then the game's STA $03B4,X) is none for a player (class 0): the life stays.
+wide_hit:
+    LDA      OBJ_STATE,X
+    AND      #$60
+    BNE      @damage
+    LDA      OBJ_LIFE,X
+    RTS
+@damage:
+    LDA      OBJ_LIFE,X
+    BEQ      :+
+    SEC
+    SBC      OBJ_DAMAGE,X
+    BCS      :+
+    LDA      #$00
+:   RTS
+
+; The other damage (bank 6 $B5B1, LDA $03B4,Y / BEQ / SEC / SBC $2D / BCS / LDA #0, then the
+; game's STA $03B4,Y): none for a player either.
+wide_hit_y:
+    LDA      OBJ_STATE,Y
+    AND      #$60
+    BNE      @damage
+    LDA      OBJ_LIFE,Y
+    RTS
+@damage:
+    LDA      OBJ_LIFE,Y
+    BEQ      :+
+    SEC
+    SBC      $2D
+    BCS      :+
+    LDA      #$00
+:   RTS
+
+; Smooth scrolling: the main loop's scroll of the next picture ($E5F3, in place of
+; JSR $EC08, the frame the sprites are built): the camera kept as the PPU will be scrolled to
+; it (x less $39).
+wide_cam_keep:
+    JSR      SCROLL_SET
+    LDA      CAMERA_X
+    SEC
+    SBC      SCROLL_SHIFT
+    STA      WV_CAM
+    LDA      CAMERA_X_HIGH
+    SBC      #$00
+    STA      WV_CAM + 1
+    LDA      #$00                   ; y counts up: reported as 0 - y
+    SEC
+    SBC      CAMERA_Y
+    STA      WV_CAM + 2
+    LDA      #$00
+    SBC      CAMERA_Y_HIGH
+    STA      WV_CAM + 3
+    LDA      #$01
+    STA      WV_CAMOK
+    RTS
+
+; The main loop's wait for the NMI ($E651, in place of LDA #$01 / STA $0107): each frame of
+; play, the camera of the picture the NMI is about to show (x and y), then the game's store.
+wide_smooth:
+    LDA      WV_CAMOK
+    BEQ      :+
+    LDA      WV_CAM
+    STA      REPORT + 1
+    LDA      WV_CAM + 1
+    STA      REPORT + 2
+    LDA      WV_CAM + 2
+    STA      REPORT + 4
+    LDA      WV_CAM + 3
+    STA      REPORT + 5
+    LDA      #$05                   ; x and y
+    STA      REPORT
+:   LDA      #$01
+    STA      $0107
+    RTS
+
+; Level select: the mode menu's wait for its buttons ($E2C9, in place of LDA $F7 / AND $F5 /
+; AND #$20, its BEQ kept): Right pressed moves the starting mission on (1, 2, 3, 4, then 1),
+; Left back; then the game's test of Select.
+wide_menu:
+    LDA      PAD_PRESSED
+    AND      #$01
+    BEQ      :+
+    INC      WV_START
+:   LDA      PAD_PRESSED
+    AND      #$02
+    BEQ      :+
+    DEC      WV_START
+:   LDA      WV_START
+    AND      #$03
+    STA      WV_START
+    LDA      PAD_HELD
+    AND      PAD_PRESSED
+    AND      #$20
+    RTS
+
+; A new game (the menu's start, $E32F, in place of DEC $33 / LDA $32 / BEQ, the flags kept): in the story
+; game ($32 = 0) both players' records ($06AB, $06B7: their mission, then their area and the
+; rest, cleared by the menu, $E2A4) start at the chosen mission; the record is loaded when the
+; mission starts ($F467). The game of two players against each other keeps its arena ($E335).
+wide_start:
+    DEC      $33
+    LDA      VERSUS
+    BNE      :+
+    LDA      WV_START
+    AND      #$03
+    STA      $06AB
+    STA      $06B7
+:   LDA      VERSUS
+    RTS
+
+wide_end:
+```
+
+### B. `tools/build.py`
+
+```python
+"""Builds the Double Dragon (USA) widescreen hack pack.
+
+Usage: python -I tools/build.py <Double Dragon (USA).nes> --pack <out.zxpk>
+
+A Zaxnes hack pack, format 2, written by Zaxnes' shared builder (tools/hackpack.py of Zaxnes, its
+folder in the environment variable ZAXNES_TOOLS): NTSC, MMC1 (8 banks of 16 KiB, the last fixed
+at $C000). A hook's place is a CPU address of the fixed bank, or (16 KiB bank, CPU address). Each
+hook carries the game's bytes it replaces, checked by Zaxnes before it applies them, with checks
+of the game's code the hack relies on. src/wide.s is assembled (ca65 + ld65, run through WSL when
+not on the PATH) for $2000: the zone fantome, which Zaxnes shows to instruction fetches from
+power-on, the extension unlocked, its registers and RAM at $3000-$3FFF. Nothing goes in the
+game's free space and the ROM keeps its size. The margins are the decoder's (Zaxnes,
+wide_decode/doubledragon.rs), from the game's screen data.
+"""
+
+NAME = 'Double Dragon (USA) widescreen'
+SOURCE_CRC = 0x0F1CC048         # Double Dragon (USA), data without the header
+# The builds: (name, region, places moved from the USA's).
+BUILDS = {
+    0x0F1CC048: (NAME, 'ntsc', {}),
+}
+BUILD = BUILDS[SOURCE_CRC]       # set by main() for the build being made
+MAPPERS = (1,)
+PRG_BANKS = 8                   # of 16 KiB
+
+# The widescreen's patches: (place, the game's bytes, the new bytes). The play NMI's scroll
+# write (JSR $EC6D), on a finished frame and on a late one: the frame's settings.
+HOOKS = [
+    (0xE136, '20 6d ec', lambda s: jsr(s['wide_nmi'])),
+    (0xE147, '20 6d ec', lambda s: jsr(s['wide_nmi'])),
+    # The objects in the margins (margin_enemies, its bit read by the code; 0 or no margin: the
+    # game's results): the sprites' build's start (the page declared) and a sprite it leaves out,
+    # the enemies' removal band (bank 6), the weapons in flight's removal at the edges.
+    (0xE608, '20 b1 fa', lambda s: jsr(s['wide_spr_start'])),
+    (0xFA31, 'a9 f8 9d 00 02 d0 22', lambda s: jmp(s['wide_hidden'])),
+    ((6, 0x8C1D), 'd0 22 a5 25 c9 c0 b0 1c', lambda s: jsr(s['wide_band']) + bytes([0xB0, 0x1F])),
+    (0xDE00, 'b5 62 30 f7', lambda s: jmp(s['wide_fly'])),
+    # Billy's attacks (billy_attacks_4_3, its bit read by the code): a held weapon's holder
+    # (LDY $039E,X / CPY #$FF, its BEQ kept), so that a thrown one is known as a player's.
+    (0xD9B7, 'bc 9e 03 c0 ff', lambda s: jsr(s['wide_owner'])),
+    # Asleep enemies (margin_freeze, its bit read by the code): the waiting enemies' trigger by
+    # their screen x (bank 6 $8863, BNE / LDA $15 / CMP $03CC,X / BCS): with margin_freeze off,
+    # moved out by OM as the band's triggers.
+    ((6, 0x8863), 'd0 09 a5 15 dd cc 03 b0 02', lambda s: jsr(s['wide_trigger']) + bytes([0xB0, 0x06])),
+]
+# The game's code the hack relies on: (place, length): the NMI's scroll write, the sprites'
+# build and its "left out" and "placed" ends, the band's removal and its next test, the
+# weapons' removal, the triggers' answers, the main loop's wait.
+CHECKS = [(0xEC6D, 0x0C), (0xFAB1, 0x03), (0xFA1F, 0x12), (0xFA38, 0x05), (0xFA5A, 0x05), ((6, 0x8C25), 0x02),
+          ((6, 0x8C41), 0x02), (0xDDFB, 0x05), ((6, 0x886C), 0x04), ((6, 0x8BE5), 0x08), (0xE656, 0x05)]
+# The aids: (component, label, label_fr, hooks).
+AIDS = [
+    # Invincible: a hit's damage (bank 4, LDA $03B4,X ... LDA #0, then STA $03B4,X) and the
+    # other damage path (bank 6, LDA $03B4,Y ... LDA #0) are none for a player; the falls stay
+    # deadly.
+    ('invincible', 'Invincible (falls still kill)', 'Invincible (les chutes tuent toujours)', [
+        ((4, 0xAA6F), 'bd b4 03 f0 0b 38 fd d0 03 b0 02 a9 00',
+         lambda s: jsr(s['wide_hit']) + jmp(0xAA7C)),
+        ((6, 0xB5B1), 'b9 b4 03 f0 0a 38 e5 2d b0 02 a9 00',
+         lambda s: jsr(s['wide_hit_y']) + jmp(0xB5BD)),
+    ]),
+    # No slowdown: the play NMI's sprites' DMA (JSR $FE14): the overclock first.
+    ('no_slowdown', 'No slowdown', 'Sans ralentissements', [
+        (0xE104, '20 14 fe', lambda s: jsr(s['wide_clock'])),
+    ]),
+    # Smooth scrolling: the main loop's scroll of the next picture (JSR $EC08), kept; reported
+    # at the main loop's wait for the NMI (LDA #$01 / STA $0107), each frame of play.
+    ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'Défilement lissé (RAM du jeu)', [
+        (0xE5F3, '20 08 ec', lambda s: jsr(s['wide_cam_keep'])),
+        (0xE651, 'a9 01 8d 07 01', lambda s: jsr(s['wide_smooth'])),
+    ]),
+    # Level select: the mode menu's test of Select (LDA $F7 / AND $F5 / AND #$20) and its start
+    # of a story game (DEC $33 / LDA $32 / BEQ): the players' records given the chosen mission.
+    ('level_select', 'Level select (Right on the mode menu: next starting mission)',
+     'Choix du niveau (Droite sur le menu des modes : mission de départ suivante)', [
+         (0xE2C9, 'a5 f7 25 f5 29 20', lambda s: jsr(s['wide_menu'])),
+         (0xE32F, 'c6 33 a5 32 f0 0b', lambda s: jsr(s['wide_start']) + bytes([0xF0, 0x0C])),
+     ]),
+]
+
+# ---------------------------------------------------------------------------------------------
+# The builder (16 KiB banks, the last one fixed at $C000).
+
+import os
+import shutil
+import subprocess
+import sys
+import zlib
+
+
+PACK_START = 0x2000
+PACK_SIZE = 0x1000
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+NOP = 0xEA
+
+
+def jsr(target):
+    return bytes([0x20, target & 0xFF, target >> 8])
+
+
+def jmp(target):
+    return bytes([0x4C, target & 0xFF, target >> 8])
+
+
+def pack_place(place):
+    """A place: a CPU address of the fixed last bank, or (bank, address) of a switchable one."""
+    if isinstance(place, tuple):
+        return place
+    assert place >= 0xC000, hex(place)
+    return PRG_BANKS - 1, place
+
+
+def offset_of(place):
+    bank, address = pack_place(place)
+    return bank * 0x4000 + (address & 0x3FFF)
+
+
+def new_bytes(value, sym):
+    """A hook's new bytes: bytes, a hex string, or a function of the symbols."""
+    if callable(value):
+        value = value(sym)
+    if isinstance(value, str):
+        value = bytes.fromhex(value)
+    return bytes(value)
+
+
+def tool(name):
+    return [name] if shutil.which(name) else ['wsl', '-e', name]
+
+
+def wsl_path(path):
+    if shutil.which('ca65'):
+        return path
+    drive, rest = os.path.splitdrive(os.path.abspath(path))
+    return '/mnt/' + drive[0].lower() + rest.replace('\\', '/')
+
+
+def assemble(defines=()):
+    build = os.path.join(ROOT, 'build')
+    os.makedirs(build, exist_ok=True)
+    cfg = os.path.join(build, 'wide.cfg')
+    open(cfg, 'w', newline='\n').write(
+        f'MEMORY {{ CODE: start = ${PACK_START:04X}, size = ${PACK_SIZE:04X}, '
+        'fill = yes, fillval = $FF, file = %O; }\n'
+        'SEGMENTS { CODE: load = CODE, type = ro; }\n')
+    obj = os.path.join(build, 'wide.o')
+    binary = os.path.join(build, 'wide.bin')
+    labels = os.path.join(build, 'wide.labels')
+    subprocess.run(tool('ca65') + ['-g'] + [a for d in defines for a in ('-D', d)]
+                   + [wsl_path(os.path.join(ROOT, 'src', 'wide.s')), '-o', wsl_path(obj)], check=True)
+    subprocess.run(tool('ld65') + ['-C', wsl_path(cfg), '-o', wsl_path(binary), '-Ln',
+                                   wsl_path(labels), wsl_path(obj)], check=True)
+    sym = {}
+    for line in open(labels):
+        parts = line.split()
+        if len(parts) >= 3 and parts[0] == 'al':
+            sym[parts[2].lstrip('.')] = int(parts[1], 16)
+    return open(binary, 'rb').read(), sym
+
+
+def pack(data, out):
+    tools = os.environ.get('ZAXNES_TOOLS')
+    if not tools or not os.path.isfile(os.path.join(tools, 'hackpack.py')):
+        sys.exit('ZAXNES_TOOLS: the rust/tools folder of Zaxnes (its hackpack.py) is needed')
+    sys.path.insert(0, tools)
+    import hackpack
+    extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
+    code, sym = assemble(extra)
+    used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
+    name, region, moved = BUILD
+    result = hackpack.Pack(name, code[:used], region=region, mappers=MAPPERS)
+
+    def hook(group, place, original, new):
+        original = bytes.fromhex(original)
+        new = new_bytes(new, sym)
+        new = new + bytes([NOP]) * (len(original) - len(new))
+        assert len(new) == len(original), place
+        place = moved.get(place, place)
+        at = offset_of(place)
+        assert data[at:at + len(original)] == original, f'{place}: not the expected bytes'
+        group.hook(*pack_place(place), original, new)
+
+    core = result.component('widescreen').group('core', label='Base', label_fr='Base')
+    for place, length in CHECKS:
+        core.check(*pack_place(moved.get(place, place)), length)
+    for place, original, new in HOOKS:
+        hook(core, place, original, new)
+    for component, label, label_fr, places in AIDS:
+        group = result.component(component).group(component, label=label, label_fr=label_fr)
+        for place, original, new in places:
+            hook(group, place, original, new)
+    # Portable savestates: a state made with or without the hack goes on the same in the other
+    # mode (the hack keeps in its RAM only the frame's settings, the level select's choice and
+    # the smooth scrolling's camera).
+    result.states(to_off=True, to_on=True)
+    built = result.build(data, PRG_BANKS * 0x4000)
+    open(out, 'wb').write(built)
+    print(f'{out}: {len(built)} bytes ({used} of code, {len(core.hooks)} hooks), '
+          f'pack CRC {zlib.crc32(built):08X}')
+
+
+def main():
+    image = open(sys.argv[1], 'rb').read()
+    header = 16 if image[:4] == b'NES\x1a' else 0
+    data = image[header:]
+    global BUILD
+    crc = zlib.crc32(data)
+    assert crc in BUILDS, f'not a known build of {NAME[:-11]}'
+    BUILD = BUILDS[crc]
+    if len(sys.argv) > 3 and sys.argv[2] == '--pack':
+        pack(data, sys.argv[3])
+        return
+    sys.exit('usage: build.py <rom> --pack <out.zxpk>')
+
+
+if __name__ == '__main__':
+    main()
+```
