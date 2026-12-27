@@ -4746,6 +4746,26 @@ const TSB_USA_OPTIONS: &[HackOption] = &[
         bit: 3,
         default: false,
     },
+    // The injury check (bank 19 $9E6A, $9E82; season games only) returns at once for a side a
+    // person plays (MAN or COA in $75): its players are never injured. There is no life to lose
+    // otherwise; tackles end the play by the rules and stay.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (no injury to the players of a side a person plays)",
+        label_fr: "Invincible (aucune blessure pour les joueurs d'un camp jou\u{e9} par une personne)",
+        bit: 1,
+        default: false,
+    },
+    // The clock task's waits (bank 18 $A269-$A2C7): Select newly pressed in quarters 1-4 sets the
+    // clock to 0:01, the quarter ends at its next second the game's own way (after the play under
+    // way; the clock stopped, after the next snap).
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select in a game: the clock goes to 0:01, the quarter ends)",
+        label_fr: "Choix du niveau (Select en match : l'horloge passe \u{e0} 0:01, le quart-temps finit)",
+        bit: 4,
+        default: false,
+    },
     // The game's own sprite limiter (bank 23, four loops: a ninth sprite in a band of 16 lines
     // hidden, the hidden ones cycled) made unreachable: no flicker.
     HackOption {
