@@ -502,3 +502,41 @@ fn req_core_113_a_zone_fetch_halted_by_an_oam_transfer_during_rendering_moves_no
         a_zone_fetch_is_the_controls_halted_read(&armed, address, &format!("${address:04X}"));
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// The timeless zone (`$5007` bit 6): its charges and its clock.
+// ---------------------------------------------------------------------------------------------
+
+/// The zone's machine with `$5007` bit 6, held by a first fetch from the zone.
+fn held_zone_machine() -> zax_nes::NesBus {
+    let (_, mut bus) = zone_machine(&[0x4C, 0x00, 0x80], &[0xEA; 64], 0);
+    bus.write(0x5007, 0x40);
+    bus.read_code(0x2000);
+    assert!(bus.ppu().wide().holding());
+    bus
+}
+
+#[test]
+fn a_write_cycle_charge_at_5023_runs_the_machine_that_many_cycles_from_the_5000_window() {
+    for register in [0x501E, 0x5023] {
+        let mut bus = held_zone_machine();
+        let before = bus.cycle_count();
+        bus.write(register, 5);
+        assert_eq!(
+            before + 5,
+            bus.cycle_count(),
+            "${register:04X}: the write's own cycle held, the five charged ones the game's"
+        );
+        assert!(bus.ppu().wide().holding(), "${register:04X}: the hold back on");
+    }
+}
+
+#[test]
+fn the_cycle_count_reads_through_the_5000_window() {
+    let mut bus = held_zone_machine();
+    let cycles = bus.cycle_count();
+    let low = bus.read(0x5021);
+    let high = bus.read(0x5022);
+    assert_eq!(cycles.to_le_bytes()[0], low, "held: the count stands still");
+    assert_eq!(cycles.to_le_bytes()[1], high, "the high byte $5021 latched");
+}
