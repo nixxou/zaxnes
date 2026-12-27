@@ -402,7 +402,9 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         icehockey::SOURCE_CRC => Some(&icehockey::IceHockey),
         lifeforce::SOURCE_CRC => Some(&lifeforce::LIFE_FORCE),
         startropics::SOURCE_CRC => Some(&startropics::StarTropics),
-        willow::SOURCE_CRC => Some(&willow::Willow),
+        willow::SOURCE_CRC | willow::SOURCE_CRC_EUROPE | willow::SOURCE_CRC_JAPAN => {
+            Some(&willow::Willow)
+        }
         crc if kidicarus::OTHER_CRCS.contains(&crc) => Some(&kidicarus::KidIcarus),
         kidicarus::SOURCE_CRC => Some(&kidicarus::KidIcarus),
         tmnt2::SOURCE_CRC => Some(&tmnt2::Tmnt2),
