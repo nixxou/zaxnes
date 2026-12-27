@@ -16,6 +16,7 @@
 mod adventure_island;
 mod batman;
 mod bioniccommando;
+mod bladesofsteel;
 mod tmnt3;
 mod icehockey;
 mod lifeforce;
@@ -390,6 +391,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         bioniccommando::SOURCE_CRC | bioniccommando::SOURCE_CRC_EUROPE => {
             Some(&bioniccommando::BionicCommando)
         }
+        bladesofsteel::SOURCE_CRC => Some(&bladesofsteel::BLADES_OF_STEEL),
         tmnt3::SOURCE_CRC => Some(&tmnt3::Tmnt3),
         icehockey::SOURCE_CRC => Some(&icehockey::IceHockey),
         lifeforce::SOURCE_CRC => Some(&lifeforce::LIFE_FORCE),
