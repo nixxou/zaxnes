@@ -5223,6 +5223,15 @@ const RYGAR_USA_OPTIONS: &[HackOption] = &[
         bit: 1,
         default: false,
     },
+    // Up or Down held and Select pressed in play (bank 6 $802D, not paused): the next or previous
+    // of the 16 areas' first entrances, entered as a door enters it ($1D, state 6).
+    HackOption {
+        key: "level_select",
+        label: "Level select (hold Up or Down, press Select: next or previous area)",
+        label_fr: "Choix du niveau (Haut ou Bas maintenu, Select : zone suivante ou pr\u{e9}c\u{e9}dente)",
+        bit: 4,
+        default: false,
+    },
 ];
 
 /// The options of the Kirby's Adventure pack.
