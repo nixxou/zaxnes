@@ -49,10 +49,19 @@ pub const EUROPE: Tmnt = Tmnt {
     overworld: 0xDB3C,
 };
 
+/// Gekikame Ninja Den (Japan, and its Virtual Console): the same routines and tables, the fixed
+/// bank's code from `$CA40` moved by 31 bytes.
+pub const JAPAN: Tmnt = Tmnt {
+    side: 0xD849,
+    overworld: 0xDB3E,
+};
+
 /// CRC-32 of the USA build's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0xEE92_1D8E;
 /// The same of the European builds: Europe, Europe (Virtual Console), Italy.
 pub const EUROPE_CRCS: [u32; 3] = [0x00AD_1189, 0x8010_7F84, 0x6F27_300B];
+/// The same of the Japanese builds: Gekikame Ninja Den, its Virtual Console.
+pub const JAPAN_CRCS: [u32; 2] = [0x64A0_2715, 0xAAE9_E72F];
 
 const CAMERA_X: u16 = 0x004F;
 const CAMERA_X_PAGE: u16 = 0x0050;
