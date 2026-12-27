@@ -5004,12 +5004,14 @@ const STARTROPICS_USA_OPTIONS: &[HackOption] = &[
     },
     // A person the game would hold still off the screen (past $80 / $87 pixels of Mike) is drawn
     // in the margin but neither wanders nor blocks ($AC49, $ADD1) until the game's own band takes
-    // it; off, the people act in the margins. A dungeon's margin enemies are always held as the
-    // game holds them off the screen (no chase, shot nor contact: 8-bit screen coordinates).
+    // it; a dungeon's margin enemy is held as the game holds it off the screen (no chase, shot nor
+    // contact) until the screen takes it or a shot of Mike's reaches it. Off, both act in the
+    // margins: the enemies are on the screen for the game with a ninth bit of x in every compare
+    // with Mike, his weapon and the shots (bank 24 AI, bank 25 Combat, bank 27 projectiles).
     HackOption {
         key: "margin_freeze",
-        label: "Asleep in the margins (people still until near Mike, as in the original)",
-        label_fr: "Endormis dans les marges (personnages immobiles jusqu'\u{e0} \u{ea}tre pr\u{e8}s de Mike, comme l'original)",
+        label: "Asleep in the margins (people and enemies wait until the original screen reaches them)",
+        label_fr: "Endormis dans les marges (personnages et ennemis attendent que l'\u{e9}cran d'origine les atteigne)",
         bit: 5,
         default: true,
     },
@@ -5048,15 +5050,27 @@ const STARTROPICS_USA_OPTIONS: &[HackOption] = &[
         bit: 1,
         default: false,
     },
-    // The game's own debug start (bank 30 $8001 set; its walk through walls, bank 29 $A190, kept
-    // off): at power-on, Select+Start opens the chapter select and Start the dungeon select. The
-    // game saves nothing after that start.
+    // The game's own debug start (bank 30 $8001 set): at power-on, Select+Start opens the
+    // chapter select and Start the dungeon select; a game begun there is never saved. Its other
+    // debug tests are kept off: Start walking through walls (bank 29 $A190), Select held making a
+    // dungeon left by its entrance finished and saved (bank 31 $E411), Select alone starting the
+    // ending (bank 31 $E140, to the title instead). A game begun from the title saves as usual.
     HackOption {
         key: "level_select",
-        label: "Level select (at power-on: Select+Start chapters, Start dungeons; no saving)",
-        label_fr: "Choix du niveau (\u{e0} l'allumage : Select+Start chapitres, Start donjons ; sans sauvegarde)",
+        label: "Level select (at power-on: Select+Start chapters, Start dungeons; those games are not saved)",
+        label_fr: "Choix du niveau (\u{e0} l'allumage : Select+Start chapitres, Start donjons ; ces parties ne sont pas sauvegard\u{e9}es)",
         bit: 4,
         default: false,
+    },
+    // On: Mike's shots are removed at the 4:3 screen's edge as in the original (bank 26 $AFBD).
+    // Off, in a wide room, they fly on into the margins (within the room) with a ninth bit of x,
+    // hit the enemies there (16-bit Combat_CheckWeapon1/2) and wake an asleep one they reach.
+    HackOption {
+        key: "mike_attacks_4_3",
+        label: "Mike's shots limited to the 4:3 screen",
+        label_fr: "Tirs de Mike limit\u{e9}s \u{e0} l'\u{e9}cran 4:3",
+        bit: 7,
+        default: true,
     },
 ];
 
