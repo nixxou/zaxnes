@@ -25,6 +25,7 @@ mod lifeforce;
 mod startropics;
 mod kidicarus;
 mod tmnt2;
+mod rivercityransom;
 mod blastermaster;
 mod castlevania;
 mod castlevania3;
@@ -403,6 +404,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         crc if kidicarus::OTHER_CRCS.contains(&crc) => Some(&kidicarus::KidIcarus),
         kidicarus::SOURCE_CRC => Some(&kidicarus::KidIcarus),
         tmnt2::SOURCE_CRC => Some(&tmnt2::Tmnt2),
+        rivercityransom::SOURCE_CRC => Some(&rivercityransom::RiverCityRansom),
         crc if ninjagaiden::OTHER_CRCS.contains(&crc) => Some(&ninjagaiden::NinjaGaiden),
         batman::SOURCE_CRC | batman::SOURCE_CRC_EUROPE => Some(&batman::USA),
         batman::SOURCE_CRC_JAPAN => Some(&batman::JAPAN),
