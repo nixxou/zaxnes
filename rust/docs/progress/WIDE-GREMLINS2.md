@@ -40,6 +40,9 @@ Branch `feat/wag-gremlins2` (from `feat/wide-new`), packs repository branch `wag
   the game's cycles it stands in for, game calls for objects the original lacks run held, an
   asleep enemy the game made is charged its class's measured handler, interrupts taken in the zone
   get their 7 entry cycles back. Margin 0: the original's lag frames one for one in a heavy scene.
+  Margin 128, freeze off: 40 lag frames one for one to frame 3280, then a DMC fetch in the pad
+  read parts the paths. The earlier 39 for 57 came from the scene: its copies overwrote slot 4,
+  where the hack kept a live enemy (entry `$14`), so the hack's scene had one enemy less.
 - Core: the board's clocks stand still in a zone hold and its debt (the FME-7 split).
 - The game's latent crash (an NMI in a handler of another bank, `$E6`) avoided by the hack.
 
