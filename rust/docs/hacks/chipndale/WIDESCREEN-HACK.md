@@ -15,7 +15,12 @@ black bars under the windows, owner's movie of 2026-12-26). Where the map has no
 (a cell of screen 0 or off the grid: zone A's shaft stands alone on its row of the map, a zone's
 ends), the decoder goes on with the block that fills most of that row of blocks on the screen
 the camera shows (sky, fence, pavement): the game's backdrop colour is black and its sky a block,
-so these places were black squares (owner's movie of 2026-12-26). Option `margin_fill`. The hack does the objects: the zone's enemies spawn, show and live in
+so these places were black squares (owner's movie of 2026-12-26). Option `margin_fill`. A
+margin's column the nametables still hold for the place shows what the game drew there when 24
+of its 30 rows show the map and the others were written later (a crate taken away), in the
+nametables' sub-palette where the tile is not the map's: in the lab, the taken crates showed as
+brown squares, and ring columns never drawn for the place passed on a few blank rows and showed
+junk (owner's movie mv5). The hack does the objects: the zone's enemies spawn, show and live in
 the margins (asleep there until the original screen reaches them, with the option
 `margin_freeze`), the crates the rangers throw fly on into the margins and hit the enemies there
 (unless `chip_attacks_4_3`), and, as components of their own, the camera reported to Zaxnes for
