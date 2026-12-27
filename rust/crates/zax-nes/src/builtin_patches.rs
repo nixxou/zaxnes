@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 157] = [
+const CATALOGUE: [BuiltinPatch; 160] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4650,9 +4650,9 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         source_crc: 0x8AB5_2A24,
         // A hack pack (`bladesofsteelwide`, `tools/build.py --pack`): the code in the zone fantome, the
         // hooks checked and applied by the core. The margins are the margin decoder's
-        // (`wide_decode/bladesofsteel.rs`: the rink from what the screen showed). The main loop
-        // stirs the random number between NMIs: no idle loop, and the widescreen runs code only at
-        // the reset.
+        // (`wide_decode/bladesofsteel.rs`: the rink from the game's map in bank 1). The game runs
+        // in its NMI; the main loop at $C1FB only stirs the random number $24 until the next one:
+        // the overclock ends there, so an NMI on time gets no extra turns of it.
         bps: &[],
         pack_file: "bladesofsteel-widescreen.zxpk",
         options: BLADESOFSTEEL_USA_OPTIONS,
@@ -4662,7 +4662,61 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: None,
+        idle_loop: Some((0xC1FB, 0xC203)),
+    },
+    BuiltinPatch {
+        name: BLADESOFSTEEL_USA_VC,
+        game: "Blades of Steel",
+        rom_name: "Blades of Steel (USA) (Virtual Console)",
+        source_crc: 0x1394_B713,
+        // The USA pack: this release has the same code where the hack hooks and checks it (5
+        // bytes of the fixed bank differ, $ED12-$ED2A); the margin decoder of the USA.
+        bps: &[],
+        pack_file: "bladesofsteel-widescreen.zxpk",
+        options: BLADESOFSTEEL_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC1FB, 0xC203)),
+    },
+    BuiltinPatch {
+        name: BLADESOFSTEEL_EUROPE,
+        game: "Blades of Steel",
+        rom_name: "Blades of Steel (Europe)",
+        source_crc: 0xC0ED_EDD0,
+        // The USA hack built for the European ROM (`bladesofsteelwide`, `tools/build.py`): every
+        // hook and check at the USA's place; a PAL pack. The decoder reads bank 1's map tables,
+        // moved in this build, from the code's operands.
+        bps: &[],
+        pack_file: "bladesofsteel-europe-widescreen.zxpk",
+        options: BLADESOFSTEEL_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC1FB, 0xC203)),
+    },
+    BuiltinPatch {
+        name: BLADESOFSTEEL_EUROPE_VC,
+        game: "Blades of Steel",
+        rom_name: "Blades of Steel (Europe) (Virtual Console)",
+        source_crc: 0x8110_29EE,
+        // The Europe pack: this release has the same code where the hack hooks and checks it.
+        bps: &[],
+        pack_file: "bladesofsteel-europe-widescreen.zxpk",
+        options: BLADESOFSTEEL_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC1FB, 0xC203)),
     },
     BuiltinPatch {
         name: SUPERDODGEBALL_USA,
@@ -5029,6 +5083,12 @@ const TMNT3_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the Blades of Steel (USA) widescreen patch.
 pub const BLADESOFSTEEL_USA: &str = "Blades of Steel (USA) widescreen";
+/// Name of the Blades of Steel (USA) (Virtual Console) widescreen patch.
+pub const BLADESOFSTEEL_USA_VC: &str = "Blades of Steel (USA) (Virtual Console) widescreen";
+/// Name of the Blades of Steel (Europe) widescreen patch.
+pub const BLADESOFSTEEL_EUROPE: &str = "Blades of Steel (Europe) widescreen";
+/// Name of the Blades of Steel (Europe) (Virtual Console) widescreen patch.
+pub const BLADESOFSTEEL_EUROPE_VC: &str = "Blades of Steel (Europe) (Virtual Console) widescreen";
 
 const BLADESOFSTEEL_USA_OPTIONS: &[HackOption] = &[
     // The skaters and the puck drawn in the margins (their x on 16 bits, the game's own
@@ -7890,6 +7950,9 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         LF_USA,
         TMNT3_USA,
         BLADESOFSTEEL_USA,
+        BLADESOFSTEEL_USA_VC,
+        BLADESOFSTEEL_EUROPE,
+        BLADESOFSTEEL_EUROPE_VC,
         SUPERDODGEBALL_USA,
         ADVENTUREISLAND2_USA,
     ];
