@@ -1,18 +1,28 @@
-# WIDE: Super C (USA)
+# WIDE-SUPERC: Super C (USA) widescreen
 
-Night lot of 2026-12-27, game 14 of the list (`widescreen-nuit/PROMPT.md`).
+Branches: Zaxnes `feat/wag-superc` (worktree `G:/3DSen/wt-ag-superc`), packs `wag-superc`
+(`G:/3DSen/zxpk-ag-superc/supercwide`). ROM: Super C (USA), MMC3, data CRC `305B4E62`.
 
-## State: not done (the disassembly only)
+## Disassembly
 
-Done: cyneprepou4uk's disassembly (`supercwide/disasm/cyneprepou4uk`), rebuilt byte for byte
-without running the folder's scripts (`prep_without_lua.py` does preparations.lua's work, then
-our own ca65/ld65: SHA-1 `32F706C6...`, data CRC `305B4E62`); the probe wrapper (`sc.sh`).
+`supercwide/disasm/vermiceli` (vermiceli/nes-super-c `be6ccce`, annotated, rebuilt byte for byte
+with our own ca65/ld65 and its labels) and `supercwide/disasm/cyneprepou4uk`.
 
-## Why it stopped there
+## Steps
 
-- The disassembly's RAM names for the level are generic (`area_config`, `scroll_type` `$71`/`$7D`,
-  `scroll_X` `$FA`, `scroll_Y` `$F9`); the level's screen and block format was not read yet.
-- In the probe run (Start twice, Right held), the player dies before the first scroll (`$FA` stays
-  0); a run through level 1 needs a play input or the invincibility first.
-- Next step: Contra's decoder (`wide_decode/contra.rs`) is the model; find Super C's equivalent of
-  Contra's level header (its screens' and super-tiles' pointers) from the column drawer.
+- [x] A1 decoder `wide_decode/superc.rs`: the layout grid, screens of 8 x 8 super-tiles, rows 0-29
+      of each screen shown (`Y_SCREEN` from the scroll's row down, the next screen above it).
+- [x] Pack skeleton: frame settings, sprites (16-bit x, second page), enemy loop, list read ahead,
+      records, generator, shots.
+- [x] A11 parity: margin 0 and options off against no pack, RNG `$23` pinned, 2400 frames from
+      power-on: RAM equal but the stack and `$07ED` (the bank switch's X backup), nametables equal.
+- [ ] A2-A6 checks in play, every option
+- [ ] Aids A7-A10 checks
+- [ ] Doc, probes, other builds (A12)
+
+## Choices made
+
+- Enemies in the margins only in the horizontal levels (1, 3, 4, 8): the vertical and overhead
+  levels (2, 5, 6, 7) are one screen across (the layout's other column is the empty screen 0).
+- A margin's enemy gives its slot to the game's own when none is free (one past the left edge
+  first), never to the hack's read ahead: the game's spawns are never refused for the margins.
