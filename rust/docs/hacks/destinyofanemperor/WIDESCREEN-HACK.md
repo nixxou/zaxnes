@@ -42,7 +42,8 @@ read from the ROM's code and checked at run time with the probe (`probes/`).
   read from `$0D` while PRG-RAM `$6570 + number` is set, a changed screen), the screen's 72 bytes
   at `$8000 + 72 * number` (64 metatiles, 8 bytes of their ninth bits), the metatile's four blocks
   at bank 9 `256 * $D9B6[$48] + 4 * metatile`. Block 1, a chest, is block 2 once opened (bank 12
-  `$8800` / `$8880` + map: ten places, their bits in PRG-RAM `$6600 + map`, `$D964`). A block's
+  `$8800` / `$8880` + map: eight places of five bytes, the test reading four of each, `$D97C`-`$D9A2`;
+  their bits in PRG-RAM `$6600 + map`, the first place's the top bit, `$D964`). A block's
   tiles at bank 9 `256 * $F6BA[$48] + block + 256 * corner`, its palette `256 * $D9DF[$48] +
   block`, its class `256 * $D80C[$48] + block` (below 6 the people walk on it, 7 hurts, `$0E` a
   door, `$0F` a link, from `$10` a wall). The tileset `$48` comes from the map's type (`$BF34`,
@@ -89,8 +90,11 @@ read from the ROM's code and checked at run time with the probe (`probes/`).
   extension giving the host's when it is less), a `NOP` and a `BIT` of the zero page, the zone's
   hold, then the game's start (`$EFC9`), its `JMP` held. The 17 cycles before the hold, less the
   game's own `JMP $EFC9` (3), are 14: two polls of the game's wait for the PPU (`$2002` every 7
-  cycles): the wait ends on the same cycle. Nothing of the widescreen runs after that, so with every option off the game
-  runs as the original. A state made without the pack asks for the margin from the host
+  cycles): the wait ends on the same cycle. That is at power-on. A soft reset leaves the
+  extension as it was (the core does not clear it), the hold already on: the whole path then runs
+  held, 11 cycles early (the game's `SEI` 2, `INC $FFD9` 6 and `JMP $EFC9` 3 take no time).
+  Nothing of the widescreen runs after that, so with every option off the game runs as the
+  original. A state made without the pack asks for the margin from the host
   (`builtin_patches::margin_at_reset`), as the reset would have.
 - **The frame's settings** (component `margin_enemies`, `wide_nmi`, `$EEE0`, in place of the NMI's
   `INC $33 / LDX #$0C`, every NMI): the margin again, the people's margin, the second sprite page's
@@ -103,27 +107,34 @@ read from the ROM's code and checked at run time with the probe (`probes/`).
   time, so each path gives back the cycles of the game's code it replaces less those: a debt
   (`$5020`: the machine held as long once the zone is left) where the site takes more, a charge
   (`$501E`) where it takes less (none here). The NMI's count (`INC zp` / `LDX #`, 7 cycles; the
-  site 8): a debt of 1; a person's step (`LDA abs,X`, 4; the site 6): 2; the level select's test
+  site 8): a debt of 1; the level select's test
   (`LDA zp` / `AND #`, 5; the site 8): 3; `no_slowdown`'s test (`LDA zp` / `BMI`, 5, or 6 taken to
   the split; the site 8, or 6 when the split is taken): 3, or none; the effect's start for an enemy
   (`LDY zp` / `LDA #`, 5; the site 8): 3. The hooks in place of a call of the game's (the sprite
-  build, the menu's wait, the people made, the battle, the frame's wait, the damage's subtraction)
-  call the same routine, which runs in the game's time from its first instruction to its `RTS`:
-  even. The reset's own path is in section 3 (14 cycles, two of the game's polls). An interrupt
-  taken inside the zone would run its 7 entry cycles held: none is, since the hack asks for no
-  charge (the machine never runs while the CPU is in the zone, so the PPU raises no NMI there)
-  and the game takes no IRQ (MMC1 has none, the APU's frame IRQ is off from the reset, `$4017`
-  `$40` at `$EFF2`, and the code has no `CLI`).
+  build, the menu's wait and its hide, the people made, the battle, the frame's wait, the damage's
+  subtraction) call the same routine, which runs in the game's time from its first instruction to
+  its `RTS`: even. The reset's own path is above.
+  - Every hook takes the hold at its entry when it is not yet on (`HOLD_IN`: a state made without
+    the pack, where the reset that sets it never ran, so the first hook to run, often the NMI's,
+    would else run in the game's time): `$5007` read and, without bit 6, written, the 20 cycles
+    run before the hold given back with the hook's own debt; held, all of it is free.
+  - An interrupt: the core runs the entry of an NMI or IRQ taken while the CPU is in the zone in
+    the game's time (as the original, whose code would have been running). None is taken there in
+    this pack: it asks for no charge, so the machine never runs while the CPU is in the zone and
+    the PPU raises no NMI there, and the game takes no IRQ (MMC1 has none, the APU's frame IRQ is
+    off from the reset, `$4017` `$40` at `$EFF2`, and the code has no `CLI`).
 - **The people in the margins** (`margin_enemies`, labelled "People in the margins": the maps' only
   moving things are their people, the fights are on their own screen). The game's sprites, slots
   and logic stay the original's: the sprites of a person that are in a margin are drawn there on
   the extension's second sprite page (`$3300`, 64 sprites, their x's high bytes at `$3400 + 4 n`).
-  - `wide_pass` (`$F6EF`, in place of the field frame's `JSR $C7C1`) and `wide_menu` (`$F186`, in
-    place of `JSR $C0D5` in the wait for the people's steps before a menu): the game's own call,
-    then the page made again for each person in use and drawn (slots 3-15): its row less the
+  - `wide_pass` (`$F6EF`, in place of the field frame's `JSR $C7C1`, the game's own call first)
+    and `wide_hide` (`$C0E5`, in place of `JSR $C452` after the menu wait's sprite build `$C0E2`,
+    while `wide_menu`, `$F186` in place of `JSR $C0D5`, the wait for the people's steps before a
+    menu, has `WV_MW` set: so the margins' people are made before that wait's sleep, on the same
+    frame as the game's sprites): the page made again for each person in use and drawn (slots 3-15): its row less the
     leader's within the game's window (-8 to 8), its column less the leader's from the blocks,
-    its x on 16 bits (the block's estimate made to agree with the game's 8-bit x `$0550`, which
-    the game keeps for every person), its picture as `$C876` reads it, its four sprites placed as
+    its x on 16 bits (the block's estimate, `(dx + 8) x 16` less the scroll's phase, made to agree
+    with the game's 8-bit x `$0550`, which the game keeps for every person), its picture as `$C876` reads it, its four sprites placed as
     the game places them (`$C974`); a sprite whose x's high byte is not 0 (the game draws those of
     high byte 0, and hides the others by the side flags) and that is in a margin of M (left from
     `256 - M - 7`, right below `M`) is drawn, the game's rule of the rows applied (`$C90A`: a person
@@ -132,19 +143,21 @@ read from the ROM's code and checked at run time with the probe (`probes/`).
   - `wide_load` (`$F8CD`, in place of `JSR $E7FC`, a map's people made) and `wide_battle` (bank 14
     `$9B57` and `$E966`, in place of `JSR $9B5D`, a battle): the page hidden. During a menu the
     game moves no person and the page stays.
-  - **Asleep in the margins** (component `margin_freeze`, on by default, labelled "People of the
-    margins still (they walk again near the party)"): `wide_still` at the start of a person's step
-    (`$F926`, in place of `LDA $05B0,X`, the walk's timer whose `BNE` skips the person, in the loop
-    of `$F91B` that starts a step for every person each 16 frames). A person out of the game's
-    window (its bit 0, `$F79F`: rows -8 to 8, columns -9 to 8 around the leader, the original's
-    screen) and in the wide view (the window's rows, columns out to the margin's blocks) keeps its
-    place: A is made 1, the game skips it as while its timer runs (no random number drawn for it,
-    its slot and its other tables the game's). Back in the window it walks again with the game's
-    own moves, from where it stood. With the option off, or with no margin, the game's test alone:
-    the people walk in the margins as anywhere.
-  - **Grey** (component `margin_freeze_tint`, on by default, "Still people in grey"): a person kept
-    still that way has its sprites on the second page drawn grey (the page's flag `$3401 + 4 n` bit
-    0, set from `asleep` by `person` for its four sprites).
+  - **Still in the margins** (component `margin_freeze`, on by default, labelled "People of the
+    margins shown still (as they left the screen)"): purely the drawing. The game's person goes on
+    as in the original (no hook in its code: its steps, its timers and the random numbers they draw,
+    `$F938`-`$F942`, which the encounters `$F4C9` and the battles share, are the original's), and
+    takes no slot of the hack's either: a person out of the game's window (its bit 0, `$F79F`: rows
+    -8 to 8, columns -9 to 8 around the leader, the original's screen) is drawn on the second page
+    as it was when it left the window, or first came into the wide view: a copy made then in the
+    hack's RAM (`capture`, by slot at `$3500`-`$358F`: its block, its x and y against the block's
+    estimate, its picture and attribute), drawn each pass from that block against the leader's and
+    the scroll's phase (`copy_draw`, `phase`: the picture's scroll less the leader's block less 8
+    and 7, in pixels, as a person that stands is placed). Back in the window it shows where it is,
+    the copy dropped; a map's change drops them all. With the option off, or with no margin, each
+    person is drawn where it is.
+  - **Grey** (component `margin_freeze_tint`, on by default, "Still people in grey"): the copies'
+    sprites drawn grey (the page's flag `$3401 + 4 n` bit 0).
 
   A person crossing the screen's edge is drawn by the game on its side and by the page on the
   other, from the same x. The 8-sprites-per-line limit now counts the margins' people too.
@@ -211,12 +224,12 @@ read from the ROM's code and checked at run time with the probe (`probes/`).
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames; off, the original's late frames (the hack's code runs in the zone's hold) |
 | `smooth_scroll` | 3 | off | the next picture's scroll, x and y in world pixels, reported at the field frame's wait |
 | `level_select` | 4 | off | in the field, B held and Select: the next place visited, through its door on the world map |
-| `margin_freeze` | 5 | on | a person of the margins (out of the original's window) keeps its place; it walks again once back in it |
+| `margin_freeze` | 5 | on | a person of the margins (out of the original's window) drawn still where it left it; the game's person moves on as in the original |
 | `margin_freeze_tint` | 6 | on | the people kept still in the margins drawn grey |
 
 With `margin_enemies` off, its hooks are not in the ROM at all (the NMI's count, the sprite build's
-calls, the map's people, the battle, the people's step are the game's bytes; `margin_freeze` and
-its tint are read at run time by that component's code), and with every option off the RAM and
+calls, the menu wait's hide, the map's people, the battle are the game's bytes; `margin_freeze`
+and its tint are read at run time by that component's code), and with every option off the RAM and
 PRG-RAM are the original's byte for byte (5, Parity).
 
 ## 5. Checks
@@ -233,13 +246,12 @@ PRG-RAM are the original's byte for byte (5, Parity).
   The centre with the people on and off (`no_slowdown` on both, so the same overclock) the same,
   pixel for pixel, on frames 100, 250 and 400 of a walk; RAM the same but the stack's bytes, PRG-RAM
   the same.
-- **Asleep and grey** (M = 128, town 7E, 900 frames standing, the people on with and without
-  `margin_freeze`): a person of slot 6, 11 columns left and 2 rows up of the leader (out of the
-  game's window, in the left margin), kept its block with the option and walked away without it;
-  with the tint it was drawn grey in the margin, the people of the centre in their own colours and
-  moving as without the hack. The same person put by `POKE` one column nearer (10 left of the
-  leader, still out of the window) stayed too; two nearer (9 left, in the window, its bit 0
-  clear) walked again (two blocks on in 900 frames).
+- **Still and grey** (`probes`, the judge's `cmp.ps1`: PC, A, X, Y and S at every frame's vblank
+  and RAM, PRG-RAM every 100 frames, against the original from the same state and inputs): see
+  Lag below for the runs with options 0x61. The pictures (town 7E standing, M = 248, 900 frames):
+  a person of the left margin drawn grey at the same place on frames 300 and 900 while the game's
+  person (the original's, drawn where it is without the option) walked on; the people of the
+  centre the same with and without the option.
 - **The margins' map changed (REVIEW point 3)**: a changed screen, on the world map at screen row 6,
   column 18 (screen `$00`, its bank 12 and 13 copies differing), `$6570` set by `POKE` at M = 248:
   the margin's columns at frame 85 and the game's own drawing of the same place at frame 300 (144
@@ -264,9 +276,16 @@ PRG-RAM are the original's byte for byte (5, Parity).
   Japanese build: every frame the same and the RAM and PRG-RAM the same, the battles' frames
   included. Longer: from power-on with the parity's inputs (9000 frames, the title to the walk
   out of the castle's region) at margins 0, 128 and 248, and town 6F over 6000 frames at 248: every
-  frame the same. With the people kept still (0x61) the game itself does less (the still people take no
-  step and draw no random number: `$AC`-`$AF` differ from frame 300), so its frames are its own
-  from there; at margin 0 (nothing still) the same as the original.
+  frame the same. With the people kept still (0x61), the judge's
+  frame-by-frame runs (`cmp.ps1`: PC, A, X, Y and S at every vblank, RAM and PRG-RAM every 100
+  frames, the stack page apart): town 7E walking (1200 frames, and 2400 with A and B pressed),
+  town 6F standing and walking, the world map walking, at margins 128 and 248, the Japanese
+  builds' town 7E and world map: no frame differs, the encounters and battles on the same frames,
+  RAM and PRG-RAM the same (only bytes under the stack pointer, the hack's own `JSR`s, differ).
+  A state made without the pack (town 7E, 600 frames, 0x01 at 0 and 128, 0x61 at 248; the
+  Japanese town at 128): the same, the first hook taking the hold. NMIs taken with the CPU in the
+  zone over 2400 frames of each scene (towns, world, battle, both Japanese builds, 0x61 at 248):
+  none.
 - **Smooth scrolling**: in town 7E walking left, the camera reported against the PPU's playfield on
   each of the 56 frames it moved, offset 0; walking down, the reported y moved 2 a frame with
   `$FC`.
@@ -290,6 +309,10 @@ PRG-RAM are the original's byte for byte (5, Parity).
   does nothing (the menu opens, as Select alone does).
 - **States**: states made without the pack (the castle, the region, town 7E, a battle) loaded with
   it run on (every run above).
+- **The chests' list**: the decoder's test (`chest_opened`, eight places of five bytes) against the
+  game's (`$D97C`-`$D9A2`), for every map's listed chests with each one bit of `$6600 + map` set in
+  turn (the judge's `chestcmp.py`, its decoder side made the new code's): 0 of 3680 cases differ in
+  the USA and both Japanese builds (386 with the old ten places of four).
 - **Not checked (untested)**: the halving event and the effect that takes a general out were
   reached by the probe's stub, not by their story's events; the opened chest against the game's
   own drawing of it: the chests are in maps far from the states made (the nearest 78 blocks from a
@@ -362,7 +385,7 @@ TIMELESS        = $40
 WIDE_OPTIONS    = EXT + $00A    ; R: the options' bits 0-7
 OPT_ENEMIES     = $01           ; margin_enemies (the people)
 OPT_SLOW        = $04           ; no_slowdown
-OPT_FREEZE      = $20           ; margin_freeze (the people of the margins asleep)
+OPT_FREEZE      = $20           ; margin_freeze (the people of the margins drawn still)
 OPT_TINT        = $40           ; margin_freeze_tint (drawn grey)
 PAGE2           = EXT + $300    ; the second sprite page: 64 sprites, OAM format
 PAGE2_HI        = EXT + $400    ; + 4 n: the high byte of the x of its sprite n
@@ -392,7 +415,29 @@ WV_ATTR         = EXT + $21B    ; its attribute
 WV_K            = EXT + $21C    ; its sprite (0-3)
 WV_YS           = EXT + $21D    ; the sprite's y
 WV_SLOT         = EXT + $21E    ; the person's slot
-WV_GREY         = EXT + $220    ; the person being drawn is asleep and grey (the flags byte)
+WV_GREY         = EXT + $220    ; the person being drawn is a still copy and grey (the flags byte)
+WV_BR           = EXT + $221    ; the block relpos reads: row, screen row, column, screen column
+WV_BSR          = EXT + $222
+WV_BC           = EXT + $223
+WV_BSC          = EXT + $224
+WV_EXL          = EXT + $225    ; estimate: x on 16 bits
+WV_EXH          = EXT + $226
+WV_EY           = EXT + $227    ; and y
+WV_FX           = EXT + $228    ; the person's x against the estimate's (signed)
+WV_CDX          = EXT + $229    ; the scroll's phase, x and y (signed)
+WV_CDY          = EXT + $22A
+WV_MW           = EXT + $22B    ; 1: in the game's wait before a menu ($F186)
+; The still copies (margin_freeze), by slot (3-15): made, their block, their place against it,
+; their picture.
+G_ON            = EXT + $500
+G_ROW           = EXT + $510
+G_SROW          = EXT + $520
+G_COL           = EXT + $530
+G_SCOL          = EXT + $540
+G_FX            = EXT + $550
+G_FY            = EXT + $560
+G_TILE          = EXT + $570
+G_ATTR          = EXT + $580
 
 .ifndef MAX_MARGIN
 MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
@@ -413,6 +458,25 @@ MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
     PHA
     LDA      #n
     STA      WIDE_CHARGE
+    PLA
+    PLP
+.endmacro
+; A hook's entry: the zone's hold taken when it is not yet (a state made without the pack: the
+; reset that sets it never ran), the cycles run before it (PHP 3, PHA 3, LDA abs 4, AND # 2,
+; BNE 2, LDA # 2, STA abs 4: 20) given back with the hook's own debt n. Held, all of it is free.
+; A, X, Y and the flags kept.
+.macro HOLD_IN n
+    PHP
+    PHA
+    LDA      WIDE_MODE
+    AND      #TIMELESS
+    BNE      :+
+    LDA      #TIMELESS
+    STA      WIDE_MODE
+    LDA      #((n) + 20)
+    BNE      :++
+:   LDA      #(n)
+:   STA      WIDE_DEBT
     PLA
     PLP
 .endmacro
@@ -511,7 +575,7 @@ wide_boot:
 
 ; The NMI's count ($EEE0, in place of INC $33 / LDX #$0C, every NMI): the settings of the frame.
 wide_nmi:
-    DEBT     1                      ; INC zp / LDX # 7; the site's JSR 6 and its NOP 2
+    HOLD_IN  1                      ; INC zp / LDX # 7; the site's JSR 6 and its NOP 2
     LDA      WIDE_HOST
     CMP      #MAX_MARGIN
     BCC      :+
@@ -559,6 +623,7 @@ wide_nmi:
 ; frame more of CPU time.
 SPLIT           = $EF38
 wide_clock:
+    HOLD_IN  0
     LDA      #$FF
     STA      WIDE_OVERCLOCK
     LDA      $F0
@@ -610,25 +675,61 @@ page2_init:
     STA      WV_INIT
     RTS
 
-; A map's people made ($F8CD, in place of JSR $E7FC): the last map's people hidden.
+; A map's people made ($F8CD, in place of JSR $E7FC): the last map's people hidden, their still
+; copies dropped.
 wide_load:
+    HOLD_IN  0
     JSR      page2_hide
+    LDX      #$0F
+    LDA      #$00
+:   STA      G_ON,X
+    DEX
+    BPL      :-
     JMP      NPC_LOAD
 
 ; A battle ($9B57 bank 14 and $E966, in place of JSR $9B5D): the map's people hidden.
 wide_battle:
+    HOLD_IN  0
     JSR      page2_hide
     JMP      BATTLE
 
 ; The field's frame ($F6EF, in place of JSR $C7C1) and the wait for the people's steps before a
 ; menu ($F186, in place of JSR $C0D5): the game's sprites, then the people in the margins.
 wide_pass:
+    HOLD_IN  0
     JSR      SPRITE_BUILD
     JMP      people
 
+; The wait for the people's steps before a menu ($F186, in place of JSR $C0D5): the game's wait,
+; which builds the game's sprites ($C0E2) and then sleeps a frame; the margins' people are drawn
+; with them, before the sleep (wide_hide, WV_MW set), so that both show on the same frame. A and
+; the flags as the game's wait leaves them.
 MENU_WAIT       = $C0D5
 wide_menu:
+    HOLD_IN  0
+    PHA
+    LDA      #$01
+    STA      WV_MW
+    PLA
     JSR      MENU_WAIT
+    PHP
+    PHA
+    LDA      #$00
+    STA      WV_MW
+    PLA
+    PLP
+    RTS
+
+; The game's wait's sprites hidden past the last ($C0E5, in place of JSR $C452, after its sprite
+; build): during the wait before a menu (WV_MW), the margins' people drawn first; then the game's.
+HIDE_SPRITES    = $C452
+wide_hide:
+    HOLD_IN  0
+    LDA      WV_MW
+    BEQ      :+
+    JSR      people
+:   JMP      HIDE_SPRITES
+
 people:
     LDA      WV_N                   ; the last pass's sprites, to hide those not made again
     STA      WV_OLD
@@ -636,6 +737,7 @@ people:
     STA      WV_N
     LDA      WV_MO
     BEQ      @end
+    JSR      phase
     LDX      #$03
 @person:
     STX      WV_SLOT
@@ -666,51 +768,138 @@ people:
 @done:
     RTS
 
-; Person X: its sprites in a margin drawn on the second page.
+; Person X: its sprites in a margin drawn on the second page. With margin_freeze, a person out
+; of the game's window (its bit 0, $F79F: rows -8 to 8, columns -9 to 8 around the leader, about
+; the original's screen) is drawn as it was when it left the window (or first came into the wide
+; view): a copy kept in the hack's RAM, its block, its picture and its place against that block,
+; grey with margin_freeze_tint. The person itself goes on as in the original (the game's code and
+; tables are never touched, its random numbers drawn as without the hack); back in the window it
+; is drawn where it is, the copy dropped. Without the option, or in the window, the person where
+; it is.
 person:
     LDA      NPC_FLAGS,X
     BMI      :+                     ; not in use
+@off:
+    LDA      #$00
+    STA      G_ON,X
 @ret:
     RTS
 :   AND      #$10
-    BNE      @ret                   ; not drawn ($C876)
+    BNE      @off                   ; not drawn ($C876)
+    LDA      WIDE_OPTIONS
+    AND      #OPT_FREEZE
+    BEQ      @real
+    LDA      NPC_FLAGS,X
+    LSR
+    BCC      @window                ; in the game's window: where it is
+    LDA      G_ON,X
+    BNE      @copy
+    JSR      capture                ; out of it: the copy made, once
+    BCS      @ret
+@copy:
+    JMP      copy_draw
+@window:
+    LDA      #$00
+    STA      G_ON,X
+@real:
+    LDA      #$00
+    STA      WV_GREY
+    LDA      NPC_ROW,X
+    STA      WV_BR
+    LDA      NPC_SCREEN_ROW,X
+    STA      WV_BSR
+    LDA      NPC_COLUMN,X
+    STA      WV_BC
+    LDA      NPC_SCREEN_COL,X
+    STA      WV_BSC
     JSR      relpos
     BCS      @ret
-    JSR      asleep
-    STA      WV_GREY
-    LDA      WV_DX
-    ; x on 16 bits: (column - leader's + 8) * 16, made to agree with the game's 8-bit x.
-    CLC
-    ADC      #$08
-    STA      WV_T0
-    LDA      #$00
-    BIT      WV_T0
-    BPL      :+
-    LDA      #$FF
-:   STA      WV_T1
-    ASL      WV_T0
-    ROL      WV_T1
-    ASL      WV_T0
-    ROL      WV_T1
-    ASL      WV_T0
-    ROL      WV_T1
-    ASL      WV_T0
-    ROL      WV_T1
+    JSR      estimate
+    LDA      NPC_X,X                ; its place against the block's: the game's 8-bit x and y
+    SEC
+    SBC      WV_EXL
+    STA      WV_FX
+    LDA      NPC_Y,X
+    STA      WV_YS
+    JSR      picture
+    JMP      draw
+
+; Person X's copy made (it just left the game's window): its block, its place against the
+; block's, its picture. Carry set when it is out of the wide view (no copy: made when it comes in).
+capture:
+    LDA      NPC_ROW,X
+    STA      WV_BR
+    LDA      NPC_SCREEN_ROW,X
+    STA      WV_BSR
+    LDA      NPC_COLUMN,X
+    STA      WV_BC
+    LDA      NPC_SCREEN_COL,X
+    STA      WV_BSC
+    JSR      relpos
+    BCC      :+
+    RTS
+:   JSR      estimate
     LDA      NPC_X,X
     SEC
-    SBC      WV_T0                  ; the game's x less the estimate's, signed
-    TAY
+    SBC      WV_EXL
+    STA      G_FX,X
+    LDA      NPC_Y,X
+    SEC
+    SBC      WV_EY
+    STA      G_FY,X
+    JSR      picture
+    LDA      WV_TILE
+    STA      G_TILE,X
+    LDA      WV_ATTR
+    STA      G_ATTR,X
+    LDA      WV_BR
+    STA      G_ROW,X
+    LDA      WV_BSR
+    STA      G_SROW,X
+    LDA      WV_BC
+    STA      G_COL,X
+    LDA      WV_BSC
+    STA      G_SCOL,X
+    LDA      #$01
+    STA      G_ON,X
     CLC
-    ADC      WV_T0
-    STA      WV_XL
-    TYA
-    BPL      :+
-    LDA      #$FF
-    BNE      :++
-:   LDA      #$00
-:   ADC      WV_T1
-    STA      WV_XH
-    ; Its picture ($C876): the set's first tile and the facing's, the step's picture.
+    RTS
+
+; Person X's copy drawn: from its block against the leader's and the scroll, as the game places a
+; person that stands.
+copy_draw:
+    LDA      G_ROW,X
+    STA      WV_BR
+    LDA      G_SROW,X
+    STA      WV_BSR
+    LDA      G_COL,X
+    STA      WV_BC
+    LDA      G_SCOL,X
+    STA      WV_BSC
+    JSR      relpos
+    BCC      :+
+    RTS
+:   JSR      estimate
+    LDA      G_FX,X
+    STA      WV_FX
+    LDA      WV_EY
+    CLC
+    ADC      G_FY,X
+    STA      WV_YS
+    LDA      G_TILE,X
+    STA      WV_TILE
+    LDA      G_ATTR,X
+    STA      WV_ATTR
+    LDA      WIDE_OPTIONS
+    AND      #OPT_TINT
+    BEQ      :+
+    LDA      #$01
+:   STA      WV_GREY
+    JMP      draw
+
+; Person X's picture ($C876): the set's first tile and the facing's, the step's picture; its
+; attribute.
+picture:
     LDY      NPC_PICTURE,X
     LDA      PICTURE_TILES,Y
     LDY      NPC_FACING,X
@@ -726,11 +915,72 @@ person:
     AND      #$40
     ORA      NPC_PALETTE,X
     STA      WV_ATTR
-    LDA      NPC_Y,X
-    STA      WV_YS
-    LDA      WV_XL
+    RTS
+
+; The place of a person that stands on the block of WV_DX, WV_DY (relpos): x on 16 bits
+; WV_EXL/WV_EXH = (dx + 8) x 16 less the scroll's phase (WV_CDX), y WV_EY = (dy + 7) x 16 less
+; WV_CDY (8 bits, as the game's sprite y).
+estimate:
+    LDA      WV_DX
+    CLC
+    ADC      #$08
+    STA      WV_EXL
+    LDA      #$00
+    BIT      WV_EXL
+    BPL      :+
+    LDA      #$FF
+:   STA      WV_EXH
+    ASL      WV_EXL
+    ROL      WV_EXH
+    ASL      WV_EXL
+    ROL      WV_EXH
+    ASL      WV_EXL
+    ROL      WV_EXH
+    ASL      WV_EXL
+    ROL      WV_EXH
+    LDA      WV_CDX
+    BMI      @neg
+    LDA      WV_EXL
+    SEC
+    SBC      WV_CDX
+    STA      WV_EXL
+    BCS      @y
+    DEC      WV_EXH
+    BCC      @y
+@neg:
+    LDA      WV_EXL
+    SEC
+    SBC      WV_CDX
+    STA      WV_EXL
+    BCC      @y
+    INC      WV_EXH
+@y:
+    LDA      WV_DY
+    CLC
+    ADC      #$07
+    ASL
+    ASL
+    ASL
+    ASL
+    SEC
+    SBC      WV_CDY
+    STA      WV_EY
+    RTS
+
+; The four sprites of the person at WV_EXL/WV_EXH + WV_FX (signed), y WV_YS, its picture
+; WV_TILE, WV_ATTR and flags WV_GREY.
+draw:
+    LDA      WV_FX
+    TAY
+    CLC
+    ADC      WV_EXL
     STA      WV_HX
-    LDA      WV_XH
+    TYA
+    BPL      :+
+    LDA      #$FF
+    BNE      :++
+:   LDA      #$00
+:   ADC      WV_EXH
     STA      WV_HH
     LDA      #$00
     STA      WV_K
@@ -763,22 +1013,23 @@ person:
 :   ADC      WV_HH
     STA      WV_HH
     JSR      sprite
+    LDX      WV_SLOT
     INC      WV_K
     LDA      WV_K
     CMP      #$04
     BNE      @sprite
-@no:
     RTS
 
-; Person X's place against the leader's: WV_DY its rows less his (-8 to 8, the game's window,
-; $F79F), WV_DX its columns less his (the screens -2 to 2 around). Carry set when out of those.
+; The block WV_BR, WV_BSR, WV_BC, WV_BSC against the leader's: WV_DY its rows less his (-8 to 8,
+; the game's window, $F79F), WV_DX its columns less his (the screens -2 to 2 around). Carry set
+; when out of those. X kept.
 relpos:
     ; Its row less the leader's, within the game's window (-8 to 8, $F79F).
-    LDA      NPC_SCREEN_ROW,X
+    LDA      WV_BSR
     SEC
     SBC      LEAD_SCREEN_ROW
     TAY
-    LDA      NPC_ROW,X
+    LDA      WV_BR
     SEC
     SBC      LEAD_ROW
     CPY      #$00
@@ -799,7 +1050,7 @@ relpos:
     CMP      #$11
     BCS      @far
     ; Its column less the leader's (the screens -2 to 2 around).
-    LDA      NPC_SCREEN_COL,X
+    LDA      WV_BSC
     SEC
     SBC      LEAD_SCREEN_COL
     CLC
@@ -813,7 +1064,7 @@ relpos:
     SEC
     SBC      #$20
     CLC
-    ADC      NPC_COLUMN,X
+    ADC      WV_BC
     SEC
     SBC      LEAD_COLUMN
     STA      WV_DX
@@ -823,67 +1074,47 @@ relpos:
     SEC
     RTS
 
-; Person X asleep in a margin (margin_freeze, margin_enemies with a margin): out of the game's
-; window (its bit 0, $F79F: rows -8 to 8, columns -9 to 8 around the leader) and in the wide
-; view (rows of the window, columns from -8 - M / 16 - 1 to 7 + M / 16 + 1). A: 1 asleep and drawn
-; grey (margin_freeze_tint), 0 not grey; carry set asleep. X kept, WV_DY and WV_DX set.
-asleep:
-    LDA      WV_MO
-    BEQ      @awake
-    LDA      WIDE_OPTIONS
-    AND      #OPT_FREEZE
-    BEQ      @awake
-    LDA      NPC_FLAGS,X
-    LSR
-    BCC      @awake                 ; in the game's window: its own moves
-    JSR      relpos
-    BCS      @awake
-    LDA      WV_MO                  ; the margin in blocks, rounded up, plus one
-    LSR
-    LSR
-    LSR
-    LSR
-    CLC
-    ADC      #$02
-    STA      WV_T0
-    LDA      WV_DX
-    BMI      @left
-    SEC                             ; right: dx - 8 below that
-    SBC      #$08
-    CMP      WV_T0
-    BCS      @awake
-    BCC      @yes
-@left:
-    EOR      #$FF                   ; left: -dx - 9 below that
+; The scroll's phase, once a pass: how far the picture's scroll is from the leader's block less
+; (8, 7), in pixels (a step moves the block at once and the scroll 2 pixels a frame): x from the
+; plane's low byte ($FD), y from the ring of 240 ($FC), signed, -120 to 119.
+phase:
+    LDA      LEAD_COLUMN
     SEC
     SBC      #$08
-    BCC      @yes
-    CMP      WV_T0
-    BCS      @awake
-@yes:
-    LDA      WIDE_OPTIONS
-    AND      #OPT_TINT
-    BEQ      :+
-    LDA      #$01
-:   SEC
-    RTS
-@awake:
-    LDA      #$00
-    CLC
-    RTS
-
-; A person's step begun (margin_freeze, $F926 in place of LDA $05B0,X before the BNE that skips
-; the person, $F91B's loop each 16 frames): an asleep person keeps its place (A not 0: the game
-; skips it, as while its walk's timer runs; nothing of the game's random numbers drawn for it);
-; otherwise the game's own test. X kept.
-NPC_TIMER       = $05B0
-wide_still:
-    DEBT     2                      ; LDA abs,X 4; the site's JSR 6
-    JSR      asleep
-    BCC      :+
-    LDA      #$01
-    RTS
-:   LDA      NPC_TIMER,X
+    ASL
+    ASL
+    ASL
+    ASL
+    STA      WV_T0
+    LDA      SCROLL_X
+    SEC
+    SBC      WV_T0
+    STA      WV_CDX
+    LDA      LEAD_ROW               ; the leader's block less 7, in the ring: 16 x ((row - 7) mod 15)
+    SEC
+    SBC      #$07
+    BCS      :+
+    ADC      #15
+:   ASL
+    ASL
+    ASL
+    ASL
+    STA      WV_T0
+    LDA      SCROLL_Y
+    SEC
+    SBC      WV_T0
+    BCC      @below
+    CMP      #120
+    BCC      @set
+    ADC      #$0F                   ; (carry set) less 240
+    JMP      @set
+@below:
+    CMP      #136
+    BCS      @set
+    SEC
+    SBC      #$10                   ; more 240
+@set:
+    STA      WV_CDY
     RTS
 
 ; Sprite WV_K of the person at WV_HX:WV_HH, y WV_YS: drawn on the second page when it is in a
@@ -951,6 +1182,7 @@ sprite:
 ; plane of 512, y from the ring of 240, both made to agree with the leader's block less 8 across
 ; and 7 down). The game scrolls whole pixels: x and y, no fractions.
 wide_smooth:
+    HOLD_IN  0
     ; x. The estimate E: blocks B = screen column * 16 + column - 8, E = 16 B.
     LDA      LEAD_SCREEN_COL
     LSR
@@ -1083,6 +1315,7 @@ wide_smooth:
 ; operand, $05/$06 the call's place, $F3/$F4 X and Y, the carry set: no general lost).
 TARGET          = $4B
 wide_hp:
+    HOLD_IN  0
     LDA      TARGET
     CMP      #$07
     BCS      @game
@@ -1107,6 +1340,7 @@ wide_hp:
 ; of LDY $4B / LDA #$00: effect $1A, $609C,Y and $60D0 + 4 Y zeroed): for a party general, the
 ; effect ends with nothing done ($BA4E, its end).
 wide_kill:
+    HOLD_IN  0
     LDA      TARGET
     CMP      #$07
     BCS      :+
@@ -1121,6 +1355,7 @@ wide_kill:
 ; Invincible, the event that halves every party general's soldiers (bank 13 $AB2F, in place of
 ; LDA #$02 / LDX #$00 / LDY #$02, the loop of $AB35): straight to its message ($AB4C).
 wide_halve:
+    HOLD_IN  0
     PLA
     PLA
     JMP      HALVED_END
@@ -1133,7 +1368,7 @@ wide_halve:
 ; records of bank 7, $8000 / $8100; their parents, made by tools/build.py, set the map stack).
 ; Otherwise the game's own test.
 wide_level:
-    DEBT     3                      ; LDA zp / AND # 5; the site's JSR 6 and its NOP 2
+    HOLD_IN  3                      ; LDA zp / AND # 5; the site's JSR 6 and its NOP 2
     LDA      FRAMES
     SEC
     SBC      WV_SEEN
@@ -1272,7 +1507,7 @@ SOURCE_CRC = 0xA558FB52         # Destiny of an Emperor (USA), data without the 
 JAPAN_COMMON = {
     (15, 0xF6EF): 0xF6FE, (15, 0xF186): 0xF195, (15, 0xF8CD): 0xF8DC, (15, 0xE7FC): 0xE7A5,
     (15, 0xE966): 0xE90F, (15, 0xF70A): 0xF719, (15, 0xE5B1): 0xE55A, (15, 0xF152): 0xF161,
-    (15, 0xF29E): 0xF2AD, (15, 0xFA3A): 0xFA49, (15, 0xF926): 0xF935, (13, 0xAB2F): 0xAB20, (13, 0xAB4C): 0xAB3D,
+    (15, 0xF29E): 0xF2AD, (15, 0xFA3A): 0xFA49, (13, 0xAB2F): 0xAB20, (13, 0xAB4C): 0xAB3D,
     # the tables: the tilesets' metatiles, classes, and bank 14's map types
     (15, 0xD9B6): 0xD950, (15, 0xD80C): 0xD7A6,
 }
@@ -1333,13 +1568,12 @@ CHECKS = lambda: [
 AIDS = lambda: [
     # The people in the margins: the NMI's count (the frame's settings), the field's sprite build
     # and the wait for the people's steps before a menu (the people of the margins drawn), a
-    # map's people made and a battle (the page hidden); a person's step begun (margin_freeze:
-    # the people asleep in the margins keep their place).
+    # map's people made and a battle (the page hidden); the menu wait's sprites hidden past the\n    # last (the people drawn before its sleep).
     ('margin_enemies', 'People in the margins', 'Habitants dans les marges', [
         (fixed(0xEEE0), 'e6 33 a2 0c', lambda s: jsr(s['wide_nmi'])),
         (fixed(0xF6EF), '20 c1 c7', lambda s: jsr(s['wide_pass'])),
         (fixed(0xF186), '20 d5 c0', lambda s: jsr(s['wide_menu'])),
-        (fixed(0xF926), 'bd b0 05', lambda s: jsr(s['wide_still'])),
+        (fixed(0xC0E5), '20 52 c4', lambda s: jsr(s['wide_hide'])),
         (fixed(0xF8CD), call(FIXED, 0xE7FC), lambda s: jsr(s['wide_load'])),
         (at(14, 0x9B57), call(14, 0x9B5D), lambda s: jsr(s['wide_battle'])),
         (fixed(0xE966), call(14, 0x9B5D), lambda s: jsr(s['wide_battle'])),
