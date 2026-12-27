@@ -273,7 +273,7 @@ fn horizontal(memory: &DecoderMemory<'_>, world: &HorizontalWorld, row: &Backgro
         if looping && index > 12 {
             index = (index - 1) % 12 + 1;
         }
-        if index < 0 || index > 0x7F {
+        if !(0..=0x7F).contains(&index) {
             return None;
         }
         if !screens.iter().any(|(i, _)| *i == index) {
