@@ -90,8 +90,15 @@ run time with the probe (`probes/`).
   the map (the title, the name screen, the battles) keeps empty margins. The game's windows sit
   over the centre only; the margins show the map under them. World 3's random tile `$19` is drawn
   as `$18` (the game does not keep which one it drew).
-- **The frame's settings** (`wide_nmi`, `$C1B6` in place of three of the NMI's `NOP`s, banks 15
-  and 31): the margin asked for (the host's, whole tiles, up to 248), the people's margin (below),
+- **The widescreen itself** (component `widescreen`) is the reset vector alone (`$FFFC`, both fixed
+  banks, `wide_boot`): the game's `SEI` and MMC1 reset (`INC $FFDF`), the margin asked for (248,
+  the extension giving the host's when it is less), four `NOP`s, then the game's start (`$C03D`).
+  Those 14 cycles are two polls of the game's wait for the PPU (`$2002` every 7 cycles): the wait
+  ends on the same cycle. Nothing of the widescreen runs after that, so with every option off the
+  game runs as the original. A state made without the pack asks for the margin from the host
+  (`builtin_patches::margin_at_reset`), as the reset would have.
+- **The frame's settings** (component `margin_enemies`, `wide_nmi`, `$C1B6` in place of three of
+  the NMI's `NOP`s, banks 15 and 31): the margin again, the people's margin (below),
   the second sprite page's mode (`$5007` bit 2, once the page is cleared), and the CPU time:
   without `no_slowdown`, 64 lines while the people are drawn (below), 0 otherwise.
 - **The people in the margins** (`margin_enemies`, labelled "People in the margins": the maps'
@@ -155,7 +162,7 @@ run time with the probe (`probes/`).
   `$2007`): seen once in the probes, a message written over the field and a far call of nothing.
   So each component whose code runs out of the NMI leaves through the NMI's end (`$C213`) when
   the interrupted PC is in the zone (`$2000`-`$2FFF`), each from a place of its own in that look
-  (a component's hooks are its own): the widescreen `$C1F6`, invincible `$C1EF`, the level select
+  (a component's hooks are its own): the people (`margin_enemies`) `$C1F6`, invincible `$C1EF`, the level select
   `$C1F2`, smooth scrolling `$C1FB`.
 - **Not here, for this game** (with the code that says so):
   - asleep people and their tint (A3): the hack makes nothing ahead; every person is made when
@@ -178,8 +185,9 @@ run time with the probe (`probes/`).
 | `smooth_scroll` | 3 | off | the object pass's camera, x and y with fractions, reported at the field's wait |
 | `level_select` | 4 | off | in the field, Select: the next place of the game's Return spell |
 
-With a margin of 0, or `margin_enemies` off, the game is the original: the people's drawing is
-the game's, the second page stays empty.
+With `margin_enemies` off, its hooks are not in the ROM at all (the NMI, the object pass, a
+person's column, its NMI guard are the game's bytes), and with every option off the RAM and
+PRG-RAM are the original's byte for byte (5, Parity).
 
 ## 5. Checks
 
@@ -207,17 +215,15 @@ the game's, the second page stays empty.
   (`no_slowdown` on both, so the same overclock) the same, pixel for pixel, over the first 200
   frames walking; afterwards a person moves otherwise, its move picked by the random numbers the
   wait stirs with the CPU's spare time (D11).
-- **Parity** (margin 0, every option off, against the ROM without the pack, 6000 frames from
-  power-on with the same inputs, through the intro into Burland's town): the party in the same
-  place (`$42`-`$45`), the same map, the same story flags; differing: `$12`/`$13` and `$050D` (the
-  random numbers, stirred by the wait's `INC $12` with the CPU's spare time, which the hack's
-  hooks shorten), the people's places and moves (`$6F60`-`$71FF`, picked from those numbers), the
-  stack page's dead bytes, and `$3C`, the field's frame count (`INC $3C`, `$CA14`), one apart from
-  frame 3900 on (and for a while near 1800 and 2100): a field frame that ends close to a vblank
-  ends on the other side of it when the frame's work differs by a few cycles or a person moves
-  otherwise, so one field frame in about 6000 takes one frame more or less. `$050C`, the NMI
-  count, is one apart during the title (frames 100-300 and 1300-1600) and the same afterwards.
-  Over 150 frames on the overworld from one state only `$12`, `$13` and `$0516` differ.
+- **Parity** (every option off, `OPTS=0`, against the ROM without the pack, `PATCH=0 OPTS=0`, 6000
+  frames from power-on with the same inputs, through the intro into Burland's town): RAM
+  (`$0000`-`$07FF`, the stack page included) and PRG-RAM the same byte for byte, at margin 0 and
+  at margin 128 alike; the Japanese builds (Rev 0 and Rev 1, their own inputs to the throne
+  room) the same. Before the widescreen was reduced to the reset vector, its per-frame NMI code
+  and the object pass's hooks cost cycles with their options off: the random numbers (stirred by
+  the wait's `INC $12` with the CPU's spare time), the people's moves, `$3C` (the field's frame
+  count, one field frame in about 6000 ending past a vblank) and `$050C` during the title
+  differed; those hooks are now the component `margin_enemies`'.
 - **Lag**: walking 2400 frames in Burland's town at margins 128 and 248 with the people on and
   `no_slowdown` off, with 0, 32 and 64 hack lines: the same frames without a field frame each time
   (the field's own waits), none added by the people's drawing; its cost, about 300 cycles a
@@ -239,10 +245,16 @@ the game's, the second page stays empty.
   `$62A0`-`$62A7` set, the test refuses in the town. Select held from the command menu through
   its closing (pressed at frame 60, the menu closed at 100, released at 200): no warp, the same
   pictures as without the option.
-- **Not checked**: chapters 2-5 (no state there: the ship, the balloon, a cave with the wagon
-  parked, the places the later chapters know, a tower): the rules there are the game's own
-  Return test and warp, the hack adding only the on-foot, standing and unscripted conditions; the
-  places' order in later chapters is the spell's, not seen.
+- **Transports, by hand**: on the overworld with `$0515` set to 2 and 3 (the probe's `POKE`; the
+  game keeps them, 1 it clears), Select did nothing (`$63` kept, the party in place) and the
+  margins went on with the party moving four blocks in 100 frames at 2. This is not the ship nor
+  the balloon as the chapters have them (their pictures, their maps).
+- **Not checked (untested)**: chapters 2-5. No state reaches them, and setting the chapter and
+  the story flags by hand was not found to give a working ship, balloon, tower or wagon (the
+  chapter's number and the flags that hold them were not identified): the ship and the balloon
+  as the game runs them, a cave with the wagon parked, a tower, the places the later chapters
+  know and their order. The rules there are the game's own Return test and warp, the hack adding
+  only the on-foot, standing and unscripted conditions.
 ## 6. Other builds
 
 *Dragon Quest IV - Michibikareshi Monotachi (Japan)* and its Rev 1 (data CRCs `2DD71ACB`,
@@ -373,6 +385,27 @@ STAT_BIT        = $76           ; the status operations' bit
 
 .segment "CODE"
 .org $2000
+
+; The reset (the vector at $FFFC, both fixed banks, points here instead of $FFD8): the game's SEI
+; and its MMC1 reset (INC $FFDF), the margin asked for, the most the decoder fills (the
+; extension gives the host's when it is less), then the game's start. The game waits for the
+; PPU at once ($C03D: CLD, then $2002 polled every 7 cycles); this path takes 14 cycles more
+; than the game's (the load and store 6, four NOPs 8), two polls exactly: the wait ends on the
+; same cycle and the game runs as without the hack from there. Nothing of the widescreen runs
+; after this: the people's code and the NMI's settings are the component margin_enemies'.
+RESET_GO        = $C03D
+MMC1_RESET      = $FFDF
+
+wide_boot:
+    SEI
+    INC      MMC1_RESET
+    LDA      #MAX_MARGIN
+    STA      WIDE_REQ
+    NOP
+    NOP
+    NOP
+    NOP
+    JMP      RESET_GO
 
 ; The NMI's free bytes after its bank restore ($C1B6, in place of NOP NOP NOP, banks 15 and 31):
 ; the settings of the frame.
@@ -1001,24 +1034,19 @@ def layout():
 
 
 # The widescreen's patches: (place, the game's bytes, the new bytes); a place (bank, CPU address).
-# The NMI's free bytes after its bank restore ($C1B6, three of its seven NOPs): the frame's
-# settings. The people in the margins (margin_enemies, its bit read by the code): the field's
-# object pass's first call, a person's column once its roof and row passed.
+# The reset vector only (both fixed banks): the margin asked for once (wide.s wide_boot); no code
+# of the widescreen runs each frame, so with every option off the game runs as the original.
 HOOKS = lambda: (
-    [(place, 'ea ea ea', lambda s: jsr(s['wide_nmi'])) for place in both(0xC1B6)]
-    + [(place, jsr(MOVED.get(0xE147, 0xE147)).hex(), lambda s: jsr(s['wide_pass']))
-       for place in both(0xE06E)]
-    + [(place, 'bd 00 71 38 e5 ea', lambda s: jsr(s['wide_person'])) for place in both(0xE1D3)]
-    # The NMI's look at the interrupted instruction, out of the zone (wide.s nmi_zone3).
-    + [(place, '85 10 bd 06 01', lambda s: jsr(s['nmi_zone3']) + b'\xea\xea')
-       for place in both(0xC1F6)]
+    [((bank, 0xFFFC), 'd8 ff', lambda s: bytes([s['wide_boot'] & 0xFF, s['wide_boot'] >> 8]))
+     for bank in FIXED]
 )
 # The game's code the hack relies on: (place, length): the NMI after its free bytes and its end
 # the NMI guards leave through, the object pass's call and its column test after the hook, the
 # people's pictures' table address, the stat subtraction and the status operation around their
 # hooks, the field damage's end, bank 30's Return functions (43, 44) and the far call.
 CHECKS = lambda: (
-    [(place, 0x03) for place in both(0xC1BD)]
+    [((bank, 0xFFD8), 0x07) for bank in FIXED]
+    + [(place, 0x03) for place in both(0xC1BD)]
     + [(place, 0x06) for place in both(0xC213)]
     + [(place, 0x03) for place in both(0xE147)]
     + [(place, 0x14) for place in both(0xE1D9)]
@@ -1028,6 +1056,17 @@ CHECKS = lambda: (
 )
 # The aids: (component, label, label_fr, hooks).
 AIDS = lambda: [
+    # The people in the margins: the NMI's free bytes after its bank restore ($C1B6, three of its
+    # seven NOPs): the frame's settings (the margin, the second page, the lines the drawing
+    # takes); the field's object pass's first call; a person's column once its roof and row
+    # passed; the NMI's look at the interrupted instruction, out of the zone (wide.s nmi_zone3).
+    ('margin_enemies', 'People in the margins', 'Habitants dans les marges',
+     [(place, 'ea ea ea', lambda s: jsr(s['wide_nmi'])) for place in both(0xC1B6)]
+     + [(place, jsr(MOVED.get(0xE147, 0xE147)).hex(), lambda s: jsr(s['wide_pass']))
+        for place in both(0xE06E)]
+     + [(place, 'bd 00 71 38 e5 ea', lambda s: jsr(s['wide_person'])) for place in both(0xE1D3)]
+     + [(place, '85 10 bd 06 01', lambda s: jsr(s['nmi_zone3']) + b'\xea\xea')
+        for place in both(0xC1F6)]),
     # No slowdown: the NMI's next free bytes ($C1B9): the overclock 255.
     ('no_slowdown', 'No slowdown', 'Sans ralentissements',
      [(place, 'ea ea ea', lambda s: jsr(s['wide_clock'])) for place in both(0xC1B9)]),
