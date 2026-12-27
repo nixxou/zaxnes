@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 224] = [
+const CATALOGUE: [BuiltinPatch; 225] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5895,6 +5895,27 @@ const CATALOGUE: [BuiltinPatch; 224] = [
         zone_data: true,
         idle_loop: Some((0xE604, 0xE608)),
     },
+    BuiltinPatch {
+        name: POWERBLADE_USA,
+        game: "Power Blade",
+        rom_name: "Power Blade (USA)",
+        source_crc: 0x5CF5_36F4,
+        // A hack pack (`powerbladewide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/powerblade.rs`: the sector's screens from the game's screen data). The game
+        // runs in its NMI; the reset ends in its main loop at $F1FF (INC $22 / LDA $22 / ADC $1B /
+        // STA $22 / JMP $F1FF), which only stirs $22 between two NMIs: the overclock ends there.
+        bps: &[],
+        pack_file: "powerblade-widescreen.zxpk",
+        options: POWERBLADE_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xF1FF, 0xF209)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -7131,6 +7152,20 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         label_fr: "Choix du niveau (Select en jeu finit le stage)",
         bit: 4,
         default: false,
+    },
+];
+/// Name of the Power Blade (USA) widescreen patch.
+pub const POWERBLADE_USA: &str = "Power Blade (USA) widescreen";
+
+const POWERBLADE_USA_OPTIONS: &[HackOption] = &[
+    // The sector's enemies made, moving and drawn in the margins, their bit read by the pack's
+    // code.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
     },
 ];
 /// Name of the Double Dragon (USA) widescreen patch.
