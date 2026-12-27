@@ -34,6 +34,12 @@ pub struct WizardsAndWarriors;
 /// CRC-32 of the USA build's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x505F_9715;
 
+/// CRC-32 of Rev 1's data: bank 3 alone differs (its sprite builder), the map is the same.
+pub const SOURCE_CRC_REV1: u32 = 0x2653_5EF5;
+
+/// CRC-32 of the European (PAL) build's data: bank 2, the map and its tables, is the same.
+pub const SOURCE_CRC_EUROPE: u32 = 0x5E6D_9975;
+
 const CAMERA_X: u16 = 0x0049;
 const CAMERA_X_HIGH: u16 = 0x004A;
 const CAMERA_Y: u16 = 0x004B;
