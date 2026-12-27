@@ -66,14 +66,18 @@ the addresses this document gives.
 The main loop's `JMP $E427` goes through the hack: in play (a side-scrolling or driving mode past
 its start) the second sprite page's sprites of the last frame are hidden, the margin's edges
 started at an area's start, the hack's records aged; out of play every record is dropped. The
-overclock is written every frame: 8 lines in play (`HACK_LINES_0`: the frame counter `$11` as the
-original's over 6000 frames), none in the scenes, 255 with `no_slowdown`.
+overclock is written every frame: in play 18 lines at margin 0 (`HACK_LINES_0`), 98 + OM x 70 /
+128 lines with an objects' margin OM (`hack_lines`: 168 at 128), none in the scenes, 255 with
+`no_slowdown`. The measures are in section 5.
 
 ### The margin decoder (`wide_decode/vice.rs`)
 
 The margins are the stage's map read as the game's column draw reads it (`$9E`, `$9C`, `$9A`,
 `$A2`, the tables `$F0C2`, `$EDF6`/`$EE00`), the rows outside the map's band (the parallax
-sceneries of modes 2, 6, 7, 8, the status bar) from the nametables. A tile an object changes
+sceneries of modes 2, 6, 7, 8, the status bar) from the nametables. A row is taken as the map's
+when the nametable shows its tile and sub-palette on 26 of its 32 columns, and three quarters of
+its tiles other than the row's most common one (the sky, a blank) as well: a row of blanks does
+not pass for a scenery's row. A tile an object changes
 (`$D279`) is drawn on the nametable only: the game draws the column from the map again when it
 scrolls back, as the decoder does. The climbing stages (mode 1, one screen) keep empty margins
 (their nametables mirror the screen); the driving stages (`$0A`: the road is the screen's width,
@@ -89,10 +93,12 @@ scrolls back, as the decoder does. The climbing stages (mode 1, one screen) keep
   (`edge_start`). An entry the edge made is recorded (`WV_MADE`): when the game's own column
   reaches it, the game's make is suppressed (`wide_entry` at `$FEB3`), the object woken if asleep.
 - **Slots** (`entry_x`): the game's own entry whose slot an object of the margins holds takes it
-  back (the margin's object evicted, its record kept for the reserve); a slot held by a child of a
-  margin object is freed the same way; a slot held past the original band is freed as the original
-  would have. A slot held by an object alive in the 4:3 view stays: the entry is lost as in the
-  original.
+  back while that object is still ahead of its own column (`WV_MADE`; the margin's object
+  evicted, its record kept for the reserve); a slot held by a child of such an object is freed the
+  same way (`WV_CHILD`: the parent's slot + 1, cleared when the parent's column is reached); a slot
+  held past the original band is freed as the original would have. A slot the game's own object
+  holds (one the game made, or one whose column the game reached) is never taken: the game refuses
+  its entry (`$FEB8`), which with `margin_reserve` waits for the slot (below).
 - **Sprites** (bank 10 `$80B2`, `$80C3`, `$81D9`): a sprite in the margins goes to the second
   sprite page (`$3300`, its high x byte at `$3400 + 4n`), the game's own page unchanged: no
   on-screen sprite is pushed out of the 64. Each frame the page's sprites the last frame used past
@@ -100,8 +106,8 @@ scrolls back, as the decoder does. The climbing stages (mode 1, one screen) keep
 - **From afar** (`$F3A8`, `wide_seen`): the op that hurts Quinn only when the object is on the
   screen counts the wide view. `$D279` (`wide_break`) the same for the op that turns an object
   into a tile.
-- **Children** (bank 12 `$8ABE`, `wide_child`): an object's child is marked with its parent's
-  record, removed with it.
+- **Children** (bank 12 `$8ABE`, `wide_child`): the child of an object still ahead of its column is
+  marked with its parent's slot, its slot given back with the parent's.
 - **Standing on an object** (`$F557`, `wide_near`): the op that lets Quinn stand on an object
   (`$F552`, the op table `$F363`) tested the low bytes of the x distance only (24 pixels); with
   margins the 16-bit distance is used: an object 256 pixels away is far.
@@ -111,17 +117,23 @@ scrolls back, as the decoder does. The climbing stages (mode 1, one screen) keep
 ### Asleep, grey, reserve, slotless
 
 - `margin_freeze` (`$F20D`, `$F21D`): an entry the wide edge made runs its first frame (its
-  picture), then its script and moves are not run until the game's column makes it, it comes
-  onto the screen or it is hit.
+  picture), then its script and moves are not run until the game's column makes it (the
+  original's moment of its spawn, also for an entry placed left of its column that shows on the
+  screen first) or it is hit.
 - `margin_freeze_tint`: the asleep objects' sprites carry the second page's grey flag
   (`$3401 + 4n`).
 - `margin_reserve`: an entry the edge reaches while its slot is busy, or whose object the game's
   entry evicted, waits in a record (8 at `$52B0`) and is made as soon as its slot is free, its
-  place still off the 4:3 screen.
+  place still off the 4:3 screen. The game's own entry that its slot refused (a live object the
+  wider band keeps, `$FEB8`) waits too (`WV_RVGAME`, `$5608`) and is made as soon as the slot is
+  free while its place is in the band `[-112 - OM, 368 + OM)`: one enemy more rather than one lost.
 - `margin_freeze_slotless` (`$EBF4`): an asleep object gives its slot back; its sprites are kept
   as a picture (8 pictures of 16 sprites, `$5500`, `$5800`-`$59FF`) drawn on the second page at
-  its place, the object made again in its slot when it comes onto the screen or at the game's
-  column.
+  its place, the object made again in its slot at the game's column. Past the second page's 64
+  sprites the pictures drawn first turn each frame (`WV_SROT`), so none is left out for good.
+- A new area (`$9E` reloaded, `$ED9D`, `records_area`): the sweeps start again, the reserve and the
+  pictures are dropped (the game's columns make those entries), the records of the live objects the
+  wide edge made are kept.
 
 ### Cycles
 
@@ -135,7 +147,9 @@ in the code's first page (`.assert`), so no branch crosses a page.
 
 `$5200`-`$521F` scalars; `$5220`/`$5230` the made entries' pointers per slot, `$5240`/`$5250` their
 column and row, `$5260` alive, `$5270` asleep, `$5280`/`$5290` the scripts, `$52A0` captured,
-`$52B0`-`$52D7` the reserve, `$52E0` children, `$52F0` play; `$5500`-`$554F` the slotless records,
+`$52B0`-`$52D7` the reserve, `$52E0` children, `$52F0` play; `$5601`-`$5604` the pictures' turn,
+the overclock's product and the game's-own remake flag, `$5608`-`$560F` the reserve's game-own
+flags; `$5500`-`$554F` the slotless records,
 `$5800`-`$59FF` their sprites. The second sprite page `$5300`-`$54FF` and the report `$57F0` are
 left free.
 
@@ -171,17 +185,26 @@ left free.
 
 ## 5. Checks
 
-- **Parity.** A 6000-frame play from power-on (the debug start, stage 3-1 and on), margin 0 and
-  every option off: CPU RAM equal to the original's at every 250 frames, USA and Japan.
+- **Parity.** A 6000-frame play from power-on (the debug start, stage 3-1 and on), every option
+  off: CPU RAM equal to the original's at every 250 frames, margins 0 and 128, USA and Japan.
 - **Decoder.** The model against the nametables in 3-1: 1456 tiles equal, 32 different (the
   column being drawn); pictures continuous at margin 128 in 3-1, 2-1 (parallax from the
   nametables), the gallery 4-2; driving and climbing empty.
 - **Entries.** An entry log build (`ENTRYLOG`) over 2000 frames from the starts of stages 1, 2,
-  3, 5, 6, 7, 8 and 9 with the same pad: every entry the original makes is made with margin 128
-  and the defaults, but two in stage 8-1 whose slots a live enemy on the 4:3 screen holds there
-  (the asleep enemies' different path: the original loses an entry the same way). A reserve test
-  build (`RES_TEST`, every edge spawn waits for the game's column) makes the original's entries in
-  every stage.
+  3, 5, 6, 7, 8, 9, 14 and 15 with the same pad: with margin 128, the defaults and `invincible`
+  (the same play as the original's run with `invincible`), every entry the original makes is made.
+  With the defaults alone one entry of 8-1 (`$92CA`, slot 4) is not: the original's run stalls 200
+  frames and dies at another place, its slot-4 enemy leaving the band, while the wide run goes on
+  with that enemy alive inside the original band (58 pixels left of the screen): its entry waits in
+  the reserve, the slot never freed before the death. A reserve test build (`RES_TEST`, every edge
+  spawn waits for the game's column) makes the original's entries.
+- **Lag** (`no_slowdown` off, missed NMIs = the change of `$94` less that of `$11`, 2000 frames
+  from stages 3, 8, 5, 2, 1, 6, 7, 9): the original 40, 209, 54, 28, 127, 79, 188, 129 (854);
+  margin 128 37, 193, 47, 18, 98, 25, 304, 264 (986); margin 64 59, 260, 47, 15, 133, 50, 366, 297;
+  margin 32 32, 235, 48, 18, 140, 68, 299, 190. The plays differ once the margins' enemies act, so
+  the totals vary; at margin 0 (`margin_enemies` on) the first frame whose lag differs leans to
+  more lag in 4 stages and less in 3 with 18 lines (all more with 16, all less with 20). The
+  earlier 48 lines at 128 gave 276 against 40 in stage 3.
 - **Aids.** Level select: Select in a scene opens the menu, Up x3 then A starts 4-1. Invincible: an
   enemy pinned on Quinn leaves his life at 20 (13 without), the time poked to 2 stays at 1 alive.
   Smooth scrolling: the report equal to the picture's camera over 126 frames at margins 0 and 128.
@@ -230,12 +253,14 @@ OPT_NO_SLOWDOWN = $04           ; bit 2: no_slowdown
 RES_TEST        = 0             ; (a test build sets 1: every wide spawn waits in the reserve)
 .endif
 .ifndef HACK_LINES
-HACK_LINES      = 48            ; the scanlines of CPU time the margins' objects take at most
-.endif
-.ifndef HACK_LINES_0
-HACK_LINES_0    = 8             ; without the objects' margin: measured, 6000 frames from power-on,
-                                ; $11 as the original's (0: 3 frames behind; 32: 2 ahead)
-.endif
+HACK_LINES      = 70            ; the overclock in play with an objects' margin OM: HACK_LINES_0
+.endif                          ; + HACK_BASE + OM x HACK_LINES / 128 lines (168 at 128). Measured
+.ifndef HACK_BASE                ; with no_slowdown off, 2000 frames of the same pad from 8 stage
+HACK_BASE       = 80            ; starts, missed NMIs: the original 854 in all; margin 128 986 (less
+.endif                          ; in 6 stages of 8), 64 1227, 32 1030 (less in 4 of 8); 48 lines at
+.ifndef HACK_LINES_0             ; 128 gave 276 against 40 in one stage. HACK_LINES_0 alone at margin
+HACK_LINES_0    = 18            ; 0: at the first frame whose lag differs from the original's, 16
+.endif                          ; lagged more in 7 stages of 7, 20 less in 7 of 7, 18 4 more, 3 less
 OM_MAX          = 128
 
 ; Hack RAM ($3200-$32FF, then $3500 up: $3300-$34FF is the second sprite page).
@@ -628,9 +653,36 @@ frame_play:
     LDA      WIDE_OPTIONS
     AND      #OPT_NO_SLOWDOWN
     BNE      :+
-    LDA      #HACK_LINES
+    JSR      hack_lines
     STA      WIDE_OVERCLOCK
 :   JMP      MAIN_LOOP
+
+; The overclock in play with an objects' margin OM: HACK_LINES_0 + HACK_BASE + OM x HACK_LINES / 128
+; lines (the margins' objects, their sprites and pictures cost partly in proportion to the margin),
+; in A.
+hack_lines:
+    LDA      WV_OM
+    STA      WV_TLO
+    LDA      #HACK_LINES
+    STA      WV_TMUL
+    LDA      #$00
+    LDX      #$08
+    LSR      WV_TMUL
+@bit:
+    BCC      :+
+    CLC
+    ADC      WV_TLO
+:   ROR      A
+    ROR      WV_TMUL
+    DEX
+    BNE      @bit
+    ASL      WV_TMUL                ; / 128
+    ROL      A
+    CLC
+    ADC      #HACK_LINES_0 + HACK_BASE
+    BCC      :+
+    LDA      #$FF
+:   RTS
 
 frame_clean:
     LDA      #$00
@@ -704,7 +756,13 @@ WV_RR           = EXT + $2DB
 WV_RY           = EXT + $2DC
 WV_ATTR         = EXT + $2DD
 WV_PICT         = EXT + $2DE    ; a picture is being drawn
-WV_CHILD        = EXT + $2E0    ; per slot: a child of an entry the wide edge made
+WV_CHILD        = EXT + $2E0    ; per slot: a child of an entry the wide edge made (its parent's
+                                ; slot + 1)
+WV_SROT         = EXT + $601    ; the pictures' turning start
+WV_SCNT         = EXT + $602    ; the pictures left to draw
+WV_GAMEOWN      = EXT + $603    ; a remake of the game's own refused entry
+WV_TMUL         = EXT + $604    ; the overclock's product
+WV_RVGAME       = EXT + $608    ; per reserve record: the game's own entry its slot refused
 WV_SLLO         = EXT + $500    ; the sleepers' pictures: SL_SIZE records of a list entry (high 0:
 WV_SLHI         = EXT + $508    ; free), its column, row and slot, its place in the world,
 WV_SLCOL        = EXT + $510
@@ -944,7 +1002,7 @@ edge_start:
     STA      WV_MAPLO
     LDA      MAP_PTR + 1
     STA      WV_MAPHI
-    JSR      records_clear
+    JSR      records_area
 :   LDA      WV_STARTED
     BEQ      :+
     RTS
@@ -1006,6 +1064,42 @@ records_clear:
     STA      WV_CHILD,X
     DEX
     BPL      :-
+    LDX      #RES_SIZE - 1
+:   STA      WV_RVHI,X
+    DEX
+    BPL      :-
+    LDX      #SL_SIZE - 1
+:   STA      WV_SLHI,X
+    DEX
+    BPL      :-
+    RTS
+
+; A new area ($9E reloaded, $ED9D): both sides' sweeps again, the reserve and the pictures
+; dropped (the game's own columns make those entries), but the records of the live objects the
+; wide edge made kept (their entries not made again, their slots given back as before), their
+; pictures to be taken again.
+records_area:
+    LDA      #$00
+    STA      WV_STARTED
+    STA      WV_RSET
+    STA      WV_LSET
+    LDX      #$0F
+@slot:
+    LDA      OBJ_STATUS,X
+    BPL      @clear
+    LDA      #$00
+    STA      WV_CAP,X
+    BEQ      @next
+@clear:
+    LDA      #$00
+    STA      WV_MADE_HI,X
+    STA      WV_ALIVE,X
+    STA      WV_SLEEP,X
+    STA      WV_CAP,X
+    STA      WV_CHILD,X
+@next:
+    DEX
+    BPL      @slot
     LDX      #RES_SIZE - 1
 :   STA      WV_RVHI,X
     DEX
@@ -1178,9 +1272,11 @@ entry_x:
     LDA      WV_MADE_LO,X
     CMP      $25
     BNE      @other
-    LDA      #$00                   ; made already: its record dropped, awake, not made again
-    STA      WV_MADE_HI,X
+    LDA      #$00                   ; made already: its record dropped, awake, not made again;
+    STA      WV_MADE_HI,X           ; from now on the game's own object (its children too)
     STA      WV_SLEEP,X
+    STA      WV_ALIVE,X
+    JSR      children_free
     PLA
     PLA
     RTS
@@ -1193,10 +1289,10 @@ entry_x:
     STA      WV_CHILD,X
     STA      OBJ_STATUS,X
     RTS
-:   LDA      WV_ALIVE,X
+:   LDA      WV_MADE_HI,X           ; an entry the wide edge made ahead of its column
     BNE      :+
     JSR      past_band              ; an object the band kept past the original's: removed
-    BCC      @done                  ; as the original removed it
+    BCC      @held                  ; as the original removed it
     LDA      #$00
     STA      OBJ_STATUS,X
     BEQ      @done
@@ -1208,10 +1304,34 @@ entry_x:
     STA      WV_ALIVE,X
     STA      WV_SLEEP,X
     STA      WV_MADE_HI,X
+    JSR      children_free
+    BEQ      @done
+@held:
+    STY      WV_YSAVE               ; the slot held by the game's own object: the game refuses
+    JSR      reserve_slot_game      ; the entry ($FEB8); with margin_reserve it waits for its
+    LDY      WV_YSAVE               ; slot, made while its place is in the band
 @done:
 .ifdef ENTRYLOG
     JSR      log_entry
 .endif
+    RTS
+
+; The children marked with slot X as their parent: the game's own from now on.
+children_free:
+    STX      WV_XSAVE
+    INX
+    TXA
+    LDX      #$0F
+:   CMP      WV_CHILD,X
+    BNE      :+
+    PHA
+    LDA      #$00
+    STA      WV_CHILD,X
+    PLA
+:   DEX
+    BPL      :--
+    LDX      WV_XSAVE
+    LDA      #$00
     RTS
 
 ; Carry set when object X is past the original's band of the camera ([-112, 368): $F283), where
@@ -1249,8 +1369,9 @@ past_band:
 ; The hack's own spawn of the entry at ($25),Y, slot X.
 entry_wide:
     LDA      WV_FORCE               ; a sleeper woken on the screen: made where it is
-    BNE      @place_ok
-    STY      WV_YSAVE               ; its x: ($1D x 2 + the offset) x 8 ($FF11)
+    BEQ      :+
+    JMP      @place_ok
+:   STY      WV_YSAVE               ; its x: ($1D x 2 + the offset) x 8 ($FF11)
     INY
     LDA      #$00
     STA      WV_HI
@@ -1279,12 +1400,48 @@ entry_wide:
     LDA      WV_LO                  ; less the camera: on the screen, the game's column makes it
     SEC
     SBC      CAMERA_X
+    STA      WV_LO
     LDA      WV_HI
     SBC      CAMERA_X_HIGH
+    STA      WV_HI
+    LDA      WV_GAMEOWN
+    BNE      @game_band
+    LDA      WV_HI
     BNE      @place_ok
+@refuse:
     PLA                             ; not made now (back to the read)
     PLA
     RTS
+@game_band:                         ; the game's own entry its slot refused: made where it would
+    LDA      WV_HI                  ; be while that place is in the band [-112 - OM, 368 + OM)
+    BEQ      @game_ok
+    CMP      #$01
+    BEQ      @right
+    CMP      #$FF
+    BNE      @refuse
+    LDA      #144
+    SEC
+    SBC      WV_OM
+    STA      WV_TLO
+    LDA      WV_LO
+    CMP      WV_TLO
+    BCC      @refuse
+    BCS      @game_ok
+@right:
+    LDA      #112
+    CLC
+    ADC      WV_OM
+    STA      WV_TLO
+    LDA      WV_LO
+    CMP      WV_TLO
+    BCS      @refuse
+@game_ok:
+    LDA      OBJ_STATUS,X
+    BMI      @refuse
+.ifdef ENTRYLOG
+    JSR      log_entry
+.endif
+    RTS                             ; the game's own object: no record
 @place_ok:
 .if RES_TEST
     LDA      WV_FORCE               ; (the test build: every spawn of the wide edge waits for the
@@ -1334,9 +1491,12 @@ child_x:
     STA      WV_CHILD,X
     STY      WV_YSAVE
     LDY      OBJ_SLOT
-    LDA      WV_ALIVE,Y
+    LDA      WV_MADE_HI,Y           ; its parent an entry the wide edge made ahead: the parent's
+    BEQ      :+                     ; slot + 1
+    INY
+    TYA
     STA      WV_CHILD,X
-    LDY      WV_YSAVE
+:   LDY      WV_YSAVE
     LDA      CHILD_SCRIPTS,Y
     RTS
 CHILD_SCRIPTS   = $9E10         ; bank 12: the children's scripts
@@ -1469,14 +1629,9 @@ ai_x:
     LDA      $B8
     STA      WV_SPHI,X
     RTS
-:   JSR      is_asleep
-    BEQ      @run
-    JSR      on_screen              ; on the screen: awake
-    BCS      @wake
-    RTS
-@wake:
-    LDA      #$00
-    STA      WV_SLEEP,X
+:   JSR      is_asleep              ; asleep until the game's own column reaches its entry
+    BEQ      @run                   ; (entry_x) or it is hit (is_asleep), even on the screen:
+    RTS                             ; it starts at the original's moment
 @run:
     JMP      OBJ_RUN
 
@@ -1743,8 +1898,19 @@ reserve_put:
     STA      WV_RVROW,Y
     TXA
     STA      WV_RVSLOT,Y
+    LDA      WV_GAMEOWN
+    STA      WV_RVGAME,Y
 @done:
     LDY      WV_RY
+    RTS
+
+; A reserve record of the game's own entry at ($25:$26) whose slot X is held ($FEB8 would lose it).
+reserve_slot_game:
+    LDA      #$01
+    STA      WV_GAMEOWN
+    JSR      reserve_slot_new
+    LDA      #$00
+    STA      WV_GAMEOWN
     RTS
 
 ; The game makes the entry at ($25:$26) at its own column: its reserve and slotless records
@@ -1847,8 +2013,14 @@ records_frame:
     STA      WV_ALIVE,X
     STA      WV_SLEEP,X
     STA      WV_CHILD,X
+    BEQ      :++
+:   LDY      WV_CHILD,X             ; a child whose parent is no longer ahead: the game's own
+    BEQ      :+
+    LDA      WV_MADE_HI - 1,Y
+    BNE      :+
+    STA      WV_CHILD,X
 :   DEX
-    BPL      :--
+    BPL      :---
     JSR      slotless_frame
 .if RES_TEST
     RTS
@@ -1861,7 +2033,19 @@ records_frame:
     BEQ      @next
     LDX      WV_RVSLOT,Y
     LDA      OBJ_STATUS,X
-    BMI      @next
+    BPL      @free
+    LDA      WV_RVGAME,Y            ; the game's own refused entry: its slot's holder past the
+    BEQ      @next                  ; original's band (kept by the wider band only) is removed
+    JSR      past_band              ; as the original would have removed it
+    BCC      @next
+    LDA      #$00
+    STA      OBJ_STATUS,X
+    STA      WV_ALIVE,X
+    STA      WV_SLEEP,X
+    STA      WV_MADE_HI,X
+    JSR      children_free
+    LDY      WV_RIX
+@free:
     LDA      WV_RVLO,Y
     STA      WV_ELO
     LDA      WV_RVHI,Y
@@ -1870,9 +2054,13 @@ records_frame:
     STA      WV_RC
     LDA      WV_RVROW,Y
     STA      WV_RR
+    LDA      WV_RVGAME,Y
+    STA      WV_GAMEOWN
     LDA      #$00                   ; free while it is tried (a busy slot keeps it again)
     STA      WV_RVHI,Y
     JSR      remake
+    LDA      #$00
+    STA      WV_GAMEOWN
 @next:
     DEC      WV_RIX
     BPL      @record
@@ -2002,8 +2190,12 @@ capture_sprite:
 ; pictures (dropped past the band; made again by the game's spawn once on the screen), then the
 ; game's own end of the build (the sprites left hidden).
 after_x:
-    LDA      #SL_SIZE - 1
+    INC      WV_SROT                ; the pictures drawn from a start that turns each frame:
+    LDA      WV_SROT                ; past the second page's 64 sprites, a different one is left
+    AND      #SL_SIZE - 1           ; out each frame
     STA      WV_SIX
+    LDA      #SL_SIZE
+    STA      WV_SCNT
 @record:
     LDY      WV_SIX
     LDA      WV_SLHI,Y
@@ -2021,26 +2213,7 @@ after_x:
     LDA      WV_SLXHI,Y
     SBC      CAMERA_X_HIGH
     STA      WV_THI
-    BNE      @off
-    LDA      WV_SLLO,Y              ; on the screen: made again where it is, awake
-    STA      WV_ELO
-    LDA      WV_SLHI,Y
-    STA      WV_EHI
-    LDA      WV_SLCOL,Y
-    STA      WV_RC
-    LDA      WV_SLROW,Y
-    STA      WV_RR
-    LDA      #$01
-    STA      WV_FORCE
-    JSR      remake
-    LDY      WV_SIX
-    LDX      WV_SLSLOT,Y
-    JSR      made_here
-    BEQ      @draw                  ; its slot in use: still a picture
-    LDY      WV_SIX
-    LDA      #$00
-    STA      WV_SLHI,Y
-    BEQ      @next
+    BEQ      @draw                  ; on the screen too: the game's own column makes it
 @off:
     CMP      #$FF                   ; the band: x - camera in [-112 - OM, 368 + OM)
     BEQ      @draw
@@ -2052,8 +2225,13 @@ after_x:
 @draw:
     JSR      picture_draw
 @next:
-    DEC      WV_SIX
-    BPL      @record
+    LDA      WV_SIX
+    SEC
+    SBC      #$01
+    AND      #SL_SIZE - 1
+    STA      WV_SIX
+    DEC      WV_SCNT
+    BNE      @record
 @game:
     LDA      $21
     BEQ      :+
