@@ -17,6 +17,7 @@ probes). Every fact below was confirmed at run time with the probe (`goonies2wid
 | Source ROM | *Goonies II, The (USA)*, UNROM (mapper 2), 128 KiB PRG in eight 16 KiB banks (bank 7 fixed at `$C000`), CHR-RAM, vertical mirroring |
 | Source data (iNES header excluded) | CRC-32 `999577B6` |
 | Pack | `goonies2-widescreen.zxpk` (format 2, NTSC, mapper 2) |
+| Other builds | *Goonies II, The (Europe)* `8897A8F1`: `goonies2-europe-widescreen.zxpk` (PAL); *Goonies 2 - Fratelli Saigo no Chousen (Japan)* `92F04530`: `goonies2-japan-widescreen.zxpk` (section 6) |
 | Margins | the decoder `wide_decode/goonies2.rs` (the game's ring of nametables, limited to the area) |
 | Changes | new code in the zone fantôme (`$2000`, the extension's registers and RAM at `$3000`-`$3FFF`), hooks in banks 0, 2, 6 and the fixed bank; nothing in the game's free space, the ROM keeps its size |
 
@@ -134,7 +135,16 @@ the host's margin, at most 88 (the band on the other page below needs it), in th
   its slot back to an entry the game makes (list A's window, `reserve_scan`; list B's own read,
   `wide_entry_b`), its entry made again later; a list B entry refused for its slot at the wide
   edge is kept in a record and tried each frame until it reaches the game's edge, where the game
-  tries it last (the game reads an entry once).
+  tries it last (the game reads an entry once). List C (the things, slots 5-7) needs no record: the
+  game drops an entry it finds no slot for (bank 0 `$B77D`-`$B782`, its pointer `$51` already
+  moved on; the left path `$B7AF` the same), but the margins can never cause that. A thing never
+  moves in x (its handlers `$81E8`, `$8233`, `$82C8` only bob it in y); made at most 240 + OM
+  pixels ahead and kept until OM + 32 pixels behind, two things can live together only within
+  448 pixels of each other at OM 88 (the original: 304), and a fourth thing could find the three
+  slots taken only if four entries of one area fit in that span. The smallest span of four
+  entries of any area's list C is 480 pixels (world 2, area 10; `probes/listc_span.py`), and in
+  the side view nothing else takes slots 5-7 (bank 6 `$84B5` only reads them). So no thing the
+  original makes is refused.
 - **Slotless sleepers** (A6, `margin_freeze_slotless`). An asleep enemy's picture (its x in the
   area, y, frame, attribute, flip) is kept in one of 8 records and its slot freed at the next sprite
   build; the build draws the records after the game's objects through the game's own object draw
@@ -145,7 +155,10 @@ the host's margin, at most 88 (the band on the other page below needs it), in th
 - **No slowdown** (A8): 255 lines at the NMI's last call. Off, the margins' code asks for its own
   lines each frame (16 without an objects' margin, 32 with one): measured over 2400 frames from
   power-on with the same inputs and `$0F` pinned, the frame counter `$02` equal to the original's
-  at frames 600, 1200 and 2400 (0 lines: 13 frames lost at margin 128, 1 at margin 0). The game's
+  at frames 600, 1200 and 2400 (0 lines: 13 frames lost at margin 128, 1 at margin 0). The
+  European build (PAL, a longer vblank) asks for 4 and 16 lines: with them its counter is the
+  original's, the original's own lag frame (one by frame 1200) kept; with 16 and 32 it was a frame
+  ahead, with 0 and 8 one behind. The game's
   wait is the catalogue's `idle_loop` (`$C072`-`$C079`), where Zaxnes ends the overclock.
 - **Smooth scrolling** (A9): the scroll the next NMI writes (`$12`, `$10` bit 0) and the
   fraction `$2E`, reported at the copy `$E05B` (its result is the next picture's scroll), in the
@@ -203,16 +216,53 @@ Not here, for this game:
   first restart point.
 - Smooth scrolling: `SMOOTHLOG` over 2400 frames, the reported camera equal to the playfield's
   scroll on all 627 moving frames, at margins 128 and 0.
+- Mikey's attacks, in play (area 2, the slingshot given by RAM: `$0517` = 1, `$050E` its stones;
+  the bombs: `$0518` = 1, `$0501` their count, Up + B): an enemy held at x -48 in the left margin
+  (slot 11, `$0365` = `$D0` with its page bit). Option off: the stone flies on past the edge
+  (`$035B` `$04`, then `$FE` with its page bit) and kills it at x -41 (its type `$01` to `$40`);
+  a bomb set at x -40 in the margin kills it with its blast. Option on: the stone is removed at the
+  edge (x 7), the bomb's blast does not reach it. The enemy held at the same 8-bit x on the screen
+  (x 208, page bit clear): neither the stone flying through the left margin (removed at x -98, past
+  the wide view) nor the bomb's blast at x -40 touches it.
 
 ## 6. Other builds
 
-- *Goonies II, The (Europe)* (`8897A8F1`, PAL): 15 474 bytes differ from the USA's; scanned with
-  the pack's hooks and checks: bank 0's `$80CF`, the fixed bank's `$C0BC` and `$E01B` not found,
-  `$E3C0` moved to `$E3C7`, the checks of `$C47D`, `$E05B`, `$E3C4`, `$F014`, `$D276`, `$F564`
-  and others different: a port of its own (and a PAL pack), not done yet.
-- *Goonies 2 - Fratelli Saigo no Chousen (Japan)* (`92F04530`): 45 245 bytes differ; bank 0's
-  `$80CF` and the fixed bank's `$E01B` not found, bank 6's `$91C0` and `$9225` and the fixed bank's
-  `$E3C0` moved, the fixed bank's tables different: a port of its own, not done yet.
+Each place of the pack was found in the other builds by its role: its instructions (16 bytes at
+least) with the operands that may move masked (ROM addresses, branch offsets), searched in the
+build, its own bank first (`probes/portscan.py`); the tables and routines the code reads or calls
+by their users' instructions (`probes/portref.py`). Banks 0 and 2 are the USA's byte for byte and
+the RAM is the same, so every hook of the objects is at the USA's place; the fixed bank is
+shifted. Each build has its own pack (`tools/build.py` `BUILDS`, its places moved, `wide.s`
+assembled with `-D EUROPE` or `-D JAPAN`), its catalogue entry and its decoder (the area table's
+place).
+
+| Place (USA) | Europe | Japan |
+|---|---|---|
+| `$C0BC` `JSR $C47D` (no_slowdown) | `$C0BC` `JSR $C484` | `$C0BC` `JSR $C47D` |
+| `$E01B` `JSR $E05B` (smooth_scroll) | `$E022` `JSR $E062` | `$DF5D` `JSR $DF9D` |
+| `$E3C0`, `$E3C4` (level_select) | `$E3C7`, `$E3CB` | `$E302`, `$E306` |
+| bank 0 `$80CF` `JSR $F014` | `JSR $F01B` | `JSR $EF56` |
+| bank 6 `$91C0`, `$9225` | the same | `$91B6`, `$921B` |
+| the restart points `$D276`, the areas' pages `$F564` | `$D27D`, `$F56B` | `$D1BC`, `$F4A6` |
+| the area restart `$CF10` (checked) | `$CF17` | `$CE56` |
+| the main loop's wait `$C072` | the same | the same |
+
+- *Goonies II, The (Europe)* (`8897A8F1`, PAL): `goonies2-europe-widescreen.zxpk`, a PAL pack;
+  the fixed bank 7 bytes later from `$C0BD` on.
+- *Goonies 2 - Fratelli Saigo no Chousen (Japan)* (`92F04530`): `goonies2-japan-widescreen.zxpk`;
+  the fixed bank `$BA` to `$BE` bytes earlier from `$CE00` on, bank 6's shots `$0A` earlier.
+- Checked for both: every part of the pack found (19 + 23 + 5 places, `PACKDBG`); 6000 frames
+  from power-on with the same inputs as the USA's parity run (title, area 2, a life lost), every
+  option off, at margins 0 and 128: the RAM (stack included), the PRG-RAM and the nametables
+  equal to the build without the pack (`PATCH=0 OPTS=0`) at each of 60 frames. Every option on at
+  margin 128: the margins drawn, an enemy walking into the left margin drawn there (frame 1330);
+  invincible kept the energy at 32 over the 6000 frames (without it: Europe down to 4 and a life lost, Japan down to 12);
+  the level select from area 2 gave area 3, then 2 again; the smooth report equal to the
+  playfield's scroll on every moving frame (596 and 606 of 2400); the CPU lines (no_slowdown off)
+  gave the original's frame counter up to frame 2400 with `$0F` pinned, at margins 0 and 128
+  (past that the runs differ through play: a life lost a frame apart); the slingshot's stone flew
+  into the left margin and killed an enemy there with the option off, and was removed at the edge
+  with it on.
 - The Japanese sample and the fan hacks (MMC3, MMC5, SRAM editions) are other games for the pack.
 
 ### A. `src/wide.s`
@@ -246,10 +296,20 @@ REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
 MAX_MARGIN      = 88            ; the objects' band on the other page (see below) allows 88
 .endif
 
-; The game.
+; The game. The other builds (-D EUROPE, -D JAPAN, tools/build.py BUILDS) have the same banks 0
+; and 2 and the same RAM; their fixed bank (and Japan's bank 6) is shifted in places: the places
+; of the fixed bank this code calls or reads are theirs below.
 RESET_GO        = $C00A         ; the reset after its CLD and SEI: the waits for the vblank
+.if .defined(EUROPE)
+NMI_LAST        = $C484         ; (Europe: 7 bytes later from $C0BD on)
+CAMERA_COPY     = $E062
+.elseif .defined(JAPAN)
+NMI_LAST        = $C47D         ; (Japan: $BA to $BE bytes earlier from $CE00 on)
+CAMERA_COPY     = $DF9D
+.else
 NMI_LAST        = $C47D         ; the NMI's last call
 CAMERA_COPY     = $E05B         ; the play loop's copy of the camera into the scroll
+.endif
 GAME_MODE       = $00           ; 5: the game
 VIEW            = $1C           ; 3: the side view
 SCROLL_X        = $12           ; the playfield's scroll the next NMI writes
@@ -315,8 +375,16 @@ wide_smooth:
 ; the music reloaded ($21 = $FF), the view reset ($1C = 0) and the game mode 4 for $1A frames
 ; ($CF10, then $D16B). The game's flags (keys, Goonies freed, items) are not changed.
 WV_SELECT       = EXT + $2F5
+.if .defined(EUROPE)
+RESTARTS        = $D27D
+AREA_BOUNDS     = $F56B
+.elseif .defined(JAPAN)
+RESTARTS        = $D1BC
+AREA_BOUNDS     = $F4A6
+.else
 RESTARTS        = $D276         ; the restart points' table, per world and area
 AREA_BOUNDS     = $F564         ; the areas' pages, per world
+.endif
 wide_level:
     LDA      $06
     AND      #$20
@@ -468,12 +536,20 @@ OPT_NO_SLOWDOWN = $04           ; bit 2: no_slowdown
 OPT_FREEZE      = $20           ; bit 5: margin_freeze
 OPT_TINT        = $40           ; bit 6: margin_freeze_tint
 OPT_ATTACKS_4_3 = $80           ; bit 7: mikey_attacks_4_3
-.ifndef HACK_LINES
-HACK_LINES      = 32            ; the scanlines of CPU time the margins' objects take: measured,
-.endif                          ; 2400 frames from power-on with the same inputs ($0F pinned),
-.ifndef HACK_LINES_0            ; the frame counter $02 the original's at 600, 1200 and 2400
-HACK_LINES_0    = 16            ; (0 lines: 13 frames lost at margin 128, 1 at margin 0; 16 and 4:
-.endif                          ; none at 128, 1 at 0)
+.ifndef HACK_LINES              ; the scanlines of CPU time the margins' objects take: measured,
+.if .defined(EUROPE)            ; 2400 frames from power-on with the same inputs ($0F pinned),
+HACK_LINES      = 16            ; the frame counter $02 the original's at 600, 1200 and 2400
+.else                           ; (0 lines: 13 frames lost at margin 128, 1 at margin 0; 16 and 4:
+HACK_LINES      = 32            ; none at 128, 1 at 0). Europe (PAL, a longer vblank): 16 and 4
+.endif                          ; give the original's counter (its own lag frame kept; 32 and 16
+.endif                          ; one frame ahead, 8 and 0 one behind)
+.ifndef HACK_LINES_0
+.if .defined(EUROPE)
+HACK_LINES_0    = 4
+.else
+HACK_LINES_0    = 16
+.endif
+.endif
 
 ; The hack's RAM ($3200 up).
 WV_OM           = EXT + $200    ; the objects' margin of this frame
@@ -535,7 +611,13 @@ LIST_B_X        = $85A4         ; list B's 16-bit x of the object just made
 LIST_B          = $8641         ; list B's pointer for the area
 CAMERA_COLUMN   = $8656         ; the camera's column ($30:$2F / 8), in A
 LIST_A_SCAN     = $83E5         ; list A's search for the window's first entry (A: the start)
+.if .defined(EUROPE)
+ANIMATE         = $F01B
+.elseif .defined(JAPAN)
+ANIMATE         = $EF56
+.else
 ANIMATE         = $F014
+.endif
 
 ; OM: the host's margin, at most MAX_MARGIN, in multiples of 8; 0 outside the side view.
 objects_margin:
@@ -1798,11 +1880,47 @@ area goes).
 
 NAME = 'The Goonies II (USA) widescreen'
 SOURCE_CRC = 0x999577B6         # The Goonies II (USA), data without the header
-# The builds: (name, region).
+# The other builds, found by role (probes/portscan.py, probes/portref.py: each place's
+# instructions with their ROM operands masked): banks 0 and 2 are the USA's byte for byte and the
+# RAM is the same; the fixed bank is shifted (Europe: 7 bytes later from $C0BD on; Japan: $BA to
+# $BE bytes earlier from $CE00 on) and so are Japan's bank 6 places past $9100 ($0A earlier). Each
+# build's places: {USA place: (its place, its bytes when they differ, else None)}; a hook's new
+# bytes are the USA's (the routines and branches they reach are the same).
+EUROPE_PLACES = {
+    0xC0BC: (0xC0BC, '20 84 c4'),       # JSR to the NMI's last call ($C484)
+    0xC47D: (0xC484, None),
+    0xE01B: (0xE022, '20 62 e0'),       # JSR to the camera's copy ($E062)
+    0xE05B: (0xE062, None),
+    (0, 0x80CF): ((0, 0x80CF), '20 1b f0'),     # JSR to the animation ($F01B)
+    0xF014: (0xF01B, None),
+    0xE3C0: (0xE3C7, None),
+    0xE3C4: (0xE3CB, None),
+    0xD276: (0xD27D, None),
+    0xF564: (0xF56B, None),
+    0xCF10: (0xCF17, None),
+}
+JAPAN_PLACES = {
+    0xE01B: (0xDF5D, '20 9d df'),       # JSR to the camera's copy ($DF9D)
+    0xE05B: (0xDF9D, None),
+    (0, 0x80CF): ((0, 0x80CF), '20 56 ef'),     # JSR to the animation ($EF56)
+    0xF014: (0xEF56, None),
+    0xE3C0: (0xE302, None),
+    0xE3C4: (0xE306, None),
+    0xD276: (0xD1BC, None),
+    0xF564: (0xF4A6, None),
+    0xCF10: (0xCE56, None),
+    (6, 0x91C0): ((6, 0x91B6), None),
+    (6, 0x9225): ((6, 0x921B), None),
+}
+# The builds: (name, region, wide.s defines, places moved).
 BUILDS = {
-    0x999577B6: (NAME, 'ntsc'),
+    0x999577B6: (NAME, 'ntsc', (), {}),
+    0x8897A8F1: ('The Goonies II (Europe) widescreen', 'pal', ('EUROPE',), EUROPE_PLACES),
+    0x92F04530: ('Goonies 2 (Japan) widescreen', 'ntsc', ('JAPAN',), JAPAN_PLACES),
 }
 REGION = 'ntsc'
+DEFINES = ()
+PLACES = {}
 MAPPERS = (2,)
 PRG_BANKS = 8                   # of 16 KiB
 
@@ -1898,7 +2016,7 @@ AIDS = [
         (0xE3C0, 'a5 04 a4 15', lambda s: jsr(s['wide_level'])),
     ]),
     # Smooth scrolling: the play loop's copy of the camera into the scroll (JSR $E05B).
-    ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'DÃ©filement lissÃ© (RAM du jeu)', [
+    ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'Défilement lissé (RAM du jeu)', [
         (0xE01B, '20 5b e0', lambda s: jsr(s['wide_smooth'])),
     ]),
 ]
@@ -1997,11 +2115,17 @@ def pack(data, out):
     sys.path.insert(0, tools)
     import hackpack
     extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
-    code, sym = assemble(extra)
+    code, sym = assemble(list(DEFINES) + extra)
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
     result = hackpack.Pack(NAME, code[:used], region=REGION, mappers=MAPPERS)
 
+    def moved(address, original=None):
+        """The build's place (and bytes) of the USA's place."""
+        place, own = PLACES.get(address, (address, None))
+        return place, own or original
+
     def hook(group, address, original, new):
+        address, original = moved(address, original)
         original = bytes.fromhex(original)
         new = new_bytes(new, sym)
         new = new + bytes([NOP]) * (len(original) - len(new))
@@ -2012,7 +2136,7 @@ def pack(data, out):
 
     core = result.component('widescreen').group('core', label='Base', label_fr='Base')
     for address, length in CHECKS:
-        core.check(*pack_place(address), length)
+        core.check(*pack_place(moved(address)[0]), length)
     for address, original, new in HOOKS:
         hook(core, address, original, new)
     for component, label, label_fr, places in AIDS:
@@ -2032,10 +2156,10 @@ def main():
     image = open(sys.argv[1], 'rb').read()
     header = 16 if image[:4] == b'NES\x1a' else 0
     data = image[header:]
-    global NAME, REGION
+    global NAME, REGION, DEFINES, PLACES
     crc = zlib.crc32(data)
     assert crc in BUILDS, 'not a known build of The Goonies II'
-    NAME, REGION = BUILDS[crc]
+    NAME, REGION, DEFINES, PLACES = BUILDS[crc]
     if len(sys.argv) > 3 and sys.argv[2] == '--pack':
         pack(data, sys.argv[3])
         return
