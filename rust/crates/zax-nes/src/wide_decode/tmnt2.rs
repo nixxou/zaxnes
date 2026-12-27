@@ -21,20 +21,57 @@
 
 use super::{BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
-/// The decoder.
-pub struct Tmnt2;
+/// The decoder of a build: the places of its tables in the fixed bank (the code that reads them
+/// is the same in every build, at its own place).
+pub struct Tmnt2 {
+    stage_lists: u16,
+    screen_layouts: u16,
+    stage_sets: u16,
+    sets: u16,
+    stage_banks: u16,
+}
+
+/// The USA build's tables.
+pub static USA: Tmnt2 = Tmnt2 {
+    stage_lists: 0xECE8,
+    screen_layouts: 0xEDD6,
+    stage_sets: 0xEEB0,
+    sets: 0xEEBC,
+    stage_banks: 0xE1E3,
+};
+
+/// Europe and Australia (PAL, MMC3): the USA's tables 7 bytes on, read by the same code
+/// (`$DDC6`, `$DE4E`, `$DDEA`, `$DDF0`, `$E1E4`).
+pub static EUROPE: Tmnt2 = Tmnt2 {
+    stage_lists: 0xECEF,
+    screen_layouts: 0xEDDD,
+    stage_sets: 0xEEB7,
+    sets: 0xEEC3,
+    stage_banks: 0xE1EA,
+};
+
+/// The Japanese original (VRC4): the tables at their own places (`$DDBC`, `$DE44`, `$DDE0`,
+/// `$DDE6`, `$E1DA`); its bank numbers carry other high bits, the low five the same.
+pub static JAPAN: Tmnt2 = Tmnt2 {
+    stage_lists: 0xECEA,
+    screen_layouts: 0xEDD8,
+    stage_sets: 0xEEB2,
+    sets: 0xEEBE,
+    stage_banks: 0xE1E0,
+};
 
 /// CRC-32 of the USA build's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0xA921_7EA2;
+/// Europe's (PAL).
+pub const SOURCE_CRC_EUROPE: u32 = 0xC565_7C12;
+/// Australia's (PAL, the European code but for its text).
+pub const SOURCE_CRC_AUSTRALIA: u32 = 0x7BCC_AFBB;
+/// The Japanese original, Teenage Mutant Ninja Turtles (VRC4).
+pub const SOURCE_CRC_JAPAN: u32 = 0x4A60_1A2C;
 
 const STAGE: u16 = 0x0042;
 const CAMERA_X_HIGH: u16 = 0x00B4;
 const CAMERA_X: u16 = 0x00B1;
-const STAGE_LISTS: u16 = 0xECE8;
-const SCREEN_LAYOUTS: u16 = 0xEDD6;
-const STAGE_SETS: u16 = 0xEEB0;
-const SETS: u16 = 0xEEBC;
-const STAGE_BANKS: u16 = 0xE1E3;
 /// Stages the tables cover.
 const STAGES: u8 = 12;
 /// The first nametable row of the stage (the status bar above).
@@ -56,7 +93,7 @@ impl MarginDecoder for Tmnt2 {
         if !(FIRST_ROW..30).contains(&coarse_y) {
             return true;
         }
-        let Some(stage) = Stage::of(memory) else {
+        let Some(stage) = Stage::of(self, memory) else {
             return true;
         };
         let camera_x = (i32::from(memory.ram(CAMERA_X_HIGH)) << 8) | i32::from(memory.ram(CAMERA_X));
@@ -103,26 +140,28 @@ struct Stage {
     blocks: u16,
     attributes: u16,
     bank: usize,
+    layouts: u16,
 }
 
 impl Stage {
-    fn of(memory: &DecoderMemory<'_>) -> Option<Self> {
+    fn of(build: &Tmnt2, memory: &DecoderMemory<'_>) -> Option<Self> {
         let stage = memory.ram(STAGE);
         if stage >= STAGES {
             return None;
         }
-        let list = fixed_word(memory, STAGE_LISTS + u16::from(stage) * 2)?;
+        let list = fixed_word(memory, build.stage_lists + u16::from(stage) * 2)?;
         let screens = i32::from(fixed(memory, list.checked_add(2)?)?);
-        let set = u16::from(fixed(memory, STAGE_SETS + u16::from(stage))?);
-        let blocks = fixed_word(memory, SETS + set * 4)?;
-        let attributes = fixed_word(memory, SETS + set * 4 + 2)?;
-        let bank = usize::from(fixed(memory, STAGE_BANKS + u16::from(stage))? & 0x1F);
+        let set = u16::from(fixed(memory, build.stage_sets + u16::from(stage))?);
+        let blocks = fixed_word(memory, build.sets + set * 4)?;
+        let attributes = fixed_word(memory, build.sets + set * 4 + 2)?;
+        let bank = usize::from(fixed(memory, build.stage_banks + u16::from(stage))? & 0x1F);
         Some(Self {
             list,
             screens,
             blocks,
             attributes,
             bank,
+            layouts: build.screen_layouts,
         })
     }
 
@@ -142,7 +181,7 @@ impl Stage {
             return None;
         }
         let screen = fixed(memory, self.list.checked_add(3 + u16::try_from(screen_x).ok()?)?)?;
-        let layout = fixed_word(memory, SCREEN_LAYOUTS.checked_add(u16::from(screen) * 2)?)?;
+        let layout = fixed_word(memory, self.layouts.checked_add(u16::from(screen) * 2)?)?;
         let (column, line) = (x & 31, y - FIRST_ROW);
         let cell = u16::try_from((line >> 2) * 8 + (column >> 2)).ok()?;
         let block = u16::from(self.data(memory, layout.checked_add(cell)?)?);

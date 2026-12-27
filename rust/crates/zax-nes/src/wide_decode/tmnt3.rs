@@ -27,6 +27,9 @@ pub struct Tmnt3;
 
 /// CRC-32 of the USA build's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0xBB6D_7949;
+/// CRC-32 of the Japanese build's data (*Teenage Mutant Ninja Turtles 2*, Konami VRC4): the same
+/// RAM, stage data and bank pairs at `$A000`/`$C000` (its `$8705` writes the VRC4's registers).
+pub const SOURCE_CRC_JAPAN: u32 = 0x490E_8A4C;
 
 const CAMERA_X_HIGH: u16 = 0x007C;
 const CAMERA_X: u16 = 0x007B;
@@ -42,6 +45,10 @@ const BANK: u16 = 0x0059;
 const RING: i32 = 32;
 /// How many of a row's 32 visible columns must show the stage.
 const CENTRE_MATCHES: usize = 28;
+/// A row with fewer is kept when one within `NEAR` rows has `CENTRE_MATCHES`: the game's objects
+/// drawn into the nametable (stage 2's signs and machines: 14 of 32 left in a row).
+const OVERDRAWN_MATCHES: usize = 8;
+const NEAR: i32 = 3;
 
 impl MarginDecoder for Tmnt3 {
     fn decode_row(
@@ -67,14 +74,15 @@ impl MarginDecoder for Tmnt3 {
             return true;
         }
         let left = super::resolve_ring(i32::from(row.coarse_x()), RING, camera_x >> 3);
-        let matching = (0..32)
-            .filter(|&column| {
-                stage.tile(memory, left + column, screen_y, coarse_y).is_some_and(|(tile, _)| {
-                    (memory.nametable)(nametable_address(*row, column)) == tile
-                })
-            })
-            .count();
-        if matching < CENTRE_MATCHES {
+        let matching = stage.matching(memory, *row, left, screen_y, coarse_y);
+        // A row the game drew over (the signs, machines and manholes it puts in the nametable
+        // over the layout, a few columns wide) is still the stage's when a row near it is.
+        if matching < CENTRE_MATCHES
+            && (matching < OVERDRAWN_MATCHES
+                || !(coarse_y - NEAR..=coarse_y + NEAR)
+                    .filter(|&y| y != coarse_y && (0..30).contains(&y))
+                    .any(|y| stage.matching(memory, *row, left, screen_y, y) >= CENTRE_MATCHES))
+        {
             return true;
         }
         for column in columns {
@@ -130,6 +138,18 @@ impl Stage {
         Some(u16::from(self.data(memory, address)?) | (u16::from(self.data(memory, address.checked_add(1)?)?) << 8))
     }
 
+    /// How many of the 32 visible columns of nametable row `y` (the scroll of `row`, its world
+    /// column `left` at the screen's left edge) show the stage's tile.
+    fn matching(&self, memory: &DecoderMemory<'_>, row: BackgroundRow, left: i32, screen_y: i32, y: i32) -> usize {
+        (0..32)
+            .filter(|&column| {
+                self.tile(memory, left + column, screen_y, y).is_some_and(|(tile, _)| {
+                    (memory.nametable)(nametable_address(row, y, column)) == tile
+                })
+            })
+            .count()
+    }
+
     /// The tile and palette at world tile column `x`, row `y` (0-29) of world screen row
     /// `screen_y`.
     fn tile(&self, memory: &DecoderMemory<'_>, x: i32, screen_y: i32, y: i32) -> Option<(u8, u8)> {
@@ -150,9 +170,10 @@ impl Stage {
     }
 }
 
-/// The nametable address of screen column `column` (0 = the left edge) of `row`.
-fn nametable_address(row: BackgroundRow, column: i32) -> u16 {
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // 0..32.
-    let plane = (i32::from(row.coarse_x()) + column).rem_euclid(32) as u16;
-    0x2000 | (u16::from(row.nametable_y()) << 11) | (u16::from(row.coarse_y()) << 5) | plane
+/// The nametable address of screen column `column` (0 = the left edge) of nametable row `y`
+/// (0-29), with the scroll and nametable of `row`.
+fn nametable_address(row: BackgroundRow, y: i32, column: i32) -> u16 {
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // 0..32 and 0..30.
+    let (plane, y) = ((i32::from(row.coarse_x()) + column).rem_euclid(32) as u16, y as u16);
+    0x2000 | (u16::from(row.nametable_y()) << 11) | (y << 5) | plane
 }

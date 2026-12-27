@@ -3426,18 +3426,29 @@ impl NesCore {
         let Some(cartridge) = self.bus.cartridge_mut() else {
             return;
         };
+        // A widescreen option's component belongs to the widescreen: it stays off while the
+        // pack's widescreen does not run, whatever its bit says. Aids apply either way.
+        const WIDESCREEN_BITS: u16 = 1 | (0x3F << 5);
+        let running = self.builtin_patch == Some(patch.name);
         let mut turned_off = false;
+        let mut margin_objects_off = false;
         for option in patch.options {
             let Some(component) = pack.component(option.key) else {
                 continue;
             };
             let mask = 1 << (option.bit & 15);
-            let on = self.host_options & mask != 0;
+            let on = self.host_options & mask != 0 && (running || WIDESCREEN_BITS & mask == 0);
             if on != (self.aids_on & mask != 0) {
                 component.apply(cartridge.rom_mut().prg_rom_mut(), on);
                 self.aids_on ^= mask;
                 turned_off |= !on;
+                margin_objects_off |= !on && option.key == "margin_enemies";
             }
+        }
+        // The margin objects' component drew on the second sprite page; with its code gone the
+        // page would keep its last sprites.
+        if margin_objects_off {
+            self.bus.ppu_mut().wide_mut().clear_margin_sprites();
         }
         // An aid's code may have asked for the overclock, which nothing would clear once its
         // hooks are gone; a widescreen running sets it again every frame.

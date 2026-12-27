@@ -16,20 +16,28 @@
 mod adventure_island;
 mod batman;
 mod bioniccommando;
+mod buckyohare;
 mod adventureisland2;
 mod superdodgeball;
+mod battleofolympus;
 mod bladesofsteel;
 mod tmnt3;
+mod littlenemo;
 mod icehockey;
+mod gauntlet;
+mod maniacmansion;
 mod lifeforce;
 mod startropics;
 mod kidicarus;
 mod tmnt;
 mod tmnt2;
+mod rivercityransom;
 mod blastermaster;
 mod castlevania;
 mod castlevania3;
 mod dragonwarrior;
+mod dragonwarrior3;
+mod dragonwarrior4;
 mod ducktales2;
 mod ducktales;
 mod chipndale;
@@ -37,6 +45,7 @@ mod cityconnection;
 mod contra;
 mod crystalis;
 mod dd2;
+mod doubledragon;
 mod excitebike;
 mod faxanadu;
 mod felix;
@@ -51,6 +60,7 @@ mod kage;
 mod lotw;
 mod jackiechan;
 mod kirby;
+mod goonies2;
 mod kungfu;
 mod megaman;
 mod megaman1;
@@ -60,17 +70,22 @@ mod megaman4;
 mod megaman5;
 mod megaman6;
 mod metalforce;
+mod metalgear;
 mod metroid;
 mod ng3;
 mod ninjagaiden;
+mod rygar;
+mod ninjagaiden2;
 mod shatterhand;
 mod shadow_of_the_ninja;
 mod smb1;
 mod smb2;
 mod smb3;
 mod tecmosuperbowl;
+mod willow;
 mod zelda1;
 mod zelda2;
+mod rcproam;
 
 /// What a decoder may read once the frame has run.
 #[derive(Clone, Copy)]
@@ -391,23 +406,71 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         }
         ng3::SOURCE_CRC | ng3::SOURCE_CRC_JAPAN => Some(&ng3::NinjaGaiden3),
         ninjagaiden::SOURCE_CRC => Some(&ninjagaiden::NinjaGaiden),
-        bioniccommando::SOURCE_CRC | bioniccommando::SOURCE_CRC_EUROPE => {
-            Some(&bioniccommando::BionicCommando)
-        }
+        ninjagaiden2::SOURCE_CRC => Some(&ninjagaiden2::NinjaGaiden2),
+        bioniccommando::SOURCE_CRC | bioniccommando::SOURCE_CRC_EUROPE => Some(&bioniccommando::USA),
+        bioniccommando::SOURCE_CRC_JAPAN => Some(&bioniccommando::JAPAN),
         adventureisland2::SOURCE_CRC => Some(&adventureisland2::AdventureIsland2),
-        superdodgeball::SOURCE_CRC => Some(&superdodgeball::SuperDodgeBall),
+        buckyohare::SOURCE_CRC | buckyohare::SOURCE_CRC_EUROPE | buckyohare::SOURCE_CRC_JAPAN => {
+            Some(&buckyohare::BuckyOHare)
+        }
+        rygar::SOURCE_CRC | rygar::SOURCE_CRC_REV1 | rygar::SOURCE_CRC_JAPAN => Some(&rygar::USA),
+        rygar::SOURCE_CRC_EUROPE => Some(&rygar::EUROPE),
+        battleofolympus::SOURCE_CRC => Some(&battleofolympus::BattleOfOlympus),
+        battleofolympus::EUROPE_CRC => Some(&battleofolympus::BattleOfOlympus),
+        battleofolympus::JAPAN_CRC => Some(&battleofolympus::BattleOfOlympus),
+        dragonwarrior3::SOURCE_CRC => Some(&dragonwarrior3::DRAGON_WARRIOR_3),
+        dragonwarrior3::JAPAN_CRC => Some(&dragonwarrior3::DRAGON_QUEST_3_JAPAN),
+        dragonwarrior3::JAPAN_REV1_CRC => Some(&dragonwarrior3::DRAGON_QUEST_3_JAPAN_REV1),
+        superdodgeball::SOURCE_CRC
+        | superdodgeball::SOURCE_CRC_VC
+        | superdodgeball::SOURCE_CRC_JAPAN
+        | superdodgeball::SOURCE_CRC_JAPAN_VC => {
+            Some(&superdodgeball::SuperDodgeBall)
+        }
         bladesofsteel::SOURCE_CRC => Some(&bladesofsteel::BLADES_OF_STEEL),
+        littlenemo::SOURCE_CRC => Some(&littlenemo::USA),
+        littlenemo::SOURCE_CRC_EUROPE | littlenemo::SOURCE_CRC_JAPAN => {
+            Some(&littlenemo::EUROPE_JAPAN)
+        }
         crc if bladesofsteel::OTHER_CRCS.contains(&crc) => Some(&bladesofsteel::BLADES_OF_STEEL),
-        tmnt3::SOURCE_CRC => Some(&tmnt3::Tmnt3),
+        metalgear::SOURCE_CRC | metalgear::SOURCE_CRC_EUROPE => Some(&metalgear::METALGEAR),
+        metalgear::SOURCE_CRC_JAPAN => Some(&metalgear::METALGEAR_JAPAN),
+        tmnt3::SOURCE_CRC | tmnt3::SOURCE_CRC_JAPAN => Some(&tmnt3::Tmnt3),
         icehockey::SOURCE_CRC => Some(&icehockey::IceHockey),
+        gauntlet::SOURCE_CRC | gauntlet::UNLICENSED_CRC => Some(&gauntlet::Gauntlet),
+        maniacmansion::SOURCE_CRC
+        | maniacmansion::BETA_CRC
+        | maniacmansion::EUROPE_CRC
+        | maniacmansion::FRANCE_CRC
+        | maniacmansion::GERMANY_CRC
+        | maniacmansion::ITALY_CRC
+        | maniacmansion::SPAIN_CRC
+        | maniacmansion::SWEDEN_CRC => Some(&maniacmansion::ManiacMansion),
         lifeforce::SOURCE_CRC => Some(&lifeforce::LIFE_FORCE),
-        startropics::SOURCE_CRC => Some(&startropics::StarTropics),
-        crc if kidicarus::OTHER_CRCS.contains(&crc) => Some(&kidicarus::KidIcarus),
-        kidicarus::SOURCE_CRC => Some(&kidicarus::KidIcarus),
-        tmnt2::SOURCE_CRC => Some(&tmnt2::Tmnt2),
+        crc if lifeforce::OTHER_CRCS.contains(&crc) => Some(&lifeforce::LIFE_FORCE),
+        lifeforce::SALAMANDER_CRC => Some(&lifeforce::SALAMANDER),
+        startropics::SOURCE_CRC | startropics::SOURCE_CRC_VC => Some(&startropics::USA),
+        startropics::SOURCE_CRC_EUROPE | startropics::SOURCE_CRC_EUROPE_VC => {
+            Some(&startropics::EUROPE)
+        }
+        willow::SOURCE_CRC | willow::SOURCE_CRC_EUROPE | willow::SOURCE_CRC_JAPAN => {
+            Some(&willow::Willow)
+        }
+        crc if kidicarus::OTHER_CRCS.contains(&crc) => Some(&kidicarus::REV1),
+        kidicarus::SOURCE_CRC => Some(&kidicarus::FIRST),
+        tmnt2::SOURCE_CRC => Some(&tmnt2::USA),
+        tmnt2::SOURCE_CRC_EUROPE | tmnt2::SOURCE_CRC_AUSTRALIA => Some(&tmnt2::EUROPE),
+        tmnt2::SOURCE_CRC_JAPAN => Some(&tmnt2::JAPAN),
+        rivercityransom::SOURCE_CRC
+        | rivercityransom::SOURCE_CRC_EUROPE
+        | rivercityransom::SOURCE_CRC_EUROPE_VC => Some(&rivercityransom::USA),
+        rivercityransom::SOURCE_CRC_JAPAN | rivercityransom::SOURCE_CRC_JAPAN_VC => {
+            Some(&rivercityransom::JAPAN)
+        }
         tmnt::SOURCE_CRC => Some(&tmnt::USA),
         crc if tmnt::EUROPE_CRCS.contains(&crc) => Some(&tmnt::EUROPE),
         crc if ninjagaiden::OTHER_CRCS.contains(&crc) => Some(&ninjagaiden::NinjaGaiden),
+        crc if ninjagaiden2::OTHER_CRCS.contains(&crc) => Some(&ninjagaiden2::NinjaGaiden2),
         batman::SOURCE_CRC | batman::SOURCE_CRC_EUROPE => Some(&batman::USA),
         batman::SOURCE_CRC_JAPAN => Some(&batman::JAPAN),
         shatterhand::SOURCE_CRC => Some(&shatterhand::USA),
@@ -432,10 +495,19 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         dragonwarrior::SOURCE_CRC | dragonwarrior::SOURCE_CRC_REV1 => {
             Some(&dragonwarrior::DRAGON_WARRIOR)
         }
+        dragonwarrior4::SOURCE_CRC => Some(&dragonwarrior4::DRAGON_WARRIOR_4),
+        dragonwarrior4::SOURCE_CRC_JAPAN | dragonwarrior4::SOURCE_CRC_JAPAN_REV1 => {
+            Some(&dragonwarrior4::DRAGON_QUEST_4_JAPAN)
+        }
         crystalis::SOURCE_CRC | crystalis::SOURCE_CRC_USA_EUROPE => Some(&crystalis::CRYSTALIS),
         dd2::SOURCE_CRC | dd2::SOURCE_CRC_REV1 | dd2::SOURCE_CRC_EUROPE | dd2::SOURCE_CRC_JAPAN => {
             Some(&dd2::DOUBLE_DRAGON_2)
         }
+        doubledragon::SOURCE_CRC
+        | doubledragon::SOURCE_CRC_JAPAN
+        | doubledragon::SOURCE_CRC_EUROPE
+        | doubledragon::SOURCE_CRC_EUROPE_VC => Some(&doubledragon::DOUBLE_DRAGON),
+        doubledragon::SOURCE_CRC_BETA => Some(&doubledragon::DOUBLE_DRAGON_BETA),
         zelda1::SOURCE_CRC
         | zelda1::SOURCE_CRC_REV1
         | zelda1::SOURCE_CRC_COLLECTORS
@@ -477,6 +549,9 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         journeytosilius::SOURCE_CRC
         | journeytosilius::SOURCE_CRC_EUROPE
         | journeytosilius::SOURCE_CRC_JAPAN => Some(&journeytosilius::JourneyToSilius),
+        goonies2::SOURCE_CRC => Some(&goonies2::USA),
+        goonies2::SOURCE_CRC_EUROPE => Some(&goonies2::EUROPE),
+        goonies2::SOURCE_CRC_JAPAN => Some(&goonies2::JAPAN),
         kungfu::SOURCE_CRC => Some(&kungfu::KungFu),
         gradius::SOURCE_CRC => Some(&gradius::GRADIUS),
         kage::SOURCE_CRC => Some(&kage::Kage),
@@ -498,6 +573,10 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
             Some(&jackiechan::JackieChan)
         }
         contra::SOURCE_CRC | contra::SOURCE_CRC_EUROPE => Some(&contra::Contra),
+        rcproam::SOURCE_CRC => Some(&rcproam::USA),
+        rcproam::EUROPE_CRC => Some(&rcproam::EUROPE),
+        rcproam::REV1_CRC => Some(&rcproam::REV1),
+        rcproam::EUROPE_REV1_CRC => Some(&rcproam::EUROPE_REV1),
         ghostsngoblins::SOURCE_CRC
         | ghostsngoblins::SOURCE_CRC_EUROPE
         | ghostsngoblins::SOURCE_CRC_JAPAN => Some(&ghostsngoblins::GhostsNGoblins),
@@ -529,6 +608,13 @@ pub fn for_patch(patch: &str) -> Option<&'static dyn MarginDecoder> {
         }
         crate::builtin_patches::NG3_USA | crate::builtin_patches::NG3_JAPAN => {
             Some(&ng3::NinjaGaiden3)
+        }
+        crate::builtin_patches::NINJAGAIDEN2_USA
+        | crate::builtin_patches::NINJAGAIDEN2_VC
+        | crate::builtin_patches::NINJAGAIDEN2_SAMPLE
+        | crate::builtin_patches::NINJAGAIDEN2_EUROPE
+        | crate::builtin_patches::NINJAGAIDEN2_JAPAN => {
+            Some(&ninjagaiden2::NinjaGaiden2)
         }
         crate::builtin_patches::BATMAN_USA | crate::builtin_patches::BATMAN_EUROPE => {
             Some(&batman::USA)

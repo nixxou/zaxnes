@@ -131,6 +131,10 @@ pub struct NesBus {
     /// ever has. Read by the `SH*` stores alone (see [`CpuBus::dma_gave_back_at`]).
     dma_gave_back: i64,
     cycles: i64,
+    /// The widescreen extension's overclock cycles run so far: the PPU and the APU stand still on
+    /// them, so `cycles` does too, but the controller ports go on seeing time pass, or a strobe
+    /// written and read inside the overclock would never reload (the pad reading all ones).
+    stall_cycles: i64,
     /// What the two DMA units still owe: [`DMA_HALT`], [`DMA_DUMMY`], [`DMA_DMC`], [`DMA_OAM`].
     /// Zero while neither unit wants the bus, which is the state of every cycle of a game that
     /// plays no DPCM sample and writes no `$4014` (see [`NesBus::run_dma`]).
@@ -292,6 +296,7 @@ impl NesBus {
             ext_cycle: 0,
             dma_gave_back: i64::MIN,
             cycles: 0,
+            stall_cycles: 0,
             dma: 0,
             dma_oam_page: 0,
             dmc_ready_cycle: 0,
@@ -833,6 +838,7 @@ impl NesBus {
         if self.ppu.wide_mut().take_stall_cycle(self.zone_instruction)
             && !(self.dma_steal && self.ppu.wide().holding())
         {
+            self.stall_cycles += 1;
             if let Some(cartridge) = self.cartridge.as_mut() {
                 cartridge.step_cpu_cycle_as::<K>();
             }
@@ -1624,20 +1630,27 @@ impl NesBus {
         self.read_input_port_as::<AnyBoard>(port, open_bus)
     }
 
+    /// The controller ports' clock: the bus cycle plus the overclock's cycles, counted in pairs so
+    /// that a put cycle stays an odd one (see `InputPorts::write`).
+    fn input_clock(&self) -> i64 {
+        self.cycles + (self.stall_cycles & !1)
+    }
+
     /// [`Self::read_input_port`] with the board reached through `K` (lot CORE-2).
     pub fn read_input_port_as<K: BoardKind>(&mut self, port: usize, open_bus: u8) -> u8 {
         self.sync_ppu_as::<K>();
         let cycle = self.cycles;
+        let input_cycle = self.input_clock();
         let ppu = &self.ppu;
         let reach = i32::from(self.zapper_reach);
         if reach == 0 {
             return self
                 .input
-                .read(port, open_bus, cycle, |aim| ppu.sees_light_at(aim.x, aim.y));
+                .read(port, open_bus, input_cycle, |aim| ppu.sees_light_at(aim.x, aim.y));
         }
         // A patch around the aim: worked out once a scan line (a line is under 120 cycles).
         let seen = &mut self.zapper_seen[port.min(1)];
-        self.input.read(port, open_bus, cycle, |aim| {
+        self.input.read(port, open_bus, input_cycle, |aim| {
             let (at, line, x, y, light) = *seen;
             if cycle - at < 120 && cycle >= at && (line, x, y) == (ppu.scanline(), aim.x, aim.y) {
                 return light;
@@ -1805,7 +1818,7 @@ impl NesBus {
         if address == 0x4906 {
             if let Some(row) = self.cartridge.as_ref().and_then(Cartridge::keyboard_row) {
                 let open = self.external_bus();
-                let cycle = self.cycles;
+                let cycle = self.input_clock();
                 self.input.write(0x05, cycle);
                 let mut result = open;
                 for _ in 0..=row {
@@ -2120,7 +2133,7 @@ impl NesBus {
                 // access. The strobe's reload waits for the next put cycle (see
                 // [`InputPorts::write`]).
                 0x4016 => {
-                    self.input.write(value, self.cycles);
+                    self.input.write(value, self.input_clock());
                     self.write_vs_port(value);
                     #[cfg(any(feature = "board-256", feature = "board-436"))]
                     if K::VT {
