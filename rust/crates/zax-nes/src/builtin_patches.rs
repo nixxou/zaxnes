@@ -5454,6 +5454,41 @@ const TMNT_USA_OPTIONS: &[HackOption] = &[
         bit: 7,
         default: true,
     },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera of the next picture ($03DE, one frame behind $50:$4F; x, its fraction $6C, y
+    // $52:$51) reported in the NMI's scroll copy ($C44C), in play only.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The turtle's health never lowered by enemies, their shots, the hurting tiles, the river's
+    // weeds or the overworld's hazards; falls and time limits still end a turtle.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (falls still kill)",
+        label_fr: "Invincible (les chutes tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // On the information screen (Start), Select starts the next area (1-6) the way the game's
+    // continue does.
+    HackOption {
+        key: "level_select",
+        label: "Level select (Start, then Select: next area)",
+        label_fr: "Choix du niveau (Start, puis Select : zone suivante)",
+        bit: 4,
+        default: false,
+    },
 ];
 
 /// The options of the Kirby's Adventure pack.
