@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 191] = [
+const CATALOGUE: [BuiltinPatch; 195] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4750,8 +4750,9 @@ const CATALOGUE: [BuiltinPatch; 191] = [
         source_crc: 0xC4BC_85A2,
         // A hack pack (`lifeforcewide`, `tools/build.py --pack`): the code in the zone fantome, the
         // hooks checked and applied by the core. The margins are the margin decoder's
-        // (`wide_decode/lifeforce.rs`: the horizontal stages). No idle loop: the main loop stirs the
-        // random number between two NMIs ($E761).
+        // (`wide_decode/lifeforce.rs`: the horizontal stages). The idle loop is the main loop
+        // ($E761-$E76A), which only stirs the random number $2D between two NMIs: the overclock
+        // ends there, so a frame that does not need it adds no turn of the stirring.
         bps: &[],
         pack_file: "lf-widescreen.zxpk",
         options: LF_USA_OPTIONS,
@@ -4761,7 +4762,83 @@ const CATALOGUE: [BuiltinPatch; 191] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: None,
+        idle_loop: Some((0xE761, 0xE76A)),
+    },
+    BuiltinPatch {
+        name: LF_REV1,
+        game: "Life Force - Salamander",
+        rom_name: "Life Force (USA) (Rev 1)",
+        source_crc: 0x4061_D767,
+        // The Life Force pack built for this build (`lifeforcewide`, `-D REV1`: the sprite build one
+        // byte later, the pause's frame at $FDB2, the NMI's last call to $F54B; the engine at the
+        // USA build's places), the same margins and options.
+        bps: &[],
+        pack_file: "lf-widescreen-rev1.zxpk",
+        options: LF_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE761, 0xE76A)),
+    },
+    BuiltinPatch {
+        name: LF_EUROPE_VC,
+        game: "Life Force - Salamander",
+        rom_name: "Life Force - Salamander (Europe) (Virtual Console)",
+        source_crc: 0xD1DF_88C6,
+        // The Rev 1 layout (`-D REV1`) in a PAL pack, the same margins and options.
+        bps: &[],
+        pack_file: "lf-widescreen-europe-vc.zxpk",
+        options: LF_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE761, 0xE76A)),
+    },
+    BuiltinPatch {
+        name: LF_EUROPE,
+        game: "Life Force - Salamander",
+        rom_name: "Life Force - Salamander (Europe)",
+        source_crc: 0x7002_FE8D,
+        // The Life Force pack built for this build (`-D EUROPE`, PAL: the sprite build $11 bytes
+        // earlier, the pause's frame at $FDA0, the NMI's last call to $F539; the engine at the USA
+        // build's places), the same margins and options.
+        bps: &[],
+        pack_file: "lf-widescreen-europe.zxpk",
+        options: LF_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE761, 0xE76A)),
+    },
+    BuiltinPatch {
+        name: SAL_JAPAN,
+        game: "Life Force - Salamander",
+        rom_name: "Salamander (Japan)",
+        source_crc: 0xAC65_2B47,
+        // The Life Force pack built for the Japanese game (`lifeforcewide`, `-D SALAMANDER`): VRC3,
+        // the engine moved and partly reworked (the sprite build rewritten in bank 3, the pages
+        // packed, the blocks' tiles in PRG-RAM, terrain types), each place found by its role; the
+        // margins the decoder's (`wide_decode/lifeforce.rs`, `SALAMANDER`), the same options. The
+        // idle loop is its main loop ($E66E-$E677).
+        bps: &[],
+        pack_file: "sal-widescreen.zxpk",
+        options: LF_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE66E, 0xE677)),
     },
     BuiltinPatch {
         name: ICEHOCKEY_USA,
@@ -5987,8 +6064,80 @@ const STARTROPICS_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the Life Force (USA) widescreen patch.
 pub const LF_USA: &str = "Life Force (USA) widescreen";
+/// Name of the Life Force (USA) (Rev 1) widescreen patch.
+pub const LF_REV1: &str = "Life Force (USA) (Rev 1) widescreen";
+/// Name of the Life Force - Salamander (Europe) (Virtual Console) widescreen patch.
+pub const LF_EUROPE_VC: &str = "Life Force - Salamander (Europe) (Virtual Console) widescreen";
+/// Name of the Life Force - Salamander (Europe) widescreen patch.
+pub const LF_EUROPE: &str = "Life Force - Salamander (Europe) widescreen";
+/// Name of the Salamander (Japan) widescreen patch.
+pub const SAL_JAPAN: &str = "Salamander (Japan) widescreen";
 
 const LF_USA_OPTIONS: &[HackOption] = &[
+    // The enemies keep a 9-bit x by slot (the pack's high byte, tracked from each run's move):
+    // made ahead from the stage's list read ahead by the objects' margin (up to 240 pixels,
+    // horizontal stages), going on into the margins past the screen's edges (both orientations),
+    // drawn there, removed past the wide band; in a margin they touch nothing.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // A spawn of the list made ahead in the right margin runs its first state, then waits, its
+    // handler not run, moving with the terrain, out of the collisions, until it reaches x 240,
+    // where the game makes it.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // A generator (the list's kind 3, sending its enemies at x 240, $DCDA) on the screen sends them
+    // at the wide view's right edge, at most 3 at once on their way in, 4 slots left free.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // On: the ship's shots removed at the screen's edge as the original's. Off: they fly on into
+    // the right margin and hit the enemies there (the shots' test of a pair in the same margin).
+    HackOption {
+        key: "vic_attacks_4_3",
+        label: "Attacks limited to 4:3",
+        label_fr: "Attaques limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // A margin's spawn leaves two slots free for the game's own (else it waits, a record, made at
+    // the latest where the game makes it); a game's spawn finding no slot takes back a margin's.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy gives its slot back after its first state: a picture drawn by the game's own
+    // builder, made again by the game's spawn where it wakes.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
     // Nearly a frame more of CPU time (overclock 255): no lag frames.
     HackOption {
         key: "no_slowdown",
@@ -5997,12 +6146,30 @@ const LF_USA_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
-    // The camera ($44:$43, fraction $42) of a horizontal stage reported at the NMI's end ($E7C5).
+    // The camera reported at the NMI's end ($E7C5), in play: a horizontal stage's x ($44:$43,
+    // fraction $42), a vertical one's y (from $44 and $43, its fraction from $42).
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
         label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
         bit: 3,
+        default: false,
+    },
+    // An enemy's touch passed as during the game's own invincibility after a new ship ($D1A9), the
+    // terrain's touch passed ($C3E2).
+    HackOption {
+        key: "invincible",
+        label: "Invincible (enemies and walls harmless)",
+        label_fr: "Invincible (ennemis et murs inoffensifs)",
+        bit: 1,
+        default: false,
+    },
+    // Select in the pause ends the stage the game's own way ($4E, as a boss's death).
+    HackOption {
+        key: "level_select",
+        label: "Level select (pause, then Select: next stage)",
+        label_fr: "Choix du niveau (pause, puis Select : niveau suivant)",
+        bit: 4,
         default: false,
     },
 ];
@@ -9507,6 +9674,10 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         KI_REV1,
         KI_REV1_VC,
         LF_USA,
+        LF_REV1,
+        LF_EUROPE_VC,
+        LF_EUROPE,
+        SAL_JAPAN,
         TMNT3_USA,
         TMNT3_JAPAN,
         BLADESOFSTEEL_USA,

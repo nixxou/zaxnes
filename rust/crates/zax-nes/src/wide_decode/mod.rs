@@ -413,6 +413,8 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         tmnt3::SOURCE_CRC | tmnt3::SOURCE_CRC_JAPAN => Some(&tmnt3::Tmnt3),
         icehockey::SOURCE_CRC => Some(&icehockey::IceHockey),
         lifeforce::SOURCE_CRC => Some(&lifeforce::LIFE_FORCE),
+        crc if lifeforce::OTHER_CRCS.contains(&crc) => Some(&lifeforce::LIFE_FORCE),
+        lifeforce::SALAMANDER_CRC => Some(&lifeforce::SALAMANDER),
         startropics::SOURCE_CRC | startropics::SOURCE_CRC_VC => Some(&startropics::USA),
         startropics::SOURCE_CRC_EUROPE | startropics::SOURCE_CRC_EUROPE_VC => {
             Some(&startropics::EUROPE)
