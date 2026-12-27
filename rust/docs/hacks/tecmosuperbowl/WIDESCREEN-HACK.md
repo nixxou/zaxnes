@@ -28,8 +28,15 @@ every one of them).
   one is waiting, sets the screen's splits, plays the sound, reads the pads, calls
   `UPDATE_ALL_RANDOMS` (`JSR $C46D` at `$C29E`), counts the frame (`$30`) and runs the tasks
   that are due. When a task has not given the CPU back by the next NMI, that NMI only sets the
-  splits (`NMI_TASK_BUSY`): the game slows down. The last task, the sprites' sorting, never waits:
-  there is no idle loop.
+  splits (`NMI_TASK_BUSY`): the game slows down. When every task is done for the frame, the CPU
+  runs the sprites' sorting loop (bank 23 at `$8000`, `$9047`-`$90CE`) until the next NMI: that
+  loop is the game's wait. It is not declared as the catalogue's `idle_loop`: Zaxnes tells the
+  idle loop by the program counter alone, and `$9047`-`$90CE` is a switched bank's, where other
+  banks hold other code at the same addresses, so a
+  declared range would stop the overclock in code that is not the wait. The consequences: with
+  `no_slowdown` the 255 lines are spent every frame (the sorting loop runs on through them, the
+  game's result the same), and a state is never made at the idle loop (Zaxnes saves a state where
+  the frame ends, wherever the CPU is).
 - The field is one strip of 64 columns of 32 pixels: the stands behind the left end zone, the
   field, the stands behind the right one (bank 23): `GAME_FIELD_24x192_META` (`$8428`) gives each
   column a record of `GAME_FIELD_24x4_META_TBL` (`$8468`, 8 bytes: six 4x4 metatiles from the
@@ -115,15 +122,20 @@ every one of them).
     records are the 22 players on the field, a fixed number by the game's design; the margins
     take no record from the game, so no complement is needed.
 - **No slowdown** (`no_slowdown`, on): overclock 255, the game's tasks finish within the frame.
-  Off, the hack asks the lines its own code takes (48 with the players in the margins, 12
-  without, measured: section 5): it lags no more than the original.
+  Off, the hack asks the lines its own code takes (48 with the players in the margins, 2
+  without, measured: section 5): it lags no more than the original. Without the objects' margin
+  the hooks do the replaced instructions alone: `wide_clear` leaves the 64 high bytes to the
+  extension (each sprite page starts from zero then), the markers and the ball skip
+  `wide_shown` and its stack work.
 - **Invincible** (component `invincible`, off): there is no life in this game; the only harm a
   player takes is an injury (a season game's random check after a tackle, about 1 % a play, 3 %
   on a return, the player out for the game and his weeks of recovery kept in the season's
-  save). `wide_injury1` and `wide_injury2` (bank 19 at `$8000`, `$9E6A` and `$9E82`, in place of
-  `LDA P1/P2_MAN_POS_ID_ICON_STATUS / AND #$1F`, where `P1/P2_CHECK_FOR_INJURY_NORM` and
+  save). `wide_injury1` and `wide_injury2` (bank 19 at `$8000`, `$9E6A` and `$9E82`, a `JMP` in place
+  of `LDA P1/P2_MAN_POS_ID_ICON_STATUS / AND #$1F`, where `P1/P2_CHECK_FOR_INJURY_NORM` and
   `CHECK_INJURY_KR_PR_P1/P2` go on): when the side is played by a person (`TEAM_CONTROL_TYPES`
-  `$75`: MAN or COA), the check returns to its caller at once, as its `NO_INJURY_EXIT` does. A
+  `$75`: MAN or COA), the check returns to its caller at once, as its `NO_INJURY_EXIT` does;
+  otherwise the replaced instructions and a `JMP` back to the place + 4 (no return address of the
+  hack on the stack, so an option changed meanwhile leaves nothing pointing into the hook). A
   side played by the computer (COM, SKP) keeps the game's check. The tackles are kept: they end
   the down by the rules of football, the game itself; making the ball carrier untackleable
   would not be an aid but the end of the game (every play a touchdown), as a battle engine's
@@ -206,25 +218,40 @@ lag frames: see section 5).
   done, against the ROM without the pack, every 100 frames from 2600 to 3599 of a run from
   power-on through the menus, the kickoff and a run play, and at 1200 and 2400): with the first
   values (24 lines with the players, 6 without) the pack fell 8 frames (players) and 1 frame
-  (margin 0) behind the original by 3599; with 48 and 12 it is never behind (players: 1 to 4
-  frames ahead; margin 0, options off: equal at 1200 and 2400, 1 to 2 frames ahead later). With
-  the option on (255) it is 12 frames ahead.
+  (margin 0) behind the original by 3599; with 48 lines with the players it is never behind (1
+  to 4 frames ahead). Margin 0, options off, after the margin-0 work was cut (`wide_clear` and
+  the markers, above), with the random numbers pinned so that both runs play the same game: 0
+  lines leave it a frame behind, 2 lines a frame ahead from 2400 on and never behind, 6 lines
+  two ahead. With the option on (255) it is 12 frames ahead.
 - The other builds: Japan (*Tecmo Super Bowl (Japan)*, data CRC `022589B9`, NTSC) has the USA's
   code and field tables at the same places (every hook's bytes and check found by the builder):
   its own pack `tsb-japan-widescreen.zxpk` of the same code, the USA decoder. Played from power-on
-  into a pass play at M = 128: the field in the margins, a receiver in the right one. Not done
-  yet: the USA beta (a prototype, data CRC `DB2D4F9D`): its field tables are 5 bytes earlier and
-  the players' screen test and the NMI's call are not the release's bytes; it needs a port of its
-  own.
+  into a pass play at M = 128: the field in the margins, a receiver in the right one; Select at
+  the play select ended the first quarter.
+- The USA beta (*Tecmo Super Bowl (USA) (Beta)*, a prototype, data CRC `DB2D4F9D`, NTSC): the
+  release's code moved, its own pack `tsb-beta-widescreen.zxpk` (`build.py` `BUILDS`,
+  `beta_places`, `BETA_BYTES`, `wide.s` assembled with `-D BETA`). Each place was found by its
+  role and bytes (`probes/betascan2.py`: the beta's offset whose bytes differ the least): the
+  fixed bank's routines are 4 bytes earlier up to the NMI (`$C29A`, `UPDATE_ALL_RANDOMS`
+  `$C469`), 68 from the players' task on (`$DB10`, the markers `$DBC8`-`$DC23`, the field's
+  scroll `$DCA1`), 3 later at `SET_ALL_SPR_OFFSCREEN` (`$D574`); bank 20's 13 earlier (`$A286`-
+  `$A2F1`), bank 23's ball and kick marks 139 (`$9D2B`, `$9D8D`; its sorting and limiter in
+  place); the clock task's waits 4 (`$A265`, `$A270`, `$A292`, `$A2AF`, `$A2C3`, calling its
+  `DELAY_TASK` `$CCA8`); the injury checks in place (`$9E6A`, `$9E82`). Its zero page is one byte
+  lower from `$72` up (a variable fewer before `QUARTER`, `$75` there): the players' pointer
+  `$AD`, their sprite pair `$B7`, `TEAM_CONTROL_TYPES` `$74`, the icons `$87`/`$88`, read in its
+  code at the same roles. Its field tables are the release's, 5 bytes earlier (the decoder's
+  `BETA`). Played from power-on at M = 128: the kickoff with players in the right
+  margin, the field in both, and Select at the play select ending the first quarter (`QUARTER`
+  `$75` 0 to 1, clock 5:00).
 - Parity (margin 0, options off, against the ROM without the pack, from power-on through the
-  menus, the kickoff and a run play): the same code paths. The random numbers (`$3B`-`$3D`) are
-  stirred by the NMI on each frame its tasks are done, so the lag frames the 12 lines spare part
-  them at once (frame 1000: only they differ); with them pinned (the probe's `PIN`), the RAM is
-  the original's at frame 1000 but the stack (the hooks' return addresses) and `$0300`-`$0304`
-  (the registers the NMI and the IRQ saved at the instant they came); at 2000 and 2999 the run
-  is a frame or two ahead of the original (the frame counter `$30`), the inputs, given at fixed
-  frames, falling that much earlier in the game: the field's animation and the clock out of step
-  by as much.
+  menus, the kickoff and a run play): the same code paths. The RAM, random numbers included, is
+  the original's at frames 500, 1000 and 1500 but the stack (the hooks' return addresses) and
+  `$0300`-`$0304` (the registers the NMI and the IRQ saved at the instant they came). The random
+  numbers (`$3B`-`$3D`) are stirred by the NMI on each frame its tasks are done: by 2000 one lag
+  frame fewer (the 2 lines) parts them and the frame counter `$30` is one ahead, and the game
+  goes its own way from there (the coin toss, the plays). With 12 lines, before the margin-0
+  work was cut, they parted before frame 1000.
 
 ### A. `src/wide.s`
 
@@ -275,28 +302,53 @@ WV_HIGH         = EXT + $400    ; a copy of the sprites' high bytes (+ 4 n), the
 OBJECT_LINES    = 48            ; the time the objects' extra code takes (22 players, measured)
 .endif
 .ifndef HACK_LINES
-HACK_LINES      = 12            ; the time the hooks take without the objects' margin (measured)
+HACK_LINES      = 2             ; the time the hooks take without the objects' margin (measured)
 .endif
 
 .ifndef MAX_MARGIN
 MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
 .endif
 
-; The game.
+; The game. The USA beta (-D BETA) is the same code moved: its fixed bank's routines 4 to 68
+; bytes earlier, bank 20's 13, bank 23's 139, and its zero page one byte lower from $72 up
+; (a variable fewer before QUARTER).
+.ifdef BETA
+RANDOMS         = $C469
+PLAYER          = $AD
+SPRITE          = $B7
+PLAYER_ON       = $DB1B
+PLAYER_OFF      = $DB34
+PLAYER_DONE     = $DB69
+TARGET_SAVE     = $A2A3
+DELAY_TASK      = $CCA8
+QUARTER         = $75
+TEAM_CONTROL    = $74
+P1_ICON         = $87
+P2_ICON         = $88
+.else
 RANDOMS         = $C46D         ; UPDATE_ALL_RANDOMS: the NMI's call before the frame counter
-CAMERA_X        = $54           ; CURR_X_SCROLL, world pixels
-CAMERA_XH       = $55
 PLAYER          = $AE           ; CURRENT_PLAYER_ADDR: the player's RAM
 SPRITE          = $B8           ; PLAYER_SPR_INDEX_TEMP: the player's pair on the sprite page
+PLAYER_ON       = $DB5F         ; the players' task: a player on the screen, past it, done
+PLAYER_OFF      = $DB78
+PLAYER_DONE     = $DBAD
+TARGET_SAVE     = $A2B0         ; the pass target's arrow: its store
+DELAY_TASK      = $CC9A         ; a task's wait of A frames
+QUARTER         = $76
+TEAM_CONTROL    = $75           ; TEAM_CONTROL_TYPES: P1 bits 4-5, P2 bits 0-1 (MAN 0, COA 1)
+P1_ICON         = $88           ; P1/P2_MAN_POS_ID_ICON_STATUS
+P2_ICON         = $89
+.endif
+INJURY1_NEXT    = $9E6E         ; the injury checks after their hooks (bank 19, both builds)
+INJURY2_NEXT    = $9E86
+CAMERA_X        = $54           ; CURR_X_SCROLL, world pixels
+CAMERA_XH       = $55
 NEW_Y           = $45           ; temp_Y_loc: the player's y this frame
 OAM_Y           = $0200
 OAM_X           = $0203
 HIDDEN          = $F0           ; SPRITE_OFFSCREEN
 BANK_FLAG       = $2C
 SORT_INDEX      = $41           ; cur_spr_index of the sorting task
-PLAYER_ON       = $DB5F         ; the players' task: a player on the screen, past it, done
-PLAYER_OFF      = $DB78
-PLAYER_DONE     = $DBAD
 
 .segment "CODE"
 .org $2000
@@ -539,6 +591,12 @@ wide_mark:
     STA      WV_T2                  ; one sprite
 wide_mark_two:
     STA      WV_T                   ; the marker's sprite, and WV_T2 a second one
+    LDA      WV_MO
+    BNE      @wide
+    TYA                             ; no objects' margin: the replaced instructions alone (the
+    SBC      CAMERA_XH              ; carry is the caller's; LDA and BNE keep it), the page's
+    RTS                             ; high bytes cleared by the extension (WIDE_MODE bit 3 off)
+@wide:
     STX      WV_DL
     TYA
     SBC      CAMERA_XH
@@ -579,9 +637,12 @@ wide_ball:
 
 ; All the sprites hidden (SET_ALL_SPR_OFFSCREEN $D571, in place of LDX #$00 / LDA #$F0: the
 ; field's sprites dropped for a menu, a scene, the play select): their high bytes cleared too, so
-; that no sprite of the next screen keeps a margin's.
+; that no sprite of the next screen keeps a margin's. Without the objects' margin the extension
+; clears them itself on each sprite page (WIDE_MODE bit 3 off): only the replaced instructions.
 wide_clear:
     LDX      #$00
+    LDA      WV_MO
+    BEQ      @done
     TXA
 @clear:
     STA      WIDE_SPRHI,X
@@ -591,6 +652,7 @@ wide_clear:
     INX
     INX
     BNE      @clear
+@done:
     LDA      #HIDDEN
     RTS
 
@@ -652,7 +714,6 @@ wide_arrow_right:
 ; of LDA $020E / ORA #$40 / STA $020E / LDX #$08, $A2A9 JMP in place of LDX #$F0 / JMP $A2B0):
 ; at the wide picture's edge. Y, the tile, is kept.
 TARGET_ATTR     = $020E
-TARGET_SAVE     = $A2B0
 wide_tarrow_l:
     LDA      TARGET_ATTR
     ORA      #$40
@@ -708,10 +769,8 @@ wide_smooth:
 ; task waits with the game's own return address on its stack, so that turning the option off
 ; while it waits (the hook's bytes put back) resumes it in the game's code. The task's X (its
 ; frame count) and Y are kept; A is 1 again for DELAY_TASK.
-DELAY_TASK      = $CC9A
 CLOCK_SECONDS   = $6A
 CLOCK_MINUTES   = $6B
-QUARTER         = $76
 JOY_PRESS_BOTH  = $3A
 SELECT_BUTTON   = $20
 wide_quarter:
@@ -733,38 +792,34 @@ wide_quarter:
     JMP      DELAY_TASK
 
 ; Invincible (the component invincible): the injury check of a human side's player (bank 19 at
-; $8000: P1 $9E6A, P2 $9E82, in place of LDA P1/P2_MAN_POS_ID_ICON_STATUS / AND #$1F, reached
-; from P1/P2_CHECK_FOR_INJURY_NORM and CHECK_INJURY_KR_PR_P1/P2). When that side is played by a
-; person (TEAM_CONTROL_TYPES $75: MAN or COA), the check returns to its caller at once, as its
-; NO_INJURY_EXIT does: no injury. A computer side (COM, SKP) keeps the game's check.
-TEAM_CONTROL    = $75
-P1_ICON         = $88
-P2_ICON         = $89
+; $8000: P1 $9E6A, P2 $9E82, a JMP and a NOP in place of LDA P1/P2_MAN_POS_ID_ICON_STATUS /
+; AND #$1F, reached from P1/P2_CHECK_FOR_INJURY_NORM and CHECK_INJURY_KR_PR_P1/P2). When that side
+; is played by a person (TEAM_CONTROL_TYPES: MAN or COA), the check returns to its caller at once
+; (RTS), as its NO_INJURY_EXIT does: no injury. A computer side (COM, SKP) does the replaced
+; instructions and goes back to the game by a JMP to the hook's place + 4: no return address of
+; the hack is ever on the stack, so the option changed while this runs leaves nothing pointing
+; into the hook's bytes.
 wide_injury1:
     LDA      TEAM_CONTROL
     AND      #$30
     CMP      #$20
     BCS      @game                  ; COM or SKP
-    PLA                             ; a person's side: back to the check's caller
-    PLA
-    RTS
+    RTS                             ; a person's side: back to the check's caller
 @game:
     LDA      P1_ICON
     AND      #$1F
-    RTS
+    JMP      INJURY1_NEXT
 
 wide_injury2:
     LDA      TEAM_CONTROL
     AND      #$03
     CMP      #$02
     BCS      @game
-    PLA
-    PLA
     RTS
 @game:
     LDA      P2_ICON
     AND      #$1F
-    RTS
+    JMP      INJURY2_NEXT
 
 wide_end:
 ```
@@ -792,10 +847,41 @@ wide_decode/tecmosuperbowl.rs), from the game's field tables.
 
 NAME = 'Tecmo Super Bowl (USA) widescreen'
 SOURCE_CRC = 0x179A0D57         # Tecmo Super Bowl (USA), data without the header
-# The builds: (name, region, places moved from the USA's).
+
+
+def beta_places():
+    """The USA beta (a prototype): the same code, moved. Its fixed bank's routines are 4 bytes
+    earlier up to the NMI, 68 from the players' task on, 3 later at SET_ALL_SPR_OFFSCREEN; bank
+    20's 13 earlier, bank 23's ball and marks 139 (its sorting task in place), the clock task 4,
+    the injury checks in place. Each place was found by its role and bytes (betascan2.py)."""
+    fixed = {0xC29E: -4, 0xC46D: -4, 0xD571: 3, 0xD575: 3}
+    for place in (0xDB54, 0xDBC6, 0xDC0C, 0xDC15, 0xDC1C, 0xDC57, 0xDC60, 0xDC67, 0xDBAD, 0xDB5F,
+                  0xDB78, 0xDC0F, 0xDC19, 0xDC20, 0xDC5A, 0xDC64, 0xDC6B, 0xDCE5):
+        fixed[place] = -68
+    moved = {place: place + shift for place, shift in fixed.items()}
+    for address in (0xA293, 0xA29C, 0xA2A9, 0xA296, 0xA2A6, 0xA2B0, 0xA2FE):
+        moved[(0x13, address)] = (0x13, address - 13)
+    for address in (0x9DB6, 0x9E18, 0x9DB9, 0x9E1B):
+        moved[(SORT_BANK, address)] = (SORT_BANK, address - 139)
+    for address in CLOCK_WAITS:
+        moved[(0x11, address)] = (0x11, address - 4)
+    return moved
+
+
+# The beta's own bytes where they differ from the USA's (its zero page one byte lower from $72
+# up, its routines moved): place (the USA's) -> the bytes the hook replaces there.
+BETA_BYTES = {
+    0xC29E: '20 69 c4',
+    0xDB54: '38 e5 54 aa c8 b1 ad e5 55 d0 19',
+    (0x13, 0xA2A9): 'a2 f0 4c a3 a2',
+    (0x12, 0x9E6A): 'a5 87 29 1f',
+    (0x12, 0x9E82): 'a5 88 29 1f',
+}
+# The builds: (name, region, places moved from the USA's, assembler defines, bytes of their own).
 BUILDS = {
-    0x179A0D57: (NAME, 'ntsc', {}),
-    0x022589B9: ('Tecmo Super Bowl (Japan) widescreen', 'ntsc', {}),
+    0x179A0D57: (NAME, 'ntsc', {}, (), {}),
+    0x022589B9: ('Tecmo Super Bowl (Japan) widescreen', 'ntsc', {}, (), {}),
+    0xDB2D4F9D: ('Tecmo Super Bowl (USA) (Beta) widescreen', 'ntsc', None, ('BETA',), BETA_BYTES),
 }
 BUILD = BUILDS[SOURCE_CRC]       # set by main() for the build being made
 MAPPERS = (4,)
@@ -847,6 +933,8 @@ LIMITER = [(SORT_BANK, 0x913D), (SORT_BANK, 0x9163), (SORT_BANK, 0x9189), (SORT_
 # wait for the snap, the clock check loop, the normal clock's loop, its wait for the snap, the
 # play select's loop.
 CLOCK_WAITS = [0xA269, 0xA274, 0xA296, 0xA2B3, 0xA2C7]
+# The beta's clock task waits call its DELAY_TASK, $CCA8.
+BETA_BYTES.update({(0x11, address): 'a9 01 20 a8 cc' for address in CLOCK_WAITS})
 # The aids: (component, label, label_fr, hooks).
 AIDS = [
     # Smooth scrolling: the field's scroll for the next picture (LDA $0054 / SEC / SBC #$10 /
@@ -870,8 +958,8 @@ AIDS = [
     # disassembly's 19, at $8000) returns at once.
     ('invincible', 'Invincible (no injury to the players of a side a person plays)',
      'Invincible (aucune blessure pour les joueurs d\'un camp joué par une personne)', [
-         ((0x12, 0x9E6A), 'a5 88 29 1f', lambda s: jsr(s['wide_injury1'])),
-         ((0x12, 0x9E82), 'a5 89 29 1f', lambda s: jsr(s['wide_injury2'])),
+         ((0x12, 0x9E6A), 'a5 88 29 1f', lambda s: jmp(s['wide_injury1'])),
+         ((0x12, 0x9E82), 'a5 89 29 1f', lambda s: jmp(s['wide_injury2'])),
      ]),
 ]
 
@@ -968,14 +1056,17 @@ def pack(data, out):
         sys.exit('ZAXNES_TOOLS: the rust/tools folder of Zaxnes (its hackpack.py) is needed')
     sys.path.insert(0, tools)
     import hackpack
-    extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
+    name, region, moved, defines, own_bytes = BUILD
+    if moved is None:
+        moved = beta_places()
+    extra = list(defines) + [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
     code, sym = assemble(extra)
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
-    name, region, moved = BUILD
     result = hackpack.Pack(name, code[:used], region=region, mappers=MAPPERS)
 
     def hook(group, place, original, new):
-        original = bytes.fromhex(original)
+        # The build's own bytes where its code differs (the USA's place as the key).
+        original = bytes.fromhex(own_bytes.get(place, original))
         new = new_bytes(new, sym)
         new = new + bytes([NOP]) * (len(original) - len(new))
         assert len(new) == len(original), place
