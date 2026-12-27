@@ -68,9 +68,9 @@ the pad the play loop reads is `$EE` raw; the bounds table `$B9EC` is in bank 1 
   boss's wait to be on the screen (bank 9 `$B4AC`), a speech line (bank 13 `$952A`). No object is
   removed at the screen's edge otherwise: the thrown weapons fly on in world coordinates.
 - **Damage**: bank 8 `$8CEF` (`LDA $04BF,X / SEC / SBC $07`, X the victim, `$04BF,X` the stamina of
-  slots 0-3) is the only decrease of a stamina in play (the other stores are the password, the
-  shops' food and the section's start).
-- **The pad**: the play loop reads it raw into `$EE` (`$FD8C`; A `$80`, B `$40`, Select `$20`,
+  slots 0-3) and a grab's, bank 13 `$A8C6` (`SBC $1A`, state `$16`); the other stores are the
+  password, the shops' food and the section's start.
+- **The pad**: `$EE` player 1's new presses (`$FD8C` and its filter), `$F0` the buttons held ( A `$80`, B `$40`, Select `$20`,
   Start `$10`, Up `$08`, Down `$04`, Left `$02`, Right `$01`). Select slides the status panel
   (`$F7AC`), Start pauses (`$3F` bit 5).
 - **The districts' starts**: `$F47A` (after a defeat) sends the player back to the district's
@@ -141,28 +141,37 @@ the margin. With no objects' margin the game's band. Gang members walking in fro
 not held (script 20, active off the screen in the original: slot 2 from x `$241` at camera 0 to
 `$0CA` in 240 frames).
 
+### Alex's attacks (A4, `alex_attacks_4_3`)
+
+The hit loop (bank 8 `$8018`) asks `$82C8` for the attacker's box (`$803D`) and the victim's
+(`$8081`); `$82D3`-`$82E6` gives no box unless `0 <= x - camera < 256` (the boxes themselves are
+16-bit, bank 3 `$A0A3`/`$A17B`/`$A1D7`). `wide_box` (`$82DC`): with the option the game's test (no
+hit in the margins: a thrown weapon passes through a margin enemy as in the original off the
+screen); without it the wide view's (from 256 - M to 256 + M), so punches and thrown weapons hit
+there.
+
 ### The aids
 
 - **No slowdown** (`$F16D`, the play NMI's first call): overclock 255.
 - **Smooth scrolling** (`$F2A2`, after the game's `JSR $E2A2`): the camera of the next picture,
   `$DD:$DC - $3B`, status 1 (x only: the camera moves 2 pixels every other frame, the 30 Hz beat;
   there is no fraction). Only the play loop reports.
-- **Invincible** (bank 8 `$8CF1`): `wide_hit` keeps a player's stamina (slots 0-1); the gang members'
-  damage is the game's. There is nothing else that takes stamina in play, and no pit.
-- **Level select** (`$F7AC`, the game's Select test): Select with Down held goes to the next
+- **Invincible** (bank 8 `$8CF1`, bank 13 `$A8C6`, `$A8A7` in the Japanese build): `wide_hit` and
+  `wide_grab` keep a player's stamina (slots 0-1) against a hit and a grab (state `$16`); the gang
+  members' damage is the game's. No pit.
+- **Level select** (`$F7AC`, the game's Select test): Select with Down held (`$F0`, player 1's held buttons) goes to the next
   district's start, with Up held to the previous one's (the game's respawn entries `$00`, `$02`,
   `$06`, `$11`, `$18`), through the game's own exit (the same writes as its dead debug skip `$F985`).
-  The play loop's pad is raw: the warp's Select is eaten until let go (`WV_SEL`). Not while paused.
+  The warp's Select is eaten until let go (`WV_SEL`). Not while paused.
   Plain Select slides the status panel as before. The money, the stats and the bosses beaten stay
-  as they are. The game's debug skip was not used as it is: it needs `$F0` bit 7 (the second
-  player's side mask) and goes to entry `$42 + 1`, which is not a district's start.
+  as they are. The game's debug skip was not used as it is: it needs `$F0` bit 7 (player 1's A
+  held: A + Select) and goes to entry `$42 + 1`, which is not a district's start.
 
 ### Not here, for this game
 
-- **A4 Attacks limited to 4:3** (`alex_attacks_4_3`): the game has no limit to keep. Punches and
-  kicks are boxes in world coordinates (bank 3 `$80A3`), the thrown weapons are objects that fly on
-  in world x, and no code removes them at the screen's edge (the camera tests of section 2 are all
-  the game has). With the margins they are only seen.
+- **A3's tint** (`margin_freeze_tint`): not offered. The only held object reached in play, a boss
+  waiting for its fight, has no sprites in the game while it waits, and the other gate's script 23
+  was never reached: there is nothing to grey.
 - **A6 Extra room and slotless sleepers** (`margin_reserve`, `margin_freeze_slotless`): the game has
   a fixed number of enemies by design, two gang slots (2-3) filled one member at a time by the
   spawner (`$04E1`), and three list slots made at the section's start. The hack makes no enemy the
@@ -174,11 +183,11 @@ not held (script 20, active off the screen in the original: slot 2 from x `$241`
 |---|---|---|---|---|
 | `margin_enemies` | 0 | on | Gang members and objects in the margins | `wide_spx`, `wide_gone`, `wide_turn` |
 | `margin_edge_spawns` | 8 | on | Gang members arrive from past the widescreen edge | `wide_spawn` (with the objects' margin) |
-| `margin_freeze` | 5 | on | Gang members and bosses wait in the margins until they reach the screen | `wide_come`: the game's band, else widened |
-| `margin_freeze_tint` | 6 | on | Waiting gang members and bosses in grey | `wide_spx`'s flags of a held object |
+| `margin_freeze` | 5 | on | Bosses start their fight only on the 4:3 screen | `wide_come`: the game's band, else widened |
+| `alex_attacks_4_3` | 7 | on | Attacks limited to 4:3 (no hits in the margins) | `wide_box`: the game's screen test, else the wide view's |
 | `no_slowdown` | 2 | on | No slowdown | the component `no_slowdown` |
 | `smooth_scroll` | 3 | off | Smooth scrolling (from game RAM) | the component `smooth_scroll` |
-| `invincible` | 1 | off | Invincible | the component `invincible` |
+| `invincible` | 1 | off | Invincible | the component `invincible` (hit and grab) |
 | `level_select` | 4 | off | Level select (hold Down / Up, press Select: next / previous district) | the component `level_select` |
 
 ## 5. CPU time
@@ -193,13 +202,19 @@ default) at margin 0 the RAM at frame 2400 is the original's but the stack.
 
 ## 6. Checks
 
-- Parity: margin 0, the default options, 2400 frames from power-on against the ROM without the pack:
+- Parity (measured with `no_slowdown` on, the default; without it the 16 lines remove one late
+  frame of the original's intro, see section 5): margin 0, the default options, 2400 frames from power-on against the ROM without the pack:
   RAM equal but the stack (`$01DF`-`$01EA`, the hooks' return addresses), nametables equal.
 - Objects: a gang member at the camera less 68 drawn in the left margin, one about 100 pixels past the
   right edge drawn there, one past the margin not drawn; the left margin's street continuous.
 - Edge spawns: a member made from the same state at the same beat: at x `$1DB` (373 past the camera,
   in the right margin at M 128) without the option, `$1F3` with it (past 400).
-- Invincible: from a fight, 900 frames standing: stamina `$3D` kept, against `$3D` to `$19` without.
+- Invincible: from a fight, 900 frames standing: stamina `$3D` kept, against `$3D` to `$19` without;
+  a grab (state `$16` poked): `$3D` kept, `$31` without.
+- Level select: Down held from frame 10, Select at 20: section and entry 2.
+- Title: no margin tile (the blank rows are left out of the self-check).
+- Attacks: **not checked in play** (no thrown weapon at a margin enemy was driven); the hook was
+  checked by bytes in every build.
 - Level select: Down + Select from Cross Town: section and entry 2, again 6; Up + Select: `$18`
   (Oak Hill Mall); Select alone: the status panel, no warp.
 - Smooth scrolling: 600 frames walking, margin 128 and 0: the report equals the picture's scroll on
@@ -279,7 +294,8 @@ OPT_ENEMIES     = $01           ; bit 0: margin_enemies
 OPT_NO_SLOWDOWN = $04           ; bit 2: no_slowdown
 OPT_EDGE        = $01           ; bit 8 (the second byte): margin_edge_spawns
 OPT_FREEZE      = $20           ; bit 5: margin_freeze
-OPT_TINT        = $40           ; bit 6: margin_freeze_tint
+OPT_TINT        = $40           ; bit 6: margin_freeze_tint (not offered: nothing to grey)
+OPT_ATTACKS     = $80           ; bit 7: alex_attacks_4_3
 WIDE_SPRHI      = EXT + $100    ; W: + 4 n: high byte of the x of sprite n
 REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
 
@@ -303,6 +319,7 @@ WV_BLH          = EXT + $20F
 WV_BRL          = EXT + $210    ; below 240 + W
 WV_BRH          = EXT + $211
 WV_WAKE         = EXT + $212    ; W: the objects' margin without margin_freeze, else 0
+WV_BOX          = EXT + $213    ; the hit boxes' margin: OM without alex_attacks_4_3, else 0
 WV_HELD         = EXT + $218    ; per slot 0-6: held off the band at this beat's gate
 WV_HELDD        = EXT + $220    ; the same, of the last beat, for the sprite build
 
@@ -340,7 +357,8 @@ SPAWN_TRIES     = $1B           ; the spawner's tries left
 SPAWN_LOOP      = $BB9D         ; the spawner's next try (bank 9 at $A000)
 STAMINA         = $04BF         ; the life of a player or gang member ($04BF,X)
 DAMAGE          = $07
-PAD_NEW         = $EE           ; player 1's pad, as the play loop reads it (raw, held)
+PAD_NEW         = $EE           ; player 1's pad, as the play loop reads it ($FD8C)
+PAD_HELD        = $F0           ; player 1's held buttons
 BTN_SELECT      = $20
 BTNS_UP_DOWN    = $0C           ; Up $08, Down $04
 BTN_UP          = $08
@@ -402,6 +420,14 @@ wide_nmi:
     AND      #OPT_TINT
     STA      WV_TINT
 @gates:
+    LDA      WV_MO                  ; the hit boxes: the game's screen with alex_attacks_4_3
+    STA      WV_BOX
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ATTACKS
+    BEQ      :+
+    LDA      #$00
+    STA      WV_BOX
+:
     LDA      #$10
     SEC
     SBC      WV_WAKE
@@ -713,6 +739,41 @@ wide_come:
     SEC
     RTS
 
+; A hit box's place (bank 8, $82DC, in place of LDA $8C,X / SBC $DD / STA $000B,Y and the game's
+; BCC / BNE to "no box" at $82D0; $000A,Y holds the distance's low byte, the carry its borrow): the
+; hit loop ($8018) gives an attacker ($803D) and a victim ($8081) a box only when 0 <= x - camera
+; < 256. With alex_attacks_4_3 the game's test; without it the wide view's. Carry set: no box.
+wide_box:
+    LDA      OBJ_XH,X
+    SBC      CAMERA_XH
+    STA      $000B,Y
+    BCC      @neg
+    BNE      @right
+    CLC                             ; on the screen
+    RTS
+@right:
+    CMP      #$01
+    BNE      @none
+    LDA      WV_BOX
+    BEQ      @none
+    LDA      $000A,Y
+    CMP      WV_BOX
+    BCC      @box
+@none:
+    SEC
+    RTS
+@neg:
+    CMP      #$FF
+    BNE      @none
+    LDA      WV_BOX
+    BEQ      @none
+    LDA      $000A,Y
+    CMP      WV_LOL
+    BCC      @none
+@box:
+    CLC
+    RTS
+
 ; Invincible (the component invincible): a hit's damage (bank 8, $8CF1, in place of
 ; LDA $04BF,X / SEC / SBC $07; the game's BCS and store follow): none for a player (slots 0-1).
 wide_hit:
@@ -724,6 +785,19 @@ wide_hit:
     RTS
 @player:
     SEC                             ; no borrow: the stamina kept
+    RTS
+
+; Invincible: a grab's damage (bank 13, $A8C6, in place of LDA $04BF,X / SEC / SBC $1A; the
+; game's BCS and store follow; $A8A7 in the Japanese build): none for a player.
+wide_grab:
+    LDA      STAMINA,X
+    CPX      #$02
+    BCC      @player
+    SEC
+    SBC      $1A
+    RTS
+@player:
+    SEC
     RTS
 
 ; No slowdown (the component no_slowdown): the play NMI's first call ($F16D, in place of
@@ -765,7 +839,7 @@ wide_level:
 @select:
     LDA      WV_SEL
     BNE      @eaten                 ; the warp's Select still held
-    LDA      PAD_NEW
+    LDA      PAD_HELD
     AND      #BTNS_UP_DOWN
     BEQ      @game
     LDA      PAUSE_FLAGS
@@ -779,7 +853,7 @@ wide_level:
     BCS      @restore
     LDA      DISTRICT,X
     STA      WV_T0                  ; the district in play
-    LDA      PAD_NEW
+    LDA      PAD_HELD
     AND      #BTN_UP
     BNE      @previous
     LDA      #$02                   ; the next one: the first start past it
@@ -864,7 +938,7 @@ SOURCE_CRC = 0xE9C387EC         # River City Ransom (USA), data without the head
 # Virtual Console dump (they differ in bank 5 and the CHR only) have the same RAM and banked code;
 # in the fixed bank the sprite tests, the play loop's scroll call and Select test are moved, and the
 # calls the hooks replace go to moved routines (the VRAM drain $FC0D, the scroll $E312): -D JAPAN.
-JAPAN_MOVED = {0xEF2B: 0xEF68, 0xEF3D: 0xEF7A, 0xEF4C: 0xEF89, 0xF2A2: 0xF29F, 0xF7AC: 0xF7AE,
+JAPAN_MOVED = {(13, 0xA8C6): (13, 0xA8A7), 0xEF2B: 0xEF68, 0xEF3D: 0xEF7A, 0xEF4C: 0xEF89, 0xF2A2: 0xF29F, 0xF7AC: 0xF7AE,
                0xFC4D: 0xFC0D}
 JAPAN_BYTES = {0xF114: '20 0d fc', 0xF13D: '20 0d fc', 0xF18C: '20 0d fc', 0xF2A2: '20 12 e3'}
 BUILDS = {
@@ -896,6 +970,9 @@ HOOKS = [
     ((12, 0x967F), 'b5 83 38 e5 dc b5 8c e5 dd', lambda s: jsr(s['wide_gone'])),
     # A walking enemy's turn back 10 pixels past the screen (bank 12): past the wide view.
     ((12, 0x93A1), 'b5 8c e5 dd', lambda s: jsr(s['wide_turn'])),
+    # Alex's attacks (alex_attacks_4_3, its bit read by the code): a hit box's place (bank 8).
+    ((8, 0x82DC), 'b5 8c ed dd 00 99 0b 00 90 ea d0 e8',
+     lambda s: jsr(s['wide_box']) + bytes([0xB0, 0xEF])),
     # Asleep enemies (margin_freeze and its tint, their bits read by the code): the game's gates that
     # hold an object off the screen, a gang member's come-in mark (bank 12) and a boss's wait for
     # its fight (bank 9, $B4AC): the 4:3 band (asleep in a margin, greyed) or the wide view's.
@@ -915,7 +992,7 @@ HOOKS = [
 CHECKS = [(0xFC4D, 0x03), (0xEF3D, 0x07), (0xEF4C, 0x04), (0xF293, 0x03), ((12, 0x9688), 0x08),
           ((9, 0xBC21), 0x04), ((9, 0xBB9D), 0x04), ((9, 0xBBCF), 0x01),
           ((12, 0x93A5), 0x04), ((12, 0x9C07), 0x03), ((12, 0x9C10), 0x02),
-          ((9, 0xB4A4), 0x01), ((9, 0xB4C3), 0x03)]
+          ((9, 0xB4A4), 0x01), ((9, 0xB4C3), 0x03), ((8, 0x82D0), 0x03), ((8, 0x82E8), 0x02)]
 # The aids: (component, label, label_fr, hooks).
 AIDS = [
     # No slowdown: the play NMI's first call (JSR $FDF4): the overclock first.
@@ -926,10 +1003,11 @@ AIDS = [
     ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'Défilement lissé (RAM du jeu)', [
         (0xF2A2, '20 a2 e2', lambda s: jsr(s['wide_smooth'])),
     ]),
-    # Invincible: a hit's damage (bank 8, LDA $04BF,X / SEC / SBC $07) is none for a player. The
-    # game's only decrease of the stamina in play.
+    # Invincible: a hit's damage (bank 8, LDA $04BF,X / SEC / SBC $07) and a grab's (bank 13,
+    # SBC $1A) are none for a player: the game's two decreases of the stamina in play.
     ('invincible', 'Invincible', 'Invincible', [
         ((8, 0x8CF1), 'bd bf 04 38 e5 07', lambda s: jsr(s['wide_hit'])),
+        ((13, 0xA8C6), 'bd bf 04 38 e5 1a', lambda s: jsr(s['wide_grab'])),
     ]),
     # Level select: the game's Select test in play (LDA $EE / AND #$20), with Down or Up held.
     ('level_select', 'Level select (hold Down / Up, press Select: next / previous district)',

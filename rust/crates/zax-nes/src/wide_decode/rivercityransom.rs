@@ -54,8 +54,10 @@ const SECTION: u16 = 0x0042;
 const SECTIONS: usize = 0x1C000 + 0x0599;
 /// How many sections the table holds (`$C599`-`$C5FF`, then the records from `$C602`).
 const SECTION_COUNT: u8 = 0x23;
-/// How many of a row's 32 visible columns must show the street.
-const CENTRE_MATCHES: usize = 20;
+/// How many of a row's 32 visible columns must show the street's non-blank tiles, and how many may
+/// differ from it at most.
+const CENTRE_MATCHES: usize = 12;
+const CENTRE_DIFFERENCES: usize = 12;
 
 impl MarginDecoder for RiverCityRansom {
     fn decode_row(
@@ -75,14 +77,17 @@ impl MarginDecoder for RiverCityRansom {
         let ring_left = i32::from(row.nametable_x()) * 32 + i32::from(row.coarse_x());
         let left = resolve_ring(ring_left, 64, camera >> 3);
         let y = i32::from(row.coarse_y());
-        let matching = (0..32)
-            .filter(|&column| {
-                street.tile(memory, left + column, y).is_some_and(|(tile, _)| {
-                    (memory.nametable)(nametable_address(*row, column)) == tile
-                })
-            })
-            .count();
-        if matching < CENTRE_MATCHES {
+        // Blank tiles (0) prove nothing: the streets' rows 0-3 and 24-29 are all 0, and so are the
+        // title's; only the street's other tiles are counted, the blank ones only must not differ.
+        let (mut matching, mut differing) = (0, 0);
+        for column in 0..32 {
+            let shown = (memory.nametable)(nametable_address(*row, column));
+            match street.tile(memory, left + column, y) {
+                Some((tile, _)) if tile == shown => matching += usize::from(tile != 0),
+                _ => differing += 1,
+            }
+        }
+        if matching < CENTRE_MATCHES || differing > CENTRE_DIFFERENCES {
             return true;
         }
         for column in columns {

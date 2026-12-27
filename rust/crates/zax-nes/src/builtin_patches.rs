@@ -5300,21 +5300,23 @@ const RIVERCITYRANSOM_USA_OPTIONS: &[HackOption] = &[
         default: true,
     },
     // The game's two gates that hold an object off the screen until it is 16 to 240 pixels into it
-    // (a gang member's come-in mark, $9BF0 of bank 12; a boss's wait for its fight, $B4AC of
-    // bank 9): on, kept on the 4:3 view (the object waits in a margin); off, widened to the wide
-    // view (it comes in, or its fight starts, in the margin).
+    // (a boss's wait for its fight, $B4AC of bank 9; a gang member's come-in mark, $9BF0 of bank
+    // 12): on, kept on the 4:3 view (a boss starts its fight on the screen); off, widened to the wide
+    // view (it starts in the margin). Not tinted: a waiting boss has no sprites.
     HackOption {
         key: "margin_freeze",
-        label: "Gang members and bosses wait in the margins until they reach the screen",
-        label_fr: "Membres des gangs et chefs en attente dans les marges jusqu'\u{e0} l'\u{e9}cran",
+        label: "Bosses start their fight only on the 4:3 screen",
+        label_fr: "Les chefs ne commencent leur combat qu'\u{e0} l'\u{e9}cran 4:3",
         bit: 5,
         default: true,
     },
+    // The hit loop's boxes (bank 8, $82DC): on, the game's (0 <= x - camera < 256: no hit in the
+    // margins); off, the wide view's (punches and thrown weapons hit there).
     HackOption {
-        key: "margin_freeze_tint",
-        label: "Waiting gang members and bosses in grey",
-        label_fr: "Membres des gangs et chefs en attente en gris",
-        bit: 6,
+        key: "alex_attacks_4_3",
+        label: "Attacks limited to 4:3 (no hits in the margins)",
+        label_fr: "Attaques limit\u{e9}es au 4:3 (pas de coups dans les marges)",
+        bit: 7,
         default: true,
     },
     // Nearly a frame more of CPU time (overclock 255) from the play NMI's first call ($F16D).
@@ -5334,7 +5336,7 @@ const RIVERCITYRANSOM_USA_OPTIONS: &[HackOption] = &[
         bit: 3,
         default: false,
     },
-    // A hit takes no stamina from a player (bank 8, $8CF1, the game's only decrease in play).
+    // A hit (bank 8, $8CF1) or a grab (bank 13, $A8C6) takes no stamina from a player.
     HackOption {
         key: "invincible",
         label: "Invincible",
