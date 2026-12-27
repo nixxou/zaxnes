@@ -69,8 +69,9 @@ the ROM, the CDL, the labels and `disasm/names.txt`; `disasm/HANDOFF.md` lists w
   placed by its own columns. Rows that do not match (the status bar, the cut scenes, the title)
   keep empty margins.
 - **What runs when.** The widescreen's own hook is the reset vector (`$FFFC`, `wide_boot`): the
-  margin asked for once (248, the core gives the host's), 9 cycles before the game's reset goes
-  on. Every other hook is the component `margin_enemies`, applied only while that option is on:
+  margin asked for once (248, the core gives the host's), then the game's reset 14 cycles later:
+  two turns of its first wait for the vertical blank (`BIT $2002 / BPL`, 7 cycles a turn), which
+  then ends at the original's cycle, so the machine runs on in step with the original's. Every other hook is the component `margin_enemies`, applied only while that option is on:
   with it off, at any margin, the game runs the original's code.
 - **The settings** (`$D618`, `wide_nmi`, in place of the NMI's end): the margin M (at most 248, a
   multiple of 8), the objects' margin MO (M in whole blocks of 16 with `margin_enemies`, else 0),
@@ -186,9 +187,14 @@ Not here, for this game:
 | `margin_reserve` | 9 | on | awake margin enemies in 4 extra records, the game's slots left to it |
 | `margin_freeze_slotless` | 10 | on | asleep enemies are pictures and take no slot |
 
-With the widescreen off, the game is the original. With it on and every option off, at margin 0
-and at margin 128, the RAM is the original's over 6000 frames from power-on (the same inputs,
-compared every 500 frames, every byte equal): only the reset's 9 cycles run of the hack.
+With the widescreen on and every option off, at margin 0 and at margin 128, the RAM is the
+original's over 6000 frames from power-on (the same inputs, compared every 500 frames, every byte
+equal, the stack's too): only the reset's 14 cycles run of the hack, absorbed by its first wait.
+The original to compare with is the game with the built-in patches off and every option off: the
+aids (`no_slowdown` is on by default) are applied with or without the widescreen, and
+`no_slowdown` alone makes the title's loading 2 frames shorter. With `margin_enemies` on, the
+on-screen sprites are the original's, in another order where an object stands wholly in a margin
+(the game's rotation `$73` moves at an object's first piece).
 
 ## 5. Checks
 
@@ -499,7 +505,7 @@ EXTRA_HIGH      = EXT + $400    ; + 4 n: its sprite n's high byte of x; + 1: bit
 ; The reset (the vector at $FFFC, the widescreen's one hook of its own): the margin asked for once,
 ; the widest (the core gives the host's), then the game's reset after its SEI / CLD. With the
 ; margins' enemies off nothing else of the hack runs: the game is the original, cycle for cycle
-; after these 9.
+; after the reset's first wait.
 .ifdef EUROPE
 RESET           = $FB5F
 .elseif .defined(JAPAN)
@@ -510,9 +516,14 @@ RESET           = $FB62
 wide_boot:
     SEI
     CLD
-    LDA      #MAX_MARGIN
-    STA      WIDE_REQ
-    JMP      RESET + 2
+    LDA      #MAX_MARGIN                ; 2
+    STA      WIDE_REQ                   ; 4
+    NOP                                 ; 2
+    JMP      @on                        ; 3
+@on:
+    JMP      RESET + 2                  ; 3: 14 cycles, two turns of the reset's first wait
+                                        ; (BIT $2002 / BPL, 7 cycles a turn), which then ends at
+                                        ; the original's cycle
 
 ; ---------------------------------------------------------------------------- ;
 ; The NMI's end ($D618, in place of LDA #$80 / STA $15 / INC $C1): the extension's settings for the
@@ -1511,9 +1522,7 @@ piece_place:
     ADC      SPRITE_Y
     BCC      @gone
 @y:
-    LDX      WV_EXN
-    CPX      #$FC                       ; 63 sprites at most
-    BCS      @gone
+    LDX      WV_EXN                     ; past 64 pieces the page fills again from its start
     STA      EXTRA_OAM,x
     INY
     LDA      (OBJ_PTR),y
