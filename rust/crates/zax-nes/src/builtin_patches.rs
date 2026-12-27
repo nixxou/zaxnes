@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 204] = [
+const CATALOGUE: [BuiltinPatch; 206] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5142,6 +5142,43 @@ const CATALOGUE: [BuiltinPatch; 204] = [
         idle_loop: Some((0xFB83, 0xFB86)),
     },
     BuiltinPatch {
+        name: BUCKYOHARE_EUROPE,
+        game: "Bucky O'Hare",
+        rom_name: "Bucky O'Hare (Europe)",
+        source_crc: 0x6720_ABAC,
+        // The USA build's pack in PAL (`BUILDS` of `buckyoharewide/tools/build.py`): the same
+        // source lines of the disassembly (its VER_EUR build), the fixed banks 2 bytes further
+        // from $D158 on, the level lists further in bank 8. The waiting loop at $FB85.
+        bps: &[],
+        pack_file: "buckyohare-europe-widescreen.zxpk",
+        options: BUCKYOHARE_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB85, 0xFB88)),
+    },
+    BuiltinPatch {
+        name: BUCKYOHARE_JAPAN,
+        game: "Bucky O'Hare",
+        rom_name: "Bucky O'Hare (Japan)",
+        source_crc: 0x26E8_2008,
+        // The USA build's pack (`BUILDS` of `buckyoharewide/tools/build.py`, the disassembly's
+        // VER_JPN build): every place the same but the level lists in bank 8.
+        bps: &[],
+        pack_file: "buckyohare-japan-widescreen.zxpk",
+        options: BUCKYOHARE_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB83, 0xFB86)),
+    },
+    BuiltinPatch {
         name: RIVERCITYRANSOM_USA,
         game: "River City Ransom",
         rom_name: "River City Ransom (USA)",
@@ -6747,8 +6784,16 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the Bucky O'Hare (USA) widescreen patch.
 pub const BUCKYOHARE_USA: &str = "Bucky O'Hare (USA) widescreen";
+/// Name of the Bucky O'Hare (Europe) widescreen patch.
+pub const BUCKYOHARE_EUROPE: &str = "Bucky O'Hare (Europe) widescreen";
+/// Name of the Bucky O'Hare (Japan) widescreen patch.
+pub const BUCKYOHARE_JAPAN: &str = "Bucky O'Hare (Japan) widescreen";
 
 const BUCKYOHARE_USA_OPTIONS: &[HackOption] = &[
+    // Component `margin_enemies` (every hook of the margins, none applied with it off): each slot's
+    // ninth bit, the list read ahead at the wide edges, the scripts seen at the screen's edge, the
+    // terrain of the true column, the collisions and the sprites on 16 bits. None in the vertical
+    // areas and the escape pod's ride.
     HackOption {
         key: "margin_enemies",
         label: "Enemies in the margins",
@@ -6756,6 +6801,7 @@ const BUCKYOHARE_USA_OPTIONS: &[HackOption] = &[
         bit: 0,
         default: true,
     },
+    // The entries made ahead wait asleep (no script, no hit) until they come on the screen.
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
@@ -6770,6 +6816,8 @@ const BUCKYOHARE_USA_OPTIONS: &[HackOption] = &[
         bit: 6,
         default: true,
     },
+    // The crew's shots go at the screen's edge, as in the original; off, they fly through the
+    // band, wake the sleepers they reach and give their slot back when a new shot needs it.
     HackOption {
         key: "bucky_attacks_4_3",
         label: "Attacks limited to 4:3",
@@ -6777,6 +6825,7 @@ const BUCKYOHARE_USA_OPTIONS: &[HackOption] = &[
         bit: 7,
         default: true,
     },
+    // The floating logs (Enemy19, bank 2 $891F) start at the band's edge.
     HackOption {
         key: "margin_edge_spawns",
         label: "Enemy generators pushed to the widescreen edge",
@@ -6784,6 +6833,8 @@ const BUCKYOHARE_USA_OPTIONS: &[HackOption] = &[
         bit: 8,
         default: true,
     },
+    // An object in a margin whose slot the game's read gives to a new entry is kept still,
+    // and put back, every byte, once its slot is free.
     HackOption {
         key: "margin_reserve",
         label: "Extra room for the margins' enemies",
@@ -6791,6 +6842,8 @@ const BUCKYOHARE_USA_OPTIONS: &[HackOption] = &[
         bit: 9,
         default: true,
     },
+    // With margin_freeze, an entry read ahead is a picture taking no slot until the game's own
+    // read makes it.
     HackOption {
         key: "margin_freeze_slotless",
         label: "Asleep enemies take no slot",
@@ -6798,6 +6851,7 @@ const BUCKYOHARE_USA_OPTIONS: &[HackOption] = &[
         bit: 10,
         default: true,
     },
+    // Component `no_slowdown`: the NMI's call of UpdateSound ($FBC3) asks for the overclock.
     HackOption {
         key: "no_slowdown",
         label: "No slowdown",
@@ -6805,6 +6859,7 @@ const BUCKYOHARE_USA_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
+    // Component `smooth_scroll`: after UpdateLevelScroll ($C3EF), the camera from game RAM.
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
@@ -6812,17 +6867,20 @@ const BUCKYOHARE_USA_OPTIONS: &[HackOption] = &[
         bit: 3,
         default: false,
     },
+    // Component `invincible`: the damage's test of the player's life (bank 0 $8519) and the
+    // deadly floors (bank 0 $92A6, made solid); the pits still kill.
     HackOption {
         key: "invincible",
-        label: "Invincible",
-        label_fr: "Invincible",
+        label: "Invincible (pits still kill)",
+        label_fr: "Invincible (les trous tuent toujours)",
         bit: 1,
         default: false,
     },
+    // Component `level_select`: the paused frame ($C3E7); Select goes to the next area.
     HackOption {
         key: "level_select",
-        label: "Level select",
-        label_fr: "Choix du niveau",
+        label: "Level select (pause, then Select: next area)",
+        label_fr: "Choix du niveau (pause, puis Select : zone suivante)",
         bit: 4,
         default: false,
     },
@@ -9935,6 +9993,8 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         SUPERDODGEBALL_JAPAN_VC,
         ADVENTUREISLAND2_USA,
         BUCKYOHARE_USA,
+        BUCKYOHARE_EUROPE,
+        BUCKYOHARE_JAPAN,
         DRAGONWARRIOR4_USA,
         DRAGONQUEST4_JAPAN,
         DRAGONQUEST4_JAPAN_REV1,
