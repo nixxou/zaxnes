@@ -17,10 +17,14 @@ Night lot of 2026-12-27, game 7 of the list (`widescreen-nuit/PROMPT.md`). The h
 | smooth_scroll | done (bit 3): camera x and y with fractions, 783 moving frames offset 0 |
 | invincible | done (bit 1): no puddle/oil touch, no spin from bumps, no crash from barriers or explosions (USA: oil and puddle checked in play, the rest by code; other builds by code identity) |
 | level_select | done (bit 4): Select in a race wins it, the next track follows (checked in the four builds) |
-| parity | options off: USA 1 frame in 6000 (OAM scratch), Europe 1, Rev 1 5, Europe Rev 1 0; margins on: the same game as off, the original's but for the USA from frame 4662 (a load one frame apart) |
+| parity | core = reset vector + checks only, every per-frame hook in margin_enemies or the aids; played input press2.txt, 6000 frames, all RAM: options off equal in the four builds; margins on: the race the original's (2270 race frames in both, no lag), one frame of drift at the race's exit (USA) or the game over (Europe), none in the Rev 1 builds |
 | A12 | done: Europe (AxROM, PAL), USA Rev 1 and Europe Rev 1 (MMC1, 32 KiB PRG, CHR-ROM: race frame rewritten, sprite lists in another form), each played into a race at margin 128 |
 
 ## Lessons
+
+- Second judge: the four per-frame hooks were in the core: every race frame paid 84 cycles with every option off, and the title started a frame late. Core = reset vector (14 cycles, two vblank polls) and byte checks.
+- The game's scratch $10-$25 must be kept over the hack's work (Rev 1's speed display reads $20 before writing it).
+- The decoder's row check must not count tile $00 (grass and every menu's blank) out of a race.
 
 - The margin work cannot run before the split (line 167): it made the split late and lost
   frames. It runs at the game's wait for the NMI, its 200 overclock lines asked there (not at the
