@@ -9,8 +9,7 @@ for byte, SHA-1 `D64AEE0326D862664EEB35A9010CAE31217A0C69`). Its banks are mostl
 the code used there (the object loop, the lists, the handlers, the player's shots) was read from
 the ROM's bytes with a 6502 disassembler, at the addresses this document gives.
 
-**Every option of the list is here but one, waived for a reason of the game's code: the player's
-attacks seen in the margins (section 3, "Not here").** The game had one release, in the USA; its
+**Every option of the list is here.** The game had one release, in the USA; its
 fan translations and trainers get the same pack (section 5).
 
 ---
@@ -123,14 +122,39 @@ fan translations and trainers get the same pack (section 5).
   entry waits (16 slots kept): the same 85 entries made at the original's camera places, within 2
   pixels, over 2400 frames.
 - **Edge spawns** (`margin_edge_spawns`). The one kind the game puts at the screen's edge rather
-  than where its entry is: the helicopters (kind `$39`, bank `$07` handler `$AA3F`), whose first
-  frame sets x to 256 (`$AA71`). With the option it starts past the wide view's edge, 256 + OM, one
-  at a time as the game makes them.
+  than where its entry is: the fliers of kind `$39` (bank `$07` handler `$AA3F`), whose first frame
+  sets x to 256 (`$AA71`) and which then drift in from the right. With the option one starts past
+  the wide view's edge, 256 + OM, one at a time as the game makes them.
+- **The player's attacks in the margins** (`player_attacks_4_3`, on). On: the player's shots are
+  the original's, unseen past the 4:3 edge and removed there. Off (with an objects' margin): the
+  shots' table (`$05C0`, 14 shots; `$05CE` x and `$05DC` y on the screen, 8 bits) gets a ninth bit
+  of x in the hack's RAM, set to 0 by the table's one allocator (`$DD0B`: every shot starts at the
+  player) and carried through each change of x: the scroll's correction (bank `$0D` `$B475`), the
+  moves (`$B524`, `$B58D`, the bouncing shot's step `$B25C`). The edge tests (`$B48C`, `$B27C`,
+  `$B524`) remove a shot past `[8 - OM, 248 + OM)` instead of `[8, 256)`. The loop (`$AF8B`) gives the
+  high byte to the sprite build (`$21`), which draws the shot in the margin like any object; the
+  sparks' single-sprite draw (`$C5DC`) puts theirs in the second page too. The background test
+  (`$D16A`) takes the shot's world place with its high byte (`$D17C`); in a margin, a place outside
+  the stage's screens hits nothing (`$D1B8`) and a breakable block is a wall (`$D1DC`: the game
+  keeps the blocks' state for the screen's columns only, `$0614`). The hit test: an object's box
+  wholly in a margin, which the game drops (`$E1BC`), is tested against the shots on 16 bits
+  (`wide_box`) and a hit goes to the game's own (`$E2B7`: the damage, the shot removed at `$E344`);
+  the game's 8-bit test of a box on the screen (`$E298`) leaves out the shots in a margin, whose
+  low byte alone would meet the box on the far side. A box reaching the screen from the left is
+  the game's (clipped to the screen). With the option on, or no margin, every hook runs the game's
+  code. An asleep enemy runs no handler, so no hit test: the shots pass it as the original's
+  off-screen.
+- **The enemies' shots** (`$0520`, made at `$DD21`): the original's off-screen enemies never fire
+  (`$DD21` drops a shot whose parent is off the screen) and a margin enemy acts as the original's
+  off the screen, so it holds its fire until it reaches the 4:3 screen, whatever the options.
 - **CPU time.** The hack's work is paid for by overclock lines written at the page copy with
-  `no_slowdown` off: 24 without an objects' margin, 96 with one. Measured from power-on, 2400 play
-  frames with the same inputs (walking right, jumping and shooting through mission 1): the
-  original lags 87 frames; margin 0 with `margin_enemies` on lags 166 with no lines, 117 with 16, 68
-  with 24; margin 128 with every enemy option on lags 114 with 64 lines, 61 with 96, 5 with 128.
+  `no_slowdown` off: 36 without an objects' margin, 100 with one, the fewest that keep the lag at
+  the original's, not under. Measured from power-on with three input scripts (walking right,
+  shooting every 8 frames, jumping every 40, 29 and 53 frames; 2400 play frames each, mission 1),
+  the default options without `no_slowdown`; the lag frames' sums (the scripts' gameplay
+  diverges with the timing, so single runs are noisy): the original 87 + 80 + 51 = 218. Margin 0:
+  32 lines 314, 36 lines 230, 38 lines 237, 44 lines 246 (24 lines alone: 108 against 87).
+  Margin 128: 88 lines 389, 96 lines 272, 100 lines 236, 104 lines 203 (under).
 - **No slowdown** (component `no_slowdown`, on): the NMI's call of the sound (`$F016`) becomes
   `JSR wide_clock`: overclock 255 first.
 - **Smooth scrolling** (component `smooth_scroll`): at the play loop's scroll latch (bank `$0C`
@@ -145,17 +169,10 @@ fan translations and trainers get the same pack (section 5).
   stage. Not while the team dies or a stage ends (`$BF` bits 5-7). The Select is eaten (no weapon
   change); without Up, Select is the game's.
 
-Not here, for this game: **the player's attacks in the margins (`attacks_4_3`)**. The player's
-shots are a table of their own (`$05C0`) with an 8-bit x and no high byte: they are removed when
-they wrap past the screen's edge (bank `$0D` `$B48C`, `$B524`), compensated for the scroll on 8 bits
-(`$B474`) and tested against enemies whose boxes the game clips to the screen (`$E298` against
-`$E1BC`). Seeing them in the margins needs a ninth bit carried through their creation (bank `$0C`
-`$9C80`; bank `$0D` `$AEC4`, `$B227`, `$B297`, `$B59B`; `$E3A9`), their move (`$B58D`), the scroll
-compensation, the removal, their draw, the background test (`$D16A`) and a 16-bit hit test: a
-second game, not a hook. The shots stay the original's, unseen past the 4:3 edge, as the option on
-would leave them. Also: an enemy in a margin does not shoot until it reaches the 4:3 screen (the
-game's `$DD21` drops a shot whose parent is off the screen), and the debris and enemy shots table
-(`$0520`) keeps its 8-bit x.
+Not here, for this game: nothing of the list. The enemies' shots from the margins are not added:
+the original's off-screen enemies never fire (`$DD21`), and the margins' enemies are the
+original's off-screen ones. A shot in a margin breaks no block (the game keeps no block state
+there).
 
 ## 4. Options and aids
 
@@ -168,7 +185,8 @@ game's `$DD21` drops a shot whose parent is off the screen), and the debris and 
 | `level_select` | 4 | off | Up held and Select in play: the next stage |
 | `margin_freeze` | 5 | on | enemies made in a margin asleep until the game's own place |
 | `margin_freeze_tint` | 6 | on | the asleep enemies in grey |
-| `margin_edge_spawns` | 8 | on | the helicopters made at the wide view's edge |
+| `player_attacks_4_3` | 7 | on | the player's shots unseen past the 4:3 edge, as the original's; off: they fly into the margins and hit the enemies there |
+| `margin_edge_spawns` | 8 | on | the kind `$39` fliers made at the wide view's edge |
 | `margin_reserve` | 9 | on | margin spawns leave 4 slots free and wait when they cannot |
 | `margin_freeze_slotless` | 10 | on | asleep enemies are pictures and take no slot |
 
@@ -192,6 +210,15 @@ pack may lose sync.
 - The graphics slots: the jet at the end of stage 1-1 drawn without other objects' tiles (its rear
   unseen in the margin while the screen's objects hold the slots).
 - Asleep and its tint: the second page's flags carry the grey bit for the asleep objects.
+- The player's shots (margin 128, `player_attacks_4_3` off, from power-on through mission 1 with
+  the gun selected): shots drawn in the right margin; a test build recording each
+  margin hit (`DEBUG_HIT`) gives at least 13 hits over 1800 play frames, each with the shot's x within the
+  box (e.g. shot `$0120`, box `$0114` width 16; shot `$010F`, box `$0102`), its y within the box's
+  height, none on the far side; the game's on-screen test no longer meets margin shots by their
+  low byte (before that hook, some hits there were the far side's). Option on: the shots stop at
+  the 4:3 edge as the original's.
+- Edge spawns: a kind `$39` flier made by RAM in a free slot at stage 1-1 (margin 128): x `$0180`
+  (256 + 128) with the option, `$0100` without, drifting left on screen.
 - Invincible: 3000 frames walking into everything: the energy kept at 13 (14 after a pickup);
   without it 13, 9, 5 then a loss.
 - Level select: Up and Select in stage 1-1: `$B3` from 1 to 2, the next stage played.
@@ -208,9 +235,10 @@ pack may lose sync.
   stage 1-1's margins are the USA's (French, Indonesian and `t3` looked at). The mapper 238 pirate
   (`contra_fighter_unl`) is refused.
 - Not checked in play: every stage past mission 2's first (the probe's path stops there), the
-  helicopters' edge spawn on screen (no state reaching them), the crush in an auto-scrolling stage
-  with Invincible, the smooth scrolling's y in a vertical stage, the second loop `$823A` beyond
-  the hooks it shares.
+  kind `$39` fliers made by the game itself (only by RAM), a shot hitting an enemy in the left
+  margin (the probe's runs face right; the code is the right's, signed), the crush in an
+  auto-scrolling stage with Invincible, the smooth scrolling's y in a vertical stage, the second
+  loop `$823A` beyond the hooks it shares.
 
 ### A. `src/wide.s`
 
@@ -254,10 +282,10 @@ OPT_ENEMIES     = $01           ; bit 0: margin_enemies
 OPT_NO_SLOWDOWN = $04           ; bit 2: no_slowdown
 
 .ifndef HACK_LINES
-HACK_LINES      = 96            ; the scanlines of CPU time the margins' objects take (measured: see the doc)
+HACK_LINES      = 100           ; the scanlines of CPU time the margins' objects take (measured: see the doc)
 .endif
 .ifndef HACK_LINES_0
-HACK_LINES_0    = 24            ; margin_enemies on without the objects' margin (measured: see the doc)
+HACK_LINES_0    = 36            ; margin_enemies on without the objects' margin (measured: see the doc)
 .endif
 
 ; The game.
@@ -1613,7 +1641,7 @@ draw_picture:
 
 ; ---------------------------------------------------------------------------------------------
 ; Edge spawns (margin_edge_spawns). The one kind the game puts at the screen's edge rather than
-; where its list entry is: the kind $39 (the helicopters, bank 7 $AA3F), whose first frame sets
+; where its list entry is: the kind $39 (fliers drifting in from the right, bank 7 $AA3F), whose first frame sets
 ; its x to 256, past the right edge ($AA71). With the option it starts past the wide view's right
 ; edge instead, 256 + OM (its centre 16 pixels within the band's 297 + OM); one at a time, as the
 ; game makes them.
@@ -1750,6 +1778,413 @@ page2_hide_all:
     STY      WV_N
     RTS
 
+; ---------------------------------------------------------------------------------------------
+; The player's attacks in the margins (player_attacks_4_3 off, with an objects' margin; on, or
+; no margin, the game's own code runs). The player's shots are a table of 14 ($05C0 the kind,
+; $FF free; $05CE x and $05DC y on the screen, 8 bits; $05EA the direction, bit 7 to the left),
+; run by bank $0D's loop ($AF82), which sets the sprite build's x high byte $21 to 0 for each.
+; The game removes a shot when its x leaves [8, 256) (the scroll's correction $B475 and the
+; tests $B48C, $B524, $B27C), tests the background at the shot's world place ($D16A, the
+; camera plus the screen x, its high byte taken as 0) and the shots against an object's box on
+; the screen only ($E298, behind the box's clip $E1BC). The hack keeps a ninth bit for each shot
+; (SHOT_HI, its x's high byte: 0, 1 or $FF): 0 when it is made ($DD04, the one allocator of
+; the table), carried through every change of x (the scroll, the moves), given to $21 for the
+; draw (the sprite build's margins, above; the single sprite's draw $C581 too), to the
+; background test, and to a hit test on 16 bits against an object wholly in a margin. A shot is
+; removed past [8 - OM, 248 + OM). In a margin a breakable block is a wall (its state is kept
+; by the game for the screen's columns only, $0614), and outside the stage's map nothing is hit.
+OPT_ATTACKS     = $80           ; bit 7: player_attacks_4_3
+SHOT_HI         = EXT + $6D0    ; per shot (14): its x's high byte
+WV_BGHI         = EXT + $6E0    ; the shot being run: its x's high byte (0 out of the shots' loop)
+WV_NHI          = EXT + $6E1    ; a shot's new high byte
+WV_OFS          = EXT + $6E2    ; an offset added to a shot's x
+WV_SLO          = EXT + $6E3    ; a shot's new x
+WV_ST           = EXT + $6E4    ; scratch
+
+; Z clear (A not 0) when the shots run on 16 bits: an objects' margin, player_attacks_4_3 off.
+shots_wide:
+    LDA      WV_OM
+    BEQ      :+
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ATTACKS
+    EOR      #OPT_ATTACKS
+:   RTS
+
+; The table's allocator ($DD0B, in place of BNE $DD0F / CLC / RTS): a free shot found, its high
+; byte 0 (the player's shots start on the screen).
+wide_shot_alloc:
+    BNE      :+
+    LDA      #$00
+    STA      SHOT_HI,X
+    CLC
+    RTS
+:   JMP      $DD0F
+
+; The loop's start of a shot (bank $0D $AF8B, in place of LDA #$00 / STA $21 / STA $23).
+wide_shot_hi:
+    LDA      #$00
+    STA      $23
+    STA      $21
+    STA      WV_BGHI
+    JSR      shots_wide
+    BEQ      :+
+    LDA      SHOT_HI,X
+    STA      $21
+    STA      WV_BGHI
+:   RTS
+
+; The loop's next shot (bank $0D $AFFB, in place of DEX / BMI $B001 / JMP $AF84): at its end,
+; the background test and the single sprite's draw back to the game's (WV_BGHI 0).
+wide_shot_next:
+    DEX
+    BMI      :+
+    JMP      $AF84
+:   LDA      WV_BGHI
+    BEQ      :+
+    LDA      #$00
+    STA      WV_BGHI
+    STA      $21
+:   RTS
+
+; The scroll's correction (bank $0D $B475, in place of LDA $05CE,X / CLC / ADC $C4 /
+; STA $05CE,X): the camera's move $C4 (signed) on 16 bits; A the new x as the game's.
+wide_shot_scroll:
+    LDA      $05CE,X
+    CLC
+    ADC      $C4
+    STA      $05CE,X
+    PHP
+    JSR      shots_wide
+    BEQ      @plp
+    LDA      #$00
+    BIT      $C4
+    BPL      :+
+    LDA      #$FF
+:   PLP
+    ADC      SHOT_HI,X
+    JSR      shot_set_hi
+    JMP      @lo
+@plp:
+    PLP
+@lo:
+    LDA      $05CE,X
+    RTS
+
+; Shot X's high byte A stored, and given to the draw and the background test.
+shot_set_hi:
+    STA      SHOT_HI,X
+    STA      $21
+    STA      WV_BGHI
+    RTS
+
+; The edge's test (bank $0D $B48C and $B27C, in place of LDA $20 / CMP #$08, the game's BCC
+; to the removal after it): carry clear when the shot is removed.
+wide_shot_edge:
+    JSR      shots_wide
+    BNE      :+
+    LDA      $20
+    CMP      #$08
+    RTS
+:   LDA      $21
+    STA      WV_NHI
+    LDA      $20
+
+; Carry set when the place WV_NHI:A is kept: [8 - OM, 248 + OM).
+shot_keep:
+    STA      WV_ST
+    LDA      WV_NHI
+    BEQ      @keep
+    CMP      #$01
+    BEQ      @right
+    CMP      #$FF
+    BNE      @out
+    LDA      WV_OM                  ; left: x + OM - 8 >= 0
+    SEC
+    SBC      #$08
+    CLC
+    ADC      WV_ST
+    RTS
+@right:
+    LDA      WV_OM                  ; right: x - 256 < OM - 8
+    SEC
+    SBC      #$08
+    CMP      WV_ST
+    BEQ      @out
+    BCS      @keep
+@out:
+    CLC
+    RTS
+@keep:
+    SEC
+    RTS
+
+; A shot's move (bank $0D $B524, in place of CMP #$08 / BCS $B52B / JMP $B546: A the new x, the
+; carry the ADC's or the SBC's, $05EA bit 7 the direction): the high byte followed, the shot
+; kept or removed.
+wide_shot_move:
+    PHP
+    PHA
+    JSR      shots_wide
+    BNE      @wide
+    PLA
+    PLP
+    CMP      #$08
+    BCS      @keep
+    JMP      $B546
+@keep:
+    JMP      $B52B
+@wide:
+    PLA
+    STA      WV_SLO
+    LDA      $05EA,X
+    BMI      @sub
+    PLP
+    LDA      SHOT_HI,X
+    ADC      #$00
+    JMP      @hi
+@sub:
+    PLP
+    LDA      SHOT_HI,X
+    SBC      #$00
+@hi:
+    STA      WV_NHI
+    LDA      WV_SLO
+    JSR      shot_keep
+    BCC      @remove
+    LDA      WV_NHI
+    JSR      shot_set_hi
+    LDA      WV_SLO
+    JMP      $B52B
+@remove:
+    JMP      $B546
+
+; The other move (bank $0D $B58D, in place of STA $05CE,X, the carry the ADC's or the SBC's).
+wide_shot_move2:
+    STA      $05CE,X
+    PHP
+    JSR      shots_wide
+    BEQ      @plp
+    LDA      $05EA,X
+    BMI      @sub
+    PLP
+    LDA      SHOT_HI,X
+    ADC      #$00
+    JMP      shot_set_hi
+@sub:
+    PLP
+    LDA      SHOT_HI,X
+    SBC      #$00
+    JMP      shot_set_hi
+@plp:
+    PLP
+    RTS
+
+; The bouncing shot's step of 1 (bank $0D $B25C, in place of CLC / ADC $20 / STA $20; A +1 or
+; -1).
+wide_shot_nudge:
+    STA      WV_OFS
+    CLC
+    ADC      $20
+    STA      $20
+    PHP
+    JSR      shots_wide
+    BEQ      @plp
+    LDA      #$00
+    BIT      WV_OFS
+    BPL      :+
+    LDA      #$FF
+:   PLP
+    ADC      SHOT_HI,X
+    JMP      shot_set_hi
+@plp:
+    PLP
+    RTS
+
+; The background test's world place ($D17C, in place of LDA $CC / ADC #$00): the shot's high
+; byte added (0 out of the shots' loop: the game's own).
+wide_bg_hi:
+    LDA      $CC
+    ADC      WV_BGHI
+    RTS
+
+; The background test's map ($D1B8, in place of JSR $D7E3): a shot in a margin outside the
+; stage's screens hits nothing.
+wide_bg_map:
+    LDA      WV_BGHI
+    BEQ      @map
+    LDA      $25
+    ASL      A
+    BCS      @none
+    CMP      $8A
+    BCS      @none
+@map:
+    JMP      $D7E3
+@none:
+    PLA
+    PLA
+    LDA      #$00
+    STA      $74
+    STA      $48
+    JMP      $D1E7
+
+; The breakable block's state ($D1DC, in place of JSR $D6C3): in a margin, a wall.
+wide_bg_ring:
+    LDA      WV_BGHI
+    BNE      :+
+    JMP      $D6C3
+:   LDA      #$01
+    RTS
+
+; The single sprite's x ($C5DC, in place of LDA ($AD),Y / CLC / ADC $20 / STA $0203,X), used by
+; the shots' sparks: in a margin, the sprite to the buffer of the margins' sprites, hidden on
+; the game's page.
+wide_one:
+    LDA      ($AD),Y
+    STA      WV_OFS
+    CLC
+    ADC      $20
+    STA      $0203,X
+    PHP
+    LDA      WV_BGHI
+    BNE      :+
+    PLP
+    RTS
+:   LDA      #$00
+    BIT      WV_OFS
+    BPL      :+
+    LDA      #$FF
+:   PLP
+    ADC      WV_BGHI
+    BEQ      @out                   ; on the screen
+    STA      WV_NHI
+    LDA      #$F8                   ; hidden on the game's page
+    STA      WV_ST
+    LDA      WV_NHI
+    CMP      #$01
+    BEQ      @right
+    CMP      #$FF
+    BNE      @hide
+    LDA      $0203,X                ; left: x - 256 + OM >= 0
+    CLC
+    ADC      WV_OM
+    BCC      @hide
+    BCS      @put
+@right:
+    LDA      $0203,X                ; right: x - 256 < OM
+    CMP      WV_OM
+    BCS      @hide
+@put:
+    LDA      WV_N
+    CMP      #$40
+    BCS      @hide
+    ASL      A
+    ASL      A
+    TAY
+    LDA      $0200,X
+    STA      BUF,Y
+    LDA      $0201,X
+    STA      BUF + 1,Y
+    LDA      $0202,X
+    STA      BUF + 2,Y
+    LDA      $0203,X
+    STA      BUF + 3,Y
+    LDY      WV_N
+    LDA      WV_NHI
+    STA      BUF_HI,Y
+    LDA      #$00
+    STA      BUF_FLAGS,Y
+    LDA      #$FF
+    STA      BUF_SLOT,Y
+    INC      WV_N
+@hide:
+    LDA      WV_ST
+    STA      $0200,X
+@out:
+    RTS
+
+; The game's hit test of the shots against a box on the screen ($E298, in place of
+; LDA $05C0,Y / CMP #$F0, its BCS to the next shot after it): a shot in a margin is left out,
+; its low byte alone would meet the box on the far side.
+wide_shot_on:
+    JSR      shots_wide
+    BEQ      :+
+    LDA      SHOT_HI,Y
+    BEQ      :+
+    SEC
+    RTS
+:   LDA      $05C0,Y
+    CMP      #$F0
+    RTS
+
+; The box's clip ($E1BC, in place of LDA $25 / BEQ $E1D2): an object's box wholly off the
+; screen (x high byte not 0, nor $FF reaching the screen) is tested against the shots on 16
+; bits; on the screen, or reaching it, the game's own tests.
+wide_box:
+    LDA      $25
+    BNE      :+
+    JMP      $E1D2
+:   CMP      #$FF
+    BNE      @off
+    LDA      $F0
+    CLC
+    ADC      $F4
+    BCC      @off
+    JMP      $E1C4                  ; the game's clip of a box reaching the screen
+@off:
+    JSR      shots_wide
+    BNE      @shots
+    RTS                             ; the game's: no collision off the screen
+@shots:
+    LDA      #$00
+    STA      $71
+    LDY      #$0D
+@loop:
+    LDA      $05C0,Y
+    CMP      #$F0
+    BCS      @next
+    LDA      $05CE,Y                ; the shot's x less the box's, on 16 bits: in [0, width)
+    SEC
+    SBC      $24
+    STA      WV_ST
+    LDA      SHOT_HI,Y
+    SBC      $25
+    BNE      @next
+    LDA      WV_ST
+    CMP      $F4
+    BCS      @next
+    LDA      $05DC,Y                ; its y less the box's: in [0, height)
+    SEC
+    SBC      $26
+    STA      WV_ST
+    LDA      #$00
+    SBC      $27
+    BNE      @next
+    LDA      WV_ST
+    CMP      $F5
+    BCS      @next
+.ifdef DEBUG_HIT
+    LDA      SHOT_HI,Y              ; a test build: the hit's shot and box in unused RAM
+    STA      $07F1
+    LDA      $05CE,Y
+    STA      $07F2
+    LDA      $05DC,Y
+    STA      $07F3
+    LDA      $25
+    STA      $07F4
+    LDA      $24
+    STA      $07F5
+    LDA      $26
+    STA      $07F6
+    LDA      $F4
+    STA      $07F7
+    STY      $07F0
+.endif
+    JMP      $E2B7                  ; the game's hit by shot Y
+@next:
+    DEY
+    BPL      @loop
+    RTS
+
 wide_end:
 ```
 
@@ -1826,7 +2261,7 @@ ENEMIES = ('margin_enemies', 'Enemies in the margins', 'Ennemis dans les marges'
     # by the code): the lists' entry (above, wide_entry), the records run at the read-ahead's
     # start (wide_ahead), the pictures drawn after the object loop.
     (0xE9F1, 'ad 0b 07', lambda s: jsr(s['wide_pictures'])),
-    # Edge spawns (margin_edge_spawns, its bit read by the code): the helicopters' first frame
+    # Edge spawns (margin_edge_spawns, its bit read by the code): the kind $39 fliers' first frame
     # at the right edge (bank 7).
     ((0x07, 0xAA71), 'a9 00 9d 50 04 a9 01 9d 70 04', lambda s: jsr(s['wide_edge']) + jmp(0xAA7B)),
     # The sprites' graphics slots (with the enemies in the margins): an object's request, the
@@ -1834,12 +2269,38 @@ ENEMIES = ('margin_enemies', 'Enemies in the margins', 'Ennemis dans les marges'
     (0xE9CB, '20 43 c1', lambda s: jsr(s['wide_graphics'])),
     ((0x0C, 0x839A), 'bd ca 07', lambda s: jsr(s['wide_keep'])),
     ((0x0C, 0x83CB), 'a9 00 8d ca 07', lambda s: jsr(s['wide_use_reset'])),
+    # The player's attacks in the margins (player_attacks_4_3 off, its bit read by the code; on:
+    # the game's results): the shots' allocator, the loop's start and next shot, the scroll's
+    # correction, the edge's tests, the moves, the bouncing shot's step (bank $0D); the
+    # background test's world place, map and breakable blocks, the single sprite's x, the
+    # box's clip before the hit test.
+    (0xDD0B, 'd0 02 18 60', lambda s: jmp(s['wide_shot_alloc'])),
+    ((0x0D, 0xAF8B), 'a9 00 85 21 85 23', lambda s: jsr(s['wide_shot_hi'])),
+    ((0x0D, 0xAFFB), 'ca 30 03 4c 84 af', lambda s: jmp(s['wide_shot_next'])),
+    ((0x0D, 0xB475), 'bd ce 05 18 65 c4 9d ce 05', lambda s: jsr(s['wide_shot_scroll'])),
+    ((0x0D, 0xB48C), 'a5 20 c9 08', lambda s: jsr(s['wide_shot_edge'])),
+    ((0x0D, 0xB27C), 'a5 20 c9 08', lambda s: jsr(s['wide_shot_edge'])),
+    ((0x0D, 0xB524), 'c9 08 b0 03 4c 46 b5', lambda s: jmp(s['wide_shot_move'])),
+    ((0x0D, 0xB58D), '9d ce 05', lambda s: jsr(s['wide_shot_move2'])),
+    ((0x0D, 0xB25C), '18 65 20 85 20', lambda s: jsr(s['wide_shot_nudge'])),
+    (0xD17C, 'a5 cc 69 00', lambda s: jsr(s['wide_bg_hi'])),
+    (0xD1B8, '20 e3 d7', lambda s: jsr(s['wide_bg_map'])),
+    (0xD1DC, '20 c3 d6', lambda s: jsr(s['wide_bg_ring'])),
+    (0xC5DC, 'b1 ad 18 65 20 9d 03 02', lambda s: jsr(s['wide_one'])),
+    (0xE1BC, 'a5 25 f0 12', lambda s: jmp(s['wide_box'])),
+    (0xE298, 'b9 c0 05 c9 f0', lambda s: jsr(s['wide_shot_on'])),
 ])
 # The game's code the hack relies on: (place, length): the reset's start, the lists' scan, the
 # band's tests, the sprite build's next sprite.
 CHECKS = [(0xEED4, 0x06), (0xEC22, 0x06), (0xE76C, 0x03), (0xE7A1, 0x04), (0xE7B5, 0x09),
           (0xC704, 0x04), (0xC79B, 0x03), (0xC0E3, 0x0C), (0xDF3E, 0x06), (0xDE51, 0x06),
-          (0xC4B1, 0x03), (0xC634, 0x02), (0xC7B3, 0x03)]
+          (0xC4B1, 0x03), (0xC634, 0x02), (0xC7B3, 0x03),
+          # The shots' code the attacks' hooks go on to: the allocator's next slot, the loop's
+          # shot, the moves' store and removal, the map's lookup, the background test's end and
+          # breakable block, the box's clip, the hit by a shot.
+          (0xDD0F, 0x04), ((0x0D, 0xAF84), 0x05), ((0x0D, 0xB52B), 0x03), ((0x0D, 0xB546), 0x08),
+          (0xD7E3, 0x04), (0xD1E7, 0x06), (0xD6C3, 0x04), (0xE1D2, 0x04), (0xE1C4, 0x07),
+          (0xE2B7, 0x04)]
 # The aids: (component, label, label_fr, hooks).
 AIDS = [
     ENEMIES,
