@@ -28,6 +28,8 @@ pub struct RcProAm;
 /// CRC-32 of the USA build's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0xDD06_2F9C;
 
+const GAME_MODE: u16 = 0x000D;
+const MODE_RACE: u8 = 2;
 const CAMERA_X: u16 = 0x0032;
 const CAMERA_Y: u16 = 0x0036;
 const MAP: u16 = 0x064C;
@@ -84,7 +86,46 @@ impl MarginDecoder for RcProAm {
     fn decodes_masked_column(&self) -> bool {
         true
     }
+
+    /// The rows the PPU kept none of: the screen's first, under a fine scroll past 1, and the
+    /// rows above it in a vertical margin, from the same map (the self-check on the nametable's
+    /// row as for the others). Not under the status bar's split (line 168), whose page is not
+    /// the track's.
+    fn decode_extra_row(
+        &self,
+        memory: &DecoderMemory<'_>,
+        row: &BackgroundRow,
+        columns: &mut dyn Iterator<Item = i32>,
+        out: &mut Vec<DecodedTile>,
+    ) -> bool {
+        // Such a row's nametable reads take the page the frame ended on (the status bar's): no
+        // self-check, the race's mode instead (2: the race frame, the track on the screen).
+        if row.line >= PLAY_BOTTOM || row.coarse_y() >= 30 || memory.ram(GAME_MODE) != MODE_RACE {
+            return false;
+        }
+        let Some(py) = row_line(memory, row) else {
+            return false;
+        };
+        let left = resolve_ring(i32::from(row.coarse_x()), 32, word(memory, CAMERA_X) >> 3);
+        for column in columns {
+            if let Some(tile) = tile(memory, (left + column) * 8, py) {
+                out.push(DecodedTile {
+                    column,
+                    tile,
+                    palette: 0,
+                });
+            }
+        }
+        true
+    }
+
+    fn fills_first_row_margins(&self) -> bool {
+        true
+    }
 }
+
+/// The status bar's first line (the sprite 0 split under the track).
+const PLAY_BOTTOM: i32 = 168;
 
 fn word(memory: &DecoderMemory<'_>, low: u16) -> i32 {
     i32::from(memory.ram(low)) | (i32::from(memory.ram(low + 1)) << 8)
