@@ -10,6 +10,9 @@ banks 10 to 13 are left mostly as data: the code used there (the island maps, th
 scripts, their removal band) was read from the ROM's bytes with a 6502 disassembler, at the
 addresses this document gives.
 
+**Partial: the USA build only.** Every option of the list is here; the other builds (A12) are not,
+for want of their ROMs (section 3, "Not here").
+
 ---
 
 ## 1. Identity
@@ -26,14 +29,15 @@ addresses this document gives.
 - MMC3 in PRG mode 0: the last two 8 KiB banks fixed at `$C000`/`$E000`; the reset vector points
   to `JMP $E010`.
 - The game's logic runs in its NMI (`$E0CE`): the sprites' DMA from `$0200`, `JSR $E59A`
-  (`$E0FD`), the scroll (`$E189`), the logic, last `JSR $E20A` (`$E142`). The main loop waits for
-  it at `$E0B5` (`LDA $26 / BEQ`) and runs the script engine (`$E88C`) once a frame.
+  (`$E0FD`), the scroll (`$E189`), the logic and the script engine (`$E88C`, at `$E113`), last
+  `JSR $E20A` (`$E142`). The main loop waits at `$E0B5` (`LDA $26 / BEQ`) and runs the script
+  engine itself only after an NMI that found the last one unfinished (`$26`).
 - A round's world: screens of 256 x 256 pixels, 240 shown; the screen at `$B6` plus
   `screen_y x ($8E + 1) + screen_x`, its layout 64 bytes at `$92` plus 64 x the screen (32x32
   metatiles), a metatile's 16 tiles at `$C6`, its attribute byte at `$C2`, in the round's bank
   `$C8`. The camera across is `$B3:$B2`.
-- **The objects.** 16 slots: 0 Higgins, 2 and 3 his axes, 15 the dinosaurs' attacks, 4 to 15 the
-  enemies and items. An object's x is on 16 bits relative to the screen (`$0590` high, `$0610`
+- **The objects.** 16 slots: 0 Higgins, 2 and 3 his axes, 4 to 15 the enemies and items (15 also
+  tested as an attack against the enemies, `$DDA5`). An object's x is on 16 bits relative to the screen (`$0590` high, `$0610`
   low); `$0600` flags it: bit 0 active, bit 1 shown, bit 7 left of the screen, bit 6 right of it
   (bank 13 `$BD10`). The enemies' scripts (bank 12, run from `$DFE4` for each slot by the object
   loop `$DCF0`) show and hide them (`$A9ED`, `$A9FA`).
@@ -47,6 +51,11 @@ addresses this document gives.
 - **Higgins.** His state `$71` runs a handler from the table at `$F2F6` (5 in play, 7 the end of
   the stage, 8 hit); the energy is `$07D3`, the lives `$07D2`, the blinking after a hit `$07C6`.
   The pad: pressed `$65`, held `$67` (A `$80`, B `$40`, Select `$20`, Start `$10`).
+- **The game's debug.** Its flags `$F8` (bit 0 makes Higgins untouchable: `$DEC8`, the tiles
+  `$A387`/`$AD35`, starving `$F472`, the pits `$F494`; with them Select in play toggles `$FA`,
+  `$F4BB`) are never set in a game. A stage menu sits in bank 11 (`$B4A3`, a state of the handler
+  table at `$B428`): the d-pad edits a raw stage id `$D9` by 1 and 16, Start goes there with the
+  flags `$DA` put in `$F8`.
 
 ## 3. The hack
 
@@ -74,62 +83,82 @@ addresses this document gives.
   The flags stay the game's: an object in a margin acts, collides and is shown or hidden by its
   script as the original's off the screen. A margin enemy cannot touch Higgins, who never leaves
   the screen.
-- **Asleep enemies** (`margin_freeze`, tint `margin_freeze_tint`). An entry made past the game's
-  band (x 352 and up, or below -96: the original never has an object there) waits: the object
-  loop's call of its script (`$DD08`, `wide_ai`) is skipped until it reaches the place the game
-  makes its enemies at (x below 320 scrolling right, -32 and up scrolling left). It still moves
-  with the camera. Its record is its list id: a slot the game reuses for something else is never
-  asleep. Greyed with the tint.
+- **Asleep enemies** (`margin_freeze`, tint `margin_freeze_tint`). An entry of the stage's
+  list (only those: the game's other spawns, `$C027` and `$DFDE`, never sleep) made past the
+  game's band (x 352 and up, or below -96: the original never has an object there) waits: the
+  object loop's call of its script (`$DD08`, `wide_ai`) is skipped until it reaches the place
+  the game makes its enemies at (x below 320 scrolling right, -32 and up scrolling left). It still
+  moves with the camera. Its record is its list id: a slot the game reuses for something else is
+  never taken for it. Greyed with the tint.
 - **Slotless sleepers** (`margin_freeze_slotless`). An asleep enemy gives its slot back: at the
-  next sprite build its flags, frame, place and list entry are kept in a record and the slot is
-  freed as the game frees one. After the game's objects are drawn (`$E654`), each record is drawn
-  by the game's own object draw (`$E68B`) in a free slot lent for the draw alone; a record past
+  next sprite build its flags, frame, place and list entry are kept in a record (8 at most) and
+  the slot is freed as the game frees one. After the game's objects are drawn (`$E654`), each
+  record is drawn by the game's own object draw (`$E68B`) in a free slot lent for the draw
+  alone, while fewer than 40 sprites are placed (the page holds 47 from `$0244`); a record past
   the band is dropped; at the read-ahead, one that reaches the game's place is made by the game's
-  spawn from its list entry, as the original makes it there.
+  spawn from its list entry, and stays a picture, tried again, while no slot is free.
+- **Spawns never lost.** The original tries an entry again at each read-ahead of its column (32
+  pixels of scrolling); the wide read-ahead never comes back to it. So with an objects' margin a
+  spawn that finds no slot is kept in the reserve (8 records) and tried again at each read-ahead,
+  until the game's own column is passed, where the original stops trying it.
 - **The reserve** (`margin_reserve`). A spawn of the list in a margin (its column past the
   game's own) leaves two enemy slots free for the game's own spawns; when it cannot, it waits in
-  the reserve and is tried again at each read-ahead, made at the latest at the game's own column
-  (its slot then the game's, as in the original). Checked by a build where every margin spawn
-  waits: the stage's 22 enemies made at the same frames and places as without the pack.
+  the reserve and is tried again at each read-ahead, made at the latest at the game's own column.
+  Checked by a build where every margin spawn waits: the stage's 22 enemies made at the same
+  frames and places as without the pack.
+- **The sweep's starts.** Another stage or direction, the camera gone back, or a jump of 4
+  columns or more ahead starts the sweep again from the game's own column: no entry between is
+  made at once.
 - **Edge spawns** (`margin_edge_spawns`). The one object the game makes at the screen's edge
   rather than from the list: bank 11 `$A9C3`, while Higgins rides the mount `$40`, in slot 8 at
   x 272, 16 pixels past the right edge. With the option it is made 16 pixels past the wide view's
   edge (one slot, one at a time: capped by the game).
-- **Higgins' attacks** (`higgins_attacks_4_3`, on). On: his axes and the dinosaurs' attacks
-  stay unseen past the screen's edge, as the original's (they collide with nothing there). Off:
-  drawn in the margins, and the collision test (`$FD55`, `wide_hit_gate`) takes an attack and an
-  enemy in the same margin, their x's high bytes equal, so that the game's 8-bit compare of the
-  low bytes is right. An axe flies about 80 pixels before it falls, so it reaches a margin only
-  thrown near the edge.
-- **CPU time.** The widescreen's code runs in the NMI. With `no_slowdown` off, the sprite build's
-  start asks for 16 lines of overclock (`HACK_LINES`), which Zaxnes ends at the main loop's wait
-  (`$E0B5`): the hack adds no lag frame the original did not have.
+- **Higgins' attacks** (`higgins_attacks_4_3`, on). On: his axes (slots 2 and 3, which the
+  enemies never take) stay unseen past the screen's edge and are removed at the original's band,
+  as the original's. Off: drawn in the margins, removed at the wide band, and the collision test
+  (`$FD55`, `wide_hit_gate`) takes an attack (slots 2, 3 and 15, as `$DDA5`) and an enemy in
+  the same margin, their x's high bytes equal, so that the game's 8-bit compare of the low bytes
+  is right. An axe flies about 80 pixels before it falls, so it reaches a margin only thrown near
+  the edge.
+- **CPU time.** The enemies' code runs in the NMI, for every sprite. With `no_slowdown` off, the
+  sprite build's start asks for 16 lines of overclock without an objects' margin and 48 with one,
+  which Zaxnes ends at the main loop's wait (`$E0B5`). Measured without a margin (2400 frames from
+  power-on, the same inputs): the frame counter `$6F` 189 as the original's with 16 lines, 185
+  with 8, 178 with none.
 - **No slowdown** (component `no_slowdown`, on): the NMI's call at `$E0FD` (`JSR $E59A`) becomes
   `JSR wide_clock`: overclock 255 first.
 - **Smooth scrolling** (component `smooth_scroll`): the NMI's last call (`$E142`, `JSR $E20A`),
-  the frame's logic done: the camera `$B3:$B2` reported.
-- **Invincible** (component `invincible`), bytes only: the enemy's touch skipped as during the
-  game's own blinking after a hit (`$DEBE`: `LDA $07C6` made `LDA #$01`), a rock trips Higgins
-  without costing energy (`$DF47`: `SBC #$02` made `SBC #$00`), the energy no longer drains with
-  time (`$D034`: its `DEC` made `NOP`s). The pits and the water still kill (the label says so).
-- **Level select** (component `level_select`): Select in play (the game does not use it there)
-  ends the stage the game's own way (`$F448`, `wide_level`): the music stopped and the goal's tune
-  played as the goal sign does (bank 11 `$AAF8`), the goal mode `$3E` = 1 and Higgins' state 7.
-  He walks off to the right, the energy left is counted as the bonus, the egg room follows and
-  the stage is cleared on the island's map. A held Select ends one stage: the test reads the
-  newly pressed byte.
+  the frame's logic done: in play only (`$3E` = 0; the map, the title and the menus report
+  nothing), the camera across `$B3:$B2` and down the world's y, `$B5` screens of 240 plus `$B4`.
+  The camera moves by whole pixels: no fraction.
+- **Invincible** (component `invincible`), bytes only: the enemy's touch and the two hurting-tile
+  tests (bank 13 `$A37C`, `$AD29`) skipped as during the game's own blinking after a hit (each
+  `LDA $07C6` made `LDA #$01`), a rock trips Higgins without costing energy (`$DF47`: `SBC #$02`
+  made `SBC #$00`), the energy no longer drains with time (`$D034`: its `DEC` made `NOP`s). The
+  pits and the water still kill (the label says so). The game's own untouchable flag (`$F8` bit
+  0) is not used: it is the debug's, and turns on its other parts (Select's `$FA` in play).
+- **Level select** (component `level_select`): Select in a stage of an island's map (`$D2` below
+  `$50`) ends the stage the game's own way (`$F448`, `wide_level`): the music stopped and the
+  goal's tune played as the goal sign does (bank 11 `$AAF8`), the goal mode `$3E` = 1 and
+  Higgins' state 7. He walks off to the right, the energy left is counted as the bonus, the egg
+  room follows and the stage is cleared on the island's map. A held Select ends one stage: the
+  test reads the newly pressed byte. The bosses, the egg rooms and the other special rooms
+  (`$D2` `$50` and up) are played: a boss is fought (with Invincible, safely). The game's own
+  stage menu (bank 11 `$B4A3`) was looked at: it picks a raw stage id and sets the debug flags,
+  which turn on the debug's other parts; the pack keeps the game's stage end instead.
 
-Not here, for this game: nothing of the list is waived.
+Not here, for this game: the other builds (A12): neither the European build nor the Japanese
+*Takahashi Meijin no Bouken Jima II* is on the disk (ROMs are never downloaded).
 
 ## 4. Options and aids
 
 | Key | Bit | Default | What it does |
 |---|---|---|---|
 | `margin_enemies` | 0 | on | the enemies made, moving and drawn in the margins (up to 160 pixels) |
-| `invincible` | 1 | off | enemies, their shots and rocks harmless, no energy drain; pits and water still kill |
+| `invincible` | 1 | off | enemies, their shots, the hurting tiles and rocks harmless, no energy drain; pits and water still kill |
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes |
-| `level_select` | 4 | off | Select in play clears the stage |
+| `level_select` | 4 | off | Select in a stage of the islands' maps clears it |
 | `margin_freeze` | 5 | on | enemies made in a margin asleep until the game's own place |
 | `margin_freeze_tint` | 6 | on | the asleep enemies in grey |
 | `higgins_attacks_4_3` | 7 | on | the attacks unseen past the screen's edge, as the original's |
@@ -138,8 +167,9 @@ Not here, for this game: nothing of the list is waived.
 | `margin_freeze_slotless` | 10 | on | asleep enemies are pictures and take no slot |
 
 With the widescreen off, the game is the original (the pack's widescreen is not applied). With it
-on at margin 0, or with every option off, the game's logic is the original's; the timing can
-differ by lag frames, never with more lag than the original (section 5).
+on at margin 0, or with every option off, the game's logic is the original's; the timing differs
+by lag frames (the hack's work and its overclock lines are not cycle-exact), so a movie recorded
+without the pack may lose sync (section 5).
 
 ## 5. Checks
 
@@ -159,12 +189,15 @@ differ by lag frames, never with more lag than the original (section 5).
 - Level select: Select at frame 100 of round 1-1: the walk off, the bonus, the egg room
   (`$D2` = `$58`), the stage's square cleared on the map (`$03F8` = `$F0`).
 - Smooth scrolling (`SMOOTHLOG`, round 1-1, M = 128): 109 moving frames, offset 0.
-- Parity: from power-on, the same inputs: with the widescreen on at margin 0 (options at their
-  defaults) and on at 128 with every option off, the game's frame counter `$6F` at frame 2400 is
-  the original's (189) or one ahead (a lag frame of the original avoided by the hack's lines); the
-  RAM differs by the timing of those frames (the title's music, the inputs' frames).
-- Other builds: the European build and the Japanese *Takahashi Meijin no Bouken Jima II* are left
-  for the end (A12).
+- Parity: from power-on, the same inputs, 2400 frames: with the widescreen on at margin 0 and
+  `no_slowdown` off, the frame counter `$6F` is the original's (189); the RAM differs by the
+  timing of single frames (the title's music, the frame an input lands on). At margin 128 with
+  every option off: 190, one lag frame of the original avoided.
+- Smooth scrolling again after the y was added (round 1-1, M = 128): 381 moving frames, offset 0.
+- Not checked in play: the hurting tiles (no such stage reached by the probe; the two tests are
+  the touch's own), the mount `$40`'s edge spawn, the vertical stages' smooth y, and the level
+  select in a boss stage (excluded by `$D2`).
+- Other builds: none on the disk (A12).
 
 ### A. `src/wide.s`
 
@@ -179,11 +212,10 @@ differ by lag frames, never with more lag than the original (section 5).
 ; The margins are the decoder's (rust/crates/zax-nes/src/wide_decode/adventureisland2.rs): the
 ; round's screens, from the game's own layouts.
 ;
-; The game runs in its NMI ($E0CE); its main loop runs between two NMIs. Every cycle the NMI
-; takes is a turn less of that loop, and an interrupt is taken at the end of the instruction it
-; lands in: code run each frame could move the game's state. So the widescreen itself runs code
-; only at the reset (the margin asked for once, the host's margin then followed by the
-; extension); each aid's code runs only while its option is on.
+; The game's logic runs in its NMI ($E0CE); the main loop waits for it at $E0B5. The margin is
+; asked for once, at the reset. The enemies' code below runs each frame in the NMI (hooks of the
+; core, their options' bits read by the code); with no objects' margin it gives the game's own
+; results. Each aid's code runs only while its option is on.
 
 EXT             = $3000
 WIDE_REQ        = EXT + $003    ; W: margin asked for
@@ -200,11 +232,14 @@ NMI_TASK        = $E59A         ; the NMI's call the no_slowdown hook goes on to
 NMI_LAST        = $E20A         ; the NMI's last call (its logic done)
 CAMERA_X        = $B2           ; the camera across: pixels, high byte
 CAMERA_X_HIGH   = $B3
+CAMERA_Y        = $B4           ; the camera down: pixels in the screen, screens of 240
+CAMERA_Y_HIGH   = $B5
 PAD_PRESSED     = $65           ; the buttons pressed this frame (A $80, B $40, Select $20, Start $10)
 PAD_SELECT      = $20
 PLAYER_STATE    = $71           ; the player's state, the handler $F2E5 runs ($F2F6 table)
 STATE_CLEAR     = $07           ; the end of the stage: walks off, bonus, back to the map
 GAME_MODE       = $3E           ; 0 in play, 1 the goal reached
+STAGE           = $D2           ; the stage ($50 and up: bosses, egg rooms, special rooms)
 SOUND           = $FF72         ; plays the sound or tune A (0 stops the music)
 TUNE_GOAL       = $52
 
@@ -237,27 +272,67 @@ wide_clock:
     JMP      NMI_TASK
 
 ; Smooth scrolling (the component smooth_scroll): the NMI's last call ($E142, in place of
-; JSR $E20A), the frame's logic done: the camera the next frame is scrolled to.
+; JSR $E20A), the frame's logic done: the camera the next frame is scrolled to, in play only
+; (GAME_MODE 0; the map, the title and the menus report nothing). Across $B3:$B2; down the
+; world's y, $B5 screens of 240 plus $B4.
 wide_smooth:
     LDA      #MAX_MARGIN
     STA      WIDE_REQ
+    LDA      GAME_MODE
+    BNE      @done
     LDA      CAMERA_X
     STA      REPORT + 1
     LDA      CAMERA_X_HIGH
     STA      REPORT + 2
-    LDA      #$01                   ; x
+    LDA      CAMERA_Y_HIGH          ; y = $B5 x 240 + $B4 = $B5 x 256 - $B5 x 16 + $B4
+    STA      REPORT + 5
+    LDA      #$00
+    STA      REPORT + 4
+    LDA      CAMERA_Y_HIGH
+    ASL      A
+    ASL      A
+    ASL      A
+    ASL      A
+    STA      WV_LO
+    LDA      CAMERA_Y_HIGH
+    LSR      A
+    LSR      A
+    LSR      A
+    LSR      A
+    STA      WV_HI
+    LDA      REPORT + 4
+    SEC
+    SBC      WV_LO
+    STA      REPORT + 4
+    LDA      REPORT + 5
+    SBC      WV_HI
+    STA      REPORT + 5
+    LDA      REPORT + 4
+    CLC
+    ADC      CAMERA_Y
+    STA      REPORT + 4
+    LDA      REPORT + 5
+    ADC      #$00
+    STA      REPORT + 5
+    LDA      #$05                   ; x and y
     STA      REPORT
+@done:
     JMP      NMI_LAST
 
 ; Level select (the component level_select): the play state's test of the pause ($F448, in place
-; of LDA $75 / CMP #$02). Select pressed (the game does not use it in play) puts the player in
-; the game's own end-of-stage state ($71 = 7, the one the goal sign gives at $F46D): he walks off
-; to the right, the energy left is counted as the bonus and the stage is cleared on the island's
-; map, as at the stage's end. Otherwise the game's two instructions, their flags kept for its BNE.
+; of LDA $75 / CMP #$02). Select pressed in a stage of an island's map ($D2 below $50: not the
+; bosses, the egg rooms nor the other special rooms; the game uses Select in play only with its
+; debug flags $F8 on, $F4BB, never set in a game) puts the player in the game's own end-of-stage
+; state ($71 = 7, the one the goal sign gives at $F46D): he walks off to the right, the energy
+; left is counted as the bonus and the stage is cleared on the island's map, as at the stage's
+; end. Otherwise the game's two instructions, their flags kept for its BNE.
 wide_level:
     LDA      PAD_PRESSED
     AND      #PAD_SELECT
     BEQ      @play
+    LDA      STAGE
+    CMP      #$50
+    BCS      @play
     LDA      #$00                   ; what the goal sign does (bank 11, $AAF8): the music
     JSR      SOUND                  ; stopped, the goal's tune, the goal mode
     LDA      #TUNE_GOAL
@@ -294,7 +369,11 @@ WIDE_OPTIONS    = EXT + $00A    ; R: the options' bits 0-7
 OPT_ENEMIES     = $01           ; bit 0: margin_enemies
 OPT_NO_SLOWDOWN = $04           ; bit 2: no_slowdown
 .ifndef HACK_LINES
-HACK_LINES      = 16            ; the scanlines of CPU time the hack's work takes at most
+HACK_LINES      = 48            ; the scanlines of CPU time the margins' objects take at most
+.endif
+.ifndef HACK_LINES_0
+HACK_LINES_0    = 16            ; without the objects' margin: measured, 2400 frames from power-on
+                                ; with the same inputs, $6F 189 as the original's (0: 178, 8: 185)
 .endif
 WIDE_LAYOUT     = EXT + $007    ; bit 5: the sprites' high bytes kept per sprite page
 WIDE_PAGE       = EXT + $00C    ; W: the sprite page built (its high bytes cleared)
@@ -311,6 +390,9 @@ OBJ_FLAGS       = $0600
 OBJ_X           = $0610
 OBJ_XHI         = $0590
 OAM_BASE        = $0244         ; the objects' sprites ($0200-$0243: the player's and the HUD)
+SPR_PAGE_END    = $BC           ; $0244 + $BC = $0300: past the sprite page
+SPR_LIMIT       = $28           ; a record is drawn while fewer sprites than this are placed
+                                ; ($0D; the page holds $2F from $0244: room for its sprites)
 SPR_BUILD_NEXT  = $E7B0         ; the sprite build's next sprite
 BAND_KEEP       = $BD10         ; bank 13: the object kept, its flags set
 BAND_REMOVE     = $BD81         ; bank 13: the object removed
@@ -403,6 +485,20 @@ wide_ahead_left:
     PLP
     RTS
 
+; The band's margin for slot X: OM, but the original's 0 for Higgins' axes (slots 2 and 3)
+; with higgins_attacks_4_3, so that an axe is removed where the original removes it.
+band_margin:
+    CPX      #$02
+    BEQ      :+
+    CPX      #$03
+    BNE      :++
+:   LDA      WIDE_OPTIONS
+    AND      #OPT_ATTACKS_4_3
+    BEQ      :+
+    LDA      #$00
+    RTS
+:   JMP      objects_margin
+
 ; The removal band, scrolling across (bank 13 $BCDE, in place of LDA $0590,X / BEQ $BD10):
 ; removed below -96 - OM or from 352 + OM on.
 wide_band:
@@ -412,7 +508,7 @@ wide_band:
 :   BMI      @left
     CMP      #$02                   ; 512 and past: past any OM
     BCS      @remove
-    JSR      objects_margin         ; x - 256 < 96 + OM
+    JSR      band_margin         ; x - 256 < 96 + OM
     CLC
     ADC      #96
     BCS      @keep                  ; 96 + OM past 255: kept (OM <= 160, x < 512)
@@ -425,7 +521,7 @@ wide_band:
 @left:
     CMP      #$FF
     BCC      @remove
-    JSR      objects_margin         ; x + 256 >= 160 - OM (x >= -96 - OM)
+    JSR      band_margin         ; x + 256 >= 160 - OM (x >= -96 - OM)
     STA      WV_LO
     LDA      #160
     SEC
@@ -442,17 +538,21 @@ wide_band:
 ; build put back to 0, the high bytes kept per sprite page (a lag frame shows the page with the
 ; ones it was built with), the objects' margin of this build.
 wide_spr_start:
-    LDA      WIDE_OPTIONS           ; without no_slowdown (its own 255), the lines that pay for
-    AND      #OPT_NO_SLOWDOWN       ; the hack's work: no lag the original did not have (Zaxnes
-    BNE      :+                     ; ends them at the game's wait, $E184)
-    LDA      #HACK_LINES
-    STA      WIDE_OVERCLOCK
-:   LDA      #$20
+    LDA      #$20
     STA      WIDE_LAYOUT
     LDA      #SPRITE_PAGE           ; the page built: its high bytes start from 0
     STA      WIDE_PAGE
     JSR      objects_margin
     STA      WV_OM
+    LDA      WIDE_OPTIONS           ; without no_slowdown (its own 255), the lines that pay for
+    AND      #OPT_NO_SLOWDOWN       ; the hack's work: HACK_LINES with the objects' margin (the
+    BNE      :++                    ; margins' objects), HACK_LINES_0 without (Zaxnes ends them
+    LDA      #HACK_LINES_0          ; at the game's wait, $E0B5)
+    LDY      WV_OM
+    BEQ      :+
+    LDA      #HACK_LINES
+:   STA      WIDE_OVERCLOCK
+:
     LDA      WIDE_OPTIONS_HI        ; the sleepers to keep as records
     AND      #OPT_SLOTLESS
     BEQ      :+
@@ -491,6 +591,8 @@ wide_spr_x:
     ADC      OBJ_XHI,X
     STA      WV_HI
     LDX      $03
+    CPX      #SPR_PAGE_END          ; past the page's last sprite: nothing more written
+    BCS      @next
     LDA      WV_HI
     BEQ      @screen
     CMP      #$01
@@ -510,12 +612,10 @@ wide_spr_x:
     LDA      #$01
 @margin:
     STA      WV_HI
-    LDA      $00                    ; Higgins' attacks (slots 2, 3 and 15) with
-    CMP      #$02                   ; higgins_attacks_4_3: past the screen's edge as the
-    BEQ      @attack                ; original's, unseen
+    LDA      $00                    ; Higgins' axes (slots 2 and 3, which the enemies never
+    CMP      #$02                   ; take: $EF0A) with higgins_attacks_4_3: past the screen's
+    BEQ      @attack                ; edge as the original's, unseen
     CMP      #$03
-    BEQ      @attack
-    CMP      #$0F
     BNE      @shown
 @attack:
     LDA      WIDE_OPTIONS
@@ -532,8 +632,10 @@ wide_spr_x:
     STA      WIDE_SPRHI + OAM_BASE - $0200 + 1,X
     JMP      @next
 @hide:
-    LDA      #$F8
+    LDA      #$F8                   ; hidden as the game hides one: y $F8, its x byte written
     STA      OAM_BASE,X
+    LDA      WV_LO
+    STA      OAM_BASE + 3,X
 @next:
     PLA                             ; the hook's return: on to the build's next sprite
     PLA
@@ -639,6 +741,7 @@ WV_EST          = EXT + $227    ; this read-ahead's column, worked out ahead of 
 WV_AHI          = EXT + $248    ; this read-ahead's high byte
 WV_OMF          = EXT + $249    ; this read-ahead's OM (0: the game's own test)
 WV_ECOL         = EXT + $24A    ; the column of the entry being made
+WV_LISTING      = EXT + $24B    ; the game's spawn runs for an entry of the list
 WV_RID          = EXT + $228    ; RES_SIZE records: the list id (0: free), the entry's pointer,
 WV_RLO          = EXT + $230    ; its column
 WV_RHI          = EXT + $238
@@ -649,7 +752,6 @@ RES_KEEP        = 2             ; (a test build sets 11: every margin spawn wait
 .endif
 OPT_RESERVE     = $02           ; bit 9 (the options' second byte): margin_reserve
 WIDE_OPTIONS_HI = EXT + $01D
-STAGE           = $D2
 SCROLL_DIR      = $7E           ; bits 0-1: 1 scrolling right, 2 left (the read-ahead's side)
 LIST_ID         = $ED           ; the game's list id and entry pointer at its spawn ($DA38)
 LIST_PTR        = $00
@@ -700,14 +802,20 @@ sweep_from:
     LDA      WV_RDIR
     CMP      #$01
     BNE      @left
-    LDA      WV_EST                 ; right: gone back when below the last column
-    CMP      WV_CUR
+    LDA      WV_EST                 ; right: gone back (below the last column) or jumped
+    SEC                             ; ahead (4 columns or more): a new start
+    SBC      WV_CUR
     BCC      @new
-    BCS      @last
+    CMP      #$04
+    BCS      @new
+    BCC      @last
 @left:
-    LDA      WV_CUR                 ; left: gone back when above it
-    CMP      WV_EST
+    LDA      WV_CUR                 ; left: the same the other way
+    SEC
+    SBC      WV_EST
     BCC      @new
+    CMP      #$04
+    BCS      @new
 @last:
     LDA      WV_CUR
     STA      WV_PREV
@@ -769,22 +877,36 @@ free_slots:
     TYA
     RTS
 
-; The list's spawn ($DA23, in place of JSR $DA38): a margin's spawn waits when the slots are short.
+; The list's spawn ($DA23, in place of JSR $DA38). A margin's spawn waits in the reserve
+; when the slots are short (margin_reserve). Any spawn that finds no slot with an objects' margin
+; is kept in the reserve too: the original tries an entry again at each read-ahead of its column,
+; which the wide read-ahead never makes again.
 wide_spawn_try:
     JSR      is_record              ; a slotless sleeper's entry: it is there already
     BNE      :+
     RTS
-:   LDA      WIDE_OPTIONS_HI
-    AND      #OPT_RESERVE
-    BEQ      @spawn
-    LDY      #$00                   ; the entry's column
+:   LDY      #$00                   ; the entry's column
     LDA      (LIST_PTR),Y
     STA      WV_ECOL
+    LDA      WIDE_OPTIONS_HI
+    AND      #OPT_RESERVE
+    BEQ      @try
+    LDA      WV_ECOL
     CMP      WV_ORIG
-    BEQ      @spawn                 ; the game's own column
+    BEQ      @try                   ; the game's own column
     JSR      free_slots
     CMP      #RES_KEEP + 1
-    BCS      @spawn
+    BCC      store_record
+@try:
+    JSR      list_spawn
+    BNE      @done                  ; made (or there already)
+    LDA      WV_OMF
+    BNE      store_record           ; no slot: tried again at the next read-ahead
+@done:
+    RTS
+
+; Keeps entry LIST_ID (column WV_ECOL) in the reserve, once.
+store_record:
     LDX      #RES_SIZE - 1          ; already waiting?
 :   LDA      WV_RID,X
     CMP      LIST_ID
@@ -796,7 +918,7 @@ wide_spawn_try:
     BEQ      @store
     DEX
     BPL      :-
-    BMI      @spawn                 ; the reserve full: made as the game would
+    RTS                             ; the reserve full: not kept
 @store:
     LDA      LIST_ID
     STA      WV_RID,X
@@ -813,8 +935,29 @@ wide_spawn_try:
     STA      WV_RDIR
 @done:
     RTS
-@spawn:
-    JMP      LIST_SPAWN
+
+; The game's spawn of entry LIST_ID (pointer LIST_PTR), marked as a list's spawn (the sleep
+; applies to these only): Z clear when a slot holds the entry after it.
+list_spawn:
+    LDA      #$01
+    STA      WV_LISTING
+    JSR      LIST_SPAWN
+    LDA      #$00
+    STA      WV_LISTING
+    LDX      #$0F
+:   LDA      OBJ_FLAGS,X
+    BEQ      :+
+    LDA      OBJ_LIST_ID,X
+    CMP      LIST_ID
+    BEQ      @made
+:   DEX
+    CPX      #$03
+    BNE      :--
+    LDA      #$00                   ; Z set: not made
+    RTS
+@made:
+    LDA      #$01                   ; Z clear
+    RTS
 
 ; The reserve's waiting spawns, at a read-ahead scrolling in direction X (1 right, 2 left), the
 ; game's own column in WV_ORIG: dropped with another stage or direction; made when the slots
@@ -879,7 +1022,22 @@ reserve_retry:
     LDX      #$06                   ; the list's bank at $8000, as $D9E1 maps it
     LDA      #$08
     JSR      MAP_BANK
-    JSR      LIST_SPAWN
+    JSR      list_spawn
+    BNE      @kept                  ; made
+    LDX      WV_RIX                 ; no slot: kept until the game's column is passed, as the
+    LDA      WV_RDIR                ; original stops trying it then
+    CMP      #$01
+    BNE      :+
+    LDA      WV_RCOL,X
+    CMP      WV_ORIG
+    BCC      @kept                  ; right: passed
+    BCS      @again
+:   LDA      WV_ORIG
+    CMP      WV_RCOL,X
+    BCC      @kept                  ; left: passed
+@again:
+    LDA      LIST_ID
+    STA      WV_RID,X
 @kept:
     LDX      WV_RIX
 @skip:
@@ -907,6 +1065,8 @@ wide_spawned:
     STA      OBJ_FLAGS,X
     LDA      #$00
     STA      WV_SLEEP,X
+    LDA      WV_LISTING             ; a spawn of the stage's list only (not $C027, $DFDE)
+    BEQ      @done
     LDA      WIDE_OPTIONS
     AND      #OPT_FREEZE
     BEQ      @done
@@ -1093,7 +1253,11 @@ wide_slotless_draw:
 
 ; Draws record WV_SIX (screen x WV_HI:WV_LO) in a free slot, then frees it again.
 lend_slot:
-    LDY      #$04
+    LDA      $0D                    ; the sprites placed: room left in the page for the record
+    CMP      #SPR_LIMIT
+    BCC      :+
+    RTS
+:   LDY      #$04
 :   LDA      OBJ_FLAGS,Y
     BEQ      :+
     INY
@@ -1169,7 +1333,12 @@ slotless_wake:
     LDX      #$06
     LDA      #$08
     JSR      MAP_BANK
-    JSR      LIST_SPAWN
+    JSR      list_spawn
+    BNE      @made
+    LDX      WV_SIX                 ; no slot: still a picture, tried again
+    LDA      LIST_ID
+    STA      WV_SID,X
+@made:
     LDX      WV_SIX
 @next:
     DEX
@@ -1251,8 +1420,8 @@ PRG_BANKS = 8                   # of 16 KiB
 FIXED = 0x0F                    # the last 8 KiB bank, at $E000 (the one before it at $C000)
 
 # The widescreen's patches: (place, the game's bytes, the new bytes). The reset vector: the reset
-# goes through the hack's code first (the margin asked for once; src/wide.s: no code of the
-# widescreen runs each frame, and the reset's wait ends on the game's own cycle).
+# goes through the hack's code first (the margin asked for once, the reset's wait ending on the
+# game's own cycle). The enemies' hooks below run their code each frame, in the NMI.
 HOOKS = [
     (0xFFFC, 'ae ff', lambda s: bytes([s['wide_boot'] & 0xFF, s['wide_boot'] >> 8])),
     # The enemies in the margins (margin_enemies, its bit read by the code; 0 or no margin: the
@@ -1299,12 +1468,15 @@ AIDS = [
     ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'D\u00e9filement liss\u00e9 (RAM du jeu)', [
         (0xE142, '20 0a e2', lambda s: jsr(s['wide_smooth'])),
     ]),
-    # Invincible, bytes only: the touch of an enemy or its shot skipped as during the game's own
-    # blinking after a hit (the test of $07C6 made a constant), a rock trips without costing
-    # energy (SBC #$02 made SBC #$00), and the energy no longer drains with time (its DEC made
-    # NOPs). The pits and the water still kill.
+    # Invincible, bytes only: the touch of an enemy or its shot and the hurting tiles (bank 13,
+    # twice) skipped as during the game's own blinking after a hit (each test of $07C6 made a
+    # constant), a rock trips without costing energy (SBC #$02 made SBC #$00), and the energy no
+    # longer drains with time (its DEC made NOPs). The pits and the water still kill.
     ('invincible', 'Invincible (pits still kill)', 'Invincible (les trous tuent toujours)', [
         (0xDEBE, 'ad c6 07', 'a9 01 ea'),
+        # The hurting tiles (bank 13): the same test of the blinking, twice.
+        ((13, 0xA37C), 'ad c6 07', 'a9 01 ea'),
+        ((13, 0xAD29), 'ad c6 07', 'a9 01 ea'),
         (0xDF47, 'e9 02', 'e9 00'),
         (0xD034, 'ce d3 07', 'ea ea ea'),
     ]),
@@ -1434,7 +1606,8 @@ def pack(data, out):
         for place, original, new in places:
             hook(group, place, original, new)
     # Portable savestates: a state made with or without the hack goes on the same in the other
-    # mode (the hack keeps nothing of the game's state of its own).
+    # mode. The hack's own records (asleep pictures, waiting spawns) are lost going to the
+    # original, which makes those entries again at their columns.
     result.states(to_off=True, to_on=True)
     built = result.build(data, PRG_BANKS * 0x4000)
     open(out, 'wb').write(built)

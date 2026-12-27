@@ -5109,8 +5109,8 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         bit: 8,
         default: true,
     },
-    // On: Higgins' axes and the dinosaurs' attacks unseen past the screen's edge, as the original's.
-    // Off: drawn in the margins, they hit the enemies there.
+    // On: Higgins' axes unseen past the screen's edge and removed at the original's band. Off: drawn
+    // in the margins, they hit the enemies there.
     HackOption {
         key: "higgins_attacks_4_3",
         label: "Attacks limited to 4:3",
@@ -5152,7 +5152,8 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         bit: 3,
         default: false,
     },
-    // Enemies, their shots and rocks harmless, the energy not draining; pits and water still kill.
+    // Enemies, their shots, the hurting tiles and rocks harmless, the energy not draining; pits and
+    // water still kill.
     HackOption {
         key: "invincible",
         label: "Invincible (pits still kill)",
@@ -5160,7 +5161,8 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         bit: 1,
         default: false,
     },
-    // Select in play ends the stage the game's own way (walk off, bonus, stage cleared on the map).
+    // Select in a stage of the islands' maps ends it the game's own way (walk off, bonus, stage
+    // cleared on the map); bosses and special rooms are played.
     HackOption {
         key: "level_select",
         label: "Level select (Select in play clears the stage)",
