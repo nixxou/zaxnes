@@ -5532,7 +5532,8 @@ const BATTLEOFOLYMPUS_USA_OPTIONS: &[HackOption] = &[
     },
     // The game puts an enemy more than 256 pixels from Orpheus back in its first state, neither run
     // nor drawn ($902C): on, such an enemy in the wide view is drawn there asleep, as the game left
-    // it, and wakes where the game wakes it; off, it is run awake in the wide view.
+    // it, and wakes where the game wakes it (or when the fire hits it); off, it is run awake in the
+    // wide view.
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
@@ -5547,6 +5548,24 @@ const BATTLEOFOLYMPUS_USA_OPTIONS: &[HackOption] = &[
         bit: 6,
         default: true,
     },
+    // On: the Staff of Fennel's fire removed at the screen's edge as in the original ($8828). Off:
+    // it flies on in the margins and hits the enemies there.
+    HackOption {
+        key: "orpheus_attacks_4_3",
+        label: "Attacks limited to 4:3",
+        label_fr: "Attaques limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The flying enemies that come back from the screen's edge ($8058) come from the wide view's
+    // edge instead.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
     // Nearly a frame more of CPU time (overclock 255): no lag frames.
     HackOption {
         key: "no_slowdown",
@@ -5554,6 +5573,33 @@ const BATTLEOFOLYMPUS_USA_OPTIONS: &[HackOption] = &[
         label_fr: "Sans ralentissements",
         bit: 2,
         default: true,
+    },
+    // The playfield's scroll ($28 x 8 + $25) reported after the play frame's scroll update
+    // ($C0B5), with Orpheus' x fraction ($52) while the camera follows him.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The enemies' touch and their shots harmless (the game's own blinking after a hit, $66, seen
+    // by both touch tests); pits and the sea still kill.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (pits and the sea still kill)",
+        label_fr: "Invincible (les trous et la mer tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // In play, Left or Right held and Select pressed: the previous or next of the areas 0-5,
+    // through the game's own change of area ($44, $C111); Select alone opens the menu.
+    HackOption {
+        key: "level_select",
+        label: "Level select (hold Left / Right, press Select: area warp)",
+        label_fr: "Choix du niveau (Gauche / Droite tenu, Select : t\u{e9}l\u{e9}portation de r\u{e9}gion)",
+        bit: 4,
+        default: false,
     },
 ];
 
