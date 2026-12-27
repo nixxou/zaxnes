@@ -17,9 +17,11 @@ modelled on Ninja Gaiden III's pack (same Tecmo engine).
 | A8 no slowdown | done (`$D4F3`); off: 0 / 64 / 160 lines in play frames only, measured: the original's timer ticks |
 | A9 smooth scrolling | done (`$E242`): 146 moving frames at M = 128, 260 at M = 0, offset 0 |
 | A10 level select | done: the game's own stage select (`$DC37`) called again at a new game (`$CD36`) |
-| A11 parity | margin 0, `no_slowdown` off: RAM the original's over 2400 frames (stack aside); M = 128 every option off: the state the original's, the sprite page and its rotation differ |
+| A11 parity | every option off, margin 0 and 128: RAM the original's over 6000 frames (the widescreen's hooks are the component `margin_enemies`; the reset alone otherwise) |
 | A12 | done: Virtual Console `75CE6EE2`, sample `7D5F149B`, Europe `BC25A18B` (PAL, code moved), Japan `7BF8A890` (code moved, level select from the zone); each checked in 1-1 and area 5 |
 | A13 | done: doc `rust/docs/hacks/ninjagaiden2/WIDESCREEN-HACK.md` |
+
+Judge round 1 fixed: parity (component), pieces with margin_enemies off, level select bounded, margin pieces on the second page, reserve entries free between frames, decoder rows with sub-palettes, doc.
 
 Checks: probe runs (`ninjagaiden2wide/probes`), see the hack doc section 5. Not checked: a whole
 playthrough, the bosses with margins, enemies in a left-scrolling area, the PAL build's lag with
