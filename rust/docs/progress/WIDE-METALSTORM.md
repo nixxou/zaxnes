@@ -13,17 +13,17 @@ USA and Japan builds. The hack's document: `docs/hacks/metalstorm/WIDESCREEN-HAC
 | A4 attacks 4:3 | done: on, the shots keep the game's band and stay unseen past the edge; off, drawn and removed at the wide band |
 | A5 edge spawns | done: bank 5's walker (`$AF30`), flyer (`$B07C`), zone point (`$AF18`) and bank 7's edge entries (`$AB00`) at the wide edge; stage 6 born at dx 384 instead of 256 |
 | A6 reserve, slotless | done: margin spawns leave 4 slots free, wait when they cannot; slotless records (12) drawn by `$F282` in a lent slot, made again awake when a shot reaches them |
-| A7 invincible | done: `$E5AF`, bank 1 `$BA1F`, `$B6EB`, the clock `$F5B4`; the crush (`$907B`) still kills, in the label |
-| A8 no slowdown | done (`$FD04`); off: 24 lines without the objects' margin (measured: the logic frames `$0431` the original's), 48 with it, in play only |
+| A7 invincible | done: `$E5AF`, bank 1 `$BA1F`, `$B6EB`, the clock `$F5B4`; the crush (`$907B`, both sides of one axis pushing) still kills, in the label: skipping it leaves the player inside the terrain |
+| A8 no slowdown | done (`$FD04`); off: `hack_lines` asks per frame for a base, a part per enemy slot, per extra awake / asleep / pictured enemy and near a column's spawn; missed NMIs over 2000 frames against the original's, margin 128: 8/11, 11/22, 10/10, 12/13, 18/13, 0/0 (stages 1, 3, 6, `$0D`, `$10`, `$13`) |
 | A9 smooth scrolling | done (`$FD35`): x with its fraction, y unwrapped; 839 of 839 moving frames at offset 0 (margins 128 and 0) |
 | A10 level select | done: Select in play ends the stage the game's way (`$34` = 6, `$35` = `$0439`) |
-| A11 parity | every option off: 6000 frames RAM for RAM the original's at margins 0 and 128; options on, no_slowdown off, margin 0: but `$33`, `$0719` and the stack |
+| A11 parity | every option off: 6000 frames from power-on (played, fought, game over and again), RAM byte for byte the original's at margins 0 and 128; a state made without the pack loaded with it plays (1000 frames) |
 | A12 | the Japanese build (*Juuryoku Soukou Metal Storm*, `FDB8AA9A`) done; the Hackset's translations (`CF521D53`, `1C575064`, `F610D497`) are not in the game database |
 | A13 | done |
 
-Found in passing, not fixed here (not this lot's files): in `nes_bus.rs` `tick_as`, the stall
-and overclock path does not advance `self.cycles`, so the input strobe's reload never lands
-during overclock lines: pad reads there return all ones. The pack reads the pads at the NMI's
-start to avoid it.
+Found in passing: the controller ports did not see time pass during the overclock's lines (pad
+reads there returned all ones, the game paused itself). Fixed in the core on feat/wide-new
+("Let the controller ports see time pass during the widescreen overclock"), merged here; the
+pack's NMI read and handoff are gone.
 
 Probes: `metalstormwide/probes` in the packs repository (with `tools/zaxnes-probe-accessors.patch`).
