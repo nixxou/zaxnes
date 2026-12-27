@@ -7,8 +7,8 @@ code and the build script, which writes every hook after checking the bytes it r
 Studied from the local disassembly in `tmnt3wide/disasm/zaxnes-local` (`SOURCE.txt`: rebuilt
 byte for byte; its `HANDOFF.md` and `ram.inc` are static notes, checked where used).
 
-**Partial.** The stages have their margins; the enemies in the margins, the invincibility and a
-level select are not done (section 3).
+**Partial.** The stages have their margins; the enemies in the margins and a level select are not
+done (section 3).
 
 ---
 
@@ -54,18 +54,23 @@ level select are not done (section 3).
   as the original from there. Each aid's code runs only while its option is on.
 - **No slowdown** (component `no_slowdown`, on): the NMI's call at `$F822` (`JSR $F8D1`) becomes
   `JSR wide_clock`: overclock 255 first.
+- **Invincible** (component `invincible`): a player's health is `$04F1,X` (X 0 and 1); a hit
+  takes it down at two places, `LDA $04F1,X / SEC / SBC $04EF,X / STA $04F1,X` (bank 6 `$A442`)
+  and `... SBC #$08 ... STA $04F1,X` (bank 7 `$D208`). Both stores become `JSR wide_hit`, which
+  stores for the other objects and skips the players, the subtraction's flags kept.
 - **Smooth scrolling** (component `smooth_scroll`): the NMI's last call (`$F856`, `JSR $9300`),
   the frame's logic done: the camera `$7B` reported, with the nametable bit the game gives the PPU
   (`$FF` bit 0) as its high byte.
 
 Not here, for this game:
 - the enemies in the margins (A2) and with them A3, A4, A5 and A6: not studied yet;
-- invincible (A7) and a level select (A10): not studied yet.
+- a level select (A10): not studied yet.
 
 ## 4. Options and aids
 
 | Key | Bit | Default | What it does |
 |---|---|---|---|
+| `invincible` | 1 | off | a hit takes nothing from the players' health |
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes |
 
@@ -78,6 +83,8 @@ without the pack after a played run (section 5).
   without a seam, the status bar without margins.
 - Smooth scrolling (`SMOOTHLOG`, stage 1, M = 128): 43 moving frames, the reported camera the
   playfield's scroll on all (offset 0).
+- Invincible (stage 1, M = 128, walking right into the Foot soldiers for 900 frames): the health
+  stays `$77`; without the option it goes down to `$5B` in the same run.
 - Parity (options off, against the ROM without the pack, 2400 frames from power-on into stage 1):
   the RAM the same at frame 2399 (margin 0 without the pack, 128 with it).
 - Other builds: the Japanese *Teenage Mutant Ninja Turtles 2* is left for the end (A12).
@@ -117,6 +124,7 @@ RESET_GO        = $F7AA         ; the reset after its SEI and CLD
 NMI_DMA         = $F8D1         ; the NMI's call the no_slowdown hook goes on to
 NMI_LAST        = $9300         ; the NMI's last call (its logic done), the bank at $8000
 CAMERA_X        = $7B           ; the camera across, pixels
+HEALTH          = $04F1         ; the objects' health, the players' first
 PPU_CTRL        = $FF           ; the game's copy of $2000: its bit 0 the nametable across
 
 .segment "CODE"
@@ -159,6 +167,20 @@ wide_smooth:
     LDA      #$01                   ; x
     STA      REPORT
     JMP      NMI_LAST
+
+; Invincible (the component invincible): the stores of a player's health after a hit (bank 6
+; $A449, bank 7 $D214, in place of STA $04F1,X): kept for the other objects, skipped for the
+; players (X 0 and 1). The flags of the game's subtraction are kept for the code after.
+wide_hit:
+    PHP
+    CPX      #$02
+    BCC      @player
+    PLP
+    STA      HEALTH,X
+    RTS
+@player:
+    PLP
+    RTS
 
 wide_end:
 ```
@@ -212,6 +234,12 @@ AIDS = [
     # No slowdown: the NMI's call before the sprites' DMA (JSR $F8D1): the overclock first.
     ('no_slowdown', 'No slowdown', 'Sans ralentissements', [
         ((FIXED, 0xF822), '20 d1 f8', lambda s: jsr(s['wide_clock'])),
+    ]),
+    # Invincible: the two stores of a player's health after a hit (LDA/SEC/SBC $04EF,X at bank 6
+    # $A442, the other hit's SBC #$08 at bank 7 $D208): skipped for the players (X 0 and 1).
+    ('invincible', 'Invincible', 'Invincible', [
+        ((0x06, 0xA449), '9d f1 04', lambda s: jsr(s['wide_hit'])),
+        ((0x07, 0xD214), '9d f1 04', lambda s: jsr(s['wide_hit'])),
     ]),
     # Smooth scrolling: the NMI's last call (JSR $9300), its logic done.
     ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'Défilement lissé (RAM du jeu)', [
