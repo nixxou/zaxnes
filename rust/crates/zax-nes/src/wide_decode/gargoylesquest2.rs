@@ -32,6 +32,9 @@ pub struct GargoylesQuest2;
 
 /// CRC-32 of the USA build's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0xF0E9_971B;
+/// The European and the Japanese builds: the same map data and RAM.
+pub const SOURCE_CRC_EUROPE: u32 = 0x86C4_95C6;
+pub const SOURCE_CRC_JAPAN: u32 = 0x530B_CCB4;
 
 const MAP: u16 = 0x0040;
 const CAMERA_X: u16 = 0x00FC;

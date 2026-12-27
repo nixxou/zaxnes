@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 178] = [
+const CATALOGUE: [BuiltinPatch; 180] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5118,6 +5118,43 @@ const CATALOGUE: [BuiltinPatch; 178] = [
         zone_data: true,
         idle_loop: Some((0xFEA4, 0xFEB9)),
     },
+    BuiltinPatch {
+        name: GARGOYLESQUEST2_EUROPE,
+        game: "Gargoyle's Quest II",
+        rom_name: "Gargoyle's Quest II (Europe)",
+        source_crc: 0x86C4_95C6,
+        // The USA build's pack in PAL (`BUILDS` of `gargoylesquest2wide/tools/build.py`): the same
+        // code and tables at every place the hack uses (its sounds, speeds and text differ).
+        bps: &[],
+        pack_file: "gargoylesquest2-europe-widescreen.zxpk",
+        options: GARGOYLESQUEST2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFEA4, 0xFEB9)),
+    },
+    BuiltinPatch {
+        name: REDARREMER2_JAPAN,
+        game: "Gargoyle's Quest II",
+        rom_name: "Red Arremer II (Japan)",
+        source_crc: 0x530B_CCB4,
+        // The Japanese original's own pack (`-D JAPAN`, `JAPAN_PLACES`): bank 10 four bytes
+        // earlier, the play loop 16 later, the fixed bank's last routines 1042 later; the
+        // scheduler's wait at $FED4-$FEE7.
+        bps: &[],
+        pack_file: "redarremer2-japan-widescreen.zxpk",
+        options: GARGOYLESQUEST2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFED4, 0xFEE9)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -6007,6 +6044,12 @@ const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the Gargoyle's Quest II (USA) widescreen patch.
 pub const GARGOYLESQUEST2_USA: &str = "Gargoyle's Quest II (USA) widescreen";
+
+/// Name of the Gargoyle's Quest II (Europe) widescreen patch.
+pub const GARGOYLESQUEST2_EUROPE: &str = "Gargoyle's Quest II (Europe) widescreen";
+
+/// Name of the Red Arremer II (Japan) widescreen patch.
+pub const REDARREMER2_JAPAN: &str = "Red Arremer II (Japan) widescreen";
 
 const GARGOYLESQUEST2_USA_OPTIONS: &[HackOption] = &[
     // The map's enemies (and the people of the towns) made, moving and drawn in the margins: the
