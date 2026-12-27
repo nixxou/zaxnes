@@ -3,10 +3,11 @@
 //! The rink is 832 pixels wide, more than the ring of two nametables side by side (vertical
 //! mirroring): the camera `$41:$40` (`$FD`, `$FF` bit 0) goes from 16 to 568, and the game redraws
 //! the ring's columns as it scrolls. Each frame the decoder records the tiles of the playfield's
-//! rows by world column and nametable row; a margin column is drawn from that record, else, when
-//! it is in the ring's 16 columns beside the screen, from the nametables, and nothing past the
-//! rink. Only in play (`$18` = 5) and on the rows that scroll with the camera: the score bar
-//! and the menus keep empty margins.
+//! rows by world column and nametable row; a margin column is drawn from that record, and stays
+//! empty until the screen has shown it (the ring's columns beside the screen can hold columns
+//! from elsewhere on the rink), nothing past the rink. Only in play (`$18` = 5; the record is emptied out of play) and on the rows that scroll
+//! with the camera: the score bar and the menus keep empty margins. The rink's own drawing data is
+//! not read yet (to do: it would fill the margins ahead before the camera has been there).
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -31,9 +32,6 @@ const CAMERA_LOW: u16 = 0x0040;
 const CAMERA_HIGH: u16 = 0x0041;
 /// The world columns of the rink (the camera's range, 16 to 568, plus a screen).
 const RINK_COLUMNS: i32 = 104;
-/// The columns of the ring beside the screen, each side, a margin column reads from the
-/// nametables when the record has none.
-const RING_SIDE: i32 = 16;
 
 impl MarginDecoder for BladesOfSteel {
     fn decode_row(
@@ -43,7 +41,15 @@ impl MarginDecoder for BladesOfSteel {
         columns: &mut dyn Iterator<Item = i32>,
         out: &mut Vec<DecodedTile>,
     ) -> bool {
-        if memory.ram(STATE) != GAMEPLAY || row.coarse_y() >= 30 {
+        if memory.ram(STATE) != GAMEPLAY {
+            // Out of play (the menus, between games, after a reset): the record is emptied, so a
+            // new game or a loaded state starts from what its own screen shows.
+            if let Ok(mut guard) = self.record.lock() {
+                *guard = None;
+            }
+            return true;
+        }
+        if row.coarse_y() >= 30 {
             return true;
         }
         let camera = i32::from(memory.ram(CAMERA_LOW)) | (i32::from(memory.ram(CAMERA_HIGH)) << 8);
@@ -69,10 +75,8 @@ impl MarginDecoder for BladesOfSteel {
             if !(0..RINK_COLUMNS).contains(&x) {
                 continue;
             }
-            let tile = match record.get(&(x, nametable_row)) {
-                Some(&tile) => tile,
-                None if (-RING_SIDE..32 + RING_SIDE).contains(&column) => nametable_tile(memory, *row, column),
-                None => continue,
+            let Some(&tile) = record.get(&(x, nametable_row)) else {
+                continue;
             };
             out.push(DecodedTile {
                 column,
