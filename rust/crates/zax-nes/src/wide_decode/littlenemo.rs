@@ -76,8 +76,10 @@ const SCREEN_Y_MIN: u16 = 0x006B;
 const SCREEN_Y_MAX: u16 = 0x006C;
 /// The status bar's split is on (the IRQ, `$F826`): off on the title and the story screens.
 const SPLIT_ON: u16 = 0x0015;
-/// How many of a row's 32 visible columns must show the dream.
+/// How many of a row's 32 visible columns must show the dream, tile and palette.
 const CENTRE_MATCHES: usize = 26;
+/// How many of them must be tiles other than the row's fill (all of those when it has fewer).
+const NONBLANK_MATCHES: usize = 4;
 
 impl MarginDecoder for LittleNemo {
     fn decode_row(
@@ -108,14 +110,10 @@ impl MarginDecoder for LittleNemo {
         };
         let y = y * 8;
         let left = resolve_ring(i32::from(row.coarse_x()), 32, camera_x >> 3) * 8;
-        let matching = (0..32)
-            .filter(|&column| {
-                dream.tile(memory, left + column * 8, y).is_some_and(|(tile, _)| {
-                    (memory.nametable)(nametable_address(*row, column)) == tile
-                })
-            })
-            .count();
-        if matching < CENTRE_MATCHES {
+        let centre: Vec<Option<(u8, u8)>> = (0..32)
+            .map(|column| dream.tile(memory, left + column * 8, y))
+            .collect();
+        if !centre_matches(memory, *row, &centre) {
             return true;
         }
         for column in columns {
@@ -136,6 +134,50 @@ impl MarginDecoder for LittleNemo {
     }
 }
 
+/// The self-check of a row: of its 32 visible columns (the map's tile and palette for each,
+/// `None` past the area), `CENTRE_MATCHES` show the map's tile with its palette in the
+/// attributes, and of those whose tile is not the row's fill (its most frequent tile, the sky or
+/// a wall's blank) nor tile 0 (no screen), `NONBLANK_MATCHES` at least, or all when the row has
+/// fewer: a screen whose blank tiles alone match the dream's (a dialogue, a black screen) keeps
+/// empty margins.
+fn centre_matches(
+    memory: &DecoderMemory<'_>,
+    row: BackgroundRow,
+    centre: &[Option<(u8, u8)>],
+) -> bool {
+    let mut counts = [0u8; 256];
+    for &(tile, _) in centre.iter().flatten() {
+        counts[usize::from(tile)] += 1;
+    }
+    let fill = (0..=255u8)
+        .max_by_key(|&tile| counts[usize::from(tile)])
+        .unwrap_or(0);
+    let (mut matching, mut marked, mut marked_matching) = (0, 0, 0);
+    for (column, entry) in (0..).zip(centre) {
+        let Some((tile, palette)) = *entry else {
+            continue;
+        };
+        let marks = tile != fill && tile != 0;
+        marked += usize::from(marks);
+        if (memory.nametable)(nametable_address(row, column)) == tile
+            && attribute_palette(memory, row, column) == palette
+        {
+            matching += 1;
+            marked_matching += usize::from(marks);
+        }
+    }
+    matching >= CENTRE_MATCHES && marked_matching >= marked.min(NONBLANK_MATCHES)
+}
+
+/// The palette the attributes give screen column `column` of `row`.
+fn attribute_palette(memory: &DecoderMemory<'_>, row: BackgroundRow, column: i32) -> u8 {
+    let tile = nametable_address(row, column);
+    let (coarse_y, plane) = ((tile >> 5) & 0x1F, tile & 0x1F);
+    let attribute = (tile & 0x2C00) | 0x03C0 | ((coarse_y >> 2) << 3) | (plane >> 2);
+    let shift = ((coarse_y & 2) << 1) | (plane & 2);
+    ((memory.nametable)(attribute) >> shift) & 3
+}
+
 fn word(memory: &DecoderMemory<'_>, low: u16, high: u16) -> i32 {
     i32::from(memory.ram(low)) | (i32::from(memory.ram(high)) << 8)
 }
@@ -153,16 +195,23 @@ struct Dream {
 
 impl Dream {
     fn of(memory: &DecoderMemory<'_>, build: &LittleNemo) -> Self {
-        let pointer =
-            |address: u16| u16::from(memory.ram(address)) | (u16::from(memory.ram(address + 1)) << 8);
+        let pointer = |address: u16| {
+            u16::from(memory.ram(address)) | (u16::from(memory.ram(address + 1)) << 8)
+        };
         Self {
             map: pointer(MAP),
             rows: pointer(ROW_TABLE),
             bank: usize::from(memory.ram(BANK_8000)),
             changed_count: build.changed_count,
             changed_tiles: build.changed_tiles,
-            across: (u16::from(memory.ram(SCREEN_X_MIN)), u16::from(memory.ram(SCREEN_X_MAX))),
-            down: (u16::from(memory.ram(SCREEN_Y_MIN)), u16::from(memory.ram(SCREEN_Y_MAX))),
+            across: (
+                u16::from(memory.ram(SCREEN_X_MIN)),
+                u16::from(memory.ram(SCREEN_X_MAX)),
+            ),
+            down: (
+                u16::from(memory.ram(SCREEN_Y_MIN)),
+                u16::from(memory.ram(SCREEN_Y_MAX)),
+            ),
         }
     }
 
@@ -177,7 +226,10 @@ impl Dream {
             0xE000..=0xFFFF => banks - 1,
             _ => return None,
         };
-        memory.prg_rom.get(bank * 0x2000 + usize::from(address & 0x1FFF)).copied()
+        memory
+            .prg_rom
+            .get(bank * 0x2000 + usize::from(address & 0x1FFF))
+            .copied()
     }
 
     /// The nametable row of world pixel `y` down (`$B72E`-`$B738`).
@@ -237,4 +289,74 @@ fn nametable_address(row: BackgroundRow, column: i32) -> u16 {
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // 0..32.
     let plane = (i32::from(row.coarse_x()) + column).rem_euclid(32) as u16;
     0x2000 | (u16::from(row.nametable_y()) << 11) | (u16::from(row.coarse_y()) << 5) | plane
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A row of 32 columns: the fill tile $10 with six marked tiles ($20-$25, palette 1) in
+    /// columns 4-9, the rest palette 0, at nametable row 2 (the top-left attribute quadrants).
+    fn centre() -> Vec<Option<(u8, u8)>> {
+        (0..32)
+            .map(|column: u8| {
+                Some(if (4..10).contains(&column) {
+                    (0x1C + column, 1)
+                } else {
+                    (0x10, 0)
+                })
+            })
+            .collect()
+    }
+
+    fn check(nametable: &dyn Fn(u16) -> u8) -> bool {
+        let row = BackgroundRow {
+            line: 16,
+            v: 2 << 5,
+            fine_x: 0,
+        };
+        let memory = DecoderMemory {
+            ram: &[],
+            prg_ram: &[],
+            prg_rom: &[],
+            nametable,
+            nametable_written: &|_| 0,
+        };
+        centre_matches(&memory, row, &centre())
+    }
+
+    /// The nametable of the row: its tiles at $2040-$205F, its attributes at $23C0-$23C7 (row 2
+    /// is in the bottom quadrants: columns 4-7 both of $23C1's, columns 8-9 the left one of
+    /// $23C2's, palette 1).
+    fn shown(address: u16, tiles: bool, attributes: bool) -> u8 {
+        match address {
+            0x2040..=0x205F => {
+                let column = u8::try_from(address - 0x2040).unwrap_or(0);
+                if tiles && (4..10).contains(&column) {
+                    0x1C + column
+                } else {
+                    0x10
+                }
+            }
+            0x23C1 if attributes => 0b0101_0000,
+            0x23C2 if attributes => 0b0001_0000,
+            _ => 0,
+        }
+    }
+
+    #[test]
+    fn a_row_of_the_dream_matches() {
+        assert!(check(&|address| shown(address, true, true)));
+    }
+
+    #[test]
+    fn blank_tiles_alone_do_not_match() {
+        // 26 of the 32 columns show the fill: the old count passed this row.
+        assert!(!check(&|address| shown(address, false, true)));
+    }
+
+    #[test]
+    fn other_colours_do_not_match() {
+        assert!(!check(&|address| shown(address, true, false)));
+    }
 }
