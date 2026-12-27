@@ -4348,7 +4348,8 @@ const TSB_USA_OPTIONS: &[HackOption] = &[
     // the edge, $DB54) drawn in the margins with 16-bit sprite x, with their jump and dive
     // sprite ($DBC6); the sprites' sorting task swaps their high bytes along (bank 23 $90AA);
     // the P1/P2 markers follow their players into the margins, their arrows at the wide edges
-    // ($DC0C-$DC6B). Off: the original screen.
+    // ($DC0C-$DC6B), the ball, its shadow and a kick's landing marker (bank 23 $9DB6, $9E18). Off:
+    // the original screen.
     HackOption {
         key: "margin_enemies",
         label: "Players in the margins",
@@ -4366,7 +4367,7 @@ const TSB_USA_OPTIONS: &[HackOption] = &[
         default: true,
     },
     // The camera ($55:$54) reported where the field's scroll for the next picture is set
-    // ($DCE5; after an injury, bank 20 $82FE).
+    // ($DCE5; after an injury, bank 20 $A2FE).
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
@@ -4378,8 +4379,8 @@ const TSB_USA_OPTIONS: &[HackOption] = &[
     // hidden, the hidden ones cycled) made unreachable: no flicker.
     HackOption {
         key: "no_flicker",
-        label: "No flicker (the game hides no sprite past 8 on a line)",
-        label_fr: "Sans clignotement (le jeu ne cache plus de sprite au-del\u{e0} de 8 par ligne)",
+        label: "No flicker (the game hides no sprite past 8 in a band of 16 lines)",
+        label_fr: "Sans clignotement (le jeu ne cache plus de sprite au-del\u{e0} de 8 par bande de 16 lignes)",
         bit: 11,
         default: false,
     },

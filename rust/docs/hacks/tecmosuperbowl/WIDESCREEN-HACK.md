@@ -64,9 +64,10 @@ every one of them).
   visible tiles are the field's: the banner rows, the menus, the play select, the coin toss and
   the cut scenes keep empty margins. Past the strip the margins show the backdrop.
 - **The frame's settings** (`wide_nmi`, `$C29E` in place of `JSR $C46D`): the margin asked for
-  (the host's, whole tiles, up to 248), the sprites' high bytes kept from one sprite page to the
-  next (`$5007` bit 3: the players' task, which writes them, misses a slow frame), the objects'
-  margin, the CPU time, then the game's call.
+  (the host's, whole tiles, up to 248), the objects' margin, the sprites' high bytes kept from
+  one sprite page to the next while it is on (`$5007` bit 3: the players' task, which writes
+  them, misses a slow frame; without the objects' margin each page starts from zero), the CPU
+  time, then the game's call.
 - **The players in the margins** (`margin_enemies`):
   - `wide_player` (`$DB54`, `JMP` in place of the first 11 bytes of the players' screen test):
     with the objects' margin, each half of a player is placed at its 16-bit x less the camera when
@@ -82,6 +83,14 @@ every one of them).
     SBC $55`): a marker whose player is in a margin is drawn there above it, with its number or
     the target sign; `wide_arrow_*` and `wide_tarrow_*` (`$DC15`, `$DC1C`, `$DC60`, `$DC67`, bank
     20 `$A29C`, `$A2A9`): past the margins, the arrow is at the wide picture's edge.
+  - `wide_ball` and `wide_xmark` (bank 23 `$9DB6`, `$9E18`, in place of `TYA / SBC $55`): the ball
+    and its shadow (sprites 2 and 57), and a kick's landing marker (sprite 56), shown in the
+    margins as the markers are.
+  - `wide_clear` (`SET_ALL_SPR_OFFSCREEN` `$D571`, in place of `LDX #$00 / LDA #$F0`): when the
+    game hides every sprite (a menu, a scene, the play select), their high bytes are cleared too,
+    so that no sprite of the next screen (the menus' arrows, the field goal's arrow, the injury's
+    referee) keeps a margin's.
+  - `wide_extra` and `wide_swap` do their high-byte work only with the objects' margin.
 
   The game's logic is untouched: the players are the original's, at the original's positions,
   only drawn where they are.
@@ -98,7 +107,7 @@ every one of them).
   - level select (A10): the game's own menus choose the mode (preseason, season, Pro Bowl), the
     teams and the quarter's length; there are no stages.
 - **No slowdown** (`no_slowdown`, on): overclock 255, the game's tasks finish within the frame.
-  Off, the hack asks the lines its own code takes (24 with the players in the margins, 4 without):
+  Off, the hack asks the lines its own code takes (24 with the players in the margins, 6 without):
   it lags no more than the original.
 - **Smooth scrolling** (component `smooth_scroll`): where the field's scroll for the next picture
   is set (`$DCE5`, and after an injury bank 20 `$A2FE`, in place of `LDA $0054`), the camera
@@ -106,7 +115,9 @@ every one of them).
 - **No flicker** (component `no_flicker`, off): the sorting's four band counts compare with
   `$FF` instead of 9 (`CMP #$09` made `CMP #$FF`): the game hides no sprite. In the wide picture
   more players are on the field at once, so the game's own flicker hides more of them; Zaxnes
-  draws a sprite in a margin whatever the eight sprites of its line.
+  draws a sprite in a margin whatever the eight sprites of its line. The game's limiter counts
+  the sprites of the margins too (their y is real), so without the option the original screen
+  flickers more than in the original game.
 
 ## 4. Options and aids
 
@@ -150,8 +161,8 @@ lag frames: see section 5).
   through the menus, a kickoff and two plays): the same code paths; the RAM the same at frames
   1000 and 2000 but the frame counter (one frame: the zone's boot), the stack and the NMI's saved
   registers (the hooks' return addresses); later the frame counter and the random numbers part
-  with the lag frames (2 more lag frames than the original by frame 3000, as many again by frames
-  3750 to 4399: the 4 lines asked make up for the hooks' time).
+  with the lag frames: with the 6 lines asked, the frame counter the original's at frames 1000,
+  2000 and 3000, two frames ahead (two lag frames fewer) at 3750 to 4399.
 
 ### A. `src/wide.s`
 
@@ -196,9 +207,10 @@ WV_DL           = EXT + $203    ; a sprite's x less the camera, low and high
 WV_DH           = EXT + $204
 WV_SRC          = EXT + $205    ; the jump sprite's source x
 WV_T            = EXT + $206    ; scratch
+WV_T2           = EXT + $207    ; a marker's second sprite
 WV_HIGH         = EXT + $400    ; a copy of the sprites' high bytes (+ 4 n), the sorting's
 OBJECT_LINES    = 24            ; the time the objects' extra code takes (22 players)
-HACK_LINES      = 4             ; the time the hooks take without the objects' margin
+HACK_LINES      = 6             ; the time the hooks take without the objects' margin
 
 .ifndef MAX_MARGIN
 MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
@@ -233,8 +245,6 @@ wide_nmi:
     AND      #$F8
     STA      WIDE_REQ
     STA      WV_M
-    LDX      #MODE_KEEP_HIGH        ; the players' high bytes are written by their task, which
-    STX      WIDE_MODE              ; a busy frame skips: kept until the next write
     EOR      #$FF                   ; 256 - M (0 when M is 0: no margin)
     CLC
     ADC      #$01
@@ -249,6 +259,15 @@ wide_nmi:
     LDA      WV_M
     STA      WV_MO
 @objects_set:
+    ; The players' high bytes are written by their task, which a busy frame skips: kept from one
+    ; sprite page to the next while the objects' margin is on; without it, each page starts from
+    ; zero (no sprite is left with a high byte of the margin).
+    LDX      #$00
+    LDA      WV_MO
+    BEQ      @mode
+    LDX      #MODE_KEEP_HIGH
+@mode:
+    STX      WIDE_MODE
     LDA      WIDE_OPTIONS
     AND      #OPT_NO_SLOWDOWN
     BEQ      @normal
@@ -371,6 +390,13 @@ wide_sprites:
 ; $0203,Y, plus a small signed offset): its high byte from the left half's.
 wide_extra:
     STA      OAM_X,X
+    PHA
+    LDA      WV_MO
+    BNE      @wide
+    PLA
+    RTS
+@wide:
+    PLA
     STA      WV_T
     LDA      OAM_X,Y
     STA      WV_SRC
@@ -404,6 +430,8 @@ wide_extra:
 wide_swap:
     LSR      BANK_FLAG
     STX      SORT_INDEX
+    LDA      WV_MO
+    BEQ      @none
     TXA
     SEC
     SBC      #$08
@@ -424,6 +452,7 @@ wide_swap:
     INX
     DEY
     BNE      @pair
+@none:
     LDX      SORT_INDEX
     RTS
 
@@ -437,8 +466,13 @@ wide_mark2:
     BNE      wide_mark
 wide_mark3:
     LDA      #$0C                   ; the pass target's marker
+    BNE      wide_mark
+wide_xmark:
+    LDA      #$E0                   ; the kick's landing marker
 wide_mark:
-    STA      WV_T                   ; the marker's sprite (0 or 4)
+    STA      WV_T2                  ; one sprite
+wide_mark_two:
+    STA      WV_T                   ; the marker's sprite, and WV_T2 a second one
     STX      WV_DL
     TYA
     SBC      CAMERA_XH
@@ -450,6 +484,8 @@ wide_mark:
     BCS      @game
     LDX      WV_T
     STA      WIDE_SPRHI,X
+    LDX      WV_T2
+    STA      WIDE_SPRHI,X
     PLA
     TAX
     PLA                             ; the game's flags dropped: shown
@@ -459,10 +495,37 @@ wide_mark:
     LDX      WV_T
     LDA      #$00
     STA      WIDE_SPRHI,X
+    LDX      WV_T2
+    STA      WIDE_SPRHI,X
     PLA
     TAX
     LDA      WV_DH
     PLP                             ; past the margins: the game's arrow
+    RTS
+
+; The ball and its shadow (bank 23 $9DB6, in place of TYA / SBC $55: sprites 2 and 57), the
+; BNE after it taken past the margins: drawn in the margins as the markers are.
+wide_ball:
+    LDA      #$E4
+    STA      WV_T2
+    LDA      #$08
+    BNE      wide_mark_two
+
+; All the sprites hidden (SET_ALL_SPR_OFFSCREEN $D571, in place of LDX #$00 / LDA #$F0: the
+; field's sprites dropped for a menu, a scene, the play select): their high bytes cleared too, so
+; that no sprite of the next screen keeps a margin's.
+wide_clear:
+    LDX      #$00
+    TXA
+@clear:
+    STA      WIDE_SPRHI,X
+    STA      WV_HIGH,X
+    INX
+    INX
+    INX
+    INX
+    BNE      @clear
+    LDA      #HIDDEN
     RTS
 
 ; A marker's arrow at the left or right edge ($DC15, $DC1C, $DC60, $DC67, in place of LDX #x /
@@ -631,6 +694,11 @@ HOOKS = [
     ((0x13, 0xA293), '98 e5 55', lambda s: jsr(s['wide_mark3'])),
     ((0x13, 0xA29C), 'ad 0e 02 09 40 8d 0e 02 a2 08', lambda s: jsr(s['wide_tarrow_l'])),
     ((0x13, 0xA2A9), 'a2 f0 4c b0 a2', lambda s: jmp(s['wide_tarrow_r'])),
+    # The ball and its shadow, and the kick's landing marker (bank 23 at $8000); all the sprites
+    # hidden (the field's dropped: their high bytes cleared).
+    ((SORT_BANK, 0x9DB6), '98 e5 55', lambda s: jsr(s['wide_ball'])),
+    ((SORT_BANK, 0x9E18), '98 e5 55', lambda s: jsr(s['wide_xmark'])),
+    (0xD571, 'a2 00 a9 f0', lambda s: jsr(s['wide_clear'])),
 ]
 # The game's code the hack relies on: (place, length): the routine the NMI's hook goes on to, the
 # players' task after a player's sprites (the jump sprite), the swap's loop around its hook, the
@@ -638,7 +706,8 @@ HOOKS = [
 CHECKS = [(0xC46D, 0x03), (0xDBAD, 0x08), (0xDB5F, 0x19), (0xDB78, 0x35), ((SORT_BANK, 0x9098), 0x12), ((SORT_BANK, 0x90AE), 0x03),
           (0xDC0F, 0x02), (0xDC19, 0x03), (0xDC20, 0x03), (0xDC5A, 0x02), (0xDC64, 0x03),
           (0xDC6B, 0x03),
-          ((0x13, 0xA296), 0x02), ((0x13, 0xA2A6), 0x03), ((0x13, 0xA2B0), 0x07)]
+          ((0x13, 0xA296), 0x02), ((0x13, 0xA2A6), 0x03), ((0x13, 0xA2B0), 0x07),
+          ((SORT_BANK, 0x9DB9), 0x05), ((SORT_BANK, 0x9E1B), 0x05), (0xD575, 0x08)]
 # The game's own sprite limiter (bank 23, four loops: a sprite past 8 in a band of 16 lines is
 # hidden, CMP #$09): the limit made one no band reaches.
 LIMITER = [(SORT_BANK, 0x913D), (SORT_BANK, 0x9163), (SORT_BANK, 0x9189), (SORT_BANK, 0x91AF)]
@@ -652,8 +721,8 @@ AIDS = [
     ]),
     # No flicker: the game hides a ninth sprite in a band of 16 lines and cycles which (its own
     # limit, kept in 4:3 by the console's); here none is hidden.
-    ('no_flicker', 'No flicker (the game hides no sprite past 8 on a line)',
-     'Sans clignotement (le jeu ne cache plus de sprite au-del?? de 8 par ligne)',
+    ('no_flicker', 'No flicker (the game hides no sprite past 8 in a band of 16 lines)',
+     'Sans clignotement (le jeu ne cache plus de sprite au-del?? de 8 par bande de 16 lignes)',
      [(place, 'c9 09', 'c9 ff') for place in LIMITER]),
 ]
 
