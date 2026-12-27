@@ -1,11 +1,13 @@
-# Life Force (USA): the widescreen hack
+# Life Force (USA) and Salamander (Japan): the widescreen hack
 
-This document describes completely the modification of *Life Force (USA)* that Zaxnes ships as a
-built-in hack pack. The appendices hold the new code and the build script, which writes every
-hook after checking the bytes it replaces.
+This document describes completely the modification of *Life Force (USA)* (and its Rev 1,
+European and Japanese builds) that Zaxnes ships as built-in hack packs. The appendices hold the
+new code and the build script, which writes every hook after checking the bytes it replaces.
 
-Studied from the local disassembly in `lifeforcewide/disasm/zaxnes-local` (`SOURCE.txt`: rebuilt
-byte for byte; its `HANDOFF.md` and `ram.inc` are static notes, checked where used).
+Studied from the local disassemblies in `lifeforcewide/disasm/zaxnes-local` (Life Force (USA);
+`SOURCE.txt`: rebuilt byte for byte; its `HANDOFF.md` and `ram.inc` are static notes, checked
+where used) and `lifeforcewide/disasm/salamander-local` (Salamander (Japan), every bank
+round-tripped).
 
 Every option of the Options window that applies to the game is offered (section 4). What is not
 here, and why, is in section 3, "Not here, for this game".
@@ -19,8 +21,8 @@ here, and why, is in section 3, "Not here, for this game".
 | Source ROM | *Life Force (USA)*, UNROM, 128 KiB PRG, CHR-RAM |
 | Source data (iNES header excluded) | CRC-32 `C4BC85A2` |
 | Pack | `lf-widescreen.zxpk` (format 2, NTSC, UNROM) |
-| Other builds | *Life Force (USA) (Rev 1)* `4061D767` (`lf-widescreen-rev1.zxpk`, NTSC); *Life Force (Europe) (Virtual Console)* `D1DF88C6` (`lf-widescreen-europe-vc.zxpk`, PAL); *Life Force (Europe)* `7002FE8D` (`lf-widescreen-europe.zxpk`, PAL) |
-| Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`, the hack's RAM at `$3200`-`$36FF`), the reset vector and hooks in the fixed bank (`$C000`, listed in `tools/build.py`, each checked); nothing in the game's free space |
+| Other builds | *Life Force (USA) (Rev 1)* `4061D767` (`lf-widescreen-rev1.zxpk`, NTSC); *Life Force (Europe) (Virtual Console)* `D1DF88C6` (`lf-widescreen-europe-vc.zxpk`, PAL); *Life Force (Europe)* `7002FE8D` (`lf-widescreen-europe.zxpk`, PAL); *Salamander (Japan)* `AC652B47` (`sal-widescreen.zxpk`, NTSC, VRC3 mapper 73) |
+| Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`, the hack's RAM at `$3200`-`$36FF`), the reset vector and hooks in the fixed bank (`$C000`; Salamander's sprite build in bank 3), listed in `tools/build.py`, each checked; nothing in the game's free space |
 
 ## 2. The game
 
@@ -31,12 +33,19 @@ here, and why, is in section 3, "Not here, for this game".
   (`$E761`) stirs the random number `$2D` (`$2D + $1A`) at each turn: it is the game's idle loop.
 - A horizontal stage scrolls right by itself: the camera `$44:$43`, its fraction `$42`, the whole
   pixels of this frame `$41`, across two nametables side by side. A vertical stage scrolls up:
-  `$FC = $EF - $43` in the screen `$44`; it is one nametable wide (the other holds the score bar).
-  The state `$18` is 5 in play.
+  `$FC = $EF - $43` in the screen `$44`.
+- **The stage's map** (`$DFDE`-`$DFFA`, `$E00C`-`$E0B8`, `$E292`): every 32 pixels of scrolling
+  the game draws a column of 32-pixel blocks ahead of the screen: `$49` the block column in its
+  page of 8, `$4A` the page's index in the stage's list of pages (`$C27D + 2 x stage`), `$52` the
+  nametable; a page is 7 rows of 8 blocks (`$C289`), a block 4 x 4 tiles (`$C295`) and one
+  attribute byte (`$C2A1`), all in the stage's map bank (`$E681`). `$6D` non-zero holds the page
+  (a boss). Each tile drawn also sets one bit of the collision map `$0500` (`$E30B`: solid when
+  `$04FC` <= tile < `$04FF`), which covers the ring of two nametables only.
 - **The enemies**: 17 slots (X 0-16): `$0384` state (0 free), `$0352` x (8 bits: the screen),
   `$0331` y, `$0310` picture, `$0373` attributes, `$03FB` kind, `$03C8` the kind a generator makes,
   `$0483` the list's byte (bit 7: a generator's enemy), `$01B8` its generator, `$043F`/`$0494`/
-  `$03EA`/`$04A5` a generator's counts (gone, killed, total, done `$88`).
+  `$03EA`/`$04A5` a generator's counts (gone, killed, total, done `$88`). The enemies' bullets are
+  enemies too (slots).
 - **The list** (`$DE88`, from the NMI's `JMP` at `$E68F`): by stage a table of pages (`$C2AD`), a
   page per screen (`$44`), one entry read per frame from `$4D`: its column, its kind (top two bits:
   the count less one), then the y and list byte of each enemy; they are placed at x `$F0`. A list
@@ -45,25 +54,42 @@ here, and why, is in section 3, "Not here, for this game".
 - **The enemy loop** (`$D4A4`): each slot's handler (`$D578`, called at `$D4C3`), then its tests:
   the touch of the ship (`$D159`), the shots (`$D219`), the missiles (`$D2C0`). The common moves
   (`$D824`-`$D8AC`) remove an enemy whose x falls under 8 (`$D7A8`, which may leave a capsule).
+- **The ship's attacks**: shots (objects 4-11, `$0346 + n` x, `$D6 + n` power) move right and are
+  removed at x 248 (`$CA0A`), their terrain test `$E3F2` (`$CA30`); missiles (8, `$0198 + n`
+  state, `$0188` y, `$0190` x, drawn as objects 0-3 on alternate frames, `$CBB0`) follow the
+  ground through the collision map (`$E3B8`: their probes at `$CC9C`, their place at `$CD8D`).
 - **The sprites** (`$F676`): an object table of 33 (`$0300` picture, `$0363` attributes, `$0321` y,
-  `$0342` x); the enemies are objects `$10`-`$20`, the ship's shots 4-11. Each object is built by
-  `$F6F0`; the rest of the page is filled at `$F6DC`.
+  `$0342` x); the enemies are objects `$10`-`$20`. Each object is built by `$F6F0`; the rest of the
+  page is filled at `$F6DC`.
 - The ship dies only at `$C3E5` (an enemy's touch `$D1B1`, the terrain's at `$C3E2`); `$84,X` is
   the invincibility after a new ship. The pause is `$24` (Start); a stage's end `$4E`.
+- **Salamander (Japan)** is the same engine, moved and partly reworked (VRC3: 16 KiB at `$8000`
+  switched by `$F000`, the bank kept in `$26`/`$27`, `$E60A`, the IRQ putting `$26` back,
+  `$E709`; PRG-RAM at `$6000`): the RAM moved (the enemies' tables +`$A6` from `$0384`, the
+  objects 37 with the enemies at `$14`, 10 shots, 10 missiles, `$40`-`$4E` one byte up); the
+  sprite build rewritten in bank 3 (`$A8E5`, from `$E55C`); the pages of the map packed
+  (`$DDB5`-`$DDF9`, unpacked into `$0600`), the blocks' tiles copied to PRG-RAM `$6800`, the
+  collision map of 2-bit terrain types in PRG-RAM (`$E0FA`, `$E17F`). Every place the hack uses
+  was found by its role: the USA routine's own instructions found in Salamander, the opcodes the
+  same and the operands moved (`probes/align.py`, `alignall.py`; `tools/build.py`: `SAL_HOOKS`).
 
 ## 3. The hack
 
 - **The margins** (A1) are Zaxnes' margin decoder for this game
-  (`rust/crates/zax-nes/src/wide_decode/lifeforce.rs`), Gradius's design: the right margin is the
-  columns the game has drawn ahead in the nametables, the left one what the screen showed of the
-  stage (`wide_decode/history.rs`, by world column and nametable row, emptied at a new stage).
-  Outside play (`$18` not 5: the title, the intros) the margins are empty. The game draws its
-  columns ahead by a stage's need: about 144 pixels in stage 1, 48-84 in stage 3; a margin wider
-  than what is drawn shows the backdrop beyond (a decoder of the stage's map, `$C295`/`$E292`,
-  would be needed for more: not done).
+  (`rust/crates/zax-nes/src/wide_decode/lifeforce.rs`), decoded from the stage's map: the world
+  column of the screen's left edge from the column drawn last (`$4A x 8 + $49` at nametable column
+  `$52 x 32 + $49 x 4`), each margin tile the block's at that world column (Salamander's pages
+  unpacked as the game unpacks them, its tiles from PRG-RAM). Right of the screen, the columns the
+  game has finished drawing are the nametables' (what it drew there), past them the map's; left
+  of it, what the screen showed (`wide_decode/history.rs`: the walls grown or shot as they were),
+  else the map's. Both margins show the stage at any width (checked at 248 in stages 1, 3 and 5).
+  A row is decoded only when most of its columns are the map's, at the line its y scroll puts it
+  (the score lines' split keeps empty margins; Salamander's bottom lines, the ring's own rows past
+  its IRQ split, keep the nametables'); outside play (`$18` not 5) and on the continue screen
+  (`$2C` 6 and up) the margins are empty.
 - **The reset**: the reset vector (`$FFFC`) points to `wide_boot`, which does the game's `CLD` and
-  `SEI`, asks for a margin of 248 (the extension gives the host's when it is less) and jumps to the
-  game's wait for the PPU (`$E70C`); the wait ends on the same cycle as the original.
+  `SEI`, asks for a margin of 248 and jumps to the game's wait for the PPU (`$E70C`); the wait
+  ends on the same cycle as the original.
 - **The margin used**, `OM`, is the host's margin (at most 240), rounded down to 8, when
   `margin_enemies` is on and the game is in play; 0 otherwise. With `OM` = 0 every hook does the
   game's own work and nothing more.
@@ -72,15 +98,24 @@ here, and why, is in section 3, "Not here, for this game".
   (`SEEN_R`), left of it at `$18` (`SEEN_L`), and its move is added to its own x; the handler's
   removal under x 8 is held (`$D850`, `$D86E`, `$D8A7`) and the hack removes an enemy only past the
   band [-`OM`-16, 256+`OM`+16). The sprite builder draws each enemy at its own x (`$F71F`, `$F74A`,
-  `$F7B5`, `$F7F1`) with the extension's high x byte (`WIDE_SPRHI`).
+  `$F7B5`, `$F7F1`) with the extension's high x byte (`WIDE_SPRHI`). The enemies' bullets, being
+  enemies, do the same. In the vertical stages the enemies go on sideways into the margins too.
 - **The list read ahead**: the hack reads the list itself (`$E68F`): its pointer kept, an entry
   whose column is at most `OM` ahead of the screen is made at once in the right margin (x 240 plus
   the distance), the others when the game would make them (at `$F0`). The game's own read order is
   kept: one entry per frame, the same pages, the same list bytes (a jump of the camera, a new
   stage or a camera going back starts the read again from the game's place).
 - **Attacks in 4:3** (A3, `vic_attacks_4_3`, on): an enemy in a margin does not touch the ship nor
-  take its shots (`$D4C9`); off, the shots fly on into the right margin (`$CA0A`, `$CA2A`, their
-  own high x `WV_SHI`) and hit the enemies there (`$D225`, `$D4D8`), the enemies' touch applies.
+  take its shots or missiles (`$D4C9`). Off, the ship's attacks reach the margins:
+  - the shots fly on into the right margin (`$CA0A`, `$CA2A`, their own high x `WV_SHI`), their
+    terrain there read from the stage's map (`map_solid`: removed on a solid tile, the terrain
+    not broken there), and hit the enemies of their margin (`$D225`, `$D4D8`);
+  - the missiles fly on into both margins (`$CD9B` the scroll, `$CDFB` the move and the band
+    [8 - `OM`, 256 + `OM`), `$C90B` made, `$CE08` removed, `$CBC7` drawn with their high byte
+    `WV_MHI`), their terrain tests (`$CC9C`, `$CD8D`) read the map there (`map_solid`: the block
+    and tile as the game draws them, solid as `$E30B` makes it; Salamander's the terrain type as
+    `$E0FA` makes it, its pages unpacked into the hack's RAM, the map's bank switched as the game
+    switches it), and they hit the enemies of their margin (`$D2D7`).
 - **Asleep in the margins** (A4, `margin_freeze`, on): an enemy made in the right margin waits
   there, scrolled with the stage (x less `$41` each frame), and wakes when it reaches the screen's
   edge (x 240): from there it runs as the game's; its generator's enemies wait with it.
@@ -97,25 +132,31 @@ here, and why, is in section 3, "Not here, for this game".
   goes back to a record, one behind is removed as gone past the band. The screen's enemies always
   get their slot.
 - **No slowdown** (A11, `no_slowdown`, on): the NMI's call at `$E7A4` (`JSR $E8A3`) becomes
-  `JSR wide_clock`: overclock 255 first. Off, with margin enemies, the hack asks 48 more scanlines
-  (the time its own work takes, measured: section 5) so the game lags as the original.
+  `JSR wide_clock`: overclock 255 first. Off, with margin enemies, the hack asks more scanlines
+  (the time its own work takes, measured: section 5; 48 for Life Force, 80 for Salamander) so the
+  game lags as the original.
 - **Smooth scrolling** (A11, `smooth_scroll`, off): the NMI's last call (`$E7C5`, `JSR $F54A`),
   the frame's logic done: the camera reported, x and its fraction in a horizontal stage, y
-  (`$EF - ($44 * 240 + $43)`, fraction `-$42`) in a vertical one.
+  (`$EF - ($44 * 240 + $43)`, fraction `-$42`) in a vertical one (Zaxnes' smoothing uses the x;
+  the y is reported for when it reads it).
 - **Invincible** (A7, `invincible`, off), bytes only: an enemy's touch passed as in the game's own
   invincibility after a new ship (`$D1A9`: `LDA $84,X` made `LDA #$01`), the terrain's touch
   passed (`$C3E2`: its `BNE` to the death made a `BNE` to the next `RTS`).
 - **Level select** (A10, `level_select`, off): the pause's frame (`$FD9C`, `JSR $CE1C`): Select
   during the pause ends the stage (`$4E`), the pause lifted; the game goes on to the next stage.
+- **Salamander's own hooks** (`SAL_HOOKS`): the same routines at their places (the enemies' loop
+  `$D224`, the list `$E59B`, the shots `$C7E8`/`$C804`/`$CFAC`, the missiles `$CBD8`/`$CC38`/
+  `$CADD`/`$CBCA`/`$D049`, the aids `$E6C0`, `$E6DB`, `$CF27`, `$C195`, `$F82A`), and its sprite
+  build's (bank 3): its start `$A8E5`, each object's x `$A90D`, the pair `$A94E` (one place for
+  both sprites, the carry telling which), a list's sprite `$A9F2`, the single sprite `$AA2C`, the
+  objects' loop `$A919` (the sleepers' pictures at its end, before the filling `$A91E`).
 
 Not here, for this game:
-- the vertical stages' margins (A1): the stage is one nametable wide, walls at both sides; the
-  other nametable holds the score bar: nothing of the stage lies beside. The margins stay empty
-  there; the enemies still go on sideways into them (A2).
-- the enemies' missiles stay in 4:3: they follow the terrain through its collision map, which is
-  the screen's only.
-- the Japanese *Salamander* (VRC3, mapper 73): another engine build, its code differs everywhere;
-  the four USA and European builds are done (A12).
+- the vertical stages' margins (A1): the stage is one nametable wide: the game holds `$FF` to
+  nametable 0 (`$E0F1`-`$E0F5`) and draws each page as rows of the same 8 blocks across, 256
+  pixels (`$E16B`-`$E185`: the row's address from `$2000`; `$E19E`-`$E1A7`: the block
+  `($46 - 3) + 8 x (7 - $49)` of the page); nothing of the stage lies beside. The margins stay
+  empty there; the enemies still go on sideways into them (A2).
 
 ## 4. Options and aids
 
@@ -133,40 +174,56 @@ Not here, for this game:
 | `margin_reserve` | 9 | on | margin enemies leave slots free for the screen |
 | `margin_freeze_slotless` | 10 | on | asleep enemies take no slot |
 
-Zaxnes idles the game in its main loop (`$E761`-`$E76A`). With a margin of 0, or every option off,
-the game is the original (section 5).
+Zaxnes idles the game in its main loop (`$E761`-`$E76A`; Salamander `$E66E`-`$E677`). With a
+margin of 0, or every option off, the game is the original (section 5).
 
 ## 5. Checks
 
 All in Zaxnes' headless probe (`probes/zz_new.rs`), from savestates of the stages 1, 3, 5
 (horizontal) and 2 (vertical), M = 128 unless said.
 
+- **The margins**: stage 1 to its boss (13000 frames, M = 248), stages 3 and 5 6000 frames each:
+  both margins the stage's, the boss's arena empty as its screen. The map against the game's own
+  nametables and collision map over the whole ring (`probes/ntcmp.py`, `salcmp.py`): every tile
+  the same; the collision bits the same but where the game grows or breaks walls (Salamander's
+  first stage), which the left margin takes from the screen's record. The European build plays
+  stage 1 with both margins.
+- **The map's terrain in the 6502** (`-D MAPCHECK`: `map_solid` beside the game's own test on the
+  screen, the game's answer kept): stages 1, 3 and 5, 2000 frames each, thousands of tests: equal
+  but 11 where the game had grown a wall in stage 3; Salamander: equal but where its walls grow.
 - **The list** (`DEDA`/`DE88` counts, 2600 frames): the list's spawns the same as the original's in
   stages 1, 3, 5 (20, 23, 31), at the same frames, a few up to 4 frames earlier (an entry made
   ahead moves its first frame); with every margin spawn made asleep, the same. Generators' sends:
-  60 = 60, 40 = 40; stage 5 30 made, 0 failed (the original 25 and 5 failed). Vertical stage: the
-  game's own read, counts equal.
+  60 = 60, 40 = 40; stage 5 30 made, 0 failed (the original 25 and 5 failed). Salamander stage 1
+  (4000 frames): sends 60 = 60, 0 failed. Vertical stage: the game's own read, counts equal.
 - **Margin enemies, asleep, grey, slotless, reserve, edge**: the pictures in the margins at M =
-  128 and 248, the asleep ones grey, waking at the edge; each option off in turn (`07C5` freeze
-  off, `03E5` slotless off, `05E5` reserve off, `0765` attacks off) plays without wrong pictures or
-  lost spawns (reserve off: failed sends, as expected with no reserve).
-- **Attacks off**: the ship's shots in the right margin, 5 kills there (PC trace of `$D7A8`).
-- **Invincible**: 3000 frames from power-on, the lives kept (2) against 0 without.
-- **Level select**: pause at frame 100, Select at 120: `$4E` set, the stage 0 to 1 by frame 600.
+  128 and 248, the asleep ones grey, waking at the edge; each option off in turn (freeze,
+  slotless, reserve, attacks, edge) plays without wrong pictures or lost spawns (reserve or freeze
+  off: failed sends, as expected without them), in Life Force and in Salamander.
+- **Attacks off**: the ship's shots in the right margin, 5 kills there (PC trace of `$D7A8`); the
+  missiles in the margins (277 frames of 2000 in stage 5, the ceiling followed into the right
+  margin, the picture right); Salamander: shots in the margin 1401 frames of 4000, missiles 7.
+- **Invincible**: 3000 frames from power-on, the lives kept (2) against 0 without; Salamander the
+  same.
+- **Level select**: pause at frame 100, Select at 120: `$4E` set, the stage 0 to 1 by frame 600;
+  Salamander stage 0 to 1, then 2 (played at M = 248, its margins the stage's), then 3.
 - **Smooth scrolling**: stage 1, M = 128 and 0: 1198 moving frames, the reported camera the
-  playfield's scroll on all (offset 0); vertical: the reported y the `$FC` scroll.
-- **Lag** (no_slowdown off, 2400 frames from power-on, fire and moves): lag frames `$4C` the
-  original, `$4C` at M = 0, `$4E` at M = 128 with 48 lines (32: `$41`, 64: `$4F`).
+  playfield's scroll on all (offset 0); Salamander 1857 moving frames, offset 0.
+- **Lag** (no_slowdown off, 2400 frames from power-on, fire and moves): Life Force `$4C` the
+  original, `$4C` at M = 0, `$4E` at M = 128 with 48 lines (32: `$41`, 64: `$4F`); Salamander
+  `$48` the original, `$48` at M = 0, `$4A` at M = 128 with 80 lines (72: `$44`, 96: `$4C`).
 - **Parity** (options off or M = 0, against the ROM without the pack, 1200 and 2400 frames, `$2D`
-  pinned): the RAM the same but `$2D` and the stack's bytes. Without the pin, `$2D` drifts: the
-  main loop's turns change with the cycles the hooks take in the NMI (the game's random numbers
-  come from it; D11).
-- **Other builds**: Rev 1, Europe and Europe (Virtual Console): each of the 45 hooked and checked
-  places found (`tools/build.py`'s `BUILDS`), the pack built, stage 1 played with margin enemies at
-  M = 128, pictures right.
+  pinned): the RAM the same but `$2D` and the stack's bytes, in Life Force and in Salamander.
+  Without the pin, `$2D` drifts: the main loop's turns change with the cycles the hooks take in
+  the NMI (the game's random numbers come from it; D11).
+- **Other builds**: Rev 1, Europe and Europe (Virtual Console): each hooked and checked place
+  found (`tools/build.py`'s `BUILDS`), the pack built, stage 1 played with margin enemies at
+  M = 128 and its margins at 248; Salamander: its own places (`SAL_HOOKS`, `SAL_CHECKS`, no hook
+  over a branch's target: `probes/hookscan.py`), stage 1 played at M = 128 and 248.
 
-Not checked: a full playthrough of every stage with each option; the European builds beyond stage
-1; the right margin's backdrop beyond the drawn columns in the later stages.
+Not checked: a full playthrough of every stage with each option; the European builds and
+Salamander beyond the stages named; the missiles' terrain in the left margin where the screen had
+grown or broken walls (the map's there).
 
 ### A. `src/wide.s`
 
@@ -213,16 +270,112 @@ MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
 .endif
 OM_MAX          = 240           ; the objects' margin: x on 9 bits, the band 16 more, in [-256, 512)
 .ifndef HACK_LINES
+.ifdef SALAMANDER
+HACK_LINES      = 80            ; Salamander (its lag frames $4A against the original's $48 at 128;
+                                ; 72 lines $44)
+.else
 HACK_LINES      = 48            ; without no_slowdown: the scanlines the margins' objects take
                                 ; (measured: 2400 frames from power-on, firing and moving, at a
                                 ; 128-pixel margin, the frame counter $1A $4E against the original's
                                 ; $4C; 40 lines $4B; without a margin 0 lines, $4C as the original's)
 .endif
+.endif
 .ifndef RESERVE_KEEP
 RESERVE_KEEP    = 3             ; a margin's spawn with the reserve: 3 slots free (2 left after it)
 .endif
 
+; The game. Salamander (Japan, VRC3: -D SALAMANDER) has Life Force's engine moved and partly
+; reworked (tools/build.py: SAL_HOOKS, each place found by its role, the USA routine's own
+; instructions): its places and RAM first, then the USA's.
+.ifdef SALAMANDER
+RESET_WAIT      = $E614
+NMI_TASK        = $E765
+NMI_LAST        = $F0AC
+CAMERA_FRACTION = $43
+CAMERA_X        = $44
+CAMERA_X_HIGH   = $45
+SCROLL_STEP     = $42
+FINE_Y          = $FC
+STAGE           = $30
+ORIENTATION     = $41
+GAME_STATE      = $18
+LIST_INDEX      = $4E
+CURRENT         = $10
+LIST_READ       = $DBB8
+LIST_PAGES      = $C065
+HANDLER         = $D24C
+REMOVE          = $D47C
+CLEAR_SLOT      = $DC6C
+SLOT_INIT       = $DC60
+GEN_SET         = $D8A3
+BUILD_ONE       = $A92E         ; (bank 3, the sprite build's: in place when the records are drawn)
+SPRITES_LEFT    = $07
+SHOT_CLEAR      = $C83D
+SHOT_NEXT       = $CFDD
+TOUCH           = $CEDE
+MISSILES        = $D033
+E_STATE         = $042A
+E_PICTURE       = $0314
+E_Y             = $0339
+E_X             = $035E
+E_ATTR          = $0383
+E_KIND          = $04A1
+E_GENKIND       = $046E
+E_LISTBYTE      = $0529
+E_PARENT        = $05A0
+E_GONE          = $04E5
+E_KILLED        = $053A
+E_TOTAL         = $0490
+E_DONE          = $054B
+PAD_PRESSED     = $F5
+PAUSED          = $24
+PLAY_STATE      = $2C
+STAGE_END       = $4F
+PAUSE_FRAME     = $CC56
+OBJ_X           = $034A         ; the objects' x (37: the missiles 0-4, the shots 5-14, the
+ENEMY_OBJ       = $14           ; enemies $14 + slot)
+SHOT_OBJ        = $05
+SHOT_N          = 10
+SHOT_X          = OBJ_X + SHOT_OBJ
+SHOT_Y          = $032A
+SHOT_STATE      = $90
+SHOT_POWER      = $D6
+MISSILE_OBJ_N   = 5
+MISSILE_STATE   = $03B2
+SHOT_REMOVE     = $C7F2
+TERRAIN         = $E17F         ; the collision map's test: its terrain type (0-3) at a place
+MISSILE_X       = $03A8
+MISSILE_Y       = $039E
+MISSILE_DX      = $0394
+DRAW_COLUMN     = $4A
+DRAW_PAGE       = $4B
+DRAW_NAMETABLE  = $54
+PAGE_HELD       = $010D
+CAMERA_RING     = $FD
+PPU_CTRL        = $FF
+PAGE_LISTS      = $C035         ; the lists of pages, the packed pages (by stage, in the map's bank)
+PAGES           = $C041
+PAGE_UNPACKED   = $0600         ; the page the game unpacked ($DDB5), its index
+PAGE_LOADED     = $4C
+BLOCK_TILES     = $6800         ; the blocks' tiles, in PRG-RAM
+MAP_BANKS       = $E590
+TYPE_LIMITS     = $E157         ; a tile's terrain type ($E0FA): the limits by stage, the types
+TYPE_OF         = $E17B
+BANK_IN_USE     = $26           ; the bank the IRQ puts back ($E709), the bank switched ($E60A)
+BANK_LAST       = $27
+VRC3_BANK       = $F000
+.else
 ; The game.
+OBJ_X           = $0342         ; the objects' x (33: the missiles 0-3, the shots 4-11, the
+ENEMY_OBJ       = $10           ; enemies $10 + slot)
+SHOT_OBJ        = $04
+SHOT_N          = 8
+SHOT_X          = OBJ_X + SHOT_OBJ
+SHOT_Y          = $0325
+SHOT_STATE      = $9E
+SHOT_POWER      = $D6
+MISSILE_OBJ_N   = 4
+MISSILE_STATE   = $0198
 RESET_WAIT      = $E70C         ; the reset's first wait for the vertical blank
 NMI_TASK        = $E8A3         ; the NMI's call the no_slowdown hook goes on to
 ; The places of the sprite build and of the NMI's end, by build (tools/build.py: BUILDS).
@@ -274,6 +427,30 @@ E_GONE          = $043F         ; a generator's: its enemies gone past the band,
 E_KILLED        = $0494         ; ($04A5 $88 when they are all killed or gone)
 E_TOTAL         = $03EA
 E_DONE          = $04A5
+PAD_PRESSED     = $F5           ; the buttons pressed this frame (Select $20, Start $10)
+PAUSED          = $24
+PLAY_STATE      = $2C           ; 3 in play
+STAGE_END       = $4E           ; non-zero: the stage's end under way
+PAUSE_FRAME     = $CE1C
+SHOT_REMOVE     = $CA14         ; a shot removed (its state 0)
+TERRAIN         = $E3B8         ; the collision map's test: A the screen x, Y the y
+MISSILE_X       = $0190
+MISSILE_Y       = $0188
+MISSILE_DX      = $0180
+DRAW_COLUMN     = $49           ; the column of blocks drawn last: in its page, the page's index in
+DRAW_PAGE       = $4A           ; the stage's list, its nametable; a held page (a boss)
+DRAW_NAMETABLE  = $52
+PAGE_HELD       = $6D
+CAMERA_RING     = $FD           ; the PPU's x scroll and nametable ($FF bit 0)
+PPU_CTRL        = $FF
+PAGE_LISTS      = $C27D         ; the map's tables by stage (lifeforce.rs), in the map's bank
+PAGES           = $C289
+BLOCK_TILES     = $C295
+MAP_BANKS       = $E681
+BANK_TABLE      = $FFD0         ; the bank switch's table (its byte the bank: no bus conflict)
+SOLID_FIRST     = $04FC         ; a solid tile: SOLID_FIRST <= tile < SOLID_END ($E30B)
+SOLID_END       = $04FF
+.endif
 
 .segment "CODE"
 .org $2000
@@ -364,12 +541,8 @@ wide_smooth:
 ; ($2C = 3) and before the stage's end, ends the pause and starts the game's own end of the stage,
 ; as a boss's death does (bank 0 $96DA: $4E + 1): the ship flies off ($C39B), then the next stage
 ; ($FC63-$FC7A, $FC9A). A held Select ends one stage: the test reads the newly pressed byte $F5.
-PAD_PRESSED     = $F5           ; the buttons pressed this frame (Select $20, Start $10)
-PAUSED          = $24
-PLAY_STATE      = $2C           ; 3 in play
-STAGE_END       = $4E           ; non-zero: the stage's end under way
-PAUSE_FRAME     = $CE1C
 wide_level:
+
     LDA      PAD_PRESSED
     AND      #$20
     BEQ      @game
@@ -488,34 +661,43 @@ wide_draw:
 @lines:
     STA      WIDE_OVERCLOCK
 @game:
+.ifdef SALAMANDER
+    LDA      $2E                    ; (Salamander's build, bank 3 $A8E5: LDA $2E / CLC)
+    CLC
+.else
     LDY      ORIENTATION
     LDA      $F674 + BUILD_SHIFT,Y
+.endif
     RTS
 
 ; An object's x for its sprites ($F6C3, in place of LDY $0342,X / STY $02; A its picture, X the
 ; object: 0-$0F the player's, $10 + slot an enemy): its high byte, its flags.
 wide_dobj:
     STA      WV_T0
-    LDY      $0342,X
+    LDY      OBJ_X,X
     STY      $02
     LDA      #$00
     STA      WV_DHI
     STA      WV_DFL
     LDA      WV_OM
     BEQ      @done
-    CPX      #$10
+    CPX      #ENEMY_OBJ
     BCS      @enemy
-    CPX      #$04                   ; the shots (objects 4-11)
-    BCC      @done
-    CPX      #$0C
+    CPX      #SHOT_OBJ               ; the missiles (objects 0-3), the shots (objects 4-11)
+    BCC      @missile
+    CPX      #SHOT_OBJ + SHOT_N
     BCS      @done
-    LDA      WV_SHI - $04,X
+    LDA      WV_SHI - SHOT_OBJ,X
+    STA      WV_DHI
+    JMP      @done
+@missile:
+    LDA      WV_MOHI,X
     STA      WV_DHI
     JMP      @done
 @enemy:
-    LDA      WV_HI - $10,X
+    LDA      WV_HI - ENEMY_OBJ,X
     STA      WV_DHI
-    LDA      WV_FL - $10,X
+    LDA      WV_FL - ENEMY_OBJ,X
     BPL      @done
     LDA      WIDE_OPTIONS
     AND      #OPT_TINT
@@ -648,6 +830,90 @@ wide_sxm4:
     STA      WV_HIGH
     JMP      spr_high
 
+.ifdef SALAMANDER
+; Salamander's pair of sprites (bank 3 $A94E, in place of LDA $02 / BCC / SBC #$08 / BCC / CLC;
+; carry set: the left one, x - 8, dropped under 0; clear: the right one, x; then a BCS to the
+; dropped sprite, $A981, and on to its STA $0203,X with carry clear, as the game's).
+wide_s16:
+    BCC      @right
+    JSR      wide_sx8
+    BCC      @drop
+    CLC
+    RTS
+@right:
+    LDA      $02
+    STA      WV_LO
+    LDA      WV_OM
+    BEQ      @keep
+    LDA      WV_DHI
+    STA      WV_HIGH
+    JSR      spr_place
+    BCC      @drop
+@keep:
+    LDA      WV_LO
+    CLC
+    RTS
+@drop:
+    SEC
+    RTS
+
+; Salamander's objects' loop (bank 3 $A919, in place of LDX $05 / DEX / BPL $A8FC): the next
+; object, else at the loop's end the slotless sleepers' pictures drawn, then on to the game's
+; filling of the rest of the page ($A91E, Y the sprites left), or the build's end when full.
+SAL_OBJECT      = $A8FC
+wide_spics:
+    LDX      $05
+    DEX
+    BMI      @end
+    PLA
+    PLA
+    JMP      SAL_OBJECT
+@end:
+    LDA      WV_OM
+    BEQ      @game
+    LDX      #R_N - 1
+@record:
+    LDA      R_ST,X
+    CMP      #REC_PICTURE
+    BNE      @next
+    LDA      SPRITES_LEFT
+    CMP      #$08
+    BCC      @game
+    STX      WV_RI
+    LDA      R_ATTR,X
+    STA      $00
+    LDA      R_SY,X
+    STA      $01
+    LDA      R_LO,X
+    STA      $02
+    LDA      R_HI,X
+    STA      WV_DHI
+    LDA      #$00
+    STA      WV_DFL
+    LDA      WIDE_OPTIONS
+    AND      #OPT_TINT
+    BEQ      @tint
+    LDA      #$01
+    STA      WV_DFL
+@tint:
+    LDA      R_TILE,X
+    BEQ      @drawn
+    JSR      BUILD_ONE
+@drawn:
+    LDX      WV_RI
+@next:
+    DEX
+    BPL      @record
+@game:
+    LDY      SPRITES_LEFT
+    BPL      @fill
+    PLA                             ; the page full: the build's end
+    PLA
+@fill:
+    RTS
+.endif
+
+.ifndef SALAMANDER
 ; The objects' loop's end ($F6CF, in place of DEC $06 / BMI $F6DC): the game's count of objects
 ; left; at the loop's end the slotless sleepers' pictures are drawn by the game's builder (while
 ; 8 sprites are left), then on to the game's filling of the rest of the page ($F6DC).
@@ -699,6 +965,7 @@ wide_pics:
     JMP      SPRITE_FILL
 @full:
     RTS
+.endif
 
 ; ---------------------------------------------------------------------------------------------
 ; The enemies' run ($D4C3, in place of JSR $D578; X the slot, $10 too).
@@ -1045,11 +1312,26 @@ wide_find:
 ; $BE ($CA0A) and is removed at x 248 and up, the screen's edge. Off, with an objects' margin, in
 ; a horizontal stage: a shot flies on into the right margin, its x's high byte kept (WV_SHI),
 ; drawn there, removed past the wide view; there it passes the terrain (the game's collision map
-; is the nametables' ring, which holds the columns past the screen's edge only some 64 to 144
-; pixels ahead), and it hits an enemy of the same margin: the enemies' test of the shots ($D219)
+; is the nametables' ring, which holds the columns past the screen's edge only some 48 to 144
+; pixels ahead): there its terrain is read from the stage's map (map_solid), the shot removed
+; on a solid tile; and it hits an enemy of the same margin: the enemies' test of the shots ($D219)
 ; takes a pair whose x's high bytes are equal, its 8-bit compare of the low bytes then right.
-; The missiles ($0188 + n) follow the ground through that collision map and stay the original's.
-WV_SHI          = EXT + $2C0    ; the shots' x high byte (8)
+; The missiles (8, $0198 + n their state, $0188 + n y, $0190 + n x, drawn as objects 0-3 on
+; alternate frames, $CBB0) follow the ground through the same collision map ($E3B8 at $CC9C,
+; their probes, and $CD8D, their own place): off, they fly on into the margins too, their x's
+; high byte kept (WV_MHI), the terrain there from the map, and they hit the enemies of their
+; margin ($D2C0).
+WV_SHI          = EXT + $2C0    ; the shots' x high byte (SHOT_N)
+WV_MHI          = EXT + $300    ; the missiles' x high byte (2 x MISSILE_OBJ_N: 0 the screen, 1 right, $FF left)
+WV_MOHI         = EXT + $30A    ; the missiles' objects' x high byte (the missile last drawn there)
+WV_MXL          = EXT + $310    ; map_solid: the screen x (16 bits), the y
+WV_MXH          = EXT + $311
+WV_MY           = EXT + $312
+WV_MBANK        = EXT + $313    ; the bank in place before the map's read
+WV_MS4          = EXT + $314    ; $04, $05, $07 kept over it
+WV_MS5          = EXT + $315
+WV_MS7          = EXT + $316
+
 
 ; Off: the shots reaching the margins.
 attacks_wide:
@@ -1070,20 +1352,20 @@ attacks_wide:
 wide_shot_init:
     LDA      #$00
     STA      WV_SHI,X
-    LDA      $9E,X
+    LDA      SHOT_STATE,X
     AND      #$0F
     RTS
 
-; A shot's move right ($CA0A, in place of ADC $0346,X / STA $0346,X / CMP #$F8; its BCC on to the
+; A shot's move right ($CA0A, in place of ADC SHOT_X,X / STA SHOT_X,X / CMP #$F8; its BCC on to the
 ; shot's terrain test follows, carry set: removed).
 wide_shot:
-    ADC      $0346,X
-    STA      $0346,X
+    ADC      SHOT_X,X
+    STA      SHOT_X,X
     PHP
     JSR      attacks_wide
     BNE      @wide
     PLP
-    LDA      $0346,X
+    LDA      SHOT_X,X
     CMP      #$F8
     RTS
 @wide:
@@ -1094,7 +1376,7 @@ wide_shot:
     BEQ      @keep
     CMP      #$01
     BNE      @out
-    LDA      $0346,X                ; right: x - 256 < OM
+    LDA      SHOT_X,X                ; right: x - 256 < OM
     CMP      WV_OM
     BCC      @keep
 @out:
@@ -1106,23 +1388,37 @@ wide_shot:
     CLC
     RTS
 
-; A shot's terrain test ($CA2A, in place of LDY $0325,X / LDA $0346,X; JSR $E3F2 follows): a
-; shot in the margin passes it (on to $CA4D, as with no terrain).
+; A shot's terrain test ($CA2A, in place of LDY SHOT_Y,X / LDA SHOT_X,X; JSR $E3F2 follows): a
+; shot in the margin reads the stage's map: removed on a solid tile (the terrain there is not
+; broken: the game's $E580 breaks it in the ring), else on (to $CA4D, as with no terrain).
 wide_shot_map:
     LDA      WV_SHI,X
     BEQ      @game
+    STA      WV_MXH
+    LDA      SHOT_X,X
+    STA      WV_MXL
+    LDA      SHOT_Y,X
+    STA      WV_MY
+    JSR      map_solid
+    BEQ      @clear
+    LDA      #$00
+    STA      WV_SHI,X
+    PLA
+    PLA
+    JMP      SHOT_REMOVE
+@clear:
     PLA
     PLA
     JMP      SHOT_CLEAR
 @game:
-    LDY      $0325,X
-    LDA      $0346,X
+    LDY      SHOT_Y,X
+    LDA      SHOT_X,X
     RTS
 
 ; The enemies' test of the shots ($D225, in place of LDA $D6,X / BEQ $D24C; X the shot, $10 the
 ; enemy): a shot with no power, or not in the enemy's margin, is passed by (on to $D24C).
 wide_shotgate:
-    LDA      $D6,X
+    LDA      SHOT_POWER,X
     BEQ      @pass
     LDA      WV_OM
     BEQ      @test
@@ -1131,7 +1427,7 @@ wide_shotgate:
     CMP      WV_HI,Y
     BNE      @pass
 @test:
-    LDA      $D6,X
+    LDA      SHOT_POWER,X
     RTS
 @pass:
     PLA
@@ -1153,11 +1449,584 @@ wide_missiles:
     LDA      WV_OM
     BEQ      @game
     LDA      WV_HI,X
-    BNE      @none
+    BEQ      @game
+    JSR      attacks_wide           ; an enemy in a margin: the missiles of its margin
+    BEQ      @none
 @game:
     JMP      MISSILES
 @none:
     RTS
+
+; The missiles' test of an enemy, its x ($D2D7, in place of LDA $0190,Y / SBC $09; Y the
+; missile, X the enemy, carry as the game left it): a missile of another margin than the
+; enemy's misses it (A $FF: past any width).
+wide_mhit:
+    PHP
+    JSR      attacks_wide
+    BEQ      @game
+    LDA      WV_MHI,Y
+    CMP      WV_HI,X
+    BNE      @miss
+@game:
+    PLP
+    LDA      MISSILE_X,Y
+    SBC      $09
+    RTS
+@miss:
+    PLP
+    LDA      #$FF
+    RTS
+
+; A missile made ($C90B, in place of STA $0190,X): on the screen.
+wide_minit:
+    STA      MISSILE_X,X
+    PHA
+    LDA      #$00
+    STA      WV_MHI,X
+    PLA
+    RTS
+
+; A missile removed ($CE08, in place of LDA #$00 / STA $0198,X).
+wide_mgone:
+    LDA      #$00
+    STA      WV_MHI,X
+    STA      MISSILE_STATE,X
+    RTS
+
+; A missile drawn ($CBC7, in place of LDA $0190,X / STA $0342,Y; Y its object, 0-3): its x's
+; high byte for the sprite build.
+wide_mdraw:
+    LDA      WV_MHI,X
+    STA      WV_MOHI,Y
+    LDA      MISSILE_X,X
+    STA      OBJ_X,Y
+    RTS
+
+; A missile carried left by the scroll ($CD9B, in place of LDA $0190,X / SBC $41 / STA $0190,X;
+; carry set): its high byte with it, into the left margin.
+wide_mscroll:
+    LDA      MISSILE_X,X
+    SBC      SCROLL_STEP
+    STA      MISSILE_X,X
+    BCS      @done
+    JSR      attacks_wide
+    BEQ      @done
+    DEC      WV_MHI,X
+@done:
+    RTS
+
+; A missile's move ($CDFB, in place of LDA $0190,X / ADC $0180,X / STA $0190,X / CMP #$08; its
+; BCS on keeps it, carry clear: removed). The game removes it under x 8 (past the right edge its
+; x wraps there too); off, it is kept over the wide view, [8 - OM, 256 + OM).
+wide_mmove:
+    LDA      MISSILE_X,X
+    ADC      MISSILE_DX,X
+    STA      MISSILE_X,X
+    PHP
+    JSR      attacks_wide
+    BNE      @wide
+    PLP
+    LDA      WV_MHI,X               ; left in a margin when the attacks went back to 4:3
+    BNE      @out
+    LDA      MISSILE_X,X
+    CMP      #$08
+    RTS
+@wide:
+    LDA      MISSILE_DX,X           ; the move's sign, for the high byte
+    BPL      @right_move
+    LDA      #$FF
+    BNE      @sign
+@right_move:
+    LDA      #$00
+@sign:
+    PLP
+    ADC      WV_MHI,X
+    STA      WV_MHI,X
+    BEQ      @keep
+    CMP      #$01
+    BEQ      @right
+    CMP      #$FF
+    BNE      @out
+    LDA      MISSILE_X,X            ; left: x - 256 >= 8 - OM
+    CLC
+    ADC      WV_OM
+    BCC      @out
+    CMP      #$08
+    BCC      @out
+@keep:
+    SEC
+    RTS
+@right:
+    LDA      MISSILE_X,X            ; right: x - 256 < OM
+    CMP      WV_OM
+    BCC      @keep
+@out:
+    LDA      #$00
+    STA      WV_MHI,X
+    CLC
+    RTS
+
+; A missile's terrain test ($CC9C, its probes, and $CD8D, its place: in place of JSR $E3B8; A the
+; screen x, a probe's the missile's plus a small offset, Y the y, X the missile): in a margin,
+; the stage's map.
+wide_mterrain:
+    STA      WV_T1
+    STY      WV_MY
+.ifdef MAPCHECK                     ; (a check: the map read beside the game's test on the
+    STA      WV_MXL                 ; screen, the mismatches counted, the game's answer kept)
+    LDA      #$00
+    STA      WV_MXH
+    JSR      map_solid
+    STA      EXT + $2E0
+    INC      EXT + $2EB             ; (the tests made, 8 bits)
+    LDA      WV_MXL
+    LDY      WV_MY
+    JSR      TERRAIN
+    PHP
+    PHA
+    BEQ      @c0
+    LDA      #$01
+@c0:
+    CMP      EXT + $2E0
+    BEQ      @csame
+    LDA      EXT + $2E4
+    BNE      @ccount
+    LDA      WV_MXL
+    STA      EXT + $2E1
+    LDA      WV_MY
+    STA      EXT + $2E2
+    LDA      EXT + $2E0
+    STA      EXT + $2E3
+@ccount:
+    INC      EXT + $2E4
+@csame:
+    PLA
+    PLP
+    RTS
+.endif
+    JSR      attacks_wide
+    BEQ      @game
+    LDA      WV_T1                  ; the probe's offset (signed, a few pixels)
+    SEC
+    SBC      MISSILE_X,X
+    STA      WV_T0
+    LDA      MISSILE_X,X
+    CLC
+    ADC      WV_T0
+    STA      WV_MXL
+    LDA      WV_T0
+    BPL      @ahead
+    LDA      #$FF
+    BNE      @high
+@ahead:
+    LDA      #$00
+@high:
+    ADC      WV_MHI,X
+    STA      WV_MXH
+    BEQ      @game
+    JMP      map_solid
+@game:
+    LDA      WV_T1
+    LDY      WV_MY
+    JMP      TERRAIN
+
+; Solid terrain at the screen place WV_MXH:WV_MXL, y WV_MY, as the game's collision map would
+; hold it there (A 1 and Z clear: solid), read from the stage's map as the game draws it
+; ($E030-$E0B8, $E292: lifeforce.rs): the row as $E3D2 takes it, the place in the world from
+; the column drawn last (its page's index $4A, its column $49, its nametable $52) and the
+; screen's place in the ring ($FF bit 0, $FD), the block from the page, the tile from the block,
+; solid as $E30B makes it ($04FC <= tile < $04FF). Uses $00, $04, $05 and $07 (as $E3B8 does).
+map_solid:
+    LDA      $04                    ; ($04, $05, $07 kept: the game's own test leaves its values
+    STA      WV_MS4                 ; there, which the map's read cannot make; $00 the y, as it)
+    LDA      $05
+    STA      WV_MS5
+    LDA      $07
+    STA      WV_MS7
+    JSR      map_read
+    PHA
+    LDA      WV_MS4
+    STA      $04
+    LDA      WV_MS5
+    STA      $05
+    LDA      WV_MS7
+    STA      $07
+    LDA      WV_MY
+    STA      $00
+    PLA
+    RTS
+map_read:
+    LDA      WV_MY
+    CLC
+    ADC      FINE_Y
+    BCS      @wrap
+    CMP      #$F0
+    BCC      @row
+@wrap:
+    ADC      #$0F
+@row:
+    LSR      A
+    LSR      A
+    LSR      A
+    SEC
+    SBC      #$04                   ; the tile rows of the blocks, from nametable row 4
+    BEQ      @no                    ; (row 4 is not drawn)
+    BCC      @no
+    CMP      #28
+    BCS      @no
+    STA      WV_T0
+.ifndef SALAMANDER
+    CMP      #25                    ; stage 1 draws to row 28
+    BCC      @rows
+    LDA      STAGE
+    BNE      @rows
+.else
+    JMP      @rows                  ; (Salamander draws to row 29 in every stage)
+.endif
+@no:
+    LDA      #$00
+    RTS
+@rows:
+    LDA      DRAW_COLUMN            ; D: the drawn column's place in the ring less the screen's
+    AND      #$07
+    ASL      A
+    ASL      A
+    ASL      A
+    ASL      A
+    ASL      A
+    STA      WV_T1                  ; (its x in its page)
+    SEC
+    SBC      CAMERA_RING
+    STA      $04
+    LDA      PPU_CTRL
+    AND      #$01
+    STA      $05
+    LDA      DRAW_NAMETABLE
+    SBC      $05
+    AND      #$01
+    STA      $05
+    LDA      WV_MXL                 ; the world's x: the drawn column's, less D, plus the x
+    SEC
+    SBC      $04
+    STA      $04
+    LDA      WV_MXH
+    SBC      $05
+    STA      $05
+    LDA      $04
+    CLC
+    ADC      WV_T1
+    STA      $04
+    LDA      $05
+    ADC      DRAW_PAGE
+    BPL      @world
+    JMP      @empty                 ; (before the stage's start)
+@world:
+    LDY      PAGE_HELD              ; a held page repeats
+    BEQ      @page
+    LDA      DRAW_PAGE
+@page:
+    STA      $07
+    LDA      $04
+    LSR      A
+    LSR      A
+    LSR      A
+    STA      $00                    ; the tile column in the page: block 4-2, tile 1-0
+.ifdef SALAMANDER
+    JMP      sal_block
+.else
+    LDA      $8000                  ; the map's bank (the bank in place kept)
+    STA      WV_MBANK
+    LDY      STAGE
+    LDA      MAP_BANKS,Y
+    TAY
+    LDA      BANK_TABLE,Y
+    STA      BANK_TABLE,Y
+    LDA      STAGE
+    ASL      A
+    TAY
+    LDA      PAGE_LISTS,Y
+    STA      $04
+    LDA      PAGE_LISTS + 1,Y
+    STA      $05
+    LDY      $07
+    LDA      ($04),Y                ; the page's number
+    ASL      A
+    STA      $07
+    LDA      STAGE
+    ASL      A
+    TAY
+    LDA      PAGES,Y
+    STA      $04
+    LDA      PAGES + 1,Y
+    STA      $05
+    LDY      $07
+    LDA      ($04),Y
+    STA      $07
+    INY
+    LDA      ($04),Y
+    STA      $05
+    LDA      $07
+    STA      $04                    ; the page: 7 rows of 8 blocks
+    LDA      WV_T0
+    AND      #$1C
+    ASL      A
+    STA      $07
+    LDA      $00
+    LSR      A
+    LSR      A
+    ORA      $07
+    TAY
+    LDA      ($04),Y                ; the block
+    STA      $07
+    LDA      STAGE
+    ASL      A
+    TAY
+    LDA      BLOCK_TILES,Y
+    STA      $04
+    LDA      BLOCK_TILES + 1,Y
+    STA      $05
+    LDA      $07                    ; + 16 x the block
+    LSR      A
+    LSR      A
+    LSR      A
+    LSR      A
+    CLC
+    ADC      $05
+    STA      $05
+    LDA      $07
+    ASL      A
+    ASL      A
+    ASL      A
+    ASL      A
+    CLC
+    ADC      $04
+    STA      $04
+    BCC      @tiles
+    INC      $05
+@tiles:
+    LDA      WV_T0
+    AND      #$03
+    ASL      A
+    ASL      A
+    STA      $07
+    LDA      $00
+    AND      #$03
+    ORA      $07
+    TAY
+    LDA      ($04),Y                ; the tile
+    STA      $07
+    LDY      WV_MBANK
+    LDA      BANK_TABLE,Y
+    STA      BANK_TABLE,Y
+    LDA      $07
+    CMP      SOLID_FIRST
+    BCC      @empty
+    CMP      SOLID_END
+    BCS      @empty
+    LDA      #$01
+    RTS
+.endif
+@empty:
+    LDA      #$00
+    RTS
+
+.ifdef SALAMANDER
+; Salamander's block and terrain type at a place (from map_read: $07 the page's index, $00 the
+; tile column in the page, WV_T0 the tile rows from row 4): the block from the page the game
+; unpacked ($0600, the page $4C), else from the hack's own copy of the page, unpacked as the
+; game unpacks it ($DDB5); the tile from PRG-RAM ($6800 + 16 x block), its type as $E0FA
+; makes it: the type $E17B + n of the first of the stage's four limits ($E157) above the tile,
+; else 0.
+sal_block:
+    LDA      WV_T0
+    AND      #$1C
+    ASL      A
+    STA      $05
+    LDA      $00
+    LSR      A
+    LSR      A
+    ORA      $05
+    STA      $05                    ; the block's place in the page
+    LDA      $07
+    CMP      PAGE_LOADED
+    BNE      @other
+    LDY      $05
+    LDA      PAGE_UNPACKED,Y
+    JMP      @block
+@other:
+    JSR      page_unpack
+    LDY      $05
+    LDA      WV_PAGE,Y
+@block:
+    STA      $07
+    LSR      A
+    LSR      A
+    LSR      A
+    LSR      A
+    CLC
+    ADC      #>BLOCK_TILES
+    STA      $05
+    LDA      $07
+    ASL      A
+    ASL      A
+    ASL      A
+    ASL      A
+    STA      $04
+    LDA      WV_T0
+    AND      #$03
+    ASL      A
+    ASL      A
+    STA      $07
+    LDA      $00
+    AND      #$03
+    ORA      $07
+    TAY
+    LDA      ($04),Y                ; the tile
+    STA      $07
+    LDA      STAGE
+    ASL      A
+    TAY
+    LDA      TYPE_LIMITS,Y
+    STA      $04
+    LDA      TYPE_LIMITS + 1,Y
+    STA      $05
+    LDY      #$00
+@limit:
+    LDA      $07
+    CMP      ($04),Y
+    BCC      @type
+    INY
+    CPY      #$04
+    BCC      @limit
+    LDA      #$00
+    RTS
+@type:
+    LDA      TYPE_OF,Y
+    AND      #$03
+    RTS
+
+; The page of index $07 unpacked into WV_PAGE (kept: the next tests of the same page read it).
+; The map's bank switched in as the game switches it ($E60A: $26, $27 and the VRC3's $F000; the
+; IRQ puts $26 back), then the banks in place before put back.
+WV_MBANK2       = EXT + $317
+WV_PTAG         = EXT + $318
+WV_PSTG         = EXT + $319
+WV_PAGE         = EXT + $320    ; 64 blocks
+page_unpack:
+    LDA      STAGE
+    CLC
+    ADC      #$01
+    CMP      WV_PSTG
+    BNE      @do
+    LDA      $07
+    CMP      WV_PTAG
+    BNE      @do
+    RTS
+@do:
+    TXA
+    PHA
+    LDA      $07
+    STA      WV_PTAG
+    LDA      STAGE
+    CLC
+    ADC      #$01
+    STA      WV_PSTG
+    LDA      BANK_IN_USE
+    STA      WV_MBANK
+    LDA      BANK_LAST
+    STA      WV_MBANK2
+    LDY      STAGE
+    LDA      MAP_BANKS,Y
+    STA      BANK_IN_USE
+    STA      BANK_LAST
+    STA      VRC3_BANK
+    LDA      STAGE
+    ASL      A
+    TAY
+    LDA      PAGE_LISTS,Y
+    STA      $04
+    LDA      PAGE_LISTS + 1,Y
+    STA      $05
+    LDY      $07
+    LDA      ($04),Y                ; the page's number
+    ASL      A
+    STA      WV_T1
+    LDA      STAGE
+    ASL      A
+    TAY
+    LDA      PAGES,Y
+    STA      $04
+    LDA      PAGES + 1,Y
+    STA      $05
+    LDY      WV_T1
+    LDA      ($04),Y
+    STA      WV_T1
+    INY
+    LDA      ($04),Y
+    STA      $05
+    LDA      WV_T1
+    STA      $04                    ; the packed page
+    LDX      #$00
+    LDY      #$00
+@byte:
+    LDA      ($04),Y
+    CMP      #$F0
+    BCS      @zeros
+    CMP      #$E0
+    BCS      @repeat
+    CMP      #$D0
+    BCS      @above
+    STA      WV_PAGE,X
+    INX
+@next:
+    INY
+    CPX      #$40
+    BCC      @byte
+    LDA      WV_MBANK
+    STA      BANK_IN_USE
+    LDA      WV_MBANK2
+    STA      BANK_LAST
+    STA      VRC3_BANK
+    PLA
+    TAX
+    RTS
+@zeros:
+    AND      #$0F
+    STA      WV_T1
+    LDA      #$00
+    BEQ      @run
+@repeat:
+    AND      #$0F
+    STA      WV_T1
+    INY
+    LDA      ($04),Y
+@run:
+    CPX      #$40
+    BCS      @next
+    STA      WV_PAGE,X
+    INX
+    DEC      WV_T1
+    BNE      @run
+    BEQ      @next
+@above:
+    AND      #$0F
+    STA      WV_T1
+@copy:
+    CPX      #$40
+    BCS      @next
+    CPX      #$08
+    BCC      @low
+    LDA      WV_PAGE - 8,X
+    JMP      @put
+@low:
+    LDA      PAGE_UNPACKED - 8,X     ; (the row above the first: the RAM before $0600, as the game's)
+@put:
+    STA      WV_PAGE,X
+    INX
+    DEC      WV_T1
+    BNE      @copy
+    BEQ      @next
+.endif
 
 ; ---------------------------------------------------------------------------------------------
 ; Edge spawns (margin_edge_spawns). A generator (kind 3, made from the list: $DEE7) sends its
@@ -1429,7 +2298,7 @@ WV_LCAMH        = EXT + $219
 WV_LCAM         = EXT + $21A
 WV_PCNT         = EXT + $21B    ; the list's pages, x 2
 WV_TBL          = EXT + $21E    ; the stage's table of pages (2)
-WV_PG           = EXT + $2C8    ; W's page list (2)
+WV_PG           = EXT + $2F0    ; W's page list (2)
 
 ; The game's call of the read ($E68F, in place of JMP $DE88).
 wide_list:
@@ -1815,6 +2684,7 @@ BUILDS = {
                  REV1_PLACES, REV1_BYTES),
     0x7002FE8D: ('Life Force - Salamander (Europe) widescreen', 'pal', 'EUROPE', EUROPE_PLACES,
                  EUROPE_BYTES),
+    0xAC652B47: ('Salamander (Japan) widescreen', 'ntsc', 'SALAMANDER', {}, {}),
 }
 REGION = 'ntsc'
 DEFINE = None
@@ -1861,6 +2731,16 @@ HOOKS = [
     (0xD225, 'b5 d6 f0 23', lambda s: jsr(s['wide_shotgate'])),
     (0xD4D8, '20 59 d1', lambda s: jsr(s['wide_touch'])),
     (0xD4EE, '20 c0 d2', lambda s: jsr(s['wide_missiles'])),
+    # The ship's missiles: made, removed, drawn, carried by the scroll, moved (and removed past
+    # the edge), their terrain tests (probes and place), the enemies' test of them.
+    (0xC90B, '9d 90 01', lambda s: jsr(s['wide_minit'])),
+    (0xCE08, 'a9 00 9d 98 01', lambda s: jsr(s['wide_mgone'])),
+    (0xCBC7, 'bd 90 01 99 42 03', lambda s: jsr(s['wide_mdraw'])),
+    (0xCD9B, 'bd 90 01 e5 41 9d 90 01', lambda s: jsr(s['wide_mscroll'])),
+    (0xCDFB, 'bd 90 01 7d 80 01 9d 90 01 c9 08', lambda s: jsr(s['wide_mmove'])),
+    (0xCC9C, '20 b8 e3', lambda s: jsr(s['wide_mterrain'])),
+    (0xCD8D, '20 b8 e3', lambda s: jsr(s['wide_mterrain'])),
+    (0xD2D7, 'b9 90 01 e5 09', lambda s: jsr(s['wide_mhit'])),
 ]
 # The game's code the hack relies on: (place, length): the reset's start, the NMI's calls around
 # the aids' hooks and its end; the removal, the slot's clear and init, a generator's set-up, the
@@ -1869,7 +2749,11 @@ CHECKS = [(0xE70A, 0x0C), (0xE7A7, 0x0D), (0xE7C8, 0x0A), (0xE8A3, 0x03), (0xF54
           (0xD7A8, 0x08), (0xDF3C, 0x08), (0xDF35, 0x06), (0xDBA8, 0x08), (0xF6F0, 0x08),
           (0xD578, 0x08), (0xDE88, 0x08), (0xC2AD, 0x0C), (0xF674, 0x02), (0xCA4D, 0x05),
           (0xD24C, 0x04), (0xD159, 0x04), (0xD2C0, 0x04), (0xCE1C, 0x04), (0xDCA3, 0x08),
-          (0xD7E9, 0x18), (0xE761, 0x0A)]
+          (0xD7E9, 0x18), (0xE761, 0x0A),
+          # The map's tables, its bank by stage, the bank switch's table, the collision map's
+          # test, the shot's removal, the column routine's reads of the map (lifeforce.rs).
+          (0xC27D, 0x30), (0xE681, 0x06), (0xFFD0, 0x08), (0xE3B8, 0x3A), (0xCA14, 0x05),
+          (0xE04F, 0x24), (0xE2AC, 0x06), (0xE30B, 0x0F)]
 # The aids: (component, label, label_fr, hooks).
 AIDS = [
     # No slowdown: the NMI's call after the rendering's set-up (JSR $E8A3): the overclock first.
@@ -1891,6 +2775,73 @@ AIDS = [
     ('level_select', 'Level select (pause, then Select: next stage)',
      'Choix du niveau (pause, puis Select : niveau suivant)', [
         (0xFD9C, '20 1c ce', lambda s: jsr(s['wide_level'])),
+    ]),
+]
+
+# Salamander (Japan): VRC3 (mapper 73: 16 KiB at $8000 switched by $F000, the last fixed at
+# $C000; PRG-RAM at $6000), Life Force's engine moved and partly reworked. Each place found by its
+# role: the USA routine's own instruction sequence found in Salamander (the opcodes the same, the
+# operands moved; tmp tools align.py), the sprite build rewritten in bank 3 ($A8E5, from $E55C).
+# (bank, address) places are in that switchable bank.
+SAL_HOOKS = [
+    (0xFFFC, '12 e6', lambda s: bytes([s['wide_boot'] & 0xFF, s['wide_boot'] >> 8])),
+    # The sprite build (bank 3): its start, each object's x, the pair's x ($A94E, its BCS on to
+    # the dropped sprite $A981), a list's sprite ($A9F2, its BCC to the dropped one $AA05), the
+    # single sprite ($AA2C), the objects' loop's end (the sleepers' pictures, then the filling).
+    ((3, 0xA8E5), 'a5 2e 18', lambda s: jsr(s['wide_draw'])),
+    ((3, 0xA90D), 'bc 4a 03 84 02', lambda s: jsr(s['wide_dobj'])),
+    ((3, 0xA94E), 'a5 02 90 05 e9 08 90 2b 18',
+     lambda s: jsr(s['wide_s16']) + branch(0xB0, 0xA951, 0xA981)),
+    ((3, 0xA9F2), 'b1 08 18 30 16 65 02 b0 0a',
+     lambda s: jsr(s['wide_sxo']) + branch(0x90, 0xA9F5, 0xAA05)),
+    ((3, 0xAA2C), 'a9 fc 18 65 02', lambda s: jsr(s['wide_sxm4'])),
+    ((3, 0xA919), 'a6 05 ca 10 de', lambda s: jsr(s['wide_spics'])),
+    # The enemies' loop ($D224): the handler, the collisions' test.
+    (0xD230, '20 4c d2', lambda s: jsr(s['wide_run'])),
+    (0xD233, 'bd 14 03', lambda s: jsr(s['wide_coll'])),
+    (0xD526, '9d 5e 03 c9 08', lambda s: jsr(s['wide_xband'])),
+    (0xD541, '9d 5e 03 c9 08', lambda s: jsr(s['wide_xband'])),
+    (0xD57A, '9d 5e 03 c9 08', lambda s: jsr(s['wide_xband'])),
+    (0xDC60, 'a9 01 9d 2a 04', lambda s: jsr(s['wide_alloc'])),
+    (0xDC48, 'a2 10 bd', lambda s: jmp(s['wide_find'])),
+    (0xE59B, '4c b8 db', lambda s: jmp(s['wide_list'])),
+    (0xDA0A, 'a9 f0 9d 5e 03', lambda s: jsr(s['wide_emit'])),
+    (0xC71C, 'b5 90 29 0f', lambda s: jsr(s['wide_shot_init'])),
+    (0xC7E8, '7d 4f 03 9d 4f 03 c9 f8', lambda s: jsr(s['wide_shot'])),
+    (0xC804, 'bc 2a 03 bd 4f 03', lambda s: jsr(s['wide_shot_map'])),
+    (0xCFAC, 'b5 d6 f0 2d', lambda s: jsr(s['wide_shotgate'])),
+    (0xD238, '20 de ce', lambda s: jsr(s['wide_touch'])),
+    (0xD245, '20 33 d0', lambda s: jsr(s['wide_missiles'])),
+    (0xC6DA, '9d a8 03', lambda s: jsr(s['wide_minit'])),
+    (0xCC45, 'a9 00 9d b2 03', lambda s: jsr(s['wide_mgone'])),
+    (0xCA15, 'bd a8 03 99 4a 03', lambda s: jsr(s['wide_mdraw'])),
+    (0xCBD8, 'bd a8 03 e5 42 9d a8 03', lambda s: jsr(s['wide_mscroll'])),
+    (0xCC38, 'bd a8 03 7d 94 03 9d a8 03 c9 08', lambda s: jsr(s['wide_mmove'])),
+    (0xCADD, '20 7f e1', lambda s: jsr(s['wide_mterrain'])),
+    (0xCBCA, '20 7f e1', lambda s: jsr(s['wide_mterrain'])),
+    (0xD049, 'b9 a8 03 e5 09', lambda s: jsr(s['wide_mhit'])),
+]
+SAL_CHECKS = [(0xE612, 0x0C), (0xE765, 0x03), (0xF0AC, 0x03), (0xD47C, 0x08), (0xDC6C, 0x08),
+              (0xDC65, 0x06), (0xD8A3, 0x08), ((3, 0xA92E), 0x08), (0xD24C, 0x08),
+              (0xDBB8, 0x08), (0xC065, 0x0C), (0xC83D, 0x05), (0xCFDD, 0x04), (0xCEDE, 0x04),
+              (0xD033, 0x04), (0xCC56, 0x04), (0xD9D3, 0x08), (0xD4BD, 0x18), (0xE66E, 0x0A),
+              (0xC035, 0x18), (0xE590, 0x06), (0xE60A, 0x08), (0xE17F, 0x42), (0xC7F2, 0x05),
+              (0xDD86, 0x30), (0xE01B, 0x24), (0xE0FA, 0x2A), (0xE157, 0x0C), (0xE17B, 0x04),
+              ((3, 0xA8FE), 0x0F), (0xE704, 0x18)]
+SAL_AIDS = [
+    ('no_slowdown', 'No slowdown', 'Sans ralentissements', [
+        (0xE6C0, '20 65 e7', lambda s: jsr(s['wide_clock'])),
+    ]),
+    ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'Défilement lissé (RAM du jeu)', [
+        (0xE6DB, '20 ac f0', lambda s: jsr(s['wide_smooth'])),
+    ]),
+    ('invincible', 'Invincible (enemies and walls harmless)', 'Invincible (ennemis et murs inoffensifs)', [
+        (0xCF27, 'b5 74', 'a9 01'),
+        (0xC195, 'd0 01', 'd0 00'),
+    ]),
+    ('level_select', 'Level select (pause, then Select: next stage)',
+     'Choix du niveau (pause, puis Select : niveau suivant)', [
+        (0xF82A, '20 56 cc', lambda s: jsr(s['wide_level'])),
     ]),
 ]
 
@@ -2035,6 +2986,9 @@ def main():
     crc = zlib.crc32(data)
     assert crc in BUILDS, 'not a known build of Life Force'
     NAME, REGION, DEFINE, PLACES, BYTES = BUILDS[crc]
+    if DEFINE == 'SALAMANDER':
+        global HOOKS, CHECKS, AIDS, MAPPERS
+        HOOKS, CHECKS, AIDS, MAPPERS = SAL_HOOKS, SAL_CHECKS, SAL_AIDS, (73,)
     if len(sys.argv) > 3 and sys.argv[2] == '--pack':
         pack(data, sys.argv[3])
         return
