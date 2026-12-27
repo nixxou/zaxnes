@@ -11,9 +11,9 @@ out of step in places: the code used there (the object handler `$900A`, the type
 edge generator) was read from the ROM's bytes with a 6502 disassembler, at the addresses this
 document gives.
 
-**Partial: the USA build only.** Every option of the list is here or waived with the game's
-reason; the Europe and Japan builds (their ROMs found in the Hackset) are not done yet (section 3,
-"Not here").
+Every option of the list is here or waived with the game's reason (section 3, "Not here"), in
+the three builds: USA, Europe (PAL) and Japan (*Olympus no Tatakai*), the last two ported from the
+USA's code (section 3, "The builds").
 
 ---
 
@@ -22,8 +22,8 @@ reason; the Europe and Japan builds (their ROMs found in the Hackset) are not do
 | | |
 |---|---|
 | Source ROM | *The Battle of Olympus (USA)*, MMC1, 128 KiB PRG, CHR-RAM |
-| Source data (iNES header excluded) | CRC-32 `6B53006A` |
-| Pack | `battleofolympus-widescreen.zxpk` (format 2, NTSC, MMC1) |
+| Source data (iNES header excluded) | CRC-32 `6B53006A`; Europe `A97567A4`; Japan `03D56CF7` |
+| Pack | `battleofolympus-widescreen.zxpk` (format 2, NTSC, MMC1); `-europe` (PAL), `-japan` (NTSC) |
 | Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), hooks in the fixed bank and in bank 0; nothing in the game's free space |
 
 ## 2. The game
@@ -140,12 +140,22 @@ the game's test of the room's ends stays.
 - `margin_reserve` and `margin_freeze_slotless` (A6): every object of a room has its slot from the
   room's start (`$F165`, at most 12, the room's list), the generator's enemies come back in their
   own slot, and the hack makes nothing ahead: no spawn ever waits for a slot.
-- The Europe (PAL, `A97567A4`) and Japan (`03D56CF7`, *Olympus no Tatakai*) builds: found in the
-  Hackset and scanned against the pack's places. Bank 0's places are the same in the European
-  build, but the fixed bank moves by `$19` to `$2A` and every hook that calls the fixed bank
-  carries other operands; the Japanese build moves the fixed bank by `$B`/`$C` and bank 0
-  differs. Both need a port of their own (their places and the addresses `wide.s` uses), the
-  European one a PAL pack: not done yet.
+
+**The builds.** The European (PAL) and Japanese builds, from the Hackset, run the USA's code with
+other places, found by matching the USA's bytes around each place (`probes/scan2.py`,
+`probes/addrmap.py`, `probes/jpram.py`):
+
+- Europe (`A97567A4`, PAL pack): bank 0 is the USA's but for its calls of the fixed bank; the
+  fixed bank moves by 5 from `$C0B5`, `$14` at `$D019`, `$19` from `$D400`, `$2A` for the sprite
+  helpers and the objects' loop (`europe()` in `tools/build.py`, `-D EUROPE` in `wide.s`); the
+  wait for the NMI at `$D43F`.
+- Japan (`03D56CF7`): the fixed bank moves by -1 from `$C0B5` to `$D7FF`, `$C` for the sprite
+  helpers, `$B` for the objects' loop; bank 0 moves at the handler (`$9000`) and at the types'
+  whole-object tests (`JAPAN_BANK0`); the zero page from `$75` up is 4 bytes higher (the object's
+  copy at `$81`-`$8F`, the RNG at `$DE`, the area at `$E3`: `-D JAPAN`, `ZP`); the wait at `$D42A`.
+  The room's map, its pointers, the scroll, the pad, Orpheus' x and fraction are where the USA
+  keeps them (the same decoder).
+
 
 ## 4. Options and aids
 
@@ -211,6 +221,15 @@ All with the local probe (`probes/`), from power-on with the inputs that pass th
   frames, the reported camera's pixels equal to the playfield's scroll on every one, the steps
   1.5 pixels with their quarters.
 
+- **Europe**: every place found (34 checks and hooks of the core, every aid); in play from
+  power-on with the same inputs, the hoppers drawn in the right margin of Arcadia's second room;
+  4000 frames at margin 0 with every option off: RAM, PRG-RAM and nametables the original's but
+  the stack.
+- **Japan**: every place found; Arcadia's second room's hoppers in the right margin; the warp
+  (Right + Select: area 1; Left + Select twice: area 4); smooth scrolling 514 moving frames at
+  offset 0; invincible in Laconia 16 kept (12 without); the Peloponnesus spider asleep and tinted;
+  4000 frames at margin 0 with every option off: equal to the original, the stack too.
+
 Not checked: the temples, the underworld and the bosses' rooms (no states there); the owner's
 movies (none for this game).
 
@@ -261,17 +280,57 @@ HACK_LINES_0    = 0             ; without the objects' margin
 .endif
 
 ; The game.
+; The game's code the hack calls or jumps to, per build: -D EUROPE the European build (its fixed
+; bank moved), -D JAPAN the Japanese one (its fixed bank and bank 0 moved, and the zero page from
+; $75 up 4 bytes higher). DRAW is the move of the sprite helpers ($EFBC-$F15B).
 RESET           = $FFDA         ; the game's reset (MMC1 reset, then $C002)
+EDGE_LEFT       = $809E         ; bank 0: the edge generator's two places, low and high bytes
+.if .defined(EUROPE)
+RNG             = $D7F6
+JOYPAD          = $D7D1
+SCROLL_UPDATE   = $D02D
+ROOM_CHANGE     = $C11B
+GAME_PAUSE      = $C0DF
+DRAW            = $2A
+DISTANCE        = $F295
+SCREEN_X        = $F287
+OBJ_HANDLER     = $900A
+ZP              = $00
+.elseif .defined(JAPAN)
+RNG             = $D7DC
+JOYPAD          = $D7B7
+SCROLL_UPDATE   = $D018
+ROOM_CHANGE     = $C110
+GAME_PAUSE      = $C0D9
+DRAW            = $0C
+DISTANCE        = $F276
+SCREEN_X        = $F268
+OBJ_HANDLER     = $9000
+ZP              = $04
+.else
 RNG             = $D7DD         ; the main loop's call the frame's hook goes on to
 JOYPAD          = $D7B8         ; the NMI's joypad read (the no_slowdown hook)
-OBJ_HANDLER     = $900A         ; bank 0: the object handler for the slot copied to $7D-$8B
+SCROLL_UPDATE   = $D019         ; the play frame's scroll update (the smooth_scroll hook)
+ROOM_CHANGE     = $C111         ; the change of room or area ($44)
+GAME_PAUSE      = $C0DA         ; the play state's Start: the pause
+DRAW            = $00
 DISTANCE        = $F26B         ; |object x + A - player x|: X low, A high, Y 1 right of him
 SCREEN_X        = $F25D         ; $13:$14 = object x ($7E:$7F) - camera ($1E:$1F)
+OBJ_HANDLER     = $900A         ; bank 0: the object handler for the slot copied to $7D-$8B
+ZP              = $00           ; the zero page's move from $75 up
+.endif
+OBJ_KIND        = $7B + ZP      ; the object being run: its kind's flags (bit 7: runs far)
+OBJ_STATE       = $7D + ZP      ; its state, the first of the 15 bytes copied from its slot
+OBJ_X_LO        = $7E + ZP      ; its x in the room
+OBJ_X_HI        = $7F + ZP
+OBJ_STATE_A     = $8A + ZP      ; the two more bytes the game's reset clears
+OBJ_STATE_B     = $8B + ZP
+SOUND           = $99 + ZP      ; the sound asked for
+RNG_STATE       = $DA + ZP      ; the RNG's four bytes
+AREA            = $DF + ZP      ; the area of Greece
 SPRITE_PAGE     = $02           ; the game's sprite page (OAM DMA from $0200)
 SX_LO           = $13           ; the sprite column's screen x being drawn
 SX_HI           = $14
-OBJ_X_LO        = $7E           ; the object being run: x in the room
-OBJ_X_HI        = $7F
 CAMERA          = $1E           ; the next frame's camera (the playfield's left edge) in the room
 CAMERA_HI       = $1F
 SHOT            = $71           ; Orpheus' thrown attack (the fire), 0 when there is none
@@ -422,12 +481,12 @@ column_shown:
     PLA
     JMP      skip
 .endmacro
-wide_vis_efc0:  VIS_TEST $EFE4
-wide_vis_f004:  VIS_TEST $F030
-wide_vis_f096:  VIS_TEST $F0B5
-wide_vis_f0e0:  VIS_TEST $F102
-wide_vis_f103:  VIS_TEST $F102
-wide_vis_f113:  VIS_TEST $F140
+wide_vis_efc0:  VIS_TEST $EFE4 + DRAW
+wide_vis_f004:  VIS_TEST $F030 + DRAW
+wide_vis_f096:  VIS_TEST $F0B5 + DRAW
+wide_vis_f0e0:  VIS_TEST $F102 + DRAW
+wide_vis_f103:  VIS_TEST $F102 + DRAW
+wide_vis_f113:  VIS_TEST $F140 + DRAW
 
 ; The helpers' loops on to their next column (in place of TAX / BEQ <draw>, after the column's
 ; advance $EFEE): to the draw with X = 0 when shown, else to the skip.
@@ -438,15 +497,15 @@ wide_vis_f113:  VIS_TEST $F140
     JMP      draw
 :   JMP      skip
 .endmacro
-wide_col_efe1:  COL_TEST $EFC4, $EFE4
-wide_col_f02d:  COL_TEST $F009, $F030
-wide_col_f0b2:  COL_TEST $F09A, $F0B5
+wide_col_efe1:  COL_TEST $EFC4 + DRAW, $EFE4 + DRAW
+wide_col_f02d:  COL_TEST $F009 + DRAW, $F030 + DRAW
+wide_col_f0b2:  COL_TEST $F09A + DRAW, $F0B5 + DRAW
 
 ; $F0D8, in place of BEQ $F0E4 / RTS: the second column of the pair helper.
 wide_col_f0d8:
     JSR      column_shown
     BNE      :+
-    JMP      $F0E4
+    JMP      $F0E4 + DRAW
 :   RTS
 
 ; $F151, in place of LDA $14 / ADC #$00 / STA $14 (its BEQ $F117 kept, moved): the pair
@@ -596,27 +655,27 @@ wide_dist:
     CMP      WV_HI
     BCC      @game
     BEQ      @game
-:   BIT      $7B                    ; the game's own rule: run anyway in its first state when
+:   BIT      OBJ_KIND               ; the game's own rule: run anyway in its first state when
     BPL      @reset                 ; $7B bit 7 is set
-    LDA      $7D
+    LDA      OBJ_STATE
     BEQ      @game
 @reset:
     PLA
     LDA      #$00                   ; the game's reset ($9039)
-    STA      $7D
-    STA      $8A
-    STA      $8B
+    STA      OBJ_STATE
+    STA      OBJ_STATE_A
+    STA      OBJ_STATE_B
     LDX      #$0E                   ; its state kept, put back after its picture
-:   LDA      $7D,X
+:   LDA      OBJ_STATE,X
     STA      WV_SAVE,X
     DEX
     BPL      :-
     LDX      #$03
-:   LDA      $DA,X
+:   LDA      RNG_STATE,X
     STA      WV_SAVE + $10,X
     DEX
     BPL      :-
-    LDA      $99
+    LDA      SOUND
     STA      WV_SAVE + $14
     LDA      SHOT
     STA      WV_SAVE + $15
@@ -643,16 +702,16 @@ wide_run:
     BNE      @kept
     LDX      #$0E
 :   LDA      WV_SAVE,X
-    STA      $7D,X
+    STA      OBJ_STATE,X
     DEX
     BPL      :-
     LDX      #$03
 :   LDA      WV_SAVE + $10,X
-    STA      $DA,X
+    STA      RNG_STATE,X
     DEX
     BPL      :-
     LDA      WV_SAVE + $14
-    STA      $99
+    STA      SOUND
 @kept:
     LDA      #$00
     STA      WV_SNAP
@@ -687,7 +746,6 @@ wide_shot:
 
 OPT_EDGE        = $01           ; bit 8 (the options' second byte): margin_edge_spawns
 EDGE_ASLEEP_MAX = 64
-EDGE_LEFT       = $809E         ; bank 0: the two places, low and high bytes (Y = 0 or 2)
 
 ; Bank 0 $806B, in place of LDA $809E,Y / CLC / ADC $1E / STA $7E / LDA $809F,Y / ADC $1F /
 ; STA $7F: the object's x, A its high byte for the game's CMP #$03. Y kept.
@@ -745,7 +803,6 @@ wide_edge:
 PLAYER_X        = $63
 PLAYER_X_HI     = $64
 PLAYER_FRAC     = $52
-SCROLL_UPDATE   = $D019
 
 wide_smooth:
     JSR      SCROLL_UPDATE
@@ -791,18 +848,15 @@ wide_smooth:
 ; game's own change of area: $44 = $80 + the area + 1 and on to its room change ($C111, as a
 ; fall to another area does: $C0CC), which shows the map and the area's name and starts it in
 ; the room its entry from the area left gives. Areas 0-5 (Arcadia, Attica, Argolis,
-; Peloponnesus, Laconia, Phthia): the game's areas 6 and 7 (Crete, Phrygia) begin in the sea, where Orpheus drowns
-; unless he comes by the game's own way, so the warp leaves them out. Select alone opens the game's menu as before ($E449);
-; Start pauses. The story's flags and items are not changed.
+; Peloponnesus, Laconia, Phthia): the game's areas 6 and 7 (Crete, Phrygia) begin in the sea,
+; where Orpheus drowns unless he comes by the game's own way, so the warp leaves them out.
+; Select alone opens the game's menu as before ($E449); Start pauses. The story's flags and
+; items are not changed.
 
-AREA            = $DF
 AREAS           = 6
 PAD_NEW         = $F8
 PAD_HELD        = $F9
 TRANSITION      = $44
-ROOM_CHANGE     = $C111
-GAME_MENU       = $E449
-GAME_PAUSE      = $C0DA
 
 ; $C0D3, in place of AND #$20 / BEQ $C0DA (A = the new presses of Start and Select).
 wide_level:
@@ -864,9 +918,57 @@ wide_decode/battleofolympus.rs).
 
 NAME = 'The Battle of Olympus (USA) widescreen'
 SOURCE_CRC = 0x6B53006A         # The Battle of Olympus (USA), data without the header
-# The builds: (name, region, places moved from the USA's).
+NAME_EUROPE = 'The Battle of Olympus (Europe) widescreen'
+
+
+def europe(address):
+    """The European build's place of a USA fixed-bank address the pack uses (its code is the
+    USA's, the fixed bank moved: by 5 after $C0B5, $14 at $D019, $19 from $D400, $2A for the
+    sprite helpers and the objects' loop $EF00-$F2FF); bank 0 is the USA's but for the operands
+    that call the fixed bank."""
+    if isinstance(address, tuple):
+        return address
+    for low, high, delta in ((0xC0B5, 0xC0D3, 0x05), (0xD019, 0xD019, 0x14),
+                             (0xD400, 0xD7FF, 0x19), (0xEF00, 0xF2FF, 0x2A)):
+        if low <= address <= high:
+            return address + delta
+    assert address in (0xC05C, 0xFFDA, 0xFFFC), hex(address)
+    return address
+
+
+NAME_JAPAN = 'Olympus no Tatakai (Japan) widescreen'
+# Bank 0's places in the Japanese build (the others are the USA's).
+JAPAN_BANK0 = {0x8BAA: 0x8BA2, 0x8CB5: 0x8CAD, 0x981C: 0x9812, 0xA4AA: 0xA49F, 0xB1F1: 0xB1E6,
+               0x902C: 0x9022, 0x900A: 0x9000}
+
+
+def japan(address):
+    """The Japanese build's place of a USA address the pack uses: the fixed bank moved (less 1
+    from $C0B5 to $D7FF, $C to the sprite helpers, $B to the objects' loop), bank 0 moved at the
+    handler and the types' draws (JAPAN_BANK0), the zero page from $75 up 4 bytes higher (-D
+    JAPAN, and the hooks' original bytes in JAPAN_ORIGINALS)."""
+    if isinstance(address, tuple):
+        bank, at = address
+        return bank, JAPAN_BANK0.get(at, at)
+    if address in JAPAN_BANK0:
+        return JAPAN_BANK0[address]
+    for low, high, delta in ((0xC0B5, 0xD7FF, -0x01), (0xEF00, 0xF15B, 0x0C),
+                             (0xF15C, 0xF2FF, 0x0B)):
+        if low <= address <= high:
+            return address + delta
+    assert address in (0xC05C, 0xFFDA, 0xFFFC), hex(address)
+    return address
+
+
+# The original bytes that differ but for moved calls: the edge generator's place, its x at $82.
+JAPAN_ORIGINALS = {(0, 0x806B): 'b9 9e 80 18 65 1e 85 82 b9 9f 80 65 1f 85 83'}
+
+# The builds: (name, region, the place of a USA address in it, assembler defines, original bytes
+# of their own).
 BUILDS = {
-    0x6B53006A: (NAME, 'ntsc', {}),
+    0x6B53006A: (NAME, 'ntsc', lambda address: address, (), {}),
+    0xA97567A4: (NAME_EUROPE, 'pal', europe, ('EUROPE',), {}),
+    0x03D56CF7: (NAME_JAPAN, 'ntsc', japan, ('JAPAN',), JAPAN_ORIGINALS),
 }
 BUILD = BUILDS[SOURCE_CRC]       # set by main() for the build being made
 MAPPERS = (1,)
@@ -1030,6 +1132,18 @@ def assemble(defines=()):
     return open(binary, 'rb').read(), sym
 
 
+def translated(original, moved):
+    """A hook's original bytes in another build: the fixed-bank addresses its JSR and JMP call
+    moved as the build's own places."""
+    out = bytearray(original)
+    for i in range(len(out) - 2):
+        if out[i] in (0x20, 0x4C):
+            target = out[i + 1] | out[i + 2] << 8
+            target = moved(target) if target >= 0xC000 else moved((0, target))[1]
+            out[i + 1], out[i + 2] = target & 0xFF, target >> 8
+    return bytes(out)
+
+
 def pack(data, out):
     tools = os.environ.get('ZAXNES_TOOLS')
     if not tools or not os.path.isfile(os.path.join(tools, 'hackpack.py')):
@@ -1037,24 +1151,26 @@ def pack(data, out):
     sys.path.insert(0, tools)
     import hackpack
     extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
-    code, sym = assemble(extra)
+    name, region, moved, defines, originals = BUILD
+    code, sym = assemble(tuple(defines) + tuple(extra))
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
-    name, region, moved = BUILD
     result = hackpack.Pack(name, code[:used], region=region, mappers=MAPPERS)
 
     def hook(group, place, original, new):
+        own = originals.get(place)
         original = bytes.fromhex(original)
         new = new_bytes(new, sym)
         new = new + bytes([NOP]) * (len(original) - len(new))
         assert len(new) == len(original), place
-        place = moved.get(place, place)
+        original = bytes.fromhex(own) if own else translated(original, moved)
+        place = moved(place)
         at = offset_of(place)
         assert data[at:at + len(original)] == original, f'{place}: not the expected bytes'
         group.hook(*pack_place(place), original, new)
 
     core = result.component('widescreen').group('core', label='Base', label_fr='Base')
     for place, length in CHECKS:
-        core.check(*pack_place(moved.get(place, place)), length)
+        core.check(*pack_place(moved(place)), length)
     for place, original, new in HOOKS:
         hook(core, place, original, new)
     for component, label, label_fr, places in AIDS:

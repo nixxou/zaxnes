@@ -3,7 +3,7 @@
 Night lot of 2026-12-27, game 28 of the list (`widescreen-nuit/PROMPT.md`); finished by its own
 agent (branch `feat/wag-battleofolympus`, packs `wag-battleofolympus`).
 
-## State: USA done (every option done or waived), Europe and Japan not done yet
+## State: done (every option done or waived), USA, Europe and Japan
 
 - Unblocked: the name entry (`$E9B1`) enters an empty name again (`$E953`); A then Start, twice,
   then Start at the text (`$EBFB`) reaches play. The probe's inputs:
@@ -29,7 +29,7 @@ agent (branch `feat/wag-battleofolympus`, packs `wag-battleofolympus`).
 | A9 smooth | done | 370 moving frames, offset 0 |
 | A10 level select | done (area warp 0-5) | Attica -> Argolis, -> Arcadia |
 | A11 parity | done | margin 0 options off: stack only; options on but no_slowdown: equal |
-| A12 builds | not done yet | Europe (PAL, fixed bank moved +$19/+$2A), Japan (moved, bank 0 differs) |
+| A12 builds | done | Europe (PAL pack, fixed bank moved), Japan (fixed bank and bank 0 moved, zero page from $75 up +4); parity at margin 0 and play checked in both |
 | A13 | done | disasm, doc, probes in `battleofolympuswide` |
 
 Waivers and choices are written in the hack doc (`rust/docs/hacks/battleofolympus/`).
