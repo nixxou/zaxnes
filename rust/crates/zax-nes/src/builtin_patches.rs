@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 158] = [
+const CATALOGUE: [BuiltinPatch; 160] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4705,6 +4705,43 @@ const CATALOGUE: [BuiltinPatch; 158] = [
         idle_loop: Some((0xF1A2, 0xF1A6)),
     },
     BuiltinPatch {
+        name: SUPERDODGEBALL_JAPAN,
+        game: "Super Dodge Ball",
+        rom_name: "Nekketsu Koukou Dodgeball-bu (Japan)",
+        source_crc: 0x62C6_7984,
+        // The Japanese original's pack (`superdodgeballwide`, `-D JAPAN`): the same code, the
+        // fixed bank's routines from $E32D on $6D further, the pause's test $18 further, the
+        // damage $1A nearer, its own copy of the sprite build; the same margins and options.
+        bps: &[],
+        pack_file: "superdodgeball-japan-widescreen.zxpk",
+        options: SUPERDODGEBALL_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xF1A2, 0xF1A6)),
+    },
+    BuiltinPatch {
+        name: SUPERDODGEBALL_JAPAN_VC,
+        game: "Super Dodge Ball",
+        rom_name: "Nekketsu Koukou Dodgeball-bu (Japan) (Virtual Console)",
+        source_crc: 0xAED3_8D5A,
+        // The Japanese pack: this build's flashes differ ($F834 on), nowhere the hack or the
+        // decoder reads.
+        bps: &[],
+        pack_file: "superdodgeball-japan-widescreen.zxpk",
+        options: SUPERDODGEBALL_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xF1A2, 0xF1A6)),
+    },
+    BuiltinPatch {
         name: ADVENTUREISLAND2_USA,
         game: "Adventure Island II",
         rom_name: "Adventure Island II (USA)",
@@ -5073,6 +5110,13 @@ pub const SUPERDODGEBALL_USA: &str = "Super Dodge Ball (USA) widescreen";
 
 /// Name of the Super Dodge Ball (USA) (Virtual Console) widescreen patch.
 pub const SUPERDODGEBALL_USA_VC: &str = "Super Dodge Ball (USA) (Virtual Console) widescreen";
+
+/// Name of the Nekketsu Koukou Dodgeball-bu (Japan) widescreen patch.
+pub const SUPERDODGEBALL_JAPAN: &str = "Nekketsu Koukou Dodgeball-bu (Japan) widescreen";
+
+/// Name of the Nekketsu Koukou Dodgeball-bu (Japan) (Virtual Console) widescreen patch.
+pub const SUPERDODGEBALL_JAPAN_VC: &str =
+    "Nekketsu Koukou Dodgeball-bu (Japan) (Virtual Console) widescreen";
 
 const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
     // The game's off-screen freeze ($E3F7, 160 pixels from the screen's centre) moved out by the
@@ -7942,6 +7986,8 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         BLADESOFSTEEL_USA,
         SUPERDODGEBALL_USA,
         SUPERDODGEBALL_USA_VC,
+        SUPERDODGEBALL_JAPAN,
+        SUPERDODGEBALL_JAPAN_VC,
         ADVENTUREISLAND2_USA,
     ];
     // Every one of them asks for all the margin the host offers (`MAX_MARGIN` in its wide.s).

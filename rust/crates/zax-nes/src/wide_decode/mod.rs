@@ -394,7 +394,10 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
             Some(&bioniccommando::BionicCommando)
         }
         adventureisland2::SOURCE_CRC => Some(&adventureisland2::AdventureIsland2),
-        superdodgeball::SOURCE_CRC | superdodgeball::SOURCE_CRC_VC => {
+        superdodgeball::SOURCE_CRC
+        | superdodgeball::SOURCE_CRC_VC
+        | superdodgeball::SOURCE_CRC_JAPAN
+        | superdodgeball::SOURCE_CRC_JAPAN_VC => {
             Some(&superdodgeball::SuperDodgeBall)
         }
         bladesofsteel::SOURCE_CRC => Some(&bladesofsteel::BLADES_OF_STEEL),
