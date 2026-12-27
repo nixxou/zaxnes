@@ -7,7 +7,7 @@ Branch `feat/wag-gremlins2` (from `feat/wide-new`), packs repository branch `wag
 
 | Point | State |
 |---|---|
-| A1 margins | done: decoder `wide_decode/gremlins2.rs` (screens, 32x32 blocks, quarters, tiles, attributes of the stage's bank `$E7`), self-check 28 of 32 |
+| A1 margins | done: decoder `wide_decode/gremlins2.rs` (screens, 32x32 blocks, quarters, tiles, attributes of the stage's bank `$E7`), row check: tiles and palettes, the row's blank left out, 7 in 8 of the others |
 | A2 enemies in the margins | done: the stage list's margin columns made by the game's spawn at each move of the wide window (OM up to 160), drawn with 16-bit sprites after the screen's |
 | A3 asleep + tint | done: made-ahead entries sleep (handler not run, first picture kept and drawn, grey), woken at the game's band [-32, 288) |
 | A4 attacks 4:3 | done: `gizmo_attacks_4_3`; off, shots live in the margins, hit list and distance 16-bit |
@@ -18,7 +18,7 @@ Branch `feat/wag-gremlins2` (from `feat/wide-new`), packs repository branch `wag
 | A9 smooth scrolling | done: `$C6:$FD`, `$C9 x 240 + $FC`, fractions, at the main loop's wait |
 | A10 level select | done: Select in play ends the stage (`$CD` = `$82`) |
 | A11 parity | done: options off, margin 0, 6000 frames: RAM and nametables equal |
-| A12 builds | USA, Europe (PAL, `-D EUROPE`), Europe beta (by signatures) done; USA beta and Japan (FME-7) not done yet: their code differs everywhere |
+| A12 builds | done: USA, Europe (PAL, `-D EUROPE`), Europe beta (by signatures), Japan (FME-7, `-D JAPAN`), USA beta (`-D BETA`); the French and Spanish translations take the USA pack and decoder |
 | A13 | disassembly (`disasm/zaxnes-local`), doc, probes in `gremlins2wide/` |
 
 ## Choices made without asking
@@ -39,7 +39,7 @@ Branch `feat/wag-gremlins2` (from `feat/wide-new`), packs repository branch `wag
 - The lag: the cost counting replaced by the timeless zone (brief item 23): every hook gives back
   the game's cycles it stands in for, game calls for objects the original lacks run held, an
   asleep enemy the game made is charged its class's measured handler, interrupts taken in the zone
-  get their 7 entry cycles back. Margin 0: the original's lag frames one for one in a heavy scene.
+  get their 7 entry cycles back (both replaced in the third pass). Margin 0: the original's lag frames one for one in a heavy scene.
   Margin 128, freeze off: 40 lag frames one for one to frame 3280, then a DMC fetch in the pad
   read parts the paths. The earlier 39 for 57 came from the scene: its copies overwrote slot 4,
   where the hack kept a live enemy (entry `$14`), so the hack's scene had one enemy less.
@@ -53,3 +53,21 @@ Branch `feat/wag-gremlins2` (from `feat/wide-new`), packs repository branch `wag
 - A slotless record woken by the camera reaching it (records made in stage 2; the camera stops
   130 pixels before their band).
 - Margin 128 with the freeze off lags less than the original in the heavy scene (39 for 57).
+## Third pass (2026-12-27, the judge's CHANGES)
+
+- Core: own E commits reverted (1f27a707, 3511c422, acf67b30), feat/wide-new merged (eb79229b,
+  the core lot's E and C); the core files equal feat/wide-new's. The NMI/IRQ vector stubs
+  dropped (C counts an interrupt's entry in the zone). Japan: the split on the same line on 271 of
+  276 frames with an IRQ (5 a line apart).
+- Margin draws: a game-made object drawn only for the margins runs its drawing branch held up to
+  the loop's next slot (the touch test `$DCFB` left out), its state put back (zero page, slot
+  columns, list entries, `$015A`, live slots, the stack above), then the original's not-drawn
+  path from the branch's target (read from `JSR $DC21`'s return) in game time, the branch
+  charged. The draw's start/end hooks dropped. Judge's scene, DMC off: +5.8 game cycles a frame
+  (was +4656). Their animation stands still in the margins.
+- Enemies the original has never sleep nor become records; charge_class and REC_CL bit 7 gone.
+- wide_hitx's 16-bit path: debt 12 (low SBC no borrow) or 9; a listed margin enemy: debt 9.
+- Decoder: row check with palettes, blank left out; French `A7B290D4` and Spanish `DCEB3E40`.
+- Open: with the attacks off, a kept shot and the margin enemies' hit-test pairs run in game time
+  (needs a release point in bank 10's shot and hit loops); +6 a frame left in the hit list
+  listing, not found.
