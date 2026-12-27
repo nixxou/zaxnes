@@ -5060,6 +5060,15 @@ const MANIACMANSION_USA_OPTIONS: &[HackOption] = &[
         bit: 0,
         default: true,
     },
+    // The script opcode putActorInRoom ($CFD4) puts no kid (actors 1-7) in the dungeon (room 4):
+    // the Edisons' capture. The puzzles' deaths are the game's.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (no kid locked in the dungeon; the puzzles' deaths remain)",
+        label_fr: "Invincible (aucun enfant enferm\u{e9} au cachot ; les morts des \u{e9}nigmes restent)",
+        bit: 1,
+        default: false,
+    },
     // Nearly a frame more of CPU time (overclock 255, the NMI's $E37F): no lag frames.
     HackOption {
         key: "no_slowdown",
