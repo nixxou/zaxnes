@@ -22,7 +22,7 @@ from the wide view's edges, the players' shots with the option `superc_attacks_4
 | Pack | `superc-usa-widescreen.zxpk` (`python -I tools/build.py <rom> --pack <out.zxpk>`, `ZAXNES_TOOLS` set to Zaxnes' `rust/tools`), format 2, NTSC, MMC3 |
 | Code | in the extension's execution zone at `$2000` (the zone fantôme, shown to instruction fetches only, from power-on), 3072 bytes of the 4096; its registers and RAM at `$3000`-`$3FFF` (widescreen MMC5); the ROM keeps its size |
 | Catalogue | `SUPERC_USA` in `rust/crates/zax-nes/src/builtin_patches.rs`, options `SUPERC_USA_OPTIONS`, idle loop `$FB5C`-`$FB66` |
-| Other builds | *Super C (World) (Contra Anniversary Collection)* (`6CA0B45C`, entry `SUPERC_WORLD`) and *Super C (World) (Konami Collector's Series)* (`69603DB7`, entry `SUPERC_WORLD_KCS`) by the USA pack's signatures: the same code, only bank 0's title graphics differ (38 and 111 bytes, `$01A65`-`$01A8A`; `$0193A`-`$01958` and `$01A3A`-`$01A8A` of the file), nowhere the hack hooks, checks, or the decoder reads; the decoder registered for their CRCs. Not done yet: *Probotector II: Return of the Evil Forces* (Europe `37A5EB52`, World `54BCF00C`, PAL) and *Super Contra (Japan)* (`B1250D0C`): their code is moved everywhere (21 and 14 of the pack's places differ), each needs its port of the places (and the Japanese build has its own level select) |
+| Other builds | *Super C (World) (Contra Anniversary Collection)* (`6CA0B45C`, entry `SUPERC_WORLD`) and *Super C (World) (Konami Collector's Series)* (`69603DB7`, entry `SUPERC_WORLD_KCS`) by the USA pack's signatures: the same code, only bank 0's title graphics differ (38 and 111 bytes), nowhere the hack hooks, checks, or the decoder reads. *Probotector II: Return of the Evil Forces (Europe)* (`37A5EB52`, PAL) its own pack `probotector2-europe-widescreen.zxpk` (`-D PROBOTECTOR`, entry `PROBOTECTOR2_EUROPE`), which *(World) (Contra Anniversary Collection)* (`54BCF00C`, `PROBOTECTOR2_WORLD`, 19 bytes of bank 0's title differ) takes by its signatures; *Super Contra (Japan)* (`B1250D0C`) its own pack `supercontra-japan-widescreen.zxpk` (`-D JAPAN`, `SUPERCONTRA_JAPAN`). The decoder registered for every CRC, with each build's place of `level_graphic_bank_tbl` (section 9) |
 
 Disassembly: `disasm/vermiceli` (vermiceli's annotated *nes-super-c*, rebuilt byte for byte with
 ca65/ld65, CRC `305B4E62`; its labels, `docs/` its notes) and `disasm/cyneprepou4uk` (the second
@@ -117,6 +117,20 @@ the scroll only, removed past the wide view's edge, until it reaches the origina
 soldier coming in, everything with `margin_freeze` off) runs its routine with its low byte: its
 moves and the background it looks at are right, what it decides from its distance to the players is
 the game's 8-bit view of it (section 7).
+
+**A sleeper's picture.** Most of the game's enemies set their sprite in their second routine, not in
+their set up (a sniper's aim, `sniper_routine_01`): asleep after their first frame, they would show
+nothing. Such a sleeper (`ENEMY_SPRITE` 0) is drawn with its kind's picture (`SEEN_SPR`/`SEEN_ATTR`,
+`$3800`/`$3880` + type), from `wide_obj` (a slot) or `wide_records_draw` (a record, its type kept in
+`RS_TYPE`); the game's own state is not touched (its sprite stays 0, so its first awake frame is the
+original's). The kinds' pictures are emptied at each level, seeded with the first sprite and
+attributes each kind of the horizontal levels draws in the original (measured with the probes,
+`TYPELOG`, levels 1-8 played from their start at margin 0: the flying capsule `$07`, the grenade
+thrower `$27`, the sandbag sniper `$26`, the sniper `$25`, the hiding sniper `$5A`, the red bubble
+`$A8`, the soldier by level `$1B`, `$1D`, `$31`), then learned from the first frame any awake enemy
+of an unseeded kind draws (`wide_seen_learn`). A kind that never draws a sprite (the generators,
+the enemies the game draws in the background: the grass-covered turret, the ceiling vent) stays
+without one, as the original shows it.
 
 **Asleep without a slot** (`margin_freeze_slotless`, on). An asleep enemy waits as a record: when the
 first frame of an enemy the hack made in the margin is done (and that frame made no other enemy, so
@@ -263,7 +277,9 @@ hold the empty screen 0 and no enemy is ever placed there by the level.
   3 enemies destroyed there (at `dx` 322-344) against 0 with the option on.
 * **Smooth scrolling**: level 3, Right held, 1200 frames: the reported x right on 394 of 394 moving
   frames at margin 128 (234 of 234 at margin 0); level 7 (climbing), 1500 frames: the reported y
-  right (modulo 240) on 69 of 69 moving frames.
+  right (modulo 240) on 69 of 69 moving frames; the overhead levels, Up with Left and Right in turn:
+  level 2 185 of 185 (the y from 2880 to 2695), level 6 988 of 988 (2880 to 1892, four screens up)
+  (`smy.py`: the report of each frame is the next picture's scroll).
 * **Invincible**: level 1, 2400 frames of scripted play: 2 lives kept against 0 without, at margin
   128 and in 4:3.
 * **Level select**: from power-on, Down three times then Start on the AREA menu: level 4 (`$50 = 3`);
@@ -273,8 +289,21 @@ hold the empty screen 0 and no enemy is ever placed there by the level.
   `no_slowdown`): level 3 55, level 1 0, level 8 102, level 4 68 (the original's own slowdown). 128
   lines gave level 1 9 lag frames, 192 gave 0. With "No slowdown", 0 everywhere measured. The pack at
   margin 0 against no pack: the same frame counter.
+* **Sleepers' pictures** (`SLEEPLOG`, levels 1, 3, 4, 8, 2400 frames, slotless on and off): every
+  asleep slot or record whose own sprite is 0 has its kind's picture but the kinds that draw nothing
+  in the original (types `$10`, `$27`, `$45`, `$6C`); level 3 frame 310, a hiding sniper drawn in the
+  right margin.
 * **Other builds**: both Super C (World) dumps take every group of the USA pack (27 + 14 places, the
   four aids) and play their first level with margins and enemies (frame 1400 from power-on).
+  Probotector II (Europe and World) and Super Contra (Japan): every place found (27 + 14, the four
+  aids), their first level played at margin 128 with the margins' background and enemies (births in
+  the right margin to x 376, `OBJLOG`), invincible (2 lives kept against 0, 3000 frames), the level
+  select (level 4 picked; the title's AREA menu), the smooth scrolling (x right on 486 of 486 moving
+  frames each). Parity at margin 0 against no pack, 2400 frames: Super Contra equal but the stack and
+  `$07ED`; Probotector II equal to frame 1445, then a generator soldier made one frame apart: the
+  random number (`$23`, stirred by the main loop as long as the frame leaves time, which the
+  overclock changes; the probe's pin is at the frame's start, not at the NMI), which the generator
+  reads (bank 0 `$9401`).
 
 ---
 
@@ -286,16 +315,51 @@ hold the empty screen 0 and no enemy is ever placed there by the level.
   from its low byte); its moves, its removal and its look at the background are right.
 * An enemy outside the original screen never touches the players (they never leave it); with the
   shots kept to 4:3 nothing touches it there.
-* Some enemies show no sprite on their first frame (the game's own set up): asleep from that frame,
-  they stay invisible until they wake on the screen, as in the original where they appear there.
+* A sleeper of a kind not yet seen awake in the level and not seeded shows nothing until one of its
+  kind has drawn a frame (none in the measured runs of levels 1, 3, 4 and 8).
 * A record is made again by the game's spawn: its first frame runs on the screen's edge, as the
   original makes that entry.
 * Pits and crushing walls still kill with "Invincible" (they go through `kill_player`, not the
   touch).
 * The overclock removes lag frames, so a replay of the original's inputs may drift.
-* Not checked: the overhead levels' smooth y in play (the probe's scripted play did not move the
-  player there), two players, every boss's screen with the enemies of the margins, the hardware
-  look of the grey tint (the extension's flag is write-only; seen in the probe's pictures).
+* Not checked: level 5's smooth y (the scripted play did not move the player there; levels 2, 6 and
+  7 checked), two players, every boss's screen with the enemies of the margins, the hardware look of
+  the grey tint (the extension's flag is write-only; seen in the probe's pictures), the ports' later
+  levels (their first level only).
+
+---
+
+## 9. The ports
+
+The places were found by the code, not by the addresses: each 8 KiB bank of the build aligned with
+the USA's (`probes/port.py`, `difflib` on the bank's bytes), then each place of the fixed bank, where
+the routines move by small steps, checked by the routine it is in (`probes/port2.py`, `dump.py`): the
+caller's operand naming the routine (the NMI's `JSR exe_game_routine`, the logic's calls of the shots
+and the generator, whose order differs in Probotector II), the routine's own bytes. A place whose
+bytes differ only by a moved operand is given with the build's bytes (`PROBOTECTOR_PLACES`,
+`JAPAN_PLACES` in `tools/build.py`); the routines the hack calls take the build's addresses in
+`src/wide.s` (`-D PROBOTECTOR`, `-D JAPAN`). The RAM is the same in the three builds (the code around
+every place equal but for its operands to code).
+
+| Place | USA | Probotector II | Super Contra |
+|---|---|---|---|
+| NMI's logic call | `$FBBC` | `$FC04` | `$FB80` |
+| NMI's sprites call (`smooth_scroll`) | `$FBBF` | `$FC07` | `$FB83` |
+| `exe_game_routine` (`no_slowdown`) | `$E3B9` | `$E431` | `$E3B9` |
+| the shots' call | `$E914` | `$E999` | `$E927` |
+| the generator's call | `$E91A` | `$E99F` | `$E92D` |
+| `initialize_enemy`, the slot search | `$F742`, `$F713` | `$F782`, `$F753` | `$F706`, `$F6D7` |
+| `kill_player_x` (`invincible`) | `$F6AC` | `$F6EC` (after its testing flag's `LDA $07FF / BMI`) | `$F670` |
+| the level select | `$E4AE` | `$E526` | `$E4BC` |
+| `load_bank_6_...sprites`, the shots, the generator | `$FE17`, `$FE4D`, `$FE2D` | `$FE65`, `$FE9B`, `$FE7B` | `$FDDB`, `$FE11`, `$FDF1` |
+| `clear_enemy`, `find_next_enemy_slot` | `$F74E`, `$F711` | `$F78E`, `$F751` | `$F712`, `$F6D5` |
+| bank 3 `get_bg_collision`'s hook | `$BAFA` | `$BB15` | `$BAEC` |
+| bank 4 the list (`$9150`, `$9257`, `$911E`, `$91D5`, `$9229`, `$925C`) | as listed | each `+6` | as the USA's |
+| `level_graphic_bank_tbl` (the decoder) | `$FF07` | `$FF55` | `$FECB` |
+| the idle loop | `$FB5C`-`$FB66` | `$FB9F`-`$FBA9` | `$FB20`-`$FB2A` |
+
+Banks 0, 3 (but the background lookup), 6 and the others the hack uses are where the USA's are in
+both builds.
 
 ### A. `src/wide.s`
 
@@ -476,22 +540,53 @@ LEVEL_WIDTH     = $89
 Y_SCROLL        = $FC
 X_SCROLL        = $FD
 
+; The game's routines: the USA build's (and the two World builds'), or moved in the fixed bank
+; and bank 4 for Probotector II (-D PROBOTECTOR) and Super Contra (-D JAPAN), found there by their
+; code (tools/build.py, BUILDS); the other banks' routines are where the USA's are.
+.if .defined(PROBOTECTOR)
+EXE_GAME        = $E431
+SPRITES_LOAD    = $FE65
+BULLETS_RUN     = $FE9B
+GEN_RUN         = $FE7B
+CLEAR_ENEMY     = $F78E
+FIND_SLOT       = $F751
+ENEMY_HOOK      = $F782
+HORIZONTAL      = $91DB
+SCREEN_ADDR     = $922F
+CREATE_LIST     = $9262
+CALC_SCREEN     = $9124
+.elseif .defined(JAPAN)
+EXE_GAME        = $E3B9
+SPRITES_LOAD    = $FDDB
+BULLETS_RUN     = $FE11
+GEN_RUN         = $FDF1
+CLEAR_ENEMY     = $F712
+FIND_SLOT       = $F6D5
+ENEMY_HOOK      = $F706
+HORIZONTAL      = $91D5
+SCREEN_ADDR     = $9229
+CREATE_LIST     = $925C
+CALC_SCREEN     = $911E
+.else
 EXE_GAME        = $E3B9         ; exe_game_routine
 SPRITES_LOAD    = $FE17         ; load_bank_6_load_sprites_to_oam_buffer
 BULLETS_RUN     = $FE4D         ; load_banks_handle_player_bullets
 GEN_RUN         = $FE2D         ; load_banks_enemy_gen_routine
+CLEAR_ENEMY     = $F74E
+FIND_SLOT       = $F711         ; find_next_enemy_slot: X a free slot (Z set), else $FF
+ENEMY_HOOK      = $F742         ; where the group "enemies" puts its JSR (fixed bank)
+HORIZONTAL      = $91D5         ; create_screen_enemies' horizontal level (bank 4)
+SCREEN_ADDR     = $9229         ; get_enemy_screen_data_addr: ($0A) the list of screen $03
+CREATE_LIST     = $925C         ; create_lvl_defined_enemy, past its first two instructions
+CALC_SCREEN     = $911E         ; calc_screen_number (bank 4)
+.endif
 TEST_FG         = $A0E0         ; test_player_fg_collision (bank 3)
 TEST_BULLETS    = $A196         ; test_player_bullet_collision
 EXE_ENEMY       = $A255         ; exe_enemy_routine
 REMOVE_ENEMY    = $A275
-CLEAR_ENEMY     = $F74E
-FIND_SLOT       = $F711         ; find_next_enemy_slot: X a free slot (Z set), else $FF
-HORIZONTAL      = $91D5         ; create_screen_enemies' horizontal level (bank 4)
-SCREEN_ADDR     = $9229         ; get_enemy_screen_data_addr: ($0A) the list of screen $03
-CREATE_LIST     = $925C         ; create_lvl_defined_enemy, past its first two instructions
 ENEMY_META      = $816B         ; load_enemy_metasprite_to_oam_buffer (bank 6)
 META_NEXT       = $81CE         ; its next sprite
-ENEMY_HOOK      = $F742         ; where the group "enemies" puts its JSR (fixed bank)
+GEN_TABLE       = $9640         ; the generator's x table (bank 0)
 
 .segment "CODE"
 .org $2000
@@ -630,6 +725,79 @@ wide_level_tables:
     STA     RS_USED,x
     DEX
     BPL     @records
+    JMP     wide_seen_seed
+
+; The kinds' pictures, for a sleeper that has drawn nothing yet (its set up done, its sprite set
+; by its next routine): emptied at each level, seeded with the first sprite and attributes each
+; kind of the horizontal levels draws in the original (measured with the probes, the levels
+; played from their start), then learned from every awake enemy's first drawn frame
+; (wide_enemy). A kind that never draws a sprite (the generators, the enemies drawn in the
+; background) stays without one, as the original shows it.
+wide_seen_seed:
+    LDX     #$7F
+    LDA     #$00
+@clear:
+    STA     SEEN_SPR,x
+    STA     SEEN_ATTR,x
+    DEX
+    BPL     @clear
+    LDA     #$07                        ; flying capsule
+    STA     SEEN_SPR + $01
+    LDA     #$01
+    STA     SEEN_ATTR + $01
+    LDA     #$27                        ; grenade thrower
+    STA     SEEN_SPR + $05
+    LDA     #$01
+    STA     SEEN_ATTR + $05
+    LDA     #$26                        ; sandbag sniper
+    STA     SEEN_SPR + $07
+    LDA     #$41
+    STA     SEEN_ATTR + $07
+    LDA     #$25                        ; sniper
+    STA     SEEN_SPR + $09
+    LDA     #$41
+    STA     SEEN_ATTR + $09
+    LDA     #$5A                        ; hiding sniper
+    STA     SEEN_SPR + $26
+    LDA     #$01
+    STA     SEEN_ATTR + $26
+    LDA     #$A8                        ; red bubble
+    STA     SEEN_SPR + $2A
+    LDA     #$02
+    STA     SEEN_ATTR + $2A
+    LDA     #$43                        ; the soldier: by level
+    STA     SEEN_ATTR + $03
+    LDY     #$1B                        ; level 1 (and 4: its palette 3 unflipped)
+    LDA     CURRENT_LEVEL
+    CMP     #$02
+    BNE     @not3
+    LDY     #$1D                        ; level 3
+@not3:
+    CMP     #$03
+    BNE     @not4
+    LDX     #$03
+    STX     SEEN_ATTR + $03
+@not4:
+    CMP     #$07
+    BNE     @soldier
+    LDY     #$31                        ; level 8's
+@soldier:
+    STY     SEEN_SPR + $03
+    RTS
+
+; Enemy X ran awake: its kind's picture learned from its first drawn frame.
+wide_seen_learn:
+    LDA     ENEMY_SPRITE,x
+    BEQ     @rts
+    LDY     ENEMY_TYPE,x
+    BMI     @rts
+    LDA     SEEN_SPR,y
+    BNE     @rts
+    LDA     ENEMY_SPRITE,x
+    STA     SEEN_SPR,y
+    LDA     ENEMY_SATTR,x
+    STA     SEEN_ATTR,y
+@rts:
     RTS
 
 ; ---------------------------------------------------------------------------- ;
@@ -810,6 +978,7 @@ wide_enemy:
     LDA     #$00
     STA     WV_CTX
     LDX     SLOT
+    JSR     wide_seen_learn
     JMP     wide_unwrap
 
 ; An enemy asleep in the right margin: not run, moved by the scroll only (across and down, as
@@ -1044,7 +1213,7 @@ wide_column:
     CMP     LEVEL_WIDTH
     BCS     @rts
     LDY     #$02                        ; the game's calc_screen_number: $00, $01, $02, $03
-    JSR     $911E
+    JSR     CALC_SCREEN
     LDA     $02
     STA     WV_ONLY
     LDA     $03                         ; its screen less the camera's across, plus this one's
@@ -1320,6 +1489,9 @@ RS_PH           = RS + $40
 RS_Y            = RS + $50
 RS_SPR          = RS + $60      ; its sprite and attributes after its first frame
 RS_ATTR         = RS + $70
+RS_TYPE         = RS + $80      ; its enemy type
+SEEN_SPR        = EXT + $800    ; + type ($00-$7F): the kind's picture, the first sprite it drew (0: none known)
+SEEN_ATTR       = EXT + $880    ; and its attributes
 
 ; Whether a record is free: C set when one is (Y it).
 wide_record_room:
@@ -1403,6 +1575,8 @@ wide_capture:
     STA     RS_SPR,y
     LDA     ENEMY_SATTR,x
     STA     RS_ATTR,y
+    LDA     ENEMY_TYPE,x
+    STA     RS_TYPE,y
     LDA     #$00
     STA     DORM,x
     LDA     #$FF
@@ -1538,7 +1712,7 @@ wide_gen_call:
 ; The x tried (bank 0 $95BF, in place of LDA $9640,Y / STA $11): the game's edge, past it by the
 ; margin (left: x - M, right: x + M). A and $11 its low byte.
 wide_gen_pick:
-    LDA     $9640,y
+    LDA     GEN_TABLE,y
     STA     WV_GENL
     LDA     #$00
     STA     WV_GENH
@@ -1864,12 +2038,50 @@ wide_obj:
     BEQ     @awake
     LDA     WV_TINT_ON
     STA     WV_TINT
+    LDA     ENEMY_SPRITE,x              ; asleep with nothing drawn yet: its kind's picture
+    BNE     @awake
+    STY     WV_Y
+    LDY     ENEMY_TYPE,x
+    BMI     @none
+    LDA     SEEN_SPR,y
+    BEQ     @none
+    STA     WV_A
+    LDA     SEEN_ATTR,y
+    LDY     WV_Y
+    LDX     WV_X
+    JSR     wide_attr_args
+    LDA     SPRITE_X,y
+    STA     WV_OL
+    STA     $02
+    STY     $05
+    LDA     WV_A
+    JSR     ENEMY_META                  ; drawn here: the game's loop then skips its sprite 0
+    LDY     $05
+    LDA     SPRITE_X,y
+    STA     $02
+    RTS
+@none:
+    LDY     WV_Y
 @awake:
     LDX     WV_X
 @x:
     LDA     SPRITE_X,y
     STA     WV_OL
     STA     $02
+    RTS
+
+; A picture's attributes A as the game's loop sets them for load_enemy_metasprite: $00 without
+; the background priority, $0B the recoil bit, $0A the flips.
+wide_attr_args:
+    PHA
+    AND     #$3F
+    STA     $00
+    LSR     A
+    LSR     A
+    STA     $0B
+    PLA
+    AND     #$C0
+    STA     $0A
     RTS
 
 ; A sprite's x ($81A0, in place of CLC / BPL / ADC $02 / BCC / [BPL path ADC $02 / BCC]; A its
@@ -2094,18 +2306,26 @@ wide_records_draw:
 @loop:
     LDA     RS_USED,y
     BEQ     @next
-    LDA     RS_SPR,y
-    BEQ     @next
     STY     WV_RN
+    LDA     RS_SPR,y
+    BNE     @own
+    LDA     RS_TYPE,y                   ; nothing drawn yet: its kind's picture
+    BMI     @next
+    TAY
+    LDA     SEEN_SPR,y
+    BEQ     @none
+    STA     WV_T1
+    LDA     SEEN_ATTR,y
+    LDY     WV_RN
+    JMP     @args
+@none:
+    LDY     WV_RN
+    JMP     @next
+@own:
+    STA     WV_T1
     LDA     RS_ATTR,y
-    AND     #$3F
-    STA     $00
-    LSR     A
-    LSR     A
-    STA     $0B
-    LDA     RS_ATTR,y
-    AND     #$C0
-    STA     $0A
+@args:
+    JSR     wide_attr_args
     LDA     RS_Y,y
     STA     $01
     LDA     RS_PL,y
@@ -2115,7 +2335,7 @@ wide_records_draw:
     STA     WV_OH
     LDA     WV_TINT_ON
     STA     WV_TINT
-    LDA     RS_SPR,y
+    LDA     WV_T1
     JSR     ENEMY_META
     LDY     WV_RN
 @next:
@@ -2220,13 +2440,55 @@ the generator.
 
 NAME = 'Super C (USA) widescreen'
 SOURCE_CRC = 0x305B4E62         # Super C (USA), data without the header
-# The builds: (name, region, places moved from the USA's).
+# Probotector II: Return of the Evil Forces (Europe, PAL): the same code with its fixed banks'
+# routines moved (+$40 to +$88) and bank 4's list by 6 bytes, bank 3's background lookup by $1B.
+# Every place found by its code: the large banks by alignment with the USA's, each of the fixed
+# bank's by the routine it is in (its callers' operands, the routine's own bytes). A place given
+# with bytes: the game's there, its operands moved (the call of a moved routine).
+PROBOTECTOR_PLACES = {
+    0xFBBC: (0xFC04, '20 31 e4'),
+    0xF742: 0xF782,
+    0xF713: 0xF753,
+    (3, 0xBAFA): (3, 0xBB15),
+    (4, 0x9150): ((4, 0x9156), '20 db 91'),
+    (4, 0x9257): (4, 0x925D),
+    0xE91A: (0xE99F, '20 7b fe'),
+    0xE914: (0xE999, '20 9b fe'),
+    0xE3B9: 0xE431,
+    0xFBBF: (0xFC07, '20 65 fe'),
+    # kill_player_x: Probotector tests its testing flag $07FF first (LDA $07FF / BMI), then the NOP.
+    0xF6AC: 0xF6EC,
+    0xE4AE: 0xE526,
+    0xFE17: 0xFE65, 0xFE4D: 0xFE9B, 0xFE2D: 0xFE7B, 0xF74E: 0xF78E, 0xF711: 0xF751,
+    (4, 0x911E): (4, 0x9124), (4, 0x91D5): (4, 0x91DB), (4, 0x9229): (4, 0x922F),
+    (4, 0x925C): (4, 0x9262),
+}
+# Super Contra (Japan): its fixed bank's routines $3C nearer (the logic's start where the USA's is,
+# the shots' and the generator's calls $13 further), the level select $0E further, bank 3's
+# background lookup $0E nearer; bank 4 as the USA's.
+JAPAN_PLACES = {
+    0xFBBC: 0xFB80,
+    0xF742: 0xF706,
+    0xF713: 0xF6D7,
+    (3, 0xBAFA): (3, 0xBAEC),
+    0xE91A: (0xE92D, '20 f1 fd'),
+    0xE914: (0xE927, '20 11 fe'),
+    0xFBBF: (0xFB83, '20 db fd'),
+    0xF6AC: 0xF670,
+    0xE4AE: 0xE4BC,
+    0xFE17: 0xFDDB, 0xFE4D: 0xFE11, 0xFE2D: 0xFDF1, 0xF74E: 0xF712, 0xF711: 0xF6D5,
+}
+# The builds: (name, region, places moved from the USA's, the assembler's defines).
 BUILDS = {
-    0x305B4E62: (NAME, 'ntsc', {}),
+    0x305B4E62: (NAME, 'ntsc', {}, ()),
     # Super C (World) (Contra Anniversary Collection), (Konami Collector's Series): the same code,
     # the USA pack by its signatures (bank 0's title graphics differ).
-    0x6CA0B45C: (NAME, 'ntsc', {}),
-    0x69603DB7: (NAME, 'ntsc', {}),
+    0x6CA0B45C: (NAME, 'ntsc', {}, ()),
+    0x69603DB7: (NAME, 'ntsc', {}, ()),
+    # Probotector II (Europe) and (World) (its title's bytes in bank 0 differ only): one pack.
+    0x37A5EB52: ('Probotector II (Europe) widescreen', 'pal', PROBOTECTOR_PLACES, ('PROBOTECTOR',)),
+    0x54BCF00C: ('Probotector II (Europe) widescreen', 'pal', PROBOTECTOR_PLACES, ('PROBOTECTOR',)),
+    0xB1250D0C: ('Super Contra (Japan) widescreen', 'ntsc', JAPAN_PLACES, ('JAPAN',)),
 }
 BUILD = BUILDS[SOURCE_CRC]       # set by main() for the build being made
 MAPPERS = (4,)
@@ -2397,25 +2659,33 @@ def assemble(defines=()):
     return open(binary, 'rb').read(), sym
 
 
+def moved_place(moved, place, original):
+    """A USA place in the build: (its place, the game's bytes there)."""
+    value = moved.get(place, place)
+    if isinstance(value, tuple) and len(value) == 2 and isinstance(value[1], str):
+        return value
+    return value, original
+
+
 def pack(data, out):
     tools = os.environ.get('ZAXNES_TOOLS')
     if not tools or not os.path.isfile(os.path.join(tools, 'hackpack.py')):
         sys.exit('ZAXNES_TOOLS: the rust/tools folder of Zaxnes (its hackpack.py) is needed')
     sys.path.insert(0, tools)
     import hackpack
-    extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
+    name, region, moved, defines = BUILD
+    extra = list(defines) + [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
     code, sym = assemble(extra)
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
     assert used <= PACK_SIZE, f'the code takes {used} bytes'
-    name, region, moved = BUILD
     result = hackpack.Pack(name, code[:used], region=region, mappers=MAPPERS)
 
     def hook(group, place, original, new):
+        place, original = moved_place(moved, place, original)
         original = bytes.fromhex(original)
         new = new_bytes(new, sym)
         new = new + bytes([NOP]) * (len(original) - len(new))
         assert len(new) == len(original), place
-        place = moved.get(place, place)
         at = offset_of(place)
         assert data[at:at + len(original)] == original, f'{place}: not the expected bytes'
         group.hook(*pack_place(place), original, new)
@@ -2423,7 +2693,7 @@ def pack(data, out):
     widescreen = result.component('widescreen')
     core = widescreen.group('core', label='Base', label_fr='Base')
     for place, length in CHECKS:
-        core.check(*pack_place(moved.get(place, place)), length)
+        core.check(*pack_place(moved_place(moved, place, '')[0]), length)
     for place, original, new in CORE:
         hook(core, place, original, new)
     enemies = widescreen.group('enemies', label='Enemies in the margins',
