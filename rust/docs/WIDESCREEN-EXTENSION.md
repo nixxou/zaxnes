@@ -223,7 +223,11 @@ Details:
   zone (`take_stall_cycle(zone_instruction)`); an overclock in progress goes on after it. The last
   cycle of an `RTS`, its dummy read of the return address, is the `RTS`'s own
   (`CpuBus::read_return_address`): a return from the zone into the game is held whole, a return
-  into the zone is the game's. A hook so takes none of the game's frame time: the game keeps its
+  into the zone is the game's. An NMI's or an IRQ's entry taken while the program counter is in
+  the zone is the game's time too (`CpuBus::read_interrupt_dummy`, the two dummy reads of its
+  entry): the zone's instruction is over, no hold is taken, a hold in progress ends there and
+  pays what it owes, and the seven cycles run the machine as the original's entry from the game's
+  own code would. It is stateless: the program counter's address alone decides. A hook so takes none of the game's frame time: the game keeps its
   own lag frames, and its idle loop its count. What the hook stands in for, it gives back: a
   `$501E` write runs the machine that many cycles at once (the game's instructions the patch
   replaced, less the patch's own JSR), a `$5020` write holds the machine that many cycles more
