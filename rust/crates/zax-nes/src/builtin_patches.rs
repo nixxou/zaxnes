@@ -7280,7 +7280,8 @@ pub const REDARREMER2_JAPAN: &str = "Red Arremer II (Japan) widescreen";
 const GARGOYLESQUEST2_USA_OPTIONS: &[HackOption] = &[
     // The map's enemies (and the people of the towns) made, moving and drawn in the margins: the
     // pack's component margin_enemies (the spawn list's view, the sprite build's screen and band
-    // widened, two distance tests made 16-bit); off, its hooks are not applied.
+    // widened, three x tests made 16-bit); off, its hooks are not applied. The CPU time its code
+    // takes each frame is counted and asked as overclock lines, so that the game lags as without it.
     HackOption {
         key: "margin_enemies",
         label: "Enemies in the margins",
@@ -7304,8 +7305,8 @@ const GARGOYLESQUEST2_USA_OPTIONS: &[HackOption] = &[
         bit: 6,
         default: true,
     },
-    // On: Firebrand's shots (slots 1-3) removed as they leave the 4:3 screen, as the game's. Off:
-    // they fly on in the margins and hit the enemies there.
+    // On: Firebrand's shots (slots 1-3) removed as they leave the 4:3 screen, as the game's, and an
+    // enemy off that screen not hit. Off: they fly on in the margins and hit the enemies there.
     HackOption {
         key: "firebrand_attacks_4_3",
         label: "Firebrand's shots limited to 4:3",
@@ -7349,11 +7350,11 @@ const GARGOYLESQUEST2_USA_OPTIONS: &[HackOption] = &[
         default: false,
     },
     // The touch of enemies and their shots and the hurting floors knock Firebrand back without
-    // costing life; the floors of instant death still kill.
+    // costing life; the floors of instant death too (made hurting ones, $E408).
     HackOption {
         key: "invincible",
-        label: "Invincible (deadly floors still kill)",
-        label_fr: "Invincible (les sols mortels tuent toujours)",
+        label: "Invincible (hits and deadly floors only knock back)",
+        label_fr: "Invincible (coups et sols mortels : recul seulement)",
         bit: 1,
         default: false,
     },
