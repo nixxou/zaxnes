@@ -6008,7 +6008,96 @@ const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
 /// Name of the Gargoyle's Quest II (USA) widescreen patch.
 pub const GARGOYLESQUEST2_USA: &str = "Gargoyle's Quest II (USA) widescreen";
 
-const GARGOYLESQUEST2_USA_OPTIONS: &[HackOption] = &[];
+const GARGOYLESQUEST2_USA_OPTIONS: &[HackOption] = &[
+    // The map's enemies (and the people of the towns) made, moving and drawn in the margins: the
+    // pack's component margin_enemies (the spawn list's view, the sprite build's screen and band
+    // widened, two distance tests made 16-bit); off, its hooks are not applied.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An enemy made in a margin waits, its handler not run and out of the collisions, until it
+    // comes into the 4:3 view, where the game makes its enemies.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: Firebrand's shots (slots 1-3) removed as they leave the 4:3 screen, as the game's. Off:
+    // they fly on in the margins and hit the enemies there.
+    HackOption {
+        key: "firebrand_attacks_4_3",
+        label: "Firebrand's shots limited to 4:3",
+        label_fr: "Tirs de Firebrand limit\u{e9}s au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // A margin's spawn leaves two enemy slots free for the game's own and waits when it cannot;
+    // the game's own spawn takes an asleep enemy's slot when none is free.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy takes no slot: a picture drawn by the game's own draw in a slot lent for
+    // the draw alone, made by the game's spawn when it comes into the 4:3 view.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($F9:$FC across, $FB x 240 + $FA down) reported at the play loop's wait for
+    // the frame ($E479), its camera final; the playfield's bottom (192) in the side views.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The touch of enemies and their shots and the hurting floors knock Firebrand back without
+    // costing life; the floors of instant death still kill.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (deadly floors still kill)",
+        label_fr: "Invincible (les sols mortels tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // Select in play runs the game's own dead debug code ($E49D): the next map from its start
+    // (Left held: the previous one).
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select in play: next map, Left + Select: previous)",
+        label_fr: "Choix du niveau (Select en jeu : carte suivante, Gauche + Select : pr\u{e9}c\u{e9}dente)",
+        bit: 4,
+        default: false,
+    },
+];
 
 /// Name of the Adventure Island II (USA) widescreen patch.
 pub const ADVENTUREISLAND2_USA: &str = "Adventure Island II (USA) widescreen";
