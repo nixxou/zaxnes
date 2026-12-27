@@ -4977,16 +4977,16 @@ pub const KI_REV1: &str = "Kid Icarus (USA, Europe) (Rev 1) widescreen";
 /// Name of the Kid Icarus (USA, Europe) (Rev 1) (Virtual Console) widescreen patch.
 pub const KI_REV1_VC: &str = "Kid Icarus (USA, Europe) (Rev 1) (Virtual Console) widescreen";
 
-/// Name of the StarTropics (USA) widescreen patch.
+/// Name of the `StarTropics` (USA) widescreen patch.
 pub const STARTROPICS_USA: &str = "StarTropics (USA) widescreen";
 
-/// Name of the StarTropics (USA) (Virtual Console) widescreen patch.
+/// Name of the `StarTropics` (USA) (Virtual Console) widescreen patch.
 pub const STARTROPICS_USA_VC: &str = "StarTropics (USA) (Virtual Console) widescreen";
 
-/// Name of the StarTropics (Europe) widescreen patch.
+/// Name of the `StarTropics` (Europe) widescreen patch.
 pub const STARTROPICS_EUROPE: &str = "StarTropics (Europe) widescreen";
 
-/// Name of the StarTropics (Europe) (Virtual Console) widescreen patch.
+/// Name of the `StarTropics` (Europe) (Virtual Console) widescreen patch.
 pub const STARTROPICS_EUROPE_VC: &str = "StarTropics (Europe) (Virtual Console) widescreen";
 
 const STARTROPICS_USA_OPTIONS: &[HackOption] = &[
