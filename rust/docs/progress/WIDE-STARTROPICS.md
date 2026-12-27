@@ -3,7 +3,7 @@
 Night lot of 2026-12-27, game 11 of the list (`widescreen-nuit/PROMPT.md`), finished on
 `feat/wag-startropics` (packs: `wag-startropics`). Hack doc: `rust/docs/hacks/startropics`.
 
-## State: partial after judge round 1 (2026-12-27): the doors of the rooms beside not done
+## State: done after judge round 1 (2026-12-27), waivers A5 and A6
 
 | | |
 |---|---|
@@ -23,14 +23,12 @@ Night lot of 2026-12-27, game 11 of the list (`widescreen-nuit/PROMPT.md`), fini
 
 ## Not done / not checked / known limits
 
-- Not done: the doors of the rooms beside. Doors are room objects (bank 21 scripts via BossMain
-  poke class $A8/$A9 and draw them); the layout has a wall there. The redraw of an open door
-  (RoomScroll_03/04, record 8 + exit) needs to know which exit holds $A8/$A9, known only by
-  running the neighbour's object scripts: next step, a small interpreter of those scripts in the
-  decoder (slot moves and $An-$Dn tile pokes), then the record 8 + (exit & 3) at
-  ExitTileVram/Attr when RoomFlagsTable bit 0/1 is set.
-- Not seen in play: an awake margin enemy chasing or shooting (the scripts in rooms $1B, $21,
-  $31 move the same awake and asleep at margin distances); the 16-bit compares run (counted).
+- Doors of the rooms beside: done in the decoder (feature pokes give the exits' classes
+  $A8/$A9, RoomFlagsTable bits 0/1 the open ones, record 8 + (exit & 3) drawn at the exit);
+  record decoding checked against the game's own redraw (29/29 tiles).
+- Not seen in play: an awake margin enemy chasing or shooting (the scripts in rooms $1B, $21
+  move the same awake and asleep; the aimed shooter of room $31 puts itself back at its tile);
+  the 16-bit compares run (counted).
 - Top margin row empty for a frame at room changes; vertical room transitions report the x on
   the ring's other half (a 256 step, taken as a cut).
 - The Sub-C in the margins not checked in play.
