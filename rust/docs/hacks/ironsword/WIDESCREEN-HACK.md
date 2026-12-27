@@ -103,10 +103,16 @@ are the ones checked at run time with the probe and the code coverage of a playe
 - **The objects in the margins** (`margin_enemies`). The objects' margin OM is the host's margin,
   at most 160 (the room list's band widened by OM stays within the builder's `[-256, 512)`):
   - the room's list's band across (`$EB19`, `wide_listx`) becomes `[-48 - OM, 304 + OM)`: the
-    treasures and items are made in the margins (the game's test down unchanged);
-  - a spawn point is registered while within `[-OM, 256 + OM)` across (`$EB7B`, `wide_rec`; its
-    mark `$EBB7`), and kept so in the rooms that drop the points off the screen (`$EAE2`,
-    `wide_recdrop`): the levels' code makes its enemies in the margins;
+    treasures and items are made in the margins (the game's test down unchanged). The game's
+    work on a margin's entry (its test down `$EB38`, its make `$EBE2` or registration `$EB87`)
+    runs held (`list_hold`); an accepted entry ends the game's scan (4 entries a frame), which
+    the original, rejecting it, does not: the scan's return is replaced (`list_back`), the
+    game's scratch `$00`-`$19`, its `$5E` and the entry's index given back, and the scan goes on
+    at its next entry (`$EB5F`, `wide_next`) as the original's;
+  - spawn points are the game's alone: a point is registered only on the screen (the game's own
+    `$EB87`), and the spawners make their enemies there. A point registered from a margin took
+    the spawners' turns (they pick a record by the frame counter and `$5E`) and the enemy slots
+    11-18, and the game's own enemies were not made (room `$1C`: 91 of 133 births missing);
   - the second sprite pass (`wide_tail`, at the frame's last call `$87EA`, after the split): the
     sprites of every object within reach of a margin whose x falls in a margin of OM (and whose y
     is above the split, line 176) are written into the page's free entries, after the last one
@@ -118,30 +124,34 @@ are the ones checked at run time with the probe and the code coverage of a playe
     game's builders leave (bank 1 `$85A4`, and room `$10`'s `$8A80`: their clearing loop, the
     same in `wide_free`, keeps X); a page the builder filled gets no pass. The pass runs held (no
     frame time, below);
-  - a new room (`$42` changed, seen at `wide_tail`) removes the margins' objects still marked
-    (asleep ones never run the handler that would end them there, and their sprite ids belong to
-    the last room's tables: a tornado of room `$04` carried into room `$02` drew 64 garbage
-    sprites over the status bar's sprite 0, and the split was missed);
-  - the page's high bytes are cleared at each playing frame's start (`$87B5`, `wide_start`, after
-    the DMA has taken them), so that the pause, the spell screen, the map, a room's change or a
-    frame cut by the next NMI show no sprite in a margin;
+  - a new room (`$42` changed, seen at the next playing frame's start, `wide_start`, before the
+    game's work on it) removes the margins' objects still marked and the pictures (asleep ones
+    never run the handler that would end them there, and their sprite ids belong to the last
+    room's tables: a tornado of room `$04` carried into room `$02` drew 64 garbage sprites over
+    the status bar's sprite 0, and the split was missed);
+  - the page's high bytes are cleared at each playing frame's start (`$87B8`, `wide_start`, in
+    place of `LDA $1A / AND #$10` after the game's `LDA $2002`, after the DMA has taken them),
+    so that the pause, the spell screen, the map, a room's change or a frame cut by the next NMI
+    show no sprite in a margin;
+  - the sprite builders' slot tests (bank 1 `$83F2`, `$85BA`, `$8680`, room `$10`'s `$88F9`,
+    `wide_bkind`) read a marked slot as empty, as the original's: the second pass draws it;
   - Kuros' nearness tested on 8 bits by two handlers (bank 4 `$F5CF`, bank 7 `$B606`, within 16 and
-    12 pixels) is taken on 16 bits (`wide_near`): an object 256 pixels off in a margin passed it.
+    12 pixels) is taken on 16 bits (`wide_near`; on 8 bits as the original's at OM 0): an object
+  256 pixels off in a margin passed it.
   The other distances the handlers take (bank 7 `$C67B`, `$C2E6`, `$C8F8`, `$CCC8`, `$CD89`,
   `$BE4E`, `$C057`, bank 0 `$8E6D`, `$8F74`, `$8FEC`, bank 4 `$F6F2`) are on 16 bits already.
   Off, or with no margin, every path is the game's (OM = 0).
 - **The margins' objects** (marked `WV_SLEEP` whatever `margin_freeze`): a list object made in a
-  margin (outside the game's band, `wide_made` at `$EC39`), and an enemy born at a spawn point
-  registered from a margin or kept for one where the original drops it (`wide_recdrop`: within
-  32 pixels across and 48 down of the point at its first handler's call, the spawners placing it
-  at the point's x + 0, 11 or 13, bank 0 `$A360`, `$AECE`-`$B061`, `$B333`, bank 4 `$F52E`). The
+  margin (outside the game's band, `wide_made` at `$EC39`). Only a make marks a slot: a kind
+  changed in a slot (a game enemy turning into another) is the game's and never marked. The
   objects' loop (bank 7's table entry `$8012`, `JMP $A9AA`, now `wide_loop`, the game's loop over
-  the slots 1-18 run from the zone) wakes a list object once it is within `[-48, 304)` across and
-  down, where the game makes its objects, and such an enemy once its point is on the screen (the
-  game's registration test); a point dropped later makes it a list object's case.
+  the slots 1-18 run from the zone) wakes a marked object once it is within `[-48, 304)` across
+  and down, where the game makes its objects, and removes it past the objects' band.
 - **Asleep** (`margin_freeze`, tint `margin_freeze_tint`). A marked object's handler (`$A9CB`) is
   not called; the spells pass it (`$8E3F`, `wide_hit`); the second pass draws it, greyed with the
-  tint. Off, a marked object is awake, its handler run held (no frame time) until it wakes.
+  tint. Off, a marked object is awake: its handler (`$A9CB`) and the spells' test on it (`$8E3F`
+  to the next slot `$8ECA`, `wide_hnext`, or a hit to the loop's return, `hit_back`) run held (no
+  frame time), its slot charged as an empty slot's, until it wakes.
 - **Slotless** (`margin_freeze_slotless`, with `margin_freeze`). A list object of a margin is not
   made: it is a picture (8 at most, the entry and its kind's sprite, `pic_take` at `$EB75`) that
   the second pass draws where the list places it; the game makes it in a slot once its own band
@@ -157,27 +167,34 @@ are the ones checked at run time with the probe and the code coverage of a playe
   is tried as the game does. The generators above and under Kuros take his x, unchanged.
 - **Kuros' spells** (`kuros_attacks_4_3`, on). The spells (slots 1-2) end on a timer (bank 7
   `$CA33`); the original draws them on the screen only, they fly on unseen and hit what is there.
-  On: the second pass leaves them out, as the original. Off: drawn in the margins. Their hits are
-  the game's either way (16-bit, `$8E2A`).
+  On: the second pass leaves them out and they pass every margin's object (`wide_hit`), as the
+  original's, unseen there, find nothing. Off: drawn in the margins, and they hit there (16-bit,
+  `$8E2A`).
+- **Two-screen rooms** (the generators above and under): the generators' place is the original's
+  choice: if the unpushed place fails, the generator fails as the original; if the pushed one
+  fails, the unpushed is used (`gen_place`). With `margin_enemies` off the edge spawns are not
+  pushed (`gen_om`: OM 0), the game the original.
 - **CPU time** (lag rule, brief item 23). The hack's code runs from the execution zone with the
   machine held (`$5007` bit 6): the PPU and the APU stand still while it runs, so it takes none
   of the game's frame time, the second pass included. Each hook gives back the cycles of the
   game's code it stands in for, as the original would have spent them on the same data, less its
   own `JSR`/`JMP` and `NOP`s in the game's code: a `$501E` charge when the game's are the more,
-  a `$5020` debt when the hook's are. Per hook (cycles): the list's band test `$EB19` the
-  original's path (10, 21/23, 26/28 or 19 by the high byte and the low one, less 3); the
-  registration `$EB7B` 9, 16 or 15 less 3; its mark `$EBB7` debt 1; the dropping test `$EAE2` 16,
-  36, 39 or 40 less 3; the entry's kind `$EB75` 9 or 10 less 3; the make `$EC39` debt 2; the
-  objects' loop 2, then 24 a slot, debt 1 for the last `BNE` (an asleep object's slot as an empty
-  slot's, 42); the spells' test `$8E3F` debt 2; the nearness tests debt 13 or 10 by the path;
-  the generators 8; the frame's start debt 2; the frame's end debt 4; the builders' clearing loop
-  16 an entry, debt 5; the pause's Select test debt 3; the NMI (every bank's `$FFDD`,
-  `wide_nmi`) 11, and the NMI's own 7 entry cycles when it came in the zone's code (the core
-  runs them held, brief item 25: a charge can bring the vertical blank on while the zone runs,
-  the original being then in the game's code); the camera's report, the level select's
-  frame test and the no-slowdown call stand in for a `JSR` of the same time. The margins' objects
-  awake without `margin_freeze` run their handlers held (`$501F`), the game's work the original
-  does not have yet. So the game keeps its own frame timing at any margin: the split's wait is
+  a `$5020` debt when the hook's are, each where the original spends it. Per hook (cycles): the
+  list's band test `$EB19` the original's path (10, 21/23, 26/28 or 19 by the high byte and the
+  low one, less 3); the next entry `$EB5F` 7 or 8 less 3 (3 more after a held entry, the hook's
+  `JMP` run held); the entry's kind `$EB75` 9 or 10 less 3 (Europe 11 or 10: its `BPL` crosses a
+  page); the make `$EC39` debt 2; the objects' loop 2, then 11 before each slot's handler and 13
+  after it (12 the last; an asleep or held object's slot an empty slot's); the spells' test
+  `$8E3F` debt 2 (a held margin's object 10 less 6), its next slot `$8ECA` debt 2 (4 after a held
+  one); the builders' slot tests debt 2; the nearness tests debt 13 or 10 by the path; the
+  generators 8; the frame's start `$87B8` debt 3; the frame's end 4 before the game's call and
+  debt 8 after it; the builders' clearing loop 16 an entry, debt 5; the pause's Select test debt
+  3; the NMI (every bank's `$FFDD`, `wide_nmi`) 11 for the hook's site (an NMI entering in the
+  zone's code is game time in the core, so it is not charged again); the camera's report, the
+  level select's frame test and the no-slowdown call stand in for a `JSR` of the same time.
+  Anything done for an object the original does not have is held (`$501F`): the awake margin
+  objects' handlers, the spells' test on them, the list's work on a margin's entry; what the
+  original itself does is charged exactly. So the game keeps its own frame timing at any margin: the split's wait is
   reached where the original reaches it, its lag frames are the original's (section 5). The
   overclock is `no_slowdown`'s alone (255, ended at the game's wait `$87F1`; `wide_tail` clears
   it when the aid is off).
@@ -202,7 +219,7 @@ translation (a hack) and an overdump, not builds.
 
 | Key | Bit | Default | What it does |
 |---|---|---|---|
-| `margin_enemies` | 0 | on | the list's treasures and items made, and the spawn points registered, for the margins (up to 160 pixels); every object drawn there |
+| `margin_enemies` | 0 | on | the list's treasures and items made for the margins (up to 160 pixels); every object drawn there |
 | `invincible` | 1 | off | nothing hurts Kuros' life; the knock-back stays |
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255, ended at the game's wait) |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes |
@@ -229,22 +246,22 @@ reset's path runs, ending on the game's own cycle: the game is the original byte
   dying and starting again), 6000 frames, the whole RAM at every 500th frame: without the pack
   (every option off) and with it at margin 0 and every option off, byte for byte, stack included;
   the same at margin 128 with every option off; with the margins' options on (7E1) at margin 0,
-  the stack alone differs (8 bytes, the hooks' return addresses).
+  the stack alone differs (10 bytes, the hooks' return addresses); at margin 128 with them on and
+  the edge spawns off (6E1), the sprite page `$07` alone (the margins' sprites).
 - **Lag** (a frame whose playing work does not reach `$87EA` before the next NMI; the probe
   `probes/zz_new.rs`, `CDL` with `LINES`, its machine cycles from the frame's start to `$87EA`;
   the same inputs for each run: walking, jumping, attacking, `no_slowdown` off, the margins'
   options on, 7E1):
   - margin 0, frame for frame against the original: the first room 2000 frames, the same 10 lag
-    frames (661-670, the door's change) and `$87EA` reached on the same machine cycle on 1985
-    frames (the others 1-4 cycles off, after the state's load and after the game's one late frame
-    818, the split's 7-cycle polls); the Europe build 1500 frames the same 10 frames, 756 on the
-    same cycle, the rest within 8 (already at the split's wait, 1-3 cycles off before it on some
-    frames and on the same cycle once it is passed: a PAL-only residual before the split, not
-    found; the lag frames are the original's); room `$39` (Icefire's main room) 6000 frames the same 9
-    frames, 5914 on the same cycle, the rest within 6;
-  - margin 128 against the original on the same inputs (the games then part, the margins' objects
-    being there): the first room 10 and 10 (the same frames), the split's wait at line 129 at
-    most in both; `margin_freeze` off, 10 and 10; room `$28` 0 and 0; the Europe build 10 and 10;
+    frames (661-670, the door's change) and `$87EA` reached on the same machine cycle on every
+    frame (1990 of 1990); the Europe build the same (1990 of 1990, 10 lag frames);
+  - margin 128 with the edge spawns off (6E1, the game the original's but for the margins'
+    objects): the same 10 lag frames, `$87EA` on the same cycle on 1987 of 1990 (the other 3 the
+    first frames after the state's load, 1-3 cycles off); Europe 1988 of 1990;
+  - margin 128 against the original on the same inputs with every margin option on (the games
+    then part, the edge spawns' enemies born further out): the first room 10 and 10 (the same
+    frames), the split's wait at line 129 at most in both; Europe 10 and 10; earlier runs (before
+    the judge's changes): `margin_freeze` off, 10 and 10; room `$28` 0 and 0;
     room `$39` 6000 frames 9 and 9 (`margin_freeze` off the same frames, on the room's change at
     1599 instead of 559); room `$04` (the whirlwinds) 1500 frames 10 and 10, then one more room
     change at 1487 on the pack's path (9 frames, no play frame late); room `$21` (the dragon)
@@ -267,12 +284,14 @@ reset's path runs, ending on the game's own cycle: the game is the original byte
 - **Level select**: Select while paused from the first room loads room `$0F`, then `$1C`, `$28`,
   `$39` and `$00` again (`$42`), Kuros standing at the door's place in each.
 
-- **A spawn point's enemy from a margin** (room `$1C`, reached by the level select): a point
-  kept for the left margin 37 pixels off (record 10, `WV_RECM` set by `wide_recdrop`) made its
-  enemy (kind `$3D`) at x 205, asleep (`WV_SLEEP` `$8A`) from its first call; one put by a poke
-  at record 8's place (x 493, the point 304 pixels right of the camera, registered from the
-  margin) asleep (`$88`) until the camera came to 225 (the point on the screen), then awake and
-  flying as the game's.
+- **The game's own enemies** (births: an enemy slot 11-18 going from kind 0 to a kind, matched
+  by kind and x within 24 pixels, or 24 of x pushed by OM for an edge spawn, within 30 frames):
+  rooms `$1C`, `$39` and `$28` (states made without the pack at margin 0), 3000 frames each
+  walking, jumping and attacking, margin 128, the margins' options on (7E1), against the
+  original: room `$1C` 133 of 133, room `$39` 3 of 3, none missing, none late, the RAM the
+  same frame for frame but the sprite page; room `$28` with the edge spawns off 64 of 64, the
+  RAM the same frame for frame; with them on, its generators' enemies born 128 pixels further
+  out (the option), and the games part from there.
 - **Room `$10`** (its own builder, bank 1 `$88A8`, reached by a test build's level select, room
   `$10` by its door 9): its items and an enemy in the right margin drawn (the builder's end
   `$8A80` giving the pass its first free entry).
@@ -374,7 +393,15 @@ game_at G_A9AA, $A9AA
 game_at G_A9B8, $A9B8
 game_at G_A9CB, $A9CB
 game_at G_8842, $8842
+game_at G_EB64, $EB64
+game_at G_EB69, $EB69
 
+; The cycles of the game's code that differ between the builds by a branch's page crossing:
+; the entry's BPL $EC1A at Europe's $EBB1 crosses a page (not the USA's $EB79). Europe's are given
+; by tools/build.py.
+.ifndef KIND_OBJ
+KIND_OBJ        = 10            ; an entry's object: LDA 4 PHA 3 BPL 3
+.endif
 OPT_ENEMIES     = $01           ; bit 0: margin_enemies
 OPT_NO_SLOWDOWN = $04           ; bit 2: no_slowdown
 OPT_FREEZE      = $20           ; bit 5: margin_freeze
@@ -465,7 +492,6 @@ WV_LO           = EXT + $201    ; scratch
 WV_HI           = EXT + $202
 WV_ORIG         = EXT + $203    ; the list entry tested is in the game's own band (1) or a margin's (0)
 WV_DXLO         = EXT + $204    ; the list entry's x less the camera's, low byte
-WV_RECO         = EXT + $205    ; the spawn point registered is on the screen (1) or in a margin (0)
 WV_X            = EXT + $206    ; the second pass: the page's next sprite
 WV_SLOT         = EXT + $207    ; the second pass: the object drawn
 WV_FLIP         = EXT + $208    ; its flip ($40) as the game's $18
@@ -483,7 +509,6 @@ WV_NPIC         = EXT + $213    ; the slotless pictures held
 WV_FREE         = EXT + $214    ; scratch: free item slots
 WV_SLEEP        = EXT + $220    ; per slot (19): 0 awake, 1 an asleep list entry, $80 + r asleep at spawn point r
 WV_SEEN         = EXT + $240    ; per slot (19): the kind seen at its last handler's call
-WV_RECM         = EXT + $260    ; per spawn point record (12): registered from a margin (1)
 WV_PICI         = EXT + $270    ; the slotless pictures (8): the list entry
 WV_PICS         = EXT + $278    ; and its sprite
 
@@ -499,14 +524,27 @@ KEEP_FREE       = 2             ; margin_reserve: item slots a margin's spawn le
 
 WV_FREE0        = EXT + $290    ; the page's first entry the game's builder left free (0: full)
 WV_SY           = EXT + $291    ; wide_free's Y
-WV_LIMN         = EXT + $292    ; within's limit
-WV_NX           = EXT + $293    ; wide_nmi's X
+WV_GOM          = EXT + $292    ; gen_om: the edge spawns' margin
+WV_LHOLD        = EXT + $294    ; a margin's list entry held: the scan's return replaced (1)
+WV_LRL          = EXT + $295    ; the scan's own return
+WV_LRH          = EXT + $296
+WV_LA           = EXT + $299    ; list_back's A and flags
+WV_LP           = EXT + $29A
+WV_LX           = EXT + $29B    ; the margin's entry held: its index
+WV_LRNG         = EXT + $29C    ; and the game's $5E
+WV_LZP          = EXT + $2A0    ; and the game's scratch $00-$19 (26)
+LZP_N           = $1A
+WV_HHOLD        = EXT + $297    ; a margin's object in the spells' test: 2 held, 1 the return replaced
+WV_HX           = EXT + $298    ; wide_hit's X
+WV_HRL          = EXT + $29D    ; the spells' loop's own return
+WV_HRH          = EXT + $29E
 
 ; The game.
 CAMERA_X        = $53
 CAMERA_XH       = $54
 CAMERA_Y        = $55
 CAMERA_YH       = $56
+WIDTH           = $40           ; the room's last screen across
 ROOM            = $42
 OBJ_KIND        = $02BE         ; per slot (19): the object's kind (0 free, 1 Kuros)
 OBJ_X           = $0213
@@ -532,23 +570,14 @@ FARCALL         = $FFC0
 ; ---------------------------------------------------------------------------------------------
 ; The NMI (component margin_enemies; every bank's $FFDD, in place of PHA / LDA #$00, then the
 ; game's STA $8000 (bank 0) and JMP ($0452)): the same, from the zone, its time given back: PHA 3,
-; LDA 2, STA 4 and JMP ($0452) 5 against the hook's JMP 3, 11 cycles; and the NMI's own 7 entry
-; cycles when it came in the zone's code, where the core runs them held (brief item 25: a charge
-; can bring the vertical blank on in the zone, the original being then in the game's code).
+; LDA 2, STA 4 and JMP ($0452) 5 against the hook's JMP 3, 11 cycles (an NMI's entry in the
+; zone's code is the game's time in the core: not charged here).
 wide_nmi:
     PHA
-    STX      WV_NX
-    TSX
-    LDA      $0104,X                ; the return address' high byte
-    CMP      #$20
-    BCC      :+
-    CMP      #$30
-    BCS      :+
-    LDA      #7
+    PHP
+    LDA      #11
     STA      WIDE_CHARGE
-:   LDA      #11
-    STA      WIDE_CHARGE
-    LDX      WV_NX
+    PLP                             ; the interrupted flags, then the game's LDA's
     LDA      #$00
     STA      $8000
     JMP      ($0452)
@@ -558,10 +587,11 @@ wide_nmi:
 ; JSR $FFC0, the last call of the playing frame, after the status bar's split): the game's call
 ; (bank 1 $8AD0, Kuros' next picture), the objects' margin of the next frame, then the second
 ; sprite pass: the margins' objects, drawn after the game's sprites into the page's free entries,
-; held (no frame time). NOPs follow, into the game's wait (JMP $87F1). Its time: the JSR 6 and
-; the four NOPs 8 against the game's loads 4 and JSR 6 (held here): DEBT 4.
+; held (no frame time). NOPs follow, into the game's wait (JMP $87F1). Its time where the game
+; spends it: the loads 4 and the JSR 6 before the call against the hook's JSR 6 (CHARGE 4), the
+; four NOPs 8 after it (DEBT 8).
 wide_tail:
-    DEBT     4
+    CHARGE   4
     LDA      #$01
     LDY      #$0C
     JSR      FARCALL
@@ -587,26 +617,11 @@ wide_tail:
     AND      #OPT_NO_SLOWDOWN
     BNE      :+
     STA      WIDE_OVERCLOCK
-:   LDA      ROOM                   ; a new room: the pictures dropped, and the margins'
-    CMP      WV_ROOM                ; objects still marked (an asleep one never runs the handler
-    BEQ      @same                  ; that would end it there, and its sprite belongs to the
-    STA      WV_ROOM                ; last room's tables)
-    LDA      #$00
-    STA      WV_NPIC
-    LDX      #18
-:   LDA      WV_SLEEP,X
+:   LDA      WV_OM
     BEQ      :+
-    LDA      #$00
-    STA      WV_SLEEP,X
-    STA      OBJ_KIND,X
-    STA      WV_SEEN,X
-:   DEX
-    BNE      :--
-@same:
-    LDA      WV_OM
-    BNE      :+
+    JSR      wide_pass
+:   DEBT     8
     RTS
-:   JMP      wide_pass
 
 ; ---------------------------------------------------------------------------------------------
 ; The room's list (bank 0 $EAC2, each frame 4 of its entries: kind, x, y; positive kinds are
@@ -658,10 +673,118 @@ wide_listx:
 @orig:
     INC      WV_ORIG
 @keep:
-    LDA      WV_HI
+    LDA      WV_ORIG
+    BNE      :+
+    JSR      list_hold              ; a margin's: the game's work on it held
+:   LDA      WV_HI
     JMP      G_EB38
 @far:
     JMP      G_EB5F
+
+; A margin's list entry (from wide_listx): the game's work on it from here, which the original
+; does not do (its test down $EB38, its make $EBE2 or registration $EB87), runs held, until the
+; scan goes on to its next entry ($EB5F, wide_next) or returns (its return replaced by
+; list_back). WV_LHOLD: 2 held, 1 the return replaced only. The entry's index, the game's
+; scratch and its $5E are kept: an accepted entry ends the scan, which the original, rejecting
+; it, does not; list_back gives them back and goes on with the scan as the original ($EB5F).
+list_hold:
+    STX      WV_LX
+    LDY      #LZP_N - 1
+:   LDA      $0000,Y
+    STA      WV_LZP,Y
+    DEY
+    BPL      :-
+    LDA      $5E
+    STA      WV_LRNG
+    LDA      WV_LHOLD
+    BNE      :+
+    TSX                             ; the scan's return, under this JSR's
+    LDA      $0103,X
+    STA      WV_LRL
+    LDA      $0104,X
+    STA      WV_LRH
+    LDA      #<(list_back - 1)
+    STA      $0103,X
+    LDA      #>(list_back - 1)
+    STA      $0104,X
+    LDX      WV_LX
+:   LDA      #$02
+    STA      WV_LHOLD
+    LDA      #$01
+    STA      WIDE_HOLD
+    RTS
+
+; The scan's return: the hold off, the scan's RTS (run held) given back when it was, A and the
+; flags kept.
+list_back:
+    PHP
+    STA      WV_LA
+    PLA
+    STA      WV_LP
+    LDA      WV_LHOLD
+    CMP      #$02
+    LDA      #$00
+    STA      WV_LHOLD
+    STA      WIDE_HOLD
+    BCC      @ret
+    LDA      WV_LRH                 ; ended on a margin's entry: the scan goes on as the original
+    PHA
+    LDA      WV_LRL
+    PHA
+    LDY      #LZP_N - 1
+:   LDA      WV_LZP,Y
+    STA      $0000,Y
+    DEY
+    BPL      :-
+    LDA      WV_LRNG
+    STA      $5E
+    LDX      WV_LX
+    JMP      G_EB5F
+@ret:
+    LDA      WV_LRH
+    PHA
+    LDA      WV_LRL
+    PHA
+    LDA      WV_LP
+    PHA
+    LDA      WV_LA
+    PLP
+    RTS
+
+; The scan's next entry (component margin_enemies; bank 0 $EB5F, in place of INX / CPX $52 / BNE
+; $EB69): the hold of a margin's entry off; the game's INX 2, CPX 3 and BNE 3 (2 at the list's
+; end) against the hook's JMP 3.
+wide_next:
+    PHA
+    LDA      WV_LHOLD
+    CMP      #$02
+    BNE      @go
+    LDA      #$00
+    STA      WIDE_HOLD
+    LDA      #$01
+    STA      WV_LHOLD
+    LDX      WV_LX
+    TYA
+    PHA
+    LDY      #LZP_N - 1             ; the game's scratch and $5E given back
+:   LDA      WV_LZP,Y
+    STA      $0000,Y
+    DEY
+    BPL      :-
+    LDA      WV_LRNG
+    STA      $5E
+    PLA
+    TAY
+    CHARGE   3                      ; the hook's JMP, run held
+@go:
+    PLA
+    INX
+    CPX      $52
+    BNE      :+
+    CHARGE   7 - 3
+    JMP      G_EB64
+:   CHARGE   8 - 3
+    JMP      G_EB69
 
 ; The time of the game's test across ($EB19-$EB37, 31 bytes) on this entry, as the original
 ; takes its path (the JMP 3 of the hook paid): the high byte 0, 10 cycles; 1, 21 under 48 or 23;
@@ -695,127 +818,6 @@ listx_charge:
     STY      WIDE_CHARGE
     RTS
 
-; A spawn point's registration (bank 0 $EB7B, in place of LDA $06 / ORA $05 / BNE / LDA $07 /
-; CMP #$C0 / BCS: on the screen, across and down): down as the game's, across within
-; [-OM, 256 + OM) of the camera. WV_RECO tells whether it is on the screen.
-wide_rec:
-    LDY      #9 - 3                 ; the original's time, its JMP 3 paid: across off 9 cycles,
-    LDA      $06                    ; down off 16, on the screen 15
-    ORA      $05
-    BNE      :+
-    LDY      #16 - 3
-    LDA      $07
-    CMP      #$C0
-    BCS      :+
-    LDY      #15 - 3
-:   STY      WIDE_CHARGE
-    LDA      $06
-    BNE      @no
-    LDA      $07
-    CMP      #$C0
-    BCS      @no
-    LDA      #$01
-    STA      WV_RECO
-    LDA      $05
-    BEQ      @yes
-    DEC      WV_RECO
-    LDY      WV_OM
-    BEQ      @no
-    CMP      #$01
-    BEQ      @right
-    LDA      WV_DXLO                ; $FF: x >= -OM
-    CMP      WV_LIM
-    BCS      @yes
-    BCC      @no
-@right:
-    LDA      WV_DXLO                ; 1: x < 256 + OM
-    CMP      WV_OM
-    BCC      @yes
-@no:
-    JMP      G_EBA9
-@yes:
-    JMP      G_EB87
-
-; A spawn point registered (bank 0 $EBB7, in place of STA $034F,Y): its margin's mark.
-wide_recset:
-    STA      REC_KIND,Y
-    DEBT     1                      ; the JSR 6 against the game's STA 5
-    LDA      WV_RECO
-    EOR      #$01
-    STA      WV_RECM,Y
-    RTS
-
-; The spawn points dropped off the screen in the rooms $1C, $20, $2A and $39 (bank 0 $EAE2, in
-; place of the game's test: kept on the screen): kept within [-OM, 256 + OM) across.
-wide_recdrop:
-    JSR      recdrop_charge
-    LDA      REC_X,X
-    SEC
-    SBC      CAMERA_X
-    STA      WV_LO
-    LDA      REC_XH,X
-    SBC      CAMERA_XH
-    BEQ      @down
-    LDY      WV_OM
-    BEQ      @drop
-    CMP      #$01
-    BEQ      @right
-    CMP      #$FF
-    BNE      @drop
-    LDA      WV_LO
-    CMP      WV_LIM
-    BCS      @margin
-    BCC      @drop
-@right:
-    LDA      WV_LO
-    CMP      WV_OM
-    BCS      @drop
-@margin:
-    LDA      #$01                   ; kept for a margin, where the original drops it: its
-    STA      WV_RECM,X              ; enemies are the margins' (wide_loop)
-@down:
-    LDA      REC_Y,X
-    SEC
-    SBC      CAMERA_Y
-    TAY
-    LDA      REC_YH,X
-    SBC      CAMERA_YH
-    BNE      @drop
-    CPY      #$C0
-    BCS      @drop
-    JMP      G_EB06
-@drop:
-    JMP      G_EB01
-
-; The time of the game's test ($EAE2-$EB00) on record X as the original takes its path, its
-; JMP 3 paid: across off 16 cycles, down off 36, under the screen 39, kept 40. A and Y changed.
-recdrop_charge:
-    LDA      REC_X,X
-    SEC
-    SBC      CAMERA_X
-    LDA      REC_XH,X
-    SBC      CAMERA_XH
-    BEQ      :+
-    LDY      #16 - 3
-    BNE      @c
-:   LDA      REC_Y,X
-    SEC
-    SBC      CAMERA_Y
-    STA      WV_LO
-    LDA      REC_YH,X
-    SBC      CAMERA_YH
-    BEQ      :+
-    LDY      #36 - 3
-    BNE      @c
-:   LDY      #39 - 3
-    LDA      WV_LO
-    CMP      #$C0
-    BCS      @c
-    LDY      #40 - 3
-@c:
-    STY      WIDE_CHARGE
-    RTS
-
 ; An entry of the list taken (bank 0 $EB75, in place of LDA $058F,X / PHA / BPL $EBE2, X the
 ; entry): its kind pushed as the game's; a spawn point goes on to the game's registration
 ; ($EB7B), an object to its make ($EBE2). An object of a margin waits (the kind pulled and the
@@ -828,7 +830,7 @@ wide_kind:
     BPL      :+
     CHARGE   9 - 3
     JMP      G_EB7B
-:   CHARGE   10 - 3
+:   CHARGE   KIND_OBJ - 3
     LDA      WV_ORIG
     BNE      @go
     LDY      #ITEM_FIRST            ; already made (the game's own test, $EBE4): the game's way
@@ -945,22 +947,23 @@ pic_drop:
 ; ---------------------------------------------------------------------------------------------
 ; The objects' loop (component margin_enemies; bank 7 $8012, the bank's table entry of the loop
 ; $A9AA, called once each playing frame, JMP $A9AA now JMP wide_loop): the game's loop over the
-; slots 1-18, each object's handler called ($A9CB), here held, its time given back (LDX 2 once,
-; then TXA 2 / PHA 3 / JSR 6 / PLA 4 / TAX 2 / INX 2 / CPX 2 / BNE 3 each, the last BNE 2; the
-; table's JMP and the handlers' RTS are the game's own). An object of the margins (a list entry
-; made in a margin, an enemy born at a spawn point registered from one: WV_SLEEP), which the
-; original game does not have yet, until it reaches the game's band (x and y within [-48, 304)
-; of the camera; for such an enemy, also its point on the screen, the game's registration test):
-; with margin_freeze asleep, its handler not called (the slot's time as an empty slot's, the
-; dispatch to kind 0), without it awake, its handler run held (no frame time). A new object
-; (its kind changed since the last call) is the game's, unless it was born where a margin's
-; spawn point is.
+; slots 1-18, each object's handler called ($A9CB), here held, its time given back where the
+; game spends it (LDX 2 once; TXA 2 / PHA 3 / JSR 6 before each handler, PLA 4 / TAX 2 / INX 2 /
+; CPX 2 / BNE 3 after it, the last BNE 2; the table's JMP and the handlers' RTS are the game's
+; own). A list object made in a margin (wide_made: WV_SLEEP), which the original game does not
+; have yet, until it reaches the game's band (x and y within [-48, 304) of the camera): with
+; margin_freeze asleep, its handler not called, without it run held (no frame time); either way
+; its slot costs the original's empty slot (the dispatch to kind 0). Past the objects' band
+; ([-256, 512), the builder's, which skips it) it is removed. The spawn points' enemies are the
+; game's alone: a point is registered as in the original, on the screen (a point registered from
+; a margin took the spawners' turns, which pick a record by the frame's count, and its enemies
+; the game's slots: the game's own spawns were not made, REVIEW point 2).
 EMPTY_SLOT      = 42            ; $A9CB with kind 0: its tests, the table's dispatch, the RTS
 wide_loop:
     CHARGE   2
     LDX      #$01
 @slot:
-    CHARGE   24
+    CHARGE   11
     TXA
     PHA
     LDA      OBJ_KIND,X
@@ -975,125 +978,58 @@ wide_loop:
     TAX
     INX
     CPX      #$13
-    BNE      @slot
-    DEBT     1                      ; (the last BNE)
+    BEQ      @end
+    CHARGE   13
+    JMP      @slot
+@end:
+    CHARGE   12
     JSR      G_A9B8                 ; the game's loop's end, its RTS the game's
     RTS
 @new:
-    STA      WV_SEEN,X
+    STA      WV_SEEN,X              ; a new object (wide_made marks a margin's when it makes it)
     LDA      #$00
     STA      WV_SLEEP,X
-    LDY      #11                    ; born at a margin's spawn point? (the spawners place it
-@rec:                               ; at the point's x + 0, 11 or 13, y - 26, bank 0 $A360,
-    LDA      WV_RECM,Y              ; $AECE-$B061, $B333, bank 4 $F52E; within 32 across and
-    BEQ      @nrec                  ; 48 down of it)
-    LDA      REC_KIND,Y
-    BEQ      @nrec
-    LDA      #32
-    STA      WV_LIMN
-    LDA      OBJ_X,X
-    SEC
-    SBC      REC_X,Y
-    STA      WV_LO
-    LDA      OBJ_XH,X
-    SBC      REC_XH,Y
-    JSR      within
-    BCC      @nrec
-    LDA      #48
-    STA      WV_LIMN
-    LDA      OBJ_Y,X
-    SEC
-    SBC      REC_Y,Y
-    STA      WV_LO
-    LDA      OBJ_YH,X
-    SBC      REC_YH,Y
-    JSR      within
-    BCC      @nrec
-    JSR      rec_on_screen
-    BCC      @nrec
-    TYA
-    ORA      #$80
-    STA      WV_SLEEP,X
-    BNE      @marked
-@nrec:
-    DEY
-    BPL      @rec
-    BMI      @go
+    BEQ      @go
 @marked:
-    BMI      @point
-    JSR      item_in_band           ; a list entry: the game's band
+    JSR      obj_far
+    BCS      @remove
+    JSR      item_in_band           ; the game's band reached: awake
     BCS      @wake
-    BCC      @margin
-@point:
-    AND      #$7F
-    TAY
-    LDA      REC_KIND,Y
-    BNE      :+
-    LDA      #$01                   ; the point dropped (out of the margin): as a list entry's,
-    STA      WV_SLEEP,X             ; until the game's band
-    BNE      @marked
-:   JSR      rec_on_screen
-    BCC      @wake                  ; the point on the screen
-    LDA      WIDE_OPTIONS           ; awake (margin_freeze off): its own place in the band too
-    AND      #OPT_FREEZE
-    BNE      @margin
-    JSR      item_in_band
-    BCS      @wake
-@margin:
     LDA      WIDE_OPTIONS
     AND      #OPT_FREEZE
     BEQ      @held
-    CHARGE   EMPTY_SLOT             ; asleep
+@empty:
+    CHARGE   EMPTY_SLOT             ; asleep: the original's empty slot
     JMP      @next
 @held:
+    CHARGE   EMPTY_SLOT             ; the original's empty slot, then the handler held
     HOLD_ON
     JSR      G_A9CB
     HOLD_OFF
     JMP      @next
+@remove:
+    LDA      #$00
+    STA      OBJ_KIND,X
+    STA      WV_SLEEP,X
+    STA      WV_SEEN,X
+    BEQ      @empty
 @wake:
     LDA      #$00
     STA      WV_SLEEP,X
     JMP      @go
 
-; A the high byte, WV_LO the low one of a difference: the carry set within [-WV_LIMN, WV_LIMN).
-within:
-    BEQ      @pos
-    CMP      #$FF
-    BNE      @out
-    LDA      WV_LO
-    CLC
-    ADC      WV_LIMN
-    RTS
-@pos:
-    LDA      WV_LO
-    CMP      WV_LIMN
-    BCS      @out
-    SEC
-    RTS
-@out:
-    CLC
-    RTS
-
-; Y the spawn point: the carry set while it is off the screen (the game's test, $EB7B).
-rec_on_screen:
-    LDA      REC_X,Y
+; X the slot: the carry set when its object is past the objects' band, [-256, 512) across.
+obj_far:
+    LDA      OBJ_X,X
     SEC
     SBC      CAMERA_X
-    LDA      REC_XH,Y
+    LDA      OBJ_XH,X
     SBC      CAMERA_XH
-    BNE      @off
-    LDA      REC_Y,Y
-    SEC
-    SBC      CAMERA_Y
-    STA      WV_LO
-    LDA      REC_YH,Y
-    SBC      CAMERA_YH
-    BNE      @off
-    LDA      WV_LO
-    CMP      #$C0
+    CMP      #$FF
+    BEQ      :+
+    CMP      #$02
     RTS
-@off:
-    SEC
+:   CLC
     RTS
 
 ; X the slot: the carry set when its object is within [-48, 304) of the camera across and down.
@@ -1138,17 +1074,104 @@ band_304:
 
 ; The spells' hits (component margin_enemies; bank 0 $8E3F, in place of LDA $02BE,X / BEQ, the
 ; loop of Kuros' spells against the objects): with margin_freeze an asleep object is passed over
-; as a free slot. The JSR 6 against the game's LDA 4: DEBT 2.
+; as a free slot, and so is any margin's object with kuros_attacks_4_3 (the original's spells,
+; unseen past the screen's edge, find nothing there). The JSR 6 against the game's LDA 4: DEBT 2.
+; Else the spells' test on a margin's object, which the original does not do (its slot free:
+; LDA 4, BEQ 3 and JMP $8ECA 3, the JSR's 6 paid), runs held, to the next slot ($8ECA,
+; wide_hnext) or, a hit, to the loop's return (replaced by hit_back).
 wide_hit:
-    DEBT     2
-    LDA      WIDE_OPTIONS
-    AND      #OPT_FREEZE
-    BEQ      :+
     LDA      WV_SLEEP,X
-    BNE      :++
-:   LDA      OBJ_KIND,X
+    BEQ      @game
+    LDA      WIDE_OPTIONS
+    AND      #OPT_FREEZE | OPT_ATTACKS_4_3
+    BNE      @free
+    LDA      OBJ_KIND,X
+    BEQ      @game
+    CHARGE   10 - 6
+    STX      WV_HX
+    LDA      WV_HHOLD
+    BNE      :+
+    TSX                             ; the loop's return, under this JSR's
+    LDA      $0103,X
+    STA      WV_HRL
+    LDA      $0104,X
+    STA      WV_HRH
+    LDA      #<(hit_back - 1)
+    STA      $0103,X
+    LDA      #>(hit_back - 1)
+    STA      $0104,X
+:   LDA      #$02
+    STA      WV_HHOLD
+    STA      WIDE_HOLD
+    LDX      WV_HX
+    LDA      OBJ_KIND,X
     RTS
-:   LDA      #$00
+@game:
+    DEBT     2
+    LDA      OBJ_KIND,X
+    RTS
+@free:
+    DEBT     2
+    LDA      #$00
+    RTS
+
+; The spells' next slot (component margin_enemies; bank 0 $8ECA, in place of INX / CPX #$12):
+; a margin's object's test ends, its hold off (the INX 2 and CPX 2, run in the zone, given).
+; Else the JSR 6 against the game's 4: DEBT 2.
+wide_hnext:
+    PHA
+    LDA      WV_HHOLD
+    CMP      #$02
+    BNE      @game
+    LDA      #$01
+    STA      WV_HHOLD
+    LDA      #$00
+    STA      WIDE_HOLD
+    CHARGE   4
+    PLA
+    INX
+    CPX      #$12
+    RTS
+@game:
+    DEBT     2
+    PLA
+    INX
+    CPX      #$12
+    RTS
+
+; The spells' loop return, after a margin's object was in it: the hold off, the return given
+; back (the frame from then on is not the original's when a spell hit a margin's object).
+hit_back:
+    PHP
+    PHA
+    LDA      #$00
+    STA      WV_HHOLD
+    STA      WIDE_HOLD
+    PLA
+    PLP
+    PHA
+    PHA
+    PHP
+    PHA
+    TSX
+    LDA      WV_HRH
+    STA      $0104,X
+    LDA      WV_HRL
+    STA      $0103,X
+    PLA
+    PLP
+    RTS
+
+; The sprite builders' slot test (component margin_enemies; bank 1 $83F2, $85BA, $8680 and room
+; $10's $88F9, in place of LDA $02BE,Y): a margin's object is an empty slot to them, as in the
+; original (the second pass draws it). The JSR 6 against the LDA 4: DEBT 2.
+wide_bkind:
+    DEBT     2
+    LDA      WV_SLEEP,Y
+    BEQ      :+
+    LDA      #$00
+    RTS
+:   LDA      OBJ_KIND,Y
     RTS
 
 ; ---------------------------------------------------------------------------------------------
@@ -1498,37 +1521,68 @@ pass_pictures:
 ; CMP $40, the room's last screen: past it the other side is tried, as the game does).
 wide_genl:
     CHARGE   8
-    LDA      CAMERA_X
+    LDA      CAMERA_X               ; the original's place, camera - 32
     SEC
     SBC      #$20
     STA      WV_LO
     LDA      CAMERA_XH
     SBC      #$00
     STA      WV_HI
+    BMI      gen_place              ; out of the room: the original's other choice
+    JSR      gen_om
     LDA      WV_LO
     SEC
-    SBC      WV_OM
-    STA      OBJ_X,X
+    SBC      WV_GOM
+    STA      WV_SXL
     LDA      WV_HI
     SBC      #$00
+    BMI      gen_place              ; pushed out of the room: the original's place
+    STA      WV_HI
+    LDA      WV_SXL
+    STA      WV_LO
+gen_place:
+    LDA      WV_LO
+    STA      OBJ_X,X
+    LDA      WV_HI
     RTS
 
 wide_genr:
     CHARGE   8
-    LDA      CAMERA_X
+    LDA      CAMERA_X               ; the original's place, camera + 288
     CLC
     ADC      #$20
     STA      WV_LO
     LDA      CAMERA_XH
     ADC      #$01
     STA      WV_HI
+    CMP      WIDTH                  ; past the room's last screen: the original's other choice
+    BEQ      :+
+    BCS      gen_place
+:   JSR      gen_om
     LDA      WV_LO
     CLC
-    ADC      WV_OM
-    STA      OBJ_X,X
+    ADC      WV_GOM
+    STA      WV_SXL
     LDA      WV_HI
     ADC      #$00
-    RTS
+    CMP      WIDTH
+    BEQ      :+
+    BCS      gen_place              ; pushed out of the room: the original's place
+:   STA      WV_HI
+    LDA      WV_SXL
+    STA      WV_LO
+    JMP      gen_place
+
+; WV_GOM the objects' margin of the edge spawns: OM, 0 with margin_enemies off (the original).
+gen_om:
+    LDA      #$00
+    STA      WV_GOM
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ENEMIES
+    BEQ      :+
+    LDA      WV_OM
+    STA      WV_GOM
+:   RTS
 
 ; ---------------------------------------------------------------------------------------------
 ; No slowdown (component no_slowdown; bank 0 $87BE, in place of JSR $CA8E, the playing frame's
@@ -1559,20 +1613,40 @@ wide_smooth:
     RTS
 
 ; ---------------------------------------------------------------------------------------------
-; The playing frame's start (component margin_enemies; bank 0 $87B5, in place of LDA $2002):
-; the sprite page's high bytes cleared (the NMI's DMA has just taken those of the last pass), so
-; that a frame or a screen without the second pass (a frame cut by the next NMI, the pause, the
-; spell screen, the map, a room's change) shows no sprite in a margin; the high bytes kept per
-; page.
+; The playing frame's start (component margin_enemies; bank 0 $87B8, in place of LDA $1A / AND
+; #$10, the Start test, after the game's LDA $2002): the sprite page's high bytes cleared (the
+; NMI's DMA has just taken those of the last pass), so that a frame or a screen without the
+; second pass (a frame cut by the next NMI, the pause, the spell screen, the map, a room's change)
+; shows no sprite in a margin; the high bytes kept per page. A new room ($42 changed, whatever
+; the frame did before) drops the pictures and removes the margins' objects still marked: an
+; asleep one never runs the handler that would end it there, and its sprite belongs to the last
+; room's tables. The JSR 6 and NOP 2 against LDA 3 / AND 2: DEBT 3.
 wide_start:
-    DEBT     2                      ; the JSR 6 against the game's LDA 4
+    DEBT     3
     LDA      #$00
     STA      WV_FREE0               ; (the builder's end, wide_free, sets it)
     LDA      #LAYOUT
     STA      WIDE_LAYOUT
     LDA      #$07
     STA      WIDE_PAGE
-    LDA      $2002
+    LDA      ROOM
+    CMP      WV_ROOM
+    BEQ      @same
+    STA      WV_ROOM
+    LDA      #$00
+    STA      WV_NPIC
+    LDX      #18
+:   LDA      WV_SLEEP,X
+    BEQ      :+
+    LDA      #$00
+    STA      WV_SLEEP,X
+    STA      OBJ_KIND,X
+    STA      WV_SEEN,X
+:   DEX
+    BNE      :--
+@same:
+    LDA      $1A
+    AND      #$10
     RTS
 
 ; ---------------------------------------------------------------------------------------------
@@ -1608,7 +1682,17 @@ wide_near:
     BCS      :+
     LDA      #26 - 16
 :   STA      WIDE_DEBT
+    LDA      WV_OM                  ; no objects' margin: the game's own 8 bits
+    BNE      :+
     LDA      OBJ_X,X
+    SEC
+    SBC      OBJ_X
+    BCS      @end
+    EOR      #$FF
+    ADC      #$01
+@end:
+    RTS
+:   LDA      OBJ_X,X
     SEC
     SBC      OBJ_X
     STA      WV_LO
@@ -1756,13 +1840,13 @@ SOURCE_CRC = 0x2328046E         # IronSword - Wizards & Warriors II (USA), data 
 EUROPE_GAME = {0x8E2A: 0x8E40, 0x9D61: 0x9D77, 0x9D82: 0x9D98, 0x9CDA: 0x9CF0,
                0xCA8E: 0xCAC6, 0xEEEF: 0xEF27, 0xEB38: 0xEB70, 0xEB5F: 0xEB97, 0xEB87: 0xEBBF,
                0xEBA9: 0xEBE1, 0xEB01: 0xEB39, 0xEB06: 0xEB3E, 0xEB7B: 0xEBB3, 0xEBE2: 0xEC1A,
-               0xEC16: 0xEC4E, 0xECB7: 0xECEF, 0xF3FB: 0xF433, 0xF40C: 0xF444, 0x87F1: 0x87FC, 0x8842: 0x884D,
+               0xEC16: 0xEC4E, 0xECB7: 0xECEF, 0xF3FB: 0xF433, 0xF40C: 0xF444, 0x87F1: 0x87FC, 0x8842: 0x884D, 0xEB64: 0xEB9C, 0xEB69: 0xEBA1,
                0xB113: 0xB0EC, 0xB142: 0xB11B, 0xAEED: 0xAEC6, 0xAFBF: 0xAF98, 0xACF3: 0xACCC,
                0xADF0: 0xADC9, 0xAB3B: 0xAB14, 0xAC17: 0xABF0, 0xA93D: 0xA916, 0xAA3C: 0xAA15}
 EUROPE_MOVED = {
-    (0, 0x87EA): (0, 0x87F5), (0, 0x87B5): (0, 0x87C0),
+    (0, 0x87EA): (0, 0x87F5), (0, 0x87B5): (0, 0x87C0), (0, 0x87B8): (0, 0x87C3),
     (0, 0x87BE): ((0, 0x87C9), '20 c6 ca'), (0, 0x87C8): ((0, 0x87D3), '20 27 ef'),
-    (0, 0x87DC): ((0, 0x87E7), '20 40 8e'), (0, 0x87DF): (0, 0x87EA), (0, 0x84B3): (0, 0x84BF), (0, 0x8E3F): (0, 0x8E55),
+    (0, 0x87DC): ((0, 0x87E7), '20 40 8e'), (0, 0x87DF): (0, 0x87EA), (0, 0x84B3): (0, 0x84BF), (0, 0x8E3F): (0, 0x8E55), (0, 0x8ECA): (0, 0x8EE0),
     (0, 0x9119): (0, 0x912F), (0, 0x915B): (0, 0x9171), (0, 0x917F): (0, 0x9195),
     (0, 0x91BE): (0, 0x91D4), (0, 0x9247): (0, 0x925D), (0, 0x92B6): (0, 0x92CC),
     (0, 0x930B): (0, 0x9321), (0, 0x9332): (0, 0x9348), (0, 0x94C6): (0, 0x94DC),
@@ -1775,7 +1859,9 @@ EUROPE_MOVED.update({(0, usa): (0, eu) for usa, eu in EUROPE_GAME.items() if usa
 BUILDS = {
     0x2328046E: (NAME, 'ntsc', {}, (), {}),
     0x694C801F: ('IronSword: Wizards & Warriors II (Europe) widescreen', 'pal', EUROPE_MOVED,
-                 tuple(f'G_{usa:04X}={eu}' for usa, eu in EUROPE_GAME.items()), EUROPE_GAME),
+                 tuple(f'G_{usa:04X}={eu}' for usa, eu in EUROPE_GAME.items())
+                 # its branches' page crossings (src/wide.s: KIND_OBJ)
+                 + ('KIND_OBJ=11',), EUROPE_GAME),
 }
 
 
@@ -1799,26 +1885,28 @@ HOOKS = [
 OPTIONS = [
     # The objects in the margins: the frame's end (bank 0 $87EA, the last call, bank 1 $8AD0,
     # after the status bar's split): the objects' margin of the next frame and the second sprite
-    # pass; the room's list (bank 0): its band across ($EB19), a spawn point's registration
-    # ($EB7B) and its mark ($EBB7), the points kept in the rooms that drop them ($EAE2), an entry
-    # taken ($EB75: the reserve's and the pictures' gate) and an object made ($EC39: the sleep's
-    # mark). Their bits (margin_freeze, its tint, margin_reserve, margin_freeze_slotless,
+    # pass; the room's list (bank 0): its band across ($EB19, a margin's entry held and the scan
+    # going on past it as the original's), an entry taken ($EB75: the reserve's and the pictures'
+    # gate) and an object made ($EC39: the sleep's mark). Spawn points stay the game's (registered
+    # on the screen only). Their bits (margin_freeze, its tint, margin_reserve, margin_freeze_slotless,
     # ironsword's attacks) are read by the code.
     ('margin_enemies', 'Treasures and enemies in the margins', 'Trésors et ennemis dans les marges', [
         ((0, 0x87EA), 'a9 01 a0 0c 20 c0 ff', lambda s: jsr(s['wide_tail'])),
         ((0, 0xEB19), 'bd b4 04 e5 54 f0 18 c9 01 d0 08 a4 05 c0 30 90 0e b0 33 c9 ff d0 2f a4 05 '
                       'c0 d0 b0 02 90 27', lambda s: jmp(s['wide_listx'])),
-        ((0, 0xEB7B), 'a5 06 05 05 d0 28 a5 07 c9 c0 b0 22', lambda s: jmp(s['wide_rec'])),
-        ((0, 0xEBB7), '99 4f 03', lambda s: jsr(s['wide_recset'])),
-        ((0, 0xEAE2), 'bd 5b 03 38 e5 53 bd 67 03 e5 54 d0 12 bd 73 03 38 e5 55 a8 bd 7f 03 e5 56 '
-                      'd0 04 c0 c0 90 05', lambda s: jmp(s['wide_recdrop'])),
         ((0, 0xEB75), 'bd 8f 05 48 10 67', lambda s: jmp(s['wide_kind'])),
         ((0, 0xEC39), 'a5 51 aa 99 30 03', lambda s: jsr(s['wide_made'])),
         # The NMI (every bank's $FFDD, PHA / LDA #$00 before the game's STA $8000 and JMP
-        # ($0452)): its time given back, and the NMI's entry when it came in the zone.
+        # ($0452)): its time given back (an entry in the zone is game time in the core).
     ] + [((b, 0xFFDD), '48 a9 00', lambda s: jmp(s['wide_nmi'])) for b in range(8)] + [
-        # The playing frame's start (LDA $2002): the page's high bytes cleared after the DMA.
-        ((0, 0x87B5), 'ad 02 20', lambda s: jsr(s['wide_start'])),
+        # The playing frame's start (LDA $1A / AND #$10 after the game's LDA $2002): the page's
+        # high bytes cleared after the DMA, a new room's margin objects and pictures removed.
+        ((0, 0x87B8), 'a5 1a 29 10', lambda s: jsr(s['wide_start'])),
+        # The list's next entry (INX / CPX $52 / BNE): a margin entry's hold ended, the game's
+        # scratch, $5E and the entry's index given back.
+        ((0, 0xEB5F), 'e8 e4 52 d0 05', lambda s: jmp(s['wide_next'])),
+        # The sprite builders' slot tests (bank 1, LDA $02BE,Y): a margin's object an empty slot.
+    ] + [((1, a), 'b9 be 02', lambda s: jsr(s['wide_bkind'])) for a in (0x83F2, 0x85BA, 0x8680, 0x88F9)] + [
         # Two handlers' tests of Kuros' nearness across on 8 bits (bank 4 $F5CF, bank 7 $B606),
         # on 16 bits.
         ((4, 0xF5CF), 'bd 13 02 38 ed 13 02 b0 04 49 ff 69 01', lambda s: jsr(s['wide_near'])),
@@ -1829,10 +1917,12 @@ OPTIONS = [
         ((1, 0x8A80), 'a9 f8 9d 00 07', lambda s: jsr(s['wide_free']) + bytes([0x60])),
         # The objects' loop (bank 7's table entry $8012, JMP $A9AA, called once each playing
         # frame): run from the zone, its time given back, margin_freeze's sleep (a bit the code
-        # reads) and the margins' objects held; the spells' hits on the objects (bank 0 $8E3F):
-        # an asleep one passed over.
+        # reads) and the margins' objects held; the spells' hits on the objects (bank 0 $8E3F) and
+        # their next slot ($8ECA, INX / CPX #$12): a margin's object passed over with margin_freeze
+        # or kuros_attacks_4_3, else its test held.
         ((7, 0x8012), '4c aa a9', lambda s: jmp(s['wide_loop'])),
         ((0, 0x8E3F), 'bd be 02', lambda s: jsr(s['wide_hit'])),
+        ((0, 0x8ECA), 'e8 e0 12', lambda s: jsr(s['wide_hnext'])),
     ]),
     # Edge spawns: the generators' x at the left and the right edges (bank 0 $F3E1 and its copy,
     # bank 4 $F9DD).
@@ -1846,8 +1936,8 @@ OPTIONS = [
 ]
 # The game's code the hack relies on: (place, length): the reset's wait, the list's ways on, the
 # game's call of Kuros' picture, the sprite tables of bank 1, the generators' ways on.
-CHECKS = [((0, 0x801C), 0x05), ((0, 0xEB38), 0x02), ((0, 0xEB5F), 0x03), ((0, 0xEB87), 0x02),
-          ((0, 0xEBA9), 0x03), ((0, 0xEB01), 0x05), ((0, 0xEB06), 0x02), ((0, 0xEBE2), 0x05),
+CHECKS = [((0, 0x801C), 0x05), ((0, 0xEB38), 0x02), ((0, 0xEB64), 0x05), ((0, 0xEB69), 0x05), ((0, 0xEB87), 0x02),
+          ((0, 0xEBE2), 0x05),
           ((0, 0xEC16), 0x05), ((0, 0xECB7), 0x40), ((0, 0x87F1), 0x03), ((1, 0x800C), 0x03),
           ((1, 0x84A9), 0x60), ((0, 0xF3FB), 0x02), ((0, 0xF40C), 0x02), ((4, 0xF9F7), 0x02),
           ((4, 0xFA08), 0x02), ((0, 0xCA8E), 0x03), ((0, 0xEEEF), 0x03)]
