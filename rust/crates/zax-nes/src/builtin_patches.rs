@@ -4896,7 +4896,8 @@ const KI_USA_OPTIONS: &[HackOption] = &[
         default: true,
     },
     // World 2's list objects made ahead in the right margin wait still (the platforms' handler
-    // $A9A4 not run) until the camera brings them where the game makes them.
+    // $A9A4 not run) until the camera brings them where the game makes them; the sky world's
+    // waves coming from the wide edges are pictures until the game makes them.
     HackOption {
         key: "margin_freeze",
         label: "Objects ahead asleep in the margins",
@@ -4927,6 +4928,26 @@ const KI_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep objects take no slot (pictures until they wake)",
         label_fr: "Objets endormis sans case (images jusqu'au r\u{e9}veil)",
         bit: 10,
+        default: true,
+    },
+    // The sky world's waves born at the screen's edges (bank 3: kinds $30 and $40 on a timer,
+    // $A090; $38 by the scroll, $A455) come from the wide view's edges, reaching the screen's
+    // where and when the game makes them: pictures while margin_freeze is on, made at once in
+    // their wave's slots and awake otherwise. Off, born at the screen's edges as the game.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemies born at the edges come from the wide edges",
+        label_fr: "Les ennemis n\u{e9}s aux bords arrivent des bords larges",
+        bit: 8,
+        default: true,
+    },
+    // On, Pit's arrows end at the screen's edge as the game ends them ($D675); off, in the sky
+    // world they fly on into the margins and hit the enemies there, on 16-bit x's.
+    HackOption {
+        key: "pit_attacks_4_3",
+        label: "Pit's arrows limited to 4:3",
+        label_fr: "Fl\u{e8}ches de Pit limit\u{e9}es au 4:3",
+        bit: 7,
         default: true,
     },
     // The damage of a touch or a shot (bank 7 $DB2E), of the hurting tiles ($CFA3) and the sky
