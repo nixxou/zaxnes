@@ -5598,8 +5598,8 @@ const VICE_USA_OPTIONS: &[HackOption] = &[
         default: false,
     },
     // An entry the wide edge makes runs its first frame (its picture), then waits, its script and
-    // its moves not run ($F20D, $F21D), until the game's own column makes it, it comes onto the
-    // screen or it is hit.
+    // its moves not run ($F20D, $F21D), until the game's own column makes it (its original
+    // moment, even if it shows on the screen before) or it is hit.
     HackOption {
         key: "margin_freeze",
         label: "Enemies ahead in the margins wait asleep",
@@ -5627,7 +5627,9 @@ const VICE_USA_OPTIONS: &[HackOption] = &[
     },
     // An entry the wide edge reaches while its slot is in use (each entry has its own slot), or
     // whose slot the game's own entry takes back, waits as a record and is made as soon as its slot
-    // is free and its place still off the screen; the game's own column makes it otherwise.
+    // is free and its place still off the screen; the game's own column makes it otherwise. The
+    // game's own entry whose slot an object the band keeps holds waits too, made as soon as the slot
+    // is free while its place is in the band (one more enemy rather than one lost).
     HackOption {
         key: "margin_reserve",
         label: "Enemies of the margins wait for their slot (reserve)",
@@ -5636,7 +5638,8 @@ const VICE_USA_OPTIONS: &[HackOption] = &[
         default: true,
     },
     // An asleep enemy gives its slot back: its picture is kept and drawn at its place ($EBF4), the
-    // enemy made again in its slot on the screen or at the game's own column.
+    // enemy made again in its slot at the game's own column. Past 64 sprites on the second page the
+    // pictures left out turn each frame.
     HackOption {
         key: "margin_freeze_slotless",
         label: "Asleep enemies take no slot (pictures)",
