@@ -112,8 +112,10 @@ disassembly shows every bank at `$8000` (and bank 30 at `$C000`), so its `L_8000
 - **Edge spawns** (`margin_edge_spawns`, on): the waves' places at the screen's edge (bank 1
   `$DC2E`, in place of the stores of x -1 or 257: `wide_edge`; `$DBB9`, in place of
   `LDA $0767 / STA $047A,X`: `wide_edge_page`) are pushed out by OM: x -1 - OM, 257 + OM, the
-  page's `$0767` less or plus OM (not past -256 nor 511). The enemy waits there, not drawn, as at
-  the screen's edge, then walks in through the margin. The waves make as many enemies as without
+  page's `$0767` less or plus OM (not past -256 nor 511), and never out of the stage: the push is
+  at most what keeps the enemy's x in the world (the camera's plus its own) from 0 to the end of
+  the stage's `$8E + 1` screens (`edge_left`, `edge_right`). The enemy waits there, not drawn, as
+  at the screen's edge, then walks in through the margin. The waves make as many enemies as without
   the option: the script's cap counts the living ones, wherever they are (section 5). With
   `margin_enemies` off (OM 0) the places are the game's.
 - **The turtles' attacks** (`turtle_attacks_4_3`, on: the original's). A turtle fights with its
@@ -207,9 +209,11 @@ All runs from power-on with the same scripted inputs (title, one turtle, Leo), p
   every stage with the level select (14 stages, M = 128): enemies drawn in both margins, no
   stray sprite in the menus, the clears and the cut scenes.
 - **Edge spawns** (M = 128, 6000 frames of play into the first waves): the waves' enemies made at
-  x 385 and -129 (257 + OM, -1 - OM) instead of 257 and -1, waiting there not drawn, then walking
-  in; the births in the enemies' slots (`$0529,e` from 0): 15 with the option, 15 without it, 15
-  with every option off.
+  x 385 (257 + OM) and -128 instead of 257 and -1, waiting there not drawn, then walking in; at the
+  first wave the camera is at 128, so the left push stops at the stage's start (x -128, the
+  world's 0; M = 248: 481 and -128); the births in the enemies' slots (`$0529,e` from 0): 17 with the option and 17 without it
+  (invincible on in both, the turtle lives on into the next wave), 15 with every option off as
+  without the pack.
 - **The turtles' attacks**: an enemy in the right margin (x 320) given the missile bit keeps it
   with the option off (`$05CD = $80` after `$DAAD`) and loses it with the option on (0, as the
   original's).
@@ -223,15 +227,18 @@ All runs from power-on with the same scripted inputs (title, one turtle, Leo), p
 - **Smooth scrolling** (`SMOOTHLOG`, stage 1, M = 128): 128 moving frames, the reported camera
   the playfield's scroll on all (offset 0); nothing reported on the 1427 frames of the title, the
   menus and the stage's start.
-- **CPU time.** Without `no_slowdown`, the hack asks for HACK_LINES_0 = 8 lines without an objects'
+- **CPU time.** Without `no_slowdown`, the hack asks for HACK_LINES_0 = 6 lines without an objects'
   margin and HACK_LINES = 24 with one (Zaxnes ends them at the game's wait, `idle_loop`
-  `$F7F1`-`$F813`). The game's frame counter `$23` after 2400 frames from power-on: `$5B` without
-  the pack; with it, options off, at margin 0 or 128: `$59` with 0 lines, `$5A` with 4, `$5B` with
-  8 and 12, `$5C` with 16; with the objects' margin (`margin_enemies` and the edge spawns on,
-  M = 128): `$58` with 8 lines, `$5B` with 16, `$5C` with 24 (M = 248: `$5C`). The fast path of
-  `wide_sx` without a margin is the game's own add and test.
+  `$F7F1`-`$F813`). The game's frame counter `$23` after 2400 frames from power-on (the title, the
+  menus, the first wave, walking): `$5B` without the pack; with it, options off, at margin 0 and
+  128 alike: `$5B` with 0 lines, `$5A` with 4, `$5B` with 6, `$5C` with 8 and 12; with the objects'
+  margin (`margin_enemies` and the edge spawns on): `$5B` at M = 128 and `$5C` at M = 248 with 16,
+  20 and 24 lines (with 8: `$58`). The count also moves with the random number (the enemies'
+  choices, and so the work of a frame, differ run to run): the lines are chosen so that the hack
+  never lags more than the original over the run. The fast path of `wide_sx` without a margin is
+  the game's own add and test.
 - **Parity** (options off, margin 0, against the ROM without the pack, 2400 frames): the frame
-  counter the same (`$5B`). The RAM differs by the random number `$43/$44` and what the enemies
+  counter the same (`$5B`); the enemies' births in 6000 frames the same (15). The RAM differs by the random number `$43/$44` and what the enemies
   then choose with it: the hack's hooks run in the NMI, so the main loop turns a few times less
   between two NMIs (REQUIREMENTS.md D11, as Castlevania III, Contra). With every option off the
   hooks still run their test of the option; at margin 0 every test gives the game's result.
@@ -280,7 +287,7 @@ OM_MAX          = 224           ; the objects' margin: the game keeps an enemy's
 HACK_LINES      = 24            ; with the objects' margin (measured: section 5 of the doc)
 .endif
 .ifndef HACK_LINES_0
-HACK_LINES_0    = 8             ; without the objects' margin (measured: section 5 of the doc)
+HACK_LINES_0    = 6             ; without the objects' margin (measured: section 5 of the doc)
 .endif
 
 ; The game.
@@ -288,6 +295,7 @@ RESET_GO        = $F7AA         ; the reset after its SEI and CLD
 NMI_DMA         = $F8D1         ; the NMI's call the no_slowdown hook goes on to
 NMI_LAST        = $9300         ; the NMI's last call (its logic done), the bank at $8000
 CAMERA_X        = $7B           ; the camera across, pixels
+CAMERA_X_HIGH   = $7C
 CAMERA_Y        = $7D           ; the camera down: pixels in the screen, screens of 240
 CAMERA_Y_HIGH   = $7E
 GAME_MODE       = $20           ; the game's mode: 6 the game (title, menus, cut scenes before)
@@ -800,6 +808,8 @@ wide_level:
 
 OPT_EDGE        = $01           ; bit 8 (the options' second byte): margin_edge_spawns
 SPAWN_X         = $0767         ; the script's place across, its low byte
+STAGE_WIDTH     = $8E           ; the stage's last screen across (its rows: $8E + 1)
+WV_TMP          = EXT + $206    ; scratch
 ENEMY_X         = $047A         ; the enemy's x, indexed by its number (X)
 ENEMY_XHI       = $0539
 
@@ -811,14 +821,78 @@ edge_margin:
     JMP      objects_margin
 :   RTS
 
+; The push to the left of an enemy at x = -WV_LO (WV_LO 1 to 256, WV_HI its high byte): the edge
+; margin, at most the camera less WV_LO, so that the enemy stays in the stage (its x in the world,
+; the camera's plus its own, not below 0). In A.
+edge_left:
+    LDA      CAMERA_X               ; the room: camera - WV_HI:WV_LO
+    SEC
+    SBC      WV_LO
+    STA      WV_LO
+    LDA      CAMERA_X_HIGH
+    SBC      WV_HI
+    BCC      @none                  ; the camera nearer the stage's start than that
+    BNE      @margin                ; 256 and more
+    JSR      edge_margin
+    CMP      WV_LO
+    BCC      :+
+    LDA      WV_LO
+:   RTS
+@margin:
+    JMP      edge_margin
+@none:
+    LDA      #$00
+    RTS
+
+; The push to the right of an enemy at x = 256 + WV_LO (WV_LO 0 to 255): the edge margin, at most
+; the room to the stage's end, ($8E + 1) screens (the stage's rows of screens, $8DA9), so that its
+; x in the world stays below it. In A.
+edge_right:
+    LDA      #$00                   ; the room: ($8E + 1) x 256 - camera - 257 - WV_LO
+    SEC
+    SBC      CAMERA_X
+    STA      WV_HI                  ; (the low byte, kept in WV_HI for now)
+    LDA      STAGE_WIDTH
+    SBC      CAMERA_X_HIGH          ; + 1 - 1: the 256 of the screen's own width
+    STA      WV_TMP
+    LDA      WV_HI
+    SEC
+    SBC      #$01
+    STA      WV_HI
+    LDA      WV_TMP
+    SBC      #$00
+    STA      WV_TMP
+    LDA      WV_HI
+    SEC
+    SBC      WV_LO
+    STA      WV_LO
+    LDA      WV_TMP
+    SBC      #$00
+    BCC      @none
+    BNE      @margin
+    JSR      edge_margin
+    CMP      WV_LO
+    BCC      :+
+    LDA      WV_LO
+:   RTS
+@margin:
+    JMP      edge_margin
+@none:
+    LDA      #$00
+    RTS
+
 ; Modes 1-3 (bank 1 $DC2E, in place of STA $047A,X / STA $0539,X): A is $FF (x -1) or 1 (x
-; 257, A its two bytes); pushed out by the edge margin.
+; 257, A its two bytes); pushed out by the edge margin, the enemy kept in the stage.
 wide_edge:
     CMP      #$01
     BEQ      @right
     STA      ENEMY_XHI,X            ; left: -1 - E
     STA      ENEMY_X,X
-    JSR      edge_margin
+    LDA      #$01
+    STA      WV_LO
+    LDA      #$00
+    STA      WV_HI
+    JSR      edge_left
     STA      WV_LO
     LDA      ENEMY_X,X
     SEC
@@ -827,14 +901,17 @@ wide_edge:
     RTS
 @right:
     STA      ENEMY_XHI,X            ; right: 257 + E
-    JSR      edge_margin
+    LDA      #$01
+    STA      WV_LO
+    JSR      edge_right
     CLC
     ADC      #$01
     STA      ENEMY_X,X
     RTS
 
 ; The kinds from $70 on (bank 1 $DBB9, in place of LDA $0767 / STA $047A,X): x $0767 on the
-; page the mode set ($0539,X $FF left, 1 right, 0 on the screen: kept), pushed out on a side.
+; page the mode set ($0539,X $FF left, 1 right, 0 on the screen: kept), pushed out on a side, the
+; enemy kept in the stage (and on its page: not below -256, not past 511).
 wide_edge_page:
     LDA      ENEMY_XHI,X
     BEQ      @screen
@@ -842,7 +919,14 @@ wide_edge_page:
     BEQ      @right
     CMP      #$FF
     BNE      @screen
-    JSR      edge_margin            ; left: $FF:$0767 - E, not below -256
+    LDA      #$00                   ; left: $FF:$0767 = -(256 - $0767)
+    SEC
+    SBC      SPAWN_X
+    STA      WV_LO
+    LDA      #$01
+    SBC      #$00
+    STA      WV_HI
+    JSR      edge_left
     STA      WV_LO
     LDA      SPAWN_X
     SEC
@@ -851,7 +935,9 @@ wide_edge_page:
     LDA      #$00
     BEQ      @store
 @right:
-    JSR      edge_margin            ; right: 1:$0767 + E, not past 511
+    LDA      SPAWN_X                ; right: 1:$0767 = 256 + $0767
+    STA      WV_LO
+    JSR      edge_right
     CLC
     ADC      SPAWN_X
     BCC      @store
