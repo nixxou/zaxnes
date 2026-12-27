@@ -14,7 +14,7 @@ The hack doc: `rust/docs/hacks/littlesamson/WIDESCREEN-HACK.md` (from `tools/doc
 | A5 edge spawns | done: bank 18's generators' objects at x `$F8`/`$08` pushed to the wide edge |
 | A6 reserve + slotless | reserve: fallback "slots kept" (2) with the reason (22 tables per object), the give-up only with the option; slotless: done (8 records with a use flag, drawn by the game's draw, made by the game's spawn) |
 | A7 invincible | done: touch, each hero's hurting tiles, Kikira's own; pits still kill |
-| A8 no slowdown | done: 255 at `$E0C6`; without it the hack pays its own time each frame (events counted, cycles fitted on CYCLOG, `cost_lines`), 0 outside play (the wait `$E6FD`) |
+| A8 no slowdown | done: 255 at `$E0C6`; without it the zone is timeless (`$5007` bit 6) and each hook gives back the exact cycles of the code it replaces (`$501E` charges, `$5020` debts), the work for objects the original lacks under the explicit hold (`$501F`) |
 | A9 smooth | done: `$E30A` and the boss loop (`$E40C`), x and (shafts) y; the boss arenas' own scroll `$CE`/`$D1` when shown |
 | A10 level select | done: Select in play (both loops), next stage from its start, the death-restart path; a press waits up to 60 frames for the gates |
 | A11 parity | done: 6000 frames from power-on, RAM and nametables equal |
@@ -28,8 +28,9 @@ The hack doc: `rust/docs/hacks/littlesamson/WIDESCREEN-HACK.md` (from `tools/doc
   spawns stop (D33).
 - Level select through the death-restart path (`$E1D2`), the progress `$A2` from the continue's
   table `$E541`, prologues with their hero, the party set after them.
-- The overclock: the cycles of each counted event fitted by least squares on 11956 builds (rms 409
-  cycles), less the game's own instructions each hook replaces; PAL lines scaled (x 107 / 100).
+- The hack's time: the timeless zone (AGENT-BRIEF item 23), no overclock without no_slowdown. Not
+  given back: the game's own scans of the slots meeting a slot a margin object holds (a few cycles
+  each).
 
 ## Faults found and fixed late
 
@@ -46,6 +47,20 @@ The hack doc: `rust/docs/hacks/littlesamson/WIDESCREEN-HACK.md` (from `tools/doc
   fixed (see the hack doc's checks).
 - A list's start cleared 256 marks (2583 cycles, one lag frame at an area change): the marks now
   hold a generation.
+
+- Re-judge (65b942b9 / f385f60, CHANGES): the flags path of the list's kind took the palette path
+  for every entry (`A` was the pass): `LDA $02 / AND #$E0` before `$915B`; the player's touch was
+  8-bit (an enemy a page away hurt him): `wide_tdx` at `$84EB`; the hero-select screen kept a page's
+  high bytes: cleared at the NMI when no sprites were built; the overclock replaced by the timeless
+  zone.
+- Round 3, found on the way: `$F7B2`'s replaced code ends with the game's own `JMP $F7CF` (22
+  cycles, not 19); `$9120` and `$9015` hooks forgot their `NOP`s; the wait hook `$E6FD` moved the
+  NMI (the wait's `STA $12` came after the NMI was taken): the wait left to the game, its work at
+  the NMI; `cross_move` lost X; `wide_newend` took X as the new slot (the spawn's loop leaves it 16
+  past per descriptor byte): pages and sleeps of objects made by objects were written elsewhere
+  and the edge spawns never worked; a generator's count saw a flier kept in a margin and sent its
+  next ones late; a margin object woke and ran a frame before the original made it (now the
+  game's own column makes the entry in its place).
 
 ## Notes
 
