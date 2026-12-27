@@ -26,6 +26,10 @@ pub struct BuckyOHare;
 
 /// CRC-32 of the USA build's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0xE19E_E99C;
+/// CRC-32 of the Europe build's data: the same RAM and level layouts (the disassembly's VER_EUR).
+pub const SOURCE_CRC_EUROPE: u32 = 0x6720_ABAC;
+/// CRC-32 of the Japan build's data (VER_JPN).
+pub const SOURCE_CRC_JAPAN: u32 = 0x26E8_2008;
 
 const CUR_SCREEN: u16 = 0x002B;
 const SCROLL_X: u16 = 0x00FD;
