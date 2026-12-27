@@ -113,6 +113,19 @@ read from the ROM's code and checked at run time with the probe (`probes/`).
   - `wide_load` (`$F8CD`, in place of `JSR $E7FC`, a map's people made) and `wide_battle` (bank 14
     `$9B57` and `$E966`, in place of `JSR $9B5D`, a battle): the page hidden. During a menu the
     game moves no person and the page stays.
+  - **Asleep in the margins** (component `margin_freeze`, on by default, labelled "People of the
+    margins still (they walk again near the party)"): `wide_still` at the start of a person's step
+    (`$F926`, in place of `LDA $05B0,X`, the walk's timer whose `BNE` skips the person, in the loop
+    of `$F91B` that starts a step for every person each 16 frames). A person out of the game's
+    window (its bit 0, `$F79F`: rows -8 to 8, columns -9 to 8 around the leader, the original's
+    screen) and in the wide view (the window's rows, columns out to the margin's blocks) keeps its
+    place: A is made 1, the game skips it as while its timer runs (no random number drawn for it,
+    its slot and its other tables the game's). Back in the window it walks again with the game's
+    own moves, from where it stood. With the option off, or with no margin, the game's test alone:
+    the people walk in the margins as anywhere.
+  - **Grey** (component `margin_freeze_tint`, on by default, "Still people in grey"): a person kept
+    still that way has its sprites on the second page drawn grey (the page's flag `$3401 + 4 n` bit
+    0, set from `asleep` by `person` for its four sprites).
 
   A person crossing the screen's edge is drawn by the game on its side and by the page on the
   other, from the same x. The 8-sprites-per-line limit now counts the margins' people too.
@@ -163,11 +176,6 @@ read from the ROM's code and checked at run time with the probe (`probes/`).
   stack as at the field loop's start). Leaving the place goes back to the world map at its door,
   as after walking in. The story's flags are not changed: a place is entered as when walked to.
 - **Not here, for this game** (with the code that says so):
-  - asleep people and their tint (A3): the hack makes nothing ahead; every person of a map is made
-    when the map is entered (`$E7FC`, all the map's list at once into slots 3-15), and the game
-    moves each one wherever it is (`$F91B` starts a step for every person in use, with no window
-    test; `$F70E` moves every one each frame). The game's window bit (`$F79F`, bit 0) only stops
-    the drawing, not the person.
   - the player's attacks limited to 4:3 (A4): there are none on the map; the fights are on their
     own screen (`$9B57`), where nothing is widened.
   - edge spawns (A5): no generators; the people come from the map's list, the fights at random.
@@ -184,9 +192,12 @@ read from the ROM's code and checked at run time with the probe (`probes/`).
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the next picture's scroll, x and y in world pixels, reported at the field frame's wait |
 | `level_select` | 4 | off | in the field, B held and Select: the next place visited, through its door on the world map |
+| `margin_freeze` | 5 | on | a person of the margins (out of the original's window) keeps its place; it walks again once back in it |
+| `margin_freeze_tint` | 6 | on | the people kept still in the margins drawn grey |
 
 With `margin_enemies` off, its hooks are not in the ROM at all (the NMI's count, the sprite build's
-calls, the map's people, the battle are the game's bytes), and with every option off the RAM and
+calls, the map's people, the battle, the people's step are the game's bytes; `margin_freeze` and
+its tint are read at run time by that component's code), and with every option off the RAM and
 PRG-RAM are the original's byte for byte (5, Parity).
 
 ## 5. Checks
@@ -203,6 +214,21 @@ PRG-RAM are the original's byte for byte (5, Parity).
   The centre with the people on and off (`no_slowdown` on both, so the same overclock) the same,
   pixel for pixel, on frames 100, 250 and 400 of a walk; RAM the same but the stack's bytes, PRG-RAM
   the same.
+- **Asleep and grey** (M = 128, town 7E, 900 frames standing, the people on with and without
+  `margin_freeze`): a person of slot 6, 11 columns left and 2 rows up of the leader (out of the
+  game's window, in the left margin), kept its block with the option and walked away without it;
+  with the tint it was drawn grey in the margin, the people of the centre in their own colours and
+  moving as without the hack. The same person put by `POKE` one column nearer (10 left of the
+  leader, still out of the window) stayed too; two nearer (9 left, in the window, its bit 0
+  clear) walked again (two blocks on in 900 frames).
+- **The margins' map changed (REVIEW point 3)**: a changed screen, on the world map at screen row 6,
+  column 18 (screen `$00`, its bank 12 and 13 copies differing), `$6570` set by `POKE` at M = 248:
+  the margin's columns at frame 85 and the game's own drawing of the same place at frame 300 (144
+  pixels on, after walking) the same pixel for pixel, with `$6570` 0 and with it set, and the two
+  margins 225 pixels apart: the margin shows the changed screen as the game draws it. A chest
+  (map 5's first, row 11 of screen row 39, column 0 of screen column 8; `$6605` bit 7 set by `POKE`):
+  the margin draws it closed with the bit clear and opened with it set (61 pixels, the chest's
+  block); the game's own drawing of it was not reached (below, not checked).
 - **Parity** (every option off, `OPTS=0`, against the ROM without the pack, `PATCH=0 OPTS=0`, 9000
   frames from power-on with the same inputs: the title, a history book, a name, the intro, the
   starting castle and the walk out): RAM (`$0000`-`$07FF`, the stack page included) and PRG-RAM
@@ -212,7 +238,12 @@ PRG-RAM are the original's byte for byte (5, Parity).
   the people on and `no_slowdown` off at margin 248: 1200 with the 56 lines, 1180 with none; the
   people's drawing costs about 1640 instructions a frame there (some 51 lines). A battle with the
   people on: no line given, RAM and PRG-RAM the same as without the pack but the stack's bytes over
-  1800 frames.
+  1800 frames. Again with the people kept still and grey (options 0x61, `no_slowdown` off), nothing
+  pinned, 1200 frames walking left, up, right and down: town 7E 918 field frames without the pack,
+  950 at M = 128 and 950 at M = 248 (the game itself runs late there; the 56 lines given after a
+  frame of the people's drawing are a little more than it costs, so a few of the original's own
+  late frames go too: never slower than the original); the world map from the castle's region 705
+  without the pack, 705 at M = 128 and 705 at M = 248 (the same battle in each run).
 - **Smooth scrolling**: in town 7E walking left, the camera reported against the PPU's playfield on
   each of the 56 frames it moved, offset 0; walking down, the reported y moved 2 a frame with
   `$FC`.
@@ -220,7 +251,15 @@ PRG-RAM are the original's byte for byte (5, Parity).
   Yu 100 to 81; with it 314 and 100 kept, the enemy's soldiers taken the same. The field: the food
   set to 0 in the region by the castle (and its type to the world's, where food is eaten, `$49`
   0): 900 frames walking, Guan Yu and Zhang Fei 100 to 83 and Liu Bei 314 to 275 without the
-  option, all kept with it.
+  option, all kept with it. A block of class 7 (tileset 1, the hurting floor of map `$29` by its link
+  `$30`, two blocks left of the link's place): the party put on that place (`POKE` of `$47` and
+  `$60`-`$63` from the starting castle, the food full) and walked left over it: Guan Yu and Zhang
+  Fei 100 to 96 without the option, kept with it; walking right instead (no such block) nothing
+  lost either way. The halving event and the effect that takes a general out, run by the probe
+  (the field loop's start `$F13B` sent to a stub in PRG-RAM that maps the bank and calls the game's
+  code: bank 13 `$AB2F`, bank 14 `$BA8D` with `$4B` 0): halving, 100 to 25 and 314 to 78 without, all
+  kept with; the effect, the first general's alive flag `$609C` `$80` to 0 and his
+  soldiers 100 to 0 without, both kept with.
 - **Level select**: from the region of the starting castle with town 7E marked visited (`POKE` of
   `$677E`), B and Select: town 7E at its entrance, `$6011` 1, `$6012` 0, `$6013` `$7E`, the door
   kept at `$601A` (row `$0B` screen `$07`, column `$07` screen `$12`); then with 7D and 7F marked too,
@@ -228,12 +267,12 @@ PRG-RAM are the original's byte for byte (5, Parity).
   does nothing (the menu opens, as Select alone does).
 - **States**: states made without the pack (the castle, the region, town 7E, a battle) loaded with
   it run on (every run above).
-- **Not checked (untested)**: the halving event (bank 13 `$AB2F`) and the effect `$1A` (bank 14
-  `$BA8D`) were read, not reached in play; a block of class 7 (hurting ground) was not walked on
-  (the same `$E5B1` as the food's); the decoder's chests opened and changed screens (`$6600`,
-  `$6570`, read as `$D964` and `$D8D8` read them) were not met in play (no chest nor changed screen
-  in the maps reached), so the run of REVIEW point 3 was not made; the later chapters' maps, ships
-  and their doors. There are no owner's movies of this game.
+- **Not checked (untested)**: the halving event and the effect that takes a general out were
+  reached by the probe's stub, not by their story's events; the opened chest against the game's
+  own drawing of it: the chests are in maps far from the states made (the nearest 78 blocks from a
+  door), and a party put next to one by `POKE` keeps the screen and scroll of where it was (the
+  game draws only the columns it scrolls in), so the comparison was not made; the later chapters'
+  maps, ships and their doors. There are no owner's movies of this game.
 
 ## 6. Other builds
 
@@ -296,6 +335,8 @@ WIDE_OVERCLOCK  = EXT + $006    ; W: extra CPU time each frame, in scanlines
 WIDE_MODE       = EXT + $007    ; bit 2: the second sprite page
 WIDE_OPTIONS    = EXT + $00A    ; R: the options' bits 0-7
 OPT_ENEMIES     = $01           ; margin_enemies (the people)
+OPT_FREEZE      = $20           ; margin_freeze (the people of the margins asleep)
+OPT_TINT        = $40           ; margin_freeze_tint (drawn grey)
 PAGE2           = EXT + $300    ; the second sprite page: 64 sprites, OAM format
 PAGE2_HI        = EXT + $400    ; + 4 n: the high byte of the x of its sprite n
 REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
@@ -325,6 +366,7 @@ WV_K            = EXT + $21C    ; its sprite (0-3)
 WV_YS           = EXT + $21D    ; the sprite's y
 WV_SLOT         = EXT + $21E    ; the person's slot
 WV_RAN          = EXT + $21F    ; the people were drawn since the last NMI
+WV_GREY         = EXT + $220    ; the person being drawn is asleep and grey (the flags byte)
 
 .ifndef MAX_MARGIN
 MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
@@ -587,50 +629,11 @@ person:
     RTS
 :   AND      #$10
     BNE      @ret                   ; not drawn ($C876)
-    ; Its row less the leader's, within the game's window (-8 to 8, $F79F).
-    LDA      NPC_SCREEN_ROW,X
-    SEC
-    SBC      LEAD_SCREEN_ROW
-    TAY
-    LDA      NPC_ROW,X
-    SEC
-    SBC      LEAD_ROW
-    CPY      #$00
-    BEQ      @row
-    CPY      #$01
-    BNE      :+
-    CLC
-    ADC      #15
-    JMP      @row
-:   CPY      #$FF
-    BNE      @ret
-    SEC
-    SBC      #15
-@row:
-    STA      WV_DY
-    CLC
-    ADC      #$08
-    CMP      #$11
+    JSR      relpos
     BCS      @ret
-    ; Its column less the leader's (the screens -2 to 2 around).
-    LDA      NPC_SCREEN_COL,X
-    SEC
-    SBC      LEAD_SCREEN_COL
-    CLC
-    ADC      #$02
-    CMP      #$05
-    BCS      @ret
-    ASL
-    ASL
-    ASL
-    ASL
-    SEC
-    SBC      #$20
-    CLC
-    ADC      NPC_COLUMN,X
-    SEC
-    SBC      LEAD_COLUMN
-    STA      WV_DX
+    JSR      asleep
+    STA      WV_GREY
+    LDA      WV_DX
     ; x on 16 bits: (column - leader's + 8) * 16, made to agree with the game's 8-bit x.
     CLC
     ADC      #$08
@@ -722,6 +725,121 @@ person:
 @no:
     RTS
 
+; Person X's place against the leader's: WV_DY its rows less his (-8 to 8, the game's window,
+; $F79F), WV_DX its columns less his (the screens -2 to 2 around). Carry set when out of those.
+relpos:
+    ; Its row less the leader's, within the game's window (-8 to 8, $F79F).
+    LDA      NPC_SCREEN_ROW,X
+    SEC
+    SBC      LEAD_SCREEN_ROW
+    TAY
+    LDA      NPC_ROW,X
+    SEC
+    SBC      LEAD_ROW
+    CPY      #$00
+    BEQ      @rw
+    CPY      #$01
+    BNE      :+
+    CLC
+    ADC      #15
+    JMP      @rw
+:   CPY      #$FF
+    BNE      @far
+    SEC
+    SBC      #15
+@rw:
+    STA      WV_DY
+    CLC
+    ADC      #$08
+    CMP      #$11
+    BCS      @far
+    ; Its column less the leader's (the screens -2 to 2 around).
+    LDA      NPC_SCREEN_COL,X
+    SEC
+    SBC      LEAD_SCREEN_COL
+    CLC
+    ADC      #$02
+    CMP      #$05
+    BCS      @far
+    ASL
+    ASL
+    ASL
+    ASL
+    SEC
+    SBC      #$20
+    CLC
+    ADC      NPC_COLUMN,X
+    SEC
+    SBC      LEAD_COLUMN
+    STA      WV_DX
+    CLC
+    RTS
+@far:
+    SEC
+    RTS
+
+; Person X asleep in a margin (margin_freeze, margin_enemies with a margin): out of the game's
+; window (its bit 0, $F79F: rows -8 to 8, columns -9 to 8 around the leader) and in the wide
+; view (rows of the window, columns from -8 - M / 16 - 1 to 7 + M / 16 + 1). A: 1 asleep and drawn
+; grey (margin_freeze_tint), 0 not grey; carry set asleep. X kept, WV_DY and WV_DX set.
+asleep:
+    LDA      WV_MO
+    BEQ      @awake
+    LDA      WIDE_OPTIONS
+    AND      #OPT_FREEZE
+    BEQ      @awake
+    LDA      NPC_FLAGS,X
+    LSR
+    BCC      @awake                 ; in the game's window: its own moves
+    JSR      relpos
+    BCS      @awake
+    LDA      WV_MO                  ; the margin in blocks, rounded up, plus one
+    LSR
+    LSR
+    LSR
+    LSR
+    CLC
+    ADC      #$02
+    STA      WV_T0
+    LDA      WV_DX
+    BMI      @left
+    SEC                             ; right: dx - 8 below that
+    SBC      #$08
+    CMP      WV_T0
+    BCS      @awake
+    BCC      @yes
+@left:
+    EOR      #$FF                   ; left: -dx - 9 below that
+    SEC
+    SBC      #$08
+    BCC      @yes
+    CMP      WV_T0
+    BCS      @awake
+@yes:
+    LDA      WIDE_OPTIONS
+    AND      #OPT_TINT
+    BEQ      :+
+    LDA      #$01
+:   SEC
+    RTS
+@awake:
+    LDA      #$00
+    CLC
+    RTS
+
+; A person's step begun (margin_freeze, $F926 in place of LDA $05B0,X before the BNE that skips
+; the person, $F91B's loop each 16 frames): an asleep person keeps its place (A not 0: the game
+; skips it, as while its walk's timer runs; nothing of the game's random numbers drawn for it);
+; otherwise the game's own test. X kept.
+NPC_TIMER       = $05B0
+wide_still:
+    JSR      asleep
+    BCC      :+
+    LDA      #$01
+    RTS
+:   LDA      NPC_TIMER,X
+    RTS
+
 ; Sprite WV_K of the person at WV_HX:WV_HH, y WV_YS: drawn on the second page when it is in a
 ; margin and the game's rule of the rows keeps it ($C90A: a person below or level with the leader
 ; hides a sprite of y below $20, one above it a sprite of y $C0 up).
@@ -777,6 +895,8 @@ sprite:
     STA      PAGE2 + 3,X
     LDA      WV_HH
     STA      PAGE2_HI,X
+    LDA      WV_GREY
+    STA      PAGE2_HI + 1,X
     INC      WV_N
     RTS
 
@@ -1104,7 +1224,7 @@ SOURCE_CRC = 0xA558FB52         # Destiny of an Emperor (USA), data without the 
 JAPAN_COMMON = {
     (15, 0xF6EF): 0xF6FE, (15, 0xF186): 0xF195, (15, 0xF8CD): 0xF8DC, (15, 0xE7FC): 0xE7A5,
     (15, 0xE966): 0xE90F, (15, 0xF70A): 0xF719, (15, 0xE5B1): 0xE55A, (15, 0xF152): 0xF161,
-    (15, 0xF29E): 0xF2AD, (15, 0xFA3A): 0xFA49, (13, 0xAB2F): 0xAB20, (13, 0xAB4C): 0xAB3D,
+    (15, 0xF29E): 0xF2AD, (15, 0xFA3A): 0xFA49, (15, 0xF926): 0xF935, (13, 0xAB2F): 0xAB20, (13, 0xAB4C): 0xAB3D,
     # the tables: the tilesets' metatiles, classes, and bank 14's map types
     (15, 0xD9B6): 0xD950, (15, 0xD80C): 0xD7A6,
 }
@@ -1165,11 +1285,13 @@ CHECKS = lambda: [
 AIDS = lambda: [
     # The people in the margins: the NMI's count (the frame's settings), the field's sprite build
     # and the wait for the people's steps before a menu (the people of the margins drawn), a
-    # map's people made and a battle (the page hidden).
+    # map's people made and a battle (the page hidden); a person's step begun (margin_freeze:
+    # the people asleep in the margins keep their place).
     ('margin_enemies', 'People in the margins', 'Habitants dans les marges', [
         (fixed(0xEEE0), 'e6 33 a2 0c', lambda s: jsr(s['wide_nmi'])),
         (fixed(0xF6EF), '20 c1 c7', lambda s: jsr(s['wide_pass'])),
         (fixed(0xF186), '20 d5 c0', lambda s: jsr(s['wide_menu'])),
+        (fixed(0xF926), 'bd b0 05', lambda s: jsr(s['wide_still'])),
         (fixed(0xF8CD), call(FIXED, 0xE7FC), lambda s: jsr(s['wide_load'])),
         (at(14, 0x9B57), call(14, 0x9B5D), lambda s: jsr(s['wide_battle'])),
         (fixed(0xE966), call(14, 0x9B5D), lambda s: jsr(s['wide_battle'])),
