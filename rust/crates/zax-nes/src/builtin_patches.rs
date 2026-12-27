@@ -6106,7 +6106,8 @@ const DRAGONWARRIOR2_USA_OPTIONS: &[HackOption] = &[
     // The people of the towns, castles and shrines (the maps' only moving things: the fights are
     // random, on their own screen) drawn in the margins on the extension's second sprite page,
     // from their place and picture (the people loop's x test $DB41 widened, its drawing $DB91),
-    // the game's own sprite groups and logic untouched.
+    // the game's own sprite groups and logic untouched; a joypad read made in the overclock (all
+    // 1s) keeps the last buttons ($C48E).
     HackOption {
         key: "margin_enemies",
         label: "People in the margins",
@@ -6115,7 +6116,7 @@ const DRAGONWARRIOR2_USA_OPTIONS: &[HackOption] = &[
         default: true,
     },
     // Nearly a frame more of CPU time (overclock 255, the NMI's sound bank switch $C0C6): no lag
-    // frames.
+    // frames; a joypad read made in the overclock (all 1s) keeps the last buttons ($C493).
     HackOption {
         key: "no_slowdown",
         label: "No slowdown",
