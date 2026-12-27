@@ -6964,13 +6964,14 @@ const DRAGONWARRIOR2_USA_OPTIONS: &[HackOption] = &[
     // The game moves every person of the map wherever it is: off (the game's own rule), the
     // people of the margins walk; on, a person past the game's band (the people loop's drawing
     // tests) keeps its place and its step until it comes into the band (the moves' loop $D924,
-    // read with the people's margin).
+    // read with the people's margin). A scripted walk ($38 bit 7) and a person on a set path
+    // (motion $20) always move, so that the cutscenes end.
     HackOption {
         key: "margin_freeze",
         label: "People of the margins still",
         label_fr: "Habitants des marges immobiles",
         bit: 5,
-        default: false,
+        default: true,
     },
     // The still people of the margins drawn grey (the second page's asleep flag).
     HackOption {
