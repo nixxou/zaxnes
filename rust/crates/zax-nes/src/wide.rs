@@ -669,7 +669,9 @@ impl WideExtension {
                     self.hold_for_zone();
                 }
             }
-            0x5020 if !self.explicit_hold => {
+            // Owed only by the zone's code under its hold (the machine still): with no hold on,
+            // nothing would pay it back, so it is ignored.
+            0x5020 if self.stall == HOLD && !self.explicit_hold => {
                 self.debt = self.debt.saturating_add(u32::from(value));
             }
             0x500D => {
@@ -921,6 +923,7 @@ impl WideExtension {
     pub fn end_stall(&mut self) {
         self.stall = 0;
         self.held_stall = 0;
+        self.debt = 0;
         self.explicit_hold = false;
     }
 
@@ -1104,7 +1107,11 @@ mod tests {
         let mut locked = WideExtension::new();
         locked.set_host_margin(64);
         locked.request_margin(248);
-        assert_eq!(locked.requested_margin(), 0, "a locked extension takes no ask");
+        assert_eq!(
+            locked.requested_margin(),
+            0,
+            "a locked extension takes no ask"
+        );
 
         let mut wide = unlocked(64);
         assert_eq!(wide.rom_margin(), 0);
@@ -1261,7 +1268,9 @@ mod tests {
         let block = writer.into_vec();
         let mut other = unlocked(0);
         other.write(0x5007, 0x40);
-        other.load_hold_state(&mut StateReader::new(&block, 0).unwrap()).unwrap();
+        other
+            .load_hold_state(&mut StateReader::new(&block, 0).unwrap())
+            .unwrap();
         assert!(other.holding());
         let held = std::iter::from_fn(|| other.take_stall_cycle(false).then_some(())).count();
         assert_eq!(held, 114 - 14 + 2);
@@ -1283,7 +1292,10 @@ mod tests {
         let held = std::iter::from_fn(|| wide.take_stall_cycle(false).then_some(())).count();
         assert_eq!(held, 113);
         wide.hold_for_zone();
-        assert!(!wide.take_stall_cycle(false), "no overclock left: the first outside cycle runs");
+        assert!(
+            !wide.take_stall_cycle(false),
+            "no overclock left: the first outside cycle runs"
+        );
         // The hold kept through the game's code, then the debt paid once out.
         wide.write(0x501F, 1);
         assert!(wide.take_stall_cycle(false));
