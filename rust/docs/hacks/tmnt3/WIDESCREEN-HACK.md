@@ -19,7 +19,8 @@ disassembly shows every bank at `$8000` (and bank 30 at `$C000`), so its `L_8000
 | Source ROM | *Teenage Mutant Ninja Turtles III: The Manhattan Project (USA)*, MMC3, 256 KiB PRG, 256 KiB CHR |
 | Source data (iNES header excluded) | CRC-32 `BB6D7949` |
 | Pack | `tmnt3-widescreen.zxpk` (format 2, NTSC, MMC3) |
-| Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), the reset vector, hooks in banks 1, 6, 7, 11, 14, 30 and 31; nothing in the game's free space |
+| Other build | *Teenage Mutant Ninja Turtles 2: The Manhattan Project (Japan)*, Konami VRC4 (mapper 25), data CRC-32 `490E8A4C`: its own pack `tmnt3-japan-widescreen.zxpk` from the same source (section 3) |
+| Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), the reset vector, hooks in banks 0, 1, 6, 7, 11, 14, 30 and 31; nothing in the game's free space |
 
 ## 2. The game
 
@@ -87,7 +88,11 @@ disassembly shows every bank at `$8000` (and bank 30 at `$C000`), so its `L_8000
   (`rust/crates/zax-nes/src/wide_decode/tmnt3.rs`): for each margin column, the world column under
   it read from the stage's screen table, blocks and attributes, the pointers in RAM. A row is kept
   only when 28 of its 32 visible columns are the stage's: the title, the menus, the cut scenes and
-  the status bar keep empty margins.
+  the status bar keep empty margins. A row the game drew over (it puts some objects in the
+  nametable over the layout: stage 2's signs, its "COO" machines and manholes, 14 to 26 of 32
+  columns left) is kept when one of the 3 rows above or below it is the stage's (and at least 8 of
+  its own columns are): the status bar (0 of 32) and the menus stay out. Those objects are not in
+  the layout: the margins show the layout under them.
 - **The frame's settings** (`wide_pre`, the sprite build's start `$9300`, in place of
   `LDA $2B / BNE $92F8`): the margin asked for (248; it is also asked for at the reset, the vector
   `$FFFC` pointing to `wide_boot`); the high bytes kept per sprite page (`$5007` bit 5) and the
@@ -118,6 +123,47 @@ disassembly shows every bank at `$8000` (and bank 30 at `$C000`), so its `L_8000
   at the screen's edge, then walks in through the margin. The waves make as many enemies as without
   the option: the script's cap counts the living ones, wherever they are (section 5). With
   `margin_enemies` off (OM 0) the places are the game's.
+- **The stage's list read ahead** (`margin_freeze`, on). The list (bank 0 `$A001`, called each
+  frame at bank 30 `$839B`, its cursor `$0766`) makes an entry at an exact camera, relative to
+  the screen of that moment: the objects it places past the right edge (x 256 to 511) the
+  original makes there, at their camera, and they walk in. The hack's scan (`wide_ahead`, in
+  place of that call, then the game's list) reads the entries after the cursor whose camera is
+  within OM of the list's (`$0761/$0762`, the camera's copy `$FE7B`; the timed stages, where it
+  is not the camera, are left alone): an object entry placed past the right edge, its players'
+  conditions met (bits 0-1, as `$A073`), its x ahead (x + its camera less the list's) within the
+  wide view, is shown asleep there. The scan stops at a lock (bit 3: the camera stops there until
+  its fight ends; the entries of that same camera still taken) and at the vertical entries (bit 7).
+  The entries due this frame stay the game's, and the waves (bit 5) the game starts at the
+  screen's edge stay as they are (they have `margin_edge_spawns`). Not read ahead: the entries
+  placed on the 4:3 screen (x below 256: they would show in the 4:3 before their camera) and the
+  ones placed past the left edge (x -257: behind a camera that moves right).
+  - As pictures (`margin_freeze_slotless`, on): no slot is taken; each entry is drawn where it
+    waits, still, through the game's own drawing of an object (bank 30 `$95B9`, called after the
+    objects at `$9412`), as the picture last drawn of its kind in this stage (`LOOK_POSE`, noted at
+    the enemies' drawing, `wide_obj`), facing the screen. A stage's first pictures are seeded with
+    the kind's first picture the game draws in it, measured from the original (`tools/kinds.txt`:
+    stage 3's Foot soldiers `$20` and `$43` and its `$D3`, stages 12 and 13's `$35` and `$FC`); a
+    kind not seeded and not drawn yet in the stage has no picture. The game makes the object at its
+    own camera, in its own slot, as the original.
+  - As asleep objects (off): made once in a free slot of the game's eight the list's own way
+    (`make_asleep`: the kind's making `$A386`, the entry's x ahead, y, height and modes, the waves'
+    count `$076F` kept as `$A143` keeps it), its kind's picture, its routine not run (bank 1
+    `$D9B9`, in place of `LDA $0629,X`: on to the next enemy, `$DADF`), still moved by the scroll
+    (`$DAE6`), off the screen so out of the collisions (and of the thrown enemies' pairs,
+    `wide_pair`). At its entry the game makes it again in that slot (bank 0 `$A0A6`, in place of
+    the list's `JSR $A5F2`: the asleep object's slot returned): born at the original camera, at the
+    original x. Woken also on the screen. An entry the game passes without making it (bank 0
+    `$A042`) takes its asleep object away, as the original never makes it; a slot the game makes
+    anew is awake (`$A38C`). While the scroll is locked (`$78` bit 7) the asleep objects are taken
+    away: the game's lock fights count the enemies (bank 11 `$C4C6`).
+  - Grey (`margin_freeze_tint`, on): the asleep objects' and the pictures' sprites take the
+    extension's asleep tint (`WIDE_SPRHI + 1 + 4n` bit 0, `wide_sx`).
+  - The reserve (`margin_reserve`, on; C7 way 2): an asleep object is made only with two enemy
+    slots free, so that the margins never take the last one; and when the game finds no free slot
+    (the waves `$A32A`, the list `$A0A6`, the enemies' own `$D35E`, its `LDX $0760` at `$D368`) an
+    asleep object gives its slot back (`evict_one`), its entry made later by the game at its
+    camera. A true reserve of records (C7 way 1) is not used: an enemy's state spans the 30-slot
+    tables and about forty tables of its own, too many to save and put back.
 - **The turtles' attacks** (`turtle_attacks_4_3`, on: the original's). A turtle fights with its
   hands and stays in the screen; what flies is an enemy it knocked or threw, a missile against the
   other enemies while its `$05C9,e` bit 7 is set. On, the game ends that bit as the enemy leaves
@@ -157,29 +203,24 @@ disassembly shows every bank at `$8000` (and bank 30 at `$C000`), so its `L_8000
   then starts at that stage (`$D942`). It is reached by its code before a game; the aid adds the
   skip from a game in progress (the score, the lives and the turtle kept).
 
+The Japanese build (*Teenage Mutant Ninja Turtles 2: The Manhattan Project*, Konami VRC4,
+mapper 25) has its own pack, from the same source with the defines of its build (`JAPAN` in
+`wide.s`, `JP_MOVED` in `tools/build.py`). Its banks 0-29 keep the USA's code at the same places
+(each hook's bytes checked by the builder), its RAM is the USA's, and its fixed banks are its own,
+found by role in its code: the bank switch writes the VRC4's registers (`$8705`: `STA $AFFF` for
+`$A000`, `STA $8FFF` for `$C000` in its swap mode, `$9004` = 2 at the reset), the same pairs at
+`$A000`/`$C000` (the decoder is the USA's); the reset at `$F88B` (vector `$FFFC`, its waits as
+the USA's); the NMI at `$F8F9`, its VRC4 split first, then the sprites' DMA `JSR $F9D0` at
+`$F92C`, the logic `JSR $8000` at `$F95A` and the sprite build `JSR $928D` at `$F95D`; the sprite
+build 115 bytes earlier (`LDA $2B / BNE $9285` at `$928D`, the list of the objects to draw
+`$96BE`, the passes `$92F6` and `$935C`, the sprite loops `$9634` and `$9698`, an object's
+drawing `$9546`); the pause's Start at `$FF21`; the list's call at `$839B` as the USA's; the main
+loop's wait `$F8D6`-`$F8F8` (its `idle_loop`).
+
 Not here, for this game:
-- **Asleep enemies** (A3: `margin_freeze`, `margin_freeze_tint`): the game makes nothing ahead
-  of its own edge, and the hack makes nothing earlier than the game. Every enemy appears at or
-  just past the screen's edge: the waves at x -1 or 257 (bank 1 `$DC2E`, `$DBE2`, `$DBFB`), the
-  list's 11 enemy entries placed past the right edge at x 256 to 288 at their camera; all of them
-  then walk in, acting, as the original's (Kung Fu, Double Dragon II: every enemy comes at an
-  edge). The list is not a read-ahead to move: its entries are events at an exact camera position
-  (bank 0 `$A02B`-`$A03D`, a passed one dropped), mixed in one cursor `$0766` with the scroll
-  locks and the waves they belong to, and an enemy entry places its object relative to the screen
-  of that moment; the margins show these enemies from the frame the game makes them (drawn by
-  `margin_enemies`), and the waves' from the wide edge (`margin_edge_spawns`). Nothing would sleep.
-- **The reserve and slotless sleepers** (A6: `margin_reserve`, `margin_freeze_slotless`): the hack
-  makes no enemy of its own and takes no slot: the edge spawns move the game's own enemies, the
-  wave scripts keep their cap of living enemies (`$076F` against `$1A`, bank 0 `$A323`) and the
-  list makes its entries in the game's eight slots at the game's moment, as the original. There is
-  nothing for a reserve to hold, and no sleeper to take out of a slot.
-- **The Japanese build** (*Teenage Mutant Ninja Turtles 2: The Manhattan Project*, `[Japan][!!]`,
-  data CRC `490E8A4C`, A12): looked at (Hackset). Banks 0-29 keep the hooks of banks 1, 6, 7, 11
-  and 14 at the same places, but its fixed banks differ: bank 30's sprite build is 115 bytes
-  earlier (`$973A` at `$96C7`, `$9369` at `$92F6`, `$96A7` at `$9634`...) and its `$9300`, `$9412`,
-  the reset vector, the NMI's calls (`$F822`, `$F856`) and its checks are not found as such; bank
-  31's code moved by 227 to 255 bytes (`$FE22` at `$FF21`, `$F7A8` at `$F88B`). It needs a pack of
-  its own places, its RAM names checked, and the decoder's tables with its CRC: not done yet.
+- **Previews of the waves**: the waves the game starts at the screen's edge (bit 5 of the list)
+  are made by the game at its own moment, and pushed to the wide edge by `margin_edge_spawns`;
+  they are not drawn before.
 
 ## 4. Options and aids
 
@@ -187,6 +228,10 @@ Not here, for this game:
 |---|---|---|---|
 | `margin_enemies` | 0 | on | the enemies off the screen drawn in the margins (up to 224 pixels); the stage's objects kept within the wide view when the scroll leaves them |
 | `margin_edge_spawns` | 8 | on | the waves' enemies made at the wide view's edge instead of the screen's: they walk in through the margin |
+| `margin_freeze` | 5 | on | the stage's list read ahead: the objects it places past the right edge shown asleep in the margin until their entry, where the game makes them |
+| `margin_freeze_tint` | 6 | on | the asleep enemies and pictures in grey |
+| `margin_reserve` | 9 | on | asleep objects made only with two enemy slots free, and given back when the game finds none |
+| `margin_freeze_slotless` | 10 | on | the asleep enemies are pictures, taking no slot (off: asleep objects in the game's slots) |
 | `turtle_attacks_4_3` | 7 | on | a knocked or thrown enemy stops being a missile at the screen's edge (off: it flies on into the margin and knocks down the enemies there) |
 | `invincible` | 1 | off | a hit or a hold takes nothing from the turtles' health (a fall off the bottom still kills) |
 | `level_select` | 4 | off | pause, then Select: the stage ends the game's way, on to the next |
@@ -242,7 +287,34 @@ All runs from power-on with the same scripted inputs (title, one turtle, Leo), p
   then choose with it: the hack's hooks run in the NMI, so the main loop turns a few times less
   between two NMIs (REQUIREMENTS.md D11, as Castlevania III, Contra). With every option off the
   hooks still run their test of the option; at margin 0 every test gives the game's result.
-- **Other builds**: the Japanese *Teenage Mutant Ninja Turtles 2* is not done yet (section 3).
+- **The list read ahead, pictures** (stage 3, M = 128, `margin_freeze` and the slotless
+  pictures, the bot of the probe fighting): the four Foot soldiers of the list's entry at camera
+  `$0120` (x 256, y 128 to 144, a lock) drawn as pictures from camera `$00A3`, at x 256 + 120 down
+  to 256 + 20 (frames 8325-8425), grey; born at camera `$0120` at x 256 (dx 256, dy 128, 136, 144,
+  144), as without the options (the same entry, the same x and y: frames 8265 and 8445 of two
+  runs whose fights differ by the random number).
+- **The list read ahead, asleep objects** (`margin_freeze_slotless` off): the same four made
+  asleep at camera `$00A3` at x 384 (256 + OM), moved by the scroll (x 257 at camera `$011F`),
+  woken and made again by the game at `$0120` at x 256, the original's; in a run of 150000 frames
+  through stages 3, 12 and 13 every asleep object (4 + 1 in stage 3, 3 in stage 12, 2 in stage 13)
+  woken at its own entry (the list's cursor passing it), never by the reserve, the camera moving
+  on; the fewest free slots while some slept: 4.
+- **The reserve**: with one asleep object (stage 3's `$D3`) and every other slot filled by poked
+  enemies, a wave asked for a slot (poked `$076D`): the asleep object gave its slot back (frame
+  8165, the wave's kind `$50` made in it, the list's cursor unchanged: the `$D3` entry left to the
+  game's camera); without the wave the asleep object woke at its entry (frame 8288, the cursor at
+  `$12`).
+- **The margins of stage 2**: rows 8-11 and 16-17 (14 to 26 of their 32 columns the stage's, the
+  game's machines and signs drawn over the layout) blank before, the stage's now; the status bar
+  (0 of 32) still out.
+- **A thrown enemy** (`turtle_attacks_4_3` off, the probe's bot using the turtles' A + B attack,
+  which throws an enemy: bank 2 `$A744`): four throws in 60000 frames of stages 1 and 3 (frames
+  3866, 6506, 9176, 43292), one flying into the left margin (frame 9194, x -2, its missile bit
+  kept there, as the option off keeps it); no other enemy was in that margin, so no hit there was
+  seen in play (the margin's pair test is the poked check above).
+- **The Japanese build** (its pack, M = 128, the same inputs): the title, the menus, stage 1 at
+  frame 2000 with its margins and a Foot soldier drawn in the right margin; the status bar from its
+  VRC4 split as the original.
 
 ### A. `src/wide.s`
 
@@ -290,10 +362,21 @@ HACK_LINES      = 24            ; with the objects' margin (measured: section 5 
 HACK_LINES_0    = 6             ; without the objects' margin (measured: section 5 of the doc)
 .endif
 
-; The game.
+; The game. The Japanese build (JAPAN: Teenage Mutant Ninja Turtles 2, Konami VRC4) has its
+; own fixed banks: these four places moved, its RAM and banks 0-29 the USA's.
+.ifdef JAPAN
+RESET_GO        = $F88D         ; the reset after its SEI and CLD
+NMI_DMA         = $F9D0         ; the NMI's call the no_slowdown hook goes on to
+NMI_LAST        = $928D         ; the NMI's last call (its logic done), the bank at $8000
+MENU_BUILD      = $9285         ; the menus' sprite build
+DRAW_OBJECT     = $9546         ; an object's sprites drawn ($1D, $1F, $08, $09, $0A, $1E; A)
+.else
 RESET_GO        = $F7AA         ; the reset after its SEI and CLD
 NMI_DMA         = $F8D1         ; the NMI's call the no_slowdown hook goes on to
 NMI_LAST        = $9300         ; the NMI's last call (its logic done), the bank at $8000
+MENU_BUILD      = $92F8         ; the menus' sprite build
+DRAW_OBJECT     = $95B9         ; an object's sprites drawn ($1D, $1F, $08, $09, $0A, $1E; A)
+.endif
 CAMERA_X        = $7B           ; the camera across, pixels
 CAMERA_X_HIGH   = $7C
 CAMERA_Y        = $7D           ; the camera down: pixels in the screen, screens of 240
@@ -307,8 +390,6 @@ SCROLL_STEP     = $79           ; the camera's move this frame across (signed)
 HEALTH          = $04F1         ; the objects' health, the players' first
 PPU_CTRL        = $FF           ; the game's copy of $2000: its bit 0 the nametable across
 MENU_FLAG       = $2B           ; not 0: the menus' sprite build (title, maps, scenes)
-MENU_BUILD      = $92F8         ; the menus' sprite build
-OBJ_LIST        = $9731         ; the list of the objects to draw ($B0, $18 of them)
 SPRITE_PAGE     = $02           ; the game's sprite page (OAM DMA from $0200)
 
 ; The objects: 30 slots of the same tables (0-1 the players, 2-9 the enemies, the rest the
@@ -565,6 +646,8 @@ wide_obj:
     LDA      OBJ_XHI,Y
     ADC      WV_HI
     STA      WV_OHI
+    JSR      obj_sleep              ; the asleep's grey, the kinds' pictures noted
+    LDA      WV_OHI
     BEQ      @shown
     LDX      WV_OM                  ; X is the game's index in the list: kept
     BEQ      @hidden
@@ -588,6 +671,7 @@ wide_obj0:
     STA      $0A
     LDA      #$00
     STA      WV_OHI
+    STA      WV_GREY
     LDA      $0A
     AND      #$40
     CMP      $1A
@@ -597,12 +681,16 @@ wide_obj0b:
     STA      $0A
     LDA      #$00
     STA      WV_OHI
+    STA      WV_GREY
     LDA      OBJ_Y,Y
     RTS
 
+; After the objects (the effects' slots then): the asleep pictures drawn (margin_freeze_slotless).
 wide_obj_end:
+    JSR      draw_pictures
     LDA      #$00
     STA      WV_OHI
+    STA      WV_GREY
     LDA      $23
     AND      #$01
     RTS
@@ -658,6 +746,8 @@ wide_sx:
 @margin:
     LDA      WV_HI
     STA      WIDE_SPRHI,X
+    LDA      WV_GREY                ; bit 0: the asleep tint
+    STA      WIDE_SPRHI + 1,X
 @screen:
     LDA      WV_LO
     CLC
@@ -758,6 +848,8 @@ wide_pair:
     BEQ      @done                  ; the game's: both on the screen
     JSR      attack_margin
     BEQ      @no
+    LDA      WV_SLEEP,Y             ; an asleep enemy is out of the collisions
+    BNE      @done
     LDA      ENEMY_BUSY,Y
     BNE      @done
     LDA      ENEMY_XHI,X            ; the same margin
@@ -949,6 +1041,639 @@ wide_edge_page:
     STA      ENEMY_X,X
     RTS
 
+; ---------------------------------------------------------------------------------------------
+; The stage's list read ahead (margin_freeze, margin_freeze_tint, margin_reserve,
+; margin_freeze_slotless). The list (bank 0 $A001, its cursor $0766) makes an entry at an exact
+; camera ($0761/$0762, the camera's copy $FE7B), relative to the screen of that moment: 4-byte
+; units, its flags, the camera's high and low bytes; an object entry (bit 6) three units: its
+; kind, x and y (16-bit, relative to the screen), height and modes. The objects placed past the
+; right edge (x 256 to 511) the original makes there and they walk in: with the margins they are
+; read ahead, by the margin, while the wide view shows them, the camera short of their entry:
+; - as pictures (margin_freeze_slotless on): each one drawn where it waits, still, as the picture
+;   last drawn of its kind in this stage, facing the screen; the game makes it at its own camera,
+;   in its own slot, as the original;
+; - as asleep objects (off): made in a slot of the game's eight, the list's own way, their routine
+;   not run (bank 1 $D9B9), out of the collisions; at their entry the game makes them again in
+;   that slot ($A0A6): born at the original camera, at the original x; woken also at the screen's
+;   edge. With margin_reserve the margins never take the last free slot, and give a slot back
+;   when the game finds none (the waves $A32A, the list $A0A6, the enemies' own $D35E).
+; The scan stops at a lock (bit 3: the camera stops there until its fight ends) and at the
+; vertical entries (bit 7, the camera down); the waves (bit 5) the game starts at the screen's
+; edge stay as they are (margin_edge_spawns). The game's entries due this frame stay the game's.
+
+OPT_FREEZE      = $20           ; bit 5: margin_freeze
+OPT_TINT        = $40           ; bit 6: margin_freeze_tint
+OPT2_RESERVE    = $02           ; bit 9: margin_reserve
+OPT2_SLOTLESS   = $04           ; bit 10: margin_freeze_slotless
+LIST_GO         = $A001         ; the stage's list (bank 0)
+LIST_TABLE      = $A61A         ; its address per stage $58
+LIST_INDEX      = $0766         ; its cursor, in units of 4 bytes
+LIST_CAM        = $0761         ; the camera it compares with (2 bytes)
+STAGE           = $58
+LOCK            = $78           ; bit 7: the scroll locked
+LIVE            = $076F         ; the waves' living enemies (an object of the list not counted)
+FREE_SLOT       = $A5F2         ; the game's free enemy slot (bank 0): X, carry clear
+ENEMY_KIND      = $0529
+ENEMY_STEP      = $0531
+ENEMY_NEXT      = $DADF         ; the enemies' loop: the next one (bank 1)
+SLOT_FOUND      = $D36D         ; bank 1 $D35E: a free slot found
+PLAYER_STATE    = $6A           ; the players' states ($6A, $6B: bit 7 out)
+PV_MAX          = 8
+
+WV_I            = EXT + $207    ; the scan's entry
+WV_F            = EXT + $208    ; its flags
+WV_EL           = EXT + $209    ; its camera
+WV_EH           = EXT + $20A
+WV_DL           = EXT + $20B    ; its camera less the list's: how far ahead
+WV_DH           = EXT + $20C
+WV_GREY         = EXT + $20D    ; the object being drawn: 1 in the asleep tint
+WV_STAGE        = EXT + $20E    ; the stage the pictures are of
+WV_K            = EXT + $20F    ; the entry's kind
+WV_XL           = EXT + $210    ; its x ahead (its high byte 1)
+WV_PI           = EXT + $211    ; the picture drawn
+WV_MODE         = EXT + $212    ; 0: nothing ahead, 1: pictures, 2: asleep objects
+WV_PL           = EXT + $213    ; the stage's list
+WV_PH           = EXT + $214
+WV_T            = EXT + $215    ; scratch
+WV_S10          = EXT + $216    ; the entry's address kept
+WV_S11          = EXT + $217
+WV_LOCKED       = EXT + $218    ; a lock met: the scan ends past its camera
+WV_LKL          = EXT + $219
+WV_LKH          = EXT + $21A
+WV_SLEEP        = EXT + $220    ; per enemy: its list entry + 1 while asleep, 0 awake
+WV_PVN          = EXT + $228    ; the pictures of this frame
+WV_PVK          = EXT + $230    ; their kinds
+WV_PVXL         = EXT + $238    ; their x (high byte 1)
+WV_PVY          = EXT + $240    ; their y
+WV_PVH          = EXT + $248    ; their height
+LOOK_FL         = EXT + $300    ; per kind, the picture last drawn in this stage: its flags
+LOOK_POSE       = EXT + $400    ; its sprite (0: none drawn yet)
+LOOK_ATTR       = EXT + $500    ; its attributes
+LOOK_TAB        = EXT + $600    ; its sprite table
+
+; The objects drawn (from wide_obj, Y the slot 2-9): the asleep tint; an awake enemy on the screen
+; noted as its kind's picture. Y kept.
+obj_sleep:
+    LDA      #$00
+    STA      WV_GREY
+    LDA      WV_MODE
+    BEQ      @done
+    LDA      WV_SLEEP - 2,Y
+    BEQ      @awake
+    LDA      WIDE_OPTIONS
+    AND      #OPT_TINT
+    BEQ      @done
+    LDA      #$01
+    STA      WV_GREY
+@done:
+    RTS
+@awake:
+    LDA      WV_OHI
+    BNE      @done
+    LDA      ENEMY_KIND - 2,Y
+    TAX
+    LDA      $041E,Y
+    STA      LOOK_POSE,X
+    LDA      $043C,Y
+    STA      LOOK_ATTR,X
+    LDA      $045A,Y
+    STA      LOOK_TAB,X
+    LDA      OBJ_FLAGS,Y
+    STA      LOOK_FL,X
+    RTS
+
+; A stage's first pictures: the kinds its list reads ahead, as the game first draws each one in
+; that stage (measured from the original, tools/kinds.txt), until one of them is drawn.
+.macro SEED kind, pose, attr, tab, flags
+    LDA      #pose
+    STA      LOOK_POSE + kind
+    LDA      #attr
+    STA      LOOK_ATTR + kind
+    LDA      #tab
+    STA      LOOK_TAB + kind
+    LDA      #flags
+    STA      LOOK_FL + kind
+.endmacro
+
+seed_pictures:
+    LDA      STAGE
+    CMP      #$03
+    BNE      :+
+    SEED     $20, $1D, $00, $01, $00
+    SEED     $43, $1D, $00, $01, $00
+    SEED     $D3, $59, $00, $01, $00
+    RTS
+:   CMP      #$0C
+    BEQ      :+
+    CMP      #$0D
+    BNE      :++
+:   SEED     $35, $02, $00, $01, $00
+    SEED     $FC, $9D, $00, $01, $00
+:   RTS
+
+; The mode of the read-ahead: 0 none (no objects' margin, margin_freeze off, not the game, or
+; the list not on the camera: its timed stages), 1 pictures, 2 asleep objects.
+ahead_mode:
+    LDA      WV_OM
+    BEQ      @none
+    LDA      WIDE_OPTIONS
+    AND      #OPT_FREEZE
+    BEQ      @none
+    LDA      GAME_MODE
+    CMP      #MODE_GAME
+    BNE      @none
+    LDA      LIST_CAM
+    CMP      CAMERA_X
+    BNE      @none
+    LDA      LIST_CAM + 1
+    CMP      CAMERA_X_HIGH
+    BNE      @none
+    LDA      WIDE_OPTIONS_HI
+    AND      #OPT2_SLOTLESS
+    BEQ      @slots
+    LDA      #$01
+    RTS
+@slots:
+    LDA      #$02
+    RTS
+@none:
+    LDA      #$00
+    RTS
+
+; The stage's list each frame (bank 30 $839B, in place of JSR $A001; banks 0 and 1 in): the read
+; ahead, then the game's list.
+wide_ahead:
+    LDA      #$00
+    STA      WV_PVN
+    LDA      STAGE                  ; a new stage: its kinds' pictures not drawn yet
+    CMP      WV_STAGE
+    BEQ      :+++
+    STA      WV_STAGE
+    LDA      #$00
+    TAX
+:   STA      LOOK_POSE,X
+    INX
+    BNE      :-
+    LDX      #$07
+:   STA      WV_SLEEP,X
+    DEX
+    BPL      :-
+    JSR      seed_pictures
+:   JSR      ahead_mode
+    STA      WV_MODE
+    BEQ      @go
+    CMP      #$02
+    BNE      @scan
+    LDA      LOCK                   ; the scroll locked: its fight counts the enemies
+    BPL      @scan
+    JSR      evict_all
+    JMP      LIST_GO
+@scan:
+    JSR      scan
+@go:
+    JMP      LIST_GO
+
+; The scan, from the game's cursor: the entries due later, within OM of the camera.
+scan:
+    LDA      STAGE
+    ASL      A
+    TAY
+    LDA      LIST_TABLE,Y
+    STA      WV_PL
+    LDA      LIST_TABLE + 1,Y
+    STA      WV_PH
+    LDA      LIST_INDEX
+    STA      WV_I
+    LDA      #$00
+    STA      WV_LOCKED
+    BEQ      @entry
+@out:
+    RTS
+@entry:
+    LDA      #$00                   ; ($10) = the list + 4 x the entry
+    STA      $11
+    LDA      WV_I
+    ASL      A
+    ROL      $11
+    ASL      A
+    ROL      $11
+    CLC
+    ADC      WV_PL
+    STA      $10
+    LDA      $11
+    ADC      WV_PH
+    STA      $11
+    LDY      #$00
+    LDA      ($10),Y
+    CMP      #$FF                   ; the list's end
+    BEQ      @out
+    STA      WV_F
+    TAX
+    BMI      @out                   ; an entry down: the vertical stages
+    INY
+    LDA      ($10),Y
+    STA      WV_EH
+    INY
+    LDA      ($10),Y
+    STA      WV_EL
+    LDA      WV_LOCKED              ; past a lock: only the entries of its camera
+    BEQ      :+
+    LDA      WV_EL
+    CMP      WV_LKL
+    BNE      @out
+    LDA      WV_EH
+    CMP      WV_LKH
+    BNE      @out
+:   LDA      WV_EL
+    SEC
+    SBC      LIST_CAM
+    STA      WV_DL
+    LDA      WV_EH
+    SBC      LIST_CAM + 1
+    STA      WV_DH
+    BCC      @next                  ; passed: the game drops it
+    ORA      WV_DL
+    BEQ      @now                   ; due this frame: the game's
+    LDA      WV_DH
+    BNE      @end
+    LDA      WV_OM
+    CMP      WV_DL
+    BCC      @end                   ; past the read-ahead
+    LDA      WV_F
+    AND      #$40
+    BEQ      @now
+    JSR      ahead_entry
+@now:
+    LDA      WV_F
+    AND      #$08
+    BEQ      @next
+    LDA      WV_EL                  ; a lock: the camera stops there, the entries of that
+    STA      WV_LKL                 ; camera still reached
+    LDA      WV_EH
+    STA      WV_LKH
+    LDA      #$01
+    STA      WV_LOCKED
+@next:
+    LDA      WV_F
+    AND      #$44
+    BEQ      :+
+    LDA      #$02
+:   SEC                             ; 1 unit, or 3
+    ADC      WV_I
+    STA      WV_I
+    BCS      @end
+    JMP      @entry
+@end:
+    RTS
+
+; An object entry ahead (($10) the entry): its players' conditions as the game's ($A073), placed
+; past the right edge, shown in the wide view: a picture or an asleep object.
+ahead_entry:
+    LDA      WV_F
+    LSR      A
+    BCC      @one
+    LDA      PLAYER_STATE
+    EOR      PLAYER_STATE + 1
+    BMI      @placed
+    RTS
+@one:
+    LSR      A
+    BCC      @placed
+    LDA      PLAYER_STATE
+    ORA      PLAYER_STATE + 1
+    BPL      @placed
+    RTS
+@placed:
+    LDY      #$04                   ; x 256 to 511
+    LDA      ($10),Y
+    CMP      #$01
+    BNE      @no
+    INY
+    LDA      ($10),Y                ; x ahead: x + D, still below 512
+    CLC
+    ADC      WV_DL
+    BCS      @no
+    STA      WV_XL
+    CMP      WV_BAND                ; shown: x - 256 within OM + 32
+    BCS      @no
+    LDY      #$06                   ; y on the screen
+    LDA      ($10),Y
+    BNE      @no
+    LDY      #$03
+    LDA      ($10),Y
+    STA      WV_K
+    LDA      WV_MODE
+    CMP      #$01
+    BNE      make_asleep
+    LDX      WV_PVN
+    CPX      #PV_MAX
+    BCS      @no
+    LDA      WV_K
+    STA      WV_PVK,X
+    LDA      WV_XL
+    STA      WV_PVXL,X
+    LDY      #$07
+    LDA      ($10),Y
+    STA      WV_PVY,X
+    LDY      #$09
+    LDA      ($10),Y
+    STA      WV_PVH,X
+    INC      WV_PVN
+@no:
+    RTS
+
+; An asleep object made ahead (margin_freeze_slotless off), once, in a free slot (with
+; margin_reserve, not the last one): the list's own making ($A0A1-$A159), its x ahead, its kind's
+; picture, its routine not run. The game's count of the waves' enemies is kept ($A143).
+make_asleep:
+    LDX      WV_I
+    INX
+    STX      WV_T
+    LDX      #$07
+:   LDA      WV_SLEEP,X
+    CMP      WV_T
+    BEQ      @out                   ; made already
+    DEX
+    BPL      :-
+    BMI      @count
+@out:
+    RTS
+@count:
+    LDY      #$00                   ; the free slots: Y of them, X the game's pick
+    LDX      #$07
+:   LDA      ENEMY_KIND,X
+    BNE      :+
+    INY
+:   DEX
+    BPL      :--
+    CPY      #$01
+    BCC      @out
+    BNE      :+
+    LDA      WIDE_OPTIONS_HI
+    AND      #OPT2_RESERVE
+    BNE      @out                   ; the last free slot: the game's
+:   JSR      FREE_SLOT
+    BCS      @out
+    LDA      $10                    ; the entry kept across the making
+    STA      WV_S10
+    LDA      $11
+    STA      WV_S11
+    LDA      WV_K
+    JSR      $A386                  ; the kind's making (bank 0)
+    LDA      WV_S10
+    STA      $10
+    LDA      WV_S11
+    STA      $11
+    LDA      #$00                   ; x: x ahead + the scroll's step, as the list's
+    STA      WV_HI
+    LDA      SCROLL_STEP
+    BPL      :+
+    DEC      WV_HI
+:   CLC
+    ADC      WV_XL
+    STA      ENEMY_X,X
+    LDA      #$01
+    ADC      WV_HI
+    STA      ENEMY_XHI,X
+    LDA      #$00                   ; y: y + the scroll's step down
+    STA      WV_HI
+    LDA      $7A
+    BPL      :+
+    DEC      WV_HI
+:   CLC
+    LDY      #$07
+    ADC      ($10),Y
+    STA      $0498,X
+    DEY
+    LDA      ($10),Y
+    ADC      WV_HI
+    STA      $0541,X
+    LDY      #$08
+    LDA      ($10),Y
+    STA      $0549,X
+    INY
+    LDA      ($10),Y
+    STA      $04B6,X
+    STA      $04C6,X
+    INY
+    LDA      ($10),Y
+    AND      #$03
+    STA      $05D9,X
+    LDA      ($10),Y
+    AND      #$08
+    BEQ      :+
+    TXA
+    EOR      #$FF
+    SEC
+    ADC      #$07
+    ASL      A
+    ASL      A
+    ASL      A
+    ASL      A
+:   STA      $0689,X
+    LDA      ENEMY_KIND,X
+    CMP      #$C0
+    LDA      #$00
+    BCC      :+
+    LDA      #$04
+:   STA      WV_HI
+    INY
+    LDA      ($10),Y
+    ORA      WV_HI
+    STA      ENEMY_THROWN,X
+    INC      ENEMY_STEP,X
+    DEC      LIVE
+    LDA      WV_F
+    AND      #$08
+    BEQ      :+
+    LDA      #$20
+:   ORA      #$40
+    STA      $05E1,X
+    LDA      WV_T
+    STA      WV_SLEEP,X
+    LDY      WV_K                   ; its kind's picture, facing the screen
+    LDA      LOOK_POSE,Y
+    BEQ      @done
+    STA      $0420,X
+    LDA      LOOK_ATTR,Y
+    AND      #$BF
+    STA      $043E,X
+    LDA      LOOK_TAB,Y
+    STA      $045C,X
+    LDA      LOOK_FL,Y
+    AND      #$40
+    STA      $0402,X
+@done:
+    RTS
+
+; An asleep object taken out (X its number): its slot free, nothing drawn.
+evict_x:
+    LDA      #$00
+    STA      WV_SLEEP,X
+    STA      ENEMY_KIND,X
+    STA      $0420,X
+    LDA      #$80
+    STA      $0402,X
+    RTS
+
+evict_all:
+    LDX      #$07
+:   LDA      WV_SLEEP,X
+    BEQ      :+
+    JSR      evict_x
+:   DEX
+    BPL      :--
+    RTS
+
+; A slot given back to the game (margin_reserve, asleep objects): X the freed slot, carry clear;
+; carry set when none.
+evict_one:
+    LDA      WV_MODE
+    CMP      #$02
+    BNE      @none
+    LDA      WIDE_OPTIONS_HI
+    AND      #OPT2_RESERVE
+    BEQ      @none
+    LDX      #$07
+:   LDA      WV_SLEEP,X
+    BEQ      :+
+    LDA      ENEMY_KIND,X
+    BEQ      :+
+    JSR      evict_x
+    CLC
+    RTS
+:   DEX
+    BPL      :--
+@none:
+    SEC
+    RTS
+
+; The list's free slot (bank 0 $A0A6, in place of JSR $A5F2; the entry $0766 - 1 due): its asleep
+; object's slot when it has one, woken there (the game makes it again: its camera, its x); else
+; the game's free slot, or one given back.
+wide_lslot:
+    LDX      #$07
+:   LDA      WV_SLEEP,X
+    BEQ      :+
+    CMP      LIST_INDEX
+    BNE      :+
+    LDA      ENEMY_KIND,X
+    BEQ      :+
+    LDA      #$00
+    STA      WV_SLEEP,X
+    CLC
+    RTS
+:   DEX
+    BPL      :--
+; The waves' free slot (bank 0 $A32A, in place of JSR $A5F2).
+wide_wslot:
+    JSR      FREE_SLOT
+    BCC      :+
+    JSR      evict_one
+:   RTS
+
+; The enemies' own free slot (bank 1 $D368, in place of LDX $0760 when none is free): one given
+; back, on to the game's found path $D36D.
+wide_dslot:
+    JSR      evict_one
+    BCS      :+
+    PLA
+    PLA
+    JMP      SLOT_FOUND
+:   LDX      $0760
+    RTS
+
+; An entry passed or not made (bank 0 $A042, in place of LDA $12 / AND #$40; the entry at $0766):
+; the original never makes it, nor its asleep object.
+wide_drop:
+    LDX      LIST_INDEX
+    INX
+    STX      WV_T
+    LDX      #$07
+:   LDA      WV_SLEEP,X
+    CMP      WV_T
+    BNE      :+
+    JSR      evict_x
+:   DEX
+    BPL      :--
+    LDA      $12
+    AND      #$40
+    RTS
+
+; A kind's making (bank 0 $A38C, in place of STA $0529,X): the slot the game makes is awake.
+wide_init:
+    STA      ENEMY_KIND,X
+    PHA
+    LDA      #$00
+    STA      WV_SLEEP,X
+    PLA
+    RTS
+
+; The enemies' loop (bank 1 $D9B9, in place of LDA $0629,X): an asleep enemy's routine not run
+; (on to the next, $DADF), still moved by the scroll ($DAE6); woken on the screen.
+wide_sleep:
+    LDA      WV_SLEEP,X
+    BEQ      @awake
+    LDA      ENEMY_XHI,X
+    BEQ      @wake
+    PLA
+    PLA
+    JMP      ENEMY_NEXT
+@wake:
+    LDA      #$00
+    STA      WV_SLEEP,X
+@awake:
+    LDA      ENEMY_BUSY,X
+    RTS
+
+; The pictures (from wide_obj_end, the objects drawn): each still where its entry waits, the
+; picture last drawn of its kind in this stage facing the screen, through the game's own
+; drawing ($95B9; it ends the build when the sprites run out, back to wide_obj_end).
+draw_pictures:
+    LDA      WV_PVN
+    BEQ      @done
+    LDA      WV_OM
+    BEQ      @done
+    LDA      #$00
+    STA      WV_PI
+@entry:
+    LDX      WV_PI
+    LDY      WV_PVK,X
+    LDA      LOOK_POSE,Y
+    BEQ      @next
+    LDA      WV_PVXL,X
+    STA      $0A
+    LDA      #$01
+    STA      WV_OHI
+    LDA      WV_PVY,X
+    STA      $09
+    LDA      WV_PVH,X
+    SEC
+    SBC      $078D
+    STA      $1E
+    LDA      LOOK_ATTR,Y
+    AND      #$BF
+    STA      $08
+    LDA      LOOK_FL,Y
+    STA      $1D
+    LDA      LOOK_TAB,Y
+    STA      $1F
+    LDA      #$00
+    STA      WV_GREY
+    LDA      WIDE_OPTIONS
+    AND      #OPT_TINT
+    BEQ      :+
+    INC      WV_GREY
+:   LDA      LOOK_POSE,Y
+    JSR      DRAW_OBJECT
+@next:
+    INC      WV_PI
+    LDA      WV_PI
+    CMP      WV_PVN
+    BCC      @entry
+@done:
+    RTS
+
 wide_end:
 ```
 
@@ -975,15 +1700,46 @@ game's own screen layouts.
 
 NAME = 'Teenage Mutant Ninja Turtles III (USA) widescreen'
 SOURCE_CRC = 0xBB6D7949         # TMNT III: The Manhattan Project (USA), data without the header
-# The builds: (name, region, places moved from the USA's).
-BUILDS = {
-    0xBB6D7949: (NAME, 'ntsc', {}),
-}
-BUILD = BUILDS[SOURCE_CRC]       # set by main() for the build being made
-MAPPERS = (4,)
 PRG_BANKS = 16                  # of 16 KiB
 FIXED = 0x1F                    # the last 8 KiB bank, at $E000
 LOW = 0x1E                      # the bank fixed at $8000 (PRG mode 1)
+
+# The Japanese build (Teenage Mutant Ninja Turtles 2: The Manhattan Project, Konami VRC4, mapper
+# 25, in the same layout: bank 30 fixed at $8000, 31 at $E000, the pairs at $A000/$C000 through
+# $8705, its PRG swap mode $9004 = 2). Banks 0-29 keep the USA's code at the same places; its
+# fixed banks are its own, found by role in its code: the sprite build 115 bytes earlier
+# (LDA $2B / BNE at $928D, the list of the objects to draw $96BE, the two passes $92F6 and $935C,
+# the sprite loops $9634 and $9698, the object's drawing $9546), the reset at $F88B, the NMI at
+# $F8F9 (its VRC4 split first: the sprites' DMA JSR $F9D0 at $F92C, the logic JSR $8000 at
+# $F95A, the sprite build JSR $928D at $F95D), the pause's Start at $FF21, the list's camera
+# copy at $FF7A. Each place is (moved place, the game's bytes when they differ).
+JP_LOW = [0x9300, 0x92F8, 0x9731, 0x973A, 0x9369, 0x9374, 0x93B4, 0x93CF, 0x93E1, 0x940A,
+          0x937E, 0x93DC, 0x9412, 0x96A7, 0x96B3, 0x96BE, 0x970B, 0x9717, 0x9722, 0x95B9]
+JP_MOVED = {(LOW, a): (LOW, a - 115) for a in JP_LOW}
+JP_MOVED.update({
+    (FIXED, 0xFFFC): ((FIXED, 0xFFFC), '8b f8'),
+    (FIXED, 0xF7A8): (FIXED, 0xF88B),
+    (FIXED, 0xF822): ((FIXED, 0xF92C), '20 d0 f9'),
+    (FIXED, 0xF825): (FIXED, 0xF92F),
+    (FIXED, 0xF856): ((FIXED, 0xF95D), '20 8d 92'),
+    (FIXED, 0xF859): (FIXED, 0xF960),
+    (FIXED, 0xF8D1): (FIXED, 0xF9D0),
+    (FIXED, 0xFE22): (FIXED, 0xFF21),
+    (FIXED, 0xFE26): (FIXED, 0xFF25),
+})
+# The builds: (name, region, places moved from the USA's, assembler defines, mappers).
+BUILDS = {
+    0xBB6D7949: (NAME, 'ntsc', {}, [], (4,)),
+    0x490E8A4C: ('Teenage Mutant Ninja Turtles 2 (Japan) widescreen', 'ntsc', JP_MOVED,
+                 ['JAPAN'], (25,)),
+}
+BUILD = BUILDS[SOURCE_CRC]       # set by main() for the build being made
+
+
+def L(address):
+    """A place of the bank at $8000 (its CPU address) in the build being made."""
+    moved = BUILD[2].get((LOW, address), (LOW, address))
+    return (moved[0] if isinstance(moved[0], tuple) else moved)[1]
 
 # The widescreen's patches: (place, the game's bytes, the new bytes); a place is (8 KiB bank, CPU
 # address). The reset vector: the reset goes through the hack's code first (the margin asked for
@@ -1005,10 +1761,10 @@ HOOKS = [
     # An enemy's place across, the build's two passes (ADC $0667,Y / STA $0A / ROR A /
     # EOR $0667,Y / BMI): on 16 bits.
     ((LOW, 0x9369), '79 67 06 85 0a 6a 59 67 06 30 40',
-     lambda s: jsr(s['wide_obj']) + bytes([0x30, rel(0x936C, 0x93B4)]) + jmp(0x9374)),
+     lambda s: jsr(s['wide_obj']) + bytes([0x30, rel(0x936C, 0x93B4)]) + jmp(L(0x9374))),
     ((LOW, 0x93CF), '79 67 06 85 0a 6a 59 67 06 30 30 10 02',
      lambda s: jsr(s['wide_obj']) + bytes([0x30, rel(0x93D2, 0x940A), 0xB9, 0x96, 0x04])
-     + jmp(0x93E1)),
+     + jmp(L(0x93E1))),
     # The other objects' place: their x's high byte 0.
     ((LOW, 0x937E), '85 0a 29 40 c5 1a', lambda s: jsr(s['wide_obj0'])),
     ((LOW, 0x93DC), '85 0a b9 96 04', lambda s: jsr(s['wide_obj0b'])),
@@ -1028,6 +1784,16 @@ HOOKS = [
     ((0x01, 0xDAAD), 'bd c9 05 29 7f', lambda s: jsr(s['wide_thrown'])),
     ((0x0E, 0xA8C7), 'bd 39 05 19 39 05 19 29 06 d0 f0',
      lambda s: jsr(s['wide_pair']) + bytes([0xD0, rel(0xA8CA, 0xA8C2)]) + jmp(0xA8D2)),
+    # The stage's list read ahead (margin_freeze and its options): its call each frame, the list's
+    # and the waves' free slot, an entry passed, a kind's making, the enemies' loop, the enemies'
+    # own free slot (bank 1 $D35E, when none is free).
+    ((LOW, 0x839B), '20 01 a0', lambda s: jsr(s['wide_ahead'])),
+    ((0x00, 0xA0A6), '20 f2 a5', lambda s: jsr(s['wide_lslot'])),
+    ((0x00, 0xA32A), '20 f2 a5', lambda s: jsr(s['wide_wslot'])),
+    ((0x00, 0xA042), 'a5 12 29 40', lambda s: jsr(s['wide_drop'])),
+    ((0x00, 0xA38C), '9d 29 05', lambda s: jsr(s['wide_init'])),
+    ((0x01, 0xD9B9), 'bd 29 06', lambda s: jsr(s['wide_sleep'])),
+    ((0x01, 0xD368), 'ae 60 07', lambda s: jsr(s['wide_dslot'])),
 ]
 # The game's code the hack relies on: (place, length): the reset's start and its first wait, the
 # NMI's calls around the aids' hooks, and the places the hooks go on to or jump to: the menus'
@@ -1039,7 +1805,9 @@ CHECKS = [((FIXED, 0xF7A8), 0x1C), ((FIXED, 0xF825), 0x08), ((FIXED, 0xF859), 0x
           ((LOW, 0x93B4), 0x02), ((LOW, 0x940A), 0x02), ((LOW, 0x93E1), 0x02),
           ((LOW, 0x96B3), 0x03), ((LOW, 0x96BE), 0x02), ((LOW, 0x9717), 0x03),
           ((LOW, 0x9722), 0x02), ((0x0E, 0xA8C2), 0x02), ((0x0E, 0xA8D2), 0x03),
-          ((0x0B, 0xCF19), 0x02), ((0x0B, 0xCF5B), 0x01), ((FIXED, 0xFE26), 0x04)]
+          ((0x0B, 0xCF19), 0x02), ((0x0B, 0xCF5B), 0x01), ((FIXED, 0xFE26), 0x04),
+          ((0x00, 0xA001), 0x03), ((0x00, 0xA5F2), 0x0D), ((0x00, 0xA386), 0x06),
+          ((0x01, 0xDADF), 0x06), ((0x01, 0xD36D), 0x02), ((LOW, 0x95B9), 0x03)]
 # The aids: (component, label, label_fr, hooks).
 AIDS = [
     # No slowdown: the NMI's call before the sprites' DMA (JSR $F8D1): the overclock first.
@@ -1164,25 +1932,32 @@ def pack(data, out):
         sys.exit('ZAXNES_TOOLS: the rust/tools folder of Zaxnes (its hackpack.py) is needed')
     sys.path.insert(0, tools)
     import hackpack
-    extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
+    name, region, moved, defines, mappers = BUILD
+    extra = defines + [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
     code, sym = assemble(extra)
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
-    name, region, moved = BUILD
-    result = hackpack.Pack(name, code[:used], region=region, mappers=MAPPERS)
+    result = hackpack.Pack(name, code[:used], region=region, mappers=mappers)
+
+    def where(place):
+        """The build's place and, when they differ from the USA's, its bytes there."""
+        moved_to = moved.get(place, place)
+        if isinstance(moved_to[0], tuple):
+            return moved_to
+        return moved_to, None
 
     def hook(group, place, original, new):
-        original = bytes.fromhex(original)
+        place, own = where(place)
+        original = bytes.fromhex(own or original)
         new = new_bytes(new, sym)
         new = new + bytes([NOP]) * (len(original) - len(new))
         assert len(new) == len(original), place
-        place = moved.get(place, place)
         at = offset_of(place)
         assert data[at:at + len(original)] == original, f'{place}: not the expected bytes'
         group.hook(*pack_place(place), original, new)
 
     core = result.component('widescreen').group('core', label='Base', label_fr='Base')
     for place, length in CHECKS:
-        core.check(*pack_place(moved.get(place, place)), length)
+        core.check(*pack_place(where(place)[0]), length)
     for place, original, new in HOOKS:
         hook(core, place, original, new)
     for component, label, label_fr, places in AIDS:
