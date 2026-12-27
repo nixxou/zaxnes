@@ -1,14 +1,14 @@
-# Super Dodge Ball (USA): the widescreen hack
+# Super Dodge Ball: the widescreen hack
 
-This document describes completely the modification of *Super Dodge Ball (USA)* that Zaxnes ships
-as a built-in hack pack. The appendices hold the new code and the build script, which writes
-every hook after checking the bytes it replaces.
+This document describes completely the modification of *Super Dodge Ball (USA)* and of the
+Japanese original *Nekketsu Koukou Dodgeball-bu* that Zaxnes ships as built-in hack packs. The
+appendices hold the new code and the build script, which writes every hook after checking the
+bytes it replaces.
 
 Studied from the local disassembly in `superdodgeballwide/disasm/zaxnes-local` (`SOURCE.txt`:
-rebuilt byte for byte; its `HANDOFF.md` and `ram.inc` are static notes, checked where used).
-
-**Partial.** The court has its margins; the players and the ball in the margins are not done
-(section 3).
+rebuilt byte for byte from the USA ROM; its `HANDOFF.md` and `ram.inc` are static notes, checked
+where used: `+$19` is the facing, not a screen x, and the HANDOFF's "spawn" `$C2D9` is the pass's
+choice of a team-mate).
 
 ---
 
@@ -16,22 +16,51 @@ rebuilt byte for byte; its `HANDOFF.md` and `ram.inc` are static notes, checked 
 
 | | |
 |---|---|
-| Source ROM | *Super Dodge Ball (USA)*, MMC1, 128 KiB PRG, 128 KiB CHR-ROM |
-| Source data (iNES header excluded) | CRC-32 `689971F9` |
-| Pack | `superdodgeball-widescreen.zxpk` (format 2, NTSC, MMC1) |
-| Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), the reset vector, a call of the NMI and a call of the main loop in the fixed bank (`$C000`); nothing in the game's free space |
+| Source ROMs | *Super Dodge Ball (USA)*, data CRC-32 `689971F9`; its Virtual Console build `BEBB4E01`; *Nekketsu Koukou Dodgeball-bu (Japan)* `62C67984` and its Virtual Console build `AED38D5A`. MMC1, 128 KiB PRG, 128 KiB CHR-ROM, NTSC |
+| Packs | `superdodgeball-widescreen.zxpk` (USA and its Virtual Console build), `superdodgeball-japan-widescreen.zxpk` (the Japanese builds); format 2, NTSC, MMC1 |
+| Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), the reset vector, a call of the match NMI, the off-screen test's frozen path and the entry of bank 5's sprite build; the aids' calls; nothing in the game's free space |
 
 ## 2. The game
 
-- MMC1: 8 banks of 16 KiB, the last fixed at `$C000`; the reset (`$FFE8`) resets the MMC1
-  (`INC $FFF1`) and goes on at `$FF61`.
-- The logic runs in the main loop (`$F09F`); the NMI (`$FF3A`) picks its path from `$0100` (the
-  match's is `$EFD9`) and interrupts the logic wherever it is. The main loop loads the scroll from
-  the camera (`JSR $DB60` at `$F12E`), waits for sprite 0 and applies it below the team names
-  (`$DB42`).
-- A match (`$C5` bit 7) is played on a court drawn whole in the two nametables side by side
-  (vertical mirroring); the camera `$C4:$C3` follows the play between its clamps (`$E500`), given
-  to the PPU as `$FD` and `$FF` bit 0.
+- **Banks.** MMC1: 8 banks of 16 KiB, the last fixed at `$C000`. The reset (`$FFE8`) resets the
+  MMC1 (`INC $FFF1`) and goes on at `$FF61`. Bank 5 holds the sprite build (`$8000`, called
+  through `$FA50`).
+- **The frame.** The game's frame is four NMIs long. The main loop (`$F09F`, `$F111`) runs one
+  phase of its logic per NMI (`$06B0`: the slots 0-3, 4-7, 8-11 at `$C00C`, then the sprites
+  at `$F183`), sets `$0106` and waits for the NMI to clear it (`$F1A2`-`$F1A6`, the idle loop),
+  then waits for sprite 0 (`$F13D`) before the next phase. The match NMI (`$EFD9`) does the
+  sprite DMA (`$FE34`) first; when the logic is late (`$0106` bit 0 clear) it splits the screen
+  itself (`$F018`) and returns into the logic. The logic often runs late: about one frame of
+  two in a match.
+- **The camera.** `$C4:$C3`, following the ball (`$E1/$E2`) between its clamps `$20`-`$E0`
+  (`$E500`, phase 2); loaded as the scroll at the frame's start (`$F12E`, `$DB60`: `$FD`, the
+  nametable `$EC` bit 0) and applied below the team names at sprite 0 (`$DB42`). A match
+  (`$C5` bit 7) is played on a court drawn whole in the two nametables (vertical mirroring).
+- **The players.** Twelve fixed slots of `$38` bytes (`$031F` + `$38` n, pointers at `$C998`),
+  all made when the teams are set (bank 4 `$80BF`); no object is made during a match (the ball
+  is not a slot). World x on 16 bits (`+$30/$31`), y `+$33/$34`, the life `+$04`. Everything
+  between players and the ball is in world coordinates (`$CA0C`/`$CA2B`: directions and
+  distances on 16 bits).
+- **The game's off-screen freeze.** `$E3F7`, called for each active slot (`$C05D`): a player
+  whose `+$05` has bit 7 and a nonzero low part, not out, is frozen when he is 160 pixels or
+  more from the screen's centre (the camera plus 128): `+$1F` bit 6 set, his update skipped
+  (`$C062`: `JMP $C15F`), no draw record. The ball is never frozen.
+- **The sprites.** Each updated player's draw record (7 bytes at `$0618` + 7 n, pointers at
+  `$E3A2`) and an entry of the sort list by y (`$067C`) are made by `$E32D`. The build (bank 5
+  `$8040`) sorts them, then draws each record (`$821E`, the meta-sprite `$8348`, the single
+  sprites `$8302`: shadows and marks) on a 16-bit screen x, a sprite hidden past the screen's
+  edge (`$8485`/`$849A`, `$8307`/`$8342`).
+- **Knocked across the screen.** A player hit by the shots of kinds 8 and 11 (`+$0D`, the table
+  `$9A8E` of bank 1) flies, and the game puts him back at the screen's other edge when he passes
+  one (`$9AC3` right, `$9AD9` left).
+- **Damage.** One place: bank 3 `$966D`-`$9676` subtracts the hit's damage from the life `$19`
+  (the slot's `+$04`), for every hit and every shot. No pits, no other damage.
+- **Teams and modes.** `$70` bits `$60`: 0 World Cup, `$20` Bean Ball, `$40` VS. `$7A`/`$7B` the
+  teams of slots 0-5 and 6-11, bit 7 the player's (`$F471`: in World Cup the player's team is
+  `$7B`). `$80`/`$81` the players left; `$C17D` ends the match when one is 0 (`$78` bit 2) and
+  `$F1DF` goes to the next match (`$71`, 0-7).
+- **Buttons.** `$F5` newly pressed (`$FD5D`, bit 4 Start, bit 5 Select); Start toggles the pause
+  (`$F63A`, `$06B2` bit 6); in a pause the logic is skipped (`$F145`).
 
 ## 3. The hack
 
@@ -39,45 +68,134 @@ rebuilt byte for byte; its `HANDOFF.md` and `ram.inc` are static notes, checked 
   (`rust/crates/zax-nes/src/wide_decode/superdodgeball.rs`): the court's columns the screen does
   not show, read from the nametables where the game drew them, and nothing past the ring's ends.
   Only during a match, and only on the rows that scroll with the camera: the team names and the
-  menus keep empty margins.
-- **No CPU code of the widescreen runs each frame.** The NMI lands wherever the main loop's
-  logic is: code added to a frame would move where. The widescreen runs code once, at the reset:
-  the reset vector (`$FFFC`) points to `wide_boot`, which resets the MMC1 as the game does
-  (`INC $FFF1`), asks for a margin of 248 (the extension gives the host's when it is less) and
-  goes on to the game's reset (`$FF61`). The path takes 15 cycles, the same as the game's (`INC`,
-  three `NOP`, `JMP`): the game runs as the original from there. Each aid's code runs only while
-  its option is on.
+  menus keep empty margins. In the Japanese build, the ring's first four columns (world 0-31,
+  which the camera's clamp never shows) hold the bars the game left there.
+- **The CPU time.** The game's logic is cut by the NMI wherever it is, and it runs late one
+  frame in two: any cycle added to the logic moves where it is late, and so when the game reads
+  the pads (once a frame of the game's) and the course of a match. So the hack's per-frame work
+  is in the match NMI, whose time the sprite 0 wait absorbs (`wide_nmi` at `$EFE1`, after the
+  DMA), and without an objects' margin the hooks in the logic cost 9 cycles once a frame of the
+  game's (the sprite build's entry) and 9 cycles per frozen player (the off-screen test's frozen
+  path). Section 5 gives what that leaves.
+- **The reset** (`$FFFC` points to `wide_boot`): the MMC1's reset as the game's, a margin of 248
+  asked for (the extension gives the host's when it is less), the game's reset (`$FF61`); 15
+  cycles, as the game's path, so that its wait for the PPU ends on the same cycle.
+- **The frame's settings** (`wide_nmi`, the match NMI's `LDA $2002` at `$EFE1`): on the NMI that
+  ends the third phase (`$0106` bit 0, `$06B0` = 3: the sprite build comes next), once a frame of
+  the game's: the high bytes kept per sprite page (`$5007` bit 5), the objects' margin OM (the
+  host's margin, 0 with `margin_enemies` off), the asleep marks' stamp, and without
+  `no_slowdown` the overclock lines that pay for the hack (8 with an objects' margin, 0
+  without; Zaxnes ends them at the idle loop `$F1A2`).
+- **Players in the margins** (`margin_enemies`): the game's freeze moved out by OM. The
+  off-screen test's frozen path (`$E463`, `wide_cull`): a player 160 + OM or more from the
+  centre stays frozen and undrawn as the game's; between 160 and 160 + OM he is in a margin:
+  awake, his update run (`margin_freeze` off), or asleep (on, below). The sprite build: its entry
+  (bank 5 `$8000`, `JMP $8040`) goes, with an objects' margin, to the hack's copy of the build
+  (`src/build5_usa.inc`, `src/build5_japan.inc`, made from each ROM by `tools/copy_build.py`),
+  the game's code as it is but for the two hides past the screen's edge: a sprite in a margin of
+  OM is drawn there, its high byte in `WIDE_SPRHI` (`wide_margin`), and the page's high bytes are
+  cleared as the copy starts. The players act, collide and are hit in world coordinates as the
+  game does: nothing compares a player's screen position.
+- **Asleep players** (`margin_freeze`, `margin_freeze_tint`): the game's own freeze kept past the
+  original band, the player shown. In a margin with `margin_freeze` he is frozen as the game
+  freezes him (his update skipped, `+$1F` bit 6), and `asleep_record` makes his draw record and
+  sort entry from his slot as `$E32D` would; he wakes where the game wakes him, within 160 of the
+  centre. With `margin_freeze_tint` his sprites are grey (`WIDE_SPRHI + 1`, the record's slot kept
+  by the copy, `wide_margin_tint`).
+- **Knocked players' wrap** (`sam_attacks_4_3`): the wrap at `$9AC3` (bank 1, `wide_wrap`). On, it
+  is the game's: at the screen's edges (16-bit, the camera's high byte being 0 as the game
+  assumes). Off: at the wide view's edges (the camera less OM, plus 256 plus OM), so a player
+  thrown across flies through the margin. The ball itself is never removed nor wrapped by the
+  game: it already flies across the whole court.
 - **No slowdown** (component `no_slowdown`, on): the match NMI's first call (`$EFDE`,
-  `JSR $FE34`) becomes `JSR wide_clock`: overclock 255 first.
-- **Smooth scrolling** (component `smooth_scroll`): the main loop's load of the scroll (`$F12E`,
-  `JSR $DB60`): the camera `$C4:$C3` reported.
+  `JSR $FE34`) becomes `JSR wide_clock`: overclock 255.
+- **Smooth scrolling** (component `smooth_scroll`): the playfield's scroll (`$FD`, `$EC` bit 0)
+  reported where the frame's start loads it from the camera (`$F12E`, `JSR $DB60`) and before
+  every phase's wait for sprite 0 (`$F13A`, `JSR $FB10`), in a match (`$C5` bit 7), status 0
+  else. A frame the game runs late reports nothing (the NMI applies the same scroll).
+- **Invincible** (component `invincible`): the damage (bank 3 `$966D`, Japanese `$9653`) keeps
+  the life of a player of the player's team (bit 7 of `$7A`/`$7B`, by his slot `$90`): every hit,
+  every shot. In VS mode no team is the player's (`$F482`: `$7A` = `$7B` = 0) and nothing changes.
+  The game has no invincibility of its own nor a debug flag to use (no such code in the disassembly).
+- **Match select** (component `level_select`): the main loop's test of Start (`$F131`,
+  `JSR $F63A`, Japanese `$F652`). In a World Cup match, paused, Select empties the other team
+  (`$80` or `$81` = 0) and leaves the pause as Start does: the game ends the match won its own
+  way (`$C17D`: its winner's scene) and goes on to the next match (`$71` + 1, its intro, its
+  court). Select is free in a pause (the game reads only Start there). There is no stage select
+  of the game's own (none in the disassembly).
 
 Not here, for this game:
-- the players and the ball in the margins (A2): their x is on 16 bits (object `+$30/$31`), the
-  game hides an object 160 pixels from the screen's centre (`$E3F7`); not done yet;
-- A3-A6 do not apply as such (a sport: the teams are fixed by the mode);
-- invincible (A7: the players have hit points) and a match select (A10: World Cup is a chain of
-  matches): not studied yet.
+
+- `margin_edge_spawns` (A5): the game has no generators. Its twelve players are made when the
+  teams are set (bank 4 `$80BF`) and no object is made during a match (`$C2D9` chooses a
+  team-mate for a pass, it makes nothing).
+- `margin_reserve` and `margin_freeze_slotless` (A6): every player has his own fixed slot from
+  the match's start (twelve slots for twelve players, `$C998`), none is ever freed or asked for:
+  there is no slot to complement, and an asleep player keeps his own, which nothing else could
+  take.
 
 ## 4. Options and aids
 
 | Key | Bit | Default | What it does |
 |---|---|---|---|
+| `margin_enemies` | 0 | on | the players acted and drawn in the margins (the game's freeze moved out by the margin) |
+| `margin_freeze` | 5 | on | a player past the original view stays frozen as the game freezes him, drawn still |
+| `margin_freeze_tint` | 6 | on | the asleep players in grey |
+| `sam_attacks_4_3` | 7 | on | a knocked player wraps at the 4:3 edges (off: at the wide view's) |
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
-| `smooth_scroll` | 3 | off | the camera reported to Zaxnes |
+| `smooth_scroll` | 3 | off | the playfield's scroll reported to Zaxnes |
+| `invincible` | 1 | off | your team loses no life |
+| `level_select` | 4 | off | in a World Cup match, pause, then Select: the match won, the next one |
 
-With a margin of 0, or every option off, the game is the original: the RAM the same as the ROM's
-without the pack after a played run (section 5).
+With a margin of 0, or every option off, the game is the original's but for the timing of
+section 5.
 
 ## 5. Checks
 
-- The margins in a World Cup match (Team USA): the court, its fences and the city behind in the
-  margins, the team names without margins.
-- Smooth scrolling (`SMOOTHLOG`, in a match, M = 128): 52 moving frames, the reported camera the
-  playfield's scroll on all (offset 0).
-- Parity (options off, against the ROM without the pack, 3000 frames from power-on into a match):
-  the RAM the same at frame 2999 (margin 0 without the pack, 128 with it).
-- Other builds: the European and Japanese builds are left for the end (A12).
+Runs with the local probe (`probes/`), USA build unless said.
+
+- **Margins:** in World Cup matches (USA, England): the court, its fences and the city behind
+  in the margins, the team names without margins.
+- **Players in the margins** (margin 128): the left team's outfielders (slots 0-2, x 67-138,
+  162-245 pixels left of the centre), frozen and undrawn without the pack, drawn in the left
+  margin; with `margin_freeze` off they act (slot 8 at +278 awake, `+$1F` 0, its y moving
+  59 to 64); with it on they are still and grey, as in the pictures, and wake within 160.
+- **Invincible:** from power-on, the same inputs, 4200 frames: the hit player's life `28` to
+  `1F` without, `28` kept with.
+- **Match select:** paused at frame 1300, Select at 1340: `$80` 0, `$78` `0E` (won), the winner's
+  scene, then *Elimination round 2, England*, `$71` 1, `$7A` 2, the next match from 2600. The
+  same on the Japanese build (`$71` 1, `$7A` 2).
+- **Smooth scrolling** (`SMOOTHLOG`, a match, margins 128 and 0): 61 moving frames, the reported
+  camera the playfield's on 60 (offset 0), one one picture late right after two frames the game
+  ran late; 6 frames without a camera in the match (late frames).
+- **Parity** (every option off, against the ROM without the pack, 2400 frames from power-on into
+  a match, the same inputs, margins 0 and 128): the RAM the same through frame 1200; by 1600
+  the match goes another way, a timing difference only (section 3, the CPU time: the hooks'
+  9 cycles move where the game runs late, so when it reads the pads). The frame counter of the
+  game's logic (`$069E`) is the original's at 800, 1000, 1200 and 1600 (`06`, `27`, `4A`, `9B`),
+  `EA`/`39` against `EB`/`3A` at 2000 and 2400. With one overclock line it ran 4 frames ahead
+  at 1600, so none is asked without an objects' margin.
+- **The overclock with the margins** (`no_slowdown` off, margin 128): the logic's counter at
+  1200 is the original's (`4A`) with 4 lines, `4B` with 8, `49` with 0; past it the margins'
+  players change the match. 8 are asked, the copy of the build doing more with them.
+- **Builds:** each run into a match with its pack (`PACKDBG`: the 30 checks and hooks found):
+  USA, USA Virtual Console, Japan, Japan Virtual Console.
+
+Not checked at run time: the wrap of a knocked player (the shots of kinds 8 and 11 were not
+reached by the probe's inputs); read from the code only.
+
+## 6. Builds
+
+- *Super Dodge Ball (USA) (Virtual Console)*: nine bytes differ (the flashes, `$F81C`-`$F84A`),
+  nowhere the hack or the decoder reads: the USA pack, by its signatures.
+- *Nekketsu Koukou Dodgeball-bu (Japan)*: the same code; the fixed bank's routines from `$E32D`
+  on are `$6D` further (the off-screen test `$E464`, its frozen path `$E4D0`, the records'
+  pointers `$E40F`), the pause's test `$18` further (`$F652`), the damage `$1A` nearer (bank 3
+  `$9653`); bank 5's sprite build differs in one operand (`$8299`) and its tables, so its copy
+  is made from its own ROM. Its own pack (`-D JAPAN`, `JAPAN_PLACES` in `tools/build.py`).
+- *Nekketsu Koukou Dodgeball-bu (Japan) (Virtual Console)*: the flashes differ (`$F834` on): the
+  Japanese pack, by its signatures.
+- No European build was found on this machine.
 
 ### A. `src/wide.s`
 
@@ -86,32 +204,97 @@ without the pack after a played run (section 5).
 ;
 ; Assembled for $2000: the zone fantome, which Zaxnes shows to instruction fetches only from
 ; power-on, the extension unlocked; the game's data reads there still reach the PPU, so the code
-; reads no data of its own (immediates and the extension's RAM). Its registers and RAM are at
-; $3000-$3FFF. Talks to the Zaxnes widescreen extension (rust/docs/WIDESCREEN-EXTENSION.md).
+; reads no data of its own (immediates, the extension's RAM, the game's ROM). Its registers and
+; RAM are at $3000-$3FFF. Talks to the Zaxnes widescreen extension
+; (rust/docs/WIDESCREEN-EXTENSION.md).
 ;
 ; The margins are the decoder's (rust/crates/zax-nes/src/wide_decode/superdodgeball.rs): the
 ; court, which the game draws whole in the two nametables.
 ;
-; The game's logic runs in its main loop ($F09F), which the NMI ($FF3A) interrupts wherever it
-; is: code added to a frame would move where the NMIs land in the logic. So the widescreen itself
-; runs code only at the reset (the margin asked for once, the host's margin then followed by the
-; extension); each aid's code runs only while its option is on.
+; The game's frame is four NMIs long: the main loop ($F09F) runs a phase of its logic ($06B0:
+; the slots 0-3, 4-7, 8-11, then the sprites), sets $0106 and waits for the NMI to clear it
+; ($F1A2, the idle loop), then waits for sprite 0 ($F13D) before the next phase. The logic often
+; runs past a frame (the original lags about one frame in two in a match), so CPU time the hack
+; adds to the logic changes where the game lags: the per-frame work is in the match NMI ($EFE1),
+; whose time the sprite 0 wait absorbs, and the hooks in the logic cost a few cycles only on the
+; paths of a player or a sprite off the screen.
+;
+; The twelve players live in fixed slots ($031F + $38 n, their pointers at $C998) with a 16-bit
+; world x (+$30/$31); the ball, the passes and the hits are all in world coordinates. The game
+; freezes a player 160 pixels or more from the screen's centre ($E3F7: his update skipped,
+; $C05D) and leaves him out of the sprite build; the sprite build (bank 5 $8040) clips each
+; sprite to the screen on a 16-bit x ($8485, $8307).
 
 EXT             = $3000
+WIDE_HOST       = EXT + $002    ; R: the margin the host offers
 WIDE_REQ        = EXT + $003    ; W: margin asked for
 WIDE_OVERCLOCK  = EXT + $006    ; W: extra CPU time each frame, in scanlines
+WIDE_LAYOUT     = EXT + $007    ; bit 5: the sprites' high bytes kept per sprite page
+WIDE_OPTIONS    = EXT + $00A    ; R: the options' bits 0-7
+WIDE_PAGE       = EXT + $00C    ; W: the sprite page built (its high bytes cleared)
+WIDE_SPRHI      = EXT + $100    ; W: sprite n's high byte of x at +4n, its flags at +4n+1
 REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
+
+OPT_ENEMIES     = $01           ; bit 0: margin_enemies (the players in the margins)
+OPT_NO_SLOWDOWN = $04           ; bit 2: no_slowdown
+OPT_FREEZE      = $20           ; bit 5: margin_freeze
+OPT_TINT        = $40           ; bit 6: margin_freeze_tint
+OPT_ATTACKS_4_3 = $80           ; bit 7: sam_attacks_4_3
 
 .ifndef MAX_MARGIN
 MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
 .endif
+OM_MAX          = 248           ; the objects' margin: the players' x is 16-bit everywhere
+.ifndef HACK_LINES
+HACK_LINES      = 8             ; the scanlines the margins' players take (section 5 of the doc)
+.endif
+.ifndef HACK_LINES_0
+HACK_LINES_0    = 0             ; without the objects' margin (section 5 of the doc)
+.endif
+SPRITE_PAGE     = $02           ; the game's sprite page (OAM DMA from $0200, $FE34)
+
+; Hack RAM.
+WV_MO           = EXT + $200    ; the objects' margin of this frame of the game's
+WV_SLOT         = EXT + $201    ; the record the copy of the sprite build draws
+WV_LO           = EXT + $202    ; scratch
+WV_HI           = EXT + $203
+WV_TLO          = EXT + $204
+WV_THI          = EXT + $205
+WV_STAMP        = EXT + $206    ; the asleep marks of the next sprite build
+WV_CUR          = EXT + $207    ; the asleep marks of this sprite build
+WV_ASLEEP       = EXT + $210    ; per slot (12): the stamp of the build that draws him asleep
 
 ; The game.
 RESET_GO        = $FF61         ; the reset after the MMC1's reset
 NMI_TASK        = $FE34         ; the match NMI's first call the no_slowdown hook goes on to
-SCROLL_LOAD     = $DB60         ; the main loop's load of the scroll ($FD from the camera)
+SCROLL_LOAD     = $DB60         ; the frame's start: the scroll loaded from the camera
+PHASE_CALL      = $FB10         ; the main loop's call before its wait for sprite 0
+SOUND           = $FA15         ; plays the sound A
+.ifdef JAPAN
+; Nekketsu Koukou Dodgeball-bu (Japan): the same code, the fixed bank's routines from $E32D on
+; $6D further (the off-screen test $E464), the pause's test $18 further.
+PAUSE_TEST      = $F652         ; the main loop's test of Start (pause)
+RECORDS         = $E40F         ; the draw records' pointers per slot ($0618 + 7 n)
+.else
+PAUSE_TEST      = $F63A         ; the main loop's test of Start (pause)
+RECORDS         = $E3A2         ; the draw records' pointers per slot ($0618 + 7 n)
+.endif
+WRAP_DONE       = $9AA6         ; bank 1: after the wrap of a player knocked across the screen
 CAMERA_X        = $C3           ; the camera across: pixels, high byte
 CAMERA_X_HIGH   = $C4
+SLOT            = $90           ; the object loop's slot
+PHASE           = $06B0         ; the phase of the game's frame (3: the sprite build)
+FRAME_DONE      = $0106         ; bit 0: the phase's logic is done (set before the wait)
+SORT_COUNT      = $067A         ; the sprite build's records, the list's end, the list
+SORT_END        = $067B
+SORT_LIST       = $067C
+PAD_NEW         = $F5           ; pad 1, newly pressed (bit 5 Select, bit 4 Start)
+PAUSE           = $06B2         ; bit 6: paused
+MODE            = $70           ; $60 bits: 0 World Cup, $20 Bean Ball, $40 VS
+TEAMS           = $7A           ; $7A/$7B the teams of slots 0-5 / 6-11, bit 7 the player's
+LEFT            = $80           ; $80/$81 the players left in each team
+STATE           = $C5           ; bit 7: a match
+MATCH_END       = $78           ; bit 2: the match is over
 
 .segment "CODE"
 .org $2000
@@ -119,13 +302,342 @@ CAMERA_X_HIGH   = $C4
 ; The reset (the vector at $FFFC points here instead of $FFE8): the MMC1's reset (INC $FFF1, as
 ; the game's), the margin asked for, the most the decoder fills (the extension gives the host's
 ; when it is less), then the game's reset. The path takes 15 cycles, as the game's (INC 6, three
-; NOP, JMP 3): its wait for the PPU ends on the same cycle, and the game runs as without the hack
-; from there.
+; NOP, JMP 3): its wait for the PPU ends on the same cycle.
 wide_boot:
     INC      $FFF1
     LDA      #MAX_MARGIN
     STA      WIDE_REQ
     JMP      RESET_GO
+
+; OM: the host's margin, at most OM_MAX; 0 with margin_enemies off or no margin: the original.
+objects_margin:
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ENEMIES
+    BEQ      :+
+    LDA      WIDE_HOST
+    CMP      #OM_MAX
+    BCC      :+
+    LDA      #OM_MAX
+:   RTS
+
+; The match NMI, after its sprite DMA ($EFE1, in place of LDA $2002; the second LDA $2002
+; follows). On the NMI that ends the third phase (its logic done, the sprite build next), once a
+; frame of the game's: the high bytes kept per sprite page (a lag frame shows the page with the
+; ones it was built with; the copy of the build clears its page's as it starts), the objects'
+; margin of the frame, the asleep marks' stamp moved on, and without no_slowdown (its own 255)
+; the lines that pay for the hack's work (Zaxnes ends them at the game's wait, $F1A2).
+wide_nmi:
+    LDA      FRAME_DONE
+    AND      #$01
+    BEQ      @out
+    LDA      PHASE
+    CMP      #$03
+    BNE      @out
+    LDA      #$20
+    STA      WIDE_LAYOUT
+    LDA      WV_STAMP               ; the build draws the marks made with WV_STAMP
+    STA      WV_CUR
+    CLC
+    ADC      #$01
+    STA      WV_STAMP
+    JSR      objects_margin
+    TAX                             ; (the NMI keeps X)
+    BNE      @set
+    LDA      WV_MO                  ; the margins just gone: the last build's high bytes cleared
+    BEQ      @set
+    LDA      #SPRITE_PAGE
+    STA      WIDE_PAGE
+@set:
+    STX      WV_MO
+    TXA
+    BEQ      @clock
+    LDY      #$0B                   ; the marks of earlier builds put out of the stamp's way
+@marks:
+    LDA      WV_ASLEEP,Y
+    CMP      WV_CUR
+    BEQ      :+
+    LDA      WV_CUR
+    SEC
+    SBC      #$01
+    STA      WV_ASLEEP,Y
+:   DEY
+    BPL      @marks
+@clock:
+    LDA      WIDE_OPTIONS
+    AND      #OPT_NO_SLOWDOWN
+    BNE      @out
+    LDA      #HACK_LINES_0
+    LDY      WV_MO
+    BEQ      :+
+    LDA      #HACK_LINES
+:   STA      WIDE_OVERCLOCK
+@out:
+    LDA      $2002                  ; the game's
+    RTS
+
+; The game's off-screen test, a player 160 or more from the screen's centre ($E463, in place of
+; SEC / LDY #$1F / LDA ($4D),Y / ORA #$40 / STA ($4D),Y / RTS: frozen, carry set): A is the
+; distance's high byte (1-2, from $E45B) or its low byte ($A0 and up, high byte 0, from $E461),
+; $61 the low byte. The hack freezes him from 160 + OM on. Between the two (a margin), with
+; margin_freeze he is frozen as the game does, and his draw record made from his slot as his
+; update would make it; without, he plays (carry clear). Y is free (the game's LDY #$1F).
+wide_cull:
+    LDY      WV_MO
+    BNE      @wide
+@frozen:
+    SEC                             ; the game's
+    LDY      #$1F
+    LDA      ($4D),Y
+    ORA      #$40
+    STA      ($4D),Y
+    RTS
+@wide:
+    PHA
+    TYA
+    CLC
+    ADC      #$A0
+    STA      WV_TLO
+    LDA      #$00
+    ADC      #$00
+    STA      WV_THI
+    PLA
+    CMP      #$A0
+    BCC      :+
+    LDA      #$00                   ; from $E461: the high byte is 0
+:   STA      WV_HI
+    LDA      $61                    ; past 160 + OM: frozen and not drawn, as the game's
+    CMP      WV_TLO
+    LDA      WV_HI
+    SBC      WV_THI
+    BCS      @frozen
+    LDA      WIDE_OPTIONS
+    AND      #OPT_FREEZE
+    BNE      @asleep
+    CLC                             ; awake
+    RTS
+@asleep:
+    LDY      SLOT
+    LDA      WV_STAMP
+    STA      WV_ASLEEP,Y
+    JSR      asleep_record
+    JMP      @frozen
+
+; An asleep player's draw record ($4D his slot, $90 its number), as the game's $E32D makes it
+; from his update ($C0F9: the draw flags, bit 7 from +$01; the sort list's entry by y, 0 above
+; and $FF below the screen; the record of 7 bytes at $0618 + 7 n).
+asleep_record:
+    LDA      SLOT                   ; the record's pointer
+    ASL      A
+    TAY
+    LDA      RECORDS,Y
+    STA      $65
+    LDA      RECORDS + 1,Y
+    STA      $66
+    LDX      SORT_END               ; the sort list: the slot, the y
+    LDA      SLOT
+    STA      SORT_LIST,X
+    LDY      #$34
+    LDA      ($4D),Y
+    BMI      @top
+    BNE      @low
+    DEY
+    LDA      ($4D),Y
+    JMP      @y
+@low:
+    LDA      #$FF
+    BNE      @y
+@top:
+    LDA      #$00
+@y:
+    STA      SORT_LIST + 1,X
+    INC      SORT_COUNT
+    INC      SORT_END
+    INC      SORT_END
+    LDY      #$2E                   ; the flags: the low five, bit 7 from +$01
+    LDA      ($4D),Y
+    AND      #$1F
+    STA      WV_LO
+    LDY      #$01
+    LDA      ($4D),Y
+    AND      #$80
+    ORA      WV_LO
+    LDY      #$00
+    STA      ($65),Y
+    LDY      #$2C                   ; +$2C, +$2D, x
+    LDA      ($4D),Y
+    LDY      #$01
+    STA      ($65),Y
+    LDY      #$2D
+    LDA      ($4D),Y
+    LDY      #$02
+    STA      ($65),Y
+    LDY      #$30
+    LDA      ($4D),Y
+    LDY      #$03
+    STA      ($65),Y
+    LDY      #$31
+    LDA      ($4D),Y
+    LDY      #$04
+    STA      ($65),Y
+    LDY      #$33                   ; y + the height
+    LDA      ($4D),Y
+    LDY      #$36
+    CLC
+    ADC      ($4D),Y
+    LDY      #$05
+    STA      ($65),Y
+    LDY      #$34
+    LDA      ($4D),Y
+    LDY      #$37
+    ADC      ($4D),Y
+    LDY      #$06
+    STA      ($65),Y
+    RTS
+
+; A sprite the game hides, past the screen's edge: $05:$04 is its x on the screen plus 4,
+; $07:$06 its y. In a margin of OM it is drawn there (carry clear: its high byte set, the game's
+; visible path then stores $04 - 4), else hidden as the game's (carry set). X is its place in
+; the page.
+wide_margin:
+    LDA      $06                    ; y: the game's
+    CMP      #$04
+    BCC      @hide
+    LDA      $07
+    BNE      @hide
+    LDA      $04
+    SEC
+    SBC      #$04
+    STA      WV_LO
+    LDA      $05
+    SBC      #$00
+    BEQ      @shown                 ; 252-255: the game hid them
+    CMP      #$01
+    BEQ      @right
+    CMP      #$FF
+    BNE      @hide
+    LDA      #$00                   ; left: x >= -OM
+    SEC
+    SBC      WV_MO
+    CMP      WV_LO
+    BEQ      :+
+    BCS      @hide
+:   LDA      #$FF
+    BNE      @high
+@right:
+    LDA      WV_LO                  ; right: x - 256 + 8 <= OM
+    CLC
+    ADC      #$08
+    BCS      @hide
+    CMP      WV_MO
+    BEQ      :+
+    BCS      @hide
+:   LDA      #$01
+@high:
+    STA      WIDE_SPRHI,X
+@shown:
+    CLC
+    RTS
+@hide:
+    LDA      #$F8                   ; the game's
+    STA      $0200,X
+    SEC
+    RTS
+
+; An object's sprite in a margin (the copy's $849A): drawn there, an asleep player's grey.
+wide_margin_tint:
+    JSR      wide_margin
+    BCS      @out
+    LDA      WIDE_OPTIONS
+    AND      #OPT_TINT
+    BEQ      @ok
+    LDY      WV_SLOT
+    CPY      #$0C
+    BCS      @ok
+    LDA      WV_ASLEEP,Y
+    CMP      WV_CUR
+    BNE      @ok
+    LDA      #$01
+    STA      WIDE_SPRHI + 1,X
+@ok:
+    CLC
+@out:
+    RTS
+
+; The sprite build (bank 5 $8000, in place of JMP $8040): the game's while there is no objects'
+; margin; with one, the copy below, the game's code of bank 5 $8040-$80B7 and $821E-$84E5 as it
+; is but for the sprites past the screen's edge ($8342, $849A), drawn in the margins, and the
+; record's slot kept for the tint. Bank 5 is mapped while it runs ($FA50); its tables are read
+; there.
+wide_build_gate:
+    LDA      WV_MO
+    BNE      :+
+    JMP      $8040
+:   LDA      #SPRITE_PAGE           ; the page built: its high bytes start from 0
+    STA      WIDE_PAGE
+    JMP      b5_8040
+
+; The copy of the game's sprite build (bank 5, the addresses of its labels), made from the build's
+; ROM by tools/copy_build.py; changed only where marked (hack).
+.ifdef JAPAN
+.include "build5_japan.inc"
+.else
+.include "build5_usa.inc"
+.endif
+
+; A player knocked across the screen (bank 1 $9AC3, the game's kinds 8 and 11 of $9A8E): the game
+; puts him back at the screen's other edge when he passes one ($9AC3 right, $9AD9 left). With
+; sam_attacks_4_3 the screen's edges, as the game's; without, the wide view's (OM past them).
+wide_wrap:
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ATTACKS_4_3
+    BNE      :+
+    LDA      WV_MO
+    .byte    $2C                    ; BIT abs: skips the LDA #$00
+:   LDA      #$00
+    STA      WV_TLO                 ; W
+    LDA      $45                    ; d = x - camera
+    SEC
+    SBC      CAMERA_X
+    STA      WV_LO
+    LDA      $46
+    SBC      CAMERA_X_HIGH
+    STA      WV_HI
+    BMI      @left
+    CMP      #$01                   ; d >= 256 + W: to the left edge, camera - W
+    BCC      @done
+    BNE      @to_left
+    LDA      WV_LO
+    CMP      WV_TLO
+    BCC      @done
+@to_left:
+    LDA      CAMERA_X
+    SEC
+    SBC      WV_TLO
+    STA      $45
+    LDA      CAMERA_X_HIGH
+    SBC      #$00
+    STA      $46
+    JMP      WRAP_DONE
+@left:
+    CMP      #$FF                   ; d < -W: to the right edge, camera + 256 + W
+    BNE      @to_right
+    LDA      #$00
+    SEC
+    SBC      WV_TLO                 ; -W low byte (W = 0: 0, d < 0 always past)
+    BEQ      @to_right
+    CMP      WV_LO
+    BEQ      @done
+    BCC      @done
+@to_right:
+    LDA      CAMERA_X
+    CLC
+    ADC      WV_TLO
+    STA      $45
+    LDA      CAMERA_X_HIGH
+    ADC      #$01
+    STA      $46
+@done:
+    JMP      WRAP_DONE
 
 ; No slowdown (the component no_slowdown): the match NMI's first call ($EFDE, in place of
 ; JSR $FE34): nearly a frame more of CPU time (overclock 255), then the game's call.
@@ -136,18 +648,93 @@ wide_clock:
     STA      WIDE_REQ
     JMP      NMI_TASK
 
-; Smooth scrolling (the component smooth_scroll): the main loop's load of the scroll ($F12E, in
-; place of JSR $DB60): the camera the frame is scrolled to.
+; Smooth scrolling (the component smooth_scroll): the playfield's scroll the sprite 0 split
+; applies ($DB42: $FD, the nametable $EC bit 0; loaded from the camera $C4:$C3 at the frame's
+; start, $DB60), in a match ($C5 bit 7), nothing known else. Reported where the frame's start
+; loads it ($F12E, in place of JSR $DB60: the NMI applies it itself when the game runs late,
+; $F018) and before every phase's wait for sprite 0 ($F13A, in place of JSR $FB10), so on every
+; frame the game reaches that wait.
+wide_smooth_load:
+    JSR      SCROLL_LOAD
+    JMP      smooth_report
 wide_smooth:
+    JSR      smooth_report
+    JMP      PHASE_CALL
+smooth_report:
     LDA      #MAX_MARGIN
     STA      WIDE_REQ
-    LDA      CAMERA_X
+    LDA      STATE
+    BPL      @none
+    LDA      $FD
     STA      REPORT + 1
-    LDA      CAMERA_X_HIGH
+    LDA      $EC
+    AND      #$01
     STA      REPORT + 2
     LDA      #$01                   ; x
+    .byte    $2C                    ; BIT abs: skips the LDA #$00
+@none:
+    LDA      #$00
     STA      REPORT
-    JMP      SCROLL_LOAD
+    RTS
+
+; Invincible (the component invincible): the hit's damage (bank 3 $966D, in place of
+; LDA $19 / SEC / SBC $4D / BCS / LDA #$00; the STA $19 follows): the life of a player of the
+; player's team (bit 7 of its $7A/$7B) kept.
+wide_hp:
+    LDA      SLOT
+    CMP      #$06
+    BCS      :+
+    BIT      TEAMS
+    BMI      @keep
+    BPL      @hit
+:   BIT      TEAMS + 1
+    BMI      @keep
+@hit:
+    LDA      $19
+    SEC
+    SBC      $4D
+    BCS      :+
+    LDA      #$00
+:   RTS
+@keep:
+    LDA      $19
+    RTS
+
+; Match select (the component level_select): the main loop's test of Start ($F131, in place of
+; JSR $F63A). In a World Cup match, paused, Select empties the other team (its players left,
+; $80/$81): the game ends the match won its own way ($C17D), and the pause is left as Start does.
+wide_select:
+    LDA      PAUSE
+    AND      #$40
+    BEQ      @go
+    LDA      PAD_NEW
+    AND      #$20
+    BEQ      @go
+    LDA      MODE
+    AND      #$60
+    BNE      @go
+    LDA      STATE
+    BPL      @go
+    LDA      MATCH_END
+    AND      #$04
+    BNE      @go
+    BIT      TEAMS + 1
+    BPL      :+
+    LDA      #$00
+    STA      LEFT
+    BEQ      @unpause
+:   BIT      TEAMS
+    BPL      @go
+    LDA      #$00
+    STA      LEFT + 1
+@unpause:
+    LDA      PAUSE
+    EOR      #$40
+    STA      PAUSE
+    LDA      #$FF
+    JSR      SOUND
+@go:
+    JMP      PAUSE_TEST
 
 wide_end:
 ```
@@ -155,9 +742,9 @@ wide_end:
 ### B. `tools/build.py`
 
 ```python
-"""Builds the Super Dodge Ball (USA) widescreen hack pack.
+"""Builds the Super Dodge Ball widescreen hack packs: USA, and the Japanese original.
 
-Usage: python -I tools/build.py <Super Dodge Ball (USA).nes> --pack <out.zxpk>
+Usage: python -I tools/build.py <rom.nes> --pack <out.zxpk>
 
 A Zaxnes hack pack, format 2, written by Zaxnes' shared builder (tools/hackpack.py of Zaxnes, its
 folder in the environment variable ZAXNES_TOOLS): NTSC, MMC1 (128 KiB of PRG in 16 KiB banks, the
@@ -167,13 +754,31 @@ is assembled (ca65 + ld65, run through WSL when not on the PATH) for $2000: the 
 which Zaxnes shows to instruction fetches from power-on, the extension unlocked, its registers
 and RAM at $3000-$3FFF. Nothing goes in the game's free space and the ROM keeps its size. The
 margins are the decoder's (Zaxnes, wide_decode/superdodgeball.rs).
+
+The Japanese build (Nekketsu Koukou Dodgeball-bu) has the same code: its fixed bank's routines
+from $E32D on are $6D further, its pause's test $18 further, its damage (bank 3) $1A nearer, one
+operand and the tables of bank 5's sprite build differ (the copy is made from its own ROM,
+src/build5_japan.inc). The Virtual Console builds differ in their flashes only ($F81C-$F84A in
+the USA's, $F834 on in the Japanese one): the same packs take them by their signatures.
 """
 
 NAME = 'Super Dodge Ball (USA) widescreen'
 SOURCE_CRC = 0x689971F9         # Super Dodge Ball (USA), data without the header
-BUILDS = {
-    0x689971F9: (NAME, 'ntsc'),
+JAPAN_NAME = 'Nekketsu Koukou Dodgeball-bu (Japan) widescreen'
+# The places of the Japanese build that are not the USA's (USA place: Japanese place).
+JAPAN_PLACES = {
+    0xE463: 0xE4D0, 0xE32D: 0xE39A, 0xE3F7: 0xE464, 0xE45B: 0xE4C8, 0xE46D: 0xE4DA,
+    0xE3A2: 0xE40F, 0xF63A: 0xF652, (3, 0x966D): (3, 0x9653), (3, 0x9676): (3, 0x965C),
 }
+# The game's bytes that differ at a place (an operand moved).
+JAPAN_BYTES = {0xF131: '20 52 f6'}
+BUILDS = {
+    0x689971F9: (NAME, 'ntsc', (), {}, {}),
+    0x62C67984: (JAPAN_NAME, 'ntsc', ('JAPAN',), JAPAN_PLACES, JAPAN_BYTES),
+}
+DEFINES = ()
+PLACES = {}
+BYTES = {}
 REGION = 'ntsc'
 MAPPERS = (1,)
 PRG_BANKS = 8                   # of 16 KiB
@@ -184,19 +789,43 @@ PRG_BANKS = 8                   # of 16 KiB
 # ends on the game's own cycle).
 HOOKS = [
     (0xFFFC, 'e8 ff', lambda s: bytes([s['wide_boot'] & 0xFF, s['wide_boot'] >> 8])),
+    # The players in the margins: the match NMI after its sprite DMA (the frame's settings), the
+    # off-screen test's frozen path; the sprite build's entry (its copy with the margins).
+    (0xEFE1, 'ad 02 20', lambda s: jsr(s['wide_nmi'])),
+    (0xE463, '38 a0 1f b1 4d 09 40 91 4d 60', lambda s: jmp(s['wide_cull'])),
+    ((5, 0x8000), '4c 40 80', lambda s: jmp(s['wide_build_gate'])),
+    # The wrap of a player knocked across the screen (sam_attacks_4_3).
+    ((1, 0x9AC3), 'a5 45 38', lambda s: jmp(s['wide_wrap'])),
 ]
-# The game's code the hack relies on: (place, length): the reset, the calls the aids go on to.
-CHECKS = [(0xFFE8, 0x09), (0xFF61, 0x1A), (0xFE34, 0x03), (0xDB60, 0x03), (0xEFE1, 0x06),
-          (0xF131, 0x03)]
+# The game's code the hack relies on: (place, length): the reset, the calls the aids go on to,
+# the object loop's next slot, the draw record, the places the sprite hooks branch to.
+CHECKS = [(0xFFE8, 0x09), (0xFF61, 0x1A), (0xFE34, 0x03), (0xFB10, 0x03), (0xDB42, 0x0B), (0xEFE4, 0x03),
+          (0xF134, 0x03), (0xC15F, 0x03), (0xE32D, 0x08), (0xE3F7, 0x08), (0xE45B, 0x08),
+          (0xE46D, 0x02), (0xE3A2, 0x18), (0xF63A, 0x03), (0xFA15, 0x03), (0xC05D, 0x0E),
+          ((5, 0x8040), 0x78), ((5, 0x80B8), 0x1A), ((5, 0x821E), 0xF0), ((5, 0x830E), 0xF0),
+          ((5, 0x83FE), 0xE8), ((5, 0x84E6), 0x5C), ((1, 0x9AA6), 0x03), ((1, 0x9A8E), 0x18),
+          ((3, 0x9676), 0x02)]
 # The aids: (component, label, label_fr, hooks).
 AIDS = [
     # No slowdown: the match NMI's first call (JSR $FE34): the overclock first.
     ('no_slowdown', 'No slowdown', 'Sans ralentissements', [
         (0xEFDE, '20 34 fe', lambda s: jsr(s['wide_clock'])),
     ]),
-    # Smooth scrolling: the main loop's load of the scroll (JSR $DB60).
+    # Smooth scrolling: the frame's load of the scroll (JSR $DB60), every phase's call before its
+    # wait for sprite 0 (JSR $FB10).
     ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'D\u00e9filement liss\u00e9 (RAM du jeu)', [
-        (0xF12E, '20 60 db', lambda s: jsr(s['wide_smooth'])),
+        (0xF12E, '20 60 db', lambda s: jsr(s['wide_smooth_load'])),
+        (0xF13A, '20 10 fb', lambda s: jsr(s['wide_smooth'])),
+    ]),
+    # Invincible: the hit's damage (bank 3), the life of the player's team kept.
+    ('invincible', 'Invincible (your team loses no life)',
+     'Invincible (votre \u00e9quipe ne perd pas de vie)', [
+        ((3, 0x966D), 'a5 19 38 e5 4d b0 02 a9 00', lambda s: jsr(s['wide_hp'])),
+    ]),
+    # Match select: the main loop's test of Start (JSR $F63A).
+    ('level_select', 'Match select (pause, then Select: the match won)',
+     'Choix du match (pause, puis Select : match gagn\u00e9)', [
+        (0xF131, '20 3a f6', lambda s: jsr(s['wide_select'])),
     ]),
 ]
 
@@ -275,7 +904,8 @@ def assemble(defines=()):
     obj = os.path.join(build, 'wide.o')
     binary = os.path.join(build, 'wide.bin')
     labels = os.path.join(build, 'wide.labels')
-    subprocess.run(tool('ca65') + ['-g'] + [a for d in defines for a in ('-D', d)]
+    subprocess.run(tool('ca65') + ['-g', '-I', wsl_path(os.path.join(ROOT, 'src'))]
+                   + [a for d in defines for a in ('-D', d)]
                    + [wsl_path(os.path.join(ROOT, 'src', 'wide.s')), '-o', wsl_path(obj)], check=True)
     subprocess.run(tool('ld65') + ['-C', wsl_path(cfg), '-o', wsl_path(binary), '-Ln',
                                    wsl_path(labels), wsl_path(obj)], check=True)
@@ -294,12 +924,13 @@ def pack(data, out):
     sys.path.insert(0, tools)
     import hackpack
     extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
-    code, sym = assemble(extra)
+    code, sym = assemble(list(DEFINES) + extra)
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
     result = hackpack.Pack(NAME, code[:used], region=REGION, mappers=MAPPERS)
 
     def hook(group, address, original, new):
-        original = bytes.fromhex(original)
+        original = bytes.fromhex(BYTES.get(address, original))
+        address = PLACES.get(address, address)
         new = new_bytes(new, sym)
         new = new + bytes([NOP]) * (len(original) - len(new))
         assert len(new) == len(original), hex(address)
@@ -309,7 +940,7 @@ def pack(data, out):
 
     core = result.component('widescreen').group('core', label='Base', label_fr='Base')
     for address, length in CHECKS:
-        core.check(*pack_place(address), length)
+        core.check(*pack_place(PLACES.get(address, address)), length)
     for address, original, new in HOOKS:
         hook(core, address, original, new)
     for component, label, label_fr, places in AIDS:
@@ -329,14 +960,133 @@ def main():
     image = open(sys.argv[1], 'rb').read()
     header = 16 if image[:4] == b'NES\x1a' else 0
     data = image[header:]
-    global NAME, REGION
+    global NAME, REGION, DEFINES, PLACES, BYTES
     crc = zlib.crc32(data)
-    assert crc in BUILDS, 'not a known build of Life Force'
-    NAME, REGION = BUILDS[crc]
+    assert crc in BUILDS, 'not a known build of Super Dodge Ball'
+    NAME, REGION, DEFINES, PLACES, BYTES = BUILDS[crc]
     if len(sys.argv) > 3 and sys.argv[2] == '--pack':
         pack(data, sys.argv[3])
         return
     sys.exit('usage: build.py <rom> --pack <out.zxpk>')
+
+
+if __name__ == '__main__':
+    main()
+```
+
+### C. `tools/copy_build.py`
+
+```python
+"""Writes the hack's copy of the game's sprite build (bank 5 $8040-$80B7 and $821E-$84E5) from a
+ROM, for src/wide.s to include.
+
+Usage: python -I tools/copy_build.py <rom.nes> <out.inc>
+
+The copy is the game's code as it is in that ROM (each target inside the copied ranges given a
+label b5_<address>; absolute operands kept absolute, a: for a zero-page address the game reads
+absolute), changed only in three places, marked (hack):
+- the draw loop keeps each record's slot (WV_SLOT) for the tint;
+- a single sprite the game hides past the screen's edge ($8342) goes to wide_margin, drawn in a
+  margin;
+- an object's sprite the game hides ($849A) goes to wide_margin_tint, drawn in a margin, an
+  asleep player's grey.
+"""
+
+import sys
+
+M = {}
+T = """
+00 BRK imp|01 ORA izx|05 ORA zp|06 ASL zp|08 PHP imp|09 ORA imm|0A ASL acc|0D ORA abs|0E ASL abs
+10 BPL rel|11 ORA izy|15 ORA zpx|16 ASL zpx|18 CLC imp|19 ORA aby|1D ORA abx|1E ASL abx
+20 JSR abs|21 AND izx|24 BIT zp|25 AND zp|26 ROL zp|28 PLP imp|29 AND imm|2A ROL acc|2C BIT abs|2D AND abs|2E ROL abs
+30 BMI rel|31 AND izy|35 AND zpx|36 ROL zpx|38 SEC imp|39 AND aby|3D AND abx|3E ROL abx
+40 RTI imp|41 EOR izx|45 EOR zp|46 LSR zp|48 PHA imp|49 EOR imm|4A LSR acc|4C JMP abs|4D EOR abs|4E LSR abs
+50 BVC rel|51 EOR izy|55 EOR zpx|56 LSR zpx|58 CLI imp|59 EOR aby|5D EOR abx|5E LSR abx
+60 RTS imp|61 ADC izx|65 ADC zp|66 ROR zp|68 PLA imp|69 ADC imm|6A ROR acc|6C JMP ind|6D ADC abs|6E ROR abs
+70 BVS rel|71 ADC izy|75 ADC zpx|76 ROR zpx|78 SEI imp|79 ADC aby|7D ADC abx|7E ROR abx
+81 STA izx|84 STY zp|85 STA zp|86 STX zp|88 DEY imp|8A TXA imp|8C STY abs|8D STA abs|8E STX abs
+90 BCC rel|91 STA izy|94 STY zpx|95 STA zpx|96 STX zpy|98 TYA imp|99 STA aby|9A TXS imp|9D STA abx
+A0 LDY imm|A1 LDA izx|A2 LDX imm|A4 LDY zp|A5 LDA zp|A6 LDX zp|A8 TAY imp|A9 LDA imm|AA TAX imp|AC LDY abs|AD LDA abs|AE LDX abs
+B0 BCS rel|B1 LDA izy|B4 LDY zpx|B5 LDA zpx|B6 LDX zpy|B8 CLV imp|B9 LDA aby|BA TSX imp|BC LDY abx|BD LDA abx|BE LDX aby
+C0 CPY imm|C1 CMP izx|C4 CPY zp|C5 CMP zp|C6 DEC zp|C8 INY imp|C9 CMP imm|CA DEX imp|CC CPY abs|CD CMP abs|CE DEC abs
+D0 BNE rel|D1 CMP izy|D5 CMP zpx|D6 DEC zpx|D8 CLD imp|D9 CMP aby|DD CMP abx|DE DEC abx
+E0 CPX imm|E1 SBC izx|E4 CPX zp|E5 SBC zp|E6 INC zp|E8 INX imp|E9 SBC imm|EA NOP imp|EC CPX abs|ED SBC abs|EE INC abs
+F0 BEQ rel|F1 SBC izy|F5 SBC zpx|F6 INC zpx|F8 SED imp|F9 SBC aby|FD SBC abx|FE INC abx
+"""
+for part in T.replace('\n', '|').split('|'):
+    part = part.strip()
+    if part:
+        c, n, m = part.split()
+        M[int(c, 16)] = (n, m)
+L = {'imp': 1, 'acc': 1, 'imm': 2, 'zp': 2, 'zpx': 2, 'zpy': 2, 'izx': 2, 'izy': 2, 'rel': 2,
+     'abs': 3, 'abx': 3, 'aby': 3, 'ind': 3}
+BANK = 5
+BASE = 0x8000
+RANGES = [(0x8040, 0x80B8), (0x821E, 0x84E6)]
+EXTRA_LABELS = {0x8319}         # the single sprite's store, which the hack jumps to
+
+
+def main():
+    rom = open(sys.argv[1], 'rb').read()
+    header = 16 if rom[:4] == b'NES\x1a' else 0
+    data = rom[header + BANK * 0x4000:header + (BANK + 1) * 0x4000]
+
+    def inside(a):
+        return any(s <= a < e for s, e in RANGES)
+
+    def decode(pc):
+        name, mode = M[data[pc - BASE]]
+        ln = L[mode]
+        raw = data[pc - BASE:pc - BASE + ln]
+        v = raw[1] if ln == 2 else (raw[1] | raw[2] << 8 if ln == 3 else 0)
+        if mode == 'rel':
+            v = (pc + 2 + (v - 256 if v > 127 else v)) & 0xFFFF
+        return name, mode, ln, v
+
+    targets = set(EXTRA_LABELS)
+    for s, e in RANGES:
+        pc = s
+        while pc < e:
+            name, mode, ln, v = decode(pc)
+            if (mode == 'rel' or (name in ('JMP', 'JSR') and mode == 'abs')) and inside(v):
+                targets.add(v)
+            pc += ln
+    lines = []
+    for s, e in RANGES:
+        pc = s
+        while pc < e:
+            name, mode, ln, v = decode(pc)
+            lab = 'b5_%04X:' % pc if (pc in targets or pc == s) else ''
+
+            def ref(a):
+                return 'b5_%04X' % a if inside(a) else '$%04X' % a
+            if pc == 0x8342:            # LDA #$F8 / STA $0200,X (then the RTS at $8347)
+                lines.append('b5_8342:  JSR      wide_margin      ; (hack) in a margin: drawn')
+                lines.append('          BCS      b5_8347')
+                lines.append('          JMP      b5_8319')
+                pc += 5
+                continue
+            if pc == 0x849A:            # LDA #$F8 / STA $0200,X / BNE $84C1
+                lines.append('b5_849A:  JSR      wide_margin_tint ; (hack) in a margin: drawn, '
+                             'an asleep player grey')
+                lines.append('          BCC      b5_84A1')
+                lines.append('          JMP      b5_84C1')
+                pc += 7
+                continue
+            opnd = {
+                'imp': '', 'acc': 'A', 'imm': '#$%02X' % v, 'zp': '$%02X' % v,
+                'zpx': '$%02X,X' % v, 'zpy': '$%02X,Y' % v, 'izx': '($%02X,X)' % v,
+                'izy': '($%02X),Y' % v, 'rel': ref(v), 'ind': '($%04X)' % v,
+            }.get(mode)
+            if opnd is None:
+                r = ref(v) if name in ('JMP', 'JSR') else ('a:$%04X' % v if v < 0x100 else '$%04X' % v)
+                opnd = r + {'abs': '', 'abx': ',X', 'aby': ',Y'}[mode]
+            lines.append(('%-10s%-9s%s' % (lab, name, opnd)).rstrip())
+            pc += ln
+            if pc == 0x80AB and name == 'LDA':   # LDA $067C,X before JSR $821E
+                lines.append('          STA      WV_SLOT          ; (hack) the record\'s slot, for the tint')
+    out = ['; Generated by tools/copy_build.py from the ROM: the game\'s sprite build, bank 5.', '']
+    open(sys.argv[2], 'w', encoding='utf-8', newline='\n').write('\n'.join(out + lines) + '\n')
 
 
 if __name__ == '__main__':
