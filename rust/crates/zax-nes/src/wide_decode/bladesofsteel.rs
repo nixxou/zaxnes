@@ -3,7 +3,8 @@
 //! The rink is drawn by bank 1's column routine (`$835C`, called by the camera's scroll at
 //! `$81AE`/`$81F7`): a world tile column `c` (the camera's column `$46` plus 34, or less 2) is
 //! read from a map of 4 screens across by 2 down. The screen of column `c` and of the vertical
-//! half `v` is the word at `$A879 + 2 x ((c >> 5) & 3) + 8 x v`; a screen is 8 x 8 blocks (a byte
+//! half `v` is the word at `$A879 + 2 x ((c >> 5) & 3) + 8 x v` (the USA's addresses: the
+//! decoder takes them from the code's operands, the European builds having them elsewhere); a screen is 8 x 8 blocks (a byte
 //! each, the block of tile row `r` at `((c >> 2) & 7) + 8 x ((r >> 2) & 7)`), a block 4 x 4 tiles
 //! from the word at `$AA09` (16 bytes a block, rows of 4), and its attribute byte is `$B43B` plus
 //! the block (`$842D`, `$84B6`). Nametable row `r` (0-29) holds the in-screen row `r` of the
@@ -28,6 +29,10 @@ pub static BLADES_OF_STEEL: BladesOfSteel = BladesOfSteel;
 /// CRC-32 of the ROM's data, iNES header excluded.
 pub const SOURCE_CRC: u32 = 0x8AB5_2A24;
 
+/// The other builds with the same map (USA Virtual Console; Europe and its Virtual Console, whose
+/// tables are elsewhere in bank 1: read from the code's operands).
+pub const OTHER_CRCS: [u32; 3] = [0x1394_B713, 0xC0ED_EDD0, 0x8110_29EE];
+
 const STATE: u16 = 0x0018;
 const GAMEPLAY: u8 = 5;
 const CAMERA_LOW: u16 = 0x0040;
@@ -36,9 +41,12 @@ const CAMERA_HIGH: u16 = 0x0041;
 const SPLIT: u16 = 0x0047;
 /// Bank 1, where the map is read from (`$8000`-`$BFFF`).
 const BANK: usize = 1;
-const SCREENS: u16 = 0xA879;
-const BLOCKS: u16 = 0xAA09;
-const ATTRIBUTES: u16 = 0xB43B;
+/// The operands of the code's reads of the map's tables, which move between builds: the screens'
+/// words (`$8527 LDA $A879,Y`), the blocks' word (`$8555 LDA $AA09`), the attributes
+/// (`$8430 LDA $B43B,Y`).
+const SCREENS_OPERAND: u16 = 0x8528;
+const BLOCKS_OPERAND: u16 = 0x8556;
+const ATTRIBUTES_OPERAND: u16 = 0x8431;
 /// The map's tile columns (4 screens of 32).
 const MAP_COLUMNS: i32 = 128;
 /// The centre's columns a row may differ by and still be the rink (none seen; one for a tile an
@@ -59,7 +67,8 @@ fn block(memory: &DecoderMemory<'_>, column: i32, row: u8, half_row: u8) -> u8 {
     let split = memory.ram(SPLIT);
     let first = ((split >> 5) & 1) ^ 1;
     let half = if half_row < split & 31 { first } else { first ^ 1 };
-    let screen = word(memory, SCREENS + 2 * (((column >> 5) & 3) as u16 + 4 * u16::from(half)));
+    let screens = word(memory, SCREENS_OPERAND);
+    let screen = word(memory, screens + 2 * (((column >> 5) & 3) as u16 + 4 * u16::from(half)));
     let index = ((column >> 2) & 7) as u16 + 8 * u16::from((row >> 2) & 7);
     rom(memory, screen.wrapping_add(index))
 }
@@ -67,12 +76,13 @@ fn block(memory: &DecoderMemory<'_>, column: i32, row: u8, half_row: u8) -> u8 {
 /// The tile and the sub-palette of world column `column` at nametable row `row`.
 fn tile(memory: &DecoderMemory<'_>, column: i32, row: u8) -> (u8, u8) {
     let id = block(memory, column, row, row);
-    let tiles = word(memory, BLOCKS);
+    let tiles = word(memory, word(memory, BLOCKS_OPERAND));
     let at = tiles
         .wrapping_add(u16::from(id) * 16)
         .wrapping_add(u16::from(row & 3) * 4)
         .wrapping_add((column & 3) as u16);
-    let attribute = rom(memory, ATTRIBUTES.wrapping_add(u16::from(block(memory, column, row, row & !1))));
+    let attributes = word(memory, ATTRIBUTES_OPERAND);
+    let attribute = rom(memory, attributes.wrapping_add(u16::from(block(memory, column, row, row & !1))));
     let shift = ((row >> 1) & 1) * 4 + (((column >> 1) & 1) as u8) * 2;
     (rom(memory, at), (attribute >> shift) & 3)
 }
