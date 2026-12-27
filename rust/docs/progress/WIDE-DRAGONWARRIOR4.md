@@ -3,7 +3,7 @@
 Night lot of 2026-12-27, game 17 of the list (`widescreen-nuit/PROMPT.md`), agent worktree
 `feat/wag-dragonwarrior4` (packs: `wag-dragonwarrior4`, folder `dragonwarrior4wide`).
 
-## State: USA done, Japanese builds not done yet
+## State: done (USA, Japan, Japan Rev 1), judge pending
 
 | Point | State |
 |---|---|
@@ -18,7 +18,7 @@ Night lot of 2026-12-27, game 17 of the list (`widescreen-nuit/PROMPT.md`), agen
 | A9 smooth scrolling | done: `$CA08`, the object pass's camera x and y with fractions |
 | A10 level select | done: Select in the field, the overworld at the next of 20 towns through the game's exit |
 | A11 parity | checked: margin 0 / options off, RAM equal but the random numbers `$12`/`$13` (`INC $12` in the wait, D11) and `$0516` |
-| A12 builds | Japan and Japan Rev 1 (`2DD71ACB`, `0794F2A5`) looked at: the object pass, the map code and bank `$0B` moved or different; a pack and decoder of their own needed: not done yet |
+| A12 builds | Japan and Japan Rev 1 (`2DD71ACB`, `0794F2A5`): one pack `dragonquest4-japan-widescreen.zxpk` (`JAPAN_PLACES`, `-D JAPAN`), decoder `DRAGON_QUEST_4_JAPAN` (widths `$D2D6`); both run from power-on to the throne room, margins, people and level select checked; invincible and smooth scrolling not run there (same bytes and places as the USA's) |
 | A13 | disassembly (TheAnsarya, d57050b) with `SOURCE.txt`, doc, probes and the accessors patch in `dragonwarrior4wide/` |
 
 ## Choices made without asking
