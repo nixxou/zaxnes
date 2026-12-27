@@ -29,6 +29,7 @@ mod maniacmansion;
 mod lifeforce;
 mod startropics;
 mod kidicarus;
+mod tmnt;
 mod tmnt2;
 mod rivercityransom;
 mod blastermaster;
@@ -469,6 +470,9 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         rivercityransom::SOURCE_CRC_JAPAN | rivercityransom::SOURCE_CRC_JAPAN_VC => {
             Some(&rivercityransom::JAPAN)
         }
+        tmnt::SOURCE_CRC => Some(&tmnt::USA),
+        crc if tmnt::EUROPE_CRCS.contains(&crc) => Some(&tmnt::EUROPE),
+        crc if tmnt::JAPAN_CRCS.contains(&crc) => Some(&tmnt::JAPAN),
         crc if ninjagaiden::OTHER_CRCS.contains(&crc) => Some(&ninjagaiden::NinjaGaiden),
         crc if ninjagaiden2::OTHER_CRCS.contains(&crc) => Some(&ninjagaiden2::NinjaGaiden2),
         batman::SOURCE_CRC | batman::SOURCE_CRC_EUROPE => Some(&batman::USA),

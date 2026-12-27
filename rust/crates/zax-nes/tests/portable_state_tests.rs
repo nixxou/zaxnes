@@ -201,13 +201,16 @@ fn every_pack_says_how_its_states_carry() {
     {
         let states = patch.states();
         let kirby = patch.name.contains("Kirby");
-        // The TMNT II and III hacks make margin objects ahead, asleep, in the game's slots, and
-        // keep that in the extension's RAM: without the hack such an object would act a screen
-        // early (and TMNT II's list would make its entry twice), so their states made with the
-        // hack are not offered without it (`tmnt2wide`, `tmnt3wide` `tools/build.py`).
+        // The TMNT, TMNT II and III hacks make margin objects ahead, asleep, in the game's slots,
+        // and keep that in the extension's RAM: without the hack such an object would act a
+        // screen early (and TMNT II's list would make its entry twice), so their states made with
+        // the hack are not offered without it (`tmntwide`, `tmnt2wide`, `tmnt3wide`,
+        // `tools/build.py`).
         let asleep_ahead = matches!(
             patch.game,
-            "Teenage Mutant Ninja Turtles II - The Arcade Game"
+            "Teenage Mutant Ninja Turtles"
+                | "Teenage Mutant Hero Turtles"
+                | "Teenage Mutant Ninja Turtles II - The Arcade Game"
                 | "Teenage Mutant Ninja Turtles III - The Manhattan Project"
         );
         assert!(states.to_on, "{}", patch.name);
