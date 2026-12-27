@@ -69,6 +69,7 @@ mod smb1;
 mod smb2;
 mod smb3;
 mod tecmosuperbowl;
+mod willow;
 mod zelda1;
 mod zelda2;
 
@@ -406,6 +407,9 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         icehockey::SOURCE_CRC => Some(&icehockey::IceHockey),
         lifeforce::SOURCE_CRC => Some(&lifeforce::LIFE_FORCE),
         startropics::SOURCE_CRC => Some(&startropics::StarTropics),
+        willow::SOURCE_CRC | willow::SOURCE_CRC_EUROPE | willow::SOURCE_CRC_JAPAN => {
+            Some(&willow::Willow)
+        }
         crc if kidicarus::OTHER_CRCS.contains(&crc) => Some(&kidicarus::REV1),
         kidicarus::SOURCE_CRC => Some(&kidicarus::FIRST),
         tmnt2::SOURCE_CRC => Some(&tmnt2::USA),
