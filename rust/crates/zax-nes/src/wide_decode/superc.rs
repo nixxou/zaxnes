@@ -32,6 +32,10 @@ pub struct SuperC;
 
 /// CRC-32 of Super C (USA)'s data, iNES header excluded.
 pub const SOURCE_CRC: u32 = 0x305B_4E62;
+/// The same tables: Super C (World) (Contra Anniversary Collection) and (Konami Collector's
+/// Series), their bank 0 title graphics aside.
+pub const SOURCE_CRC_WORLD: u32 = 0x6CA0_B45C;
+pub const SOURCE_CRC_WORLD_KCS: u32 = 0x6960_3DB7;
 
 const LAYOUT: u16 = 0x0030;
 const SCREENS: u16 = 0x0032;
