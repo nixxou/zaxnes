@@ -18,9 +18,11 @@ mod batman;
 mod bioniccommando;
 mod adventureisland2;
 mod superdodgeball;
+mod battleofolympus;
 mod bladesofsteel;
 mod tmnt3;
 mod icehockey;
+mod maniacmansion;
 mod lifeforce;
 mod startropics;
 mod kidicarus;
@@ -31,6 +33,8 @@ mod castlevania;
 mod castlevania3;
 mod dragonwarrior;
 mod dragonwarrior2;
+mod dragonwarrior3;
+mod dragonwarrior4;
 mod ducktales2;
 mod ducktales;
 mod chipndale;
@@ -61,9 +65,11 @@ mod megaman4;
 mod megaman5;
 mod megaman6;
 mod metalforce;
+mod metalgear;
 mod metroid;
 mod ng3;
 mod ninjagaiden;
+mod rygar;
 mod ninjagaiden2;
 mod shatterhand;
 mod shadow_of_the_ninja;
@@ -74,6 +80,7 @@ mod tecmosuperbowl;
 mod willow;
 mod zelda1;
 mod zelda2;
+mod rcproam;
 
 /// What a decoder may read once the frame has run.
 #[derive(Clone, Copy)]
@@ -398,6 +405,14 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         bioniccommando::SOURCE_CRC | bioniccommando::SOURCE_CRC_EUROPE => Some(&bioniccommando::USA),
         bioniccommando::SOURCE_CRC_JAPAN => Some(&bioniccommando::JAPAN),
         adventureisland2::SOURCE_CRC => Some(&adventureisland2::AdventureIsland2),
+        rygar::SOURCE_CRC | rygar::SOURCE_CRC_REV1 | rygar::SOURCE_CRC_JAPAN => Some(&rygar::USA),
+        rygar::SOURCE_CRC_EUROPE => Some(&rygar::EUROPE),
+        battleofolympus::SOURCE_CRC => Some(&battleofolympus::BattleOfOlympus),
+        battleofolympus::EUROPE_CRC => Some(&battleofolympus::BattleOfOlympus),
+        battleofolympus::JAPAN_CRC => Some(&battleofolympus::BattleOfOlympus),
+        dragonwarrior3::SOURCE_CRC => Some(&dragonwarrior3::DRAGON_WARRIOR_3),
+        dragonwarrior3::JAPAN_CRC => Some(&dragonwarrior3::DRAGON_QUEST_3_JAPAN),
+        dragonwarrior3::JAPAN_REV1_CRC => Some(&dragonwarrior3::DRAGON_QUEST_3_JAPAN_REV1),
         superdodgeball::SOURCE_CRC
         | superdodgeball::SOURCE_CRC_VC
         | superdodgeball::SOURCE_CRC_JAPAN
@@ -406,10 +421,25 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         }
         bladesofsteel::SOURCE_CRC => Some(&bladesofsteel::BLADES_OF_STEEL),
         crc if bladesofsteel::OTHER_CRCS.contains(&crc) => Some(&bladesofsteel::BLADES_OF_STEEL),
+        metalgear::SOURCE_CRC | metalgear::SOURCE_CRC_EUROPE => Some(&metalgear::METALGEAR),
+        metalgear::SOURCE_CRC_JAPAN => Some(&metalgear::METALGEAR_JAPAN),
         tmnt3::SOURCE_CRC | tmnt3::SOURCE_CRC_JAPAN => Some(&tmnt3::Tmnt3),
         icehockey::SOURCE_CRC => Some(&icehockey::IceHockey),
+        maniacmansion::SOURCE_CRC
+        | maniacmansion::BETA_CRC
+        | maniacmansion::EUROPE_CRC
+        | maniacmansion::FRANCE_CRC
+        | maniacmansion::GERMANY_CRC
+        | maniacmansion::ITALY_CRC
+        | maniacmansion::SPAIN_CRC
+        | maniacmansion::SWEDEN_CRC => Some(&maniacmansion::ManiacMansion),
         lifeforce::SOURCE_CRC => Some(&lifeforce::LIFE_FORCE),
-        startropics::SOURCE_CRC => Some(&startropics::StarTropics),
+        crc if lifeforce::OTHER_CRCS.contains(&crc) => Some(&lifeforce::LIFE_FORCE),
+        lifeforce::SALAMANDER_CRC => Some(&lifeforce::SALAMANDER),
+        startropics::SOURCE_CRC | startropics::SOURCE_CRC_VC => Some(&startropics::USA),
+        startropics::SOURCE_CRC_EUROPE | startropics::SOURCE_CRC_EUROPE_VC => {
+            Some(&startropics::EUROPE)
+        }
         willow::SOURCE_CRC | willow::SOURCE_CRC_EUROPE | willow::SOURCE_CRC_JAPAN => {
             Some(&willow::Willow)
         }
@@ -451,6 +481,10 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
             Some(&dragonwarrior::DRAGON_WARRIOR)
         }
         dragonwarrior2::SOURCE_CRC => Some(&dragonwarrior2::DRAGON_WARRIOR_2),
+        dragonwarrior4::SOURCE_CRC => Some(&dragonwarrior4::DRAGON_WARRIOR_4),
+        dragonwarrior4::SOURCE_CRC_JAPAN | dragonwarrior4::SOURCE_CRC_JAPAN_REV1 => {
+            Some(&dragonwarrior4::DRAGON_QUEST_4_JAPAN)
+        }
         crystalis::SOURCE_CRC | crystalis::SOURCE_CRC_USA_EUROPE => Some(&crystalis::CRYSTALIS),
         dd2::SOURCE_CRC | dd2::SOURCE_CRC_REV1 | dd2::SOURCE_CRC_EUROPE | dd2::SOURCE_CRC_JAPAN => {
             Some(&dd2::DOUBLE_DRAGON_2)
@@ -517,6 +551,10 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
             Some(&jackiechan::JackieChan)
         }
         contra::SOURCE_CRC | contra::SOURCE_CRC_EUROPE => Some(&contra::Contra),
+        rcproam::SOURCE_CRC => Some(&rcproam::USA),
+        rcproam::EUROPE_CRC => Some(&rcproam::EUROPE),
+        rcproam::REV1_CRC => Some(&rcproam::REV1),
+        rcproam::EUROPE_REV1_CRC => Some(&rcproam::EUROPE_REV1),
         ghostsngoblins::SOURCE_CRC
         | ghostsngoblins::SOURCE_CRC_EUROPE
         | ghostsngoblins::SOURCE_CRC_JAPAN => Some(&ghostsngoblins::GhostsNGoblins),
