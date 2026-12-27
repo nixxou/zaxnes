@@ -14,10 +14,10 @@ Branch `feat/wag-maniacmansion` (Zaxnes), `wag-maniacmansion` (pack sources,
 | A5 | edge spawns | waived: no generator |
 | A6 | reserve, slotless | waived: the four slots are given at the room's entry, whatever the camera; the margins take none |
 | A7 | invincible | done: no kid locked in the dungeon (the script opcode putActorInRoom, `$CFD4`); the puzzles' deaths remain (label says so) |
-| A8 | no slowdown | done (overclock 255; off: 14/24 lines USA, 40/56 Europe, measured) |
+| A8 | no slowdown | done (overclock 255; off: 6/20 lines USA, 40/40 Europe with the characters on, measured; none with them off) |
 | A9 | smooth scrolling | done (`$07` after the NMI's split and at its store `$E4B5`; 0 offset on every frame) |
 | A10 | level select | done: room select in the pause menu (Select / Left + Select, then Back to the Mansion) |
-| A11 | parity | timing differences only (sound counters, timers, scripts' delays), explained in the doc |
+| A11 | parity | done: no core hook; every option off, RAM/PRG-RAM/nametables equal to the original's from power-on through play over 10000 frames, all 7 packs (judge's defect fixed: the characters' hooks moved into their component, quick ways at OM 0) |
 | A12 | builds | USA beta (same pack), Europe, France, Germany, Italy, Spain, Sweden (PAL packs); Japan is Jaleco's other game (UNROM): not done yet |
 | A13 | disassembly, doc, probes | done |
 
@@ -30,6 +30,9 @@ Branch `feat/wag-maniacmansion` (Zaxnes), `wag-maniacmansion` (pack sources,
    black tiles; the decoder gives the blank tile there and also lifts the 128-pixel cap.
 3. Characters: visibility, screen x, sprites' x, mask column, sprite page.
 4. Overclock measured (lag.ps1 / lag2.ps1 in `maniacmansionwide/probes`).
+   Judge: the characters' hooks in the core cost cycles with the option off; moved into the
+   `margin_enemies` component (its NMI hook included), quick ways at OM 0, the padding replaced
+   by jumps; the core keeps checks only; lines measured again with the component on.
 5. Smooth scrolling: first one picture late (NMI only); fixed with the store at `$E4B5`.
 6. Invincible: the capture reproduced (Ed answering the doorbell finds Bernard in the hall).
 7. Room select: all 27 rooms of the list checked loaded and walkable.
