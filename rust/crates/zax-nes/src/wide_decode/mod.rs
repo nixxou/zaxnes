@@ -44,6 +44,7 @@ mod contra;
 mod crystalis;
 mod dd2;
 mod doubledragon;
+mod clashatdemonhead;
 mod excitebike;
 mod faxanadu;
 mod felix;
@@ -500,6 +501,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         | doubledragon::SOURCE_CRC_EUROPE
         | doubledragon::SOURCE_CRC_EUROPE_VC => Some(&doubledragon::DOUBLE_DRAGON),
         doubledragon::SOURCE_CRC_BETA => Some(&doubledragon::DOUBLE_DRAGON_BETA),
+        clashatdemonhead::SOURCE_CRC => Some(&clashatdemonhead::CLASH_AT_DEMONHEAD),
         zelda1::SOURCE_CRC
         | zelda1::SOURCE_CRC_REV1
         | zelda1::SOURCE_CRC_COLLECTORS
