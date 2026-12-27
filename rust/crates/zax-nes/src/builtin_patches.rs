@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 157] = [
+const CATALOGUE: [BuiltinPatch; 158] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4706,6 +4706,27 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         zone_data: true,
         idle_loop: Some((0xE0B5, 0xE0B8)),
     },
+    // DW3-ENTRY-BEGIN
+    BuiltinPatch {
+        name: DRAGONWARRIOR3_USA,
+        game: "Dragon Warrior III",
+        rom_name: "Dragon Warrior III (USA)",
+        source_crc: 0xA86A_5318,
+        // A hack pack (`dragonwarrior3wide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/dragonwarrior3.rs`: every map's cells from the game's map data).
+        bps: &[],
+        pack_file: "dragonwarrior3-widescreen.zxpk",
+        options: DRAGONWARRIOR3_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: None,
+    },
+    // DW3-ENTRY-END
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5070,6 +5091,23 @@ const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
         default: false,
     },
 ];
+
+// DW3-OPTIONS-BEGIN
+/// Name of the Dragon Warrior III (USA) widescreen patch.
+pub const DRAGONWARRIOR3_USA: &str = "Dragon Warrior III (USA) widescreen";
+
+const DRAGONWARRIOR3_USA_OPTIONS: &[HackOption] = &[
+    // The people of the towns and castles drawn in the margins, where they walk in the original
+    // too. Off: the original screen.
+    HackOption {
+        key: "margin_enemies",
+        label: "People in the margins",
+        label_fr: "Habitants dans les marges",
+        bit: 0,
+        default: true,
+    },
+];
+// DW3-OPTIONS-END
 
 /// Name of the Adventure Island II (USA) widescreen patch.
 pub const ADVENTUREISLAND2_USA: &str = "Adventure Island II (USA) widescreen";
