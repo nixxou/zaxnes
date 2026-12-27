@@ -4513,8 +4513,10 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         source_crc: 0xD9F0_749F,
         // A hack pack (`kidicaruswide`, `tools/build.py --pack`): the code in the zone fantome, the
         // hooks checked and applied by the core. The margins are the margin decoder's
-        // (`wide_decode/kidicarus.rs`: the vertical stages' rows around). No idle loop: a stage's loop
-        // stirs the random number between two NMIs (bank 2 $8095).
+        // (`wide_decode/kidicarus.rs`: the vertical stages' rows around, the horizontal stages'
+        // screens, the fortresses' rooms left and right). The game runs in its NMI; between two
+        // NMIs each stage loop calls the stirring of the random number ($EB21-$EB2D): the idle
+        // loop, so that the overclock does not stir it more.
         bps: &[],
         pack_file: "ki-widescreen.zxpk",
         options: KI_USA_OPTIONS,
@@ -4524,7 +4526,7 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: None,
+        idle_loop: Some((0xEB21, 0xEB2D)),
     },
     BuiltinPatch {
         name: KI_REV1,
@@ -4532,7 +4534,7 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         rom_name: "Kid Icarus (USA, Europe) (Rev 1)",
         source_crc: 0xD67F_D6A6,
         // The Kid Icarus pack built for this build (`kidicaruswide`, its places moved by $38 in the
-        // fixed bank from the damage on), the same margins and options.
+        // fixed bank from the damage on), the same margins and options; the stirring at $EB59.
         bps: &[],
         pack_file: "ki-rev1-widescreen.zxpk",
         options: KI_USA_OPTIONS,
@@ -4542,7 +4544,7 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: None,
+        idle_loop: Some((0xEB59, 0xEB65)),
     },
     BuiltinPatch {
         name: KI_REV1_VC,
@@ -4550,7 +4552,7 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         rom_name: "Kid Icarus (USA, Europe) (Rev 1) (Virtual Console)",
         source_crc: 0x654E_C7C0,
         // The Kid Icarus pack built for this build (`kidicaruswide`, its places moved by $38 in the
-        // fixed bank from the damage on), the same margins and options.
+        // fixed bank from the damage on), the same margins and options; the stirring at $EB59.
         bps: &[],
         pack_file: "ki-rev1-vc-widescreen.zxpk",
         options: KI_USA_OPTIONS,
@@ -4560,7 +4562,7 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: None,
+        idle_loop: Some((0xEB59, 0xEB65)),
     },
     BuiltinPatch {
         name: STARTROPICS_USA,
@@ -4881,11 +4883,58 @@ const TMNT2_USA_OPTIONS: &[HackOption] = &[
 pub const KI_USA: &str = "Kid Icarus (USA, Europe) widescreen";
 
 const KI_USA_OPTIONS: &[HackOption] = &[
-    // The damage taken from the health (bank 7 $DB2E) becomes 0.
+    // The pack's code (wide_late, at the NMIs' last call $C856) with an objects' margin: a vertical
+    // stage's sprites drawn again in the margins (the stage closes on itself across); world 2's
+    // items and moving platforms made ahead in the right margin from the game's two lists, the
+    // objects leaving left drawn on, the sprites across the screen's edges in the margins. Off: the
+    // original screen's objects only.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies and items in the margins",
+        label_fr: "Ennemis et objets dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // World 2's list objects made ahead in the right margin wait still (the platforms' handler
+    // $A9A4 not run) until the camera brings them where the game makes them.
+    HackOption {
+        key: "margin_freeze",
+        label: "Objects ahead asleep in the margins",
+        label_fr: "Objets en avance endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep objects in grey",
+        label_fr: "Objets endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // A platform made ahead takes its slot only while one of the other three is busy, so that the
+    // game's wave of four ($9F54) is never held back; meanwhile a picture.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' objects",
+        label_fr: "Place en plus pour les objets des marges",
+        bit: 9,
+        default: true,
+    },
+    // An asleep platform takes no slot: a picture drawn by the game's own drawing in a slot lent for
+    // the draw alone, made by the game's list where it wakes.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep objects take no slot (pictures until they wake)",
+        label_fr: "Objets endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
+    // The damage of a touch or a shot (bank 7 $DB2E), of the hurting tiles ($CFA3) and the sky
+    // world's (bank 3 $B149) becomes 0; falls still end a life.
     HackOption {
         key: "invincible",
-        label: "Invincible",
-        label_fr: "Invincible",
+        label: "Invincible (falls still end a life)",
+        label_fr: "Invincible (les chutes co\u{fb}tent toujours une vie)",
         bit: 1,
         default: false,
     },
@@ -4897,7 +4946,8 @@ const KI_USA_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
-    // The camera of a vertical stage ($1A screen, $FD line) reported by the stage loop (bank 2).
+    // The camera reported by each stage loop's stirring (banks 2, 3, 5): a vertical stage's y ($1A
+    // screen, $FD line), world 2's and the sky world's x ($1B - 1, $FE); none in a fortress.
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
@@ -4905,7 +4955,8 @@ const KI_USA_OPTIONS: &[HackOption] = &[
         bit: 3,
         default: false,
     },
-    // Paused in a stage, Select clears it as its end does (bit 7 of $AB).
+    // Paused in a stage or a fortress, Select clears it as its end does (bit 7 of $AB); in the sky
+    // world, first the flight on to Medusa ($C9 = $32).
     HackOption {
         key: "level_select",
         label: "Level select (paused, Select: next stage)",

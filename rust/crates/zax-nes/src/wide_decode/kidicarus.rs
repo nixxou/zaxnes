@@ -3,7 +3,7 @@
 //! Three kinds of screens, told apart by the PRG bank the game's code runs from at `$8000`
 //! (`$BE`) and the world (`$012F`):
 //!
-//! - **The vertical stages** (worlds 1 and 3, bank 2: `$BE` = 2, `$012F` 0 or 2) are one screen
+//! - **The vertical stages** (world 1: bank 2, `$012F` 0; world 3: bank 3, `$012F` 2) are one screen
 //!   wide and close on themselves across: Pit walks off one side and comes in at the other, and
 //!   so do the enemies. The game scrolls them up only (horizontal mirroring) and draws each row of
 //!   the stage whole, 32 tiles, as it comes in (`$946A`, `$956D` of bank 2). The world left of the
@@ -17,7 +17,9 @@
 //!   covers) and draws its columns ahead of the screen (`$AC7B`): a metatile is 4 tiles at bank 2
 //!   `$B930` + 4 x the metatile. The screen on display at the left edge is `$1B` - 1, the scroll
 //!   `$FE`; world screen `s` is drawn on nametable `(s + 1) & 1`. The decoder decodes the screens
-//!   around from the ROM the way the game does.
+//!   around from the ROM the way the game does. The sky world (bank 3, `$012F` 3) is drawn by the
+//!   same code with its own tables (`$BE7C`, `$BEC6`, `$BCA8`; 5 bytes earlier in Rev 1); its
+//!   screens loop, 1 to 12, until 50 enemies are down (`$B618`, `$C9`).
 //! - **The fortresses** (bank 5: `$BE` = 5) are rooms of one screen on an 8 x 8 map (`$70AF` +
 //!   2 x room, the room `$46` = row x 8 + column): a room's byte its screen (`& $3F`, the pointers
 //!   at `$7027`), its other byte its openings (bit 0 up, 1 right, 2 down, 3 left). The game builds
@@ -29,12 +31,19 @@
 //!
 //! Every row is checked against the centre: a row whose visible tiles are not what the decoder
 //! makes of the stage or the room keeps empty margins (the title, the menus, the status lines,
-//! the transitions, the sky world, which is not decoded).
+//! the transitions, a room being changed).
 
 use super::{resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
-/// The decoder.
-pub struct KidIcarus;
+/// The decoder, with the sky world's tables of its build.
+pub struct KidIcarus {
+    sky: &'static HorizontalWorld,
+}
+
+/// The first build's.
+pub const FIRST: KidIcarus = KidIcarus { sky: &SKY_WORLD };
+/// Rev 1's and its Virtual Console release's: bank 3's sky world tables 5 bytes earlier.
+pub const REV1: KidIcarus = KidIcarus { sky: &SKY_WORLD_REV1 };
 
 /// CRC-32 of the ROM's data (iNES header excluded; CHR-RAM).
 pub const SOURCE_CRC: u32 = 0xD9F0_749F;
@@ -77,7 +86,7 @@ impl MarginDecoder for KidIcarus {
             STAGE_BANK if world == 0 => vertical(memory, row, columns, out),
             SKY_BANK if world == 2 => vertical(memory, row, columns, out),
             STAGE_BANK if world == 1 => horizontal(memory, &WORLD_2, row, columns, out),
-            SKY_BANK if world == 3 => horizontal(memory, &SKY_WORLD, row, columns, out),
+            SKY_BANK if world == 3 => horizontal(memory, self.sky, row, columns, out),
             FORTRESS_BANK => fortress(memory, row, columns, out),
             _ => {}
         }
@@ -234,6 +243,8 @@ struct HorizontalWorld {
 const WORLD_2: HorizontalWorld = HorizontalWorld { bank: STAGE_BANK, stages: 0xBB04, structures: 0xBBE2, tiles: 0xB930, last_stage: 2, looping: false };
 /// The sky world (bank 3: `$B866`, `$B91D`, `$B736`).
 const SKY_WORLD: HorizontalWorld = HorizontalWorld { bank: SKY_BANK, stages: 0xBE7C, structures: 0xBEC6, tiles: 0xBCA8, last_stage: 0, looping: true };
+/// The same in Rev 1 (bank 3 $B869, $B918, $B731).
+const SKY_WORLD_REV1: HorizontalWorld = HorizontalWorld { bank: SKY_BANK, stages: 0xBE77, structures: 0xBEC1, tiles: 0xBCA3, last_stage: 0, looping: true };
 /// The sky world's loop counter (`$B61E`).
 const SKY_LOOP: u16 = 0x00C9;
 
