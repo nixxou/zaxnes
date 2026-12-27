@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 161] = [
+const CATALOGUE: [BuiltinPatch; 162] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4784,6 +4784,26 @@ const CATALOGUE: [BuiltinPatch; 161] = [
         zone_data: true,
         idle_loop: Some((0xE0B5, 0xE0B8)),
     },
+    BuiltinPatch {
+        name: TMNT_USA,
+        game: "Teenage Mutant Hero Turtles",
+        rom_name: "Teenage Mutant Ninja Turtles (USA)",
+        source_crc: 0xEE92_1D8E,
+        // A hack pack (`tmntwide`, `tools/build.py --pack`): the code in the zone fantome, the hooks
+        // checked and applied by the core. The margins are the margin decoder's (`wide_decode/tmnt.rs`:
+        // the game's own column routines run in a sandbox). The game's logic runs in its NMI; the main
+        // loop is an RNG loop at $C395-$C3A2: the overclock ends there.
+        bps: &[],
+        pack_file: "tmnt-widescreen.zxpk",
+        options: TMNT_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC395, 0xC3A2)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5392,6 +5412,47 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         label_fr: "Choix du niveau (Select en jeu finit le stage)",
         bit: 4,
         default: false,
+    },
+];
+
+/// Name of the Teenage Mutant Ninja Turtles (USA) widescreen patch.
+pub const TMNT_USA: &str = "Teenage Mutant Ninja Turtles (USA) widescreen";
+
+const TMNT_USA_OPTIONS: &[HackOption] = &[
+    // The side views' enemies made, moving and drawn in the margins (up to 128 pixels): the enemy
+    // list read ahead out by the margin (a wide pass before the game's), the objects' x given a
+    // ninth bit, their band moved out, their sprites drawn there.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An enemy made in a margin is not run (no handler, no motion) until it is on the screen past
+    // the place the game makes its enemies at (x 7 to 248).
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: the turtle's thrown weapons (slots 1-4) removed at the original's band. Off: they fly on
+    // into the margins and hit the enemies there.
+    HackOption {
+        key: "turtle_attacks_4_3",
+        label: "Attacks limited to 4:3",
+        label_fr: "Attaques limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
     },
 ];
 
