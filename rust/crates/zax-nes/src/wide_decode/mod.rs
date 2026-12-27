@@ -415,7 +415,8 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         gremlins2::SOURCE_CRC
         | gremlins2::SOURCE_CRC_EUROPE
         | gremlins2::SOURCE_CRC_EUROPE_BETA
-        | gremlins2::SOURCE_CRC_JAPAN => Some(&gremlins2::Gremlins2),
+        | gremlins2::SOURCE_CRC_JAPAN
+        | gremlins2::SOURCE_CRC_USA_BETA => Some(&gremlins2::Gremlins2),
         buckyohare::SOURCE_CRC | buckyohare::SOURCE_CRC_EUROPE | buckyohare::SOURCE_CRC_JAPAN => {
             Some(&buckyohare::BuckyOHare)
         }
