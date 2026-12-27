@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 159] = [
+const CATALOGUE: [BuiltinPatch; 160] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4621,6 +4621,24 @@ const CATALOGUE: [BuiltinPatch; 159] = [
         idle_loop: Some((0xE5BC, 0xE5BF)),
     },
     BuiltinPatch {
+        name: STARTROPICS_EUROPE_VC,
+        game: "StarTropics",
+        rom_name: "StarTropics (Europe) (Virtual Console)",
+        source_crc: 0xF6A6_4735,
+        // The European pack: this release has the same code where the hack hooks and checks it
+        // (only 29 bytes of banks 3 and 5 differ, as in the USA one).
+        bps: &[],
+        pack_file: "startropics-europe-widescreen.zxpk",
+        options: STARTROPICS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE5BC, 0xE5BF)),
+    },
+    BuiltinPatch {
         name: LF_USA,
         game: "Life Force - Salamander",
         rom_name: "Life Force (USA)",
@@ -4967,6 +4985,9 @@ pub const STARTROPICS_USA_VC: &str = "StarTropics (USA) (Virtual Console) widesc
 
 /// Name of the StarTropics (Europe) widescreen patch.
 pub const STARTROPICS_EUROPE: &str = "StarTropics (Europe) widescreen";
+
+/// Name of the StarTropics (Europe) (Virtual Console) widescreen patch.
+pub const STARTROPICS_EUROPE_VC: &str = "StarTropics (Europe) (Virtual Console) widescreen";
 
 const STARTROPICS_USA_OPTIONS: &[HackOption] = &[
     // On the map, the people (and the parked Sub-C) taken as near Mike within the margins too
