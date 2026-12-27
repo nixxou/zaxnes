@@ -3,7 +3,7 @@
 Branch `feat/wag-littlesamson` (Zaxnes), `wag-littlesamson` (pack sources, `littlesamsonwide/`).
 The hack doc: `rust/docs/hacks/littlesamson/WIDESCREEN-HACK.md` (from `tools/doc_body.md`).
 
-## State: USA build complete, other builds not done yet (partial for A12)
+## State: complete, the three builds
 
 | Point | State |
 |---|---|
@@ -16,9 +16,9 @@ The hack doc: `rust/docs/hacks/littlesamson/WIDESCREEN-HACK.md` (from `tools/doc
 | A7 invincible | done: touch, each hero's hurting tiles, Kikira's own; pits still kill |
 | A8 no slowdown | done: 255 at `$E0C6`; 192 lines with the margins, 8 without (measured) |
 | A9 smooth | done: `$E30A`, x and (shafts) y, checked with SMOOTHLOG |
-| A10 level select | done: Select in play (both loops), next stage from its start, the death-restart path |
+| A10 level select | done: Select in play (both loops), next stage from its start, the death-restart path; a press waits up to 60 frames for the gates |
 | A11 parity | done: 6000 frames from power-on, RAM and nametables equal |
-| A12 builds | not done yet: Europe (PAL, `5B5AB1F8`) and Japan (`0D3482D7`) have their fixed banks rewritten |
+| A12 builds | done: Europe (PAL, `5B5AB1F8`, `-D EUROPE`) and Seirei Densetsu Lickle (Japan, `0D3482D7`, `-D JAPAN`), each its own pack; parity 0 bytes on both; the decoder per build |
 | A13 disasm, doc, probes | done |
 
 ## Choices made without asking
@@ -29,6 +29,14 @@ The hack doc: `rust/docs/hacks/littlesamson/WIDESCREEN-HACK.md` (from `tools/doc
 - Level select through the death-restart path (`$E1D2`), the progress `$A2` from the continue's
   table `$E541`, prologues with their hero, the party set after them.
 - HACK_LINES 192 (measured), HACK_LINES_0 8.
+
+## Faults found and fixed late
+
+- The records' loop read its index from RAM before storing it when a record was free (stale
+  index: spawns of entries past the list, garbage written over slots 4-6). Fixed in `records_frame`.
+- The list's marks (`WV_DONE`) were 64 long; moved to `$3600`, 256 long, as `$03C0,X`.
+- A record made at the frame's end maps bank `$19` at `$A000` (the kinds' tables) and restores
+  the bank after: a list entry may map another there during the read-ahead.
 
 ## Notes
 
