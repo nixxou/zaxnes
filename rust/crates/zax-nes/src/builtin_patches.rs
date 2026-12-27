@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 206] = [
+const CATALOGUE: [BuiltinPatch; 207] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5542,6 +5542,25 @@ const CATALOGUE: [BuiltinPatch; 206] = [
         boot_zone: true,
         zone_data: true,
         idle_loop: Some((0x802F, 0x8032)),
+    },
+    BuiltinPatch {
+        name: WIZARDSANDWARRIORS_USA,
+        game: "Wizards & Warriors",
+        rom_name: "Densetsu no Kishi Elrond (Japan)",
+        source_crc: 0xA72F_DE03,
+        // The same pack ported to the Japanese release (`tools/build.py`, its BUILDS): the same
+        // engine with its RAM and every routine moved, found by aligning the instruction
+        // sequences; its own layout in the margin decoder; the sprite-0 wait at bank 0 $8068.
+        bps: &[],
+        pack_file: "wizardsandwarriors-japan-widescreen.zxpk",
+        options: WIZARDSANDWARRIORS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x8068, 0x806B)),
     },
 ];
 
