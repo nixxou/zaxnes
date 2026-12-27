@@ -165,7 +165,7 @@ impl MarginDecoder for Tmnt {
             let tile = (memory.nametable)(nametable_address(*row, column));
             let attribute = (memory.nametable)(attribute_address(*row, column));
             let plane = (i32::from(row.coarse_x()) + column).rem_euclid(32);
-            let shift = ((coarse_y & 2) << 1) | usize::from(plane & 2 != 0) * 2;
+            let shift = ((coarse_y & 2) << 1) | (usize::from(plane & 2 != 0) * 2);
             (tile, (attribute >> shift) & 3)
         };
         // The row's most common decoded tile stands for its blank (the sky, a wall's fill): a
@@ -174,7 +174,10 @@ impl MarginDecoder for Tmnt {
         for (tile, _) in decoded.iter().flatten() {
             *counts.entry(*tile).or_insert(0) += 1;
         }
-        let blank = counts.iter().max_by_key(|(tile, n)| (**n, **tile)).map(|(tile, _)| *tile);
+        let blank = counts
+            .iter()
+            .max_by_key(|(tile, n)| (**n, **tile))
+            .map(|(tile, _)| *tile);
         let mut matching = 0;
         let mut solid = 0;
         let mut solid_matching = 0;
@@ -219,9 +222,8 @@ impl MarginDecoder for Tmnt {
     /// `$0F` at x 248 (OAM 0-14, 8x16 each, the whole height): the wide picture drops them and
     /// the decoder redraws that column.
     fn masking_sprites(&self, memory: &DecoderMemory<'_>) -> Option<MaskingSprites> {
-        let masked = (0..15u16).all(|n| {
-            memory.ram(0x0201 + 4 * n) == MASK_TILE && memory.ram(0x0203 + 4 * n) == 248
-        });
+        let masked = (0..15u16)
+            .all(|n| memory.ram(0x0201 + 4 * n) == MASK_TILE && memory.ram(0x0203 + 4 * n) == 248);
         masked.then_some(MaskingSprites {
             x: 248,
             first: 0,
@@ -259,7 +261,8 @@ impl MarginDecoder for Tmnt {
         if !sandbox.call(self.entry(memory), 40_000) {
             return None;
         }
-        let camera_y = (u16::from(memory.ram(CAMERA_Y_PAGE)) << 8) | u16::from(memory.ram(CAMERA_Y));
+        let camera_y =
+            (u16::from(memory.ram(CAMERA_Y_PAGE)) << 8) | u16::from(memory.ram(CAMERA_Y));
         let top = usize::from((camera_y % 480) >> 4);
         let byte = u16::try_from((column >> 1) & 7).ok()?;
         let high = column & 1 != 0;
@@ -356,7 +359,10 @@ fn attribute_address(row: BackgroundRow, column: i32) -> u16 {
     let plane = i32::from(row.coarse_x()) + column;
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // 0..32.
     let plane = plane.rem_euclid(32) as u16;
-    0x23C0 | (u16::from(row.nametable_y()) << 11) | ((u16::from(row.coarse_y()) >> 2) << 3) | (plane >> 2)
+    0x23C0
+        | (u16::from(row.nametable_y()) << 11)
+        | ((u16::from(row.coarse_y()) >> 2) << 3)
+        | (plane >> 2)
 }
 
 /// Where a called routine returns to: the sandbox stops there.
@@ -509,4 +515,3 @@ impl CpuBus for Sandbox<'_> {
         self.cycles
     }
 }
-
