@@ -4783,7 +4783,9 @@ const NG_USA_OPTIONS: &[HackOption] = &[
     // The enemies keep a 16-bit x (the pack's high byte per slot): they live in [8 - M, 248 + M)
     // (move_x $E05E, the scroll $F28D/$F3BF), the room's list is read ahead by M / 16 columns
     // ($E595), their turns outside the screen translated ($DD54), their sprites drawn in the
-    // margins ($F7B3/$F7BD); the lanterns hang ahead and live there too ($D8F2/$D90B).
+    // margins ($F7B3/$F7BD); the lanterns hang ahead and live there too ($D8F2/$D90B). The game
+    // has no generators: the entries it makes at the screen's edge behind the camera (the dogs and
+    // birds that come from behind) are made at the wide view's edge with this option ($E5E2).
     HackOption {
         key: "margin_enemies",
         label: "Enemies and lanterns in the margins",
@@ -4815,15 +4817,6 @@ const NG_USA_OPTIONS: &[HackOption] = &[
         label: "Ryu's attacks limited to 4:3",
         label_fr: "Attaques de Ryu limit\u{e9}es au 4:3",
         bit: 7,
-        default: true,
-    },
-    // The list's entries the game makes at the screen's edge behind the camera (the dogs and
-    // birds that come from behind) made at the wide view's edge instead ($E5E2).
-    HackOption {
-        key: "margin_edge_spawns",
-        label: "Enemies coming from behind made at the widescreen edge",
-        label_fr: "Ennemis venant de derri\u{e8}re cr\u{e9}\u{e9}s au bord du widescreen",
-        bit: 8,
         default: true,
     },
     // A spawn ahead in a margin needs three free slots of the eight (two left for the screen's

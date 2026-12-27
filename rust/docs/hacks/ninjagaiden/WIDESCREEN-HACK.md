@@ -26,7 +26,9 @@ at run time with the probe.
   at `$8000` is shadowed at `$5C` (`set_prg` `$C028`); the enemies run with bank 0 there
   (`run_enemies` maps it, `step_enemy` puts it back), the sprites are built with bank 2.
 - The NMI (`$F91A`) copies the sprites, sends the queued packet, sets the scroll and banks, reads
-  the pad twice (`JSR read_joy` at `$F9CC`), plays the sounds and sets `nmi_latch`. The play loop
+  the pad twice (`JSR read_joy` at `$F9CC`; the two reads differ when a DPCM sample's DMA steals a
+  cycle of a `$4016` read, and the game then keeps the last frame's buttons), plays the sounds
+  (`JSR $8000` at `$F9FB`, bank 3) and sets `nmi_latch`. The play loop
   (`reset_cont`, `$C085`) waits for it (`wait_nmi`, `$F104`), splits the screen at sprite 0, tests
   the pause (`$C091`), runs Ryu (`player_control`), the scroll (`scroll_stage` `$F1AC`), the clock,
   the room's list (`spawn_enemies` `$E560`), the enemies (`run_enemies` `$DD32`), the lanterns and
@@ -91,9 +93,20 @@ at run time with the probe.
   layout and the area's tables as `queue_column` reads them, at the room column under it (the
   row's left edge on the ring of 64 columns placed near the camera). A row is decoded only when 26
   of its 32 visible tiles are the room's: the status bar, the cut scenes, the title and the act
-  cards keep empty margins. Past the room's ends the margins show the backdrop.
-- **The frame's settings**: the NMI's call of `read_joy` (`$F9CC`, `wide_nmi`) asks for the margin
-  M (the host's, whole tiles, up to 248) and the CPU time; the sprite build's start (`$EB69`, in
+  cards keep empty margins. Past the room's ends the margins show the backdrop. A room that
+  starts at its right end (`$AD20` bit 7: rooms 5-8, `$17`, `$19`, `$1B`, `$1D`, `$1F`, `$23`-`$26`,
+  `$2B`; `from_right` `$3D`, or `room_back` `$6F` for a room entered going back) is drawn by
+  `load_room` from its last column at the nametable's column 30, so the nametable's column 0 is
+  then the room's column of 8 pixels 32 x `scroll_pages` (mod 64): the decoder shifts the ring by
+  that when
+  `from_right` EOR `room_back` has bit 7 (a first build did not, and those rooms had empty
+  margins).
+- **The frame's settings**: the NMI's call of the sounds (`$F9FB`, in place of `JSR $8000`,
+  `wide_nmi`, which goes on to it) asks for the margin M (the host's, whole tiles, up to 248) and
+  the CPU time. It is after the NMI's two reads of the pad so that their timing is the game's (a
+  first build hooked the call of `read_joy`, before them: its cycles moved the reads against the
+  DPCM DMA, and at margin 0 some presses were read a frame apart from the original's, see section
+  5). The sprite build's start (`$EB69`, in
   place of `JSR clear_sprites`, `wide_draw_start`) keeps the sprites' high bytes per page (`$5007`
   bit 5, the page `$02` declared at `$500C`) and works out what the next frame's enemies use: the
   objects' margin MO (M, 0 with `margin_enemies` off), K = MO / 16, the band `[8 - MO, 248 + MO)`
@@ -115,9 +128,26 @@ at run time with the probe.
     it comes back only at its own column, as in the game. At its own column the game makes it as
     before (its bit then clear, or the game's retry while its slot is busy): no entry is lost. An
     entry of the edge behind, or one whose place is still on the screen, waits for its own
-    column;
-  - **the turn of an enemy outside the screen** (`$DD54`, `wide_turn`): the game's tests are of
-    8-bit x, so for the time of the turn Ryu and the enemy are put on the screen the same
+    column. An entry made ahead and killed before its column (`slot_flags` bit 4 seen at its
+    turn, its `EARLY` bit set: `KILLED`) is not made again by the game at its column (the original
+    never has that copy) while its column stays the test's; the bit goes when the camera leaves the
+    column (or in a new room). Before that, with `margin_freeze` off, the game made it a second
+    time;
+  - **the entries behind the camera** (`$E5E2`, `wide_spawn_x`; part of this option since the game
+    has no generators): the list's entries the game makes at the edge behind the camera (x below 32
+    going right, from 224 going left: the dogs and birds that run in from behind Ryu) are made at
+    the same moment at the wide view's edge, MO further out: they keep the 8 pixels the game leaves
+    them before its removal (made at 16, freed below 8: made at 16 - MO, freed below 8 - MO), so
+    they come in from outside the wide view instead of appearing in the middle of it. They are the
+    game's own spawns, as many as in the game, awake. (A first build had this as a separate
+    option, `margin_edge_spawns`, bit 8; folded into `margin_enemies`, the bit is unused);
+  - **the turn of an enemy outside the screen** (`$DD54`, `wide_turn`; outside means a 16-bit x
+    outside `[8, 248)`, the game's own band, so an enemy at x 248-255 or 0-7 with a high byte of 0
+    is translated too: a first build gave it the game's 8-bit turn, and Ryu at x 15 facing left hit
+    one at x 248 across the screen with the sword, `ryu_x - reach - enemy_x` wrapping below `$20`
+    at `$DEFA`, and the same for the spin, the weapons and Ryu's touch; with MO = 0 the game's own
+    turn, so an enemy at x 239 can still be hit from x 15 as in the original): the game's tests are
+    of 8-bit x, so for the time of the turn Ryu and the enemy are put on the screen the same
     distance apart (d = its 16-bit x less Ryu's, at most 120 either way: Ryu at `128 - d / 2`, the
     enemy d further, `translate`); the turn's move is added to its 16-bit x, Ryu put back, and the
     slots the turn took (its shots, which took its x) moved by the same offset (`untranslate`).
@@ -132,7 +162,8 @@ at run time with the probe.
     screen: an enemy at 250 now, which the game removes at 248, saw the ground of x 10); on the
     screen the game's ring, past it the room's layout read
     as `load_ground` copies it: the room's column of 16 pixels (clamped to its first and last),
-    the ring's row as `tile_at` finds it (its row 7 the next column's row 1), the block at the
+    the ring's row as `tile_at` finds it (its row 7 the next column's row 1, that column the room's
+    last at most: a first build stepped one past the clamp there), the block at the
     layout + 6 x its column of 32 pixels + the row, its byte for that half at `($48)` + 2 x the
     block, its nibble by the y's bit 4. Bank 0 is mapped for it if it was not (it always is). The
     screen's column, the room's last column and the layout's address are worked out once a frame,
@@ -148,7 +179,13 @@ at run time with the probe.
     256 + MO)` and is drawn there; one in a margin is skipped by `move_lanterns`, so it can be
     neither broken nor picked up there and its power-up waits in the air, until it is on the screen
     again.
-  With MO = 0 (the option off, or margin 0) every hook does what the code it replaces does.
+  With MO = 0 (the option off, or margin 0) every hook does what the code it replaces does. Turned
+  off in play, what is still in a margin goes the game's way: an enemy with a high byte is freed
+  at its turn (`free_enemy`), a lantern with one is taken down at `move_lanterns`' test the way the
+  scroll takes one down past that edge (`drop_lantern_left` past the right edge, `_right` before
+  the left one, so that the list's cursor hangs it again when its column comes) and is not drawn,
+  and a thrown weapon with one (the attacks no longer reaching the margins) is lost at its move or
+  the scroll's (`lose_thrown`) and not drawn.
 - **Asleep enemies** (`margin_freeze`, tint `margin_freeze_tint`). An entry made ahead sleeps
   (`SLEEP`): its first turn runs (its kind's start, so that its picture is its own), then its turns
   are skipped, the scroll still moving it, until it is on the screen (its high byte 0), where the
@@ -166,12 +203,13 @@ at run time with the probe.
   greyed with the tint; one past the band is dropped. The window does not make the entry again
   (its `EARLY` bit): the game makes it at its own column, at the place the picture is, and the
   record is dropped there (`wide_spawn_x`). With `margin_freeze` off there are no sleepers.
-- **Edge spawns** (`margin_edge_spawns`). The list's entries the game makes at the edge behind
-  the camera (x below 32 going right, from 224 going left: the dogs and birds that run in from
-  behind Ryu) are made at the same moment at the wide view's edge, MO further out: they keep the
-  8 pixels the game leaves them before its removal (made at 16, freed below 8: made at
-  16 - MO, freed below 8 - MO), so they come in from outside the wide view instead of appearing in
-  the middle of it. They are the game's own spawns, as many as in the game, awake.
+  With Ryu's attacks reaching the margins (`ryu_attacks_4_3` off) a picture can be hit: one that
+  one of his attacks could reach (Ryu, or a thrown weapon out, within 64 pixels) is made again in a
+  slot at its place (`record_slot`, after the records are drawn: `place_enemy` `$E5B3` for its
+  entry, bank 2 mapped, the picture dropped by `wide_spawn_x`), its first turn run, then asleep, so
+  that `hit_only` tests the attacks on it and a hit wakes it; an asleep enemy is not made a picture
+  while an attack could reach it. (A first build made the pictures before the hits' test: they
+  could not be hit.)
 - **The reserve** (`margin_reserve`). A spawn ahead needs three free slots of the eight: the
   margins leave two for the screen's enemies and their shots, and wait (tried again each time the
   game looks at the entry, made at the latest at its own column, where the game makes it as
@@ -192,19 +230,22 @@ at run time with the probe.
   of which keeps him from pits.
 - **Smooth scrolling** (component `smooth_scroll`): at the play loop's wait (`$C085`, in place of
   `JSR wait_nmi`), the frame's work done, the camera (`stage_x`, its fraction) is reported. The
-  game scrolls across only.
+  game scrolls across only. A room's load (`wide_room`) leaves that frame and the next without a
+  report, the camera jumping there.
 - **Level select** (component `level_select`): the pause test (`$C091`, in place of `LDA $29 /
   BIT $1E`): paused, Select unpauses and goes to the next area the exit tiles' way (`$E8A0`),
   before the ending's areas (`$13` on). The game's own stage select (`pick_area`) was looked at:
   nothing calls it and it needs the sound test's screen; the pack keeps the exit tiles' way.
 - **No slowdown** (`no_slowdown`, on): overclock 255. Off: no lines at margin 0 or with the enemies
   off, 128 with the enemies in the margins, 192 with them awake (`margin_freeze` off), which Zaxnes
-  ends at the play loop's wait (`idle_loop` `$F104`-`$F108`). Measured from power-on, 3000 frames
-  of stage 1-1 walking right and slashing (a lag frame: the play loop not at its wait when the
-  frame ends): the original none; at margin 0 none; at margin 128 and 248 with 32 lines 1 and
-  353, with 128 none; the enemies awake, 1172 with 32, 23 with 128, none with 192 (at 128 and
-  248; measured with a first build that also translated the enemies near the screen's edges;
-  the final one, without, none at 128 and 192). The cost is the margins'
+  ends at the play loop's wait (`idle_loop` `$F104`-`$F108`). Measured again with the final build
+  (the enemies in `[0, 8)` and `[248, 256)` translated too), a lag frame being the play loop not at
+  its wait when the frame ends, after frame 520: stage 1-1 from power-on, 2500 frames, Right held
+  and B every 24 frames, and the same throwing Throwing Stars every 24 frames (`$C9` = `$81`,
+  ninpo 99): none in the original, none at margins 128 and 248 with the sleepers (128 lines) or
+  awake (192 lines); with a test build of 32 lines (`HACK_LINES=32,HACK_LINES_AWAKE=32`) at 248,
+  12 and 866. The whole game with level select (every area to `$12`, the walk below, 32 900
+  frames): none in the original, none at 128 asleep and 248 awake. The cost is the margins'
   enemies themselves: up to eight at once instead of three or four, each running the game's turn,
   plus the translation and the layout's probes.
 
@@ -220,11 +261,10 @@ Not here, for this game, and why:
 
 | Key | Bit | Default | What it does |
 |---|---|---|---|
-| `margin_enemies` | 0 | on | the enemies and the lanterns made ahead, living and drawn in the margins |
+| `margin_enemies` | 0 | on | the enemies and the lanterns made ahead, living and drawn in the margins; the enemies coming from behind made at the widescreen edge |
 | `margin_freeze` | 5 | on | an enemy made ahead in a margin asleep until it reaches the screen |
 | `margin_freeze_tint` | 6 | on | the asleep enemies in grey |
 | `ryu_attacks_4_3` | 7 | on | Ryu's weapons lost at the screen's edge, nothing outside it hit (off: they fly on and hit there) |
-| `margin_edge_spawns` | 8 | on | the enemies coming from behind made at the widescreen edge |
 | `margin_reserve` | 9 | on | a spawn ahead leaves two slots free, and waits when it cannot |
 | `margin_freeze_slotless` | 10 | on | asleep enemies are pictures and take no slot |
 | `invincible` | 1 | off | no health lost to enemies and shots |
@@ -232,8 +272,13 @@ Not here, for this game, and why:
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes for the smooth scrolling |
 | `level_select` | 4 | off | paused, Select: the next area |
 
-With a margin of 0, or every option off, the game is the original (RAM the same after a played
-run, section 5).
+Bit 8 was `margin_edge_spawns` in a first build: the game has no generators, so what it did (the
+entries made behind the camera at the widescreen edge) is part of `margin_enemies`, and the bit is
+unused.
+
+With a margin of 0, or every option off, every hook does what the code it replaces does (section
+5: the camera the same on every frame; a few presses read a frame apart, the DPCM DMA hitting
+other reads of the pad).
 
 ## 5. Checks
 
@@ -274,18 +319,54 @@ run, section 5).
 - Level select: paused in stage 1-1, Select: stage 1-2 (area 1, room 1) loads.
 - Smooth scrolling (`SMOOTHLOG`, stage 1-1 with Right held, 2400 frames, M = 128): 976 moving
   frames, the reported camera the PPU's playfield scroll on all of them (offset 0).
-- Parity (margin 0, the options at their defaults but `no_slowdown`, and margin 128 with every
-  option off, against the ROM without the pack, 2400 frames from power-on through the title into
-  stage 1-1, walking and slashing): the RAM the same at frames 800, 1200, 1800 and 2399 but, on
-  some frames (1190-1210, 2399), the sprite page and its rotation byte `$3B`, half a page apart:
-  the frame's sprite build was still running when the probe looked (the hack's tests add a few
-  cycles a frame); the game's state the same.
-- Not checked in play: the rooms that start at their right end beyond their first entry (stage
-  2-2: one entry made ahead in the left margin, x -49), the lanterns' left edge, the bosses' rooms
-  with the margins, the stone man in a margin (his behaviour compares his x with fixed screen
-  marks, `$C904`: translated, he compares his translated x), and that an enemy farther than 120
-  pixels from Ryu outside the screen sees him 120 away (the game's tests of distance being
-  8-bit, it never saw farther).
+- Parity (margin 0, every option off, against the ROM without the pack, from power-on through
+  the title into stage 1-1, Right held and B every 24 frames, 2500 frames): the camera
+  (`$51`/`$52`/`$50`) the same on every frame (a first build, with the NMI's hook on its call of
+  `read_joy`, had it a frame apart on frames 1398-1413 and 1662-1677); Ryu, the enemies and the
+  lanterns the same on every frame but around three presses (frames 500, 2238 and 2430), each
+  read one frame apart, Ryu's swing then a frame apart until it ends. The cause, traced at frame
+  2238: the NMI's first read of `$4016` was corrupted by a DPCM sample's DMA in the original
+  (the bits shifted by one), the two reads differed and the game kept the last frame's buttons
+  (`$F9DE`); in the pack's run the same reads were clean. Which reads the DMA hits depends on the
+  NMI's entry within the play loop's wait (`BIT`/`BPL`, 7 cycles: the frame's work cycles modulo
+  7), and the pack's hooks add cycles to the frame's work; the NMI's own reads are at the game's
+  time since the hook moved after them. It is the original's own uncertainty (any change of the
+  frame's work moves it, as the number of enemies does), not a lag frame (the play loop at its
+  wait every frame in both runs), and no game rule differs; cycle-exact parity would need every
+  hook's added cycles to be a multiple of 7 on every path.
+- Item D22 (an enemy at x 248-255 with a high byte of 0): stage 1-1 at M = 128, Left from frame
+  500 and B every 6 frames from 560, `margin_freeze` off: slot 7 walked from x 249 to 239 while
+  Ryu stood at x 15 facing left and was not hit there (the first build killed it at x 248,
+  frame 602); it died at x 239, which the original's 8-bit test does too (`$DEFA`).
+- Every entry made (REVIEW.md point 2) per act: level select (every area `$00`-`$12`, the
+  bosses' rooms and the rooms that start at their right end included), each area walked toward
+  its far end for 1400 frames (Right turned into Left in those rooms), A every 40 frames, B every
+  20, invincible, lives pinned, at margin 0 and 128, the union of the made bits `$B7`-`$BA` per
+  room (from its first frame with none set): no entry made at margin 0 is missing at 128 in any
+  room; the only extra entries at 128 are within the K = 8 columns ahead of the farthest column
+  the camera reached (made ahead and not reached, or reached in one run and not the other): room
+  0 entry 10 (column 54, reached 53), rooms 2 (4, 5, 7), 6 (0), `$0A` (6, 7), `$16` (5), `$17` (3),
+  `$1B` (1), `$24` (4, 5: made ahead while the margin-0 run stood at column 68), `$29` (0, 1); the
+  other rooms (1, 9, `$0B`-`$0D`, `$10`, `$11`, `$15`, `$22`, `$23`, `$2D`) the same.
+- The rooms that start at their right end at M = 128 (level select): 2-2 (room 6), 5-2 (`$17`),
+  5-3 (`$1B`), 6-1 (`$23`), 6-2 (`$24`): the left margin shows the room's columns, continuous with
+  the screen, and its enemies; the right margin past the room's end its backdrop (the room ends
+  there).
+- Slotless pictures hit (M = 128, `ryu_attacks_4_3` off, Throwing Stars every 24 frames):
+  the three pictures of stage 1-1's start are made again in a slot as a star comes near, and die
+  in the right margin (x 271, 302, 334, frames 619-678); later pictures too (x 361, 368, 358).
+- Killed before its column (`margin_freeze` off, the same throwing run): entries 0-2 made ahead
+  and killed in the margin are not made again at their columns (the first build made each a
+  second time there, frames 879-1093).
+- Turned off in play (`OPTSAT`, the options changed at a frame): a lantern hung ahead in the
+  right margin (x 383, high byte 1) is taken down the frame the margins go off, the list's right
+  cursor `$C7` back from 1 to 0; a Throwing Star flying in the right margin (x 270) is lost that
+  frame.
+- Not checked in play: the lanterns' left edge, the stone man in a margin (his behaviour compares
+  his x with fixed screen marks, `$C904`: translated, he compares his translated x), that an
+  enemy farther than 120 pixels from Ryu outside the screen sees him 120 away (the game's tests
+  of distance being 8-bit, it never saw farther), and the smooth scrolling's missing report on a
+  room's load during play (the walk's room changes all had the play loop stopped for the fade).
 
 ## 6. The other builds
 
@@ -301,7 +382,8 @@ to:
   (`read_joy` `$E806` from `$F9B9`, `wait_nmi` `$F0F1`, `hurt_ryu` `$E1A3`, the exit `$E88D`);
 - Shadow Warriors (Europe, PAL, `709C9399`): `$D81F`-`$DD6C` in place, `$DDE9`-`$E30A` 3 earlier,
   the list's test and spawn 112 earlier, `$E66F`-`$EA97` 136 later, the play's draw at `$EBEC`,
-  `$F104` on 156 later, the NMI's call of `read_joy` at `$ECB5`.
+  `$F104` on 156 later, the NMI's call of `read_joy` at `$ECB5` (its call of the sounds at
+  `$ECE4`).
 
 The rooms' tables and the area's pointers are at the same places in all: one decoder. Japan,
 Europe and the beta played into stage 1-1 at M = 128: the margins drawn, the enemies made ahead
@@ -357,7 +439,6 @@ OPT_NO_SLOWDOWN = $04           ; bit 2: no_slowdown
 OPT_FREEZE      = $20           ; bit 5: margin_freeze
 OPT_TINT        = $40           ; bit 6: margin_freeze_tint
 OPT_ATTACKS_4_3 = $80           ; bit 7: ryu_attacks_4_3
-OPT_HI_EDGE     = $01           ; bit 8: margin_edge_spawns
 OPT_HI_RESERVE  = $02           ; bit 9: margin_reserve
 OPT_HI_SLOTLESS = $04           ; bit 10: margin_freeze_slotless
 
@@ -401,6 +482,9 @@ SPIN_HIT        = $DE7B
 .ifndef THROWN_HIT
 THROWN_HIT      = $E1CE
 .endif
+.ifndef PLACE_ENEMY
+PLACE_ENEMY     = $E5B3         ; place_enemy: entry Y made, unless it is out
+.endif
 .ifndef FREE_ENEMY
 FREE_ENEMY      = $E2C3
 .endif
@@ -437,6 +521,7 @@ BIT_MASK        = $E66F         ; 1 << n, n = 0-7
 .ifndef SET_PRG
 SET_PRG         = $C028
 .endif
+PLAY_SOUNDS     = $8000         ; bank 3: the sounds of the frame
 ROOM_GROUND     = $AC30         ; bank 0: each room's layout, a word per room
 SCROLL_FRAC     = $50           ; scroll_frac, stage_x, stage_x_hi: the camera in the room
 STAGE_X         = $51
@@ -496,7 +581,7 @@ WV_REACH        = EXT + $208    ; non-zero: Ryu's attacks reach the margins
 WV_TINT_ON      = EXT + $209    ; the tint of the sleepers
 WV_RESERVE      = EXT + $20A    ; margin_reserve
 WV_SLOTLESS     = EXT + $20B    ; margin_freeze_slotless (and asleep)
-WV_EDGE         = EXT + $20C    ; margin_edge_spawns
+WV_EDGE         = EXT + $20C    ; the entries behind the camera made at the wide view's edge
 WV_OH           = EXT + $20D    ; the drawn object's high byte of x
 WV_D16          = EXT + $20E    ; non-zero while a margin-able object is drawn
 WV_TINT         = EXT + $20F    ; its pieces' flags
@@ -550,12 +635,15 @@ WV_RBH          = EXT + $289
 WV_CW           = EXT + $28A    ; the last byte read: its column ($FF: none), row and byte
 WV_CR           = EXT + $28B
 WV_CB           = EXT + $28C
+KILLED          = EXT + $290    ; a bit per list entry: made ahead and killed before its column
+WV_RCH          = EXT + $294    ; frames left without a camera report after a room's load
 
 .segment "CODE"
 .org $2000
 
 ; ---------------------------------------------------------------------------------------------
-; The NMI's first read of the pad ($F9CC, in place of JSR $E819): the margin and the CPU time.
+; The NMI's call of the sounds ($F9FB, in place of JSR $8000, bank 3 mapped), after its two reads
+; of the pad, so that their time is the game's: the margin and the CPU time.
 wide_nmi:
     LDA      WIDE_HOST
     CMP      #MAX_MARGIN
@@ -580,7 +668,7 @@ wide_nmi:
     LDA      #HACK_LINES_AWAKE
 @clock:
     STA      WIDE_OVERCLOCK
-    JMP      READ_JOY
+    JMP      PLAY_SOUNDS
 
 ; ---------------------------------------------------------------------------------------------
 ; The sprite build's start (draw_all $EB69, in place of JSR clear_sprites): the high bytes kept
@@ -636,9 +724,8 @@ wide_draw_start:
     AND      #OPT_ATTACKS_4_3
     EOR      #OPT_ATTACKS_4_3
     STA      WV_REACH
-    LDA      WIDE_OPTIONS_HI
-    AND      #OPT_HI_EDGE
-    STA      WV_EDGE
+    LDA      #$01                   ; the entries behind the camera at the wide view's edge (the
+    STA      WV_EDGE                ; game has no generators: part of margin_enemies)
     LDA      WV_AWAKE
     BNE      @flags
     LDA      WIDE_OPTIONS_HI
@@ -709,14 +796,35 @@ wide_room:
     STA      EARLY + 1
     STA      EARLY + 2
     STA      EARLY + 3
+    STA      KILLED
+    STA      KILLED + 1
+    STA      KILLED + 2
+    STA      KILLED + 3
+    LDA      #$02                   ; the room's frame and the next: no camera report
+    STA      WV_RCH
     JMP      FREE_ALL
 
 ; ---------------------------------------------------------------------------------------------
 ; One enemy's turn (run_enemies $DD54, in place of JSR enemy_turn). On the screen, the game's
 ; turn (the probes of the ground under it are made 16-bit by wide_tile).
 wide_turn:
+    LDA      SLOT_FLAGS,x           ; dying (not a shot): its entry's made-ahead copy killed
+    AND      #$12
+    CMP      #$10
+    BNE      @alive
+    JSR      mark_killed
+@alive:
     LDA      WX_HI,x
     BNE      @margin
+    LDY      WV_MOBJ                ; with margins, x in [0, 8) or [248, 256) is outside too: the
+    BEQ      @screen                ; game's 8-bit turn would wrap its distances across the screen
+    LDA      ENEMY_X,x
+    CMP      #$08
+    BCC      @live
+    CMP      #$F8
+    BCS      @live
+@screen:
+    LDA      #$00
     STA      SLEEP,x                ; on the screen: awake
     STA      WV_OUT
 .ifdef FORCE_TRANSLATE
@@ -745,6 +853,15 @@ wide_turn:
 @asleep:
     LDA      WV_SLOTLESS
     BEQ      @hits
+    LDA      WV_REACH               ; the attacks reaching the margins: kept in its slot while
+    BEQ      @picture               ; one could hit it
+    LDA      ENEMY_X,x
+    STA      WV_BL
+    LDA      WX_HI,x
+    STA      WV_BH
+    JSR      attack_near
+    BCS      @hits
+@picture:
     JSR      capture
     BCS      @rts
 @hits:
@@ -752,6 +869,30 @@ wide_turn:
     BEQ      @rts
     JMP      hit_only
 @rts:
+    RTS
+
+; Enemy X dying: its entry marked killed when it was made ahead (EARLY), so that the game does
+; not make it again at its column (the original never has that copy). X kept.
+mark_killed:
+    STX      WV_T1
+    LDA      ENEMY_ENTRY,x
+    STA      WV_T0
+    AND      #$07
+    TAX
+    LDA      BIT_MASK,x
+    STA      WV_T2
+    LDA      WV_T0
+    LSR      A
+    LSR      A
+    LSR      A
+    TAY
+    LDA      EARLY,y
+    AND      WV_T2
+    BEQ      @back
+    ORA      KILLED,y
+    STA      KILLED,y
+@back:
+    LDX      WV_T1
     RTS
 
 ; The turn of enemy X translated: Ryu and it put on the screen the same distance apart.
@@ -1052,6 +1193,8 @@ wide_scroll_left:
 wide_thrown_move:
     LDY      WV_REACH
     BNE      @wide
+    LDA      TH_HI,x                ; in a margin the attacks no longer reach: lost
+    BNE      @lost
     LDA      THROWN_X,x
     ADC      THROWN_SPD,x
     CMP      #$08
@@ -1092,10 +1235,13 @@ wide_thrown_move:
 wide_thrown_right:
     LDY      WV_REACH
     BNE      @wide
+    LDA      TH_HI,x
+    BNE      @lose
     LDA      THROWN_X,x
     SBC      SPEED_X
     STA      THROWN_X,x
     BCS      @rts
+@lose:
     JMP      LOSE_THROWN
 @wide:
     LDA      THROWN_X,x
@@ -1117,10 +1263,13 @@ wide_thrown_right:
 wide_thrown_left:
     LDY      WV_REACH
     BNE      @wide
+    LDA      TH_HI,x
+    BNE      @lose
     LDA      THROWN_X,x
     ADC      SPEED_X
     STA      THROWN_X,x
     BCC      @rts
+@lose:
     JMP      LOSE_THROWN
 @wide:
     LDA      THROWN_X,x
@@ -1152,7 +1301,11 @@ wide_thrown_draw:
     STA      WV_D16
     RTS
 @plain:
+    LDA      TH_HI,x                ; in a margin just turned off: not drawn (lost at its move)
+    BNE      @hidden
     JMP      THROWN_PIC
+@hidden:
+    RTS
 
 ; ---------------------------------------------------------------------------------------------
 ; The hits of Ryu's attacks on enemy X (enemy_turn): an enemy outside the screen (a translated
@@ -1392,7 +1545,13 @@ wide_tile:
     CMP      #$06
     BCC      @in
     SBC      #$06
+    STA      WV_ROW
+    LDA      WV_BL                  ; the next column, the room's last at most
+    CMP      WV_WMAX
+    BCS      @kept
     INC      WV_BL
+@kept:
+    LDA      WV_ROW
 @in:
     STA      WV_ROW
     LDA      WV_BL                  ; the last one read again: its byte
@@ -1624,7 +1783,9 @@ wide_match:
 @left:
     LDA      WV_X8                  ; going left, the left edge's: x8 - 16 d + 15 - fine
     CMP      #$80
-    BCS      match_clear
+    BCC      @left_in
+    JMP      match_clear
+@left_in:
     SEC
     SBC      WV_T0
     STA      WV_XL
@@ -1679,6 +1840,11 @@ wide_match:
     LDA      #$00
     RTS
 match_own:
+    JSR      early_bit              ; made ahead and killed before it: the game's copy not made
+    AND      KILLED,x               ; (kept while its column is the test's: cleared when the
+    BEQ      @made                  ; camera leaves it, match_clear)
+    JMP      match_no
+@made:
     JSR      early_clear
     LDX      WV_MX
     LDY      WV_MY
@@ -1686,6 +1852,10 @@ match_own:
     RTS
 match_clear:
     JSR      early_clear
+    JSR      early_bit
+    EOR      #$FF
+    AND      KILLED,x
+    STA      KILLED,x
 match_no:
     LDX      WV_MX
     LDY      WV_MY
@@ -1716,7 +1886,7 @@ early_clear:
 
 ; The x of an entry made (place_enemy $E5E2, in place of STA $0460,X; A the game's x, X the slot,
 ; Y the entry): made ahead, its place in the margin (asleep with margin_freeze); the game's own
-; at the screen's edge behind the camera, with margin_edge_spawns, at the wide view's edge (the
+; at the screen's edge behind the camera, with the objects' margin, at the wide view's edge (the
 ; 8 pixels the game leaves it before its removal kept); a picture of the entry dropped.
 wide_spawn_x:
     STA      ENEMY_X,x
@@ -1921,9 +2091,129 @@ wide_draw_enemies:
     STX      WV_RI
     JSR      draw_record
     LDX      WV_RI
+    LDA      WV_REACH               ; the attacks reaching the margins: one that could be hit
+    BEQ      @next                  ; made again in a slot, asleep (hit_only tests it)
+    JSR      record_slot
 @next:
     DEX
     BPL      @record
+    RTS
+
+; Picture X back in a slot when one of Ryu's attacks could reach it: entry RC_E - 1 made the
+; game's way (place_enemy, bank 2 mapped), at the picture's place, its first turn to run, then
+; asleep. X kept.
+record_slot:
+    SEC
+    LDA      RC_XL,x
+    SBC      STAGE_X
+    STA      WV_BL
+    LDA      RC_XH,x
+    SBC      STAGE_X_HI
+    STA      WV_BH
+    JSR      attack_near
+    BCC      @rts
+    LDA      ENEMY_BITS
+    CMP      #$FF
+    BEQ      @rts
+    STA      WV_BITS
+    LDA      WV_BL
+    STA      WV_XL
+    LDA      WV_BH
+    STA      WV_XH
+    LDA      $01
+    PHA
+    LDA      $02
+    PHA
+    LDA      $03
+    PHA
+    LDA      $04
+    PHA
+    LDA      #$00
+    STA      WV_D
+    LDY      RC_E,x
+    DEY
+    JSR      PLACE_ENEMY            ; wide_spawn_x drops the picture
+    PLA
+    STA      $04
+    PLA
+    STA      $03
+    PLA
+    STA      $02
+    PLA
+    STA      $01
+    LDA      WV_BITS
+    EOR      #$FF
+    AND      ENEMY_BITS
+    BEQ      @back
+    LDX      #$00
+@slot:
+    LSR      A
+    BCS      @got
+    INX
+    BNE      @slot
+@got:
+    LDA      WV_XL
+    STA      ENEMY_X,x
+    LDA      WV_XH
+    STA      WX_HI,x
+    LDA      #$02
+    STA      SLEEP,x
+@back:
+    LDX      WV_RI
+@rts:
+    RTS
+
+; C set when one of Ryu's attacks could reach the 16-bit screen x WV_BH:WV_BL: Ryu, or a thrown
+; weapon out, within 64 pixels. X kept.
+attack_near:
+    SEC
+    LDA      WV_BL
+    SBC      RYU_X
+    STA      WV_T0
+    LDA      WV_BH
+    SBC      #$00
+    STA      WV_T1
+    JSR      near_t
+    BCS      @rts
+    LDY      #$02
+@weapon:
+    LDA      THROWN
+    AND      BIT_MASK,y
+    BEQ      @next
+    SEC
+    LDA      WV_BL
+    SBC      THROWN_X,y
+    STA      WV_T0
+    LDA      WV_BH
+    SBC      TH_HI,y
+    STA      WV_T1
+    JSR      near_t
+    BCS      @rts
+@next:
+    DEY
+    BPL      @weapon
+    CLC
+@rts:
+    RTS
+
+; C set when the signed WV_T1:WV_T0 is in (-64, 64).
+near_t:
+    LDA      WV_T1
+    BEQ      @positive
+    CMP      #$FF
+    BNE      @far
+    LDA      WV_T0
+    CMP      #$C1
+    RTS
+@positive:
+    LDA      WV_T0
+    CMP      #$40
+    BCC      @near
+@far:
+    CLC
+    RTS
+@near:
+    SEC
     RTS
 
 draw_record:
@@ -2134,6 +2424,8 @@ wide_lantern_x:
 wide_lantern_scroll_right:
     LDY      WV_MOBJ
     BNE      @wide
+    LDA      LH_HI,x                ; in a margin turned off: left to move_lanterns' test
+    BNE      @rts
     LDA      LANTERN_X,x
     SBC      SPEED_X
     BCS      @keep
@@ -2167,6 +2459,8 @@ wide_lantern_scroll_right:
 wide_lantern_scroll_left:
     LDY      WV_MOBJ
     BNE      @wide
+    LDA      LH_HI,x
+    BNE      @rts
     LDA      LANTERN_X,x
     ADC      SPEED_X
     BCC      @keep
@@ -2197,13 +2491,32 @@ wide_lantern_scroll_left:
     RTS
 
 ; move_lanterns' test of a slot ($DA17, in place of LDA $C0 / AND $E66F,X / BEQ): Z set (skipped)
-; for a free slot and for a lantern in a margin.
+; for a free slot and for a lantern in a margin; the margins turned off (or 0), one there is taken
+; down the way the scroll takes one down at that edge (hung again when its column comes).
 wide_lantern_live:
     LDA      LH_HI,x
-    BNE      @skip
+    BNE      @margin
     LDA      LANTERN_BITS
     AND      BIT_MASK,x
     RTS
+@margin:
+    LDY      WV_MOBJ
+    BNE      @skip
+    STX      WV_T3
+    STA      WV_T2
+    LDA      LANTERN_BITS
+    AND      BIT_MASK,x
+    BEQ      @gone
+    LDA      WV_T2
+    BMI      @left_margin
+    JSR      DROP_LEFT              ; past the right edge: as scroll_left drops it
+    JMP      @gone
+@left_margin:
+    JSR      DROP_RIGHT             ; before the left edge: as scroll_right drops it
+@gone:
+    LDX      WV_T3
+    LDA      #$00
+    STA      LH_HI,x
 @skip:
     LDA      #$00
     RTS
@@ -2224,12 +2537,22 @@ wide_lantern_draw:
     STA      WV_D16
     RTS
 @plain:
+    LDX      $00
+    LDA      LH_HI,x                ; in a margin just turned off: not drawn (taken down)
+    BNE      @hidden
     JMP      DRAW_SPRITE
+@hidden:
+    RTS
 
 ; ---------------------------------------------------------------------------------------------
 ; Smooth scrolling (the component smooth_scroll): the play loop's wait for the NMI ($C085, in
 ; place of JSR $F104), its frame's work done: the camera of the next picture reported.
 wide_smooth:
+    LDA      WV_RCH                 ; a room loaded: its camera jumps, nothing reported
+    BEQ      @report
+    DEC      WV_RCH
+    JMP      WAIT_NMI
+@report:
     LDA      STAGE_X
     STA      REPORT + 1
     LDA      STAGE_X_HI
@@ -2299,7 +2622,7 @@ USA = {'nmi': 0xF9CC, 'read_joy': 0xE819, 'wait_nmi': 0xF104, 'hurt': 0xE1AC, 'e
        'sword_call': 0xDDF3, 'sword': 0xDECF, 'spin_call': 0xDE02, 'spin': 0xDE7B,
        'thrown_hit_call': 0xDE1D, 'thrown_hit': 0xE1CE, 'after_touch': 0xDDE9,
        'tile_calls': (0xE0AF, 0xE0BD, 0xE0D2, 0xE0E0), 'tile_at': 0xE792,
-       'match': 0xE595, 'match_next': 0xE5A6, 'spawn_x': 0xE5E2,
+       'match': 0xE595, 'match_next': 0xE5A6, 'place_enemy': 0xE5B3, 'spawn_x': 0xE5E2,
        'draw_call': 0xF18C, 'draw_sprite': 0xF77C, 'piece_r': 0xF7B3, 'piece_l': 0xF7BD,
        'piece_top': 0xF7D3, 'hide_piece': 0xF7CE, 'bit_mask': 0xE66F, 'set_prg': 0xC028,
        # The lanterns.
@@ -2351,12 +2674,13 @@ def configure(crc):
     NAME, REGION, PLACES = BUILDS[crc]
     at = PLACES
     jsr_bytes = lambda target: f'20 {target & 0xFF:02x} {target >> 8:02x}'
-    # The NMI's first read of the pad (JSR read_joy): the frame's settings.
-    HOOKS = [(at['nmi'], jsr_bytes(at['read_joy']), lambda s: jsr(s['wide_nmi']))]
+    # The NMI's call of the sounds (JSR $8000, 47 bytes after its first JSR read_joy): the frame's
+    # settings, after the two reads of the pad (their time is the game's).
+    HOOKS = [(at['nmi'] + 0x2F, '20 00 80', lambda s: jsr(s['wide_nmi']))]
     # The game's code the hack relies on: (place, length): read_joy, the NMI's go-on after it,
     # wait_nmi, the play loop's go-on after its wait, the pause test's branches after its hook,
     # an exit tile's way to the next area.
-    CHECKS = [(at['read_joy'], 0x03), (at['nmi'] + 3, 0x04), (at['wait_nmi'], 0x09),
+    CHECKS = [(at['read_joy'], 0x03), (at['nmi'], 0x2F), (at['wait_nmi'], 0x09),
               (0xC088, 0x06), (0xC095, 0x04), (at['exit'], 0x0B)]
     if 'turn' in at:
         HOOKS += enemy_hooks(at)
@@ -2365,7 +2689,8 @@ def configure(crc):
                    (at['turn'], 5), (at['free'], 5), (at['lose_thrown'], 5),
                    (at['thrown_pic'], 4), (at['sword'], 4), (at['spin'], 4),
                    (at['thrown_hit'], 4), (at['after_touch'], 6), (at['tile_at'], 5),
-                   (at['match_next'], 4), (at['draw_sprite'], 5), (at['piece_top'], 4),
+                   (at['match_next'], 4), (at['place_enemy'], 4), (at['draw_sprite'], 5),
+                   (at['piece_top'], 4),
                    (at['hide_piece'], 3), (at['bit_mask'], 8), (at['set_prg'], 4),
                    (at['move_x'] - 0x0A, 0x0A), (at['spawn_x'] + 3, 2),
                    (at['lantern_none'], 1), (at['drop_right'], 2), (at['drop_left'], 3),
@@ -2399,7 +2724,8 @@ def configure(crc):
                   ('DRAW_SPRITE', 'draw_sprite'), ('DRAW_ENEMIES', 'draw_enemies'),
                   ('CLEAR_SPRITES', 'clear_sprites'), ('PIECE_TOP', 'piece_top'),
                   ('HIDE_PIECE', 'hide_piece'), ('BIT_MASK', 'bit_mask'), ('SET_PRG', 'set_prg'),
-                  ('DROP_LEFT', 'drop_left'), ('DROP_RIGHT', 'drop_right')]
+                  ('DROP_LEFT', 'drop_left'), ('DROP_RIGHT', 'drop_right'),
+                  ('PLACE_ENEMY', 'place_enemy')]
     extra = [d for d in os.environ.get('WIDE_TEST', '').split(',') if d]
     os.environ['WIDE_DEFINES'] = ','.join(
         [f'{name}=${at[key]:04X}' for name, key in names] + extra)
