@@ -24,6 +24,12 @@ Branch `feat/wag-vice`, packs from `vicewide` (branch `wag-vice` of the packs' s
   sprites) times cycles from the probe's CYCLOG profile, plus a fixed part set by lag measures;
   the drawn object's asleep state cached for its sprites (the hack's own time about halved).
   Merged feat/wide-new (4db06ee3).
+- Fourth review: the overclock and its counts dropped. The hack runs in the zone with the machine
+  held ($5007 bit 6, from the reset): each hook gives back the 6502 cycles of the code it replaces
+  ($501E charges, $5020 debts, page crossings counted), the game's work for the objects of the
+  margins (update, draw, overlap tests, the wide edge's spawns) runs held ($501F), the NMI and IRQ
+  vectors run the 7 entry cycles an interrupt taken in the zone had held. Merged feat/wide-new
+  (c69b4508, 9aa2740b).
 - Not here (code reasons in the hack doc): margin_edge_spawns (no generators), driving stages'
   margins (road = screen width), climbing stages' margins, smooth scrolling in the parallax modes.
 
@@ -33,8 +39,12 @@ Branch `feat/wag-vice`, packs from `vicewide` (branch `wag-vice` of the packs' s
 - Entries: ENTRYLOG build, 10 stages, 2000 frames: all made with the defaults plus invincible; with
   the defaults alone one entry of 8-1 waits in the reserve for a slot its live in-band holder
   never frees (the plays differ: the original's player stalls and dies elsewhere).
-- Lag: missed NMIs at matched cameras, 7 runs of 5 stages: 430 original, 408 at margin 128, 406
-  at 64 (per run in the hack doc, section 5).
+- Lag at margin 0 (margin_enemies on, no_slowdown off): walk1 2000 frames, USA 1-1, 3-1, 8-1, 9-1
+  and Japan 2-1, 3-1, 8-1, 9-1: the original's lag frames frame for frame; RAM equal every 20th
+  frame but single scratch bytes of a few frames that end mid-logic (an interrupt taken inside a
+  hook's patch).
+- Lag at margins 64 and 128, matched cameras in the first life: 1-1, 3-1, 7-1, 9-1 equal; 8-1
+  17/13, 63/66, 83/97 (an enemy made ahead hits Quinn); 64 and 128 give the same frames.
 - Aids checked in the probe (level select, invincible, time, smooth report).
 
 ## Not checked
