@@ -85,14 +85,17 @@ and lists every room's layout header; `dovgalyuk-mm-nes-reverse` reads the game'
   edge) get the blank tile too. Nothing is decoded without the split (`$6D41` 0: the title, the
   character choice): their margins stay empty. The room is whole in the nametables, so the margins
   show every change the game makes there (a door opened, an item taken) as soon as it makes it;
-  read with the game's own state, no copy of the screen. The pack sets the background extents to
-  0 (the nametables' own columns, which wrap past the room, are never shown) and the sprites free
-  of them (`$5007` bits 1 and 5), and asks for any margin up to 248: a room is at most 480 pixels
-  wide, so from 128 a side the whole room shows.
-- **The frame's settings** (`wide_nmi`, the NMI's end `$E400`, in place of `LDA $710D /
-  STA $72D7`): the margin asked for, the characters' margin OM (0 with `margin_enemies` off or no
-  margin), the layout, the extents, the overclock.
-- **The characters in the margins** (`margin_enemies`, on). Only the drawing changes:
+  read with the game's own state, no copy of the screen. The decoder fills the host's whole
+  margin by itself: a room is at most 480 pixels wide, so from 128 a side the whole room shows.
+- **The core has no hook.** With every option off the game runs its own code, cycle for cycle:
+  the decoder needs no ask, and with no margin asked for (`$5003` 0) the nametables show the 256
+  pixels of the picture only, the decoder all the rest.
+- **The characters in the margins** (component `margin_enemies`, on: its hooks applied only with
+  the option, the core keeping it among the widescreen's options). Its first hook gives the
+  frame's settings (`wide_nmi`, the NMI's end `$E400`, in place of `LDA $710D / STA $72D7`): the
+  margin asked for (up to 248), the characters' margin OM (0 without margin), the background
+  extents 0 (the nametables' own columns, which wrap past the room, never shown) and the sprites
+  free of them (`$5007` bits 1 and 5), the overclock. Then only the drawing changes:
   - the visibility test (bank 0 `$97DE`, `wide_vis`) takes columns 1 - OM/8 to 31 + OM/8;
   - the actor's screen x (`$F377`, `wide_actx`) on 16 bits, -OM to 255 + OM, its high byte kept
     per slot (`WV_AXH`);
@@ -105,16 +108,19 @@ and lists every room's layout header; `dovgalyuk-mm-nes-reverse` reads the game'
     kept per page (`$5007` bit 5); at its end (`$D99E`, `wide_spr_end`) the unused sprites are
     hidden before the DMA is allowed again, so that no sprite of the last build shows for a
     frame with its high byte cleared.
-  With OM 0 every routine gives the game's own result (its original tests and the game's 8-bit
-  mask column, an on-screen sprite at x 252-255 included).
+  With OM 0 (the option on, margin 0) every routine takes a quick way through the game's own
+  work (its original tests, its scratch `$6D55`, the game's 8-bit mask column, an on-screen
+  sprite at x 252-255 included); the hooks jump back past the game's code they replace (`JSR`
+  then `JMP $EDAA` at `$ED9C`, `JMP $F387` at `$F377`), no padding run.
 - **CPU time.** The main loop has only the lines after the NMI's split, so the hack's few hundred
-  cycles a tick matter. With `no_slowdown` off the NMI's end asks for 14 lines of overclock
-  without the characters' margin and 24 with it (USA; 40 and 56 for the European builds), which
-  Zaxnes ends at the main loop's wait (`$C126`, the catalogue's `idle_loop`; `$C2E9`-`$C2FD`
-  for the European builds). Measured with a camera panning to and fro over 2400 frames, the
-  game's tick counter `$6C03` against the original's (`$19`): 0 lines `$DE`, 8 `$08`, 12 `$18`,
-  14 `$19` (equal); at margin 128 with the characters, 16 lines `$0C`, 24 `$1B`, 32 `$1E`.
-  European build (`$74`): 14 lines `$67`, 32 `$70`, 40 and 48 `$74`; at 128, 56 and 72 `$74`.
+  cycles a tick matter. With `margin_enemies` on and `no_slowdown` off the NMI's end asks for 6
+  lines of overclock at margin 0 and 20 with a margin (USA; 40 and 40 for the European builds),
+  which Zaxnes ends at the main loop's wait (`$C126`, the catalogue's `idle_loop`;
+  `$C2E9`-`$C2FD` for the European builds); with `margin_enemies` off nothing asks for any.
+  Measured with a camera panning to and fro over 2400 frames, the game's tick counter `$6C03`
+  against the original's (`$19`): at margin 0, 0 lines `$04`, 2 `$10`, 4 `$17`, 5 `$18`, 6
+  `$1A`; at 128, 12 lines `$FF`, 16 `$16`, 20 `$1A`. European build (`$74`): at 0, 8 lines `$67`,
+  16 `$6C`, 24 `$70`, 32 `$73`, 40 `$74`; at 128, 24 `$67`, 32 `$6F`, 40 `$74`.
 - **No slowdown** (component `no_slowdown`, on): the NMI's first test of the busy flags
   (`$E37F`, `LDA $710D / ORA $72D8`, its flags kept for the `BNE`) asks for overclock 255.
 - **Smooth scrolling** (component `smooth_scroll`): the camera of the picture the next frame
@@ -166,9 +172,9 @@ Not here, for this game:
 | `level_select` | 4 | off | in the pause menu, Select: next room (Left + Select: previous), then Back to the Mansion |
 
 With the widescreen off, the game is the original (the pack's widescreen is not applied). With it
-on at margin 0, or with every option off, the game's logic and pictures are the original's; the
-timing of the ticks within the frames differs (the hack's work and its overclock lines are not
-cycle-exact), which moves the timers and the sound by a frame here and there (section 5).
+on and every option off, no byte of the game is changed: the game is the original cycle for
+cycle, its RAM equal to the original's on every frame (section 5), the margins the decoder's.
+With an option on, its hooks' work and overclock take their share of the frame (section 3).
 
 ## 5. Checks
 
@@ -182,16 +188,17 @@ cycle-exact), which moves the timers and the sound by a frame here and there (se
   Dave in the right margin at x 320 behind the porch's
   bushes as on the screen (the mask). The centre at margin 128 the same as without the pack pixel
   for pixel on still frames (26 pixels of the cursor, whose colour cycles, on one).
-- Parity, margin 0 with every option off, 1200 frames of panning: nametables equal, the actors'
-  rooms, places and slots, the camera and the tick counter equal; differences in the stack (the
-  hooks' returns), the game's scratch `$6D55`, the sound's counters `$637D`-`$6381` (the NMI skips
-  the sound while the main loop switches banks, `$710D`, a matter of timing), the timers `$61D5`,
-  `$61D7` and the scripts' delays `$7266`-`$72AB` (a tick a frame apart). At margin 128 with the
-  characters off, the same.
+- Parity, every option off (the packs of the seven builds): from power-on through the title, the
+  character choice, the intro and the yard (the kid walked left, right and back), RAM, PRG-RAM,
+  nametables and the picture's centre equal to the original's at every frame checked (USA 1500 to
+  10000; the six European builds 3000 to 10000), at margin 0 and at 128. (An earlier pack kept
+  the characters' hooks in the core: 14 lines of overclock left the timers `$61D5`/`$61D7`, the
+  scripts' delays `$7266`-`$72AB` and the sound's counters a tick apart.)
 - Smooth scrolling (`SMOOTHLOG`, the yard panning): 399 frames, the reported camera equal to the
   picture's playfield on every one, at margin 0 and 128 (62 moving frames); European build the
   same (31 moving frames).
-- No slowdown: the overclock written 255; off, 14 (24 with the characters' margin).
+- No slowdown: the overclock written 255; off, 6 (20 with the characters' margin), 0 with the
+  characters off.
 - Invincible: Ed answering the doorbell finds Bernard in the hall `$0B`: without the option
   Bernard goes to room 4 (written at `$CFD6`) and the camera follows him into the dungeon; with
   it Bernard stays in `$0B` over 2400 frames, the capture's lines played in the empty dungeon,
@@ -200,8 +207,9 @@ cycle-exact), which moves the timers and the sound by a frame here and there (se
   Mansion: every room of the list loaded (`$63C6` = 3, 5, 6, 7, 8, 9, `$0A`, `$0B`, `$0D` ...
   `$1C`, `$24`, `$25`, `$26`) and Dave walking there after a click (his slot's x moved); Left +
   Select twice: `$26` then `$25`.
-- Builds: the beta and the six European builds, each with all its parts found (`PACKDBG`: 15 of
-  15 core places, every aid), run from power-on through the character choice into the yard, then
+- Builds: the beta and the six European builds, each with all its parts found (`PACKDBG`: the 8
+  core checks, the 7 places of the characters, every aid), run from power-on through the
+  character choice into the yard, then
   into the mansion's front (room 1) with the camera panned: margins and characters as in the USA
   build; the beta's and the European build's room select checked (room 1 reached).
 - Not checked in play: the capture of a kid by Edna or Fred (none met: they wait in room 0 at the
@@ -225,8 +233,8 @@ cycle-exact), which moves the timers and the sound by a frame here and there (se
 ; a text line at the top and the verbs at the bottom, which the NMI's split keeps at scroll 0.
 ; The margins are the decoder's (Zaxnes, wide_decode/maniacmansion.rs): the room's columns read
 ; from the nametables, black past the room's ends and beside the text line and the verbs. The
-; extents stay 0 (the nametables' own columns are never shown in the margins), the sprites free
-; of them.
+; nametables' own columns are never shown in the margins (no margin asked for, or the extents
+; 0), the sprites free of them.
 ;
 ; The characters (the kids, the Edisons, the tentacles...) are the room's actors: four slots,
 ; given at the room's entry (whatever the camera), each actor walking and acting by its scripts
@@ -252,15 +260,17 @@ OPT_NO_SLOWDOWN = $04           ; bit 2: no_slowdown
 
 MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
 ; The main loop has the frame's lines below the NMI's split only (the NMI waits for the sprite 0
-; hit and the bottom split, line 160): the hack's few hundred cycles a tick matter. Measured over
-; 2400 frames of a camera panning to and fro (lag.ps1), the game's tick counter $6C03 against the
-; original's ($19): 0 lines $DE, 8 lines $08, 12 $18, 14 $19 (equal); with the characters'
-; margin at 128: 16 lines $0C, 24 $1B, 32 $1E.
+; hit and the bottom split, line 160): the hack's cycles a tick matter. Asked for by the
+; characters' component only (off: no overclock, the game's own code). Measured over 2400 frames
+; of a camera panning to and fro (lag2.ps1), margin_enemies on, the game's tick counter $6C03
+; against the original's ($19): at margin 0, 0 lines $04, 2 $10, 4 $17, 5 $18, 6 $1A; at margin
+; 128, 12 lines $FF, 16 $16, 20 $1A. European build ($74, build.py): at 0, 8 lines $67, 16 $6C,
+; 24 $70, 32 $73, 40 $74; at 128, 24 $67, 32 $6F, 40 $74.
 .ifndef HACK_LINES
-HACK_LINES      = 24            ; with the characters' margin
+HACK_LINES      = 20            ; with the characters' margin
 .endif
 .ifndef HACK_LINES_0
-HACK_LINES_0    = 14            ; without it (margin 0 or margin_enemies off)
+HACK_LINES_0    = 6             ; the option on at margin 0
 .endif
 
 ; The hack's RAM (EXT + $200 up).
@@ -299,10 +309,14 @@ HIDE_REST       = $EE2B         ; the sprite build's end: the unused sprites hid
 .org $2000
 
 ; ---------------------------------------------------------------------------------------------
-; The frame's settings: the NMI's end ($E400, in place of LDA $710D / STA $72D7), after its
-; split. The margin asked for (at most 248), the objects' margin (0 with margin_enemies off),
-; the sprites' high bytes kept per page and free of the extents, the extents 0 (power-on $FF:
-; the decoder alone draws the margins), the overclock.
+; The core has no hook: with every option off the game runs its own code, cycle for cycle. Its
+; margins need none: the decoder fills the host's whole margin, and with no margin asked for the
+; nametables show only the 256 pixels of the picture.
+;
+; The frame's settings, the first hook of the characters' component (margin_enemies): the NMI's
+; end ($E400, in place of LDA $710D / STA $72D7), after its split. The margin asked for (at most
+; 248), the objects' margin, the sprites' high bytes kept per page and free of the extents, the
+; extents 0 (power-on $FF: the decoder alone draws the background's margins), the overclock.
 wide_nmi:
     LDA      WIDE_HOST
     CMP      #MAX_MARGIN + 1
@@ -324,7 +338,7 @@ wide_nmi:
     LDA      WIDE_OPTIONS
     AND      #OPT_NO_SLOWDOWN       ; no_slowdown asks for its own 255 (wide_clock)
     BNE      :++
-    LDA      #HACK_LINES_0
+    LDA      #HACK_LINES_0          ; (margin_enemies off: this component not applied, no overclock)
     LDX      WV_OM
     BEQ      :+
     LDA      #HACK_LINES
@@ -341,7 +355,16 @@ wide_nmi:
 ; one is 1 to 31; the hack takes 1 - OM/8 to 31 + OM/8. A = 1 drawn, 0 not. X kept.
 wide_vis:
     LDA      WV_OM
-    LSR      A
+    BNE      :+
+    LDA      SLOT_X,X               ; no characters' margin: the game's test
+    SEC
+    SBC      CAM_LEFT
+    BEQ      @no
+    CMP      #$20
+    BCS      @no
+    LDA      #$01
+    RTS
+:   LSR      A
     LSR      A
     LSR      A
     STA      WV_HI                  ; the margin in columns
@@ -371,7 +394,21 @@ wide_vis:
 ; byte kept for its sprites in WV_AXH + X. Returns the low byte with the carry clear, or the
 ; carry set: not placed. X kept.
 wide_actx:
-    LDA      #$00
+    LDA      WV_OM
+    BNE      :+
+    LDA      SLOT_X,X               ; no characters' margin: the game's test
+    SEC
+    SBC      CAM_LEFT
+    ASL      A
+    BCS      @out0
+    ASL      A
+    BCS      @out0
+    ASL      A
+    BCS      @out0
+    RTS                             ; carry clear: placed
+@out0:
+    RTS                             ; carry set: not placed
+:   LDA      #$00
     STA      WV_HI
     LDA      SLOT_X,X
     SEC
@@ -425,7 +462,10 @@ wide_actx:
 ; or the carry set: dropped. X and Y kept.
 wide_sprx:
     STA      WV_T
-    STX      WV_SX
+    LDA      WV_OM
+    BNE      :+
+    JMP      @game
+:   STX      WV_SX
     LDX      SLOT
     LDA      WV_AXH,X
     STA      WV_HI
@@ -491,6 +531,44 @@ wide_sprx:
     RTS
 @out:
     SEC
+    RTS
+; No characters' margin: the game's own add and wrap tests ($ED2F-$ED76), its scratch $6D55
+; included, the carry clear for a sprite kept (A its x), set for one dropped.
+@game:
+    LDA      WV_T
+    BIT      FLIP
+    BVS      @gflip
+    CLC
+    ADC      $6D4E
+    JMP      @gtest
+@gflip:
+    CLC
+    ADC      #$08
+    STA      $6D55
+    LDA      $6D4E
+    SEC
+    SBC      $6D55
+@gtest:
+    BPL      @gpos
+    BVS      @gkeep
+    BCS      @gkeep
+    STA      $6D55
+    LDA      $6D4E
+    BMI      @gkeep55
+    SEC
+    RTS
+@gpos:
+    BVS      @gkeep
+    BCC      @gkeep
+    STA      $6D55
+    LDA      $6D4E
+    BPL      @gkeep55
+    SEC
+    RTS
+@gkeep55:
+    LDA      $6D55
+@gkeep:
+    CLC
     RTS
 
 ; The sprite's mask column ($ED9C, in place of LDA $1B / CLC / ADC #$04 / AND #$F8 / LSR / LSR /
@@ -727,11 +805,11 @@ def europe(name, keys_read, keys_new):
     """A European build: the common places, its keys' read ($F7B1) and routine ($FBB7)."""
     moved = dict(EUROPE_COMMON)
     moved.update({0xF7B1: keys_read, 0xFBB7: keys_new})
-    # The overclock measured on the European build as on the USA's (wide.s): its tick counter
-    # $6C03 after 2400 frames equal to the original's ($74) with 40 lines (32: $70) without the
-    # characters' margin, 56 with it at 128.
+    # The overclock measured on the European build as on the USA's (wide.s), margin_enemies on:
+    # its tick counter $6C03 after 2400 frames equal to the original's ($74) with 40 lines (32:
+    # $73) at margin 0, 40 at 128 (32: $6F).
     return (name, 'pal', moved, [f'KEYS_NEW=${keys_new:04X}', 'HIDE_REST=$EE61', 'HACK_LINES_0=40',
-                                 'HACK_LINES=56'])
+                                 'HACK_LINES=40'])
 
 
 # The builds: (name, region, places moved from the USA's, assembler defines).
@@ -760,24 +838,10 @@ def bcs(at, target):
 
 
 # The widescreen's patches: (place, the game's bytes, the new bytes); a place is a CPU address of
-# the fixed bank or (bank, address). The NMI's end (LDA $710D / STA $72D7): the frame's settings.
-HOOKS = [
-    (0xE400, 'ad 0d 71 8d d7 72', lambda s: jsr(s['wide_nmi'])),
-    # The characters in the margins (margin_enemies, its bit read by the code): the actors'
-    # visibility test (bank 0, the game's store at $9801 after it), an actor's screen x, each
-    # sprite's x and its wrap tests, its mask column, the sprite build's start and end.
-    ((0, 0x97DE), 'bd be 6c 38 ed 31', lambda s: jsr(s['wide_vis']) + jmp(mv((0, 0x9801))[1])),
-    (0xF377, 'bd be 6c 38 ed 31 6c 0a b0 19 0a b0 16 0a b0 13',
-     lambda s: jsr(s['wide_actx']) + bcs(0xF37A, 0xF39A)),
-    (0xED2F, '2c 4b 6d 70 07 18 6d 4e 6d 4c 48 ed 18 69 08 8d 55 6d ad 4e 6d 38 ed 55 6d 10 18 '
-     '70 13 b0 11 8d 55 6d ad 4e 6d 30 06 ca ca ca 4c c1 ed ad 55 6d 4c 77 ed 70 13 90 11 8d 55 '
-     '6d ad 4e 6d 10 06 ca ca ca 4c c1 ed ad 55 6d',
-     lambda s: jsr(s['wide_sprx']) + branch(0x90, 0xED32, 0xED77) + bytes.fromhex('ca ca ca')
-     + jmp(mv(0xEDC1))),
-    (0xED9C, 'a5 1b 18 69 04 29 f8 4a 4a 4a 18 6d 31 6c', lambda s: jsr(s['wide_maskcol'])),
-    (0xD981, 'a9 01 8d b4 72', lambda s: jsr(s['wide_spr_start'])),
-    (0xD99E, 'a9 00 8d b4 72', lambda s: jsr(s['wide_spr_end']) + bcs(0xD9A1, 0xD9A6)),
-]
+# the fixed bank or (bank, address). None in the core: with every option off the game runs its own
+# code, cycle for cycle (the margins are the decoder's, which needs no ask: with no margin asked
+# for the nametables show 256 pixels and the decoder all the rest).
+HOOKS = []
 # The game's code the hack relies on: (place, length): the store after the visibility test, the
 # actor's y after its x, the sprite's store after its x, the store of the mask column, the
 # sprite build's end, the keys' read.
@@ -785,6 +849,28 @@ CHECKS = [((0, 0x9801), 0x04), (0xF387, 0x13), (0xED77, 0x05), (0xEDAA, 0x02), (
           (0xEE2B, 0x18), (0xFBB7, 0x07), (0xE49D, 0x18)]
 # The aids: (component, label, label_fr, hooks).
 AIDS = [
+    # The characters in the margins: a component of their own, so that with margin_enemies off the
+    # game runs its own code (its bit is also read by the code: OM 0, margin 0, gives the game's
+    # own work). The actors' visibility test (bank 0, the game's store at $9801 after it), an
+    # actor's screen x (then on to its y at $F387), each sprite's x and its wrap tests, its mask
+    # column (then on to the game's store at $EDAA), the sprite build's start and end.
+    ('margin_enemies', 'Characters in the margins', 'Personnages dans les marges', [
+        # The NMI's end (LDA $710D / STA $72D7): the frame's settings (the margin asked for, the
+        # sprites' layout, the extents, the overclock).
+        (0xE400, 'ad 0d 71 8d d7 72', lambda s: jsr(s['wide_nmi'])),
+        ((0, 0x97DE), 'bd be 6c 38 ed 31', lambda s: jsr(s['wide_vis']) + jmp(mv((0, 0x9801))[1])),
+        (0xF377, 'bd be 6c 38 ed 31 6c 0a b0 19 0a b0 16 0a b0 13',
+         lambda s: jsr(s['wide_actx']) + bcs(0xF37A, 0xF39A) + jmp(mv(0xF387))),
+        (0xED2F, '2c 4b 6d 70 07 18 6d 4e 6d 4c 48 ed 18 69 08 8d 55 6d ad 4e 6d 38 ed 55 6d 10 '
+         '18 70 13 b0 11 8d 55 6d ad 4e 6d 30 06 ca ca ca 4c c1 ed ad 55 6d 4c 77 ed 70 13 90 11 '
+         '8d 55 6d ad 4e 6d 10 06 ca ca ca 4c c1 ed ad 55 6d',
+         lambda s: jsr(s['wide_sprx']) + branch(0x90, 0xED32, 0xED77) + bytes.fromhex('ca ca ca')
+         + jmp(mv(0xEDC1))),
+        (0xED9C, 'a5 1b 18 69 04 29 f8 4a 4a 4a 18 6d 31 6c',
+         lambda s: jsr(s['wide_maskcol']) + jmp(mv(0xEDAA))),
+        (0xD981, 'a9 01 8d b4 72', lambda s: jsr(s['wide_spr_start'])),
+        (0xD99E, 'a9 00 8d b4 72', lambda s: jsr(s['wide_spr_end']) + bcs(0xD9A1, 0xD9A6)),
+    ]),
     # No slowdown: the NMI's first test of the busy flags (LDA $710D / ORA $72D8).
     ('no_slowdown', 'No slowdown', 'Sans ralentissements', [
         (0xE37F, 'ad 0d 71 0d d8 72', lambda s: jsr(s['wide_clock'])),
@@ -918,7 +1004,8 @@ def pack(data, out):
     import hackpack
     extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
     name, region, moved, defines = BUILD
-    code, sym = assemble(extra + defines)
+    asked = {d.split('=')[0] for d in extra}     # WIDE_DEFINES overrides the build's own
+    code, sym = assemble(extra + [d for d in defines if d.split('=')[0] not in asked])
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
     result = hackpack.Pack(name, code[:used], region=region, mappers=MAPPERS)
 
