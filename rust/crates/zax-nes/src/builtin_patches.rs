@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 157] = [
+const CATALOGUE: [BuiltinPatch; 158] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4487,6 +4487,26 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         idle_loop: Some((0xC123, 0xC128)),
     },
     BuiltinPatch {
+        name: BC_JAPAN,
+        game: "Bionic Commando",
+        rom_name: "Hitler no Fukkatsu - Top Secret (Japan)",
+        source_crc: 0x16A0_A3A3,
+        // The Japanese original, another program (38 object slots in PRG-RAM): its own pack, the
+        // same code assembled for its RAM and hooked at its own places (`tools/build.py`,
+        // `JAPAN_HOOKS`); the decoder reads its screens, layouts and blocks from PRG-RAM, where
+        // its area's set-up copies them. The main loop's wait for the NMI ($C106-$C10B).
+        bps: &[],
+        pack_file: "bc-japan-widescreen.zxpk",
+        options: BC_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC106, 0xC10B)),
+    },
+    BuiltinPatch {
         name: TMNT2_USA,
         game: "Teenage Mutant Ninja Turtles II - The Arcade Game",
         rom_name: "Teenage Mutant Ninja Turtles II - The Arcade Game (USA)",
@@ -4912,6 +4932,9 @@ const BC_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the Bionic Commando (Europe) widescreen patch.
 pub const BC_EUROPE: &str = "Bionic Commando (Europe) widescreen";
+
+/// Name of the Hitler no Fukkatsu: Top Secret (Japan) widescreen patch.
+pub const BC_JAPAN: &str = "Hitler no Fukkatsu - Top Secret (Japan) widescreen";
 
 /// Name of the TMNT II: The Arcade Game (USA) widescreen patch.
 pub const TMNT2_USA: &str = "TMNT II: The Arcade Game (USA) widescreen";

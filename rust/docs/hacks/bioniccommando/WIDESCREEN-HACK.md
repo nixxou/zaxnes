@@ -1,7 +1,8 @@
 # Bionic Commando (USA): the widescreen hack
 
 This document describes completely the modification of *Bionic Commando (USA)* that Zaxnes
-ships as a built-in hack pack, and of its European build. The appendices hold the new code and
+ships as a built-in hack pack, of its European build, and of its Japanese original (*Hitler no
+Fukkatsu: Top Secret*, section 6). The appendices hold the new code and
 the build script, which writes every hook after checking the bytes it replaces.
 
 Studied from the local disassembly in `bioniccommandowide/disasm/zaxnes-local` (`SOURCE.txt`:
@@ -10,8 +11,8 @@ several places (section 2 gives the facts as checked at run time); the code the 
 leaves as data (the jump tables after `JSR $D6A0`, bank 14's handlers) was read from the ROM's
 bytes with a 6502 disassembler, at the addresses this document gives.
 
-**Partial: the Japanese original is not done** (section 3, "Not here"). Every option of the list
-is here for the USA and European builds but one, waived for this game.
+Every option of the list is here for the USA, European and Japanese builds but one, waived for
+this game (section 3, "Not here").
 
 ---
 
@@ -21,7 +22,7 @@ is here for the USA and European builds but one, waived for this game.
 |---|---|
 | Source ROM | *Bionic Commando (USA)*, MMC1, 256 KiB PRG, CHR-RAM |
 | Source data (iNES header excluded) | CRC-32 `D2574720` |
-| Pack | `bc-widescreen.zxpk` (format 2, NTSC, MMC1); `bc-europe-widescreen.zxpk` (PAL, data CRC `FA7EE642`) |
+| Pack | `bc-widescreen.zxpk` (format 2, NTSC, MMC1); `bc-europe-widescreen.zxpk` (PAL, data CRC `FA7EE642`); `bc-japan-widescreen.zxpk` (NTSC, *Hitler no Fukkatsu - Top Secret (Japan)*, data CRC `16A0A3A3`, section 6) |
 | Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), hooks in the fixed bank (`$C000`) and in banks 3, 10, 13 and 14; nothing in the game's free space |
 
 ## 2. The game
@@ -100,6 +101,14 @@ is here for the USA and European builds but one, waived for this game.
   (`rust/crates/zax-nes/src/wide_decode/bioniccommando.rs`): each margin tile is read from the
   area's screens, layouts and blocks as the drawers read them. A row is decoded only when 26 of
   its 32 visible tiles are the area's: the briefings, the map and the menus keep empty margins.
+  While the area scrolls down or up two rows were empty in the margins: the nametable row the
+  camera's line is in shows at the bottom of the picture (the screen's last partial row) but
+  holds the screen the game drew last there, the one below after a scroll down, so its check
+  against the screen the decoder took failed; and the screen's first row, when the fine Y scroll
+  is past 1, is not kept by the PPU at all (Zaxnes captures a row at its line with fine Y 1,
+  above the screen). The decoder now tries the neighbouring screens for a row (the first whose
+  26 tiles match), and decodes that first row from the camera alone (`decode_extra_row`, in an
+  area's play, `$CC` 3).
 - **The frame's settings** (`wide_nmi`, `$C0AA` in place of `JSR $D6AF`): the margin asked for
   (the host's, whole tiles, up to 248), the objects' margin OM of the next frame (the margin
   with `margin_enemies`, else 0), the sprites' high bytes kept per sprite page (`$5007` bit 5;
@@ -149,11 +158,17 @@ is here for the USA and European builds but one, waived for this game.
   the game's band and removal: unseen past the screen's edge and removed there, as the original's.
   Off: they fly into the margins, drawn there, removed at the wide band, and hit the enemies there
   with the 16-bit distances.
-- **CPU time.** With `no_slowdown` off, no extra line without an objects' margin and 16 with one
-  (Zaxnes ends them at the main loop's wait, `$C123`-`$C128`). Measured over the route of section
-  5 (5800 frames from power-on, 1714 game frames counted by `$35:$36`): the counter is the
-  original's with 0 lines at margin 0, 128 and 248; 16 lines kept for the margins' objects acting
-  with `margin_freeze` off.
+- **CPU time.** With `no_slowdown` off, in an area's play only (`$CC` 3, `$CD` 2), no extra line
+  without an objects' margin and 16 with one (Zaxnes ends them at the main loop's wait,
+  `$C123`-`$C128`); none on the title, the map, the briefings and the loads, which the hack does
+  not slow (an extra line there shortens the original's loads, which run with the NMI off). A
+  reload after a death in a truck fight once measured 18 frames against the original's 9: from a
+  state saved with the pack, whose overclock the run without it kept (the test, not the hack);
+  from power-on both take the same frames.
+  Measured over the route of section 5 (5800 frames from power-on, 1714 game frames counted by
+  `$35:$36`): the counter is the original's with 0 lines at margin 0, 128 and 248; 16 lines kept
+  for the margins' objects acting with `margin_freeze` off; at margin 128 with every option on but
+  `no_slowdown` the counter is the original's at 4400, 5800 and 6200.
 - **No slowdown** (component `no_slowdown`, on): the main loop's frame start (`$C129`, in place of
   `STA $38` / `LDX $57`) asks for overclock 255.
 - **Smooth scrolling** (component `smooth_scroll`): at the main loop's end (`$C145`, in place of
@@ -177,8 +192,7 @@ Not here, for this game:
 - `margin_freeze_slotless`: every object of an area has its own slot from the area's load (bank
   3 `$AC10`); an asleep enemy keeps it, as in the original, and the objects made later
   (generators, spawners, shots) are never asleep. There is no slot a picture could give back.
-- The Japanese original (*Hitler no Fukkatsu*, data CRC `16A0A3A3`): all 37 of the pack's places
-  differ, 32 of them nowhere in it; it needs a port of its own (not done yet).
+  The same holds for the Japanese original (bank 11 `$A023`).
 
 ## 4. Options and aids
 
@@ -236,14 +250,116 @@ replayed from the frame the player lands (it takes him across area 1 and up to c
   `$E1E3`-`$E9DF`, moved `$30` bytes down: two of the places moved (`$E80E` to `$E7DE`, `$E7D7` to
   `$E7A7`), every other at the USA's (all 37 found, `PACKDBG`). Played into area 1 at M = 128:
   the margins drawn, the soldier asleep in the right margin.
-- Not checked in play: the reserve's hand-over of a kept slot (no scene of the route fills a pool
-  with margin objects), the flyer of type `$89` (not met), the trucks' top-down fights with the
-  options, and the areas past 3.
+- The reserve, in play (area 2, reached by the level select, M = 128, every option at its
+  default and `invincible`, Right held): the soldier of type 0 the area's generator had made in
+  slot 10, its pool's only slot, walked out to x 258 and was kept past the game's removal
+  (`WV_KEPT`). At frame 1163 the generator (type `$0D`) found its pool full: the reserve removed
+  that soldier the game's way (`$DAD7`) and the generator's spawn was made in slot 10 at x 128,
+  y 16. With `margin_reserve` off the soldier stays and the spawn is lost (the original has no
+  such soldier, removed at 256). The slot's bytes at the hand-over (frame 1163) against a fresh
+  spawn of the same generator in the same slot (frame 317): every field the spawn writes (`$0536`,
+  `$0549`, `$055C`, `$056F`, `$0596`, `$05A9`) and every field `$DAD7` clears (`$0647`, `$065A`,
+  `$066D`, `$0779`, `$06A6`, `$078C`, `$079F`) the same; the others (`$05BD`, `$0680`, `$06F3`,
+  `$073F`, `$0753`, the sprite pointer) hold the soldier's last values, as a slot the game frees
+  holds its last object's, and the next frame the handler set the sprite pointer and `$060C` to
+  the fresh spawn's (`$57`/`$92`, 4).
+- The margins while the area scrolls down and up (area 1's climb, frames 4900 and 5300 of the
+  route): the top and bottom rows of both margins drawn, the rows the camera's line cuts
+  continuous with the centre.
+- The trucks' top-down fights (`$34` set at `$CAE8` for the areas `$13`-`$15`, whose lists are
+  empty; entered from the route's map by setting the node to 20 when the helicopter reaches area
+  1): the arena is one screen wide between its walls and the margins show the backdrop (the game
+  has nothing there). From power-on with the original, with the pack at margin 0 (every option on
+  but `no_slowdown`), at margin 128 with every option at its default, with `margin_enemies` off,
+  and with `invincible`: the player shot through the fight, died at frame 4500 and was sent back
+  to the map at 5100 in all but the last, where he played on to 5300 untouched. The original and
+  the pack at margin 0 the same at every peek (the random numbers, the player, the counter); with
+  `no_slowdown` on the counter ran 10 frames ahead (no lag frames) and the fight went the same
+  way; `margin_enemies` on or off the same (the fight's objects never leave the screen). With
+  `no_slowdown` off at margin 128 the counter is one frame ahead of the original's at 4400.
+- Areas past 3, by the level select (every option at its default, `invincible`): areas 5, 7, 9 and
+  11 played (Right held, frames 4800 to 5600), the margins drawn, nothing broken; areas 13 and
+  17 are the neutral zones (`$CC` 4): their dialogue blanks whole rows, the margins with them.
+- Not checked in play: the flyer of type `$89` (not met; no list nor generator of the game makes
+  it).
+
+## 6. The Japanese original
+
+*Hitler no Fukkatsu: Top Secret* (data CRC `16A0A3A3`, MMC1 with 8 KiB of PRG-RAM) is the same
+game but another program: banks 11 to 15 are rewritten, its objects are 38 slots kept in PRG-RAM,
+much of its zero page moved by one, and all of the pack's places differ (32 of 37 found nowhere
+in it). Its places were found by their role: each of the USA's routines the hack uses was put
+side by side with the Japanese program's (both disassembled, aligned by their instructions, then
+each pair read), and its RAM taken from them:
+
+| Role | USA | Japan |
+|---|---|---|
+| object fields (active, type, x high/low/fraction, y high/low/fraction) | `$0536`, `$0549`, `$055C`, `$056F`, `$0583`, `$0596`, `$05A9`, `$05BD` (19 slots) | `$7700`, `$7726`, `$774C`, `$7772`, `$7799`, `$77BF`, `$77E5`, `$780C` (38 slots) |
+| flags, life, the after-handler timer | `$06A6`, `$0779`, `$078C` | `$79B2`, `$7C86`, `$7CD2` |
+| player's shots, arm | slots 1-4, 5 | slots 1-6 (six of them, `$EC5F`), 7 (`$F29F`) |
+| NMI's last call, main loop's wait, frame start, end | `$C0AA` (`$D6AF`), `$C123`, `$C129` (`$38`, `$57`), `$C145` | `$C08D` (`$D65F`), `$C106`, `$C10C` (`$39`, `$5B`), `$C128` |
+| sprite build start, the object being drawn | `$CC4C` (`$3A`), `$3D` | `$CC3E` (`$3B`), `$3E` |
+| "on the screen" test, its end, the draw test, base x, sprite x, other draw | `$DF8F`, `$DFA8`, `$D978`, `$D9E2`, `$DA0B`, `$EA33` | `$DED7`, `$DEF0`, `$D91D`, `$D987`, `$D9B0`, `$E9AC` |
+| removal off the screen, the game's removal | `$DC80`, `$DAD7` | `$DBE7`, `$DA79` |
+| collisions (player, arm, shots), aim | `$F0A6`, `$F325`, `$ECFB`, `$E044` | `$F01C`, `$F29B`, `$EC6C`, `$DF8C` |
+| after each handler | `$E80E` | `$E7B1` |
+| bank 14's own tests | `$82FC`, `$874E`, `$AFAC`, `$B292` | `$8314`, `$8777`, `$B03A`, `$B355` |
+| the area's list: load, each object | bank 3 `$AC10`, `$AC4A` (slots 11-18, 8-10) | bank 11 `$A023`, `$A05D` (slots 15 up) |
+| pools' search | `$DE08` (6-7, 8-10, 11-18) | `$DD41` (8-11, 12-14, 15-37) |
+| generators: search, spawn's x | bank 3 `$AD2C` (own search), `$AD60` (2 per area) | bank 11 `$A138` (through `$DD41`), `$A163` (5 per area, `$7CF8` up) |
+| flyer of type `$89` | bank 10 `$BF4F` | bank 10 `$BEED` |
+| life decreases, the touch that kills | `$E7D7`, bank 13 `$AE72`, `$9138`, `$F03C` | `$E77A`, bank 13 `$AE70`, `$925A`, `$EFB2` |
+| map: helicopter, its state, node, place, node table | bank 13 `$A493`, `$0491`, `$04B5`/`$4D`, `$0452`/`$0464`, `$A814` | bank 13 `$A46F`, `$7E63`, `$7E90`/`$51`, `$7E12`/`$7E24`, `$A7EE` |
+| area | `$4C` | `$50` |
+
+The camera (`$B6`-`$BA`), the pad (`$F8`, `$FA`), the modes (`$CC`, `$CD`, `$34`, `$6C`) and the
+random numbers (`$67`, `$68`) are at the same places. `src/wide.s` is the same code, assembled
+with `-D JAPAN` for those addresses (the hack's per-slot records 40 apart, the asleep enemy's 32
+fields saved at `$3800` up); `tools/build.py` holds the Japanese places (`JAPAN_HOOKS`,
+`JAPAN_CHECKS`, `JAPAN_AIDS`, 29 parts checked).
+
+What differs from the USA's hack:
+- The generators find their slot through the pools' search (`$DD41`): the reserve's hook there
+  serves them (a generator's X is its index, below 8: an asker on the screen), and there is no
+  search of their own to hook.
+- The handler of type `$3D` (bank 14 `$AFD1`) removes its object from x 320, 64 past the screen's
+  right edge, not at it (`$B03A`): `wide_xr_jp` keeps the game's 320, or 256 + OM when the
+  objects' margin is wider than 64.
+- The margins: its area's set-up (`$D2D9`) copies the screens to `$7600`, the layouts to `$6100`
+  up and the blocks to `$7200` up, with tables of pointers at `$6000` and `$7100`; the drawers
+  (`$CDAD`, `$CDD6`) read them there and the decoder does the same (the grid `$46` wide).
+- CPU time: 24 lines without an objects' margin and 96 with one (its 38 slots cost the hooks more);
+  measured as the USA's (below).
+
+Checks (from power-on, real play: Start through the title, A through the briefing and the map
+to area 1, then the Japanese title's demonstration's pad replayed from the frame the player
+lands; the demonstration's pad is the value its script stores at `$C156`, the real pad read at
+`$C1BD` before it):
+- The margins: area 1 at its start and across, area 4 (by the level select): drawn as the
+  game draws them; the left of an area's start is backdrop.
+- Parity at margin 0 (every option on but `no_slowdown`) against the ROM without the pack: the
+  random numbers, the player, the camera and the counter `$36:$37` the same every 100 frames to
+  4300 (the route above) and to 6500 (a route walking area 1 with shots). With 0 lines the hack
+  lost a frame at 2797, with 16 at 4300, with 32 it gained one at 3700: 24 kept.
+- The objects' margin's lines (margin 128, every option on but `no_slowdown`): with 48 lines the
+  counter lost 2 frames by 2800 and 71 by 4000; with 80, 5 by 4000; with 96 it is the original's
+  to 3700 and one frame ahead at 4000: 96 kept.
+- Enemies in the margins: the area's list recorded (its types + 1 in slots 15-31), the soldiers
+  of slots 18 and 23 asleep in the left margin at frame 4400, drawn grey.
+- Attacks: a shot fired at frame 14 is removed at the screen's edge with `rad_attacks_4_3` (frame
+  45, x's high byte 1), kept flying into the margin without it.
+- Invincible: the player's hit at frame 4243 (`$E77A`) is gone with the option.
+- Level select: four Selects at node 0 gave nodes 1 to 4, the descent into area 3 (`$50`), played.
+- Smooth scrolling: the camera reported in play (`SMOOTHLOG`).
+- Not checked in play: the reserve's hand-over and the edge spawns (the route's areas 0 and 3
+  have no generator; the code is the USA's, checked there, at the Japanese places), the flyer of
+  type `$89`, the trucks' fights.
 
 ### A. `src/wide.s`
 
 ```asm
-; Bionic Commando (USA) widescreen hack: the code the patched places call.
+; Bionic Commando (USA, Europe) widescreen hack, and its Japanese original's (Hitler no Fukkatsu,
+; assembled with -D JAPAN for its RAM): the code the patched places call.
 ;
 ; Assembled for $2000: the zone fantome, which Zaxnes shows to instruction fetches only from
 ; power-on, the extension unlocked; the game's data reads there still reach the PPU, so the code
@@ -284,11 +400,36 @@ OPT_RESERVE     = $02           ; margin_reserve (bit 9, in WIDE_OPTIONS_HI)
 .ifndef MAX_MARGIN
 MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
 .endif
-HACK_LINES_0    = 0             ; without no_slowdown: the hack's CPU time, no objects' margin
+.ifndef HACK_LINES_0
+.ifdef JAPAN
+HACK_LINES_0    = 24            ; without no_slowdown: the hack's CPU time, no objects' margin
+.else
+HACK_LINES_0    = 0             ; (measured, the hack doc's section 5)
+.endif
+.endif
 .ifndef HACK_LINES
+.ifdef JAPAN
+HACK_LINES      = 96            ; and with one, its 38 slots (measured, the hack doc's section 5)
+.else
 HACK_LINES      = 16            ; and with one (measured, the hack doc's section 5)
 .endif
+.endif
 INIT_FRAMES     = 8             ; an asleep enemy's frames awake to get its first picture
+
+; The game's objects: the USA's 19 slots (0 the player, 1-4 his shots, 5 his arm, 6-18 the rest)
+; or the Japanese original's 38 (Hitler no Fukkatsu, -D JAPAN: 0 the player, 1-6 his shots, 7 his
+; arm, 8-37 the rest), every field an array of them.
+.ifdef JAPAN
+SLOTS           = 38
+OWN_SLOTS       = 8             ; the player and his own: slots below this one
+ARM_SLOT        = 7
+SLOT_STRIDE     = $28           ; the hack's per-slot records, 40 apart
+.else
+SLOTS           = 19
+OWN_SLOTS       = 6
+ARM_SLOT        = 5
+SLOT_STRIDE     = $20
+.endif
 
 ; The hack's RAM (the extension's, $3200 up).
 WV_M            = EXT + $200    ; the margin asked for this frame
@@ -306,16 +447,19 @@ WV_CNT          = EXT + $20B
 WV_RNG          = EXT + $20C    ; the game's random numbers ($67, $68) before an asleep
 WV_RNGP         = EXT + $20E    ; enemy's frame awake for its picture; 1: to give back
 WV_PSLOT        = EXT + $20F    ; that enemy's slot
-WV_POS          = EXT + $210    ; and its place then ($055C, $056F, $0583, $0596, $05A9, $05BD)
+WV_POS          = EXT + $210    ; and its place then (x, its fraction, y, its fraction)
 WV_LIST         = EXT + $220    ; per slot: the area list's type + 1 (0: not made by the list)
-WV_ASLEEP       = EXT + $240    ; per slot: asleep in a margin this frame
-WV_INIT         = EXT + $260    ; per slot: frames given awake in a margin to get a picture
-WV_KEPT         = EXT + $280    ; per slot: kept in a margin past the game's removal
-WV_SNAP         = EXT + $300    ; per field (32 apart) and slot: an asleep enemy's fields (snap_save)
+WV_ASLEEP       = WV_LIST + SLOT_STRIDE     ; per slot: asleep in a margin this frame
+WV_INIT         = WV_ASLEEP + SLOT_STRIDE   ; per slot: frames given awake in a margin for a picture
+WV_KEPT         = WV_INIT + SLOT_STRIDE     ; per slot: kept in a margin past the game's removal
+.ifdef JAPAN
+WV_SNAP         = EXT + $800    ; per field (40 apart) and slot: an asleep enemy's fields
+.else
+WV_SNAP         = EXT + $300    ; per field (32 apart) and slot: an asleep enemy's fields
+.endif
 
-; The game.
-NMI_END         = $D6AF         ; the NMI's last call
-MAIN_LOOP       = $C123         ; the main loop's wait for the NMI
+; The game. The camera, the pad, the modes and the random numbers are at the same places in both
+; programs; the Japanese one keeps its objects in PRG-RAM ($7700 up) and moves much of zero page.
 CAMERA_X_HIGH   = $B6           ; the camera: across (screens, pixels), down (screens, lines)
 CAMERA_X        = $B7
 CAMERA_Y_HIGH   = $B9
@@ -325,16 +469,66 @@ PAD_HELD        = $FA
 MODE            = $CC           ; the game's mode: 1 the map, 2 the equipment, 3 an area
 SUBMODE         = $CD           ; in an area: 2 playing (3 the Select menu, 4 the A+B+Start end)
 TOPDOWN         = $34           ; not 0: the top-down fights of the map's trucks
-SLOT            = $3D           ; the object being run or drawn
+DEMO            = $6C           ; not 0: the title's demonstration (its pad from a script)
+RNG             = $67           ; the random numbers, two bytes
+OAM_X           = $0203
+.ifdef JAPAN
+NMI_END         = $D65F         ; the NMI's last call
+MAIN_LOOP       = $C106         ; the main loop's wait for the NMI
+FRAME_DONE      = $39           ; the main loop's frame start: STA FRAME_DONE / LDX FRAME_TASK
+FRAME_TASK      = $5B
+SPR_COUNT       = $3B           ; the sprite build's first free sprite
+SLOT            = $3E           ; the object being run or drawn
+AREA            = $50           ; the area played
+NODE            = $51           ; the map's node the helicopter is at (1-19)
+HELI_STATE      = $7E63         ; the map's helicopter: 1 at a node, 3 choosing a road
+HELI_NODE       = $7E90
+HELI_X          = $7E12         ; the helicopter's place, and its fractions
+HELI_Y          = $7E24
+HELI_XF         = $7E1B
+HELI_YF         = $7E2D
+NODE_TABLE      = $A7EE         ; bank 13: each node's place
+OBJ_ACTIVE      = $7700
+OBJ_TYPE        = $7726
+OBJ_XHI         = $774C
+OBJ_X           = $7772
+OBJ_XF          = $7799
+OBJ_YHI         = $77BF
+OBJ_Y           = $77E5
+OBJ_YF          = $780C
+OBJ_FLAGS       = $79B2         ; bit 1 on the screen, bit 3 has a picture
+OBJ_TIMER       = $7CD2         ; the timer the loop counts down after each handler
+DESPAWN         = $DA79         ; the game's removal of object X
+VIS_DONE        = $DEF0         ; the "on the screen" test's end: Y put in the flags
+.else
+NMI_END         = $D6AF
+MAIN_LOOP       = $C123
+FRAME_DONE      = $38
+FRAME_TASK      = $57
+SPR_COUNT       = $3A
+SLOT            = $3D
+AREA            = $4C
+NODE            = $4D
+HELI_STATE      = $0491
+HELI_NODE       = $04B5
+HELI_X          = $0452
+HELI_Y          = $0464
+HELI_XF         = $045B
+HELI_YF         = $046D
+NODE_TABLE      = $A814
 OBJ_ACTIVE      = $0536
 OBJ_TYPE        = $0549
 OBJ_XHI         = $055C
 OBJ_X           = $056F
+OBJ_XF          = $0583
 OBJ_YHI         = $0596
-OBJ_FLAGS       = $06A6         ; bit 1 on the screen, bit 3 has a picture
-OAM_X           = $0203
-DESPAWN         = $DAD7         ; the game's removal of object X
+OBJ_Y           = $05A9
+OBJ_YF          = $05BD
+OBJ_FLAGS       = $06A6
+OBJ_TIMER       = $078C
+DESPAWN         = $DAD7
 VIS_DONE        = $DFA8         ; $DF87's end: Y (2 on the screen, 0 not) put in the flags
+.endif
 
 .segment "CODE"
 .org $2000
@@ -367,6 +561,13 @@ wide_nmi:
     LDA      WIDE_OPTIONS
     AND      #OPT_NO_SLOWDOWN
     BNE      @done
+    LDA      #$00                   ; only in an area's play, where the hack works: none for
+    LDY      MODE                   ; the title, the maps and the loads, whose time the hack
+    CPY      #$03                   ; does not take
+    BNE      @clock
+    LDY      SUBMODE
+    CPY      #$02
+    BNE      @clock
     LDA      #HACK_LINES_0
     LDY      WV_OM
     BEQ      @clock
@@ -380,10 +581,10 @@ wide_nmi:
 ; STA $38 / LDX $57): nearly a frame more of CPU time (overclock 255), then the game's two
 ; instructions, the flags of LDX $57 kept for its BEQ.
 wide_clock:
-    STA      $38
+    STA      FRAME_DONE
     LDA      #$FF
     STA      WIDE_OVERCLOCK
-    LDX      $57
+    LDX      FRAME_TASK
     RTS
 
 ; Smooth scrolling (the component smooth_scroll): the main loop's end ($C145, in place of
@@ -392,7 +593,7 @@ wide_clock:
 ; not the trucks' top-down fights, not the title's demonstration, $6C): the title, the
 ; briefings, the map and the menus report nothing.
 wide_smooth:
-    LDA      $6C                    ; the title's demonstration (its pad from a script)
+    LDA      DEMO                   ; the title's demonstration (its pad from a script)
     BNE      @none
     LDA      MODE
     CMP      #$03
@@ -448,7 +649,7 @@ wide_smooth:
 ; to the descent as an arrival does. The game uses no Select on the map. The story's flags are not
 ; changed: an area reached early is entered as if flown to.
 wide_map:
-    LDA      $0491
+    LDA      HELI_STATE
     CMP      #$01
     BEQ      @node
     CMP      #$03
@@ -457,7 +658,7 @@ wide_map:
     LDA      PAD_PRESSED
     AND      #$20
     BEQ      @state
-    LDY      $4D
+    LDY      NODE
     LDA      PAD_HELD
     AND      #$02
     BNE      @back
@@ -471,22 +672,22 @@ wide_map:
     BNE      @set
     LDY      #19
 @set:
-    STY      $4D
-    STY      $04B5
+    STY      NODE
+    STY      HELI_NODE
     TYA
     ASL      A
     TAY
-    LDA      $A814,Y                ; the node's place (bank 13)
-    STA      $0452
-    LDA      $A815,Y
-    STA      $0464
+    LDA      NODE_TABLE,Y           ; the node's place (bank 13)
+    STA      HELI_X
+    LDA      NODE_TABLE + 1,Y
+    STA      HELI_Y
     LDA      #$00
-    STA      $045B
-    STA      $046D
-    STA      $0491
+    STA      HELI_XF
+    STA      HELI_YF
+    STA      HELI_STATE
     RTS
 @state:
-    LDA      $0491
+    LDA      HELI_STATE
 @done:
     RTS
 
@@ -500,7 +701,7 @@ wide_spr_start:
     LDA      #$02
     STA      WIDE_PAGE
     LDA      #$00
-    STA      $3A
+    STA      SPR_COUNT
     RTS
 
 ; Is object X made by the area's list (and still that object)? Z set when it is.
@@ -520,7 +721,7 @@ is_listed:
 is_attack_4_3:
     CPX      #$01
     BCC      @no
-    CPX      #$06
+    CPX      #OWN_SLOTS
     BCS      @no
     LDA      WIDE_OPTIONS
     AND      #OPT_ATTACKS
@@ -615,9 +816,9 @@ vis_wide:
 :   CMP      #INIT_FRAMES
     BCS      vis_asleep
     INC      WV_INIT,X
-    LDA      $67                    ; the random numbers it takes are given back after its
+    LDA      RNG                    ; the random numbers it takes are given back after its
     STA      WV_RNG                 ; handler (wide_after): the game's draws stay the
-    LDA      $68                    ; original's
+    LDA      RNG + 1                ; original's
     STA      WV_RNG + 1
     LDA      #$01
     STA      WV_RNGP
@@ -626,13 +827,13 @@ vis_wide:
     STA      WV_POS
     LDA      OBJ_X,X
     STA      WV_POS + 1
-    LDA      $0583,X
+    LDA      OBJ_XF,X
     STA      WV_POS + 2
     LDA      OBJ_YHI,X
     STA      WV_POS + 3
-    LDA      $05A9,X
+    LDA      OBJ_Y,X
     STA      WV_POS + 4
-    LDA      $05BD,X
+    LDA      OBJ_YF,X
     STA      WV_POS + 5
 vis_awake:
     LDA      #$00
@@ -724,6 +925,23 @@ wide_xr:
     LDA      #$01                   ; Z clear
     RTS
 
+; The Japanese original's handler of the same object (type $3D, bank 14 $B03A, in place of SEC /
+; LDA $7772,X / SBC #$40 / LDA $774C,X / SBC #$01 / BMI, the BMI kept: N clear removes): the
+; game's removes it from x 320 (64 past the screen's right edge); with an objects' margin wider
+; than 64, from 256 + OM.
+wide_xr_jp:
+    LDA      #$40
+    CMP      WV_OM
+    BCS      :+                     ; the game's 64, or the margin when wider
+    LDA      WV_OM
+:   STA      WV_S
+    SEC
+    LDA      OBJ_X,X
+    SBC      WV_S
+    LDA      OBJ_XHI,X
+    SBC      #$01
+    RTS
+
 ; A handler run only while its object is not right of the screen (bank 14 $B292, in place of
 ; LDY $055C,X / DEY, its BPL kept: N clear skips): the game's (x's high byte 1 or more skips);
 ; with an objects' margin, also run in the right margin unless asleep there.
@@ -757,9 +975,9 @@ wide_after:
     LDA      WV_RNGP
     BEQ      :+
     LDA      WV_RNG
-    STA      $67
+    STA      RNG
     LDA      WV_RNG + 1
-    STA      $68
+    STA      RNG + 1
     LDA      #$00
     STA      WV_RNGP
     CPX      WV_PSLOT
@@ -769,19 +987,86 @@ wide_after:
     LDA      WV_POS + 1
     STA      OBJ_X,X
     LDA      WV_POS + 2
-    STA      $0583,X
+    STA      OBJ_XF,X
     LDA      WV_POS + 3
     STA      OBJ_YHI,X
     LDA      WV_POS + 4
-    STA      $05A9,X
+    STA      OBJ_Y,X
     LDA      WV_POS + 5
-    STA      $05BD,X
-:   LDA      $078C,X
+    STA      OBJ_YF,X
+:   LDA      OBJ_TIMER,X
     RTS
 
-; An asleep enemy's fields (all but its place, its type and its active byte) kept before the
+; An asleep enemy's fields (all but its place, its type and its active byte: the USA's 26, the
+; Japanese original's 32) kept before the
 ; frames it is let act for its picture (snap_save), given back when it wakes (snap_restore).
 snap_save:
+.ifdef JAPAN
+    LDA      $7832,X
+    STA      WV_SNAP + $000,X
+    LDA      $7859,X
+    STA      WV_SNAP + $028,X
+    LDA      $7880,X
+    STA      WV_SNAP + $050,X
+    LDA      $78A7,X
+    STA      WV_SNAP + $078,X
+    LDA      $78CE,X
+    STA      WV_SNAP + $0A0,X
+    LDA      $78F4,X
+    STA      WV_SNAP + $0C8,X
+    LDA      $791A,X
+    STA      WV_SNAP + $0F0,X
+    LDA      $7940,X
+    STA      WV_SNAP + $118,X
+    LDA      $7966,X
+    STA      WV_SNAP + $140,X
+    LDA      $798C,X
+    STA      WV_SNAP + $168,X
+    LDA      $79B2,X
+    STA      WV_SNAP + $190,X
+    LDA      $79D9,X
+    STA      WV_SNAP + $1B8,X
+    LDA      $79FF,X
+    STA      WV_SNAP + $1E0,X
+    LDA      $7A25,X
+    STA      WV_SNAP + $208,X
+    LDA      $7A4B,X
+    STA      WV_SNAP + $230,X
+    LDA      $7A71,X
+    STA      WV_SNAP + $258,X
+    LDA      $7A97,X
+    STA      WV_SNAP + $280,X
+    LDA      $7ABD,X
+    STA      WV_SNAP + $2A8,X
+    LDA      $7AE3,X
+    STA      WV_SNAP + $2D0,X
+    LDA      $7B09,X
+    STA      WV_SNAP + $2F8,X
+    LDA      $7B2F,X
+    STA      WV_SNAP + $320,X
+    LDA      $7B55,X
+    STA      WV_SNAP + $348,X
+    LDA      $7B7B,X
+    STA      WV_SNAP + $370,X
+    LDA      $7BA1,X
+    STA      WV_SNAP + $398,X
+    LDA      $7BC7,X
+    STA      WV_SNAP + $3C0,X
+    LDA      $7BEE,X
+    STA      WV_SNAP + $3E8,X
+    LDA      $7C14,X
+    STA      WV_SNAP + $410,X
+    LDA      $7C3A,X
+    STA      WV_SNAP + $438,X
+    LDA      $7C60,X
+    STA      WV_SNAP + $460,X
+    LDA      $7C86,X
+    STA      WV_SNAP + $488,X
+    LDA      $7CAC,X
+    STA      WV_SNAP + $4B0,X
+    LDA      $7CD2,X
+    STA      WV_SNAP + $4D8,X
+.else
     LDA      $05D0,X
     STA      WV_SNAP + $000,X
     LDA      $05E4,X
@@ -834,9 +1119,76 @@ snap_save:
     STA      WV_SNAP + $300,X
     LDA      $07B2,X
     STA      WV_SNAP + $320,X
+.endif
     RTS
 
 snap_restore:
+.ifdef JAPAN
+    LDA      WV_SNAP + $000,X
+    STA      $7832,X
+    LDA      WV_SNAP + $028,X
+    STA      $7859,X
+    LDA      WV_SNAP + $050,X
+    STA      $7880,X
+    LDA      WV_SNAP + $078,X
+    STA      $78A7,X
+    LDA      WV_SNAP + $0A0,X
+    STA      $78CE,X
+    LDA      WV_SNAP + $0C8,X
+    STA      $78F4,X
+    LDA      WV_SNAP + $0F0,X
+    STA      $791A,X
+    LDA      WV_SNAP + $118,X
+    STA      $7940,X
+    LDA      WV_SNAP + $140,X
+    STA      $7966,X
+    LDA      WV_SNAP + $168,X
+    STA      $798C,X
+    LDA      WV_SNAP + $190,X
+    STA      $79B2,X
+    LDA      WV_SNAP + $1B8,X
+    STA      $79D9,X
+    LDA      WV_SNAP + $1E0,X
+    STA      $79FF,X
+    LDA      WV_SNAP + $208,X
+    STA      $7A25,X
+    LDA      WV_SNAP + $230,X
+    STA      $7A4B,X
+    LDA      WV_SNAP + $258,X
+    STA      $7A71,X
+    LDA      WV_SNAP + $280,X
+    STA      $7A97,X
+    LDA      WV_SNAP + $2A8,X
+    STA      $7ABD,X
+    LDA      WV_SNAP + $2D0,X
+    STA      $7AE3,X
+    LDA      WV_SNAP + $2F8,X
+    STA      $7B09,X
+    LDA      WV_SNAP + $320,X
+    STA      $7B2F,X
+    LDA      WV_SNAP + $348,X
+    STA      $7B55,X
+    LDA      WV_SNAP + $370,X
+    STA      $7B7B,X
+    LDA      WV_SNAP + $398,X
+    STA      $7BA1,X
+    LDA      WV_SNAP + $3C0,X
+    STA      $7BC7,X
+    LDA      WV_SNAP + $3E8,X
+    STA      $7BEE,X
+    LDA      WV_SNAP + $410,X
+    STA      $7C14,X
+    LDA      WV_SNAP + $438,X
+    STA      $7C3A,X
+    LDA      WV_SNAP + $460,X
+    STA      $7C60,X
+    LDA      WV_SNAP + $488,X
+    STA      $7C86,X
+    LDA      WV_SNAP + $4B0,X
+    STA      $7CAC,X
+    LDA      WV_SNAP + $4D8,X
+    STA      $7CD2,X
+.else
     LDA      WV_SNAP + $000,X
     STA      $05D0,X
     LDA      WV_SNAP + $020,X
@@ -889,6 +1241,7 @@ snap_restore:
     STA      $079F,X
     LDA      WV_SNAP + $320,X
     STA      $07B2,X
+.endif
     RTS
 
 ; The draw's test ($D978, in place of LDA $06A6,X / AND #$02, its BEQ kept): on the screen as the
@@ -1075,7 +1428,7 @@ wide_hit0:
     RTS
 wide_hit5:
     STY      WV_FIRST
-    LDY      #$05
+    LDY      #ARM_SLOT
     JSR      hit_dx
     LDY      WV_FIRST
     RTS
@@ -1161,7 +1514,7 @@ wide_kill:
 ; The area list's load (bank 3, $AC10, in place of LDA $4C / ASL A / TAY): the list records
 ; cleared, then the game's instructions.
 wide_list_start:
-    LDY      #$12
+    LDY      #SLOTS - 1
     LDA      #$00
 :   STA      WV_LIST,Y
     STA      WV_ASLEEP,Y
@@ -1169,7 +1522,7 @@ wide_list_start:
     STA      WV_KEPT,Y
     DEY
     BPL      :-
-    LDA      $4C
+    LDA      AREA
     ASL      A
     TAY
     RTS
@@ -1239,7 +1592,7 @@ wide_slot:
     LDY      WV_FIRST
     LDA      $17
     STA      WV_CNT
-    CPX      #$06                   ; the asker: the player's own are on the screen
+    CPX      #OWN_SLOTS             ; the asker: the player's own are on the screen
     BCC      @screen
     LDA      OBJ_YHI,X
     BNE      @margin
@@ -1375,16 +1728,20 @@ are the decoder's (Zaxnes, wide_decode/bioniccommando.rs), from the areas' scree
 
 NAME = 'Bionic Commando (USA) widescreen'
 SOURCE_CRC = 0xD2574720         # Bionic Commando (USA), data without the header
-# The builds: (name, region, places moved from the USA's). The European one has the USA's code
-# where the hack hooks and checks (a PAL pack of the same code), but for its fixed bank's
-# $E1E3-$E9DF, moved $30 bytes down (its legal text is shorter): the objects' timer call and the
-# hurt's life decrement there. The Japanese original (Hitler no Fukkatsu) differs everywhere.
+# The builds: (name, region, places moved from the USA's, program). The European one has the
+# USA's code where the hack hooks and checks (a PAL pack of the same code), but for its fixed
+# bank's $E1E3-$E9DF, moved $30 bytes down (its legal text is shorter): the objects' timer call
+# and the hurt's life decrement there. The Japanese original (Hitler no Fukkatsu) is another
+# program: its own places (JAPAN_HOOKS, JAPAN_CHECKS, JAPAN_AIDS below), src/wide.s assembled
+# with -D JAPAN for its RAM.
 BUILDS = {
-    0xD2574720: (NAME, 'ntsc', {}),
-    0xFA7EE642: ('Bionic Commando (Europe) widescreen', 'pal', {0xE80E: 0xE7DE, 0xE7D7: 0xE7A7}),
+    0xD2574720: (NAME, 'ntsc', {}, 'usa'),
+    0xFA7EE642: ('Bionic Commando (Europe) widescreen', 'pal', {0xE80E: 0xE7DE, 0xE7D7: 0xE7A7}, 'usa'),
+    0x16A0A3A3: ('Hitler no Fukkatsu - Top Secret (Japan) widescreen', 'ntsc', {}, 'japan'),
 }
 REGION = 'ntsc'
 MOVED = {}
+PROGRAM = 'usa'
 MAPPERS = (1,)
 PRG_BANKS = 16                  # of 16 KiB
 
@@ -1470,6 +1827,62 @@ AIDS = [
     ('level_select', 'Level select (map: Select next area, Left+Select previous)',
      'Choix du niveau (carte : Select zone suivante, Gauche+Select précédente)', [
         ((13, 0xA493), 'ad 91 04', lambda s: jsr(s['wide_map'])),
+    ]),
+]
+
+# The Japanese original's places, found by their role in its own code (its routines side by side
+# with the USA's, each read): 38 object slots in PRG-RAM ($7700 up: the active byte $7700, the
+# type $7726, x $774C:$7772, y $77BF:$77E5, the flags $79B2, the life $7C86), the player's shots
+# in slots 1-6 and his arm in 7, the area's list made into slots 15 up by bank 11 $A023 (the
+# USA's bank 3 $AC10), its five generators searching their slots through the pools' own search
+# ($DD41, the USA's $DE08: no search of their own to hook), and the handler of type $3D removing
+# its object 64 pixels past the screen's right edge rather than at it.
+JAPAN_HOOKS = [
+    (0xC08D, '20 5f d6', lambda s: jsr(s['wide_nmi'])),
+    (0xCC3E, 'a9 00 85 3b', lambda s: jsr(s['wide_spr_start'])),
+    (0xDED7, 'a0 00 bd 4c 77', lambda s: jmp(s['wide_vis'])),
+    (0xD91D, 'bd b2 79 29 02', lambda s: jsr(s['wide_drawn'])),
+    (0xD987, '18 65 19 85 19', lambda s: jsr(s['wide_base'])),
+    (0xD9B0, '45 1c 18 65 1d 18 65 19 9d 03 02', lambda s: jsr(s['wide_sx'])),
+    (0xE9AC, 'a5 1d 65 1a f0 04 a9 00 85 1e a5 1e 9d 03 02', lambda s: jsr(s['wide_sx2'])),
+    (0xDBE7, 'bd 4c 77 1d bf 77', lambda s: jsr(s['wide_out'])),
+    (0xF01C, '38 bd 72 77 ed 72 77', lambda s: jsr(s['wide_hit0'])),
+    (0xF29B, '38 bd 72 77 ed 79 77', lambda s: jsr(s['wide_hit5'])),
+    (0xEC6C, '38 bd 72 77 f9 72 77', lambda s: jsr(s['wide_hity'])),
+    (0xDF8C, 'ad 72 77 38 fd 72 77', lambda s: jsr(s['wide_aim'])),
+    ((14, 0x8314), '1d bf 77', lambda s: jsr(s['wide_onscr'])),
+    ((14, 0x8777), '1d bf 77', lambda s: jsr(s['wide_onscr'])),
+    # Type $3D's removal (SEC / LDA $7772,X / SBC #$40 / LDA $774C,X / SBC #$01 / BMI $B04A):
+    # the test made, its BMI kept.
+    ((14, 0xB03A), '38 bd 72 77 e9 40 bd 4c 77 e9 01 30 03',
+     lambda s: jsr(s['wide_xr_jp']) + bytes.fromhex('30 0b')),
+    ((14, 0xB355), 'bc 4c 77 88', lambda s: jsr(s['wide_rgate'])),
+    (0xDA79, 'a9 00 9d 00 77', lambda s: jsr(s['wide_kill'])),
+    (0xE7B1, 'bd d2 7c', lambda s: jsr(s['wide_after'])),
+    ((11, 0xA023), 'a5 50 0a a8', lambda s: jsr(s['wide_list_start'])),
+    ((11, 0xA05D), 'a9 01 9d 00 77', lambda s: jsr(s['wide_listed'])),
+    (0xDD41, '85 17 b9 00 77', lambda s: jmp(s['wide_slot'])),
+    ((11, 0xA163), '99 4c 77', lambda s: jsr(s['wide_gen_hi'])),
+    ((10, 0xBEED), 'a9 f8 9d 72 77', lambda s: jsr(s['wide_flyer'])),
+]
+JAPAN_CHECKS = [(0xD65F, 0x03), (0xC090, 0x06), (0xC106, 0x06), (0xDEF0, 0x08), (0xDA7E, 0x19),
+                ((13, 0xA7EE), 0x28)]
+JAPAN_AIDS = [
+    ('no_slowdown', 'No slowdown', 'Sans ralentissements', [
+        (0xC10C, '85 39 a6 5b', lambda s: jsr(s['wide_clock'])),
+    ]),
+    ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'Défilement lissé (RAM du jeu)', [
+        (0xC128, '4c 06 c1', lambda s: jmp(s['wide_smooth'])),
+    ]),
+    ('invincible', 'Invincible (falls still kill)', 'Invincible (les chutes tuent toujours)', [
+        (0xE77A, 'ce 86 7c', 'ad 86 7c'),
+        ((13, 0xAE70), 'ce 86 7c ce 86 7c', 'ad 86 7c ad 86 7c'),
+        ((13, 0x925A), 'ce 86 7c', 'ad 86 7c'),
+        (0xEFB2, 'a9 ff 8d 86 7c', 'a9 ff ea ea ea'),
+    ]),
+    ('level_select', 'Level select (map: Select next area, Left+Select previous)',
+     'Choix du niveau (carte : Select zone suivante, Gauche+Select précédente)', [
+        ((13, 0xA46F), 'ad 63 7e', lambda s: jsr(s['wide_map'])),
     ]),
 ]
 
@@ -1567,6 +1980,10 @@ def pack(data, out):
     sys.path.insert(0, tools)
     import hackpack
     extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
+    if PROGRAM == 'japan':
+        extra.append('JAPAN')
+    hooks, checks, aids = ((JAPAN_HOOKS, JAPAN_CHECKS, JAPAN_AIDS) if PROGRAM == 'japan'
+                           else (HOOKS, CHECKS, AIDS))
     code, sym = assemble(extra)
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
     result = hackpack.Pack(NAME, code[:used], region=REGION, mappers=MAPPERS)
@@ -1582,11 +1999,11 @@ def pack(data, out):
         group.hook(*pack_place(address), original, new)
 
     core = result.component('widescreen').group('core', label='Base', label_fr='Base')
-    for address, length in CHECKS:
+    for address, length in checks:
         core.check(*pack_place(MOVED.get(address, address)), length)
-    for address, original, new in HOOKS:
+    for address, original, new in hooks:
         hook(core, address, original, new)
-    for component, label, label_fr, places in AIDS:
+    for component, label, label_fr, places in aids:
         group = result.component(component).group(component, label=label, label_fr=label_fr)
         for address, original, new in places:
             hook(group, address, original, new)
@@ -1605,10 +2022,10 @@ def main():
     image = open(sys.argv[1], 'rb').read()
     header = 16 if image[:4] == b'NES\x1a' else 0
     data = image[header:]
-    global NAME, REGION, MOVED
+    global NAME, REGION, MOVED, PROGRAM
     crc = zlib.crc32(data)
     assert crc in BUILDS, 'not a known build of Bionic Commando'
-    NAME, REGION, MOVED = BUILDS[crc]
+    NAME, REGION, MOVED, PROGRAM = BUILDS[crc]
     if len(sys.argv) > 3 and sys.argv[2] == '--pack':
         pack(data, sys.argv[3])
         return
