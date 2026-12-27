@@ -46,6 +46,9 @@ pub const SOURCE_CRC_EUROPE: u32 = 0x5E6D_9975;
 /// (bank 2 `$8280`/`$8516`, `$85BF`).
 pub const SOURCE_CRC_JAPAN: u32 = 0xA72F_DE03;
 
+/// CRC-32 of *Tale-EnE* (Japan, beta): the USA build's RAM, the tables moved in bank 2.
+pub const SOURCE_CRC_BETA: u32 = 0xA8B1_D1D1;
+
 /// Where a build keeps what the decoder reads.
 struct Layout {
     camera_x: u16,
@@ -107,6 +110,27 @@ pub static ELROND: WizardsAndWarriors = WizardsAndWarriors {
         quarter_high: 0xAC83,
         tile_low: 0x9043,
         tile_high: 0x90EB,
+    },
+};
+
+/// *Tale-EnE*: the USA build's RAM, the block tables moved.
+pub static TALE_ENE: WizardsAndWarriors = WizardsAndWarriors {
+    layout: Layout {
+        camera_x: 0x0049,
+        camera_y: 0x004B,
+        width: 0x003E,
+        height: 0x003F,
+        screens: 0x009D,
+        blocks_low: 0x0022,
+        blocks_high: 0x0024,
+        quarters: 0x001E,
+        tiles: 0x0020,
+        row_starts: 0x05C6,
+        palette_end: 0x05C6,
+        quarter_low: 0xAB63,
+        quarter_high: 0xAC63,
+        tile_low: 0x9023,
+        tile_high: 0x90CB,
     },
 };
 
