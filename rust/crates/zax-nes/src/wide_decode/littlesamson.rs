@@ -60,8 +60,12 @@ const MAP_WIDTH: i32 = 32;
 const MAP_ROWS: i32 = 31;
 /// Grid values from this one up are walls or the game's special cells, never a screen.
 const WALL: u8 = 0xFA;
-/// How many of a row's 32 visible columns must show the stage.
+/// How many of a row's 32 visible columns must show the stage's attributes.
 const CENTRE_MATCHES: usize = 28;
+/// The row's tiles other than its most common metatile's: at least this many are compared...
+const MIN_TILES: usize = 4;
+/// ... and all of them but this many must match.
+const TILE_SLACK: usize = 2;
 
 impl MarginDecoder for LittleSamson {
     fn decode_row(
@@ -88,14 +92,35 @@ impl MarginDecoder for LittleSamson {
         let ring_left = i32::from(row.nametable_x()) * 32 + i32::from(row.coarse_x());
         let left = resolve_ring(ring_left, 64, camera_x >> 3);
         let camera_screen = camera_x >> 8;
-        let matching = (0..32)
-            .filter(|&column| {
-                world.tile(screen_row, camera_screen, left + column, y).is_some_and(|(tile, _)| {
-                    (memory.nametable)(nametable_address(*row, column)) == tile
-                })
-            })
-            .count();
-        if matching < CENTRE_MATCHES {
+        // The visible columns decoded, checked against what the PPU shows: the tile, and the
+        // sub-palette its attribute byte gives. The row's most common metatile (a blank sky, a
+        // plain wall) proves nothing by its tiles and is left out of their count; its attributes
+        // still count.
+        let decoded: Vec<Option<(u8, u8)>> = (0..32)
+            .map(|column| world.tile(screen_row, camera_screen, left + column, y))
+            .collect();
+        let blank = most_common_metatile(&decoded);
+        let mut tiles = 0;
+        let mut tiles_matching = 0;
+        let mut all_matching = 0;
+        let mut palettes_matching = 0;
+        for (column, cell) in (0..32).zip(&decoded) {
+            let Some((tile, palette)) = *cell else { continue };
+            let shown = ((memory.nametable)(attribute_address(*row, column)) >> attribute_shift(*row, column)) & 3;
+            if shown == palette {
+                palettes_matching += 1;
+            }
+            let same = (memory.nametable)(nametable_address(*row, column)) == tile;
+            all_matching += usize::from(same);
+            if Some(tile & !0x11) == blank {
+                continue;
+            }
+            tiles += 1;
+            tiles_matching += usize::from(same);
+        }
+        // A row of the common metatile alone (a sky) is kept when all its 32 columns match.
+        let tiles_shown = if tiles < MIN_TILES { all_matching == 32 } else { tiles_matching + TILE_SLACK >= tiles };
+        if palettes_matching < CENTRE_MATCHES || !tiles_shown {
             return true;
         }
         for column in columns {
@@ -163,6 +188,38 @@ impl World<'_> {
         let shift = ((y >> 1) & 1) * 4 + ((x >> 1) & 1) * 2;
         Some((tile, (attribute >> shift) & 3))
     }
+}
+
+/// The metatile most of the decoded columns show (its top-left tile, the quarter bits cleared).
+fn most_common_metatile(decoded: &[Option<(u8, u8)>]) -> Option<u8> {
+    let mut counts = [0u8; 256];
+    for &(tile, _) in decoded.iter().flatten() {
+        let base = usize::from(tile & !0x11);
+        counts[base] = counts[base].saturating_add(1);
+    }
+    let (best, count) = counts.iter().enumerate().max_by_key(|&(_, &count)| count)?;
+    #[allow(clippy::cast_possible_truncation)] // 0..256.
+    (*count > 0).then_some(best as u8)
+}
+
+/// The attribute byte's address for screen column `column` of `row`.
+fn attribute_address(row: BackgroundRow, column: i32) -> u16 {
+    let plane = (i32::from(row.nametable_x()) * 32) + i32::from(row.coarse_x()) + column;
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // 0..64.
+    let plane = plane.rem_euclid(64) as u16;
+    0x23C0
+        | (u16::from(row.nametable_y()) << 11)
+        | ((plane >> 5) << 10)
+        | ((u16::from(row.coarse_y()) >> 2) << 3)
+        | ((plane & 31) >> 2)
+}
+
+/// The shift of column `column`'s sub-palette in its attribute byte.
+fn attribute_shift(row: BackgroundRow, column: i32) -> u8 {
+    let plane = (i32::from(row.nametable_x()) * 32) + i32::from(row.coarse_x()) + column;
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // 0..64.
+    let x = plane.rem_euclid(64) as u8;
+    ((row.coarse_y() >> 1) & 1) * 4 + ((x >> 1) & 1) * 2
 }
 
 /// The nametable address of screen column `column` (0 = the left edge) of `row`.
