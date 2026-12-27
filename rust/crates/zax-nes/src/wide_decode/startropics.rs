@@ -73,6 +73,10 @@ pub const SOURCE_CRC_VC: u32 = 0xE7B3_4C02;
 /// The European release (PAL).
 pub const SOURCE_CRC_EUROPE: u32 = 0x9984_22FC;
 
+/// The European Virtual Console release: the European data but the same 29 bytes of banks 3 and 5
+/// as the USA one.
+pub const SOURCE_CRC_EUROPE_VC: u32 = 0xF6A6_4735;
+
 const GAME_MODE: u16 = 0x0000;
 const PLAYER_X: u16 = 0x0032;
 const PLAYER_X_SCREEN: u16 = 0x0033;
