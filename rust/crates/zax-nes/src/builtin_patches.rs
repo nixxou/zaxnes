@@ -7564,7 +7564,7 @@ const DRAGONWARRIOR2_USA_OPTIONS: &[HackOption] = &[
         bit: 5,
         default: true,
     },
-    // The still people of the margins drawn grey (the second page's asleep flag).
+    // The still copies of the margins drawn grey (the second page's asleep flag).
     HackOption {
         key: "margin_freeze_tint",
         label: "Still people in grey",
@@ -8796,18 +8796,18 @@ const DESTINYEMPEROR_USA_OPTIONS: &[HackOption] = &[
         bit: 0,
         default: true,
     },
-    // The game starts a step for every person wherever it is ($F91B); on, a person in the
-    // margins (out of the game's window around the leader, $F79F bit 0, in the wide view) starts
-    // none and keeps its place ($F926, the walk's timer test), and walks again once in the window;
-    // off, the people walk in the margins as the game moves them.
+    // The drawing alone: the game's person goes on as in the original (its steps and the random
+    // numbers they draw untouched); on, a person out of the game's window around the leader
+    // ($F79F bit 0) is drawn in the margins as it was when it left the window, a copy in the
+    // hack's RAM, until it is back in the window; off, each person drawn where it is.
     HackOption {
         key: "margin_freeze",
-        label: "People of the margins still (they walk again near the party)",
-        label_fr: "Habitants des marges immobiles (ils remarchent pr\u{e8}s du groupe)",
+        label: "People of the margins shown still (as they left the screen)",
+        label_fr: "Habitants des marges montr\u{e9}s immobiles (comme ils ont quitt\u{e9} l'\u{e9}cran)",
         bit: 5,
         default: true,
     },
-    // The still people of the margins drawn grey (the second page's asleep flag).
+    // The still copies of the margins drawn grey (the second page's asleep flag).
     HackOption {
         key: "margin_freeze_tint",
         label: "Still people in grey",
@@ -8883,7 +8883,7 @@ const DRAGONWARRIOR3_USA_OPTIONS: &[HackOption] = &[
         bit: 5,
         default: true,
     },
-    // The still people of the margins drawn grey (the second page's asleep flag).
+    // The still copies of the margins drawn grey (the second page's asleep flag).
     HackOption {
         key: "margin_freeze_tint",
         label: "Still people in grey",
