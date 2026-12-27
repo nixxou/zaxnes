@@ -42,6 +42,12 @@ pub const SOURCE_CRC_JAPAN: u32 = 0x0897_021B;
 /// and RAM (its row and column drawers reworked).
 pub const SOURCE_CRC_USA_BETA: u32 = 0xDCEC_4A59;
 
+/// The USA build's French (Lex, 1.0) and Spanish (Wave) translations: the USA's code and map,
+/// text only changed (the USA pack takes them by its signatures).
+pub const SOURCE_CRC_USA_FRENCH: u32 = 0xA7B2_90D4;
+/// See [`SOURCE_CRC_USA_FRENCH`].
+pub const SOURCE_CRC_USA_SPANISH: u32 = 0xDCEB_3E40;
+
 /// The scroll the NMI writes across (`$FD`) and its screen (`$C6`), the render camera down
 /// (`$C9` screens of 240, `$CA` pixels in the screen).
 const SCROLL_X: u16 = 0x00FD;
@@ -53,7 +59,60 @@ const TILES: [u16; 4] = [0x00B8, 0x00BC, 0x00BA, 0x00BE];
 const ATTRIBUTES: u16 = 0x00EB;
 const BANK_A000: u16 = 0x00E7;
 /// How many of a row's 32 visible columns must show the stage.
-const CENTRE_MATCHES: usize = 28;
+/// The row's check against the screen: its 32 columns decoded and read from the nametable, the
+/// tile and its palette (the attribute's quarter) both compared. A row's blank (its most
+/// frequent tile, when it fills 8 columns or more) proves nothing and is left out of the count:
+/// of the others, all but one in eight must match; a row of under 4 others must match everywhere.
+fn centre_matches(
+    memory: &DecoderMemory<'_>,
+    stage: &Stage,
+    row: BackgroundRow,
+    left: i32,
+    y: (i32, i32),
+) -> bool {
+    let mut decoded = [None; 32];
+    let mut counts = [0usize; 256];
+    for (column, slot) in (0i32..).zip(decoded.iter_mut()) {
+        *slot = stage.tile(memory, left + column, y);
+        if let Some((tile, _)) = *slot {
+            counts[usize::from(tile)] += 1;
+        }
+    }
+    let (blank, blank_count) = counts
+        .iter()
+        .enumerate()
+        .max_by_key(|&(_, &count)| count)
+        .map_or((0, 0), |(tile, &count)| (tile, count));
+    let (mut compared, mut matching, mut all) = (0usize, 0usize, 0usize);
+    for (column, slot) in (0i32..).zip(decoded.iter()) {
+        let Some((tile, palette)) = *slot else { continue };
+        let address = nametable_address(row, column);
+        let same = (memory.nametable)(address) == tile
+            && ((memory.nametable)(attribute_address(address)) >> attribute_shift(address)) & 3 == palette;
+        all += usize::from(same);
+        if blank_count >= 8 && usize::from(tile) == blank {
+            continue;
+        }
+        compared += 1;
+        matching += usize::from(same);
+    }
+    if compared < 4 {
+        return all == 32;
+    }
+    matching * 8 >= compared * 7
+}
+
+/// The attribute byte of a nametable tile's address.
+fn attribute_address(address: u16) -> u16 {
+    (address & 0x2C00) | 0x03C0 | ((address >> 4) & 0x38) | ((address >> 2) & 0x07)
+}
+
+/// The shift of the tile's quarter in its attribute byte.
+fn attribute_shift(address: u16) -> u8 {
+    #[allow(clippy::cast_possible_truncation)] // 0..8.
+    let shift = (((address >> 4) & 0x04) | (address & 0x02)) as u8;
+    shift
+}
 
 impl MarginDecoder for Gremlins2 {
     fn decode_row(
@@ -74,14 +133,7 @@ impl MarginDecoder for Gremlins2 {
         let screen_y = if camera_screen_y & 1 == parity { camera_screen_y } else { camera_screen_y + 1 };
         let y = (screen_y, i32::from(row.coarse_y()));
         let left = resolve_ring(i32::from(row.coarse_x()), 32, scroll_x >> 3);
-        let matching = (0..32)
-            .filter(|&column| {
-                stage.tile(memory, left + column, y).is_some_and(|(tile, _)| {
-                    (memory.nametable)(nametable_address(*row, column)) == tile
-                })
-            })
-            .count();
-        if matching < CENTRE_MATCHES {
+        if !centre_matches(memory, &stage, *row, left, y) {
             return true;
         }
         for column in columns {
