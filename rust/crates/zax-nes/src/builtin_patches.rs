@@ -5369,17 +5369,102 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
 pub const WIZARDSANDWARRIORS_USA: &str = "Wizards & Warriors (USA) widescreen";
 
 const WIZARDSANDWARRIORS_USA_OPTIONS: &[HackOption] = &[
-    HackOption { key: "margin_enemies", label: "Enemies in the margins", label_fr: "Ennemis dans les marges", bit: 0, default: true },
-    HackOption { key: "margin_freeze", label: "Enemies asleep in the margins", label_fr: "Ennemis endormis dans les marges", bit: 5, default: true },
-    HackOption { key: "margin_freeze_tint", label: "Asleep enemies in grey", label_fr: "Ennemis endormis en gris", bit: 6, default: true },
-    HackOption { key: "kuros_attacks_4_3", label: "Attacks limited to 4:3", label_fr: "Attaques limit\u{e9}es au 4:3", bit: 7, default: true },
-    HackOption { key: "margin_edge_spawns", label: "Enemy generators pushed to the widescreen edge", label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen", bit: 8, default: true },
-    HackOption { key: "margin_reserve", label: "Extra room for the margins' enemies", label_fr: "Place en plus pour les ennemis des marges", bit: 9, default: true },
-    HackOption { key: "margin_freeze_slotless", label: "Asleep enemies take no slot", label_fr: "Ennemis endormis sans case", bit: 10, default: true },
-    HackOption { key: "no_slowdown", label: "No slowdown", label_fr: "Sans ralentissements", bit: 2, default: true },
-    HackOption { key: "smooth_scroll", label: "Smooth scrolling (from game RAM)", label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)", bit: 3, default: false },
-    HackOption { key: "invincible", label: "Invincible", label_fr: "Invincible", bit: 1, default: false },
-    HackOption { key: "level_select", label: "Level select (pause, then Select: next level)", label_fr: "Choix du niveau (pause, puis Select : niveau suivant)", bit: 4, default: false },
+    // The enemies made, moving and drawn in the margins (up to 128 pixels): the enemy list's
+    // spawner (bank 2 $EDC6/$EDCD) run for the margins first, the sprite builder's band (bank 3
+    // $FA87) and its emitters, the band of the objects the game makes itself (bank 0 $CFFF).
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An enemy made from the list in a margin waits, its handler not run (bank 0 $8A20), until it
+    // reaches the place the game makes its enemies at.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The asleep enemies drawn in grey (the sprite flags of the extension).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // Kuros' item shots (slot 1) unseen past the screen's edge, as in the original.
+    HackOption {
+        key: "kuros_attacks_4_3",
+        label: "Kuros' shots limited to 4:3",
+        label_fr: "Tirs de Kuros limit\u{e9}s au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The enemies the game's generator makes at the screen's edge rather than from the list
+    // (bank 0 $A5E1, the flying ones of some levels) made at the wide view's edge.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Edge enemies come in at the widescreen edge",
+        label_fr: "Ennemis des bords n\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // A margin spawn leaves two enemy slots free for the game's own; else it waits and is made
+    // again later, never lost (the spawner's start, bank 2 $ED93, and the make, $F24B).
+    HackOption {
+        key: "margin_reserve",
+        label: "Margin enemies leave room for the game's",
+        label_fr: "Les ennemis des marges laissent de la place au jeu",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy gives its slot back and is drawn from a record until it wakes (bank 0
+    // $8857, the sprite build).
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot",
+        label_fr: "Ennemis endormis sans case",
+        bit: 10,
+        default: true,
+    },
+    // Extra CPU time each frame (overclock 255, bank 0 $8852): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera reported to Zaxnes after the frame's logic (bank 0 $885C), in play only.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // A testing aid, bytes only: every hurt goes through bank 0 $E328, made a no-op as during the
+    // game's own blinking after a hit; the life no longer drains (bank 1 $B448).
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // A testing aid: Select while paused starts the next level at its first area, as a boss's door
+    // does (bank 0 $B21C, $B843).
+    HackOption {
+        key: "level_select",
+        label: "Level select (pause, then Select: next level)",
+        label_fr: "Choix du niveau (pause, puis Select : niveau suivant)",
+        bit: 4,
+        default: false,
+    },
 ];
 
 /// The options of the Kirby's Adventure pack.
